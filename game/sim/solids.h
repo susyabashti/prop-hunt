@@ -22,6 +22,7 @@ struct StaticSolid {
     SolidShape shape;
     Pose pose;
     Material material = Material::kStone;
+    bool see_through = false;  // Railings, glass, and anything that is not drawn.
 };
 
 using ShapeId = uint16_t;

@@ -154,6 +154,7 @@ using namespace ph;
     CameraPose _camera;
     CFTimeInterval _began, _previous, _titleUpdated;
     BOOL _wasInMenus;
+    TryOut _tryOut;
 
     // Timing, written from GPU completion threads.
     std::mutex _lock;
@@ -217,7 +218,8 @@ using namespace ph;
         auto* scene = new Scene(make_greybox(budget ? GreyboxLoad::kFinalArtBudget : GreyboxLoad::kNormal));
         scene->daylight.set(phase);
         std::string error;
-        Renderer* renderer = Renderer::create(device, shaders, *scene, MTLPixelFormatBGR10A2Unorm, error).release();
+        Renderer* renderer = nullptr;
+        if (self->_tryOut.load(self->_arguments, *scene, error)) renderer = Renderer::create(device, shaders, *scene, MTLPixelFormatBGR10A2Unorm, error).release();
         NSString* message = @(error.c_str());
         dispatch_async(dispatch_get_main_queue(), ^{ [self startWithScene:scene renderer:renderer error:message]; });
     });
@@ -275,7 +277,10 @@ using namespace ph;
     };
     // Step the game directly, so the result does not depend on the window being visible.
     auto play = [self](float seconds) {
-        for (int i = 0; i < int(seconds * 60 + 0.5f); ++i) [self readInputFor:kStepSeconds];
+        for (int i = 0; i < int(seconds * 60 + 0.5f); ++i) {
+            [self readInputFor:kStepSeconds];
+            self->_tryOut.update(*self->_scene, self->_camera, kStepSeconds);
+        }
     };
     play(0.02f);
     const float3 from = _player->state().position;
@@ -293,6 +298,24 @@ using namespace ph;
     key(NSEventTypeKeyDown, kVK_Space, @" ");
     play(0.2f);
     const float height = _player->state().position.y;
+    // With --hands, a click fires and R reloads. A click during the reload does nothing.
+    bool hands_ok = true;
+    if (const Hands* hands = _tryOut.hands.get()) {
+        auto click = [self] {
+            [self->_view mouseDown:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:NSMakePoint(200, 200) modifierFlags:0 timestamp:0 windowNumber:self->_window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1]];
+        };
+        play(2);
+        click();
+        play(0.05f);
+        hands_ok = hands->clip() && hands->clip()->name == "fire";
+        [_view mouseUp:[NSEvent mouseEventWithType:NSEventTypeLeftMouseUp location:NSMakePoint(200, 200) modifierFlags:0 timestamp:0 windowNumber:_window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:0]];
+        key(NSEventTypeKeyDown, kVK_ANSI_R, @"r");
+        key(NSEventTypeKeyUp, kVK_ANSI_R, @"r");
+        click();
+        play(0.5f);
+        hands_ok = hands_ok && hands->clip()->name == "reload";
+        printf("hands %s, ", hands_ok ? "ok" : "FAILED");
+    }
     // Command-3 in the View menu starts the change to the Final Frenzy light.
     NSEvent* menu = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:NSEventModifierFlagCommand timestamp:NSProcessInfo.processInfo.systemUptime
                                  windowNumber:_window.windowNumber context:nil characters:@"3" charactersIgnoringModifiers:@"3" isARepeat:NO keyCode:20];
@@ -310,7 +333,7 @@ using namespace ph;
     fflush(stdout);
     [self stopDrawing];
     _renderer->wait_until_idle();
-    exit(walk_ok && turn_ok && jump_ok && size_ok && light_ok && esc_ok && pause_ok ? 0 : 1);
+    exit(walk_ok && turn_ok && jump_ok && size_ok && light_ok && esc_ok && pause_ok && hands_ok ? 0 : 1);
 }
 
 // Safe to call more than once. Invalidating the same display link twice crashes inside QuartzCore.
@@ -338,6 +361,7 @@ using namespace ph;
     }
     _scene->daylight.advance(passed);
     animate(*_scene, seconds);
+    _tryOut.update(*_scene, _camera, passed);
     _renderer->resize(uint32_t(drawable.texture.width), uint32_t(drawable.texture.height));
 
     __weak GameAppDelegate* weak = self;
@@ -383,6 +407,11 @@ using namespace ph;
     _camera.yaw += controls.turn.x;
     _camera.pitch = clamp(_camera.pitch + controls.turn.y, radians(-86), radians(86));
     _camera.field_of_view = ui.settings.field_of_view;
+    if (Hands* hands = _tryOut.hands.get()) {
+        if (controls.is_held(Action::kFire)) hands->fire();
+        if (controls.is_pressed(Action::kReload)) hands->reload();
+        if (controls.is_pressed(Action::kInspect)) hands->inspect();
+    }
     input.yaw = _camera.yaw;
     _player->advance(passed, input, _scene->solids);
     _camera.position = _player->display_position() + float3(0, PlayerShape{}.eye, 0);

@@ -58,7 +58,7 @@ inline Seen look_along_ray(World w, float3 from, float3 d, BounceLight bounce, b
     float3 n = 0;
     for (int c = 0; c < 3; ++c) {
         const device GpuVertex& v = w.vertices[mesh.base_vertex + w.indices[mesh.first_index + hit.primitive_id * 3 + c]];
-        n += float3(v.nx, v.ny, v.nz) * (c == 0 ? 1 - b.x - b.y : c == 1 ? b.x : b.y);
+        n += unpack_direction(v.normal) * (c == 0 ? 1 - b.x - b.y : c == 1 ? b.x : b.y);
     }
     n = normalize((instance.transform * float4(n, 0)).xyz);
     if (dot(n, d) > 0.02f) return {float3(0), true};

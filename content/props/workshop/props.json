@@ -1,0 +1,309 @@
+{
+ "map": "workshop",
+ "props": [
+  {
+   "id": "rocking-horse",
+   "name": "Giant wooden rocking horse",
+   "tier": 1,
+   "hp": 190,
+   "model": "rocking-horse.glb",
+   "sizeMetres": {
+    "width": 2.136,
+    "depth": 0.74,
+    "height": 1.765
+   },
+   "collision": "box",
+   "sound": "wood",
+   "triangles": 11820,
+   "textureSize": 2048
+  },
+  {
+   "id": "steamer-trunk",
+   "name": "Stacked steamer trunks",
+   "tier": 1,
+   "hp": 180,
+   "model": "steamer-trunk.glb",
+   "sizeMetres": {
+    "width": 1.356,
+    "depth": 0.753,
+    "height": 1.045
+   },
+   "collision": "box",
+   "sound": "wood",
+   "triangles": 11820,
+   "textureSize": 2048
+  },
+  {
+   "id": "gear-housing",
+   "name": "Brass gear housing",
+   "tier": 1,
+   "hp": 200,
+   "model": "gear-housing.glb",
+   "sizeMetres": {
+    "width": 1.43,
+    "depth": 0.52,
+    "height": 1.7
+   },
+   "collision": "box",
+   "sound": "metal",
+   "triangles": 11820,
+   "textureSize": 2048
+  },
+  {
+   "id": "easel",
+   "name": "Wooden easel",
+   "tier": 1,
+   "hp": 150,
+   "model": "easel.glb",
+   "sizeMetres": {
+    "width": 0.86,
+    "depth": 0.687,
+    "height": 1.812
+   },
+   "collision": "box",
+   "sound": "wood",
+   "triangles": 3468,
+   "textureSize": 2048
+  },
+  {
+   "id": "velvet-armchair",
+   "name": "Plush velvet armchair",
+   "tier": 1,
+   "hp": 190,
+   "model": "velvet-armchair.glb",
+   "sizeMetres": {
+    "width": 1.09,
+    "depth": 0.991,
+    "height": 1.273
+   },
+   "collision": "box",
+   "sound": "fabric",
+   "triangles": 11820,
+   "textureSize": 2048
+  },
+  {
+   "id": "giant-toolbox",
+   "name": "Giant toolbox",
+   "tier": 1,
+   "hp": 185,
+   "model": "giant-toolbox.glb",
+   "sizeMetres": {
+    "width": 1.33,
+    "depth": 0.681,
+    "height": 0.925
+   },
+   "collision": "box",
+   "sound": "metal",
+   "triangles": 8412,
+   "textureSize": 2048
+  },
+  {
+   "id": "paint-bucket",
+   "name": "Paint bucket",
+   "tier": 2,
+   "hp": 110,
+   "model": "paint-bucket.glb",
+   "sizeMetres": {
+    "width": 0.597,
+    "depth": 0.614,
+    "height": 0.54
+   },
+   "collision": "cylinder",
+   "sound": "metal",
+   "triangles": 7880,
+   "textureSize": 1024
+  },
+  {
+   "id": "spellbooks",
+   "name": "Stack of hardcover spellbooks",
+   "tier": 2,
+   "hp": 105,
+   "model": "spellbooks.glb",
+   "sizeMetres": {
+    "width": 0.586,
+    "depth": 0.694,
+    "height": 0.478
+   },
+   "collision": "box",
+   "sound": "fabric",
+   "triangles": 7880,
+   "textureSize": 1024
+  },
+  {
+   "id": "toy-train-car",
+   "name": "Wooden toy train car",
+   "tier": 2,
+   "hp": 115,
+   "model": "toy-train-car.glb",
+   "sizeMetres": {
+    "width": 1.052,
+    "depth": 0.554,
+    "height": 0.662
+   },
+   "collision": "box",
+   "sound": "wood",
+   "triangles": 7880,
+   "textureSize": 1024
+  },
+  {
+   "id": "lantern-cage",
+   "name": "Lantern cage",
+   "tier": 2,
+   "hp": 105,
+   "model": "lantern-cage.glb",
+   "sizeMetres": {
+    "width": 0.43,
+    "depth": 0.43,
+    "height": 0.768
+   },
+   "collision": "cylinder",
+   "sound": "metal",
+   "triangles": 7906,
+   "textureSize": 1024
+  },
+  {
+   "id": "nutcracker",
+   "name": "Wooden nutcracker figurine",
+   "tier": 2,
+   "hp": 120,
+   "model": "nutcracker.glb",
+   "sizeMetres": {
+    "width": 0.42,
+    "depth": 0.411,
+    "height": 1.157
+   },
+   "collision": "capsule",
+   "sound": "wood",
+   "triangles": 7880,
+   "textureSize": 1024
+  },
+  {
+   "id": "sewing-mannequin",
+   "name": "Sewing mannequin",
+   "tier": 2,
+   "hp": 115,
+   "model": "sewing-mannequin.glb",
+   "sizeMetres": {
+    "width": 0.543,
+    "depth": 0.482,
+    "height": 1.424
+   },
+   "collision": "capsule",
+   "sound": "fabric",
+   "triangles": 7878,
+   "textureSize": 1024
+  },
+  {
+   "id": "rubber-duck",
+   "name": "Rubber duck",
+   "tier": 3,
+   "hp": 60,
+   "model": "rubber-duck.glb",
+   "sizeMetres": {
+    "width": 0.402,
+    "depth": 0.279,
+    "height": 0.353
+   },
+   "collision": "capsule",
+   "sound": "rubber",
+   "triangles": 4924,
+   "textureSize": 1024
+  },
+  {
+   "id": "wind-up-key",
+   "name": "Oversized brass wind-up key",
+   "tier": 3,
+   "hp": 65,
+   "model": "wind-up-key.glb",
+   "sizeMetres": {
+    "width": 0.367,
+    "depth": 0.104,
+    "height": 0.418
+   },
+   "collision": "box",
+   "sound": "metal",
+   "triangles": 4924,
+   "textureSize": 1024
+  },
+  {
+   "id": "glass-inkwell",
+   "name": "Glass inkwell",
+   "tier": 3,
+   "hp": 50,
+   "model": "glass-inkwell.glb",
+   "sizeMetres": {
+    "width": 0.268,
+    "depth": 0.285,
+    "height": 0.471
+   },
+   "collision": "box",
+   "sound": "glass",
+   "triangles": 4956,
+   "textureSize": 1024
+  },
+  {
+   "id": "spinning-top",
+   "name": "Wooden spinning top",
+   "tier": 3,
+   "hp": 55,
+   "model": "spinning-top.glb",
+   "sizeMetres": {
+    "width": 0.254,
+    "depth": 0.277,
+    "height": 0.269
+   },
+   "collision": "capsule",
+   "sound": "wood",
+   "triangles": 4924,
+   "textureSize": 1024
+  },
+  {
+   "id": "magnifying-glass",
+   "name": "Magnifying glass",
+   "tier": 3,
+   "hp": 55,
+   "model": "magnifying-glass.glb",
+   "sizeMetres": {
+    "width": 0.26,
+    "depth": 0.196,
+    "height": 0.482
+   },
+   "collision": "box",
+   "sound": "glass",
+   "triangles": 4954,
+   "textureSize": 1024
+  },
+  {
+   "id": "thread-spool",
+   "name": "Coiled spool of thread",
+   "tier": 3,
+   "hp": 60,
+   "model": "thread-spool.glb",
+   "sizeMetres": {
+    "width": 0.349,
+    "depth": 0.269,
+    "height": 0.325
+   },
+   "collision": "cylinder",
+   "sound": "fabric",
+   "triangles": 4924,
+   "textureSize": 1024
+  },
+  {
+   "id": "brush-jar",
+   "name": "Paintbrush in a jar",
+   "tier": 3,
+   "hp": 50,
+   "model": "brush-jar.glb",
+   "sizeMetres": {
+    "width": 0.208,
+    "depth": 0.214,
+    "height": 0.446
+   },
+   "collision": "cylinder",
+   "sound": "glass",
+   "triangles": 4960,
+   "textureSize": 1024
+  }
+ ]
+}

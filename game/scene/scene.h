@@ -1,16 +1,14 @@
 // What is in the world, in a form any renderer can draw.
 #pragma once
+#include <memory>
 #include <string>
 #include <vector>
 
+#include "anim/clip.h"
 #include "render/gpu_types.h"
 #include "render/look.h"
 
 namespace ph {
-
-struct Aabb {
-    float3 lo, hi;
-};
 
 struct Mesh {
     GpuMesh gpu;
@@ -18,6 +16,7 @@ struct Mesh {
     float radius = 0;
     Aabb bounds;
     uint32_t simpler = 0;  // A lighter version for far away and for shadows. May be the mesh itself.
+    int bend = -1;         // Its place in Scene::bends if its shape changes each frame. base_vertex then counts bent vertices.
 };
 
 struct Instance {
@@ -28,6 +27,31 @@ struct Instance {
     bool transparent = false;
     bool casts_shadow = true;  // Off for the ground, which has nothing below it to shade.
     bool hunter = false;       // Gets the edge light. A Prop, a decoy and a loose object never do.
+    bool cutout = false;       // Has holes, such as hair, so it is drawn from both sides.
+    bool in_hand = false;      // The player's own weapon and hands, drawn over the world.
+};
+
+struct Model;
+
+// A picture for a surface, still in its JPEG, PNG or WebP form. The platform decodes it.
+struct ImageFile {
+    std::string name;
+    std::vector<uint8_t> file;
+    bool colour = true;  // False when it holds measurements, such as roughness, and not colours.
+};
+
+// A model whose shapes and materials are in the scene's lists, ready to be placed any number of times.
+struct SceneModel {
+    std::shared_ptr<const Model> model;
+    uint32_t first_vertex = 0, first_index = 0, first_influence = 0, first_morph = 0, first_material = 0;
+};
+
+// A placed model that can move and be animated. Has one instance and one mesh for each part of its model.
+struct Puppet {
+    uint32_t model = 0;
+    uint32_t first_instance = 0, first_mesh = 0, first_bone = 0;
+    float4x4 place;  // Where it stands in the world.
+    Stance pose;
 };
 
 struct Scene {
@@ -38,6 +62,14 @@ struct Scene {
     std::vector<Instance> instances;  // Still objects first, then moving ones.
     std::vector<GpuLight> lights;
     std::vector<Aabb> solids;         // What players bump into.
+    std::vector<ImageFile> images;
+    std::vector<SceneModel> models;
+    std::vector<Puppet> puppets;
+    std::vector<GpuInfluence> influences;
+    std::vector<GpuMorph> morphs;
+    std::vector<GpuBend> bends;       // One for each part of a puppet whose shape changes.
+    std::vector<float4x4> bones;
+    uint32_t bent_vertices = 0;       // How many vertices all of those make together.
     Daylight daylight;
     float sun_heading = 157.f;        // Degrees, clockwise from north (-Z) seen from above.
     Aabb bounds;                      // The part of the world that gets bounce light.
@@ -47,6 +79,8 @@ struct Scene {
     float3 spawn;
     float spawn_yaw = 0;
     bool separate_draws = false;      // Draw every object on its own, as final art mostly will be.
+
+    size_t placeholders = 0;          // How many of the moving instances, from the first, animate() places.
 
     size_t still_count() const {
         size_t n = 0;

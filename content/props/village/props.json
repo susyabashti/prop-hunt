@@ -1,0 +1,309 @@
+{
+ "map": "village",
+ "props": [
+  {
+   "id": "market-cart",
+   "name": "Wooden market cart",
+   "tier": 1,
+   "hp": 200,
+   "model": "market-cart.glb",
+   "sizeMetres": {
+    "width": 2.456,
+    "depth": 1.392,
+    "height": 0.986
+   },
+   "collision": "box",
+   "sound": "wood",
+   "triangles": 11820,
+   "textureSize": 2048
+  },
+  {
+   "id": "wine-barrel",
+   "name": "Giant wine barrel",
+   "tier": 1,
+   "hp": 180,
+   "model": "wine-barrel.glb",
+   "sizeMetres": {
+    "width": 0.991,
+    "depth": 1.157,
+    "height": 1.307
+   },
+   "collision": "cylinder",
+   "sound": "wood",
+   "triangles": 10948,
+   "textureSize": 2048
+  },
+  {
+   "id": "awning-pole",
+   "name": "Striped awning pole",
+   "tier": 1,
+   "hp": 150,
+   "model": "awning-pole.glb",
+   "sizeMetres": {
+    "width": 1.879,
+    "depth": 1.88,
+    "height": 2.28
+   },
+   "collision": "cylinder",
+   "sound": "wood",
+   "triangles": 7364,
+   "textureSize": 2048
+  },
+  {
+   "id": "fountain-planter",
+   "name": "Decorative stone fountain planter",
+   "tier": 1,
+   "hp": 200,
+   "model": "fountain-planter.glb",
+   "sizeMetres": {
+    "width": 1.626,
+    "depth": 1.646,
+    "height": 1.3
+   },
+   "collision": "cylinder",
+   "sound": "wood",
+   "triangles": 11819,
+   "textureSize": 2048
+  },
+  {
+   "id": "hay-bale",
+   "name": "Stacked hay bales",
+   "tier": 1,
+   "hp": 160,
+   "model": "hay-bale.glb",
+   "sizeMetres": {
+    "width": 1.457,
+    "depth": 1.377,
+    "height": 1.041
+   },
+   "collision": "box",
+   "sound": "fabric",
+   "triangles": 11820,
+   "textureSize": 2048
+  },
+  {
+   "id": "oak-table",
+   "name": "Oak dining table",
+   "tier": 1,
+   "hp": 170,
+   "model": "oak-table.glb",
+   "sizeMetres": {
+    "width": 1.759,
+    "depth": 0.959,
+    "height": 0.815
+   },
+   "collision": "box",
+   "sound": "wood",
+   "triangles": 4476,
+   "textureSize": 2048
+  },
+  {
+   "id": "amphora",
+   "name": "Terracotta amphora vase",
+   "tier": 2,
+   "hp": 105,
+   "model": "amphora.glb",
+   "sizeMetres": {
+    "width": 0.77,
+    "depth": 0.673,
+    "height": 1.008
+   },
+   "collision": "capsule",
+   "sound": "ceramic",
+   "triangles": 7064,
+   "textureSize": 1024
+  },
+  {
+   "id": "bread-crate",
+   "name": "Wooden bread crate",
+   "tier": 2,
+   "hp": 110,
+   "model": "bread-crate.glb",
+   "sizeMetres": {
+    "width": 0.821,
+    "depth": 0.617,
+    "height": 0.615
+   },
+   "collision": "box",
+   "sound": "wood",
+   "triangles": 7880,
+   "textureSize": 1024
+  },
+  {
+   "id": "laundry-basket",
+   "name": "Wicker laundry basket",
+   "tier": 2,
+   "hp": 100,
+   "model": "laundry-basket.glb",
+   "sizeMetres": {
+    "width": 0.89,
+    "depth": 0.823,
+    "height": 0.649
+   },
+   "collision": "cylinder",
+   "sound": "fabric",
+   "triangles": 7880,
+   "textureSize": 1024
+  },
+  {
+   "id": "citrus-tree",
+   "name": "Potted citrus tree",
+   "tier": 2,
+   "hp": 120,
+   "model": "citrus-tree.glb",
+   "sizeMetres": {
+    "width": 0.847,
+    "depth": 0.884,
+    "height": 1.428
+   },
+   "collision": "capsule",
+   "sound": "ceramic",
+   "triangles": 7879,
+   "textureSize": 1024
+  },
+  {
+   "id": "tavern-chair",
+   "name": "Wooden tavern chair",
+   "tier": 2,
+   "hp": 110,
+   "model": "tavern-chair.glb",
+   "sizeMetres": {
+    "width": 0.517,
+    "depth": 0.581,
+    "height": 1.094
+   },
+   "collision": "box",
+   "sound": "wood",
+   "triangles": 6200,
+   "textureSize": 1024
+  },
+  {
+   "id": "copper-washbasin",
+   "name": "Copper washbasin",
+   "tier": 2,
+   "hp": 125,
+   "model": "copper-washbasin.glb",
+   "sizeMetres": {
+    "width": 1.058,
+    "depth": 0.908,
+    "height": 0.413
+   },
+   "collision": "cylinder",
+   "sound": "metal",
+   "triangles": 7890,
+   "textureSize": 1024
+  },
+  {
+   "id": "cheese-wheel",
+   "name": "Cheese wheel",
+   "tier": 3,
+   "hp": 65,
+   "model": "cheese-wheel.glb",
+   "sizeMetres": {
+    "width": 0.476,
+    "depth": 0.434,
+    "height": 0.175
+   },
+   "collision": "cylinder",
+   "sound": "fabric",
+   "triangles": 4948,
+   "textureSize": 1024
+  },
+  {
+   "id": "rustic-bread",
+   "name": "Loaf of rustic bread",
+   "tier": 3,
+   "hp": 60,
+   "model": "rustic-bread.glb",
+   "sizeMetres": {
+    "width": 0.311,
+    "depth": 0.501,
+    "height": 0.24
+   },
+   "collision": "capsule",
+   "sound": "fabric",
+   "triangles": 4924,
+   "textureSize": 1024
+  },
+  {
+   "id": "hand-bell",
+   "name": "Brass hand bell",
+   "tier": 3,
+   "hp": 60,
+   "model": "hand-bell.glb",
+   "sizeMetres": {
+    "width": 0.38,
+    "depth": 0.38,
+    "height": 0.618
+   },
+   "collision": "capsule",
+   "sound": "metal",
+   "triangles": 4924,
+   "textureSize": 1024
+  },
+  {
+   "id": "olive-oil-bottle",
+   "name": "Glass olive oil bottle",
+   "tier": 3,
+   "hp": 50,
+   "model": "olive-oil-bottle.glb",
+   "sizeMetres": {
+    "width": 0.196,
+    "depth": 0.199,
+    "height": 0.47
+   },
+   "collision": "capsule",
+   "sound": "glass",
+   "triangles": 4032,
+   "textureSize": 1024
+  },
+  {
+   "id": "painted-plate",
+   "name": "Folded-rim ceramic plate",
+   "tier": 3,
+   "hp": 50,
+   "model": "painted-plate.glb",
+   "sizeMetres": {
+    "width": 0.417,
+    "depth": 0.244,
+    "height": 0.44
+   },
+   "collision": "box",
+   "sound": "ceramic",
+   "triangles": 4924,
+   "textureSize": 1024
+  },
+  {
+   "id": "watering-can",
+   "name": "Watering can",
+   "tier": 3,
+   "hp": 70,
+   "model": "watering-can.glb",
+   "sizeMetres": {
+    "width": 0.648,
+    "depth": 0.258,
+    "height": 0.417
+   },
+   "collision": "box",
+   "sound": "metal",
+   "triangles": 4924,
+   "textureSize": 1024
+  },
+  {
+   "id": "roof-tiles",
+   "name": "Cluster of terracotta roof tiles",
+   "tier": 3,
+   "hp": 75,
+   "model": "roof-tiles.glb",
+   "sizeMetres": {
+    "width": 0.623,
+    "depth": 0.454,
+    "height": 0.42
+   },
+   "collision": "box",
+   "sound": "ceramic",
+   "triangles": 4924,
+   "textureSize": 1024
+  }
+ ]
+}

@@ -8,7 +8,7 @@
 namespace ph {
 namespace {
 constexpr float kSpacing = 0.5f;
-constexpr float kHighest = 6;    // Nobody can climb above this on any map yet.
+constexpr float kHeadroom = 1.8f;
 constexpr float kLongestDrop = 4.5f;
 }  // namespace
 
@@ -21,7 +21,7 @@ Paths::Paths(const Map& map) : lo_(map.lo) {
         for (int x = 0; x < across_; ++x) {
             std::vector<uint32_t>& column = columns_[size_t(z * across_ + x)];
             const float3 at(lo_.x + (float(x) + 0.5f) * kSpacing, 0, lo_.z + (float(z) + 0.5f) * kSpacing);
-            for (float y = kHighest; y > 0; y -= 0.5f) {
+            for (float y = map.hi.y - kHeadroom; y > map.lo.y; y -= 0.5f) {
                 const Pose from{{at.x, y, at.z}, {}};
                 SweepHit hit;
                 if (!solids.sweep(0, from, {0, -0.55f, 0}, {}, hit) || hit.normal.y < 0.7f) continue;
@@ -37,7 +37,12 @@ Paths::Paths(const Map& map) : lo_(map.lo) {
     auto can_walk = [&](float3 from, float3 to) {
         const float3 way(to.x - from.x, 0, to.z - from.z);
         SweepHit hit;
-        if (to.y <= from.y + 0.05f && !solids.sweep(0, {from + float3(0, 0.05f, 0), {}}, way, {}, hit)) return to.y > from.y - kLongestDrop;
+        if (to.y <= from.y + 0.05f && !solids.sweep(0, {from + float3(0, 0.05f, 0), {}}, way, {}, hit)) {
+            // A clear step to the side. Lower down there may still be a floor in between.
+            const float drop = from.y - to.y;
+            if (drop < 0.1f) return true;
+            return drop < kLongestDrop && !solids.sweep(0, {from + way + float3(0, 0.05f, 0), {}}, {0, -(drop - 0.05f), 0}, {}, hit);
+        }
         if (abs(to.y - from.y) > 0.8f) return false;
         Motion m;
         m.position = from;

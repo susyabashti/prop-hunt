@@ -40,7 +40,6 @@ private:
     float3 goal_;
     float3 last_at_;
     float stuck_ = 0;
-    int jump_ = 0;
 
     // As a Hunter.
     struct Memory {

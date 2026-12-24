@@ -65,6 +65,7 @@ float damage_at(const Weapon& weapon, float distance);
 
 struct Loadout {
     uint8_t weapon[kWeaponSlots] = {0, 4, 5};
+    bool operator==(const Loadout&) const = default;
 };
 bool allowed(const Loadout& loadout);
 

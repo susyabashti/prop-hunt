@@ -27,6 +27,7 @@ some room for spikes.
 
 | Part | Budget |
 | :--- | ---: |
+| Bending Hunters, hands and faces | 0.5 ms |
 | Sun shadows, four cascades | 0.8 ms |
 | Depth and normals | 0.5 ms |
 | Ambient occlusion | 0.5 ms |
@@ -35,7 +36,7 @@ some room for spikes.
 | Bloom | 0.3 ms |
 | Tone mapping, HUD | 0.4 ms |
 | Particles, smoke, debris | 0.7 ms |
-| **Total** | **6.5 ms** |
+| **Total** | **7.0 ms** |
 
 ### CPU, main thread
 
@@ -84,9 +85,21 @@ fast: a fault left everything beyond five metres in shade, so the renderer skipp
 Other apps on the same Mac use the GPU too, so runs differ. One run of the same drawing code gave 8.3 ms for a
 typical dense frame, and four runs straight after this one gave 6.8 to 7.1 ms.
 
+### Since that measurement
+
+There is no full measurement of the work below yet, because other apps kept the GPU about 70% busy.
+
+- **Shadows of things that never move are kept.** Compared side by side with the version before it, in the
+  dense scene, sun shadows went from 1.08 to 0.36 ms and a typical frame from 7.27 to 7.01 ms.
+- **Surfaces can carry pictures, and shapes can bend.** Support for both made a typical dense frame about
+  0.3 to 0.4 ms slower, before anything uses them.
+- **Twelve bending Hunters and a first-person weapon** took about 1.3 ms to bend on a busy GPU, over the budget
+  of 0.5 ms. The test Hunter has every expression switched on by mistake, which is the most work it can be.
+  This needs measuring again with the final Hunters. Playing their animations took 0.05 ms of CPU time.
+
 Planned work, in order:
 
-1. Keep shadows of things that never move, and redraw only what does. This also evens out frame times.
+1. Draw simpler versions of props that are far away. None exist yet, and a full map needs them.
 2. Run the material maths at half precision where that cannot be seen, which Apple GPUs do faster.
 3. Lower the drawing resolution slightly and upscale with MetalFX when a frame runs long, so heavy
    moments cost a little sharpness instead of smoothness.

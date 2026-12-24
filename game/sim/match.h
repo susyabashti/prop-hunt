@@ -5,6 +5,7 @@
 #include <array>
 #include <string>
 
+#include "core/grid.h"
 #include "sim/actor.h"
 #include "sim/map.h"
 
@@ -49,6 +50,9 @@ struct Object {
     int16_t health = 0;             // Decoys only. A Prop's health belongs to its player.
     bool sways = false;             // An unlocked Prop is never quite still.
 };
+
+// Where everyone sees an object. An unlocked Prop never stands quite still.
+Pose as_seen(const Object& object, Tick now);
 
 struct RoundState {
     Stage stage = Stage::kWaiting;

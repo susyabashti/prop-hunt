@@ -2,13 +2,29 @@
 include(dependencies.cmake)
 
 add_library(game STATIC
+  anim/clip.cpp
+  assets/glb.cpp
+  core/grid.cpp
+  core/json.cpp
   core/math.cpp
   input/controls.cpp
+  net/client.cpp
+  net/knowledge.cpp
+  net/local_link.cpp
+  net/protocol.cpp
+  net/server.cpp
+  net/steady.cpp
+  net/view.cpp
+  play/hands.cpp
+  play/hosted_match.cpp
+  play/hud.cpp
+  play/session.cpp
   render/look.cpp
   render/view.cpp
   scene/greybox.cpp
   scene/light_card.cpp
   scene/mesh_builder.cpp
+  scene/puppet.cpp
   sim/actor.cpp
   sim/bots.cpp
   sim/forms.cpp
@@ -31,9 +47,11 @@ add_library(game STATIC
   ui/settings_screen.cpp
   ui/ui.cpp)
 target_include_directories(game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(game PUBLIC Jolt)
+find_package(Threads REQUIRED)
+target_link_libraries(game PUBLIC Jolt Threads::Threads)
 
-add_executable(game_tests tests/tests.cpp)
+add_executable(game_tests tests/tests.cpp tests/models.cpp)
+target_compile_definitions(game_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
 target_link_libraries(game_tests PRIVATE game)
 add_test(NAME game COMMAND game_tests)
 
@@ -44,6 +62,16 @@ add_test(NAME movement COMMAND movement_tests)
 add_executable(rules_tests tests/rules_tests.cpp)
 target_link_libraries(rules_tests PRIVATE game)
 add_test(NAME rules COMMAND rules_tests)
+
+add_executable(online_tests tests/online_tests.cpp)
+target_link_libraries(online_tests PRIVATE game)
+foreach(part near middling far secrets rest)
+  add_test(NAME online-${part} COMMAND online_tests ${part})
+endforeach()
+
+add_executable(session_tests tests/session_tests.cpp)
+target_link_libraries(session_tests PRIVATE game)
+add_test(NAME session COMMAND session_tests)
 
 add_executable(bot_matches ${PROJECT_SOURCE_DIR}/tools/bot_matches.cpp)
 target_link_libraries(bot_matches PRIVATE game)

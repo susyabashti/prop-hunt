@@ -12,7 +12,7 @@
 
 namespace ph {
 
-enum Pass { kPassShadows, kPassDepth, kPassOcclusion, kPassAir, kPassMain, kPassBloom, kPassFinal, kPassCount };
+enum Pass { kPassShadows, kPassDepth, kPassOcclusion, kPassAir, kPassMain, kPassBloom, kPassFinal, kPassBend, kPassCount };
 extern const char* const kPassNames[kPassCount];
 
 struct FrameTiming {

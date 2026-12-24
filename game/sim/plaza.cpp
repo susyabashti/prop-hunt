@@ -211,6 +211,17 @@ Map make_plaza() {
     return b.map;
 }
 
+std::vector<int> find_blinds(const Map& map) {
+    std::vector<int> blinds;
+    for (size_t i = 0; i < map.solids.size(); ++i) {
+        const StaticSolid& s = map.solids[i];
+        const float3 e = s.shape.size;
+        const float second_longest = max(min(e.x, e.y), min(max(e.x, e.y), e.z));
+        if (!s.see_through && s.shape.kind == SolidShape::Kind::kBox && second_longest >= 0.6f) blinds.push_back(int(i));
+    }
+    return blinds;
+}
+
 Map make_map(MapId) { return make_plaza(); }  // The other two maps come with their own art.
 
 }  // namespace ph

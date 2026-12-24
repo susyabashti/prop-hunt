@@ -30,6 +30,9 @@ struct Map {
     float3 lo, hi;             // Everything happens inside this box.
 };
 
+// Solids that hide whatever is behind them, by index: big boxes that cannot be seen through.
+std::vector<int> find_blinds(const Map& map);
+
 Map make_plaza();
 Map make_map(MapId id);
 
