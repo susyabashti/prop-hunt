@@ -1,0 +1,88 @@
+// The messages a server and its players exchange. Everything a player's machine sends is only a wish:
+// which keys are down, and what they would like to be called.
+#pragma once
+#include "net/view.h"
+
+namespace ph {
+
+constexpr uint32_t kProtocol = 1;       // Raise whenever a message changes.
+constexpr int kInputsPerMessage = 6;    // Each is sent this often, so a few lost messages do no harm.
+constexpr int kViewsKept = 64;
+constexpr int kNewObjects = 44;         // The most objects in one update. Keeps it in one network packet.
+
+enum class FromServer : uint8_t { kWelcome, kRefused, kRoster, kEvents, kUpdate };
+enum class FromPlayer : uint8_t { kHello, kWish, kInputs };
+
+struct Hello {
+    uint32_t protocol = kProtocol;
+    std::string name;
+    uint64_t token = 0;                 // From an earlier welcome, to come back after a dropped connection.
+    Loadout loadout;
+};
+
+// What the player wants, other than moving.
+struct Wish {
+    bool ready = false, rematch = false, talking = false;
+    int8_t side = -1;                   // Move to this side in the lobby. -1 to stay.
+    Loadout loadout;
+    bool operator==(const Wish&) const = default;
+};
+
+struct InputPacket {
+    Tick has_view = 0;                  // The newest update that arrived. 0 for none.
+    Tick newest = 0;                    // The step inputs[0] is for. The others are for the steps before it.
+    std::vector<Input> inputs;
+};
+
+struct Welcome {
+    uint8_t player = 0;
+    uint64_t token = 0;
+    MapId map = MapId::kVillage;
+    Rules rules;
+};
+
+enum class Refusal : uint8_t { kFull, kOtherVersion, kClosing };
+
+// One line of the score table.
+struct RosterRow {
+    bool present = false, bot = false, connected = true, alive = false;
+    bool ready = false, rematch = false, talking = false;
+    std::string name;
+    uint8_t side = 0, colour = 0;
+    uint16_t ping_ms = 0;
+    uint16_t pops = 0, prop_hits = 0, decoys_popped = 0, rounds_survived = 0, seconds_survived = 0, shots_baited = 0;
+    bool operator==(const RosterRow&) const = default;
+};
+using Roster = std::array<RosterRow, kMaxPlayers>;
+
+Bytes write_hello(const Hello& hello);
+Bytes write_wish(const Wish& wish);
+Bytes write_inputs(const InputPacket& packet);
+Bytes write_welcome(const Welcome& welcome);
+Bytes write_refused(Refusal why);
+Bytes write_roster(const Roster& roster);
+Bytes write_events(Tick tick, const std::vector<Event>& events);
+
+FromPlayer kind_from_player(BitReader& in);
+FromServer kind_from_server(BitReader& in);
+bool read_hello(BitReader& in, Hello& hello);
+bool read_wish(BitReader& in, Wish& wish);
+bool read_inputs(BitReader& in, InputPacket& packet);
+bool read_welcome(BitReader& in, Welcome& welcome);
+bool read_refused(BitReader& in, Refusal& why);
+bool read_roster(BitReader& in, Roster& roster);
+bool read_events(BitReader& in, Tick& tick, std::vector<Event>& events);
+
+// An update is a view, written as its difference from one the player already has.
+struct UpdateHead {
+    Tick tick = 0;
+    Tick base = 0;                      // 0 means it stands alone.
+    int8_t lead = 0;                    // How many steps ahead of need this player's inputs arrive.
+};
+Bytes write_update(const UpdateHead& head, const View& view, const View& base);
+bool read_update_head(BitReader& in, UpdateHead& head);
+
+// A name fit to show to others: no control characters, no broken text, at most 20 letters.
+std::string clean_name(const std::string& name);
+
+}  // namespace ph

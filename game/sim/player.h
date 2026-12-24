@@ -4,10 +4,10 @@
 #include <vector>
 
 #include "scene/scene.h"
+#include "sim/walker.h"
 
 namespace ph {
 
-constexpr float kStepSeconds = 1.f / 60.f;
 
 struct PlayerInput {
     float2 move;          // x right, y forward, each -1 to 1.

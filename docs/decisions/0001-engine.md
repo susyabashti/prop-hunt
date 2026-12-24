@@ -70,7 +70,7 @@ None are added yet. Each is open source and works on every platform we care abou
 | Need | Library | Notes |
 | :--- | :--- | :--- |
 | Physics | [Jolt Physics][jolt] | Characters, debris, ragdolls. Actively released through 2026 |
-| Network transport | [GameNetworkingSockets][gns] | Valve's encrypted, reliable UDP. Updated in 2026 after a long gap |
+| Network transport | netcode | Small encrypted UDP library. Replaced the first choice, GameNetworkingSockets, in [0002](0002-network-library.md) |
 | Model loading | cgltf | One small file |
 | Textures | KTX 2 | Compressed once, unpacked to each GPU's own format |
 | Audio | miniaudio or Steam Audio | To be decided with the audio work, because occlusion through walls matters most |
@@ -93,5 +93,4 @@ not.
 [ue-lic]: https://www.unrealengine.com/license
 [unity]: https://unity.com/products/unity-personal
 [jolt]: https://github.com/jrouwe/JoltPhysics/releases
-[gns]: https://github.com/ValveSoftware/GameNetworkingSockets
 [slang]: https://shader-slang.org/slang/user-guide/targets.html

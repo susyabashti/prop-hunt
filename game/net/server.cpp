@@ -1,0 +1,274 @@
+#include "net/server.h"
+
+#include <algorithm>
+
+namespace ph {
+namespace {
+
+const char* const kBotNames[] = {"Clementine", "Buck", "Juniper", "Silas", "Marigold", "Hank", "Opal", "Wyatt", "Hazel", "Otis", "Dolly", "Amos"};
+
+}  // namespace
+
+Server::Server(ServerLink& link, const ServerOptions& options)
+    : link_(link), options_(options), match_(make_map(options.map), options.rules, uint32_t(options.seed ^ options.seed >> 32)), random_state_(options.seed * 0x9E3779B97F4A7C15ull + 1) {
+    sight_ = std::make_shared<const Sight>(match_.map());
+    if (options.bots) paths_ = std::make_shared<const Paths>(match_.map());
+}
+
+uint64_t Server::random_bits() {
+    uint64_t z = random_state_ += 0x9E3779B97F4A7C15ull;
+    z = (z ^ z >> 30) * 0xBF58476D1CE4E5B9ull;
+    z = (z ^ z >> 27) * 0x94D049BB133111EBull;
+    return z ^ z >> 31;
+}
+
+int Server::people() const {
+    int n = 0;
+    for (const Seat& s : seats_) n += s.person && s.here;
+    return n;
+}
+
+int Server::seat_of(PeerId peer) const {
+    for (int i = 0; i < kMaxPlayers; ++i)
+        if (seats_[size_t(i)].here && seats_[size_t(i)].peer == peer) return i;
+    return -1;
+}
+
+void Server::step() {
+    happenings_.clear();
+    link_.receive(happenings_);
+    for (const ServerLink::Happening& h : happenings_) {
+        if (h.kind == ServerLink::Happening::Kind::kMessage) read(h.peer, h.bytes);
+        if (h.kind == ServerLink::Happening::Kind::kLeft) leave(seat_of(h.peer));
+    }
+    // Places are kept for a while, but not in the lobby, where nobody has anything to lose.
+    for (int i = 0; i < kMaxPlayers; ++i) {
+        Seat& s = seats_[size_t(i)];
+        if (!s.person || s.here) continue;
+        const Stage stage = match_.round().stage;
+        const bool idle = stage == Stage::kWaiting || stage == Stage::kMatchOver;
+        if (!idle && match_.now() - s.left_at < Tick(ticks(options_.keep_place_seconds))) continue;
+        match_.remove_player(i);
+        s = {};
+    }
+    keep_bots();
+
+    std::array<Input, kMaxPlayers> inputs;
+    for (int i = 0; i < kMaxPlayers; ++i) inputs[size_t(i)] = input_for(i);
+    match_.step(inputs);
+    for (int i = 0; i < kMaxPlayers; ++i)
+        if (seats_[size_t(i)].here) send_to(i);
+    link_.flush();
+}
+
+void Server::keep_bots() {
+    if (!options_.bots) return;
+    if (people() == 0) return;
+    while (true) {
+        const int i = match_.add_player("", true);
+        if (i < 0) break;
+        // A name nobody here has yet.
+        std::string name;
+        do name = kBotNames[bots_made_++ % int(std::size(kBotNames))];
+        while (std::any_of(match_.players().begin(), match_.players().end(), [&](const Player& p) { return p.present && p.name == name; }));
+        match_.players()[size_t(i)].name = name;
+        bots_[size_t(i)] = std::make_unique<Bot>(paths_, uint32_t(random_bits()), options_.bot_skill);
+    }
+}
+
+Input Server::input_for(int player) {
+    const Player& p = match_.players()[size_t(player)];
+    if (!p.present) return {};
+    if (p.bot) return bots_[size_t(player)] ? bots_[size_t(player)]->think(match_, player) : Input{};
+    Seat& s = seats_[size_t(player)];
+    if (!s.here) {
+        // Stand still, looking the same way.
+        Input still = s.last;
+        still.buttons = 0;
+        still.right = still.forward = 0;
+        still.choice = 0;
+        still.seen = 0;
+        return still;
+    }
+    const Tick due = match_.now() + 1;
+    // One input for each step, whatever arrives, so nobody can move faster by sending more.
+    if (s.input_tick[due % 64] == due) s.last = s.inputs[due % 64];
+    else s.last.seen += 256;  // Late or lost: carry on as before.
+    return s.last;
+}
+
+void Server::read(PeerId peer, const Bytes& bytes) {
+    if (bytes.empty() || bytes.size() > 1200) return;
+    BitReader in(bytes);
+    const FromPlayer kind = kind_from_player(in);
+    const int player = seat_of(peer);
+    if (kind == FromPlayer::kHello) {
+        Hello hello;
+        if (player >= 0 || !read_hello(in, hello)) return;
+        if (hello.protocol != kProtocol) {
+            link_.send(peer, write_refused(Refusal::kOtherVersion), Delivery::kInOrder);
+            return;
+        }
+        welcome(peer, hello);
+        return;
+    }
+    if (player < 0) return;
+    Seat& s = seats_[size_t(player)];
+    if (kind == FromPlayer::kInputs) {
+        InputPacket packet;
+        if (!read_inputs(in, packet)) return;
+        const Tick now = match_.now();
+        if (packet.has_view > s.has_view && packet.has_view <= now) s.has_view = packet.has_view;
+        for (size_t i = 0; i < packet.inputs.size(); ++i) {
+            const Tick tick = packet.newest - Tick(i);
+            if (tick <= now || tick > now + 60 || s.input_tick[tick % 64] == tick) continue;
+            s.inputs[tick % 64] = packet.inputs[i];
+            s.input_tick[tick % 64] = tick;
+        }
+        // Also measured when it came too late, so the player's machine learns to run further ahead.
+        if (int32_t(packet.newest - s.newest_input) > 0 && packet.newest <= now + 600) s.newest_input = packet.newest;
+    } else if (kind == FromPlayer::kWish) {
+        Wish wish;
+        if (!read_wish(in, wish)) return;
+        Player& p = match_.players()[size_t(player)];
+        p.ready = wish.ready;
+        p.wants_rematch = wish.rematch && match_.round().stage == Stage::kMatchOver;
+        p.talking = wish.talking;
+        if (allowed(wish.loadout) && !(wish.loadout == p.loadout)) {
+            p.loadout = wish.loadout;
+            // Hunters may still change their mind while they wait.
+            if (p.actor.alive && p.actor.team == Team::kHunters && match_.round().stage == Stage::kHiding) give_weapons(p.actor, p.loadout);
+        }
+        if (wish.side >= 0) match_.set_side(player, wish.side);
+    }
+}
+
+void Server::welcome(PeerId peer, const Hello& hello) {
+    int player = -1;
+    bool fresh = false;
+    // Someone coming back to the place that was kept for them.
+    if (hello.token)
+        for (int i = 0; i < kMaxPlayers; ++i)
+            if (seats_[size_t(i)].person && seats_[size_t(i)].token == hello.token) player = i;
+    if (player >= 0) {
+        Seat& s = seats_[size_t(player)];
+        if (s.here) link_.drop(s.peer);
+        s.inputs = {};
+        s.input_tick = {};
+        s.has_view = 0;
+        s.last_roster.clear();
+    } else {
+        const std::string name = clean_name(hello.name);
+        player = match_.add_player(name);
+        if (player < 0) {
+            // A bot gives up its place, on the side with fewer people.
+            int on_side[2] = {0, 0};
+            for (const Player& p : match_.players())
+                if (p.present && !p.bot) ++on_side[p.side];
+            const int side = on_side[1] < on_side[0] ? 1 : 0;
+            int bot = -1;
+            for (int i = 0; i < kMaxPlayers; ++i) {
+                const Player& p = match_.players()[size_t(i)];
+                if (p.present && p.bot && (bot < 0 || p.side == side)) bot = i;
+            }
+            if (bot >= 0) {
+                match_.remove_player(bot);
+                bots_[size_t(bot)].reset();
+                player = match_.add_player(name);
+            }
+        }
+        if (player < 0) {
+            link_.send(peer, write_refused(Refusal::kFull), Delivery::kInOrder);
+            return;
+        }
+        fresh = true;
+        seats_[size_t(player)] = {};
+        seats_[size_t(player)].token = random_bits() | 1;
+    }
+    Seat& s = seats_[size_t(player)];
+    s.person = s.here = true;
+    s.peer = peer;
+    s.newest_input = match_.now();
+    s.knowledge = std::make_unique<Knowledge>(sight_, uint32_t(random_bits()));
+    Player& p = match_.players()[size_t(player)];
+    p.connected = true;
+    if (allowed(hello.loadout)) p.loadout = hello.loadout;
+    if (fresh && p.actor.alive && p.actor.team == Team::kHunters) give_weapons(p.actor, p.loadout);
+    link_.send(peer, write_welcome({uint8_t(player), s.token, match_.map().id, match_.rules()}), Delivery::kInOrder);
+}
+
+void Server::leave(int player) {
+    if (player < 0) return;
+    Seat& s = seats_[size_t(player)];
+    s.here = false;
+    s.left_at = match_.now();
+    match_.players()[size_t(player)].connected = false;
+    match_.players()[size_t(player)].ready = false;
+    match_.players()[size_t(player)].talking = false;
+}
+
+Roster Server::roster_for(int viewer) const {
+    Roster roster;
+    const std::array<Player, kMaxPlayers>& players = match_.players();
+    const Team mine = players[size_t(viewer)].actor.team;
+    const Stage stage = match_.round().stage;
+    const bool playing = stage == Stage::kHiding || stage == Stage::kHunt || stage == Stage::kFrenzy;
+    for (int i = 0; i < kMaxPlayers; ++i) {
+        const Player& p = players[size_t(i)];
+        RosterRow& r = roster[size_t(i)];
+        if (!p.present) continue;
+        r.present = true;
+        r.bot = p.bot;
+        r.connected = p.connected;
+        r.alive = p.actor.alive;
+        r.ready = p.ready;
+        r.rematch = p.wants_rematch;
+        r.talking = p.talking && (!playing || p.actor.team == mine);
+        r.name = p.name;
+        r.side = p.side;
+        r.colour = p.colour;
+        const Seat& s = seats_[size_t(i)];
+        r.ping_ms = uint16_t(s.here ? clamp(float(link_.ping_ms(s.peer) + 5) / 10, 0, 999) * 10 : 0);
+        r.pops = uint16_t(p.score.pops);
+        r.prop_hits = uint16_t(p.score.prop_hits);
+        r.decoys_popped = uint16_t(p.score.decoys_popped);
+        r.rounds_survived = uint16_t(p.score.rounds_survived);
+        r.seconds_survived = uint16_t(p.score.ticks_survived / kStepsPerSecond);
+        // Watching this climb would tell a Hunter that a shot had passed close to someone.
+        r.shots_baited = uint16_t(playing && mine == Team::kHunters && p.actor.team == Team::kProps ? 0 : p.score.shots_baited);
+    }
+    return roster;
+}
+
+void Server::send_to(int player) {
+    Seat& s = seats_[size_t(player)];
+    const Tick now = match_.now();
+
+    if (now % 6 == Tick(player) % 6 || s.last_roster.empty()) {
+        Bytes roster = write_roster(roster_for(player));
+        if (roster != s.last_roster) {
+            link_.send(s.peer, roster, Delivery::kInOrder);
+            s.last_roster = std::move(roster);
+        }
+    }
+    std::vector<Event> events;
+    s.knowledge->listen(match_, player, events);
+    // Forty at most fit in one network packet.
+    for (size_t from = 0; from < events.size(); from += 40)
+        link_.send(s.peer, write_events(now, {events.begin() + long(from), events.begin() + long(std::min(events.size(), from + 40))}), Delivery::kInOrder);
+
+    static const View kNothing;
+    const View& kept = s.views[s.has_view % kViewsKept];
+    const bool known = s.has_view && kept.tick == s.has_view && now - s.has_view < kViewsKept;
+    const View& base = known ? kept : kNothing;
+    View view;
+    s.knowledge->look(match_, player, base, kNewObjects, view);
+    UpdateHead head;
+    head.tick = now;
+    head.base = known ? base.tick : 0;
+    head.lead = int8_t(clamp(float(int32_t(s.newest_input - now)), -100, 100));
+    link_.send(s.peer, write_update(head, view, base), Delivery::kNewest);
+    s.views[now % kViewsKept] = std::move(view);
+}
+
+}  // namespace ph

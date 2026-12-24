@@ -1,0 +1,72 @@
+// What each weapon does. How it looks and sounds lives elsewhere.
+#pragma once
+#include <span>
+
+#include "core/math.h"
+
+namespace ph {
+
+enum class WeaponSlot : uint8_t { kPrimary, kSidearm, kMelee };
+constexpr int kWeaponSlots = 3;
+
+struct Weapon {
+    const char* id;
+    const char* name;
+    const char* kind;               // For the menus.
+    WeaponSlot slot;
+
+    float damage = 0;               // Per pellet, up close.
+    float far_damage = 0;           // At `far` and beyond.
+    float near = 0, far = 0;        // Metres. Damage falls between the two.
+    float range = 60;
+    int pellets = 1;
+
+    float shots_per_minute = 0;
+    bool automatic = false;
+    int magazine = 0;
+    float reload = 0;               // Seconds. For one shell when `one_at_a_time`.
+    float reload_empty = 0;         // Longer, because the bolt has to be worked too.
+    bool one_at_a_time = false;     // Loads shell by shell and can stop early to shoot.
+    float draw = 0.4f;              // Seconds before it can be used after switching to it.
+
+    float hip_spread = 0;           // Half angle in degrees, standing still.
+    float aimed_spread = 0;
+    float moving_spread = 0;        // Added at full speed, from the hip.
+    float air_spread = 4;
+    float shot_spread = 0;          // Added by each shot, up to max_shot_spread.
+    float max_shot_spread = 0;
+    float aim_time = 0.16f;         // Seconds from hip to fully aimed.
+    float aimed_view = 0.8f;        // Field of view is multiplied by this when aimed.
+
+    // Kick of each shot in degrees: up, then sideways. Follows the pattern, then repeats its tail.
+    float kick_up = 0;
+    float kick_side = 0;
+    float settle = 9;               // How fast the view comes back down. Higher is quicker.
+
+    float speed = 1;                // Multiplies running speed while held.
+    float aimed_speed = 0.7f;
+    float loudness = 1;             // How far others hear it, compared with a normal gun.
+
+    float swing_reach = 0;          // Melee only.
+    float swing_radius = 0;
+    float swing_hits_after = 0;     // Seconds from pressing to the blow landing.
+};
+
+std::span<const Weapon> weapon_table();
+int find_weapon(const char* id);    // -1 if there is none.
+
+// Upwards and sideways kick of shot number `n` in one burst, in degrees.
+float2 kick(const Weapon& weapon, int n);
+
+// Where each pellet goes, as an offset in degrees. The same on every machine for the same seed.
+float2 scatter(float spread_degrees, uint32_t seed, int pellet);
+
+float damage_at(const Weapon& weapon, float distance);
+
+struct Loadout {
+    uint8_t weapon[kWeaponSlots] = {0, 4, 5};
+    bool operator==(const Loadout&) const = default;
+};
+bool allowed(const Loadout& loadout);
+
+}  // namespace ph

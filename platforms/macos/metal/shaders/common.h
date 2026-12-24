@@ -13,6 +13,17 @@ inline float2 spiral_point(int i, int count, float turn) {
     return r * float2(cos(a), sin(a));
 }
 
+// Where opposite directions blend to nothing, any direction will do. Dividing by zero would spread black
+// across the picture.
+inline float3 unit_or(float3 v, float3 otherwise) {
+    float d = dot(v, v);
+    return d > 1e-12f ? v * rsqrt(d) : otherwise;
+}
+// How a direction turns with its object, which may be stretched more one way than another.
+inline float3 turn_normal(float4x4 m, float3 n) {
+    return m[0].xyz * (n.x / dot(m[0].xyz, m[0].xyz)) + m[1].xyz * (n.y / dot(m[1].xyz, m[1].xyz)) + m[2].xyz * (n.z / dot(m[2].xyz, m[2].xyz));
+}
+
 inline float2 octahedral_encode(float3 n) {
     n /= abs(n.x) + abs(n.y) + abs(n.z);
     float2 s = select(float2(-1), float2(1), n.xy >= 0);
@@ -24,6 +35,18 @@ inline float3 octahedral_decode(float2 e) {
     n.xy += select(float2(t), float2(-t), n.xy >= 0);
     return normalize(n);
 }
+
+// The same functions are in render/pack.h.
+inline float3 unpack_direction(uint p) { return octahedral_decode(unpack_snorm2x16_to_float(p)); }
+inline uint pack_direction(float3 d) { return pack_float_to_snorm2x16(octahedral_encode(d)); }
+inline uint pack_tangent(float3 d, uint side_bit) { return (pack_direction(d) & ~1u) | side_bit; }
+inline float tangent_side(uint p) { return p & 1 ? -1.f : 1.f; }
+
+// A list of pictures that any surface can pick from.
+struct Picture {
+    texture2d<float> image;
+};
+constexpr sampler kPictureSampler(filter::linear, mip_filter::linear, address::repeat, max_anisotropy(8));
 
 // --- Stored bounce light ---
 // Three small volumes, one for each colour. Each point holds the average light (x) and the
@@ -37,7 +60,7 @@ inline float bounce_channel(float4 c, float3 n) {
     float strength = min(length(c.yzw), average * 0.98f);
     float3 d = strength > 1e-6f ? normalize(c.yzw) : n;
     float ratio = strength / average;
-    float q = 0.5f * (1 + dot(d, n)), p = 1 + 2 * ratio, a = (1 - ratio) / (1 + ratio);
+    float q = saturate(0.5f * (1 + dot(d, n))), p = 1 + 2 * ratio, a = (1 - ratio) / (1 + ratio);
     return average * (a + (1 - a) * (p + 1) * pow(q, p));
 }
 
@@ -99,9 +122,15 @@ inline float sun_visible_in(int c, float3 p, float3 n, float turn, depth2d_array
         if (d < q.z - bias) { total += d; ++blockers; }
     }
     if (blockers == 0) return 1;
-    if (blockers == 8) return 0;  // Deep in shade, so there is no edge here to soften.
     float gap = (q.z - total / blockers) * range;
     float width = clamp(gap * f.sun_direction.w, 1.3f * texel, 0.22f) * to_uv;
+    if (blockers == 8) {
+        // Almost certainly deep in shade. Four looks make sure, because a narrow gap can let the sun through.
+        float any = 0;
+        for (int i = 2; i < 16; i += 4)
+            any += map.sample_compare(compare, uv + spiral_point(i, 16, turn) * width, uint(c), q.z - bias, level(0));
+        if (any == 0) return 0;
+    }
     float lit = 0;
     for (int i = 0; i < 16; ++i)
         lit += map.sample_compare(compare, uv + spiral_point(i, 16, turn) * width, uint(c), q.z - bias, level(0));

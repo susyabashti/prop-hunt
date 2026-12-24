@@ -92,6 +92,10 @@ inline float3 normalize(float3 v) {
 }
 inline float radians(float degrees) { return degrees * (kPi / 180.f); }
 
+struct Aabb {
+    float3 lo, hi;
+};
+
 // Column-major, like the GPU.
 struct float4x4 {
     float4 c[4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {0, 0, 0, 1}};
@@ -110,6 +114,11 @@ float4x4 inverse(const float4x4& m);
 inline float4x4 translation(float3 t) {
     float4x4 m;
     m.c[3] = float4(t, 1);
+    return m;
+}
+inline float4x4 scaling(float3 s) {
+    float4x4 m;
+    m.c[0].x = s.x, m.c[1].y = s.y, m.c[2].z = s.z;
     return m;
 }
 inline float4x4 scaling(float s) {

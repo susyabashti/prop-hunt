@@ -1,0 +1,98 @@
+// Solid things, and the questions movement and shooting ask about them. Jolt Physics does the
+// geometry behind this header, and nothing outside solids.cpp needs to know about it.
+#pragma once
+#include <memory>
+#include <vector>
+
+#include "core/quat.h"
+
+namespace ph {
+
+enum class Material : uint8_t { kStone, kWood, kMetal, kCeramic, kGlass, kFabric, kRubber, kPlaster, kWater, kFlesh };
+
+// Stands upright with its origin at the centre of its base, like every model.
+struct SolidShape {
+    enum class Kind : uint8_t { kBox, kCylinder, kCapsule };
+    Kind kind = Kind::kBox;
+    float3 size;  // Full width, height and depth. Width and depth may differ for every kind.
+};
+
+// Part of the map. Never moves.
+struct StaticSolid {
+    SolidShape shape;
+    Pose pose;
+    Material material = Material::kStone;
+    bool see_through = false;  // Railings, glass, and anything that is not drawn.
+};
+
+using ShapeId = uint16_t;
+
+// Something that can come, go or move: a loose object, a decoy or a living Prop.
+struct Body {
+    uint32_t id = 0;       // Never 0. That stands for the map.
+    ShapeId shape = 0;
+    Pose pose;
+    bool living = false;   // Living Props do not get in each other's way.
+};
+
+// Which bodies a question should leave out.
+struct Skip {
+    uint32_t self = 0;
+    bool living = false;
+    bool all_bodies = false;
+    std::vector<uint32_t> also;
+    bool skips(const Body& b) const;
+};
+
+struct Touch {
+    float3 normal;         // Points out of the solid.
+    float depth = 0;       // Below 0 is a gap.
+    uint32_t body = 0;
+};
+
+struct SweepHit {
+    float distance = 0;
+    float3 normal;
+    uint32_t body = 0;
+};
+
+struct RayHit {
+    float distance = 0;
+    float3 point, normal;
+    uint32_t body = 0;     // 0 is the map.
+    Material material = Material::kStone;  // Only set for the map.
+};
+
+class Solids {
+public:
+    // `shapes` are the shapes bodies and questions can use, by index.
+    Solids(const std::vector<StaticSolid>& map, const std::vector<SolidShape>& shapes);
+    ~Solids();
+    Solids(Solids&&) noexcept;
+    Solids& operator=(Solids&&) noexcept;
+
+    const SolidShape& shape(ShapeId id) const { return shapes_[id]; }
+
+    std::vector<Body>& bodies() { return bodies_; }
+    const std::vector<Body>& bodies() const { return bodies_; }
+
+    // Everything within `reach` of the shape.
+    void touches(ShapeId shape, const Pose& pose, float reach, const Skip& skip, std::vector<Touch>& out) const;
+    bool fits(ShapeId shape, const Pose& pose, const Skip& skip, float tolerance = 0.01f) const;
+
+    // Moves the shape along `travel` until something is in the way. Sliding along a surface or moving
+    // away from it does not count.
+    bool sweep(ShapeId shape, const Pose& pose, float3 travel, const Skip& skip, SweepHit& hit) const;
+
+    bool ray(float3 from, float3 direction, float length, const Skip& skip, RayHit& hit) const;
+    // The same for one shape anywhere, such as where a Prop was a moment ago.
+    bool ray_at(ShapeId shape, const Pose& pose, float3 from, float3 direction, float length, RayHit& hit) const;
+
+private:
+    struct Geometry;
+    std::vector<SolidShape> shapes_;
+    std::vector<Body> bodies_;
+    std::unique_ptr<Geometry> geometry_;
+};
+
+}  // namespace ph

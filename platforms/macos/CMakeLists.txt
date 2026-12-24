@@ -2,7 +2,7 @@
 set(shader_dir ${CMAKE_CURRENT_SOURCE_DIR}/metal/shaders)
 file(GLOB shader_headers CONFIGURE_DEPENDS ${shader_dir}/*.h)
 set(airs)
-foreach(name surface screen bake)
+foreach(name surface screen bake bend)
   set(air ${CMAKE_CURRENT_BINARY_DIR}/${name}.air)
   add_custom_command(
     OUTPUT ${air}
@@ -21,13 +21,20 @@ add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/game_window.mm app/o
 target_include_directories(FistfulOfProps PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(FistfulOfProps PRIVATE -fobjc-arc)
 target_link_libraries(FistfulOfProps PRIVATE game "-framework AppKit" "-framework Metal" "-framework QuartzCore"
-  "-framework GameController" "-framework ImageIO" "-framework UniformTypeIdentifiers")
+  "-framework GameController" "-framework ImageIO" "-framework MetalKit" "-framework UniformTypeIdentifiers")
 set_target_properties(FistfulOfProps PROPERTIES
   OUTPUT_NAME "A Fistful of Props"
   MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in)
+
+# The app reads maps and props from inside itself. While developing, that is a link to the repo's own folder.
+add_custom_command(TARGET FistfulOfProps POST_BUILD COMMAND ${CMAKE_COMMAND} -E create_symlink
+  ${PROJECT_SOURCE_DIR}/content "$<TARGET_BUNDLE_CONTENT_DIR:FistfulOfProps>/Resources/content" VERBATIM)
 
 # Sends real key, mouse and resize events through the window. Opens it for a moment.
 add_test(NAME mac_input COMMAND FistfulOfProps --input-test)
 
 # Draws a few plain shapes at each time of day and compares their colours with the approved art book.
 add_test(NAME mac_light COMMAND FistfulOfProps --light-check)
+
+# Looks around the plaza for patches that came out black.
+add_test(NAME mac_plaza COMMAND FistfulOfProps --plaza-check)

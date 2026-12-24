@@ -25,19 +25,60 @@ These are ceilings, not goals. Tiny props get plenty because Hunters inspect the
 
 ### Characters
 
-The model loader is not written yet. These are the limits it will be built to.
+The loader refuses a file that breaks one of these limits, and says why.
 
 | | Limit |
 | :--- | ---: |
 | Bones in one skeleton | 128 |
 | Bones pulling on one vertex | 4 |
-| Expressions (morph targets) stored | 64 |
-| Expressions blended at once | 8 |
+| Expressions (morph targets) stored in one mesh | 64 |
+| Expressions showing at once. With more, the 8 strongest show | 8 |
 
 - Keep the head as its own mesh part. Expressions then store only the head's vertices, which keeps
   memory small.
 - Expressions store position and normal changes. Name each one, such as `smile` or `blink-left`.
+- Leave expressions at 0 in an animation unless it uses them. An animation is played as it is written, so
+  one that holds five faces fully on shows all five at once.
 - Animations are named too, and run at 30 keys per second. The game blends between them.
+- Hair and other shapes with holes use the glTF `MASK` alpha mode. They are drawn from both sides.
+  Hunters' materials marked two-sided are too. Everything else is drawn from the front only, even when marked
+  two-sided, because most tools mark every material.
+
+### First-person weapons
+
+- One file holds the weapon, both gloved hands and every clip. The eye is at the origin, looking along -Z,
+  and the view is 37.8 degrees from top to bottom.
+- Each moving part of the weapon is its own node, such as `magazine` or `bolt`.
+- Clips are named `draw`, `fire`, `reload` and `inspect`. A node that a clip does not move goes back to its rest
+  position.
+- A clip's extras may hold `length` in seconds and `events`, a list of `time` and `name`, such as
+  `magazine-out`. The game reports each one as it passes, for sounds and effects. After `ready` the player can
+  fire again.
+
+### What the loader refuses
+
+It checks every number in a file and gives a reason when it says no. The common ones are pictures kept
+outside the file, mirrored nodes (apply the scale before exporting), more than four bones on a vertex, and
+occlusion kept in a different picture from roughness and metalness.
+
+Tangents may be left out. The loader works them out in the way that baking tools expect (MikkTSpace).
+
+### Trying a file
+
+These work before a model has a place in the game:
+
+```bash
+"build/platforms/macos/A Fistful of Props.app/Contents/MacOS/A Fistful of Props" --hands weapon.glb
+```
+
+```bash
+"build/platforms/macos/A Fistful of Props.app/Contents/MacOS/A Fistful of Props" --hunter hunter.glb
+```
+
+`--hands` puts a weapon in your hands: click to fire, R to reload, F to inspect. `--hunter` stands any model in
+the plaza and plays its first animation. Add `--expression smile=1` to see a face. Add
+`--screenshot out.png --clip reload --clip-time 1.0` to save a picture of one moment instead of opening
+the window.
 
 ### Nothing may give a living Prop away
 
@@ -69,7 +110,7 @@ browser viewers as well as in the game.
 | Wood, stone, plaster, painted surfaces | Standard metallic-roughness |
 | Brushed brass, iron, steel | Metalness 1 plus `KHR_materials_anisotropy` |
 | Glazed ceramic, glossy paint, candy coat | `KHR_materials_clearcoat` |
-| Pearlescent finishes | `KHR_materials_iridescence` |
+| Pearlescent finishes | `KHR_materials_iridescence` (loads, but is not drawn yet) |
 | Velvet, burlap, felt | `KHR_materials_sheen` |
 | Glass and liquids | `KHR_materials_transmission`, `_ior`, `_volume` |
 | Lamps, forge, glowing liquid | `emissive` plus `KHR_materials_emissive_strength` |

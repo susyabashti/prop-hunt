@@ -18,6 +18,13 @@ struct World {
     const device GpuMesh* meshes;
     const device GpuMaterial* materials;
     const device GpuLight* lamps;
+    const device Picture* pictures;
+
+    // A small, blurred copy is enough for light that bounces.
+    float3 colour_of(uint image, float2 uv) const {
+        texture2d<float> t = pictures[image - 1].image;
+        return t.sample(kPictureSampler, uv, level(max(float(t.get_num_mip_levels()) - 5, 0.f))).xyz;
+    }
 };
 
 inline uint scramble(uint v) {
@@ -56,15 +63,21 @@ inline Seen look_along_ray(World w, float3 from, float3 d, BounceLight bounce, b
     const device GpuMaterial& m = w.materials[instance.material];
     float2 b = hit.triangle_barycentric_coord;
     float3 n = 0;
+    float2 uv = 0;
     for (int c = 0; c < 3; ++c) {
         const device GpuVertex& v = w.vertices[mesh.base_vertex + w.indices[mesh.first_index + hit.primitive_id * 3 + c]];
-        n += float3(v.nx, v.ny, v.nz) * (c == 0 ? 1 - b.x - b.y : c == 1 ? b.x : b.y);
+        const float part = c == 0 ? 1 - b.x - b.y : c == 1 ? b.x : b.y;
+        n += unpack_direction(v.normal) * part;
+        uv += float2(v.u, v.v) * part;
     }
-    n = normalize((instance.transform * float4(n, 0)).xyz);
+    n = unit_or(turn_normal(instance.transform, n), -d);
     if (dot(n, d) > 0.02f) return {float3(0), true};
     float3 p = from + d * hit.distance + n * 0.004f;
     int kind = int(m.pattern.x);
     float3 base = kind == PH_PATTERN_STRIPES || kind == PH_PATTERN_WOOD ? mix(m.base_metallic.xyz, m.second_wet.xyz, 0.4f) : m.base_metallic.xyz;
+    float3 glow = m.emissive_alpha.xyz * f.sun_colour.w;
+    if (m.colour_image) base *= w.colour_of(m.colour_image, uv);
+    if (m.glow_image) glow *= w.colour_of(m.glow_image, uv);
     float3 light = bounce_light(bounce, p, n, f);
     float sun = dot(n, f.sun_direction.xyz);
     if (sun > 0 && open_path(w, p, f.sun_direction.xyz, 200)) light += f.sun_colour.xyz * (sun / 3.14159265f);
@@ -77,18 +90,18 @@ inline Seen look_along_ray(World w, float3 from, float3 d, BounceLight bounce, b
         if (l.x > 1e-4f && facing > 0 && open_path(w, p, to_lamp, max(length(w.lamps[k].position_radius.xyz - p) - 0.22f, 0.01f)))
             light += l * (facing * lamps / 3.14159265f);
     }
-    return {base * light + (show_lamps ? m.emissive_alpha.xyz * f.sun_colour.w : float3(0)), false};
+    return {base * light + (show_lamps ? glow : float3(0)), false};
 }
 
 kernel void bake_points(uint3 id [[thread_position_in_grid]], constant GpuFrame& f [[buffer(0)]], constant BakePass& pass [[buffer(1)]],
                         instance_acceleration_structure shape [[buffer(2)]], const device GpuVertex* vertices [[buffer(3)]],
                         const device uint* indices [[buffer(4)]], const device GpuInstance* instances [[buffer(5)]],
                         const device GpuMesh* meshes [[buffer(6)]], const device GpuMaterial* materials [[buffer(7)]],
-                        const device GpuLight* lamps [[buffer(8)]], texture3d<float> red [[texture(0)]], texture3d<float> green [[texture(1)]],
+                        const device GpuLight* lamps [[buffer(8)]], const device Picture* pictures [[buffer(9)]], texture3d<float> red [[texture(0)]], texture3d<float> green [[texture(1)]],
                         texture3d<float> blue [[texture(2)]], texture3d<float, access::read_write> sum_red [[texture(3)]],
                         texture3d<float, access::read_write> sum_green [[texture(4)]], texture3d<float, access::read_write> sum_blue [[texture(5)]],
                         texture3d<float, access::read_write> inside [[texture(6)]]) {
-    World w = {shape, vertices, indices, instances, meshes, materials, lamps};
+    World w = {shape, vertices, indices, instances, meshes, materials, lamps, pictures};
     float3 p = f.gi_origin_spacing.xyz + float3(id) * f.gi_origin_spacing.w;
     uint state = scramble(id.x + 97u * id.y + 7919u * id.z + 104729u * pass.seed);
     float turn = random(state), lift = random(state);
@@ -168,9 +181,9 @@ kernel void bake_reflection(uint3 id [[thread_position_in_grid]], constant GpuFr
                             instance_acceleration_structure shape [[buffer(2)]], const device GpuVertex* vertices [[buffer(3)]],
                             const device uint* indices [[buffer(4)]], const device GpuInstance* instances [[buffer(5)]],
                             const device GpuMesh* meshes [[buffer(6)]], const device GpuMaterial* materials [[buffer(7)]],
-                            const device GpuLight* lamps [[buffer(8)]], texture3d<float> red [[texture(0)]], texture3d<float> green [[texture(1)]],
+                            const device GpuLight* lamps [[buffer(8)]], const device Picture* pictures [[buffer(9)]], texture3d<float> red [[texture(0)]], texture3d<float> green [[texture(1)]],
                             texture3d<float> blue [[texture(2)]], texturecube<float, access::write> out [[texture(3)]]) {
-    World w = {shape, vertices, indices, instances, meshes, materials, lamps};
+    World w = {shape, vertices, indices, instances, meshes, materials, lamps, pictures};
     uint state = scramble(id.x + 4099u * id.y + 65537u * id.z);
     float3 sum = 0;
     for (uint k = 0; k < pass.rays; ++k)

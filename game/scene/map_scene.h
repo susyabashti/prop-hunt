@@ -1,0 +1,44 @@
+// Turns a finished map into something to draw, and keeps the loose objects in it up to date.
+#pragma once
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "assets/model.h"
+#include "scene/scene.h"
+#include "sim/map_file.h"
+
+namespace ph {
+
+// Fills an empty scene with the map's shapes, lamps and light settings.
+bool make_map_scene(const MapFile& map, std::shared_ptr<const Model> shapes, Scene& scene, std::string& error);
+// The same from the content folder. A map without its map.glb yet is drawn as its plain solids, so that it can
+// be walked and tried before its art is ready.
+bool load_map_scene(const std::string& content, const MapFile& map, Scene& scene, std::string& error);
+
+// Everything that looks like a prop: loose objects, decoys and disguised players. They all go through the
+// same few lines, so nothing on screen can give a player away.
+class PropsOnShow {
+public:
+    // Loads the models of one map's props, and makes room to show `most` of them at once.
+    // Call before the renderer is made from the scene.
+    bool load(const std::string& content, MapId map, int most, Scene& scene, std::string& error);
+
+    // Shows a form, by its place in form_table(), standing at `pose`. A form of -1 hides whatever was there.
+    // A form from another map also shows nothing.
+    void show(Scene& scene, int slot, int form, const Pose& pose);
+
+    int most() const { return int(shown_.size()); }
+
+private:
+    struct Part {
+        uint32_t mesh, material;
+        bool transparent, cutout;
+        float4x4 place;
+    };
+    std::vector<std::vector<Part>> forms_;  // For each form. Empty for those of other maps.
+    std::vector<int> shown_;                // The form in each slot.
+    size_t first_instance_ = 0, parts_ = 0; // Each slot has room for the prop with the most parts.
+};
+
+}  // namespace ph

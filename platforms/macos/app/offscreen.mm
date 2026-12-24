@@ -5,9 +5,12 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 #include <algorithm>
+#include <chrono>
 #include <mutex>
+#include <random>
 
 #import "metal/renderer.h"
+#include "scene/puppet.h"
 #include "scene/greybox.h"
 #include "scene/light_card.h"
 
@@ -27,6 +30,113 @@ bool phase_option(const std::vector<std::string>& a, const std::string& which, P
     else if (name == "frenzy") phase = Phase::kFinalFrenzy;
     else return false;
     return true;
+}
+
+static std::string content_folder(const std::vector<std::string>& args) { return option(args, "--content", std::string(NSBundle.mainBundle.resourcePath.UTF8String) + "/content"); }
+
+// False if there is no such map.
+static bool map_option(const std::vector<std::string>& args, MapId& id) {
+    for (int i = 0; i < kMapCount; ++i)
+        if (option(args, "--map", "") == map_folder(MapId(i))) return id = MapId(i), true;
+    return false;
+}
+
+bool make_scene(const std::vector<std::string>& args, Scene& scene, std::string& error) {
+    if (!has_option(args, "--map")) {
+        scene = make_greybox(option(args, "--load", "greybox") == "budget" ? GreyboxLoad::kFinalArtBudget : GreyboxLoad::kNormal);
+        return true;
+    }
+    MapId id;
+    if (!map_option(args, id)) {
+        error = "--map must be village, workshop or harbor";
+        return false;
+    }
+    MapFile map;
+    return load_map(content_folder(args), id, map, error) && load_map_scene(content_folder(args), map, scene, error);
+}
+
+// Puts an object in every spot, let down onto what is below, much as a round does.
+static bool fill_spots(const std::vector<std::string>& args, PropsOnShow& props, Scene& scene, std::string& error) {
+    MapId id;
+    MapFile map;
+    if (!map_option(args, id)) {
+        error = "--props needs a --map";
+        return false;
+    }
+    if (!load_map(content_folder(args), id, map, error) || !props.load(content_folder(args), id, int(map.rules.spots.size()), scene, error)) return false;
+    std::minstd_rand random(unsigned(std::stoi(option(args, "--props", "1"))));
+    const std::vector<int> forms = forms_of(id);
+    for (size_t i = 0; i < map.rules.spots.size(); ++i) {
+        const LooseSpot& spot = map.rules.spots[i];
+        std::vector<int> fitting;
+        for (int form : forms)
+            if (spot.tiers >> (form_table()[size_t(form)].tier - 1) & 1) fitting.push_back(form);
+        if (fitting.empty()) continue;
+        float ground = map.rules.lo.y;
+        for (const Aabb& s : scene.solids)
+            if (spot.at.x > s.lo.x && spot.at.x < s.hi.x && spot.at.z > s.lo.z && spot.at.z < s.hi.z && s.hi.y <= spot.at.y + 0.01f) ground = std::max(ground, s.hi.y);
+        const float turn = radians(spot.yaw + float(random() % 41) - 20);
+        props.show(scene, int(i), fitting[random() % fitting.size()], {{spot.at.x, ground, spot.at.z}, turned_by(turn)});
+    }
+    return true;
+}
+
+bool TryOut::load(const std::vector<std::string>& args, Scene& scene, std::string& error) {
+    const std::string clip = option(args, "--clip", "");
+    const float at = std::stof(option(args, "--clip-time", "0"));
+    still = !clip.empty();
+    if (has_option(args, "--props") && !fill_spots(args, props, scene, error)) return false;
+    if (has_option(args, "--hands")) {
+        auto model = load_model(option(args, "--hands", ""), error);
+        if (!model) return false;
+        hands = std::make_unique<Hands>(scene, add_model(scene, model));
+        if (still ? !hands->show(clip, at) : !hands->draw()) {
+            error = "The weapon has no clip named " + (still ? clip : std::string("draw"));
+            return false;
+        }
+    }
+    if (has_option(args, "--hunter")) {
+        auto model = load_model(option(args, "--hunter", ""), error);
+        if (!model) return false;
+        const uint32_t loaded = add_model(scene, model);
+        const int count = std::clamp(std::stoi(option(args, "--hunter-count", "1")), 1, 100);
+        const Clip* c = still && !hands ? model->find_clip(clip) : model->clips.empty() ? nullptr : &model->clips[0];
+        for (int i = 0; i < count; ++i) {
+            const float turn = 2 * kPi * float(i) / float(count);
+            const float4x4 place = count == 1 ? translation({2.4f, 0, 6.4f}) * rotation({0, 1, 0}, radians(25)) : translation({5.5f * sin(turn), 0, 1 + 5.5f * cos(turn)}) * rotation({0, 1, 0}, turn);
+            hunters.push_back(add_puppet(scene, loaded, place, PuppetKind::kHunter));
+            hunter_players.emplace_back();
+            if (c) hunter_players.back().play(*c, true);
+            hunter_players.back().advance(still && !hands ? at : float(i) * 0.37f);  // Not all in step.
+        }
+        std::string list = option(args, "--expression", "");
+        for (size_t from = 0; from < list.size();) {
+            const size_t end = std::min(list.find(',', from), list.size()), equals = list.find('=', from);
+            if (equals >= end) break;
+            expressions.push_back({list.substr(from, equals - from), std::stof(list.substr(equals + 1, end - equals - 1))});
+            from = end + 1;
+        }
+    }
+    return true;
+}
+
+void TryOut::update(Scene& scene, const CameraPose& camera, float seconds) {
+    if (still) seconds = 0;
+    if (hands) hands->update(scene, camera, seconds);
+    for (size_t h = 0; h < hunters.size(); ++h) {
+        Puppet& a = scene.puppets[hunters[h]];
+        const Model& m = *scene.models[a.model].model;
+        hunter_players[h].advance(seconds);
+        hunter_players[h].pose(m.nodes, a.pose);
+        if (!expressions.empty()) {  // Named ones replace whatever the animation asks for.
+            std::fill(a.pose.expressions.begin(), a.pose.expressions.end(), 0.f);
+            for (const ModelPart& part : m.parts)
+                for (size_t i = 0; i < part.expressions.size(); ++i)
+                    for (const auto& [name, amount] : expressions)
+                        if (part.expressions[i] == name) a.pose.expressions[size_t(a.pose.first_expression[size_t(part.node)]) + i] = amount;
+        }
+        update_puppet(scene, hunters[h]);
+    }
 }
 
 CameraPose tour(float progress) {
@@ -111,6 +221,37 @@ bool light_matches(Renderer& renderer, Scene& scene, id<MTLDevice> device, id<MT
     return all;
 }
 
+CameraPose looking(float3 from, float3 at, float degrees) {
+    const float3 ahead = normalize(at - from);
+    return {from, std::atan2(-ahead.x, -ahead.z), std::asin(ahead.y), degrees};
+}
+
+// Looks around the plaza for black patches. One bad number in one pixel can spread into a large one.
+bool nothing_is_black(Renderer& renderer, Scene& scene, id<MTLDevice> device, id<MTLTexture> target) {
+    bool all = true;
+    for (int stop = 0; stop <= 24; ++stop) {
+        CameraPose camera = tour(float(stop) / 24);
+        scene.daylight.set(Phase(stop % kPhaseCount));
+        if (stop == 24) {  // Where one was found.
+            camera = looking({3.6f, 1.6f, 9}, {2.4f, 1, 6.4f}, 60);
+            scene.daylight.set(Phase::kActiveHunt);
+        }
+        for (int i = 0; i < 6; ++i)
+            @autoreleasepool { renderer.draw(scene, camera, 2, target, nil, nullptr); }
+        renderer.wait_until_idle();
+        id<MTLBuffer> pixels = read_pixels(device, target);
+        auto* bytes = static_cast<const uint8_t*>(pixels.contents);
+        size_t black = 0;
+        const size_t count = target.width * target.height;
+        for (size_t i = 0; i < count; ++i) black += bytes[i * 4] + bytes[i * 4 + 1] + bytes[i * 4 + 2] == 0;
+        if (black * 200 < count) continue;
+        printf("FAILED stop %d: %.1f%% of the picture is black\n", stop, double(black) * 100 / double(count));
+        all = false;
+    }
+    if (all) printf("No black patches anywhere in the plaza\n");
+    return all;
+}
+
 bool save_png(id<MTLDevice> device, id<MTLTexture> texture, NSString* path) {
     NSUInteger w = texture.width, h = texture.height, row = w * 4;
     id<MTLBuffer> pixels = read_pixels(device, texture);
@@ -133,11 +274,11 @@ bool save_png(id<MTLDevice> device, id<MTLTexture> texture, NSString* path) {
 }  // namespace
 
 bool run_offscreen(const std::vector<std::string>& args, int& code) {
-    const bool shot = has_option(args, "--screenshot"), bench = has_option(args, "--benchmark"), check = has_option(args, "--light-check");
-    if (!shot && !bench && !check) return false;
+    const bool shot = has_option(args, "--screenshot"), bench = has_option(args, "--benchmark"), check = has_option(args, "--light-check"), look = has_option(args, "--plaza-check");
+    if (!shot && !bench && !check && !look) return false;
     code = 1;
     unsigned w = 0, h = 0;
-    if (sscanf((check ? std::string("1600x1000") : option(args, "--size", bench ? "3456x2234" : "1920x1200")).c_str(), "%ux%u", &w, &h) != 2 || w < 16 || h < 16 || w > 8192 || h > 8192) {
+    if (sscanf((check || look ? std::string("1600x1000") : option(args, "--size", bench ? "3456x2234" : "1920x1200")).c_str(), "%ux%u", &w, &h) != 2 || w < 16 || h < 16 || w > 8192 || h > 8192) {
         fprintf(stderr, "--size must look like 1920x1200\n");
         return true;
     }
@@ -148,7 +289,13 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
         fprintf(stderr, "--phase and --from must be hiding, hunt or frenzy\n");
         return true;
     }
-    Scene scene = card ? make_light_card() : make_greybox(budget ? GreyboxLoad::kFinalArtBudget : GreyboxLoad::kNormal);
+    Scene scene;
+    std::string error;
+    if (card) scene = make_light_card();
+    else if (!make_scene(args, scene, error)) {
+        fprintf(stderr, "%s\n", error.c_str());
+        return true;
+    }
     scene.daylight.set(phase);
     if (has_option(args, "--from")) {  // Part way through the change from one phase to the next.
         scene.daylight.set(from);
@@ -156,7 +303,11 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
         scene.daylight.advance(std::stof(option(args, "--after", "1")));
     }
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
-    std::string error;
+    TryOut try_out;
+    if (!try_out.load(args, scene, error)) {
+        fprintf(stderr, "%s\n", error.c_str());
+        return true;
+    }
     auto renderer = Renderer::create(device, [NSBundle.mainBundle URLForResource:@"shaders" withExtension:@"metallib"], scene, MTLPixelFormatBGRA8Unorm, error);
     if (!renderer) {
         fprintf(stderr, "%s\n", error.c_str());
@@ -172,12 +323,28 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
         code = light_matches(*renderer, scene, device, target) ? 0 : 1;
         return true;
     }
+    if (look) {
+        code = nothing_is_black(*renderer, scene, device, target) ? 0 : 1;
+        return true;
+    }
     if (shot) {
         CameraPose pose = card ? light_card_camera() : tour(std::stof(option(args, "--at", "0")));
+        if (has_option(args, "--from-point")) {  // x,y,z of the camera, then of what it looks at.
+            float3 p, q;
+            if (sscanf(option(args, "--from-point", "").c_str(), "%f,%f,%f,%f,%f,%f", &p.x, &p.y, &p.z, &q.x, &q.y, &q.z) != 6) {
+                fprintf(stderr, "--from-point needs six numbers\n");
+                return true;
+            }
+            pose = looking(p, q, std::stof(option(args, "--view", "80")));
+        }
         float time = std::stof(option(args, "--time", "2"));
-        if (!card) animate(scene, time);
-        for (int i = 0; i < 90; ++i)
-            @autoreleasepool { renderer->draw(scene, pose, time, target, nil, nullptr); }
+        // Lead up to the moment, so whatever is kept from frame to frame is in its usual state.
+        for (int i = 89; i >= 0; --i) {
+            const float now = time - float(i) / 120;
+            if (!card) animate(scene, now);
+            try_out.update(scene, pose, 1.f / 120);
+            @autoreleasepool { renderer->draw(scene, pose, now, target, nil, nullptr); }
+        }
         renderer->wait_until_idle();
         NSString* path = @(option(args, "--screenshot", "screenshot.png").c_str());
         if (!save_png(device, target, path)) {
@@ -192,7 +359,7 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     // First as fast as possible, which shows the frame rate the GPU can sustain. Then one frame at a
     // time, which shows what each part costs without frames overlapping.
     const int flowing = std::max(60, std::stoi(option(args, "--frames", "1200"))), alone = flowing / 2, warm_up = 240;
-    std::vector<double> cpu, gpu, apart, passes[kPassCount];
+    std::vector<double> cpu, animation, gpu, apart, passes[kPassCount];
     double last_end = 0;
     uint64_t triangles = 0, shadow_triangles = 0;
     uint32_t draws = 0;
@@ -200,8 +367,13 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     for (int i = -warm_up; i < flowing + alone; ++i) {
         @autoreleasepool {
             const bool solo = i >= flowing;
+            const auto started = std::chrono::steady_clock::now();
             float progress = solo ? float(i - flowing) / float(alone) : float(std::max(i, 0)) / float(flowing), time = float(i + warm_up) / 120.f;
             animate(scene, time);
+            try_out.update(scene, tour(progress), 1.f / 120);
+            if (try_out.hands && try_out.hands->ready()) try_out.hands->reload();  // Always busy, so the time includes it.
+            const double animated_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+            if (i >= 0) animation.push_back(animated_ms);
             renderer->draw(scene, tour(progress), time, target, nil, [&, i, solo](const FrameTiming& t) {
                 std::lock_guard<std::mutex> hold(lock);
                 if (i >= 0) {
@@ -226,7 +398,7 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     for (int p = 0; p < kPassCount; ++p) [parts addObject:@{@"name" : @(kPassNames[p]), @"ms" : summary(passes[p])}];
     NSDictionary* report = @{
         @"device" : device.name, @"width" : @(w), @"height" : @(h), @"frames" : @(flowing), @"solo_frames" : @(alone), @"load" : budget ? @"budget" : @"greybox",
-        @"cpu_ms" : summary(cpu), @"gpu_ms" : summary(gpu), @"frame_apart_ms" : summary(apart), @"passes" : parts,
+        @"cpu_ms" : summary(cpu), @"animation_ms" : summary(animation), @"gpu_ms" : summary(gpu), @"frame_apart_ms" : summary(apart), @"passes" : parts,
         @"most_triangles" : @(triangles), @"most_shadow_triangles" : @(shadow_triangles), @"most_draws" : @(draws), @"lamps" : @(scene.lights.size()),
         @"bake_seconds" : @(renderer->bake_seconds()), @"gpu_memory_mb" : @(double(device.currentAllocatedSize) / 1048576.0),
     };

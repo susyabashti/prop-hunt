@@ -19,10 +19,39 @@ PH_SHARED_BEGIN
 #define PH_PATTERN_STONE 4
 #define PH_PATTERN_WATER 5
 
+// Directions are packed into 32 bits each. See render/pack.h. The tangent also holds which side the
+// third direction is on, because mirrored halves share one picture.
 struct GpuVertex {
     float px, py, pz;
-    float nx, ny, nz;
-    float tx, ty, tz;
+    uint32_t normal, tangent;
+    float u, v;
+};
+
+// Which four bones pull on a vertex, and how hard. A byte for each.
+struct GpuInfluence {
+    uint32_t bones, weights;
+};
+
+// How far one expression moves a vertex and its normal, as fractions of GpuBend::morph_size.
+struct GpuMorph {
+    int16_t mx, my, mz, nx, ny, nz;
+};
+
+#define PH_ACTIVE_EXPRESSIONS 8
+#define PH_NOTHING 0xFFFFFFFFu
+
+// Bends one mesh part into the shape it has this frame.
+struct GpuBend {
+    uint32_t first_vertex, vertex_count;
+    uint32_t first_influence;  // PH_NOTHING when no bones pull on it.
+    uint32_t first_bone;
+    uint32_t first_out;        // Where the result goes, in the frame's own vertices.
+    uint32_t first_morph;      // Each expression has vertex_count entries, one after another.
+    uint32_t expressions;      // How many are active now.
+    uint32_t unused;
+    float4 morph_size;         // x movement in metres, y normal change
+    uint32_t which[PH_ACTIVE_EXPRESSIONS];
+    float amount[PH_ACTIVE_EXPRESSIONS];
 };
 
 struct GpuMesh {
@@ -37,8 +66,11 @@ struct GpuInstance {
     uint32_t mesh;
     uint32_t material;
     uint32_t lamps;  // One bit for each lamp close enough to light this object.
-    uint32_t hunter; // 1 for a Hunter, who gets the edge light. Never set it on a Prop.
+    uint32_t flags;
 };
+
+#define PH_HUNTER 1   // Gets the edge light. Never set it on a Prop.
+#define PH_IN_HAND 2  // The player's own weapon and hands, drawn over the world.
 
 struct GpuMaterial {
     float4 base_metallic;   // rgb colour, a metalness
@@ -48,6 +80,8 @@ struct GpuMaterial {
     float4 emissive_alpha;  // rgb light given off, a opacity
     float4 second_wet;      // rgb second pattern colour, a wetness
     float4 pattern;         // kind, scale, strength, unused
+    float4 image_use;       // strength of the normal image, of the stored occlusion, opacity below which there is a hole, unused
+    uint32_t colour_image, surface_image, normal_image, glow_image;  // One more than the place in Scene::images, or 0 for none.
 };
 
 struct GpuLight {
@@ -61,6 +95,7 @@ struct GpuFrame {
     float4x4 view_projection;
     float4x4 inverse_view_projection;
     float4x4 previous_view_projection;
+    float4x4 hand_view_projection;  // For the player's own weapon and hands.
     float4x4 shadow_matrix[PH_CASCADES];
     float4 cascade_far;        // View distance where each cascade ends.
     float4 cascade_texel;      // World size of one shadow texel in each cascade.

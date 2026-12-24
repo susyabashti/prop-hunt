@@ -36,12 +36,17 @@ shared.
 
 | Folder | Purpose | State |
 | :--- | :--- | :--- |
-| `game/core` | Maths and small utilities | First version |
-| `game/sim` | The world, advanced in fixed steps | First version: walking and collision |
+| `game/core` | Maths, reading JSON | First version |
+| `game/assets` | Loads finished models from `.glb` files | First version |
+| `game/anim` | Plays and blends animations | First version |
+| `game/sim` | The rules, movement, weapons and bots, advanced in fixed steps | Complete match, on a stand-in map |
+| `game/play` | One player's side of a match: what the app starts, feeds and draws, and their weapon and hands | First version |
 | `game/scene` | Meshes, materials, lights, and the greybox test scene | First version |
 | `game/render` | Lighting settings, camera, and the material maths shared with the GPU | First version |
-| `game/net` | Client and server networking | Designed, not started |
+| `game/net` | Online play: server, player side, and what each player may know | First version |
 | `game/audio` | Which sounds play, where, and how they are filtered | Not started |
+| `platforms/common` | What every platform shares but has to call the operating system: sockets, invite codes | First version |
+| `platforms/server` | `prop-server`, a match server without a screen | First version |
 | `platforms/macos/app` | Window, menus, keyboard, mouse and controller input | First version |
 | `platforms/macos/metal` | Metal renderer and shaders | First version |
 
@@ -57,13 +62,14 @@ shared.
 
 | Order | Pass | What it does | Where the look is defined |
 | :--- | :--- | :--- | :--- |
-| 1 | Sun shadows | Four cascades with edges that soften with distance. The two far ones take turns, one per frame | `game/render` settings |
-| 2 | Depth and normals | Surface positions at half size, for the next pass | |
-| 3 | Ambient occlusion | Grounds every object, including locked Props | Settings |
-| 4 | Sunlit air | God rays and depth haze, worked out on a coarse 3D grid | Settings |
-| 5 | Main pass | All surfaces, lit in one go with 4x anti-aliasing | Shared material maths |
-| 6 | Bloom | Soft glow on bright glints and lamps | Settings |
-| 7 | Tone mapping | ACES filmic curve, then the display | Shared maths |
+| 1 | Bending | Works out this frame's shape for Hunters, gloved hands and faces that are about to be drawn | The model's bones and expressions |
+| 2 | Sun shadows | Four cascades with edges that soften with distance. Shadows of things that never move are kept, and only what moves is redrawn | `game/render` settings |
+| 3 | Depth and normals | Surface positions at half size, for the next pass | |
+| 4 | Ambient occlusion | Grounds every object, including locked Props | Settings |
+| 5 | Sunlit air | God rays and depth haze, worked out on a coarse 3D grid | Settings |
+| 6 | Main pass | All surfaces, lit in one go with 4x anti-aliasing | Shared material maths |
+| 7 | Bloom | Soft glow on bright glints and lamps | Settings |
+| 8 | Tone mapping | ACES filmic curve, then the display | Shared maths |
 
 ### Choices behind this order
 
@@ -80,6 +86,12 @@ shared.
   four seconds.
 - **The sky lights surfaces with one set of colours and is drawn with another.** The approved shade is
   warm and bright, while the sky the player sees is blue. `game/render/look.cpp` holds both.
+- **Kept shadows cover a little more than the view.** Each one stays good until the camera has moved
+  through that margin, and at most one is redrawn early in a frame, so the work is spread out.
+- **Bending happens once a frame, before anything is drawn.** Shadows, depth and the main pass all read
+  the same result, so a Hunter's shadow always matches the Hunter.
+- **The player's own weapon and hands have their own field of view and their own depth range.** They are
+  not stretched at the edges of the screen and never sink into a wall. They do not cast shadows yet.
 - **Only Hunters get a rim light.** Props never do, because it would give them away.
 - **Lamps are few and local.** At most 32. Each object carries a note of which lamps reach it, so a
   surface only pays for those. Lamps do not cast shadows yet.
@@ -100,8 +112,8 @@ These parts are temporary and will be replaced:
 
 | Today | Later |
 | :--- | :--- |
-| Shapes built in code (`game/scene/mesh_builder`) | Models loaded from `content/` |
-| Surface detail drawn by the shader | Textures from `content/materials/` |
+| Shapes built in code (`game/scene/mesh_builder`) | Maps and models loaded from `content/` |
+| Surface detail drawn by the shader | The pictures inside each model |
 | Skin that wraps light past the shadow edge | The same idea, tuned to the approved characters |
 | Glass that reflects but does not bend what is behind it | Refraction |
 | Simple box collision in `game/sim/player` | Jolt Physics |

@@ -39,7 +39,7 @@ public:
     Builder(Scene& scene, int detail) : scene(scene), mesh(scene, detail) {}
 
     uint32_t material(const MaterialSpec& m) {
-        GpuMaterial g;
+        GpuMaterial g = {};
         g.base_metallic = float4(m.base, m.metallic);
         g.rough_coat = {m.roughness, m.coat, m.coat_roughness, m.anisotropy};
         g.sheen = float4(m.sheen, 0.5f);
@@ -77,7 +77,7 @@ public:
     }
     void lamp(float3 at, float radius, float3 colour) {
         if (scene.lights.size() < PH_MAX_LIGHTS)
-            scene.lights.push_back({float4(at, radius), float4(colour, 0)});
+            scene.lights.push_back({float4(at, radius), float4(colour, 1)});
     }
 
     Scene& scene;
@@ -450,6 +450,7 @@ Scene make_greybox(GreyboxLoad load) {
     }
 
     scene.instances.insert(scene.instances.end(), b.moving.begin(), b.moving.end());
+    scene.placeholders = b.moving.size();
     scene.bounds = {{-16.75f, -0.25f, -16.25f}, {16.25f, 9.25f, 15.75f}};
     scene.reflection_centre = {0, 2.2f, 4.5f};
     scene.reflection_box = {{-9, 0, -10}, {10.7f, 12, 15}};
@@ -463,7 +464,7 @@ void animate(Scene& scene, float seconds) {
     const size_t parts = 8, first = scene.still_count();
     static const float3 offsets[parts] = {{0, 0.24f, 0}, {0, 1.27f, 0}, {0, 1.25f, 0.25f}, {0, 1.41f, 0},
                                           {-0.17f, 0.1f, 0.05f}, {0.17f, 0.1f, 0.05f}, {-0.45f, 0.6f, 0.08f}, {0.45f, 0.6f, 0.08f}};
-    const size_t walkers = (scene.instances.size() - first) / parts;
+    const size_t walkers = scene.placeholders / parts;
     for (size_t w = 0; w < walkers; ++w) {
         float ring = 3.2f + 0.7f * float(w % 3), speed = 0.9f / ring;
         float a = seconds * speed + float(w) * 2 * kPi / float(walkers);
