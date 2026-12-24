@@ -19,25 +19,25 @@ ServerOptions options_for(const MatchSetup& setup) {
 
 }  // namespace
 
-Session::Session(const Profile& profile) : profile_(profile) { wish_.loadout = last_wish_.loadout = profile.loadout; }
+Session::Session(const PlayerCard& card) : card_(card) { wish_.loadout = last_wish_.loadout = card.loadout; }
 Session::~Session() = default;
 
-std::unique_ptr<Session> Session::practice(const Profile& profile, const MatchSetup& setup) {
-    std::unique_ptr<Session> s = host(profile, setup, nullptr);
+std::unique_ptr<Session> Session::practice(const PlayerCard& card, const MatchSetup& setup) {
+    std::unique_ptr<Session> s = host(card, setup, nullptr);
     s->wish_.ready = true;
     return s;
 }
 
-std::unique_ptr<Session> Session::host(const Profile& profile, const MatchSetup& setup, std::unique_ptr<ServerLink> far) {
-    std::unique_ptr<Session> s(new Session(profile));
+std::unique_ptr<Session> Session::host(const PlayerCard& card, const MatchSetup& setup, std::unique_ptr<ServerLink> far) {
+    std::unique_ptr<Session> s(new Session(card));
     s->hosted_ = std::make_unique<HostedMatch>(options_for(setup), std::move(far));
     s->connect_ = [hosted = s->hosted_.get()] { return hosted->join(); };
     s->connect();
     return s;
 }
 
-std::unique_ptr<Session> Session::join(const Profile& profile, Connect connect) {
-    std::unique_ptr<Session> s(new Session(profile));
+std::unique_ptr<Session> Session::join(const PlayerCard& card, Connect connect) {
+    std::unique_ptr<Session> s(new Session(card));
     s->connect_ = std::move(connect);
     s->connect();
     return s;
@@ -51,7 +51,7 @@ void Session::connect() {
         return;
     }
     Hello hello;
-    hello.name = profile_.name;
+    hello.name = card_.name;
     hello.loadout = wish_.loadout;
     hello.token = token_;
     client_ = std::make_unique<Client>(std::move(link), hello);
@@ -79,7 +79,7 @@ Input Session::next_input() {
     return in;
 }
 
-void Session::advance(double seconds, const PlayerInput& input) {
+void Session::advance(double seconds, const FrameInput& input) {
     events_.clear();
     if (state_ == State::kOver) return;
     now_ = input;
@@ -140,7 +140,7 @@ void Session::advance(double seconds, const PlayerInput& input) {
     events_ = client_->take_events();
     me_ = client_->me_smooth(yaw_, pitch_);
     place_camera();
-    keeper_.fill({*client_, me_, events_, profile_.skins, watching_, seconds}, hud_);
+    keeper_.fill({*client_, me_, events_, card_.skins, watching_, seconds}, hud_);
 }
 
 void Session::place_camera() {

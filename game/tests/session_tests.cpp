@@ -1,6 +1,5 @@
 // Plays through the same door as the app. Run with: ctest --test-dir build
 #include <chrono>
-#include <set>
 
 #include "check.h"
 #include "play/session.h"
@@ -13,7 +12,7 @@ namespace {
 struct Play {
     std::unique_ptr<Session> session;
     std::vector<Event> heard;
-    PlayerInput in;
+    FrameInput in;
 
     explicit Play(std::unique_ptr<Session> s) : session(std::move(s)) {
         if (session->hosted()) session->hosted()->stop_clock();
@@ -46,23 +45,24 @@ MatchSetup setup(uint64_t seed) {
     return s;
 }
 
-void practice() {
-    Profile profile;
-    profile.name = "Eran";
-    profile.skins[0].finish = "candy-chrome";
-    // A few seeds, to be both a Hunter and a Prop.
-    std::set<Team> played;
-    for (uint64_t seed = 1; seed < 8 && played.size() < 2; ++seed) {
-        Play p(Session::practice(profile, setup(seed)));
+void practice(Team side) {
+    PlayerCard card;
+    card.name = "Ada";
+    card.skins[0].finish = "candy-chrome";
+    // The seed decides who starts as what, so try a few.
+    bool played = false;
+    for (uint64_t seed = 1; seed < 12 && !played; ++seed) {
+        Play p(Session::practice(card, setup(seed)));
         const HudState& hud = p.session->hud();
         CHECK(p.wait(3, [&] { return p.session->state() == Session::State::kPlaying && hud.players.size() == 8; }), "the match never opened");
         CHECK(hud.stage == Stage::kWaiting && hud.team == Team::kNone, "it should start in the lobby");
         p.session->take_side(int(seed & 1));
         CHECK(p.wait(8, [&] { return hud.stage == Stage::kHiding; }), "the first round never began");
         p.frame(30);
-        played.insert(hud.team);
+        if (hud.team != side) continue;
+        played = true;
         int you = 0;
-        for (const HudPlayer& q : hud.players) you += q.you && q.name == "Eran";
+        for (const HudPlayer& q : hud.players) you += q.you && q.name == "Ada";
         CHECK(you == 1 && hud.players[0].team == hud.team, "the player list is wrong");
         CHECK(hud.seconds_left > 25 && hud.seconds_left < 30.1f && hud.map_name == "Village Plaza", "the clock says %.1f", double(hud.seconds_left));
         CHECK(hud.props_hiding == 4 && hud.props_total == 4, "%d of %d Props", hud.props_hiding, hud.props_total);
@@ -125,7 +125,7 @@ void practice() {
         CHECK(hud.my_wins + hud.their_wins == 1, "the score is %d to %d", hud.my_wins, hud.their_wins);
         CHECK(p.session->client()->health().jumps == 0, "the clock jumped");
     }
-    CHECK(played.size() == 2, "never played both sides");
+    CHECK(played, "never got to play that side");
 }
 
 // The real thing, with the server on its own thread and the clock on the wall.
@@ -137,7 +137,7 @@ void on_its_own_thread() {
     while (std::chrono::steady_clock::now() - from < std::chrono::milliseconds(7500)) {
         std::this_thread::sleep_for(std::chrono::milliseconds(8));
         const auto now = std::chrono::steady_clock::now();
-        PlayerInput in;
+        FrameInput in;
         in.move = {0, 1};
         in.turn = {0.01f, 0};
         s->advance(std::chrono::duration<double>(now - last).count(), in);
@@ -169,9 +169,14 @@ void nobody_there() {
 
 }  // namespace
 
-int main() {
-    practice();
-    nobody_there();
-    on_its_own_thread();
+// Parts can run at the same time: hunter, prop, rest. Without a name, all of them.
+int main(int argc, char** argv) {
+    const std::string part = argc > 1 ? argv[1] : "";
+    if (part.empty() || part == "hunter") practice(Team::kHunters);
+    if (part.empty() || part == "prop") practice(Team::kProps);
+    if (part.empty() || part == "rest") {
+        nobody_there();
+        on_its_own_thread();
+    }
     return report();
 }

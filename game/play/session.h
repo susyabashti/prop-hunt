@@ -12,7 +12,7 @@
 namespace ph {
 
 // Who the player is, from the menus.
-struct Profile {
+struct PlayerCard {
     std::string name = "Player";
     Loadout loadout;
     std::array<HudWeapon, kWeaponSlots> skins;  // Only `finish` and `wear` are read.
@@ -26,7 +26,7 @@ struct MatchSetup {
 };
 
 // What the player did since the last frame.
-struct PlayerInput {
+struct FrameInput {
     float2 move;                    // Right and forward, up to length 1.
     float2 turn;                    // Radians since the last frame: left, up.
     uint16_t held = 0;              // Button bits that are down.
@@ -44,16 +44,16 @@ public:
     };
 
     // On your own against bots. Begins by itself.
-    static std::unique_ptr<Session> practice(const Profile& profile, const MatchSetup& setup);
+    static std::unique_ptr<Session> practice(const PlayerCard& card, const MatchSetup& setup);
     // Your own match, that others can join over `far`. Bots fill the empty places.
-    static std::unique_ptr<Session> host(const Profile& profile, const MatchSetup& setup, std::unique_ptr<ServerLink> far);
+    static std::unique_ptr<Session> host(const PlayerCard& card, const MatchSetup& setup, std::unique_ptr<ServerLink> far);
     // Someone else's. `connect` makes a new connection, and is called again if this one drops.
     using Connect = std::function<std::unique_ptr<ClientLink>()>;
-    static std::unique_ptr<Session> join(const Profile& profile, Connect connect);
+    static std::unique_ptr<Session> join(const PlayerCard& card, Connect connect);
     ~Session();
 
     // Call once a frame.
-    void advance(double seconds, const PlayerInput& input);
+    void advance(double seconds, const FrameInput& input);
 
     State state() const { return state_; }
     const std::string& problem() const { return problem_; }
@@ -92,12 +92,12 @@ public:
     HostedMatch* hosted() { return hosted_.get(); }
 
 private:
-    explicit Session(const Profile& profile);
+    explicit Session(const PlayerCard& card);
     void connect();
     Input next_input();
     void place_camera();
 
-    Profile profile_;
+    PlayerCard card_;
     std::unique_ptr<HostedMatch> hosted_;       // Outlives the client.
     Connect connect_;
     std::unique_ptr<Client> client_;
@@ -109,7 +109,7 @@ private:
     Wish wish_, last_wish_;
     float yaw_ = 0, pitch_ = 0;
     int lives_ = 0;
-    PlayerInput now_;
+    FrameInput now_;
     uint16_t pressed_ = 0;          // Not yet used by a step.
     int choose_ = 0;
     int watching_ = -1;             // The teammate you follow after popping.

@@ -59,7 +59,9 @@ endforeach()
 
 add_executable(session_tests tests/session_tests.cpp)
 target_link_libraries(session_tests PRIVATE game)
-add_test(NAME session COMMAND session_tests)
+foreach(part hunter prop rest)
+  add_test(NAME session-${part} COMMAND session_tests ${part})
+endforeach()
 
 add_executable(bot_matches ${PROJECT_SOURCE_DIR}/tools/bot_matches.cpp)
 target_link_libraries(bot_matches PRIVATE game)
