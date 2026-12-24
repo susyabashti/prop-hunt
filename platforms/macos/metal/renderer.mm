@@ -1,5 +1,7 @@
 #import "metal/renderer.h"
 
+#import <MetalKit/MetalKit.h>
+
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -8,7 +10,7 @@
 namespace ph {
 
 const char* const kPassNames[kPassCount] = {"Sun shadows", "Depth and normals", "Ambient occlusion", "Sunlit air",
-                                            "Main pass", "Bloom", "Tone mapping"};
+                                            "Main pass", "Bloom", "Tone mapping", "Bending shapes"};
 namespace {
 
 constexpr int kFramesInFlight = 3;
@@ -39,7 +41,7 @@ struct DrawCall {
     uint32_t mesh, first, count;
 };
 struct ViewDraws {
-    std::vector<DrawCall> solid, clear;
+    std::vector<DrawCall> solid, holes, hand, clear;
     MTLScissorRect area = {};  // For moving shadows, the part of the map they can touch.
     uint64_t triangles = 0;
 };
@@ -57,6 +59,7 @@ public:
         if (!device.supportsRaytracing) return fail(error, @"This GPU cannot trace rays", nil);
         if (!make_pipelines(error)) return false;
         make_buffers(scene);
+        if (!load_images(scene, error)) return false;
         make_fixed_textures(scene);
         make_timers();
         auto t = Clock::now();
@@ -113,10 +116,11 @@ public:
 
         FrameTiming timing;
         const ViewDraws& camera = views[kCameraView];
-        timing.draws = uint32_t(camera.solid.size() + camera.clear.size());
+        timing.draws = uint32_t(camera.solid.size() + camera.holes.size() + camera.hand.size() + camera.clear.size());
         timing.triangles = camera.triangles;
         for (int i = 0; i < kCameraView; ++i) timing.shadow_triangles += views[i].triangles;
 
+        run_bend(commands, scene, views, mine);
         draw_shadows(commands, views, drawn, mine);
         draw_depth(commands, camera, mine);
         run_occlusion(commands, mine);
@@ -128,12 +132,13 @@ public:
         dispatch_semaphore_t in_flight = in_flight_;
         id<MTLCounterSampleBuffer> samples = mine.samples;
         double tick_ms = tick_ms_;
+        const bool bends = !scene.bends.empty();
         timing.cpu_ms = ms_since(started);
         [commands addCompletedHandler:^(id<MTLCommandBuffer> c) {
             FrameTiming t = timing;
             t.gpu_ms = (c.GPUEndTime - c.GPUStartTime) * 1000;
             t.gpu_end = c.GPUEndTime;
-            read_timers(samples, tick_ms, drawn, t);
+            read_timers(samples, tick_ms, bends, drawn, t);
             dispatch_semaphore_signal(in_flight);
             if (done) done(t);
         }];
@@ -149,7 +154,7 @@ public:
 
 private:
     struct PerFrame {
-        id<MTLBuffer> frame, instances, visible;
+        id<MTLBuffer> frame, instances, visible, bones, bent;
         id<MTLCounterSampleBuffer> samples;
     };
 
@@ -191,6 +196,7 @@ private:
         d.colorAttachments[0].pixelFormat = colour;
         d.depthAttachmentPixelFormat = depth;
         d.rasterSampleCount = samples;
+        d.alphaToCoverageEnabled = [fragment isEqualToString:@"hole_fragment"];
         if (blend) {
             d.colorAttachments[0].blendingEnabled = YES;
             d.colorAttachments[0].sourceRGBBlendFactor = MTLBlendFactorSourceAlpha;
@@ -207,6 +213,9 @@ private:
             !(depth_pipeline_ = render_pipeline(@"depth_vertex", @"depth_fragment", MTLPixelFormatRG16Snorm, d32, 1, false, &e)) ||
             !(surface_pipeline_ = render_pipeline(@"surface_vertex", @"surface_fragment", hdr, d32, 4, false, &e)) ||
             !(glass_pipeline_ = render_pipeline(@"surface_vertex", @"glass_fragment", hdr, d32, 4, true, &e)) ||
+            !(hole_shadow_pipeline_ = render_pipeline(@"hole_shadow_vertex", @"hole_shadow_fragment", none, d32, 1, false, &e)) ||
+            !(hole_depth_pipeline_ = render_pipeline(@"depth_vertex", @"hole_depth_fragment", MTLPixelFormatRG16Snorm, d32, 1, false, &e)) ||
+            !(hole_pipeline_ = render_pipeline(@"surface_vertex", @"hole_fragment", hdr, d32, 4, false, &e)) ||
             !(sky_pipeline_ = render_pipeline(@"sky_vertex", @"sky_fragment", hdr, d32, 4, false, &e)) ||
             !(final_pipeline_ = render_pipeline(@"final_vertex", @"final_fragment", output_, none, 1, false, &e)))
             return fail(error, @"Could not build a drawing pipeline", e);
@@ -221,7 +230,7 @@ private:
         if (!resolve_pipeline_) return fail(error, @"Could not build the tile pipeline", e);
 
         for (NSString* name in @[ @"occlusion", @"occlusion_smooth", @"air_light", @"air_gather", @"bloom_shrink", @"bloom_grow",
-                                  @"bake_points", @"bake_finish", @"bake_brightness", @"bake_reflection", @"blur_reflection", @"blend_volume", @"blend_cube" ]) {
+                                  @"bake_points", @"bake_finish", @"bake_brightness", @"bake_reflection", @"blur_reflection", @"blend_volume", @"blend_cube", @"bend" ]) {
             id<MTLComputePipelineState> p = [device_ newComputePipelineStateWithFunction:[library_ newFunctionWithName:name] error:&e];
             if (!p) return fail(error, [@"Could not build " stringByAppendingString:name], e);
             compute_[name.UTF8String] = p;
@@ -243,7 +252,8 @@ private:
 
     template <typename T>
     id<MTLBuffer> buffer_of(const std::vector<T>& v) {
-        return [device_ newBufferWithBytes:v.data() length:std::max<size_t>(v.size() * sizeof(T), 16) options:MTLResourceStorageModeShared];
+        if (v.empty()) return [device_ newBufferWithLength:16 options:MTLResourceStorageModeShared];
+        return [device_ newBufferWithBytes:v.data() length:v.size() * sizeof(T) options:MTLResourceStorageModeShared];
     }
 
     void make_buffers(const Scene& scene) {
@@ -256,13 +266,15 @@ private:
         std::vector<GpuMesh> meshes;
         for (const Mesh& m : scene.meshes) meshes.push_back(m.gpu);
         meshes_ = buffer_of(meshes);
+        influences_ = buffer_of(scene.influences);
+        morphs_ = buffer_of(scene.morphs);
 
         std::vector<GpuInstance> instances(scene.instances.size());
         spheres_.resize(scene.instances.size());
         for (size_t i = 0; i < instances.size(); ++i) {
             const Instance& s = scene.instances[i];
             spheres_[i] = sphere_of(scene, s);
-            instances[i] = {s.transform, s.mesh, s.material, lamps_reaching(scene, s), s.hunter ? 1u : 0u};
+            instances[i] = {s.transform, s.mesh, s.material, lamps_reaching(scene, s), (s.hunter ? PH_HUNTER : 0u) | (s.in_hand ? PH_IN_HAND : 0u)};
         }
         still_ = scene.still_count();
         // Objects that share a shape sit together, so they can be drawn in one go.
@@ -270,14 +282,46 @@ private:
         for (size_t i = 0; i < order_.size(); ++i) order_[i] = uint32_t(i);
         std::stable_sort(order_.begin(), order_.end(), [&](uint32_t a, uint32_t b) {
             const Instance &x = scene.instances[a], &y = scene.instances[b];
-            return x.transparent != y.transparent ? !x.transparent : x.mesh < y.mesh;
+            return kind_of(x) != kind_of(y) ? kind_of(x) < kind_of(y) : x.mesh < y.mesh;
         });
         for (uint32_t i : order_) (scene.instances[i].moves ? moving_order_ : still_order_).push_back(i);
         for (PerFrame& p : frames_) {
             p.frame = [device_ newBufferWithLength:sizeof(GpuFrame) options:MTLResourceStorageModeShared];
             p.instances = buffer_of(instances);
+            p.bones = [device_ newBufferWithLength:std::max<size_t>(1, scene.bones.size()) * sizeof(float4x4) options:MTLResourceStorageModeShared];
+            p.bent = [device_ newBufferWithLength:std::max<size_t>(1, scene.bent_vertices) * sizeof(GpuVertex) options:MTLResourceStorageModePrivate];
             p.visible = [device_ newBufferWithLength:std::max<size_t>(16, instances.size() * kViews * 4) options:MTLResourceStorageModeShared];
         }
+    }
+
+    // Things drawn in the same way sit together.
+    static int kind_of(const Instance& i) { return i.transparent ? 3 : i.in_hand ? 2 : i.cutout ? 1 : 0; }
+
+    // Decodes every picture and makes a list of them that any surface can pick from.
+    bool load_images(const Scene& scene, std::string& error) {
+        pictures_ = [device_ newBufferWithLength:std::max<size_t>(1, scene.images.size()) * sizeof(MTLResourceID) options:MTLResourceStorageModeShared];
+        if (scene.images.empty()) return true;
+        NSError* e = nil;
+        MTKTextureLoader* loader = [[MTKTextureLoader alloc] initWithDevice:device_];
+        MTLResidencySetDescriptor* d = [MTLResidencySetDescriptor new];
+        d.label = @"Pictures";
+        d.initialCapacity = scene.images.size();
+        id<MTLResidencySet> set = [device_ newResidencySetWithDescriptor:d error:&e];
+        if (!set) return fail(error, @"Could not keep the pictures in memory", e);
+        auto* out = static_cast<MTLResourceID*>(pictures_.contents);
+        for (const ImageFile& image : scene.images) {
+            NSData* data = [NSData dataWithBytesNoCopy:const_cast<uint8_t*>(image.file.data()) length:image.file.size() freeWhenDone:NO];
+            id<MTLTexture> t = [loader newTextureWithData:data
+                                                  options:@{MTKTextureLoaderOptionSRGB : @(image.colour), MTKTextureLoaderOptionGenerateMipmaps : @YES,
+                                                            MTKTextureLoaderOptionTextureUsage : @(MTLTextureUsageShaderRead), MTKTextureLoaderOptionTextureStorageMode : @(MTLStorageModePrivate)}
+                                                    error:&e];
+            if (!t) return fail(error, [NSString stringWithFormat:@"Could not read the picture %s", image.name.c_str()], e);
+            *out++ = t.gpuResourceID;
+            [set addAllocation:t];
+        }
+        [set commit];
+        [queue_ addResidencySet:set];  // The queue keeps the set, and the set keeps the pictures.
+        return true;
     }
 
     static float4 sphere_of(const Scene& scene, const Instance& i) {
@@ -466,7 +510,7 @@ private:
         id<MTLComputePipelineState> p = compute_.at(name);
         [enc setComputePipelineState:p];
         NSUInteger w = p.threadExecutionWidth;
-        MTLSize group = size.depth > 1 ? MTLSizeMake(w / 8, 8, 1) : MTLSizeMake(w, p.maxTotalThreadsPerThreadgroup / w, 1);
+        MTLSize group = size.depth > 1 ? MTLSizeMake(w / 8, 8, 1) : size.height == 1 ? MTLSizeMake(w, 1, 1) : MTLSizeMake(w, p.maxTotalThreadsPerThreadgroup / w, 1);
         [enc dispatchThreads:size threadsPerThreadgroup:group];
     }
 
@@ -541,7 +585,8 @@ private:
                 if (moving) views[v].area = both(views[v].area, area_of(f.shadow_matrix[cascade], (&f.cascade_texel.x)[cascade], spheres_[i]));
                 const bool light = camera ? length(spheres_[i].xyz() - eye) > spheres_[i].w * kSimplerBeyond : true;
                 const uint32_t mesh = light ? scene.meshes[s.mesh].simpler : s.mesh;
-                std::vector<DrawCall>& list = s.transparent ? views[v].clear : views[v].solid;
+                std::vector<DrawCall>* lists[] = {&views[v].solid, &views[v].holes, &views[v].hand, &views[v].clear};
+                std::vector<DrawCall>& list = *lists[kind_of(s)];
                 if (scene.separate_draws || list.empty() || list.back().mesh != mesh || list.back().first + list.back().count != next)
                     list.push_back({mesh, next, 0});
                 ++list.back().count;
@@ -552,12 +597,41 @@ private:
         scene_meshes_ = &scene.meshes;
     }
 
-    void issue(id<MTLRenderCommandEncoder> enc, const std::vector<DrawCall>& calls) {
+    // Works out this frame's shape for everything that bends and is about to be drawn.
+    void run_bend(id<MTLCommandBuffer> commands, const Scene& scene, const ViewDraws (&views)[kViews], PerFrame& mine) {
+        if (scene.bends.empty()) return;
+        memcpy(mine.bones.contents, scene.bones.data(), scene.bones.size() * sizeof(float4x4));
+        std::vector<bool> needed(scene.bends.size());
+        for (const ViewDraws& view : views)
+            for (const auto* list : {&view.solid, &view.holes, &view.hand, &view.clear})
+                for (const DrawCall& c : *list)
+                    if (scene.meshes[c.mesh].bend >= 0) needed[size_t(scene.meshes[c.mesh].bend)] = true;
+        id<MTLComputeCommandEncoder> enc = compute_pass(commands, mine, kPassBend);
+        [enc setBuffer:vertices_ offset:0 atIndex:0];
+        [enc setBuffer:influences_ offset:0 atIndex:1];
+        [enc setBuffer:morphs_ offset:0 atIndex:2];
+        [enc setBuffer:mine.bones offset:0 atIndex:3];
+        [enc setBuffer:mine.bent offset:0 atIndex:5];
+        for (size_t i = 0; i < scene.bends.size(); ++i) {
+            if (!needed[i]) continue;
+            [enc setBytes:&scene.bends[i] length:sizeof(GpuBend) atIndex:4];
+            dispatch(enc, "bend", MTLSizeMake(scene.bends[i].vertex_count, 1, 1));
+        }
+        [enc endEncoding];
+    }
+
+    void issue(id<MTLRenderCommandEncoder> enc, const std::vector<DrawCall>& calls, PerFrame& mine) {
+        bool bent = false;
         for (const DrawCall& c : calls) {
             const GpuMesh& m = (*scene_meshes_)[c.mesh].gpu;
+            if (bent != ((*scene_meshes_)[c.mesh].bend >= 0)) {
+                bent = !bent;
+                [enc setVertexBuffer:bent ? mine.bent : vertices_ offset:0 atIndex:0];
+            }
             [enc drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:m.index_count indexType:MTLIndexTypeUInt32 indexBuffer:indices_
                      indexBufferOffset:m.first_index * 4 instanceCount:c.count baseVertex:NSInteger(m.base_vertex) baseInstance:c.first];
         }
+        if (bent) [enc setVertexBuffer:vertices_ offset:0 atIndex:0];
     }
 
     void time_pass(MTLRenderPassDescriptor* d, PerFrame& mine, NSUInteger index) {
@@ -582,7 +656,7 @@ private:
     }
     static bool is_drawing(int pass) { return pass == kPassDepth || pass == kPassMain || pass == kPassFinal; }
 
-    static void read_timers(id<MTLCounterSampleBuffer> samples, double tick_ms, const std::array<bool, kCameraView>& drawn, FrameTiming& t) {
+    static void read_timers(id<MTLCounterSampleBuffer> samples, double tick_ms, bool bends, const std::array<bool, kCameraView>& drawn, FrameTiming& t) {
         if (!samples) return;
         NSData* data = [samples resolveCounterRange:NSMakeRange(0, kTimedPasses * kSamplesPerPass)];
         if (data.length < kTimedPasses * kSamplesPerPass * sizeof(MTLCounterResultTimestamp)) return;
@@ -594,6 +668,7 @@ private:
         for (NSUInteger i = 0; i < kCameraView; ++i)
             if (drawn[i]) t.pass_ms[kPassShadows] += span(i * kSamplesPerPass) + span(i * kSamplesPerPass + 2);
         for (int p = kPassDepth; p < kPassCount; ++p) {
+            if (p == kPassBend && !bends) continue;
             NSUInteger at = (kCameraView - 1 + NSUInteger(p)) * kSamplesPerPass;
             t.pass_ms[p] = span(at) + (is_drawing(p) ? span(at + 2) : 0);
         }
@@ -614,7 +689,7 @@ private:
             if (drawn[size_t(i)]) draw_shadow(commands, i, views[i], mine, {0, 0, kShadowSize, kShadowSize});
         for (int i = 0; i < PH_CASCADES; ++i) {
             const size_t v = size_t(kMovingViews + i);
-            const bool something = !views[v].solid.empty();
+            const bool something = !views[v].solid.empty() || !views[v].holes.empty();
             const MTLScissorRect now = views[v].area, before = had_area_[i];
             // With nothing moving in it now or last time, the map is already right.
             const bool stale = drawn[v] && (drawn[size_t(i)] || something || had_moving_[i]);
@@ -662,8 +737,20 @@ private:
         [enc setDepthClipMode:MTLDepthClipModeClamp];
         bind_geometry(enc, mine);
         [enc setVertexBuffer:mine.frame offset:offsetof(GpuFrame, shadow_matrix) + sizeof(float4x4) * size_t(cascade) atIndex:3];
-        issue(enc, draws.solid);
+        issue(enc, draws.solid, mine);
+        issue_holes(enc, hole_shadow_pipeline_, draws, mine);
         [enc endEncoding];
+    }
+
+    // Hair and other things with holes. Seen from both sides.
+    void issue_holes(id<MTLRenderCommandEncoder> enc, id<MTLRenderPipelineState> pipeline, const ViewDraws& draws, PerFrame& mine) {
+        if (draws.holes.empty()) return;
+        [enc setCullMode:MTLCullModeNone];
+        [enc setRenderPipelineState:pipeline];
+        [enc setFragmentBuffer:materials_ offset:0 atIndex:0];
+        [enc setFragmentBuffer:pictures_ offset:0 atIndex:3];
+        issue(enc, draws.holes, mine);
+        [enc setCullMode:MTLCullModeBack];
     }
 
     void draw_depth(id<MTLCommandBuffer> commands, const ViewDraws& draws, PerFrame& mine) {
@@ -681,7 +768,8 @@ private:
         [enc setRenderPipelineState:depth_pipeline_];
         [enc setDepthStencilState:solid_depth_];
         bind_geometry(enc, mine);
-        issue(enc, draws.solid);
+        issue(enc, draws.solid, mine);
+        issue_holes(enc, hole_depth_pipeline_, draws, mine);
         [enc endEncoding];
     }
 
@@ -730,6 +818,7 @@ private:
         [enc setFragmentBuffer:materials_ offset:0 atIndex:0];
         [enc setFragmentBuffer:lights_ offset:0 atIndex:1];
         [enc setFragmentBuffer:mine.frame offset:0 atIndex:2];
+        [enc setFragmentBuffer:pictures_ offset:0 atIndex:3];
         [enc setFragmentTexture:shadow_ atIndex:0];
         [enc setFragmentTexture:occlusion_ atIndex:1];
         [enc setFragmentTexture:air_total_ atIndex:2];
@@ -737,7 +826,9 @@ private:
         [enc setFragmentTexture:light_->reflection atIndex:6];
         [enc setRenderPipelineState:surface_pipeline_];
         [enc setDepthStencilState:solid_depth_];
-        issue(enc, draws.solid);
+        issue(enc, draws.hand, mine);  // First, because it hides what is behind it.
+        issue(enc, draws.solid, mine);
+        issue_holes(enc, hole_pipeline_, draws, mine);
         [enc setCullMode:MTLCullModeNone];
         [enc setRenderPipelineState:sky_pipeline_];
         [enc setDepthStencilState:clear_depth_];
@@ -745,7 +836,7 @@ private:
         if (!draws.clear.empty()) {
             [enc setCullMode:MTLCullModeBack];
             [enc setRenderPipelineState:glass_pipeline_];
-            issue(enc, draws.clear);
+            issue(enc, draws.clear, mine);
         }
         [enc setRenderPipelineState:resolve_pipeline_];
         [enc setTileTexture:lit_ atIndex:0];
@@ -790,10 +881,10 @@ private:
     id<MTLCommandQueue> queue_;
     id<MTLLibrary> library_;
     MTLPixelFormat output_ = MTLPixelFormatInvalid;
-    id<MTLRenderPipelineState> shadow_pipeline_, kept_shadow_pipeline_, depth_pipeline_, surface_pipeline_, glass_pipeline_, sky_pipeline_, resolve_pipeline_, final_pipeline_;
+    id<MTLRenderPipelineState> shadow_pipeline_, kept_shadow_pipeline_, depth_pipeline_, surface_pipeline_, glass_pipeline_, hole_shadow_pipeline_, hole_depth_pipeline_, hole_pipeline_, sky_pipeline_, resolve_pipeline_, final_pipeline_;
     id<MTLDepthStencilState> shadow_depth_, any_depth_, solid_depth_, clear_depth_;
     std::map<std::string, id<MTLComputePipelineState>> compute_;
-    id<MTLBuffer> vertices_, indices_, materials_, lights_, meshes_;
+    id<MTLBuffer> vertices_, indices_, materials_, lights_, meshes_, influences_, morphs_, pictures_;
     id<MTLTexture> shadow_, kept_shadow_, air_[2], air_total_;
     id<MTLTexture> colour4_, depth4_, lit_, half_depth_, half_normal_, occlusion_raw_, occlusion_, bloom_, bloom_levels_[kBloomLevels];
     StoredLight stored_[kPhaseCount], blended_, *light_ = nullptr;

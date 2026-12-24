@@ -16,7 +16,7 @@
 using namespace ph;
 
 namespace {
-enum Key : unsigned short { kKeyA = 0, kKeyS = 1, kKeyD = 2, kKeyW = 13, kKeySpace = 49, kKeyEscape = 53, kKeyLeft = 123, kKeyRight = 124, kKeyDown = 125, kKeyUp = 126 };
+enum Key : unsigned short { kKeyA = 0, kKeyS = 1, kKeyD = 2, kKeyF = 3, kKeyW = 13, kKeyR = 15, kKeySpace = 49, kKeyEscape = 53, kKeyLeft = 123, kKeyRight = 124, kKeyDown = 125, kKeyUp = 126 };
 constexpr float kMouseTurn = 0.0022f;
 constexpr float kStickTurn = 3.2f;
 }  // namespace
@@ -29,14 +29,16 @@ constexpr float kStickTurn = 3.2f;
 - (float2)takeMouseTravel;
 - (BOOL)isDown:(unsigned short)key;
 - (BOOL)takeJump;
+- (BOOL)takePress:(unsigned short)key;  // True once for each press.
 - (BOOL)sprinting;
+- (BOOL)firing;
 - (void)letGo;
 @end
 
 @implementation GameView {
-    std::set<unsigned short> _down;
+    std::set<unsigned short> _down, _pressed;
     float2 _travel;
-    BOOL _jump, _sprint;
+    BOOL _jump, _sprint, _firing;
 }
 - (instancetype)initWithFrame:(NSRect)frame {
     if ((self = [super initWithFrame:frame])) {
@@ -73,15 +75,20 @@ constexpr float kStickTurn = 3.2f;
     [self fitDrawable];
 }
 - (void)mouseDown:(NSEvent*)event {
-    if (_captured) return;
+    if (_captured) {
+        _firing = YES;
+        return;
+    }
     _captured = YES;
     if (_leavesCursorAlone) return;
     CGAssociateMouseAndMouseCursorPosition(false);
     [NSCursor hide];
 }
+- (void)mouseUp:(NSEvent*)event { _firing = NO; }
 - (void)letGo {
     _down.clear();
-    _sprint = NO;
+    _pressed.clear();
+    _sprint = _firing = NO;
     if (!_captured) return;
     _captured = NO;
     if (_leavesCursorAlone) return;
@@ -100,6 +107,7 @@ constexpr float kStickTurn = 3.2f;
         return;
     }
     if (!event.isARepeat && event.keyCode == kKeySpace) _jump = YES;
+    if (!event.isARepeat) _pressed.insert(event.keyCode);
     _down.insert(event.keyCode);
 }
 - (void)keyUp:(NSEvent*)event { _down.erase(event.keyCode); }
@@ -115,7 +123,9 @@ constexpr float kStickTurn = 3.2f;
     _jump = NO;
     return j;
 }
+- (BOOL)takePress:(unsigned short)key { return _pressed.erase(key) > 0; }
 - (BOOL)sprinting { return _sprint; }
+- (BOOL)firing { return _firing; }
 @end
 
 // --- The app ---
@@ -134,6 +144,7 @@ constexpr float kStickTurn = 3.2f;
     CameraPose _camera;
     CFTimeInterval _began, _previous, _titleUpdated;
     BOOL _jumpHeld;
+    TryOut _tryOut;
 
     // Timing, written from GPU completion threads.
     std::mutex _lock;
@@ -197,7 +208,8 @@ constexpr float kStickTurn = 3.2f;
         auto* scene = new Scene(make_greybox(budget ? GreyboxLoad::kFinalArtBudget : GreyboxLoad::kNormal));
         scene->daylight.set(phase);
         std::string error;
-        Renderer* renderer = Renderer::create(device, shaders, *scene, MTLPixelFormatBGR10A2Unorm, error).release();
+        Renderer* renderer = nullptr;
+        if (self->_tryOut.load(self->_arguments, *scene, error)) renderer = Renderer::create(device, shaders, *scene, MTLPixelFormatBGR10A2Unorm, error).release();
         NSString* message = @(error.c_str());
         dispatch_async(dispatch_get_main_queue(), ^{ [self startWithScene:scene renderer:renderer error:message]; });
     });
@@ -296,6 +308,7 @@ constexpr float kStickTurn = 3.2f;
     }
     _scene->daylight.advance(passed);
     animate(*_scene, seconds);
+    _tryOut.update(*_scene, _camera, passed);
     _renderer->resize(uint32_t(drawable.texture.width), uint32_t(drawable.texture.height));
 
     __weak GameAppDelegate* weak = self;
@@ -330,6 +343,12 @@ constexpr float kStickTurn = 3.2f;
         input.jump = input.jump || (held && !_jumpHeld);
         _jumpHeld = held;
         input.sprint = input.sprint || pad.leftThumbstickButton.pressed;
+    }
+    if (Hands* hands = _tryOut.hands.get()) {
+        GCExtendedGamepad* pad = GCController.current.extendedGamepad;
+        if ([_view firing] || pad.rightTrigger.pressed) hands->fire();
+        if ([_view takePress:kKeyR] || pad.buttonX.pressed) hands->reload();
+        if ([_view takePress:kKeyF] || pad.buttonY.pressed) hands->inspect();
     }
     _camera.yaw += turn;
     _camera.pitch = clamp(_camera.pitch + tilt, radians(-86), radians(86));

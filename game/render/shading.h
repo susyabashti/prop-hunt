@@ -63,6 +63,14 @@ PH_FN float sheen_visibility(float n_v, float n_l) {
     return 1.f / (4.f * (n_l + n_v - n_l * n_v) + 1e-4f);
 }
 
+// How much light from all around the fuzz on cloth sends to the camera. The same fit that browser viewers
+// use, so cloth looks here as it did when it was approved. Fits roughness from 0.25 up.
+PH_FN float sheen_response(float roughness, float n_v) {
+    float r = max(roughness, 0.25f);
+    float a = -8.48f * r * r + 14.3f * r - 9.95f, b = 1.97f * r * r - 3.27f * r + 0.72f;
+    return saturate(exp(a * n_v + b) + 0.1f * (r - 0.25f));
+}
+
 // How much of the surroundings a surface reflects overall, split into scale and offset on f0.
 PH_FN float2 environment_response(float roughness, float n_v) {
     float rx = 1.f - roughness;

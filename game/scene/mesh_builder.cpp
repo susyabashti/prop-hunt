@@ -1,9 +1,11 @@
 #include "scene/mesh_builder.h"
 
+#include "render/pack.h"
+
 namespace ph {
 
 void MeshBuilder::vertex(float3 p, float3 n, float3 t) {
-    scene_.vertices.push_back({p.x, p.y, p.z, n.x, n.y, n.z, t.x, t.y, t.z});
+    scene_.vertices.push_back({p.x, p.y, p.z, pack_direction(n), pack_tangent(t, 1), 0, 0});
 }
 
 uint32_t MeshBuilder::with_simpler(const std::function<uint32_t()>& build) {

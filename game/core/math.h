@@ -92,6 +92,10 @@ inline float3 normalize(float3 v) {
 }
 inline float radians(float degrees) { return degrees * (kPi / 180.f); }
 
+struct Aabb {
+    float3 lo, hi;
+};
+
 // Column-major, like the GPU.
 struct float4x4 {
     float4 c[4] = {{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}, {0, 0, 0, 1}};

@@ -89,12 +89,19 @@ GpuFrame make_frame(const Scene& scene, const Look& look, const CameraPose& pose
                     uint32_t frame_number, const float4x4* previous) {
     GpuFrame f = {};
     float aspect = width / height;
-    float fov_y = 2 * std::atan(tan(radians(pose.field_of_view) * 0.5f) * 9.f / 16.f);
+    auto top_to_bottom = [](float across) { return 2 * std::atan(tan(radians(across) * 0.5f) * 9.f / 16.f); };
+    const float fov_y = top_to_bottom(pose.field_of_view);
     float3 forward = look_direction(pose);
     f.view = look_along(pose.position, forward, {0, 1, 0});
     f.projection = perspective_reverse_z(fov_y, aspect, kNearPlane);
     f.view_projection = f.projection * f.view;
     f.inverse_view_projection = inverse(f.view_projection);
+    // Things in the player's hands have their own field of view, so they are not stretched at the edges
+    // of the screen. Depth 0.5 to 1 is theirs. The world only reaches that within 10 cm of the eye, so
+    // a weapon never sinks into a wall.
+    float4x4 nearer = perspective_reverse_z(top_to_bottom(pose.hand_field_of_view), aspect, kHandNearPlane * 0.5f);
+    nearer.c[2].z = -0.5f;
+    f.hand_view_projection = nearer * f.view;
     f.previous_view_projection = previous ? *previous : f.view_projection;
 
     // Each cascade covers a slice of the view with a sphere, so its size never changes as the camera

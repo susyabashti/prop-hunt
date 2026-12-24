@@ -9,6 +9,7 @@ struct CameraPose {
     float yaw = 0;    // Radians, turning left is positive. 0 looks along -Z.
     float pitch = 0;  // Radians, up is positive.
     float field_of_view = 80;  // Horizontal degrees at 16:9.
+    float hand_field_of_view = 62.7f;  // The same for the player's own weapon and hands. 37.8 degrees from top to bottom.
 };
 
 float3 look_direction(const CameraPose& pose);
@@ -17,6 +18,7 @@ constexpr int kShadowSize = 2048;
 constexpr float kShadowMargin = 0.08f;   // Each shadow map covers this much more than the view needs.
 constexpr float kShadowReach = 40.f;     // Metres towards the sun that shadows can fall from.
 constexpr float kNearPlane = 0.05f;
+constexpr float kHandNearPlane = 0.02f;
 
 // `previous` is the last frame's view-projection matrix, or null on the first frame.
 GpuFrame make_frame(const Scene& scene, const Look& look, const CameraPose& pose, float width, float height, float seconds,

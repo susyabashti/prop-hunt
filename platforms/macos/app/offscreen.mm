@@ -8,6 +8,7 @@
 #include <mutex>
 
 #import "metal/renderer.h"
+#include "scene/actor.h"
 #include "scene/greybox.h"
 #include "scene/light_card.h"
 
@@ -27,6 +28,55 @@ bool phase_option(const std::vector<std::string>& a, const std::string& which, P
     else if (name == "frenzy") phase = Phase::kFinalFrenzy;
     else return false;
     return true;
+}
+
+bool TryOut::load(const std::vector<std::string>& args, Scene& scene, std::string& error) {
+    const std::string clip = option(args, "--clip", "");
+    const float at = std::stof(option(args, "--clip-time", "0"));
+    still = !clip.empty();
+    if (has_option(args, "--hands")) {
+        auto model = load_model(option(args, "--hands", ""), error);
+        if (!model) return false;
+        hands = std::make_unique<Hands>(scene, add_model(scene, model));
+        if (still ? !hands->show(clip, at) : !hands->draw()) {
+            error = "The weapon has no clip named " + (still ? clip : std::string("draw"));
+            return false;
+        }
+    }
+    if (has_option(args, "--hunter")) {
+        auto model = load_model(option(args, "--hunter", ""), error);
+        if (!model) return false;
+        hunter = int(add_actor(scene, add_model(scene, model), translation({2.4f, 0, 6.4f}) * rotation({0, 1, 0}, radians(25)), ActorKind::kHunter));
+        const Clip* c = still && !hands ? model->find_clip(clip) : model->clips.empty() ? nullptr : &model->clips[0];
+        if (c) hunter_player.play(*c, true);
+        if (still && !hands) hunter_player.advance(at);
+        std::string list = option(args, "--expression", "");
+        for (size_t from = 0; from < list.size();) {
+            const size_t end = std::min(list.find(',', from), list.size()), equals = list.find('=', from);
+            if (equals >= end) break;
+            expressions.push_back({list.substr(from, equals - from), std::stof(list.substr(equals + 1, end - equals - 1))});
+            from = end + 1;
+        }
+    }
+    return true;
+}
+
+void TryOut::update(Scene& scene, const CameraPose& camera, float seconds) {
+    if (still) seconds = 0;
+    if (hands) hands->update(scene, camera, seconds);
+    if (hunter < 0) return;
+    Actor& a = scene.actors[size_t(hunter)];
+    const Model& m = *scene.models[a.model].model;
+    hunter_player.advance(seconds);
+    hunter_player.pose(m.nodes, a.pose);
+    if (!expressions.empty()) {  // Named ones replace whatever the animation asks for.
+        std::fill(a.pose.expressions.begin(), a.pose.expressions.end(), 0.f);
+        for (const ModelPart& part : m.parts)
+            for (size_t i = 0; i < part.expressions.size(); ++i)
+                for (const auto& [name, amount] : expressions)
+                    if (part.expressions[i] == name) a.pose.expressions[size_t(a.pose.first_expression[size_t(part.node)]) + i] = amount;
+    }
+    update_actor(scene, uint32_t(hunter));
 }
 
 CameraPose tour(float progress) {
@@ -157,6 +207,11 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     }
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
     std::string error;
+    TryOut try_out;
+    if (!try_out.load(args, scene, error)) {
+        fprintf(stderr, "%s\n", error.c_str());
+        return true;
+    }
     auto renderer = Renderer::create(device, [NSBundle.mainBundle URLForResource:@"shaders" withExtension:@"metallib"], scene, MTLPixelFormatBGRA8Unorm, error);
     if (!renderer) {
         fprintf(stderr, "%s\n", error.c_str());
@@ -174,11 +229,21 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     }
     if (shot) {
         CameraPose pose = card ? light_card_camera() : tour(std::stof(option(args, "--at", "0")));
+        if (has_option(args, "--from-point")) {  // x,y,z of the camera, then of what it looks at.
+            float3 p, q;
+            if (sscanf(option(args, "--from-point", "").c_str(), "%f,%f,%f,%f,%f,%f", &p.x, &p.y, &p.z, &q.x, &q.y, &q.z) != 6) {
+                fprintf(stderr, "--from-point needs six numbers\n");
+                return true;
+            }
+            const float3 ahead = normalize(q - p);
+            pose = {p, std::atan2(-ahead.x, -ahead.z), std::asin(ahead.y), std::stof(option(args, "--view", "80"))};
+        }
         float time = std::stof(option(args, "--time", "2"));
         // Lead up to the moment, so whatever is kept from frame to frame is in its usual state.
         for (int i = 89; i >= 0; --i) {
             const float now = time - float(i) / 120;
             if (!card) animate(scene, now);
+            try_out.update(scene, pose, 1.f / 120);
             @autoreleasepool { renderer->draw(scene, pose, now, target, nil, nullptr); }
         }
         renderer->wait_until_idle();

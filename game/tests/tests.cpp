@@ -2,6 +2,8 @@
 #include <cstdio>
 #include <vector>
 
+#include "check.h"
+#include "render/pack.h"
 #include "render/shading.h"
 #include "render/view.h"
 #include "scene/greybox.h"
@@ -10,16 +12,8 @@
 
 using namespace ph;
 
-static int failures = 0;
-#define CHECK(condition, ...)                                     \
-    do {                                                          \
-        if (!(condition)) {                                       \
-            ++failures;                                           \
-            printf("FAILED %s:%d: %s: ", __FILE__, __LINE__, #condition); \
-            printf(__VA_ARGS__);                                  \
-            printf("\n");                                         \
-        }                                                         \
-    } while (0)
+int failures = 0;
+void check_models();  // In models.cpp.
 
 static Surface plain(float roughness, float metallic) {
     Surface s = {};
@@ -99,7 +93,7 @@ static void scene_is_sound() {
                 CHECK(index < m.gpu.vertex_count, "index %u of %u", index, m.gpu.vertex_count);
                 const GpuVertex& v = s.vertices[m.gpu.base_vertex + index];
                 p[k] = {v.px, v.py, v.pz};
-                n += float3(v.nx, v.ny, v.nz);
+                n += unpack_direction(v.normal);
             }
             float3 face = cross(p[1] - p[0], p[2] - p[0]);
             if (length(face) < 1e-9f) continue;
@@ -290,6 +284,7 @@ int main() {
     walls_stop_players();
     view_skips_what_it_cannot_see();
     kept_shadows_cover_the_view();
+    check_models();
     if (failures) printf("%d checks failed\n", failures);
     else printf("All checks passed\n");
     return failures ? 1 : 0;
