@@ -259,9 +259,15 @@ constexpr float kStickTurn = 3.2f;
     printf("walk %s (%.2f m), look %s (%.3f rad), jump %s (%.2f m), resize %s (%.0fx%.0f), escape %s\n", walk_ok ? "ok" : "FAILED", walked, turn_ok ? "ok" : "FAILED", turned,
            jump_ok ? "ok" : "FAILED", height, size_ok ? "ok" : "FAILED", size.width, size.height, esc_ok ? "ok" : "FAILED");
     fflush(stdout);
-    [_link invalidate];
+    [self stopDrawing];
     _renderer->wait_until_idle();
     exit(walk_ok && turn_ok && jump_ok && size_ok && esc_ok ? 0 : 1);
+}
+
+// Safe to call more than once. Invalidating the same display link twice crashes inside QuartzCore.
+- (void)stopDrawing {
+    [_link invalidate];
+    _link = nil;
 }
 
 - (void)matchDisplay {
@@ -293,7 +299,7 @@ constexpr float kStickTurn = 3.2f;
         [self showTiming];
     }
     if (_testSeconds > 0 && seconds > _testSeconds) {
-        [link invalidate];
+        [self stopDrawing];
         _renderer->wait_until_idle();
         [self finishDisplayTest];
     }
@@ -380,7 +386,7 @@ constexpr float kStickTurn = 3.2f;
 - (BOOL)applicationSupportsSecureRestorableState:(NSApplication*)app { return YES; }
 - (void)applicationWillTerminate:(NSNotification*)note {
     [_view letGo];
-    [_link invalidate];
+    [self stopDrawing];
     if (_renderer) _renderer->wait_until_idle();
 }
 
