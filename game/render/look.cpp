@@ -48,7 +48,7 @@ Look look_for(Phase phase) {
 
     look.sky_top = hex(0x4A6FA5);
     look.sky_low = hex(0x6E7FA8);
-    look.sky_haze = hex(t.haze);
+    look.sky_haze = aces_filmic(hex(t.haze) * (1.05f * kFromArtBook * look.exposure));  // As the art book's backdrop appears.
 
     look.rim_colour = hex(0xFFD9A0) * (1.6f * kFromArtBook);
     look.lamp_strength = t.lamps;

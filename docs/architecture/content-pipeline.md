@@ -83,5 +83,6 @@ those numbers is in `game/render/look.cpp`, one set for each phase of a match: H
 Final Frenzy. The `mac_light` test draws the same plain shapes in the game and fails if a colour lit by
 the sun or sky drifts from the art book.
 
-The sky a player sees has its own colours, separate from the light the sky casts. The art book's stage has
-no visible sky, so these come from the spec.
+The sky a player sees has its own colours, separate from the light the sky casts. Haze at the horizon matches
+the art book's backdrop. The stage has
+no visible sky, so the blues above it come from the spec.
