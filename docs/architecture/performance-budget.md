@@ -75,20 +75,18 @@ over budget quietly.
 From the [latest measurement](measurements/2026-12-24-m3-max.md). It replaces the first one, which was too
 fast: a fault left everything beyond five metres in shade, so the renderer skipped work it should have done.
 
-- **The greybox plaza meets the target** at full resolution. Its slowest frames take 8.3 ms, right at the
-  limit.
-- **The dense scene does not yet.** A typical frame takes 9.0 ms, about 111 frames per second, and the
-  slowest 1 in 100 take 12.0 ms. The main pass costs more than twice its budget and sun shadows are also
-  over.
-- The CPU has plenty of room: about 0.4 ms to prepare a frame, against a budget of 1.2 ms.
+- **Typical frames meet the target in both scenes** at full resolution: 5.4 ms in the greybox plaza and
+  6.9 ms in the dense scene, about 185 and 144 frames per second.
+- **The slowest frames just miss it.** The slowest 1 in 100 take 8.7 ms in the plaza and 9.2 ms in the
+  dense scene, against a limit of 8.3 ms. The main pass and sun shadows are both over their budgets.
+- The CPU has plenty of room: about 0.6 ms to prepare a frame, against a budget of 1.2 ms.
 
-Repeated runs of the dense scene gave typical frames between 8.5 and 9.9 ms, because other apps on the same
-Mac use the GPU too. Treat a difference smaller than that as noise.
+Other apps on the same Mac use the GPU too, so runs differ. One run of the same drawing code gave 8.3 ms for a
+typical dense frame, and four runs straight after this one gave 6.8 to 7.1 ms.
 
-The main pass was tested piece by piece before the fault was fixed. Lamps cost the most, about 1.9 ms with 32 of them, followed by
-soft shadow edges at about 1.0 ms. Planned work, in order:
+Planned work, in order:
 
-1. Keep shadows of things that never move, and redraw only what does.
+1. Keep shadows of things that never move, and redraw only what does. This also evens out frame times.
 2. Run the material maths at half precision where that cannot be seen, which Apple GPUs do faster.
 3. Lower the drawing resolution slightly and upscale with MetalFX when a frame runs long, so heavy
    moments cost a little sharpness instead of smoothness.
