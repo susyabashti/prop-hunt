@@ -41,7 +41,8 @@ The loader refuses a file that breaks one of these limits, and says why.
   one that holds five faces fully on shows all five at once.
 - Animations are named too, and run at 30 keys per second. The game blends between them.
 - Hair and other shapes with holes use the glTF `MASK` alpha mode. They are drawn from both sides.
-  Everything else is drawn from the front only.
+  Hunters' materials marked two-sided are too. Everything else is drawn from the front only, even when marked
+  two-sided, because most tools mark every material.
 
 ### First-person weapons
 

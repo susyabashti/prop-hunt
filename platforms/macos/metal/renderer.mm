@@ -326,7 +326,7 @@ private:
 
     static float4 sphere_of(const Scene& scene, const Instance& i) {
         const Mesh& m = scene.meshes[i.mesh];
-        return float4((i.transform * float4(m.centre, 1)).xyz(), m.radius * length(i.transform.c[0].xyz()));
+        return float4((i.transform * float4(m.centre, 1)).xyz(), m.radius * max(length(i.transform.c[0].xyz()), max(length(i.transform.c[1].xyz()), length(i.transform.c[2].xyz()))));
     }
 
     void make_fixed_textures(const Scene& scene) {
