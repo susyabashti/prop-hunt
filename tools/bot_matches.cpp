@@ -1,0 +1,51 @@
+// Plays many matches between bots and prints how they went, to judge the balance of the rules.
+// Usage: bot_matches [matches] [team size] [skill 0..1]
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+
+#include "tests/bot_match.h"
+
+using namespace ph;
+
+int main(int argc, char** argv) {
+    const int matches = argc > 1 ? std::atoi(argv[1]) : 4;
+    Rules rules;
+    rules.team_size = argc > 2 ? std::atoi(argv[2]) : 4;
+    const float skill = argc > 3 ? float(std::atof(argv[3])) : 0.5f;
+    int rounds = 0, hunters = 0, pops = 0, popped_tier[4] = {}, decoys = 0, changes = 0, dropped = 0, flashes = 0, shots = 0, on_target = 0;
+    double hunt_seconds = 0, life = 0, worst_ms = 0, total_ms = 0;
+    long steps = 0;
+    for (int m = 0; m < matches; ++m) {
+        BotMatch game(rules, uint32_t(m) * 7919 + 1, skill);
+        Tick hunt_began = 0;
+        for (int t = 0; t < 60 * 60 * 40 && game.match.round().stage != Stage::kMatchOver; ++t) {
+            const auto from = std::chrono::steady_clock::now();
+            game.step();
+            const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - from).count();
+            worst_ms = std::max(worst_ms, ms);
+            total_ms += ms;
+            ++steps;
+            for (const Event& e : game.match.events()) {
+                if (e.what == What::kStageBegan && Stage(e.detail) == Stage::kHunt) hunt_began = game.match.now();
+                if (e.what == What::kStageBegan && (Stage(e.detail) == Stage::kRoundOver || Stage(e.detail) == Stage::kMatchOver)) {
+                    ++rounds;
+                    hunters += game.match.round().winner == Team::kHunters;
+                    hunt_seconds += double(game.match.now() - hunt_began) / 60;
+                }
+                if (e.what == What::kPropPopped) ++pops, ++popped_tier[form_table()[size_t(e.detail)].tier], life += double(game.match.now() - hunt_began) / 60;
+                decoys += e.what == What::kDecoyPopped;
+                changes += e.what == What::kFormChange;
+                dropped += e.what == What::kDecoyDropped;
+                flashes += e.what == What::kFlashUsed;
+                shots += e.what == What::kShot;
+                on_target += e.what == What::kImpact && (e.hit == HitKind::kProp || e.hit == HitKind::kPop);
+            }
+        }
+    }
+    const double r = std::max(rounds, 1);
+    printf("%d matches, %d rounds. Hunters won %.0f%%. A hunt lasted %.0f s, a popped Prop %.0f s.\n", matches, rounds, 100 * hunters / r, hunt_seconds / r, life / std::max(pops, 1));
+    printf("Each round: %.1f of %d Props popped (large %.1f, medium %.1f, tiny %.1f), %.0f shots, %.0f hits, %.1f decoys dropped, %.1f popped, %.1f form changes, %.1f flashes.\n", pops / r,
+           rules.team_size, popped_tier[1] / r, popped_tier[2] / r, popped_tier[3] / r, shots / r, on_target / r, dropped / r, decoys / r, changes / r, flashes / r);
+    printf("One step took %.3f ms on average and %.2f ms at worst, bots included.\n", total_ms / double(steps), worst_ms);
+}

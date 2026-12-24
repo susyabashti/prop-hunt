@@ -1,0 +1,138 @@
+// One player's end of a match. It moves the player at once, without waiting for the server, and puts
+// things right quietly if the server disagrees. Everyone else is shown a moment in the past, blended
+// between two updates, so they move smoothly however unevenly the messages arrive.
+#pragma once
+#include <functional>
+#include <memory>
+
+#include "net/link.h"
+#include "net/protocol.h"
+
+namespace ph {
+
+class Client {
+public:
+    enum class State { kJoining, kPlaying, kRefused, kLost };
+
+    Client(std::unique_ptr<ClientLink> link, const Hello& hello);
+
+    // Moves time on. `sample` is asked for the keys and the look for each step this takes.
+    void advance(double seconds, const std::function<Input()>& sample);
+    void wish(const Wish& wish);
+
+    State state() const { return state_; }
+    Refusal refusal() const { return refusal_; }
+    uint64_t token() const { return welcome_.token; }
+    int ping_ms() const { return link_->ping_ms(); }
+    float silent_for() const { return float((clock_ - last_heard_) / kStepsPerSecond); }  // Seconds since anything arrived.
+
+    // The match. Only valid while playing.
+    bool ready() const { return newest_ != 0; }  // The first update has arrived.
+    int player() const { return welcome_.player; }
+    const Map& map() const { return *map_; }
+    const Rules& rules() const { return welcome_.rules; }
+    const Roster& roster() const { return roster_; }
+    const RoundFacts& round() const { return newest_view().round; }
+    const std::vector<SeenMate>& mates() const { return newest_view().mates; }
+    const Solids& solids() const { return *solids_; }
+    Stage stage() const { return stage_at(Tick(server_now())); }
+    // The server's clock as best known, in steps. Countdowns read this.
+    double server_now() const { return clock_ + offset_; }
+
+    // You, as you are right now.
+    const Actor& me() const { return me_; }
+    uint16_t my_object() const { return newest_view().my_object; }
+    // The same, smooth between steps, looking where the mouse points by now.
+    Actor me_smooth(float yaw, float pitch) const;
+    // Goes up each time you are put somewhere new, facing `spawn_yaw`.
+    int lives() const { return lives_; }
+    float spawn_yaw() const { return spawn_yaw_; }
+    int form_in_sight() const { return ph::form_in_sight(me_, around(my_tick_)); }
+
+    // Everyone and everything else, as shown on screen.
+    struct Thing {
+        uint16_t id = 0, form = 0;
+        Pose pose;
+    };
+    struct Figure {
+        uint8_t player = 0;
+        float3 position, velocity;
+        float yaw = 0, pitch = 0;
+        uint8_t weapon = 0;
+        bool aiming = false, grounded = true, reloading = false, dazzled = false;
+    };
+    const std::vector<Thing>& things() const { return things_; }
+    const std::vector<Figure>& hunters() const { return figures_; }
+    const Thing* thing(uint16_t id) const;
+
+    // What happened since the last call, in time with what is on screen.
+    std::vector<Event> take_events();
+
+    struct Health {
+        int updates = 0, corrections = 0, jumps = 0;
+        float largest_correction = 0;            // Metres.
+        float lead = 0, delay = 0, jitter = 0;   // Steps.
+    };
+    const Health& health() const { return health_; }
+    // The moment on screen, in steps of the server's clock.
+    double on_screen() const { return screen_; }
+
+private:
+    static constexpr int kKept = 256;            // About four seconds of your own steps.
+    struct Step {
+        Tick tick = 0;
+        Input input;
+        Actor after;
+    };
+
+    const View& newest_view() const { return views_[newest_ % kViewsKept]; }
+    Stage stage_at(Tick tick) const;
+    StepAround around(Tick tick) const { return {*solids_, welcome_.rules, stage_at(tick), newest_view().my_object}; }
+    void read(const Bytes& bytes);
+    void read_update(BitReader& in);
+    void settle(const View& view);
+    void keep_time(double steps);
+    void take_step(const std::function<Input()>& sample);
+    void send_inputs();
+    void draw_up();
+
+    std::unique_ptr<ClientLink> link_;
+    Hello hello_;
+    bool greeted_ = false;
+    State state_ = State::kJoining;
+    Refusal refusal_ = Refusal::kFull;
+    Welcome welcome_;
+    std::unique_ptr<Map> map_;
+    std::unique_ptr<Solids> solids_;
+    Roster roster_;
+    std::vector<Bytes> inbox_;
+
+    std::array<View, kViewsKept> views_;
+    Tick newest_ = 0;
+
+    // Time, in steps.
+    double clock_ = 0;                           // Since this began.
+    double last_heard_ = 0;
+    double offset_ = 0;                          // Server's clock minus ours.
+    double jitter_ = 0;
+    int timed_ = 0;
+    double screen_ = 0;
+    double my_time_ = 0;
+    Tick my_tick_ = 0;
+    double lead_ = 0;
+    double jumped_at_ = -1000;
+
+    std::vector<Step> steps_{size_t(kKept)};
+    Actor me_;
+    int lives_ = 0, last_round_ = -1;
+    float spawn_yaw_ = 0;
+    float3 slip_;                                // What is left of the last correction, fading away.
+
+    std::vector<Thing> things_;
+    std::vector<Figure> figures_;
+    std::vector<std::pair<Tick, Event>> to_come_;
+    std::vector<Event> fresh_;
+    Health health_;
+};
+
+}  // namespace ph
