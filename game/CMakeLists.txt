@@ -3,6 +3,7 @@ include(dependencies.cmake)
 
 add_library(game STATIC
   core/math.cpp
+  input/controls.cpp
   render/look.cpp
   render/view.cpp
   scene/greybox.cpp
@@ -17,7 +18,9 @@ add_library(game STATIC
   sim/player.cpp
   sim/solids.cpp
   sim/walker.cpp
-  sim/weapons.cpp)
+  sim/weapons.cpp
+  ui/atlas.cpp
+  ui/draw.cpp)
 target_include_directories(game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(game PUBLIC Jolt)
 

@@ -15,6 +15,7 @@ add_compile_options(-Wall -Wextra -Wshadow)
 enable_testing()
 
 add_subdirectory(game)
+add_subdirectory(tools/ui_atlas)
 if(APPLE)
   enable_language(OBJCXX)
   add_subdirectory(platforms/macos)
