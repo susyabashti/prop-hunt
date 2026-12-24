@@ -1,0 +1,30 @@
+# macOS
+.DS_Store
+
+# Build output
+build/
+.build/
+DerivedData/
+*.xcuserstate
+xcuserdata/
+*.gputrace
+*.metallib
+*.air
+
+# Local worktrees and per-user settings
+.worktrees/
+.claude/worktrees/
+.claude/settings.local.json
+
+# Python and node tooling
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+
+# Secrets
+.env
+.env.*
+*.pem
+*.p12
+*.mobileprovision
