@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstring>
 #include <fstream>
+#include <map>
 
 #include "assets/model.h"
 #include "core/json.h"
@@ -12,6 +13,7 @@ namespace ph {
 namespace {
 
 constexpr int64_t kMostItems = 4'000'000;  // In one list. Far above any real model.
+constexpr size_t kMostParts = 100'000;      // Placed by one file.
 
 uint32_t u32(const uint8_t* p) { return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24; }
 
@@ -324,9 +326,19 @@ private:
             const int64_t skin = list[i]["skin"] ? list[i]["skin"].as_index(INT64_MAX) : -1;
             if (skin >= int64_t(root_["skins"].size())) return fail("Mesh " + quoted(mesh["name"].text) + " uses a skeleton that does not exist");
             const auto& primitives = mesh["primitives"].items;
-            for (const Json& p : primitives) {
-                if (p["targets"].size() != primitives[0]["targets"].size()) return fail("The parts of mesh " + quoted(mesh["name"].text) + " have different expressions");
-                if (!part(mesh, p, node, int(skin))) return false;
+            // A mesh used by several nodes is stored once.
+            const auto [before, fresh] = shapes_.try_emplace({list[i]["mesh"].as_index(), skin}, out_.parts.size());
+            for (size_t p = 0; p < primitives.size(); ++p) {
+                if (primitives[p]["targets"].size() != primitives[0]["targets"].size()) return fail("The parts of mesh " + quoted(mesh["name"].text) + " have different expressions");
+                if (fresh) {
+                    if (!part(mesh, primitives[p], node, int(skin))) return false;
+                } else {
+                    ModelPart again = out_.parts[before->second + p];
+                    again.node = node;
+                    out_.nodes[size_t(node)].expressions = int(again.expressions.size());
+                    out_.parts.push_back(std::move(again));
+                }
+                if (out_.parts.size() > kMostParts) return fail("The file places too many shapes");
             }
         }
         return true;
@@ -637,6 +649,7 @@ private:
     Json root_;
     std::vector<int> place_;  // Where each of the file's nodes ended up in the model.
     std::vector<int64_t> used_images_;
+    std::map<std::pair<int64_t, int64_t>, size_t> shapes_;  // The first part made from each mesh and skeleton.
 };
 
 }  // namespace

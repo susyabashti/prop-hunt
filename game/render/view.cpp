@@ -159,7 +159,8 @@ GpuFrame make_frame(const Scene& scene, const Look& look, const CameraPose& pose
     f.screen = {width, height, 1 / width, 1 / height};
     f.air = {look.air_density, look.air_height_falloff, look.air_forward_scatter, look.air_distance};
     f.post = {look.exposure, look.bloom, look.occlusion_radius, look.occlusion_strength};
-    for (uint32_t i = 0; i < PH_MAX_LIGHTS; ++i) (&f.lamp_power[i / 4].x)[i % 4] = look.lamp_strength * flicker(seconds, i);
+    for (uint32_t i = 0; i < PH_MAX_LIGHTS; ++i)
+        (&f.lamp_power[i / 4].x)[i % 4] = look.lamp_strength * mix(1.f, flicker(seconds, i), i < scene.lights.size() ? scene.lights[i].colour.w : 0.f);
     f.time_frame = {seconds, float(frame_number), float(scene.lights.size()), 0};
     return f;
 }

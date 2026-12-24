@@ -29,6 +29,7 @@ struct Instance {
     bool hunter = false;       // Gets the edge light. A Prop, a decoy and a loose object never do.
     bool cutout = false;       // Has holes, such as hair, so it is drawn from both sides.
     bool in_hand = false;      // The player's own weapon and hands, drawn over the world.
+    bool shown = true;
 };
 
 struct Model;
@@ -79,6 +80,8 @@ struct Scene {
     float3 spawn;
     float spawn_yaw = 0;
     bool separate_draws = false;      // Draw every object on its own, as final art mostly will be.
+
+    uint32_t rearranged = 0;          // Goes up when a moving object gets another shape, or is shown or hidden.
 
     size_t placeholders = 0;          // How many of the moving instances, from the first, animate() places.
 

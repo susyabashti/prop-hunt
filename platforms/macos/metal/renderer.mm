@@ -272,19 +272,11 @@ private:
         std::vector<GpuInstance> instances(scene.instances.size());
         spheres_.resize(scene.instances.size());
         for (size_t i = 0; i < instances.size(); ++i) {
-            const Instance& s = scene.instances[i];
-            spheres_[i] = sphere_of(scene, s);
-            instances[i] = {s.transform, s.mesh, s.material, lamps_reaching(scene, s), (s.hunter ? PH_HUNTER : 0u) | (s.in_hand ? PH_IN_HAND : 0u)};
+            spheres_[i] = sphere_of(scene, scene.instances[i]);
+            instances[i] = gpu_instance(scene, scene.instances[i]);
         }
         still_ = scene.still_count();
-        // Objects that share a shape sit together, so they can be drawn in one go.
-        order_.resize(instances.size());
-        for (size_t i = 0; i < order_.size(); ++i) order_[i] = uint32_t(i);
-        std::stable_sort(order_.begin(), order_.end(), [&](uint32_t a, uint32_t b) {
-            const Instance &x = scene.instances[a], &y = scene.instances[b];
-            return kind_of(x) != kind_of(y) ? kind_of(x) < kind_of(y) : x.mesh < y.mesh;
-        });
-        for (uint32_t i : order_) (scene.instances[i].moves ? moving_order_ : still_order_).push_back(i);
+        arrange(scene);
         for (PerFrame& p : frames_) {
             p.frame = [device_ newBufferWithLength:sizeof(GpuFrame) options:MTLResourceStorageModeShared];
             p.instances = buffer_of(instances);
@@ -292,6 +284,23 @@ private:
             p.bent = [device_ newBufferWithLength:std::max<size_t>(1, scene.bent_vertices) * sizeof(GpuVertex) options:MTLResourceStorageModePrivate];
             p.visible = [device_ newBufferWithLength:std::max<size_t>(16, instances.size() * kViews * 4) options:MTLResourceStorageModeShared];
         }
+    }
+
+    static GpuInstance gpu_instance(const Scene& scene, const Instance& s) {
+        return {s.transform, s.mesh, s.material, lamps_reaching(scene, s), (s.hunter ? PH_HUNTER : 0u) | (s.in_hand ? PH_IN_HAND : 0u)};
+    }
+
+    // Objects that share a shape sit together, so they can be drawn in one go.
+    void arrange(const Scene& scene) {
+        arranged_ = scene.rearranged;
+        order_.clear(), still_order_.clear(), moving_order_.clear();
+        for (size_t i = 0; i < scene.instances.size(); ++i)
+            if (scene.instances[i].shown) order_.push_back(uint32_t(i));
+        std::stable_sort(order_.begin(), order_.end(), [&](uint32_t a, uint32_t b) {
+            const Instance &x = scene.instances[a], &y = scene.instances[b];
+            return kind_of(x) != kind_of(y) ? kind_of(x) < kind_of(y) : x.mesh < y.mesh;
+        });
+        for (uint32_t i : order_) (scene.instances[i].moves ? moving_order_ : still_order_).push_back(i);
     }
 
     // Things drawn in the same way sit together.
@@ -441,6 +450,7 @@ private:
             [enc setBuffer:meshes_ offset:0 atIndex:6];
             [enc setBuffer:materials_ offset:0 atIndex:7];
             [enc setBuffer:lights_ offset:0 atIndex:8];
+            [enc setBuffer:pictures_ offset:0 atIndex:9];
             for (id<MTLAccelerationStructure> s in shapes) [enc useResource:s usage:MTLResourceUsageRead];
             for (NSUInteger i = 0; i < 3; ++i) [enc setTexture:bounce[i] atIndex:i];
         };
@@ -550,10 +560,10 @@ private:
 
     void update_moving(const Scene& scene, PerFrame& mine) {
         auto* out = static_cast<GpuInstance*>(mine.instances.contents);
-        for (size_t i = still_; i < scene.instances.size(); ++i) {
-            out[i].transform = scene.instances[i].transform;
+        if (arranged_ != scene.rearranged) arrange(scene);
+        for (uint32_t i : moving_order_) {
+            out[i] = gpu_instance(scene, scene.instances[i]);
             spheres_[i] = sphere_of(scene, scene.instances[i]);
-            out[i].lamps = lamps_reaching(scene, scene.instances[i]);
         }
     }
 
@@ -897,6 +907,7 @@ private:
     MTLScissorRect had_area_[PH_CASCADES] = {};  // Where moving things were last drawn in each map.
     const std::vector<Mesh>* scene_meshes_ = nullptr;
     size_t still_ = 0;
+    uint32_t arranged_ = 0;
     uint32_t width_ = 0, height_ = 0, slot_ = 0, frame_number_ = 0;
     float4x4 previous_;
     bool have_previous_ = false;
