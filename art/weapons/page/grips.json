@@ -1,0 +1,454 @@
+{
+ "ak-47": {
+  "support": {
+   "position": [
+    0.04581,
+    0.16084,
+    0.0155
+   ],
+   "rotation": [
+    -0.03211,
+    -0.0137,
+    0.9192,
+    -0.39225
+   ],
+   "angles": {
+    "index-finger-phalanx-proximal": [
+     10.5,
+     0.0,
+     0.0
+    ],
+    "index-finger-phalanx-intermediate": [
+     6.0,
+     0.0,
+     0.0
+    ],
+    "index-finger-phalanx-distal": [
+     8.4,
+     0.0,
+     0.0
+    ],
+    "middle-finger-phalanx-proximal": [
+     10.5,
+     0.0,
+     0.0
+    ],
+    "middle-finger-phalanx-intermediate": [
+     6.8,
+     0.0,
+     0.0
+    ],
+    "middle-finger-phalanx-distal": [
+     12.0,
+     0.0,
+     0.0
+    ],
+    "ring-finger-phalanx-proximal": [
+     33.0,
+     0.0,
+     0.0
+    ],
+    "ring-finger-phalanx-intermediate": [
+     17.2,
+     0.0,
+     0.0
+    ],
+    "ring-finger-phalanx-distal": [
+     58.8,
+     0.0,
+     0.0
+    ],
+    "pinky-finger-phalanx-proximal": [
+     72.0,
+     0.0,
+     0.0
+    ],
+    "pinky-finger-phalanx-intermediate": [
+     35.2,
+     0.0,
+     0.0
+    ],
+    "pinky-finger-phalanx-distal": [
+     56.4,
+     0.0,
+     0.0
+    ],
+    "thumb-metacarpal": [
+     -36.0,
+     32.5,
+     41.7
+    ],
+    "thumb-phalanx-proximal": [
+     -1.5,
+     0.0,
+     0.0
+    ],
+    "thumb-phalanx-distal": [
+     -12.7,
+     0.0,
+     0.0
+    ]
+   },
+   "hand": "left"
+  },
+  "grip": {
+   "position": [
+    -0.01457,
+    0.12341,
+    -0.25464
+   ],
+   "rotation": [
+    -0.18579,
+    -0.18579,
+    0.68226,
+    0.68226
+   ],
+   "angles": {
+    "index-finger-phalanx-proximal": [
+     50.0,
+     -8.3,
+     0.0
+    ],
+    "index-finger-phalanx-intermediate": [
+     24.3,
+     0.0,
+     0.0
+    ],
+    "index-finger-phalanx-distal": [
+     3.2,
+     0.0,
+     0.0
+    ],
+    "middle-finger-phalanx-proximal": [
+     55.5,
+     0.0,
+     0.0
+    ],
+    "middle-finger-phalanx-intermediate": [
+     63.8,
+     0.0,
+     0.0
+    ],
+    "middle-finger-phalanx-distal": [
+     40.9,
+     0.0,
+     0.0
+    ],
+    "ring-finger-phalanx-proximal": [
+     54.0,
+     0.0,
+     0.0
+    ],
+    "ring-finger-phalanx-intermediate": [
+     62.1,
+     0.0,
+     0.0
+    ],
+    "ring-finger-phalanx-distal": [
+     40.9,
+     0.0,
+     0.0
+    ],
+    "pinky-finger-phalanx-proximal": [
+     51.0,
+     0.0,
+     0.0
+    ],
+    "pinky-finger-phalanx-intermediate": [
+     58.7,
+     0.0,
+     0.0
+    ],
+    "pinky-finger-phalanx-distal": [
+     35.7,
+     0.0,
+     0.0
+    ],
+    "thumb-metacarpal": [
+     35.4,
+     2.4,
+     118.8
+    ],
+    "thumb-phalanx-proximal": [
+     31.8,
+     0.0,
+     0.0
+    ],
+    "thumb-phalanx-distal": [
+     37.5,
+     0.0,
+     0.0
+    ]
+   },
+   "hand": "right"
+  },
+  "safe": {
+   "position": [
+    -0.01457,
+    0.12341,
+    -0.25464
+   ],
+   "rotation": [
+    -0.18579,
+    -0.18579,
+    0.68226,
+    0.68226
+   ],
+   "angles": {
+    "index-finger-phalanx-proximal": [
+     38.5,
+     -28.4,
+     0.0
+    ],
+    "index-finger-phalanx-intermediate": [
+     -1.2,
+     0.0,
+     0.0
+    ],
+    "index-finger-phalanx-distal": [
+     -2.3,
+     0.0,
+     0.0
+    ],
+    "middle-finger-phalanx-proximal": [
+     55.5,
+     0.0,
+     0.0
+    ],
+    "middle-finger-phalanx-intermediate": [
+     63.8,
+     0.0,
+     0.0
+    ],
+    "middle-finger-phalanx-distal": [
+     40.9,
+     0.0,
+     0.0
+    ],
+    "ring-finger-phalanx-proximal": [
+     54.0,
+     0.0,
+     0.0
+    ],
+    "ring-finger-phalanx-intermediate": [
+     62.1,
+     0.0,
+     0.0
+    ],
+    "ring-finger-phalanx-distal": [
+     40.9,
+     0.0,
+     0.0
+    ],
+    "pinky-finger-phalanx-proximal": [
+     51.0,
+     0.0,
+     0.0
+    ],
+    "pinky-finger-phalanx-intermediate": [
+     58.7,
+     0.0,
+     0.0
+    ],
+    "pinky-finger-phalanx-distal": [
+     35.7,
+     0.0,
+     0.0
+    ],
+    "thumb-metacarpal": [
+     35.4,
+     2.4,
+     118.8
+    ],
+    "thumb-phalanx-proximal": [
+     31.8,
+     0.0,
+     0.0
+    ],
+    "thumb-phalanx-distal": [
+     37.5,
+     0.0,
+     0.0
+    ]
+   },
+   "hand": "right"
+  },
+  "magazine": {
+   "position": [
+    0.03788,
+    0.06626,
+    -0.09418
+   ],
+   "rotation": [
+    -0.18873,
+    -0.11998,
+    -0.68146,
+    0.69685
+   ],
+   "angles": {
+    "index-finger-phalanx-proximal": [
+     24.0,
+     0.0,
+     0.0
+    ],
+    "index-finger-phalanx-intermediate": [
+     29.3,
+     0.0,
+     0.0
+    ],
+    "index-finger-phalanx-distal": [
+     69.3,
+     0.0,
+     0.0
+    ],
+    "middle-finger-phalanx-proximal": [
+     27.0,
+     0.0,
+     0.0
+    ],
+    "middle-finger-phalanx-intermediate": [
+     39.7,
+     0.0,
+     0.0
+    ],
+    "middle-finger-phalanx-distal": [
+     69.3,
+     0.0,
+     0.0
+    ],
+    "ring-finger-phalanx-proximal": [
+     15.0,
+     0.0,
+     0.0
+    ],
+    "ring-finger-phalanx-intermediate": [
+     20.7,
+     0.0,
+     0.0
+    ],
+    "ring-finger-phalanx-distal": [
+     71.4,
+     0.0,
+     0.0
+    ],
+    "pinky-finger-phalanx-proximal": [
+     6.0,
+     0.0,
+     0.0
+    ],
+    "pinky-finger-phalanx-intermediate": [
+     5.2,
+     0.0,
+     0.0
+    ],
+    "pinky-finger-phalanx-distal": [
+     4.2,
+     0.0,
+     0.0
+    ],
+    "thumb-metacarpal": [
+     -41.9,
+     -6.3,
+     -19.7
+    ],
+    "thumb-phalanx-proximal": [
+     70.8,
+     0.0,
+     0.0
+    ],
+    "thumb-phalanx-distal": [
+     71.0,
+     0.0,
+     0.0
+    ]
+   },
+   "hand": "left"
+  },
+  "charge": {
+   "position": [
+    0.09665,
+    0.23466,
+    0.0529
+   ],
+   "rotation": [
+    0.4002,
+    -0.55163,
+    -0.34093,
+    0.64754
+   ],
+   "angles": {
+    "index-finger-phalanx-intermediate": [
+     48.3,
+     0.0,
+     0.0
+    ],
+    "index-finger-phalanx-distal": [
+     39.9,
+     0.0,
+     0.0
+    ],
+    "middle-finger-phalanx-proximal": [
+     19.5,
+     0.0,
+     0.0
+    ],
+    "middle-finger-phalanx-intermediate": [
+     51.8,
+     0.0,
+     0.0
+    ],
+    "middle-finger-phalanx-distal": [
+     39.9,
+     0.0,
+     0.0
+    ],
+    "ring-finger-phalanx-proximal": [
+     25.5,
+     0.0,
+     0.0
+    ],
+    "ring-finger-phalanx-intermediate": [
+     56.9,
+     0.0,
+     0.0
+    ],
+    "ring-finger-phalanx-distal": [
+     43.0,
+     0.0,
+     0.0
+    ],
+    "pinky-finger-phalanx-proximal": [
+     30.0,
+     0.0,
+     0.0
+    ],
+    "pinky-finger-phalanx-intermediate": [
+     58.7,
+     0.0,
+     0.0
+    ],
+    "pinky-finger-phalanx-distal": [
+     45.1,
+     0.0,
+     0.0
+    ],
+    "thumb-metacarpal": [
+     -32.0,
+     5.0,
+     80.1
+    ],
+    "thumb-phalanx-proximal": [
+     8.2,
+     0.0,
+     0.0
+    ],
+    "thumb-phalanx-distal": [
+     21.4,
+     0.0,
+     0.0
+    ]
+   },
+   "hand": "left"
+  }
+ }
+}

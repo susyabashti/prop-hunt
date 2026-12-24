@@ -14,7 +14,7 @@ import mapbox_earcut as earcut
 import numpy as np
 
 # Material zones. Finishes decide what each zone is made of.
-ZONES = ["body", "furniture", "magazine", "grip", "steel", "dark", "accent"]
+ZONES = ["body", "furniture", "magazine", "grip", "steel", "dark", "accent", "bright", "copper"]
 
 
 @dataclass
@@ -43,6 +43,20 @@ class Part:
         return self
 
 
+# How far, in millimetres, a flat facet may stray from the true curve. Small parts get few
+# triangles and large ones enough to look round up close.
+TOLERANCE = 0.075
+
+
+def arc_step(r, lo=.16, hi=.8):
+    """Angle between points along a curve of radius r."""
+    return min(hi, max(lo, 2 * math.acos(max(0.0, 1 - TOLERANCE / max(r, TOLERANCE * 1.01)))))
+
+
+def round_seg(r, lo=8, hi=44):
+    return int(min(hi, max(lo, math.ceil(2 * math.pi / arc_step(r) / 2) * 2)))
+
+
 # --- 2D outlines -----------------------------------------------------------------------------
 
 def spl(pts, n=10):
@@ -66,7 +80,7 @@ def area(p):
     return 0.5 * float(np.sum(p[:, 0] * q[:, 1] - q[:, 0] * p[:, 1]))
 
 
-def fillet(pts, r=2.0, closed=True, step=0.28):
+def fillet(pts, r=2.0, closed=True):
     """Round the corners of a polyline. Returns points, unit normals and the local radius.
 
     Normals point to the right of travel, which is outward for a counter-clockwise loop.
@@ -101,13 +115,39 @@ def fillet(pts, r=2.0, closed=True, step=0.28):
         s = 1 if turn > 0 else -1
         start = p - d0 * t
         c = start - right(d0) * rr * s
-        k = max(2, int(math.ceil(abs(turn) / step)))
+        k = max(1, int(math.ceil(abs(turn) / arc_step(rr))))
         a0 = math.atan2(*(start - c)[::-1])
         for j in range(k + 1):
             ang = a0 + turn * j / k
             e = np.array([math.cos(ang), math.sin(ang)])
             out.append(c + e * rr); nor.append(e * s); rad.append(rr if s > 0 else np.inf)
     return np.array(out), np.array(nor), np.array(rad)
+
+
+def thin(P, N, R, closed=True):
+    """Drop points that sit on an almost straight line between their neighbours."""
+    n = len(P)
+    if n < 12:
+        return P, N, R
+    keep = np.zeros(n, bool)
+    a = 0
+    b = int(np.argmax(np.linalg.norm(P - P[0], axis=1))) if closed else n - 1
+    keep[[a, b]] = True
+    todo = [(a, b)] + ([(b, n)] if closed else [])
+    while todo:
+        i, j = todo.pop()
+        if j - i < 2:
+            continue
+        p, q = P[i], P[j % n]
+        d = q - p
+        l = np.linalg.norm(d)
+        e = P[i + 1:j] - p
+        dist = np.abs(e[:, 0] * d[1] - e[:, 1] * d[0]) / l if l > 1e-9 else np.linalg.norm(e, axis=1)
+        k = int(np.argmax(dist))
+        if dist[k] > TOLERANCE * .8:
+            keep[i + 1 + k] = True
+            todo += [(i, i + 1 + k), (i + 1 + k, j)]
+    return P[keep], N[keep], R[keep]
 
 
 def band(path, w, r=2.0):
@@ -128,7 +168,7 @@ def rect(x0, x1, y0, y1, r=2.0):
 
 # --- Primitives ------------------------------------------------------------------------------
 
-def plate(outline, z0, z1, bevel=3.0, r=2.0, holes=(), segs=3, depth=None, back=True):
+def plate(outline, z0, z1, bevel=3.0, r=2.0, holes=(), segs=None, depth=None, back=True):
     """A flat shape with thickness from z0 to z1 and rounded rims.
 
     `bevel` is how far the rounding eats into the face, `depth` how far it eats into the rim.
@@ -136,12 +176,13 @@ def plate(outline, z0, z1, bevel=3.0, r=2.0, holes=(), segs=3, depth=None, back=
     h = (z1 - z0) / 2
     zc = (z1 + z0) / 2
     bd = min(depth or bevel, h * 0.98)
+    segs = segs or max(1, int(math.ceil(math.pi / 2 / arc_step(max(bevel, bd) * .55))))
     loops = []
     for k, loop in enumerate([outline, *holes]):
         pts = list(loop)
         if (area([q[:2] for q in pts]) > 0) != (k == 0):
             pts = pts[::-1]
-        loops.append(fillet(pts, r))
+        loops.append(thin(*fillet(pts, r)))
     part = Part()
     for sgn in (1, -1) if back else (1,):
         ring_pts, ring_uv, sizes = [], [], []
@@ -230,7 +271,7 @@ def _revolve_map(axis, origin):
     return (lambda a, u, w: (ox + a * c - u * s, oy + a * s + u * c, oz + w))
 
 
-def lathe(profile, origin=(0, 0, 0), axis="x", r=1.2, seg=36, scallop=0, scallop_depth=0.0):
+def lathe(profile, origin=(0, 0, 0), axis="x", r=1.2, seg=None, scallop=0, scallop_depth=0.0):
     """Spin a profile of (distance along axis, radius[, corner radius]) around an axis."""
     P, N, _ = fillet([(p[0], p[1], *(p[2:] or (r,))) for p in profile], r, closed=False)
     # travel is +axis, so the outward normal is to the left
@@ -238,6 +279,7 @@ def lathe(profile, origin=(0, 0, 0), axis="x", r=1.2, seg=36, scallop=0, scallop
     to = _revolve_map(axis, origin)
     d = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))])
     rmax = max(P[:, 1].max(), 0.1)
+    seg = seg or round_seg(rmax)
     part = Part()
     start = 0
     rows = len(P)
@@ -289,17 +331,17 @@ def mirror_z(part):
     return part
 
 
-def pin(x, y, z0, z1, r, bevel=1.0, seg=20):
+def pin(x, y, z0, z1, r, bevel=1.0, seg=None):
     """A round pin, button or knob across the weapon."""
     b = min(bevel, r * 0.6, abs(z1 - z0) * 0.45)
     return lathe([(z0, 0), (z0, r, b), (z1, r, b), (z1, 0)], (x, y, 0), "z", seg=seg)
 
 
-def rod(x0, x1, y, r, z=0.0, bevel=1.2, seg=32):
+def rod(x0, x1, y, r, z=0.0, bevel=1.2, seg=None):
     return lathe([(x0, 0), (x0, r, bevel), (x1, r, bevel), (x1, 0)], (0, y, z), "x", seg=seg)
 
 
-def tube(x0, x1, y, r, bore, z=0.0, bevel=1.5, deep=40, seg=40):
+def tube(x0, x1, y, r, bore, z=0.0, bevel=1.5, deep=40, seg=None):
     """A barrel end: open at x1 with a visible bore."""
     return lathe([(x0, 0), (x0, r, bevel), (x1, r, bevel), (x1, bore, 0.8), (x1 - deep, bore, 0.2),
                   (x1 - deep, 0)], (0, y, z), "x", seg=seg)
@@ -318,10 +360,12 @@ def _section(hy, hz, rt, rb, k=6):
     return np.array(pts), np.array(nor)
 
 
-def loft(sections, steps=6, cap=4.0, k=6, smooth=True, capseg=5, zc=0.0):
+def loft(sections, steps=6, cap=4.0, k=None, smooth=True, capseg=None, zc=0.0):
     """A soft body through sections of (x, y, half height, half width, top radius, bottom radius,
     tilt in degrees). Tilt turns the section's plane; 0 faces along x."""
     S = np.array([[*s, *([0] * (7 - len(s)))] for s in sections], float)
+    k = k or max(2, math.ceil(math.pi / 2 / arc_step(S[:, 4:6].max(), lo=.2)))
+    capseg = capseg or max(2, math.ceil(math.pi / 2 / arc_step(max(cap if isinstance(cap, (tuple, list)) else (cap,)) * 1.6)))
     if smooth and len(S) > 2:
         p = np.vstack([2 * S[0] - S[1], S, 2 * S[-1] - S[-2]])
         rows = []
@@ -419,6 +463,79 @@ def loft(sections, steps=6, cap=4.0, k=6, smooth=True, capseg=5, zc=0.0):
     return part
 
 
+def skin(rings, crease=38.0, caps=(True, True), closed=True):
+    """A surface through a stack of rings with the same number of points each.
+
+    Takes any cross-section, so it suits pressed sheet metal. Edges sharper than `crease`
+    degrees stay crisp and get their own normals.
+    """
+    G = np.array(rings, float)
+    n, m = G.shape[:2]
+    cols = m if closed else m - 1
+    nxt = lambda j: (j + 1) % m
+    fn = np.zeros((n - 1, cols, 3))
+    for i in range(n - 1):
+        for j in range(cols):
+            c = np.cross(G[i + 1, nxt(j)] - G[i, j], G[i + 1, j] - G[i, nxt(j)])
+            fn[i, j] = c / (np.linalg.norm(c) + 1e-12)
+    mid = G.mean(1)
+    out = sum(float(fn[i, j] @ (G[i, j] + G[i, nxt(j)] - 2 * mid[i])) for i in range(n - 1) for j in range(cols))
+    sign = 1.0 if out >= 0 else -1.0
+    fn *= sign
+    lim = math.cos(math.radians(crease))
+
+    def normal(i, j, qi, qj):
+        """Normal of corner (qi, qj) as seen from the face (i, j)."""
+        me, acc = fn[i, j], np.zeros(3)
+        for a in (qi - 1, qi):
+            for b in (qj - 1, qj):
+                if closed:
+                    b %= m
+                if 0 <= a < n - 1 and 0 <= b < cols and fn[a, b] @ me > lim:
+                    acc += fn[a, b]
+        return acc / (np.linalg.norm(acc) + 1e-12)
+
+    per = np.concatenate([[0], np.cumsum(np.linalg.norm(np.roll(G, -1, 1) - G, axis=2).max(0))])
+    along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(G, axis=0), axis=2).max(1))])
+    part = Part()
+    # faces are grouped into runs that share normals, so a crease also starts a new texture island
+    cuts = [0] + [j for j in range(1, cols) if (fn[:, j - 1] * fn[:, j]).sum(1).min() < lim] + [cols]
+    for c0, c1 in zip(cuts[:-1], cuts[1:]):
+        r0 = 0
+        while r0 < n - 1:
+            r1 = r0 + 1
+            while r1 < n - 1 and along[r1 + 1] - along[r0] < 280 and (fn[r1 - 1, c0:c1] * fn[r1, c0:c1]).sum(1).min() > lim:
+                r1 += 1
+            v, nn, uv, f = [], [], [], []
+            for i in range(r0, r1 + 1):
+                for j in range(c0, c1 + 1):
+                    v.append(G[i, j % m])
+                    nn.append(normal(min(i, r1 - 1) if i > r0 else r0, min(j, c1 - 1), i, j))
+                    uv.append((along[i], per[j]))
+            w = c1 - c0 + 1
+            for i in range(r1 - r0):
+                for j in range(c1 - c0):
+                    a, b = i * w + j, i * w + j + 1
+                    f += [(a, b, b + w), (a, b + w, a + w)]
+            part.add(v, nn, f, uv)
+            r0 = r1
+    for on, g, o in ((caps[0], G[0], G[1]), (caps[1], G[-1], G[-2])):
+        if not on:
+            continue
+        c0 = g.mean(0)
+        k = sum(np.cross(g[j] - c0, g[nxt(j)] - c0) for j in range(m))
+        k /= np.linalg.norm(k) + 1e-12
+        if k @ (c0 - o.mean(0)) < 0:
+            k = -k
+        e = g[0] - c0
+        e -= k * (e @ k); e /= np.linalg.norm(e) + 1e-12
+        flat = np.stack([(g - c0) @ e, (g - c0) @ np.cross(k, e)], 1)
+        tri = earcut.triangulate_float64(flat.astype(np.float64), np.array([m], np.uint32)).reshape(-1, 3)
+        part.add(g, [k] * m, [tuple(int(q) for q in t) for t in tri], flat)
+    _fix_winding(part)
+    return part
+
+
 def blade(spine, edge, half=4.6, grind=0.42, thin=0.35, false_edge=0.12):
     """A ground knife blade between two curves that run from the guard to the tip.
 
@@ -467,11 +584,16 @@ class Weapon:
         self.name, self.title, self.scale = name, title, scale
         self.parts = []      # (zone, group, Part)
         self.sockets = {}    # named points, mm
+        self.marks = []      # shallow surface detail, see detail.py
 
     def add(self, zone, *parts, group="base"):
         assert zone in ZONES, zone
         for p in parts:
             self.parts.append((zone, group, p))
+
+    def mark(self, kind, side, *args, **opts):
+        """Engrave or raise something on the surface. side is +1, -1 or "top"."""
+        self.marks.append((kind, side, args, opts))
 
     def both(self, zone, fn, group="base"):
         """Add the same part on both sides. fn(side) gets +1 or -1."""
@@ -494,8 +616,8 @@ class Weapon:
         V, N, F, U, I, Z, G, P = map(np.concatenate, (V, N, F, U, I, Z, G, P))
         n = np.linalg.norm(N, axis=1)[:, None]
         N = N / np.maximum(n, 1e-9)
-        U = pack(U, I)
-        return dict(v=V * self.scale, n=N, f=F, uv=U, zone=Z, group=G, groups=groups, part=P)
+        U, texel = pack(U, I)
+        return dict(texel=texel, v=V * self.scale, n=N, f=F, uv=U, zone=Z, group=G, groups=groups, part=P)
 
 
 def pack(U, I, size=2048, pad=5):
@@ -535,4 +657,4 @@ def pack(U, I, size=2048, pad=5):
     r = np.stack([q[:, 1], wh[I, 0] - q[:, 0]], 1)
     q = np.where(rot[I][:, None], r, q)
     print(f"  texel density {a:.2f} px/mm, {k} islands")
-    return (q * a + pos[I]) / size
+    return (q * a + pos[I]) / size, a

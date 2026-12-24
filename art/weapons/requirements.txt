@@ -3,3 +3,4 @@ mapbox_earcut
 numpy
 pillow
 resvg_py
+scipy
