@@ -72,14 +72,20 @@ over budget quietly.
 
 ## Where we stand
 
-From the [first measurement](measurements/2026-12-24-m3-max.md), with nothing else using the GPU:
+From the [latest measurement](measurements/2026-12-24-m3-max.md). It replaces the first one, which was too
+fast: a fault left everything beyond five metres in shade, so the renderer skipped work it should have done.
 
-- **The greybox plaza meets the target** at full resolution. Its slowest frames take 7.0 ms.
-- **The dense scene does not yet.** A typical frame takes 8.5 ms, about 117 frames per second, and the
-  slowest 1 in 100 take 11.7 ms. The main pass costs twice its budget and sun shadows are also over.
-- The CPU has plenty of room: under 0.4 ms to prepare a frame, against a budget of 1.2 ms.
+- **The greybox plaza meets the target** at full resolution. Its slowest frames take 8.3 ms, right at the
+  limit.
+- **The dense scene does not yet.** A typical frame takes 9.0 ms, about 111 frames per second, and the
+  slowest 1 in 100 take 12.0 ms. The main pass costs more than twice its budget and sun shadows are also
+  over.
+- The CPU has plenty of room: about 0.4 ms to prepare a frame, against a budget of 1.2 ms.
 
-The main pass was tested piece by piece. Lamps cost the most, about 1.9 ms with 32 of them, followed by
+Repeated runs of the dense scene gave typical frames between 8.5 and 9.9 ms, because other apps on the same
+Mac use the GPU too. Treat a difference smaller than that as noise.
+
+The main pass was tested piece by piece before the fault was fixed. Lamps cost the most, about 1.9 ms with 32 of them, followed by
 soft shadow edges at about 1.0 ms. Planned work, in order:
 
 1. Keep shadows of things that never move, and redraw only what does.
