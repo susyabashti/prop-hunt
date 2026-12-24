@@ -175,9 +175,12 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     if (shot) {
         CameraPose pose = card ? light_card_camera() : tour(std::stof(option(args, "--at", "0")));
         float time = std::stof(option(args, "--time", "2"));
-        if (!card) animate(scene, time);
-        for (int i = 0; i < 90; ++i)
-            @autoreleasepool { renderer->draw(scene, pose, time, target, nil, nullptr); }
+        // Lead up to the moment, so whatever is kept from frame to frame is in its usual state.
+        for (int i = 89; i >= 0; --i) {
+            const float now = time - float(i) / 120;
+            if (!card) animate(scene, now);
+            @autoreleasepool { renderer->draw(scene, pose, now, target, nil, nullptr); }
+        }
         renderer->wait_until_idle();
         NSString* path = @(option(args, "--screenshot", "screenshot.png").c_str());
         if (!save_png(device, target, path)) {

@@ -21,6 +21,14 @@ vertex float4 shadow_vertex(uint vid [[vertex_id]], uint iid [[instance_id]], co
     return matrix * (instances[visible[iid]].transform * float4(position_of(vertices[vid]), 1));
 }
 
+// Starts a frame's shadow map from the kept one, before moving things are added.
+struct KeptShadow {
+    float depth [[depth(any)]];
+};
+fragment KeptShadow kept_shadow_fragment(float4 position [[position]], depth2d_array<float> kept [[texture(0)]], constant uint& slice [[buffer(0)]]) {
+    return {kept.read(uint2(position.xy), slice)};
+}
+
 struct DepthVertex {
     float4 position [[position]];
     float3 normal;

@@ -12,13 +12,15 @@ const char* const kPassNames[kPassCount] = {"Sun shadows", "Depth and normals", 
 namespace {
 
 constexpr int kFramesInFlight = 3;
-constexpr int kViews = PH_CASCADES + 1;  // Each shadow cascade, then the camera.
+// What to draw is chosen for each view: still things in each shadow cascade, moving things in each
+// shadow cascade, then the camera.
+constexpr int kMovingViews = PH_CASCADES, kCameraView = 2 * PH_CASCADES, kViews = kCameraView + 1;
 constexpr float kSimplerBeyond = 9.f;  // Distance, in multiples of an object's radius, where the lighter mesh takes over.
 constexpr int kBloomLevels = 6;
 constexpr int kReflectionLevels = 7;
 constexpr NSUInteger kReflectionSize = 256;
 constexpr NSUInteger kSamplesPerPass = 4;
-constexpr NSUInteger kTimedPasses = PH_CASCADES + kPassCount - 1;
+constexpr NSUInteger kTimedPasses = kCameraView + kPassCount - 1;
 
 using Clock = std::chrono::steady_clock;
 double ms_since(Clock::time_point t) { return std::chrono::duration<double, std::milli>(Clock::now() - t).count(); }
@@ -38,6 +40,7 @@ struct DrawCall {
 };
 struct ViewDraws {
     std::vector<DrawCall> solid, clear;
+    MTLScissorRect area = {};  // For moving shadows, the part of the map they can touch.
     uint64_t triangles = 0;
 };
 
@@ -94,8 +97,7 @@ public:
         PerFrame& mine = frames_[slot];
 
         GpuFrame f = make_frame(scene, scene.daylight.look(), pose, width_, height_, seconds, frame_number_, have_previous_ ? &previous_ : nullptr);
-        bool redraw[PH_CASCADES];
-        reuse_far_shadows(f, redraw);
+        const uint32_t redraw = still_shadows_.update(f, frame_number_);
         id<MTLCommandBuffer> commands = [queue_ commandBuffer];
         commands.label = @"Frame";
         choose_light(commands, scene.daylight);
@@ -105,16 +107,17 @@ public:
         memcpy(mine.frame.contents, &f, sizeof f);
         update_moving(scene, mine);
         ViewDraws views[kViews];
-        choose_visible(scene, f, redraw, mine, views);
+        std::array<bool, kCameraView> drawn = {};
+        for (int i = 0; i < PH_CASCADES; ++i) drawn[size_t(i)] = redraw >> i & 1;
+        choose_visible(scene, f, drawn, mine, views);
 
         FrameTiming timing;
-        const ViewDraws& camera = views[kViews - 1];
+        const ViewDraws& camera = views[kCameraView];
         timing.draws = uint32_t(camera.solid.size() + camera.clear.size());
         timing.triangles = camera.triangles;
-        for (int i = 0; i < PH_CASCADES; ++i) timing.shadow_triangles += views[i].triangles;
+        for (int i = 0; i < kCameraView; ++i) timing.shadow_triangles += views[i].triangles;
 
-        for (int i = 0; i < PH_CASCADES; ++i)
-            if (redraw[i]) draw_shadow(commands, i, views[i], mine);
+        draw_shadows(commands, views, drawn, mine);
         draw_depth(commands, camera, mine);
         run_occlusion(commands, mine);
         run_air(commands, mine);
@@ -126,8 +129,6 @@ public:
         id<MTLCounterSampleBuffer> samples = mine.samples;
         double tick_ms = tick_ms_;
         timing.cpu_ms = ms_since(started);
-        std::array<bool, PH_CASCADES> drawn;
-        std::copy(std::begin(redraw), std::end(redraw), drawn.begin());
         [commands addCompletedHandler:^(id<MTLCommandBuffer> c) {
             FrameTiming t = timing;
             t.gpu_ms = (c.GPUEndTime - c.GPUStartTime) * 1000;
@@ -202,6 +203,7 @@ private:
         NSError* e = nil;
         const MTLPixelFormat none = MTLPixelFormatInvalid, d32 = MTLPixelFormatDepth32Float, hdr = MTLPixelFormatRG11B10Float;
         if (!(shadow_pipeline_ = render_pipeline(@"shadow_vertex", nil, none, d32, 1, false, &e)) ||
+            !(kept_shadow_pipeline_ = render_pipeline(@"final_vertex", @"kept_shadow_fragment", none, d32, 1, false, &e)) ||
             !(depth_pipeline_ = render_pipeline(@"depth_vertex", @"depth_fragment", MTLPixelFormatRG16Snorm, d32, 1, false, &e)) ||
             !(surface_pipeline_ = render_pipeline(@"surface_vertex", @"surface_fragment", hdr, d32, 4, false, &e)) ||
             !(glass_pipeline_ = render_pipeline(@"surface_vertex", @"glass_fragment", hdr, d32, 4, true, &e)) ||
@@ -229,6 +231,8 @@ private:
         d.depthCompareFunction = MTLCompareFunctionLess;
         d.depthWriteEnabled = YES;
         shadow_depth_ = [device_ newDepthStencilStateWithDescriptor:d];
+        d.depthCompareFunction = MTLCompareFunctionAlways;
+        any_depth_ = [device_ newDepthStencilStateWithDescriptor:d];
         d.depthCompareFunction = MTLCompareFunctionGreater;  // 1 is near and 0 is far.
         solid_depth_ = [device_ newDepthStencilStateWithDescriptor:d];
         d.depthCompareFunction = MTLCompareFunctionGreaterEqual;
@@ -268,6 +272,7 @@ private:
             const Instance &x = scene.instances[a], &y = scene.instances[b];
             return x.transparent != y.transparent ? !x.transparent : x.mesh < y.mesh;
         });
+        for (uint32_t i : order_) (scene.instances[i].moves ? moving_order_ : still_order_).push_back(i);
         for (PerFrame& p : frames_) {
             p.frame = [device_ newBufferWithLength:sizeof(GpuFrame) options:MTLResourceStorageModeShared];
             p.instances = buffer_of(instances);
@@ -287,6 +292,7 @@ private:
         d.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
         d.storageMode = MTLStorageModePrivate;
         shadow_ = [device_ newTextureWithDescriptor:d];
+        kept_shadow_ = [device_ newTextureWithDescriptor:d];
         for (auto& a : air_) a = volume(MTLPixelFormatRGBA16Float, 160, 96, 64);
         air_total_ = volume(MTLPixelFormatRGBA16Float, 160, 96, 64);
         float3 e = scene.bounds.hi - scene.bounds.lo;
@@ -507,32 +513,32 @@ private:
         }
     }
 
-    // The two near shadow cascades are redrawn every frame. The two far ones take turns, and are only
-    // redrawn early when the camera swings far enough to need it.
-    void reuse_far_shadows(GpuFrame& f, bool (&redraw)[PH_CASCADES]) {
-        for (int i = 0; i < PH_CASCADES; ++i) {
-            const float4x4 &fresh = f.shadow_matrix[i], &old = shadow_drawn_[i];
-            bool due = !have_previous_ || i < 2 || (frame_number_ & 1) == uint32_t(i & 1);
-            float4 shift = fresh.c[3] - old.c[3];  // In units of half the cascade's width.
-            redraw[i] = due || abs(shift.x) > 0.04f || abs(shift.y) > 0.04f;
-            if (redraw[i]) shadow_drawn_[i] = fresh;
-            else f.shadow_matrix[i] = old;
-        }
+    static MTLScissorRect area_of(const float4x4& shadow, float texel, float4 sphere) {
+        const float3 q = (shadow * float4(sphere.xyz(), 1)).xyz();
+        const float x = (q.x * 0.5f + 0.5f) * kShadowSize, y = (0.5f - q.y * 0.5f) * kShadowSize, r = sphere.w / texel + 2;
+        const float x0 = clamp(x - r, 0.f, kShadowSize - 1.f), x1 = clamp(x + r, x0 + 1, float(kShadowSize));
+        const float y0 = clamp(y - r, 0.f, kShadowSize - 1.f), y1 = clamp(y + r, y0 + 1, float(kShadowSize));
+        return {NSUInteger(x0), NSUInteger(y0), NSUInteger(std::ceil(x1)) - NSUInteger(x0), NSUInteger(std::ceil(y1)) - NSUInteger(y0)};
     }
 
-    void choose_visible(const Scene& scene, const GpuFrame& f, const bool (&redraw)[PH_CASCADES], PerFrame& mine, ViewDraws (&views)[kViews]) {
+    // Lists what each view draws. `drawn` says which still shadows to draw, and gets the same for moving ones.
+    void choose_visible(const Scene& scene, const GpuFrame& f, std::array<bool, kCameraView>& drawn, PerFrame& mine, ViewDraws (&views)[kViews]) {
         auto* visible = static_cast<uint32_t*>(mine.visible.contents);
         uint32_t next = 0;
         for (int v = 0; v < kViews; ++v) {
-            const bool camera = v == kViews - 1;
-            if (!camera && !redraw[v]) continue;
-            const float smallest = camera ? 0 : (&f.cascade_texel.x)[v] * 1.5f;  // Shadows thinner than this do not show.
+            const bool camera = v == kCameraView, moving = !camera && v >= kMovingViews;
+            const int cascade = v % PH_CASCADES;
+            // Moving shadows far away are drawn every other frame, unless what is under them has changed.
+            if (moving) drawn[size_t(v)] = drawn[size_t(cascade)] || cascade < 2 || (frame_number_ & 1) == uint32_t(cascade & 1);
+            if (!camera && !drawn[size_t(v)]) continue;
+            const float smallest = camera ? 0 : (&f.cascade_texel.x)[cascade] * 1.5f;  // Shadows thinner than this do not show.
             const float3 eye = f.camera_near.xyz();
-            Culler culler = camera ? Culler::for_camera(f.view_projection) : Culler::for_shadow(f.shadow_matrix[v]);
-            for (uint32_t i : order_) {
+            Culler culler = camera ? Culler::for_camera(f.view_projection) : Culler::for_shadow(f.shadow_matrix[cascade]);
+            for (uint32_t i : camera ? order_ : moving ? moving_order_ : still_order_) {
                 const Instance& s = scene.instances[i];
                 if (!camera && (s.transparent || !s.casts_shadow || spheres_[i].w < smallest)) continue;
                 if (!culler.sees(spheres_[i].xyz(), spheres_[i].w)) continue;
+                if (moving) views[v].area = both(views[v].area, area_of(f.shadow_matrix[cascade], (&f.cascade_texel.x)[cascade], spheres_[i]));
                 const bool light = camera ? length(spheres_[i].xyz() - eye) > spheres_[i].w * kSimplerBeyond : true;
                 const uint32_t mesh = light ? scene.meshes[s.mesh].simpler : s.mesh;
                 std::vector<DrawCall>& list = s.transparent ? views[v].clear : views[v].solid;
@@ -565,7 +571,7 @@ private:
     id<MTLComputeCommandEncoder> compute_pass(id<MTLCommandBuffer> commands, PerFrame& mine, Pass pass) {
         MTLComputePassDescriptor* d = [MTLComputePassDescriptor computePassDescriptor];
         if (mine.samples) {
-            NSUInteger index = PH_CASCADES - 1 + NSUInteger(pass);
+            NSUInteger index = kCameraView - 1 + NSUInteger(pass);
             d.sampleBufferAttachments[0].sampleBuffer = mine.samples;
             d.sampleBufferAttachments[0].startOfEncoderSampleIndex = index * kSamplesPerPass;
             d.sampleBufferAttachments[0].endOfEncoderSampleIndex = index * kSamplesPerPass + 1;
@@ -576,7 +582,7 @@ private:
     }
     static bool is_drawing(int pass) { return pass == kPassDepth || pass == kPassMain || pass == kPassFinal; }
 
-    static void read_timers(id<MTLCounterSampleBuffer> samples, double tick_ms, const std::array<bool, PH_CASCADES>& drawn, FrameTiming& t) {
+    static void read_timers(id<MTLCounterSampleBuffer> samples, double tick_ms, const std::array<bool, kCameraView>& drawn, FrameTiming& t) {
         if (!samples) return;
         NSData* data = [samples resolveCounterRange:NSMakeRange(0, kTimedPasses * kSamplesPerPass)];
         if (data.length < kTimedPasses * kSamplesPerPass * sizeof(MTLCounterResultTimestamp)) return;
@@ -585,10 +591,10 @@ private:
             uint64_t from = s[a].timestamp, to = s[a + 1].timestamp;
             return from == MTLCounterErrorValue || to == MTLCounterErrorValue || to < from ? 0.0 : double(to - from) * tick_ms;
         };
-        for (NSUInteger i = 0; i < PH_CASCADES; ++i)
+        for (NSUInteger i = 0; i < kCameraView; ++i)
             if (drawn[i]) t.pass_ms[kPassShadows] += span(i * kSamplesPerPass) + span(i * kSamplesPerPass + 2);
         for (int p = kPassDepth; p < kPassCount; ++p) {
-            NSUInteger at = (PH_CASCADES - 1 + NSUInteger(p)) * kSamplesPerPass;
+            NSUInteger at = (kCameraView - 1 + NSUInteger(p)) * kSamplesPerPass;
             t.pass_ms[p] = span(at) + (is_drawing(p) ? span(at + 2) : 0);
         }
     }
@@ -602,16 +608,55 @@ private:
         [enc setCullMode:MTLCullModeBack];
     }
 
-    void draw_shadow(id<MTLCommandBuffer> commands, int cascade, const ViewDraws& draws, PerFrame& mine) {
+    // Still things go into maps that are kept. Each frame starts from a copy of those and adds what moves.
+    void draw_shadows(id<MTLCommandBuffer> commands, const ViewDraws (&views)[kViews], std::array<bool, kCameraView>& drawn, PerFrame& mine) {
+        for (int i = 0; i < PH_CASCADES; ++i)
+            if (drawn[size_t(i)]) draw_shadow(commands, i, views[i], mine, {0, 0, kShadowSize, kShadowSize});
+        for (int i = 0; i < PH_CASCADES; ++i) {
+            const size_t v = size_t(kMovingViews + i);
+            const bool something = !views[v].solid.empty();
+            const MTLScissorRect now = views[v].area, before = had_area_[i];
+            // With nothing moving in it now or last time, the map is already right.
+            const bool stale = drawn[v] && (drawn[size_t(i)] || something || had_moving_[i]);
+            if (drawn[v]) {
+                had_moving_[i] = something;
+                had_area_[i] = now;
+            }
+            drawn[v] = stale;
+            const bool all = drawn[size_t(i)];
+            if (stale) draw_shadow(commands, int(v), views[v], mine, all ? MTLScissorRect{0, 0, kShadowSize, kShadowSize} : both(now, before));
+        }
+    }
+
+    static MTLScissorRect both(MTLScissorRect a, MTLScissorRect b) {
+        if (!a.width) return b;
+        if (!b.width) return a;
+        const NSUInteger x = std::min(a.x, b.x), y = std::min(a.y, b.y);
+        return {x, y, std::max(a.x + a.width, b.x + b.width) - x, std::max(a.y + a.height, b.y + b.height) - y};
+    }
+
+    // `area` is the part of the map to draw. The rest keeps what it had.
+    void draw_shadow(id<MTLCommandBuffer> commands, int view, const ViewDraws& draws, PerFrame& mine, MTLScissorRect area) {
+        const bool moving = view >= kMovingViews;
+        const int cascade = view % PH_CASCADES;
         MTLRenderPassDescriptor* d = [MTLRenderPassDescriptor renderPassDescriptor];
-        d.depthAttachment.texture = shadow_;
+        d.depthAttachment.texture = moving ? shadow_ : kept_shadow_;
         d.depthAttachment.slice = NSUInteger(cascade);
-        d.depthAttachment.loadAction = MTLLoadActionClear;
+        d.depthAttachment.loadAction = moving ? MTLLoadActionLoad : MTLLoadActionClear;
         d.depthAttachment.clearDepth = 1;
         d.depthAttachment.storeAction = MTLStoreActionStore;
-        time_pass(d, mine, NSUInteger(cascade));
+        time_pass(d, mine, NSUInteger(view));
         id<MTLRenderCommandEncoder> enc = [commands renderCommandEncoderWithDescriptor:d];
-        enc.label = @"Sun shadows";
+        enc.label = moving ? @"Moving shadows" : @"Still shadows";
+        if (moving) {
+            [enc setScissorRect:area];
+            [enc setRenderPipelineState:kept_shadow_pipeline_];
+            [enc setDepthStencilState:any_depth_];
+            [enc setFragmentTexture:kept_shadow_ atIndex:0];
+            const uint32_t slice = uint32_t(cascade);
+            [enc setFragmentBytes:&slice length:sizeof slice atIndex:0];
+            [enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+        }
         [enc setRenderPipelineState:shadow_pipeline_];
         [enc setDepthStencilState:shadow_depth_];
         [enc setDepthClipMode:MTLDepthClipModeClamp];
@@ -630,7 +675,7 @@ private:
         d.depthAttachment.loadAction = MTLLoadActionClear;
         d.depthAttachment.clearDepth = 0;
         d.depthAttachment.storeAction = MTLStoreActionStore;
-        time_pass(d, mine, PH_CASCADES - 1 + kPassDepth);
+        time_pass(d, mine, kCameraView - 1 + kPassDepth);
         id<MTLRenderCommandEncoder> enc = [commands renderCommandEncoderWithDescriptor:d];
         enc.label = @"Depth and normals";
         [enc setRenderPipelineState:depth_pipeline_];
@@ -678,7 +723,7 @@ private:
         d.depthAttachment.loadAction = MTLLoadActionClear;
         d.depthAttachment.clearDepth = 0;
         d.depthAttachment.storeAction = MTLStoreActionDontCare;
-        time_pass(d, mine, PH_CASCADES - 1 + kPassMain);
+        time_pass(d, mine, kCameraView - 1 + kPassMain);
         id<MTLRenderCommandEncoder> enc = [commands renderCommandEncoderWithDescriptor:d];
         enc.label = @"Main pass";
         bind_geometry(enc, mine);
@@ -730,7 +775,7 @@ private:
         d.colorAttachments[0].texture = target;
         d.colorAttachments[0].loadAction = MTLLoadActionDontCare;
         d.colorAttachments[0].storeAction = MTLStoreActionStore;
-        time_pass(d, mine, PH_CASCADES - 1 + kPassFinal);
+        time_pass(d, mine, kCameraView - 1 + kPassFinal);
         id<MTLRenderCommandEncoder> enc = [commands renderCommandEncoderWithDescriptor:d];
         enc.label = @"Tone mapping";
         [enc setRenderPipelineState:final_pipeline_];
@@ -745,21 +790,24 @@ private:
     id<MTLCommandQueue> queue_;
     id<MTLLibrary> library_;
     MTLPixelFormat output_ = MTLPixelFormatInvalid;
-    id<MTLRenderPipelineState> shadow_pipeline_, depth_pipeline_, surface_pipeline_, glass_pipeline_, sky_pipeline_, resolve_pipeline_, final_pipeline_;
-    id<MTLDepthStencilState> shadow_depth_, solid_depth_, clear_depth_;
+    id<MTLRenderPipelineState> shadow_pipeline_, kept_shadow_pipeline_, depth_pipeline_, surface_pipeline_, glass_pipeline_, sky_pipeline_, resolve_pipeline_, final_pipeline_;
+    id<MTLDepthStencilState> shadow_depth_, any_depth_, solid_depth_, clear_depth_;
     std::map<std::string, id<MTLComputePipelineState>> compute_;
     id<MTLBuffer> vertices_, indices_, materials_, lights_, meshes_;
-    id<MTLTexture> shadow_, air_[2], air_total_;
+    id<MTLTexture> shadow_, kept_shadow_, air_[2], air_total_;
     id<MTLTexture> colour4_, depth4_, lit_, half_depth_, half_normal_, occlusion_raw_, occlusion_, bloom_, bloom_levels_[kBloomLevels];
     StoredLight stored_[kPhaseCount], blended_, *light_ = nullptr;
     PerFrame frames_[kFramesInFlight];
     dispatch_semaphore_t in_flight_;
     std::vector<float4> spheres_;
-    std::vector<uint32_t> order_;
+    std::vector<uint32_t> order_, still_order_, moving_order_;
+    StillShadows still_shadows_;
+    bool had_moving_[PH_CASCADES] = {};
+    MTLScissorRect had_area_[PH_CASCADES] = {};  // Where moving things were last drawn in each map.
     const std::vector<Mesh>* scene_meshes_ = nullptr;
     size_t still_ = 0;
     uint32_t width_ = 0, height_ = 0, slot_ = 0, frame_number_ = 0;
-    float4x4 previous_, shadow_drawn_[PH_CASCADES];
+    float4x4 previous_;
     bool have_previous_ = false;
     double tick_ms_ = 1e-6, bake_seconds_ = 0;
 };

@@ -243,6 +243,39 @@ static void view_skips_what_it_cannot_see() {
     CHECK(abs(ahead.x) < 1 && abs(ahead.y) < 1 && ahead.z > 0 && ahead.z < 1, "near point is outside the first shadow");
 }
 
+// Kept shadow maps must cover everything the camera sees, however it moves, without being redrawn often.
+static void kept_shadows_cover_the_view() {
+    Scene s = make_greybox(GreyboxLoad::kNormal);
+    StillShadows keeper;
+    CameraPose pose;
+    size_t drawn = 0, outside = 0, most = 0;
+    const int frames = 1200;
+    for (uint32_t i = 0; i < uint32_t(frames); ++i) {
+        const float t = float(i) / 120;
+        pose.position = {4.5f * t - 20, 1.6f, sin(t) * 3};
+        pose.yaw = 0.6f * sin(t * 1.3f);
+        if (i > 1000) pose.yaw += float(i - 1000) * 0.05f;  // A fast spin.
+        GpuFrame f = make_frame(s, s.daylight.look(), pose, 1600, 1000, t, i, nullptr);
+        const uint32_t redraw = keeper.update(f, i);
+        const size_t count = size_t(__builtin_popcount(redraw));
+        if (i > 0 && i <= 1000) drawn += count, most = std::max(most, count);
+        float start = kNearPlane;
+        for (int c = 0; c < PH_CASCADES; ++c) {
+            const float end = (&f.cascade_far.x)[c];
+            for (int k = 0; k < 8; ++k) {
+                const float d = k & 4 ? end : start, x = k & 1 ? 1.f : -1.f, y = k & 2 ? 1.f : -1.f;
+                const float3 eye(x * d / f.projection.c[0].x, y * d / f.projection.c[1].y, -d);
+                const float3 q = (f.shadow_matrix[c] * (inverse(f.view) * float4(eye, 1))).xyz();
+                outside += abs(q.x) > 1 || abs(q.y) > 1 || q.z > 1;
+            }
+            start = end;
+        }
+    }
+    CHECK(outside == 0, "%zu corners of the view have no shadow map", outside);
+    CHECK(drawn < 1000, "%zu maps redrawn in 1000 frames", drawn);
+    printf("Walking and looking around redraws %.2f of 4 still shadow maps a frame, at most %zu at once\n", double(drawn) / 1000, most);
+}
+
 int main() {
     materials_do_not_create_light();
     tone_curve_is_well_behaved();
@@ -256,6 +289,7 @@ int main() {
     walking_is_the_same_at_any_frame_rate();
     walls_stop_players();
     view_skips_what_it_cannot_see();
+    kept_shadows_cover_the_view();
     if (failures) printf("%d checks failed\n", failures);
     else printf("All checks passed\n");
     return failures ? 1 : 0;

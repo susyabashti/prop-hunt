@@ -14,11 +14,25 @@ struct CameraPose {
 float3 look_direction(const CameraPose& pose);
 
 constexpr int kShadowSize = 2048;
+constexpr float kShadowMargin = 0.08f;   // Each shadow map covers this much more than the view needs.
+constexpr float kShadowReach = 40.f;     // Metres towards the sun that shadows can fall from.
 constexpr float kNearPlane = 0.05f;
 
 // `previous` is the last frame's view-projection matrix, or null on the first frame.
 GpuFrame make_frame(const Scene& scene, const Look& look, const CameraPose& pose, float width, float height, float seconds,
                     uint32_t frame_number, const float4x4* previous);
+
+// Sun shadows of things that never move are drawn once and kept. Because each map covers a little more
+// than the view needs, it stays good until the camera has moved through that margin.
+class StillShadows {
+public:
+    // Puts the matrices to use into `f`. Bit i of the result says cascade i must be drawn again.
+    uint32_t update(GpuFrame& f, uint32_t frame_number);
+
+private:
+    float4x4 kept_[PH_CASCADES];
+    bool have_ = false;
+};
 
 // One bit for each lamp whose light reaches the object. The renderer skips the others for that object.
 uint32_t lamps_reaching(const Scene& scene, const Instance& object);
