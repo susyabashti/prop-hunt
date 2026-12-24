@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<title>Picture maker</title>
+<canvas id="c"></canvas>
+<script type="importmap">{"imports":{"three":"./lib/three/three.module.min.js","three/addons/":"./lib/three/"}}</script>
+<script type="module">
+// Draws the pictures for the cards and the line-up with the same stage as the live viewer.
+// `pictures.mjs` opens this file in a headless browser and calls the two functions.
+import { Stage, THREE, loadProp, makeRenderer } from './stage.js';
+import { hunterFigure } from './views.js';
+
+const c = document.getElementById('c');
+const r = makeRenderer(c, { preserveDrawingBuffer: true });
+let stage = null;
+
+function size(w, h, back) {
+  c.width = w;
+  c.height = h;
+  r.setSize(w, h, false);
+  stage ??= new Stage(r);
+  r.setClearColor(back, 1);
+  stage.phase('hunt');
+}
+
+// How far the prop reaches from the middle of the picture to its edge. 1 touches the edge.
+function reach(box) {
+  stage.camera.updateMatrixWorld();
+  const v = new THREE.Vector3();
+  let most = 0;
+  for (let i = 0; i < 8; i++) {
+    v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(stage.camera);
+    most = Math.max(most, Math.abs(v.x), Math.abs(v.y));
+  }
+  return most;
+}
+
+window.card = async (p, w = 800, h = 640) => {
+  size(w, h, '#e2c49b');
+  const prop = await loadProp(`models/${p.id}.glb`), box = new THREE.Box3();
+  prop.traverse((m) => { if (m.isMesh && m.name !== 'collision') box.expandByObject(m, true); });
+  stage.show(prop);
+  let zoom = 1;
+  for (let i = 0; i < 4; i++) {
+    stage.look(p.yaw, p.pitch, zoom, w / h);
+    zoom = Math.min(1.2, zoom * 0.99 / reach(box));
+  }
+  stage.look(p.yaw, p.pitch, zoom, w / h);
+  stage.draw();
+  return c.toDataURL('image/png');
+};
+
+// Every prop in one row at one scale. Also returns where each prop stands, in percent of the width.
+window.line = async (props, w = 3600, h = 380) => {
+  size(w, h, '#e9cfa3');
+  const row = new THREE.Group(), gap = 0.3, items = [];
+  const hunter = hunterFigure(new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01)));
+  hunter.position.set(0.45, 0, 0);
+  row.add(hunter);
+  let x = 0.9 + gap;
+  for (const p of props) {
+    const g = new THREE.Group(), b = new THREE.Box3();
+    g.add(await loadProp(`models/${p.id}.glb`));
+    g.rotation.y = THREE.MathUtils.degToRad(-p.yaw * 0.8);
+    g.updateMatrixWorld(true);
+    g.traverse((m) => { if (m.isMesh && m.name !== 'collision') b.expandByObject(m, true); });
+    const wide = b.max.x - b.min.x, room = Math.max(wide, 0.85);
+    g.position.x += x + (room - wide) / 2 - b.min.x;
+    items.push({ id: p.id, a: x, b: x + room });
+    x += room + gap;
+    row.add(g);
+  }
+  stage.show(row);
+  const total = x - gap, W = total + 0.7, H = W * h / w, tilt = THREE.MathUtils.degToRad(9);
+  const cam = new THREE.OrthographicCamera(-W / 2, W / 2, H - 0.78, -0.78, 0.1, 200);
+  cam.position.set(total / 2, Math.sin(tilt) * 60, Math.cos(tilt) * 60);
+  cam.lookAt(total / 2, 0, 0);
+  cam.updateMatrixWorld();
+  stage.floor.scale.setScalar(total * 3);
+  const keep = stage.camera;
+  stage.camera = cam;
+  stage.draw();
+  stage.camera = keep;
+  const pct = (v) => +(100 * v / W).toFixed(2);
+  return { png: c.toDataURL('image/png'), items: items.map((i) => ({ id: i.id, left: pct(i.a + 0.35 - gap * 0.4), width: pct(i.b - i.a + gap * 0.8) })) };
+};
+window.ready = true;
+</script>

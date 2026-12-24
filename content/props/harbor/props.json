@@ -1,0 +1,309 @@
+{
+ "map": "harbor",
+ "props": [
+  {
+   "id": "ship-anchor",
+   "name": "Iron ship anchor",
+   "tier": 1,
+   "hp": 200,
+   "model": "ship-anchor.glb",
+   "sizeMetres": {
+    "width": 1.355,
+    "depth": 0.489,
+    "height": 1.549
+   },
+   "collision": "box",
+   "sound": "metal",
+   "triangles": 9948,
+   "textureSize": 2048
+  },
+  {
+   "id": "rum-cask",
+   "name": "Oak rum cask",
+   "tier": 1,
+   "hp": 180,
+   "model": "rum-cask.glb",
+   "sizeMetres": {
+    "width": 1.209,
+    "depth": 1.024,
+    "height": 1.171
+   },
+   "collision": "box",
+   "sound": "wood",
+   "triangles": 11820,
+   "textureSize": 2048
+  },
+  {
+   "id": "rowboat",
+   "name": "Wooden rowboat hull",
+   "tier": 1,
+   "hp": 175,
+   "model": "rowboat.glb",
+   "sizeMetres": {
+    "width": 2.508,
+    "depth": 1.096,
+    "height": 1.014
+   },
+   "collision": "box",
+   "sound": "wood",
+   "triangles": 11820,
+   "textureSize": 2048
+  },
+  {
+   "id": "fishing-crate",
+   "name": "Large fishing crate",
+   "tier": 1,
+   "hp": 165,
+   "model": "fishing-crate.glb",
+   "sizeMetres": {
+    "width": 1.469,
+    "depth": 0.913,
+    "height": 0.865
+   },
+   "collision": "box",
+   "sound": "wood",
+   "triangles": 11820,
+   "textureSize": 2048
+  },
+  {
+   "id": "deck-cannon",
+   "name": "Cannon on timber carriage",
+   "tier": 1,
+   "hp": 200,
+   "model": "deck-cannon.glb",
+   "sizeMetres": {
+    "width": 1.704,
+    "depth": 0.97,
+    "height": 0.909
+   },
+   "collision": "box",
+   "sound": "metal",
+   "triangles": 11820,
+   "textureSize": 2048
+  },
+  {
+   "id": "lobster-traps",
+   "name": "Stacked lobster traps",
+   "tier": 1,
+   "hp": 170,
+   "model": "lobster-traps.glb",
+   "sizeMetres": {
+    "width": 1.025,
+    "depth": 1.331,
+    "height": 0.937
+   },
+   "collision": "box",
+   "sound": "wood",
+   "triangles": 11820,
+   "textureSize": 2048
+  },
+  {
+   "id": "hemp-rope",
+   "name": "Coiled hemp rope",
+   "tier": 2,
+   "hp": 105,
+   "model": "hemp-rope.glb",
+   "sizeMetres": {
+    "width": 0.942,
+    "depth": 0.933,
+    "height": 0.525
+   },
+   "collision": "cylinder",
+   "sound": "fabric",
+   "triangles": 7880,
+   "textureSize": 1024
+  },
+  {
+   "id": "life-buoy",
+   "name": "Red-and-white life buoy",
+   "tier": 2,
+   "hp": 110,
+   "model": "life-buoy.glb",
+   "sizeMetres": {
+    "width": 0.903,
+    "depth": 0.532,
+    "height": 0.895
+   },
+   "collision": "box",
+   "sound": "fabric",
+   "triangles": 7880,
+   "textureSize": 1024
+  },
+  {
+   "id": "treasure-chest",
+   "name": "Wooden treasure chest",
+   "tier": 2,
+   "hp": 125,
+   "model": "treasure-chest.glb",
+   "sizeMetres": {
+    "width": 0.888,
+    "depth": 0.655,
+    "height": 0.805
+   },
+   "collision": "box",
+   "sound": "wood",
+   "triangles": 7880,
+   "textureSize": 1024
+  },
+  {
+   "id": "porthole-lantern",
+   "name": "Brass porthole lantern",
+   "tier": 2,
+   "hp": 110,
+   "model": "porthole-lantern.glb",
+   "sizeMetres": {
+    "width": 0.398,
+    "depth": 0.428,
+    "height": 0.674
+   },
+   "collision": "cylinder",
+   "sound": "metal",
+   "triangles": 7918,
+   "textureSize": 1024
+  },
+  {
+   "id": "wooden-oar",
+   "name": "Wooden oar",
+   "tier": 2,
+   "hp": 100,
+   "model": "wooden-oar.glb",
+   "sizeMetres": {
+    "width": 0.442,
+    "depth": 0.438,
+    "height": 1.784
+   },
+   "collision": "capsule",
+   "sound": "wood",
+   "triangles": 7879,
+   "textureSize": 1024
+  },
+  {
+   "id": "ice-bucket",
+   "name": "Fishmonger's ice bucket",
+   "tier": 2,
+   "hp": 115,
+   "model": "ice-bucket.glb",
+   "sizeMetres": {
+    "width": 0.633,
+    "depth": 0.613,
+    "height": 0.817
+   },
+   "collision": "cylinder",
+   "sound": "metal",
+   "triangles": 7888,
+   "textureSize": 1024
+  },
+  {
+   "id": "message-bottle",
+   "name": "Message in a bottle",
+   "tier": 3,
+   "hp": 50,
+   "model": "message-bottle.glb",
+   "sizeMetres": {
+    "width": 0.52,
+    "depth": 0.271,
+    "height": 0.199
+   },
+   "collision": "capsule",
+   "sound": "glass",
+   "triangles": 4954,
+   "textureSize": 1024
+  },
+  {
+   "id": "frying-pan",
+   "name": "Cast-iron frying pan",
+   "tier": 3,
+   "hp": 75,
+   "model": "frying-pan.glb",
+   "sizeMetres": {
+    "width": 0.444,
+    "depth": 0.685,
+    "height": 0.215
+   },
+   "collision": "cylinder",
+   "sound": "metal",
+   "triangles": 4924,
+   "textureSize": 1024
+  },
+  {
+   "id": "brass-compass",
+   "name": "Brass compass",
+   "tier": 3,
+   "hp": 60,
+   "model": "brass-compass.glb",
+   "sizeMetres": {
+    "width": 0.316,
+    "depth": 0.506,
+    "height": 0.354
+   },
+   "collision": "box",
+   "sound": "metal",
+   "triangles": 4924,
+   "textureSize": 1024
+  },
+  {
+   "id": "grog-mug",
+   "name": "Ceramic grog mug",
+   "tier": 3,
+   "hp": 60,
+   "model": "grog-mug.glb",
+   "sizeMetres": {
+    "width": 0.334,
+    "depth": 0.231,
+    "height": 0.328
+   },
+   "collision": "cylinder",
+   "sound": "ceramic",
+   "triangles": 4924,
+   "textureSize": 1024
+  },
+  {
+   "id": "sailors-cap",
+   "name": "Folded sailor's cap",
+   "tier": 3,
+   "hp": 55,
+   "model": "sailors-cap.glb",
+   "sizeMetres": {
+    "width": 0.401,
+    "depth": 0.424,
+    "height": 0.18
+   },
+   "collision": "cylinder",
+   "sound": "fabric",
+   "triangles": 4924,
+   "textureSize": 1024
+  },
+  {
+   "id": "glass-float",
+   "name": "Glass fishing float",
+   "tier": 3,
+   "hp": 50,
+   "model": "glass-float.glb",
+   "sizeMetres": {
+    "width": 0.328,
+    "depth": 0.328,
+    "height": 0.397
+   },
+   "collision": "capsule",
+   "sound": "glass",
+   "triangles": 4942,
+   "textureSize": 1024
+  },
+  {
+   "id": "ship-in-a-bottle",
+   "name": "Miniature ship in a bottle",
+   "tier": 3,
+   "hp": 50,
+   "model": "ship-in-a-bottle.glb",
+   "sizeMetres": {
+    "width": 0.558,
+    "depth": 0.25,
+    "height": 0.279
+   },
+   "collision": "box",
+   "sound": "glass",
+   "triangles": 4954,
+   "textureSize": 1024
+  }
+ ]
+}

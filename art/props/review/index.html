@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Props and places</title>
+<meta name="claude:search" content="Review sheet for the props and map settings of a cartoon prop-hunt video game. Each map shows its scenery, a true-size line-up, and 19 props grouped as Large, Medium and Tiny, with health, size and materials. A person turns each prop around in live 3D, switches light and texture views, and approves it or asks for changes. Warm paper, teal and yellow look with chunky game lettering. Also known as an asset sheet, prop catalogue or art bible.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="styles.css">
+<script type="importmap">{"imports":{"three":"./lib/three/three.module.min.js","three/addons/":"./lib/three/"}}</script>
+</head>
+<body>
+<header id="hero">
+  <img id="hero-img" alt="">
+  <div class="wrap hero-text">
+    <h1>Props and places</h1>
+    <p>Everything a player can become, and the three maps they hide in.</p>
+  </div>
+</header>
+<nav id="maps" aria-label="Maps"></nav>
+<main id="main"><p class="wrap wait">Loading the prop list…</p></main>
+
+<dialog id="viewer" aria-labelledby="v-name">
+  <div class="v-stage">
+    <canvas id="v-canvas" tabindex="0" aria-label="3D model. Drag to turn it, scroll or pinch to zoom."></canvas>
+    <p id="v-load" role="status"></p>
+    <div class="v-top">
+      <button id="v-prev" class="round" aria-label="Previous prop"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button id="v-next" class="round" aria-label="Next prop"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button id="v-close" class="round" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="v-tools">
+      <div class="seg" id="v-light" role="group" aria-label="Light"></div>
+      <label class="check"><input type="checkbox" id="v-hunter"> Hunter for scale</label>
+      <label class="check"><input type="checkbox" id="v-spin"> Turn slowly</label>
+    </div>
+  </div>
+  <div class="v-panel">
+    <h2 id="v-name"></h2>
+    <p class="facts" id="v-facts"></p>
+    <p id="v-look"></p>
+    <h3>How you see it</h3>
+    <div class="chips" id="v-views" role="group" aria-label="View"></div>
+    <p class="small" id="v-hint"></p>
+    <h3>Texture sheets</h3>
+    <div class="sheets" id="v-sheets"></div>
+    <h3>In play</h3>
+    <p id="v-tell"></p>
+    <dl id="v-tech"></dl>
+    <div id="v-review"></div>
+  </div>
+</dialog>
+<p id="toast" role="status" aria-live="polite"></p>
+<script type="module" src="app.js"></script>
+</body>
+</html>
