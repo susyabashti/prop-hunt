@@ -5,12 +5,15 @@ The pictures are on the design canvas
 [Menus and in-match screens](https://claude.ai/artifact/JuBdiM7xqkWygUjtF5xpF1), which the owner
 approves (sign-in needed). The codes below, such as `H2`, are the screen names there.
 
-**Status:** proposed, waiting for the owner's approval. Export to `content/ui/` after that.
+**Status:** the menus and in-match screens were approved on 2026-12-24. Gloves (the fourth Loadout
+slot and M6b) and the first-person hold with arms are still proposed. They reach the canvas when the
+models are ready.
 
 | File | What it is |
 | :--- | :--- |
 | [`ui.json`](ui.json) | Sizes, positions, states and timings, to read into code |
 | [`icons/`](icons/) | The icon set: SVG on a 24-point grid, one colour, tinted when drawn |
+| [`content/ui/fonts/`](../../content/ui/fonts/) | The two fonts the game loads, with their licences |
 
 Colours and fonts belong to `art/foundations/`. The names used here (sun, ink, paper, Hunter, Prop)
 are the palette names from there. `ui.json` repeats the values so it can be used by itself.
@@ -107,14 +110,15 @@ The design uses only things a game renderer can draw directly:
 - **Smoke panels:** ink at 50% to 66% over a blurred copy of the frame. Reuse the small blurred
   image that the bloom pass already makes. A separate blur would not fit the 0.4 ms shared by tone
   mapping and the interface in the [performance budget](../../docs/architecture/performance-budget.md).
-- **Text and icons:** distance-field atlases, so one set stays sharp at every size.
+- **Text and icons:** distance-field atlases, so one set stays sharp at every size. Build them from
+  `content/ui/fonts/` and `icons/` when the game is built. Do not commit them.
 - **Menu backgrounds:** the live map or attic scene, blurred. Weapons in Loadout and Skins are the
   real models.
 - **Digits:** Lilita One's numbers are not all the same width. Place each digit of a clock or
   counter in a cell 0.56 of the text size, centred, so the numbers do not jitter.
 
-Both fonts, Lilita One and Nunito, use the SIL Open Font License, so they can ship with the game.
-Include the licence text next to the font files.
+Both fonts, Lilita One and Nunito, use the SIL Open Font License, so they can ship with the game as
+long as the licence files beside them ship too.
 
 ## Accessibility
 
