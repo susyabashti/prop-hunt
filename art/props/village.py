@@ -732,18 +732,14 @@ def watering_can():
 def roof_tiles():
     def tile(loc, rot, k):
         m = M.terracotta(("#cc8058", "#d58f64", "#bf7450", "#dca077")[k % 4], rings=.2, dust=1.0, moss=.9)
-        L, r0, r1, t = .40, .085, .108, .020
-        n = 20
-        out = [(math.pi * (.04 + .92 * i / n)) for i in range(n + 1)]
-        bm_pts = [(math.cos(a), math.sin(a)) for a in out]
-        sec = [(c * (1 + t / .1 / 2), s * (1 + t / .1 / 2)) for c, s in bm_pts] + [(c * (1 - t / .1 / 2), s * (1 - t / .1 / 2)) for c, s in bm_pts[::-1]]
+        L, r0, r1 = .40, .085, .108
 
-        def bend(v):
-            f = (v.z + L / 2) / L
-            r = r0 + (r1 - r0) * f
-            return V(v.x * r, v.y * r, v.z)
+        def half_pipe(u, v):
+            a = math.pi * (.03 + .94 * u)
+            r = r0 + (r1 - r0) * v + .004 * math.sin(v * math.pi)
+            return (math.cos(a) * r, math.sin(a) * r, (v - .5) * L)
 
-        return plate(sec, L, m, loc, rot, bevel=.055 * .1, bend=bend, grain="z", seg=2)
+        return sheet(9, 5, half_pipe, .021, m, soft=1, loc=loc, rot=rot)
 
     q = rng()
     for i in range(5):
