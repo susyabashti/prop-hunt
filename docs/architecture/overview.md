@@ -57,11 +57,11 @@ shared.
 
 | Order | Pass | What it does | Where the look is defined |
 | :--- | :--- | :--- | :--- |
-| 1 | Sun shadows | Four cascades with soft edges | `game/render` settings |
-| 2 | Depth and normals | Surface positions for the next two passes | |
+| 1 | Sun shadows | Four cascades with edges that soften with distance. The two far ones take turns, one per frame | `game/render` settings |
+| 2 | Depth and normals | Surface positions at half size, for the next pass | |
 | 3 | Ambient occlusion | Grounds every object, including locked Props | Settings |
-| 4 | Main pass | All surfaces, lit in one go with 4x anti-aliasing | Shared material maths |
-| 5 | Sunlit air | God rays and depth haze | Settings |
+| 4 | Sunlit air | God rays and depth haze, worked out on a coarse 3D grid | Settings |
+| 5 | Main pass | All surfaces, lit in one go with 4x anti-aliasing | Shared material maths |
 | 6 | Bloom | Soft glow on bright glints and lamps | Settings |
 | 7 | Tone mapping | ACES filmic curve, then the display | Shared maths |
 
@@ -75,15 +75,34 @@ shared.
   records the light arriving there, including colour picked up from awnings and walls. Moving
   objects read from the same grid. In the greybox it is calculated when the scene loads. For
   shipped maps it will be calculated once and saved with the map, so every platform shows
-  identical lighting even without ray tracing hardware. The Final Frenzy light change blends
-  between two saved versions.
-- **Lamps are few and local.** Tens per map, not thousands, so the main pass reads them from a
-  short list.
+  identical lighting even without ray tracing hardware. There is one saved version for each phase of
+  a match (Hiding, Active Hunt, Final Frenzy), and a change of phase blends between them over about
+  four seconds.
+- **The sky lights surfaces with one set of colours and is drawn with another.** The approved shade is
+  warm and bright, while the sky the player sees is blue. `game/render/look.cpp` holds both.
+- **Only Hunters get a rim light.** Props never do, because it would give them away.
+- **Lamps are few and local.** At most 32. Each object carries a note of which lamps reach it, so a
+  surface only pays for those. Lamps do not cast shadows yet.
 
 ## Keeping other platforms identical
 
 1. Lighting numbers live in one shared settings file.
 2. Material maths lives in one shared header that compiles both as C++ and as GPU code. Unit tests
    run it on the CPU.
-3. Reference images are rendered from fixed cameras. A new platform is accepted when its images
-   match within a small tolerance.
+3. Reference colours read from the approved art book are in `game/scene/light_card.h`. A platform draws
+   the same shapes and must match them within a small tolerance. On the Mac this is the `mac_light` test.
+   Reference images of whole scenes come later.
+
+## What the greybox stands in for
+
+The first scene is a placeholder village plaza with one example of each material family in the spec.
+These parts are temporary and will be replaced:
+
+| Today | Later |
+| :--- | :--- |
+| Shapes built in code (`game/scene/mesh_builder`) | Models loaded from `content/` |
+| Surface detail drawn by the shader | Textures from `content/materials/` |
+| Skin that wraps light past the shadow edge | The same idea, tuned to the approved characters |
+| Glass that reflects but does not bend what is behind it | Refraction |
+| Simple box collision in `game/sim/player` | Jolt Physics |
+| Bounced light worked out at each launch | Worked out once and saved with the map |

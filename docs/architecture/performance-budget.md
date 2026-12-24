@@ -61,7 +61,32 @@ some room for spikes.
 
 `tools/benchmark.sh` runs the app along a fixed camera path at full resolution, times every frame
 on the CPU and every pass on the GPU, and writes the results to `docs/architecture/measurements/`.
-Run it before and after any change to rendering, on mains power, with other heavy apps closed.
+Run it before and after any change to rendering, on mains power, with other heavy apps closed. It
+records how busy the GPU already was, because other apps make every number worse.
+
+It times two scenes: the greybox plaza as it is, and the same plaza made about as dense as final art
+will be, with 12 Hunters, 32 lamps, finer shapes and every object drawn separately.
 
 A change that breaks a budget is fixed or the budget is changed here with a reason. It is not left
 over budget quietly.
+
+## Where we stand
+
+From the [latest measurement](measurements/2026-12-24-m3-max.md). It replaces the first one, which was too
+fast: a fault left everything beyond five metres in shade, so the renderer skipped work it should have done.
+
+- **Typical frames meet the target in both scenes** at full resolution: 5.4 ms in the greybox plaza and
+  6.9 ms in the dense scene, about 185 and 144 frames per second.
+- **The slowest frames just miss it.** The slowest 1 in 100 take 8.7 ms in the plaza and 9.2 ms in the
+  dense scene, against a limit of 8.3 ms. The main pass and sun shadows are both over their budgets.
+- The CPU has plenty of room: about 0.6 ms to prepare a frame, against a budget of 1.2 ms.
+
+Other apps on the same Mac use the GPU too, so runs differ. One run of the same drawing code gave 8.3 ms for a
+typical dense frame, and four runs straight after this one gave 6.8 to 7.1 ms.
+
+Planned work, in order:
+
+1. Keep shadows of things that never move, and redraw only what does. This also evens out frame times.
+2. Run the material maths at half precision where that cannot be seen, which Apple GPUs do faster.
+3. Lower the drawing resolution slightly and upscale with MetalFX when a frame runs long, so heavy
+   moments cost a little sharpness instead of smoothness.

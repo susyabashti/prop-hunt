@@ -23,6 +23,28 @@ carries into the game without being remade.
 
 These are ceilings, not goals. Tiny props get plenty because Hunters inspect them from very close.
 
+### Characters
+
+The model loader is not written yet. These are the limits it will be built to.
+
+| | Limit |
+| :--- | ---: |
+| Bones in one skeleton | 128 |
+| Bones pulling on one vertex | 4 |
+| Expressions (morph targets) stored | 64 |
+| Expressions blended at once | 8 |
+
+- Keep the head as its own mesh part. Expressions then store only the head's vertices, which keeps
+  memory small.
+- Expressions store position and normal changes. Name each one, such as `smile` or `blink-left`.
+- Animations are named too, and run at 30 keys per second. The game blends between them.
+
+### Nothing may give a living Prop away
+
+A living Prop, a decoy and a loose object of the same kind must look identical. Any effect meant to
+make Props stand out applies to all three or to none. The rim light is for Hunters only: no Prop,
+decoy or loose object ever gets one.
+
 ## Textures
 
 | Map | Channels | Colour space |
@@ -56,5 +78,11 @@ browser viewers as well as in the game.
 
 ## Lighting to preview under
 
-The game's lighting numbers are in `game/render/look.h`. Design pages should use the same sun
-colour, sky colour and tone mapping, so approvals are made under the light the game will use.
+The art book was approved on 24 December 2026, and its stage light is the reference. The game's copy of
+those numbers is in `game/render/look.cpp`, one set for each phase of a match: Hiding, Active Hunt and
+Final Frenzy. The `mac_light` test draws the same plain shapes in the game and fails if a colour lit by
+the sun or sky drifts from the art book.
+
+The sky a player sees has its own colours, separate from the light the sky casts. Haze at the horizon matches
+the art book's backdrop. The stage has
+no visible sky, so the blues above it come from the spec.
