@@ -70,17 +70,17 @@ vertex DepthVertex depth_vertex(uint vid [[vertex_id]], uint iid [[instance_id]]
     const device GpuVertex& v = vertices[vid];
     DepthVertex out;
     out.position = f.view_projection * (i.transform * float4(position_of(v), 1));
-    out.normal = (f.view * float4((i.transform * float4(unpack_direction(v.normal), 0)).xyz, 0)).xyz;
+    out.normal = (f.view * float4(normalize(turn_normal(i.transform, unpack_direction(v.normal))), 0)).xyz;
     out.uv = float2(v.u, v.v);
     out.material = i.material;
     return out;
 }
-fragment float2 depth_fragment(DepthVertex in [[stage_in]]) { return octahedral_encode(normalize(in.normal)); }
+fragment float2 depth_fragment(DepthVertex in [[stage_in]]) { return octahedral_encode(unit_or(in.normal, float3(0, 0, 1))); }
 fragment float2 hole_depth_fragment(DepthVertex in [[stage_in]], bool front [[front_facing]], const device GpuMaterial* materials [[buffer(0)]],
                                     const device Picture* pictures [[buffer(3)]]) {
     const device GpuMaterial& m = materials[in.material];
     if (opacity_at(in.uv, m, pictures) < m.image_use.z) discard_fragment();
-    return octahedral_encode(normalize(front ? in.normal : -in.normal));
+    return octahedral_encode(unit_or(front ? in.normal : -in.normal, float3(0, 0, 1)));
 }
 
 vertex SurfaceVertex surface_vertex(uint vid [[vertex_id]], uint iid [[instance_id]], const device GpuVertex* vertices [[buffer(0)]],
@@ -93,8 +93,8 @@ vertex SurfaceVertex surface_vertex(uint vid [[vertex_id]], uint iid [[instance_
     out.position = (i.flags & PH_IN_HAND ? f.hand_view_projection : f.view_projection) * world;
     out.world = world.xyz;
     const float3 normal = unpack_direction(v.normal);
-    out.normal = (i.transform * float4(normal, 0)).xyz;
-    out.tangent = float4((i.transform * float4(unpack_direction(v.tangent), 0)).xyz, tangent_side(v.tangent));
+    out.normal = normalize(turn_normal(i.transform, normal));
+    out.tangent = float4(normalize((i.transform * float4(unpack_direction(v.tangent), 0)).xyz), tangent_side(v.tangent));
     out.object = position_of(v) + float3(visible[iid] % 61) * 1.37f;
     out.object_normal = normal;
     out.uv = float2(v.u, v.v);
@@ -218,7 +218,7 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     // The GPU hands the fragment stage 1/w, not w.
     float eye_distance = length(to_eye), view_depth = 1 / in.position.w;
     SurfaceLook look = apply_pattern(m, in, eye_distance, f);
-    float3 smooth_normal = normalize(in.normal);
+    float3 smooth_normal = unit_or(in.normal, to_eye / eye_distance);
     // Fade the fine bump out with distance, where it would only sparkle.
     float3 n = normalize(smooth_normal - (look.bump - smooth_normal * dot(look.bump, smooth_normal)) * saturate(1.4f - eye_distance * 0.05f));
     float metallic = m.base_metallic.w, crevice = 1;
@@ -234,14 +234,14 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
         float3 q = pictures[m.normal_image - 1].image.sample(kPictureSampler, in.uv).xyz * 2 - 1;
         // Exactly how baking tools expect it to be undone: neither direction is made unit length first.
         float3 up = cross(in.normal, in.tangent.xyz) * in.tangent.w;
-        n = normalize(in.tangent.xyz * (q.x * m.image_use.x) + up * (q.y * m.image_use.x) + in.normal * q.z);
+        n = unit_or(in.tangent.xyz * (q.x * m.image_use.x) + up * (q.y * m.image_use.x) + in.normal * q.z, smooth_normal);
     }
     if (m.glow_image) glow *= pictures[m.glow_image - 1].image.sample(kPictureSampler, in.uv).xyz;
 
     Surface s;
     s.position = in.world;
     s.normal = n;
-    s.tangent = normalize(in.tangent.xyz - n * dot(in.tangent.xyz, n));
+    s.tangent = unit_or(in.tangent.xyz - n * dot(in.tangent.xyz, n), float3(0));
     s.view = to_eye / eye_distance;
     s.diffuse = look.base * (1 - metallic);
     s.f0 = mix(float3(0.04f), look.base, metallic);
@@ -305,7 +305,8 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
         ambient = ambient * (1 - cf) + reflection_from(in.world, r, s.coat_roughness, local_light, t, f) * (cf * reflect_ao);
     }
     colour += ambient;
-    return through_air(colour, uv, view_depth, t.air, f);
+    // The picture is kept at half precision, which cannot hold a glint thousands of times brighter than the sky.
+    return through_air(min(colour, 4000.f), uv, view_depth, t.air, f);
 }
 
 struct ColourOut {
@@ -336,7 +337,7 @@ fragment ColourOut glass_fragment(SurfaceVertex in [[stage_in]], const device Gp
                                   SurfaceTextures t) {
     const device GpuMaterial& m = materials[in.material];
     float3 colour = light_surface(in, m, t, lamps, f, pictures);
-    float edge = pow(1 - saturate(abs(dot(normalize(in.normal), normalize(f.camera_near.xyz - in.world)))), 2.5f);
+    float edge = pow(1 - saturate(abs(dot(unit_or(in.normal, float3(0)), normalize(f.camera_near.xyz - in.world)))), 2.5f);
     float alpha = mix(m.emissive_alpha.w, 0.95f, edge);
     return {half4(half3(colour), half(alpha))};
 }

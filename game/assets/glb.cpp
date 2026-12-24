@@ -293,6 +293,7 @@ private:
             const float through = more["KHR_materials_transmission"]["transmissionFactor"].as_float(0);
             m.glass = through > 0 || j["alphaMode"].text == "BLEND";
             m.cutout = j["alphaMode"].text == "MASK";
+            m.two_sided = j["doubleSided"].as_bool(false);
             opacity *= mix(1.f, 0.3f, saturate(through));
             g.emissive_alpha = float4(colour(j["emissiveFactor"], float3(0.f)) * more["KHR_materials_emissive_strength"]["emissiveStrength"].as_float(1), opacity);
             g.second_wet = {0, 0, 0, saturate(extras["wetness"].as_float(0))};

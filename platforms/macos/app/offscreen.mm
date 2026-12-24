@@ -171,6 +171,37 @@ bool light_matches(Renderer& renderer, Scene& scene, id<MTLDevice> device, id<MT
     return all;
 }
 
+CameraPose looking(float3 from, float3 at, float degrees) {
+    const float3 ahead = normalize(at - from);
+    return {from, std::atan2(-ahead.x, -ahead.z), std::asin(ahead.y), degrees};
+}
+
+// Looks around the plaza for black patches. One bad number in one pixel can spread into a large one.
+bool nothing_is_black(Renderer& renderer, Scene& scene, id<MTLDevice> device, id<MTLTexture> target) {
+    bool all = true;
+    for (int stop = 0; stop <= 24; ++stop) {
+        CameraPose camera = tour(float(stop) / 24);
+        scene.daylight.set(Phase(stop % kPhaseCount));
+        if (stop == 24) {  // Where one was found.
+            camera = looking({3.6f, 1.6f, 9}, {2.4f, 1, 6.4f}, 60);
+            scene.daylight.set(Phase::kActiveHunt);
+        }
+        for (int i = 0; i < 6; ++i)
+            @autoreleasepool { renderer.draw(scene, camera, 2, target, nil, nullptr); }
+        renderer.wait_until_idle();
+        id<MTLBuffer> pixels = read_pixels(device, target);
+        auto* bytes = static_cast<const uint8_t*>(pixels.contents);
+        size_t black = 0;
+        const size_t count = target.width * target.height;
+        for (size_t i = 0; i < count; ++i) black += bytes[i * 4] + bytes[i * 4 + 1] + bytes[i * 4 + 2] == 0;
+        if (black * 200 < count) continue;
+        printf("FAILED stop %d: %.1f%% of the picture is black\n", stop, double(black) * 100 / double(count));
+        all = false;
+    }
+    if (all) printf("No black patches anywhere in the plaza\n");
+    return all;
+}
+
 bool save_png(id<MTLDevice> device, id<MTLTexture> texture, NSString* path) {
     NSUInteger w = texture.width, h = texture.height, row = w * 4;
     id<MTLBuffer> pixels = read_pixels(device, texture);
@@ -235,11 +266,11 @@ int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, R
 }  // namespace
 
 bool run_offscreen(const std::vector<std::string>& args, int& code) {
-    const bool shot = has_option(args, "--screenshot"), bench = has_option(args, "--benchmark"), check = has_option(args, "--light-check");
-    if (!shot && !bench && !check) return false;
+    const bool shot = has_option(args, "--screenshot"), bench = has_option(args, "--benchmark"), check = has_option(args, "--light-check"), look = has_option(args, "--plaza-check");
+    if (!shot && !bench && !check && !look) return false;
     code = 1;
     unsigned w = 0, h = 0;
-    if (sscanf((check ? std::string("1600x1000") : option(args, "--size", bench ? "3456x2234" : "1920x1200")).c_str(), "%ux%u", &w, &h) != 2 || w < 16 || h < 16 || w > 8192 || h > 8192) {
+    if (sscanf((check || look ? std::string("1600x1000") : option(args, "--size", bench ? "3456x2234" : "1920x1200")).c_str(), "%ux%u", &w, &h) != 2 || w < 16 || h < 16 || w > 8192 || h > 8192) {
         fprintf(stderr, "--size must look like 1920x1200\n");
         return true;
     }
@@ -296,6 +327,10 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
         code = light_matches(*renderer, scene, device, target) ? 0 : 1;
         return true;
     }
+    if (look) {
+        code = nothing_is_black(*renderer, scene, device, target) ? 0 : 1;
+        return true;
+    }
     if (shot) {
         CameraPose pose = card ? light_card_camera() : tour(std::stof(option(args, "--at", "0")));
         if (has_option(args, "--from-point")) {  // x,y,z of the camera, then of what it looks at.
@@ -304,8 +339,7 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
                 fprintf(stderr, "--from-point needs six numbers\n");
                 return true;
             }
-            const float3 ahead = normalize(q - p);
-            pose = {p, std::atan2(-ahead.x, -ahead.z), std::asin(ahead.y), std::stof(option(args, "--view", "80"))};
+            pose = looking(p, q, std::stof(option(args, "--view", "80")));
         }
         float time = std::stof(option(args, "--time", "2"));
         // Lead up to the moment, so whatever is kept from frame to frame is in its usual state.

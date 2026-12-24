@@ -114,7 +114,8 @@ uint32_t add_puppet(Scene& scene, uint32_t model, const float4x4& place, PuppetK
         i.material = s.first_material + uint32_t(known ? part.material : int(m.materials.size()));
         i.moves = true;
         i.transparent = known && m.materials[size_t(part.material)].glass;
-        i.cutout = known && m.materials[size_t(part.material)].cutout;
+        // A neckerchief or a hat shows its inside. That is drawn like a shape with holes that has none.
+        i.cutout = known && (m.materials[size_t(part.material)].cutout || (kind == PuppetKind::kHunter && m.materials[size_t(part.material)].two_sided && !i.transparent));
         i.casts_shadow = kind != PuppetKind::kInHand;
         i.hunter = kind == PuppetKind::kHunter;
         i.in_hand = kind == PuppetKind::kInHand;

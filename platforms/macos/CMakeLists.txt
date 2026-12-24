@@ -37,3 +37,6 @@ add_test(NAME mac_input COMMAND FistfulOfProps --input-test)
 
 # Draws a few plain shapes at each time of day and compares their colours with the approved art book.
 add_test(NAME mac_light COMMAND FistfulOfProps --light-check)
+
+# Looks around the plaza for patches that came out black.
+add_test(NAME mac_plaza COMMAND FistfulOfProps --plaza-check)
