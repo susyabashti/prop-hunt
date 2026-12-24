@@ -13,6 +13,17 @@ inline float2 spiral_point(int i, int count, float turn) {
     return r * float2(cos(a), sin(a));
 }
 
+// Where opposite directions blend to nothing, any direction will do. Dividing by zero would spread black
+// across the picture.
+inline float3 unit_or(float3 v, float3 otherwise) {
+    float d = dot(v, v);
+    return d > 1e-12f ? v * rsqrt(d) : otherwise;
+}
+// How a direction turns with its object, which may be stretched more one way than another.
+inline float3 turn_normal(float4x4 m, float3 n) {
+    return m[0].xyz * (n.x / dot(m[0].xyz, m[0].xyz)) + m[1].xyz * (n.y / dot(m[1].xyz, m[1].xyz)) + m[2].xyz * (n.z / dot(m[2].xyz, m[2].xyz));
+}
+
 inline float2 octahedral_encode(float3 n) {
     n /= abs(n.x) + abs(n.y) + abs(n.z);
     float2 s = select(float2(-1), float2(1), n.xy >= 0);
@@ -43,7 +54,7 @@ inline float bounce_channel(float4 c, float3 n) {
     float strength = min(length(c.yzw), average * 0.98f);
     float3 d = strength > 1e-6f ? normalize(c.yzw) : n;
     float ratio = strength / average;
-    float q = 0.5f * (1 + dot(d, n)), p = 1 + 2 * ratio, a = (1 - ratio) / (1 + ratio);
+    float q = saturate(0.5f * (1 + dot(d, n))), p = 1 + 2 * ratio, a = (1 - ratio) / (1 + ratio);
     return average * (a + (1 - a) * (p + 1) * pow(q, p));
 }
 
