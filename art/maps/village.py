@@ -35,7 +35,7 @@ CELLAR_DOOR = (-12.9, 10.6, -11.1, 11.0)
 WASH_ARCHES = [(4.2, 10.6, 6.9, 11.0), (8.1, 10.6, 10.8, 11.0)]
 WELL = (-5.2, 3.55, -3.9, 4.85)
 STAIR_HOLE = (-18.4, 4.3, -14.4, 5.6)
-CHUTE = (-17.6, 6.2, -16.2, 9.4)
+CHUTE = (-20.2, 6.2, -18.8, 9.4)
 
 
 def lower(m):
@@ -56,7 +56,7 @@ def lower(m):
     m.add("cylinder", (4.4, 1.9, 4.0), (7.4, LOW + 2.6, 16.9), "leaf", "fabric", solid=False)
     m.box((-7.6, LOW, 17.0), (-5.4, LOW + .85, 18.1), "stone")                # Net-mending bench.
     m.box((-15.4, LOW, 16.6), (-12.8, LOW + .75, 18.0), "wood")               # An upturned boat.
-    m.place("Sea lane", (-8, LOW, 15), "The lowest street, along the sea wall. Three stairs lead back up to the square.")
+    m.place("Sea lane", (-8, LOW, 15), "The lowest street, along the sea wall. Three stairs lead back up to the square.", loud=True)
 
     m.stairs((0, LOW, 15.2), "-z", 4.0, 3.0, look="stone", under=LOW)
     for x in (-2.15, 2.15):
@@ -80,23 +80,23 @@ def lower(m):
     m.spot(-14.1, LOW + .75, 17.3, TINY)
 
     m.area = "Wine cellar"
-    m.place("Wine cellar", (-14, LOW, 2), "Dark and full of barrels. Four ways out: the stairs, the lane, the tunnel and the barrel slide.")
+    m.place("Wine cellar", (-14, LOW, 2), "Dark and full of barrels. Four ways out: the stairs, the lane, the tunnel and the barrel slide.", loud=True)
     for x in (-16.6, -12.9):
         m.box((x - .35, LOW, .85), (x + .35, -SLAB, 1.55), "stone")
     m.box((-14.65, LOW, 7.4), (-13.95, -SLAB, 8.1), "stone")
     m.box((-20.6, LOW, -1.6), (-19.1, LOW + 1.9, 2.8), "wood")                # Great tuns along the back wall.
     m.box((-17.5, LOW, -2.0), (-13.5, LOW + .5, -1.2), "wood")                # Low barrel racks.
-    m.box((-20.6, LOW, 7.2), (-19.9, LOW + 1.1, 10.0), "wood")
+    m.box((-17.4, LOW, 9.9), (-14.8, LOW + 1.1, 10.6), "wood")
     m.stairs((-14.2, LOW, 4.95), "-x", 1.3, 3.0, look="stone", under=LOW)
-    m.ramp((-16.9, LOW, 6.0), (-16.9, 0, 9.4), 1.4, look="wood")
+    m.ramp((-19.5, LOW, 6.0), (-19.5, 0, 9.4), 1.4, look="wood")
     for x, z, t, y in ((-12.0, -1.0, LARGER, 0), (-10.8, .6, BIG, 90), (-14.8, .2, LARGER, 0), (-18.2, -.2, MID, 0), (-18.4, 3.0, SMALLER, 0),
                        (-12.2, 2.6, ANY, 0), (-13.0, 6.4, BIG, 0), (-10.8, 7.2, ANY, 90), (-10.9, 9.6, MID, 0), (-14.4, 9.6, LARGER, 0),
-                       (-18.6, 8.8, ANY, 90), (-14.6, 3.2, TINY, 0)):
+                       (-17.2, 7.8, ANY, 90), (-14.6, 3.2, TINY, 0)):
         m.spot(x, LOW, z, t, y)
     for x in (-16.8, -15.5, -14.2):
         m.spot(x, LOW + .5, -1.6, TINY)
-    for z in (7.8, 9.0):
-        m.spot(-20.25, LOW + 1.1, z, TINY)
+    for x in (-16.8, -15.4):
+        m.spot(x, LOW + 1.1, 10.25, TINY)
 
     m.area = "Tunnel"
     m.place("Tunnel", (-1, LOW, 4.2), "Runs under the square from the cellar to the wash house. The dry well drops into it.")
@@ -144,6 +144,7 @@ def square(m):
     stall(-4.6, -6.2, 2.6, 1.0, "red")
     stall(6.4, -5.6, 2.4, 1.0, "green")
     stall(-6.6, -1.4, 1.0, 2.6, "yellow")
+    stall(3.0, 7.6, 2.4, 1.0, "blue")                                         # Flowers.
 
     m.box((6.0, 0, 4.0), (8.0, .5, 6.0), "stone")                              # The old olive tree in its bench.
     m.cylinder((7.0, .5, 5.0), .7, 2.3, "wood")
@@ -165,10 +166,10 @@ def square(m):
                        (10.9, -9.2, MID, 0), (11.2, -5.6, ANY, 90), (10.8, -1.0, LARGER, 90), (3.8, -1.8, SMALLER, 0), (1.6, 1.6, MID, 0),
                        (-1.6, -1.2, TINY, 0), (-3.6, 1.2, BIG, 30), (-8.4, 1.0, SMALLER, 0), (-8.4, -3.4, MID, 0), (-7.8, 4.8, ANY, 0),
                        (-2.4, 5.6, SMALLER, 0), (-5.6, 8.6, LARGER, 0), (-2.8, 9.8, ANY, 0), (-8.2, 9.6, MID, 0), (1.6, 6.4, BIG, 20),
-                       (3.2, 9.8, SMALLER, 0), (4.4, 2.8, SMALLER, 0), (9.0, 3.2, MID, 0), (9.2, 7.0, ANY, 0), (10.8, 9.6, LARGER, 0),
+                       (3.2, 9.4, SMALLER, 0), (4.4, 2.8, SMALLER, 0), (9.0, 3.2, MID, 0), (9.2, 7.0, ANY, 0), (10.8, 9.6, LARGER, 0),
                        (6.4, 9.6, MID, 0), (11.2, 2.4, SMALLER, 0), (5.4, 7.0, TINY, 0)):
         m.spot(x, 0, z, t, y)
-    for x, z in ((-5.4, -6.2), (-3.9, -6.2), (5.7, -5.6), (7.0, -5.6), (-6.6, -2.2), (-6.6, -.7)):
+    for x, z in ((-5.4, -6.2), (-3.9, -6.2), (5.7, -5.6), (7.0, -5.6), (-6.6, -2.2), (-6.6, -.7), (2.4, 7.6), (3.6, 7.6)):
         m.spot(x, .88, z, TINY)
     m.spot(6.4, .5, 4.4, TINY)
     m.spot(7.7, .5, 5.7, TINY)
@@ -227,8 +228,8 @@ def tavern(m):
             m.cylinder((x, 0, z), .16, 2.6, "wood")
     m.box((-15.8, 2.6, 6.2), (-9.3, 2.85, 10.8), "leaf", solid=False)
     m.box((-14.2, 0, 8.0), (-12.4, .8, 8.9), "wood")
-    for x, z, t, y in ((-14.6, 6.8, ANY, 0), (-10.6, 6.9, MID, 0), (-11.0, 9.6, LARGER, 0), (-15.0, 9.8, SMALLER, 0), (-18.6, 6.9, ANY, 0), (-18.4, 9.8, MID, 0),
-                       (-20.0, 8.2, ANY, 90)):
+    for x, z, t, y in ((-14.6, 6.8, ANY, 0), (-10.6, 6.9, MID, 0), (-11.0, 9.6, LARGER, 0), (-15.0, 9.8, SMALLER, 0), (-17.4, 7.0, ANY, 0), (-17.2, 9.6, MID, 0),
+                       (-15.8, 8.4, SMALLER, 90)):
         m.spot(x, 0, z, t, y)
     m.spot(-13.6, .8, 8.45, TINY)
     m.spot(-12.8, .8, 8.45, TINY)
@@ -260,7 +261,7 @@ def yard(m):
     m.spot(-10.0, 0, -10.5, TINY)
 
     m.area = "Back alley"
-    m.place("Back alley", (-8, 0, -16.6), "Narrow, with washing overhead. Good for slipping away, bad for being cornered.")
+    m.place("Back alley", (-8, 0, -16.6), "Narrow and bent, so you never see all of it at once.")
     m.box((-22, 0, -18.5), (-18.0, 5.6, -15.0), "plaster:cream")              # The houses that stick out and bend it.
     m.box((-5.0, 0, -18.5), (-.8, 6.0, -17.0), "plaster:ochre")
     for x, z, t, y in ((-17.2, -17.6, ANY, 0), (-12.4, -17.8, LARGER, 0), (-9.6, -15.7, MID, 0), (-6.0, -17.7, SMALLER, 0), (-3.0, -15.6, TINY, 0),
@@ -347,7 +348,7 @@ def bakery(m):
 
 def potter(m):
     m.floor, m.area = "ground", "Potter's yard"
-    m.place("Potter's yard", (15.5, 0, 6), "Jars everywhere, so jars hide best here. Steps lead down to the lane and up to the bakery roof.", loud=True)
+    m.place("Potter's yard", (15.5, 0, 6), "A walled yard with a kiln and a drying shelter. Steps lead down to the lane and up to the bakery roof.", loud=True)
     m.wall_z(0, 11.0, 12.0, 12.4, 0, 2.2, [O(4.6, 2.2, 0, 9, "gap"), O(9.2, 1.3, 0, 9, "gap")], look="stone")
     m.wall_z(0, 11.0, 21.0, 21.5, 0, 4.6, look="plaster:cream")
     m.wall_x(12.4, 19.5, 10.6, 11.0, 0, .95, look="stone")
@@ -378,7 +379,7 @@ def upstairs(m):
     m.slab((-21.0, -7.5, -9.5, 6.0), low, UP, [(-17.8, 4.3, -13.0, 5.6)], look="wood")
     k = dict(look="plaster:cream")
     roof = 5.9
-    m.place("Tavern loft", (-15, UP, 2), "Bedrooms under the roof, with a balcony over the square that you can drop from.")
+    m.place("Tavern loft", (-15, UP, 2), "Bedrooms under the roof, with a balcony over the square that you can drop from.", loud=True)
     m.wall_z(-2.6, 6.0, -21.0, -20.6, UP, roof, **k)
     m.wall_z(-2.6, 6.0, -9.9, -9.5, UP, roof, [O(1.2, 1.4, 0, 2.2), O(4.4, 1.1, .9, 2.0, "window")], **k)
     m.wall_x(-20.6, -9.9, 5.6, 6.0, UP, roof, [O(-11.4, 1.3, .9, 2.0, "window"), O(-19.4, 1.1, .9, 2.0, "window")], **k)
@@ -443,7 +444,7 @@ def upstairs(m):
 
     m.area = "Bakery roof"
     m.slab((12.0, -10.0, 21.0, 0), low, UP, look="paving:warm")
-    m.place("Bakery roof", (16, UP, -4), "Drying washing and pots on a flat roof. Three ways up or down, and a drop into the potter's yard.")
+    m.place("Bakery roof", (16, UP, -4), "Drying washing and pots on a flat roof. One stair comes up from the potter's yard, and a catwalk leads to the gallery.", loud=True)
     p = dict(look="plaster:apricot")
     m.wall_z(-10.0, 0, 12.0, 12.3, UP, UP + .85, **p)
     m.wall_z(-10.0, 0, 20.7, 21.0, UP, UP + 1.8, **p)
@@ -500,7 +501,9 @@ def roofs(m):
 
 def starts(m):
     m.hunters = [dict(at=[x, 0.0, z], yaw=20) for z in (-13.2, -11.6) for x in (15.6, 17.2, 18.8)]
-    m.props = [dict(at=[x, 0.0, z], yaw=y) for x, z, y in ((-1.6, -4.0, 0), (2.4, -4.6, 40), (4.6, .4, 120), (-1.4, 2.6, 200), (-3.4, -2.2, 300), (1.4, 5.4, 180))]
+    # Spread over all three storeys, so that the first Props found are not all standing round the fountain.
+    m.props = [dict(at=[x, y, z], yaw=a) for x, y, z, a in ((-1.6, 0.0, -4.0, 0), (-9.0, LOW, 14.6, 90), (-14.6, 0.0, -10.0, 180), (14.6, 0.0, 4.4, 300),
+                                                            (-13.6, 0.0, -0.1, 0), (9.0, LOW, 14.6, 270), (3.6, 0.0, 4.6, 200), (-12.0, 0.0, 7.4, 90))]
     m.zone("Tavern", "interior", (-21, 0, -7.5), (-9.5, UP - .2, 6))
     m.zone("Tavern loft", "interior", (-21, UP - .2, -2.6), (-9.5, 6.4, 6))
     m.zone("Cellar and tunnel", "stone", (-21, LOW, -2), (3.5, -.2, 11))

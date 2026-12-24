@@ -1,0 +1,162 @@
+// Draws a map's layout as a simple block model, with the light of the approved art book.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const COLOURS = {
+  paving: '#b9ac98', 'paving:dark': '#8d8172', 'paving:warm': '#c9a581', stone: '#b3a48c', trim: '#cbb894', earth: '#6b5846',
+  plaster: '#e6d5b8', 'plaster:cream': '#ead7b4', 'plaster:rose': '#e2b79a', 'plaster:ochre': '#dfae74', 'plaster:apricot': '#e3bd92', 'plaster:sage': '#b9bd97', 'plaster:blue': '#a9bcc4',
+  brick: '#b9785a', tile: '#c27651', wood: '#a9774a', dark: '#6d4a2e', water: '#5fa6ad', iron: '#4b4a50', leaf: '#7f9f42', canvas: '#c5352b', clay: '#c98660',
+  'canvas:red': '#c9483c', 'canvas:green': '#6f8f5c', 'canvas:yellow': '#e0a93a', 'canvas:blue': '#3f73b8', copper: '#d0703f', brass: '#d9a441', velvet: '#8f2f3c', paint: '#2b8f88',
+};
+const FLOORS = ['lower', 'ground', 'upper', 'roof'];
+
+const lin = (hex) => new THREE.Color(hex);
+
+// Soft corners and a little life in every block: darker towards the foot, and no two quite the same.
+function shade(geometry, piece, colour) {
+  const p = geometry.attributes.position, c = new Float32Array(p.count * 3);
+  const seed = Math.abs(Math.sin(piece.at[0] * 12.9 + piece.at[2] * 78.2 + piece.at[1] * 37.7) * 43758.5) % 1;
+  const tone = piece.part === 'step' ? 1 : 0.94 + seed * 0.12;
+  for (let i = 0; i < p.count; i++) {
+    const up = p.getY(i) / Math.max(piece.size[1], 0.01);
+    const k = tone * (piece.size[1] > 1.2 ? 0.86 + 0.14 * Math.min(1, up * 1.6) : 1);
+    c.set([colour.r * k, colour.g * k, colour.b * k], i * 3);
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  return geometry;
+}
+
+function gable(w, h, d, ridge) {
+  const [a, b] = ridge === 'x' ? [w, d] : [d, w];
+  const v = [[-a / 2, 0, -b / 2], [a / 2, 0, -b / 2], [a / 2, 0, b / 2], [-a / 2, 0, b / 2], [-a / 2, h, 0], [a / 2, h, 0]];
+  const faces = [[3, 2, 5], [3, 5, 4], [1, 0, 4], [1, 4, 5], [0, 3, 4], [2, 1, 5], [0, 1, 2], [0, 2, 3]];
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(faces.flat().flatMap((i) => v[i]), 3));
+  if (ridge !== 'x') g.rotateY(Math.PI / 2);
+  g.computeVertexNormals();
+  return g;
+}
+
+function shapeOf(p) {
+  const [w, h, d] = p.size;
+  if (p.shape === 'gable') return gable(w, h, d, p.ridge);
+  if (p.shape === 'pyramid') return new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1).rotateY(Math.PI / 4).scale(w, h, d).translate(0, h / 2, 0).toNonIndexed();
+  if (p.look === 'leaf' && p.shape === 'cylinder') return new THREE.IcosahedronGeometry(0.5, 3).scale(w, h, d).translate(0, h / 2, 0);
+  if (p.shape === 'cylinder') return new THREE.CylinderGeometry(0.5, 0.5, 1, 28).scale(w, h, d).translate(0, h / 2, 0).toNonIndexed();
+  return new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0).toNonIndexed();
+}
+
+// One mesh for each floor and kind of surface, so the whole village is a few dozen draws.
+function merge(list) {
+  const total = list.reduce((n, g) => n + g.attributes.position.count, 0);
+  const out = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal', 'color']) {
+    const a = new Float32Array(total * 3);
+    let at = 0;
+    for (const g of list) { a.set(g.attributes[name].array, at); at += g.attributes[name].array.length; }
+    out.setAttribute(name, new THREE.BufferAttribute(a, 3));
+  }
+  return out;
+}
+
+function sky(scene) {
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false,
+    vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec3 d; void main(){ float h = normalize(d).y;
+      vec3 c = mix(vec3(0.89,0.80,0.66), vec3(0.50,0.66,0.84), smoothstep(0.0, 0.35, h)); c = mix(c, vec3(0.30,0.48,0.74), smoothstep(0.3, 1.0, h));
+      gl_FragColor = vec4(h < 0.0 ? vec3(0.89,0.80,0.66) : c, 1.0); }`,
+  }));
+  scene.add(dome);
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(800, 800).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#7fa3a8', roughness: 0.35 }));
+  sea.position.set(0, -6.5, 0);
+  scene.add(sea);
+}
+
+export async function build(map, propsUrl, { outside = '#8b9560', withSea = true } = {}) {
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog('#e3cdac', 120, 420);
+  if (withSea) sky(scene);
+  const floors = {};
+  for (const f of FLOORS) scene.add((floors[f] = new THREE.Group()));
+
+  const sun = new THREE.DirectionalLight('#ffe0c5', 3.6);
+  const heading = THREE.MathUtils.degToRad(map.sunHeading), high = THREE.MathUtils.degToRad(36);
+  const from = new THREE.Vector3(Math.sin(heading) * Math.cos(high), Math.sin(high), -Math.cos(heading) * Math.cos(high));
+  sun.position.copy(from).multiplyScalar(70);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(4096, 4096);
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.03;
+  const reach = 33;
+  Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 5, far: 150 });
+  scene.add(sun, new THREE.HemisphereLight('#a9bbe0', '#c9a27c', 1.55));
+
+  const piles = new Map();
+  for (const p of [...map.solids, ...map.drawn]) {
+    const thin = p.seeThrough && p.part === 'rail';
+    const key = `${p.floor}|${thin ? 'rail' : p.look === 'leaf' ? 'leaf' : p.look === 'water' ? 'water' : 'block'}`;
+    const g = shapeOf(p);
+    const plain = p.shape === 'gable' || p.shape === 'pyramid' ? (g.computeVertexNormals(), g) : g;
+    shade(plain, p, lin(COLOURS[p.look] || COLOURS[p.look.split(':')[0]] || '#cccccc'));
+    const q = p.turn ? new THREE.Quaternion(...p.turn) : new THREE.Quaternion();
+    plain.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...p.at), q, new THREE.Vector3(1, 1, 1)));
+    if (!piles.has(key)) piles.set(key, []);
+    piles.get(key).push(plain);
+  }
+  for (const [key, list] of piles) {
+    const [floor, kind] = key.split('|');
+    const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: kind === 'water' ? 0.12 : 0.86, side: kind === 'leaf' ? THREE.DoubleSide : THREE.FrontSide,
+      transparent: kind === 'rail' || kind === 'leaf', opacity: kind === 'rail' ? 0.45 : kind === 'leaf' ? 0.92 : 1 });
+    const mesh = new THREE.Mesh(merge(list), material);
+    mesh.castShadow = kind !== 'rail';
+    mesh.receiveShadow = true;
+    floors[floor].add(mesh);
+  }
+
+  // The loose objects of one real round, set down by the game's own rules.
+  const gltf = await new GLTFLoader().loadAsync(propsUrl);
+  const models = {};
+  gltf.scene.traverse((o) => { if (o.isMesh) models[o.name] = o; });
+  const kinds = new Map();
+  const floorAt = (y) => (y < -1.6 ? 'lower' : y < 3 ? 'ground' : 'upper');
+  for (const [id, x, y, z, a, b, c, d] of map.objects) {
+    const key = `${floorAt(y)}|${id}`;
+    if (!kinds.has(key)) kinds.set(key, []);
+    kinds.get(key).push(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(a, b, c, d), new THREE.Vector3(1, 1, 1)));
+  }
+  for (const [key, places] of kinds) {
+    const [floor, id] = key.split('|');
+    if (!models[id]) continue;
+    const many = new THREE.InstancedMesh(models[id].geometry, models[id].material, places.length);
+    places.forEach((m, i) => many.setMatrixAt(i, m));
+    many.castShadow = many.receiveShadow = true;
+    many.userData.loose = true;
+    floors[floor].add(many);
+  }
+
+  const route = new THREE.Group();
+  scene.add(route);
+  return { scene, floors, sun, route };
+}
+
+export function drawRoute(world, path) {
+  world.route.clear();
+  if (!path) return null;
+  const pts = path.map((p) => new THREE.Vector3(p[0], p[1] + 0.35, p[2]));
+  const thin = pts.filter((p, i) => i === 0 || i === pts.length - 1 || i % 3 === 0 || Math.abs(p.y - pts[i - 1].y) > 0.5);
+  const curve = new THREE.CatmullRomCurve3(thin, false, 'centripetal', 0.5);
+  const tube = (r, colour, on) => {
+    const m = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.min(900, thin.length * 8), r, 8), new THREE.MeshBasicMaterial({ color: colour, depthTest: on, transparent: !on, opacity: on ? 1 : 0.35, fog: false }));
+    m.renderOrder = on ? 3 : 4;
+    world.route.add(m);
+  };
+  tube(0.13, '#ffc23c', true);
+  tube(0.13, '#ffc23c', false);
+  const runner = new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 16), new THREE.MeshBasicMaterial({ color: '#22a699', depthTest: false, transparent: true, fog: false }));
+  runner.renderOrder = 6;
+  world.route.add(runner);
+  return { curve, runner };
+}
+
+export { THREE, FLOORS };
