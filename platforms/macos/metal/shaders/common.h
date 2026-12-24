@@ -137,13 +137,11 @@ inline float3 sky(float3 d, constant GpuFrame& f) {
     return visible_sky(d, f.sun_direction.xyz, f.sun_colour.xyz, f.sky_top.xyz, f.sky_low.xyz, f.sky_haze.xyz);
 }
 
-inline float3 lamp_light(GpuLight lamp, float3 p, thread float3& to_lamp, float seconds, uint index) {
+inline float3 lamp_light(GpuLight lamp, float3 p, thread float3& to_lamp) {
     float3 d = lamp.position_radius.xyz - p;
     float far2 = lamp.position_radius.w * lamp.position_radius.w, d2 = dot(d, d);
     if (d2 > far2) return 0;
     to_lamp = d / sqrt(max(d2, 1e-6f));
     float window = sq(saturate(1 - sq(d2 / far2)));
-    float t = seconds * 7 + float(index) * 13.7f;
-    float flicker = 1 + 0.09f * sin(t) + 0.06f * sin(t * 2.31f + 1.7f) + 0.04f * sin(t * 5.13f);
-    return lamp.colour.xyz * (window * flicker / (d2 + 0.02f));
+    return lamp.colour.xyz * (window / (d2 + 0.02f));
 }

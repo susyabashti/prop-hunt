@@ -79,11 +79,15 @@ struct SurfaceLook {
     float3 bump;  // World-space tilt added to the normal.
 };
 
-inline SurfaceLook apply_pattern(const device GpuMaterial& m, SurfaceVertex in, constant GpuFrame& f) {
+// The finest grain fades out before it gets smaller than a pixel, and then costs nothing.
+inline float4 fine_noise(float3 p, float amount) { return amount > 0 ? noise_and_slope(p) * amount : float4(0); }
+
+inline SurfaceLook apply_pattern(const device GpuMaterial& m, SurfaceVertex in, float eye_distance, constant GpuFrame& f) {
     SurfaceLook s = {m.base_metallic.xyz, m.rough_coat.x, float3(0)};
     int kind = int(m.pattern.x);
     float scale = m.pattern.y, strength = m.pattern.z;
     float3 o = in.object;
+    const float near = saturate(2 - eye_distance / 7);
     if (kind == PH_PATTERN_STRIPES) {
         float t = in.object.x * scale, w = fwidth(t);
         float edge = abs(fract(t) - 0.5f) - 0.25f;
@@ -97,13 +101,13 @@ inline SurfaceLook apply_pattern(const device GpuMaterial& m, SurfaceVertex in, 
         bool flat_top = abs(in.object_normal.y) > 0.7f;
         float3 q = o * (flat_top ? float3(0.35f, 1, 4) : float3(4, 0.35f, 4)) * scale;
         float4 grain = noise_and_slope(q);
-        float fine = noise_and_slope(q * float3(3.1f, 3.1f, 3.1f)).x;
+        float fine = fine_noise(q * 3.1f, near).x;
         float line = saturate(0.5f + 0.5f * grain.x + 0.25f * fine);
         s.base = mix(m.second_wet.xyz, s.base, 0.35f + 0.65f * line);
         s.roughness = saturate(s.roughness + 0.12f * (0.5f - line));
         s.bump = grain.yzw * (flat_top ? float3(0.1f, 0, 1) : float3(1, 0.1f, 1)) * 0.035f * strength;
     } else if (kind == PH_PATTERN_STONE) {
-        float4 broad = noise_and_slope(o * scale), fine = noise_and_slope(o * scale * 3.7f);
+        float4 broad = noise_and_slope(o * scale), fine = fine_noise(o * scale * 3.7f, near);
         s.base *= 1 + strength * (0.10f * broad.x + 0.07f * fine.x);
         s.roughness = saturate(s.roughness + strength * 0.08f * broad.x);
         s.bump = (broad.yzw * 0.045f + fine.yzw * 0.045f) * strength;
@@ -161,10 +165,10 @@ inline float3 reflection_from(float3 p, float3 r, float roughness, float3 local_
 }
 
 inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, SurfaceTextures t, const device GpuLight* lamps, constant GpuFrame& f) {
-    SurfaceLook look = apply_pattern(m, in, f);
     float3 to_eye = f.camera_near.xyz - in.world;
     // The GPU hands the fragment stage 1/w, not w.
     float eye_distance = length(to_eye), view_depth = 1 / in.position.w;
+    SurfaceLook look = apply_pattern(m, in, eye_distance, f);
     float3 smooth_normal = normalize(in.normal);
     // Fade the fine bump out with distance, where it would only sparkle.
     float3 n = normalize(smooth_normal - (look.bump - smooth_normal * dot(look.bump, smooth_normal)) * saturate(1.4f - eye_distance * 0.05f));
@@ -204,8 +208,8 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     for (uint left = in.lamps; left != 0; left &= left - 1) {
         uint i = ctz(left);
         float3 to_lamp;
-        float3 light = lamp_light(lamps[i], in.world, to_lamp, f.time_frame.x, i) * f.sun_colour.w;
-        if (light.x > 2e-3f && dot(n, to_lamp) > -0.2f) colour += shade_light(s, to_lamp, light, 1);
+        float3 light = lamp_light(lamps[i], in.world, to_lamp) * f.lamp_power[i / 4][i % 4];
+        if (light.x > 0.02f && (dot(n, to_lamp) > 0 || s.subsurface_strength > 0.01f)) colour += shade_light(s, to_lamp, light, 1);
     }
 
     // Bounced light and sky, dimmed in corners and under objects.

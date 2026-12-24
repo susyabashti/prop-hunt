@@ -72,7 +72,7 @@ inline Seen look_along_ray(World w, float3 from, float3 d, BounceLight bounce, b
     if (lamps > 0) {  // One lamp picked at random stands in for all of them.
         int k = min(int(random(state) * lamps), lamps - 1);
         float3 to_lamp;
-        float3 l = lamp_light(w.lamps[k], p, to_lamp, 0, 0) * f.sun_colour.w;
+        float3 l = lamp_light(w.lamps[k], p, to_lamp) * f.sun_colour.w;
         float facing = dot(n, to_lamp);
         if (l.x > 1e-4f && facing > 0 && open_path(w, p, to_lamp, max(length(w.lamps[k].position_radius.xyz - p) - 0.22f, 0.01f)))
             light += l * (facing * lamps / 3.14159265f);

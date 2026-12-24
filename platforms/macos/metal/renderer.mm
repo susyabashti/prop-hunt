@@ -13,7 +13,7 @@ namespace {
 
 constexpr int kFramesInFlight = 3;
 constexpr int kViews = PH_CASCADES + 1;  // Each shadow cascade, then the camera.
-constexpr float kSimplerBeyond = 30.f;  // Distance, in multiples of an object's radius, where the lighter mesh takes over.
+constexpr float kSimplerBeyond = 9.f;  // Distance, in multiples of an object's radius, where the lighter mesh takes over.
 constexpr int kBloomLevels = 6;
 constexpr int kReflectionLevels = 7;
 constexpr NSUInteger kReflectionSize = 256;
@@ -258,7 +258,7 @@ private:
         for (size_t i = 0; i < instances.size(); ++i) {
             const Instance& s = scene.instances[i];
             spheres_[i] = sphere_of(scene, s);
-            instances[i] = {s.transform, s.mesh, s.material, lamps_near(scene, spheres_[i]), s.hunter ? 1u : 0u};
+            instances[i] = {s.transform, s.mesh, s.material, lamps_reaching(scene, s), s.hunter ? 1u : 0u};
         }
         still_ = scene.still_count();
         // Objects that share a shape sit together, so they can be drawn in one go.
@@ -275,14 +275,6 @@ private:
         }
     }
 
-    static uint32_t lamps_near(const Scene& scene, float4 sphere) {
-        uint32_t bits = 0;
-        for (size_t i = 0; i < scene.lights.size() && i < PH_MAX_LIGHTS; ++i) {
-            const float4& l = scene.lights[i].position_radius;
-            if (length(l.xyz() - sphere.xyz()) < l.w + sphere.w) bits |= 1u << i;
-        }
-        return bits;
-    }
     static float4 sphere_of(const Scene& scene, const Instance& i) {
         const Mesh& m = scene.meshes[i.mesh];
         return float4((i.transform * float4(m.centre, 1)).xyz(), m.radius * length(i.transform.c[0].xyz()));
@@ -511,7 +503,7 @@ private:
         for (size_t i = still_; i < scene.instances.size(); ++i) {
             out[i].transform = scene.instances[i].transform;
             spheres_[i] = sphere_of(scene, scene.instances[i]);
-            out[i].lamps = lamps_near(scene, spheres_[i]);
+            out[i].lamps = lamps_reaching(scene, scene.instances[i]);
         }
     }
 
@@ -541,7 +533,7 @@ private:
                 const Instance& s = scene.instances[i];
                 if (!camera && (s.transparent || !s.casts_shadow || spheres_[i].w < smallest)) continue;
                 if (!culler.sees(spheres_[i].xyz(), spheres_[i].w)) continue;
-                const bool light = camera ? length(spheres_[i].xyz() - eye) > spheres_[i].w * kSimplerBeyond : v > 0;
+                const bool light = camera ? length(spheres_[i].xyz() - eye) > spheres_[i].w * kSimplerBeyond : true;
                 const uint32_t mesh = light ? scene.meshes[s.mesh].simpler : s.mesh;
                 std::vector<DrawCall>& list = s.transparent ? views[v].clear : views[v].solid;
                 if (scene.separate_draws || list.empty() || list.back().mesh != mesh || list.back().first + list.back().count != next)

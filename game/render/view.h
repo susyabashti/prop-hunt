@@ -20,6 +20,9 @@ constexpr float kNearPlane = 0.05f;
 GpuFrame make_frame(const Scene& scene, const Look& look, const CameraPose& pose, float width, float height, float seconds,
                     uint32_t frame_number, const float4x4* previous);
 
+// One bit for each lamp whose light reaches the object. The renderer skips the others for that object.
+uint32_t lamps_reaching(const Scene& scene, const Instance& object);
+
 // Fills `out` with the instances a view can see. `matrix` is the view or shadow matrix.
 struct Culler {
     float4 planes[6];

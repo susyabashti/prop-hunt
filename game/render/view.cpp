@@ -13,7 +13,26 @@ float4 row(const float4x4& m, int r) {
 }
 float4 plane(float4 p) { return p / length(p.xyz()); }
 
+// Lamp flames waver a little, each at its own time.
+float flicker(float seconds, uint32_t lamp) {
+    const float t = seconds * 7 + float(lamp) * 13.7f;
+    return 1 + 0.09f * sin(t) + 0.06f * sin(t * 2.31f + 1.7f) + 0.04f * sin(t * 5.13f);
+}
+
 }  // namespace
+
+uint32_t lamps_reaching(const Scene& scene, const Instance& object) {
+    // Measure to the object's box, not to a sphere around it, which for a long wall is mostly empty air.
+    const Aabb& box = scene.meshes[object.mesh].bounds;
+    const float4x4 to_object = inverse(object.transform);
+    uint32_t bits = 0;
+    for (size_t i = 0; i < scene.lights.size() && i < PH_MAX_LIGHTS; ++i) {
+        const float4& lamp = scene.lights[i].position_radius;
+        const float3 nearest = min(max((to_object * float4(lamp.xyz(), 1)).xyz(), box.lo), box.hi);
+        if (length((object.transform * float4(nearest, 1)).xyz() - lamp.xyz()) < lamp.w) bits |= 1u << i;
+    }
+    return bits;
+}
 
 Culler Culler::for_camera(const float4x4& vp) {
     Culler c;
@@ -107,6 +126,7 @@ GpuFrame make_frame(const Scene& scene, const Look& look, const CameraPose& pose
     f.screen = {width, height, 1 / width, 1 / height};
     f.air = {look.air_density, look.air_height_falloff, look.air_forward_scatter, look.air_distance};
     f.post = {look.exposure, look.bloom, look.occlusion_radius, look.occlusion_strength};
+    for (uint32_t i = 0; i < PH_MAX_LIGHTS; ++i) (&f.lamp_power[i / 4].x)[i % 4] = look.lamp_strength * flicker(seconds, i);
     f.time_frame = {seconds, float(frame_number), float(scene.lights.size()), 0};
     return f;
 }

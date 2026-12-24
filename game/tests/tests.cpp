@@ -114,7 +114,7 @@ static void scene_is_sound() {
     CHECK(again.instances.size() == s.instances.size() && length(again.instances[40].transform.c[3].xyz() - s.instances[40].transform.c[3].xyz()) == 0, "scene differs between runs");
 }
 
-// The values Eran approved in the art book, in the game's units.
+// The approved art book's values, in the game's units.
 static void light_matches_the_art_book() {
     auto near = [](float3 a, float3 b) { return length(a - b) <= 0.02f * length(b); };
     const Look hiding = look_for(Phase::kHiding), hunt = look_for(Phase::kActiveHunt), frenzy = look_for(Phase::kFinalFrenzy);
@@ -170,6 +170,27 @@ static void only_hunters_get_the_edge_light() {
     pose.yaw = 0.7f;
     GpuFrame f = make_frame(s, s.daylight.look(), pose, 1600, 1000, 0, 0, nullptr);
     CHECK(dot(f.rim_direction.xyz(), look_direction(pose)) > 0.7f && abs(length(f.rim_direction.xyz()) - 1) < 1e-4f, "the edge light is not behind the Hunter");
+}
+
+// Skipping a lamp that does reach a surface would leave a hard edge in its light.
+static void lamps_that_reach_a_surface_are_kept() {
+    Scene s = make_greybox(GreyboxLoad::kFinalArtBudget);
+    size_t missed = 0, kept = 0;
+    for (const Instance& i : s.instances) {
+        const uint32_t bits = lamps_reaching(s, i);
+        const GpuMesh& m = s.meshes[i.mesh].gpu;
+        for (uint32_t k = 0; k < m.vertex_count; k += 1 + m.vertex_count / 60) {
+            const GpuVertex& v = s.vertices[m.base_vertex + k];
+            const float3 p = (i.transform * float4(v.px, v.py, v.pz, 1)).xyz();
+            for (size_t l = 0; l < s.lights.size(); ++l) {
+                const float4& lamp = s.lights[l].position_radius;
+                missed += length(lamp.xyz() - p) < lamp.w * 0.999f && !(bits >> l & 1);
+            }
+        }
+        for (size_t l = 0; l < s.lights.size(); ++l) kept += bits >> l & 1;
+    }
+    CHECK(missed == 0, "%zu lit points lose a lamp", missed);
+    CHECK(kept < s.instances.size() * s.lights.size() / 2, "%zu lamps kept, almost none skipped", kept);
 }
 
 static PlayerState play(float frame_seconds, float total, PlayerInput input, PlayerState start, const std::vector<Aabb>& solids) {
@@ -231,6 +252,7 @@ int main() {
     sky_reaches_the_screen_as_specified();
     daylight_changes_smoothly();
     only_hunters_get_the_edge_light();
+    lamps_that_reach_a_surface_are_kept();
     walking_is_the_same_at_any_frame_rate();
     walls_stop_players();
     view_skips_what_it_cannot_see();

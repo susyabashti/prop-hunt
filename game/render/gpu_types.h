@@ -75,6 +75,7 @@ struct GpuFrame {
     float4 sky_top;            // The sky as the player sees it.
     float4 sky_low;
     float4 sky_haze;
+    float4 lamp_power[PH_MAX_LIGHTS / 4];  // How bright each lamp is just now, four to a row.
     float4 rim_direction;      // Edge light on Hunters, always from behind them.
     float4 rim_colour;
     float4 gi_origin_spacing;  // xyz corner of the light grid, w spacing in metres
