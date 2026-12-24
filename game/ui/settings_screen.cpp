@@ -51,7 +51,7 @@ void Interface::list_button(WidgetId id, Rect r, const std::vector<std::string>&
 void Interface::key_row(float y, std::string_view label, std::initializer_list<Action> actions, std::string_view keyboard, std::string_view pad, bool line) {
     Painter& p = ui_.paint;
     const float height = 51;
-    p.text(label, 326, y + 12, body(17));
+    ui_.text_within(label, 326, y + 12, 250, body(17));
     if (line) ui_.rule(326, y + height - 2, 600);
     const float top = y + 9.5f;
     float x = 586;
@@ -313,7 +313,7 @@ void Interface::settings_screen() {
         }
     }
 
-    static const std::pair<const char*, const char*> tabs[] = {{"graphics", "Graphics"}, {"controller", "Controls"}, {"loadout", "Crosshair"}, {"sound", "Sound"}, {"accessibility", "Accessibility"}};
+    static const std::pair<const char*, const char*> tabs[] = {{"graphics", "Graphics"}, {"keyboard", "Controls"}, {"loadout", "Crosshair"}, {"sound", "Sound"}, {"accessibility", "Accessibility"}};
     int page = int(page_);
     for (int i = 0; i < int(SettingsPage::kCount); ++i) {
         const Rect r{40, 128 + 70 * float(i), 232, 60};

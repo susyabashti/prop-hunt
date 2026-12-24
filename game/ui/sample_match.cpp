@@ -23,7 +23,9 @@ int SampleMatch::random(int below) {
     return int(dice_ % uint32_t(max(below, 1)));
 }
 int SampleMatch::random_form() {
-    const std::vector<int> all = forms_of(menu_.map);
+    std::vector<int> all = forms_of(menu_.map), drawn = all;
+    std::erase_if(drawn, [](int f) { return form_picture(f) == kNoPicture; });
+    if (drawn.size() >= 6) all = drawn;  // Until every form has a picture.
     return all.empty() ? 0 : all[size_t(random(int(all.size())))];
 }
 HudPlayer* SampleMatch::find(std::string_view name) {
@@ -286,8 +288,9 @@ void SampleMatch::update(float seconds, const ControlState& c) {
     }
 }
 
-void SampleMatch::answer(const Request& r, const Profile& profile) {
+void SampleMatch::answer(const Request& r, Interface& ui) {
     using W = Request::What;
+    const Profile& profile = ui.profile;
     switch (r.what) {
         case W::kFindMatch:
         case W::kHostMatch: {
@@ -323,6 +326,8 @@ void SampleMatch::answer(const Request& r, const Profile& profile) {
                 if (p.you || p.colour % 3 == 1) p.wants_rematch = p.you ? r.value != 0 : true;
             break;
         case W::kLoadoutChanged: take_weapons(profile); break;
+        case W::kInvite: ui.notify("Inviting friends comes with online play"); break;
+        case W::kTestWhistle: ui.notify("The game has no sound yet"); break;
         default: break;
     }
 }
@@ -360,7 +365,7 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
         fill_lobby();
         menu_.props.pop_back();
         for (auto* team : {&menu_.hunters, &menu_.props})
-            for (MenuPlayer& m : *team) m.ready = !m.you && m.name != "June" && m.name != "Kit";
+            for (MenuPlayer& m : *team) m.ready = !m.you && m.name != "June" && m.name != "Kit", m.talking = m.name == "Maya";
         menu_.starts_from = 20, menu_.starts_in = 12;
         clock_ = 3, ready_steps_ = 3;
         return open(Screen::kLobby);
@@ -381,8 +386,11 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
     begin_round(prop ? Team::kProps : Team::kHunters);
     // The designs show you with your own colour on both sides.
     if (prop) {
-        for (HudPlayer& p : hud_.players) p.team = p.colour > 6 || p.you ? Team::kProps : Team::kHunters;
-        if (HudPlayer* tess = find("Tess")) tess->team = Team::kHunters;
+        for (HudPlayer& p : hud_.players) {
+            p.team = (p.colour > 5 && p.name != "Zeke") || p.you ? Team::kProps : Team::kHunters;
+            p.form = p.team == Team::kProps ? random_form() : -1;
+        }
+        count_props();
     }
     hud_.my_wins = 2, hud_.their_wins = 2;
     auto pop = [&](std::initializer_list<const char*> names) {
@@ -401,13 +409,15 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
     auto as = [&](const char* id) { me.form = form(id), me.health = me.max_health = form_table()[size_t(me.form)].health; };
     as("wine-barrel");
     h.spread_degrees = 1.2f;
-    if (is("hunter-hiding")) hud_.seconds_left = 22, hud_.stage_age = 8;
+    if (HudPlayer* talker = find(prop ? "Tess" : is("hunter-frenzy") ? "Otto" : "Maya")) talker->talking = is("prop-locked") || (!prop && !over);
+    if (is("hunter-hiding")) hud_.seconds_left = 14, hud_.stage_age = 8;
     if (is("hunter-hunt") || is("pause")) stage(Stage::kHunt, 161, 49), pop({"Lou"}), feed(F::kPoppedProp, "Maya", "Lou", "hay-bale"), h.slots[0].loaded = 24;
     if (is("hunter-whistle")) {
         stage(Stage::kHunt, 112, 98), pop({"Lou", "Tess"});
         feed(F::kPoppedProp, "Maya", "Lou", "hay-bale"), feed(F::kPoppedDecoy, "Otto", "", "amphora"), feed(F::kPoppedProp, "You", "Tess", "cheese-wheel");
         h.slots[0].loaded = 11;
-        h.hit_marks = {{HitKind::kDecoy, 24, 0.13f}};
+        h.hit_marks = {{HitKind::kProp, 24, 0.13f}};
+        ui.settings.show_sounds = ui.settings.show_sounds || hold;
         hud_.sounds = {{HudSound::What::kWhistle, 0.7f, 1, 0.5f}, {HudSound::What::kWhistle, -1.9f, 0.2f, 0.5f}};
     }
     if (is("hunter-frenzy")) {
@@ -415,7 +425,11 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
         feed(F::kPoppedDecoy, "Otto", "", "amphora"), feed(F::kPoppedProp, "You", "Tess", "cheese-wheel");
         h.held = 1, h.slots[1].loaded = 2;
     }
-    if (is("hunter-inspect")) stage(Stage::kHunt, 161, 49), h.inspecting = true;
+    if (is("hunter-inspect")) {
+        stage(Stage::kHunt, 161, 49), h.inspecting = true;
+        for (size_t i = 0; i < weapon_table().size(); ++i)
+            if (std::string_view(weapon_table()[i].id) == "ak-47") h.slots[0] = {int(i), 30, 30, "krakens-toll", 0.03f};
+    }
     if (is("scoreboard")) {
         stage(Stage::kHunt, 96, 114), pop({"Tess", "Ines", "Zeke"});
         hud_.round = 5;
@@ -431,16 +445,19 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
         feed(F::kPoppedProp, "Maya", "Lou", "hay-bale");
         me.whistle_every = 22, me.whistle_in = 15;
         me.decoys = 2;
-        if (is("prop-locked")) me.locked = true, as("amphora");
-        if (is("prop-whistle")) me.whistle_in = -0.6f, me.whistling = true, as("cheese-wheel");
+        if (is("prop-locked")) hud_.seconds_left = 139, me.locked = true, me.whistle_in = 3, me.form_changes = 1, as("amphora");
+        if (is("prop-whistle")) {
+            hud_.seconds_left = 118, pop({"Kit"}), hud_.feed.clear();
+            me.locked = true, me.whistle_in = -0.6f, me.whistling = true, me.form_changes = me.decoys = 1, as("rubber-duck");
+        }
         if (is("prop-hit")) {
-            stage(Stage::kFrenzy, 24, 6), as("cheese-wheel"), pop({"Tess", "Bo", "Kit", "Zeke"});
+            stage(Stage::kFrenzy, 24, 6), as("cheese-wheel"), pop({"Tess", "Bo", "Kit"});
             hud_.feed.clear(), feed(F::kPoppedDecoy, "Maya", "", "amphora"), feed(F::kPoppedProp, "June", "Bo", "amphora");
             me.max_health = 60, me.health = 21, me.hurt_age = 0.15f, me.hurt_amount = 24, me.hurt_from = -1.2f, me.hunters_dazzled = 2;
-            me.whistle_in = 9, me.decoys = 0, me.form_changes = 1, me.flashes = 0;
+            me.whistle_in = 9, me.decoys = 1, me.form_changes = 0, me.flashes = 0;
         }
         if (is("prop-popped")) {
-            stage(Stage::kFrenzy, 11, 19), pop({"Tess", "Bo", "Kit", "Zeke", "You"});
+            stage(Stage::kFrenzy, 11, 19), pop({"Tess", "Bo", "Kit", "You"});
             hud_.feed.clear(), feed(F::kPoppedProp, "June", "You", "cheese-wheel");
             hud_.alive = false, hud_.watching = "Ines";
             hud_.popped = {"June", form("cheese-wheel"), 182, 2, 41};

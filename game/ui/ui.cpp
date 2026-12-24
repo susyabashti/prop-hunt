@@ -401,8 +401,12 @@ float Ui::slider(WidgetId w, Rect track, float value, float low, float high, flo
     return value;
 }
 
+// The fonts have no arrows, so chips draw their own. Every arrow is three bytes long: E2 86, then 90 to 93.
+static bool has_arrows(std::string_view label) { return label.size() >= 3 && label[0] == '\xE2' && label[1] == '\x86'; }
+
 float Ui::key_chip_width(std::string_view label, float size, float text) const {
     if (label.substr(0, 4) == "pad-") return size;
+    if (has_arrows(label)) return max(size, float((label.size() + 1) / 4) * text * 1.28f - text * 0.28f + 16);
     return max(size, paint.measure(label, body(text, kInk, Font::kBodyBlack)) + 20);
 }
 void Ui::key_chip(float& x, float y, std::string_view label, bool pad, float size, float text) {
@@ -411,6 +415,16 @@ void Ui::key_chip(float& x, float y, std::string_view label, bool pad, float siz
     const Colour c = pad ? kPaper : kInk;
     if (label.substr(0, 4) == "pad-") {
         paint.icon(label, around({x + w * 0.5f, y + size * 0.5f}, size * 0.62f, size * 0.62f), c);
+    } else if (has_arrows(label)) {
+        const int count = int(label.size() + 1) / 4;
+        for (int i = 0; i < count; ++i) {
+            static const float2 ways[] = {{-1, 0}, {0, -1}, {1, 0}, {0, 1}};
+            const float2 d = ways[(uint8_t(label[size_t(i) * 4 + 2]) - 0x90) & 3], side{-d.y, d.x};
+            const float2 middle{x + w * 0.5f + (float(i) - float(count - 1) * 0.5f) * text * 1.28f, y + size * 0.5f}, tip = middle + d * (text * 0.4f);
+            const float thick = text * 0.16f;
+            paint.stroke(middle - d * (text * 0.4f), tip, thick, c);
+            for (const float s : {-1.f, 1.f}) paint.stroke(tip, tip - d * (text * 0.3f) + side * (s * text * 0.3f), thick, c);
+        }
     } else {
         const TextStyle t = body(text, c, Font::kBodyBlack).at(Align::kCentre);
         paint.text(label, x + w * 0.5f, y + (size - paint.line_height(t)) * 0.5f, t);

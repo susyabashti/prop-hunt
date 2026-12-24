@@ -71,13 +71,13 @@ UiShape& Painter::add(uint32_t kind, Rect r, bool snap) {
     return shapes_.back();
 }
 
-void Painter::shadow(Rect r, float radius, Shadow shadow) {
+void Painter::shadow(Rect r, float radius, Shadow shadow, bool cut) {
     if (shadow.colour.a <= 0) return;
     const float k = now_.scale;
     UiShape& s = add(PH_UI_SHADOW, r.moved(0, shadow.y), false);
     s.form = float4(min(radius, min(r.w, r.h) * 0.5f) * k);
     s.edge.y = shadow.blur * 0.5f * k;
-    s.extra = {0, -shadow.y * k, r.w * 0.5f * k, r.h * 0.5f * k};
+    s.extra = cut ? float4(0, -shadow.y * k, r.w * 0.5f * k, r.h * 0.5f * k) : float4(0, 0, -1e5f, -1e5f);
     s.fill = shadow.colour.packed();
 }
 
@@ -211,10 +211,18 @@ float Painter::text(std::string_view text, float x, float y, const TextStyle& st
             s.fill = c.packed();
         }
     };
-    if (style.shadow.colour.a > 0) pass(style.shadow.y, style.shadow.colour, style.outline, max(style.shadow.blur * 0.5f, 0.01f));
+    if (style.shadow.colour.a > 0) {
+        // The atlas only knows about the space close to each letter. A wider blur would melt the letters
+        // into one soft bar anyway, so that is what is drawn.
+        const float soft = style.shadow.blur * 0.5f, reach = kAtlasReach * size - style.outline;
+        if (soft <= reach * 0.75f) pass(style.shadow.y, style.shadow.colour, style.outline, max(soft, 0.01f));
+        else shadow(Rect{x, base - 0.6f * size, width, 0.62f * size}.grown(style.outline), size * 0.25f, {style.shadow.y, style.shadow.blur, style.shadow.colour.with(style.outline > 1 ? 0.9f : 0.75f)}, false);
+    }
     if (style.drop != 0) pass(style.drop, style.drop_colour, style.outline, 0);
     if (style.outline > 0) pass(0, style.outline_colour, style.outline, 0);
-    pass(0, style.colour, 0, 0);
+    // Light letters look thinner than dark ones when they are only a few pixels high.
+    const bool light = style.colour.g > 0.6f;
+    pass(0, style.colour, light && style.outline == 0 ? 0.16f * saturate((28 - size * now_.scale) / 10) / now_.scale : 0, 0);
     return width;
 }
 

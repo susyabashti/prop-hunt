@@ -2,6 +2,7 @@
 // in sim/.
 #pragma once
 #include <span>
+#include <vector>
 
 #include "sim/forms.h"
 #include "sim/weapons.h"
@@ -33,6 +34,7 @@ struct WeaponCard {
     float damage, range, rate, control, speed;  // Bars, 0 to 1.
 };
 const WeaponCard& weapon_card(int weapon);
+const std::vector<int>& weapons_for(WeaponSlot slot);  // Indexes into weapon_table(), in the order to show them.
 
 // Painted and treated looks for one weapon.
 struct Finish {

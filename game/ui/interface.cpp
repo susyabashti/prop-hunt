@@ -79,7 +79,10 @@ void Interface::handle(const InputEvent& e) {
         const KeyPair& k = settings.bindings[size_t(Action::kScores)];
         if (e.key == k.keyboard || e.key == k.second || e.key == k.pad) scores_ = press && screen_ == Screen::kMatch;
     }
-    if (e.what == InputEvent::What::kLoseFocus) scores_ = false;
+    if (e.what == InputEvent::What::kLoseFocus) {
+        scores_ = false;
+        if (screen_ == Screen::kMatch && stage_ != Stage::kMatchOver) show(Screen::kPause);
+    }
     ui_.handle(e);
 }
 

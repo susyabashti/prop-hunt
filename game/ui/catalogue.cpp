@@ -52,7 +52,7 @@ const Words kFormWords[] = {
     {"wine-barrel", "Wine barrel", "a wine barrel"},
     {"awning-pole", "Awning pole", "an awning pole"},
     {"fountain-planter", "Stone planter", "a stone planter"},
-    {"hay-bale", "Hay bales", "a stack of hay bales"},
+    {"hay-bale", "Hay bale", "a hay bale"},
     {"oak-table", "Oak table", "an oak table"},
     {"amphora", "Amphora", "an amphora"},
     {"bread-crate", "Bread crate", "a bread crate"},
@@ -129,10 +129,10 @@ struct WeaponWords {
     const char* id;
     WeaponCard card;
 };
-const WeaponWords kWeaponWords[] = {
+const WeaponWords kWeaponWords[] = {  // In the order the menus show them.
     {"mp5", {"SMG", "Quick to raise and easy to hold steady. Best up close.", 0.42f, 0.45f, 0.81f, 0.76f, 0.7f}},
-    {"m4a1-s", {"Rifle", "Quiet and precise. Hard for Props to tell where you are.", 0.71f, 0.8f, 0.62f, 0.62f, 0.6f}},
     {"ak-47", {"Rifle", "Hits hard at long range. Kicks up, settles fast.", 0.84f, 0.78f, 0.62f, 0.48f, 0.55f}},
+    {"m4a1-s", {"Rifle", "Quiet and precise. Hard for Props to tell where you are.", 0.71f, 0.8f, 0.62f, 0.62f, 0.6f}},
     {"remington-870", {"Shotgun", "Clears a corner in one shot. Loads shell by shell.", 1.0f, 0.24f, 0.16f, 0.4f, 0.58f}},
     {"desert-eagle", {"Pistol", "Seven heavy rounds. Take your time with each one.", 0.95f, 0.55f, 0.3f, 0.34f, 0.84f}},
     {"karambit", {"Knife", "Light and quiet. Run faster while you hold it.", 0.72f, 0.08f, 0.52f, 1.0f, 1.0f}},
@@ -167,6 +167,18 @@ PictureId weapon_picture(int weapon) {
     return weapon >= 0 && weapon < int(all.size()) ? all[size_t(weapon)] : kNoPicture;
 }
 PictureId finish_picture(int finish) { return finish >= 0 && finish < int(std::size(kFinishes)) ? find_picture("finish-", kFinishes[finish].id) : kNoPicture; }
+
+const std::vector<int>& weapons_for(WeaponSlot slot) {
+    static const std::vector<std::vector<int>> all = [] {
+        std::vector<std::vector<int>> out(3);
+        const auto table = weapon_table();
+        for (const WeaponWords& w : kWeaponWords)
+            for (size_t i = 0; i < table.size(); ++i)
+                if (!std::strcmp(w.id, table[i].id)) out[size_t(table[i].slot)].push_back(int(i));
+        return out;
+    }();
+    return all[size_t(slot)];
+}
 
 Rect fit(PictureId picture, Rect room) {
     float w = 1, h = 1;

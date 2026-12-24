@@ -128,8 +128,10 @@ fragment float4 ui_fragment(UiVertex in [[stage_in]], const device UiShape* shap
         }
         case PH_UI_LETTER: {
             const float2 uv = mix(s.form.xy, s.form.zw, p / half_size * 0.5f + 0.5f);
-            const float away = (0.5f - atlas.sample(smooth, uv).x) * s.extra.x - s.edge.x;
-            const float shape = s.edge.y > 0 ? 0.5f - 0.5f * error_function(float2(away / (s.edge.y * 1.41421356f))).x : inside(away);
+            const float from_edge = (0.5f - atlas.sample(smooth, uv).x) * s.extra.x, away = from_edge - s.edge.x;
+            float shape = inside(away);
+            // Soft shadows end where the atlas does, so they fade out before that.
+            if (s.edge.y > 0) shape = (0.5f - 0.5f * error_function(float2(away / (s.edge.y * 1.41421356f))).x) * (1 - smoothstep(0.3f, 0.5f, from_edge / s.extra.x));
             out = ink(s.fill, shape);
             break;
         }

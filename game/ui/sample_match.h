@@ -16,7 +16,7 @@ public:
     explicit SampleMatch(const Profile& profile);
 
     void update(float seconds, const ControlState& controls);
-    void answer(const Request& request, const Profile& profile);
+    void answer(const Request& request, Interface& interface);
     const MenuState& menu() const { return menu_; }
     const HudState& hud() const { return hud_; }
     MenuState& menu() { return menu_; }

@@ -75,7 +75,7 @@ void Interface::win_boxes(float x, float y, int wins, int needed, bool from_righ
     Painter& p = ui_.paint;
     for (int i = 0; i < needed; ++i) {
         const Rect r{from_right ? x - 38 - 47 * float(i) : x + 47 * float(i), y, 38, 38};
-        p.box(r, {.fill = i < wins ? kSun : kInk.with(0.3f), .radius = 12, .line = 3});
+        p.box(r, {.fill = i < wins ? kSun : ui_.solid ? kPaper.with(0.2f) : kInk.with(0.3f), .radius = 12, .line = 3});
         if (i < wins) p.icon("check", {r.x + 9, r.y + 9, 20, 20}, kInk);
     }
 }

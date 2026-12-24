@@ -86,7 +86,7 @@ public:
     // --- Shapes ---
     void box(Rect r, const BoxStyle& style);
     void fill(Rect r, Colour c, float radius = 0) { box(r, {.fill = c, .radius = radius}); }
-    void shadow(Rect r, float radius, Shadow s);
+    void shadow(Rect r, float radius, Shadow s, bool cut = true);  // Nothing is drawn under the shape itself, unless `cut` is off.
     void glow(Rect r, float blur, float spread, Colour c, float radius = 0);  // Light from the edges inwards.
     // A line with round ends.
     void stroke(float2 a, float2 b, float width, Colour c, float outline = 0, Colour outline_colour = theme::kInk);

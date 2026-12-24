@@ -82,7 +82,7 @@ void Interface::clock(const HudState& hud) {
     const float left = hud.seconds_left, into = std::ceil(left) - left;
     const float beat = left > 0 && left <= 10 && !ui_.calm ? 0.1f * (1 - ease_out(into / 0.3f)) : 0;
     p.push_turn({720, 52}, 0, 1 + beat);
-    p.digits(clock_text(left), 720, 33.3f, display(34));
+    p.digits(clock_text(left), 720, 33.3f, display(34).at(Align::kCentre));
     p.pop();
     p.text(stage_name(hud.stage), 720, 67.3f, body(14).at(Align::kCentre));
 
@@ -269,9 +269,7 @@ void Interface::hunter_waiting(const HudState& hud) {
 
     // A last chance to change the main weapon.
     const auto weapons = weapon_table();
-    std::vector<int> options;
-    for (size_t i = 0; i < weapons.size(); ++i)
-        if (weapons[i].slot == WeaponSlot::kPrimary) options.push_back(int(i));
+    const std::vector<int>& options = weapons_for(WeaponSlot::kPrimary);
     const float label = p.measure("Last chance to switch", body(16)), width = 24 + label + 22 + 152 * float(options.size()) - 10 + 18;
     anchor(0, 1, width);
     const Rect bar{720 - width * 0.5f, 746, width, 110};
@@ -349,7 +347,7 @@ void Interface::hunter_hud(const HudState& hud) {
     anchor(0, 1, 460);
     ui_.smoke({500, 800, 440, 68}, 22, 0.62f);
     if (held.magazine > 0) {
-        const bool low = held.loaded * 4 <= held.magazine;
+        const bool low = held.loaded * 10 <= held.magazine * 3;
         const Colour c = low ? kSun : kPaper;
         const float gap = held.magazine > 45 ? 2 : 3, tick = (408 - gap * float(held.magazine - 1)) / float(held.magazine);
         const float filled = h.reloading ? h.reload_done * float(held.magazine) : 0;
@@ -424,7 +422,7 @@ void Interface::prop_choosing(const HudState& hud) {
     release();
 
     const bool pad = ui_.device() == Device::kController;
-    anchor(0, 1, 960);
+    anchor(0, 1, 1260);  // The cards, and the team list beside them.
     for (int i = 0; i < 4; ++i) {
         const int form = hud.prop.offered[size_t(i)];
         if (form < 0 || form >= int(forms.size())) continue;
@@ -514,7 +512,7 @@ void Interface::prop_hud(const HudState& hud) {
     p.text(tier, 608, 780.6f, body(14, kPaper).at(Align::kRight));
     const float full = float(max(me.max_health, 1)), part = saturate(float(me.health) / full);
     const bool low = part < 0.4f;
-    const std::string number = std::to_string(max(me.health, 0));
+    const std::string number = std::to_string(std::max(me.health, 0));
     const float bar_w = 208 - Painter::digits_width(number, 22) - 10;
     const Rect bar{400, 812.4f, bar_w, 16};
     p.box(bar.grown(2.5f), {.radius = 10.5f, .line = 2.5f});
@@ -550,7 +548,7 @@ void Interface::prop_hud(const HudState& hud) {
             if (left > 0.004f) p.arc(ring, 57, 9, 0, 360 * left, soon ? kSun : kQuiet, 2.5f);
             const float into = std::ceil(me.whistle_in) - me.whistle_in, beat = soon && !ui_.calm ? 0.14f * (1 - ease_out(into / 0.3f)) : 0;
             p.push_turn({720, 821}, 0, 1 + beat);
-            p.digits(std::to_string(int(std::ceil(me.whistle_in))), 720, 795, display(45, soon ? kSun : kPaper));
+            p.digits(std::to_string(int(std::ceil(me.whistle_in))), 720, 795, display(45, soon ? kSun : kPaper).at(Align::kCentre));
             p.pop();
         }
     }
@@ -561,7 +559,7 @@ void Interface::prop_hud(const HudState& hud) {
         Action action;
         int left, most;
     };
-    const Charge charges[] = {{"Change", "random", Action::kChangeForm, me.form_changes, me.max_form_changes}, {"Decoy", "decoy", Action::kDecoy, me.decoys, me.max_decoys}, {"Flash", "flash", Action::kFlash, me.flashes, me.max_flashes}};
+    const Charge charges[] = {{"Change", "change", Action::kChangeForm, me.form_changes, me.max_form_changes}, {"Decoy", "decoy", Action::kDecoy, me.decoys, me.max_decoys}, {"Flash", "flash", Action::kFlash, me.flashes, me.max_flashes}};
     const bool pad = ui_.device() == Device::kController;
     for (int i = 0; i < 3; ++i) {
         const Charge& c = charges[i];
@@ -583,7 +581,8 @@ void Interface::prop_hud(const HudState& hud) {
         p.pop();
     }
 
-    // Keys that matter right now.
+    // Keys that matter right now. The rings of a whistle need the room.
+    if (me.whistling) return release();
     std::vector<Hint> keys;
     auto hint = [&](Action a, std::string_view does) { keys.push_back({label_of(settings.bindings[size_t(a)].keyboard), label_of(settings.bindings[size_t(a)].pad, ui_.brand), does}); };
     const std::string turn = std::string(label_of(settings.bindings[size_t(Action::kTurnLeft)].keyboard)) + " " + label_of(settings.bindings[size_t(Action::kTurnRight)].keyboard);
@@ -672,6 +671,14 @@ void Interface::match(const HudState& hud) {
     const float open = ui_.glide(Ui::id("scores"), scores_ ? 1 : 0, 0.12f, 0.1f);
     if (open < 0.99f) {
         p.push_opacity(1 - open);
+        if (!hunters_wait()) {
+            // A little shade along the top and bottom keeps small text readable over bright walls.
+            const Rect all = whole();
+            const float choosing = ui_.glide(Ui::id("choosing"), hud.team == Team::kProps && hud.prop.choosing ? 1 : 0, 0.3f);
+            const float low = mix(0.7f, 0.45f, choosing);
+            p.box({all.x, all.y, all.w, all.h * 0.18f}, {.fill = kInk.with(0.22f), .fill_low = kInk.with(0), .smooth = true});
+            p.box({all.x, all.y + all.h * low, all.w, all.h * (1 - low)}, {.fill = kInk.with(0), .fill_low = kInk.with(mix(0.32f, 0.55f, choosing)), .smooth = true});
+        }
         if (hud.team == Team::kProps) {
             if (hud.alive) prop_hud(hud);
             else prop_popped(hud);

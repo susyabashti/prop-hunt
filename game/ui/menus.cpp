@@ -169,10 +169,11 @@ void Interface::play() {
         const float up = ui_.glide(id ^ 3u, chosen ? 1 : 0, 0.22f, 0.16f, true), on = saturate(up);
         const float lift = ui_.calm ? 0 : -8 * up - 3 * press.hover + 5 * max(press.down, 0.f);
         const Rect r = home.moved(0, lift);
-        if (press.focus > 0) ui_.focus_ring(r.grown(3), 31, press.focus);
+        if (press.focus > 0) ui_.focus_ring(r.grown(5), 33, press.focus);
         p.shadow(r, 28, {20 + 10 * on, 40 + 10 * on, kInk.with(0.3f + 0.15f * on)});
-        // A chosen card gets a thicker edge as well as the check, so the choice does not depend on colour.
+        // A chosen card is raised and has a check, so the choice does not depend on colour.
         p.fill(r.moved(0, 6 + 2 * on).grown(6 * on), kInk, 28 + 6 * on);
+        if (on > 0) p.fill(r.grown(6 * on), kSun, 28 + 6 * on);
         p.fill(r, kInk, 28);
         const Rect inner = r.grown(-4);
         const float part = inner.w / inner.h * 1000 / 1600;
@@ -293,7 +294,7 @@ void Interface::lobby() {
         // Each second lands with a small beat.
         const float into = std::ceil(menu_.starts_in) - menu_.starts_in, beat = ui_.calm ? 0 : 0.06f * (1 - ease_out(into / 0.25f));
         p.push_turn(centre, 0, 1 + beat);
-        p.digits(text, centre.x, 276.4f, display(104));
+        p.digits(text, centre.x, 276.4f, display(104).at(Align::kCentre));
         p.pop();
     } else {
         ui_.spinner(centre, 44, 12, 70);
@@ -421,9 +422,7 @@ void Interface::loadout() {
 
     // The choices for this slot.
     p.text(titles[slot_], 372, 655.8f, scene_label(24));
-    std::vector<int> options;
-    for (size_t i = 0; i < weapons.size(); ++i)
-        if (int(weapons[i].slot) == slot_) options.push_back(int(i));
+    const std::vector<int>& options = weapons_for(WeaponSlot(slot_));
     const float width = 245;
     for (size_t i = 0; i < options.size(); ++i) {
         const int o = options[i];
@@ -538,14 +537,19 @@ void Interface::skins() {
         const Press press = ui_.press(id, r);
         if (on) ui_.focus_first(id);
         const float move = on ? press.raise : ui_.calm ? 0 : press.raise * 0.6f;
-        if (on) ui_.button_face(r, press, {.radius = 22});
-        else {
+        if (on) {
+            ui_.focus_ring(r.moved(0, move).grown(3), 25, press.focus);
+            p.fill(r.moved(0, move).grown(5), kSun, 27);
+            p.box(r.moved(0, move), {.fill = kPaper, .radius = 22, .line = 3, .bottom = 4});
+        } else {
             ui_.focus_ring(r, 22, press.focus);
             p.box(r.moved(0, move), {.fill = mix(kPaper, kPaperHover, press.hover), .radius = 22, .shadow = {10, 24, kInk.with(0.25f)}});
         }
         const Rect tray{r.x + 3, r.y + 3 + move, r.w - 6, 98};
         p.box(tray, {.fill = skin.tray, .corners = {19, 19, 0, 0}});
-        p.picture(finish_picture(c), fit(finish_picture(c), around(tray.centre(), tray.w * 0.86f, 80)));
+        const Rect fitted = fit(finish_picture(c), around(tray.centre(), tray.w * 0.86f, 80));
+        p.silhouette(finish_picture(c), fitted.moved(0, 4), kInk.with(0.16f));
+        p.picture(finish_picture(c), fitted);
         ui_.text_within(skin.name, r.x + 17, r.y + 110 + move, r.w - 60, display(18));
         p.text(weapons[size_t(w)].name, r.x + 17, r.y + 132.8f + move, body(14, kMute));
         if (profile.finish[w] == c) {
