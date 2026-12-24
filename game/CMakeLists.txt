@@ -11,6 +11,9 @@ add_library(game STATIC
   net/server.cpp
   net/steady.cpp
   net/view.cpp
+  play/hosted_match.cpp
+  play/hud.cpp
+  play/session.cpp
   render/look.cpp
   render/view.cpp
   scene/greybox.cpp
@@ -27,7 +30,8 @@ add_library(game STATIC
   sim/walker.cpp
   sim/weapons.cpp)
 target_include_directories(game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-target_link_libraries(game PUBLIC Jolt)
+find_package(Threads REQUIRED)
+target_link_libraries(game PUBLIC Jolt Threads::Threads)
 
 add_executable(game_tests tests/tests.cpp)
 target_link_libraries(game_tests PRIVATE game)
@@ -46,6 +50,10 @@ target_link_libraries(online_tests PRIVATE game)
 foreach(part near middling far secrets rest)
   add_test(NAME online-${part} COMMAND online_tests ${part})
 endforeach()
+
+add_executable(session_tests tests/session_tests.cpp)
+target_link_libraries(session_tests PRIVATE game)
+add_test(NAME session COMMAND session_tests)
 
 add_executable(bot_matches ${PROJECT_SOURCE_DIR}/tools/bot_matches.cpp)
 target_link_libraries(bot_matches PRIVATE game)

@@ -43,12 +43,20 @@ void LocalNetwork::take(Pipe& pipe, Take&& take) {
 class LocalNetwork::Client : public ClientLink {
 public:
     Client(LocalNetwork& net, std::shared_ptr<Peer> peer) : net_(net), peer_(std::move(peer)) {}
-    ~Client() override { peer_->open = false; }
-    State state() const override { return peer_->open ? State::kOpen : State::kClosed; }
+    ~Client() override {
+        const std::lock_guard lock(net_.mutex_);
+        peer_->open = false;
+    }
+    State state() const override {
+        const std::lock_guard lock(net_.mutex_);
+        return peer_->open ? State::kOpen : State::kClosed;
+    }
     void receive(std::vector<Bytes>& out) override {
+        const std::lock_guard lock(net_.mutex_);
         net_.take(peer_->down, [&](Bytes&& b) { out.push_back(std::move(b)); });
     }
     void send(const Bytes& bytes, Delivery delivery) override {
+        const std::lock_guard lock(net_.mutex_);
         net_.bytes_to_server += bytes.size();
         net_.put(peer_->up, bytes, delivery);
     }
@@ -60,6 +68,7 @@ private:
 };
 
 std::unique_ptr<ClientLink> LocalNetwork::join() {
+    const std::lock_guard lock(mutex_);
     auto peer = std::make_shared<Peer>();
     peer->id = PeerId(peers_.size() + 1);
     peers_.push_back(peer);
@@ -67,6 +76,7 @@ std::unique_ptr<ClientLink> LocalNetwork::join() {
 }
 
 void LocalNetwork::Server::receive(std::vector<Happening>& out) {
+    const std::lock_guard lock(net_.mutex_);
     for (const auto& peer : net_.peers_) {
         if (!peer->told_joined) {
             peer->told_joined = true;
@@ -82,6 +92,7 @@ void LocalNetwork::Server::receive(std::vector<Happening>& out) {
 }
 
 void LocalNetwork::Server::send(PeerId id, const Bytes& bytes, Delivery delivery) {
+    const std::lock_guard lock(net_.mutex_);
     for (const auto& peer : net_.peers_)
         if (peer->id == id && peer->open) {
             net_.bytes_to_clients += bytes.size();
@@ -90,8 +101,21 @@ void LocalNetwork::Server::send(PeerId id, const Bytes& bytes, Delivery delivery
 }
 
 void LocalNetwork::Server::drop(PeerId id) {
+    const std::lock_guard lock(net_.mutex_);
     for (const auto& peer : net_.peers_)
         if (peer->id == id) peer->open = false;
+}
+
+void JoinedLinks::receive(std::vector<Happening>& out) {
+    std::vector<Happening> some;
+    for (PeerId side = 0; side < 2; ++side) {
+        some.clear();
+        links_[side]->receive(some);
+        for (Happening& h : some) {
+            h.peer = h.peer << 1 | side;
+            out.push_back(std::move(h));
+        }
+    }
 }
 
 }  // namespace ph

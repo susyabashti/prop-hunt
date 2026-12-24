@@ -42,7 +42,11 @@ public:
     // You, as you are right now.
     const Actor& me() const { return me_; }
     uint16_t my_object() const { return newest_view().my_object; }
-    Pose my_pose() const;                        // Smooth between steps.
+    // The same, smooth between steps, looking where the mouse points by now.
+    Actor me_smooth(float yaw, float pitch) const;
+    // Goes up each time you are put somewhere new, facing `spawn_yaw`.
+    int lives() const { return lives_; }
+    float spawn_yaw() const { return spawn_yaw_; }
     int form_in_sight() const { return ph::form_in_sight(me_, around(my_tick_)); }
 
     // Everyone and everything else, as shown on screen.
@@ -120,6 +124,8 @@ private:
 
     std::vector<Step> steps_{size_t(kKept)};
     Actor me_;
+    int lives_ = 0, last_round_ = -1;
+    float spawn_yaw_ = 0;
     float3 slip_;                                // What is left of the last correction, fading away.
 
     std::vector<Thing> things_;

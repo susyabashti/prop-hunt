@@ -132,6 +132,11 @@ void Client::settle(const View& view) {
         const bool mate = std::any_of(view.mates.begin(), view.mates.end(), [&](const SeenMate& m) { return m.object == o.id; });
         bodies.push_back({o.id, o.form, from_grid(o.pose), mate});
     }
+    if (view.me.alive && (view.round.round != last_round_ || !me_.alive || me_.team != view.me.team)) {
+        ++lives_;
+        spawn_yaw_ = view.me.yaw;
+        last_round_ = view.round.round;
+    }
     if (my_tick_ <= view.tick) {
         // Fell behind the server. Carry on from its answer.
         me_ = view.me;
@@ -227,16 +232,21 @@ void Client::send_inputs() {
     link_->send(write_inputs(packet), Delivery::kNewest);
 }
 
-Pose Client::my_pose() const {
+Actor Client::me_smooth(float yaw, float pitch) const {
+    Actor me = me_;
     const Step& last = steps_[(my_tick_ - 1) % kKept];
-    Pose pose = me_.pose();
-    if (last.tick == my_tick_ - 1 && length(last.after.motion.position - pose.position) < 2) {
-        const float t = float(clamp(float(my_time_ - double(my_tick_)), 0, 1));
-        pose.position = mix(last.after.motion.position, pose.position, t);
-        pose.turn = blend(last.after.turn, pose.turn, t);
+    if (last.tick == my_tick_ - 1 && last.after.alive == me.alive && last.after.team == me.team && length(last.after.motion.position - me.motion.position) < 2) {
+        const float t = clamp(float(my_time_ - double(my_tick_)), 0, 1);
+        me.motion.position = mix(last.after.motion.position, me.motion.position, t);
+        me.turn = blend(last.after.turn, me.turn, t);
+        me.kicked = last.after.kicked + (me.kicked - last.after.kicked) * t;
+        me.aim = mix(last.after.aim, me.aim, t);
+        me.blind = mix(last.after.blind, me.blind, t);
     }
-    pose.position = pose.position + slip_;
-    return pose;
+    me.motion.position = me.motion.position + slip_;
+    me.yaw = yaw;
+    me.pitch = pitch;
+    return me;
 }
 
 const Client::Thing* Client::thing(uint16_t id) const {

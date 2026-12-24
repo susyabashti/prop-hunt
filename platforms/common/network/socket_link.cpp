@@ -2,6 +2,7 @@
 
 #include <netcode.h>
 
+#include <chrono>
 #include <cstring>
 
 #include "net/protocol.h"
@@ -148,20 +149,6 @@ void SocketClient::send(const Bytes& bytes, Delivery delivery) { steady_.send(by
 
 void SocketClient::flush() {
     if (state() == State::kOpen) steady_.flush(now(), [&](const Bytes& b) { netcode_client_send_packet(client_, b.data(), int(b.size())); });
-}
-
-// --- Both ---
-
-void JoinedLinks::receive(std::vector<Happening>& out) {
-    std::vector<Happening> some;
-    for (PeerId side = 0; side < 2; ++side) {
-        some.clear();
-        links_[side]->receive(some);
-        for (Happening& h : some) {
-            h.peer = h.peer << 1 | side;
-            out.push_back(std::move(h));
-        }
-    }
 }
 
 }  // namespace ph

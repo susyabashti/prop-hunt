@@ -1,9 +1,6 @@
 // Carries a match over a real network: encrypted UDP, through the netcode library.
 #pragma once
-#include <chrono>
-#include <map>
 #include <memory>
-#include <optional>
 
 #include "net/link.h"
 #include "net/steady.h"
@@ -53,22 +50,6 @@ private:
     explicit SocketClient(netcode_client_t* client) : client_(client) {}
     netcode_client_t* client_;
     Steady steady_;
-};
-
-// Lets people in the same app and people far away join the same server.
-class JoinedLinks : public ServerLink {
-public:
-    JoinedLinks(ServerLink& near, ServerLink& far) : links_{&near, &far} {}
-    void receive(std::vector<Happening>& out) override;
-    void send(PeerId peer, const Bytes& bytes, Delivery delivery) override { links_[peer & 1]->send(peer >> 1, bytes, delivery); }
-    void flush() override {
-        for (ServerLink* l : links_) l->flush();
-    }
-    void drop(PeerId peer) override { links_[peer & 1]->drop(peer >> 1); }
-    int ping_ms(PeerId peer) const override { return links_[peer & 1]->ping_ms(peer >> 1); }
-
-private:
-    ServerLink* links_[2];
 };
 
 }  // namespace ph
