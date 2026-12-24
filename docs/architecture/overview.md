@@ -39,7 +39,8 @@ shared.
 | `game/core` | Maths, reading JSON | First version |
 | `game/assets` | Loads finished models from `.glb` files | First version |
 | `game/anim` | Plays and blends animations | First version |
-| `game/sim` | The world, advanced in fixed steps | First version: walking, collision, and what the player's hands do |
+| `game/sim` | The world, advanced in fixed steps | First version: walking and collision |
+| `game/play` | What one player sees and holds: their weapon and hands | First version |
 | `game/scene` | Meshes, materials, lights, and the greybox test scene | First version |
 | `game/render` | Lighting settings, camera, and the material maths shared with the GPU | First version |
 | `game/net` | Client and server networking | Designed, not started |

@@ -38,8 +38,8 @@ private:
     bool start(std::string_view name, float fade, bool ready);
 
     const Model* model_;
-    uint32_t actor_;
-    Player player_;
+    uint32_t puppet_;
+    ClipPlayer player_;
     std::vector<const ClipEvent*> events_;
     bool ready_ = true, firing_ = false;
 };

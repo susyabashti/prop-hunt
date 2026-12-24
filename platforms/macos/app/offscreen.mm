@@ -9,7 +9,7 @@
 #include <mutex>
 
 #import "metal/renderer.h"
-#include "scene/actor.h"
+#include "scene/puppet.h"
 #include "scene/greybox.h"
 #include "scene/light_card.h"
 
@@ -53,7 +53,7 @@ bool TryOut::load(const std::vector<std::string>& args, Scene& scene, std::strin
         for (int i = 0; i < count; ++i) {
             const float turn = 2 * kPi * float(i) / float(count);
             const float4x4 place = count == 1 ? translation({2.4f, 0, 6.4f}) * rotation({0, 1, 0}, radians(25)) : translation({5.5f * sin(turn), 0, 1 + 5.5f * cos(turn)}) * rotation({0, 1, 0}, turn);
-            hunters.push_back(add_actor(scene, loaded, place, ActorKind::kHunter));
+            hunters.push_back(add_puppet(scene, loaded, place, PuppetKind::kHunter));
             hunter_players.emplace_back();
             if (c) hunter_players.back().play(*c, true);
             hunter_players.back().advance(still && !hands ? at : float(i) * 0.37f);  // Not all in step.
@@ -73,7 +73,7 @@ void TryOut::update(Scene& scene, const CameraPose& camera, float seconds) {
     if (still) seconds = 0;
     if (hands) hands->update(scene, camera, seconds);
     for (size_t h = 0; h < hunters.size(); ++h) {
-        Actor& a = scene.actors[hunters[h]];
+        Puppet& a = scene.puppets[hunters[h]];
         const Model& m = *scene.models[a.model].model;
         hunter_players[h].advance(seconds);
         hunter_players[h].pose(m.nodes, a.pose);
@@ -84,7 +84,7 @@ void TryOut::update(Scene& scene, const CameraPose& camera, float seconds) {
                     for (const auto& [name, amount] : expressions)
                         if (part.expressions[i] == name) a.pose.expressions[size_t(a.pose.first_expression[size_t(part.node)]) + i] = amount;
         }
-        update_actor(scene, hunters[h]);
+        update_puppet(scene, hunters[h]);
     }
 }
 

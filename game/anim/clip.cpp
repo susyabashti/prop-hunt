@@ -54,8 +54,8 @@ void Track::sample(float time, float* out) const {
     }
 }
 
-Pose Pose::rest(const std::vector<Node>& nodes) {
-    Pose p;
+Stance Stance::rest(const std::vector<Node>& nodes) {
+    Stance p;
     size_t count = 0;
     for (const Node& n : nodes) {
         p.joints.push_back(n.rest);
@@ -66,9 +66,9 @@ Pose Pose::rest(const std::vector<Node>& nodes) {
     return p;
 }
 
-void Pose::mix_in(const Clip& clip, float time, float amount, const std::vector<Node>& nodes) {
+void Stance::mix_in(const Clip& clip, float time, float amount, const std::vector<Node>& nodes) {
     if (amount <= 0) return;
-    Pose wanted = rest(nodes);
+    Stance wanted = rest(nodes);
     float v[kMaxExpressions];
     for (const Track& t : clip.tracks) {
         t.sample(time, v);
@@ -91,7 +91,7 @@ void Pose::mix_in(const Clip& clip, float time, float amount, const std::vector<
     for (size_t i = 0; i < expressions.size(); ++i) expressions[i] = mix(expressions[i], wanted.expressions[i], amount);
 }
 
-void Pose::place(const std::vector<Node>& nodes, std::vector<float4x4>& out) const {
+void Stance::place(const std::vector<Node>& nodes, std::vector<float4x4>& out) const {
     out.resize(joints.size());
     for (size_t i = 0; i < joints.size(); ++i) {
         const float4x4 m = joints[i].matrix();
@@ -99,12 +99,12 @@ void Pose::place(const std::vector<Node>& nodes, std::vector<float4x4>& out) con
     }
 }
 
-void Player::play(const Clip& clip, bool loop, float fade_seconds) {
+void ClipPlayer::play(const Clip& clip, bool loop, float fade_seconds) {
     if (playing_.size() == 4) playing_.erase(playing_.begin());  // Enough for clips started in quick succession.
     playing_.push_back({&clip, 0, playing_.empty() ? 0 : fade_seconds, 0, loop});
 }
 
-void Player::advance(float seconds, std::vector<const ClipEvent*>* events) {
+void ClipPlayer::advance(float seconds, std::vector<const ClipEvent*>* events) {
     for (size_t i = 0; i < playing_.size(); ++i) {
         Playing& p = playing_[i];
         const float from = p.time, length = p.clip->length;
@@ -130,8 +130,8 @@ void Player::advance(float seconds, std::vector<const ClipEvent*>* events) {
         }
 }
 
-void Player::pose(const std::vector<Node>& nodes, Pose& out) const {
-    out = Pose::rest(nodes);
+void ClipPlayer::pose(const std::vector<Node>& nodes, Stance& out) const {
+    out = Stance::rest(nodes);
     for (const Playing& p : playing_) out.mix_in(*p.clip, p.time, p.fade > 0 ? smoothstep(0, p.fade, p.age) : 1, nodes);
 }
 

@@ -1,4 +1,4 @@
-#include "scene/actor.h"
+#include "scene/puppet.h"
 
 #include <algorithm>
 #include <array>
@@ -73,16 +73,16 @@ uint32_t add_model(Scene& scene, std::shared_ptr<const Model> model) {
     return uint32_t(scene.models.size() - 1);
 }
 
-uint32_t add_actor(Scene& scene, uint32_t model, const float4x4& place, ActorKind kind) {
+uint32_t add_puppet(Scene& scene, uint32_t model, const float4x4& place, PuppetKind kind) {
     const SceneModel& s = scene.models[model];
     const Model& m = *s.model;
-    Actor a;
+    Puppet a;
     a.model = model;
     a.first_instance = uint32_t(scene.instances.size());
     a.first_mesh = uint32_t(scene.meshes.size());
     a.first_bone = uint32_t(scene.bones.size());
     a.place = place;
-    a.pose = Pose::rest(m.nodes);
+    a.pose = Stance::rest(m.nodes);
     // One block of bones for each skeleton, in order.
     std::vector<uint32_t> first_bone;
     for (const ModelSkin& skin : m.skins) {
@@ -115,19 +115,19 @@ uint32_t add_actor(Scene& scene, uint32_t model, const float4x4& place, ActorKin
         i.moves = true;
         i.transparent = known && m.materials[size_t(part.material)].glass;
         i.cutout = known && m.materials[size_t(part.material)].cutout;
-        i.casts_shadow = kind != ActorKind::kInHand;
-        i.hunter = kind == ActorKind::kHunter;
-        i.in_hand = kind == ActorKind::kInHand;
+        i.casts_shadow = kind != PuppetKind::kInHand;
+        i.hunter = kind == PuppetKind::kHunter;
+        i.in_hand = kind == PuppetKind::kInHand;
         scene.meshes.push_back(mesh);
         scene.instances.push_back(i);
     }
-    scene.actors.push_back(std::move(a));
-    update_actor(scene, uint32_t(scene.actors.size() - 1));
-    return uint32_t(scene.actors.size() - 1);
+    scene.puppets.push_back(std::move(a));
+    update_puppet(scene, uint32_t(scene.puppets.size() - 1));
+    return uint32_t(scene.puppets.size() - 1);
 }
 
-void update_actor(Scene& scene, uint32_t actor) {
-    const Actor& a = scene.actors[actor];
+void update_puppet(Scene& scene, uint32_t puppet) {
+    const Puppet& a = scene.puppets[puppet];
     const Model& m = *scene.models[a.model].model;
     static thread_local std::vector<float4x4> places;
     a.pose.place(m.nodes, places);

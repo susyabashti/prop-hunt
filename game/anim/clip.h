@@ -53,12 +53,12 @@ struct Clip {
 };
 
 // Where every node of a model is at one moment, and how strongly each expression shows.
-struct Pose {
+struct Stance {
     std::vector<Joint> joints;        // One for each node.
     std::vector<int> first_expression;  // Where each node's expressions start in the list below.
     std::vector<float> expressions;
 
-    static Pose rest(const std::vector<Node>& nodes);
+    static Stance rest(const std::vector<Node>& nodes);
 
     // Moves this pose towards the clip's at `time`. 1 replaces it, 0 leaves it alone.
     // Nodes without a track go towards `rest`, so a clip never inherits a leftover from the one before.
@@ -69,13 +69,13 @@ struct Pose {
 };
 
 // Plays clips on one model. A new clip fades in over the old one.
-class Player {
+class ClipPlayer {
 public:
     // Starts `clip` from the beginning. The clip must outlive the player.
     void play(const Clip& clip, bool loop, float fade_seconds = 0.12f);
     // Moves time on. Names of events passed on the way are added to `events`.
     void advance(float seconds, std::vector<const ClipEvent*>* events = nullptr);
-    void pose(const std::vector<Node>& nodes, Pose& out) const;
+    void pose(const std::vector<Node>& nodes, Stance& out) const;
 
     const Clip* clip() const { return playing_.empty() ? nullptr : playing_.back().clip; }
     float time() const { return playing_.empty() ? 0 : playing_.back().time; }

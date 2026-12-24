@@ -1,11 +1,11 @@
-#include "sim/hands.h"
+#include "play/hands.h"
 
-#include "scene/actor.h"
+#include "scene/puppet.h"
 
 namespace ph {
 
 Hands::Hands(Scene& scene, uint32_t model)
-    : model_(scene.models[model].model.get()), actor_(add_actor(scene, model, float4x4(), ActorKind::kInHand)) {}
+    : model_(scene.models[model].model.get()), puppet_(add_puppet(scene, model, float4x4(), PuppetKind::kInHand)) {}
 
 bool Hands::start(std::string_view name, float fade, bool ready) {
     const Clip* clip = model_->find_clip(name);
@@ -25,7 +25,7 @@ bool Hands::reload() { return ready_ && start("reload", 0.12f, false); }
 bool Hands::inspect() { return ready_ && start("inspect", 0.2f, true); }
 
 bool Hands::show(std::string_view clip, float seconds) {
-    player_ = Player();
+    player_ = ClipPlayer();
     if (!start(clip, 0, true)) return false;
     player_.advance(seconds);
     return true;
@@ -36,10 +36,10 @@ const std::vector<const ClipEvent*>& Hands::update(Scene& scene, const CameraPos
     player_.advance(seconds, &events_);
     for (const ClipEvent* e : events_) ready_ = ready_ || e->name == "ready";
     ready_ = ready_ || player_.finished();
-    Actor& a = scene.actors[actor_];
+    Puppet& a = scene.puppets[puppet_];
     player_.pose(model_->nodes, a.pose);
     a.place = inverse(look_along(camera.position, look_direction(camera), {0, 1, 0}));
-    update_actor(scene, actor_);
+    update_puppet(scene, puppet_);
     return events_;
 }
 

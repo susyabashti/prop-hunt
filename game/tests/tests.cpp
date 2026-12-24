@@ -12,7 +12,6 @@
 
 using namespace ph;
 
-int failures = 0;
 void check_models();  // In models.cpp.
 
 static Surface plain(float roughness, float metallic) {
@@ -285,7 +284,5 @@ int main() {
     view_skips_what_it_cannot_see();
     kept_shadows_cover_the_view();
     check_models();
-    if (failures) printf("%d checks failed\n", failures);
-    else printf("All checks passed\n");
-    return failures ? 1 : 0;
+    return report();
 }

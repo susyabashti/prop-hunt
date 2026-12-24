@@ -6,7 +6,7 @@
 #include <vector>
 
 #include "render/view.h"
-#include "sim/hands.h"
+#include "play/hands.h"
 
 namespace ph {
 
@@ -27,8 +27,8 @@ bool phase_option(const std::vector<std::string>& arguments, const std::string& 
 //   --expression NAME=AMOUNT,NAME=AMOUNT
 struct TryOut {
     std::unique_ptr<Hands> hands;
-    std::vector<uint32_t> hunters;  // Places in Scene::actors.
-    std::vector<Player> hunter_players;
+    std::vector<uint32_t> hunters;  // Places in Scene::puppets.
+    std::vector<ClipPlayer> hunter_players;
     std::vector<std::pair<std::string, float>> expressions;
     bool still = false;  // Shows one moment, and does not play.
 

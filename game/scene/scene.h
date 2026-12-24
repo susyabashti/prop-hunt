@@ -47,11 +47,11 @@ struct SceneModel {
 };
 
 // A placed model that can move and be animated. Has one instance and one mesh for each part of its model.
-struct Actor {
+struct Puppet {
     uint32_t model = 0;
     uint32_t first_instance = 0, first_mesh = 0, first_bone = 0;
     float4x4 place;  // Where it stands in the world.
-    Pose pose;
+    Stance pose;
 };
 
 struct Scene {
@@ -64,10 +64,10 @@ struct Scene {
     std::vector<Aabb> solids;         // What players bump into.
     std::vector<ImageFile> images;
     std::vector<SceneModel> models;
-    std::vector<Actor> actors;
+    std::vector<Puppet> puppets;
     std::vector<GpuInfluence> influences;
     std::vector<GpuMorph> morphs;
-    std::vector<GpuBend> bends;       // One for each part of an actor whose shape changes.
+    std::vector<GpuBend> bends;       // One for each part of a puppet whose shape changes.
     std::vector<float4x4> bones;
     uint32_t bent_vertices = 0;       // How many vertices all of those make together.
     Daylight daylight;

@@ -9,8 +9,8 @@
 #include "check.h"
 #include "core/json.h"
 #include "render/pack.h"
-#include "scene/actor.h"
-#include "sim/hands.h"
+#include "scene/puppet.h"
+#include "play/hands.h"
 
 using namespace ph;
 
@@ -182,24 +182,24 @@ void clips_move_bones_and_faces() {
     CHECK(clip && clip->length == 1 && clip->events.size() == 2 && clip->events[0].name == "start", "the clip or its events differ");
     if (!clip) return;
     auto at = [&](float time) {
-        Pose p = Pose::rest(m->nodes);
+        Stance p = Stance::rest(m->nodes);
         p.mix_in(*clip, time, 1, m->nodes);
         return p;
     };
-    const Pose half = at(0.5f), end = at(5);
+    const Stance half = at(0.5f), end = at(5);
     // Halfway through a quarter turn is an eighth of a turn, the short way round.
     const float3 turned = (half.joints[size_t(high)].matrix() * float4(0, 1, 0, 0)).xyz();
     CHECK(near(turned, {-sin(kPi / 4), cos(kPi / 4), 0}), "%.3f %.3f %.3f", turned.x, turned.y, turned.z);
     CHECK(near(half.joints[size_t(low)].move, {1, 0, 0}) && near(at(0.25f).joints[size_t(low)].move, {0.3125f, 0, 0}), "the curve gave %.4f", at(0.25f).joints[size_t(low)].move.x);
     CHECK(half.expressions[size_t(half.first_expression[size_t(face)])] == 0 && end.expressions[0] == 1, "the expression did not step");
     // Half of one pose and half of another.
-    Pose mixed = Pose::rest(m->nodes);
+    Stance mixed = Stance::rest(m->nodes);
     mixed.mix_in(*clip, 5, 0.5f, m->nodes);
     CHECK(near(mixed.joints[size_t(low)].move, {1, 0, 0}) && abs(mixed.expressions[0] - 0.5f) < 1e-6f, "blending gave %.3f", mixed.joints[size_t(low)].move.x);
 
     // Each event comes once a lap, at any frame rate.
     for (float step : {1 / 240.f, 1 / 60.f, 0.37f}) {
-        Player p;
+        ClipPlayer p;
         p.play(*clip, true);
         std::vector<const ClipEvent*> events;
         const int steps = int(std::lround(3.7f / step));
@@ -209,19 +209,19 @@ void clips_move_bones_and_faces() {
     }
 }
 
-void actors_stay_inside_their_bounds() {
+void puppets_stay_inside_their_bounds() {
     Scene scene;
     const uint32_t model = add_model(scene, cloth());
-    const uint32_t a = add_actor(scene, model, translation({5, 0, 0}), ActorKind::kHunter), b = add_actor(scene, model, translation({9, 0, 0}), ActorKind::kObject);
-    CHECK(scene.bends.size() == 2 && scene.bent_vertices == 16 && scene.bends[1].first_out == 8 && scene.meshes[1].gpu.base_vertex == 8, "two actors share a shape");
-    CHECK(scene.instances[0].hunter && !scene.instances[1].hunter && scene.instances[0].moves, "the edge light is on the wrong actor");
+    const uint32_t a = add_puppet(scene, model, translation({5, 0, 0}), PuppetKind::kHunter), b = add_puppet(scene, model, translation({9, 0, 0}), PuppetKind::kObject);
+    CHECK(scene.bends.size() == 2 && scene.bent_vertices == 16 && scene.bends[1].first_out == 8 && scene.meshes[1].gpu.base_vertex == 8, "two puppets share a shape");
+    CHECK(scene.instances[0].hunter && !scene.instances[1].hunter && scene.instances[0].moves, "the edge light is on the wrong puppet");
     const Model& m = *scene.models[model].model;
     size_t outside = 0;
     for (int step = 0; step <= 10; ++step) {
         const float time = float(step) / 10;
-        scene.actors[a].pose = Pose::rest(m.nodes);
-        scene.actors[a].pose.mix_in(m.clips[0], time, 1, m.nodes);
-        update_actor(scene, a);
+        scene.puppets[a].pose = Stance::rest(m.nodes);
+        scene.puppets[a].pose.mix_in(m.clips[0], time, 1, m.nodes);
+        update_puppet(scene, a);
         const Aabb& box = scene.meshes[0].bounds;
         for (uint32_t i = 0; i < 8; ++i) {
             const float3 p = bent(scene, scene.bends[0], i), slack(1e-3f);
@@ -233,7 +233,7 @@ void actors_stay_inside_their_bounds() {
     // At the end the lower bone is 2 m along, the upper one lies on its side, and the smile pushes the tip out.
     const float3 tip = bent(scene, scene.bends[0], 4), resting = bent(scene, scene.bends[1], 4);
     CHECK(near(tip, {1, 0.5f, 0.25f}, 2e-3f), "the tip is at %.3f %.3f %.3f", tip.x, tip.y, tip.z);
-    CHECK(near(resting, {-0.5f, 2, 0}), "animating one actor moved the other");
+    CHECK(near(resting, {-0.5f, 2, 0}), "animating one puppet moved the other");
     (void)b;
 }
 
@@ -248,9 +248,9 @@ void only_the_strongest_expressions_show() {
     m->indices = {0, 1, 2};
     m->morphs.resize(36);
     Scene scene;
-    const uint32_t a = add_actor(scene, add_model(scene, m), float4x4(), ActorKind::kObject);
-    for (int i = 0; i < 12; ++i) scene.actors[a].pose.expressions[size_t(i)] = float(i) / 12;
-    update_actor(scene, a);
+    const uint32_t a = add_puppet(scene, add_model(scene, m), float4x4(), PuppetKind::kObject);
+    for (int i = 0; i < 12; ++i) scene.puppets[a].pose.expressions[size_t(i)] = float(i) / 12;
+    update_puppet(scene, a);
     const GpuBend& b = scene.bends[0];
     uint32_t weakest = 99;
     for (uint32_t i = 0; i < b.expressions; ++i) weakest = std::min(weakest, b.which[i]);
@@ -273,7 +273,7 @@ void hands_finish_a_reload_before_firing() {
     }
     CHECK(ready == 1 && abs(opened - 0.8f) < 0.011f, "fired %.2f s into a reload that is ready at 0.80", opened);
     // A point one metre ahead in the hands' own space is one metre ahead of the camera.
-    const float3 ahead = (scene.actors[0].place * float4(0, 0, -1, 1)).xyz();
+    const float3 ahead = (scene.puppets[0].place * float4(0, 0, -1, 1)).xyz();
     CHECK(near(ahead, camera.position + look_direction(camera)), "the hands do not follow the camera");
 }
 
@@ -296,7 +296,7 @@ void finished_props_keep_the_rules() {
             if (!m) continue;
             ++checked;
             Scene scene;
-            add_actor(scene, add_model(scene, m), float4x4(), ActorKind::kObject);
+            add_puppet(scene, add_model(scene, m), float4x4(), PuppetKind::kObject);
             Aabb box = {float3(1e9f), float3(-1e9f)};
             size_t triangles = 0;
             for (const Instance& i : scene.instances) {
@@ -326,7 +326,7 @@ void check_models() {
     a_model_loads_as_it_was_made();
     broken_files_give_a_reason();
     clips_move_bones_and_faces();
-    actors_stay_inside_their_bounds();
+    puppets_stay_inside_their_bounds();
     only_the_strongest_expressions_show();
     hands_finish_a_reload_before_firing();
     finished_props_keep_the_rules();

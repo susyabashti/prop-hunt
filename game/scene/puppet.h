@@ -11,16 +11,16 @@ namespace ph {
 // Everything has to be in the scene before the renderer is made from it.
 uint32_t add_model(Scene& scene, std::shared_ptr<const Model> model);
 
-enum class ActorKind {
+enum class PuppetKind {
     kObject,
     kHunter,  // Gets the edge light.
     kInHand,  // The player's own weapon and hands, drawn over the world. They are placed by the camera.
 };
 
-// Places a model that can move. Returns its place in Scene::actors.
-uint32_t add_actor(Scene& scene, uint32_t model, const float4x4& place, ActorKind kind);
+// Places a model that can move. Returns its place in Scene::puppets.
+uint32_t add_puppet(Scene& scene, uint32_t model, const float4x4& place, PuppetKind kind);
 
-// Moves every part of the actor to match its place and pose. Call after changing either.
-void update_actor(Scene& scene, uint32_t actor);
+// Moves every part of the puppet to match its place and pose. Call after changing either.
+void update_puppet(Scene& scene, uint32_t puppet);
 
 }  // namespace ph
