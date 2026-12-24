@@ -253,18 +253,22 @@ constexpr float kStickTurn = 3.2f;
     key(NSEventTypeKeyDown, kKeySpace, @" ");
     play(0.2f);
     const float height = _player->state().position.y;
+    // Command-3 in the View menu starts the change to the Final Frenzy light.
+    NSEvent* menu = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:NSEventModifierFlagCommand timestamp:NSProcessInfo.processInfo.systemUptime
+                                 windowNumber:_window.windowNumber context:nil characters:@"3" charactersIgnoringModifiers:@"3" isARepeat:NO keyCode:20];
+    const bool light_ok = [NSApp.mainMenu performKeyEquivalent:menu] && _scene->daylight.target() == Phase::kFinalFrenzy;
     [_window setContentSize:NSMakeSize(1100, 700)];
     const CGSize size = _view.metalLayer.drawableSize;
     const CGFloat scale = _window.backingScaleFactor;
     key(NSEventTypeKeyDown, kKeyEscape, @"\x1b");
     const bool walk_ok = walked > 1.5f && walked < 5, turn_ok = abs(turned + 100 * kMouseTurn) < 1e-3f, jump_ok = height > 0.2f;
     const bool size_ok = size.width == 1100 * scale && size.height == 700 * scale, esc_ok = !_view.captured;
-    printf("walk %s (%.2f m), look %s (%.3f rad), jump %s (%.2f m), resize %s (%.0fx%.0f), escape %s\n", walk_ok ? "ok" : "FAILED", walked, turn_ok ? "ok" : "FAILED", turned,
-           jump_ok ? "ok" : "FAILED", height, size_ok ? "ok" : "FAILED", size.width, size.height, esc_ok ? "ok" : "FAILED");
+    printf("walk %s (%.2f m), look %s (%.3f rad), jump %s (%.2f m), resize %s (%.0fx%.0f), light menu %s, escape %s\n", walk_ok ? "ok" : "FAILED", walked, turn_ok ? "ok" : "FAILED", turned,
+           jump_ok ? "ok" : "FAILED", height, size_ok ? "ok" : "FAILED", size.width, size.height, light_ok ? "ok" : "FAILED", esc_ok ? "ok" : "FAILED");
     fflush(stdout);
     [self stopDrawing];
     _renderer->wait_until_idle();
-    exit(walk_ok && turn_ok && jump_ok && size_ok && esc_ok ? 0 : 1);
+    exit(walk_ok && turn_ok && jump_ok && size_ok && light_ok && esc_ok ? 0 : 1);
 }
 
 // Safe to call more than once. Invalidating the same display link twice crashes inside QuartzCore.
