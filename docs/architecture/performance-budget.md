@@ -69,3 +69,20 @@ will be, with 12 Hunters, 32 lamps, finer shapes and every object drawn separate
 
 A change that breaks a budget is fixed or the budget is changed here with a reason. It is not left
 over budget quietly.
+
+## Where we stand
+
+From the [first measurement](measurements/2026-12-24-m3-max.md), with nothing else using the GPU:
+
+- **The greybox plaza meets the target** at full resolution. Its slowest frames take 7.0 ms.
+- **The dense scene does not yet.** A typical frame takes 8.5 ms, about 117 frames per second, and the
+  slowest 1 in 100 take 11.7 ms. The main pass costs twice its budget and sun shadows are also over.
+- The CPU has plenty of room: under 0.4 ms to prepare a frame, against a budget of 1.2 ms.
+
+The main pass was tested piece by piece. Lamps cost the most, about 1.9 ms with 32 of them, followed by
+soft shadow edges at about 1.0 ms. Planned work, in order:
+
+1. Keep shadows of things that never move, and redraw only what does.
+2. Run the material maths at half precision where that cannot be seen, which Apple GPUs do faster.
+3. Lower the drawing resolution slightly and upscale with MetalFX when a frame runs long, so heavy
+   moments cost a little sharpness instead of smoothness.
