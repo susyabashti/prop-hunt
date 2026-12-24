@@ -1,0 +1,12 @@
+# The shared game. Plain C++20 with no platform dependencies.
+add_library(game STATIC
+  core/math.cpp
+  render/view.cpp
+  scene/greybox.cpp
+  scene/mesh_builder.cpp
+  sim/player.cpp)
+target_include_directories(game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
+add_executable(game_tests tests/tests.cpp)
+target_link_libraries(game_tests PRIVATE game)
+add_test(NAME game COMMAND game_tests)

@@ -1,0 +1,285 @@
+// Shadows, depth, and the main pass that lights every surface.
+#include "common.h"
+
+struct SurfaceVertex {
+    float4 position [[position]];
+    float3 world;
+    float3 normal;
+    float3 tangent;
+    float3 object;
+    float3 object_normal;
+    uint material [[flat]];
+    uint lamps [[flat]];
+};
+
+inline float3 position_of(const device GpuVertex& v) { return float3(v.px, v.py, v.pz); }
+
+vertex float4 shadow_vertex(uint vid [[vertex_id]], uint iid [[instance_id]], const device GpuVertex* vertices [[buffer(0)]],
+                            const device GpuInstance* instances [[buffer(1)]], const device uint* visible [[buffer(2)]],
+                            constant float4x4& matrix [[buffer(3)]]) {
+    return matrix * (instances[visible[iid]].transform * float4(position_of(vertices[vid]), 1));
+}
+
+struct DepthVertex {
+    float4 position [[position]];
+    float3 normal;
+};
+vertex DepthVertex depth_vertex(uint vid [[vertex_id]], uint iid [[instance_id]], const device GpuVertex* vertices [[buffer(0)]],
+                                const device GpuInstance* instances [[buffer(1)]], const device uint* visible [[buffer(2)]],
+                                constant GpuFrame& f [[buffer(3)]]) {
+    const device GpuInstance& i = instances[visible[iid]];
+    const device GpuVertex& v = vertices[vid];
+    DepthVertex out;
+    out.position = f.view_projection * (i.transform * float4(position_of(v), 1));
+    out.normal = (f.view * float4((i.transform * float4(v.nx, v.ny, v.nz, 0)).xyz, 0)).xyz;
+    return out;
+}
+fragment float2 depth_fragment(DepthVertex in [[stage_in]]) { return octahedral_encode(normalize(in.normal)); }
+
+vertex SurfaceVertex surface_vertex(uint vid [[vertex_id]], uint iid [[instance_id]], const device GpuVertex* vertices [[buffer(0)]],
+                                    const device GpuInstance* instances [[buffer(1)]], const device uint* visible [[buffer(2)]],
+                                    constant GpuFrame& f [[buffer(3)]]) {
+    const device GpuInstance& i = instances[visible[iid]];
+    const device GpuVertex& v = vertices[vid];
+    SurfaceVertex out;
+    float4 world = i.transform * float4(position_of(v), 1);
+    out.position = f.view_projection * world;
+    out.world = world.xyz;
+    out.normal = (i.transform * float4(v.nx, v.ny, v.nz, 0)).xyz;
+    out.tangent = (i.transform * float4(v.tx, v.ty, v.tz, 0)).xyz;
+    out.object = position_of(v) + float3(visible[iid] % 61) * 1.37f;
+    out.object_normal = float3(v.nx, v.ny, v.nz);
+    out.material = i.material;
+    out.lamps = i.lamps;
+    return out;
+}
+
+// Smooth noise and its slope (Quilez). Stands in for textures until real ones arrive.
+inline float hash(float3 p) {
+    p = 50 * fract(p * 0.3183099f + float3(0.71f, 0.113f, 0.419f));
+    return -1 + 2 * fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+inline float4 noise_and_slope(float3 x) {
+    float3 p = floor(x), w = fract(x);
+    float3 u = w * w * w * (w * (w * 6 - 15) + 10), du = 30 * w * w * (w * (w - 2) + 1);
+    float a = hash(p), b = hash(p + float3(1, 0, 0)), c = hash(p + float3(0, 1, 0)), d = hash(p + float3(1, 1, 0));
+    float e = hash(p + float3(0, 0, 1)), f = hash(p + float3(1, 0, 1)), g = hash(p + float3(0, 1, 1)), h = hash(p + float3(1, 1, 1));
+    float k0 = a, k1 = b - a, k2 = c - a, k3 = e - a, k4 = a - b - c + d, k5 = a - c - e + g, k6 = a - b - e + f;
+    float k7 = -a + b + c - d + e - f - g + h;
+    return float4(k0 + k1 * u.x + k2 * u.y + k3 * u.z + k4 * u.x * u.y + k5 * u.y * u.z + k6 * u.z * u.x + k7 * u.x * u.y * u.z,
+                  du * float3(k1 + k4 * u.y + k6 * u.z + k7 * u.y * u.z, k2 + k5 * u.z + k4 * u.x + k7 * u.z * u.x,
+                              k3 + k6 * u.x + k5 * u.y + k7 * u.x * u.y));
+}
+
+struct SurfaceLook {
+    float3 base;
+    float roughness;
+    float3 bump;  // World-space tilt added to the normal.
+};
+
+inline SurfaceLook apply_pattern(const device GpuMaterial& m, SurfaceVertex in, constant GpuFrame& f) {
+    SurfaceLook s = {m.base_metallic.xyz, m.rough_coat.x, float3(0)};
+    int kind = int(m.pattern.x);
+    float scale = m.pattern.y, strength = m.pattern.z;
+    float3 o = in.object;
+    if (kind == PH_PATTERN_STRIPES) {
+        float t = in.object.x * scale, w = fwidth(t);
+        float edge = abs(fract(t) - 0.5f) - 0.25f;
+        s.base = mix(s.base, m.second_wet.xyz, smoothstep(-w, w, edge));
+    } else if (kind == PH_PATTERN_GRID) {
+        float3 t = abs(fract(o * 4) - 0.5f);
+        float3 w = fwidth(o * 4);
+        float3 l = smoothstep(0.5f - w * 1.5f, 0.5f - w * 0.5f, t) * (1 - abs(in.object_normal));
+        s.base *= 1 - 0.35f * max(l.x, max(l.y, l.z));
+    } else if (kind == PH_PATTERN_WOOD) {
+        bool flat_top = abs(in.object_normal.y) > 0.7f;
+        float3 q = o * (flat_top ? float3(0.35f, 1, 4) : float3(4, 0.35f, 4)) * scale;
+        float4 grain = noise_and_slope(q);
+        float fine = noise_and_slope(q * float3(3.1f, 3.1f, 3.1f)).x;
+        float line = saturate(0.5f + 0.5f * grain.x + 0.25f * fine);
+        s.base = mix(m.second_wet.xyz, s.base, 0.35f + 0.65f * line);
+        s.roughness = saturate(s.roughness + 0.12f * (0.5f - line));
+        s.bump = grain.yzw * (flat_top ? float3(0.1f, 0, 1) : float3(1, 0.1f, 1)) * 0.035f * strength;
+    } else if (kind == PH_PATTERN_STONE) {
+        float4 broad = noise_and_slope(o * scale), fine = noise_and_slope(o * scale * 3.7f);
+        s.base *= 1 + strength * (0.10f * broad.x + 0.07f * fine.x);
+        s.roughness = saturate(s.roughness + strength * 0.08f * broad.x);
+        s.bump = (broad.yzw * 0.045f + fine.yzw * 0.045f) * strength;
+        float wet = m.second_wet.w;
+        if (wet > 0) {  // Water pools in the low parts: darker, and almost a mirror.
+            float pool = wet * smoothstep(-0.35f, 0.25f, 0.2f - broad.x);
+            s.base *= mix(1.f, 0.42f, pool);
+            s.roughness = mix(s.roughness, 0.07f, pool);
+            s.bump *= 1 - 0.93f * pool;
+        }
+    } else if (kind == PH_PATTERN_WATER) {
+        float t = f.time_frame.x;
+        float4 a = noise_and_slope(float3(in.world.x * 5 + t * 0.6f, t * 0.9f, in.world.z * 5));
+        float4 b = noise_and_slope(float3(in.world.x * 11, t * 1.6f, in.world.z * 11 - t * 0.8f));
+        s.bump = float3(a.y + b.y * 0.6f, 0, a.w + b.w * 0.6f) * 0.035f;
+    }
+    return s;
+}
+
+struct SurfaceTextures {
+    depth2d_array<float> shadow [[texture(0)]];
+    texture2d<float> occlusion [[texture(1)]];
+    texture3d<float> air [[texture(2)]];
+    texture3d<float> bounce_red [[texture(3)]];
+    texture3d<float> bounce_green [[texture(4)]];
+    texture3d<float> bounce_blue [[texture(5)]];
+    texturecube<float> reflection [[texture(6)]];
+};
+
+// The occlusion image is half size. Take the neighbours that lie on the same surface.
+inline float occlusion_at(float2 uv, float depth, texture2d<float> image) {
+    constexpr sampler s(filter::nearest, address::clamp_to_edge);
+    float2 size = float2(image.get_width(), image.get_height());
+    float2 at = uv * size - 0.5f, part = fract(at);
+    float2 centre = (floor(at) + 1) / size;
+    float4 value = image.gather(s, centre, int2(0), component::x), z = image.gather(s, centre, int2(0), component::y);
+    float4 bilinear = float4((1 - part.x) * part.y, part.x * part.y, part.x * (1 - part.y), (1 - part.x) * (1 - part.y));
+    float4 weight = bilinear / (0.0005f + abs(z - depth) / depth) + 1e-5f;
+    return dot(value, weight) / dot(weight, float4(1));
+}
+
+inline float3 reflection_from(float3 p, float3 r, float roughness, float3 local_light, SurfaceTextures t, constant GpuFrame& f) {
+    constexpr sampler s(filter::linear, mip_filter::linear);
+    float3 lo = f.reflection_min.xyz, hi = f.reflection_max.xyz;
+    float3 d = r;
+    if (all(p > lo - 0.3f) && all(p < hi + 0.3f)) {  // Bend the ray so reflections line up with the walls.
+        float3 far_side = select(lo, hi, r > 0);
+        float3 k = (far_side - p) / select(r, float3(1e-5f), abs(r) < 1e-5f);
+        d = p + r * max(min(k.x, min(k.y, k.z)), 0.f) - f.reflection_centre.xyz;
+    }
+    float3 c = t.reflection.sample(s, d, level(roughness * 6)).xyz;
+    // The image was taken in the open plaza. Dim it to match the light found here.
+    float here = luminance(local_light), there = f.reflection_centre.w;
+    return c * clamp(here / max(there, 1e-4f), 0.02f, 1.3f);
+}
+
+inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, SurfaceTextures t, const device GpuLight* lamps, constant GpuFrame& f) {
+    SurfaceLook look = apply_pattern(m, in, f);
+    float3 to_eye = f.camera_near.xyz - in.world;
+    float eye_distance = length(to_eye), view_depth = in.position.w;
+    float3 smooth_normal = normalize(in.normal);
+    // Fade the fine bump out with distance, where it would only sparkle.
+    float3 n = normalize(smooth_normal - (look.bump - smooth_normal * dot(look.bump, smooth_normal)) * saturate(1.4f - eye_distance * 0.05f));
+
+    Surface s;
+    s.position = in.world;
+    s.normal = n;
+    s.tangent = normalize(in.tangent - n * dot(in.tangent, n));
+    s.view = to_eye / eye_distance;
+    float metallic = m.base_metallic.w;
+    s.diffuse = look.base * (1 - metallic);
+    s.f0 = mix(float3(0.04f), look.base, metallic);
+    // Tight bevels seen from far away hold many angles in one pixel. Widen the highlight to match,
+    // so edges glow steadily and never flicker.
+    float3 dx = dfdx(smooth_normal), dy = dfdy(smooth_normal);
+    float spread = min(0.5f * (dot(dx, dx) + dot(dy, dy)), 0.18f);
+    float a2 = sq(sq(look.roughness));
+    s.roughness = sqrt(sqrt(saturate(a2 + spread)));
+    s.anisotropy = m.rough_coat.w;
+    s.coat = m.rough_coat.y;
+    s.coat_roughness = sqrt(sqrt(saturate(sq(sq(m.rough_coat.z)) + spread)));
+    s.sheen = m.sheen.xyz;
+    s.sheen_roughness = m.sheen.w;
+    s.subsurface = m.subsurface.xyz;
+    s.subsurface_strength = m.subsurface.w;
+
+    float2 uv = in.position.xy * f.screen.zw;
+    float3 colour = m.emissive_alpha.xyz;
+
+    // Sun.
+    float facing = dot(smooth_normal, f.sun_direction.xyz);
+    if (facing > -0.6f * s.subsurface_strength) {
+        float visible = sun_visible(in.world, smooth_normal, view_depth, in.position.xy, t.shadow, f);
+        if (visible > 0) colour += shade_light(s, f.sun_direction.xyz, f.sun_colour.xyz, visible);
+    }
+    // Lamps.
+    for (uint left = in.lamps; left != 0; left &= left - 1) {
+        uint i = ctz(left);
+        float3 to_lamp;
+        float3 light = lamp_light(lamps[i], in.world, to_lamp, f.time_frame.x, i);
+        if (light.x > 1e-4f && dot(n, to_lamp) > -0.2f) colour += shade_light(s, to_lamp, light, 1);
+    }
+
+    // Bounced light and sky, dimmed in corners and under objects.
+    BounceLight bounce = {t.bounce_red, t.bounce_green, t.bounce_blue};
+    float ao = occlusion_at(uv, view_depth, t.occlusion);
+    float n_v = max(dot(n, s.view), 1e-3f);
+    float3 around = bounce_light(bounce, in.world, n, f);
+    // Light also bounces inside a pale crevice, so pale surfaces darken less.
+    float3 a = 2.0404f * s.diffuse - 0.3324f, b = -4.7951f * s.diffuse + 0.6417f, c = 2.7552f * s.diffuse + 0.6903f;
+    float3 soft_ao = max(float3(ao), ((ao * a + b) * ao + c) * ao);
+    float3 ambient = around * s.diffuse * soft_ao;
+    if (s.subsurface_strength > 0) ambient += bounce_light(bounce, in.world, -n, f) * s.subsurface * s.diffuse * (0.25f * s.subsurface_strength);
+    float2 response = environment_response(s.roughness, n_v);
+    float reflect_ao = saturate(pow(n_v + ao, exp2(-16 * s.roughness - 1)) - 1 + ao);
+    float3 r = reflect(-s.view, n);
+    float3 local_light = bounce_average(bounce, in.world + n * 0.3f, f);
+    float3 mirrored = reflection_from(in.world, r, s.roughness, local_light, t, f);
+    ambient += mirrored * (s.f0 * response.x + response.y) * reflect_ao;
+    float sheen_amount = max(s.sheen.x, max(s.sheen.y, s.sheen.z));
+    if (sheen_amount > 0) ambient += s.sheen * around * (pow(1 - n_v, 3.f) * 0.9f * ao);
+    if (s.coat > 0) {
+        float cf = (0.04f + 0.96f * pow(1 - n_v, 5.f)) * s.coat;
+        ambient = ambient * (1 - cf) + reflection_from(in.world, r, s.coat_roughness, local_light, t, f) * (cf * reflect_ao);
+    }
+    colour += ambient;
+    return through_air(colour, uv, view_depth, t.air, f);
+}
+
+struct ColourOut {
+    half4 colour [[color(0)]];
+};
+
+fragment ColourOut surface_fragment(SurfaceVertex in [[stage_in]], const device GpuMaterial* materials [[buffer(0)]],
+                                    const device GpuLight* lamps [[buffer(1)]], constant GpuFrame& f [[buffer(2)]], SurfaceTextures t) {
+    return {half4(half3(light_surface(in, materials[in.material], t, lamps, f)), 1)};
+}
+
+fragment ColourOut glass_fragment(SurfaceVertex in [[stage_in]], const device GpuMaterial* materials [[buffer(0)]],
+                                  const device GpuLight* lamps [[buffer(1)]], constant GpuFrame& f [[buffer(2)]], SurfaceTextures t) {
+    const device GpuMaterial& m = materials[in.material];
+    float3 colour = light_surface(in, m, t, lamps, f);
+    float edge = pow(1 - saturate(abs(dot(normalize(in.normal), normalize(f.camera_near.xyz - in.world)))), 2.5f);
+    float alpha = mix(m.emissive_alpha.w, 0.95f, edge);
+    return {half4(half3(colour), half(alpha))};
+}
+
+struct SkyVertex {
+    float4 position [[position]];
+    float2 ndc;
+};
+vertex SkyVertex sky_vertex(uint vid [[vertex_id]]) {
+    float2 p = float2((vid << 1) & 2, vid & 2) * 2 - 1;
+    return {float4(p, 0, 1), p};
+}
+fragment ColourOut sky_fragment(SkyVertex in [[stage_in]], constant GpuFrame& f [[buffer(2)]], texture3d<float> air [[texture(2)]]) {
+    float4 far_point = f.inverse_view_projection * float4(in.ndc, 0.0001f, 1);
+    float3 d = normalize(far_point.xyz / far_point.w - f.camera_near.xyz);
+    float3 c = sky(d, f);
+    c += f.sun_colour.xyz * 14 * smoothstep(0.99985f, 0.99996f, dot(d, f.sun_direction.xyz));
+    return {half4(half3(through_air(c, in.position.xy * f.screen.zw, f.air.w, air, f)), 1)};
+}
+
+// Runs in tile memory at the end of the main pass, so the four samples per pixel never leave the
+// chip. Very bright samples count for less, which keeps sunlit edges smooth.
+struct ColourBlock {
+    half4 colour [[color(0)]];
+};
+kernel void resolve_tile(imageblock<ColourBlock, imageblock_layout_implicit> block, ushort2 at [[thread_position_in_threadgroup]],
+                         ushort2 pixel [[thread_position_in_grid]], texture2d<half, access::write> out [[texture(0)]]) {
+    if (pixel.x >= out.get_width() || pixel.y >= out.get_height()) return;
+    half3 sum = 0;
+    half weights = 0;
+    for (ushort s = 0; s < 4; ++s) {
+        half3 c = block.read(at, s, imageblock_data_rate::sample).colour.rgb;
+        half w = 1 / (1 + max(c.r, max(c.g, c.b)));
+        sum += c * w;
+        weights += w;
+    }
+    out.write(half4(sum / weights, 1), pixel);
+}

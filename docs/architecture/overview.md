@@ -57,11 +57,11 @@ shared.
 
 | Order | Pass | What it does | Where the look is defined |
 | :--- | :--- | :--- | :--- |
-| 1 | Sun shadows | Four cascades with soft edges | `game/render` settings |
-| 2 | Depth and normals | Surface positions for the next two passes | |
+| 1 | Sun shadows | Four cascades with edges that soften with distance. The two far ones take turns, one per frame | `game/render` settings |
+| 2 | Depth and normals | Surface positions at half size, for the next pass | |
 | 3 | Ambient occlusion | Grounds every object, including locked Props | Settings |
-| 4 | Main pass | All surfaces, lit in one go with 4x anti-aliasing | Shared material maths |
-| 5 | Sunlit air | God rays and depth haze | Settings |
+| 4 | Sunlit air | God rays and depth haze, worked out on a coarse 3D grid | Settings |
+| 5 | Main pass | All surfaces, lit in one go with 4x anti-aliasing | Shared material maths |
 | 6 | Bloom | Soft glow on bright glints and lamps | Settings |
 | 7 | Tone mapping | ACES filmic curve, then the display | Shared maths |
 
@@ -77,8 +77,8 @@ shared.
   shipped maps it will be calculated once and saved with the map, so every platform shows
   identical lighting even without ray tracing hardware. The Final Frenzy light change blends
   between two saved versions.
-- **Lamps are few and local.** Tens per map, not thousands, so the main pass reads them from a
-  short list.
+- **Lamps are few and local.** At most 32. Each object carries a note of which lamps reach it, so a
+  surface only pays for those. Lamps do not cast shadows yet.
 
 ## Keeping other platforms identical
 
@@ -87,3 +87,17 @@ shared.
    run it on the CPU.
 3. Reference images are rendered from fixed cameras. A new platform is accepted when its images
    match within a small tolerance.
+
+## What the greybox stands in for
+
+The first scene is a placeholder village plaza with one example of each material family in the spec.
+These parts are temporary and will be replaced:
+
+| Today | Later |
+| :--- | :--- |
+| Shapes built in code (`game/scene/mesh_builder`) | Models loaded from `content/` |
+| Surface detail drawn by the shader | Textures from `content/materials/` |
+| Skin that wraps light past the shadow edge | The same idea, tuned to the approved characters |
+| Glass that reflects but does not bend what is behind it | Refraction |
+| Simple box collision in `game/sim/player` | Jolt Physics |
+| Bounced light worked out at each launch | Worked out once and saved with the map |

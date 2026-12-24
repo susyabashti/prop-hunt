@@ -61,7 +61,11 @@ some room for spikes.
 
 `tools/benchmark.sh` runs the app along a fixed camera path at full resolution, times every frame
 on the CPU and every pass on the GPU, and writes the results to `docs/architecture/measurements/`.
-Run it before and after any change to rendering, on mains power, with other heavy apps closed.
+Run it before and after any change to rendering, on mains power, with other heavy apps closed. It
+records how busy the GPU already was, because other apps make every number worse.
+
+It times two scenes: the greybox plaza as it is, and the same plaza made about as dense as final art
+will be, with 12 Hunters, 32 lamps, finer shapes and every object drawn separately.
 
 A change that breaks a budget is fixed or the budget is changed here with a reason. It is not left
 over budget quietly.
