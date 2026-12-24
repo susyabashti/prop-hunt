@@ -21,7 +21,7 @@ FREE = {
 }
 
 AK_GRIP = dict(hand="right", at="grip", shift=(-6, 30, -24), rest=(-34, -8, 46), palm=(.85, 0, .5), fingers=(-.5, 0, .86), push=[((1, 0, 0), 25), ((0, 0, 1), 25), ((1, 0, 0), 6)],
-               on=["base", "trigger"], aim=dict(to="grip", shift=(18, 30, 16), facing=(-1, 0, 0), like=(20, 10, 40, 15, 20)), reach={"index": TRIGGER})
+               on=["base", "trigger"], aim=dict(to="grip", shift=(20, 28, 34), facing=(-1, .1, 0), like=(10, 10, 60, 10, 20)), reach={"index": TRIGGER})
 
 HOLDS = {
     "ak-47": {

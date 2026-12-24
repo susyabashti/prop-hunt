@@ -183,7 +183,7 @@ def solve(hand, surface, grip, sockets):
             P = base.pose(hand.joints, hand.turned(t))[L[2]]
             e = P[:3, :3] @ np.array([0, -9.0, 16.0]) + P[:3, 3] - target
             return e @ e + 260 * (1 + P[:3, 1] @ facing) + .02 * ((x - rest0) ** 2 * [1, 1, .6, 2, 2]).sum() \
-                + sum(max(0, -10 - q) ** 2 + max(0, q - 70) ** 2 for q in x[3:])
+                + sum(max(0, -10 - q) ** 2 + max(0, q - 70) ** 2 for q in x[3:]) + .25 * max(0, abs(x[2]) - 80) ** 2
         x = min((search(cost, rest0 + d) for d in ([0] * 5, [20, 20, 20, 0, 0], [20, -20, -20, 0, 0])), key=cost)
         angles[L[0]], angles[L[1]], angles[L[2]] = tuple(x[:3]), (x[3], 0, 0), (x[4], 0, 0)
     else:

@@ -46,7 +46,7 @@ def ak47():
         events=[(.40, "magazine-release"), (.60, "magazine-out"), (1.44, "magazine-hook"), (1.60, "magazine-in"), (2.10, "bolt-back"), (2.165, "bolt-home"), (2.60, "ready")])
     fire = dict(
         length=.26,
-        weapon=[(0, {}), (.025, dict(z=11, y=1.5, pitch=1.3, yaw=-.35, roll=-.9)), (.07, dict(z=6, y=1.6, pitch=1.5, yaw=.1, roll=.5)), (.15, dict(z=-1.2, y=-.4, pitch=-.25, yaw=0, roll=.1)), (.26, dict(z=0, y=0, pitch=0, yaw=0, roll=0))],
+        weapon=[(0, {}), (.025, dict(z=17, y=2.5, pitch=1.9, yaw=-.5, roll=-1.3)), (.07, dict(z=10, y=3, pitch=2.2, yaw=.15, roll=.7)), (.15, dict(z=-1.6, y=-.6, pitch=-.35, yaw=0, roll=.1)), (.26, dict(z=0, y=0, pitch=0, yaw=0, roll=0))],
         parts=dict(bolt=[(0, {}), (.008, {}), (.040, dict(z=-96)), (.050, dict(z=-96)), (.088, dict(z=0))], trigger=[(0, dict(pitch=13)), (.07, dict(pitch=13)), (.12, dict(pitch=0))]),
         about=dict(trigger=(0, 172, -112)),
         hands=dict(left=held, right=grip), events=[(0, "shot"), (.034, "eject")])
@@ -57,8 +57,8 @@ def ak47():
         events=[(.56, "grab"), (.80, "ready")])
     inspect = dict(
         length=5.0,
-        weapon=[(0, {}), (.75, dict(x=-150, y=70, z=-150, yaw=52, pitch=10, roll=14)), (1.1, dict(x=-158, y=74, z=-150, yaw=58, pitch=11, roll=18)), (2.0, dict(x=-150, y=78, z=-150, yaw=50, pitch=13, roll=30)),
-                (2.75, dict(x=-120, y=66, z=-170, yaw=-34, pitch=12, roll=-24)), (3.1, dict(x=-116, y=70, z=-176, yaw=-42, pitch=14, roll=-30)), (4.0, dict(x=-122, y=74, z=-170, yaw=-36, pitch=20, roll=-42)),
+        weapon=[(0, {}), (.75, dict(x=10, y=62, z=-190, yaw=50, pitch=9, roll=12)), (1.1, dict(x=22, y=66, z=-200, yaw=57, pitch=10, roll=16)), (2.0, dict(x=30, y=72, z=-205, yaw=50, pitch=12, roll=28)),
+                (2.75, dict(x=-150, y=66, z=-190, yaw=-40, pitch=8, roll=-14)), (3.1, dict(x=-158, y=70, z=-200, yaw=-52, pitch=9, roll=-16)), (4.0, dict(x=-160, y=74, z=-195, yaw=-46, pitch=13, roll=-24)),
                 (4.7, dict(x=3, y=-6, z=4, yaw=1, pitch=-1.4, roll=-2)), (5.0, dict(x=0, y=0, z=0, yaw=0, pitch=0, roll=0))],
         hands=dict(left=[(0, "support")], right=[(0, "grip"), (.25, "safe"), (4.6, "safe"), (4.85, "grip"), (5.0, "grip")]),
         events=[(4.7, "ready")])

@@ -3,28 +3,53 @@ import math
 
 import numpy as np
 
-from kit import band, lathe, loft, mirror_z, pin, plate, rect, spl
+from kit import band, lathe, mirror_z, pin, plate, skin, spl
 
 
 class Ref:
     """Reads a side view of the real weapon, taken from a photograph, in true millimetres.
 
     x0 is the photo column of the rearmost point, axis the row of the bore, mm the size of a pixel.
+    tilt is how many rows the bore climbs per column, for photos that are not quite level.
     """
-    def __init__(self, x0, axis, mm, flip=False):
-        self.x0, self.axis, self.mm, self.s = x0, axis, mm, -1 if flip else 1
+    def __init__(self, x0, axis, mm, flip=False, tilt=0.0):
+        self.x0, self.axis, self.mm, self.s, self.tilt = x0, axis, mm, -1 if flip else 1, tilt
 
     def x(self, x):
         return (x - self.x0) * self.mm * self.s
 
-    def y(self, y):
-        return (self.axis - y) * self.mm
+    def y(self, y, x=0):
+        return (self.axis - self.tilt * x - y) * self.mm
 
     def __call__(self, *pts):
-        return [(self.x(p[0]), self.y(p[1]), *p[2:]) for p in pts]
+        return [(self.x(p[0]), self.y(p[1], p[0]), *p[2:]) for p in pts]
 
     def curve(self, *pts, n=8):
-        return spl([(self.x(p[0]), self.y(p[1])) for p in pts], n)
+        return spl([(self.x(p[0]), self.y(p[1], p[0])) for p in pts], n)
+
+
+def column(levels, r=2.0, k=3, crease=50, caps=(True, True)):
+    """A body stacked upwards from level cuts of (y, x back, x front, half width[, corner radius])."""
+    rings = []
+    for y, xa, xb, w, *q in levels:
+        c = min(q[0] if q else r, w * .98, abs(xb - xa) * .49)
+        ring = []
+        for cx, cz, a0 in ((xb - c, w - c, 0), (xb - c, -w + c, -90), (xa + c, -w + c, -180), (xa + c, w - c, -270)):
+            for i in range(k + 1):
+                a = math.radians(a0 + 90 - 90 * i / k)
+                ring.append((cx + c * math.cos(a), y, cz + c * math.sin(a)))
+        rings.append(ring)
+    return skin(rings, crease, caps)
+
+
+def across(part):
+    """Turn a part modelled in the side view so that its x runs along z: for sights, end plates."""
+    return part.moved(lambda v: np.array([v[2], v[1], -v[0]]))
+
+
+def lying(part):
+    """Turn a part modelled in the side view so that its y runs along z and its thickness upwards."""
+    return part.moved(lambda v: np.array([v[0], v[2], -v[1]]))
 
 
 def side_plate(outline, z, t, side, bevel=.8, r=1.0, holes=(), sink=2.0, segs=None):
@@ -69,7 +94,6 @@ def picatinny(x0, x1, y, zc=0.0):
     """A standard accessory rail, 21.2 mm wide with 10 mm slots, with its top at y."""
     prof = [(-10.6, -4.2), (-8.2, -6.6), (-8.2, -9.5), (8.2, -9.5), (8.2, -6.6), (10.6, -4.2), (10.6, -3.4), (7.9, 0), (-7.9, 0), (-10.6, -3.4)]
     low = [(z, min(v, -3.0)) for z, v in prof]
-    from kit import skin
     parts, x = [], x0
     ring = lambda p, a: [(a, y + v, zc + z) for z, v in p]
     parts.append(skin([ring(low, x0), ring(low, x1)], 20))
