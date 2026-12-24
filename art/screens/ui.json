@@ -1,0 +1,110 @@
+{
+  "about": "Interface sizes, positions, states and timings. Points on a 1440 x 900 reference screen. See README.md.",
+  "reference": {"width": 1440, "height": 900, "scale": "min(width/1440, height/900) * textSize", "matchMargin": 32},
+  "color": {
+    "ink": "#2b1d16",
+    "paper": "#fff4de",
+    "well": "#f4e3c1",
+    "line": "#e2cda4",
+    "mute": "#7a5f4b",
+    "sun": "#ffc23c",
+    "hunter": "#e4502b",
+    "hunterDeep": "#8f2a12",
+    "prop": "#22a699",
+    "propDeep": "#0d5a54",
+    "whistleQuiet": "#7fe6da",
+    "track": "#d9c5a0"
+  },
+  "text": {
+    "display": "Lilita One",
+    "body": "Nunito",
+    "bodyWeights": [700, 800, 900],
+    "minimum": 13,
+    "digitCell": 0.56,
+    "separatorCell": 0.28,
+    "sizes": {"screenTitle": 44, "cardTitle": 28, "button": 24, "body": 18, "hint": 15, "small": 14}
+  },
+  "surface": {
+    "paper": {"fill": "paper", "radius": 28, "shadow": {"y": 24, "blur": 60, "color": "ink", "opacity": 0.28}},
+    "smoke": {
+      "fill": "ink",
+      "opacity": {"status": 0.5, "panel": 0.62, "ring": 0.66},
+      "backdropBlur": 16,
+      "backdropSaturation": 1.3,
+      "innerLine": {"width": 1.5, "color": "paper", "opacity": 0.16},
+      "shadow": {"y": 8, "blur": 24, "color": "ink", "opacity": 0.22}
+    }
+  },
+  "button": {
+    "height": 60,
+    "radius": 18,
+    "outline": 3,
+    "lip": 5,
+    "paddingX": 28,
+    "iconGap": 12,
+    "small": {"height": 52, "radius": 18, "lip": 5},
+    "iconOnly": {"size": 52, "radius": 16, "lip": 4},
+    "fill": {"main": "sun", "second": "paper"},
+    "label": "ink",
+    "states": {
+      "hover": {"moveY": -2, "lip": 7, "fill": {"main": "#ffd061", "second": "#fffaf0"}},
+      "pressed": {"moveY": 5, "lip": 0, "fill": {"main": "#f3b02a", "second": "#f4e3c1"}},
+      "focus": {"ring": 4, "ringGap": 5, "ringColor": "prop"},
+      "off": {"fill": "#e6d8bd", "label": "#756353", "outlineColor": "#a8957d", "lip": 0}
+    }
+  },
+  "slider": {"track": 14, "thumb": 30, "thumbRadius": 10, "height": 32},
+  "key": {
+    "size": 28,
+    "radius": 8,
+    "outline": 2,
+    "lip": 2,
+    "keyboardFill": "paper",
+    "controllerFill": "#4a3a30"
+  },
+  "match": {
+    "clock": {
+      "anchor": "top",
+      "y": 24,
+      "width": 148,
+      "height": 72,
+      "radius": 22,
+      "digits": 34,
+      "frenzyFill": "sun"
+    },
+    "teamScore": {"height": 52, "radius": 18, "dot": 16, "dotGap": 5},
+    "hidingCount": {"height": 26, "radius": 9, "gapBelowClock": 8},
+    "message": {"anchor": "top", "y": 150, "height": 46, "radius": 16, "text": 21},
+    "feed": {"anchor": "topRight", "x": 32, "y": 24, "rowHeight": 38, "rowGap": 7, "rows": 3},
+    "team": {"anchor": "bottomLeft", "x": 32, "y": 30, "rowHeight": 34, "rowGap": 7},
+    "ammo": {
+      "anchor": "bottomRight",
+      "x": 32,
+      "y": 30,
+      "radius": 26,
+      "digits": 62,
+      "slot": [88, 44],
+      "lowAtFraction": 0.25
+    },
+    "propGroup": {"anchor": "bottom", "y": 30, "gap": 26},
+    "health": {"width": 326, "height": 92, "radius": 26, "bar": 16, "lowBelowFraction": 0.4},
+    "whistle": {"size": 132, "stroke": 9, "soonSeconds": 5, "rings": [16, 34]},
+    "charge": {"size": 66, "radius": 21, "bar": [14, 9]},
+    "soundMark": {"radius": 232, "arcDegreesNear": 26, "stroke": 10},
+    "aimPoint": {"gap": 6, "length": 9, "thickness": 4, "outline": 2, "dot": 2.2}
+  },
+  "motion": {
+    "unit": "ms",
+    "pressDown": 90,
+    "pressUp": 220,
+    "panelIn": 280,
+    "panelOut": 140,
+    "changeForm": 420,
+    "changeFormScale": [0.85, 1.12, 1.0],
+    "whistleRing": 900,
+    "whistleRingDelay": 350,
+    "hitMark": 120,
+    "frenzyBanner": 600,
+    "springOvershoot": 0.1
+  }
+}

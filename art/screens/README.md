@@ -1,0 +1,126 @@
+# Screens: menus and in-match interface
+
+What every menu and in-match screen looks like and how it behaves, for whoever builds it natively.
+The pictures are on the design canvas
+[Menus and in-match screens](https://claude.ai/artifact/JuBdiM7xqkWygUjtF5xpF1), which the owner
+approves (sign-in needed). The codes below, such as `H2`, are the screen names there.
+
+**Status:** proposed, waiting for the owner's approval. Export to `content/ui/` after that.
+
+| File | What it is |
+| :--- | :--- |
+| [`ui.json`](ui.json) | Sizes, positions, states and timings, to read into code |
+| [`icons/`](icons/) | The icon set: SVG on a 24-point grid, one colour, tinted when drawn |
+
+Colours and fonts belong to `art/foundations/`. The names used here (sun, ink, paper, Hunter, Prop)
+are the palette names from there. `ui.json` repeats the values so it can be used by itself.
+
+## The rules
+
+1. **If you can press it, it has thickness.** Buttons, sliders and selected cards have a 3-point ink
+   outline and a solid ink lip below. Pressing sinks them onto the lip. Things that are only read
+   have no lip.
+2. **Menus are paper, the match is smoke.** Menus use solid cream panels. In a match, panels are
+   see-through dark brown over a blurred copy of the world.
+3. **The middle belongs to the world.** In a match everything fixed sits at the edges. Only the aim
+   point, hit marks, sound marks and short messages may enter the middle.
+4. **Never colour alone.** A team colour always comes with its icon: a hat for Hunters, a barrel with
+   eyes for Props. Low, empty and popped states also change shape or words.
+5. **One yellow button.** Sun yellow marks the one main action on a screen, the selected item, and
+   you in every list of players.
+
+## Layout and scaling
+
+- Positions are in points on a **1440 × 900** reference screen.
+- Scale by `min(width / 1440, height / 900)`, then by the player's text size setting.
+- In a match, each group keeps its distance from its own corner or edge, so a wider screen shows
+  more world and not a stretched interface. The edge margin is 32.
+- Menus keep the 1440 × 900 block centred, and the background scene fills the rest.
+- No text is smaller than 13 points. Anything pressable is at least 44 points high, except the keys
+  shown in hints.
+
+## Screens and how they connect
+
+| Code | Screen | Goes to |
+| :--- | :--- | :--- |
+| M1 | Main menu | M2, M5, M6, M7, quit |
+| M2 | Play: maps, team size, quick or private | M3 |
+| M3 | Finding a match. The menu stays usable | M4 when found, M1 on cancel |
+| M4 | Lobby: both teams, ready, swap team, invite | H1 or P1 when the countdown ends |
+| M5 | Loadout: primary, sidearm, melee | M6 |
+| M6 | Skins: finish and condition, turn the weapon, move the light | M5 |
+| M7 to M11 | Settings: graphics, controls, crosshair, sound, accessibility | back to where you came from |
+| M12 | Pause. The match keeps running behind it | the match, M5, M7, M1 |
+| H1 | Hunter, hiding phase: frosted view, countdown, last loadout change | H2 |
+| H2 | Hunter, active hunt | H3, H4 |
+| H3 | Hunter, whistles sounding and a hit on a living Prop | H2 |
+| H4 | Hunter, Final Frenzy | R1 |
+| H5 | Hunter, inspecting a weapon. The match interface fades out | H2 |
+| H6 | Scores, held open with Tab | the match |
+| P1 | Prop, hiding phase: pick a starting form | P2 |
+| P2 | Prop, moving | P3, P4, P5 |
+| P3 | Prop, locked with the camera free | P2 |
+| P4 | Prop, your whistle sounding | P3 |
+| P5 | Prop, hit and running, with a flash just used | P6 |
+| P6 | Prop, popped and watching a teammate | R1 |
+| R1 | Round over: who won, score, sides swap | H1 or P1, or R2 |
+| R2 | Match over: result, awards, both teams | M4 on play again, M1 |
+
+## In-match parts
+
+- **Clock and score** (top centre). Phase name under the time, round wins on each side, and how many
+  Props are still hiding. In Final Frenzy the clock turns yellow.
+- **Whistle countdown** (Props, bottom centre). A ring that drains over 20 to 25 seconds. In the last
+  5 seconds it turns yellow and ticks. While whistling it is a solid yellow disc with a red edge and
+  two spreading rings. Hunters never see the countdown.
+- **Health** (Props). A picture of the current form, its size tier and its health. Below 40% the bar
+  turns red and the number yellow. Damage just taken shows as a pale stretch that shrinks away.
+- **Charges** (Props). One yellow bar per use left. At zero the whole button dims.
+- **Ammo** (Hunters, bottom right). Rounds left in large digits, one tick per round, and the three
+  weapon slots. The number and ticks turn yellow at a quarter of the magazine or less.
+- **Hit marks** (Hunters). Four shapes that read without colour: small grey ticks for scenery,
+  yellow ticks with springs for a decoy, large white ticks with a red centre for a living Prop, and
+  a red burst for a pop.
+- **Sound marks.** An arc around the aim point that points at a whistle, footsteps or a shot, larger
+  when closer. Off by default, and open to everyone in Accessibility.
+- **Prop forms are secret.** Hunters never see what a living Prop is disguised as, in the scores or
+  anywhere else. The server should not send it to them for display.
+
+## Controls
+
+From the spec: right mouse or L2 locks a Prop, F or the D-pad inspects a weapon. The rest are
+proposals: E copies the prop you point at, R changes to a random one (R reloads for a Hunter), Q
+drops a decoy, G flashes, Z and X turn a locked Prop, V talks, and Tab holds the scores open. All can
+be changed in Settings. Hints switch between keyboard and controller with the last device touched.
+
+## Drawing it natively
+
+The design uses only things a game renderer can draw directly:
+
+- **Panels, buttons, bars, dots:** one rounded-box shader with fill, inner outline, lip offset and
+  soft shadow.
+- **Rings and arcs:** one arc shader with round ends.
+- **Smoke panels:** ink at 50% to 66% over a blurred copy of the frame. Reuse the small blurred
+  image that the bloom pass already makes. A separate blur would not fit the 0.4 ms shared by tone
+  mapping and the interface in the [performance budget](../../docs/architecture/performance-budget.md).
+- **Text and icons:** distance-field atlases, so one set stays sharp at every size.
+- **Menu backgrounds:** the live map or attic scene, blurred. Weapons in Loadout and Skins are the
+  real models.
+- **Digits:** Lilita One's numbers are not all the same width. Place each digit of a clock or
+  counter in a cell 0.56 of the text size, centred, so the numbers do not jitter.
+
+Both fonts, Lilita One and Nunito, use the SIL Open Font License, so they can ship with the game.
+Include the licence text next to the font files.
+
+## Accessibility
+
+Text size, sounds shown on screen, three team colour sets, softer flashes, reduced motion, solid
+panels instead of smoke, hold or press once, and menus read aloud. Reduced motion removes springs,
+spreading rings and screen shake, and keeps fades. Take the starting values from the system's own
+accessibility settings where it has them.
+
+## Sample content
+
+Player names, times, pings, scores and the weapon bars in M5 are samples. Weapon numbers come from
+the game's own data. The scenes and weapons behind the screens are stand-ins until the real models
+are ready.
