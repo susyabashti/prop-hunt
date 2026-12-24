@@ -1,0 +1,60 @@
+// What the menus show about the player's party and the lobby, filled in by the game once per frame.
+// The match itself is in play/hud_state.h.
+#pragma once
+#include <string>
+#include <vector>
+
+#include "play/hud_state.h"
+#include "sim/forms.h"
+
+namespace ph {
+
+struct MenuPlayer {
+    std::string name;
+    std::string note;             // A line below the name, such as "MP5, karambit" or "Party of 2".
+    int colour = 0;
+    bool you = false, ready = false, talking = false;
+};
+
+struct MenuState {
+    std::vector<MenuPlayer> party;    // You first.
+    int party_limit = 6;
+
+    bool finding = false;             // Looking for a match.
+    float finding_seconds = 0;
+
+    bool in_lobby = false;
+    MapId map = MapId::kVillage;
+    int team_size = 6;
+    int rounds_to_win = 4;
+    float starts_in = -1;             // Seconds. Below 0 while waiting for players.
+    float starts_from = 20;           // The full length of the countdown.
+    Team your_team = Team::kHunters;
+    std::vector<MenuPlayer> hunters, props;  // The side each hunts or hides on first.
+
+    int displays_hz = 120;            // How often this display refreshes.
+    int frames_a_second = 0;          // How fast the game is drawing. 0 while not known.
+    std::string computer = "Mac";     // "Tuned for your Mac"
+};
+
+// What the player asked for. The game reads these after each frame and answers through the two states.
+struct Request {
+    enum class What : uint8_t {
+        kFindMatch,       // On the maps and team size in the profile.
+        kHostMatch,       // The same, for friends only.
+        kStopFinding,
+        kReady,           // `value` is 1 for ready and 0 for not.
+        kSwapTeam,
+        kLeaveMatch,
+        kPlayAgain,       // `value` is 1 for yes.
+        kLoadoutChanged,
+        kInvite,
+        kSettingsChanged,
+        kTestWhistle,
+        kQuit,
+    };
+    What what;
+    int value = 0;
+};
+
+}  // namespace ph

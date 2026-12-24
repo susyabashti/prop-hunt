@@ -16,7 +16,8 @@ vertex UiVertex ui_vertex(uint vid [[vertex_id]], uint id [[instance_id]], const
     if (s.kind == PH_UI_ARC) room += s.edge.x;
     float2 corner = float2(vid & 1, vid >> 1) * 2 - 1;
     float2 at = corner * (s.kind == PH_UI_LETTER ? s.rect.zw : s.rect.zw + room);
-    float2 turned = float2(at.x * s.turn.x - at.y * s.turn.y, at.x * s.turn.y + at.y * s.turn.x);
+    if (s.kind == PH_UI_VEIL) at = mix(s.clip.xy, s.clip.zw, corner * 0.5f + 0.5f) - s.rect.xy;
+    float2 turned = s.kind == PH_UI_VEIL ? at : float2(at.x * s.turn.x - at.y * s.turn.y, at.x * s.turn.y + at.y * s.turn.x);
     float2 pixel = s.rect.xy + turned;
     return {float4(pixel.x * f.screen.z * 2 - 1, 1 - pixel.y * f.screen.w * 2, 0, 1), at, id};
 }
@@ -79,8 +80,10 @@ fragment float4 ui_fragment(UiVertex in [[stage_in]], const device UiShape* shap
     const float2 p = in.at, half_size = s.rect.zw;
     float4 out = 0;
     switch (s.kind) {
+        case PH_UI_VEIL:
         case PH_UI_BOX: {
-            const float shape = inside(rounded_box(p, half_size, s.form));
+            float shape = inside(rounded_box(p, half_size, s.form));
+            if (s.kind == PH_UI_VEIL) shape = 1 - shape;
             float along = s.sideways ? p.x / max(half_size.x, 1e-3f) : p.y / max(half_size.y, 1e-3f);
             float4 low = unpack_unorm4x8_to_float(s.fill_low), fill = unpack_unorm4x8_to_float(s.fill);
             fill = mix(fill, low, saturate(along * 0.5f + 0.5f));

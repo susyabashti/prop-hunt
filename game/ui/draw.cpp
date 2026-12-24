@@ -108,6 +108,18 @@ void Painter::box(Rect r, const BoxStyle& style) {
     }
 }
 
+void Painter::veil(Colour fill, float behind, float brightness, float colour, Rect hole, float hole_radius) {
+    if (hole.w <= 0) hole = {-9999, -9999, 1, 1};
+    const float k = now_.scale;
+    UiShape& s = add(PH_UI_VEIL, hole, true);
+    s.form = float4(hole_radius * k);
+    s.fill = s.fill_low = fill.packed();
+    if (behind > 0) {
+        s.turn.w = 1;
+        s.extra = {clamp(std::round(std::log2(max(behind * k, 1.f)) - 1.f), 0, 5), brightness, colour, 0};
+    }
+}
+
 void Painter::glow(Rect r, float blur, float spread, Colour c, float radius) {
     if (c.a <= 0) return;
     UiShape& s = add(PH_UI_GLOW, r, false);
@@ -160,16 +172,19 @@ void Painter::silhouette(PictureId id, Rect r, Colour c) {
     s.picture = id | 1u << 31;
 }
 
+float Painter::text_size(float size) const { return size < 21 ? min(size * small_text_, 21.f) : size; }
+
 float Painter::lay_out(std::string_view s, const TextStyle& style, std::vector<Letter>& out) const {
+    const float size = text_size(style.size);
     out.clear();
     float x = 0;
     uint32_t before = 0;
     for (size_t at = 0; at < s.size();) {
         const uint32_t c = next_character(s, at);
-        if (before) x += atlas_.kerning(style.font, before, c) * style.size;
+        if (before) x += atlas_.kerning(style.font, before, c) * size;
         const AtlasGlyph& g = atlas_.glyph(style.font, c);
         out.push_back({&g, x});
-        x += g.advance * style.size;
+        x += g.advance * size + style.spacing;
         before = c;
     }
     return x;
@@ -181,16 +196,18 @@ float Painter::line_height(const TextStyle& style) const { return std::round(atl
 float Painter::text(std::string_view text, float x, float y, const TextStyle& style) {
     const float width = lay_out(text, style, letters_);
     if (style.align != Align::kLeft) x -= style.align == Align::kCentre ? width * 0.5f : width;
+    const float size = text_size(style.size);
     float base = y + std::round(atlas_.ascent(style.font) * style.size);
+    if (size != style.size) base += (atlas_.ascent(style.font) - atlas_.descent(style.font)) * (size - style.size) * 0.5f;  // Keeps the middle of the line where it was.
     if (now_.sine == 0) base = (std::round(now_.origin.y + base * now_.scale) - now_.origin.y) / now_.scale;  // Sharper on whole pixels.
     auto pass = [&](float dy, Colour c, float grow, float soft) {
         for (const Letter& l : letters_) {
             const AtlasGlyph& g = *l.glyph;
             if (g.uv_hi.x <= g.uv_lo.x) continue;
-            UiShape& s = add(PH_UI_LETTER, {x + l.x + g.lo.x * style.size, base + dy + g.lo.y * style.size, (g.hi.x - g.lo.x) * style.size, (g.hi.y - g.lo.y) * style.size}, false);
+            UiShape& s = add(PH_UI_LETTER, {x + l.x + g.lo.x * size, base + dy + g.lo.y * size, (g.hi.x - g.lo.x) * size, (g.hi.y - g.lo.y) * size}, false);
             s.form = {g.uv_lo.x, g.uv_lo.y, g.uv_hi.x, g.uv_hi.y};
             s.edge = {grow * now_.scale, soft * now_.scale, 0, 0};
-            s.extra.x = 2 * kAtlasReach * style.size * now_.scale;
+            s.extra.x = 2 * kAtlasReach * size * now_.scale;
             s.fill = c.packed();
         }
     };

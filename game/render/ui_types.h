@@ -14,6 +14,7 @@ PH_SHARED_BEGIN
 #define PH_UI_ARC 3      // Part of a ring with round ends.
 #define PH_UI_LETTER 4   // A letter or icon from the atlas.
 #define PH_UI_PICTURE 5  // A picture, cut to a rounded box.
+#define PH_UI_VEIL 6     // Everything except a rounded box: the fill of a box, turned inside out.
 
 #define PH_UI_PICTURE_SLOTS 64
 

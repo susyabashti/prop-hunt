@@ -54,6 +54,7 @@ struct TextStyle {
     float drop = 0;                       // A solid copy this far below.
     Colour drop_colour = theme::kInk;
     Shadow shadow;                        // A soft copy.
+    float spacing = 0;                    // Added after every letter.
     TextStyle in(Colour c) const { TextStyle t = *this; t.colour = c; return t; }
     TextStyle at(Align a) const { TextStyle t = *this; t.align = a; return t; }
 };
@@ -92,12 +93,19 @@ public:
     // Degrees clockwise from the top. The width of the line is `width`.
     void arc(float2 centre, float radius, float width, float from, float run, Colour c, float outline = 0, Colour outline_colour = theme::kInk);
     void icon(std::string_view name, Rect r, Colour c, float grow = 0);
+    // Covers the whole screen like a box would, but leaves the world showing through `hole`.
+    void veil(Colour fill, float behind, float brightness = 1, float colour = 1, Rect hole = {}, float hole_radius = 0);
     void picture(PictureId id, Rect r, float opacity = 1, float radius = 0, float4 part = {0, 0, 1, 1});
     void silhouette(PictureId id, Rect r, Colour c);
+
+    // Small text is drawn this much larger, around the middle of its line. For players who ask for larger text.
+    void set_small_text(float grow) { small_text_ = grow; }
+    // The width a style takes up changes with it, the height does not.
 
     // --- Text. `y` is the top of the line, not the baseline. Returns the width. ---
     float text(std::string_view s, float x, float y, const TextStyle& style);
     float measure(std::string_view s, const TextStyle& style) const;
+    float text_size(float size) const;                // With the growth above.
     float line_height(const TextStyle& style) const;  // Top of the tallest letter to the bottom of the lowest.
     // Digits in equal cells, so a clock does not wobble. `x` is the middle.
     float digits(std::string_view s, float x, float y, const TextStyle& style);
@@ -124,6 +132,7 @@ private:
     std::vector<State> before_;
     State now_;
     float2 pixels_;
+    float small_text_ = 1;
     mutable std::vector<Letter> letters_;
 };
 

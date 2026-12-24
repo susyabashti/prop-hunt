@@ -75,9 +75,12 @@ public:
     std::vector<Key> take_presses();                  // Every key pressed since the last frame, for choosing a new key.
 
     // --- Focus ---
-    void focus_first(WidgetId w) { first_ = w; }      // Where the keyboard starts on this screen.
+    void focus_first(WidgetId w);                     // Where the keyboard starts on this screen.
+    void main_action(WidgetId w) { main_ = w; }       // Return and the top controller button press this one, whatever has the focus.
+    WidgetId focus() const { return show_focus_ ? focus_ : 0; }
+    bool focus_moved_sideways() const { return sideways_ && !asleep; }  // Since the last frame, with keys or a stick.
     void set_focus(WidgetId w) { focus_ = w; }
-    void forget_focus() { focus_ = 0; }
+    void forget_focus() { focus_ = first_ = main_ = 0; }
     void raise_layer() { ++layer_; }                  // Widgets from here on take all input, as an open list does.
     void lower_layer() { --layer_; }
     bool asleep = false;                              // Widgets draw but do not react. For a screen that is leaving.
@@ -111,6 +114,9 @@ public:
     // --- Text styles ---
     static TextStyle on_scene(float size, Colour c = theme::kPaper, Font f = Font::kBodyBold);  // Small text over the world.
     static TextStyle title(float size, Colour c = theme::kPaper);
+    // Shrinks a line until it fits, then cuts it short. Returns the width.
+    float text_within(std::string_view s, float x, float y, float width, TextStyle style);
+    void dashed_box(Rect r, float radius, float width, float dash, Colour c);
 
 private:
     struct Motion {
@@ -137,10 +143,10 @@ private:
     std::vector<std::pair<WidgetId, int>> stepped_;
     std::vector<Key> keys_;
     std::unordered_map<WidgetId, double> tapped_;  // Used with the keyboard, so it dips for a moment.
-    WidgetId held_ = 0, focus_ = 0, first_ = 0, dragging_ = 0;
+    WidgetId held_ = 0, focus_ = 0, first_ = 0, main_ = 0, dragging_ = 0;
     float2 pointer_ = {-1, -1}, drag_from_, dragged_, stick_, right_stick_;
     float wheel_ = 0, stick_wait_ = 0;
-    bool pointer_down_ = false, show_focus_ = false;
+    bool pointer_down_ = false, show_focus_ = false, shift_ = false, sideways_ = false;
     Device device_ = Device::kKeyboard;
     float seconds_ = 0;
     double now_ = 0;

@@ -74,7 +74,9 @@ void Ui::move_focus(int dx, int dy) {
         const float score = max(ahead, 0.f) + gap * 3 + skew * 0.15f;
         if (score < least) least = score, best = &s;
     }
-    if (best) focus_ = best->id;
+    if (!best) return;
+    focus_ = best->id;
+    sideways_ = dx != 0;
 }
 
 void Ui::step_focus(int by) {
@@ -106,7 +108,7 @@ void Ui::handle(const InputEvent& e) {
             if (length(e.at) > 0.3f || length(e.by) > 0.3f) device_ = Device::kController;
             break;
         case InputEvent::What::kLoseFocus:
-            pointer_down_ = false;
+            pointer_down_ = shift_ = false;
             held_ = dragging_ = 0;
             break;
         case InputEvent::What::kLook: break;
@@ -124,15 +126,26 @@ void Ui::handle(const InputEvent& e) {
                 case Key::kDown: case Key::kPadDown: move_focus(0, 1); break;
                 case Key::kLeft: case Key::kPadWest: move_focus(-1, 0); break;
                 case Key::kRight: case Key::kPadEast: move_focus(1, 0); break;
+                case Key::kPadTop:
+                    if (main_) activate(main_);
+                    break;
                 case Key::kReturn: case Key::kSpace: case Key::kPadBottom:
                     if (e.repeat) break;
+                    if (e.key == Key::kReturn && main_ && top_layer() == 0) {
+                        activate(main_);
+                        break;
+                    }
                     show_focus_ = true;
-                    activate(focus_ ? focus_ : first_);
+                    if (!focus_) focus_ = first_;
+                    activate(focus_);
                     break;
+                case Key::kTab: step_focus(shift_ ? -1 : 1); break;
+                case Key::kShift: shift_ = true; break;
                 default: break;
             }
             break;
         case InputEvent::What::kRelease:
+            if (e.key == Key::kShift) shift_ = false;
             if (e.key == Key::kMouseLeft) {
                 const Stop* s = under(pointer_);
                 if (held_ && s && s->id == held_) clicked_.push_back(held_);
@@ -141,6 +154,11 @@ void Ui::handle(const InputEvent& e) {
             }
             break;
     }
+}
+
+void Ui::focus_first(WidgetId w) {
+    first_ = w;
+    if (!focus_ && show_focus_) focus_ = w;
 }
 
 bool Ui::pressed(Key k) const { return !asleep && std::find(keys_.begin(), keys_.end(), k) != keys_.end(); }
@@ -197,6 +215,7 @@ void Ui::end() {
     keys_.clear();
     wheel_ = 0;
     dragged_ = {};
+    sideways_ = false;
     if (motion_.size() > 512) std::erase_if(motion_, [&](const auto& m) { return now_ - m.second.seen > 5; });
     if (tapped_.size() > 64) std::erase_if(tapped_, [&](const auto& t) { return now_ - t.second > 1; });
 }
@@ -436,6 +455,49 @@ void Ui::spinner(float2 centre, float radius, float width, float dash) {
     const float turn = calm ? 0 : float(std::fmod(now_ * 300, 360));
     const float run = dash / radius * 180 / kPi;
     paint.arc(centre, radius, width * 0.4375f, turn, run, kSun, width * 0.28125f);
+}
+
+float Ui::text_within(std::string_view s, float x, float y, float width, TextStyle style) {
+    const float full = paint.measure(s, style);
+    if (full <= width) return paint.text(s, x, y, style);
+    const float height = paint.line_height(style), size = max(style.size * width / full, min(style.size, 13.f));
+    style.size = size;
+    y += (height - paint.line_height(style)) * 0.5f;
+    std::string shorter(s);
+    while (shorter.size() > 1 && paint.measure(shorter, style) > width) {
+        size_t cut = shorter.size() - 1;
+        if (shorter.size() > 3 && shorter.compare(shorter.size() - 3, 3, "…") == 0) cut = shorter.size() - 4;
+        while (cut > 0 && (uint8_t(shorter[cut]) & 0xC0) == 0x80) --cut;
+        shorter.resize(cut);
+        while (!shorter.empty() && shorter.back() == ' ') shorter.pop_back();
+        shorter += "…";
+    }
+    return paint.text(shorter, x, y, style);
+}
+
+void Ui::dashed_box(Rect r, float radius, float width, float dash, Colour c) {
+    r = r.grown(-width * 0.5f);
+    radius -= width * 0.5f;
+    const float side_x = r.w - 2 * radius, side_y = r.h - 2 * radius, turn = radius * kPi * 0.5f, all = 2 * (side_x + side_y) + 4 * turn;
+    auto point = [&](float s) -> float2 {  // Clockwise from the start of the top edge.
+        s = std::fmod(s, all);
+        const float2 corners[4] = {{r.right() - radius, r.y + radius}, {r.right() - radius, r.bottom() - radius}, {r.x + radius, r.bottom() - radius}, {r.x + radius, r.y + radius}};
+        for (int i = 0; i < 4; ++i) {
+            const float side = i % 2 ? side_y : side_x, angle = float(i) * kPi * 0.5f;
+            const float2 along(cos(angle), sin(angle)), out(sin(angle), -cos(angle));
+            if (s < side) return corners[i] + out * radius + along * (s - side);
+            s -= side;
+            if (s < turn) {
+                const float a = angle + s / radius;
+                return corners[i] + float2(sin(a), -cos(a)) * radius;
+            }
+            s -= turn;
+        }
+        return corners[3];
+    };
+    const int count = max(int(std::round(all / (dash * 1.8f))), 4);
+    const float step = all / float(count), run = step - dash * 0.8f - width * 0.6f;
+    for (int i = 0; i < count; ++i) paint.stroke(point(float(i) * step), point(float(i) * step + run), width, c);
 }
 
 TextStyle Ui::on_scene(float size, Colour c, Font f) {

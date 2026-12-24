@@ -37,6 +37,18 @@ constexpr float kPressDown = 0.09f, kPressUp = 0.22f, kPanelIn = 0.28f, kPanelOu
                 kFrenzyBanner = 0.6f;
 constexpr float kSpringOvershoot = 0.1f;
 
+// Team colours. Players who cannot tell the usual two apart can pick another pair.
+struct TeamColours {
+    Colour bright, deep;             // For small things, and for large panels behind light text.
+    Colour quiet;                    // For icons on dark, see-through panels.
+    Colour on_bright;                // Icons on the bright colour.
+};
+constexpr TeamColours kTeamColours[3][2] = {
+    {{kHunter, kHunterDeep, rgb(0xff9b7a), kPaper}, {kProp, kPropDeep, kQuiet, kInk}},
+    {{rgb(0xe0a106), rgb(0x6e4a00), rgb(0xffd566), kInk}, {rgb(0x3f7fe8), rgb(0x173f86), rgb(0x9cc4ff), kPaper}},
+    {{rgb(0xd2322a), rgb(0x7d1512), rgb(0xff8f86), kPaper}, {rgb(0xf3efe6), rgb(0x47505c), rgb(0xffffff), kInk}},
+};
+
 // Each player keeps one of these for the whole match.
 constexpr Colour kPlayers[12] = {rgb(0xffc23c), rgb(0xe2a93b), rgb(0x2b63c6), rgb(0x8b9560), rgb(0xc5352b), rgb(0x7fa3a8),
                                  rgb(0xd0703f), rgb(0x1f8f88), rgb(0xb5713a), rgb(0x6e7fa8), rgb(0xf2e2c4), rgb(0x8a4b2a)};

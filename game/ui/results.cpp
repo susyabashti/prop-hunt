@@ -1,0 +1,198 @@
+// Scores during a round, the end of a round and the end of the match.
+#include <algorithm>
+#include <cstdio>
+
+#include "ui/interface.h"
+
+namespace ph {
+
+using namespace theme;
+
+namespace {
+
+TextStyle headline(float size, Colour c, float outline, float drop) {
+    TextStyle t = display(size, c);
+    t.outline = outline;
+    t.drop = drop;
+    return t;
+}
+std::string count_of(int n, const char* one, const char* many) { return std::to_string(n) + " " + (n == 1 ? one : many); }
+
+}  // namespace
+
+// One row for each player of a team. During a round the columns suit the team; at the end everyone has played both.
+void Interface::score_table(Rect r, const HudState& hud, Team team, bool whole_match, Colour fill, std::string_view title) {
+    Painter& p = ui_.paint;
+    const bool hunters = team == Team::kHunters;
+    p.box(r, {.fill = fill, .radius = 30, .line = 2, .line_colour = kPaper.with(0.14f), .shadow = {24, 60, kInk.with(0.35f)}});
+    float x = r.x + 32;
+    if (!whole_match) p.icon(hunters ? "hunter" : "prop", {x, r.y + 32, 32, 32}, kPaper), x += 44;
+    p.text(title, x, r.y + 31.3f, display(28, kPaper));
+    const char* heads[3] = {whole_match || hunters ? "Found" : "Hid for", whole_match ? "Hidden" : hunters ? "Fooled" : "Baited", whole_match ? "Fooled" : "Ping"};
+    auto column = [&](int i) { return r.right() - 22 - 78 * (3 - float(i)) + 39; };
+    for (int i = 0; i < 3; ++i) p.text(heads[i], column(i), r.y + 38.5f, body(14, kPaper).at(Align::kCentre));
+    float y = r.y + 76;
+    for (const HudPlayer& m : hud.players) {
+        if (m.team != team) continue;
+        const Colour c = m.you ? kInk : kPaper;
+        if (m.you) p.fill({r.x + 22, y, r.w - 44, 48}, kSun, 14);
+        const float dim = whole_match || (m.alive && m.connected) ? 1.f : 0.7f;
+        ui_.player_badge({r.x + 36, y + 6, 36, 36}, player_colour(m.colour), !hunters && !whole_match, 2, 11);
+        const std::string name = m.you ? "You" : m.name;
+        const float w = p.text(name, r.x + 84, y + 13, display(19, c.with(dim)));
+        float after = r.x + 84 + w + 12;
+        if (!whole_match && !m.alive) p.icon("close", {after, y + 16, 16, 16}, c.with(0.8f)), after += 26;
+        if (!whole_match && m.talking) p.icon("sound", {after, y + 15, 18, 18}, c), after += 28;
+        if (!m.connected) p.text("Lost connection", after, y + 14.5f, body(14, c, Font::kBody));
+        const std::string hid = clock_text(float(m.seconds_survived)), ping = m.bot ? "Bot" : std::to_string(m.ping_ms);
+        const std::string cells[3] = {whole_match || hunters ? std::to_string(m.pops) : hid, whole_match ? hid : std::to_string(hunters ? m.decoys_popped : m.shots_baited), whole_match ? std::to_string(m.decoys_popped) : ping};
+        for (int i = 0; i < 3; ++i) p.text(cells[i], column(i), y + 12.5f, body(17, c).at(Align::kCentre));
+        y += 52;
+    }
+}
+
+void Interface::scores(const HudState& hud) {
+    Painter& p = ui_.paint;
+    p.veil(kInk.with(0.26f), covered_ ? 26 : 7);
+    clock(hud);
+    score_table({106, 190, 600, 410}, hud, Team::kHunters, false, team_colours(true).deep, "Hunters");
+    score_table({734, 190, 600, 410}, hud, Team::kProps, false, team_colours(false).deep, "Props");
+    const TextStyle strong = body(16, kPaper), light = body(16, kPaper, Font::kBody);
+    const std::string round = "Round " + std::to_string(hud.round) + ", first to " + std::to_string(hud.wins_needed);
+    const std::string_view secret = "What Props are hiding as stays secret until they pop";
+    const float a = p.measure(hud.map_name, strong), b = p.measure(round, strong), c = p.measure(secret, light), w = 22 + a + 26 + b + 26 + c + 22;
+    const Rect r{720 - w * 0.5f, 624, w, 45.6f};
+    ui_.smoke(r, 18, 0.6f);
+    p.text(hud.map_name, r.x + 22, 635, strong);
+    p.text(round, r.x + 22 + a + 26, 635, strong);
+    p.text(secret, r.x + 22 + a + 26 + b + 26, 635, light);
+    const KeyPair& k = settings.bindings[size_t(Action::kScores)];
+    ui_.hints(720, 842, {{label_of(k.keyboard), label_of(k.pad, ui_.brand), "Hold to see this"}}, Align::kCentre);
+}
+
+// A box for each round a team needs, with a check in the ones it has won.
+void Interface::win_boxes(float x, float y, int wins, int needed, bool from_right) {
+    Painter& p = ui_.paint;
+    for (int i = 0; i < needed; ++i) {
+        const Rect r{from_right ? x - 38 - 47 * float(i) : x + 47 * float(i), y, 38, 38};
+        p.box(r, {.fill = i < wins ? kSun : kInk.with(0.3f), .radius = 12, .line = 3});
+        if (i < wins) p.icon("check", {r.x + 9, r.y + 9, 20, 20}, kInk);
+    }
+}
+
+void Interface::round_over(const HudState& hud) {
+    Painter& p = ui_.paint;
+    const HudRoundEnd& end = hud.round_end;
+    const bool hunters = end.winner == Team::kHunters;
+    const Rect all = whole();
+    const Colour shade = team_colours(hunters).deep;
+    const float in = ease_out(hud.stage_age / 0.4f);
+    p.push_opacity(in);
+    p.box({all.x, all.y, all.w, all.h * 0.45f}, {.fill = shade.with(0.55f), .fill_low = shade.with(0.12f), .smooth = true});
+    p.box({all.x, all.y + all.h * 0.45f, all.w, all.h * 0.55f}, {.fill = shade.with(0.12f), .fill_low = kInk.with(0.45f), .smooth = true});
+
+    const float land = ui_.calm ? 1 : mix(1.35f, 1.f, spring_out(hud.stage_age / 0.45f));
+    p.push_turn({720, 220}, 0, land);
+    p.box({674, 92, 92, 92}, {.fill = team_colours(hunters).bright, .radius = 30, .line = 4, .lip = 6});
+    p.icon(hunters ? "hunter" : "prop", {690, 108, 60, 60}, team_colours(hunters).on_bright);
+    p.text(hunters ? "Hunters win" : "Props win", 720, 195, headline(96, kPaper, 7, 8).at(Align::kCentre));
+    p.pop();
+    const std::string how = hunters ? "Every Prop found with " + clock_text(end.seconds_to_spare) + " left"
+                            : hud.props_hiding == 1 ? "One Prop was never found" : count_of(hud.props_hiding, "Prop was", "Props were") + " never found";
+    p.text(how, 720, 314, Ui::on_scene(26, kPaper, Font::kDisplay).at(Align::kCentre));
+
+    // Where the match stands.
+    const std::string score = std::to_string(hud.my_wins) + " – " + std::to_string(hud.their_wins);
+    const float boxes = 47 * float(hud.wins_needed) - 9, middle = p.measure(score, display(54)), w = 28 + boxes + 30 + middle + 30 + boxes + 28, x = 720 - w * 0.5f;
+    ui_.smoke({x, 404, w, 106.25f}, 30, 0.6f);
+    p.text("Your team", x + 28 + boxes, 424, body(15, kPaper).at(Align::kRight));
+    p.text("Other team", x + w - 28 - boxes, 424, body(15, kPaper));
+    win_boxes(x + 28, 452.25f, hud.my_wins, hud.wins_needed, false);
+    win_boxes(x + w - 28, 452.25f, hud.their_wins, hud.wins_needed, true);
+    p.text(score, 720, 426.1f, display(54, kPaper).at(Align::kCentre));
+
+    // The last one standing, and what comes next.
+    const float up = ui_.calm ? 0 : 40 * (1 - spring_out((hud.stage_age - 0.3f) / 0.4f));
+    p.push_opacity(saturate((hud.stage_age - 0.3f) / 0.2f));
+    p.push({0, up}, 1);
+    const bool last = !end.last_prop.empty();
+    const float left = last ? 239 : 485;
+    if (last) {
+        ui_.paper({left, 696, 470, 140});
+        const PictureId picture = form_picture(end.last_form);
+        if (picture) p.picture(picture, {left + 24, 714, 104, 104});
+        else p.icon("prop", {left + 34, 724, 84, 84}, kInk.with(0.75f));
+        bool prop_you = false, hunter_you = false;
+        const std::string prop = player_name(hud, end.last_prop, prop_you), hunter = player_name(hud, end.found_by, hunter_you);
+        p.text("Last one standing", left + 146, 727.9f, body(15, kMute));
+        ui_.text_within(prop + (end.last_form >= 0 ? std::string(", as ") + form_with_article(end.last_form) : std::string()), left + 146, 748.2f, 300, display(26));
+        p.text(end.found_by.empty() ? "Never found" : "Found by " + std::string(hunter_you ? "you" : hunter), left + 146, 781.5f, body(16, kInk, Font::kBody));
+    }
+    const bool hide_next = hud.team == Team::kHunters;
+    const float next = last ? 731 : left;
+    p.box({next, 696, 470, 140}, {.fill = team_colours(!hide_next).deep, .radius = 28, .shadow = {24, 60, kInk.with(0.28f)}});
+    p.icon(hide_next ? "hunter" : "prop", {next + 24, 744, 44, 44}, kPaper);
+    p.icon("arrow-right", {next + 78, 753, 26, 26}, kPaper);
+    p.icon(hide_next ? "prop" : "hunter", {next + 114, 740, 52, 52}, team_colours(!hide_next).quiet);
+    p.text("Swap sides", next + 186, 736, display(28, kPaper));
+    const int seconds = max(int(std::ceil(hud.seconds_left)), 0);
+    p.text(std::string("You ") + (hide_next ? "hide" : "hunt") + " next, in " + count_of(seconds, "second", "seconds"), next + 186, 771.4f, body(16, kPaper));
+    p.pop();
+    p.pop();
+    p.pop();
+}
+
+void Interface::match_over(const HudState& hud) {
+    Painter& p = ui_.paint;
+    p.veil(kInk.with(0.2f), 7, 1.08f);
+    const float land = ui_.calm ? 1 : mix(1.3f, 1.f, spring_out(hud.stage_age / 0.5f));
+    p.push_turn({250, 100}, 0, land);
+    p.text(hud.won_match ? "You win!" : "Good game", 60, 40, headline(104, hud.won_match ? kSun : kPaper, 7.5f, 8));
+    p.pop();
+    const float boxes = 47 * float(hud.wins_needed) - 9;
+    const std::string score = std::to_string(hud.my_wins) + " – " + std::to_string(hud.their_wins);
+    TextStyle t = display(60, kPaper).at(Align::kCentre);
+    t.drop = 4;
+    const float score_w = p.measure(score, t), x = 1380 - boxes * 2 - score_w - 44;
+    win_boxes(x, 73, hud.my_wins, hud.wins_needed, false);
+    p.text(score, x + boxes + 22 + score_w * 0.5f, 58, t);
+    win_boxes(1380, 73, hud.their_wins, hud.wins_needed, true);
+
+    // Three small honours, for either team.
+    struct Honour {
+        const char* what;
+        int HudPlayer::*value;
+    };
+    static const Honour honours[] = {{"Sharpest eyes", &HudPlayer::pops}, {"Best hider", &HudPlayer::seconds_survived}, {"Most fooled", &HudPlayer::decoys_popped}};
+    for (int i = 0; i < 3; ++i) {
+        const Honour& h = honours[i];
+        const HudPlayer* best = nullptr;
+        for (const HudPlayer& m : hud.players)
+            if (m.*h.value > 0 && (!best || m.*h.value > best->*h.value)) best = &m;
+        const float late = saturate((hud.stage_age - 0.35f - 0.12f * float(i)) / 0.35f);
+        const Rect r{60 + 446.67f * float(i), 194 + (ui_.calm ? 0 : 30 * (1 - spring_out(late))), 426.67f, 104};
+        p.push_opacity(ease_out(late));
+        ui_.paper(r, 26);
+        if (best) ui_.player_badge({r.x + 14, r.y + 18, 68, 68}, player_colour(best->colour), i == 1, 3, 20);
+        else p.fill({r.x + 14, r.y + 18, 68, 68}, kWell, 20);
+        p.text(h.what, r.x + 96, r.y + 18.2f, body(15, kMute));
+        p.text(!best ? "Nobody" : best->you ? "You" : best->name, r.x + 96, r.y + 38.4f, display(24));
+        const int v = best ? best->*h.value : 0;
+        p.text(i == 0 ? "Found " + count_of(v, "Prop", "Props") : i == 1 ? "Hidden for " + clock_text(float(v)) : "Shot " + count_of(v, "decoy", "decoys"), r.x + 96, r.y + 65.6f, body(15, kInk, Font::kBody));
+        p.pop();
+    }
+    const Team mine = hud.team, other = mine == Team::kHunters ? Team::kProps : Team::kHunters;
+    score_table({60, 326, 650, 410}, hud, mine, true, kInk.with(0.88f), "Your team");
+    score_table({730, 326, 650, 410}, hud, other, true, kInk.with(0.88f), "Other team");
+
+    int want = 0;
+    bool me = false;
+    for (const HudPlayer& m : hud.players) want += m.wants_rematch, me = me || (m.you && m.wants_rematch);
+    ui_.focus_first(Ui::id("again"));
+    ui_.main_action(Ui::id("again"));
+    if (ui_.button(Ui::id("to-main"), {358.9f, 787, 194.9f, 70}, "Main menu", {.text = 26})) ask(Request::What::kLeaveMatch);
+    if (ui_.button(Ui::id("again"), {573.8f, 784, 275.6f, 76}, me ? "Waiting" : "Play again", {.kind = me ? ButtonKind::kSecond : ButtonKind::kMain, .icon = me ? "check" : "play", .text = 34, .icon_size = 36})) ask(Request::What::kPlayAgain, me ? 0 : 1);
+    p.text(std::to_string(want) + " of " + std::to_string(hud.players.size()) + " want to play again", 869.4f, 809.5f, Ui::on_scene(17));
+}
+
+}  // namespace ph
