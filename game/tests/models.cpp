@@ -157,14 +157,14 @@ void broken_files_give_a_reason() {
 }
 
 void directions_survive_packing() {
-    float worst = 1;
+    float worst = 0;
     for (int i = 0; i < 2000; ++i) {
         const float y = 1 - 2 * (float(i) + 0.5f) / 2000, a = float(i) * 2.39996f, r = sqrt(1 - y * y);
         const float3 d(r * cos(a), y, r * sin(a));
-        worst = min(worst, dot(d, unpack_direction(pack_direction(d))));
-        worst = min(worst, dot(d, unpack_direction(pack_tangent(d, -1))));
+        worst = max(worst, length(d - unpack_direction(pack_direction(d))));
+        worst = max(worst, length(d - unpack_direction(pack_tangent(d, -1))));
     }
-    CHECK(worst > 0.9999999f, "off by %.4f degrees", acos(min(worst, 1.f)) * 180 / kPi);
+    CHECK(worst < 1.75e-4f, "off by %.4f degrees", worst * 180 / kPi);
     CHECK(tangent_side(pack_tangent({1, 0, 0}, -1)) == -1 && tangent_side(pack_tangent({-0.3f, 0.2f, 0.9f}, 1)) == 1, "the side is lost");
 }
 
@@ -217,7 +217,8 @@ void actors_stay_inside_their_bounds() {
     CHECK(scene.instances[0].hunter && !scene.instances[1].hunter && scene.instances[0].moves, "the edge light is on the wrong actor");
     const Model& m = *scene.models[model].model;
     size_t outside = 0;
-    for (float time = 0; time <= 1; time += 0.1f) {
+    for (int step = 0; step <= 10; ++step) {
+        const float time = float(step) / 10;
         scene.actors[a].pose = Pose::rest(m.nodes);
         scene.actors[a].pose.mix_in(m.clips[0], time, 1, m.nodes);
         update_actor(scene, a);

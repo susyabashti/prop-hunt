@@ -270,6 +270,8 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
             const bool solo = i >= flowing;
             float progress = solo ? float(i - flowing) / float(alone) : float(std::max(i, 0)) / float(flowing), time = float(i + warm_up) / 120.f;
             animate(scene, time);
+            try_out.update(scene, tour(progress), 1.f / 120);
+            if (try_out.hands && try_out.hands->ready()) try_out.hands->reload();  // Always busy, so the time includes it.
             renderer->draw(scene, tour(progress), time, target, nil, [&, i, solo](const FrameTiming& t) {
                 std::lock_guard<std::mutex> hold(lock);
                 if (i >= 0) {

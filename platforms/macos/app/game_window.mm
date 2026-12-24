@@ -257,7 +257,10 @@ constexpr float kStickTurn = 3.2f;
     key(NSEventTypeKeyDown, kKeyW, @"w");
     // Step the game directly, so the result does not depend on the window being visible.
     auto play = [self](float seconds) {
-        for (int i = 0; i < int(seconds * 60 + 0.5f); ++i) [self readInputFor:kStepSeconds];
+        for (int i = 0; i < int(seconds * 60 + 0.5f); ++i) {
+            [self readInputFor:kStepSeconds];
+            self->_tryOut.update(*self->_scene, self->_camera, kStepSeconds);
+        }
     };
     play(0.7f);
     const float walked = length(_player->state().position - from), turned = _camera.yaw - yaw;
@@ -265,6 +268,24 @@ constexpr float kStickTurn = 3.2f;
     key(NSEventTypeKeyDown, kKeySpace, @" ");
     play(0.2f);
     const float height = _player->state().position.y;
+    // With --hands, a click fires and R reloads. A click during the reload does nothing.
+    bool hands_ok = true;
+    if (const Hands* hands = _tryOut.hands.get()) {
+        auto click = [self] {
+            [self->_view mouseDown:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:NSMakePoint(200, 200) modifierFlags:0 timestamp:0 windowNumber:self->_window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1]];
+        };
+        play(2);
+        click();
+        play(0.05f);
+        hands_ok = hands->clip() && hands->clip()->name == "fire";
+        [_view mouseUp:[NSEvent mouseEventWithType:NSEventTypeLeftMouseUp location:NSMakePoint(200, 200) modifierFlags:0 timestamp:0 windowNumber:_window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:0]];
+        key(NSEventTypeKeyDown, kKeyR, @"r");
+        key(NSEventTypeKeyUp, kKeyR, @"r");
+        click();
+        play(0.5f);
+        hands_ok = hands_ok && hands->clip()->name == "reload";
+        printf("hands %s, ", hands_ok ? "ok" : "FAILED");
+    }
     // Command-3 in the View menu starts the change to the Final Frenzy light.
     NSEvent* menu = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:NSEventModifierFlagCommand timestamp:NSProcessInfo.processInfo.systemUptime
                                  windowNumber:_window.windowNumber context:nil characters:@"3" charactersIgnoringModifiers:@"3" isARepeat:NO keyCode:20];
@@ -280,7 +301,7 @@ constexpr float kStickTurn = 3.2f;
     fflush(stdout);
     [self stopDrawing];
     _renderer->wait_until_idle();
-    exit(walk_ok && turn_ok && jump_ok && size_ok && light_ok && esc_ok ? 0 : 1);
+    exit(walk_ok && turn_ok && jump_ok && size_ok && light_ok && esc_ok && hands_ok ? 0 : 1);
 }
 
 // Safe to call more than once. Invalidating the same display link twice crashes inside QuartzCore.
