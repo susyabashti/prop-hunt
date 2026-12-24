@@ -36,10 +36,12 @@ void Client::advance(double seconds, const std::function<Input()>& sample) {
         state_ = State::kLost;
         return;
     }
-    if (!ready()) return;
-    keep_time(steps);
-    while (my_time_ >= double(my_tick_) + 1) take_step(sample);
-    draw_up();
+    if (ready()) {
+        keep_time(steps);
+        while (my_time_ >= double(my_tick_) + 1) take_step(sample);
+        draw_up();
+    }
+    link_->flush();
 }
 
 void Client::read(const Bytes& bytes) {

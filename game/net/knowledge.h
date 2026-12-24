@@ -7,13 +7,37 @@
 //     back under a new number, while the old one stays where it was last seen until the Hunter looks;
 //   - sounds have a place, slightly blurred, and never say which object or player made them.
 #pragma once
+#include <memory>
+
 #include "net/view.h"
 
 namespace ph {
 
+struct Region {
+    float3 lo, hi;
+};
+
+// Tells what cannot possibly be seen because walls are in the way.
+class Sight {
+public:
+    explicit Sight(const Map& map);
+    // False only if no line from anywhere in `eyes` to anywhere in `thing` gets past the walls. Openings
+    // narrower than half a metre may be missed, so a map must not rely on seeing through those.
+    bool may_see(const Region& eyes, const Region& thing) const;
+
+private:
+    struct Wall {
+        float3 middle, half;
+        Quat back;
+        bool straight;
+    };
+    static bool blocks(const Wall& wall, float3 from, float3 to);
+    std::vector<Wall> walls_;
+};
+
 class Knowledge {
 public:
-    explicit Knowledge(uint32_t seed) : random_(seed | 1) {}
+    Knowledge(std::shared_ptr<const Sight> sight, uint32_t seed) : sight_(std::move(sight)), random_(seed | 1) {}
 
     // Fills in what `viewer` is shown now. `base` is what their machine is known to have, and `most`
     // is how many objects may differ from it, which keeps every message small.
@@ -27,20 +51,23 @@ private:
         uint16_t real = 0;     // 0 once it has moved away unseen.
         bool still_there = false;
     };
+    // Things that were out of sight from one small part of the map. They need no second look until
+    // the Hunter or the thing has moved.
+    struct Unseen {
+        uint16_t real = 0;
+        GridPose pose;
+    };
     void look_as_hunter(const Match& match, int viewer, const View& base, int most, View& out);
     uint16_t new_alias();
     uint32_t random_bits();
 
     std::vector<Known> known_;
+    std::shared_ptr<const Sight> sight_;
+    std::vector<Unseen> unseen_;
+    Region eyes_;
     uint32_t random_;
     uint32_t blur_ = 1;        // Changes each round.
     int round_ = -1;
 };
-
-// True unless a wall is certain to be in the way, wherever in `eyes` the viewer is.
-struct Region {
-    float3 lo, hi;
-};
-bool might_see(const Map& map, const Region& eyes, const Region& thing);
 
 }  // namespace ph

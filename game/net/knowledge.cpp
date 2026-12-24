@@ -5,23 +5,20 @@
 namespace ph {
 namespace {
 
-bool crosses(float3 from, float3 to, float3 half) {
-    float begin = 0, end = 1;
-    const float a[3] = {from.x, from.y, from.z}, d[3] = {to.x - from.x, to.y - from.y, to.z - from.z}, h[3] = {half.x, half.y, half.z};
-    for (int i = 0; i < 3; ++i) {
-        if (abs(d[i]) < 1e-6f) {
-            if (abs(a[i]) > h[i]) return false;
-            continue;
-        }
-        const float s = (-h[i] - a[i]) / d[i], t = (h[i] - a[i]) / d[i];
-        begin = max(begin, min(s, t));
-        end = min(end, max(s, t));
-        if (begin > end) return false;
-    }
-    return true;
+// Points across a region, no further apart than `apart`.
+void sample(const Region& r, float apart, std::vector<float3>& out) {
+    out.clear();
+    const float3 size = r.hi - r.lo;
+    const auto count = [&](float length) { return max(1, int(std::ceil(length / apart))); };
+    const int nx = count(size.x), ny = count(size.y), nz = count(size.z);
+    for (int y = 0; y <= ny; ++y)
+        for (int z = 0; z <= nz; ++z)
+            for (int x = 0; x <= nx; ++x) {
+                // Lines from the inside are no different from lines from the edge.
+                if (x > 0 && x < nx && y > 0 && y < ny && z > 0 && z < nz) continue;
+                out.push_back(r.lo + size * float3(float(x) / float(nx), float(y) / float(ny), float(z) / float(nz)));
+            }
 }
-
-float3 corner(const Region& r, int i) { return {i & 1 ? r.hi.x : r.lo.x, i & 2 ? r.hi.y : r.lo.y, i & 4 ? r.hi.z : r.lo.z}; }
 
 Region region_of(const SeenObject& o) {
     const Pose pose = from_grid(o.pose);
@@ -37,8 +34,8 @@ Region region_of(const SeenObject& o) {
 }
 
 SeenObject describe(const Match& match, const Object& o) {
-    // Only what can be seen: a shape, somewhere. An unlocked Prop sways, which can be seen too.
-    return {o.id, o.form, to_grid(o.sways ? swaying(o.pose, match.now(), o.owner) : o.pose)};
+    // Only what can be seen: a shape, somewhere.
+    return {o.id, o.form, to_grid(as_seen(o, match.now()))};
 }
 
 bool by_id(const SeenObject& a, const SeenObject& b) { return a.id < b.id; }
@@ -63,22 +60,49 @@ float3 heard_at(float3 at, float3 ear, uint32_t blur) {
 
 }  // namespace
 
-bool might_see(const Map& map, const Region& eyes, const Region& thing) {
-    // If every line between a corner of one region and a corner of the other crosses the same wall,
-    // then so does every line between them.
-    for (int index : map.blinds) {
-        const StaticSolid& wall = map.solids[size_t(index)];
-        const Quat back = inverse(wall.pose.turn);
-        const float3 half = wall.shape.size * 0.5f - float3(0.06f, 0.06f, 0.06f);
+Sight::Sight(const Map& map) {
+    for (int index : find_blinds(map)) {
+        const StaticSolid& s = map.solids[size_t(index)];
+        // A little smaller than it is, so that nothing at its edge is lost.
+        const float3 half = s.shape.size * 0.5f - float3(0.05f, 0.05f, 0.05f);
         if (half.x <= 0 || half.y <= 0 || half.z <= 0) continue;
-        const auto local = [&](float3 p) { return rotate(back, p - wall.pose.position) - float3(0, wall.shape.size.y * 0.5f, 0); };
-        float3 from[8], to[8];
-        for (int i = 0; i < 8; ++i) from[i] = local(corner(eyes, i)), to[i] = local(corner(thing, i));
-        bool all = true;
-        for (int i = 0; i < 64 && all; ++i) all = crosses(from[i / 8], to[i % 8], half);
-        if (all) return false;
+        const float3 middle = s.pose.position + rotate(s.pose.turn, {0, s.shape.size.y * 0.5f, 0});
+        walls_.push_back({middle, half, inverse(s.pose.turn), abs(s.pose.turn.w) > 0.99999f});
+    }
+}
+
+bool Sight::blocks(const Wall& w, float3 from, float3 to) {
+    float3 a = from - w.middle, d = to - from;
+    if (!w.straight) a = rotate(w.back, a), d = rotate(w.back, d);
+    float begin = 0, end = 1;
+    const float p[3] = {a.x, a.y, a.z}, v[3] = {d.x, d.y, d.z}, h[3] = {w.half.x, w.half.y, w.half.z};
+    for (int i = 0; i < 3; ++i) {
+        if (abs(v[i]) < 1e-6f) {
+            if (abs(p[i]) > h[i]) return false;
+            continue;
+        }
+        const float s = (-h[i] - p[i]) / v[i], t = (h[i] - p[i]) / v[i];
+        begin = max(begin, min(s, t));
+        end = min(end, max(s, t));
+        if (begin > end) return false;
     }
     return true;
+}
+
+bool Sight::may_see(const Region& eyes, const Region& thing) const {
+    thread_local std::vector<float3> from, to;
+    sample(eyes, 0.6f, from);
+    sample(thing, 0.6f, to);
+    size_t last = 0;
+    for (float3 a : from)
+        for (float3 b : to) {
+            if (last < walls_.size() && blocks(walls_[last], a, b)) continue;
+            bool blocked = false;
+            for (size_t i = 0; i < walls_.size() && !blocked; ++i)
+                if (blocks(walls_[i], a, b)) blocked = true, last = i;
+            if (!blocked) return true;
+        }
+    return false;
 }
 
 uint32_t Knowledge::random_bits() {
@@ -107,6 +131,7 @@ void Knowledge::look(const Match& match, int viewer, const View& base, int most,
     if (round_ != r.round) {
         round_ = r.round;
         known_.clear();
+        unseen_.clear();
         blur_ = random_bits();
     }
 
@@ -193,11 +218,24 @@ void Knowledge::look_as_hunter(const Match& match, int viewer, const View& base,
         known_.clear();
         return;
     }
-    // Everywhere the eye may get to before the next few messages arrive.
+    // Everywhere the eye may get to before the next few messages arrive, in steps of a quarter metre.
     const float3 eye = me.motion.position + float3(0, kHunterEye, 0), soon = eye + me.motion.velocity * 0.25f;
-    const float3 margin(0.7f, 0.6f, 0.7f);
-    const Region eyes{float3(min(eye.x, soon.x), min(eye.y, soon.y), min(eye.z, soon.z)) - margin, float3(max(eye.x, soon.x), max(eye.y, soon.y), max(eye.z, soon.z)) + margin};
-    const auto visible = [&](const SeenObject& o) { return might_see(match.map(), eyes, region_of(o)); };
+    const float3 margin(0.6f, 0.4f, 0.6f);
+    const auto down = [](float v) { return std::floor(v * 4) / 4; };
+    const auto up = [](float v) { return std::ceil(v * 4) / 4; };
+    const float3 lo = float3(min(eye.x, soon.x), min(eye.y, soon.y), min(eye.z, soon.z)) - margin, hi = float3(max(eye.x, soon.x), max(eye.y, soon.y), max(eye.z, soon.z)) + margin;
+    const Region eyes{{down(lo.x), down(lo.y), down(lo.z)}, {up(hi.x), up(hi.y), up(hi.z)}};
+    if (length(eyes.lo - eyes_.lo) + length(eyes.hi - eyes_.hi) > 0.001f) {
+        eyes_ = eyes;
+        unseen_.clear();
+    }
+    const auto visible = [&](const SeenObject& o, uint16_t real) {
+        for (const Unseen& u : unseen_)
+            if (u.real == real && u.pose == o.pose) return false;
+        if (sight_->may_see(eyes, region_of(o))) return true;
+        unseen_.push_back({real, o.pose});
+        return false;
+    };
 
     // What is known already, compared with how things really are.
     for (Known& k : known_) k.still_there = false;
@@ -212,14 +250,14 @@ void Knowledge::look_as_hunter(const Match& match, int viewer, const View& base,
         now.id = it->seen.id;
         it->still_there = true;
         if (now == it->seen) continue;
-        if (visible(it->seen) || visible(now)) {
+        if (visible(it->seen, 0) || visible(now, o.id)) {
             it->seen = now;
         } else {
             it->real = 0;
             it->still_there = false;
         }
     }
-    known_.erase(std::remove_if(known_.begin(), known_.end(), [&](const Known& k) { return !k.still_there && visible(k.seen); }), known_.end());
+    known_.erase(std::remove_if(known_.begin(), known_.end(), [&](const Known& k) { return !k.still_there && visible(k.seen, 0); }), known_.end());
 
     std::vector<SeenObject> shown;
     for (const Known& k : known_) shown.push_back(k.seen);
@@ -230,7 +268,7 @@ void Knowledge::look_as_hunter(const Match& match, int viewer, const View& base,
     for (const Object* o : unknown) {
         if (room <= 0) break;
         SeenObject s = describe(match, *o);
-        if (!visible(s)) continue;
+        if (!visible(s, o->id)) continue;
         s.id = new_alias();
         known_.push_back({s, o->id, true});
         shown.push_back(s);

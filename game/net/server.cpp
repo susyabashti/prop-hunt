@@ -11,6 +11,7 @@ const char* const kBotNames[] = {"Clementine", "Buck", "Juniper", "Silas", "Mari
 
 Server::Server(ServerLink& link, const ServerOptions& options)
     : link_(link), options_(options), match_(make_map(options.map), options.rules, uint32_t(options.seed ^ options.seed >> 32)), random_state_(options.seed * 0x9E3779B97F4A7C15ull + 1) {
+    sight_ = std::make_shared<const Sight>(match_.map());
     if (options.bots) paths_ = std::make_shared<const Paths>(match_.map());
 }
 
@@ -57,6 +58,7 @@ void Server::step() {
     match_.step(inputs);
     for (int i = 0; i < kMaxPlayers; ++i)
         if (seats_[size_t(i)].here) send_to(i);
+    link_.flush();
 }
 
 void Server::keep_bots() {
@@ -187,7 +189,7 @@ void Server::welcome(PeerId peer, const Hello& hello) {
     s.person = s.here = true;
     s.peer = peer;
     s.newest_input = match_.now();
-    s.knowledge = std::make_unique<Knowledge>(uint32_t(random_bits()));
+    s.knowledge = std::make_unique<Knowledge>(sight_, uint32_t(random_bits()));
     Player& p = match_.players()[size_t(player)];
     p.connected = true;
     if (allowed(hello.loadout)) p.loadout = hello.loadout;
@@ -251,7 +253,9 @@ void Server::send_to(int player) {
     }
     std::vector<Event> events;
     s.knowledge->listen(match_, player, events);
-    if (!events.empty()) link_.send(s.peer, write_events(now, events), Delivery::kInOrder);
+    // Forty at most fit in one network packet.
+    for (size_t from = 0; from < events.size(); from += 40)
+        link_.send(s.peer, write_events(now, {events.begin() + long(from), events.begin() + long(std::min(events.size(), from + 40))}), Delivery::kInOrder);
 
     static const View kNothing;
     const View& kept = s.views[s.has_view % kViewsKept];

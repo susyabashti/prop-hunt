@@ -64,6 +64,7 @@ private:
     ServerOptions options_;
     Match match_;
     std::shared_ptr<const Paths> paths_;
+    std::shared_ptr<const Sight> sight_;
     std::array<std::unique_ptr<Bot>, kMaxPlayers> bots_;
     std::array<Seat, kMaxPlayers> seats_;
     std::vector<ServerLink::Happening> happenings_;

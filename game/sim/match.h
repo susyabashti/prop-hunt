@@ -51,8 +51,8 @@ struct Object {
     bool sways = false;             // An unlocked Prop is never quite still.
 };
 
-// An unlocked Prop never stands quite still. Everyone sees the same sway.
-Pose swaying(const Pose& pose, Tick now, uint8_t player);
+// Where everyone sees an object. An unlocked Prop never stands quite still.
+Pose as_seen(const Object& object, Tick now);
 
 struct RoundState {
     Stage stage = Stage::kWaiting;

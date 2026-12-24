@@ -4,10 +4,11 @@
 
 namespace ph {
 
-Pose swaying(const Pose& pose, Tick now, uint8_t player) {
-    const double t = double(now) / kStepsPerSecond, phase = double(player) * 1.7;
+Pose as_seen(const Object& o, Tick now) {
+    if (!o.sways) return on_grid(o.pose);
+    const double t = double(now) / kStepsPerSecond, phase = double(o.owner) * 1.7;
     const float forward = 0.018f * float(std::sin(t * 2.1 + phase)), sideways = 0.014f * float(std::sin(t * 1.5 + phase * 2));
-    return {pose.position, unit(pose.turn * Quat{forward * 0.5f, 0, sideways * 0.5f, 1})};
+    return on_grid({o.pose.position, unit(o.pose.turn * Quat{forward * 0.5f, 0, sideways * 0.5f, 1})});
 }
 
 Match::Match(Map map, const Rules& rules, uint32_t seed)
@@ -140,7 +141,7 @@ void Match::copy_bodies() {
         }
     std::vector<Body>& bodies = solids_.bodies();
     bodies.clear();
-    for (const Object& o : objects_) bodies.push_back({o.id, o.form, o.pose, o.kind == Object::Kind::kProp});
+    for (const Object& o : objects_) bodies.push_back({o.id, o.form, as_seen(o, now_), o.kind == Object::Kind::kProp});
 }
 
 int Match::random_form(int not_this, int tier) {
@@ -182,7 +183,7 @@ void Match::scatter_objects() {
             const float3 at = spot.at + float3(cos(angle) * away, 0, sin(angle) * away);
             RayHit wall;
             if (solids_.ray(spot.at, normalize(at - spot.at), away, {0, false, true, {}}, wall)) continue;
-            place(at, spot.at.y > 1 && spot.at.y < 2 ? 3 : 2 + int(random_bits() % 2), random() * 360);
+            place(at, !(spot.tiers & 1) ? 3 : 2 + int(random_bits() % 2), random() * 360);
         }
     }
 }
@@ -373,7 +374,9 @@ void Match::remember() {
     now.tick = now_;
     for (int i = 0; i < kMaxPlayers; ++i) {
         const Player& p = players_[size_t(i)];
-        now.props[size_t(i)] = {p.present && p.actor.alive && p.actor.team == Team::kProps, p.object, p.actor.form, p.actor.pose()};
+        const Object* o = p.object ? object(p.object) : nullptr;
+        if (o && p.actor.alive) now.props[size_t(i)] = {true, p.object, p.actor.form, as_seen(*o, now_)};
+        else now.props[size_t(i)] = {};
     }
 }
 

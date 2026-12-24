@@ -24,12 +24,14 @@ struct Map {
     MapId id = MapId::kVillage;
     std::string name;
     std::vector<StaticSolid> solids;
-    std::vector<int> blinds;   // Boxes nobody can see through, by index. What is behind one is not sent to Hunters.
     std::vector<int> undrawn;  // Solids the greybox scene does not already show, by index.
     std::vector<LooseSpot> spots;
     std::vector<Spawn> hunter_spawns, prop_spawns;
     float3 lo, hi;             // Everything happens inside this box.
 };
+
+// Solids that hide whatever is behind them, by index: big boxes that cannot be seen through.
+std::vector<int> find_blinds(const Map& map);
 
 Map make_plaza();
 Map make_map(MapId id);

@@ -3,10 +3,12 @@
 #include <cstring>
 #include <map>
 
+#include "bot_match.h"
 #include "check.h"
 #include "net/client.h"
 #include "net/local_link.h"
 #include "net/server.h"
+#include "net/steady.h"
 
 using namespace ph;
 
@@ -171,13 +173,344 @@ void connection(const char* name, const Weather& weather, float most_corrections
     CHECK(pops_shown >= (pops - 1) * 12, "%d of %d pops were shown", pops_shown, pops * 12);
 }
 
+// Every view must come back exactly as it was written, from any earlier one.
+void views() {
+    BotMatch game(quick(), 11);
+    std::vector<Knowledge> minds;
+    for (uint32_t i = 0; i < 12; ++i) minds.emplace_back(std::make_shared<const Sight>(game.match.map()), i + 1);
+    std::array<View, 12> base;
+    size_t largest = 0;
+    for (int t = 0; t < 60 * 30; ++t) {
+        game.step();
+        for (int i = 0; i < 12; ++i) {
+            View view, back;
+            minds[size_t(i)].look(game.match, i, base[size_t(i)], kNewObjects, view);
+            const Bytes bytes = write_update({view.tick, base[size_t(i)].tick, 3}, view, base[size_t(i)]);
+            largest = std::max(largest, bytes.size());
+            BitReader in(bytes);
+            kind_from_server(in);
+            UpdateHead head;
+            read_update_head(in, head);
+            back.tick = head.tick;
+            CHECK(head.base == base[size_t(i)].tick && read_view(in, back, base[size_t(i)]) && equal(view, back), "a view changed on the way");
+            if ((t + i) % 9 == 0) base[size_t(i)] = view;
+        }
+    }
+    CHECK(largest < 1100, "an update of %zu bytes does not fit in one packet", largest);
+}
+
+// Reads everything Hunters are sent, as a cheat would.
+void secrets() {
+    BotMatch game(quick(), 5);
+    std::vector<Knowledge> minds;
+    for (uint32_t i = 0; i < 12; ++i) minds.emplace_back(std::make_shared<const Sight>(game.match.map()), i + 1);
+    std::array<View, 12> before;
+    long in_sight = 0, unseen = 0, covered = 0, hidden = 0, whistles = 0, exact = 0;
+    for (int t = 0; t < 60 * 100; ++t) {
+        game.step();
+        const Match& m = game.match;
+        const Stage stage = m.round().stage;
+        for (int i = 0; i < 12; ++i) {
+            const Actor& me = m.players()[size_t(i)].actor;
+            View view;
+            minds[size_t(i)].look(m, i, before[size_t(i)], kNewObjects, view);
+            std::vector<Event> events;
+            minds[size_t(i)].listen(m, i, events);
+            if (me.team != Team::kHunters) continue;
+            if (stage == Stage::kHiding) CHECK(view.objects.empty() && view.round.whistle_at == 0, "Hunters know something while the Props hide");
+            CHECK(view.mates.empty(), "a Hunter is told about living Props");
+            for (const Event& e : events) {
+                const bool of_prop = e.player < kMaxPlayers && m.players()[e.player].actor.team == Team::kProps;
+                if (e.what == What::kPropPopped) continue;
+                if (e.what == What::kPropHurt) CHECK(e.object == 0 && e.detail == 0 && e.amount == 0 && length(e.at) == 0, "the feed tells where a Prop is");
+                else CHECK(!of_prop && e.object == 0, "event %d names a Prop", int(e.what));
+                if (e.what == What::kFormChange || e.what == What::kDecoyDropped) CHECK(e.detail == 0, "a sound tells the form");
+                if (e.what == What::kWhistle) {
+                    ++whistles;
+                    for (const Object& o : m.objects())
+                        if (o.kind == Object::Kind::kProp) exact += length(float2(o.pose.position.x - e.at.x, o.pose.position.z - e.at.z)) < 0.02f;
+                }
+            }
+            const float3 eye = me.motion.position + float3(0, kHunterEye, 0);
+            for (const SeenObject& o : view.objects) {
+                const SeenObject* was = before[size_t(i)].object(o.id);
+                if (was && !(was->pose == o.pose)) {
+                    const float3 p = from_grid(o.pose).position, q = from_grid(was->pose).position;
+                    // A number may only follow something the Hunter could watch all the way.
+                    CHECK(length(p - q) < 0.6f, "object %d jumped %.1f m under the same number", o.id, double(length(p - q)));
+                }
+            }
+            if (t % 7 == i % 7 && (stage == Stage::kHunt || stage == Stage::kFrenzy) && m.now() > m.round().stage_began + 30) {
+                // A Prop in plain view must be there, and in the right place.
+                for (const Object& o : m.objects()) {
+                    if (o.kind != Object::Kind::kProp) continue;
+                    const float3 size = form_table()[o.form].size;
+                    bool clear = false;
+                    Skip skip;
+                    skip.all_bodies = true;
+                    for (int k = 0; k < 5 && !clear; ++k) {
+                        const float3 at = o.pose.position + rotate(o.pose.turn, {(k == 1 ? 0.45f : k == 2 ? -0.45f : 0) * size.x, size.y * (k == 3 ? 0.95f : 0.5f), (k == 4 ? 0.45f : 0) * size.z});
+                        RayHit hit;
+                        clear = !m.solids().ray(eye, normalize(at - eye), length(at - eye), skip, hit);
+                    }
+                    const GridPose pose = to_grid(as_seen(o, m.now()));
+                    const bool shown = std::any_of(view.objects.begin(), view.objects.end(), [&](const SeenObject& s) { return s.form == o.form && s.pose == pose; });
+                    const bool known = std::any_of(before[size_t(i)].objects.begin(), before[size_t(i)].objects.end(), [&](const SeenObject& s) { return s.form == o.form && s.pose == pose; });
+                    if (clear) ++in_sight, unseen += !shown;
+                    else if (!known) ++covered, hidden += !shown;
+                }
+            }
+            before[size_t(i)] = std::move(view);
+        }
+    }
+    printf("Secrets: of %ld times a Prop was in plain view, %ld were not sent. Of %ld times out of sight, %ld were kept back. %ld whistles, %ld at the exact place.\n", in_sight, unseen, covered, hidden, whistles, exact);
+    CHECK(in_sight > 500 && unseen == 0, "Hunters cannot see %ld of %ld Props in plain view", unseen, in_sight);
+    CHECK(hidden > 100, "only %ld of %ld are kept back", hidden, covered);
+    CHECK(whistles > 50 && exact * 20 < whistles, "whistles give the exact place away");
+}
+
+// While everyone stands still, nothing about a locked Prop may differ from a barrel, timing included.
+void stillness() {
+    Rules rules = quick();
+    rules.team_size = 4;
+    Match match(make_plaza(), rules, 3);
+    match.add_player("Hunter");
+    match.add_player("Prop");
+    match.start_early = true;
+    std::array<Input, kMaxPlayers> in;
+    while (match.round().stage != Stage::kHiding) match.step(in);
+    for (int i = 0; i < 60; ++i) match.step(in);
+    in[1].buttons = kLock;
+    match.step(in);
+    in[1].buttons = 0;
+    while (match.round().stage != Stage::kHunt) match.step(in);
+    CHECK(match.players()[1].actor.locked, "the Prop did not lock");
+    Knowledge mind(std::make_shared<const Sight>(match.map()), 9);
+    View before, now;
+    for (int i = 0; i < 30; ++i) {
+        match.step(in);
+        mind.look(match, 0, before, kNewObjects, now);
+        before = now;
+    }
+    for (int i = 0; i < 240; ++i) {
+        match.step(in);
+        mind.look(match, 0, before, kNewObjects, now);
+        CHECK(now.objects == before.objects, "something about the objects changed while all stood still");
+        before = now;
+    }
+}
+
+// Ordered messages must all arrive, once, in order, however bad the connection.
+void steady_delivery() {
+    Steady a, b;
+    struct Parcel {
+        double due;
+        Bytes bytes;
+    };
+    std::vector<Parcel> to_b, to_a;
+    uint32_t seed = 9;
+    const auto random = [&] {
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        return double(seed >> 8) / 16777216.0;
+    };
+    double now = 0;
+    const auto carry = [&](std::vector<Parcel>& way) {
+        return [&](const Bytes& bytes) {
+            CHECK(bytes.size() <= Steady::kLargestDatagram, "a datagram of %zu bytes", bytes.size());
+            for (int copies = random() < 0.05 ? 2 : 1; copies > 0; --copies)
+                if (random() > 0.2) way.push_back({now + 0.05 + random() * 0.04, bytes});
+        };
+    };
+    uint32_t sent = 0, got = 0, quick = 0;
+    size_t most_waiting = 0;
+    for (int t = 0; t < 60 * 60 * 5; ++t, now += 1.0 / 60) {
+        if (t < 60 * 60 * 5 - 600)
+            for (double n = random() * 6; n > 1; --n) {
+                Bytes m(4 + size_t(random() * 300));
+                std::memcpy(m.data(), &sent, 4);
+                ++sent;
+                a.send(m, Delivery::kInOrder);
+            }
+        a.send(Bytes{1, 2}, Delivery::kNewest);
+        a.flush(now, carry(to_b));
+        b.flush(now, carry(to_a));
+        std::vector<Bytes> out;
+        const auto deliver = [&](std::vector<Parcel>& way, Steady& to) {
+            for (size_t i = 0; i < way.size();) {
+                if (way[i].due > now) {
+                    ++i;
+                    continue;
+                }
+                const Bytes bytes = way[i].bytes;
+                way.erase(way.begin() + long(i));
+                to.receive(bytes, now, out);
+            }
+        };
+        deliver(to_a, a);
+        CHECK(out.empty(), "messages came back");
+        deliver(to_b, b);
+        for (const Bytes& m : out) {
+            if (m.size() == 2) {
+                ++quick;
+                continue;
+            }
+            uint32_t n;
+            std::memcpy(&n, m.data(), 4);
+            CHECK(n == got, "message %u came when %u was due", n, got);
+            got = n + 1;
+        }
+        most_waiting = std::max(most_waiting, size_t(sent - got));
+    }
+    CHECK(got == sent && sent > 20000, "%u of %u arrived", got, sent);
+    CHECK(quick > 12000, "only %u quick messages arrived", quick);
+    CHECK(a.ping_ms() > 100 && a.ping_ms() < 190, "the round trip was measured as %d ms", a.ping_ms());
+    CHECK(!a.hopeless() && most_waiting < 400, "%zu were waiting", most_waiting);
+}
+
+// Someone whose connection drops gets the same place back.
+void coming_back() {
+    Rules rules = quick();
+    rules.team_size = 2;
+    Party party({0.01f, 0, 0}, 3, rules);
+    party.everyone_ready();
+    for (int i = 0; i < 60 * 4; ++i) party.step();
+    const int player = party.clients[1]->player();
+    const uint64_t token = party.clients[1]->token();
+    party.clients[1].reset();
+    for (int i = 0; i < 120; ++i) {
+        party.network.advance(1.0 / 60);
+        party.server.step();
+    }
+    CHECK(party.server.people() == 2 && party.server.match().players()[size_t(player)].present, "the place was not kept");
+    Hello hello;
+    hello.name = "Player 2";
+    hello.token = token;
+    party.clients[1] = std::make_unique<Client>(party.network.join(), hello);
+    for (int i = 0; i < 60; ++i) party.step();
+    CHECK(party.clients[1]->ready() && party.clients[1]->player() == player && party.server.people() == 3, "coming back failed");
+    CHECK(party.clients[1]->roster()[size_t(player)].name == "Player 2", "the name was lost");
+}
+
+// Bots fill the empty places and make room for people.
+void bots_make_room() {
+    LocalNetwork network;
+    ServerOptions options;
+    options.rules = quick();
+    options.rules.team_size = 4;
+    Server server(network.server(), options);
+    std::vector<std::unique_ptr<Client>> clients;
+    const auto run = [&](int steps) {
+        for (int i = 0; i < steps; ++i) {
+            network.advance(1.0 / 60);
+            server.step();
+            for (auto& c : clients) c->advance(1.0 / 60, [] { return Input{}; });
+        }
+    };
+    const auto count = [&](bool bot) {
+        int n = 0;
+        for (const Player& p : server.match().players()) n += p.present && p.bot == bot;
+        return n;
+    };
+    for (int people = 1; people <= 9; ++people) {
+        clients.push_back(std::make_unique<Client>(network.join(), Hello{}));
+        run(20);
+        CHECK(count(false) == std::min(people, 8) && count(true) == 8 - std::min(people, 8), "%d people and %d bots after %d joined", count(false), count(true), people);
+    }
+    CHECK(clients.back()->state() == Client::State::kRefused && clients.back()->refusal() == Refusal::kFull, "a ninth player got in");
+    clients.pop_back();
+    clients.pop_back();
+    run(20);
+    CHECK(count(true) == 1, "no bot took the empty place");
+}
+
+// Nothing that arrives may crash either end or put nonsense into the match.
+void nonsense() {
+    LocalNetwork network;
+    ServerOptions options;
+    options.rules = quick();
+    Server server(network.server(), options);
+    Client client(network.join(), Hello{});
+    std::unique_ptr<ClientLink> stranger = network.join();
+    uint32_t seed = 77;
+    const auto random = [&] {
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        return seed;
+    };
+    Hello hello;
+    stranger->send(write_hello(hello), Delivery::kInOrder);
+    Knowledge mind(std::make_shared<const Sight>(server.match().map()), 3);
+    for (int t = 0; t < 60 * 30; ++t) {
+        network.advance(1.0 / 60);
+        server.step();
+        client.advance(1.0 / 60, [&] {
+            Input in;
+            in.buttons = uint16_t(random());
+            in.yaw = uint16_t(random());
+            in.choice = uint8_t(random() % 7);
+            return in;
+        });
+        for (int i = 0; i < 6; ++i) {
+            Bytes junk(random() % 80);
+            for (uint8_t& b : junk) b = uint8_t(random());
+            if (i == 0) {
+                InputPacket p;
+                p.newest = server.match().now() + 3;
+                p.inputs.resize(6);
+                junk = write_inputs(p);
+            }
+            if (i < 3 && !junk.empty()) junk[random() % junk.size()] ^= uint8_t(1 << random() % 8);
+            if (i == 5 && !junk.empty()) junk[0] = uint8_t((junk[0] & ~7) | 2);
+            stranger->send(junk, Delivery::kNewest);
+        }
+        // Damaged updates, read by the player's side.
+        View view, out;
+        mind.look(server.match(), int(random() % kMaxPlayers), {}, kNewObjects, view);
+        Bytes update = write_update({view.tick, 0, 0}, view, {});
+        for (int i = 0; i < 4; ++i) update[random() % update.size()] = uint8_t(random());
+        BitReader in(update);
+        kind_from_server(in);
+        UpdateHead head;
+        read_update_head(in, head);
+        read_view(in, out, {});
+        std::vector<Event> events;
+        Tick tick;
+        Bytes junk(random() % 200);
+        for (uint8_t& b : junk) b = uint8_t(random());
+        BitReader in2(junk);
+        read_events(in2, tick, events);
+        Roster roster;
+        BitReader in3(junk);
+        read_roster(in3, roster);
+    }
+    CHECK(client.ready(), "the match did not survive");
+    for (const Player& p : server.match().players()) {
+        const float3 at = p.actor.motion.position;
+        CHECK(!p.present || (std::isfinite(at.x) && std::isfinite(at.y) && std::isfinite(at.z)), "a player is nowhere");
+    }
+}
+
 }  // namespace
 
-int main() {
-    bits();
-    poses();
-    connection("Same room", {0.002f, 0.001f, 0}, 40, 30, 10);
-    connection("80 ms, 1% lost", {0.035f, 0.01f, 0.01f}, 60, 30, 10);
-    connection("150 ms, 3% lost", {0.065f, 0.02f, 0.03f}, 90, 30, 10);
+// Usage: online_tests [near | middling | far | secrets | rest]
+int main(int argc, char** argv) {
+    const std::string part = argc > 1 ? argv[1] : "";
+    if (part.empty() || part == "near") connection("Same room", {0.002f, 0.001f, 0}, 40, 30, 10);
+    if (part.empty() || part == "middling") connection("80 ms, 1% lost", {0.035f, 0.01f, 0.01f}, 60, 30, 10);
+    if (part.empty() || part == "far") connection("150 ms, 3% lost", {0.065f, 0.02f, 0.03f}, 90, 30, 10);
+    if (part.empty() || part == "rest") {
+        bits();
+        poses();
+        views();
+        stillness();
+        steady_delivery();
+        coming_back();
+        bots_make_room();
+        nonsense();
+    }
+    if (part.empty() || part == "secrets") secrets();
     return report();
 }

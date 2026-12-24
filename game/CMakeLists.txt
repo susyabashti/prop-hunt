@@ -9,6 +9,7 @@ add_library(game STATIC
   net/local_link.cpp
   net/protocol.cpp
   net/server.cpp
+  net/steady.cpp
   net/view.cpp
   render/look.cpp
   render/view.cpp
@@ -42,7 +43,9 @@ add_test(NAME rules COMMAND rules_tests)
 
 add_executable(online_tests tests/online_tests.cpp)
 target_link_libraries(online_tests PRIVATE game)
-add_test(NAME online COMMAND online_tests)
+foreach(part near middling far secrets rest)
+  add_test(NAME online-${part} COMMAND online_tests ${part})
+endforeach()
 
 add_executable(bot_matches ${PROJECT_SOURCE_DIR}/tools/bot_matches.cpp)
 target_link_libraries(bot_matches PRIVATE game)

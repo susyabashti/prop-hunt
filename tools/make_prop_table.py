@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes game/sim/prop_table.inc from each map's props.json, so the rules use the sizes of the real models.
 
-Usage: tools/make_prop_table.py <folder with village/, workshop/ and harbor/>
+Usage: tools/make_prop_table.py content/props
 """
 import json
 import pathlib

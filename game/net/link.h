@@ -24,6 +24,8 @@ public:
     virtual ~ServerLink() = default;
     virtual void receive(std::vector<Happening>& out) = 0;
     virtual void send(PeerId peer, const Bytes& bytes, Delivery delivery) = 0;
+    // Passes on what was sent. Called at the end of every step.
+    virtual void flush() {}
     virtual void drop(PeerId peer) = 0;
     virtual int ping_ms(PeerId peer) const = 0;
 };
@@ -36,6 +38,7 @@ public:
     virtual std::string why_closed() const { return {}; }
     virtual void receive(std::vector<Bytes>& out) = 0;
     virtual void send(const Bytes& bytes, Delivery delivery) = 0;
+    virtual void flush() {}
     virtual int ping_ms() const = 0;
 };
 

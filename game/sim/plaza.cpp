@@ -208,13 +208,18 @@ Map make_plaza() {
 
     for (int i = 0; i < 6; ++i) b.map.hunter_spawns.push_back({{5.4f + float(i % 3) * 1.1f, 0, 10.6f + float(i / 3) * 1.2f}, radians(25)});
     b.map.prop_spawns = {{{-4.5f, 0, -2.0f}, 0}, {{-2.5f, 0, -3.0f}, 0}, {{0.5f, 0, -5.5f}, 0}, {{2.2f, 0, 3.8f}, 0}, {{-5.5f, 0, 3.4f}, 0}, {{5.4f, 0, -1.4f}, 0}};
-    for (size_t i = 0; i < b.map.solids.size(); ++i) {
-        const SolidShape& s = b.map.solids[i].shape;
-        const float3 e = s.size;
-        const float middle = max(min(e.x, e.y), min(max(e.x, e.y), e.z));  // The second longest side.
-        if (s.kind == SolidShape::Kind::kBox && middle >= 1.2f) b.map.blinds.push_back(int(i));
-    }
     return b.map;
+}
+
+std::vector<int> find_blinds(const Map& map) {
+    std::vector<int> blinds;
+    for (size_t i = 0; i < map.solids.size(); ++i) {
+        const StaticSolid& s = map.solids[i];
+        const float3 e = s.shape.size;
+        const float second_longest = max(min(e.x, e.y), min(max(e.x, e.y), e.z));
+        if (!s.see_through && s.shape.kind == SolidShape::Kind::kBox && second_longest >= 0.6f) blinds.push_back(int(i));
+    }
+    return blinds;
 }
 
 Map make_map(MapId) { return make_plaza(); }  // The other two maps come with their own art.

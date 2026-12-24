@@ -37,11 +37,13 @@ shared.
 | Folder | Purpose | State |
 | :--- | :--- | :--- |
 | `game/core` | Maths and small utilities | First version |
-| `game/sim` | The world, advanced in fixed steps | First version: walking and collision |
+| `game/sim` | The rules, movement, weapons and bots, advanced in fixed steps | Complete match, on a stand-in map |
 | `game/scene` | Meshes, materials, lights, and the greybox test scene | First version |
 | `game/render` | Lighting settings, camera, and the material maths shared with the GPU | First version |
-| `game/net` | Client and server networking | Designed, not started |
+| `game/net` | Online play: server, player side, and what each player may know | First version |
 | `game/audio` | Which sounds play, where, and how they are filtered | Not started |
+| `platforms/common` | What every platform shares but has to call the operating system: sockets, invite codes | First version |
+| `platforms/server` | `prop-server`, a match server without a screen | First version |
 | `platforms/macos/app` | Window, menus, keyboard, mouse and controller input | First version |
 | `platforms/macos/metal` | Metal renderer and shaders | First version |
 
