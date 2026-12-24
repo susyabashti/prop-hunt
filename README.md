@@ -25,7 +25,8 @@ game looks or plays, it belongs in `game/` or `content/`, never in `platforms/`.
 ## Build and run
 
 Needs a Mac with Apple silicon, macOS 26 or later, Xcode with the Metal toolchain, CMake and Ninja.
-There are no other dependencies.
+The first build downloads two
+libraries, Jolt Physics and netcode, at fixed versions. There are no other dependencies.
 
 ```bash
 cmake -S . -B build -G Ninja && cmake --build build
@@ -43,6 +44,8 @@ rate. This is a placeholder scene that proves the lighting and speed, not the fi
 | :--- | :--- |
 | Run the tests | `ctest --test-dir build` |
 | Measure frame times | `tools/benchmark.sh` |
+| Run a match server | `build/platforms/server/prop-server` |
+| Watch bots play each other, for balance | `build/game/bot_matches 4 4 0.5` |
 
 ## Start here
 

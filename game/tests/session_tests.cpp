@@ -1,0 +1,182 @@
+// Plays through the same door as the app. Run with: ctest --test-dir build
+#include <chrono>
+
+#include "check.h"
+#include "play/session.h"
+
+using namespace ph;
+
+namespace {
+
+// Runs the server by hand, one step for each 120th of a second pair of frames, so tests take no real time.
+struct Play {
+    std::unique_ptr<Session> session;
+    std::vector<Event> heard;
+    FrameInput in;
+
+    explicit Play(std::unique_ptr<Session> s) : session(std::move(s)) {
+        if (session->hosted()) session->hosted()->stop_clock();
+    }
+    void frame(int n = 1) {
+        for (int i = 0; i < n; ++i) {
+            if (session->hosted() && ++frames % 2) session->hosted()->step();
+            session->advance(1.0 / 120, in);
+            in.pressed = 0;
+            in.choose = in.next_weapon = 0;
+            in.turn = {};
+            heard.insert(heard.end(), session->events().begin(), session->events().end());
+        }
+    }
+    template <class Until>
+    bool wait(int seconds, Until&& until) {
+        for (int i = 0; i < seconds * 120; ++i) {
+            if (until()) return true;
+            frame();
+        }
+        return until();
+    }
+    Match& match() { return session->hosted()->server().match(); }
+    int frames = 0;
+};
+
+MatchSetup setup(uint64_t seed) {
+    MatchSetup s;
+    s.seed = seed;
+    return s;
+}
+
+void practice(Team side) {
+    PlayerCard card;
+    card.name = "Ada";
+    card.skins[0].finish = "candy-chrome";
+    // The seed decides who starts as what, so try a few.
+    bool played = false;
+    for (uint64_t seed = 1; seed < 12 && !played; ++seed) {
+        Play p(Session::practice(card, setup(seed)));
+        const HudState& hud = p.session->hud();
+        CHECK(p.wait(3, [&] { return p.session->state() == Session::State::kPlaying && hud.players.size() == 8; }), "the match never opened");
+        CHECK(hud.stage == Stage::kWaiting && hud.team == Team::kNone, "it should start in the lobby");
+        p.session->take_side(int(seed & 1));
+        CHECK(p.wait(8, [&] { return hud.stage == Stage::kHiding; }), "the first round never began");
+        p.frame(30);
+        if (hud.team != side) continue;
+        played = true;
+        int you = 0;
+        for (const HudPlayer& q : hud.players) you += q.you && q.name == "Ada";
+        CHECK(you == 1 && hud.players[0].team == hud.team, "the player list is wrong");
+        CHECK(hud.seconds_left > 25 && hud.seconds_left < 30.1f && hud.map_name == "Village Plaza", "the clock says %.1f", double(hud.seconds_left));
+        CHECK(hud.props_hiding == 4 && hud.props_total == 4, "%d of %d Props", hud.props_hiding, hud.props_total);
+        const Actor& truth = p.match().players()[size_t(p.session->my_number())].actor;
+        if (hud.team == Team::kProps) {
+            CHECK(hud.prop.choosing && hud.prop.offered[0] >= 0 && !p.session->camera().first_person, "no starting forms on offer");
+            p.in.choose = 1;
+            p.frame(20);
+            CHECK(!hud.prop.choosing && hud.prop.form == hud.prop.offered[0] && truth.form == hud.prop.form, "the first form was not taken");
+            CHECK(hud.prop.form_changes == 3 && hud.prop.max_health > 0 && hud.prop.health == hud.prop.max_health, "the numbers are off");
+            p.in.move = {0, 1};
+            const float3 from = p.session->me().motion.position;
+            p.frame(60);
+            p.in.move = {};
+            CHECK(length(p.session->me().motion.position - from) > 0.8f, "the Prop did not walk");
+            p.frame(30);
+            // A tap shorter than a frame must still count.
+            p.in.pressed = kLock;
+            p.frame(30);
+            CHECK(hud.prop.locked && truth.locked, "the Prop did not lock");
+            p.in.pressed = kDecoy;
+            p.frame(30);
+            CHECK(hud.prop.decoys == 2, "no decoy was dropped");
+            const size_t things = p.session->things().size();
+            CHECK(things > 60, "only %zu things in the world", things);
+            CHECK(p.wait(40, [&] { return hud.stage == Stage::kHunt; }), "the hunt never began");
+            CHECK(hud.seconds_left > 209, "%.1f seconds left in the hunt", double(hud.seconds_left));
+            CHECK(hud.prop.whistle_in > 10 && hud.prop.whistle_every >= 20, "the whistle is due in %.1f", double(hud.prop.whistle_in));
+        } else {
+            CHECK(hud.hunter.waiting_to_start && p.session->things().empty(), "a Hunter sees something too early");
+            CHECK(p.wait(40, [&] { return hud.stage == Stage::kHunt; }), "the hunt never began");
+            p.frame(120);
+            CHECK(p.session->camera().first_person && !hud.hunter.waiting_to_start, "the Hunter is still waiting");
+            CHECK(hud.hunter.slots[0].loaded == hud.hunter.slots[0].magazine && hud.hunter.slots[0].finish == "candy-chrome", "the weapon is wrong");
+            CHECK(p.session->things().size() > 40, "only %zu things in the world", p.session->things().size());
+            p.heard.clear();
+            p.in.held = kFire;
+            p.frame(60);
+            p.in.held = 0;
+            const int left = hud.hunter.slots[0].loaded;
+            CHECK(left < hud.hunter.slots[0].magazine - 3, "%d rounds left after firing", left);
+            CHECK(p.session->camera().pitch > 0.005f, "no recoil");
+            p.frame(60);
+            CHECK(truth.loaded[0] == left, "the server counts %d rounds, the screen %d", truth.loaded[0], left);
+            int shots = 0, impacts = 0;
+            for (const Event& e : p.heard) shots += e.what == What::kShot && e.player == p.session->my_number(), impacts += e.what == What::kImpact && e.player == p.session->my_number();
+            CHECK(shots == hud.hunter.slots[0].magazine - left && impacts > shots / 2, "%d shots and %d impacts for %d rounds", shots, impacts, hud.hunter.slots[0].magazine - left);
+            p.in.pressed = kReload;
+            p.frame(10);
+            CHECK(hud.hunter.reloading && hud.hunter.reload_done < 0.5f, "not reloading");
+            CHECK(p.wait(5, [&] { return !hud.hunter.reloading; }) && hud.hunter.slots[0].loaded == hud.hunter.slots[0].magazine, "the reload did not finish");
+            p.in.next_weapon = 1;
+            p.frame(5);
+            CHECK(hud.hunter.held == 1, "slot %d in hand", hud.hunter.held);
+        }
+        CHECK(p.wait(230, [&] { return hud.stage == Stage::kRoundOver; }), "the round never ended");
+        CHECK(hud.round_end.winner != Team::kNone && !hud.round_end.last_prop.empty() && hud.round_end.last_form >= 0, "the result is empty");
+        const Team was = hud.team;
+        CHECK(p.wait(20, [&] { return hud.round == 2 && hud.team != Team::kNone && hud.team != was; }), "the teams did not swap");
+        CHECK(hud.my_wins + hud.their_wins == 1, "the score is %d to %d", hud.my_wins, hud.their_wins);
+        CHECK(p.session->client()->health().jumps == 0, "the clock jumped");
+    }
+    CHECK(played, "never got to play that side");
+}
+
+// The real thing, with the server on its own thread and the clock on the wall.
+void on_its_own_thread() {
+    std::unique_ptr<Session> s = Session::practice({}, setup(5));
+    const auto from = std::chrono::steady_clock::now();
+    auto last = from;
+    int steps = 0;
+    while (std::chrono::steady_clock::now() - from < std::chrono::milliseconds(7500)) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(8));
+        const auto now = std::chrono::steady_clock::now();
+        FrameInput in;
+        in.move = {0, 1};
+        in.turn = {0.01f, 0};
+        s->advance(std::chrono::duration<double>(now - last).count(), in);
+        last = now;
+        ++steps;
+    }
+    CHECK(s->state() == Session::State::kPlaying && s->hud().stage == Stage::kHiding, "no match after %d frames", steps);
+    const Client::Health h = s->client()->health();
+    printf("On its own thread: %d updates, %d corrections (largest %.0f cm), inputs %.1f steps early, screen %.1f steps late, %d clock jumps\n", h.updates, h.corrections, double(h.largest_correction) * 100, double(h.lead), double(h.delay), h.jumps);
+    CHECK(h.updates > 300, "only %d updates", h.updates);
+    CHECK(h.corrections < 20, "%d corrections", h.corrections);
+}
+
+void nobody_there() {
+    // A connection that never opens.
+    struct Silent : ClientLink {
+        State state() const override { return State::kClosed; }
+        void receive(std::vector<Bytes>&) override {}
+        void send(const Bytes&, Delivery) override {}
+        int ping_ms() const override { return 0; }
+    };
+    std::unique_ptr<Session> s = Session::join({}, [] { return std::make_unique<Silent>(); });
+    s->advance(0.01, {});
+    CHECK(s->state() == Session::State::kOver && !s->problem().empty(), "a dead connection goes unnoticed");
+    s = Session::join({}, [] { return std::unique_ptr<ClientLink>(); });
+    s->advance(0.01, {});
+    CHECK(s->state() == Session::State::kOver, "a missing connection goes unnoticed");
+}
+
+}  // namespace
+
+// Parts can run at the same time: hunter, prop, rest. Without a name, all of them.
+int main(int argc, char** argv) {
+    const std::string part = argc > 1 ? argv[1] : "";
+    if (part.empty() || part == "hunter") practice(Team::kHunters);
+    if (part.empty() || part == "prop") practice(Team::kProps);
+    if (part.empty() || part == "rest") {
+        nobody_there();
+        on_its_own_thread();
+    }
+    return report();
+}
