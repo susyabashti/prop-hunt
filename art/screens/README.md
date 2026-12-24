@@ -47,8 +47,9 @@ are the palette names from there. `ui.json` repeats the values so it can be used
 | M2 | Play: maps, team size, quick or private | M3 |
 | M3 | Finding a match. The menu stays usable | M4 when found, M1 on cancel |
 | M4 | Lobby: both teams, ready, swap team, invite | H1 or P1 when the countdown ends |
-| M5 | Loadout: primary, sidearm, melee | M6 |
-| M6 | Skins: finish and condition, turn the weapon, move the light | M5 |
+| M5 | Loadout: primary, sidearm, melee, gloves | M6, M6b |
+| M6 | Skins: finish and condition, turn the weapon, see it in your hands, move the light | M5, M6b |
+| M6b | Skins, gloves tab: skin and condition, alone or holding your weapon | M5, M6 |
 | M7 to M11 | Settings: graphics, controls, crosshair, sound, accessibility | back to where you came from |
 | M12 | Pause. The match keeps running behind it | the match, M5, M7, M1 |
 | H1 | Hunter, hiding phase: frosted view, countdown, last loadout change | H2 |
@@ -76,8 +77,11 @@ are the palette names from there. `ui.json` repeats the values so it can be used
 - **Health** (Props). A picture of the current form, its size tier and its health. Below 40% the bar
   turns red and the number yellow. Damage just taken shows as a pale stretch that shrinks away.
 - **Charges** (Props). One yellow bar per use left. At zero the whole button dims.
-- **Ammo** (Hunters, bottom right). Rounds left in large digits, one tick per round, and the three
-  weapon slots. The number and ticks turn yellow at a quarter of the magazine or less.
+- **Ammo** (Hunters, bottom centre). A low strip: rounds left, one tick per round, and the three
+  weapon slots as cream silhouettes. At a quarter of the magazine or less the number and ticks turn
+  yellow and a reload hint appears above the strip.
+- **Weapon and gloves** (Hunters, lower right). Nothing in the interface may cover them. The sleeve
+  may pass behind the ammo strip. The weapon stays clear of the aim point.
 - **Hit marks** (Hunters). Four shapes that read without colour: small grey ticks for scenery,
   yellow ticks with springs for a decoy, large white ticks with a red centre for a living Prop, and
   a red burst for a pop.
