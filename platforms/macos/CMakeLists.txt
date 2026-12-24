@@ -17,8 +17,12 @@ set(metallib ${CMAKE_CURRENT_BINARY_DIR}/shaders.metallib)
 add_custom_command(OUTPUT ${metallib} COMMAND xcrun metal -frecord-sources -o ${metallib} ${airs} DEPENDS ${airs} VERBATIM)
 set_source_files_properties(${metallib} ${UI_ATLAS} PROPERTIES MACOSX_PACKAGE_LOCATION Resources GENERATED TRUE)
 
-add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/game_window.mm app/offscreen.mm metal/renderer.mm
-  metal/ui_renderer.mm ${metallib} ${UI_ATLAS})
+file(GLOB ui_pictures CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/content/ui/pictures/*.png ${PROJECT_SOURCE_DIR}/content/ui/pictures/*.jpg
+  ${PROJECT_SOURCE_DIR}/content/ui/pictures/*.webp)
+set_source_files_properties(${ui_pictures} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/pictures)
+
+add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/game_window.mm app/input.mm app/interface_host.mm app/offscreen.mm metal/renderer.mm
+  metal/ui_renderer.mm ${metallib} ${UI_ATLAS} ${ui_pictures})
 add_dependencies(FistfulOfProps ui_atlas_file)
 target_include_directories(FistfulOfProps PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(FistfulOfProps PRIVATE -fobjc-arc)

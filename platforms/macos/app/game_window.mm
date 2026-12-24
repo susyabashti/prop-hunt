@@ -1,13 +1,14 @@
 #import "app/game_window.h"
 
-#import <GameController/GameController.h>
+#import <Carbon/Carbon.h>
 #import <QuartzCore/QuartzCore.h>
 
 #include <algorithm>
 #include <memory>
 #include <mutex>
-#include <set>
 
+#import "app/input.h"
+#import "app/interface_host.h"
 #import "app/offscreen.h"
 #import "metal/renderer.h"
 #include "scene/greybox.h"
@@ -15,28 +16,20 @@
 
 using namespace ph;
 
-namespace {
-enum Key : unsigned short { kKeyA = 0, kKeyS = 1, kKeyD = 2, kKeyW = 13, kKeySpace = 49, kKeyEscape = 53, kKeyLeft = 123, kKeyRight = 124, kKeyDown = 125, kKeyUp = 126 };
-constexpr float kMouseTurn = 0.0022f;
-constexpr float kStickTurn = 3.2f;
-}  // namespace
-
-// --- The view: draws with Metal and collects input ---
+// --- The view: draws with Metal and reports input ---
 @interface GameView : NSView
 @property(nonatomic, readonly) CAMetalLayer* metalLayer;
-@property(nonatomic, readonly) BOOL captured;
-@property(nonatomic) BOOL leavesCursorAlone;  // For tests, so they never take the real cursor.
-- (float2)takeMouseTravel;
-- (BOOL)isDown:(unsigned short)key;
-- (BOOL)takeJump;
-- (BOOL)sprinting;
+@property(nonatomic, readonly) BOOL captured;  // The mouse belongs to the match, and its pointer is hidden.
+@property(nonatomic) BOOL menus;               // The pointer is needed, so clicks go to the interface.
+@property(nonatomic) BOOL leavesCursorAlone;   // For tests, so they never take the real cursor.
+@property(nonatomic, copy) void (^tell)(const InputEvent&);
+- (void)capture;
 - (void)letGo;
 @end
 
 @implementation GameView {
-    std::set<unsigned short> _down;
-    float2 _travel;
-    BOOL _jump, _sprint;
+    NSEventModifierFlags _modifiers;
+    float _wheel;
 }
 - (instancetype)initWithFrame:(NSRect)frame {
     if ((self = [super initWithFrame:frame])) {
@@ -72,50 +65,75 @@ constexpr float kStickTurn = 3.2f;
     [super viewDidChangeBackingProperties];
     [self fitDrawable];
 }
-- (void)mouseDown:(NSEvent*)event {
+// Where the pointer is, in pixels from the top left.
+- (float2)pixelsAt:(NSEvent*)event {
+    const NSPoint p = [self convertPoint:event.locationInWindow fromView:nil];
+    const CGFloat scale = self.metalLayer.contentsScale;
+    return {float(p.x * scale), float((self.bounds.size.height - p.y) * scale)};
+}
+- (void)say:(InputEvent::What)what key:(ph::Key)key repeat:(BOOL)repeat {
+    if (key != ph::Key::kNone && _tell) _tell({.what = what, .key = key, .repeat = bool(repeat)});
+}
+- (void)capture {
     if (_captured) return;
     _captured = YES;
     if (_leavesCursorAlone) return;
+    // The hidden pointer stays inside the window, so clicks never land in another app.
+    const NSRect frame = [self.window convertRectToScreen:[self convertRect:self.bounds toView:nil]];
+    if (!NSPointInRect(NSEvent.mouseLocation, frame)) CGWarpMouseCursorPosition(CGPointMake(NSMidX(frame), NSMaxY(NSScreen.screens.firstObject.frame) - NSMidY(frame)));
     CGAssociateMouseAndMouseCursorPosition(false);
     [NSCursor hide];
 }
 - (void)letGo {
-    _down.clear();
-    _sprint = NO;
     if (!_captured) return;
     _captured = NO;
     if (_leavesCursorAlone) return;
     CGAssociateMouseAndMouseCursorPosition(true);
     [NSCursor unhide];
 }
+- (void)button:(NSEvent*)event down:(BOOL)down {
+    if (_menus && _tell) _tell({.what = InputEvent::What::kPointer, .at = [self pixelsAt:event]});
+    if (down && !_menus && !_captured) return [self capture];  // This click only takes the mouse.
+    [self say:down ? InputEvent::What::kPress : InputEvent::What::kRelease key:mouse_button(event.buttonNumber) repeat:NO];
+}
+- (void)mouseDown:(NSEvent*)event { [self button:event down:YES]; }
+- (void)mouseUp:(NSEvent*)event { [self button:event down:NO]; }
+- (void)rightMouseDown:(NSEvent*)event { [self button:event down:YES]; }
+- (void)rightMouseUp:(NSEvent*)event { [self button:event down:NO]; }
+- (void)otherMouseDown:(NSEvent*)event { [self button:event down:YES]; }
+- (void)otherMouseUp:(NSEvent*)event { [self button:event down:NO]; }
 - (void)travel:(NSEvent*)event {
-    if (_captured) _travel = _travel + float2(float(event.deltaX), float(event.deltaY));
+    if (!_tell) return;
+    if (_captured) _tell({.what = InputEvent::What::kLook, .by = {float(event.deltaX), float(event.deltaY)}});
+    else if (_menus) _tell({.what = InputEvent::What::kPointer, .at = [self pixelsAt:event]});
 }
 - (void)mouseMoved:(NSEvent*)event { [self travel:event]; }
 - (void)mouseDragged:(NSEvent*)event { [self travel:event]; }
 - (void)rightMouseDragged:(NSEvent*)event { [self travel:event]; }
-- (void)keyDown:(NSEvent*)event {
-    if (event.keyCode == kKeyEscape) {
-        [self letGo];
-        return;
-    }
-    if (!event.isARepeat && event.keyCode == kKeySpace) _jump = YES;
-    _down.insert(event.keyCode);
+- (void)otherMouseDragged:(NSEvent*)event { [self travel:event]; }
+- (void)scrollWheel:(NSEvent*)event {
+    if (!_tell) return;
+    const float y = float(event.scrollingDeltaY) * (event.hasPreciseScrollingDeltas ? 1.f : 12.f);
+    if (_menus) return _tell({.what = InputEvent::What::kScroll, .by = {float(event.scrollingDeltaX), y}});
+    if (event.momentumPhase != NSEventPhaseNone) return;  // Coasting on a trackpad would keep switching weapons.
+    if (event.phase == NSEventPhaseBegan) _wheel = 0;
+    _wheel += y;
+    if (std::fabs(_wheel) < (event.hasPreciseScrollingDeltas ? 40 : 6)) return;
+    const ph::Key key = _wheel > 0 ? ph::Key::kWheelUp : ph::Key::kWheelDown;
+    _wheel = 0;
+    [self say:InputEvent::What::kPress key:key repeat:NO];
+    [self say:InputEvent::What::kRelease key:key repeat:NO];
 }
-- (void)keyUp:(NSEvent*)event { _down.erase(event.keyCode); }
-- (void)flagsChanged:(NSEvent*)event { _sprint = (event.modifierFlags & NSEventModifierFlagShift) != 0; }
-- (float2)takeMouseTravel {
-    float2 t = _travel;
-    _travel = {};
-    return t;
+- (void)keyDown:(NSEvent*)event { [self say:InputEvent::What::kPress key:key_for(event.keyCode) repeat:event.isARepeat]; }
+- (void)keyUp:(NSEvent*)event { [self say:InputEvent::What::kRelease key:key_for(event.keyCode) repeat:NO]; }
+- (void)flagsChanged:(NSEvent*)event {
+    const std::pair<NSEventModifierFlags, ph::Key> keys[] = {
+        {NSEventModifierFlagShift, ph::Key::kShift}, {NSEventModifierFlagControl, ph::Key::kControl}, {NSEventModifierFlagOption, ph::Key::kOption}, {NSEventModifierFlagCommand, ph::Key::kCommand}};
+    const NSEventModifierFlags now = event.modifierFlags, changed = now ^ _modifiers;
+    _modifiers = now;
+    for (auto [flag, key] : keys)
+        if (changed & flag) [self say:now & flag ? InputEvent::What::kPress : InputEvent::What::kRelease key:key repeat:NO];
 }
-- (BOOL)isDown:(unsigned short)key { return _down.count(key) > 0; }
-- (BOOL)takeJump {
-    BOOL j = _jump;
-    _jump = NO;
-    return j;
-}
-- (BOOL)sprinting { return _sprint; }
 @end
 
 // --- The app ---
@@ -130,10 +148,12 @@ constexpr float kStickTurn = 3.2f;
     CAMetalDisplayLink* _link;
     std::unique_ptr<Scene> _scene;
     std::unique_ptr<Renderer> _renderer;
+    std::unique_ptr<InterfaceHost> _interface;
     std::unique_ptr<PlayerClock> _player;
+    PadReader _pad;
     CameraPose _camera;
     CFTimeInterval _began, _previous, _titleUpdated;
-    BOOL _jumpHeld;
+    BOOL _wasInMenus;
 
     // Timing, written from GPU completion threads.
     std::mutex _lock;
@@ -214,6 +234,24 @@ constexpr float kStickTurn = 3.2f;
         [NSApp terminate:nil];
         return;
     }
+    std::string missing;
+    _interface = InterfaceHost::create(_view.metalLayer.device, MTLPixelFormatBGR10A2Unorm, missing);
+    if (!_interface) {
+        NSAlert* alert = [NSAlert new];
+        alert.messageText = @"The menus could not be loaded";
+        alert.informativeText = @(missing.c_str());
+        [alert runModal];
+        [NSApp terminate:nil];
+        return;
+    }
+    const std::string first = option(_arguments, "--screen", _inputTest ? "hunter-hunt" : "");
+    if (_testSeconds <= 0 && !_inputTest) _interface->load_settings();
+    if (_testSeconds <= 0 || !first.empty()) _renderer->set_overlay(_interface->overlay());
+    if (!first.empty()) _interface->sample().set_scene(first, _interface->interface(), true);
+    _interface->quit = [] { [NSApp terminate:nil]; };
+    InterfaceHost* interface = _interface.get();
+    _view.tell = ^(const InputEvent& e) { interface->handle(e); };
+    _view.menus = YES;
     [_loading removeFromSuperview];
     PlayerState start;
     start.position = scene->spawn;
@@ -235,6 +273,11 @@ constexpr float kStickTurn = 3.2f;
         [self->_window sendEvent:[NSEvent keyEventWithType:type location:NSZeroPoint modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:self->_window.windowNumber
                                              context:nil characters:text charactersIgnoringModifiers:text isARepeat:NO keyCode:code]];
     };
+    // Step the game directly, so the result does not depend on the window being visible.
+    auto play = [self](float seconds) {
+        for (int i = 0; i < int(seconds * 60 + 0.5f); ++i) [self readInputFor:kStepSeconds];
+    };
+    play(0.02f);
     const float3 from = _player->state().position;
     const float yaw = _camera.yaw;
     [_view mouseDown:[NSEvent mouseEventWithType:NSEventTypeLeftMouseDown location:NSMakePoint(200, 200) modifierFlags:0 timestamp:0 windowNumber:_window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1]];
@@ -242,15 +285,12 @@ constexpr float kStickTurn = 3.2f;
     CGEventSetIntegerValueField(move, kCGMouseEventDeltaX, 100);
     [_view mouseMoved:[NSEvent eventWithCGEvent:move]];
     CFRelease(move);
-    key(NSEventTypeKeyDown, kKeyW, @"w");
-    // Step the game directly, so the result does not depend on the window being visible.
-    auto play = [self](float seconds) {
-        for (int i = 0; i < int(seconds * 60 + 0.5f); ++i) [self readInputFor:kStepSeconds];
-    };
+    const bool captured = _view.captured;
+    key(NSEventTypeKeyDown, kVK_ANSI_W, @"w");
     play(0.7f);
     const float walked = length(_player->state().position - from), turned = _camera.yaw - yaw;
-    key(NSEventTypeKeyUp, kKeyW, @"w");
-    key(NSEventTypeKeyDown, kKeySpace, @" ");
+    key(NSEventTypeKeyUp, kVK_ANSI_W, @"w");
+    key(NSEventTypeKeyDown, kVK_Space, @" ");
     play(0.2f);
     const float height = _player->state().position.y;
     // Command-3 in the View menu starts the change to the Final Frenzy light.
@@ -260,15 +300,17 @@ constexpr float kStickTurn = 3.2f;
     [_window setContentSize:NSMakeSize(1100, 700)];
     const CGSize size = _view.metalLayer.drawableSize;
     const CGFloat scale = _window.backingScaleFactor;
-    key(NSEventTypeKeyDown, kKeyEscape, @"\x1b");
-    const bool walk_ok = walked > 1.5f && walked < 5, turn_ok = abs(turned + 100 * kMouseTurn) < 1e-3f, jump_ok = height > 0.2f;
+    key(NSEventTypeKeyDown, kVK_Escape, @"\x1b");
+    play(0.1f);
+    const bool pause_ok = captured && _interface->interface().screen() == Screen::kPause;
+    const bool walk_ok = walked > 1.5f && walked < 5, turn_ok = abs(turned + 0.22f) < 1e-3f, jump_ok = height > 0.2f;
     const bool size_ok = size.width == 1100 * scale && size.height == 700 * scale, esc_ok = !_view.captured;
-    printf("walk %s (%.2f m), look %s (%.3f rad), jump %s (%.2f m), resize %s (%.0fx%.0f), light menu %s, escape %s\n", walk_ok ? "ok" : "FAILED", walked, turn_ok ? "ok" : "FAILED", turned,
-           jump_ok ? "ok" : "FAILED", height, size_ok ? "ok" : "FAILED", size.width, size.height, light_ok ? "ok" : "FAILED", esc_ok ? "ok" : "FAILED");
+    printf("walk %s (%.2f m), look %s (%.3f rad), jump %s (%.2f m), resize %s (%.0fx%.0f), light menu %s, escape %s, pause %s\n", walk_ok ? "ok" : "FAILED", walked, turn_ok ? "ok" : "FAILED", turned,
+           jump_ok ? "ok" : "FAILED", height, size_ok ? "ok" : "FAILED", size.width, size.height, light_ok ? "ok" : "FAILED", esc_ok ? "ok" : "FAILED", pause_ok ? "ok" : "FAILED");
     fflush(stdout);
     [self stopDrawing];
     _renderer->wait_until_idle();
-    exit(walk_ok && turn_ok && jump_ok && size_ok && light_ok && esc_ok ? 0 : 1);
+    exit(walk_ok && turn_ok && jump_ok && size_ok && light_ok && esc_ok && pause_ok ? 0 : 1);
 }
 
 // Safe to call more than once. Invalidating the same display link twice crashes inside QuartzCore.
@@ -314,25 +356,33 @@ constexpr float kStickTurn = 3.2f;
 }
 
 - (void)readInputFor:(float)passed {
-    PlayerInput input;
-    auto pair = [&](unsigned short a, unsigned short b) { return ([_view isDown:a] || [_view isDown:b]) ? 1.f : 0.f; };
-    input.move = {pair(kKeyD, kKeyRight) - pair(kKeyA, kKeyLeft), pair(kKeyW, kKeyUp) - pair(kKeyS, kKeyDown)};
-    input.jump = [_view takeJump];
-    input.sprint = [_view sprinting];
-    float2 travel = [_view takeMouseTravel];
-    float turn = -travel.x * kMouseTurn, tilt = -travel.y * kMouseTurn;
-    if (GCExtendedGamepad* pad = GCController.current.extendedGamepad) {
-        input.move = input.move + float2(pad.leftThumbstick.xAxis.value, pad.leftThumbstick.yAxis.value);
-        auto ease = [](float v) { return v * std::fabs(v); };  // Gentle near the centre, for fine aim.
-        turn -= ease(pad.rightThumbstick.xAxis.value) * kStickTurn * passed;
-        tilt += ease(pad.rightThumbstick.yAxis.value) * kStickTurn * 0.7f * passed;
-        BOOL held = pad.buttonA.pressed;
-        input.jump = input.jump || (held && !_jumpHeld);
-        _jumpHeld = held;
-        input.sprint = input.sprint || pad.leftThumbstickButton.pressed;
+    _pad.read([self](const InputEvent& e) { self->_interface->handle(e); });
+    Interface& ui = _interface->interface();
+    ui.set_pad_brand(_pad.brand());
+    const CGSize size = _view.metalLayer.drawableSize;
+    const ControlState controls = _interface->update(passed, {float(size.width), float(size.height)});
+
+    // The match takes the mouse as soon as no menu needs it, and gives it back when one does.
+    const BOOL menus = ui.wants_pointer();
+    if (menus != _view.menus) {
+        _view.menus = menus;
+        if (menus) [_view letGo];
+        else if (_window.isKeyWindow) [_view capture];
     }
-    _camera.yaw += turn;
-    _camera.pitch = clamp(_camera.pitch + tilt, radians(-86), radians(86));
+
+    if (ui.wants_menu_scene()) {
+        _camera = ui.menu_camera();
+        _wasInMenus = YES;
+        return;
+    }
+    if (_wasInMenus) _camera.yaw = _scene->spawn_yaw, _camera.pitch = 0, _wasInMenus = NO;
+    PlayerInput input;
+    input.move = controls.move;
+    input.jump = controls.is_pressed(Action::kJump);
+    input.sprint = controls.is_held(Action::kSprint);
+    _camera.yaw += controls.turn.x;
+    _camera.pitch = clamp(_camera.pitch + controls.turn.y, radians(-86), radians(86));
+    _camera.field_of_view = ui.settings.field_of_view;
     input.yaw = _camera.yaw;
     _player->advance(passed, input, _scene->solids);
     _camera.position = _player->display_position() + float3(0, PlayerShape{}.eye, 0);
@@ -354,7 +404,8 @@ constexpr float kStickTurn = 3.2f;
     if (_testSeconds > 0 || _shownAt.size() < 2 || _gpu.empty()) return;
     double rate = double(_shownAt.size() - 1) / (_shownAt.back() - _shownAt.front()), gpu = 0;
     for (double g : _gpu) gpu += g / double(_gpu.size());
-    _window.subtitle = [NSString stringWithFormat:@"Greybox · %.0f fps · GPU %.1f ms%@", rate, gpu, _view.captured ? @"" : @" · Click to look around, Esc to let go"];
+    _window.subtitle = [NSString stringWithFormat:@"Greybox · %.0f fps · GPU %.1f ms%@", rate, gpu, _view.menus || _view.captured ? @"" : @" · Click to look around"];
+    _interface->sample().menu().frames_a_second = int(rate + 0.5);
     _shownAt.erase(_shownAt.begin(), _shownAt.end() - 1);
     _gpu.clear();
     _cpu.clear();
@@ -389,17 +440,28 @@ constexpr float kStickTurn = 3.2f;
     });
 }
 
-- (void)windowDidResignKey:(NSNotification*)note { [_view letGo]; }
+- (void)windowDidResignKey:(NSNotification*)note {
+    [_view letGo];
+    if (_interface) _interface->handle({.what = InputEvent::What::kLoseFocus});
+}
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication*)app { return YES; }
 - (BOOL)applicationSupportsSecureRestorableState:(NSApplication*)app { return YES; }
 - (void)applicationWillTerminate:(NSNotification*)note {
     [_view letGo];
+    if (_interface) _interface->save_settings();
     [self stopDrawing];
     if (_renderer) _renderer->wait_until_idle();
 }
 
 - (void)changeLight:(NSMenuItem*)item {
     if (_scene) _scene->daylight.change_to(Phase(item.tag));
+}
+// Jumps straight to one of the designed screens, with sample players and the clock stopped.
+- (void)showScreen:(NSMenuItem*)item {
+    if (_interface) _interface->sample().set_scene(item.title.UTF8String, _interface->interface(), true);
+}
+- (void)showMainMenu:(NSMenuItem*)item {
+    if (_interface) _interface->sample().set_scene("main", _interface->interface(), false);
 }
 - (BOOL)validateMenuItem:(NSMenuItem*)item {
     if (item.action != @selector(changeLight:)) return YES;
@@ -431,6 +493,12 @@ constexpr float kStickTurn = 3.2f;
     NSArray<NSString*>* times = @[ @"Hiding Light", @"Active Hunt Light", @"Final Frenzy Light" ];
     for (int i = 0; i < kPhaseCount; ++i)
         [view addItemWithTitle:times[NSUInteger(i)] action:@selector(changeLight:) keyEquivalent:[NSString stringWithFormat:@"%d", i + 1]].tag = i;
+    [view addItem:NSMenuItem.separatorItem];
+    NSMenuItem* screens = [view addItemWithTitle:@"Screens" action:nil keyEquivalent:@""];
+    screens.submenu = [[NSMenu alloc] initWithTitle:@"Screens"];
+    [screens.submenu addItemWithTitle:@"Back to the Main Menu" action:@selector(showMainMenu:) keyEquivalent:@"0"];
+    [screens.submenu addItem:NSMenuItem.separatorItem];
+    for (const std::string& screen : SampleMatch::scenes()) [screens.submenu addItemWithTitle:@(screen.c_str()) action:@selector(showScreen:) keyEquivalent:@""];
     NSMenu* window = add(@"Window");
     [window addItemWithTitle:@"Minimize" action:@selector(performMiniaturize:) keyEquivalent:@"m"];
     [window addItemWithTitle:@"Zoom" action:@selector(performZoom:) keyEquivalent:@""];
