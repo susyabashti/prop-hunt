@@ -23,6 +23,27 @@ carries into the game without being remade.
 
 These are ceilings, not goals. Tiny props get plenty because Hunters inspect them from very close.
 
+### Characters
+
+The model loader is not written yet. These are the limits it will be built to.
+
+| | Limit |
+| :--- | ---: |
+| Bones in one skeleton | 128 |
+| Bones pulling on one vertex | 4 |
+| Expressions (morph targets) stored | 64 |
+| Expressions blended at once | 8 |
+
+- Keep the head as its own mesh part. Expressions then store only the head's vertices, which keeps
+  memory small.
+- Expressions store position and normal changes. Name each one, such as `smile` or `blink-left`.
+- Animations are named too, and run at 30 keys per second. The game blends between them.
+
+### Nothing may give a living Prop away
+
+A living Prop, a decoy and a loose object of the same kind must look identical. Any effect meant to
+make Props stand out, such as a brighter rim light, applies to all three or to none.
+
 ## Textures
 
 | Map | Channels | Colour space |
