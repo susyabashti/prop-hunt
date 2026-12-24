@@ -4,6 +4,12 @@
 
 namespace ph {
 
+Pose swaying(const Pose& pose, Tick now, uint8_t player) {
+    const double t = double(now) / kStepsPerSecond, phase = double(player) * 1.7;
+    const float forward = 0.018f * float(std::sin(t * 2.1 + phase)), sideways = 0.014f * float(std::sin(t * 1.5 + phase * 2));
+    return {pose.position, unit(pose.turn * Quat{forward * 0.5f, 0, sideways * 0.5f, 1})};
+}
+
 Match::Match(Map map, const Rules& rules, uint32_t seed)
     : map_(std::move(map)), rules_(rules), solids_(map_.solids, match_shapes()), random_state_(seed ? seed : 1) {
     for (int i = 0; i < kMaxPlayers; ++i) players_[size_t(i)].colour = uint8_t(i);
@@ -113,7 +119,7 @@ Object& Match::add_object(int form, const Pose& pose, Object::Kind kind, uint8_t
     Object o;
     o.id = new_id();
     o.form = uint16_t(form);
-    o.pose = pose;
+    o.pose = on_grid(pose);
     o.kind = kind;
     o.owner = owner;
     objects_.push_back(o);

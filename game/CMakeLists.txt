@@ -2,7 +2,14 @@
 include(dependencies.cmake)
 
 add_library(game STATIC
+  core/grid.cpp
   core/math.cpp
+  net/client.cpp
+  net/knowledge.cpp
+  net/local_link.cpp
+  net/protocol.cpp
+  net/server.cpp
+  net/view.cpp
   render/look.cpp
   render/view.cpp
   scene/greybox.cpp
@@ -32,6 +39,10 @@ add_test(NAME movement COMMAND movement_tests)
 add_executable(rules_tests tests/rules_tests.cpp)
 target_link_libraries(rules_tests PRIVATE game)
 add_test(NAME rules COMMAND rules_tests)
+
+add_executable(online_tests tests/online_tests.cpp)
+target_link_libraries(online_tests PRIVATE game)
+add_test(NAME online COMMAND online_tests)
 
 add_executable(bot_matches ${PROJECT_SOURCE_DIR}/tools/bot_matches.cpp)
 target_link_libraries(bot_matches PRIVATE game)
