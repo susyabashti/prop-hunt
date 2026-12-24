@@ -202,7 +202,7 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
         uint i = ctz(left);
         float3 to_lamp;
         float3 light = lamp_light(lamps[i], in.world, to_lamp, f.time_frame.x, i);
-        if (light.x > 1e-4f && dot(n, to_lamp) > -0.2f) colour += shade_light(s, to_lamp, light, 1);
+        if (light.x > 2e-3f && dot(n, to_lamp) > -0.2f) colour += shade_light(s, to_lamp, light, 1);
     }
 
     // Bounced light and sky, dimmed in corners and under objects.
@@ -224,7 +224,7 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     float sheen_amount = max(s.sheen.x, max(s.sheen.y, s.sheen.z));
     if (sheen_amount > 0) ambient += s.sheen * around * (pow(1 - n_v, 3.f) * 0.9f * ao);
     if (s.coat > 0) {
-        float cf = (0.04f + 0.96f * pow(1 - n_v, 5.f)) * s.coat;
+        float cf = (0.04f + 0.96f * fifth_power(1 - n_v)) * s.coat;
         ambient = ambient * (1 - cf) + reflection_from(in.world, r, s.coat_roughness, local_light, t, f) * (cf * reflect_ao);
     }
     colour += ambient;

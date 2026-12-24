@@ -23,6 +23,7 @@ struct Surface {
 };
 
 PH_FN float sq(float x) { return x * x; }
+PH_FN float fifth_power(float x) { return sq(sq(x)) * x; }
 PH_FN float luminance(float3 c) { return dot(c, float3(0.2126f, 0.7152f, 0.0722f)); }
 
 // GGX highlight shape.
@@ -48,7 +49,7 @@ PH_FN float ggx_distribution_stretched(float n_h, float t_h, float b_h, float at
 }
 
 PH_FN float3 fresnel(float3 f0, float v_h) {
-    float f = pow(saturate(1.f - v_h), 5.f);
+    float f = fifth_power(saturate(1.f - v_h));
     return f0 + (float3(1.f) - f0) * f;
 }
 
@@ -76,20 +77,25 @@ PH_FN float2 environment_response(float roughness, float n_v) {
 // `visible` is 1 in full light and 0 in full shadow.
 PH_FN float3 shade_light(Surface s, float3 to_light, float3 light, float visible) {
     float3 n = s.normal;
-    float3 h = normalize(to_light + s.view);
     float n_l_raw = dot(n, to_light);
+    bool skin = s.subsurface_strength > 0.01f;
+    if (n_l_raw <= 0.f && !skin) return float3(0.f);
+    float3 h = normalize(to_light + s.view);
     float n_l = saturate(n_l_raw);
     float n_v = max(abs(dot(n, s.view)), 1e-3f);
     float n_h = saturate(dot(n, h));
     float v_h = saturate(dot(s.view, h));
 
     // Diffuse. Skin lets light wrap past the shadow edge, red furthest, and glow through thin parts.
-    float3 wrap = s.subsurface * (0.5f * s.subsurface_strength);
-    float3 wrapped = saturate((float3(n_l_raw) + wrap) / ((float3(1.f) + wrap) * (float3(1.f) + wrap)));
-    float3 soft_visible = mix(float3(visible), float3(sqrt(visible)), 0.6f * s.subsurface_strength);
-    float3 diffuse = s.diffuse * wrapped * soft_visible;
-    float glow = pow(saturate(dot(s.view, -normalize(to_light + n * 0.4f))), 3.f);
-    diffuse = diffuse + s.subsurface * s.diffuse * (0.9f * glow * s.subsurface_strength * visible);
+    float3 diffuse = s.diffuse * (n_l * visible);
+    if (skin) {
+        float3 wrap = s.subsurface * (0.5f * s.subsurface_strength);
+        float3 wrapped = saturate((float3(n_l_raw) + wrap) / ((float3(1.f) + wrap) * (float3(1.f) + wrap)));
+        float3 soft_visible = mix(float3(visible), float3(sqrt(visible)), 0.6f * s.subsurface_strength);
+        float glow = saturate(dot(s.view, -normalize(to_light + n * 0.4f)));
+        diffuse = s.diffuse * wrapped * soft_visible;
+        diffuse = diffuse + s.subsurface * s.diffuse * (0.9f * glow * glow * glow * s.subsurface_strength * visible);
+    }
     diffuse = diffuse * (1.f / 3.14159265f);
 
     // Main highlight.
@@ -104,7 +110,7 @@ PH_FN float3 shade_light(Surface s, float3 to_light, float3 light, float visible
         d = ggx_distribution(n_h, a);
     }
     // Skin has a second, tighter lobe that gives the fine sheen on cheekbones and nose.
-    if (s.subsurface_strength > 0.01f)
+    if (skin)
         d = mix(d, ggx_distribution(n_h, max(a * 0.35f, 0.002f)), 0.18f);
     float3 f = fresnel(s.f0, v_h);
     float3 specular = f * (d * ggx_visibility(n_v, n_l, a) * n_l * visible);
@@ -120,7 +126,7 @@ PH_FN float3 shade_light(Surface s, float3 to_light, float3 light, float visible
     // Clear varnish or glaze on top. What it reflects never reaches the layer below.
     if (s.coat > 0.f) {
         float ca = max(s.coat_roughness * s.coat_roughness, 0.002f);
-        float cf = (0.04f + 0.96f * pow(1.f - v_h, 5.f)) * s.coat;
+        float cf = (0.04f + 0.96f * fifth_power(1.f - v_h)) * s.coat;
         float coat = cf * ggx_distribution(n_h, ca) * ggx_visibility(n_v, n_l, ca) * n_l * visible;
         result = result * (1.f - cf) + float3(coat);
     }
