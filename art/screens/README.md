@@ -122,5 +122,6 @@ accessibility settings where it has them.
 ## Sample content
 
 Player names, times, pings, scores and the weapon bars in M5 are samples. Weapon numbers come from
-the game's own data. The scenes and weapons behind the screens are stand-ins until the real models
-are ready.
+the game's own data. The weapons are the project's own models, and their names and finishes come from
+the weapon roster. The scenes behind the screens are stand-ins until the real maps are ready, and
+first-person hands arrive with the Hunters.
