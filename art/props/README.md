@@ -13,7 +13,9 @@ can be changed, rebuilt and compared like any other source file.
 | `kit/export.py`, `bake.py` | Bakes each prop to one texture set and writes the game-ready model |
 | `review/` | The review page where the props are approved, and the code of its live 3D viewer |
 
-The models that the game loads go to `content/props/<map>/` once their look is approved.
+The look of all 57 props was approved on 24 December 2026. The models that the game loads are in
+[`content/props/<map>/`](../../content/props/), with a `props.json` beside them that lists each prop's HP,
+size, hit shape and sound.
 
 ## Rebuild a prop
 
