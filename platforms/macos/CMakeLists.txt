@@ -2,7 +2,7 @@
 set(shader_dir ${CMAKE_CURRENT_SOURCE_DIR}/metal/shaders)
 file(GLOB shader_headers CONFIGURE_DEPENDS ${shader_dir}/*.h)
 set(airs)
-foreach(name surface screen bake)
+foreach(name surface screen bake bend)
   set(air ${CMAKE_CURRENT_BINARY_DIR}/${name}.air)
   add_custom_command(
     OUTPUT ${air}
@@ -21,7 +21,7 @@ add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/game_window.mm app/o
 target_include_directories(FistfulOfProps PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(FistfulOfProps PRIVATE -fobjc-arc)
 target_link_libraries(FistfulOfProps PRIVATE game "-framework AppKit" "-framework Metal" "-framework QuartzCore"
-  "-framework GameController" "-framework ImageIO" "-framework UniformTypeIdentifiers")
+  "-framework GameController" "-framework ImageIO" "-framework MetalKit" "-framework UniformTypeIdentifiers")
 set_target_properties(FistfulOfProps PROPERTIES
   OUTPUT_NAME "A Fistful of Props"
   MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in)

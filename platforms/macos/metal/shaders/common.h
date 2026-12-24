@@ -25,6 +25,12 @@ inline float3 octahedral_decode(float2 e) {
     return normalize(n);
 }
 
+// The same functions are in render/pack.h.
+inline float3 unpack_direction(uint p) { return octahedral_decode(unpack_snorm2x16_to_float(p)); }
+inline uint pack_direction(float3 d) { return pack_float_to_snorm2x16(octahedral_encode(d)); }
+inline uint pack_tangent(float3 d, uint side_bit) { return (pack_direction(d) & ~1u) | side_bit; }
+inline float tangent_side(uint p) { return p & 1 ? -1.f : 1.f; }
+
 // --- Stored bounce light ---
 // Three small volumes, one for each colour. Each point holds the average light (x) and the
 // direction it mostly comes from (yzw).
@@ -99,9 +105,15 @@ inline float sun_visible_in(int c, float3 p, float3 n, float turn, depth2d_array
         if (d < q.z - bias) { total += d; ++blockers; }
     }
     if (blockers == 0) return 1;
-    if (blockers == 8) return 0;  // Deep in shade, so there is no edge here to soften.
     float gap = (q.z - total / blockers) * range;
     float width = clamp(gap * f.sun_direction.w, 1.3f * texel, 0.22f) * to_uv;
+    if (blockers == 8) {
+        // Almost certainly deep in shade. Four looks make sure, because a narrow gap can let the sun through.
+        float any = 0;
+        for (int i = 2; i < 16; i += 4)
+            any += map.sample_compare(compare, uv + spiral_point(i, 16, turn) * width, uint(c), q.z - bias, level(0));
+        if (any == 0) return 0;
+    }
     float lit = 0;
     for (int i = 0; i < 16; ++i)
         lit += map.sample_compare(compare, uv + spiral_point(i, 16, turn) * width, uint(c), q.z - bias, level(0));

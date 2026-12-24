@@ -6,7 +6,7 @@ import platform
 import subprocess
 import sys
 
-BUDGET = {"Sun shadows": 0.8, "Depth and normals": 0.5, "Ambient occlusion": 0.5, "Main pass": 2.9,
+BUDGET = {"Bending shapes": 0.5, "Sun shadows": 0.8, "Depth and normals": 0.5, "Ambient occlusion": 0.5, "Main pass": 2.9,
           "Sunlit air": 0.4, "Bloom": 0.3, "Tone mapping": 0.4}
 NAMES = {"greybox": "Greybox plaza", "budget": "As dense as final art"}
 
@@ -29,6 +29,7 @@ row("Time between frames, slowest 1 in 100", lambda r, b: f"{r['frame_apart_ms']
 row("Frames per second this allows, median", lambda r, b: f"{1000 / r['frame_apart_ms']['median']:.0f}")
 row("GPU time for one frame alone, median", lambda r, b: f"{r['gpu_ms']['median']:.2f}")
 row("CPU time to prepare a frame, median", lambda r, b: f"{r['cpu_ms']['median']:.2f}")
+row("CPU time to animate, median", lambda r, b: f"{r['animation_ms']['median']:.2f}")
 row("Most triangles in view", lambda r, b: f"{r['most_triangles']:,}")
 row("Most triangles drawn for shadows", lambda r, b: f"{r['most_shadow_triangles']:,}")
 row("Most draw calls", lambda r, b: f"{r['most_draws']:,}")

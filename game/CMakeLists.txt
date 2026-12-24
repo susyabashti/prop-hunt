@@ -2,7 +2,10 @@
 include(dependencies.cmake)
 
 add_library(game STATIC
+  anim/clip.cpp
+  assets/glb.cpp
   core/grid.cpp
+  core/json.cpp
   core/math.cpp
   net/client.cpp
   net/knowledge.cpp
@@ -11,6 +14,7 @@ add_library(game STATIC
   net/server.cpp
   net/steady.cpp
   net/view.cpp
+  play/hands.cpp
   play/hosted_match.cpp
   play/hud.cpp
   play/session.cpp
@@ -19,6 +23,7 @@ add_library(game STATIC
   scene/greybox.cpp
   scene/light_card.cpp
   scene/mesh_builder.cpp
+  scene/puppet.cpp
   sim/actor.cpp
   sim/bots.cpp
   sim/forms.cpp
@@ -33,7 +38,8 @@ target_include_directories(game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 find_package(Threads REQUIRED)
 target_link_libraries(game PUBLIC Jolt Threads::Threads)
 
-add_executable(game_tests tests/tests.cpp)
+add_executable(game_tests tests/tests.cpp tests/models.cpp)
+target_compile_definitions(game_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
 target_link_libraries(game_tests PRIVATE game)
 add_test(NAME game COMMAND game_tests)
 

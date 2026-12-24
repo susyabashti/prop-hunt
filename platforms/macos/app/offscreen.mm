@@ -5,9 +5,11 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 #include <algorithm>
+#include <chrono>
 #include <mutex>
 
 #import "metal/renderer.h"
+#include "scene/puppet.h"
 #include "scene/greybox.h"
 #include "scene/light_card.h"
 
@@ -27,6 +29,63 @@ bool phase_option(const std::vector<std::string>& a, const std::string& which, P
     else if (name == "frenzy") phase = Phase::kFinalFrenzy;
     else return false;
     return true;
+}
+
+bool TryOut::load(const std::vector<std::string>& args, Scene& scene, std::string& error) {
+    const std::string clip = option(args, "--clip", "");
+    const float at = std::stof(option(args, "--clip-time", "0"));
+    still = !clip.empty();
+    if (has_option(args, "--hands")) {
+        auto model = load_model(option(args, "--hands", ""), error);
+        if (!model) return false;
+        hands = std::make_unique<Hands>(scene, add_model(scene, model));
+        if (still ? !hands->show(clip, at) : !hands->draw()) {
+            error = "The weapon has no clip named " + (still ? clip : std::string("draw"));
+            return false;
+        }
+    }
+    if (has_option(args, "--hunter")) {
+        auto model = load_model(option(args, "--hunter", ""), error);
+        if (!model) return false;
+        const uint32_t loaded = add_model(scene, model);
+        const int count = std::clamp(std::stoi(option(args, "--hunter-count", "1")), 1, 100);
+        const Clip* c = still && !hands ? model->find_clip(clip) : model->clips.empty() ? nullptr : &model->clips[0];
+        for (int i = 0; i < count; ++i) {
+            const float turn = 2 * kPi * float(i) / float(count);
+            const float4x4 place = count == 1 ? translation({2.4f, 0, 6.4f}) * rotation({0, 1, 0}, radians(25)) : translation({5.5f * sin(turn), 0, 1 + 5.5f * cos(turn)}) * rotation({0, 1, 0}, turn);
+            hunters.push_back(add_puppet(scene, loaded, place, PuppetKind::kHunter));
+            hunter_players.emplace_back();
+            if (c) hunter_players.back().play(*c, true);
+            hunter_players.back().advance(still && !hands ? at : float(i) * 0.37f);  // Not all in step.
+        }
+        std::string list = option(args, "--expression", "");
+        for (size_t from = 0; from < list.size();) {
+            const size_t end = std::min(list.find(',', from), list.size()), equals = list.find('=', from);
+            if (equals >= end) break;
+            expressions.push_back({list.substr(from, equals - from), std::stof(list.substr(equals + 1, end - equals - 1))});
+            from = end + 1;
+        }
+    }
+    return true;
+}
+
+void TryOut::update(Scene& scene, const CameraPose& camera, float seconds) {
+    if (still) seconds = 0;
+    if (hands) hands->update(scene, camera, seconds);
+    for (size_t h = 0; h < hunters.size(); ++h) {
+        Puppet& a = scene.puppets[hunters[h]];
+        const Model& m = *scene.models[a.model].model;
+        hunter_players[h].advance(seconds);
+        hunter_players[h].pose(m.nodes, a.pose);
+        if (!expressions.empty()) {  // Named ones replace whatever the animation asks for.
+            std::fill(a.pose.expressions.begin(), a.pose.expressions.end(), 0.f);
+            for (const ModelPart& part : m.parts)
+                for (size_t i = 0; i < part.expressions.size(); ++i)
+                    for (const auto& [name, amount] : expressions)
+                        if (part.expressions[i] == name) a.pose.expressions[size_t(a.pose.first_expression[size_t(part.node)]) + i] = amount;
+        }
+        update_puppet(scene, hunters[h]);
+    }
 }
 
 CameraPose tour(float progress) {
@@ -157,6 +216,11 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     }
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
     std::string error;
+    TryOut try_out;
+    if (!try_out.load(args, scene, error)) {
+        fprintf(stderr, "%s\n", error.c_str());
+        return true;
+    }
     auto renderer = Renderer::create(device, [NSBundle.mainBundle URLForResource:@"shaders" withExtension:@"metallib"], scene, MTLPixelFormatBGRA8Unorm, error);
     if (!renderer) {
         fprintf(stderr, "%s\n", error.c_str());
@@ -174,10 +238,23 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     }
     if (shot) {
         CameraPose pose = card ? light_card_camera() : tour(std::stof(option(args, "--at", "0")));
+        if (has_option(args, "--from-point")) {  // x,y,z of the camera, then of what it looks at.
+            float3 p, q;
+            if (sscanf(option(args, "--from-point", "").c_str(), "%f,%f,%f,%f,%f,%f", &p.x, &p.y, &p.z, &q.x, &q.y, &q.z) != 6) {
+                fprintf(stderr, "--from-point needs six numbers\n");
+                return true;
+            }
+            const float3 ahead = normalize(q - p);
+            pose = {p, std::atan2(-ahead.x, -ahead.z), std::asin(ahead.y), std::stof(option(args, "--view", "80"))};
+        }
         float time = std::stof(option(args, "--time", "2"));
-        if (!card) animate(scene, time);
-        for (int i = 0; i < 90; ++i)
-            @autoreleasepool { renderer->draw(scene, pose, time, target, nil, nullptr); }
+        // Lead up to the moment, so whatever is kept from frame to frame is in its usual state.
+        for (int i = 89; i >= 0; --i) {
+            const float now = time - float(i) / 120;
+            if (!card) animate(scene, now);
+            try_out.update(scene, pose, 1.f / 120);
+            @autoreleasepool { renderer->draw(scene, pose, now, target, nil, nullptr); }
+        }
         renderer->wait_until_idle();
         NSString* path = @(option(args, "--screenshot", "screenshot.png").c_str());
         if (!save_png(device, target, path)) {
@@ -192,7 +269,7 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     // First as fast as possible, which shows the frame rate the GPU can sustain. Then one frame at a
     // time, which shows what each part costs without frames overlapping.
     const int flowing = std::max(60, std::stoi(option(args, "--frames", "1200"))), alone = flowing / 2, warm_up = 240;
-    std::vector<double> cpu, gpu, apart, passes[kPassCount];
+    std::vector<double> cpu, animation, gpu, apart, passes[kPassCount];
     double last_end = 0;
     uint64_t triangles = 0, shadow_triangles = 0;
     uint32_t draws = 0;
@@ -200,8 +277,13 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     for (int i = -warm_up; i < flowing + alone; ++i) {
         @autoreleasepool {
             const bool solo = i >= flowing;
+            const auto started = std::chrono::steady_clock::now();
             float progress = solo ? float(i - flowing) / float(alone) : float(std::max(i, 0)) / float(flowing), time = float(i + warm_up) / 120.f;
             animate(scene, time);
+            try_out.update(scene, tour(progress), 1.f / 120);
+            if (try_out.hands && try_out.hands->ready()) try_out.hands->reload();  // Always busy, so the time includes it.
+            const double animated_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+            if (i >= 0) animation.push_back(animated_ms);
             renderer->draw(scene, tour(progress), time, target, nil, [&, i, solo](const FrameTiming& t) {
                 std::lock_guard<std::mutex> hold(lock);
                 if (i >= 0) {
@@ -226,7 +308,7 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     for (int p = 0; p < kPassCount; ++p) [parts addObject:@{@"name" : @(kPassNames[p]), @"ms" : summary(passes[p])}];
     NSDictionary* report = @{
         @"device" : device.name, @"width" : @(w), @"height" : @(h), @"frames" : @(flowing), @"solo_frames" : @(alone), @"load" : budget ? @"budget" : @"greybox",
-        @"cpu_ms" : summary(cpu), @"gpu_ms" : summary(gpu), @"frame_apart_ms" : summary(apart), @"passes" : parts,
+        @"cpu_ms" : summary(cpu), @"animation_ms" : summary(animation), @"gpu_ms" : summary(gpu), @"frame_apart_ms" : summary(apart), @"passes" : parts,
         @"most_triangles" : @(triangles), @"most_shadow_triangles" : @(shadow_triangles), @"most_draws" : @(draws), @"lamps" : @(scene.lights.size()),
         @"bake_seconds" : @(renderer->bake_seconds()), @"gpu_memory_mb" : @(double(device.currentAllocatedSize) / 1048576.0),
     };
