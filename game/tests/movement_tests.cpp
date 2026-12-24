@@ -1,4 +1,4 @@
-// Checks on the match itself: movement, rules, and later the network. Run with: ctest --test-dir build
+// Checks on getting around: walking, walls, stairs, locking in place and what rays hit.
 #include <cstring>
 #include <vector>
 

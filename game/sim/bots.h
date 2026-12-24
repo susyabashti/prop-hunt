@@ -1,0 +1,69 @@
+// Players run by the computer. They fill empty places, so one person can play a full match, and they
+// let tests play thousands of rounds. A bot only acts on what a person in its place could see or hear.
+#pragma once
+#include <map>
+#include <memory>
+
+#include "sim/match.h"
+#include "sim/paths.h"
+
+namespace ph {
+
+class Bot {
+public:
+    Bot(std::shared_ptr<const Paths> paths, uint32_t seed, float skill = 0.5f) : paths_(std::move(paths)), random_(seed | 1), skill_(skill) {}
+    Input think(const Match& match, int player);
+
+private:
+    void start_round(const Match& match, const Actor& me);
+    void hunt(const Match& match, const Actor& me, Input& in);
+    void hide(const Match& match, const Player& player, Input& in);
+    // Walks along the path. Returns true once there.
+    bool follow(const Actor& me, Input& in, bool sprint);
+    void go_to(const Actor& me, float3 where);
+    void look_at(float3 eye, float3 target, float quickness);
+    float random() {
+        random_ ^= random_ << 13;
+        random_ ^= random_ >> 17;
+        random_ ^= random_ << 5;
+        return float(random_ >> 8) / 16777216.f;
+    }
+
+    std::shared_ptr<const Paths> paths_;
+    uint32_t random_;
+    float skill_;
+    int round_ = -1;
+    float yaw_ = 0, pitch_ = 0;
+
+    std::vector<float3> path_;
+    size_t step_ = 0;
+    float3 goal_;
+    float3 last_at_;
+    float stuck_ = 0;
+    int jump_ = 0;
+
+    // As a Hunter.
+    struct Memory {
+        float3 at;
+        bool cleared = false;      // Shot it, and it was only scenery.
+        float suspicion = 0;
+    };
+    std::map<uint16_t, Memory> seen_;
+    uint16_t target_ = 0;
+    Tick target_since_ = 0;
+    Tick next_check_ = 0;
+    int shots_at_target_ = 0;
+    bool sure_ = false;            // The target has squeaked.
+    float2 wobble_;
+    float3 last_known_;
+
+    // As a Prop.
+    enum class Plan { kChoose, kGo, kHold, kFlee } plan_ = Plan::kChoose;
+    Tick plan_since_ = 0;
+    float patience_ = 0;
+    int health_ = 0;
+    Tick whistled_ = 0;
+    bool pressed_ = false;         // Keys must come up between presses.
+};
+
+}  // namespace ph

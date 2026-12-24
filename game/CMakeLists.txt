@@ -8,7 +8,11 @@ add_library(game STATIC
   scene/greybox.cpp
   scene/light_card.cpp
   scene/mesh_builder.cpp
+  sim/actor.cpp
+  sim/bots.cpp
   sim/forms.cpp
+  sim/match.cpp
+  sim/paths.cpp
   sim/plaza.cpp
   sim/player.cpp
   sim/solids.cpp
@@ -21,6 +25,13 @@ add_executable(game_tests tests/tests.cpp)
 target_link_libraries(game_tests PRIVATE game)
 add_test(NAME game COMMAND game_tests)
 
-add_executable(match_tests tests/match_tests.cpp)
-target_link_libraries(match_tests PRIVATE game)
-add_test(NAME match COMMAND match_tests)
+add_executable(movement_tests tests/movement_tests.cpp)
+target_link_libraries(movement_tests PRIVATE game)
+add_test(NAME movement COMMAND movement_tests)
+
+add_executable(rules_tests tests/rules_tests.cpp)
+target_link_libraries(rules_tests PRIVATE game)
+add_test(NAME rules COMMAND rules_tests)
+
+add_executable(bot_matches ${PROJECT_SOURCE_DIR}/tools/bot_matches.cpp)
+target_link_libraries(bot_matches PRIVATE game)
