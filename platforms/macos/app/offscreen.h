@@ -22,12 +22,13 @@ bool phase_option(const std::vector<std::string>& arguments, const std::string& 
 // Models named on the command line, for trying out files before the game loads its own.
 //   --hands FILE      a first-person weapon
 //   --hunter FILE     a character, standing where the player starts out looking
+//   --hunter-count N  that many of them in a ring, for measuring
 //   --clip NAME --clip-time SECONDS     one moment of an animation
 //   --expression NAME=AMOUNT,NAME=AMOUNT
 struct TryOut {
     std::unique_ptr<Hands> hands;
-    int hunter = -1;  // Its place in Scene::actors.
-    Player hunter_player;
+    std::vector<uint32_t> hunters;  // Places in Scene::actors.
+    std::vector<Player> hunter_players;
     std::vector<std::pair<std::string, float>> expressions;
     bool still = false;  // Shows one moment, and does not play.
 
