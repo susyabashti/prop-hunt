@@ -21,10 +21,29 @@ function size(w, h, back) {
   stage.phase('hunt');
 }
 
+// How far the prop reaches from the middle of the picture to its edge. 1 touches the edge.
+function reach(box) {
+  stage.camera.updateMatrixWorld();
+  const v = new THREE.Vector3();
+  let most = 0;
+  for (let i = 0; i < 8; i++) {
+    v.set(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(stage.camera);
+    most = Math.max(most, Math.abs(v.x), Math.abs(v.y));
+  }
+  return most;
+}
+
 window.card = async (p, w = 800, h = 640) => {
   size(w, h, '#e2c49b');
-  stage.show(await loadProp(`models/${p.id}.glb`));
-  stage.look(p.yaw, p.pitch, p.zoom ?? 1.16, w / h);
+  const prop = await loadProp(`models/${p.id}.glb`), box = new THREE.Box3();
+  prop.traverse((m) => { if (m.isMesh && m.name !== 'collision') box.expandByObject(m, true); });
+  stage.show(prop);
+  let zoom = 1;
+  for (let i = 0; i < 4; i++) {
+    stage.look(p.yaw, p.pitch, zoom, w / h);
+    zoom = Math.min(1.2, zoom * 0.99 / reach(box));
+  }
+  stage.look(p.yaw, p.pitch, zoom, w / h);
   stage.draw();
   return c.toDataURL('image/png');
 };

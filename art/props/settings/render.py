@@ -50,7 +50,7 @@ def main():
     os.makedirs(a.out, exist_ok=True)
     for name in a.pictures or mod.PICTURES:
         p, t = mod.PICTURES[name], time.time()
-        w, h = p.get("res", (320, 320))
+        w, h = p.get("res", (560, 560))
         with tempfile.TemporaryDirectory() as tmp:
             png = os.path.join(tmp, "picture.png")
             setting.picture(s, png, p["eye"], p["at"], p["lens"],
