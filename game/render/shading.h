@@ -133,14 +133,25 @@ PH_FN float3 shade_light(Surface s, float3 to_light, float3 light, float visible
     return result * light;
 }
 
-// Clear sky with a warm horizon and a glow around the sun.
-PH_FN float3 sky_light(float3 direction, float3 sun_direction, float3 sun_colour, float3 zenith,
-                       float3 horizon, float3 ground) {
+// Light reaching a surface from `direction`, as the approved art book has it: blue above, pale lower
+// down, warm at the horizon, and brighter near the sun.
+PH_FN float3 fill_light(float3 direction, float3 sun_direction, float3 zenith, float3 middle, float3 horizon,
+                        float3 ground, float3 glow) {
     float up = direction.y;
-    float3 sky = mix(horizon, zenith, pow(saturate(up), 0.42f));
-    float3 c = up >= 0.f ? sky : mix(horizon * 0.6f, ground, saturate(-up * 4.f));
+    float3 c = mix(horizon, middle, smoothstep(0.f, 0.28f, up));
+    c = mix(c, zenith, smoothstep(0.22f, 0.85f, up));
+    c = mix(ground, c, smoothstep(-0.10f, 0.04f, up));
     float s = saturate(dot(direction, sun_direction));
-    return c + sun_colour * (0.09f * pow(s, 8.f) + 0.35f * pow(s, 180.f));
+    return c + glow * (0.5f * pow(s, 6.f) + 2.2f * pow(s, 60.f));
+}
+
+// The sky as the player sees it: the spec's blues, with warm haze low down and around the sun.
+PH_FN float3 visible_sky(float3 direction, float3 sun_direction, float3 sun_colour, float3 top, float3 low, float3 haze) {
+    float up = max(direction.y, 0.f);
+    float3 c = mix(haze, low, smoothstep(0.f, 0.30f, up));
+    c = mix(c, top, smoothstep(0.20f, 0.90f, up));
+    float s = saturate(dot(direction, sun_direction));
+    return c + sun_colour * (0.05f * pow(s, 8.f) + 0.35f * pow(s, 180.f));
 }
 
 // ACES filmic curve: Stephen Hill's fit of the reference transform. Input and output are linear sRGB.

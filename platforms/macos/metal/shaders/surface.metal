@@ -10,6 +10,7 @@ struct SurfaceVertex {
     float3 object_normal;
     uint material [[flat]];
     uint lamps [[flat]];
+    uint hunter [[flat]];
 };
 
 inline float3 position_of(const device GpuVertex& v) { return float3(v.px, v.py, v.pz); }
@@ -51,6 +52,7 @@ vertex SurfaceVertex surface_vertex(uint vid [[vertex_id]], uint iid [[instance_
     out.object_normal = float3(v.nx, v.ny, v.nz);
     out.material = i.material;
     out.lamps = i.lamps;
+    out.hunter = i.hunter;
     return out;
 }
 
@@ -161,7 +163,8 @@ inline float3 reflection_from(float3 p, float3 r, float roughness, float3 local_
 inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, SurfaceTextures t, const device GpuLight* lamps, constant GpuFrame& f) {
     SurfaceLook look = apply_pattern(m, in, f);
     float3 to_eye = f.camera_near.xyz - in.world;
-    float eye_distance = length(to_eye), view_depth = in.position.w;
+    // The GPU hands the fragment stage 1/w, not w.
+    float eye_distance = length(to_eye), view_depth = 1 / in.position.w;
     float3 smooth_normal = normalize(in.normal);
     // Fade the fine bump out with distance, where it would only sparkle.
     float3 n = normalize(smooth_normal - (look.bump - smooth_normal * dot(look.bump, smooth_normal)) * saturate(1.4f - eye_distance * 0.05f));
@@ -189,7 +192,7 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     s.subsurface_strength = m.subsurface.w;
 
     float2 uv = in.position.xy * f.screen.zw;
-    float3 colour = m.emissive_alpha.xyz;
+    float3 colour = m.emissive_alpha.xyz * f.sun_colour.w;
 
     // Sun.
     float facing = dot(smooth_normal, f.sun_direction.xyz);
@@ -201,7 +204,7 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     for (uint left = in.lamps; left != 0; left &= left - 1) {
         uint i = ctz(left);
         float3 to_lamp;
-        float3 light = lamp_light(lamps[i], in.world, to_lamp, f.time_frame.x, i);
+        float3 light = lamp_light(lamps[i], in.world, to_lamp, f.time_frame.x, i) * f.sun_colour.w;
         if (light.x > 2e-3f && dot(n, to_lamp) > -0.2f) colour += shade_light(s, to_lamp, light, 1);
     }
 
@@ -219,6 +222,11 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     float reflect_ao = saturate(pow(n_v + ao, exp2(-16 * s.roughness - 1)) - 1 + ao);
     float3 r = reflect(-s.view, n);
     float3 local_light = bounce_average(bounce, in.world + n * 0.3f, f);
+    // Edge light on Hunters. It fades indoors, where nothing bright is behind them.
+    if (in.hunter) {
+        float open_air = saturate(luminance(local_light) / max(f.reflection_centre.w, 1e-4f));
+        colour += shade_light(s, f.rim_direction.xyz, f.rim_colour.xyz, open_air * ao);
+    }
     float3 mirrored = reflection_from(in.world, r, s.roughness, local_light, t, f);
     ambient += mirrored * (s.f0 * response.x + response.y) * reflect_ao;
     float sheen_amount = max(s.sheen.x, max(s.sheen.y, s.sheen.z));

@@ -37,7 +37,7 @@ struct GpuInstance {
     uint32_t mesh;
     uint32_t material;
     uint32_t lamps;  // One bit for each lamp close enough to light this object.
-    uint32_t pad;
+    uint32_t hunter; // 1 for a Hunter, who gets the edge light. Never set it on a Prop.
 };
 
 struct GpuMaterial {
@@ -66,10 +66,17 @@ struct GpuFrame {
     float4 cascade_texel;      // World size of one shadow texel in each cascade.
     float4 camera_near;        // xyz camera position, w near plane
     float4 sun_direction;      // xyz towards the sun, w sun size used for soft shadows
-    float4 sun_colour;
-    float4 sky_zenith;
-    float4 sky_horizon;
-    float4 ground_colour;
+    float4 sun_colour;         // w how strongly lanterns shine
+    float4 fill_zenith;        // Light on surfaces from all around.
+    float4 fill_middle;
+    float4 fill_horizon;
+    float4 fill_ground;
+    float4 fill_glow;
+    float4 sky_top;            // The sky as the player sees it.
+    float4 sky_low;
+    float4 sky_haze;
+    float4 rim_direction;      // Edge light on Hunters, always from behind them.
+    float4 rim_colour;
     float4 gi_origin_spacing;  // xyz corner of the light grid, w spacing in metres
     float4 gi_size;            // xyz number of points
     float4 reflection_centre;  // xyz, w average brightness at that point

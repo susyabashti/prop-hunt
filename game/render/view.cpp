@@ -39,12 +39,11 @@ Culler Culler::for_shadow(const float4x4& m) {
     return c;
 }
 
-GpuFrame make_frame(const Scene& scene, const CameraPose& pose, float width, float height, float seconds,
+GpuFrame make_frame(const Scene& scene, const Look& look, const CameraPose& pose, float width, float height, float seconds,
                     uint32_t frame_number, const float4x4* previous) {
-    const Look& look = scene.look;
     GpuFrame f = {};
     float aspect = width / height;
-    float fov_y = 2 * std::atan(tan(radians(look.field_of_view) * 0.5f) * 9.f / 16.f);
+    float fov_y = 2 * std::atan(tan(radians(pose.field_of_view) * 0.5f) * 9.f / 16.f);
     float3 forward = look_direction(pose);
     f.view = look_along(pose.position, forward, {0, 1, 0});
     f.projection = perspective_reverse_z(fov_y, aspect, kNearPlane);
@@ -54,7 +53,7 @@ GpuFrame make_frame(const Scene& scene, const CameraPose& pose, float width, flo
 
     // Each cascade covers a slice of the view with a sphere, so its size never changes as the camera
     // turns, and it moves in whole texels, so shadow edges do not shimmer.
-    const float3 sun = look.sun_direction();
+    const float3 sun = sun_direction(look.sun_elevation, scene.sun_heading);
     const float ends[PH_CASCADES] = {5.f, 12.f, 24.f, 48.f};
     float start = kNearPlane;
     float ty = tan(fov_y * 0.5f), tx = ty * aspect;
@@ -84,10 +83,20 @@ GpuFrame make_frame(const Scene& scene, const CameraPose& pose, float width, flo
 
     f.camera_near = float4(pose.position, kNearPlane);
     f.sun_direction = float4(sun, look.sun_softness);
-    f.sun_colour = float4(look.sun_colour, 0);
-    f.sky_zenith = float4(look.sky_zenith, 0);
-    f.sky_horizon = float4(look.sky_horizon, 0);
-    f.ground_colour = float4(look.ground_colour, 0);
+    f.sun_colour = float4(look.sun_colour, look.lamp_strength);
+    f.fill_zenith = float4(look.fill_zenith, 0);
+    f.fill_middle = float4(look.fill_middle, 0);
+    f.fill_horizon = float4(look.fill_horizon, 0);
+    f.fill_ground = float4(look.fill_ground, 0);
+    f.fill_glow = float4(look.fill_glow, 0);
+    f.sky_top = float4(light_for_screen_colour(look.sky_top, look.exposure), 0);
+    f.sky_low = float4(light_for_screen_colour(look.sky_low, look.exposure), 0);
+    f.sky_haze = float4(light_for_screen_colour(look.sky_haze, look.exposure), 0);
+    // 30 degrees up, behind whatever the camera faces and off to the right, as in the art book.
+    const float3 back = normalize(float3(-sin(pose.yaw), 0, -cos(pose.yaw))), right(-back.z, 0, back.x);
+    const float rim_up = radians(30), rim_side = radians(25);
+    f.rim_direction = float4(back * (cos(rim_side) * cos(rim_up)) + right * (sin(rim_side) * cos(rim_up)) + float3(0, sin(rim_up), 0), 0);
+    f.rim_colour = float4(look.rim_colour, 0);
     float3 extent = scene.bounds.hi - scene.bounds.lo;
     f.gi_origin_spacing = float4(scene.bounds.lo, scene.light_spacing);
     f.gi_size = {floor(extent.x / scene.light_spacing) + 1, floor(extent.y / scene.light_spacing) + 1,

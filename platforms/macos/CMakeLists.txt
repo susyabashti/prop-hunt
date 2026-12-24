@@ -28,3 +28,6 @@ set_target_properties(FistfulOfProps PROPERTIES
 
 # Sends real key, mouse and resize events through the window. Opens it for a moment.
 add_test(NAME mac_input COMMAND FistfulOfProps --input-test)
+
+# Draws a few plain shapes at each time of day and compares their colours with the approved art book.
+add_test(NAME mac_light COMMAND FistfulOfProps --light-check)

@@ -8,6 +8,7 @@ struct CameraPose {
     float3 position;
     float yaw = 0;    // Radians, turning left is positive. 0 looks along -Z.
     float pitch = 0;  // Radians, up is positive.
+    float field_of_view = 80;  // Horizontal degrees at 16:9.
 };
 
 float3 look_direction(const CameraPose& pose);
@@ -16,7 +17,7 @@ constexpr int kShadowSize = 2048;
 constexpr float kNearPlane = 0.05f;
 
 // `previous` is the last frame's view-projection matrix, or null on the first frame.
-GpuFrame make_frame(const Scene& scene, const CameraPose& pose, float width, float height, float seconds,
+GpuFrame make_frame(const Scene& scene, const Look& look, const CameraPose& pose, float width, float height, float seconds,
                     uint32_t frame_number, const float4x4* previous);
 
 // Fills `out` with the instances a view can see. `matrix` is the view or shadow matrix.

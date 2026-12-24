@@ -50,7 +50,7 @@ inline Seen look_along_ray(World w, float3 from, float3 d, BounceLight bounce, b
     i.force_opacity(forced_opacity::opaque);
     ray r(from, d, 0.001f, 200);
     auto hit = i.intersect(r, w.shape, 0xFF);
-    if (hit.type == intersection_type::none) return {sky(d, f), false};
+    if (hit.type == intersection_type::none) return {fill(d, f), false};
     const device GpuInstance& instance = w.instances[hit.instance_id];
     const device GpuMesh& mesh = w.meshes[instance.mesh];
     const device GpuMaterial& m = w.materials[instance.material];
@@ -72,12 +72,12 @@ inline Seen look_along_ray(World w, float3 from, float3 d, BounceLight bounce, b
     if (lamps > 0) {  // One lamp picked at random stands in for all of them.
         int k = min(int(random(state) * lamps), lamps - 1);
         float3 to_lamp;
-        float3 l = lamp_light(w.lamps[k], p, to_lamp, 0, 0);
+        float3 l = lamp_light(w.lamps[k], p, to_lamp, 0, 0) * f.sun_colour.w;
         float facing = dot(n, to_lamp);
         if (l.x > 1e-4f && facing > 0 && open_path(w, p, to_lamp, max(length(w.lamps[k].position_radius.xyz - p) - 0.22f, 0.01f)))
             light += l * (facing * lamps / 3.14159265f);
     }
-    return {base * light + (show_lamps ? m.emissive_alpha.xyz : float3(0)), false};
+    return {base * light + (show_lamps ? m.emissive_alpha.xyz * f.sun_colour.w : float3(0)), false};
 }
 
 kernel void bake_points(uint3 id [[thread_position_in_grid]], constant GpuFrame& f [[buffer(0)]], constant BakePass& pass [[buffer(1)]],
@@ -112,7 +112,8 @@ kernel void bake_points(uint3 id [[thread_position_in_grid]], constant GpuFrame&
     inside.write(float4(buried, pass.rays, 0, 0) + (more ? inside.read(id) : float4(0)), id);
 }
 
-// Points inside walls saw nothing useful. Give them the average of their good neighbours.
+// Points inside walls saw nothing useful. Fill them from their good neighbours, trusting the darkest
+// most, so a sunny street outside does not glow through into a dim room.
 kernel void bake_finish(uint3 id [[thread_position_in_grid]], texture3d<float> sum_red [[texture(0)]], texture3d<float> sum_green [[texture(1)]],
                         texture3d<float> sum_blue [[texture(2)]], texture3d<float> inside [[texture(3)]],
                         texture3d<float, access::write> red [[texture(4)]], texture3d<float, access::write> green [[texture(5)]],
@@ -129,6 +130,10 @@ kernel void bake_finish(uint3 id [[thread_position_in_grid]], texture3d<float> s
                     float2 state = inside.read(uint3(q)).xy;
                     if (state.x > state.y * 0.2f) continue;
                     float w = 1.f / (state.y * (1 + float(x * x + y * y + z * z)));
+                    if (reach > 0) {
+                        float bright = luminance(float3(sum_red.read(uint3(q)).x, sum_green.read(uint3(q)).x, sum_blue.read(uint3(q)).x)) / state.y;
+                        w /= sq(bright + 0.01f);
+                    }
                     r += sum_red.read(uint3(q)) * w;
                     g += sum_green.read(uint3(q)) * w;
                     b += sum_blue.read(uint3(q)) * w;
@@ -197,4 +202,14 @@ kernel void blur_reflection(uint3 id [[thread_position_in_grid]], texturecube<fl
         weights += n_l;
     }
     out.write(float4(sum / max(weights, 1e-4f), 1), id.xy, id.z);
+}
+
+// --- Changing from one time of day to another: mixes the stored light of all three ---
+kernel void blend_volume(uint3 id [[thread_position_in_grid]], constant float4& amount [[buffer(0)]], texture3d<float> a [[texture(0)]],
+                         texture3d<float> b [[texture(1)]], texture3d<float> c [[texture(2)]], texture3d<float, access::write> out [[texture(3)]]) {
+    out.write(a.read(id) * amount.x + b.read(id) * amount.y + c.read(id) * amount.z, id);
+}
+kernel void blend_cube(uint3 id [[thread_position_in_grid]], constant float4& amount [[buffer(0)]], texturecube<float> a [[texture(0)]],
+                       texturecube<float> b [[texture(1)]], texturecube<float> c [[texture(2)]], texturecube<float, access::write> out [[texture(3)]]) {
+    out.write(a.read(id.xy, id.z) * amount.x + b.read(id.xy, id.z) * amount.y + c.read(id.xy, id.z) * amount.z, id.xy, id.z);
 }

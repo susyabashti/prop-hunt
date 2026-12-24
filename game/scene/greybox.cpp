@@ -34,12 +34,6 @@ struct MaterialSpec {
     float pattern_scale = 1, pattern_strength = 1;
 };
 
-float srgb(int v) {
-    float c = float(v) / 255.f;
-    return c <= 0.04045f ? c / 12.92f : pow((c + 0.055f) / 1.055f, 2.4f);
-}
-float3 hex(uint32_t c) { return {srgb((c >> 16) & 255), srgb((c >> 8) & 255), srgb(c & 255)}; }
-
 class Builder {
 public:
     Builder(Scene& scene, int detail) : scene(scene), mesh(scene, detail) {}
@@ -111,8 +105,8 @@ Scene make_greybox(GreyboxLoad load) {
         m.wetness = wet;
         return b.material(m);
     };
-    const uint32_t paving[3] = {stone(0xA79C8E, 0), stone(0x978D82, 0), stone(0xB3A697, 0)};
-    const uint32_t wet_paving = stone(0x8D857C, 0.9f);
+    const uint32_t paving[3] = {stone(0xA0978A, 0), stone(0x948B7F, 0), stone(0xACA395, 0)};
+    const uint32_t wet_paving = stone(0x8F877B, 0.9f);
     const uint32_t grout = stone(0x5E564E, 0);
     const uint32_t trim = stone(0xC9BBA6, 0);
     auto plaster = [&](uint32_t colour) {
@@ -124,9 +118,9 @@ Scene make_greybox(GreyboxLoad load) {
         m.pattern_strength = 0.35f;
         return b.material(m);
     };
-    const uint32_t plaster_cream = plaster(0xE6D3B3), plaster_peach = plaster(0xDDB08C), plaster_white = plaster(0xE4DDD0);
+    const uint32_t plaster_cream = plaster(0xE6D5B8), plaster_warm = plaster(0xE0C6A2), plaster_pale = plaster(0xEBDEC6);
     s = {};
-    s.base = hex(0xB9623C);
+    s.base = hex(0xBF7450);
     s.roughness = 0.72f;
     s.pattern = PH_PATTERN_STONE;
     s.pattern_scale = 6;
@@ -140,34 +134,34 @@ Scene make_greybox(GreyboxLoad load) {
         m.pattern_scale = 7;
         return b.material(m);
     };
-    const uint32_t oak = wood(0xA9713F, 0x6A4022, 0.55f), pale_wood = wood(0xC79A66, 0x8E6439, 0.7f);
-    const uint32_t teal_paint = wood(0x3E7F7C, 0x265452, 0.5f);
+    const uint32_t oak = wood(0xB5713A, 0x74431F, 0.55f), pale_wood = wood(0xA9835C, 0x7A5A3A, 0.7f);
+    const uint32_t teal_paint = wood(0x1F8F88, 0x155F5B, 0.5f);
     s = {};
-    s.base = hex(0xC9302C);
-    s.second = hex(0xF1E6D2);
+    s.base = hex(0xC5352B);
+    s.second = hex(0xF2E2C4);
     s.roughness = 0.85f;
     s.sheen = float3(0.10f);
     s.pattern = PH_PATTERN_STRIPES;
     s.pattern_scale = 3.2f;
     const uint32_t awning_red = b.material(s);
     s = {};
-    s.base = hex(0xC6281F);
+    s.base = hex(0xC5352B);
     s.roughness = 0.9f;
     s.sheen = {0.25f, 0.10f, 0.08f};
     const uint32_t red_cloth = b.material(s);
     s = {};
-    s.base = {0.91f, 0.66f, 0.30f};
+    s.base = hex(0xE2A93B);
     s.metallic = 1;
     s.roughness = 0.30f;
     s.anisotropy = 0.6f;
     const uint32_t brass = b.material(s);
     s = {};
-    s.base = {0.25f, 0.24f, 0.24f};
+    s.base = hex(0x4B4A50);
     s.metallic = 1;
     s.roughness = 0.5f;
     const uint32_t iron = b.material(s);
     s = {};
-    s.base = hex(0x2C6EA6);
+    s.base = hex(0x2B63C6);
     s.roughness = 0.5f;
     s.coat = 1;
     const uint32_t glaze = b.material(s);
@@ -177,9 +171,9 @@ Scene make_greybox(GreyboxLoad load) {
     s.alpha = 0.35f;
     const uint32_t glass = b.material(s);
     s = {};
-    s.base = hex(0xE0A07A);
+    s.base = hex(0xD9945F);
     s.roughness = 0.48f;
-    s.subsurface = {1.0f, 0.32f, 0.18f};
+    s.subsurface = hex(0xD8402A);
     s.subsurface_strength = 0.8f;
     const uint32_t skin = b.material(s);
     s = {};
@@ -188,7 +182,7 @@ Scene make_greybox(GreyboxLoad load) {
     s.sheen = {0.55f, 0.35f, 0.70f};
     const uint32_t velvet = b.material(s);
     s = {};
-    s.base = hex(0x7A4526);
+    s.base = hex(0x8A4B2A);
     s.roughness = 0.46f;
     s.pattern = PH_PATTERN_STONE;
     s.pattern_scale = 26;
@@ -303,10 +297,10 @@ Scene make_greybox(GreyboxLoad load) {
                 part(shutter, teal_paint, {x + 0.86f, y, front + 0.04f});
             }
     };
-    building({-7.5f, 0, -12.5f}, 0, 8, 5, 5.6f, plaster_peach);
+    building({-7.5f, 0, -12.5f}, 0, 8, 5, 5.6f, plaster_warm);
     building({1.4f, 0, -12.7f}, 0, 9.2f, 5, 6.6f, plaster_cream);
-    building({10.6f, 0, -12.3f}, 0, 8, 5, 4.6f, plaster_white);
-    building({13.2f, 0, -4.6f}, -90, 8.4f, 5, 5.8f, plaster_peach);
+    building({10.6f, 0, -12.3f}, 0, 8, 5, 4.6f, plaster_pale);
+    building({13.2f, 0, -4.6f}, -90, 8.4f, 5, 5.8f, plaster_warm);
     building({13.2f, 0, 7.2f}, -90, 7.6f, 5, 4.4f, plaster_cream);
 
     // --- The tavern: open inside, so indoor light and bounced sun can be checked ---
@@ -424,7 +418,7 @@ Scene make_greybox(GreyboxLoad load) {
     for (int i = 0; i < walkers; ++i) {
         auto part = [&](uint32_t m, uint32_t mat, float4x4 local) {
             // The parts of each walker are kept as offsets here. animate() moves them.
-            b.put(m, mat, local, false, true);
+            b.moving[b.put(m, mat, local, false, true)].hunter = true;
         };
         part(torso, uniform_a, translation({0, 0.24f, 0}));
         part(head, skin, translation({0, 1.46f, 0}));

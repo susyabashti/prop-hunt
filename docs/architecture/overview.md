@@ -75,8 +75,12 @@ shared.
   records the light arriving there, including colour picked up from awnings and walls. Moving
   objects read from the same grid. In the greybox it is calculated when the scene loads. For
   shipped maps it will be calculated once and saved with the map, so every platform shows
-  identical lighting even without ray tracing hardware. The Final Frenzy light change blends
-  between two saved versions.
+  identical lighting even without ray tracing hardware. There is one saved version for each phase of
+  a match (Hiding, Active Hunt, Final Frenzy), and a change of phase blends between them over about
+  four seconds.
+- **The sky lights surfaces with one set of colours and is drawn with another.** The approved shade is
+  warm and bright, while the sky the player sees is blue. `game/render/look.cpp` holds both.
+- **Only Hunters get a rim light.** Props never do, because it would give them away.
 - **Lamps are few and local.** At most 32. Each object carries a note of which lamps reach it, so a
   surface only pays for those. Lamps do not cast shadows yet.
 
@@ -85,8 +89,9 @@ shared.
 1. Lighting numbers live in one shared settings file.
 2. Material maths lives in one shared header that compiles both as C++ and as GPU code. Unit tests
    run it on the CPU.
-3. Reference images are rendered from fixed cameras. A new platform is accepted when its images
-   match within a small tolerance.
+3. Reference colours read from the approved art book are in `game/scene/light_card.h`. A platform draws
+   the same shapes and must match them within a small tolerance. On the Mac this is the `mac_light` test.
+   Reference images of whole scenes come later.
 
 ## What the greybox stands in for
 

@@ -191,8 +191,11 @@ constexpr float kStickTurn = 3.2f;
     id<MTLDevice> device = _view.metalLayer.device;
     NSURL* shaders = [NSBundle.mainBundle URLForResource:@"shaders" withExtension:@"metallib"];
     BOOL budget = option(_arguments, "--load", "greybox") == "budget";
+    Phase phase = Phase::kActiveHunt;
+    phase_option(_arguments, "--phase", phase);
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         auto* scene = new Scene(make_greybox(budget ? GreyboxLoad::kFinalArtBudget : GreyboxLoad::kNormal));
+        scene->daylight.set(phase);
         std::string error;
         Renderer* renderer = Renderer::create(device, shaders, *scene, MTLPixelFormatBGR10A2Unorm, error).release();
         NSString* message = @(error.c_str());
@@ -287,6 +290,7 @@ constexpr float kStickTurn = 3.2f;
     } else {
         [self readInputFor:passed];
     }
+    _scene->daylight.advance(passed);
     animate(*_scene, seconds);
     _renderer->resize(uint32_t(drawable.texture.width), uint32_t(drawable.texture.height));
 
@@ -390,6 +394,15 @@ constexpr float kStickTurn = 3.2f;
     if (_renderer) _renderer->wait_until_idle();
 }
 
+- (void)changeLight:(NSMenuItem*)item {
+    if (_scene) _scene->daylight.change_to(Phase(item.tag));
+}
+- (BOOL)validateMenuItem:(NSMenuItem*)item {
+    if (item.action != @selector(changeLight:)) return YES;
+    item.state = _scene && _scene->daylight.target() == Phase(item.tag) ? NSControlStateValueOn : NSControlStateValueOff;
+    return _scene != nullptr;
+}
+
 - (void)buildMenus {
     NSString* name = @"A Fistful of Props";
     NSMenu* bar = [NSMenu new];
@@ -410,6 +423,10 @@ constexpr float kStickTurn = 3.2f;
     NSMenu* view = add(@"View");
     NSMenuItem* full = [view addItemWithTitle:@"Enter Full Screen" action:@selector(toggleFullScreen:) keyEquivalent:@"f"];
     full.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagControl;
+    [view addItem:NSMenuItem.separatorItem];
+    NSArray<NSString*>* times = @[ @"Hiding Light", @"Active Hunt Light", @"Final Frenzy Light" ];
+    for (int i = 0; i < kPhaseCount; ++i)
+        [view addItemWithTitle:times[NSUInteger(i)] action:@selector(changeLight:) keyEquivalent:[NSString stringWithFormat:@"%d", i + 1]].tag = i;
     NSMenu* window = add(@"Window");
     [window addItemWithTitle:@"Minimize" action:@selector(performMiniaturize:) keyEquivalent:@"m"];
     [window addItemWithTitle:@"Zoom" action:@selector(performZoom:) keyEquivalent:@""];

@@ -42,7 +42,8 @@ The model loader is not written yet. These are the limits it will be built to.
 ### Nothing may give a living Prop away
 
 A living Prop, a decoy and a loose object of the same kind must look identical. Any effect meant to
-make Props stand out, such as a brighter rim light, applies to all three or to none.
+make Props stand out applies to all three or to none. The rim light is for Hunters only: no Prop,
+decoy or loose object ever gets one.
 
 ## Textures
 
@@ -77,5 +78,10 @@ browser viewers as well as in the game.
 
 ## Lighting to preview under
 
-The game's lighting numbers are in `game/render/look.h`. Design pages should use the same sun
-colour, sky colour and tone mapping, so approvals are made under the light the game will use.
+The art book was approved on 24 December 2026, and its stage light is the reference. The game's copy of
+those numbers is in `game/render/look.cpp`, one set for each phase of a match: Hiding, Active Hunt and
+Final Frenzy. The `mac_light` test draws the same plain shapes in the game and fails if a colour lit by
+the sun or sky drifts from the art book.
+
+The sky a player sees has its own colours, separate from the light the sky casts. The art book's stage has
+no visible sky, so these come from the spec.

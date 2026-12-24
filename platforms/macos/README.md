@@ -19,6 +19,12 @@ The program is inside the app at `Contents/MacOS/A Fistful of Props`.
 | `--benchmark` | Times the camera tour without a window. Add `--report out.json`. `tools/benchmark.sh` wraps this |
 | `--display-test 8` | Runs the tour in a real window for 8 seconds and reports late frames. The window must stay visible |
 | `--input-test` | Sends key, mouse and resize events through the window and checks the result |
+| `--light-check` | Draws plain shapes at each time of day and compares their colours with the approved art book |
 | `--load budget` | Uses the dense version of the scene with any of the above |
+| `--phase hunt` | Uses the light of one phase: `hiding`, `hunt` or `frenzy` |
+| `--light-card` | With `--screenshot`, draws the plain shapes used by `--light-check` |
+| `--from hunt --after 1.5` | With `--screenshot` and `--phase`, draws the change of light part way through |
+
+In the window, the View menu switches between the three lights with Command 1, 2 and 3.
 
 Set `MTL_DEBUG_LAYER=1` to have Metal check every call.

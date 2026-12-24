@@ -9,6 +9,7 @@
 
 #import "metal/renderer.h"
 #include "scene/greybox.h"
+#include "scene/light_card.h"
 
 namespace ph {
 
@@ -18,6 +19,15 @@ std::string option(const std::vector<std::string>& a, const std::string& name, c
     return fallback;
 }
 bool has_option(const std::vector<std::string>& a, const std::string& name) { return std::find(a.begin(), a.end(), name) != a.end(); }
+
+bool phase_option(const std::vector<std::string>& a, const std::string& which, Phase& phase) {
+    const std::string name = option(a, which, "hunt");
+    if (name == "hiding") phase = Phase::kHiding;
+    else if (name == "hunt") phase = Phase::kActiveHunt;
+    else if (name == "frenzy") phase = Phase::kFinalFrenzy;
+    else return false;
+    return true;
+}
 
 CameraPose tour(float progress) {
     struct Stop {
@@ -60,7 +70,7 @@ NSDictionary* summary(const std::vector<double>& v) {
     return @{@"average" : @(mean(v)), @"fastest_tenth" : @(percentile(v, 0.1)), @"median" : @(percentile(v, 0.5)), @"p99" : @(percentile(v, 0.99)), @"worst" : @(percentile(v, 1))};
 }
 
-bool save_png(id<MTLDevice> device, id<MTLTexture> texture, NSString* path) {
+id<MTLBuffer> read_pixels(id<MTLDevice> device, id<MTLTexture> texture) {
     NSUInteger w = texture.width, h = texture.height, row = w * 4;
     id<MTLBuffer> pixels = [device newBufferWithLength:row * h options:MTLResourceStorageModeShared];
     id<MTLCommandBuffer> c = [[device newCommandQueue] commandBuffer];
@@ -70,6 +80,40 @@ bool save_png(id<MTLDevice> device, id<MTLTexture> texture, NSString* path) {
     [b endEncoding];
     [c commit];
     [c waitUntilCompleted];
+    return pixels;
+}
+
+// Draws the light card at each time of day and compares it with the art book.
+bool light_matches(Renderer& renderer, Scene& scene, id<MTLDevice> device, id<MTLTexture> target) {
+    bool all = true;
+    for (int phase = 0; phase < kPhaseCount; ++phase) {
+        scene.daylight.set(Phase(phase));
+        for (int i = 0; i < 60; ++i)
+            @autoreleasepool { renderer.draw(scene, light_card_camera(), 0, target, nil, nullptr); }
+        renderer.wait_until_idle();
+        id<MTLBuffer> pixels = read_pixels(device, target);
+        auto* bytes = static_cast<const uint8_t*>(pixels.contents);
+        for (const LightCheck& check : kLightChecks) {
+            const int reach = 6, w = int(target.width), cx = int(check.x * float(w)), cy = int(check.y * float(target.height));
+            int sum[3] = {};
+            for (int y = cy - reach; y <= cy + reach; ++y)
+                for (int x = cx - reach; x <= cx + reach; ++x)
+                    for (int c = 0; c < 3; ++c) sum[c] += bytes[(y * w + x) * 4 + 2 - c];
+            const int n = (2 * reach + 1) * (2 * reach + 1);
+            bool ok = true;
+            for (int c = 0; c < 3; ++c) ok = ok && std::abs(sum[c] / n - check.rgb[phase][c]) <= kLightCheckTolerance;
+            static const char* const names[kPhaseCount] = {"hiding", "hunt", "frenzy"};
+            printf("%-6s %-6s %-22s art book %3d %3d %3d, game %3d %3d %3d\n", ok ? "ok" : "FAILED", names[phase], check.name, check.rgb[phase][0], check.rgb[phase][1], check.rgb[phase][2],
+                   sum[0] / n, sum[1] / n, sum[2] / n);
+            all = all && ok;
+        }
+    }
+    return all;
+}
+
+bool save_png(id<MTLDevice> device, id<MTLTexture> texture, NSString* path) {
+    NSUInteger w = texture.width, h = texture.height, row = w * 4;
+    id<MTLBuffer> pixels = read_pixels(device, texture);
     CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
     CGContextRef context = CGBitmapContextCreate(pixels.contents, w, h, 8, row, space, uint32_t(kCGImageAlphaNoneSkipFirst) | uint32_t(kCGBitmapByteOrder32Little));
     CGImageRef image = CGBitmapContextCreateImage(context);
@@ -89,16 +133,28 @@ bool save_png(id<MTLDevice> device, id<MTLTexture> texture, NSString* path) {
 }  // namespace
 
 bool run_offscreen(const std::vector<std::string>& args, int& code) {
-    const bool shot = has_option(args, "--screenshot"), bench = has_option(args, "--benchmark");
-    if (!shot && !bench) return false;
+    const bool shot = has_option(args, "--screenshot"), bench = has_option(args, "--benchmark"), check = has_option(args, "--light-check");
+    if (!shot && !bench && !check) return false;
     code = 1;
     unsigned w = 0, h = 0;
-    if (sscanf(option(args, "--size", bench ? "3456x2234" : "1920x1200").c_str(), "%ux%u", &w, &h) != 2 || w < 16 || h < 16 || w > 8192 || h > 8192) {
+    if (sscanf((check ? std::string("1600x1000") : option(args, "--size", bench ? "3456x2234" : "1920x1200")).c_str(), "%ux%u", &w, &h) != 2 || w < 16 || h < 16 || w > 8192 || h > 8192) {
         fprintf(stderr, "--size must look like 1920x1200\n");
         return true;
     }
     const bool budget = option(args, "--load", "greybox") == "budget";
-    Scene scene = make_greybox(budget ? GreyboxLoad::kFinalArtBudget : GreyboxLoad::kNormal);
+    const bool card = check || has_option(args, "--light-card");
+    Phase phase, from;
+    if (!phase_option(args, "--phase", phase) || !phase_option(args, "--from", from)) {
+        fprintf(stderr, "--phase and --from must be hiding, hunt or frenzy\n");
+        return true;
+    }
+    Scene scene = card ? make_light_card() : make_greybox(budget ? GreyboxLoad::kFinalArtBudget : GreyboxLoad::kNormal);
+    scene.daylight.set(phase);
+    if (has_option(args, "--from")) {  // Part way through the change from one phase to the next.
+        scene.daylight.set(from);
+        scene.daylight.change_to(phase);
+        scene.daylight.advance(std::stof(option(args, "--after", "1")));
+    }
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
     std::string error;
     auto renderer = Renderer::create(device, [NSBundle.mainBundle URLForResource:@"shaders" withExtension:@"metallib"], scene, MTLPixelFormatBGRA8Unorm, error);
@@ -112,10 +168,14 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     d.storageMode = MTLStorageModePrivate;
     id<MTLTexture> target = [device newTextureWithDescriptor:d];
 
+    if (check) {
+        code = light_matches(*renderer, scene, device, target) ? 0 : 1;
+        return true;
+    }
     if (shot) {
-        CameraPose pose = tour(std::stof(option(args, "--at", "0")));
+        CameraPose pose = card ? light_card_camera() : tour(std::stof(option(args, "--at", "0")));
         float time = std::stof(option(args, "--time", "2"));
-        animate(scene, time);
+        if (!card) animate(scene, time);
         for (int i = 0; i < 90; ++i)
             @autoreleasepool { renderer->draw(scene, pose, time, target, nil, nullptr); }
         renderer->wait_until_idle();

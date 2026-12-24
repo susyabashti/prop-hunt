@@ -5,6 +5,7 @@
 #include "render/shading.h"
 #include "render/view.h"
 #include "scene/greybox.h"
+#include "scene/light_card.h"
 #include "sim/player.h"
 
 using namespace ph;
@@ -113,6 +114,64 @@ static void scene_is_sound() {
     CHECK(again.instances.size() == s.instances.size() && length(again.instances[40].transform.c[3].xyz() - s.instances[40].transform.c[3].xyz()) == 0, "scene differs between runs");
 }
 
+// The values Eran approved in the art book, in the game's units.
+static void light_matches_the_art_book() {
+    auto near = [](float3 a, float3 b) { return length(a - b) <= 0.02f * length(b); };
+    const Look hiding = look_for(Phase::kHiding), hunt = look_for(Phase::kActiveHunt), frenzy = look_for(Phase::kFinalFrenzy);
+    CHECK(near(hiding.sun_colour, float3(1.f, 0.807f, 0.665f) * 10.f) && hiding.sun_elevation == 42, "hiding sun %.2f %.2f %.2f", hiding.sun_colour.x, hiding.sun_colour.y, hiding.sun_colour.z);
+    CHECK(near(hunt.sun_colour, float3(1.f, 0.745f, 0.558f) * 11.33f) && hunt.sun_elevation == 34, "hunt sun %.2f %.2f %.2f", hunt.sun_colour.x, hunt.sun_colour.y, hunt.sun_colour.z);
+    CHECK(near(frenzy.sun_colour, float3(1.f, 0.665f, 0.418f) * 13.33f) && frenzy.sun_elevation == 18, "frenzy sun %.2f %.2f %.2f", frenzy.sun_colour.x, frenzy.sun_colour.y, frenzy.sun_colour.z);
+    CHECK(near(hunt.fill_zenith, {0.62f, 0.98f, 2.04f}), "hunt zenith %.2f %.2f %.2f", hunt.fill_zenith.x, hunt.fill_zenith.y, hunt.fill_zenith.z);
+    CHECK(near(hunt.fill_horizon, {4.1f, 2.8f, 1.7f}), "hunt horizon %.2f %.2f %.2f", hunt.fill_horizon.x, hunt.fill_horizon.y, hunt.fill_horizon.z);
+    CHECK(near(hunt.fill_ground, {0.84f, 0.51f, 0.27f}), "hunt ground %.2f %.2f %.2f", hunt.fill_ground.x, hunt.fill_ground.y, hunt.fill_ground.z);
+}
+
+static void sky_reaches_the_screen_as_specified() {
+    for (Phase phase : {Phase::kHiding, Phase::kActiveHunt, Phase::kFinalFrenzy}) {
+        const Look look = look_for(phase);
+        for (float3 wanted : {look.sky_top, look.sky_low, look.sky_haze}) {
+            float3 shown = aces_filmic(light_for_screen_colour(wanted, look.exposure) * look.exposure);
+            CHECK(length(shown - wanted) < 2e-3f, "wanted %.3f %.3f %.3f, shown %.3f %.3f %.3f", wanted.x, wanted.y, wanted.z, shown.x, shown.y, shown.z);
+        }
+    }
+}
+
+static void daylight_changes_smoothly() {
+    Daylight slow(Phase::kHiding), fast(Phase::kHiding);
+    auto total = [](const Daylight& d) { return d.weight(Phase::kHiding) + d.weight(Phase::kActiveHunt) + d.weight(Phase::kFinalFrenzy); };
+    slow.change_to(Phase::kActiveHunt);
+    fast.change_to(Phase::kActiveHunt);
+    for (int i = 0; i < 30; ++i) slow.advance(1 / 30.f);
+    for (int i = 0; i < 240; ++i) fast.advance(1 / 240.f);
+    CHECK(abs(slow.look().sun_elevation - fast.look().sun_elevation) < 0.01f, "%.3f at 30 fps, %.3f at 240 fps", slow.look().sun_elevation, fast.look().sun_elevation);
+    // Change again part way. The sun must not jump.
+    float last = fast.look().sun_elevation, biggest = 0;
+    fast.change_to(Phase::kFinalFrenzy);
+    for (int i = 0; i < 8 * 240; ++i) {
+        fast.advance(1 / 240.f);
+        const float now = fast.look().sun_elevation;
+        biggest = max(biggest, abs(now - last));
+        last = now;
+        CHECK(abs(total(fast) - 1) < 1e-3f, "weights add up to %.4f", total(fast));
+    }
+    CHECK(biggest < 0.08f, "the sun moved %.3f degrees in one frame", biggest);
+    CHECK(fast.weight(Phase::kFinalFrenzy) == 1 && last == 18, "ended at %.3f degrees", last);
+}
+
+static void only_hunters_get_the_edge_light() {
+    Scene s = make_greybox(GreyboxLoad::kNormal);
+    size_t hunters = 0;
+    for (const Instance& i : s.instances) {
+        hunters += i.hunter;
+        CHECK(!i.hunter || i.moves, "a still object is marked as a Hunter");
+    }
+    CHECK(hunters == s.instances.size() - s.still_count(), "%zu Hunter parts", hunters);
+    CameraPose pose;
+    pose.yaw = 0.7f;
+    GpuFrame f = make_frame(s, s.daylight.look(), pose, 1600, 1000, 0, 0, nullptr);
+    CHECK(dot(f.rim_direction.xyz(), look_direction(pose)) > 0.7f && abs(length(f.rim_direction.xyz()) - 1) < 1e-4f, "the edge light is not behind the Hunter");
+}
+
 static PlayerState play(float frame_seconds, float total, PlayerInput input, PlayerState start, const std::vector<Aabb>& solids) {
     PlayerClock clock(start);
     int frames = int(std::round(total / frame_seconds));
@@ -154,7 +213,7 @@ static void view_skips_what_it_cannot_see() {
     Scene s = make_greybox(GreyboxLoad::kNormal);
     CameraPose pose;
     pose.position = {0, 1.6f, 0};
-    GpuFrame f = make_frame(s, pose, 1600, 1000, 0, 0, nullptr);
+    GpuFrame f = make_frame(s, s.daylight.look(), pose, 1600, 1000, 0, 0, nullptr);
     Culler c = Culler::for_camera(f.view_projection);
     CHECK(c.sees({0, 1.6f, -5}, 0.1f), "missed something straight ahead");
     CHECK(!c.sees({0, 1.6f, 5}, 0.1f), "kept something behind the camera");
@@ -168,6 +227,10 @@ int main() {
     tone_curve_is_well_behaved();
     matrices_agree();
     scene_is_sound();
+    light_matches_the_art_book();
+    sky_reaches_the_screen_as_specified();
+    daylight_changes_smoothly();
+    only_hunters_get_the_edge_light();
     walking_is_the_same_at_any_frame_rate();
     walls_stop_players();
     view_skips_what_it_cannot_see();

@@ -27,6 +27,12 @@ struct BakePass {
     uint32_t pass, rays, seed, mirror_level;
 };
 
+// Everything stored about the light around the scene at one time of day.
+struct StoredLight {
+    id<MTLTexture> bounce[3], reflection;
+    float brightness = 1;  // Where the reflection image was taken.
+};
+
 struct DrawCall {
     uint32_t mesh, first, count;
 };
@@ -87,10 +93,13 @@ public:
         slot_ = (slot_ + 1) % kFramesInFlight;
         PerFrame& mine = frames_[slot];
 
-        GpuFrame f = make_frame(scene, pose, width_, height_, seconds, frame_number_, have_previous_ ? &previous_ : nullptr);
+        GpuFrame f = make_frame(scene, scene.daylight.look(), pose, width_, height_, seconds, frame_number_, have_previous_ ? &previous_ : nullptr);
         bool redraw[PH_CASCADES];
         reuse_far_shadows(f, redraw);
-        f.reflection_centre.w = reflection_brightness_;
+        id<MTLCommandBuffer> commands = [queue_ commandBuffer];
+        commands.label = @"Frame";
+        choose_light(commands, scene.daylight);
+        f.reflection_centre.w = light_->brightness;
         previous_ = f.view_projection;
         have_previous_ = true;
         memcpy(mine.frame.contents, &f, sizeof f);
@@ -104,8 +113,6 @@ public:
         timing.triangles = camera.triangles;
         for (int i = 0; i < PH_CASCADES; ++i) timing.shadow_triangles += views[i].triangles;
 
-        id<MTLCommandBuffer> commands = [queue_ commandBuffer];
-        commands.label = @"Frame";
         for (int i = 0; i < PH_CASCADES; ++i)
             if (redraw[i]) draw_shadow(commands, i, views[i], mine);
         draw_depth(commands, camera, mine);
@@ -212,7 +219,7 @@ private:
         if (!resolve_pipeline_) return fail(error, @"Could not build the tile pipeline", e);
 
         for (NSString* name in @[ @"occlusion", @"occlusion_smooth", @"air_light", @"air_gather", @"bloom_shrink", @"bloom_grow",
-                                  @"bake_points", @"bake_finish", @"bake_brightness", @"bake_reflection", @"blur_reflection" ]) {
+                                  @"bake_points", @"bake_finish", @"bake_brightness", @"bake_reflection", @"blur_reflection", @"blend_volume", @"blend_cube" ]) {
             id<MTLComputePipelineState> p = [device_ newComputePipelineStateWithFunction:[library_ newFunctionWithName:name] error:&e];
             if (!p) return fail(error, [@"Could not build " stringByAppendingString:name], e);
             compute_[name.UTF8String] = p;
@@ -251,7 +258,7 @@ private:
         for (size_t i = 0; i < instances.size(); ++i) {
             const Instance& s = scene.instances[i];
             spheres_[i] = sphere_of(scene, s);
-            instances[i] = {s.transform, s.mesh, s.material, lamps_near(scene, spheres_[i]), 0};
+            instances[i] = {s.transform, s.mesh, s.material, lamps_near(scene, spheres_[i]), s.hunter ? 1u : 0u};
         }
         still_ = scene.still_count();
         // Objects that share a shape sit together, so they can be drawn in one go.
@@ -292,12 +299,16 @@ private:
         air_total_ = volume(MTLPixelFormatRGBA16Float, 160, 96, 64);
         float3 e = scene.bounds.hi - scene.bounds.lo;
         NSUInteger w = NSUInteger(e.x / scene.light_spacing) + 1, h = NSUInteger(e.y / scene.light_spacing) + 1, z = NSUInteger(e.z / scene.light_spacing) + 1;
-        for (auto& b : bounce_) b = volume(MTLPixelFormatRGBA16Float, w, h, z);
         d = [MTLTextureDescriptor textureCubeDescriptorWithPixelFormat:MTLPixelFormatRGBA16Float size:kReflectionSize mipmapped:YES];
         d.usage = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite;
         d.storageMode = MTLStorageModePrivate;
         d.mipmapLevelCount = kReflectionLevels;
-        reflection_ = [device_ newTextureWithDescriptor:d];
+        auto make = [&](StoredLight& light) {
+            for (auto& b : light.bounce) b = volume(MTLPixelFormatRGBA16Float, w, h, z);
+            light.reflection = [device_ newTextureWithDescriptor:d];
+        };
+        for (StoredLight& light : stored_) make(light);
+        make(blended_);
     }
 
     void make_timers() {
@@ -363,12 +374,18 @@ private:
         id<MTLAccelerationStructure> world = build_structure(build, d);
         [build endEncoding];
         [commands commit];
+        for (int i = 0; i < kPhaseCount; ++i) bake_phase(scene, look_for(Phase(i)), world, shapes, stored_[i]);
+    }
 
+    void bake_phase(const Scene& scene, const Look& look, id<MTLAccelerationStructure> world, NSArray<id<MTLAccelerationStructure>>* shapes, StoredLight& light) {
+        id<MTLCommandBuffer> commands;
+        id<MTLTexture> __strong* bounce = light.bounce;
+        id<MTLTexture> reflection = light.reflection;
         CameraPose pose;
         pose.position = scene.spawn;
-        GpuFrame f = make_frame(scene, pose, 16, 9, 0, 0, nullptr);
+        GpuFrame f = make_frame(scene, look, pose, 16, 9, 0, 0, nullptr);
         id<MTLBuffer> frame = [device_ newBufferWithBytes:&f length:sizeof f options:MTLResourceStorageModeShared];
-        NSUInteger w = bounce_[0].width, h = bounce_[0].height, z = bounce_[0].depth;
+        NSUInteger w = bounce[0].width, h = bounce[0].height, z = bounce[0].depth;
         id<MTLTexture> sums[4];
         for (auto& s : sums) s = volume(MTLPixelFormatRGBA32Float, w, h, z);
 
@@ -383,14 +400,14 @@ private:
             [enc setBuffer:materials_ offset:0 atIndex:7];
             [enc setBuffer:lights_ offset:0 atIndex:8];
             for (id<MTLAccelerationStructure> s in shapes) [enc useResource:s usage:MTLResourceUsageRead];
-            for (NSUInteger i = 0; i < 3; ++i) [enc setTexture:bounce_[i] atIndex:i];
+            for (NSUInteger i = 0; i < 3; ++i) [enc setTexture:bounce[i] atIndex:i];
         };
         const uint32_t bounces = 4, batches = 6;
-        for (uint32_t bounce = 0; bounce < bounces; ++bounce) {
+        for (uint32_t step = 0; step < bounces; ++step) {
             for (uint32_t batch = 0; batch < batches; ++batch) {
                 commands = [queue_ commandBuffer];
                 id<MTLComputeCommandEncoder> enc = [commands computeCommandEncoder];
-                bind_world(enc, {batch, 64, bounce * batches + batch, 0});
+                bind_world(enc, {batch, 64, step * batches + batch, 0});
                 for (NSUInteger i = 0; i < 4; ++i) [enc setTexture:sums[i] atIndex:3 + i];
                 dispatch(enc, "bake_points", MTLSizeMake(w, h, z));
                 [enc endEncoding];
@@ -399,7 +416,7 @@ private:
             commands = [queue_ commandBuffer];
             id<MTLComputeCommandEncoder> enc = [commands computeCommandEncoder];
             for (NSUInteger i = 0; i < 4; ++i) [enc setTexture:sums[i] atIndex:i];
-            for (NSUInteger i = 0; i < 3; ++i) [enc setTexture:bounce_[i] atIndex:4 + i];
+            for (NSUInteger i = 0; i < 3; ++i) [enc setTexture:bounce[i] atIndex:4 + i];
             dispatch(enc, "bake_finish", MTLSizeMake(w, h, z));
             [enc endEncoding];
             [commands commit];
@@ -423,19 +440,19 @@ private:
             BakePass pass = {0, 0, 0, level};
             NSUInteger size = kReflectionSize >> level;
             [enc setTexture:sharp atIndex:0];
-            [enc setTexture:[reflection_ newTextureViewWithPixelFormat:reflection_.pixelFormat textureType:MTLTextureTypeCube levels:NSMakeRange(level, 1) slices:NSMakeRange(0, 6)] atIndex:1];
+            [enc setTexture:[reflection newTextureViewWithPixelFormat:reflection.pixelFormat textureType:MTLTextureTypeCube levels:NSMakeRange(level, 1) slices:NSMakeRange(0, 6)] atIndex:1];
             [enc setBytes:&pass length:sizeof pass atIndex:0];
             dispatch(enc, "blur_reflection", MTLSizeMake(size, size, 6));
         }
         id<MTLBuffer> brightness = [device_ newBufferWithLength:16 options:MTLResourceStorageModeShared];
         [enc setBuffer:frame offset:0 atIndex:0];
         [enc setBuffer:brightness offset:0 atIndex:1];
-        for (NSUInteger i = 0; i < 3; ++i) [enc setTexture:bounce_[i] atIndex:i];
+        for (NSUInteger i = 0; i < 3; ++i) [enc setTexture:bounce[i] atIndex:i];
         dispatch(enc, "bake_brightness", MTLSizeMake(1, 1, 1));
         [enc endEncoding];
         [commands commit];
         [commands waitUntilCompleted];
-        reflection_brightness_ = *static_cast<const float*>(brightness.contents);
+        light.brightness = *static_cast<const float*>(brightness.contents);
         if (commands.error) NSLog(@"Light bake failed: %@", commands.error);
     }
 
@@ -456,6 +473,39 @@ private:
     }
 
     // --- Each frame ---
+    // Uses the stored light as it is, or mixes it while the time of day is changing.
+    void choose_light(id<MTLCommandBuffer> commands, const Daylight& daylight) {
+        float4 amount;
+        for (int i = 0; i < kPhaseCount; ++i) {
+            const float w = (&amount.x)[i] = daylight.weight(Phase(i));
+            if (w == 1) {
+                light_ = &stored_[i];
+                return;
+            }
+        }
+        light_ = &blended_;
+        blended_.brightness = 0;
+        for (int i = 0; i < kPhaseCount; ++i) blended_.brightness += stored_[i].brightness * (&amount.x)[i];
+        id<MTLComputeCommandEncoder> enc = [commands computeCommandEncoder];
+        enc.label = @"Change time of day";
+        [enc setBytes:&amount length:sizeof amount atIndex:0];
+        for (int c = 0; c < 3; ++c) {
+            for (NSUInteger i = 0; i < kPhaseCount; ++i) [enc setTexture:stored_[i].bounce[c] atIndex:i];
+            id<MTLTexture> out = blended_.bounce[c];
+            [enc setTexture:out atIndex:kPhaseCount];
+            dispatch(enc, "blend_volume", MTLSizeMake(out.width, out.height, out.depth));
+        }
+        for (NSUInteger level = 0; level < kReflectionLevels; ++level) {
+            auto view = [&](const StoredLight& light) {
+                return [light.reflection newTextureViewWithPixelFormat:light.reflection.pixelFormat textureType:MTLTextureTypeCube levels:NSMakeRange(level, 1) slices:NSMakeRange(0, 6)];
+            };
+            for (NSUInteger i = 0; i < kPhaseCount; ++i) [enc setTexture:view(stored_[i]) atIndex:i];
+            [enc setTexture:view(blended_) atIndex:kPhaseCount];
+            dispatch(enc, "blend_cube", MTLSizeMake(kReflectionSize >> level, kReflectionSize >> level, 6));
+        }
+        [enc endEncoding];
+    }
+
     void update_moving(const Scene& scene, PerFrame& mine) {
         auto* out = static_cast<GpuInstance*>(mine.instances.contents);
         for (size_t i = still_; i < scene.instances.size(); ++i) {
@@ -619,7 +669,7 @@ private:
         [enc setTexture:now atIndex:0];
         [enc setTexture:before atIndex:1];
         [enc setTexture:shadow_ atIndex:2];
-        for (NSUInteger i = 0; i < 3; ++i) [enc setTexture:bounce_[i] atIndex:3 + i];
+        for (NSUInteger i = 0; i < 3; ++i) [enc setTexture:light_->bounce[i] atIndex:3 + i];
         dispatch(enc, "air_light", MTLSizeMake(now.width, now.height, now.depth));
         [enc setTexture:now atIndex:0];
         [enc setTexture:air_total_ atIndex:1];
@@ -646,8 +696,8 @@ private:
         [enc setFragmentTexture:shadow_ atIndex:0];
         [enc setFragmentTexture:occlusion_ atIndex:1];
         [enc setFragmentTexture:air_total_ atIndex:2];
-        for (NSUInteger i = 0; i < 3; ++i) [enc setFragmentTexture:bounce_[i] atIndex:3 + i];
-        [enc setFragmentTexture:reflection_ atIndex:6];
+        for (NSUInteger i = 0; i < 3; ++i) [enc setFragmentTexture:light_->bounce[i] atIndex:3 + i];
+        [enc setFragmentTexture:light_->reflection atIndex:6];
         [enc setRenderPipelineState:surface_pipeline_];
         [enc setDepthStencilState:solid_depth_];
         issue(enc, draws.solid);
@@ -707,8 +757,9 @@ private:
     id<MTLDepthStencilState> shadow_depth_, solid_depth_, clear_depth_;
     std::map<std::string, id<MTLComputePipelineState>> compute_;
     id<MTLBuffer> vertices_, indices_, materials_, lights_, meshes_;
-    id<MTLTexture> shadow_, air_[2], air_total_, bounce_[3], reflection_;
+    id<MTLTexture> shadow_, air_[2], air_total_;
     id<MTLTexture> colour4_, depth4_, lit_, half_depth_, half_normal_, occlusion_raw_, occlusion_, bloom_, bloom_levels_[kBloomLevels];
+    StoredLight stored_[kPhaseCount], blended_, *light_ = nullptr;
     PerFrame frames_[kFramesInFlight];
     dispatch_semaphore_t in_flight_;
     std::vector<float4> spheres_;
@@ -718,7 +769,6 @@ private:
     uint32_t width_ = 0, height_ = 0, slot_ = 0, frame_number_ = 0;
     float4x4 previous_, shadow_drawn_[PH_CASCADES];
     bool have_previous_ = false;
-    float reflection_brightness_ = 1;
     double tick_ms_ = 1e-6, bake_seconds_ = 0;
 };
 

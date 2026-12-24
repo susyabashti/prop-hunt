@@ -27,6 +27,7 @@ struct Instance {
     bool moves = false;        // Moving objects receive stored bounce light but do not add to it.
     bool transparent = false;
     bool casts_shadow = true;  // Off for the ground, which has nothing below it to shade.
+    bool hunter = false;       // Gets the edge light. A Prop, a decoy and a loose object never do.
 };
 
 struct Scene {
@@ -37,7 +38,8 @@ struct Scene {
     std::vector<Instance> instances;  // Still objects first, then moving ones.
     std::vector<GpuLight> lights;
     std::vector<Aabb> solids;         // What players bump into.
-    Look look;
+    Daylight daylight;
+    float sun_heading = 157.f;        // Degrees, clockwise from north (-Z) seen from above.
     Aabb bounds;                      // The part of the world that gets bounce light.
     float light_spacing = 0.5f;       // Metres between stored light points.
     float3 reflection_centre;

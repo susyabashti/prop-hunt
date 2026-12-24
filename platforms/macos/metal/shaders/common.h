@@ -87,12 +87,19 @@ inline float sun_visible_in(int c, float3 p, float3 n, float turn, depth2d_array
     float range = 1.f / length(float3(m[0][2], m[1][2], m[2][2]));
     float bias = texel * 0.6f / range;
 
+    if (c >= 2) {  // This far away the changing softness cannot be seen, so use a fixed one.
+        float lit = 0;
+        for (int i = 0; i < 6; ++i)
+            lit += map.sample_compare(compare, uv + spiral_point(i, 6, turn) * (1.6f * texel * to_uv), uint(c), q.z - bias, level(0));
+        return lit / 6;
+    }
     float search = max(0.16f, 3 * texel) * to_uv, total = 0, blockers = 0;
     for (int i = 0; i < 8; ++i) {
         float d = map.sample(nearest, uv + spiral_point(i, 8, turn) * search, uint(c), level(0));
         if (d < q.z - bias) { total += d; ++blockers; }
     }
     if (blockers == 0) return 1;
+    if (blockers == 8) return 0;  // Deep in shade, so there is no edge here to soften.
     float gap = (q.z - total / blockers) * range;
     float width = clamp(gap * f.sun_direction.w, 1.3f * texel, 0.22f) * to_uv;
     float lit = 0;
@@ -122,8 +129,12 @@ inline float3 through_air(float3 colour, float2 uv, float distance, texture3d<fl
     return colour * a.w + a.xyz;
 }
 
+// The light surfaces get from the sky, and the sky the player sees. They are not the same picture.
+inline float3 fill(float3 d, constant GpuFrame& f) {
+    return fill_light(d, f.sun_direction.xyz, f.fill_zenith.xyz, f.fill_middle.xyz, f.fill_horizon.xyz, f.fill_ground.xyz, f.fill_glow.xyz);
+}
 inline float3 sky(float3 d, constant GpuFrame& f) {
-    return sky_light(d, f.sun_direction.xyz, f.sun_colour.xyz, f.sky_zenith.xyz, f.sky_horizon.xyz, f.ground_colour.xyz);
+    return visible_sky(d, f.sun_direction.xyz, f.sun_colour.xyz, f.sky_top.xyz, f.sky_low.xyz, f.sky_haze.xyz);
 }
 
 inline float3 lamp_light(GpuLight lamp, float3 p, thread float3& to_lamp, float seconds, uint index) {
