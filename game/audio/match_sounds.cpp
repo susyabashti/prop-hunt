@@ -6,16 +6,17 @@
 namespace ph {
 namespace {
 
-// When each part of a weapon is heard while it reloads, in seconds from the start. The same moments as
-// in the animations.
+// When each part of a weapon is heard while it reloads, in seconds from the start, the same as in the
+// weapon's animations. With a round still in the gun the hands do less.
+constexpr float kNever = -1;
 struct Handling {
     const char* part;
-    float at;
-    bool only_empty;
+    float loaded, empty;
 };
 struct Sounding {
     const char* folder;
     std::vector<Handling> reload;
+    float start = 0;                 // Before the first shell.
     bool pump = false, hull = false, melee = false;
 };
 
@@ -25,11 +26,13 @@ const Sounding& sounding(int weapon) {
         for (const Weapon& w : weapon_table()) {
             const std::string_view id = w.id;
             Sounding s{w.id, {}};
-            if (id == "mp5") s.reload = {{"magazine-release", 0.10f, false}, {"magazine-out", 0.22f, false}, {"magazine-in", 1.05f, false}, {"bolt-back", 1.62f, true}, {"bolt-home", 1.95f, true}};
-            if (id == "m4a1-s") s.reload = {{"magazine-release", 0.12f, false}, {"magazine-out", 0.26f, false}, {"magazine-in", 1.35f, false}, {"bolt-home", 2.10f, true}};
-            if (id == "ak-47") s.reload = {{"magazine-release", 0.40f, false}, {"magazine-out", 0.56f, false}, {"magazine-hook", 1.44f, false}, {"magazine-in", 1.54f, false}, {"bolt-back", 2.02f, true}, {"bolt-home", 2.15f, true}};
-            if (id == "remington-870") s.reload = {{"shell-in", 0.20f, false}}, s.pump = s.hull = true;
-            if (id == "desert-eagle") s.reload = {{"magazine-release", 0.08f, false}, {"magazine-out", 0.18f, false}, {"magazine-in", 0.95f, false}, {"slide-home", 1.42f, true}};
+            // The MP5's handle is locked back before the magazine goes, and slapped home after.
+            if (id == "mp5") s.reload = {{"bolt-back", kNever, 0.42f}, {"magazine-release", 0.32f, 0.75f}, {"magazine-out", 0.46f, 0.89f}, {"magazine-in", 1.36f, 1.79f}, {"bolt-home", kNever, 2.22f}};
+            if (id == "m4a1-s") s.reload = {{"magazine-release", 0.40f, 0.40f}, {"magazine-out", 0.56f, 0.56f}, {"magazine-in", 1.52f, 1.52f}, {"bolt-home", kNever, 2.095f}};
+            if (id == "ak-47") s.reload = {{"magazine-release", 0.40f, 0.40f}, {"magazine-out", 0.60f, 0.60f}, {"magazine-hook", 1.44f, 1.44f}, {"magazine-in", 1.60f, 1.60f}, {"bolt-back", kNever, 2.27f}, {"bolt-home", kNever, 2.34f}};
+            if (id == "remington-870") s.reload = {{"shell-in", 0.30f, 0.30f}}, s.pump = s.hull = true;  // Each shell.
+            if (id == "desert-eagle") s.reload = {{"magazine-release", 0.20f, 0.20f}, {"magazine-out", 0.28f, 0.28f}, {"magazine-in", 1.14f, 1.14f}, {"slide-home", kNever, 1.625f}};
+            s.start = w.reload_start;
             s.melee = w.slot == WeaponSlot::kMelee;
             v.push_back(std::move(s));
         }
@@ -85,6 +88,7 @@ void MatchSounds::begin(const MapFile& map) {
     map_ = &map;
     for (const MapLamp& l : map.lamps)
         if (l.flicker) voices_.keep("places/lantern", l.at);
+    for (const MapSound& s : map.sounds) voices_.keep("places/" + s.sound, s.at);
 }
 
 void MatchSounds::end() {
@@ -117,6 +121,8 @@ void MatchSounds::shot(const MatchMoment& now, const Event& e) {
     const std::string echo = folder + (inside ? "/tail-inside" : "/tail-open");
     const float distance = length(e.at - now.eye);
 
+    voices_.call_off(1 + int(e.player));  // Whatever the hands were doing.
+
     // A burst has one echo. Each shot takes it over from the one before.
     Shooter& s = shooters_[std::min<size_t>(e.player, std::size(shooters_) - 1)];
     if (s.since < 0.35f) voices_.stop(s.echo, 0.18f);
@@ -140,8 +146,8 @@ void MatchSounds::shot(const MatchMoment& now, const Event& e) {
     float falls = 0.5f + 0.14f * random();
     if (w.pump) {
         const int owner = 1 + int(e.player);
-        own_or_at(now, e, folder + "/pump-back", {.db = mine ? -2.f : 0.f, .after = 0.30f, .owner = owner});
-        own_or_at(now, e, folder + "/pump-forward", {.db = mine ? -2.f : 0.f, .after = 0.52f, .owner = owner});
+        own_or_at(now, e, folder + "/pump-back", {.db = mine ? -2.f : 0.f, .after = 0.24f, .owner = owner});
+        own_or_at(now, e, folder + "/pump-forward", {.db = mine ? -2.f : 0.f, .after = 0.53f, .owner = owner});
         falls += 0.34f;
     }
     if (distance < 9) {
@@ -154,18 +160,23 @@ void MatchSounds::shot(const MatchMoment& now, const Event& e) {
 
 void MatchSounds::reload(const MatchMoment& now, const Event& e) {
     const Sounding& w = sounding(e.detail);
+    const int owner = 1 + int(e.player);
     // In the frenzy hands are quicker.
     const float pace = now.hud.stage == Stage::kFrenzy ? 1 / Rules{}.frenzy_reload : 1;
-    const float lead = e.amount == 2 ? 0 : weapon_table()[size_t(e.detail)].reload_start;  // Before the first shell only.
-    for (const Handling& h : w.reload) {
-        if (h.only_empty && e.amount != 1) continue;
-        const std::string_view part = h.part;
-        own_or_at(now, e, std::string("weapons/") + w.folder + "/" + h.part, {.after = (h.at + lead) * pace, .owner = 1 + int(e.player), .side = part.starts_with("magazine") ? -0.12f : 0.08f});
+    const auto move = [&](std::string_view part, float at) {
+        own_or_at(now, e, std::string("weapons/").append(w.folder).append("/").append(part), {.after = at * pace, .owner = owner, .side = part.starts_with("magazine") ? -0.12f : 0.08f});
+    };
+    bool& began_empty = shooters_[std::min<size_t>(e.player, std::size(shooters_) - 1)].began_empty;
+    if (e.what == What::kReloaded) {
+        // An empty shotgun gets its first shell into the barrel at the end. The next shell calls this off again.
+        if (w.pump && began_empty) move("pump-back", 0.28f), move("pump-forward", 0.55f);
+        return;
     }
-    if (w.pump && e.amount == 1) {
-        // The first shell of an empty gun has to be brought up.
-        own_or_at(now, e, std::string("weapons/") + w.folder + "/pump-forward", {.db = -3, .after = (0.36f + lead) * pace, .owner = 1 + int(e.player)});
-    }
+    voices_.call_off(owner);
+    if (e.amount != 2) began_empty = e.amount == 1;
+    const float lead = e.amount == 2 ? 0 : w.start;
+    for (const Handling& h : w.reload)
+        if (const float at = began_empty ? h.empty : h.loaded; at >= 0) move(h.part, at + lead);
 }
 
 void MatchSounds::impact(const MatchMoment& now, const Event& e) {
@@ -208,7 +219,8 @@ void MatchSounds::hear_event(const MatchMoment& now, const Event& e) {
     switch (e.what) {
         case What::kShot: return shot(now, e);
         case What::kImpact: return impact(now, e);
-        case What::kReload: return reload(now, e);
+        case What::kReload:
+        case What::kReloaded: return reload(now, e);
         case What::kFootstep:
         case What::kLand:
         case What::kJump: return step(now, e);
@@ -245,7 +257,6 @@ void MatchSounds::hear_event(const MatchMoment& now, const Event& e) {
         case What::kBlinded:
             if (mine) return (void)voices_.play("moments/ears-ringing", {.db = to_db(float(e.amount) / 100) - (soften_flashes ? 12.f : 0.f)});
             return (void)voices_.play_at("moments/hunter-blinded", e.at);
-        case What::kReloaded:
         case What::kBlow:
         case What::kStageBegan: return;
     }
