@@ -256,7 +256,7 @@ PH_FN float4 shade_mark(float2 p, float4 billow, float4 colour, float depth, flo
 // A puddle with a round edge that catches the sky. It dries from the outside in.
 PH_FN float4 shade_spot(float2 p, float4 billow, float4 colour, float wear, SpriteLight l) {
     float r = length(p);
-    float depth = 0.80f - r + (billow.w - 0.5f) * 0.75f - 0.85f * wear;
+    float depth = 0.80f - r + (billow.w - 0.5f) * 0.75f - 1.20f * wear;
     float a = smoothstep(0.f, 0.05f, depth) * saturate((1.f - r) * 8.f) * colour.w;
     float edge = 1.f - smoothstep(0.02f, 0.16f, depth);
     float3 n = normalize(float3(p.x * edge * 1.4f, p.y * edge * 1.4f, 1.f));

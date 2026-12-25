@@ -55,7 +55,7 @@ struct SceneModel {
 // A placed model that can move and be animated. Has one instance and one mesh for each part of its model.
 struct Puppet {
     uint32_t model = 0;
-    uint32_t first_instance = 0, first_mesh = 0, first_bone = 0;
+    uint32_t first_instance = 0, first_bone = 0;
     float4x4 place;  // Where it stands in the world.
     Stance pose;
 };

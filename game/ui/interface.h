@@ -64,7 +64,7 @@ private:
     // --- Getting around ---
     void go(Screen screen);                       // Remembers where it came from.
     void back();
-    void ask(Request::What what, int value = 0, std::string text = {}) { requests_.push_back({what, value, std::move(text)}); }
+    void ask(Request::What what, int value = 0, std::string text = {});
     void open(Dialog dialog);
     void draw(Screen screen);
     void backdrop(Screen screen, float weight);

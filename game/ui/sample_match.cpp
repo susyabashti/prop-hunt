@@ -301,7 +301,7 @@ void SampleMatch::answer(const Request& r, Interface& ui) {
                 if (profile.maps >> m & 1) wanted.push_back(MapId(m));
             if (!wanted.empty()) menu_.map = wanted[size_t(random(int(wanted.size())))];
             menu_.finding = true, menu_.joining = false;
-            menu_.invite_code.clear();
+            menu_.invite_code.clear(), menu_.problem.clear();
             menu_.finding_seconds = r.what == W::kHostMatch ? kFinding : 0;  // Your own lobby opens at once.
             break;
         }

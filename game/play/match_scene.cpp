@@ -4,7 +4,6 @@ namespace ph {
 namespace {
 
 constexpr uint16_t kMyself = 0xFFFF;  // Real objects have smaller numbers.
-constexpr float kFieldOfView = 80;
 
 // From whole steps to the moment on screen.
 Pose swaying(const Pose& rest, double steps, int player) {
@@ -15,6 +14,14 @@ Pose swaying(const Pose& rest, double steps, int player) {
     o.sways = true;
     const Tick whole = Tick(steps);
     return {rest.position, blend(as_seen(o, whole).turn, as_seen(o, whole + 1).turn, float(steps - double(whole)))};
+}
+
+// Whether the camera is in the object, or so close that it would see inside. Decoys and loose objects do not stop
+// the camera behind a Prop, so it can end up in one.
+bool swallows(int form, const Pose& pose, float3 camera) {
+    constexpr float close = 0.12f;
+    const float3 size = form_table()[size_t(form)].size, at = rotate(inverse(pose.turn), camera - pose.position);
+    return abs(at.x) < size.x / 2 + close && abs(at.z) < size.z / 2 + close && at.y > -close && at.y < size.y + close;
 }
 
 }  // namespace
@@ -58,7 +65,7 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds) {
     camera_.position = view.at;
     camera_.yaw = view.yaw;
     camera_.pitch = view.pitch;
-    camera_.field_of_view = kFieldOfView * view.zoom;
+    camera_.field_of_view = field_of_view * view.zoom;
     camera_.hand_field_of_view = CameraPose().hand_field_of_view * mix(1.f, 0.88f, view.first_person ? me.aim : 0.f);
 
     show_objects(scene, session, seconds);
@@ -197,7 +204,7 @@ void MatchScene::show(Scene& scene, const Session& session, uint16_t id, int for
         const float much = 0.09f * saturate(b.shaken * 4), t = float(clock_) * 60;
         at.turn = unit(at.turn * Quat{much * sin(t), 0, much * cos(t * 1.3f), 1});
     }
-    props_.show(scene, b.slot, form, at, b.bounce.height(), b.struck * b.struck);
+    props_.show(scene, b.slot, swallows(form, pose, camera_.position) ? -1 : form, at, b.bounce.height(), b.struck * b.struck);
     b.struck = max(b.struck - seconds / 0.22f, 0.f);
 }
 

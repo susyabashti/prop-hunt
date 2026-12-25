@@ -58,7 +58,7 @@ void HunterFigures::draw(Scene& scene, const Client::Figure& f, Motion& m, float
     m.weapon = uint8_t(held);
 
     const float speed = length(float2(f.velocity.x, f.velocity.z));
-    ease(m.moving, saturate(speed / 4.5f), 12, seconds);
+    ease(m.moving, saturate(speed / 4.5f) * (f.grounded ? 1.f : 0.25f), 12, seconds);  // Nobody runs on air.
     ease(m.air, f.grounded ? 0.f : 1.f, 14, seconds);
     ease(m.aim, f.aiming ? 1.f : 0.f, 16, seconds);
     ease(m.reload, f.reloading ? 1.f : 0.f, 12, seconds);
