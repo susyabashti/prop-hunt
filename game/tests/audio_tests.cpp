@@ -416,6 +416,29 @@ void test_list() {
 
 // ------------------------------------------------------------ Music
 
+void test_maps() {
+    GameAudio audio;
+    fill(audio);
+    const SoundBank& bank = audio.bank();
+    int maps = 0, kept = 0;
+    for (int m = 0; m < kMapCount; ++m) {
+        MapFile map;
+        std::string error;
+        if (!find_map(PH_CONTENT, MapId(m), map, error)) continue;
+        ++maps;
+        for (const MapSound& s : map.sounds) {
+            const int sound = bank.find("places/" + s.sound);
+            CHECK(sound >= 0 && bank.sounds()[size_t(sound)].loop && bank.sounds()[size_t(sound)].placed, "%s has a %s, which is no sound for a place", map_folder(MapId(m)), s.sound.c_str());
+            // Somebody who stands next to it hears it.
+            audio.match().begin(map);
+            for (int i = 0; i < 30; ++i) audio.voices().listen({s.at + float3(1, 0, 0), 0, 0}, nullptr, 1.f / 60), render(audio.mixer(), 1.f / 60);
+            CHECK(audio.voices().in_the_world() > 0, "the %s is silent", s.sound.c_str());
+            ++kept;
+        }
+    }
+    CHECK(maps > 0 && kept > 0, "%d maps with %d sounds", maps, kept);
+}
+
 // The game never waits for the sounds, and still has to notice that some are missing.
 void test_missing() {
     const std::filesystem::path folder = std::filesystem::temp_directory_path() / "prop-hunt-no-sounds";
@@ -530,6 +553,33 @@ void test_match_sounds() {
     s.frame();
     for (int i = 0; i < 40; ++i) s.frame();
     CHECK(s.audio.voices().in_the_world() == 0, "something goes on: %d sounds", s.audio.voices().in_the_world());
+
+    // Every hand movement of a reload is heard before the gun is ready again.
+    const auto play = [&](What what, int gun, int amount) {
+        Event& e = s.say(what, 5, {2, 1.4f, 0});
+        e.detail = uint8_t(gun), e.amount = uint8_t(amount);
+    };
+    const Voices& voices = s.audio.voices();
+    for (int gun = 0; gun < int(weapon_table().size()); ++gun)
+        for (int empty = 0; empty <= 1; ++empty) {
+            const Weapon& w = weapon_table()[size_t(gun)];
+            if (!w.magazine) continue;
+            play(What::kReload, gun, empty);
+            s.frame();
+            const int moves = voices.waiting();
+            for (int i = 1; i < int(((empty ? w.reload_empty : w.reload) + w.reload_start) * 60); ++i) s.frame();
+            CHECK(moves >= (w.one_at_a_time ? 1 : empty ? 4 : 3) && voices.waiting() == 0, "%s, %s: %d sounds, %d of them late", w.id, empty ? "empty" : "not empty", moves, voices.waiting());
+            if (!w.one_at_a_time) continue;
+            // Then shell after shell, and the pump only once the last one is in, if there was none at first.
+            play(What::kReloaded, gun, 0), play(What::kReload, gun, 2);
+            s.frame();
+            CHECK(voices.waiting() == 1, "%d sounds for the second shell", voices.waiting());
+            for (int i = 1; i < int(w.reload * 60); ++i) s.frame();
+            play(What::kReloaded, gun, 0);
+            s.frame();
+            CHECK(voices.waiting() == (empty ? 2 : 0), "%d sounds after the last shell", voices.waiting());
+            for (int i = 0; i < 40; ++i) s.frame();
+        }
 
     // Any event, with anything in it, is survived.
     uint32_t r = 7;
@@ -684,7 +734,7 @@ int main(int argc, char** argv) {
     const std::string part = argc > 1 ? argv[1] : "";
     if (argc > 2) content = argv[2];
     if (part.empty() || part == "mixer") test_mixer(), test_threads(), test_directions(), test_walls(), test_rooms();
-    if (part.empty() || part == "sounds") test_list(), test_missing(), test_music(), test_settings(), test_menus();
+    if (part.empty() || part == "sounds") test_list(), test_maps(), test_missing(), test_music(), test_settings(), test_menus();
     if (part.empty() || part == "match") test_match_sounds(), test_practice();
     return report();
 }

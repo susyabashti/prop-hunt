@@ -1,7 +1,6 @@
 // Checks that what is drawn is what the match says, by playing a round without a screen.
 #include <algorithm>
 #include <cmath>
-#include <map>
 #include <string>
 
 #include "check.h"
@@ -29,12 +28,9 @@ void shows_the_match(Team team) {
     for (size_t i = still; i < instances; ++i) CHECK(scene.instances[i].moves && !scene.instances[i].shown, "instance %zu is showing before the match", i);
 
     int frames = 0, pictures = 0, most_hunters = 0, armed = 0;
-    std::map<uint16_t, int> in_way;  // The last frame in which each object was between the camera and the Prop.
     const bool played = rehearse(PH_CONTENT, MapId::kVillage, team, scene, *show, [&](const Session& s, const char* picture) {
         ++frames;
         pictures += picture != nullptr;
-        for (const Client::Thing& t : s.things())
-            if (in_the_way(s.camera(), t.id, t.form, t.pose)) in_way[t.id] = frames;
         if (!picture && frames % 30) return;
         // Count what is showing, by the marks that the renderer goes by.
         int plain = 0, hunters = 0, hands = 0;
@@ -48,9 +44,8 @@ void shows_the_match(Team team) {
         const Session::Camera& view = s.camera();
         CHECK((hands > 0) == (view.first_person && s.me().alive), "%d pieces in hand, first person %d", hands, view.first_person);
         CHECK((hunters > 0) == !s.hunters().empty(), "%d pieces for %zu Hunters", hunters, s.hunters().size());
-        // Each object has at least one piece, unless it is or just was between the camera and the Prop it follows.
-        const auto things = std::count_if(s.things().begin(), s.things().end(), [&](const Client::Thing& t) { return !in_way.count(t.id) || in_way[t.id] < frames - 20; });
-        const int objects = int(things) + (s.me().alive && s.me().team == Team::kProps && length(s.me().motion.position - view.at) > 2);
+        // Each object has at least one piece, also when it is see-through.
+        const int objects = int(s.things().size()) + (s.me().alive && s.me().team == Team::kProps);
         CHECK(plain >= objects, "%d pieces for %d objects", plain, objects);
         CHECK(length(show->camera().position - view.at) == 0 && show->camera().field_of_view <= 80, "the camera is somewhere else");
         most_hunters = std::max(most_hunters, int(s.hunters().size()));
@@ -69,19 +64,19 @@ void nothing_hides_your_own_prop() {
     camera.at = {0, 1.5f, 4};
     camera.body = {0, 0.5f, 0};
     camera.behind = true;
-    CHECK(in_the_way(camera, 7, barrel, {{0, 0, 2}, {}}), "a barrel between the camera and the Prop is on show");
-    CHECK(!in_the_way(camera, 7, barrel, {{2, 0, 2}, {}}), "a barrel to the side is gone");
-    CHECK(!in_the_way(camera, 7, barrel, {{0, 0, -2}, {}}), "a barrel beyond the Prop is gone");
-    CHECK(in_the_way(camera, 7, barrel, {{0, 0.8f, 4}, {}}), "the camera is inside a barrel that is on show");
+    CHECK(share_on_show(camera, 7, barrel, {{0, 0, 2}, {}}) < 1, "a barrel hides the Prop that the camera follows");
+    CHECK(share_on_show(camera, 7, barrel, {{2, 0, 2}, {}}) == 1, "a barrel to the side is gone");
+    CHECK(share_on_show(camera, 7, barrel, {{0, 0, -2}, {}}) == 1, "a barrel beyond the Prop is gone");
+    CHECK(share_on_show(camera, 7, barrel, {{0, 0.8f, 4}, {}}) == 0, "the camera is inside a barrel that is on show");
     camera.object = 7;
-    CHECK(!in_the_way(camera, 7, barrel, {{0, 0, 0}, {}}), "the Prop that the camera follows is gone");
+    CHECK(share_on_show(camera, 7, barrel, {{0, 0, 0}, {}}) == 1, "the Prop that the camera follows is gone");
     const float top = form_table()[size_t(barrel)].size.y;
     camera.at = {0, top + 0.08f, 0.2f};
-    CHECK(!in_the_way(camera, 7, barrel, {{0, 0, 0}, {}}), "the Prop is gone when the camera is right above it");
-    CHECK(in_the_way(camera, 8, barrel, {{0, 0, 0}, {}}), "another barrel fills the picture");
+    CHECK(share_on_show(camera, 7, barrel, {{0, 0, 0}, {}}) == 1, "the Prop is gone when the camera is right above it");
+    CHECK(share_on_show(camera, 8, barrel, {{0, 0, 0}, {}}) == 0, "another barrel fills the picture");
     camera.at = {0, 1.5f, 4};
     camera.object = 0, camera.behind = false;
-    CHECK(!in_the_way(camera, 7, barrel, {{0, 0, 2}, {}}), "a Hunter sees through a barrel");
+    CHECK(share_on_show(camera, 7, barrel, {{0, 0, 2}, {}}) == 1, "a Hunter sees through a barrel");
 }
 
 void arms_and_legs_keep_their_length() {

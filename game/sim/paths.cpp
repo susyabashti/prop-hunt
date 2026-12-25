@@ -88,32 +88,44 @@ Paths::Paths(const Map& map) : lo_(map.lo) {
         }
         return seen;
     };
-    const int start = nearest(map.hunter_spawns.front().at, false);
+    const int start = beside(map.hunter_spawns.front().at);
     const std::vector<bool> out = flood(uint32_t(start), false), back = flood(uint32_t(start), true);
+    for (uint32_t i = 0; i < nodes_.size(); ++i) nodes_[i].leads_out = back[i];
     for (uint32_t i = 0; i < nodes_.size(); ++i)
         if (out[i] && back[i]) reachable_.push_back(i), nodes_[i].reachable = true;
 }
 
-int Paths::nearest(float3 p, bool reachable) const {
+template <typename Distance>
+int Paths::nearest(float3 p, Distance distance) const {
     const int cx = int((p.x - lo_.x) / kSpacing), cz = int((p.z - lo_.z) / kSpacing);
     int best = -1;
     float best_distance = 1e9f;
-    for (int ring = 0; ring < 4 && (best < 0 || ring < 2); ++ring)
+    // Outwards ring by ring, until the next ring cannot be any nearer.
+    for (int ring = 0; ring < 7 && float(ring - 1) * kSpacing < best_distance; ++ring)
         for (int z = cz - ring; z <= cz + ring; ++z)
             for (int x = cx - ring; x <= cx + ring; ++x) {
-                if (x < 0 || z < 0 || x >= across_ || z >= deep_) continue;
+                if (max(abs(z - cz), abs(x - cx)) != ring || x < 0 || z < 0 || x >= across_ || z >= deep_) continue;
                 for (uint32_t n : columns_[size_t(z * across_ + x)]) {
-                    if (reachable && !nodes_[n].reachable) continue;
-                    float3 d = nodes_[n].at - p;
-                    d.y *= 3;  // Prefer the same floor.
-                    if (dot(d, d) < best_distance) best_distance = dot(d, d), best = int(n);
+                    const float d = distance(nodes_[n], nodes_[n].at - p);
+                    if (d < best_distance) best_distance = d, best = int(n);
                 }
             }
     return best;
 }
 
+int Paths::beside(float3 feet) const {
+    // The same floor counts for more, and so does a place that is not a dead end. Nobody can step up onto the side
+    // of a staircase.
+    return nearest(feet, [](const Node& n, float3 d) { return length(float3(d.x, d.y * (d.y > 0.4f ? 8.f : 3.f), d.z)) + (n.leads_out ? 0.f : 2.f); });
+}
+
+int Paths::in_reach(float3 goal) const {
+    // Things stand on the floor or on something up to the height of a shelf. They cannot be seen from the floor above.
+    return nearest(goal, [](const Node& n, float3 d) { return n.reachable ? length(float3(d.x, d.y > 0.3f ? d.y * 6 : d.y < -1.8f ? (d.y + 1.8f) * 6 - 1.f : d.y * 0.5f, d.z)) : 1e9f; });
+}
+
 std::vector<float3> Paths::find(float3 from, float3 to, const std::vector<Thing>& things) const {
-    const int a = nearest(from, false), b = nearest(to, true);
+    const int a = beside(from), b = in_reach(to);
     if (a < 0 || b < 0) return {};
     // Kept from search to search, because clearing them would take longer than most searches.
     struct Seen {
@@ -138,7 +150,7 @@ std::vector<float3> Paths::find(float3 from, float3 to, const std::vector<Thing>
                 for (uint32_t n : columns_[size_t(z * across_ + x)]) {
                     const float3 d = rotate(back, nodes_[n].at - t.pose.position);
                     const bool beside = abs(d.x) < t.size.x * 0.5f + kElbowRoom && abs(d.z) < t.size.z * 0.5f + kElbowRoom;
-                    if (beside && d.y > -kHeadroom && d.y < t.size.y - Gait().step_up) at(n).extra = 8;
+                    if (beside && d.y > -kHeadroom && d.y < t.size.y - Gait().step_up) at(n).extra = max(at(n).extra, t.detour);
                 }
             }
     }

@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""Puts the listening page together in a folder, ready to publish.
+
+    python3 make.py OUT --pictures FOLDER --weapons FOLDER --rounds FOLDER
+
+The pictures are the approved map pictures (village-hero.webp ...) and the weapon side views. The rounds are
+what the game's own engine plays in a practice match:
+
+    match_sound ROUNDS/hunter.wav hunter 90 1 CONTENT
+    match_sound ROUNDS/prop.wav prop 90 2 CONTENT
+"""
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+from scipy.io import wavfile
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+sys.path.insert(0, str(HERE))
+import build  # noqa: E402,F401  (loads every sound)
+import demos  # noqa: E402
+from kit import bank, dsp  # noqa: E402
+
+OUT = None
+
+# Where a Prop could be hiding in each map picture, in percent, and what is standing there.
+MAPS = [
+    dict(id="village", name="Village plaza", alt="The village plaza with a fountain, a market cart and three plastered houses", pins=[
+        (67.2, 62, "Amphora"), (10.8, 62, "Wine barrel"), (23.8, 60, "Lemon tree"), (59.2, 60, "Flower planter"), (44.8, 60, "Painted plate"),
+        (17.8, 70, "Market cart"), (37.0, 67, "Tavern chair"), (34.2, 80, "Copper washbasin"), (93.6, 70, "Bread crate")]),
+    dict(id="workshop", name="Toy workshop", alt="The attic workshop with a rocking horse, giant gears and toys", pins=[
+        (48.6, 66, "Rocking horse"), (65.3, 64, "Easel"), (73.3, 94, "Paint bucket"), (28.3, 60.4, "Rubber duck"), (85.2, 82, "Toy train"),
+        (75.0, 74, "Nutcracker"), (26.7, 72, "Velvet armchair"), (43.3, 60, "Lantern cage"), (95.6, 84, "Toolbox")]),
+    dict(id="harbor", name="Harbor pier", alt="The harbor pier with a tavern, boats and nets", pins=[
+        (11.0, 84, "Rowboat"), (62.2, 67, "Fishing crate"), (35.4, 62, "Anchor"), (47.8, 88, "Message in a bottle"), (71.6, 65, "Life buoy"),
+        (98.0, 60, "Rum cask"), (43.9, 69, "Coil of rope"), (77.0, 77, "Treasure chest"), (64.1, 81, "Grog mug")]),
+]
+# The part of each recorded round worth hearing, in seconds.
+ROUNDS = [("hunter", "As a Hunter", 28.6, 62.4), ("prop", "As a Prop", 44, 67)]
+GUNS = {
+    "mp5": ("MP5", "Fast and snappy, with a light metal chatter under every shot.", "Built from recordings of another 9 mm submachine gun and a 9 mm pistol. I found no free recording of an MP5."),
+    "m4a1-s": ("M4A1-S", "The silencer turns the bang into a thud and a breath of gas, so you hear the bolt working.", "Built from recordings of an AR-15, which has the same action. The silencer is my own work."),
+    "ak-47": ("AK-47", "A hard crack, a heavy push and a loose steel rattle.", "Built from recordings of a real AK-47."),
+    "remington-870": ("Remington 870", "A wide boom you feel in your chest, then the pump.", "Built from recordings of three other 12 gauge pump shotguns."),
+    "desert-eagle": ("Desert Eagle", "Much bigger than a pistol should be, with a heavy slide.", "Built from a .45 pistol with a .30-30 rifle under it. I found no free recording of a Desert Eagle."),
+}
+
+
+def shape(x, n=72):
+    """The outline of a sound, for drawing: n levels from 0 to 99."""
+    m = np.abs(x) if x.ndim == 1 else np.abs(x).max(1)
+    parts = np.array_split(m, n)
+    v = np.array([np.sqrt((p ** 2).mean()) if len(p) else 0 for p in parts])
+    v = np.clip((dsp.to_db(v / (v.max() + 1e-9)) + 30) / 30, 0.03, 1)
+    return [int(99 * a) for a in v]
+
+
+class Sheet:
+    """Many sounds in one file, one after the other, so the page loads few files."""
+
+    GAP = 0.15
+
+    def __init__(self, name):
+        self.name, self.parts, self.at = name, [], 0.05
+
+    def add(self, x):
+        x = dsp.limit(x if x.ndim == 2 else np.stack([x, x], 1), -1.0)
+        heard = np.flatnonzero(np.abs(x).max(1) > dsp.peak(x) * 0.004)  # No waiting for silence to end.
+        x = dsp.fade(x[:heard[-1] + dsp.seconds(0.05)], 0, 0.02)
+        take = dict(src=f"sounds/{self.name}.mp3", at=round(self.at, 4), s=round(len(x) / dsp.SR, 3), w=shape(x))
+        self.parts.append((self.at, x, 1.0))
+        self.at += len(x) / dsp.SR + self.GAP
+        return take
+
+    def write(self):
+        dsp.write(OUT / "sounds" / f"{self.name}.mp3", dsp.place(self.at, *self.parts), dsp.MP3)
+
+
+def row(kind, s, sheet, x=None):
+    """One sound with its own approval."""
+    return dict(id=f"{kind}-{s.id.split('/')[-1]}", name=s.title, say=s.say, takes=[sheet.add(s.render(0) if x is None else x)])
+
+
+def whistles(_):
+    sheet = Sheet("whistles")
+    items = [row("whistle", s, sheet) for s in bank.SOUNDS.values() if s.id.startswith("whistles/")]
+    sheet.write()
+    return items
+
+
+def weapon(g):
+    name, say, origin = GUNS[g]
+    sheet = Sheet(g)
+    plays = [dict(id=k, name=n, takes=[sheet.add(x) for x in takes]) for k, n, takes in demos.weapon_demos(g)]
+    parts = []
+    for s in bank.SOUNDS.values():
+        key = s.id.split("/")[-1]
+        if s.id.startswith(f"weapons/{g}/") and not key.startswith(("fire", "tail", "distant")):
+            parts.append(dict(id=key, name=s.title.split(": ")[1].capitalize(), takes=[sheet.add(s.render(i)) for i in range(s.variants)]))
+    sheet.write()
+    return dict(id=f"weapon-{g}", name=name, say=say, origin=origin, picture=f"img/{g}.webp", plays=plays, parts=parts)
+
+
+def melee(_):
+    text = dict(karambit=("Real blades: drawn from a scabbard and swung through the air.", "Built from recordings of real daggers."),
+                mallet=("A slower, rounder swing with weight in it.", "Built from recordings of an axe being swung."))
+    out = []
+    for id, name, plays in demos.melee_demos():
+        sheet = Sheet(id)
+        out.append(dict(id=f"weapon-{id}", name=name, say=text[id][0], origin=text[id][1], picture=f"img/{id}.webp", parts=[],
+                        plays=[dict(id=k, name=n, takes=[sheet.add(x) for x in takes]) for k, n, takes in plays]))
+        sheet.write()
+    return out
+
+
+def cases(_):
+    sheet, plays = Sheet("cases"), []
+    for kind, label in (("brass", "Brass"), ("hull", "Shotgun shell")):
+        for surface, on in (("stone", "stone"), ("wood", "wood"), ("metal", "metal"), ("soft", "a rug")):
+            s = bank.SOUNDS[f"weapons/cases/{kind}-{surface}"]
+            plays.append(dict(id=f"{kind}-{surface}", name=f"{label} on {on}", takes=[sheet.add(s.render(i) * 3) for i in range(3)]))
+    s = bank.SOUNDS["weapons/near-miss"]
+    plays.append(dict(id="near-miss", name="A shot that just missed", takes=[sheet.add(s.render(i)) for i in range(3)]))
+    sheet.write()
+    return dict(id="weapon-cases", name="Cases and near misses", say="Empty cases bounce, ring and roll, and every surface answers differently. Played louder here than in the game.", plays=plays)
+
+
+def even(x, target=-17.0):
+    """Quiet sounds are played louder here than in the game, or you could not judge them."""
+    return dsp.limit(x * dsp.db(target - dsp.loudness(x.mean(1) if x.ndim == 2 else x)), -1.0)
+
+
+def card(id, name, say, plays, parts=(), origin=None):
+    sheet = Sheet(id)
+    out = dict(id=id, name=name, say=say, plays=[dict(id=k, name=n, takes=[sheet.add(x) for x in takes]) for k, n, takes in plays],
+               parts=[dict(id=k, name=n, takes=[sheet.add(x) for x in takes]) for k, n, takes in parts])
+    sheet.write()
+    return dict(out, origin=origin) if origin else out
+
+
+def alone(ids, target=-17.0):
+    """(id, title, takes) of sounds on their own."""
+    for id in ids:
+        s = bank.SOUNDS[id]
+        yield id.split("/")[-1], s.title, [even(demos.pan(demos.get(id, i), 0), target) for i in range(s.variants)]
+
+
+def hits(_):
+    return dict(id="hits", name="Hits", cards=[
+        card("moment-answers", "What was it?", "Your shot tells you what you hit. A living Prop squeaks and chimes. A decoy makes fun of you. Plain scenery is a dry tock.", demos.answer_demos()),
+        card("moment-materials", "What is it made of?", "Two or three bullets, then the knife, then the thing coming apart.", demos.hit_demos())])
+
+
+def match(_):
+    m = "moments/"
+    return dict(id="match", name="Props and Hunters", cards=[
+        card("moment-prop", "Being a Prop", "Changing shape, leaving a decoy, locking in place and getting hit.",
+             alone([m + k for k in ("change", "decoy-placed", "hurt", "lock", "unlock", "no-room")])),
+        card("moment-flash", "The flash", "The bang, what a Hunter's ears do after it, and the small flutter that tells Props it worked.", alone([m + k for k in ("flash", "ears-ringing", "hunter-blinded")])),
+        card("moment-clock", "The clock", "Soft ticks before your own whistle, and the last seconds of a round.", demos.clock_demos()),
+        card("moment-steps", "Hunters on foot", "Walking, then running, on each kind of ground. Louder here than in the game.", demos.step_demos()),
+        card("moment-moving", "Props on the move", "Heavier Props make more noise. Press again to hear the next kind of ground: stone, wood, grass.", demos.prop_demos())])
+
+
+def places(_):
+    sheet, rows = Sheet("places"), []
+    for id, name, say, takes in demos.place_demos():
+        rows.append(dict(id=f"place-{id}", name=name, say=say, takes=[sheet.add(takes[0])]))
+    sheet.write()
+    return dict(id="places", name="Places", say="Louder here than in the game, where they sit far behind everything else.", rows=rows)
+
+
+def menus(_):
+    i = "interface/"
+    main = ("match-found", "ready", "not-ready", "joined", "left", "message", "wrong", "equip-weapon", "equip-finish", "equip-gloves")
+    small = ("press", "hover", "back", "open", "close", "tab", "on", "off", "slide")
+    return dict(id="menus", name="Menus", cards=[card("moment-menus", "Buttons and panels", "Wood, paper and toy instruments, so the menus feel like things you can touch.",
+                                                      alone([i + k for k in main]), alone([i + k for k in small], -21.0))])
+
+
+def tune(id):
+    s, sheet = bank.SOUNDS[id], Sheet(id.replace("/", "-"))
+    x = dsp.limit(demos.pan(s.render(0), 0) * dsp.db(-2 if s.loud > -15 else 0), -1.0)
+    out = dict(row("music", s, sheet, x), loop=s.loop)
+    sheet.write()
+    return out
+
+
+def rounds(folder):
+    sheet, plays = Sheet("rounds"), []
+    for id, name, start, end in ROUNDS:
+        rate, x = wavfile.read(Path(folder) / f"{id}.wav")
+        assert rate == dsp.SR
+        x = x[int(start * rate):int(end * rate)] / (32768 if x.dtype == np.int16 else 1)
+        plays.append(dict(name=name, takes=[sheet.add(dsp.fade(x, 0.3, 1.2))]))
+    sheet.write()
+    return dict(name="From a real round", say="Recorded in the game, in a practice match with computer players. As a Hunter, the hunt begins, the Props whistle and one blinds you. As a Prop, you whistle, get hit and are found. Listen for what comes from behind a wall.", plays=plays)
+
+
+def whole_match(_):
+    sheet = Sheet("music-in-a-match")
+    out = dict(name="A match in 40 seconds", say="You hide as a Prop, then you hunt. The chase swells in when you hit one, and the last seconds climb to the end.", takes=[sheet.add(demos.small_match() * dsp.db(3))])
+    sheet.write()
+    return out
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("out")
+    p.add_argument("--pictures", required=True)
+    p.add_argument("--weapons", required=True)
+    p.add_argument("--rounds", required=True)
+    a = p.parse_args()
+    global OUT
+    OUT = Path(a.out)
+    (OUT / "img").mkdir(parents=True, exist_ok=True)
+    shutil.rmtree(OUT / "sounds", ignore_errors=True)
+    (OUT / "sounds").mkdir()
+    for f in ("index.html", "styles.css", "app.js"):
+        shutil.copy(HERE / f, OUT / f)
+    for m in MAPS:
+        shutil.copy(Path(a.pictures) / f"{m['id']}-hero.webp", OUT / "img" / f"{m['id']}.webp")
+    for g in [*GUNS, "karambit", "mallet"]:
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(Path(a.weapons) / f"{g}.webp"), "-vf", "scale='min(900,iw)':-2", str(OUT / "img" / f"{g}.webp")], check=True)
+    tunes = [k for k in bank.SOUNDS if k.startswith("music/")]
+    with ProcessPoolExecutor(4) as pool:  # Started after OUT is set, so every worker has it.
+        t, demo = pool.map(tune, tunes), pool.submit(whole_match, 0)
+        ro = pool.submit(rounds, a.rounds)
+        w, g, me, ca = pool.submit(whistles, 0), pool.map(weapon, GUNS), pool.submit(melee, 0), pool.submit(cases, 0)
+        mo = [pool.submit(f, 0) for f in (hits, match, places, menus)]
+        catalog = dict(whistles=w.result(), maps=[dict(m, picture=f"img/{m['id']}.webp") for m in MAPS], guns=list(g), melee=me.result(), cases=ca.result(),
+                       moments=[f.result() for f in mo], music=dict(rounds=ro.result(), demo=demo.result(), items=list(t)))
+    (OUT / "catalog.json").write_text(json.dumps(catalog, separators=(",", ":")))
+    print(f"{len(list((OUT / 'sounds').iterdir()))} sound files, {sum(f.stat().st_size for f in OUT.rglob('*') if f.is_file()) / 1e6:.1f} MB in {OUT}")
+
+
+if __name__ == "__main__":
+    main()
