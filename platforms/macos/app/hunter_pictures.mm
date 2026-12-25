@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <functional>
 
 #import "app/interface_host.h"
 #import "app/offscreen.h"
@@ -89,7 +90,7 @@ public:
         d.colorAttachments[0].loadAction = MTLLoadActionClear;
         d.colorAttachments[0].storeAction = MTLStoreActionStore;
         id<MTLRenderCommandEncoder> pass = [commands renderCommandEncoderWithDescriptor:d];
-        overlay.draw(pass, behind_, frame_, 0);
+        overlay.draw(pass, behind_, frame_, 0, target_.pixelFormat);
         [pass endEncoding];
         id<MTLBlitCommandEncoder> blit = [commands blitCommandEncoder];
         [blit copyFromTexture:target_ sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(w, h, 1)
@@ -160,37 +161,49 @@ bool make_hunter_pictures(const std::string& content, NSURL* folder) {
     return true;
 }
 
-int check_hunters(const std::vector<std::string>& args) {
-    unsigned w = 0, h = 0;
-    if (sscanf(option(args, "--size", "1440x900").c_str(), "%ux%u", &w, &h) != 2 || w < 16 || h < 16 || w > 8192 || h > 8192) return fprintf(stderr, "--size must look like 1440x900\n"), 1;
-    id<MTLDevice> device = apple_gpu();
-    if (!device) {
-        printf("The Hunters were not drawn, because this machine has no Apple GPU.\n");
-        return 77;  // ctest calls this skipped.
+namespace {
+
+// Opens a screen, takes its picture before and after what it draws live is there, and compares the two.
+class LiveCheck {
+public:
+    // False when nothing can be checked, and `code` says how the app should exit.
+    bool start(const std::vector<std::string>& args, int& code) {
+        unsigned w = 0, h = 0;
+        code = 1;
+        if (sscanf(option(args, "--size", "1440x900").c_str(), "%ux%u", &w, &h) != 2 || w < 16 || h < 16 || w > 8192 || h > 8192) return fprintf(stderr, "--size must look like 1440x900\n"), false;
+        id<MTLDevice> device = apple_gpu();
+        if (!device) {
+            printf("Nothing was drawn, because this machine has no Apple GPU.\n");
+            code = 77;  // ctest calls this skipped.
+            return false;
+        }
+        std::string error;
+        host_ = InterfaceHost::create(device, MTLPixelFormatBGRA8Unorm, content_folder(args), error);
+        if (!host_) return fprintf(stderr, "%s\n", error.c_str()), false;
+        shot_ = std::make_unique<Screenshot>(device, w, h);
+        pixels_ = {float(w), float(h)};
+        folder_ = option(args, "--screenshots", "");
+        return true;
     }
-    std::string error;
-    const std::unique_ptr<InterfaceHost> host = InterfaceHost::create(device, MTLPixelFormatBGRA8Unorm, content_folder(args), error);
-    if (!host) return fprintf(stderr, "%s\n", error.c_str()), 1;
-    Screenshot shot(device, w, h);
-    const float2 pixels{float(w), float(h)};
-    const size_t count = size_t(w) * h;
-    bool all = !host->interface().hunter_kinds.empty();
-    for (const HunterKind& kind : host->interface().hunter_kinds) {
+    Interface& interface() { return host_->interface(); }
+
+    // `choose` sets what the player has on. The screen looks at that each time that it opens. `least` and `most` are
+    // the share of the screen that has to change, in percent.
+    bool look(const std::string& name, const char* screen, const std::function<void(Interface&)>& choose, double least, double most) {
         @autoreleasepool {
-            // The screen shows the player's Hunter each time that it opens, and that one just stands there: only a Hunter
-            // who is picked from the list greets the player.
-            host->show_sample("main", true);
-            host->update(1 / 60.f, pixels);
-            host->interface().profile.hunter = kind.id;
-            host->show_sample("hunters", true);
-            host->update(1 / 60.f, pixels);
-            host->interface().hunter_shown = 0;  // Still loading, at this point.
-            for (int i = 0; i < 40; ++i) host->interface().update(1 / 60.f, pixels, host->menu(), host->hud());
-            const uint8_t* bytes = shot.take(*host->overlay());
+            const size_t count = size_t(pixels_.x) * size_t(pixels_.y);
+            host_->show_sample("main", true);
+            host_->update(1 / 60.f, pixels_);
+            choose(host_->interface());
+            host_->show_sample(screen, true);
+            host_->update(1 / 60.f, pixels_);
+            host_->interface().hunter_shown = 0;  // Still loading, at this point.
+            for (int i = 0; i < 40; ++i) host_->interface().update(1 / 60.f, pixels_, host_->menu(), host_->hud());
+            const uint8_t* bytes = shot_->take(*host_->overlay());
             const std::vector<uint8_t> without(bytes, bytes + count * 4);
-            host->finish_loading();
-            host->update(1 / 60.f, pixels);
-            bytes = shot.take(*host->overlay());
+            host_->finish_loading();
+            host_->update(1 / 60.f, pixels_);
+            bytes = shot_->take(*host_->overlay());
             size_t there = 0;
             uint64_t bright = 0;
             for (size_t i = 0; i < count; ++i) {
@@ -199,12 +212,67 @@ int check_hunters(const std::vector<std::string>& args) {
                 if (apart > 12) ++there, bright += uint64_t(bytes[i * 4] + bytes[i * 4 + 1] * 6 + bytes[i * 4 + 2] * 3) / 10;
             }
             const double share = double(there) * 100 / double(count), light = there ? double(bright) / double(there) : 0;
-            const bool good = share > 4 && share < 40 && light > 25 && light < 200;
-            printf("%-6s %-14s fills %4.1f%% of the screen, brightness %3.0f\n", good ? "ok" : "FAILED", kind.id.c_str(), share, light);
-            all = all && good;
-            const std::string folder = option(args, "--screenshots", "");
-            if (!folder.empty() && !shot.save(@((folder + "/" + kind.id + ".png").c_str()))) return fprintf(stderr, "Could not write to %s\n", folder.c_str()), 1;
+            const bool good = share > least && share < most && light > 25 && light < 200;
+            printf("%-6s %-28s changes %4.1f%% of the screen, brightness %3.0f\n", good ? "ok" : "FAILED", name.c_str(), share, light);
+            return keep(name) && good;
         }
+    }
+    // The same after the player did something, only for looking at.
+    bool look_again(const std::string& name, const std::vector<InputEvent>& input, int frames) {
+        if (folder_.empty()) return true;
+        @autoreleasepool {
+            for (const InputEvent& e : input) host_->handle(e), host_->update(1 / 60.f, pixels_);
+            for (int i = 0; i < frames; ++i) host_->update(1 / 60.f, pixels_);
+            shot_->take(*host_->overlay());
+            return keep(name);
+        }
+    }
+
+private:
+    bool keep(const std::string& name) {
+        if (folder_.empty() || shot_->save(@((folder_ + "/" + name + ".png").c_str()))) return true;
+        return fprintf(stderr, "Could not write to %s\n", folder_.c_str()), false;
+    }
+
+    std::unique_ptr<InterfaceHost> host_;
+    std::unique_ptr<Screenshot> shot_;
+    float2 pixels_;
+    std::string folder_;
+};
+
+}  // namespace
+
+int check_hunters(const std::vector<std::string>& args) {
+    LiveCheck check;
+    int code = 0;
+    if (!check.start(args, code)) return code;
+    const std::vector<HunterKind> kinds = check.interface().hunter_kinds;
+    bool all = !kinds.empty();
+    // The Hunter who plays just stands there. Only one who is picked from the list greets the player.
+    for (const HunterKind& kind : kinds) all = check.look(kind.id, "hunters", [&](Interface& ui) { ui.profile.hunter = kind.id; }, 4, 40) && all;
+    return all ? 0 : 1;
+}
+
+int check_skins(const std::vector<std::string>& args) {
+    LiveCheck check;
+    int code = 0;
+    if (!check.start(args, code)) return code;
+    const auto weapons = weapon_table();
+    const auto finishes = finish_table();
+    bool all = true;
+    for (int w = 0; w < int(weapons.size()); ++w) {
+        // Three that were not made for this weapon, so there is no still picture of it like that.
+        for (int i = 0, f = w; i < 3; f = (f + 1) % int(finishes.size())) {
+            if (find_weapon(finishes[size_t(f)].weapon) == w) continue;
+            const std::string name = std::string(weapons[size_t(w)].id) + "-" + finishes[size_t(f)].id;
+            all = check.look(name, "skins", [&](Interface& ui) { ui.profile.finish[w] = f, ui.profile.wear[w] = i == 2 ? 1.f : 0.f, ui.show_skins(w); }, 1, 40) && all;
+            f += 6, ++i;
+        }
+        using What = InputEvent::What;
+        const float2 from{500, 300};
+        all = check.look_again(std::string(weapons[size_t(w)].id) + "-turned", {{.what = What::kPointer, .at = from}, {.what = What::kPress, .key = Key::kMouseLeft}, {.what = What::kPointer, .at = from + float2(-90, 50)},
+                                                                        {.what = What::kRelease, .key = Key::kMouseLeft}, {.what = What::kPress, .key = Key::kL}}, 40) && all;
+        check.look_again(std::string(weapons[size_t(w)].id) + "-lit", {{.what = What::kRelease, .key = Key::kL}}, 60);
     }
     return all ? 0 : 1;
 }

@@ -109,9 +109,11 @@ void Interface::graphics_page() {
     s.quality = choice_row(326, 142, 600, "Quality", note, {"Automatic", "Balanced", "High", "Ultra"}, s.quality);
     row(326, 220, 600, "Frame rate", {});
     list_button(Ui::id("frame-rate"), {706, 234, 220, 48}, "Frame rate", {"Match display, " + std::to_string(menu_.displays_hz), "60", "90", "120"}, s.frame_rate);
-    s.upscaling = choice_row(326, 298, 600, "Upscaling", "Draws fewer pixels and sharpens them", {"Off", "Quality", "Speed"}, s.upscaling);
-    toggle_row(326, 376, 600, "In-between frames", "Smoother motion, slightly slower aim", s.frames_between);
-    toggle_row(326, 454, 600, "HDR", "Brighter sun and glints on displays that support it", s.hdr);
+    static constexpr const char* kUpscaling[] = {"Always draws every pixel", "Fewer pixels, only when it gets busy", "Always fewer pixels, then sharpened"};
+    s.upscaling = choice_row(326, 298, 600, "Upscaling", kUpscaling[s.upscaling], {"Off", "Quality", "Speed"}, s.upscaling);
+    const std::string cannot = "Your " + menu_.computer + " cannot make them";
+    toggle_row(326, 376, 600, "In-between frames", menu_.can_make_frames ? "Smoother motion, slightly slower aim" : cannot, s.frames_between);
+    toggle_row(326, 454, 600, "HDR", menu_.display_is_bright ? "Brighter sun and glints on displays that support it" : "This display cannot go brighter than white", s.hdr);
     slider_row(326, 532, 600, "Field of view", {}, s.field_of_view, 80, 110, 1, 230, "%.0f°");
     toggle_row(326, 610, 600, "Motion blur", {}, s.motion_blur);
     slider_row(326, 688, 600, "Camera shake", {}, s.camera_shake, 0, 1, 0.05f, 230, "%.0f%%", 100, false);
@@ -127,7 +129,7 @@ void Interface::graphics_page() {
     }
     ui_.paper({980, 568, 420, 142});
     p.text("Tuned for your " + menu_.computer, 1006, 589, display(24));
-    p.paragraph("Automatic holds a steady frame rate first, then adds shadow, reflection and texture detail with whatever power is left.", 1006, 622.2f, 368, 21.6f, body(16, kInk, Font::kBody));
+    p.paragraph("Automatic holds a steady frame rate first, then adds shadow, shape and texture detail with whatever power is left.", 1006, 622.2f, 368, 21.6f, body(16, kInk, Font::kBody));
 }
 
 void Interface::controls_page() {
