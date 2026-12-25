@@ -386,9 +386,13 @@ void Interface::loadout() {
         const float y = r.y + press.raise * (on ? 1.f : 0.6f);
         const int w = s == kGloveSlot ? 0 : profile.loadout.weapon[s];
         const bool own_gloves = s == kGloveSlot && profile.gloves < 0;
-        ui_.text_within(own_gloves ? "Gloves, your Hunter’s own" : names[s], r.x + 21, y + 17, 258, body(14, on ? kInk : kMute));
+        // Its finish is named where the picture cannot show it.
+        const int finish = s == kGloveSlot ? -1 : profile.finish[w];
+        const bool unseen = finish >= 0 && find_weapon(finish_table()[size_t(finish)].weapon) != w;
+        const std::string what = own_gloves ? "Gloves, your Hunter’s own" : unseen ? std::string(names[s]) + ", " + finish_table()[size_t(finish)].name : names[s];
+        ui_.text_within(what, r.x + 21, y + 17, 258, body(14, on ? kInk : kMute));
         ui_.text_within(s == kGloveSlot ? worn.name : weapons[size_t(w)].name, r.x + 21, y + 38, 258, display(24));
-        const Look look = s == kGloveSlot ? worn.look : profile.finish[w] >= 0 ? finish_picture(profile.finish[w]) : weapon_picture(w);
+        const Look look = s == kGloveSlot ? worn.look : weapon_picture(w, profile.finish[w]);
         const Rect fitted = fit(look.picture, {0, 0, 220, 70});
         p.picture(look.picture, {r.right() - 14 - fitted.w, y + 150 - fitted.h, fitted.w, fitted.h}, 1, 0, look.part);
         if (press.clicked) slot = s;
@@ -408,7 +412,7 @@ void Interface::loadout() {
 
     const int held = profile.loadout.weapon[slot_];
     const Weapon& w = weapons[size_t(held)];
-    showcase(profile.finish[held] >= 0 ? finish_picture(profile.finish[held]) : weapon_picture(held), around({692, 355}, 620, 384), 468, 560);
+    showcase(weapon_picture(held, profile.finish[held]), around({692, 355}, 620, 384), 468, 560);
 
     // What it is like to use.
     const WeaponCard& card = weapon_card(held);
@@ -464,7 +468,7 @@ void Interface::loadout() {
         } else {
             p.text(weapon_card(o).sort, r.right() - 19, top + 16.5f, body(14, kMute).at(Align::kRight));
         }
-        const PictureId picture = profile.finish[o] >= 0 ? finish_picture(profile.finish[o]) : weapon_picture(o);
+        const PictureId picture = weapon_picture(o, profile.finish[o]);
         p.picture(picture, fit(picture, {r.x + 22, top + 46, width - 44, 62}));
         // Moving onto a card with the keys picks it.
         const bool keyed = ui_.focus() == Ui::id("weapon", o) && !on && ui_.focus_moved_sideways();
@@ -552,6 +556,14 @@ void Interface::look_at_worn_gloves() {
 
 // --- Skins ---
 
+void Interface::open_skins() {
+    skin_list_ = -1;
+    if (!skin_filter_ || skin_filter_ == kGloveSkins) return;
+    const int w = skin_filter_ - 1;
+    skin_ = profile.finish[w];                    // None is the first in the row.
+    if (skin_ >= 0) condition_ = condition_of(profile.wear[w]);
+}
+
 void Interface::skins() {
     Painter& p = ui_.paint;
     const auto weapons = weapon_table();
@@ -575,34 +587,40 @@ void Interface::skins() {
     if (skin_filter_ != filter[size_t(tab)]) {
         ui_.cue(Cue::kTab);
         skin_filter_ = filter[size_t(tab)];
-        if (skin_filter_ == kGloveSkins) look_at_worn_gloves();
+        look_at_worn_gloves();
+        open_skins();
     }
-    if (skin_filter_ == kGloveSkins) return glove_skins();
+    // The next key already moves on from the chosen card, unless the player is going along the tabs.
+    const bool to_cards = skin_list_ < 0 && ui_.focus() != Ui::id("skin-filter");
+    if (skin_filter_ == kGloveSkins) {
+        if (to_cards) ui_.set_focus(Ui::id("pair", pair_ < 0 ? int(glove_table().size()) : pair_));
+        skin_list_ = 0;
+        return glove_skins();
+    }
 
+    // Any finish goes on any weapon. Those that were made with this one in mind come first.
+    const int only = skin_filter_ - 1;            // -1 shows each on its own weapon.
     std::vector<int> cards;
-    for (size_t i = 0; i < finishes.size(); ++i)
-        if (!skin_filter_ || find_weapon(finishes[i].weapon) == skin_filter_ - 1) cards.push_back(int(i));
-    if (!cards.empty() && std::find(cards.begin(), cards.end(), skin_) == cards.end()) skin_ = cards[0];
-
-    if (cards.empty()) {
-        const int w = skin_filter_ - 1;
-        showcase(weapon_picture(w), around({510, 345}, 620, 384), 478, 560);
-        const Rect r{300, 660, 420, 96};
-        ui_.smoke(r, 24, 0.6f);
-        p.text("No skins for this one yet", r.centre().x, 678, display(22, kPaper).at(Align::kCentre));
-        p.text("It looks good as it is.", r.centre().x, 710, body(16, kPaper, Font::kBody).at(Align::kCentre));
-        ui_.focus_first(Ui::id("skin-filter"));
-        ui_.hints(40, 842, {{"Esc", "pad-circle", "Back"}});
-        return;
-    }
+    for (bool own : {true, false})
+        for (size_t i = 0; i < finishes.size(); ++i)
+            if ((only < 0 || find_weapon(finishes[i].weapon) == only) == own) cards.push_back(int(i));
+    if (skin_ < 0) skin_ = cards[0];
+    if (to_cards) ui_.set_focus(Ui::id("skin", skin_));
 
     const Finish& f = finishes[size_t(skin_)];
-    const int weapon = find_weapon(f.weapon);
+    const int shown_on = find_weapon(f.weapon), weapon = only < 0 ? shown_on : only;
     showcase(finish_picture(skin_), around({510, 345}, 830, 515), 478, 720);
+    if (shown_on != weapon) {
+        const std::string where = std::string("Shown on the ") + weapons[size_t(shown_on)].name;
+        const TextStyle t = Ui::on_scene(15);
+        const float w = p.measure(where, t) + 36;
+        ui_.smoke({510 - w * 0.5f, 552, w, 40}, 14, 0.62f);
+        p.text(where, 510, 562, Ui::on_scene(15).at(Align::kCentre));
+    }
 
     ui_.paper({1028, 128, 372, 505.4f});
     p.text(f.name, 1054, 152, display(34));
-    p.text(std::string(weapons[size_t(weapon)].name) + ", " + f.sort, 1054, 192.7f, body(16, kMute));
+    ui_.text_within(std::string(weapons[size_t(weapon)].name) + ", " + f.sort, 1054, 192.7f, 320, body(16, kMute));
     ui_.two_lines(f.about, 1054, 230.3f, 320, 22.94f, body(17, kInk, Font::kBody));
     condition_list(293.2f, false);
     const bool equipped = profile.finish[weapon] == skin_ && std::fabs(profile.wear[weapon] - kConditions[condition_].wear) < 1e-3f;
@@ -613,14 +631,24 @@ void Interface::skins() {
         ask(Request::What::kLoadoutChanged, equipped ? 0 : 2);
     }
 
-    const float pitch = 229.33f;
-    for (size_t i = 0; i < cards.size() && i < 6; ++i) {
-        const int c = cards[i];
+    // The row runs off the screen and scrolls. A piece of the next card shows that there is more.
+    constexpr float kCard = 213.33f, kStep = kCard + 16, kRoom = 1360, kPeek = 56;
+    const float most = max(kStep * float(cards.size()) - 16 - kRoom, 0.f);
+    const auto showing = [&](float from) {        // As little scrolling as shows the chosen card whole.
+        const float left = kStep * float(std::find(cards.begin(), cards.end(), skin_) - cards.begin());
+        return clamp(clamp(from, left + kCard + kPeek - kRoom, left - kPeek), 0, most);
+    };
+    if (skin_list_ < 0) skin_list_ = skin_list_to_ = showing(0);
+    if (const float wheel = ui_.wheel({whole().x, 636, whole().w, 196}, true); wheel != 0) skin_list_ = skin_list_to_ = clamp(skin_list_ - wheel, 0, most);
+    int look = skin_;
+    for (size_t i = 0; i < cards.size(); ++i) {
+        const int c = cards[i], w = only < 0 ? find_weapon(finishes[size_t(c)].weapon) : only;
         const Finish& skin = finishes[size_t(c)];
-        const int w = find_weapon(skin.weapon);
-        const Rect r{40 + pitch * float(i), 648, 213.33f, 168};
-        if (skin_card(Ui::id("skin", c), r, c == skin_, profile.finish[w] == c, skin.tray, finish_picture(c), skin.name, weapons[size_t(w)].name)) skin_ = c;
+        const Rect r{40 + kStep * float(i) - skin_list_, 648, kCard, 168};
+        if (skin_card(Ui::id("skin", c), r, c == skin_, profile.finish[w] == c, skin.tray, finish_picture(c), skin.name, only < 0 ? weapons[size_t(w)].name : skin.sort)) look = c;
     }
+    if (look != skin_) skin_ = look, skin_list_to_ = showing(skin_list_to_);
+    skin_list_ = ui_.calm ? skin_list_to_ : skin_list_ + (skin_list_to_ - skin_list_) * (1 - exp(-14 * ui_.seconds()));
     ui_.hints(40, 842, {{"← →", "← →", "Choose"}, {"Return", "pad-triangle", equipped ? "Take off" : "Equip"}, {"Esc", "pad-circle", "Back"}});
 }
 

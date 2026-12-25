@@ -118,6 +118,7 @@ private:
     void pause();
     void loadout();
     void skins();
+    void open_skins();                            // At what the player has on.
     void gloves_to_carry();                       // What Loadout shows for them.
     void glove_skins();                           // And Skins.
     void wear_gloves(int pair, float wear);
@@ -225,6 +226,7 @@ private:
     bool friends_only_ = false;
     int slot_ = 0;
     int skin_filter_ = 0, skin_ = 0, condition_ = 0;  // The filter is 0 for all, or 1 more than a weapon. Or kGloveSkins.
+    float skin_list_ = -1, skin_list_to_ = 0;     // How far their row is scrolled, in points, and will be. Negative before the first frame.
     int pair_ = 0;                                // The gloves on show there. -1 is the Hunter's own.
     bool in_hands_ = false;                       // Shown around a weapon.
     float2 turned_;                               // How far the weapon in Skins was dragged round, in degrees.

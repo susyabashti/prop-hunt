@@ -26,6 +26,7 @@ void Interface::show(Screen screen) {
     waiting_ = Action::kCount;
     ui_.forget_focus();
     if (screen == Screen::kHunters) open_picker();
+    if (screen == Screen::kSkins) open_skins();
 }
 
 void Interface::show_settings(SettingsPage page) {

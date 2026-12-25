@@ -105,7 +105,7 @@ void Ui::handle(const InputEvent& e) {
             device_ = Device::kKeyboard;
             if (!pointer_down_) show_focus_ = false;
             break;
-        case InputEvent::What::kScroll: wheel_ += e.by.y; break;
+        case InputEvent::What::kScroll: wheel_ = wheel_ + e.by; break;
         case InputEvent::What::kSticks:
             stick_ = e.at;
             right_stick_ = length(e.by) > 0.12f ? e.by : float2();
@@ -191,11 +191,10 @@ float2 Ui::drag(WidgetId w, Rect r) {
     return d;
 }
 
-float Ui::wheel(Rect r) {
+float Ui::wheel(Rect r, bool sideways) {
     if (!pointer_in(r)) return 0;
-    const float w = wheel_;
-    wheel_ = 0;
-    return w;
+    const float2 w = std::exchange(wheel_, {});
+    return sideways && std::fabs(w.x) > std::fabs(w.y) ? w.x : w.y;
 }
 
 void Ui::begin(float seconds, float2 pixels) {
@@ -228,7 +227,7 @@ void Ui::end() {
     clicked_.clear();
     stepped_.clear();
     keys_.clear();
-    wheel_ = 0;
+    wheel_ = {};
     dragged_ = {};
     sideways_ = false;
     if (motion_.size() > 512) std::erase_if(motion_, [&](const auto& m) { return now_ - m.second.seen > 5; });

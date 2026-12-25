@@ -79,7 +79,7 @@ public:
     bool pointer_in(Rect r) const;                    // Of the current points.
     float2 drag(WidgetId w, Rect r);                  // Movement while a drag that began in `r` lasts, plus the right stick.
     bool dragging(WidgetId w) const { return dragging_ == w; }
-    float wheel(Rect r);                              // Scrolling while the pointer is in `r`, in points.
+    float wheel(Rect r, bool sideways = false);       // Scrolling while the pointer is in `r`, in points. A list that runs sideways takes both directions.
     std::vector<Key> take_presses();                  // Every key pressed since the last frame, for choosing a new key.
 
     // --- Focus ---
@@ -163,7 +163,8 @@ private:
     WidgetId over_ = 0, was_over_ = 0;             // Below the pointer in this frame and the last.
     Cue cue_ = Cue::kNone;
     float2 pointer_ = {-1, -1}, drag_from_, dragged_, stick_, right_stick_;
-    float wheel_ = 0, stick_wait_ = 0;
+    float2 wheel_;
+    float stick_wait_ = 0;
     bool pointer_moved_ = false;
     bool pointer_down_ = false, show_focus_ = false, shift_ = false, sideways_ = false;
     Device device_ = Device::kKeyboard;

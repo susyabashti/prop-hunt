@@ -245,7 +245,7 @@ void Interface::hunter_details(const HunterKind& h) {
         if (hunter_pictures > 0) p.picture(kHunterGloves, shown, 1, 0, hunter_piece(picker_.hunter, hunter_pictures, kHunterGloveSize, {shown.w, shown.h}));
     }
     const int held = profile.loadout.weapon[0];
-    const PictureId picture = profile.finish[held] >= 0 ? finish_picture(profile.finish[held]) : weapon_picture(held);
+    const PictureId picture = weapon_picture(held, profile.finish[held]);
     thing("In hand", weapon_table()[size_t(held)].name, "Your primary, from Loadout");
     p.picture(picture, fit(picture, {shown.x, y - 88, shown.w, shown.h}));
     ui_.rule(x, y, w), y += 18;
