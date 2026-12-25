@@ -309,6 +309,7 @@ void Effects::fire(int who, float3 at, float3 along, int weapon) {
     Barrel& b = barrel(who);
     b.heat = min(b.heat + 0.16f * gun->smoke, 1.f);
     b.since = 0;
+    b.at = at;
 }
 
 void Effects::hold(int who, float3 at, float3 along, float seconds) {
