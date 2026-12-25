@@ -18,13 +18,14 @@ STRIDE, DOWN, LANDS, UP = .61, .52, .30, .25
 AXES = ("x", "y", "z", "yaw", "pitch", "roll")
 
 # Where a weapon is carried on the run, as shifts and turns from the resting pose, and how much of the swing it takes.
-# With `pump` the arms swing, because one hand is enough to carry it.
+# With `pump` the arms swing, because one hand is enough to carry it. Players shoot from the hip in a slide, so there the
+# muzzle stays about where it is at rest, right of the middle.
 PLACES = {
-    "ak-47": dict(run=dict(x=-14, y=42, z=-160, yaw=47, pitch=-24, roll=14), slide=dict(x=-26, y=36, z=-60, yaw=7, pitch=7, roll=17)),
-    "m4a1-s": dict(run=dict(x=-14, y=36, z=-175, yaw=47, pitch=-24, roll=14), slide=dict(x=-26, y=20, z=-70, yaw=7, pitch=7, roll=17)),
-    "mp5": dict(run=dict(x=-14, y=30, z=-60, yaw=47, pitch=-24, roll=14), slide=dict(x=-26, y=34, z=-10, yaw=7, pitch=7, roll=17)),
-    "remington-870": dict(run=dict(x=-14, y=26, z=-70, yaw=47, pitch=-20, roll=14), slide=dict(x=-26, y=30, z=-20, yaw=7, pitch=7, roll=17)),
-    "desert-eagle": dict(pump=True, run=dict(x=-10, y=-44, z=10, yaw=16, pitch=4, roll=16), slide=dict(x=-26, y=22, z=0, yaw=6, pitch=7, roll=17)),
+    "ak-47": dict(run=dict(x=-14, y=42, z=-160, yaw=47, pitch=-24, roll=14), slide=dict(x=-12, y=22, z=-60, yaw=-4.5, pitch=-1, roll=17)),
+    "m4a1-s": dict(run=dict(x=-14, y=36, z=-175, yaw=47, pitch=-24, roll=14), slide=dict(x=-12, y=12, z=-70, yaw=-6, pitch=1.5, roll=17)),
+    "mp5": dict(run=dict(x=-14, y=30, z=-60, yaw=47, pitch=-24, roll=14), slide=dict(x=-12, y=20, z=-10, yaw=-3.5, pitch=1.5, roll=17)),
+    "remington-870": dict(run=dict(x=-14, y=26, z=-70, yaw=47, pitch=-20, roll=14), slide=dict(x=-12, y=18, z=-20, yaw=-3, pitch=0, roll=17)),
+    "desert-eagle": dict(pump=True, run=dict(x=-10, y=-44, z=10, yaw=16, pitch=4, roll=16), slide=dict(x=-12, y=13, z=0, yaw=-2, pitch=2, roll=17)),
     "karambit": dict(pump=True, run=dict(x=-10, y=-40, z=10, yaw=10, pitch=0, roll=0), slide=dict(x=-10, y=6, z=0, yaw=4, pitch=0, roll=14)),
     "mallet": dict(pump=True, run=dict(x=-10, y=-50, z=10, yaw=10, pitch=0, roll=0), slide=dict(x=-10, y=0, z=0, yaw=4, pitch=0, roll=14)),
 }
@@ -60,8 +61,10 @@ def running(name, held):
     run, slide, one = how["run"], how["slide"], how.get("pump")
     carry = pumped if one else carried
     right = "safe" if name not in ("karambit", "mallet") else "grip"
-    ground = dict(at=(-330, -420, -120), palm=(.1, -.95, .2), fingers=(-.5, -.5, -.7), angles=FREE["open"])
-    away = dict(at=(-230, -250, -260), palm=(.2, -.9, -.2), fingers=(-.45, -.35, -.8), angles=FREE["open"])
+    # Out of the picture the palm stays turned in a little: never more than 150 degrees from the hold, or the game, which
+    # brings the hand back from anywhere, would not know which way round is shorter.
+    ground = dict(at=(-330, -420, -120), palm=(.8, -.6, 0), fingers=(-.3, -.45, -.85), angles=FREE["open"])
+    away = dict(at=(-230, -250, -260), palm=(.95, -.3, -.1), fingers=(-.25, -.4, -.88), angles=FREE["open"])  # Half way round, thumb up.
     back, ahead = dict(at=(-260, -430, -60), palm=(1, 0, 0), fingers=(0, -.5, -.85), angles=FREE["fist"]), dict(at=(-150, -170, -330), palm=(.93, -.1, .3), fingers=(.35, .45, -.82), angles=FREE["fist"])
     left = held or ground
     if one:  # It swings with the right leg.

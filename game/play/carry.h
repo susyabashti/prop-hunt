@@ -2,7 +2,6 @@
 // with the weapon: a shot, a reload or a look down the sights starts from where the weapon is carried, and brings back
 // the hand that had left it.
 #pragma once
-#include <array>
 #include <vector>
 
 #include "anim/clip.h"
@@ -36,8 +35,9 @@ private:
     const Model* model_;
     const Clip *sprint_, *down_, *slide_, *up_;
     int weapon_;
-    std::vector<int> hands_;  // Both, with every finger and the arms.
-    Stance rest_, carried_;
+    std::vector<int> left_, right_;  // Every bone of each hand.
+    bool holds_ = false;             // The left hand is on the weapon at rest and on the run.
+    Stance rest_, carried_, shown_;
     float running_ = 0, aim_ = 0;
     float free_ = 1;       // How far the hands go along. At 0 both do what the other clip says.
     float since_up_ = 10;  // Seconds since the last slide ended.

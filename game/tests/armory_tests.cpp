@@ -202,8 +202,19 @@ void weapons_are_carried_on_the_run() {
         for (const auto& j : joints)
             for (int node : {weapon, right}) CHECK(apart(*m, j.before, j.after, node) < 0.002f, "%s jumps by %.1f mm between %s", id, double(apart(*m, j.before, j.after, node) * 1000), j.what);
 
-        // Into a run and a slide, in steps far shorter than a frame: nothing may leap. The hand that catches the fall
-        // is as fast as a punch.
+        // Players shoot from the hip in a slide, so nothing may stand before what they aim at. 1 is the edge at the top.
+        if (const int muzzle = m->find_node("socket-muzzle"); muzzle >= 0) {
+            const auto stands = [&](const Stance& pose) {
+                std::vector<float4x4> places;
+                pose.place(m->nodes, places);
+                const float4 p = places[size_t(muzzle)].c[3];
+                return p.x / -p.z / std::tan(m->held_view * kPi / 360);
+            };
+            for (float t = 0; t <= slide->length; t += 0.1f) CHECK(stands(at(*slide, t)) > 0.09f, "%s: the muzzle stands at %.2f in a slide, too near the middle", id, double(stands(at(*slide, t))));
+        }
+
+        // Into a run and a slide, in steps far shorter than a frame: nothing may leap. The hand that lets go
+        // of the weapon to catch the fall is the fastest.
         Carry carry(*m, rest);
         CHECK(carry.any(), "%s does not use its clips", id);
         Going now;
@@ -237,6 +248,17 @@ void weapons_are_carried_on_the_run() {
         now.runs = false;
         for (int i = 0; i < 4 * kTenth; ++i) step(false);
         for (int node : {weapon, left, right}) CHECK(apart(*m, last, rest, node) < 0.001f, "%s: %s does not come back to rest", id, m->nodes[size_t(node)].name.c_str());
+
+        // A shot at any moment of a slide, or right after it. The hand may have to turn round half way.
+        for (float shot = 0; shot < 1.2f; shot += 0.09f) {
+            carry = Carry(*m, rest), last = rest;
+            now = {.runs = true, .stride = shot};
+            run(0.3f);
+            for (float t = 0; t < 1.2f; t += kStep) {
+                now.slide_for = t < 0.87f ? t + kStep : 0, now.runs = t >= 0.87f;
+                step(t >= shot && t < shot + 0.05f);
+            }
+        }
     }
 }
 
