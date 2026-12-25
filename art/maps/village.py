@@ -510,7 +510,7 @@ def starts(m):
     m.hunters = [dict(at=[x, 0.0, z], yaw=20) for z in (-13.2, -11.6) for x in (15.6, 17.2, 18.8)]
     # Spread over all three storeys, so that the first Props found are not all standing round the fountain.
     m.props = [dict(at=[x, y, z], yaw=a) for x, y, z, a in ((-1.6, 0.0, -4.0, 0), (-9.0, LOW, 14.6, 90), (-14.6, 0.0, -10.0, 180), (14.6, 0.0, 4.4, 300),
-                                                            (-13.6, 0.0, -0.1, 0), (9.0, LOW, 14.6, 270), (3.6, 0.0, 4.6, 200), (-12.0, 0.0, 7.4, 90))]
+                                                            (-13.6, 0.0, 0.1, 180), (9.0, LOW, 14.6, 270), (3.6, 0.0, 4.6, 200), (-12.0, 0.0, 7.4, 90))]
     m.zone("Tavern", "interior", (-21, 0, -7.5), (-9.5, UP - .2, 6))
     m.zone("Tavern loft", "interior", (-21, UP - .2, -2.6), (-9.5, 6.4, 6))
     m.zone("Cellar and tunnel", "stone", (-21, LOW, -2), (3.5, -.2, 11))

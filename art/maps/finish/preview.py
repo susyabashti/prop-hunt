@@ -73,7 +73,7 @@ def main(name, model, out, wanted):
     os.makedirs(out, exist_ok=True)
     for view in wanted or VIEWS[name]:
         eye, at, lens = VIEWS[name][view]
-        dim = {"taproom": 2.3, "cellar": 2.4, "loft": 1.4, "wash": 1.8, "bakehouse": 1.4}.get(view, 0)
+        dim = {"taproom": 2.3, "cellar": 2.4, "loft": 1.4, "wash": 1.8, "bakehouse": 2.6, "potter": .5}.get(view, 0)
         setting.picture(s, "/tmp/preview.png" if not os.environ.get("TAG") else f"/tmp/preview{os.environ['TAG']}.png", turned(eye), turned(at), lens, (int(1600 * scale), int(900 * scale)), spp, .75 + dim)
         finish(s.render.filepath, os.path.join(out, view + ".webp"))
         print("view", view, flush=True)
