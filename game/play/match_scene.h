@@ -45,6 +45,7 @@ public:
     const Clutter& clutter() const { return *clutter_; }
 
     float field_of_view = 80;  // From the settings, in degrees from left to right.
+    bool reduce_motion = false;  // Also from the settings. The view does not tip over in a slide.
 
 private:
     // How something meets the ground, judged only from where it is on screen.
@@ -70,7 +71,7 @@ private:
     void show_objects(Scene& scene, const Session& session, float seconds);
     void show(Scene& scene, const Session& session, uint16_t id, int form, const Pose& pose, float seconds);
     void show_barrels(const Session& session, float seconds);
-    void touch_ground(const Session& session, Footing& f, float3 foot, float radius, float weight, float seconds);
+    void touch_ground(const Session& session, Footing& f, float3 foot, float radius, float weight, float seconds, bool slides = false);
     void act_out(const Session& session);
     void shot(const Session& session, const Event& e);
     void dress(Scene& scene, const Session& session);

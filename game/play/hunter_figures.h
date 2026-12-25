@@ -48,7 +48,7 @@ private:
         size_t look = 0;
         float stride = 0;       // Where in the step they are, in radians.
         float moving = 0;       // 0 standing to 1 running.
-        float air = 0, aim = 0, reload = 0, dazzled = 0;
+        float air = 0, aim = 0, reload = 0, dazzled = 0, slide = 0;
         float reloading_for = 0;
         float since_shot = 10, since_swing = 10;
         float4x4 gun;           // The weapon, from where it is held.

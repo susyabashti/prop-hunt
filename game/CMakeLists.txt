@@ -67,6 +67,7 @@ add_library(game STATIC
   sim/player.cpp
   sim/solids.cpp
   sim/walker.cpp
+  sim/slide.cpp
   sim/weapons.cpp
   ui/atlas.cpp
   ui/catalogue.cpp
@@ -96,6 +97,9 @@ add_test(NAME game COMMAND game_tests)
 add_executable(movement_tests tests/movement_tests.cpp)
 target_link_libraries(movement_tests PRIVATE game)
 add_test(NAME movement COMMAND movement_tests)
+add_executable(slide_tests tests/slide_tests.cpp)
+target_link_libraries(slide_tests PRIVATE game)
+add_test(NAME slide COMMAND slide_tests)
 
 add_executable(rules_tests tests/rules_tests.cpp)
 target_link_libraries(rules_tests PRIVATE game)

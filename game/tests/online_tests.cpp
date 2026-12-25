@@ -233,7 +233,7 @@ void secrets() {
                         if (o.kind == Object::Kind::kProp) exact += length(float2(o.pose.position.x - e.at.x, o.pose.position.z - e.at.z)) < 0.02f;
                 }
             }
-            const float3 eye = me.motion.position + float3(0, kHunterEye, 0);
+            const float3 eye = hunter_eye(me).at;
             for (const SeenObject& o : view.objects) {
                 const SeenObject* was = before[size_t(i)].object(o.id);
                 if (was && !(was->pose == o.pose)) {

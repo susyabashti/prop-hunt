@@ -56,6 +56,7 @@ private:
     float last_yaw_ = 0, last_pitch_ = 0, last_fall_ = 0;
     float2 sway_;                      // Lags behind the view.
     float stride_ = 0, moving_ = 0, running_ = 0, inspect_ = 0, reload_ = 0;
+    float sliding_ = 0, scraped_ = 0;  // Metres of a slide so far.
     float back_ = 0, back_speed_ = 0;  // The kick, as a spring.
     float dip_ = 0, dip_speed_ = 0;    // Landing.
     float since_shot_ = 10, since_swing_ = 10;

@@ -6,6 +6,7 @@
 #include "sim/forms.h"
 #include "sim/match_words.h"
 #include "sim/rules.h"
+#include "sim/slide.h"
 #include "sim/weapons.h"
 
 namespace ph {
@@ -26,6 +27,7 @@ enum Button : uint16_t {
     kFlash = 1 << 10,
     kTurnLeft = 1 << 11,
     kTurnRight = 1 << 12,
+    kSlide = 1 << 13,
 };
 
 // What a player asked for during one step. Stored exactly as it is sent, so both ends agree.
@@ -69,6 +71,10 @@ struct Actor {
     uint16_t shots = 0;              // This life. Seeds the scatter.
     float blind = 0, slowed = 0;     // Seconds left.
     float blind_from = 1;            // What blind started at, to fade it.
+    float slide_for = 0;             // Seconds since the slide began. 0 when not sliding.
+    float low = 0;                   // The eye: 0 standing to 1 down in a slide.
+    float slide_asked = 0;           // Seconds left for a slide that was asked for to begin.
+    float slide_wait = 0;            // Seconds on the ground until the next one.
 
     // Props.
     int16_t form = -1;
@@ -105,6 +111,7 @@ enum class What : uint8_t {
     kJump,
     kLand,          // amount: speed in cm/s.
     kFootstep,      // detail: size tier, or 0 for a Hunter.
+    kSlide,         // A Hunter goes down. amount: speed in cm/s.
     // Props.
     kLocked,
     kUnlocked,
@@ -141,7 +148,7 @@ struct Event {
 std::vector<SolidShape> match_shapes();
 ShapeId hunter_shape();
 ShapeId probe_shape();          // A small ball that keeps cameras out of walls.
-constexpr float kHunterEye = 1.62f;
+constexpr float kHunterEye = 1.62f;  // Standing. hunter_eye() knows about slides.
 
 struct StepAround {
     const Solids& solids;

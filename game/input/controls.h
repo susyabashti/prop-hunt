@@ -57,6 +57,8 @@ enum class Action : uint8_t {
     // As a Prop.
     kLock, kCopy, kChangeForm, kDecoy, kFlash, kTurnLeft, kTurnRight,
     kChoose1, kChoose2, kChoose3, kChoose4,
+    // Settings files number these, so whatever is new goes last.
+    kSlide,
     kCount
 };
 constexpr size_t kActionCount = size_t(Action::kCount);

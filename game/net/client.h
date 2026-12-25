@@ -64,7 +64,7 @@ public:
         float3 position, velocity;
         float yaw = 0, pitch = 0;
         uint8_t weapon = 0;
-        bool aiming = false, grounded = true, reloading = false, dazzled = false;
+        bool aiming = false, grounded = true, reloading = false, dazzled = false, sliding = false;
     };
     const std::vector<Thing>& things() const { return things_; }
     const std::vector<Figure>& hunters() const { return figures_; }

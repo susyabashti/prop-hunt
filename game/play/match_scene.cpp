@@ -171,6 +171,10 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds, con
     camera_.yaw = view.yaw;
     camera_.pitch = view.pitch;
     camera_.field_of_view = field_of_view * view.zoom;
+    // Down in a slide the head tips over a little, and the view opens up with the speed.
+    const float low = view.first_person && !reduce_motion ? smoothstep(0, 1, me.low) * (1 - 0.7f * me.aim) : 0;
+    camera_.roll = radians(2.6f) * low;
+    camera_.field_of_view *= 1 + 0.05f * low * saturate(length(float2(me.motion.velocity.x, me.motion.velocity.z)) / 7);
 
     show_objects(scene, session, seconds);
     for (const Event& e : session.events()) {
@@ -250,7 +254,7 @@ float floor_below(const Session& session, float3 at) {
 
 // Dust or a splash where something comes down, and rings behind whatever moves through water. A Hunter must
 // not learn anything here that their eyes don't show them, so only what is on screen counts.
-void MatchScene::touch_ground(const Session& session, Footing& f, float3 foot, float radius, float weight, float seconds) {
+void MatchScene::touch_ground(const Session& session, Footing& f, float3 foot, float radius, float weight, float seconds, bool slides) {
     const float3 moved = foot - f.last;
     f.last = foot;
     if (!f.known || seconds <= 0 || length(moved) > 30 * seconds + 0.5f) {
@@ -269,8 +273,11 @@ void MatchScene::touch_ground(const Session& session, Footing& f, float3 foot, f
     if (lands) {
         effects_->land(ground.point, radius, saturate((speed - 1) / 7) * weight, ground.material, ground.material == Material::kWater ? water_around(session, ground.point) : 0);
         f.next_ring = 0.2f;
+    } else if (slides && ground.material != Material::kWater) {
+        f.next_ring = 0.03f;
+        effects_->scrape(ground.point, moved / seconds, ground.material);
     } else {
-        f.next_ring = 0.19f;
+        f.next_ring = slides ? 0.06f : 0.19f;
         if (ground.material == Material::kWater) effects_->splash(ground.point, radius * 0.6f, 0.10f + 0.35f * saturate(along / 7) * weight, water_around(session, ground.point));
     }
 }
@@ -307,15 +314,15 @@ void MatchScene::show_objects(Scene& scene, const Session& session, float second
         b = bodies_.erase(b);
     }
     std::array<bool, kMaxPlayers> here = {};
-    const auto walks = [&](int player, float3 foot) {
+    const auto walks = [&](int player, float3 foot, bool slides) {
         here[size_t(player)] = true;
         scene.pushes.push_back(float4(foot, 0.30f));
-        touch_ground(session, feet_[size_t(player)], foot, 0.26f, 0.8f, seconds);
+        touch_ground(session, feet_[size_t(player)], foot, 0.26f, 0.8f, seconds, slides);
         movers_.push_back({kFirstHunter + uint32_t(player), kHunterFeet, {foot, {}}, true});
     };
     for (const Client::Figure& f : session.hunters())
-        if (f.player < kMaxPlayers) walks(f.player, f.position);
-    if (me.alive && me.team == Team::kHunters) walks(session.my_number(), me.motion.position);
+        if (f.player < kMaxPlayers) walks(f.player, f.position, f.sliding);
+    if (me.alive && me.team == Team::kHunters) walks(session.my_number(), me.motion.position, me.slide_for > 0);
     for (size_t i = 0; i < here.size(); ++i)
         if (!here[i]) feet_[i] = {};
 }
