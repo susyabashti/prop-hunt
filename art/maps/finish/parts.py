@@ -134,11 +134,12 @@ def voussoirs(k, w, spring, rise, depth, z, mat="trim", n=None, broad=.24, proud
     return R, cy, a
 
 
-def arch(k, w, h, thick, wall, rise=None, stones=True, front=(0, 0), back=(0, 0)):
+def arch(k, w, h, thick, wall, rise=None, stones=True, front=(0, 0), back=(0, 0), inner=None):
     """Rounds the top of an opening in a wall: fills its corners, and frames it in stone on both sides.
 
     The origin is the middle of the opening's foot on the outer face. The wall runs back to -thick. `front` and
-    `back` say where the wall's picture is at the origin, so that it runs on over the filled corners.
+    `back` say where the wall's picture is at the origin, so that it runs on over the filled corners. `inner` is what
+    the back of the wall is made of, if that differs.
     """
     rise = rise or min(w / 2, .45)
     spring = h - rise
@@ -148,10 +149,10 @@ def arch(k, w, h, thick, wall, rise=None, stones=True, front=(0, 0), back=(0, 0)
     x = np.linspace(-half, half, 17)
     y = cy + np.sqrt(np.maximum(R * R - x * x, 0))
     size = metres(wall)
-    for z, s, (u0, v0) in ((0, 1, front), (-thick, -1, back)):
+    for z, s, (u0, v0), mat in ((0, 1, front, wall), (-thick, -1, back, inner or wall)):
         P = np.stack([np.stack([x, y, np.full_like(x, z)], 1), np.stack([x, np.full_like(x, h), np.full_like(x, z)], 1)])
         uv = np.stack([P[..., 0] * s / size + u0, v0 - P[..., 1] / size], -1)
-        k.mesh.put(wall, P, np.tile((0, 0, s), (34, 1)), uv, _strip(17, s < 0))
+        k.mesh.put(mat, P, np.tile((0, 0, s), (34, 1)), uv, _strip(17, s < 0))
     P = np.stack([np.stack([x, y, np.full_like(x, 0)], 1), np.stack([x, y, np.full_like(x, -thick)], 1)])
     n = np.stack([-x / R, -(y - cy) / R, 0 * x], 1)
     uv = np.stack([P[..., 2] / size, P[..., 0] / size], -1)
@@ -436,9 +437,18 @@ def _cloth(k, P, cloth, wide, deep, both=True):
     rows, cols = P.shape[:2]
     s, t = np.meshgrid(np.linspace(0, wide / 2, cols), np.linspace(.02, min(deep / 2, .23), rows))
     uv = np.stack([s, 1 - (row * .25 + .01 + t)], -1)
-    k.grid(P, sheet, uv)
     if both:
-        k.grid(P - (0, .006, 0), sheet, uv, flip=True)
+        two_sided(k, P, sheet, uv)
+    else:
+        k.grid(P, sheet, uv)
+
+
+def two_sided(k, P, mat, uv, thick=.006):
+    """Cloth: a sheet for each side, each in front of the other as seen from its own side."""
+    n = np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0) if len(P) > 2 else np.broadcast_to(P[-1] - P[0], P.shape))
+    n *= thick / 2 / np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-9)
+    k.grid(P + n, mat, uv)
+    k.grid(P - n, mat, uv, flip=True)
 
 
 def canopy(k, w, d, cloth, height=2.35, rise=.42):
@@ -828,8 +838,44 @@ def washing(k, a, b, drop=.18, cloths=5):
         P = base + np.array([0, -1, 0]) * (v * h)[..., None] + out * (.05 * np.sin(u * 9 + i) * v + .04 * v)[..., None]
         if i % 3 == 1:
             f = k._on_strip("linen", w, h)
-            uv = f(u + .5, v)
-            k.grid(P, "linen", uv)
-            k.grid(P - out * .004, "linen", uv, flip=True)
+            two_sided(k, P, "linen", f(u + .5, v))
         else:
             _cloth(k, P, ("blue", "red", "yellow", "green")[i % 4], w, h)
+
+
+# ---------------------------------------------------------------- far away
+
+
+def _ridges(x, y, seed=11):
+    """Worn mountain ridges between 0 and 1: smooth noise folded over, at four sizes."""
+    table = np.random.default_rng(seed).random((64, 64))
+    total, high, size = 0, .5, 1.0
+    for _ in range(4):
+        i, j = np.floor(x * size).astype(int), np.floor(y * size).astype(int)
+        p, q = x * size - i, y * size - j
+        p, q = p * p * (3 - 2 * p), q * q * (3 - 2 * q)
+        n = sum(table[(i + a) % 64, (j + b) % 64] * (p if a else 1 - p) * (q if b else 1 - q) for a in (0, 1) for b in (0, 1))
+        total, high, size = total + high * (1 - np.abs(2 * n - 1)), high * .5, size * 2.1
+    return total
+
+
+def hill(k, at, wide, deep, high, mat, seed):
+    """A hill round `at`, reaching `wide` along X and `deep` along Z to both sides."""
+    u, v = np.meshgrid(np.linspace(-1, 1, 97), np.linspace(-1, 1, 41))
+    shape = np.cos(u * math.pi / 2) ** 1.1 * np.cos(v * math.pi / 2) ** 1.3
+    rough = .62 + .55 * _ridges(u * 2.4 + seed * 7.3, v * 1.8 + seed * 3.1) + .10 * np.sin(u * 4 + seed)
+    k.grid(np.stack([at[0] + u * wide, at[1] + high * shape * rough, at[2] + v * deep], -1), mat, np.stack([u, v], -1) * 6, flip=True)
+
+
+def far_house_top(k, x, y, z, w, h, d):
+    """The tiled roof, gables and windows of a small house far away, which looks north."""
+    rise = w * .24
+    for sx in (-1, 1):
+        c = [(x + sx * (w / 2 + .3), y + h - .12, z + d / 2 + .3), (x + sx * (w / 2 + .3), y + h - .12, z - d / 2 - .3), (x, y + h + rise, z - d / 2 - .3), (x, y + h + rise, z + d / 2 + .3)]
+        k.face(c if sx > 0 else c[::-1], "far:roof")
+    for sz in (-1, 1):
+        c = [(x - w / 2, y + h, z + sz * d / 2), (x + w / 2, y + h, z + sz * d / 2), (x, y + h + rise, z + sz * d / 2)]
+        k.face(c if sz > 0 else c[::-1], "plaster:cream")
+    for j in range(2):
+        wx = x + (j - .5) * w * .45
+        k.quad((wx - .3, y + h * .55, z - d / 2 - .01), (wx - .3, y + h * .55 + .8, z - d / 2 - .01), (wx + .3, y + h * .55 + .8, z - d / 2 - .01), (wx + .3, y + h * .55, z - d / 2 - .01), "pane")

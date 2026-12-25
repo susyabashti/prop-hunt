@@ -46,7 +46,8 @@ A zone in `map.json` names one of these in `sound`:
 | `attic` | Wood, a little larger | Wind at the skylight, a clock a few rooms away | Creaks, a spring toy |
 | `harbor` | Open, almost none | Water against the pier | Gulls, rigging |
 
-An unknown name sounds like `plaza`. Lamps that flicker also burn audibly from close by.
+An unknown name sounds like `plaza`. Lamps that flicker also burn audibly from close by. A map can put a
+`fountain`, `gears` or a `lantern` anywhere with its `sounds` list.
 
 ## Whistles
 
@@ -54,6 +55,21 @@ All Props whistle at the same moment. The game spreads them a third of a second 
 so the ear can tell them apart. Each is 3 to 6% higher or lower. They carry further than other sounds and
 get through walls better, so a Hunter always hears that there is one, and roughly where. Meanwhile the
 music and the sounds of the place step back by 5 dB.
+
+## Menus
+
+A widget reports what the player did with it as a `Cue`: pointed at, pressed, switched on, and so on. When
+several happen in one frame, one is heard. `menu_sounds.cpp` turns that into a sound, and adds what happens
+around the player: a match is found, a friend comes in, something went wrong. A new button needs nothing. A
+new kind of widget calls `Ui::cue()`.
+
+## Once a frame
+
+    audio.in_match(settings, session, seconds);   // Or in_menus(settings, seconds).
+    audio.interface({ui.take_cue(), requests, menu, in_match}, seconds);
+
+Call these after the session and the interface have moved on, and before the requests are answered, because an
+answer may end the match. Keep calling them while the window is covered and the match goes on.
 
 ## Music
 

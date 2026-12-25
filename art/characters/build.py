@@ -1,0 +1,164 @@
+"""Build a Hunter: python art/characters/build.py marshal [--size 2048] [--fast] [--clothes]
+
+Writes build/characters/<id>.glb and <id>.blend. The first run also cuts and drapes the clothes and keeps them;
+--clothes makes them again. --fast leaves out the occlusion bake, for a quick look."""
+import argparse
+import importlib
+import os
+import subprocess
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bpy
+import numpy as np
+from scipy.spatial import cKDTree
+
+import cloth
+import face
+import hair
+import head as game
+import pbd
+import rig
+import skel
+import where
+
+T0 = time.time()
+
+
+def say(*k):
+    print(f"{time.time() - T0:5.1f}", *k, flush=True)
+
+
+def drape(who, names):
+    """Cut these pieces and let them fall."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    mod = importlib.import_module(f"hunters.{who}.clothes")
+    H = importlib.import_module(f"hunters.{who}.body").person()
+    B = skel.relaxed(H)
+    x, F, _ = cloth.surface(H, 1)
+    tree, solid = cloth.bvh(x, F), [pbd.Body(x, cloth.normals(x, F))]
+    for k in names:
+        where.save(who, k, **getattr(mod, k)(H, B, tree, solid))
+        say(k, "ready")
+
+
+def clothes(who, again):
+    """Every piece, several at a time."""
+    env = {**os.environ, "OMP_NUM_THREADS": "1"}
+    for row in importlib.import_module(f"hunters.{who}.clothes").ORDER:
+        todo = [names for names in row if again or any(where.load(who, k) is None for k in names)]
+        jobs = [subprocess.Popen([sys.executable, os.path.abspath(__file__), who, "--drape", ",".join(names)], env=env) for names in todo]
+        if any(j.wait() for j in jobs):
+            sys.exit("a piece of clothing failed")
+    say("clothes")
+
+
+def under_hat(o, hat, row):
+    """Tuck the scalp behind the felt just inside the crown and drop what nobody can see. Returns the points kept."""
+    rim = hat["x"][hat["row"] == row]
+    x = rig.points(o)
+    near = np.linalg.norm(x[:, None, :2] - rim[None, :, :2], axis=2).argmin(1)
+    above = x[:, 2] - rim[near, 2]
+    n = cloth.normals(hat["x"], hat["F"])
+    i = cKDTree(hat["x"]).query(x)[1]
+    out = ((x - hat["x"][i]) * n[i]).sum(1)
+    push = np.where((above > -0.004) & (above < 0.05), np.maximum(out + 0.0070, 0), 0)
+    o.data.vertices.foreach_set("co", (x - n[i] * push[:, None]).astype(np.float32).ravel())
+    return rig.remove(o, np.nonzero(above > 0.020)[0].tolist())
+
+
+def build(who, size=2048, fast=False):
+    me, look, sheets_ = (importlib.import_module(m) for m in (f"hunters.{who}", f"hunters.{who}.body", f"hunters.{who}.sheets"))
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    H, B, sheets = sheets_.build(size)
+    W, names = skel.weights()
+    say("clothes painted")
+    ao = rig.skeleton(who, B, {s: H.joint(f"{s}-eye") for s in "lr"})
+    D = {k: face.moves(H, v) for k, v in face.EXPRESSIONS.items()}
+
+    wear = []
+    for k, (o, ps, m) in sheets.items():
+        o.name = o.data.name = f"{who}-{k}"
+        o.data.materials.append(rig.material(f"{who}-{k}", m["color"], m["normal"], m["rough"], m["metal"]))
+        rig.weigh(o, ao, rig.piece_weights(ps, names), names)
+        wear.append(o)
+
+    # head with bare forearms, eyes, teeth and tongue
+    o, use, m, _ = game.head(H, size, B, lash=hair.lashes(H)[0], **look.SKIN)
+    o.data.materials.append(rig.material(f"{who}-head", m["color"], m["normal"], m["rough"], skin=True))
+    hat = where.load(who, "hat")
+    if hat:
+        use = use[under_hat(o, hat, me.HAT_ROW)]
+    rig.weigh(o, ao, W[use], names)
+    eye = face.sheet(game.eye_texture(**look.EYES), **getattr(look, "TEETH", {}))
+    wet = rig.material(f"{who}-eyes", eye, rough=np.where(np.arange(eye.shape[1])[None] * 2 < eye.shape[1], 0.25, 0.45).repeat(eye.shape[0], 0).astype(np.float32), coat=1.0)
+    parts, move = [o], [{k: d[use] for k, d in D.items()}]
+    for s in "lr":
+        e = game.eyeball(H, s)
+        e.data.materials.append(wet)
+        rig.fixed(e, ao, "eye_" + s)
+        parts.append(e)
+        move.append({k: np.zeros((len(e.data.vertices), 3)) for k in D})
+    t, tu = face.mouth(H)
+    t.data.materials.append(wet)
+    t.data.materials.append(o.data.materials[0])
+    rig.fixed(t, ao, "head")
+    parts.append(t)
+    move.append({k: d[tu] for k, d in D.items()})
+    head = rig.join(f"{who}-head", parts)
+    rig.expressions(head, {k: np.concatenate([q[k] for q in move]) for k in D})
+
+    # hair moves with the skin it grows from
+    mat = rig.material(f"{who}-hair", hair.atlas(1024, **look.HAIR), hair=True, value=getattr(look, "HAIR_ROUGH", 0.42), one_sided=getattr(look, "HAIR_ONE_SIDED", False))
+    parts, move = [], []
+    for q in look.hair(H, m["P"], m["N"], m["mask"], hat=(hat["x"], cloth.normals(hat["x"], hat["F"])) if hat else None):
+        q.data.materials.append(mat)
+        rig.fixed(q, ao, "head")
+        x = rig.points(q)
+        parts.append(q)
+        if q.name.startswith(("hair", "bun")):  # nothing on the scalp moves
+            move.append({k: np.zeros_like(x) for k in D})
+            continue
+        per = q["per"]
+        root = x.reshape(-1, per, 3)[:, :2].mean(1)
+        move.append({k: np.repeat(face.carried(H, d, root), per, 0) for k, d in D.items()})
+    hairs = rig.join(f"{who}-hair", parts)
+    rig.expressions(hairs, {k: np.concatenate([q[k] for q in move]) for k in D})
+    say("face, hair and expressions")
+
+    every = [head, hairs, *wear]
+    count = {q.name: sum(len(p.vertices) - 2 for p in q.data.polygons) for q in every}
+    say("triangles", sum(count.values()), count)
+    if not fast:
+        for n, a in {**rig.occlusion([head], reach=0.10, floor=0.42), **rig.occlusion(wear, both=True)}.items():
+            if n.endswith("-eyes"):  # teeth are only seen in an open mouth, and the bake sees it closed
+                n2 = a.shape[1] // 2
+                a[:, n2:] = np.where(np.arange(a.shape[0])[:, None] < 0.24 * a.shape[0], 0.40, 0.70)
+            rig.add_occlusion(bpy.data.materials[n], a)
+        say("occlusion")
+    rig.lift(ao, every, -me.GROUND)
+    rig.pose(ao, me.STAND)
+    for s, k in me.CURL.items():
+        rig.curl(ao, k, s)
+    rig.idle(ao, me.STAND, faces=(head, hairs))
+    bpy.ops.wm.save_as_mainfile(filepath=where.out(who + ".blend"), compress=False)
+    f = where.out(who + ".glb")
+    rig.export(f, [ao, *every])
+    rig.pack(f)
+    say("finished", f, f"{os.path.getsize(f) / 1e6:.1f} MB")
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser()
+    p.add_argument("who")
+    p.add_argument("--size", type=int, default=2048)
+    p.add_argument("--fast", action="store_true")
+    p.add_argument("--clothes", action="store_true")
+    p.add_argument("--drape")
+    q = p.parse_args()
+    if q.drape:
+        drape(q.who, q.drape.split(","))
+    else:
+        clothes(q.who, q.clothes)
+        build(q.who, q.size, q.fast)

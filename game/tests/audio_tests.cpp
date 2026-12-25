@@ -16,8 +16,8 @@ namespace {
 
 using Sound2 = std::vector<float>;  // Left and right take turns.
 
-Clip tone(float hz, float seconds, float level = 0.5f, int channels = 1) {
-    Clip c;
+SoundClip tone(float hz, float seconds, float level = 0.5f, int channels = 1) {
+    SoundClip c;
     c.channels = channels;
     c.frames = int(seconds * kSampleRate);
     for (int i = 0; i < c.frames; ++i)
@@ -26,8 +26,8 @@ Clip tone(float hz, float seconds, float level = 0.5f, int channels = 1) {
 }
 
 // Noise with the balance of most real sounds: less and less towards the treble.
-Clip hiss(float seconds, float level = 0.6f) {
-    Clip c;
+SoundClip hiss(float seconds, float level = 0.6f) {
+    SoundClip c;
     c.frames = int(seconds * kSampleRate);
     uint32_t r = 1;
     float soft = 0;
@@ -39,8 +39,8 @@ Clip hiss(float seconds, float level = 0.6f) {
     return c;
 }
 
-Clip click(float seconds) {
-    Clip c;
+SoundClip click(float seconds) {
+    SoundClip c;
     c.frames = int(seconds * kSampleRate);
     c.samples.assign(size_t(c.frames), 0);
     c.samples[0] = 30000;
@@ -94,7 +94,7 @@ int left_behind(const Sound2& s) {
     return lag;
 }
 
-Sound2 hear_at(const Clip& clip, float3 at, float blocked = 0, bool speakers = false) {
+Sound2 hear_at(const SoundClip& clip, float3 at, float blocked = 0, bool speakers = false) {
     Mixer m;
     Start s;
     s.clip = &clip;
@@ -108,7 +108,7 @@ Sound2 hear_at(const Clip& clip, float3 at, float blocked = 0, bool speakers = f
 // ------------------------------------------------------------ The mixer
 
 void test_mixer() {
-    const Clip a = tone(440, 1, 0.25f);
+    const SoundClip a = tone(440, 1, 0.25f);
     {
         // A sound that goes straight through comes out as it went in.
         Mixer m;
@@ -136,7 +136,7 @@ void test_mixer() {
     }
     {
         // However loud it gets, it never goes over.
-        const Clip loud = tone(90, 1, 0.99f), noise = hiss(1, 0.99f);
+        const SoundClip loud = tone(90, 1, 0.99f), noise = hiss(1, 0.99f);
         Mixer m;
         Start s;
         for (int i = 0; i < 30; ++i) s.clip = i & 1 ? &loud : &noise, m.play(s);
@@ -147,7 +147,7 @@ void test_mixer() {
     }
     {
         // A loop has no seam.
-        const Clip loop = tone(500, 0.5f, 0.25f);  // Exactly 250 waves.
+        const SoundClip loop = tone(500, 0.5f, 0.25f);  // Exactly 250 waves.
         Mixer m;
         Start s;
         s.clip = &loop, s.loop = true;
@@ -164,7 +164,7 @@ void test_mixer() {
     {
         // The most important sounds win when all places are taken.
         Mixer m;
-        const Clip c = tone(300, 2, 0.01f);
+        const SoundClip c = tone(300, 2, 0.01f);
         Start s;
         s.clip = &c, s.importance = 3;
         std::vector<uint32_t> low;
@@ -182,7 +182,7 @@ void test_mixer() {
     {
         // Begins when it is told to.
         Mixer m;
-        const Clip c = click(0.1f);
+        const SoundClip c = click(0.1f);
         Start s;
         s.clip = &c, s.when = 24000;
         m.play(s);
@@ -192,7 +192,7 @@ void test_mixer() {
     }
     {
         // After a bang everything but the interface is dull and quiet.
-        const Clip c = hiss(1);
+        const SoundClip c = hiss(1);
         for (Bus bus : {Bus::kWorld, Bus::kInterface}) {
             Mixer m;
             m.set_muffle(1);
@@ -207,7 +207,7 @@ void test_mixer() {
     {
         // More orders than fit are dropped, not mixed up.
         Mixer m;
-        const Clip c = tone(300, 0.05f, 0.1f);
+        const SoundClip c = tone(300, 0.05f, 0.1f);
         Start s;
         s.clip = &c;
         for (int i = 0; i < 5000; ++i) m.play(s);
@@ -217,7 +217,7 @@ void test_mixer() {
 
 // The way it really runs: the game on one thread, the system's sound on another.
 void test_threads() {
-    const Clip c = tone(300, 0.03f, 0.1f);
+    const SoundClip c = tone(300, 0.03f, 0.1f);
     Mixer m;
     std::atomic<bool> stop{false};
     std::atomic<int> broken{0};
@@ -248,7 +248,7 @@ void test_threads() {
 // ------------------------------------------------------------ Where sounds come from
 
 void test_directions() {
-    const Clip c = hiss(0.4f);
+    const SoundClip c = hiss(0.4f);
     const Sound2 right = hear_at(c, {5, 0, 0}), left = hear_at(c, {-5, 0, 0}), ahead = hear_at(c, {0, 0, -5}), behind = hear_at(c, {0, 0, 5}), above = hear_at(c, {0, 5, -0.5f});
     CHECK(level(right, 1) > level(right, 0) + 6 && level(left, 0) > level(left, 1) + 6, "sides: %.1f %.1f", double(level(right, 1) - level(right, 0)), double(level(left, 0) - level(left, 1)));
     CHECK(left_behind(right) > 25 && left_behind(right) < 36 && left_behind(left) < -25, "the far ear is %d samples late", left_behind(right));
@@ -288,7 +288,7 @@ void test_directions() {
     CHECK(level(speaker, 1) > level(speaker, 0) + 6 && abs(left_behind(speaker)) <= 1, "loudspeakers should only differ in level");
 
     // A sound that flies past makes no clicks.
-    const Clip low = tone(200, 1.5f, 0.4f);
+    const SoundClip low = tone(200, 1.5f, 0.4f);
     Mixer m;
     Start s;
     s.clip = &low, s.placed = true;
@@ -339,7 +339,7 @@ void test_walls() {
 // ------------------------------------------------------------ Rooms
 
 float tail_after(const char* name, float from, float to) {
-    const Clip c = click(0.05f);
+    const SoundClip c = click(0.05f);
     Mixer m;
     m.set_room(room_sound(name));
     Start s;
@@ -360,7 +360,7 @@ void test_rooms() {
     CHECK(&room_sound("no such place") == &room_sound("plaza"), "an unknown place is outdoors");
 
     // Walking from one place to another, the old one rings out, and nothing clicks or grows.
-    const Clip c = hiss(3, 0.2f);
+    const SoundClip c = hiss(3, 0.2f);
     Mixer m;
     Start s;
     s.clip = &c, s.placed = true, s.placement.room = 0.5f;
@@ -415,6 +415,41 @@ void test_list() {
 }
 
 // ------------------------------------------------------------ Music
+
+void test_maps() {
+    GameAudio audio;
+    fill(audio);
+    const SoundBank& bank = audio.bank();
+    int maps = 0, kept = 0;
+    for (int m = 0; m < kMapCount; ++m) {
+        MapFile map;
+        std::string error;
+        if (!find_map(PH_CONTENT, MapId(m), map, error)) continue;
+        ++maps;
+        for (const MapSound& s : map.sounds) {
+            const int sound = bank.find("places/" + s.sound);
+            CHECK(sound >= 0 && bank.sounds()[size_t(sound)].loop && bank.sounds()[size_t(sound)].placed, "%s has a %s, which is no sound for a place", map_folder(MapId(m)), s.sound.c_str());
+            // Somebody who stands next to it hears it.
+            audio.match().begin(map);
+            for (int i = 0; i < 30; ++i) audio.voices().listen({s.at + float3(1, 0, 0), 0, 0}, nullptr, 1.f / 60), render(audio.mixer(), 1.f / 60);
+            CHECK(audio.voices().in_the_world() > 0, "the %s is silent", s.sound.c_str());
+            ++kept;
+        }
+    }
+    CHECK(maps > 0 && kept > 0, "%d maps with %d sounds", maps, kept);
+}
+
+// The game never waits for the sounds, and still has to notice that some are missing.
+void test_missing() {
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "prop-hunt-no-sounds";
+    std::filesystem::create_directories(folder);
+    std::filesystem::copy_file(PH_CONTENT "/audio/sounds.json", folder / "sounds.json", std::filesystem::copy_options::overwrite_existing);
+    SoundBank bank;
+    std::string error;
+    CHECK(bank.open(folder.string(), error), "%s", error.c_str());
+    for (int i = 0; i < 1000 && bank.loaded() < 1; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    CHECK(bank.loaded() == 1 && bank.problem().find("missing") != std::string::npos, "'%s'", bank.problem().c_str());
+}
 
 void test_music() {
     GameAudio audio;
@@ -519,6 +554,33 @@ void test_match_sounds() {
     for (int i = 0; i < 40; ++i) s.frame();
     CHECK(s.audio.voices().in_the_world() == 0, "something goes on: %d sounds", s.audio.voices().in_the_world());
 
+    // Every hand movement of a reload is heard before the gun is ready again.
+    const auto play = [&](What what, int gun, int amount) {
+        Event& e = s.say(what, 5, {2, 1.4f, 0});
+        e.detail = uint8_t(gun), e.amount = uint8_t(amount);
+    };
+    const Voices& voices = s.audio.voices();
+    for (int gun = 0; gun < int(weapon_table().size()); ++gun)
+        for (int empty = 0; empty <= 1; ++empty) {
+            const Weapon& w = weapon_table()[size_t(gun)];
+            if (!w.magazine) continue;
+            play(What::kReload, gun, empty);
+            s.frame();
+            const int moves = voices.waiting();
+            for (int i = 1; i < int(((empty ? w.reload_empty : w.reload) + w.reload_start) * 60); ++i) s.frame();
+            CHECK(moves >= (w.one_at_a_time ? 1 : empty ? 4 : 3) && voices.waiting() == 0, "%s, %s: %d sounds, %d of them late", w.id, empty ? "empty" : "not empty", moves, voices.waiting());
+            if (!w.one_at_a_time) continue;
+            // Then shell after shell, and the pump only once the last one is in, if there was none at first.
+            play(What::kReloaded, gun, 0), play(What::kReload, gun, 2);
+            s.frame();
+            CHECK(voices.waiting() == 1, "%d sounds for the second shell", voices.waiting());
+            for (int i = 1; i < int(w.reload * 60); ++i) s.frame();
+            play(What::kReloaded, gun, 0);
+            s.frame();
+            CHECK(voices.waiting() == (empty ? 2 : 0), "%d sounds after the last shell", voices.waiting());
+            for (int i = 0; i < 40; ++i) s.frame();
+        }
+
     // Any event, with anything in it, is survived.
     uint32_t r = 7;
     const auto random = [&] { return r = r * 1664525u + 1013904223u, r >> 8; };
@@ -606,13 +668,73 @@ void test_settings() {
     CHECK(audio.testing() == 0, "the test never ends");
 }
 
+void test_menus() {
+    MenuSounds sounds;
+    MenuState menu;
+    std::vector<Request> asked;
+    const auto heard = [&](Cue cue = Cue::kNone, float seconds = 0.1f, bool in_match = false) {
+        std::string all;
+        for (const MenuSounds::Sound& s : sounds.update({cue, asked, menu, in_match}, seconds)) all += (all.empty() ? "" : " ") + std::string(s.name) + (s.take < 0 ? "" : std::to_string(s.take));
+        asked.clear();
+        return all;
+    };
+    const auto check = [](const std::string& is, const char* should, const char* what) { CHECK(is == should, "%s: '%s'", what, is.c_str()); };
+    check(heard(), "", "nothing happened");
+    check(heard(Cue::kPress), "press", "a button");
+    int ticks = 0;
+    for (int i = 0; i < 120; ++i) ticks += !heard(Cue::kSlide, 1 / 120.f).empty();
+    CHECK(ticks > 10 && ticks < 24, "%d ticks in a second of pulling a slider", ticks);
+
+    asked = {{Request::What::kLoadoutChanged, 1}};
+    check(heard(Cue::kPress), "equip-weapon", "a weapon");
+    asked = {{Request::What::kLoadoutChanged, 2}};
+    check(heard(Cue::kPress), "equip-finish", "a finish");
+    asked = {{Request::What::kLoadoutChanged, 0}};
+    check(heard(Cue::kPress), "press", "a finish taken off");
+
+    menu.finding = true;
+    check(heard(Cue::kPress), "press", "looking for a match");
+    menu.finding = false;
+    check(heard(Cue::kPress), "press", "no longer looking");
+    menu.finding = true, heard();
+    menu.finding = false, menu.in_lobby = true, menu.starts_in = 20;
+    menu.hunters = {{.name = "You", .you = true}, {.name = "Bolt", .bot = true}};
+    menu.props = {{.name = "Chip", .bot = true}};
+    check(heard(), "match-found", "a match");
+    menu.props[0] = {.name = "June"};
+    check(heard(), "joined", "a friend in the place of a bot");
+    std::swap(menu.hunters, menu.props);
+    check(heard(Cue::kPress), "press", "changing sides");
+    menu.hunters.clear();
+    check(heard(), "left", "a friend leaves");
+    asked = {{Request::What::kReady, 1}};
+    check(heard(Cue::kPress), "ready", "ready");
+    asked = {{Request::What::kReady, 0}};
+    check(heard(Cue::kPress), "not-ready", "not ready");
+    std::string count;
+    for (menu.starts_in = 4; menu.starts_in > 0; menu.starts_in -= 0.1f) count += heard();
+    CHECK(count == "countdown0countdown1countdown2", "'%s'", count.c_str());
+    menu = {};
+    check(heard(Cue::kNone, 0.1f, true), "", "the match begins");
+    menu.problem = "The host left";
+    check(heard(Cue::kOpen), "wrong", "a problem");
+    check(heard(Cue::kClose), "close", "read it");
+
+    // Every name is on the list, or it would be silent.
+    SoundBank bank;
+    std::string error;
+    CHECK(bank.open(PH_CONTENT "/audio", error), "%s", error.c_str());
+    for (const char* name : {"hover", "message", "slide", "press", "tab", "off", "on", "open", "close", "back", "ready", "not-ready", "equip-weapon", "equip-finish", "wrong", "match-found", "joined", "left", "countdown"})
+        CHECK(bank.find(std::string("interface/") + name) >= 0, "%s", name);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     const std::string part = argc > 1 ? argv[1] : "";
     if (argc > 2) content = argv[2];
     if (part.empty() || part == "mixer") test_mixer(), test_threads(), test_directions(), test_walls(), test_rooms();
-    if (part.empty() || part == "sounds") test_list(), test_music(), test_settings();
+    if (part.empty() || part == "sounds") test_list(), test_maps(), test_missing(), test_music(), test_settings(), test_menus();
     if (part.empty() || part == "match") test_match_sounds(), test_practice();
     return report();
 }

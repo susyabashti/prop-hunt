@@ -336,7 +336,6 @@ void SampleMatch::answer(const Request& r, Interface& ui) {
             answer({W::kFindMatch}, ui);
             menu_.joining = true;
             break;
-        case W::kTestWhistle: ui.notify("The game has no sound yet"); break;
         default: break;
     }
 }

@@ -9,7 +9,7 @@
 
 namespace ph {
 
-bool decode_clip(std::span<const uint8_t> file, Clip& out, std::string& error) {
+bool decode_clip(std::span<const uint8_t> file, SoundClip& out, std::string& error) {
     int problem = 0;
     stb_vorbis* v = stb_vorbis_open_memory(file.data(), int(file.size()), &problem, nullptr);
     if (!v) return error = "is not an Ogg Vorbis file", false;

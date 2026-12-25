@@ -187,7 +187,7 @@ void Mixer::obey(const Order& o) {
 
 // The next chunk of the clip at the voice's own speed. Returns how many frames it still had.
 int Mixer::read(Voice& v, float* left, float* right) {
-    const Clip& c = *v.clip;
+    const SoundClip& c = *v.clip;
     const int frames = c.frames, channels = c.channels;
     const int16_t* s = c.samples.data();
     constexpr float kScale = 1.f / 32768;

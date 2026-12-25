@@ -43,6 +43,7 @@ public:
     float blocked(float3 at);
 
     int in_the_world() const { return int(placed_.size()); }
+    int waiting() const { return int(later_.size()); }  // Asked for, with some time still to go.
     int questions() const { return questions_; }  // Asked of the map in this frame. For tests.
 
 private:
