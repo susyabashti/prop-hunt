@@ -319,9 +319,14 @@ def spread(Q, arm, B, r=0.074):
     return U, V
 
 
-def without_legs(W, names):
-    """Bone weights of a shirt or vest: what lies over the hips follows the hips, never one leg."""
+def without_legs(W, names, z, waist):
+    """Bone weights of a shirt or vest: what lies over the hips follows the hips, never one leg, and the hem stays with the belt when the back bends. z = heights of the points, waist = height of the hips."""
     W = np.array(W, float)
+    t = 0.75 * step(waist + 0.17, waist + 0.06, z)
+    for i, k in enumerate(names):
+        if k.startswith("spine"):
+            W[:, names.index("pelvis")] += W[:, i] * t
+            W[:, i] *= 1 - t
     legs = [i for i, k in enumerate(names) if k.split("_")[0] in ("thigh", "calf")]
     W[:, names.index("pelvis")] += W[:, legs].sum(1)
     W[:, legs] = 0
