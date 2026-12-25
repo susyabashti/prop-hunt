@@ -42,6 +42,28 @@ def column(levels, r=2.0, k=3, crease=50, caps=(True, True)):
     return skin(rings, crease, caps)
 
 
+def limb(levels, power=2.6, seg=28, crease=50, caps=(True, True)):
+    """A body along a slanted line, from cuts of (x back, y back, x front, y front, half width)."""
+    a = np.linspace(0, 2 * math.pi, seg, endpoint=False)
+    e, rings = 2 / power, []
+    for xb, yb, xf, yf, w in levels:
+        c, s = np.cos(a), np.sin(a)
+        u, z = np.sign(c) * np.abs(c) ** e * .5 + .5, np.sign(s) * np.abs(s) ** e * w
+        rings.append([(xb + (xf - xb) * p, yb + (yf - yb) * p, q) for p, q in zip(u, z)])
+    return skin(rings, crease, caps)
+
+
+def turned(part, degrees, about, axis="z"):
+    """Rotate a part about a point."""
+    k = math.radians(degrees)
+    i, j = {"x": (1, 2), "y": (2, 0), "z": (0, 1)}[axis]
+    R = np.eye(3)
+    R[i, i] = R[j, j] = math.cos(k)
+    R[i, j], R[j, i] = -math.sin(k), math.sin(k)
+    p = np.array(about, float)
+    return part.moved(lambda v: R @ (np.asarray(v) - p) + p, lambda n: R @ np.asarray(n))
+
+
 def across(part):
     """Turn a part modelled in the side view so that its x runs along z: for sights, end plates."""
     return part.moved(lambda v: np.array([v[2], v[1], -v[0]]))

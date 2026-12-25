@@ -264,7 +264,7 @@ def main():
                                    rotation=Rotation.from_matrix(root[:3, :3]).as_quat().tolist())
         add_clips(glb, clips, index)
         path = os.path.join(OUT, name + ".glb")
-        glb.save(path, [index["weapon"]])
+        glb.save(path, [index["weapon"]], extras=dict(fov=VIEW[name]["fov"]))
         print(name, {k: (v[0], sum(len(t[2]) for t in v[2])) for k, v in clips.items()}, os.path.getsize(path) // 1024, "KB", flush=True)
 
 

@@ -23,27 +23,31 @@ def raster(uv, tris, attrs, size):
     span = (hi - lo).max(1) + 1
     area = (p[:, 1, 0] - p[:, 0, 0]) * (p[:, 2, 1] - p[:, 0, 1]) - (p[:, 1, 1] - p[:, 0, 1]) * (p[:, 2, 0] - p[:, 0, 0])
     good = np.abs(area) > 1e-9
-    edge = 4
-    while edge / 2 < span.max():
-        pick = np.where(good & (span <= edge) & (span > (edge / 2 if edge > 4 else 0)))[0]
-        chunk = max(1, 4_000_000 // (edge * edge))
-        oy, ox = np.mgrid[0:edge, 0:edge]
-        ox, oy = ox.ravel(), oy.ravel()
-        for s in range(0, len(pick), chunk):
-            t = pick[s:s + chunk]
-            x, y = lo[t, 0, None] + ox, lo[t, 1, None] + oy
-            a, b, c = p[t, 0], p[t, 1], p[t, 2]
-            w1 = ((x - a[:, :1]) * (c[:, 1:] - a[:, 1:]) - (y - a[:, 1:]) * (c[:, :1] - a[:, :1])) / area[t, None]
-            w2 = ((y - a[:, 1:]) * (b[:, :1] - a[:, :1]) - (x - a[:, :1]) * (b[:, 1:] - a[:, 1:])) / area[t, None]
-            w0 = 1 - w1 - w2
-            slack = -1.5 / np.sqrt(np.abs(area[t, None]) + 1e-6)
-            inside = (w0 >= slack) & (w1 >= slack) & (w2 >= slack) & (x >= 0) & (y >= 0) & (x < size) & (y < size)
-            i, j = np.nonzero(inside)
-            q = tris[t[i]]
-            val = attrs[q[:, 0]] * w0[i, j, None] + attrs[q[:, 1]] * w1[i, j, None] + attrs[q[:, 2]] * w2[i, j, None]
-            out[y[i, j], x[i, j]] = val
-            hit[y[i, j], x[i, j]] = True
-        edge *= 2
+
+    def fill(t, x, y):
+        a, b, c = p[t, 0], p[t, 1], p[t, 2]
+        w1 = ((x - a[:, :1]) * (c[:, 1:] - a[:, 1:]) - (y - a[:, 1:]) * (c[:, :1] - a[:, :1])) / area[t, None]
+        w2 = ((y - a[:, 1:]) * (b[:, :1] - a[:, :1]) - (x - a[:, :1]) * (b[:, 1:] - a[:, 1:])) / area[t, None]
+        w0 = 1 - w1 - w2
+        slack = -1.5 / np.sqrt(np.abs(area[t, None]) + 1e-6)
+        inside = (w0 >= slack) & (w1 >= slack) & (w2 >= slack) & (x >= 0) & (y >= 0) & (x < size) & (y < size)
+        i, j = np.nonzero(inside)
+        q = tris[t[i]]
+        out[y[i, j], x[i, j]] = attrs[q[:, 0]] * w0[i, j, None] + attrs[q[:, 1]] * w1[i, j, None] + attrs[q[:, 2]] * w2[i, j, None]
+        hit[y[i, j], x[i, j]] = True
+
+    # small triangles go through in batches of one box size, long ones each in their own box
+    edge, last = 4, 0
+    while edge <= 128:
+        pick = np.where(good & (span <= edge) & (span > last))[0]
+        oy, ox = (g.ravel() for g in np.mgrid[0:edge, 0:edge])
+        for s in range(0, len(pick), max(1, 4_000_000 // (edge * edge))):
+            t = pick[s:s + max(1, 4_000_000 // (edge * edge))]
+            fill(t, lo[t, 0, None] + ox, lo[t, 1, None] + oy)
+        edge, last = edge * 2, edge
+    for t in np.where(good & (span > last))[0]:
+        oy, ox = (g.ravel()[None] for g in np.mgrid[lo[t, 1]:hi[t, 1] + 1, lo[t, 0]:hi[t, 0] + 1])
+        fill(np.array([t]), ox, oy)
     return out, hit
 
 
@@ -205,7 +209,7 @@ def bake(w, d, size):
         keep = lift > np.percentile(lift, 99) - near
         i, j = i[keep], j[keep]
         u, v = sx[i, j], sy[i, j]
-        if side == -1:  # seen from the other side, so text reads the right way round
+        if side == -1 and kind == "text":  # seen from the other side, so it still reads the right way round
             u = s.w - 1 - u
         a, b = u.astype(int), v.astype(int)
         fu, fv = u - a, v - b

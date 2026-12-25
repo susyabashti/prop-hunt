@@ -31,7 +31,7 @@ def forearm(z0=-20.0, z1=-290.0, seg=40):
     return skin(rings, 70, caps=(False, False))
 
 
-def rolled_sleeve(lip=-96.0, end=-300.0, seg=56, ease_=7.0, roll=46.0):
+def rolled_sleeve(lip=-68.0, end=-300.0, seg=56, ease_=7.0, roll=46.0):
     """A work shirt sleeve turned up twice. lip is where the turned edge sits."""
     a = np.linspace(0, 2 * math.pi, seg, endpoint=False)
     prof = [(lip - 22, 2.0), (lip - 6, 2.6), (lip - 1.2, 3.4), (lip, 5.0), (lip - 1.0, 6.6), (lip - 4, 7.6), (lip - 12, 8.0), (lip - 24, 8.2), (lip - roll + 6, 8.0), (lip - roll + 1.2, 7.4),

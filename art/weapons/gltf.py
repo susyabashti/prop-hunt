@@ -79,10 +79,10 @@ class Glb:
             channels.append({"sampler": len(samplers) - 1, "target": {"node": node, "path": what}})
         self.clips.append({"name": name, "channels": channels, "samplers": samplers, **({"extras": extras} if extras else {})})
 
-    def save(self, path, roots):
+    def save(self, path, roots, extras=None):
         doc = {"asset": {"version": "2.0", "generator": "prop-hunt weapon kit"},
                "extensionsUsed": ["KHR_mesh_quantization"], "extensionsRequired": ["KHR_mesh_quantization"],
-               "scene": 0, "scenes": [{"nodes": roots}], "nodes": self.nodes, "meshes": self.meshes, "materials": self.materials,
+               "scene": 0, "scenes": [{"nodes": roots, **({"extras": extras} if extras else {})}], "nodes": self.nodes, "meshes": self.meshes, "materials": self.materials,
                "accessors": self.accs, "bufferViews": self.views, "buffers": [{"byteLength": self.size}]}
         for key, items in (("skins", self.skins), ("animations", self.clips)):
             if items:

@@ -177,15 +177,15 @@ def m4a1s():
     ap = lathe([(-1.2, 1.5, .2), (-1.2, 5.0, .4), (1.4, 5.0, .4), (1.4, 1.5, .2)], (X(1070), Y(74, 1070), 0))
     w.add("steel", ap, plate(m((1064, 138, .3), (1076, 138, .3), (1076, 88, .3), (1064, 88, .3)), -4.0, 4.0, .3), group="handle")
     for i in range(9):
-        w.mark("line", "bottom" if False else 1, [(X(1010) + i * 1.5, Y(146, 1010)), (X(1010) + i * 1.5, Y(150 + 4 * (i % 2 == 0), 1010))], .22, depth=.12, reach=2)
+        w.mark("line", 1, [(X(1010) + i * 1.5, Y(146, 1010)), (X(1010) + i * 1.5, Y(150 + 4 * (i % 2 == 0), 1010))], .22, depth=.12, reach=2)
 
     # ---- delta ring and handguard
     dr = [(X(1762), 0), (X(1762), 20, .5), (X(1784), 20, .3), (X(1785), 27.6, .8)]
-    for i in range(8):
-        x = X(1792) + i * 1.72
-        r = 27.4 - i * .3
-        dr += [(x, r, 0), (x + .3, r - .55, 0), (x + .7, r - .55, 0), (x + 1.0, r, 0)]
-    w.add("steel", lathe(dr + [(X(1858), 24.6, .8), (X(1862), 21, .5), (X(1880), 21), (X(1880), 0)], (0, 0, 0), seg=36))
+    for i in range(5):
+        x = X(1792) + i * 2.75
+        r = 27.4 - i * .48
+        dr += [(x, r, 0), (x + .5, r - .6, 0), (x + 1.1, r - .6, 0), (x + 1.6, r, 0)]
+    w.add("steel", lathe(dr + [(X(1858), 24.6, .8), (X(1862), 21, .5), (X(1880), 21), (X(1880), 0)], (0, 0, 0), seg=32))
     hx0, hx1, n = X(1873), X(2590), 12
     A = [math.radians(d) for d in (0, 4.5, 7, 9, 20, 32, 45, 58, 70, 80, 90, 100, 110, 122, 135, 148, 160, 171, 173, 175.5)]
     A = A + [a + math.pi for a in A]
@@ -199,12 +199,12 @@ def m4a1s():
             q = abs(math.degrees(math.atan2(abs(s), abs(c))))
             up = 0 if q < 7.5 else lift if q > 8.5 else lift * .1
             ex_ = 2 / 2.12
-            ring.append((x, (hh + up) * math.copysign(abs(s) ** ex_, s) - (0 if q > 2 else 0), (hz + up - (.9 if q < 2 else 0)) * math.copysign(abs(c) ** ex_, c)))
+            ring.append((x, (hh + up) * math.copysign(abs(s) ** ex_, s), (hz + up - (.9 if q < 2 else 0)) * math.copysign(abs(c) ** ex_, c)))
         return ring
     rg, pitch = [guard_ring(hx0, -5.0), guard_ring(hx0 + .9, -1.6), guard_ring(hx0 + 2.4, -.2)], (hx1 - hx0 - 7) / n
     for i in range(n):
         a, b = hx0 + 3.4 + i * pitch + .9, hx0 + 3.4 + (i + 1) * pitch - .9
-        rg += [guard_ring(a, 0), guard_ring(a + .7, .95), guard_ring(a + 1.6, 1.25), guard_ring(b - 1.6, 1.25), guard_ring(b - .7, .95), guard_ring(b, 0)]
+        rg += [guard_ring(a, 0), guard_ring(a + 1.0, 1.2), guard_ring(b - 1.0, 1.2), guard_ring(b, 0)]
     rg += [guard_ring(hx1 - 2.0, -.4), guard_ring(hx1 - .7, -2.2), guard_ring(hx1, -6.0)]
     w.add("furniture", skin(rg, 40))
     w.add("steel", lathe([(X(2582), 0), (X(2582), 23.5, .5), (X(2598), 23.5, 1.2), (X(2604), 19, 1), (X(2622), 19, 1), (X(2622), 0)], (0, 0, 0), seg=36))
@@ -218,7 +218,7 @@ def m4a1s():
         w.add("steel", side_plate(m((2752, 122, 2), (2768, 62, 4), (2788, 52, 5), (2812, 54, 4), (2822, 76, 3), (2826, 122, 2)), 3.6, 3.2, s, .8, sink=0))
         for x in (2650, 2812):
             w.add("steel", button(X(x), Y(401, x), 6.2, 1.8, s, .7, .3))
-        w.add("steel", side_plate(m((2650, 420, 2), (2800, 262 + 2, 1), (2806, 250, 1), (2660, 250, 1)), 1.0, .1, s, .05, sink=.5) if False else button(X(2700), Y(290, 2700), 4.6, 2.6, s, .6, .4))
+        w.add("steel", button(X(2700), Y(290, 2700), 4.6, 2.6, s, .6, .4))
     w.add("steel", lathe([(Y(120, 2795), 0), (Y(120, 2795), 2.4, .3), (Y(88, 2795), 2.4, .4), (Y(86, 2795), 1.0, .2), (Y(60, 2795), .9, .2), (Y(60, 2795), 0)], (X(2795), 0, 0), "y"), group="front-sight")
     for a, b in ((2622, 2680), (2784, 2838)):
         w.add("steel", lathe([(X(a), 0), (X(a), 12.0, 1.0), (X(b), 12.0, 1.0), (X(b), 0)], (0, 0, 0)))
@@ -235,7 +235,7 @@ def m4a1s():
     for x in (s0 + 34, L - 26):
         sup += [(x, R, 0), (x + .4, R - .6, 0), (x + 1.4, R - .6, 0), (x + 1.8, R, 0)]
     sup += [(L - 3.2, R, 2.4), (L, R - 3.4, .8), (L, 11, .6), (L - 2.4, 9.4, .6), (L - 2.4, 4.4, .5), (L - 26, 4.2), (L - 26, 0)]
-    w.add("steel", lathe(sup, (0, 0, 0), seg=44), group="suppressor")
+    w.add("steel", lathe(sup, (0, 0, 0), seg=36), group="suppressor")
     for i in range(24):
         a = 2 * math.pi * i / 24
         q = plate([(s0 + 6, -.55, .3), (s0 + 18, -.55, .3), (s0 + 18, .55, .3), (s0 + 6, .55, .3)], 15.4, 16.5, .35, segs=1)

@@ -23,15 +23,31 @@ FREE = {
 AK_GRIP = dict(hand="right", at="grip", shift=(-6, 30, -24), rest=(-34, -8, 46), palm=(.85, 0, .5), fingers=(-.5, 0, .86), push=[((1, 0, 0), 25), ((0, 0, 1), 25), ((1, 0, 0), 6)],
                on=["base", "trigger"], aim=dict(to="grip", shift=(20, 28, 34), facing=(-1, .1, 0), like=(10, 10, 60, 10, 20)), reach={"index": TRIGGER})
 
+SUPPORT = dict(hand="left", at="support", shift=(16, -10, -34), rest=(0, -20, 84), palm=(-.72, .69, 0), fingers=(-.4, .3, .86), push=[((-.7, .7, 0), 45)], ratio=(1, .5, .8),
+               aim=dict(to="support", shift=(25, 8, 40), facing=(-1, 0, 0)))
+SAFE = dict(to="trigger", shift=(-20, 26, 46), like=(20, -8, 14, 8))
+# four fingers hooked over the front of a handle, palm to the rear
+HOOK = dict(hand="left", at="charge", shift=(4, 2, 4), rest=(-14, -13, 124), palm=(0, -.45, -.9), fingers=(-1, -.18, 0), push=[((0, 0, -1), 16)],
+            limits=dict(index=(20, 50, 40), middle=(20, 52, 40), ring=(26, 58, 44), pinky=(30, 60, 46)), aim=dict(to="charge", shift=(20, 14, -14), facing=(-.2, -.9, .3)))
+M4_GRIP = {**AK_GRIP, "shift": (-6, 34, -24)}
+
 HOLDS = {
     "ak-47": {
-        "support": dict(hand="left", at="support", shift=(16, -10, -34), rest=(0, -20, 84), palm=(-.72, .69, 0), fingers=(-.4, .3, .86), push=[((-.7, .7, 0), 45)], ratio=(1, .5, .8),
-                        aim=dict(to="support", shift=(25, 8, 40), facing=(-1, 0, 0))),
+        "support": SUPPORT,
         "grip": AK_GRIP,
-        "safe": {**AK_GRIP, "reach": {"index": dict(to="trigger", shift=(-20, 26, 46), like=(20, -8, 14, 8))}},
+        "safe": {**AK_GRIP, "reach": {"index": SAFE}},
         "magazine": dict(hand="left", at="magazine", shift=(14, -74, 6), rest=(0, -20, 78), palm=(-1, 0, .1), fingers=(-.05, .42, .9), push=[((-1, 0, 0), 40)], on=["magazine"],
                          aim=dict(to="magazine", shift=(9, -34, -34), facing=(-.4, 0, .9))),
-        "charge": dict(hand="left", at="charge", shift=(4, 2, 4), rest=(-14, -13, 124), palm=(0, -.45, -.9), fingers=(-1, -.18, 0), push=[((0, 0, -1), 16)], on=["bolt"], limits=dict(index=(20, 50, 40), middle=(20, 52, 40), ring=(26, 58, 44), pinky=(30, 60, 46)),
-                       aim=dict(to="charge", shift=(20, 14, -14), facing=(-.2, -.9, .3))),
+        "charge": {**HOOK, "on": ["bolt"]},
+    },
+    "m4a1-s": {
+        "support": {**SUPPORT, "shift": (18, -14, -20)},
+        "grip": M4_GRIP,
+        "safe": {**M4_GRIP, "reach": {"index": SAFE}},
+        "magazine": dict(hand="left", at="magazine", shift=(14, -58, -2), rest=(0, -20, 78), palm=(-1, 0, .1), fingers=(-.05, .34, .93), push=[((-1, 0, 0), 40)], on=["magazine"],
+                         aim=dict(to="magazine", shift=(9, -20, -36), facing=(-.4, 0, .9))),
+        "charge": {**HOOK, "shift": (12, 4, 6), "on": ["charge"], "aim": dict(to="charge", shift=(24, 10, -20), facing=(-.2, -.7, .6))},
+        "slap": dict(hand="left", at="catch", shift=(2, 4, 0), rest=(-8, -18, 62), palm=(-1, .05, 0), fingers=(-.12, .62, .78), push=[((-1, 0, 0), 40)], on=["base", "bolt-catch"],
+                     fixed=dict(index=(8, 10, 8), middle=(10, 12, 8), ring=(12, 14, 10), pinky=(14, 16, 12)), aim=dict(to="catch", shift=(14, 40, -52), facing=(-.8, -.4, 0))),
     },
 }

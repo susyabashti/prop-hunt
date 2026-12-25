@@ -8,6 +8,7 @@ Each primitive returns a Part: vertices, exact normals, triangles, and UVs in mi
 split into islands. `Weapon` collects parts by material zone.
 """
 from dataclasses import dataclass, field
+import copy
 import math
 
 import mapbox_earcut as earcut
@@ -325,10 +326,11 @@ def _fix_winding(part):
 
 def mirror_z(part):
     """The same part on the other side of the weapon."""
-    part.v = [(x, y, -z) for x, y, z in part.v]
-    part.n = [(x, y, -z) for x, y, z in part.n]
-    part.f = [(a, c, b) for a, b, c in part.f]
-    return part
+    other = copy.copy(part)
+    other.v = [(x, y, -z) for x, y, z in part.v]
+    other.n = [(x, y, -z) for x, y, z in part.n]
+    other.f = [(a, c, b) for a, b, c in part.f]
+    return other
 
 
 def pin(x, y, z0, z1, r, bevel=1.0, seg=None):
