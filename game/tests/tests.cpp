@@ -178,10 +178,10 @@ static void eyes_adjust_to_the_dark() {
           "%.3f between points, %.3f beyond the edge", map.at({-0.75f, 0.25f, 2.25f}), map.at({9, 9, 9}));
 
     // The open air and light shade keep the approved look exactly.
-    Eye eye;
+    EyeAdjustment eye;
     CHECK(eye.adjust(1.4f, 1, {}, 0) == 1 && eye.adjust(0.5f, 1, {}, 1) == 1, "the open air changed");
     // Walking into a dark room brightens it bit by bit, the same at any frame rate.
-    Eye slow = eye, fast = eye;
+    EyeAdjustment slow = eye, fast = eye;
     float before = 1, largest = 0, half = 0;
     for (int i = 0; i < 480; ++i) {
         const float now = fast.adjust(0.02f, 1, {}, 1 / 240.f);
@@ -193,7 +193,7 @@ static void eyes_adjust_to_the_dark() {
     CHECK(largest < 1.03f && abs(at_30 / half - 1) < 1e-3f, "one frame made it %.3f times brighter, and half a second %.3f against %.3f times", largest, at_30, half);
     CHECK(before > 4 && before < 6, "a dark room is %.2f times brighter", before);
     // Darker rooms still look darker.
-    Eye kitchen, cellar;
+    EyeAdjustment kitchen, cellar;
     CHECK(0.3f * kitchen.adjust(0.3f, 1, {}, 0) > 0.05f * cellar.adjust(0.05f, 1, {}, 0), "a cellar looks brighter than a kitchen");
     // A new life somewhere else, or a cut to another camera, does not start blinded.
     CHECK(fast.adjust(1, 1, {20, 0, 0}, 1 / 240.f) == 1, "a jump took time to adjust");
