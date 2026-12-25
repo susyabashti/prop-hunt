@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "play/hunters.h"
 #include "render/view.h"
 #include "ui/catalogue.h"
 #include "ui/menu_state.h"
@@ -20,7 +21,7 @@
 
 namespace ph {
 
-enum class Screen : uint8_t { kMain, kPlay, kLobby, kLoadout, kSkins, kSettings, kPause, kMatch, kCount };
+enum class Screen : uint8_t { kMain, kPlay, kLobby, kLoadout, kSkins, kHunters, kSettings, kPause, kMatch, kCount };
 enum class Dialog : uint8_t { kNone, kFriends, kProblem };  // Opens over a screen.
 enum class SettingsPage : uint8_t { kGraphics, kControls, kCrosshair, kSound, kAccessibility, kCount };
 
@@ -61,6 +62,18 @@ public:
     }
     void hold_scores(bool on) { scores_ = on; }
 
+    // --- Choosing a Hunter ---
+    std::vector<HunterKind> hunter_kinds;         // In the order to show them. Fill this in once, at the start.
+    bool hunters_have_pictures = false;           // kHunterFaces and kHunterGloves are there.
+    // The one to draw in kHunterOnShow. `hunter` is -1 while that screen is closed.
+    struct OnShow {
+        int hunter = -1;
+        float turned = 0;                         // Degrees, from how they stand at first.
+        float near = 0;                           // 0 from head to foot, up to 1 for the face and chest.
+    };
+    OnShow on_show() const;
+    float hunter_shown = 0;                       // How far that picture has faded in, from 0 to 1. The platform sets it.
+
 private:
     // --- Getting around ---
     void go(Screen screen);                       // Remembers where it came from.
@@ -85,6 +98,15 @@ private:
     void loadout();
     void skins();
     void showcase(PictureId picture, float2 centre, float width, float tilt, float shade_y, float shade_width);
+
+    // --- hunter_picker.cpp ---
+    void open_picker();
+    void look_at(int hunter);
+    void hunter_picker();
+    void hunter_list();
+    void hunter_card(int hunter, Rect r, const Press& press, float picture);
+    void hunter_details(const HunterKind& h);
+    void hunter_place();                          // Everything behind the panels, with the Hunter.
 
     // --- dialogs.cpp ---
     void draw_dialog();
@@ -167,6 +189,13 @@ private:
     int slot_ = 0;
     int skin_filter_ = 0, skin_ = 0, condition_ = 0;
     float2 turned_;                               // How far the weapon in Skins was dragged round, in degrees.
+    struct Picker {
+        int hunter = 0;                           // The one on show, a place in `hunter_kinds`.
+        float turned = 0, spin = 0;               // Degrees, and degrees in a second.
+        float near = 0, near_to = 0;
+        float list = 0, list_to = 0;              // How far the list is scrolled, in points.
+        float waited = 0;                         // Seconds since this one was asked for. Negative before the first frame.
+    } picker_;
     SettingsPage page_ = SettingsPage::kGraphics;
     int controls_tab_ = 0;
     Action waiting_ = Action::kCount;             // The action whose key is being chosen.

@@ -77,6 +77,7 @@ public:
     float2 pointer() const { return pointer_; }       // In pixels.
     bool pointer_in(Rect r) const;                    // Of the current points.
     float2 drag(WidgetId w, Rect r);                  // Movement while a drag that began in `r` lasts, plus the right stick.
+    bool dragging(WidgetId w) const { return dragging_ == w; }
     float wheel(Rect r);                              // Scrolling while the pointer is in `r`, in points.
     std::vector<Key> take_presses();                  // Every key pressed since the last frame, for choosing a new key.
 
