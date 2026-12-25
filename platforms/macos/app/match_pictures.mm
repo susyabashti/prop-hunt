@@ -46,6 +46,7 @@ bool run_match(const std::vector<std::string>& args, int& code) {
     you.outfit.gloves.id = option(args, "--gloves", "");
     for (SkinChoice& s : you.outfit.weapons) s.id = option(args, "--finish", ""), s.wear = float(std::atof(option(args, "--wear", "0").c_str()));
 
+    const auto began = std::chrono::steady_clock::now();
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
     Scene scene;
     std::string error;
@@ -56,6 +57,7 @@ bool run_match(const std::vector<std::string>& args, int& code) {
         fprintf(stderr, "%s\n", error.c_str());
         return true;
     }
+    const double loading = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
     renderer->resize(w, h);
     std::unique_ptr<InterfaceHost> hud;
     if (!has_option(args, "--no-hud")) {
@@ -120,6 +122,7 @@ bool run_match(const std::vector<std::string>& args, int& code) {
         print_times("drawing", cpu);
         print_times("the match", game);
         printf("at most %.2f million triangles, %.2f million in shadows, %u draws\n", double(triangles) / 1e6, double(shadow_triangles) / 1e6, draws);
+        printf("%.2f s to load, %.0f MB of graphics memory\n", loading, double(device.currentAllocatedSize) / 1048576);
     }
     code = 0;
     return true;

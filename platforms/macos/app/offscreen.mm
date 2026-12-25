@@ -8,6 +8,7 @@
 #include <chrono>
 #include <filesystem>
 #include <mutex>
+#include <optional>
 #include <random>
 #include <sstream>
 
@@ -467,16 +468,17 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
         code = nothing_is_black(*renderer, scene, device, target) ? 0 : 1;
         return true;
     }
-    if (shot) {
-        CameraPose pose = card ? light_card_camera() : tour(std::stof(option(args, "--at", "0")));
-        if (has_option(args, "--from-point")) {  // x,y,z of the camera, then of what it looks at.
-            float3 p, q;
-            if (sscanf(option(args, "--from-point", "").c_str(), "%f,%f,%f,%f,%f,%f", &p.x, &p.y, &p.z, &q.x, &q.y, &q.z) != 6) {
-                fprintf(stderr, "--from-point needs six numbers\n");
-                return true;
-            }
-            pose = looking(p, q, std::stof(option(args, "--view", "80")));
+    std::optional<CameraPose> chosen;
+    if (has_option(args, "--from-point")) {  // x,y,z of the camera, then of what it looks at.
+        float3 p, q;
+        if (sscanf(option(args, "--from-point", "").c_str(), "%f,%f,%f,%f,%f,%f", &p.x, &p.y, &p.z, &q.x, &q.y, &q.z) != 6) {
+            fprintf(stderr, "--from-point needs six numbers\n");
+            return true;
         }
+        chosen = looking(p, q, std::stof(option(args, "--view", "80")));
+    }
+    if (shot) {
+        CameraPose pose = chosen ? *chosen : card ? light_card_camera() : tour(std::stof(option(args, "--at", "0")));
         float time = std::stof(option(args, "--time", "2"));
         // Lead up to the moment, so whatever is kept from frame to frame is in its usual state.
         for (int i = 89; i >= 0; --i) {
@@ -511,7 +513,8 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
             float progress = solo ? float(i - flowing) / float(alone) : float(std::max(i, 0)) / float(flowing), time = float(i + warm_up) / 120.f;
             animate(scene, time);
             if (host) host->update(1 / 120.f, {float(w), float(h)});
-            CameraPose camera = tour(progress);
+            CameraPose camera = chosen ? *chosen : tour(progress);
+            if (chosen) camera.yaw += progress * 2 * kPi;  // Looks all the way round. A still picture costs less than play does.
             try_out.update(scene, camera, 1.f / 120);
             if (try_out.hands && try_out.hands->ready()) try_out.hands->reload();  // Always busy, so the time includes it.
             const double animated_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
