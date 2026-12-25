@@ -50,12 +50,19 @@ void Bot::start_round(const Match& match, const Actor& me) {
     whistled_ = 0;
 }
 
-void Bot::go_to(Tick now, const Actor& me, float3 where) {
+void Bot::go_to(const Match& match, const Actor& me, float3 where) {
     goal_ = where;
-    path_ = paths_->find(me.motion.position, where);
+    // Loose objects, decoys and Props alike. What it can step over does not count.
+    std::vector<Paths::Thing> things;
+    things.reserve(match.objects().size());
+    const uint32_t self = match.around(player_).self;
+    for (const Object& o : match.objects())
+        if (o.id != self) things.push_back({o.pose, form_table()[o.form].size});
+    path_ = paths_->find(me.motion.position, where, things);
     step_ = 0;
+    nearing_ = size_t(-1);
     stuck_ = 0;
-    planned_ = now;
+    planned_ = match.now();
 }
 
 void Bot::look_at(float3 eye, float3 target, float quickness) {
@@ -76,7 +83,7 @@ float Bot::way_round(const Match& match, const Actor& me, float3 way, float left
     skip = skip_overlapping(match.solids(), shape, from, skip);
     const float ahead = min(1.1f, left);
     // Straight on if possible, then ever further round, on the side it has already chosen first.
-    const float side = steer_ < 0 ? -1.f : 1.f;
+    const float side = side_;
     float best = 0, furthest = -1;
     for (float turn : {0.f, 0.45f, -0.45f, 0.9f, -0.9f, 1.35f, -1.35f, 1.9f, -1.9f}) {
         SweepHit hit;
@@ -97,9 +104,15 @@ bool Bot::follow(const Match& match, const Actor& me, Input& in, bool sprint) {
     }
     if (step_ >= path_.size()) return true;
     const float3 straight(path_[step_].x - at.x, 0, path_[step_].z - at.z);
+    const float left = length(straight);
+    // Fell off the way, or gets no closer to the next point: look for another one from here.
+    if (step_ != nearing_ || left < nearest_ - 0.15f) nearing_ = step_, nearest_ = left, nearer_ = match.now();
+    if (abs(path_[step_].y - at.y) > 1.3f || left > 3 || match.now() - nearer_ > Tick(ticks(1.8f))) return true;
     if (match.now() - looked_ >= 6) {
         looked_ = match.now();
-        steer_ = way_round(match, me, normalize(straight), length(straight));
+        steer_ = way_round(match, me, normalize(straight), left);
+        if (steer_ != 0) side_ = steer_ < 0 ? -1.f : 1.f;
+        if (steer_ != 0 && step_ + 1 == path_.size() && left < 1.4f) return true;  // Next to what it came to see.
     }
     const float3 way = rotate(turned_by(steer_), normalize(straight));
     const float3 forward(-sin(yaw_), 0, -cos(yaw_)), right(cos(yaw_), 0, -sin(yaw_));
@@ -137,7 +150,7 @@ void Bot::hunt(const Match& match, const Actor& me, Input& in) {
         const float blur = 1.6f + length(nearest_whistle->at - eye.at) * 0.3f * (1.4f - skill_);
         const float3 heard = nearest_whistle->at + float3{random() - 0.5f, 0, random() - 0.5f} * (2 * blur);
         for (auto& [id, m] : seen_) m.suspicion += (0.5f + 0.7f * skill_) * exp(-dot(m.at - heard, m.at - heard) / (2 * blur * blur));
-        if (!sure_ && random() < 0.6f && length(heard - eye.at) > 5) go_to(match.now(), me, heard);
+        if (!sure_ && random() < 0.6f && length(heard - eye.at) > 5) go_to(match, me, heard);
     }
     for (const Event& e : match.events()) {
         if (e.what == What::kImpact && e.object && e.object == target_ && &match.players()[e.player].actor == &me) {
@@ -176,7 +189,7 @@ void Bot::hunt(const Match& match, const Actor& me, Input& in) {
     const Object* target = target_ ? match.object(target_) : nullptr;
     if (target_ && !target) {
         // It popped or changed. Look where it was.
-        if (sure_) go_to(match.now(), me, last_known_);
+        if (sure_) go_to(match, me, last_known_);
         target_ = 0;
         sure_ = false;
     }
@@ -228,10 +241,10 @@ void Bot::hunt(const Match& match, const Actor& me, Input& in) {
         if (visible && distance < reach * 0.8f && !sure_) {
             path_.clear();
         } else if (match.now() - planned_ > 20 && (path_.empty() || length(goal_ - at) > 1.5f)) {
-            go_to(match.now(), me, at);
+            go_to(match, me, at);
         }
     }
-    if (!target && match.now() - planned_ > 20 && (path_.empty() || step_ >= path_.size())) go_to(match.now(), me, paths_->anywhere(uint32_t(random() * 1e6f)));
+    if (!target && match.now() - planned_ > 20 && (path_.empty() || step_ >= path_.size())) go_to(match, me, paths_->anywhere(uint32_t(random() * 1e6f)));
     if (!path_.empty() && step_ < path_.size()) {
         if (!visible) look_at(eye.at, path_[std::min(path_.size() - 1, step_ + 2)] + float3(0, 1.1f, 0), 6);
         if (follow(match, me, in, !visible)) path_.clear();
@@ -286,7 +299,7 @@ void Bot::hide(const Match& match, const Player& player, Input& in) {
             if (spot.at.y > 1 && spot.at.y < 2) score -= 20;  // Shelves need a jump that bots cannot make.
             if (score > best_score) best_score = score, best = at;
         }
-        go_to(match.now(), me, best);
+        go_to(match, me, best);
     };
 
     if (stage == Stage::kHiding && !me.chosen && waited > patience_) {

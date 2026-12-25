@@ -12,6 +12,7 @@ namespace {
 constexpr float kSpacing = 0.5f;
 constexpr float kHeadroom = 1.8f;
 constexpr float kLongestDrop = 4.5f;
+constexpr float kElbowRoom = 0.36f;  // From the middle of a Hunter to the side, and a little more.
 }  // namespace
 
 Paths::Paths(const Map& map) : lo_(map.lo) {
@@ -111,7 +112,7 @@ int Paths::nearest(float3 p, bool reachable) const {
     return best;
 }
 
-std::vector<float3> Paths::find(float3 from, float3 to) const {
+std::vector<float3> Paths::find(float3 from, float3 to, const std::vector<Thing>& things) const {
     const int a = nearest(from, false), b = nearest(to, true);
     if (a < 0 || b < 0) return {};
     // Kept from search to search, because clearing them would take longer than most searches.
@@ -119,14 +120,28 @@ std::vector<float3> Paths::find(float3 from, float3 to) const {
         float cost = 0;
         int came = -1;
         uint32_t search = 0;
+        float extra = 0;  // Metres that going through here counts for on top.
     };
     thread_local std::vector<Seen> seen;
     thread_local uint32_t search = 0;
     if (seen.size() < nodes_.size() || ++search == 0) seen.assign(nodes_.size(), {}), search = 1;
     const auto at = [&](size_t n) -> Seen& {
-        if (seen[n].search != search) seen[n] = {1e9f, -1, search};
+        if (seen[n].search != search) seen[n] = {1e9f, -1, search, 0};
         return seen[n];
     };
+    for (const Thing& t : things) {
+        const float reach = length(float2(t.size.x, t.size.z)) * 0.5f + kElbowRoom;
+        const Quat back = inverse(t.pose.turn);
+        for (int z = int((t.pose.position.z - reach - lo_.z) / kSpacing); z <= int((t.pose.position.z + reach - lo_.z) / kSpacing); ++z)
+            for (int x = int((t.pose.position.x - reach - lo_.x) / kSpacing); x <= int((t.pose.position.x + reach - lo_.x) / kSpacing); ++x) {
+                if (x < 0 || z < 0 || x >= across_ || z >= deep_) continue;
+                for (uint32_t n : columns_[size_t(z * across_ + x)]) {
+                    const float3 d = rotate(back, nodes_[n].at - t.pose.position);
+                    const bool beside = abs(d.x) < t.size.x * 0.5f + kElbowRoom && abs(d.z) < t.size.z * 0.5f + kElbowRoom;
+                    if (beside && d.y > -kHeadroom && d.y < t.size.y - Gait().step_up) at(n).extra = 8;
+                }
+            }
+    }
     using Entry = std::pair<float, int>;
     std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> open;
     auto guess = [&](int n) { return length(nodes_[size_t(n)].at - nodes_[size_t(b)].at); };
@@ -139,8 +154,8 @@ std::vector<float3> Paths::find(float3 from, float3 to) const {
         const float so_far = at(size_t(n)).cost;
         if (total > so_far + guess(n) + 0.01f) continue;
         for (uint32_t m : nodes_[size_t(n)].next) {
-            const float c = so_far + length(nodes_[m].at - nodes_[size_t(n)].at);
             Seen& next = at(m);
+            const float c = so_far + length(nodes_[m].at - nodes_[size_t(n)].at) + next.extra;
             if (c >= next.cost) continue;
             next.cost = c;
             next.came = n;
