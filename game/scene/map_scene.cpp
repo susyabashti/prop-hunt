@@ -151,6 +151,7 @@ bool make_map_scene(const MapFile& map, std::shared_ptr<const Model> shapes, Sce
         i.material = meshes.material_of(part);
         i.transparent = part.material >= 0 && model.materials[size_t(part.material)].glass;
         i.cutout = part.material >= 0 && model.materials[size_t(part.material)].cutout;
+        i.grass = part.material >= 0 && model.materials[size_t(part.material)].name == "Grass";
         scene.instances.push_back(i);
         const Aabb box = box_around(i.transform, part.bounds);
         all = {min(all.lo, box.lo), max(all.hi, box.hi)};

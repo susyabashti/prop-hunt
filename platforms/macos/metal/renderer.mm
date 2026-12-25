@@ -5,6 +5,7 @@
 #include <chrono>
 #include <map>
 
+#include "metal/effects_renderer.h"
 #include "metal/pictures.h"
 
 namespace ph {
@@ -58,6 +59,8 @@ public:
         if (!library_) return fail(error, @"Could not load the shaders", e);
         if (!device.supportsRaytracing) return fail(error, @"This GPU cannot trace rays", nil);
         if (!make_pipelines(error)) return false;
+        if (!effects_.start(device, library_, queue_, MTLPixelFormatRG11B10Float, MTLPixelFormatDepth32Float, 4, kFramesInFlight, &e))
+            return fail(error, @"Could not build the effects", e);
         make_buffers(scene);
         @autoreleasepool {  // Lets go of everything that was only needed for loading.
             if (!load_images(scene, [shaders.URLByDeletingLastPathComponent URLByAppendingPathComponent:@"packed-pictures"], error)) return false;
@@ -111,6 +114,7 @@ public:
         have_previous_ = true;
         memcpy(mine.frame.contents, &f, sizeof f);
         update_moving(scene, mine);
+        effects_.update(scene, f, slot);
         ViewDraws views[kViews];
         std::array<bool, kCameraView> drawn = {};
         for (int i = 0; i < PH_CASCADES; ++i) drawn[size_t(i)] = redraw >> i & 1;
@@ -127,7 +131,7 @@ public:
         draw_depth(commands, camera, mine);
         run_occlusion(commands, mine);
         run_air(commands, mine);
-        draw_main(commands, camera, mine);
+        draw_main(commands, camera, mine, slot);
         run_bloom(commands, mine);
         draw_final(commands, target, mine, slot);
         if (drawable) [commands presentDrawable:drawable];
@@ -290,7 +294,9 @@ private:
     }
 
     static GpuInstance gpu_instance(const Scene& scene, const Instance& s) {
-        return {s.transform, s.mesh, s.material, lamps_reaching(scene, s), (s.hunter ? PH_HUNTER : 0u) | (s.in_hand ? PH_IN_HAND : 0u)};
+        const uint32_t struck = uint32_t(clamp(s.struck, 0.f, 1.f) * 255 + 0.5f);
+        return {s.transform, s.mesh, s.material, lamps_reaching(scene, s),
+                (s.hunter ? PH_HUNTER : 0u) | (s.in_hand ? PH_IN_HAND : 0u) | (s.grass ? PH_GRASS : 0u) | struck << PH_STRUCK_SHIFT};
     }
 
     // Objects that share a shape sit together, so they can be drawn in one go.
@@ -846,7 +852,7 @@ private:
         [enc endEncoding];
     }
 
-    void draw_main(id<MTLCommandBuffer> commands, const ViewDraws& draws, PerFrame& mine) {
+    void draw_main(id<MTLCommandBuffer> commands, const ViewDraws& draws, PerFrame& mine, uint32_t slot) {
         MTLRenderPassDescriptor* d = [MTLRenderPassDescriptor renderPassDescriptor];
         d.colorAttachments[0].texture = colour4_;
         d.colorAttachments[0].loadAction = MTLLoadActionClear;
@@ -882,6 +888,7 @@ private:
             [enc setRenderPipelineState:glass_pipeline_];
             issue(enc, draws.clear, mine);
         }
+        effects_.draw(enc, slot, mine.frame, lights_, shadow_, air_total_, light_->bounce, half_depth_);
         [enc setRenderPipelineState:resolve_pipeline_];
         [enc setTileTexture:lit_ atIndex:0];
         [enc dispatchThreadsPerTile:MTLSizeMake(enc.tileWidth, enc.tileHeight, 1)];
@@ -934,6 +941,7 @@ private:
     id<MTLTexture> shadow_, kept_shadow_, air_[2], air_total_;
     id<MTLTexture> colour4_, depth4_, lit_, half_depth_, half_normal_, occlusion_raw_, occlusion_, bloom_, bloom_levels_[kBloomLevels];
     StoredLight stored_[kPhaseCount], blended_, *light_ = nullptr;
+    EffectsRenderer effects_;
     PerFrame frames_[kFramesInFlight];
     dispatch_semaphore_t in_flight_;
     std::vector<float4> spheres_;

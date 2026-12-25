@@ -25,7 +25,7 @@ add_library(game STATIC
   net/server.cpp
   net/steady.cpp
   net/view.cpp
-  play/effects.cpp
+  play/effects.cpp play/effects_stage.cpp
   play/hands.cpp
   play/hosted_match.cpp
   play/hud.cpp
