@@ -1,10 +1,12 @@
 // Checks that what is drawn is what the match says, by playing a round without a screen.
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <string>
 
 #include "check.h"
 #include "play/rehearsal.h"
+#include "render/sprites.h"
 
 using namespace ph;
 
@@ -48,6 +50,12 @@ void shows_the_match(Team team) {
         const int objects = int(s.things().size()) + (s.me().alive && s.me().team == Team::kProps);
         CHECK(plain >= objects, "%d pieces for %d objects", plain, objects);
         CHECK(length(show->camera().position - view.at) == 0 && show->camera().field_of_view <= 80, "the camera is somewhere else");
+        if (picture && std::strstr(picture, "firing")) {
+            const long fire = std::count_if(scene.sprites.begin(), scene.sprites.end(), [&](const GpuSprite& p) {
+                return int(p.look.x) == PH_SPRITE_FIRE && length(p.at_size.xyz() - view.at) < 2;
+            });
+            CHECK(fire > 0 && !scene.flashes.empty(), "%s: %ld balls of fire and %zu lights", picture, fire, scene.flashes.size());
+        }
         most_hunters = std::max(most_hunters, int(s.hunters().size()));
         armed += hands > 0;
     }, error);
