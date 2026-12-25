@@ -38,7 +38,7 @@ struct Stage {
         motion.act(e);
     }
     void step(float seconds = kFrame) {
-        const float follow = f.grounded ? 1 - exp(-PlayerTuning().ground_response * seconds) : 0.f;
+        const float follow = f.grounded ? 1 - ph::exp(-PlayerTuning().ground_response * seconds) : 0.f;
         f.velocity.x = mix(f.velocity.x, wanted.x, follow), f.velocity.z = mix(f.velocity.z, wanted.z, follow);
         f.position += f.velocity * seconds;
         motion.update(f, seconds, ground);
@@ -59,7 +59,7 @@ struct Stage {
     // Sets off in a direction, counted in degrees to the left of where they look.
     void go(float speed, float left) {
         const float a = f.yaw + kPi + radians(left);
-        wanted = float3(sin(a), 0, cos(a)) * speed;
+        wanted = float3(ph::sin(a), 0, ph::cos(a)) * speed;
     }
 };
 
@@ -94,7 +94,7 @@ void standing_is_alive(const Hunter& who) {
         const float3 face = s.bone("head").c[2].xyz();
         s.run(14, [&] {
             slid = max(slid, max(length(s.at("foot_l") - left), length(s.at("foot_r") - right)));
-            turned = max(turned, acos(clamp(dot(face, s.bone("head").c[2].xyz()), -1, 1)));
+            turned = max(turned, ph::acos(clamp(dot(face, s.bone("head").c[2].xyz()), -1, 1)));
             moved = max(moved, length(s.at("hand_r") - hand));
         });
         CHECK(slid < 0.003f, "%s with the %s: a foot slid %.1f mm", who.id.c_str(), weapon, double(slid * 1000));
@@ -171,8 +171,8 @@ void aim_follows_the_look(const Hunter& who) {
                 s.go(speed, 30);
                 s.run(1.2f);
                 const float3 barrel = s.weapon().c[2].xyz();
-                const float3 look(-sin(s.f.yaw) * cos(s.f.pitch), sin(s.f.pitch), -cos(s.f.yaw) * cos(s.f.pitch));
-                const float off = acos(clamp(dot(normalize(barrel), look), -1, 1)) * 180 / kPi;
+                const float3 look(-ph::sin(s.f.yaw) * ph::cos(s.f.pitch), ph::sin(s.f.pitch), -ph::cos(s.f.yaw) * ph::cos(s.f.pitch));
+                const float off = ph::acos(clamp(dot(normalize(barrel), look), -1, 1)) * 180 / kPi;
                 CHECK(off < (speed > 0 ? 9 : 6), "%s with the %s looking up %.0f at %.0f m/s: the barrel is %.1f degrees off", who.id.c_str(), weapon, double(pitch), double(speed), double(off));
             }
 }
