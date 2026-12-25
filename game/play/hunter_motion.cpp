@@ -506,6 +506,7 @@ HunterPose HunterMotion::hold(const Client::Figure& f, const HunterPose& body, f
     const bool shooting = w.fire && s.shots[0] < max(0.45f, w.fire->length);
     const bool aiming = w.aim[0] && (f.aiming || shooting) && s.doing == Doing::kNothing && !f.dazzled;
     s.aim = towards(s.aim, aiming ? 1.f : 0.f, seconds / (!aiming ? 0.22f : shooting ? 0.07f : max(rules.aim_time, 0.05f)));
+    if (!w.aim[0]) s.aim = 0;  // Nothing to aim with, whatever the figure says.
 
     HunterPose loose = body;  // Arms as they swing or hang, with the weapon in the right hand.
     loose.turn[kChest] = loose.turn[kHead] = Quat{};

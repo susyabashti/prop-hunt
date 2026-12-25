@@ -268,6 +268,17 @@ void reloads_follow_the_figure(const Hunter& who) {
     CHECK(length(left_hand(s) - held) < 0.02f, "%s: the left hand is still %.0f mm away after the reload was called off", who.id.c_str(), double(length(left_hand(s) - held) * 1000));
 }
 
+// There is nothing to aim with a knife or a mallet, but a figure may still say so from the very first frame.
+void blades_cannot_aim(const Hunter& who) {
+    for (const char* id : {"karambit", "mallet"}) {
+        Stage calm(who, id), s(who, id);
+        s.f.aiming = true;
+        calm.run(0.5f), s.run(0.5f);
+        const float off = length(s.at("hand_r") - calm.at("hand_r"));
+        CHECK(off < 0.001f, "%s: aiming with the %s moves the hand by %.0f mm", who.id.c_str(), id, double(off * 1000));
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -295,6 +306,7 @@ int main() {
         nothing_jumps(who);
         feet_find_the_stairs(who);
         reloads_follow_the_figure(who);
+        blades_cannot_aim(who);
     }
     printf("%d Hunters checked\n", checked);
     return report();
