@@ -34,6 +34,7 @@ add_library(game STATIC
   play/hosted_match.cpp
   play/hud.cpp
   play/hunter_figures.cpp
+  play/hunter_motion.cpp
   play/hunters.cpp
   play/match_scene.cpp
   play/pieces.cpp
@@ -153,3 +154,8 @@ target_link_libraries(map_check PRIVATE game)
 add_executable(map_sample ${PROJECT_SOURCE_DIR}/tools/map_sample.cpp)
 target_link_libraries(map_sample PRIVATE game)
 add_test(NAME map-village COMMAND map_check village ${PROJECT_SOURCE_DIR}/content)
+
+add_executable(motion_tests tests/motion_tests.cpp)
+target_compile_definitions(motion_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
+target_link_libraries(motion_tests PRIVATE game)
+add_test(NAME motion COMMAND motion_tests)

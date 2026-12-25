@@ -1,0 +1,313 @@
+// Checks on how Hunters move: feet that hold the ground, hands that hold the weapon, and no jumps from one moment to the next.
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "check.h"
+#include "play/hunter_motion.h"
+#include "sim/player.h"
+#include "sim/weapons.h"
+
+using namespace ph;
+
+namespace {
+
+constexpr float kFrame = 1.f / 60;
+
+struct Hunter {
+    std::string id;
+    std::shared_ptr<const Model> model;
+    std::shared_ptr<const HunterMoves> moves;
+};
+
+// A Hunter played by a script, and what can be measured on them.
+struct Stage {
+    const Hunter& who;
+    HunterMotion motion;
+    Client::Figure f;
+    HunterMotion::Ground ground;
+    float3 wanted;  // The speed they are getting to, as quickly as the rules allow.
+    std::vector<float4x4> bones;
+    float4x4 place;
+
+    explicit Stage(const Hunter& hunter, const char* weapon) : who(hunter), motion(hunter.moves) { f.weapon = uint8_t(find_weapon(weapon)); }
+
+    void act(What what, int amount = 0) {
+        Event e;
+        e.what = what, e.player = f.player, e.detail = f.weapon, e.amount = int16_t(amount);
+        motion.act(e);
+    }
+    void step(float seconds = kFrame) {
+        const float follow = f.grounded ? 1 - exp(-PlayerTuning().ground_response * seconds) : 0.f;
+        f.velocity.x = mix(f.velocity.x, wanted.x, follow), f.velocity.z = mix(f.velocity.z, wanted.z, follow);
+        f.position += f.velocity * seconds;
+        motion.update(f, seconds, ground);
+        motion.stance().place(who.model->nodes, bones);
+        place = motion.place();
+    }
+    // Goes on for a while, `each` frame by frame.
+    template <typename Each>
+    void run(float seconds, Each each) {
+        for (int i = 0, n = int(seconds / kFrame + 0.5f); i < n; ++i) step(), each();
+    }
+    void run(float seconds) {
+        run(seconds, [] {});
+    }
+    float4x4 bone(const char* name) const { return place * bones[size_t(who.model->find_node(name))]; }
+    float3 at(const char* name) const { return bone(name).c[3].xyz(); }
+    float4x4 weapon() const { return place * motion.weapon(); }
+    // Sets off in a direction, counted in degrees to the left of where they look.
+    void go(float speed, float left) {
+        const float a = f.yaw + kPi + radians(left);
+        wanted = float3(sin(a), 0, cos(a)) * speed;
+    }
+};
+
+// The fastest any joint turns or moves between two frames, seen from the Hunter.
+struct Smoothness {
+    std::vector<float4x4> before;
+    float fastest = 0, fastest_blow = 0;
+    std::string where, where_blow;
+
+    void look(const Stage& s, const std::string& moment) {
+        if (!before.empty())
+            for (const char* name : {"pelvis", "spine_03", "head", "hand_l", "hand_r", "lowerarm_l", "lowerarm_r", "calf_l", "calf_r", "foot_l", "foot_r"}) {
+                const size_t i = size_t(s.who.model->find_node(name));
+                const float speed = length(s.bones[i].c[3].xyz() - before[i].c[3].xyz()) / kFrame;
+                const bool blow = moment == "swinging";
+                if (speed > (blow ? fastest_blow : fastest)) (blow ? fastest_blow : fastest) = speed, (blow ? where_blow : where) = std::string(name) + " " + moment;
+            }
+        before = s.bones;
+    }
+};
+
+const char* const kIds[] = {"mp5", "m4a1-s", "ak-47", "remington-870", "desert-eagle", "karambit", "mallet"};
+
+// Whoever stands still moves all the same, but the feet stay where they are.
+void standing_is_alive(const Hunter& who) {
+    for (const char* weapon : kIds) {
+        Stage s(who, weapon);
+        s.run(1);
+        const float3 left = s.at("foot_l"), right = s.at("foot_r");
+        float slid = 0, turned = 0, moved = 0;
+        const float3 hand = s.at("hand_r");
+        const float3 face = s.bone("head").c[2].xyz();
+        s.run(14, [&] {
+            slid = max(slid, max(length(s.at("foot_l") - left), length(s.at("foot_r") - right)));
+            turned = max(turned, acos(clamp(dot(face, s.bone("head").c[2].xyz()), -1, 1)));
+            moved = max(moved, length(s.at("hand_r") - hand));
+        });
+        CHECK(slid < 0.003f, "%s with the %s: a foot slid %.1f mm", who.id.c_str(), weapon, double(slid * 1000));
+        CHECK(turned > radians(20), "%s with the %s only turned the head by %.0f degrees", who.id.c_str(), weapon, double(turned * 180 / kPi));
+        CHECK(moved > 0.05f, "%s with the %s only moved the hand by %.0f mm", who.id.c_str(), weapon, double(moved * 1000));
+        // With empty arms the hands hang beside the hips, not in front of them.
+        if (weapon_table()[s.f.weapon].slot != WeaponSlot::kPrimary)
+            for (const char* name : {"hand_l", "hand_r"}) {
+                const float3 at = (inverse(s.place) * float4(s.at(name), 1)).xyz();
+                CHECK(at.y < 1.06f && abs(at.z) < 0.17f && abs(at.x) > 0.18f, "%s: %s hangs at %.2f %.2f %.2f", who.id.c_str(), name, double(at.x), double(at.y), double(at.z));
+            }
+    }
+}
+
+// The foot that carries the weight stays where it is, whichever way and however fast they go.
+void feet_hold_the_ground(const Hunter& who) {
+    Stage still(who, "ak-47");
+    still.run(0.5f);
+    const float down = still.at("ball_l").y + 0.003f;  // The ball of a foot that stands.
+    for (float speed : {1.8f, 2.6f, 3.0f, 4.32f, 4.6f, 6.2f})
+        for (float left : {0.f, 20.f, 45.f, 90.f, 135.f, 180.f, -45.f, -90.f, -135.f}) {
+            if (speed > 5 && abs(left) > 45) continue;
+            Stage s(who, "ak-47");
+            s.go(speed, left);
+            s.run(1.5f);
+            float lowest = 1, slid = 0;
+            float3 before[2] = {s.at("ball_l"), s.at("ball_r")};
+            int steps = 0;
+            s.run(2, [&] {
+                int i = 0;
+                for (const char* name : {"ball_l", "ball_r"}) {
+                    const float3 at = s.at(name);
+                    // On the ground, and staying there.
+                    if (at.y < down && before[i].y < down) slid += length(float2(at.x - before[i].x, at.z - before[i].z)), ++steps;
+                    lowest = min(lowest, at.y);
+                    before[i++] = at;
+                }
+            });
+            CHECK(steps > 20, "%s at %.1f m/s, %.0f degrees: the feet hardly touch the ground", who.id.c_str(), double(speed), double(left));
+            const float worst = slid / (float(steps + 1) * kFrame) / speed;
+            CHECK(worst < 0.17f, "%s at %.1f m/s, %.0f degrees: the feet slide at %.0f%% of the speed", who.id.c_str(), double(speed), double(left), double(worst * 100));
+            CHECK(lowest > -0.012f, "%s at %.1f m/s, %.0f degrees: a foot goes %.0f mm into the ground", who.id.c_str(), double(speed), double(left), double(-lowest * 1000));
+        }
+}
+
+// Looking around, the feet stay until the hips have to follow. Then they step.
+void turning_takes_steps(const Hunter& who) {
+    Stage s(who, "ak-47");
+    s.run(1);
+    const float3 left = s.at("foot_l");
+    float slid = 0;
+    for (int i = 0; i < 12; ++i) s.f.yaw += radians(2.5f), s.step(), slid = max(slid, length(s.at("foot_l") - left));
+    CHECK(slid < 0.004f, "%s: a foot slid %.1f mm in a turn of 30 degrees", who.id.c_str(), double(slid * 1000));
+    float highest = 0;
+    s.run(1.5f, [&] { highest = max(highest, max(s.at("foot_l").y, s.at("foot_r").y)); });
+    CHECK(highest > 0.10f, "%s: the feet never left the ground, %.3f m", who.id.c_str(), double(highest));
+    // Afterwards both point the way they did at first, seen from the Hunter.
+    Stage fresh(who, "ak-47");
+    fresh.run(1);
+    for (const char* name : {"foot_l", "foot_r"}) {
+        const float3 a = (inverse(s.place) * float4(s.at(name), 1)).xyz(), b = (inverse(fresh.place) * float4(fresh.at(name), 1)).xyz();
+        CHECK(length(a - b) < 0.02f, "%s: %s ends %.0f mm from its place", who.id.c_str(), name, double(length(a - b) * 1000));
+    }
+}
+
+// Aiming, the barrel points where the Hunter looks, and the eye is behind it.
+void aim_follows_the_look(const Hunter& who) {
+    for (const char* weapon : {"mp5", "m4a1-s", "ak-47", "remington-870", "desert-eagle"})
+        for (float pitch : {-80.f, -55.f, -20.f, 0.f, 30.f, 60.f, 80.f})
+            for (float speed : {0.f, 3.f}) {
+                Stage s(who, weapon);
+                s.f.aiming = true;
+                s.f.pitch = radians(pitch);
+                s.go(speed, 30);
+                s.run(1.2f);
+                const float3 barrel = s.weapon().c[2].xyz();
+                const float3 look(-sin(s.f.yaw) * cos(s.f.pitch), sin(s.f.pitch), -cos(s.f.yaw) * cos(s.f.pitch));
+                const float off = acos(clamp(dot(normalize(barrel), look), -1, 1)) * 180 / kPi;
+                CHECK(off < (speed > 0 ? 9 : 6), "%s with the %s looking up %.0f at %.0f m/s: the barrel is %.1f degrees off", who.id.c_str(), weapon, double(pitch), double(speed), double(off));
+            }
+}
+
+// The left hand stays on the weapon through every blend.
+void both_hands_hold_on(const Hunter& who) {
+    for (const char* weapon : {"mp5", "m4a1-s", "ak-47", "remington-870"}) {
+        Stage s(who, weapon);
+        s.run(0.5f);
+        const auto grip = [&] { return (inverse(s.weapon()) * float4(s.at("hand_l"), 1)).xyz(); };
+        const float3 first = grip();
+        float worst = 0;
+        const auto watch = [&] { worst = max(worst, length(grip() - first)); };
+        s.go(4.4f, 0), s.run(1, watch);
+        s.f.aiming = true, s.go(3, 90), s.run(0.6f, watch);
+        s.f.aiming = false, s.go(6.2f, 0), s.run(0.8f, watch);
+        s.go(0, 0), s.run(5, watch);
+        CHECK(worst < 0.16f, "%s: the left hand moves %.0f mm along the %s", who.id.c_str(), double(worst * 1000), weapon);
+    }
+}
+
+// Whatever happens and whenever, nothing jumps.
+void nothing_jumps(const Hunter& who) {
+    for (const char* weapon : kIds) {
+        const Weapon& w = weapon_table()[size_t(find_weapon(weapon))];
+        Stage s(who, weapon);
+        Smoothness smooth;
+        const auto go = [&](float seconds, const char* moment) {
+            s.run(seconds, [&] { smooth.look(s, moment); });
+        };
+        go(0.5f, "standing");
+        s.go(4.4f, 0), go(0.6f, "setting off");
+        s.go(4.4f, 90), go(0.6f, "going left");
+        s.go(4.4f, 180), go(0.6f, "going back");
+        s.go(4.4f, -45), go(0.6f, "going right");
+        s.go(6.3f, 0), go(0.6f, "sprinting");
+        s.go(0, 0), go(0.6f, "stopping");
+        if (w.magazine) {
+            s.f.aiming = true, go(0.4f, "aiming");
+            for (int i = 0; i < 6; ++i) s.act(What::kShot), go(60 / w.shots_per_minute, "shooting");
+            s.f.aiming = false;
+            s.f.reloading = true;
+            if (w.one_at_a_time) {
+                s.act(What::kReload, 1), go(w.reload_start + w.reload, "loading");
+                for (int i = 0; i < 2; ++i) s.act(What::kReload, 2), go(w.reload, "loading on");
+            } else {
+                s.act(What::kReload, 1), go(w.reload_empty, "reloading");
+            }
+            s.act(What::kReloaded), s.f.reloading = false, go(1, "after the reload");
+        } else {
+            for (int i = 0; i < 4; ++i) s.act(What::kSwing), go(60 / w.shots_per_minute, "swinging");
+        }
+        s.f.dazzled = true, go(0.7f, "dazzled"), s.f.dazzled = false, go(0.7f, "after the flash");
+        const uint8_t other = uint8_t((s.f.weapon + 3) % weapon_table().size());
+        s.f.weapon = other, s.act(What::kDraw), go(0.7f, "changing weapons");
+        s.act(What::kJump), s.f.grounded = false;
+        s.f.velocity = {0, 6.2f, 0};
+        while (s.f.position.y > 0 || s.f.velocity.y > 0) s.f.velocity.y -= 19 * kFrame, go(kFrame, "jumping");
+        s.f.position.y = 0, s.f.velocity = {}, s.f.grounded = true, go(0.7f, "landing");
+        CHECK(smooth.fastest < 12, "%s with the %s: %s at %.1f m/s", who.id.c_str(), weapon, smooth.where.c_str(), double(smooth.fastest));
+        CHECK(smooth.fastest_blow < 20, "%s with the %s: %s at %.1f m/s", who.id.c_str(), weapon, smooth.where_blow.c_str(), double(smooth.fastest_blow));
+    }
+}
+
+// On stairs each foot finds its own step.
+void feet_find_the_stairs(const Hunter& who) {
+    Stage s(who, "ak-47");
+    s.ground = [](float3 at) { return 0.17f * floor(at.z / 0.30f); };
+    s.f.position = {0, s.ground({0, 0, 0.45f}), 0.45f};
+    s.f.yaw = kPi;
+    s.run(1);
+    for (const char* name : {"foot_l", "foot_r"}) {
+        const float3 at = s.at(name);
+        const float above = at.y - s.ground(at);
+        CHECK(above > 0.04f && above < 0.13f, "%s: %s is %.0f mm above its step", who.id.c_str(), name, double(above * 1000));
+    }
+}
+
+// The figure has the last word: a reload that was called off ends, and one whose start got lost still shows.
+void reloads_follow_the_figure(const Hunter& who) {
+    const auto left_hand = [](const Stage& s) { return (inverse(s.weapon()) * float4(s.at("hand_l"), 1)).xyz(); };
+    Stage quiet(who, "ak-47");
+    quiet.run(1);
+    const float3 held = left_hand(quiet);
+    Stage s(who, "ak-47");
+    s.run(1);
+    s.f.reloading = true;  // No event.
+    float furthest = 0;
+    s.run(1.2f, [&] { furthest = max(furthest, length(left_hand(s) - held)); });
+    CHECK(furthest > 0.2f, "%s: the left hand only went %.0f mm to reload", who.id.c_str(), double(furthest * 1000));
+    s.f.reloading = false;
+    s.run(0.5f);
+    CHECK(length(left_hand(s) - held) < 0.02f, "%s: the left hand is still %.0f mm away after the reload was called off", who.id.c_str(), double(length(left_hand(s) - held) * 1000));
+}
+
+// There is nothing to aim with a knife or a mallet, but a figure may still say so from the very first frame.
+void blades_cannot_aim(const Hunter& who) {
+    for (const char* id : {"karambit", "mallet"}) {
+        Stage calm(who, id), s(who, id);
+        s.f.aiming = true;
+        calm.run(0.5f), s.run(0.5f);
+        const float off = length(s.at("hand_r") - calm.at("hand_r"));
+        CHECK(off < 0.001f, "%s: aiming with the %s moves the hand by %.0f mm", who.id.c_str(), id, double(off * 1000));
+    }
+}
+
+}  // namespace
+
+int main() {
+    int checked = 0;
+    for (const char* id : {"marshal", "nonna", "tinker", "harbormaster"}) {
+        std::string error;
+        Hunter who = {id, nullptr, nullptr};
+        const auto moves = load_model(PH_CONTENT "/characters/" + who.id + "-moves.glb", error);
+        if (!moves) {
+            printf("%s\n", error.c_str());
+            continue;
+        }
+        who.model = load_model(PH_CONTENT "/characters/" + who.id + ".glb", error);
+        CHECK(who.model, "%s", error.c_str());
+        if (!who.model) continue;
+        who.moves = read_hunter_moves(*who.model, *moves, error);
+        CHECK(who.moves, "%s: %s", id, error.c_str());
+        if (!who.moves) continue;
+        ++checked;
+        standing_is_alive(who);
+        feet_hold_the_ground(who);
+        turning_takes_steps(who);
+        aim_follows_the_look(who);
+        both_hands_hold_on(who);
+        nothing_jumps(who);
+        feet_find_the_stairs(who);
+        reloads_follow_the_figure(who);
+        blades_cannot_aim(who);
+    }
+    printf("%d Hunters checked\n", checked);
+    return report();
+}

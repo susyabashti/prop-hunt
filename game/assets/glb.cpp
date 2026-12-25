@@ -652,7 +652,7 @@ private:
     }
 
     bool check_limits() {
-        if (out_.parts.empty()) return fail("The file has no shapes to draw");
+        if (out_.parts.empty() && out_.clips.empty()) return fail("The file has no shapes to draw");  // A file with only movements is fine.
         if (!out_.influences.empty()) out_.influences.resize(out_.vertices.size(), GpuInfluence{});
         return true;
     }
