@@ -29,6 +29,8 @@ def together(body, idle, low):
 # What the left hand does is in PICKED in hunters/<id>/__init__.py. Seen from the head: where the wrist goes, where the knuckles point, and the way from the first finger to the last.
 # fingers: how far each one closes, in degrees per joint. nod: how the head moves. at: when.
 
+ELBOW = np.array([0.45, -0.90, 0.45])  # Low and ahead, as people greet. Out to the side it lifts the whole sleeve.
+
 
 def picked(body, who, base, fps=30):
     """base() gives the first moment of the idle with the weapon."""
@@ -72,6 +74,6 @@ def picked(body, who, base, fps=30):
                     q = q @ turn(across0, body.closes * a * (1 if j < 3 else 0.7) * (1 if f != "thumb" or j > 1 else 0))
                     D[m] = turned @ part_way(start.T @ P.D[m], hand.T @ q, w)
             P.D["clavicle_l"] = turn(C @ UP, -6 * w) @ turn(C @ FRONT, 9 * w) @ P.D["clavicle_l"]
-            put_hand(body, P, "l", (np.eye(3), np.zeros(3)), goal, D, C @ np.array([0.85, -0.75, 0.10 + 0.2 * w]))
+            put_hand(body, P, "l", (np.eye(3), np.zeros(3)), goal, D, C @ (np.array([0.85, -0.75, 0.10]) * (1 - w) + ELBOW * w))
         poses.append(P)
     return poses, dict(length=n, faces=[dict(name=k["face"], start=round(k["at"][0] - 0.1, 2), end=round(n - 0.35, 2))])

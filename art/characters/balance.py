@@ -6,7 +6,7 @@ bones of the arm cloth may stay as it is, and what is left of anything further o
 chest is and how far the rest comes back to it; seat, how far the trousers go back behind the hips, and thigh, how far they go back in front, in
 metres; knee, how much wider they get around it, as a share; crotch, how far it is below the joints of the hips and how far down it should go. joints.py
 reads band, for an apron that is tied over a dress; fall, for a skirt that hangs below the knees; underarm, for wide sleeves: how many points of the cloth share the pull of a raised arm; gusset,
-the same for loose trousers whose legs meet low down; and tuck, how much further in, in metres, lies what a sleeve, a vest or a scarf covers."""
+the same for loose trousers whose legs meet low down; relax, for knots in the cloth: where they are; and tuck, how much further in, in metres, lies what a sleeve, a vest or a scarf covers."""
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 
