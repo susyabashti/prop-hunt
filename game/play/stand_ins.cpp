@@ -58,7 +58,7 @@ StandInWeapon make(Gunsmith& g, const char* which) {
         g.box(w, {0.008f, 0.040f, 0.012f}, {0, 0.098f, 0.34f}, g.steel, 0, 0.002f);
         g.box(w, {0.006f, 0.026f, 0.012f}, {-0.011f, 0.107f, -0.03f}, g.steel, 0, 0.002f);
         g.box(w, {0.006f, 0.026f, 0.012f}, {0.011f, 0.107f, -0.03f}, g.steel, 0, 0.002f);
-        w.muzzle = {0, 0.065f, 0.47f}, w.support = {0, 0.03f, 0.27f}, w.sight = 0.122f;
+        w.muzzle = {0, 0.065f, 0.47f}, w.port = {-0.02f, 0.075f, 0.08f}, w.support = {0, 0.03f, 0.27f}, w.sight = 0.122f;
     } else if (id == "m4a1-s") {
         g.box(w, {0.042f, 0.080f, 0.21f}, {0, 0.06f, 0.055f}, g.steel);
         g.box(w, {0.052f, 0.058f, 0.24f}, {0, 0.075f, 0.28f}, g.polymer, 0, 0.012f);
@@ -72,7 +72,7 @@ StandInWeapon make(Gunsmith& g, const char* which) {
         g.box(w, {0.005f, 0.034f, 0.05f}, {-0.017f, 0.138f, 0.03f}, g.polymer, 0, 0.002f);  // An open sight.
         g.box(w, {0.005f, 0.034f, 0.05f}, {0.017f, 0.138f, 0.03f}, g.polymer, 0, 0.002f);
         g.box(w, {0.039f, 0.005f, 0.05f}, {0, 0.156f, 0.03f}, g.polymer, 0, 0.002f);
-        w.muzzle = {0, 0.075f, 0.65f}, w.support = {0, 0.045f, 0.29f}, w.sight = 0.140f;
+        w.muzzle = {0, 0.075f, 0.65f}, w.port = {-0.02f, 0.085f, 0.10f}, w.support = {0, 0.045f, 0.29f}, w.sight = 0.140f;
     } else if (id == "ak-47") {
         g.box(w, {0.040f, 0.070f, 0.26f}, {0, 0.060f, 0.06f}, g.steel);
         g.box(w, {0.050f, 0.060f, 0.18f}, {0, 0.060f, 0.285f}, g.wood, 0, 0.014f);
@@ -86,7 +86,7 @@ StandInWeapon make(Gunsmith& g, const char* which) {
         g.box(w, {0.026f, 0.014f, 0.05f}, {0, 0.099f, 0.18f}, g.steel);
         g.box(w, {0.007f, 0.012f, 0.008f}, {-0.009f, 0.111f, 0.16f}, g.steel, 0, 0.002f);
         g.box(w, {0.007f, 0.012f, 0.008f}, {0.009f, 0.111f, 0.16f}, g.steel, 0, 0.002f);
-        w.muzzle = {0, 0.060f, 0.645f}, w.support = {0, 0.035f, 0.29f}, w.sight = 0.128f;
+        w.muzzle = {0, 0.060f, 0.645f}, w.port = {-0.02f, 0.080f, 0.10f}, w.support = {0, 0.035f, 0.29f}, w.sight = 0.128f;
     } else if (id == "remington-870") {
         g.box(w, {0.042f, 0.075f, 0.21f}, {0, 0.055f, 0.055f}, g.steel);
         g.tube(w, 0.012f, 0.55f, {0, 0.075f, 0.15f}, g.steel);
@@ -95,7 +95,7 @@ StandInWeapon make(Gunsmith& g, const char* which) {
         g.box(w, {0.034f, 0.10f, 0.045f}, {0, -0.01f, -0.03f}, g.wood, 34, 0.012f);
         g.box(w, {0.038f, 0.10f, 0.25f}, {0, 0.005f, -0.19f}, g.wood, 10, 0.014f);
         g.box(w, {0.008f, 0.012f, 0.008f}, {0, 0.094f, 0.68f}, g.bright);
-        w.muzzle = {0, 0.075f, 0.70f}, w.support = {0, 0.020f, 0.35f}, w.sight = 0.110f;
+        w.muzzle = {0, 0.075f, 0.70f}, w.port = {-0.02f, 0.070f, 0.09f}, w.support = {0, 0.020f, 0.35f}, w.sight = 0.110f;
     } else if (id == "desert-eagle") {
         g.box(w, {0.032f, 0.045f, 0.255f}, {0, 0.072f, 0.075f}, g.bright);
         g.box(w, {0.028f, 0.030f, 0.17f}, {0, 0.040f, 0.075f}, g.bright);
@@ -104,7 +104,7 @@ StandInWeapon make(Gunsmith& g, const char* which) {
         g.box(w, {0.006f, 0.012f, 0.014f}, {0, 0.099f, 0.185f}, g.steel);
         g.box(w, {0.007f, 0.012f, 0.012f}, {-0.008f, 0.099f, -0.035f}, g.steel, 0, 0.002f);
         g.box(w, {0.007f, 0.012f, 0.012f}, {0.008f, 0.099f, -0.035f}, g.steel, 0, 0.002f);
-        w.muzzle = {0, 0.075f, 0.205f}, w.support = {0.018f, -0.035f, 0.01f}, w.sight = 0.107f;
+        w.muzzle = {0, 0.075f, 0.205f}, w.port = {-0.015f, 0.095f, 0.06f}, w.support = {0.018f, -0.035f, 0.01f}, w.sight = 0.107f;
     } else if (id == "karambit") {
         g.box(w, {0.020f, 0.035f, 0.10f}, {0, 0, 0}, g.polymer, 0, 0.009f);
         g.box(w, {0.006f, 0.034f, 0.06f}, {0, 0.006f, 0.075f}, g.bright, 18, 0.0025f);
@@ -131,7 +131,6 @@ StandIns::StandIns(Scene& scene) {
     skin = paint(scene, 0xC9906B, 0.55f);
     leather = paint(scene, 0x3E2A1D, 0.5f);
     trousers = paint(scene, 0x4C4A45, 0.9f);
-    flare_glow = paint(scene, 0xFFD080, 0.5f, 0, float3(1, 0.62f, 0.25f) * 26.f);
 
     MeshBuilder m(scene, 1);
     const Bones b;
@@ -151,7 +150,6 @@ StandIns::StandIns(Scene& scene) {
     body.shin = limb(0.062f, 0.044f, b.shin);
     body.boot = m.rounded_box({0.10f, 0.11f, 0.28f}, 0.045f, 3);
     sleeve = m.turned({{0, 0, 0}, {0.036f, 0, 0.012f}, {0.044f, 0.05f, 0.02f}, {0.062f, 0.55f, 0.02f}, {0, 0.55f, 0}}, 20);
-    flare = m.turned({{0, 0, 0}, {0.028f, 0.03f, 0.01f}, {0, 0.13f, 0}}, 12);
 }
 
 float3 bend_to(float3 start, float3& end, float upper, float lower, float3 way) {

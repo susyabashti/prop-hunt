@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "assets/model.h"
+#include "assets/painting.h"
 #include "assets/simplify.h"
 #include "check.h"
 #include "core/json.h"
@@ -15,6 +16,7 @@
 #include "render/view.h"
 #include "scene/puppet.h"
 #include "play/hands.h"
+#include "play/weapon_view.h"
 
 using namespace ph;
 
@@ -245,6 +247,36 @@ void puppets_stay_inside_their_bounds() {
     (void)b;
 }
 
+// The arms come along in the file of every weapon, and their pictures are large.
+void models_share_their_pictures() {
+    const auto painted = [](uint8_t own, bool colour) {
+        auto m = std::make_shared<Model>();
+        m->images = {{"glove", {1, 2, 3}, colour}, {"paint", {own, 9}, true}};
+        for (uint32_t i = 1; i <= 2; ++i) {
+            ModelMaterial material;
+            material.values.colour_image = i;
+            m->materials.push_back(material);
+        }
+        return m;
+    };
+    Scene scene;
+    const auto shows = [&](uint32_t model, uint32_t material) { return scene.materials[scene.models[model].first_material + material].colour_image; };
+    const uint32_t a = add_model(scene, painted(4, true)), b = add_model(scene, painted(5, true)), c = add_model(scene, painted(4, false));
+    CHECK(scene.images.size() == 4, "%zu pictures", scene.images.size());
+    CHECK(shows(a, 0) == 1 && shows(a, 1) == 2 && shows(b, 0) == 1 && shows(b, 1) == 3 && shows(c, 0) == 4 && shows(c, 1) == 2, "a model shows the wrong picture");
+
+    // Pictures that the game paints itself have no file to compare. The same painting is the same picture.
+    const auto one = std::make_shared<const Painting>(), other = std::make_shared<const Painting>();
+    const auto weapon = [](const std::shared_ptr<const Painting>& painting) {
+        auto m = std::make_shared<Model>();
+        for (int sheet = 0; sheet < 3; ++sheet) m->images.push_back({"", {}, sheet == 0, painting, sheet});
+        return m;
+    };
+    add_model(scene, weapon(one)), add_model(scene, weapon(other)), add_model(scene, weapon(one));
+    CHECK(scene.images.size() == 10, "%zu pictures with the painted ones", scene.images.size());
+    for (size_t i = 4; i < 10; ++i) CHECK(scene.images[i].painting == (i < 7 ? one : other) && scene.images[i].sheet == int(i - 4) % 3, "the painted pictures are out of order");
+}
+
 void only_the_strongest_expressions_show() {
     auto m = std::make_shared<Model>();
     m->nodes.push_back({"face", -1, {}, 12});
@@ -330,6 +362,88 @@ void automatic_fire_keeps_its_rate() {
         hands.update(scene, {}, 1 / 1000.f);
     }
     CHECK(shots == 14 || shots == 13, "%d shots in a second", shots);
+}
+
+// A weapon of one triangle that lies crooked in the hands, so that aiming has something to put right.
+std::shared_ptr<Model> crooked_gun() {
+    auto m = std::make_shared<Model>();
+    const Quat askew = around({0, 1, 0}, kPi - 0.2f) * around({1, 0, 0}, 0.1f);
+    m->nodes = {{"gun", -1, {{0.1f, -0.15f, -0.4f}, {askew.x, askew.y, askew.z, askew.w}}},
+                {"socket-grip", 0, {{0, -0.03f, 0}, {0, 0, 0, 1}}},
+                {"socket-sight", 0, {{0, 0.06f, 0.1f}, {0, 0, 0, 1}}},
+                {"socket-muzzle", 0, {{0, 0.02f, 0.5f}, {0, 0, 0, 1}}}};
+    ModelPart p;
+    p.mesh = {0, 3, 0, 3};
+    p.bounds = {{-0.1f, -0.1f, -0.1f}, {0.1f, 0.1f, 0.1f}};
+    m->parts.push_back(p);
+    m->vertices.resize(3);
+    m->indices = {0, 1, 2};
+    m->held_view = 50;
+    m->clips.push_back({"fire", 0.26f, {}, {{0.034f, "eject"}}});
+    return m;
+}
+
+// Whatever way a weapon was modelled, aiming brings its sights to the middle of the view. Only the one in hand is drawn.
+void sights_meet_the_middle_of_the_view() {
+    Scene scene;
+    const StandIns shapes(scene);
+    std::vector<std::shared_ptr<const Model>> models(weapon_table().size());
+    Actor me;
+    me.alive = true;
+    me.motion.grounded = true;
+    const size_t rifle = me.loadout.weapon[0], pistol = me.loadout.weapon[1];
+    models[rifle] = models[pistol] = crooked_gun();
+    WeaponView view(scene, shapes, models);
+    const auto shown = [&](size_t puppet) { return scene.instances[scene.puppets[puppet].first_instance].shown; };
+    CameraPose camera;
+    camera.position = {3, 2, 1};
+    camera.yaw = 1, camera.pitch = 0.3f;
+    const auto look = [&](const Actor* who) {
+        for (int i = 0; i < 120; ++i) view.update(scene, who, camera, 1 / 60.f);
+    };
+    // How far from the middle of the view the sight is, and which way it points, in the camera's space.
+    const auto sight = [&](float3& at, float3& ahead) {
+        std::vector<float4x4> places;
+        const Puppet& p = scene.puppets[0];
+        p.pose.place(scene.models[p.model].model->nodes, places);
+        const float4x4 seen = look_along(camera.position, look_direction(camera), {0, 1, 0}) * p.place * places[2];
+        at = seen.c[3].xyz(), ahead = normalize(seen.c[2].xyz());
+    };
+    float3 at, ahead;
+    look(&me);
+    sight(at, ahead);
+    CHECK(shown(0) && !shown(1), "the wrong weapon is in hand");
+    CHECK(at.x > 0.05f && at.y < -0.05f, "at the hip the sight is at %.3f %.3f", at.x, at.y);
+    me.aim = 1;
+    look(&me);
+    sight(at, ahead);
+    CHECK(abs(at.x) < 2e-3f && abs(at.y) < 2e-3f && at.z < -0.2f, "aimed, the sight is at %.4f %.4f %.4f", at.x, at.y, at.z);
+    CHECK(ahead.z < -0.9999f, "aimed, the sight points to %.4f %.4f %.4f", ahead.x, ahead.y, ahead.z);
+    // An empty case comes out when the weapon throws it, a moment after the shot.
+    Event shot;
+    shot.what = What::kShot;
+    shot.detail = int16_t(rifle);
+    view.take_cases();
+    view.act(shot, me);
+    view.update(scene, &me, camera, 0.02f);
+    CHECK(view.take_cases() == 0, "a case came out too early");
+    view.update(scene, &me, camera, 0.02f);
+    CHECK(view.take_cases() == 1 && view.take_cases() == 0, "no empty case, or more than one");
+    // Aimed, shots leave from the middle too.
+    const float3 out = view.muzzle() - camera.position, forward = look_direction(camera);
+    CHECK(dot(out, forward) > 0.3f && length(out - forward * dot(out, forward)) < 0.1f, "shots leave %.2f m from the middle", length(out - forward * dot(out, forward)));
+
+    me.slot = 1;
+    look(&me);
+    CHECK(!shown(0) && shown(1), "the weapon changed, but not in the hands");
+    me.slot = 2;  // Without a model, so a stand-in.
+    look(&me);
+    CHECK(!shown(0) && !shown(1), "a weapon was left in the air");
+    CHECK(view.take_cases() == 0, "a knife has no empty cases");
+    me.slot = 0;
+    look(&me);
+    look(nullptr);
+    CHECK(!shown(0) && !shown(1), "hands without a Hunter");
 }
 
 // Every finished prop must load, fit its description, and keep to the limits in the content pipeline.
@@ -522,10 +636,12 @@ void check_models() {
     broken_files_give_a_reason();
     clips_move_bones_and_faces();
     puppets_stay_inside_their_bounds();
+    models_share_their_pictures();
     only_the_strongest_expressions_show();
     parts_with_simpler_versions_bend_on_their_own();
     hands_finish_a_reload_before_firing();
     automatic_fire_keeps_its_rate();
+    sights_meet_the_middle_of_the_view();
     a_simpler_sheet_keeps_its_rim_and_its_picture();
     a_simpler_ball_stays_whole_and_round();
     finished_props_keep_the_rules();

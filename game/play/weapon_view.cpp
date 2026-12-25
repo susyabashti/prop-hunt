@@ -1,5 +1,8 @@
 #include "play/weapon_view.h"
 
+#include "assets/model.h"
+#include "sim/rules.h"
+
 namespace ph {
 namespace {
 
@@ -14,26 +17,53 @@ void spring(float& at, float& speed, float stiff, float damping, float seconds) 
     }
 }
 
+// The turn that puts a weapon's own axes, +Z ahead and +Y up, straight in front of the eye.
+Quat straightened(const float4x4& from) {
+    const Quat ahead = between(normalize(from.c[2].xyz()), {0, 0, -1});
+    return between(normalize(rotate(ahead, from.c[1].xyz())), {0, 1, 0}) * ahead;
+}
+
+// Where in the world something in the hands seems to be. It is drawn with its own field of view, so this is the same spot on
+// the screen in the world's.
+float3 seen_at(const CameraPose& camera, float3 p) {
+    const float wider = tan(radians(camera.field_of_view) / 2) / tan(radians(camera.hand_field_of_view) / 2);
+    return (inverse(look_along(camera.position, look_direction(camera), {0, 1, 0})) * float4(p.x * wider, p.y * wider, p.z, 1)).xyz();
+}
+
 }  // namespace
 
-WeaponView::WeaponView(Scene& scene, const StandIns& shapes) : shapes_(shapes) {
+WeaponView::WeaponView(Scene& scene, const StandIns& shapes, const std::vector<std::shared_ptr<const Model>>& models) : shapes_(shapes) {
     size_t weapon = 0;
     for (const StandInWeapon& w : shapes.weapons) weapon = std::max(weapon, w.pieces.size());
     slots_ = Slots(scene, int(weapon) + 5, PuppetKind::kInHand, false);
+    hands_.resize(weapon_table().size());
+    for (size_t i = 0; i < std::min(models.size(), hands_.size()); ++i) {
+        if (!models[i]) continue;
+        hands_[i] = std::make_unique<Hands>(scene, add_model(scene, models[i]));
+        hands_[i]->put_away(scene);
+    }
 }
 
-void WeaponView::act(const Event& e) {
+void WeaponView::act(const Event& e, const Actor& me) {
     if (e.what == What::kShot) {
         const Weapon& w = weapon_table()[size_t(e.detail)];
         since_shot_ = 0;
+        if (!hands_[size_t(e.detail)]) ++cases_;
         back_speed_ += 0.55f + 0.42f * min(w.kick_up, 3.f);
     }
     if (e.what == What::kSwing) since_swing_ = 0;
+    // A weapon that has just been swapped for another may still have done something.
+    const size_t weapon = e.what == What::kReloaded || e.detail < 0 ? me.loadout.weapon[me.slot] : size_t(e.detail);
+    if (weapon == me.loadout.weapon[me.slot] && hands_[weapon]) hands_[weapon]->act(e, me);
 }
 
 // Everything here is in the camera's own space: +X is right, +Y is up and -Z is forward.
-void WeaponView::update(Scene& scene, const Actor* me, const CameraPose& camera, float seconds) {
+void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float seconds, bool frenzy) {
+    Hands* const hands = me ? hands_[me->loadout.weapon[me->slot]].get() : nullptr;
+    if (in_use_ && in_use_ != hands) in_use_->put_away(scene);
+    in_use_ = hands;
     if (!me) {
+        cases_ = 0;
         holding_ = false;
         slots_.finish(scene);
         return;
@@ -43,9 +73,6 @@ void WeaponView::update(Scene& scene, const Actor* me, const CameraPose& camera,
         last_yaw_ = camera.yaw, last_pitch_ = camera.pitch, last_fall_ = 0;
         sway_ = {}, back_ = back_speed_ = dip_ = dip_speed_ = 0, since_shot_ = since_swing_ = 10;
     }
-    const Weapon& w = me->weapon();
-    const StandInWeapon& shape = shapes_.weapons[me->loadout.weapon[me->slot]];
-    const float aim = smoothstep(0, 1, me->aim);
 
     // The weapon follows the view a moment late.
     sway_ = sway_ + float2(wrap_angle(camera.yaw - last_yaw_), camera.pitch - last_pitch_);
@@ -68,34 +95,79 @@ void WeaponView::update(Scene& scene, const Actor* me, const CameraPose& camera,
     since_shot_ += seconds;
     since_swing_ += seconds;
 
+    camera.hand_field_of_view = (hands ? hands->field_of_view() : CameraPose().hand_field_of_view) * mix(1.f, 0.88f, me->aim);
+    if (hands) {
+        hands->reload_speed = frenzy ? Rules().frenzy_reload : 1.f;
+        carry(scene, *hands, *me, camera, seconds);
+    } else {
+        draw_stand_in(scene, *me, camera);
+    }
+    // Empty cases go to the right, up and a little back.
+    const float4x4 world = inverse(look_along(camera.position, look_direction(camera), {0, 1, 0}));
+    out_ = (world * float4(1.9f + 0.4f * sin(float(me->shots) * 1.7f), 1.7f, 0.5f, 0)).xyz() + me->motion.velocity;
+    slots_.finish(scene);
+}
+
+WeaponView::Lean WeaponView::lean(float aim, float kick) const {
+    // Walking, looking around, landing and firing.
+    Lean l;
+    const float loose = 1 - 0.88f * aim;
+    const float bob = moving_ * loose * (1 + 0.7f * running_);
+    l.at.x = 0.0085f * bob * sin(stride_) + 0.10f * sway_.x * loose;
+    l.at.y = 0.0065f * bob * cos(stride_ * 2) - 0.004f * bob - 0.09f * sway_.y * loose + dip_ * loose;
+    l.at.z = kick * back_ * mix(1.f, 0.6f, aim);
+    l.yaw = -0.42f * sway_.x * loose;
+    l.up = -0.36f * sway_.y * loose + kick * back_ * 2.2f * mix(1.f, 0.35f, aim);
+    l.roll = radians(0.9f) * bob * sin(stride_) + 0.35f * sway_.x * loose;
+    // Running: turned across the body.
+    l.at = l.at + float3(-0.02f, -0.035f, 0.02f) * running_;
+    l.yaw += 0.55f * running_;
+    l.up -= 0.22f * running_;
+    return l;
+}
+
+// A finished weapon. Its clips move the hands, and everything that depends on the player goes on top.
+void WeaponView::carry(Scene& scene, Hands& hands, const Actor& me, const CameraPose& camera, float seconds) {
+    if (me.aim > 0) hands.look_up();
+    const float aim = smoothstep(0, 1, me.aim);
+    float4x4 moved, sight, grip;
+    if (hands.rests_at("socket-sight", sight)) {
+        // Aimed, the line over the sights runs through the middle of the view, as far from the eye as it was.
+        const float3 from = sight.c[3].xyz();
+        // A bead at the far end of the barrel is seen from a little above, over the hand on the stock.
+        const Quat above = around({1, 0, 0}, from.z < -0.7f ? radians(3.5f) : 0.f);
+        moved = to_matrix(blend(Quat{}, above * straightened(sight), aim), mix(from, float3(0, 0, from.z), aim)) * translation(-from);
+    }
+    const Lean l = lean(aim, 0);  // The clip for a shot has a kick of its own.
+    hands.rests_at("socket-grip", grip);
+    const float3 hold = (moved * grip.c[3]).xyz();
+    moved = translation(hold + l.at) * rotation({0, 1, 0}, l.yaw) * rotation({1, 0, 0}, l.up) * rotation({0, 0, 1}, l.roll) * translation(-hold) * moved;
+    for (const ClipEvent* e : hands.update(scene, camera, seconds, moved)) cases_ += e->name == "eject";
+
+    float4x4 at;
+    if (hands.is_at(scene, "socket-muzzle", at)) muzzle_ = seen_at(camera, at.c[3].xyz());
+    if (hands.is_at(scene, "socket-eject", at)) port_ = seen_at(camera, at.c[3].xyz());
+}
+
+void WeaponView::draw_stand_in(Scene& scene, const Actor& now, const CameraPose& camera) {
+    const Actor* const me = &now;
+    const Weapon& w = me->weapon();
+    const StandInWeapon& shape = shapes_.weapons[me->loadout.weapon[me->slot]];
+    const float aim = smoothstep(0, 1, me->aim);
+
     // Hip and aimed. Large and low on the right, and pointing a little inwards.
     const bool gun_like = shape.two_handed;
     const bool pistol = w.slot == WeaponSlot::kSidearm;
     float3 hip = pistol ? float3(0.105f, -0.120f, -0.42f) : float3(0.115f, -0.150f, -0.37f);
     if (!gun_like) hip = {0.17f, -0.16f, -0.42f};
-    float3 at = mix(hip, float3(0, -shape.sight, pistol ? -0.44f : -0.33f), aim);
-    float yaw = mix(radians(3.5f), 0.f, aim), up = mix(radians(1.5f), 0.f, aim), roll = mix(radians(-2), 0.f, aim);
+    const Lean l = lean(aim, 1);
+    float3 at = mix(hip, float3(0, -shape.sight, pistol ? -0.44f : -0.33f), aim) + l.at;
+    float yaw = mix(radians(3.5f), 0.f, aim), up = mix(radians(1.5f), 0.f, aim), roll = mix(radians(-2), 0.f, aim) + l.roll;
     if (!gun_like) up = radians(50), yaw = radians(22);
+    yaw += l.yaw;
+    up += l.up;
 
-    // Walking, looking around, landing and firing.
-    const float loose = 1 - 0.88f * aim;
-    const float bob = moving_ * loose * (1 + 0.7f * running_);
-    at.x += 0.0085f * bob * sin(stride_);
-    at.y += 0.0065f * bob * cos(stride_ * 2) - 0.004f * bob;
-    roll += radians(0.9f) * bob * sin(stride_);
-    at.x += 0.10f * sway_.x * loose;
-    at.y -= 0.09f * sway_.y * loose;
-    yaw -= 0.42f * sway_.x * loose;
-    up -= 0.36f * sway_.y * loose;
-    roll += 0.35f * sway_.x * loose;
-    at.y += dip_ * loose;
-    at.z += back_ * mix(1.f, 0.6f, aim);
-    up += back_ * 2.2f * mix(1.f, 0.35f, aim);
-
-    // Running: turned across the body. Drawing: up from below.
-    at = at + float3(-0.02f, -0.035f, 0.02f) * running_;
-    yaw += 0.55f * running_;
-    up -= 0.22f * running_;
+    // Drawing: up from below.
     const float raise = w.draw > 0 ? smoothstep(0, 1, saturate(me->draw_left / w.draw)) : 0;
     at.y -= 0.22f * raise;
     up -= 0.9f * raise;
@@ -153,15 +225,8 @@ void WeaponView::update(Scene& scene, const Actor* me, const CameraPose& camera,
         arm(hand, hand + float3(-0.20f, -0.26f, 0.24f));
     }
 
-    const float3 tip = in_view(shape.muzzle);
-    if (since_shot_ < 0.04f && w.slot != WeaponSlot::kMelee) {
-        const float size = w.loudness < 0.7f ? 0.45f : 1.f;
-        part(shapes_.flare, shapes_.flare_glow, gun * translation(shape.muzzle) * rotation({1, 0, 0}, kPi / 2) * rotation({0, 1, 0}, float(me->shots) * 2.4f) * scaling(size));
-    }
-    // The same spot on the screen, but in the world's field of view.
-    const float wider = tan(radians(camera.field_of_view) / 2) / tan(radians(camera.hand_field_of_view) / 2);
-    muzzle_ = (world * float4(tip.x * wider, tip.y * wider, tip.z, 1)).xyz();
-    slots_.finish(scene);
+    muzzle_ = seen_at(camera, in_view(shape.muzzle));
+    port_ = seen_at(camera, in_view(shape.port));
 }
 
 }  // namespace ph

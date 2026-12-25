@@ -2,14 +2,14 @@
 // the two sides always agree.
 #pragma once
 #include "core/shader_compat.h"
-#ifndef __METAL_VERSION__
-#include <cstdint>
-#endif
 
 PH_SHARED_BEGIN
 
 #define PH_CASCADES 4
 #define PH_MAX_LIGHTS 32
+#define PH_MAX_FLASHES 4   // Muzzle flashes and bangs that light the scene at once.
+#define PH_REACH_SIDE 17   // Rays across and down, for how far a flash shines. See render/reach.h.
+#define PH_MAX_PUSHES 16   // Things close enough to part the grass.
 
 // Placeholder surface detail, drawn by the shader until real textures arrive.
 #define PH_PATTERN_NONE 0
@@ -72,6 +72,8 @@ struct GpuInstance {
 #define PH_GONE_SHIFT 24  // The highest eight bits say how much of it has faded away, from 0 for nothing to 255.
 #define PH_HUNTER 1   // Gets the edge light. Never set it on a Prop.
 #define PH_IN_HAND 2  // The player's own weapon and hands, drawn over the world.
+#define PH_GRASS 4    // Sways, and bends away from whatever stands in it.
+#define PH_STRUCK_SHIFT 8  // The eight bits from here say how strongly it glows from a hit.
 
 struct GpuMaterial {
     float4 base_metallic;   // rgb colour, a metalness
@@ -91,6 +93,13 @@ struct GpuMaterial {
 struct GpuLight {
     float4 position_radius;
     float4 colour;
+};
+
+// A muzzle flash or a bang.
+struct GpuFlash {
+    float4 position_radius;
+    float4 colour;
+    packed_half4x16 reach[(PH_REACH_SIDE * PH_REACH_SIDE + 1) / 2 * 2];  // What each ray met, see reach.h.
 };
 
 struct GpuFrame {
@@ -126,7 +135,9 @@ struct GpuFrame {
     float4 screen;             // width, height, 1/width, 1/height
     float4 air;                // density, height falloff, forward scatter, farthest distance
     float4 post;               // exposure, bloom amount, occlusion radius, occlusion strength
-    float4 time_frame;         // seconds, frame number, light count, unused
+    float4 time_frame;         // seconds, frame number, light count, how many flashes
+    GpuFlash flashes[PH_MAX_FLASHES];  // Short lights. They stop at walls, but objects cast no shadows in them.
+    float4 pushes[PH_MAX_PUSHES];      // Things that part the grass: xyz the middle of its foot, w how wide it is, or 0 for none.
 };
 
 PH_SHARED_END

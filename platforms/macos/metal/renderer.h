@@ -38,6 +38,8 @@ public:
     // `output` is the pixel format of the textures passed to draw().
     static std::unique_ptr<Renderer> create(id<MTLDevice> device, NSURL* shaders, const Scene& scene,
                                             MTLPixelFormat output, std::string& error);
+    // Builds every shader the way create() does, and stops there. Unlike drawing, this works without ray tracing.
+    static bool shaders_fit(id<MTLDevice> device, NSURL* shaders, MTLPixelFormat output, std::string& error);
     virtual ~Renderer() = default;
     virtual void resize(uint32_t width, uint32_t height) = 0;
     // Draws one frame. `drawable` is shown when the frame is ready, or pass nil to only draw.

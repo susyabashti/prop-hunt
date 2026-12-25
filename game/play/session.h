@@ -16,6 +16,7 @@ struct PlayerCard {
     std::string name = "Player";
     Loadout loadout;
     std::array<HudWeapon, kWeaponSlots> skins;  // `finish` and `wear` for `weapon`, or for any when that is -1.
+    Outfit outfit;                              // The same for everyone else, with the Hunter and the gloves.
 };
 
 struct MatchSetup {
@@ -91,6 +92,8 @@ public:
     // What happened since the last frame, for sounds and effects. `player` is you, another Hunter, or
     // kNobody when you may not know. Your own steps, shots and form changes are in here too.
     const std::vector<Event>& events() const { return events_; }
+    // How a player looks. Yours too, as others see it.
+    const Outfit& outfit(int player) const { return client_->outfit(player); }
     int my_number() const { return client_->player(); }
     const Solids& solids() const { return client_->solids(); }
     double server_now() const { return client_->server_now(); }  // In steps.

@@ -79,6 +79,12 @@ void Client::read(const Bytes& bytes) {
             if (read_roster(in, roster)) roster_ = roster;
             break;
         }
+        case FromServer::kOutfit: {
+            int player = 0;
+            Outfit outfit;
+            if (read_outfit(in, player, outfit)) outfits_[size_t(player)] = outfit;
+            break;
+        }
         case FromServer::kEvents: {
             Tick tick = 0;
             std::vector<Event> events;

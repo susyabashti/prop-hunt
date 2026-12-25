@@ -72,6 +72,7 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds) {
     if (hud.round != round_) {
         round_ = hud.round;
         effects_->clear();
+        feet_ = {};
     }
     // Morning while the Props hide, midday for the hunt, sunset for the frenzy. Results keep the last light.
     if (hud.stage != Stage::kRoundOver && hud.stage != Stage::kMatchOver) {
@@ -87,27 +88,103 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds) {
     camera_.yaw = view.yaw;
     camera_.pitch = view.pitch;
     camera_.field_of_view = field_of_view * view.zoom;
-    camera_.hand_field_of_view = CameraPose().hand_field_of_view * mix(1.f, 0.88f, view.first_person ? me.aim : 0.f);
 
     show_objects(scene, session, seconds);
     for (const Event& e : session.events()) {
-        if (e.player == session.my_number()) weapon_->act(e);
+        if (e.player == session.my_number()) weapon_->act(e, me);
         else figures_->act(e);
     }
     figures_->update(scene, session.hunters(), seconds);
-    weapon_->update(scene, view.first_person && me.alive ? &me : nullptr, camera_, seconds);
+    weapon_->update(scene, view.first_person && me.alive ? &me : nullptr, camera_, seconds, hud.stage == Stage::kFrenzy);
     act_out(session);
-    effects_->update(scene, seconds);
+    show_barrels(session, seconds);
+    Skip skip;
+    skip.all_bodies = true;  // Pieces fall through objects, which could move away beneath them.
+    effects_->update(scene, seconds, [&](float3 from, float3 to, float3& at, float3& normal) {
+        RayHit hit;
+        const float far = length(to - from);
+        if (!session.solids().ray(from, (to - from) / far, far, skip, hit)) return false;
+        at = hit.point, normal = hit.normal;
+        return true;
+    }, [&](float3 from, float3 direction, float length, float3& normal) { return session.solids().light(from, direction, length, normal); });
+}
+
+// --- The ground ---
+
+namespace {
+
+// The map right below a place. False if there is nothing near.
+bool ground_below(const Session& session, float3 at, float far, RayHit& hit) {
+    Skip skip;
+    skip.all_bodies = true;
+    return session.solids().ray(at, {0, -1, 0}, far, skip, hit);
+}
+// How far water reaches around a place on it, at least and up to 3 metres.
+float water_around(const Session& session, float3 at) {
+    float room = 3;
+    RayHit hit;
+    for (int i = 0; i < 8; ++i) {
+        const float a = kPi / 4 * float(i);
+        for (float r = 0.2f; r < room; r *= 1.35f)
+            if (!ground_below(session, at + float3(r * sin(a), 0.1f, r * cos(a)), 0.2f, hit) || hit.material != Material::kWater) room = r / 1.17f;
+    }
+    return room;
+}
+float floor_below(const Session& session, float3 at) {
+    RayHit hit;
+    return ground_below(session, at, 12, hit) ? hit.point.y : at.y - 12;
+}
+
+}  // namespace
+
+// Dust or a splash where something comes down, and rings behind whatever moves through water. A Hunter must
+// not learn anything here that their eyes don't show them, so only what is on screen counts.
+void MatchScene::touch_ground(const Session& session, Footing& f, float3 foot, float radius, float weight, float seconds) {
+    const float3 moved = foot - f.last;
+    f.last = foot;
+    if (!f.known || seconds <= 0 || length(moved) > 30 * seconds + 0.5f) {
+        f = {foot, 0, 0, true};
+        return;
+    }
+    const float down = -moved.y / seconds, along = length(float2(moved.x, moved.z)) / seconds;
+    f.falling = max(f.falling, down);
+    f.next_ring -= seconds;
+    const bool lands = f.falling > 1.8f && down < 0.3f * f.falling, wades = along > 0.8f && f.next_ring <= 0;
+    if (!lands && !wades) return;
+    const float speed = f.falling;
+    if (lands || down <= 0) f.falling = 0;
+    RayHit ground;
+    if (!ground_below(session, foot + float3(0, 0.12f, 0), 0.32f, ground)) return;
+    if (lands) {
+        effects_->land(ground.point, radius, saturate((speed - 1) / 7) * weight, ground.material, ground.material == Material::kWater ? water_around(session, ground.point) : 0);
+        f.next_ring = 0.2f;
+    } else {
+        f.next_ring = 0.19f;
+        if (ground.material == Material::kWater) effects_->splash(ground.point, radius * 0.6f, 0.10f + 0.35f * saturate(along / 7) * weight, water_around(session, ground.point));
+    }
+}
+
+// Smoke goes on rising from every barrel that is hot, and Hunters leave dust and part the grass.
+void MatchScene::show_barrels(const Session& session, float seconds) {
+    float3 at, along;
+    for (const Client::Figure& f : session.hunters())
+        if (figures_->muzzle(f.player, at, along)) effects_->hold(f.player, at, along, seconds);
+    const Actor& me = session.me();
+    if (session.camera().first_person && me.alive) effects_->hold(session.my_number(), weapon_->muzzle(), look_direction(camera_), seconds);
+    float3 port, out;
+    weapon_->port(port, out);
+    for (int cases = weapon_->take_cases(); cases > 0; --cases) effects_->eject(port, out, me.loadout.weapon[me.slot], floor_below(session, port));
 }
 
 // --- Objects ---
 
 void MatchScene::show_objects(Scene& scene, const Session& session, float seconds) {
+    scene.pushes.clear();
     for (auto& [id, body] : bodies_) body.here = false;
-    for (const Client::Thing& t : session.things()) show(scene, session.camera(), t.id, t.form, t.pose, seconds);
+    for (const Client::Thing& t : session.things()) show(scene, session, t.id, t.form, t.pose, seconds);
     const Actor& me = session.me();
     if (me.alive && me.team == Team::kProps && me.form >= 0)
-        show(scene, session.camera(), kMyself, me.form, me.locked ? me.pose() : swaying(me.pose(), session.server_now(), session.my_number()), seconds);
+        show(scene, session, kMyself, me.form, me.locked ? me.pose() : swaying(me.pose(), session.server_now(), session.my_number()), seconds);
     for (auto b = bodies_.begin(); b != bodies_.end();) {
         if (b->second.here) {
             ++b;
@@ -117,11 +194,22 @@ void MatchScene::show_objects(Scene& scene, const Session& session, float second
         free_.push_back(b->second.slot);
         b = bodies_.erase(b);
     }
+    std::array<bool, kMaxPlayers> here = {};
+    const auto walks = [&](int player, float3 foot) {
+        here[size_t(player)] = true;
+        scene.pushes.push_back(float4(foot, 0.30f));
+        touch_ground(session, feet_[size_t(player)], foot, 0.26f, 0.8f, seconds);
+    };
+    for (const Client::Figure& f : session.hunters())
+        if (f.player < kMaxPlayers) walks(f.player, f.position);
+    if (me.alive && me.team == Team::kHunters) walks(session.my_number(), me.motion.position);
+    for (size_t i = 0; i < here.size(); ++i)
+        if (!here[i]) feet_[i] = {};
 }
 
 // How an object moves is judged from what is on screen alone, and in the same way for all of them. So
 // nothing here can tell a Prop from the thing it copies any sooner than your own eyes could.
-void MatchScene::show(Scene& scene, const Session::Camera& camera, uint16_t id, int form, const Pose& pose, float seconds) {
+void MatchScene::show(Scene& scene, const Session& session, uint16_t id, int form, const Pose& pose, float seconds) {
     auto found = bodies_.find(id);
     if (found == bodies_.end()) {
         if (free_.empty()) return;
@@ -134,35 +222,28 @@ void MatchScene::show(Scene& scene, const Session::Camera& camera, uint16_t id, 
     }
     Body& b = found->second;
     b.here = true;
+    const float3 size = form_table()[size_t(form)].size;
     if (b.form != form) {
-        // A puff, and a bounce from squashed to stretched and back.
-        const float3 size = form_table()[size_t(form)].size;
-        effects_->smoke(pose.position + float3(0, size.y * 0.5f, 0), clamp(max(size.x, max(size.y, size.z)), 0.35f, 1.6f) * 0.7f);
+        // A puff large enough for the old shape and the new one, and a bounce.
+        effects_->change_form(pose.position, max(size, form_table()[size_t(b.form)].size));
         b.form = form;
-        b.stretch = -0.15f;
-        b.stretch_speed = 2.4f;
+        b.bounce.change_form();
     }
-    float target = 0;
-    if (seconds > 0) {
-        const float rise = (pose.position.y - b.last.y) / seconds;
-        if (abs(rise) < 25) target = clamp(rise * 0.028f, -0.10f, 0.14f);
-    }
+    const float wide = max(size.x, size.z) * 0.5f;
+    scene.pushes.push_back(float4(pose.position, wide));
+    touch_ground(session, b.footing, pose.position, wide, clamp(0.45f + size.x * size.y * size.z * 2, 0.45f, 1.f), seconds);
+    if (seconds > 0) b.bounce.update((pose.position.y - b.last.y) / seconds, seconds);
     b.last = pose.position;
-    for (float left = min(seconds, 0.1f); left > 0; left -= 0.004f) {
-        const float dt = min(left, 0.004f);
-        b.stretch_speed += (340 * (target - b.stretch) - 17 * b.stretch_speed) * dt;
-        b.stretch += b.stretch_speed * dt;
-    }
-    if (abs(b.stretch) < 2e-4f && abs(b.stretch_speed) < 2e-3f) b.stretch = b.stretch_speed = 0;
     Pose at = pose;
     if (b.shaken > 0) {
         b.shaken -= seconds;
         const float much = 0.09f * saturate(b.shaken * 4), t = float(clock_) * 60;
         at.turn = unit(at.turn * Quat{much * sin(t), 0, much * cos(t * 1.3f), 1});
     }
-    props_.show(scene, b.slot, form, at, 1 + b.stretch);
+    props_.show(scene, b.slot, form, at, b.bounce.height(), b.struck * b.struck);
+    b.struck = max(b.struck - seconds / 0.22f, 0.f);
     // It gets out of the way quickly and comes back gently.
-    const float share = share_on_show(camera, id, form, pose);
+    const float share = share_on_show(session.camera(), id, form, pose);
     b.there = share < b.there ? max(share, b.there - seconds * 10) : min(share, b.there + seconds * 4);
     props_.fade(scene, b.slot, b.there);
 }
@@ -177,12 +258,16 @@ void MatchScene::act_out(const Session& session) {
                 break;
             case What::kImpact: {
                 if (e.hit != HitKind::kScenery) {
-                    effects_->hit(e.at, e.direction, e.material);
+                    // The nearest object is the one that was hit. It rattles, glows for a moment, and loses chips.
+                    Body* struck = nullptr;
+                    float nearest = 0.1f;
                     for (auto& [id, body] : bodies_) {
                         const float3 size = form_table()[size_t(body.form)].size;
-                        const float3 away = e.at - body.last - float3(0, size.y * 0.5f, 0);
-                        if (length(away) < 0.55f * max(size.x, max(size.y, size.z)) + 0.1f) body.shaken = 0.28f;
+                        const float gap = length(e.at - body.last - float3(0, size.y * 0.5f, 0)) - 0.55f * max(size.x, max(size.y, size.z));
+                        if (gap < nearest) nearest = gap, struck = &body;
                     }
+                    if (struck) struck->shaken = 0.28f, struck->struck = 1;
+                    effects_->hit(e.at, e.direction, e.material, struck ? struck->form : -1);
                     break;
                 }
                 // A mark stays only on the map itself, because anything else can move or pop. The unseen walls
@@ -197,15 +282,14 @@ void MatchScene::act_out(const Session& session) {
             case What::kPropPopped:
             case What::kDecoyPopped: {
                 if (e.detail < 0 || size_t(e.detail) >= form_table().size()) break;
-                const Form& form = form_table()[size_t(e.detail)];
-                const float size = clamp(max(form.size.x, max(form.size.y, form.size.z)), 0.3f, 1.8f);
-                const float floor = e.at.y - form.size.y * 0.5f;
-                if (e.what == What::kPropPopped) effects_->burst(e.at, size, floor, form.sound);
-                else effects_->confetti(e.at, size, floor);
+                const float floor = floor_below(session, e.at);
+                // `direction` points at the shooter, so the pieces fly the other way.
+                if (e.what == What::kPropPopped) effects_->pop(e.at, e.detail, -e.direction, floor);
+                else effects_->pop_decoy(e.at, e.detail, floor);
                 break;
             }
             case What::kFlashUsed:
-                effects_->glare(e.at + float3(0, 0.4f, 0));
+                effects_->bang(e.at + float3(0, 0.4f, 0), floor_below(session, e.at + float3(0, 0.2f, 0)));
                 break;
             default: break;
         }
@@ -217,8 +301,10 @@ void MatchScene::shot(const Session& session, const Event& e) {
     const Weapon& w = weapon_table()[size_t(e.detail)];
     const bool mine = e.player == session.my_number();
     float3 from = e.at, along = e.direction;
-    if (mine) from = weapon_->muzzle();
-    else if (figures_->muzzle(e.player, from, along) && w.loudness > 0.7f) effects_->flash(from, along);
+    if (mine) from = weapon_->muzzle(), along = look_direction(camera_);
+    if (mine || figures_->muzzle(e.player, from, along)) effects_->fire(e.player, from, along, e.detail);
+    float3 port, out;  // Your own cases come out when your weapon throws them.
+    if (!mine && figures_->port(e.player, port, out)) effects_->eject(port, out, e.detail, floor_below(session, port));
     Skip skip;
     for (int pellet = 0; pellet < std::min(w.pellets, 5); ++pellet) {
         const float3 way = pellet_direction(e.direction, float(e.amount) / 1000.f, e.seed, pellet);

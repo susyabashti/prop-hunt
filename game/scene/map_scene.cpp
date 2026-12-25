@@ -151,6 +151,7 @@ bool make_map_scene(const MapFile& map, std::shared_ptr<const Model> shapes, Sce
         i.material = meshes.material_of(part);
         i.transparent = part.material >= 0 && model.materials[size_t(part.material)].glass;
         i.cutout = part.material >= 0 && model.materials[size_t(part.material)].cutout;
+        i.grass = part.material >= 0 && model.materials[size_t(part.material)].name == "Grass";
         scene.instances.push_back(i);
         const Aabb box = box_around(i.transform, part.bounds);
         all = {min(all.lo, box.lo), max(all.hi, box.hi)};
@@ -206,7 +207,7 @@ bool PropsOnShow::load(const std::string& content, MapId map, int most, Scene& s
     return true;
 }
 
-void PropsOnShow::show(Scene& scene, int slot, int form, const Pose& pose, float stretch) {
+void PropsOnShow::show(Scene& scene, int slot, int form, const Pose& pose, float stretch, float struck) {
     static const std::vector<Part> nothing;
     const std::vector<Part>& parts = form >= 0 && size_t(form) < forms_.size() ? forms_[size_t(form)] : nothing;
     Instance* const instances = &scene.instances[first_instance_ + size_t(slot) * parts_];
@@ -226,7 +227,7 @@ void PropsOnShow::show(Scene& scene, int slot, int form, const Pose& pose, float
     }
     float4x4 place = to_matrix(pose.turn, pose.position);
     if (stretch != 1) place = place * scaling({1 / sqrt(stretch), stretch, 1 / sqrt(stretch)});
-    for (size_t p = 0; p < parts.size(); ++p) instances[p].transform = place * parts[p].place;
+    for (size_t p = 0; p < parts.size(); ++p) instances[p].transform = place * parts[p].place, instances[p].struck = struck;
 }
 
 }  // namespace ph

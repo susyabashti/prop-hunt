@@ -14,6 +14,7 @@
 #include "metal/light_file.h"
 #include "metal/pictures.h"
 #import "metal/renderer.h"
+#import "metal/ui_renderer.h"
 #include "scene/puppet.h"
 #include "scene/greybox.h"
 #include "scene/light_card.h"
@@ -334,6 +335,27 @@ int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, R
     return 0;
 }
 
+// Builds every shader as the app does when it starts. That fails if a shader and the code that draws with it disagree.
+int check_shaders() {
+    id<MTLDevice> device = MTLCreateSystemDefaultDevice();
+    if (![device supportsFamily:MTLGPUFamilyApple5]) {
+        printf("The shaders were not checked, because this machine has no Apple GPU.\n");
+        return 77;  // ctest calls this skipped.
+    }
+    NSBundle* bundle = NSBundle.mainBundle;
+    NSURL* shaders = [bundle URLForResource:@"shaders" withExtension:@"metallib"];
+    NSData* bytes = [NSData dataWithContentsOfURL:[bundle URLForResource:@"ui" withExtension:@"atlas"]];
+    Atlas atlas;
+    std::string error;
+    if (!Renderer::shaders_fit(device, shaders, MTLPixelFormatBGRA8Unorm, error) || !atlas.read(static_cast<const uint8_t*>(bytes.bytes), bytes.length, error) ||
+        !UiRenderer::create(device, shaders, atlas, MTLPixelFormatBGRA8Unorm, error)) {
+        fprintf(stderr, "%s\n", error.c_str());
+        return 1;
+    }
+    printf("Every shader fits, on %s.\n", device.name.UTF8String);
+    return 0;
+}
+
 }  // namespace
 
 bool run_offscreen(const std::vector<std::string>& args, int& code) {
@@ -343,6 +365,10 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     }
     if (args.size() == 3 && args[0] == "--pack-light") {  // The same, for the bounced light of the maps.
         code = pack_light(args[1], [NSBundle.mainBundle URLForResource:@"shaders" withExtension:@"metallib"], [NSURL fileURLWithPath:@(args[2].c_str())]) ? 0 : 1;
+        return true;
+    }
+    if (has_option(args, "--shader-check")) {
+        code = check_shaders();
         return true;
     }
     const bool shot = has_option(args, "--screenshot"), bench = has_option(args, "--benchmark"), check = has_option(args, "--light-check"), look = has_option(args, "--plaza-check");

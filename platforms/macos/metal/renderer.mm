@@ -5,6 +5,7 @@
 #include <chrono>
 #include <map>
 
+#include "metal/effects_renderer.h"
 #include "metal/light_file.h"
 #include "metal/pictures.h"
 
@@ -41,7 +42,8 @@ struct ViewDraws {
 
 class MetalRenderer final : public Renderer {
 public:
-    bool start(id<MTLDevice> device, NSURL* shaders, const Scene& scene, MTLPixelFormat output, std::string& error) {
+    // Everything that does not depend on the scene: loads the shaders and builds them into what the GPU runs.
+    bool prepare(id<MTLDevice> device, NSURL* shaders, MTLPixelFormat output, std::string& error) {
         device_ = device;
         output_ = output;
         queue_ = [device newCommandQueue];
@@ -49,8 +51,15 @@ public:
         NSError* e = nil;
         library_ = [device newLibraryWithURL:shaders error:&e];
         if (!library_) return fail(error, @"Could not load the shaders", e);
-        if (!device.supportsRaytracing) return fail(error, @"This GPU cannot trace rays", nil);
         if (!make_pipelines(error)) return false;
+        if (!effects_.start(device, library_, queue_, MTLPixelFormatRG11B10Float, MTLPixelFormatDepth32Float, 4, kFramesInFlight, &e))
+            return fail(error, @"Could not build the effects", e);
+        return true;
+    }
+
+    bool start(id<MTLDevice> device, NSURL* shaders, const Scene& scene, MTLPixelFormat output, std::string& error) {
+        if (!device.supportsRaytracing) return fail(error, @"This GPU cannot trace rays", nil);
+        if (!prepare(device, shaders, output, error)) return false;
         make_buffers(scene);
         NSURL* resources = shaders.URLByDeletingLastPathComponent;
         @autoreleasepool {  // Lets go of everything that was only needed for loading.
@@ -72,6 +81,7 @@ public:
         width_ = width;
         height_ = height;
         NSUInteger hw = (width + 1) / 2, hh = (height + 1) / 2;
+        effects_.resize(width, height);
         colour4_ = texture(MTLPixelFormatRG11B10Float, width, height, MTLTextureUsageRenderTarget, 4, MTLStorageModeMemoryless);
         depth4_ = texture(MTLPixelFormatDepth32Float, width, height, MTLTextureUsageRenderTarget, 4, MTLStorageModeMemoryless);
         lit_ = texture(MTLPixelFormatRG11B10Float, width, height, MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite);
@@ -115,6 +125,7 @@ public:
         have_previous_ = true;
         memcpy(mine.frame.contents, &f, sizeof f);
         update_moving(scene, mine);
+        effects_.update(scene, f, slot);
         ViewDraws views[kViews];
         std::array<bool, kCameraView> drawn = {};
         for (int i = 0; i < PH_CASCADES; ++i) drawn[size_t(i)] = redraw >> i & 1;
@@ -131,7 +142,8 @@ public:
         draw_depth(commands, camera, mine);
         run_occlusion(commands, mine);
         run_air(commands, mine);
-        draw_main(commands, camera, mine);
+        effects_.draw_smoke(commands, slot, light_for_effects(mine));
+        draw_main(commands, camera, mine, slot);
         run_bloom(commands, mine);
         draw_final(commands, target, mine, slot);
         if (drawable) [commands presentDrawable:drawable];
@@ -297,7 +309,9 @@ private:
     }
 
     static GpuInstance gpu_instance(const Scene& scene, const Instance& s) {
-        return {s.transform, s.mesh, s.material, lamps_reaching(scene, s), (s.hunter ? PH_HUNTER : 0u) | (s.in_hand ? PH_IN_HAND : 0u)};
+        const uint32_t struck = uint32_t(clamp(s.struck, 0.f, 1.f) * 255 + 0.5f);
+        return {s.transform, s.mesh, s.material, lamps_reaching(scene, s),
+                (s.hunter ? PH_HUNTER : 0u) | (s.in_hand ? PH_IN_HAND : 0u) | (s.grass ? PH_GRASS : 0u) | struck << PH_STRUCK_SHIFT};
     }
 
     // Objects that share a shape sit together, so they can be drawn in one go.
@@ -879,7 +893,11 @@ private:
         [enc endEncoding];
     }
 
-    void draw_main(id<MTLCommandBuffer> commands, const ViewDraws& draws, PerFrame& mine) {
+    EffectsRenderer::Light light_for_effects(const PerFrame& mine) const {
+        return {mine.frame, lights_, shadow_, air_total_, {light_->bounce[0], light_->bounce[1], light_->bounce[2]}, half_depth_};
+    }
+
+    void draw_main(id<MTLCommandBuffer> commands, const ViewDraws& draws, PerFrame& mine, uint32_t slot) {
         MTLRenderPassDescriptor* d = [MTLRenderPassDescriptor renderPassDescriptor];
         d.colorAttachments[0].texture = colour4_;
         d.colorAttachments[0].loadAction = MTLLoadActionClear;
@@ -891,6 +909,8 @@ private:
         time_pass(d, mine, kCameraView - 1 + kPassMain);
         id<MTLRenderCommandEncoder> enc = [commands renderCommandEncoderWithDescriptor:d];
         enc.label = @"Main pass";
+        [enc setDepthStencilState:solid_depth_];
+        effects_.draw_wall(enc, slot, light_for_effects(mine));
         bind_geometry(enc, mine);
         [enc setFragmentBuffer:materials_ offset:0 atIndex:0];
         [enc setFragmentBuffer:lights_ offset:0 atIndex:1];
@@ -902,7 +922,6 @@ private:
         for (NSUInteger i = 0; i < 3; ++i) [enc setFragmentTexture:light_->bounce[i] atIndex:3 + i];
         [enc setFragmentTexture:light_->reflection atIndex:6];
         [enc setRenderPipelineState:surface_pipeline_];
-        [enc setDepthStencilState:solid_depth_];
         issue(enc, draws.hand, mine);  // First, because it hides what is behind it.
         issue(enc, draws.solid, mine);
         issue_holes(enc, hole_pipeline_, draws, mine);
@@ -915,6 +934,7 @@ private:
             [enc setRenderPipelineState:glass_pipeline_];
             issue(enc, draws.clear, mine);
         }
+        effects_.draw(enc, slot, light_for_effects(mine));
         [enc setRenderPipelineState:resolve_pipeline_];
         [enc setTileTexture:lit_ atIndex:0];
         [enc dispatchThreadsPerTile:MTLSizeMake(enc.tileWidth, enc.tileHeight, 1)];
@@ -967,6 +987,7 @@ private:
     id<MTLTexture> shadow_, kept_shadow_, air_[2], air_total_;
     id<MTLTexture> colour4_, depth4_, lit_, half_depth_, half_normal_, occlusion_raw_, occlusion_, bloom_, bloom_levels_[kBloomLevels];
     StoredLight stored_[kPhaseCount], blended_, *light_ = nullptr;
+    EffectsRenderer effects_;
     PerFrame frames_[kFramesInFlight];
     dispatch_semaphore_t in_flight_;
     std::vector<float4> spheres_;
@@ -994,6 +1015,10 @@ std::unique_ptr<Renderer> Renderer::create(id<MTLDevice> device, NSURL* shaders,
     auto r = std::make_unique<MetalRenderer>();
     if (!r->start(device, shaders, scene, output, error)) return nullptr;
     return r;
+}
+
+bool Renderer::shaders_fit(id<MTLDevice> device, NSURL* shaders, MTLPixelFormat output, std::string& error) {
+    return std::make_unique<MetalRenderer>()->prepare(device, shaders, output, error);
 }
 
 }  // namespace ph

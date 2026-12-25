@@ -1,5 +1,8 @@
 // Shadows, depth, and the main pass that lights every surface.
 #include "common.h"
+#include "render/grass.h"
+#include "render/reach.h"
+#include "render/sprites.h"
 
 struct SurfaceVertex {
     float4 position [[position]];
@@ -15,6 +18,18 @@ struct SurfaceVertex {
 };
 
 inline float3 position_of(const device GpuVertex& v) { return float3(v.px, v.py, v.pz); }
+
+// Where a vertex is in the world. Grass sways in the breeze and parts around whatever stands in it. Its shapes have
+// their origin on the ground, so a vertex's own height is how far up the blade it is.
+inline float4 world_place(const device GpuInstance& i, const device GpuVertex& v, constant GpuFrame& f) {
+    float4 world = i.transform * float4(position_of(v), 1);
+    if (!(i.flags & PH_GRASS)) return world;
+    const float height = max(v.py, 0.f);
+    float2 lean = grass_breeze(world.xyz, height, f.time_frame.x);
+    for (int n = 0; n < PH_MAX_PUSHES && f.pushes[n].w > 0; ++n) lean += grass_push(world.xyz, height, f.pushes[n]);
+    world.xyz += grass_lean(height, lean.x, lean.y);
+    return world;
+}
 
 vertex float4 shadow_vertex(uint vid [[vertex_id]], uint iid [[instance_id]], const device GpuVertex* vertices [[buffer(0)]],
                             const device GpuInstance* instances [[buffer(1)]], const device uint* visible [[buffer(2)]],
@@ -63,7 +78,7 @@ vertex DepthVertex depth_vertex(uint vid [[vertex_id]], uint iid [[instance_id]]
     const device GpuInstance& i = instances[visible[iid]];
     const device GpuVertex& v = vertices[vid];
     DepthVertex out;
-    out.position = f.view_projection * (i.transform * float4(position_of(v), 1));
+    out.position = f.view_projection * world_place(i, v, f);
     out.normal = (f.view * float4(normalize(turn_normal(i.transform, unpack_direction(v.normal))), 0)).xyz;
     out.uv = float2(v.u, v.v);
     out.material = i.material;
@@ -84,7 +99,7 @@ vertex SurfaceVertex surface_vertex(uint vid [[vertex_id]], uint iid [[instance_
     const device GpuInstance& i = instances[visible[iid]];
     const device GpuVertex& v = vertices[vid];
     SurfaceVertex out;
-    float4 world = i.transform * float4(position_of(v), 1);
+    float4 world = world_place(i, v, f);
     out.position = (i.flags & PH_IN_HAND ? f.hand_view_projection : f.view_projection) * world;
     out.world = world.xyz;
     const float3 normal = unpack_direction(v.normal);
@@ -270,6 +285,22 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
         if (light.x > 0.02f && (dot(n, to_lamp) > 0 || s.subsurface_strength > 0.01f)) colour += shade_light(s, to_lamp, light, 1);
     }
 
+    // Muzzle flashes and bangs. They light every pixel near them, but only for a few frames. So they stop at walls, but
+    // objects cast no shadows and there are no sharp highlights, which costs a tenth as much and does not show.
+    if (f.time_frame.w > 0) {
+        float3 flash = 0;
+        for (uint i = 0; i < uint(f.time_frame.w); ++i) {
+            // As lamp_light, without its early way out: every pixel here is near one.
+            const half3 d = half3(f.flashes[i].position_radius.xyz - in.world);
+            const half d2 = dot(d, d) + 0.001h, far = d2 * half(1 / (f.flashes[i].position_radius.w * f.flashes[i].position_radius.w)), window = saturate(1 - far * far);
+            // Less than a hundredth of the light in a dark room is left out, or the walls would be looked up for nothing.
+            const half3 bright = half3(f.flashes[i].colour.xyz);
+            const half much = window * window * saturate(dot(half3(n), d) * rsqrt(d2)) / (d2 + 0.02h) - 0.02h / max(bright.x, 1.h);
+            if (much > 0) flash += float3(bright * (much * flash_passes(f.flashes[i], -d)));
+        }
+        colour += flash * float3(s.diffuse + 0.5h * s.f0) / M_PI_F;
+    }
+
     // Bounced light and sky, dimmed in corners and under objects.
     BounceLight bounce = {t.bounce_red, t.bounce_green, t.bounce_blue};
     // The player's own hands are not in the occlusion image, so only their stored occlusion counts.
@@ -295,6 +326,8 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
         float open_air = saturate(luminance(local_light) / max(f.reflection_centre.w, 1e-4f));
         colour += shade_light(s, f.rim_direction.xyz, f.rim_colour.xyz, open_air * ao);
     }
+    // Whatever was just hit glows at its edges for a moment: a living Prop, a decoy and an ordinary object alike.
+    if (uint struck = in.flags >> PH_STRUCK_SHIFT & 255) colour += hit_glow(n_v, float(struck) / 255);
     float3 mirrored = reflection_from(in.world, r, s.roughness, local_light, t, f);
     ambient += mirrored * (float3(s.f0) * response.x + response.y) * reflect_ao;
     float sheen_amount = max(s.sheen.x, max(s.sheen.y, s.sheen.z));

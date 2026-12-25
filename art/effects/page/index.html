@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Effects</title>
+<meta name="claude:search" content="Review stage for the visual effects of a cartoon prop-hunt video game. A person plays each effect in live 3D, such as smoke puffs, muzzle flashes, confetti, splashes, dust and grass, then pauses it, slows it down, turns the view, changes the light and the prop, and approves it or asks for changes. A sunny village yard with teal, yellow and warm paper colours and chunky game lettering. Also known as a VFX viewer or particle effect gallery.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="styles.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head>
+<body>
+<header>
+  <h1>Effects</h1>
+  <p id="count" role="status"></p>
+</header>
+<nav id="list" aria-label="Effects"></nav>
+<main>
+  <div id="stage">
+    <canvas id="view" tabindex="0" aria-label="The effect in 3D. Drag to turn, scroll or pinch to zoom."></canvas>
+    <p id="wait" role="status">Loading the yard…</p>
+    <div id="bar">
+      <button id="again" type="button">Play again</button>
+      <button id="pause" type="button" aria-pressed="false">Pause</button>
+      <button id="step" type="button">Next frame</button>
+      <div class="seg" id="speed" role="group" aria-label="Speed"></div>
+      <div class="seg" id="light" role="group" aria-label="Light"></div>
+    </div>
+    <div id="line" aria-hidden="true"><i></i></div>
+  </div>
+  <section id="panel" aria-live="polite">
+    <h2 id="name"></h2>
+    <p id="about"></p>
+    <ul id="facts"></ul>
+    <div id="pick"></div>
+    <div id="review"></div>
+    <div id="all"></div>
+  </section>
+</main>
+<p id="toast" role="status" aria-live="polite"></p>
+<script type="module" src="app.js"></script>
+</body>
+</html>

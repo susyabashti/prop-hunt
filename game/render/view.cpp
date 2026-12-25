@@ -1,5 +1,7 @@
 #include "render/view.h"
 
+#include <array>
+
 #include "render/shading.h"
 
 namespace ph {
@@ -197,7 +199,22 @@ GpuFrame make_frame(const Scene& scene, const Look& look, const CameraPose& pose
     f.post = {look.exposure, look.bloom, look.occlusion_radius, look.occlusion_strength};
     for (uint32_t i = 0; i < PH_MAX_LIGHTS; ++i)
         (&f.lamp_power[i / 4].x)[i % 4] = look.lamp_strength * mix(1.f, flicker(seconds, i), i < scene.lights.size() ? scene.lights[i].colour.w : 0.f);
-    f.time_frame = {seconds, float(frame_number), float(scene.lights.size()), 0};
+    f.time_frame = {seconds, float(frame_number), float(scene.lights.size()), float(std::min<size_t>(scene.flashes.size(), PH_MAX_FLASHES))};
+    for (size_t i = 0; i < scene.flashes.size() && i < PH_MAX_FLASHES; ++i) f.flashes[i] = scene.flashes[i];
+    // The things nearest to the camera part the grass. The farthest of them count for less, so that no blade
+    // jumps when one takes the place of another.
+    std::array<std::pair<float, uint32_t>, PH_MAX_PUSHES + 1> nearest;
+    nearest.fill({1e9f, 0});
+    for (uint32_t i = 0; i < scene.pushes.size(); ++i) {
+        const std::pair<float, uint32_t> one = {length(scene.pushes[i].xyz() - pose.position), i};
+        if (one.first >= nearest.back().first) continue;
+        nearest.back() = one;
+        for (size_t n = nearest.size() - 1; n > 0 && nearest[n].first < nearest[n - 1].first; --n) std::swap(nearest[n], nearest[n - 1]);
+    }
+    for (size_t i = 0; i < PH_MAX_PUSHES && nearest[i].first < 1e9f; ++i) {
+        f.pushes[i] = scene.pushes[nearest[i].second];
+        f.pushes[i].w *= saturate(nearest.back().first - nearest[i].first);
+    }
     return f;
 }
 

@@ -87,9 +87,10 @@ stays open.
 | 3 | Depth and normals | Surface positions at half size, for the next pass | |
 | 4 | Ambient occlusion | Grounds every object, including locked Props | Settings |
 | 5 | Sunlit air | God rays and depth haze, worked out on a coarse 3D grid | Settings |
-| 6 | Main pass | All surfaces, lit in one go with 4x anti-aliasing | Shared material maths |
-| 7 | Bloom | Soft glow on bright glints and lamps | Settings |
-| 8 | Tone mapping | ACES filmic curve, then the display | Shared maths |
+| 6 | Smoke | Smoke and wide soft light, into a smaller picture. Left out when there is none | `game/render/sprites.h` |
+| 7 | Main pass | Smoke that hides everything, then all surfaces, lit in one go with 4x anti-aliasing, then thinner smoke, sparks and splashes over them | Shared material maths, `game/render/sprites.h` |
+| 8 | Bloom | Soft glow on bright glints and lamps | Settings |
+| 9 | Tone mapping | ACES filmic curve, then the display | Shared maths |
 
 ### Choices behind this order
 
@@ -127,7 +128,25 @@ stays open.
   the same result, so a Hunter's shadow always matches the Hunter.
 - **The player's own weapon and hands have their own field of view and their own depth range.** They are
   not stretched at the edges of the screen and never sink into a wall. They do not cast shadows yet.
-- **Only Hunters get a rim light.** Props never do, because it would give them away.
+- **Only Hunters get a rim light.** Props never do, because it would give them away. The one exception is the brief
+  warm rim of a hit, which a living Prop, a decoy and an ordinary object all get in the same way.
+- **Smoke is flat squares that are shaded as balls.** Shared code moves them, sorts them and says how each one looks.
+  The renderer only gathers the light on them and fades them where they meet something solid, using the depth from
+  pass 3. Pieces that fall and bounce are ordinary objects.
+- **Thick smoke saves work instead of costing it.** A bang close by covers every pixel many times over. That happens in
+  a picture with fewer points, 2 to 8 times fewer across and down, the nearest smoke first. Where that picture hides
+  everything, it goes into the main pass before all surfaces, and nothing behind it is drawn. That step has a cost
+  of its own, so it is left out when it would hide less than a twentieth of the screen. `game/render/billow.h` sorts
+  the sprites for this, so other platforms can do the same.
+- **What stands in smoke keeps clean edges,** although the smoke has fewer points than the screen. The smaller picture
+  also knows how far away its smoke is, and the depth test of the main pass cuts grass and outlines out of it at full
+  size. Smoke behind something thin is worked out as if the thin thing were not there. Where most of the smoke is in
+  front of it, the smoke covers it whole.
+- **Muzzle flashes and bangs light everything near them for a few frames.** At most four at once, and those
+  close together count as one. They stop at walls, or a bang would light the room next door and show who is there.
+  The match casts 289 rays when one goes off, and the shaders look up which surfaces stop the light on its way to
+  each place (`game/render/reach.h`). The edges of those shadows are soft, because there are so few rays. Objects,
+  decoys and Props cast no shadows from them.
 - **Lamps are few and local.** At most 32. Each object carries a note of which lamps reach it, so a
   surface only pays for those. Lamps do not cast shadows yet.
 

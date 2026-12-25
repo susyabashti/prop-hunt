@@ -14,7 +14,25 @@ Hands::Hands(Scene& scene, uint32_t model)
         end.mix_in(*last, last->length, 1, model_->nodes);
         for (size_t n = 0; n < open_nodes_.size(); ++n) open_nodes_[n].rest = end.joints[n];
     }
+    // A skeleton on its own has its fingers spread. The first moment of `inspect` is where every other clip begins and ends.
+    auto still = std::make_shared<Clip>();
+    if (const Clip* look = model_->find_clip("inspect")) {
+        still->tracks = look->tracks;
+        for (Track& t : still->tracks) {
+            std::vector<float> first(size_t(t.width));
+            t.sample(0, first.data());
+            t.between = Track::Between::kLinear;
+            t.times = {0};
+            t.values = std::move(first);
+        }
+    }
+    resting_ = std::move(still);
+    rest_ = Stance::rest(model_->nodes);
+    rest_.mix_in(*resting_, 0, 1, model_->nodes);
+    rest();
 }
+
+void Hands::rest(float fade) { player_.play(*resting_, false, fade); }
 
 float Hands::field_of_view() const {
     if (model_->held_view <= 0) return CameraPose().hand_field_of_view;
@@ -107,7 +125,7 @@ bool Hands::show(std::string_view clip, float seconds) {
     return true;
 }
 
-const std::vector<const ClipEvent*>& Hands::update(Scene& scene, const CameraPose& camera, float seconds) {
+const std::vector<const ClipEvent*>& Hands::update(Scene& scene, const CameraPose& camera, float seconds, const float4x4& moved) {
     events_.clear();
     since_shot_ += seconds;
     // The rules say when another shell follows. If they say nothing at all, the loading was called off.
@@ -131,9 +149,34 @@ const std::vector<const ClipEvent*>& Hands::update(Scene& scene, const CameraPos
     ready_ = ready_ || player_.finished();
     Puppet& a = scene.puppets[puppet_];
     player_.pose(open_ ? open_nodes_ : model_->nodes, a.pose);
-    a.place = inverse(look_along(camera.position, look_direction(camera), {0, 1, 0}));
+    moved_ = moved;
+    a.place = inverse(look_along(camera.position, look_direction(camera), {0, 1, 0})) * moved;
+    show_puppet(scene, puppet_, true);
     update_puppet(scene, puppet_);
     return events_;
+}
+
+void Hands::put_away(Scene& scene) { show_puppet(scene, puppet_, false); }
+
+void Hands::look_up() {
+    if (clip()->name == "inspect") rest(0.15f);
+}
+
+bool Hands::rests_at(std::string_view node, float4x4& at) const {
+    int n = model_->find_node(node);
+    if (n < 0) return false;
+    at = float4x4();
+    for (; n >= 0; n = model_->nodes[size_t(n)].parent) at = rest_.joints[size_t(n)].matrix() * at;
+    return true;
+}
+
+bool Hands::is_at(const Scene& scene, std::string_view node, float4x4& at) const {
+    int n = model_->find_node(node);
+    if (n < 0) return false;
+    at = float4x4();
+    for (; n >= 0; n = model_->nodes[size_t(n)].parent) at = scene.puppets[puppet_].pose.joints[size_t(n)].matrix() * at;
+    at = moved_ * at;
+    return true;
 }
 
 }  // namespace ph
