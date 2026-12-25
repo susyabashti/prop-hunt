@@ -379,6 +379,7 @@ std::shared_ptr<Model> crooked_gun() {
     m->vertices.resize(3);
     m->indices = {0, 1, 2};
     m->held_view = 50;
+    m->clips.push_back({"fire", 0.26f, {}, {{0.034f, "eject"}}});
     return m;
 }
 
@@ -418,6 +419,16 @@ void sights_meet_the_middle_of_the_view() {
     sight(at, ahead);
     CHECK(abs(at.x) < 2e-3f && abs(at.y) < 2e-3f && at.z < -0.2f, "aimed, the sight is at %.4f %.4f %.4f", at.x, at.y, at.z);
     CHECK(ahead.z < -0.9999f, "aimed, the sight points to %.4f %.4f %.4f", ahead.x, ahead.y, ahead.z);
+    // An empty case comes out when the weapon throws it, a moment after the shot.
+    Event shot;
+    shot.what = What::kShot;
+    shot.detail = int16_t(rifle);
+    view.take_cases();
+    view.act(shot, me);
+    view.update(scene, &me, camera, 0.02f);
+    CHECK(view.take_cases() == 0, "a case came out too early");
+    view.update(scene, &me, camera, 0.02f);
+    CHECK(view.take_cases() == 1 && view.take_cases() == 0, "no empty case, or more than one");
     // Aimed, shots leave from the middle too.
     const float3 out = view.muzzle() - camera.position, forward = look_direction(camera);
     CHECK(dot(out, forward) > 0.3f && length(out - forward * dot(out, forward)) < 0.1f, "shots leave %.2f m from the middle", length(out - forward * dot(out, forward)));
@@ -428,6 +439,7 @@ void sights_meet_the_middle_of_the_view() {
     me.slot = 2;  // Without a model, so a stand-in.
     look(&me);
     CHECK(!shown(0) && !shown(1), "a weapon was left in the air");
+    CHECK(view.take_cases() == 0, "a knife has no empty cases");
     me.slot = 0;
     look(&me);
     look(nullptr);

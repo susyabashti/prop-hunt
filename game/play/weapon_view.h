@@ -2,6 +2,7 @@
 // come up to the eye goes on top of that here. A weapon without a model is built from stand-in shapes.
 #pragma once
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "play/hands.h"
@@ -25,6 +26,9 @@ public:
     // Where your shots seem to leave from, as a place in the world. The weapon is drawn with its own
     // field of view, so this is not where its shape is.
     float3 muzzle() const { return muzzle_; }
+    // How many empty cases came out since the last call, where they seem to come out, and how fast.
+    int take_cases() { return std::exchange(cases_, 0); }
+    void port(float3& at, float3& velocity) const { at = port_, velocity = out_; }
 
 private:
     // How far the hands are from where they rest, in the camera's own space.
@@ -48,7 +52,8 @@ private:
     float back_ = 0, back_speed_ = 0;  // The kick, as a spring.
     float dip_ = 0, dip_speed_ = 0;    // Landing.
     float since_shot_ = 10, since_swing_ = 10;
-    float3 muzzle_;
+    float3 muzzle_, port_, out_;
+    int cases_ = 0;
 };
 
 }  // namespace ph

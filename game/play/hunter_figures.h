@@ -19,6 +19,8 @@ public:
     void update(Scene& scene, const std::vector<Client::Figure>& figures, float seconds);
     // Where this player's shots leave from. False if the figure is not showing.
     bool muzzle(int player, float3& at, float3& direction) const;
+    // Where empty cases come out, and how fast.
+    bool port(int player, float3& at, float3& velocity) const;
 
 private:
     struct Motion {

@@ -7,6 +7,7 @@
 #include "anim/clip.h"
 #include "render/gpu_types.h"
 #include "render/look.h"
+#include "render/sprites.h"
 
 namespace ph {
 
@@ -32,7 +33,9 @@ struct Instance {
     bool hunter = false;       // Gets the edge light. A Prop, a decoy and a loose object never do.
     bool cutout = false;       // Has holes, such as hair, so it is drawn from both sides.
     bool in_hand = false;      // The player's own weapon and hands, drawn over the world.
+    bool grass = false;        // Sways, and bends away from whatever stands in it.
     bool shown = true;
+    float struck = 0;          // 1 at the moment a shot hits it, then down to 0. It glows warmly at its edges.
 };
 
 struct Model;
@@ -69,6 +72,9 @@ struct Scene {
     std::vector<GpuMaterial> materials;
     std::vector<Instance> instances;  // Still objects first, then moving ones.
     std::vector<GpuLight> lights;
+    std::vector<GpuSprite> sprites;   // Smoke, sparkles, splashes and so on. Filled anew every frame, in any order.
+    std::vector<GpuFlash> flashes;    // Short lights such as muzzle flashes, at most PH_MAX_FLASHES. Also anew every frame.
+    std::vector<float4> pushes;       // Everything that parts grass, near or far: the middle of its foot and how wide it is.
     std::vector<Aabb> solids;         // What players bump into.
     std::vector<ImageFile> images;
     std::vector<SceneModel> models;

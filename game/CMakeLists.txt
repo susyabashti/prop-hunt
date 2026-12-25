@@ -29,17 +29,19 @@ add_library(game STATIC
   net/steady.cpp
   net/view.cpp
   play/armory.cpp
-  play/effects.cpp
+  play/effects.cpp play/effects_stage.cpp
   play/hands.cpp
   play/hosted_match.cpp
   play/hud.cpp
   play/hunter_figures.cpp
   play/hunters.cpp
   play/match_scene.cpp
+  play/pieces.cpp
   play/rehearsal.cpp
   play/session.cpp
   play/stand_ins.cpp
   play/weapon_view.cpp
+  render/billow.cpp
   render/eye.cpp
   render/look.cpp
   render/view.cpp
@@ -115,6 +117,10 @@ target_link_libraries(scene_tests PRIVATE game)
 foreach(part hunter prop)
   add_test(NAME scene-${part} COMMAND scene_tests ${part})
 endforeach()
+
+add_executable(effects_tests tests/effects_tests.cpp)
+target_link_libraries(effects_tests PRIVATE game)
+add_test(NAME effects COMMAND effects_tests)
 
 add_executable(armory_tests tests/armory_tests.cpp)
 target_compile_definitions(armory_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")

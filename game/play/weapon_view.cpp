@@ -48,6 +48,7 @@ void WeaponView::act(const Event& e, const Actor& me) {
     if (e.what == What::kShot) {
         const Weapon& w = weapon_table()[size_t(e.detail)];
         since_shot_ = 0;
+        if (!hands_[size_t(e.detail)]) ++cases_;
         back_speed_ += 0.55f + 0.42f * min(w.kick_up, 3.f);
     }
     if (e.what == What::kSwing) since_swing_ = 0;
@@ -62,6 +63,7 @@ void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float
     if (in_use_ && in_use_ != hands) in_use_->put_away(scene);
     in_use_ = hands;
     if (!me) {
+        cases_ = 0;
         holding_ = false;
         slots_.finish(scene);
         return;
@@ -100,6 +102,9 @@ void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float
     } else {
         draw_stand_in(scene, *me, camera);
     }
+    // Empty cases go to the right, up and a little back.
+    const float4x4 world = inverse(look_along(camera.position, look_direction(camera), {0, 1, 0}));
+    out_ = (world * float4(1.9f + 0.4f * sin(float(me->shots) * 1.7f), 1.7f, 0.5f, 0)).xyz() + me->motion.velocity;
     slots_.finish(scene);
 }
 
@@ -137,10 +142,11 @@ void WeaponView::carry(Scene& scene, Hands& hands, const Actor& me, const Camera
     hands.rests_at("socket-grip", grip);
     const float3 hold = (moved * grip.c[3]).xyz();
     moved = translation(hold + l.at) * rotation({0, 1, 0}, l.yaw) * rotation({1, 0, 0}, l.up) * rotation({0, 0, 1}, l.roll) * translation(-hold) * moved;
-    hands.update(scene, camera, seconds, moved);
+    for (const ClipEvent* e : hands.update(scene, camera, seconds, moved)) cases_ += e->name == "eject";
 
-    float4x4 muzzle;
-    if (hands.is_at(scene, "socket-muzzle", muzzle)) muzzle_ = seen_at(camera, muzzle.c[3].xyz());
+    float4x4 at;
+    if (hands.is_at(scene, "socket-muzzle", at)) muzzle_ = seen_at(camera, at.c[3].xyz());
+    if (hands.is_at(scene, "socket-eject", at)) port_ = seen_at(camera, at.c[3].xyz());
 }
 
 void WeaponView::draw_stand_in(Scene& scene, const Actor& now, const CameraPose& camera) {
@@ -219,12 +225,8 @@ void WeaponView::draw_stand_in(Scene& scene, const Actor& now, const CameraPose&
         arm(hand, hand + float3(-0.20f, -0.26f, 0.24f));
     }
 
-    const float3 tip = in_view(shape.muzzle);
-    if (since_shot_ < 0.04f && w.slot != WeaponSlot::kMelee) {
-        const float size = w.loudness < 0.7f ? 0.45f : 1.f;
-        part(shapes_.flare, shapes_.flare_glow, gun * translation(shape.muzzle) * rotation({1, 0, 0}, kPi / 2) * rotation({0, 1, 0}, float(me->shots) * 2.4f) * scaling(size));
-    }
-    muzzle_ = seen_at(camera, tip);
+    muzzle_ = seen_at(camera, in_view(shape.muzzle));
+    port_ = seen_at(camera, in_view(shape.port));
 }
 
 }  // namespace ph
