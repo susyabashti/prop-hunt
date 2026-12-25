@@ -13,13 +13,14 @@ namespace ph {
 
 struct MatchWorld {
     MapId map = MapId::kVillage;
+    Kit you;  // For the weapons and gloves in your own hands.
     Scene scene;
     std::unique_ptr<MatchScene> show;
     std::unique_ptr<Renderer> renderer;
     double seconds_to_make = 0;
 
     // Null on failure, and `error` says why. Can be called on any thread.
-    static std::unique_ptr<MatchWorld> make(id<MTLDevice> device, MTLPixelFormat output, const std::string& content, MapId map, std::string& error);
+    static std::unique_ptr<MatchWorld> make(id<MTLDevice> device, MTLPixelFormat output, const std::string& content, MapId map, const Kit& you, std::string& error);
     ~MatchWorld();  // Waits for the graphics chip to be done with it.
 };
 
@@ -30,8 +31,9 @@ public:
     WorldKeeper(id<MTLDevice> device, MTLPixelFormat output, std::string content, Overlay* overlay);
     ~WorldKeeper();
 
-    // Starts making the world of this map, unless it is there or on its way.
-    void want(MapId map);
+    // Starts making the world of this map for someone who looks like `you`, unless it is there or on its way. Finishes
+    // of weapons change in the one that is there. For other gloves or another Hunter it stays until a new one is done.
+    void want(MapId map, const Kit& you);
     MatchWorld* world() const;
     bool started() const;        // Something was wanted at some time.
     std::string take_problem();  // Why the last one could not be made, once.

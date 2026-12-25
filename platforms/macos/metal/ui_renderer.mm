@@ -35,10 +35,10 @@ public:
         make_smaller_copies(atlas_);
 
         t = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:1 height:1 mipmapped:NO];
-        id<MTLTexture> empty = [device newTextureWithDescriptor:t];
+        empty_ = [device newTextureWithDescriptor:t];
         const uint32_t clear = 0;
-        [empty replaceRegion:MTLRegionMake2D(0, 0, 1, 1) mipmapLevel:0 withBytes:&clear bytesPerRow:4];
-        for (auto& p : pictures_) p = empty;
+        [empty_ replaceRegion:MTLRegionMake2D(0, 0, 1, 1) mipmapLevel:0 withBytes:&clear bytesPerRow:4];
+        for (auto& p : pictures_) p = empty_;
         return true;
     }
 
@@ -86,7 +86,7 @@ public:
 private:
     void finish_loading() { dispatch_group_wait(loading_, DISPATCH_TIME_FOREVER); }
     void keep(PictureId slot, id<MTLTexture> texture) {
-        if (slot < PH_UI_PICTURE_SLOTS) pictures_[slot] = texture;
+        if (slot < PH_UI_PICTURE_SLOTS) pictures_[slot] = texture ?: empty_;
     }
 
     void unpack(PictureId slot, CGImageSourceRef source) {
@@ -124,7 +124,7 @@ private:
     id<MTLDevice> device_;
     id<MTLCommandQueue> queue_;
     id<MTLRenderPipelineState> pipeline_;
-    id<MTLTexture> atlas_, pictures_[PH_UI_PICTURE_SLOTS];
+    id<MTLTexture> atlas_, empty_, pictures_[PH_UI_PICTURE_SLOTS];
     id<MTLBuffer> buffers_[3];
     std::vector<UiShape> shapes_;
     UiFrame frame_;

@@ -11,9 +11,11 @@
 #include <random>
 #include <sstream>
 
+#import "app/hunter_pictures.h"
 #import "app/interface_host.h"
 #include "metal/light_file.h"
 #include "metal/pictures.h"
+#import "metal/hunter_renderer.h"
 #import "metal/renderer.h"
 #import "metal/ui_renderer.h"
 #include "play/armory.h"
@@ -367,6 +369,7 @@ int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, R
         for (int i = 0; i < 50; ++i)
             @autoreleasepool {
                 host.update(1 / 60.f, pixels);
+                if (i == 37) host.finish_loading();
                 if (i < 38) continue;  // The interface has to settle. The world does not.
                 const CameraPose pose = host.interface().wants_menu_scene() ? host.interface().menu_camera() : tour(std::stof(option(args, "--at", "0.3")));
                 renderer.draw(scene, pose, time, target, nil, nullptr);
@@ -395,7 +398,7 @@ int check_shaders() {
     Atlas atlas;
     std::string error;
     if (!Renderer::shaders_fit(device, shaders, MTLPixelFormatBGRA8Unorm, error) || !atlas.read(static_cast<const uint8_t*>(bytes.bytes), bytes.length, error) ||
-        !UiRenderer::create(device, shaders, atlas, MTLPixelFormatBGRA8Unorm, error)) {
+        !UiRenderer::create(device, shaders, atlas, MTLPixelFormatBGRA8Unorm, error) || !HunterRenderer().start(device, shaders, nil, error)) {
         fprintf(stderr, "%s\n", error.c_str());
         return 1;
     }
@@ -412,6 +415,14 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     }
     if (args.size() == 3 && args[0] == "--pack-light") {  // The same, for the bounced light of the maps.
         code = pack_light(args[1], [NSBundle.mainBundle URLForResource:@"shaders" withExtension:@"metallib"], [NSURL fileURLWithPath:@(args[2].c_str())]) ? 0 : 1;
+        return true;
+    }
+    if (args.size() == 3 && args[0] == "--pack-hunters") {  // The same, for the small pictures of the Hunters.
+        code = make_hunter_pictures(args[1], [NSURL fileURLWithPath:@(args[2].c_str())]) ? 0 : 1;
+        return true;
+    }
+    if (has_option(args, "--hunters-check")) {
+        code = check_hunters(args);
         return true;
     }
     if (has_option(args, "--shader-check")) {
@@ -465,11 +476,16 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
 
     std::unique_ptr<InterfaceHost> host;
     if (has_option(args, "--screen")) {
-        if (!(host = InterfaceHost::create(device, MTLPixelFormatBGRA8Unorm, error))) {
+        if (!(host = InterfaceHost::create(device, MTLPixelFormatBGRA8Unorm, content_folder(args), error))) {
             fprintf(stderr, "%s\n", error.c_str());
             return true;
         }
         renderer->set_overlay(host->overlay());
+        host->interface().credits = read_credits(content_folder(args), error);
+        if (!error.empty()) {
+            fprintf(stderr, "%s\n", error.c_str());
+            return true;
+        }
         if (shot) {
             code = picture_screens(args, *host, *renderer, scene, device, target);
             return true;

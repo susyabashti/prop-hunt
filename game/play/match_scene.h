@@ -3,12 +3,15 @@
 // what the session says this player may know.
 #pragma once
 #include <array>
+#include <future>
 #include <memory>
 #include <unordered_map>
 
 #include "play/cloth_brushes.h"
+#include "play/clutter.h"
 #include "play/effects.h"
 #include "play/hunter_figures.h"
+#include "play/hunters.h"
 #include "play/session.h"
 #include "play/stand_ins.h"
 #include "play/weapon_view.h"
@@ -24,15 +27,23 @@ float share_on_show(const Session::Camera& camera, uint16_t object, int form, co
 class MatchScene {
 public:
     // Fills an empty scene with a map and everything a match on it can need. The renderer is made from the
-    // scene after this. Null on failure, and `error` says why.
-    static std::unique_ptr<MatchScene> create(const std::string& content, MapId map, Scene& scene, std::string& error);
+    // scene after this. `you` is for the weapons and gloves in your own hands. Without it, stand-in shapes take the
+    // place of every weapon and Hunter. Null on failure, and `error` says why.
+    static std::unique_ptr<MatchScene> create(const std::string& content, MapId map, const Kit* you, Scene& scene, std::string& error);
+
+    // You look different now. False if that takes a new scene, because of other gloves or another Hunter. The finishes of
+    // weapons change in this one, in the background.
+    bool wear(const Kit& you);
 
     // Once a frame, after Session::advance() and only while session.has_picture(). The session has to be
     // playing on this map.
-    void update(Scene& scene, const Session& session, float seconds);
+    void update(Scene& scene, const Session& session, float seconds, const ShownInFull& in_full = {});
     // Where the player looks from. Valid after update().
     const CameraPose& camera() const { return camera_; }
     MapId map() const { return map_.rules.id; }
+    // The small loose things that hit something since the last call, to be heard.
+    std::vector<Clutter::Knock> take_knocks() { return clutter_->take_knocks(); }
+    const Clutter& clutter() const { return *clutter_; }
 
     float field_of_view = 80;  // From the settings, in degrees from left to right.
 
@@ -64,13 +75,23 @@ private:
     void touch_ground(const Session& session, Footing& f, float3 foot, float radius, float weight, float seconds);
     void act_out(const Session& session);
     void shot(const Session& session, const Event& e);
+    void dress(Scene& scene, const Session& session);
+    void show_clutter(Scene& scene, const Session& session, float seconds);
 
     MapFile map_;
+    std::string content_;
+    Kit you_;
+    std::array<SkinChoice, kMostWeapons> painted_;         // The finishes that your own weapons have, or are getting.
+    std::array<std::future<Paint>, kMostWeapons> mixing_;  // Reads what those need.
     PropsOnShow props_;
     std::unique_ptr<StandIns> shapes_;
+    std::vector<HunterKind> hunters_;
     std::unique_ptr<HunterFigures> figures_;
     std::unique_ptr<WeaponView> weapon_;
     std::unique_ptr<Effects> effects_;
+    std::unique_ptr<Clutter> clutter_;
+    ThingsOnShow clutter_on_show_;
+    std::vector<Clutter::Mover> movers_;       // Everything on show that can shove it aside.
 
     CameraPose camera_;
     std::unordered_map<uint16_t, Body> bodies_;

@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "anim/clip.h"
+#include "core/bytes.h"
 #include "render/gpu_types.h"
 #include "render/look.h"
 #include "render/sprites.h"
@@ -46,10 +47,13 @@ struct Painting;
 // itself, by the rules in render/paint.h, when a finished weapon or a pair of gloves is loaded.
 struct ImageFile {
     std::string name;
-    std::vector<uint8_t> file;
+    SharedBytes file;
     bool colour = true;  // False when it holds measurements, such as roughness, and not colours.
     std::shared_ptr<const Painting> painting = nullptr;  // Then `file` is empty, and three images in a row share one painting.
     int sheet = 0;                                       // Which of its pictures this is: 0 colour, 1 surface, 2 normal.
+    // In a scene: how many of the models that may be on show use it. At 0 a small version is enough. With neither a file
+    // nor a painting, nothing shows it yet.
+    int users = 1;
 };
 
 // The swing of cloth after something went past it. What the numbers mean is at cloth_brush() in render/cloth.h.
@@ -61,6 +65,8 @@ struct ClothBrush {
 struct SceneModel {
     std::shared_ptr<const Model> model;
     uint32_t first_vertex = 0, first_index = 0, first_influence = 0, first_morph = 0, first_material = 0;
+    std::vector<uint32_t> images;  // Their places in Scene::images, in the model's order.
+    bool resting = false;          // See rest_model().
 };
 
 // A placed model that can move and be animated. Has one instance and one mesh for each part of its model.

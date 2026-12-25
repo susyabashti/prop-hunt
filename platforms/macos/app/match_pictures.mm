@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <mutex>
 
 #import "app/interface_host.h"
@@ -40,10 +41,15 @@ bool run_match(const std::vector<std::string>& args, int& code) {
     const std::string content = content_folder(args);
     const bool quick = pictures && has_option(args, "--quick");
 
+    Kit you;
+    you.outfit.hunter = option(args, "--hunter-is", "marshal");
+    you.outfit.gloves.id = option(args, "--gloves", "");
+    for (SkinChoice& s : you.outfit.weapons) s.id = option(args, "--finish", ""), s.wear = float(std::atof(option(args, "--wear", "0").c_str()));
+
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
     Scene scene;
     std::string error;
-    const std::unique_ptr<MatchScene> show = MatchScene::create(content, map, scene, error);
+    const std::unique_ptr<MatchScene> show = MatchScene::create(content, map, &you, scene, error);
     std::unique_ptr<Renderer> renderer;
     if (show) renderer = Renderer::create(device, [NSBundle.mainBundle URLForResource:@"shaders" withExtension:@"metallib"], scene, MTLPixelFormatBGRA8Unorm, error);
     if (!renderer) {
@@ -53,7 +59,7 @@ bool run_match(const std::vector<std::string>& args, int& code) {
     renderer->resize(w, h);
     std::unique_ptr<InterfaceHost> hud;
     if (!has_option(args, "--no-hud")) {
-        if (!(hud = InterfaceHost::create(device, MTLPixelFormatBGRA8Unorm, error))) {
+        if (!(hud = InterfaceHost::create(device, MTLPixelFormatBGRA8Unorm, content, error))) {
             fprintf(stderr, "%s\n", error.c_str());
             return true;
         }
@@ -78,6 +84,7 @@ bool run_match(const std::vector<std::string>& args, int& code) {
         // The renderer keeps things from frame to frame, such as shadows. A few frames of the same moment bring it up to date.
         const int times = !quick ? 1 : picture ? 8 : frames % 16 == 0;
         for (int i = 0; i < times; ++i) @autoreleasepool {
+            if (pictures) renderer->catch_up(scene);
             renderer->draw(scene, show->camera(), float(frames) / 120, target, nil, [&, frame = frames](const FrameTiming& t) {
                 std::lock_guard<std::mutex> hold(lock);
                 if (frame > 240) {
@@ -99,7 +106,7 @@ bool run_match(const std::vector<std::string>& args, int& code) {
         }
         ++frames;
         shown = std::chrono::steady_clock::now();
-    }, error);
+    }, error, [&](const Scene& s, uint32_t image) { return renderer->in_full(s, image); });
     renderer->wait_until_idle();
     if (!played) {
         fprintf(stderr, "%s\n", error.c_str());
