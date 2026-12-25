@@ -97,6 +97,8 @@ private:
     struct Barrel {
         int who = 0;
         float heat = 0, since = 10, owed = 0, clock = 0;
+        float3 at;
+        float speed = 0;
     };
 
     float random(float from, float to);

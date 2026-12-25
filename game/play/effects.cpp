@@ -320,7 +320,15 @@ void Effects::hold(int who, float3 at, float3 along, float seconds) {
     b.since += seconds;
     b.clock += seconds;
     b.heat *= ph::exp(-seconds * 0.95f);
+    if (seconds > 0) b.speed = mix(b.speed, length(at - b.at) / seconds, saturate(seconds * 25));
+    b.at = at;
     if (b.heat < 0.09f || b.since < 0.10f) return;
+    // A barrel that swings round or is carried along would leave the strand in pieces, so it tears away.
+    const float whole = 1 / (1 + b.speed * b.speed * 7);
+    if (whole < 0.2f) {
+        b.owed = 0;
+        return;
+    }
     // One strand that winds as it climbs: each new part starts off the way the last one was going.
     for (b.owed += seconds * 46; b.owed >= 1; b.owed -= 1) {
         const float t = b.clock - b.owed / 46;
@@ -331,7 +339,7 @@ void Effects::hold(int who, float3 at, float3 along, float seconds) {
         m.drag = 0.5f;
         m.curl = 0.45f;
         m.colour = hex(0xEFEBE4);
-        m.opacity = 0.55f * saturate(b.heat * 1.6f);
+        m.opacity = 0.55f * saturate(b.heat * 1.6f) * whole;
         m.from = 0.007f;
         m.to = 0.034f;
         m.grown = 1;

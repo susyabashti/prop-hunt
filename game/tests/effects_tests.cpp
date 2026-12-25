@@ -236,6 +236,23 @@ void every_effect_ends() {
     }
 }
 
+void only_a_steady_barrel_smokes() {
+    // At rest, swaying in the hand, and swung round.
+    for (const float speed : {0.f, 0.1f, 2.f}) {
+        Stage s;
+        int strand = 0;
+        for (int f = 0; f < 120; ++f) {
+            const float3 at = {speed * float(f) / 120, 1.4f, 0};
+            if (f < 30 && f % 6 == 0) s.effects->fire(0, at, {0, 0, 1}, 1);
+            s.effects->hold(0, at, {0, 0, 1}, 1.f / 120);
+            s.run(1.f / 120 + 1e-4f, "a smoking barrel");
+            strand = 0;
+            for (const GpuSprite& p : s.scene.sprites) strand += int(p.look.x) == PH_SPRITE_WISP;
+        }
+        CHECK(speed < 1 ? strand > 15 : strand == 0, "%d wisps at %g metres per second", strand, speed);
+    }
+}
+
 void a_wild_fight_stays_within_limits() {
     Stage s;
     int most = 0;
@@ -304,6 +321,7 @@ int main() {
     sprites_come_farthest_first();
     sprites_come_in_layers();
     every_effect_ends();
+    only_a_steady_barrel_smokes();
     a_wild_fight_stays_within_limits();
     the_frame_rate_does_not_matter();
     the_strongest_lights_reach_the_frame();
