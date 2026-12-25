@@ -173,6 +173,28 @@ def collar(edge, under, neck, wide=0.058, point=0.082, start=0.12, stand=0.026, 
     return x, F, np.tile(t, nv), np.repeat(np.linspace(0, 1, nv), nu)
 
 
+def swell(x, F, over, OF, rim, reach=0.034, more=0.0035):
+    """One surface for a collar that lies on a shirt and on the thick vest over it: the shirt, lifted to the outside of the vest, with a soft slope up to the edge of the vest.
+    (On two surfaces a collar would stop at the edge.) x, F = shirt; over, OF = vest; rim = which of the vest's points are its neckline."""
+    N, r, tree = c.normals(x, F), over[rim], c.bvh(over, OF)
+    i = cKDTree(x).query(r)[1]
+    high = np.maximum(((r - x[i]) * N[i]).sum(1), 0) + more
+    d, k = cKDTree(r).query(x, k=12)
+    w = 1 / np.maximum(d, 0.002) ** 2
+    h = (high[k] * w).sum(1) / w.sum(1)
+    up = h * step(reach, 0.002, np.sqrt(np.maximum(d[:, 0] ** 2 - h ** 2, 0)))
+    near = np.nonzero(d[:, 0] < 0.16)[0]
+    for q in near:
+        hit = tree.ray_cast(Vector(x[q] - N[q] * 0.002), Vector(N[q]), 0.05)
+        if hit[0] is not None:
+            up[q] = hit[3] - 0.002 + more
+    A = c.neighbours(F, len(x))
+    n, least = np.maximum(np.asarray(A.sum(1)).ravel(), 1), up
+    for _ in range(6):
+        up = np.maximum(A @ up / n, least - 0.0008)
+    return x + N * up[:, None]
+
+
 def front_edge(x, F, neck):
     """The neckline of a shirt or vest, in order, starting at its lowest point in front."""
     b = np.nonzero(c.border(F, len(x)) > 0)[0]
@@ -293,6 +315,21 @@ def spread(Q, arm, B, r=0.074):
         U[m] = np.arctan2(q @ np.cross(ax, e1), q @ e1) * r + (0.71 if s == "l" else 0.37)
         V[m] = -(q @ ax)
     return U, V
+
+
+def armhole_seam(Q, arm, B, at=-0.004, r=0.088):
+    """Distance to the seam between sleeve and body of a shirt (in the shape it was cut to), and the way round it. 9 where there is none."""
+    d, way = np.full(len(Q), 9.0, np.float32), np.zeros(len(Q), np.float32)
+    for s in "lr":
+        p0, p1 = B["upperarm_" + s][1:3]
+        ax = (p1 - p0) / np.linalg.norm(p1 - p0)
+        e1 = np.array([0, 0, 1.0]) - ax * ax[2]
+        e1 /= np.linalg.norm(e1)
+        m = (arm > 0.12) & ((Q[:, 0] > 0) == (s == "l"))
+        q = Q[m] - p0
+        d[m] = np.abs(q @ ax - at)
+        way[m] = np.arctan2(q @ np.cross(ax, e1), q @ e1) * r
+    return d, way
 
 
 def sleeve_weights(d, B, names, elbow=0.35):
