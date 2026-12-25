@@ -44,10 +44,9 @@ void shows_the_match(Team team) {
         const Session::Camera& view = s.camera();
         CHECK((hands > 0) == (view.first_person && s.me().alive), "%d pieces in hand, first person %d", hands, view.first_person);
         CHECK((hunters > 0) == !s.hunters().empty(), "%d pieces for %zu Hunters", hunters, s.hunters().size());
-        // Each object has at least one piece. Only one that the camera is in may be missing.
-        const auto apart = [&](float3 at) { return length(at - view.at) > 2; };
-        const auto things = std::count_if(s.things().begin(), s.things().end(), [&](const Client::Thing& t) { return apart(t.pose.position); });
-        const int objects = int(things) + (s.me().alive && s.me().team == Team::kProps && apart(s.me().motion.position));
+        // Each object has at least one piece, unless it is between the camera and the Prop it follows.
+        const auto things = std::count_if(s.things().begin(), s.things().end(), [&](const Client::Thing& t) { return !in_the_way(view, t.id, t.form, t.pose); });
+        const int objects = int(things) + (s.me().alive && s.me().team == Team::kProps && length(s.me().motion.position - view.at) > 2);
         CHECK(plain >= objects, "%d pieces for %d objects", plain, objects);
         CHECK(length(show->camera().position - view.at) == 0 && show->camera().field_of_view <= 80, "the camera is somewhere else");
         most_hunters = std::max(most_hunters, int(s.hunters().size()));
@@ -58,6 +57,22 @@ void shows_the_match(Team team) {
     CHECK(frames > 3000 && pictures > 10, "%d frames, %d pictures", frames, pictures);
     CHECK(most_hunters == (team == Team::kHunters ? 3 : 4), "%d Hunters at most", most_hunters);
     CHECK((armed > 20) == (team == Team::kHunters), "armed in %d frames", armed);
+}
+
+void nothing_hides_your_own_prop() {
+    const int barrel = find_form("wine-barrel");
+    Session::Camera camera;
+    camera.at = {0, 1.5f, 4};
+    camera.body = {0, 0.5f, 0};
+    camera.behind = true;
+    CHECK(in_the_way(camera, 7, barrel, {{0, 0, 2}, {}}), "a barrel between the camera and the Prop is on show");
+    CHECK(!in_the_way(camera, 7, barrel, {{2, 0, 2}, {}}), "a barrel to the side is gone");
+    CHECK(!in_the_way(camera, 7, barrel, {{0, 0, -2}, {}}), "a barrel beyond the Prop is gone");
+    CHECK(in_the_way(camera, 7, barrel, {{0, 0.8f, 4}, {}}), "the camera is inside a barrel that is on show");
+    camera.object = 7;
+    CHECK(!in_the_way(camera, 7, barrel, {{0, 0, 0}, {}}), "the Prop that the camera follows is gone");
+    camera.object = 0, camera.behind = false;
+    CHECK(!in_the_way(camera, 7, barrel, {{0, 0, 2}, {}}), "a Hunter sees through a barrel");
 }
 
 void arms_and_legs_keep_their_length() {
@@ -76,6 +91,7 @@ int main(int argc, char** argv) {
     const std::string part = argc > 1 ? argv[1] : "";
     if (part.empty() || part == "hunter") {
         arms_and_legs_keep_their_length();
+        nothing_hides_your_own_prop();
         shows_the_match(Team::kHunters);
     }
     if (part.empty() || part == "prop") shows_the_match(Team::kProps);

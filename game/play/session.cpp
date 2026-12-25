@@ -157,14 +157,32 @@ void Session::advance(double seconds, const FrameInput& input) {
     }
     events_ = client_->take_events();
     me_ = client_->me_smooth(yaw_, pitch_);
-    place_camera();
+    place_camera(float(seconds));
     keeper_.fill({*client_, me_, events_, card_.skins, watching_, seconds}, hud_);
 }
 
-void Session::place_camera() {
+// Behind a Prop. The camera comes closer at once when a wall is in the way, and goes back gently.
+void Session::look_past(const Actor& prop, uint16_t object, float seconds) {
+    const bool same = camera_.behind && camera_.object == object;
+    const float3 size = prop.form >= 0 ? form_table()[size_t(prop.form)].size : float3(0.6f, 1.7f, 0.6f);
+    const Eye eye = prop_eye(prop, client_->solids());
+    const float3 body = prop.motion.position + float3(0, size.y * 0.5f, 0), off = eye.at - body;
+    const float room = length(float2(off.x, off.z)) / max(0.1f, cos(eye.pitch)), up = off.y + room * eye.direction.y;
+    camera_up_ = same ? mix(up, camera_up_, exp(-seconds * 14)) : up;
+    camera_room_ = same ? min(room, mix(room, camera_room_, exp(-seconds * 9))) : room;
+    // On its way up or down it may still have something behind it that it will clear later.
+    const float3 above = body + float3(0, camera_up_, 0);
+    camera_room_ = min(camera_room_, clear_way(client_->solids(), above, -eye.direction, room));
     camera_ = {};
-    camera_.yaw = yaw_;
-    camera_.pitch = pitch_;
+    camera_.at = above - eye.direction * camera_room_;
+    camera_.yaw = eye.yaw;
+    camera_.pitch = eye.pitch;
+    camera_.behind = true;
+    camera_.object = object;
+    camera_.body = body;
+}
+
+void Session::place_camera(float seconds) {
     const bool fire = now_.held & kFire;
     const bool fire_pressed = fire && !fire_was_down_;
     fire_was_down_ = fire;
@@ -173,8 +191,7 @@ void Session::place_camera() {
             const Eye eye = hunter_eye(me_);
             camera_ = {eye.at, eye.yaw, eye.pitch, mix(1.f, me_.weapon().aimed_view, me_.aim), true};
         } else {
-            const Eye eye = prop_eye(me_, client_->solids(), client_->my_object());
-            camera_ = {eye.at, eye.yaw, eye.pitch, 1, false};
+            look_past(me_, 0, seconds);
         }
         return;
     }
@@ -196,12 +213,12 @@ void Session::place_camera() {
         other.turn = thing->pose.turn;
     }
     if (thing || me_.team != Team::kNone) {
-        const Eye eye = prop_eye(other, client_->solids(), 0);
-        camera_ = {eye.at, eye.yaw, eye.pitch, 1, false};
+        look_past(other, thing ? follow->object : 0, seconds);
         return;
     }
     // In the lobby: over the middle of the map, turning slowly.
     const Map& m = client_->map();
+    camera_ = {};
     camera_.yaw = float(std::fmod(client_->server_now() / kStepsPerSecond * 0.05, 2 * double(kPi)));
     camera_.pitch = radians(-14);
     camera_.at = float3((m.lo.x + m.hi.x) / 2, max(m.lo.y, 0.f) + 5.5f, (m.lo.z + m.hi.z) / 2) - look_towards(camera_.yaw, 0) * 6.f;

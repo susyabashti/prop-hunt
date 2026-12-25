@@ -24,7 +24,27 @@ bool swallows(int form, const Pose& pose, float3 camera) {
     return abs(at.x) < size.x / 2 + close && abs(at.z) < size.z / 2 + close && at.y > -close && at.y < size.y + close;
 }
 
+// Whether the straight line between two points goes through the object.
+bool crosses(int form, const Pose& pose, float3 from, float3 to) {
+    const float3 half = form_table()[size_t(form)].size * 0.5f;
+    const Quat back = inverse(pose.turn);
+    const float3 a = rotate(back, from - pose.position) - float3(0, half.y, 0);
+    float3 way = rotate(back, to - from);
+    // A tiny tilt keeps the division sound.
+    if (abs(way.x) < 1e-5f) way.x = 1e-5f;
+    if (abs(way.y) < 1e-5f) way.y = 1e-5f;
+    if (abs(way.z) < 1e-5f) way.z = 1e-5f;
+    const float3 one = (-half - a) / way, other = (half - a) / way, first = min(one, other), last = max(one, other);
+    const float in = max(0.f, max(first.x, max(first.y, first.z))), out = min(1.f, min(last.x, min(last.y, last.z)));
+    return in < out;
+}
+
 }  // namespace
+
+bool in_the_way(const Session::Camera& camera, uint16_t object, int form, const Pose& pose) {
+    if (swallows(form, pose, camera.at)) return true;
+    return camera.behind && object != (camera.object ? camera.object : kMyself) && crosses(form, pose, camera.at, camera.body);
+}
 
 std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId map, Scene& scene, std::string& error) {
     MapFile file;
@@ -82,10 +102,10 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds) {
 
 void MatchScene::show_objects(Scene& scene, const Session& session, float seconds) {
     for (auto& [id, body] : bodies_) body.here = false;
-    for (const Client::Thing& t : session.things()) show(scene, t.id, t.form, t.pose, seconds);
+    for (const Client::Thing& t : session.things()) show(scene, session.camera(), t.id, t.form, t.pose, seconds);
     const Actor& me = session.me();
     if (me.alive && me.team == Team::kProps && me.form >= 0)
-        show(scene, kMyself, me.form, me.locked ? me.pose() : swaying(me.pose(), session.server_now(), session.my_number()), seconds);
+        show(scene, session.camera(), kMyself, me.form, me.locked ? me.pose() : swaying(me.pose(), session.server_now(), session.my_number()), seconds);
     for (auto b = bodies_.begin(); b != bodies_.end();) {
         if (b->second.here) {
             ++b;
@@ -99,7 +119,7 @@ void MatchScene::show_objects(Scene& scene, const Session& session, float second
 
 // How an object moves is judged from what is on screen alone, and in the same way for all of them. So
 // nothing here can tell a Prop from the thing it copies any sooner than your own eyes could.
-void MatchScene::show(Scene& scene, uint16_t id, int form, const Pose& pose, float seconds) {
+void MatchScene::show(Scene& scene, const Session::Camera& camera, uint16_t id, int form, const Pose& pose, float seconds) {
     auto found = bodies_.find(id);
     if (found == bodies_.end()) {
         if (free_.empty()) return;
@@ -138,7 +158,7 @@ void MatchScene::show(Scene& scene, uint16_t id, int form, const Pose& pose, flo
         const float much = 0.09f * saturate(b.shaken * 4), t = float(clock_) * 60;
         at.turn = unit(at.turn * Quat{much * sin(t), 0, much * cos(t * 1.3f), 1});
     }
-    props_.show(scene, b.slot, swallows(form, pose, camera_.position) ? -1 : form, at, 1 + b.stretch);
+    props_.show(scene, b.slot, in_the_way(camera, id, form, pose) ? -1 : form, at, 1 + b.stretch);
 }
 
 // --- What happened ---

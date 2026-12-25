@@ -153,6 +153,26 @@ int Match::random_form(int not_this, int tier) {
     return choices.empty() ? not_this : choices[random_bits() % choices.size()];
 }
 
+namespace {
+
+// Whether there is ground under enough of it, and on all sides of its middle. Otherwise it would hang over an
+// edge, and players would take it for a Prop.
+bool stands_firmly(const Solids& solids, ShapeId shape, const Pose& at, const Skip& skip) {
+    const float3 size = solids.shape(shape).size;
+    int held = 0, left = 0, right = 0, front = 0, behind = 0;
+    for (int x = -1; x <= 1; ++x)
+        for (int z = -1; z <= 1; ++z) {
+            const float3 from = at.position + rotate(at.turn, {float(x) * 0.33f * size.x, 0.05f, float(z) * 0.33f * size.z});
+            RayHit hit;
+            if (!solids.ray(from, {0, -1, 0}, 0.12f, skip, hit)) continue;
+            ++held;
+            left += x < 0, right += x > 0, front += z > 0, behind += z < 0;
+        }
+    return held >= 5 && left && right && front && behind;
+}
+
+}  // namespace
+
 void Match::scatter_objects() {
     objects_.clear();
     ids_.resize(1023);
@@ -177,7 +197,7 @@ void Match::scatter_objects() {
         if (!let_down() || !make_room(solids_, ShapeId(form), turn, {}, at, 0.7f)) return;
         const float before = at.y;
         if (!let_down() || abs(at.y - before) > 0.3f || !solids_.fits(ShapeId(form), {at, turn}, {})) return;
-        if (!find_rest(solids_, ShapeId(form), {at, turn}, {}, rest)) return;
+        if (!find_rest(solids_, ShapeId(form), {at, turn}, {}, rest) || !stands_firmly(solids_, ShapeId(form), rest, map_only)) return;
         const Object& o = add_object(form, rest, Object::Kind::kLoose, kNobody);
         solids_.bodies().push_back({o.id, o.form, o.pose, false});
     };
@@ -268,7 +288,7 @@ void Match::begin_round() {
     round_.round_ends = 0;
     begin(Stage::kHiding, rules_.hiding_seconds);
     scatter_objects();
-    first_place_ = random_bits() % kMaxPlayers;
+    first_place_ = random_bits();
     for (int i = 0; i < kMaxPlayers; ++i) players_[size_t(i)].object = 0;
     for (int i = 0; i < kMaxPlayers; ++i)
         if (players_[size_t(i)].present) spawn(i);

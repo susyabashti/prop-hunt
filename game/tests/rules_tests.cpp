@@ -330,6 +330,72 @@ void props_copy_what_they_point_at() {
     CHECK(d.p().form == amphora && d.p().changes == 2, "copied form %d", d.p().form);
 }
 
+// Unless they look down, the aim point is on the world and not on their own body, however large that is.
+void props_see_past_themselves() {
+    Duel d;
+    for (const char* form : {"market-cart", "wine-barrel", "watering-can"}) {
+        if (find_form(form) < 0) continue;
+        d.become(form);
+        const float3 size = form_table()[size_t(d.p().form)].size;
+        for (int turn = 0; turn < 16; ++turn)
+            for (int deg = -10; deg <= 55; deg += 5) {
+                Actor a = d.p();
+                a.yaw = float(turn) * kPi / 8;
+                a.pitch = radians(float(deg));
+                const Eye eye = prop_eye(a, d.match.solids());
+                const float3 at = a.motion.position;
+                bool own = false;
+                for (float far = 0; far < 8; far += 0.05f) {
+                    const float3 p = rotate(inverse(a.turn), eye.at + eye.direction * far - at);
+                    own |= abs(p.x) < size.x / 2 && abs(p.z) < size.z / 2 && p.y > 0 && p.y < size.y;
+                }
+                CHECK(!own, "a %s that turns to %d and looks up %d degrees sees itself", form, turn * 45 / 2, deg);
+            }
+    }
+}
+
+void camera_looks_over_what_is_low_and_behind() {
+    Map m = field();
+    const auto distance = [](Duel& d) {
+        Actor a = d.p();
+        a.yaw = 0;
+        a.pitch = radians(-10);
+        return length(prop_eye(a, d.match.solids()).at - d.prop_middle());
+    };
+    Duel open(quick(), m);
+    open.become("watering-can");
+    // The same place with a counter right behind it.
+    m.solids.push_back({{SolidShape::Kind::kBox, {4, 0.9f, 0.5f}}, {{0, 0, -4.2f}, {}}, Material::kWood});
+    Duel counter(quick(), m);
+    counter.become("watering-can");
+    CHECK(distance(counter) > distance(open) * 0.7f, "%.2f m away in the open, %.2f m with a counter behind", distance(open), distance(counter));
+}
+
+void computer_hunters_get_around() {
+    int hunting = 0, pacing = 0;
+    for (uint32_t seed = 1; seed <= 4; ++seed) {
+        BotMatch game(quick(), seed);
+        std::array<float3, kMaxPlayers> lo, hi, last;
+        std::array<float, kMaxPlayers> walked = {};
+        for (int t = 0; t < 60 * 50; ++t) {
+            game.step();
+            const bool fresh = t % 240 == 0;
+            for (size_t i = 0; i < game.bots.size(); ++i) {
+                const Actor& a = game.match.players()[i].actor;
+                const float3 at = a.motion.position;
+                if (!fresh && a.team == Team::kHunters && t % 240 == 239) {
+                    ++hunting;
+                    pacing += walked[i] > 7 && max(hi[i].x - lo[i].x, hi[i].z - lo[i].z) < 2.2f;
+                }
+                if (fresh) lo[i] = hi[i] = last[i] = at, walked[i] = 0;
+                walked[i] += length(at - last[i]);
+                lo[i] = min(lo[i], at), hi[i] = max(hi[i], at), last[i] = at;
+            }
+        }
+    }
+    CHECK(hunting > 100 && pacing * 25 < hunting, "%d of %d times a Hunter walked up and down in one spot for four seconds", pacing, hunting);
+}
+
 void locked_props_hold_perfectly_still() {
     Duel d;
     d.become("tavern-chair");
@@ -471,6 +537,9 @@ int main() {
     shots_look_back_in_time();
     form_changes_cost_charges_and_keep_damage();
     props_copy_what_they_point_at();
+    props_see_past_themselves();
+    camera_looks_over_what_is_low_and_behind();
+    computer_hunters_get_around();
     locked_props_hold_perfectly_still();
     flashes_blind_hunters_in_sight();
     hunters_wait_while_props_hide();

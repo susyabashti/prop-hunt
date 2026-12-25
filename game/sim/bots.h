@@ -54,6 +54,7 @@ private:
         float3 at;
         bool cleared = false;      // Shot it, and it was only scenery.
         float suspicion = 0;
+        Tick when = 0;             // Last seen.
     };
     std::map<uint16_t, Memory> seen_;
     uint16_t target_ = 0;

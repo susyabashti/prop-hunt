@@ -355,30 +355,45 @@ Eye hunter_eye(const Actor& a) {
     return eye;
 }
 
-Eye prop_eye(const Actor& a, const Solids& solids, uint32_t self) {
+constexpr float kLens = 0.12f;  // Half of the probe that stands for the camera, which has its origin at its base.
+
+float clear_way(const Solids& solids, float3 from, float3 way, float far) {
+    Skip skip;
+    skip.all_bodies = true;
+    SweepHit hit;
+    const float3 base = from - float3(0, kLens, 0);
+    return solids.sweep(probe_shape(), {base, {}}, way * far, skip, hit) ? max(0.f, hit.distance - 0.02f) : far;
+}
+
+Eye prop_eye(const Actor& a, const Solids& solids) {
     Eye eye;
     eye.yaw = a.yaw;
     eye.pitch = clamp(a.pitch, radians(-80), radians(70));
     eye.direction = look_towards(eye.yaw, eye.pitch);
     const float3 size = a.form >= 0 ? form_table()[size_t(a.form)].size : float3(0.6f, 1.7f, 0.6f);
-    Skip skip;
-    skip.self = self;
-    skip.all_bodies = true;
-    const float half = 0.12f;
     // Up from the middle of the body, then back. Stopping at walls means the camera cannot peek through them.
-    float3 at = a.motion.position + float3(0, max(0.02f, size.y * 0.5f - half), 0);
-    SweepHit hit;
-    const float rise = size.y * 0.35f + 0.35f;
-    at.y += solids.sweep(probe_shape(), {at, {}}, {0, rise, 0}, skip, hit) ? max(0.f, hit.distance - 0.02f) : rise;
-    const float back = 1.5f + 1.1f * max(size.x, max(size.y, size.z));
-    const float room = solids.sweep(probe_shape(), {at, {}}, eye.direction * -back, skip, hit) ? max(0.f, hit.distance - 0.02f) : back;
-    eye.at = at - eye.direction * room + float3(0, half, 0);
+    // Looking up starts higher, so that the player's own body is not what they see.
+    const float3 middle = a.motion.position + float3(0, max(0.02f + kLens, size.y * 0.5f), 0);
+    const float steep = min(1.6f, tan(max(0.f, eye.pitch)) * 0.5f * length(float2(size.x, size.z)));
+    const float rise = size.y * 0.5f + 0.3f + steep, back = 1.5f + 1.1f * max(size.x, max(size.y, size.z));
+    const float most = clear_way(solids, middle, {0, 1, 0}, rise + 0.9f);
+    float best = -1;
+    for (float higher : {0.f, 0.3f, 0.6f, 0.9f}) {
+        // When something low is right behind, look from above it instead, as long as the body stays in the picture.
+        const float up = min(rise + higher, most);
+        const float3 at = middle + float3(0, up, 0);
+        const float room = clear_way(solids, at, eye.direction * -1.f, back);
+        if (best >= 0 && (room < best + 0.35f || room < 2 * (up - steep))) continue;
+        best = room;
+        eye.at = at - eye.direction * room;
+        if (room > back * 0.75f || up >= most) break;
+    }
     return eye;
 }
 
 int form_in_sight(const Actor& a, const StepAround& around) {
     if (a.team != Team::kProps || !a.alive) return -1;
-    const Eye eye = prop_eye(a, around.solids, around.self);
+    const Eye eye = prop_eye(a, around.solids);
     // The camera is behind the Prop, so what stands between the two does not count, and neither does anything
     // the Prop is standing in, such as a decoy it has just left.
     const float3 from = eye.at + eye.direction * max(0.f, dot(a.motion.position - eye.at, eye.direction));

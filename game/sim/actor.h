@@ -158,7 +158,9 @@ struct Eye {
     float yaw = 0, pitch = 0;
 };
 Eye hunter_eye(const Actor& actor);
-Eye prop_eye(const Actor& actor, const Solids& solids, uint32_t self);
+Eye prop_eye(const Actor& actor, const Solids& solids);
+// How far a camera can go from here before it meets a part of the map. `way` has length 1.
+float clear_way(const Solids& solids, float3 from, float3 way, float far);
 float3 look_towards(float yaw, float pitch);
 
 // The form under a Prop's aim point that it may copy, or -1.
