@@ -158,6 +158,10 @@ vertex WholeVertex smoke_start_vertex(uint vid [[vertex_id]]) { return {float4(f
 
 // Depth grows towards the eye. This is just in front of something, and never so near that the screen cuts it off.
 inline float in_front_of(float depth) { return min(depth * kInFront, 0.4999f); }
+// The same with more room, for smoke that is known to be in front. The depth picture has half the points of the screen,
+// so it misses things as thin as the rim of a roof tile. Without this room they would show through as dark specks.
+constant constexpr float kWellInFront = 1.15f;
+inline float well_in_front_of(float depth) { return min(depth * kWellInFront, 0.4999f); }
 
 // Before any smoke: how deep the scene is at each point. Something thin or the edge of something counts as not there, so
 // the smoke behind it goes on under it. smoke_over_fragment cuts it out again, at full size.
@@ -213,12 +217,12 @@ fragment SmokeOut smoke_fragment(SpriteVertex in [[stage_in]], half4 before [[co
     const float part = shows(c), all = max(shows(float4(after)), 1e-4f);
     // Light has no place of its own. It counts as being on what it falls on.
     const bool light = kind == PH_SPRITE_GLOW || kind == PH_SPRITE_FLARE || kind == PH_SPRITE_FIRE || kind == PH_SPRITE_SHOCK;
-    const float here = light ? in_front_of(scene.x) : clamp(f.camera_near.w / max(in.away - 0.5f * bulge, 0.05f), in_front_of(scene.x), 0.4999f);
+    const float here = light ? well_in_front_of(scene.x) : clamp(f.camera_near.w / max(in.away - 0.5f * bulge, 0.05f), in_front_of(scene.x), 0.4999f);
     if (gaps.y > 0) scene.z += part * saturate(sprite_fade(kind, s.at_size.w, gaps.y, in.away) / max(fade, 1e-4f));
     scene.w = mix(scene.w, here, saturate(part / all));
     // Compared as the eye sees it. A bang is so bright that all else would count for nothing.
     const bool covers = scene.z / (1 + scene.z) > 0.45f * all / (1 + all);
-    return {after, covers ? max(scene.w, in_front_of(scene.y)) : scene.w, scene};
+    return {after, covers ? max(scene.w, well_in_front_of(scene.y)) : scene.w, scene};
 }
 
 // --- That picture on the main one ---
