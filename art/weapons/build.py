@@ -1,0 +1,124 @@
+"""Build game-ready weapons: python build.py [name ...]
+
+For each weapon this writes into build/models/<name>/, or $WEAPONS_OUT/<name>/ to export:
+  <name>.glb        metres, +Y up, barrel along +Z, origin at the centre of the base.
+                    One node per moving part (magazine, bolt, slide, trigger...), sockets as
+                    empty nodes, and a _ZONE vertex attribute that finishes read.
+  <name>-masks.png  red: ambient occlusion, green: worn edges, blue: creases.
+  <name>-detail.png red and green: slope of stamped and machined detail, blue: how deep it lies.
+"""
+import json
+import os
+import sys
+
+import bpy
+import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import detail  # noqa: E402
+import kit  # noqa: E402
+from gltf import Glb  # noqa: E402
+from roster import WEAPONS  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.environ.get("WEAPONS_OUT", os.path.join(HERE, "build/models"))
+LIGHT = 1024   # baked occlusion
+MASK = 2048    # wear masks
+DETAIL = 4096  # stamped and machined surface detail
+
+
+def to_gltf(v):
+    """Kit axes (x forward, y up, z right-hand side) to glTF (+Z forward, +Y up)."""
+    return np.stack([-v[:, 2], v[:, 1], v[:, 0]], 1)
+
+
+def write_glb(path, d, origin, sockets, title):
+    glb = Glb()
+    pos, nor = to_gltf(d["v"] - origin) * 0.001, to_gltf(d["n"])
+    children = []
+    for gi, g in enumerate(d["groups"]):
+        mesh = glb.mesh(g, pos, nor, d["uv"], d["f"][d["group"][d["f"][:, 0]] == gi], zone=d["zone"])
+        children.append(glb.node(g, mesh=mesh))
+    for k, s in sockets.items():
+        children.append(glb.node("socket-" + k, translation=(to_gltf(np.array([s], float) - origin)[0] * 0.001).tolist()))
+    glb.save(path, [glb.node(title, children=children)])
+
+
+def bake_masks(path, d):
+    """Bake occlusion and creases on the assembled weapon, and find the edges hands would rub."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sc = bpy.context.scene
+    sc.render.engine = "CYCLES"
+    sc.cycles.samples = 2
+    sc.cycles.device = "CPU"
+    sc.render.bake.margin = 14
+    sc.render.bake.use_clear = True
+
+    def obj(name, v):
+        me = bpy.data.meshes.new(name)
+        me.from_pydata((v * 0.001)[:, [0, 2, 1]] * [1, -1, 1], [], d["f"].tolist())
+        me.shade_smooth()
+        me.normals_split_custom_set_from_vertices((d["n"][:, [0, 2, 1]] * [1, -1, 1]).tolist())
+        uv = me.uv_layers.new(name="uv")
+        uv.data.foreach_set("uv", d["uv"][d["f"].reshape(-1)].astype(np.float32).reshape(-1))
+        ob = bpy.data.objects.new(name, me)
+        sc.collection.objects.link(ob)
+        return ob
+
+    whole = obj("whole", d["v"])
+
+    def run(ob, dist, samples):
+        mt = bpy.data.materials.new("m")
+        nt = mt.node_tree
+        nt.nodes.clear()
+        ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+        ao.samples = samples
+        ao.inputs["Distance"].default_value = dist * 0.001
+        em = nt.nodes.new("ShaderNodeEmission")
+        nt.links.new(ao.outputs["AO"], em.inputs[0])
+        nt.links.new(em.outputs[0], nt.nodes.new("ShaderNodeOutputMaterial").inputs[0])
+        im = bpy.data.images.new("b", LIGHT, LIGHT, float_buffer=True, is_data=True)
+        tx = nt.nodes.new("ShaderNodeTexImage")
+        tx.image = im
+        nt.nodes.active = tx
+        ob.data.materials.clear()
+        ob.data.materials.append(mt)
+        bpy.ops.object.select_all(action="DESELECT")
+        ob.select_set(True)
+        bpy.context.view_layer.objects.active = ob
+        bpy.ops.object.bake(type="EMIT")
+        a = np.empty(LIGHT * LIGHT * 4, np.float32)
+        im.pixels.foreach_get(a)
+        return a.reshape(LIGHT, LIGHT, 4)[::-1, :, 0]
+
+    from PIL import Image
+    grow = lambda a: np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).resize((MASK, MASK), Image.BICUBIC))
+    occ, crease = run(whole, 70, 14), run(whole, 9, 12)
+    edge = (np.clip(detail.edges(d, MASK)[::-1], 0, 1) * 255 + .5).astype(np.uint8)
+    Image.fromarray(np.stack([grow(occ), edge, grow(crease)], -1)).save(path)
+
+
+def main():
+    info = {}
+    names = [a for a in sys.argv[1:] if a in WEAPONS] or list(WEAPONS)
+    for name in names:
+        w = WEAPONS[name]()
+        d = w.mesh()
+        lo, hi = d["v"].min(0), d["v"].max(0)
+        origin = np.array([(lo[0] + hi[0]) / 2, lo[1], 0.0])
+        out = os.path.join(OUT, name)
+        os.makedirs(out, exist_ok=True)
+        write_glb(os.path.join(out, name + ".glb"), d, origin, w.sockets, w.title)
+        if "--no-bake" not in sys.argv:
+            bake_masks(os.path.join(out, name + "-masks.png"), d)
+            from PIL import Image
+            Image.fromarray(detail.bake(w, d, DETAIL)[::-1]).save(os.path.join(out, name + "-detail.png"))
+        meta = {"title": w.title, "triangles": len(d["f"]), "sizeMetres": np.round((hi - lo) * 0.001, 4).tolist(),
+                "movingParts": [g for g in d["groups"] if g != "base"]}
+        with open(os.path.join(out, name + ".json"), "w") as fh:
+            json.dump(meta, fh, indent=1)
+        info[name] = meta
+        print(name, meta)
+
+
+main()

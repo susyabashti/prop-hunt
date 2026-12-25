@@ -1,0 +1,50 @@
+// First person: the weapon in gloved hands, played from the same clips the game uses.
+// Everything lives in view space, with the eye at the origin looking along -z.
+import * as THREE from 'three';
+import { GLTFLoader } from './lib/GLTFLoader.js';
+
+const gltf = new GLTFLoader(), BASE = new URL('./assets/', import.meta.url).href, files = new Map(), rad = THREE.MathUtils.degToRad;
+export const IDLE = ['inspect', 0];   // every clip starts and ends in this pose
+
+// { fov, clips: { name: { length, events: [{ time, name }], tracks: [{ node, slot, read }] } } }
+export function loadClips(id) {
+  if (!files.has(id)) files.set(id, (async () => {
+    const { glb, fov, clips } = await (await fetch(`${BASE}${id}-clips.json`)).json(), g = await gltf.parseAsync(Uint8Array.from(atob(glb), c => c.charCodeAt(0)).buffer, '');
+    for (const a of g.animations) clips[a.name].tracks = a.tracks.map(t => { const dot = t.name.lastIndexOf('.'), read = t.createInterpolant(); return { node: t.name.slice(0, dot), slot: t.name.endsWith('quaternion') ? 3 : 0, size: t.getValueSize(), read: time => read.evaluate(time) }; });
+    return { fov, clips };
+  })());
+  return files.get(id);
+}
+
+const a = new THREE.Quaternion(), b = new THREE.Quaternion(), turn = new THREE.Euler();
+export class FirstPerson {
+  constructor() { this.root = new THREE.Group(); this.hub = new THREE.Group(); this.hub.name = 'weapon'; this.root.add(this.hub); this.now = new Map(); this.from = null; }
+  // weapon: loaded model, set: its clips, cut: loaded gloves. Models are shared between views, so this
+  // takes them back before every picture.
+  wear(weapon, set, cut) {
+    const parts = [weapon.root, cut.sides.left.root, cut.sides.right.root]; for (const p of parts) if (p.parent !== this.hub) this.hub.add(p);
+    const key = weapon.def.id + '/' + cut.id; if (this.key === key) return; this.key = key; this.set = set; this.weapon = weapon; this.from = null; this.now.clear(); this.hub.children = parts;
+    this.rest = new Map([['weapon', { node: this.hub, at: [0, 0, 0, 0, 0, 0, 1] }]]);
+    for (const m of weapon.meshes) this.rest.set(m.name, { node: m, at: [0, 0, 0, 0, 0, 0, 1] });
+    for (const [name, side] of Object.entries(cut.sides)) { this.rest.set(name, { node: side.root, at: [0, 0, 0, 0, 0, 0, 1] }); for (const [n, o] of Object.entries(side.bones)) this.rest.set(o.name, { node: o, at: [...side.seat[n].toArray(), ...side.rest[n].toArray()] }); }
+  }
+  // Remember the pose on screen, so the next clip can ease in from it.
+  hold() { this.from = new Map([...this.now].map(([k, v]) => [k, v.slice()])); }
+  // Put everything where a clip has it at one moment. mix: how far the ease from the held pose has come.
+  pose(name, t, { mix = 1, yaw = 0, pitch = 0, x = 0, y = 0, z = 0 } = {}) {
+    const clip = this.set.clips[name]; t = Math.min(t, clip.length);
+    for (const [k, r] of this.rest) { let v = this.now.get(k); if (!v) this.now.set(k, v = [...r.at]); else for (let i = 0; i < 7; i++) v[i] = r.at[i]; }
+    for (const c of clip.tracks) { const v = this.now.get(c.node); if (!v) continue; const s = c.read(t); for (let i = 0; i < c.size; i++) v[c.slot + i] = s[i]; }
+    this.weapon.root.position.set(0, 0, 0); this.weapon.root.quaternion.identity();
+    for (const [k, r] of this.rest) {
+      const v = this.now.get(k), f = mix < 1 && this.from?.get(k);
+      if (f) { for (let i = 0; i < 3; i++) v[i] = f[i] + (v[i] - f[i]) * mix; a.fromArray(f, 3).slerp(b.fromArray(v, 3), mix).toArray(v, 3); }
+      r.node.position.fromArray(v); r.node.quaternion.fromArray(v, 3);
+    }
+    this.root.position.set(x, y, z); this.root.quaternion.setFromEuler(turn.set(rad(pitch), rad(yaw), 0, 'YXZ')); this.root.updateMatrixWorld(true);
+  }
+  // A named point on the weapon, in view space, with the barrel direction.
+  point(name) { const s = this.weapon.sockets[name]; return s && s.clone().applyMatrix4(this.hub.matrixWorld); }
+  way(x, y, z) { return new THREE.Vector3(x, y, z).transformDirection(this.hub.matrixWorld); }
+  camera(cam, w, h) { cam.position.set(0, 0, 0); cam.quaternion.identity(); cam.aspect = w / h; const wide = Math.tan(rad(this.set.fov / 2)) * 1.5; cam.fov = Math.max(this.set.fov, 2 * Math.atan(wide / cam.aspect) * 180 / Math.PI); cam.near = .02; }
+}

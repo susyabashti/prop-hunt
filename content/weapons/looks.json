@@ -1,0 +1,1566 @@
+{
+ "format": 1,
+ "weaponZones": [
+  "body",
+  "furniture",
+  "magazine",
+  "grip",
+  "steel",
+  "dark",
+  "accent",
+  "bright",
+  "copper"
+ ],
+ "gloveZones": [
+  "main",
+  "panel",
+  "pad",
+  "trim",
+  "lining",
+  "metal",
+  "thread",
+  "skin",
+  "nail"
+ ],
+ "weapons": [
+  {
+   "id": "mp5",
+   "name": "MP5",
+   "zones": {
+    "body": {
+     "kind": "phosphate",
+     "colour": "#5a5b60"
+    },
+    "furniture": {
+     "kind": "polymer",
+     "colour": "#303134"
+    },
+    "magazine": {
+     "kind": "phosphate",
+     "colour": "#505157"
+    },
+    "grip": {
+     "kind": "polymer",
+     "colour": "#303134"
+    },
+    "steel": {
+     "kind": "phosphate",
+     "colour": "#56575c"
+    },
+    "dark": {
+     "kind": "dark",
+     "colour": "#1c1718"
+    },
+    "accent": {
+     "kind": "brass",
+     "colour": "#c98a3a"
+    },
+    "bright": {
+     "kind": "steel",
+     "colour": "#a9a7a4"
+    },
+    "copper": {
+     "kind": "brass",
+     "colour": "#b8683f"
+    }
+   },
+   "art": {
+    "w": 700,
+    "x": 0,
+    "y": 40
+   },
+   "focus": {
+    "x": 25,
+    "y": 70,
+    "h": 60
+   },
+   "hasMuzzle": true,
+   "middle": [
+    4.75,
+    139.05,
+    0.0
+   ],
+   "size": [
+    55.11,
+    278.11,
+    699.11
+   ]
+  },
+  {
+   "id": "m4a1-s",
+   "name": "M4A1-S",
+   "zones": {
+    "body": {
+     "kind": "anodized",
+     "colour": "#55575c"
+    },
+    "furniture": {
+     "kind": "polymer",
+     "colour": "#303134"
+    },
+    "magazine": {
+     "kind": "anodized",
+     "colour": "#7a7e84"
+    },
+    "grip": {
+     "kind": "polymer",
+     "colour": "#2d2d30"
+    },
+    "steel": {
+     "kind": "phosphate",
+     "colour": "#4d4e53"
+    },
+    "dark": {
+     "kind": "dark",
+     "colour": "#1c1718"
+    },
+    "accent": {
+     "kind": "brass",
+     "colour": "#c98a3a"
+    },
+    "bright": {
+     "kind": "steel",
+     "colour": "#a9a7a4"
+    },
+    "copper": {
+     "kind": "brass",
+     "colour": "#b8683f"
+    }
+   },
+   "art": {
+    "w": 820,
+    "x": 30,
+    "y": 30
+   },
+   "focus": {
+    "x": -177,
+    "y": 42,
+    "h": 75
+   },
+   "hasMuzzle": true,
+   "middle": [
+    0.0,
+    138.35,
+    0.0
+   ],
+   "size": [
+    63.59,
+    276.7,
+    908.95
+   ]
+  },
+  {
+   "id": "ak-47",
+   "name": "AK-47",
+   "zones": {
+    "body": {
+     "kind": "blued",
+     "colour": "#605d5c"
+    },
+    "furniture": {
+     "kind": "laminate",
+     "colour": "#96552a"
+    },
+    "magazine": {
+     "kind": "blued",
+     "colour": "#62666f"
+    },
+    "grip": {
+     "kind": "bakelite",
+     "colour": "#5e2814"
+    },
+    "steel": {
+     "kind": "blued",
+     "colour": "#5b5958"
+    },
+    "dark": {
+     "kind": "dark",
+     "colour": "#1c1718"
+    },
+    "accent": {
+     "kind": "brass",
+     "colour": "#c98a3a"
+    },
+    "bright": {
+     "kind": "steel",
+     "colour": "#a9a7a4"
+    },
+    "copper": {
+     "kind": "brass",
+     "colour": "#b8683f"
+    }
+   },
+   "art": {
+    "w": 800,
+    "x": 0,
+    "y": 32
+   },
+   "focus": {
+    "x": -42,
+    "y": 84,
+    "h": 72
+   },
+   "hasMuzzle": true,
+   "middle": [
+    -7.75,
+    125.27,
+    0.0
+   ],
+   "size": [
+    60.31,
+    250.54,
+    890.79
+   ]
+  },
+  {
+   "id": "remington-870",
+   "name": "Remington 870",
+   "zones": {
+    "body": {
+     "kind": "blued",
+     "colour": "#67656a"
+    },
+    "furniture": {
+     "kind": "walnut",
+     "colour": "#9a5a30"
+    },
+    "magazine": {
+     "kind": "blued",
+     "colour": "#5b5958"
+    },
+    "grip": {
+     "kind": "rubber",
+     "colour": "#2c2624"
+    },
+    "steel": {
+     "kind": "blued",
+     "colour": "#5f5d62"
+    },
+    "dark": {
+     "kind": "dark",
+     "colour": "#1c1718"
+    },
+    "accent": {
+     "kind": "brass",
+     "colour": "#d9a045"
+    },
+    "bright": {
+     "kind": "steel",
+     "colour": "#c0bdb8"
+    },
+    "copper": {
+     "kind": "polymer",
+     "colour": "#a3231c"
+    }
+   },
+   "art": {
+    "w": 720,
+    "x": 0,
+    "y": -30
+   },
+   "focus": {
+    "x": -32,
+    "y": 50,
+    "h": 62
+   },
+   "hasMuzzle": true,
+   "middle": [
+    0.0,
+    86.62,
+    0.0
+   ],
+   "size": [
+    47.2,
+    173.23,
+    977.75
+   ]
+  },
+  {
+   "id": "desert-eagle",
+   "name": "Desert Eagle",
+   "zones": {
+    "body": {
+     "kind": "steel",
+     "colour": "#b2b4b8"
+    },
+    "furniture": {
+     "kind": "polymer",
+     "colour": "#2b2b2e"
+    },
+    "magazine": {
+     "kind": "blued",
+     "colour": "#6a6a70"
+    },
+    "grip": {
+     "kind": "rubber",
+     "colour": "#27272a"
+    },
+    "steel": {
+     "kind": "steel",
+     "colour": "#a4a6ab"
+    },
+    "dark": {
+     "kind": "phosphate",
+     "colour": "#2e2e31"
+    },
+    "accent": {
+     "kind": "brass",
+     "colour": "#c99a45"
+    },
+    "bright": {
+     "kind": "steel",
+     "colour": "#a9a7a4"
+    },
+    "copper": {
+     "kind": "brass",
+     "colour": "#b8683f"
+    }
+   },
+   "art": {
+    "w": 400,
+    "x": 20,
+    "y": 40
+   },
+   "focus": {
+    "x": -25,
+    "y": 42,
+    "h": 74
+   },
+   "hasMuzzle": true,
+   "middle": [
+    0.0,
+    77.6,
+    0.0
+   ],
+   "size": [
+    44.7,
+    155.21,
+    272.14
+   ]
+  },
+  {
+   "id": "karambit",
+   "name": "Karambit",
+   "zones": {
+    "body": {
+     "kind": "steel",
+     "colour": "#b4b6bb"
+    },
+    "furniture": {
+     "kind": "polymer",
+     "colour": "#2f2b30"
+    },
+    "magazine": {
+     "kind": "steel",
+     "colour": "#b9bcc2"
+    },
+    "grip": {
+     "kind": "nylon",
+     "colour": "#2b2d2c"
+    },
+    "steel": {
+     "kind": "blued",
+     "colour": "#6d6c70"
+    },
+    "dark": {
+     "kind": "dark",
+     "colour": "#1c1718"
+    },
+    "accent": {
+     "kind": "polymer",
+     "colour": "#a3331f"
+    },
+    "bright": {
+     "kind": "steel",
+     "colour": "#a9a7a4"
+    },
+    "copper": {
+     "kind": "brass",
+     "colour": "#b8683f"
+    }
+   },
+   "art": {
+    "w": 330,
+    "x": 40,
+    "y": 70
+   },
+   "focus": {
+    "x": 20,
+    "y": 34,
+    "h": 48
+   },
+   "middle": [
+    0.0,
+    62.96,
+    0.0
+   ],
+   "size": [
+    16.1,
+    125.93,
+    184.02
+   ]
+  },
+  {
+   "id": "mallet",
+   "name": "Workshop mallet",
+   "zones": {
+    "body": {
+     "kind": "hide",
+     "colour": "#a9744a"
+    },
+    "furniture": {
+     "kind": "walnut",
+     "colour": "#8d5530"
+    },
+    "magazine": {
+     "kind": "walnut",
+     "colour": "#a87442"
+    },
+    "grip": {
+     "kind": "hide",
+     "colour": "#5d3421"
+    },
+    "steel": {
+     "kind": "blued",
+     "colour": "#8a8784"
+    },
+    "dark": {
+     "kind": "dark",
+     "colour": "#1c1718"
+    },
+    "accent": {
+     "kind": "brass",
+     "colour": "#c59643"
+    },
+    "bright": {
+     "kind": "steel",
+     "colour": "#a9a7a4"
+    },
+    "copper": {
+     "kind": "brass",
+     "colour": "#b8683f"
+    }
+   },
+   "art": {
+    "w": 330,
+    "x": 0,
+    "y": 150
+   },
+   "focus": {
+    "x": 0,
+    "y": 120,
+    "h": 80
+   },
+   "paintsFurniture": true,
+   "middle": [
+    0.0,
+    164.6,
+    0.0
+   ],
+   "size": [
+    69.6,
+    329.2,
+    145.2
+   ]
+  }
+ ],
+ "finishes": [
+  {
+   "id": "krakens-toll",
+   "name": "Kraken's Toll",
+   "family": "mural",
+   "about": "A nautical sea monster over rolling waves.",
+   "shownOn": "ak-47",
+   "covers": [
+    "body",
+    "furniture",
+    "magazine"
+   ],
+   "zones": {},
+   "art": {
+    "picture": "kraken",
+    "focus": {
+     "u": 0.4525,
+     "v": 0.67,
+     "w": 9
+    }
+   }
+  },
+  {
+   "id": "lantern-dragon",
+   "name": "Lantern Dragon",
+   "family": "mural",
+   "about": "A dragon chasing a paper lantern toward the muzzle.",
+   "shownOn": "remington-870",
+   "covers": [
+    "body",
+    "furniture",
+    "magazine"
+   ],
+   "zones": {},
+   "art": {
+    "picture": "dragon",
+    "focus": {
+     "u": 0.7,
+     "v": 0.575,
+     "w": 6.1
+    }
+   }
+  },
+  {
+   "id": "plaza-tile",
+   "name": "Plaza Tile",
+   "family": "mural",
+   "about": "Glazed Mediterranean tiles with real grout lines.",
+   "shownOn": "mp5",
+   "covers": [
+    "body",
+    "furniture",
+    "magazine"
+   ],
+   "zones": {},
+   "art": {
+    "picture": "tile",
+    "tiles": true,
+    "scale": 0.72
+   }
+  },
+  {
+   "id": "clockmaker",
+   "name": "Clockmaker",
+   "family": "mural",
+   "about": "A blueprint of the toy workshop, brass ink on blue.",
+   "shownOn": "m4a1-s",
+   "covers": [
+    "body",
+    "furniture",
+    "magazine"
+   ],
+   "zones": {},
+   "art": {
+    "picture": "clockmaker",
+    "scale": 0.8
+   }
+  },
+  {
+   "id": "bonehead",
+   "name": "Bonehead",
+   "family": "mural",
+   "about": "Playful cartoon skulls with hats.",
+   "shownOn": "desert-eagle",
+   "covers": [
+    "body",
+    "furniture",
+    "magazine"
+   ],
+   "zones": {},
+   "art": {
+    "picture": "bonehead",
+    "scale": 0.72
+   }
+  },
+  {
+   "id": "sapphire",
+   "name": "Sapphire",
+   "family": "candy",
+   "about": "Deep blue over brushed aluminium.",
+   "shownOn": "desert-eagle",
+   "covers": [
+    "body",
+    "magazine"
+   ],
+   "zones": {
+    "furniture": {
+     "kind": "polymer",
+     "colour": "#2b2830"
+    },
+    "grip": {
+     "kind": "polymer",
+     "colour": "#2b2830"
+    },
+    "steel": {
+     "kind": "steel",
+     "colour": "#d4d6db"
+    },
+    "accent": {
+     "kind": "brass",
+     "colour": "#e2a93b"
+    }
+   },
+   "colours": [
+    "#2f7dff",
+    "#2f7dff",
+    "#2f7dff",
+    "#2f7dff"
+   ]
+  },
+  {
+   "id": "ruby",
+   "name": "Ruby",
+   "family": "candy",
+   "about": "Toffee-apple red.",
+   "shownOn": "mp5",
+   "covers": [
+    "body",
+    "magazine"
+   ],
+   "zones": {
+    "furniture": {
+     "kind": "polymer",
+     "colour": "#2b2830"
+    },
+    "grip": {
+     "kind": "polymer",
+     "colour": "#2b2830"
+    },
+    "steel": {
+     "kind": "steel",
+     "colour": "#d4d6db"
+    },
+    "accent": {
+     "kind": "brass",
+     "colour": "#e2a93b"
+    }
+   },
+   "colours": [
+    "#ee1c34",
+    "#ee1c34",
+    "#ee1c34",
+    "#ee1c34"
+   ]
+  },
+  {
+   "id": "emerald",
+   "name": "Emerald",
+   "family": "candy",
+   "about": "Bottle green with a bright core.",
+   "shownOn": "ak-47",
+   "covers": [
+    "body",
+    "magazine"
+   ],
+   "zones": {
+    "furniture": {
+     "kind": "polymer",
+     "colour": "#2b2830"
+    },
+    "grip": {
+     "kind": "polymer",
+     "colour": "#2b2830"
+    },
+    "steel": {
+     "kind": "steel",
+     "colour": "#d4d6db"
+    },
+    "accent": {
+     "kind": "brass",
+     "colour": "#e2a93b"
+    }
+   },
+   "colours": [
+    "#12b868",
+    "#12b868",
+    "#12b868",
+    "#12b868"
+   ]
+  },
+  {
+   "id": "sundown-fade",
+   "name": "Sundown Fade",
+   "family": "candy",
+   "about": "Gold at the back, violet at the muzzle.",
+   "shownOn": "m4a1-s",
+   "covers": [
+    "body",
+    "magazine",
+    "steel"
+   ],
+   "zones": {
+    "furniture": {
+     "kind": "polymer",
+     "colour": "#2b2830"
+    },
+    "grip": {
+     "kind": "polymer",
+     "colour": "#2b2830"
+    },
+    "steel": {
+     "kind": "steel",
+     "colour": "#d4d6db"
+    },
+    "accent": {
+     "kind": "brass",
+     "colour": "#e2a93b"
+    }
+   },
+   "colours": [
+    "#ffb21f",
+    "#ff4a3a",
+    "#c4249a",
+    "#4a2fd0"
+   ],
+   "fade": [
+    -250,
+    430
+   ]
+  },
+  {
+   "id": "nautilus",
+   "name": "Nautilus",
+   "family": "pearl",
+   "about": "Magenta to cyan.",
+   "shownOn": "mp5",
+   "covers": [
+    "body",
+    "furniture",
+    "magazine"
+   ],
+   "zones": {
+    "steel": {
+     "kind": "steel",
+     "colour": "#d4d6db"
+    },
+    "grip": {
+     "kind": "polymer",
+     "colour": "#2b2830"
+    }
+   },
+   "colours": [
+    "#d62fa0",
+    "#7b3ff0",
+    "#12b5d8",
+    "#5ff0e0"
+   ]
+  },
+  {
+   "id": "scarab",
+   "name": "Scarab",
+   "family": "pearl",
+   "about": "Gold to emerald, like a beetle shell.",
+   "shownOn": "ak-47",
+   "covers": [
+    "body",
+    "furniture",
+    "magazine"
+   ],
+   "zones": {
+    "steel": {
+     "kind": "steel",
+     "colour": "#d4d6db"
+    },
+    "grip": {
+     "kind": "polymer",
+     "colour": "#2b2830"
+    }
+   },
+   "colours": [
+    "#f0a51c",
+    "#a8b81c",
+    "#0f9d58",
+    "#0a6a78"
+   ]
+  },
+  {
+   "id": "sea-opal",
+   "name": "Sea Opal",
+   "family": "pearl",
+   "about": "Milky white with a pastel glow.",
+   "shownOn": "m4a1-s",
+   "covers": [
+    "body",
+    "furniture",
+    "magazine"
+   ],
+   "zones": {
+    "steel": {
+     "kind": "brass",
+     "colour": "#e2a93b"
+    },
+    "grip": {
+     "kind": "leather",
+     "colour": "#8a4b2a"
+    }
+   },
+   "colours": [
+    "#f4e9e4",
+    "#f2b3c8",
+    "#9fd4ee",
+    "#b6f0d0"
+   ]
+  },
+  {
+   "id": "quench-blue",
+   "name": "Quench Blue",
+   "family": "patina",
+   "about": "Case-hardened steel. Blue, violet, bronze and straw.",
+   "shownOn": "karambit",
+   "covers": [
+    "body",
+    "magazine"
+   ],
+   "zones": {
+    "steel": {
+     "kind": "steel",
+     "colour": "#b9bcc2"
+    },
+    "accent": {
+     "kind": "brass",
+     "colour": "#e2a93b"
+    }
+   },
+   "variant": 0,
+   "hasPatternNumber": true
+  },
+  {
+   "id": "harbor-copper",
+   "name": "Harbor Copper",
+   "family": "patina",
+   "about": "Hammered copper gone green in the sea air.",
+   "shownOn": "desert-eagle",
+   "covers": [
+    "body",
+    "magazine"
+   ],
+   "zones": {
+    "steel": {
+     "kind": "steel",
+     "colour": "#8e9096"
+    },
+    "accent": {
+     "kind": "brass",
+     "colour": "#d0703f"
+    }
+   },
+   "variant": 1,
+   "hasPatternNumber": true
+  },
+  {
+   "id": "ripple-steel",
+   "name": "Ripple Steel",
+   "family": "patina",
+   "about": "Folded steel, etched so the layers show.",
+   "shownOn": "karambit",
+   "covers": [
+    "body",
+    "magazine"
+   ],
+   "zones": {
+    "steel": {
+     "kind": "steel",
+     "colour": "#6d6f78"
+    },
+    "accent": {
+     "kind": "brass",
+     "colour": "#e2a93b"
+    }
+   },
+   "variant": 2,
+   "hasPatternNumber": true
+  },
+  {
+   "id": "maestro",
+   "name": "Maestro",
+   "family": "engraved",
+   "about": "Bright steel, gold scrollwork, walnut.",
+   "shownOn": "remington-870",
+   "covers": [
+    "body",
+    "magazine"
+   ],
+   "zones": {
+    "furniture": {
+     "kind": "walnut",
+     "colour": "#8a4a28"
+    },
+    "grip": {
+     "kind": "walnut",
+     "colour": "#8a4a28"
+    },
+    "steel": {
+     "kind": "steel",
+     "colour": "#d4d6db"
+    },
+    "accent": {
+     "kind": "brass",
+     "colour": "#f0b83f"
+    }
+   },
+   "colours": [
+    "#c9ccd2",
+    "#e8ab35"
+   ],
+   "art": {
+    "picture": "scroll",
+    "scale": 0.32
+   }
+  },
+  {
+   "id": "night-watch",
+   "name": "Night Watch",
+   "family": "engraved",
+   "about": "Blue-black steel with gold inlay.",
+   "shownOn": "ak-47",
+   "covers": [
+    "body",
+    "magazine"
+   ],
+   "zones": {
+    "furniture": {
+     "kind": "walnut",
+     "colour": "#643720"
+    },
+    "grip": {
+     "kind": "walnut",
+     "colour": "#643720"
+    },
+    "steel": {
+     "kind": "steel",
+     "colour": "#5b5f70"
+    },
+    "accent": {
+     "kind": "brass",
+     "colour": "#f0b83f"
+    }
+   },
+   "colours": [
+    "#5b6a92",
+    "#f0b03a"
+   ],
+   "art": {
+    "picture": "scroll",
+    "scale": 0.5
+   }
+  },
+  {
+   "id": "shard",
+   "name": "Shard",
+   "family": "hydro",
+   "about": "Angular splits in harbour colours.",
+   "shownOn": "m4a1-s",
+   "covers": [
+    "body",
+    "furniture",
+    "magazine"
+   ],
+   "zones": {},
+   "art": {
+    "picture": "shard",
+    "scale": 0.8
+   }
+  },
+  {
+   "id": "halftone-dusk",
+   "name": "Halftone Dusk",
+   "family": "hydro",
+   "about": "Comic-book dots over a sunset.",
+   "shownOn": "mp5",
+   "covers": [
+    "body",
+    "furniture",
+    "magazine"
+   ],
+   "zones": {},
+   "art": {
+    "picture": "halftone",
+    "scale": 0.75
+   }
+  },
+  {
+   "id": "alley-tag",
+   "name": "Alley Tag",
+   "family": "hydro",
+   "about": "Taunts sprayed on a plaster wall.",
+   "shownOn": "m4a1-s",
+   "covers": [
+    "body",
+    "furniture",
+    "magazine"
+   ],
+   "zones": {},
+   "art": {
+    "picture": "alleytag",
+    "readsBothWays": true,
+    "focus": {
+     "u": 0.722,
+     "v": 0.63,
+     "w": 6.4
+    }
+   }
+  }
+ ],
+ "families": [
+  {
+   "id": "mural",
+   "name": "Custom paint job"
+  },
+  {
+   "id": "candy",
+   "name": "Anodized and candy coat"
+  },
+  {
+   "id": "pearl",
+   "name": "Pearlescent shift"
+  },
+  {
+   "id": "patina",
+   "name": "Patina and case-hardened"
+  },
+  {
+   "id": "engraved",
+   "name": "Gunsmith and engraved"
+  },
+  {
+   "id": "hydro",
+   "name": "Hydrographic and camo"
+  }
+ ],
+ "gloves": [
+  {
+   "id": "field",
+   "name": "Field glove",
+   "zones": {
+    "main": {
+     "kind": "hide",
+     "colour": "#26211f"
+    },
+    "panel": {
+     "kind": "hide",
+     "colour": "#2f2926"
+    },
+    "pad": {
+     "kind": "suede",
+     "colour": "#2a2523"
+    },
+    "trim": {
+     "kind": "hide",
+     "colour": "#1d1917"
+    },
+    "lining": {
+     "kind": "nylon",
+     "colour": "#1d1b20"
+    },
+    "metal": {
+     "kind": "chrome",
+     "colour": "#a9abb0"
+    },
+    "thread": {
+     "kind": "thread",
+     "colour": "#4a423a"
+    }
+   }
+  },
+  {
+   "id": "driver",
+   "name": "Driver glove",
+   "zones": {
+    "main": {
+     "kind": "hide",
+     "colour": "#8a5230"
+    },
+    "panel": {
+     "kind": "hide",
+     "colour": "#6d3e24"
+    },
+    "pad": {
+     "kind": "suede",
+     "colour": "#7b4c2f"
+    },
+    "trim": {
+     "kind": "hide",
+     "colour": "#4a2a19"
+    },
+    "lining": {
+     "kind": "suede",
+     "colour": "#5a3a26"
+    },
+    "metal": {
+     "kind": "brass",
+     "colour": "#c79a4a"
+    },
+    "thread": {
+     "kind": "thread",
+     "colour": "#d9bd8c"
+    }
+   }
+  },
+  {
+   "id": "fingerless",
+   "name": "Fingerless glove",
+   "zones": {
+    "main": {
+     "kind": "nylon",
+     "colour": "#4d4a34"
+    },
+    "panel": {
+     "kind": "hide",
+     "colour": "#33291f"
+    },
+    "pad": {
+     "kind": "suede",
+     "colour": "#5a4631"
+    },
+    "trim": {
+     "kind": "nylon",
+     "colour": "#2b271e"
+    },
+    "lining": {
+     "kind": "nylon",
+     "colour": "#1d1b20"
+    },
+    "metal": {
+     "kind": "chrome",
+     "colour": "#8a8a88"
+    },
+    "thread": {
+     "kind": "thread",
+     "colour": "#7d7152"
+    }
+   }
+  }
+ ],
+ "gloveSkins": [
+  {
+   "id": "kraken-gloves",
+   "name": "Kraken's Reach",
+   "family": "mural",
+   "about": "The sea monster from the AK-47, painted across both hands.",
+   "model": "field",
+   "matches": "krakens-toll",
+   "covers": [
+    "main",
+    "panel"
+   ],
+   "zones": {
+    "pad": {
+     "kind": "suede",
+     "colour": "#1c3a40"
+    },
+    "trim": {
+     "kind": "hide",
+     "colour": "#12262c"
+    },
+    "metal": {
+     "kind": "brass",
+     "colour": "#e0ab45"
+    },
+    "thread": {
+     "kind": "thread",
+     "colour": "#e2b35a"
+    }
+   },
+   "art": {
+    "picture": "kraken",
+    "place": {
+     "w": 430,
+     "x": 20,
+     "y": 0,
+     "turn": true
+    }
+   }
+  },
+  {
+   "id": "sapphire-gloves",
+   "name": "Sapphire",
+   "family": "candy",
+   "about": "Deep blue patent leather with steel snaps.",
+   "model": "driver",
+   "matches": "sapphire",
+   "covers": [
+    "main",
+    "panel"
+   ],
+   "zones": {
+    "pad": {
+     "kind": "suede",
+     "colour": "#141a33"
+    },
+    "trim": {
+     "kind": "hide",
+     "colour": "#11131f"
+    },
+    "lining": {
+     "kind": "suede",
+     "colour": "#1a2140"
+    },
+    "metal": {
+     "kind": "chrome",
+     "colour": "#a9abb0"
+    },
+    "thread": {
+     "kind": "thread",
+     "colour": "#b9c6e8"
+    }
+   },
+   "colours": [
+    "#1f62f0",
+    "#1f62f0",
+    "#2a7bff",
+    "#2a7bff"
+   ]
+  },
+  {
+   "id": "scarab-gloves",
+   "name": "Scarab",
+   "family": "pearl",
+   "about": "Gold that turns to emerald as the hand moves.",
+   "model": "field",
+   "matches": "scarab",
+   "covers": [
+    "main",
+    "panel"
+   ],
+   "zones": {
+    "pad": {
+     "kind": "suede",
+     "colour": "#1d2a1e"
+    },
+    "trim": {
+     "kind": "hide",
+     "colour": "#161a14"
+    },
+    "metal": {
+     "kind": "brass",
+     "colour": "#e0ab45"
+    },
+    "thread": {
+     "kind": "thread",
+     "colour": "#c9a240"
+    }
+   },
+   "colours": [
+    "#f0a51c",
+    "#a8b81c",
+    "#0f9d58",
+    "#0a6a78"
+   ]
+  },
+  {
+   "id": "quench-gloves",
+   "name": "Quench Blue",
+   "family": "patina",
+   "about": "Foil leather in the colours of tempered steel. Every pair is different.",
+   "model": "fingerless",
+   "matches": "quench-blue",
+   "covers": [
+    "main",
+    "panel"
+   ],
+   "zones": {
+    "pad": {
+     "kind": "suede",
+     "colour": "#2b2523"
+    },
+    "trim": {
+     "kind": "hide",
+     "colour": "#1b1a20"
+    },
+    "metal": {
+     "kind": "chrome",
+     "colour": "#a9abb0"
+    },
+    "thread": {
+     "kind": "thread",
+     "colour": "#8b8fa8"
+    }
+   },
+   "variant": 0,
+   "hasPatternNumber": true
+  },
+  {
+   "id": "maestro-gloves",
+   "name": "Maestro",
+   "family": "engraved",
+   "about": "Cream leather pressed with gold leaf scrollwork.",
+   "model": "driver",
+   "matches": "maestro",
+   "covers": [
+    "main",
+    "panel"
+   ],
+   "zones": {
+    "pad": {
+     "kind": "suede",
+     "colour": "#5d3722"
+    },
+    "trim": {
+     "kind": "hide",
+     "colour": "#4a2b1a"
+    },
+    "lining": {
+     "kind": "suede",
+     "colour": "#7a4d30"
+    },
+    "metal": {
+     "kind": "brass",
+     "colour": "#e0ab45"
+    },
+    "thread": {
+     "kind": "thread",
+     "colour": "#b8893c"
+    }
+   },
+   "colours": [
+    "#e8dcc4",
+    "#e0a435"
+   ],
+   "art": {
+    "picture": "scroll",
+    "place": {
+     "w": 190,
+     "x": 40,
+     "y": 0
+    }
+   }
+  },
+  {
+   "id": "shard-gloves",
+   "name": "Shard",
+   "family": "hydro",
+   "about": "Harbour colours printed on hard-wearing cloth.",
+   "model": "fingerless",
+   "matches": "shard",
+   "covers": [
+    "main",
+    "panel"
+   ],
+   "zones": {
+    "pad": {
+     "kind": "suede",
+     "colour": "#2a2a2e"
+    },
+    "trim": {
+     "kind": "nylon",
+     "colour": "#1c1c20"
+    },
+    "metal": {
+     "kind": "chrome",
+     "colour": "#77787c"
+    },
+    "thread": {
+     "kind": "thread",
+     "colour": "#d8cdb8"
+    }
+   },
+   "art": {
+    "picture": "shard",
+    "place": {
+     "w": 260,
+     "x": 40,
+     "y": 0
+    }
+   }
+  }
+ ],
+ "hunters": [
+  {
+   "id": "marshal",
+   "gloves": {
+    "name": "Ranch leathers",
+    "model": "work",
+    "zones": {
+     "main": {
+      "kind": "hide",
+      "colour": "#7a5230"
+     },
+     "panel": {
+      "kind": "hide",
+      "colour": "#6a4427"
+     },
+     "pad": {
+      "kind": "suede",
+      "colour": "#6a4427"
+     },
+     "trim": {
+      "kind": "hide",
+      "colour": "#6a4427"
+     },
+     "lining": {
+      "kind": "suede",
+      "colour": "#a98a64"
+     },
+     "metal": {
+      "kind": "brass",
+      "colour": "#b08a48"
+     },
+     "thread": {
+      "kind": "thread",
+      "colour": "#b99b6d"
+     }
+    }
+   },
+   "zones": {
+    "skin": {
+     "kind": "skin",
+     "colour": "#d29c76"
+    },
+    "nail": {
+     "kind": "nail",
+     "colour": "#d9a78c"
+    }
+   }
+  },
+  {
+   "id": "nonna",
+   "gloves": {
+    "name": "Washing-up gloves",
+    "model": "rubber",
+    "zones": {
+     "main": {
+      "kind": "rubber",
+      "colour": "#dba324"
+     },
+     "panel": {
+      "kind": "hide",
+      "colour": "#c98f1c"
+     },
+     "pad": {
+      "kind": "suede",
+      "colour": "#c98f1c"
+     },
+     "trim": {
+      "kind": "hide",
+      "colour": "#c98f1c"
+     },
+     "lining": {
+      "kind": "suede",
+      "colour": "#d9c48c"
+     },
+     "metal": {
+      "kind": "brass",
+      "colour": "#b08a48"
+     },
+     "thread": {
+      "kind": "thread",
+      "colour": "#dba324"
+     }
+    }
+   },
+   "zones": {
+    "skin": {
+     "kind": "skin",
+     "colour": "#ebb28b"
+    },
+    "nail": {
+     "kind": "nail",
+     "colour": "#e6b9a6"
+    }
+   }
+  },
+  {
+   "id": "tinker",
+   "gloves": {
+    "name": "Workbench leathers",
+    "model": "work",
+    "zones": {
+     "main": {
+      "kind": "hide",
+      "colour": "#a0632f"
+     },
+     "panel": {
+      "kind": "hide",
+      "colour": "#8a5226"
+     },
+     "pad": {
+      "kind": "suede",
+      "colour": "#8a5226"
+     },
+     "trim": {
+      "kind": "hide",
+      "colour": "#8a5226"
+     },
+     "lining": {
+      "kind": "suede",
+      "colour": "#a98a64"
+     },
+     "metal": {
+      "kind": "brass",
+      "colour": "#b08a48"
+     },
+     "thread": {
+      "kind": "thread",
+      "colour": "#dcc08c"
+     }
+    }
+   },
+   "zones": {
+    "skin": {
+     "kind": "skin",
+     "colour": "#935b39"
+    },
+    "nail": {
+     "kind": "nail",
+     "colour": "#b98a72"
+    }
+   }
+  },
+  {
+   "id": "harbormaster",
+   "gloves": {
+    "name": "Rope leathers",
+    "model": "work",
+    "zones": {
+     "main": {
+      "kind": "hide",
+      "colour": "#6e4526"
+     },
+     "panel": {
+      "kind": "hide",
+      "colour": "#5f3a20"
+     },
+     "pad": {
+      "kind": "suede",
+      "colour": "#5f3a20"
+     },
+     "trim": {
+      "kind": "hide",
+      "colour": "#5f3a20"
+     },
+     "lining": {
+      "kind": "suede",
+      "colour": "#a98a64"
+     },
+     "metal": {
+      "kind": "brass",
+      "colour": "#b08a48"
+     },
+     "thread": {
+      "kind": "thread",
+      "colour": "#c9ab74"
+     }
+    }
+   },
+   "zones": {
+    "skin": {
+     "kind": "skin",
+     "colour": "#e1a582"
+    },
+    "nail": {
+     "kind": "nail",
+     "colour": "#dba795"
+    }
+   }
+  }
+ ],
+ "wear": [
+  {
+   "id": "new",
+   "name": "Factory New",
+   "shownAt": 0.02
+  },
+  {
+   "id": "minimal",
+   "name": "Minimal Wear",
+   "shownAt": 0.12
+  },
+  {
+   "id": "field",
+   "name": "Field-Tested",
+   "shownAt": 0.34
+  },
+  {
+   "id": "scarred",
+   "name": "Battle-Scarred",
+   "shownAt": 0.86
+  }
+ ]
+}

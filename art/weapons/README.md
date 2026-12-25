@@ -1,0 +1,136 @@
+# Weapons, gloves and finishes
+
+Sources for section 3 of the [game spec](../../docs/spec/game-design-document.md): seven weapons at
+real size, gloved hands that hold them, every first-person animation, 20 finishes in six families,
+six glove skins, the four Hunters' arms, and four wear tiers.
+
+**Status:** approved on 25 December 2026, on the
+[Weapons and finishes](https://claude.ai/artifact/QkPWUuMhBAEFndALNQdnfP) page. The game's copies are in
+[`content/weapons/`](../../content/weapons/).
+
+| File | What it is |
+| :--- | :--- |
+| `roster/<weapon>.py` | One weapon each, built part by part the way the real one is |
+| `roster/holds.py` | Where each palm rests, for every moment a hand touches a weapon |
+| `roster/moves.py` | What happens and when in every clip, and where the camera is |
+| `roster/rules.py` | Reads the match rules' times from `game/sim/weapons.cpp` and says which clips differ |
+| `kit.py`, `parts.py` | The shapes they are built from: pressed sheets, turned parts, tubes, pins, screws |
+| `detail.py` | Fine marks baked into the normal map: seams, welds, stipple, lettering |
+| `hands/` | The hand and five gloves, with their bones |
+| `hands/arm.py`, `hands/drape.py` | The Hunters' forearms and sleeves. Their folds come from a small cloth simulation |
+| `hands/arm_paint.py`, `hands/build_arms.py` | Paints skin, cotton, denim and knit, and writes the arm files |
+| `build.py` | Makes the weapon `.glb` files and bakes their masks |
+| `grips.py` | Closes the fingers round each weapon until they touch. Results: `roster/grips.json` |
+| `clips.py` | Bakes the animations |
+| `bundle.py` | Joins weapon, hands and clips into one file, to try in the game |
+| `export.py` | Writes everything the game loads to `content/weapons/` |
+| `carried.py` | Makes the light shapes of weapons that other players hold |
+| `patterns.py` | Draws the finish artwork as vector art |
+| `plaza.py` | Renders the sunlit plaza used for reflections and the backdrop |
+| `page/data.js` | The roster, materials, finishes, gloves and wear tiers, as plain data |
+| `page/finish.js` | The finish painter: base material, then finish, then wear, in one shader pass. The game's copy of its rules is `game/render/paint.h`: change both together |
+| `page/looks.mjs` | Turns `data.js` into the game's `looks.json` |
+| `page/effects.js` | Muzzle flash, smoke and flying cases |
+| `page/` | The approval page |
+
+## Rules
+
+- Real weapons, modelled from scratch from how the real parts look and work. Never copy another
+  game's models or skin artwork, and never put a maker's name or logo on one: all markings here are
+  made up, and all patterns are original.
+- True size, in metres. Weapons are never scaled up, in either view.
+- Every part that moves on the real weapon is its own node, named for what it is: `bolt`, `slide`,
+  `pump`, `magazine`, `trigger`, `charge` and so on. `socket-*` nodes mark the grip, support hand,
+  muzzle, ejection port and sight.
+- Every surface belongs to a zone: body, furniture, magazine, grip, steel, dark, accent, bright or
+  copper. A finish says which zones it covers, so any finish fits any weapon.
+- Hands have normal human proportions (19 cm).
+- Gloves and arms are separate files on bones of the same names, so any glove fits any Hunter. Until
+  a player equips a pair, a Hunter wears their own: `work` for the Marshal, the Tinker and the
+  Harbormaster, `rubber` for Nonna.
+- Arms match the Hunters in `art/characters/`: colours, how thick the arm is, and where the sleeve
+  ends. The values are in `HUNTERS` in `hands/arm.py`, and in `page/data.js` for own gloves and for
+  the skin that open gloves show. Change them when a Hunter changes.
+- Weapon, gloves and arms stay under 90,000 triangles together, the most the game allows in first
+  person. The M4A1-S in the Tinker's hands comes to 89,409, so nothing here can grow much.
+
+| Weapon | Length | Triangles |
+| :--- | ---: | ---: |
+| MP5 | 699 mm | 31,656 |
+| M4A1-S | 909 mm | 62,307 |
+| AK-47 | 891 mm | 48,894 |
+| Remington 870 | 978 mm | 26,895 |
+| Desert Eagle | 272 mm | 16,110 |
+| Karambit | 184 mm | 8,664 |
+| Workshop mallet | 329 mm | 32,644 |
+| Gloves, both hands | | 15,582 to 17,870 |
+| Arms, both sides | | 5,184 to 11,168 |
+
+## How a finish works
+
+Models carry no colour of their own. They carry a zone per vertex, a mask texture (red: ambient
+occlusion, green: worn edges, blue: creases) and a detail texture (red and green: slope, blue: how
+deep the mark is). Gloves keep the zone number in the blue channel of their masks instead.
+`finish.js` paints the full texture set for one weapon or pair of gloves, finish, wear number and
+pattern number whenever that combination changes. After that it is an ordinary clear-coated metal
+and paint surface. Two families also shift colour with viewing angle when drawn: candy coat and
+pearlescent.
+
+The Hunters' arms take no finish. They come with their own colour, normal and
+occlusion-roughness-metal textures inside the file.
+
+## How a clip works
+
+A clip file holds nodes and animations only, so the same clips drive any glove and any finish. The
+eye is at the origin, looking along -z. The `weapon` node carries the weapon in view space; moving
+parts and both wrists are its children. `scenes[0].extras.fov` is the vertical field of view the hold
+was made for. Each clip's `extras` give its `length` and its `events`: `shot`, `eject`,
+`magazine-out`, `magazine-in`, `ready` and so on. After `ready` the player can fire again.
+
+| Clip | |
+| :--- | :--- |
+| `draw`, `fire`, `inspect` | Every weapon |
+| `reload` | A round is still in the gun. On the shotgun: one shell |
+| `reload-empty` | The bolt, handle or slide has to be worked too |
+| `fire-last` | The shot that empties the M4A1-S or Desert Eagle and leaves it open |
+| `reload-start`, `reload-end`, `reload-end-empty` | The shotgun, before the first shell and after the last. The empty one pumps |
+
+Every whole move starts and ends in the resting pose, the first frame of `inspect`. The match rules
+decide how long a reload, a draw or a blow takes. `clips.py` compares each clip with them and prints
+what does not fit.
+
+## Build it
+
+Needs Python 3.13, node, and Playwright for the stills. Everything lands in `build/`, which git
+ignores.
+
+```bash
+pip install -r requirements.txt
+python patterns.py
+python build.py                       # or name the weapons you changed
+HAND_TEXELS=4096 python -m hands.build field driver fingerless work rubber
+python -m hands.build_arms            # or name the Hunters you changed
+python grips.py                       # only after changing a weapon's shape, a hold or the hand
+python clips.py
+python plaza.py env build/plaza.hdr
+python plaza.py backdrop build/plaza.png
+python page/assemble.py --stills      # the finished page is in build/page
+```
+
+When everything above is made, `python export.py` writes the game's files, in about two minutes. Then run
+the game's `armory-models` and `armory-paint` tests. The second compares average colours with approved
+ones in `game/tests/approved_looks.inc`, so it fails when a finish no longer looks the way it did.
+
+Serve `build/page` with any static server to open it. Approvals only save on the shared page.
+
+`python bundle.py ak-47` writes `build/first-person/ak-47.glb`, one file with the weapon, both
+gloved hands, the Marshal's arms and every clip. `--hunter nonna` and `--gloves driver` choose
+others. See the
+[content pipeline](../../docs/architecture/content-pipeline.md) for trying it in the game.
+
+## Licences
+
+The hand starts from the generic hand of WebXR Input Profiles (MIT). Its licence is in
+`hands/base/`. Lilita One is under the SIL Open Font License and Permanent Marker under Apache 2.0.
+Both licences are in `fonts/`, with that of the marking font. three.js (MIT) is downloaded when the
+page is assembled.

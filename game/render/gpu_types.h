@@ -81,8 +81,11 @@ struct GpuMaterial {
     float4 emissive_alpha;  // rgb light given off, a opacity
     float4 second_wet;      // rgb second pattern colour, a wetness
     float4 pattern;         // kind, scale, strength, unused
-    float4 image_use;       // strength of the normal image, of the stored occlusion, opacity below which there is a hole, unused
+    float4 image_use;       // strength of the normal image, of the stored occlusion, opacity below which there is a hole, 1 when it is painted
     uint32_t colour_image, surface_image, normal_image, glow_image;  // One more than the place in Scene::images, or 0 for none.
+    // Painted surfaces only, see render/paint.h. Their pictures hold the clear coat in the alpha of `surface`, its
+    // roughness in that of `normal`, and in that of `colour` how much shifted_colour() changes it.
+    float4 shift[4];        // rgb the finish's colours. The first also holds the kind, PH_SHIFT_CANDY or PH_SHIFT_PEARL.
 };
 
 struct GpuLight {
