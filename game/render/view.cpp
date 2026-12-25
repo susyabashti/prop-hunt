@@ -9,6 +9,7 @@ namespace ph {
 float3 look_direction(const CameraPose& p) {
     return {-sin(p.yaw) * cos(p.pitch), sin(p.pitch), -cos(p.yaw) * cos(p.pitch)};
 }
+float4x4 seen_from(const CameraPose& p) { return rotation({0, 0, 1}, -p.roll) * look_along(p.position, look_direction(p), {0, 1, 0}); }
 
 namespace {
 
@@ -148,7 +149,7 @@ GpuFrame make_frame(const Scene& scene, const Look& look, const CameraPose& pose
     auto top_to_bottom = [](float across) { return 2 * std::atan(tan(radians(across) * 0.5f) * 9.f / 16.f); };
     const float fov_y = top_to_bottom(pose.field_of_view);
     float3 forward = look_direction(pose);
-    f.view = look_along(pose.position, forward, {0, 1, 0});
+    f.view = seen_from(pose);
     f.projection = perspective_reverse_z(fov_y, aspect, kNearPlane);
     f.view_projection = f.projection * f.view;
     f.inverse_view_projection = inverse(f.view_projection);

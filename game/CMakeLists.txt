@@ -30,6 +30,7 @@ add_library(game STATIC
   net/server.cpp
   net/steady.cpp
   net/view.cpp
+  play/aim_help.cpp
   play/armory.cpp
   play/cloth_brushes.cpp
   play/clutter.cpp
@@ -42,6 +43,7 @@ add_library(game STATIC
   play/hunter_motion.cpp
   play/hunter_stage.cpp
   play/hunters.cpp
+  play/jolts.cpp
   play/match_scene.cpp
   play/pieces.cpp
   play/rehearsal.cpp
@@ -141,6 +143,10 @@ endforeach()
 add_executable(effects_tests tests/effects_tests.cpp)
 target_link_libraries(effects_tests PRIVATE game)
 add_test(NAME effects COMMAND effects_tests)
+
+add_executable(feel_tests tests/feel_tests.cpp)
+target_link_libraries(feel_tests PRIVATE game)
+add_test(NAME feel COMMAND feel_tests)
 
 add_executable(clutter_tests tests/clutter_tests.cpp)
 target_link_libraries(clutter_tests PRIVATE game)

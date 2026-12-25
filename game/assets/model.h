@@ -20,7 +20,7 @@ constexpr int kMaxBones = 128;  // In one skeleton.
 struct ModelMaterial {
     std::string name;
     GpuMaterial values = {};  // Image numbers in here count within this model.
-    bool cutout = false;      // Has holes, such as hair cards. Those are also seen from both sides.
+    bool cutout = false;      // Has holes, such as hair cards. Those are also seen from both sides, unless the file says otherwise.
     bool two_sided = false;   // Marked so in the file. Only Hunters are drawn that way, because most tools mark everything.
     bool glass = false;
 };

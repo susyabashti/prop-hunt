@@ -43,9 +43,10 @@ The loader refuses a file that breaks one of these limits, and says why.
 - A Hunter's movements are in a file of their own, `<id>-moves.glb`: the same skeleton and the clips, without a
   mesh. So a new movement does not store the 20 MB model again. `game/play/hunter_motion.h` blends them, from how
   fast and which way the Hunter goes, where they look and what happened to them.
-- Hair and other shapes with holes use the glTF `MASK` alpha mode. They are drawn from both sides.
-  Hunters' materials marked two-sided are too, and so is all that the player holds in first person. Everything else
-  is drawn from the front only, even when marked two-sided, because most tools mark every material.
+- Hair and other shapes with holes use the glTF `MASK` alpha mode. They are drawn from both sides when marked
+  two-sided, and otherwise from the front only. Hunters' other materials marked two-sided are drawn from both sides
+  too, and so is all that the player holds in first person. Everything else is drawn from the front only, even when
+  marked two-sided, because most tools mark every material.
 
 ### Choosing a Hunter
 

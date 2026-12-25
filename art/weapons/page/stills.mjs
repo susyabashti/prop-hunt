@@ -4,6 +4,7 @@ import { createRequire } from 'module';
 import fs from 'fs';
 import http from 'http';
 import path from 'path';
+import { dashed } from './names.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const [root, out] = process.argv.slice(2, 4).map(p => path.resolve(p)), only = process.argv[4];
@@ -27,7 +28,7 @@ await page.goto(`http://127.0.0.1:${server.address().port}/`);
 const { weapons, finishes, gloves, hunters, wear } = await page.evaluate(async () => {
   const [{ Studio }, data, first] = await Promise.all([import('/studio.js'), import('/data.js'), import('/firstperson.js')]);
   Object.assign(window, { data, first, studio: new Studio() }); await studio.init();
-  return { weapons: data.WEAPONS.map(w => w.id), finishes: data.FINISHES.map(f => ({ id: f.id, on: f.on })), gloves: [...data.GLOVE_CUTS, ...data.GLOVES].map(g => g.id), hunters: data.HUNTERS.map(h => h.id), wear: data.WEAR };
+  return { weapons: data.WEAPONS.map(w => w.id), finishes: data.FINISHES.map(f => ({ id: f.id, on: f.on, name: f.name })), gloves: [...data.GLOVE_CUTS, ...data.GLOVES].map(g => g.id), hunters: data.HUNTERS.map(h => h.id), wear: data.WEAR };
 });
 
 // name, { weapon, finish, gloves, hunter, wear }, width, height, background (none is see-through), pose.
@@ -35,6 +36,9 @@ const { weapons, finishes, gloves, hunters, wear } = await page.evaluate(async (
 const jobs = [
   ...weapons.map(weapon => [`plain-${weapon}`, { weapon }, 1200, 600, null, REST]),
   ...weapons.map(weapon => [`side-${weapon}`, { weapon }, 2000, 1200, null, { yaw: 0, pitch: 0 }]),
+  // For the game's menus, see game_pictures.py.
+  ...weapons.map(weapon => [`game-weapon-${weapon}`, { weapon }, 4000, 2400, null, { yaw: 0, pitch: 0 }]),
+  ...finishes.map(f => [`game-finish-${dashed(f.name)}`, { weapon: f.on, finish: f.id }, 4000, 2400, null, { yaw: 0, pitch: 0 }]),
   ...finishes.map(f => [f.id, { weapon: f.on, finish: f.id }, 1200, 600, null, REST]),
   ...finishes.map(f => [`sw-${f.id}`, { weapon: f.on, finish: f.id }, 384, 384, SAND, { ...REST, at: 1, zoom: ['desert-eagle', 'karambit'].includes(f.on) ? 3 : 5 }]),
   ['sw-stock', { weapon: 'ak-47' }, 384, 384, SAND, { ...REST, at: 1, zoom: 5 }],

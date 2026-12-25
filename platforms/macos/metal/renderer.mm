@@ -10,6 +10,7 @@
 #include "metal/light_file.h"
 #include "metal/pictures.h"
 #include "metal/scene_images.h"
+#include "render/shading.h"
 #include "render/ray_tree.h"
 
 namespace ph {
@@ -126,7 +127,11 @@ public:
         float around = 0;
         for (int i = 0; i < kPhaseCount; ++i)
             if (const float share = scene.daylight.weight(Phase(i))) around += share * stored_[i].map.at(pose.position);
-        f.post.x *= eye_.adjust(around, f.open_average.w, pose.position, seconds - before_);
+        const float eye = eye_.adjust(around, f.open_average.w, pose.position, seconds - before_);
+        f.post.x *= eye;
+        // A flash is as bright on the screen in a dark room as in the open, and a shot right at a wall lights it no more
+        // than the sun would. Otherwise each shot indoors would fill the screen with white.
+        for (GpuFlash& flash : f.flashes) flash.colour = float4(flash.colour.xyz(), 0.6f * luminance(f.sun_colour.xyz())) / eye;
         before_ = seconds;
         previous_ = f.view_projection;
         have_previous_ = true;
