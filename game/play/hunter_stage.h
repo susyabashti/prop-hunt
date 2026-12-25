@@ -17,6 +17,7 @@ struct StageView {
     float turned = 0;  // Degrees that the Hunter is turned to the right, seen from the camera. At 0 they face it.
     float eye = 0.95f; // How high up the camera is.
     float left = -1.2f, right = 1.2f, bottom = -0.2f, top = 2.2f;  // The edges of the picture, in metres, where the Hunter stands.
+    bool weapon = true;  // Whether the weapon is drawn. A portrait would only show the end of it.
 };
 
 class HunterStage {

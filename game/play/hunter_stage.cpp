@@ -127,6 +127,7 @@ GpuStage HunterStage::show(const StageView& view) {
     body.pose.place(hunter_->nodes, places_);
     update_puppet(scene_, body_);
     if (hand_ >= 0) {
+        show_puppet(scene_, weapon_, view.weapon);
         scene_.puppets[weapon_].place = turned * places_[size_t(hand_)];
         update_puppet(scene_, weapon_);
     }
