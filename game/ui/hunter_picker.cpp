@@ -83,7 +83,7 @@ void Interface::look_at(int hunter) {
 Interface::OnShow Interface::on_show() const {
     const bool leaving = leaving_ == Screen::kHunters && leaving_age_ < kPanelOut;
     if (hunter_kinds.empty() || (screen_ != Screen::kHunters && !leaving)) return {};
-    return {picker_.hunter, picker_.turned, picker_.near};
+    return {picker_.hunter, picker_.turned, picker_.near, whole()};
 }
 
 void Interface::hunter_place() {
@@ -128,7 +128,7 @@ void Interface::hunter_picker() {
     hunter_list();
     hunter_details(hunter_kinds[size_t(at.hunter)]);
 
-    at.waited = hunter_shown > 0 ? 0 : at.waited + seconds;
+    at.waited = hunter_shown != 0 ? 0 : at.waited + seconds;
     if (at.waited > 0.6f) {
         const Rect r{588, 56, 232, 44};
         ui_.smoke(r, 14, 0.62f);

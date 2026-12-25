@@ -70,9 +70,10 @@ public:
         int hunter = -1;
         float turned = 0;                         // Degrees, from how they stand at first.
         float near = 0;                           // 0 from head to foot, up to 1 for the face and chest.
+        Rect screen;                              // All that the picture has to fill, in points of the menu block.
     };
     OnShow on_show() const;
-    float hunter_shown = 0;                       // How far that picture has faded in, from 0 to 1. The platform sets it.
+    float hunter_shown = 0;                       // How far that picture has faded in, from 0 to 1, or -1 when it cannot be drawn.
 
 private:
     // --- Getting around ---
