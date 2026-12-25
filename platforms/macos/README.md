@@ -18,6 +18,8 @@ The program is inside the app at `Contents/MacOS/A Fistful of Props`.
 | Option | What it does |
 | :--- | :--- |
 | `--screenshot out.png` | Draws one picture without a window. Add `--at 0..1` for the place along the camera tour and `--size 1920x1200` |
+| `--seconds 5` | With `--screenshot film.png`, films that long: 30 pictures for each second, `film-0000.jpg` and on |
+| `--passer wine-barrel --way 0,0,6,4,0,6` | With `--map`, puts a Prop at the first of these points. In a film it runs along the others after a second, and brushes the cloth it passes |
 | `--benchmark` | Times the camera tour without a window. Add `--report out.json`. `tools/benchmark.sh` wraps this |
 | `--display-test 8` | Runs the tour in a real window for 8 seconds and reports late frames. The window must stay visible |
 | `--input-test` | Sends key, mouse and resize events through the window, walks through the menus and checks the result |

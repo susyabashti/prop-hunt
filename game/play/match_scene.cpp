@@ -237,7 +237,7 @@ void MatchScene::show(Scene& scene, const Session& session, uint16_t id, int for
     const float wide = max(size.x, size.z) * 0.5f;
     scene.pushes.push_back(float4(pose.position, wide));
     touch_ground(session, b.footing, pose.position, wide, clamp(0.45f + size.x * size.y * size.z * 2, 0.45f, 1.f), seconds);
-    brushes_.go(scene, b.trail, pose.position, size.y, min(0.2f + size.x * size.y * size.z * 2, 1.f), seconds);
+    brushes_.go(scene, b.trail, pose.position, size.y, ClothBrushes::weight(size), seconds);
     if (seconds > 0) b.bounce.update((pose.position.y - b.last.y) / seconds, seconds);
     b.last = pose.position;
     Pose at = pose;

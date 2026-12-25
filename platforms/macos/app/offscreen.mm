@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <mutex>
 #include <random>
+#include <sstream>
 
 #import "app/interface_host.h"
 #include "metal/light_file.h"
@@ -62,7 +63,7 @@ bool make_scene(const std::vector<std::string>& args, Scene& scene, std::string&
     return true;
 }
 
-// Puts an object in every spot, let down onto what is below, much as a round does.
+// Puts an object in every spot, let down onto what is below, much as a round does. One slot stays free.
 static bool fill_spots(const std::vector<std::string>& args, PropsOnShow& props, Scene& scene, std::string& error) {
     MapId id;
     MapFile map;
@@ -70,7 +71,7 @@ static bool fill_spots(const std::vector<std::string>& args, PropsOnShow& props,
         error = "--props needs a --map";
         return false;
     }
-    if (!load_map(content_folder(args), id, map, error) || !props.load(content_folder(args), id, int(map.rules.spots.size()), scene, error)) return false;
+    if (!load_map(content_folder(args), id, map, error) || !props.load(content_folder(args), id, int(map.rules.spots.size()) + 1, scene, error)) return false;
     std::minstd_rand random(unsigned(std::stoi(option(args, "--props", "1"))));
     const std::vector<int> forms = forms_of(id);
     for (size_t i = 0; i < map.rules.spots.size(); ++i) {
@@ -94,6 +95,25 @@ bool TryOut::load(const std::vector<std::string>& args, Scene& scene, std::strin
     const float at = std::stof(option(args, "--clip-time", "0"));
     still = !clip.empty();
     if (has_option(args, "--props") && !fill_spots(args, props, scene, error)) return false;
+    if (has_option(args, "--passer")) {
+        MapId id;
+        if (!map_option(args, id) || (passer_ = find_form(option(args, "--passer", "").c_str())) < 0 || form_table()[size_t(passer_)].map != id) {
+            error = "--passer needs a --map and the name of a prop in it";
+            return false;
+        }
+        std::vector<float> numbers;
+        std::stringstream list(option(args, "--way", ""));
+        for (std::string n; std::getline(list, n, ',');) numbers.push_back(std::stof(n));
+        if (numbers.empty() || numbers.size() % 3) {
+            error = "--way needs three numbers for each point";
+            return false;
+        }
+        for (size_t i = 0; i < numbers.size(); i += 3) way_.push_back({numbers[i], numbers[i + 1], numbers[i + 2]});
+        if (!props.most() && !props.load(content_folder(args), id, 1, scene, error)) return false;
+        foot_ = way_[0];
+        if (way_.size() > 1) yaw_ = heading_ = std::atan2(way_[1].x - foot_.x, way_[1].z - foot_.z);
+        pass(scene, 0);
+    }
     if (has_option(args, "--hands") || has_option(args, "--weapon")) {
         const std::string name = option(args, "--weapon", ""), file = name.empty() ? std::filesystem::path(option(args, "--hands", "")).filename().string() : name;
         const float wear = std::stof(option(args, "--wear", "0"));
@@ -133,6 +153,28 @@ bool TryOut::load(const std::vector<std::string>& args, Scene& scene, std::strin
         }
     }
     return true;
+}
+
+void TryOut::pass(Scene& scene, float seconds) {
+    if (passer_ < 0) return;
+    float left = 5.2f * seconds;  // About as fast as a Prop sprints.
+    while (left > 0 && !way_.empty()) {
+        const float3 to = way_[0] - foot_;
+        const float far = length(to);
+        if (far > left) {
+            foot_ = foot_ + to * (left / far);
+            heading_ = std::atan2(to.x, to.z);
+        } else {
+            foot_ = way_[0];
+            way_.erase(way_.begin());
+        }
+        left -= far;
+    }
+    yaw_ += wrap_angle(heading_ - yaw_) * min(1.f, 12 * seconds);
+    const float3 size = form_table()[size_t(passer_)].size;
+    brushes_.go(scene, trail_, foot_, size.y, ClothBrushes::weight(size), seconds);
+    brushes_.update(scene, seconds);
+    props.show(scene, props.most() - 1, passer_, {foot_, turned_by(yaw_)});
 }
 
 void TryOut::update(Scene& scene, CameraPose& camera, float seconds) {
@@ -279,10 +321,11 @@ bool save_png(id<MTLDevice> device, id<MTLTexture> texture, NSString* path) {
     CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
     CGContextRef context = CGBitmapContextCreate(pixels.contents, w, h, 8, row, space, uint32_t(kCGImageAlphaNoneSkipFirst) | uint32_t(kCGBitmapByteOrder32Little));
     CGImageRef image = CGBitmapContextCreateImage(context);
-    CGImageDestinationRef out = CGImageDestinationCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:path], (__bridge CFStringRef)UTTypePNG.identifier, 1, nullptr);
+    const bool jpeg = [path.pathExtension isEqualToString:@"jpg"];
+    CGImageDestinationRef out = CGImageDestinationCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:path], (__bridge CFStringRef)(jpeg ? UTTypeJPEG : UTTypePNG).identifier, 1, nullptr);
     bool ok = false;
     if (out) {
-        CGImageDestinationAddImage(out, image, nullptr);
+        CGImageDestinationAddImage(out, image, (__bridge CFDictionaryRef)@{(__bridge NSString*)kCGImageDestinationLossyCompressionQuality : @0.92});
         ok = CGImageDestinationFinalize(out);
         CFRelease(out);
     }
@@ -462,6 +505,27 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
             if (!card) animate(scene, now);
             try_out.update(scene, pose, 1.f / 120);
             @autoreleasepool { renderer->draw(scene, pose, now, target, nil, nullptr); }
+        }
+        if (has_option(args, "--seconds")) {
+            constexpr int kRate = 30;
+            const int count = int(std::stof(option(args, "--seconds", "1")) * kRate);
+            NSString* name = @(option(args, "--screenshot", "film.png").c_str()).stringByDeletingPathExtension;
+            for (int i = 0; i < count; ++i) @autoreleasepool {
+                const float now = time + float(i + 1) / kRate;
+                animate(scene, now);
+                try_out.update(scene, pose, 1.f / kRate);
+                if (i >= kRate) try_out.pass(scene, 1.f / kRate);  // First a second without it.
+                renderer->draw(scene, pose, now, target, nil, nullptr);
+                renderer->wait_until_idle();
+                NSString* path = [NSString stringWithFormat:@"%@-%04d.jpg", name, i];
+                if (!save_png(device, target, path)) {
+                    fprintf(stderr, "Could not write %s\n", path.UTF8String);
+                    return true;
+                }
+            }
+            printf("Wrote %d pictures, %s-0000.jpg and on\n", count, name.UTF8String);
+            code = 0;
+            return true;
         }
         renderer->wait_until_idle();
         NSString* path = @(option(args, "--screenshot", "screenshot.png").c_str());
