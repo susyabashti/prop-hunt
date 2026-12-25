@@ -112,7 +112,7 @@ private:
     void match(const HudState& hud);
     void clock(const HudState& hud);
     void feed(const HudState& hud);
-    void team_list(const HudState& hud);
+    void team_list(const HudState& hud, bool above_health = false);
     void hunter_waiting(const HudState& hud);
     void hunter_hud(const HudState& hud);
     void prop_choosing(const HudState& hud);
