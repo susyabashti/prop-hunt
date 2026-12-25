@@ -294,7 +294,7 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
             const half d2 = dot(d, d) + 0.001h, far = d2 * half(1 / (f.flashes[i].position_radius.w * f.flashes[i].position_radius.w)), window = saturate(1 - far * far);
             flash += f.flashes[i].colour.xyz * float(window * window * saturate(dot(half3(n), d) * rsqrt(d2)) / (d2 + 0.02h));
         }
-        colour += flash * (s.diffuse + 0.5f * s.f0) / M_PI_F;
+        colour += flash * float3(s.diffuse + 0.5h * s.f0) / M_PI_F;
     }
 
     // Bounced light and sky, dimmed in corners and under objects.
