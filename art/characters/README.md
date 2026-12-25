@@ -18,6 +18,7 @@ source file.
 | `shell.py` | Masks and knitted hoods: a flat pattern with holes, laid round the head |
 | `stuff.py`, `tex.py`, `assemble.py` | Materials painted per texel, texture tools, panels and texture space |
 | `skel.py`, `rig.py` | Skeleton, weights, standing pose, occlusion and export |
+| `folds.py` | Folds in the cloth at elbows, armpits, crotch, knees and ankles, painted on the finished file |
 | `moves/` | Every movement: standing, steps, jumps, and what the hands do with each weapon |
 | `tools/` | Look at a Hunter, check the game's rules, pack one for the art book |
 
@@ -78,6 +79,19 @@ whole forearm. So `build.py` ends with `joints.py`, which works on the finished 
 Look at them bent: `tools/pose.py` with the clip `sprint` at 0.2 and 0.45 seconds from the side, and
 `stand+aim-ak-47` from the front and the back.
 
+## Folds
+
+Cloth that bends at a joint has creases there, also when the limb is straight. `folds.py` paints them on a finished Hunter:
+
+```sh
+python art/characters/folds.py build/characters/marshal.glb            # writes the file back; a second name keeps the first
+```
+
+It changes only the normal, colour and occlusion pictures of the clothes. Where the folds go comes from the bones and from
+where the cloth ends, so run it once, after `joints.py` and any other change of shape. It refuses a file that has its folds.
+`CLOTH` says per Hunter which sleeves and trouser legs are cloth, how deep they fold and how wide. A Hunter who is not
+named there gets none. No light goes into the colour, only the slightly darker line that dirt leaves in a crease.
+
 ## Add a Hunter
 
 1. Copy the folder in `hunters/` that is closest: shirt, vest, trousers and boots are in `marshal`, an apron and
@@ -97,7 +111,8 @@ Look at them bent: `tools/pose.py` with the clip `sprint` at 0.2 and 0.45 second
    push through a mask; `MOVES` lists the sheets that stretch with the face, such as a balaclava.
 5. `__init__.py`: `NAME`, `STAND`, `GROUND` (how high the soles lift the feet), `WAYS` and `PICKED`.
 6. `build.py <id> --size 1024 --fast`, look from every side and from above, repeat. Look again with a weapon at the
-   shoulder (`tools/pose.py`, clip `stand+aim-ak-47`): sleeves and straps that follow the wrong bone only show there. Then the full build, `tools/check.py` and `tools/facing.py`.
+   shoulder (`tools/pose.py`, clip `stand+aim-ak-47`): sleeves and straps that follow the wrong bone only show there. Name
+   the cloth in `CLOTH` of `folds.py`. Then the full build, `folds.py`, `tools/check.py` and `tools/facing.py`.
 7. Make the movements, and add the arms for the first-person view in `art/weapons/hands/arm.py`.
 
 Every Hunter is our own design. Pictures from other games show a direction, but faces, masks, patterns, tattoos,
