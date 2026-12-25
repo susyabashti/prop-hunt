@@ -144,6 +144,12 @@ void sprites_come_in_layers() {
         const float shows = l.sharp == 1 ? out[size_t(l.flat + l.smoke)].glow.w : 0;
         CHECK(puff < 0.5f ? shows == 1 : shows < 0.1f, "a flash shows %g with smoke %g in front", shows, puff);
     }
+    // Thick smoke right in front hides much of the screen. Thin smoke there, or thick smoke far away, hides hardly any.
+    for (const float2 smoke : {float2(1, 3.2f), float2(0.3f, 3.2f), float2(1, -8)}) {
+        const std::vector<GpuSprite> puffs(3, sprite(PH_SPRITE_PUFF, {0, 1.6f, smoke.y}, 0.5f, smoke.x));
+        l = arrange_sprites(puffs, frame, {}, 0.3f, out.data(), kMostSprites);
+        CHECK(smoke.x == 1 && smoke.y > 0 ? l.hidden > 0.2f && l.hidden < 0.9f : l.hidden < 0.02f, "smoke of %g at %g hides %g", smoke.x, smoke.y, l.hidden);
+    }
     // A ring that reaches behind the eye still counts, and takes up the whole width.
     l = arrange_sprites({sprite(PH_SPRITE_SHOCK, {0, 0, 5}, 3)}, frame, {}, 0.3f, out.data(), kMostSprites);
     CHECK(l.smoke == 1 && l.from.x == 0 && l.to.x == 1600, "a ring around the player: %d, from %g to %g", l.smoke, l.from.x, l.to.x);
@@ -275,6 +281,17 @@ void the_strongest_lights_reach_the_frame() {
     CameraPose camera;
     const GpuFrame f = make_frame(s.scene, s.scene.daylight.look(), camera, 1600, 900, 0, 0, nullptr);
     CHECK(f.time_frame.w == PH_MAX_FLASHES && f.flashes[0].position_radius.w > 10, "the bang is not the first of %g lights", f.time_frame.w);
+    // Shots side by side light the scene as one, as brightly as they would one by one.
+    Stage row;
+    for (int i = 0; i < 3; ++i) row.effects->fire(i, {float(i) * 0.4f, 1, 0}, {0, 0, 1}, 0);
+    row.effects->update(row.scene, 0.004f);
+    Stage one;
+    one.effects->fire(0, {0, 1, 0}, {0, 0, 1}, 0);
+    one.effects->update(one.scene, 0.004f);
+    CHECK(row.scene.flashes.size() == 1 && one.scene.flashes.size() == 1, "%zu lights from three shots", row.scene.flashes.size());
+    const GpuLight &three = row.scene.flashes[0], &single = one.scene.flashes[0];
+    CHECK(abs(three.colour.x - 3 * single.colour.x) < 0.01f * three.colour.x, "three shots give %g, and one %g", three.colour.x, single.colour.x);
+    CHECK(abs(three.position_radius.x - 0.4f) < 0.05f, "the light of three shots is at %g", three.position_radius.x);
     CHECK(f.pushes[0].w > 0.4f && f.pushes[PH_MAX_PUSHES - 1].x < 20, "the nearest things do not part the grass");
 }
 

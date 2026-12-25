@@ -138,6 +138,7 @@ struct SmokeArea {
     float2 from, to;  // In pixels of the screen.
     float2 points;    // How many points of the smaller picture are used.
     float step;
+    float solid;      // From this opacity on, smoke is drawn like something solid.
 };
 struct WholeVertex {
     float4 position [[position]];
@@ -230,7 +231,7 @@ fragment OverOut smoke_over_fragment(WholeVertex in [[stage_in]], constant GpuFr
     constexpr sampler smooth_sampler(filter::linear, address::clamp_to_edge);
     const float2 at = min(in.position.xy * f.screen.zw * area.points, area.points - 0.5f) / float2(smoke.get_width(), smoke.get_height());
     const half4 c = smoke.sample(smooth_sampler, at);
-    const bool hides_all = c.w >= 0.985h;
+    const bool hides_all = c.w >= half(area.solid);
     if (kSolid ? !hides_all : hides_all || all(c == 0)) discard_fragment();
     return {kSolid ? half4(c.xyz / max(c.w, 0.5h), 1) : c, places.sample(smooth_sampler, at).x};
 }

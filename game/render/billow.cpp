@@ -138,6 +138,31 @@ float area_of(const Part& p) {
     return w > 0 && h > 0 ? w * h * 0.79f : 0;
 }
 
+// How much of the screen these puffs hide completely, by looking at a few hundred places.
+float hidden_by(const GpuSprite* smoke, const OnScreen* places, int count, const GpuFrame& f) {
+    constexpr int kAcross = 24, kDown = 16;
+    std::array<float, size_t(kAcross * kDown)> through;
+    through.fill(1);
+    const float2 cell = {f.screen.x / kAcross, f.screen.y / kDown};
+    for (int i = 0; i < count; ++i) {
+        const GpuSprite& s = smoke[i];
+        const OnScreen& p = places[i];
+        if (int(s.look.x) != PH_SPRITE_PUFF || p.away <= 0) continue;
+        const float opacity = s.colour.w * saturate((p.away - 0.12f) / 0.45f), size = p.reach / max(sprite_reach(PH_SPRITE_PUFF, s.glow.w, s.look.y), 0.01f);
+        if (opacity < 0.1f || p.reach < 1) continue;
+        const int x0 = max(int((p.at.x - p.reach) / cell.x), 0), x1 = min(int((p.at.x + p.reach) / cell.x), kAcross - 1);
+        const int y0 = max(int((p.at.y - p.reach) / cell.y), 0), y1 = min(int((p.at.y + p.reach) / cell.y), kDown - 1);
+        for (int y = y0; y <= y1; ++y)
+            for (int x = x0; x <= x1; ++x) {
+                float& left = through[size_t(y * kAcross + x)];
+                if (left < 0.015f) continue;
+                const float2 off = (float2((float(x) + 0.5f) * cell.x, (float(y) + 0.5f) * cell.y) - p.at) * (1 / size);
+                left *= 1 - opacity * puff_cover(dot(off, off), 0.6f, 0.5f, s.glow.w, s.look.y);
+            }
+    }
+    return float(std::count_if(through.begin(), through.end(), [](float t) { return t < 0.015f; })) / float(through.size());
+}
+
 }  // namespace
 
 SpriteLayers arrange_sprites(const std::vector<GpuSprite>& sprites, const GpuFrame& f, const SpriteLayers& last, float most_work, GpuSprite* out, int most) {
@@ -182,6 +207,7 @@ SpriteLayers arrange_sprites(const std::vector<GpuSprite>& sprites, const GpuFra
         if (work <= float(step * step) * most_work * (step < last.step && last.smoke > 0 ? 0.75f : 1.f)) break;
     }
     const GpuSprite* smoke = out + layers.flat;
+    layers.hidden = hidden_by(smoke, places.data(), layers.smoke, f);
     for (int i = 0; i < count; ++i) {
         GpuSprite s = all[size_t(i)];
         const OnScreen p = on_screen(s, f);

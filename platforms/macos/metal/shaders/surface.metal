@@ -289,9 +289,10 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     if (f.time_frame.w > 0) {
         float3 flash = 0;
         for (uint i = 0; i < uint(f.time_frame.w); ++i) {
-            float3 to_flash = 0;
-            float3 light = lamp_light(f.flashes[i], in.world, to_flash);
-            flash += light * saturate(dot(n, to_flash));
+            // As lamp_light, without its early way out: every pixel here is near one.
+            const half3 d = half3(f.flashes[i].position_radius.xyz - in.world);
+            const half d2 = dot(d, d) + 0.001h, far = d2 * half(1 / (f.flashes[i].position_radius.w * f.flashes[i].position_radius.w)), window = saturate(1 - far * far);
+            flash += f.flashes[i].colour.xyz * float(window * window * saturate(dot(half3(n), d) * rsqrt(d2)) / (d2 + 0.02h));
         }
         colour += flash * (s.diffuse + 0.5f * s.f0) / M_PI_F;
     }
