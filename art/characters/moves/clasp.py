@@ -2,6 +2,7 @@
 nothing sinks into the metal, the palm and the pads of the fingers rest on it, and the first finger of the right hand lies on the trigger."""
 import hashlib
 import os
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import bpy  # noqa: F401  first, mathutils comes with it
@@ -18,41 +19,49 @@ SOFT = 0.0012  # Skin and leather give this much.
 ALL = (*FINGERS, "thumb")
 
 
-def winding(p, tri, step=2000):
+def winding(p, tri, step=48):
     """How often a surface goes round each point: about 1 inside, 0 outside, also where shells overlap or have a small hole."""
-    out = np.zeros(len(p), np.float32)
-    t = tri.astype(np.float32)
-    for i in range(0, len(p), step):
-        a, b, c = (t[None, :, k] - p[i:i + step, None].astype(np.float32) for k in range(3))
-        la, lb, lc = (np.sqrt((q * q).sum(2)) for q in (a, b, c))
-        det = (a * np.cross(b, c)).sum(2)
-        out[i:i + step] = np.arctan2(det, la * lb * lc + (a * b).sum(2) * lc + (b * c).sum(2) * la + (c * a).sum(2) * lb).sum(1) / (2 * np.pi)
-    return out
+    T, P = tri.astype(np.float32), p.astype(np.float32)
+
+    def part(i):
+        a, b, c = (T[None, :, k] - P[i:i + step, None] for k in range(3))
+        la, lb, lc = (np.sqrt(np.einsum("ijk,ijk->ij", q, q)) for q in (a, b, c))
+        det = a[..., 0] * (b[..., 1] * c[..., 2] - b[..., 2] * c[..., 1]) + a[..., 1] * (b[..., 2] * c[..., 0] - b[..., 0] * c[..., 2]) + a[..., 2] * (b[..., 0] * c[..., 1] - b[..., 1] * c[..., 0])
+        dot = lambda u, v: np.einsum("ijk,ijk->ij", u, v)
+        return np.arctan2(det, la * lb * lc + dot(a, b) * lc + dot(b, c) * la + dot(c, a) * lb).sum(1) / (2 * np.pi)
+    with ThreadPoolExecutor(os.cpu_count()) as pool:
+        return np.concatenate([np.zeros(0), *pool.map(part, range(0, len(P), step))])
 
 
 class Solid:
     """Distance to a closed shape in a box round a point, in metres, below zero inside it."""
 
-    def __init__(self, v, f, middle, half=0.13, fine=0.0025):
+    def __init__(self, v, f, middle, half=0.13, fine=0.0025, clean=False):
+        """clean: one skin without overlaps, whose own direction tells in from out."""
         tree = BVHTree.FromPolygons(v.tolist(), f.tolist())
         n = int(2 * half / fine / 2) * 2 + 1
         self.at, self.fine = np.asarray(middle, float) - half, fine
         axis = np.arange(n) * fine
         rough = np.stack(np.meshgrid(axis[::2], axis[::2], axis[::2], indexing="ij"), -1).reshape(-1, 3) + self.at
         near = v[f][(np.abs(v[f] - middle) < half + 0.25).all(2).any(1)]
+
+        def signed(p):
+            q = [tree.find_nearest(o) for o in p]
+            d = np.array([o[3] for o in q])
+            if clean:
+                return np.where(((p - np.array([o[0] for o in q])) * np.array([o[1] for o in q])).sum(1) < 0, -d, d)
+            close = d < 0.05
+            inside = np.zeros(len(p), bool)
+            inside[close] = winding(p[close], near) > 0.5
+            return np.where(inside, -d, d)
         m = (n + 1) // 2
-        d = np.array([tree.find_nearest(p)[3] for p in rough]).reshape(m, m, m)
-        w = np.zeros(m ** 3)
-        close = d.ravel() < 0.05
-        w[close] = winding(rough[close], near)
-        d = np.where(w.reshape(m, m, m) > 0.5, -d, d)
+        d = signed(rough).reshape(m, m, m)
         # Between those, and exactly wherever a finger could touch.
         g = np.stack(np.meshgrid(*[np.arange(n) / 2] * 3, indexing="ij"))
         full = map_coordinates(d, g.reshape(3, -1), order=1).reshape(n, n, n)
         at = np.argwhere(np.abs(full) < 0.0075)
         p = at * fine + self.at
-        e = np.array([tree.find_nearest(q)[3] for q in p])
-        full[tuple(at.T)] = np.where(winding(p, near) > 0.5, -e, e)
+        full[tuple(at.T)] = signed(p)
         self.d = full.astype(np.float32)
 
     @classmethod
@@ -267,11 +276,11 @@ def closed(body, path, hold, start, kind, cache=os.path.join(HERE, "build", "hol
     out, fits = {}, {}
     for s in sides:
         hand = hands[s]
-        middle = np.round(start[s][0] + start[s][1]["hand_" + s] @ hand.along * 0.085, 2)
+        middle = np.round(hold.hand(s)["middle"][0][0], 3)  # The same for every Hunter.
         solids = [Solid.kept(v, f, middle, os.path.join(cache, f"{gun}-{s}.npz"))]
         if s == "l" and kind == "pistol":  # The left hand closes round the right one.
             D = np.stack([out["r"][1][n] for n in hands["r"].bones])
-            solids.append(Solid(hands["r"].shape(D, out["r"][0]), hands["r"].f, middle, fine=0.004))
+            solids.append(Solid(hands["r"].shape(D, out["r"][0]), hands["r"].f, middle, fine=0.004, clean=True))
         trigger = hold.socket("trigger") + TRIGGER if s == "r" and kind in ("long", "pistol") else None
         fits[s] = Fit(hand, solids, start[s], trigger)
         out[s] = fits[s].solve()

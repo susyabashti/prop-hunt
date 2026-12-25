@@ -9,6 +9,8 @@ HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, HERE)
 import importlib
 
+import bpy  # noqa: F401  first, mathutils comes with it
+
 import numpy as np
 
 import girth
