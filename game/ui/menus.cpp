@@ -367,6 +367,8 @@ void Interface::loadout() {
         skin_filter_ = profile.loadout.weapon[slot_] + 1;
         return go(Screen::kSkins);
     }
+    const float hunter_w = p.measure("Hunter", display(20)) + 87;
+    if (!hunter_kinds.empty() && ui_.button(Ui::id("to-hunters"), {1400 - skins_w - 16 - hunter_w, 38, hunter_w, 52}, "Hunter", {.icon = "hunter", .text = 20})) return go(Screen::kHunters);
 
     // The slots. A fourth, for gloves, fits below at y 590.
     static const char* const names[kWeaponSlots] = {"Primary", "Sidearm", "Melee"};
