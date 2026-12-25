@@ -639,6 +639,7 @@ private:
             if (length > 0 && length <= 600) clip.length = length;
             for (const Json& e : extras["events"].items) clip.events.push_back({clamp(e["time"].as_float(0), 0, clip.length), e["name"].text});
             std::stable_sort(clip.events.begin(), clip.events.end(), [](const ClipEvent& a, const ClipEvent& b) { return a.time < b.time; });
+            for (const Json& f : extras["faces"].items) clip.faces.push_back({f["name"].text, clamp(f["start"].as_float(0), 0, clip.length), clamp(f["end"].as_float(0), 0, clip.length)});
             out_.clips.push_back(std::move(clip));
         }
         return true;
@@ -652,7 +653,7 @@ private:
     }
 
     bool check_limits() {
-        if (out_.parts.empty()) return fail("The file has no shapes to draw");
+        if (out_.parts.empty() && out_.clips.empty()) return fail("The file has no shapes to draw");  // A file with only movements is fine.
         if (!out_.influences.empty()) out_.influences.resize(out_.vertices.size(), GpuInfluence{});
         return true;
     }

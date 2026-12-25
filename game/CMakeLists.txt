@@ -34,6 +34,7 @@ add_library(game STATIC
   play/hosted_match.cpp
   play/hud.cpp
   play/hunter_figures.cpp
+  play/hunter_stage.cpp
   play/hunters.cpp
   play/match_scene.cpp
   play/pieces.cpp
@@ -45,6 +46,7 @@ add_library(game STATIC
   render/eye.cpp
   render/look.cpp
   render/ray_tree.cpp
+  render/surroundings.cpp
   render/view.cpp
   scene/greybox.cpp
   scene/light_card.cpp
@@ -68,6 +70,8 @@ add_library(game STATIC
   ui/dialogs.cpp
   ui/draw.cpp
   ui/hud.cpp
+  ui/hunter_picker.cpp
+  ui/hunter_show.cpp
   ui/interface.cpp
   ui/match_flow.cpp
   ui/menus.cpp
@@ -107,10 +111,16 @@ endforeach()
 
 # The interface tests draw every screen, so they need the letters and icons.
 add_executable(interface_tests tests/interface_tests.cpp)
-target_compile_definitions(interface_tests PRIVATE PH_UI_ATLAS="${PROJECT_BINARY_DIR}/tools/ui_atlas/ui.atlas")
+target_compile_definitions(interface_tests PRIVATE PH_UI_ATLAS="${PROJECT_BINARY_DIR}/tools/ui_atlas/ui.atlas" PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
 target_link_libraries(interface_tests PRIVATE game)
 add_dependencies(interface_tests ui_atlas_file)
 add_test(NAME interface COMMAND interface_tests)
+
+add_executable(hunter_tests tests/hunter_tests.cpp)
+target_compile_definitions(hunter_tests PRIVATE PH_UI_ATLAS="${PROJECT_BINARY_DIR}/tools/ui_atlas/ui.atlas" PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
+target_link_libraries(hunter_tests PRIVATE game)
+add_dependencies(hunter_tests ui_atlas_file)
+add_test(NAME hunters COMMAND hunter_tests)
 
 add_executable(scene_tests tests/scene_tests.cpp)
 target_compile_definitions(scene_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")

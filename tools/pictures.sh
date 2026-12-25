@@ -1,8 +1,8 @@
 #!/bin/bash
 # Draws pictures of the game without opening a window. GitHub's Macs do this for every pull request.
 #
-#   tools/pictures.sh OUT         the usual ones: each map at each time of day, every screen, every effect,
-#                                 and a round as a Hunter and as a Prop
+#   tools/pictures.sh OUT         the usual ones: each map at each time of day, every screen, every Hunter,
+#                                 every effect, and a round as a Hunter and as a Prop
 #   tools/pictures.sh OUT LIST    your own. Each line of the file LIST is a name and options for --screenshot,
 #                                 such as:  stall --map village --phase hiding --from-point 5,1.7,11,-2,1.4,-6
 #                                 With - for LIST it reads the lines from the standard input.
@@ -33,8 +33,9 @@ for file in "$root"/content/maps/*/map.json; do
         draw "$map" --screenshot "$out/$map-$phase.png" --map "$map" --props 1 --phase $phase
     done
 done
-mkdir -p "$out/screens" "$out/effects" "$out/hunter" "$out/prop"
+mkdir -p "$out/screens" "$out/hunters" "$out/effects" "$out/hunter" "$out/prop"
 draw "the screens" --screenshot "$out/screens" --screen all --size 1440x900
+draw "every Hunter on the screen for choosing one" --hunters-check --screenshots "$out/hunters"
 draw "the effects" --effects-pictures "$out/effects"
 for side in hunter prop; do draw "a round as a $side" --match-pictures "$out/$side" --side $side --quick; done
 exit $failed

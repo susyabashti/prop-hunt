@@ -24,6 +24,8 @@ const PictureFile kPictures[] = {
     {14, "finish-quench-blue.webp", 1343, 945},
     {15, "finish-maestro.webp", 1768, 484},
     {16, "finish-shard.webp", 1763, 761},
+    {kHunterPlace, "hunter-place.jpg", 1800, 1125},
+    {kHunterPlaceSoft, "hunter-place-soft.jpg", 720, 450},
 };
 constexpr PictureId kFirstForm = 17;  // The Props follow, in the order of form_table().
 

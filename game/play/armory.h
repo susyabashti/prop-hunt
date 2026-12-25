@@ -19,4 +19,7 @@ std::shared_ptr<const Model> first_person_weapon(const std::string& content, int
 // The same weapon as others see it carried: one light shape with the same sockets, no hands and no clips.
 std::shared_ptr<const Model> carried_weapon(const std::string& content, int weapon, const SkinChoice& finish, std::string& error);
 
+// And the weapon by itself with every detail, to look at closely in the menus. It stands as carried_weapon does.
+std::shared_ptr<const Model> weapon_on_show(const std::string& content, int weapon, const SkinChoice& finish, std::string& error);
+
 }  // namespace ph
