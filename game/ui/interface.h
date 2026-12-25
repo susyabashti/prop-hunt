@@ -21,6 +21,7 @@
 namespace ph {
 
 enum class Screen : uint8_t { kMain, kPlay, kLobby, kLoadout, kSkins, kSettings, kPause, kMatch, kCount };
+enum class Dialog : uint8_t { kNone, kFriends, kProblem };  // Opens over a screen.
 enum class SettingsPage : uint8_t { kGraphics, kControls, kCrosshair, kSound, kAccessibility, kCount };
 
 class Interface {
@@ -38,6 +39,12 @@ public:
     Screen screen() const { return screen_; }
     void show(Screen screen);                     // Goes there without a way back.
     void show_settings(SettingsPage page);
+    bool dialog_open() const { return dialog_ != Dialog::kNone; }
+    void close_dialog() { open(Dialog::kNone); }
+    void open_friends(bool join, std::string_view code = {});
+    // What was typed or pasted, while the player may enter a code. Other text in it is left out.
+    void enter_text(std::string_view text);
+    bool wants_text() const { return dialog_ == Dialog::kFriends && joining_ && !in_lobby_; }
     // True while the pointer is needed. The match gets the mouse and keys otherwise.
     bool wants_pointer() const;
     // True when the world behind should be the menu scene and not the player's own view.
@@ -49,7 +56,7 @@ public:
     // finishes every movement that has started. For going straight to one screen.
     void settle(const MenuState& menu, const HudState& hud) {
         in_match_ = hud.in_match, in_lobby_ = menu.in_lobby, stage_ = hud.stage;
-        age_ = 10, leaving_ = screen_;
+        age_ = dialog_age_ = 10, leaving_ = screen_, closing_ = Dialog::kNone;
     }
     void hold_scores(bool on) { scores_ = on; }
 
@@ -57,7 +64,8 @@ private:
     // --- Getting around ---
     void go(Screen screen);                       // Remembers where it came from.
     void back();
-    void ask(Request::What what, int value = 0) { requests_.push_back({what, value}); }
+    void ask(Request::What what, int value = 0, std::string text = {}) { requests_.push_back({what, value, std::move(text)}); }
+    void open(Dialog dialog);
     void draw(Screen screen);
     void backdrop(Screen screen, float weight);
     Rect whole() const;                           // The full screen, in points of the menu block.
@@ -76,6 +84,13 @@ private:
     void loadout();
     void skins();
     void showcase(PictureId picture, float2 centre, float width, float tilt, float shade_y, float shade_width);
+
+    // --- dialogs.cpp ---
+    void draw_dialog();
+    bool friends();                               // These return true when the player is done with them.
+    bool problem();
+    void code_boxes(Rect r, std::string_view letters, bool typing);
+    static std::string code_with_dashes(std::string_view letters);
 
     // --- settings_screen.cpp ---
     void settings_screen();
@@ -138,6 +153,13 @@ private:
     MenuState menu_;
     const HudState* hud_ = nullptr;
 
+    Dialog dialog_ = Dialog::kNone, closing_ = Dialog::kNone;
+    float dialog_age_ = 10, closing_age_ = 10;
+    bool joining_ = false;                        // The page for entering a code is open.
+    std::string code_;                            // Entered so far, without dashes.
+    float copied_age_ = 100;
+    std::string problem_, problem_title_;
+
     // What each menu remembers.
     bool friends_only_ = false;
     int slot_ = 0;
@@ -167,5 +189,6 @@ private:
 
 // Shared by the menus and the match.
 std::string clock_text(float seconds);            // 2:41
+constexpr size_t kCodeLetters = 24;               // In an invite code, without its dashes.
 
 }  // namespace ph

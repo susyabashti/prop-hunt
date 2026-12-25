@@ -157,6 +157,7 @@ void Ui::handle(const InputEvent& e) {
 }
 
 void Ui::focus_first(WidgetId w) {
+    if (asleep) return;  // A screen that is leaving must not take the focus from the one coming in.
     first_ = w;
     if (!focus_ && show_focus_) focus_ = w;
 }

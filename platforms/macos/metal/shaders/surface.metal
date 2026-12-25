@@ -274,6 +274,7 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     BounceLight bounce = {t.bounce_red, t.bounce_green, t.bounce_blue};
     // The player's own hands are not in the occlusion image, so only their stored occlusion counts.
     float ao = min(in.flags & PH_IN_HAND ? 1.f : occlusion_at(uv, view_depth, t.occlusion), crevice);
+    if (m.image_use.z > 0) ao = mix(0.35f, 1.f, ao);  // Light finds its way between strands of hair, which that image takes for solid.
     float n_v = max(dot(n, s.view), 1e-3f);
     float3 around = bounce_light(bounce, in.world, n, f);
     // Light also bounces inside a pale crevice, so pale surfaces darken less.
