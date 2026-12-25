@@ -165,6 +165,10 @@ bool load_map_scene(const std::string& content, const MapFile& map, Scene& scene
     return shapes && make_map_scene(map, shapes, scene, error);
 }
 
+void PropsOnShow::fade(Scene& scene, int slot, float there) {
+    for (size_t p = 0; p < parts_; ++p) scene.instances[first_instance_ + size_t(slot) * parts_ + p].fade = there;
+}
+
 bool PropsOnShow::load(const std::string& content, MapId map, int most, Scene& scene, std::string& error) {
     forms_.assign(form_table().size(), {});
     parts_ = 0;
