@@ -1,5 +1,7 @@
 #include "render/view.h"
 
+#include "render/shading.h"
+
 namespace ph {
 
 float3 look_direction(const CameraPose& p) {
@@ -141,6 +143,7 @@ GpuFrame make_frame(const Scene& scene, const Look& look, const CameraPose& pose
     f.fill_horizon = float4(look.fill_horizon, 0);
     f.fill_ground = float4(look.fill_ground, 0);
     f.fill_glow = float4(look.fill_glow, 0);
+    f.open_average = float4(open_average(sun, look.fill_zenith, look.fill_middle, look.fill_horizon, look.fill_ground, look.fill_glow), 0);
     f.sky_top = float4(light_for_screen_colour(look.sky_top, look.exposure), 0);
     f.sky_low = float4(light_for_screen_colour(look.sky_low, look.exposure), 0);
     f.sky_haze = float4(light_for_screen_colour(look.sky_haze, look.exposure), 0);

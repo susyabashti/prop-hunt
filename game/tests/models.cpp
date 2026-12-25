@@ -12,6 +12,7 @@
 #include "check.h"
 #include "core/json.h"
 #include "render/pack.h"
+#include "render/view.h"
 #include "scene/puppet.h"
 #include "play/hands.h"
 
@@ -56,6 +57,7 @@ struct Changes {
     std::string node_extra, image, triangles_type = "5123";
     int bones = 2;
     uint16_t last_corner = 5;
+    float view = 50;
 };
 
 std::vector<uint8_t> strip(const Changes& c = {}) {
@@ -83,7 +85,7 @@ std::vector<uint8_t> strip(const Changes& c = {}) {
     const std::string clip = "\"channels\":[{\"sampler\":0,\"target\":{\"node\":2,\"path\":\"rotation\"}},{\"sampler\":1,\"target\":{\"node\":0,\"path\":\"weights\"}},{\"sampler\":2,\"target\":{\"node\":1,\"path\":\"translation\"}}],"
                              "\"samplers\":[{\"input\":" + n(times) + ",\"output\":" + n(turns) + "},{\"input\":" + n(times) + ",\"output\":" + n(smiles) + ",\"interpolation\":\"STEP\"},"
                              "{\"input\":" + n(times) + ",\"output\":" + n(curve) + ",\"interpolation\":\"CUBICSPLINE\"}]";
-    return g.file("\"nodes\":[{\"name\":\"cloth\",\"mesh\":0,\"skin\":0},{\"name\":\"low\",\"children\":[2]},{\"name\":\"high\",\"translation\":[0,1,0]" + c.node_extra + "}],"
+    return g.file("\"scenes\":[{\"nodes\":[0,1],\"extras\":{\"fov\":" + std::to_string(c.view) + "}}],\"nodes\":[{\"name\":\"cloth\",\"mesh\":0,\"skin\":0},{\"name\":\"low\",\"children\":[2]},{\"name\":\"high\",\"translation\":[0,1,0]" + c.node_extra + "}],"
                   "\"skins\":[{\"joints\":[" + bones + "],\"inverseBindMatrices\":" + n(to_bone) + "}],"
                   "\"materials\":[{\"name\":\"linen\",\"pbrMetallicRoughness\":{\"metallicFactor\":0" + (c.image.empty() ? "" : ",\"baseColorTexture\":{\"index\":0}") + "}}],"
                   + (c.image.empty() ? "" : "\"textures\":[{\"source\":0}],\"images\":[" + c.image + "],") +
@@ -153,6 +155,9 @@ void broken_files_give_a_reason() {
     c = {};
     c.node_extra = ",\"scale\":[-1,1,1]";
     refused("a mirrored node", strip(c));
+    c = {};
+    c.view = 0;
+    refused("a weapon posed for no view at all", strip(c));
     Json j;
     std::string error;
     CHECK(Json::parse("{\"a\":[1,-2.5e1,true,null],\"b\":\"\\u00e9\\ud83d\\ude00\"}", j, error) && j["a"][1].number == -25 && j["b"].text == "\xc3\xa9\xf0\x9f\x98\x80" && !j["c"]["d"][3], "%s", error.c_str());
@@ -306,6 +311,25 @@ void hands_finish_a_reload_before_firing() {
     // A point one metre ahead in the hands' own space is one metre ahead of the camera.
     const float3 ahead = (scene.puppets[0].place * float4(0, 0, -1, 1)).xyz();
     CHECK(near(ahead, camera.position + look_direction(camera)), "the hands do not follow the camera");
+
+    // The view the file asks for is measured from top to bottom, and the camera's from side to side.
+    camera.hand_field_of_view = hands.field_of_view();
+    const GpuFrame f = make_frame(scene, Look(), camera, 1600, 900, 0, 0, nullptr);
+    const float4 top = f.hand_view_projection * (scene.puppets[0].place * float4(0, ph::tan(radians(25)), -1, 1));
+    CHECK(abs(top.y / top.w - 1) < 1e-4f, "a point 25 degrees up is drawn at %.3f of the way to the top edge", top.y / top.w);
+}
+
+// Holding the trigger starts the clip again on every shot, long before it ends.
+void automatic_fire_keeps_its_rate() {
+    Scene scene;
+    Hands hands(scene, add_model(scene, cloth()));
+    hands.between_shots = 0.075f;
+    int shots = 0;
+    for (int i = 0; i < 1000; ++i) {
+        shots += hands.fire();
+        hands.update(scene, {}, 1 / 1000.f);
+    }
+    CHECK(shots == 14 || shots == 13, "%d shots in a second", shots);
 }
 
 // Every finished prop must load, fit its description, and keep to the limits in the content pipeline.
@@ -464,6 +488,7 @@ void check_models() {
     only_the_strongest_expressions_show();
     parts_with_simpler_versions_bend_on_their_own();
     hands_finish_a_reload_before_firing();
+    automatic_fire_keeps_its_rate();
     a_simpler_sheet_keeps_its_rim_and_its_picture();
     a_simpler_ball_stays_whole_and_round();
     finished_props_keep_the_rules();

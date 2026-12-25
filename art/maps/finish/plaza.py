@@ -58,7 +58,8 @@ def look(s, axis, sign, p):
 
 def build(layout):
     f = Finish(layout, ROOMS, {})
-    f.surfaces(look, [backs(d) for d in layout.drawn if d["shape"] == "box" and d["look"].startswith("plaster")])
+    f.surfaces(look, [backs(d) for d in layout.drawn if d["shape"] == "box" and d["look"].startswith("plaster")],
+               lambda s: s.get("part") not in CUSTOM and not (s.get("part") == "step" and s["look"] == "wood"))
     f.along_walls(lambda p: f.room_at(p) is None and p[1] < 8)
     f.copings(lambda s: s["look"].split(":")[0] in ("stone", "plaster", "trim") and s.get("part") is None)
     f.steps()

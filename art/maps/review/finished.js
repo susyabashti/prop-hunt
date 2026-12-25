@@ -6,12 +6,7 @@ import { Walker } from './walk.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view'), stage = $('stage');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.95;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
-renderer.shadowMap.autoUpdate = false;
+const renderer = start();
 const camera = new THREE.PerspectiveCamera(68, 1, 0.06, 900);
 const orbit = new OrbitControls(camera, canvas);
 Object.assign(orbit, { enabled: false, enableDamping: true, maxPolarAngle: 1.45, minDistance: 8, maxDistance: 120 });
@@ -19,6 +14,19 @@ const scene = new THREE.Scene();
 const look = { yaw: 0, pitch: 0 }, keys = new Set(), stick = { x: 0, y: 0 };
 let map, walker, above = false, dirty = true, tiny = false, jump = false;
 const rooms = { value: [] }, lamps = [];
+
+// Without WebGL there is no walk, but the pictures are still worth seeing.
+function start() {
+  try {
+    const r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMappingExposure = 0.95;
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE.PCFShadowMap;
+    r.shadowMap.autoUpdate = false;
+    return r;
+  } catch { return null; }
+}
 
 // Published pages cannot fetch a model, so it travels as squeezed text.
 async function unpack(text) {
@@ -92,6 +100,8 @@ async function build() {
     for (const k of ['map', 'normalMap', 'roughnessMap']) if (m[k]) m[k].anisotropy = sharp;
     if (still && /^(sea|far)/.test(m.name)) o.castShadow = false;
     if (/^(glow|flame|ember|fall)/.test(m.name)) o.castShadow = false;
+    if (/^(pane|glow)$/.test(m.name)) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -8; }  // Window glass lies right on its wall.
+    if (m.name === 'puddle') { m.transparent = true; m.opacity = 0.62; m.envMapIntensity = 3; m.depthWrite = false; }
     dimmed(m);
   });
   for (const part of [model.near, model.far]) {
@@ -190,10 +200,15 @@ function frame(now) {
   if (dirty) { dirty = false; light(now); renderer.render(scene, camera); }
 }
 
+function pictures() {
+  for (const list of ['game', 'shots']) {
+    $(list).innerHTML = map[list].map(([file, name, says]) => `<figure><img src="img/${file}.webp" alt="${says}" width="1600" height="900" loading="lazy"><figcaption>${name}</figcaption></figure>`).join('');
+  }
+}
+
 function wire() {
   $('spots').innerHTML = map.stands.map((s) => `<button aria-pressed="false">${s.name}</button>`).join('');
   [...$('spots').children].forEach((b, i) => { b.onclick = () => { stand(i); canvas.focus({ preventScroll: true }); }; });
-  $('shots').innerHTML = map.shots.map(([file, name, says]) => `<figure><img src="img/${file}.webp" alt="${says}" width="1600" height="900" loading="lazy"><figcaption>${name}</figcaption></figure>`).join('');
   $('tiny').onclick = () => { tiny = !tiny; tiny ? walker.small() : walker.big(); $('tiny').setAttribute('aria-pressed', tiny); if (above) fly(false); dirty = true; canvas.focus({ preventScroll: true }); };
   $('above').onclick = () => { fly(!above); if (!above) stand(0); };
   $('jump').onpointerdown = () => { jump = true; };
@@ -235,6 +250,8 @@ function wire() {
 
 try {
   map = await (await fetch('map.json')).json();
+  pictures();
+  if (!renderer) throw new Error('WebGL is not available');
   walker = new Walker(map);
   wire();
   await build();
@@ -245,6 +262,7 @@ try {
   if (new URLSearchParams(location.search).has('still')) window.page = { THREE, map, scene, camera, renderer, walker, stand, fly, look, frame, light, dirty: () => { dirty = true; } };
   else renderer.setAnimationLoop(frame);
 } catch (e) {
+  document.querySelector('.bar').style.display = 'none';
   $('wait').textContent = 'The 3D village could not start in this browser. The pictures below show it.';
   console.error(e);
 }

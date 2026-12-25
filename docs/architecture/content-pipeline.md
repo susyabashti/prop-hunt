@@ -46,14 +46,16 @@ The loader refuses a file that breaks one of these limits, and says why.
 
 ### First-person weapons
 
-- One file holds the weapon, both gloved hands and every clip. The eye is at the origin, looking along -Z,
-  and the view is 37.8 degrees from top to bottom.
+- One file holds the weapon, both gloved hands and every clip. The eye is at the origin, looking along -Z.
+- The scene's extras hold `fov`, the view the weapon is posed for, in degrees from top to bottom. Without it the
+  game uses 37.8, and a weapon posed for another view sits in the wrong place.
 - Each moving part of the weapon is its own node, such as `magazine` or `bolt`.
 - Clips are named `draw`, `fire`, `reload` and `inspect`. A node that a clip does not move goes back to its rest
   position.
 - A clip's extras may hold `length` in seconds and `events`, a list of `time` and `name`, such as
   `magazine-out`. The game reports each one as it passes, for sounds and effects. After `ready` the player can
   fire again.
+- `fire` may last longer than the time between shots. Each shot starts it again.
 
 ### Simpler versions
 
@@ -121,6 +123,7 @@ A map is a folder in `content/maps/`: `village`, `workshop` or `harbor`.
 | `spots` | Where loose objects may stand: `at`, `yaw`, and `tiers`, such as `[1, 2]` for large and medium |
 | `spawns` | `hunters` and `props`, at least 6 each: `at`, `yaw` |
 | `zones` | Places that sound different: `name`, `sound` ([one of these](audio.md#places)), `lo`, `hi`. The first that fits wins |
+| `sounds` | Optional. Things that are heard all the time: `sound`, which is `fountain`, `gears` or `lantern`, and `at` |
 | `reflection` | Optional. `at` is where the picture that shiny things reflect is taken, and `lo` and `hi` the open space around it. Without it, the middle of the map |
 
 Materials are `stone`, `wood`, `metal`, `ceramic`, `glass`, `fabric`, `rubber`, `plaster`, `water` and `flesh`.

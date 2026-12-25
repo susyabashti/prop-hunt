@@ -23,6 +23,9 @@ import pack  # Also makes the map's own scripts loadable.
 HERE, ROOT = pack.HERE, pack.ROOT
 
 
+SAVED = {}  # The file each picture went to, so that two models can share it.
+
+
 def apart(path, prefix, folder, most):
     """The model without its pictures, which become files no larger than `most` pixels."""
     raw = open(path, "rb").read()
@@ -38,10 +41,12 @@ def apart(path, prefix, folder, most):
     pictures = {}
     for i, image in enumerate(doc.get("images", [])):
         v = doc["bufferViews"][image.pop("bufferView")]
-        im = Image.open(BytesIO(body[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]]))
-        im.thumbnail((most, most), Image.LANCZOS)
-        file = f"tex/{prefix}-{i}.webp"
-        im.save(os.path.join(folder, file), quality=86, method=5)
+        picture = body[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]]
+        file = SAVED.setdefault((picture, most), f"tex/{prefix}-{i}.webp")
+        if file == f"tex/{prefix}-{i}.webp":
+            im = Image.open(BytesIO(picture))
+            im.thumbnail((most, most), Image.LANCZOS)
+            im.save(os.path.join(folder, file), quality=86, method=5)
         image.clear()
         image.update(uri=file, mimeType="image/webp")
         pictures[id(v)] = v

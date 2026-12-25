@@ -46,6 +46,13 @@ public:
                    if (!box(z, at, zone.lo, zone.hi)) return false;
                    out_.zones.push_back(std::move(zone));
                    return true;
+               }) &&
+               each(j["sounds"], "sounds", 0, [&](const Json& s, const std::string& at) {
+                   MapSound sound{s["sound"].text, {}};
+                   if (sound.sound.empty()) return fail(at + " has no sound");
+                   if (!point(s["at"], at + ".at", sound.at)) return false;
+                   out_.sounds.push_back(std::move(sound));
+                   return true;
                });
     }
 
