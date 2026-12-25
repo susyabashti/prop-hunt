@@ -473,19 +473,34 @@ using namespace ph;
     [_window setContentSize:NSMakeSize(1100, 700)];
     const CGSize size = _view.metalLayer.drawableSize;
     const CGFloat scale = _window.backingScaleFactor;
+    // While the scores are held open, a click mutes the first teammate and the keys still walk.
+    play(0.02f);
+    key(NSEventTypeKeyDown, kVK_Tab, @"\t");
+    play(0.3f);
+    const bool freed = !_view.captured;
+    [self clickAt:{417, 342}];
+    const float3 before = _player->state().position;
+    key(NSEventTypeKeyDown, kVK_ANSI_S, @"s");  // Back to where nothing is in the way.
+    play(0.4f);
+    key(NSEventTypeKeyUp, kVK_ANSI_S, @"s");
+    key(NSEventTypeKeyUp, kVK_Tab, @"\t");
+    play(0.1f);
+    int muted = 0;
+    for (const HudPlayer& p : _interface->hud().players) muted += p.muted;
+    const bool scores_ok = freed && muted == 1 && length(_player->state().position - before) > 0.3f && (_view.captured || !_window.isKeyWindow);
     key(NSEventTypeKeyDown, kVK_Escape, @"\x1b");
     play(0.1f);
     const bool pause_ok = captured && _interface->interface().screen() == Screen::kPause;
     const bool walk_ok = walked > 1.5f && walked < 5, turn_ok = abs(turned + 0.22f) < 1e-3f, jump_ok = height > 0.2f;
     const bool size_ok = size.width == 1100 * scale && size.height == 700 * scale, esc_ok = !_view.captured;
-    printf("walk %s (%.2f m), look %s (%.3f rad), jump %s (%.2f m), resize %s (%.0fx%.0f), light menu %s, escape %s, pause %s\n", walk_ok ? "ok" : "FAILED", walked, turn_ok ? "ok" : "FAILED", turned,
-           jump_ok ? "ok" : "FAILED", height, size_ok ? "ok" : "FAILED", size.width, size.height, light_ok ? "ok" : "FAILED", esc_ok ? "ok" : "FAILED", pause_ok ? "ok" : "FAILED");
+    printf("walk %s (%.2f m), look %s (%.3f rad), jump %s (%.2f m), resize %s (%.0fx%.0f), light menu %s, scores %s, escape %s, pause %s\n", walk_ok ? "ok" : "FAILED", walked, turn_ok ? "ok" : "FAILED", turned,
+           jump_ok ? "ok" : "FAILED", height, size_ok ? "ok" : "FAILED", size.width, size.height, light_ok ? "ok" : "FAILED", scores_ok ? "ok" : "FAILED", esc_ok ? "ok" : "FAILED", pause_ok ? "ok" : "FAILED");
     const char* stuck = [self walkMenus];
     printf("menus %s %s\n", stuck ? "FAILED at" : "ok", stuck ? stuck : "");
     fflush(stdout);
     [self stopDrawing];
     _renderer->wait_until_idle();
-    exit(!stuck && walk_ok && turn_ok && jump_ok && size_ok && light_ok && esc_ok && pause_ok && hands_ok ? 0 : 1);
+    exit(!stuck && walk_ok && turn_ok && jump_ok && size_ok && light_ok && scores_ok && esc_ok && pause_ok && hands_ok ? 0 : 1);
 }
 
 // Safe to call more than once. Invalidating the same display link twice crashes inside QuartzCore.
