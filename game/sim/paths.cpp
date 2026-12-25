@@ -114,8 +114,9 @@ int Paths::nearest(float3 p, Distance distance) const {
 }
 
 int Paths::beside(float3 feet) const {
-    // The same floor counts for more, and so does a place that is not a dead end.
-    return nearest(feet, [](const Node& n, float3 d) { return length(float3(d.x, d.y * 3, d.z)) + (n.leads_out ? 0.f : 2.f); });
+    // The same floor counts for more, and so does a place that is not a dead end. Nobody can step up onto the side
+    // of a staircase.
+    return nearest(feet, [](const Node& n, float3 d) { return length(float3(d.x, d.y * (d.y > 0.4f ? 8.f : 3.f), d.z)) + (n.leads_out ? 0.f : 2.f); });
 }
 
 int Paths::in_reach(float3 goal) const {

@@ -45,6 +45,7 @@ void Bot::start_round(const Match& match, const Actor& me) {
     path_.clear();
     seen_.clear();
     heard_ = {};
+    blocked_at_ = 0;
     target_ = 0;
     sure_ = false;
     next_check_ = match.now() + Tick(ticks(match.rules().hiding_seconds + random() * 12));
@@ -65,6 +66,8 @@ void Bot::go_to(const Match& match, const Actor& me, float3 where) {
     const uint32_t self = match.around(player_).self;
     for (const Object& o : match.objects())
         if (o.id != self) things.push_back({o.pose, form_table()[o.form].size});
+    // Nor through where it could not get on a moment ago.
+    if (blocked_at_ && match.now() - blocked_at_ < Tick(ticks(20))) things.push_back({{blocked_, {}}, {0.7f, 1.2f, 0.7f}});
     path_ = paths_->find(me.motion.position, where, things);
     step_ = 0;
     nearing_ = size_t(-1);
@@ -105,8 +108,10 @@ bool Bot::follow(const Match& match, const Actor& me, Input& in, bool sprint) {
     const float3 at = me.motion.position;
     while (step_ < path_.size()) {
         const float3 left = path_[step_] - at;
-        const float near = step_ + 1 < path_.size() ? 0.45f : 0.3f;
-        if (length(float2(left.x, left.z)) > near) break;
+        // Cutting corners is fine on the flat, but at the foot of a staircase it leads into its side.
+        const bool climbs = step_ + 1 < path_.size() && path_[step_ + 1].y - path_[step_].y > 0.15f;
+        const float near = climbs ? 0.18f : step_ + 1 < path_.size() ? 0.45f : 0.3f;
+        if (length(float2(left.x, left.z)) > near || left.y > 0.45f) break;
         ++step_;
     }
     if (step_ >= path_.size()) return true;
@@ -116,7 +121,13 @@ bool Bot::follow(const Match& match, const Actor& me, Input& in, bool sprint) {
     // a drop that belongs to the way.
     if (step_ != nearing_ || left < nearest_ - 0.15f) nearing_ = step_, nearest_ = left, nearer_ = match.now();
     const Tick waited = match.now() - nearer_;
-    if (path_[step_].y - at.y > 1.3f || left > 3 || waited > Tick(ticks(2.5f))) return true;
+    const auto blocked = [&] {
+        blocked_ = path_[step_];
+        blocked_at_ = match.now();
+        return true;
+    };
+    if (path_[step_].y - at.y > 1.3f || left > 3) return true;
+    if (waited > Tick(ticks(2.5f))) return blocked();
     if (waited > Tick(ticks(0.9f))) {
         // Furniture all across the way. Over it, then.
         steer_ = 0;
@@ -140,7 +151,7 @@ bool Bot::follow(const Match& match, const Actor& me, Input& in, bool sprint) {
         const float side = int(stuck_ * 2) & 1 ? 0.9f : -0.9f;
         stick = float2(stick.x * 0.4f + stick.y * side, stick.y * 0.4f - stick.x * side);
     }
-    if (stuck_ > 2.5f) return true;
+    if (stuck_ > 2.5f) return blocked();
     in.set_move(stick);
     if (sprint && stick.y > 0.5f) in.buttons |= kSprint;
     return false;
@@ -237,7 +248,7 @@ void Bot::hunt(const Match& match, const Actor& me, Input& in) {
         }
         if (target_) {
             next_check_ = match.now() + Tick(ticks((5.f + random() * 10) * (1.5f - skill_)));
-            target_since_ = match.now();
+            target_since_ = facing_since_ = match.now();
             shots_at_target_ = 0;
             target = match.object(target_);
         }
@@ -266,9 +277,10 @@ void Bot::hunt(const Match& match, const Actor& me, Input& in) {
             if (!me.held || !(me.held & kFire)) ++shots_at_target_;
         }
         if (distance > 7 && distance < reach && visible) in.buttons |= kAim;
-        // Walking there from another room takes a while. In front of it, a few seconds have to do.
-        const bool on_the_way = !visible && step_ < path_.size();
-        if (match.now() - target_since_ > Tick(ticks(on_the_way ? kWalksFor : sure_ ? 9.f : 4.5f))) {
+        // Walking there from another room takes a while. Once it is in front of it, a few seconds have to do.
+        const bool on_the_way = !visible && step_ < path_.size() && match.now() - target_since_ < Tick(ticks(kWalksFor));
+        if (on_the_way) facing_since_ = match.now();
+        if (match.now() - facing_since_ > Tick(ticks(sure_ ? 9.f : 4.5f))) {
             // Cannot get a clear shot. Leave it for later.
             seen_[target_].suspicion *= 0.3f;
             target_ = 0;

@@ -49,6 +49,8 @@ private:
     float nearest_ = 0;            // how near it has been,
     Tick nearer_ = 0;              // and when it last got nearer.
     Tick looked_ = 0, planned_ = 0;
+    float3 blocked_;               // Where it last could not get on,
+    Tick blocked_at_ = 0;          // and when.
 
     // As a Hunter.
     struct Memory {
@@ -68,6 +70,7 @@ private:
     float near_whistle(const Heard& whistle, float3 at) const;
     uint16_t target_ = 0;
     Tick target_since_ = 0;
+    Tick facing_since_ = 0;        // When it got to where it can see the target.
     Tick next_check_ = 0;
     int shots_at_target_ = 0;
     bool sure_ = false;            // The target has squeaked.
