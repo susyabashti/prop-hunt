@@ -838,9 +838,7 @@ def washing(k, a, b, drop=.18, cloths=5):
         P = base + np.array([0, -1, 0]) * (v * h)[..., None] + out * (.05 * np.sin(u * 9 + i) * v + .04 * v)[..., None]
         if i % 3 == 1:
             f = k._on_strip("linen", w, h)
-            uv = f(u + .5, v)
-            k.grid(P, "linen", uv)
-            k.grid(P - out * .004, "linen", uv, flip=True)
+            two_sided(k, P, "linen", f(u + .5, v))
         else:
             _cloth(k, P, ("blue", "red", "yellow", "green")[i % 4], w, h)
 

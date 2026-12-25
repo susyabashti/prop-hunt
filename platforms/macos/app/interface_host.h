@@ -3,11 +3,14 @@
 #pragma once
 #import <Metal/Metal.h>
 
+#include <atomic>
 #include <functional>
 #include <memory>
 #include <string>
 
+#import "audio/sound_output.h"
 #import "metal/ui_renderer.h"
+#include "audio/game_audio.h"
 #include "ui/interface.h"
 #include "ui/match_flow.h"
 #include "ui/sample_match.h"
@@ -26,6 +29,13 @@ public:
     // One of the designed screens with sample players, for looking at it. False if there is none with that name.
     bool show_sample(std::string_view name, bool hold);
     void show_game();                // Back from there to the main menu.
+
+    // Lets the game be heard. Without `aloud` everything runs as usual and only silence reaches the speakers,
+    // for the tests. The tools that take pictures never call this.
+    void start_sound(const std::string& content, bool aloud);
+    float loudest_sound() { return loudest_.exchange(0); }  // Without `aloud`: since the last time, 0 to 1.
+    bool can_be_heard() const { return output_ != nullptr; }
+    GameAudio* audio() { return audio_.get(); }
 
     void load_settings();            // From the last time, or suited to the system's accessibility settings.
     void save_settings() const;
@@ -46,6 +56,8 @@ public:
     std::function<void()> quit;      // Called when the player chooses Quit.
 
 private:
+    void open_output();
+    void play_sounds(const std::vector<Request>& asked, float seconds);
     MenuState& own_menu() { return flow() ? flow_->menu() : sample_->menu(); }
 
     NSData* atlas_bytes_;
@@ -59,6 +71,11 @@ private:
     ControlReader controls_;
     bool pointer_was_wanted_ = true, saves_ = false, sampling_ = true;
     double build_seconds_ = 0;
+    std::atomic<float> loudest_{0};
+    bool aloud_ = false;
+    std::string no_output_;                    // Why nothing can be heard.
+    std::unique_ptr<GameAudio> audio_;
+    std::unique_ptr<SoundOutput> output_;      // Last, so that it is gone before what it plays.
 };
 
 }  // namespace ph
