@@ -73,6 +73,11 @@ ul { margin: 8px 0 0; padding-inline-start: 20px; }
   .seg button { padding-inline: 5px; font-size: 13px; }
   #names { visibility: hidden; }      /* They would cover the model. The pictures further down have them. */
   #caption { bottom: 128px; }
+  #stick { bottom: 132px; }
+  #jump { bottom: 152px; }
+  #stage:has(#stick:not([hidden])) #caption { bottom: 262px; }
+  #spots { max-width: 100%; overflow-x: auto; scrollbar-width: none; }      /* More places than fit side by side: swipe. */
+  #spots button { flex: none; padding-inline: 12px; white-space: nowrap; }
 }
 
 /* The finished map's page. */
