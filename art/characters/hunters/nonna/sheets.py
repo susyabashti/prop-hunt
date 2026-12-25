@@ -146,14 +146,14 @@ def pieces():
     x, F, arm = top["x"], top["F"], top["arm"]
     x = sew.open_armpits(x, top["rest"], B)
     shawl = {**shawl, "W": soft(shawl["x"], 0.05)}
-    x, k = fit.tuck(x, F, shawl, 0.0045, 0.06)
+    x, k = fit.tuck(x, F, shawl, 0.0070, 0.06)
     # at the waist it bulges a little over the band
     x = c.relax(cinch(x, skirt, 0.013, arm < 0.3, 0.060, 0.016), F, 3, 0.5)
     x = cinch(x, skirt, 0.009, arm < 0.3, 0.012, 0.004)
     d = edge_of(shawl).query(x)[0]
     G = F[~sew.hidden(F, ((k > 0) & (d > 0.022)) | (x[:, 2] < waist - 0.012))]
-    x, G, W, rest, arm = c.compact(x, G, fit.together(x, top["W"], k, shawl, d, 0.0, 0.030), top["rest"], arm)
-    W = sew.ease_weights(x, G, W, jump=0.06, reach=0.03, it=60)
+    x, G, W, rest, arm = c.compact(x, G, fit.together(x, top["W"], k, shawl, d, np.where(arm < 0.5, -0.004, 0.0), np.where(arm < 0.5, 0.010, 0.030)), top["rest"], arm)
+    W = sew.ease_weights(x, G, W, arm < 0.35, jump=0.06, reach=0.03, it=60)
     h = a.hi(x, G, rest=rest, ridge=sew.ridges(x, G), arm=arm)
     y, T = a.lighter(x, G, 2380)
     m = y[T].mean(1)
