@@ -9,6 +9,7 @@
 #include <mutex>
 #include <random>
 
+#include "metal/pictures.h"
 #import "metal/renderer.h"
 #include "scene/puppet.h"
 #include "scene/greybox.h"
@@ -275,6 +276,10 @@ bool save_png(id<MTLDevice> device, id<MTLTexture> texture, NSString* path) {
 }  // namespace
 
 bool run_offscreen(const std::vector<std::string>& args, int& code) {
+    if (args.size() == 3 && args[0] == "--pack-pictures") {  // From one folder to another. The build does this.
+        code = pack_pictures([NSURL fileURLWithPath:@(args[1].c_str())], [NSURL fileURLWithPath:@(args[2].c_str())]) ? 0 : 1;
+        return true;
+    }
     const bool shot = has_option(args, "--screenshot"), bench = has_option(args, "--benchmark"), check = has_option(args, "--light-check"), look = has_option(args, "--plaza-check");
     if (!shot && !bench && !check && !look) return false;
     code = 1;

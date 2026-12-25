@@ -17,18 +17,28 @@ set(metallib ${CMAKE_CURRENT_BINARY_DIR}/shaders.metallib)
 add_custom_command(OUTPUT ${metallib} COMMAND xcrun metal -frecord-sources -o ${metallib} ${airs} DEPENDS ${airs} VERBATIM)
 set_source_files_properties(${metallib} PROPERTIES MACOSX_PACKAGE_LOCATION Resources GENERATED TRUE)
 
-add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/game_window.mm app/offscreen.mm metal/renderer.mm ${metallib})
+add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/game_window.mm app/offscreen.mm metal/pictures.mm metal/renderer.mm ${metallib})
 target_include_directories(FistfulOfProps PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(FistfulOfProps PRIVATE -fobjc-arc)
 target_link_libraries(FistfulOfProps PRIVATE game "-framework AppKit" "-framework Metal" "-framework QuartzCore"
-  "-framework GameController" "-framework ImageIO" "-framework MetalKit" "-framework UniformTypeIdentifiers")
+  ate "-framework GameController" "-framework ImageIO" "-framework MetalKit" "-framework UniformTypeIdentifiers")
 set_target_properties(FistfulOfProps PROPERTIES
   OUTPUT_NAME "A Fistful of Props"
   MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in)
 
 # The app reads maps and props from inside itself. While developing, that is a link to the repo's own folder.
 add_custom_command(TARGET FistfulOfProps POST_BUILD COMMAND ${CMAKE_COMMAND} -E create_symlink
-  ${PROJECT_SOURCE_DIR}/content "$<TARGET_BUNDLE_CONTENT_DIR:FistfulOfProps>/Resources/content" VERBATIM)
+  ${PROJECT_SOURCE_DIR}/content "$<TARGET_BUNDLE_CONTENT_DIR:FistfulOfProps>/Resources/content"
+  COMMAND ${CMAKE_COMMAND} -E create_symlink ${CMAKE_CURRENT_BINARY_DIR}/pictures "$<TARGET_BUNDLE_CONTENT_DIR:FistfulOfProps>/Resources/pictures" VERBATIM)
+
+# Compresses the models' pictures. Only new ones are done, so this is slow the first time only.
+file(GLOB_RECURSE models CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/content/*.glb)
+add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/pictures.done
+  COMMAND FistfulOfProps --pack-pictures ${PROJECT_SOURCE_DIR}/content ${CMAKE_CURRENT_BINARY_DIR}/pictures
+  COMMAND ${CMAKE_COMMAND} -E touch ${CMAKE_CURRENT_BINARY_DIR}/pictures.done
+  DEPENDS ${models} metal/pictures.mm VERBATIM)
+add_custom_target(pictures ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/pictures.done)
+add_dependencies(pictures FistfulOfProps)
 
 # Sends real key, mouse and resize events through the window. Opens it for a moment.
 add_test(NAME mac_input COMMAND FistfulOfProps --input-test)

@@ -1,11 +1,11 @@
 #import "metal/renderer.h"
 
-#import <MetalKit/MetalKit.h>
-
 #include <algorithm>
 #include <array>
 #include <chrono>
 #include <map>
+
+#include "metal/pictures.h"
 
 namespace ph {
 
@@ -59,7 +59,9 @@ public:
         if (!device.supportsRaytracing) return fail(error, @"This GPU cannot trace rays", nil);
         if (!make_pipelines(error)) return false;
         make_buffers(scene);
-        if (!load_images(scene, error)) return false;
+        @autoreleasepool {  // Lets go of everything that was only needed for loading.
+            if (!load_images(scene, [shaders.URLByDeletingLastPathComponent URLByAppendingPathComponent:@"pictures"], error)) return false;
+        }
         make_fixed_textures(scene);
         make_timers();
         auto t = Clock::now();
@@ -306,27 +308,34 @@ private:
     // Things drawn in the same way sit together.
     static int kind_of(const Instance& i) { return i.transparent ? 3 : i.in_hand ? 2 : i.cutout ? 1 : 0; }
 
-    // Decodes every picture and makes a list of them that any surface can pick from.
-    bool load_images(const Scene& scene, std::string& error) {
+    // Loads every picture and makes a list of them that any surface can pick from.
+    bool load_images(const Scene& scene, NSURL* packed, std::string& error) {
         pictures_ = [device_ newBufferWithLength:std::max<size_t>(1, scene.images.size()) * sizeof(MTLResourceID) options:MTLResourceStorageModeShared];
         if (scene.images.empty()) return true;
         NSError* e = nil;
-        MTKTextureLoader* loader = [[MTKTextureLoader alloc] initWithDevice:device_];
+        const PictureLoader pictures(device_, packed);
         MTLResidencySetDescriptor* d = [MTLResidencySetDescriptor new];
         d.label = @"Pictures";
         d.initialCapacity = scene.images.size();
         id<MTLResidencySet> set = [device_ newResidencySetWithDescriptor:d error:&e];
         if (!set) return fail(error, @"Could not keep the pictures in memory", e);
+        const size_t count = scene.images.size();
+        std::vector<id<MTLTexture>> loaded(count);
+        std::vector<NSError*> problems(count);
+        id<MTLTexture> __strong* const textures = loaded.data();
+        NSError* __strong* const problem = problems.data();
+        dispatch_apply(count, DISPATCH_APPLY_AUTO, ^(size_t i) {
+            @autoreleasepool {
+                NSError* why = nil;
+                textures[i] = pictures.load(scene.images[i], &why);
+                problem[i] = why;
+            }
+        });
         auto* out = static_cast<MTLResourceID*>(pictures_.contents);
-        for (const ImageFile& image : scene.images) {
-            NSData* data = [NSData dataWithBytesNoCopy:const_cast<uint8_t*>(image.file.data()) length:image.file.size() freeWhenDone:NO];
-            id<MTLTexture> t = [loader newTextureWithData:data
-                                                  options:@{MTKTextureLoaderOptionSRGB : @(image.colour), MTKTextureLoaderOptionGenerateMipmaps : @YES,
-                                                            MTKTextureLoaderOptionTextureUsage : @(MTLTextureUsageShaderRead), MTKTextureLoaderOptionTextureStorageMode : @(MTLStorageModePrivate)}
-                                                    error:&e];
-            if (!t) return fail(error, [NSString stringWithFormat:@"Could not read the picture %s", image.name.c_str()], e);
-            *out++ = t.gpuResourceID;
-            [set addAllocation:t];
+        for (size_t i = 0; i < count; ++i) {
+            if (!loaded[i]) return fail(error, [NSString stringWithFormat:@"Could not read the picture %s", scene.images[i].name.c_str()], problems[i]);
+            out[i] = loaded[i].gpuResourceID;
+            [set addAllocation:loaded[i]];
         }
         [set commit];
         [queue_ addResidencySet:set];  // The queue keeps the set, and the set keeps the pictures.
