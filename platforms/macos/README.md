@@ -24,6 +24,8 @@ The program is inside the app at `Contents/MacOS/A Fistful of Props`.
 | `--play-test` | Clicks through the menus into a real match, moves about as a Prop and leaves again, in real time |
 | `--match-pictures folder --side prop` | Plays a fixed round without a window and saves pictures of it, as a `hunter` or a `prop`. Add `--no-hud` to leave out the interface |
 | `--match-benchmark --side prop` | Times that round |
+| `--effects-pictures folder` | Saves a few moments of every effect: smoke, debris, splashes and the rest |
+| `--effects-benchmark` | Times the effects at their busiest, and fails if they are over their budget |
 | `--light-check` | Draws plain shapes at each time of day and compares their colours with the approved art book |
 | `--load budget` | Uses the dense version of the scene with any of the above |
 | `--phase hunt` | Uses the light of one phase: `hiding`, `hunt` or `frenzy` |
