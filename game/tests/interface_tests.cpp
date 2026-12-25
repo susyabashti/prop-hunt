@@ -7,7 +7,7 @@
 #include <set>
 
 #include "check.h"
-#include "core/json.h"
+#include "ui/credits.h"
 #include "ui/interface.h"
 #include "ui/sample_match.h"
 
@@ -427,25 +427,24 @@ void actions_have_sounds() {
     }
 }
 
-// The list that the app shows, and the texts that have to come with it.
+// Whatever others made comes with its licence, and all of it can be written on the screen.
 void licences_are_complete() {
-    const auto read = [](const std::string& name) {
-        std::ifstream in(PH_CONTENT "/" + name, std::ios::binary);
-        return std::string(std::istreambuf_iterator<char>(in), {});
-    };
-    Json list;
     std::string error;
-    CHECK(Json::parse(read("licences/licences.json"), list, error), "%s", error.c_str());
-    std::set<std::string> ids;
-    for (const Json& e : list["entries"].items) {
-        const std::string& id = e["id"].text;
-        CHECK(ids.insert(id).second, "%s is there twice", id.c_str());
-        for (const char* field : {"name", "by", "use", "licence", "url"}) CHECK(!e[field].text.empty(), "%s has no %s", id.c_str(), field);
-        // Only what is in the public domain may do without.
-        const bool free = e["licence"].text.find("ublic domain") != std::string::npos;
-        CHECK(free ? !e["text"] : read(e["text"].text).size() > 500, "the licence of %s is missing", id.c_str());
+    const std::vector<Credit> credits = read_credits(PH_CONTENT, error);
+    CHECK(error.empty(), "%s", error.c_str());
+    std::set<std::string> names;
+    for (const Credit& c : credits) {
+        CHECK(names.insert(c.name).second && !c.group.empty() && !c.by.empty() && !c.use.empty() && !c.licence.empty() && !c.url.empty(), "something is missing or double for %s", c.name.c_str());
+        // Only what is in the public domain may do without a text.
+        const bool free = c.licence.find("ublic domain") != std::string::npos;
+        CHECK(free ? c.text.empty() : c.text.size() > 500, "the licence of %s has %zu letters", c.name.c_str(), c.text.size());
+        for (const std::string& t : {c.name, c.by, c.use, c.licence, c.text})
+            for (size_t at = 0; at < t.size();) {
+                const uint32_t letter = next_character(t, at);
+                CHECK(letter == ' ' || letter == '\n' || atlas.has(Font::kBody, letter), "%s needs character %u", c.name.c_str(), letter);
+            }
     }
-    for (const char* id : {"jolt", "netcode", "libsodium", "opus", "stb-vorbis", "lilita-one", "nunito"}) CHECK(ids.contains(id), "%s is not in the list", id);
+    CHECK(credits.size() >= 13, "only %zu are listed", credits.size());
 }
 
 }  // namespace

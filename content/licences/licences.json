@@ -3,6 +3,7 @@
  "entries": [
   {
    "id": "jolt",
+   "group": "Code",
    "name": "Jolt Physics",
    "by": "Jorrit Rouwe",
    "use": "What is solid, and what a shot meets",
@@ -12,6 +13,7 @@
   },
   {
    "id": "netcode",
+   "group": "Code",
    "name": "netcode",
    "by": "Más Bandwidth LLC",
    "use": "Encrypted connections to a match",
@@ -21,6 +23,7 @@
   },
   {
    "id": "libsodium",
+   "group": "Code",
    "name": "libsodium",
    "by": "Frank Denis",
    "use": "The encryption inside netcode",
@@ -30,6 +33,7 @@
   },
   {
    "id": "opus",
+   "group": "Code",
    "name": "Opus",
    "by": "Xiph.Org, Skype Limited, Octasic and others",
    "use": "Team voice",
@@ -39,6 +43,7 @@
   },
   {
    "id": "stb-vorbis",
+   "group": "Code",
    "name": "stb_vorbis",
    "by": "Sean Barrett",
    "use": "Reads sounds and music",
@@ -48,6 +53,7 @@
   },
   {
    "id": "lilita-one",
+   "group": "Fonts",
    "name": "Lilita One",
    "by": "Juan Montoreano",
    "use": "Headings",
@@ -57,6 +63,7 @@
   },
   {
    "id": "nunito",
+   "group": "Fonts",
    "name": "Nunito",
    "by": "The Nunito Project Authors",
    "use": "Everything else you read",
@@ -65,7 +72,53 @@
    "text": "ui/fonts/nunito-license.txt"
   },
   {
+   "id": "firearm-sounds",
+   "group": "Sounds",
+   "name": "The Free Firearm Sound Library",
+   "by": "Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney",
+   "use": "Recordings in the sounds of weapons",
+   "licence": "CC0 1.0, public domain",
+   "url": "https://opengameart.org/content/the-free-firearm-sound-library"
+  },
+  {
+   "id": "vsco",
+   "group": "Sounds",
+   "name": "VSCO 2 Community Edition",
+   "by": "Versilian Studios",
+   "use": "Instruments in the music",
+   "licence": "CC0 1.0, public domain",
+   "url": "https://versilian-studios.com/vsco-community/"
+  },
+  {
+   "id": "vcsl",
+   "group": "Sounds",
+   "name": "Versilian Community Sample Library",
+   "by": "Versilian Studios and contributors",
+   "use": "Instruments in the music",
+   "licence": "CC0 1.0, public domain",
+   "url": "https://github.com/sgossner/VCSL"
+  },
+  {
+   "id": "kenney",
+   "group": "Sounds",
+   "name": "Kenney audio packs and OpenGameArt",
+   "by": "Kenney and rubberduck",
+   "use": "Recordings in the sounds of things",
+   "licence": "CC0 1.0, public domain",
+   "url": "https://kenney.nl/assets/category:Audio"
+  },
+  {
+   "id": "whistles",
+   "group": "Sounds",
+   "name": "People whistling, on Wikimedia Commons",
+   "by": "TwoWings, stilgar, Makemi and El aprendelenguas",
+   "use": "The whistles",
+   "licence": "Public domain",
+   "url": "https://commons.wikimedia.org/wiki/Category:Whistling"
+  },
+  {
    "id": "webxr-hand",
+   "group": "Hunters",
    "name": "WebXR Input Profiles",
    "by": "Amazon and contributors",
    "use": "The hand that our gloves were shaped on",
@@ -75,43 +128,12 @@
   },
   {
    "id": "makehuman",
+   "group": "Hunters",
    "name": "MakeHuman",
    "by": "The MakeHuman Community and Mika Suominen",
    "use": "The bodies and faces that our Hunters were shaped on",
    "licence": "CC0 1.0, public domain",
    "url": "https://static.makehumancommunity.org"
-  },
-  {
-   "id": "firearm-sounds",
-   "name": "The Free Firearm Sound Library",
-   "by": "Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney",
-   "use": "Recordings in the sounds of weapons",
-   "licence": "CC0 1.0, public domain",
-   "url": "https://opengameart.org/content/the-free-firearm-sound-library"
-  },
-  {
-   "id": "vsco",
-   "name": "VSCO 2 Community Edition and Versilian Community Sample Library",
-   "by": "Versilian Studios and contributors",
-   "use": "Instruments in the music",
-   "licence": "CC0 1.0, public domain",
-   "url": "https://versilian-studios.com/vsco-community/"
-  },
-  {
-   "id": "kenney",
-   "name": "Kenney audio packs and OpenGameArt",
-   "by": "Kenney and rubberduck",
-   "use": "Recordings in the sounds of things",
-   "licence": "CC0 1.0, public domain",
-   "url": "https://kenney.nl/assets/category:Audio"
-  },
-  {
-   "id": "whistles",
-   "name": "People whistling, on Wikimedia Commons",
-   "by": "TwoWings, stilgar, Makemi and El aprendelenguas",
-   "use": "The whistles",
-   "licence": "Public domain",
-   "url": "https://commons.wikimedia.org/wiki/Category:Whistling"
   }
  ]
 }

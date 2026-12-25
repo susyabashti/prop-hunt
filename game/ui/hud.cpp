@@ -194,12 +194,12 @@ void Interface::hit_mark(float2 c, const HudHitMark& mark) {
     Painter& p = ui_.paint;
     p.push_opacity(saturate((stays + goes - mark.age) / goes));
     p.push_turn(c, 0, 1.16f * (ui_.calm ? 1 : slam(mark.age, kHitMark, 1.7f, 0.88f)));
-    struct Look {
+    struct Strokes {
         float from, to, ink, width;
         Colour colour;
     };
-    static const Look looks[4] = {{9, 15, 7, 3.2f, rgb(0xd9ccb4)}, {11, 23, 9.5f, 5, kSun}, {10, 28, 12.5f, 7, kBright}, {9, 24, 12, 6.5f, kBright}};
-    const Look& l = looks[size_t(mark.kind)];
+    static const Strokes kinds[4] = {{9, 15, 7, 3.2f, rgb(0xd9ccb4)}, {11, 23, 9.5f, 5, kSun}, {10, 28, 12.5f, 7, kBright}, {9, 24, 12, 6.5f, kBright}};
+    const Strokes& l = kinds[size_t(mark.kind)];
     const Rect all = around(c, 100, 100);
     if (pop) p.icon("mark-burst", all, kInk, 2), p.icon("mark-burst", all, kHunter);
     if (mark.kind == HitKind::kDecoy) p.icon("mark-springs", all, kInk, 1.9f), p.icon("mark-springs", all, kSun);

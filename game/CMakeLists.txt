@@ -69,6 +69,7 @@ add_library(game STATIC
   sim/weapons.cpp
   ui/atlas.cpp
   ui/catalogue.cpp
+  ui/credits.cpp
   ui/dialogs.cpp
   ui/draw.cpp
   ui/hud.cpp
