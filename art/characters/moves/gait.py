@@ -49,6 +49,12 @@ def foot_at(body, s, pitch, heading, ball):
     return at + R @ (a - pivot), R
 
 
+def foot_low(body, s, pitch, ankle, part):
+    """How far above the ground the ball or the heel is, compared with standing on it."""
+    p = body.heel[s] if part == "heel" else body.P0[part + s]
+    return (ankle + turn(LEFT, pitch) @ (p - body.P0["foot_" + s]))[1] - p[1]
+
+
 def stride(body, style, way):
     """One stride as a list of poses, its seconds and its speed."""
     k = dict(STYLES[style])
@@ -117,6 +123,10 @@ def stride(body, style, way):
         else:
             u = p - k["down"]
             a, pitch = paths[s][0](u), float(paths[s][1](u))
+            # Neither toe nor heel drags over the ground.
+            up = np.sin(np.pi * u / (1 - k["down"])) ** 0.7 * 0.045 * size
+            under = min(foot_low(body, s, pitch, a, bone) for bone in ("ball_", "heel"))
+            a = a + UP * 0.012 * size * np.logaddexp(0, (up - under) / (0.012 * size))
             fade = np.clip(1 - u / 0.10, 0, 1)
             toes = F @ turn(LEFT, pitch * (1 - 0.95 * fade) + 0.0) if fade > 0 and pitch > 0 else None
         R = F @ turn(LEFT, pitch)

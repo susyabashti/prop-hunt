@@ -198,7 +198,8 @@ class Weapon:
         R, o = P.D["weapon"], P.weapon
         h = self.h.hand("l", clip, t)
         wrist, D = grasp(self.b, "l", h)
-        low = self.h.hand("l", clip, 0)["wrist"][1] - h["wrist"][1]
+        first = "reload-start" if "reload-start" in self.h.clips else clip  # Loading shell by shell, later clips begin with the hand away.
+        low = self.h.hand("l", first, 0)["wrist"][1] - h["wrist"][1]
         k = ease(0.16, 0.42, low)
         if k > 0:
             belt = self.b.place(P, "pelvis") + self.b.turned(P, "pelvis") @ np.array([0.185, 0.085, 0.105]) * self.size
