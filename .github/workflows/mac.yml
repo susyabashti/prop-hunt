@@ -1,0 +1,62 @@
+# Builds the Mac app and runs the tests on every pull request.
+name: Mac
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  mac:
+    name: Build and test
+    runs-on: xcode-27  # A standard machine, free for public repositories. Labels that end in -xlarge cost money.
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Probe
+        run: |
+          git rev-parse --show-object-format; du -sh .git content
+          sw_vers; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize; df -h .
+          xcodebuild -version; cmake --version | head -1; ninja --version
+          xcrun metal --version || true
+          system_profiler SPDisplaysDataType || true
+          cat > /tmp/gpu.swift <<'S'
+          import Metal
+          if let d = MTLCreateSystemDefaultDevice() {
+            print(d.name, "raytracing", d.supportsRaytracing, "render raytracing", d.supportsRaytracingFromRender, "argument buffers", d.argumentBuffersSupport.rawValue)
+            for n in 1001...1011 { if let f = MTLGPUFamily(rawValue: n) { print("apple", n - 1000, d.supportsFamily(f)) } }
+            print("metal3", d.supportsFamily(.metal3), "mac2", d.supportsFamily(.mac2), "counters", d.supportsCounterSampling(.atStageBoundary), "memory", d.recommendedMaxWorkingSetSize)
+          } else { print("no GPU") }
+          S
+          swift /tmp/gpu.swift || true
+
+      - name: Metal toolchain
+        run: xcrun metal --version || (xcodebuild -downloadComponent MetalToolchain && xcrun metal --version)
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja
+
+      - name: Build
+        run: cmake --build build -- -k 0
+
+      - name: Test
+        if: ${{ !cancelled() }}
+        run: ctest --test-dir build -E '^mac_' --output-on-failure --parallel 3
+
+      - name: Test mac_
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        run: ctest --test-dir build -R '^mac_' --output-on-failure --timeout 180
