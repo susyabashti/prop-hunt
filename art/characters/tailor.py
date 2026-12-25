@@ -1,6 +1,8 @@
 """Clothes that more than one Hunter can wear, cut to the person: a shirt with rolled sleeves, its collar, straight trousers, low shoes."""
 import numpy as np
 from mathutils import Vector
+from scipy.sparse import coo_matrix, diags
+from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
 import cloth as c
@@ -315,6 +317,52 @@ def spread(Q, arm, B, r=0.074):
         U[m] = np.arctan2(q @ np.cross(ax, e1), q @ e1) * r + (0.71 if s == "l" else 0.37)
         V[m] = -(q @ ax)
     return U, V
+
+
+def without_legs(W, names):
+    """Bone weights of a shirt or vest: what lies over the hips follows the hips, never one leg."""
+    W = np.array(W, float)
+    legs = [i for i, k in enumerate(names) if k.split("_")[0] in ("thigh", "calf")]
+    W[:, names.index("pelvis")] += W[:, legs].sum(1)
+    W[:, legs] = 0
+    return W
+
+
+def leg_weights(d, B, names, reach=0.16, it=700):
+    """Bone weights of trousers (as trousers() returns them) in which each leg follows only its own bones, and the cloth between the legs stretches evenly instead of tearing."""
+    n = {k: i for i, k in enumerate(names)}
+    W, y, F = np.array(d["W"], float), d["rest"], d["F"]
+    # the crotch: the highest place where the two legs are apart, seen from the hem upwards
+    e = np.unique(np.sort(np.stack([F, np.roll(F, -1, 1)], 2).reshape(-1, 2), 1), axis=0)
+    mid = e[(y[e[:, 0], 0] > 0) != (y[e[:, 1], 0] > 0)]
+    fork = y[mid[np.argmin(y[mid].mean(1)[:, 2])]].mean(0)
+    A = coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (len(y), len(y))).tocsr()
+    A = A + A.T
+    A = diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)) @ A
+    low = y[:, 2] < fork[2] - 0.004
+    _, lab = connected_components(A.multiply(low[:, None]).multiply(low[None]).tocsr(), False)
+    side = np.clip(y[:, 0] / 0.03, -1, 1)
+    for k in np.unique(lab[low]):
+        side[lab == k] = np.sign(y[lab == k, 0].mean())
+    free = ~low & (y[:, 2] < fork[2] + 0.10)
+    for _ in range(300):  # from one leg to the other in even steps
+        side[free] = (A @ side)[free]
+    t = step(fork[2] + 0.07, fork[2] + 0.005, y[:, 2])
+    for b in ("thigh_", "calf_", "foot_", "ball_"):
+        l, r = W[:, n[b + "l"]].copy(), W[:, n[b + "r"]].copy()
+        share = (1 - t) * l / np.maximum(l + r, 1e-9) + t * (1 + side) / 2
+        W[:, n[b + "l"]], W[:, n[b + "r"]] = (l + r) * share, (l + r) * (1 - share)
+    top = y[:, 2].max()  # what the belt holds stays with the hips
+    t = 0.9 * step(top - 0.12, top - 0.02, y[:, 2])
+    for s in "lr":
+        move = W[:, n["thigh_" + s]] * t
+        W[:, n["thigh_" + s]] -= move
+        W[:, n["pelvis"]] += move
+    away = np.linalg.norm((y - fork) * (1.0, 0.55, 0.8), axis=1)
+    ease = np.maximum(np.clip(1.5 - 1.5 * away / reach, 0, 1), step(fork[2] - 0.14, fork[2] - 0.08, y[:, 2]) * step(top - 0.034, top - 0.074, y[:, 2]))
+    for _ in range(it):  # and the hips bend in a round, not in a crease
+        W = W + (A @ W - W) * (0.8 * ease)[:, None]
+    return W
 
 
 def armhole_seam(Q, arm, B, at=-0.004, r=0.088):
