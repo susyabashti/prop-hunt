@@ -16,7 +16,7 @@
 ## Checks on pull requests
 
 GitHub builds the Mac app and runs the tests on every pull request (`.github/workflows/mac.yml`), once on an
-Intel Mac and once on Apple silicon. It takes about five minutes.
+Intel Mac and once on Apple silicon. It takes 4 to 10 minutes.
 
 - **These Macs cannot draw the game**, because their virtual GPU cannot trace rays. They compile everything,
   shaders included, but make no light for the maps and no pictures of the Props, and leave out `mac_input`,
