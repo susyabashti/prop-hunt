@@ -43,6 +43,14 @@ struct Performer {
         }
         return done();
     }
+    // Holds the trigger until the next shot goes off, and names the frame after it, while the muzzle still burns.
+    void shoot(const char* picture) {
+        const auto loaded = [&] { return session.hud().hunter.slots[size_t(session.hud().hunter.held)].loaded; };
+        const int before = loaded();
+        input.held = kFire;
+        until(0.5f, [&] { return loaded() < before; });
+        frame(picture);
+    }
     void look_at(float3 there) {
         const float3 d = there - session.camera().at;
         input.turn = {wrap_angle(std::atan2(-d.x, -d.z) - session.camera().yaw), std::atan2(d.y, length(float2(d.x, d.z))) - session.camera().pitch};
@@ -58,7 +66,8 @@ void hunt(Performer& p) {
     p.input.held = 0;
     p.go_on(0.4f);
     p.input.held = kFire;
-    p.go_on(0.29f, "firing");
+    p.go_on(0.25f);
+    p.shoot("firing");
     p.go_on(0.3f);
     p.input.held = 0;
     p.go_on(0.1f, "fired");
@@ -74,6 +83,9 @@ void hunt(Performer& p) {
     p.go_on(3.5f);
     p.input.next_weapon = 1;
     p.go_on(1, "sidearm");
+    p.shoot("sidearm-firing");
+    p.input.held = 0;
+    p.go_on(0.6f);
     p.input.next_weapon = 1;
     p.go_on(1, "melee");
     p.input.held = kFire;

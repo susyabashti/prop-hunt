@@ -14,7 +14,7 @@ constexpr float kWorthAWall = 0.05f;
 bool has_wall(const SpriteLayers& l) { return l.smoke > 0 && l.hidden >= kWorthAWall; }
 
 // Of the smaller picture: the smoke itself, how far away it is, and what is only needed while it is drawn.
-constexpr MTLPixelFormat kSmokeFormats[3] = {MTLPixelFormatRGBA16Float, MTLPixelFormatR16Float, MTLPixelFormatRGBA16Float};
+constexpr MTLPixelFormat kSmokeFormats[3] = {MTLPixelFormatRGBA16Float, MTLPixelFormatRG16Float, MTLPixelFormatRGBA16Float};
 
 // The same layout as in shaders/effects.metal.
 struct SmokeArea {
