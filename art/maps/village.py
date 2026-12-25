@@ -489,6 +489,9 @@ def edges(m):
         m.edge_wall(rect)
     m.edge_wall((-22, -20, -18, -15), 5.6)
     m.edge_wall((-22, 18.6, 22, 19.2), LOW + 1.0)
+    # Behind the outer walls of the sheds and the loft, where a small Prop could drop in and never be found.
+    m.edge_wall((-21.5, -15, -21, 6), 0)
+    m.edge_wall((21, -10, 21.5, 0), 0)
 
 
 def roofs(m):
