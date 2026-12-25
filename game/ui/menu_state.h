@@ -23,6 +23,8 @@ struct MenuState {
     bool finding = false;             // Looking for a match.
     float finding_seconds = 0;
 
+    bool joining = false;             // With `finding`: a friend's match, by its code.
+
     bool in_lobby = false;
     MapId map = MapId::kVillage;
     int team_size = 6;
@@ -53,6 +55,7 @@ struct Request {
         kLoadoutChanged,
         kInvite,          // Fill in `invite_code`. From the main menu, host a match for friends first.
         kCopyInvite,      // Put `text` on the clipboard.
+        kPaste,           // Hand the text on the clipboard to Interface::enter_text().
         kJoinMatch,       // `text` is the code a friend gave, as typed.
         kSettingsChanged,
         kTestWhistle,

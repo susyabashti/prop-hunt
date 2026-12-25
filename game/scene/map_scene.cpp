@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <future>
 #include <map>
 
 #include "scene/mesh_builder.h"
@@ -167,14 +168,25 @@ bool load_map_scene(const std::string& content, const MapFile& map, Scene& scene
 bool PropsOnShow::load(const std::string& content, MapId map, int most, Scene& scene, std::string& error) {
     forms_.assign(form_table().size(), {});
     parts_ = 0;
-    for (int form : forms_of(map)) {
-        const std::string path = content + "/props/" + map_folder(map) + "/" + form_table()[size_t(form)].id + ".glb";
-        auto model = load_model(path, error);
-        if (!model) return false;
-        if (!solid_only(*model, error)) {
-            error = path + ": " + error;
-            return false;
-        }
+    // Reads them all at the same time, then adds them in order.
+    struct Loading {
+        int form;
+        std::string error;
+        std::future<std::shared_ptr<const Model>> model;
+    };
+    std::vector<Loading> all;
+    for (int form : forms_of(map)) all.push_back({form, "", {}});
+    for (Loading& l : all)
+        l.model = std::async(std::launch::async, [&l, path = content + "/props/" + map_folder(map) + "/" + form_table()[size_t(l.form)].id + ".glb"] {
+            auto model = load_model(path, l.error);
+            if (model && !solid_only(*model, l.error)) l.error = path + ": " + l.error, model = nullptr;
+            return model;
+        });
+    for (Loading& l : all) l.model.wait();
+    for (Loading& l : all) {
+        const int form = l.form;
+        const auto model = l.model.get();
+        if (!model) return error = l.error, false;
         const SceneModel placed = scene.models[add_model(scene, model)];
         SharedMeshes meshes(scene, placed);
         const std::vector<float4x4> places = resting_places(*model);
@@ -190,7 +202,7 @@ bool PropsOnShow::load(const std::string& content, MapId map, int most, Scene& s
     return true;
 }
 
-void PropsOnShow::show(Scene& scene, int slot, int form, const Pose& pose) {
+void PropsOnShow::show(Scene& scene, int slot, int form, const Pose& pose, float stretch) {
     static const std::vector<Part> nothing;
     const std::vector<Part>& parts = form >= 0 && size_t(form) < forms_.size() ? forms_[size_t(form)] : nothing;
     Instance* const instances = &scene.instances[first_instance_ + size_t(slot) * parts_];
@@ -208,7 +220,8 @@ void PropsOnShow::show(Scene& scene, int slot, int form, const Pose& pose) {
         }
         ++scene.rearranged;
     }
-    const float4x4 place = to_matrix(pose.turn, pose.position);
+    float4x4 place = to_matrix(pose.turn, pose.position);
+    if (stretch != 1) place = place * scaling({1 / sqrt(stretch), stretch, 1 / sqrt(stretch)});
     for (size_t p = 0; p < parts.size(); ++p) instances[p].transform = place * parts[p].place;
 }
 

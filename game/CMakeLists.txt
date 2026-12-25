@@ -16,10 +16,16 @@ add_library(game STATIC
   net/server.cpp
   net/steady.cpp
   net/view.cpp
+  play/effects.cpp
   play/hands.cpp
   play/hosted_match.cpp
   play/hud.cpp
+  play/hunter_figures.cpp
+  play/match_scene.cpp
+  play/rehearsal.cpp
   play/session.cpp
+  play/stand_ins.cpp
+  play/weapon_view.cpp
   render/look.cpp
   render/view.cpp
   scene/greybox.cpp
@@ -27,6 +33,7 @@ add_library(game STATIC
   scene/map_scene.cpp
   scene/mesh_builder.cpp
   scene/puppet.cpp
+  scene/slots.cpp
   sim/actor.cpp
   sim/bots.cpp
   sim/forms.cpp
@@ -40,9 +47,11 @@ add_library(game STATIC
   sim/weapons.cpp
   ui/atlas.cpp
   ui/catalogue.cpp
+  ui/dialogs.cpp
   ui/draw.cpp
   ui/hud.cpp
   ui/interface.cpp
+  ui/match_flow.cpp
   ui/menus.cpp
   ui/results.cpp
   ui/sample_match.cpp
@@ -77,6 +86,25 @@ target_link_libraries(session_tests PRIVATE game)
 foreach(part hunter prop rest)
   add_test(NAME session-${part} COMMAND session_tests ${part})
 endforeach()
+
+# The interface tests draw every screen, so they need the letters and icons.
+add_executable(interface_tests tests/interface_tests.cpp)
+target_compile_definitions(interface_tests PRIVATE PH_UI_ATLAS="${PROJECT_BINARY_DIR}/tools/ui_atlas/ui.atlas")
+target_link_libraries(interface_tests PRIVATE game)
+add_dependencies(interface_tests ui_atlas_file)
+add_test(NAME interface COMMAND interface_tests)
+
+add_executable(scene_tests tests/scene_tests.cpp)
+target_compile_definitions(scene_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
+target_link_libraries(scene_tests PRIVATE game)
+foreach(part hunter prop)
+  add_test(NAME scene-${part} COMMAND scene_tests ${part})
+endforeach()
+
+add_executable(flow_tests tests/flow_tests.cpp)
+target_compile_definitions(flow_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
+target_link_libraries(flow_tests PRIVATE game)
+add_test(NAME flow COMMAND flow_tests)
 
 add_executable(bot_matches ${PROJECT_SOURCE_DIR}/tools/bot_matches.cpp)
 target_link_libraries(bot_matches PRIVATE game)

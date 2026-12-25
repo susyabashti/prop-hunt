@@ -1,0 +1,61 @@
+// Keeps a scene in step with a match: the map, every object, the Hunters, your weapon, shots and
+// everything that flies about, the light of each stage, and the camera. The only thing it reads is
+// what the session says this player may know.
+#pragma once
+#include <memory>
+#include <unordered_map>
+
+#include "play/effects.h"
+#include "play/hunter_figures.h"
+#include "play/session.h"
+#include "play/stand_ins.h"
+#include "play/weapon_view.h"
+#include "scene/map_scene.h"
+
+namespace ph {
+
+class MatchScene {
+public:
+    // Fills an empty scene with a map and everything a match on it can need. The renderer is made from the
+    // scene after this. Null on failure, and `error` says why.
+    static std::unique_ptr<MatchScene> create(const std::string& content, MapId map, Scene& scene, std::string& error);
+
+    // Once a frame, after Session::advance() and only while session.has_picture(). The session has to be
+    // playing on this map.
+    void update(Scene& scene, const Session& session, float seconds);
+    // Where the player looks from. Valid after update().
+    const CameraPose& camera() const { return camera_; }
+    MapId map() const { return map_.rules.id; }
+
+private:
+    // One object on show, with the little motions that are only for the eye.
+    struct Body {
+        int slot = 0, form = -1;
+        bool here = false;
+        float3 last;
+        float stretch = 0, stretch_speed = 0;  // Bounces about 0.
+        float shaken = 0;                      // Seconds of rattling left.
+    };
+
+    explicit MatchScene(MapFile map) : map_(std::move(map)) {}
+    void show_objects(Scene& scene, const Session& session, float seconds);
+    void show(Scene& scene, uint16_t id, int form, const Pose& pose, float seconds);
+    void act_out(const Session& session);
+    void shot(const Session& session, const Event& e);
+
+    MapFile map_;
+    PropsOnShow props_;
+    std::unique_ptr<StandIns> shapes_;
+    std::unique_ptr<HunterFigures> figures_;
+    std::unique_ptr<WeaponView> weapon_;
+    std::unique_ptr<Effects> effects_;
+
+    CameraPose camera_;
+    std::unordered_map<uint16_t, Body> bodies_;
+    std::vector<int> free_;
+    double clock_ = 0;
+    int round_ = -1;
+    bool lit_ = false;
+};
+
+}  // namespace ph

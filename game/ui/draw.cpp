@@ -130,7 +130,7 @@ void Painter::glow(Rect r, float blur, float spread, Colour c, float radius) {
 
 void Painter::stroke(float2 a, float2 b, float width, Colour c, float outline, Colour outline_colour) {
     const float2 d = b - a;
-    const float l = length(d), angle = std::atan2(d.y, d.x) * 180 / kPi;
+    const float l = length(d), angle = ph::atan2(d.y, d.x) * 180 / kPi;
     push_turn((a + b) * 0.5f, angle);
     const float2 m = (a + b) * 0.5f;
     if (outline > 0) box(around(m, l + width + 2 * outline, width + 2 * outline), {.fill = outline_colour, .radius = 99, .smooth = true});

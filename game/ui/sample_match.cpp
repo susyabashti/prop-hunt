@@ -300,7 +300,8 @@ void SampleMatch::answer(const Request& r, Interface& ui) {
             for (int m = 0; m < kMapCount; ++m)
                 if (profile.maps >> m & 1) wanted.push_back(MapId(m));
             if (!wanted.empty()) menu_.map = wanted[size_t(random(int(wanted.size())))];
-            menu_.finding = true;
+            menu_.finding = true, menu_.joining = false;
+            menu_.invite_code.clear();
             menu_.finding_seconds = r.what == W::kHostMatch ? kFinding : 0;  // Your own lobby opens at once.
             break;
         }
@@ -326,7 +327,15 @@ void SampleMatch::answer(const Request& r, Interface& ui) {
                 if (p.you || p.colour % 3 == 1) p.wants_rematch = p.you ? r.value != 0 : true;
             break;
         case W::kLoadoutChanged: take_weapons(profile); break;
-        case W::kInvite: ui.notify("Inviting friends comes with online play"); break;
+        case W::kInvite:
+            if (!menu_.in_lobby) answer({W::kHostMatch}, ui);
+            menu_.invite_code = "K7QF-2MXA-9PTD-4WHB-8JRC-5NVE";
+            break;
+        case W::kJoinMatch:
+            menu_.problem.clear();
+            answer({W::kFindMatch}, ui);
+            menu_.joining = true;
+            break;
         case W::kTestWhistle: ui.notify("The game has no sound yet"); break;
         default: break;
     }
@@ -336,7 +345,7 @@ void SampleMatch::answer(const Request& r, Interface& ui) {
 
 const std::vector<std::string>& SampleMatch::scenes() {
     static const std::vector<std::string> all = {
-        "main", "finding", "play", "lobby", "loadout", "skins", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "pause",
+        "main", "finding", "friends", "friends-join", "friends-invite", "problem", "play", "lobby", "loadout", "skins", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "pause",
         "hunter-hiding", "hunter-hunt", "hunter-whistle", "hunter-frenzy", "hunter-inspect", "scoreboard",
         "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "round-over", "match-over"};
     return all;
@@ -354,21 +363,37 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
     menu_.finding_seconds = 23;
     menu_.map = MapId::kVillage;
     menu_.team_size = 6;
-    menu_.in_lobby = is("lobby");
+    menu_.in_lobby = is("lobby") || is("friends-invite");
+    menu_.invite_code = is("friends-invite") ? "K7QF-2MXA-9PTD-4WHB-8JRC-5NVE" : "";
+    menu_.problem = "";
+    menu_.joining = false;
+    ui.close_dialog();
     hud_ = {};
 
     if (is("main") || is("finding")) return open(Screen::kMain);
+    if (is("friends") || is("friends-join")) {
+        ui.show(Screen::kMain), ui.settle(menu_, hud_);
+        ui.open_friends(is("friends-join"), is("friends-join") ? "K7QF2MXA9PTD4W" : "");
+        return open(Screen::kMain);
+    }
+    if (is("problem")) {
+        menu_.joining = true;
+        menu_.problem = "The host did not answer.";
+        return open(Screen::kMain);
+    }
     if (is("play")) return open(Screen::kPlay);
     if (is("loadout")) return open(Screen::kLoadout);
     if (is("skins")) return open(Screen::kSkins);
-    if (is("lobby")) {
+    if (is("lobby") || is("friends-invite")) {
         fill_lobby();
         menu_.props.pop_back();
         for (auto* team : {&menu_.hunters, &menu_.props})
             for (MenuPlayer& m : *team) m.ready = !m.you && m.name != "June" && m.name != "Kit", m.talking = m.name == "Maya";
         menu_.starts_from = 20, menu_.starts_in = 12;
         clock_ = 3, ready_steps_ = 3;
-        return open(Screen::kLobby);
+        open(Screen::kLobby);
+        if (is("friends-invite")) ui.open_friends(false), ui.settle(menu_, hud_);
+        return true;
     }
     static const char* const pages[] = {"settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility"};
     for (int i = 0; i < 5; ++i)

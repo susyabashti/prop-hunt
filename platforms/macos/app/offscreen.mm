@@ -10,6 +10,7 @@
 #include <random>
 
 #import "app/interface_host.h"
+#include "metal/pictures.h"
 #import "metal/renderer.h"
 #include "scene/puppet.h"
 #include "scene/greybox.h"
@@ -33,7 +34,7 @@ bool phase_option(const std::vector<std::string>& a, const std::string& which, P
     return true;
 }
 
-static std::string content_folder(const std::vector<std::string>& args) { return option(args, "--content", std::string(NSBundle.mainBundle.resourcePath.UTF8String) + "/content"); }
+std::string content_folder(const std::vector<std::string>& args) { return option(args, "--content", std::string(NSBundle.mainBundle.resourcePath.UTF8String) + "/content"); }
 
 // False if there is no such map.
 static bool map_option(const std::vector<std::string>& args, MapId& id) {
@@ -254,6 +255,8 @@ bool nothing_is_black(Renderer& renderer, Scene& scene, id<MTLDevice> device, id
     return all;
 }
 
+}  // namespace
+
 bool save_png(id<MTLDevice> device, id<MTLTexture> texture, NSString* path) {
     NSUInteger w = texture.width, h = texture.height, row = w * 4;
     id<MTLBuffer> pixels = read_pixels(device, texture);
@@ -272,6 +275,8 @@ bool save_png(id<MTLDevice> device, id<MTLTexture> texture, NSString* path) {
     CGColorSpaceRelease(space);
     return ok;
 }
+
+namespace {
 
 // The time of day that goes with a screen.
 Phase light_for(const HudState& hud) {
@@ -296,11 +301,14 @@ int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, R
             return 1;
         }
         if (!has_option(args, "--phase")) scene.daylight.set(light_for(host.sample().hud()));
+        // Any controller button changes the hints. This one does nothing in the menus.
+        if (has_option(args, "--controller")) host.interface().handle({.what = InputEvent::What::kPress, .key = Key::kPadL3});
         const float time = 2;
         animate(scene, time);
         for (int i = 0; i < 50; ++i)
             @autoreleasepool {
                 host.update(1 / 60.f, pixels);
+                if (i < 38) continue;  // The interface has to settle. The world does not.
                 const CameraPose pose = host.interface().wants_menu_scene() ? host.interface().menu_camera() : tour(std::stof(option(args, "--at", "0.3")));
                 renderer.draw(scene, pose, time, target, nil, nullptr);
             }
@@ -318,6 +326,10 @@ int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, R
 }  // namespace
 
 bool run_offscreen(const std::vector<std::string>& args, int& code) {
+    if (args.size() == 3 && args[0] == "--pack-pictures") {  // From one folder to another. The build does this.
+        code = pack_pictures([NSURL fileURLWithPath:@(args[1].c_str())], [NSURL fileURLWithPath:@(args[2].c_str())]) ? 0 : 1;
+        return true;
+    }
     const bool shot = has_option(args, "--screenshot"), bench = has_option(args, "--benchmark"), check = has_option(args, "--light-check"), look = has_option(args, "--plaza-check");
     if (!shot && !bench && !check && !look) return false;
     code = 1;

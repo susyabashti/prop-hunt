@@ -25,8 +25,9 @@ public:
     bool load(const std::string& content, MapId map, int most, Scene& scene, std::string& error);
 
     // Shows a form, by its place in form_table(), standing at `pose`. A form of -1 hides whatever was there.
-    // A form from another map also shows nothing.
-    void show(Scene& scene, int slot, int form, const Pose& pose);
+    // A form from another map also shows nothing. `stretch` makes it taller and thinner, or flatter and wider
+    // below 1, for the bounce of a Prop that jumps or changes.
+    void show(Scene& scene, int slot, int form, const Pose& pose, float stretch = 1);
 
     int most() const { return int(shown_.size()); }
 

@@ -101,11 +101,12 @@ There is no full measurement of the work below yet, because other apps kept the 
   from 3.4 to 0.9 million triangles and from 1.74 to 1.18 ms, on a GPU that other apps kept about 98% busy. The
   same map without props took 0.81 ms. In the view that changed most, 0.05% of the picture's pixels differed by
   more than an eighth of full brightness.
-- **Pictures take too much memory.** The village's 19 props bring the GPU's memory from 321 to 924 MB.
+- **Pictures are compressed** to a quarter of the memory, in the ASTC format that Apple GPUs read directly. With
+  the village's 19 props, the GPU's memory went from 924 to 479 MB. In three views, no more than 0.0004% of the
+  picture's pixels changed by more than an eighth of full brightness.
 
 Planned work, in order:
 
-1. Store pictures compressed, in the ASTC format that Apple GPUs read directly.
-2. Run the material maths at half precision where that cannot be seen, which Apple GPUs do faster.
-3. Lower the drawing resolution slightly and upscale with MetalFX when a frame runs long, so heavy
+1. Run the material maths at half precision where that cannot be seen, which Apple GPUs do faster.
+2. Lower the drawing resolution slightly and upscale with MetalFX when a frame runs long, so heavy
    moments cost a little sharpness instead of smoothness.

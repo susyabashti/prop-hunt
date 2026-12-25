@@ -1,0 +1,141 @@
+#include "play/hunter_figures.h"
+
+namespace ph {
+namespace {
+
+// Moves towards a target at the same pace whatever the frame rate.
+void ease(float& value, float target, float speed, float seconds) { value += (target - value) * (1 - exp(-speed * seconds)); }
+
+}  // namespace
+
+HunterFigures::HunterFigures(Scene& scene, const StandIns& shapes, int most) : shapes_(shapes) {
+    size_t weapon = 0;
+    for (const StandInWeapon& w : shapes.weapons) weapon = std::max(weapon, w.pieces.size());
+    slots_ = Slots(scene, most * int(17 + weapon), PuppetKind::kHunter, true);
+}
+
+void HunterFigures::act(const Event& e) {
+    if (e.player >= kMaxPlayers) return;
+    if (e.what == What::kShot) motion_[e.player].since_shot = 0;
+    if (e.what == What::kSwing) motion_[e.player].since_swing = 0;
+}
+
+bool HunterFigures::muzzle(int player, float3& at, float3& direction) const {
+    if (player < 0 || player >= kMaxPlayers || !motion_[size_t(player)].showing) return false;
+    const Motion& m = motion_[size_t(player)];
+    at = (m.gun * float4(shapes_.weapons[m.weapon].muzzle, 1)).xyz();
+    direction = m.gun.c[2].xyz();
+    return true;
+}
+
+void HunterFigures::update(Scene& scene, const std::vector<Client::Figure>& figures, float seconds) {
+    std::array<bool, kMaxPlayers> here = {};
+    for (const Client::Figure& f : figures) {
+        if (f.player >= kMaxPlayers) continue;
+        Motion& m = motion_[f.player];
+        if (!m.showing) m = Motion();
+        here[f.player] = m.showing = true;
+        draw(scene, f, m, seconds);
+    }
+    for (size_t i = 0; i < here.size(); ++i) motion_[i].showing = here[i];
+    slots_.finish(scene);
+}
+
+// Everything below is in the figure's own space: +Z is forward and the right hand is on the -X side.
+void HunterFigures::draw(Scene& scene, const Client::Figure& f, Motion& m, float seconds) {
+    const Bones bones;
+    const StandIns::Body& body = shapes_.body;
+    const size_t held = min(float(f.weapon), float(shapes_.weapons.size() - 1));
+    const StandInWeapon& weapon = shapes_.weapons[held];
+    m.weapon = uint8_t(held);
+
+    const float speed = length(float2(f.velocity.x, f.velocity.z));
+    ease(m.moving, saturate(speed / 4.5f), 12, seconds);
+    ease(m.air, f.grounded ? 0.f : 1.f, 14, seconds);
+    ease(m.aim, f.aiming ? 1.f : 0.f, 16, seconds);
+    ease(m.reload, f.reloading ? 1.f : 0.f, 12, seconds);
+    ease(m.dazzled, f.dazzled ? 1.f : 0.f, 9, seconds);
+    m.reloading_for = f.reloading ? m.reloading_for + seconds : 0;
+    m.since_shot += seconds;
+    m.since_swing += seconds;
+    const float step = 0.55f + 0.13f * speed;  // Metres.
+    m.stride = std::fmod(m.stride + kPi * speed * seconds / step, 2 * kPi);
+
+    const float4x4 place = to_matrix(turned_by(f.yaw + kPi), f.position);
+    const auto part = [&](uint32_t mesh, uint32_t material, const float4x4& at) { slots_.add(scene, mesh, material, place * at); };
+
+    // Which way they walk, seen from their own body.
+    const float3 way = speed > 0.1f ? rotate(turned_by(-f.yaw - kPi), {f.velocity.x / speed, 0, f.velocity.z / speed}) : float3(0, 0, 1);
+    const float bounce = 0.035f * m.moving * cos(m.stride * 2);
+    const float3 hips(0, bones.hip - 0.025f - 0.02f * m.moving + bounce, 0);
+    const float lean = 0.06f + 0.10f * m.moving * way.z;
+
+    // Legs. Each foot is on the ground for half of the step and swings forward during the other half.
+    for (int side = 0; side < 2; ++side) {
+        const float out = side ? 1.f : -1.f, p = m.stride + float(side) * kPi;
+        const float reach = min(step, 1.0f) * 0.42f * m.moving;
+        float3 ankle = float3(out * mix(0.13f, 0.09f, m.moving), bones.ankle, out * mix(0.13f, 0.f, m.moving)) + way * (cos(p) * reach);
+        const float swing = max(0.f, -sin(p)) * m.moving;
+        ankle.y += 0.17f * swing + 0.16f * m.air;
+        const float3 hip = hips + float3(out * bones.hip_apart, 0, 0);
+        const float3 knee = bend_to(hip, ankle, bones.thigh, bones.shin, {out * 0.12f, 0, 1});
+        part(body.thigh, shapes_.trousers, pointing(hip, knee));
+        part(body.shin, shapes_.trousers, pointing(knee, ankle));
+        part(body.boot, shapes_.leather, translation(ankle) * rotation({1, 0, 0}, 0.7f * swing + 0.4f * m.air) * translation({0, -0.035f, 0.055f}));
+    }
+
+    // Upper body.
+    const float4x4 torso = translation(hips) * rotation({1, 0, 0}, lean - f.pitch * 0.30f);
+    part(body.pelvis, shapes_.trousers, translation(hips + float3(0, 0.02f, 0)));
+    part(body.chest, shapes_.vest, torso * translation({0, 0.33f, 0}));
+    const auto on_torso = [&](float3 p) { return (torso * float4(p, 1)).xyz(); };
+    const float3 neck = on_torso({0, 0.555f, 0.005f});
+    part(body.neck, shapes_.skin, pointing(neck, neck + float3(0, 1, 0.12f)));
+    const float4x4 head = translation(neck + float3(0, 0.045f, 0.015f)) * rotation({1, 0, 0}, -f.pitch * 0.6f + 0.35f * m.dazzled);
+    part(body.head, shapes_.skin, head);
+    part(body.hat, shapes_.leather, head * translation({0, 0.16f, -0.008f}) * rotation({1, 0, 0}, -0.06f));
+
+    // The weapon: held ready at the chest, or up at the eye.
+    const float kick = exp(-m.since_shot * 16);
+    float3 grip = mix(float3(-0.12f, -0.17f, 0.27f), float3(-0.045f, 0.155f - weapon.sight, 0.31f), m.aim);
+    float up = -f.pitch, across = 0, roll = 0;
+    if (!weapon.two_handed) grip = {-0.20f, -0.20f, 0.28f}, up -= 0.7f;
+    grip.z -= 0.035f * kick;
+    up -= 0.05f * kick;
+    // Out of the way while reloading, sprinting or dazzled.
+    const float lowered = max(m.dazzled, 0.35f * saturate((speed - 5) / 1.5f) * (1 - m.aim));
+    grip = grip + float3(0.03f * m.reload, -0.05f * m.reload - 0.16f * lowered, -0.06f * m.reload);
+    up += 0.9f * lowered - 0.35f * m.reload;
+    across += 0.5f * lowered;
+    roll += 0.4f * m.reload;
+    if (m.since_swing < 0.55f) {
+        const float t = m.since_swing / 0.55f, s = sin(kPi * sqrt(t));
+        grip = grip + float3(0.30f * t - 0.05f, 0.26f * s, 0.22f * s);
+        up += 1.5f * smoothstep(0.1f, 0.45f, t) * (1 - smoothstep(0.7f, 1, t)) - 0.5f * s;
+        across += 0.9f * s;
+    }
+    const float3 shoulder_line(0, bones.shoulder - bones.hip - 0.02f, 0);
+    // Aiming up and down turns the arms about the shoulders, not about the hands.
+    const float4x4 arms = translation(on_torso(shoulder_line)) * rotation({1, 0, 0}, -f.pitch);
+    const float3 hand_at = (arms * float4(grip, 1)).xyz();
+    const float4x4 gun = translation(hand_at) * rotation({0, 1, 0}, across) * rotation({1, 0, 0}, up) * rotation({0, 0, 1}, roll);
+    m.gun = place * gun;
+    for (size_t p = 0; p < weapon.pieces.size(); ++p) part(weapon.pieces[p].mesh, weapon.pieces[p].material, gun * weapon.pieces[p].at);
+
+    // Arms reach for wherever the weapon is.
+    float3 hands[2] = {(gun * float4(0, -0.03f, -0.015f, 1)).xyz(), (gun * float4(weapon.support, 1)).xyz()};
+    if (!weapon.two_handed) hands[1] = on_torso({0.25f, 0.10f + 0.04f * m.moving * cos(m.stride), 0.16f + 0.12f * m.moving * sin(m.stride)});
+    const float fetch = m.reload * (0.5f - 0.5f * cos(m.reloading_for * 5.5f));
+    hands[1] = mix(hands[1], on_torso({0.12f, 0.12f, 0.18f}), fetch);
+    hands[1] = mix(hands[1], (head * float4(0.02f, 0.15f, 0.15f, 1)).xyz(), m.dazzled);
+    for (int side = 0; side < 2; ++side) {
+        const float out = side ? 1.f : -1.f;
+        const float3 shoulder = on_torso(shoulder_line + float3(out * bones.shoulder_apart, 0, 0));
+        const float3 elbow = bend_to(shoulder, hands[side], bones.upper_arm, bones.forearm, {out * 0.75f, -1, -0.25f});
+        part(body.upper_arm, shapes_.cloth, pointing(shoulder, elbow));
+        part(body.forearm, shapes_.cloth, pointing(elbow, hands[side]));
+        part(body.hand, shapes_.leather, pointing(hands[side], hands[side] + (hands[side] - elbow)));
+    }
+}
+
+}  // namespace ph
