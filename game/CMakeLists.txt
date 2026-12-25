@@ -37,6 +37,7 @@ add_library(game STATIC
   play/stand_ins.cpp
   play/weapon_view.cpp
   render/billow.cpp
+  render/eye.cpp
   render/look.cpp
   render/view.cpp
   scene/greybox.cpp

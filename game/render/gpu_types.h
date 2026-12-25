@@ -111,6 +111,7 @@ struct GpuFrame {
     float4 fill_horizon;
     float4 fill_ground;
     float4 fill_glow;
+    float4 open_average;       // rgb: light arriving from all around with nothing in the way
     float4 sky_top;            // The sky as the player sees it.
     float4 sky_low;
     float4 sky_haze;

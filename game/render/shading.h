@@ -153,6 +153,17 @@ PH_FN float3 fill_light(float3 direction, float3 sun_direction, float3 zenith, f
     return c + glow * (0.5f * pow(s, 6.f) + 2.2f * pow(s, 60.f));
 }
 
+// The same light arriving at a surface that faces `n`, with nothing in the way. Divided by pi.
+PH_FN float3 open_light(float3 n, float3 sun_direction, float3 zenith, float3 middle, float3 horizon, float3 ground, float3 glow) {
+    const float3 none = float3(0.f);
+    const float3 average = (zenith + ground + 4 * fill_light(float3(1, 0, 0), sun_direction, zenith, middle, horizon, ground, none)) / 6.f;
+    const float3 side = fill_light(n, sun_direction, zenith, middle, horizon, ground, none);
+    return mix(average, side, 0.67f) + glow * (0.22f * saturate(dot(n, sun_direction)));
+}
+PH_FN float3 open_average(float3 sun_direction, float3 zenith, float3 middle, float3 horizon, float3 ground, float3 glow) {
+    return (zenith + ground + 4 * fill_light(float3(1, 0, 0), sun_direction, zenith, middle, horizon, ground, float3(0.f))) / 6.f + glow * 0.055f;
+}
+
 // The sky as the player sees it: the spec's blues, with warm haze low down and around the sun.
 PH_FN float3 visible_sky(float3 direction, float3 sun_direction, float3 sun_colour, float3 top, float3 low, float3 haze) {
     float up = max(direction.y, 0.f);
