@@ -275,8 +275,9 @@ class Fit:
         return deep, touch, off
 
 
-def closed(body, path, hold, start, kind, arms, cache=os.path.join(HERE, "build", "holds"), tell=False):
-    """Both hands of a Hunter on a weapon. start: the holds as grasp() gives them. arms: see Fit, for each side. Kept in `cache`, as it takes a while."""
+def closed(body, path, hold, start, kind, arms, cache=os.path.join(HERE, "build", "holds"), tell=False, trigger=True):
+    """Both hands of a Hunter on a weapon. start: the holds as grasp() gives them. arms: see Fit, for each side. trigger: whether the first finger is on it.
+    Kept in `cache`, as it takes a while."""
     v, f = mesh(path)
     gun = os.path.basename(path)[:-4]
     sides = "rl" if kind in ("long", "pistol") else "r"
@@ -297,8 +298,8 @@ def closed(body, path, hold, start, kind, arms, cache=os.path.join(HERE, "build"
         if s == "l" and kind == "pistol":  # The left hand closes round the right one.
             D = np.stack([out["r"][1][n] for n in hands["r"].bones])
             solids.append(Solid(hands["r"].shape(D, out["r"][0]), hands["r"].f, middle, fine=0.004, clean=True))
-        trigger = hold.trigger() if s == "r" and kind in ("long", "pistol") else None
-        fits[s] = Fit(hand, solids, start[s], trigger, arms[s])
+        press = hold.trigger() if trigger and s == "r" and kind in ("long", "pistol") else None
+        fits[s] = Fit(hand, solids, start[s], press, arms[s])
         out[s] = fits[s].solve()
     np.savez(kept, **{s: np.stack(list(out[s][1].values())) for s in sides}, **{s + "-wrist": out[s][0] for s in sides})
     return (out, fits) if tell else out
