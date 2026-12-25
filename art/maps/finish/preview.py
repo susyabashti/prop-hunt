@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.dirname(HERE))  # The maps, before the folders of pro
 
 VIEWS = {  # Eye, what it looks at, both in the map's own metres, and the lens in mm.
     "village": {
-        "square": ((9.6, 2.2, 8.8), (-3.0, 1.9, -6.0), 22), "tavern": ((2.5, 1.62, 3.6), (-9.5, 2.3, -1.2), 24), "arcade": ((-3.6, 1.62, 1.0), (-2.0, 2.4, -11.0), 22),
+        "square": ((8.8, 2.0, 1.5), (-3.0, 2.3, -5.0), 18), "tavern": ((2.5, 1.62, 3.6), (-9.5, 2.3, -1.2), 24), "arcade": ((-3.6, 1.62, 1.0), (-2.0, 2.4, -11.0), 22),
         "bakery": ((1.4, 1.62, 3.0), (12.0, 2.2, -4.0), 24), "lane": ((-8.5, -1.4, 14.6), (4.0, -1.2, 11.5), 22), "sea": ((-1.0, 5.0, -12.2), (2.0, .5, 14.0), 20),
         "taproom": ((-11.0, 1.62, 4.6), (-19.0, 1.2, -.4), 18), "cellar": ((-11.0, -1.4, 9.6), (-18.5, -2.0, -.5), 18), "loft": ((-10.6, 5.0, 4.6), (-18.0, 4.2, -1.0), 18),
         "alley": ((8.4, 1.62, -16.2), (-6.0, 2.3, -17.0), 22), "court": ((11.0, 1.62, -17.0), (17.5, 1.9, -9.8), 20), "potter": ((13.0, 1.62, 9.6), (19.0, 1.5, 2.0), 20),
@@ -73,7 +73,7 @@ def main(name, model, out, wanted):
     os.makedirs(out, exist_ok=True)
     for view in wanted or VIEWS[name]:
         eye, at, lens = VIEWS[name][view]
-        dim = {"taproom": 1.2, "cellar": 2.2, "loft": 1.4, "wash": 1.8, "bakehouse": 1.4}.get(view, 0)
+        dim = {"taproom": 2.3, "cellar": 2.4, "loft": 1.4, "wash": 1.8, "bakehouse": 2.6, "potter": .5}.get(view, 0)
         setting.picture(s, "/tmp/preview.png" if not os.environ.get("TAG") else f"/tmp/preview{os.environ['TAG']}.png", turned(eye), turned(at), lens, (int(1600 * scale), int(900 * scale)), spp, .75 + dim)
         finish(s.render.filepath, os.path.join(out, view + ".webp"))
         print("view", view, flush=True)

@@ -44,9 +44,9 @@ class Finish:
 
     # ---------------------------------------------------------------- walls and floors
 
-    def surfaces(self, look, more=()):
+    def surfaces(self, look, more=(), covers=lambda s: True):
         cuts = [(i, v) for r in self.rooms for i, v in ((0, r[0]), (0, r[2]), (2, r[1]), (2, r[3]))]
-        self.surface = Surfaces([*self.solids, *more], look, cuts)
+        self.surface = Surfaces([*self.solids, *more], look, cuts, covers)
         self.surface.draw(self.mesh)
 
     def along_walls(self, outside):
@@ -117,7 +117,9 @@ class Finish:
                     edge = np.linspace(-wide / 2, wide / 2, n + 1)
                     edge[1:-1] += k.r.uniform(-.16, .16, n - 1)
                     for a, b in zip(edge, edge[1:]):
-                        k.block((b - a - .008 + (.024 if n == 1 else 0), .205, deep + .035), ((a + b) / 2, -.1025 + k.r.uniform(-.003, .003), .0175), "stone", .020, skip="-z-y", wonk=.012, grain="x")
+                        k.block((b - a - .008 + (.024 if n == 1 else 0), .24, deep + .035), ((a + b) / 2, -.12 + k.r.uniform(-.003, .003), .0175), "stone", .020, skip="-z-y", wonk=.012, grain="x")
+                    if s["size"][1] <= .25:  # Nothing else stands behind the lowest step, so its joints need something dark in them.
+                        k.block((wide - .03, .20, deep), (0, -.12, 0), "mossy", .005, skip="-y")
 
     def rails(self):
         k = self.maker("rails")

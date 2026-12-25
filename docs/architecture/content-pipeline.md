@@ -123,6 +123,7 @@ A map is a folder in `content/maps/`: `village`, `workshop` or `harbor`.
 | `spots` | Where loose objects may stand: `at`, `yaw`, and `tiers`, such as `[1, 2]` for large and medium |
 | `spawns` | `hunters` and `props`, at least 6 each: `at`, `yaw` |
 | `zones` | Places that sound different: `name`, `sound` ([one of these](audio.md#places)), `lo`, `hi`. The first that fits wins |
+| `sounds` | Optional. Things that are heard all the time: `sound`, which is `fountain`, `gears` or `lantern`, and `at` |
 | `reflection` | Optional. `at` is where the picture that shiny things reflect is taken, and `lo` and `hi` the open space around it. Without it, the middle of the map |
 
 Materials are `stone`, `wood`, `metal`, `ceramic`, `glass`, `fabric`, `rubber`, `plaster`, `water` and `flesh`.

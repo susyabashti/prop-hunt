@@ -23,12 +23,14 @@ def bounds(s):
 
 
 class Surfaces:
-    def __init__(self, solids, look, cuts=()):
+    def __init__(self, solids, look, cuts=(), covers=lambda s: True):
         """`look(solid, axis, sign, middle)` names the material of a piece of a face, or None to leave it out.
 
-        `cuts` are places on X and Z where the look of a floor may change.
+        `cuts` are places on X and Z where the look of a floor may change. What stands against a solid is left out if
+        the solid `covers` it, which furniture does not: it never quite fills its box.
         """
         self.boxes = [(bounds(s), s) for s in solids if bounds(s) and not s.get("seeThrough")]
+        self.covering = [b for b, s in self.boxes if covers(s)]
         self.planes = defaultdict(list)
         for (lo, hi), s in self.boxes:
             for axis in range(3):
@@ -40,7 +42,7 @@ class Surfaces:
 
     def _plane(self, axis, sign, at, faces, look, cuts):
         a, b = [i for i in range(3) if i != axis]
-        near = [(lo, hi) for (lo, hi), _ in self.boxes if (lo[axis] < at + EPS < hi[axis] if sign > 0 else lo[axis] < at - EPS < hi[axis])]
+        near = [(lo, hi) for lo, hi in self.covering if (lo[axis] < at + EPS < hi[axis] if sign > 0 else lo[axis] < at - EPS < hi[axis])]
         us, vs = {v for lo, hi, _ in faces for v in (lo[a], hi[a])}, {v for lo, hi, _ in faces for v in (lo[b], hi[b])}
         for lo, hi in near:
             us |= {lo[a], hi[a]}

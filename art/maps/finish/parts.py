@@ -449,11 +449,12 @@ def canopy(k, w, d, cloth, height=2.35, rise=.42):
         F = np.stack([np.broadcast_to(s * (-w / 2 + w * x), (3, cols + 1)), height - .03 * np.sin(math.pi * x) - lip * fall, np.broadcast_to(s * (d / 2 + .01 * lip), (3, cols + 1))], -1)
         _cloth(k, F, cloth, w, .2)
     for s in (-1, 1):  # Gable ends.
-        for f in (0, 1):
-            tri = [(s * w / 2, height, -s * d / 2), (s * w / 2, height, s * d / 2), (s * w / 2, height + rise, 0)]
+        for out in (s, -s):  # Two faces a little apart, or each would lie in the other's shadow.
+            x = s * w / 2 + out * .004
+            tri = [(x, height, -d / 2), (x, height, d / 2), (x, height + rise, 0)]
             row = ("red", "green", "yellow", "blue").index(cloth)
             uv = np.array([(0, 1 - row * .25 - .02), (d / 2, 1 - row * .25 - .02), (d / 4, 1 - row * .25 - .22)])
-            k.mesh.put("cloth", tri, [(s if not f else -s, 0, 0)] * 3, uv, [[0, 2, 1]] if f == 0 else [[0, 1, 2]])
+            k.mesh.put("cloth", tri, [(out, 0, 0)] * 3, uv, [[0, 2, 1]] if out > 0 else [[0, 1, 2]])
     k.tube([(-w / 2, height + rise - .03, 0), (w / 2, height + rise - .03, 0)], .025, "timber", 6)
     for x in (-w / 2, w / 2):
         for z in (-1, 1):
