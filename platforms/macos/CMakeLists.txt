@@ -1,4 +1,9 @@
 # The native Mac app.
+
+# GitHub's Macs have a virtual GPU that cannot trace rays, which drawing the game needs. With this off, everything
+# is still compiled, but nothing is drawn: no pictures of the Props, no light of the maps, and no tests that draw.
+option(PH_RAY_TRACING "The GPU of this Mac can trace rays" ON)
+
 set(shader_dir ${CMAKE_CURRENT_SOURCE_DIR}/metal/shaders)
 file(GLOB shader_headers CONFIGURE_DEPENDS ${shader_dir}/*.h)
 set(airs)
@@ -42,6 +47,9 @@ add_custom_command(OUTPUT ${form_pictures}
   COMMAND form_pictures ${PROJECT_SOURCE_DIR}/content ${shot_library} ${CMAKE_CURRENT_BINARY_DIR}/form-pictures
   DEPENDS form_pictures ${shot_library} ${prop_models} VERBATIM)
 set_source_files_properties(${form_pictures} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/pictures GENERATED TRUE)
+if(NOT PH_RAY_TRACING)
+  set(form_pictures)
+endif()
 
 add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/game_window.mm app/input.mm app/interface_host.mm app/match_pictures.mm app/match_world.mm app/offscreen.mm
   audio/sound_output.mm metal/light_file.mm metal/pictures.mm metal/renderer.mm
@@ -87,7 +95,10 @@ add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/packed-light.done
   COMMAND FistfulOfProps --pack-light ${PROJECT_SOURCE_DIR}/content ${CMAKE_CURRENT_BINARY_DIR}/packed-light
   COMMAND ${CMAKE_COMMAND} -E touch ${CMAKE_CURRENT_BINARY_DIR}/packed-light.done
   DEPENDS FistfulOfProps ${map_files} ${CMAKE_CURRENT_BINARY_DIR}/packed-pictures.done VERBATIM)
-add_custom_target(packed_light ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/packed-light.done)
+if(PH_RAY_TRACING)
+  set(always ALL)
+endif()
+add_custom_target(packed_light ${always} DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/packed-light.done)
 add_dependencies(packed_light packed_pictures)
 
 # Sends real key, mouse and resize events through the window. Opens it for a moment.
@@ -101,6 +112,10 @@ add_test(NAME mac_light COMMAND FistfulOfProps --light-check)
 
 # Looks around the plaza for patches that came out black.
 add_test(NAME mac_plaza COMMAND FistfulOfProps --plaza-check)
+
+if(NOT PH_RAY_TRACING)
+  set_tests_properties(mac_input mac_play mac_light mac_plaza PROPERTIES DISABLED TRUE)  # ctest lists them as not run.
+endif()
 
 # Opens the sound output for a moment, in silence, and checks its pace.
 add_executable(sound_output_test audio/sound_output_test.mm audio/sound_output.mm)
