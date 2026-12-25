@@ -36,7 +36,8 @@ int main(int argc, char** argv) {
     [NSThread sleepForTimeInterval:0.3];  // Let it get going.
     const Settings settings;
     if (aloud) audio->in_menus(settings, 0), audio->test_whistle();
-    // GitHub's virtual Macs stand still now and then, which costs part of a second. A wrong pace is wrong in every one.
+    // GitHub's virtual Macs hold the sound up now and then, for 20 to 40 ms at a time. A pace that is really wrong is
+    // wrong in every second.
     const auto right = [](double pace) { return pace > 46000 && pace < 50000; };
     double pace = 0;
     for (int tries = 0; tries < 5 && !right(pace); ++tries) {
