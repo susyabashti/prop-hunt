@@ -27,8 +27,8 @@ kbd{font:inherit;border:2px solid currentColor;border-radius:7px;padding:0 6px;m
 .views button{border-color:transparent;background:none;color:var(--dark);padding:8px 15px;min-height:44px}.views button:hover{border-color:#cdb491}.views button[aria-pressed=true]{background:var(--sun);border-color:var(--dark)}
 .over{position:absolute;left:18px;right:18px;bottom:18px;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}.over>*{pointer-events:auto}
 .over button{color:var(--dark);background:#fffaf0;border-color:#cdb491}.over button:hover{border-color:var(--dark)}.over button[aria-pressed=true]{background:var(--sun);border-color:var(--dark)}
-.plaza{background:var(--sand) url(assets/plaza.webp) center 40%/cover}
-.plaza::before{content:"";position:absolute;inset:0;background:#17203a;opacity:var(--shade,0)}
+/* larger than the view, so that it can move with the player */
+.plaza::before{content:"";position:absolute;inset:-15% -5%;background:linear-gradient(rgb(23 32 58/var(--shade,0)) 0 0),url(assets/plaza.webp) center 40%/cover;transform:translateY(var(--drop,0)) rotate(var(--tilt,0deg)) scale(var(--near,1))}
 .plate{position:absolute;left:var(--side);top:22px;color:#fffaf0;background:#2b1d16e6;border-radius:18px;padding:12px 18px 13px}
 .plate b{display:block;font:400 26px/1.1 var(--display)}.plate span{font-size:15px;line-height:1.3;display:block;margin-top:3px}
 
@@ -65,6 +65,7 @@ section>h2{font-size:clamp(34px,4vw,54px)}section>h2+p{margin-top:12px;font-size
 .rack img{display:block;width:100%;height:auto;margin-bottom:8px;transition:transform .25s}.rack a:hover img{transform:translateY(-5px)}
 .item{margin-top:36px;display:grid;grid-template-columns:minmax(0,1.9fr) minmax(300px,1fr);gap:clamp(20px,2.6vw,44px);align-items:start;scroll-margin-top:90px}
 .item .stage{height:min(56vh,520px);min-height:340px}
+.picks{display:grid;gap:16px}.picks .over{top:18px;bottom:auto}
 .info{display:flex;flex-direction:column;gap:18px}
 .info h3{font-size:30px}.info h3+p{margin-top:-10px}
 dl{margin:0;display:grid;gap:12px}dt{font-weight:800;line-height:1.3}dd{margin:0}
