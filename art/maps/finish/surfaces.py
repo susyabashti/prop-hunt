@@ -81,6 +81,8 @@ class Surfaces:
                 u, v = -P[:, 2] * sign, P[:, 1]
             elif axis == 2:
                 u, v = P[:, 0] * sign, P[:, 1]
+            elif mat.endswith(":z"):                               # Boards that lie along Z.
+                u, v = P[:, 2], P[:, 0] * sign
             else:
                 u, v = P[:, 0], -P[:, 2] * sign
             uv = np.stack([u / size + slide[0], 1 - v / size + slide[1]], 1)

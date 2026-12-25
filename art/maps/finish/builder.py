@@ -13,6 +13,7 @@ from surfaces import Surfaces, bounds, picture_shift
 
 YAW = {(2, 1): 0, (2, -1): 180, (0, 1): 90, (0, -1): 270}      # Which way a wall faces.
 FACE = {"+z": 0, "-z": 180, "+x": 90, "-x": 270}
+CORNER = {(1, 1): 0, (1, -1): 90, (-1, -1): 180, (-1, 1): 270}   # How to turn what is made for a corner that faces +X and +Z.
 
 
 class Finish:
@@ -63,17 +64,9 @@ class Finish:
             with k.placed(here, yaw):
                 P.foot_stones(k, b - a)
         k = self.maker("corner")
-        for ax, sx, x, z0, z1, f0, t0, _ in runs:
-            for az, sz, z, x0, x1, f1, t1, _ in runs:
-                if ax != 0 or az != 2 or min(t0, t1) - max(f0, f1) < 1 or z1 - z0 < .7 or x1 - x0 < .7:
-                    continue
-                if abs((z1 if sz > 0 else z0) - z) < .02 and abs((x1 if sx > 0 else x0) - x) < .02:
-                    low, high = max(f0, f1), min(t0, t1)
-                    on_floor = self._on_floor(0, sx, x, z - sz * .3, low)
-                    # The stones are made for a corner that faces +X and +Z. Turn them to face the right way.
-                    yaw = {(1, 1): 0, (1, -1): 90, (-1, -1): 180, (-1, 1): 270}[sx, sz]
-                    with k.placed((x, low, z), yaw):
-                        P.corner_stones(k, high - low, .38 if on_floor else .02)
+        for x, z, sx, sz, low, high in outer_corners(runs):
+            with k.placed((x, low, z), CORNER[sx, sz]):
+                P.corner_stones(k, high - low, .38 if self._on_floor(0, sx, x, z - sz * .3, low) else .02)
 
     def _on_floor(self, axis, sign, at, along, foot):
         p = np.zeros(3)
@@ -100,18 +93,30 @@ class Finish:
                 with k.placed(at, 0 if way == 0 else 90):
                     P.coping(k, b - a, c1 - c0, mat)
 
+    def puddles(self, part, mat="puddle"):
+        """Shallow water on the ground, a little smaller than the solid that makes it splash."""
+        for i, s in enumerate(s for s in self.solids if s.get("part") == part):
+            k = self.maker(f"puddle{i}")
+            w, h, d = s["size"]
+            t = np.linspace(0, 2 * math.pi, 29)
+            edge = 1 + .10 * np.sin(t * 3 + i) + .06 * np.sin(t * 5 + 2 * i)
+            p = np.stack([np.stack([np.cos(t) * edge * r * w / 2, 0 * t + h, np.sin(t) * edge * r * d / 2], 1) for r in (.94, .5, 0)]) + s["at"]
+            k.grid(p, mat, p[..., [0, 2]] / P.metres(mat), flip=True)
+
     # ---------------------------------------------------------------- steps, ramps and railings
 
-    def steps(self):
+    def steps(self, wood=lambda s: ("oak", "timber")):
+        """Treads for every flight. `wood` names what the treads of a wooden one are made of, and what carries them."""
         for i, s in enumerate(s for s in self.solids if s.get("part") == "step"):
             k = self.maker(f"step{i}")
             (lo, hi), down = bounds(s), s["down"]
             wide, deep = (hi[0] - lo[0], hi[2] - lo[2]) if down[1] == "z" else (hi[2] - lo[2], hi[0] - lo[0])
             with k.placed(((lo[0] + hi[0]) / 2, hi[1], (lo[2] + hi[2]) / 2), FACE[down]):  # Facing down the flight.
                 if s["look"] == "wood":
-                    k.block((wide, .045, deep + .035), (0, -.0225, .0175), "oak", .012, grain="x")
-                    k.block((wide - .01, .165, .03), (0, -.125, deep / 2 - .014), "oak", .004, skip="-z", grain="x")
-                    k.block((wide - .06, .05, deep + .1), (0, -.22, -.02), "timber", .01, grain="z")
+                    top, under = wood(s)
+                    k.block((wide, .045, deep + .035), (0, -.0225, .0175), top, .012, grain="x")
+                    k.block((wide - .01, .165, .03), (0, -.125, deep / 2 - .014), top, .004, skip="-z", grain="x")
+                    k.block((wide - .06, .05, deep + .1), (0, -.22, -.02), under, .01, grain="z")
                 else:
                     n = max(1, round(wide / 1.05))
                     edge = np.linspace(-wide / 2, wide / 2, n + 1)
@@ -242,8 +247,11 @@ class Finish:
                 m = ((p + q) / 2, y - size[1] / 2, c) if way == "x" else (c, y - size[1] / 2, (p + q) / 2)
                 k.block((q - p, size[1], size[0]) if way == "x" else (size[0], size[1], q - p), m, mat, .018, skip="+y", wonk=.02, grain=way)
 
-    def gable(self, piece, wall="plaster:cream", inset=.35):
-        """A pitched roof of clay tiles, with plastered ends that stand `inset` back from its sides."""
+    def gable(self, piece, wall="plaster:cream", inset=.35, unseen=()):
+        """A pitched roof of clay tiles, with plastered ends that stand `inset` back from its sides.
+
+        `unseen` names the slopes that nobody in the map can see, 0 for the front and 180 for the back. They get a plain sheet.
+        """
         (w, rise, d), (x, y, z) = piece["size"], piece["at"]
         k = self.maker(f"gable{x}{z}")
         long, span = (w, d) if piece["ridge"] == "x" else (d, w)
@@ -253,7 +261,10 @@ class Finish:
             for yaw in (0, 180):
                 with k.placed((0, 0, 0), yaw):
                     with k.placed((0, 0, span / 2), turn=rot_y(180) @ rot_x(-pitch)):
-                        P.tiles(k, long, slope)
+                        if yaw in unseen:
+                            k.quad((-long / 2, .05, 0), (-long / 2, .05, slope), (long / 2, .05, slope), (long / 2, .05, 0), "far:roof")
+                        else:
+                            P.tiles(k, long, slope)
             P.ridge(k, (-long / 2, rise + .05, 0), (long / 2, rise + .05, 0))
             for s in (-1, 1):
                 e = long / 2 - inset
@@ -275,6 +286,16 @@ class Finish:
                 for sz in (-1, 1):
                     P.ridge(k, (sx * w / 2, .06, sz * d / 2), (0, rise + .06, 0))
             k.lathe([(.05, 0), (.10, .06), (.04, .14), (.07, .22), (0, .36)], "clay:pot", (0, rise + .05, 0), 12)
+
+
+def outer_corners(runs):
+    """Where two stretches of wall from `Surfaces.runs` meet in an outer corner: x, z, the way it faces along both, foot and top."""
+    for ax, sx, x, z0, z1, f0, t0, _ in runs:
+        for az, sz, z, x0, x1, f1, t1, _ in runs:
+            if ax != 0 or az != 2 or min(t0, t1) - max(f0, f1) < 1 or z1 - z0 < .7 or x1 - x0 < .7:
+                continue
+            if abs((z1 if sz > 0 else z0) - z) < .02 and abs((x1 if sx > 0 else x0) - x) < .02:
+                yield x, z, sx, sz, max(f0, f1), min(t0, t1)
 
 
 def timber_frame(k, w, h, t):
