@@ -423,8 +423,8 @@ float Ui::slider(WidgetId w, Rect track, float value, float low, float high, flo
     return value;
 }
 
-bool Ui::mute_button(WidgetId w, Rect r, float icon, bool muted) {
-    const Press p = press(w, r);
+bool Ui::mute_button(WidgetId w, Rect r, float2 reach, float icon, bool muted) {
+    const Press p = press(w, around(r.centre(), reach.x, reach.y));
     if (p.clicked) cue(muted ? Cue::kOn : Cue::kOff);
     if (p.focus > 0.01f) paint.push_opacity(p.focus), paint.box(r.grown(7), {.radius = 19, .line = 4, .line_colour = kSun}), paint.pop();
     // Muted, it stays down.

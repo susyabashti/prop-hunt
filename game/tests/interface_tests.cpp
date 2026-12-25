@@ -456,8 +456,8 @@ void teammates_can_be_muted() {
     CHECK(muted() == "Otto ", "the second row is %s", muted().c_str());
     g.press(Key::kPadUp), g.press(Key::kPadBottom), g.press(Key::kPadDown), g.press(Key::kPadBottom);
     CHECK(muted() == "Maya ", "a controller muted %s", muted().c_str());
-    g.point({417, 550}), g.press(Key::kMouseLeft);
-    CHECK(muted() == "Maya Nils ", "the pointer muted %s", muted().c_str());
+    g.point({387, 528}), g.press(Key::kMouseLeft);
+    CHECK(muted() == "Maya Nils ", "the pointer, beside the button, muted %s", muted().c_str());
 
     g.ui.handle({.what = W::kRelease, .key = Key::kTab});
     g.press(Key::kMouseLeft);

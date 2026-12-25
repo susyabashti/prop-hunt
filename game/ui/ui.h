@@ -115,7 +115,8 @@ public:
     float choice_width(const std::vector<std::string_view>& labels, float text) const;
     bool toggle(WidgetId w, float x, float y, bool on);                   // 72 x 40.
     float slider(WidgetId w, Rect track, float value, float low, float high, float step);
-    bool mute_button(WidgetId w, Rect r, float icon, bool muted);         // Whether this player is heard.
+    // Whether this player is heard. The button is small, so a press counts anywhere within `reach` around its middle.
+    bool mute_button(WidgetId w, Rect r, float2 reach, float icon, bool muted);
     void key_chip(float& x, float y, std::string_view label, bool pad, float size = 28, float text = 14);
     float key_chip_width(std::string_view label, float size = 28, float text = 14) const;
     void hints(float x, float y, const std::vector<Hint>& hints, Align align = Align::kLeft);

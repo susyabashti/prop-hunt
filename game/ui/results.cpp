@@ -43,7 +43,7 @@ void Interface::score_table(Rect r, const HudState& hud, Team team, bool whole_m
         float w = 0;
         if (m.can_mute && !whole_match) {
             const Rect button{r.right() - 308, y + 7, 38, 34};
-            if (ui_.mute_button(Ui::id("mute", m.number), button, 20, m.muted)) ask(Request::What::kMute, m.number);
+            if (ui_.mute_button(Ui::id("mute", m.number), button, {66, 52}, 20, m.muted)) ask(Request::What::kMute, m.number);
             const float marks = (m.alive ? 0.f : 26.f) + (m.muted ? p.measure("Muted", body(14)) + 12 : m.talking ? 28.f : 0.f);
             w = ui_.text_within(name, r.x + 84, y + 13, button.x - 24 - marks - r.x - 84, letters);
         } else {

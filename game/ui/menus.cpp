@@ -242,7 +242,7 @@ void Interface::lobby_team(Rect r, bool hunters) {
             float x = row.right() - 19;
             if (m.can_mute) {
                 x -= 44;
-                if (ui_.mute_button(Ui::id("lobby-mute", m.number), {x, row.y + 13, 44, 40}, 24, m.muted)) ask(Request::What::kMute, m.number);
+                if (ui_.mute_button(Ui::id("lobby-mute", m.number), {x, row.y + 13, 44, 40}, {72, 66}, 24, m.muted)) ask(Request::What::kMute, m.number);
                 x -= 12;
             }
             const TextStyle state = body(15, m.ready ? (m.you ? kInk : kReady) : m.you ? kInk : kMute).at(Align::kRight);
