@@ -317,6 +317,61 @@ static void kept_shadows_cover_the_view() {
     printf("Walking and looking around redraws %.2f of 4 still shadow maps a frame, at most %zu at once\n", double(drawn) / 1000, most);
 }
 
+// Something at rest has its shadow in the kept maps. When it moves, the old shadow must go within a few frames, and at
+// no time may its shadow be missing or be drawn where it is not.
+static void things_at_rest_keep_their_shadows() {
+    Scene s = make_greybox(GreyboxLoad::kNormal);
+    Instance prop = s.instances[0];
+    prop.moves = prop.shown = true;
+    prop.transform = translation({1, 0, -3});
+    const size_t it = s.instances.size();
+    s.instances.push_back(prop);
+    StillShadows keeper;
+    RestingShadows resting;
+    CameraPose pose;
+    pose.position = {0, 1.6f, 0};
+    float3 in_map[PH_CASCADES];  // Where each kept map shows it.
+    bool has[PH_CASCADES] = {};
+    int redrawn = 0, wrong_for = 0, longest_wrong = 0, missing = 0, twice = 0;
+    const auto frame = [&](uint32_t n) {
+        resting.watch(s);
+        GpuFrame f = make_frame(s, s.daylight.look(), pose, 1600, 1000, float(n) / 120, n, nullptr);
+        const uint32_t redraw = keeper.update(f, n, resting.wrong(), resting.missing());
+        const float3 at = s.instances[it].transform.c[3].xyz();
+        bool wrong = false;
+        for (int c = 0; c < PH_CASCADES; ++c) {
+            if (redraw >> c & 1) {
+                resting.redrawn(c);
+                ++redrawn;
+                has[c] = s.instances[it].shown && resting.at_rest(it);
+                in_map[c] = at;
+            }
+            const bool right = has[c] && s.instances[it].shown && length(in_map[c] - at) < 1e-3f;
+            wrong |= has[c] && !right;
+            missing += resting.kept(it, c) && !right;  // Then nobody draws it where it is.
+            twice += !resting.kept(it, c) && right && s.instances[it].shown && n > 200 && n < 300;
+        }
+        wrong_for = wrong ? wrong_for + 1 : 0;
+        longest_wrong = std::max(longest_wrong, wrong_for);
+    };
+    uint32_t n = 0;
+    for (; n < 600; ++n) frame(n);
+    for (int c = 0; c < PH_CASCADES; ++c) CHECK(resting.kept(it, c), "map %d never took over an object at rest", c);
+    CHECK(redrawn <= 2 * PH_CASCADES, "%d maps drawn while nothing moved", redrawn);
+    for (; n < 700; ++n) {  // It rolls away.
+        s.instances[it].transform = translation({1 + float(n - 599) * 0.02f, 0, -3});
+        frame(n);
+        for (int c = 0; c < PH_CASCADES; ++c) CHECK(!resting.kept(it, c), "map %d kept something that moves", c);
+    }
+    for (; n < 1300; ++n) frame(n);
+    for (int c = 0; c < PH_CASCADES; ++c) CHECK(resting.kept(it, c), "map %d did not take it over again", c);
+    s.instances[it].shown = false;  // Someone turned into something else, and this shape is gone.
+    for (; n < 1310; ++n) frame(n);
+    for (int c = 0; c < PH_CASCADES; ++c) CHECK(!has[c], "map %d still shows something that is gone", c);
+    CHECK(longest_wrong <= PH_CASCADES, "an old shadow stayed for %d frames", longest_wrong);
+    CHECK(missing == 0 && twice == 0, "the shadow was missing %d times and drawn twice %d times", missing, twice);
+}
+
 int main() {
     maths_is_right();
     materials_do_not_create_light();
@@ -333,6 +388,7 @@ int main() {
     walls_stop_players();
     view_skips_what_it_cannot_see();
     kept_shadows_cover_the_view();
+    things_at_rest_keep_their_shadows();
     check_models();
     check_maps();
     return report();

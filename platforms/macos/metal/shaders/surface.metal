@@ -251,8 +251,8 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     s.normal = n;
     s.tangent = unit_or(in.tangent.xyz - n * dot(in.tangent.xyz, n), float3(0));
     s.view = to_eye / eye_distance;
-    s.diffuse = look.base * (1 - metallic);
-    s.f0 = mix(float3(0.04f), look.base, metallic);
+    s.diffuse = mediump3(look.base * (1 - metallic));
+    s.f0 = mediump3(mix(float3(0.04f), look.base, metallic));
     // Tight bevels seen from far away hold many angles in one pixel. Widen the highlight to match,
     // so edges glow steadily and never flicker.
     float3 dx = dfdx(smooth_normal), dy = dfdy(smooth_normal);
@@ -262,9 +262,9 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     s.anisotropy = m.rough_coat.w;
     s.coat = m.rough_coat.y;
     s.coat_roughness = sqrt(sqrt(saturate(sq(sq(m.rough_coat.z)) + spread)));
-    s.sheen = m.sheen.xyz;
+    s.sheen = mediump3(m.sheen.xyz);
     s.sheen_roughness = m.sheen.w;
-    s.subsurface = m.subsurface.xyz;
+    s.subsurface = mediump3(m.subsurface.xyz);
     s.subsurface_strength = m.subsurface.w;
 
     float2 uv = in.position.xy * f.screen.zw;
@@ -272,10 +272,9 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
 
     // Sun.
     float facing = dot(smooth_normal, f.sun_direction.xyz);
-    if (facing > -0.6f * s.subsurface_strength) {
-        float visible = sun_visible(in.world, smooth_normal, view_depth, in.position.xy, t.shadow, f);
-        if (visible > 0) colour += shade_light(s, f.sun_direction.xyz, f.sun_colour.xyz, visible);
-    }
+    bool faces_sun = facing > -0.6f * s.subsurface_strength;
+    float visible = sun_visible(faces_sun, in.world, smooth_normal, view_depth, in.position.xy, t.shadow, f);
+    if (faces_sun && visible > 0) colour += shade_light(s, f.sun_direction.xyz, f.sun_colour.xyz, visible);
     // Lamps.
     for (uint left = in.lamps; left != 0; left &= left - 1) {
         uint i = ctz(left);
@@ -307,12 +306,13 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     float3 least = f.open_average.xyz * 0.03f;
     around += least * saturate(1 - luminance(around) / luminance(least));
     // Light also bounces inside a pale crevice, so pale surfaces darken less.
-    float3 a = 2.0404f * s.diffuse - 0.3324f, b = -4.7951f * s.diffuse + 0.6417f, c = 2.7552f * s.diffuse + 0.6903f;
-    float3 soft_ao = max(float3(ao), ((ao * a + b) * ao + c) * ao);
-    float3 ambient = around * s.diffuse * soft_ao;
-    if (s.subsurface_strength > 0) ambient += bounce_light(bounce, in.world, -n, f) * s.subsurface * s.diffuse * (0.25f * s.subsurface_strength);
+    half3 a = 2.0404h * s.diffuse - 0.3324h, b = -4.7951h * s.diffuse + 0.6417h, c = 2.7552h * s.diffuse + 0.6903h;
+    half dim = half(ao);
+    half3 soft_ao = max(half3(dim), ((dim * a + b) * dim + c) * dim);
+    float3 ambient = around * float3(s.diffuse * soft_ao);
+    if (s.subsurface_strength > 0) ambient += bounce_light(bounce, in.world, -n, f) * float3(s.subsurface * s.diffuse * (0.25h * s.subsurface_strength));
     float2 response = environment_response(s.roughness, n_v);
-    float reflect_ao = saturate(pow(n_v + ao, exp2(-16 * s.roughness - 1)) - 1 + ao);
+    float reflect_ao = saturate(pow(n_v + ao, exp2(-16 * float(s.roughness) - 1)) - 1 + ao);
     float3 r = reflect(-s.view, n);
     float3 local_light = bounce_average(bounce, in.world + n * 0.3f, f);
     // Edge light on Hunters. It fades indoors, where nothing bright is behind them.
@@ -323,9 +323,9 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     // Whatever was just hit glows at its edges for a moment: a living Prop, a decoy and an ordinary object alike.
     if (uint struck = in.flags >> PH_STRUCK_SHIFT & 255) colour += hit_glow(n_v, float(struck) / 255);
     float3 mirrored = reflection_from(in.world, r, s.roughness, local_light, t, f);
-    ambient += mirrored * (s.f0 * response.x + response.y) * reflect_ao;
+    ambient += mirrored * (float3(s.f0) * response.x + response.y) * reflect_ao;
     float sheen_amount = max(s.sheen.x, max(s.sheen.y, s.sheen.z));
-    if (sheen_amount > 0) ambient += s.sheen * around * (sheen_response(s.sheen_roughness, n_v) * ao);
+    if (sheen_amount > 0) ambient += float3(s.sheen) * around * (sheen_response(s.sheen_roughness, n_v) * ao);
     if (s.coat > 0) {
         float cf = (0.04f + 0.96f * fifth_power(1 - n_v)) * s.coat;
         ambient = ambient * (1 - cf) + reflection_from(in.world, r, s.coat_roughness, local_light, t, f) * (cf * reflect_ao);

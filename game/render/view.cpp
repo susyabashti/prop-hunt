@@ -25,7 +25,7 @@ float flicker(float seconds, uint32_t lamp) {
 
 }  // namespace
 
-uint32_t StillShadows::update(GpuFrame& f, uint32_t frame_number) {
+uint32_t StillShadows::update(GpuFrame& f, uint32_t frame_number, uint32_t wrong, uint32_t missing) {
     uint32_t redraw = 0;
     int soonest = -1;
     float most_used = 0.5f;  // Below this there is no hurry.
@@ -42,14 +42,47 @@ uint32_t StillShadows::update(GpuFrame& f, uint32_t frame_number) {
         if (!have_ || used > 0.95f || (sun_moved && turn)) redraw |= 1u << i;
         else if (used > most_used) most_used = used, soonest = i;
     }
-    // Spread the work: when no map is due, draw the one that will be due first.
+    // Spread the work: when no map is due, correct a wrong one, nearest first, or draw the one that will be due first.
+    // Taking over objects at rest only saves time later, so that happens at most once a second for each map.
+    if (!redraw && wrong) redraw = wrong & -wrong;
     if (!redraw && soonest >= 0) redraw = 1u << soonest;
+    for (int i = 0; i < PH_CASCADES && !redraw; ++i)
+        if (missing >> i & 1 && frame_number - drawn_at_[i] > 120) redraw = 1u << i;
     for (int i = 0; i < PH_CASCADES; ++i) {
-        if (redraw >> i & 1) kept_[i] = f.shadow_matrix[i];
+        if (redraw >> i & 1) kept_[i] = f.shadow_matrix[i], drawn_at_[i] = frame_number;
         else f.shadow_matrix[i] = kept_[i];
     }
     have_ = true;
     return redraw;
+}
+
+void RestingShadows::watch(const Scene& scene) {
+    things_.resize(scene.instances.size());
+    missing_ = 0;
+    for (size_t i = scene.still_count(); i < things_.size(); ++i) {
+        const Instance& now = scene.instances[i];
+        Thing& t = things_[i];
+        // Measured from where it came to rest, so that something creeping along is noticed in the end.
+        float moved = 0;
+        for (int c = 0; c < 4; ++c) {
+            const float4 d = now.transform.c[c] - t.transform.c[c];
+            moved = max(moved, max(max(abs(d.x), abs(d.y)), abs(d.z)));
+        }
+        const bool changes_shape = scene.meshes[now.mesh].bend >= 0;
+        if (moved > 1e-4f || now.mesh != t.mesh || now.shown != t.shown || changes_shape || now.in_hand) {
+            wrong_ |= t.maps;
+            t = {now.transform, now.mesh, 0, 0, now.shown};
+        } else if (t.frames < kRestFrames) {
+            ++t.frames;
+        }
+        if (t.shown && t.frames >= kRestFrames) missing_ |= ~t.maps & ((1u << PH_CASCADES) - 1);
+    }
+}
+
+void RestingShadows::redrawn(int cascade) {
+    for (Thing& t : things_)
+        if (t.shown && t.frames >= kRestFrames) t.maps |= 1u << cascade;
+    wrong_ &= ~(1u << cascade);
 }
 
 uint32_t lamps_reaching(const Scene& scene, const Instance& object) {

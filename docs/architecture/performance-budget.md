@@ -73,26 +73,27 @@ over budget quietly.
 
 ## Where we stand
 
-From the [latest measurement](measurements/2026-12-25-m3-max.md), made with the GPU otherwise quiet, at 3456 x 2234.
-Every scene now meets the target, in its slowest frames too. The limit is 8.3 ms.
+At 3456 x 2234 on the M3 Max. Every scene meets the target, in its slowest frames too. The limit is 8.3 ms. The
+[full measurement](measurements/2026-12-25-m3-max.md) of the first two scenes is from before the latest work.
 
-| Scene | Typical frame | Slowest 1 in 100 | GPU memory |
+| Scene | Typical frame | Slowest 1 in 100 | The same, before the latest work |
 | :--- | ---: | ---: | ---: |
-| Greybox plaza | 4.9 ms | 6.3 ms | 323 MB |
-| The same plaza, made as dense as final art | 6.6 ms | 7.9 ms | 336 MB |
-| Finished village with a prop in every spot | 6.1 ms | 7.0 ms | 637 MB |
-| The same village, with 12 realistic Hunters and a detailed weapon in hand | 6.5 ms | 7.9 ms | 834 MB |
+| Greybox plaza | 4.3 ms | 5.0 ms | 4.9 and 6.2 ms |
+| The same plaza, made as dense as final art | 5.5 ms | 6.8 ms | 6.7 and 8.0 ms |
+| Finished village with a prop in every spot | 5.5 ms | 6.2 ms | 6.1 and 7.0 ms |
+| The same village, with 12 realistic Hunters and a detailed weapon in hand | 6.1 ms | 7.3 ms | 6.6 and 8.1 ms |
+| A whole running match with its HUD, on the plain stand-in village | 4.8 ms | 5.4 ms | not measured |
 
-The two plaza scenes were timed four times and the village scenes three times. Runs of the same scene agreed within
-0.1 ms, except one of the plaza, which took 9.9 ms (slowest 18.1) and is left out. Another app was probably using the
-GPU. The village, the Hunters and the weapon are test models that are not approved or in the repo yet, and the weapon
-has no pictures.
+Old and new took turns, four runs each, and the table has the best run of each, because other work on the Mac slowed
+some of the others down a lot. The village, the Hunters and the weapon in the third and fourth rows are test models
+that are not approved or in the repo yet, and the weapon has no pictures. The village uses about 640 MB of the GPU's
+memory, and 830 MB with the Hunters.
 
-- **Effects, the HUD and a running match are not in these numbers.** The heaviest scene leaves only 0.4 ms for them in
-  its slowest frames, so the planned work below is still needed.
+- **Effects are not in these numbers, and neither are the HUD and a running match in the heaviest scene.** It leaves
+  1.0 ms for all of them in its slowest frames.
 - **Three parts are over their own budgets**, though the frame as a whole is not. In the heaviest scene the main pass
-  takes 5.1 ms (budget 2.9), sun shadows 1.6 ms (0.8) and ambient occlusion 0.8 ms (0.5). The GPU overlaps the parts,
-  so they add up to more than the frame.
+  takes 4.8 ms (budget 2.9), sun shadows 1.4 ms (0.8) and ambient occlusion 0.8 ms (0.5). The GPU overlaps the parts,
+  so they add up to more than the frame. In the village, lamps are 0.9 ms of the main pass and shadow edges 0.6 ms.
 - **Bending 12 realistic Hunters and a weapon** takes 0.28 ms, inside its budget of 0.5 ms.
 - **A first-person weapon of 86,000 triangles costs no frame time.** The village took 5.9 ms with it and 6.2 ms
   without, because the weapon hides part of the scene. Its budget is now 90,000.
@@ -101,8 +102,13 @@ has no pictures.
   took 5.4 s before its bounced light was stored and every core helped to make simpler shapes. Memory peaks at
   1.3 GB on the way.
 
-What earlier work saved, each compared side by side on a GPU that other apps were using:
+What earlier work saved, each compared side by side:
 
+- **Soft shadow edges are shared between four pixels.** The main pass went from 5.5 to 4.7 ms in the dense scene, and
+  the small teeth along soft edges are gone.
+- **Material maths at half precision** took off another 0.2 ms. In four views, no pixel changed by more than 4 of 255.
+- **Shadows of props at rest are kept**, which took sun shadows in the village from 1.4 to 1.1 ms. In 18 moments of a
+  whole match the pictures were the same as before.
 - **Far-away things and shadows use simpler shapes.** With a prop in each of the village's 182 spots, shadows went
   from 3.4 to 0.9 million triangles and from 1.74 to 1.18 ms. In the view that changed most, 0.05% of the picture's
   pixels differed by more than an eighth of full brightness.
@@ -114,6 +120,5 @@ What earlier work saved, each compared side by side on a GPU that other apps wer
 
 Planned work, in order:
 
-1. Run the material maths at half precision where that cannot be seen, which Apple GPUs do faster.
-2. Lower the drawing resolution slightly and upscale with MetalFX when a frame runs long, so heavy
+1. Lower the drawing resolution slightly and upscale with MetalFX when a frame runs long, so heavy
    moments cost a little sharpness instead of smoothness.

@@ -74,7 +74,10 @@ are the palette names from there. `ui.json` repeats the values so it can be used
 
 - **Clock and score** (top centre). Phase name under the time, round wins on each side, and how many
   Props are still hiding. In Final Frenzy the clock turns yellow.
-- **Whistle countdown** (Props, bottom centre). A ring that drains over 20 to 25 seconds. In the last
+- **Room for the Prop** (Props). A small Prop stands low in the middle of the picture, so nothing covers
+  the bottom centre. Health is in the left corner under the teammates. The whistle, the charges and the
+  key hints are in the right corner, and so is the name of the teammate you watch.
+- **Whistle countdown** (Props, bottom right). A ring that drains over 20 to 25 seconds. In the last
   5 seconds it turns yellow and ticks. While whistling it is a solid yellow disc with a red edge and
   two spreading rings. Hunters never see the countdown.
 - **Health** (Props). A picture of the current form, its size tier and its health. Below 40% the bar

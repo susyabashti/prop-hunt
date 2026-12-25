@@ -13,8 +13,7 @@ namespace {
 const float2 kMiddle{720, 450};
 constexpr Colour kBright = rgb(0xfffaf0);
 constexpr float kFeedStays = 7;
-// How much room the bottom row needs with the team list beside it.
-constexpr float kPropPanelWidth = 1230, kPropCardsWidth = 1290;
+constexpr float kPropCardsWidth = 1290;  // How much room the cards need with the team list beside them.
 
 const char* stage_name(Stage s) {
     switch (s) {
@@ -137,16 +136,15 @@ void Interface::feed(const HudState& hud) {
     release();
 }
 
-void Interface::team_list(const HudState& hud) {
+void Interface::team_list(const HudState& hud, bool above_health) {
     Painter& p = ui_.paint;
     anchor(-1, 1);
     int count = 0;
     for (const HudPlayer& m : hud.players) count += m.team == hud.team && !m.you;
-    float y = 877 - 41 * float(count);
+    float y = 877 - 41 * float(count) - 104 * ui_.glide(Ui::id("team-list"), above_health ? 1 : 0, 0.3f);
     // Long names stop short of what is in the middle.
     const bool cards = hud.team == Team::kProps && hud.prop.choosing;
-    const float middle = cards ? 462 * scale_for(kPropCardsWidth) : 418 * scale_for(kPropPanelWidth);
-    const float widest = (whole().w * 0.5f - middle - 6) / scale_for(0) - 32;
+    const float widest = cards ? (whole().w * 0.5f - 462 * scale_for(kPropCardsWidth) - 6) / scale_for(0) - 32 : 310;
     for (const HudPlayer& m : hud.players) {
         if (m.team != hud.team || m.you) continue;
         const bool here = m.alive && m.connected;
@@ -495,7 +493,7 @@ void Interface::prop_hud(const HudState& hud) {
     }
     clock(hud);
     feed(hud);
-    team_list(hud);
+    team_list(hud, !me.choosing);
     frenzy_banner(hud);
     if (me.choosing) return prop_choosing(hud);
 
@@ -508,35 +506,39 @@ void Interface::prop_hud(const HudState& hud) {
     }
     release();
 
-    anchor(0, 1, kPropPanelWidth);
+    // A small Prop stands low in the middle of the picture, so everything here keeps to the two corners.
+    anchor(-1, 1);
     // What you are, and how much you can take.
     if (me.form != last_form_) last_form_ = me.form, form_age_ = 0;
     form_age_ += ui_.seconds();
-    const Rect panel{302, 758, 326, 92};
+    const Rect panel{32, 778, 326, 92};
     ui_.smoke(panel, 26, 0.62f);
     const float change = form_age_ / kChangeForm;
     const float grow = ui_.calm || change >= 1 ? 1 : change < 0.55f ? mix(0.85f, 1.12f, ease_out(change / 0.55f)) : mix(1.12f, 1.f, ease_out((change - 0.55f) / 0.45f));
-    const Rect portrait = around({349, 804}, 74 * grow, 74 * grow);
+    const Rect portrait = around({79, 824}, 74 * grow, 74 * grow);
     if (const PictureId picture = form_picture(me.form)) p.picture(picture, portrait);
     else p.icon("prop", portrait.grown(-9), kPaper);
     const char* tier = me.form >= 0 && me.form < int(forms.size()) ? tier_name(forms[size_t(me.form)].tier) : "";
     const float tier_w = p.measure(tier, body(14));
-    ui_.text_within(form_name(me.form), 400, 775.6f, 208 - tier_w - 10, display(21, kPaper));
-    p.text(tier, 608, 780.6f, body(14, kPaper).at(Align::kRight));
+    ui_.text_within(form_name(me.form), 130, 795.6f, 208 - tier_w - 10, display(21, kPaper));
+    p.text(tier, 338, 800.6f, body(14, kPaper).at(Align::kRight));
     const float full = float(max(me.max_health, 1)), part = saturate(float(me.health) / full);
     const bool low = part < 0.4f;
     const std::string number = std::to_string(std::max(me.health, 0));
     const float bar_w = 208 - Painter::digits_width(number, 22) - 10;
-    const Rect bar{400, 812.4f, bar_w, 16};
+    const Rect bar{130, 832.4f, bar_w, 16};
     p.box(bar.grown(2.5f), {.radius = 10.5f, .line = 2.5f});
     p.fill(bar, kPaper.with(0.2f), 8);
     const float behind = ui_.glide(Ui::id("health-behind"), part, 0.2f, 0.7f);  // The part just lost shrinks away.
     if (behind > part) p.fill({bar.x, bar.y, max(bar.w * behind, 16.f), 16}, kPaper, 8);
     if (part > 0) p.box({bar.x, bar.y, max(bar.w * part, 16.f), 16}, {.fill = low ? kHunter : kProp, .radius = 8, .top = 4, .top_colour = kWhite.with(0.3f)});
-    p.digits(number, 608, 807.4f, display(22, low ? kSun : kPaper).at(Align::kRight));
+    p.digits(number, 338, 827.4f, display(22, low ? kSun : kPaper).at(Align::kRight));
+
+    release();
 
     // The whistle.
-    const float2 ring{720, 804};
+    anchor(1, 1);
+    const float2 ring{1062, 804};
     if (me.whistling) {
         const float t = float(std::fmod(ui_.now(), 0.9));
         if (ui_.calm) {
@@ -549,19 +551,19 @@ void Interface::prop_hud(const HudState& hud) {
         }
         p.box(around(ring, 132, 132), {.fill = kSun, .radius = 66});
         p.arc(ring, 57, 9, 0, 360, kHunter, 2.5f);
-        p.icon("whistle", {703.5f, 776.5f, 33, 33}, kInk);
-        p.text("Whistling", 720, 809.5f, display(19).at(Align::kCentre));
+        p.icon("whistle", {ring.x - 16.5f, 776.5f, 33, 33}, kInk);
+        p.text("Whistling", ring.x, 809.5f, display(19).at(Align::kCentre));
     } else {
         p.box(around(ring, 132, 132), {.fill = kInk.with(ui_.solid ? 1.f : 0.66f), .radius = 66, .line = 1.5f, .line_colour = kPaper.with(0.16f), .shadow = {8, 24, kInk.with(0.22f)}, .behind = ui_.solid ? 0.f : 16.f});
         p.arc(ring, 57, 10, 0, 360, kPaper.with(0.2f));
         const bool due = me.whistle_in >= 0, soon = due && me.whistle_in <= 5;
-        p.icon("whistle", {703.5f, due ? 764.f : 787.f, 33, 33}, due ? kPaper : kPaper.with(0.5f));
+        p.icon("whistle", {ring.x - 16.5f, due ? 764.f : 787.f, 33, 33}, due ? kPaper : kPaper.with(0.5f));
         if (due) {
             const float left = saturate(me.whistle_in / max(me.whistle_every, 1.f));
             if (left > 0.004f) p.arc(ring, 57, 9, 0, 360 * left, soon ? kSun : kQuiet, 2.5f);
             const float into = std::ceil(me.whistle_in) - me.whistle_in, beat = soon && !ui_.calm ? 0.14f * (1 - ease_out(into / 0.3f)) : 0;
-            p.push_turn({720, 821}, 0, 1 + beat);
-            p.digits(std::to_string(int(std::ceil(me.whistle_in))), 720, 795, display(45, soon ? kSun : kPaper).at(Align::kCentre));
+            p.push_turn({ring.x, 821}, 0, 1 + beat);
+            p.digits(std::to_string(int(std::ceil(me.whistle_in))), ring.x, 795, display(45, soon ? kSun : kPaper).at(Align::kCentre));
             p.pop();
         }
     }
@@ -576,7 +578,7 @@ void Interface::prop_hud(const HudState& hud) {
     const bool pad = ui_.device() == Device::kController;
     for (int i = 0; i < 3; ++i) {
         const Charge& c = charges[i];
-        const Rect r{820 + 90 * float(i), 752.5f, 66, 66};
+        const Rect r{1162 + 90 * float(i), 752.5f, 66, 66};
         p.push_opacity(c.left > 0 ? 1 : 0.7f);
         ui_.smoke(r, 21, 0.62f);
         // Using one makes its button jump.
@@ -611,8 +613,8 @@ void Interface::prop_hud(const HudState& hud) {
     const TextStyle t = Ui::on_scene(15);
     float width = 24 - 26;
     for (const Hint& h : keys) width += ui_.key_chip_width(pad ? h.pad : h.keys) + 9 + p.measure(h.does, t) + 26;
-    ui_.smoke({720 - width * 0.5f, 678, width, 44}, 16, 0.5f);
-    ui_.hints(720, 686, keys, Align::kCentre);
+    ui_.smoke({1408 - width, 678, width, 44}, 16, 0.5f);
+    ui_.hints(1396, 686, keys, Align::kRight);
     release();
 }
 
@@ -653,23 +655,23 @@ void Interface::prop_popped(const HudState& hud) {
     for (const HudPlayer& m : hud.players)
         if (m.name == hud.watching && !m.you) watched = &m;
     if (!watched) return;
-    anchor(0, 1);
+    anchor(1, 1);  // In the corner, because the Prop being watched stands in the middle.
     const float name_w = max(p.measure(watched->name, display(24)), p.measure("Watching", body(14)));
     const PictureId picture = form_picture(watched->form);
     const float bar_w = 18 + 34 + 18 + 52 + 18 + name_w + (picture ? 18 + 58 : 0) + 18 + 34 + 18;
-    const Rect bar{720 - bar_w * 0.5f, 782, bar_w, 78};
+    const Rect bar{1408 - bar_w, 792, bar_w, 78};
     ui_.smoke(bar, 26, 0.62f);
     const bool pad = ui_.device() == Device::kController;
     x = bar.x + 18;
-    ui_.key_chip(x, 804, "←", pad, 34, 17);
+    ui_.key_chip(x, 814, "←", pad, 34, 17);
     x += 18;
-    ui_.player_badge({x, 795, 52, 52}, player_colour(watched->colour), true, 3, 16);
+    ui_.player_badge({x, 805, 52, 52}, player_colour(watched->colour), true, 3, 16);
     x += 70;
-    p.text("Watching", x, 798, body(14, kPaper));
-    p.text(watched->name, x, 816.8f, display(24, kPaper));
+    p.text("Watching", x, 808, body(14, kPaper));
+    p.text(watched->name, x, 826.8f, display(24, kPaper));
     x += name_w + 18;
-    if (picture) p.picture(picture, {x, 792, 58, 58}), x += 76;
-    ui_.key_chip(x, 804, "→", pad, 34, 17);
+    if (picture) p.picture(picture, {x, 802, 58, 58}), x += 76;
+    ui_.key_chip(x, 814, "→", pad, 34, 17);
     release();
 }
 

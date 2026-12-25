@@ -102,7 +102,10 @@ public:
         PerFrame& mine = frames_[slot];
 
         GpuFrame f = make_frame(scene, scene.daylight.look(), pose, width_, height_, seconds, frame_number_, have_previous_ ? &previous_ : nullptr);
-        const uint32_t redraw = still_shadows_.update(f, frame_number_);
+        resting_.watch(scene);
+        const uint32_t redraw = still_shadows_.update(f, frame_number_, resting_.wrong(), resting_.missing());
+        for (int i = 0; i < PH_CASCADES; ++i)
+            if (redraw >> i & 1) resting_.redrawn(i);
         id<MTLCommandBuffer> commands = [queue_ commandBuffer];
         commands.label = @"Frame";
         choose_light(commands, scene.daylight);
@@ -642,16 +645,24 @@ private:
                 }
                 picked_.clear();
             };
-            for (uint32_t i : camera ? order_ : moving ? moving_order_ : still_order_) {
+            const auto add = [&](uint32_t i) {
                 const Instance& s = scene.instances[i];
-                if (!camera && (s.transparent || !s.casts_shadow || spheres_[i].w < smallest)) continue;
-                if (!(s.in_hand ? held_culler : culler).sees(spheres_[i].xyz(), spheres_[i].w)) continue;
+                if (!camera && (s.transparent || !s.casts_shadow || spheres_[i].w < smallest)) return;
+                if (!(s.in_hand ? held_culler : culler).sees(spheres_[i].xyz(), spheres_[i].w)) return;
                 if (moving) views[v].area = both(views[v].area, area_of(f.shadow_matrix[cascade], (&f.cascade_texel.x)[cascade], spheres_[i]));
                 if (shape != s.mesh || kind != kind_of(s)) list_picked();
                 shape = s.mesh, kind = kind_of(s);
                 const float away = max(0.f, length(spheres_[i].xyz() - eye) - spheres_[i].w), scale = spheres_[i].w / max(scene.meshes[s.mesh].radius, 1e-6f);
                 const float unseen = camera ? away * (s.in_hand ? held_pixel : pixel) * kUnseen : (&f.cascade_texel.x)[cascade];
                 picked_.push_back({version_of(scene, s.mesh, scale, scene.full_shapes ? -1 : unseen, !camera), i});
+            };
+            if (camera) {
+                for (uint32_t i : order_) add(i);
+            } else {
+                if (!moving) for (uint32_t i : still_order_) add(i);
+                // A kept map also has everything that is at rest. The rest is added to it each frame.
+                for (uint32_t i : moving_order_)
+                    if (resting_.kept(i, cascade) != moving) add(i);
             }
             list_picked();
         }
@@ -963,6 +974,7 @@ private:
     std::vector<float4> spheres_;
     std::vector<uint32_t> order_, still_order_, moving_order_;
     StillShadows still_shadows_;
+    RestingShadows resting_;
     bool had_moving_[PH_CASCADES] = {};
     MTLScissorRect had_area_[PH_CASCADES] = {};  // Where moving things were last drawn in each map.
     const std::vector<Mesh>* scene_meshes_ = nullptr;
