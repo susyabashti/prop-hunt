@@ -127,7 +127,8 @@ A map is a folder in `content/maps/`: `village`, `workshop` or `harbor`.
 - **`map.glb`** holds everything that never moves, in pieces of 8 metres or less, so the game can skip what is out
   of view. Pieces that look the same should share one mesh. It has no bones, no expressions and no collision
   shapes. Until it exists, the game draws the solids from `map.json` in plain colours, so a layout can be walked
-  before its art is made.
+  before its art is made. Grass uses a material named `Grass`. Its pieces have their origin at the height of the
+  ground, because the game bends each blade by how far above that it is.
 - **`map.json`** holds everything else, and is all the match server reads. Distances are in metres, angles in
   degrees, north is -Z, and `turn` is a rotation as x, y, z, w.
 
@@ -145,7 +146,9 @@ A map is a folder in `content/maps/`: `village`, `workshop` or `harbor`.
 | `sounds` | Optional. Things that are heard all the time: `sound`, which is `fountain`, `gears` or `lantern`, and `at` |
 | `reflection` | Optional. `at` is where the picture that shiny things reflect is taken, and `lo` and `hi` the open space around it. Without it, the middle of the map |
 
-Materials are `stone`, `wood`, `metal`, `ceramic`, `glass`, `fabric`, `rubber`, `plaster`, `water` and `flesh`.
+Materials are `stone`, `wood`, `metal`, `ceramic`, `glass`, `fabric`, `rubber`, `plaster`, `water` and `flesh`. They
+decide how a bullet hit looks and what a landing raises. A puddle is a very thin `water` solid, and whatever lands or
+moves in it splashes.
 
 ## Textures
 

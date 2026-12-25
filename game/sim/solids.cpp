@@ -283,6 +283,21 @@ bool Solids::clear(float3 from, float3 direction, float length, const Skip& skip
     return !geometry_->map->CastRay(ray, {}, found);
 }
 
+float Solids::light(float3 from, float3 direction, float length, float3& normal) const {
+    constexpr float kStep = 0.12f;
+    Skip skip;
+    skip.all_bodies = true;
+    RayHit hit;
+    float done = 0;
+    for (int i = 0; i < 8 && done < length; ++i) {
+        if (!ray(from + direction * done, direction, length - done, skip, hit)) return length;
+        done += hit.distance;
+        if (!hit.see_through) return normal = hit.normal, done;
+        done += kStep;
+    }
+    return length;
+}
+
 bool Solids::ray(float3 from, float3 direction, float length, const Skip& skip, RayHit& hit) const {
     bool any = false;
     float nearest = length;
