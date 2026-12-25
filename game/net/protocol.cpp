@@ -153,6 +153,7 @@ Bytes write_welcome(const Welcome& w) {
     out.bits(w.player, 4);
     write_u64(out, w.token);
     out.bits(uint32_t(w.map), 4);
+    out.bits(w.map_print, 32);
     write_rules(out, w.rules);
     return out.bytes();
 }
@@ -160,6 +161,7 @@ bool read_welcome(BitReader& in, Welcome& w) {
     w.player = uint8_t(in.bits(4));
     w.token = read_u64(in);
     w.map = MapId(in.bits(4));
+    w.map_print = in.bits(32);
     read_rules(in, w.rules);
     return in.ok() && w.player < kMaxPlayers && int(w.map) < kMapCount;
 }

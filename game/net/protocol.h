@@ -38,6 +38,7 @@ struct Welcome {
     uint8_t player = 0;
     uint64_t token = 0;
     MapId map = MapId::kVillage;
+    uint32_t map_print = 0;  // See fingerprint().
     Rules rules;
 };
 

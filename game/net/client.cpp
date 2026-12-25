@@ -2,9 +2,12 @@
 
 #include <algorithm>
 
+#include "sim/map_file.h"
+
 namespace ph {
 
-Client::Client(std::unique_ptr<ClientLink> link, const Hello& hello) : link_(std::move(link)), hello_(hello) {}
+Client::Client(std::unique_ptr<ClientLink> link, const Hello& hello, std::string content)
+    : link_(std::move(link)), hello_(hello), content_(std::move(content)) {}
 
 void Client::wish(const Wish& wish) {
     if (state_ == State::kPlaying) link_->send(write_wish(wish), Delivery::kInOrder);
@@ -50,7 +53,14 @@ void Client::read(const Bytes& bytes) {
     switch (kind_from_server(in)) {
         case FromServer::kWelcome: {
             if (state_ != State::kJoining || !read_welcome(in, welcome_)) return;
-            map_ = std::make_unique<Map>(make_map(welcome_.map));
+            MapFile map;
+            std::string error;
+            if (!find_map(content_, welcome_.map, map, error) || fingerprint(map.rules) != welcome_.map_print) {
+                refusal_ = Refusal::kOtherVersion;
+                state_ = State::kRefused;
+                return;
+            }
+            map_ = std::make_unique<Map>(std::move(map.rules));
             solids_ = std::make_unique<Solids>(map_->solids, match_shapes());
             state_ = State::kPlaying;
             break;

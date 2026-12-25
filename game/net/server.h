@@ -11,7 +11,7 @@
 namespace ph {
 
 struct ServerOptions {
-    MapId map = MapId::kVillage;
+    Map map = make_plaza();
     Rules rules;
     uint64_t seed = 1;             // Must be hard to guess for a public match.
     bool bots = true;              // Fill empty places.

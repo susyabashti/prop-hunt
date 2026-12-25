@@ -17,7 +17,7 @@ set(metallib ${CMAKE_CURRENT_BINARY_DIR}/shaders.metallib)
 add_custom_command(OUTPUT ${metallib} COMMAND xcrun metal -frecord-sources -o ${metallib} ${airs} DEPENDS ${airs} VERBATIM)
 set_source_files_properties(${metallib} PROPERTIES MACOSX_PACKAGE_LOCATION Resources GENERATED TRUE)
 
-add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/game_window.mm app/offscreen.mm metal/renderer.mm ${metallib})
+add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/match_pictures.mm app/game_window.mm app/offscreen.mm metal/renderer.mm ${metallib})
 target_include_directories(FistfulOfProps PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(FistfulOfProps PRIVATE -fobjc-arc)
 target_link_libraries(FistfulOfProps PRIVATE game "-framework AppKit" "-framework Metal" "-framework QuartzCore"

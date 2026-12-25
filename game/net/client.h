@@ -14,7 +14,8 @@ class Client {
 public:
     enum class State { kJoining, kPlaying, kRefused, kLost };
 
-    Client(std::unique_ptr<ClientLink> link, const Hello& hello);
+    // `content` is the folder with the maps. Without one there is only the stand-in plaza.
+    Client(std::unique_ptr<ClientLink> link, const Hello& hello, std::string content = {});
 
     // Moves time on. `sample` is asked for the keys and the look for each step this takes.
     void advance(double seconds, const std::function<Input()>& sample);
@@ -98,6 +99,7 @@ private:
 
     std::unique_ptr<ClientLink> link_;
     Hello hello_;
+    std::string content_;
     bool greeted_ = false;
     State state_ = State::kJoining;
     Refusal refusal_ = Refusal::kFull;

@@ -19,6 +19,7 @@ struct PlayerCard {
 };
 
 struct MatchSetup {
+    std::string content;                        // The folder with the maps. Empty for the stand-in plaza.
     MapId map = MapId::kVillage;
     int team_size = 4;                          // 4 to 6.
     float bot_skill = 0.5f;                     // 0 gentle to 1 sharp.
@@ -49,7 +50,7 @@ public:
     static std::unique_ptr<Session> host(const PlayerCard& card, const MatchSetup& setup, std::unique_ptr<ServerLink> far);
     // Someone else's. `connect` makes a new connection, and is called again if this one drops.
     using Connect = std::function<std::unique_ptr<ClientLink>()>;
-    static std::unique_ptr<Session> join(const PlayerCard& card, Connect connect);
+    static std::unique_ptr<Session> join(const PlayerCard& card, const std::string& content, Connect connect);
     ~Session();
 
     // Call once a frame.
@@ -86,18 +87,21 @@ public:
     // kNobody when you may not know. Your own steps, shots and form changes are in here too.
     const std::vector<Event>& events() const { return events_; }
     int my_number() const { return client_->player(); }
+    const Solids& solids() const { return client_->solids(); }
+    double server_now() const { return client_->server_now(); }  // In steps.
 
     // For tests and for tuning on a bad connection.
     Client* client() { return client_.get(); }
     HostedMatch* hosted() { return hosted_.get(); }
 
 private:
-    explicit Session(const PlayerCard& card);
+    Session(const PlayerCard& card, const std::string& content);
     void connect();
     Input next_input();
     void place_camera();
 
     PlayerCard card_;
+    std::string content_;
     std::unique_ptr<HostedMatch> hosted_;       // Outlives the client.
     Connect connect_;
     std::unique_ptr<Client> client_;

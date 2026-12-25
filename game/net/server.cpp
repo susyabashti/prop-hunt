@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "sim/map_file.h"
+
 namespace ph {
 namespace {
 
@@ -10,7 +12,7 @@ const char* const kBotNames[] = {"Clementine", "Buck", "Juniper", "Silas", "Mari
 }  // namespace
 
 Server::Server(ServerLink& link, const ServerOptions& options)
-    : link_(link), options_(options), match_(make_map(options.map), options.rules, uint32_t(options.seed ^ options.seed >> 32)), random_state_(options.seed * 0x9E3779B97F4A7C15ull + 1) {
+    : link_(link), options_(options), match_(options.map, options.rules, uint32_t(options.seed ^ options.seed >> 32)), random_state_(options.seed * 0x9E3779B97F4A7C15ull + 1) {
     sight_ = std::make_shared<const Sight>(match_.map());
     if (options.bots) paths_ = std::make_shared<const Paths>(match_.map());
 }
@@ -194,7 +196,7 @@ void Server::welcome(PeerId peer, const Hello& hello) {
     p.connected = true;
     if (allowed(hello.loadout)) p.loadout = hello.loadout;
     if (fresh && p.actor.alive && p.actor.team == Team::kHunters) give_weapons(p.actor, p.loadout);
-    link_.send(peer, write_welcome({uint8_t(player), s.token, match_.map().id, match_.rules()}), Delivery::kInOrder);
+    link_.send(peer, write_welcome({uint8_t(player), s.token, match_.map().id, fingerprint(match_.map()), match_.rules()}), Delivery::kInOrder);
 }
 
 void Server::leave(int player) {

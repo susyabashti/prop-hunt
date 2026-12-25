@@ -2,15 +2,17 @@
 
 #include <algorithm>
 
+#include "sim/map_file.h"
+
 namespace ph {
 namespace {
 
 constexpr float kSteepest = 88 * kPi / 180;
 constexpr double kKeepTrying = 55;      // Seconds. The server keeps the place for 60.
 
-ServerOptions options_for(const MatchSetup& setup) {
+ServerOptions options_for(const MatchSetup& setup, Map map) {
     ServerOptions o;
-    o.map = setup.map;
+    o.map = std::move(map);
     o.rules.team_size = std::clamp(setup.team_size, 1, kMaxPlayers / 2);
     o.seed = setup.seed;
     o.bot_skill = setup.bot_skill;
@@ -19,7 +21,7 @@ ServerOptions options_for(const MatchSetup& setup) {
 
 }  // namespace
 
-Session::Session(const PlayerCard& card) : card_(card) { wish_.loadout = last_wish_.loadout = card.loadout; }
+Session::Session(const PlayerCard& card, const std::string& content) : card_(card), content_(content) { wish_.loadout = last_wish_.loadout = card.loadout; }
 Session::~Session() = default;
 
 std::unique_ptr<Session> Session::practice(const PlayerCard& card, const MatchSetup& setup) {
@@ -29,15 +31,20 @@ std::unique_ptr<Session> Session::practice(const PlayerCard& card, const MatchSe
 }
 
 std::unique_ptr<Session> Session::host(const PlayerCard& card, const MatchSetup& setup, std::unique_ptr<ServerLink> far) {
-    std::unique_ptr<Session> s(new Session(card));
-    s->hosted_ = std::make_unique<HostedMatch>(options_for(setup), std::move(far));
+    std::unique_ptr<Session> s(new Session(card, setup.content));
+    MapFile map;
+    if (!find_map(setup.content, setup.map, map, s->problem_)) {
+        s->state_ = State::kOver;
+        return s;
+    }
+    s->hosted_ = std::make_unique<HostedMatch>(options_for(setup, std::move(map.rules)), std::move(far));
     s->connect_ = [hosted = s->hosted_.get()] { return hosted->join(); };
     s->connect();
     return s;
 }
 
-std::unique_ptr<Session> Session::join(const PlayerCard& card, Connect connect) {
-    std::unique_ptr<Session> s(new Session(card));
+std::unique_ptr<Session> Session::join(const PlayerCard& card, const std::string& content, Connect connect) {
+    std::unique_ptr<Session> s(new Session(card, content));
     s->connect_ = std::move(connect);
     s->connect();
     return s;
@@ -54,7 +61,7 @@ void Session::connect() {
     hello.name = card_.name;
     hello.loadout = wish_.loadout;
     hello.token = token_;
-    client_ = std::make_unique<Client>(std::move(link), hello);
+    client_ = std::make_unique<Client>(std::move(link), hello, content_);
     last_wish_ = {};
     last_wish_.loadout = wish_.loadout;
     lives_ = 0;

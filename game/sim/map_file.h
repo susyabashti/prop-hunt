@@ -42,5 +42,11 @@ bool read_map(std::string_view text, MapId id, MapFile& out, std::string& error)
 const char* map_folder(MapId id);
 // The same from content/maps. `content` is the content folder.
 bool load_map(const std::string& content, MapId id, MapFile& out, std::string& error);
+// The same, or the stand-in plaza while content/maps has no such map yet.
+bool find_map(const std::string& content, MapId id, MapFile& out, std::string& error);
+
+// A number that differs when anything the rules use differs, so that both ends of a connection can tell
+// that they have the same map.
+uint32_t fingerprint(const Map& map);
 
 }  // namespace ph

@@ -14,10 +14,16 @@ add_library(game STATIC
   net/server.cpp
   net/steady.cpp
   net/view.cpp
+  play/effects.cpp
   play/hands.cpp
   play/hosted_match.cpp
   play/hud.cpp
+  play/hunter_figures.cpp
+  play/match_scene.cpp
+  play/rehearsal.cpp
   play/session.cpp
+  play/stand_ins.cpp
+  play/weapon_view.cpp
   render/look.cpp
   render/view.cpp
   scene/greybox.cpp
@@ -25,6 +31,7 @@ add_library(game STATIC
   scene/map_scene.cpp
   scene/mesh_builder.cpp
   scene/puppet.cpp
+  scene/slots.cpp
   sim/actor.cpp
   sim/bots.cpp
   sim/forms.cpp
@@ -63,6 +70,13 @@ add_executable(session_tests tests/session_tests.cpp)
 target_link_libraries(session_tests PRIVATE game)
 foreach(part hunter prop rest)
   add_test(NAME session-${part} COMMAND session_tests ${part})
+endforeach()
+
+add_executable(scene_tests tests/scene_tests.cpp)
+target_compile_definitions(scene_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
+target_link_libraries(scene_tests PRIVATE game)
+foreach(part hunter prop)
+  add_test(NAME scene-${part} COMMAND scene_tests ${part})
 endforeach()
 
 add_executable(bot_matches ${PROJECT_SOURCE_DIR}/tools/bot_matches.cpp)

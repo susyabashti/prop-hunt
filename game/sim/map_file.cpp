@@ -1,7 +1,10 @@
 #include "sim/map_file.h"
 
+#include <bit>
 #include <cmath>
+#include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <iterator>
 
 #include "core/json.h"
@@ -189,6 +192,33 @@ bool load_map(const std::string& content, MapId id, MapFile& out, std::string& e
     if (read_map(text, id, out, error)) return true;
     error = path + ": " + error;
     return false;
+}
+
+bool find_map(const std::string& content, MapId id, MapFile& out, std::string& error) {
+    if (std::filesystem::exists(content + "/maps/" + map_folder(id) + "/map.json")) return load_map(content, id, out, error);
+    out = MapFile();
+    out.rules = make_plaza();
+    out.lamps = {{{-14.4f, 0.8f, -2.2f}, 7.5f, {1.0f, 0.46f, 0.14f}, 5, true}, {{-5.0f, 2.4f, -9.75f}, 4.5f, {1.0f, 0.52f, 0.18f}, 1, true}, {{6.3f, 2.6f, -9.95f}, 4.5f, {1.0f, 0.52f, 0.18f}, 1, true}};
+    out.reflection_at = {0, 2.2f, 4.5f};
+    out.reflection_lo = {-9, 0, -10};
+    out.reflection_hi = {10.7f, 12, 15};
+    return true;
+}
+
+uint32_t fingerprint(const Map& map) {
+    uint32_t print = 2166136261u;
+    const auto add = [&](uint32_t v) { print = (print ^ v) * 16777619u; };
+    const auto add_all = [&](std::initializer_list<float> values) {
+        for (float v : values) add(std::bit_cast<uint32_t>(v));
+    };
+    add(uint32_t(map.id));
+    add_all({map.lo.x, map.lo.y, map.lo.z, map.hi.x, map.hi.y, map.hi.z});
+    for (const StaticSolid& s : map.solids) {
+        const Pose& p = s.pose;
+        add(uint32_t(s.shape.kind) | uint32_t(s.material) << 8 | uint32_t(s.see_through) << 16);
+        add_all({s.shape.size.x, s.shape.size.y, s.shape.size.z, p.position.x, p.position.y, p.position.z, p.turn.x, p.turn.y, p.turn.z, p.turn.w});
+    }
+    return print;
 }
 
 }  // namespace ph

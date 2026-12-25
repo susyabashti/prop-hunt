@@ -159,10 +159,10 @@ void nobody_there() {
         void send(const Bytes&, Delivery) override {}
         int ping_ms() const override { return 0; }
     };
-    std::unique_ptr<Session> s = Session::join({}, [] { return std::make_unique<Silent>(); });
+    std::unique_ptr<Session> s = Session::join({}, {}, [] { return std::make_unique<Silent>(); });
     s->advance(0.01, {});
     CHECK(s->state() == Session::State::kOver && !s->problem().empty(), "a dead connection goes unnoticed");
-    s = Session::join({}, [] { return std::unique_ptr<ClientLink>(); });
+    s = Session::join({}, {}, [] { return std::unique_ptr<ClientLink>(); });
     s->advance(0.01, {});
     CHECK(s->state() == Session::State::kOver, "a missing connection goes unnoticed");
 }

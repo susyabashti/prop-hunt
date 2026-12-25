@@ -47,11 +47,13 @@ Map make_plaza() {
 
     b.box({-20, -1, -20}, {20, 0, 20}, Material::kStone);
     // Unseen walls at the edge of the world.
+    const size_t first_unseen = b.map.solids.size();
     b.box({-17, 0, -17}, {-16, 14, 17}, Material::kStone);
     b.box({16, 0, -17}, {17, 14, 17}, Material::kStone);
     b.box({-17, 0, -17}, {17, 14, -16}, Material::kStone);
     b.box({-17, 0, 15.2f}, {17, 14, 17}, Material::kStone);
     b.box({-17, 1.0f, 14.9f}, {17, 14, 15.2f}, Material::kStone);
+    for (size_t i = first_unseen; i < b.map.solids.size(); ++i) b.map.solids[i].see_through = true;
 
     b.building({-7.5f, 0, -12.5f}, 0, 8, 5, 5.6f);
     b.building({1.4f, 0, -12.7f}, 0, 9.2f, 5, 6.6f);
@@ -221,7 +223,5 @@ std::vector<int> find_blinds(const Map& map) {
     }
     return blinds;
 }
-
-Map make_map(MapId) { return make_plaza(); }  // The other two maps come with their own art.
 
 }  // namespace ph
