@@ -8,7 +8,7 @@
 #                                 Options that start with --side draw a whole round into a folder of that name:
 #                                 nonna --side hunter --map harbor --hunter-is nonna --finish ruby
 #                                 Options that start with --moves make a film, 30 pictures for each second:
-#                                 caught --moves caught --seed 22
+#                                 caught --moves caught
 #                                 With - for LIST it reads the lines from the standard input.
 #
 # Build the game first. platforms/macos/README.md lists the options.
