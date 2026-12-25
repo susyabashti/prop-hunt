@@ -80,6 +80,7 @@ void Server::keep_bots() {
         do name = kBotNames[bots_made_++ % int(std::size(kBotNames))];
         while (std::any_of(match_.players().begin(), match_.players().end(), [&](const Player& p) { return p.present && p.name == name; }));
         match_.players()[size_t(i)].name = name;
+        outfits_[size_t(i)] = {};
         bots_[size_t(i)] = std::make_unique<Bot>(paths_, uint32_t(random_bits()), options_.bot_skill);
     }
 }
@@ -146,6 +147,7 @@ void Server::read(PeerId peer, const Bytes& bytes) {
         p.ready = wish.ready;
         p.wants_rematch = wish.rematch && match_.round().stage == Stage::kMatchOver;
         p.talking = wish.talking;
+        outfits_[size_t(player)] = wish.outfit;
         if (allowed(wish.loadout) && !(wish.loadout == p.loadout)) {
             p.loadout = wish.loadout;
             // Hunters may still change their mind while they wait.
@@ -169,6 +171,7 @@ void Server::welcome(PeerId peer, const Hello& hello) {
         s.input_tick = {};
         s.has_view = 0;
         s.last_roster.clear();
+        s.told_outfits = {};
     } else {
         const std::string name = clean_name(hello.name);
         player = match_.add_player(name);
@@ -204,6 +207,7 @@ void Server::welcome(PeerId peer, const Hello& hello) {
     s.knowledge = std::make_unique<Knowledge>(sight_, uint32_t(random_bits()));
     Player& p = match_.players()[size_t(player)];
     p.connected = true;
+    outfits_[size_t(player)] = hello.outfit;
     if (allowed(hello.loadout)) p.loadout = hello.loadout;
     if (fresh && p.actor.alive && p.actor.team == Team::kHunters) give_weapons(p.actor, p.loadout);
     link_.send(peer, write_welcome({uint8_t(player), s.token, match_.map().id, fingerprint(match_.map()), match_.rules()}), Delivery::kInOrder);
@@ -261,6 +265,11 @@ void Server::send_to(int player) {
         if (roster != s.last_roster) {
             link_.send(s.peer, roster, Delivery::kInOrder);
             s.last_roster = std::move(roster);
+        }
+        for (size_t i = 0; i < outfits_.size(); ++i) {
+            if (outfits_[i] == s.told_outfits[i]) continue;
+            link_.send(s.peer, write_outfit(int(i), outfits_[i]), Delivery::kInOrder);
+            s.told_outfits[i] = outfits_[i];
         }
     }
     std::vector<Event> events;

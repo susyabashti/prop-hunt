@@ -31,6 +31,7 @@ add_library(game STATIC
   play/hosted_match.cpp
   play/hud.cpp
   play/hunter_figures.cpp
+  play/hunters.cpp
   play/match_scene.cpp
   play/rehearsal.cpp
   play/session.cpp

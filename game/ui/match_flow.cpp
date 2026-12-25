@@ -46,6 +46,9 @@ PlayerCard card_of(const Profile& profile, const std::string& name) {
         skin.finish = finish >= 0 ? finish_table()[size_t(finish)].id : "";
         skin.wear = profile.wear[weapon];
     }
+    card.outfit.hunter = profile.hunter;
+    for (size_t w = 0; w < card.outfit.weapons.size(); ++w)
+        if (profile.finish[w] >= 0) card.outfit.weapons[w] = {.id = finish_table()[size_t(profile.finish[w])].id, .wear = profile.wear[w]};
     return card;
 }
 

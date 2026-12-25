@@ -310,12 +310,12 @@ void settings_survive_saving() {
     s.field_of_view = 104, s.quality = Settings::kUltra, s.text_size = 2, s.team_colours = 1, s.crosshair.length = 14, s.crosshair.dot = false;
     s.tuning.mouse_speed = 7.5f, s.tuning.flip_vertical = true, s.solid_panels = true, s.volume = 0.35f;
     rebind(s.bindings, Action::kDecoy, Key::kT);
-    p.maps = 0b101, p.team_size = 4;
+    p.maps = 0b101, p.team_size = 4, p.hunter = "tinker";
     const int painted = find_weapon(finish_table()[3].weapon);
     p.finish[painted] = 3, p.wear[painted] = 0.4f;
     read_text(to_text(s, p), back, p_back);
     CHECK(to_text(s, p) == to_text(back, p_back), "%s", to_text(back, p_back).c_str());
-    CHECK(back.field_of_view == 104 && back.bindings[size_t(Action::kDecoy)].keyboard == Key::kT && p_back.maps == 0b101, "read back");
+    CHECK(back.field_of_view == 104 && back.bindings[size_t(Action::kDecoy)].keyboard == Key::kT && p_back.maps == 0b101 && p_back.hunter == "tinker", "read back");
     // A damaged file never breaks the game.
     const std::string whole = to_text(s, p);
     for (size_t cut = 0; cut < whole.size(); cut += 7) read_text(whole.substr(cut), back, p_back);

@@ -1,16 +1,17 @@
 // The messages a server and its players exchange. Everything a player's machine sends is only a wish:
 // which keys are down, and what they would like to be called.
 #pragma once
+#include "net/outfit.h"
 #include "net/view.h"
 
 namespace ph {
 
-constexpr uint32_t kProtocol = 2;       // Raise whenever a message changes.
+constexpr uint32_t kProtocol = 3;       // Raise whenever a message changes.
 constexpr int kInputsPerMessage = 6;    // Each is sent this often, so a few lost messages do no harm.
 constexpr int kViewsKept = 64;
 constexpr int kNewObjects = 44;         // The most objects in one update. Keeps it in one network packet.
 
-enum class FromServer : uint8_t { kWelcome, kRefused, kRoster, kEvents, kUpdate };
+enum class FromServer : uint8_t { kWelcome, kRefused, kRoster, kEvents, kUpdate, kOutfit };
 enum class FromPlayer : uint8_t { kHello, kWish, kInputs, kGoodbye };
 
 struct Hello {
@@ -18,6 +19,7 @@ struct Hello {
     std::string name;
     uint64_t token = 0;                 // From an earlier welcome, to come back after a dropped connection.
     Loadout loadout;
+    Outfit outfit;
 };
 
 // What the player wants, other than moving.
@@ -25,6 +27,7 @@ struct Wish {
     bool ready = false, rematch = false, talking = false;
     int8_t side = -1;                   // Move to this side in the lobby. -1 to stay.
     Loadout loadout;
+    Outfit outfit;
     bool operator==(const Wish&) const = default;
 };
 
@@ -63,6 +66,7 @@ Bytes write_inputs(const InputPacket& packet);
 Bytes write_welcome(const Welcome& welcome);
 Bytes write_refused(Refusal why);
 Bytes write_roster(const Roster& roster);
+Bytes write_outfit(int player, const Outfit& outfit);
 Bytes write_events(Tick tick, const std::vector<Event>& events);
 
 FromPlayer kind_from_player(BitReader& in);
@@ -73,6 +77,7 @@ bool read_inputs(BitReader& in, InputPacket& packet);
 bool read_welcome(BitReader& in, Welcome& welcome);
 bool read_refused(BitReader& in, Refusal& why);
 bool read_roster(BitReader& in, Roster& roster);
+bool read_outfit(BitReader& in, int& player, Outfit& outfit);
 bool read_events(BitReader& in, Tick& tick, std::vector<Event>& events);
 
 // An update is a view, written as its difference from one the player already has.

@@ -34,6 +34,7 @@ public:
     const Map& map() const { return *map_; }
     const Rules& rules() const { return welcome_.rules; }
     const Roster& roster() const { return roster_; }
+    const Outfit& outfit(int player) const { return outfits_[size_t(player)]; }
     const RoundFacts& round() const { return newest_view().round; }
     const std::vector<SeenMate>& mates() const { return newest_view().mates; }
     const Solids& solids() const { return *solids_; }
@@ -108,6 +109,7 @@ private:
     std::unique_ptr<Map> map_;
     std::unique_ptr<Solids> solids_;
     Roster roster_;
+    std::array<Outfit, kMaxPlayers> outfits_;
     std::vector<Bytes> inbox_;
 
     std::array<View, kViewsKept> views_;
