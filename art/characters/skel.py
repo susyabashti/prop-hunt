@@ -84,7 +84,7 @@ def skin(x, W, names, M):
 
 
 def relaxed(H, arm=17, elbow=6, curl=8):
-    """Lower the arms a little so clothes are cut for a natural stance. Changes H.x and returns the bones."""
+    """Lower the arms a little so clothes are cut for a natural stance. Changes H.x, keeps the turns in H.bend and returns the bones."""
     B = bones(H.x)
     W, names = weights()
     pose = {}
@@ -92,5 +92,6 @@ def relaxed(H, arm=17, elbow=6, curl=8):
         pose["upperarm_" + s] = turn((0, 1, 0), k * arm)
         d = B["lowerarm_" + s][2] - B["lowerarm_" + s][1]
         pose["lowerarm_" + s] = turn(np.cross(d, (0, -1, 0)), elbow)
-    H.x = skin(H.x, W, names, matrices(B, pose))
+    H.bend = matrices(B, pose)
+    H.x = skin(H.x, W, names, H.bend)
     return bones(H.x)

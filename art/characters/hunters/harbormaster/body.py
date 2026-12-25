@@ -4,7 +4,7 @@ from skinpaint import step
 
 BODY = dict(tall=1.86, gender=1.0, age=0.86, muscle=0.92, weight=0.88, ideal=0.55, height=0.70, race={"caucasian": 1.0})
 # round each part in centimetres, relaxed (girth.py shows them next to people of the real world)
-SIZE = {"neck": 47, "shoulders": 58, "chest": 124, "waist": 109, "hips": 112, "upper arm": 42.5, "forearm": 35.5, "wrist": 20.3, "palm": 10.4, "hand": 19.6,
+SIZE = {"neck": 47, "shoulders": 58, "chest": 124, "waist": 109, "hips": 112, "upper arm": 42.5, "forearm": 35.5, "wrist": 20.3, "palm": 9.8, "hand": 19.8,
         "thigh": 68, "knee": 43, "calf": 44, "ankle": 26.5}
 SHAPE = {
     "head/head-square": 0.35, "head/head-fat": 0.25, "head/head-scale-horiz": 0.10,

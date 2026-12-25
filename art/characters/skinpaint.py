@@ -163,6 +163,16 @@ def strands(S, where, count, metres, seed, want, spread=0.22, width=1.0, seg=5):
     return np.asarray(im.resize((r, r), Image.BOX), np.float32) / 255 * S.mask
 
 
+def flesh(P):
+    """What skin is like everywhere at these places: relief, pores, fine lines, uneven colour and spots. The face and bare bodies share it."""
+    f1, _, rid = cells(P, 760, 5)
+    g1, g2, _ = cells(P, 1500, 6)
+    a1, _, r1 = cells(P, 170, 51)
+    a2, _, r2 = cells(P, 420, 52)
+    return dict(n1=noise(P, 70, 11, 3), n2=noise(P, 260, 12, 2), pore=np.exp(-(f1 / 0.26) ** 2) * (0.35 + 0.65 * rid), lines=step(0.14, 0.0, g2 - g1),
+                mott=noise(P, 38, 31, 4, 0.6), mot2=noise(P, 140, 32, 3, 0.6), spots=(a1, r1), dots=(a2, r2))
+
+
 def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base="#c99274", age=0.8, red=1.0, sun=1.0, freckles=0.4, stubble=1.0, stubble_color="#4a3a30", lips="#a8665a", seed=3, beard=None, lash=None, scar=True, scalp_hair=SCALP_HAIR, comb=None, folds="#7d3f33", frown=1.0, like=None, full=0.0, brow=None, rim=None, balls=(), white=None):
     S = Sheet(P, N, mask)
     u, w = S.u, S.w
@@ -186,15 +196,11 @@ def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base
         side = step(0.262, 0.235, w) * step(0.155, 0.225, w) * step(0.20, 0.42, u) * step(0.60, 0.5, u)
         beard = np.maximum(beard, side) * (1 - lip) * (1 - 0.65 * S.spot(0.572, 0.028, 0.012, 0.018))
     # ---- relief, in metres
-    n1 = noise(P, 70, 11, 3)
-    n2 = noise(P, 260, 12, 2)
+    fl = flesh(P)
+    n1, n2, pore, lines, mott, mot2 = (fl[k] for k in ("n1", "n2", "pore", "lines", "mott", "mot2"))
     wr = wrinkles(S, age, seed, frown)
-    f1, f2, rid = cells(P, 760, 5)
-    g1, g2, _ = cells(P, 1500, 6)
     oily = np.clip(1.0 * nose + 0.75 * cheek + 0.45 * forehead + 0.5 * S.spot(0.62, 0, 0.05, 0.07), 0, 1)
-    pore = np.exp(-(f1 / 0.26) ** 2) * (0.35 + 0.65 * rid)
     depth = (0.034 + 0.075 * oily) * (1 - lip) * (1 - 0.8 * lid)
-    lines = step(0.14, 0.0, g2 - g1)
     h = -pore * depth - lines * 0.022 * (1 - lip) + 0.055 * n1 * (1 - 0.7 * lid) + 0.016 * n2
     h = h - wr + 0.45 * (blur(wr, R * 0.0045) - blur(wr, R * 0.010))
     # lips: vertical creases
@@ -215,8 +221,6 @@ def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base
         nonlocal C
         t = rgb(col).astype(np.float32) * (own if skin else 1)
         C += (t - C) * np.clip(k, 0, 1)[..., None]
-    mott = noise(P, 38, 31, 4, 0.6)
-    mot2 = noise(P, 140, 32, 3, 0.6)
     tint("#d9ab86", 0.45 * forehead + 0.25 * np.clip(mott, 0, 1) * 0.6, True)
     tint("#b5604c", red * (0.40 * nose + 0.30 * cheek * step(0.24, 0.30, u) + 0.40 * ear + 0.18 * S.spot(0.60, 0, 0.05, 0.05) + 0.10 * np.clip(-mott, 0, 1.5) + 0.07 * np.clip(mot2, 0, 1.5)), True)
     tint("#a87a62", 0.30 * socket * (0.8 + 0.2 * mott), True)
@@ -226,9 +230,9 @@ def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base
     ve = np.abs(noise(P, 240, 41, 2)) + 0.25 * np.abs(noise(P, 520, 42))
     tint("#a03a34", red * 0.55 * step(0.085, 0.0, ve) * np.clip(0.9 * nose + 0.75 * cheek, 0, 1) * step(0.0, 0.9, noise(P, 60, 43)), True)
     # sun spots and freckles
-    a1, _, rr = cells(P, 170, 51)
+    a1, rr = fl["spots"]
     tint("#8a5638", freckles * 0.75 * step(0.30, 0.12, a1 + 0.10 * mot2) * (rr > 0.72) * (1 - lip) * np.clip(forehead + cheek + 0.35, 0, 1), True)
-    a2, _, r2 = cells(P, 420, 52)
+    a2, r2 = fl["dots"]
     tint("#93603f", freckles * 0.55 * step(0.32, 0.10, a2) * (r2 > 0.62) * (1 - lip), True)
     # pores and folds are darker and redder
     tint("#8a4a3a", 0.30 * pore * oily, True)

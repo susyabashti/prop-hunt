@@ -349,6 +349,43 @@ def swept(H, eyes, to, n=420, seed=6, line=skinpaint.HAIRLINE, width=0.013, seg=
     return C[ok], np.stack(nrm, 1)[ok], (width * rng.uniform(0.7, 1.2, n))[ok]
 
 
+def tousled(H, eyes, whorl, n=420, length=0.075, seed=7, line=skinpaint.HAIRLINE, width=0.013, gap=0.006, volume=0.012, wild=0.25, edge=0.30, front=0.0, band=None):
+    """Hair of a hand's width that falls away from the whorl as it likes, one lock over the other. front = how much of it is pushed back from the forehead (0 to 1).
+    band = points and normals of a cloth tied round the head: nothing grows under it, and what comes from above falls over it."""
+    S = skinpaint.Sheet(H.P, H.N, H.mask)
+    dens = skinpaint.hair_area(S, eyes, line)
+    rim = dens * (1 - skinpaint.hair_area(S, eyes, [(a, h + 0.014) for a, h in line]))
+    m = int(n * edge)
+    u, v = (np.concatenate(q) for q in zip(scatter(H, dens, n - m, seed), scatter(H, rim, m, seed + 1)))
+    rng = np.random.default_rng(seed)
+    p, nr, *_ = H.at(u, v)
+    far = p - whorl
+    d = far - nr * (far * nr).sum(1, keepdims=True)
+    d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-6)
+    brow = skinpaint.step(eyes[1] + 0.055, eyes[1] + 0.015, p[:, 1]) * front
+    back = np.stack([np.sign(p[:, 0]) * 0.75, np.full(n, 0.75), np.full(n, 0.35)], 1)
+    d = d * (1 - brow[:, None]) + back * brow[:, None]
+    # neighbours lean the same way, so that locks form
+    lean = np.sin(p @ (61.0, 43.0, 0.0) + 2.1 * np.sin(p @ (0.0, 57.0, 71.0)))
+    side = np.cross(nr, d)
+    d = d + side * (wild * (0.8 * lean + 0.6 * rng.normal(0, 1, n)))[:, None]
+    ear = skinpaint.from_ear(p, eyes)
+    L = length * rng.uniform(0.65, 1.15, n) * (0.45 + 0.55 * skinpaint.step(0.9, 1.7, ear)) * (0.62 + 0.38 * skinpaint.step(-0.075, -0.020, p[:, 2] - eyes[2]))
+    lay = gap * rng.uniform(0.5, 1.2, n) + volume * np.clip((p[:, 2] - eyes[2]) / 0.09, 0.1, 1) * rng.uniform(0.25, 1.0, n)
+    C, Nm = grow(H, u, v, d, L, 4, 0.20, 0.40, lay, curl=0.22, seed=seed, jitter=0.07, stiff=0.80)
+    ok = (skinpaint.from_ear(C, eyes) > 1.02).all(1)
+    if band is not None:
+        x, m = band
+        dist, k = cKDTree(x).query(C)
+        ok &= dist[:, 0] > 0.0115
+        out = ((C - x[k]) * m[k]).sum(-1)
+        push = np.where(dist < 0.024, np.maximum(0.0035 - out, 0), 0)
+        push = np.maximum(push, 0.5 * np.maximum(np.c_[push[:, 1:], push[:, -1:]], np.c_[push[:, :1], push[:, :-1]]))
+        push[:, 0] = 0
+        C = C + m[k] * push[..., None]
+    return C[ok], Nm[ok], (width * rng.uniform(0.65, 1.2, n))[ok]
+
+
 def cap(H, eyes, to, line=skinpaint.HAIRLINE, gap=0.004, volume=0.008, n=26, rings=7, far=0.26):
     """A closed layer under swept(), so that a gap between two locks shows hair and never their undersides."""
     S = skinpaint.Sheet(H.P, H.N, H.mask)
