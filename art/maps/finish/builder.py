@@ -225,8 +225,8 @@ class Finish:
             m = ((x0 + x1) / 2, y - size[1] / 2, c) if way == "x" else (c, y - size[1] / 2, (z0 + z1) / 2)
             k.block((x1 - x0, size[1], size[0]) if way == "x" else (size[0], size[1], z1 - z0), m, mat, .018, skip="+y", wonk=.02, grain=way)
 
-    def gable(self, piece, wall="plaster:cream"):
-        """A pitched roof of clay tiles, with plastered ends."""
+    def gable(self, piece, wall="plaster:cream", inset=.35):
+        """A pitched roof of clay tiles, with plastered ends that stand `inset` back from its sides."""
         (w, rise, d), (x, y, z) = piece["size"], piece["at"]
         k = self.maker(f"gable{x}{z}")
         long, span = (w, d) if piece["ridge"] == "x" else (d, w)
@@ -239,8 +239,8 @@ class Finish:
                         P.tiles(k, long, slope)
             P.ridge(k, (-long / 2, rise + .05, 0), (long / 2, rise + .05, 0))
             for s in (-1, 1):
-                e = long / 2 - .5
-                half = span / 2 - .35
+                e = long / 2 - inset
+                half = span / 2 - inset
                 k.face([(s * e, -.35, s * half), (s * e, -.35, -s * half), (s * e, .10, -s * half), (s * e, rise - .06, 0), (s * e, .10, s * half)], wall)
 
     def pyramid(self, piece):

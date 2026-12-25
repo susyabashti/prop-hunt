@@ -199,7 +199,7 @@ def foliage(w, h):
 
     def petals(colours):
         pet = [M.leafy(c, tip="#ffd9c8", rough=.55, vein=.07) for c in colours]
-        return lambda x, y: green.flower((x, y, .07 + q.uniform(0, .03)), (q.uniform(-.3, .3), q.uniform(-.3, .3), 1), .036 * q.uniform(.85, 1.2), pet[q.randrange(len(pet))], heart)
+        return lambda x, y: green.flower((x, y, .07 + q.uniform(0, .03)), (q.uniform(-.3, .3), q.uniform(-.3, .3), 1), .056 * q.uniform(.85, 1.2), pet[q.randrange(len(pet))], heart)
 
     def bracts(x, y):
         m = [M.leafy(c, tip="#ffb9d2", rough=.6, vein=.05) for c in ("#d83a86", "#e65a9c", "#c42e78")][q.randrange(3)]
@@ -217,7 +217,7 @@ def foliage(w, h):
         for k in range(95):
             a, r = q.uniform(0, 360), math.sqrt(q.random()) * .15
             green.leaf(herb[k % 2], .085, .06, (cx + r * math.sin(math.radians(a)), cy + r * math.cos(math.radians(a)), q.uniform(-.03, .03) - r * .2), (q.uniform(-20, 20), q.uniform(-20, 20), -a + q.uniform(-70, 70)), curl=.2)
-        for k in range(17 if colours else 0):
+        for k in range(19 if colours else 0):
             a, r = q.uniform(0, 6.28), math.sqrt(q.random()) * .18
             petals(colours)(cx + r * math.cos(a), cy + r * math.sin(a))
     cx, cy = cell("grass", 0, 3)

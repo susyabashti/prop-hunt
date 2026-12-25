@@ -61,15 +61,16 @@ def surround(k, w, h, sill=True, sides=False, mat="trim"):
 def flower_box(k, w, colours=("geranium-red", "geranium-pink"), hang=0):
     """A clay box on the sill with flowers spilling over its edge. The origin is the middle of its back, at the sill."""
     k.block((w, .19, .20), (0, .10, .11), "clay:pot", .02, grain="x")
-    n = max(4, round(w / .11))
-    r = k.r
-    x = (np.arange(n * 3) % n + .5) / n * w - w / 2 + r.uniform(-.03, .03, n * 3)
-    row = np.arange(n * 3) // n
-    ups = np.stack([r.uniform(-.35, .35, n * 3), np.array([1.0, .55, .05])[row] + r.uniform(-.1, .1, n * 3), np.array([.10, .55, 1.0])[row]], 1)
-    outs = np.stack([r.uniform(-.2, .2, n * 3), np.array([.25, .7, 1.0])[row], np.array([1.0, .7, .1])[row]], 1)
-    stems = np.stack([x, np.full(n * 3, .17), np.array([.06, .11, .15])[row]], 1)
-    shade = unit((0, .7, .7)) + np.stack([x * .6, 0 * x, 0 * x], 1)
-    k.cards(stems, ups, outs, r.uniform(.24, .32, n * 3), [SPRIGS[colours[i % len(colours)]] for i in range(n * 3)], shade=shade)
+    r, n = k.r, max(5, round(w / .085))
+    m = n * 3
+    row = np.arange(m) % 3  # Upright at the back, leaning out, and hanging over the front.
+    x = (np.arange(m) + .5) / m * (w - .06) - w / 2 + .03 + r.uniform(-.02, .02, m)
+    size = np.array([.25, .24, .21])[row] * r.uniform(.85, 1.15, m)
+    ups = np.stack([r.uniform(-.5, .5, m), np.array([1.0, .95, -.70])[row] + r.uniform(-.2, .2, m), np.array([.0, .40, .75])[row]], 1)
+    outs = np.stack([r.uniform(-.5, .5, m), np.array([.25, -.1, .6])[row], np.array([1.0, 1.0, .85])[row]], 1)
+    stems = np.stack([x, np.array([.17, .07, .19])[row], np.array([.08, .19, .20])[row]], 1)
+    shade = np.stack([x / w + r.uniform(-.4, .4, m), .75 + 0 * x, np.array([.4, .8, 1.0])[row]], 1)
+    k.cards(stems, ups, outs, size, [SPRIGS[colours[i % len(colours)]] for i in range(m)], shade=unit_rows(shade))
 
 
 def closed_window(k, w, h, paint, glow=False, flowers=None, shutters=True, open_=True):
@@ -320,10 +321,22 @@ def tiles(k, width, length, narrow=0.0, eave=True, patch=8, lift=.0):
                 p, n, uv, t = base
                 k.stamp((p, n, uv * (.22, .46), t), "clay", turns, places, shift)
     if eave:
-        k.block((width - .04, .06, length - .04), (0, -.005 + lift, length / 2 + .02), "timber", .008, grain="x")
-        n = max(2, round(width / .55))
-        for i in range(n):
-            k.block((.09, .11, .62), (-width / 2 + .16 + (width - .32) * i / (n - 1), -.09 + lift, .34), "timber", .012, grain="z")
+        under_roof(k, width, length, lift, .62)
+
+
+def under_roof(k, width, length, lift=0.0, reach=None):
+    """Boards on rafters below the tiles. The rafters are as long as the roof, or only show `reach` of their ends."""
+    y, w, l = -.09 + lift, width / 2 - .02, length - .02
+    size = metres("planks")
+    for n, c in ((-1, [(-w, y, .02), (w, y, .02), (w, y, l), (-w, y, l)]), (1, [(-w, y + .05, l), (w, y + .05, l), (w, y + .05, .02), (-w, y + .05, .02)])):
+        k.mesh.put("planks", c, [(0, n, 0)] * 4, [(x / size, z / size) for x, _, z in c], [[0, 1, 2], [0, 2, 3]])
+    for x in (-w, w):
+        k.block((.05, .20, length), (x, y + .02, length / 2), "timber", .010, grain="z")
+    k.block((width, .10, .05), (0, y + .03, .02), "timber", .010, grain="x")
+    n = max(2, round(width / (.55 if reach else .8)))
+    long = min(reach or length, length) - .04
+    for i in range(n):
+        k.block((.09, .11, long), (-width / 2 + .16 + (width - .32) * i / (n - 1), y - .055, .03 + long / 2), "timber", .012, grain="z")
 
 
 def ridge(k, a, b):

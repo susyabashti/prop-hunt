@@ -107,7 +107,9 @@ def lower(m):
 
     m.area = "Wash house"
     m.place("Wash house", (7.5, LOW, 7), "Stone tubs behind two open arches, with the tunnel at the back.")
-    m.box((5.6, LOW, 5.2), (9.4, LOW + .75, 6.8), "stone", part="trough")                    # The long washing trough.
+    m.box((5.75, LOW, 5.35), (9.25, LOW + .70, 6.65), "water", part="trough")                # The long washing trough, its rim, and two boards to scrub on.
+    for a, b in (((5.6, 5.2), (9.4, 5.5)), ((5.6, 6.5), (9.4, 6.8)), ((5.6, 5.5), (5.9, 6.5)), ((9.1, 5.5), (9.4, 6.5)), ((6.0, 5.5), (6.4, 6.5)), ((8.6, 5.5), (9.0, 6.5))):
+        m.box((a[0], LOW, a[1]), (b[0], LOW + .75, b[1]), "stone", part="trough rim")
     m.box((7.15, LOW, 10.0), (7.85, -SLAB, 10.6), "stone")
     m.box((10.7, LOW, 3.0), (11.5, LOW + 1.0, 6.0), "wood", part="cupboard")
     for x, z, t, y in ((4.3, 8.6, BIG, 90), (10.4, 8.6, LARGER, 0), (7.4, 8.4, MID, 0), (4.4, 3.7, MID, 0), (7.0, 3.8, ANY, 0), (9.6, 3.8, SMALLER, 0),

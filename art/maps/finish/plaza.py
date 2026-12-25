@@ -14,7 +14,7 @@ ROOMS = [  # x0, z0, x1, z1, floor, ceiling, what the floor is made of
     (-20.6, -7.1, -9.9, 5.6, 0, CEIL, "flags"), (-12.0, -14.6, 8.6, -11.5, 0, CEIL, "flags"), (12.4, -9.6, 20.6, -.4, 0, CEIL, "flags"),
     (-20.6, -2.2, -9.9, 5.6, UP, 5.9, "planks"),
     (-20.6, -2.0, -9.9, 10.6, LOW, -.35, "cobbles:dark"), (-9.9, 3.5, 3.5, 5.2, LOW, -.35, "cobbles:dark"), (3.5, 3.0, 11.5, 10.6, LOW, -.35, "flags")]
-CUSTOM = {"boat", "bench", "bed", "trunk", "fig", "tuns", "rack", "cupboard", "slide", "trough", "fountain", "stall", "post", "awning", "olive", "kerb", "well roof", "bar",
+CUSTOM = {"boat", "bench", "bed", "trunk", "fig", "tuns", "rack", "cupboard", "slide", "trough", "trough rim", "fountain", "stall", "post", "awning", "olive", "kerb", "well roof", "bar",
           "hearth", "table", "panel", "counter", "stove", "shelves", "planter", "vines", "puddle", "oven", "logs", "kiln", "bed for people", "deck", "rail", "ramp"}
 WALLS = {"Tavern": "plaster:cream", "Kitchen": "plaster:cream", "Tavern loft": "plaster:cream", "Arcade": "plaster:rose", "Cheese shop": "plaster:rose",
          "Bakery": "plaster:apricot", "Bakery roof": "plaster:apricot"}
@@ -29,7 +29,7 @@ def look(s, axis, sign, p):
     if part == "step":
         if axis == 1:
             return None if sign > 0 else "stone" if s["look"] != "wood" else None
-        return "masonry" if s["look"] == "stone" and s["size"][1] > .4 else None
+        return "masonry" if s["look"] == "stone" and s["size"][1] > .25 else None
     room = next((r for r in ROOMS if r[0] < p[0] < r[2] and r[1] < p[2] < r[3] and r[4] - .1 < p[1] < r[5] + .1), None)
     if axis == 1 and sign > 0:
         if part == "tower" or s["area"] == "Roofs":
@@ -58,7 +58,7 @@ def look(s, axis, sign, p):
 
 def build(layout):
     f = Finish(layout, ROOMS, {})
-    f.surfaces(look)
+    f.surfaces(look, [backs(d) for d in layout.drawn if d["shape"] == "box" and d["look"].startswith("plaster")])
     f.along_walls(lambda p: f.room_at(p) is None and p[1] < 8)
     f.copings(lambda s: s["look"].split(":")[0] in ("stone", "plaster", "trim") and s.get("part") is None)
     f.steps()
@@ -75,6 +75,12 @@ def build(layout):
     green(f)
     distance(f)
     return f
+
+
+def backs(d):
+    """The part of a house behind its front, kept a little behind it and rooted in the ground."""
+    (w, h, l), (x, y, z) = d["size"], d["at"]
+    return {**d, "size": [w - .3, h + 1, l - .3], "at": [x, y - 1, z]}
 
 
 def wishes(o):
@@ -120,7 +126,7 @@ def roofs(f):
     colour = {-13.85: "plaster:rose", -3.8: "plaster:cream", 6.5: "plaster:apricot", 16.6: "plaster:cream"}
     for d in f.layout.drawn:
         if d["shape"] == "gable":
-            f.gable(d, colour.get(round(d["at"][0], 2), "plaster:cream"))
+            f.gable(d, colour.get(round(d["at"][0], 2), "plaster:cream"), .602 if d["at"][0] == -15.25 else .32)
         elif d["shape"] == "pyramid":
             f.pyramid(d)
     for i, s in enumerate(s for s in f.solids if s.get("part") == "ramp"):
@@ -132,8 +138,8 @@ def roofs(f):
         with k.placed(s["at"], turn=turn):
             if s["look"] == "tile":  # People walk on these, so the tiles lie half in and half out of the solid.
                 with k.placed((0, t, -l / 2)):
-                    P.tiles(k, w, l, lift=-.10)
-                k.block((w - .06, .05, l - .06), (0, .03, 0), "timber", .01, grain="x")
+                    P.tiles(k, w, l, lift=-.10, eave=False)
+                    P.under_roof(k, w, l, -.10)
             else:
                 n = 7
                 for j in range(n):
@@ -191,7 +197,7 @@ def furniture(f):
             elif part in ("bed", "planter", "kerb"):
                 stone_bed(k, a, h, b, part)
             elif part == "trough":
-                trough(k, a, h, b)
+                trough(k, a + .3, h + .05, b + .3)
             elif part == "boat":
                 boat(k, a, h, b)
             elif part == "tuns":
@@ -232,7 +238,7 @@ def deck(k, a, h, b):
 
 
 def stone_bed(k, a, h, b, part):
-    """Low walls of cut stone with a cap, filled with earth if there is room for it."""
+    """Low walls of cut stone with a cap, filled with earth if there is room for it and it holds no water."""
     n, r = 2 if h < .7 else 3, k.r
     thick = min(.3, b / 2)
     for yaw, w, d in ((0, a, b), (180, a, b), (90, b, a), (270, b, a)):
@@ -258,16 +264,18 @@ def stone_bed(k, a, h, b, part):
                 m = max(1, round(q / .8))
                 for i in range(m):
                     k.block((q / m * .985, .12, thick + .025), (-q / 2 + q / m * (i + .5), h - .055, d / 2 - thick / 2 + .0125), "stone", .025, wonk=.015, grain="x")
+        if part == "trough":
+            return
         e = .002
         k.quad((-a / 2 + thick, h - .01 - e, b / 2 - thick), (a / 2 - thick, h - .01 - e, b / 2 - thick), (a / 2 - thick, h - .01 - e, -b / 2 + thick), (-a / 2 + thick, h - .01 - e, -b / 2 + thick), "soil")
 
 
 def trough(k, a, h, b):
-    stone_bed(k, a, h - .001, b, "planter")
+    stone_bed(k, a, h - .001, b, "trough")
     t = .3
-    k.quad((-a / 2 + t, h - .008, b / 2 - t), (a / 2 - t, h - .008, b / 2 - t), (a / 2 - t, h - .008, -b / 2 + t), (-a / 2 + t, h - .008, -b / 2 + t), "water")
-    for x in (-a / 6, a / 6):
-        k.block((.24, .13, b), (x, h - .06, 0), "stone", .025, grain="z")
+    k.quad((-a / 2 + t, h - .05, b / 2 - t), (a / 2 - t, h - .05, b / 2 - t), (a / 2 - t, h - .05, -b / 2 + t), (-a / 2 + t, h - .05, -b / 2 + t), "water")
+    for x in (-a / 2 + .6, a / 2 - .6):
+        k.block((.4, .13, b), (x, h - .06, 0), "timber", .02, grain="z")
 
 
 def boat(k, a, h, b):
@@ -343,7 +351,7 @@ def square(f):
             with k.placed(yaw=yaw):
                 with k.placed((0, .02, l / 2), turn=rot_y(180) @ rot_x(-28)):
                     P.tiles(k, w, l / 2 / math.cos(math.radians(28)), eave=False)
-                    k.block((w - .02, .05, l / 2 / .883), (0, .0, l / 4 / .883), "timber", .01, grain="x")
+                    P.under_roof(k, w, l / 2 / math.cos(math.radians(28)))
         P.ridge(k, (-w / 2, l / 2 * .53 + .08, 0), (w / 2, l / 2 * .53 + .08, 0))
         k.beam((-w / 2 + .2, -.06, -l / 2 + .35), (w / 2 - .2, -.06, l / 2 - .35), .10, .12, "timber", .015)
         k.tube(np.array([(.02, -.10, 0), (.02, -.75, .01)]), .014, "linen", 5)
@@ -533,6 +541,11 @@ def fronts(f):
                               (12.6, 3.6, "red", {}), (14.8, 3.6, "red", dict(flowers=MIXED)), (17.0, 3.6, "red", dict(glow=True)), (19.4, 3.6, "red", {}),
                               (-14.6, 1.0, "blue", dict(open_=False)), (-6.5, 1.0, "olive", dict(open_=False)), (7.8, 1.0, "teal", dict(glow=True)), (14.0, 1.0, "red", dict(open_=False))):
         window(x, y, -18.5, "+z", paint=paint, **more)
+    for x, more in ((-10.0, dict(flowers=RED)), (-4.6, dict(open_=False)), (-1.4, dict(glow=True)), (4.6, dict(open_=False)), (7.0, dict(flowers=PINK))):
+        window(x, 1.05, -15.0, "-z", w=.9, h=1.05, paint="olive", **more)
+    k, place = on((9.0, 3.22, -15.0), "-z", "band")
+    with place:
+        P.band(k, 21.0)
     for x, paint in ((-12.0, "blue"), (.6, "olive"), (4.4, "teal"), (12.0, "red")):
         door(x, 0, -18.5, "+z", paint=paint)
     window(-19.9, 3.2, -15.0, "+z", paint="teal", flowers=RED)
@@ -566,9 +579,9 @@ def fronts(f):
     with place:
         P.band(k, 18.5)
     # Places where the plaster has come off.
-    for i, (at, face) in enumerate((((-9.5, 1.55, 2.75), "+x"), ((-9.5, 2.35, -1.3), "+x"), ((-9.5, 4.0, 3.3), "+x"), ((12.0, 1.4, -4.9), "-x"), ((12.0, 2.45, -.9), "-x"), ((-8.7, 2.55, -11.0), "+z"), ((3.6, 1.5, -11.0), "+z"),
+    for i, (at, face) in enumerate((((-9.5, .95, -2.35), "+x"), ((-9.5, 2.35, -1.3), "+x"), ((-9.5, 4.0, 3.3), "+x"), ((12.0, 1.4, -4.9), "-x"), ((12.0, 2.45, -.9), "-x"), ((-8.7, 2.55, -11.0), "+z"), ((3.6, 1.5, -11.0), "+z"),
                                     ((8.2, 2.45, -11.0), "+z"), ((-14.0, 1.4, -7.5), "-z"), ((16.4, 1.6, 0), "+z"), ((-20.6, 1.3, -11.8), "+x"), ((21.0, 1.6, 6.8), "-x"), ((-4.4, 2.1, -17.0), "+z"), ((2.6, 1.5, -18.5), "+z"),
-                                    ((-16.2, 1.6, -18.5), "+z"), ((21.0, 1.9, -13.6), "-x"), ((9.0, 1.4, -13.9), "+x"))):
+                                    ((-16.2, 1.6, -18.5), "+z"), ((21.0, 1.9, -13.6), "-x"), ((9.0, 1.4, -13.9), "+x"), ((-3.0, 2.4, -15.0), "-z"), ((2.9, 1.2, -15.0), "-z"))):
         k, place = on(at, face, i)
         with place:
             P.bare_bricks(k, ((3, 4, 5, 4, 2), (2, 4, 3), (4, 5, 3, 2))[i % 3])
@@ -657,6 +670,7 @@ def green(f):
         ([(6.0, .75, 11.08), (7.0, .85, 11.08), (8.6, .75, 11.08), (10.2, .85, 11.08), (11.6, .6, 11.08)], .03, pink, 60, .55, (0, 0, 1)),
         ([(20.94, 0, 10.4), (20.94, 1.4, 10.2), (20.94, 2.6, 10.4), (20.94, 3.6, 9.6), (20.94, 4.2, 8.0)], .045, pink, 55, .55, (-1, 0, 0)),
         ([(20.94, 0, -10.6), (20.94, 1.6, -10.8), (20.94, 3.0, -10.5), (20.94, 4.6, -11.2)], .04, ("ivy", "vine-1"), 60, .6, (-1, 0, 0)),
+        ([(-8.9, 0, -15.06), (-9.0, 1.3, -15.06), (-8.8, 2.4, -15.06), (-9.6, 3.0, -15.06), (-11.0, 3.3, -15.06)], .04, pink, 55, .5, (0, 0, -1)),
         ([(-.9, 0, -18.44), (-.7, 1.6, -18.44), (-.9, 3.0, -18.44), (-.3, 4.6, -18.44)], .04, ("ivy", "vine-0"), 55, .5, (0, 0, 1)),
         ([(3.6, LOW, 11.06), (3.7, LOW + 1.4, 11.06), (3.5, LOW + 2.6, 11.06), (4.4, -.2, 11.06), (5.4, .2, 11.06)], .04, ("ivy", "vine-0"), 55, .5, (0, 0, 1))]
     for i, (path, thick, kinds, dense, spread, back) in enumerate(climb):
@@ -698,6 +712,19 @@ def _smooth(path, n=5):
 # ---------------------------------------------------------------- beyond the walls
 
 
+def _ridges(x, y, seed=11):
+    """Worn mountain ridges between 0 and 1: smooth noise folded over, at four sizes."""
+    table = np.random.default_rng(seed).random((64, 64))
+    total, high, size = 0, .5, 1.0
+    for _ in range(4):
+        i, j = np.floor(x * size).astype(int), np.floor(y * size).astype(int)
+        p, q = x * size - i, y * size - j
+        p, q = p * p * (3 - 2 * p), q * q * (3 - 2 * q)
+        n = sum(table[(i + a) % 64, (j + b) % 64] * (p if a else 1 - p) * (q if b else 1 - q) for a in (0, 1) for b in (0, 1))
+        total, high, size = total + high * (1 - np.abs(2 * n - 1)), high * .5, size * 2.1
+    return total
+
+
 def distance(f):
     """The town below, the sea and the hills. Nobody gets there."""
     k = f.maker("distance")
@@ -706,17 +733,23 @@ def distance(f):
     for i in range(4):
         x0, x1 = -s + i * s / 2, -s + (i + 1) * s / 2
         k.quad((x0, -14, s), (x1, -14, s), (x1, -14, 34), (x0, -14, 34), "sea")
-    # The slope the town stands on.
-    x, z = np.meshgrid(np.linspace(-90, 90, 31), np.linspace(19.7, 46, 9))
-    y = -4.6 - (z - 19.7) * .42 + .4 * np.sin(x * .3) * np.cos(z * .4) - np.maximum(np.abs(x) - 40, 0) * .02
-    k.grid(np.stack([x, y, z], -1), "far:land", np.stack([x, z], -1) / 8, flip=True)
+    # The slope the town stands on, and the fields round the village.
+    def land(x, z):
+        away = np.maximum(np.maximum(np.abs(x) - 24, -z - 22), 0)
+        down = np.clip((z - 11) / 8.7, 0, 1)
+        rough = .4 * np.sin(x * .3) * np.cos(z * .4) + .8 * np.sin(x * .11 + 1) * np.sin(z * .09)
+        return -.35 - 2.85 * down * down * (3 - 2 * down) - np.maximum(z - 19.7, 0) * .42 + rough * np.minimum(1, away / 8 + np.maximum(z - 24, 0) / 8) + away * .05
+    for xs, zs in ((np.linspace(-110, 110, 45), np.linspace(18.9, 48, 11)), (np.linspace(-110, -22.05, 19), np.linspace(-90, 18.9, 31)), (np.linspace(22.05, 110, 19), np.linspace(-90, 18.9, 31)),
+                   (np.linspace(-22.05, 22.05, 12), np.linspace(-90, -19.55, 15))):
+        x, z = np.meshgrid(xs, zs)
+        k.grid(np.stack([x, land(x, z), z], -1), "far:land", np.stack([x, z], -1) / 8, flip=True)
     for i in range(34):
         x = -58 + i * 3.5 + q.uniform(-1, 1)
         z = 25 + q.uniform(0, 15)
         if abs(x) < 5 and z < 28:
             z += 6
         w, h, d = q.uniform(3, 4.6), q.uniform(3.0, 5.2), q.uniform(3.4, 5)
-        y = -4.6 - (z - 19.7) * .42 - 1
+        y = float(land(np.float64(x), np.float64(z))) - 1.2
         k.block((w, h, d), (x, y + h / 2, z), ("plaster:cream", "plaster:ochre", "plaster:rose", "plaster:apricot")[q.integers(0, 4)], .05, skip="-y")
         rise = w * .24
         for sx in (-1, 1):
@@ -731,7 +764,7 @@ def distance(f):
     # Hills on both sides of the bay, and behind the houses.
     for seed, (cx, cz, wide, deep, high, mat) in enumerate(((-190, 120, 150, 110, 46, "far:hill"), (210, 150, 170, 120, 58, "far:hill"), (60, 380, 260, 80, 40, "far:haze"), (-160, 360, 200, 80, 30, "far:haze"),
                                                             (-60, -120, 160, 60, 44, "far:hill"), (90, -140, 170, 70, 56, "far:hill"))):
-        u, v = np.meshgrid(np.linspace(-1, 1, 57), np.linspace(-1, 1, 25))
-        shape = np.cos(np.clip(u, -1, 1) * math.pi / 2) ** 1.1 * np.cos(v * math.pi / 2) ** 1.3
-        rough = 1 + .20 * np.sin(u * 5 + seed) + .10 * np.sin(u * 11 + v * 3 + seed * 2) + .04 * np.sin(v * 7 + u * 17)
+        u, v = np.meshgrid(np.linspace(-1, 1, 97), np.linspace(-1, 1, 41))
+        shape = np.cos(u * math.pi / 2) ** 1.1 * np.cos(v * math.pi / 2) ** 1.3
+        rough = .62 + .55 * _ridges(u * 2.4 + seed * 7.3, v * 1.8 + seed * 3.1) + .10 * np.sin(u * 4 + seed)
         k.grid(np.stack([cx + u * wide, -16 + high * shape * rough, cz + v * deep], -1), mat, np.stack([u, v], -1) * 6, flip=True)
