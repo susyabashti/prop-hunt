@@ -30,17 +30,44 @@ VIEWS = {  # Eye, what it looks at, both in the map's own metres, and the lens i
         "yard": ((-13.0, 1.62, -14.0), (-18.0, 1.8, -8.0), 20), "roof": ((13.0, 5.0, -1.2), (18.0, 4.3, -8.0), 20), "gallery": ((-11.0, 5.0, -12.0), (6.0, 4.6, -13.2), 20),
         "wash": ((4.2, -1.4, 9.4), (9.0, -2.2, 3.6), 18), "above": ((24, 26, 27), (-1, 0, -2), 30), "cobbles": ((-2.2, 1.5, 3.0), (-.6, 0, 1.0), 40), "terrace": ((-10.2, 1.62, 9.9), (-17.0, 1.2, 6.2), 20),
         "bakehouse": ((17.3, 1.62, -1.2), (19.4, 1.1, -6.2), 18), "fountain": ((-2.4, 1.5, 2.2), (1.2, 1.0, -1.2), 30), "flowers": ((-7.0, 2.0, 4.6), (-9.5, 1.3, 4.2), 40),
-        "eaves": ((-7.2, 4.6, 5.2), (-9.5, 5.6, 2.2), 30), "stalls": ((-1.8, 1.62, -3.4), (-6.5, 1.2, -6.0), 26)}}
+        "eaves": ((-7.2, 4.6, 5.2), (-9.5, 5.6, 2.2), 30), "stalls": ((-1.8, 1.62, -3.4), (-6.5, 1.2, -6.0), 26)},
+    "workshop": {
+        "hall": ((-4.6, 5.0, -8.8), (1.5, 3.2, 8.0), 18), "clock": ((3.2, 2.2, 12.6), (-.6, 4.0, -8.0), 20), "castle": ((-5.4, 1.62, 9.2), (1.0, 1.4, 3.0), 22), "pit": ((3.6, 1.62, -1.8), (-1.0, .2, -6.4), 22),
+        "roof": ((-6.8, 5.0, 3.0), (6.0, 8.4, -4.0), 18), "slide": ((3.0, 1.62, 9.6), (8.0, 2.0, 6.5), 22), "gallery": ((-7.0, 5.0, 5.4), (-5.8, 4.8, -9.0), 20), "window": ((0, 5.0, .1), (.6, 4.6, 13.6), 20),
+        "paint": ((-9.2, 1.62, 1.0), (-16.0, 1.2, -6.4), 18), "sewing": ((-9.4, 1.62, 12.6), (-15.5, 1.0, 4.6), 18), "brushes": ((-9.2, 1.62, -10.2), (-17.0, 1.4, -12.4), 18), "behind": ((7.2, 1.62, -11.0), (-4.0, 1.3, -12.6), 18),
+        "office": ((9.2, 1.62, -6.8), (16.5, 1.2, -12.4), 18), "library": ((9.2, 1.62, -5.0), (15.0, 1.2, 1.8), 18), "shop": ((9.4, 1.62, 12.8), (15.5, 1.0, 6.2), 18),
+        "kites": ((-9.4, 5.0, .2), (-15.0, 5.4, -9.0), 18), "theatre": ((-10.0, 5.0, 3.0), (-16.6, 4.6, 12.4), 20), "clockroom": ((7.2, 5.0, -13.0), (-3.0, 4.6, -11.2), 18), "beds": ((17.6, 5.0, -6.2), (10.6, 4.2, -13.0), 18),
+        "inventor": ((9.2, 5.0, 2.0), (15.6, 5.2, -3.4), 18), "trains": ((9.0, 5.0, 12.6), (15.6, 4.0, 6.4), 18),
+        "engine": ((6.8, -1.6, 2.2), (-4.0, -2.0, -7.6), 18), "store": ((-10.0, -1.6, -6.2), (-16.6, -2.2, 3.0), 18), "boiler": ((10.0, -1.6, -5.2), (17.0, -2.1, -7.6), 18), "packing": ((10.2, -1.6, -3.4), (15.6, -2.2, 8.6), 18),
+        "above": ((26, 34, 30), (0, 0, 0), 30)}}
+DIM = {"village": {"taproom": 2.3, "cellar": 2.4, "loft": 1.4, "wash": 1.8, "bakehouse": 2.6, "potter": .5},  # How much longer the picture is lit, where it is dark.
+       "workshop": {"hall": 1.8, "clock": 1.8, "castle": 1.8, "pit": 2, "roof": 1.6, "slide": 1.8, "gallery": 1.8, "window": 1, "kites": 2, "theatre": 2, "clockroom": 2.4, "beds": 2, "inventor": 2, "trains": 2,
+                    "paint": 2.2, "sewing": 2.2, "brushes": 2.4, "behind": 2.6, "office": 2.4, "library": 2.4, "shop": 2.2, "engine": 2.8, "store": 2.8, "boiler": 2.6, "packing": 2.8}}
 
 
 def turned(p):
     return p[0], -p[2], p[1]
 
 
+def from_the_front(m):
+    """The game draws surfaces from the front only, so whatever faces the wrong way must be missing here too."""
+    t = m.node_tree
+    out = next(n for n in t.nodes if n.type == "OUTPUT_MATERIAL")
+    surface = out.inputs["Surface"].links[0].from_socket
+    mix, clear, side = (t.nodes.new("ShaderNode" + n) for n in ("MixShader", "BsdfTransparent", "NewGeometry"))
+    t.links.new(side.outputs["Backfacing"], mix.inputs[0])
+    t.links.new(surface, mix.inputs[1])
+    t.links.new(clear.outputs[0], mix.inputs[2])
+    t.links.new(mix.outputs[0], out.inputs["Surface"])
+
+
 def main(name, model, out, wanted):
     layout = importlib.import_module(name).build()
     s = build.reset()
     bpy.ops.import_scene.gltf(filepath=model)
+    for m in bpy.data.materials:
+        if m.use_nodes and m.name not in ("foliage", "Grass", "clear", "fall"):
+            from_the_front(m)
     # Props stand where a round could put them.
     folder = os.path.join(ROOT, "content", "props", name)
     q = random.Random(4)
@@ -67,13 +94,16 @@ def main(name, model, out, wanted):
         ob.visible_shadow = True
         s.collection.objects.link(ob)
     for o in bpy.data.objects:  # Lamp glass must not hold its own light in.
-        if o.type == "MESH" and any(m and m.name.split(".")[0] in ("glow", "flame", "ember") for m in o.data.materials):
+        if o.type == "MESH" and any(m and m.name.split(".")[0] in ("glow", "flame", "ember", "clear") for m in o.data.materials):
             o.visible_shadow = False
+    if name in DIM and name != "village":  # Indoors the game brightens the picture, as eyes do. An even light in every corner stands in for that.
+        s.cycles.use_fast_gi, s.cycles.fast_gi_method, s.cycles.ao_bounces_render = True, "ADD", 2
+        s.world.light_settings.ao_factor, s.world.light_settings.distance = .10, 2.5
     scale, spp = float(os.environ.get("SCALE", 1)), int(os.environ.get("SPP", 48))
     os.makedirs(out, exist_ok=True)
     for view in wanted or VIEWS[name]:
         eye, at, lens = VIEWS[name][view]
-        dim = {"taproom": 2.3, "cellar": 2.4, "loft": 1.4, "wash": 1.8, "bakehouse": 2.6, "potter": .5}.get(view, 0)
+        dim = DIM.get(name, {}).get(view, 0)
         setting.picture(s, "/tmp/preview.png" if not os.environ.get("TAG") else f"/tmp/preview{os.environ['TAG']}.png", turned(eye), turned(at), lens, (int(1600 * scale), int(900 * scale)), spp, .75 + dim)
         finish(s.render.filepath, os.path.join(out, view + ".webp"))
         print("view", view, flush=True)

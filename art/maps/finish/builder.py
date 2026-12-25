@@ -140,7 +140,10 @@ class Finish:
     # ---------------------------------------------------------------- openings
 
     def openings(self, plan):
-        """Frames every opening. `plan` gives special wishes for some of them, by area, kind and place along the wall."""
+        """Frames every opening. `plan` gives special wishes for some of them, by area, kind and place along the wall.
+
+        A wish to `draw` is given the width, height and depth of the opening, and where the pictures of both faces of the wall begin.
+        """
         for o in self.layout.openings:
             axis = 2 if o["axis"] == "x" else 0
             mid = np.zeros(3)
@@ -164,7 +167,9 @@ class Finish:
             f, b = picture_shift(axis, sign, front[axis], wall), picture_shift(axis, -sign, front[axis] - sign * o["thick"], wall)
             with k.placed(front, YAW[axis, sign]):
                 w, h, t = o["width"], o["head"] - o["sill"], o["thick"]
-                if o["kind"] == "window":
+                if wish.get("draw"):  # The map has its own way.
+                    wish["draw"](k, w, h, t, (u0 / size + f[0], 1 - o["sill"] / size + f[1]), (-u0 / size + b[0], 1 - o["sill"] / size + b[1]))
+                elif o["kind"] == "window":
                     P.open_window(k, w, h, t, wish.get("paint", "teal"), wish.get("flowers"), wish.get("shutters", True) and any(sides), wish.get("side", 0))
                 elif any(sides) or o["kind"] == "arch" or wish.get("stones"):
                     P.arch(k, w, h, t, wall, wish.get("rise", .26 if o["kind"] == "door" else .5), True,
@@ -178,11 +183,15 @@ class Finish:
 
     # ---------------------------------------------------------------- light
 
-    def lamps(self, fires=()):
-        """A lantern wherever the map has a lamp: on the nearest wall, or hanging. `fires` are colours of lamps that are fires."""
+    def lamps(self, fires=(), kinds=None, roof=lambda p: .5):
+        """A lantern wherever the map has a lamp: on the nearest wall, or hanging. `fires` are colours of lamps that are fires.
+
+        `kinds(at)` gives the two shapes, on a wall and hanging. `roof(at)` is how far away the roof is where there is no ceiling.
+        """
         for i, l in enumerate(self.layout.lamps):
             if l["colour"] in fires:
                 continue
+            on_wall, hanging = kinds(l["at"]) if kinds else (P.lantern, P.hanging_lantern)
             k = self.maker(f"lamp{i}")
             p = np.array(l["at"])
             near = []
@@ -198,11 +207,11 @@ class Finish:
                 q = p.copy()
                 q[axis] = self._face(p, axis, sign)
                 with k.placed(q, yaw):
-                    P.lantern(k, abs(p[axis] - q[axis]))
+                    on_wall(k, abs(p[axis] - q[axis]))
             else:
                 up = self.height_above(p)
                 with k.placed(p):
-                    P.hanging_lantern(k, up or .5)
+                    hanging(k, up or roof(p))
 
     def _face(self, p, axis, sign):
         faces = []
@@ -216,16 +225,22 @@ class Finish:
 
     # ---------------------------------------------------------------- ceilings and roofs
 
-    def beams(self, rect, y, way="x", every=1.15, size=(.14, .17), mat="timber"):
-        """Timber beams under a ceiling at height y, running along `way`."""
+    def beams(self, rect, y, way="x", every=1.15, size=(.14, .17), mat="timber", holes=()):
+        """Timber beams under a ceiling at height y, running along `way`. They stop at `holes`, given as x0, z0, x1, z1."""
         k = self.maker(f"beams{rect}{y}")
         x0, z0, x1, z1 = rect
         a, b = (z0, z1) if way == "x" else (x0, x1)
         n = max(1, round((b - a) / every))
         for i in range(n):
             c = a + (b - a) * (i + .5) / n
-            m = ((x0 + x1) / 2, y - size[1] / 2, c) if way == "x" else (c, y - size[1] / 2, (z0 + z1) / 2)
-            k.block((x1 - x0, size[1], size[0]) if way == "x" else (size[0], size[1], z1 - z0), m, mat, .018, skip="+y", wonk=.02, grain=way)
+            spans = [(x0, x1) if way == "x" else (z0, z1)]
+            for h in holes:
+                (u0, u1), (v0, v1) = ((h[0], h[2]), (h[1], h[3])) if way == "x" else ((h[1], h[3]), (h[0], h[2]))
+                if v0 - size[0] / 2 < c < v1 + size[0] / 2:
+                    spans = [part for p, q in spans for part in ((p, min(q, u0)), (max(p, u1), q)) if part[1] - part[0] > .05]
+            for p, q in spans:
+                m = ((p + q) / 2, y - size[1] / 2, c) if way == "x" else (c, y - size[1] / 2, (p + q) / 2)
+                k.block((q - p, size[1], size[0]) if way == "x" else (size[0], size[1], q - p), m, mat, .018, skip="+y", wonk=.02, grain=way)
 
     def gable(self, piece, wall="plaster:cream", inset=.35):
         """A pitched roof of clay tiles, with plastered ends that stand `inset` back from its sides."""

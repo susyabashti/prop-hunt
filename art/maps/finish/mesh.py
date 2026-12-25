@@ -9,15 +9,21 @@ from contextlib import contextmanager
 import numpy as np
 
 # Where each strip lies on its sheet: sheet, bottom and height as parts of the sheet's height, and the sheet's width in metres.
-SHEET_METRES = dict(cobbles=4, flags=2.4, masonry=4, brick=2, planks=2.4, plaster=4, details=2, stone=2, clay=1, cloth=2, foliage=2)
+SHEET_METRES = dict(cobbles=4, flags=2.4, masonry=4, brick=2, planks=2.4, boards=4, paving=4, plaster=4, details=2, toys=2, metal=2, fabric=2, stone=2, clay=1, cloth=2, foliage=2)
+ROWS = dict(  # The names and heights of the rows on each sheet of strips, from the bottom up.
+    details=(("teal", .24), ("olive", .24), ("blue", .24), ("red", .24), ("timber", .24), ("oak", .24), ("trim", .30), ("iron", .05), ("brass", .04)),
+    toys=(("sage", .24), ("cherry", .24), ("sun", .24), ("cobalt", .24), ("leaf", .24), ("hewn", .34), ("honey", .24)),
+    metal=(("gold", .62), ("bronze", .40), ("copper", .50), ("black", .34)),
+    fabric=(("velvet", .70), ("plush", .48), ("felt", .48), ("paper", .24)))
 STRIPS = {}
 
 
 def _strips():
-    y = 0
-    for name, height in (("teal", .24), ("olive", .24), ("blue", .24), ("red", .24), ("timber", .24), ("oak", .24), ("trim", .30), ("iron", .05), ("brass", .04)):
-        STRIPS[name] = ("details", y, height, .02)
-        y += height + .02
+    for sheet, rows in ROWS.items():
+        y = 0
+        for name, height in rows:
+            STRIPS[name] = (sheet, y, height, .02)
+            y += height + .02
     STRIPS["stone"], STRIPS["mossy"] = ("stone", 0, 1.38, .03), ("stone", 1.41, .56, .03)
     for i, name in enumerate(("red", "green", "yellow", "blue")):
         STRIPS["cloth:" + name] = ("cloth", i * .5, .5, 0)
@@ -319,7 +325,7 @@ class Maker:
     # ---------------------------------------------------------------- flat things
 
     def face(self, corners, mat, uv=None, normal=None):
-        """A flat outline of three or more corners, listed anticlockwise from the front."""
+        """A flat outline of three or more corners, listed anticlockwise from the front, or in any order if its `normal` is given."""
         P = np.asarray(corners, "f8")
         n = unit(np.cross(P[1] - P[0], P[2] - P[0])) if normal is None else unit(normal)
         if uv is None:
@@ -328,7 +334,8 @@ class Maker:
             s, t = (P - P[0]) @ x, (P - P[0]) @ y
             f = self._on_strip(mat, np.ptp(s), np.ptp(t))
             uv = f((s - s.min()) / max(np.ptp(s), 1e-6), (t - t.min()) / max(np.ptp(t), 1e-6))
-        self.mesh.put(mat, P, np.tile(n, (len(P), 1)), uv, [[0, i, i + 1] for i in range(1, len(P) - 1)])
+        back = np.dot(np.cross(P[1] - P[0], P[2] - P[0]), n) < 0
+        self.mesh.put(mat, P, np.tile(n, (len(P), 1)), uv, [[0, i + 1, i] if back else [0, i, i + 1] for i in range(1, len(P) - 1)])
         return self
 
 
