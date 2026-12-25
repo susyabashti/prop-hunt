@@ -127,7 +127,7 @@ add_test(NAME interface COMMAND interface_tests)
 add_executable(scene_tests tests/scene_tests.cpp)
 target_compile_definitions(scene_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
 target_link_libraries(scene_tests PRIVATE game)
-foreach(part hunter prop)
+foreach(part hunter prop films)
   add_test(NAME scene-${part} COMMAND scene_tests ${part})
 endforeach()
 
