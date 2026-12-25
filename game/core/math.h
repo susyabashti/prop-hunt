@@ -57,6 +57,7 @@ inline float3& operator*=(float3& a, float s) { return a = a * s; }
 using std::abs;
 using std::exp2;
 using std::floor;
+using std::log2;
 using std::pow;
 using std::sqrt;
 

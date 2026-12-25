@@ -22,6 +22,9 @@ Intel Mac and once on Apple silicon. It takes 4 to 10 minutes.
   shaders included, but make no light for the maps and no pictures of the Props, and leave out `mac_input`,
   `mac_play`, `mac_light` and `mac_plaza`. Run those on a real Mac, as well as anything about speed or looks.
   `-DPH_RAY_TRACING=OFF` gives the same build on your own machine.
+- `mac_finishes` paints weapons and gloves on the graphics chip and compares them with the same rules worked out on the
+  processor. It needs an Apple GPU too. On a real Mac, `finish_painter_test SHADERS CONTENT --match` also says how long
+  the paintings of a match take and how much memory they use.
 - `mac_shaders` builds every shader the way the app does when it starts. It needs an Apple GPU, so only the
   Apple silicon machine runs it. If you change shaders, see that this one passed.
 - **"Cancelled" on Apple silicon is not a failure of your code.** GitHub is short of those machines and drops

@@ -34,6 +34,8 @@ bool make_scene(const std::vector<std::string>& arguments, Scene& scene, std::st
 // Models named on the command line, for trying out files before the game loads its own.
 //   --props SEED      loose objects in a map's spots, different for each number
 //   --hands FILE      a first-person weapon
+//   --weapon NAME     a finished one, such as ak-47, in the hands of --hunter-is NAME. With --finish NAME, --gloves NAME,
+//                     --wear AMOUNT from 0 to 1, for both, and --pattern NUMBER
 //   --hunter FILE     a character, standing where the player starts out looking
 //   --hunter-count N  that many of them in a ring, for measuring
 //   --clip NAME --clip-time SECONDS     one moment of an animation
