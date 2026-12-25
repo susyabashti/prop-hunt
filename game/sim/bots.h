@@ -1,6 +1,7 @@
 // Players run by the computer. They fill empty places, so one person can play a full match, and they
 // let tests play thousands of rounds. A bot only acts on what a person in its place could see or hear.
 #pragma once
+#include <array>
 #include <map>
 #include <memory>
 
@@ -57,6 +58,14 @@ private:
         Tick when = 0;             // Last seen.
     };
     std::map<uint16_t, Memory> seen_;
+    struct Heard {
+        float3 at;
+        float blur = 0;            // How far off that may be. 0 for none.
+        Tick when = 0;
+    };
+    std::array<Heard, 6> heard_;   // The latest whistles.
+    int whistles_heard_ = 0;
+    float near_whistle(const Heard& whistle, float3 at) const;
     uint16_t target_ = 0;
     Tick target_since_ = 0;
     Tick next_check_ = 0;

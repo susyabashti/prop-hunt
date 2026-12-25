@@ -6,6 +6,8 @@ namespace {
 // How suspicious something has to be before a Hunter goes after it. With this and the numbers in Bot::hunt(),
 // Hunters and Props of the same skill win about as many rounds each. tools/bot_matches.cpp measures that.
 constexpr float kSuspicious = 1.6f;
+constexpr float kWalksFor = 12;   // Seconds that it takes the trouble to walk to something suspicious.
+constexpr float kRemembers = 30;  // Seconds that a Hunter remembers where a whistle came from.
 
 bool in_the_open(const Match& match, float3 from, float3 to, uint32_t target) {
     const float3 way = to - from;
@@ -42,6 +44,7 @@ void Bot::start_round(const Match& match, const Actor& me) {
     pitch_ = 0;
     path_.clear();
     seen_.clear();
+    heard_ = {};
     target_ = 0;
     sure_ = false;
     next_check_ = match.now() + Tick(ticks(match.rules().hiding_seconds + random() * 12));
@@ -109,10 +112,11 @@ bool Bot::follow(const Match& match, const Actor& me, Input& in, bool sprint) {
     if (step_ >= path_.size()) return true;
     const float3 straight(path_[step_].x - at.x, 0, path_[step_].z - at.z);
     const float left = length(straight);
-    // Fell off the way, or gets no closer to the next point: look for another one from here.
+    // Fell off the way, or gets no closer to the next point: look for another one from here. A point far below is
+    // a drop that belongs to the way.
     if (step_ != nearing_ || left < nearest_ - 0.15f) nearing_ = step_, nearest_ = left, nearer_ = match.now();
     const Tick waited = match.now() - nearer_;
-    if (abs(path_[step_].y - at.y) > 1.3f || left > 3 || waited > Tick(ticks(2.5f))) return true;
+    if (path_[step_].y - at.y > 1.3f || left > 3 || waited > Tick(ticks(2.5f))) return true;
     if (waited > Tick(ticks(0.9f))) {
         // Furniture all across the way. Over it, then.
         steer_ = 0;
@@ -144,6 +148,11 @@ bool Bot::follow(const Match& match, const Actor& me, Input& in, bool sprint) {
 
 // --- Hunting ---
 
+float Bot::near_whistle(const Heard& whistle, float3 at) const {
+    const float3 off = at - whistle.at;
+    return (0.3f + 0.55f * skill_) * exp(-dot(off, off) / (2 * whistle.blur * whistle.blur));
+}
+
 void Bot::hunt(const Match& match, const Actor& me, Input& in) {
     const Stage stage = match.round().stage;
     if (stage != Stage::kHunt && stage != Stage::kFrenzy) return;
@@ -158,7 +167,8 @@ void Bot::hunt(const Match& match, const Actor& me, Input& in) {
         // Ears give a direction and a rough distance, not a spot on the floor.
         const float blur = 1.6f + length(nearest_whistle->at - eye.at) * 0.3f * (1.4f - skill_);
         const float3 heard = nearest_whistle->at + float3{random() - 0.5f, 0, random() - 0.5f} * (2 * blur);
-        for (auto& [id, m] : seen_) m.suspicion += (0.3f + 0.55f * skill_) * exp(-dot(m.at - heard, m.at - heard) / (2 * blur * blur));
+        heard_[size_t(whistles_heard_++) % heard_.size()] = {heard, blur, match.now()};
+        for (auto& [id, m] : seen_) m.suspicion += near_whistle(heard_[size_t(whistles_heard_ - 1) % heard_.size()], m.at);
         if (!sure_ && random() < 0.6f && length(heard - eye.at) > 5) go_to(match, me, heard);
     }
     for (const Event& e : match.events()) {
@@ -192,6 +202,10 @@ void Bot::hunt(const Match& match, const Actor& me, Input& in) {
         }
         m.when = match.now();
         if (is_new && match.now() - match.round().stage_began > Tick(ticks(12))) m.suspicion += 0.3f;
+        // It comes into view after a whistle from about there, as when a Hunter walks into the room next door.
+        if (is_new)
+            for (const Heard& h : heard_)
+                if (h.blur > 0 && match.now() - h.when < Tick(ticks(kRemembers))) m.suspicion += near_whistle(h, at);
         const float moved = length(at - m.at);
         if (moved > 0.04f) {
             // Barrels do not walk. But far off, or at the edge of what it sees, that is easy to miss.
@@ -252,7 +266,9 @@ void Bot::hunt(const Match& match, const Actor& me, Input& in) {
             if (!me.held || !(me.held & kFire)) ++shots_at_target_;
         }
         if (distance > 7 && distance < reach && visible) in.buttons |= kAim;
-        if (match.now() - target_since_ > Tick(ticks(sure_ ? 9.f : 4.5f))) {
+        // Walking there from another room takes a while. In front of it, a few seconds have to do.
+        const bool on_the_way = !visible && step_ < path_.size();
+        if (match.now() - target_since_ > Tick(ticks(on_the_way ? kWalksFor : sure_ ? 9.f : 4.5f))) {
             // Cannot get a clear shot. Leave it for later.
             seen_[target_].suspicion *= 0.3f;
             target_ = 0;
