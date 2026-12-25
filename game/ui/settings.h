@@ -38,7 +38,7 @@ struct Settings {
     Crosshair crosshair;
     // Sound
     float volume = 0.8f, cues = 1, weapons = 0.75f, music = 0.45f, voices = 0.85f;
-    int team_voice = 1;              // Off, hold to talk, always on.
+    int team_voice = 0;              // Off, hold to talk, always on. Off until the player asks for it.
     int speakers = 0;                // Headphones, speakers.
     bool spatial = true;
     // Accessibility
@@ -58,6 +58,7 @@ struct Profile {
     float wear[16] = {};
     int gloves = -1;                 // -1 is the Hunter's own pair.
     float glove_wear = 0;
+    std::string hunter = "marshal";  // Who you are when you hunt: an id from content/characters/hunters.json.
     uint8_t maps = 0b111;            // Wanted maps, one bit each.
     int team_size = 6;
 };

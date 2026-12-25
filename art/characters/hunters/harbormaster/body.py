@@ -21,7 +21,7 @@ def person():
     return Human(shape={k: v for k, v in SHAPE.items() if v}, **BODY)
 
 
-SKIN = dict(base="#bd8d74", age=0.95, red=0.62, sun=0.9, freckles=0.40, stubble=0, lips="#a4655a", scar=False, frown=0.6, white="#b4aca0", scalp="#8f867b",
+SKIN = dict(arms=(0.70, 1.02), base="#bd8d74", age=0.95, red=0.62, sun=0.9, freckles=0.40, stubble=0, lips="#a4655a", scar=False, frown=0.6, white="#b4aca0", scalp="#8f867b",
             scalp_hair=(("#6f675e", 24000, 0.75), ("#aba398", 20000, 0.70), ("#d9d3c8", 9000, 0.75)))
 EYES = dict(dark="#2c4254", mid="#5a7f98", light="#a8c1cc", amber=0.10)
 HAIR = dict(dark="#a0988c", light="#d8d1c5", grey="#f2ede3", greys=0.45, roots=0.16)

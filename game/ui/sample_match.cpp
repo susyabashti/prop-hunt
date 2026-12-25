@@ -40,7 +40,7 @@ void SampleMatch::fill_lobby() {
         const bool hunters = i < 6;
         std::vector<MenuPlayer>& team = hunters ? menu_.hunters : menu_.props;
         if (int(team.size()) >= menu_.team_size) continue;
-        team.push_back({.name = kNames[i], .note = kCarried[i], .colour = i, .you = i == 0, .ready = i == 1 || i == 2 || i == 6});
+        team.push_back({.name = kNames[i], .note = kCarried[i], .colour = i, .you = i == 0, .ready = i == 1 || i == 2 || i == 6, .number = i, .can_mute = i > 0 && i < 6});
     }
     take_weapons(profile_);
 }
@@ -70,6 +70,7 @@ void SampleMatch::begin(Stage stage, float seconds) {
 }
 
 void SampleMatch::count_props() {
+    for (HudPlayer& p : hud_.players) p.can_mute = !p.you && p.team == hud_.team;
     hud_.props_total = hud_.props_hiding = 0;
     for (const HudPlayer& p : hud_.players) hud_.props_total += p.team == Team::kProps, hud_.props_hiding += p.team == Team::kProps && p.alive;
 }
@@ -245,7 +246,7 @@ void SampleMatch::update(float seconds, const ControlState& c) {
             hud_.in_match = true;
             hud_.map_name = map_name(menu_.map);
             for (const auto* team : {&menu_.hunters, &menu_.props})
-                for (const MenuPlayer& m : *team) hud_.players.push_back({.name = m.name, .colour = m.colour, .you = m.you, .ping_ms = kPings[m.colour]});
+                for (const MenuPlayer& m : *team) hud_.players.push_back({.number = m.number, .name = m.name, .colour = m.colour, .you = m.you, .muted = m.muted, .ping_ms = kPings[m.colour]});
             take_weapons(profile_);
             begin_round(menu_.your_team);
             menu_.in_lobby = false;
@@ -264,7 +265,7 @@ void SampleMatch::update(float seconds, const ControlState& c) {
         else if (hud_.alive) tick_prop(seconds, c);
     }
     if (hud_.stage == Stage::kHunt || hud_.stage == Stage::kFrenzy) {
-        for (HudPlayer& p : hud_.players) p.talking = !p.you && p.alive && int(hud_.stage_age * 0.5f + float(p.colour) * 1.7f) % 9 == 0;
+        for (HudPlayer& p : hud_.players) p.talking = !p.you && !p.muted && p.alive && int(hud_.stage_age * 0.5f + float(p.colour) * 1.7f) % 9 == 0;
         if (hud_.team == Team::kHunters && std::fmod(hud_.stage_age, 22.f) < seconds && hud_.stage_age > 5)
             hud_.sounds = {{HudSound::What::kWhistle, 0.7f, 0.9f, 0}, {HudSound::What::kWhistle, -1.4f, 0.3f, 0}};
         next_event_ -= seconds;
@@ -319,8 +320,17 @@ void SampleMatch::answer(const Request& r, Interface& ui) {
             std::swap(*you, to.front());
             std::rotate(from.begin(), from.begin() + (you - from.begin()), from.end());
             menu_.your_team = menu_.your_team == Team::kHunters ? Team::kProps : Team::kHunters;
+            for (auto* team : {&menu_.hunters, &menu_.props})
+                for (MenuPlayer& m : *team) m.can_mute = !m.you && (team == &menu_.hunters) == (menu_.your_team == Team::kHunters);
             break;
         }
+        case W::kMute:
+            for (auto* team : {&menu_.hunters, &menu_.props})
+                for (MenuPlayer& m : *team)
+                    if (m.number == r.value) m.muted = !m.muted;
+            for (HudPlayer& p : hud_.players)
+                if (p.number == r.value) p.muted = !p.muted;
+            break;
         case W::kLeaveMatch: hud_ = {}, menu_.in_lobby = menu_.finding = false; break;
         case W::kPlayAgain:
             for (HudPlayer& p : hud_.players)
@@ -344,7 +354,7 @@ void SampleMatch::answer(const Request& r, Interface& ui) {
 
 const std::vector<std::string>& SampleMatch::scenes() {
     static const std::vector<std::string> all = {
-        "main", "finding", "friends", "friends-join", "friends-invite", "problem", "play", "lobby", "loadout", "loadout-gloves", "skins", "skins-gloves", "skins-own-gloves", "skins-gloves-in-hand", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "pause",
+        "main", "finding", "friends", "friends-join", "friends-invite", "problem", "play", "lobby", "loadout", "loadout-gloves", "skins", "skins-gloves", "skins-own-gloves", "skins-gloves-in-hand", "hunters", "hunters-many", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits", "pause",
         "hunter-hiding", "hunter-hunt", "hunter-whistle", "hunter-frenzy", "hunter-inspect", "scoreboard",
         "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "round-over", "match-over"};
     return all;
@@ -387,19 +397,24 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
         ui.show_gloves(is("skins-own-gloves"), is("skins-gloves-in-hand"));
         return open(is("loadout-gloves") ? Screen::kLoadout : Screen::kSkins);
     }
+    if (is("hunters") || is("hunters-many")) {
+        if (is("hunters-many"))  // As the list would be with 24 of them.
+            for (size_t real = ui.hunter_kinds.size(); real > 0 && ui.hunter_kinds.size() < 24;) ui.hunter_kinds.push_back(ui.hunter_kinds[ui.hunter_kinds.size() % real]), ui.hunter_kinds.back().id += "-again";
+        return open(Screen::kHunters);
+    }
     if (is("lobby") || is("friends-invite")) {
         fill_lobby();
         menu_.props.pop_back();
         for (auto* team : {&menu_.hunters, &menu_.props})
-            for (MenuPlayer& m : *team) m.ready = !m.you && m.name != "June" && m.name != "Kit", m.talking = m.name == "Maya";
+            for (MenuPlayer& m : *team) m.ready = !m.you && m.name != "June" && m.name != "Kit", m.talking = m.name == "Maya", m.muted = m.name == "Otto";
         menu_.starts_from = 20, menu_.starts_in = 12;
         clock_ = 3, ready_steps_ = 3;
         open(Screen::kLobby);
         if (is("friends-invite")) ui.open_friends(false), ui.settle(menu_, hud_);
         return true;
     }
-    static const char* const pages[] = {"settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility"};
-    for (int i = 0; i < 5; ++i)
+    static const char* const pages[] = {"settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits"};
+    for (int i = 0; i < int(SettingsPage::kCount); ++i)
         if (is(pages[i])) return open(Screen::kMain), ui.show_settings(SettingsPage(i)), ui.settle(menu_, hud_), true;
 
     // The rest are in a match.
@@ -408,7 +423,7 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
     hud_.in_match = true;
     hud_.map_name = map_name(menu_.map);
     for (const auto* team : {&menu_.hunters, &menu_.props})
-        for (const MenuPlayer& m : *team) hud_.players.push_back({.name = m.name, .colour = m.colour, .you = m.you, .ping_ms = kPings[m.colour]});
+        for (const MenuPlayer& m : *team) hud_.players.push_back({.number = m.number, .name = m.name, .colour = m.colour, .you = m.you, .muted = m.muted, .ping_ms = kPings[m.colour]});
     take_weapons(profile_);
     hud_.round = 4;
     begin_round(prop ? Team::kProps : Team::kHunters);
@@ -462,7 +477,7 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
         stage(Stage::kHunt, 96, 114), pop({"Tess", "Ines", "Zeke"});
         hud_.round = 5;
         const int found[12] = {2, 1, 0, 0, 0, 0}, fooled[12] = {1, 0, 3, 1, 0, 2}, hid[12] = {0, 0, 0, 0, 0, 0, 84, 114, 71, 114, 114, 51}, baited[12] = {0, 0, 0, 0, 0, 0, 2, 1, 3, 0, 1, 2};
-        for (HudPlayer& p : hud_.players) p.pops = found[p.colour], p.decoys_popped = fooled[p.colour], p.seconds_survived = hid[p.colour], p.shots_baited = baited[p.colour], p.talking = p.name == "Maya";
+        for (HudPlayer& p : hud_.players) p.pops = found[p.colour], p.decoys_popped = fooled[p.colour], p.seconds_survived = hid[p.colour], p.shots_baited = baited[p.colour], p.talking = p.name == "Maya", p.muted = p.name == "Otto";
     }
     if (is("prop-hiding")) {
         hud_.seconds_left = 22, hud_.stage_age = 8;

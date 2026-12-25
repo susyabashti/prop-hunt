@@ -72,11 +72,28 @@ between bots, which has to be the same everywhere.
 | `game/ui/match_flow` | Answers what the player asks for in the menus, runs the session, and fills in the two states the interface shows |
 | `game/play/session` | One player's side of a match. The app hands it what the player did and reads back what to draw |
 | `game/play/match_scene` | Keeps a scene in step with the session: objects, Hunters, the weapon in hand, effects and light |
+| `game/play/hunter_figures` | The Hunters in sight: who has which model, which weapon is in their hands, and where its shots leave |
+| `game/play/painted_weapons` | The finishes on the weapons they carry, painted before anyone comes into sight |
+| `game/play/clutter` | The small loose things that scatter: apples, coins, leaves. Only for the eye |
+| `game/play/hunter_motion` | How a Hunter moves: picks and blends the clips and keeps the feet on the ground |
 | `platforms/common/network/services` | Opens a match to friends and reaches theirs |
 | `platforms/macos/app/match_world` | Makes the map's scene and renderer in the background, while the menus stay on screen |
 
 Nobody has to play before their map is there. Until then the player counts as not ready, and the lobby
 stays open.
+
+**A new Hunter needs no code.** Put the model and `<id>-moves.glb` in `content/characters/`, and name the Hunter in
+`hunters.json` there. A Hunter without movements is shown with stand-in shapes.
+
+**There can be any number of Hunters and finishes, because only those of the round have their large pictures in
+memory.** Every match loads the shapes of all Hunters, about 5 MB each, because anyone may join with any. A Hunter's
+pictures take 40 MB, and those of a weapon 16 to 67 MB.
+
+- A model that nobody will see for now rests: `rest_model()`. The renderer then needs only small versions of its
+  pictures, and gets the large ones in the background when it wakes.
+- Everyone who hunts in this round is awake, and between rounds everyone who hunts next. So they are ready before
+  anybody sees them. The weapons in your own hands are awake while you hunt.
+- `Scene::repainted` goes up when any of this changes. `Renderer::in_full()` says what has arrived.
 
 ## One frame
 
@@ -87,9 +104,10 @@ stays open.
 | 3 | Depth and normals | Surface positions at half size, for the next pass | |
 | 4 | Ambient occlusion | Grounds every object, including locked Props | Settings |
 | 5 | Sunlit air | God rays and depth haze, worked out on a coarse 3D grid | Settings |
-| 6 | Main pass | All surfaces, lit in one go with 4x anti-aliasing | Shared material maths |
-| 7 | Bloom | Soft glow on bright glints and lamps | Settings |
-| 8 | Tone mapping | ACES filmic curve, then the display | Shared maths |
+| 6 | Smoke | Smoke and wide soft light, into a smaller picture. Left out when there is none | `game/render/sprites.h` |
+| 7 | Main pass | Smoke that hides everything, then all surfaces, lit in one go with 4x anti-aliasing, then thinner smoke, sparks and splashes over them | Shared material maths, `game/render/sprites.h` |
+| 8 | Bloom | Soft glow on bright glints and lamps | Settings |
+| 9 | Tone mapping | ACES filmic curve, then the display | Shared maths |
 
 ### Choices behind this order
 
@@ -105,12 +123,15 @@ stays open.
   read the same files, even without ray tracing hardware. There is one saved version for each phase of
   a match (Hiding, Active Hunt, Final Frenzy), and a change of phase blends between them over about
   four seconds.
+- **Rays can also be traced without hardware for it,** by ordinary shaders that look through a list of boxes
+  (`game/render/ray_tree.h`). GitHub's Macs need this. It is far slower, so a build with `PH_RAY_TRACING` off follows
+  fewer rays. Everywhere else the hardware does it, and none of this is in the app.
 - **The sky lights surfaces with one set of colours and is drawn with another.** The approved shade is
   warm and bright, while the sky the player sees is blue. `game/render/look.cpp` holds both.
-- **The picture brightens indoors, as eyes do.** How much depends on the stored light where the player stands, not on
-  what is on screen, so turning around never makes it pump. The open air keeps the approved look exactly. Two
-  players in the same place see the same brightness, and no corner is ever pure black. `game/render/eye.cpp` holds
-  the numbers.
+- **The picture brightens indoors, as eyes do.** How much depends on the stored light where the player stands, next to
+  that of the open air at the same time of day, and not on what is on screen, so turning around never makes it pump.
+  The open air keeps the approved look exactly. Two players in the same place see the same brightness, and no corner
+  is ever pure black. `game/render/eye.cpp` holds the numbers.
 - **Scenery beyond the map takes its light from the open sky.** Light is only stored where players can go.
 - **Kept shadows cover a little more than the view.** Each one stays good until the camera has moved
   through that margin, and at most one is redrawn early in a frame, so the work is spread out. A prop that has lain
@@ -127,7 +148,25 @@ stays open.
   the same result, so a Hunter's shadow always matches the Hunter.
 - **The player's own weapon and hands have their own field of view and their own depth range.** They are
   not stretched at the edges of the screen and never sink into a wall. They do not cast shadows yet.
-- **Only Hunters get a rim light.** Props never do, because it would give them away.
+- **Only Hunters get a rim light.** Props never do, because it would give them away. The one exception is the brief
+  warm rim of a hit, which a living Prop, a decoy and an ordinary object all get in the same way.
+- **Smoke is flat squares that are shaded as balls.** Shared code moves them, sorts them and says how each one looks.
+  The renderer only gathers the light on them and fades them where they meet something solid, using the depth from
+  pass 3. Pieces that fall and bounce are ordinary objects.
+- **Thick smoke saves work instead of costing it.** A bang close by covers every pixel many times over. That happens in
+  a picture with fewer points, 2 to 8 times fewer across and down, the nearest smoke first. Where that picture hides
+  everything, it goes into the main pass before all surfaces, and nothing behind it is drawn. That step has a cost
+  of its own, so it is left out when it would hide less than a twentieth of the screen. `game/render/billow.h` sorts
+  the sprites for this, so other platforms can do the same.
+- **What stands in smoke keeps clean edges,** although the smoke has fewer points than the screen. The smaller picture
+  also knows how far away its smoke is, and the depth test of the main pass cuts grass and outlines out of it at full
+  size. Smoke behind something thin is worked out as if the thin thing were not there. Where most of the smoke is in
+  front of it, the smoke covers it whole.
+- **Muzzle flashes and bangs light everything near them for a few frames.** At most four at once, and those
+  close together count as one. They stop at walls, or a bang would light the room next door and show who is there.
+  The match casts 289 rays when one goes off, and the shaders look up which surfaces stop the light on its way to
+  each place (`game/render/reach.h`). The edges of those shadows are soft, because there are so few rays. Objects,
+  decoys and Props cast no shadows from them.
 - **Lamps are few and local.** At most 32. Each object carries a note of which lamps reach it, so a
   surface only pays for those. Lamps do not cast shadows yet.
 

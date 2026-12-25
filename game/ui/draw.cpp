@@ -165,9 +165,9 @@ void Painter::picture(PictureId id, Rect r, float opacity, float radius, float4 
     s.fill = theme::kWhite.with(opacity).packed();
     s.picture = id;
 }
-void Painter::silhouette(PictureId id, Rect r, Colour c) {
+void Painter::silhouette(PictureId id, Rect r, Colour c, float4 part) {
     UiShape& s = add(PH_UI_PICTURE, r, true);
-    s.extra = {0, 0, 1, 1};
+    s.extra = part;
     s.fill = c.packed();
     s.picture = id | 1u << 31;
 }
@@ -243,30 +243,24 @@ float Painter::digits(std::string_view s, float x, float y, const TextStyle& sty
 }
 
 std::vector<std::string_view> Painter::lines(std::string_view s, float width, const TextStyle& style) const {
-    std::vector<std::string_view> out;
+    std::vector<std::string_view> all;
     size_t start = 0, last_space = std::string_view::npos;
     for (size_t at = 0; at <= s.size(); ++at) {
         const bool end = at == s.size();
         if (!end && s[at] != ' ' && s[at] != '\n') continue;
-        if (measure(s.substr(start, at - start), style) > width && last_space != std::string_view::npos && last_space > start) {
-            out.push_back(s.substr(start, last_space - start));
+        if (last_space != std::string_view::npos && last_space > start && measure(s.substr(start, at - start), style) > width) {
+            all.push_back(s.substr(start, last_space - start));
             start = last_space + 1;
         }
         last_space = at;
-        if (end || s[at] == '\n') {
-            out.push_back(s.substr(start, at - start));
-            start = at + 1;
-        }
+        if (end || s[at] == '\n') all.push_back(s.substr(start, at - start)), start = at + 1;
     }
-    return out;
+    return all;
 }
 
 float Painter::paragraph(std::string_view s, float x, float y, float width, float line_step, const TextStyle& style) {
     const float top = y;
-    for (std::string_view line : lines(s, width, style)) {
-        text(line, x, y, style);
-        y += line_step;
-    }
+    for (std::string_view line : lines(s, width, style)) text(line, x, y, style), y += line_step;
     return y - top;
 }
 

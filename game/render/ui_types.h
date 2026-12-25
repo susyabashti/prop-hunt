@@ -16,7 +16,7 @@ PH_SHARED_BEGIN
 #define PH_UI_PICTURE 5  // A picture, cut to a rounded box.
 #define PH_UI_VEIL 6     // Everything except a rounded box: the fill of a box, turned inside out.
 
-#define PH_UI_PICTURE_SLOTS 96
+#define PH_UI_PICTURE_SLOTS 120  // Metal has room for 128 in a pass, with the two that ui.metal needs besides.
 
 struct UiShape {
     float4 rect;      // Centre x and y, half width and half height.

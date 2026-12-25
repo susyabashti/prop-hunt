@@ -27,6 +27,16 @@ def hidden(F, points, least=300):
     return out
 
 
+def largest_parts(F, n, least=2000):
+    """Without the scraps left over when hidden cloth is cut away."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    e = np.stack([F, np.roll(F, -1, 1)], 2).reshape(-1, 2)
+    _, lab = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (n, n)), False)
+    size = np.bincount(lab[F[:, 0]], minlength=lab.max() + 1)
+    return F[size[lab[F[:, 0]]] >= least]
+
+
 def nearest(src, x, *vals):
     d, i = cKDTree(src).query(x, k=1)
     return [v[i] for v in vals]
@@ -39,6 +49,54 @@ def blend(x, W, r):
     w = np.exp(-(d / r) ** 2)
     w /= w.sum(1, keepdims=True)
     return np.einsum("nk,nkj->nj", w, W[i])
+
+
+def stiff(W, names, keep=0.35):
+    """A garment without sleeves follows the arms only a little: the rest goes to the collar bones and the chest."""
+    n = {k: i for i, k in enumerate(names)}
+    W = np.array(W, float)
+    for s in "lr":
+        for k in ("upperarm_", "lowerarm_"):
+            off = W[:, n[k + s]] * (1 - keep)
+            W[:, n[k + s]] -= off
+            W[:, n["clavicle_" + s]] += off * 0.4
+            W[:, n["spine_03"]] += off * 0.6
+    return W
+
+
+def open_armpits(x, rest, B, reach=0.15, down=0.16):
+    """Under a hanging arm the draped sleeve and the side of the garment fold into each other, which tears when the arm goes up. There, go back to the
+    shape the garment was cut to, which has a clean armpit."""
+    k = np.zeros(len(x))
+    for s in "lr":
+        a, b = B["upperarm_" + s][1:3]
+        m = np.sign(a[0])
+        at = a + [0.005 * m, 0, -0.10]
+        d = x - at
+        d[:, 2] = np.where(d[:, 2] < 0, np.minimum(d[:, 2] + down, 0), d[:, 2])  # a line that hangs down from the armpit
+        k = np.maximum(k, np.clip(1.5 - 1.5 * np.linalg.norm(d * [1.0, 0.75, 1.0], axis=1) / reach, 0, 1))
+    k = (k * k * (3 - 2 * k))[:, None]
+    return x * (1 - k) + rest * k
+
+
+def ease_weights(x, F, W, hold=None, jump=0.10, reach=0.075, it=260):
+    """Where the weights of a garment change from one bone to another within a few threads, such as in an armpit, spread the change over a wider
+    piece of cloth, so that it stretches there instead of tearing. hold: points that keep theirs."""
+    from scipy.sparse import coo_matrix, diags
+    e = np.unique(np.sort(np.stack([F, np.roll(F, -1, 1)], 2).reshape(-1, 2), 1), axis=0)
+    sharp = np.abs(W[e[:, 0]] - W[e[:, 1]]).max(1) > jump
+    if not sharp.any():
+        return W
+    d = cKDTree(x[np.unique(e[sharp])]).query(x)[0]
+    move = np.clip(1.6 - 1.6 * d / reach, 0, 1)
+    if hold is not None:
+        move = move * ~hold
+    A = coo_matrix((np.ones(2 * len(e)), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), (len(x), len(x))).tocsr()
+    A = diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)) @ A
+    W = np.asarray(W, float)
+    for _ in range(it):
+        W = W + (A @ W - W) * (0.8 * move)[:, None]
+    return W
 
 
 def frame(n):

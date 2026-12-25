@@ -5,9 +5,9 @@ The pictures are on the design canvas
 [Menus and in-match screens](https://claude.ai/artifact/JuBdiM7xqkWygUjtF5xpF1), which the owner
 approves (sign-in needed). The codes below, such as `H2`, are the screen names there.
 
-**Status:** the menus and in-match screens were approved on 2026-12-24. Gloves (the fourth Loadout
-slot and M6b) and the first-person hold with arms are still proposed. They reach the canvas when the
-models are ready.
+**Status:** all approved. The menus and in-match screens were approved on 2026-12-24. The main menu
+picture, the gloves (the fourth Loadout slot and M6b), the first-person hold with arms, choosing a
+Hunter (M5b and M5c), muting a teammate (M4 and H6) and the Credits page (M11b) were approved on 2026-12-25.
 
 | File | What it is |
 | :--- | :--- |
@@ -50,10 +50,12 @@ are the palette names from there. `ui.json` repeats the values so it can be used
 | M2 | Play: maps, team size, quick or private | M3 |
 | M3 | Finding a match. The menu stays usable | M4 when found, M1 on cancel |
 | M4 | Lobby: both teams, ready, swap team, invite | H1 or P1 when the countdown ends |
-| M5 | Loadout: primary, sidearm, melee, gloves | M6, M6b |
+| M5 | Loadout: primary, sidearm, melee, gloves | M5b, M6, M6b |
+| M5b | Choose a Hunter: a list of portraits, and one large live Hunter to turn and look at. M5c shows it with 24 | M5 |
 | M6 | Skins: finish and condition, turn the weapon, see it in your hands, move the light | M5, M6b |
 | M6b | Skins, gloves tab: skin and condition, alone or holding your weapon | M5, M6 |
 | M7 to M11 | Settings: graphics, controls, crosshair, sound, accessibility | back to where you came from |
+| M11b | Settings, Credits: whose work is in the game, with each licence | back to where you came from |
 | M12 | Pause. The match keeps running behind it | the match, M5, M7, M1 |
 | H1 | Hunter, hiding phase: frosted view, countdown, last loadout change | H2 |
 | H2 | Hunter, active hunt | H3, H4 |
@@ -69,6 +71,60 @@ are the palette names from there. `ui.json` repeats the values so it can be used
 | P6 | Prop, popped and watching a teammate | R1 |
 | R1 | Round over: who won, score, sides swap | H1 or P1, or R2 |
 | R2 | Match over: result, awards, both teams | M4 on play again, M1 |
+
+## Hunters and gloves
+
+- Every Hunter comes with their own gloves. Until the player equips a pair, the glove slot in M5 shows
+  those, by name, and they are what first person shows.
+- M6b lists the glove skins and ends with one more tile, the Hunter's own gloves, to go back to them.
+- First person (H2 to H5) shows the arms of the Hunter the player chose, with the gloves they wear.
+- All Hunters play the same, and teammates may choose the same one. The panel in M5b says so.
+
+## Choosing a Hunter
+
+The numbers are in `hunterPicker` in `ui.json`.
+
+- One Hunter stands full height between the two panels, drawn live, and moves all the time. They hold
+  the player's primary weapon from the Loadout. No panel ever covers them.
+- The list on the left holds a portrait and a name for each Hunter: two columns up to 8 Hunters, three
+  smaller columns from 9, and it scrolls when it is full. Portraits are still pictures, made from the
+  models in the same light, so only one Hunter has to be loaded at a time.
+- Looking at a Hunter and choosing one are separate. The one you look at has the yellow outline. The
+  one you play keeps the check, and the yellow Choose button turns into a flat "Your Hunter".
+- Left and right look at another Hunter, Return chooses, Esc goes back to the Loadout. Dragging turns
+  the Hunter, and they coast to a stop. Scrolling comes closer, up to the face and chest.
+- Changing Hunter is a short fade. Until the model is ready, show its still picture in the same place.
+- The place behind is the plaza in the evening, out of focus. The sun comes from the front left and two
+  lights from behind draw the edge of the Hunter. Only their shadow falls on the ground: sharp at the
+  soles, soft further away.
+
+## Muting a teammate
+
+The numbers are in `mute` in `ui.json`.
+
+- In the lobby (M4) and the scores (H6), each teammate who is a person has a small speaker button at the
+  same place in the row. You, bots and the other team have none, because there is nothing to mute.
+- The button is drawn smaller than 44 points, so the area that takes the press is as high as the row.
+- It changes only what you hear. Nobody is told. It lasts until one of you leaves.
+- Heard is a paper button on its lip. Muted is dark and sunken, with a crossed speaker, and the word
+  "Muted" beside the name. The mark for talking stays beside the name, and is hidden while muted.
+- The team list at the bottom left of a match shows a crossed speaker for a muted teammate.
+- While Tab is held the pointer is free. Clicks go to the table and never fire, and the mouse does not
+  turn the player, but the movement keys keep working. Up and down pick a row and Return mutes. On a
+  controller, with the scores button held, the D-pad picks a row and ✕ mutes, and neither does what it
+  does in the match. Nothing is picked until the first press.
+
+## Credits
+
+The numbers, and the words for work without a licence text, are in `credits` in `ui.json`.
+
+- Some of the code and art we use may be shipped only with its licence. The page shows the list that
+  ships with the game, `content/licences/licences.json`, so the two can never differ.
+- Four groups: Code, Fonts, Sounds and Hunters. The list is on the left, and the chosen work with its
+  whole licence on the right. The game's version is at the bottom.
+- Left and right change the group, up and down pick a row, and Return or scrolling reads on. Every text
+  starts at its top. A name that is too long takes a second line and is never cut.
+- Lines inside a paragraph of a licence are joined. The words are never changed.
 
 ## In-match parts
 
@@ -134,5 +190,6 @@ accessibility settings where it has them.
 
 Player names, times, pings, scores and the weapon bars in M5 are samples. Weapon numbers come from
 the game's own data. The weapons are the project's own models, and their names and finishes come from
-the weapon roster. The scenes behind the screens are stand-ins until the real maps are ready, and
-first-person hands arrive with the Hunters.
+the weapon roster. The main menu, match search and M5b show the real plaza and the real Hunters. The
+dark figures in M5c stand in for Hunters added later. The scenes behind the other screens are stand-ins
+for the real maps.

@@ -51,4 +51,4 @@ rate. This is a placeholder scene that proves the lighting and speed, not the fi
 
 - [Game design document](docs/spec/game-design-document.md): what we are building.
 - [Docs index](docs/README.md): everything else that is written down.
-- [Contributing](CONTRIBUTING.md): branches, worktrees, file naming and size limits.
+- [Contributing](CONTRIBUTING.md): branches, worktrees, checks on pull requests, file naming and size limits.

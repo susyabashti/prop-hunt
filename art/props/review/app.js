@@ -13,7 +13,7 @@ const small = (s) => (Math.max(s.width, s.depth, s.height) < 0.95
   ? `${[s.width, s.depth, s.height].map((v) => Math.round(v * 100)).join(' × ')} cm` : metres(s));
 
 const { maps, tiers } = await (await fetch('catalog.json')).json();
-const all = new Map(maps.flatMap((m) => m.props.map((p) => [p.id, { ...p, map: m }])));
+const all = new Map(maps.flatMap((m) => m.props.map((p) => [p.id, { ...p, map: m, home: maps.find((h) => h.id === p.map)?.short }])));
 
 // ------------------------------------------------------------ approvals
 
@@ -67,6 +67,7 @@ async function flush() {
   db.collection('reviews').onSnapshot((snap) => {
     for (const d of snap.docs) if (!queue.has(d.id)) reviews.set(d.id, d.data());
     repaint();
+    openWhatIsLeft();
   }, () => say('Saved approvals could not be loaded. Reload the page to try again.'));
   flush();
 })();
@@ -121,7 +122,7 @@ function reviewBox(id, what) {
 
 // ------------------------------------------------------------ the page
 
-const ids = (m) => [`place-${m.id}`, ...m.props.map((p) => p.id)];
+const ids = (m) => [...(m.scenes ? [] : [`place-${m.id}`]), ...m.props.map((p) => p.id)];
 const count = (list, status) => list.filter((id) => review(id).status === status).length;
 
 function approveAll(list, what) {
@@ -141,6 +142,10 @@ function approveAll(list, what) {
   return b;
 }
 
+// Small things have no HP. What matters about them is where they lie and whether they fly up.
+const facts = (p) => el('p', { className: 'facts' }, p.hp ? el('span', { className: 'hp', textContent: `${p.hp} HP` }) : null,
+  el('span', { textContent: small(p.sizeMetres) }), p.hp ? null : el('span', { textContent: p.flutters ? 'Flies up' : 'Rolls or slides' }));
+
 function card(p) {
   const badge = el('b', { className: 'badge' });
   const pic = el('button', { className: 'pic', type: 'button', 'aria-label': `Turn ${p.name} around in 3D` },
@@ -155,7 +160,7 @@ function card(p) {
   paint();
   return el('article', { className: 'card', id: `p-${p.id}` }, pic, el('div', { className: 'body' },
     el('h3', { textContent: p.name }),
-    el('p', { className: 'facts' }, el('span', { className: 'hp', textContent: `${p.hp} HP` }), el('span', { textContent: small(p.sizeMetres) })),
+    facts(p),
     el('p', { textContent: p.look }),
     reviewBox(p.id, p.name)));
 }
@@ -178,7 +183,7 @@ function showMap(m) {
   paint();
   const line = m.line && el('section', { className: 'sand' }, el('div', { className: 'wrap' },
     el('h2', { textContent: 'True size, side by side' }),
-    el('p', { className: 'lead', textContent: 'All 19 at the same scale, next to a stand-in Hunter who is 1.8 m tall. Press one to turn it around.' })),
+    el('p', { className: 'lead', textContent: `All ${m.props.length} at the same scale, next to ${m.scenes ? 'the grog mug, which is a prop and 33 cm tall' : 'a stand-in Hunter who is 1.8 m tall'}. Press one to turn it around.` })),
   el('div', { className: 'wrap' }, el('div', { className: 'scroll', tabIndex: 0, 'aria-label': 'Line-up of all props, scrolls sideways' },
     el('div', { className: 'line' }, el('img', { src: m.line.src, alt: 'All props of this map in one row', width: m.line.width, height: m.line.height }),
       ...m.line.items.map((i) => {
@@ -189,8 +194,26 @@ function showMap(m) {
       })))));
   $('main').replaceChildren(
     el('section', { className: 'teal' }, el('div', { className: 'wrap' },
-      el('div', { className: 'whole' }, title, approveAll(list, 'Whole map')),
+      el('div', { className: 'whole' }, title, approveAll(list, m.scenes ? `All ${list.length}` : 'Whole map')),
       el('div', { className: 'bar', 'aria-hidden': 'true' }, ...bar))),
+    ...(m.scenes ? smallThings(m, line) : wholeMap(m, line)));
+}
+
+// Pictures of the things where they lie, then the things sorted by the map they were made for
+function smallThings(m, line) {
+  return [
+    el('section', {}, el('div', { className: 'wrap' }, el('h2', { textContent: m.name }), el('p', { className: 'lead', textContent: m.mood }),
+      el('p', { className: 'lead small', textContent: m.setting }),
+      el('div', { className: 'scenes' }, ...m.scenes.map((s) => el('figure', {}, el('img', { src: s.src, alt: s.text, loading: 'lazy', width: 1600, height: 900 }), el('figcaption', { textContent: s.text })))))),
+    ...(line ? [line] : []),
+    ...maps.filter((h) => !h.scenes).map((h, i) => el('section', { className: i === 1 ? 'sand' : '' }, el('div', { className: 'wrap' },
+      el('div', { className: 'tier-head' }, el('h2', { textContent: `Made for the ${h.short.toLowerCase()}` })),
+      el('div', { className: 'grid' }, ...m.props.filter((p) => p.map === h.id).map(card))))),
+  ];
+}
+
+function wholeMap(m, line) {
+  return [
     el('section', {}, el('div', { className: 'wrap' },
       el('div', { className: 'place' },
         el('figure', {}, el('img', { src: m.second, alt: m.secondAlt, loading: 'lazy' })),
@@ -204,7 +227,8 @@ function showMap(m) {
         el('div', { className: 'tier-head' }, el('div', {}, el('h2', { textContent: `${t.name}, ${t.hp[0]} to ${t.hp[1]} HP` }), el('p', { textContent: t.about })),
           approveAll(props.map((p) => p.id), `All ${props.length} ${t.name.toLowerCase()}`)),
         el('div', { className: 'grid' }, ...props.map(card))));
-    }));
+    }),
+  ];
 }
 
 function tabs() {
@@ -217,6 +241,17 @@ function tabs() {
     paint();
     return a;
   })));
+}
+
+// Someone who opens the page without choosing a tab lands on the first one that still needs an answer
+let landed = false;
+function openWhatIsLeft() {
+  const left = maps.find((m) => count(ids(m), 'approved') < ids(m).length);
+  if (!landed && left && left !== current && !location.hash && scrollY < 40) {
+    current = left;
+    showMap(left);
+  }
+  landed = true;
 }
 
 let current = null;
@@ -250,10 +285,14 @@ async function openViewer(id) {
   v.id = id;
   Object.assign(v, { yaw: p.yaw, pitch: p.pitch, zoom: 1, object: null });
   $('v-name').textContent = p.name;
-  $('v-facts').replaceChildren(el('span', { className: 'hp', textContent: `${p.hp} HP` }), el('span', { textContent: `${tiers[p.tier - 1].name} size class` }), el('span', { textContent: small(p.sizeMetres) }));
+  $('v-facts').replaceChildren(...facts(p).children, el('span', { textContent: p.hp ? `${tiers[p.tier - 1].name} size class` : `Made for the ${p.home.toLowerCase()}` }));
+  $('v-scale').textContent = p.hp ? 'Hunter for scale' : 'Grog mug for scale';
+  $('v-play').hidden = $('v-tell').hidden = !p.tell;
+  if (!p.hp && v.view === 'hit') v.view = 'finished';
+  views();
   $('v-look').textContent = p.look;
   $('v-tell').textContent = p.tell;
-  $('v-tech').replaceChildren(...[['Triangles', p.triangles.toLocaleString('en')], ['Textures', `${p.textureSize} px`], ['Hit shape', p.collision], ['Sounds like', p.sound]]
+  $('v-tech').replaceChildren(...[['Triangles', p.triangles.toLocaleString('en')], ['Textures', `${p.textureSize} px`], ...(p.collision ? [['Hit shape', p.collision]] : []), ['Sounds like', p.sound]]
     .flatMap(([a, b]) => [el('dt', { textContent: a }), el('dd', { textContent: b })]));
   $('v-review').replaceChildren(reviewBox(id, p.name));
   $('v-sheets').replaceChildren();
@@ -278,11 +317,14 @@ async function openViewer(id) {
   }
 }
 
-function place() {
+async function place() {
   if (!v.object) return;
+  const object = v.object, scale = $('v-hunter').checked;
+  const extra = !scale ? null : all.get(v.id).hp ? v.lib.hunterFigure(object) : await v.lib.beside(object, 'models/grog-mug.glb');
+  if (v.object !== object || $('v-hunter').checked !== scale) return;
   v.lib.setView(v.object, v.view);
   v.stage.phase(v.light);
-  v.stage.show(v.object, { extra: $('v-hunter').checked ? v.lib.hunterFigure(v.object) : null });
+  v.stage.show(v.object, { extra });
   v.need = true;
 }
 
@@ -313,8 +355,11 @@ function choice(box, options, get, set) {
   paint();
 }
 choice('v-light', [{ id: 'hiding', name: 'Hiding' }, { id: 'hunt', name: 'Hunt' }, { id: 'frenzy', name: 'Frenzy' }], () => v.light, (o) => { v.light = o.id; });
-$('v-hint').textContent = VIEWS[0].hint;
-choice('v-views', VIEWS, () => v.view, (o) => { v.view = o.id; $('v-hint').textContent = o.hint; });
+function views() {   // Small things have no separate hit shape.
+  const list = all.get(v.id)?.hp ? VIEWS : VIEWS.filter((o) => o.id !== 'hit');
+  $('v-hint').textContent = VIEWS.find((o) => o.id === v.view).hint;
+  choice('v-views', list, () => v.view, (o) => { v.view = o.id; $('v-hint').textContent = o.hint; });
+}
 
 $('v-hunter').onchange = place;
 $('v-spin').onchange = () => { v.need = true; };

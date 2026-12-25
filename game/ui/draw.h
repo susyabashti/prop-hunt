@@ -96,7 +96,7 @@ public:
     // Covers the whole screen like a box would, but leaves the world showing through `hole`.
     void veil(Colour fill, float behind, float brightness = 1, float colour = 1, Rect hole = {}, float hole_radius = 0);
     void picture(PictureId id, Rect r, float opacity = 1, float radius = 0, float4 part = {0, 0, 1, 1});
-    void silhouette(PictureId id, Rect r, Colour c);
+    void silhouette(PictureId id, Rect r, Colour c, float4 part = {0, 0, 1, 1});
 
     // Small text is drawn this much larger, around the middle of its line. For players who ask for larger text.
     void set_small_text(float grow) { small_text_ = grow; }
@@ -110,9 +110,10 @@ public:
     // Digits in equal cells, so a clock does not wobble. `x` is the middle.
     float digits(std::string_view s, float x, float y, const TextStyle& style);
     static float digits_width(std::string_view s, float size);
-    // Breaks lines to fit. Returns the height.
-    float paragraph(std::string_view s, float x, float y, float width, float line_step, const TextStyle& style);
+    // Where to break lines so that they fit.
     std::vector<std::string_view> lines(std::string_view s, float width, const TextStyle& style) const;
+    // Draws such lines. Returns the height.
+    float paragraph(std::string_view s, float x, float y, float width, float line_step, const TextStyle& style);
 
 private:
     struct State {

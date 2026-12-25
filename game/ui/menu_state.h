@@ -15,6 +15,8 @@ struct MenuPlayer {
     int colour = 0;
     bool you = false, ready = false, talking = false;
     bool bot = false;             // Played by the computer.
+    int number = -1;              // Their place in the match, for Request::What::kMute.
+    bool can_mute = false, muted = false;
 };
 
 struct MenuState {
@@ -51,9 +53,10 @@ struct Request {
         kStopFinding,
         kReady,           // `value` is 1 for ready and 0 for not.
         kSwapTeam,
+        kMute,            // Stop hearing player number `value`, or hear them again.
         kLeaveMatch,
         kPlayAgain,       // `value` is 1 for yes.
-        kLoadoutChanged,  // `value` is 1 for another weapon, 2 for a finish put on, 3 for gloves and 0 for either taken off.
+        kLoadoutChanged,  // `value` is 1 for another weapon, 2 for a finish put on, 3 for gloves, 0 for either taken off and 4 for another Hunter.
         kInvite,          // Fill in `invite_code`. From the main menu, host a match for friends first.
         kCopyInvite,      // Put `text` on the clipboard.
         kPaste,           // Hand the text on the clipboard to Interface::enter_text().

@@ -7,6 +7,7 @@ FetchContent_Declare(netcode
   SOURCE_SUBDIR not-used
   SYSTEM)
 FetchContent_MakeAvailable(netcode)
+expect_licence(netcode.txt ${netcode_SOURCE_DIR}/LICENCE)
 add_library(netcode STATIC ${netcode_SOURCE_DIR}/netcode.c ${netcode_SOURCE_DIR}/sodium/sodium.c)
 target_include_directories(netcode SYSTEM PUBLIC ${netcode_SOURCE_DIR} ${netcode_SOURCE_DIR}/sodium)
 target_compile_options(netcode PRIVATE -w)

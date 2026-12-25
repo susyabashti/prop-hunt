@@ -10,14 +10,18 @@ project's own models and scenes.
 | `pair-<id>.webp` | A pair of gloves on their own |
 | `hands-<id>.webp` | The same pair around a weapon. The arms and the stock are cut off at the bottom and right edges |
 
-`own-marshal` is the pair the Marshal wears when the player has not picked one.
+`own-<hunter>` is the pair a Hunter wears when the player has not picked one. For a Hunter without such a picture, the
+menus show a smaller one that the build draws. Only the Marshal has a picture around a weapon.
 
 They stand in until the game can draw its real models inside the menus. When it can, delete them and
 fill the same slots with drawn models (`UiRenderer::set_picture`).
 
 Pictures of the 57 Props are not kept here. The build draws them from the finished models in
 `content/props`, so they always match what players see in a match. `platforms/macos/form_pictures`
-does this.
+does this. The portraits and gloves of the Hunters are drawn in the same way, by the app itself.
+
+`hunter-place.jpg` is the square behind the Hunter who is being chosen, and `hunter-place-soft.jpg` the same place out of
+focus. The light on the Hunter, in `content/ui/light`, belongs to that place.
 
 Names follow the ids in `game/sim/prop_table.inc`, `game/sim/weapons.cpp` and `game/ui/catalogue.cpp`,
 which also lists every file.

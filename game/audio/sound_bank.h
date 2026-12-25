@@ -14,7 +14,7 @@
 namespace ph {
 
 // Sounds that share a volume.
-enum class Bus : uint8_t { kWhistles, kSteps, kWeapons, kImpacts, kHits, kWorld, kPlaces, kMusic, kInterface, kCount };
+enum class Bus : uint8_t { kWhistles, kSteps, kWeapons, kImpacts, kHits, kWorld, kPlaces, kMusic, kInterface, kTalk, kCount };
 constexpr int kBuses = int(Bus::kCount);
 
 struct Sound {

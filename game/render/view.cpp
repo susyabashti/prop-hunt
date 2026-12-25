@@ -1,5 +1,7 @@
 #include "render/view.h"
 
+#include <array>
+
 #include "render/shading.h"
 
 namespace ph {
@@ -9,6 +11,10 @@ float3 look_direction(const CameraPose& p) {
 }
 
 namespace {
+
+// How much of the light from all around reaches a street or a deck, where houses hide part of the sky. The village's
+// plaza gets this much.
+constexpr float kOutOfDoors = 0.48f;
 
 float4 row(const float4x4& m, int r) {
     return {(&m.c[0].x)[r], (&m.c[1].x)[r], (&m.c[2].x)[r], (&m.c[3].x)[r]};
@@ -176,7 +182,8 @@ GpuFrame make_frame(const Scene& scene, const Look& look, const CameraPose& pose
     f.fill_horizon = float4(look.fill_horizon, 0);
     f.fill_ground = float4(look.fill_ground, 0);
     f.fill_glow = float4(look.fill_glow, 0);
-    f.open_average = float4(open_average(sun, look.fill_zenith, look.fill_middle, look.fill_horizon, look.fill_ground, look.fill_glow), 0);
+    const float3 open = open_average(sun, look.fill_zenith, look.fill_middle, look.fill_horizon, look.fill_ground, look.fill_glow);
+    f.open_average = float4(open, kOutOfDoors * luminance(open));
     f.sky_top = float4(light_for_screen_colour(look.sky_top, look.exposure), 0);
     f.sky_low = float4(light_for_screen_colour(look.sky_low, look.exposure), 0);
     f.sky_haze = float4(light_for_screen_colour(look.sky_haze, look.exposure), 0);
@@ -197,7 +204,22 @@ GpuFrame make_frame(const Scene& scene, const Look& look, const CameraPose& pose
     f.post = {look.exposure, look.bloom, look.occlusion_radius, look.occlusion_strength};
     for (uint32_t i = 0; i < PH_MAX_LIGHTS; ++i)
         (&f.lamp_power[i / 4].x)[i % 4] = look.lamp_strength * mix(1.f, flicker(seconds, i), i < scene.lights.size() ? scene.lights[i].colour.w : 0.f);
-    f.time_frame = {seconds, float(frame_number), float(scene.lights.size()), 0};
+    f.time_frame = {seconds, float(frame_number), float(scene.lights.size()), float(std::min<size_t>(scene.flashes.size(), PH_MAX_FLASHES))};
+    for (size_t i = 0; i < scene.flashes.size() && i < PH_MAX_FLASHES; ++i) f.flashes[i] = scene.flashes[i];
+    // The things nearest to the camera part the grass. The farthest of them count for less, so that no blade
+    // jumps when one takes the place of another.
+    std::array<std::pair<float, uint32_t>, PH_MAX_PUSHES + 1> nearest;
+    nearest.fill({1e9f, 0});
+    for (uint32_t i = 0; i < scene.pushes.size(); ++i) {
+        const std::pair<float, uint32_t> one = {length(scene.pushes[i].xyz() - pose.position), i};
+        if (one.first >= nearest.back().first) continue;
+        nearest.back() = one;
+        for (size_t n = nearest.size() - 1; n > 0 && nearest[n].first < nearest[n - 1].first; --n) std::swap(nearest[n], nearest[n - 1]);
+    }
+    for (size_t i = 0; i < PH_MAX_PUSHES && nearest[i].first < 1e9f; ++i) {
+        f.pushes[i] = scene.pushes[nearest[i].second];
+        f.pushes[i].w *= saturate(nearest.back().first - nearest[i].first);
+    }
     return f;
 }
 

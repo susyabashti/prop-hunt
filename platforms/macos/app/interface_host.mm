@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "play/hunters.h"
 #include "ui/catalogue.h"
 
 namespace ph {
@@ -13,17 +14,28 @@ namespace {
 NSString* const kSavedSettings = @"Settings";
 }
 
-std::unique_ptr<InterfaceHost> InterfaceHost::create(id<MTLDevice> device, MTLPixelFormat output, std::string& error) {
+std::unique_ptr<InterfaceHost> InterfaceHost::create(id<MTLDevice> device, MTLPixelFormat output, const std::string& content, std::string& error) {
     auto h = std::make_unique<InterfaceHost>();
     NSBundle* bundle = NSBundle.mainBundle;
     h->atlas_bytes_ = [NSData dataWithContentsOfURL:[bundle URLForResource:@"ui" withExtension:@"atlas"]];
     if (!h->atlas_.read(static_cast<const uint8_t*>(h->atlas_bytes_.bytes), h->atlas_bytes_.length, error)) return nullptr;
-    h->drawing_ = UiRenderer::create(device, [bundle URLForResource:@"shaders" withExtension:@"metallib"], h->atlas_, output, error);
+    NSURL* const shaders = [bundle URLForResource:@"shaders" withExtension:@"metallib"];
+    h->drawing_ = UiRenderer::create(device, shaders, h->atlas_, output, error);
     if (!h->drawing_) return nullptr;
     for (const PictureFile& p : picture_files())
         if (!h->drawing_->load_picture(p.slot, [bundle URLForResource:@(p.file) withExtension:nil subdirectory:@"pictures"])) return error = std::string("The picture ") + p.file + " is missing", nullptr;
     h->interface_ = std::make_unique<Interface>(h->atlas_);
     h->sample_ = std::make_unique<SampleMatch>(h->interface_->profile);
+
+    std::string problem;
+    h->interface_->hunter_kinds = load_hunter_kinds(content, problem);
+    if (h->interface_->hunter_kinds.empty()) NSLog(@"No Hunters to choose from: %s", problem.c_str());
+    NSURL* const made = [bundle.resourceURL URLByAppendingPathComponent:@"hunter-pictures"];
+    if (h->drawing_->load_picture(kHunterFaces, [made URLByAppendingPathComponent:@"faces.png"]) && h->drawing_->load_picture(kHunterGloves, [made URLByAppendingPathComponent:@"gloves.png"]))
+        h->interface_->hunter_pictures = int(h->interface_->hunter_kinds.size());
+    if (!h->hunter_renderer_.start(device, shaders, [bundle.resourceURL URLByAppendingPathComponent:@"packed-pictures"], error)) return nullptr;
+    h->hunter_show_ = std::make_unique<HunterShow>(content, [r = &h->hunter_renderer_](const HunterStage& stage, const std::atomic<bool>& stop, std::string& e) { return r->prepare(stage, stop, e); });
+    h->drawing_->draw_pictures = [host = h.get()](id<MTLCommandBuffer> commands, uint32_t slot) { host->draw_hunter(commands, slot); };
     h->computer_ = [device.name stringByReplacingOccurrencesOfString:@"Apple " withString:@""].UTF8String;
     h->displays_hz_ = int(NSScreen.mainScreen.maximumFramesPerSecond);
     return h;
@@ -75,6 +87,10 @@ void InterfaceHost::open_output() {
 
 void InterfaceHost::play_sounds(const std::vector<Request>& asked, float seconds) {
     if (!audio_) return;
+    Session* const company = flow() ? flow_->company() : nullptr;
+    if (company) audio_->talk(interface_->settings, *company, interface_->talks(), seconds);
+    else audio_->no_talk();
+    use_microphone();
     const Session* match = flow() ? flow_->session() : nullptr;
     if (match) audio_->in_match(interface_->settings, *match, seconds);
     else audio_->in_menus(interface_->settings, seconds);
@@ -86,6 +102,38 @@ void InterfaceHost::play_sounds(const std::vector<Request>& asked, float seconds
         else if (bank.sounds().empty() || (bank.loaded() == 1 && !bank.problem().empty())) interface_->notify("The game has no sound yet");
     }
     audio_->interface({interface_->take_cue(), asked, menu(), match != nullptr}, seconds);
+}
+
+// The system asks the player as soon as they turn team voice on, and not in the middle of their first match.
+void InterfaceHost::use_microphone() {
+    if (interface_->settings.team_voice == 0) {
+        may_listen_ = false;
+        if (microphone_) microphone_->want(false);
+        return;
+    }
+    if (!may_listen_ && !asking_) {
+        switch (Microphone::allowed()) {
+            case Microphone::Allowed::kYes: may_listen_ = true; break;
+            case Microphone::Allowed::kNo: return turn_off_voice("To talk, allow the microphone in System Settings, Privacy & Security");
+            case Microphone::Allowed::kNotAsked:
+                asking_ = true;
+                Microphone::ask([this, here = std::weak_ptr<bool>(here_)](bool) {
+                    if (!here.expired()) asking_ = false;  // The next frame looks at the answer.
+                });
+                break;
+        }
+    }
+    const bool wanted = may_listen_ && audio_->wants_microphone();
+    if (wanted && !microphone_) microphone_ = std::make_unique<Microphone>([voice = &audio_->my_voice()](const float* samples, int count, double rate) { voice->feed(samples, count, rate); });
+    if (!microphone_) return;
+    microphone_->want(wanted);
+    if (std::string why = microphone_->take_problem(); !why.empty()) turn_off_voice(std::move(why));
+}
+
+void InterfaceHost::turn_off_voice(std::string why) {
+    interface_->settings.team_voice = 0;
+    save_settings();
+    interface_->notify(std::move(why));
 }
 
 void InterfaceHost::load_settings() {
@@ -104,14 +152,24 @@ void InterfaceHost::save_settings() const {
 
 void InterfaceHost::handle(const InputEvent& e) {
     interface_->handle(e);
-    if (!interface_->wants_pointer() || e.what != InputEvent::What::kPress) controls_.handle(e);
+    if (!interface_->keeps(e)) controls_.handle(e);
 }
 
 void InterfaceHost::show(float seconds, float2 pixels, const MenuState& menus, const HudState& match) {
     const CFTimeInterval began = CACurrentMediaTime();
     interface_->update(seconds, pixels, menus, match);
+    hunter_show_->update(*interface_, seconds);
+    pixels_ = pixels;
     drawing_->set_shapes(interface_->painter());
     build_seconds_ = CACurrentMediaTime() - began;
+}
+
+void InterfaceHost::draw_hunter(id<MTLCommandBuffer> commands, uint32_t slot) {
+    const HunterShow::Now& now = hunter_show_->now();
+    id<MTLTexture> picture = nil;
+    if (now.stage && pixels_.x >= 1 && pixels_.y >= 1) picture = hunter_renderer_.draw(commands, *now.stage, now.prepared.get(), now.light, NSUInteger(pixels_.x), NSUInteger(pixels_.y), slot);
+    else hunter_renderer_.forget_picture();
+    if (picture != hunter_picture_) drawing_->set_picture(kHunterOnShow, hunter_picture_ = picture);
 }
 
 ControlState InterfaceHost::update(float seconds, float2 pixels) {

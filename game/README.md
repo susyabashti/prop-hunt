@@ -24,4 +24,8 @@ states, for trying the screens and for taking pictures of them.
 Sizes are those of the approved designs in `art/screens`, drawn for a 1440 by 900 window and scaled
 to fit. `ui/theme.h` has the colours and `ui/ui.h` the buttons, sliders and other shared parts.
 
+The large Hunter on the screen for choosing one is a small scene of its own. `play/hunter_stage.h` poses them,
+`render/stage.h` lights them, and `ui/hunter_show.h` loads whoever is wanted and fades between them. A platform only
+draws that scene into the picture `kHunterOnShow`, once a frame.
+
 Nothing in here may include an operating system header or call a platform API directly.

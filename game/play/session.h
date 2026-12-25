@@ -2,6 +2,7 @@
 // player did each frame, and read back what to draw, what to hear and what to show on screen.
 #pragma once
 #include <functional>
+#include <map>
 #include <memory>
 
 #include "net/client.h"
@@ -16,6 +17,7 @@ struct PlayerCard {
     std::string name = "Player";
     Loadout loadout;
     std::array<HudWeapon, kWeaponSlots> skins;  // `finish` and `wear` for `weapon`, or for any when that is -1.
+    Outfit outfit;                              // The same for everyone else, with the Hunter and the gloves.
 };
 
 struct MatchSetup {
@@ -67,7 +69,13 @@ public:
     void change_side();             // To the other one.
     // At any time. New weapons are handed out at the start of the next round.
     void set_card(const PlayerCard& card);
-    void set_talking(bool talking) { wish_.talking = talking; }
+    // Your voice, for your team, and what they said since the last frame. audio/talk.h makes and plays both.
+    void talk(const Talk& talk) {
+        if (client_) client_->talk(talk);
+    }
+    const std::vector<Talk>& heard() const { return heard_; }
+    // Not to hear this player any more, or to hear them again. Only here: nobody is told. It lasts until they leave.
+    void mute(int player, bool on);
 
     // --- What to draw. Only while playing, once has_picture() is true.
     bool has_picture() const { return client_ && client_->ready(); }
@@ -91,7 +99,11 @@ public:
     // What happened since the last frame, for sounds and effects. `player` is you, another Hunter, or
     // kNobody when you may not know. Your own steps, shots and form changes are in here too.
     const std::vector<Event>& events() const { return events_; }
+    // How a player looks. Yours too, as others see it.
+    const Kit& kit(int player) const { return client_->kit(player); }
     int my_number() const { return client_->player(); }
+    // Whether this player is a Hunter in this round or, once it is over, in the next.
+    bool hunts(int player) const;
     const Solids& solids() const { return client_->solids(); }
     double server_now() const { return client_->server_now(); }  // In steps.
 
@@ -129,6 +141,8 @@ private:
     Camera camera_;
     float camera_up_ = 0, camera_room_ = 0;  // How far above and behind the Prop it is now.
     std::vector<Event> events_;
+    std::vector<Talk> heard_;
+    std::map<int, std::string> muted_;       // By number, with the name they had. The next one in that place is somebody else.
     HudState hud_;
     HudKeeper keeper_;
 };

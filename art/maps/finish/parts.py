@@ -422,8 +422,8 @@ def awning(k, w, reach, drop, cloth, arms=True):
     lip = np.array([0, .5, 1])[:, None]
     scallop = .10 + .09 * np.abs(np.sin(math.pi * u * round(w / .2)))
     front = np.stack([np.broadcast_to(-w / 2 + w * u, (3, cols + 1)), -drop - lip * scallop - .05 * math.sin(math.pi * .9), np.broadcast_to(.03 + reach + .015 * lip, (3, cols + 1))], -1)
-    _cloth(k, top, cloth, w, reach)
-    _cloth(k, front, cloth, w, .2)
+    _cloth(k, top, cloth, w, reach, slack=.35 * reach * np.sin(math.pi * V) * (.5 + .5 * np.sin(math.pi * ((U * n) % 1))))
+    _cloth(k, front, cloth, w, .2, slack=2 * lip * scallop)
     if arms:
         k.tube([(-w / 2, -drop - .03, reach), (w / 2, -drop - .03, reach)], .018, "iron", 6)
         for s in (-1, 1):
@@ -431,24 +431,24 @@ def awning(k, w, reach, drop, cloth, arms=True):
             k.tube(np.stack([np.full(6, s * (w / 2 - .05)), -drop - .62 + .58 * t ** 1.6, .02 + reach * .95 * t], 1), .013, "iron", 5)
 
 
-def _cloth(k, P, cloth, wide, deep, both=True):
+def _cloth(k, P, cloth, wide, deep, both=True, slack=None):
     """A sheet of striped cloth, seen from both sides. Stripes run across its columns."""
     sheet, row = "cloth", ("red", "green", "yellow", "blue").index(cloth)
     rows, cols = P.shape[:2]
     s, t = np.meshgrid(np.linspace(0, wide / 2, cols), np.linspace(.02, min(deep / 2, .23), rows))
     uv = np.stack([s, 1 - (row * .25 + .01 + t)], -1)
     if both:
-        two_sided(k, P, sheet, uv)
+        two_sided(k, P, sheet, uv, slack=slack)
     else:
-        k.grid(P, sheet, uv)
+        k.grid(P, sheet, uv, slack=slack)
 
 
-def two_sided(k, P, mat, uv, thick=.006):
+def two_sided(k, P, mat, uv, thick=.006, slack=None):
     """Cloth: a sheet for each side, each in front of the other as seen from its own side."""
     n = np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0) if len(P) > 2 else np.broadcast_to(P[-1] - P[0], P.shape))
     n *= thick / 2 / np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-9)
-    k.grid(P + n, mat, uv)
-    k.grid(P - n, mat, uv, flip=True)
+    k.grid(P + n, mat, uv, slack=slack)
+    k.grid(P - n, mat, uv, flip=True, slack=slack)
 
 
 def canopy(k, w, d, cloth, height=2.35, rise=.42):
@@ -457,12 +457,12 @@ def canopy(k, w, d, cloth, height=2.35, rise=.42):
     for s in (-1, 1):
         u, v = np.meshgrid(np.linspace(0, 1, cols + 1), np.linspace(0, 1, rows + 1))
         P = np.stack([s * (-w / 2 + w * u), height + rise * (1 - v) - .04 * np.sin(math.pi * v) - .03 * np.sin(math.pi * u), s * d / 2 * v], -1)
-        _cloth(k, P, cloth, w, d / 2)
+        _cloth(k, P, cloth, w, d / 2, slack=.15 * d * np.sin(math.pi * v) * np.sqrt(np.abs(np.sin(math.pi * u))))
         x = np.linspace(0, 1, cols + 1)
         lip = np.array([0, .5, 1])[:, None]
         fall = .10 + .08 * np.abs(np.sin(math.pi * x * round(w / .2)))
         F = np.stack([np.broadcast_to(s * (-w / 2 + w * x), (3, cols + 1)), height - .03 * np.sin(math.pi * x) - lip * fall, np.broadcast_to(s * (d / 2 + .01 * lip), (3, cols + 1))], -1)
-        _cloth(k, F, cloth, w, .2)
+        _cloth(k, F, cloth, w, .2, slack=2 * lip * fall)
     for s in (-1, 1):  # Gable ends.
         for out in (s, -s):  # Two faces a little apart, or each would lie in the other's shadow.
             x = s * w / 2 + out * .004
@@ -838,9 +838,9 @@ def washing(k, a, b, drop=.18, cloths=5):
         P = base + np.array([0, -1, 0]) * (v * h)[..., None] + out * (.05 * np.sin(u * 9 + i) * v + .04 * v)[..., None]
         if i % 3 == 1:
             f = k._on_strip("linen", w, h)
-            two_sided(k, P, "linen", f(u + .5, v))
+            two_sided(k, P, "linen", f(u + .5, v), slack=v * h)
         else:
-            _cloth(k, P, ("blue", "red", "yellow", "green")[i % 4], w, h)
+            _cloth(k, P, ("blue", "red", "yellow", "green")[i % 4], w, h, slack=v * h)
 
 
 # ---------------------------------------------------------------- far away

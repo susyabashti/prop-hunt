@@ -16,6 +16,7 @@ namespace {
 constexpr uint32_t kMark = 0x31504850;       // "PHP1". Change the digit when the way pictures are packed changes.
 constexpr NSUInteger kBlock = 4;             // Pixels along each side of a compressed block.
 constexpr NSUInteger kBlockBytes = 16;
+constexpr uint32_t kSmall = 128;              // Pixels along the longer side of a small version, at most.
 constexpr float kGoodEnough = 1.f / 16384;   // The squared error at which the encoder stops trying harder.
 
 // The start of a packed picture. The blocks of each size follow, largest first.
@@ -52,12 +53,12 @@ id<MTLTexture> unpack_original(MTKTextureLoader* loader, const ImageFile& image,
 
 PictureLoader::PictureLoader(id<MTLDevice> device, NSURL* packed) : device_(device), packed_(packed), originals_([[MTKTextureLoader alloc] initWithDevice:device]) {}
 
-id<MTLTexture> PictureLoader::load(const ImageFile& image, NSError** error) const {
-    if (id<MTLTexture> t = load_packed(image)) return t;
+id<MTLTexture> PictureLoader::load(const ImageFile& image, NSError** error, bool small) const {
+    if (id<MTLTexture> t = load_packed(image, small)) return t;
     return unpack_original(originals_, image, MTLStorageModePrivate, error);
 }
 
-id<MTLTexture> PictureLoader::load_packed(const ImageFile& image) const {
+id<MTLTexture> PictureLoader::load_packed(const ImageFile& image, bool small) const {
     NSData* file = [NSData dataWithContentsOfURL:packed_file(packed_, image) options:NSDataReadingMappedIfSafe error:nil];
     Header h = {};
     if (file.length < sizeof h) return nil;
@@ -67,15 +68,17 @@ id<MTLTexture> PictureLoader::load_packed(const ImageFile& image) const {
     for (uint32_t l = 0; l < h.levels; ++l) end += bytes_of(std::max(1u, h.width >> l), std::max(1u, h.height >> l));
     if (file.length != end) return nil;
 
-    MTLTextureDescriptor* d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:h.colour ? MTLPixelFormatASTC_4x4_sRGB : MTLPixelFormatASTC_4x4_LDR width:h.width height:h.height mipmapped:NO];
-    d.mipmapLevelCount = h.levels;
+    uint32_t skipped = 0;
+    while (small && skipped + 1 < h.levels && std::max(h.width, h.height) >> skipped > kSmall) ++skipped;
+    MTLTextureDescriptor* d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:h.colour ? MTLPixelFormatASTC_4x4_sRGB : MTLPixelFormatASTC_4x4_LDR width:std::max(1u, h.width >> skipped) height:std::max(1u, h.height >> skipped) mipmapped:NO];
+    d.mipmapLevelCount = h.levels - skipped;
     d.usage = MTLTextureUsageShaderRead;
     d.storageMode = MTLStorageModeShared;  // The CPU and GPU share memory, so this needs no copy in between.
     id<MTLTexture> texture = [device_ newTextureWithDescriptor:d];
     const uint8_t* from = static_cast<const uint8_t*>(file.bytes) + sizeof h;
     for (uint32_t l = 0; l < h.levels; ++l) {
         const NSUInteger w = std::max(1u, h.width >> l), tall = std::max(1u, h.height >> l);
-        [texture replaceRegion:MTLRegionMake2D(0, 0, w, tall) mipmapLevel:l withBytes:from bytesPerRow:blocks(w) * kBlockBytes];
+        if (l >= skipped) [texture replaceRegion:MTLRegionMake2D(0, 0, w, tall) mipmapLevel:l - skipped withBytes:from bytesPerRow:blocks(w) * kBlockBytes];
         from += bytes_of(w, tall);
     }
     return texture;

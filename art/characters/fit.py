@@ -26,7 +26,7 @@ def torso(H, B):
 
 
 def tuck(x, F, over, gap=0.0035, reach=0.06, only=None):
-    """Press a garment flat where another one lies on top of it."""
+    """Press a garment flat where another one lies on top of it. Returns the points, and 1 for each one that is covered."""
     tr = c.bvh(over["x"], over["F"])
     from mathutils import Vector
     N = c.normals(over["x"], over["F"])
@@ -43,10 +43,20 @@ def tuck(x, F, over, gap=0.0035, reach=0.06, only=None):
             continue
         nn = N[over["F"][f]].mean(0)
         h = (p - np.array(q)) @ nn
-        if h > -gap and np.linalg.norm(p - np.array(q) - nn * h) < 0.006:
-            push[i] = -nn * (h + gap)
+        if np.linalg.norm(p - np.array(q) - nn * h) < 0.006:
+            push[i] = -nn * max(h + gap, 0)
             k[i] = 1
     return x + push, k
+
+
+def together(x, W, k, over, edge, start=0.004, full=0.026):
+    """Weights of a garment where another one lies on it: there both move as one, so neither comes through the other when the person moves.
+    k: where it is covered, as tuck() gives it. edge: how far each point is from the open edge of the other. start below 0 begins outside of that edge."""
+    from scipy.spatial import cKDTree
+    near = over["W"][cKDTree(over["x"]).query(x)[1]]
+    t = np.clip((np.where(k > 0, edge, -edge) - start) / (full - start), 0, 1)
+    t = (t * t * (3 - 2 * t))[:, None]
+    return W * (1 - t) + near * t
 
 
 def gloves(H, B, thick=0.0021, loose=0.0040, start=0.86, full=(1.02, 0.88)):

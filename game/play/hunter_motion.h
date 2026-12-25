@@ -1,0 +1,117 @@
+// How a Hunter moves, as everyone else sees them. It turns what the match says about a Hunter (where they are,
+// how fast they go, where they look, what they just did) into the pose of their model.
+//
+// The clips come from content/characters/<id>-moves.glb, which art/characters/moves makes. This class picks them,
+// blends them and keeps the feet on the ground.
+#pragma once
+#include <array>
+#include <functional>
+#include <memory>
+#include <string>
+
+#include "anim/clip.h"
+#include "assets/model.h"
+#include "core/quat.h"
+#include "net/client.h"
+
+namespace ph {
+
+// Every movement of one Hunter, laid out to be looked up quickly. All who play this Hunter share it.
+struct HunterMoves;
+
+// `model` is the Hunter and `moves` the file with the clips. Null if something is missing, and `error` says what.
+std::shared_ptr<const HunterMoves> read_hunter_moves(const Model& model, const Model& moves, std::string& error);
+
+// The turns of all bones, each seen from its parent, and what else a clip says about the moment.
+struct HunterPose {
+    static constexpr int kBones = 55;
+    // After the bones: how far the chest and the head are turned away from the quiet stand, and the left hand seen from the weapon.
+    static constexpr int kChest = 55, kHead = 56, kLeftHand = 57, kParts = 58;
+
+    std::array<Quat, kParts> turn;
+    float3 hips, weapon, left_hand;
+    float both = 0;  // 1 when the left hand holds the weapon too.
+};
+
+class HunterMotion {
+public:
+    // The height of the ground under a point in the world, for feet on stairs. Leave it out for flat ground.
+    using Ground = std::function<float(float3)>;
+
+    explicit HunterMotion(std::shared_ptr<const HunterMoves> moves);
+
+    // Something this Hunter did. Call it before the update of the frame that shows it.
+    void act(const Event& event);
+    // Once a frame while they can be seen.
+    void update(const Client::Figure& figure, float seconds, const Ground& ground = {});
+    // They went out of sight. The next update shows them as they are by then, without blending.
+    void forget() { now_ = State(); }
+
+    // The pose for the Hunter's model, and where that model goes.
+    const Stance& stance() const { return stance_; }
+    float4x4 place() const { return to_matrix(turned_by(now_.facing), now_.at); }
+    // Where the weapon goes, seen from the model. It is for the origin and axes of the weapon's own file.
+    const float4x4& weapon() const { return weapon_place_; }
+
+private:
+    struct Foot {
+        float3 at, from;           // In the world.
+        Quat turn, from_turn;
+        float3 slip;               // What is left of a sudden change, fading.
+        Quat slip_turn;
+        float stepping = -1;       // Seconds into a step, or negative while it stands.
+        float lift = 0;            // Of the ground under it, above where the Hunter is.
+    };
+    enum class Doing : uint8_t { kNothing, kDraw, kSwing, kReload, kShellsStart, kShell, kShellsEnd };
+    struct State {
+        bool fresh = true;
+        float3 at;
+        float facing = 0, pitch = 0;
+        float3 going;              // Their speed, smoothed. In the world.
+        float hips_behind = 0;     // How far the hips still have to turn to face the front, when standing.
+        bool turning = false;
+        float still_facing = 0;    // Seconds since they last looked somewhere else.
+
+        float clock = 0;           // For the living loop.
+        float calm = 0, relaxed = 0;
+        float stride = 0;          // Where in the stride they are, from 0 to 1.
+        bool backwards = false;
+        float back = 0;
+        float moving = 0, sprinting = 0;
+        float swinging = 0;        // How far the arms have given up the stance for the stride.
+
+        float air = 0, air_for = 0, landed_for = 10, landed_hard = 0, falling = 0;
+        bool jumped = false;
+        bool standing = false;     // The feet are planted.
+        std::array<Foot, 2> feet;
+
+        float aim = 0, dazzled = 0, dazzled_for = 0;
+        std::array<float, 3> shots = {10, 10, 10};  // Seconds since the last ones, newest first.
+        uint8_t weapon = 0;
+        Doing doing = Doing::kNothing;
+        float doing_for = 0;
+        bool emptied = false, other_swing = false, last_shell_in = false;
+        int shells_waiting = 0;
+
+        HunterPose arms, arms_before;  // What the upper body did last, and what it blends out of.
+        float change = 0, change_takes = 0;
+
+        float blink = 0, next_blink = 1;
+        uint32_t dice = 1;
+    };
+
+    void start(Doing what, float blend_seconds, float from = 0);
+    void follow(const Client::Figure& f, float seconds);
+    HunterPose legs_and_body(const Client::Figure& f, float seconds);
+    HunterPose hold(const Client::Figure& f, const HunterPose& body, float seconds);
+    void put_together(const Client::Figure& f, HunterPose body, const HunterPose& arms, float seconds, const Ground& ground);
+    void face(float seconds);
+    float roll();
+
+    std::shared_ptr<const HunterMoves> moves_;
+    State now_;
+    Stance stance_;
+    float4x4 weapon_place_;
+};
+
+}  // namespace ph

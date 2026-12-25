@@ -46,6 +46,10 @@ PlayerCard card_of(const Profile& profile, const std::string& name) {
         skin.finish = finish >= 0 ? finish_table()[size_t(finish)].id : "";
         skin.wear = profile.wear[weapon];
     }
+    card.outfit.hunter = profile.hunter;
+    if (profile.gloves >= 0) card.outfit.gloves = {.id = glove_table()[size_t(profile.gloves)].id, .wear = profile.glove_wear};
+    for (size_t w = 0; w < card.outfit.weapons.size(); ++w)
+        if (profile.finish[w] >= 0) card.outfit.weapons[w] = {.id = finish_table()[size_t(profile.finish[w])].id, .wear = profile.wear[w]};
     return card;
 }
 
@@ -113,7 +117,6 @@ void MatchFlow::join(const Profile& profile, const std::string& code) {
 void MatchFlow::update(float seconds, const ControlState& controls, const Profile& profile) {
     if (!session_) return;
     const bool in_match = playing();
-    session_->set_talking(controls.is_held(Action::kTalk));
     session_->advance(seconds, in_match ? frame_input(controls, controls_a_prop()) : FrameInput{});
     if (session_->state() == Session::State::kOver) return fail(session_->problem());
 
@@ -141,7 +144,7 @@ void MatchFlow::fill_lobby(const Profile& profile) {
     menu_.your_team = hud.team;
     menu_.hunters.clear(), menu_.props.clear();
     for (const HudPlayer& p : hud.players) {
-        MenuPlayer row{.name = p.name, .note = p.bot ? "Computer player" : "", .colour = p.colour, .you = p.you, .ready = p.ready, .talking = p.talking, .bot = p.bot};
+        MenuPlayer row{.name = p.name, .note = p.bot ? "Computer player" : "", .colour = p.colour, .you = p.you, .ready = p.ready, .talking = p.talking, .bot = p.bot, .number = p.number, .can_mute = p.can_mute, .muted = p.muted};
         if (p.you) {
             const auto weapons = weapon_table();
             row.note = std::string(weapons[profile.loadout.weapon[0]].name) + ", " + weapons[profile.loadout.weapon[1]].name;
@@ -169,6 +172,11 @@ void MatchFlow::answer(const Request& r, const Profile& profile) {
         case W::kReady: ready_ = r.value != 0; break;
         case W::kSwapTeam:
             if (session_) session_->change_side();
+            break;
+        case W::kMute:
+            if (session_ && session_->has_picture())
+                for (const HudPlayer& p : session_->hud().players)
+                    if (p.number == r.value && (p.can_mute || p.muted)) session_->mute(p.number, !p.muted);
             break;
         case W::kPlayAgain: again_ = r.value != 0; break;
         case W::kLoadoutChanged:

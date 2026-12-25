@@ -1,6 +1,12 @@
-// Your own weapon and hands in first person, built from stand-in shapes. How they sway, kick, dip and
-// tilt lives here and stays when the finished models and their animations arrive.
+// Your own weapon and hands in first person. A finished model plays its clips, and how the hands sway, dip, lean and
+// come up to the eye goes on top of that here. A weapon without a model is built from stand-in shapes.
 #pragma once
+#include <memory>
+#include <utility>
+#include <vector>
+
+#include "play/armory.h"
+#include "play/hands.h"
 #include "play/stand_ins.h"
 #include "render/view.h"
 #include "sim/actor.h"
@@ -9,20 +15,42 @@ namespace ph {
 
 class WeaponView {
 public:
-    // `shapes` must outlive this.
-    WeaponView(Scene& scene, const StandIns& shapes);
+    // `shapes` must outlive this. `models` holds a weapon with its hands for each in weapon_table(). Any of them, or all,
+    // may be missing.
+    WeaponView(Scene& scene, const StandIns& shapes, const std::vector<std::shared_ptr<const Model>>& models = {});
+
+    // Only the weapons you may hold soon keep their pictures in full.
+    void expect(Scene& scene, const std::vector<uint8_t>& weapons);
+    // Puts another finish on one of them. The old one stays on screen until the renderer has the new one.
+    void repaint(Scene& scene, int weapon, const Paint& paint);
 
     // Something you did.
-    void act(const Event& event);
-    // Each frame. `me` is null when there is nothing to hold.
-    void update(Scene& scene, const Actor* me, const CameraPose& camera, float seconds);
+    void act(const Event& event, const Actor& me);
+    // Each frame. `me` is null when there is nothing to hold. Changes the camera's view of the hands to the one that
+    // the weapon is posed for. While you `wait` for the hunt with nothing to do, you look your weapon over now and then.
+    void update(Scene& scene, const Actor* me, CameraPose& camera, float seconds, bool frenzy = false, bool wait = false);
     // Where your shots seem to leave from, as a place in the world. The weapon is drawn with its own
     // field of view, so this is not where its shape is.
     float3 muzzle() const { return muzzle_; }
+    // How many empty cases came out since the last call, where they seem to come out, and how fast.
+    int take_cases() { return std::exchange(cases_, 0); }
+    void port(float3& at, float3& velocity) const { at = port_, velocity = out_; }
 
 private:
+    // How far the hands are from where they rest, in the camera's own space.
+    struct Lean {
+        float3 at;
+        float yaw = 0, up = 0, roll = 0;
+    };
+    Lean lean(float aim, float kick) const;
+    void carry(Scene& scene, Hands& hands, const Actor& me, const CameraPose& camera, float seconds);
+    void draw_stand_in(Scene& scene, const Actor& me, const CameraPose& camera);
+
     const StandIns& shapes_;
     Slots slots_;
+    std::vector<std::unique_ptr<Hands>> hands_;  // One for each weapon. Null for a stand-in.
+    std::vector<uint32_t> models_;               // Theirs, in Scene::models.
+    Hands* in_use_ = nullptr;
 
     bool holding_ = false;
     float last_yaw_ = 0, last_pitch_ = 0, last_fall_ = 0;
@@ -31,7 +59,9 @@ private:
     float back_ = 0, back_speed_ = 0;  // The kick, as a spring.
     float dip_ = 0, dip_speed_ = 0;    // Landing.
     float since_shot_ = 10, since_swing_ = 10;
-    float3 muzzle_;
+    float bored_ = 0;                  // Seconds of waiting with idle hands.
+    float3 muzzle_, port_, out_;
+    int cases_ = 0;
 };
 
 }  // namespace ph

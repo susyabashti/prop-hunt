@@ -241,27 +241,25 @@ using namespace ph;
     });
 }
 
+- (void)giveUp:(NSString*)what because:(NSString*)why {
+    if (_testSeconds > 0 || _inputTest || _playTest) {  // Nobody is there to close a message.
+        fprintf(stderr, "%s: %s\n", what.UTF8String, why.UTF8String);
+        exit(1);
+    }
+    NSAlert* alert = [NSAlert new];
+    alert.messageText = what;
+    alert.informativeText = why;
+    [alert runModal];
+    [NSApp terminate:nil];
+}
+
 - (void)startWithScene:(Scene*)scene renderer:(Renderer*)renderer error:(NSString*)error {
     _scene.reset(scene);
     _renderer.reset(renderer);
-    if (!renderer) {
-        NSAlert* alert = [NSAlert new];
-        alert.messageText = @"The game could not start";
-        alert.informativeText = error;
-        [alert runModal];
-        [NSApp terminate:nil];
-        return;
-    }
+    if (!renderer) return [self giveUp:@"The game could not start" because:error];
     std::string missing;
-    _interface = InterfaceHost::create(_view.metalLayer.device, MTLPixelFormatBGR10A2Unorm, missing);
-    if (!_interface) {
-        NSAlert* alert = [NSAlert new];
-        alert.messageText = @"The menus could not be loaded";
-        alert.informativeText = @(missing.c_str());
-        [alert runModal];
-        [NSApp terminate:nil];
-        return;
-    }
+    _interface = InterfaceHost::create(_view.metalLayer.device, MTLPixelFormatBGR10A2Unorm, content_folder(_arguments), missing);
+    if (!_interface) return [self giveUp:@"The menus could not be loaded" because:@(missing.c_str())];
     const std::string first = option(_arguments, "--screen", _inputTest ? "hunter-hunt" : "");
     if (_testSeconds <= 0 && !_inputTest && !_playTest) _interface->load_settings();
     if (_testSeconds <= 0 || !first.empty()) _renderer->set_overlay(_interface->overlay());
@@ -270,6 +268,9 @@ using namespace ph;
         const std::string content = content_folder(_arguments);
         _interface->connect(online_services(content, name.length ? name.UTF8String : "Player"));
         _interface->start_sound(content, !_playTest);
+        std::string problem;
+        _interface->interface().credits = read_credits(content, problem);
+        if (!problem.empty()) NSLog(@"%s", problem.c_str());
         _worlds = std::make_unique<WorldKeeper>(_view.metalLayer.device, MTLPixelFormatBGR10A2Unorm, content, _interface->overlay());
         __weak GameAppDelegate* weak = self;
         _unseen = [NSTimer timerWithTimeInterval:1.0 / 30 repeats:YES block:^(NSTimer*) { [weak playUnseen]; }];
@@ -355,12 +356,9 @@ using namespace ph;
     MatchFlow& flow = *_interface->flow();
     Interface& ui = _interface->interface();
     ui.profile.maps = 1 << int(MapId::kVillage);
-    auto wait = [self](float seconds, auto done) {
+    auto wait = [](float seconds, auto done) {
         const CFTimeInterval end = CACurrentMediaTime() + seconds;
-        while (!done() && CACurrentMediaTime() < end) {
-            [NSRunLoop.mainRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.005]];
-            [self playOn];  // Another window may cover this one, and then the menus stand still.
-        }
+        while (!done() && CACurrentMediaTime() < end) [NSRunLoop.mainRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.005]];
         return bool(done());
     };
     auto rest = [&](float seconds) { wait(seconds, [] { return false; }); };
@@ -471,22 +469,40 @@ using namespace ph;
     NSEvent* menu = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:NSEventModifierFlagCommand timestamp:NSProcessInfo.processInfo.systemUptime
                                  windowNumber:_window.windowNumber context:nil characters:@"3" charactersIgnoringModifiers:@"3" isARepeat:NO keyCode:20];
     const bool light_ok = [NSApp.mainMenu performKeyEquivalent:menu] && _scene->daylight.target() == Phase::kFinalFrenzy;
-    [_window setContentSize:NSMakeSize(1100, 700)];
+    // macOS keeps a window within the display, and the one of GitHub's Macs is small.
+    const NSSize room = [_window contentRectForFrameRect:(_window.screen ?: NSScreen.mainScreen).visibleFrame].size;
+    const NSSize asked = NSMakeSize(std::min(1100.0, room.width), std::min(700.0, room.height));
+    [_window setContentSize:asked];
     const CGSize size = _view.metalLayer.drawableSize;
     const CGFloat scale = _window.backingScaleFactor;
+    // While the scores are held open, a click mutes the first teammate and the keys still walk.
+    play(0.02f);
+    key(NSEventTypeKeyDown, kVK_Tab, @"\t");
+    play(0.3f);
+    const bool freed = !_view.captured;
+    [self clickAt:{417, 342}];
+    const float3 before = _player->state().position;
+    key(NSEventTypeKeyDown, kVK_ANSI_S, @"s");  // Back to where nothing is in the way.
+    play(0.4f);
+    key(NSEventTypeKeyUp, kVK_ANSI_S, @"s");
+    key(NSEventTypeKeyUp, kVK_Tab, @"\t");
+    play(0.1f);
+    int muted = 0;
+    for (const HudPlayer& p : _interface->hud().players) muted += p.muted;
+    const bool scores_ok = freed && muted == 1 && length(_player->state().position - before) > 0.3f && (_view.captured || !_window.isKeyWindow);
     key(NSEventTypeKeyDown, kVK_Escape, @"\x1b");
     play(0.1f);
     const bool pause_ok = captured && _interface->interface().screen() == Screen::kPause;
     const bool walk_ok = walked > 1.5f && walked < 5, turn_ok = abs(turned + 0.22f) < 1e-3f, jump_ok = height > 0.2f;
-    const bool size_ok = size.width == 1100 * scale && size.height == 700 * scale, esc_ok = !_view.captured;
-    printf("walk %s (%.2f m), look %s (%.3f rad), jump %s (%.2f m), resize %s (%.0fx%.0f), light menu %s, escape %s, pause %s\n", walk_ok ? "ok" : "FAILED", walked, turn_ok ? "ok" : "FAILED", turned,
-           jump_ok ? "ok" : "FAILED", height, size_ok ? "ok" : "FAILED", size.width, size.height, light_ok ? "ok" : "FAILED", esc_ok ? "ok" : "FAILED", pause_ok ? "ok" : "FAILED");
+    const bool size_ok = size.width == asked.width * scale && size.height == asked.height * scale, esc_ok = !_view.captured;
+    printf("walk %s (%.2f m), look %s (%.3f rad), jump %s (%.2f m), resize %s (%.0fx%.0f), light menu %s, scores %s, escape %s, pause %s\n", walk_ok ? "ok" : "FAILED", walked, turn_ok ? "ok" : "FAILED", turned,
+           jump_ok ? "ok" : "FAILED", height, size_ok ? "ok" : "FAILED", size.width, size.height, light_ok ? "ok" : "FAILED", scores_ok ? "ok" : "FAILED", esc_ok ? "ok" : "FAILED", pause_ok ? "ok" : "FAILED");
     const char* stuck = [self walkMenus];
     printf("menus %s %s\n", stuck ? "FAILED at" : "ok", stuck ? stuck : "");
     fflush(stdout);
     [self stopDrawing];
     _renderer->wait_until_idle();
-    exit(!stuck && walk_ok && turn_ok && jump_ok && size_ok && light_ok && esc_ok && pause_ok && hands_ok ? 0 : 1);
+    exit(!stuck && walk_ok && turn_ok && jump_ok && size_ok && light_ok && scores_ok && esc_ok && pause_ok && hands_ok ? 0 : 1);
 }
 
 // Safe to call more than once. Invalidating the same display link twice crashes inside QuartzCore.
@@ -518,7 +534,9 @@ using namespace ph;
     Renderer& renderer = session ? *world->renderer : *_renderer;
     if (session) {
         world->show->field_of_view = _interface->interface().settings.field_of_view;
-        world->show->update(scene, *session, passed);
+        world->show->update(scene, *session, passed, [&](const Scene& s, uint32_t image) { return world->renderer->in_full(s, image); });
+        if (GameAudio* const audio = _interface->audio())
+            for (const Clutter::Knock& k : world->show->take_knocks()) audio->match().knock(k.at, k.material, k.speed, k.grams);
         _camera = world->show->camera();
     } else {
         animate(scene, seconds);
@@ -555,7 +573,11 @@ using namespace ph;
     const Session* running = flow->running();
     // Once the menus are up, one map is made ahead of time, so that Play rarely has to wait.
     const bool ahead = !_worlds->started() && CACurrentMediaTime() - _began > 1;
-    if ((running && running->has_picture()) || ahead) _worlds->want(flow->wanted_map(_interface->interface().profile));
+    const Profile& profile = _interface->interface().profile;
+    if ((running && running->has_picture()) || ahead) {
+        const PlayerCard card = card_of(profile, "");
+        _worlds->want(flow->wanted_map(profile), {card.outfit, card.loadout});
+    }
     const std::string problem = _worlds->take_problem();
     if (!problem.empty() && running) flow->fail(problem), running = nullptr;
     flow->map_on_show(_worlds->world() ? std::optional(_worlds->world()->map) : std::nullopt);
@@ -571,11 +593,9 @@ using namespace ph;
 
 // Nothing is drawn while the window is covered or minimized, but the others in the match play on.
 - (void)playUnseen {
-    if (_link && _interface->flow() && _interface->flow()->running()) [self playOn];
-}
-- (void)playOn {
     const CFTimeInterval now = CACurrentMediaTime();
-    if (now - _previous < 0.1) return;
+    if (!_link || !_interface->flow() || now - _previous < 0.1) return;
+    if (!_interface->flow()->running() && !_playTest) return;  // Menus nobody sees can wait, but not in a test.
     const float passed = float(std::min(now - _previous, 0.25));
     _previous = now;
     [self readInputFor:passed];
@@ -589,8 +609,8 @@ using namespace ph;
     [self prepareMatch];
     const ControlState controls = _interface->update(passed, {float(size.width), float(size.height)});
 
-    // The match takes the mouse as soon as no menu needs it, and gives it back when one does.
-    const BOOL menus = ui.wants_pointer();
+    // The match takes the mouse as soon as nothing on screen needs it, and gives it back when something does.
+    const BOOL menus = ui.wants_pointer() || ui.borrows_pointer();
     if (menus != _view.menus) {
         _view.menus = menus;
         if (menus) [_view letGo];

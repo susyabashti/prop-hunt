@@ -1,0 +1,74 @@
+# Builds the Mac app and runs the tests on every pull request.
+name: Mac
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pictures:
+        description: What to draw, one picture in each line, as tools/pictures.sh explains. Empty for the usual ones.
+
+permissions:
+  contents: read
+
+# A new push to a pull request stops the run before it. Other runs never wait for each other.
+concurrency:
+  group: mac-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # Standard machines, free for public repositories. Labels that end in -large or -xlarge cost money.
+        # The game is for Apple silicon, but GitHub is often out of those machines and then cancels the job.
+        include:
+          - {name: Apple silicon, machine: xcode-27, chip: arm64}
+          - {name: Intel, machine: macos-26-intel, chip: x86_64}
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Get the Metal toolchain
+        run: xcodebuild -version && (xcrun metal --version || xcodebuild -downloadComponent MetalToolchain)
+
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DPH_RAY_TRACING=OFF -DCMAKE_OSX_ARCHITECTURES=${{ matrix.chip }}
+
+      - name: Build
+        id: build
+        run: cmake --build build -- -k 0  # Goes on after an error, to show all of them at once.
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure --parallel 3
+
+      - name: Draw pictures
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.chip == 'arm64' }}
+        env:
+          LIST: ${{ inputs.pictures }}
+        run: if [ -n "$LIST" ]; then tools/pictures.sh build/pictures - <<< "$LIST"; else tools/pictures.sh build/pictures; fi
+
+      - name: Keep the pictures
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.chip == 'arm64' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: pictures
+          path: build/pictures
+          retention-days: 14
+
+      - name: Say what was not tested
+        if: ${{ !cancelled() && matrix.chip == 'x86_64' }}
+        run: |
+          {
+            echo "This machine cannot draw the game, so these tests only ran on Apple silicon, if GitHub had a machine free:"
+            ctest --test-dir build --show-only=json-v1 |
+              jq -r '.tests[] | select(any(.properties[]?; .name == "DISABLED" and .value)) | "- `\(.name)`"'
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat "$GITHUB_STEP_SUMMARY"
