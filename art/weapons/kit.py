@@ -163,6 +163,35 @@ def band(path, w, r=2.0):
     return tag(a) + tag(b)
 
 
+def _crossing(loops):
+    """For every point of some closed loops, whether a side next to it crosses another side."""
+    A = np.concatenate(loops)
+    B = np.concatenate([np.roll(p, -1, 0) for p in loops])
+    ends = np.cumsum([len(p) for p in loops])
+    nxt = np.concatenate([np.roll(np.arange(e - len(p), e), -1) for p, e in zip(loops, ends)])
+    i, j = np.triu_indices(len(A), 1)
+    apart = (nxt[i] != j) & (nxt[j] != i)
+    i, j = i[apart], j[apart]
+    turn = lambda p, q, r: (q[:, 0] - p[:, 0]) * (r[:, 1] - p[:, 1]) - (q[:, 1] - p[:, 1]) * (r[:, 0] - p[:, 0])
+    hit = (turn(A[i], B[i], A[j]) * turn(A[i], B[i], B[j]) <= 0) & (turn(A[j], B[j], A[i]) * turn(A[j], B[j], B[i]) <= 0)
+    out = np.zeros(len(A), bool)
+    for k in (i[hit], j[hit]):
+        out[k] = out[nxt[k]] = True
+    return np.split(out, ends[:-1])
+
+
+def _insets(loops, bevel):
+    """How far each point of a plate's loops moves in for the bevel: less where the plate is too narrow for all of
+    it, because a face whose sides cross cannot be filled."""
+    inset = [np.minimum(bevel, .94 * R) for _, _, R in loops]
+    for _ in range(20):
+        hits = _crossing([P - N * b[:, None] for (P, N, _), b in zip(loops, inset)])
+        if not any(h.any() for h in hits):
+            break
+        inset = [np.where(h, b * .6, b) for h, b in zip(hits, inset)]
+    return inset
+
+
 def rect(x0, x1, y0, y1, r=2.0):
     return [(x0, y0, r), (x1, y0, r), (x1, y1, r), (x0, y1, r)]
 
@@ -172,7 +201,8 @@ def rect(x0, x1, y0, y1, r=2.0):
 def plate(outline, z0, z1, bevel=3.0, r=2.0, holes=(), segs=None, depth=None, back=True):
     """A flat shape with thickness from z0 to z1 and rounded rims.
 
-    `bevel` is how far the rounding eats into the face, `depth` how far it eats into the rim.
+    `bevel` is how far the rounding eats into the face, `depth` how far it eats into the rim. The back is like the
+    front, or "flat", or left open when it is False, for a plate that lies on something.
     """
     h = (z1 - z0) / 2
     zc = (z1 + z0) / 2
@@ -184,12 +214,25 @@ def plate(outline, z0, z1, bevel=3.0, r=2.0, holes=(), segs=None, depth=None, ba
         if (area([q[:2] for q in pts]) > 0) != (k == 0):
             pts = pts[::-1]
         loops.append(thin(*fillet(pts, r)))
+    insets = _insets(loops, bevel)
     part = Part()
-    for sgn in (1, -1) if back else (1,):
-        ring_pts, ring_uv, sizes = [], [], []
+
+    def fill(verts, norms, faces, uvs, rings, sgn):
+        """Close the face between rings of points, each given by where it starts in `verts` and how many it has."""
+        flat = np.concatenate([[verts[b + i][:2] for i in range(m)] for b, m in rings])
+        idx = np.concatenate([np.arange(b, b + m) for b, m in rings])
+        ends = np.cumsum([m for _, m in rings]).astype(np.uint32)
+        for t in earcut.triangulate_float64(flat.astype(np.float64), ends).reshape(-1, 3):
+            a_, b_, c_ = (int(idx[k]) for k in t)
+            pa, pb, pc = flat[t[0]], flat[t[1]], flat[t[2]]
+            ccw = (pb[0] - pa[0]) * (pc[1] - pa[1]) - (pb[1] - pa[1]) * (pc[0] - pa[0]) > 0
+            faces.append((a_, b_, c_) if ccw == (sgn > 0) else (a_, c_, b_))
+        part.add(verts, norms, faces, uvs)
+
+    for sgn in (1, -1) if back is True else (1,):
+        ring_pts = []
         verts, norms, uvs, faces = [], [], [], []
-        for P, N, R in loops:
-            bi = np.minimum(bevel, 0.94 * R)
+        for (P, N, _), bi in zip(loops, insets):
             base = len(verts)
             m = len(P)
             for s in range(segs + 1):
@@ -215,18 +258,13 @@ def plate(outline, z0, z1, bevel=3.0, r=2.0, holes=(), segs=None, depth=None, ba
                     c_, d_ = a_ + m, b_ + m
                     faces += [(a_, b_, d_), (a_, d_, c_)] if sgn > 0 else [(a_, d_, b_), (a_, c_, d_)]
             ring_pts.append((base + segs * m, m))
-        flat = np.concatenate([[verts[b + i][:2] for i in range(m)] for b, m in ring_pts])
-        idx = np.concatenate([np.arange(b, b + m) for b, m in ring_pts])
-        ends = np.cumsum([m for _, m in ring_pts]).astype(np.uint32)
-        tri = earcut.triangulate_float64(flat.astype(np.float64), ends).reshape(-1, 3)
-        for t in tri:
-            a_, b_, c_ = (int(idx[k]) for k in t)
-            pa, pb, pc = flat[t[0]], flat[t[1]], flat[t[2]]
-            ccw = (pb[0] - pa[0]) * (pc[1] - pa[1]) - (pb[1] - pa[1]) * (pc[0] - pa[0]) > 0
-            faces.append((a_, b_, c_) if ccw == (sgn > 0) else (a_, c_, b_))
-        part.add(verts, norms, faces, uvs)
+        fill(verts, norms, faces, uvs, ring_pts, sgn)
+    if back == "flat":
+        P = np.concatenate([p for p, _, _ in loops])
+        sizes = [len(p) for p, _, _ in loops]
+        fill([(x, y, z0) for x, y in P], [(0, 0, -1)] * len(P), [], [(-x, y) for x, y in P], list(zip(np.cumsum([0, *sizes]), sizes)), -1)
     # rim
-    za, zb = zc - (h - bd if back else h), zc + h - bd
+    za, zb = zc - (h - bd if back is True else h), zc + h - bd
     if zb - za > 1e-3:
         for P, N, _ in loops:
             m = len(P)
@@ -465,11 +503,11 @@ def loft(sections, steps=6, cap=4.0, k=None, smooth=True, capseg=None, zc=0.0):
     return part
 
 
-def skin(rings, crease=38.0, caps=(True, True), closed=True):
+def skin(rings, crease=38.0, caps=(True, True), closed=True, inward=False):
     """A surface through a stack of rings with the same number of points each.
 
     Takes any cross-section, so it suits pressed sheet metal. Edges sharper than `crease`
-    degrees stay crisp and get their own normals.
+    degrees stay crisp and get their own normals. `inward` is for the wall of a hole, which is seen from inside.
     """
     G = np.array(rings, float)
     n, m = G.shape[:2]
@@ -482,7 +520,7 @@ def skin(rings, crease=38.0, caps=(True, True), closed=True):
             fn[i, j] = c / (np.linalg.norm(c) + 1e-12)
     mid = G.mean(1)
     out = sum(float(fn[i, j] @ (G[i, j] + G[i, nxt(j)] - 2 * mid[i])) for i in range(n - 1) for j in range(cols))
-    sign = 1.0 if out >= 0 else -1.0
+    sign = 1.0 if (out >= 0) != inward else -1.0
     fn *= sign
     lim = math.cos(math.radians(crease))
 
@@ -518,23 +556,27 @@ def skin(rings, crease=38.0, caps=(True, True), closed=True):
             for i in range(r1 - r0):
                 for j in range(c1 - c0):
                     a, b = i * w + j, i * w + j + 1
-                    f += [(a, b, b + w), (a, b + w, a + w)]
-            part.add(v, nn, f, uv)
+                    p, q, r_, s_ = (np.array(v[k]) for k in (a, b, b + w, a + w))
+                    # a bent quad folds over itself along the wrong diagonal
+                    folds = np.cross(q - p, r_ - p) @ np.cross(r_ - p, s_ - p) < 0
+                    f += [(a, b, a + w), (b, b + w, a + w)] if folds else [(a, b, b + w), (a, b + w, a + w)]
+            part.add(v, nn, f if sign > 0 else [(x, z, y) for x, y, z in f], uv)
             r0 = r1
-    for on, g, o in ((caps[0], G[0], G[1]), (caps[1], G[-1], G[-2])):
+    for on, g, way in ((caps[0], G[0], -sign), (caps[1], G[-1], sign)):
         if not on:
             continue
         c0 = g.mean(0)
-        k = sum(np.cross(g[j] - c0, g[nxt(j)] - c0) for j in range(m))
+        k = way * sum(np.cross(g[j] - c0, g[nxt(j)] - c0) for j in range(m))
         k /= np.linalg.norm(k) + 1e-12
-        if k @ (c0 - o.mean(0)) < 0:
-            k = -k
         e = g[0] - c0
         e -= k * (e @ k); e /= np.linalg.norm(e) + 1e-12
         flat = np.stack([(g - c0) @ e, (g - c0) @ np.cross(k, e)], 1)
         tri = earcut.triangulate_float64(flat.astype(np.float64), np.array([m], np.uint32)).reshape(-1, 3)
-        part.add(g, [k] * m, [tuple(int(q) for q in t) for t in tri], flat)
-    _fix_winding(part)
+        end = Part()
+        end.add(g, [k] * m, [tuple(int(q) for q in t) for t in tri], flat)
+        _fix_winding(end)
+        part.add(end.v, end.n, end.f, end.uv)
+    part.f = [t for t in part.f if np.linalg.norm(np.cross(np.subtract(part.v[t[1]], part.v[t[0]]), np.subtract(part.v[t[2]], part.v[t[0]]))) > 1e-9]
     return part
 
 

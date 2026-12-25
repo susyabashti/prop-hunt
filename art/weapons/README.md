@@ -51,17 +51,20 @@ six glove skins, the four Hunters' arms, and four wear tiers.
 - Arms match the Hunters in `art/characters/`: colours, how thick the arm is, and where the sleeve
   ends. The values are in `HUNTERS` in `hands/arm.py`, and in `page/data.js` for own gloves and for
   the skin that open gloves show. Change them when a Hunter changes.
+- The game draws only the front of a surface, so an open shape has a hole wherever its back can be seen. Plates that
+  lie on something may stay open behind. Where one reaches past what it lies on, give it `back=True`. The game's
+  `armory-models` test looks for holes in every clip.
 - Weapon, gloves and arms stay under 90,000 triangles together, the most the game allows in first
-  person. The M4A1-S in the Tinker's hands comes to 89,409, so nothing here can grow much.
+  person. The M4A1-S in the Tinker's hands comes to 89,586, so nothing here can grow much.
 
 | Weapon | Length | Triangles |
 | :--- | ---: | ---: |
-| MP5 | 699 mm | 31,656 |
-| M4A1-S | 909 mm | 62,307 |
-| AK-47 | 891 mm | 48,894 |
-| Remington 870 | 978 mm | 26,895 |
-| Desert Eagle | 272 mm | 16,110 |
-| Karambit | 184 mm | 8,664 |
+| MP5 | 699 mm | 32,176 |
+| M4A1-S | 909 mm | 62,836 |
+| AK-47 | 891 mm | 49,250 |
+| Remington 870 | 978 mm | 26,901 |
+| Desert Eagle | 272 mm | 16,562 |
+| Karambit | 184 mm | 8,704 |
 | Workshop mallet | 329 mm | 32,644 |
 | Gloves, both hands | | 15,582 to 17,870 |
 | Arms, both sides | | 5,184 to 11,168 |

@@ -226,8 +226,8 @@ def mp5():
     return w
 
 
-def _bore(x0, x1, y, r, seg=40):
+def _bore(x0, x1, y, r, seg=44):
     """The inside wall of a ring."""
     a = np.linspace(0, 2 * math.pi, seg, endpoint=False)
     ring = lambda x: [(x, y + r * math.sin(t), -r * math.cos(t)) for t in a]
-    return skin([ring(x0), ring(x1)], 60, caps=(False, False))
+    return skin([ring(x0), ring(x1)], 60, caps=(False, False), inward=True)
