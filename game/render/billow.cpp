@@ -175,7 +175,7 @@ SpriteLayers arrange_sprites(const std::vector<GpuSprite>& sprites, const GpuFra
     const auto is_smoke = [&](const GpuSprite& s, const OnScreen& p) {
         const int kind = int(s.look.x);
         // The flash of a bang covers most of the screen, and is soft at that size.
-        return kind == PH_SPRITE_PUFF || kind == PH_SPRITE_WISP || kind == PH_SPRITE_GLOW || (kind == PH_SPRITE_FLARE && area_of(part_of(p, f)) > screen * 0.15f);
+        return kind == PH_SPRITE_PUFF || kind == PH_SPRITE_WISP || kind == PH_SPRITE_GLOW || ((kind == PH_SPRITE_FLARE || kind == PH_SPRITE_FIRE) && area_of(part_of(p, f)) > screen * 0.15f);
     };
     for (int i = 0; i < count; ++i) {
         const int kind = int(all[size_t(i)].look.x);
@@ -214,7 +214,7 @@ SpriteLayers arrange_sprites(const std::vector<GpuSprite>& sprites, const GpuFra
         if (sprite_lies_flat(int(s.look.x)) || is_smoke(s, p)) continue;
         // Flames are deep, so smoke only hides them once it is well in front. Otherwise the dust of a hit would hide its flash.
         const int kind = int(s.look.x);
-        const float front = p.away - (kind == PH_SPRITE_FLARE || kind == PH_SPRITE_TONGUE ? max(s.at_size.w, 0.15f) : 0.f);
+        const float front = p.away - (kind == PH_SPRITE_FLARE || kind == PH_SPRITE_TONGUE || kind == PH_SPRITE_FIRE ? max(s.at_size.w, 0.15f) : 0.f);
         float shows = 1;
         for (int j = 0; j < layers.smoke && places[size_t(j)].away < front && shows > 0.01f; ++j) {
             const GpuSprite& puff = smoke[j];

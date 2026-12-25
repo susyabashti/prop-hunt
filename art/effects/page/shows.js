@@ -137,9 +137,9 @@ export const SHOWS = [
     },
   },
   {
-    id: 'gunfire', name: 'Gunfire', pick: { id: 'weapon', name: 'Weapon', choices: WEAPONS, first: 'ak-47' }, weapon: true, seconds: 5.2, view: [V(0.06, 1.25, 0), -24, 8, 1.35],
-    about: 'Each gun has its own flash, and the flash lights the walls and hands around it. After a burst, smoke curls from the hot barrel. Empty cases spin out, bounce and settle.',
-    facts: ['Flash lasts 0.04 seconds', 'The M4A1-S hides its flash but smokes more'],
+    id: 'gunfire', name: 'Gunfire', pick: { id: 'weapon', name: 'Weapon', choices: WEAPONS, first: 'ak-47' }, weapon: true, seconds: 5.2, view: [V(0.06, 1.25, 0), -24, 8, 1.35], eyes: [V(0.45, 1.33, -0.07), -93, 5, 1.2],
+    about: 'Burning gas shoots out of the barrel and catches fire just ahead of it, as in photos of real guns. No two shots look the same. It lights the walls and hands around it, and smoke curls from the hot barrel after a burst. Empty cases spin out, bounce and settle.',
+    facts: ['The fire is gone after 0.06 seconds. Slow it down to see it well', 'A small orange ball from the MP5, a white hot one from the AK-47, a long torn flame from the shotgun', 'The silencer of the M4A1-S hides the fire, but it smokes more'],
     run(s, p) {
       const gun = s.props.get(p), id = weapons.get(p), u = gun.userData;
       s.group.add(gun);

@@ -40,6 +40,7 @@ void every_sprite_is_drawn_well() {
                     for (int x = -20; x <= 20; ++x) {
                         GpuSprite s = {{0, 0, 0, 0.2f}, {0, 1, 0, 0.4f}, {0.9f, 0.8f, 0.7f, 1}, {8, 5, 2, 0.2f}, {float(kind), float(wear) / 10, float(seed) / 5, 0}};
                         if (kind == PH_SPRITE_FLARE) s.colour.x = 5;
+                        if (kind == PH_SPRITE_FIRE || kind == PH_SPRITE_TONGUE) s.colour.x = 1;
                         if (kind == PH_SPRITE_MARK) s.glow = {1, 1, 0, 0};
                         const float2 p(float(x) / 20, float(y) / 20);
                         const float4 billow(ph::sin(float(x + seed)), ph::cos(float(y)), 0.5f + 0.5f * ph::sin(float(x * y)), 0.5f + 0.5f * ph::cos(float(x - y)));
@@ -219,7 +220,7 @@ void every_effect_ends() {
     }
     for (int w = 0; w < int(weapon_table().size()); ++w) {
         if (weapon_table()[size_t(w)].slot == WeaponSlot::kMelee) continue;
-        all.push_back({weapon_table()[size_t(w)].id, [w](Effects& e) { e.fire(1, {0, 1.4f, 0}, {0, 0, 1}, w), e.eject({0, 1.4f, 0}, {2, 1, 0}, w, 0); }, 5, 1});
+        all.push_back({weapon_table()[size_t(w)].id, [w](Effects& e) { e.fire(1, {0, 1.4f, 0}, {0, 0, 1}, w), e.eject({0, 1.4f, 0}, {2, 1, 0}, w, 0); }, 3, 1});  // The smoke comes a moment later.
     }
     for (int form = 0; form < int(form_table().size()); ++form) {
         const float3 middle(0, form_table()[size_t(form)].size.y / 2, 0);

@@ -21,20 +21,22 @@ const float3 kSunny(1.f, 0.74f, 0.30f), kFire(1.f, 0.62f, 0.26f);
 // How each gun fires, by its id.
 struct Muzzle {
     const char* id;
-    float flash;       // Half the width of the flash in metres. 0 for none.
-    float points;      // How many tongues it has.
-    float flame;       // Half the length of the flame straight ahead.
+    float fire;        // Half the width of a ball of burning gas in metres.
+    int balls;         // How many of them make up the flash.
+    float reach;       // How far ahead of the muzzle they get.
+    float hot;         // 1 burns white, 0.6 orange.
+    float ragged;      // How torn the fire is.
     float light;       // At one metre.
     float smoke;
     int sparks;
     PieceShape shell;
 };
 const Muzzle kMuzzles[] = {
-    {"mp5", 0.105f, 5, 0.09f, 6.5f, 0.45f, 1, PieceShape::kSmallCase},
-    {"m4a1-s", 0.030f, 3, 0.03f, 0.9f, 0.95f, 0, PieceShape::kRifleCase},  // Its silencer hides the flash, not the smoke.
-    {"ak-47", 0.160f, 5, 0.13f, 11.f, 0.70f, 3, PieceShape::kRifleCase},
-    {"remington-870", 0.230f, 7, 0.24f, 15.f, 1.70f, 7, PieceShape::kShotshell},
-    {"desert-eagle", 0.190f, 6, 0.15f, 13.f, 1.10f, 3, PieceShape::kPistolCase},
+    {"mp5", 0.050f, 3, 0.085f, 0.70f, 0.55f, 6.5f, 0.45f, 2, PieceShape::kSmallCase},
+    {"m4a1-s", 0.020f, 1, 0.025f, 0.55f, 0.6f, 0.9f, 0.95f, 0, PieceShape::kRifleCase},  // Its silencer hides the fire, not the smoke.
+    {"ak-47", 0.074f, 5, 0.165f, 0.88f, 1.0f, 11.f, 0.70f, 5, PieceShape::kRifleCase},
+    {"remington-870", 0.105f, 9, 0.400f, 0.85f, 1.0f, 15.f, 1.70f, 14, PieceShape::kShotshell},
+    {"desert-eagle", 0.100f, 6, 0.230f, 0.80f, 0.9f, 13.f, 1.10f, 6, PieceShape::kPistolCase},
 };
 const Muzzle* muzzle_of(int weapon) {
     if (weapon < 0 || size_t(weapon) >= weapon_table().size()) return nullptr;
@@ -240,55 +242,69 @@ Effects::Barrel& Effects::barrel(int who) {
 void Effects::fire(int who, float3 at, float3 along, int weapon) {
     const Muzzle* gun = muzzle_of(weapon);
     if (!gun) return;
-    const float big = random(0.82f, 1.18f), life = random(0.034f, 0.046f);
+    // No two shots burn alike. A few light up hardly any of the gas.
+    const float big = random(0.55f, 1.15f) + (random(0, 1) < 0.25f ? 0.15f : 0.f);
+    const float3 side = aside(along), over = cross(along, side);
     Mote m;
-    m.kind = PH_SPRITE_FLARE;
-    m.at = at + along * (gun->flash * 0.18f);
-    m.glow = float3(1, 0.86f, 0.62f) * (gun->points > 3 ? 26.f : 9.f);
-    m.colour = float3(gun->points);
-    m.to = gun->flash * big;
-    m.from = m.to * 0.8f;
-    m.grown = 0.4f;
-    m.wears_from = 0.1f;
-    m.life = life;
-    m.turn = random(0, 2 * kPi);
-    add(m);
-    m = {};
+    // The jet that leaves the barrel, white hot and gone first.
     m.kind = PH_SPRITE_TONGUE;
-    m.length = gun->flame * big;
-    m.at = at + along * m.length;
+    m.length = gun->fire * 0.9f * big;
+    m.at = at + along * m.length * 0.95f;
     m.along = along;
-    m.glow = float3(1, 0.80f, 0.52f) * (gun->points > 3 ? 20.f : 7.f);
-    m.from = m.to = gun->flame * 0.42f;
-    m.wears_from = 0.1f;
-    m.life = life * 1.15f;
+    m.colour = float3(gun->hot * 1.1f, 0, 0);
+    m.glow = float3(9.f);
+    m.from = m.to = gun->fire * 0.36f;
+    m.wears_from = 0.25f;
+    m.life = random(0.030f, 0.040f);
     add(m);
+    // Then the gas mixes with air and burns, a little ahead of the barrel: one torn cloud made of a few balls.
+    for (int i = 0; i < gun->balls; ++i) {
+        const float t = gun->balls > 1 ? float(i) / float(gun->balls - 1) : 0.f, turn = random(0, 2 * kPi);
+        const float bulge = 0.62f + 0.55f * ph::sin(kPi * clamp(0.18f + 0.72f * t, 0, 1));  // Thickest just past its middle.
+        const float size = gun->fire * big * bulge * random(0.80f, 1.20f);
+        const float3 off = side * ph::cos(turn) + over * ph::sin(turn);
+        m = {};
+        m.kind = PH_SPRITE_FIRE;
+        m.at = at + along * (gun->fire * (gun->balls > 1 ? 0.75f : 0.25f) + gun->reach * big * t * 0.85f) + off * (gun->fire * random(0.05f, 0.50f) * (0.4f + 0.6f * t));
+        m.velocity = along * (gun->reach * random(3, 7) * (0.5f + t)) + off * (gun->fire * random(2, 9));
+        m.drag = 14;
+        m.colour = float3(gun->hot * mix(1.08f, 0.80f, t) * random(0.92f, 1.08f), gun->ragged, 0);
+        m.glow = float3(6.5f);
+        m.from = size * 0.72f;
+        m.to = size * 1.30f;
+        m.grown = 0.45f;
+        m.wears_from = 0.12f;
+        m.life = random(0.042f, 0.062f) * (0.85f + 0.35f * t);
+        m.turn = random(0, 2 * kPi);
+        add(m);
+    }
     m = {};
     m.kind = PH_SPRITE_GLOW;
-    m.at = at + along * (gun->flash * 0.4f);
-    m.glow = kFire * (gun->light * 0.16f);
-    m.from = m.to = gun->flash * 3.2f;
+    m.at = at + along * (gun->fire + gun->reach * 0.45f);
+    m.glow = float3(1, 0.50f, 0.18f) * (gun->light * 0.13f);
+    m.from = m.to = (gun->fire + gun->reach * 0.5f) * 3.4f;
     m.wears_from = 0;
-    m.life = life * 1.6f;
+    m.life = 0.060f;
     add(m);
     light(at + along * 0.10f, at - along * 0.5f, kFire * gun->light, gun->light > 2 ? 7.f : 3.f, 0.060f);
 
     // A little cloud pushed out ahead, on top of what rises from the barrel later.
-    const int clouds = gun->smoke > 1.5f ? 5 : gun->smoke > 0.8f ? 3 : 2;
+    const int clouds = gun->smoke > 1.5f ? 7 : gun->smoke > 0.8f ? 5 : 4;
     for (int i = 0; i < clouds; ++i) {
         Mote s;
-        s.at = at + along * random(0.02f, 0.10f);
-        s.velocity = (along + random_direction() * 0.22f) * (random(1.2f, 3.2f) * (gun->points > 3 ? 1.f : 0.5f));
+        s.at = at + along * random(0.02f, 0.06f + gun->reach * 0.8f) + random_direction() * (gun->fire * 0.4f);
+        s.velocity = (along + random_direction() * 0.22f) * (random(1.2f, 3.2f) * (gun->fire > 0.03f ? 1.f : 0.5f));
         s.drag = 6.5f;
         s.fall = -0.35f;
         s.curl = 0.5f;
         s.colour = hex(0xE9E4DC);
-        s.opacity = 0.16f + 0.10f * gun->smoke;
-        s.softness = 1;
-        s.from = 0.018f;
-        s.to = random(0.08f, 0.14f) * (0.75f + 0.35f * gun->smoke);
+        s.opacity = 0.16f + 0.06f * gun->smoke;
+        s.softness = 0.8f;
+        s.to = random(0.07f, 0.19f) * (0.75f + 0.35f * gun->smoke);
+        s.from = s.to * 0.45f;
         s.grown = 0.55f;
-        s.wears_from = 0.10f;
+        s.wears_from = -1.1f;  // Thin and torn from the start.
+        s.age = -0.040f;       // It shows once the fire is gone.
         s.life = random(0.35f, 0.65f);
         s.turn = random(0, 2 * kPi);
         s.spin = random(-1, 1);
@@ -298,12 +314,12 @@ void Effects::fire(int who, float3 at, float3 along, int weapon) {
         Mote s;
         s.kind = PH_SPRITE_STREAK;
         s.at = at;
-        s.velocity = (along + random_direction() * 0.30f) * random(6, 15);
-        s.drag = 7;
-        s.fall = 4;
-        s.glow = kFire * 14.f;
-        s.from = s.to = 0.005f;
-        s.life = random(0.07f, 0.16f);
+        s.velocity = (along + random_direction() * 0.34f) * random(3, 14);  // Grains of powder that are still burning.
+        s.drag = 9;
+        s.fall = 5;
+        s.glow = float3(1, 0.48f, 0.12f) * random(5, 16);
+        s.from = s.to = random(0.0016f, 0.0032f);
+        s.life = random(0.05f, 0.17f);
         s.wears_from = 0.4f;
         add(s);
     }
@@ -981,13 +997,14 @@ void Effects::update(Scene& scene, float seconds, const Ground& ground, const Wa
     // --- What the renderer gets.
     scene.sprites.clear();
     for (const Mote& m : motes_) {
+        if (m.age < 0) continue;  // Not to be seen yet.
         const float t = saturate(m.age / m.life);
         float half = mix(m.from, m.to, growth(t, m.grown));
         if (m.twinkle > 0) half *= 0.35f + 0.65f * abs(ph::sin((m.age * m.twinkle + m.seed * 7) * kPi));
         if (m.kind == PH_SPRITE_DROP) half *= saturate((1 - t) * 4);  // Drops shrink away, because they cannot fade.
         float3 along = m.along;
         float reach = m.length;
-        if (sprite_follows(m.kind) && !(m.kind == PH_SPRITE_TONGUE)) {
+        if (sprite_follows(m.kind) && m.kind != PH_SPRITE_TONGUE) {
             const float speed = length(m.velocity);
             if (speed > 1e-3f) along = m.velocity / speed;
             // Drawn out by their own speed, as if a camera had caught them moving.

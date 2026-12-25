@@ -98,7 +98,7 @@ vertex SpriteVertex sprite_vertex(uint vid [[vertex_id]], uint iid [[instance_id
 
 inline float4 billow_at(SpriteVertex in, GpuSprite s, texture2d<float> billow) {
     constexpr sampler repeats(filter::linear, mip_filter::linear, address::repeat);
-    float4 b = billow.sample(repeats, billow_place(in.p, s.look.z, s.look.y), level(in.blur));
+    float4 b = billow.sample(repeats, billow_place(int(s.look.x), in.p, s.look.z, s.look.y), level(in.blur));
     b.xy = b.xy * 2 - 1;
     return b;
 }
@@ -128,10 +128,11 @@ fragment SpriteOut sprite_fragment(SpriteVertex in [[stage_in]], const device Gp
     if (kind == PH_SPRITE_GLINT) c = shade_glint(in.p, glow, wear);
     else if (kind == PH_SPRITE_DROP) c = shade_drop(in.p, s.colour, light_on(in));
     else if (kind == PH_SPRITE_STREAK) c = shade_streak(in.p, glow, wear);
-    else if (kind == PH_SPRITE_TONGUE) c = shade_tongue(in.p, billow_at(in, s, billow), glow, wear);
+    else if (kind == PH_SPRITE_TONGUE) c = shade_tongue(in.p, billow_at(in, s, billow), glow, s.colour.x, wear);
+    else if (kind == PH_SPRITE_FIRE) c = shade_fire(in.p, billow_at(in, s, billow), glow, s.colour.x, s.colour.y, wear);
     else c = shade_flare(in.p, billow_at(in, s, billow), glow, s.colour.x, seed, wear);
     c *= s.glow.w;  // What the smoke in front of it lets through.
-    if (kind == PH_SPRITE_GLINT || kind == PH_SPRITE_DROP) {
+    if (kind == PH_SPRITE_GLINT || kind == PH_SPRITE_DROP || kind == PH_SPRITE_FIRE) {
         constexpr sampler nearest(filter::nearest, address::clamp_to_edge);
         const float behind = f.camera_near.w / max(depth.sample(nearest, in.position.xy * f.screen.zw), 1e-6f);
         c *= sprite_fade(kind, s.at_size.w, max(behind - in.away + sprite_bulge(kind, in.p, s.at_size.w), 0.f), in.away);
@@ -203,6 +204,7 @@ fragment SmokeOut smoke_fragment(SpriteVertex in [[stage_in]], half4 before [[co
     else if (kind == PH_SPRITE_WISP) c = shade_wisp(in.p, billow_at(in, s, billow), s.colour, s.look.y, light_on(in));
     else if (kind == PH_SPRITE_GLOW) c = shade_glow(in.p, s.glow.xyz, s.look.y);
     else if (kind == PH_SPRITE_SHOCK) c = shade_shock(in.p, billow_at(in, s, billow), s.glow.xyz, s.colour.w, s.look.y);
+    else if (kind == PH_SPRITE_FIRE) c = shade_fire(in.p, billow_at(in, s, billow), s.glow.xyz, s.colour.x, s.colour.y, s.look.y);
     else c = shade_flare(in.p, billow_at(in, s, billow), s.glow.xyz, s.colour.x, s.look.z, s.look.y);
     const float fade = sprite_fade(kind, s.at_size.w, gaps.x, in.away);
     c *= fade * float(1 - before.w);
@@ -210,7 +212,7 @@ fragment SmokeOut smoke_fragment(SpriteVertex in [[stage_in]], half4 before [[co
     const half4 after = before + half4(c);
     const float part = shows(c), all = max(shows(float4(after)), 1e-4f);
     // Light has no place of its own. It counts as being on what it falls on.
-    const bool light = kind == PH_SPRITE_GLOW || kind == PH_SPRITE_FLARE || kind == PH_SPRITE_SHOCK;
+    const bool light = kind == PH_SPRITE_GLOW || kind == PH_SPRITE_FLARE || kind == PH_SPRITE_FIRE || kind == PH_SPRITE_SHOCK;
     const float here = light ? in_front_of(scene.x) : clamp(f.camera_near.w / max(in.away - 0.5f * bulge, 0.05f), in_front_of(scene.x), 0.4999f);
     if (gaps.y > 0) scene.z += part * saturate(sprite_fade(kind, s.at_size.w, gaps.y, in.away) / max(fade, 1e-4f));
     scene.w = mix(scene.w, here, saturate(part / all));

@@ -1,4 +1,4 @@
-// Takes pictures of moments in the page's effects. usage: node pictures.mjs <page dir> <out dir> [--size WxH] <effect[:pick]@second,second,...> ...
+// Takes pictures of moments in the page's effects. usage: node pictures.mjs <page dir> <out dir> [--size WxH] [--light 0|1|2] [--behind] <effect[:pick]@second,second,...> ...
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -6,6 +6,8 @@ import path from 'node:path';
 
 const args = process.argv.slice(2), at = args.indexOf('--size');
 const [width, height] = at < 0 ? [1280, 760] : args.splice(at, 2)[1].split('x').map(Number);
+const behind = args.includes('--behind') && !!args.splice(args.indexOf('--behind'), 1);
+const dim = args.indexOf('--light'), light = dim < 0 ? 1 : Number(args.splice(dim, 2)[1]);
 const [root, out, ...wanted] = args;
 const kinds = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp' };
 const server = http.createServer((q, r) => {
@@ -25,16 +27,18 @@ await page.route('https://fonts.*/**', (r) => r.abort());
 await page.addInitScript(() => { window.still = true; });
 await page.goto(`http://localhost:${server.address().port}/`);
 await page.waitForFunction(() => window.effects?.state.ready, null, { timeout: 60000 });
+await page.evaluate((n) => document.querySelectorAll('#light button')[n].click(), light);
 for (const w of wanted) {
   const [what, when] = w.split('@'), [id, pick] = what.split(':');
-  await page.evaluate(async ([id, pick]) => {
+  await page.evaluate(async ([id, pick, behind]) => {
     const r = window.effects;
     r.state.ready = false;
     if (pick) r.state.picks[id] = pick;
     history.replaceState(null, '', `#${id}`);
     await r.open();
     r.player.restart();
-  }, [id, pick]);
+    if (behind) document.querySelectorAll('#pick .chips')[1]?.lastChild.click();
+  }, [id, pick, behind]);
   for (const t of when.split(',')) {
     await page.evaluate((t) => { const { player, show } = window.effects; while (player.time < t - 1e-6) player.step(Math.min(1 / 60, t - player.time)); show(); }, Number(t));
     await page.screenshot({ path: path.join(out, `${id}${pick ? `-${pick}` : ''}-${t}.jpg`), type: 'jpeg', quality: 88 });

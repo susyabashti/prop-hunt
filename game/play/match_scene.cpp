@@ -299,7 +299,7 @@ void MatchScene::shot(const Session& session, const Event& e) {
     float3 port, out;
     if (mine) from = weapon_->muzzle(), along = look_direction(camera_), weapon_->port(port, out);
     if (mine || (figures_->muzzle(e.player, from, along) && figures_->port(e.player, port, out))) {
-        // Nothing burns or smokes at the muzzle yet. `Effects::fire` draws that, and its look is still being made.
+        effects_->fire(e.player, from, along, e.detail);
         effects_->eject(port, out, e.detail, floor_below(session, port));
     }
     Skip skip;

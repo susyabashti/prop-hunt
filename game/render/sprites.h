@@ -10,16 +10,17 @@ PH_SHARED_BEGIN
 // What a square shows.
 #define PH_SPRITE_PUFF 0    // A lump of smoke or dust, lit by the sun.
 #define PH_SPRITE_WISP 1    // A thin strand of smoke along a direction.
-#define PH_SPRITE_FLARE 2   // A muzzle flash seen from the front or back. Faces the eye.
-#define PH_SPRITE_TONGUE 3  // A flame along a direction.
+#define PH_SPRITE_FLARE 2   // A star of light, where something is hit or bursts. Faces the eye.
+#define PH_SPRITE_TONGUE 3  // The jet of fire right at a muzzle, along a direction.
 #define PH_SPRITE_GLINT 4   // A sparkle with four points.
 #define PH_SPRITE_GLOW 5    // A soft round light.
 #define PH_SPRITE_STREAK 6  // A spark or a tracer along a direction, brightest at the front.
 #define PH_SPRITE_RIPPLE 7  // Rings on water. Lies flat.
 #define PH_SPRITE_SHOCK 8   // One quick ring. Lies flat.
 #define PH_SPRITE_DROP 9    // A drop of liquid, drawn out along a direction.
-#define PH_SPRITE_MARK 10   // A bullet mark. Lies flat.
-#define PH_SPRITE_SPOT 11   // A spot of spilled liquid. Lies flat.
+#define PH_SPRITE_FIRE 10   // A ball of burning gas ahead of a muzzle. Faces the eye.
+#define PH_SPRITE_MARK 11   // A bullet mark. Lies flat.
+#define PH_SPRITE_SPOT 12   // A spot of spilled liquid. Lies flat.
 
 struct GpuSprite {
     float4 at_size;  // xyz middle, w half its width in metres
@@ -80,6 +81,7 @@ PH_FN SpriteFrame sprite_frame(GpuSprite s, float3 eye, float3 camera_right, flo
 // would cut the points off one that lies on it.
 PH_FN float sprite_bulge(int kind, float2 p, float size) {
     if (kind == PH_SPRITE_GLINT) return 0.7f * size;
+    if (kind == PH_SPRITE_FIRE) return 0.6f * size * sqrt(saturate(1.f - dot(p, p)));
     return kind == PH_SPRITE_PUFF ? 0.8f * size * sqrt(saturate(1.f - dot(p, p))) : 0.f;
 }
 
@@ -98,7 +100,10 @@ PH_FN float sprite_random(float n) {
 }
 
 // Where in the billow picture a puff looks. The picture is wrapped round the ball, and rolls outwards as it wears.
-PH_FN float2 billow_place(float2 p, float seed, float wear) {
+PH_FN float2 billow_place(int kind, float2 p, float seed, float wear) {
+    // Fire is ragged at its edges, so it shows more of the picture. It races outwards, or along the jet.
+    if (kind == PH_SPRITE_FIRE) return p * (0.30f - 0.08f * wear) + float2(seed * 0.731f, seed * 0.417f);
+    if (kind == PH_SPRITE_TONGUE) return float2(p.x * 0.22f + seed * 0.731f, p.y * 0.40f + seed * 0.417f - 0.25f * wear);
     float bulge = 0.30f + 0.10f * dot(p, p) - 0.05f * wear;
     return float2(p.x * bulge + seed * 0.731f + 0.06f * wear, p.y * bulge + seed * 0.417f - 0.10f * wear);
 }
@@ -138,7 +143,7 @@ PH_FN float4 shade_wisp(float2 p, float4 billow, float4 colour, float wear, Spri
     float ends = saturate((1.f - abs(p.y)) * 1.8f), edge = saturate((1.f - abs(p.x)) * 3.f);
     float strand = exp(-across * across * mix(9.f, 3.f, wear)) * (0.55f + 0.45f * billow.z);
     float a = strand * ends * ends * edge * colour.w * (1.f - wear);
-    float3 light = l.sun * (0.55f / 3.14159265f) + (l.above + l.below) * 0.5f + l.flash * 0.7f;
+    float3 light = l.sun * (0.55f / 3.14159265f) + (l.above + l.below) * 0.5f + l.flash * 0.2f;
     return float4(float3(colour.x, colour.y, colour.z) * light * a, a);
 }
 
@@ -165,14 +170,35 @@ PH_FN float4 shade_flare(float2 p, float4 billow, float3 glow, float points, flo
     return float4(flame_colour(heat, glow) * a, a * 0.8f);
 }
 
-// One flame. `p.y` runs from the muzzle at -1 to its tip at 1.
-PH_FN float4 shade_tongue(float2 p, float4 billow, float3 glow, float wear) {
+// Burning powder gas, as heat goes from 0 to 1: a dull red haze, then orange, then yellow, and white where it is hottest.
+PH_FN float3 fire_colour(float heat) {
+    float3 c = mix(float3(0.16f, 0.014f, 0.001f), float3(0.60f, 0.085f, 0.004f), smoothstep(0.f, 0.28f, heat));
+    c = mix(c, float3(1.00f, 0.300f, 0.022f), smoothstep(0.25f, 0.62f, heat));
+    return mix(c, float3(2.8f, 1.75f, 0.72f), smoothstep(0.55f, 1.08f, heat));
+}
+
+// A ball of fire. `hottest` is the heat in its middle, and `ragged` how far its edge is torn, both from 0 to 1. It burns
+// out from its edges and its creases inwards.
+PH_FN float4 shade_fire(float2 p, float4 billow, float3 glow, float hottest, float ragged, float wear) {
+    float r2 = dot(p, p);
+    if (r2 >= 1.f) return float4(0.f, 0.f, 0.f, 0.f);
+    float ball = 1.f - r2;  // Rounder than the distance from its middle would be.
+    float torn = (billow.w - 0.5f) * 1.25f + (billow.z - 0.62f) * 0.42f;
+    float gas = ball * 1.12f + torn * (0.20f + 0.80f * ragged) - 0.14f - 0.95f * wear;
+    float a = smoothstep(0.f, 0.70f, gas) * saturate(ball * 3.f) * saturate((1.f - wear) * 5.f);
+    float heat = hottest * smoothstep(-0.05f, 0.95f, gas) * (1.f - 0.35f * wear);
+    return float4(fire_colour(heat) * glow * a, a * 0.86f);
+}
+
+// The jet. `p.y` runs from the muzzle at -1 to its tip at 1.
+PH_FN float4 shade_tongue(float2 p, float4 billow, float3 glow, float hottest, float wear) {
     float t = p.y * 0.5f + 0.5f;
-    float wide = 1.75f * pow(max(t, 1e-3f), 0.42f) * pow(max(1.f - t, 0.f), 0.85f) * (0.62f + 0.60f * billow.z);
-    float inside = saturate(1.f - abs(p.x + billow.x * 0.10f * t) / max(wide * (1.f - 0.4f * wear), 1e-3f));
-    float heat = saturate(inside * 1.15f * (1.15f - 0.75f * t));
-    float a = smoothstep(0.f, 0.30f, inside) * saturate((1.f - p.y * p.y) * 8.f) * (1.f - wear * wear);
-    return float4(flame_colour(heat, glow) * a, a * 0.7f);
+    float wide = (0.16f + 0.84f * smoothstep(0.f, 0.50f, t)) * sqrt(max(1.f - t, 0.f));
+    float across = (p.x + (billow.w - 0.5f) * 0.5f * t) / max(wide, 1e-3f);
+    float gas = (1.f - across * across) * (1.05f - 0.55f * t) + ((billow.z - 0.62f) * 0.7f + (billow.w - 0.5f) * 0.6f) * t - 0.9f * wear;
+    float a = smoothstep(0.f, 0.75f, gas) * saturate((1.f - p.y * p.y) * 6.f) * saturate((1.f - p.x * p.x) * 6.f) * saturate((1.f - wear) * 5.f);
+    float heat = hottest * smoothstep(-0.05f, 0.85f, gas);
+    return float4(fire_colour(heat) * glow * a, a * 0.86f);
 }
 
 // A clean star with four points and a little haze around it.
@@ -292,7 +318,8 @@ PH_FN float4 shade_sprite(float2 p, float4 billow, GpuSprite s, SpriteLight l) {
     if (kind == PH_SPRITE_PUFF) return shade_puff(p, billow, s.colour, s.glow.w, wear, l);
     if (kind == PH_SPRITE_WISP) return shade_wisp(p, billow, s.colour, wear, l);
     if (kind == PH_SPRITE_FLARE) return shade_flare(p, billow, glow, s.colour.x, seed, wear);
-    if (kind == PH_SPRITE_TONGUE) return shade_tongue(p, billow, glow, wear);
+    if (kind == PH_SPRITE_TONGUE) return shade_tongue(p, billow, glow, s.colour.x, wear);
+    if (kind == PH_SPRITE_FIRE) return shade_fire(p, billow, glow, s.colour.x, s.colour.y, wear);
     if (kind == PH_SPRITE_GLINT) return shade_glint(p, glow, wear);
     if (kind == PH_SPRITE_GLOW) return shade_glow(p, glow, wear);
     if (kind == PH_SPRITE_STREAK) return shade_streak(p, glow, wear);
@@ -311,6 +338,7 @@ PH_FN float sprite_fade(int kind, float size, float gap, float eye_distance) {
     if (kind == PH_SPRITE_FLARE || kind == PH_SPRITE_TONGUE || kind == PH_SPRITE_STREAK) return 1.f;
     if (kind == PH_SPRITE_PUFF || kind == PH_SPRITE_GLOW || kind == PH_SPRITE_WISP) return near * saturate(gap / (size * 0.40f));
     if (kind == PH_SPRITE_GLINT) return near * saturate(gap / (size * 0.5f));
+    if (kind == PH_SPRITE_FIRE) return saturate(gap / (size * 0.35f));  // Also right at the eye, where your own gun is.
     return near * saturate(gap / 0.02f + 0.5f);
 }
 
