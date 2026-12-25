@@ -21,12 +21,15 @@ def reset():
     return s
 
 
-def assemble(prop, name, size=None):
-    """Join the parts into one object that stands on the floor at the origin."""
+def assemble(prop, name, size=None, hull=None):
+    """Join the parts into one object that stands on the floor at the origin. `hull` keeps the parts where
+    they are sideways, and is then the size that the game is told."""
     parts = prop.parts
     lo = Vector((min(v.co[i] for o in parts for v in o.data.vertices) for i in range(3)))
     hi = Vector((max(v.co[i] for o in parts for v in o.data.vertices) for i in range(3)))
     shift = Vector((-(lo.x + hi.x) / 2, -(lo.y + hi.y) / 2, -lo.z))
+    if hull:
+        shift.x = shift.y = 0
     H = hi.z - lo.z
     S = size or max(hi - lo)
     mats = {}
@@ -46,7 +49,7 @@ def assemble(prop, name, size=None):
     m = ob.modifiers.new("n", "WEIGHTED_NORMAL")
     m.keep_sharp = True
     m.weight = 60
-    dims = hi - lo
+    dims = Vector(hull) if hull else hi - lo
     ob["dims"] = [dims.x, dims.y, dims.z]
     return ob
 

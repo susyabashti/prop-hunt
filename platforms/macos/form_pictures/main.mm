@@ -14,6 +14,7 @@
 #include "assets/model.h"
 #include "form_pictures/shot.h"
 #include "render/pack.h"
+#include "render/ray_tree.h"
 #include "sim/forms.h"
 #include "sim/map_file.h"
 
@@ -22,7 +23,7 @@ using namespace ph;
 namespace {
 
 constexpr uint32_t kSize = 320;    // Sharp in the largest place that shows one, on the largest Mac display.
-constexpr uint32_t kRays = 384;    // For each pixel.
+constexpr uint32_t kRays = PH_RAYS_BY_HAND ? 32 : 384;  // For each pixel. By hand they are slow, so those pictures are grainy.
 constexpr uint32_t kAtOnce = 32;   // A few at a time, so the Mac stays smooth meanwhile.
 constexpr float kExposure = 0.785f;
 constexpr float kMargin = 0.97f;   // How much of the picture the Prop fills.
@@ -66,6 +67,13 @@ void flatten(const Model& model, std::vector<ShotCorner>& corners, std::vector<u
             if (i % 3 == 0) material_of.push_back(uint32_t(part.material >= 0 ? part.material : int(model.materials.size())));
         }
     }
+}
+
+std::vector<RayTriangle> triangles_of(const std::vector<ShotCorner>& corners) {
+    std::vector<RayTriangle> all;
+    const auto at = [&](size_t i) { return float3(corners[i].px, corners[i].py, corners[i].pz); };
+    for (size_t i = 0; i < corners.size(); i += 3) all.push_back({at(i), at(i + 1), at(i + 2), 0, uint32_t(i / 3)});
+    return all;
 }
 
 // Stands back far enough to see it all, then trims the picture to exactly what is there.
@@ -130,7 +138,8 @@ public:
         id<MTLBuffer> corner_buffer = buffer(corners), material_of_buffer = buffer(material_of), material_buffer = buffer(materials);
         id<MTLBuffer> sums = [device_ newBufferWithLength:kSize * kSize * sizeof(float4) options:MTLResourceStorageModeShared];
         memset(sums.contents, 0, sums.length);
-        id<MTLAccelerationStructure> shape = make_shape(corner_buffer, material_of.size());
+        id<MTLAccelerationStructure> shape = PH_RAYS_BY_HAND ? nil : make_shape(corner_buffer, material_of.size());
+        id<MTLBuffer> tree = PH_RAYS_BY_HAND ? buffer(make_ray_tree(triangles_of(corners))) : nil;
 
         Shot shot = frame(corners, view);
         id<MTLCommandBuffer> last = nil;
@@ -140,7 +149,8 @@ public:
             id<MTLComputeCommandEncoder> enc = [commands computeCommandEncoder];
             [enc setComputePipelineState:follow_];
             [enc setBytes:&shot length:sizeof shot atIndex:0];
-            [enc setAccelerationStructure:shape atBufferIndex:1];
+            if (tree) [enc setBuffer:tree offset:0 atIndex:1];
+            else [enc setAccelerationStructure:shape atBufferIndex:1];
             [enc setBuffer:corner_buffer offset:0 atIndex:2];
             [enc setBuffer:material_of_buffer offset:0 atIndex:3];
             [enc setBuffer:material_buffer offset:0 atIndex:4];

@@ -241,27 +241,25 @@ using namespace ph;
     });
 }
 
+- (void)giveUp:(NSString*)what because:(NSString*)why {
+    if (_testSeconds > 0 || _inputTest || _playTest) {  // Nobody is there to close a message.
+        fprintf(stderr, "%s: %s\n", what.UTF8String, why.UTF8String);
+        exit(1);
+    }
+    NSAlert* alert = [NSAlert new];
+    alert.messageText = what;
+    alert.informativeText = why;
+    [alert runModal];
+    [NSApp terminate:nil];
+}
+
 - (void)startWithScene:(Scene*)scene renderer:(Renderer*)renderer error:(NSString*)error {
     _scene.reset(scene);
     _renderer.reset(renderer);
-    if (!renderer) {
-        NSAlert* alert = [NSAlert new];
-        alert.messageText = @"The game could not start";
-        alert.informativeText = error;
-        [alert runModal];
-        [NSApp terminate:nil];
-        return;
-    }
+    if (!renderer) return [self giveUp:@"The game could not start" because:error];
     std::string missing;
     _interface = InterfaceHost::create(_view.metalLayer.device, MTLPixelFormatBGR10A2Unorm, missing);
-    if (!_interface) {
-        NSAlert* alert = [NSAlert new];
-        alert.messageText = @"The menus could not be loaded";
-        alert.informativeText = @(missing.c_str());
-        [alert runModal];
-        [NSApp terminate:nil];
-        return;
-    }
+    if (!_interface) return [self giveUp:@"The menus could not be loaded" because:@(missing.c_str())];
     const std::string first = option(_arguments, "--screen", _inputTest ? "hunter-hunt" : "");
     if (_testSeconds <= 0 && !_inputTest && !_playTest) _interface->load_settings();
     if (_testSeconds <= 0 || !first.empty()) _renderer->set_overlay(_interface->overlay());
@@ -467,14 +465,17 @@ using namespace ph;
     NSEvent* menu = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:NSEventModifierFlagCommand timestamp:NSProcessInfo.processInfo.systemUptime
                                  windowNumber:_window.windowNumber context:nil characters:@"3" charactersIgnoringModifiers:@"3" isARepeat:NO keyCode:20];
     const bool light_ok = [NSApp.mainMenu performKeyEquivalent:menu] && _scene->daylight.target() == Phase::kFinalFrenzy;
-    [_window setContentSize:NSMakeSize(1100, 700)];
+    // macOS keeps a window within the display, and the one of GitHub's Macs is small.
+    const NSSize room = [_window contentRectForFrameRect:(_window.screen ?: NSScreen.mainScreen).visibleFrame].size;
+    const NSSize asked = NSMakeSize(std::min(1100.0, room.width), std::min(700.0, room.height));
+    [_window setContentSize:asked];
     const CGSize size = _view.metalLayer.drawableSize;
     const CGFloat scale = _window.backingScaleFactor;
     key(NSEventTypeKeyDown, kVK_Escape, @"\x1b");
     play(0.1f);
     const bool pause_ok = captured && _interface->interface().screen() == Screen::kPause;
     const bool walk_ok = walked > 1.5f && walked < 5, turn_ok = abs(turned + 0.22f) < 1e-3f, jump_ok = height > 0.2f;
-    const bool size_ok = size.width == 1100 * scale && size.height == 700 * scale, esc_ok = !_view.captured;
+    const bool size_ok = size.width == asked.width * scale && size.height == asked.height * scale, esc_ok = !_view.captured;
     printf("walk %s (%.2f m), look %s (%.3f rad), jump %s (%.2f m), resize %s (%.0fx%.0f), light menu %s, escape %s, pause %s\n", walk_ok ? "ok" : "FAILED", walked, turn_ok ? "ok" : "FAILED", turned,
            jump_ok ? "ok" : "FAILED", height, size_ok ? "ok" : "FAILED", size.width, size.height, light_ok ? "ok" : "FAILED", esc_ok ? "ok" : "FAILED", pause_ok ? "ok" : "FAILED");
     const char* stuck = [self walkMenus];
