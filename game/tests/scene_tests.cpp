@@ -69,6 +69,8 @@ void shows_the_match(Team team, bool finished) {
     const std::unique_ptr<MatchScene> show = MatchScene::create(content.folder, MapId::kVillage, finished ? &you : nullptr, scene, error);
     CHECK(show, "%s", error.c_str());
     if (!show) return;
+    show->shake = finished ? 1 : 0;
+    float tipped = 0;
     const size_t instances = scene.instances.size(), meshes = scene.meshes.size(), materials = scene.materials.size();
     const size_t still = scene.still_count();
     for (size_t i = still; i < instances; ++i) CHECK(scene.instances[i].moves && !scene.instances[i].shown, "instance %zu is showing before the match", i);
@@ -115,6 +117,7 @@ void shows_the_match(Team team, bool finished) {
                 ++waiting, fidgeting += length(at - muzzle) > 1e-5f;
                 muzzle = at;
             }
+        tipped = max(tipped, std::fabs(show->camera().roll));
         if (!picture && frames % 30) return;
         if (finished) {
             // Four Hunters in a round, of whom you see at most three of your own.
@@ -144,7 +147,10 @@ void shows_the_match(Team team, bool finished) {
         // Each object has at least one piece, also when it is see-through.
         const int objects = int(s.things().size()) + (s.me().alive && s.me().team == Team::kProps);
         CHECK(plain >= objects + clutter.size(), "%d pieces for %d objects and %d small things", plain, objects, clutter.size());
-        CHECK(length(show->camera().position - view.at) == 0 && show->camera().field_of_view <= 80, "the camera is somewhere else");
+        const CameraPose& camera = show->camera();
+        const float3 off = view.at - camera.position;
+        CHECK(off.x == 0 && off.z == 0 && (finished ? off.y > -0.03f && off.y < 0.13f : off.y == 0), "the camera is %.2f %.2f %.2f away", double(off.x), double(off.y), double(off.z));
+        CHECK(camera.yaw == view.yaw && camera.pitch == view.pitch && camera.field_of_view <= 80, "the camera looks somewhere else");
         if (picture && std::strstr(picture, "firing")) {
             const long fire = std::count_if(scene.sprites.begin(), scene.sprites.end(), [&](const GpuSprite& p) {
                 return int(p.look.x) == PH_SPRITE_FIRE && length(p.at_size.xyz() - view.at) < 2;
@@ -155,6 +161,8 @@ void shows_the_match(Team team, bool finished) {
         armed += hands > 0;
     }, error);
     CHECK(played, "%s", error.c_str());
+    // A Prop only shakes when it is hit, and here nobody finds it.
+    CHECK(finished ? (tipped > radians(0.3f)) == (team == Team::kHunters) && tipped < radians(5.1f) : tipped == 0, "the camera tips over by %.2f degrees", double(tipped * 180 / kPi));
     if (finished && team == Team::kHunters) CHECK(fidgeting > waiting / 4 && fidgeting < waiting * 3 / 4, "the hands move in %d of %d frames of waiting", fidgeting, waiting);
     CHECK(!finished || (first && second && first != second && first->rules.finish != 0), "the finish did not change in the middle of the match");
     int went = 0;
