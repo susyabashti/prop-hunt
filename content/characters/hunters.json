@@ -1,0 +1,100 @@
+{
+ "hunters": [
+  {
+   "id": "marshal",
+   "name": "The Marshal",
+   "model": "marshal.glb",
+   "sizeMetres": {
+    "width": 0.836,
+    "depth": 0.528,
+    "height": 1.879
+   },
+   "triangles": 39305,
+   "textureSize": 2048,
+   "expressions": [
+    "blink",
+    "happy",
+    "angry",
+    "surprised",
+    "suspicious",
+    "laugh",
+    "talk"
+   ],
+   "clips": [
+    "idle"
+   ]
+  },
+  {
+   "id": "nonna",
+   "name": "Nonna",
+   "model": "nonna.glb",
+   "sizeMetres": {
+    "width": 0.741,
+    "depth": 0.587,
+    "height": 1.637
+   },
+   "triangles": 39878,
+   "textureSize": 2048,
+   "expressions": [
+    "blink",
+    "happy",
+    "angry",
+    "surprised",
+    "suspicious",
+    "laugh",
+    "talk"
+   ],
+   "clips": [
+    "idle"
+   ]
+  },
+  {
+   "id": "tinker",
+   "name": "The Tinker",
+   "model": "tinker.glb",
+   "sizeMetres": {
+    "width": 0.771,
+    "depth": 0.457,
+    "height": 1.857
+   },
+   "triangles": 39052,
+   "textureSize": 2048,
+   "expressions": [
+    "blink",
+    "happy",
+    "angry",
+    "surprised",
+    "suspicious",
+    "laugh",
+    "talk"
+   ],
+   "clips": [
+    "idle"
+   ]
+  },
+  {
+   "id": "harbormaster",
+   "name": "The Harbormaster",
+   "model": "harbormaster.glb",
+   "sizeMetres": {
+    "width": 0.824,
+    "depth": 0.533,
+    "height": 1.909
+   },
+   "triangles": 39159,
+   "textureSize": 2048,
+   "expressions": [
+    "blink",
+    "happy",
+    "angry",
+    "surprised",
+    "suspicious",
+    "laugh",
+    "talk"
+   ],
+   "clips": [
+    "idle"
+   ]
+  }
+ ]
+}

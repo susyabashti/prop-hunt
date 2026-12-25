@@ -35,6 +35,7 @@ public:
     void update(float seconds, float2 pixels, const MenuState& menu, const HudState& hud);
     const Painter& painter() const { return ui_.paint; }
     std::vector<Request> take_requests();
+    Cue take_cue() { return ui_.take_cue(); }     // What the player did that has a sound. Once per frame.
 
     Screen screen() const { return screen_; }
     void show(Screen screen);                     // Goes there without a way back.

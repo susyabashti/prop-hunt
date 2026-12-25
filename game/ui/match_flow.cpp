@@ -141,7 +141,7 @@ void MatchFlow::fill_lobby(const Profile& profile) {
     menu_.your_team = hud.team;
     menu_.hunters.clear(), menu_.props.clear();
     for (const HudPlayer& p : hud.players) {
-        MenuPlayer row{.name = p.name, .note = p.bot ? "Computer player" : "", .colour = p.colour, .you = p.you, .ready = p.ready, .talking = p.talking};
+        MenuPlayer row{.name = p.name, .note = p.bot ? "Computer player" : "", .colour = p.colour, .you = p.you, .ready = p.ready, .talking = p.talking, .bot = p.bot};
         if (p.you) {
             const auto weapons = weapon_table();
             row.note = std::string(weapons[profile.loadout.weapon[0]].name) + ", " + weapons[profile.loadout.weapon[1]].name;
@@ -182,7 +182,6 @@ void MatchFlow::answer(const Request& r, const Profile& profile) {
                 else begin(profile, wanted_maps(profile)[0], true);
             }
             break;
-        case W::kTestWhistle: note_ = "The game has no sound yet"; break;
         default: break;
     }
 }
