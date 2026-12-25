@@ -24,6 +24,7 @@ from gltf import Glb
 from hands import base
 from roster.holds import FREE
 from roster.moves import MOVES, VIEW
+from roster.rules import differences, read as read_rules
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "build/clips")
@@ -122,7 +123,7 @@ class Rig:
         if spec.get("off") is not None or spec.get("turn") is not None:
             M = mat(np.eye(3), spec.get("off", (0, 0, 0))) @ M @ mat(euler(*spec.get("turn", (0, 0, 0))), np.zeros(3))
         if spec.get("on"):
-            M = self.part(move, spec["on"], t) @ M
+            M = self.part(move, spec["on"], spec.get("when", t)) @ M
         for k in ([spec["fingers_like"]] if "fingers_like" in spec else []):
             angles = dict(FREE[k])
         angles.update(spec.get("angles", {}))
@@ -260,7 +261,9 @@ def add_clips(glb, clips, index):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
+    rules = read_rules()
     for name in [a for a in sys.argv[1:] if a in MOVES] or list(MOVES):
+        print("\n".join(differences(name, MOVES[name], rules[name])) or f"{name} fits the match rules", flush=True)
         rig, clips = bake(name)
         glb, index = Glb(), {}
         nodes = {n for _, _, tr in clips.values() for n, *_ in tr} - {"weapon"}

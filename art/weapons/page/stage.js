@@ -8,6 +8,14 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)'), fine = matchMedia('
 const stages = new Set(); let studio = null, booting = null, raf = 0, last = 0, lag = 0;
 const boot = () => booting ??= (async () => { const s = new Studio(); await s.init(); studio = s; })();
 const wake = () => { raf ||= requestAnimationFrame(frame); };
+// Which clips make up a move. An empty reload starts with the shot that emptied the gun, and the shotgun
+// loads shell by shell.
+function parts(move, clips) {
+  const shells = n => ['reload-start', ...Array(n).fill('reload')], single = 'reload-start' in clips;
+  if (move === 'reload' && single) return [...shells(2), 'reload-end'];
+  if (move === 'empty') return [clips['fire-last'] ? 'fire-last' : 'fire', ...(single ? [...shells(6), 'reload-end-empty'] : ['reload-empty'])];
+  return [move];
+}
 const smooth = t => t * t * (3 - 2 * t), limit = (v, by) => Math.max(-by, Math.min(by, v));
 
 function frame(now) {
@@ -53,15 +61,15 @@ export class Stage {
     for (const l of [look, hands]) if (l && (l.wear !== wear || l.seed !== seed)) studio.set(l, { wear, seed });
     this.touch();
   }
-  // Start a move: draw, fire, reload or inspect.
-  async play(name) {
+  // Start a move: draw, fire, reload, empty (the last shot, then a reload) or inspect.
+  async play(move) {
     if (!this.state.weapon) return; if (!this.held) { this.onhold?.(true); await this.hold(true); } if (!this.look || !this.clips) return;
-    if (name === 'fire' && this.clip?.name === 'fire' && this.time - this.clip.from < this.beat()) return;
-    if (this.clip || this.posed) this.hands.hold(); this.clip = { name, from: this.time, seen: -1, ease: name === 'draw' ? 0 : name === 'fire' ? .03 : .16 }; this.mixFrom = this.time; wake();
+    if (move === 'fire' && this.clip?.name === 'fire' && this.time - this.clip.from < this.state.weapon.beat) return;
+    const [name, ...next] = parts(move, this.clips.clips);
+    if (this.clip || this.posed) this.hands.hold(); this.clip = { name, next, from: this.time, seen: -1, ease: move === 'draw' ? 0 : name.startsWith('fire') ? .03 : .16 }; this.mixFrom = this.time; wake();
   }
-  // Seconds between shots: the real rate for the automatics, otherwise when the weapon is ready again.
-  beat() { return this.state.weapon.beat || this.clips.clips.fire.events.find(e => e.name === 'ready')?.time || this.clips.clips.fire.length; }
-  trigger(on) { this.firing = on; if (on) this.play('fire'); }
+  // Holding the trigger keeps an automatic going, at the rate the match rules give it.
+  trigger(on) { this.firing = on && !this.state.weapon.single; if (on) this.play('fire'); }
   drag() {
     const c = this.canvas; let from = null;
     c.onpointerdown = e => { from = [e.clientX, e.clientY, this.yaw, this.pitch, performance.now()]; c.setPointerCapture(e.pointerId); };
@@ -75,7 +83,7 @@ export class Stage {
   }
   step(dt) {
     const held = this.held && this.clips && this.pair && this.state.weapon, idle = !calm.matches && lag < 60; this.time += dt * this.rate;
-    if (held && this.firing && !(this.clip?.name === 'fire' && this.time - this.clip.from < this.beat())) this.play('fire');
+    if (held && this.firing && !(this.clip?.name === 'fire' && this.time - this.clip.from < this.state.weapon.beat)) this.play('fire');
     const back = held && !this.isDown() && Math.abs(this.yaw) + Math.abs(this.pitch) > .05, moving = this.clip || this.effects?.busy || back || Math.abs(this.close - this.closeTo) > .002 || this.time - this.mixFrom < .3;
     if (!idle && !moving && !this.dirty) return false; this.dirty = false;
     this.close += (this.closeTo - this.close) * (calm.matches ? 1 : 1 - Math.exp(-dt * 8)); if (back) { const k = Math.exp(-dt * 7); this.yaw *= k; this.pitch *= k; }
@@ -89,7 +97,9 @@ export class Stage {
   }
   // Which clip, at what time, and how the view leans.
   hand(pose, idle) {
-    let c = this.clip; if (c && this.time - c.from >= this.clips.clips[c.name].length) { this.hands.hold(); this.clip = c = null; this.mixFrom = this.time; this.rested = true; }
+    let c = this.clip; const done = () => c && this.time - c.from >= this.clips.clips[c.name].length;
+    while (done() && c.next.length) c = this.clip = { name: c.next[0], next: c.next.slice(1), from: c.from + this.clips.clips[c.name].length, seen: -1, ease: 0 };
+    if (done()) { this.hands.hold(); this.clip = c = null; this.mixFrom = this.time; this.rested = true; }
     const [name, time] = c ? [c.name, this.time - c.from] : IDLE, over = c ? c.ease : .14, since = this.time - (this.mixFrom ?? -9), t = this.clock, look = v => 13 * Math.tanh(v / 40);
     const view = { mix: over ? smooth(Math.min(1, since / over)) : 1, yaw: -look(this.yaw) + (idle ? .22 * Math.sin(t * .7) : 0), pitch: -look(this.pitch) * .7 + (idle ? .16 * Math.sin(t * 1.4) : 0), y: idle ? .0012 * Math.sin(t * 1.4 + 1) : 0, x: idle ? .0008 * Math.sin(t * .7 + 2) : 0 };
     Object.assign(pose, { hands: this.hands, gloves: this.pair, set: this.clips, clip: name, time, view, effects: this.effects, now: this.time, calm: calm.matches });

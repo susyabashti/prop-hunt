@@ -12,7 +12,8 @@ models, textures and clips are exported to `content/weapons/`.
 | :--- | :--- |
 | `roster/<weapon>.py` | One weapon each, built part by part the way the real one is |
 | `roster/holds.py` | Where each palm rests, for every moment a hand touches a weapon |
-| `roster/moves.py` | What happens and when in `draw`, `fire`, `reload` and `inspect`, and where the camera is |
+| `roster/moves.py` | What happens and when in every clip, and where the camera is |
+| `roster/rules.py` | Reads the match rules' times from `game/sim/weapons.cpp` and says which clips differ |
 | `kit.py`, `parts.py` | The shapes they are built from: pressed sheets, turned parts, tubes, pins, screws |
 | `detail.py` | Fine marks baked into the normal map: seams, welds, stipple, lettering |
 | `hands/` | The hand, three glove cuts and a sleeve, with their bones |
@@ -66,10 +67,21 @@ pearlescent.
 
 A clip file holds nodes and animations only, so the same clips drive any glove and any finish. The
 eye is at the origin, looking along -z. The `weapon` node carries the weapon in view space; moving
-parts and both wrists are its children. Every clip starts and ends in the resting pose, the first
-frame of `inspect`. `scene.extras.fov` is the vertical field of view the hold was made for, and each
-clip's `extras` give its `length` and its `events`: `shot`, `eject`, `magazine-out`, `magazine-in`,
-`ready` and so on. After `ready` the player can fire again.
+parts and both wrists are its children. `scenes[0].extras.fov` is the vertical field of view the hold
+was made for. Each clip's `extras` give its `length` and its `events`: `shot`, `eject`,
+`magazine-out`, `magazine-in`, `ready` and so on. After `ready` the player can fire again.
+
+| Clip | |
+| :--- | :--- |
+| `draw`, `fire`, `inspect` | Every weapon |
+| `reload` | A round is still in the gun. On the shotgun: one shell |
+| `reload-empty` | The bolt, handle or slide has to be worked too |
+| `fire-last` | The shot that empties the M4A1-S or Desert Eagle and leaves it open |
+| `reload-start`, `reload-end`, `reload-end-empty` | The shotgun, before the first shell and after the last. The empty one pumps |
+
+Every whole move starts and ends in the resting pose, the first frame of `inspect`. The match rules
+decide how long a reload, a draw or a blow takes. `clips.py` compares each clip with them and prints
+what does not fit.
 
 ## Build it
 

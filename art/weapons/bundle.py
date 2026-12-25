@@ -7,6 +7,8 @@ build/first-person/<weapon>.glb, for testing playback or opening in a viewer:
     <weapon parts>       magazine, bolt, trigger ... animated
     socket-*             empties
     left, right          skinned glove and sleeve, joints named left-wrist, left-forearm ...
+
+The scene's extras hold fov, the angle from top to bottom that the hold was made for, in degrees.
 """
 import json
 import os
@@ -54,7 +56,7 @@ def join(weapon, hands, clips):
     clip = docs[2][0]
     hub = next(n for n in clip["nodes"] if n["name"] == "weapon")
     out["nodes"].append({"name": "weapon", "translation": hub["translation"], "rotation": hub["rotation"], "children": roots})
-    out["scenes"] = [{"nodes": [len(out["nodes"]) - 1]}]
+    out["scenes"] = [{"nodes": [len(out["nodes"]) - 1], "extras": clip["scenes"][0]["extras"]}]
     where = {n["name"]: i for i, n in enumerate(out["nodes"])}
     acc = len(out["accessors"]) - len(clip["accessors"])
     for a in clip["animations"]:

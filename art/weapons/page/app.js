@@ -15,8 +15,9 @@ const slider = (name, max, step, value, run) => {
 };
 const WEAR_TRACK = 'linear-gradient(90deg,#ffe9b8 0 7%,#eec98a 7% 15%,#c08e5c 15% 45%,#7c5540 45%)';
 
-const MOVES = [['fire', 'Fire'], ['reload', 'Reload'], ['inspect', 'Inspect'], ['draw', 'Draw']], KEYS = { r: 'reload', f: 'inspect', q: 'draw' };
+const MOVES = [['fire', 'Fire'], ['reload', 'Reload'], ['empty', 'Empty reload'], ['inspect', 'Inspect'], ['draw', 'Draw']], KEYS = { r: 'reload', e: 'empty', f: 'inspect', q: 'draw' };
 const plain = GLOVE_CUTS[0], glove = id => GLOVES.find(g => g.id === id) || GLOVE_CUTS.find(c => c.id === id), melee = w => w.slot === 'Melee';
+const LOADS = ['reload', 'empty'];
 // Buttons for the moves. Holding Fire keeps an automatic weapon firing.
 function moves(stage, keys) {
   const list = MOVES.map(([id, name]) => {
@@ -24,7 +25,7 @@ function moves(stage, keys) {
     if (id === 'fire') { b.onpointerdown = e => { b.setPointerCapture(e.pointerId); stage.trigger(true); }; b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => stage.trigger(false); b.onclick = e => { if (!e.detail) stage.play('fire'); }; }
     b.move = id; return b;
   });
-  list.fit = w => list.forEach(b => { if (b.move === 'reload') b.hidden = melee(w); if (b.move === 'fire') b.firstChild.textContent = melee(w) ? 'Swing' : 'Fire'; }); list.fit(stage.state.weapon); return list;
+  list.fit = w => list.forEach(b => { if (LOADS.includes(b.move)) b.hidden = melee(w); if (b.move === 'fire') b.firstChild.textContent = melee(w) ? 'Swing' : 'Fire'; }); list.fit(stage.state.weapon); return list;
 }
 // "In your hands" or "By itself"
 function views(stage, close) {
@@ -45,7 +46,7 @@ function show(change) {
 {
   const close = closer(bench), slow = button('Slow motion', b => { bench.rate = bench.rate < 1 ? 1 : .3; b.setAttribute('aria-pressed', bench.rate < 1); }, false); benchMoves = moves(bench, true);
   const over = make('div', 'over'); over.append(...benchMoves, slow, close); $('bench-stage').append(plate, views(bench, close), over);
-  addEventListener('keydown', e => { const id = KEYS[e.key.toLowerCase()]; if (id && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat && !/TEXTAREA|SELECT/.test(e.target.tagName) && bench.visible && !(id === 'reload' && melee(bench.state.weapon))) bench.play(id); });
+  addEventListener('keydown', e => { const id = KEYS[e.key.toLowerCase()]; if (id && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat && !/TEXTAREA|SELECT/.test(e.target.tagName) && bench.visible && !(LOADS.includes(id) && melee(bench.state.weapon))) bench.play(id); });
 
   const swatches = (list, row, pick) => { const el = make('div', 'swatches'); list.forEach(([id, name]) => { const b = button('', () => pick(id), false); b.style.backgroundImage = `url(assets/shots/sw-${id}.webp)`; b.title = name; b.setAttribute('aria-label', name); row.set(id, b); el.append(b); }); return el; };
   const one = make('div', '', '<h2>Weapon</h2>'), row = make('div', 'chips'); WEAPONS.forEach(w => { const b = button(w.name, () => show({ weapon: w }), false); weaponRow.set(w.id, b); row.append(b); });
