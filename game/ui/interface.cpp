@@ -67,6 +67,13 @@ CameraPose Interface::menu_camera() const {
     return p;
 }
 
+void Interface::ask(Request::What what, int value, std::string text) {
+    using W = Request::What;
+    // Trying again may go wrong for the same reason, and the player should hear about that too.
+    if (what == W::kFindMatch || what == W::kHostMatch || what == W::kInvite || what == W::kJoinMatch) problem_.clear();
+    requests_.push_back({what, value, std::move(text)});
+}
+
 std::vector<Request> Interface::take_requests() {
     std::vector<Request> r;
     r.swap(requests_);

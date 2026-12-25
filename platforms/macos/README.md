@@ -6,6 +6,7 @@ The native macOS app: AppKit for the window and menus, Metal for drawing. arm64 
 | :--- | :--- |
 | `app/` | Window, menu bar, keyboard, mouse and controller input, and the command-line modes below |
 | `metal/` | The renderer and its shaders |
+| `audio/` | Hands the sound that `game/audio` mixes to the Mac |
 | `form_pictures/` | Draws the menus' picture of every Prop from its model, during the build. Takes about 10 seconds, and only runs again when a model or the program changes |
 
 The app needs macOS 26 or later. It has only been run on macOS 27.2 on an M3 Max.
@@ -20,6 +21,9 @@ The program is inside the app at `Contents/MacOS/A Fistful of Props`.
 | `--benchmark` | Times the camera tour without a window. Add `--report out.json`. `tools/benchmark.sh` wraps this |
 | `--display-test 8` | Runs the tour in a real window for 8 seconds and reports late frames. The window must stay visible |
 | `--input-test` | Sends key, mouse and resize events through the window, walks through the menus and checks the result |
+| `--play-test` | Clicks through the menus into a real match, moves about as a Prop and leaves again, in real time |
+| `--match-pictures folder --side prop` | Plays a fixed round without a window and saves pictures of it, as a `hunter` or a `prop`. Add `--no-hud` to leave out the interface |
+| `--match-benchmark --side prop` | Times that round |
 | `--light-check` | Draws plain shapes at each time of day and compares their colours with the approved art book |
 | `--load budget` | Uses the dense version of the scene with any of the above |
 | `--phase hunt` | Uses the light of one phase: `hiding`, `hunt` or `frenzy` |

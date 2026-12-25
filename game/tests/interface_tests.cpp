@@ -268,6 +268,14 @@ void problems_are_shown_once() {
     g.run();
     CHECK(!g.ui.dialog_open(), "OK closes it, and the same problem does not come back");
     CHECK(g.ui.screen() == Screen::kMain, "still at the main menu");
+    // Trying again clears it. The same thing goes wrong before the next frame.
+    g.ui.open_friends(true, "K7QF2MXA9PTD4WHB8JRC5NVE");
+    g.run();
+    g.press(Key::kReturn);
+    CHECK(g.was_asked(Request::What::kJoinMatch), "joining");
+    g.match.menu().problem = "The connection was lost.";
+    g.run();
+    CHECK(g.ui.dialog_open() && !g.ui.wants_text(), "the same problem again is news");
 }
 
 void settings_survive_saving() {

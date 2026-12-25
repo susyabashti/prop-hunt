@@ -194,8 +194,16 @@ bool find_rest(const Solids& solids, ShapeId shape, const Pose& from, const Skip
 
     // Down to the floor.
     SweepHit floor_hit;
-    const float3 raised = rest.position + float3(0, 0.05f, 0);
+    float3 raised = rest.position + float3(0, 0.05f, 0);
     if (!solids.sweep(shape, {raised, rest.turn}, {0, -0.45f, 0}, skip, floor_hit)) return false;
+    for (int tries = 0; tries < 3 && floor_hit.normal.y < 0.6f; ++tries) {
+        // It caught on the wall beside it. A hair further out it goes all the way down.
+        const float3 aside = raised + normalize(float3(floor_hit.normal.x, 0, floor_hit.normal.z)) * 0.008f;
+        SweepHit again;
+        if (!solids.fits(shape, {aside, rest.turn}, skip) || !solids.sweep(shape, {aside, rest.turn}, {0, -0.45f, 0}, skip, again)) break;
+        raised = aside;
+        floor_hit = again;
+    }
     rest.position = raised - float3(0, floor_hit.distance, 0);
 
     // Lean with a slope, using the surface under the middle.

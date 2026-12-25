@@ -1,0 +1,75 @@
+# Sound
+
+Everything the player hears is worked out in `game/audio`, the same on every platform. The platform opens
+its sound output and asks for samples.
+
+```mermaid
+flowchart LR
+    match["match: events, HUD, map"] --> sounds["match_sounds: which sound, when"]
+    sounds --> voices["voices: where each one is"]
+    voices --> hearing["hearing: distance, sides, walls"]
+    hearing --> mixer["mixer: adds it all up"]
+    sounds --> music["music: which piece, on the beat"] --> mixer
+    mixer --> room["room: echo"] --> out["platform's sound output"]
+```
+
+## Two threads
+
+The game decides 60 to 120 times a second what should be heard. The system's sound thread needs new samples
+about every 10 milliseconds and must never wait. So the game puts orders in a queue, and `Mixer::render()`
+takes them out. It takes no locks and asks for no memory. Between two orders the mixer moves levels, delays
+and filters smoothly, so nothing clicks.
+
+## From a place to two ears
+
+| Step | What it does | Where |
+| :--- | :--- | :--- |
+| Distance | Each sound says how far it carries. Far away it also loses treble | `hear()` |
+| Sides | The far ear hears it up to 0.7 ms later, quieter and duller. Behind you it is a little duller too | `hear()` |
+| Walls | Rays through the map. A door takes a little, a thick wall nearly all the treble. Near a corner or a doorway the sound opens up step by step | `blocked_between()` |
+| Echo | Every place answers in its own way, see below | `room.cpp` |
+| Together | Levels from the settings, hushing, ringing ears, and a limiter so it never distorts | `mixer.cpp` |
+
+Loose objects never muffle anything. If they did, a player could hear where a barrel stands that they have
+not seen yet. For the same reason sounds only use what the player's own machine was told, and that is a
+place somewhat off for the sounds of Props. [Networking](networking.md) has the rules.
+
+## Places
+
+A zone in `map.json` names one of these in `sound`:
+
+| `sound` | Answer | Always there | Now and then |
+| :--- | :--- | :--- | :--- |
+| `plaza` | One short, airy echo from across the square | Warm air, leaves, cicadas | A bell, a creak |
+| `interior` | Warm and boxy | A quiet room, the street behind the shutters | Creaking wood |
+| `stone` | Tight and ringing | Cool, still air | Drips |
+| `attic` | Wood, a little larger | Wind at the skylight, a clock a few rooms away | Creaks, a spring toy |
+| `harbor` | Open, almost none | Water against the pier | Gulls, rigging |
+
+An unknown name sounds like `plaza`. Lamps that flicker also burn audibly from close by.
+
+## Whistles
+
+All Props whistle at the same moment. The game spreads them a third of a second apart, in a random order,
+so the ear can tell them apart. Each is 3 to 6% higher or lower. They carry further than other sounds and
+get through walls better, so a Hunter always hears that there is one, and roughly where. Meanwhile the
+music and the sounds of the place step back by 5 dB.
+
+## Music
+
+In a match all music runs at 120 beats a minute, so a second is two beats. It is timed by samples played and
+not by frames drawn. The chase begins on a beat of the hunt when a living Prop is hit within 25 metres, and
+ends 7 seconds after the last hit.
+
+## The list of sounds
+
+`content/audio/sounds.json` has every sound with its files, its volume group (`bus`), how far it carries
+(`near`, `far`, `falls`, `walls`), how much its pitch may change each time, and what gives way when more than
+64 play at once. The scripts that make the sounds write it. A sound whose file is missing is simply not heard.
+
+## Checking it without ears
+
+`audio_tests` measures levels, sides, walls, echoes and beats. `match_sound` plays a practice match and
+writes what the player would have heard to a `.wav` file:
+
+    build/game/match_sound heard.wav hunter 120

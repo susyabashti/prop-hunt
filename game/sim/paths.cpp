@@ -1,8 +1,10 @@
 #include "sim/paths.h"
 
 #include <algorithm>
+#include <mutex>
 #include <queue>
 
+#include "sim/map_file.h"
 #include "sim/walker.h"
 
 namespace ph {
@@ -85,13 +87,13 @@ Paths::Paths(const Map& map) : lo_(map.lo) {
         }
         return seen;
     };
-    const int start = nearest(map.hunter_spawns.front().at);
+    const int start = nearest(map.hunter_spawns.front().at, false);
     const std::vector<bool> out = flood(uint32_t(start), false), back = flood(uint32_t(start), true);
     for (uint32_t i = 0; i < nodes_.size(); ++i)
-        if (out[i] && back[i]) reachable_.push_back(i);
+        if (out[i] && back[i]) reachable_.push_back(i), nodes_[i].reachable = true;
 }
 
-int Paths::nearest(float3 p) const {
+int Paths::nearest(float3 p, bool reachable) const {
     const int cx = int((p.x - lo_.x) / kSpacing), cz = int((p.z - lo_.z) / kSpacing);
     int best = -1;
     float best_distance = 1e9f;
@@ -100,6 +102,7 @@ int Paths::nearest(float3 p) const {
             for (int x = cx - ring; x <= cx + ring; ++x) {
                 if (x < 0 || z < 0 || x >= across_ || z >= deep_) continue;
                 for (uint32_t n : columns_[size_t(z * across_ + x)]) {
+                    if (reachable && !nodes_[n].reachable) continue;
                     float3 d = nodes_[n].at - p;
                     d.y *= 3;  // Prefer the same floor.
                     if (dot(d, d) < best_distance) best_distance = dot(d, d), best = int(n);
@@ -109,33 +112,57 @@ int Paths::nearest(float3 p) const {
 }
 
 std::vector<float3> Paths::find(float3 from, float3 to) const {
-    const int a = nearest(from), b = nearest(to);
+    const int a = nearest(from, false), b = nearest(to, true);
     if (a < 0 || b < 0) return {};
-    std::vector<float> cost(nodes_.size(), 1e9f);
-    std::vector<int> came(nodes_.size(), -1);
+    // Kept from search to search, because clearing them would take longer than most searches.
+    struct Seen {
+        float cost = 0;
+        int came = -1;
+        uint32_t search = 0;
+    };
+    thread_local std::vector<Seen> seen;
+    thread_local uint32_t search = 0;
+    if (seen.size() < nodes_.size() || ++search == 0) seen.assign(nodes_.size(), {}), search = 1;
+    const auto at = [&](size_t n) -> Seen& {
+        if (seen[n].search != search) seen[n] = {1e9f, -1, search};
+        return seen[n];
+    };
     using Entry = std::pair<float, int>;
     std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> open;
     auto guess = [&](int n) { return length(nodes_[size_t(n)].at - nodes_[size_t(b)].at); };
-    cost[size_t(a)] = 0;
+    at(size_t(a)).cost = 0;
     open.push({guess(a), a});
     while (!open.empty()) {
         const auto [total, n] = open.top();
         open.pop();
         if (n == b) break;
-        if (total > cost[size_t(n)] + guess(n) + 0.01f) continue;
+        const float so_far = at(size_t(n)).cost;
+        if (total > so_far + guess(n) + 0.01f) continue;
         for (uint32_t m : nodes_[size_t(n)].next) {
-            const float c = cost[size_t(n)] + length(nodes_[m].at - nodes_[size_t(n)].at);
-            if (c >= cost[m]) continue;
-            cost[m] = c;
-            came[m] = n;
+            const float c = so_far + length(nodes_[m].at - nodes_[size_t(n)].at);
+            Seen& next = at(m);
+            if (c >= next.cost) continue;
+            next.cost = c;
+            next.came = n;
             open.push({c + guess(int(m)), int(m)});
         }
     }
-    if (a != b && came[size_t(b)] < 0) return {};
-    std::vector<float3> path = {to};
-    for (int n = b; n >= 0 && n != a; n = came[size_t(n)]) path.push_back(nodes_[size_t(n)].at);
+    if (a != b && at(size_t(b)).came < 0) return {};
+    const float3 last = nodes_[size_t(b)].at;
+    std::vector<float3> path = {length(to - last) < 0.8f ? to : last};
+    for (int n = b; n >= 0 && n != a; n = at(size_t(n)).came) path.push_back(nodes_[size_t(n)].at);
     std::reverse(path.begin(), path.end());
     return path;
+}
+
+std::shared_ptr<const Paths> paths_around(const Map& map) {
+    static std::mutex lock;
+    static std::shared_ptr<const Paths> last;
+    static uint32_t last_map = 0;
+    const uint32_t this_map = fingerprint(map);
+    std::lock_guard<std::mutex> hold(lock);
+    if (!last || last_map != this_map) last = std::make_shared<const Paths>(map), last_map = this_map;
+    return last;
 }
 
 }  // namespace ph

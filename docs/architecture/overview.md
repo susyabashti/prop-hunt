@@ -39,16 +39,17 @@ shared.
 | `game/core` | Maths, reading JSON | First version |
 | `game/assets` | Loads finished models from `.glb` files | First version |
 | `game/anim` | Plays and blends animations | First version |
-| `game/sim` | The rules, movement, weapons and bots, advanced in fixed steps | Complete match, on a stand-in map |
+| `game/sim` | The rules, movement, weapons and bots, advanced in fixed steps | Complete match |
 | `game/play` | One player's side of a match: what the app starts, feeds and draws, and their weapon and hands | First version |
 | `game/scene` | Meshes, materials, lights, and the greybox test scene | First version |
 | `game/render` | Lighting settings, camera, and the material maths shared with the GPU | First version |
 | `game/net` | Online play: server, player side, and what each player may know | First version |
-| `game/audio` | Which sounds play, where, and how they are filtered | Not started |
+| `game/audio` | [Which sounds play, where, and how they are mixed](audio.md) | First version, not yet connected on the Mac |
 | `platforms/common` | What every platform shares but has to call the operating system: sockets, invite codes | First version |
 | `platforms/server` | `prop-server`, a match server without a screen | First version |
 | `platforms/macos/app` | Window, menus, keyboard, mouse and controller input | First version |
 | `platforms/macos/metal` | Metal renderer and shaders | First version |
+| `platforms/macos/audio` | Hands the mixed sound to the Mac | First version |
 
 ## Two clocks
 
@@ -57,6 +58,25 @@ shared.
 - **The display** draws as often as the screen refreshes, up to 120 times a second, and blends
   between the last two simulation steps. Looking around uses the newest mouse movement directly,
   so aiming never waits for a simulation step.
+
+**The same input gives the same match on every system.** Three habits keep it that way: shared code uses
+`sin`, `exp` and the like from `core/math.h` and never those of `std::`, which round differently from
+system to system. The compiler may not fuse a multiplication and an addition into one step. And random
+numbers are drawn one at a time, never as arguments of the same call. `ctest` prints a number for a match
+between bots, which has to be the same everywhere.
+
+## From the menus into a match
+
+| Part | What it does |
+| :--- | :--- |
+| `game/ui/match_flow` | Answers what the player asks for in the menus, runs the session, and fills in the two states the interface shows |
+| `game/play/session` | One player's side of a match. The app hands it what the player did and reads back what to draw |
+| `game/play/match_scene` | Keeps a scene in step with the session: objects, Hunters, the weapon in hand, effects and light |
+| `platforms/common/network/services` | Opens a match to friends and reaches theirs |
+| `platforms/macos/app/match_world` | Makes the map's scene and renderer in the background, while the menus stay on screen |
+
+Nobody has to play before their map is there. Until then the player counts as not ready, and the lobby
+stays open.
 
 ## One frame
 

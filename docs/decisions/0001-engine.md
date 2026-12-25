@@ -73,7 +73,7 @@ None are added yet. Each is open source and works on every platform we care abou
 | Network transport | netcode | Small encrypted UDP library. Replaced the first choice, GameNetworkingSockets, in [0002](0002-network-library.md) |
 | Model loading | cgltf | One small file |
 | Textures | KTX 2 | Compressed once, unpacked to each GPU's own format |
-| Audio | miniaudio or Steam Audio | To be decided with the audio work, because occlusion through walls matters most |
+| Audio | Our own mixer | Decided in [0003](0003-audio-engine.md) |
 
 Shaders are written in Metal's own language for now. The portable alternative, Slang, still
 [lists its Metal output as experimental][slang], so we keep the maths that defines the look in

@@ -42,6 +42,8 @@ public:
     // before their map is there: until then the player counts as not ready, and the lobby stays open.
     MapId wanted_map(const Profile& profile) const;
     void map_on_show(std::optional<MapId> map) { on_show_ = map; }
+    // Ends the match with a reason the player gets to see, such as a map that cannot be loaded.
+    void fail(std::string why);
     // In a match, with its map on show. This is what to draw.
     const Session* session() const { return playing() ? session_.get() : nullptr; }
     Session* session() { return playing() ? session_.get() : nullptr; }
@@ -56,7 +58,6 @@ private:
     void begin(const Profile& profile, MapId map, bool for_friends);
     void join(const Profile& profile, const std::string& code);
     void leave();
-    void fail(std::string why);
     void fill_lobby(const Profile& profile);
 
     MatchServices services_;
