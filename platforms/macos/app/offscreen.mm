@@ -33,7 +33,7 @@ bool phase_option(const std::vector<std::string>& a, const std::string& which, P
     return true;
 }
 
-static std::string content_folder(const std::vector<std::string>& args) { return option(args, "--content", std::string(NSBundle.mainBundle.resourcePath.UTF8String) + "/content"); }
+std::string content_folder(const std::vector<std::string>& args) { return option(args, "--content", std::string(NSBundle.mainBundle.resourcePath.UTF8String) + "/content"); }
 
 // False if there is no such map.
 static bool map_option(const std::vector<std::string>& args, MapId& id) {
@@ -254,6 +254,8 @@ bool nothing_is_black(Renderer& renderer, Scene& scene, id<MTLDevice> device, id
     return all;
 }
 
+}  // namespace
+
 bool save_png(id<MTLDevice> device, id<MTLTexture> texture, NSString* path) {
     NSUInteger w = texture.width, h = texture.height, row = w * 4;
     id<MTLBuffer> pixels = read_pixels(device, texture);
@@ -272,6 +274,8 @@ bool save_png(id<MTLDevice> device, id<MTLTexture> texture, NSString* path) {
     CGColorSpaceRelease(space);
     return ok;
 }
+
+namespace {
 
 // The time of day that goes with a screen.
 Phase light_for(const HudState& hud) {

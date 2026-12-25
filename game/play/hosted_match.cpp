@@ -24,7 +24,10 @@ HostedMatch::HostedMatch(const ServerOptions& options, std::unique_ptr<ServerLin
     });
 }
 
-HostedMatch::~HostedMatch() { stop_clock(); }
+HostedMatch::~HostedMatch() {
+    stop_clock();
+    if (server_) server_->close();
+}
 
 void HostedMatch::stop_clock() {
     stopping_ = true;

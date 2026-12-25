@@ -269,6 +269,46 @@ void secrets() {
     CHECK(whistles > 50 && exact * 20 < whistles, "whistles give the exact place away");
 }
 
+// Whoever is behind a big wall is not in what a Hunter is sent, however they move about there.
+void behind_a_wall() {
+    Map field;
+    field.lo = {-30, -1, -30};
+    field.hi = {30, 20, 30};
+    field.solids = {{{SolidShape::Kind::kBox, {60, 1, 60}}, {{0, -1, 0}, {}}, Material::kStone}, {{SolidShape::Kind::kBox, {24, 6, 0.4f}}, {{0, 0, 0}, {}}, Material::kPlaster}};
+    field.hunter_spawns = {{{0, 0, 5}, 0}};
+    field.prop_spawns = {{{0, 0, -5}, 0}};
+    Rules rules = quick();
+    rules.hunt_seconds = 100;
+    Match match(field, rules, 3);
+    match.add_player("Hunter");
+    match.add_player("Prop");
+    match.start_early = true;
+    Knowledge mind(std::make_shared<const Sight>(match.map()), 1);
+    std::array<Input, kMaxPlayers> in;
+    in[1].set_look(-kPi / 2, 0);
+    View before;
+    int behind = 0, sent = 0, open = 0, shown = 0;
+    for (int t = 0; t < 60 * 40; ++t) {
+        // Back and forth behind the middle of the wall for a while, then out past its end.
+        const float x = match.players()[1].actor.motion.position.x;
+        if (t < 60 * 20) in[1].set_look(x > 5 ? kPi / 2 : x < -5 ? -kPi / 2 : in[1].yaw_radians(), 0);
+        else in[1].set_look(x < 16 ? -kPi / 2 : kPi, 0);
+        in[1].set_move({0, 1});
+        match.step(in);
+        View view;
+        mind.look(match, 0, before, kNewObjects, view);
+        if (match.round().stage == Stage::kHunt) {
+            const float3 at = match.players()[1].actor.motion.position;
+            const bool there = !view.objects.empty();
+            if (abs(at.x) < 7 && at.z < -2) ++behind, sent += there;
+            if (at.x > 15 && at.z > 1) ++open, shown += there;
+        }
+        before = std::move(view);
+    }
+    CHECK(behind > 600 && sent == 0, "a Prop behind a wall was sent %d of %d times", sent, behind);
+    CHECK(open > 60 && shown == open, "a Prop in the open was sent %d of %d times", shown, open);
+}
+
 // While everyone stands still, nothing about a locked Prop may differ from a barrel, timing included.
 void stillness() {
     Rules rules = quick();
@@ -511,6 +551,6 @@ int main(int argc, char** argv) {
         bots_make_room();
         nonsense();
     }
-    if (part.empty() || part == "secrets") secrets();
+    if (part.empty() || part == "secrets") secrets(), behind_a_wall();
     return report();
 }

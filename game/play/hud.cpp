@@ -97,11 +97,11 @@ void HudKeeper::fill(const HudInput& in, HudState& hud) {
     const int number = c.player(), side = roster[size_t(number)].side;
 
     hud = {};
-    hud.in_match = true;
     hud.stage = c.stage();
+    hud.in_match = hud.stage != Stage::kWaiting;
     const bool playing = hud.stage == Stage::kHiding || hud.stage == Stage::kHunt || hud.stage == Stage::kFrenzy;
     const bool hunting = hud.stage == Stage::kHunt || hud.stage == Stage::kFrenzy;
-    hud.seconds_left = until(hunting && r.round_ends ? r.round_ends : r.stage_ends);
+    hud.seconds_left = !hud.in_match && !r.stage_ends ? -1 : until(hunting && r.round_ends ? r.round_ends : r.stage_ends);
     // The next stage may already have begun here, a moment before the server's word for it arrives.
     hud.stage_age = Stage(r.stage) == hud.stage ? since(r.stage_began) : since(r.stage_ends);
     if (hud.stage == Stage::kHunt && Stage(r.stage) == Stage::kHiding) hud.seconds_left = max(0.f, rules.hunt_seconds - hud.stage_age);
@@ -110,7 +110,9 @@ void HudKeeper::fill(const HudInput& in, HudState& hud) {
     hud.wins_needed = rules.wins_needed;
     hud.my_wins = r.wins[side];
     hud.their_wins = r.wins[side ^ 1];
-    hud.team = me.team;
+    // The first side hunts first, so in the lobby everyone's part is known already.
+    const auto part = [&](int s) { return s == r.hunting_side ? Team::kHunters : Team::kProps; };
+    hud.team = hud.in_match ? me.team : part(side);
     hud.props_hiding = r.props_left;
     hud.props_total = r.props_total;
     hud.alive = me.alive;
@@ -125,7 +127,10 @@ void HudKeeper::fill(const HudInput& in, HudState& hud) {
         for (int i = 0; i < kWeaponSlots; ++i) {
             const uint8_t weapon = me.loadout.weapon[i];
             const Weapon& w = weapon_table()[weapon];
-            h.slots[size_t(i)] = {weapon, w.magazine ? me.loaded[i] : 0, w.magazine, in.skins[size_t(i)].finish, in.skins[size_t(i)].wear};
+            // A skin chosen for a weapon that comes with the next round does not go on this one.
+            const HudWeapon& skin = in.skins[size_t(i)];
+            const bool mine = skin.weapon < 0 || skin.weapon == weapon;
+            h.slots[size_t(i)] = {weapon, w.magazine ? me.loaded[i] : 0, w.magazine, mine ? skin.finish : "", mine ? skin.wear : 0};
         }
         const Weapon& w = me.weapon();
         h.held = me.slot;
@@ -180,7 +185,7 @@ void HudKeeper::fill(const HudInput& in, HudState& hud) {
         if (!row.present) continue;
         HudPlayer p;
         p.name = row.name;
-        p.team = Stage(r.stage) == Stage::kWaiting ? Team::kNone : row.side == r.hunting_side ? Team::kHunters : Team::kProps;
+        p.team = part(row.side);
         p.colour = row.colour;
         p.you = i == number;
         p.bot = row.bot;
