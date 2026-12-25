@@ -174,6 +174,20 @@ Solids::~Solids() = default;
 Solids::Solids(Solids&&) noexcept = default;
 Solids& Solids::operator=(Solids&&) noexcept = default;
 
+namespace {
+// A ball around a shape, to leave out most of the others without looking closely.
+struct Ball {
+    float3 middle;
+    float radius = 0;
+    Ball(const SolidShape& s, const Pose& p) : middle(p.position + rotate(p.turn, {0, s.size.y * 0.5f, 0})), radius(ph::length(s.size) * 0.5f) {}
+    bool misses(const Ball& other, float reach) const {
+        const float3 gap = middle - other.middle;
+        const float near = radius + other.radius + reach;
+        return dot(gap, gap) > near * near;
+    }
+};
+}  // namespace
+
 void Solids::touches(ShapeId id, const Pose& pose, float reach, const Skip& skip, std::vector<Touch>& out) const {
     const JPH::Shape& shape = *geometry_->movers[id];
     const JPH::Mat44 at = place(shape, shapes_[id], pose);
@@ -182,9 +196,10 @@ void Solids::touches(ShapeId id, const Pose& pose, float reach, const Skip& skip
     settings.mMaxSeparationDistance = reach;
     TouchCollector collector(out);
     const JPH::Vec3 one = JPH::Vec3::sReplicate(1);
+    const Ball ball(shapes_[id], pose);
     if (geometry_->map) JPH::CollisionDispatch::sCollideShapeVsShape(&shape, geometry_->map, one, one, at, geometry_->map_place, {}, {}, settings, collector);
     for (const Body& b : bodies_) {
-        if (skip.skips(b)) continue;
+        if (skip.skips(b) || ball.misses({shapes_[b.shape], b.pose}, reach + 0.05f)) continue;
         const JPH::Shape& other = *geometry_->shapes[b.shape];
         const JPH::Mat44 there = place(other, shapes_[b.shape], b.pose);
         if (!bounds.Overlaps(other.GetWorldSpaceBounds(there, one))) continue;
@@ -214,6 +229,7 @@ bool Solids::sweep(ShapeId id, const Pose& pose, float3 travel, const Skip& skip
     JPH::ShapeCastSettings settings;
     settings.mReturnDeepestPoint = true;
     const float3 direction = travel / length;
+    const Ball ball(shapes_[id], pose);
     SweepCollector collector(direction, [&] {
         std::vector<Touch> touching;
         touches(id, pose, 0.001f, skip, touching);
@@ -221,7 +237,7 @@ bool Solids::sweep(ShapeId id, const Pose& pose, float3 travel, const Skip& skip
     });
     if (geometry_->map) JPH::CollisionDispatch::sCastShapeVsShapeWorldSpace(cast, settings, geometry_->map, one, {}, geometry_->map_place, {}, {}, collector);
     for (const Body& b : bodies_) {
-        if (skip.skips(b)) continue;
+        if (skip.skips(b) || ball.misses({shapes_[b.shape], b.pose}, length + 0.05f)) continue;
         const JPH::Shape& other = *geometry_->shapes[b.shape];
         const JPH::Mat44 there = place(other, shapes_[b.shape], b.pose);
         if (!bounds.Overlaps(other.GetWorldSpaceBounds(there, one))) continue;
