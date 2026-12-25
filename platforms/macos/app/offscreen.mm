@@ -17,6 +17,7 @@
 #import "metal/hunter_renderer.h"
 #import "metal/renderer.h"
 #import "metal/ui_renderer.h"
+#include "play/armory.h"
 #include "scene/puppet.h"
 #include "scene/greybox.h"
 #include "scene/light_card.h"
@@ -95,12 +96,15 @@ bool TryOut::load(const std::vector<std::string>& args, Scene& scene, std::strin
     const float at = std::stof(option(args, "--clip-time", "0"));
     still = !clip.empty();
     if (has_option(args, "--props") && !fill_spots(args, props, scene, error)) return false;
-    if (has_option(args, "--hands")) {
-        auto model = load_model(option(args, "--hands", ""), error);
+    if (has_option(args, "--hands") || has_option(args, "--weapon")) {
+        const std::string name = option(args, "--weapon", ""), file = name.empty() ? std::filesystem::path(option(args, "--hands", "")).filename().string() : name;
+        const float wear = std::stof(option(args, "--wear", "0"));
+        auto model = name.empty() ? load_model(option(args, "--hands", ""), error)
+                                  : first_person_weapon(content_folder(args), find_weapon(name.c_str()), {option(args, "--finish", ""), wear, std::stoi(option(args, "--pattern", "0"))},
+                                                        {option(args, "--gloves", ""), wear}, option(args, "--hunter-is", "marshal"), error);
         if (!model) return false;
         hands = std::make_unique<Hands>(scene, add_model(scene, model));
         // A file named after a weapon gets that weapon's rate of fire and ammunition.
-        const std::string file = std::filesystem::path(option(args, "--hands", "")).filename().string();
         for (const Weapon& w : weapon_table())
             if (file.starts_with(w.id)) hands->use(w);
         if (still ? !hands->show(clip, at) : !hands->draw()) {

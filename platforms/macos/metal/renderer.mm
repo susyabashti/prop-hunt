@@ -6,6 +6,7 @@
 #include <map>
 
 #include "metal/effects_renderer.h"
+#include "metal/finish_painter.h"
 #include "metal/light_file.h"
 #include "metal/pictures.h"
 
@@ -54,6 +55,7 @@ public:
         if (!make_pipelines(error)) return false;
         if (!effects_.start(device, library_, queue_, MTLPixelFormatRG11B10Float, MTLPixelFormatDepth32Float, 4, kFramesInFlight, &e))
             return fail(error, @"Could not build the effects", e);
+        if (!painter_->start(device, library_, &e)) return fail(error, @"Could not build the painter of finishes", e);
         return true;
     }
 
@@ -106,6 +108,7 @@ public:
         const uint32_t slot = slot_;
         slot_ = (slot_ + 1) % kFramesInFlight;
         PerFrame& mine = frames_[slot];
+        change_finishes(scene);
 
         GpuFrame f = make_frame(scene, scene.daylight.look(), pose, width_, height_, seconds, frame_number_, have_previous_ ? &previous_ : nullptr);
         resting_.watch(scene);
@@ -235,6 +238,7 @@ private:
             !(depth_pipeline_ = render_pipeline(@"depth_vertex", @"depth_fragment", MTLPixelFormatRG16Snorm, d32, 1, false, &e)) ||
             !(surface_pipeline_ = render_pipeline(@"surface_vertex", @"surface_fragment", hdr, d32, 4, false, &e)) ||
             !(glass_pipeline_ = render_pipeline(@"surface_vertex", @"glass_fragment", hdr, d32, 4, true, &e)) ||
+            !(hand_pipeline_ = render_pipeline(@"surface_vertex", @"hand_fragment", hdr, d32, 4, false, &e)) ||
             !(hole_shadow_pipeline_ = render_pipeline(@"hole_shadow_vertex", @"hole_shadow_fragment", none, d32, 1, false, &e)) ||
             !(hole_depth_pipeline_ = render_pipeline(@"depth_vertex", @"hole_depth_fragment", MTLPixelFormatRG16Snorm, d32, 1, false, &e)) ||
             !(hole_pipeline_ = render_pipeline(@"surface_vertex", @"hole_fragment", hdr, d32, 4, false, &e)) ||
@@ -282,7 +286,8 @@ private:
     void make_buffers(const Scene& scene) {
         vertices_ = buffer_of(scene.vertices);
         indices_ = buffer_of(scene.indices);
-        materials_ = buffer_of(scene.materials);
+        shown_materials_ = scene.materials;
+        materials_ = buffer_of(shown_materials_);
         std::vector<GpuLight> lights = scene.lights;
         if (lights.empty()) lights.push_back({});
         lights_ = buffer_of(lights);
@@ -331,38 +336,65 @@ private:
     // Things drawn in the same way sit together.
     static int kind_of(const Instance& i) { return i.transparent ? 3 : i.in_hand ? 2 : i.cutout ? 1 : 0; }
 
-    // Loads every picture and makes a list of them that any surface can pick from.
+    // A list of pictures that any surface can pick from.
+    void list_images() {
+        std::vector<MTLResourceID> list;
+        for (id<MTLTexture> t : images_) list.push_back(t.gpuResourceID);
+        pictures_ = buffer_of(list);
+    }
+
+    // Loads every picture, and paints those that the game makes itself.
     bool load_images(const Scene& scene, NSURL* packed, std::string& error) {
-        pictures_ = [device_ newBufferWithLength:std::max<size_t>(1, scene.images.size()) * sizeof(MTLResourceID) options:MTLResourceStorageModeShared];
+        list_images();
         if (scene.images.empty()) return true;
         NSError* e = nil;
         const PictureLoader pictures(device_, packed);
         MTLResidencySetDescriptor* d = [MTLResidencySetDescriptor new];
         d.label = @"Pictures";
         d.initialCapacity = scene.images.size();
-        id<MTLResidencySet> set = [device_ newResidencySetWithDescriptor:d error:&e];
-        if (!set) return fail(error, @"Could not keep the pictures in memory", e);
+        resident_ = [device_ newResidencySetWithDescriptor:d error:&e];
+        if (!resident_) return fail(error, @"Could not keep the pictures in memory", e);
         const size_t count = scene.images.size();
-        std::vector<id<MTLTexture>> loaded(count);
+        images_.resize(count);
         std::vector<NSError*> problems(count);
-        id<MTLTexture> __strong* const textures = loaded.data();
+        id<MTLTexture> __strong* const textures = images_.data();
         NSError* __strong* const problem = problems.data();
         dispatch_apply(count, DISPATCH_APPLY_AUTO, ^(size_t i) {
+            if (scene.images[i].painting) return;
             @autoreleasepool {
                 NSError* why = nil;
                 textures[i] = pictures.load(scene.images[i], &why);
                 problem[i] = why;
             }
         });
-        auto* out = static_cast<MTLResourceID*>(pictures_.contents);
+        if (!painted_.start(painter_, pictures, scene, images_, &e)) return fail(error, @"Could not paint the finishes", e);
         for (size_t i = 0; i < count; ++i) {
-            if (!loaded[i]) return fail(error, [NSString stringWithFormat:@"Could not read the picture %s", scene.images[i].name.c_str()], problems[i]);
-            out[i] = loaded[i].gpuResourceID;
-            [set addAllocation:loaded[i]];
+            if (!images_[i]) return fail(error, [NSString stringWithFormat:@"Could not read the picture %s", scene.images[i].name.c_str()], problems[i]);
+            [resident_ addAllocation:images_[i]];
         }
-        [set commit];
-        [queue_ addResidencySet:set];  // The queue keeps the set, and the set keeps the pictures.
+        [resident_ commit];
+        [queue_ addResidencySet:resident_];
+        list_images();
         return true;
+    }
+
+    // Shows the finishes that were painted since the last frame. New lists are made instead of changing the old ones,
+    // which the frames on their way still read. The old pictures stay for as long as those need them.
+    void change_finishes(const Scene& scene) {
+        ++drawn_;
+        const auto gone = std::find_if(replaced_.begin(), replaced_.end(), [&](const auto& r) { return drawn_ - r.first < uint64_t(kFramesInFlight); });
+        for (auto r = replaced_.begin(); r != gone; ++r) [resident_ removeAllocation:r->second];
+        const bool fewer = gone != replaced_.begin();
+        replaced_.erase(replaced_.begin(), gone);
+
+        const PaintedImages::Change change = painted_.update(scene, images_, shown_materials_);
+        for (id<MTLTexture> t : change.added) [resident_ addAllocation:t];
+        for (id<MTLTexture> t : change.removed) replaced_.push_back({drawn_, t});
+        if (change.shows) {
+            list_images();
+            materials_ = buffer_of(shown_materials_);
+        }
+        if (fewer || !change.added.empty()) [resident_ commit];
     }
 
     static float4 sphere_of(const Scene& scene, const Instance& i) {
@@ -922,8 +954,12 @@ private:
         [enc setFragmentTexture:air_total_ atIndex:2];
         for (NSUInteger i = 0; i < 3; ++i) [enc setFragmentTexture:light_->bounce[i] atIndex:3 + i];
         [enc setFragmentTexture:light_->reflection atIndex:6];
+        // The player's own hands come first, because they hide what is behind them.
+        [enc setCullMode:MTLCullModeNone];
+        [enc setRenderPipelineState:hand_pipeline_];
+        issue(enc, draws.hand, mine);
+        [enc setCullMode:MTLCullModeBack];
         [enc setRenderPipelineState:surface_pipeline_];
-        issue(enc, draws.hand, mine);  // First, because it hides what is behind it.
         issue(enc, draws.solid, mine);
         issue_holes(enc, hole_pipeline_, draws, mine);
         [enc setCullMode:MTLCullModeNone];
@@ -981,7 +1017,7 @@ private:
     id<MTLCommandQueue> queue_;
     id<MTLLibrary> library_;
     MTLPixelFormat output_ = MTLPixelFormatInvalid;
-    id<MTLRenderPipelineState> shadow_pipeline_, kept_shadow_pipeline_, depth_pipeline_, surface_pipeline_, glass_pipeline_, hole_shadow_pipeline_, hole_depth_pipeline_, hole_pipeline_, fading_pipeline_, sky_pipeline_, resolve_pipeline_, final_pipeline_;
+    id<MTLRenderPipelineState> shadow_pipeline_, kept_shadow_pipeline_, depth_pipeline_, surface_pipeline_, glass_pipeline_, hand_pipeline_, hole_shadow_pipeline_, hole_depth_pipeline_, hole_pipeline_, fading_pipeline_, sky_pipeline_, resolve_pipeline_, final_pipeline_;
     id<MTLDepthStencilState> shadow_depth_, any_depth_, solid_depth_, clear_depth_;
     std::map<std::string, id<MTLComputePipelineState>> compute_;
     id<MTLBuffer> vertices_, indices_, materials_, lights_, meshes_, influences_, morphs_, pictures_;
@@ -989,6 +1025,13 @@ private:
     id<MTLTexture> colour4_, depth4_, lit_, half_depth_, half_normal_, occlusion_raw_, occlusion_, bloom_, bloom_levels_[kBloomLevels];
     StoredLight stored_[kPhaseCount], blended_, *light_ = nullptr;
     EffectsRenderer effects_;
+    std::vector<id<MTLTexture>> images_;  // One for each of the scene's.
+    id<MTLResidencySet> resident_;        // Keeps those where the graphics chip can reach them.
+    std::shared_ptr<FinishPainter> painter_ = std::make_shared<FinishPainter>();
+    PaintedImages painted_;
+    std::vector<GpuMaterial> shown_materials_;
+    std::vector<std::pair<uint64_t, id<MTLTexture>>> replaced_;  // Pictures no longer shown, and since which frame.
+    uint64_t drawn_ = 0;
     PerFrame frames_[kFramesInFlight];
     dispatch_semaphore_t in_flight_;
     std::vector<float4> spheres_;
