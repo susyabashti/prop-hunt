@@ -16,8 +16,8 @@ namespace {
 
 using Sound2 = std::vector<float>;  // Left and right take turns.
 
-Clip tone(float hz, float seconds, float level = 0.5f, int channels = 1) {
-    Clip c;
+SoundClip tone(float hz, float seconds, float level = 0.5f, int channels = 1) {
+    SoundClip c;
     c.channels = channels;
     c.frames = int(seconds * kSampleRate);
     for (int i = 0; i < c.frames; ++i)
@@ -26,8 +26,8 @@ Clip tone(float hz, float seconds, float level = 0.5f, int channels = 1) {
 }
 
 // Noise with the balance of most real sounds: less and less towards the treble.
-Clip hiss(float seconds, float level = 0.6f) {
-    Clip c;
+SoundClip hiss(float seconds, float level = 0.6f) {
+    SoundClip c;
     c.frames = int(seconds * kSampleRate);
     uint32_t r = 1;
     float soft = 0;
@@ -39,8 +39,8 @@ Clip hiss(float seconds, float level = 0.6f) {
     return c;
 }
 
-Clip click(float seconds) {
-    Clip c;
+SoundClip click(float seconds) {
+    SoundClip c;
     c.frames = int(seconds * kSampleRate);
     c.samples.assign(size_t(c.frames), 0);
     c.samples[0] = 30000;
@@ -94,7 +94,7 @@ int left_behind(const Sound2& s) {
     return lag;
 }
 
-Sound2 hear_at(const Clip& clip, float3 at, float blocked = 0, bool speakers = false) {
+Sound2 hear_at(const SoundClip& clip, float3 at, float blocked = 0, bool speakers = false) {
     Mixer m;
     Start s;
     s.clip = &clip;
@@ -108,7 +108,7 @@ Sound2 hear_at(const Clip& clip, float3 at, float blocked = 0, bool speakers = f
 // ------------------------------------------------------------ The mixer
 
 void test_mixer() {
-    const Clip a = tone(440, 1, 0.25f);
+    const SoundClip a = tone(440, 1, 0.25f);
     {
         // A sound that goes straight through comes out as it went in.
         Mixer m;
@@ -136,7 +136,7 @@ void test_mixer() {
     }
     {
         // However loud it gets, it never goes over.
-        const Clip loud = tone(90, 1, 0.99f), noise = hiss(1, 0.99f);
+        const SoundClip loud = tone(90, 1, 0.99f), noise = hiss(1, 0.99f);
         Mixer m;
         Start s;
         for (int i = 0; i < 30; ++i) s.clip = i & 1 ? &loud : &noise, m.play(s);
@@ -147,7 +147,7 @@ void test_mixer() {
     }
     {
         // A loop has no seam.
-        const Clip loop = tone(500, 0.5f, 0.25f);  // Exactly 250 waves.
+        const SoundClip loop = tone(500, 0.5f, 0.25f);  // Exactly 250 waves.
         Mixer m;
         Start s;
         s.clip = &loop, s.loop = true;
@@ -164,7 +164,7 @@ void test_mixer() {
     {
         // The most important sounds win when all places are taken.
         Mixer m;
-        const Clip c = tone(300, 2, 0.01f);
+        const SoundClip c = tone(300, 2, 0.01f);
         Start s;
         s.clip = &c, s.importance = 3;
         std::vector<uint32_t> low;
@@ -182,7 +182,7 @@ void test_mixer() {
     {
         // Begins when it is told to.
         Mixer m;
-        const Clip c = click(0.1f);
+        const SoundClip c = click(0.1f);
         Start s;
         s.clip = &c, s.when = 24000;
         m.play(s);
@@ -192,7 +192,7 @@ void test_mixer() {
     }
     {
         // After a bang everything but the interface is dull and quiet.
-        const Clip c = hiss(1);
+        const SoundClip c = hiss(1);
         for (Bus bus : {Bus::kWorld, Bus::kInterface}) {
             Mixer m;
             m.set_muffle(1);
@@ -207,7 +207,7 @@ void test_mixer() {
     {
         // More orders than fit are dropped, not mixed up.
         Mixer m;
-        const Clip c = tone(300, 0.05f, 0.1f);
+        const SoundClip c = tone(300, 0.05f, 0.1f);
         Start s;
         s.clip = &c;
         for (int i = 0; i < 5000; ++i) m.play(s);
@@ -217,7 +217,7 @@ void test_mixer() {
 
 // The way it really runs: the game on one thread, the system's sound on another.
 void test_threads() {
-    const Clip c = tone(300, 0.03f, 0.1f);
+    const SoundClip c = tone(300, 0.03f, 0.1f);
     Mixer m;
     std::atomic<bool> stop{false};
     std::atomic<int> broken{0};
@@ -248,7 +248,7 @@ void test_threads() {
 // ------------------------------------------------------------ Where sounds come from
 
 void test_directions() {
-    const Clip c = hiss(0.4f);
+    const SoundClip c = hiss(0.4f);
     const Sound2 right = hear_at(c, {5, 0, 0}), left = hear_at(c, {-5, 0, 0}), ahead = hear_at(c, {0, 0, -5}), behind = hear_at(c, {0, 0, 5}), above = hear_at(c, {0, 5, -0.5f});
     CHECK(level(right, 1) > level(right, 0) + 6 && level(left, 0) > level(left, 1) + 6, "sides: %.1f %.1f", double(level(right, 1) - level(right, 0)), double(level(left, 0) - level(left, 1)));
     CHECK(left_behind(right) > 25 && left_behind(right) < 36 && left_behind(left) < -25, "the far ear is %d samples late", left_behind(right));
@@ -288,7 +288,7 @@ void test_directions() {
     CHECK(level(speaker, 1) > level(speaker, 0) + 6 && abs(left_behind(speaker)) <= 1, "loudspeakers should only differ in level");
 
     // A sound that flies past makes no clicks.
-    const Clip low = tone(200, 1.5f, 0.4f);
+    const SoundClip low = tone(200, 1.5f, 0.4f);
     Mixer m;
     Start s;
     s.clip = &low, s.placed = true;
@@ -339,7 +339,7 @@ void test_walls() {
 // ------------------------------------------------------------ Rooms
 
 float tail_after(const char* name, float from, float to) {
-    const Clip c = click(0.05f);
+    const SoundClip c = click(0.05f);
     Mixer m;
     m.set_room(room_sound(name));
     Start s;
@@ -360,7 +360,7 @@ void test_rooms() {
     CHECK(&room_sound("no such place") == &room_sound("plaza"), "an unknown place is outdoors");
 
     // Walking from one place to another, the old one rings out, and nothing clicks or grows.
-    const Clip c = hiss(3, 0.2f);
+    const SoundClip c = hiss(3, 0.2f);
     Mixer m;
     Start s;
     s.clip = &c, s.placed = true, s.placement.room = 0.5f;

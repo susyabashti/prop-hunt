@@ -46,14 +46,14 @@ public:
 
     const std::vector<Sound>& sounds() const { return sounds_; }
     int find(std::string_view id) const;                 // -1 if there is none.
-    const Clip* clip(int sound, int take) const;         // Null until it is loaded.
-    void put(int sound, int take, Clip clip);            // For tests. Not while anything plays.
+    const SoundClip* clip(int sound, int take) const;    // Null until it is loaded.
+    void put(int sound, int take, SoundClip clip);       // For tests. Not while anything plays.
 
 private:
     struct File {
         std::string path;
-        std::unique_ptr<Clip> clip;
-        std::atomic<const Clip*> ready{nullptr};
+        std::unique_ptr<SoundClip> clip;
+        std::atomic<const SoundClip*> ready{nullptr};
         std::string problem;
     };
     void load_files();

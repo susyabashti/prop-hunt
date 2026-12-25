@@ -87,7 +87,7 @@ void SoundBank::load_files() {
         const size_t n = next_++;
         if (n >= order_.size()) return;
         File& f = *files_[size_t(order_[n])];
-        auto clip = std::make_unique<Clip>();
+        auto clip = std::make_unique<SoundClip>();
         std::string error = "is missing";
         if (read_file(f.path, bytes) && decode_clip(bytes, *clip, error)) {
             f.clip = std::move(clip);
@@ -114,14 +114,14 @@ int SoundBank::find(std::string_view id) const {
     return at != by_name_.end() && sounds_[size_t(*at)].id == id ? *at : -1;
 }
 
-const Clip* SoundBank::clip(int sound, int take) const {
+const SoundClip* SoundBank::clip(int sound, int take) const {
     if (sound < 0 || sound >= int(sounds_.size()) || take < 0 || take >= int(sounds_[size_t(sound)].files.size())) return nullptr;
     return files_[size_t(first_file_[size_t(sound)] + take)]->ready.load(std::memory_order_acquire);
 }
 
-void SoundBank::put(int sound, int take, Clip clip) {
+void SoundBank::put(int sound, int take, SoundClip clip) {
     File& f = *files_[size_t(first_file_[size_t(sound)] + take)];
-    f.clip = std::make_unique<Clip>(std::move(clip));
+    f.clip = std::make_unique<SoundClip>(std::move(clip));
     f.ready.store(f.clip.get(), std::memory_order_release);
 }
 
