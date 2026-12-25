@@ -271,6 +271,9 @@ function wire() {
   pad.addEventListener('pointermove', (e) => { if (pad.hasPointerCapture(e.pointerId)) steer(e); });
   for (const t of ['pointerup', 'pointercancel']) pad.addEventListener(t, () => { stick.x = stick.y = 0; knob.style.transform = ''; });
   new ResizeObserver(size).observe(canvas);
+  // The buttons may take two rows. What the caption says has to stay above them.
+  const bar = stage.querySelector('.bar');
+  new ResizeObserver(() => stage.style.setProperty('--bar', `${bar.offsetHeight}px`)).observe(bar);
 }
 
 try {
