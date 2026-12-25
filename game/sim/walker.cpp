@@ -117,7 +117,12 @@ Motion walk(const Solids& solids, ShapeId shape, Quat turn, const Skip& skip_the
         next.position.y += rise;
         return next;
     }
-    const float moved = hit.distance - kGap;
+    float moved = hit.distance - kGap;
+    // Right on something steep it goes up by the gap instead, over and over if it is wedged in. Not into a ceiling.
+    if (rise <= 0 && moved < 0) {
+        SweepHit above;
+        if (solids.sweep(shape, {next.position, turn}, {0, kGap * 2, 0}, skip, above)) moved = 0;
+    }
     if (rise > 0) {
         next.position.y += max(0.f, moved);
         next.velocity.y = 0;
@@ -130,6 +135,8 @@ Motion walk(const Solids& solids, ShapeId shape, Quat turn, const Skip& skip_the
         // Too steep to stand on: slide down it.
         next.position.y -= moved;
         next.velocity = next.velocity - hit.normal * min(0.f, dot(next.velocity, hit.normal));
+        // Wedged in between things it goes nowhere. Then it can push off again.
+        if (length(next.position - from.position) < 1e-4f) next.velocity.y = 0, next.grounded = true;
     }
     return next;
 }
