@@ -1,0 +1,105 @@
+"""Make every movement of a Hunter: python moves/build.py <model.glb> <weapon clips folder> <moves.glb>"""
+import copy
+import sys
+
+import numpy as np
+
+import arms
+import gait
+import gltf
+import show
+import stand
+from body import FINGERS, Body
+from hands import Hold
+
+TRUNK = ["spine_01", "spine_02", "spine_03", "neck_01", "head"]
+ARM = {s: [f"{n}_{s}" for n in ("clavicle", "upperarm", "lowerarm", "hand", *(f"{f}_0{i}" for f in (*FINGERS, "thumb") for i in (1, 2, 3)))] for s in "lr"}
+LEGS = ["pelvis"] + [f"{n}_{s}" for s in "lr" for n in ("thigh", "calf", "foot", "ball")]
+WHOLE = LEGS + TRUNK + [n for s in "lr" for n in ARM[s][:4]]
+
+
+def main(model, weapons, out, *only):
+    """only: clips to make, all if there are none. "show" makes the clips of show.py instead."""
+    b = Body(model)
+    nodes = [{k: v for k, v in n.items() if k in ("name", "translation", "rotation", "children")} for n in b.g["nodes"] if "mesh" not in n]
+    # Meshes stay in the model's own file.
+    old = [i for i, n in enumerate(b.g["nodes"]) if "mesh" not in n]
+    new = {i: k for k, i in enumerate(old)}
+    for n in nodes:
+        n["children"] = [new[c] for c in n.get("children", []) if c in new]
+        if not n["children"]:
+            del n["children"]
+    node = {n["name"]: i for i, n in enumerate(nodes)}
+    nodes.append(dict(name="weapon"))
+    node["weapon"] = len(nodes) - 1
+    nodes[node["hand_r"]].setdefault("children", []).append(node["weapon"])
+    root = new[b.g["scenes"][0]["nodes"][0]]
+    w = gltf.Writer(nodes, [root], nodes[root]["name"] + "-moves")
+
+    def add(name, poses, info, bones, moves=False):
+        if only and not any(name.startswith(o) for o in only):
+            return
+        w.clip(name, {(node[n], p): v for (n, p), v in b.tracks(poses, bones, info["length"], moves).items()}, info)
+
+    who = nodes[root]["name"]
+    if only == ("show",):
+        only = ()
+        add("idle", *stand.idle(b, who), WHOLE + ["eye_l", "eye_r"] + ARM["l"][4:] + ARM["r"][4:], True)
+        for gun, kind in arms.KINDS.items():
+            g = arms.Weapon(b, Hold(f"{weapons}/{gun}-first-person.glb"), kind, lambda arms=False: stand.stand(b, arms=arms))
+            poses, info = stand.idle(b, who)
+            bones = WHOLE + ["eye_l", "eye_r"] + ARM["l"][4:] + ARM["r"][4:]
+            poses = show.together(b, poses, g.idle(stand.WAYS[who], stand.SECONDS)[0]) if kind == "long" else [g.in_hand(P) for P in poses]
+            add(f"idle-{gun}", poses, info, bones, True)
+            first = poses[0]
+            add(f"picked-{gun}", *show.picked(b, who, lambda: copy.deepcopy(first)), bones, True)
+        return w.save(out)
+    everything = WHOLE + ["eye_l", "eye_r"] + ARM["l"][4:] + ARM["r"][4:]
+    add("idle", *stand.idle(b, who), everything, True)
+    add("stand", [stand.stand(b, drop=0.022)] * 2, dict(length=1.0), everything, True)
+    for style in gait.STYLES:
+        for way in gait.WAYS if style != "sprint" else ["forward"]:
+            poses, info = gait.stride(b, style, way)
+            add(style if style == "sprint" else f"{style}-{way}", poses, info, WHOLE, True)
+    both = TRUNK + ARM["l"] + ARM["r"]
+    right = ["hand_r", *ARM["r"][4:]]
+    still = lambda p: [p, p]
+    over = lambda f, seconds, fps=30: [f(t) for t in np.linspace(0, seconds, max(2, round(seconds * fps) + 1))]
+    quiet = lambda arms=False: stand.stand(b, arms=arms, drop=0.022)
+    n = 1.6
+    add("dazzled", over(lambda t: arms.dazzled(b, quiet, t, n), n, 15), dict(length=n), TRUNK + ARM["l"])
+    for gun, kind in arms.KINDS.items():
+        if only and not any(gun in o for o in only):
+            continue
+        g = arms.Weapon(b, Hold(f"{weapons}/{gun}-first-person.glb"), kind, quiet)
+        blow = g.h.clips["fire"][1]
+        if kind in ("knife", "mallet"):
+            add(f"ready-{gun}", still(g.melee()), dict(length=1.0), both)
+            add(f"swing-{gun}", over(g.melee, blow["length"], 60), dict(length=blow["length"], events=blow["events"]), both)
+            if kind == "knife":
+                add(f"swing-2-{gun}", over(lambda t: g.melee(t, True), blow["length"], 60), dict(length=blow["length"], events=blow["events"]), both)
+            add(f"grip-{gun}", still(g.in_hand(quiet(True))), dict(length=1.0), right)
+            continue
+        print(gun, "chest", g.blade, "hand back", round(g.slip, 3))
+        add(f"ready-{gun}", still(g.ready()), dict(length=1.0), both)
+        add(f"carry-{gun}", [g.carry(p) for p in np.linspace(0, 1, 17)], dict(length=1.0), both)
+        if kind == "long":
+            add(f"low-{gun}", *g.idle(stand.WAYS[who], stand.SECONDS), ARM["l"] + ARM["r"])
+            add(f"sprint-{gun}", [g.sprint(p) for p in np.linspace(0, 1, 17)], dict(length=1.0), both)
+        else:
+            add(f"grip-{gun}", still(g.in_hand(quiet(True))), dict(length=1.0), right)
+        for p in (-80, -40, 0, 40, 80):
+            add(f"aim-{gun}" + (f"{'-up' if p > 0 else '-down'}-{abs(p)}" if p else ""), still(g.aim(p)), dict(length=1.0, pitch=p), both)
+        add(f"fire-{gun}", over(g.fire, blow["length"], 60), dict(length=blow["length"], events=blow["events"]), both)
+        ready = next(e["time"] for e in g.h.clips["draw"][1]["events"] if e["name"] == "ready")
+        add(f"draw-{gun}", over(lambda t: g.draw(t, ready), ready), dict(length=ready), both)
+        for clip, (_, x) in g.h.clips.items():
+            if clip.startswith("reload"):
+                shells = "reload-start" in g.h.clips
+                parts = dict(begins=not shells or clip == "reload-start", ends=not shells or clip.startswith("reload-end"))
+                add(f"{clip}-{gun}", over(lambda t: g.reload(clip, t, **parts), x["length"]), dict(length=x["length"], events=x["events"]), both)
+    w.save(out)
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])
