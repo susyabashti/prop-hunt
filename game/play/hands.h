@@ -11,14 +11,13 @@
 
 namespace ph {
 
-constexpr float kBetweenShots = 0.1f;  // Seconds. The same for every weapon until each has its own numbers.
-
 class Hands {
 public:
     // `model` is a place in Scene::models. Its clips are named `draw`, `fire`, `reload` and `inspect`.
     Hands(Scene& scene, uint32_t model);
 
-    // Each returns false if the hands are busy, or the weapon has no such clip.
+    // Each returns false if the hands are busy, or the weapon has no such clip. Firing again starts the clip
+    // again, because automatic weapons fire faster than it lasts.
     bool draw();
     bool fire();
     bool reload();
@@ -30,12 +29,18 @@ public:
     // as `magazine-out`, for sounds and effects.
     const std::vector<const ClipEvent*>& update(Scene& scene, const CameraPose& camera, float seconds);
 
+    float between_shots = 0.1f;  // Seconds.
+
+    // The view this weapon is posed for, for CameraPose::hand_field_of_view. In any other it sits in the wrong place.
+    float field_of_view() const;
+
     const Clip* clip() const { return player_.clip(); }
-    // False from the start of a draw or reload until its `ready` event. Looking a weapon over can be cut short.
+    // False from the start of a draw or reload until its `ready` event, and after a shot by a weapon that has to be
+    // worked by hand. Looking a weapon over can be cut short.
     bool ready() const { return ready_; }
 
 private:
-    bool start(std::string_view name, float fade, bool ready);
+    bool start(std::string_view name, float fade, bool can_cut_short);
 
     const Model* model_;
     uint32_t puppet_;

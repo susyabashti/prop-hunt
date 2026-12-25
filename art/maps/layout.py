@@ -56,6 +56,7 @@ class Layout:
     props: list = field(default_factory=list)
     zones: list = field(default_factory=list)
     lamps: list = field(default_factory=list)
+    sounds: list = field(default_factory=list)     # What can be heard all the time, and from where.
     places: list = field(default_factory=list)     # Named places, for people and for the bots' report.
     floor: str = "ground"                          # The storey that new pieces belong to.
     area: str = ""
@@ -192,6 +193,9 @@ class Layout:
     def zone(self, name, sound, lo, hi):
         self.zones.append(dict(name=name, sound=sound, lo=r3(lo), hi=r3(hi)))
 
+    def sound(self, sound, at):
+        self.sounds.append(dict(sound=sound, at=r3(at)))
+
     def lamp(self, at, radius=5.0, colour="#ffb45e", strength=1.0, flicker=False):
         self.lamps.append(dict(at=r3(at), radius=radius, colour=colour, strength=strength, flicker=flicker, area=self.area))
 
@@ -206,7 +210,7 @@ class Layout:
         return dict(format=1, id=self.id, name=self.name, bounds=dict(lo=r3(self.lo), hi=r3(self.hi)), sunHeading=self.sun_heading,
                     solids=[{k: s[k] for k in keep if k in s and not (k == "turn" and s[k] == [0, 0, 0, 1])} for s in self.solids],
                     spots=[{k: s[k] for k in ("at", "tiers", "yaw")} for s in self.spots],
-                    spawns=dict(hunters=self.hunters, props=self.props), zones=self.zones,
+                    spawns=dict(hunters=self.hunters, props=self.props), zones=self.zones, sounds=self.sounds,
                     lamps=[{k: v for k, v in l.items() if k != "area"} for l in self.lamps])
 
     def everything(self):
@@ -216,7 +220,8 @@ class Layout:
 
 # What each look is made of, for shot marks and sounds.
 MATERIAL = dict(paving="stone", stone="stone", trim="stone", earth="stone", plaster="plaster", brick="ceramic", tile="ceramic", clay="ceramic",
-                wood="wood", dark="wood", canvas="fabric", hay="fabric", iron="metal", copper="metal", leaf="fabric", water="water", unseen="stone")
+                wood="wood", dark="wood", canvas="fabric", hay="fabric", iron="metal", copper="metal", leaf="fabric", water="water", unseen="stone",
+                paint="wood", velvet="fabric", brass="metal", glass="glass")
 
 
 def minus(rect, holes):

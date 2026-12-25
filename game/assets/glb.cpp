@@ -41,7 +41,7 @@ public:
     std::string problem;
 
     bool read() {
-        return chunks() && extensions() && nodes() && materials() && meshes() && skins() && clips() && check_limits();
+        return chunks() && extensions() && nodes() && materials() && meshes() && skins() && clips() && held_view() && check_limits();
     }
 
 private:
@@ -637,6 +637,13 @@ private:
             out_.clips.push_back(std::move(clip));
         }
         return true;
+    }
+
+    bool held_view() {
+        const Json& fov = root_["scenes"][size_t(root_["scene"].as_index(0))]["extras"]["fov"];
+        if (!fov) return true;
+        out_.held_view = fov.as_float(0);
+        return (out_.held_view >= 10 && out_.held_view <= 120) || fail("The scene's fov must be from 10 to 120 degrees");
     }
 
     bool check_limits() {

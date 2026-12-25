@@ -23,6 +23,7 @@ python3 art/maps/review/pack.py village build /tmp/village-page # the page
 ```bash
 python3 art/maps/finish/sheets.py SHEETS                          # the surfaces, once: slow, and needs Blender's bpy
 python3 art/maps/finish/make.py village SHEETS                    # the model, after every change to the layout: seconds
+python3 art/maps/finish/holes.py village                          # is there a floor everywhere?
 python3 art/maps/finish/preview.py village content/maps/village/map.glb OUT square tavern   # pictures, with bpy
 python3 art/maps/review/pack_finished.py village content/maps/village/map.glb build OUT     # the page to walk through
 ```
@@ -37,8 +38,9 @@ python3 art/maps/review/pack_finished.py village content/maps/village/map.glb bu
 
 - A solid in the layout has a `part` name when `finish/` draws something other than a plain block for it. Whatever is
   drawn fills its solid: tables are draped and counters are closed, because the server hides what is behind a solid.
+- Furniture never quite fills its box, so walls and floors carry on behind and under it.
 - Decoration never looks like an object of the round. No loose pots, crates or chairs that are only for show.
-- Pieces are 8 metres or less and use one material each. The village has 660 of them and 670,000 triangles.
+- Pieces are 8 metres or less and use one material each. The village has 660 of them and 650,000 triangles.
 - Grass is its own piece for each square, with the piece's origin at the height of its floor, and a material called
   `Grass`. The game sways it and bends it away from whoever walks through.
 - Water, down to the smallest puddle, is a solid made of `water` in the layout, so that steps and shots splash.
