@@ -1354,6 +1354,7 @@
  "hunters": [
   {
    "id": "marshal",
+   "breadth": 0.65,
    "gloves": {
     "name": "Ranch leathers",
     "model": "work",
@@ -1401,6 +1402,7 @@
   },
   {
    "id": "nonna",
+   "breadth": 0.2,
    "gloves": {
     "name": "Washing-up gloves",
     "model": "rubber",
@@ -1448,6 +1450,7 @@
   },
   {
    "id": "tinker",
+   "breadth": 0,
    "gloves": {
     "name": "Workbench leathers",
     "model": "work",
@@ -1495,6 +1498,7 @@
   },
   {
    "id": "harbormaster",
+   "breadth": 1,
    "gloves": {
     "name": "Rope leathers",
     "model": "work",

@@ -99,13 +99,14 @@ export const WEAR = [
 // Gloves. Three cuts, each with its own plain look, and a skin per finish family. They share the wear tiers.
 const CHROMED = ['chrome', '#a9abb0'], GOLD = ['brass', '#e0ab45'], INK = ['nylon', '#1d1b20'];
 // The four Hunters as first person shows them. skin and nail colour whatever a glove leaves bare. own: the pair a
-// Hunter wears until the player equips another. Sleeves and forearms are finished pictures, see hands/arm.py.
+// Hunter wears until the player equips another. breadth: how broad the hands are, from 0 (as modelled) to 1.
+// Sleeves and forearms are finished pictures, see hands/arm.py.
 const leather = (main, panel, thread) => ({ main: ['hide', main], panel: ['hide', panel], pad: ['suede', panel], trim: ['hide', panel], lining: ['suede', '#a98a64'], metal: ['brass', '#b08a48'], thread: ['thread', thread] });
 export const HUNTERS = [
-  { id: 'marshal', name: 'The Marshal', skin: ['skin', '#d29c76'], nail: ['nail', '#d9a78c'], own: { id: 'own-marshal', model: 'work', name: 'Ranch leathers', stock: leather('#7a5230', '#6a4427', '#b99b6d'), note: 'Brown work gloves, a cotton sleeve pushed up and turned back once, fine hair on the arm.' } },
-  { id: 'nonna', name: 'Nonna', skin: ['skin', '#ebb28b'], nail: ['nail', '#e6b9a6'], own: { id: 'own-nonna', model: 'rubber', name: 'Washing-up gloves', stock: { ...leather('#dba324', '#c98f1c', '#dba324'), main: ['rubber', '#dba324'], lining: ['suede', '#d9c48c'] }, note: 'Yellow rubber up to the middle of the arm, with a grip on the palm. Freckles above it.' } },
-  { id: 'tinker', name: 'The Tinker', skin: ['skin', '#935b39'], nail: ['nail', '#b98a72'], own: { id: 'own-tinker', model: 'work', name: 'Workbench leathers', stock: leather('#a0632f', '#8a5226', '#dcc08c'), note: 'Tan work gloves, a blue shirt rolled up high, with oil on the cloth.' } },
-  { id: 'harbormaster', name: 'The Harbormaster', skin: ['skin', '#e1a582'], nail: ['nail', '#dba795'], own: { id: 'own-harbormaster', model: 'work', name: 'Rope leathers', stock: leather('#6e4526', '#5f3a20', '#c9ab74'), note: 'Dark leather under a cream cable-knit jumper that comes down over the wrist.' } },
+  { id: 'marshal', name: 'The Marshal', breadth: .65, skin: ['skin', '#d29c76'], nail: ['nail', '#d9a78c'], own: { id: 'own-marshal', model: 'work', name: 'Ranch leathers', stock: leather('#7a5230', '#6a4427', '#b99b6d'), note: 'Brown work gloves, a cotton sleeve pushed up and turned back once, fine hair on the arm.' } },
+  { id: 'nonna', name: 'Nonna', breadth: .2, skin: ['skin', '#ebb28b'], nail: ['nail', '#e6b9a6'], own: { id: 'own-nonna', model: 'rubber', name: 'Washing-up gloves', stock: { ...leather('#dba324', '#c98f1c', '#dba324'), main: ['rubber', '#dba324'], lining: ['suede', '#d9c48c'] }, note: 'Yellow rubber up to the middle of the arm, with a grip on the palm. Freckles above it.' } },
+  { id: 'tinker', name: 'The Tinker', breadth: 0, skin: ['skin', '#935b39'], nail: ['nail', '#b98a72'], own: { id: 'own-tinker', model: 'work', name: 'Workbench leathers', stock: leather('#a0632f', '#8a5226', '#dcc08c'), note: 'Tan work gloves, a blue shirt rolled up high, with oil on the cloth.' } },
+  { id: 'harbormaster', name: 'The Harbormaster', breadth: 1, skin: ['skin', '#e1a582'], nail: ['nail', '#dba795'], own: { id: 'own-harbormaster', model: 'work', name: 'Rope leathers', stock: leather('#6e4526', '#5f3a20', '#c9ab74'), note: 'Dark leather under a cream cable-knit jumper that comes down over the wrist.' } },
 ];
 export const GLOVE_CUTS = [
   { id: 'field', name: 'Field glove', line: 'Full leather with padded knuckles, a strap at the wrist and flex ribs on the fingers.', plain: 'Deckhand Black',

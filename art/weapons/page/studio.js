@@ -45,7 +45,7 @@ export class Studio {
   }
   set(L, o) { Object.assign(L, o); L.dirty = true; }
   paint(L) { if (L.dirty) { this.comp.paint(L.target, L.weapon, L.finish, L.wear, L.seed); L.dirty = false; } }
-  wearGloves(G, sleeves) { if (sleeves) wearArm(G.cut, G.arm); for (const s of Object.values(G.cut.sides)) { s.mesh.glove.material = G.mat; if (s.mesh.arm) s.mesh.arm.visible = sleeves; } }
+  wearGloves(G, sleeves) { if (sleeves) wearArm(G.cut, G.arm); for (const s of Object.values(G.cut.sides)) { s.mesh.glove.material = G.mat; s.mesh.glove.morphTargetInfluences[0] = G.hunter.breadth; if (s.mesh.arm) s.mesh.arm.visible = sleeves; } }
 
   // pose: { yaw, pitch, zoom, at, sunAz, sun, sky, foot }, plus for a weapon in the hands
   // { hands: a FirstPerson, gloves: a glove look, clip, time, view, effects, now }.

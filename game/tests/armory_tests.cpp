@@ -9,6 +9,7 @@
 
 #include "check.h"
 #include "play/armory.h"
+#include "render/pack.h"
 #include "render/shading.h"
 #include "scene/puppet.h"
 #include "sim/weapons.h"
@@ -52,8 +53,8 @@ void every_set_fits_together() {
     const auto weapons = weapon_table();
     size_t most = 0;
     for (size_t w = 0; w < weapons.size(); ++w)
-        for (size_t k = 0; k < 4; ++k) {  // Every weapon with every Hunter, and every pair of gloves along the way.
-            const char *hunter = kHunters[k], *gloves = kGloves[(w + k) % std::size(kGloves)], *id = weapons[w].id;
+        for (size_t k = 0; k < 8; ++k) {  // Every weapon with every Hunter in their own gloves, and every other pair along the way.
+            const char *hunter = kHunters[k % 4], *gloves = k < 4 ? "" : kGloves[(w + k) % std::size(kGloves)], *id = weapons[w].id;
             const auto m = held(int(w), {}, {gloves}, hunter);
             most = std::max(most, triangles(*m));
             CHECK(triangles(*m) <= 90000, "%s, %s and %s have %zu triangles", id, gloves, hunter, triangles(*m));
@@ -159,6 +160,31 @@ void arms_stay_in_the_gloves() {
             }
         }
     CHECK(scene.puppets.size() == size_t(puppet) + 1, "the weapon could not be placed");
+}
+
+// The same gloves are broader on the Harbormaster than on the Tinker, and stay where they touch the weapon.
+void gloves_fit_the_hunter() {
+    for (const char* gloves : {"kraken-gloves", "sapphire-gloves", "quench-gloves"}) {
+        const auto slim = held(0, {}, {gloves}, "tinker"), broad = held(0, {}, {gloves}, "harbormaster");
+        CHECK(slim->morphs.empty() && broad->morphs.empty(), "%s still have shapes to mix in every frame", gloves);
+        for (size_t p = 0; p < slim->parts.size(); ++p) {
+            const ModelPart &a = slim->parts[p], &b = broad->parts[p];
+            if (a.name != "left-glove" && a.name != "right-glove") continue;
+            float most[2] = {}, wide[2] = {}, longest = 0;
+            for (uint32_t i = 0; i < a.mesh.vertex_count; ++i) {
+                const GpuVertex &v = slim->vertices[a.mesh.base_vertex + i], &w = broad->vertices[b.mesh.base_vertex + i];
+                const float3 from(v.px, v.py, v.pz), moved = float3(w.px, w.py, w.pz) - from;
+                const float out = a.name == "left-glove" ? v.px : -v.px;  // Towards the little finger, away from the thumb.
+                const bool palm = unpack_direction(v.normal).y < -0.9f && v.pz > 0.05f && v.pz < 0.09f && out > -0.02f;
+                if (palm) most[0] = max(most[0], abs(moved.y));
+                most[1] = max(most[1], length(moved)), longest = max(longest, abs(moved.z));
+                if (v.pz > 0.07f && v.pz < 0.1f) wide[0] = max(wide[0], abs(v.px)), wide[1] = max(wide[1], abs(w.px));
+            }
+            CHECK(most[0] < 0.001f, "the palm of %s moves by %.1f mm", gloves, double(most[0] * 1000));
+            CHECK(longest < 0.004f, "%s get longer by %.1f mm", gloves, double(longest * 1000));
+            CHECK(most[1] > 0.008f && most[1] < 0.025f && wide[1] > wide[0], "%s change by %.1f mm for a broad hand", gloves, double(most[1] * 1000));
+        }
+    }
 }
 
 void carried_weapons_are_light() {
@@ -294,7 +320,7 @@ void colours_shift_with_the_angle() {
 
 int main(int argc, char** argv) {
     const std::string part = argc > 1 ? argv[1] : "";
-    if (part.empty() || part == "models") every_set_fits_together(), weapons_have_no_holes(), arms_stay_in_the_gloves(), carried_weapons_are_light(), choices_from_elsewhere_are_safe(), equal_choices_share_one_painting();
+    if (part.empty() || part == "models") every_set_fits_together(), weapons_have_no_holes(), arms_stay_in_the_gloves(), gloves_fit_the_hunter(), carried_weapons_are_light(), choices_from_elsewhere_are_safe(), equal_choices_share_one_painting();
     if (part.empty() || part == "paint") every_finish_paints_and_wears(), the_approved_look_stays(), colours_shift_with_the_angle();
     return report();
 }
