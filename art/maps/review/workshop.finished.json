@@ -1,0 +1,49 @@
+{
+ "page": {
+  "title": "Finished toy workshop",
+  "about": "A giant toymaker's attic under a timber roof, with a great clock, a toy castle, slides, galleries, a paint room, a sewing room, a library, a train loft, a toy theatre and a steam-driven engine room in the cellar",
+  "place": "the toy workshop",
+  "heading": "The clockwork toy workshop",
+  "intro": "Map 2 as it could look when finished, on the layout of the plain blocks.",
+  "shotsLead": "These pictures use the light of the art book you approved. I made them outside the game, which will light the rooms in its own way.",
+  "lookAlt": "The approved attic: warm wooden beams and floorboards, big brass gears, an arched window with sunbeams, bunting and a rocking horse",
+  "lookLead": "The boards, beams, brass, velvet and bunting come from this picture, which you approved with the props. The walls, stairs and hiding places are exactly where they are in the plain blocks."
+ },
+ "roofed": true,
+ "exposure": 1.25,
+ "rooms": [
+  [-22, -17, 22, 17, -0.2, 13, 1.1],
+  [-22, -17, -7.8, 17, 0, 3.2, 0.6],
+  [7.8, -17, 22, 17, 0, 3.2, 0.6],
+  [-8.6, -17, 8.6, -9.6, 0, 6, 0.6],
+  [-22, -17, 22, 17, -3.4, -0.25, 0.75]
+ ],
+ "stands": [
+  {"name": "Great hall", "at": [2.6, 0, 12.8], "yaw": 0.15, "pitch": 0.05},
+  {"name": "Gallery", "at": [-4.6, 3.4, -8.8], "yaw": -2.79, "pitch": -0.11},
+  {"name": "Paint room", "at": [-9.2, 0, 1.0], "yaw": 0.74, "pitch": -0.05},
+  {"name": "Theatre", "at": [-10, 3.4, 3], "yaw": 2.53, "pitch": -0.04},
+  {"name": "Inventor", "at": [9.2, 3.4, 2.0], "yaw": -0.87, "pitch": 0.02},
+  {"name": "Engine room", "at": [-2.7, -3.2, 2.7], "yaw": -0.3, "pitch": -0.0}
+ ],
+ "shots": [
+  ["hall", "The great hall", "A high timber hall with a toy castle, seen from the gallery under the clock"],
+  ["clock", "The great clock", "The hall's end wall with a great clock over brass wheels"],
+  ["castle", "The toy castle", "A wooden toy castle in the middle of the hall"],
+  ["slide", "The toy slide", "A bright slide from the gallery down to the hall"],
+  ["paint", "The paint room", "Workbenches, paint shelves and pictures in a blue room"],
+  ["sewing", "The sewing room", "Cutting tables and shelves full of cloth"],
+  ["library", "The library", "Tall bookcases round a reading table"],
+  ["office", "The drawing office", "Drawing boards and plans under a warm lamp"],
+  ["shop", "The toy shop", "A shop counter with shelves of toys"],
+  ["theatre", "The toy theatre", "A small stage with red velvet curtains in a loft"],
+  ["trains", "The train loft", "A toy railway on a big table under the roof"],
+  ["inventor", "The inventor's loft", "A flying machine hanging over a workbench"],
+  ["kites", "The kite loft", "Paper kites hanging from the rafters"],
+  ["clockroom", "Inside the clock", "Big brass wheels behind the clock's face"],
+  ["engine", "The engine room", "A steam engine and iron wheels under the hall"],
+  ["boiler", "The boiler room", "A brick cellar with a round boiler and a coal heap"],
+  ["packing", "The packing room", "A cellar with benches and wooden racks"],
+  ["beds", "The workers' beds", "Bunk beds under a sloping roof"]
+ ]
+}

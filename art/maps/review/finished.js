@@ -34,16 +34,15 @@ async function unpack(text) {
   return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
 
-// Rooms get little of the sky's light. Each is a box, and the light fades in towards its openings.
+// Rooms get little of the sky's light. Each is a box from corner to corner with the share it does get, and the light fades in towards its openings.
 function dimmed(material) {
   material.onBeforeCompile = (s) => {
     s.uniforms.rooms = rooms;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPlace;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvec4 place = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nplace = instanceMatrix * place;\n#endif\nvPlace = (modelMatrix * place).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vPlace;\nuniform vec3 rooms[${rooms.value.length}];`)
-      .replace('#include <lights_fragment_end>', `float inside = 0.0;
-        for (int i = 0; i < ${rooms.value.length / 2}; i++) { vec3 d = min(vPlace - rooms[i * 2], rooms[i * 2 + 1] - vPlace); inside = max(inside, smoothstep(-0.05, 0.9, min(d.x, d.z)) * step(-0.12, d.y)); }
-        float open = mix(1.0, 0.22, inside);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vPlace;\nuniform vec4 rooms[${rooms.value.length}];`)
+      .replace('#include <lights_fragment_end>', `float open = 1.0;
+        for (int i = 0; i < ${rooms.value.length / 2}; i++) { vec3 d = min(vPlace - rooms[i * 2].xyz, rooms[i * 2 + 1].xyz - vPlace); open = min(open, mix(1.0, rooms[i * 2].w, smoothstep(-0.05, 0.9, min(d.x, d.z)) * step(-0.12, d.y))); }
         irradiance *= open;
         #if defined(USE_ENVMAP) && defined(STANDARD)
         iblIrradiance *= open; radiance *= open;
@@ -75,8 +74,9 @@ function sky() {
 }
 
 async function build() {
+  renderer.toneMappingExposure = map.exposure ?? 0.95;
   scene.fog = new THREE.Fog('#dfcdb2', 60, 620);
-  rooms.value = map.rooms.flatMap((r) => [new THREE.Vector3(r[0], r[4], r[1]), new THREE.Vector3(r[2], r[5], r[3])]);
+  rooms.value = map.rooms.flatMap((r) => [new THREE.Vector4(r[0], r[4], r[1], r[6] ?? 0.22), new THREE.Vector4(r[2], r[5], r[3], 0)]);
   sky();
   const sun = new THREE.DirectionalLight('#ffdcb8', 3.9);
   const heading = THREE.MathUtils.degToRad(map.sunHeading), high = THREE.MathUtils.degToRad(34);
@@ -105,9 +105,9 @@ async function build() {
     dimmed(m);
   });
   for (const part of [model.near, model.far]) {
-    const village = (await loader.parseAsync(await unpack(part), '')).scene;
-    finish(village, true);
-    scene.add(village);
+    const root = (await loader.parseAsync(await unpack(part), '')).scene;
+    finish(root, true);
+    scene.add(root);
   }
 
   const kinds = new Map();
@@ -202,7 +202,7 @@ function frame(now) {
 
 function pictures() {
   for (const list of ['game', 'shots']) {
-    $(list).innerHTML = map[list].map(([file, name, says]) => `<figure><img src="img/${file}.webp" alt="${says}" width="1600" height="900" loading="lazy"><figcaption>${name}</figcaption></figure>`).join('');
+    if (map[list]) $(list).innerHTML = map[list].map(([file, name, says]) => `<figure><img src="img/${file}.webp" alt="${says}" width="1600" height="900" loading="lazy"><figcaption>${name}</figcaption></figure>`).join('');
   }
 }
 
@@ -212,6 +212,7 @@ function wire() {
   $('tiny').onclick = () => { tiny = !tiny; tiny ? walker.small() : walker.big(); $('tiny').setAttribute('aria-pressed', tiny); if (above) fly(false); dirty = true; canvas.focus({ preventScroll: true }); };
   $('above').onclick = () => { fly(!above); if (!above) stand(0); };
   $('jump').onpointerdown = () => { jump = true; };
+  $('above').hidden = map.roofed ?? false;  // From above, a house is only its roof.
   const touch = matchMedia('(pointer: coarse)').matches;
   $('stick').hidden = $('jump').hidden = !touch;
   caption(touch ? 'Left circle to walk, drag to look around.' : 'Click the picture, then W A S D to walk, Shift to sprint, Space to jump, drag to look around.');
@@ -263,6 +264,6 @@ try {
   else renderer.setAnimationLoop(frame);
 } catch (e) {
   document.querySelector('.bar').style.display = 'none';
-  $('wait').textContent = 'The 3D village could not start in this browser. The pictures below show it.';
+  $('wait').textContent = 'The 3D view could not start in this browser. The pictures below show the map.';
   console.error(e);
 }

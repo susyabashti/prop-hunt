@@ -49,7 +49,7 @@ def holes(layout, mesh):
             d.polygon([dot(x, z) for x, _, z in tri], fill=1)
         return np.array(im)
     for y, rects in sorted(floors.items()):
-        solid = picture([(lo, hi) for (lo, hi), s in boxes if lo[1] <= y + .02 and hi[1] > y + .02 and s.get("part") in (None, "step", "tower", "dovecote")])
+        solid = picture([(lo, hi) for (lo, hi), s in boxes if lo[1] <= y + .02 and hi[1] > y + .02 and s.get("part") in (None, "step", "tower", "dovecote", "buttress")])
         there = picture(triangles=corners[(high > y - BELOW) & (low < y + ABOVE)])
         gone = ndimage.binary_opening(picture(rects) & ~solid & ~there, iterations=1)
         # Only what can be seen from where players and objects are.
