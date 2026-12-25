@@ -1,0 +1,80 @@
+// Turns what happens in a match into sound. It only knows what the player's own machine was told, so it
+// cannot give away more than the rules allow.
+#pragma once
+#include <vector>
+
+#include "audio/music.h"
+#include "audio/voices.h"
+#include "play/hud_state.h"
+#include "sim/actor.h"
+#include "sim/map_file.h"
+
+namespace ph {
+
+// One frame of a match, as the player has it.
+struct MatchMoment {
+    const HudState& hud;
+    const std::vector<Event>& events;
+    const Solids& solids;
+    const MapFile& map;
+    float3 eye;                      // The camera.
+    float yaw = 0, pitch = 0;
+    int me = -1;                     // My player number.
+    float3 feet;                     // Where my own body is.
+};
+
+class MatchSounds {
+public:
+    MatchSounds(Mixer& mixer, Voices& voices, Music& music) : mixer_(mixer), voices_(voices), music_(music) {}
+
+    void begin(const MapFile& map);
+    void update(const MatchMoment& now, float seconds);
+    void end();
+
+    bool soften_flashes = false;
+    // How much the beds of the places, and the music, step back right now. 1 is not at all.
+    float beds() const { return beds_; }
+    float music_level() const { return music_level_; }
+    const RoomSound* room() const { return room_; }
+
+private:
+    void hear_event(const MatchMoment& now, const Event& e);
+    void shot(const MatchMoment& now, const Event& e);
+    void impact(const MatchMoment& now, const Event& e);
+    void step(const MatchMoment& now, const Event& e);
+    void reload(const MatchMoment& now, const Event& e);
+    void own_or_at(const MatchMoment& now, const Event& e, const std::string& id, How how = {});
+    void whistles();
+    void clocks(const MatchMoment& now);
+    void place(const MatchMoment& now, float seconds);
+    void pick_music(const MatchMoment& now);
+    float random();
+
+    Mixer& mixer_;
+    Voices& voices_;
+    Music& music_;
+    const MapFile* map_ = nullptr;
+    const RoomSound* room_ = nullptr;
+    float room_age_ = 10;
+    uint32_t bed_ = 0;
+    float until_ambient_ = 5;
+    float beds_ = 1, music_level_ = 1;
+    float hush_ = 0;                 // Seconds the whistles still have the stage to themselves.
+    float muffled_ = 0;
+    Stage stage_ = Stage::kWaiting;
+    float last_seconds_ = 0, last_whistle_in_ = -1;
+    struct Shooter {
+        uint32_t echo = 0;           // Of the last shot.
+        float since = 10;
+    } shooters_[33];
+    int best_hit_ = -1;              // The best answer to my shots in this frame.
+    float3 best_at_;
+    int impacts_ = 0;                // In this frame.
+    std::vector<Event> whistles_;
+    uint32_t random_ = 0x9E3779B9;
+};
+
+// The sound a zone asks for at a point. The first zone that holds it wins.
+const std::string& zone_sound(const MapFile& map, float3 at);
+
+}  // namespace ph

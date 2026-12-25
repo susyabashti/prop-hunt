@@ -22,7 +22,7 @@ def build():
     edges(m)
     roofs(m)
     starts(m)
-    m.thin(2.8)
+    m.thin(2.2)
     return m
 
 
@@ -51,11 +51,13 @@ def lower(m):
     m.box((-21.5, LOW, 18.5), (21.5, LOW + 1.0, 19), "stone")                 # The sea wall.
     for x0, x1 in ((-10.4, -9.6), (12.6, 13.4)):                              # Buttresses that break up the long view.
         m.box((x0, LOW, 11), (x1, 0, 12.3), "stone")
-    m.box((6.4, LOW, 16.4), (8.4, LOW + .5, 18.0), "stone")                   # Fig tree in a stone bed.
-    m.cylinder((7.4, LOW + .5, 17.2), .5, 2.4, "wood")
-    m.add("cylinder", (4.4, 1.9, 4.0), (7.4, LOW + 2.6, 16.9), "leaf", "fabric", solid=False)
-    m.box((-7.6, LOW, 17.0), (-5.4, LOW + .85, 18.1), "stone")                # Net-mending bench.
-    m.box((-15.4, LOW, 16.6), (-12.8, LOW + .75, 18.0), "wood")               # An upturned boat.
+    m.box((6.4, LOW, 16.4), (8.4, LOW + .5, 18.0), "stone", part="bed")                   # Fig tree in a stone bed.
+    m.cylinder((7.4, LOW + .5, 17.2), .5, 2.4, "wood", part="trunk")
+    m.add("cylinder", (4.4, 1.9, 4.0), (7.4, LOW + 2.6, 16.9), "leaf", "fabric", solid=False, part="fig")
+    m.box((-7.6, LOW, 17.0), (-5.4, LOW + .85, 18.1), "stone", part="bench")                # Net-mending bench.
+    m.cylinder((-6.2, LOW, 14.3), 1.5, .008, "water", depth=1.0, part="puddle")
+    m.cylinder((9.4, LOW, 13.2), 1.1, .008, "water", depth=.8, part="puddle")
+    m.box((-15.4, LOW, 16.6), (-12.8, LOW + .75, 18.0), "wood", part="boat")               # An upturned boat.
     m.place("Sea lane", (-8, LOW, 15), "The lowest street, along the sea wall. Three stairs lead back up to the square.", loud=True)
 
     m.stairs((0, LOW, 15.2), "-z", 4.0, 3.0, look="stone", under=LOW)
@@ -84,9 +86,9 @@ def lower(m):
     for x in (-16.6, -12.9):
         m.box((x - .35, LOW, .85), (x + .35, -SLAB, 1.55), "stone")
     m.box((-14.65, LOW, 7.4), (-13.95, -SLAB, 8.1), "stone")
-    m.box((-20.6, LOW, -1.6), (-19.1, LOW + 1.9, 2.8), "wood")                # Great tuns along the back wall.
-    m.box((-17.5, LOW, -2.0), (-13.5, LOW + .5, -1.2), "wood")                # Low barrel racks.
-    m.box((-17.4, LOW, 9.9), (-14.8, LOW + 1.1, 10.6), "wood")
+    m.box((-20.6, LOW, -1.6), (-19.1, LOW + 1.9, 2.8), "wood", part="tuns")                # Great tuns along the back wall.
+    m.box((-17.5, LOW, -2.0), (-13.5, LOW + .5, -1.2), "wood", part="rack")                # Low barrel racks.
+    m.box((-17.4, LOW, 9.9), (-14.8, LOW + 1.1, 10.6), "wood", part="cupboard")
     m.stairs((-14.2, LOW, 4.95), "-x", 1.3, 3.0, look="stone", under=LOW)
     m.ramp((-19.5, LOW, 6.0), (-19.5, 0, 9.4), 1.4, look="wood")
     for x, z, t, y in ((-12.0, -1.0, LARGER, 0), (-10.8, .6, BIG, 90), (-14.8, .2, LARGER, 0), (-18.2, -.2, MID, 0), (-18.4, 3.0, SMALLER, 0),
@@ -105,9 +107,11 @@ def lower(m):
 
     m.area = "Wash house"
     m.place("Wash house", (7.5, LOW, 7), "Stone tubs behind two open arches, with the tunnel at the back.")
-    m.box((5.6, LOW, 5.2), (9.4, LOW + .75, 6.8), "stone")                    # The long washing trough.
+    m.box((5.75, LOW, 5.35), (9.25, LOW + .70, 6.65), "water", part="trough")                # The long washing trough, its rim, and two boards to scrub on.
+    for a, b in (((5.6, 5.2), (9.4, 5.5)), ((5.6, 6.5), (9.4, 6.8)), ((5.6, 5.5), (5.9, 6.5)), ((9.1, 5.5), (9.4, 6.5)), ((6.0, 5.5), (6.4, 6.5)), ((8.6, 5.5), (9.0, 6.5))):
+        m.box((a[0], LOW, a[1]), (b[0], LOW + .75, b[1]), "stone", part="trough rim")
     m.box((7.15, LOW, 10.0), (7.85, -SLAB, 10.6), "stone")
-    m.box((10.7, LOW, 3.0), (11.5, LOW + 1.0, 6.0), "wood")
+    m.box((10.7, LOW, 3.0), (11.5, LOW + 1.0, 6.0), "wood", part="cupboard")
     for x, z, t, y in ((4.3, 8.6, BIG, 90), (10.4, 8.6, LARGER, 0), (7.4, 8.4, MID, 0), (4.4, 3.7, MID, 0), (7.0, 3.8, ANY, 0), (9.6, 3.8, SMALLER, 0),
                        (6.0, 9.4, TINY, 0), (10.2, 7.0, MID, 0)):
         m.spot(x, LOW, z, t, y)
@@ -124,38 +128,41 @@ def square(m):
     m.slab((-22, -19.5, 22, 11), -SLAB, 0, [WELL, STAIR_HOLE, CHUTE], look="paving")
     m.place("Square", (-1, 0, -4), "The open middle. Fast to cross, but every window and balcony looks down on it.", loud=True)
     x, z = 1.2, -1.2                                                            # The fountain, as approved.
-    m.cylinder((x, 0, z), 2.75, .56, "water")
+    m.cylinder((x, 0, z), 2.75, .56, "water", part="fountain")
     for i in range(16):
         import math
         from layout import turn
         a = 360 * i / 16
         m.add("box", (.64, .70, .36), (x + 1.46 * math.sin(math.radians(a)), 0, z + 1.46 * math.cos(math.radians(a))), "stone", "stone",
-              q=turn((0, 1, 0), a))
-    m.cylinder((x, 0, z), .7, 1.5, "stone")
-    m.cylinder((x, 1.4, z), 1.72, .25, "stone")
-    m.cylinder((x, 1.65, z), .4, .9, "stone")
+              q=turn((0, 1, 0), a), part="fountain")
+    m.cylinder((x, 0, z), .7, 1.5, "stone", part="fountain")
+    m.cylinder((x, 1.4, z), 1.72, .25, "stone", part="fountain")
+    m.cylinder((x, 1.65, z), .4, .9, "stone", part="fountain")
+
+    for px, pz, wide, long in ((3.7, .9, 1.3, .9), (-2.6, -3.2, .9, 1.2)):        # Puddles, where the fountain splashes over.
+        m.cylinder((px, 0, pz), wide, .008, "water", depth=long, part="puddle")
 
     def stall(x, z, w, d, stripe):
-        m.box((x - w / 2, 0, z - d / 2), (x + w / 2, .88, z + d / 2), "wood")
+        m.box((x - w / 2, 0, z - d / 2), (x + w / 2, .88, z + d / 2), "wood", part="stall")
         for u in (-1, 1):
             for v in (-1, 1):
-                m.cylinder((x + u * (w / 2 + .1), 0, z + v * (d / 2 + .35)), .1, 2.35, "wood")
-        m.box((x - w / 2 - .3, 2.35, z - d / 2 - .6), (x + w / 2 + .3, 2.5, z + d / 2 + .6), "canvas:" + stripe, solid=False)
+                m.cylinder((x + u * (w / 2 + .1), 0, z + v * (d / 2 + .35)), .1, 2.35, "wood", part="post")
+        m.box((x - w / 2 - .3, 2.35, z - d / 2 - .6), (x + w / 2 + .3, 2.5, z + d / 2 + .6), "canvas:" + stripe, solid=False, part="awning")
     stall(-4.6, -6.2, 2.6, 1.0, "red")
     stall(6.4, -5.6, 2.4, 1.0, "green")
     stall(-6.6, -1.4, 1.0, 2.6, "yellow")
     stall(3.0, 7.6, 2.4, 1.0, "blue")                                         # Flowers.
 
-    m.box((6.0, 0, 4.0), (8.0, .5, 6.0), "stone")                              # The old olive tree in its bench.
-    m.cylinder((7.0, .5, 5.0), .7, 2.3, "wood")
-    m.add("cylinder", (5.0, 2.2, 5.0), (7.0, 2.5, 5.0), "leaf", "fabric", solid=False)
+    m.box((6.0, 0, 4.0), (8.0, .5, 6.0), "stone", part="bed")                              # The old olive tree in its bench.
+    m.cylinder((7.0, .5, 5.0), .7, 2.3, "wood", part="trunk")
+    m.add("cylinder", (5.0, 2.2, 5.0), (7.0, 2.5, 5.0), "leaf", "fabric", solid=False, part="olive")
 
     x0, z0, x1, z1 = WELL                                                      # The dry well: a low kerb round a hole.
     for a in ((x0 - .3, z0 - .3, x1 + .3, z0), (x0 - .3, z1, x1 + .3, z1 + .3), (x0 - .3, z0, x0, z1), (x1, z0, x1 + .3, z1)):
-        m.box((a[0], 0, a[1]), (a[2], .5, a[3]), "stone")
+        m.box((a[0], 0, a[1]), (a[2], .5, a[3]), "stone", part="kerb")
     for a in ((x0 - .15, z0 - .15), (x1 + .15, z1 + .15)):
-        m.cylinder((a[0], .5, a[1]), .12, 1.8, "wood")
-    m.box((x0 - .5, 2.3, z0 - .5), (x1 + .5, 2.5, z1 + .5), "tile", solid=False)
+        m.cylinder((a[0], .5, a[1]), .12, 1.8, "wood", part="post")
+    m.box((x0 - .5, 2.3, z0 - .5), (x1 + .5, 2.5, z1 + .5), "tile", solid=False, part="well roof")
     m.place("Dry well", (-4.55, 0, 4.2), "Jump in to drop into the tunnel. It only works downwards.", loud=True)
 
     m.wall_x(-9.5, 12.0, 10.6, 11.0, 0, .95, [O(0, 4.0, 0, 9, "gap")], "stone")  # The wall above the lane.
@@ -188,13 +195,13 @@ def tavern(m):
     m.wall_x(-20.6, -9.9, 5.6, 6.0, 0, top, [O(-11.6, 1.3)], **k)
     m.wall_x(-20.6, -9.9, -2.4, -2.1, 0, top, [O(-11.4, 1.4), O(-15.6, 2.4, 1.05, 2.1, "window"), O(-19.5, 1.3)], **k)
     m.place("Tavern", (-14, 0, 1), "The taproom, with a kitchen behind the bar. Stairs go up to the loft and down to the cellar.", loud=True)
-    m.box((-17.6, 0, -1.2), (-13.4, 1.05, -.6), "wood")                       # The bar.
-    m.box((-20.6, 0, .6), (-19.7, 2.6, 2.6), "stone")                         # Hearth.
-    m.box((-13.4, 0, 1.9), (-11.6, .82, 2.8), "wood")                         # Two long tables.
-    m.box((-17.6, 0, 1.6), (-15.4, .82, 2.5), "wood")
-    m.box((-10.5, 0, -1.9), (-9.9, 1.3, -.2), "wood")
+    m.box((-17.6, 0, -1.2), (-13.4, 1.05, -.6), "wood", part="bar")                       # The bar.
+    m.box((-20.6, 0, .6), (-19.7, 2.6, 2.6), "stone", part="hearth", face="+x")                         # Hearth.
+    m.box((-13.4, 0, 1.9), (-11.6, .82, 2.8), "wood", part="table")                         # Two long tables.
+    m.box((-17.6, 0, 1.6), (-15.4, .82, 2.5), "wood", part="table")
+    m.box((-10.5, 0, -1.9), (-9.9, 1.3, -.2), "wood", part="cupboard", face="-x")
     x0, z0, x1, z1 = STAIR_HOLE
-    m.box((x0, 0, z0 - .12), (x1, .95, z0), "wood")                           # Panelling beside the stairs down.
+    m.box((x0, 0, z0 - .12), (x1, .95, z0), "wood", part="panel")                           # Panelling beside the stairs down.
     m.stairs((-13.0, 0, 4.95), "-x", 1.3, UP, look="wood")
     m.lamp((-20.0, 1.0, 1.6), 7, "#ff9a3d", 1.6, True)
     m.lamp((-12.5, 2.5, 1.0), 5.5)
@@ -205,9 +212,9 @@ def tavern(m):
         m.spot(x, y, z, TINY)
     m.area = "Kitchen"
     m.place("Kitchen", (-14.6, 0, -3.2), "Pots and copper. Windows you can climb through, and a back door to the cooper's yard.")
-    m.box((-16.0, 0, -5.4), (-13.2, .88, -4.2), "wood")
-    m.box((-20.6, 0, -6.2), (-19.6, 1.0, -3.4), "stone")
-    m.box((-10.4, 0, -3.6), (-9.9, 1.9, -2.4), "wood")
+    m.box((-16.0, 0, -5.4), (-13.2, .88, -4.2), "wood", part="counter")
+    m.box((-20.6, 0, -6.2), (-19.6, 1.0, -3.4), "stone", part="stove", face="+x")
+    m.box((-10.4, 0, -3.6), (-9.9, 1.9, -2.4), "wood", part="shelves", face="-x")
     for x, z, t, y in ((-18.4, -3.2, MID, 0), (-12.2, -3.4, ANY, 0), (-11.0, -6.4, MID, 0), (-14.6, -6.4, BIG, 0), (-19.4, -6.6, TINY, 0), (-17.2, -4.8, TINY, 0)):
         m.spot(x, 0, z, t, y)
     for x, y, z in ((-15.4, .88, -4.8), (-13.8, .88, -4.7), (-20.1, 1.0, -5.4), (-20.1, 1.0, -4.2)):
@@ -217,17 +224,17 @@ def tavern(m):
     m.place("Vine terrace", (-13, 0, 8.2), "Tables under a vine roof. The barrel slide goes down to the cellar from here.")
     m.wall_x(-19.5, -9.5, 10.6, 11.0, 0, .95, look="stone")
     m.wall_z(6.0, 10.6, -21.0, -20.6, 0, 2.4, look="stone")
-    m.box((-9.8, 0, 6.0), (-9.2, .8, 7.3), "stone")
-    m.box((-9.8, 0, 9.6), (-9.2, .8, 10.6), "stone")
+    m.box((-9.8, 0, 6.0), (-9.2, .8, 7.3), "stone", part="planter")
+    m.box((-9.8, 0, 9.6), (-9.2, .8, 10.6), "stone", part="planter")
     x0, z0, x1, z1 = CHUTE
-    m.box((x0 - .2, 0, z0 - .2), (x1 + .2, .45, z0), "wood")
-    m.box((x0 - .2, 0, z0), (x0, .45, z1), "wood")
-    m.box((x1, 0, z0), (x1 + .2, .45, z1), "wood")
+    m.box((x0 - .2, 0, z0 - .2), (x1 + .2, .45, z0), "wood", part="panel")
+    m.box((x0 - .2, 0, z0), (x0, .45, z1), "wood", part="panel")
+    m.box((x1, 0, z0), (x1 + .2, .45, z1), "wood", part="panel")
     for x in (-15.4, -9.6):
         for z in (6.6, 10.4):
-            m.cylinder((x, 0, z), .16, 2.6, "wood")
-    m.box((-15.8, 2.6, 6.2), (-9.3, 2.85, 10.8), "leaf", solid=False)
-    m.box((-14.2, 0, 8.0), (-12.4, .8, 8.9), "wood")
+            m.cylinder((x, 0, z), .16, 2.6, "wood", part="post")
+    m.box((-15.8, 2.6, 6.2), (-9.3, 2.85, 10.8), "leaf", solid=False, part="vines")
+    m.box((-14.2, 0, 8.0), (-12.4, .8, 8.9), "wood", part="table")
     for x, z, t, y in ((-14.6, 6.8, ANY, 0), (-10.6, 6.9, MID, 0), (-11.0, 9.6, LARGER, 0), (-15.0, 9.8, SMALLER, 0), (-17.4, 7.0, ANY, 0), (-17.2, 9.6, MID, 0),
                        (-15.8, 8.4, SMALLER, 90)):
         m.spot(x, 0, z, t, y)
@@ -246,8 +253,8 @@ def yard(m):
     # Shed: open at the front, with a roof that can be walked on.
     m.ramp((-17.9, 2.35, -11.0), (-17.9, 3.25, -7.5), 5.4, thick=.2, look="tile")
     for x in (-20.4, -15.4):
-        m.box((x - .12, 0, -10.9), (x + .12, 2.2, -10.66), "wood")
-    m.box((-20.6, 0, -9.6), (-19.6, 1.1, -7.5), "wood")
+        m.box((x - .12, 0, -10.9), (x + .12, 2.2, -10.66), "wood", part="post")
+    m.box((-20.6, 0, -9.6), (-19.6, 1.1, -7.5), "wood", part="counter")
     for x, z, t, y in ((-16.2, -8.4, ANY, 0), (-19.0, -11.8, BIG, 0), (-17.2, -13.8, LARGER, 0), (-13.0, -13.8, ANY, 0), (-12.8, -11.0, SMALLER, 0),
                        (-13.0, -8.2, MID, 0), (-15.0, -11.6, BIG, 40), (-19.9, -13.8, MID, 0), (-18.8, -9.9, SMALLER, 0)):
         m.spot(x, 0, z, t, y)
@@ -281,8 +288,8 @@ def arcade(m):
     m.wall_x(-12.0, 9.0, -11.5, -11.0, 0, top, bays + [O(6.0, 3.2, .9, 2.3, "window")], **k)
     m.wall_x(-12.0, 9.0, -15.0, -14.6, 0, top, [O(-7.4, 1.6, 0, 2.4), O(1.2, 1.6, 0, 2.4)], **k)
     m.wall_z(-14.6, -11.5, -12.0, -11.6, 0, top, [O(-12.6, 1.8, 0, 2.5, "arch")], **k)
-    m.box((-5.4, 0, -14.6), (-3.0, .9, -13.9), "wood")
-    m.box((-1.6, 0, -14.6), (-.3, 1.5, -14.0), "wood")
+    m.box((-5.4, 0, -14.6), (-3.0, .9, -13.9), "wood", part="counter")
+    m.box((-1.6, 0, -14.6), (-.3, 1.5, -14.0), "wood", part="shelves", face="+z")
     for x, z, t, y in ((-10.8, -14.0, MID, 0), (-9.2, -13.8, LARGER, 0), (-5.6, -12.2, SMALLER, 0), (-2.6, -13.0, ANY, 0), (-.2, -12.2, MID, 0), (2.4, -13.8, ANY, 90),
                        (-8.6, -12.2, TINY, 0)):
         m.spot(x, 0, z, t, y)
@@ -294,8 +301,8 @@ def arcade(m):
     m.place("Cheese shop", (6, 0, -12.6), "One small room with two doors and a serving hatch you can jump through.", loud=True)
     m.wall_z(-14.6, -11.5, 2.9, 3.2, 0, top, [O(-13.9, 1.3)], **k)
     m.wall_z(-14.6, -11.5, 8.6, 9.0, 0, top, [O(-12.4, 1.3)], **k)
-    m.box((4.6, 0, -12.4), (7.4, .88, -11.8), "wood")
-    m.box((5.0, 0, -14.6), (8.4, .5, -14.1), "wood")
+    m.box((4.6, 0, -12.4), (7.4, .88, -11.8), "wood", part="counter")
+    m.box((5.0, 0, -14.6), (8.4, .5, -14.1), "wood", part="rack")
     for x, z, t in ((3.9, -11.9, SMALLER), (6.0, -13.3, MID), (8.1, -13.8, MID), (3.8, -12.9, TINY)):
         m.spot(x, 0, z, t)
     for x, y, z in ((5.1, .88, -12.1), (6.6, .88, -12.1), (5.6, .5, -14.35), (7.4, .5, -14.35)):
@@ -316,10 +323,10 @@ def bakery(m):
     m.wall_x(12.4, 21.0, -10.0, -9.6, 0, top, [O(18.0, 1.4), O(14.4, 1.4, .9, 2.2, "window")], **k)
     m.wall_x(12.4, 20.6, -.4, 0, 0, top, [O(19.4, 1.3)], **k)
     m.wall_z(-9.6, -.4, 16.3, 16.6, 0, top, [O(-8.0, 1.4), O(-2.0, 1.4)], **k)
-    m.box((19.0, 0, -6.8), (20.6, 2.3, -3.6), "brick")                        # Oven.
-    m.box((13.2, 0, -5.9), (13.9, .95, -4.4), "wood")
-    m.box((15.6, 0, -6.6), (16.3, 1.9, -3.4), "wood")                         # Bread shelves.
-    m.box((17.4, 0, -6.0), (18.2, .86, -4.2), "wood")
+    m.box((19.0, 0, -6.8), (20.6, 2.3, -3.6), "brick", part="oven", face="-x")                        # Oven.
+    m.box((13.2, 0, -5.9), (13.9, .95, -4.4), "wood", part="counter")
+    m.box((15.6, 0, -6.6), (16.3, 1.9, -3.4), "wood", part="shelves", face="-x")                         # Bread shelves.
+    m.box((17.4, 0, -6.0), (18.2, .86, -4.2), "wood", part="counter")
     for x, z, t, y in ((13.2, -8.8, BIG, 0), (15.6, -8.9, SMALLER, 0), (13.2, -1.1, ANY, 0), (15.6, -1.2, MID, 0), (14.8, -3.0, TINY, 0), (17.2, -8.9, MID, 0),
                        (19.8, -8.6, LARGER, 90), (17.4, -.9, SMALLER, 0), (19.9, -2.4, MID, 0), (17.0, -3.4, TINY, 0)):
         m.spot(x, 0, z, t, y)
@@ -332,10 +339,10 @@ def bakery(m):
     m.place("Baker's court", (15, 0, -13), "A sunny yard behind the shops. Hunters start here, with five ways out.")
     m.stairs((13.8, 0, -14.2), "-x", 1.6, UP, look="stone", under=0)
     m.rail((13.8, 0, -13.37), (9.0, UP, -13.37), .95)
-    m.box((17.2, 0, -18.5), (21.0, .9, -17.3), "wood")                        # Woodpile under a lean-to.
+    m.box((17.2, 0, -18.5), (21.0, .9, -17.3), "wood", part="logs")                        # Woodpile under a lean-to.
     m.ramp((19.1, 2.2, -16.6), (19.1, 2.9, -18.5), 3.9, thick=.18, look="tile")
     for x in (17.3, 20.9):
-        m.box((x - .1, 0, -16.8), (x + .1, 2.1, -16.6), "wood")
+        m.box((x - .1, 0, -16.8), (x + .1, 2.1, -16.6), "wood", part="post")
     for x, z, t, y in ((10.2, -17.7, BIG, 0), (12.8, -17.8, MID, 0), (15.4, -17.6, ANY, 0), (20.2, -14.8, LARGER, 90), (20.0, -11.2, ANY, 90), (16.2, -10.9, SMALLER, 0),
                        (13.4, -12.2, SMALLER, 0), (9.8, -12.6, TINY, 0), (14.8, -14.0, MID, 0)):
         m.spot(x, 0, z, t, y)
@@ -352,16 +359,16 @@ def potter(m):
     m.wall_z(0, 11.0, 12.0, 12.4, 0, 2.2, [O(4.6, 2.2, 0, 9, "gap"), O(9.2, 1.3, 0, 9, "gap")], look="stone")
     m.wall_z(0, 11.0, 21.0, 21.5, 0, 4.6, look="plaster:cream")
     m.wall_x(12.4, 19.5, 10.6, 11.0, 0, .95, look="stone")
-    m.cylinder((19.0, 0, 3.2), 2.8, 1.7, "brick")                             # The kiln.
-    m.cylinder((19.0, 1.7, 3.2), 1.9, .7, "brick")
+    m.cylinder((19.0, 0, 3.2), 2.8, 1.7, "brick", part="kiln")                             # The kiln.
+    m.cylinder((19.0, 1.7, 3.2), 1.9, .7, "brick", part="kiln")
     m.stairs((13.6, 0, .75), "+x", 1.4, UP, look="stone", under=0)
     m.rail((13.6, 0, 1.48), (18.4, UP, 1.48), .95)
     for x in (13.0, 17.4):                                                    # Drying shelter with a tiled roof.
         for z in (7.0, 10.2):
-            m.box((x - .1, 0, z - .1), (x + .1, 2.2, z + .1), "wood")
+            m.box((x - .1, 0, z - .1), (x + .1, 2.2, z + .1), "wood", part="post")
     m.ramp((15.2, 2.3, 6.4), (15.2, 3.0, 10.7), 5.2, thick=.2, look="tile")
-    m.box((13.4, 0, 9.6), (17.0, .5, 10.3), "wood")
-    m.box((14.2, 0, 5.4), (15.6, .8, 6.2), "wood")
+    m.box((13.4, 0, 9.6), (17.0, .5, 10.3), "wood", part="rack")
+    m.box((14.2, 0, 5.4), (15.6, .8, 6.2), "wood", part="counter")
     for x, z, t, y in ((13.4, 2.4, ANY, 0), (16.4, 2.5, MID, 0), (13.2, 6.4, SMALLER, 0), (17.0, 4.6, SMALLER, 0), (20.2, 5.8, BIG, 90), (18.6, 6.6, MID, 0),
                        (20.3, 8.4, MID, 0), (18.6, 9.8, ANY, 0), (15.0, 8.4, LARGER, 0), (13.2, 8.2, MID, 0), (20.3, .8, SMALLER, 0), (18.0, 8.0, TINY, 0)):
         m.spot(x, 0, z, t, y)
@@ -385,11 +392,11 @@ def upstairs(m):
     m.wall_x(-20.6, -9.9, 5.6, 6.0, UP, roof, [O(-11.4, 1.3, .9, 2.0, "window"), O(-19.4, 1.1, .9, 2.0, "window")], **k)
     m.wall_x(-20.6, -9.9, -2.6, -2.2, UP, roof, [O(-12.0, 1.4, 0, 2.2), O(-18.6, 1.3, 0, 2.2)], **k)
     m.wall_z(-2.2, 2.4, -15.6, -15.4, UP, roof, [O(1.2, 1.4, 0, 2.2)], **k)
-    m.box((-17.8, UP, 4.18), (-13.0, UP + .95, 4.3), "wood")
-    m.box((-13.1, UP, 4.3), (-12.98, UP + .95, 5.6), "wood")
-    m.box((-20.4, UP, -1.9), (-18.5, UP + .55, -.4), "wood")                  # Beds.
-    m.box((-14.9, UP, -1.9), (-13.0, UP + .55, -.4), "wood")
-    m.box((-10.5, UP, -1.9), (-9.9, UP + 1.0, -.4), "wood")
+    m.box((-17.8, UP, 4.18), (-13.0, UP + .95, 4.3), "wood", part="panel")
+    m.box((-13.1, UP, 4.3), (-12.98, UP + .95, 5.6), "wood", part="panel")
+    m.box((-20.4, UP, -1.9), (-18.5, UP + .55, -.4), "wood", part="bed for people")                  # Beds.
+    m.box((-14.9, UP, -1.9), (-13.0, UP + .55, -.4), "wood", part="bed for people")
+    m.box((-10.5, UP, -1.9), (-9.9, UP + 1.0, -.4), "wood", part="cupboard", face="-x")
     m.box((-9.5, low, -.4), (-8.0, UP, 2.8), "trim")                          # Balcony.
     m.rail((-8.03, UP, -.4), (-8.03, UP, 2.8))
     m.rail((-9.5, UP, -.37), (-8.0, UP, -.37))
@@ -420,12 +427,12 @@ def upstairs(m):
     m.wall_x(-9.5, 9.0, -11.3, -11.0, UP, UP + .85, look="trim")
     m.wall_x(-12.0, 9.0, -15.0, -14.7, UP, UP + .85, look="trim")
     m.wall_z(-14.7, -11.0, -12.0, -11.7, UP, UP + .85, look="trim")
-    m.box((-3.4, UP, -15.0), (.4, 9.6, -12.9), "plaster:cream")               # The bell tower.
+    m.box((-3.4, UP, -15.0), (.4, 9.6, -12.9), "plaster:cream", part="tower")               # The bell tower.
     for x in (3.0, 8.0):
         for z in (-14.4, -11.6):
-            m.cylinder((x, UP, z), .14, 2.4, "wood")
-    m.box((2.6, UP + 2.4, -14.8), (8.4, UP + 2.6, -11.2), "leaf", solid=False)
-    m.box((4.4, UP, -14.6), (6.6, UP + .5, -14.0), "wood")
+            m.cylinder((x, UP, z), .14, 2.4, "wood", part="post")
+    m.box((2.6, UP + 2.4, -14.8), (8.4, UP + 2.6, -11.2), "leaf", solid=False, part="vines")
+    m.box((4.4, UP, -14.6), (6.6, UP + .5, -14.0), "wood", part="rack")
     for x, z, t, y in ((-10.8, -13.8, LARGER, 0), (-8.6, -11.9, SMALLER, 0), (-6.4, -14.0, ANY, 0), (-4.4, -11.9, TINY, 0), (1.4, -14.0, MID, 0), (2.0, -11.9, SMALLER, 0),
                        (3.8, -13.6, ANY, 0), (7.4, -12.0, MID, 0)):
         m.spot(x, UP, z, t, y)
@@ -433,14 +440,14 @@ def upstairs(m):
     m.spot(6.1, UP + .5, -14.3, TINY)
 
     m.area = "Catwalk"
-    m.box((9.0, low + .15, -12.9), (13.6, UP, -11.4), "wood")
-    m.box((12.1, low + .15, -11.4), (13.6, UP, -10.0), "wood")
+    m.box((9.0, low + .15, -12.9), (13.6, UP, -11.4), "wood", part="deck")
+    m.box((12.1, low + .15, -11.4), (13.6, UP, -10.0), "wood", part="deck")
     m.rail((9.0, UP, -11.43), (12.1, UP, -11.43), look="iron")
     m.rail((9.0, UP, -12.87), (13.6, UP, -12.87), look="iron")
     m.rail((13.57, UP, -12.9), (13.57, UP, -10.0), look="iron")
     m.rail((12.13, UP, -11.4), (12.13, UP, -10.0), look="iron")
     for x, z in ((13.4, -12.7), ):
-        m.box((x - .1, 0, z - .1), (x + .1, low + .15, z + .1), "wood")
+        m.box((x - .1, 0, z - .1), (x + .1, low + .15, z + .1), "wood", part="post")
 
     m.area = "Bakery roof"
     m.slab((12.0, -10.0, 21.0, 0), low, UP, look="paving:warm")
@@ -453,8 +460,8 @@ def upstairs(m):
     m.box((18.4, low, 0), (20.2, UP, 1.45), "stone")                           # Landing of the outside stair.
     m.rail((20.17, UP, 0), (20.17, UP, 1.45))
     m.rail((18.4, UP, 1.42), (20.2, UP, 1.42))
-    m.box((17.6, UP, -7.4), (20.7, UP + 2.4, -4.6), "plaster:cream")          # Dovecote.
-    m.box((14.0, UP, -5.0), (15.6, UP + .5, -4.2), "wood")
+    m.box((17.6, UP, -7.4), (20.7, UP + 2.4, -4.6), "plaster:cream", part="dovecote")          # Dovecote.
+    m.box((14.0, UP, -5.0), (15.6, UP + .5, -4.2), "wood", part="rack")
     for x, z, t, y in ((13.2, -8.8, SMALLER, 0), (15.6, -8.8, BIG, 0), (19.6, -8.7, ANY, 0), (13.2, -3.0, ANY, 90), (16.4, -5.8, MID, 0), (16.6, -1.2, LARGER, 0),
                        (14.0, -1.0, MID, 0), (20.0, -3.4, SMALLER, 0), (19.9, -1.0, MID, 0)):
         m.spot(x, UP, z, t, y)
@@ -513,7 +520,7 @@ def starts(m):
     m.zone("Bakery", "interior", (12, 0, -10), (21, UP - .2, 0))
     m.zone("Back alley", "stone", (-21, 0, -19), (9, 6.4, -15))
     m.zone("Everywhere else", "plaza", m.lo, m.hi)
-    for at in ((-9.2, 2.4, -.2), (-9.2, 2.4, 2.6), (12 - .3, 2.4, -1.7), (-12.4, 2.4, -6.9), (3.0, 2.5, -10.7), (-21, 2.3, 8), (12, LOW + 2.2, 11.4), (-10, LOW + 2.2, 11.5)):
+    for at in ((-9.2, 2.4, -.2), (-9.2, 2.4, 2.6), (12 - .3, 2.4, -1.7), (-12.4, 2.4, -6.9), (3.0, 2.5, -10.7), (-20.3, 2.3, 8), (12, LOW + 2.2, 11.4), (-10, LOW + 2.2, 12.6)):
         m.lamp(at, 4.5, flicker=True)
     for at in ((-15, LOW + 2.2, 1.2), (-12, LOW + 2.2, 8.2), (-3, LOW + 2.2, 4.2), (7.4, LOW + 2.2, 4.0)):
         m.lamp(at, 6, flicker=True)

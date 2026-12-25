@@ -1,13 +1,15 @@
 # Maps
 
-A map begins as a layout in plain blocks. It is played and approved like that before any finished art is made.
+A map begins as a layout in plain blocks. It is played and approved like that before any finished art is made. The
+finished art is then generated from the same layout, so what is drawn and what is solid cannot drift apart.
 
 | File | Holds |
 | :--- | :--- |
 | `<map>.py` | One map's layout: rooms, stairs, spots for objects, starting places, lamps, sounds and place names |
 | `layout.py` | The parts every layout is made of, such as walls with openings, floors with holes, stairs and railings |
 | `build.py` | Writes `content/maps/<map>/map.json`, the file the match rules read |
-| `review/` | The page that shows a layout: a model to turn, its floors, escape routes, and a walk at eye level |
+| `finish/` | Makes `content/maps/<map>/map.glb`, the finished art, from the layout |
+| `review/` | The pages that show a map: `pack.py` for a layout and `pack_finished.py` for the finished art |
 
 ```bash
 python3 art/maps/build.py village                               # after every change to the layout
@@ -15,6 +17,31 @@ build/game/map_check village content                            # can anyone get
 build/game/bot_matches 6 4 0.5 village content                  # who wins?
 python3 art/maps/review/pack.py village build /tmp/village-page # the page
 ```
+
+## Finished art
+
+```bash
+python3 art/maps/finish/sheets.py SHEETS                          # the surfaces, once: slow, and needs Blender's bpy
+python3 art/maps/finish/make.py village SHEETS                    # the model, after every change to the layout: seconds
+python3 art/maps/finish/preview.py village content/maps/village/map.glb OUT square tavern   # pictures, with bpy
+python3 art/maps/review/pack_finished.py village content/maps/village/map.glb build OUT     # the page to walk through
+```
+
+| File in `finish/` | Holds |
+| :--- | :--- |
+| `sheets.py` | Eleven surface sheets, photographed straight down from the approved materials: paving, masonry, planks, foliage and so on |
+| `mesh.py`, `surfaces.py` | Making shapes that are laid out on those sheets, and the walls and floors, without the parts nobody can see |
+| `parts.py` | What is built more than once: windows, doors, shutters, awnings, roofs, railings, furniture, plants |
+| `builder.py` | The steps that are the same for every map |
+| `plaza.py` | What only the village has: its colours, its fountain, stalls and trees, and what stands around it |
+
+- A solid in the layout has a `part` name when `finish/` draws something other than a plain block for it. Whatever is
+  drawn fills its solid: tables are draped and counters are closed, because the server hides what is behind a solid.
+- Decoration never looks like an object of the round. No loose pots, crates or chairs that are only for show.
+- Pieces are 8 metres or less and use one material each. The village has 660 of them and 670,000 triangles.
+- Grass is its own piece for each square, with the piece's origin at the height of its floor, and a material called
+  `Grass`. The game sways it and bends it away from whoever walks through.
+- Water, down to the smallest puddle, is a solid made of `water` in the layout, so that steps and shots splash.
 
 ## Rules for a layout
 
@@ -24,5 +51,5 @@ python3 art/maps/review/pack.py village build /tmp/village-page # the page
 - The outer walls are at least 0.5 m thick, and the ground has no gaps.
 - A wall not marked `seeThrough` hides what is behind it even on the server, so it must be drawn solid.
 - Every shop and yard has at least two ways out.
-- Aim for 250 to 350 objects in a round. More than 400 has not been measured.
+- Aim for 300 to 380 objects in a round. More objects help the Props, and more than 400 has not been measured.
 - Hunters should win 45 to 55 of 100 rounds between bots of skill 0.5.

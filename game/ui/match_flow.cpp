@@ -75,12 +75,13 @@ void MatchFlow::leave() {
 
 void MatchFlow::fail(std::string why) {
     leave();
-    menu_.problem = note_ = std::move(why);
+    menu_.problem = std::move(why);
 }
 
 void MatchFlow::begin(const Profile& profile, MapId map, bool for_friends) {
     leave();
     menu_.problem.clear();
+    menu_.joining = false;
     MatchSetup setup;
     setup.content = services_.content;
     setup.map = map;
@@ -101,6 +102,7 @@ void MatchFlow::begin(const Profile& profile, MapId map, bool for_friends) {
 void MatchFlow::join(const Profile& profile, const std::string& code) {
     leave();
     menu_.problem.clear();
+    menu_.joining = true;  // Stays when it fails, so that the menus can say what failed.
     const Session::Connect connect = services_.reach ? services_.reach(code) : nullptr;
     if (!connect) return fail("That is not an invite code. Check it with your friend.");
     session_ = Session::join(card_of(profile, services_.player_name), services_.content, connect);
