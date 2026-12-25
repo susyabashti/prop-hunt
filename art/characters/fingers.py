@@ -212,7 +212,7 @@ def edge(t, col="#2b2724", worn="#6b6157"):
 def leather(t, col="#22201f", worn="#5d544b", thread="#8a7f70", seed=13, studs=None):
     """A short leather glove without fingertips: hemmed cuts, a seam round the thumb, darts over the knuckles, a strap at the wrist.
     studs = the colour of a row of metal studs across the knuckles."""
-    rd, lat, al, s = t.get("ridge"), t.get("lat"), t.get("along"), t.get("s")
+    rd, lat, al = t.get("ridge"), t.get("lat"), t.get("along")
     b = (t.N * t.get("back")).sum(1)
     palm = step(-0.1, -0.6, b)
     C, h, r = st.leather(t, col, worn, 0.12 + 0.60 * step(0.0022, 0.0, t.hem) + np.clip(rd * 200, -0.1, 0.35), 1.1, 0.50, seed, 1.4)
