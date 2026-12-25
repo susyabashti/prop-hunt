@@ -430,7 +430,7 @@ void everything_stands_on_the_ground() {
     };
     size_t fewest = 1000;
     int locked = 0;
-    for (uint64_t seed = 1; seed <= 12; ++seed) {
+    for (uint64_t seed = 1; seed <= 20; ++seed) {
         BotMatch game(Rules{}, uint32_t(seed));
         const Match& m = game.match;
         while (m.round().stage != Stage::kHiding) game.step();
