@@ -270,6 +270,9 @@ using namespace ph;
         const std::string content = content_folder(_arguments);
         _interface->connect(online_services(content, name.length ? name.UTF8String : "Player"));
         _interface->start_sound(content, !_playTest);
+        std::string missing;
+        _interface->interface().credits = read_credits(content, missing);
+        if (!missing.empty()) NSLog(@"%s", missing.c_str());
         _worlds = std::make_unique<WorldKeeper>(_view.metalLayer.device, MTLPixelFormatBGR10A2Unorm, content, _interface->overlay());
         __weak GameAppDelegate* weak = self;
         _unseen = [NSTimer timerWithTimeInterval:1.0 / 30 repeats:YES block:^(NSTimer*) { [weak playUnseen]; }];
@@ -588,8 +591,8 @@ using namespace ph;
     [self prepareMatch];
     const ControlState controls = _interface->update(passed, {float(size.width), float(size.height)});
 
-    // The match takes the mouse as soon as no menu needs it, and gives it back when one does.
-    const BOOL menus = ui.wants_pointer();
+    // The match takes the mouse as soon as nothing on screen needs it, and gives it back when something does.
+    const BOOL menus = ui.wants_pointer() || ui.borrows_pointer();
     if (menus != _view.menus) {
         _view.menus = menus;
         if (menus) [_view letGo];

@@ -77,6 +77,8 @@ flowchart LR
 - A voice is heard about a tenth of a second after it was said, plus the way there. A lost message is made up from
   the one after it.
 - The mark beside a name follows the messages that reach the server, so your own shows that you are heard.
+- **One teammate can be muted**, in the lobby and in the scores. `Session::mute()` drops their messages on arrival, so
+  nobody else is told, and forgets it when they leave.
 
 `GameAudio::talk()` runs all of it once a frame. While `wants_microphone()`, a platform hands what the microphone hears
 to `my_voice().feed()`, at any rate. On a Mac that is `platforms/macos/audio/microphone`.

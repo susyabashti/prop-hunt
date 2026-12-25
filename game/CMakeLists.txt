@@ -70,6 +70,7 @@ add_library(game STATIC
   ui/atlas.cpp
   ui/catalogue.cpp
   ui/credits.cpp
+  ui/credits_page.cpp
   ui/dialogs.cpp
   ui/draw.cpp
   ui/hud.cpp
@@ -82,6 +83,7 @@ add_library(game STATIC
   ui/settings_screen.cpp
   ui/ui.cpp)
 target_include_directories(game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+set_source_files_properties(ui/credits_page.cpp PROPERTIES COMPILE_DEFINITIONS PH_VERSION="${PROJECT_VERSION}")
 find_package(Threads REQUIRED)
 target_link_libraries(game PUBLIC Jolt Threads::Threads PRIVATE stb_vorbis opus)
 

@@ -150,7 +150,7 @@ void Interface::team_list(const HudState& hud, bool above_health) {
         const bool here = m.alive && m.connected;
         const TextStyle t = body(15, kPaper.with(here ? 1 : 0.84f));
         const std::string state = here ? "" : m.connected ? ", popped" : ", offline";
-        float extras = 12 + (m.talking ? 27 : 0) + (m.alive && m.form >= 0 ? 32 : 0);
+        float extras = 12 + (m.talking || m.muted ? 27 : 0) + (m.alive && m.form >= 0 ? 32 : 0);
         std::string words = m.name + state;
         const bool cross = !here && p.measure(words, t) > widest - 43 - extras;  // Says the same in less room, as the scoreboard does.
         if (cross) words = m.name, extras += 22;
@@ -160,7 +160,7 @@ void Interface::team_list(const HudState& hud, bool above_health) {
         ui_.player_badge({32, y, 34, 34}, player_colour(m.colour).with(here ? 1 : 0.55f), m.team == Team::kProps, 2, 10);
         float x = 75 + p.text(words, 75, y + 7, t) + 9;
         if (cross) p.icon("close", {x - 1, y + 9, 16, 16}, t.colour), x += 22;
-        if (m.talking) p.icon("sound", {x, y + 8, 18, 18}, kSun), x += 27;
+        if (m.talking || m.muted) p.icon(m.muted ? "muted" : "sound", {x, y + 8, 18, 18}, m.muted ? kPaper : kSun), x += 27;
         if (m.alive && m.form >= 0) p.picture(form_picture(m.form), {x, y + 3, 28, 28});
         y += 41;
     }

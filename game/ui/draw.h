@@ -110,7 +110,9 @@ public:
     // Digits in equal cells, so a clock does not wobble. `x` is the middle.
     float digits(std::string_view s, float x, float y, const TextStyle& style);
     static float digits_width(std::string_view s, float size);
-    // Breaks lines to fit. Returns the height.
+    // Where to break lines so that they fit.
+    std::vector<std::string_view> lines(std::string_view s, float width, const TextStyle& style) const;
+    // Draws such lines. Returns the height.
     float paragraph(std::string_view s, float x, float y, float width, float line_step, const TextStyle& style);
 
 private:

@@ -133,7 +133,7 @@ void InterfaceHost::save_settings() const {
 
 void InterfaceHost::handle(const InputEvent& e) {
     interface_->handle(e);
-    if (!interface_->wants_pointer() || e.what != InputEvent::What::kPress) controls_.handle(e);
+    if (!interface_->keeps(e)) controls_.handle(e);
 }
 
 void InterfaceHost::show(float seconds, float2 pixels, const MenuState& menus, const HudState& match) {

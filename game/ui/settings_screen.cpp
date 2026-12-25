@@ -1,4 +1,4 @@
-// The five pages of Settings.
+// The pages of Settings.
 #include <algorithm>
 #include <cstdio>
 
@@ -287,7 +287,7 @@ void Interface::settings_screen() {
         }
     }
     const bool leave = header("Settings");
-    if (ui_.link(Ui::id("reset"), {1230, 42, 180, 44}, "Reset this page", "", kPaper, true)) {
+    if (page_ != SettingsPage::kCredits && ui_.link(Ui::id("reset"), {1230, 42, 180, 44}, "Reset this page", "", kPaper, true)) {
         const Settings fresh;
         switch (page_) {
             case SettingsPage::kGraphics:
@@ -309,11 +309,12 @@ void Interface::settings_screen() {
                 settings.text_size = fresh.text_size, settings.show_sounds = fresh.show_sounds, settings.team_colours = fresh.team_colours, settings.soften_flashes = fresh.soften_flashes;
                 settings.reduce_motion = fresh.reduce_motion, settings.solid_panels = fresh.solid_panels, settings.read_aloud = fresh.read_aloud, settings.tuning.press_once = fresh.tuning.press_once;
                 break;
+            case SettingsPage::kCredits:
             case SettingsPage::kCount: break;
         }
     }
 
-    static const std::pair<const char*, const char*> tabs[] = {{"graphics", "Graphics"}, {"keyboard", "Controls"}, {"loadout", "Crosshair"}, {"sound", "Sound"}, {"accessibility", "Accessibility"}};
+    static const std::pair<const char*, const char*> tabs[] = {{"graphics", "Graphics"}, {"keyboard", "Controls"}, {"loadout", "Crosshair"}, {"sound", "Sound"}, {"accessibility", "Accessibility"}, {"credits", "Credits"}};
     int page = int(page_);
     for (int i = 0; i < int(SettingsPage::kCount); ++i) {
         const Rect r{40, 128 + 70 * float(i), 232, 60};
@@ -345,9 +346,10 @@ void Interface::settings_screen() {
         case SettingsPage::kCrosshair: crosshair_page(); break;
         case SettingsPage::kSound: sound_page(); break;
         case SettingsPage::kAccessibility: accessibility_page(); break;
+        case SettingsPage::kCredits: credits_page(); break;
         case SettingsPage::kCount: break;
     }
-    ui_.hints(40, 842, {{"↑ ↓", "↑ ↓", "Move"}, {"← →", "← →", "Change"}, {"Q E", "L1 R1", "Switch page"}, {"Esc", "pad-circle", "Save and go back"}});
+    if (page_ != SettingsPage::kCredits) ui_.hints(40, 842, {{"↑ ↓", "↑ ↓", "Move"}, {"← →", "← →", "Change"}, {"Q E", "L1 R1", "Switch page"}, {"Esc", "pad-circle", "Save and go back"}});
 
     if (list_.id && !ui_.asleep) {
         ui_.raise_layer();
