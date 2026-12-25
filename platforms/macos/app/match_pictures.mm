@@ -59,7 +59,7 @@ bool run_match(const std::vector<std::string>& args, int& code) {
     renderer->resize(w, h);
     std::unique_ptr<InterfaceHost> hud;
     if (!has_option(args, "--no-hud")) {
-        if (!(hud = InterfaceHost::create(device, MTLPixelFormatBGRA8Unorm, error))) {
+        if (!(hud = InterfaceHost::create(device, MTLPixelFormatBGRA8Unorm, content, error))) {
             fprintf(stderr, "%s\n", error.c_str());
             return true;
         }

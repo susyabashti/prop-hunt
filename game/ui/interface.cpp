@@ -25,6 +25,7 @@ void Interface::show(Screen screen) {
     list_ = {};
     waiting_ = Action::kCount;
     ui_.forget_focus();
+    if (screen == Screen::kHunters) open_picker();
 }
 
 void Interface::show_settings(SettingsPage page) {
@@ -235,6 +236,7 @@ void Interface::draw(Screen screen) {
         case Screen::kLobby: lobby(); break;
         case Screen::kLoadout: loadout(); break;
         case Screen::kSkins: skins(); break;
+        case Screen::kHunters: hunter_picker(); break;
         case Screen::kSettings: settings_screen(); break;
         case Screen::kPause: pause(); break;
         case Screen::kMatch:
@@ -272,6 +274,7 @@ void Interface::backdrop(Screen screen, float weight) {
             p.veil(kNone, max(10.f, least), 1.15f);
             down(0, 0.4f, 0.42f, 0.1f), down(0.4f, 1, 0.1f, 0.45f);
             break;
+        case Screen::kHunters: hunter_place(); break;
         case Screen::kSettings: {
             // The world shows through a window, so graphics and aim point changes can be seen at once.
             Rect window;

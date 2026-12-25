@@ -47,6 +47,29 @@ The loader refuses a file that breaks one of these limits, and says why.
   Hunters' materials marked two-sided are too, and so is all that the player holds in first person. Everything else
   is drawn from the front only, even when marked two-sided, because most tools mark every material.
 
+### Choosing a Hunter
+
+The screen for choosing a Hunter shows everyone listed in `content/characters/hunters.json`, in that order. To add one,
+put their files next to it and add an entry. The screen needs no new code, and the build draws the portrait and the
+picture of their gloves from the model.
+
+| Field | Holds |
+| :--- | :--- |
+| `id`, `name`, `model` | The name in files, the name players see, and the model |
+| `line` | Two or three words under the name, such as "Weathered lawman" |
+| `about` | One or two sentences about them |
+| `says` | Something they say, without quotation marks |
+| `gloves` | What their own gloves are called. Without it, the screen shows none |
+
+- **`<id>-show.glb`** is optional and holds only movements for this screen, on the bones of the model: `idle-<weapon>`,
+  a calm stand that loops, and `picked-<weapon>`, a greeting that ends where the idle begins. Without the file they
+  stand as `idle` in their model has them. A clip's extras may hold `faces`, a list of `name`, `start` and `end` in
+  seconds, for the expressions that go with it.
+- The weapon is held by the node `weapon` in that file. Make the file again when the model's skeleton changes.
+- Gloves are the parts whose material is named `<id>-gloves`. The picture shows their backs with the fingers up, and as
+  straight as they were modelled.
+- The light comes from `content/ui/light/plaza-evening.hdr` and `game/render/stage.h`, and is the same for everyone.
+
 ### First-person weapons
 
 A set is three models that the game joins as it loads, matching nodes by name. So any gloves fit any Hunter's arms
