@@ -11,6 +11,19 @@ The native macOS app: AppKit for the window and menus, Metal for drawing. arm64 
 
 The app needs macOS 26 or later. It has only been run on macOS 27.2 on an M3 Max.
 
+## Graphics settings
+
+What they mean is in `game/render/detail.h`, `display.h` and `motion.h`, so other platforms can do the same.
+
+| Setting | What it does | Where it cannot |
+| :--- | :--- | :--- |
+| Quality | High is the approved look. Balanced and Ultra change how fine shadows, corners, smoke, far shapes and slanted surfaces are. Automatic is High, and Balanced only when the graphics chip falls behind even with fewer pixels | |
+| Frame rate | Leaves out frames, evenly, on a display that is faster | A display that is slower shows what it can |
+| Upscaling | Draws fewer pixels, and MetalFX makes them as many as the screen has. Quality does so only when the graphics chip falls behind, Speed always | Without MetalFX a sharp curve through the pixels does it |
+| In-between frames | MetalFX makes every other frame from the two next to it. Only in matches. Aim follows a little later, about two frames | The settings page says so, and nothing changes |
+| HDR | Sun, lamps, sparks and glints go up to four times brighter than white. Everything else stays exactly as it was | On a display that cannot go brighter it changes nothing, and the settings page says so |
+| Motion blur | Streaks along the way things moved, as in a camera whose shutter is open for 1/120 of a second. Your own weapon stays sharp | |
+
 ## Command-line modes
 
 The program is inside the app at `Contents/MacOS/A Fistful of Props`.
@@ -28,12 +41,15 @@ The program is inside the app at `Contents/MacOS/A Fistful of Props`.
 | `--effects-pictures folder` | Saves a few moments of every effect: smoke, debris, splashes and the rest |
 | `--effects-benchmark` | Times the effects at their busiest, and fails if they are over their budget |
 | `--hunters-check` | Draws the screen for choosing a Hunter with each of them on it, and checks that they are there. Add `--screenshots folder` to keep the pictures |
+| `--skins-check` | The same for Skins, with every weapon in finishes that there is no picture of |
 | `--weapon ak-47 --finish ruby` | Puts a finished weapon in your hands, in the window or with `--screenshot`. `--gloves`, `--wear`, `--pattern` and `--hunter-is` choose the rest |
+| `--quality ultra`, `--scale 0.67`, `--motion-blur` | With `--screenshot`, `--benchmark`, `--match-pictures` or `--match-benchmark`, draws as those graphics settings do. The quality is `balanced`, `high` or `ultra`, and the scale from 0.25 to 1. The approved look, `high` at full size, is what you get without them |
+| `--settings-check` | Draws the plaza with each of the graphics settings and checks that they do what they say. It names what this graphics chip cannot do. Add `--screenshots folder` to keep the pictures |
 | `--shader-check` | Builds every shader as the app does when it starts, and draws nothing |
 | `--light-check` | Draws plain shapes at each time of day and compares their colours with the approved art book |
 | `--load budget` | Uses the dense version of the scene with any of the above |
 | `--phase hunt` | Uses the light of one phase: `hiding`, `hunt` or `frenzy` |
-| `--screen lobby` | With `--screenshot`, draws one menu or in-match screen over the picture. `all` draws every screen into a folder, and `--hunter-is nonna` chooses who you are. With `--benchmark`, times one. Without either, opens the window there |
+| `--screen lobby` | With `--screenshot`, draws one menu or in-match screen over the picture. `all` draws every screen into a folder, and `--hunter-is nonna` chooses who you are. `--weapon ak-47 --finish ruby` gives that weapon that finish, and opens Skins there. With `--benchmark`, times one. Without either, opens the window there |
 | `--text-size 2`, `--solid`, `--controller` | With `--screen`, uses the largest text, panels that are not see-through, or controller hints |
 | `--light-card` | With `--screenshot`, draws the plain shapes used by `--light-check` |
 | `--from hunt --after 1.5` | With `--screenshot` and `--phase`, draws the change of light part way through |

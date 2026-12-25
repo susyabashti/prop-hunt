@@ -1,4 +1,4 @@
-// Checks on the large Hunter of the screen for choosing one. Run with: ctest --test-dir build -R hunters
+// Checks on what the menus draw live: the large Hunter, and the weapon in Skins. Run with: ctest --test-dir build -R hunters
 #include <chrono>
 #include <cmath>
 #include <fstream>
@@ -111,6 +111,54 @@ void they_stand_where_the_layout_wants_them() {
     }
 }
 
+// Every weapon fills the room it has, whole and with the muzzle to the right, however the light stands.
+void weapons_fit_their_room() {
+    std::string error;
+    const auto weapons = weapon_table();
+    for (int w = 0; w < int(weapons.size()); ++w) {
+        const auto stage = WeaponStage::load(PH_CONTENT, w, {.id = finish_table()[size_t(w)].id, .wear = 0.2f}, error);
+        CHECK(stage != nullptr, "%s: %s", weapons[size_t(w)].id, error.c_str());
+        if (!stage) continue;
+        CHECK(!stage->on_ground(), "%s throws a shadow on the ground", weapons[size_t(w)].id);
+        Interface::OnShow on_show{.weapon = w, .screen = {0, 0, 1440, 900}, .room = {95, 87.5f, 830, 515}};
+        float2 muzzle;
+        for (const float light : {0.f, 130.f}) {
+            on_show.light = light;
+            const GpuStage g = stage->show(weapon_view(on_show, stage->size()));
+            const Scene& scene = stage->scene();
+            const Puppet& puppet = scene.puppets[0];
+            const Model& model = *scene.models[puppet.model].model;
+            float2 lo{1e9f, 1e9f}, hi{-1e9f, -1e9f};
+            bool lit = true;
+            for (size_t p = 0; p < model.parts.size(); ++p)
+                for (uint32_t i = 0; i < model.parts[p].mesh.vertex_count; ++i) {
+                    const GpuVertex& v = model.vertices[model.parts[p].mesh.base_vertex + i];
+                    const float3 at = (scene.instances[puppet.first_instance + p].transform * float4(v.px, v.py, v.pz, 1)).xyz(), q = (g.shadow * float4(at, 1)).xyz();
+                    const float2 s = on_screen(g, at, {1440, 900});
+                    lo = {min(lo.x, s.x), min(lo.y, s.y)}, hi = {max(hi.x, s.x), max(hi.y, s.y)};
+                    lit = lit && q.x > 0 && q.x < 1 && q.y > 0 && q.y < 1 && q.z > 0 && q.z < 1;
+                }
+            CHECK(lit, "the sun does not see all of %s", weapons[size_t(w)].id);
+            const float2 middle = (lo + hi) * 0.5f, size = hi - lo;
+            CHECK(near(middle.x, 510, 12) && near(middle.y, 345, 12), "%s is around %.0f %.0f", weapons[size_t(w)].id, middle.x, middle.y);
+            CHECK(size.x < 830 * 1.03f && size.y < 515 * 1.03f && (size.x > 800 || size.y > 490), "%s is %.0f x %.0f points", weapons[size_t(w)].id, size.x, size.y);
+            std::vector<float4x4> places;
+            puppet.pose.place(model.nodes, places);
+            if (const int n = model.find_node("socket-muzzle"); n >= 0) {
+                const float2 at = on_screen(g, (puppet.place * places[size_t(n)]).c[3].xyz(), {1440, 900});
+                CHECK(at.x > 510 + size.x * 0.4f, "%s points the wrong way", weapons[size_t(w)].id);
+                CHECK(light == 0 || length(at - muzzle) < 0.1f, "moving the light moves %s", weapons[size_t(w)].id);
+                muzzle = at;
+            }
+        }
+        // From below and turned round it is still in the picture, and its muzzle points away to the left.
+        on_show.turned = 150, on_show.tilted = -40;
+        const GpuStage g = stage->show(weapon_view(on_show, stage->size()));
+        const float2 at = on_screen(g, {0, 1, 0}, {1440, 900});
+        CHECK(near(at.x, 510, 0.5f) && near(at.y, 345, 0.5f), "%s turns around another point than its middle", weapons[size_t(w)].id);
+    }
+}
+
 std::vector<uint8_t> evenly_lit(const char* size, uint8_t upper, uint8_t lower) {
     const std::string head = std::string("#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n") + size + "\n";
     std::vector<uint8_t> file(head.begin(), head.end());
@@ -147,13 +195,13 @@ struct Picker {
     Interface ui{atlas};
     SampleMatch match{ui.profile};
     int prepared = 0;
-    HunterShow show{PH_CONTENT, [this](const HunterStage& s, const std::atomic<bool>&, std::string&) { return ++prepared, std::make_shared<size_t>(s.scene().vertices.size()); }};
+    HunterShow show{PH_CONTENT, [this](const OnStage& s, const std::atomic<bool>&, std::string&) { return ++prepared, std::make_shared<size_t>(s.scene().vertices.size()); }};
 
-    explicit Picker(const char* model = nullptr) {
+    explicit Picker(const char* model = nullptr, const char* scene = "hunters") {
         ui.hunter_kinds = kinds;
         for (HunterKind& k : ui.hunter_kinds)
             if (model && k.id == ui.profile.hunter) k.model = model;
-        CHECK(match.set_scene("hunters", ui, true), "no screen for choosing a Hunter");
+        CHECK(match.set_scene(scene, ui, true), "there is no screen %s", scene);
         run(0.5f);
     }
     void run(float seconds) {
@@ -180,7 +228,7 @@ void one_follows_the_other() {
     CHECK(p.ui.hunter_shown > 0 && p.ui.hunter_shown < 1 && p.show.now().stage, "the first one fades in, at %.2f", p.ui.hunter_shown);
     p.run(0.5f);
     CHECK(p.ui.hunter_shown == 1 && p.prepared == 1, "and is there after half a second");
-    const HunterStage* first = p.show.now().stage;
+    const OnStage* first = p.show.now().stage;
 
     p.press(Key::kRight);
     p.run(3 * kFrame);
@@ -194,7 +242,7 @@ void one_follows_the_other() {
     p.run(0.5f);
     CHECK(p.ui.hunter_shown == 1, "back to where they were, now %.2f", p.ui.hunter_shown);
 
-    const HunterStage* before = p.show.now().stage;
+    const OnStage* before = p.show.now().stage;
     p.ui.handle({.what = InputEvent::What::kPress, .key = Key::kRight});
     p.ui.update(kFrame, {1440, 900}, p.match.menu(), p.match.hud());
     p.show.settle(p.ui);
@@ -204,6 +252,49 @@ void one_follows_the_other() {
     p.press(Key::kEscape);
     for (int i = 0; i < 10000 && (p.show.now().stage || p.ui.hunter_shown != 0); ++i) p.run(kFrame), std::this_thread::sleep_for(std::chrono::milliseconds(1));
     CHECK(!p.show.now().stage && p.ui.hunter_shown == 0, "nobody is kept once the screen is closed");
+}
+
+void a_weapon_changes_its_finish_in_place() {
+    Picker p(nullptr, "skins");
+    CHECK(p.ui.on_show().weapon >= 0 && p.ui.on_show().hunter < 0, "Skins shows no weapon");
+    p.show.settle(p.ui);
+    CHECK(p.ui.hunter_shown == 1 && p.show.now().stage && !p.ui.hunter_waits, "the weapon is not there");
+    // Dragging turns it, and it coasts on.
+    p.ui.handle({.what = InputEvent::What::kPointer, .at = {500, 300}});
+    p.run(kFrame);
+    p.ui.handle({.what = InputEvent::What::kPress, .key = Key::kMouseLeft});
+    p.run(kFrame);
+    p.ui.handle({.what = InputEvent::What::kPointer, .at = {600, 340}});
+    p.run(kFrame);
+    const float turned = p.ui.on_show().turned;
+    CHECK(near(turned, 45, 0.5f) && near(p.ui.on_show().tilted, 12, 0.5f), "turned by %.1f and %.1f", turned, p.ui.on_show().tilted);
+    p.ui.handle({.what = InputEvent::What::kRelease, .key = Key::kMouseLeft});
+    p.run(0.2f);
+    CHECK(p.ui.on_show().turned > turned, "it stops dead");
+    // The light goes round while L is down.
+    p.ui.handle({.what = InputEvent::What::kPress, .key = Key::kL});
+    p.run(0.5f);
+    p.ui.handle({.what = InputEvent::What::kRelease, .key = Key::kL});
+    p.run(1);
+    const float light = p.ui.on_show().light;
+    p.run(1);
+    CHECK(light > 20 && light < 60 && near(p.ui.on_show().light, light, 0.1f), "the light is at %.1f and then %.1f", light, p.ui.on_show().light);
+
+    // Another condition of the same weapon takes the place of this one without a gap, and stays as it was turned.
+    const int before = p.prepared;
+    const OnStage* const first = p.show.now().stage;
+    const float kept = p.ui.on_show().turned;
+    p.ui.handle({.what = InputEvent::What::kPointer, .at = {1200, 506}});
+    p.press(Key::kMouseLeft);
+    p.run(kFrame);
+    CHECK(p.ui.hunter_waits, "nothing new is asked for");
+    bool gap = false;
+    for (int i = 0; i < 60000 && p.show.now().stage == first; ++i) p.run(kFrame), gap = gap || p.ui.hunter_shown != 1, std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    CHECK(p.prepared == before + 1 && !gap && !p.ui.hunter_waits && p.ui.hunter_shown == 1, "the weapon goes away while it is painted");
+    CHECK(near(p.ui.on_show().turned, kept, 3), "it turned back");
+    p.press(Key::kEscape);
+    for (int i = 0; i < 10000 && p.show.now().stage; ++i) p.run(kFrame), std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    CHECK(!p.show.now().stage, "the weapon is kept once the screen is closed");
 }
 
 void one_that_is_missing_is_said() {
@@ -230,5 +321,7 @@ int main() {
     they_stand_where_the_layout_wants_them();
     one_follows_the_other();
     one_that_is_missing_is_said();
+    weapons_fit_their_room();
+    a_weapon_changes_its_finish_in_place();
     return report();
 }

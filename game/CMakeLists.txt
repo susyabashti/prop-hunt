@@ -46,13 +46,16 @@ add_library(game STATIC
   play/hunters.cpp
   play/jolts.cpp
   play/match_scene.cpp
+  play/on_stage.cpp
   play/pieces.cpp
   play/playback.cpp
   play/rehearsal.cpp
   play/session.cpp
   play/stand_ins.cpp
+  play/weapon_stage.cpp
   play/weapon_view.cpp
   render/billow.cpp
+  render/detail.cpp
   render/eye.cpp
   render/look.cpp
   render/ray_tree.cpp
@@ -146,6 +149,10 @@ endforeach()
 add_executable(effects_tests tests/effects_tests.cpp)
 target_link_libraries(effects_tests PRIVATE game)
 add_test(NAME effects COMMAND effects_tests)
+
+add_executable(picture_tests tests/picture_tests.cpp)
+target_link_libraries(picture_tests PRIVATE game)
+add_test(NAME picture COMMAND picture_tests)
 
 add_executable(feel_tests tests/feel_tests.cpp)
 target_link_libraries(feel_tests PRIVATE game)

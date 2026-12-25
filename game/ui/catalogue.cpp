@@ -30,6 +30,20 @@ const NamedPicture kPictures[] = {           // The first is in slot 1. The maps
     {"finish-quench-blue.webp", 1391, 953},
     {"finish-maestro.webp", 1785, 316},
     {"finish-shard.webp", 1768, 538},
+    {"finish-plaza-tile.webp", 1761, 699},
+    {"finish-clockmaker.webp", 1768, 538},
+    {"finish-bonehead.webp", 1633, 924},
+    {"finish-ruby.webp", 1761, 699},
+    {"finish-emerald.webp", 1758, 495},
+    {"finish-sundown-fade.webp", 1768, 538},
+    {"finish-nautilus.webp", 1761, 699},
+    {"finish-scarab.webp", 1758, 495},
+    {"finish-sea-opal.webp", 1768, 538},
+    {"finish-harbor-copper.webp", 1633, 924},
+    {"finish-ripple-steel.webp", 1391, 953},
+    {"finish-night-watch.webp", 1758, 495},
+    {"finish-halftone-dusk.webp", 1761, 699},
+    {"finish-alley-tag.webp", 1768, 538},
     {"pair-kraken-gloves.webp", 1530, 1120},
     {"pair-sapphire-gloves.webp", 1512, 1111},
     {"pair-scarab-gloves.webp", 1530, 1120},
@@ -157,6 +171,20 @@ const Finish kFinishes[] = {
     {"quench-blue", "Quench Blue", "karambit", "heat-treated steel", "Straw, purple and blue, just as the steel left the fire.", rgb(0xf6dcc4)},
     {"maestro", "Maestro", "remington-870", "engraved metal", "Scrollwork cut by hand, with warm walnut to match.", rgb(0xd3e6df)},
     {"shard", "Shard", "m4a1-s", "cut color", "Clean angles of color, like light through broken glass.", rgb(0xf0dfbd)},
+    {"plaza-tile", "Plaza Tile", "mp5", "hand-painted mural", "Glazed village tiles, set edge to edge with real grout.", rgb(0xf6dcc4)},
+    {"clockmaker", "Clockmaker", "m4a1-s", "hand-painted mural", "Plans from the toy workshop, drawn in white and brass on blue.", rgb(0xf3ddb4)},
+    {"bonehead", "Bonehead", "desert-eagle", "hand-painted mural", "Skulls in hats. Not one of them is taking this seriously.", rgb(0xd3e6df)},
+    {"ruby", "Ruby", "mp5", "deep red steel", "Toffee-apple red, clear enough to see the metal underneath.", rgb(0xd3e6df)},
+    {"emerald", "Emerald", "ak-47", "deep green steel", "Bottle green that burns brighter wherever the light lands.", rgb(0xf6dcc4)},
+    {"sundown-fade", "Sundown Fade", "m4a1-s", "fading color", "Gold at the back, violet at the muzzle, a sunset in between.", rgb(0xd3e6df)},
+    {"nautilus", "Nautilus", "mp5", "color-shifting pearl", "Magenta straight on, cyan at the edges. It never sits still.", rgb(0xf0dfbd)},
+    {"scarab", "Scarab", "ak-47", "color-shifting pearl", "Gold that turns emerald as you move, like a beetle’s shell.", rgb(0xf6dcc4)},
+    {"sea-opal", "Sea Opal", "m4a1-s", "color-shifting pearl", "Milky white with pink and blue underneath, trimmed in gold.", rgb(0xd3e6df)},
+    {"harbor-copper", "Harbor Copper", "desert-eagle", "aged copper", "Hammered by hand, then left to turn green in the sea air.", rgb(0xd3e6df)},
+    {"ripple-steel", "Ripple Steel", "karambit", "folded steel", "Layer over layer of steel, etched until every one shows.", rgb(0xf3ddb4)},
+    {"night-watch", "Night Watch", "ak-47", "engraved metal", "Gold scrollwork in blue-black steel, with dark walnut.", rgb(0xd3e6df)},
+    {"halftone-dusk", "Halftone Dusk", "mp5", "printed color", "Comic-book dots, from peach to purple as the sun goes down.", rgb(0xd3e6df)},
+    {"alley-tag", "Alley Tag", "m4a1-s", "spray paint", "Taunts from Props that got away. One swears it is not a chair.", rgb(0xf6dcc4)},
 };
 
 // Saved with the player's choices and sent to the others in a match, so an id never changes.
@@ -206,6 +234,8 @@ PictureId weapon_picture(int weapon) {
     }();
     return weapon >= 0 && weapon < int(all.size()) ? all[size_t(weapon)] : kNoPicture;
 }
+SkinChoice skin_choice(int finish, float wear) { return finish < 0 ? SkinChoice() : SkinChoice{.id = kFinishes[finish].id, .wear = wear}; }
+PictureId weapon_picture(int weapon, int finish) { return finish >= 0 && find_weapon(kFinishes[finish].weapon) == weapon ? finish_picture(finish) : weapon_picture(weapon); }
 PictureId glove_picture(int glove, std::string_view hunter) {
     if (glove < 0) return has_pictures(hunter) ? own_pair() : kNoPicture;
     return glove < int(std::size(kGloves)) ? find_picture("pair-", kGloves[glove].id) : kNoPicture;

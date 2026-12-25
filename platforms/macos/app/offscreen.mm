@@ -13,6 +13,7 @@
 
 #import "app/hunter_pictures.h"
 #import "app/interface_host.h"
+#import "app/settings_check.h"
 #include "metal/light_file.h"
 #include "metal/pictures.h"
 #import "metal/hunter_renderer.h"
@@ -39,6 +40,16 @@ bool phase_option(const std::vector<std::string>& a, const std::string& which, P
     else if (name == "frenzy") phase = Phase::kFinalFrenzy;
     else return false;
     return true;
+}
+
+bool draw_options(const std::vector<std::string>& args, DrawOptions& options) {
+    const std::string quality = option(args, "--quality", "high");
+    if (quality == "balanced") options.quality = Quality::kBalanced;
+    else if (quality == "ultra") options.quality = Quality::kUltra;
+    else if (quality != "high") return false;
+    options.scale = std::stof(option(args, "--scale", "1"));
+    options.motion_blur = has_option(args, "--motion-blur");
+    return options.scale >= 0.25f && options.scale <= 1;
 }
 
 std::string content_folder(const std::vector<std::string>& args) { return option(args, "--content", std::string(NSBundle.mainBundle.resourcePath.UTF8String) + "/content"); }
@@ -319,6 +330,15 @@ int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, R
     s.solid_panels = has_option(args, "--solid");
     std::string& hunter = host.interface().profile.hunter;
     hunter = option(args, "--hunter-is", hunter);
+    if (const int w = find_weapon(option(args, "--weapon", "").c_str()); w >= 0) {
+        Profile& p = host.interface().profile;
+        const auto finishes = finish_table();
+        const auto at = std::find_if(finishes.begin(), finishes.end(), [&](const Finish& f) { return option(args, "--finish", "") == f.id; });
+        p.loadout.weapon[size_t(weapon_table()[size_t(w)].slot)] = uint8_t(w);
+        p.finish[w] = at == finishes.end() ? -1 : int(at - finishes.begin());
+        p.wear[w] = std::stof(option(args, "--wear", "0"));
+        host.interface().show_skins(w);
+    }
     const float2 pixels(float(target.width), float(target.height));
     for (const std::string& name : names) {
         if (!host.show_sample(name, true)) {
@@ -390,6 +410,14 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
         code = check_hunters(args);
         return true;
     }
+    if (has_option(args, "--skins-check")) {
+        code = check_skins(args);
+        return true;
+    }
+    if (has_option(args, "--settings-check")) {
+        code = check_settings(args);
+        return true;
+    }
     if (has_option(args, "--shader-check")) {
         code = check_shaders();
         return true;
@@ -433,6 +461,12 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
         fprintf(stderr, "%s\n", error.c_str());
         return true;
     }
+    DrawOptions options;
+    if (!draw_options(args, options)) {
+        fprintf(stderr, "--quality must be balanced, high or ultra, and --scale from 0.25 to 1\n");
+        return true;
+    }
+    renderer->set_options(options);
     renderer->resize(w, h);
     MTLTextureDescriptor* d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm width:w height:h mipmapped:NO];
     d.usage = MTLTextureUsageRenderTarget;

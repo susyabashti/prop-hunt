@@ -309,6 +309,43 @@ void hunters_take_turns_with_their_pictures() {
     }
 }
 
+// Every weapon offers every finish, and the row keeps the one on show on the screen.
+void any_weapon_takes_any_finish() {
+    const int count = int(finish_table().size());
+    CHECK(count >= 20, "%d finishes", count);
+    for (int weapon = 0; weapon < int(weapon_table().size()); ++weapon) {
+        const WeaponSlot slot = weapon_table()[size_t(weapon)].slot;
+        Game g;
+        g.ui.profile.loadout.weapon[size_t(slot)] = uint8_t(weapon);
+        g.open("loadout");
+        g.press(Key(int(Key::k1) + int(slot)));
+        g.ui.show(Screen::kMain);
+        g.open("loadout");
+        g.ui.profile.finish[weapon] = -1;
+        g.point({1340, 64}), g.press(Key::kMouseLeft);  // Skins, at this weapon.
+        CHECK(g.ui.screen() == Screen::kSkins, "the button opens the skins");
+        std::set<int> worn;
+        for (int i = 0; i < count; ++i) {
+            g.press(Key::kReturn);
+            const int on = g.ui.profile.finish[weapon];
+            CHECK(on >= 0 && worn.insert(on).second, "%s gets finish %d for the second time", weapon_table()[size_t(weapon)].id, on);
+            g.run(0.8f);
+            bool whole = false;                   // Its picture on a card, not only the large one.
+            for (const UiShape& s : g.ui.painter().shapes()) whole |= s.kind == PH_UI_PICTURE && s.picture == finish_picture(on) && s.rect.y > 640 && s.rect.x - s.rect.z > 40 && s.rect.x + s.rect.z < 1400;
+            CHECK(whole, "the card of %s is off the screen", finish_table()[size_t(on)].id);
+            g.press(Key::kRight);
+        }
+        CHECK(int(worn.size()) == count, "%s can only have %zu finishes", weapon_table()[size_t(weapon)].id, worn.size());
+        for (int other = 0; other < int(weapon_table().size()); ++other) CHECK(other == weapon || g.ui.profile.finish[other] < 0, "another weapon changed too");
+        Settings s;
+        Profile back;
+        read_text(to_text(s, g.ui.profile), s, back);
+        CHECK(back.finish[weapon] == g.ui.profile.finish[weapon], "it is not saved");
+        const auto sent = card_of(g.ui.profile, "Eve").outfit.weapons[size_t(weapon)].id;
+        CHECK(sent == finish_table()[size_t(g.ui.profile.finish[weapon])].id, "the match gets '%s'", sent.c_str());
+    }
+}
+
 // What the player chose in the menus is what everyone sees in the match.
 void choices_reach_the_match() {
     Profile p;
@@ -816,6 +853,7 @@ int main() {
     gloves_can_be_worn();
     hunters_take_turns_with_their_pictures();
     choices_reach_the_match();
+    any_weapon_takes_any_finish();
     menus_have_a_picture_behind();
     losing_focus_pauses();
     results_wait_for_the_last_catch();

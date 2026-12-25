@@ -25,12 +25,15 @@ public:
         d.vertexFunction = [library newFunctionWithName:@"ui_vertex"];
         d.fragmentFunction = [library newFunctionWithName:@"ui_fragment"];
         MTLRenderPipelineColorAttachmentDescriptor* c = d.colorAttachments[0];
-        c.pixelFormat = output;
         c.blendingEnabled = YES;
         c.sourceRGBBlendFactor = c.sourceAlphaBlendFactor = MTLBlendFactorOne;
         c.destinationRGBBlendFactor = c.destinationAlphaBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
-        pipeline_ = library ? [device newRenderPipelineStateWithDescriptor:d error:&e] : nil;
-        if (!pipeline_) return error = std::string("Could not prepare the interface: ") + (e ? e.localizedDescription.UTF8String : "no shaders"), false;
+        output_ = output;
+        for (int bright = 0; bright < 2; ++bright) {
+            c.pixelFormat = bright ? kBrightFormat : output;
+            pipeline_[bright] = library ? [device newRenderPipelineStateWithDescriptor:d error:&e] : nil;
+        }
+        if (!pipeline_[0] || !pipeline_[1]) return error = std::string("Could not prepare the interface: ") + (e ? e.localizedDescription.UTF8String : "no shaders"), false;
 
         MTLTextureDescriptor* t = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatR16Unorm width:atlas.width() height:atlas.height() mipmapped:YES];
         t.usage = MTLTextureUsageShaderRead;
@@ -76,7 +79,7 @@ public:
         frame_.screen = {p.x, p.y, 1 / p.x, 1 / p.y};
     }
 
-    void draw(id<MTLRenderCommandEncoder> enc, id<MTLTexture> blurred, id<MTLBuffer> frame, uint32_t slot) override {
+    void draw(id<MTLRenderCommandEncoder> enc, id<MTLTexture> blurred, id<MTLBuffer> frame, uint32_t slot, MTLPixelFormat target) override {
         if (shapes_.empty()) return;
         dispatch_group_wait(atlas_loading_, DISPATCH_TIME_FOREVER);
         for (const UiShape& s : shapes_)  // The rest may take their time.
@@ -86,7 +89,7 @@ public:
         if (!buffer || buffer.length < size) buffer = [device_ newBufferWithLength:std::max<size_t>(size * 3 / 2, 256 * sizeof(UiShape)) options:MTLResourceStorageModeShared];
         memcpy(buffer.contents, shapes_.data(), size);
         [enc pushDebugGroup:@"Interface"];
-        [enc setRenderPipelineState:pipeline_];
+        [enc setRenderPipelineState:pipeline_[target != output_]];
         [enc setVertexBuffer:buffer offset:0 atIndex:0];
         [enc setVertexBytes:&frame_ length:sizeof frame_ atIndex:1];
         [enc setFragmentBuffer:buffer offset:0 atIndex:0];
@@ -146,7 +149,8 @@ private:
     std::mutex lock_;  // For pictures_, which are put in place in the background.
     id<MTLDevice> device_;
     id<MTLCommandQueue> queue_;
-    id<MTLRenderPipelineState> pipeline_;
+    MTLPixelFormat output_ = MTLPixelFormatInvalid;
+    id<MTLRenderPipelineState> pipeline_[2];  // For that format, and for kBrightFormat. Its colours look the same on both.
     id<MTLTexture> atlas_, empty_, pictures_[PH_UI_PICTURE_SLOTS];
     id<MTLBuffer> buffers_[3];
     std::vector<UiShape> shapes_;
