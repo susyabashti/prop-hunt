@@ -12,6 +12,7 @@
 
 #import "app/hunter_pictures.h"
 #import "app/interface_host.h"
+#import "app/settings_check.h"
 #include "metal/light_file.h"
 #include "metal/pictures.h"
 #import "metal/hunter_renderer.h"
@@ -38,6 +39,16 @@ bool phase_option(const std::vector<std::string>& a, const std::string& which, P
     else if (name == "frenzy") phase = Phase::kFinalFrenzy;
     else return false;
     return true;
+}
+
+bool draw_options(const std::vector<std::string>& args, DrawOptions& options) {
+    const std::string quality = option(args, "--quality", "high");
+    if (quality == "balanced") options.quality = Quality::kBalanced;
+    else if (quality == "ultra") options.quality = Quality::kUltra;
+    else if (quality != "high") return false;
+    options.scale = std::stof(option(args, "--scale", "1"));
+    options.motion_blur = has_option(args, "--motion-blur");
+    return options.scale >= 0.25f && options.scale <= 1;
 }
 
 std::string content_folder(const std::vector<std::string>& args) { return option(args, "--content", std::string(NSBundle.mainBundle.resourcePath.UTF8String) + "/content"); }
@@ -382,6 +393,10 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
         code = check_hunters(args);
         return true;
     }
+    if (has_option(args, "--settings-check")) {
+        code = check_settings(args);
+        return true;
+    }
     if (has_option(args, "--shader-check")) {
         code = check_shaders();
         return true;
@@ -425,6 +440,12 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
         fprintf(stderr, "%s\n", error.c_str());
         return true;
     }
+    DrawOptions options;
+    if (!draw_options(args, options)) {
+        fprintf(stderr, "--quality must be balanced, high or ultra, and --scale from 0.25 to 1\n");
+        return true;
+    }
+    renderer->set_options(options);
     renderer->resize(w, h);
     MTLTextureDescriptor* d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm width:w height:h mipmapped:NO];
     d.usage = MTLTextureUsageRenderTarget;

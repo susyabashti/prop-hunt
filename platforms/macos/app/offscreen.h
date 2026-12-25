@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#import "metal/renderer.h"
 #include "render/view.h"
 #include "play/hands.h"
 #include "scene/map_scene.h"
@@ -18,6 +19,8 @@ bool run_offscreen(const std::vector<std::string>& arguments, int& code);
 
 std::string option(const std::vector<std::string>& arguments, const std::string& name, const std::string& fallback);
 bool has_option(const std::vector<std::string>& arguments, const std::string& name);
+// As in Settings, Graphics: --quality balanced, high or ultra, --scale 0.25 to 1, --motion-blur. False if one is wrong.
+bool draw_options(const std::vector<std::string>& arguments, DrawOptions& options);
 // Where maps and props are: the app's own folder, or the one that --content names.
 std::string content_folder(const std::vector<std::string>& arguments);
 

@@ -1,5 +1,6 @@
 // Work done on whole images: occlusion, sunlit air, bloom and the final picture.
 #include "common.h"
+#include "render/display.h"
 
 // --- Ambient occlusion, following the ground-truth method of Jimenez et al. 2016 ---
 inline float3 view_position(float2 uv, float depth, constant GpuFrame& f) {
@@ -7,6 +8,10 @@ inline float3 view_position(float2 uv, float depth, constant GpuFrame& f) {
     float2 ndc = float2(uv.x, 1 - uv.y) * 2 - 1;
     return float3(ndc.x * z / f.projection[0][0], ndc.y * z / f.projection[1][1], -z);
 }
+
+// See Detail in render/detail.h.
+constant int kSlices [[function_constant(2)]];
+constant int kSteps [[function_constant(3)]];
 
 kernel void occlusion(uint2 id [[thread_position_in_grid]], depth2d<float> depth [[texture(0)]], texture2d<float> normals [[texture(1)]],
                       texture2d<float, access::write> out [[texture(2)]], constant GpuFrame& f [[buffer(0)]]) {
@@ -20,10 +25,9 @@ kernel void occlusion(uint2 id [[thread_position_in_grid]], depth2d<float> depth
     float radius = f.post.z;
     float reach = min(radius * f.projection[1][1] * 0.5f * size.y / -p.z, 0.22f * size.y);
     float noise = screen_noise(float2(id)), jitter = fract(noise * 7.31f + 0.37f);
-    const int slices = 2, steps = 4;
     float seen = 0;
-    for (int i = 0; i < slices; ++i) {
-        float angle = (float(i) + noise) * 3.14159265f / slices;
+    for (int i = 0; i < kSlices; ++i) {
+        float angle = (float(i) + noise) * 3.14159265f / kSlices;
         float2 way = float2(cos(angle), sin(angle));
         float3 along = float3(way, 0);
         float3 axis = normalize(cross(along, v));
@@ -33,8 +37,8 @@ kernel void occlusion(uint2 id [[thread_position_in_grid]], depth2d<float> depth
         float gamma = sign(dot(flat_dir, n_plane)) * acos(clamp(dot(n_plane, v) / max(n_length, 1e-5f), -1.f, 1.f));
         float horizon[2] = {-1, -1};
         for (int side = 0; side < 2; ++side)
-            for (int k = 0; k < steps; ++k) {
-                float r = sq((float(k) + jitter) / steps) * reach + 1.2f;
+            for (int k = 0; k < kSteps; ++k) {
+                float r = sq((float(k) + jitter) / kSteps) * reach + 1.2f;
                 float2 at = uv + (side ? 1.f : -1.f) * float2(way.x, -way.y) * r / size;
                 float3 q = view_position(at, depth.sample(s, at, level(0)), f) - p;
                 float len = length(q);
@@ -46,7 +50,7 @@ kernel void occlusion(uint2 id [[thread_position_in_grid]], depth2d<float> depth
         float sg = sin(gamma), cg = cos(gamma);
         seen += n_length * 0.25f * ((cg + 2 * h0 * sg - cos(2 * h0 - gamma)) + (cg + 2 * h1 * sg - cos(2 * h1 - gamma)));
     }
-    out.write(float4(pow(saturate(seen / slices), f.post.w), -p.z, 0, 0), id);
+    out.write(float4(pow(saturate(seen / kSlices), f.post.w), -p.z, 0, 0), id);
 }
 
 kernel void occlusion_smooth(uint2 id [[thread_position_in_grid]], texture2d<float> in [[texture(0)]], texture2d<float, access::write> out [[texture(1)]]) {
@@ -145,11 +149,36 @@ vertex FinalVertex final_vertex(uint vid [[vertex_id]]) {
     float2 p = float2((vid << 1) & 2, vid & 2);
     return {float4(p * 2 - 1, 0, 1), float2(p.x, 1 - p.y)};
 }
+constant bool kBright [[function_constant(4)]];  // The display can go brighter than white.
+constant bool kKept [[function_constant(5)]];    // Not shown yet: it will be made larger, or shown together with frames in between.
+
+inline float dither(float2 pixel) { return (screen_noise(pixel) - 0.5f) / 1023.f; }
+
 fragment float4 final_fragment(FinalVertex in [[stage_in]], texture2d<float> scene [[texture(0)]], texture2d<float> bloom [[texture(1)]],
-                               constant GpuFrame& f [[buffer(0)]]) {
+                               constant GpuFrame& f [[buffer(0)]], constant GpuDisplay& display [[buffer(1)]]) {
     constexpr sampler s(filter::linear, address::clamp_to_edge);
-    float3 c = mix(scene.sample(s, in.uv).xyz, bloom.sample(s, in.uv).xyz, f.post.y);
-    c = aces_filmic(c * f.post.x);
+    float3 light = mix(scene.sample(s, in.uv).xyz, bloom.sample(s, in.uv).xyz, f.post.y) * f.post.x;
+    float3 c = aces_filmic(light);
+    if (kBright) c *= highlight_gain(light, display.how.x);
     c = select(1.055f * pow(c, 1 / 2.4f) - 0.055f, c * 12.92f, c <= 0.0031308f);
-    return float4(c + (screen_noise(in.position.xy) - 0.5f) / 1023.f, 1);
+    return float4(kKept ? c * display.how.y : c + dither(in.position.xy), 1);
+}
+
+// Shows a picture that was kept. If nothing better has made it as large as the screen, this does, with a curve through
+// the pixels around each place (Catmull and Rom).
+fragment float4 show_fragment(FinalVertex in [[stage_in]], texture2d<float> picture [[texture(0)]], constant GpuDisplay& display [[buffer(1)]]) {
+    float3 c;
+    if (display.how.z > 0) {
+        constexpr sampler s(filter::linear, address::clamp_to_edge);
+        const float2 size = float2(picture.get_width(), picture.get_height()), at = in.uv * size, middle = floor(at - 0.5f) + 0.5f, k = at - middle;
+        const float2 w0 = k * (-0.5f + k * (1 - 0.5f * k)), w1 = 1 + k * k * (-2.5f + 1.5f * k), w3 = k * k * (-0.5f + 0.5f * k), w2 = 1 - w0 - w1 - w3;
+        const float2 w12 = w1 + w2, p0 = (middle - 1) / size, p12 = (middle + w2 / w12) / size, p3 = (middle + 2) / size;
+        const float4 sum = float4(picture.sample(s, float2(p12.x, p0.y), level(0)).xyz, 1) * (w12.x * w0.y) + float4(picture.sample(s, float2(p0.x, p12.y), level(0)).xyz, 1) * (w0.x * w12.y) +
+                           float4(picture.sample(s, p12, level(0)).xyz, 1) * (w12.x * w12.y) + float4(picture.sample(s, float2(p3.x, p12.y), level(0)).xyz, 1) * (w3.x * w12.y) +
+                           float4(picture.sample(s, float2(p12.x, p3.y), level(0)).xyz, 1) * (w12.x * w3.y);
+        c = max(sum.xyz / sum.w, 0);
+    } else {
+        c = picture.read(uint2(in.position.xy)).xyz;
+    }
+    return float4(c / display.how.y + dither(in.position.xy), 1);
 }

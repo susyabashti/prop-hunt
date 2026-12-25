@@ -37,7 +37,8 @@ std::unique_ptr<InterfaceHost> InterfaceHost::create(id<MTLDevice> device, MTLPi
     h->hunter_show_ = std::make_unique<HunterShow>(content, [r = &h->hunter_renderer_](const HunterStage& stage, const std::atomic<bool>& stop, std::string& e) { return r->prepare(stage, stop, e); });
     h->drawing_->draw_pictures = [host = h.get()](id<MTLCommandBuffer> commands, uint32_t slot) { host->draw_hunter(commands, slot); };
     h->computer_ = [device.name stringByReplacingOccurrencesOfString:@"Apple " withString:@""].UTF8String;
-    h->displays_hz_ = int(NSScreen.mainScreen.maximumFramesPerSecond);
+    h->set_display(int(NSScreen.mainScreen.maximumFramesPerSecond), NSScreen.mainScreen.maximumPotentialExtendedDynamicRangeColorComponentValue > 1);
+    h->can_make_frames_ = Renderer::can_make_frames_between(device);
     return h;
 }
 
@@ -178,6 +179,8 @@ ControlState InterfaceHost::update(float seconds, float2 pixels) {
 
     own_menu().computer = computer_;
     own_menu().displays_hz = displays_hz_;
+    own_menu().display_is_bright = display_is_bright_;
+    own_menu().can_make_frames = can_make_frames_;
     if (game) game->update(seconds, controls, ui.profile);
     else sample_->update(seconds, controls);
     show(seconds, pixels, menu(), hud());
