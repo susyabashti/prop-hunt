@@ -782,7 +782,8 @@ void Effects::splash(float3 at, float radius, float strength, float room) {
         m.life = 0.9f;
         m.wears_from = 1;
         m.floor = at.y;
-        m.on_water = radius * 0.8f + length(float2(m.velocity.x, m.velocity.z)) * (2 * m.velocity.y / kGravity) < room;
+        const float lands_at = radius * 0.8f + length(float2(m.velocity.x, m.velocity.z)) * (2 * m.velocity.y / kGravity);
+        m.lands = lands_at < room && random(0, 1) < 0.5f ? Mote::kInARing : Mote::kInNothing;
         add(m);
     }
     for (int i = 0; i < int(3 + 7 * strength); ++i) {  // Spray.
@@ -884,9 +885,9 @@ void Effects::update(Scene& scene, float seconds, const Ground& ground) {
         for (int s = 0; s < steps && !gone; ++s) move(m, step);
         if (!gone && m.kind == PH_SPRITE_DROP && m.at.y < m.floor) {
             gone = true;
-            if (!m.on_water) {
+            if (m.lands == Mote::kInASpot) {
                 spill(float3(m.at.x, m.floor, m.at.z), m.to * 2.6f, m.colour, 1.6f);
-            } else if (m.seed < 0.5f) {  // Some leave a small ring where they fall.
+            } else if (m.lands == Mote::kInARing) {
                 Mote ring;
                 ring.kind = PH_SPRITE_RIPPLE;
                 ring.at = float3(m.at.x, m.floor + 0.008f, m.at.z);

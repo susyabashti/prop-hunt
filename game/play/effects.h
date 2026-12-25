@@ -52,7 +52,7 @@ public:
     void bang(float3 at, float floor);
 
     // --- The ground. `strength` runs from 0 to 1.
-    // `room` is how far the water reaches from there. Rings end at its edge, and drops beyond it only leave wet spots.
+    // `room` is how far the water reaches from there. Rings end at its edge.
     void land(float3 at, float radius, float strength, Material ground, float room = 10);
     void splash(float3 at, float radius, float strength, float room = 10);
 
@@ -77,7 +77,7 @@ private:
         float wears_from = 0.3f;        // The part of its life when it starts to wear away.
         float twinkle = 0;              // Flickers this many times a second.
         float age = 0, life = 1, seed = 0, turn = 0, spin = 0, floor = -1000;
-        bool on_water = false;          // A drop leaves rings where it falls, and not a wet spot.
+        enum Lands : uint8_t { kInASpot, kInARing, kInNothing } lands = kInASpot;  // What a drop leaves where it falls.
     };
     // One solid piece.
     struct Bit {
