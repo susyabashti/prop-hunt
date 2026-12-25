@@ -9,6 +9,9 @@ import os
 import sys
 
 import numpy as np
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+from scipy.spatial import cKDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(HERE, "moves"))
@@ -85,13 +88,67 @@ def hinge(v, at, before, after, bends_to, near=0.05, corner=0.011, wide=0.026):
     return 1 - ramp(t, -middle, width), ramp(t, middle, width)
 
 
-def weigh(v, W, names, P0):
-    """New weights for points at `v` in the rest. W: a column for each of `names`. Returns one for each of names + NAMES."""
+def hanging(v, n, W, faces, names, P0):
+    """Skirts and aprons: pieces that reach down to a knee but do not go round the shin. For each point, whether that is so on the left and on
+    the right. And W again, where such a piece goes with the trousers it lies on, without steps from one point to the next. And how far each
+    point should come away from what is under it, because cloth on cloth shows through when both move."""
+    _, spot = np.unique(np.round(v * 2000).astype(int), axis=0, return_inverse=True)  # Seams of the texture do not part a piece.
+    spot, many = spot.ravel(), spot.max() + 1
+    e = np.concatenate([faces[:, :2], faces[:, 1:]])
+    _, piece = connected_components(coo_matrix((np.ones(len(e)), (spot[e[:, 0]], spot[e[:, 1]])), (many, many)))
+    piece, out, lift = piece[spot], np.zeros((len(v), 2), bool), np.zeros_like(v)
+    for k, s in enumerate(SIDES):
+        thigh, calf = (W[:, names.index(f"{b}_{s}")] for b in ("thigh", "calf"))
+        low = (v[:, 1] < P0["calf_" + s][1] + 0.06) & (thigh + calf > 0.3)
+        there = np.bincount(piece[low], minlength=many)
+        share = np.bincount(piece[low], (calf / np.maximum(thigh + calf, 1e-9))[low], minlength=many) / np.maximum(there, 1)
+        out[:, k] = ((there > 0) & (share < 0.35))[piece]
+    loose = out.any(1)
+    if loose.any():
+        W, legs = W.copy(), [names.index(f"{b}_{s}") for b in ("thigh", "calf") for s in SIDES]
+        # Each point takes after those around it, of its own piece or another, so an apron stays on its skirt.
+        p, back = np.unique(np.round(v[loose], 4), axis=0, return_inverse=True)
+        S = np.zeros((len(p), W.shape[1]))
+        S[back.ravel()] = W[loose]
+        _, near_by = cKDTree(p).query(p, 14)
+        for _ in range(4):
+            S = S[near_by].mean(1)
+        W[loose] = S[back.ravel()]
+        under = ~loose & (W[:, legs].sum(1) > 0.6)
+        if under.any():
+            far, near = cKDTree(v[under]).query(v[loose], 6)
+            U = np.sum(W[under][near] / (far[:, :, None] + 0.002) ** 2, 1)
+            U /= U.sum(1, keepdims=True)
+            U[:, legs[:2]] += U[:, legs[2:]]
+            U[:, legs[2:]] = 0
+            k = ramp(far[:, :1], 0.12, 0.05)
+            W[loose] = W[loose] * k + U * (1 - k)
+            S[back.ravel()] = W[loose]
+            for _ in range(2):
+                S = S[near_by[:, :9]].mean(1)
+            W[loose] = S[back.ravel()]
+        for k in np.unique(piece[loose]):
+            on, others = piece == k, (piece != k) & (W[:, legs].sum(1) > 0.2)
+            far, near = cKDTree(v[others]).query(v[on])
+            close = far < 0.03
+            if close.any() and np.mean(np.sum((v[on] - v[others][near]) * n[on], 1)[close] > 0) > 0.6:
+                lift[on] = 0.006 * ramp(P0["thigh_l"][1] - v[on, 1], 0.0, 0.12)[:, None] * n[on]
+        # Pockets and what is in them go with the cloth they are on.
+        far, near = cKDTree(v[loose]).query(v)
+        for k in np.unique(piece[~loose & (far < 0.012)]):
+            on = piece == k
+            if np.quantile(far[on], 0.9) < 0.03:
+                W[on], lift[on] = W[loose][near[on]], lift[loose][near[on]]
+    return out, W, lift
+
+
+def weigh(v, W, names, P0, hang):
+    """New weights for points at `v` in the rest. W: a column for each of `names`. Returns one for each of names + NAMES. hang: see hanging()."""
     at = {n: i for i, n in enumerate(names)}
     out = np.concatenate([W, np.zeros((len(W), len(NAMES)))], 1)
     new = {n: len(names) + i for i, n in enumerate(NAMES)}
     body = [at[n] for n in ("pelvis", "spine_01", "spine_02", "spine_03", "neck_01") if n in at]
-    for s in SIDES:
+    for k, s in enumerate(SIDES):
         i = {n: at[f"{n}_{s}"] for n in ("clavicle", "upperarm", "lowerarm", "hand", "thigh", "calf")}
         p = {n: P0[f"{n}_{s}"] for n in ("upperarm", "lowerarm", "hand", "thigh", "calf", "foot")}
         # Elbow.
@@ -105,18 +162,20 @@ def weigh(v, W, names, P0):
         long = np.linalg.norm(fore)
         t = (v - p["lowerarm"]) @ fore / long
         hand, wrist = ramp(t, long + 0.004, 0.030), ramp(t, long - 0.014, 0.030)
-        k = t / long
+        part = t / long
         (a, _), (b, _) = TWIST.values()
-        one, two = np.clip((k - 0.12) / (a - 0.12), 0, 1), np.clip((k - a) / (b - a), 0, 1)
+        one, two = np.clip((part - 0.12) / (a - 0.12), 0, 1), np.clip((part - a) / (b - a), 0, 1)
         rest = arm * low * (1 - wrist)
         out[:, i["hand"]] = arm * low * hand
         out[:, new["wrist_" + s]] = arm * low * (wrist - hand)
         out[:, i["lowerarm"]] = rest * (1 - one)
         out[:, new["forearm_01_" + s]] = rest * (one - two)
         out[:, new["forearm_02_" + s]] = rest * two
-        # Knee. The boot stays with the shin.
+        # Knee. The boot stays with the shin, and a skirt with the thigh.
         leg = W[:, i["thigh"]] + W[:, i["calf"]]
-        up, low = hinge(v, p["calf"], p["thigh"], p["foot"], np.array([0, 0, -1.0]), 0.06, 0.036, 0.040)
+        up, low = hinge(v, p["calf"], p["thigh"], p["foot"], np.array([0, 0, -1.0]), 0.06, 0.040, 0.050)
+        shin = W[:, i["calf"]] / np.maximum(leg, 1e-9)
+        up, low = np.where(hang[:, k], 1 - shin, up), np.where(hang[:, k], shin, low)
         thigh = leg * up
         out[:, new["knee_" + s]] = leg * (1 - up - low)
         out[:, i["calf"]] = leg * low
@@ -181,13 +240,15 @@ def rework(path, out=None):
                 for k in range(4):
                     np.add.at(W, (np.arange(len(v)), j[:, k].astype(int)), w[:, k])
                 W /= W.sum(1, keepdims=True)
-                if how:
-                    u, n = balance.move(v, gltf.numbers(g, blob, a["NORMAL"]).astype(float), W, names, P0, how)
+                n = gltf.numbers(g, blob, a["NORMAL"]).astype(float)
+                hang, W, lift = hanging(v, n, W, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), names, P0)
+                if how or lift.any():
+                    u, n = balance.move(v + lift, n, W, names, P0, how)
                     if np.abs(u - v).max() > 1e-5:
                         v = u
                         moved[key[0]] = put(u.astype(np.float32), "VEC3", 34962), put(n.astype(np.float32), "VEC3", 34962)
                         g["accessors"][moved[key[0]][0]].update(min=u.min(0).tolist(), max=u.max(0).tolist())
-                W = weigh(v, W, names, P0)
+                W = weigh(v, W, names, P0, hang)
                 best = np.argsort(-W, 1, kind="stable")[:, :4]
                 w = np.take_along_axis(W, best, 1)
                 best[w == 0] = 0

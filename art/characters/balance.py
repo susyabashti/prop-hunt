@@ -2,7 +2,8 @@
 
 Skin, clothes and gear move together, because a point only moves by where it is. What lies outside another layer stays outside it.
 Each Hunter says how much in BALANCE in hunters/<id>/__init__.py: hips, how much comes off each side in metres; sleeves, how far from the
-bones of the arm cloth may stay as it is, and what is left of anything further out."""
+bones of the arm cloth may stay as it is, and what is left of anything further out; front, what stands off the chest: for each height, where the
+chest is and how far the rest comes back to it."""
 import numpy as np
 
 SIDES = dict(l=1.0, r=-1.0)
@@ -43,6 +44,19 @@ def sleeves(v, P0, keep, rest):
     return out
 
 
+def front(v, rows):
+    """Back towards the chest. A thing with a shape of its own, such as a tool in a pocket, moves as a whole."""
+    high, chest, back = np.array(rows).T
+    c, b = np.interp(v[:, 1], high, chest), np.interp(v[:, 1], high, back)
+    z = v[:, 2]
+    near, whole = c + (z - c) * 0.25, z - b
+    soft = 0.006
+    new = soft * np.logaddexp(near / soft, whole / soft)
+    out = np.zeros_like(v)
+    out[:, 2] = np.minimum(new - z, 0) * ease(z, c - 0.01, c + 0.02) * (b > 0)
+    return out
+
+
 def move(v, n, W, names, P0, how):
     """New places and normals for points at `v` in the rest. W: how much each of the bones `names` holds them."""
     column = lambda *k: W[:, [i for i, b in enumerate(names) if b.startswith(k)]].sum(1)[:, None]
@@ -53,6 +67,8 @@ def move(v, n, W, names, P0, how):
         d = np.zeros_like(p)
         if "hips" in how:
             d += legs * hips(p, P0, how["hips"])
+        if "front" in how:
+            d += legs * front(p, how["front"])
         if "sleeves" in how:
             d += arms * sleeves(p, P0, *how["sleeves"])
         return d
