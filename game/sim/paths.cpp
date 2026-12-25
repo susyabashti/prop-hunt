@@ -150,7 +150,7 @@ std::vector<float3> Paths::find(float3 from, float3 to, const std::vector<Thing>
                 for (uint32_t n : columns_[size_t(z * across_ + x)]) {
                     const float3 d = rotate(back, nodes_[n].at - t.pose.position);
                     const bool beside = abs(d.x) < t.size.x * 0.5f + kElbowRoom && abs(d.z) < t.size.z * 0.5f + kElbowRoom;
-                    if (beside && d.y > -kHeadroom && d.y < t.size.y - Gait().step_up) at(n).extra = 8;
+                    if (beside && d.y > -kHeadroom && d.y < t.size.y - Gait().step_up) at(n).extra = max(at(n).extra, t.detour);
                 }
             }
     }

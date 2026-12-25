@@ -4,8 +4,8 @@ namespace ph {
 namespace {
 
 // How suspicious something has to be before a Hunter goes after it. With this and the numbers in Bot::hunt(),
-// Hunters and Props of the same skill win about as many rounds each. tools/bot_matches.cpp measures that.
-constexpr float kSuspicious = 1.6f;
+// Hunters and Props of the same skill win about as many rounds each, on every map. tools/bot_matches.cpp measures that.
+constexpr float kSuspicious = 1.93f;
 constexpr float kWalksFor = 12;   // Seconds that it takes the trouble to walk to something suspicious.
 constexpr float kRemembers = 30;  // Seconds that a Hunter remembers where a whistle came from.
 
@@ -32,6 +32,7 @@ Input Bot::think(const Match& match, int player) {
         round_ = match.round().round;
         start_round(match, me);
     }
+    if (me.motion.grounded) stood_ = me.motion.position;
     if (me.team == Team::kHunters) hunt(match, me, in);
     else hide(match, p, in);
     in.set_look(yaw_, pitch_);
@@ -45,6 +46,7 @@ void Bot::start_round(const Match& match, const Actor& me) {
     path_.clear();
     seen_.clear();
     heard_ = {};
+    trail_.clear();
     blocked_at_ = 0;
     target_ = 0;
     sure_ = false;
@@ -53,7 +55,7 @@ void Bot::start_round(const Match& match, const Actor& me) {
     plan_since_ = match.now();
     patience_ = 0.5f + random() * 3;
     health_ = me.health;
-    last_at_ = me.motion.position;
+    last_at_ = stood_ = me.motion.position;
     stuck_ = 0;
     whistled_ = 0;
 }
@@ -67,8 +69,9 @@ void Bot::go_to(const Match& match, const Actor& me, float3 where) {
     for (const Object& o : match.objects())
         if (o.id != self) things.push_back({o.pose, form_table()[o.form].size});
     // Nor through where it could not get on a moment ago.
-    if (blocked_at_ && match.now() - blocked_at_ < Tick(ticks(20))) things.push_back({{blocked_, {}}, {0.7f, 1.2f, 0.7f}});
-    path_ = paths_->find(me.motion.position, where, things);
+    if (blocked_at_ && match.now() - blocked_at_ < Tick(ticks(20))) things.push_back({{blocked_, {}}, {0.7f, 1.2f, 0.7f}, 40});
+    // In the middle of a jump the nearest place to stand may be the top of a railing.
+    path_ = paths_->find(me.motion.grounded ? me.motion.position : stood_, where, things);
     step_ = 0;
     nearing_ = size_t(-1);
     stuck_ = 0;
@@ -109,9 +112,10 @@ bool Bot::follow(const Match& match, const Actor& me, Input& in, bool sprint) {
     while (step_ < path_.size()) {
         const float3 left = path_[step_] - at;
         // Cutting corners is fine on the flat, but at the foot of a staircase it leads into its side.
-        const bool climbs = step_ + 1 < path_.size() && path_[step_ + 1].y - path_[step_].y > 0.15f;
-        const float near = climbs ? 0.18f : step_ + 1 < path_.size() ? 0.45f : 0.3f;
-        if (length(float2(left.x, left.z)) > near || left.y > 0.45f) break;
+        // The last point may be the thing itself, which can stand higher.
+        const bool last = step_ + 1 == path_.size(), climbs = !last && path_[step_ + 1].y - path_[step_].y > 0.15f;
+        const float near = climbs ? 0.18f : last ? 0.3f : 0.45f;
+        if (length(float2(left.x, left.z)) > near || (!last && left.y > 0.45f)) break;
         ++step_;
     }
     if (step_ >= path_.size()) return true;
@@ -164,11 +168,32 @@ float Bot::near_whistle(const Heard& whistle, float3 at) const {
     return (0.3f + 0.55f * skill_) * exp(-dot(off, off) / (2 * whistle.blur * whistle.blur));
 }
 
+// Of a few places, the one furthest from where it has been in the last minute or so.
+float3 Bot::somewhere_new(const Actor& me) {
+    float3 best = me.motion.position;
+    float best_away = -1;
+    for (int i = 0; i < 5; ++i) {
+        const float3 at = paths_->anywhere(uint32_t(random() * 1e6f));
+        float away = 14;  // Any further makes no difference.
+        for (const float3& was : trail_) {
+            // Another floor is another room.
+            const float3 off = at - was;
+            away = min(away, length(float3(off.x, off.y * 3, off.z)));
+        }
+        if (away > best_away) best_away = away, best = at;
+    }
+    return best;
+}
+
 void Bot::hunt(const Match& match, const Actor& me, Input& in) {
     const Stage stage = match.round().stage;
     if (stage != Stage::kHunt && stage != Stage::kFrenzy) return;
     const Eye eye = hunter_eye(me);
     const float3 forward = look_towards(yaw_, 0);
+    if (match.now() % 150 == 0) {
+        if (trail_.size() >= 28) trail_.erase(trail_.begin());
+        trail_.push_back(me.motion.position);
+    }
 
     // Listen. A whistle makes whatever stands near it suspicious.
     const Event* nearest_whistle = nullptr;
@@ -291,7 +316,7 @@ void Bot::hunt(const Match& match, const Actor& me, Input& in) {
             go_to(match, me, at);
         }
     }
-    if (!target && match.now() - planned_ > 20 && (path_.empty() || step_ >= path_.size())) go_to(match, me, paths_->anywhere(uint32_t(random() * 1e6f)));
+    if (!target && match.now() - planned_ > 20 && (path_.empty() || step_ >= path_.size())) go_to(match, me, somewhere_new(me));
     if (!path_.empty() && step_ < path_.size()) {
         if (!visible) look_at(eye.at, path_[std::min(path_.size() - 1, step_ + 2)] + float3(0, 1.1f, 0), 6);
         if (follow(match, me, in, !visible)) path_.clear();

@@ -17,6 +17,7 @@ public:
     struct Thing {
         Pose pose;
         float3 size;
+        float detour = 8;  // Metres that are worth walking to get round it.
     };
     std::vector<float3> find(float3 from, float3 to, const std::vector<Thing>& things = {}) const;
     // A random place to stand, never one that cannot be reached.

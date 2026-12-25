@@ -43,6 +43,7 @@ private:
     size_t step_ = 0;
     float3 goal_;
     float3 last_at_;
+    float3 stood_;                 // Where it last had its feet on something.
     float stuck_ = 0;
     float steer_ = 0, side_ = 1;   // Which side it goes round things on.
     size_t nearing_ = 0;           // The step it is getting nearer to,
@@ -68,6 +69,8 @@ private:
     std::array<Heard, 6> heard_;   // The latest whistles.
     int whistles_heard_ = 0;
     float near_whistle(const Heard& whistle, float3 at) const;
+    std::vector<float3> trail_;    // Where it has been, every few seconds.
+    float3 somewhere_new(const Actor& me);
     uint16_t target_ = 0;
     Tick target_since_ = 0;
     Tick facing_since_ = 0;        // When it got to where it can see the target.
