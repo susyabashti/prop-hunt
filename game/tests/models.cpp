@@ -260,6 +260,34 @@ void only_the_strongest_expressions_show() {
     CHECK(b.expressions == PH_ACTIVE_EXPRESSIONS && weakest == 4, "%u show, the weakest is %u", b.expressions, weakest);
 }
 
+// Simpler versions of one part sit between it and the next, and must not get the next one's face or size.
+void parts_with_simpler_versions_bend_on_their_own() {
+    auto m = std::make_shared<Model>();
+    m->nodes.push_back({"body", -1, {}, 0});
+    m->nodes.push_back({"face", -1, {}, 1});
+    m->vertices.resize(6);
+    m->indices = {0, 1, 2, 0, 1, 2, 0, 1, 2, 0, 1, 2};
+    m->morphs.resize(3);
+    ModelPart body, face;
+    body.mesh = {0, 6, 0, 3};
+    body.bounds = {{-1, 0, -1}, {1, 2, 1}};
+    body.simpler = {{{6, 3, 0, 3}, 0.01f}};
+    body.shadow = {{{6, 3, 0, 3}, 0.01f}};
+    face.node = 1;
+    face.mesh = {9, 3, 3, 3};
+    face.bounds = {{-0.1f, 1.5f, -0.1f}, {0.1f, 1.8f, 0.1f}};
+    face.expressions = {"laugh"};
+    face.morph_move = 0.01f;
+    m->parts = {body, face};
+    Scene scene;
+    const uint32_t a = add_puppet(scene, add_model(scene, m), float4x4(), PuppetKind::kHunter);
+    scene.puppets[a].pose.expressions[0] = 1;
+    update_puppet(scene, a);
+    CHECK(scene.bends.size() == 1 && scene.bends[0].expressions == 1 && scene.bends[0].amount[0] == 1, "the face does not laugh");
+    const Mesh &whole = scene.meshes[scene.instances[0].mesh], &laughing = scene.meshes[scene.instances[1].mesh];
+    CHECK(whole.radius > 1.7f && laughing.radius > 0.2f && laughing.radius < 0.25f, "the body reaches %.2f m and the face %.2f m", whole.radius, laughing.radius);
+}
+
 void hands_finish_a_reload_before_firing() {
     Scene scene;
     Hands hands(scene, add_model(scene, cloth()));
@@ -434,6 +462,7 @@ void check_models() {
     clips_move_bones_and_faces();
     puppets_stay_inside_their_bounds();
     only_the_strongest_expressions_show();
+    parts_with_simpler_versions_bend_on_their_own();
     hands_finish_a_reload_before_firing();
     a_simpler_sheet_keeps_its_rim_and_its_picture();
     a_simpler_ball_stays_whole_and_round();

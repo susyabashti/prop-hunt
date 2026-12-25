@@ -82,6 +82,17 @@ def pack_three(lib):
     shutil.copy(os.path.join(three, "LICENSE"), os.path.join(lib, "LICENSE.txt"))
 
 
+def drawn(s):
+    return {k: s[k] for k in KEEP if k in s and not (k == "turn" and s[k] == [0, 0, 0, 1])}
+
+
+def sample(name, build, asked):
+    """The loose objects of one real round, and a walk for each pair of places asked for, from the game itself."""
+    tool = next(p for p in glob.glob(os.path.join(build, "**", "map_sample"), recursive=True) if os.path.isfile(p))
+    lines = subprocess.run([tool, name, os.path.join(ROOT, "content")], input=asked, capture_output=True, text=True, check=True).stdout.split("\n")
+    return [[l.split()[1], *map(float, l.split()[2:])] for l in lines if l.startswith("object")], [[float(v) for v in l.split()[1:]] for l in lines if l.startswith("route")]
+
+
 def main(name, build, out):
     layout = importlib.import_module(name).build()
     d = layout.everything()
@@ -89,11 +100,7 @@ def main(name, build, out):
 
     # Walk every route in the game. A stop marked "jump" is reached in a straight line instead.
     legs = [(r, a, b) for r, route in enumerate(words["routes"]) for a, b in zip(route["via"], route["via"][1:])]
-    asked = "\n".join(" ".join(map(str, a[:3] + b[:3])) for _, a, b in legs)
-    tool = next(p for p in glob.glob(os.path.join(build, "**", "map_sample"), recursive=True) if os.path.isfile(p))
-    lines = subprocess.run([tool, name, os.path.join(ROOT, "content")], input=asked, capture_output=True, text=True, check=True).stdout.split("\n")
-    objects = [[l.split()[1], *map(float, l.split()[2:])] for l in lines if l.startswith("object")]
-    walks = [[float(v) for v in l.split()[1:]] for l in lines if l.startswith("route")]
+    objects, walks = sample(name, build, "\n".join(" ".join(map(str, a[:3] + b[:3])) for _, a, b in legs))
     paths = [[] for _ in words["routes"]]
     for (r, a, b), walk in zip(legs, walks):
         jump = len(b) > 3
@@ -104,9 +111,6 @@ def main(name, build, out):
     for route, path in zip(words["routes"], paths):
         metres = sum(math.dist(a, b) for a, b in zip(path, path[1:]))
         routes.append(dict(name=route["name"], says=route["says"], metres=round(metres), seconds=round(metres / SPRINT), path=path))
-
-    def drawn(s):
-        return {k: s[k] for k in KEEP if k in s and not (k == "turn" and s[k] == [0, 0, 0, 1])}
 
     page = dict(id=d["id"], name=d["name"], lo=d["lo"], hi=d["hi"], sunHeading=layout.sun_heading,
                 solids=[drawn(s) for s in d["solids"] if s["look"] != "unseen"],
