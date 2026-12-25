@@ -178,7 +178,7 @@ void guns_keep_time_and_never_run_out() {
     }
     CHECK(d.count(What::kReload) >= 4, "reloaded %d times", d.count(What::kReload));
     CHECK(d.count(What::kShot) > 100, "only %d shots in 22 s", d.count(What::kShot));
-    CHECK(highest > 0.6f && highest < 6, "recoil lifted the view %.2f degrees", highest);
+    CHECK(highest > 4 && highest < 6, "recoil lifted the view %.2f degrees", highest);
     d.in[0].buttons = 0;
     d.step(60);
     CHECK(d.h().kicked.x < 0.02f && d.h().shot_heat < 0.02f, "recoil did not settle: %.3f", d.h().kicked.x);
@@ -190,6 +190,88 @@ void guns_keep_time_and_never_run_out() {
     d.in[0].buttons = kFire;
     d.step(60);
     CHECK(d.count(What::kShot) == 1, "holding the trigger fired the sidearm %d times", d.count(What::kShot));
+}
+
+// A Hunter with this weapon in hand, looking away from the Prop.
+Duel armed_with(const char* id) {
+    Duel d;
+    const int weapon = find_weapon(id);
+    const int slot = int(weapon_table()[size_t(weapon)].slot);
+    d.match.players()[0].loadout.weapon[slot] = uint8_t(weapon);
+    give_weapons(d.h(), d.match.players()[0].loadout);
+    d.in[0].set_look(kPi, 0);
+    d.in[0].choice = uint8_t(slot + 1);
+    d.step(40);
+    d.in[0].choice = 0;
+    return d;
+}
+
+void every_weapon_climbs_in_its_own_way() {
+    struct Climb {
+        float first = 0, ten = 0, highest = 0, left = 0, right = 0, rest = 0;
+    };
+    const auto climb_of = [](const char* id, bool aimed) {
+        Duel d = armed_with(id);
+        const Weapon& w = d.h().weapon();
+        const uint16_t held = aimed ? kAim : 0;
+        d.in[0].buttons = held;
+        d.step(30);
+        d.heard.clear();
+        Climb c;
+        for (int t = 0; t < 60 * 6 && d.count(What::kShot) < w.magazine; ++t) {
+            d.in[0].buttons = uint16_t(held | (w.automatic || t % 2 == 0 ? kFire : 0));
+            d.step();
+            const float2 k = d.h().kicked + d.h().kicking;
+            if (d.count(What::kShot) == 1) c.first = max(c.first, k.x);
+            if (d.count(What::kShot) == 10) c.ten = max(c.ten, k.x);
+            c.highest = max(c.highest, k.x), c.left = min(c.left, k.y), c.right = max(c.right, k.y);
+        }
+        d.in[0].buttons = held;
+        const float2 last = d.h().kicked + d.h().kicking;
+        while (d.h().kicked.x + d.h().kicking.x > 0.1f * last.x && c.rest < 5) d.step(), c.rest += 1 / 60.f;
+        printf("%-14s %s: %.1f degrees for one shot, %.1f after ten, %.1f at most, %.1f to the left and %.1f to the right. Back within %.2f s.\n", id, aimed ? "aimed" : "hip  ", c.first, c.ten, c.highest, -c.left, c.right, c.rest);
+        return c;
+    };
+    const Climb mp5 = climb_of("mp5", false), m4 = climb_of("m4a1-s", false), ak = climb_of("ak-47", false), aimed = climb_of("ak-47", true), shotgun = climb_of("remington-870", false), pistol = climb_of("desert-eagle", false);
+    CHECK(ak.ten > 8 && ak.highest > 9.5f && ak.highest < 13, "an AK-47 climbs %.1f degrees in ten shots and %.1f in all", ak.ten, ak.highest);
+    CHECK(mp5.ten < m4.ten * 0.8f && m4.ten < ak.ten * 0.7f && mp5.first < m4.first && m4.first < ak.first, "%.1f, %.1f and %.1f degrees after ten shots", mp5.ten, m4.ten, ak.ten);
+    CHECK(pistol.first > 4 && shotgun.first > pistol.first, "one shot lifts the pistol by %.1f and the shotgun by %.1f degrees", pistol.first, shotgun.first);
+    CHECK(aimed.highest < ak.highest * 0.8f && aimed.highest > ak.highest * 0.7f, "aimed it still climbs %.1f of %.1f degrees", aimed.highest, ak.highest);
+    CHECK(-ak.left > 2 && ak.right > 1.5f, "it wanders %.1f degrees to the left and %.1f to the right", -ak.left, ak.right);
+    for (const Climb& c : {mp5, m4, ak, shotgun, pistol}) CHECK(c.rest > 0.2f && c.rest < 0.8f, "back at rest after %.2f s", c.rest);
+}
+
+void what_a_shooter_pulls_back_stays() {
+    // Fires ten shots and pulls the view down as fast as it climbs, or not at all. Then lets go and does nothing more.
+    for (const bool pulls : {true, false}) {
+        Duel d = armed_with("ak-47");
+        float yaw = kPi, pitch = 0;
+        const auto step = [&](float2 pull, uint16_t buttons) {
+            pitch -= pull.x, yaw -= pull.y;
+            d.in[0].buttons = uint16_t(buttons | take_over(d.h(), yaw, pitch));
+            d.in[0].set_look(yaw, pitch);
+            d.step();
+        };
+        d.heard.clear();
+        float furthest = 0;
+        while (d.count(What::kShot) < 10) {
+            const Eye eye = hunter_eye(d.h());
+            // A little behind, as people are.
+            step(pulls ? float2(eye.pitch, 0) * 0.3f : float2(), kFire);
+            furthest = max(furthest, hunter_eye(d.h()).pitch);
+        }
+        const float before = hunter_eye(d.h()).pitch;
+        float lowest = before, highest = before;
+        for (int t = 0; t < 90; ++t) {
+            step({}, 0);
+            const float now = hunter_eye(d.h()).pitch;
+            lowest = min(lowest, now), highest = max(highest, now);
+        }
+        const float after = hunter_eye(d.h()).pitch;
+        if (pulls) CHECK(furthest < radians(4) && degrees(after) > -1 && degrees(lowest) > -1 && degrees(highest) < 2.5f, "pulled back, the view went from %.2f to %.2f degrees, by way of %.2f", degrees(before), degrees(after), degrees(lowest));
+        else CHECK(degrees(before) > 8 && abs(degrees(after)) < 0.1f, "left alone, the view went from %.2f to %.2f degrees", degrees(before), degrees(after));
+        CHECK(d.h().countered.x == 0 && abs(d.h().kicked.x) < 0.01f, "%.2f degrees of recoil are left over", d.h().kicked.x);
+    }
 }
 
 void shotgun_loads_shell_by_shell() {
@@ -590,12 +672,64 @@ void locked_props_hold_perfectly_still() {
     CHECK(likeness(d.p().turn, before.turn) < 0.97f, "a locked Prop could not be turned");
     d.press(1, kLock);
     CHECK(!d.p().locked, "did not unlock");
-    // Asking in the air locks on landing.
+    // Just above the floor it goes down to the floor.
     d.press(1, kJump);
+    while (d.p().motion.velocity.y > -3) d.step();
+    while (d.p().motion.position.y > 0.2f) d.step();
     d.press(1, kLock);
-    CHECK(!d.p().locked && d.p().lock_waiting, "locked in the air");
-    d.step(70);
-    CHECK(d.p().locked && d.p().motion.position.y < 0.01f, "did not lock on landing");
+    d.step(40);
+    CHECK(d.p().locked && !d.p().hung && d.p().motion.position.y < 0.01f, "locked %.2f m above the floor", d.p().motion.position.y);
+}
+
+void props_freeze_in_the_air() {
+    Duel d;
+    d.become("tavern-chair");
+    d.in[1].set_look(0.7f, 0);
+    d.step(60);
+    const auto jump = [&] {
+        d.press(1, kJump);
+        while (d.p().motion.velocity.y > 1) d.step();
+    };
+    jump();
+    d.press(1, kLock);
+    d.step(40);
+    const float high = d.p().motion.position.y;
+    const Pose before = d.p().pose();
+    CHECK(d.p().locked && high > 0.8f, "locked %.2f m up", high);
+    CHECK(d.match.object(d.match.players()[1].object)->hangs, "nobody can tell that it hangs in the air");
+    d.in[1].set_move({1, 1});
+    d.step(200);
+    d.in[1].set_move({});
+    CHECK(length(d.p().pose().position - before.position) == 0, "it drifts");
+    // A decoy dropped there stays there too, and a new form as well.
+    d.press(1, kDecoy);
+    CHECK(abs(d.match.objects().back().pose.position.y - high) < 0.01f && d.match.objects().back().hangs, "the decoy fell to %.2f m", d.match.objects().back().pose.position.y);
+    d.step(60);
+    const int form = d.p().form;
+    d.press(1, kChange);
+    CHECK(d.p().form != form && d.p().locked && d.p().motion.position.y > high - 0.05f, "changed in the air it is %.2f m up", d.p().motion.position.y);
+    // Letting go it falls, and cannot freeze again before it has landed. Or it could climb on nothing.
+    d.press(1, kJump);
+    CHECK(!d.p().locked && !d.p().motion.grounded, "still up there");
+    d.press(1, kJump);
+    CHECK(d.p().motion.velocity.y < 0, "jumped in mid-air");
+    d.press(1, kLock);
+    CHECK(!d.p().locked && d.p().lock_waiting, "froze twice in one jump");
+    d.step(60);
+    CHECK(d.p().locked && !d.p().hung && d.p().motion.position.y < 0.02f, "did not lock on landing");
+    d.press(1, kLock);
+    jump();
+    d.press(1, kLock);
+    CHECK(d.p().locked && d.p().hung, "cannot freeze in the next jump");
+    // Hunters can shoot it up there.
+    d.h().motion.position = {0, 0.01f, d.p().motion.position.z + 6};
+    d.h().aim = 0;
+    d.aim_at(d.prop_middle());
+    d.step(30);
+    const int health = d.p().health;
+    d.in[0].buttons = kFire;
+    d.step(30);
+    CHECK(d.p().health < health || !d.p().alive, "six shots from below did nothing");
 }
 
 void flashes_blind_hunters_in_sight() {
@@ -691,7 +825,7 @@ void everything_stands_on_the_ground() {
             skip.self = p.object;
             skip.living = true;
             bool map = false;
-            CHECK(on_something(m.solids(), ShapeId(p.actor.form), p.actor.rest, skip, map), "seed %d: a locked %s hangs in the air", int(seed), form_table()[size_t(p.actor.form)].id);
+            CHECK(p.actor.hung || on_something(m.solids(), ShapeId(p.actor.form), p.actor.rest, skip, map), "seed %d: a locked %s hangs in the air", int(seed), form_table()[size_t(p.actor.form)].id);
         }
     }
     CHECK(fewest > 60 && locked > 20, "only %zu objects and %d locked Props", fewest, locked);
@@ -704,6 +838,8 @@ int main() {
     the_same_match_twice_is_the_same();
     whistles_keep_time();
     guns_keep_time_and_never_run_out();
+    every_weapon_climbs_in_its_own_way();
+    what_a_shooter_pulls_back_stays();
     shotgun_loads_shell_by_shell();
     hands_load_shell_by_shell();
     an_empty_gun_stays_open();
@@ -715,6 +851,7 @@ int main() {
     camera_looks_over_what_is_low_and_behind();
     computer_hunters_get_around();
     locked_props_hold_perfectly_still();
+    props_freeze_in_the_air();
     flashes_blind_hunters_in_sight();
     hunters_wait_while_props_hide();
     tiny_props_outrun_large_ones();
