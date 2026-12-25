@@ -16,24 +16,24 @@ concurrency:
 
 jobs:
   mac:
-    name: Build and test
+    name: ${{ matrix.name }}
     strategy:
       fail-fast: false
       matrix:
+        # Standard machines, free for public repositories. Labels that end in -large or -xlarge cost money.
+        # The game is for Apple silicon, but GitHub is often out of those machines and then cancels the job.
         include:
-          - {machine: xcode-27, xcode: /Applications/Xcode_27.2.app, chip: arm64}
-          - {machine: macos-26-intel, xcode: /Applications/Xcode_26.6.app, chip: x86_64}
-    runs-on: ${{ matrix.machine }}  # Standard machines, free for public repositories. Labels that end in -xlarge cost money.
-    timeout-minutes: 60
-    env:
-      DEVELOPER_DIR: ${{ matrix.xcode }}
+          - {name: Apple silicon, machine: xcode-27, chip: arm64}
+          - {name: Intel, machine: macos-26-intel, chip: x86_64}
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
 
       - name: Get the Metal toolchain
-        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+        run: xcodebuild -version && (xcrun metal --version || xcodebuild -downloadComponent MetalToolchain)
 
       - name: Configure
         run: cmake -S . -B build -G Ninja -DPH_RAY_TRACING=OFF -DCMAKE_OSX_ARCHITECTURES=${{ matrix.chip }}
@@ -43,10 +43,6 @@ jobs:
 
       - name: Test
         run: ctest --test-dir build --output-on-failure --parallel 3
-
-      - name: Probe sound
-        if: ${{ !cancelled() }}
-        run: ctest --test-dir build -R mac_sound -V
 
       - name: Say what was not tested
         if: ${{ !cancelled() }}

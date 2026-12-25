@@ -13,6 +13,20 @@
 - Stay inside the folders your topic owns. If you need a change in a shared file, keep it small
   and in its own commit.
 
+## Checks on pull requests
+
+GitHub builds the Mac app and runs the tests on every pull request (`.github/workflows/mac.yml`), once on an
+Intel Mac and once on Apple silicon. It takes about five minutes.
+
+- **These Macs cannot draw the game**, because their virtual GPU cannot trace rays. They compile everything,
+  shaders included, but make no light for the maps and no pictures of the Props, and leave out `mac_input`,
+  `mac_play`, `mac_light` and `mac_plaza`. Run those on a real Mac, as well as anything about speed or looks.
+  `-DPH_RAY_TRACING=OFF` gives the same build on your own machine.
+- **"Cancelled" on Apple silicon is not a failure of your code.** GitHub is short of those machines and drops
+  a job that found none within 15 minutes. A pass on Intel is enough then, or re-run the job.
+- If a pull request shows no check, merge `main` into its branch.
+- Use only GitHub's standard machines. Labels that end in `-large` or `-xlarge` cost money.
+
 ## Files
 
 - Names are lowercase with hyphens: `wine-barrel.glb`, not `WineBarrel_FINAL2.glb`.
