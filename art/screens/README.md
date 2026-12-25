@@ -5,9 +5,9 @@ The pictures are on the design canvas
 [Menus and in-match screens](https://claude.ai/artifact/JuBdiM7xqkWygUjtF5xpF1), which the owner
 approves (sign-in needed). The codes below, such as `H2`, are the screen names there.
 
-**Status:** the menus and in-match screens were approved on 2026-12-24. Gloves (the fourth Loadout
-slot and M6b) and the first-person hold with arms are still proposed. They reach the canvas when the
-models are ready.
+**Status:** the menus and in-match screens were approved on 2026-12-24. The main menu picture, the
+gloves (the fourth Loadout slot and M6b) and the first-person hold with arms were approved on
+2026-12-25. Choosing a Hunter (M5b) is still proposed.
 
 | File | What it is |
 | :--- | :--- |
@@ -50,7 +50,8 @@ are the palette names from there. `ui.json` repeats the values so it can be used
 | M2 | Play: maps, team size, quick or private | M3 |
 | M3 | Finding a match. The menu stays usable | M4 when found, M1 on cancel |
 | M4 | Lobby: both teams, ready, swap team, invite | H1 or P1 when the countdown ends |
-| M5 | Loadout: primary, sidearm, melee, gloves | M6, M6b |
+| M5 | Loadout: primary, sidearm, melee, gloves | M5b, M6, M6b |
+| M5b | Choose a Hunter: the four stand in the plaza, the one you look at steps forward | M5 |
 | M6 | Skins: finish and condition, turn the weapon, see it in your hands, move the light | M5, M6b |
 | M6b | Skins, gloves tab: skin and condition, alone or holding your weapon | M5, M6 |
 | M7 to M11 | Settings: graphics, controls, crosshair, sound, accessibility | back to where you came from |
@@ -69,6 +70,16 @@ are the palette names from there. `ui.json` repeats the values so it can be used
 | P6 | Prop, popped and watching a teammate | R1 |
 | R1 | Round over: who won, score, sides swap | H1 or P1, or R2 |
 | R2 | Match over: result, awards, both teams | M4 on play again, M1 |
+
+## Hunters and gloves
+
+- Every Hunter comes with their own gloves. Until the player equips a pair, the glove slot in M5 shows
+  those, by name, and they are what first person shows.
+- M6b lists the glove skins and ends with one more tile, the Hunter's own gloves, to go back to them.
+- First person (H2 to H5) shows the arms of the Hunter the player chose, with the gloves they wear.
+- In M5b, looking at a Hunter and choosing one are separate. The one you look at steps forward and has
+  the yellow outline. The one you play keeps a check and the words "Your Hunter".
+- All four Hunters play the same, and teammates may choose the same one. The panel says so.
 
 ## In-match parts
 
@@ -134,5 +145,5 @@ accessibility settings where it has them.
 
 Player names, times, pings, scores and the weapon bars in M5 are samples. Weapon numbers come from
 the game's own data. The weapons are the project's own models, and their names and finishes come from
-the weapon roster. The scenes behind the screens are stand-ins until the real maps are ready, and
-first-person hands arrive with the Hunters.
+the weapon roster. The main menu, match search and M5b show the real plaza and the real Hunters. The
+scenes behind the other screens are stand-ins for the real maps.
