@@ -19,6 +19,7 @@ bool rehearse(const std::string& content, MapId map, Team team, Scene& scene, Ma
 struct Film {
     MapId map = MapId::kVillage;
     std::string moves = "slide";   // Or "run", "slide-shoot" and "slide-jump".
+    Sprint sprint = Sprint::kEither;  // With the muzzle low or raised.
     std::string from = "side";     // Or "front", "behind", "still" for a camera that stays where it is, and "eyes".
     Outfit outfit;                 // Of that Hunter.
     int weapon = 0;                // What it holds, from weapon_table().

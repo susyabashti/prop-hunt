@@ -47,6 +47,7 @@ public:
 
     float field_of_view = 80;  // From the settings, in degrees from left to right.
     std::optional<CameraPose> look_from;  // For films: the picture is taken from here, whoever you are.
+    void sprint_like(Sprint way);  // Also for films: how everyone runs with a long weapon.
     bool reduce_motion = false;  // Also from the settings. The view does not tip over in a slide.
 
 private:

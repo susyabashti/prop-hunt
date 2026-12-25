@@ -114,6 +114,9 @@ Asked for by Eran on 2026-12-25: Hunters slide as in *Call of Duty*, and both th
 * **Fairness:** One slide after another is slower than running. The eye comes down from 1.62 to 0.80 metres in a quarter of a second, the body that bumps into things stays as tall as it is, so nobody slips under anything.
 * **Where:** Every number is in `game/sim/slide.h`, and `game/tests/slide_tests.cpp` holds the rules to them.
 
+### A3. Two Ways to Sprint
+Asked for by Eran on 2026-12-25: with a long weapon Hunters sprint in one of two ways, so that not everyone runs alike. Either the weapon stays low across the body in both hands, or it stands upright beside the head in the right hand while the left arm swings, as tactical training teaches it. The game chooses anew each time a Hunter sets off, never the same way three times in a row, and it changes nothing about speed or aim.
+
 ### B. Hitboxes, Hurtboxes & Fairness Rules
 * **Strict Visual-to-Hitbox Parity:** Living Props share the **exact simplified bounding capsule/box** derived from their current prop mesh—no hidden oversized invisible walls and no impossibly un-hittable paper-thin gaps.
 * **Anti-Clipping Clearance Check:** Morphing into a larger Tier 1 prop near a wall automatically runs a **soft push-out resolution** so the Prop shifts cleanly into available space rather than getting wedged inside static geometry or peeking illegally through thin walls.

@@ -47,6 +47,8 @@ bool run_match(const std::vector<std::string>& args, int& code) {
     for (SkinChoice& s : you.outfit.weapons) s.id = option(args, "--finish", ""), s.wear = float(std::atof(option(args, "--wear", "0").c_str()));
 
     Film film{.map = map, .moves = option(args, "--moves", "slide"), .from = option(args, "--from", "side"), .outfit = you.outfit};
+    const std::string way = option(args, "--sprint", "");
+    film.sprint = way == "raised" ? Sprint::kRaised : way == "low" ? Sprint::kLow : Sprint::kEither;
     film.weapon = std::max(0, find_weapon(option(args, "--weapon", "ak-47").c_str()));
     you.loadout.weapon[size_t(weapon_table()[size_t(film.weapon)].slot)] = uint8_t(film.weapon);
 

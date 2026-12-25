@@ -155,6 +155,19 @@ class Body:
         at = np.clip(np.floor((q[:, :2] - corner) / fine).astype(int), 0, np.array(size) - 1)
         return np.sort(q[:, 2] - self.front[tuple(at.T)])[:4].mean()
 
+    def surface(self, *bones):
+        """Points about a centimetre apart on all that hangs from these bones, clothes included, seen from the first of them."""
+        out, names = [], [self.g["nodes"][j]["name"] for j in self.g["skins"][0]["joints"]]
+        ours = np.array([n in bones for n in names])
+        for p in (p for m in self.g["meshes"] for p in m["primitives"]):
+            v, j, w, f = (gltf.numbers(self.g, self.blob, k) for k in (*(p["attributes"][k] for k in ("POSITION", "JOINTS_0", "WEIGHTS_0")), p["indices"]))
+            f = f.astype(int).reshape(-1, 3)
+            f = f[((ours[j] * w).sum(1) > 0.6)[f].all(1)]
+            a, b, c = (v[f[:, k]] for k in range(3))
+            out += [a, b, c, (a + b) / 2, (b + c) / 2, (a + c) / 2, (a + b + c) / 3]
+        q = np.concatenate(out)
+        return q[np.unique(np.floor(q / 0.01).astype(int), axis=0, return_index=True)[1]] - self.P0[bones[0]]
+
     def solve(self, pose):
         """Every bone's turn and place."""
         D, P = {}, {}

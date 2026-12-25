@@ -37,6 +37,8 @@ public:
     bool muzzle(int player, float3& at, float3& direction) const;
     // Where empty cases come out, and how fast.
     bool port(int player, float3& at, float3& velocity) const;
+    // For films: everyone sprints in this way.
+    Sprint sprint = Sprint::kEither;
 
 private:
     static constexpr uint32_t kNone = ~0u;

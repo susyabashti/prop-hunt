@@ -154,6 +154,10 @@ The game blends the clips in `game/play/hunter_motion.cpp`, and the `motion` tes
 on the ground, both hands stay on the weapon, and nothing jumps from one frame to the next. A clip that repeats
 must end exactly where it begins.
 
+There are two ways to sprint with a long weapon, `sprint-<weapon>` with the muzzle low in both hands and
+`raised-<weapon>` with the muzzle up beside the head in the right one. `game/play/sprints.h` chooses anew whenever a
+player sets off.
+
 Running (`moves/gait.py`) is measured on real runners, and `moves/slide.py` makes the slide: down on the left hip out
 of either foot, along the ground, and up again over the foot ahead. The game plays `slide-up` by the way they make, not
 by the clock, so that foot stands still.

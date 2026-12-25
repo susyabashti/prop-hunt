@@ -41,7 +41,7 @@ struct Take {
 };
 
 struct WeaponMoves {
-    const Take *ready = nullptr, *carry = nullptr, *sprint = nullptr, *slide = nullptr;
+    const Take *ready = nullptr, *carry = nullptr, *sprint = nullptr, *raised = nullptr, *slide = nullptr;
     const Take* low = nullptr;    // Hanging from both hands while nothing happens.
     const Take* grip = nullptr;   // In one hand, whatever the arm does.
     const Take* aim[5] = {};      // Looking from 80 degrees down to 80 up.
@@ -62,6 +62,7 @@ Place seen_from(const Place& a, const Place& b) { return {inverse(a.turn) * b.tu
 const char* const kWays[8] = {"forward", "forward-left", "left", "back-left", "back", "back-right", "right", "forward-right"};
 const char* const kStyles[3] = {"walk", "jog", "run"};
 constexpr float kStyleSpeed[4] = {1.8f, 3.2f, 4.6f, 6.6f};  // The last is the sprint.
+constexpr float kReach = 11.5f;      // How fast the joints of an arm turn at most when it has to be quick, in radians per second.
 constexpr float kLegsApart = 0.42f;  // The moment in every step when both feet are off the ground, and again half a stride later.
 constexpr float kAimSteps = 40;  // Degrees between the aims.
 constexpr float kGetUp = 0.95f / 0.987f;  // The way over the foot ahead while they get up from a slide, for each metre up to their hips. As UP_AGAIN in slide.py.
@@ -298,7 +299,7 @@ std::shared_ptr<const HunterMoves> read_hunter_moves(const Model& model, const M
         const bool melee = weapon.slot == WeaponSlot::kMelee, one_hand = weapon.slot != WeaponSlot::kPrimary;
         w.ready = find("ready" + id);
         if (one_hand) w.grip = find("grip" + id);
-        else w.low = find("low" + id), w.sprint = find("sprint" + id);
+        else w.low = find("low" + id), w.sprint = find("sprint" + id), w.raised = find("raised" + id);
         if (melee) {
             w.swing[0] = find("swing" + id);
             w.swing[1] = find("swing-2" + id, false);
@@ -323,7 +324,7 @@ std::shared_ptr<const HunterMoves> read_hunter_moves(const Model& model, const M
             for (int i = 0; i < 3; ++i) foot = foot * Place{p.turn[size_t(leg(side) + i)], m.at[leg(side) + i]};
         }
     for (auto& [name, t] : m.takes)  // The left hand is on the weapon, except on the ones made for one hand.
-        t.both = name.ends_with("-karambit") || name.ends_with("-mallet") || name.starts_with("grip-") ? 0.f : 1.f;
+        t.both = name.ends_with("-karambit") || name.ends_with("-mallet") || name.starts_with("grip-") || name.starts_with("raised-") ? 0.f : 1.f;
 
     m.rest = Stance::rest(model.nodes);
     std::vector<bool> seen(model.nodes.size());
@@ -521,6 +522,7 @@ HunterPose HunterMotion::legs_and_body(const Client::Figure& f, float seconds) {
 
         const float usual = speed / weapon_table()[f.weapon].speed;
         const float sprint = !s.backwards && !f.aiming && abs(left) < radians(68) ? smoothstep(5.1f, 5.9f, usual) : 0.f;
+        s.raise = sprints_.raised(sprint > 0 || s.sprinting > 0, f.player);
         s.sprinting = s.fresh ? sprint : towards(s.sprinting, sprint, seconds / 0.16f);
 
         struct Part {
@@ -562,6 +564,7 @@ HunterPose HunterMotion::legs_and_body(const Client::Figure& f, float seconds) {
         mix_in(body, stepping, s.moving);
     } else {
         s.sprinting = 0;
+        sprints_.raised(false, f.player);
     }
 
     if (s.air > 0) {
@@ -655,8 +658,12 @@ HunterPose HunterMotion::hold(const Client::Figure& f, const HunterPose& body, f
     }
     if (w.carry) mix_in(arms, *w.carry, stride * w.carry->length, moving);
     else mix_in(arms, loose, moving);
-    if (w.sprint) mix_in(arms, *w.sprint, stride * w.sprint->length, s.sprinting);
-    else mix_in(arms, loose, s.sprinting);
+    // A weapon is heavy: it takes longer to come up beside the head than the legs take to get going.
+    const float raised = w.raised && s.raise ? s.sprinting : 0.f;
+    s.raised = s.fresh ? raised : towards(s.raised, raised, seconds / (raised > s.raised ? 0.32f : 0.24f));
+    if (!w.sprint) mix_in(arms, loose, s.sprinting);
+    else if (!s.raise) mix_in(arms, *w.sprint, stride * w.sprint->length, s.sprinting);
+    if (w.raised) mix_in(arms, *w.raised, stride * w.raised->length, ease(s.raised));
     mix_in(arms, loose, ease(s.slide_arms));  // One hand on the ground,
     if (w.slide) mix_in(arms, *w.slide, s.slide_for, ease(s.slide_arms));  // and the weapon in the other.
     if (s.aim > 0) {
@@ -882,6 +889,22 @@ void HunterMotion::put_together(const Client::Figure& f, HunterPose body, const 
             reach_for(limb[0], limb[1], limb[2], mix(limb[2].at, wanted.at, arms.both), rotate(turn[kChestBone], {0, 1, 0}));
             limb[2].turn = blend(limb[2].turn, wanted.turn, arms.both);
             for (int i = 0; i < 3; ++i) turn[a + 1 + i] = limb[i].turn, at[a + 1 + i] = limb[i].at;
+        }
+        if (side == 0) {
+            // A hand that lets go of the weapon or comes back to it does so no faster than an arm can turn.
+            s.reaching = !s.fresh && (s.reaching || (arms.both > 0.001f && arms.both < 0.999f));
+            Quat bent[3];
+            for (int i = 0; i < 3; ++i) bent[i] = inverse(turn[a + i]) * turn[a + 1 + i];
+            bool there = true;
+            for (int i = 0; i < 3 && s.reaching; ++i) {
+                const float off = angle_of(inverse(s.left_arm[size_t(i)]) * bent[i]), most = kReach * seconds;
+                if (off > most) bent[i] = blend(s.left_arm[size_t(i)], bent[i], most / off), there = false;
+            }
+            for (int i = 0; i < 3; ++i) {
+                if (s.reaching) hang(a + 1 + i, bent[i]);
+                s.left_arm[size_t(i)] = bent[i];
+            }
+            if (there) s.reaching = false;
         }
         for (int i = 4; i < 19; ++i) hang(a + i, arms.turn[size_t(a + i)]);
     }

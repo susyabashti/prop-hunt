@@ -245,6 +245,7 @@ bool shoot_film(const std::string& content, const Film& film, Scene& scene, Matc
     const std::unique_ptr<Session> session = Session::practice(card, setup);
     if (session->state() == Session::State::kOver) return error = session->problem(), false;
     session->hosted()->stop_clock();
+    show.sprint_like(film.sprint);
     Performer p{*session, scene, show, on_frame, in_full, {}};
     if (!p.until(3, [&] { return session->has_picture(); })) return error = "The match never opened", false;
     const bool own_eyes = film.from == "eyes";
@@ -303,6 +304,7 @@ bool shoot_film(const std::string& content, const Film& film, Scene& scene, Matc
         filmed = float(double(i) * kFrame);
         frame(i % film.every == 0 ? "film" : nullptr);
     }
+    show.sprint_like(Sprint::kEither);
     show.look_from.reset();
     server.direct({});
     return true;

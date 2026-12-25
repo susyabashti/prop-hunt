@@ -13,6 +13,7 @@
 #include "assets/model.h"
 #include "core/quat.h"
 #include "net/client.h"
+#include "play/sprints.h"
 
 namespace ph {
 
@@ -42,6 +43,8 @@ public:
 
     // Something this Hunter did. Call it before the update of the frame that shows it.
     void act(const Event& event);
+    // Always sprint in this way with a long weapon.
+    void sprint_like(Sprint way) { sprints_.like = way; }
     // Once a frame while they can be seen.
     void update(const Client::Figure& figure, float seconds, const Ground& ground = {});
     // They went out of sight. The next update shows them as they are by then, without blending.
@@ -78,6 +81,10 @@ private:
         bool backwards = false;
         float back = 0;
         float moving = 0, sprinting = 0;
+        float raised = 0;          // How far the weapon is up beside the head.
+        bool raise = false;        // That is where it goes in this sprint.
+        bool reaching = false;     // The left hand is on its way to the weapon or from it,
+        std::array<Quat, 3> left_arm;  // and this is how the arm was bent a frame ago.
         float swinging = 0;        // How far the arms have given up the stance for the stride.
 
         bool sliding = false;
@@ -123,6 +130,7 @@ private:
     float roll();
 
     std::shared_ptr<const HunterMoves> moves_;
+    Sprints sprints_;
     State now_;
     Stance stance_;
     float4x4 weapon_place_;

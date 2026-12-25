@@ -5,9 +5,11 @@ from types import SimpleNamespace
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 from scipy.optimize import least_squares
+from scipy.spatial import cKDTree
 
 import clasp
 import gait
+import joints
 import slide
 from body import FINGERS, FRONT, LEFT, SIDES, UP, carry, part_way, spin, turn, unit
 
@@ -160,6 +162,9 @@ class Weapon:
         self.calm = self.hands
         if self.gun:
             self.calm = clasp.closed(body, path, hold, dict(l=self.further(), r=self.finger_off()), kind, self.forearms([self.lowered()]), trigger=False)
+            (at, D), off = self.hands["r"], self.calm["r"][1]
+            self.beside = dict(r=(at, {n: D["hand_r"] @ off["hand_r"].T @ off[n] if n.startswith("index") else d for n, d in D.items()}))
+            self.upheld = self.upright()
         elif kind == "pistol" and path:
             self.calm = clasp.closed(body, path, hold, dict(r=self.finger_off()), "one hand", dict(r=()), trigger=False)
 
@@ -342,6 +347,66 @@ class Weapon:
         (up, side, roll), (x, y, z), elbows = self.how["sprint"]
         w = weight(p, "sprint", 0.61, more=5)
         return self.carried((up + w.dip, side + w.twist, roll + w.list), (x + w.aside, y + w.up, z + w.ahead), (0, -8 + w.chest[0], w.chest[1]), elbows=elbows)
+
+    def upright(self):
+        """The hold for raised(): turn, place of the grip from the neck and where the elbow points. The muzzle is straight up while they run, the wrist as
+        straight as it gets, and the weapon stays clear of the head, of whatever is on it, and of the chest."""
+        b, S = self.b, gait.stride(self.b, "sprint", "forward")[0]
+        S = [S[round(k * (len(S) - 1) / 6)] for k in range(6)]
+        v = self.shape[np.unique(np.floor(self.shape / 0.015).astype(int), axis=0, return_index=True)[1]]
+        head, chest = (cKDTree(b.surface(*n)) for n in (("head", "neck_01"), ("spine_03", "spine_02", "spine_01", "clavicle_l", "clavicle_r")))
+        # All of this is seen from the chest, as the clip is.
+        lean = [P.D["spine_03"] for P in S]
+        heads = [(C.T @ P.D["head"], C.T @ (b.place(P, "head") - b.place(P, "neck_01"))) for C, P in zip(lean, S)]
+        middle = b.P0["spine_03"] - b.P0["neck_01"]
+        along, arm = b.offset("hand_r", "middle_01_r"), b.offset("lowerarm_r", "hand_r")
+
+        def pose(x):
+            turned, at = (113 + 10 * x[0], 10 * x[1], -45 + 20 * x[2]), np.array([-0.240, 0.045, 0.210]) + 0.03 * x[3:6]
+            return turned, tuple(at), beside(0, 16 + 12 * x[6])[1]
+
+        def cost(x):
+            turned, at, elbow = pose(x)
+            P = self.stand(arms=True)
+            trunk(b, P, np.eye(3), np.eye(3))
+            shoulders(P, np.eye(3), right=(7, 5))
+            R = look(*turned)
+            o = b.place(P, "neck_01") + np.array(at) * self.size - R @ self.h.socket("grip")
+            self.both(P, (R, o), np.eye(3), None, elbow, only="r", hands=self.beside)
+            q = v @ R.T + o - b.place(P, "neck_01")
+            near_head = min(head.query((q - t) @ H)[0].min() for H, t in heads)
+            near_chest = np.sort(chest.query(q - middle)[0])[:4].mean()
+            fore = unit(P.D["lowerarm_r"] @ arm)
+            joint, wrist = b.place(P, "lowerarm_r") - b.place(P, "neck_01"), b.place(P, "hand_r") - b.place(P, "neck_01")
+            stock = q[v[:, 2] < self.h.socket("grip")[2] - 0.07]  # It hangs beside the forearm.
+            t = np.clip((stock - joint) @ (wrist - joint) / ((wrist - joint) @ (wrist - joint)), 0, 0.85)
+            near_arm = np.linalg.norm(stock - joint - t[:, None] * (wrist - joint), axis=1).min()
+            bent = np.degrees(np.arccos(fore @ unit(P.D["hand_r"] @ along)))
+            wrung = np.degrees(joints.twist(P.D["lowerarm_r"].T @ P.D["hand_r"], unit(arm)))
+            barrel = np.mean([C @ R @ FRONT for C in lean], 0)
+            under = lambda d, least: max(least - d, 0) / 0.004
+            return np.concatenate([[max(bent - 34, 0) / 9, max(abs(wrung) - 50, 0) / 12, max(0.47 - P.far, 0) / 0.03, 12 * barrel[0], 12 * (barrel[2] - 0.06), under(near_head, 0.045), under(near_chest, 0.016), under(near_arm, 0.058)], x * 0.55])
+        # From two places, because a hat brim can stand in the way of the better one.
+        return pose(min((least_squares(cost, x, diff_step=0.02, max_nfev=30) for x in (np.zeros(7), np.array([0, 0, 0, -1.5, 0.5, 0.5, 0]))), key=lambda r: r.cost).x)
+
+    def raised(self, p):
+        """The other way to sprint, as shooting courses teach it and soldiers do it: the muzzle straight up beside the head, the grip in front of the right
+        shoulder and the elbow low. The left arm is free and swings for both, wide and far back. Compared with film of an instructor (youtu.be/up8ZN_PLgiU)."""
+        (up, side, roll), (x, y, z), elbow = self.upheld
+        w = weight(p, "sprint", 0.61, more=2)
+        pump = gait.wave(p, 0.02)  # The right hand goes a little ahead with the left leg, and the muzzle stays behind it.
+        chest = (0, 3 + w.chest[0], w.chest[1])
+        P = self.stand(arms=True)
+        self.carried((up + 0.8 * w.dip + 3.5 * pump, side + 0.6 * w.twist, roll), (x + w.aside, y + 1.2 * w.up, z + w.ahead + 0.022 * pump), chest, only="r", P=P)
+        C = look(*chest)
+        swing, bent = gait.STYLES["sprint"]["arms"]
+        back, ahead = max(pump, 0), max(-pump, 0)
+        shoulders(P, C, (6 * ahead - 9 * back, 3 + 4 * ahead + 2 * back), (7 + 3 * pump, 5))
+        self.both(P, (P.D["weapon"], P.weapon), C, None, elbow, only="r", hands=self.beside)
+        gait.loose_arm(self.b, P, "l", C, swing * (0.8 * ahead - 0.95 * back) - 4, bent + 16 * ahead - 38 * back, 15 + 17 * back, 26 * ahead + 4)
+        P.D["hand_l"] = P.D["lowerarm_l"]
+        self.b.curl(P, "l", gait.STYLES["sprint"]["fist"])
+        return P
 
     def slide(self, t):
         """In the right hand alone, up beside the chest, t seconds after going down. The left one is on the ground, see slide.py.

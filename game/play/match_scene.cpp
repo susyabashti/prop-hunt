@@ -203,6 +203,8 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds, con
     }, [&](float3 from, float3 direction, float length, float3& normal) { return session.solids().light(from, direction, length, normal); });
 }
 
+void MatchScene::sprint_like(Sprint way) { figures_->sprint = way; }
+
 bool MatchScene::wear(const Kit& you) {
     if (!(you.outfit.gloves == you_.outfit.gloves) || you.outfit.hunter != you_.outfit.hunter) return false;
     you_ = you;

@@ -211,6 +211,50 @@ void both_hands_hold_on(const Hunter& who) {
     }
 }
 
+// The two ways to sprint with a long weapon: low in both hands, and upright beside the head in one.
+void sprints_both_ways(const Hunter& who) {
+    for (const char* weapon : {"mp5", "m4a1-s", "ak-47", "remington-870"}) {
+        const auto up = [](const Stage& s) { return s.weapon().c[2].y / length(s.weapon().c[2].xyz()); };
+        for (Sprint way : {Sprint::kLow, Sprint::kRaised}) {
+            Stage s(who, weapon);
+            Smoothness smooth;
+            const auto watch = [&] { smooth.look(s, "sprinting"); };
+            s.motion.sprint_like(way);
+            s.run(0.5f, watch), s.go(6.2f, 0), s.run(1, watch);
+            const bool raised = way == Sprint::kRaised;
+            float lowest = 1, highest = -1, apart = 1, swing = 0, nearest = 1;
+            const float3 first = (inverse(s.place) * float4(s.at("hand_l"), 1)).xyz();
+            s.run(1.5f, [&] {
+                watch();
+                lowest = min(lowest, up(s)), highest = max(highest, up(s));
+                apart = min(apart, length(s.at("hand_l") - s.at("hand_r")));
+                swing = max(swing, length((inverse(s.place) * float4(s.at("hand_l"), 1)).xyz() - first));
+                nearest = min(nearest, length(s.at("hand_r") - s.at("head")));
+            });
+            if (raised) {
+                CHECK(lowest > 0.93f, "%s with the %s raised: the barrel leans %.0f degrees", who.id.c_str(), weapon, double(ph::acos(lowest) * 180 / kPi));
+                CHECK(swing > 0.25f && apart > 0.2f, "%s with the %s raised: the free hand swings %.2f m and comes within %.2f m of the other", who.id.c_str(), weapon, double(swing), double(apart));
+                CHECK(nearest > 0.15f && nearest < 0.6f, "%s with the %s raised: the hand is %.2f m from the head", who.id.c_str(), weapon, double(nearest));
+            } else {
+                CHECK(highest < 0, "%s with the %s low: the barrel points up", who.id.c_str(), weapon);
+            }
+            s.f.aiming = true, s.go(3, 0), s.run(0.6f, watch);
+            CHECK(abs(up(s)) < 0.2f, "%s with the %s does not aim after a sprint", who.id.c_str(), weapon);
+            CHECK(smooth.fastest < 13, "%s with the %s: %s at %.1f m/s", who.id.c_str(), weapon, smooth.where.c_str(), double(smooth.fastest));
+        }
+        // Left to themselves they do both, and never the same three times in a row.
+        Stage s(who, weapon);
+        int raised = 0, alike = 0, most = 0, before = -1;
+        for (int i = 0; i < 16; ++i) {
+            s.go(6.2f, 0), s.run(1);
+            const int now = up(s) > 0;
+            alike = now == before ? alike + 1 : 1, before = now, most = max(most, alike), raised += now;
+            s.go(0, 0), s.run(1);
+        }
+        CHECK(raised > 3 && raised < 13 && most < 3, "%s with the %s raised it in %d of 16 sprints, %d in a row", who.id.c_str(), weapon, raised, most);
+    }
+}
+
 // Whatever happens and whenever, nothing jumps.
 void nothing_jumps(const Hunter& who) {
     for (const char* weapon : kIds) {
@@ -468,6 +512,7 @@ int main(int argc, char** argv) {
         nothing_jumps(who);
         slides_like_a_person(who);
         slides_end_well(who);
+        sprints_both_ways(who);
         slides_follow_the_ground(who);
         feet_find_the_stairs(who);
         reloads_follow_the_figure(who);

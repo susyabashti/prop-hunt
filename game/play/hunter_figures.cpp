@@ -186,6 +186,7 @@ void HunterFigures::hold(Scene& scene, Motion& m, const SkinChoice& finish) {
 void HunterFigures::move_model(Scene& scene, const Client::Figure& f, Motion& m, float seconds, const HunterMotion::Ground& ground) {
     // On top of a crate the map's own ground is far below. Then the feet go by the figure alone.
     const bool on_map = ground && f.grounded && abs(ground(f.position) - f.position.y) < 0.25f;
+    m.own->sprint_like(sprint);
     m.own->update(f, seconds, on_map ? ground : HunterMotion::Ground());
     Puppet& body = scene.puppets[m.body];
     body.pose = m.own->stance();
