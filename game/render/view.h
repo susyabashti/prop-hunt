@@ -29,11 +29,39 @@ GpuFrame make_frame(const Scene& scene, const Look& look, const CameraPose& pose
 class StillShadows {
 public:
     // Puts the matrices to use into `f`. Bit i of the result says cascade i must be drawn again.
-    uint32_t update(GpuFrame& f, uint32_t frame_number);
+    // `wrong` has a bit for each map with a shadow that should no longer be there, and `missing` for each one that
+    // could take over an object at rest. Those wait for a frame with nothing more pressing to draw.
+    uint32_t update(GpuFrame& f, uint32_t frame_number, uint32_t wrong = 0, uint32_t missing = 0);
 
 private:
     float4x4 kept_[PH_CASCADES];
+    uint32_t drawn_at_[PH_CASCADES] = {};
     bool have_ = false;
+};
+
+// Most things that can move lie still. Their shadows go into the kept maps as well, until something touches them.
+class RestingShadows {
+public:
+    // Looks for things that moved, changed or came to rest. Call once a frame, before StillShadows::update().
+    void watch(const Scene& scene);
+    uint32_t wrong() const { return wrong_; }
+    uint32_t missing() const { return missing_; }
+    // Kept map `cascade` is drawn again, with everything that is at rest.
+    void redrawn(int cascade);
+    bool at_rest(size_t instance) const { return things_[instance].frames >= kRestFrames; }
+    // Whether the kept map already has the shadow of this object, as it is now.
+    bool kept(size_t instance, int cascade) const { return things_[instance].maps >> cascade & 1; }
+
+    static constexpr uint32_t kRestFrames = 30;
+
+private:
+    struct Thing {
+        float4x4 transform;
+        uint32_t mesh = 0, frames = 0, maps = 0;  // How long it has been at rest, and which kept maps have it.
+        bool shown = false;
+    };
+    std::vector<Thing> things_;
+    uint32_t wrong_ = 0, missing_ = 0;
 };
 
 // One bit for each lamp whose light reaches the object. The renderer skips the others for that object.
