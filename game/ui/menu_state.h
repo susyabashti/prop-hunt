@@ -32,6 +32,9 @@ struct MenuState {
     Team your_team = Team::kHunters;
     std::vector<MenuPlayer> hunters, props;  // The side each hunts or hides on first.
 
+    std::string invite_code;          // For friends to join this match. Empty when they cannot.
+    std::string problem;              // Why a match ended or never began. Shown until the next one starts.
+
     int displays_hz = 120;            // How often this display refreshes.
     int frames_a_second = 0;          // How fast the game is drawing. 0 while not known.
     std::string computer = "Mac";     // "Tuned for your Mac"
@@ -48,13 +51,16 @@ struct Request {
         kLeaveMatch,
         kPlayAgain,       // `value` is 1 for yes.
         kLoadoutChanged,
-        kInvite,
+        kInvite,          // Fill in `invite_code`. From the main menu, host a match for friends first.
+        kCopyInvite,      // Put `text` on the clipboard.
+        kJoinMatch,       // `text` is the code a friend gave, as typed.
         kSettingsChanged,
         kTestWhistle,
         kQuit,
     };
     What what;
     int value = 0;
+    std::string text = {};
 };
 
 }  // namespace ph
