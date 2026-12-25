@@ -11,6 +11,8 @@ import layout  # noqa: E402
 if __name__ == "__main__":
     for name in sys.argv[1:] or ["village"]:
         m = importlib.import_module(name).build()
+        if m.bumps():
+            sys.exit(f"{name}: nobody can walk up these stairs: {m.bumps()}")
         out = os.path.join(HERE, "..", "..", "content", "maps", name)
         os.makedirs(out, exist_ok=True)
         layout.write(os.path.join(out, "map.json"), m.game())
