@@ -15,7 +15,7 @@ built without graphics, so rules cannot drift apart between server and app.
 | `net/client` | Runs ahead of the server for your own player, and blends everyone else |
 | `net/knowledge` | Decides what each player may know. Everything sent to a player goes through it |
 | `net/view`, `net/protocol` | What the messages look like |
-| `net/outfit` | How a player looks to everyone: which Hunter, gloves and weapon finishes. The rules never see it |
+| `net/outfit` | How a player looks to everyone: which Hunter, gloves and weapon finishes. The rules never see it. Everyone is also told which weapons they bring, so that the finishes are painted in time |
 | `net/steady` | Resends what must arrive, over a connection that loses things |
 | `net/local_link` | A server and its players in one program, for practice and for tests |
 | `platforms/server` | `prop-server`, a match server without a screen |
