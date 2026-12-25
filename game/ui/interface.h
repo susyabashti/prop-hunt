@@ -15,6 +15,7 @@
 #include "play/hunters.h"
 #include "render/view.h"
 #include "ui/catalogue.h"
+#include "ui/credits.h"
 #include "ui/menu_state.h"
 #include "ui/settings.h"
 #include "ui/ui.h"
@@ -23,7 +24,7 @@ namespace ph {
 
 enum class Screen : uint8_t { kMain, kPlay, kLobby, kLoadout, kSkins, kHunters, kSettings, kPause, kMatch, kCount };
 enum class Dialog : uint8_t { kNone, kFriends, kProblem };  // Opens over a screen.
-enum class SettingsPage : uint8_t { kGraphics, kControls, kCrosshair, kSound, kAccessibility, kCount };
+enum class SettingsPage : uint8_t { kGraphics, kControls, kCrosshair, kSound, kAccessibility, kCredits, kCount };
 
 class Interface {
 public:
@@ -31,6 +32,7 @@ public:
 
     Settings settings;
     Profile profile;
+    std::vector<Credit> credits;                  // For the page in Settings. Fill this in once, at the start.
 
     void handle(const InputEvent& e);
     void update(float seconds, float2 pixels, const MenuState& menu, const HudState& hud);
@@ -41,6 +43,7 @@ public:
     Screen screen() const { return screen_; }
     void show(Screen screen);                     // Goes there without a way back.
     void show_settings(SettingsPage page);
+    void show_gloves(bool own, bool in_hands);    // Loadout and Skins open at the gloves the next time.
     bool dialog_open() const { return dialog_ != Dialog::kNone; }
     void close_dialog() { open(Dialog::kNone); }
     void open_friends(bool join, std::string_view code = {});
@@ -49,9 +52,18 @@ public:
     bool wants_text() const { return dialog_ == Dialog::kFriends && joining_ && !in_lobby_; }
     // True while the pointer is needed. The match gets the mouse and keys otherwise.
     bool wants_pointer() const;
-    // True when the world behind should be the menu scene and not the player's own view.
-    bool wants_menu_scene() const { return !in_match_; }
-    CameraPose menu_camera() const;
+    // What to show behind the interface instead of the match, and which part of it. No picture while in a match.
+    struct Behind {
+        PictureId picture = kNoPicture;
+        float4 part;
+    };
+    Behind behind() const;
+    // True while the pointer is needed for the table of scores, but the match goes on: you keep walking.
+    bool borrows_pointer() const { return borrows_ && scores_ && !wants_pointer(); }
+    // Whether the match must not get this event, because it was meant for a menu or the table of scores.
+    bool keeps(const InputEvent& e) const;
+    // The key for talking to your team is down, in a match or its lobby.
+    bool talks() const { return talks_ && (in_match_ || in_lobby_); }
     void notify(std::string message);             // A short message at the bottom of the screen.
     void set_pad_brand(PadBrand brand) { ui_.brand = brand; }
     // Takes this state as it is, without moving to the screen that would normally follow it, and
@@ -83,7 +95,15 @@ private:
     void open(Dialog dialog);
     void draw(Screen screen);
     void backdrop(Screen screen, float weight);
+    float4 settings_view(Rect window) const;
     Rect whole() const;                           // The full screen, in points of the menu block.
+
+    // A picture, or a piece of one.
+    struct Look {
+        PictureId picture = kNoPicture;
+        float4 part = {0, 0, 1, 1};
+        Look(PictureId p, float4 of = {0, 0, 1, 1}) : picture(p), part(of) {}
+    };
 
     // --- menus.cpp ---
     bool header(std::string_view title);          // True when Back was pressed.
@@ -98,7 +118,21 @@ private:
     void pause();
     void loadout();
     void skins();
-    void showcase(PictureId picture, float2 centre, float width, float tilt, float shade_y, float shade_width);
+    void gloves_to_carry();                       // What Loadout shows for them.
+    void glove_skins();                           // And Skins.
+    void wear_gloves(int pair, float wear);
+    // A place in glove_table(), or -1 for what the chosen Hunter brought along.
+    struct Pair {
+        std::string name, cut, sort, about;
+        Colour tray;
+        Look look;                                // On their own.
+        PictureId in_hand;                        // Around a weapon. There may be none.
+    };
+    Pair gloves(int pair) const;
+    void look_at_worn_gloves();
+    void condition_list(float y, bool gloves);
+    bool skin_card(WidgetId id, Rect r, bool chosen, bool worn, Colour tray, const Look& look, std::string_view name, std::string_view sort);
+    void showcase(const Look& look, Rect room, float shade_y, float shade_width);
 
     // --- hunter_picker.cpp ---
     void open_picker();
@@ -123,6 +157,8 @@ private:
     void crosshair_page();
     void sound_page();
     void accessibility_page();
+    void credits_page();                          // In credits_page.cpp.
+    void licence(const Credit& c, Rect r, bool turn_page);
     void row(float x, float y, float width, std::string_view label, std::string_view note, bool line = true, float height = 78);
     void toggle_row(float x, float y, float width, std::string_view label, std::string_view note, bool& value, bool line = true);
     void slider_row(float x, float y, float width, std::string_view label, std::string_view note, float& value, float low, float high, float step, float track, const char* format, float shown = 1,
@@ -188,7 +224,9 @@ private:
     // What each menu remembers.
     bool friends_only_ = false;
     int slot_ = 0;
-    int skin_filter_ = 0, skin_ = 0, condition_ = 0;
+    int skin_filter_ = 0, skin_ = 0, condition_ = 0;  // The filter is 0 for all, or 1 more than a weapon. Or kGloveSkins.
+    int pair_ = 0;                                // The gloves on show there. -1 is the Hunter's own.
+    bool in_hands_ = false;                       // Shown around a weapon.
     float2 turned_;                               // How far the weapon in Skins was dragged round, in degrees.
     struct Picker {
         int hunter = 0;                           // The one on show, a place in `hunter_kinds`.
@@ -199,6 +237,13 @@ private:
     } picker_;
     SettingsPage page_ = SettingsPage::kGraphics;
     int controls_tab_ = 0;
+    struct Reading {
+        int credit = 0;
+        const void* laid_out = nullptr;           // The credit the lines are of.
+        float size = 0, height = 0;               // Of the letters, and of all lines together.
+        std::vector<std::pair<float, std::string_view>> lines;  // With the height each stands at.
+        float at = 0, to = 0;                     // How far it is scrolled, in points, and will be.
+    } reading_;
     Action waiting_ = Action::kCount;             // The action whose key is being chosen.
     bool waiting_second_ = false;
     struct OpenList {
@@ -212,7 +257,8 @@ private:
     float note_age_ = 100;
 
     // Match.
-    bool scores_ = false;
+    bool scores_ = false, talks_ = false;
+    bool borrows_ = false;                        // There is somebody in the table of scores to mute.
     bool covered_ = false;                        // Hunters wait, so nothing on screen may show the map.
     int last_form_ = -1;
     float form_age_ = 10;

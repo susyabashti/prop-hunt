@@ -128,13 +128,17 @@ void Ui::handle(const InputEvent& e) {
                     break;
                 case Key::kUp: case Key::kPadUp: move_focus(0, -1); break;
                 case Key::kDown: case Key::kPadDown: move_focus(0, 1); break;
-                case Key::kLeft: case Key::kPadWest: move_focus(-1, 0); break;
-                case Key::kRight: case Key::kPadEast: move_focus(1, 0); break;
+                case Key::kLeft: case Key::kPadWest:
+                    if (!rows_only) move_focus(-1, 0);
+                    break;
+                case Key::kRight: case Key::kPadEast:
+                    if (!rows_only) move_focus(1, 0);
+                    break;
                 case Key::kPadTop:
                     if (main_) activate(main_);
                     break;
                 case Key::kReturn: case Key::kSpace: case Key::kPadBottom:
-                    if (e.repeat) break;
+                    if (e.repeat || (rows_only && e.key == Key::kSpace)) break;
                     if (e.key == Key::kReturn && main_ && top_layer() == 0) {
                         activate(main_);
                         break;
@@ -143,7 +147,9 @@ void Ui::handle(const InputEvent& e) {
                     if (!focus_) focus_ = first_;
                     activate(focus_);
                     break;
-                case Key::kTab: step_focus(shift_ ? -1 : 1); break;
+                case Key::kTab:
+                    if (!rows_only) step_focus(shift_ ? -1 : 1);
+                    break;
                 case Key::kShift: shift_ = true; break;
                 default: break;
             }
@@ -199,7 +205,7 @@ void Ui::begin(float seconds, float2 pixels) {
     paint.begin(pixels.x, pixels.y);
     building_.clear();
     // Holding the left stick over moves the focus again and again, slowly at first.
-    const float push = max(std::fabs(stick_.x), std::fabs(stick_.y));
+    const float push = rows_only ? 0 : max(std::fabs(stick_.x), std::fabs(stick_.y));
     if (push < 0.5f) {
         stick_wait_ = 0;
     } else {
@@ -417,6 +423,22 @@ float Ui::slider(WidgetId w, Rect track, float value, float low, float high, flo
     return value;
 }
 
+bool Ui::mute_button(WidgetId w, Rect r, float2 reach, float icon, bool muted) {
+    const Press p = press(w, around(r.centre(), reach.x, reach.y));
+    if (p.clicked) cue(muted ? Cue::kOn : Cue::kOff);
+    if (p.focus > 0.01f) paint.push_opacity(p.focus), paint.box(r.grown(7), {.radius = 19, .line = 4, .line_colour = kSun}), paint.pop();
+    // Muted, it stays down.
+    const Rect face = r.moved(0, muted ? 3 : saturate(p.down) * 3);
+    if (muted) {
+        paint.box(face, {.fill = kInk, .radius = 12, .line = 2.5f});
+        paint.box(face.grown(-2.5f), {.radius = 9.5f, .line = 1.5f, .line_colour = kPaper.with(0.45f + 0.35f * p.hover)});
+    } else {
+        paint.box(face, {.fill = mix(kPaper, kPaperHover, p.hover), .radius = 12, .line = 2.5f, .lip = 3 * (1 - saturate(p.down))});
+    }
+    paint.icon(muted ? "muted" : "speaker", around(face.centre(), icon, icon), muted ? kPaper : kInk);
+    return p.clicked;
+}
+
 // The fonts have no arrows, so chips draw their own. Every arrow is three bytes long: E2 86, then 90 to 93.
 static bool has_arrows(std::string_view label) { return label.size() >= 3 && label[0] == '\xE2' && label[1] == '\x86'; }
 
@@ -494,6 +516,11 @@ float Ui::text_within(std::string_view s, float x, float y, float width, TextSty
     style.size = size;
     y += (height - paint.line_height(style)) * 0.5f;
     return paint.text(shortened(s, width, style), x, y, style);
+}
+
+void Ui::two_lines(std::string_view s, float x, float y, float width, float line_step, TextStyle style) {
+    while (style.size > 13 && paint.lines(s, width, style).size() > 2) style.size -= 0.5f;
+    paint.paragraph(s, x, y, width, line_step, style);
 }
 
 std::string Ui::shortened(std::string_view s, float width, const TextStyle& style) const {

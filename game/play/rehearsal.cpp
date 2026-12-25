@@ -10,6 +10,7 @@ struct Performer {
     Scene& scene;
     MatchScene& show;
     const OnFrame& on_frame;
+    const ShownInFull& in_full;
     FrameInput input;
     double owed = 0;
 
@@ -21,7 +22,7 @@ struct Performer {
         input.choose = input.next_weapon = 0;
         input.turn = {};
         if (!session.has_picture()) return;
-        show.update(scene, session, float(kFrame));
+        show.update(scene, session, float(kFrame), in_full);
         scene.daylight.advance(float(kFrame));
         on_frame(session, picture);
     }
@@ -142,7 +143,7 @@ void hide(Performer& p) {
 
 }  // namespace
 
-bool rehearse(const std::string& content, MapId map, Team team, Scene& scene, MatchScene& show, const OnFrame& on_frame, std::string& error) {
+bool rehearse(const std::string& content, MapId map, Team team, Scene& scene, MatchScene& show, const OnFrame& on_frame, std::string& error, const ShownInFull& in_full) {
     MatchSetup setup;
     setup.content = content;
     setup.map = map;
@@ -153,7 +154,7 @@ bool rehearse(const std::string& content, MapId map, Team team, Scene& scene, Ma
         return false;
     }
     session->hosted()->stop_clock();
-    Performer p{*session, scene, show, on_frame, {}};
+    Performer p{*session, scene, show, on_frame, in_full, {}};
     if (!p.until(3, [&] { return session->has_picture(); })) {
         error = "The match never opened";
         return false;

@@ -581,6 +581,18 @@ void test_match_sounds() {
             for (int i = 0; i < 40; ++i) s.frame();
         }
 
+    // A heap of things that tumble down is heard, but not all of it at once, and not from far away.
+    int heard = 0;
+    for (int i = 0; i < 60; ++i) {
+        const int before = voices.in_the_world();
+        for (int n = 0; n < 6; ++n) s.audio.match().knock({3, 0, float(n)}, Material::kCeramic, 3, 300), s.audio.match().knock({30, 0, 0}, Material::kMetal, 9, 300);
+        heard += max(0, voices.in_the_world() - before);
+        CHECK(voices.in_the_world() - before <= 2, "%d knocks in one frame", voices.in_the_world() - before);
+        s.frame();
+    }
+    CHECK(heard > 10 && heard < 60, "%d knocks in a second", heard);
+    for (int i = 0; i < 90; ++i) s.frame();
+
     // Any event, with anything in it, is survived.
     uint32_t r = 7;
     const auto random = [&] { return r = r * 1664525u + 1013904223u, r >> 8; };
@@ -689,6 +701,8 @@ void test_menus() {
     check(heard(Cue::kPress), "equip-weapon", "a weapon");
     asked = {{Request::What::kLoadoutChanged, 2}};
     check(heard(Cue::kPress), "equip-finish", "a finish");
+    asked = {{Request::What::kLoadoutChanged, 3}};
+    check(heard(Cue::kPress), "equip-gloves", "gloves");
     asked = {{Request::What::kLoadoutChanged, 0}};
     check(heard(Cue::kPress), "press", "a finish taken off");
 
@@ -724,7 +738,7 @@ void test_menus() {
     SoundBank bank;
     std::string error;
     CHECK(bank.open(PH_CONTENT "/audio", error), "%s", error.c_str());
-    for (const char* name : {"hover", "message", "slide", "press", "tab", "off", "on", "open", "close", "back", "ready", "not-ready", "equip-weapon", "equip-finish", "wrong", "match-found", "joined", "left", "countdown"})
+    for (const char* name : {"hover", "message", "slide", "press", "tab", "off", "on", "open", "close", "back", "ready", "not-ready", "equip-weapon", "equip-finish", "equip-gloves", "wrong", "match-found", "joined", "left", "countdown"})
         CHECK(bank.find(std::string("interface/") + name) >= 0, "%s", name);
 }
 

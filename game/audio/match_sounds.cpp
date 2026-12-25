@@ -66,6 +66,7 @@ constexpr float kHushFor = 1.6f;     // Seconds after the last whistle begins.
 constexpr float kHush = 0.56f;       // 5 dB. The spec asks for 4 to 6.
 constexpr float kChaseReach = 25;    // Metres.
 constexpr int kImpactsAFrame = 6;
+constexpr int kKnocksAFrame = 2;
 
 }  // namespace
 
@@ -100,7 +101,8 @@ void MatchSounds::end() {
     room_ = nullptr;
     room_age_ = 10;
     beds_ = music_level_ = 1;
-    hush_ = muffled_ = 0;
+    hush_ = muffled_ = until_knock_ = 0;
+    knocks_ = 0;
     stage_ = Stage::kWaiting;
     last_whistle_in_ = -1;
     whistles_.clear();
@@ -193,6 +195,15 @@ void MatchSounds::impact(const MatchMoment& now, const Event& e) {
     }
     if (e.hit == HitKind::kProp && length(e.at - now.eye) < kChaseReach) music_.chase();
     if (e.hit == HitKind::kPop && length(e.at - now.eye) < kChaseReach) music_.end_chase();
+}
+
+// Quiet taps with the sounds of blows: the lighter the thing, the higher and the softer.
+void MatchSounds::knock(float3 at, Material material, float speed, float grams) {
+    if (until_knock_ > 0 || knocks_ >= kKnocksAFrame) return;
+    if (length(at - voices_.ears().at) > 14) return;
+    ++knocks_;
+    const float light = saturate(std::log2(3000 / max(grams, 5.f)) / 9);
+    voices_.play_at(std::string("impacts/") + material_name(material) + "/blow", at, {.db = -9 - 9 * light - 10 * (1 - saturate(speed / 5)), .pitch = mix(1, 1.9f, light)});
 }
 
 void MatchSounds::step(const MatchMoment& now, const Event& e) {
@@ -363,6 +374,9 @@ void MatchSounds::update(const MatchMoment& now, float seconds) {
     for (Shooter& s : shooters_) s.since += seconds;
     best_hit_ = -1;
     impacts_ = 0;
+    // A heap of apples is a rumble, and not a drum roll of 60 a second.
+    until_knock_ = knocks_ > 0 ? 0.045f : max(0, until_knock_ - seconds);
+    knocks_ = 0;
     pick_music(now);                 // First, so that a hit in the same frame can start the chase.
     for (const Event& e : now.events) hear_event(now, e);
     whistles();

@@ -18,12 +18,12 @@ PLUM, CREAM, LINEN, BRICK, WOOL = "#523a5c", "#dccfb4", "#d8ccb2", "#a4462a", "#
 
 
 def hangs(x, B):
-    """Bone weights for a skirt: it turns with the hips and follows each thigh a little."""
+    """Bone weights for a skirt: it turns with the hips, and from the middle of the thigh down each half follows its leg."""
     names = skel.weights()[1]
     n = {k: i for i, k in enumerate(names)}
     hip, knee = B["thigh_l"][1][2], B["calf_l"][1][2]
-    t = 0.62 * step(hip + 0.06, knee, x[:, 2])
-    left = step(-0.10, 0.10, x[:, 0])
+    t = 0.94 * step(hip + 0.03, hip - 0.60 * (hip - knee), x[:, 2])
+    left = step(-0.075, 0.075, x[:, 0])
     W = np.zeros((len(x), len(names)))
     W[:, n["pelvis"]], W[:, n["thigh_l"]], W[:, n["thigh_r"]] = 1 - t, t * left, t * (1 - left)
     return W
@@ -144,13 +144,16 @@ def pieces():
 
     # ---- bodice: only what shows below the shawl, and at the neck
     x, F, arm = top["x"], top["F"], top["arm"]
-    x, k = fit.tuck(x, F, shawl, 0.0045, 0.06)
+    x = sew.open_armpits(x, top["rest"], B)
+    shawl = {**shawl, "W": soft(shawl["x"], 0.05)}
+    x, k = fit.tuck(x, F, shawl, 0.0070, 0.06)
     # at the waist it bulges a little over the band
     x = c.relax(cinch(x, skirt, 0.013, arm < 0.3, 0.060, 0.016), F, 3, 0.5)
     x = cinch(x, skirt, 0.009, arm < 0.3, 0.012, 0.004)
     d = edge_of(shawl).query(x)[0]
     G = F[~sew.hidden(F, ((k > 0) & (d > 0.022)) | (x[:, 2] < waist - 0.012))]
-    x, G, W, rest, arm = c.compact(x, G, top["W"], top["rest"], arm)
+    x, G, W, rest, arm = c.compact(x, G, fit.together(x, top["W"], k, shawl, d, np.where(arm < 0.5, -0.004, 0.0), np.where(arm < 0.5, 0.010, 0.030)), top["rest"], arm)
+    W = sew.ease_weights(x, G, W, arm < 0.35, jump=0.06, reach=0.03, it=60)
     h = a.hi(x, G, rest=rest, ridge=sew.ridges(x, G), arm=arm)
     y, T = a.lighter(x, G, 2380)
     m = y[T].mean(1)
@@ -207,7 +210,7 @@ def pieces():
     m = y[T].mean(1)
     ms, = sew.nearest(x, m, shawl["s"])
     lab = a.tidy(np.clip(((ms + 1) * 2).astype(int), 0, 3), T)
-    ws = soft(y, 0.05)
+    ws = sew.nearest(x, y, shawl["W"])[0]
     out.append(a.Piece("shawl", y, T, h, lab, p_shawl, 1.30, [(0, 1), (1, 2), (2, 3)], W=ws))
     v, f = sew.rim(y, T, c.normals(y, T), 0.0055)
     out.append(a.Piece("shawl edge", v, f, a.hi(v, f), np.zeros(len(a.tris(f)), int), p_wooledge, 0.8, W=sew.nearest(y, v, ws)[0]))

@@ -6,8 +6,6 @@
 #include <atomic>
 #include <map>
 #include <memory>
-#include <mutex>
-#include <set>
 #include <span>
 #include <vector>
 
@@ -23,6 +21,7 @@ class FinishPainter {
 public:
     // `library` holds the game's shaders. False if they cannot paint.
     bool start(id<MTLDevice> device, id<MTLLibrary> library, NSError** e);
+    id<MTLDevice> device() const { return device_; }
 
     // Both return when the pictures are finished. Call them on a loading thread, and on several if you like.
     // All of these as fast as possible, in the same order. Empty on failure.
@@ -44,31 +43,6 @@ private:
     id<MTLDevice> device_;
     id<MTLCommandQueue> queue_;
     id<MTLRenderPipelineState> paint_, fill_;
-};
-
-// Keeps the painted pictures of a scene in step with it while it is drawn.
-class PaintedImages {
-public:
-    ~PaintedImages();
-    // Paints everything in the scene. `images` has a place for each of the scene's.
-    bool start(std::shared_ptr<const FinishPainter> painter, const PictureLoader& pictures, const Scene& scene, std::vector<id<MTLTexture>>& images, NSError** e);
-    struct Change {
-        bool shows = false;                          // `images` and `materials` have changed.
-        std::vector<id<MTLTexture>> added, removed;  // Pictures that are new here, and those that nothing shows any more.
-    };
-    // Once a frame. Starts to paint what has another painting now, in the background. When that is finished, puts it in
-    // `images`, and its colours in `materials`.
-    Change update(const Scene& scene, std::vector<id<MTLTexture>>& images, std::vector<GpuMaterial>& materials);
-
-private:
-    struct Work;
-    std::shared_ptr<Work> work_;  // Shared with the thread that paints.
-    using Key = std::shared_ptr<const Painting>;
-    std::vector<Key> shown_, wanted_;               // One for each image, or null where the game does not paint.
-    std::vector<GpuMaterial> wanted_materials_;
-    std::map<Key, PaintedSheets> ready_;
-    std::set<Key> asked_;
-    uint32_t seen_ = 0;
 };
 
 }  // namespace ph

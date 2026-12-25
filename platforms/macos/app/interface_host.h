@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 
+#import "audio/microphone.h"
 #import "audio/sound_output.h"
 #import "metal/hunter_renderer.h"
 #import "metal/ui_renderer.h"
@@ -50,6 +51,8 @@ public:
     void show(float seconds, float2 pixels, const MenuState& menus, const HudState& match);
     void finish_loading() { hunter_show_->settle(*interface_); }  // Whatever the screen still waits for. For taking pictures.
     Overlay* overlay() { return drawing_.get(); }
+    // Draws a frame with the picture that is behind the menus. False in a match, where the world is to be drawn.
+    bool draw_behind(Renderer& renderer, id<MTLTexture> target, id<CAMetalDrawable> drawable, std::function<void(const FrameTiming&)> done);
 
     Interface& interface() { return *interface_; }
     const MenuState& menu() const { return flow() ? flow_->menu() : sample_->menu(); }
@@ -63,6 +66,8 @@ private:
     void draw_hunter(id<MTLCommandBuffer> commands, uint32_t slot);
     void open_output();
     void play_sounds(const std::vector<Request>& asked, float seconds);
+    void use_microphone();
+    void turn_off_voice(std::string why);
     MenuState& own_menu() { return flow() ? flow_->menu() : sample_->menu(); }
 
     NSData* atlas_bytes_;
@@ -84,6 +89,9 @@ private:
     bool aloud_ = false;
     std::string no_output_;                    // Why nothing can be heard.
     std::unique_ptr<GameAudio> audio_;
+    std::unique_ptr<Microphone> microphone_;   // Once somebody talks.
+    bool asking_ = false, may_listen_ = false;
+    std::shared_ptr<bool> here_ = std::make_shared<bool>(true);  // For answers that come later than the end of this.
     std::unique_ptr<SoundOutput> output_;      // Last, so that it is gone before what it plays.
 };
 

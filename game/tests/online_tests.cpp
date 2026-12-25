@@ -457,7 +457,7 @@ void outfits_are_seen() {
     for (int i = 0; i < 2; ++i) clients[i] = std::make_unique<Client>(network.join(), hello[i]);
     run(30);
     const auto everyone_sees = [&](int who, const Outfit& worn) {
-        for (const auto& c : clients) CHECK(c->ready() && c->outfit(clients[who]->player()) == worn, "someone sees another outfit on player %d", who);
+        for (const auto& c : clients) CHECK(c->ready() && c->kit(clients[who]->player()).outfit == worn, "someone sees another outfit on player %d", who);
     };
     everyone_sees(0, hello[0].outfit);
     everyone_sees(1, hello[1].outfit);
@@ -477,12 +477,12 @@ void outfits_are_seen() {
     wish.outfit.hunter.clear();
     everyone_sees(1, wish.outfit);
     // Bots are not all the same Hunter.
-    const std::vector<HunterKind> kinds = {{"a", "", ""}, {"b", "", ""}, {"c", "", ""}};
+    const std::vector<HunterKind> kinds = {{.id = "a"}, {.id = "b"}, {.id = "c"}};
     for (int side = 0; side < 2; ++side) {
         std::set<size_t> looks;
         for (int i = 0; i < kMaxPlayers; ++i) {
             const RosterRow& r = clients[0]->roster()[size_t(i)];
-            if (r.present && r.bot && r.side == side) looks.insert(hunter_of(kinds, clients[0]->outfit(i).hunter, i));
+            if (r.present && r.bot && r.side == side) looks.insert(hunter_of(kinds, clients[0]->kit(i).outfit.hunter, i));
         }
         CHECK(looks.size() > 1, "every bot on side %d looks the same", side);
     }
@@ -581,11 +581,14 @@ void nonsense() {
         Roster roster;
         BitReader in3(junk);
         read_roster(in3, roster);
-        Outfit outfit;
+        Kit kit;
         int who = 0;
         BitReader in4(junk);
-        read_outfit(in4, who, outfit);
-        CHECK(outfit.hunter.find_first_of("/.\\") == std::string::npos && outfit.gloves.pattern < 1000, "an outfit that cannot be");
+        read_kit(in4, who, kit);
+        Talk talk;
+        BitReader in5(junk);
+        CHECK(!read_talk_from(in5, talk) || (talk.player < kMaxPlayers && !talk.sound.empty() && talk.sound.size() <= kLargestTalk), "talk that cannot be");
+        CHECK(kit.outfit.hunter.find_first_of("/.\\") == std::string::npos && kit.outfit.gloves.pattern < 1000, "an outfit that cannot be");
     }
     CHECK(client.ready(), "the match did not survive");
     for (const Player& p : server.match().players()) {

@@ -37,12 +37,15 @@ Intel Mac and once on Apple silicon. It takes about 10 minutes.
 
 Every run keeps pictures of the maps, the screens, the effects and a round from both sides for two weeks, as
 `pictures` under Artifacts on the page of the run. To see your own work instead, start a run on your branch and
-say what to draw. Each line is a name and options for `--screenshot`, which `platforms/macos/README.md` lists:
+say what to draw. Each line is a name and options for `--screenshot`, which `platforms/macos/README.md` lists.
+Options that start with `--side hunter` or `--side prop` are for `--match-pictures` and give a folder with a whole
+round:
 
 ```bash
 gh api -X POST repos/susyabashti/prop-hunt/actions/workflows/mac.yml/dispatches -f ref=BRANCH \
   -f 'inputs[pictures]=stall --map village --phase hiding --from-point 5,1.7,11,-2,1.4,-6
-ak --hands content/weapons/ak-47.glb --clip reload --clip-time 1'
+ak --hands content/weapons/ak-47.glb --clip reload --clip-time 1
+nonna --side hunter --map harbor --hunter-is nonna --finish ruby'
 ```
 
 When it is done, fetch them:
@@ -61,3 +64,5 @@ gh api repos/susyabashti/prop-hunt/actions/artifacts/ID/zip > pictures.zip
   renders or exports that a script in the repo can recreate.
 - This repository is public. Never commit keys, tokens, personal data, or art, fonts and sounds
   we do not have the right to publish.
+- Whatever we ship that others made has an entry in `content/licences/licences.json`, with the text of its licence
+  beside it unless it is in the public domain. The app shows this list.

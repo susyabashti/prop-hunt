@@ -1,6 +1,7 @@
 // The finished weapons, painted and put together for one player. The files are in content/weapons/.
 // Safe to call from a loading thread, and from several at once.
 #pragma once
+#include <array>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -21,5 +22,14 @@ std::shared_ptr<const Model> carried_weapon(const std::string& content, int weap
 
 // And the weapon by itself with every detail, to look at closely in the menus. It stands as carried_weapon does.
 std::shared_ptr<const Model> weapon_on_show(const std::string& content, int weapon, const SkinChoice& finish, std::string& error);
+
+// Only what turns one finish of a weapon into another, for when its model is in a scene already: `painting` for the
+// images and `shift` for the materials. See Scene::repainted. The painting is null on failure.
+struct Paint {
+    std::shared_ptr<const Painting> painting;
+    std::array<float4, 4> shift = {};
+};
+enum class SeenFrom { kInHand, kCarried };
+Paint weapon_paint(const std::string& content, int weapon, const SkinChoice& finish, SeenFrom from, std::string& error);
 
 }  // namespace ph

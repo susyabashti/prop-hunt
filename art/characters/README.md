@@ -13,7 +13,8 @@ source file.
 | `human.py`, `head.py`, `face.py`, `hair.py`, `skinpaint.py` | The person: body shape, head, teeth and expressions, hair, skin |
 | `cloth.py`, `pbd.py`, `fit.py`, `shapes.py`, `sew.py` | The clothes: patterns, a small cloth solver, boots, hats and small parts |
 | `stuff.py`, `tex.py`, `assemble.py` | Materials painted per texel, texture tools, panels and texture space |
-| `skel.py`, `rig.py` | Skeleton, weights, standing pose, idle movement, occlusion and export |
+| `skel.py`, `rig.py` | Skeleton, weights, standing pose, occlusion and export |
+| `moves/` | Every movement: standing, steps, jumps, and what the hands do with each weapon |
 | `tools/` | Look at a Hunter, check the game's rules, pack one for the art book |
 
 | Hunter | State |
@@ -44,6 +45,27 @@ Hunter's `clothes.py`, add `--clothes` to make them all again. To drape only som
 run of their own: `build.py nonna --drape shawl,apron`.
 
 Look at the draped cloth without paint with `tools/drape.py`, and at a head with `tools/bust.py`.
+
+## Movement
+
+Movements are computed, not recorded. Steps come from how far a leg reaches at each speed, so feet do not
+slide, and the hands take the grips and reloads of the first-person clips in [`content/weapons/`](../../content/weapons/),
+so both views agree. After a change to a weapon's clips or to a Hunter's body, make the movements again:
+
+```sh
+python art/characters/moves/build.py build/characters/marshal.glb content/weapons content/characters/marshal-moves.glb
+python art/characters/moves/build.py build/characters/marshal.glb content/weapons marshal-show.glb show   # for menus
+```
+
+| File | Holds |
+| :--- | :--- |
+| `<id>.glb` | The Hunter, with one clip: `idle`, how they stand when nothing happens. `build.py` adds it with `moves/idle.py` |
+| `<id>-moves.glb` | The same skeleton with a `weapon` bone in the right hand, and all the clips of a match. No meshes |
+| `<id>-show.glb` | For one Hunter up close: `idle`, `idle-<weapon>` and `picked-<weapon>`, a greeting that ends where the idle begins. Not in the repository |
+
+The game blends the clips in `game/play/hunter_motion.cpp`, and the `motion` test measures the result: feet stay
+on the ground, both hands stay on the weapon, and nothing jumps from one frame to the next. A clip that repeats
+must end exactly where it begins.
 
 ## Rules each Hunter keeps
 

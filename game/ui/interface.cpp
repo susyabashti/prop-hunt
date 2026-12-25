@@ -59,15 +59,12 @@ void Interface::notify(std::string message) {
     note_age_ = 0;
 }
 
-CameraPose Interface::menu_camera() const {
-    // A corner of the plaza, drifting slowly. Reduced motion holds it still.
-    const float t = ui_.calm ? 0 : float(ui_.now());
-    CameraPose p;
-    p.position = {5.2f + 0.35f * sin(t * 0.11f), 1.75f + 0.08f * sin(t * 0.17f), 11.5f};
-    p.yaw = 0.42f + 0.02f * sin(t * 0.09f);
-    p.pitch = -0.02f;
-    p.field_of_view = screen_ == Screen::kSettings && page_ == SettingsPage::kGraphics ? settings.field_of_view : 74;
-    return p;
+Interface::Behind Interface::behind() const {
+    if (in_match_) return {};
+    float4 part = fill_part(kMenuPicture, pixels_);
+    const float up = part.y * 0.5f;     // Very wide displays lose more of the ground than of the sky, which keeps the party clear of the hat.
+    part.y -= up, part.w -= up;
+    return {kMenuPicture, part};
 }
 
 void Interface::ask(Request::What what, int value, std::string text) {
@@ -87,10 +84,19 @@ void Interface::handle(const InputEvent& e) {
     const bool press = e.what == InputEvent::What::kPress, release = e.what == InputEvent::What::kRelease;
     if (press || release) {
         const KeyPair& k = settings.bindings[size_t(Action::kScores)];
-        if (e.key == k.keyboard || e.key == k.second || e.key == k.pad) scores_ = press && screen_ == Screen::kMatch;
+        if (e.key == k.keyboard || e.key == k.second || e.key == k.pad) {
+            scores_ = press && screen_ == Screen::kMatch;
+            if (scores_ && !e.repeat) ui_.forget_focus(), ui_.rows_only = true;  // No row is picked before the first press.
+        }
+        const KeyPair& t = settings.bindings[size_t(Action::kTalk)];
+        if (e.key == t.keyboard || e.key == t.second || e.key == t.pad) {
+            talks_ = press && !wants_text() && waiting_ == Action::kCount;
+            // Not for a controller in the lobby, where the same button moves through the menu.
+            if (talks() && !e.repeat && settings.team_voice == 0 && (screen_ == Screen::kMatch || !is_pad(e.key))) notify("Team voice is off. You can turn it on in Settings, under Sound");
+        }
     }
     if (e.what == InputEvent::What::kLoseFocus) {
-        scores_ = false;
+        scores_ = talks_ = false;
         if (screen_ == Screen::kMatch && stage_ != Stage::kMatchOver) show(Screen::kPause);
     }
     if (press && wants_text()) {
@@ -98,6 +104,20 @@ void Interface::handle(const InputEvent& e) {
         if (e.key == Key::kSpace) return;  // Part of the text, not a press of the button in focus.
     }
     ui_.handle(e);
+}
+
+bool Interface::keeps(const InputEvent& e) const {
+    using W = InputEvent::What;
+    if (wants_pointer()) return e.what == W::kPress;
+    if (!borrows_pointer()) return false;
+    if (e.what == W::kLook) return true;
+    if (e.what != W::kPress) return false;  // What was held before can still be let go.
+    switch (e.key) {
+        case Key::kMouseLeft: case Key::kMouseRight: case Key::kMouseMiddle:
+        case Key::kUp: case Key::kDown: case Key::kReturn:
+        case Key::kPadUp: case Key::kPadDown: case Key::kPadBottom: return true;
+        default: return false;
+    }
 }
 
 // --- Every frame ---
@@ -115,6 +135,8 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
     hud_ = &hud;
     ui_.calm = settings.reduce_motion;
     ui_.solid = settings.solid_panels;
+    ui_.rows_only = screen_ == Screen::kMatch && (scores_ || !wants_pointer());
+    borrows_ = std::any_of(hud.players.begin(), hud.players.end(), [](const HudPlayer& p) { return p.can_mute; });
     ui_.begin(seconds, pixels);
     ui_.paint.set_small_text(screen_ == Screen::kMatch ? 1 : settings.text_scale());
 
@@ -221,6 +243,17 @@ void Interface::draw(Screen screen) {
     }
 }
 
+// Which part of the picture behind the menus the window in Settings shows, as Painter::picture() takes it.
+float4 Interface::settings_view(Rect window) const {
+    float2 centre{0.6875f, 0.5f};                 // The Hunter and the barrel.
+    float height = 1, above = 0.5f;               // How much of the picture fits in, and how much of that is above the centre.
+    if (page_ == SettingsPage::kGraphics) height = tan(radians(settings.field_of_view * 0.5f)) / tan(radians(55.f));  // A narrower view sees less.
+    if (page_ == SettingsPage::kCrosshair) centre = {0.47f, 0.69f}, height = 0.56f, above = 0.46f;                    // The aim point rests on the barrel.
+    const float4 all = fill_part(kMenuPicture, {window.w, window.h});
+    const float half_width = (all.z - all.x) * 0.5f * height;
+    return {centre.x - half_width, centre.y - height * above, centre.x + half_width, centre.y + height * (1 - above)};
+}
+
 // The world behind each menu: how blurred, and how it is shaded so text stays readable.
 void Interface::backdrop(Screen screen, float weight) {
     if (weight <= 0) return;
@@ -258,6 +291,8 @@ void Interface::backdrop(Screen screen, float weight) {
             else if (page_ == SettingsPage::kCrosshair) window = {980, 128, 420, 660};
             else if (page_ == SettingsPage::kAccessibility) window = {980, 128, 420, 470};
             p.veil(kInk.with(0.28f), max(12.f, least), 1, 1, window, 28);
+            // From the menus there is no world to look at. The same picture stands in, cut to what each page is about.
+            if (!in_match_ && window.w > 0) p.picture(kMenuPicture, window, 1, 28, settings_view(window));
             break;
         }
         case Screen::kPause: p.veil(kInk.with(0.34f), max(8.f, least)); break;

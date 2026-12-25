@@ -58,6 +58,13 @@ void InterfaceHost::show_game() {
     interface_->show(Screen::kMain);
 }
 
+bool InterfaceHost::draw_behind(Renderer& renderer, id<MTLTexture> target, id<CAMetalDrawable> drawable, std::function<void(const FrameTiming&)> done) {
+    const Interface::Behind behind = interface_->behind();
+    if (behind.picture == kNoPicture) return false;
+    renderer.draw_picture(drawing_->picture(behind.picture), behind.part, target, drawable, std::move(done));
+    return true;
+}
+
 void InterfaceHost::set_frame_rate(int frames_a_second) { own_menu().frames_a_second = frames_a_second; }
 
 void InterfaceHost::start_sound(const std::string& content, bool aloud) {
@@ -80,6 +87,10 @@ void InterfaceHost::open_output() {
 
 void InterfaceHost::play_sounds(const std::vector<Request>& asked, float seconds) {
     if (!audio_) return;
+    Session* const company = flow() ? flow_->company() : nullptr;
+    if (company) audio_->talk(interface_->settings, *company, interface_->talks(), seconds);
+    else audio_->no_talk();
+    use_microphone();
     const Session* match = flow() ? flow_->session() : nullptr;
     if (match) audio_->in_match(interface_->settings, *match, seconds);
     else audio_->in_menus(interface_->settings, seconds);
@@ -91,6 +102,38 @@ void InterfaceHost::play_sounds(const std::vector<Request>& asked, float seconds
         else if (bank.sounds().empty() || (bank.loaded() == 1 && !bank.problem().empty())) interface_->notify("The game has no sound yet");
     }
     audio_->interface({interface_->take_cue(), asked, menu(), match != nullptr}, seconds);
+}
+
+// The system asks the player as soon as they turn team voice on, and not in the middle of their first match.
+void InterfaceHost::use_microphone() {
+    if (interface_->settings.team_voice == 0) {
+        may_listen_ = false;
+        if (microphone_) microphone_->want(false);
+        return;
+    }
+    if (!may_listen_ && !asking_) {
+        switch (Microphone::allowed()) {
+            case Microphone::Allowed::kYes: may_listen_ = true; break;
+            case Microphone::Allowed::kNo: return turn_off_voice("To talk, allow the microphone in System Settings, Privacy & Security");
+            case Microphone::Allowed::kNotAsked:
+                asking_ = true;
+                Microphone::ask([this, here = std::weak_ptr<bool>(here_)](bool) {
+                    if (!here.expired()) asking_ = false;  // The next frame looks at the answer.
+                });
+                break;
+        }
+    }
+    const bool wanted = may_listen_ && audio_->wants_microphone();
+    if (wanted && !microphone_) microphone_ = std::make_unique<Microphone>([voice = &audio_->my_voice()](const float* samples, int count, double rate) { voice->feed(samples, count, rate); });
+    if (!microphone_) return;
+    microphone_->want(wanted);
+    if (std::string why = microphone_->take_problem(); !why.empty()) turn_off_voice(std::move(why));
+}
+
+void InterfaceHost::turn_off_voice(std::string why) {
+    interface_->settings.team_voice = 0;
+    save_settings();
+    interface_->notify(std::move(why));
 }
 
 void InterfaceHost::load_settings() {
@@ -109,7 +152,7 @@ void InterfaceHost::save_settings() const {
 
 void InterfaceHost::handle(const InputEvent& e) {
     interface_->handle(e);
-    if (!interface_->wants_pointer() || e.what != InputEvent::What::kPress) controls_.handle(e);
+    if (!interface_->keeps(e)) controls_.handle(e);
 }
 
 void InterfaceHost::show(float seconds, float2 pixels, const MenuState& menus, const HudState& match) {

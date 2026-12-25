@@ -153,3 +153,16 @@ fragment float4 final_fragment(FinalVertex in [[stage_in]], texture2d<float> sce
     c = select(1.055f * pow(c, 1 / 2.4f) - 0.055f, c * 12.92f, c <= 0.0031308f);
     return float4(c + (screen_noise(in.position.xy) - 0.5f) / 1023.f, 1);
 }
+
+// --- A finished picture instead of the world ---
+// `part` is the piece of it to show: left, top, right and bottom, 0 to 1. This copy is only for panels to blur.
+kernel void picture_behind(uint2 id [[thread_position_in_grid]], texture2d<float> picture [[texture(0)]], texture2d<float, access::write> out [[texture(1)]],
+                           constant float4& part [[buffer(0)]]) {
+    constexpr sampler s(filter::linear, address::clamp_to_edge);
+    float2 uv = (float2(id) + 0.5f) / float2(out.get_width(), out.get_height());
+    out.write(picture.sample(s, mix(part.xy, part.zw, uv)), id);
+}
+fragment float4 picture_fragment(FinalVertex in [[stage_in]], texture2d<float> picture [[texture(0)]], constant float4& part [[buffer(0)]]) {
+    constexpr sampler s(filter::linear, mip_filter::linear, address::clamp_to_edge);
+    return float4(picture.sample(s, mix(part.xy, part.zw, in.uv)).xyz + (screen_noise(in.position.xy) - 0.5f) / 1023.f, 1);
+}
