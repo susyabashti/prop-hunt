@@ -9,7 +9,7 @@ import numpy as np
 
 from mesh import hash_text, metres, sheet_of
 
-EPS = 1e-4
+EPS = 1e-3            # More than the rounding of a plane, or a solid would hide its own side.
 SIDE = 8.0            # Nothing is wider than this, so that the game can skip what is out of view.
 CUTS = np.arange(-60, 61, SIDE)
 

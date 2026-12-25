@@ -125,7 +125,7 @@ public:
         float around = 0;
         for (int i = 0; i < kPhaseCount; ++i)
             if (const float share = scene.daylight.weight(Phase(i))) around += share * stored_[i].map.at(pose.position);
-        f.post.x *= eye_.adjust(around, light_->brightness, pose.position, seconds - before_);
+        f.post.x *= eye_.adjust(around, f.open_average.w, pose.position, seconds - before_);
         before_ = seconds;
         previous_ = f.view_projection;
         have_previous_ = true;

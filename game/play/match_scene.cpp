@@ -149,6 +149,7 @@ std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId
 
 void MatchScene::update(Scene& scene, const Session& session, float seconds, const ShownInFull& in_full) {
     clock_ += seconds;
+    turn_wheels(scene, clock_);
     const HudState& hud = session.hud();
     if (hud.round != round_) {
         round_ = hud.round;

@@ -341,7 +341,7 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     float3 local_light = bounce_average(bounce, in.world + n * 0.3f, f);
     // Edge light on Hunters. It fades indoors, where nothing bright is behind them.
     if (in.flags & PH_HUNTER) {
-        float open_air = saturate(luminance(local_light) / max(f.reflection_centre.w, 1e-4f));
+        float open_air = saturate(luminance(local_light) / f.open_average.w);
         colour += shade_light(s, f.rim_direction.xyz, f.rim_colour.xyz, open_air * ao);
     }
     // Whatever was just hit glows at its edges for a moment: a living Prop, a decoy and an ordinary object alike.

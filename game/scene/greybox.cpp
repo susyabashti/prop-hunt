@@ -461,6 +461,7 @@ Scene make_greybox(GreyboxLoad load) {
 }
 
 void animate(Scene& scene, float seconds) {
+    turn_wheels(scene, seconds);
     const size_t parts = 8, first = scene.still_count();
     static const float3 offsets[parts] = {{0, 0.24f, 0}, {0, 1.27f, 0}, {0, 1.25f, 0.25f}, {0, 1.41f, 0},
                                           {-0.17f, 0.1f, 0.05f}, {0.17f, 0.1f, 0.05f}, {-0.45f, 0.6f, 0.08f}, {0.45f, 0.6f, 0.08f}};
