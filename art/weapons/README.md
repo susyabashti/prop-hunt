@@ -49,13 +49,13 @@ six glove skins, the Hunters' arms, and four wear tiers.
 - Gloves and arms are separate files on bones of the same names, so any glove fits any Hunter. Until
   a player equips a pair, a Hunter wears their own: `work` for the Marshal, the Tinker and the
   Harbormaster, `rubber` for Nonna, `thin` for the Gatecrasher and `studded` for the Detective.
-- Arms match the Hunters in `art/characters/`: colours, how thick the arm is, and where the sleeve
-  ends. The values are in `HUNTERS` in `hands/arm.py`, and in `page/data.js` for own gloves and for
-  the skin that open gloves show. Change them when a Hunter changes.
 - One glove file fits slim and broad hands. It holds the glove for the slimmest Hunter and a shape named
   `broad` for the broadest (`hands/size.py`), and `breadth` in `page/data.js` says how much of it each
   Hunter gets. Only the back, the sides and the wrist grow. The palm side and the length of the fingers
   stay, so every grip still fits.
+- Arms match the Hunters in `art/characters/`: colours, how thick the arm is, and where the sleeve
+  ends. The values are in `HUNTERS` in `hands/arm.py`, and in `page/data.js` for own gloves and for
+  the skin that open gloves show. Change them when a Hunter changes.
 - The game draws only the front of a surface, so an open shape has a hole wherever its back can be seen. Plates that
   lie on something may stay open behind. Where one reaches past what it lies on, give it `back=True`. The game's
   `armory-models` test looks for holes in every clip.
@@ -71,7 +71,7 @@ six glove skins, the Hunters' arms, and four wear tiers.
 | Desert Eagle | 272 mm | 16,562 |
 | Karambit | 184 mm | 8,704 |
 | Workshop mallet | 329 mm | 32,644 |
-| Gloves, both hands | | 15,582 to 18,222 |
+| Gloves, both hands | | 15,582 to 18,224 |
 | Arms, both sides | | 5,184 to 11,160 |
 
 ## How a finish works
