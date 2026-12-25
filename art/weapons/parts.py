@@ -74,9 +74,10 @@ def lying(part):
     return part.moved(lambda v: np.array([v[0], v[2], -v[1]]))
 
 
-def side_plate(outline, z, t, side, bevel=.8, r=1.0, holes=(), sink=2.0, segs=None):
-    """A raised panel on one side. z is the surface it sits on, t how far it stands proud."""
-    p = plate(outline, z - sink, z + t, bevel, r, holes, back=False, segs=segs)
+def side_plate(outline, z, t, side, bevel=.8, r=1.0, holes=(), sink=2.0, segs=None, back=False):
+    """A raised panel on one side. z is the surface it sits on, t how far it stands proud. Give it a back where it
+    reaches past what it sits on, or its hollow inside shows."""
+    p = plate(outline, z - sink, z + t, bevel, r, holes, back="flat" if back else False, segs=segs)
     return p if side > 0 else mirror_z(p)
 
 
@@ -99,7 +100,7 @@ def screw(x, y, z, r, side, h=1.0, turn=25.0, slot=.9, seg=24):
     d, e = np.array([math.cos(k), math.sin(k)]), np.array([-math.sin(k), math.cos(k)]) * slot / 2
     q = [np.array([x, y]) + a * l * d + b * e for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
     head = plate(c, z - 1, z + h, min(.6, r * .2), holes=[[(*p, .1) for p in q]], back=False, segs=2)
-    floor = plate([(x + a * r * .9, y + b * r * .9, .2) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))], z - 1, z + h - .9, .1, back=False, segs=1)
+    floor = plate([(x + r * .93 * math.cos(a), y + r * .93 * math.sin(a), None) for a in np.linspace(0, 2 * math.pi, 12, endpoint=False)], z - 1, z + h - .9, .1, back=False, segs=1)
     return [head, floor] if side > 0 else [mirror_z(head), mirror_z(floor)]
 
 

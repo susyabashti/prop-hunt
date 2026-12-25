@@ -22,7 +22,7 @@ def deagle():
 
     def block(x, top, inset=0.0):
         H = W - inset
-        sh = max(top - 6.4, low + .4)
+        sh = max(top - 6.4, low + .5)
         chamfer = min(5.2, (top - low) * .7)
         half = [(H - .5, low), (H, low + .5), (H, sh), (H - .35, sh + .9), (H - chamfer, top - .5), (H - chamfer - 1.0, top)]
         return [(x, y, z) for z, y in half] + [(x, y, -z) for z, y in half[::-1]]
@@ -54,14 +54,14 @@ def deagle():
     # ---- safety, on both sides
     for s in (1, -1):
         px, py = X(258), Y(107)
-        w.add("steel", side_plate(soft((258, 78, 29), (300, 84, 40), (330, 86, 8), (346, 104, 8), (338, 126, 8), (296, 127, 30), (262, 136, 28), (230, 122, 24), (230, 92, 24)), W, 2.0, s, .7, sink=1), group="safety")
+        w.add("steel", side_plate(soft((258, 78, 29), (300, 84, 40), (330, 86, 8), (346, 104, 8), (338, 126, 8), (296, 127, 30), (262, 136, 28), (230, 122, 24), (230, 92, 24)), W, 2.0, s, .7, sink=1, back=True), group="safety")
         w.add("steel", *screw(px, py, W + 1.6, 3.4, s, 1.3, 35, .9), group="safety")
-        pad = side_plate(soft((334, 76, 8), (350, 84, 5), (344, 112, 4), (310, 141, 3), (302, 139, 2), (316, 104, 6)), W + 1.0, 5.2, s, 1.2, sink=1)
+        pad = side_plate(soft((334, 76, 8), (350, 84, 5), (344, 112, 4), (310, 141, 3), (302, 139, 2), (316, 104, 6)), W + 1.0, 5.2, s, 1.2, sink=1, back=True)
         w.add("steel", pad, group="safety")
         for i in range(6):
             t = i / 5
             c = np.array([332 - 10 * t, 86 + 30 * t])
-            w.add("steel", side_plate(m((c[0] - 9, c[1] - 1.6, .2), (c[0] + 12, c[1] + 4.6, .2), (c[0] + 11, c[1] + 7.6, .2), (c[0] - 10, c[1] + 1.4, .2)), W + 6.0, .45, s, .2, sink=.4), group="safety")
+            w.add("steel", side_plate(m((c[0] - 9, c[1] - 1.6, .2), (c[0] + 12, c[1] + 4.6, .2), (c[0] + 11, c[1] + 7.6, .2), (c[0] - 10, c[1] + 1.4, .2)), W + 6.0, .45, s, .2, sink=.4, back=True), group="safety")
         w.add("copper", button(X(309), Y(136), W, 1.3, s, .12, .05), group="slide")
         w.mark("ring", s, X(332), Y(141), 1.4, depth=.3, width=.6)
 
