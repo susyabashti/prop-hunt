@@ -149,7 +149,7 @@ void MatchSounds::shot(const MatchMoment& now, const Event& e) {
     if (w.pump) {
         const int owner = 1 + int(e.player);
         own_or_at(now, e, folder + "/pump-back", {.db = mine ? -2.f : 0.f, .after = 0.24f, .owner = owner});
-        own_or_at(now, e, folder + "/pump-forward", {.db = mine ? -2.f : 0.f, .after = 0.53f, .owner = owner});
+        own_or_at(now, e, folder + "/pump-home", {.db = mine ? -2.f : 0.f, .after = 0.53f, .owner = owner});
         falls += 0.34f;
     }
     if (distance < 9) {
@@ -171,7 +171,7 @@ void MatchSounds::reload(const MatchMoment& now, const Event& e) {
     bool& began_empty = shooters_[std::min<size_t>(e.player, std::size(shooters_) - 1)].began_empty;
     if (e.what == What::kReloaded) {
         // An empty shotgun gets its first shell into the barrel at the end. The next shell calls this off again.
-        if (w.pump && began_empty) move("pump-back", 0.28f), move("pump-forward", 0.55f);
+        if (w.pump && began_empty) move("pump-back", 0.28f), move("pump-home", 0.55f);
         return;
     }
     voices_.call_off(owner);
@@ -212,7 +212,7 @@ void MatchSounds::step(const MatchMoment& now, const Event& e) {
     const std::string body = std::string("props/") + size_name(e.detail) + "/";
     How how;
     if (e.what == What::kFootstep) {
-        how.db = to_db(clamp(float(e.amount) / 100, 0.4f, 1));
+        how.db = to_db(clamp(float(e.amount) / 100, 0.2f, 1));
         own_or_at(now, e, hunter ? "steps/" + ground : body + ground, how);
     } else if (e.what == What::kLand) {
         how.db = -9 * saturate((700 - float(e.amount)) / 500);

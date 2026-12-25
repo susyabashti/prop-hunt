@@ -14,7 +14,7 @@ struct How {
     float pitch = 1;
     bool exact = false;       // Without the small change of pitch each time.
     int take = -1;            // -1 picks one, never the same twice in a row.
-    float after = 0;          // Seconds from now.
+    float after = 0;          // Seconds from now. A sound with a lead starts earlier by that much, so that it lands then.
     int owner = 0;            // What is still to come can be called off by this number.
     float side = 0;           // Only for your own sounds: -1 left to 1 right.
     float room = 1;           // How much the room answers. 0 for a sound that brings its own echo.
@@ -82,6 +82,7 @@ private:
         float3 at, ear;
         float blocked = 0, age = 0;
     };
+    uint32_t play_or_wait(int sound, bool placed, float3 at, How how);
     uint32_t begin(int sound, bool placed, float3 at, const How& how, float fade_in);
     int pick(int sound, int takes);
     float random();

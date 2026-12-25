@@ -36,7 +36,7 @@ GUNS = {
     "mp5": dict(rate=780, burst=12, reload=[(0.42, "bolt-back"), (0.75, "magazine-release"), (0.89, "magazine-out"), (1.79, "magazine-in"), (2.22, "bolt-home")]),
     "m4a1-s": dict(rate=600, burst=9, reload=[(0.40, "magazine-release"), (0.56, "magazine-out"), (1.52, "magazine-in"), (2.095, "bolt-home")]),
     "ak-47": dict(rate=600, burst=9, reload=[(0.40, "magazine-release"), (0.60, "magazine-out"), (1.44, "magazine-hook"), (1.60, "magazine-in"), (2.27, "bolt-back"), (2.34, "bolt-home")]),
-    "remington-870": dict(rate=68, burst=3, reload=[(0.65 + 0.48 * k, "shell-in") for k in range(4)] + [(2.55, "pump-back"), (2.82, "pump-forward")]),
+    "remington-870": dict(rate=68, burst=3, reload=[(0.65 + 0.48 * k, "shell-in") for k in range(4)] + [(2.55, "pump-back"), (2.82, "pump-home")]),
     "desert-eagle": dict(rate=230, burst=5, reload=[(0.20, "magazine-release"), (0.28, "magazine-out"), (1.14, "magazine-in"), (1.625, "slide-home")]),
 }
 
@@ -50,7 +50,7 @@ def shots(g, count, start=0.0, tail="tail-open", tail_level=-1.0, cases="stone")
         if tail:
             out.append((at + 0.012, f"weapons/{g}/{tail}", k, tail_level - (4 if gap < 0.15 and k < count - 1 else 0), 0))
         if pump:
-            out += [(at + 0.24, f"weapons/{g}/pump-back", k, 0, 0.05), (at + 0.53, f"weapons/{g}/pump-forward", k, 0, 0.05)]
+            out += [(at + 0.24, f"weapons/{g}/pump-back", k, 0, 0.05), (at + 0.53, f"weapons/{g}/pump-home", k, 0, 0.05)]
         lands = at + (0.36 if pump else 0) + 0.55 + 0.05 * (k % 3)
         out.append((lands, f"weapons/cases/{'hull' if pump else 'brass'}-{cases}", k, 0 if k > count - 5 else -4, 0.35 + 0.3 * (k % 3) / 2))
     return out

@@ -10,7 +10,7 @@ from kit import dsp, modal
 from kit.bank import sound
 from kit.dsp import clock, curve, decay, fade, noise, place, seconds, tone
 from kit.sources import foley, take
-from weapons import onset
+from kit.dsp import onset
 
 XYLOPHONE = "Idiophones/Struck Idiophones/Xylophone/Hard Mallets/"
 

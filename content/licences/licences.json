@@ -82,12 +82,45 @@
    "id": "firearm-sounds",
    "group": "Sounds",
    "name": "The Free Firearm Sound Library",
-   "by": "Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney",
+   "by": "Still North Media: Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney",
    "use": "Recordings in the sounds of weapons",
    "licence": "CC0 1.0, public domain",
    "short": "CC0",
    "url": "https://opengameart.org/content/the-free-firearm-sound-library",
    "about": "Given to everyone by its makers. Anybody may use, change and sell it, and nobody has to be named."
+  },
+  {
+   "id": "gunshots-c3gd",
+   "group": "Sounds",
+   "name": "Certus Caliber Classification Gunshot Dataset",
+   "by": "Sinclair Gurny and Ryan Quinn",
+   "use": "Recordings in the sounds of shots",
+   "licence": "Creative Commons Attribution 4.0",
+   "short": "CC BY 4.0",
+   "url": "https://doi.org/10.5281/zenodo.22286299",
+   "about": "Free to use, change and sell for anybody who names its makers. We cut and filtered the recordings and mixed them with others. The licence: https://creativecommons.org/licenses/by/4.0/"
+  },
+  {
+   "id": "bullets-dropping",
+   "group": "Sounds",
+   "name": "Bullets dropping to floor 3",
+   "by": "JakLocke, on Freesound",
+   "use": "Cartridge cases that land",
+   "licence": "Creative Commons Attribution 4.0",
+   "short": "CC BY 4.0",
+   "url": "https://freesound.org/s/412259/",
+   "about": "Free to use, change and sell for anybody who names its maker. We cut the recording into single touches and changed their pitch. The licence: https://creativecommons.org/licenses/by/4.0/"
+  },
+  {
+   "id": "gunshot-indoors",
+   "group": "Sounds",
+   "name": "gunshot indoors",
+   "by": "chris_81, on Freesound",
+   "use": "The echo of shots in a room",
+   "licence": "CC0 1.0, public domain",
+   "short": "CC0",
+   "url": "https://freesound.org/s/388051/",
+   "about": "Given to everyone by its maker. Anybody may use, change and sell it, and nobody has to be named."
   },
   {
    "id": "vsco",

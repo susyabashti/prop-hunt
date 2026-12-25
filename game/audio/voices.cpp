@@ -73,18 +73,20 @@ uint32_t Voices::begin(int sound, bool placed, float3 at, const How& how, float 
     return p.voice;
 }
 
-uint32_t Voices::play(std::string_view id, const How& how) {
-    const int sound = bank_.find(id);
+uint32_t Voices::play_or_wait(int sound, bool placed, float3 at, How how) {
     if (sound < 0) return 0;
-    if (how.after > 0) return later_.push_back({sound, false, {}, how}), 0;
-    return begin(sound, false, {}, how, bank_.sounds()[size_t(sound)].loop ? kLoopRises : 0);
+    const Sound& s = bank_.sounds()[size_t(sound)];
+    how.after = max(0, how.after - s.lead);
+    if (how.after > 0) return later_.push_back({sound, placed, at, how}), 0;
+    return begin(sound, placed, at, how, s.loop ? kLoopRises : 0);
+}
+
+uint32_t Voices::play(std::string_view id, const How& how) {
+    return play_or_wait(bank_.find(id), false, {}, how);
 }
 
 uint32_t Voices::play_at(std::string_view id, float3 at, const How& how) {
-    const int sound = bank_.find(id);
-    if (sound < 0) return 0;
-    if (how.after > 0) return later_.push_back({sound, true, at, how}), 0;
-    return begin(sound, true, at, how, bank_.sounds()[size_t(sound)].loop ? kLoopRises : 0);
+    return play_or_wait(bank_.find(id), true, at, how);
 }
 
 void Voices::keep(std::string_view id, float3 at) {
