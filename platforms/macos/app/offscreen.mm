@@ -1,3 +1,4 @@
+#import "app/chip_watch.h"
 #import "app/offscreen.h"
 
 #import <Foundation/Foundation.h>
@@ -541,6 +542,7 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     uint64_t triangles = 0, shadow_triangles = 0;
     uint32_t draws = 0;
     std::mutex lock;
+    ChipWatch watch;
     for (int i = -warm_up; i < flowing + alone; ++i) {
         @autoreleasepool {
             const bool solo = i >= flowing;
@@ -576,11 +578,13 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     std::lock_guard<std::mutex> hold(lock);
     NSMutableArray* parts = [NSMutableArray array];
     for (int p = 0; p < kPassCount; ++p) [parts addObject:@{@"name" : @(kPassNames[p]), @"ms" : summary(passes[p])}];
+    NSMutableDictionary* others = [NSMutableDictionary dictionary];  // With much here, the times say little.
+    for (const auto& [program, seconds] : watch.others()) others[@(program.c_str())] = @(seconds);
     NSDictionary* report = @{
         @"device" : device.name, @"width" : @(w), @"height" : @(h), @"frames" : @(flowing), @"solo_frames" : @(alone), @"load" : @(option(args, "--map", budget ? "budget" : "greybox").c_str()),
         @"cpu_ms" : summary(cpu), @"animation_ms" : summary(animation), @"gpu_ms" : summary(gpu), @"frame_apart_ms" : summary(apart), @"passes" : parts,
         @"most_triangles" : @(triangles), @"most_shadow_triangles" : @(shadow_triangles), @"most_draws" : @(draws), @"lamps" : @(scene.lights.size()),
-        @"bake_seconds" : @(renderer->bake_seconds()), @"gpu_memory_mb" : @(double(device.currentAllocatedSize) / 1048576.0),
+        @"others_on_chip_seconds" : others, @"bake_seconds" : @(renderer->bake_seconds()), @"gpu_memory_mb" : @(double(device.currentAllocatedSize) / 1048576.0),
     };
     NSData* json = [NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted | NSJSONWritingSortedKeys error:nil];
     std::string path = option(args, "--report", "");

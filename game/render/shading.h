@@ -176,6 +176,11 @@ PH_FN float3 open_light(float3 n, float3 sun_direction, float3 zenith, float3 mi
 // moody but never too dark to play in. `around` is how bright it is there and `open` how bright it is out in a street.
 PH_FN float room_lift(float around, float open) { return clamp(sqrt(0.45f * open / max(around, 1e-4f)), 1.f, 4.f); }
 
+// What the weapon in your own hands mirrors at least, in parts of the light out of doors: a wide soft light above, and
+// little from below. Without it black steel would be a hole in the picture wherever it is dim. `up` is how far the
+// mirrored direction points upwards.
+PH_FN float light_on_weapon(float up) { return 0.6f + 3.2f * smoothstep(-0.1f, 0.9f, up); }
+
 PH_FN float3 open_average(float3 sun_direction, float3 zenith, float3 middle, float3 horizon, float3 ground, float3 glow) {
     return (zenith + ground + 4 * fill_light(float3(1, 0, 0), sun_direction, zenith, middle, horizon, ground, float3(0.f))) / 6.f + glow * 0.055f;
 }

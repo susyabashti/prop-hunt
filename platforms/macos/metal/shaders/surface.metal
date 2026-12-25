@@ -354,6 +354,11 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     // Whatever was just hit glows at its edges for a moment: a living Prop, a decoy and an ordinary object alike.
     if (uint struck = in.flags >> PH_STRUCK_SHIFT & 255) colour += hit_glow(n_v, float(struck) / 255);
     float3 mirrored = reflection_from(in.world, r, s.roughness, local_light, t, f) * lift;
+    if (in.flags & PH_IN_HAND) {
+        const float3 room = local_light / max(luminance(local_light), 1e-4f);  // The colour of the light here.
+        const float3 soft = mix(float3(1), room, 0.5f) * (f.open_average.w * light_on_weapon(r.y) * f.rim_colour.w);
+        mirrored += soft * saturate(1 - luminance(mirrored) / luminance(soft));
+    }
     ambient += mirrored * (float3(s.f0) * response.x + response.y) * reflect_ao;
     float sheen_amount = max(s.sheen.x, max(s.sheen.y, s.sheen.z));
     if (sheen_amount > 0) ambient += float3(s.sheen) * around * (sheen_response(s.sheen_roughness, n_v) * ao);
