@@ -94,6 +94,7 @@ bool Match::force_form(int player, int form) {
     Player& p = players_[size_t(player)];
     if (!take_form(p.actor, form, around(player))) return false;
     p.actor.health = int16_t(form_table()[size_t(form)].health);
+    p.actor.next_random = int16_t(random_form(form));
     remove_object(p.object);
     p.object = add_object(form, p.actor.pose(), Object::Kind::kProp, uint8_t(player)).id;
     copy_bodies();
@@ -438,6 +439,10 @@ void Match::handle(int player, const Input& input, Event e) {
             say(e);
             return;
         }
+        case What::kNoRoom:
+            p.actor.next_random = int16_t(random_form(p.actor.form));  // Perhaps the next one fits.
+            say(e);
+            return;
         case What::kDecoyDropped: {
             Pose pose = p.actor.locked ? p.actor.rest : p.actor.pose();
             Skip skip;
