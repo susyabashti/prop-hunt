@@ -174,6 +174,20 @@ Solids::~Solids() = default;
 Solids::Solids(Solids&&) noexcept = default;
 Solids& Solids::operator=(Solids&&) noexcept = default;
 
+namespace {
+// A ball around a shape, to leave out most of the others without looking closely.
+struct Ball {
+    float3 middle;
+    float radius = 0;
+    Ball(const SolidShape& s, const Pose& p) : middle(p.position + rotate(p.turn, {0, s.size.y * 0.5f, 0})), radius(ph::length(s.size) * 0.5f) {}
+    bool misses(const Ball& other, float reach) const {
+        const float3 gap = middle - other.middle;
+        const float near = radius + other.radius + reach;
+        return dot(gap, gap) > near * near;
+    }
+};
+}  // namespace
+
 void Solids::touches(ShapeId id, const Pose& pose, float reach, const Skip& skip, std::vector<Touch>& out) const {
     const JPH::Shape& shape = *geometry_->movers[id];
     const JPH::Mat44 at = place(shape, shapes_[id], pose);
@@ -182,9 +196,10 @@ void Solids::touches(ShapeId id, const Pose& pose, float reach, const Skip& skip
     settings.mMaxSeparationDistance = reach;
     TouchCollector collector(out);
     const JPH::Vec3 one = JPH::Vec3::sReplicate(1);
+    const Ball ball(shapes_[id], pose);
     if (geometry_->map) JPH::CollisionDispatch::sCollideShapeVsShape(&shape, geometry_->map, one, one, at, geometry_->map_place, {}, {}, settings, collector);
     for (const Body& b : bodies_) {
-        if (skip.skips(b)) continue;
+        if (skip.skips(b) || ball.misses({shapes_[b.shape], b.pose}, reach + 0.05f)) continue;
         const JPH::Shape& other = *geometry_->shapes[b.shape];
         const JPH::Mat44 there = place(other, shapes_[b.shape], b.pose);
         if (!bounds.Overlaps(other.GetWorldSpaceBounds(there, one))) continue;
@@ -214,6 +229,7 @@ bool Solids::sweep(ShapeId id, const Pose& pose, float3 travel, const Skip& skip
     JPH::ShapeCastSettings settings;
     settings.mReturnDeepestPoint = true;
     const float3 direction = travel / length;
+    const Ball ball(shapes_[id], pose);
     SweepCollector collector(direction, [&] {
         std::vector<Touch> touching;
         touches(id, pose, 0.001f, skip, touching);
@@ -221,7 +237,7 @@ bool Solids::sweep(ShapeId id, const Pose& pose, float3 travel, const Skip& skip
     });
     if (geometry_->map) JPH::CollisionDispatch::sCastShapeVsShapeWorldSpace(cast, settings, geometry_->map, one, {}, geometry_->map_place, {}, {}, collector);
     for (const Body& b : bodies_) {
-        if (skip.skips(b)) continue;
+        if (skip.skips(b) || ball.misses({shapes_[b.shape], b.pose}, length + 0.05f)) continue;
         const JPH::Shape& other = *geometry_->shapes[b.shape];
         const JPH::Mat44 there = place(other, shapes_[b.shape], b.pose);
         if (!bounds.Overlaps(other.GetWorldSpaceBounds(there, one))) continue;
@@ -247,6 +263,26 @@ bool Solids::ray_at(ShapeId id, const Pose& pose, float3 from, float3 direction,
     return true;
 }
 
+namespace {
+// Whether a ray passes a shape by a wide margin.
+bool well_clear(const SolidShape& shape, const Pose& pose, float3 from, float3 direction, float length) {
+    const float3 middle = pose.position + rotate(pose.turn, {0, shape.size.y * 0.5f, 0});
+    const float along = clamp(dot(middle - from, direction), 0, length);
+    const float3 gap = from + direction * along - middle;
+    return dot(gap, gap) > dot(shape.size, shape.size) * 0.25f + 0.01f;
+}
+}  // namespace
+
+bool Solids::clear(float3 from, float3 direction, float length, const Skip& skip) const {
+    RayHit hit;
+    for (const Body& b : bodies_)
+        if (!skip.skips(b) && !well_clear(shapes_[b.shape], b.pose, from, direction, length) && ray_at(b.shape, b.pose, from, direction, length, hit)) return false;
+    if (!geometry_->map) return true;
+    const JPH::RayCast ray{geometry_->map_place.InversedRotationTranslation() * to_jolt(from), to_jolt(direction * length)};
+    JPH::RayCastResult found;
+    return !geometry_->map->CastRay(ray, {}, found);
+}
+
 bool Solids::ray(float3 from, float3 direction, float length, const Skip& skip, RayHit& hit) const {
     bool any = false;
     float nearest = length;
@@ -266,12 +302,7 @@ bool Solids::ray(float3 from, float3 direction, float length, const Skip& skip, 
         }
     }
     for (const Body& b : bodies_) {
-        if (skip.skips(b)) continue;
-        // Skip bodies the ray passes well clear of.
-        const float3 size = shapes_[b.shape].size, middle = b.pose.position + rotate(b.pose.turn, {0, size.y * 0.5f, 0});
-        const float along = clamp(dot(middle - from, direction), 0, nearest);
-        const float3 gap = from + direction * along - middle;
-        if (dot(gap, gap) > dot(size, size) * 0.25f + 0.01f) continue;
+        if (skip.skips(b) || well_clear(shapes_[b.shape], b.pose, from, direction, nearest)) continue;
         RayHit there;
         if (!ray_at(b.shape, b.pose, from, direction, length, there) || there.distance >= nearest) continue;
         any = true;
