@@ -49,6 +49,8 @@ function dimmed(material) {
         iblIrradiance *= open; radiance *= open;
         #endif
         #include <lights_fragment_end>`);
+    // A blade of grass is lit from above, whichever side of it is seen, as in the game.
+    if (material.name === 'Grass') s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal *= faceDirection;');
   };
   return material;
 }

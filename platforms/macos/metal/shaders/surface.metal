@@ -45,6 +45,9 @@ inline float4 world_place(const device GpuInstance& i, const device GpuVertex& v
     return world;
 }
 
+// The side of a thin thing that is seen. A blade of grass is lit from above, whichever side of it that is.
+inline float3 seen_side(float3 normal, bool front, uint flags) { return front || (flags & PH_GRASS) ? normal : -normal; }
+
 // The way a vertex faces in the world.
 inline float3 world_normal(const device GpuInstance& i, const device GpuVertex& v, constant GpuFrame& f) {
     const float3 normal = normalize(turn_normal(i.transform, unpack_direction(v.normal)));
@@ -98,6 +101,7 @@ struct DepthVertex {
     float3 normal;
     float2 uv;
     uint material [[flat]];
+    uint flags [[flat]];
 };
 vertex DepthVertex depth_vertex(uint vid [[vertex_id]], uint iid [[instance_id]], const device GpuVertex* vertices [[buffer(0)]],
                                 const device GpuInstance* instances [[buffer(1)]], const device uint* visible [[buffer(2)]],
@@ -109,6 +113,7 @@ vertex DepthVertex depth_vertex(uint vid [[vertex_id]], uint iid [[instance_id]]
     out.normal = (f.view * float4(world_normal(i, v, f), 0)).xyz;
     out.uv = float2(v.u, v.v);
     out.material = i.material;
+    out.flags = i.flags;
     if (i.flags >> PH_GONE_SHIFT > 127) out.position = float4(0, 0, -1, 1);  // Hardly there any more, so it darkens nothing near it.
     return out;
 }
@@ -117,7 +122,7 @@ fragment float2 hole_depth_fragment(DepthVertex in [[stage_in]], bool front [[fr
                                     const device Picture* pictures [[buffer(3)]]) {
     const device GpuMaterial& m = materials[in.material];
     if (opacity_at(in.uv, m, pictures) < m.image_use.z) discard_fragment();
-    return octahedral_encode(unit_or(front ? in.normal : -in.normal, float3(0, 0, 1)));
+    return octahedral_encode(unit_or(seen_side(in.normal, front, in.flags), float3(0, 0, 1)));
 }
 
 vertex SurfaceVertex surface_vertex(uint vid [[vertex_id]], uint iid [[instance_id]], const device GpuVertex* vertices [[buffer(0)]],
@@ -399,7 +404,7 @@ fragment ColourOut surface_fragment(SurfaceVertex in [[stage_in]], const device 
 fragment ColourOut hand_fragment(SurfaceVertex in [[stage_in]], bool front [[front_facing]], const device GpuMaterial* materials [[buffer(0)]],
                                  const device GpuLight* lamps [[buffer(1)]], constant GpuFrame& f [[buffer(2)]], const device Picture* pictures [[buffer(3)]],
                                  SurfaceTextures t) {
-    if (!front) in.normal = -in.normal;
+    in.normal = seen_side(in.normal, front, in.flags);
     return {half4(half3(light_surface(in, materials[in.material], t, lamps, f, pictures)), 1)};
 }
 
@@ -412,7 +417,7 @@ fragment ColourOut hole_fragment(SurfaceVertex in [[stage_in]], bool front [[fro
     float opacity = opacity_at(in.uv, m, pictures);
     float covered = saturate((opacity - m.image_use.z) / max(fwidth(opacity), 1e-4f) + 0.5f);
     if (covered <= 0) discard_fragment();
-    if (!front) in.normal = -in.normal;
+    in.normal = seen_side(in.normal, front, in.flags);
     return {half4(half3(light_surface(in, m, t, lamps, f, pictures)), half(covered))};
 }
 
@@ -437,7 +442,7 @@ fragment FadingOut fading_fragment(SurfaceVertex in [[stage_in]], bool front [[f
     const device GpuMaterial& m = materials[in.material];
     uint samples = fading_samples(in.position.xy, in.flags);
     if (samples == 0 || (m.image_use.z > 0 && opacity_at(in.uv, m, pictures) < m.image_use.z)) discard_fragment();
-    if (!front) in.normal = -in.normal;
+    in.normal = seen_side(in.normal, front, in.flags);
     return {half4(half3(light_surface(in, m, t, lamps, f, pictures)), 1), samples};
 }
 
