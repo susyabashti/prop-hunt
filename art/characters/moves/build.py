@@ -26,7 +26,7 @@ WHOLE = LEGS + TRUNK + [n for s in "lr" for n in ARM[s][:4]]
 
 
 def main(model, weapons, out, *only):
-    """only: clips to make, all if there are none. "show" makes the clips of show.py instead."""
+    """only: clips to make, all if there are none. "show" makes the clips of show.py instead, for all weapons or for those named after it."""
     b = Body(model)
     nodes = [{k: v for k, v in n.items() if k in ("name", "translation", "rotation", "children")} for n in b.g["nodes"] if "mesh" not in n]
     # Meshes stay in the model's own file.
@@ -49,10 +49,11 @@ def main(model, weapons, out, *only):
         w.clip(name, {(node[n], p): v for (n, p), v in b.tracks(poses, bones, info["length"], moves).items()}, info)
 
     who = nodes[root]["name"]
-    if only == ("show",):
-        only = ()
+    if only and only[0] == "show":
+        guns, only = only[1:] or tuple(arms.KINDS), ()
         add("idle", *stand.idle(b, who), WHOLE + ["eye_l", "eye_r"] + ARM["l"][4:] + ARM["r"][4:] + HELPERS, True)
-        for gun, kind in arms.KINDS.items():
+        for gun in guns:
+            kind = arms.KINDS[gun]
             g = arms.Weapon(b, Hold(f"{weapons}/{gun}.glb"), kind, lambda arms=False: stand.stand(b, arms=arms), f"{weapons}/carried/{gun}.glb")
             poses, info = stand.idle(b, who)
             bones = WHOLE + ["eye_l", "eye_r"] + ARM["l"][4:] + ARM["r"][4:] + HELPERS

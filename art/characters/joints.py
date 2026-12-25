@@ -10,12 +10,13 @@ import sys
 
 import numpy as np
 from scipy.sparse import coo_matrix, diags
-from scipy.sparse.csgraph import connected_components
+from scipy.sparse.csgraph import connected_components, dijkstra
 from scipy.spatial import cKDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(HERE, "moves"))
 import balance
+import shoes
 import gltf
 from where import hunter
 
@@ -155,13 +156,18 @@ def underarm(v, faces, W, names, P0, times):
     S, p = np.zeros((many, W.shape[1])), np.zeros((many, 3))
     S[spot], p[spot] = W, v
     free = np.zeros(many)
+    chest = S[:, [i for i, n in enumerate(names) if n.startswith(("pelvis", "spine", "neck", "clavicle"))]].sum(1)
+    torn = np.unique(e[np.abs(chest[e[:, 0]] - chest[e[:, 1]]) > 0.4])
+    every = torn[np.abs(p[torn, 1] - 0.5 * (P0["upperarm_l"][1] + P0["lowerarm_l"][1])) < 0.2]
     for s in SIDES:
-        arm = S[:, [names.index(f"{b}_{s}") for b in ("upperarm", "lowerarm")]].sum(1)
-        step = np.abs(arm[e[:, 0]] - arm[e[:, 1]]) > 0.4
-        torn = np.unique(e[step])
-        torn = torn[p[torn, 1] < P0["upperarm_" + s][1] - 0.03]
+        torn = every[(p[every, 0] * P0["upperarm_" + s][0] > 0) & (p[every, 1] < P0["upperarm_" + s][1] - 0.03)]
         if len(torn):
-            free = np.maximum(free, ramp(-cKDTree(p[torn]).query(p)[0], -0.09, 0.05) * ramp(P0["upperarm_" + s][1] - p[:, 1], 0.03, 0.03))
+            # Only between arm and chest: the outer side of the sleeve stays with the arm in it.
+            a, b = P0["upperarm_" + s], P0["lowerarm_" + s]
+            t = np.clip((p - a) @ (b - a) / np.sum((b - a) ** 2), 0, 1)[:, None]
+            out = np.sign(a[0]) * np.array([a[1] - b[1], b[0] - a[0], 0])
+            inner = 1 - ramp((p - a - t * (b - a)) @ unit(out), -0.005, 0.05)
+            free = np.maximum(free, inner * ramp(-cKDTree(p[torn]).query(p)[0], -0.09, 0.05) * ramp(a[1] - p[:, 1], 0.03, 0.03))
     for _ in range(times):
         S += free[:, None] * 0.7 * (beside @ S - S)
     return S[spot]
@@ -275,6 +281,53 @@ def weigh(v, W, names, P0, hang):
     return out / out.sum(1, keepdims=True)
 
 
+def tucked(parts, names, P0, much):
+    """Skin or a shirt under a sleeve, a vest or a scarf: it moves with what covers it, `much` metres further in, so it does not come through when an arm goes up.
+    parts: for each primitive its points, normals, weights and faces, and if it is cloth: a beard covers nothing. Changes points and weights."""
+    from mathutils.bvhtree import BVHTree
+    v, n, W = (np.concatenate([q[k] for q in parts]) for k in range(3))
+    start = np.cumsum([0, *(len(q[0]) for q in parts)])
+    F = np.concatenate([q[3] + a for q, a in zip(parts, start)])
+    _, spot = np.unique(np.round(v * 2000).astype(int), axis=0, return_inverse=True)
+    spot, many = spot.ravel(), spot.max() + 1
+    e = spot[np.concatenate([F[:, :2], F[:, 1:]])]
+    long = np.linalg.norm(v[np.concatenate([F[:, 0], F[:, 1]])] - v[np.concatenate([F[:, 1], F[:, 2]])], axis=1)
+    near_by = coo_matrix((np.maximum(long, 1e-6), (e[:, 0], e[:, 1])), (many, many)).tocsr()
+    piece = connected_components(near_by, directed=False)[1][spot]
+    cloth = F[np.concatenate([np.full(len(q[3]), q[4]) for q in parts])]
+    tree = BVHTree.FromPolygons(v.tolist(), cloth.tolist())
+    close = np.min([np.linalg.norm(v - 0.5 * (P0["upperarm_" + s] + P0["lowerarm_" + s]), axis=1) for s in SIDES], 0) < 0.24
+    close |= (v[:, 1] > P0["spine_01"][1]) & (v[:, 1] < P0["neck_01"][1] + 0.03) & (np.abs(v[:, 0]) < P0["upperarm_l"][0])
+    cover = np.full((len(v), 3), -1)
+    for i in np.nonzero(close)[0]:
+        at, far = v[i] + n[i] * 0.0003, 0.035
+        while far > 0:  # What is glued to it, like a button, is no cover.
+            hit, across, k, d = tree.ray_cast(at.tolist(), n[i].tolist(), far)
+            if hit is None:
+                break
+            if piece[cloth[k, 0]] != piece[i] and np.array(across) @ n[i] > 0.2:
+                cover[i] = cloth[k]
+                break
+            at, far = np.array(hit) + n[i] * 0.0003, far - d - 0.0003
+    under = np.ones(many, bool)
+    np.logical_and.at(under, spot, cover[:, 0] >= 0)
+    if not under.any():
+        return parts
+    deep = np.minimum(dijkstra(near_by, directed=False, indices=np.nonzero(~under)[0], min_only=True), 1)[spot]
+    k = np.where(cover[:, 0] >= 0, ramp(deep, 0.022, 0.030), 0)[:, None]
+    # By the nearest of the three corners would step, so all three count by how near they are.
+    share = 1 / (np.linalg.norm(v[cover] - v[:, None], axis=2) + 0.002) ** 2
+    share /= share.sum(1, keepdims=True)
+    W = W * (1 - k) + np.einsum("ni,nij->nj", share, W[cover]) * k
+    v = v - n * much * k
+    # One point of the cloth has one place, also where its picture has a seam.
+    for q in (v, W):
+        mean = np.zeros((many, q.shape[1]))
+        np.add.at(mean, spot, q)
+        q[:] = (mean / np.bincount(spot, minlength=many)[:, None])[spot]
+    return [(v[a:b], n[a:b], W[a:b], q[3]) for a, b, q in zip(start, start[1:], parts)]
+
+
 def rework(path, out=None):
     """Give a finished model its helpers and new weights, and balance its parts."""
     g, blob = gltf.read(path)
@@ -311,6 +364,7 @@ def rework(path, out=None):
         g["nodes"][node[up]].setdefault("children", []).append(len(g["nodes"]) - 1)
         skin["joints"].append(len(g["nodes"]) - 1)
     skin["inverseBindMatrices"] = put(np.stack([np.linalg.inv(M[n]).T.ravel() for n in names + NAMES]).astype(np.float32), "MAT4")
+    shoes.finish(g, blob, put)
     how = getattr(hunter(g["nodes"][g["scenes"][0]["nodes"][0]]["name"]), "BALANCE", {})
     done, moved = {}, {}
     spare = MOST - sum(g["accessors"][p["indices"]]["count"] // 3 for m in g["meshes"] for p in m["primitives"])
@@ -360,6 +414,21 @@ def rework(path, out=None):
                 done[key] = put(best.astype(np.uint8), "VEC4", 34962), put(w.astype(np.float32), "VEC4", 34962)
             a["JOINTS_0"], a["WEIGHTS_0"] = done[key]
             a["POSITION"], a["NORMAL"] = moved.get(key[0], (a["POSITION"], a["NORMAL"]))
+    some, parts = [p for m in g["meshes"] for p in m["primitives"]], []
+    for p in some:
+        v, n, j, w = (gltf.numbers(g, blob, p["attributes"][k]).astype(float) for k in ("POSITION", "NORMAL", "JOINTS_0", "WEIGHTS_0"))
+        W = np.zeros((len(v), len(names + NAMES)))
+        for k in range(4):
+            np.add.at(W, (np.arange(len(v)), j[:, k].astype(int)), w[:, k])
+        parts.append((v, n, W, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), "targets" not in p))
+    for p, (v, _, W, _) in zip(some, tucked(parts, names, P0, how.get("tuck", 0.004))):
+        a = p["attributes"]
+        best = np.argsort(-W, 1, kind="stable")[:, :4]
+        w = np.take_along_axis(W, best, 1)
+        best[w == 0] = 0
+        a["POSITION"], a["JOINTS_0"] = put(v.astype(np.float32), "VEC3", 34962), put(best.astype(np.uint8), "VEC4", 34962)
+        a["WEIGHTS_0"] = put((w / w.sum(1, keepdims=True)).astype(np.float32), "VEC4", 34962)
+        g["accessors"][a["POSITION"]].update(min=v.min(0).tolist(), max=v.max(0).tolist())
     w = gltf.Writer.__new__(gltf.Writer)
     w.g, w.blob = g, blob
     w.save(out or path)

@@ -135,6 +135,26 @@ class Body:
             out[f"{f}_03_{s}"] = turn(np.cross(along, palm), 12) @ out[f"{f}_02_{s}"]
         return out
 
+    def clear(self, points):
+        """How far the nearest of these points is in front of chest and belly, with all they wear. Seen from the bone `spine_03`, in metres."""
+        fine, corner, size = 0.01, np.array([-0.35, 0.70]), (70, 100)
+        if not hasattr(self, "front"):
+            self.front = np.full(size, -9.0)
+            names = [self.g["nodes"][j]["name"] for j in self.g["skins"][0]["joints"]]
+            arm = np.array([n.endswith(("_l", "_r")) and not n.startswith(("clavicle", "shoulder", "thigh", "hip", "calf", "knee")) for n in names])
+            for p in (p for m in self.g["meshes"] for p in m["primitives"]):
+                v, j, w, f = (gltf.numbers(self.g, self.blob, k) for k in (*(p["attributes"][k] for k in ("POSITION", "JOINTS_0", "WEIGHTS_0")), p["indices"]))
+                f = f.astype(int).reshape(-1, 3)
+                f = f[((arm[j] * w).sum(1) < 0.25)[f].all(1)]
+                a, b, c = (v[f[:, k]] for k in range(3))
+                q = np.concatenate([a, b, c, (a + b) / 2, (b + c) / 2, (a + c) / 2, (a + b + c) / 3])
+                at = np.floor((q[:, :2] - corner) / fine).astype(int)
+                on = ((at >= 0) & (at < size)).all(1)
+                np.maximum.at(self.front, tuple(at[on].T), q[on, 2])
+        q = points + self.P0["spine_03"]
+        at = np.clip(np.floor((q[:, :2] - corner) / fine).astype(int), 0, np.array(size) - 1)
+        return np.sort(q[:, 2] - self.front[tuple(at.T)])[:4].mean()
+
     def solve(self, pose):
         """Every bone's turn and place."""
         D, P = {}, {}

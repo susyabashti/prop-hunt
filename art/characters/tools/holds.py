@@ -17,7 +17,7 @@ from hands import Hold
 
 model, weapons = sys.argv[1:3]
 b = Body(model)
-print(f"{os.path.basename(model)[:-4]:14}{'hand':7}{'deepest':>9}{'where':>12}{'on the trigger':>16}{'wrist aiming, ready':>21}")
+print(f"{os.path.basename(model)[:-4]:14}{'hand':7}{'deepest':>9}{'where':>12}{'on the trigger':>16}{'wrist aiming, ready':>21}{'deepest when calm':>19}")
 for gun, kind in arms.KINDS.items():
     path, h = f"{weapons}/carried/{gun}.glb", Hold(f"{weapons}/{gun}.glb")
     g = arms.Weapon(b, h, kind, lambda arms=False: stand.stance(b, arms=arms), path)
@@ -32,4 +32,8 @@ for gun, kind in arms.KINDS.items():
         d = -1000 * fit.distance(hand.shape(fit.D0, wrist))
         off = f"{abs(fit.report(g.hands[s])[2][2]):.1f} mm off" if fit.trigger is not None else ""
         bent = ", ".join(f"{a:.0f}" for a in fit.wrists(D["hand_" + s])[:, 0])
-        print(f"{gun:14}{'right' if s == 'r' else 'left':7}{max(d.max(), 0):6.1f} mm{hand.bones[hand.w[d.argmax()].argmax()][:-2]:>12}{off:>16}{bent:>21}")
+        calm = ""
+        if s in g.calm:
+            wrist, D = g.calm[s]
+            calm = f"{max(-1000 * fit.distance(hand.shape(np.stack([D[n] for n in hand.bones]), wrist)).min(), 0):.1f} mm"
+        print(f"{gun:14}{'right' if s == 'r' else 'left':7}{max(d.max(), 0):6.1f} mm{hand.bones[hand.w[d.argmax()].argmax()][:-2]:>12}{off:>16}{bent:>21}{calm:>19}")

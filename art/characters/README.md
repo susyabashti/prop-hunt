@@ -76,11 +76,18 @@ whole forearm. So `build.py` ends with `joints.py`, which works on the finished 
   soft fold on the inside.
 - It shapes what a body scan alone does not give a dressed person (`balance.py`, and `BALANCE` in
   `hunters/<id>/__init__.py`): narrower hips, a seat, trousers that fall round and full past the knee, a lower crotch,
-  closer sleeves.
+  closer sleeves. Under a wide sleeve the step from arm to chest is spread out, or the cloth tears when the arm goes up,
+  and skin under a vest or sleeve follows what covers it, or it shows through.
 - It cuts long triangles round the knees, as far as the 40,000 triangles allow, so a bent knee stays round.
+- It finishes the shoes (`shoes.py`): a welt closes the gap between sole and leather, and long trousers end in a clean hem
+  on the shoe.
 
 Look at them bent: `tools/pose.py` with the clip `sprint` at 0.2 and 0.45 seconds from the side, and
-`stand+aim-ak-47` from the front and the back.
+`stand+aim-ak-47` from the front and the back. `tools/through.py` lists where skin or a shirt comes through what lies over it:
+
+```sh
+python art/characters/tools/through.py build/characters/marshal.glb marshal-show.glb marshal-moves.glb --only picked,aim,reload
+```
 
 ## Folds
 
@@ -127,8 +134,10 @@ Movements are computed, not recorded. Steps come from how far a leg reaches at e
 slide, and the hands take the grips and reloads of the first-person clips in [`content/weapons/`](../../content/weapons/),
 so both views agree. The hands of the first-person view are a little different in size, so `moves/clasp.py` closes each
 Hunter's own fingers on the weapon until they touch it, with the first finger on the trigger. `tools/holds.py` prints how
-deep any finger is in the metal, how far the trigger is and how far the wrists are bent. `CARRY` in `moves/arms.py` says
-where long weapons are carried. After a change to a weapon's clips or to a Hunter's body, make the movements again:
+deep any finger is in the metal, how far the trigger is and how far the wrists are bent. `HELD` in `moves/arms.py` says how
+soldiers hold a long weapon when they do not aim: the stock stays high at the shoulder, the muzzle points down, the left
+hand is under the handguard near the belly, and the first finger lies straight above the trigger. After a change to a
+weapon's clips or to a Hunter's body, make the movements again:
 
 ```sh
 python art/characters/moves/build.py build/characters/marshal.glb content/weapons content/characters/marshal-moves.glb
