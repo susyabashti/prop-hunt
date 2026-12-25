@@ -102,7 +102,7 @@ def pieces():
     out = k - (H.joint("l-eye") + H.joint("r-eye")) / 2 - (0, 0.090, 0)
     out[2] = 0
     out /= np.linalg.norm(out)
-    side = np.cross(field.UP, out)
+    side = np.cross(out, field.UP)
     t = np.linspace(0, 1, 7)
     v, f = sew.lathe([(0.0004, -0.013), (0.0085, -0.011), (0.0118, -0.004), (0.0115, 0.005), (0.0080, 0.011), (0.0004, 0.013)], 9)
     o.solid("knot", v @ np.stack([side, out, field.UP], 1).T + k + out * 0.004, f, p_knot, 1.0, bone="head")
@@ -115,7 +115,7 @@ def pieces():
         S = np.cross(N, T_)
         S /= np.linalg.norm(S, axis=1, keepdims=True)
         v = np.concatenate([P + S * (W_ * e / 2)[:, None] + N * (0.003 * (1 - e * e)) for e in (-1, 0, 1)])
-        o.add(f"tail{i}", v, shapes.grid(7, 3, closed=False)[:, ::-1], p_knot, 1.0, bone="head")
+        o.add(f"tail{i}", v, shapes.grid(7, 3, closed=False), p_knot, 1.0, bone="head")
 
     # ---- padded vest: stiff, so it moves as few bones as possible
     vx, vF = vest["x"], vest["F"]
@@ -162,10 +162,12 @@ def pieces():
 
     # ---- a holster on the right thigh for the flare pistol
     hip = B["thigh_r"][1]
-    leg = tx[(tx[:, 0] < -0.012)]
+    of = {k: i for i, k in enumerate(skel.weights()[1])}
+    right = (tW[:, of["thigh_r"]] > tW[:, of["thigh_l"]]) & (tW[:, of["thigh_r"]] > 0.5)
+    leg, own = tx[right], lambda v: sew.blend(v, sew.nearest(tx[right], v, tW[right])[0], 0.03)
     for i, z in enumerate((hip[2] - 0.165, hip[2] - 0.255)):
         q = leg[np.abs(leg[:, 2] - z) < 0.05]
-        at2 = o.belt(q, z, p_webbing_plain, wide=0.026, thick=0.0030, n=20, name=f"thigh strap {i}", leg=True, gap=0.0005)
+        at2 = o.belt(q, z, p_webbing_plain, wide=0.026, thick=0.0030, n=20, name=f"thigh strap {i}", leg=True, gap=0.0005, W=own)
         if i == 0:
             p = o.pouch(at2, -1.62, 0.088, 0.190, 0.036, lambda t: field.pouch_paint(t, "#33231a", "#8a6342", "#a88a5a", stud=None, seed=151), drop=0.034, name="holster", flap=0)
     p, d, e_ = p

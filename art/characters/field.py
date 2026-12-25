@@ -2,6 +2,8 @@
 The first half cuts and drapes (for clothes.py), then come the shapes for the game (for sheets.py), then the painters."""
 import numpy as np
 from mathutils import Vector
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 from scipy.spatial import ConvexHull, cKDTree
 
 import assemble as a
@@ -84,10 +86,43 @@ def bloused(H, B, body, bodies, boot, top, seed=60, roomy=1.0, blouse=0.14, coun
     z, y, pin, W = A[:, :3], A[:, 3:6], A[:, 6], A[:, 7:]
     z = pbd.drape(z, F, y, pin, bodies, scale=longer, steps=60, iters=16, gravity=0.35, name="trousers, fine", bend=0.03, self_gap=0.003)
     # the seam between the legs hangs a little lower than the body, so that no light shows above the thighs
-    fork = z[np.abs(z[:, 0]) < 0.006][:, 2]
-    fork = fork[fork > knee + 0.15].min()
+    fork = parting(z, F, knee, w[2])[0]
     z[:, 2] -= 0.026 * np.exp(-(z[:, 0] / 0.050) ** 2) * step(fork + 0.11, fork + 0.01, z[:, 2]) * step(fork - 0.10, fork - 0.01, z[:, 2])
-    return dict(x=z, F=F, W=W, rest=y, pin=pin, edge=edge)
+    return dict(x=z, F=F, W=own_leg(z, F, W, fork), rest=y, pin=pin, edge=edge, fork=fork)
+
+
+def parting(x, F, low, high):
+    """The height below which trousers are two legs, and whether a point hangs together with the left one."""
+    F = np.asarray(F)
+    e = np.concatenate([np.stack([F[:, i], F[:, i - 1]], 1) for i in range(F.shape[1])])
+    e = e[e[:, 0] != e[:, 1]]
+
+    def parts(z):
+        d = e[(x[e, 2] < z).all(1)]
+        return connected_components(coo_matrix((np.ones(len(d)), (d[:, 0], d[:, 1])), (len(x), len(x))), directed=False)[1]
+    l, r = (np.argmin(np.abs(x - (q * np.abs(x[x[:, 2] < low, 0]).mean(), x[x[:, 2] < low, 1].mean(), low - 0.02)).sum(1)) for q in (1, -1))
+    for _ in range(14):
+        mid = (low + high) / 2
+        p = parts(mid)
+        low, high = (mid, high) if p[l] != p[r] else (low, mid)
+    p = parts(low)
+    left = np.where(p == p[l], True, np.where(p == p[r], False, x[:, 0] > 0))
+    return low, left
+
+
+def own_leg(x, F, W, fork):
+    """Below the fork, cloth on one leg takes nothing from the other, however near that is. A leg is told by what hangs together, as roomy cloth swings past the middle."""
+    names, foot = skel.weights()[1], x[:, 2].min()
+    n = {k: i for i, k in enumerate(names)}
+    left = parting(x, F, foot + 0.45 * (fork - foot), fork + 0.12)[1]
+    k = step(fork + 0.035, fork - 0.005, x[:, 2])
+    W = W.copy()
+    for bone in ("thigh_", "calf_", "foot_", "ball_"):
+        for mine, other, on in (("l", "r", left), ("r", "l", ~left)):
+            give = W[:, n[bone + other]] * k * on
+            W[:, n[bone + mine]] += give
+            W[:, n[bone + other]] -= give
+    return W
 
 
 def knit_cap(H, nu=120, brim=(20, 17, 9, 5, -6, -14)):
@@ -207,7 +242,7 @@ class Outfit:
         m = y[T].mean(1)
         kn, hp, an = B["calf_l"][1], B["thigh_l"][1], B["foot_l"][1]
         self.side = [an[2], kn[2], hp[2]], [an[1] + 0.004, kn[1] + 0.004, hp[1] + 0.004]
-        self.out.append(a.Piece("trousers", y, T, h, a.tidy((m[:, 0] < 0) * 2 + (m[:, 1] > np.interp(m[:, 2], *self.side)), T), paint, 0.95, W=sew.nearest(x, y, W)[0]))
+        self.out.append(a.Piece("trousers", y, T, h, a.tidy((m[:, 0] < 0) * 2 + (m[:, 1] > np.interp(m[:, 2], *self.side)), T), paint, 0.95, W=own_leg(y, T, sew.nearest(x, y, W)[0], float(q["fork"]))))
         return x, G, W
 
     def boots(self, q, upper_, sole, edge, lace, laces=7):
@@ -283,7 +318,7 @@ class Outfit:
             X = np.stack([u * 0.0145, 0.0115 * np.sqrt(np.clip(1 - np.abs(u) ** 4, 0, 1)) + 0.0002, 0 * u], 1)
             v = np.concatenate([X - UP * 0.0125, X + UP * 0.0125]) @ M.T + at(t, 0.0)
             j = np.arange(7)
-            self.solid(f"{name} loop{i}", v, np.stack([j, j + 1, j + 9, j + 8], 1), loop, 0.6, at=p)
+            self.solid(f"{name} loop{i}", v, np.stack([j + 8, j + 9, j + 1, j], 1), loop, 0.6, at=p)
 
     def pouch(self, at, t, w, h, d, paint, drop=0.0, name="pouch", flap=0.45, W=None):
         """A box pouch with a flap on a belt: width, height, depth in metres. u, v = place on its front, 0..1 downwards."""
