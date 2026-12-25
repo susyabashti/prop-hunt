@@ -2,6 +2,7 @@
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 
+import clasp
 from body import FINGERS, FRONT, LEFT, SIDES, UP, carry, part_way, spin, turn, unit
 
 
@@ -78,9 +79,11 @@ def along_keys(times, values, t):
 class Weapon:
     """One weapon in the hands of one Hunter. Places are in metres for a person of the Marshal's size and grow with the person."""
 
-    def __init__(self, body, hold, kind, stand):
+    def __init__(self, body, hold, kind, stand, path=None):
+        """path: the weapon as others see it. The hands are closed on that one, see clasp.py."""
         self.b, self.h, self.kind, self.stand = body, hold, kind, stand
-        self.hands = {s: grasp(body, s, hold.hand(s)) for s in "lr"}
+        self.drawn = {s: grasp(body, s, hold.hand(s)) for s in "lr"}
+        self.hands = {**self.drawn, **clasp.closed(body, path, hold, self.drawn, kind)} if path else self.drawn
         self.size = body.hip / 0.987
         self.gun, self.blade, self.reach, self.slip = kind == "long", -22, 8, 0.0
         if self.gun:
@@ -90,6 +93,14 @@ class Weapon:
                     self.blade, self.reach = self.blade - 2, self.reach + 1.2
                 else:
                     self.slip += 0.005
+
+    def left(self, clip, t):
+        """The left hand in a clip. As long as it holds the weapon in its usual way, it is closed on it as in the calm hold."""
+        wrist, D = grasp(self.b, "l", self.h.hand("l", clip, t))
+        (wrist0, D0), (wrist1, D1) = self.drawn["l"], self.hands["l"]
+        off = {n: np.degrees(np.linalg.norm(spin(D[n] @ D0[n].T))) for n in D}
+        k = np.exp(-(off["hand_l"] / 18) ** 2 - (np.mean([a for n, a in off.items() if n != "hand_l"]) / 25) ** 2)
+        return wrist + k * (wrist1 - wrist0), {n: part_way(np.eye(3), D1[n] @ D0[n].T, k) @ d for n, d in D.items()}
 
     # Two hands.
 
@@ -178,7 +189,7 @@ class Weapon:
         """One shot from the shoulder at time t, with whatever the left hand does to the weapon afterwards."""
         heavy = self.h.length("fire")
         kick = ease(0, 0.03, t) * np.exp(-max(t - 0.03, 0) / (0.045 + 0.13 * heavy)) * (2.6 if heavy > 0.6 else 1)
-        return self.aim(0, kick * (1 - ease(heavy * 0.7, heavy, t)), hands=dict(self.hands, l=grasp(self.b, "l", self.h.hand("l", "fire", t))))
+        return self.aim(0, kick * (1 - ease(heavy * 0.7, heavy, t)), hands=dict(self.hands, l=self.left("fire", t)))
 
     def reload(self, clip, t, begins=True, ends=True):
         """The left hand does what it does in the first-person clip. Off that screen it fetches from the belt."""
@@ -197,7 +208,7 @@ class Weapon:
         self.carried(**args, only="r", P=P)
         R, o = P.D["weapon"], P.weapon
         h = self.h.hand("l", clip, t)
-        wrist, D = grasp(self.b, "l", h)
+        wrist, D = self.left(clip, t)
         first = "reload-start" if "reload-start" in self.h.clips else clip  # Loading shell by shell, later clips begin with the hand away.
         low = self.h.hand("l", first, 0)["wrist"][1] - h["wrist"][1]
         k = ease(0.16, 0.42, low)

@@ -51,7 +51,7 @@ def main(model, weapons, out, *only):
         only = ()
         add("idle", *stand.idle(b, who), WHOLE + ["eye_l", "eye_r"] + ARM["l"][4:] + ARM["r"][4:], True)
         for gun, kind in arms.KINDS.items():
-            g = arms.Weapon(b, Hold(f"{weapons}/{gun}.glb"), kind, lambda arms=False: stand.stand(b, arms=arms))
+            g = arms.Weapon(b, Hold(f"{weapons}/{gun}.glb"), kind, lambda arms=False: stand.stand(b, arms=arms), f"{weapons}/carried/{gun}.glb")
             poses, info = stand.idle(b, who)
             bones = WHOLE + ["eye_l", "eye_r"] + ARM["l"][4:] + ARM["r"][4:]
             poses = show.together(b, poses, g.idle(hunter(who).WAYS, stand.SECONDS)[0]) if kind == "long" else [g.in_hand(P) for P in poses]
@@ -78,7 +78,7 @@ def main(model, weapons, out, *only):
     for gun, kind in arms.KINDS.items():
         if only and not any(gun in o for o in only):
             continue
-        g = arms.Weapon(b, Hold(f"{weapons}/{gun}.glb"), kind, quiet)
+        g = arms.Weapon(b, Hold(f"{weapons}/{gun}.glb"), kind, quiet, f"{weapons}/carried/{gun}.glb")
         blow = g.h.clips["fire"][1]
         if kind in ("knife", "mallet"):
             add(f"ready-{gun}", still(g.melee()), dict(length=1.0), both)

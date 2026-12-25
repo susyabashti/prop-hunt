@@ -199,9 +199,13 @@ def painter(skin, base="#c99274", like=None, red=1.0, sun=1.0, freckles=0.4, hai
             way = np.zeros((t.res, t.res, 3), np.float32)
             way[t.at] = combed(skin, P, s)
             for j, (col, n, k) in enumerate(hair, 81):
-                got = skinpaint.strands(S, den, n, 0.016, j, way, spread=0.40)[t.at]
-                C = st.mix(C, col, k * got)
-                h = h + 0.00005 * got
+                # A hair is much finer than a dot of the picture, so it only tints it. On the arms it is short and lies flat.
+                limb = np.zeros_like(den)
+                limb[t.at] = s > 1.0
+                for d, long_, loose, much, more in ((den * (1 - limb), 0.014, 0.36, 0.72, 0), (den * limb, 0.010, 0.24, 0.46, 40)):
+                    got = skinpaint.strands(S, d, n, long_, j + more, way, spread=loose)[t.at]
+                    C = st.mix(C, col, k * much * got)
+                    h = h + 0.00004 * got
         # dust and grease, in smears
         g = dirt * step(0.25, 1.5, st.n_(P * np.float32([1, 1, 0.6]), 13, 91, 4, 0.62) + 0.25 * mot2) * (1 - neck)
         C = st.mix(C, "#4d3a2c", 0.50 * g)
