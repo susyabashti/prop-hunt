@@ -2,6 +2,7 @@
 // everything that flies about, the light of each stage, and the camera. The only thing it reads is
 // what the session says this player may know.
 #pragma once
+#include <array>
 #include <memory>
 #include <unordered_map>
 
@@ -35,19 +36,30 @@ public:
     float field_of_view = 80;  // From the settings, in degrees from left to right.
 
 private:
+    // How something meets the ground, judged only from where it is on screen.
+    struct Footing {
+        float3 last;
+        float falling = 0;                     // Metres per second. Remembered until it lands.
+        float next_ring = 0;                   // Seconds until the next splash while it moves through water.
+        bool known = false;
+    };
     // One object on show, with the little motions that are only for the eye.
     struct Body {
         int slot = 0, form = -1;
         bool here = false;
         float3 last;
-        float stretch = 0, stretch_speed = 0;  // Bounces about 0.
+        Bounce bounce;
         float shaken = 0;                      // Seconds of rattling left.
+        float struck = 0;                      // Glows from 1 down to 0 after a hit.
         float there = 1;                       // Below 1 it is see-through, and at 0 it is gone.
+        Footing footing;
     };
 
     explicit MatchScene(MapFile map) : map_(std::move(map)) {}
     void show_objects(Scene& scene, const Session& session, float seconds);
-    void show(Scene& scene, const Session::Camera& camera, uint16_t id, int form, const Pose& pose, float seconds);
+    void show(Scene& scene, const Session& session, uint16_t id, int form, const Pose& pose, float seconds);
+    void show_barrels(const Session& session, float seconds);
+    void touch_ground(const Session& session, Footing& f, float3 foot, float radius, float weight, float seconds);
     void act_out(const Session& session);
     void shot(const Session& session, const Event& e);
 
@@ -60,6 +72,7 @@ private:
 
     CameraPose camera_;
     std::unordered_map<uint16_t, Body> bodies_;
+    std::array<Footing, kMaxPlayers> feet_;  // The Hunters'.
     std::vector<int> free_;
     double clock_ = 0;
     int round_ = -1;

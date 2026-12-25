@@ -19,6 +19,8 @@ public:
     // Where your shots seem to leave from, as a place in the world. The weapon is drawn with its own
     // field of view, so this is not where its shape is.
     float3 muzzle() const { return muzzle_; }
+    // Where empty cases seem to come out, and how fast.
+    void port(float3& at, float3& velocity) const { at = port_, velocity = out_; }
 
 private:
     const StandIns& shapes_;
@@ -31,7 +33,7 @@ private:
     float back_ = 0, back_speed_ = 0;  // The kick, as a spring.
     float dip_ = 0, dip_speed_ = 0;    // Landing.
     float since_shot_ = 10, since_swing_ = 10;
-    float3 muzzle_;
+    float3 muzzle_, port_, out_;
 };
 
 }  // namespace ph
