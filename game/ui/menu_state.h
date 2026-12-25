@@ -56,7 +56,7 @@ struct Request {
         kMute,            // Stop hearing player number `value`, or hear them again.
         kLeaveMatch,
         kPlayAgain,       // `value` is 1 for yes.
-        kLoadoutChanged,  // `value` is 1 for another weapon, 2 for a finish put on and 0 for one taken off.
+        kLoadoutChanged,  // `value` is 1 for another weapon, 2 for a finish put on, 0 for one taken off and 4 for another Hunter.
         kInvite,          // Fill in `invite_code`. From the main menu, host a match for friends first.
         kCopyInvite,      // Put `text` on the clipboard.
         kPaste,           // Hand the text on the clipboard to Interface::enter_text().

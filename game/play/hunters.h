@@ -1,5 +1,5 @@
 // The Hunters a player can be. They all play the same. A new one needs its model in content/characters and an entry in
-// hunters.json there, and no change to the code.
+// hunters.json there, and no change to the code: the screen for choosing one takes everything from here.
 #pragma once
 #include <string>
 #include <vector>
@@ -8,7 +8,11 @@ namespace ph {
 
 struct HunterKind {
     std::string id, name;
-    std::string model, moves;           // Files. The one with the movements may not be there yet.
+    std::string model;                  // A file.
+    std::string moves{};                // A file with how they move in a match. It may not be there yet.
+    std::string show{};                 // A file with how they stand and greet when they are chosen. It may not be there.
+    // What the menus say about them. Any of these may be empty.
+    std::string line{}, about{}, says{}, gloves{};  // "Weathered lawman", a sentence, something they say, and the name of their gloves.
 };
 
 // In the order to show them. Empty on failure, and `error` says why.
