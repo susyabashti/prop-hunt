@@ -117,6 +117,8 @@ def unwrap(pieces, name, margin=0.004, res=2048):
     bpy.ops.uv.pack_islands(rotate=True, margin_method="FRACTION", margin=margin, shape_method="CONCAVE")
     bpy.ops.object.mode_set(mode="OBJECT")
     me.shade_smooth()
+    # Large triangles count more: a sliver folded under the rest must not turn the surface away.
+    me.normals_split_custom_set_from_vertices(c.normals(X, F).tolist())
     return o, S, L
 
 

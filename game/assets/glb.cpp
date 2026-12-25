@@ -303,6 +303,7 @@ private:
             const Json &surface = pbr["metallicRoughnessTexture"], &occlusion = j["occlusionTexture"];
             const bool shares = occlusion && occlusion["index"].as_index() == surface["index"].as_index();
             g.image_use = {j["normalTexture"]["scale"].as_float(1), shares ? occlusion["strength"].as_float(1) : 0.f, m.cutout ? j["alphaCutoff"].as_float(0.5f) : 0.f, 0};
+            g.pattern.w = m.cutout && !m.two_sided ? 1.f : 0.f;
             if (occlusion && !shares) return fail("Material " + quoted(m.name) + " keeps occlusion apart from roughness and metalness. Put all three in one image");
             if (!image(pbr["baseColorTexture"], true, g.colour_image) || !image(surface, false, g.surface_image) || !image(j["normalTexture"], false, g.normal_image) ||
                 !image(j["emissiveTexture"], true, g.glow_image))
@@ -639,6 +640,7 @@ private:
             if (length > 0 && length <= 600) clip.length = length;
             for (const Json& e : extras["events"].items) clip.events.push_back({clamp(e["time"].as_float(0), 0, clip.length), e["name"].text});
             std::stable_sort(clip.events.begin(), clip.events.end(), [](const ClipEvent& a, const ClipEvent& b) { return a.time < b.time; });
+            for (const Json& f : extras["faces"].items) clip.faces.push_back({f["name"].text, clamp(f["start"].as_float(0), 0, clip.length), clamp(f["end"].as_float(0), 0, clip.length)});
             out_.clips.push_back(std::move(clip));
         }
         return true;
@@ -652,7 +654,7 @@ private:
     }
 
     bool check_limits() {
-        if (out_.parts.empty()) return fail("The file has no shapes to draw");
+        if (out_.parts.empty() && out_.clips.empty()) return fail("The file has no shapes to draw");  // A file with only movements is fine.
         if (!out_.influences.empty()) out_.influences.resize(out_.vertices.size(), GpuInfluence{});
         return true;
     }

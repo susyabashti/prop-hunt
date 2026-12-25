@@ -6,6 +6,8 @@
 namespace ph {
 namespace {
 
+constexpr float kPatience = 8;  // Seconds. Looking a weapon over takes 5 of them.
+
 void ease(float& value, float target, float speed, float seconds) { value += (target - value) * (1 - exp(-speed * seconds)); }
 
 // A spring pulled to 0, in small steps so that a slow frame cannot make it fly off.
@@ -37,14 +39,41 @@ WeaponView::WeaponView(Scene& scene, const StandIns& shapes, const std::vector<s
     for (const StandInWeapon& w : shapes.weapons) weapon = std::max(weapon, w.pieces.size());
     slots_ = Slots(scene, int(weapon) + 5, PuppetKind::kInHand, false);
     hands_.resize(weapon_table().size());
+    models_.resize(hands_.size());
+    uint32_t largest = 0;
+    for (const auto& m : models) largest = m ? std::max(largest, bend_size(*m)) : largest;
+    const BendRoom room = add_bend_room(scene, largest);
     for (size_t i = 0; i < std::min(models.size(), hands_.size()); ++i) {
         if (!models[i]) continue;
-        hands_[i] = std::make_unique<Hands>(scene, add_model(scene, models[i]));
+        models_[i] = add_model(scene, models[i]);
+        hands_[i] = std::make_unique<Hands>(scene, models_[i], &room);
         hands_[i]->put_away(scene);
     }
 }
 
+void WeaponView::expect(Scene& scene, const std::vector<uint8_t>& weapons) {
+    for (size_t i = 0; i < hands_.size(); ++i)
+        if (hands_[i]) rest_model(scene, models_[i], std::find(weapons.begin(), weapons.end(), i) == weapons.end());
+}
+
+void WeaponView::repaint(Scene& scene, int weapon, const Paint& paint) {
+    if (!hands_[size_t(weapon)] || !paint.painting) return;
+    const SceneModel& m = scene.models[models_[size_t(weapon)]];
+    // The weapon's own painting comes before that of the gloves.
+    const auto& pictures = m.model->images;
+    const auto own = std::find_if(pictures.begin(), pictures.end(), [](const ImageFile& i) { return i.painting != nullptr; });
+    if (pictures.end() - own < 3) return;
+    const uint32_t* const places = &m.images[size_t(own - pictures.begin())];
+    for (int i = 0; i < 3; ++i) scene.images[places[i]].painting = paint.painting;
+    for (size_t i = 0; i < m.model->materials.size(); ++i) {
+        GpuMaterial& g = scene.materials[m.first_material + i];
+        if (g.colour_image == places[0] + 1) std::copy(paint.shift.begin(), paint.shift.end(), std::begin(g.shift));
+    }
+    ++scene.repainted;
+}
+
 void WeaponView::act(const Event& e, const Actor& me) {
+    bored_ = 0;
     if (e.what == What::kShot) {
         const Weapon& w = weapon_table()[size_t(e.detail)];
         since_shot_ = 0;
@@ -58,7 +87,7 @@ void WeaponView::act(const Event& e, const Actor& me) {
 }
 
 // Everything here is in the camera's own space: +X is right, +Y is up and -Z is forward.
-void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float seconds, bool frenzy) {
+void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float seconds, bool frenzy, bool wait) {
     Hands* const hands = me ? hands_[me->loadout.weapon[me->slot]].get() : nullptr;
     if (in_use_ && in_use_ != hands) in_use_->put_away(scene);
     in_use_ = hands;
@@ -98,6 +127,9 @@ void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float
     camera.hand_field_of_view = (hands ? hands->field_of_view() : CameraPose().hand_field_of_view) * mix(1.f, 0.88f, me->aim);
     if (hands) {
         hands->reload_speed = frenzy ? Rules().frenzy_reload : 1.f;
+        if (bored_ > 0 && !wait) hands->look_up();
+        bored_ = wait ? bored_ + seconds : 0;
+        if (bored_ > kPatience && hands->inspect()) bored_ = 0.01f;
         carry(scene, *hands, *me, camera, seconds);
     } else {
         draw_stand_in(scene, *me, camera);

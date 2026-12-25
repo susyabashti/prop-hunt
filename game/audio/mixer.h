@@ -42,9 +42,20 @@ struct Start {
     Placement placement;
 };
 
+// Sound that is made while it plays, such as the voices of your team.
+class LiveSound {
+public:
+    virtual ~LiveSound() = default;
+    // Adds the next samples for both ears. On the sound output's thread, which must never wait.
+    virtual void add(float* left, float* right, int frames) = 0;
+};
+
 class Mixer {
 public:
     Mixer();
+
+    // Before the output starts. It has to outlive the mixer.
+    void set_live(LiveSound* live, Bus bus) { live_ = live, live_bus_ = bus; }
 
     // --- The game's side. All from one thread.
     uint32_t play(const Start& start);               // Something to call it by, or 0 if it was not worth a voice.
@@ -114,6 +125,8 @@ private:
     uint32_t serial_ = 0;
 
     // Only the output's side.
+    LiveSound* live_ = nullptr;
+    Bus live_bus_ = Bus::kTalk;
     uint64_t now_ = 0;
     std::array<Voice, kVoices> voices_;
     std::array<Voice, 8> leaving_;                   // Cut short, fading for a moment.

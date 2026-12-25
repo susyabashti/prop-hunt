@@ -359,6 +359,14 @@ void Mixer::chunk() {
     } else {
         for (int e = 0; e < 2; ++e) muffled_[e][0] = muffled_[e][1] = world_[e][kChunk - 1];
     }
+    // Voices come from a headset and not from the place, so no wall and no bang takes anything from them.
+    if (live_) {
+        float voice[2][kChunk] = {};
+        live_->add(voice[0], voice[1], kChunk);
+        const float level = buses_[size_t(live_bus_)].now;
+        for (int e = 0; e < 2; ++e)
+            for (int n = 0; n < kChunk; ++n) clear_[e][n] += voice[e][n] * level;
+    }
     limit();
     left_over_ = kChunk;
     now_ += kChunk;

@@ -244,6 +244,11 @@ void puppets_stay_inside_their_bounds() {
     const float3 tip = bent(scene, scene.bends[0], 4), resting = bent(scene, scene.bends[1], 4);
     CHECK(near(tip, {1, 0.5f, 0.25f}, 2e-3f), "the tip is at %.3f %.3f %.3f", tip.x, tip.y, tip.z);
     CHECK(near(resting, {-0.5f, 2, 0}), "animating one puppet moved the other");
+    // Two that are never on show together can use the same room.
+    const BendRoom room = add_bend_room(scene, bend_size(m));
+    const uint32_t before = scene.bent_vertices;
+    add_puppet(scene, model, float4x4(), PuppetKind::kObject, &room), add_puppet(scene, model, float4x4(), PuppetKind::kObject, &room);
+    CHECK(room.size == 8 && scene.bent_vertices == before && scene.bends[2].first_out == room.first && scene.bends[3].first_out == room.first, "the room was not shared");
     (void)b;
 }
 
@@ -275,6 +280,23 @@ void models_share_their_pictures() {
     add_model(scene, weapon(one)), add_model(scene, weapon(other)), add_model(scene, weapon(one));
     CHECK(scene.images.size() == 10, "%zu pictures with the painted ones", scene.images.size());
     for (size_t i = 4; i < 10; ++i) CHECK(scene.images[i].painting == (i < 7 ? one : other) && scene.images[i].sheet == int(i - 4) % 3, "the painted pictures are out of order");
+
+    // A picture is kept in full for as long as one model that uses it is awake.
+    const auto users = [&](uint32_t model) { return std::pair(scene.images[scene.models[model].images[0]].users, scene.images[scene.models[model].images[1]].users); };
+    const uint32_t before = scene.repainted;
+    CHECK(users(a) == std::pair(2, 2), "%d and %d models use the first two pictures", users(a).first, users(a).second);
+    rest_model(scene, a, true), rest_model(scene, a, true);
+    CHECK(users(a) == std::pair(1, 1) && scene.repainted == before + 1, "resting twice counts twice");
+    rest_model(scene, b, true);
+    CHECK(users(a) == std::pair(0, 1) && users(b) == std::pair(0, 0) && users(c) == std::pair(1, 1), "the wrong pictures rest");
+    rest_model(scene, a, false);
+    CHECK(users(a) == std::pair(1, 2) && scene.repainted == before + 3, "it did not wake");
+
+    // Another set of materials changes only what is painted.
+    const uint32_t set = add_materials(scene, uint32_t(scene.models.size() - 1), 7);
+    CHECK(scene.materials.size() == set + 1, "%zu materials for a model without any", scene.materials.size() - set);
+    const uint32_t copy = add_materials(scene, a, 7);
+    CHECK(scene.materials[copy].colour_image == 1 && scene.materials[copy + 1].colour_image == 2, "a picture from a file was replaced");
 }
 
 void only_the_strongest_expressions_show() {

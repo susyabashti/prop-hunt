@@ -18,7 +18,7 @@ endif()
 set(shader_dir ${CMAKE_CURRENT_SOURCE_DIR}/metal/shaders)
 file(GLOB shader_headers CONFIGURE_DEPENDS ${shader_dir}/*.h)
 set(airs)
-foreach(name surface effects screen bake bend paint ui)
+foreach(name surface effects screen bake bend paint ui hunter)
   set(air ${CMAKE_CURRENT_BINARY_DIR}/${name}.air)
   add_custom_command(
     OUTPUT ${air}
@@ -26,7 +26,7 @@ foreach(name surface effects screen bake bend paint ui)
             -I ${PROJECT_SOURCE_DIR}/game -I ${shader_dir} -c ${shader_dir}/${name}.metal -o ${air}
     DEPENDS ${shader_dir}/${name}.metal ${shader_headers} ${PROJECT_SOURCE_DIR}/game/render/gpu_types.h ${PROJECT_SOURCE_DIR}/game/render/ui_types.h
             ${PROJECT_SOURCE_DIR}/game/render/shading.h ${PROJECT_SOURCE_DIR}/game/render/sprites.h ${PROJECT_SOURCE_DIR}/game/render/grass.h ${PROJECT_SOURCE_DIR}/game/render/reach.h
-            ${PROJECT_SOURCE_DIR}/game/render/paint.h
+            ${PROJECT_SOURCE_DIR}/game/render/paint.h ${PROJECT_SOURCE_DIR}/game/render/stage.h
             ${PROJECT_SOURCE_DIR}/game/core/shader_compat.h
     VERBATIM)
   list(APPEND airs ${air})
@@ -74,15 +74,15 @@ if(NOT can_draw)
   set(form_pictures)
 endif()
 
-add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/effects_pictures.mm app/game_window.mm app/input.mm app/interface_host.mm app/match_pictures.mm app/match_world.mm
-  app/offscreen.mm audio/sound_output.mm metal/effects_renderer.mm metal/finish_painter.mm metal/light_file.mm metal/pictures.mm metal/renderer.mm
+add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/effects_pictures.mm app/game_window.mm app/hunter_pictures.mm app/input.mm app/interface_host.mm app/match_pictures.mm app/match_world.mm
+  app/offscreen.mm app/pad_rumble.mm audio/microphone.mm audio/sound_output.mm metal/effects_renderer.mm metal/finish_painter.mm metal/hunter_renderer.mm metal/light_file.mm metal/pictures.mm metal/renderer.mm metal/scene_images.mm
   metal/ui_renderer.mm ${metallib} ${UI_ATLAS} ${ui_pictures} ${form_pictures})
 target_sources(FistfulOfProps PRIVATE ${hand_library})  # Empty where the chip can trace rays.
 add_dependencies(FistfulOfProps ui_atlas_file)
 target_include_directories(FistfulOfProps PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(FistfulOfProps PRIVATE -fobjc-arc)
 target_link_libraries(FistfulOfProps PRIVATE game network "-framework AppKit" "-framework Metal" "-framework QuartzCore"
-  ate "-framework GameController" "-framework ImageIO" "-framework MetalKit" "-framework UniformTypeIdentifiers" "-framework AVFAudio" "-framework AudioToolbox" "-framework CoreAudio")
+  ate "-framework GameController" "-framework CoreHaptics" "-framework ImageIO" "-framework MetalKit" "-framework UniformTypeIdentifiers" "-framework AVFoundation" "-framework AVFAudio" "-framework AudioToolbox" "-framework CoreAudio")
 set_target_properties(FistfulOfProps PROPERTIES
   OUTPUT_NAME "A Fistful of Props"
   MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in)
@@ -91,7 +91,8 @@ set_target_properties(FistfulOfProps PROPERTIES
 add_custom_command(TARGET FistfulOfProps POST_BUILD COMMAND ${CMAKE_COMMAND} -E create_symlink
   ${PROJECT_SOURCE_DIR}/content "$<TARGET_BUNDLE_CONTENT_DIR:FistfulOfProps>/Resources/content"
   COMMAND ${CMAKE_COMMAND} -E create_symlink ${CMAKE_CURRENT_BINARY_DIR}/packed-pictures "$<TARGET_BUNDLE_CONTENT_DIR:FistfulOfProps>/Resources/packed-pictures"
-  COMMAND ${CMAKE_COMMAND} -E create_symlink ${CMAKE_CURRENT_BINARY_DIR}/packed-light "$<TARGET_BUNDLE_CONTENT_DIR:FistfulOfProps>/Resources/packed-light" VERBATIM)
+  COMMAND ${CMAKE_COMMAND} -E create_symlink ${CMAKE_CURRENT_BINARY_DIR}/packed-light "$<TARGET_BUNDLE_CONTENT_DIR:FistfulOfProps>/Resources/packed-light"
+  COMMAND ${CMAKE_COMMAND} -E create_symlink ${CMAKE_CURRENT_BINARY_DIR}/hunter-pictures "$<TARGET_BUNDLE_CONTENT_DIR:FistfulOfProps>/Resources/hunter-pictures" VERBATIM)
 
 # Compresses the models' pictures. Only new ones are done, so this is slow the first time only.
 file(GLOB_RECURSE models CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/content/*.glb)
@@ -101,6 +102,15 @@ add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/packed-pictures.done
   DEPENDS ${models} metal/pictures.mm VERBATIM)
 add_custom_target(packed_pictures ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/packed-pictures.done)
 add_dependencies(packed_pictures FistfulOfProps)
+
+# Draws the portraits and gloves of the Hunters for the menus, from their models.
+file(GLOB hunter_files CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/content/characters/*)
+add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/hunter-pictures.done
+  COMMAND FistfulOfProps --pack-hunters ${PROJECT_SOURCE_DIR}/content ${CMAKE_CURRENT_BINARY_DIR}/hunter-pictures
+  COMMAND ${CMAKE_COMMAND} -E touch ${CMAKE_CURRENT_BINARY_DIR}/hunter-pictures.done
+  DEPENDS FistfulOfProps ${hunter_files} ${CMAKE_CURRENT_BINARY_DIR}/packed-pictures.done VERBATIM)
+add_custom_target(hunter_pictures ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/hunter-pictures.done)
+add_dependencies(hunter_pictures packed_pictures)
 
 # Works out the light of each map. Only again when something changes that the light depends on, such as the map
 # itself or one of these shaders.
@@ -135,6 +145,10 @@ add_test(NAME mac_play COMMAND FistfulOfProps --play-test)
 add_test(NAME mac_shaders COMMAND FistfulOfProps --shader-check)
 set_tests_properties(mac_shaders PROPERTIES SKIP_RETURN_CODE 77)
 
+# Draws the screen for choosing a Hunter with each of them on it.
+add_test(NAME mac_hunters COMMAND FistfulOfProps --hunters-check)
+set_tests_properties(mac_hunters PROPERTIES SKIP_RETURN_CODE 77)
+
 # Draws a few plain shapes at each time of day and compares their colours with the approved art book.
 add_test(NAME mac_light COMMAND FistfulOfProps --light-check)
 
@@ -156,7 +170,7 @@ add_test(NAME mac_sound COMMAND sound_output_test)
 set_tests_properties(mac_sound PROPERTIES RUN_SERIAL TRUE)  # A busy machine falls behind the pace it measures.
 
 # Paints finishes on the graphics chip and compares them with what the same rules give on the processor.
-add_executable(finish_painter_test metal/finish_painter_test.mm metal/finish_painter.mm metal/pictures.mm ${metallib})
+add_executable(finish_painter_test metal/finish_painter_test.mm metal/finish_painter.mm metal/pictures.mm metal/scene_images.mm ${metallib})
 target_include_directories(finish_painter_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(finish_painter_test PRIVATE -fobjc-arc)
 target_link_libraries(finish_painter_test PRIVATE game ate "-framework CoreGraphics" "-framework Foundation" "-framework ImageIO" "-framework Metal" "-framework MetalKit"

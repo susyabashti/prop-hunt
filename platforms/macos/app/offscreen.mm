@@ -9,10 +9,13 @@
 #include <filesystem>
 #include <mutex>
 #include <random>
+#include <sstream>
 
+#import "app/hunter_pictures.h"
 #import "app/interface_host.h"
 #include "metal/light_file.h"
 #include "metal/pictures.h"
+#import "metal/hunter_renderer.h"
 #import "metal/renderer.h"
 #import "metal/ui_renderer.h"
 #include "play/armory.h"
@@ -111,14 +114,19 @@ bool TryOut::load(const std::vector<std::string>& args, Scene& scene, std::strin
         }
     }
     if (has_option(args, "--hunter")) {
-        auto model = load_model(option(args, "--hunter", ""), error);
-        if (!model) return false;
-        const uint32_t loaded = add_model(scene, model);
+        std::vector<std::pair<uint32_t, const Clip*>> kinds;
+        std::stringstream files(option(args, "--hunter", ""));
+        for (std::string file; std::getline(files, file, ',');) {
+            auto model = load_model(file, error);
+            if (!model) return false;
+            kinds.push_back({add_model(scene, model), still && !hands ? model->find_clip(clip) : model->clips.empty() ? nullptr : &model->clips[0]});
+        }
+        if (kinds.empty()) return error = "--hunter needs a file", false;
         const int count = std::clamp(std::stoi(option(args, "--hunter-count", "1")), 1, 100);
-        const Clip* c = still && !hands ? model->find_clip(clip) : model->clips.empty() ? nullptr : &model->clips[0];
         for (int i = 0; i < count; ++i) {
             const float turn = 2 * kPi * float(i) / float(count);
             const float4x4 place = count == 1 ? translation({2.4f, 0, 6.4f}) * rotation({0, 1, 0}, radians(25)) : translation({5.5f * sin(turn), 0, 1 + 5.5f * cos(turn)}) * rotation({0, 1, 0}, turn);
+            const auto [loaded, c] = kinds[size_t(i) % kinds.size()];
             hunters.push_back(add_puppet(scene, loaded, place, PuppetKind::kHunter));
             hunter_players.emplace_back();
             if (c) hunter_players.back().play(*c, true);
@@ -308,6 +316,8 @@ int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, R
     Settings& s = host.interface().settings;
     s.text_size = std::stoi(option(args, "--text-size", "0"));
     s.solid_panels = has_option(args, "--solid");
+    std::string& hunter = host.interface().profile.hunter;
+    hunter = option(args, "--hunter-is", hunter);
     const float2 pixels(float(target.width), float(target.height));
     for (const std::string& name : names) {
         if (!host.show_sample(name, true)) {
@@ -324,9 +334,9 @@ int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, R
         for (int i = 0; i < 50; ++i)
             @autoreleasepool {
                 host.update(1 / 60.f, pixels);
+                if (i == 37) host.finish_loading();
                 if (i < 38) continue;  // The interface has to settle. The world does not.
-                const CameraPose pose = host.interface().wants_menu_scene() ? host.interface().menu_camera() : tour(std::stof(option(args, "--at", "0.3")));
-                renderer.draw(scene, pose, time, target, nil, nullptr);
+                if (!host.draw_behind(renderer, target, nil, nullptr)) renderer.draw(scene, tour(std::stof(option(args, "--at", "0.3"))), time, target, nil, nullptr);
             }
         renderer.wait_until_idle();
         const std::string to = option(args, "--screenshot", "screenshot.png"), path = all ? to + "/" + name + ".png" : to;
@@ -352,7 +362,7 @@ int check_shaders() {
     Atlas atlas;
     std::string error;
     if (!Renderer::shaders_fit(device, shaders, MTLPixelFormatBGRA8Unorm, error) || !atlas.read(static_cast<const uint8_t*>(bytes.bytes), bytes.length, error) ||
-        !UiRenderer::create(device, shaders, atlas, MTLPixelFormatBGRA8Unorm, error)) {
+        !UiRenderer::create(device, shaders, atlas, MTLPixelFormatBGRA8Unorm, error) || !HunterRenderer().start(device, shaders, nil, error)) {
         fprintf(stderr, "%s\n", error.c_str());
         return 1;
     }
@@ -369,6 +379,14 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     }
     if (args.size() == 3 && args[0] == "--pack-light") {  // The same, for the bounced light of the maps.
         code = pack_light(args[1], [NSBundle.mainBundle URLForResource:@"shaders" withExtension:@"metallib"], [NSURL fileURLWithPath:@(args[2].c_str())]) ? 0 : 1;
+        return true;
+    }
+    if (args.size() == 3 && args[0] == "--pack-hunters") {  // The same, for the small pictures of the Hunters.
+        code = make_hunter_pictures(args[1], [NSURL fileURLWithPath:@(args[2].c_str())]) ? 0 : 1;
+        return true;
+    }
+    if (has_option(args, "--hunters-check")) {
+        code = check_hunters(args);
         return true;
     }
     if (has_option(args, "--shader-check")) {
@@ -422,11 +440,16 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
 
     std::unique_ptr<InterfaceHost> host;
     if (has_option(args, "--screen")) {
-        if (!(host = InterfaceHost::create(device, MTLPixelFormatBGRA8Unorm, error))) {
+        if (!(host = InterfaceHost::create(device, MTLPixelFormatBGRA8Unorm, content_folder(args), error))) {
             fprintf(stderr, "%s\n", error.c_str());
             return true;
         }
         renderer->set_overlay(host->overlay());
+        host->interface().credits = read_credits(content_folder(args), error);
+        if (!error.empty()) {
+            fprintf(stderr, "%s\n", error.c_str());
+            return true;
+        }
         if (shot) {
             code = picture_screens(args, *host, *renderer, scene, device, target);
             return true;

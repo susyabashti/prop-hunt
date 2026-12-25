@@ -72,11 +72,30 @@ between bots, which has to be the same everywhere.
 | `game/ui/match_flow` | Answers what the player asks for in the menus, runs the session, and fills in the two states the interface shows |
 | `game/play/session` | One player's side of a match. The app hands it what the player did and reads back what to draw |
 | `game/play/match_scene` | Keeps a scene in step with the session: objects, Hunters, the weapon in hand, effects and light |
+| `game/play/hunter_figures` | The Hunters in sight: who has which model, which weapon is in their hands, and where its shots leave |
+| `game/play/painted_weapons` | The finishes on the weapons they carry, painted before anyone comes into sight |
+| `game/play/clutter` | The small loose things that scatter: apples, coins, leaves. Only for the eye |
+| `game/play/jolts` | What a player feels: how the camera shakes and what a controller's motors do. The middle of the picture never moves, so shots still go where the crosshair is |
+| `game/play/aim_help` | Slows a controller's stick near small things. It treats every object alike, so it gives no Prop away |
+| `game/play/hunter_motion` | How a Hunter moves: picks and blends the clips and keeps the feet on the ground |
 | `platforms/common/network/services` | Opens a match to friends and reaches theirs |
 | `platforms/macos/app/match_world` | Makes the map's scene and renderer in the background, while the menus stay on screen |
 
 Nobody has to play before their map is there. Until then the player counts as not ready, and the lobby
 stays open.
+
+**A new Hunter needs no code.** Put the model and `<id>-moves.glb` in `content/characters/`, and name the Hunter in
+`hunters.json` there. A Hunter without movements is shown with stand-in shapes.
+
+**There can be any number of Hunters and finishes, because only those of the round have their large pictures in
+memory.** Every match loads the shapes of all Hunters, about 5 MB each, because anyone may join with any. A Hunter's
+pictures take 40 MB, and those of a weapon 16 to 67 MB.
+
+- A model that nobody will see for now rests: `rest_model()`. The renderer then needs only small versions of its
+  pictures, and gets the large ones in the background when it wakes.
+- Everyone who hunts in this round is awake, and between rounds everyone who hunts next. So they are ready before
+  anybody sees them. The weapons in your own hands are awake while you hunt.
+- `Scene::repainted` goes up when any of this changes. `Renderer::in_full()` says what has arrived.
 
 ## One frame
 

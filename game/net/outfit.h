@@ -5,6 +5,7 @@
 #include <string>
 
 #include "assets/skin.h"
+#include "sim/weapons.h"
 
 namespace ph {
 
@@ -16,6 +17,14 @@ struct Outfit {
     SkinChoice gloves;
     std::array<SkinChoice, kMostWeapons> weapons;  // Like weapon_table(), so a weapon picked up later looks right too.
     bool operator==(const Outfit&) const = default;
+};
+
+// Everything a player brings to a match. The others are told about the weapons too, so that their finishes are painted
+// before anyone sees them. That says nothing about where a Hunter is.
+struct Kit {
+    Outfit outfit;
+    Loadout loadout;
+    bool operator==(const Kit&) const = default;
 };
 
 }  // namespace ph
