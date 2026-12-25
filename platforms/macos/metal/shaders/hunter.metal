@@ -72,8 +72,9 @@ inline float3 stage_seen(StageVertex in, bool front, constant GpuMaterial& m, co
     const bool painted = m.image_use.w > 0;
     if (m.colour_image) {
         const float4 c = t.colour.sample(kPictureSampler, in.uv);
+        const float2 seen = in.world.xz - g.eye.xz, right = g.across.xz;
         base *= painted && m.shift[0].w > 0 ? shifted_colour(c.xyz, int(m.shift[0].w), m.shift[0].xyz, m.shift[1].xyz, m.shift[2].xyz, m.shift[3].xyz, c.w,
-                                                             saturate(dot(smooth_normal, view)), smooth_normal.y, in.world.x / (g.eye.z - in.world.z))
+                                                             saturate(dot(smooth_normal, view)), smooth_normal.y, dot(seen, right) / dot(seen, float2(right.y, -right.x)))
                                             : c.xyz;
     }
     if (m.surface_image) {

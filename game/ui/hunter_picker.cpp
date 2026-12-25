@@ -75,8 +75,9 @@ void Interface::look_at(int hunter) {
 
 Interface::OnShow Interface::on_show() const {
     const bool leaving = leaving_ == Screen::kHunters && leaving_age_ < kPanelOut;
-    if (hunter_kinds.empty() || (screen_ != Screen::kHunters && !leaving)) return {};
-    return {picker_.hunter, picker_.turned, picker_.near, whole()};
+    if (hunter_kinds.empty() || (screen_ != Screen::kHunters && !leaving)) return on_bench_;
+    const int weapon = profile.loadout.weapon[0];
+    return {.hunter = picker_.hunter, .weapon = weapon, .finish = skin_choice(profile.finish[weapon], profile.wear[weapon]), .turned = picker_.turned, .near = picker_.near, .screen = whole()};
 }
 
 void Interface::hunter_place() {

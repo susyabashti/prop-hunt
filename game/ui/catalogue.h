@@ -4,6 +4,7 @@
 #include <span>
 #include <vector>
 
+#include "assets/skin.h"
 #include "sim/forms.h"
 #include "sim/weapons.h"
 #include "ui/draw.h"
@@ -27,6 +28,7 @@ inline const float2 kHunterFaceSize = {384, 346}, kHunterGloveSize = {252, 204};
 PictureId map_picture(MapId map);
 PictureId form_picture(int form);
 PictureId weapon_picture(int weapon);
+SkinChoice skin_choice(int finish, float wear);  // For the armory. -1 is a plain weapon.
 PictureId finish_picture(int finish);     // On the weapon that Finish names.
 PictureId weapon_picture(int weapon, int finish);  // With that finish, or plain when there is no picture of the two together.
 // -1 is this Hunter's own pair. Theirs may have no picture.

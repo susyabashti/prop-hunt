@@ -357,6 +357,46 @@ void Interface::showcase(const Look& look, Rect room, float shade_y, float shade
     p.picture(look.picture, fit(look.picture, room), 1, 0, look.part);
 }
 
+// The weapon as it really looks, painted and lit while the player watches. Its still picture stands in until it is there.
+void Interface::live_weapon(int weapon, int finish, float wear, Rect room, float shade_y, float shade_width) {
+    Painter& p = ui_.paint;
+    p.shadow({room.centre().x - shade_width * 0.5f, shade_y - 5000, shade_width, 46}, 23, {5000, 36, kInk.with(0.45f)});
+    on_bench_ = {.weapon = weapon, .finish = skin_choice(finish, wear), .turned = bench_.turned, .tilted = bench_.tilted, .light = bench_.light, .near = bench_.near, .screen = whole(), .room = room};
+    const bool broken = hunter_shown < 0;
+    const PictureId still = broken && finish >= 0 ? finish_picture(finish) : weapon_picture(weapon, finish);
+    if (hunter_shown < 0.996f) p.picture(still, fit(still, room), broken ? 1 : 1 - hunter_shown);
+    if (hunter_shown > 0.004f) p.picture(kHunterOnShow, whole(), hunter_shown);
+    bench_.waited = hunter_waits ? bench_.waited + ui_.seconds() : 0;
+    if (bench_.waited > 0.6f) {
+        const Rect r{room.centre().x - 83, shade_y + 74, 166, 40};
+        ui_.smoke(r, 14, 0.62f);
+        ui_.spinner({r.x + 26, r.centre().y}, 8, 3, 14);
+        p.text("Painting it", r.x + 46, r.y + 10, Ui::on_scene(15));
+    }
+}
+
+// Turning it, coming closer, and moving the light. Let go while moving, it coasts to a stop.
+void Interface::turn_weapon() {
+    constexpr Rect kBench{60, 116, 900, 500};
+    constexpr float kLightTurn = 80;              // Degrees in a second.
+    Bench& at = bench_;
+    const float seconds = ui_.seconds();
+    const WidgetId turning = Ui::id("turn-weapon");
+    const float2 moved = ui_.drag(turning, kBench) * float2(0.45f, 0.3f);
+    if (ui_.dragging(turning) || moved.x != 0) {
+        at.turned += moved.x;
+        at.spin = ui_.calm || seconds <= 0 ? 0 : moved.x / seconds;
+    } else {
+        at.turned += at.spin * seconds;
+        at.spin *= exp(-4 * seconds);
+    }
+    at.tilted = clamp(at.tilted + moved.y, -70, 70);
+    at.light_spin += ((ui_.held(Key::kL) || ui_.held(Key::kPadLeft) ? kLightTurn : 0) - at.light_spin) * (1 - exp(-12 * seconds));
+    at.light += at.light_spin * seconds;
+    at.near_to = saturate(at.near_to + ui_.wheel(kBench) * 0.0016f);
+    at.near += (at.near_to - at.near) * (1 - exp(-9 * seconds));
+}
+
 void Interface::loadout() {
     Painter& p = ui_.paint;
     const auto weapons = weapon_table();
@@ -412,7 +452,10 @@ void Interface::loadout() {
 
     const int held = profile.loadout.weapon[slot_];
     const Weapon& w = weapons[size_t(held)];
-    showcase(weapon_picture(held, profile.finish[held]), around({692, 355}, 620, 384), 468, 560);
+    const Rect room = around({692, 355}, 620, 384);
+    const int finish = profile.finish[held];
+    if (finish >= 0 && find_weapon(finish_table()[size_t(finish)].weapon) != held) bench_ = {.waited = bench_.waited}, live_weapon(held, finish, profile.wear[held], room, 468, 560);
+    else showcase(weapon_picture(held, finish), room, 468, 560);
 
     // What it is like to use.
     const WeaponCard& card = weapon_card(held);
@@ -557,7 +600,7 @@ void Interface::look_at_worn_gloves() {
 // --- Skins ---
 
 void Interface::open_skins() {
-    skin_list_ = -1;
+    skin_list_ = -1, bench_ = {};
     if (!skin_filter_ || skin_filter_ == kGloveSkins) return;
     const int w = skin_filter_ - 1;
     skin_ = profile.finish[w];                    // None is the first in the row.
@@ -609,11 +652,11 @@ void Interface::skins() {
 
     const Finish& f = finishes[size_t(skin_)];
     const int shown_on = find_weapon(f.weapon), weapon = only < 0 ? shown_on : only;
-    showcase(finish_picture(skin_), around({510, 345}, 830, 515), 478, 720);
-    if (shown_on != weapon) {
+    turn_weapon();
+    live_weapon(weapon, skin_, kConditions[condition_].wear, around({510, 345}, 830, 515), 478, 720);
+    if (hunter_shown < 0 && shown_on != weapon) {
         const std::string where = std::string("Shown on the ") + weapons[size_t(shown_on)].name;
-        const TextStyle t = Ui::on_scene(15);
-        const float w = p.measure(where, t) + 36;
+        const float w = p.measure(where, Ui::on_scene(15)) + 36;
         ui_.smoke({510 - w * 0.5f, 552, w, 40}, 14, 0.62f);
         p.text(where, 510, 562, Ui::on_scene(15).at(Align::kCentre));
     }
@@ -647,9 +690,13 @@ void Interface::skins() {
         const Rect r{40 + kStep * float(i) - skin_list_, 648, kCard, 168};
         if (skin_card(Ui::id("skin", c), r, c == skin_, profile.finish[w] == c, skin.tray, finish_picture(c), skin.name, only < 0 ? weapons[size_t(w)].name : skin.sort)) look = c;
     }
-    if (look != skin_) skin_ = look, skin_list_to_ = showing(skin_list_to_);
+    if (look != skin_) {
+        if (only < 0 && find_weapon(finishes[size_t(look)].weapon) != weapon) bench_ = {.light = bench_.light};
+        skin_ = look, skin_list_to_ = showing(skin_list_to_);
+    }
     skin_list_ = ui_.calm ? skin_list_to_ : skin_list_ + (skin_list_to_ - skin_list_) * (1 - exp(-14 * ui_.seconds()));
     ui_.hints(40, 842, {{"← →", "← →", "Choose"}, {"Return", "pad-triangle", equipped ? "Take off" : "Equip"}, {"Esc", "pad-circle", "Back"}});
+    ui_.hints(1400, 842, {{"Drag", "Right stick", "Turn the weapon"}, {"Scroll", "", "Look closer"}, {"L", "pad-square", "Move the light"}}, Align::kRight);
 }
 
 // How worn it looks, from the four to choose from.

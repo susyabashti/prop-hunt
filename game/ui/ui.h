@@ -74,6 +74,7 @@ public:
     // --- Input ---
     Device device() const { return device_; }
     bool pressed(Key k) const;                        // Went down since the last frame.
+    bool held(Key k) const;                           // Is down.
     bool back() const { return pressed(Key::kEscape) || pressed(Key::kPadRight); }
     float2 pointer() const { return pointer_; }       // In pixels.
     bool pointer_in(Rect r) const;                    // Of the current points.
@@ -157,7 +158,7 @@ private:
     std::vector<Stop> stops_, building_;
     std::vector<WidgetId> clicked_;
     std::vector<std::pair<WidgetId, int>> stepped_;
-    std::vector<Key> keys_;
+    std::vector<Key> keys_, down_;
     std::unordered_map<WidgetId, double> tapped_;  // Used with the keyboard, so it dips for a moment.
     WidgetId held_ = 0, focus_ = 0, first_ = 0, main_ = 0, dragging_ = 0;
     WidgetId over_ = 0, was_over_ = 0;             // Below the pointer in this frame and the last.
