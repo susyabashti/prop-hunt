@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from scipy.ndimage import map_coordinates
 
-from hands.base import FINGERS, LINKS, unit
+from hands.base import FINGERS, LINKS, THUMB_BACK, unit
 
 ZONES = ["main", "panel", "pad", "trim", "lining", "metal", "thread", "skin", "nail"]
 Z = {n: i for i, n in enumerate(ZONES)}
@@ -117,7 +117,7 @@ class Hand:
             best, t_, rad, ang = np.full(len(q), 1e9), np.zeros(len(q)), np.zeros(len(q)), np.zeros(len(q))
             for j in range(3):
                 z = unit(ch[j + 1] - ch[j])
-                back = np.array([0, 1.0, 0]) if f != "thumb" else unit(np.array([.35, 1.0, .75]))
+                back = THUMB_BACK if f == "thumb" else np.array([0, 1.0, 0])
                 x = unit(np.cross(back, z)); y = np.cross(z, x)
                 rel = q - ch[j]
                 s = rel @ z

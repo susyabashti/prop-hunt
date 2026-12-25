@@ -162,6 +162,129 @@ void arms_stay_in_the_gloves() {
     CHECK(scene.puppets.size() == size_t(puppet) + 1, "the weapon could not be placed");
 }
 
+// The space a weapon fills. Its parts are closed shapes that overlap, so a point is inside when a line from it leaves
+// more shapes than it enters.
+class Solid {
+public:
+    explicit Solid(const float3& low, const float3& high) : low_(low), across_(int((high.y - low.y) / kCell) + 1), along_(int((high.z - low.z) / kCell) + 1), cells_(size_t(across_ * along_)) {}
+
+    void add(const float3& a, const float3& b, const float3& c) {
+        const int y0 = cell(min(a.y, min(b.y, c.y)) - low_.y, across_), y1 = cell(max(a.y, max(b.y, c.y)) - low_.y, across_);
+        const int z0 = cell(min(a.z, min(b.z, c.z)) - low_.z, along_), z1 = cell(max(a.z, max(b.z, c.z)) - low_.z, along_);
+        for (int y = y0; y <= y1; ++y)
+            for (int z = z0; z <= z1; ++z) cells_[size_t(y * along_ + z)].push_back(uint32_t(corners_.size()));
+        corners_.insert(corners_.end(), {a, b, c});
+    }
+
+    // How far a point is inside, in metres, or 0.
+    float depth(const float3& p) const {
+        const int y = int((p.y - low_.y) / kCell), z = int((p.z - low_.z) / kCell);
+        if (p.y < low_.y || p.z < low_.z || y >= across_ || z >= along_) return 0;
+        int left = 0, right = 0;  // Both ways along x, so a shape that is open on one side cannot fool it.
+        for (uint32_t i : cells_[size_t(y * along_ + z)]) {
+            const float3 &a = corners_[i], &b = corners_[i + 1], &c = corners_[i + 2];
+            const float area = (b.y - a.y) * (c.z - a.z) - (c.y - a.y) * (b.z - a.z);
+            if (abs(area) < 1e-12f) continue;
+            const float kb = ((p.y - a.y) * (c.z - a.z) - (c.y - a.y) * (p.z - a.z)) / area, kc = ((b.y - a.y) * (p.z - a.z) - (p.y - a.y) * (b.z - a.z)) / area;
+            if (kb < 0 || kc < 0 || kb + kc > 1) continue;
+            const float x = a.x + (b.x - a.x) * kb + (c.x - a.x) * kc;
+            (x > p.x ? left : right) += (x > p.x) == (area > 0) ? 1 : -1;
+        }
+        return left > 0 && right > 0 ? distance(p) : 0;
+    }
+
+    float distance(const float3& p) const {
+        float best = 1e9f;
+        for (size_t i = 0; i < corners_.size(); i += 3) best = min(best, away(p, corners_[i], corners_[i + 1], corners_[i + 2]));
+        return best;
+    }
+
+private:
+    static constexpr float kCell = 0.004f;
+    static int cell(float at, int count) { return std::clamp(int(at / kCell), 0, count - 1); }
+
+    // The distance to a triangle.
+    static float away(const float3& p, const float3& a, const float3& b, const float3& c) {
+        const float3 n = cross(b - a, c - a);
+        const float size = dot(n, n);
+        const auto edge = [&p](const float3& from, const float3& to) {
+            const float3 d = to - from;
+            return length(p - from - d * std::clamp(dot(p - from, d) / max(dot(d, d), 1e-16f), 0.f, 1.f));
+        };
+        if (size > 0 && dot(cross(b - a, p - a), n) >= 0 && dot(cross(c - b, p - b), n) >= 0 && dot(cross(a - c, p - c), n) >= 0) return abs(dot(p - a, n)) / std::sqrt(size);
+        return min(edge(a, b), min(edge(b, c), edge(c, a)));
+    }
+
+    float3 low_;
+    int across_, along_;
+    std::vector<std::vector<uint32_t>> cells_;
+    std::vector<float3> corners_;
+};
+
+// The hands hold every weapon the way people do: around it and not inside it, with the first finger on the trigger.
+void hands_hold_the_weapon() {
+    struct Moment { const char* clip; float at; };
+    for (size_t w = 0; w < weapon_table().size(); ++w)
+        for (const char* hunter : kHunters) {
+            const char* const id = weapon_table()[w].id;
+            const auto m = held(int(w), {}, {}, hunter);
+            for (const Moment moment : {Moment{"inspect", 0}, Moment{"fire", 0}}) {
+                const Clip* clip = nullptr;
+                for (const Clip& c : m->clips)
+                    if (c.name == moment.clip) clip = &c;
+                CHECK(clip, "%s has no clip %s", id, moment.clip);
+                if (!clip) continue;
+                Stance pose = Stance::rest(m->nodes);
+                pose.mix_in(*clip, moment.at, 1, m->nodes);
+                std::vector<float4x4> at;
+                pose.place(m->nodes, at);
+                const float4x4 to_weapon = inverse(at[size_t(m->find_node("weapon"))]);
+                std::vector<float3> points(m->vertices.size());
+                Aabb room{float3(1e9f), float3(-1e9f)};
+                for (const ModelPart& p : m->parts)
+                    for (uint32_t i = 0; i < p.mesh.vertex_count; ++i) {
+                        const size_t v = p.mesh.base_vertex + i;
+                        const float4 rest(m->vertices[v].px, m->vertices[v].py, m->vertices[v].pz, 1);
+                        float3 q(0.f);
+                        if (p.skin < 0) {
+                            q = (to_weapon * at[size_t(p.node)] * rest).xyz();
+                            room = {min(room.lo, q), max(room.hi, q)};
+                        } else {
+                            const ModelSkin& s = m->skins[size_t(p.skin)];
+                            for (int k = 0; k < 4; ++k) {
+                                const uint32_t share = m->influences[v].weights >> (8 * k) & 255, bone = m->influences[v].bones >> (8 * k) & 255;
+                                if (share) q += (to_weapon * at[size_t(s.bones[bone])] * s.to_bone[bone] * rest).xyz() * (float(share) / 255);
+                            }
+                        }
+                        points[v] = q;
+                    }
+                Solid weapon(room.lo, room.hi), trigger(room.lo, room.hi);
+                for (const ModelPart& p : m->parts) {
+                    if (p.skin >= 0 || p.name == "shell") continue;  // The next shell waits inside the shotgun.
+                    for (uint32_t i = 0; i < p.mesh.index_count; i += 3) {
+                        const uint32_t* corner = &m->indices[p.mesh.first_index + i];
+                        const float3 &a = points[p.mesh.base_vertex + corner[0]], &b = points[p.mesh.base_vertex + corner[1]], &c = points[p.mesh.base_vertex + corner[2]];
+                        weapon.add(a, b, c);
+                        if (p.name == "trigger") trigger.add(a, b, c);
+                    }
+                }
+                float finger = 1;
+                for (const ModelPart& p : m->parts) {
+                    if (p.skin < 0) continue;  // Gloves and arms.
+                    const ModelSkin& s = m->skins[size_t(p.skin)];
+                    float deepest = 0;
+                    for (uint32_t i = 0; i < p.mesh.vertex_count; ++i) {
+                        const size_t v = p.mesh.base_vertex + i;
+                        deepest = max(deepest, weapon.depth(points[v]));
+                        if (m->nodes[size_t(s.bones[m->influences[v].bones & 255])].name == "right-index-finger-phalanx-distal" && i % 3 == 0) finger = min(finger, trigger.distance(points[v]));
+                    }
+                    CHECK(deepest < 0.004f, "%s of the %s is %.1f mm inside %s in %s", p.name.c_str(), hunter, double(deepest * 1000), id, moment.clip);
+                }
+                if (weapon_table()[w].magazine > 0) CHECK(finger < 0.002f, "the finger of the %s is %.1f mm from the trigger of %s in %s", hunter, double(finger * 1000), id, moment.clip);
+            }
+        }
+}
+
 // The same gloves are broader on the Harbormaster than on the Tinker, and stay where they touch the weapon.
 void gloves_fit_the_hunter() {
     for (const char* gloves : {"kraken-gloves", "sapphire-gloves", "quench-gloves"}) {
@@ -321,6 +444,7 @@ void colours_shift_with_the_angle() {
 int main(int argc, char** argv) {
     const std::string part = argc > 1 ? argv[1] : "";
     if (part.empty() || part == "models") every_set_fits_together(), weapons_have_no_holes(), arms_stay_in_the_gloves(), gloves_fit_the_hunter(), carried_weapons_are_light(), choices_from_elsewhere_are_safe(), equal_choices_share_one_painting();
+    if (part.empty() || part == "hands") hands_hold_the_weapon();
     if (part.empty() || part == "paint") every_finish_paints_and_wears(), the_approved_look_stays(), colours_shift_with_the_angle();
     return report();
 }

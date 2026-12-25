@@ -305,7 +305,7 @@ def main():
         det, msk = texture(cut, mesh, own, at, (rv, rn, along, ruv, rf), SIZE)
         Image.fromarray(det).save(os.path.join(OUT, cut + "-detail.png"))
         Image.fromarray(msk).save(os.path.join(OUT, cut + "-masks.png"))
-        np.savez(os.path.join(OUT, cut + "-solve.npz"), v=V, n=N, f=F, w=W)
+        np.savez(os.path.join(OUT, cut + "-solve.npz"), v=V, n=N, f=F, w=W, broad=move)
         print(cut, len(F), "triangles per glove", flush=True)
 
 
