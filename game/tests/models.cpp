@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "assets/model.h"
+#include "assets/painting.h"
 #include "assets/simplify.h"
 #include "check.h"
 #include "core/json.h"
@@ -263,6 +264,17 @@ void models_share_their_pictures() {
     const uint32_t a = add_model(scene, painted(4, true)), b = add_model(scene, painted(5, true)), c = add_model(scene, painted(4, false));
     CHECK(scene.images.size() == 4, "%zu pictures", scene.images.size());
     CHECK(shows(a, 0) == 1 && shows(a, 1) == 2 && shows(b, 0) == 1 && shows(b, 1) == 3 && shows(c, 0) == 4 && shows(c, 1) == 2, "a model shows the wrong picture");
+
+    // Pictures that the game paints itself have no file to compare. The same painting is the same picture.
+    const auto one = std::make_shared<const Painting>(), other = std::make_shared<const Painting>();
+    const auto weapon = [](const std::shared_ptr<const Painting>& painting) {
+        auto m = std::make_shared<Model>();
+        for (int sheet = 0; sheet < 3; ++sheet) m->images.push_back({"", {}, sheet == 0, painting, sheet});
+        return m;
+    };
+    add_model(scene, weapon(one)), add_model(scene, weapon(other)), add_model(scene, weapon(one));
+    CHECK(scene.images.size() == 10, "%zu pictures with the painted ones", scene.images.size());
+    for (size_t i = 4; i < 10; ++i) CHECK(scene.images[i].painting == (i < 7 ? one : other) && scene.images[i].sheet == int(i - 4) % 3, "the painted pictures are out of order");
 }
 
 void only_the_strongest_expressions_show() {

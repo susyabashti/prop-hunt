@@ -6,20 +6,13 @@
 #include <string_view>
 #include <vector>
 
+#include "assets/skin.h"
 #include "core/json.h"
 #include "render/gpu_types.h"
 #include "render/paint.h"
 #include "scene/scene.h"
 
 namespace ph {
-
-// One player's choice for a weapon or for their gloves. Ids can come from another player's machine, so they are
-// only ever looked up, never made into a file name.
-struct SkinChoice {
-    std::string id;    // Empty for a plain weapon, or for the gloves the Hunter owns.
-    float wear = 0;    // 0 factory new to 1 battle-scarred.
-    int pattern = 0;   // 0 to 999. Some finishes come out differently for each.
-};
 
 // The shape a painting is made on.
 struct PaintShape {

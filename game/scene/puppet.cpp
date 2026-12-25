@@ -54,7 +54,9 @@ uint32_t add_model(Scene& scene, std::shared_ptr<const Model> model) {
     // Files often bring the same picture along, such as the arms with every weapon. One copy is enough for all of them.
     std::vector<uint32_t> pictures;
     for (const ImageFile& image : m.images) {
-        const auto same = std::find_if(scene.images.begin(), scene.images.end(), [&](const ImageFile& i) { return i.colour == image.colour && i.file == image.file; });
+        const auto same = std::find_if(scene.images.begin(), scene.images.end(), [&](const ImageFile& i) {
+            return i.colour == image.colour && i.painting == image.painting && i.sheet == image.sheet && i.file == image.file;
+        });
         pictures.push_back(uint32_t(same - scene.images.begin()) + 1);
         if (same == scene.images.end()) scene.images.push_back(image);
     }
