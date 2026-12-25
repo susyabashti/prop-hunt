@@ -246,6 +246,25 @@ void puppets_stay_inside_their_bounds() {
     (void)b;
 }
 
+// The arms come along in the file of every weapon, and their pictures are large.
+void models_share_their_pictures() {
+    const auto painted = [](uint8_t own, bool colour) {
+        auto m = std::make_shared<Model>();
+        m->images = {{"glove", {1, 2, 3}, colour}, {"paint", {own, 9}, true}};
+        for (uint32_t i = 1; i <= 2; ++i) {
+            ModelMaterial material;
+            material.values.colour_image = i;
+            m->materials.push_back(material);
+        }
+        return m;
+    };
+    Scene scene;
+    const auto shows = [&](uint32_t model, uint32_t material) { return scene.materials[scene.models[model].first_material + material].colour_image; };
+    const uint32_t a = add_model(scene, painted(4, true)), b = add_model(scene, painted(5, true)), c = add_model(scene, painted(4, false));
+    CHECK(scene.images.size() == 4, "%zu pictures", scene.images.size());
+    CHECK(shows(a, 0) == 1 && shows(a, 1) == 2 && shows(b, 0) == 1 && shows(b, 1) == 3 && shows(c, 0) == 4 && shows(c, 1) == 2, "a model shows the wrong picture");
+}
+
 void only_the_strongest_expressions_show() {
     auto m = std::make_shared<Model>();
     m->nodes.push_back({"face", -1, {}, 12});
@@ -556,6 +575,7 @@ void check_models() {
     broken_files_give_a_reason();
     clips_move_bones_and_faces();
     puppets_stay_inside_their_bounds();
+    models_share_their_pictures();
     only_the_strongest_expressions_show();
     parts_with_simpler_versions_bend_on_their_own();
     hands_finish_a_reload_before_firing();
