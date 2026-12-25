@@ -14,6 +14,9 @@
 #include <Jolt/Physics/Collision/ShapeCast.h>
 #include <Jolt/RegisterTypes.h>
 
+#include <algorithm>
+#include <functional>
+
 namespace ph {
 namespace {
 
@@ -99,7 +102,8 @@ private:
 
 class SweepCollector : public JPH::CastShapeCollector {
 public:
-    explicit SweepCollector(float3 direction) : direction_(direction) {}
+    // `blocked_at_start` says whether anything that already touches the shape is truly in the way.
+    SweepCollector(float3 direction, std::function<bool()> blocked_at_start) : direction_(direction), blocked_at_start_(std::move(blocked_at_start)) {}
     uint32_t body = 0;
     bool found = false;
     float fraction = 1;
@@ -110,6 +114,11 @@ public:
         if (r.mPenetrationAxis.LengthSq() < 1e-12f) return;
         const float3 out = from_jolt(-r.mPenetrationAxis.Normalized());
         if (dot(out, direction_) > -0.03f) return;  // Sliding along it or leaving it.
+        // A sweep that begins in contact with a wall can report it as if it stood straight in the way.
+        if (r.mFraction <= 0) {
+            if (blocked_ < 0) blocked_ = blocked_at_start_();
+            if (!blocked_) return;
+        }
         found = true;
         fraction = r.mFraction;
         normal = out;
@@ -118,6 +127,8 @@ public:
 
 private:
     float3 direction_;
+    std::function<bool()> blocked_at_start_;
+    int blocked_ = -1;  // Not asked yet.
 };
 
 }  // namespace
@@ -200,7 +211,12 @@ bool Solids::sweep(ShapeId id, const Pose& pose, float3 travel, const Skip& skip
     bounds.Encapsulate(cast.mShapeWorldBounds.mMax + to_jolt(travel));
     JPH::ShapeCastSettings settings;
     settings.mReturnDeepestPoint = true;
-    SweepCollector collector(travel / length);
+    const float3 direction = travel / length;
+    SweepCollector collector(direction, [&] {
+        std::vector<Touch> touching;
+        touches(id, pose, 0.001f, skip, touching);
+        return std::any_of(touching.begin(), touching.end(), [&](const Touch& t) { return dot(t.normal, direction) < -0.03f; });
+    });
     if (geometry_->map) JPH::CollisionDispatch::sCastShapeVsShapeWorldSpace(cast, settings, geometry_->map, one, {}, geometry_->map_place, {}, {}, collector);
     for (const Body& b : bodies_) {
         if (skip.skips(b)) continue;
