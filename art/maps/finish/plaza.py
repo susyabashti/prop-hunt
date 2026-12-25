@@ -27,6 +27,8 @@ def look(s, axis, sign, p):
     if part in CUSTOM or s["look"] == "unseen":
         return None
     if part == "step":
+        if s["look"] == "wood" and s["closed"] and axis == (0 if s["down"][1] == "z" else 2):
+            return "planks"
         if axis == 1:
             return None if sign > 0 else "stone" if s["look"] != "wood" else None
         return "masonry" if s["look"] == "stone" and s["size"][1] > .25 else None

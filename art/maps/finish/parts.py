@@ -24,10 +24,15 @@ def arc(x, y, r, a0, a1, n):
 # ---------------------------------------------------------------- windows and doors
 
 
-def shutter(k, w, h, paint, side=1):
+def shutter(k, w, h, paint, side=1, far=False):
     """Slats in a frame, lying open against the wall. Its corner is at the origin and it reaches along +X * side."""
     with k.placed(scale=(side, 1, 1)):
         d = .042
+        if far:  # Too far away for anybody to see its slats.
+            k.block((w, h, d), (w / 2, h / 2, d / 2 + .012), paint, .008, skip="-z", grain="y")
+            for y in (h * .28, h * .74):
+                k.block((w - .14, h * .38, .02), (w / 2, y, d + .012), paint, .008, skip="-z", grain="y")
+            return
         for x in (.032, w - .032):
             k.block((.064, h, d), (x, h / 2, d / 2 + .012), paint, .008, skip="-z")
         rails = (.045, h * .5, h - .045)
@@ -73,23 +78,23 @@ def flower_box(k, w, colours=("geranium-red", "geranium-pink"), hang=0):
     k.cards(stems, ups, outs, size, [SPRIGS[colours[i % len(colours)]] for i in range(m)], shade=unit_rows(shade))
 
 
-def closed_window(k, w, h, paint, glow=False, flowers=None, shutters=True, open_=True):
+def closed_window(k, w, h, paint, glow=False, flowers=None, shutters=True, open_=True, far=False):
     """A window on a wall that nobody can climb through. The origin is the lower middle of the opening."""
     if open_:
         k.quad((-w / 2, 0, .012), (w / 2, 0, .012), (w / 2, h, .012), (-w / 2, h, .012), "glow" if glow else "pane")
-        for x in (-w / 2 + .035, 0, w / 2 - .035):
+        for x in (0,) if far else (-w / 2 + .035, 0, w / 2 - .035):
             k.block((.07 if x else .05, h, .055), (x, h / 2, .035), "timber", .007, skip="-z")
-        for y in (.035, h * .52, h - .035):
+        for y in (h * .52,) if far else (.035, h * .52, h - .035):
             k.block((w - .12, .055, .045), (0, y, .032), "timber", .006, skip="-z-x+x")
     surround(k, w, h)
     if shutters and open_:
         for s in (-1, 1):
             with k.placed((s * (w / 2 + .02), .01, 0)):
-                shutter(k, w * .52, h - .02, paint, s)
+                shutter(k, w * .52, h - .02, paint, s, far)
     elif shutters:
         for s in (-1, 1):
             with k.placed((s * w / 2, .005, .02)):
-                shutter(k, w / 2 - .006, h - .01, paint, -s)
+                shutter(k, w / 2 - .006, h - .01, paint, -s, far)
     if flowers:
         with k.placed((0, 0, .06)):
             flower_box(k, w * .96, flowers)
@@ -519,7 +524,11 @@ def cupboard(k, w, h, d, mat="oak", paint=None):
 
 
 def shelves(k, w, h, d, stock="bread", mat="oak"):
-    """Open shelves with a back, their front at +Z, filled with things that belong to the furniture."""
+    """Open shelves with a back, their front at +Z, filled with things that belong to the furniture.
+
+    `stock` is bread, jars or mixed, or a function that fills one place: it gets the maker, set down in the middle of the
+    place's floor, and how wide, high and deep the place is.
+    """
     deep = min(d * .6, .34)
     k.block((w, h, d - deep), (0, h / 2, -deep / 2), mat, .01, skip="-y", grain="y")
     n = max(2, round(h / .48))
@@ -528,11 +537,16 @@ def shelves(k, w, h, d, stock="bread", mat="oak"):
         k.block((.055, h - .05, deep), (-w / 2 + .0275 + (w - .055) * i / m, (h - .05) / 2, d / 2 - deep / 2), mat, .008, skip="-z")
     for j in range(n + 1):
         y = .05 + (h - .075) * j / n
-        k.block((w + (.05 if j == n else 0), .05, deep + (.03 if j == n else 0)), (0, y, d / 2 - deep / 2 + (.015 if j == n else 0)), mat, .010, skip="-z", grain="x")
+        k.block((w + (.05 if j == n else -.012), .05, deep + (.03 if j == n else 0)), (0, y, d / 2 - deep / 2 + (.015 if j == n else 0)), mat, .010, skip="-z", grain="x")
     r = k.r
     for j in range(n):
         y = .076 + (h - .075) * j / n
         room = (h - .075) / n - .06
+        if callable(stock):
+            for i in range(m):
+                with k.placed((-w / 2 + .0275 + (w - .055) * (i + .5) / m, y, d / 2 - deep / 2)):
+                    stock(k, (w - .055) / m - .06, room, deep)
+            continue
         x = -w / 2 + .14
         while x < w / 2 - .14:
             z = d / 2 - deep * .5

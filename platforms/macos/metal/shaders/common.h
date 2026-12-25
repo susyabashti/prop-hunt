@@ -8,10 +8,8 @@ constant constexpr float kAirNear = 0.3f;
 // Fine, even noise that hides banding (Jimenez 2014).
 inline float screen_noise(float2 pixel) { return fract(52.9829189f * fract(dot(pixel, float2(0.06711056f, 0.00583715f)))); }
 
-inline float2 spiral_point(int i, int count, float turn) {
-    float r = sqrt((float(i) + 0.5f) / float(count)), a = float(i) * 2.39996323f + turn;
-    return r * float2(cos(a), sin(a));
-}
+// Points spread evenly over a circle of size 1, each a golden angle further round than the one before.
+constant float2 kSpiral8[8] = {{0.2500f, 0.0000f}, {-0.3193f, 0.2925f}, {0.0489f, -0.5569f}, {0.4024f, 0.5249f}, {-0.7385f, -0.1306f}, {0.6996f, -0.4450f}, {-0.2340f, 0.8705f}, {-0.4463f, -0.8593f}};
 
 // Where opposite directions blend to nothing, any direction will do. Dividing by zero would spread black
 // across the picture.
@@ -109,8 +107,8 @@ inline float sun_visible_hard(float3 p, float view_distance, depth2d_array<float
     return map.sample_compare(s, float2(q.x, -q.y) * 0.5f + 0.5f, uint(c), q.z, level(0));
 }
 
-// Soft edges that widen with distance from whatever casts the shadow.
-inline float sun_visible_in(int c, float3 p, float3 n, float turn, depth2d_array<float> map, constant GpuFrame& f) {
+// Soft edges that widen with distance from whatever casts the shadow. `turn` turns the points to look at.
+inline float sun_visible_in(int c, float3 p, float3 n, float2x2 turn, depth2d_array<float> map, constant GpuFrame& f) {
     constexpr sampler compare(filter::linear, address::clamp_to_edge, compare_func::less_equal);
     constexpr sampler nearest(filter::nearest, address::clamp_to_edge);
     float texel = f.cascade_texel[c];
@@ -123,43 +121,50 @@ inline float sun_visible_in(int c, float3 p, float3 n, float turn, depth2d_array
     float range = 1.f / length(float3(m[0][2], m[1][2], m[2][2]));
     float bias = texel * 0.6f / range;
 
-    if (c >= 2) {  // This far away the changing softness cannot be seen, so use a fixed one.
-        float lit = 0;
-        for (int i = 0; i < 6; ++i)
-            lit += map.sample_compare(compare, uv + spiral_point(i, 6, turn) * (1.6f * texel * to_uv), uint(c), q.z - bias, level(0));
-        return lit / 6;
+    float width = 1.6f * texel * to_uv;  // Far away the changing softness cannot be seen, so use a fixed one.
+    if (c < 2) {
+        float2x2 search = turn * (max(0.16f, 3 * texel) * to_uv);
+        float total = 0, blockers = 0;
+        for (int i = 0; i < 8; ++i) {
+            // The first look is at the point itself, or the shadow of something thin, like a hat's brim, has bright specks in it.
+            float d = map.sample(nearest, i ? uv + search * kSpiral8[i] : uv, uint(c), level(0));
+            if (d < q.z - bias) { total += d; ++blockers; }
+        }
+        if (blockers == 0) return 1;
+        float gap = (q.z - total / blockers) * range;
+        width = clamp(gap * f.sun_direction.w, 1.3f * texel, 0.22f) * to_uv;
     }
-    float search = max(0.16f, 3 * texel) * to_uv, total = 0, blockers = 0;
-    for (int i = 0; i < 8; ++i) {
-        // The first look is at the point itself, or the shadow of something thin, like a hat's brim, has bright specks in it.
-        float d = map.sample(nearest, uv + (i ? spiral_point(i, 8, turn) * search : float2(0)), uint(c), level(0));
-        if (d < q.z - bias) { total += d; ++blockers; }
-    }
-    if (blockers == 0) return 1;
-    float gap = (q.z - total / blockers) * range;
-    float width = clamp(gap * f.sun_direction.w, 1.3f * texel, 0.22f) * to_uv;
-    if (blockers == 8) {
-        // Almost certainly deep in shade. Four looks make sure, because a narrow gap can let the sun through.
-        float any = 0;
-        for (int i = 2; i < 16; i += 4)
-            any += map.sample_compare(compare, uv + spiral_point(i, 16, turn) * width, uint(c), q.z - bias, level(0));
-        if (any == 0) return 0;
-    }
+    float2x2 spread = turn * width;
     float lit = 0;
-    for (int i = 0; i < 16; ++i)
-        lit += map.sample_compare(compare, uv + spiral_point(i, 16, turn) * width, uint(c), q.z - bias, level(0));
-    return lit / 16;
+    for (int i = 0; i < 8; ++i) lit += map.sample_compare(compare, uv + spread * kSpiral8[i], uint(c), q.z - bias, level(0));
+    return lit / 8;
 }
 
-inline float sun_visible(float3 p, float3 n, float view_distance, float2 pixel, depth2d_array<float> map, constant GpuFrame& f) {
+inline float sun_visible_here(float3 p, float3 n, float view_distance, float2x2 turn, depth2d_array<float> map, constant GpuFrame& f) {
     int c = cascade_for(view_distance, f);
     if (c == PH_CASCADES) return 1;
-    float turn = screen_noise(pixel) * 6.2831853f;
     float lit = sun_visible_in(c, p, n, turn, map, f);
     // Fade into the next cascade over the last tenth, so there is no visible line.
     float edge = saturate((view_distance / f.cascade_far[c] - 0.9f) * 10);
     if (edge > 0 && c + 1 < PH_CASCADES) lit = mix(lit, sun_visible_in(c + 1, p, n, turn, map, f), edge);
     return lit;
+}
+
+// How much of the sun a point sees. Call this for every pixel of a triangle, never inside a branch, because
+// neighbouring pixels compare results. The result only matters where `faces_sun` is true.
+inline float sun_visible(bool faces_sun, float3 p, float3 n, float view_distance, float2 pixel, depth2d_array<float> map, constant GpuFrame& f) {
+    // The graphics chip works on blocks of 2 x 2 pixels. The four look at different points around the same place and
+    // then share what they found, so an edge is as smooth as with four times as many looks.
+    float2 odd = fmod(floor(pixel), 2);
+    float angle = screen_noise(floor(pixel * 0.5f)) * 6.2831853f + (odd.x + 2 * odd.y) * 1.5707963f;
+    float s, c = 0;
+    s = sincos(angle, c);
+    float lit = faces_sun ? sun_visible_here(p, n, view_distance, float2x2(float2(c, s), float2(-s, c)), map, f) : 0;
+    // Where they differ a lot the edge really is that sharp, and sharing would only blur it.
+    float across = dfdx(lit);
+    lit += (0.5f - odd.x) * across * (1 - smoothstep(0.12f, 0.3f, abs(across)));
+    float down = dfdy(lit);
+    return lit + (0.5f - odd.y) * down * (1 - smoothstep(0.12f, 0.3f, abs(down)));
 }
 
 // --- Sunlit air ---

@@ -82,6 +82,7 @@ static bool fill_spots(const std::vector<std::string>& args, PropsOnShow& props,
             if (spot.at.x > s.lo.x && spot.at.x < s.hi.x && spot.at.z > s.lo.z && spot.at.z < s.hi.z && s.hi.y <= spot.at.y + 0.01f) ground = std::max(ground, s.hi.y);
         const float turn = radians(spot.yaw + float(random() % 41) - 20);
         props.show(scene, int(i), fitting[random() % fitting.size()], {{spot.at.x, ground, spot.at.z}, turned_by(turn)});
+        props.fade(scene, int(i), std::stof(option(args, "--fade", "1")));
     }
     return true;
 }

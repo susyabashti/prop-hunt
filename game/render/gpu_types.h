@@ -69,6 +69,7 @@ struct GpuInstance {
     uint32_t flags;
 };
 
+#define PH_GONE_SHIFT 24  // The highest eight bits say how much of it has faded away, from 0 for nothing to 255.
 #define PH_HUNTER 1   // Gets the edge light. Never set it on a Prop.
 #define PH_IN_HAND 2  // The player's own weapon and hands, drawn over the world.
 
