@@ -30,6 +30,12 @@ struct ClipEvent {
     std::string name;  // Such as `magazine-out` or `eject`.
 };
 
+// An expression to put on for part of a clip.
+struct ClipFace {
+    std::string name;  // Such as `happy`.
+    float start = 0, end = 0;
+};
+
 struct Track {
     enum class Part : uint8_t { kMove, kTurn, kScale, kExpressions };
     enum class Between : uint8_t { kStep, kLinear, kCurve };
@@ -50,6 +56,7 @@ struct Clip {
     float length = 0;
     std::vector<Track> tracks;
     std::vector<ClipEvent> events;  // In order of time.
+    std::vector<ClipFace> faces;
 };
 
 // Where every node of a model is at one moment, and how strongly each expression shows.
