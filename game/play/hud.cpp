@@ -182,6 +182,7 @@ void HudKeeper::fill(const HudInput& in, HudState& hud) {
         const RosterRow& row = roster[size_t(i)];
         if (!row.present) continue;
         HudPlayer p;
+        p.number = i;
         p.name = row.name;
         p.team = part(row.side);
         p.colour = row.colour;
@@ -189,7 +190,9 @@ void HudKeeper::fill(const HudInput& in, HudState& hud) {
         p.bot = row.bot;
         p.alive = p.you ? me.alive : row.alive;
         p.connected = row.connected;
-        p.talking = row.talking;
+        p.muted = in.muted.contains(i);
+        p.can_mute = !p.you && !row.bot && row.side == side;
+        p.talking = row.talking && !p.muted;
         p.ready = row.ready;
         p.wants_rematch = row.rematch;
         if (p.you && me.team == Team::kProps && me.form >= 0) {

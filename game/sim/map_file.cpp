@@ -91,12 +91,11 @@ private:
 
     bool solid(const Json& j, const std::string& name) {
         static const char* const shapes[] = {"box", "cylinder", "capsule"};
-        static const char* const materials[] = {"stone", "wood", "metal", "ceramic", "glass", "fabric", "rubber", "plaster", "water", "flesh"};
         StaticSolid s;
-        int shape, material;
-        if (!one_of(j["shape"].text, shapes, name + ".shape", shape) || !one_of(j["material"].text, materials, name + ".material", material)) return false;
+        int shape;
+        if (!one_of(j["shape"].text, shapes, name + ".shape", shape)) return false;
+        if (!find_material(j["material"].text, s.material)) return fail(name + ".material is \"" + j["material"].text.substr(0, 40) + "\", which the game does not know");
         s.shape.kind = SolidShape::Kind(shape);
-        s.material = Material(material);
         if (!point(j["size"], name + ".size", s.shape.size, 0.001f) || !point(j["at"], name + ".at", s.pose.position)) return false;
         if (const Json& turn = j["turn"]) {
             float q[4];
@@ -183,6 +182,13 @@ bool read_map(std::string_view text, MapId id, MapFile& out, std::string& error)
     MapReader reader(out);
     if (reader.read(j)) return true;
     error = reader.problem;
+    return false;
+}
+
+bool find_material(std::string_view name, Material& out) {
+    static const char* const names[] = {"stone", "wood", "metal", "ceramic", "glass", "fabric", "rubber", "plaster", "water", "flesh"};
+    for (int i = 0; i < int(std::size(names)); ++i)
+        if (name == names[i]) return out = Material(i), true;
     return false;
 }
 

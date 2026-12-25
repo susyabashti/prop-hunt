@@ -30,6 +30,8 @@ public:
     void begin(const MapFile& map);
     void update(const MatchMoment& now, float seconds);
     void end();
+    // One of the small loose things hit something. Between two updates, only the first few are heard.
+    void knock(float3 at, Material material, float speed, float grams);
 
     bool soften_flashes = false;
     // How much the beds of the places, and the music, step back right now. 1 is not at all.
@@ -71,6 +73,8 @@ private:
     int best_hit_ = -1;              // The best answer to my shots in this frame.
     float3 best_at_;
     int impacts_ = 0;                // In this frame.
+    int knocks_ = 0;                 // Since the last one.
+    float until_knock_ = 0;
     std::vector<Event> whistles_;
     uint32_t random_ = 0x9E3779B9;
 };

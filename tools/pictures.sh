@@ -5,11 +5,13 @@
 #                                 every effect, and a round as a Hunter and as a Prop
 #   tools/pictures.sh OUT LIST    your own. Each line of the file LIST is a name and options for --screenshot,
 #                                 such as:  stall --map village --phase hiding --from-point 5,1.7,11,-2,1.4,-6
+#                                 Options that start with --side draw a whole round into a folder of that name:
+#                                 nonna --side hunter --map harbor --hunter-is nonna --finish ruby
 #                                 With - for LIST it reads the lines from the standard input.
 #
 # Build the game first. platforms/macos/README.md lists the options.
 set -o pipefail
-case "${1:---help}" in -h|--help) sed -n '2,10p' "$0" | cut -c3-; exit 0;; esac
+case "${1:---help}" in -h|--help) sed -n '2,12p' "$0" | cut -c3-; exit 0;; esac
 out=$1 list=$2 root="$(dirname "$0")/.."
 app="$root/build/platforms/macos/A Fistful of Props.app/Contents/MacOS/A Fistful of Props"
 failed=0
@@ -21,8 +23,12 @@ mkdir -p "$out"
 
 if [ -n "$list" ]; then
     while read -r name options || [ -n "$name" ]; do
+        [ -n "$name" ] || continue
         # shellcheck disable=SC2086  # The options are separate words.
-        [ -z "$name" ] || draw "$name" --screenshot "$out/$name.png" $options
+        case $options in
+            --side*) mkdir -p "$out/$name" && draw "$name" --match-pictures "$out/$name" --quick $options;;
+            *) draw "$name" --screenshot "$out/$name.png" $options;;
+        esac
     done < <(cat -- "$list")
     exit $failed
 fi

@@ -12,6 +12,7 @@
 #include <thread>
 
 #include "metal/finish_painter.h"
+#include "metal/scene_images.h"
 #include "play/armory.h"
 #include "scene/puppet.h"
 #include "sim/weapons.h"
@@ -195,23 +196,23 @@ void finishes_change_later(const std::shared_ptr<FinishPainter>& painter, const 
     }
     std::vector<id<MTLTexture>> images(6);
     std::vector<GpuMaterial> materials = scene.materials;
-    PaintedImages painted;
+    SceneImages painted;
     NSError* e = nil;
-    CHECK(painted.start(painter, pictures, scene, images, &e), "the first finishes were not painted: %s", e.localizedDescription.UTF8String);
+    CHECK(painted.start(painter->device(), painter, pictures, scene, images, &e), "the first finishes were not painted: %s", e.localizedDescription.UTF8String);
     CHECK(images[0] && images[0] == images[3] && images[0] != images[1], "two equal finishes were painted twice");
     CHECK(!painted.update(scene, images, materials).shows, "something changed by itself");
 
     const std::vector<id<MTLTexture>> before = images;
     const auto wait = [&] {
         for (const auto began = Clock::now(); seconds_since(began) < 60; [NSThread sleepForTimeInterval:0.002])
-            if (PaintedImages::Change c = painted.update(scene, images, materials); c.shows) return c;
+            if (SceneImages::Change c = painted.update(scene, images, materials); c.shows) return c;
         CHECK(false, "a new finish never came");
-        return PaintedImages::Change();
+        return SceneImages::Change();
     };
     wear(1, ruby, PH_SHIFT_CANDY);
     ++scene.repainted;
     CHECK(!painted.update(scene, images, materials).shows && images == before && materials[1].shift[0].w == 0, "the old finish did not stay until the new one was ready");
-    PaintedImages::Change c = wait();
+    SceneImages::Change c = wait();
     CHECK(images[0] == before[0] && images[3] != before[3] && images[4] != before[4] && images[5] != before[5], "the wrong pictures changed");
     CHECK(materials[1].shift[0].w == PH_SHIFT_CANDY && materials[0].shift[0].w == 0, "the colours did not come with the pictures");
     CHECK(c.added.size() == 3 && c.removed.empty(), "%zu pictures came and %zu went", c.added.size(), c.removed.size());
@@ -241,6 +242,67 @@ void finishes_change_later(const std::shared_ptr<FinishPainter>& painter, const 
     wait();
     CHECK(materials[0].shift[0].w == 0 && images[0] != images[3], "a finish that was taken back cannot be chosen again");
     printf("Finishes change while the scene is drawn\n");
+}
+
+// What nobody sees is only kept small, whether it comes from a file or is painted.
+void pictures_rest(const std::shared_ptr<FinishPainter>& painter, const std::string& content) {
+    NSFileManager* files = NSFileManager.defaultManager;
+    NSURL* folder = [[NSURL fileURLWithPath:NSTemporaryDirectory()] URLByAppendingPathComponent:NSUUID.UUID.UUIDString];
+    NSURL *models = [folder URLByAppendingPathComponent:@"models"], *packed = [folder URLByAppendingPathComponent:@"packed"];
+    [files createDirectoryAtURL:models withIntermediateDirectories:YES attributes:nil error:nil];
+    [files copyItemAtURL:[NSURL fileURLWithPath:@((content + "/props/village/hand-bell.glb").c_str())] toURL:[models URLByAppendingPathComponent:@"bell.glb"] error:nil];
+    CHECK(pack_pictures(models, packed), "the pictures were not compressed");
+    const PictureLoader pictures(painter->device(), packed);
+    std::string error;
+    const std::shared_ptr<const Model> bell = load_model(content + "/props/village/hand-bell.glb", error), knife = carried_weapon(content, 5, {}, error);
+    CHECK(bell && knife, "%s", error.c_str());
+    if (failures) return;
+    Scene scene;
+    const uint32_t all[] = {add_model(scene, bell), add_model(scene, knife)};
+    const uint32_t blank = uint32_t(scene.images.size());
+    scene.images.push_back({});  // For a painting that comes later.
+    const auto rest = [&](bool resting) {
+        for (uint32_t m : all) rest_model(scene, m, resting);
+    };
+    rest(true);
+    std::vector<id<MTLTexture>> images;
+    std::vector<GpuMaterial> materials = scene.materials;
+    SceneImages shown;
+    NSError* e = nil;
+    CHECK(shown.start(painter->device(), painter, pictures, scene, images, &e), "no pictures: %s", e.localizedDescription.UTF8String);
+    const auto widest = [&] {
+        NSUInteger w = 0;
+        for (id<MTLTexture> t : images) w = std::max(w, t.width);
+        return int(w);
+    };
+    const auto wait = [&] {
+        std::pair<size_t, size_t> moved;
+        for (const auto began = Clock::now(); seconds_since(began) < 60; [NSThread sleepForTimeInterval:0.002]) {
+            const SceneImages::Change c = shown.update(scene, images, materials);
+            moved.first += c.added.size(), moved.second += c.removed.size();
+            if (shown.settled(scene)) return moved;
+        }
+        CHECK(false, "the pictures never came");
+        return moved;
+    };
+    CHECK(widest() <= 128 && images[blank].width == 1 && !shown.in_full(scene, 0) && !shown.in_full(scene, blank), "pictures of %d texels that nobody sees", widest());
+    rest(false);
+    CHECK(!shown.in_full(scene, 0), "a small picture counts as a full one");
+    auto [came, went] = wait();
+    CHECK(widest() == 1024 && came == blank && went == blank, "%d texels, %zu pictures came and %zu went", widest(), came, went);
+    for (uint32_t i = 0; i < blank; ++i) CHECK(shown.in_full(scene, i), "picture %u is still small", i);
+    rest(true), rest(false);
+    std::tie(came, went) = wait();
+    CHECK(came == 0 && went == 0 && widest() == 1024, "a rest too short to notice moved %zu pictures", came);
+    rest(true);
+    std::tie(came, went) = wait();
+    CHECK(widest() <= 128 && came == blank && went == blank, "%d texels while everything rests", widest());
+    scene.images[blank].painting = scene.images[blank - 1].painting;
+    ++scene.repainted;
+    wait();
+    CHECK(shown.in_full(scene, blank) && images[blank].width == 1024 && widest() == 1024 && !shown.in_full(scene, blank - 1), "a painting that came later does not show");
+    [files removeItemAtURL:folder error:nil];
+    printf("Pictures that nobody sees are kept small\n");
 }
 
 // The seven weapons in the player's hands with their gloves, and the seven that others carry.
@@ -292,6 +354,7 @@ int main(int argc, char** argv) {
         for (const Example& look : kExamples)
             @autoreleasepool { compare(queue, *painter, pictures, content, look, folder); }
         @autoreleasepool { finishes_change_later(painter, pictures, content); }
+        @autoreleasepool { pictures_rest(painter, content); }
         if (match) @autoreleasepool { time_a_match(*painter, pictures, content); }
         printf(failures ? "%d failed\n" : "All finishes are painted as the rules say\n", failures);
         return failures ? 1 : 0;

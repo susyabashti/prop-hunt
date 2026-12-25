@@ -46,4 +46,21 @@ private:
     size_t first_instance_ = 0, parts_ = 0; // Each slot has room for the prop with the most parts.
 };
 
+// A fixed number of models that are always on show and may move: the small things that lie about on a map.
+class ThingsOnShow {
+public:
+    // One for each of `which`, a place in `files`. They show from the first time that they are placed. Call before the
+    // renderer is made from the scene.
+    bool load(const std::vector<std::string>& files, const std::vector<int>& which, Scene& scene, std::string& error);
+    // `there` is how much of it can be seen, as for props.
+    void place(Scene& scene, int thing, const Pose& pose, float there = 1);
+
+private:
+    struct Thing {
+        size_t first_instance = 0;
+        std::vector<float4x4> parts;
+    };
+    std::vector<Thing> things_;
+};
+
 }  // namespace ph

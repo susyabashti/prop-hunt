@@ -152,7 +152,7 @@ def pieces():
     ha = a.hi(x, F, rest=apron["rest"], ridge=sew.ridges(x, F), u=(apron["u"] * apron["half"]).astype(np.float32), z=apron["z"].astype(np.float32), half=apron["half"].astype(np.float32))
     y, T = a.lighter(x, F, 1900)
     keep = step(waist - 0.10, waist - 0.01, y[:, 2])[:, None]
-    wa = soft(y) * keep + hangs(y, B) * (1 - keep)
+    wa = soft(y) * keep + hangs(y, trousers) * (1 - keep)
     lab = (y[T].mean(1)[:, 2] < waist).astype(int)
     out.append(a.Piece("apron", y, T, ha, a.tidy(lab, T), p_apron, 1.05, W=wa))
     v, f = sew.rim(y, T, c.normals(y, T), 0.0040)
@@ -266,12 +266,12 @@ def pieces():
         rigid(o, s_[0])
     v, f, slot = pocket(solid, C, 0.0 - 0.62, 0.125, waist - 0.245, waist - 0.095, 0.020)
     k = step(waist - 0.10, waist - 0.01, v[:, 2])[:, None]
-    out.append(a.Piece("hip pocket", v, f, a.hi(v, f, z=np.repeat(np.r_[-1.0, np.linspace(0, 1, 9)], 11).astype(np.float32), u=np.tile(np.linspace(-1, 1, 11), 10).astype(np.float32)), np.zeros(len(a.tris(f)), int), p_pocket, 1.05, W=soft(v) * k + hangs(v, B) * (1 - k)))
+    out.append(a.Piece("hip pocket", v, f, a.hi(v, f, z=np.repeat(np.r_[-1.0, np.linspace(0, 1, 9)], 11).astype(np.float32), u=np.tile(np.linspace(-1, 1, 11), 10).astype(np.float32)), np.zeros(len(a.tris(f)), int), p_pocket, 1.05, W=soft(v) * k + hangs(v, trousers) * (1 - k)))
     v, f = spanner()
     s_ = slot(-0.15, -0.004)
     v = place(v, s_, 0.13)
     o = sew.solid("spanner", v, sew.outward(v, f), p_steel, 0.9, None)
-    o.W = np.repeat(hangs(s_[0][None], B), len(o.x), 0)
+    o.W = np.repeat(hangs(s_[0][None], trousers), len(o.x), 0)
     out.append(o)
     # the key hangs from the belt on her left
     q = windup_key()
@@ -404,15 +404,16 @@ def laces(boot, s, foot, rows=6):
     return v, f
 
 
-def hangs(x, B):
-    """Bone weights for the lower half of the apron: it turns with the hips and follows each thigh a little."""
-    names = skel.weights()[1]
-    n = {k: i for i, k in enumerate(names)}
-    hip, knee = B["thigh_l"][1][2], B["calf_l"][1][2]
-    t = 0.62 * step(hip + 0.06, knee, x[:, 2])
-    left = step(-0.10, 0.10, x[:, 0])
-    W = np.zeros((len(x), len(names)))
-    W[:, n["pelvis"]], W[:, n["thigh_l"]], W[:, n["thigh_r"]] = 1 - t, t * left, t * (1 - left)
+def hangs(x, legs):
+    """Bone weights for the lower half of the apron: it lies on the thighs and goes with them, and never bends at the knee."""
+    n = {k: i for i, k in enumerate(skel.weights()[1])}
+    W = sew.nearest(legs["x"], x, legs["W"])[0].copy()
+    if len(x) > 24:
+        W = sew.blend(x, W, 0.035)
+    for s in "lr":
+        for k in ("calf_", "foot_", "ball_"):
+            W[:, n["thigh_" + s]] += W[:, n[k + s]]
+            W[:, n[k + s]] = 0
     return W
 
 
