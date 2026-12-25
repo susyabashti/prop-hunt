@@ -134,16 +134,18 @@ names and models are never copied from them.
 
 ## Movement
 
-Movements are computed, not recorded. Steps come from how far a leg reaches at each speed, so feet do not
-slide, and the hands take the grips and reloads of the first-person clips in [`content/weapons/`](../../content/weapons/),
-so both views agree. The hands of the first-person view are a little different in size, so `moves/clasp.py` closes each
-Hunter's own fingers on the weapon until they touch it, with the first finger on the trigger. `tools/holds.py` prints how
-deep any finger is in the metal, how far the trigger is and how far the wrists are bent. `HELD` in `moves/arms.py` says how
-soldiers hold a long weapon when they do not aim: the stock stays high at the shoulder, the muzzle points down, the left
-hand is under the handguard, and the first finger lies straight above the trigger. In the menus the weapon hangs further
-across the body, with the left hand over the handguard from the outside: from below, that hold asks a forearm for twice the
-turn it has. For the same reason `put_hand` lets an elbow give way before a forearm turns more than about 80 degrees from
-"thumb up". After a change to a weapon's clips or to a Hunter's body, make the movements again:
+Movements are computed, not recorded. Steps come from how far a leg reaches at each speed, so feet do not slide, and
+the hands take the grips and reloads of the first-person clips in [`content/weapons/`](../../content/weapons/), so
+both views agree. The hands of the first-person view are a little different in size, so `moves/clasp.py` closes each
+Hunter's own fingers on the weapon until they touch it, with the first finger on the trigger. Fingers side by side
+bend about as much (`APART`), or one of them slips into a gap of the weapon and looks deformed. `tools/holds.py`
+prints how deep any finger is in the metal, how far the trigger is, how far the wrists are bent and how much
+neighbouring fingers differ. `HELD` in `moves/arms.py` says how soldiers hold a long weapon when they do not aim: the
+stock stays high at the shoulder, the muzzle points down, the left hand is under the handguard, and the first finger
+lies straight above the trigger. In the menus the weapon hangs further across the body, with the left hand over the
+handguard from the outside: from below, that hold asks a forearm for twice the turn it has. For the same reason
+`put_hand` lets an elbow give way before a forearm turns more than about 80 degrees from "thumb up". After a change to
+a weapon's clips or to a Hunter's body, make the movements again:
 
 ```sh
 python art/characters/moves/build.py build/characters/marshal.glb content/weapons content/characters/marshal-moves.glb

@@ -1,4 +1,5 @@
-"""Measure how a Hunter's hands lie on every weapon: how deep they are in it, how far the finger is from the trigger and how far the wrists bend.
+"""Measure how a Hunter's hands lie on every weapon: how deep they are in it, how far the finger is from the trigger, how far the wrists bend, and how much
+more or less one finger bends at a joint than the one beside it, in degrees. More than 30 looks like a deformed finger.
 
 python tools/holds.py build/characters/marshal.glb ../../content/weapons"""
 import os
@@ -17,7 +18,7 @@ from hands import Hold
 
 model, weapons = sys.argv[1:3]
 b = Body(model)
-print(f"{os.path.basename(model)[:-4]:14}{'hand':7}{'deepest':>9}{'where':>12}{'on the trigger':>16}{'wrist aiming, ready':>21}{'calm in a match, in a menu':>28}")
+print(f"{os.path.basename(model)[:-4]:14}{'hand':7}{'deepest':>9}{'where':>12}{'on the trigger':>16}{'wrist aiming, ready':>21}{'calm in a match, in a menu':>28}{'fingers':>9}")
 for gun, kind in arms.KINDS.items():
     path, h = f"{weapons}/carried/{gun}.glb", Hold(f"{weapons}/{gun}.glb")
     g = arms.Weapon(b, h, kind, lambda arms=False: stand.stance(b, arms=arms), path)
@@ -39,4 +40,5 @@ for gun, kind in arms.KINDS.items():
             off = f"{abs(p[hand.pad].mean(0)[2] - fit.trigger[2]) * 1000:.1f} mm off"
         bent = ", ".join(f"{a:.0f}" for a in fit.wrists(g.hands[s][1]["hand_" + s])[:, 0])
         calm = ", ".join(f"{max(depth(q[s]).max(), 0):.1f}" for q in (g.calm, getattr(g, "over", {})) if s in q)
-        print(f"{gun:14}{'right' if s == 'r' else 'left':7}{max(d.max(), 0):6.1f} mm{hand.bones[hand.w[d.argmax()].argmax()][:-2]:>12}{off:>16}{bent:>21}{calm:>28}")
+        apart = max(np.abs(np.diff(hand.bends(np.stack([q[s][1][n] for n in hand.bones]))[s == "r":], axis=0)).max() for q in (g.hands, g.calm, getattr(g, "over", {})) if s in q)
+        print(f"{gun:14}{'right' if s == 'r' else 'left':7}{max(d.max(), 0):6.1f} mm{hand.bones[hand.w[d.argmax()].argmax()][:-2]:>12}{off:>16}{bent:>21}{calm:>28}{apart:>9.0f}")

@@ -16,6 +16,8 @@ from body import FINGERS, spin, turn, unit
 HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 SOFT = 0.0012  # Skin and leather give this much.
 ALL = (*FINGERS, "thumb")
+APART = 14, 12, 12, 24  # Two fingers side by side bend about as much: how many degrees more or less, at each of their joints and in all.
+EASY = (18, 34, 14), (26, 38, 17), (34, 41, 19), (42, 42, 20)  # A hand that closes round a handguard by itself: degrees at the joints of each finger.
 
 
 def winding(p, tri, step=48):
@@ -167,6 +169,15 @@ class Hand:
             p[i] = p[u] + D[u] @ (self.rest[i] - self.rest[u])
         return p
 
+    def bends(self, D):
+        """How far each finger is bent at its three joints, in degrees: first to little finger."""
+        out, R0, closes = [], self.b.R0, 1 if np.cross(self.across, self.along) @ self.palm > 0 else -1
+        for k in range(4):
+            own = [unit(self.rest[3 * k + i + 1] - self.rest[3 * k + i]) for i in (1, 2)] + [unit(R0[self.bones[3 * k + 3]][:, 1])]
+            u, ax = [D[0] @ own[0]] + [D[3 * k + i + 1] @ own[i] for i in range(3)], D[3 * k + 1] @ self.across * closes
+            out.append([np.degrees(np.arctan2(np.cross(a, b) @ ax, a @ b)) for a, b in zip(u, u[1:])])
+        return np.array(out)
+
     def shape(self, D, wrist, on=slice(None)):
         p, v, w = self.places(D, wrist), self.v[on], self.w[on]
         return np.einsum("nb,nbi->ni", w, np.einsum("bij,nbj->nbi", D, v[:, None] - self.rest[None]) + p[None])
@@ -175,8 +186,8 @@ class Hand:
 class Fit:
     """One hand on one weapon. `solids` is all it must stay out of."""
 
-    def __init__(self, hand, solids, start, trigger=None, arms=()):
-        """arms: where the forearm points when the weapon is held in different ways, seen from the weapon."""
+    def __init__(self, hand, solids, start, trigger=None, arms=(), easy=False):
+        """arms: where the forearm points when the weapon is held in different ways, seen from the weapon. easy: the fingers of `start` do not count, it begins with EASY."""
         self.h, self.solids, self.trigger, self.arms = hand, solids, trigger, np.reshape(arms, (-1, 3))
         self.wrist0 = np.asarray(start[0], float)
         self.D0 = np.stack([start[1][n] for n in hand.bones])
@@ -193,6 +204,13 @@ class Fit:
         bend = np.cross(d[1], d[0])
         self.thumb = self.D0[14].T @ unit(bend) if np.linalg.norm(bend) > 0.05 else hand.along
         self.closes = 1 if np.cross(hand.across, hand.along) @ hand.palm > 0 else -1
+        if easy:
+            spread = lambda k: unit(hand.rest[3 * k + 2] - hand.rest[3 * k + 1]) @ unit(np.cross(hand.palm, hand.along))
+            for k, bent in enumerate(np.array(EASY) - hand.bends(np.stack([np.eye(3)] * len(hand.bones)))):
+                # The model was made with its fingers apart. Closed, they lie side by side.
+                last = self.D0[0] @ turn(hand.palm, -0.7 * np.degrees(np.arcsin(spread(k)) - np.arcsin(spread(1))))
+                for i, a in enumerate(bent):
+                    last = self.D0[1 + 3 * k + i] = last @ turn(hand.across, self.closes * a)
 
     def pose(self, x):
         """x: wrist (3, cm), turn of the hand (3), then per finger bend, aside, bend, bend, and for the thumb a free turn and two bends. Turns in tenths of a radian."""
@@ -240,12 +258,15 @@ class Fit:
         flex = []
         for along, aside in self.wrists(D[0]):
             flex += [0.13 * max(along - 50, 0), 0.13 * max(abs(aside) - 25, 0)]
-        for k in range(4):
-            u = [D[3 * k + i] @ e for i, e in ((1, unit(self.h.rest[3 * k + 2] - self.h.rest[3 * k + 1])), (2, unit(self.h.rest[3 * k + 3] - self.h.rest[3 * k + 2])), (3, unit(self.h.b.R0[self.h.bones[3 * k + 3]][:, 1])))]
-            ax = D[3 * k + 1] @ self.h.across * self.closes
-            for a, b, most in ((u[0], u[1], 112), (u[1], u[2], 78)):
-                ang = np.degrees(np.arctan2(np.cross(a, b) @ ax, a @ b))
-                flex.append(max(ang - most, 0) * 0.3 + max(-4 - ang, 0) * 0.3)
+        bent = self.h.bends(D)
+        for mcp, pip, dip in bent:
+            flex += [0.3 * (max(a - most, 0) + max(-4 - a, 0)) for a, most in ((pip, 112), (dip, 78))]
+            flex.append(0.15 * max(dip - 0.8 * pip - 14, 0))  # The last joint follows the one before it.
+        # Fingers share their tendons: one alone does not fold away beside its neighbours. The first one of the right hand goes its own way, to the trigger.
+        for a, b in zip(bent, bent[1:]) if self.h.s == "l" else zip(bent[1:], bent[2:]):
+            flex += [0.35 * max(abs(d) - most, 0) for d, most in zip((*(b - a), (b - a).sum()), APART)]
+        tips = [p[self.pads[f, 2]].mean(0) for f in FINGERS][self.h.s == "r":]
+        flex += [0.5 * max(1000 * np.linalg.norm(b - a) - 38, 0) for a, b in zip(tips, tips[1:])]  # And they end beside each other.
         r.append(flex)
         return np.concatenate([np.ravel(q) for q in r])
 
@@ -274,7 +295,7 @@ class Fit:
             return x
         off = self.touching() if self.trigger is None else 0
         first = [least_squares(self.cost, x, jac=slopes, max_nfev=12) for x in (np.zeros(27), from_(1.2, 1), from_(2.8, 2.2), from_(off + 0.3, 1), from_(off + 0.3, 2.2))]
-        best = least_squares(self.cost, min(first, key=lambda r: r.cost).x, jac=slopes, max_nfev=rounds)
+        best = min((least_squares(self.cost, r.x, jac=slopes, max_nfev=rounds) for r in sorted(first, key=lambda r: r.cost)[:2]), key=lambda r: r.cost)
         for _ in range(4):  # What had no say and went in gets one.
             D, wrist = self.pose(best.x)
             d = self.distance(self.h.shape(D, wrist))
@@ -325,7 +346,7 @@ def closed(body, path, hold, start, kind, arms, cache=os.path.join(HERE, "build"
             D = np.stack([out["r"][1][n] for n in hands["r"].bones])
             solids.append(Solid(hands["r"].shape(D, out["r"][0]), hands["r"].f, fine=0.004, clean=True))
         press = hold.trigger() if trigger and s == "r" and kind in ("long", "pistol") else None
-        fits[s] = Fit(hand, solids, start[s], press, arms[s])
+        fits[s] = Fit(hand, solids, start[s], press, arms[s], easy=s == "l" and kind == "long")
         out[s] = fits[s].solve()
     np.savez(kept, **{s: np.stack(list(out[s][1].values())) for s in sides}, **{s + "-wrist": out[s][0] for s in sides})
     return (out, fits) if tell else out

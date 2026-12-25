@@ -8,7 +8,7 @@ STAND = {
     "lowerarm_l": [(X, 16)], "lowerarm_r": [(X, 9)]}
 CURL = dict(l=30, r=24)  # degrees per finger joint
 GROUND = -0.020  # the boots lift the feet by this much
-BALANCE = dict(band=0.22, fall=0.8)  # what joints.py and balance.py change
+BALANCE = dict(band=0.22, fall=0.8, over=((0.125, 1.239, 0.156), 0.13, 0.010))  # what joints.py and balance.py change
 # how they stand around (moves/stand.py)
 WAYS = dict(first="l", shifts=(4.8, 10.2), looks=((0.9, -30, -6), (3.0, 26, 4), (5.6, 30, -12), (7.6, -4, 2), (10.6, -36, 0), (12.6, 0, 0)), wide=12, hands=(("l", 3.4), ("r", 7.9)), shrug=11.6, sway=0.8)
 # what the left hand does when they are picked (moves/show.py)

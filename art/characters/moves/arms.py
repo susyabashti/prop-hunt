@@ -176,13 +176,16 @@ class Weapon:
         if self.gun:
             self.other = HELD[os.path.basename(path)[:-4]]
             self.drawn["l"] = self.moved(*self.other["under"])
-            self.hold()
         self.hands = self.drawn
         self.settle()
+        if self.gun:
+            self.hold()
         if path:
             held = [self.aim(), self.ready()] if kind in ("long", "pistol") else []
             self.hands = {**self.drawn, **clasp.closed(body, path, hold, self.drawn, kind, self.forearms(held))}
             self.settle()
+            if self.gun:
+                self.hold()
         self.calm = self.hands
         if self.gun:
             around, along, across = self.other["over"]
@@ -215,9 +218,14 @@ class Weapon:
         v = np.unique(np.round(self.shape, 2), axis=0)
         self.held = {}
         for n, (turned, at, elbows) in (("ready", how["ready"]), ("low", (np.add(how["ready"][0], how["lower"][0]), *how["ready"][1:])), ("across", how["across"][:3])):
-            R = look(*turned)
-            o = hollow + np.array(at) * self.size - R @ np.array([0, self.butt, self.h.low[2]])
-            o = o + FRONT * np.clip(0.010 - b.clear(v @ R.T + o - b.place(P, "spine_03")), -0.03, 0.06)
+            turned, reach = np.array(turned, float), 0.972
+            for _ in range(12 if n != "across" else 1):
+                R = look(*turned)
+                o = hollow + np.array(at) * self.size - R @ np.array([0, self.butt, self.h.low[2]])
+                o = o + FRONT * np.clip(0.010 - b.clear(v @ R.T + o - b.place(P, "spine_03")), -0.03, 0.06)
+                if np.linalg.norm(o + R @ (self.hands["l"][0] - [0, 0, self.slip]) - b.place(P, "upperarm_l")) < reach * sum(b.arm["l"]):
+                    break
+                turned[1], reach = turned[1] + 2, 0.94  # A short arm would be locked straight: the weapon turns further across, which brings its front closer.
             self.held[n] = tuple(turned), tuple((o + R @ self.h.socket("grip") - neck) / self.size), beside(*elbows)
 
     def moved(self, around, along, across, back=False):
