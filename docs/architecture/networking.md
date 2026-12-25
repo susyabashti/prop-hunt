@@ -15,6 +15,7 @@ built without graphics, so rules cannot drift apart between server and app.
 | `net/client` | Runs ahead of the server for your own player, and blends everyone else |
 | `net/knowledge` | Decides what each player may know. Everything sent to a player goes through it |
 | `net/view`, `net/protocol` | What the messages look like |
+| `net/replay` | Records how each Prop was caught, on the server, and puts a replay together again at the player |
 | `net/outfit` | How a player looks to everyone: which Hunter, gloves and weapon finishes. The rules never see it. Everyone is also told which weapons they bring, so that the finishes are painted in time |
 | `net/steady` | Resends what must arrive, over a connection that loses things |
 | `net/local_link` | A server and its players in one program, for practice and for tests |
@@ -67,6 +68,19 @@ Hunters.
 
 A Prop that moves in view can still be seen moving. That is the game.
 
+### Replays
+
+A replay is not a film. The server keeps the last seconds of what each Hunter saw and did, and the player's own
+machine draws that again: 5 seconds before the catch and 1.2 after it, about 20 KB.
+
+| Who gets it | When |
+| :--- | :--- |
+| The Prop that was caught | At once. They are out of the round already |
+| Everyone, for the last catch of a round | Only when the round is over |
+
+It holds only what that Hunter was told at the time, so it names no Prop but the one that was caught. No Hunter is
+sent any of it while the round goes on. It travels in small pieces between the usual updates.
+
 ## Match flow
 
 The server owns one clock for the round. Phases, the whistle countdown and Final Frenzy are sent as
@@ -98,6 +112,7 @@ most as many messages from a player as speech needs. [Sound](audio.md#talking-to
   loss. It checks the traffic, the corrections and that everyone is drawn where they really were.
 - A reader of everything Hunters are sent. It fails if anything singles out a living Prop, and also if a
   Prop in plain view is ever missing.
+- A reader of every replay. It fails if a Hunter gets a piece before the round is over, or if one names another Prop.
 - Messages that are damaged, made up or lost, dropped players who come back, and bots making room.
 
 ## Open questions
