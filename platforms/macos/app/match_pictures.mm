@@ -81,6 +81,7 @@ bool run_match(const std::vector<std::string>& args, int& code) {
         // What the match itself took since the last frame was handed over.
         if (frames > 240) game.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - shown).count());
         @autoreleasepool {
+            if (pictures) renderer->catch_up(scene);
             renderer->draw(scene, show->camera(), float(frames) / 120, target, nil, [&, frame = frames](const FrameTiming& t) {
                 std::lock_guard<std::mutex> hold(lock);
                 if (frame > 240) {
@@ -102,7 +103,7 @@ bool run_match(const std::vector<std::string>& args, int& code) {
         }
         ++frames;
         shown = std::chrono::steady_clock::now();
-    }, error);
+    }, error, [&](const Scene& s, uint32_t image) { return renderer->in_full(s, image); });
     renderer->wait_until_idle();
     if (!played) {
         fprintf(stderr, "%s\n", error.c_str());

@@ -215,8 +215,9 @@ A weapon says which area each point belongs to in a vertex attribute, `_ZONE`, a
 `looks.json`.
 
 On the Mac, `metal/finish_painter` does the painting: everything in the scene while it loads, and one finish at a time in
-the background when `Scene::repainted` says that a look changed during a match. The clear coat follows the smooth shape
-and not the fine relief, as varnish does.
+the background when `Scene::repainted` says that a look changed during a match. `metal/scene_images` decides what is
+painted or read from a file, and in which size. The clear coat follows the smooth shape and not the fine relief, as
+varnish does.
 
 A painted picture reaches the renderer as an `ImageFile` with a `painting` and no `file`. Three in a row share one
 painting: colour, surface and normal. Their channels are listed at `Painted` in `paint.h`.

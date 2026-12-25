@@ -9,6 +9,7 @@
 #include "metal/finish_painter.h"
 #include "metal/light_file.h"
 #include "metal/pictures.h"
+#include "metal/scene_images.h"
 
 namespace ph {
 
@@ -108,7 +109,7 @@ public:
         const uint32_t slot = slot_;
         slot_ = (slot_ + 1) % kFramesInFlight;
         PerFrame& mine = frames_[slot];
-        change_finishes(scene);
+        change_pictures(scene);
 
         GpuFrame f = make_frame(scene, scene.daylight.look(), pose, width_, height_, seconds, frame_number_, have_previous_ ? &previous_ : nullptr);
         resting_.watch(scene);
@@ -174,6 +175,12 @@ public:
     double bake_seconds() const override { return bake_seconds_; }
     bool light_was_stored() const override { return light_was_stored_; }
     bool keep_light(NSURL* file, std::string& error) override { return write_light(queue_, file, stored_, error); }
+    bool in_full(const Scene& scene, uint32_t image) const override { return wanted_.in_full(scene, image); }
+    void catch_up(const Scene& scene) override {
+        if (wanted_.settled(scene)) return;
+        wait_until_idle();
+        for (const auto began = Clock::now(); !wanted_.settled(scene) && ms_since(began) < 20000; [NSThread sleepForTimeInterval:0.002]) change_pictures(scene);
+    }
     void set_overlay(Overlay* overlay) override { overlay_ = overlay; }
 
 private:
@@ -342,7 +349,7 @@ private:
         pictures_ = buffer_of(list);
     }
 
-    // Loads every picture, and paints those that the game makes itself.
+    // Gets every picture, small or in full.
     bool load_images(const Scene& scene, NSURL* packed, std::string& error) {
         list_images();
         if (scene.images.empty()) return true;
@@ -353,40 +360,24 @@ private:
         d.initialCapacity = scene.images.size();
         resident_ = [device_ newResidencySetWithDescriptor:d error:&e];
         if (!resident_) return fail(error, @"Could not keep the pictures in memory", e);
-        const size_t count = scene.images.size();
-        images_.resize(count);
-        std::vector<NSError*> problems(count);
-        id<MTLTexture> __strong* const textures = images_.data();
-        NSError* __strong* const problem = problems.data();
-        dispatch_apply(count, DISPATCH_APPLY_AUTO, ^(size_t i) {
-            if (scene.images[i].painting) return;
-            @autoreleasepool {
-                NSError* why = nil;
-                textures[i] = pictures.load(scene.images[i], &why);
-                problem[i] = why;
-            }
-        });
-        if (!painted_.start(painter_, pictures, scene, images_, &e)) return fail(error, @"Could not paint the finishes", e);
-        for (size_t i = 0; i < count; ++i) {
-            if (!images_[i]) return fail(error, [NSString stringWithFormat:@"Could not read the picture %s", scene.images[i].name.c_str()], problems[i]);
-            [resident_ addAllocation:images_[i]];
-        }
+        if (!wanted_.start(device_, painter_, pictures, scene, images_, &e)) return fail(error, @"Could not get the pictures", e);
+        for (id<MTLTexture> t : images_) [resident_ addAllocation:t];
         [resident_ commit];
         [queue_ addResidencySet:resident_];
         list_images();
         return true;
     }
 
-    // Shows the finishes that were painted since the last frame. New lists are made instead of changing the old ones,
+    // Shows the pictures that came since the last frame. New lists are made instead of changing the old ones,
     // which the frames on their way still read. The old pictures stay for as long as those need them.
-    void change_finishes(const Scene& scene) {
+    void change_pictures(const Scene& scene) {
         ++drawn_;
         const auto gone = std::find_if(replaced_.begin(), replaced_.end(), [&](const auto& r) { return drawn_ - r.first < uint64_t(kFramesInFlight); });
         for (auto r = replaced_.begin(); r != gone; ++r) [resident_ removeAllocation:r->second];
         const bool fewer = gone != replaced_.begin();
         replaced_.erase(replaced_.begin(), gone);
 
-        const PaintedImages::Change change = painted_.update(scene, images_, shown_materials_);
+        const SceneImages::Change change = wanted_.update(scene, images_, shown_materials_);
         for (id<MTLTexture> t : change.added) [resident_ addAllocation:t];
         for (id<MTLTexture> t : change.removed) replaced_.push_back({drawn_, t});
         if (change.shows) {
@@ -1027,7 +1018,7 @@ private:
     std::vector<id<MTLTexture>> images_;  // One for each of the scene's.
     id<MTLResidencySet> resident_;        // Keeps those where the graphics chip can reach them.
     std::shared_ptr<FinishPainter> painter_ = std::make_shared<FinishPainter>();
-    PaintedImages painted_;
+    SceneImages wanted_;                  // What those should be.
     std::vector<GpuMaterial> shown_materials_;
     std::vector<std::pair<uint64_t, id<MTLTexture>>> replaced_;  // Pictures no longer shown, and since which frame.
     uint64_t drawn_ = 0;
