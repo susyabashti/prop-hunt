@@ -5,9 +5,11 @@ their pictures as files. Shots made with finish/preview.py go in OUT/img. Needs 
 """
 import base64
 import gzip
+import html
 import importlib
 import json
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -89,11 +91,22 @@ def light_prop(job):
     return small
 
 
+def filled(words):
+    """The page itself, with this map's words in it. Pictures from the game come first, once there are any."""
+    say = {k: html.escape(v) for k, v in words.pop("page").items()}
+    say["game"] = """    <h2>In the game, on your Mac</h2>
+    <p class="lead">{gameLead}</p>
+    <div class="shots" id="game"></div>
+""".format(**say) if "game" in words else ""
+    return re.sub(r"\{\{(\w+)\}\}", lambda m: say[m[1]], open(os.path.join(HERE, "finished.html")).read())
+
+
 def main(name, model, build, out):
     layout = importlib.import_module(name).build()
     words = json.load(open(os.path.join(HERE, name + ".finished.json")))
     for sub in ("lib", "tex", "img"):
         os.makedirs(os.path.join(out, sub), exist_ok=True)
+    open(os.path.join(out, "index.html"), "w").write(filled(words))
     objects = pack.sample(name, build, "")[0]
     d = layout.everything()
     page = dict(id=d["id"], sunHeading=layout.sun_heading, solids=[pack.drawn(s) for s in d["solids"] if s["look"] != "unseen"],
@@ -113,8 +126,8 @@ def main(name, model, build, out):
         with ThreadPoolExecutor(3) as pool:
             small = list(pool.map(light_prop, [(os.path.join(folder, p["model"]), os.path.join(tmp, p["id"] + ".glb")) for p in props]))
         json.dump({p["id"]: apart(s, p["id"], out, 512) for p, s in zip(props, small)}, open(os.path.join(out, name + "-things.json"), "w"))
-    for file, to in (("finished.html", "index.html"), ("styles.css", "styles.css"), ("finished.js", "finished.js"), ("walk.js", "walk.js")):
-        shutil.copy(os.path.join(HERE, file), os.path.join(out, to))
+    for file in ("styles.css", "finished.js", "walk.js"):
+        shutil.copy(os.path.join(HERE, file), out)
     pack.pack_three(os.path.join(out, "lib"))
     total = sum(os.path.getsize(os.path.join(b, f)) for b, _, fs in os.walk(out) for f in fs)
     print(f"{len(objects)} objects, {total / 1e6:.1f} MB")

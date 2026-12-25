@@ -1,4 +1,15 @@
 {
+ "page": {
+  "title": "Finished village plaza",
+  "about": "A sunny Mediterranean village square with plastered houses, tiled roofs, painted shutters, a stone fountain, market stalls, a tavern, a wine cellar and a lane by the sea",
+  "place": "the village",
+  "heading": "The village plaza",
+  "intro": "Map 1 in its finished look, on the layout you approved.",
+  "gameLead": "Taken from the real game. This map is fast enough there for 120 frames a second. Indoors, the picture brightens to suit the room you are in.",
+  "shotsLead": "These pictures use the light of the art book you approved, so you can see every room.",
+  "lookAlt": "The approved village: plastered houses with tiled roofs, painted shutters and a stone fountain on round cobbles",
+  "lookLead": "Every surface comes from the materials in this picture, which you approved with the props. The walls, stairs and hiding places are exactly where they were in the plain blocks."
+ },
  "rooms": [
   [-20.6, -7.1, -9.9, 5.6, 0, 3.05],
   [-12.0, -14.6, 8.6, -11.5, 0, 3.05],

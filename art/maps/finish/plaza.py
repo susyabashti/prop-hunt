@@ -72,7 +72,7 @@ def build(layout):
     roofs(f)
     furniture(f)
     square(f)
-    puddles(f)
+    f.puddles("puddle")
     fires(f)
     fronts(f)
     green(f)
@@ -391,17 +391,6 @@ def water(k, r, y, rows, sides):
     k.grid(np.stack([X, Y, Z], -1), "water", np.stack([X, Z], -1), flip=True)
 
 
-def puddles(f):
-    """Shallow water between the cobbles, a little smaller than the solid that makes it splash."""
-    for i, s in enumerate(s for s in f.solids if s.get("part") == "puddle"):
-        k = f.maker(f"puddle{i}")
-        w, h, d = s["size"]
-        t = np.linspace(0, TAU, 29)
-        edge = 1 + .10 * np.sin(t * 3 + i) + .06 * np.sin(t * 5 + 2 * i)
-        P_ = np.stack([np.stack([np.cos(t) * edge * r * w / 2, 0 * t + h, np.sin(t) * edge * r * d / 2], 1) for r in (.94, .5, 0)]) + s["at"]
-        k.grid(P_, "puddle", P_[..., [0, 2]], flip=True)
-
-
 # ---------------------------------------------------------------- fires
 
 
@@ -715,19 +704,6 @@ def _smooth(path, n=5):
 # ---------------------------------------------------------------- beyond the walls
 
 
-def _ridges(x, y, seed=11):
-    """Worn mountain ridges between 0 and 1: smooth noise folded over, at four sizes."""
-    table = np.random.default_rng(seed).random((64, 64))
-    total, high, size = 0, .5, 1.0
-    for _ in range(4):
-        i, j = np.floor(x * size).astype(int), np.floor(y * size).astype(int)
-        p, q = x * size - i, y * size - j
-        p, q = p * p * (3 - 2 * p), q * q * (3 - 2 * q)
-        n = sum(table[(i + a) % 64, (j + b) % 64] * (p if a else 1 - p) * (q if b else 1 - q) for a in (0, 1) for b in (0, 1))
-        total, high, size = total + high * (1 - np.abs(2 * n - 1)), high * .5, size * 2.1
-    return total
-
-
 def distance(f):
     """The town below, the sea and the hills. Nobody gets there."""
     k = f.maker("distance")
@@ -754,20 +730,8 @@ def distance(f):
         w, h, d = q.uniform(3, 4.6), q.uniform(3.0, 5.2), q.uniform(3.4, 5)
         y = float(land(np.float64(x), np.float64(z))) - 1.2
         k.block((w, h, d), (x, y + h / 2, z), ("plaster:cream", "plaster:ochre", "plaster:rose", "plaster:apricot")[q.integers(0, 4)], .05, skip="-y")
-        rise = w * .24
-        for sx in (-1, 1):
-            c = [(x + sx * (w / 2 + .3), y + h - .12, z + d / 2 + .3), (x + sx * (w / 2 + .3), y + h - .12, z - d / 2 - .3), (x, y + h + rise, z - d / 2 - .3), (x, y + h + rise, z + d / 2 + .3)]
-            k.face(c if sx > 0 else c[::-1], "far:roof")
-        for sz in (-1, 1):
-            c = [(x - w / 2, y + h, z + sz * d / 2), (x + w / 2, y + h, z + sz * d / 2), (x, y + h + rise, z + sz * d / 2)]
-            k.face(c if sz > 0 else c[::-1], "plaster:cream")
-        for j in range(2):
-            wx = x + (j - .5) * w * .45
-            k.quad((wx - .3, y + h * .55, z - d / 2 - .01), (wx - .3, y + h * .55 + .8, z - d / 2 - .01), (wx + .3, y + h * .55 + .8, z - d / 2 - .01), (wx + .3, y + h * .55, z - d / 2 - .01), "pane")
+        P.far_house_top(k, x, y, z, w, h, d)
     # Hills on both sides of the bay, and behind the houses.
     for seed, (cx, cz, wide, deep, high, mat) in enumerate(((-190, 120, 150, 110, 46, "far:hill"), (210, 150, 170, 120, 58, "far:hill"), (60, 380, 260, 80, 40, "far:haze"), (-160, 360, 200, 80, 30, "far:haze"),
                                                             (-60, -120, 160, 60, 44, "far:hill"), (90, -140, 170, 70, 56, "far:hill"))):
-        u, v = np.meshgrid(np.linspace(-1, 1, 97), np.linspace(-1, 1, 41))
-        shape = np.cos(u * math.pi / 2) ** 1.1 * np.cos(v * math.pi / 2) ** 1.3
-        rough = .62 + .55 * _ridges(u * 2.4 + seed * 7.3, v * 1.8 + seed * 3.1) + .10 * np.sin(u * 4 + seed)
-        k.grid(np.stack([cx + u * wide, -16 + high * shape * rough, cz + v * deep], -1), mat, np.stack([u, v], -1) * 6, flip=True)
+        P.hill(k, (cx, -16, cz), wide, deep, high, mat, seed)
