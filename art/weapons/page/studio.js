@@ -89,7 +89,7 @@ export class Studio {
     const { rig, cam } = this, H = pose.hands, G = pose.gloves; this.wearGloves(G, true);
     for (const m of L.weapon.meshes) m.material = L.mat; H.wear(L.weapon, pose.set, G.cut); H.pose(pose.clip, pose.time, pose.view); rig.add(H.root);
     if (pose.effects) { rig.add(pose.effects.root); this.flash.intensity = pose.effects.update(pose.now, H) * (pose.calm ? 0 : 1); const m = this.flash.intensity && H.point('muzzle'); if (m) this.flash.position.copy(m).addScaledVector(H.way(0, 0, 1), .05); }
-    H.camera(cam, w, h); return { mid: new THREE.Vector3(.1, -.15, -.5), reach: .6, high: 49, sky: 1.7, turn: rad(-17), env: rad(197) };
+    H.camera(cam, w, h, pose.around); return { mid: new THREE.Vector3(.1, -.15, -.5), reach: .6, high: 49, sky: 1.7, turn: rad(-17), env: rad(197) };
   }
   blit(ctx, w, h) { ctx.clearRect(0, 0, w, h); ctx.drawImage(this.r.domElement, 0, this.h - h, w, h, 0, 0, w, h); }
 }
