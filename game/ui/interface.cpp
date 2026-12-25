@@ -49,7 +49,7 @@ void Interface::back() {
     trail_ = trail;
 }
 
-bool Interface::wants_pointer() const { return screen_ != Screen::kMatch || stage_ == Stage::kMatchOver || hunters_wait(); }
+bool Interface::wants_pointer() const { return dialog_ != Dialog::kNone || screen_ != Screen::kMatch || stage_ == Stage::kMatchOver || hunters_wait(); }
 
 void Interface::notify(std::string message) {
     note_ = std::move(message);
@@ -83,6 +83,10 @@ void Interface::handle(const InputEvent& e) {
         scores_ = false;
         if (screen_ == Screen::kMatch && stage_ != Stage::kMatchOver) show(Screen::kPause);
     }
+    if (press && wants_text()) {
+        if (e.key == Key::kDelete && !code_.empty()) code_.pop_back();
+        if (e.key == Key::kSpace) return;  // Part of the text, not a press of the button in focus.
+    }
     ui_.handle(e);
 }
 
@@ -95,6 +99,7 @@ Rect Interface::whole() const {
 }
 
 void Interface::update(float seconds, float2 pixels, const MenuState& menu, const HudState& hud) {
+    const bool was_joining = menu_.joining || menu.joining;
     pixels_ = pixels;
     menu_ = menu;
     hud_ = &hud;
@@ -104,6 +109,7 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
     ui_.paint.set_small_text(screen_ == Screen::kMatch ? 1 : settings.text_scale());
 
     // The game decides when a match or a lobby begins and ends. The screens follow.
+    const bool was_playing = in_match_ || in_lobby_;
     if (hud.in_match != in_match_) {
         in_match_ = hud.in_match;
         show(in_match_ ? Screen::kMatch : menu.in_lobby ? Screen::kLobby : Screen::kMain);
@@ -113,7 +119,18 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
     in_lobby_ = menu.in_lobby;
     if (hud.stage == Stage::kMatchOver && stage_ != Stage::kMatchOver && in_match_) show(Screen::kMatch);  // The result replaces whatever is open.
     stage_ = hud.stage;
+    if (menu.problem != problem_) {
+        if (!menu.problem.empty()) {
+            open(Dialog::kProblem);
+            problem_ = menu.problem;
+            problem_title_ = was_playing ? "The match ended" : was_joining ? "Could not join" : "Could not start";
+        }
+        else if (dialog_ != Dialog::kProblem) problem_.clear();
+    }
     age_ += seconds;
+    dialog_age_ += seconds;
+    closing_age_ += seconds;
+    copied_age_ += seconds;
     leaving_age_ += seconds;
     note_age_ += seconds;
 
@@ -146,6 +163,7 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
         ui_.asleep = false;
     }
     ui_.paint.push(origin, s);
+    ui_.asleep = dialog_ != Dialog::kNone;
     if (screen_ == Screen::kMatch) {
         ui_.paint.push_opacity(ease_out(here));
         draw(screen_);
@@ -161,6 +179,8 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
         ui_.paint.pop();
         ui_.paint.pop();
     }
+    ui_.asleep = false;
+    draw_dialog();
     if (note_age_ < 3.5f) {
         const float show_note = saturate(note_age_ / 0.2f) * saturate((3.5f - note_age_) / 0.3f);
         const TextStyle t = body(16, kPaper);

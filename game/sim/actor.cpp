@@ -207,7 +207,7 @@ struct Step {
         a.locked = false;
         // Upright again, facing the way it faced.
         const float3 front = rotate(a.turn, {0, 0, 1});
-        const Quat upright = turned_by(std::atan2(front.x, front.z));
+        const Quat upright = turned_by(atan2(front.x, front.z));
         float3 at = a.motion.position + float3(0, 0.02f, 0);
         Skip skip;
         skip.self = around.self;
@@ -415,7 +415,7 @@ void give_weapons(Actor& a, const Loadout& loadout) {
 
 bool take_form(Actor& a, int form, const StepAround& around) {
     const float3 front = rotate(a.turn, {0, 0, 1});
-    const Quat upright = turned_by(std::atan2(front.x, front.z));
+    const Quat upright = turned_by(atan2(front.x, front.z));
     Skip skip;
     skip.self = around.self;
     skip.living = true;

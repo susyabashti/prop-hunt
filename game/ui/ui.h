@@ -76,7 +76,7 @@ public:
 
     // --- Focus ---
     void focus_first(WidgetId w);                     // Where the keyboard starts on this screen.
-    void main_action(WidgetId w) { main_ = w; }       // Return and the top controller button press this one, whatever has the focus.
+    void main_action(WidgetId w) { if (!asleep) main_ = w; }       // Return and the top controller button press this one, whatever has the focus.
     WidgetId focus() const { return show_focus_ ? focus_ : 0; }
     bool focus_moved_sideways() const { return sideways_ && !asleep; }  // Since the last frame, with keys or a stick.
     void set_focus(WidgetId w) { focus_ = w; }

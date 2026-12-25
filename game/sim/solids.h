@@ -60,7 +60,8 @@ struct RayHit {
     float distance = 0;
     float3 point, normal;
     uint32_t body = 0;     // 0 is the map.
-    Material material = Material::kStone;  // Only set for the map.
+    Material material = Material::kStone;  // Only set for the map, like the next.
+    bool see_through = false;
 };
 
 class Solids {

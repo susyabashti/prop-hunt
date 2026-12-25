@@ -100,7 +100,7 @@ void Interface::party() {
         p.fill(add, mix(kInk.with(0.32f), kPaper.with(0.25f), press.hover), 18);
         ui_.dashed_box(add, 18, 3, 6, kPaper.with(0.85f));
         p.icon("add", around(add.centre() + float2(0, max(press.raise, 0.f) * 0.4f), 26, 26), kPaper);
-        if (press.clicked || ui_.pressed(Key::kP)) ask(Request::What::kInvite);
+        if (press.clicked || ui_.pressed(Key::kP)) open_friends(false);
     }
 }
 
@@ -108,13 +108,15 @@ void Interface::finding() {
     Painter& p = ui_.paint;
     ui_.paper({64, 344, 420, 158});
     ui_.spinner({115, 393}, 22, 8, 46);
-    p.text("Finding a match", 158, 364.7f, display(28));
-    p.text("Usually under a minute", 158, 399, body(15, kMute, Font::kBody));
+    p.text(menu_.joining ? "Joining a friend" : "Finding a match", 158, 364.7f, display(28));
+    p.text(menu_.joining ? "Waiting for their computer" : "Usually under a minute", 158, 399, body(15, kMute, Font::kBody));
     p.digits(clock_text(std::floor(menu_.finding_seconds)), 462, 378, display(26).at(Align::kRight));
     std::string wanted = std::to_string(profile.team_size) + " v " + std::to_string(profile.team_size) + ", ";
     int left = 0;
     for (int m = 0; m < kMapCount; ++m) left += profile.maps >> m & 1;
-    if (left == kMapCount) {
+    if (menu_.joining) {
+        wanted = "They choose the map";
+    } else if (left == kMapCount) {
         wanted += "any map";
     } else {
         for (int m = 0; m < kMapCount; ++m)
@@ -254,7 +256,7 @@ void Interface::lobby_team(Rect r, bool hunters) {
             const float w = p.measure("Invite a friend", t) + 30, x = row.x + (row.w - w) * 0.5f;
             p.icon("add", {x, row.y + 23, 20, 20}, kPaper);
             p.text("Invite a friend", x + 30, row.y + 22, t);
-            if (press.clicked) ask(Request::What::kInvite);
+            if (press.clicked) open_friends(false);
         } else {
             ui_.dashed_box(row, 20, 3, 6, kPaper.with(0.2f));
         }

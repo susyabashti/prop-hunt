@@ -1,0 +1,108 @@
+#import "app/match_pictures.h"
+
+#import <Metal/Metal.h>
+
+#include <algorithm>
+#include <chrono>
+#include <mutex>
+
+#import "app/offscreen.h"
+#import "metal/renderer.h"
+#include "play/rehearsal.h"
+
+namespace ph {
+namespace {
+
+void print_times(const char* what, std::vector<double>& ms) {
+    if (ms.empty()) return;
+    std::sort(ms.begin(), ms.end());
+    double sum = 0;
+    for (double v : ms) sum += v;
+    printf("%-16s %6.2f ms average, %6.2f at the 99th percentile, %6.2f worst\n", what, sum / double(ms.size()), ms[size_t(double(ms.size() - 1) * 0.99)], ms.back());
+}
+
+}  // namespace
+
+bool run_match(const std::vector<std::string>& args, int& code) {
+    const bool pictures = has_option(args, "--match-pictures"), bench = has_option(args, "--match-benchmark");
+    if (!pictures && !bench) return false;
+    code = 1;
+    unsigned w = 0, h = 0;
+    if (sscanf(option(args, "--size", bench ? "3456x2234" : "1920x1200").c_str(), "%ux%u", &w, &h) != 2 || w < 16 || h < 16 || w > 8192 || h > 8192) {
+        fprintf(stderr, "--size must look like 1920x1200\n");
+        return true;
+    }
+    MapId map = MapId::kVillage;
+    for (int i = 0; i < kMapCount; ++i)
+        if (option(args, "--map", "") == map_folder(MapId(i))) map = MapId(i);
+    const Team team = option(args, "--side", "hunter") == "prop" ? Team::kProps : Team::kHunters;
+    const std::string content = content_folder(args);
+
+    id<MTLDevice> device = MTLCreateSystemDefaultDevice();
+    Scene scene;
+    std::string error;
+    const std::unique_ptr<MatchScene> show = MatchScene::create(content, map, scene, error);
+    std::unique_ptr<Renderer> renderer;
+    if (show) renderer = Renderer::create(device, [NSBundle.mainBundle URLForResource:@"shaders" withExtension:@"metallib"], scene, MTLPixelFormatBGRA8Unorm, error);
+    if (!renderer) {
+        fprintf(stderr, "%s\n", error.c_str());
+        return true;
+    }
+    renderer->resize(w, h);
+    MTLTextureDescriptor* d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm width:w height:h mipmapped:NO];
+    d.usage = MTLTextureUsageRenderTarget;
+    d.storageMode = MTLStorageModePrivate;
+    id<MTLTexture> target = [device newTextureWithDescriptor:d];
+
+    std::mutex lock;
+    std::vector<double> gpu, cpu, apart, game;
+    double last_end = 0;
+    uint64_t triangles = 0, shadow_triangles = 0;
+    uint32_t draws = 0;
+    int frames = 0, saved = 0;
+    auto shown = std::chrono::steady_clock::now();
+    const bool played = rehearse(content, map, team, scene, *show, [&](const Session&, const char* picture) {
+        // What the match itself took since the last frame was handed over.
+        if (frames > 240) game.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - shown).count());
+        @autoreleasepool {
+            renderer->draw(scene, show->camera(), float(frames) / 120, target, nil, [&, frame = frames](const FrameTiming& t) {
+                std::lock_guard<std::mutex> hold(lock);
+                if (frame > 240) {
+                    gpu.push_back(t.gpu_ms);
+                    cpu.push_back(t.cpu_ms);
+                    apart.push_back((t.gpu_end - last_end) * 1000);
+                    triangles = std::max(triangles, t.triangles);
+                    shadow_triangles = std::max(shadow_triangles, t.shadow_triangles);
+                    draws = std::max(draws, t.draws);
+                }
+                last_end = t.gpu_end;
+            });
+            if (picture && pictures) {
+                renderer->wait_until_idle();
+                NSString* path = [NSString stringWithFormat:@"%s/%s-%02d-%s.png", option(args, "--match-pictures", ".").c_str(), team == Team::kProps ? "prop" : "hunter", saved, picture];
+                if (save_png(device, target, path)) ++saved;
+                else fprintf(stderr, "Could not write %s\n", path.UTF8String);
+            }
+        }
+        ++frames;
+        shown = std::chrono::steady_clock::now();
+    }, error);
+    renderer->wait_until_idle();
+    if (!played) {
+        fprintf(stderr, "%s\n", error.c_str());
+        return true;
+    }
+    std::lock_guard<std::mutex> hold(lock);
+    printf("%s, %ux%u, %d frames, %d pictures\n", device.name.UTF8String, w, h, frames, saved);
+    if (bench) {
+        print_times("between frames", apart);
+        print_times("graphics chip", gpu);
+        print_times("drawing", cpu);
+        print_times("the match", game);
+        printf("at most %.2f million triangles, %.2f million in shadows, %u draws\n", double(triangles) / 1e6, double(shadow_triangles) / 1e6, draws);
+    }
+    code = 0;
+    return true;
+}
+
+}  // namespace ph

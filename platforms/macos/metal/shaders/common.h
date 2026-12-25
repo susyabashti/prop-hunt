@@ -118,7 +118,8 @@ inline float sun_visible_in(int c, float3 p, float3 n, float turn, depth2d_array
     }
     float search = max(0.16f, 3 * texel) * to_uv, total = 0, blockers = 0;
     for (int i = 0; i < 8; ++i) {
-        float d = map.sample(nearest, uv + spiral_point(i, 8, turn) * search, uint(c), level(0));
+        // The first look is at the point itself, or the shadow of something thin, like a hat's brim, has bright specks in it.
+        float d = map.sample(nearest, uv + (i ? spiral_point(i, 8, turn) * search : float2(0)), uint(c), level(0));
         if (d < q.z - bias) { total += d; ++blockers; }
     }
     if (blockers == 0) return 1;
