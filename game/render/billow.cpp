@@ -1,6 +1,7 @@
 #include "render/billow.h"
 
 #include <algorithm>
+#include <array>
 
 namespace ph {
 namespace {
@@ -53,7 +54,7 @@ std::vector<uint8_t> make_billow_picture() {
     for (int y = 0; y < n; ++y)
         for (int x = 0; x < n; ++x) {
             const float u = (float(x) + 0.5f) / n, v = (float(y) + 0.5f) / n;
-            const float h = 0.60f * lumps(u, v, 5, 11) + 0.28f * lumps(u, v, 11, 23) + 0.12f * lumps(u, v, 23, 37);
+            const float h = 0.70f * lumps(u, v, 5, 11) + 0.24f * lumps(u, v, 10, 23) + 0.06f * lumps(u, v, 19, 37);
             height[size_t(y * n + x)] = h;
             low = min(low, h), high = max(high, h);
         }
@@ -79,9 +80,9 @@ int order_sprites(const std::vector<GpuSprite>& sprites, const GpuFrame& f, GpuS
         float away;
         uint32_t which;
     };
-    static thread_local std::vector<Place> places;
-    places.clear();
-    for (size_t i = 0; i < sprites.size(); ++i) {
+    std::array<Place, size_t(kMostSprites) * 2> places;
+    size_t count = 0;
+    for (size_t i = 0; i < sprites.size() && count < places.size(); ++i) {
         const GpuSprite& s = sprites[i];
         const float reach = max(s.at_size.w, s.along.w) * 1.42f;
         const float4 c = f.view_projection * float4(s.at_size.xyz(), 1);
@@ -89,12 +90,12 @@ int order_sprites(const std::vector<GpuSprite>& sprites, const GpuFrame& f, GpuS
         if (c.w < -reach) continue;
         const float beside = c.w + reach * 2;
         if (abs(c.x) > beside + reach * f.projection.c[0].x || abs(c.y) > beside + reach * f.projection.c[1].y) continue;
-        places.push_back({c.w, uint32_t(i)});
+        places[count++] = {c.w, uint32_t(i)};
     }
-    std::sort(places.begin(), places.end(), [](const Place& a, const Place& b) { return a.away != b.away ? a.away > b.away : a.which < b.which; });
-    const size_t skip = places.size() > size_t(most) ? places.size() - size_t(most) : 0;
-    for (size_t i = skip; i < places.size(); ++i) out[i - skip] = sprites[places[i].which];
-    return int(places.size() - skip);
+    std::sort(places.begin(), places.begin() + long(count), [](const Place& a, const Place& b) { return a.away != b.away ? a.away > b.away : a.which < b.which; });
+    const size_t skip = count > size_t(most) ? count - size_t(most) : 0;
+    for (size_t i = skip; i < count; ++i) out[i - skip] = sprites[places[i].which];
+    return int(count - skip);
 }
 
 }  // namespace ph

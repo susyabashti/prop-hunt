@@ -129,8 +129,8 @@ void Effects::puffs(float3 middle, float3 reach, float size, int count, float3 c
         m.fall = -0.5f;
         m.colour = random_colour_near(colour, 0.05f);
         m.to = size * random(0.80f, 1.25f);
-        m.from = m.to * 0.55f;
-        m.grown = 0.30f;
+        m.from = m.to * 0.70f;
+        m.grown = 0.25f;
         m.life = life * random(0.75f, 1.15f);
         m.wears_from = 0.18f;
         m.softness = 0.16f;
@@ -152,7 +152,7 @@ void Effects::glints(float3 middle, float3 reach, int count, float size, float s
         m.velocity = way * (speed * random(0.7f, 1.25f));
         m.drag = 5.5f;
         m.fall = 0.6f;
-        m.glow = (i % 3 == 0 ? float3(1, 0.93f, 0.80f) : kSunny) * 9.f;
+        m.glow = i % 3 == 0 ? float3(1, 0.93f, 0.80f) * 9.f : kSunny * 5.f;
         m.from = size * 0.3f;
         m.to = size * random(0.6f, 1.25f);
         m.grown = 0.25f;
@@ -180,6 +180,22 @@ void Effects::drops(float3 at, float3 way, float spread, int count, float size, 
         m.floor = floor;
         add(m);
     }
+}
+
+// A flat wet spot that dries up.
+void Effects::spill(float3 at, float size, float3 colour, float life) {
+    Mote m;
+    m.kind = PH_SPRITE_SPOT;
+    m.at = at + float3(0, 0.005f, 0);
+    m.colour = colour;
+    m.opacity = 0.85f;
+    m.from = size * 0.45f;
+    m.to = size;
+    m.grown = 0.12f;
+    m.life = life;
+    m.wears_from = 0.45f;
+    m.turn = random(0, 2 * kPi);
+    born_.push_back(m);
 }
 
 void Effects::pieces_of(int form, float3 middle, float3 reach, int count, float size, float3 push, float speed, float floor, float life) {
@@ -261,15 +277,15 @@ void Effects::fire(int who, float3 at, float3 along, int weapon) {
     for (int i = 0; i < clouds; ++i) {
         Mote s;
         s.at = at + along * random(0.02f, 0.10f);
-        s.velocity = (along + random_direction() * 0.22f) * random(1.2f, 3.2f);
+        s.velocity = (along + random_direction() * 0.22f) * (random(1.2f, 3.2f) * (gun->points > 3 ? 1.f : 0.5f));
         s.drag = 6.5f;
         s.fall = -0.35f;
         s.curl = 0.5f;
         s.colour = hex(0xE9E4DC);
-        s.opacity = 0.17f + 0.08f * gun->smoke;
-        s.softness = 0.75f;
+        s.opacity = 0.16f + 0.10f * gun->smoke;
+        s.softness = 1;
         s.from = 0.018f;
-        s.to = random(0.06f, 0.11f) * (0.75f + 0.35f * gun->smoke);
+        s.to = random(0.08f, 0.14f) * (0.75f + 0.35f * gun->smoke);
         s.grown = 0.55f;
         s.wears_from = 0.10f;
         s.life = random(0.35f, 0.65f);
@@ -315,7 +331,7 @@ void Effects::hold(int who, float3 at, float3 along, float seconds) {
         m.drag = 0.5f;
         m.curl = 0.45f;
         m.colour = hex(0xEFEBE4);
-        m.opacity = 0.34f * saturate(b.heat * 1.6f);
+        m.opacity = 0.55f * saturate(b.heat * 1.6f);
         m.from = 0.007f;
         m.to = 0.034f;
         m.grown = 1;
@@ -340,24 +356,12 @@ void Effects::eject(float3 port, float3 velocity, int weapon, float floor) {
     b.turn = between({0, 1, 0}, aside(way));
     b.axis = normalize(cross(way, {0, 1, 0}) + random_direction() * 0.5f);
     b.spin = random(16, 34) * (random(0, 1) < 0.5f ? -1.f : 1.f);
-    b.size = shell ? 1.1f : 1.25f;
+    b.size = shell ? 0.95f : 0.9f;
     b.bounce = shell ? 0.32f : 0.5f;
     b.life = random(3.0f, 4.0f);
     b.floor = floor;
     b.rest = Bit::kOnItsSide;
     add(b);
-    Mote m;  // A breath of smoke from the port.
-    m.at = port;
-    m.velocity = velocity * 0.25f;
-    m.drag = 5;
-    m.colour = hex(0xE9E4DC);
-    m.opacity = 0.16f;
-    m.softness = 0.8f;
-    m.from = 0.01f;
-    m.to = 0.045f;
-    m.life = 0.35f;
-    m.wears_from = 0.1f;
-    add(m);
 }
 
 void Effects::tracer(float3 from, float3 to) {
@@ -412,9 +416,9 @@ void Effects::impact(float3 at, float3 normal, Material material, bool mark) {
         m.curl = 0.3f;
         m.colour = random_colour_near(dust, 0.06f);
         m.opacity = plume ? 0.85f : 0.6f;
-        m.softness = 0.32f;
-        m.from = 0.018f;
-        m.to = plume ? random(0.05f, 0.085f) : random(0.045f, 0.07f);
+        m.softness = 0.8f;
+        m.from = 0.02f;
+        m.to = plume ? random(0.07f, 0.12f) : random(0.06f, 0.10f);
         m.grown = 0.4f;
         m.wears_from = 0.12f;
         m.life = random(0.32f, 0.55f);
@@ -456,27 +460,38 @@ void Effects::impact(float3 at, float3 normal, Material material, bool mark) {
 }
 
 void Effects::hit(float3 at, float3 normal, Material material, int form) {
-    // A warm wink where the shot lands, chips of the thing itself, and a few drops if it holds something.
+    // A warm wink where the shot lands, a little dust, chips of the thing itself, and a few drops if it holds something.
     Mote m;
     m.kind = PH_SPRITE_GLOW;
     m.at = at + normal * 0.03f;
-    m.glow = float3(1, 0.55f, 0.20f) * 7.f;
-    m.from = 0.10f;
-    m.to = 0.22f;
+    m.glow = float3(1, 0.55f, 0.20f) * 6.f;
+    m.from = 0.12f;
+    m.to = 0.26f;
     m.life = 0.09f;
     m.wears_from = 0;
     add(m);
-    for (int i = 0; i < 4; ++i) {
+    m.kind = PH_SPRITE_FLARE;
+    m.at = at + normal * 0.05f;
+    m.glow = float3(1, 0.80f, 0.50f) * 16.f;
+    m.colour = float3(6.f);
+    m.from = 0.12f;
+    m.to = 0.24f;
+    m.life = 0.065f;
+    m.turn = random(0, 2 * kPi);
+    add(m);
+    for (int i = 0; i < 7; ++i) {
         m = {};
-        m.at = at + normal * 0.03f;
-        m.velocity = (normal + random_direction() * 0.6f) * random(0.7f, 1.8f);
-        m.drag = 6;
-        m.colour = mix(hex(0xF6EEDF), dust_of(material), 0.45f);
-        m.softness = 0.22f;
-        m.from = 0.025f;
-        m.to = random(0.06f, 0.10f);
-        m.wears_from = 0.12f;
-        m.life = random(0.28f, 0.45f);
+        m.at = at + normal * 0.02f;
+        m.velocity = (normal + random_direction() * 0.9f) * random(0.9f, 2.6f);
+        m.drag = 7;
+        m.colour = random_colour_near(mix(hex(0xEFE3D2), dust_of(material), 0.6f), 0.06f);
+        m.opacity = 0.7f;
+        m.softness = 0.85f;
+        m.from = 0.02f;
+        m.to = random(0.07f, 0.13f);
+        m.grown = 0.5f;
+        m.wears_from = 0.05f;
+        m.life = random(0.25f, 0.45f);
         m.turn = random(0, 2 * kPi);
         add(m);
     }
@@ -520,8 +535,9 @@ void Effects::change_form(float3 base, float3 size) {
     const float mean = clamp((half.x + half.y + half.z) / 3, 0.12f, 0.75f);
     // Thick enough to cover the moment one shape becomes another, and gone soon after.
     const int count = int(clamp(9 + mean * 14, 10, 18));
-    puffs(middle, half * 0.72f, mean * 0.80f, count, hex(0xFBF3E6), 1.1f + mean * 1.6f, 0.62f);
-    puffs(middle, half * 0.25f, mean * 0.95f, 3, hex(0xFBF3E6), 0.3f, 0.42f);
+    puffs(middle, half * 0.72f, mean * 0.80f, count, hex(0xEFE3D2), 1.1f + mean * 1.6f, 0.62f);
+    puffs(middle, half * 0.25f, mean * 0.95f, 3, hex(0xEFE3D2), 0.3f, 0.42f);
+    puffs(base + float3(0, half.y * 0.25f, 0), float3(half.x, half.y * 0.2f, half.z) * 0.95f, mean * 0.50f, 9, hex(0xEFE3D2), 1.0f + mean, 0.50f);
     glints(middle, half * 0.9f, 11, 0.07f + mean * 0.09f, 2.4f + mean * 3.2f, 0.55f);
     // Short bright lines straight outwards.
     const float turn = random(0, 2 * kPi);
@@ -566,25 +582,15 @@ void Effects::pop(float3 middle, int form, float3 push, float floor) {
     pieces_of(form, middle, half, int(clamp(14 + mean * 34, 16, 40)), clamp(0.45f + mean * 1.15f, 0.5f, 1.35f), push, 2.0f + mean * 2.4f, floor, 1.7f);
     if (matter.liquid) {
         drops(middle, normalize(push * 0.3f + float3(0, 1, 0)), 0.9f, int(18 + mean * 24), 0.020f + mean * 0.022f, 2.2f + mean * 2.4f, hex(matter.liquid), floor);
-        Mote ring;
-        ring.kind = PH_SPRITE_RIPPLE;
-        ring.at = float3(middle.x, floor + 0.006f, middle.z);
-        ring.colour = mix(hex(matter.liquid), float3(1.f), 0.25f);
-        ring.opacity = 0.85f;
-        ring.from = mean * 0.5f;
-        ring.to = mean * 2.6f;
-        ring.grown = 0.9f;
-        ring.life = 0.75f;
-        ring.wears_from = 0.05f;
-        add(ring);
+        spill(float3(middle.x, floor, middle.z), mean * 1.5f, hex(matter.liquid), 2.6f);
     }
 }
 
 void Effects::pop_decoy(float3 middle, int form, float floor) {
     const float3 half = form >= 0 && size_t(form) < form_table().size() ? form_table()[size_t(form)].size * 0.5f : float3(0.3f);
     const float mean = clamp((half.x + half.y + half.z) / 3, 0.14f, 0.7f);
-    puffs(middle, half * 0.45f, mean * 0.55f, 9, hex(0xFFF8EC), 1.8f + mean * 1.6f, 0.42f);
-    for (int i = 0; i < 64; ++i) {
+    puffs(middle, half * 0.45f, mean * 0.55f, 9, hex(0xF4EADB), 1.8f + mean * 1.6f, 0.42f);
+    for (int i = 0; i < 84; ++i) {
         const float3 way = random_direction();
         Bit b;
         b.mesh = shapes_.mesh(PieceShape::kConfetti, uint32_t(i));
@@ -612,10 +618,11 @@ void Effects::pop_decoy(float3 middle, int form, float floor) {
         b.material = shapes_.star;
         b.at = middle;
         b.velocity = float3(ph::cos(a), random(1.0f, 1.9f), ph::sin(a)) * (random(1.6f, 2.3f) * (0.8f + 0.7f * mean));
-        b.axis = normalize(float3(ph::cos(a), 0.4f, ph::sin(a)));
-        b.turn = turned_by(random(0, 6));
+        // Each turns like a wheel, with its face to whoever it flies towards.
+        b.axis = normalize(float3(ph::cos(a), random(-0.1f, 0.5f), ph::sin(a)));
+        b.turn = around(b.axis, random(0, 6)) * between({0, 0, 1}, b.axis);
         b.spin = random(5, 9) * (i % 2 ? 1.f : -1.f);
-        b.size = random(0.75f, 1.2f) * (0.7f + 0.9f * mean);
+        b.size = random(0.95f, 1.5f) * (0.75f + 0.9f * mean);
         b.drag = 0.9f;
         b.bounce = 0.45f;
         b.life = random(0.95f, 1.3f);
@@ -700,7 +707,7 @@ void Effects::bang(float3 at, float floor) {
         m.drag = 4.2f;
         m.fall = -0.25f;
         m.curl = 0.4f;
-        m.colour = random_colour_near(hex(0xF1ECE4), 0.05f);
+        m.colour = random_colour_near(hex(0xE6DED3), 0.05f);
         m.softness = 0.22f;
         m.grown = 0.35f;
         m.wears_from = 0.30f;
@@ -709,7 +716,7 @@ void Effects::bang(float3 at, float floor) {
         m.spin = random(-0.5f, 0.5f);
         add(m);
     }
-    puffs(at + float3(0, 0.15f, 0), float3(0.3f, 0.3f, 0.3f), 0.46f, 9, hex(0xF6F1E9), 2.6f, 1.15f);
+    puffs(at + float3(0, 0.15f, 0), float3(0.3f, 0.3f, 0.3f), 0.46f, 9, hex(0xEAE3D9), 2.6f, 1.15f);
 }
 
 // --- The ground ---
@@ -718,23 +725,23 @@ void Effects::land(float3 at, float radius, float strength, Material ground) {
     if (ground == Material::kWater) return splash(at, radius, strength);
     const float3 dust = dust_of(ground);
     radius = clamp(radius, 0.08f, 1.1f);
-    const int count = int(clamp(8 + radius * 14, 9, 18));
+    const int count = int(clamp(12 + radius * 22, 14, 28));
     const float turn = random(0, 2 * kPi);
     for (int i = 0; i < count; ++i) {
         const float a = turn + 2 * kPi * (float(i) + random(-0.3f, 0.3f)) / float(count);
         const float3 way(ph::cos(a), 0, ph::sin(a));
         Mote m;
-        m.to = (0.05f + radius * 0.24f) * random(0.75f, 1.2f) * (0.55f + 0.45f * strength);
-        m.from = m.to * 0.45f;
+        m.to = (0.06f + radius * 0.34f) * random(0.7f, 1.25f) * (0.55f + 0.45f * strength);
+        m.from = m.to * 0.40f;
         m.at = at + way * (radius * 0.85f) + float3(0, m.to * 0.35f, 0);
         m.velocity = (way + float3(0, random(0.10f, 0.30f), 0)) * ((0.7f + 1.9f * strength) * (0.6f + radius));
         m.drag = 5.5f;
         m.fall = -0.15f;
         m.colour = random_colour_near(dust, 0.06f);
-        m.opacity = 0.45f + 0.35f * strength;
-        m.softness = 0.42f;
-        m.grown = 0.5f;
-        m.wears_from = 0.10f;
+        m.opacity = 0.30f + 0.25f * strength;
+        m.softness = 0.80f;
+        m.grown = 0.6f;
+        m.wears_from = 0.05f;
         m.life = random(0.40f, 0.70f) * (0.75f + 0.4f * radius);
         m.turn = random(0, 2 * kPi);
         m.spin = random(-1, 1);
@@ -749,15 +756,15 @@ void Effects::splash(float3 at, float radius, float strength) {
         m.kind = PH_SPRITE_RIPPLE;
         m.at = at + float3(0, 0.006f + 0.002f * float(i), 0);
         m.colour = hex(0xEAF6F6);
-        m.opacity = i ? 0.55f : 0.9f;
+        m.opacity = i ? 0.6f : 0.9f;
         m.from = radius * (i ? 0.2f : 0.7f);
-        m.to = (0.10f + radius * 2.3f) * (0.6f + 0.6f * strength) * (i ? 0.7f : 1.f);
+        m.to = (0.16f + radius * 2.7f) * (0.6f + 0.6f * strength) * (i ? 0.7f : 1.f);
         m.grown = 0.95f;
         m.wears_from = 0.08f;
         m.life = (0.6f + 0.5f * strength) * (i ? 1.25f : 1.f);
         add(m);
     }
-    const int crown = int(6 + 22 * strength * (0.4f + min(radius, 0.8f)));
+    const int crown = int(8 + 44 * strength * (0.4f + min(radius, 0.8f)));
     const float turn = random(0, 2 * kPi);
     for (int i = 0; i < crown; ++i) {
         const float a = turn + 2 * kPi * float(i) / float(crown);
@@ -765,15 +772,16 @@ void Effects::splash(float3 at, float radius, float strength) {
         Mote m;
         m.kind = PH_SPRITE_DROP;
         m.at = at + way * (radius * 0.8f) + float3(0, 0.02f, 0);
-        m.velocity = (way * random(0.35f, 0.75f) + float3(0, random(0.8f, 1.5f), 0)) * (1.1f + 1.8f * strength);
+        m.velocity = (way * random(0.35f, 0.75f) + float3(0, random(0.7f, 1.5f), 0)) * (1.1f + 2.2f * strength);
         m.fall = kGravity;
         m.drag = 0.5f;
         m.colour = hex(0xC4E2E4);
         m.opacity = 0.9f;
-        m.from = m.to = (0.006f + 0.014f * strength * (0.4f + min(radius, 0.8f))) * random(0.6f, 1.4f);
+        m.from = m.to = (0.009f + 0.026f * strength * (0.4f + min(radius, 0.8f))) * random(0.5f, 1.4f);
         m.life = 0.9f;
         m.wears_from = 1;
         m.floor = at.y;
+        m.on_water = true;
         add(m);
     }
     for (int i = 0; i < int(3 + 7 * strength); ++i) {  // Spray.
@@ -875,7 +883,9 @@ void Effects::update(Scene& scene, float seconds, const Ground& ground) {
         for (int s = 0; s < steps && !gone; ++s) move(m, step);
         if (!gone && m.kind == PH_SPRITE_DROP && m.at.y < m.floor) {
             gone = true;
-            if (m.seed < 0.5f) {  // Some leave a small ring where they fall.
+            if (!m.on_water) {
+                spill(float3(m.at.x, m.floor, m.at.z), m.to * 2.6f, m.colour, 1.6f);
+            } else if (m.seed < 0.5f) {  // Some leave a small ring where they fall.
                 Mote ring;
                 ring.kind = PH_SPRITE_RIPPLE;
                 ring.at = float3(m.at.x, m.floor + 0.008f, m.at.z);

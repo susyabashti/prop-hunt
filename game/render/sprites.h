@@ -19,6 +19,7 @@ PH_SHARED_BEGIN
 #define PH_SPRITE_SHOCK 8   // One quick ring. Lies flat.
 #define PH_SPRITE_DROP 9    // A drop of liquid, drawn out along a direction.
 #define PH_SPRITE_MARK 10   // A bullet mark. Lies flat.
+#define PH_SPRITE_SPOT 11   // A spot of spilled liquid. Lies flat.
 
 struct GpuSprite {
     float4 at_size;  // xyz middle, w half its width in metres
@@ -43,7 +44,7 @@ struct SpriteFrame {
 };
 
 // Which way a sprite faces.
-PH_FN bool sprite_lies_flat(int kind) { return kind == PH_SPRITE_RIPPLE || kind == PH_SPRITE_SHOCK || kind == PH_SPRITE_MARK; }
+PH_FN bool sprite_lies_flat(int kind) { return kind == PH_SPRITE_RIPPLE || kind == PH_SPRITE_SHOCK || kind >= PH_SPRITE_MARK; }
 PH_FN bool sprite_follows(int kind) {
     return kind == PH_SPRITE_WISP || kind == PH_SPRITE_TONGUE || kind == PH_SPRITE_STREAK || kind == PH_SPRITE_DROP;
 }
@@ -74,6 +75,12 @@ PH_FN SpriteFrame sprite_frame(GpuSprite s, float3 eye, float3 camera_right, flo
     return f;
 }
 
+// Smoke is a ball and not a flat square: this far in front of its middle, for something that is `size` wide from
+// there. So it wraps round what stands in it, and does not cut it in half.
+PH_FN float sprite_bulge(int kind, float2 p, float size) {
+    return kind == PH_SPRITE_PUFF ? 0.8f * size * sqrt(saturate(1.f - dot(p, p))) : 0.f;
+}
+
 PH_FN float sprite_random(float n) {
     float v = sin(n * 12.9898f + 4.137f) * 43758.547f;
     return v - floor(v);
@@ -94,15 +101,15 @@ PH_FN float4 shade_puff(float2 p, float4 billow, float4 colour, float softness, 
     // Thin parts wear through first.
     float solid = z * 0.60f + h * 0.24f + billow.w * 0.16f;
     float cut = mix(0.26f, 1.01f + softness * 0.5f, wear);
-    float alpha = smoothstep(cut - softness * 0.5f, cut + softness * 0.5f, solid) * saturate((1.f - r2) * 6.f);
-    float3 n = normalize(float3(p.x - billow.x * 0.85f, p.y - billow.y * 0.85f, z + 0.12f));
-    float lit = dot(n, l.to_sun) + (h - 0.5f) * 0.22f;
-    float steps = 0.14f + 0.60f * smoothstep(-0.10f, 0.16f, lit) + 0.26f * smoothstep(0.46f, 0.74f, lit);
+    float alpha = smoothstep(cut - softness * 0.5f, cut + softness * 0.5f, solid) * saturate((1.f - r2) * mix(7.f, 1.1f, saturate(softness)));
+    float3 n = normalize(float3(p.x - billow.x * 0.55f, p.y - billow.y * 0.55f, z + 0.10f));
+    float lit = dot(n, l.to_sun) + (h - 0.6f) * 0.30f;
+    float steps = 0.05f + 0.55f * smoothstep(-0.12f, 0.22f, lit) + 0.40f * smoothstep(0.42f, 0.80f, lit);
     // Looking towards the sun, the thin edge glows.
     float behind = saturate(-l.to_sun.z), thin = 1.f - z;
     float through = 0.55f * behind * behind * thin * thin;
     float sky = saturate(dot(n, l.up) * 0.5f + 0.5f);
-    float3 light = l.sun * ((steps + through) * (1.f / 3.14159265f)) + mix(l.below, l.above, sky) * (0.62f + 0.38f * h);
+    float3 light = l.sun * ((steps + through) * (1.f / 3.14159265f)) + mix(l.below, l.above, sky) * (0.40f + 0.50f * h);
     light = light + l.flash * (0.25f + 0.75f * smoothstep(-0.25f, 0.45f, dot(n, l.to_flash)));
     float a = alpha * colour.w;
     return float4(float3(colour.x, colour.y, colour.z) * light * a, a);
@@ -138,7 +145,7 @@ PH_FN float4 shade_flare(float2 p, float4 billow, float3 glow, float points, flo
     float inside = saturate(1.f - r / max(edge, 1e-3f));
     float heat = saturate(inside * 1.25f + 0.85f * exp(-r * r * 26.f));
     float a = smoothstep(0.f, 0.20f, inside) * (1.f - wear * wear);
-    return float4(flame_colour(heat, glow) * a, a * 0.35f);
+    return float4(flame_colour(heat, glow) * a, a * 0.8f);
 }
 
 // One flame. `p.y` runs from the muzzle at -1 to its tip at 1.
@@ -148,7 +155,7 @@ PH_FN float4 shade_tongue(float2 p, float4 billow, float3 glow, float wear) {
     float inside = saturate(1.f - abs(p.x + billow.x * 0.10f * t) / max(wide * (1.f - 0.4f * wear), 1e-3f));
     float heat = saturate(inside * 1.15f * (1.15f - 0.75f * t));
     float a = smoothstep(0.f, 0.30f, inside) * saturate((1.f - p.y * p.y) * 8.f) * (1.f - wear * wear);
-    return float4(flame_colour(heat, glow) * a, a * 0.30f);
+    return float4(flame_colour(heat, glow) * a, a * 0.7f);
 }
 
 // A clean star with four points and a little haze around it.
@@ -161,7 +168,7 @@ PH_FN float4 shade_glint(float2 p, float3 glow, float wear) {
     float core = exp(-r2 * 70.f);
     float a = (body + haze) * (1.f - wear);
     float3 c = mix(glow, float3(1.f, 1.f, 1.f) * max(glow.x, max(glow.y, glow.z)), core * 0.7f);
-    return float4(c * a, 0.f);
+    return float4(c * a, 0.85f * body * (1.f - wear));  // It covers what is behind it, or white smoke would wash it out.
 }
 
 PH_FN float4 shade_glow(float2 p, float3 glow, float wear) {
@@ -179,22 +186,25 @@ PH_FN float4 shade_streak(float2 p, float3 glow, float wear) {
     return float4(c * a, 0.f);
 }
 
-// Two rings that thin out as they spread, with foam that breaks up. Each ring has a lit and a shaded side.
+// Two rings that thin out as they spread. The side towards the sun is bright, the far side dark, and foam on the
+// first ring soon breaks up.
 PH_FN float4 shade_ripple(float2 p, float4 billow, float4 colour, float wear, SpriteLight l) {
     float r = length(p);
     if (r >= 1.f || r < 1e-3f) return float4(0.f, 0.f, 0.f, 0.f);
-    float thick = mix(0.13f, 0.035f, sqrt(wear));
-    float ragged = (billow.w - 0.5f) * 0.05f;
-    float first = (r - 0.84f + ragged) / thick, second = (r - 0.50f + ragged) / (thick * 0.9f);
-    float ring = exp(-first * first) + 0.55f * exp(-second * second);
-    float tilt = -(first * exp(-first * first) + 0.55f * second * exp(-second * second));
+    float thick = mix(0.13f, 0.06f, sqrt(wear)), ragged = (billow.w - 0.5f) * 0.08f;
+    float a1 = (r - 0.80f + ragged) / thick, a2 = (r - 0.46f + ragged) / thick;
+    float first = exp(-a1 * a1), second = 0.6f * exp(-a2 * a2);
+    float slope = -2.f * (a1 * first + a2 * second);
     float2 way = p / r;
-    float3 n = normalize(float3(way.x * tilt * 1.6f, way.y * tilt * 1.6f, 1.f));
-    float foam = smoothstep(0.38f, 0.62f, ring * (0.55f + 0.9f * billow.z) - 0.35f * wear);
-    float sun = saturate(dot(n, l.to_sun));
-    float3 light = l.sun * ((0.25f + 0.75f * sun) / 3.14159265f) + l.above;
-    float a = (0.80f * foam + 0.20f * saturate(ring)) * colour.w * (1.f - wear * wear);
-    return float4(float3(colour.x, colour.y, colour.z) * light * a, a);
+    float3 n = normalize(float3(way.x * -slope, way.y * -slope, 1.4f));
+    float shine = smoothstep(0.80f, 0.97f, dot(n, normalize(l.to_sun + float3(0.f, 0.f, 0.8f))));
+    float dark = saturate(-dot(n, l.to_sun) * 0.5f + 0.35f);
+    float foam = smoothstep(0.50f, 0.95f, first * (0.25f + 1.1f * billow.w) + 0.12f - 0.8f * wear);
+    float ring = saturate(first + second);
+    float3 light = l.sun * (0.55f / 3.14159265f) + l.above * 0.9f;
+    float3 water = l.above * (0.55f - 0.4f * dark) + l.sun * (0.30f * shine);
+    float a = ring * mix(0.50f, 0.85f, foam) * colour.w * (1.f - wear * wear);
+    return float4(mix(water, float3(colour.x, colour.y, colour.z) * light, foam) * a, a);
 }
 
 PH_FN float4 shade_shock(float2 p, float4 billow, float3 glow, float opacity, float wear) {
@@ -243,6 +253,18 @@ PH_FN float4 shade_mark(float2 p, float4 billow, float4 colour, float depth, flo
     return float4(c * a, a);
 }
 
+// A puddle with a round edge that catches the sky. It dries from the outside in.
+PH_FN float4 shade_spot(float2 p, float4 billow, float4 colour, float wear, SpriteLight l) {
+    float r = length(p);
+    float depth = 0.80f - r + (billow.w - 0.5f) * 0.75f - 0.85f * wear;
+    float a = smoothstep(0.f, 0.05f, depth) * saturate((1.f - r) * 8.f) * colour.w;
+    float edge = 1.f - smoothstep(0.02f, 0.16f, depth);
+    float3 n = normalize(float3(p.x * edge * 1.4f, p.y * edge * 1.4f, 1.f));
+    float shine = smoothstep(0.93f, 0.98f, dot(n, normalize(l.to_sun + float3(0.f, 0.f, 1.f))));
+    float3 light = l.sun * ((0.25f + 0.45f * saturate(dot(n, l.to_sun))) / 3.14159265f) + l.above * 0.7f;
+    return float4((float3(colour.x, colour.y, colour.z) * light + l.above * (0.03f + 0.22f * edge) + l.sun * (0.12f * shine)) * a, a);
+}
+
 // Everything above, chosen by kind. The result is light already multiplied by opacity, and the opacity, which
 // is 0 for light that only adds.
 PH_FN float4 shade_sprite(float2 p, float4 billow, GpuSprite s, SpriteLight l) {
@@ -259,23 +281,24 @@ PH_FN float4 shade_sprite(float2 p, float4 billow, GpuSprite s, SpriteLight l) {
     if (kind == PH_SPRITE_RIPPLE) return shade_ripple(p, billow, s.colour, wear, l);
     if (kind == PH_SPRITE_SHOCK) return shade_shock(p, billow, glow, s.colour.w, wear);
     if (kind == PH_SPRITE_DROP) return shade_drop(p, s.colour, l);
+    if (kind == PH_SPRITE_SPOT) return shade_spot(p, billow, s.colour, wear, l);
     return shade_mark(p, billow, s.colour, s.glow.x, s.glow.y, seed, wear, l);
 }
 
 // How much of a sprite is left this close to a solid surface behind it, and this close to the eye. Without
 // it, smoke would show a hard line where it meets a wall.
 PH_FN float sprite_fade(int kind, float size, float gap, float eye_distance) {
-    if (kind == PH_SPRITE_MARK || kind == PH_SPRITE_RIPPLE) return 1.f;
+    if (sprite_lies_flat(kind) && kind != PH_SPRITE_SHOCK) return 1.f;
     float near = saturate((eye_distance - 0.12f) / 0.45f);
     if (kind == PH_SPRITE_FLARE || kind == PH_SPRITE_TONGUE || kind == PH_SPRITE_STREAK) return 1.f;
-    if (kind == PH_SPRITE_PUFF || kind == PH_SPRITE_GLOW || kind == PH_SPRITE_WISP) return near * saturate(gap / (size * 0.55f) + 0.10f);
+    if (kind == PH_SPRITE_PUFF || kind == PH_SPRITE_GLOW || kind == PH_SPRITE_WISP) return near * saturate(gap / (size * 0.40f));
     return near * saturate(gap / 0.02f + 0.5f);
 }
 
 // The brief warm rim on something that was just hit. `amount` runs from 1 at the hit to 0.
 PH_FN float3 hit_glow(float n_v, float amount) {
     float edge = 1.f - saturate(n_v);
-    return float3(1.f, 0.42f, 0.12f) * (amount * (0.35f + 9.f * edge * edge));
+    return float3(1.f, 0.42f, 0.12f) * (amount * (0.12f + 11.f * edge * edge * edge));
 }
 
 PH_SHARED_END

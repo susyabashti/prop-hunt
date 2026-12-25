@@ -76,6 +76,7 @@ private:
         float wears_from = 0.3f;        // The part of its life when it starts to wear away.
         float twinkle = 0;              // Flickers this many times a second.
         float age = 0, life = 1, seed = 0, turn = 0, spin = 0, floor = -1000;
+        bool on_water = false;          // A drop leaves rings where it falls, and not a wet spot.
     };
     // One solid piece.
     struct Bit {
@@ -106,6 +107,7 @@ private:
     void puffs(float3 middle, float3 reach, float size, int count, float3 colour, float speed, float life);
     void glints(float3 middle, float3 reach, int count, float size, float speed, float life);
     void drops(float3 at, float3 way, float spread, int count, float size, float speed, float3 colour, float floor);
+    void spill(float3 at, float size, float3 colour, float life);
     void pieces_of(int form, float3 middle, float3 reach, int count, float size, float3 push, float speed, float floor, float life);
     Barrel& barrel(int who);
     void move(Mote& m, float seconds);

@@ -28,7 +28,7 @@ SpriteLight daylight() {
 
 void every_sprite_is_drawn_well() {
     const SpriteLight light = daylight();
-    for (int kind = PH_SPRITE_PUFF; kind <= PH_SPRITE_MARK; ++kind) {
+    for (int kind = PH_SPRITE_PUFF; kind <= PH_SPRITE_SPOT; ++kind) {
         float most = 0, at_the_side = 0;
         for (int wear = 0; wear <= 10; ++wear)
             for (int seed = 0; seed < 5; ++seed)
@@ -53,7 +53,7 @@ void every_sprite_is_drawn_well() {
 
 void sprites_face_whoever_looks() {
     const float3 eye(3, 2, 5), right(1, 0, 0), up(0, 1, 0);
-    for (int kind = PH_SPRITE_PUFF; kind <= PH_SPRITE_MARK; ++kind) {
+    for (int kind = PH_SPRITE_PUFF; kind <= PH_SPRITE_SPOT; ++kind) {
         const GpuSprite s = {{0, 0, 0, 0.2f}, float4(normalize(float3(0.2f, 0.9f, 0.1f)), 0.4f), {}, {}, {float(kind), 0, 0, 0.7f}};
         const SpriteFrame f = sprite_frame(s, eye, right, up);
         CHECK(abs(length(f.right) - 1) < 1e-4f && abs(length(f.up) - 1) < 1e-4f && abs(dot(f.right, f.up)) < 1e-4f, "kind %d is skewed", kind);
