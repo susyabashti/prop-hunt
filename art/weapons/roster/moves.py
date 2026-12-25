@@ -18,11 +18,12 @@ Clips of a gun: draw, fire, inspect, reload (a round is still in the chamber) an
 bolt has to be worked too). fire-last leaves the bolt or slide locked back, on guns that do that.
 A gun loaded shell by shell has reload-start, reload for one shell, and an end: reload-end, or
 reload-end-empty with the pump. "ready" is when the player can act again. It has to fall where the
-match rules put it, and clips.py checks that.
+match rules put it, and clips.py checks that. The clips for running and sliding are in running.py.
 """
 import math
 
 from roster.holds import FREE
+from roster.running import running
 
 OFFSCREEN = dict(at=(-150, -330, -200), palm=(.5, .8, -.2), fingers=(.1, .2, -1), angles=FREE["curled"])
 
@@ -318,3 +319,5 @@ def mallet():
 
 
 MOVES = {"mallet": mallet(), "karambit": karambit(), "desert-eagle": deagle(), "remington-870": r870(), "mp5": mp5(), "ak-47": ak47(), "m4a1-s": m4a1s()}
+for name, moves in MOVES.items():
+    moves.update(running(name, "support" if "reload" in moves else None))

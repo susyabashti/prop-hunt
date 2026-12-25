@@ -9,6 +9,7 @@
 
 #include "check.h"
 #include "play/armory.h"
+#include "play/carry.h"
 #include "render/pack.h"
 #include "render/shading.h"
 #include "scene/puppet.h"
@@ -160,6 +161,83 @@ void arms_stay_in_the_gloves() {
             }
         }
     CHECK(scene.puppets.size() == size_t(puppet) + 1, "the weapon could not be placed");
+}
+
+// How far a node is from where it was, in metres and in the player's view: the most that three points around it moved.
+float apart(const Model& m, const Stance& a, const Stance& b, int node) {
+    std::vector<float4x4> from, to;
+    a.place(m.nodes, from), b.place(m.nodes, to);
+    float most = 0;
+    for (const float4 p : {float4(0.1f, 0, 0, 1), float4(0, 0.1f, 0, 1), float4(0, 0, -0.1f, 1)}) most = max(most, length((from[size_t(node)] * p).xyz() - (to[size_t(node)] * p).xyz()));
+    return most;
+}
+
+// The clips for running and sliding follow each other without a jump, and nothing the hands have to do waits for them.
+void weapons_are_carried_on_the_run() {
+    constexpr float kStep = 1 / 480.f;
+    constexpr int kTenth = 48;
+    for (size_t w = 0; w < weapon_table().size(); ++w) {
+        const char* id = weapon_table()[w].id;
+        const auto m = held(int(w));
+        const int weapon = m->find_node("weapon"), left = m->find_node("left-wrist"), right = m->find_node("right-wrist");
+        const Clip *sprint = m->find_clip("sprint"), *down = m->find_clip("slide-down"), *slide = m->find_clip("slide"), *up = m->find_clip("slide-up"), *still = m->find_clip("inspect");
+        CHECK(sprint && down && slide && up && still && weapon >= 0 && left >= 0 && right >= 0, "%s lacks a clip for running or sliding", id);
+        if (!sprint || !down || !slide || !up || !still) continue;
+        const auto at = [&](const Clip& clip, float time) {
+            Stance pose = Stance::rest(m->nodes);
+            pose.mix_in(clip, time, 1, m->nodes);
+            return pose;
+        };
+        const Stance rest = at(*still, 0);
+
+        const struct {
+            const char* what;
+            Stance before, after;
+        } joints[] = {{"a stride and the next", at(*sprint, sprint->length), at(*sprint, 0)},
+                      {"the sprint and going down", at(*sprint, sprint->length * 0.15f), at(*down, 0)},
+                      {"going down and the slide", at(*down, down->length), at(*slide, 0)},
+                      {"the slide and its start", at(*slide, slide->length), at(*slide, 0)},
+                      {"the slide and getting up", at(*slide, 0), at(*up, 0)},
+                      {"getting up and the sprint", at(*up, up->length), at(*sprint, sprint->length * 0.66f)}};
+        for (const auto& j : joints)
+            for (int node : {weapon, right}) CHECK(apart(*m, j.before, j.after, node) < 0.002f, "%s jumps by %.1f mm between %s", id, double(apart(*m, j.before, j.after, node) * 1000), j.what);
+
+        // Into a run and a slide, in steps far shorter than a frame: nothing may leap. The hand that catches the fall
+        // is as fast as a punch.
+        Carry carry(*m, rest);
+        CHECK(carry.any(), "%s does not use its clips", id);
+        Going now;
+        Stance last = rest;
+        const auto step = [&](bool busy) {
+            carry.update(now, busy, kStep);
+            Stance pose = rest;
+            carry.put_on(pose);
+            for (int node : {weapon, left, right}) CHECK(apart(*m, last, pose, node) < 12 * kStep, "%s: %s leaps %.1f mm, %.3f s into a slide", id, m->nodes[size_t(node)].name.c_str(), double(apart(*m, last, pose, node) * 1000), double(now.slide_for));
+            last = pose;
+        };
+        const auto run = [&](float seconds) {
+            for (float t = 0; t < seconds; t += kStep) now.stride = std::fmod(now.stride + kStep / sprint->length, 1.f), step(false);
+        };
+        now.runs = true;
+        run(0.8f);
+        CHECK(apart(*m, last, rest, weapon) > 0.03f, "%s is not carried on the run", id);
+        now.runs = false;
+        for (int i = 0; i < 7 * kTenth; ++i) now.slide_for += kStep, step(false);
+        CHECK(apart(*m, last, rest, left) > 0.1f, "%s: the left hand stays on the weapon in a slide", id);
+
+        // Looking down the sights puts the weapon where it always is then, and any work brings the hand back in 0.2 s.
+        for (int i = 0; i < 2 * kTenth; ++i) now.slide_for += kStep, now.aim = min(1.f, now.aim + 6 * kStep), step(true);
+        for (int node : {weapon, left, right}) CHECK(apart(*m, last, rest, node) < 0.001f, "%s: %s is %.1f mm away while aiming in a slide", id, m->nodes[size_t(node)].name.c_str(), double(apart(*m, last, rest, node) * 1000));
+        for (int i = 0; i < 2 * kTenth; ++i) now.slide_for += kStep, now.aim = max(0.f, now.aim - 6 * kStep), step(false);
+        CHECK(length(last.joints[size_t(left)].move - rest.joints[size_t(left)].move) < 0.001f, "%s: the left hand leaves the weapon again in the same slide", id);
+
+        // Up again, into the run and to a stop.
+        now.slide_for = 0, now.runs = true;
+        run(0.8f);
+        now.runs = false;
+        for (int i = 0; i < 4 * kTenth; ++i) step(false);
+        for (int node : {weapon, left, right}) CHECK(apart(*m, last, rest, node) < 0.001f, "%s: %s does not come back to rest", id, m->nodes[size_t(node)].name.c_str());
+    }
 }
 
 // The space a weapon fills. Its parts are closed shapes that overlap, so a point is inside when a line from it leaves
@@ -445,6 +523,7 @@ int main(int argc, char** argv) {
     const std::string part = argc > 1 ? argv[1] : "";
     if (part.empty() || part == "models") every_set_fits_together(), weapons_have_no_holes(), arms_stay_in_the_gloves(), gloves_fit_the_hunter(), carried_weapons_are_light(), choices_from_elsewhere_are_safe(), equal_choices_share_one_painting();
     if (part.empty() || part == "hands") hands_hold_the_weapon();
+    if (part.empty() || part == "running") weapons_are_carried_on_the_run();
     if (part.empty() || part == "paint") every_finish_paints_and_wears(), the_approved_look_stays(), colours_shift_with_the_angle();
     return report();
 }

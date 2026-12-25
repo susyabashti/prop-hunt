@@ -31,6 +31,7 @@ add_library(game STATIC
   net/steady.cpp
   net/view.cpp
   play/armory.cpp
+  play/carry.cpp
   play/clutter.cpp
   play/effects.cpp play/effects_stage.cpp
   play/hands.cpp
@@ -142,7 +143,7 @@ add_test(NAME clutter COMMAND clutter_tests)
 add_executable(armory_tests tests/armory_tests.cpp)
 target_compile_definitions(armory_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
 target_link_libraries(armory_tests PRIVATE game)
-foreach(part models hands paint)
+foreach(part models hands running paint)
   add_test(NAME armory-${part} COMMAND armory_tests ${part})
 endforeach()
 

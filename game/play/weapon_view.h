@@ -42,7 +42,7 @@ private:
         float3 at;
         float yaw = 0, up = 0, roll = 0;
     };
-    Lean lean(float aim, float kick) const;
+    Lean lean(float aim, float kick, bool by_clip = false) const;  // A weapon with clips for running and sliding needs less of it.
     void carry(Scene& scene, Hands& hands, const Actor& me, const CameraPose& camera, float seconds);
     void draw_stand_in(Scene& scene, const Actor& me, const CameraPose& camera);
 
@@ -57,7 +57,9 @@ private:
     float2 sway_;                      // Lags behind the view.
     float stride_ = 0, moving_ = 0, running_ = 0, inspect_ = 0, reload_ = 0;
     float sliding_ = 0, scraped_ = 0;  // Metres on the hip so far.
-    bool slid_ = false;
+    bool slid_ = false, left_ = false;
+    float since_slide_ = 10;           // Seconds.
+    float going_ = 0, last_step_ = 0;  // Where in a stride the feet are, from 0 to 1, and metres since the last step.
     float back_ = 0, back_speed_ = 0;  // The kick, as a spring.
     float dip_ = 0, dip_speed_ = 0;    // Landing.
     float since_shot_ = 10, since_swing_ = 10;
