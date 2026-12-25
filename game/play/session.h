@@ -15,10 +15,11 @@ namespace ph {
 struct PlayerCard {
     std::string name = "Player";
     Loadout loadout;
-    std::array<HudWeapon, kWeaponSlots> skins;  // Only `finish` and `wear` are read.
+    std::array<HudWeapon, kWeaponSlots> skins;  // `finish` and `wear` for `weapon`, or for any when that is -1.
 };
 
 struct MatchSetup {
+    std::string content;                        // The folder with the maps. Empty for the stand-in plaza.
     MapId map = MapId::kVillage;
     int team_size = 4;                          // 4 to 6.
     float bot_skill = 0.5f;                     // 0 gentle to 1 sharp.
@@ -49,7 +50,7 @@ public:
     static std::unique_ptr<Session> host(const PlayerCard& card, const MatchSetup& setup, std::unique_ptr<ServerLink> far);
     // Someone else's. `connect` makes a new connection, and is called again if this one drops.
     using Connect = std::function<std::unique_ptr<ClientLink>()>;
-    static std::unique_ptr<Session> join(const PlayerCard& card, Connect connect);
+    static std::unique_ptr<Session> join(const PlayerCard& card, const std::string& content, Connect connect);
     ~Session();
 
     // Call once a frame.
@@ -63,13 +64,15 @@ public:
     void set_ready(bool ready) { wish_.ready = ready; }
     void ask_for_rematch(bool wanted) { wish_.rematch = wanted; }
     void take_side(int side);       // 0 or 1.
+    void change_side();             // To the other one.
     // At any time. New weapons are handed out at the start of the next round.
-    void set_loadout(const Loadout& loadout) { wish_.loadout = loadout; }
+    void set_card(const PlayerCard& card);
     void set_talking(bool talking) { wish_.talking = talking; }
 
     // --- What to draw. Only while playing, once has_picture() is true.
     bool has_picture() const { return client_ && client_->ready(); }
     const Map& map() const { return client_->map(); }
+    const Rules& rules() const { return client_->rules(); }
     struct Camera {
         float3 at;
         float yaw = 0, pitch = 0;
@@ -86,18 +89,21 @@ public:
     // kNobody when you may not know. Your own steps, shots and form changes are in here too.
     const std::vector<Event>& events() const { return events_; }
     int my_number() const { return client_->player(); }
+    const Solids& solids() const { return client_->solids(); }
+    double server_now() const { return client_->server_now(); }  // In steps.
 
     // For tests and for tuning on a bad connection.
     Client* client() { return client_.get(); }
     HostedMatch* hosted() { return hosted_.get(); }
 
 private:
-    explicit Session(const PlayerCard& card);
+    Session(const PlayerCard& card, const std::string& content);
     void connect();
     Input next_input();
     void place_camera();
 
     PlayerCard card_;
+    std::string content_;
     std::unique_ptr<HostedMatch> hosted_;       // Outlives the client.
     Connect connect_;
     std::unique_ptr<Client> client_;

@@ -190,7 +190,7 @@ bool PropsOnShow::load(const std::string& content, MapId map, int most, Scene& s
     return true;
 }
 
-void PropsOnShow::show(Scene& scene, int slot, int form, const Pose& pose) {
+void PropsOnShow::show(Scene& scene, int slot, int form, const Pose& pose, float stretch) {
     static const std::vector<Part> nothing;
     const std::vector<Part>& parts = form >= 0 && size_t(form) < forms_.size() ? forms_[size_t(form)] : nothing;
     Instance* const instances = &scene.instances[first_instance_ + size_t(slot) * parts_];
@@ -208,7 +208,8 @@ void PropsOnShow::show(Scene& scene, int slot, int form, const Pose& pose) {
         }
         ++scene.rearranged;
     }
-    const float4x4 place = to_matrix(pose.turn, pose.position);
+    float4x4 place = to_matrix(pose.turn, pose.position);
+    if (stretch != 1) place = place * scaling({1 / sqrt(stretch), stretch, 1 / sqrt(stretch)});
     for (size_t p = 0; p < parts.size(); ++p) instances[p].transform = place * parts[p].place;
 }
 

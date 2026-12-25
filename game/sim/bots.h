@@ -13,6 +13,7 @@ class Bot {
 public:
     Bot(std::shared_ptr<const Paths> paths, uint32_t seed, float skill = 0.5f) : paths_(std::move(paths)), random_(seed | 1), skill_(skill) {}
     Input think(const Match& match, int player);
+    bool walking() const { return !path_.empty(); }  // Wants to be somewhere else.
 
 private:
     void start_round(const Match& match, const Actor& me);

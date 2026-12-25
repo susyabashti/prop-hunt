@@ -20,7 +20,7 @@ struct Builder {
         const Quat turn = turned_by(radians(yaw_degrees));
         add({{SolidShape::Kind::kBox, {w, h, d}}, {at, turn}, Material::kPlaster});
         add({{SolidShape::Kind::kBox, {w + 0.3f, 0.16f, d + 0.3f}}, {at + float3(0, h - 0.06f, 0), turn}, Material::kStone});
-        const float front = d / 2, rise = d * 0.27f, slope = sqrt(front * front + rise * rise), tilt = std::atan2(rise, front);
+        const float front = d / 2, rise = d * 0.27f, slope = sqrt(front * front + rise * rise), tilt = atan2(rise, front);
         for (int side = -1; side <= 1; side += 2) {
             const Quat lean = turn * turned_by(side > 0 ? 0 : kPi);
             const float3 eave = at + rotate(lean, {0, h + 0.1f, front + 0.18f});
@@ -47,11 +47,13 @@ Map make_plaza() {
 
     b.box({-20, -1, -20}, {20, 0, 20}, Material::kStone);
     // Unseen walls at the edge of the world.
+    const size_t first_unseen = b.map.solids.size();
     b.box({-17, 0, -17}, {-16, 14, 17}, Material::kStone);
     b.box({16, 0, -17}, {17, 14, 17}, Material::kStone);
     b.box({-17, 0, -17}, {17, 14, -16}, Material::kStone);
     b.box({-17, 0, 15.2f}, {17, 14, 17}, Material::kStone);
     b.box({-17, 1.0f, 14.9f}, {17, 14, 15.2f}, Material::kStone);
+    for (size_t i = first_unseen; i < b.map.solids.size(); ++i) b.map.solids[i].see_through = true;
 
     b.building({-7.5f, 0, -12.5f}, 0, 8, 5, 5.6f);
     b.building({1.4f, 0, -12.7f}, 0, 9.2f, 5, 6.6f);
@@ -99,7 +101,7 @@ Map make_plaza() {
 
     // A loading platform with a ramp, in the gap on the east side.
     b.box({12.6f, 0, -0.35f}, {16, 1.1f, 3.35f}, Material::kWood, false);
-    const float run = 2.9f, climb = std::atan2(1.1f, run), along = sqrt(run * run + 1.1f * 1.1f);
+    const float run = 2.9f, climb = atan2(1.1f, run), along = sqrt(run * run + 1.1f * 1.1f);
     const Quat lean = around({0, 0, 1}, climb);
     b.add({{SolidShape::Kind::kBox, {along, 0.16f, 1.7f}}, {float3(12.6f - run / 2, 0.55f, 1.5f) - rotate(lean, {0, 0.16f, 0}), lean}, Material::kWood}, false);
 
@@ -221,7 +223,5 @@ std::vector<int> find_blinds(const Map& map) {
     }
     return blinds;
 }
-
-Map make_map(MapId) { return make_plaza(); }  // The other two maps come with their own art.
 
 }  // namespace ph

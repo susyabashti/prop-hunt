@@ -163,7 +163,7 @@ void directions_survive_packing() {
     float worst = 0;
     for (int i = 0; i < 2000; ++i) {
         const float y = 1 - 2 * (float(i) + 0.5f) / 2000, a = float(i) * 2.39996f, r = sqrt(1 - y * y);
-        const float3 d(r * cos(a), y, r * sin(a));
+        const float3 d(r * ph::cos(a), y, r * ph::sin(a));
         worst = max(worst, length(d - unpack_direction(pack_direction(d))));
         worst = max(worst, length(d - unpack_direction(pack_tangent(d, -1))));
     }
@@ -192,7 +192,7 @@ void clips_move_bones_and_faces() {
     const Stance half = at(0.5f), end = at(5);
     // Halfway through a quarter turn is an eighth of a turn, the short way round.
     const float3 turned = (half.joints[size_t(high)].matrix() * float4(0, 1, 0, 0)).xyz();
-    CHECK(near(turned, {-sin(kPi / 4), cos(kPi / 4), 0}), "%.3f %.3f %.3f", turned.x, turned.y, turned.z);
+    CHECK(near(turned, {-ph::sin(kPi / 4), ph::cos(kPi / 4), 0}), "%.3f %.3f %.3f", turned.x, turned.y, turned.z);
     CHECK(near(half.joints[size_t(low)].move, {1, 0, 0}) && near(at(0.25f).joints[size_t(low)].move, {0.3125f, 0, 0}), "the curve gave %.4f", at(0.25f).joints[size_t(low)].move.x);
     CHECK(half.expressions[size_t(half.first_expression[size_t(face)])] == 0 && end.expressions[0] == 1, "the expression did not step");
     // Half of one pose and half of another.

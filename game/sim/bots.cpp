@@ -59,7 +59,7 @@ void Bot::go_to(const Actor& me, float3 where) {
 
 void Bot::look_at(float3 eye, float3 target, float quickness) {
     const float3 way = normalize(target - eye);
-    const float yaw = std::atan2(-way.x, -way.z), pitch = std::asin(clamp(way.y, -1, 1));
+    const float yaw = atan2(-way.x, -way.z), pitch = asin(clamp(way.y, -1, 1));
     const float follow = 1 - exp(-quickness * kStepSeconds);
     yaw_ = wrap_angle(yaw_ + wrap_angle(yaw - yaw_) * follow);
     pitch_ += (pitch - pitch_) * follow;
@@ -108,7 +108,7 @@ void Bot::hunt(const Match& match, const Actor& me, Input& in) {
     if (nearest_whistle) {
         // Ears give a direction and a rough distance, not a spot on the floor.
         const float blur = 1.6f + length(nearest_whistle->at - eye.at) * 0.3f * (1.4f - skill_);
-        const float3 heard = nearest_whistle->at + float3(random() - 0.5f, 0, random() - 0.5f) * (2 * blur);
+        const float3 heard = nearest_whistle->at + float3{random() - 0.5f, 0, random() - 0.5f} * (2 * blur);
         for (auto& [id, m] : seen_) m.suspicion += (0.5f + 0.7f * skill_) * exp(-dot(m.at - heard, m.at - heard) / (2 * blur * blur));
         if (!sure_ && random() < 0.6f && length(heard - eye.at) > 5) go_to(me, heard);
     }
@@ -179,13 +179,13 @@ void Bot::hunt(const Match& match, const Actor& me, Input& in) {
         visible = !blind && in_the_open(match, eye.at, at, target_);
         if (visible) last_known_ = at;
         const float reach = me.weapon().slot == WeaponSlot::kMelee ? 1.3f : me.weapon().pellets > 1 ? 6.f : 13.f;
-        if (match.now() % 20 == 0) wobble_ = float2(random() - 0.5f, random() - 0.5f) * (0.9f * (1.2f - skill_));
+        if (match.now() % 20 == 0) wobble_ = float2{random() - 0.5f, random() - 0.5f} * (0.9f * (1.2f - skill_));
         const float3 size = form_table()[target->form].size;
         const float3 side = normalize(cross(at - eye.at, {0, 1, 0}));
         const float slack = min(1.f, 0.3f + max(size.x, size.y) * 0.5f);
         if (visible) look_at(eye.at, at + side * (wobble_.x * slack) + float3(0, wobble_.y * slack, 0), 3 + 7 * skill_);
-        const float off = std::acos(clamp(dot(eye.direction, normalize(at - eye.at)), -1, 1));
-        const float wide = std::atan2(0.5f * max(size.x, size.y) + 0.12f, distance);
+        const float off = acos(clamp(dot(eye.direction, normalize(at - eye.at)), -1, 1));
+        const float wide = atan2(0.5f * max(size.x, size.y) + 0.12f, distance);
         const Tick thinking = Tick(ticks(0.35f + 0.6f * (1 - skill_)));
         if (visible && distance < reach && off < wide && match.now() - target_since_ > thinking) {
             const bool press = me.weapon().automatic || match.now() % 8 < 2;
@@ -253,7 +253,7 @@ void Bot::hide(const Match& match, const Player& player, Input& in) {
         float best_score = -1e9f;
         for (int i = 0; i < 6; ++i) {
             const LooseSpot& spot = match.map().spots[size_t(random() * float(match.map().spots.size() - 1))];
-            const float3 at = spot.at + float3(random() - 0.5f, 0, random() - 0.5f) * 1.6f;
+            const float3 at = spot.at + float3{random() - 0.5f, 0, random() - 0.5f} * 1.6f;
             float score = random() * 6 - 0.25f * length(at - me.motion.position);
             if (away && nearest < 1e8f) score += min(12.f, length(at - threat)) + 4 * dot(normalize(at - me.motion.position), normalize(me.motion.position - threat));
             if (spot.at.y > 1 && spot.at.y < 2) score -= 20;  // Shelves need a jump that bots cannot make.

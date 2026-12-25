@@ -12,6 +12,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 add_compile_options(-Wall -Wextra -Wshadow)
+add_compile_options(-ffp-contract=off)  # Apple silicon would round some sums differently, and the match must play out the same everywhere.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+  add_compile_options(-Wno-missing-field-initializers)  # It also warns about fields left out by name, which is fine.
+endif()
 enable_testing()
 
 add_subdirectory(game)

@@ -31,6 +31,7 @@ struct Player {
     uint16_t object = 0;            // The object a living Prop is.
     Score score;
     // This round, as a Prop.
+    int8_t last_whistle = -1;
     Tick popped_at = 0;
     uint8_t popped_by = kNobody;
     int16_t popped_form = -1;
