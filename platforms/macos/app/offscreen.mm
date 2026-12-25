@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <mutex>
 #include <random>
+#include <sstream>
 
 #import "app/hunter_pictures.h"
 #import "app/interface_host.h"
@@ -113,14 +114,19 @@ bool TryOut::load(const std::vector<std::string>& args, Scene& scene, std::strin
         }
     }
     if (has_option(args, "--hunter")) {
-        auto model = load_model(option(args, "--hunter", ""), error);
-        if (!model) return false;
-        const uint32_t loaded = add_model(scene, model);
+        std::vector<std::pair<uint32_t, const Clip*>> kinds;
+        std::stringstream files(option(args, "--hunter", ""));
+        for (std::string file; std::getline(files, file, ',');) {
+            auto model = load_model(file, error);
+            if (!model) return false;
+            kinds.push_back({add_model(scene, model), still && !hands ? model->find_clip(clip) : model->clips.empty() ? nullptr : &model->clips[0]});
+        }
+        if (kinds.empty()) return error = "--hunter needs a file", false;
         const int count = std::clamp(std::stoi(option(args, "--hunter-count", "1")), 1, 100);
-        const Clip* c = still && !hands ? model->find_clip(clip) : model->clips.empty() ? nullptr : &model->clips[0];
         for (int i = 0; i < count; ++i) {
             const float turn = 2 * kPi * float(i) / float(count);
             const float4x4 place = count == 1 ? translation({2.4f, 0, 6.4f}) * rotation({0, 1, 0}, radians(25)) : translation({5.5f * sin(turn), 0, 1 + 5.5f * cos(turn)}) * rotation({0, 1, 0}, turn);
+            const auto [loaded, c] = kinds[size_t(i) % kinds.size()];
             hunters.push_back(add_puppet(scene, loaded, place, PuppetKind::kHunter));
             hunter_players.emplace_back();
             if (c) hunter_players.back().play(*c, true);
@@ -329,8 +335,7 @@ int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, R
                 host.update(1 / 60.f, pixels);
                 if (i == 37) host.finish_loading();
                 if (i < 38) continue;  // The interface has to settle. The world does not.
-                const CameraPose pose = host.interface().wants_menu_scene() ? host.interface().menu_camera() : tour(std::stof(option(args, "--at", "0.3")));
-                renderer.draw(scene, pose, time, target, nil, nullptr);
+                if (!host.draw_behind(renderer, target, nil, nullptr)) renderer.draw(scene, tour(std::stof(option(args, "--at", "0.3"))), time, target, nil, nullptr);
             }
         renderer.wait_until_idle();
         const std::string to = option(args, "--screenshot", "screenshot.png"), path = all ? to + "/" + name + ".png" : to;

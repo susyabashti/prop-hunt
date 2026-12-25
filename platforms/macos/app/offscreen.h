@@ -37,7 +37,7 @@ bool make_scene(const std::vector<std::string>& arguments, Scene& scene, std::st
 //   --weapon NAME     a finished one, such as ak-47, in the hands of --hunter-is NAME. With --finish NAME, --gloves NAME,
 //                     --wear AMOUNT from 0 to 1, for both, and --pattern NUMBER
 //   --hunter FILE     a character, standing where the player starts out looking
-//   --hunter-count N  that many of them in a ring, for measuring
+//   --hunter-count N  that many of them in a ring, for measuring. With FILE,FILE they take turns
 //   --clip NAME --clip-time SECONDS     one moment of an animation
 //   --expression NAME=AMOUNT,NAME=AMOUNT
 struct TryOut {

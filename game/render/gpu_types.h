@@ -82,7 +82,7 @@ struct GpuMaterial {
     float4 subsurface;      // rgb scatter colour, a strength
     float4 emissive_alpha;  // rgb light given off, a opacity
     float4 second_wet;      // rgb second pattern colour, a wetness
-    float4 pattern;         // kind, scale, strength, unused
+    float4 pattern;         // kind, scale, strength, 1 if something with holes is only seen from its front
     float4 image_use;       // strength of the normal image, of the stored occlusion, opacity below which there is a hole, 1 when it is painted
     uint32_t colour_image, surface_image, normal_image, glow_image;  // One more than the place in Scene::images, or 0 for none.
     // Painted surfaces only, see render/paint.h. Their pictures hold the clear coat in the alpha of `surface`, its
@@ -98,7 +98,7 @@ struct GpuLight {
 // A muzzle flash or a bang.
 struct GpuFlash {
     float4 position_radius;
-    float4 colour;
+    float4 colour;           // rgb, a the most it lights a surface that is right in front of it
     packed_half4x16 reach[(PH_REACH_SIDE * PH_REACH_SIDE + 1) / 2 * 2];  // What each ray met, see reach.h.
 };
 
@@ -134,7 +134,7 @@ struct GpuFrame {
     float4 reflection_max;
     float4 screen;             // width, height, 1/width, 1/height
     float4 air;                // density, height falloff, forward scatter, farthest distance
-    float4 post;               // exposure, bloom amount, occlusion radius, occlusion strength
+    float4 post;               // exposure, bloom amount, occlusion radius, occlusion strength. No exposure means a finished picture stands in for the world.
     float4 time_frame;         // seconds, frame number, light count, how many flashes
     GpuFlash flashes[PH_MAX_FLASHES];  // Short lights. They stop at walls, but objects cast no shadows in them.
     float4 pushes[PH_MAX_PUSHES];      // Things that part the grass: xyz the middle of its foot, w how wide it is, or 0 for none.
