@@ -2,6 +2,7 @@
 // Which clip plays when is decided here, so it feels the same on every platform. How a weapon shoots,
 // how much ammunition it has and what it hits live with the rules of the match, in sim/.
 #pragma once
+#include <memory>
 #include <string_view>
 #include <vector>
 
@@ -36,8 +37,18 @@ public:
     bool show(std::string_view clip, float seconds);
 
     // Moves time on and keeps the hands in front of the camera. Returns what happened on the way, such
-    // as `magazine-out`, for sounds and effects.
-    const std::vector<const ClipEvent*>& update(Scene& scene, const CameraPose& camera, float seconds);
+    // as `magazine-out`, for sounds and effects. `moved` carries the hands off the place they are posed for, in the
+    // camera's own space.
+    const std::vector<const ClipEvent*>& update(Scene& scene, const CameraPose& camera, float seconds, const float4x4& moved = float4x4());
+
+    // Out of the picture, until the next update.
+    void put_away(Scene& scene);
+    // Stops looking the weapon over.
+    void look_up();
+
+    // Where a node such as `socket-muzzle` is in the camera's own space: at rest, and right now. False if there is none.
+    bool rests_at(std::string_view node, float4x4& at) const;
+    bool is_at(const Scene& scene, std::string_view node, float4x4& at) const;
 
     float between_shots = 0.1f;  // Seconds.
     float reload_speed = 1;      // The Final Frenzy makes reloads faster.
@@ -53,13 +64,17 @@ public:
 private:
     enum class Load { kRoundLeft, kEmpty, kNextShell };
 
+    void rest(float fade = 0);
     bool start(std::string_view name, float fade, bool can_cut_short);
     bool shoot(bool last);
     bool load(Load how);
     void loaded();
 
     const Model* model_;
+    std::shared_ptr<const Clip> resting_;  // Holding the weapon and doing nothing, which is how every look at it begins.
+    Stance rest_;
     uint32_t puppet_;
+    float4x4 moved_;
     ClipPlayer player_;
     std::vector<const ClipEvent*> events_;
     bool ready_ = true;

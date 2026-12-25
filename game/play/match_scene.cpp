@@ -88,15 +88,14 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds) {
     camera_.yaw = view.yaw;
     camera_.pitch = view.pitch;
     camera_.field_of_view = field_of_view * view.zoom;
-    camera_.hand_field_of_view = CameraPose().hand_field_of_view * mix(1.f, 0.88f, view.first_person ? me.aim : 0.f);
 
     show_objects(scene, session, seconds);
     for (const Event& e : session.events()) {
-        if (e.player == session.my_number()) weapon_->act(e);
+        if (e.player == session.my_number()) weapon_->act(e, me);
         else figures_->act(e);
     }
     figures_->update(scene, session.hunters(), seconds);
-    weapon_->update(scene, view.first_person && me.alive ? &me : nullptr, camera_, seconds);
+    weapon_->update(scene, view.first_person && me.alive ? &me : nullptr, camera_, seconds, hud.stage == Stage::kFrenzy);
     act_out(session);
     show_barrels(session, seconds);
     Skip skip;
@@ -170,7 +169,11 @@ void MatchScene::show_barrels(const Session& session, float seconds) {
     float3 at, along;
     for (const Client::Figure& f : session.hunters())
         if (figures_->muzzle(f.player, at, along)) effects_->hold(f.player, at, along, seconds);
-    if (session.camera().first_person && session.me().alive) effects_->hold(session.my_number(), weapon_->muzzle(), look_direction(camera_), seconds);
+    const Actor& me = session.me();
+    if (session.camera().first_person && me.alive) effects_->hold(session.my_number(), weapon_->muzzle(), look_direction(camera_), seconds);
+    float3 port, out;
+    weapon_->port(port, out);
+    for (int cases = weapon_->take_cases(); cases > 0; --cases) effects_->eject(port, out, me.loadout.weapon[me.slot], floor_below(session, port));
 }
 
 // --- Objects ---
@@ -298,12 +301,10 @@ void MatchScene::shot(const Session& session, const Event& e) {
     const Weapon& w = weapon_table()[size_t(e.detail)];
     const bool mine = e.player == session.my_number();
     float3 from = e.at, along = e.direction;
-    float3 port, out;
-    if (mine) from = weapon_->muzzle(), along = look_direction(camera_), weapon_->port(port, out);
-    if (mine || (figures_->muzzle(e.player, from, along) && figures_->port(e.player, port, out))) {
-        effects_->fire(e.player, from, along, e.detail);
-        effects_->eject(port, out, e.detail, floor_below(session, port));
-    }
+    if (mine) from = weapon_->muzzle(), along = look_direction(camera_);
+    if (mine || figures_->muzzle(e.player, from, along)) effects_->fire(e.player, from, along, e.detail);
+    float3 port, out;  // Your own cases come out when your weapon throws them.
+    if (!mine && figures_->port(e.player, port, out)) effects_->eject(port, out, e.detail, floor_below(session, port));
     Skip skip;
     for (int pellet = 0; pellet < std::min(w.pellets, 5); ++pellet) {
         const float3 way = pellet_direction(e.direction, float(e.amount) / 1000.f, e.seed, pellet);

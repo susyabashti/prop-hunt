@@ -21,7 +21,11 @@ ServerOptions options_for(const MatchSetup& setup, Map map) {
 
 }  // namespace
 
-Session::Session(const PlayerCard& card, const std::string& content) : card_(card), content_(content) { wish_.loadout = last_wish_.loadout = card.loadout; }
+Session::Session(const PlayerCard& card, const std::string& content) : card_(card), content_(content) {
+    wish_.loadout = card.loadout;
+    wish_.outfit = card.outfit;
+    last_wish_ = wish_;
+}
 Session::~Session() {
     if (client_ && !hosted_) client_->say_goodbye();
 }
@@ -62,10 +66,12 @@ void Session::connect() {
     Hello hello;
     hello.name = card_.name;
     hello.loadout = wish_.loadout;
+    hello.outfit = wish_.outfit;
     hello.token = token_;
     client_ = std::make_unique<Client>(std::move(link), hello, content_);
     last_wish_ = {};
     last_wish_.loadout = wish_.loadout;
+    last_wish_.outfit = wish_.outfit;
     lives_ = 0;
 }
 
@@ -84,6 +90,7 @@ void Session::change_side() {
 void Session::set_card(const PlayerCard& card) {
     card_.skins = card.skins;
     card_.loadout = wish_.loadout = card.loadout;
+    card_.outfit = wish_.outfit = card.outfit;
 }
 
 Input Session::next_input() {

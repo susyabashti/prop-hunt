@@ -103,6 +103,7 @@ struct Step {
         // Aiming.
         const bool can_aim = w.magazine > 0 && down(kAim) && a.reload_left <= 0 && a.draw_left <= 0 && !frozen;
         a.aim = clamp(a.aim + (can_aim ? kDt : -kDt) / w.aim_time, 0, 1);
+        if (a.aim > 0) a.inspect_for = 0;
 
         // Moving.
         Gait gait;
