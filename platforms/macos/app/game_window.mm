@@ -355,9 +355,12 @@ using namespace ph;
     MatchFlow& flow = *_interface->flow();
     Interface& ui = _interface->interface();
     ui.profile.maps = 1 << int(MapId::kVillage);
-    auto wait = [](float seconds, auto done) {
+    auto wait = [self](float seconds, auto done) {
         const CFTimeInterval end = CACurrentMediaTime() + seconds;
-        while (!done() && CACurrentMediaTime() < end) [NSRunLoop.mainRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.005]];
+        while (!done() && CACurrentMediaTime() < end) {
+            [NSRunLoop.mainRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.005]];
+            [self playOn];  // Another window may cover this one, and then the menus stand still.
+        }
         return bool(done());
     };
     auto rest = [&](float seconds) { wait(seconds, [] { return false; }); };
@@ -409,6 +412,7 @@ using namespace ph;
     };
     const char* stuck = play();
     printf("play %s %s\n", stuck ? "FAILED at" : "ok", stuck ? stuck : "");
+    if (stuck) printf("The window was %s\n", (_window.occlusionState & NSWindowOcclusionStateVisible) ? "in sight" : "out of sight");
     if (stuck && !flow.menu().problem.empty()) printf("The game says: %s\n", flow.menu().problem.c_str());
     fflush(stdout);
     [self stopDrawing];
@@ -566,8 +570,11 @@ using namespace ph;
 
 // Nothing is drawn while the window is covered or minimized, but the others in the match play on.
 - (void)playUnseen {
+    if (_link && _interface->flow() && _interface->flow()->running()) [self playOn];
+}
+- (void)playOn {
     const CFTimeInterval now = CACurrentMediaTime();
-    if (!_link || !_interface->flow() || !_interface->flow()->running() || now - _previous < 0.1) return;
+    if (now - _previous < 0.1) return;
     const float passed = float(std::min(now - _previous, 0.25));
     _previous = now;
     [self readInputFor:passed];
