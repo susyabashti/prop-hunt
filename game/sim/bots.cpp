@@ -22,6 +22,7 @@ Input Bot::think(const Match& match, int player) {
     const Player& p = match.players()[size_t(player)];
     const Actor& me = p.actor;
     if (!me.alive) return in;
+    player_ = player;
     if (round_ != match.round().round) {
         round_ = match.round().round;
         start_round(match, me);
@@ -65,7 +66,28 @@ void Bot::look_at(float3 eye, float3 target, float quickness) {
     pitch_ += (pitch - pitch_) * follow;
 }
 
-bool Bot::follow(const Actor& me, Input& in, bool sprint) {
+float Bot::way_round(const Match& match, const Actor& me, float3 way, float left) const {
+    const bool hunter = me.team == Team::kHunters;
+    const ShapeId shape = hunter ? hunter_shape() : ShapeId(me.form);
+    const Pose from{me.motion.position + float3(0, Gait().step_up + 0.03f, 0), hunter ? Quat{} : me.turn};
+    Skip skip;
+    skip.living = true;
+    skip.self = match.around(player_).self;
+    skip = skip_overlapping(match.solids(), shape, from, skip);
+    const float ahead = min(1.1f, left);
+    // Straight on if possible, then ever further round, on the side it has already chosen first.
+    const float side = steer_ < 0 ? -1.f : 1.f;
+    float best = 0, furthest = -1;
+    for (float turn : {0.f, 0.45f, -0.45f, 0.9f, -0.9f, 1.35f, -1.35f, 1.9f, -1.9f}) {
+        SweepHit hit;
+        const float3 there = rotate(turned_by(turn * side), way);
+        if (!match.solids().sweep(shape, from, there * ahead, skip, hit)) return turn * side;
+        if (hit.distance > furthest + 0.1f) furthest = hit.distance, best = turn * side;
+    }
+    return best;
+}
+
+bool Bot::follow(const Match& match, const Actor& me, Input& in, bool sprint) {
     const float3 at = me.motion.position;
     while (step_ < path_.size()) {
         const float3 left = path_[step_] - at;
@@ -74,15 +96,20 @@ bool Bot::follow(const Actor& me, Input& in, bool sprint) {
         ++step_;
     }
     if (step_ >= path_.size()) return true;
-    const float3 way = normalize(float3(path_[step_].x - at.x, 0, path_[step_].z - at.z));
+    const float3 straight(path_[step_].x - at.x, 0, path_[step_].z - at.z);
+    if (match.now() - looked_ >= 6) {
+        looked_ = match.now();
+        steer_ = way_round(match, me, normalize(straight), length(straight));
+    }
+    const float3 way = rotate(turned_by(steer_), normalize(straight));
     const float3 forward(-sin(yaw_), 0, -cos(yaw_)), right(cos(yaw_), 0, -sin(yaw_));
     float2 stick(dot(way, right), dot(way, forward));
 
-    // Something is in the way: hop, then step aside, then find another way.
+    // Still stuck: hop once in a while, step aside, then find another way.
     const float moved = length(at - last_at_);
     last_at_ = at;
     stuck_ = moved < 0.012f ? stuck_ + kStepSeconds : max(0.f, stuck_ - kStepSeconds * 2);
-    if (stuck_ > 0.2f && int(stuck_ * 60) % 24 == 0) in.buttons |= kJump;
+    if (stuck_ > 0.3f && int(stuck_ * 60) % 60 == 20) in.buttons |= kJump;
     if (stuck_ > 0.5f) {
         const float side = int(stuck_ * 2) & 1 ? 0.9f : -0.9f;
         stick = float2(stick.x * 0.4f + stick.y * side, stick.y * 0.4f - stick.x * side);
@@ -207,7 +234,7 @@ void Bot::hunt(const Match& match, const Actor& me, Input& in) {
     if (!target && (path_.empty() || step_ >= path_.size())) go_to(me, paths_->anywhere(uint32_t(random() * 1e6f)));
     if (!path_.empty() && step_ < path_.size()) {
         if (!visible) look_at(eye.at, path_[std::min(path_.size() - 1, step_ + 2)] + float3(0, 1.1f, 0), 6);
-        if (follow(me, in, !visible)) path_.clear();
+        if (follow(match, me, in, !visible)) path_.clear();
     }
     const Weapon& w = me.weapon();
     if (w.magazine && me.loaded[me.slot] < w.magazine / 3 && !(in.buttons & kFire)) in.buttons |= kReload;
@@ -280,7 +307,7 @@ void Bot::hide(const Match& match, const Player& player, Input& in) {
                 break;
             }
             if (!path_.empty() && step_ < path_.size()) look_at(eye, path_[std::min(path_.size() - 1, step_ + 1)] + float3(0, 0.3f, 0), 10);
-            const bool there = path_.empty() || follow(me, in, plan_ == Plan::kFlee || nearest < 1e8f || waited > 4);
+            const bool there = path_.empty() || follow(match, me, in, plan_ == Plan::kFlee || nearest < 1e8f || waited > 4);
             if (plan_ == Plan::kFlee) {
                 if (nearest < 6 && me.flashes > 0 && me.pause <= 0) press(kFlash);
                 else if (nearest > 1e8f && waited > 0.8f && me.pause <= 0 && me.changes > 0 && random() < 0.05f) press(kChange);
