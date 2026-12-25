@@ -143,9 +143,10 @@ stays open.
   size. Smoke behind something thin is worked out as if the thin thing were not there. Where most of the smoke is in
   front of it, the smoke covers it whole.
 - **Muzzle flashes and bangs light everything near them for a few frames.** At most four at once, and those
-  close together count as one. They stop at walls, or a bang would light the room next door and show who is there:
-  the match casts 169 rays when one goes off, and the shaders look up how far the light gets in each direction
-  (`game/render/reach.h`). Objects cast no shadows from them.
+  close together count as one. They stop at walls, or a bang would light the room next door and show who is there.
+  The match casts 289 rays when one goes off, and the shaders look up which surfaces stop the light on its way to
+  each place (`game/render/reach.h`). The edges of those shadows are soft, because there are so few rays. Objects,
+  decoys and Props cast no shadows from them.
 - **Lamps are few and local.** At most 32. Each object carries a note of which lamps reach it, so a
   surface only pays for those. Lamps do not cast shadows yet.
 

@@ -9,7 +9,13 @@ using namespace metal;
 // At least 16 bits, for colours and other numbers that need no more. Graphics chips work on twice as many at once.
 typedef half mediump;
 typedef half3 mediump3;
+typedef half4 mediump4;
+// Four numbers of 16 bits in a buffer.
+typedef half4 packed_half4x16;
+static inline half4 unpack_half4(half4 v) { return v; }
 #else
+#include <cstdint>
+
 #include "core/math.h"
 #define PH_FN inline
 #define PH_SHARED_BEGIN namespace ph {
@@ -17,5 +23,10 @@ typedef half3 mediump3;
 namespace ph {
 using mediump = float;
 using mediump3 = float3;
+using mediump4 = float4;
+// Four numbers of 16 bits in a buffer. render/pack.h fills and reads them.
+struct alignas(8) packed_half4x16 {
+    uint16_t x = 0, y = 0, z = 0, w = 0;
+};
 }  // namespace ph
 #endif

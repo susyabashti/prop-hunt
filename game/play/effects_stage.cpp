@@ -104,7 +104,7 @@ void EffectsStage::run(Scene& scene, const Act& act, const OnFrame& on_frame) {
             const float far = length(to - from);
             if (!solids_->ray(from, (to - from) / far, far, {}, hit)) return false;
             return at = hit.point, normal = hit.normal, true;
-        }, [&](float3 from, float3 direction, float length) { return solids_->light(from, direction, length); });
+        }, [&](float3 from, float3 direction, float length, float3& normal) { return solids_->light(from, direction, length, normal); });
         char name[64];
         const bool keep = now_ >= act.pictures[next];
         if (keep) snprintf(name, sizeof name, "%s-%zu", act.name, ++next);

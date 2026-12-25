@@ -322,12 +322,13 @@ void flashes_stop_at_walls() {
     map[2].shape.size = {40, 0.2f, 40}, map[2].pose.position = {0, -0.2f, 0};
     map[3].shape.size = {0.05f, 1, 1}, map[3].pose.position = {0.9f, 0, 1.5f}, map[3].see_through = true;
     const Solids solids(map, {});
-    const Effects::Walls walls = [&](float3 from, float3 way, float length) { return solids.light(from, way, length); };
-    CHECK(abs(walls({0, 1, 0}, {1, 0, 0}, 5) - 1) < 0.01f, "the wall is at %g", walls({0, 1, 0}, {1, 0, 0}, 5));
-    CHECK(walls({0, 0.5f, 1.5f}, {1, 0, 0}, 5) == 5, "a railing stops the light at %g", walls({0, 0.5f, 1.5f}, {1, 0, 0}, 5));
+    const Effects::Walls walls = [&](float3 from, float3 way, float length, float3& normal) { return solids.light(from, way, length, normal); };
+    float3 normal;
+    const float wall = walls({0, 1, 0}, {1, 0, 0}, 5, normal), railing = walls({0, 0.5f, 1.5f}, {1, 0, 0}, 5, normal);
+    CHECK(abs(wall - 1) < 0.01f && normal.x < -0.99f, "the wall is at %g and faces %g %g %g", wall, normal.x, normal.y, normal.z);
+    CHECK(railing == 5, "a railing stops the light at %g", railing);
     const auto gets = [](const GpuFlash& f, float3 to) {
-        const float3 way = to - f.position_radius.xyz();
-        return flash_passes(f, way / length(way), length(way));
+        return flash_passes(f, to - f.position_radius.xyz());
     };
     Stage s;
     s.effects->bang({0, 0.4f, 1.5f}, 0);

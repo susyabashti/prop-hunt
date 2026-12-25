@@ -293,8 +293,10 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
             // As lamp_light, without its early way out: every pixel here is near one.
             const half3 d = half3(f.flashes[i].position_radius.xyz - in.world);
             const half d2 = dot(d, d) + 0.001h, far = d2 * half(1 / (f.flashes[i].position_radius.w * f.flashes[i].position_radius.w)), window = saturate(1 - far * far);
-            const half much = window * window * saturate(dot(half3(n), d) * rsqrt(d2)) / (d2 + 0.02h);
-            if (much > 5e-4h) flash += f.flashes[i].colour.xyz * float(much) * flash_passes(f.flashes[i], float3(-d * rsqrt(d2)), float(sqrt(d2)));
+            // Less than a hundredth of the light in a dark room is left out, or the walls would be looked up for nothing.
+            const half3 bright = half3(f.flashes[i].colour.xyz);
+            const half much = window * window * saturate(dot(half3(n), d) * rsqrt(d2)) / (d2 + 0.02h) - 0.02h / max(bright.x, 1.h);
+            if (much > 0) flash += float3(bright * (much * flash_passes(f.flashes[i], -d)));
         }
         colour += flash * float3(s.diffuse + 0.5h * s.f0) / M_PI_F;
     }

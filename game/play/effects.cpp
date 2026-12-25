@@ -13,7 +13,6 @@ namespace {
 
 constexpr float kGravity = 9.8f;
 constexpr float kTracerSpeed = 240;  // Metres each second. Slower than a bullet, so the eye catches it.
-constexpr float kFarthestLight = 12.5f;  // Just more than the light of a bang gets.
 constexpr size_t kMostMotes = 900, kMostBits = 240, kMostMarks = 90;
 constexpr int kPieceSlots = int(kMostBits) + 40;  // Some pieces are made of two shapes.
 
@@ -888,15 +887,37 @@ void Effects::find_walls(Light& l, const Walls& walls) {
     // A muzzle that pokes into a wall shines from in front of it. One that is all in the wall gives no light.
     if (const float far = length(l.at - l.from); far > 0.01f) {
         const float3 way = (l.at - l.from) / far;
-        const float free = walls(l.from, way, far + 0.08f);
+        float3 normal;
+        const float free = walls(l.from, way, far + 0.08f, normal);
         if (free > 0.001f && free < far + 0.08f) l.at = l.from + way * max(free - 0.08f, 0.f);
     }
+    struct Met {
+        float3 at, into;
+        float far = -1;  // Less than 0 for nothing in the way.
+    };
+    Met met[PH_REACH_SIDE][PH_REACH_SIDE];
     for (int y = 0; y < PH_REACH_SIDE; ++y)
         for (int x = 0; x < PH_REACH_SIDE; ++x) {
             const float3 way = reach_direction({float(x), float(y)});
-            const float far = walls(l.at, way, kFarthestLight);
-            const int i = y * PH_REACH_SIDE + x;
-            if (far < kFarthestLight) l.flash.reach[i / 4] |= reach_pack(way, far) << (i % 4 * 8);
+            float3 normal;
+            const float far = walls(l.at, way, l.reach + 0.5f, normal);
+            if (far > l.reach) continue;
+            met[y][x] = {way * far, dot(normal, way) < -0.01f ? normal * -1.f : way, far};
+        }
+    for (int y = 0; y < PH_REACH_SIDE; ++y)
+        for (int x = 0; x < PH_REACH_SIDE; ++x) {
+            const Met& m = met[y][x];
+            if (m.far < 0) continue;
+            // A surface goes on past its edges here. Where it would cut off something nearer that the ray beside it
+            // met, it is tilted just enough to miss that.
+            float3 into = m.into;
+            for (int v = max(y - 1, 0); v <= min(y + 1, PH_REACH_SIDE - 1); ++v)
+                for (int u = max(x - 1, 0); u <= min(x + 1, PH_REACH_SIDE - 1); ++u) {
+                    const float3 beside = met[v][u].at - m.at;
+                    const float behind = dot(beside, into);
+                    if (met[v][u].far >= 0 && met[v][u].far < m.far && behind > 0.02f) into = normalize(into - beside * (behind / dot(beside, beside)));
+                }
+            l.flash.reach[y * PH_REACH_SIDE + x] = pack_half4(float4(into, dot(m.at, into)));
         }
 }
 
@@ -1009,7 +1030,7 @@ void Effects::update(Scene& scene, float seconds, const Ground& ground, const Wa
     const auto beside = [](const GpuFlash& a, const GpuFlash& b) {
         const float3 way = b.position_radius.xyz() - a.position_radius.xyz();
         const float away = length(way);
-        return away < 0.01f || (away < 1.3f && flash_passes(a, way / away, away) > 0.5f);
+        return away < 0.01f || (away < 1.6f && flash_passes(a, way) > 0.5f);
     };
     size_t apart = 0;
     for (size_t i = 0; i < scene.flashes.size(); ++i) {

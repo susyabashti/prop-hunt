@@ -88,8 +88,9 @@ public:
     bool ray(float3 from, float3 direction, float length, const Skip& skip, RayHit& hit) const;
     // Whether nothing is in the way. Quicker, because it does not matter what that would be.
     bool clear(float3 from, float3 direction, float length, const Skip& skip) const;
-    // How far light gets before the map stops it, up to `length`. It passes railings and glass, and all bodies.
-    float light(float3 from, float3 direction, float length) const;
+    // How far light gets before the map stops it, up to `length`, and which way the map faces there. It passes railings
+    // and glass, and all bodies.
+    float light(float3 from, float3 direction, float length, float3& normal) const;
     // The same as ray() for one shape anywhere, such as where a Prop was a moment ago.
     bool ray_at(ShapeId shape, const Pose& pose, float3 from, float3 direction, float length, RayHit& hit) const;
 

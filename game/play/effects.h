@@ -30,8 +30,9 @@ class Effects {
 public:
     // Finds what a small piece runs into on its way. Without it, pieces only know the floor they were given.
     using Ground = std::function<bool(float3 from, float3 to, float3& at, float3& normal)>;
-    // How far light gets in a direction before a wall, up to `length`. Without it, flashes shine through everything.
-    using Walls = std::function<float(float3 from, float3 direction, float length)>;
+    // How far light gets in a direction before a wall, up to `length`, and which way that wall faces. Without it,
+    // flashes shine through everything.
+    using Walls = std::function<float(float3 from, float3 direction, float length, float3& normal)>;
 
     explicit Effects(Scene& scene);
 

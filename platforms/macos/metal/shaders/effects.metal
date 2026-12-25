@@ -78,8 +78,8 @@ vertex SpriteVertex sprite_vertex(uint vid [[vertex_id]], uint iid [[instance_id
     // a ball of light, which gives no more than twice what it gives at a metre.
     const float ball = kind == PH_SPRITE_PUFF || kind == PH_SPRITE_WISP ? 0.5f : 0.02f;
     for (uint i = 0; i < uint(f.time_frame.w); ++i) {
-        const float away2 = distance_squared(f.flashes[i].position_radius.xyz, middle);
-        const float passes = away2 < 0.01f ? 1.f : flash_passes(f.flashes[i], (middle - f.flashes[i].position_radius.xyz) / sqrt(away2), sqrt(away2));
+        const float3 way_there = middle - f.flashes[i].position_radius.xyz;
+        const float away2 = length_squared(way_there), passes = away2 < 0.01f ? 1.f : float(flash_passes(f.flashes[i], half3(way_there)));
         add_lamp({f.flashes[i].position_radius, f.flashes[i].colour}, passes * (away2 + 0.02f) / (away2 + ball), middle, way, light);
     }
     for (uint i = 0; i < uint(f.time_frame.z); ++i) add_lamp(lamps[i], f.lamp_power[i / 4][i % 4], middle, way, light);

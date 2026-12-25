@@ -2,16 +2,13 @@
 // the two sides always agree.
 #pragma once
 #include "core/shader_compat.h"
-#ifndef __METAL_VERSION__
-#include <cstdint>
-#endif
 
 PH_SHARED_BEGIN
 
 #define PH_CASCADES 4
 #define PH_MAX_LIGHTS 32
 #define PH_MAX_FLASHES 4   // Muzzle flashes and bangs that light the scene at once.
-#define PH_REACH_SIDE 13   // Rays across and down, for how far a flash shines. See render/reach.h.
+#define PH_REACH_SIDE 17   // Rays across and down, for how far a flash shines. See render/reach.h.
 #define PH_MAX_PUSHES 16   // Things close enough to part the grass.
 
 // Placeholder surface detail, drawn by the shader until real textures arrive.
@@ -99,7 +96,7 @@ struct GpuLight {
 struct GpuFlash {
     float4 position_radius;
     float4 colour;
-    uint32_t reach[(PH_REACH_SIDE * PH_REACH_SIDE + 15) / 16 * 4];  // A byte for each ray.
+    packed_half4x16 reach[(PH_REACH_SIDE * PH_REACH_SIDE + 1) / 2 * 2];  // What each ray met, see reach.h.
 };
 
 struct GpuFrame {
