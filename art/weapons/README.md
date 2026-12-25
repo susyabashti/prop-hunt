@@ -135,7 +135,7 @@ ignores.
 pip install -r requirements.txt
 python patterns.py
 python build.py                       # or name the weapons you changed
-HAND_TEXELS=4096 python -m hands.build field driver fingerless work rubber
+HAND_TEXELS=4096 python -m hands.build                # or name the cuts you changed
 python -m hands.build_arms            # or name the Hunters you changed
 python grips.py                       # only after changing a weapon's shape, a hold or the hand; 3 minutes
 python clips.py
