@@ -7,7 +7,8 @@ namespace ph {
 Pose as_seen(const Object& o, Tick now) {
     if (!o.sways) return on_grid(o.pose);
     const double t = double(now) / kStepsPerSecond, phase = double(o.owner) * 1.7;
-    const float forward = 0.018f * float(std::sin(t * 2.1 + phase)), sideways = 0.014f * float(std::sin(t * 1.5 + phase * 2));
+    const auto wave = [&](double v) { return sin(float(std::fmod(v, 2 * double(kPi)))); };  // Late in a match a float is too coarse for the time itself.
+    const float forward = 0.018f * wave(t * 2.1 + phase), sideways = 0.014f * wave(t * 1.5 + phase * 2);
     return on_grid({o.pose.position, unit(o.pose.turn * Quat{forward * 0.5f, 0, sideways * 0.5f, 1})});
 }
 
@@ -160,7 +161,8 @@ void Match::scatter_objects() {
     solids_.bodies().clear();
     auto place = [&](float3 at, int tier, float yaw_degrees) {
         const int form = random_form(-1, tier);
-        const Quat turn = turned_by(radians(yaw_degrees + (random() - 0.5f) * 50 + (random() < 0.3f ? 180.f : 0.f)));
+        const float off = (random() - 0.5f) * 50, about = random() < 0.3f ? 180.f : 0.f;
+        const Quat turn = turned_by(radians(yaw_degrees + off + about));
         Pose rest;
         // Let it down onto the map, never onto another object, and then away from its neighbours.
         Skip map_only;
@@ -191,7 +193,8 @@ void Match::scatter_objects() {
             const float3 at = spot.at + float3(cos(angle) * away, 0, sin(angle) * away);
             RayHit wall;
             if (solids_.ray(spot.at, normalize(at - spot.at), away, {0, false, true, {}}, wall)) continue;
-            place(at, !(spot.tiers & 1) ? 3 : 2 + int(random_bits() % 2), random() * 360);
+            const int tier_near = !(spot.tiers & 1) ? 3 : 2 + int(random_bits() % 2);
+            place(at, tier_near, random() * 360);
         }
     }
 }
@@ -390,13 +393,16 @@ void Match::remember() {
 
 void Match::whistle() {
     for (int i = 0; i < kMaxPlayers; ++i) {
-        const Player& p = players_[size_t(i)];
+        Player& p = players_[size_t(i)];
         if (!p.present || !p.actor.alive || p.actor.team != Team::kProps) continue;
         Event e;
         e.what = What::kWhistle;
         e.player = uint8_t(i);
         e.object = p.object;
-        e.detail = int16_t(random_bits() % 10);  // Never depends on the form. That would give it away.
+        // Never depends on the form. That would give it away. Not the same one twice in a row.
+        const int which = p.last_whistle < 0 ? int(random_bits() % kWhistles) : (p.last_whistle + 1 + int(random_bits() % (kWhistles - 1))) % kWhistles;
+        p.last_whistle = int8_t(which);
+        e.detail = int16_t(which);
         e.seed = random_bits() & 0xFF;
         e.at = p.actor.motion.position + float3(0, form_table()[size_t(p.actor.form)].size.y * 0.5f, 0);
         say(e);

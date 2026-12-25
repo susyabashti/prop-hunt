@@ -15,6 +15,25 @@ using namespace ph;
 void check_models();  // In models.cpp.
 void check_maps();    // In maps.cpp.
 
+static void maths_is_right() {
+    float worst[7] = {};
+    const auto off = [&](int which, float got, double right) { worst[which] = max(worst[which], float(std::fabs(double(got) - right) / std::max(std::fabs(right), 0.01))); };
+    for (int i = -20000; i <= 20000; ++i) {
+        const float v = float(i) * 0.00047f, share = float(i) / 20000;
+        off(0, sin(v), std::sin(double(v)));
+        off(1, cos(v), std::cos(double(v)));
+        if (abs(v) < 1.5f) off(2, tan(v), std::tan(double(v)));
+        off(3, exp(v), std::exp(double(v)));
+        off(4, asin(share), std::asin(double(share)));
+        off(5, acos(share), std::acos(double(share)));
+        const float x = float(i % 97) - 48, y = float(i % 89) - 44;
+        off(6, atan2(y, x), std::atan2(double(y), double(x)));
+    }
+    static const char* const names[] = {"sin", "cos", "tan", "exp", "asin", "acos", "atan2"};
+    for (int i = 0; i < 7; ++i) CHECK(worst[i] < 1.3e-7f, "%s is off by %g", names[i], double(worst[i]));
+    CHECK(exp(-200.f) == 0 && std::isinf(exp(200.f)) && atan2(0.f, 0.f) == 0 && atan2(0.f, -1.f) == kPi && atan2(1.f, 0.f) == kPi / 2, "the edges are wrong");
+}
+
 static Surface plain(float roughness, float metallic) {
     Surface s = {};
     s.normal = {0, 1, 0};
@@ -271,6 +290,7 @@ static void kept_shadows_cover_the_view() {
 }
 
 int main() {
+    maths_is_right();
     materials_do_not_create_light();
     tone_curve_is_well_behaved();
     matrices_agree();

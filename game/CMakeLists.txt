@@ -100,3 +100,9 @@ add_test(NAME flow COMMAND flow_tests)
 
 add_executable(bot_matches ${PROJECT_SOURCE_DIR}/tools/bot_matches.cpp)
 target_link_libraries(bot_matches PRIVATE game)
+
+add_executable(map_check ${PROJECT_SOURCE_DIR}/tools/map_check.cpp)
+target_link_libraries(map_check PRIVATE game)
+add_executable(map_sample ${PROJECT_SOURCE_DIR}/tools/map_sample.cpp)
+target_link_libraries(map_sample PRIVATE game)
+add_test(NAME map-village COMMAND map_check village ${PROJECT_SOURCE_DIR}/content)

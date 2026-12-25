@@ -1,9 +1,11 @@
 // Plays many matches between bots and prints how they went, to judge the balance of the rules.
-// Usage: bot_matches [matches] [team size] [skill 0..1]
+// Usage: bot_matches [matches] [team size] [skill 0..1] [village|workshop|harbor] [content folder] [seed]
+// Without a map it plays in the plaza that needs no files.
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 
+#include "sim/map_file.h"
 #include "tests/bot_match.h"
 
 using namespace ph;
@@ -13,11 +15,21 @@ int main(int argc, char** argv) {
     Rules rules;
     rules.team_size = argc > 2 ? std::atoi(argv[2]) : 4;
     const float skill = argc > 3 ? float(std::atof(argv[3])) : 0.5f;
+    MapFile map;
+    map.rules = make_plaza();
+    if (argc > 4) {
+        int id = 0;
+        while (id < 3 && std::string(argv[4]) != map_folder(MapId(id))) ++id;
+        std::string error = "There is no such map";
+        if (id == 3 || !load_map(argc > 5 ? argv[5] : "content", MapId(id), map, error)) return fprintf(stderr, "%s\n", error.c_str()), 1;
+    }
+    const uint32_t seed = argc > 6 ? uint32_t(std::atoi(argv[6])) : 0;
+    const auto paths = std::make_shared<const Paths>(map.rules);
     int rounds = 0, hunters = 0, pops = 0, popped_tier[4] = {}, decoys = 0, changes = 0, dropped = 0, flashes = 0, shots = 0, on_target = 0;
     double hunt_seconds = 0, life = 0, worst_ms = 0, total_ms = 0;
     long steps = 0, walking = 0, stuck = 0, in_the_air = 0;
     for (int m = 0; m < matches; ++m) {
-        BotMatch game(rules, uint32_t(m) * 7919 + 1, skill);
+        BotMatch game(map.rules, paths, rules, (seed * 1000 + uint32_t(m)) * 7919 + 1, skill);
         Tick hunt_began = 0;
         for (int t = 0; t < 60 * 60 * 40 && game.match.round().stage != Stage::kMatchOver; ++t) {
             const auto from = std::chrono::steady_clock::now();

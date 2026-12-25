@@ -88,6 +88,8 @@ struct Actor {
     const Weapon& weapon() const { return weapon_table()[loadout.weapon[slot]]; }
 };
 
+constexpr int kWhistles = 6;       // One small set, shared by every Prop on every map.
+
 // Things that happen. The same list feeds sounds, effects, scores and the network.
 enum class What : uint8_t {
     // Hunters.
@@ -110,7 +112,7 @@ enum class What : uint8_t {
     kFormChange,    // detail: the new form.
     kDecoyDropped,  // detail: form.
     kFlashUsed,
-    kWhistle,       // detail: which whistle. seed: pitch.
+    kWhistle,       // detail: which of the kWhistles. seed: pitch.
     // Results, decided by the server.
     kImpact,        // hit: what was struck. at, direction: the surface. amount: damage, shooter only.
     kPropHurt,      // amount: damage. direction: towards the shooter.

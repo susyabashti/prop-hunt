@@ -1,4 +1,5 @@
 // Checks on the rules of a match. Run with: ctest --test-dir build
+#include <bit>
 #include <cstring>
 #include <set>
 
@@ -133,6 +134,11 @@ void the_same_match_twice_is_the_same() {
         const Actor &x = a.match.players()[size_t(i)].actor, &y = b.match.players()[size_t(i)].actor;
         CHECK(length(x.motion.position - y.motion.position) == 0 && x.health == y.health && x.form == y.form, "player %d differs", i);
     }
+    // Compare this number between systems and compilers: it must be the same on all of them.
+    uint32_t print = 2166136261u;
+    for (const Object& o : a.match.objects())
+        for (float v : {o.pose.position.x, o.pose.position.y, o.pose.position.z, o.pose.turn.y, float(o.form)}) print = (print ^ std::bit_cast<uint32_t>(v)) * 16777619u;
+    printf("After 20 seconds the match looks like %08x.\n", print);
 }
 
 void whistles_keep_time() {

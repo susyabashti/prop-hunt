@@ -179,7 +179,7 @@ bool find_rest(const Solids& solids, ShapeId shape, const Pose& from, const Skip
         if (s.kind == SolidShape::Kind::kBox) {
             // Square up if it is nearly square already.
             const float3 front = rotate(rest.turn, {0, 0, 1});
-            float off = wrap_angle(std::atan2(front.x, front.z) - std::atan2(out.x, out.z));
+            float off = wrap_angle(atan2(front.x, front.z) - atan2(out.x, out.z));
             off = off - kPi / 2 * floor(off / (kPi / 2) + 0.5f);
             if (abs(off) < radians(22)) flat.turn = turned_by(-off) * flat.turn;
         }
