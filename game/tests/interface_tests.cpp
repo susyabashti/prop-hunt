@@ -86,6 +86,19 @@ void every_prop_has_a_picture() {
     }
 }
 
+// The menus fit a picture into its place by the size the catalogue gives, so a wrong one would stretch it.
+void pictures_have_the_size_the_catalogue_gives() {
+    for (const PictureFile& p : picture_files()) {
+        if (!std::strstr(p.file, ".webp")) continue;
+        unsigned char head[30] = {};
+        std::ifstream(PH_CONTENT "/ui/pictures/" + std::string(p.file), std::ios::binary).read(reinterpret_cast<char*>(head), sizeof head);
+        // See-through WebP files start with a VP8X part, which holds both sizes less one, low byte first.
+        CHECK(!std::memcmp(head + 12, "VP8X", 4), "%s", p.file);
+        const auto size = [&](int at) { return 1 + head[at] + head[at + 1] * 256 + head[at + 2] * 65536; };
+        CHECK(size(24) == int(p.width) && size(27) == int(p.height), "%s is %d x %d", p.file, size(24), size(27));
+    }
+}
+
 // Every screen, on different displays and with the options that change the layout.
 void every_screen_draws() {
     const float2 sizes[] = {{1440, 900}, {2560, 1080}, {1280, 960}, {3456, 2160}};
@@ -412,6 +425,7 @@ int main() {
     if (failures) return report();
     every_letter_is_there();
     every_prop_has_a_picture();
+    pictures_have_the_size_the_catalogue_gives();
     every_screen_draws();
     hunters_never_see_a_living_props_form();
     nothing_covers_your_prop();

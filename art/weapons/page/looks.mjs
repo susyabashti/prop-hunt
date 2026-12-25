@@ -1,10 +1,9 @@
 // Prints every material, finish, glove and wear tier as JSON for the game: node page/looks.mjs
 // Colours are sRGB hex, lengths are millimetres. export.py adds each weapon's size and saves the result.
 import { FAMILIES, FINISHES, GLOVES, GLOVE_CUTS, GLOVE_ZONES, HUNTERS, SPARE, WEAPONS, WEAR, ZONES } from './data.js';
+import { dashed } from './names.mjs';
 
 const zones = (stock = {}, all = Object.keys(stock)) => Object.fromEntries(all.filter(z => stock[z]).map(z => [z, { kind: stock[z][0], colour: stock[z][1] }]));
-// The game names a finish after what players read: Kraken's Toll is krakens-toll.
-const dashed = name => name.toLowerCase().replace(/['’]/g, '').replace(/ /g, '-');
 const finish = f => ({
   id: f.cut ? f.id : dashed(f.name), name: f.name, family: f.family, about: f.note,
   ...(f.on && { shownOn: f.on }), ...(f.cut && { model: f.cut }), ...(f.set && { matches: dashed(FINISHES.find(x => x.id === f.set).name) }),

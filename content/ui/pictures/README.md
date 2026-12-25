@@ -1,8 +1,9 @@
 # Pictures the interface shows
 
-Weapons, weapon finishes and maps, copied from the approved
-[menu and match screens](https://claude.ai/artifact/JuBdiM7xqkWygUjtF5xpF1). They are renders of the
-project's own models and scenes.
+Weapons, weapon finishes and maps. They are renders of the project's own models and scenes. The maps
+are copied from the approved [menu and match screens](https://claude.ai/artifact/JuBdiM7xqkWygUjtF5xpF1).
+`python game_pictures.py` in `art/weapons` draws the weapons and finishes from the finished models. Run it
+again when one changes, and put the sizes it prints into `game/ui/catalogue.cpp`.
 
 They stand in until the game can draw its real models inside the menus. When it can, delete them and
 fill the same slots with drawn models (`UiRenderer::set_picture`).

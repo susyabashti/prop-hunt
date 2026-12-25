@@ -107,7 +107,7 @@ endforeach()
 
 # The interface tests draw every screen, so they need the letters and icons.
 add_executable(interface_tests tests/interface_tests.cpp)
-target_compile_definitions(interface_tests PRIVATE PH_UI_ATLAS="${PROJECT_BINARY_DIR}/tools/ui_atlas/ui.atlas")
+target_compile_definitions(interface_tests PRIVATE PH_UI_ATLAS="${PROJECT_BINARY_DIR}/tools/ui_atlas/ui.atlas" PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
 target_link_libraries(interface_tests PRIVATE game)
 add_dependencies(interface_tests ui_atlas_file)
 add_test(NAME interface COMMAND interface_tests)
