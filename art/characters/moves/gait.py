@@ -188,7 +188,10 @@ def upper(body, P, k, p, m, backwards, aside):
         P.D["clavicle_" + s] = C @ turn(UP, x * -8 * w) @ turn(FRONT, x * (2 + 3 * max(w, 0)))
         a = swing * w * (0.8 if w > 0 else 1.0) - (4 if elbow > 60 else 0)  # Forward positive.
         e = elbow + 0.35 * swing * w * (1 if elbow > 60 else 0.6)
-        loose_arm(body, P, s, C, a, e)
+        back = max(-w, 0) if elbow > 60 else 0  # Behind them the hand passes beside the hip, and the thumb turns out.
+        loose_arm(body, P, s, C, a, e, 9 + 7 * back, 14 - 18 * back)
+        forearm = P.D["lowerarm_" + s]
+        P.D["hand_" + s] = turn(forearm @ body.offset("lowerarm_" + s, "hand_" + s), x * 56 * back) @ forearm
     body.relax(P)
     for s in "lr":
         body.curl(P, s, k["fist"])
