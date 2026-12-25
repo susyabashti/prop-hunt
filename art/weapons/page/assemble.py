@@ -1,6 +1,6 @@
 """Put the approval page together: python page/assemble.py [--stills]
 
-Reads the models, artwork and plaza from build/ (see the README for the commands that make them)
+Reads the models, gloves, clips, artwork and plaza from build/ (see the README for the commands that make them)
 and writes a complete page to build/page/. --stills also renders every picture the page shows
 before the live 3D is ready, with the page's own code (needs node and Playwright).
 """
@@ -9,6 +9,7 @@ import glob
 import json
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import tarfile
@@ -66,6 +67,21 @@ def read_hdr(path):
     return out
 
 
+def header(path):
+    """The JSON part of a .glb file."""
+    with open(path, "rb") as fh:
+        size = struct.unpack("<3I2I", fh.read(20))[3]
+        return json.loads(fh.read(size))
+
+
+def as_text(path, name, **more):
+    """A shared page may only fetch text, pictures and fonts, so models travel as text."""
+    with open(path, "rb") as fh:
+        glb = base64.b64encode(fh.read()).decode()
+    with open(os.path.join(ASSETS, name), "w") as fh:
+        json.dump({**more, "glb": glb}, fh)
+
+
 def main():
     os.makedirs(ASSETS, exist_ok=True)
     for path in glob.glob(os.path.join(HERE, "*.js")) + [os.path.join(HERE, f) for f in ("index.html", "weapons.css")]:
@@ -75,13 +91,20 @@ def main():
 
     for folder in sorted(glob.glob(os.path.join(BUILD, "models/*/"))):
         name = os.path.basename(os.path.dirname(folder))
-        masks = Image.open(os.path.join(folder, name + "-masks.png")).filter(ImageFilter.GaussianBlur(.6))
-        masks.save(os.path.join(ASSETS, name + "-masks.jpg"), quality=92, subsampling=0)
-        # a shared page may only fetch text, pictures and fonts, so models travel as text
-        with open(os.path.join(folder, name + ".glb"), "rb") as fh:
-            glb = base64.b64encode(fh.read()).decode()
-        with open(os.path.join(ASSETS, name + ".json"), "w") as fh:
-            json.dump({"glb": glb}, fh)
+        masks = Image.open(os.path.join(folder, name + "-masks.png")).filter(ImageFilter.GaussianBlur(.8))
+        masks.save(os.path.join(ASSETS, name + "-masks.jpg"), quality=88, subsampling=0)
+        Image.open(os.path.join(folder, name + "-detail.png")).save(os.path.join(ASSETS, name + "-detail.webp"), lossless=True)
+        as_text(os.path.join(folder, name + ".glb"), name + ".json")
+        clips = os.path.join(BUILD, "clips", name + ".glb")
+        doc = header(clips)
+        as_text(clips, name + "-clips.json", fov=doc["scenes"][0]["extras"]["fov"], clips={a["name"]: a["extras"] for a in doc["animations"]})
+
+    for path in glob.glob(os.path.join(BUILD, "hands/*.glb")):
+        cut = os.path.splitext(os.path.basename(path))[0]
+        # the blue channel holds zone numbers, so it must come back exactly
+        Image.open(os.path.join(BUILD, f"hands/{cut}-masks.png")).save(os.path.join(ASSETS, f"hands-{cut}-masks.webp"), lossless=True)
+        Image.open(os.path.join(BUILD, f"hands/{cut}-detail.png")).save(os.path.join(ASSETS, f"hands-{cut}-detail.webp"), quality=92)
+        as_text(path, f"hands-{cut}.json")
 
     for path in glob.glob(os.path.join(BUILD, "patterns/*.png")):
         name = os.path.splitext(os.path.basename(path))[0]

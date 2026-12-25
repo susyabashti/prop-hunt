@@ -1,22 +1,23 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Weapons and finishes</title>
-<meta name="claude:search" content="The weapon and skin finish page for a multiplayer prop hunt game called A Fistful of Props. It shows the MP5, M4A1-S, AK-47, Remington 870, Desert Eagle, karambit and mallet as live 3D models, 20 skins in six finish families, and four wear levels. Each item has Approve and Ask for a change buttons. Also called the weapon art book, gun skins or inspect screen.">
+<meta name="claude:search" content="The weapon and skin finish page for a multiplayer prop hunt game called A Fistful of Props. It shows the MP5, M4A1-S, AK-47, Remington 870, Desert Eagle, karambit and mallet as live 3D models, in first person with gloved hands, with reload, fire, draw and inspect animations. It has 20 weapon skins in six finish families, three gloves with six glove skins, and four wear levels. Each item has Approve and Ask for a change buttons. Also called the weapon art book, gun skins or inspect screen.">
 <meta name="viewport" content="width=device-width">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
 <link rel="stylesheet" href="weapons.css">
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script></head><body>
 <header id="bench">
-  <div class="title"><h1>Weapons and finishes</h1><p>Seven weapons rebuilt in our chunky style, 20 finishes and four levels of wear. Try any mix here, then approve each one further down.</p></div>
+  <div class="title"><h1>Weapons and finishes</h1><p>Seven weapons at real size, in gloved hands. Fire, reload and inspect them here, mix finishes, gloves and wear, then approve each one further down.</p></div>
   <div class="stage plaza" id="bench-stage"></div>
   <div class="panel" id="panel"></div>
 </header>
-<nav aria-label="Sections"><div class="scroll"><a href="#bench">Bench</a><a href="#weapons">Weapons</a><a href="#finishes">Finishes</a><a href="#wear">Wear</a></div><p id="tally" aria-live="polite"></p></nav>
+<nav aria-label="Sections"><div class="scroll"><a href="#bench">Bench</a><a href="#weapons">Weapons</a><a href="#gloves">Gloves</a><a href="#finishes">Finishes</a><a href="#wear">Wear</a></div><p id="tally" aria-live="polite"></p></nav>
 <main>
-  <section id="weapons"><h2>Weapons</h2><p>Real weapons, easy to recognise from across the plaza. All seven share the same fat edges, short barrels and brass details, and oversized grips that fit our Hunters' big hands.</p><div class="rack" id="rack"></div><div id="weapon-items"></div></section>
+  <section id="weapons"><h2>Weapons</h2><p>Every part that moves on the real weapon moves here too. Turn each one by itself, or press a move to see it in your hands. Approving a weapon covers its look and its moves.</p><div class="rack" id="rack"></div><div id="weapon-items"></div></section>
+  <section id="gloves"><h2>Gloves</h2><p>Three gloves, each in a plain pair and two skins. A skin belongs to the same family as a weapon finish, so you can wear a matching set. Gloves age through the same four wear levels.</p><div id="glove-items"></div></section>
   <section id="finishes"><h2>Finishes</h2><p>Six families, each with its own way of catching the light. Pick a finish to see it large, then drag to turn it. Any finish fits any weapon.</p><div id="family-items"></div></section>
   <section id="wear"><h2>Wear</h2><p>Every skin drops with a wear number from 0 to 1. Paint goes first where hands, holsters and walls rub: on the corners.</p><div id="wear-items"></div></section>
 </main>
-<footer><p>The light, colours and shape rules come from the <a href="https://claude.ai/artifact/8Gbo821imfkh5oBoPS6fmo">art book</a>. Hands and gloves arrive with the Hunter models.</p></footer>
+<footer><p>The light and colours come from the <a href="https://claude.ai/artifact/8Gbo821imfkh5oBoPS6fmo">art book</a>. The dark sleeve is a stand-in until each Hunter's own sleeve is in.</p></footer>
 <script type="module" src="app.js"></script>
 </body></html>

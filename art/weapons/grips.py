@@ -2,7 +2,7 @@
 
 A grip says where a palm rests and which way it faces. The hand is pushed on until the palm
 touches, then every finger closes joint by joint until it meets the weapon, so nothing floats and
-nothing sinks in. Results go to page/grips.json, which the page and the game both read.
+nothing sinks in. Results go to roster/grips.json, which clips.py reads.
 
 Weapon axes here are the exported ones: +z along the barrel, +y up, +x to the left of the weapon.
 """
@@ -22,7 +22,7 @@ from roster import WEAPONS
 from roster.holds import HOLDS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FILE = os.path.join(HERE, "page", "grips.json")
+FILE = os.path.join(HERE, "roster", "grips.json")
 LIMIT = {"index": (88, 105, 70), "middle": (90, 108, 72), "ring": (90, 108, 72), "pinky": (92, 105, 70)}
 
 

@@ -1,44 +1,52 @@
 // The roster and the finishes. Colours are sRGB hex. The game reads the same definitions.
 // A focus is what the eye should land on: the main panel of a weapon (millimetres from its centre, and
 // panel height), and the face or word in a piece of art. Art is scaled and moved so the two meet.
-export const ZONES = ['body', 'furniture', 'magazine', 'grip', 'steel', 'dark', 'accent'];
+export const ZONES = ['body', 'furniture', 'magazine', 'grip', 'steel', 'dark', 'accent', 'bright', 'copper'];
 
 // Materials a zone can be made of: [kind, colour]
 const steel = '#b9bcc2', iron = '#4b4a50', brass = '#e2a93b';
+const BRIGHT = ['steel', '#a9a7a4'], COPPER = ['brass', '#b8683f'];
 const DARK = ['dark', '#1c1718'], BRASS = ['brass', brass], STEEL = ['steel', steel], BLUED = ['steel', '#9a9da8'];
 
 export const WEAPONS = [
-  { id: 'mp5', length: 647, name: 'MP5', slot: 'Compact SMG', use: 'Default primary', role: 'Checks everything and chases tiny props.',
+  { id: 'mp5', length: 699, beat: .075, name: 'MP5', slot: 'Compact SMG', use: 'Default primary', role: 'Checks everything and chases tiny props.',
     feel: 'Fast on target, small neat spray, quick reload, 30 rounds.',
-    keep: 'Curved magazine, drum rear sight, ring front sight, sliding stock.', change: 'Fatter ribbed handguard and grip, shorter stock, one long body.',
-    stock: { body: ['coat', '#4b4a50'], furniture: ['polymer', '#2f2b30'], magazine: ['coat', '#3b3a41'], grip: ['polymer', '#2f2b30'], steel: STEEL, dark: DARK, accent: BRASS }, focus: { x: -20, y: 106, h: 60 }, art: { w: 700, x: 0, y: 40 } },
-  { id: 'm4a1-s', length: 806, name: 'M4A1-S', slot: 'Tactical carbine', use: 'Quiet and precise', role: 'Long looks across the plaza without giving away where you are.',
+    look: 'Folded sheet-steel body with its weld lines, drum rear sight, hooded front sight, cocking handle on the left.',
+    works: 'The handle locks back, the curved magazine swaps, then a slap drops the bolt home.',
+    stock: { body: ['phosphate', '#5a5b60'], furniture: ['polymer', '#303134'], magazine: ['phosphate', '#505157'], grip: ['polymer', '#303134'], steel: ['phosphate', '#56575c'], dark: DARK, accent: ['brass', '#c98a3a'] }, focus: { x: 25, y: 70, h: 60 }, art: { w: 700, x: 0, y: 40 } },
+  { id: 'm4a1-s', length: 909, beat: .09, name: 'M4A1-S', slot: 'Tactical carbine', use: 'Quiet and precise', role: 'Long looks across the plaza without giving away where you are.',
     feel: 'Accurate first shot, punchy kick that settles fast, soft suppressed crack.',
-    keep: 'Carry handle, triangle front sight, ribbed handguard, long suppressor.', change: 'Short thick barrel, oversized suppressor with a brass collar, chunky open stock.',
-    stock: { body: ['coat', '#5a5b58'], furniture: ['polymer', '#35312f'], magazine: ['steel', '#8e9096'], grip: ['polymer', '#35312f'], steel: BLUED, dark: DARK, accent: BRASS }, focus: { x: -177, y: 42, h: 75 }, art: { w: 820, x: 30, y: 30 } },
-  { id: 'ak-47', length: 772, name: 'AK-47', slot: 'Tactical rifle', use: 'Loud and heavy', role: 'The same job as the M4A1-S for players who want more punch.',
+    look: 'Carry handle with its sight wheels, ribbed handguard, open dust cover with the bolt behind it, long suppressor.',
+    works: 'The magazine drops free, a new one clicks in, and a thumb on the bolt catch sends the bolt forward. No flash, only smoke.',
+    stock: { body: ['anodized', '#55575c'], furniture: ['polymer', '#303134'], magazine: ['anodized', '#7a7e84'], grip: ['polymer', '#2d2d30'], steel: ['phosphate', '#4d4e53'], dark: DARK, accent: ['brass', '#c98a3a'] }, focus: { x: -177, y: 42, h: 75 }, art: { w: 820, x: 30, y: 30 } },
+  { id: 'ak-47', length: 891, beat: .1, name: 'AK-47', slot: 'Tactical rifle', use: 'Loud and heavy', role: 'The same job as the M4A1-S for players who want more punch.',
     feel: 'Strong upward kick, slower rhythm, big satisfying single taps.',
-    keep: 'Banana magazine, wooden stock and handguards, long selector lever, gas tube.', change: 'Barrel cut by a third, taller receiver, fat oiled oak instead of thin laminate.',
-    stock: { body: ['coat', '#55545b'], furniture: ['wood', '#b5713a'], magazine: ['coat', '#48474e'], grip: ['wood', '#8f4c26'], steel: BLUED, dark: DARK, accent: BRASS }, focus: { x: -38, y: 100, h: 89 }, art: { w: 800, x: 0, y: 32 } },
-  { id: 'remington-870', length: 747, name: 'Remington 870', slot: 'Pump shotgun', use: 'Room clearer', role: 'Clears rooms and punishes stacks of decoys and large props.',
+    look: 'Rivets and pressed dimples in the stamped steel, laminated wood, chequered grip, long safety lever.',
+    works: 'The magazine rocks out and back in, then the left hand pulls the bolt handle and lets it snap.',
+    stock: { body: ['blued', '#605d5c'], furniture: ['laminate', '#96552a'], magazine: ['blued', '#62666f'], grip: ['bakelite', '#5e2814'], steel: ['blued', '#5b5958'], dark: DARK, accent: ['brass', '#c98a3a'] }, focus: { x: -42, y: 84, h: 72 }, art: { w: 800, x: 0, y: 32 } },
+  { id: 'remington-870', length: 978, name: 'Remington 870', slot: 'Pump shotgun', use: 'Room clearer', role: 'Clears rooms and punishes stacks of decoys and large props.',
     feel: 'Heavy shove, wide readable spread, a pump and a tumbling red shell after every shot.',
-    keep: 'Humped receiver, twin tubes, walnut stock with a pistol wrist.', change: 'Short barrel, a pump the size of a bread loaf, brass line at the butt pad.',
-    stock: { body: ['coat', '#4e4d55'], furniture: ['wood', '#a85f30'], magazine: ['steel', '#8e9096'], grip: ['rubber', '#7a2a1c'], steel: ['steel', '#7d7f88'], dark: DARK, accent: BRASS }, focus: { x: -32, y: 50, h: 62 }, art: { w: 720, x: 0, y: -30 } },
-  { id: 'desert-eagle', length: 320, name: 'Desert Eagle', slot: 'Sidearm', use: 'Backup', role: 'The instant backup when your primary runs dry mid-chase.',
+    look: 'Machined receiver, twin action bars, grooved walnut fore-end, vented rubber butt pad.',
+    works: 'Shells go in one at a time from below, then a pump. Every shot is pumped by hand and throws a red hull.',
+    stock: { body: ['blued', '#67656a'], furniture: ['walnut', '#9a5a30'], magazine: ['blued', '#5b5958'], grip: ['rubber', '#2c2624'], steel: ['blued', '#5f5d62'], dark: DARK, accent: ['brass', '#d9a045'], bright: ['steel', '#c0bdb8'], copper: ['polymer', '#a3231c'] }, focus: { x: -32, y: 50, h: 62 }, art: { w: 720, x: 0, y: -30 } },
+  { id: 'desert-eagle', length: 272, name: 'Desert Eagle', slot: 'Sidearm', use: 'Backup', role: 'The instant backup when your primary runs dry mid-chase.',
     feel: 'Snappy draw, a big slide that slams back and returns, fast feet while held.',
-    keep: 'Slab-sided slide, tall triangular barrel, wide grip.', change: 'Shorter barrel, thicker everything, toothed top rail, brass grip badge.',
-    stock: { body: ['steel', '#c3c5ca'], furniture: ['polymer', '#2f2b30'], magazine: ['steel', '#9a9ca3'], grip: ['rubber', '#3a2a26'], steel: ['steel', '#8e9096'], dark: DARK, accent: BRASS }, focus: { x: 26, y: 68, h: 74 }, art: { w: 400, x: 20, y: 40 } },
-  { id: 'karambit', length: 274, name: 'Karambit', slot: 'Melee', use: 'Knife', role: 'Top sprint speed between rooms, and the best thing to show off.',
-    feel: 'Spins on the finger ring when drawn and inspected. Swinging never slows you down.',
-    keep: 'Claw blade, finger grooves, finger ring.', change: 'Thick toy-like blade, brass guard and rivets, big readable ring.',
-    stock: { body: ['steel', '#c9ccd2'], furniture: ['polymer', '#2f2b30'], magazine: STEEL, grip: ['leather', '#8a4b2a'], steel: ['steel', '#8e9096'], dark: DARK, accent: BRASS }, focus: { x: 50, y: 61, h: 48 }, art: { w: 330, x: 40, y: 70 } },
-  { id: 'mallet', length: 180, name: 'Workshop mallet', slot: 'Melee', use: 'Inspection tool', role: 'Same speed as the knife. Tap a suspicious barrel and listen.',
-    feel: 'A heavy twirl on the draw and a hollow knock on wood.',
-    keep: 'Not a real weapon. It is a joiner\'s mallet from the clockwork workshop.', change: 'Oak head like a small barrel, brass bands, leather-wrapped handle.',
-    stock: { body: ['paint', '#c5352b'], furniture: ['wood', '#b5713a'], magazine: STEEL, grip: ['leather', '#7a4024'], steel: STEEL, dark: DARK, accent: BRASS }, focus: { x: 0, y: 118, h: 80 }, art: { w: 330, x: 0, y: 150 }, whole: true },
+    look: 'Slab-sided slide with slanted finger grooves, ridge along the barrel, exposed hammer, safety on both sides.',
+    works: 'The slide slams back and cocks the hammer. After a new magazine the left hand racks the slide.',
+    stock: { body: ['steel', '#b2b4b8'], furniture: ['polymer', '#2b2b2e'], magazine: ['blued', '#6a6a70'], grip: ['rubber', '#27272a'], steel: ['steel', '#a4a6ab'], dark: ['phosphate', '#2e2e31'], accent: ['brass', '#c99a45'] }, focus: { x: -25, y: 42, h: 74 }, art: { w: 400, x: 20, y: 40 } },
+  { id: 'karambit', length: 184, name: 'Karambit', slot: 'Melee', use: 'Knife', role: 'Top sprint speed between rooms, and the best thing to show off.',
+    feel: 'Quick, light slashes. Swinging never slows you down.',
+    look: 'Hollow-ground claw blade, full steel tang, milled scales with pins, thumb notches, finger ring.',
+    works: 'It whirls on the index finger when drawn and inspected, and slashes across the view.',
+    stock: { body: ['steel', '#b4b6bb'], furniture: ['polymer', '#2f2b30'], magazine: STEEL, grip: ['nylon', '#2b2d2c'], steel: ['blued', '#6d6c70'], dark: DARK, accent: ['polymer', '#a3331f'] }, focus: { x: 20, y: 34, h: 48 }, art: { w: 330, x: 40, y: 70 } },
+  { id: 'mallet', length: 329, name: 'Workshop mallet', slot: 'Melee', use: 'Inspection tool', role: 'Same speed as the knife. Tap a suspicious barrel and listen.',
+    feel: 'A heavier swing with a hollow knock on wood.',
+    look: 'Turned walnut head, cast brass bands, faces of rolled rawhide, leather strip wound round a hickory handle.',
+    works: 'A short swing from the elbow, and a toss and catch while you inspect it.',
+    stock: { body: ['hide', '#a9744a'], furniture: ['walnut', '#8d5530'], magazine: ['walnut', '#a87442'], grip: ['hide', '#5d3421'], steel: ['blued', '#8a8784'], dark: DARK, accent: ['brass', '#c59643'] }, focus: { x: 0, y: 120, h: 80 }, art: { w: 330, x: 0, y: 150 }, whole: true },
 ];
 
-const BLACK = ['polymer', '#2b2830'], WALNUT = ['wood', '#6b3a1f'], CHROME = ['steel', '#d4d6db'];
+const BLACK = ['polymer', '#2b2830'], WALNUT = ['walnut', '#8a4a28'], CHROME = ['steel', '#d4d6db'];
 export const FAMILIES = [
   { id: 'mural', name: 'Custom paint job', line: 'Bold illustrated art, painted by hand and sealed under a gloss coat.',
     light: 'The sun slides over the clear coat while the paint underneath stays put.', covers: 'Body, wood and magazine. Barrel, sights and grip stay bare.' },
@@ -65,15 +73,15 @@ export const FINISHES = [
   { id: 'sapphire', on: 'desert-eagle', name: 'Sapphire', family: 'candy', colors: ['#2f7dff', '#2f7dff', '#2f7dff', '#2f7dff'], ...metal, note: 'Deep blue over brushed aluminium.' },
   { id: 'ruby', on: 'mp5', name: 'Ruby', family: 'candy', colors: ['#ee1c34', '#ee1c34', '#ee1c34', '#ee1c34'], ...metal, note: 'Toffee-apple red.' },
   { id: 'emerald', on: 'ak-47', name: 'Emerald', family: 'candy', colors: ['#12b868', '#12b868', '#12b868', '#12b868'], ...metal, note: 'Bottle green with a bright core.' },
-  { id: 'sundown', on: 'm4a1-s', name: 'Sundown Fade', family: 'candy', colors: ['#ffb21f', '#ff4a3a', '#c4249a', '#4a2fd0'], ...metal, note: 'Gold at the back, violet at the muzzle.' },
+  { id: 'sundown', on: 'm4a1-s', name: 'Sundown Fade', family: 'candy', colors: ['#ffb21f', '#ff4a3a', '#c4249a', '#4a2fd0'], span: [-250, 430], ...metal, cover: ['body', 'magazine', 'steel'], note: 'Gold at the back, violet at the muzzle.' },
   { id: 'nautilus', on: 'mp5', name: 'Nautilus', family: 'pearl', colors: ['#d62fa0', '#7b3ff0', '#12b5d8', '#5ff0e0'], cover: ['body', 'furniture', 'magazine'], zones: { steel: CHROME, grip: BLACK }, note: 'Magenta to cyan.' },
   { id: 'scarab', on: 'ak-47', name: 'Scarab', family: 'pearl', colors: ['#f0a51c', '#a8b81c', '#0f9d58', '#0a6a78'], cover: ['body', 'furniture', 'magazine'], zones: { steel: CHROME, grip: BLACK }, note: 'Gold to emerald, like a beetle shell.' },
   { id: 'opal', on: 'm4a1-s', name: 'Sea Opal', family: 'pearl', colors: ['#f4e9e4', '#f2b3c8', '#9fd4ee', '#b6f0d0'], cover: ['body', 'furniture', 'magazine'], zones: { steel: ['brass', '#e2a93b'], grip: ['leather', '#8a4b2a'] }, note: 'Milky white with a pastel glow.' },
   { id: 'quench', on: 'karambit', name: 'Quench Blue', family: 'patina', variant: 0, seeded: true, cover: ['body', 'magazine'], zones: { steel: STEEL, accent: BRASS }, note: 'Case-hardened steel. Blue, violet, bronze and straw.' },
   { id: 'harbor', on: 'desert-eagle', name: 'Harbor Copper', family: 'patina', variant: 1, seeded: true, cover: ['body', 'magazine'], zones: { steel: ['steel', '#8e9096'], accent: ['brass', '#d0703f'] }, note: 'Hammered copper gone green in the sea air.' },
   { id: 'ripple', on: 'karambit', name: 'Ripple Steel', family: 'patina', variant: 2, seeded: true, cover: ['body', 'magazine'], zones: { steel: ['steel', '#6d6f78'], accent: BRASS }, note: 'Folded steel, etched so the layers show.' },
-  { id: 'maestro', on: 'remington-870', name: 'Maestro', family: 'engraved', art: 'scroll', artScale: .5, colors: ['#c9ccd2', '#e8ab35'], cover: ['body', 'magazine'], zones: { furniture: WALNUT, grip: WALNUT, steel: CHROME, accent: ['brass', '#f0b83f'] }, note: 'Bright steel, gold scrollwork, walnut.' },
-  { id: 'nightwatch', on: 'ak-47', name: 'Night Watch', family: 'engraved', art: 'scroll', artScale: .5, colors: ['#5b6a92', '#f0b03a'], cover: ['body', 'magazine'], zones: { furniture: ['wood', '#4a2718'], grip: ['wood', '#4a2718'], steel: ['steel', '#5b5f70'], accent: ['brass', '#f0b83f'] }, note: 'Blue-black steel with gold inlay.' },
+  { id: 'maestro', on: 'remington-870', name: 'Maestro', family: 'engraved', art: 'scroll', artScale: .32, colors: ['#c9ccd2', '#e8ab35'], cover: ['body', 'magazine'], zones: { furniture: WALNUT, grip: WALNUT, steel: CHROME, accent: ['brass', '#f0b83f'] }, note: 'Bright steel, gold scrollwork, walnut.' },
+  { id: 'nightwatch', on: 'ak-47', name: 'Night Watch', family: 'engraved', art: 'scroll', artScale: .5, colors: ['#5b6a92', '#f0b03a'], cover: ['body', 'magazine'], zones: { furniture: ['walnut', '#643720'], grip: ['walnut', '#643720'], steel: ['steel', '#5b5f70'], accent: ['brass', '#f0b83f'] }, note: 'Blue-black steel with gold inlay.' },
   { id: 'shard', on: 'm4a1-s', name: 'Shard', family: 'hydro', art: 'shard', artScale: .8, ...paint, note: 'Angular splits in harbour colours.' },
   { id: 'halftone', on: 'mp5', name: 'Halftone Dusk', family: 'hydro', art: 'halftone', artScale: .75, ...paint, note: 'Comic-book dots over a sunset.' },
   { id: 'alleytag', on: 'm4a1-s', name: 'Alley Tag', family: 'hydro', art: 'alleytag', focus: { u: .722, v: .63, w: 6.4 }, flipText: true, ...paint, note: 'Taunts sprayed on a plaster wall.' },
@@ -85,3 +93,32 @@ export const WEAR = [
   { id: 'field', name: 'Field-Tested', at: .34, range: '0.15 to 0.45', text: 'Paint chipped off the corners down to brushed steel, first warm tarnish.' },
   { id: 'scarred', name: 'Battle-Scarred', at: .86, range: '0.45 to 1.00', text: 'Edges worn wide open, sun-faded colour, soot at the muzzle, dirt in the creases.' },
 ];
+
+// Gloves. Three cuts, each with its own plain look, and a skin per finish family. They share the wear tiers.
+const CHROMED = ['chrome', '#a9abb0'], GOLD = ['brass', '#e0ab45'], INK = ['nylon', '#1d1b20'];
+// Plain sleeve until the Hunters' own sleeves are in.
+export const SLEEVE = { stock: { skin: ['skin', '#d9945f'], cloth: ['cloth', '#27324a'], cuff: ['cloth', '#27324a'] } };
+export const GLOVE_CUTS = [
+  { id: 'field', name: 'Field glove', line: 'Full leather with padded knuckles, a strap at the wrist and flex ribs on the fingers.', plain: 'Deckhand Black',
+    stock: { main: ['hide', '#26211f'], panel: ['hide', '#2f2926'], pad: ['suede', '#2a2523'], trim: ['hide', '#1d1917'], lining: INK, metal: CHROMED, thread: ['thread', '#4a423a'], skin: ['skin', '#d9945f'], nail: ['nail', '#e2a987'] } },
+  { id: 'driver', name: 'Driver glove', line: 'Thin soft leather with punched holes, open knuckles and a snap at the back.', plain: 'Harbour Tan',
+    stock: { main: ['hide', '#8a5230'], panel: ['hide', '#6d3e24'], pad: ['suede', '#7b4c2f'], trim: ['hide', '#4a2a19'], lining: ['suede', '#5a3a26'], metal: ['brass', '#c79a4a'], thread: ['thread', '#d9bd8c'], skin: ['skin', '#d9945f'], nail: ['nail', '#e2a987'] } },
+  { id: 'fingerless', name: 'Fingerless glove', line: 'Woven back and suede palm, cut off above the knuckles.', plain: 'Workshop Olive',
+    stock: { main: ['nylon', '#4d4a34'], panel: ['hide', '#33291f'], pad: ['suede', '#5a4631'], trim: ['nylon', '#2b271e'], lining: INK, metal: ['chrome', '#8a8a88'], thread: ['thread', '#7d7152'], skin: ['skin', '#d9945f'], nail: ['nail', '#e2a987'] } },
+];
+const back = ['main', 'panel'];
+export const GLOVES = [
+  { id: 'kraken-gloves', cut: 'field', name: 'Kraken\'s Reach', family: 'mural', set: 'kraken', art: 'kraken', artMap: { w: 430, x: 20, y: 0, turn: true }, cover: back,
+    zones: { pad: ['suede', '#1c3a40'], trim: ['hide', '#12262c'], metal: GOLD, thread: ['thread', '#e2b35a'] }, note: 'The sea monster from the AK-47, painted across both hands.' },
+  { id: 'sapphire-gloves', cut: 'driver', name: 'Sapphire', family: 'candy', set: 'sapphire', colors: ['#1f62f0', '#1f62f0', '#2a7bff', '#2a7bff'], cover: back,
+    zones: { pad: ['suede', '#141a33'], trim: ['hide', '#11131f'], lining: ['suede', '#1a2140'], metal: CHROMED, thread: ['thread', '#b9c6e8'] }, note: 'Deep blue patent leather with steel snaps.' },
+  { id: 'scarab-gloves', cut: 'field', name: 'Scarab', family: 'pearl', set: 'scarab', colors: ['#f0a51c', '#a8b81c', '#0f9d58', '#0a6a78'], cover: back,
+    zones: { pad: ['suede', '#1d2a1e'], trim: ['hide', '#161a14'], metal: GOLD, thread: ['thread', '#c9a240'] }, note: 'Gold that turns to emerald as the hand moves.' },
+  { id: 'quench-gloves', cut: 'fingerless', name: 'Quench Blue', family: 'patina', set: 'quench', variant: 0, seeded: true, cover: back,
+    zones: { pad: ['suede', '#2b2523'], trim: ['hide', '#1b1a20'], metal: CHROMED, thread: ['thread', '#8b8fa8'] }, note: 'Foil leather in the colours of tempered steel. Every pair is different.' },
+  { id: 'maestro-gloves', cut: 'driver', name: 'Maestro', family: 'engraved', set: 'maestro', art: 'scroll', artMap: { w: 190, x: 40, y: 0 }, colors: ['#e8dcc4', '#e0a435'], cover: back,
+    zones: { pad: ['suede', '#5d3722'], trim: ['hide', '#4a2b1a'], lining: ['suede', '#7a4d30'], metal: GOLD, thread: ['thread', '#b8893c'] }, note: 'Cream leather pressed with gold leaf scrollwork.' },
+  { id: 'shard-gloves', cut: 'fingerless', name: 'Shard', family: 'hydro', set: 'shard', art: 'shard', artMap: { w: 260, x: 40, y: 0 }, cover: back,
+    zones: { pad: ['suede', '#2a2a2e'], trim: ['nylon', '#1c1c20'], metal: ['chrome', '#77787c'], thread: ['thread', '#d8cdb8'] }, note: 'Harbour colours printed on hard-wearing cloth.' },
+];
+export const gloveLook = g => ({ ...GLOVE_CUTS.find(c => c.id === g.cut).stock });
