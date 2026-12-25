@@ -70,7 +70,7 @@ ul { margin: 8px 0 0; padding-inline-start: 20px; }
 @media (max-width: 860px) { .levels img { position: static; } }
 @media (max-width: 560px) {
   #stage { min-height: 560px; height: 86vh; }
-  .seg button { padding-inline: 9px; font-size: 14px; }
+  .seg button { padding-inline: 5px; font-size: 13px; }
   #names { visibility: hidden; }      /* They would cover the model. The pictures further down have them. */
   #caption { bottom: 128px; }
 }

@@ -12,7 +12,7 @@
   "lookLead": "The same cobbles, plaster, shutters, awnings and flowers will cover these blocks. The walls and routes stay where they are here.",
   "questions": ["Does the square feel big enough, or too big?", "Is any place missing, or one too many?", "Do you like running over the roofs and under the square?"]
  },
- "open": {"view": "all", "button": "Everything", "sea": true, "walkFrom": [-1.5, 0, 8.6], "walkYaw": 10, "walkLight": 1},
+ "open": {"view": "all", "button": "Everything", "sea": -6.5, "walkFrom": [-1.5, 0, 8.6], "walkYaw": 10, "walkLight": 1},
  "levels": [
   {"floor": "upper", "button": "Rooftops", "name": "Rooftops", "says": "The best view, with the fewest places to hide. There are three ways up, and a balcony you can drop from."},
   {"floor": "ground", "button": "Square", "name": "Square and shops", "says": "Most of the hiding places are here. Every shop has at least two doors, and most have a window you can jump through."},

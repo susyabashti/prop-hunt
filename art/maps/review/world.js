@@ -8,6 +8,7 @@ const COLOURS = {
   brick: '#b9785a', tile: '#c27651', wood: '#a9774a', dark: '#6d4a2e', water: '#5fa6ad', iron: '#4b4a50', leaf: '#7f9f42', canvas: '#c5352b', clay: '#c98660',
   'canvas:red': '#c9483c', 'canvas:green': '#6f8f5c', 'canvas:yellow': '#e0a93a', 'canvas:blue': '#3f73b8', copper: '#d0703f', brass: '#d9a441', velvet: '#8f2f3c', paint: '#2b8f88',
   'paint:red': '#c9483c', 'paint:yellow': '#e0a93a', 'paint:blue': '#3f73b8', 'paint:green': '#5d8a5a', glass: '#cfe3ea',
+  sand: '#dcc190', planks: '#a8957c', timber: '#7d634a', hull: '#8d5a3b', shingle: '#8b7763', rope: '#cba56c', ice: '#bfe0ea', 'canvas:cream': '#ead9b5',
 };
 const FLOORS = ['lower', 'ground', 'upper', 'roof'];     // From the bottom up. What stands around the map is 'around'.
 
@@ -62,6 +63,7 @@ function merge(list) {
   return out;
 }
 
+// `sea` is the height of the water around the map, or null where there is only a street far below.
 function sky(scene, sea) {
   const dome = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
@@ -71,15 +73,15 @@ function sky(scene, sea) {
       gl_FragColor = vec4(h < 0.0 ? vec3(0.89,0.80,0.66) : c, 1.0); }`,
   }));
   scene.add(dome);
-  const land = new THREE.Mesh(new THREE.PlaneGeometry(800, 800).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial(sea ? { color: '#7fa3a8', roughness: 0.35 } : { color: '#b9a88e', roughness: 1 }));
-  land.position.set(0, sea ? -6.5 : -9, 0);
+  const land = new THREE.Mesh(new THREE.PlaneGeometry(800, 800).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial(sea !== null ? { color: '#7fa3a8', roughness: 0.35 } : { color: '#b9a88e', roughness: 1 }));
+  land.position.set(0, sea ?? -9, 0);
   scene.add(land);
 }
 
-export async function build(map, propsUrl, { withSea = true } = {}) {
+export async function build(map, propsUrl, { sea = null } = {}) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog('#e3cdac', 120, 420);
-  sky(scene, withSea);
+  sky(scene, sea);
   const floors = {};
   for (const f of [...FLOORS, 'around']) scene.add((floors[f] = new THREE.Group()));
 

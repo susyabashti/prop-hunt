@@ -248,7 +248,8 @@ class Layout:
 # What each look is made of, for shot marks and sounds.
 MATERIAL = dict(paving="stone", stone="stone", trim="stone", earth="stone", plaster="plaster", brick="ceramic", tile="ceramic", clay="ceramic",
                 wood="wood", dark="wood", canvas="fabric", hay="fabric", iron="metal", copper="metal", leaf="fabric", water="water", unseen="stone",
-                paint="wood", velvet="fabric", brass="metal", glass="glass")
+                paint="wood", velvet="fabric", brass="metal", glass="glass", sand="stone", planks="wood", timber="wood", hull="wood",
+                shingle="wood", rope="fabric", ice="glass")
 
 
 def minus(rect, holes):
