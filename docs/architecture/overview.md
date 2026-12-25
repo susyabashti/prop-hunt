@@ -169,6 +169,12 @@ pictures take 40 MB, and those of a weapon 16 to 67 MB.
   The match casts 289 rays when one goes off, and the shaders look up which surfaces stop the light on its way to
   each place (`game/render/reach.h`). The edges of those shadows are soft, because there are so few rays. Objects,
   decoys and Props cast no shadows from them.
+- **A shot looks the same in a dark room as in the open.** Where the picture brightens for a dim room, the fire, its
+  sparks and its light on the walls are made darker by as much. A wall right in front of the muzzle gets no more light
+  than the sun would give it. Otherwise each shot indoors would be a white screen. A bang may give six times as much,
+  but no more than a shot for players who chose "Soften flashes".
+- **Bullet marks are as large as real ones.** `game/play/effects.cpp` knows how wide each gun's bullet is, and how far
+  each material breaks away around it. Blades and the mallet leave no hole.
 - **Lamps are few and local.** At most 32. Each object carries a note of which lamps reach it, so a
   surface only pays for those. Lamps do not cast shadows yet.
 

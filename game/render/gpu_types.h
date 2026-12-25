@@ -98,7 +98,7 @@ struct GpuLight {
 // A muzzle flash or a bang.
 struct GpuFlash {
     float4 position_radius;
-    float4 colour;           // rgb, a the most it lights a surface that is right in front of it
+    float4 colour;           // rgb, a the most it lights a surface right in front of it. In a scene 1 stands for a little less than the sun gives.
     packed_half4x16 reach[(PH_REACH_SIDE * PH_REACH_SIDE + 1) / 2 * 2];  // What each ray met, see reach.h.
 };
 

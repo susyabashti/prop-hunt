@@ -100,7 +100,7 @@ PAGE(fire) void fire(int who, float x, float y, float z, float dx, float dy, flo
 PAGE(hold) void hold(int who, float x, float y, float z, float dx, float dy, float dz, float seconds) { effects->hold(who, {x, y, z}, {dx, dy, dz}, seconds); }
 PAGE(eject) void eject(float x, float y, float z, float vx, float vy, float vz, int weapon) { effects->eject({x, y, z}, {vx, vy, vz}, weapon, 0); }
 PAGE(tracer) void tracer(float x, float y, float z, float tx, float ty, float tz) { effects->tracer({x, y, z}, {tx, ty, tz}); }
-PAGE(impact) void impact(float x, float y, float z, float nx, float ny, float nz, int material) { effects->impact({x, y, z}, {nx, ny, nz}, Material(material), true); }
+PAGE(impact) void impact(float x, float y, float z, float nx, float ny, float nz, int material, int weapon) { effects->impact({x, y, z}, {nx, ny, nz}, Material(material), weapon, true); }
 PAGE(land) void land(float x, float y, float z, float radius, float strength, int material, float room) { effects->land({x, y, z}, radius, strength, Material(material), room); }
 PAGE(splash) void splash(float x, float y, float z, float radius, float strength, float room) { effects->splash({x, y, z}, radius, strength, room); }
 
