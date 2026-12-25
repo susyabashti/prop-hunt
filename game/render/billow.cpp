@@ -207,7 +207,7 @@ SpriteLayers arrange_sprites(const std::vector<GpuSprite>& sprites, const GpuFra
         const GpuSprite& s = all[size_t(i)];
         if (int(s.look.x) == PH_SPRITE_SHOCK) add_smoke(s, on_screen(s, f), part_of_flat(s, f), 0.5f);
     }
-    for (const int step : {2, 3, 4, 6, 8}) {
+    for (const int step : {2, 3, 4, 5, 6, 8}) {
         layers.step = step;
         // Goes back to a sharper picture only when that is well within the limit.
         if (work <= float(step * step) * most_work * (step < last.step && last.smoke > 0 ? 0.75f : 1.f)) break;

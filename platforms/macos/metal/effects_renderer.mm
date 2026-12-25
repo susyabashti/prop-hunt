@@ -7,7 +7,7 @@ namespace ph {
 namespace {
 
 // How much smoke may be drawn in one frame, in screens covered once at the size of the smaller picture.
-constexpr float kMostSmoke = 0.50f;
+constexpr float kMostSmoke = 0.40f;
 
 // Drawing smoke like something solid slows the main pass down, so it has to hide at least this much of the screen.
 constexpr float kWorthAWall = 0.05f;
