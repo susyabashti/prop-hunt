@@ -171,15 +171,15 @@ def painter(skin, base="#c99274", like=None, red=1.0, sun=1.0, freckles=0.4, hai
         # veins under the skin of the arms
         if veins:
             for k, pts in enumerate(muscle.VEINS):
-                L = ch.line(pts, gap=0.003)[:, :3]
+                L = ch.line(pts, gap=0.0006)[:, :3]  # Close together: the dent is measured from the points, and wider steps make a cord of beads.
                 L = L + 0.0035 * np.stack([st.n_(L, 34, 60 + k + 7 * j, 2) for j in range(3)], 1)
                 d = cKDTree(L).query(Q, workers=4, distance_upper_bound=0.02)[0]
                 ends = np.minimum(1, 0.3 + step(0, 0.03, cKDTree(L[[0, -1]]).query(Q, workers=4)[0]))
-                v = np.where(np.isfinite(d), np.exp(-(d / 0.0022) ** 2), 0) * ends
-                h = h + 0.00095 * veins * v
+                v = np.where(np.isfinite(d), np.exp(-(d / 0.0032) ** 2), 0) * ends
+                h = h + 0.0007 * veins * v
                 C = st.mix(C, np.clip(c0 * (0.78, 0.88, 0.93), 0, 1).astype(np.float32), 0.28 * veins * v)
         for side, pts in scars:
-            L = ch.line(pts, gap=0.002)[:, :3]
+            L = ch.line(pts, gap=0.0004)[:, :3]
             d = cKDTree(L).query(P * np.float32([side, 1, 1]), workers=4, distance_upper_bound=0.02)[0]
             d = np.where(np.isfinite(d), d, 9) * (1 + 0.25 * st.n_(P, 220, 71, 2))
             C = st.mix(C, tone("#e2b79e"), 0.60 * step(0.0024, 0.0008, d))
@@ -202,7 +202,7 @@ def painter(skin, base="#c99274", like=None, red=1.0, sun=1.0, freckles=0.4, hai
                 # A hair is much finer than a dot of the picture, so it only tints it. On the arms it is short and lies flat.
                 limb = np.zeros_like(den)
                 limb[t.at] = s > 1.0
-                for d, long_, loose, much, more in ((den * (1 - limb), 0.014, 0.36, 0.72, 0), (den * limb, 0.010, 0.24, 0.46, 40)):
+                for d, long_, loose, much, more in ((den * (1 - limb), 0.014, 0.36, 0.72, 0), (den * limb, 0.009, 0.24, 0.34, 40)):
                     got = skinpaint.strands(S, d, n, long_, j + more, way, spread=loose)[t.at]
                     C = st.mix(C, col, k * much * got)
                     h = h + 0.00004 * got

@@ -199,6 +199,30 @@ def gusset(v, faces, W, P0, times):
     return S[spot]
 
 
+def whole(v, faces, place):
+    """The points of the piece of cloth that passes through a place."""
+    spot, many, e, _ = neighbours(v, faces)
+    piece = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (many, many)), directed=False)[1][spot]
+    return piece == piece[np.argmin(np.linalg.norm(v - place, axis=1))]
+
+
+def over_arm(v, W, faces, names, place, reach, loose):
+    """A shawl lies on the sleeves. In front of the armpit it has to go with the arm, or the arm comes through it when it reaches forward.
+    place: a point of the shawl. reach: how far from a sleeve that ends. loose: how much further out it lies there. In metres."""
+    if np.linalg.norm(v - place, axis=1).min() > 0.02:
+        return v, W  # Gloves and skin have none.
+    shawl = whole(v, faces, place)
+    sleeve = ~shawl & (W[:, [i for i, k in enumerate(names) if k.startswith(("shoulder", "upperarm", "elbow"))]].sum(1) > 0.6)
+    d, k = cKDTree(v[sleeve]).query(v[shawl], 16)
+    share = 1 / (d + 0.01) ** 2
+    share /= share.sum(1, keepdims=True)
+    much = (ramp(-d[:, 0], -0.6 * reach, 0.8 * reach) * ramp(v[shawl, 2], 0.075, 0.07) * ramp(v[shawl, 1], place[1] - 0.08, 0.07))[:, None]  # Not at the back and the hem, which stay on the chest.
+    v, W = v.copy(), W.copy()
+    W[shawl] = W[shawl] * (1 - much) + np.einsum("ni,nij->nj", share, W[sleeve][k]) * much
+    v[shawl] += np.stack([0.4 * np.sign(v[shawl, 0]), 0 * d[:, 0], 0.92 + 0 * d[:, 0]], 1) * 4 * much * (1 - much) * loose
+    return v, W
+
+
 def relaxed(v, n, faces, places):
     """Cloth that lies in a knot from the start, where a sleeve meets a cuff or the chest, pulled smooth. places: x, y, z and radius, the same on both sides."""
     spot, many, _, beside = neighbours(v, faces)
@@ -398,7 +422,8 @@ def tucked(parts, names, P0, much):
     v, n, W = (np.concatenate([q[k] for q in parts]) for k in range(3))
     start = np.cumsum([0, *(len(q[0]) for q in parts)])
     F = np.concatenate([q[3] + a for q, a in zip(parts, start)])
-    _, spot = np.unique(np.round(v * 2000).astype(int), axis=0, return_inverse=True)
+    bare = np.concatenate([np.full(len(q[0]), q[5]) for q in parts])
+    _, spot = np.unique(np.column_stack([np.round(v * 2000).astype(int), bare]), axis=0, return_inverse=True)  # Skin and a glove may touch.
     spot, many = spot.ravel(), spot.max() + 1
     e = spot[np.concatenate([F[:, :2], F[:, 1:]])]
     long = np.linalg.norm(v[np.concatenate([F[:, 0], F[:, 1]])] - v[np.concatenate([F[:, 1], F[:, 2]])], axis=1)
@@ -410,7 +435,6 @@ def tucked(parts, names, P0, much):
     reach = np.where(close, 0.065, 0.035)  # Sleeves can be wide.
     close |= np.min([np.linalg.norm(v - P0["hand_" + s], axis=1) for s in SIDES], 0) < 0.10
     close |= (v[:, 1] > P0["spine_01"][1]) & (v[:, 1] < P0["neck_01"][1] + 0.03) & (np.abs(v[:, 0]) < P0["upperarm_l"][0])
-    bare = np.concatenate([np.full(len(q[0]), q[5]) for q in parts])
     for i in np.nonzero(close & bare)[0]:  # Skin that is out already goes back in.
         hit, across, k, d = tree.ray_cast((v[i] - n[i] * 0.0003).tolist(), (-n[i]).tolist(), 0.010)
         if hit is not None and not bare[cloth[k, 0]] and np.array(across) @ n[i] > 0.2:
@@ -433,7 +457,8 @@ def tucked(parts, names, P0, much):
     if not under.any():
         return parts
     deep = np.minimum(dijkstra(near_by, directed=False, indices=np.nonzero(~under)[0], min_only=True), 1)[spot]
-    k = np.where(cover[:, 0] >= 0, ramp(deep, 0.022, 0.030), 0)[:, None]
+    wrist = np.min([np.linalg.norm(v - P0["hand_" + s], axis=1) for s in SIDES], 0) < 0.08  # Under a glove right from its opening: a wrist bends sharply.
+    k = np.where(cover[:, 0] >= 0, np.where(wrist, ramp(deep, 0.004, 0.006), ramp(deep, 0.022, 0.030)), 0)[:, None]
     # By the nearest of the three corners would step, so all three count by how near they are.
     share = 1 / (np.linalg.norm(v[cover] - v[:, None], axis=2) + 0.002) ** 2
     share /= share.sum(1, keepdims=True)
@@ -449,7 +474,8 @@ def tucked(parts, names, P0, much):
 
 def unseen(parts, P0):
     """Skin that nobody can look at, deep inside a sleeve, a glove or a shirt, for each of `parts` (see tucked()) a mask of its faces. Left in, it comes
-    through the cloth in some movement. How deep it has to be depends on how wide the opening is that one could look into."""
+    through the cloth in some movement. How deep it has to be depends on how wide the opening is that one could look into. Also gives new places:
+    what stays goes further in behind the opening, because a bent wrist would bring it out."""
     from mathutils.bvhtree import BVHTree
     v, n = (np.concatenate([q[k] for q in parts]) for k in range(2))
     start = np.cumsum([0, *(len(q[0]) for q in parts)])
@@ -458,7 +484,7 @@ def unseen(parts, P0):
     for q in parts:
         F = q[3]
         if not q[5]:
-            out.append(np.zeros(len(F), bool))
+            out.append((np.zeros(len(F), bool), q[0]))
             continue
         _, spot = np.unique(np.round(q[0] * 2000).astype(int), axis=0, return_inverse=True)
         spot, many = spot.ravel(), spot.max() + 1
@@ -472,7 +498,13 @@ def unseen(parts, P0):
         long = np.linalg.norm(q[0][e[:, 0]] - q[0][e[:, 1]], axis=1)
         near_by = coo_matrix((np.maximum(long, 1e-6), (spot[e[:, 0]], spot[e[:, 1]])), (many, many)).tocsr()
         deep = dijkstra(near_by, directed=False, indices=np.nonzero(np.isinf(wide))[0], min_only=True)
-        out.append((deep > 0.012 + wide)[spot[F]].all(1))
+        gone = (deep > 0.012 + wide)[spot[F]].all(1)
+        own, v = BVHTree.FromPolygons(q[0].tolist(), F.tolist()), q[0].copy()
+        far = np.where(np.min([np.linalg.norm(v - P0["hand_" + s], axis=1) for s in SIDES], 0) < 0.08, 0.009, 0.006)
+        for i in np.nonzero((wide[spot] < far) & (deep[spot] > 0.006))[0]:
+            thick = own.ray_cast((v[i] - q[1][i] * 0.001).tolist(), (-q[1][i]).tolist(), 0.2)[3] or 0
+            v[i] -= q[1][i] * min(far[i] - wide[spot[i]], 0.15 * thick) * ramp(deep[spot[i]], 0.010, 0.008)
+        out.append((gone, v))
     return out
 
 
@@ -562,6 +594,10 @@ def rework(path, out=None):
                 W = weigh(v, W, names, P0, hang, short_sleeves(v, W, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), names, P0) & ("targets" not in p))
                 if "gusset" in how:
                     W = gusset(v, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), W, P0, how["gusset"])
+                if "over" in how and "targets" not in p:
+                    u, W = over_arm(v, W, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), names + NAMES, *how["over"])
+                    if (u != v).any():
+                        moved[key[0]] = put(u.astype(np.float32), "VEC3", 34962), moved.get(key[0], (0, a["NORMAL"]))[1]
                 best = np.argsort(-W, 1, kind="stable")[:, :4]
                 w = np.take_along_axis(W, best, 1)
                 best[w == 0] = 0
@@ -576,10 +612,11 @@ def rework(path, out=None):
             np.add.at(W, (np.arange(len(v)), j[:, k].astype(int)), w[:, k])
         parts.append((v, n, W, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), "targets" not in p, g["materials"][p["material"]]["name"].endswith(("-head", "-skin"))))
     tidy = tucked(parts, names, P0, how.get("tuck", 0.004))
-    for p, F, gone in zip(some, [q[3] for q in parts], unseen([(*q, *r[4:]) for q, r in zip(tidy, parts)], P0)):
+    hidden = unseen([(*q, *r[4:]) for q, r in zip(tidy, parts)], P0)
+    for p, F, (gone, _) in zip(some, [q[3] for q in parts], hidden):
         if gone.any():
             p["indices"] = put(F[~gone].astype(np.uint32 if F.max() > 65535 else np.uint16).ravel(), "SCALAR", 34963)
-    for p, (v, _, W, _) in zip(some, tidy):
+    for p, (_, _, W, _), (_, v) in zip(some, tidy, hidden):
         a = p["attributes"]
         best = np.argsort(-W, 1, kind="stable")[:, :4]
         w = np.take_along_axis(W, best, 1)
