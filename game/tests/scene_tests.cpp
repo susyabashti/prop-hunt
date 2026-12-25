@@ -75,6 +75,11 @@ void nothing_hides_your_own_prop() {
     CHECK(in_the_way(camera, 7, barrel, {{0, 0.8f, 4}, {}}), "the camera is inside a barrel that is on show");
     camera.object = 7;
     CHECK(!in_the_way(camera, 7, barrel, {{0, 0, 0}, {}}), "the Prop that the camera follows is gone");
+    const float top = form_table()[size_t(barrel)].size.y;
+    camera.at = {0, top + 0.08f, 0.2f};
+    CHECK(!in_the_way(camera, 7, barrel, {{0, 0, 0}, {}}), "the Prop is gone when the camera is right above it");
+    CHECK(in_the_way(camera, 8, barrel, {{0, 0, 0}, {}}), "another barrel fills the picture");
+    camera.at = {0, 1.5f, 4};
     camera.object = 0, camera.behind = false;
     CHECK(!in_the_way(camera, 7, barrel, {{0, 0, 2}, {}}), "a Hunter sees through a barrel");
 }

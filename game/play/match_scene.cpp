@@ -19,8 +19,7 @@ Pose swaying(const Pose& rest, double steps, int player) {
 
 // Whether the camera is in the object, or so close that it would see inside. Decoys and loose objects do not stop
 // the camera behind a Prop, so it can end up in one.
-bool swallows(int form, const Pose& pose, float3 camera) {
-    constexpr float close = 0.12f;
+bool swallows(int form, const Pose& pose, float3 camera, float close) {
     const float3 size = form_table()[size_t(form)].size, at = rotate(inverse(pose.turn), camera - pose.position);
     return abs(at.x) < size.x / 2 + close && abs(at.z) < size.z / 2 + close && at.y > -close && at.y < size.y + close;
 }
@@ -43,8 +42,10 @@ bool crosses(int form, const Pose& pose, float3 from, float3 to) {
 }  // namespace
 
 bool in_the_way(const Session::Camera& camera, uint16_t object, int form, const Pose& pose) {
-    if (swallows(form, pose, camera.at)) return true;
-    return camera.behind && object != (camera.object ? camera.object : kMyself) && crosses(form, pose, camera.at, camera.body);
+    // The camera may come very close above the Prop that it follows. That one stays unless the camera is all but in it.
+    const bool followed = camera.behind && object == (camera.object ? camera.object : kMyself);
+    if (swallows(form, pose, camera.at, followed ? 0.04f : 0.12f)) return true;
+    return camera.behind && !followed && crosses(form, pose, camera.at, camera.body);
 }
 
 std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId map, Scene& scene, std::string& error) {
