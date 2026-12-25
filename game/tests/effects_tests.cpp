@@ -3,8 +3,10 @@
 #include <cstring>
 
 #include "check.h"
+#include "play/cloth_brushes.h"
 #include "play/effects.h"
 #include "render/billow.h"
+#include "render/cloth.h"
 #include "render/reach.h"
 #include "render/view.h"
 #include "sim/forms.h"
@@ -298,8 +300,10 @@ void the_strongest_lights_reach_the_frame() {
     s.effects->bang({0, 0.5f, 3}, 0);
     s.effects->update(s.scene, 0.004f);
     for (int i = 0; i < 40; ++i) s.scene.pushes.push_back({float(i), 0, 0, 0.5f});
+    for (int i = 0; i < 40; ++i) s.scene.brushes.push_back({{float(40 - i), 0, 0, 0.1f}, {1, 1, 1, 1.8f}});
     CameraPose camera;
     const GpuFrame f = make_frame(s.scene, s.scene.daylight.look(), camera, 1600, 900, 0, 0, nullptr);
+    CHECK(f.brushes[0].x == 1 && f.brushes[1].x == 1 && f.brushes[PH_MAX_BRUSHES * 2 - 2].x == PH_MAX_BRUSHES && f.brushes[1].w == 1.8f, "the nearest swings of cloth are not in the frame");
     CHECK(f.time_frame.w == PH_MAX_FLASHES && f.flashes[0].position_radius.w > 10, "the bang is not the first of %g lights", f.time_frame.w);
     // Shots side by side light the scene as one, as brightly as they would one by one.
     Stage row;
@@ -359,6 +363,96 @@ void flashes_stop_at_walls() {
 
 }  // namespace
 
+namespace {
+
+// Where a point of a cloth hangs that is tied to a pole at height 2, and which way it faces. As surface.metal does it.
+struct Hung {
+    float3 at, normal;
+};
+Hung hang(float3 at, float3 normal, float slack, float seconds, const std::vector<ClothBrush>& brushes) {
+    const auto lean = [&](float3 p) {
+        float3 wind = cloth_breeze(p, seconds);
+        for (const ClothBrush& b : brushes) wind += cloth_brush(p, b.place, b.push);
+        return cloth_lean(normal, slack, wind);
+    };
+    const float3 along = cloth_along(normal), across = cross(normal, along);
+    const float here = lean(at);
+    return {at + cloth_moved(normal, slack, here), cloth_normal(normal, along, across, slack, here, lean(at + along * PH_CLOTH_STEP), lean(at + across * PH_CLOTH_STEP))};
+}
+
+void cloth_hangs_from_where_it_is_tied() {
+    float least = 1, most = -1, fastest = 0, worst = 1, into_wall = 0;
+    ClothBrush brush = {{0.4f, 0, 0.3f, 0}, {0.5f, 0.35f, -0.3f, 1.8f}};
+    float before[5] = {};
+    for (int t = 0; t < 1200; ++t) {
+        const float seconds = 100 + float(t) / 120;
+        brush.place.w = float(t) / 120 - 2;  // The swing begins after two seconds and is over long before the end.
+        const std::vector<ClothBrush> brushes = {brush.place.w > 0 && brush.place.w < PH_BRUSH_LASTS ? brush : ClothBrush{}};
+        const float3 out = normalize(float3(0.3f, 0.05f, 1));
+        for (int i = 0; i < 5; ++i) {
+            const float slack = float(i) * 0.25f;
+            const float3 at(0.2f, 2 - slack, 0);
+            const Hung front = hang(at, out, slack, seconds, brushes), back = hang(at, -out, slack, seconds, brushes), wall = hang(at, out, -slack, seconds, brushes);
+            CHECK(finite(front.at) && finite(front.normal), "cloth is nowhere");
+            if (i == 0) CHECK(length(front.at - at) == 0, "cloth comes off where it is tied");
+            CHECK(length(front.at - back.at) < 1e-5f && dot(front.normal, back.normal) < -0.98f, "the two sides of a cloth come apart");
+            CHECK(length(front.at - at) <= slack * PH_CLOTH_MOST + 1e-5f, "cloth goes further than its bounds");
+            const float moved = dot(front.at - at, out);
+            into_wall = min(into_wall, dot(wall.at - at, out));
+            if (i == 4) least = min(least, moved), most = max(most, moved);
+            if (t) fastest = max(fastest, abs(moved - before[i]));
+            before[i] = moved;
+            // It faces the way its shape does.
+            const float3 side = cloth_along(out);
+            const float e = 0.01f;
+            const Hung right = hang(at + side * e, out, slack, seconds, brushes), left = hang(at - side * e, out, slack, seconds, brushes);
+            const Hung above = hang(at + float3(0, e, 0), out, max(slack - e, 0.f), seconds, brushes), below = hang(at - float3(0, e, 0), out, slack + e, seconds, brushes);
+            if (i) worst = min(worst, dot(normalize(cross(right.at - left.at, above.at - below.at)), front.normal));
+        }
+    }
+    CHECK(into_wall == 0, "cloth goes %g m into its wall", -into_wall);
+    CHECK(most - least > 0.15f, "a metre of loose cloth moves only %g m", most - least);
+    CHECK(fastest < 0.03f, "cloth jumps %g m in a frame", fastest);
+    CHECK(worst > 0.96f, "cloth is lit as if it hung differently: %g", worst);
+}
+
+void only_what_goes_past_moves_cloth() {
+    Scene scene;
+    scene.cloth = {{0, 1.5f, 0}, {0.5f, 1.5f, 0}, {0, 2, 0}};
+    // How many swings there are after someone goes from `from` for two seconds.
+    const auto swings = [&](float3 from, float3 speed, float weight, float* strongest = nullptr) {
+        ClothBrushes brushes;
+        ClothBrushes::Trail trail;
+        for (int i = 0; i < 240; ++i) {
+            brushes.go(scene, trail, from + speed * (float(i) / 120), 1.8f, weight, 1.f / 120);
+            brushes.update(scene, 1.f / 120);
+        }
+        if (strongest) *strongest = 0;
+        for (const ClothBrush& b : scene.brushes)
+            if (strongest) *strongest = max(*strongest, length(b.push.xyz()));
+        const int n = int(scene.brushes.size());
+        for (int i = 0; i < 360; ++i) brushes.update(scene, 1.f / 120);
+        CHECK(scene.brushes.empty(), "%zu swings never end", scene.brushes.size());
+        return n;
+    };
+    float hunter, duck;
+    CHECK(swings({-4, 0, 0.5f}, {4.6f, 0, 0}, 1, &hunter) >= 3, "running past cloth does not move it");
+    CHECK(swings({-4, 0, 0.5f}, {4.6f, 0, 0}, 0.2f, &duck) >= 3 && duck < hunter * 0.3f, "something small pushes with %g, and a Hunter with %g", duck, hunter);
+    CHECK(swings({0, 0, 0.3f}, {0, 0, 0}, 1) == 0, "standing still moves cloth");
+    CHECK(swings({-0.4f, 0, 0.3f}, {0.4f, 0, 0}, 1) == 0, "creeping moves cloth");
+    CHECK(swings({-4, 0, 6}, {4.6f, 0, 0}, 1) == 0, "cloth moves for someone far away");
+    CHECK(swings({-4, 3.7f, 0.5f}, {4.6f, 0, 0}, 1) == 0, "cloth moves for someone on the floor above");
+    // Being put somewhere else is not going there.
+    ClothBrushes brushes;
+    ClothBrushes::Trail trail;
+    brushes.go(scene, trail, {-9, 0, 0}, 1.8f, 1, 1.f / 120);
+    brushes.go(scene, trail, {0, 0, 0}, 1.8f, 1, 1.f / 120);
+    brushes.update(scene, 1.f / 120);
+    CHECK(scene.brushes.empty(), "a jump to another place moves cloth");
+}
+
+}  // namespace
+
 int main() {
     every_sprite_is_drawn_well();
     sprites_face_whoever_looks();
@@ -371,5 +465,7 @@ int main() {
     the_frame_rate_does_not_matter();
     the_strongest_lights_reach_the_frame();
     flashes_stop_at_walls();
+    cloth_hangs_from_where_it_is_tied();
+    only_what_goes_past_moves_cloth();
     return report();
 }

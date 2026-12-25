@@ -21,6 +21,21 @@ float4 row(const float4x4& m, int r) {
 }
 float4 plane(float4 p) { return p / length(p.xyz()); }
 
+// The places nearest to the camera: how far they are and which they are, the nearest first. One more than are used, so
+// that the farthest can count for less, and nothing jumps when one takes the place of another. 1e9 metres for none.
+template <size_t kUsed, class Place>
+std::array<std::pair<float, uint32_t>, kUsed + 1> nearest_of(size_t count, float3 eye, Place place) {
+    std::array<std::pair<float, uint32_t>, kUsed + 1> nearest;
+    nearest.fill({1e9f, 0});
+    for (uint32_t i = 0; i < count; ++i) {
+        const std::pair<float, uint32_t> one = {length(place(i) - eye), i};
+        if (one.first >= nearest.back().first) continue;
+        nearest.back() = one;
+        for (size_t n = nearest.size() - 1; n > 0 && nearest[n].first < nearest[n - 1].first; --n) std::swap(nearest[n], nearest[n - 1]);
+    }
+    return nearest;
+}
+
 // Lamp flames waver a little, each at its own time.
 float flicker(float seconds, uint32_t lamp) {
     const float t = seconds * 7 + float(lamp) * 13.7f;
@@ -206,19 +221,17 @@ GpuFrame make_frame(const Scene& scene, const Look& look, const CameraPose& pose
         (&f.lamp_power[i / 4].x)[i % 4] = look.lamp_strength * mix(1.f, flicker(seconds, i), i < scene.lights.size() ? scene.lights[i].colour.w : 0.f);
     f.time_frame = {seconds, float(frame_number), float(scene.lights.size()), float(std::min<size_t>(scene.flashes.size(), PH_MAX_FLASHES))};
     for (size_t i = 0; i < scene.flashes.size() && i < PH_MAX_FLASHES; ++i) f.flashes[i] = scene.flashes[i];
-    // The things nearest to the camera part the grass. The farthest of them count for less, so that no blade
-    // jumps when one takes the place of another.
-    std::array<std::pair<float, uint32_t>, PH_MAX_PUSHES + 1> nearest;
-    nearest.fill({1e9f, 0});
-    for (uint32_t i = 0; i < scene.pushes.size(); ++i) {
-        const std::pair<float, uint32_t> one = {length(scene.pushes[i].xyz() - pose.position), i};
-        if (one.first >= nearest.back().first) continue;
-        nearest.back() = one;
-        for (size_t n = nearest.size() - 1; n > 0 && nearest[n].first < nearest[n - 1].first; --n) std::swap(nearest[n], nearest[n - 1]);
+    // Only the things nearest to the camera part the grass and move cloth.
+    const auto parting = nearest_of<PH_MAX_PUSHES>(scene.pushes.size(), pose.position, [&](uint32_t i) { return scene.pushes[i].xyz(); });
+    for (size_t i = 0; i < PH_MAX_PUSHES && parting[i].first < 1e9f; ++i) {
+        f.pushes[i] = scene.pushes[parting[i].second];
+        f.pushes[i].w *= saturate(parting.back().first - parting[i].first);
     }
-    for (size_t i = 0; i < PH_MAX_PUSHES && nearest[i].first < 1e9f; ++i) {
-        f.pushes[i] = scene.pushes[nearest[i].second];
-        f.pushes[i].w *= saturate(nearest.back().first - nearest[i].first);
+    const auto brushing = nearest_of<PH_MAX_BRUSHES>(scene.brushes.size(), pose.position, [&](uint32_t i) { return scene.brushes[i].place.xyz(); });
+    for (size_t i = 0; i < PH_MAX_BRUSHES && brushing[i].first < 1e9f; ++i) {
+        const ClothBrush& b = scene.brushes[brushing[i].second];
+        f.brushes[i * 2] = b.place;
+        f.brushes[i * 2 + 1] = float4(b.push.xyz() * saturate(brushing.back().first - brushing[i].first), b.push.w);
     }
     return f;
 }

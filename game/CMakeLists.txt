@@ -29,6 +29,7 @@ add_library(game STATIC
   net/steady.cpp
   net/view.cpp
   play/armory.cpp
+  play/cloth_brushes.cpp
   play/effects.cpp play/effects_stage.cpp
   play/hands.cpp
   play/hosted_match.cpp

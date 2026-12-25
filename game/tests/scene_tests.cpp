@@ -29,9 +29,12 @@ void shows_the_match(Team team) {
     const size_t still = scene.still_count();
     for (size_t i = still; i < instances; ++i) CHECK(scene.instances[i].moves && !scene.instances[i].shown, "instance %zu is showing before the match", i);
 
-    int frames = 0, pictures = 0, most_hunters = 0, armed = 0;
+    CHECK(std::any_of(scene.instances.begin(), scene.instances.end(), [](const Instance& i) { return i.cloth && !i.moves; }) && !scene.cloth.empty(), "the village's awnings hang stiff");
+    int frames = 0, pictures = 0, most_hunters = 0, armed = 0, swings = 0;
     const bool played = rehearse(PH_CONTENT, MapId::kVillage, team, scene, *show, [&](const Session& s, const char* picture) {
         ++frames;
+        swings += !scene.brushes.empty();
+        CHECK(scene.brushes.size() < 200, "%zu swings of cloth", scene.brushes.size());
         pictures += picture != nullptr;
         if (!picture && frames % 30) return;
         // Count what is showing, by the marks that the renderer goes by.
@@ -63,6 +66,7 @@ void shows_the_match(Team team) {
     CHECK(scene.instances.size() == instances && scene.meshes.size() == meshes, "the scene grew while playing");
     CHECK(frames > 3000 && pictures > 10, "%d frames, %d pictures", frames, pictures);
     CHECK(most_hunters == (team == Team::kHunters ? 3 : 4), "%d Hunters at most", most_hunters);
+    CHECK(swings > 0, "nobody brushed any cloth");
     CHECK((armed > 20) == (team == Team::kHunters), "armed in %d frames", armed);
 }
 

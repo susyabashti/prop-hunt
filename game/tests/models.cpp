@@ -60,6 +60,7 @@ struct Changes {
     int bones = 2;
     uint16_t last_corner = 5;
     float view = 50;
+    bool loose = false;
 };
 
 std::vector<uint8_t> strip(const Changes& c = {}) {
@@ -82,6 +83,7 @@ std::vector<uint8_t> strip(const Changes& c = {}) {
     const int smiles = g.list<float>({0, 1}, 5126, "SCALAR", 1);
     const int curve = g.list<float>({0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0}, 5126, "VEC3", 3);
     auto n = [](int v) { return std::to_string(v); };
+    const std::string slack = c.loose ? ",\"_SLACK\":" + n(g.list<float>({1.9f, 1.9f, 0.4f, -0.4f, 0, 0}, 5126, "SCALAR", 1)) : "";
     std::string bones = "1,2", more_nodes;
     for (int b = 2; b < c.bones; ++b) bones += ",2";
     const std::string clip = "\"channels\":[{\"sampler\":0,\"target\":{\"node\":2,\"path\":\"rotation\"}},{\"sampler\":1,\"target\":{\"node\":0,\"path\":\"weights\"}},{\"sampler\":2,\"target\":{\"node\":1,\"path\":\"translation\"}}],"
@@ -92,7 +94,7 @@ std::vector<uint8_t> strip(const Changes& c = {}) {
                   "\"materials\":[{\"name\":\"linen\",\"pbrMetallicRoughness\":{\"metallicFactor\":0" + (c.image.empty() ? "" : ",\"baseColorTexture\":{\"index\":0}") + "}}],"
                   + (c.image.empty() ? "" : "\"textures\":[{\"source\":0}],\"images\":[" + c.image + "],") +
                   "\"meshes\":[{\"name\":\"cloth\",\"extras\":{\"targetNames\":[\"smile\"]},\"primitives\":[{\"material\":0,\"indices\":" + n(corners) + ",\"targets\":[{\"POSITION\":" + n(smile) + "}],"
-                  "\"attributes\":{\"POSITION\":" + n(position) + ",\"NORMAL\":" + n(normal) + ",\"TEXCOORD_0\":" + n(uv) + ",\"JOINTS_0\":" + n(joints) + ",\"WEIGHTS_0\":" + n(weights) + "}}]}],"
+                  "\"attributes\":{\"POSITION\":" + n(position) + ",\"NORMAL\":" + n(normal) + ",\"TEXCOORD_0\":" + n(uv) + ",\"JOINTS_0\":" + n(joints) + ",\"WEIGHTS_0\":" + n(weights) + slack + "}}]}],"
                   "\"animations\":[{\"name\":\"reload\"," + clip + ",\"extras\":{\"length\":1,\"events\":[{\"time\":0.8,\"name\":\"ready\"},{\"time\":0,\"name\":\"start\"}]}},{\"name\":\"fire\"," + clip + "}]");
 }
 
@@ -131,6 +133,21 @@ void a_model_loads_as_it_was_made() {
         if (!near(unpack_direction(v.normal), {0, 0, 1}) || !near(along, {1, 0, 0}) || !near(up, {0, upper ? -1.f : 1.f, 0})) ++wrong;
     }
     CHECK(wrong == 0, "%d corners have the picture running the wrong way", wrong);
+}
+
+void loose_cloth_says_so() {
+    Model m, tied;
+    std::string error;
+    CHECK(load_glb(strip({.loose = true}), m, error) && load_glb(strip(), tied, error), "%s", error.c_str());
+    if (m.parts.empty() || tied.parts.empty()) return;
+    CHECK(m.parts[0].cloth && !tied.parts[0].cloth, "the mark of loose cloth is lost");
+    const float expected[] = {1.9f, 1.9f, 0.4f, -0.4f, 0, 0};
+    for (int i = 0; i < 6; ++i) {
+        const GpuVertex &v = m.vertices[size_t(i)], &plain = tied.vertices[size_t(i)];
+        CHECK(abs(unpack_slack(v.tangent) - expected[i]) < 0.005f, "corner %d hangs %g m loose and not %g", i, unpack_slack(v.tangent), expected[i]);
+        CHECK(near(unpack_direction(v.tangent), unpack_direction(plain.tangent), 2e-3f) && tangent_side(v.tangent) == tangent_side(plain.tangent), "corner %d has another tangent", i);
+    }
+    CHECK(m.parts[0].bounds.hi.z > 1 && m.parts[0].bounds.lo.z < -1 && tied.parts[0].bounds.hi.z == 0, "the bounds have no room for the wind");
 }
 
 void broken_files_give_a_reason() {
@@ -633,6 +650,7 @@ void finished_props_have_simpler_versions() {
 void check_models() {
     directions_survive_packing();
     a_model_loads_as_it_was_made();
+    loose_cloth_says_so();
     broken_files_give_a_reason();
     clips_move_bones_and_faces();
     puppets_stay_inside_their_bounds();

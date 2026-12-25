@@ -73,7 +73,9 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds) {
     if (hud.round != round_) {
         round_ = hud.round;
         effects_->clear();
+        brushes_.clear();
         feet_ = {};
+        trails_ = {};
     }
     // Morning while the Props hide, midday for the hunt, sunset for the frenzy. Results keep the last light.
     if (hud.stage != Stage::kRoundOver && hud.stage != Stage::kMatchOver) {
@@ -200,12 +202,14 @@ void MatchScene::show_objects(Scene& scene, const Session& session, float second
         here[size_t(player)] = true;
         scene.pushes.push_back(float4(foot, 0.30f));
         touch_ground(session, feet_[size_t(player)], foot, 0.26f, 0.8f, seconds);
+        brushes_.go(scene, trails_[size_t(player)], foot, kHunterEye + 0.15f, 1, seconds);
     };
     for (const Client::Figure& f : session.hunters())
         if (f.player < kMaxPlayers) walks(f.player, f.position);
     if (me.alive && me.team == Team::kHunters) walks(session.my_number(), me.motion.position);
     for (size_t i = 0; i < here.size(); ++i)
-        if (!here[i]) feet_[i] = {};
+        if (!here[i]) feet_[i] = {}, trails_[i] = {};
+    brushes_.update(scene, seconds);
 }
 
 // How an object moves is judged from what is on screen alone, and in the same way for all of them. So
@@ -233,6 +237,7 @@ void MatchScene::show(Scene& scene, const Session& session, uint16_t id, int for
     const float wide = max(size.x, size.z) * 0.5f;
     scene.pushes.push_back(float4(pose.position, wide));
     touch_ground(session, b.footing, pose.position, wide, clamp(0.45f + size.x * size.y * size.z * 2, 0.45f, 1.f), seconds);
+    brushes_.go(scene, b.trail, pose.position, size.y, min(0.2f + size.x * size.y * size.z * 2, 1.f), seconds);
     if (seconds > 0) b.bounce.update((pose.position.y - b.last.y) / seconds, seconds);
     b.last = pose.position;
     Pose at = pose;

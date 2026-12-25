@@ -38,7 +38,8 @@ struct ModelPart {
     int skin = -1;      // Which skeleton bends it, or -1 for a solid part.
     int material = -1;  // -1 when the file gives none.
     GpuMesh mesh = {};  // Places in this model's own lists.
-    Aabb bounds;        // In its rest shape.
+    Aabb bounds;        // In its rest shape. For cloth, as far as it can swing.
+    bool cloth = false; // Hangs loose. Its vertices say how loose, see render/pack.h.
     std::vector<std::pair<int, Aabb>> around_bones;  // For each bone that pulls on it, the vertices it pulls, seen from that bone.
 
     std::vector<std::string> expressions;

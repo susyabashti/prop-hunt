@@ -1,5 +1,6 @@
 // Shadows, depth, and the main pass that lights every surface.
 #include "common.h"
+#include "render/cloth.h"
 #include "render/grass.h"
 #include "render/reach.h"
 #include "render/sprites.h"
@@ -19,10 +20,22 @@ struct SurfaceVertex {
 
 inline float3 position_of(const device GpuVertex& v) { return float3(v.px, v.py, v.pz); }
 
-// Where a vertex is in the world. Grass sways in the breeze and parts around whatever stands in it. Its shapes have
-// their origin on the ground, so a vertex's own height is how far up the blade it is.
+inline float3 cloth_wind(float3 at, constant GpuFrame& f) {
+    float3 wind = cloth_breeze(at, f.time_frame.x);
+    for (int n = 0; n < PH_MAX_BRUSHES && f.brushes[n * 2 + 1].w > 0; ++n) wind += cloth_brush(at, f.brushes[n * 2], f.brushes[n * 2 + 1]);
+    return wind;
+}
+
+// Where a vertex is in the world. Cloth sways and swings. Grass sways in the breeze and parts around whatever stands in
+// it. Its shapes have their origin on the ground, so a vertex's own height is how far up the blade it is.
 inline float4 world_place(const device GpuInstance& i, const device GpuVertex& v, constant GpuFrame& f) {
     float4 world = i.transform * float4(position_of(v), 1);
+    if (i.flags & PH_CLOTH) {
+        const float3 normal = normalize(turn_normal(i.transform, unpack_direction(v.normal)));
+        const float slack = unpack_slack(v.tangent);
+        world.xyz += cloth_moved(normal, slack, cloth_lean(normal, slack, cloth_wind(world.xyz, f)));
+        return world;
+    }
     if (!(i.flags & PH_GRASS)) return world;
     const float height = max(v.py, 0.f);
     float2 lean = grass_breeze(world.xyz, height, f.time_frame.x);
@@ -31,10 +44,22 @@ inline float4 world_place(const device GpuInstance& i, const device GpuVertex& v
     return world;
 }
 
+// The way a vertex faces in the world.
+inline float3 world_normal(const device GpuInstance& i, const device GpuVertex& v, constant GpuFrame& f) {
+    const float3 normal = normalize(turn_normal(i.transform, unpack_direction(v.normal)));
+    if (!(i.flags & PH_CLOTH)) return normal;
+    const float3 at = (i.transform * float4(position_of(v), 1)).xyz, along = cloth_along(normal), across = cross(normal, along);
+    const float slack = unpack_slack(v.tangent);
+    return cloth_normal(normal, along, across, slack, cloth_lean(normal, slack, cloth_wind(at, f)), cloth_lean(normal, slack, cloth_wind(at + along * PH_CLOTH_STEP, f)),
+                        cloth_lean(normal, slack, cloth_wind(at + across * PH_CLOTH_STEP, f)));
+}
+
 vertex float4 shadow_vertex(uint vid [[vertex_id]], uint iid [[instance_id]], const device GpuVertex* vertices [[buffer(0)]],
                             const device GpuInstance* instances [[buffer(1)]], const device uint* visible [[buffer(2)]],
-                            constant float4x4& matrix [[buffer(3)]]) {
-    return matrix * (instances[visible[iid]].transform * float4(position_of(vertices[vid]), 1));
+                            constant float4x4& matrix [[buffer(3)]], constant GpuFrame& f [[buffer(4)]]) {
+    const device GpuInstance& i = instances[visible[iid]];
+    if (i.flags & PH_CLOTH) return matrix * world_place(i, vertices[vid], f);
+    return matrix * (i.transform * float4(position_of(vertices[vid]), 1));
 }
 
 // Starts a frame's shadow map from the kept one, before moving things are added.
@@ -53,10 +78,11 @@ struct HoleShadowVertex {
 };
 vertex HoleShadowVertex hole_shadow_vertex(uint vid [[vertex_id]], uint iid [[instance_id]], const device GpuVertex* vertices [[buffer(0)]],
                                            const device GpuInstance* instances [[buffer(1)]], const device uint* visible [[buffer(2)]],
-                                           constant float4x4& matrix [[buffer(3)]]) {
+                                           constant float4x4& matrix [[buffer(3)]], constant GpuFrame& f [[buffer(4)]]) {
     const device GpuInstance& i = instances[visible[iid]];
     const device GpuVertex& v = vertices[vid];
-    return {matrix * (i.transform * float4(position_of(v), 1)), float2(v.u, v.v), i.material};
+    const float4 world = i.flags & PH_CLOTH ? world_place(i, v, f) : i.transform * float4(position_of(v), 1);
+    return {matrix * world, float2(v.u, v.v), i.material};
 }
 inline float opacity_at(float2 uv, const device GpuMaterial& m, const device Picture* pictures) {
     return m.emissive_alpha.w * (m.colour_image ? pictures[m.colour_image - 1].image.sample(kPictureSampler, uv).w : 1.f);
@@ -79,7 +105,7 @@ vertex DepthVertex depth_vertex(uint vid [[vertex_id]], uint iid [[instance_id]]
     const device GpuVertex& v = vertices[vid];
     DepthVertex out;
     out.position = f.view_projection * world_place(i, v, f);
-    out.normal = (f.view * float4(normalize(turn_normal(i.transform, unpack_direction(v.normal))), 0)).xyz;
+    out.normal = (f.view * float4(world_normal(i, v, f), 0)).xyz;
     out.uv = float2(v.u, v.v);
     out.material = i.material;
     if (i.flags >> PH_GONE_SHIFT > 127) out.position = float4(0, 0, -1, 1);  // Hardly there any more, so it darkens nothing near it.
@@ -102,11 +128,10 @@ vertex SurfaceVertex surface_vertex(uint vid [[vertex_id]], uint iid [[instance_
     float4 world = world_place(i, v, f);
     out.position = (i.flags & PH_IN_HAND ? f.hand_view_projection : f.view_projection) * world;
     out.world = world.xyz;
-    const float3 normal = unpack_direction(v.normal);
-    out.normal = normalize(turn_normal(i.transform, normal));
+    out.normal = world_normal(i, v, f);
     out.tangent = float4(normalize((i.transform * float4(unpack_direction(v.tangent), 0)).xyz), tangent_side(v.tangent));
     out.object = position_of(v) + float3(visible[iid] % 61) * 1.37f;
-    out.object_normal = normal;
+    out.object_normal = unpack_direction(v.normal);
     out.uv = float2(v.u, v.v);
     out.material = i.material;
     out.lamps = i.lamps;

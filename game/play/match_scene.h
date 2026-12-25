@@ -6,6 +6,7 @@
 #include <memory>
 #include <unordered_map>
 
+#include "play/cloth_brushes.h"
 #include "play/effects.h"
 #include "play/hunter_figures.h"
 #include "play/session.h"
@@ -53,6 +54,7 @@ private:
         float struck = 0;                      // Glows from 1 down to 0 after a hit.
         float there = 1;                       // Below 1 it is see-through, and at 0 it is gone.
         Footing footing;
+        ClothBrushes::Trail trail;
     };
 
     explicit MatchScene(MapFile map) : map_(std::move(map)) {}
@@ -73,6 +75,8 @@ private:
     CameraPose camera_;
     std::unordered_map<uint16_t, Body> bodies_;
     std::array<Footing, kMaxPlayers> feet_;  // The Hunters'.
+    std::array<ClothBrushes::Trail, kMaxPlayers> trails_;  // Theirs too.
+    ClothBrushes brushes_;
     std::vector<int> free_;
     double clock_ = 0;
     int round_ = -1;
