@@ -44,6 +44,7 @@ add_library(game STATIC
   render/billow.cpp
   render/eye.cpp
   render/look.cpp
+  render/ray_tree.cpp
   render/view.cpp
   scene/greybox.cpp
   scene/light_card.cpp

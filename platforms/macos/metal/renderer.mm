@@ -8,6 +8,7 @@
 #include "metal/effects_renderer.h"
 #include "metal/light_file.h"
 #include "metal/pictures.h"
+#include "render/ray_tree.h"
 
 namespace ph {
 
@@ -58,8 +59,9 @@ public:
     }
 
     bool start(id<MTLDevice> device, NSURL* shaders, const Scene& scene, MTLPixelFormat output, std::string& error) {
-        if (!device.supportsRaytracing) return fail(error, @"This GPU cannot trace rays", nil);
+        if (!PH_RAYS_BY_HAND && !device.supportsRaytracing) return fail(error, @"This GPU cannot trace rays", nil);
         if (!prepare(device, shaders, output, error)) return false;
+        if (PH_RAYS_BY_HAND && !trace_by_hand([shaders URLByDeletingLastPathComponent], error)) return false;
         make_buffers(scene);
         NSURL* resources = shaders.URLByDeletingLastPathComponent;
         @autoreleasepool {  // Lets go of everything that was only needed for loading.
@@ -157,6 +159,7 @@ public:
             t.gpu_ms = (c.GPUEndTime - c.GPUStartTime) * 1000;
             t.gpu_end = c.GPUEndTime;
             read_timers(samples, tick_ms, bends, drawn, t);
+            if (c.error) NSLog(@"A frame was not drawn: %@", c.error.localizedDescription);
             dispatch_semaphore_signal(in_flight);
             if (done) done(t);
         }];
@@ -339,12 +342,12 @@ private:
         MTLResidencySetDescriptor* d = [MTLResidencySetDescriptor new];
         d.label = @"Pictures";
         d.initialCapacity = scene.images.size();
-        id<MTLResidencySet> set = [device_ newResidencySetWithDescriptor:d error:&e];
-        if (!set) return fail(error, @"Could not keep the pictures in memory", e);
+        resident_ = [device_ newResidencySetWithDescriptor:d error:&e];
+        if (!resident_ && !PH_RAYS_BY_HAND) return fail(error, @"Could not keep the pictures in memory", e);
         const size_t count = scene.images.size();
-        std::vector<id<MTLTexture>> loaded(count);
+        images_.resize(count);
         std::vector<NSError*> problems(count);
-        id<MTLTexture> __strong* const textures = loaded.data();
+        id<MTLTexture> __strong* const textures = images_.data();
         NSError* __strong* const problem = problems.data();
         dispatch_apply(count, DISPATCH_APPLY_AUTO, ^(size_t i) {
             @autoreleasepool {
@@ -355,12 +358,12 @@ private:
         });
         auto* out = static_cast<MTLResourceID*>(pictures_.contents);
         for (size_t i = 0; i < count; ++i) {
-            if (!loaded[i]) return fail(error, [NSString stringWithFormat:@"Could not read the picture %s", scene.images[i].name.c_str()], problems[i]);
-            out[i] = loaded[i].gpuResourceID;
-            [set addAllocation:loaded[i]];
+            if (!images_[i]) return fail(error, [NSString stringWithFormat:@"Could not read the picture %s", scene.images[i].name.c_str()], problems[i]);
+            out[i] = images_[i].gpuResourceID;
+            [resident_ addAllocation:images_[i]];
         }
-        [set commit];
-        [queue_ addResidencySet:set];  // The queue keeps the set, and the set keeps the pictures.
+        [resident_ commit];
+        if (resident_) [queue_ addResidencySet:resident_];
         return true;
     }
 
@@ -414,8 +417,26 @@ private:
         if (g1 > g0) tick_ms_ = double(c1 - c0) / double(g1 - g0) * 1e-6;
     }
 
+    // Takes the tracing shaders that need no hardware for it. Only builds with PH_RAY_TRACING off have them.
+    bool trace_by_hand(NSURL* resources, std::string& error) {
+        NSError* e = nil;
+        id<MTLLibrary> library = [device_ newLibraryWithURL:[resources URLByAppendingPathComponent:@"bake-by-hand.metallib"] error:&e];
+        for (NSString* name in @[ @"bake_points", @"bake_reflection" ]) {
+            id<MTLComputePipelineState> p = library ? [device_ newComputePipelineStateWithFunction:[library newFunctionWithName:name] error:&e] : nil;
+            if (!p) return fail(error, @"Could not prepare the light", e);
+            compute_[name.UTF8String] = p;
+        }
+        return true;
+    }
+
     // --- Bounced light, worked out once ---
     void bake(const Scene& scene, const std::array<GpuFrame, kPhaseCount>& frames) {
+        if (PH_RAYS_BY_HAND) {
+            tree_ = buffer_of(make_ray_tree(still_triangles(scene)));
+            for (int i = 0; i < kPhaseCount; ++i) bake_phase(scene, frames[size_t(i)], nil, nil, stored_[i]);
+            tree_ = nil;
+            return;
+        }
         id<MTLCommandBuffer> commands = [queue_ commandBuffer];
         id<MTLAccelerationStructureCommandEncoder> build = [commands accelerationStructureCommandEncoder];
         std::map<uint32_t, uint32_t> slot_of;
@@ -471,7 +492,8 @@ private:
         auto bind_world = [&](id<MTLComputeCommandEncoder> enc, const BakePass& pass) {
             [enc setBuffer:frame offset:0 atIndex:0];
             [enc setBytes:&pass length:sizeof pass atIndex:1];
-            [enc setAccelerationStructure:world atBufferIndex:2];
+            if (tree_) [enc setBuffer:tree_ offset:0 atIndex:2];
+            else [enc setAccelerationStructure:world atBufferIndex:2];
             [enc setBuffer:vertices_ offset:0 atIndex:3];
             [enc setBuffer:indices_ offset:0 atIndex:4];
             [enc setBuffer:frames_[0].instances offset:0 atIndex:5];
@@ -480,6 +502,7 @@ private:
             [enc setBuffer:lights_ offset:0 atIndex:8];
             [enc setBuffer:pictures_ offset:0 atIndex:9];
             for (id<MTLAccelerationStructure> s in shapes) [enc useResource:s usage:MTLResourceUsageRead];
+            if (!resident_ && !images_.empty()) [enc useResources:images_.data() count:images_.size() usage:MTLResourceUsageRead];
             for (NSUInteger i = 0; i < 3; ++i) [enc setTexture:bounce[i] atIndex:i];
         };
         for (uint32_t step = 0; step < kBakeBounces; ++step) {
@@ -766,6 +789,12 @@ private:
         [enc setCullMode:MTLCullModeBack];
     }
 
+    void bind_pictures(id<MTLRenderCommandEncoder> enc) {
+        [enc setFragmentBuffer:pictures_ offset:0 atIndex:3];
+        // GitHub's virtual chip has no residency sets, so there every pass names the pictures it may read.
+        if (!resident_ && !images_.empty()) [enc useResources:images_.data() count:images_.size() usage:MTLResourceUsageRead stages:MTLRenderStageFragment];
+    }
+
     // Still things go into maps that are kept. Each frame starts from a copy of those and adds what moves.
     void draw_shadows(id<MTLCommandBuffer> commands, const ViewDraws (&views)[kViews], std::array<bool, kCameraView>& drawn, PerFrame& mine) {
         for (int i = 0; i < PH_CASCADES; ++i)
@@ -830,7 +859,7 @@ private:
     void issue_holes(id<MTLRenderCommandEncoder> enc, id<MTLRenderPipelineState> pipeline, const ViewDraws& draws, PerFrame& mine) {
         if (draws.holes.empty() && draws.fading.empty() && draws.fading_holes.empty()) return;
         [enc setFragmentBuffer:materials_ offset:0 atIndex:0];
-        [enc setFragmentBuffer:pictures_ offset:0 atIndex:3];
+        bind_pictures(enc);
         const bool main = pipeline == hole_pipeline_;
         if (!draws.fading.empty()) {
             [enc setRenderPipelineState:main ? fading_pipeline_ : depth_pipeline_];
@@ -915,7 +944,7 @@ private:
         [enc setFragmentBuffer:materials_ offset:0 atIndex:0];
         [enc setFragmentBuffer:lights_ offset:0 atIndex:1];
         [enc setFragmentBuffer:mine.frame offset:0 atIndex:2];
-        [enc setFragmentBuffer:pictures_ offset:0 atIndex:3];
+        bind_pictures(enc);
         [enc setFragmentTexture:shadow_ atIndex:0];
         [enc setFragmentTexture:occlusion_ atIndex:1];
         [enc setFragmentTexture:air_total_ atIndex:2];
@@ -988,6 +1017,8 @@ private:
     id<MTLTexture> colour4_, depth4_, lit_, half_depth_, half_normal_, occlusion_raw_, occlusion_, bloom_, bloom_levels_[kBloomLevels];
     StoredLight stored_[kPhaseCount], blended_, *light_ = nullptr;
     EffectsRenderer effects_;
+    std::vector<id<MTLTexture>> images_;  // One for each of the scene's.
+    id<MTLResidencySet> resident_;        // Keeps those where the graphics chip can reach them.
     PerFrame frames_[kFramesInFlight];
     dispatch_semaphore_t in_flight_;
     std::vector<float4> spheres_;
@@ -1007,6 +1038,7 @@ private:
     float before_ = 0;  // When the last picture was drawn.
     double tick_ms_ = 1e-6, bake_seconds_ = 0;
     bool light_was_stored_ = false;
+    id<MTLBuffer> tree_;  // While tracing by hand: what the rays meet.
 };
 
 }  // namespace

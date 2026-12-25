@@ -1,10 +1,12 @@
 // Checks on the shared code. Run with: ctest --test-dir build
+#include <algorithm>
 #include <cstdio>
 #include <vector>
 
 #include "check.h"
 #include "render/eye.h"
 #include "render/pack.h"
+#include "render/ray_tree.h"
 #include "render/shading.h"
 #include "render/view.h"
 #include "scene/greybox.h"
@@ -372,12 +374,53 @@ static void things_at_rest_keep_their_shadows() {
     CHECK(missing == 0 && twice == 0, "the shadow was missing %d times and drawn twice %d times", missing, twice);
 }
 
+// Where a graphics chip cannot trace rays, the light of a map comes from this.
+static void rays_find_what_is_there() {
+    const Scene scene = make_greybox(GreyboxLoad::kNormal);
+    const std::vector<RayTriangle> triangles = still_triangles(scene);
+    const std::vector<RayEntry> tree = make_ray_tree(triangles);
+    uint32_t state = 7;
+    const auto random = [&] { return float((state = state * 747796405u + 2891336453u) >> 8) / 16777216.f; };
+    int met = 0, wrong = 0;
+    for (int i = 0; i < 400; ++i) {
+        const float3 size = scene.bounds.hi - scene.bounds.lo;
+        float3 from, way;
+        from.x = scene.bounds.lo.x + size.x * random(), from.y = scene.bounds.lo.y + size.y * random(), from.z = scene.bounds.lo.z + size.z * random();
+        way.x = random() * 2 - 1, way.y = random() * 2 - 1, way.z = random() * 2 - 1;
+        if (i % 8 == 0) way.x = way.z = 0;  // Straight up or down, along the sides of the boxes.
+        way = normalize(way);
+        // Every triangle in turn, without the tree.
+        float nearest = PH_RAY_MISSED;
+        for (const RayTriangle& t : triangles) {
+            const float3 b = t.b - t.a, c = t.c - t.a, n = cross(b, c);
+            const float facing = dot(n, way);
+            if (abs(facing) < 1e-12f) continue;
+            const float away = dot(n, t.a - from) / facing;
+            const float3 p = from + way * away - t.a;
+            const float v = dot(cross(b, p), n) / dot(n, n), u = dot(cross(p, c), n) / dot(n, n);
+            if (away > 0.001f && away < min(nearest, 200) && u >= 0 && v >= 0 && u + v <= 1) nearest = away;
+        }
+        const TreeHit hit = follow_ray(tree.data(), from, way, 0.001f, 200, false), any = follow_ray(tree.data(), from, way, 0.001f, 200, true);
+        met += nearest < PH_RAY_MISSED;
+        bool right = abs(hit.distance - nearest) < 1e-3f && (any.distance < PH_RAY_MISSED) == (nearest < PH_RAY_MISSED);
+        if (right && nearest < PH_RAY_MISSED) {  // The corners' shares lead to the same place.
+            const auto t = std::find_if(triangles.begin(), triangles.end(), [&](const RayTriangle& r) { return r.object == hit.object && r.triangle == hit.triangle; });
+            right = length(t->a * (1 - hit.u - hit.v) + t->b * hit.u + t->c * hit.v - from - way * hit.distance) < 1e-3f;
+            right = right && follow_ray(tree.data(), from, way, 0.001f, nearest * 0.99f, true).distance == PH_RAY_MISSED;
+        }
+        wrong += !right;
+    }
+    CHECK(wrong == 0 && met > 200, "%d of %d rays went wrong", wrong, met);
+    CHECK(follow_ray(make_ray_tree({}).data(), {0, 1, 0}, {0, -1, 0}, 0.001f, 200, false).distance == PH_RAY_MISSED, "a ray met something in an empty scene");
+}
+
 int main() {
     maths_is_right();
     materials_do_not_create_light();
     tone_curve_is_well_behaved();
     matrices_agree();
     scene_is_sound();
+    rays_find_what_is_there();
     light_matches_the_art_book();
     sky_reaches_the_screen_as_specified();
     daylight_changes_smoothly();
