@@ -150,7 +150,7 @@ void Interface::team_list(const HudState& hud) {
     for (const HudPlayer& m : hud.players) {
         if (m.team != hud.team || m.you) continue;
         const bool here = m.alive && m.connected;
-        const TextStyle t = body(15, kPaper.with(here ? 1 : 0.75f));
+        const TextStyle t = body(15, kPaper.with(here ? 1 : 0.84f));
         const std::string state = here ? "" : m.connected ? ", popped" : ", offline";
         float extras = 12 + (m.talking ? 27 : 0) + (m.alive && m.form >= 0 ? 32 : 0);
         std::string words = m.name + state;
