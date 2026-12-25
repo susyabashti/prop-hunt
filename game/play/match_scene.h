@@ -15,9 +15,10 @@
 
 namespace ph {
 
-// Whether an object is left out because the camera is in it, or because it hides the Prop that the camera follows.
-// Props, decoys and ordinary objects are all judged alike. `object` is the number of the thing on show.
-bool in_the_way(const Session::Camera& camera, uint16_t object, int form, const Pose& pose);
+// How much of an object may be seen: nothing when the camera is in it, a little when it hides the Prop that the camera
+// follows, and otherwise all of it. Props, decoys and ordinary objects are all judged alike. `object` is the number
+// of the thing on show.
+float share_on_show(const Session::Camera& camera, uint16_t object, int form, const Pose& pose);
 
 class MatchScene {
 public:
@@ -50,8 +51,8 @@ private:
         Bounce bounce;
         float shaken = 0;                      // Seconds of rattling left.
         float struck = 0;                      // Glows from 1 down to 0 after a hit.
+        float there = 1;                       // Below 1 it is see-through, and at 0 it is gone.
         Footing footing;
-        float left_out = 0;                    // Seconds that it stays out of the picture.
     };
 
     explicit MatchScene(MapFile map) : map_(std::move(map)) {}
