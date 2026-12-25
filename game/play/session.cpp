@@ -189,7 +189,12 @@ void Session::place_camera(float seconds) {
     if (me_.alive) {
         if (me_.team == Team::kHunters) {
             const Eye eye = hunter_eye(me_);
-            camera_ = {eye.at, eye.yaw, eye.pitch, mix(1.f, me_.weapon().aimed_view, me_.aim), true};
+            camera_ = {};
+            camera_.at = eye.at;
+            camera_.yaw = eye.yaw;
+            camera_.pitch = eye.pitch;
+            camera_.zoom = mix(1.f, me_.weapon().aimed_view, me_.aim);
+            camera_.first_person = true;
         } else {
             look_past(me_, 0, seconds);
         }
