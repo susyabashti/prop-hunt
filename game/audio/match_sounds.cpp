@@ -156,14 +156,15 @@ void MatchSounds::reload(const MatchMoment& now, const Event& e) {
     const Sounding& w = sounding(e.detail);
     // In the frenzy hands are quicker.
     const float pace = now.hud.stage == Stage::kFrenzy ? 1 / Rules{}.frenzy_reload : 1;
+    const float lead = e.amount == 2 ? 0 : weapon_table()[size_t(e.detail)].reload_start;  // Before the first shell only.
     for (const Handling& h : w.reload) {
-        if (h.only_empty && !e.amount) continue;
+        if (h.only_empty && e.amount != 1) continue;
         const std::string_view part = h.part;
-        own_or_at(now, e, std::string("weapons/") + w.folder + "/" + h.part, {.after = h.at * pace, .owner = 1 + int(e.player), .side = part.starts_with("magazine") ? -0.12f : 0.08f});
+        own_or_at(now, e, std::string("weapons/") + w.folder + "/" + h.part, {.after = (h.at + lead) * pace, .owner = 1 + int(e.player), .side = part.starts_with("magazine") ? -0.12f : 0.08f});
     }
-    if (w.pump && e.amount) {
+    if (w.pump && e.amount == 1) {
         // The first shell of an empty gun has to be brought up.
-        own_or_at(now, e, std::string("weapons/") + w.folder + "/pump-forward", {.db = -3, .after = 0.36f * pace, .owner = 1 + int(e.player)});
+        own_or_at(now, e, std::string("weapons/") + w.folder + "/pump-forward", {.db = -3, .after = (0.36f + lead) * pace, .owner = 1 + int(e.player)});
     }
 }
 

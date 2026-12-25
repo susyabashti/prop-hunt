@@ -11,7 +11,7 @@ namespace {
 const Weapon kWeapons[] = {
     {.id = "mp5", .name = "MP5", .kind = "Compact SMG", .slot = WeaponSlot::kPrimary,
      .damage = 19, .far_damage = 12, .near = 12, .far = 30, .shots_per_minute = 780, .automatic = true, .magazine = 30,
-     .reload = 1.9f, .reload_empty = 2.3f, .draw = 0.35f,
+     .reload = 1.9f, .reload_empty = 2.6f, .draw = 0.35f,
      .hip_spread = 1.3f, .aimed_spread = 0.45f, .moving_spread = 0.8f, .shot_spread = 0.12f, .max_shot_spread = 1.1f,
      .aim_time = 0.13f, .aimed_view = 0.86f, .kick_up = 0.42f, .kick_side = 0.22f, .settle = 11, .speed = 1.0f, .aimed_speed = 0.85f},
     {.id = "m4a1-s", .name = "M4A1-S", .kind = "Tactical carbine", .slot = WeaponSlot::kPrimary,
@@ -26,7 +26,7 @@ const Weapon kWeapons[] = {
      .aim_time = 0.2f, .aimed_view = 0.75f, .kick_up = 0.9f, .kick_side = 0.42f, .settle = 9, .speed = 0.94f, .aimed_speed = 0.68f, .loudness = 1.2f},
     {.id = "remington-870", .name = "Remington 870", .kind = "Pump shotgun", .slot = WeaponSlot::kPrimary,
      .damage = 14, .far_damage = 4, .near = 7, .far = 20, .range = 40, .pellets = 9, .shots_per_minute = 68, .magazine = 6,
-     .reload = 0.48f, .reload_empty = 0.48f, .one_at_a_time = true, .draw = 0.5f,
+     .reload = 0.48f, .reload_empty = 0.48f, .one_at_a_time = true, .reload_start = 0.35f, .draw = 0.5f,
      .hip_spread = 3.6f, .aimed_spread = 2.8f, .moving_spread = 0.4f, .air_spread = 1.5f,
      .aim_time = 0.18f, .aimed_view = 0.88f, .kick_up = 3.6f, .kick_side = 0.7f, .settle = 7, .speed = 0.95f, .aimed_speed = 0.75f, .loudness = 1.3f},
     {.id = "desert-eagle", .name = "Desert Eagle", .kind = "Sidearm", .slot = WeaponSlot::kSidearm,

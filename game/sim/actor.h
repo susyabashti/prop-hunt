@@ -96,7 +96,7 @@ enum class What : uint8_t {
     kShot,          // detail: weapon. seed: scatter. at, direction.
     kSwing,         // detail: weapon.
     kDryFire,
-    kReload,        // detail: weapon. amount: 1 if it was empty.
+    kReload,        // detail: weapon. amount: 1 if it was empty, 2 for every shell after the first.
     kReloaded,
     kDraw,          // detail: weapon.
     kInspect,       // detail: weapon.
@@ -158,12 +158,16 @@ struct Eye {
     float yaw = 0, pitch = 0;
 };
 Eye hunter_eye(const Actor& actor);
-Eye prop_eye(const Actor& actor, const Solids& solids, uint32_t self);
+Eye prop_eye(const Actor& actor, const Solids& solids);
+// How far a camera can go from here before it meets a part of the map. `way` has length 1.
+float clear_way(const Solids& solids, float3 from, float3 way, float far);
 float3 look_towards(float yaw, float pitch);
 
 // The form under a Prop's aim point that it may copy, or -1.
 int form_in_sight(const Actor& actor, const StepAround& around);
 
+// How far along the reload is, from 0 to 1. When loading shell by shell, how far along this shell is.
+float reload_done(const Actor& actor);
 float spread_now(const Actor& actor);
 // The direction of one pellet of a shot.
 float3 pellet_direction(float3 direction, float spread_degrees, uint32_t seed, int pellet);

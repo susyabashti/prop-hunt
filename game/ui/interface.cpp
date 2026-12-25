@@ -262,10 +262,13 @@ void Interface::backdrop(Screen screen, float weight) {
     p.pop();
 }
 
+float Interface::scale_for(float needs_width) const {
+    const float grow = settings.text_scale();
+    return needs_width > 0 ? max(min(grow, whole().w / needs_width), 1.f) : grow;
+}
+
 void Interface::anchor(int side_x, int side_y, float needs_width) {
-    const float s = min(pixels_.x / kWidth, pixels_.y / kHeight);
-    float grow = settings.text_scale();
-    if (needs_width > 0) grow = max(min(grow, pixels_.x / s / needs_width), 1.f);
+    const float grow = scale_for(needs_width);
     const Rect all = whole();
     // Where the still point is on the real screen, and where it was on the reference one.
     const float2 real = {side_x < 0 ? all.x : side_x > 0 ? all.right() : kWidth * 0.5f, side_y < 0 ? all.y : side_y > 0 ? all.bottom() : kHeight * 0.5f};

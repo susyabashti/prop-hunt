@@ -113,10 +113,11 @@ class Layout:
         for x0, z0, x1, z1 in minus(rect, holes):
             self.box((x0, y0, z0), (x1, y1, z1), look, **k)
 
-    def stairs(self, start, direction, width, height, tread=0.30, rise=0.20, look="stone", under=None, thick=0.36, **k):
+    def stairs(self, start, direction, width, height, tread=0.30, rise=0.20, look="stone", under=None, thick=0.36, closed=0.7, **k):
         """Steps that go up from `start`, the middle of the foot. The last rise is onto the floor above.
 
-        `under` is the height that the steps are solid down to. Without it they are a hanging flight.
+        `under` is the height that the steps are solid down to. Without it they are a hanging flight, which is `closed`
+        down to the floor where it hangs lower than this, because a small Prop's view has no room there.
         """
         n = round(height / rise)
         rise = height / n
@@ -124,13 +125,13 @@ class Layout:
         k["down"] = "-+"[direction[0] == "-"] + direction[1]
         for i in range(n - 1):
             top = start[1] + rise * (i + 1)
-            low = under if under is not None else max(start[1], top - thick)
+            low = under if under is not None else top - thick if top - thick - start[1] >= closed else start[1]
             a, b = tread * i, tread * (i + 1)
             c = [(start[0] + dx * a, start[2] + dz * a), (start[0] + dx * b, start[2] + dz * b)]
             half = width / 2
             x0, x1 = min(p[0] for p in c) - (half if dz else 0), max(p[0] for p in c) + (half if dz else 0)
             z0, z1 = min(p[1] for p in c) - (half if dx else 0), max(p[1] for p in c) + (half if dx else 0)
-            self.box((x0, low, z0), (x1, top, z1), look, part="step", **k)
+            self.box((x0, low, z0), (x1, top, z1), look, part="step", closed=low == start[1], **k)
             self.flights.append(((x0 + x1) / 2 - dx * tread / 2 - dx * BODY / 2, top, (z0 + z1) / 2 - dz * tread / 2 - dz * BODY / 2))
         return tread * (n - 1)
 
@@ -248,7 +249,8 @@ class Layout:
 # What each look is made of, for shot marks and sounds.
 MATERIAL = dict(paving="stone", stone="stone", trim="stone", earth="stone", plaster="plaster", brick="ceramic", tile="ceramic", clay="ceramic",
                 wood="wood", dark="wood", canvas="fabric", hay="fabric", iron="metal", copper="metal", leaf="fabric", water="water", unseen="stone",
-                paint="wood", velvet="fabric", brass="metal", glass="glass")
+                paint="wood", velvet="fabric", brass="metal", glass="glass", sand="stone", planks="wood", timber="wood", hull="wood",
+                shingle="wood", rope="fabric", ice="glass")
 
 
 def minus(rect, holes):
