@@ -327,6 +327,8 @@ int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, R
     Settings& s = host.interface().settings;
     s.text_size = std::stoi(option(args, "--text-size", "0"));
     s.solid_panels = has_option(args, "--solid");
+    std::string& hunter = host.interface().profile.hunter;
+    hunter = option(args, "--hunter-is", hunter);
     const float2 pixels(float(target.width), float(target.height));
     for (const std::string& name : names) {
         if (!host.show_sample(name, true)) {

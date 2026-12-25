@@ -610,6 +610,7 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
         const Settings& settings = _interface->interface().settings;
         world->show->field_of_view = settings.field_of_view;
         world->show->shake = settings.reduce_motion ? 0 : settings.camera_shake;
+        world->show->soften_flashes = settings.soften_flashes;
         world->show->update(scene, *session, behind, [&](const Scene& s, uint32_t image) { return world->renderer->in_full(s, image); });
         if (GameAudio* const audio = _interface->audio())
             for (const Clutter::Knock& k : world->show->take_knocks()) audio->match().knock(k.at, k.material, k.speed, k.grams);

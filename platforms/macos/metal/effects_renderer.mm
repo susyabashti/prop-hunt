@@ -96,9 +96,13 @@ void EffectsRenderer::resize(uint32_t width, uint32_t height) {
     last_ = {};
 }
 
-void EffectsRenderer::update(const Scene& scene, const GpuFrame& frame, uint32_t slot) {
+void EffectsRenderer::update(const Scene& scene, const GpuFrame& frame, float eye, uint32_t slot) {
     layers_[slot] = {};
-    if (!scene.sprites.empty()) layers_[slot] = arrange_sprites(scene.sprites, frame, last_, most_smoke_, static_cast<GpuSprite*>(sprites_[slot].contents), kMostSprites);
+    if (!scene.sprites.empty()) {
+        const auto sprites = static_cast<GpuSprite*>(sprites_[slot].contents);
+        SpriteLayers& l = layers_[slot] = arrange_sprites(scene.sprites, frame, last_, most_smoke_, sprites, kMostSprites);
+        keep_from_glaring(sprites, l.flat + l.smoke + l.sharp, eye);
+    }
     last_ = layers_[slot];
 }
 

@@ -202,7 +202,7 @@ public:
         f.post.x *= eye;
         // A flash is as bright on the screen in a dark room as in the open, and a shot right at a wall lights it no more
         // than the sun would. Otherwise each shot indoors would fill the screen with white.
-        for (GpuFlash& flash : f.flashes) flash.colour = float4(flash.colour.xyz(), 0.6f * luminance(f.sun_colour.xyz())) / eye;
+        for (GpuFlash& flash : f.flashes) flash.colour = float4(flash.colour.xyz(), flash.colour.w * 0.6f * luminance(f.sun_colour.xyz())) / eye;
         before_ = seconds;
         previous_ = f.view_projection;
         hand_previous_ = f.hand_view_projection;
@@ -210,7 +210,7 @@ public:
         memcpy(mine.frame.contents, &f, sizeof f);
         update_moving(scene, mine);
         if (moves) remember_places(scene, mine, cut);
-        effects_.update(scene, f, slot);
+        effects_.update(scene, f, eye, slot);
         ViewDraws views[kViews];
         std::array<bool, kCameraView> drawn = {};
         for (int i = 0; i < PH_CASCADES; ++i) drawn[size_t(i)] = redraw >> i & 1;

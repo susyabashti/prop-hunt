@@ -16,7 +16,8 @@ public:
     void resize(uint32_t width, uint32_t height);
     void set_most_smoke(float screens) { most_smoke_ = screens; }  // See Detail in render/detail.h.
     // Each frame, before anything is drawn.
-    void update(const Scene& scene, const GpuFrame& frame, uint32_t slot);
+    // `eye` is how much brighter the picture is than out in the open.
+    void update(const Scene& scene, const GpuFrame& frame, float eye, uint32_t slot);
 
     // What the light on a sprite is worked out from.
     struct Light {

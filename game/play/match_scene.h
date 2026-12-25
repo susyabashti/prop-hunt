@@ -45,8 +45,10 @@ public:
     std::vector<Clutter::Knock> take_knocks() { return clutter_->take_knocks(); }
     const Clutter& clutter() const { return *clutter_; }
 
-    float field_of_view = 80;  // From the settings, in degrees from left to right.
-    float shake = 0;           // Also from there: how hard the camera shakes, 0 to 1.
+    // From the settings.
+    float field_of_view = 80;      // In degrees from left to right.
+    float shake = 0;               // How hard the camera shakes, 0 to 1.
+    bool soften_flashes = false;
 
 private:
     // How something meets the ground, judged only from where it is on screen.
