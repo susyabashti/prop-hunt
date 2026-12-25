@@ -50,7 +50,7 @@ python art/props/clutter_places.py                # content/maps/<map>/clutter.j
 python art/props/clutter_places.py --check        # after a map changes: does everything still lie well?
 ```
 
-- Nobody can hide as one of these, and none may look like a prop. The tin mug is a third as tall as the grog mug.
+- Nobody can hide as one of these, and none may look like a prop. The tin mug is less than half as tall as the grog mug.
 - One mesh, one material, 300 triangles and one set of 256 px pictures at most. There is no `collision` mesh: the
   game uses the `shape` and `size` in `clutter.json`.
 - They are modelled at life size and then made 1.3 to 2.1 times larger, like the props. At its real size a button
