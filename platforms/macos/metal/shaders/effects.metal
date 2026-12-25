@@ -73,7 +73,13 @@ vertex SpriteVertex sprite_vertex(uint vid [[vertex_id]], uint iid [[instance_id
     out.below = max(bounce_light(bounce, middle, float3(0, -1, 0), f), least);
 
     float3 way = 0, light = 0;
-    for (uint i = 0; i < uint(f.time_frame.w); ++i) add_lamp(f.flashes[i], 1, middle, way, light);
+    // Smoke hangs right at the muzzle, where the light of a point would burn it out to a blob. So for smoke a flash is
+    // a ball of light, which gives no more than twice what it gives at a metre.
+    const float ball = kind == PH_SPRITE_PUFF || kind == PH_SPRITE_WISP ? 0.5f : 0.02f;
+    for (uint i = 0; i < uint(f.time_frame.w); ++i) {
+        const float away2 = distance_squared(f.flashes[i].position_radius.xyz, middle);
+        add_lamp(f.flashes[i], (away2 + 0.02f) / (away2 + ball), middle, way, light);
+    }
     for (uint i = 0; i < uint(f.time_frame.z); ++i) add_lamp(lamps[i], f.lamp_power[i / 4][i % 4], middle, way, light);
     out.to_flash = seen_from(frame, unit_or(way, float3(0, 1, 0)));
     out.flash = light / M_PI_F;
