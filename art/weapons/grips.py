@@ -1,32 +1,38 @@
-"""Work out how the gloved hands hold each weapon: python grips.py [weapon ...]
+"""Work out how the gloved hands hold each weapon: python grips.py [weapon ...] [weapon:hold ...] [--near]
 
-A grip says where a palm rests and which way it faces. The hand is pushed on until the palm
-touches, then every finger closes joint by joint until it meets the weapon, so nothing floats and
-nothing sinks in. Results go to roster/grips.json, which clips.py reads.
+roster/holds.py says what every hold is for, grasp.py closes the hand round the weapon until nothing
+floats and nothing sinks in. Results go to roster/grips.json, which clips.py reads.
+
+Many holds are nearly as good as each other. A hold that is there already stays, touched up, unless another
+is clearly better, so that what has been looked at does not jump. --near only touches up, which is quick.
 
 Weapon axes here are the exported ones: +z along the barrel, +y up, +x to the left of the weapon.
 """
 import json
 import os
 import sys
+from multiprocessing import Pool
 
-import bpy  # noqa: F401
-import numpy as np
-from mathutils.bvhtree import BVHTree
-from scipy.optimize import minimize
-from scipy.spatial.transform import Rotation
+for k in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS"):  # one weapon per core is quicker than many threads on one
+    os.environ.setdefault(k, "1")
 
-from hands import base
-from hands.base import FINGERS, LINKS, unit
-from roster import WEAPONS
-from roster.holds import HOLDS
+import bpy  # noqa: E402, F401
+import numpy as np  # noqa: E402
+from scipy.spatial import ConvexHull  # noqa: E402
+from scipy.spatial.transform import Rotation  # noqa: E402
+
+from grasp import Field, Grasp, Hand, frame, scatter  # noqa: E402
+from hands import base  # noqa: E402
+from roster import WEAPONS  # noqa: E402
+from roster.holds import HOLDS  # noqa: E402
+from roster.moves import MOVES, VIEW  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FILE = os.path.join(HERE, "roster", "grips.json")
-LIMIT = {"index": (88, 105, 70), "middle": (90, 108, 72), "ring": (90, 108, 72), "pinky": (92, 105, 70)}
 
 
 def weapon_surface(name):
+    """Points, triangles, the part each triangle belongs to, and the sockets."""
     w = WEAPONS[name]()
     v, f, g = [], [], []
     n = 0
@@ -43,175 +49,115 @@ def weapon_surface(name):
     return v - origin, f, np.array(g), sockets
 
 
-class Hand:
-    def __init__(self, side, joints, data):
-        s = 1 if side == "left" else -1
-        self.side, self.s = side, s
-        v, n, f = data["v"] - data["n"] * 1.1, data["n"], data["f"]
-        if s < 0:
-            v, n, f = v * [-1, 1, 1], n * [-1, 1, 1], f[:, [0, 2, 1]]
-        self.joints = []
-        for j in joints:
-            fr = j.frame.copy()
-            if s < 0:
-                fr = fr * np.array([[-1], [1], [1]]) * np.array([[-1, 1, 1]])
-            self.joints.append(base.Joint(j.name, j.parent, j.pos * [s, 1, 1], fr))
-        self.mesh = dict(v=v, n=n, f=f, w=data["w"])
-        names = [j.name for j in joints]
-        self.names = names
-        top = data["w"].argmax(1)
-        owner = np.array([np.bincount(top[t], minlength=len(names)).argmax() for t in f])
-        self.faces = {n_: f[owner == i] for i, n_ in enumerate(names)}
-        self.palm = np.concatenate([self.faces[n_] for n_ in names if n_ == "wrist" or n_.endswith("finger-metacarpal")])
-
-    def turned(self, a):
-        """Angles are written for the left hand; spread and twist flip on the right."""
-        return {k: (v[0], v[1] * self.s, v[2] * self.s) for k, v in a.items()}
-
-    def shape(self, angles):
-        return base.deform(self.mesh, self.joints, self.turned(angles))[0]
-
-    def tip(self, angles, joint, at):
-        P = base.pose(self.joints, self.turned(angles))[joint]
-        return P[:3, :3] @ np.array(at, float) + P[:3, 3]
+def trigger_fronts(name, v, f, g):
+    """Where a fingertip lies on the trigger, at rest and pulled as far as the "fire" clip pulls it."""
+    move, out = MOVES[name]["fire"], {}
+    about, pull = np.array(move["about"]["trigger"], float), move["parts"]["trigger"][0][1]["pitch"]
+    p = scatter(v[f[g == "trigger"]], .4)
+    for spot, turn in (("front", 0), ("pulled", pull)):
+        q = about + (p - about) @ Rotation.from_euler("X", turn, degrees=True).as_matrix().T
+        y = q[:, 1].min() * .58 + q[:, 1].max() * .42
+        out[spot] = np.array([0, y, q[np.abs(q[:, 1] - y) < .8, 2].max()])
+    return out
 
 
-def frame(palm, fingers, side):
-    """Rotation of the hand from the way the palm faces and the way the fingers point."""
-    y = -unit(np.array(palm, float))
-    z = np.array(fingers, float)
-    z = unit(z - y * (z @ y))
-    return np.stack([np.cross(y, z), y, z], 1)
+def elbow(name, side):
+    """Where the elbow is in the weapon's own axes while the weapon rests in view."""
+    view = VIEW[name]
+    yaw, pitch, roll = view["turn"]
+    return Rotation.from_euler("YXZ", [yaw, pitch, roll], degrees=True).apply(view["elbows"][side]) + view["eye"]
 
 
-def touches(tree, v, faces):
-    return bool(BVHTree.FromPolygons(v.tolist(), faces.tolist()).overlap(tree))
+class Holder:
+    """One weapon and the two hands that hold it."""
+    def __init__(self, name, known, near=False):
+        self.name, self.known, self.near = name, known, near
+        self.v, self.f, self.g, self.sockets = weapon_surface(name)
+        if (self.g == "trigger").any():
+            self.sockets.update(trigger_fronts(name, self.v, self.f, self.g))
+        glove = dict(np.load(os.path.join(HERE, "build/hands/work-solve.npz")))
+        glove["breadth"] = .5  # a hand of middling breadth: slim and broad ones share every hold
+        glove["v"] = glove["v"] + glove["broad"] * glove["breadth"]
+        _, joints, _ = base.load(0)
+        self.hands = {s: Hand(s, joints, glove) for s in ("left", "right")}
+        self.done = {}
+
+    def body(self, hold):
+        """The other hand as something to feel, closed at the wrist."""
+        hand = self.hands[hold["hand"]]
+        v, _ = hand.shape(hold)
+        cuff = v[hand.full["v"][:, 2] < 14]
+        return np.concatenate([v[hand.full["f"]], cuff[ConvexHull(cuff).simplices]])
+
+    def solve(self, key):
+        want = HOLDS[self.name][key]
+        before = self.done.get(want.get("like"))
+        side = want.get("hand") or before["hand"]
+        parts = np.isin(self.g, want["on"]) if "on" in want else ~np.isin(self.g, want.get("off", []))
+        skin = self.v[self.f[parts]]
+        if "goes" in want:                             # the held part takes the hand along: stay clear of the rest all the way
+            part, places = want["goes"]
+            rest, about = self.v[self.f[parts & ~np.isin(self.g, part)]], self.sockets[want["at"]]
+            for d in places:
+                back = Rotation.from_euler("YXZ", [d.get(k, 0) for k in ("yaw", "pitch", "roll")], degrees=True).inv()
+                skin = np.concatenate([skin, back.apply((rest - about - [d.get(k, 0) for k in "xyz"]).reshape(-1, 3)).reshape(-1, 3, 3) + about])
+        if "over" in want:
+            skin = np.concatenate([skin, self.body(self.done[want["over"]])])
+        hand = self.hands[side]
+        if before:
+            middle = np.array(before["position"]) * 1000 + Rotation.from_quat(before["rotation"]).apply([0, 0, 80])
+        else:
+            middle = self.sockets[want["at"]] + np.array(want.get("shift", (0, 0, 0)), float)
+        grasp = Grasp(hand, Field(skin, middle), want, self.sockets, elbow(self.name, side))
+        if before:
+            turn, place, bend = grasp.read(before)
+            left, x, turn = grasp.start(turn, place + np.array(want.get("away", (0, 0, 0)), float), np.where(grasp.move[6:], grasp.like, bend), (0, .15, 1))
+        else:
+            last = self.known.get(key)
+            tries = [grasp.start(*grasp.read(last), (1,))] if last else []
+            if not (last and self.near):
+                tries.append(grasp.solve(frame(want["palm"], want["fingers"]), middle, want.get("rest", (0, -20, 74))))
+            left, x, turn = tries[0] if tries[0][0] < 1.25 * tries[-1][0] + 5 else tries[-1]
+        self.done[key] = grasp.hold(x, turn)
+        return report(grasp, x, left)
 
 
-def search(cost, x0, step=12.0):
-    x0 = np.array(x0, float)
-    simplex = np.concatenate([x0[None], x0 + np.eye(len(x0)) * step])
-    return minimize(cost, x0, method="Nelder-Mead", options=dict(maxiter=1500, xatol=.05, fatol=.01, initial_simplex=simplex)).x
+def report(grasp, x, left):
+    P = grasp.hand.bones(x[None])
+    d = grasp.field(grasp.hand.skin(P))[0]
+    off = [np.linalg.norm(P[0, j, :3, :3] @ pad + P[0, j, :3, 3] - to) for j, pad, to, *_ in grasp.goals]
+    loose = [k for k, i in grasp.hand.patches.items() if grasp.touch[k] >= .5 and np.sort(d[i])[:max(3, len(i) // 3)].mean() > 4]
+    return f"{left:7.0f} left over, {-d.min():4.1f} mm deep, goals off by {[round(float(o), 1) for o in off]}, not touching: {' '.join(loose) or 'nothing'}"
 
 
-def solve(hand, surface, grip, sockets):
-    v, f, g = surface
-    only = grip.get("on")
-    keep = np.isin(g, only) if only else np.ones(len(f), bool)
-    if grip.get("off"):
-        keep &= ~np.isin(g, grip["off"])
-    tree = BVHTree.FromPolygons(v.tolist(), f[keep].tolist())
-    R = frame(grip["palm"], grip["fingers"], hand.side)
-    spot = sockets[grip["at"]] + np.array(grip.get("shift", (0, 0, 0)), float)
-    rest_on = np.array(grip.get("rest", (0, -20, 74)), float) * [hand.s, 1, 1]
-    pos = spot - R @ rest_on
-    angles = {}
-    for name, a in grip.get("start", {}).items():
-        angles[name] = tuple(a)
-    for d, back in grip["push"]:
-        d = unit(np.array(d, float))
-        body = hand.shape(angles)
-        p = pos - d * back
-        for k in range(int(back * 2.5 / .5)):
-            q = p + d * .5
-            if touches(tree, body @ R.T + q, hand.palm):
-                break
-            p = q
-        pos = p
-    pos = pos + R @ (np.array(grip.get("nudge", (0, 0, 0)), float) * [hand.s, 1, 1])
-
-    def free(a, joint):
-        return not touches(tree, hand.shape(a) @ R.T + pos, hand.faces[joint])
-
-    def close(joint, limit, step=2.0, start=None):
-        a0 = angles.get(joint, (0, 0, 0))
-        x = a0[0] if start is None else start
-        while x + step <= limit:
-            trial = {**angles, joint: (x + step, a0[1], a0[2])}
-            if not free(trial, joint):
-                break
-            x += step
-        angles[joint] = (x, a0[1], a0[2])
-
-    for finger in FINGERS[1:]:
-        L = LINKS[finger]
-        if finger in grip.get("fixed", {}):
-            for j, a in zip(L[1:4], grip["fixed"][finger]):
-                angles[j] = tuple(a) if isinstance(a, (tuple, list)) else (a, 0, 0)
-            continue
-        if finger in grip.get("reach", {}):
-            r = grip["reach"][finger]
-            target = R.T @ (sockets[r["to"]] + np.array(r.get("shift", (0, 0, 0)), float) - pos)
-            pad = r.get("pad", (0, -9, 14))
-
-            def cost(x):
-                t = {**angles, L[1]: (x[0], x[1], 0), L[2]: (x[2], 0, 0), L[3]: (x[3], 0, 0)}
-                e = hand.tip(t, L[3], pad) - target
-                want = r.get("like", (25, 0, 45, 25))
-                over = sum(max(0, -q) ** 2 + max(0, q - 95) ** 2 for q in (x[0], x[2], x[3]))
-                return e @ e + .012 * sum((a - b) ** 2 for a, b in zip(x, want)) + over
-            x = search(cost, r.get("like", (25, 0, 45, 25)))
-            for j, a in zip(L[1:4], ((x[0], x[1], 0), (x[2], 0, 0), (x[3], 0, 0))):
-                angles[j] = tuple(a)
-            continue
-        # the whole finger curls together; a joint that meets the weapon stops itself and those above it
-        lim = grip.get("limits", {}).get(finger, LIMIT[finger])
-        ratio = grip.get("ratio", (1, 1.15, .7))
-        x, on = [angles.get(j, (0, 0, 0))[0] for j in L[1:4]], [True] * 3
-        side = angles.get(L[1], (0, 0, 0))[1:]
-        while any(on):
-            for k in range(3):
-                if not on[k]:
-                    continue
-                x[k] += 1.5 * ratio[k]
-                trial = {**angles, L[1]: (x[0], *side), L[2]: (x[1], 0, 0), L[3]: (x[2], 0, 0)}
-                hit = [not free(trial, L[m]) for m in range(k + 1, 4)]
-                if any(hit) or x[k] > lim[k]:
-                    x[k] -= 1.5 * ratio[k]
-                    on[k] = False
-        angles[L[1]], angles[L[2]], angles[L[3]] = (x[0], *side), (x[1], 0, 0), (x[2], 0, 0)
-    L = LINKS["thumb"]
-    if "aim" in grip:
-        # the thumb lies where the grip says: tip pad on a spot, pad turned to the weapon
-        a = grip["aim"]
-        target = R.T @ (sockets[a["to"]] + np.array(a.get("shift", (0, 0, 0)), float) - pos)
-        facing = R.T @ unit(np.array(a["facing"], float))
-        rest0 = np.array(a.get("like", (0, 0, 0, 8, 12)), float)
-
-        def cost(x):
-            t = {**angles, L[0]: tuple(x[:3]), L[1]: (x[3], 0, 0), L[2]: (x[4], 0, 0)}
-            P = base.pose(hand.joints, hand.turned(t))[L[2]]
-            e = P[:3, :3] @ np.array([0, -9.0, 16.0]) + P[:3, 3] - target
-            return e @ e + 260 * (1 + P[:3, 1] @ facing) + .02 * ((x - rest0) ** 2 * [1, 1, .6, 2, 2]).sum() \
-                + sum(max(0, -10 - q) ** 2 + max(0, q - 70) ** 2 for q in x[3:]) + .25 * max(0, abs(x[2]) - 80) ** 2
-        x = min((search(cost, rest0 + d) for d in ([0] * 5, [20, 20, 20, 0, 0], [20, -20, -20, 0, 0])), key=cost)
-        angles[L[0]], angles[L[1]], angles[L[2]] = tuple(x[:3]), (x[3], 0, 0), (x[4], 0, 0)
-    else:
-        for j, l in zip(L[:3], grip.get("thumb", (40, 45, 60))):
-            close(j, l)
-    return dict(position=(pos * .001).round(5).tolist(), rotation=Rotation.from_matrix(R).as_quat().round(5).tolist(),
-                angles={k: [round(float(x), 1) for x in a] for k, a in angles.items() if any(abs(x) > .05 for x in a)})
+def solve(task):
+    """Every hold of a weapon, or only some of them on top of what is there."""
+    name, keys, known, near = task
+    holder, order, lines = Holder(name, known, near), [k for k in HOLDS[name] if not keys or k in keys], []
+    holder.done = {k: h for k, h in known.items() if k not in order}
+    while order:
+        ready = [k for k in order if all(HOLDS[name][k].get(q, k) in holder.done or q not in HOLDS[name][k] for q in ("like", "over"))]
+        for key in ready:
+            lines.append(f"{name:14} {key:9} {holder.solve(key)}")
+            order.remove(key)
+    return name, {k: holder.done[k] for k in HOLDS[name]}, lines
 
 
 def main():
-    data = dict(np.load(os.path.join(HERE, "build/hands/field-solve.npz")))
-    _, joints, _ = base.load(0)
-    hands = {s: Hand(s, joints, data) for s in ("left", "right")}
     try:
         out = json.load(open(FILE))
     except FileNotFoundError:
         out = {}
-    for name in [a for a in sys.argv[1:] if a in WEAPONS] or list(WEAPONS):
-        v, f, g, sockets = weapon_surface(name)
-        out[name] = {}
-        for key, grip in HOLDS[name].items():
-            r = solve(hands[grip["hand"]], (v, f, g), grip, sockets)
-            r["hand"] = grip["hand"]
-            out[name][key] = r
-            print(name, key, r["position"], {k.replace("-finger-phalanx", ""): a[0] for k, a in r["angles"].items()}, flush=True)
-    os.makedirs(os.path.dirname(FILE), exist_ok=True)
+    asked, near = {}, "--near" in sys.argv
+    for a in [a for a in sys.argv[1:] if a != "--near"] or WEAPONS:
+        name, _, key = a.partition(":")
+        asked.setdefault(name, []).extend([key] if key else [])
+    with Pool() as pool:
+        for name, holds, lines in pool.imap_unordered(solve, [(name, keys, out.get(name, {}), near) for name, keys in asked.items()]):
+            out[name] = holds
+            print("\n".join(lines), flush=True)
     with open(FILE, "w") as fh:
-        json.dump(out, fh, indent=1)
+        json.dump({k: out[k] for k in WEAPONS if k in out}, fh, indent=1)
 
 
 if __name__ == "__main__":

@@ -22,6 +22,6 @@ console.log(JSON.stringify({
   families: FAMILIES.map(f => ({ id: f.id, name: f.name })),
   gloves: GLOVE_CUTS.map(g => ({ id: g.id, name: g.name, zones: zones(g.stock) })),
   gloveSkins: GLOVES.map(finish),
-  hunters: HUNTERS.map(h => ({ id: h.id, gloves: { name: h.own.name, model: h.own.model, zones: zones(h.own.stock) }, zones: zones({ skin: h.skin, nail: h.nail }) })),
+  hunters: HUNTERS.map(h => ({ id: h.id, breadth: h.breadth, gloves: { name: h.own.name, model: h.own.model, zones: zones(h.own.stock) }, zones: zones({ skin: h.skin, nail: h.nail }) })),
   wear: WEAR.map(w => ({ id: w.id, name: w.name, shownAt: w.at })),
 }, null, 1));
