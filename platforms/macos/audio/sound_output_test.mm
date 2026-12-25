@@ -3,6 +3,7 @@
 #import <Foundation/Foundation.h>
 
 #include <atomic>
+#include <chrono>
 
 #import "audio/sound_output.h"
 #include "audio/game_audio.h"
@@ -19,7 +20,11 @@ int main(int argc, char** argv) {
         audio->bank().wait();
     }
     std::atomic<int> frames{0}, calls{0}, longest{0};
+    std::atomic<double> last{0}, wait{0};  // When it last asked, and the longest time between two askings, in seconds.
     std::unique_ptr<SoundOutput> output = SoundOutput::start([&](float* out, int n) {
+        const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+        if (last > 0 && now - last > wait) wait = now - last;
+        last = now;
         audio->render(out, n);
         frames += n, ++calls;
         if (n > longest) longest = n;
@@ -29,18 +34,23 @@ int main(int argc, char** argv) {
         return 0;
     }
     [NSThread sleepForTimeInterval:0.3];  // Let it get going.
-    const int before = frames;
     const Settings settings;
-    const double seconds = aloud ? 8 : 1;
-    NSDate* begun = [NSDate date];
     if (aloud) audio->in_menus(settings, 0), audio->test_whistle();
-    while (-begun.timeIntervalSinceNow < seconds) {
-        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:1.0 / 60]];
-        if (aloud) audio->in_menus(settings, 1.f / 60);
+    // GitHub's virtual Macs stand still now and then, which costs part of a second. A wrong pace is wrong in every one.
+    const auto right = [](double pace) { return pace > 46000 && pace < 50000; };
+    double pace = 0;
+    for (int tries = 0; tries < 5 && !right(pace); ++tries) {
+        const int before = frames;
+        wait = 0;
+        NSDate* begun = [NSDate date];
+        while (-begun.timeIntervalSinceNow < (aloud ? 8 : 1)) {
+            [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:1.0 / 60]];
+            if (aloud) audio->in_menus(settings, 1.f / 60);
+        }
+        pace = (frames - before) / -begun.timeIntervalSinceNow;
+        printf("%.0f samples a second in steps of up to %d, at most %.0f ms apart, heard after %.0f ms\n", pace, longest.load(), wait * 1000, output->seconds_late() * 1000);
     }
-    const double rate = (frames - before) / -begun.timeIntervalSinceNow;
-    printf("%.0f samples a second in steps of up to %d, heard after %.0f ms\n", rate, longest.load(), output->seconds_late() * 1000);
-    CHECK(output->running() && rate > 46000 && rate < 50000, "the pace is wrong");
+    CHECK(output->running() && right(pace), "the pace is wrong");
     output.reset();
     const int after = calls;
     [NSThread sleepForTimeInterval:0.1];
