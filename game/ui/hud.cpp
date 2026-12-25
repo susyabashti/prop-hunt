@@ -3,6 +3,7 @@
 #include <cstdio>
 
 #include "ui/interface.h"
+#include "ui/spoken.h"
 
 namespace ph {
 
@@ -302,6 +303,7 @@ void Interface::hunter_waiting(const HudState& hud) {
         const PictureId picture = profile.finish[o] >= 0 ? finish_picture(profile.finish[o]) : weapon_picture(o);
         p.picture(picture, fit(picture, around({r.centre().x, 788 + move}, 108, 34)));
         p.text(weapons[size_t(o)].name, r.centre().x, 808 + move, body(14).at(Align::kCentre));
+        ui_.name(id, weapons[size_t(o)].name, weapon_card(o).sort), ui_.value(id, on ? "chosen" : "");
         if ((press.clicked || (ui_.focus() == id && ui_.focus_moved_sideways())) && !on) {
             profile.loadout.weapon[0] = uint8_t(o);
             ask(Request::What::kLoadoutChanged, 1);

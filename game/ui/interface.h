@@ -9,6 +9,7 @@
 // Layout is in points on a 1440 x 900 screen (see art/screens). Menus keep that block centred. During
 // a match each group keeps its distance from its own corner.
 #pragma once
+#include <array>
 #include <string>
 #include <vector>
 
@@ -18,6 +19,7 @@
 #include "ui/credits.h"
 #include "ui/menu_state.h"
 #include "ui/settings.h"
+#include "ui/spoken.h"
 #include "ui/ui.h"
 
 namespace ph {
@@ -39,6 +41,8 @@ public:
     const Painter& painter() const { return ui_.paint; }
     std::vector<Request> take_requests();
     Cue take_cue() { return ui_.take_cue(); }     // What the player did that has a sound. Once per frame.
+    // What a voice should say now, when the player wants menus read aloud. Once per frame. See read_aloud.cpp.
+    std::vector<SpokenLine> take_lines();
 
     Screen screen() const { return screen_; }
     void show(Screen screen);                     // Goes there without a way back.
@@ -139,7 +143,7 @@ private:
                     bool line = true, float height = 78);
     int choice_row(float x, float y, float width, std::string_view label, std::string_view note, const std::vector<std::string_view>& options, int value, bool line = true, float text = 15,
                    float height = 78);
-    void list_button(WidgetId id, Rect r, const std::vector<std::string>& options, int& value);
+    void list_button(WidgetId id, Rect r, std::string_view label, const std::vector<std::string>& options, int& value);
     void key_row(float y, std::string_view label, std::initializer_list<Action> actions, std::string_view keyboard = {}, std::string_view pad = {}, bool line = true);
 
     // --- hud.cpp ---
@@ -166,9 +170,33 @@ private:
     void round_over(const HudState& hud);
     void match_over(const HudState& hud);
     void score_table(Rect r, const HudState& hud, Team team, bool whole_match, Colour fill, std::string_view title);
+    struct Honour {
+        const char* what;
+        const HudPlayer* player = nullptr;        // Nobody, if nobody did it.
+        std::string did;
+    };
+    static std::array<Honour, 3> honours(const HudState& hud);  // Three small ones, for either team.
     void win_boxes(float x, float y, int wins, int needed, bool from_right);
 
     const theme::TeamColours& team_colours(bool hunters) const { return theme::kTeamColours[settings.team_colours == 2 ? 2 : settings.team_colours == 1 ? 1 : 0][hunters ? 0 : 1]; }
+
+    // --- read_aloud.cpp ---
+    struct Place {                                // What is open. Whenever this changes, the player hears where they are.
+        Screen screen = Screen::kCount;
+        Dialog dialog = Dialog::kNone;
+        int part[4] = {};                         // Such as the round and the stage in a match.
+        bool operator==(const Place&) const = default;
+    };
+    void speak(std::string words, bool at_once = false);
+    void read_aloud();
+    void read_place(const Place& before);         // Whatever is open now, from its title on.
+    std::string words_for_place() const;
+    std::string words_for_lobby() const;
+    std::string words_for_stage(const HudState& hud) const;
+    void read_menu_news();
+    void read_match_news(const HudState& hud);
+    void read_scores(const HudState& hud, bool whole_match);
+    std::string words_about_weapon(int weapon) const;  // In menus.cpp, beside the panel that shows the same.
 
     // --- Groups that keep their place on any screen shape ---
     // Points inside are measured on the 1440 x 900 reference. `side` says which part of the real screen
@@ -227,6 +255,26 @@ private:
     } list_;
     std::string note_;
     float note_age_ = 100;
+
+    // Reading aloud. Mostly what was said last, to notice what is new.
+    struct Aloud {
+        bool on = false, started = false;
+        Place place;
+        float open = 0;                           // Seconds since it opened.
+        bool hints = false, page = false;         // Its keys are still to be named, or its other page.
+        int party = 0, ready = 0;
+        float ready_steady = 0;
+        int countdown = -1;                       // Whole seconds.
+        Team team = Team::kNone;
+        // In a match.
+        int form = -1, health = 0, health_said = 0, changes = 0, decoys = 0, flashes = 0, held = 0, seconds = 0;
+        float health_steady = 0, scores_open = 0;
+        bool locked = false, denied = false, whistle_soon = false, low = false, inspecting = false, reconnecting = false, scores = false;
+        int dazzled = 0;
+        std::string watching;
+        std::vector<HudFeedRow> feed;
+    } aloud_;
+    std::vector<SpokenLine> lines_;
 
     // Match.
     bool scores_ = false, talks_ = false;
