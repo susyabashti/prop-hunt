@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 
 BIG, MID, TINY = [1], [2], [3]
 ANY, LARGER, SMALLER = [1, 2, 3], [1, 2], [2, 3]
+BODY, TALL, STEP = 0.62, 1.8, 0.32   # A Hunter with a little room, and the highest step they walk over.
 
 
 def r3(v):
@@ -57,6 +58,7 @@ class Layout:
     zones: list = field(default_factory=list)
     lamps: list = field(default_factory=list)
     sounds: list = field(default_factory=list)     # What can be heard all the time, and from where.
+    flights: list = field(default_factory=list)    # Where the feet are on every stair, to check that nobody hits their head.
     places: list = field(default_factory=list)     # Named places, for people and for the bots' report.
     floor: str = "ground"                          # The storey that new pieces belong to.
     area: str = ""
@@ -129,10 +131,24 @@ class Layout:
             x0, x1 = min(p[0] for p in c) - (half if dz else 0), max(p[0] for p in c) + (half if dz else 0)
             z0, z1 = min(p[1] for p in c) - (half if dx else 0), max(p[1] for p in c) + (half if dx else 0)
             self.box((x0, low, z0), (x1, top, z1), look, part="step", **k)
+            self.flights.append(((x0 + x1) / 2 - dx * tread / 2 - dx * BODY / 2, top, (z0 + z1) / 2 - dz * tread / 2 - dz * BODY / 2))
         return tread * (n - 1)
 
-    def ramp(self, low, high, width, thick=0.16, look="wood", **k):
-        """A sloping board whose top runs from the point `low` to the point `high`, along X or Z."""
+    def bumps(self):
+        """What a Hunter would hit their head on while walking up a stair, as pairs of the feet and the solid."""
+        half, found = BODY / 2, []
+        for x, y, z in self.flights:
+            for s in self.solids:
+                (w, h, d), (a, b, c) = s["size"], s["at"]
+                if s.get("part") not in ("rail", "step") and b < y + TALL and b + h > y + STEP and abs(a - x) < half + w / 2 - .01 and abs(c - z) < half + d / 2 - .01:
+                    found.append(((round(x, 1), round(y, 1), round(z, 1)), s["look"]))
+        return found
+
+    def ramp(self, low, high, width, thick=0.16, look="wood", under=None, **k):
+        """A sloping board whose top runs from the point `low` to the point `high`, along X or Z.
+
+        `under` is the height that it is closed down to, so that nobody gets caught beneath it.
+        """
         dx, dy, dz = (b - a for a, b in zip(low, high))
         run = math.hypot(dx, dz)
         length, slope = math.hypot(run, dy), math.degrees(math.atan2(dy, run))
@@ -142,6 +158,17 @@ class Layout:
         s, c = math.sin(math.radians(slope)), math.cos(math.radians(slope))
         up = (-dx / run * s, c, -dz / run * s)
         at = [m - u * thick for m, u in zip(mid, up)]
+        if under is not None:
+            along, n = 2 if abs(dz) > abs(dx) else 0, round(run / 0.4)
+            for i in range(n):
+                a = [p + (q - p) * i / n for p, q in zip(low, high)]
+                b = [p + (q - p) * (i + 1) / n for p, q in zip(low, high)]
+                top = a[1] - thick / c + 0.02
+                if top - under > 0.05:
+                    lo, hi = [min(a[0], b[0]), under, min(a[2], b[2])], [max(a[0], b[0]), top, max(a[2], b[2])]
+                    lo[2 - along] -= width / 2 - 0.02
+                    hi[2 - along] += width / 2 - 0.02
+                    self.box(lo, hi, look, part="under ramp")
         return self.add("box", (width, thick, length), at, look, MATERIAL[look.split(":")[0]], q=q, part="ramp", **k)
 
     def rail(self, a, b, height=0.95, look="iron", thick=0.06, **k):
@@ -155,7 +182,7 @@ class Layout:
         # A sloping rail is a leaning box as long as the flight.
         length, slope = math.hypot(run, dy), math.degrees(math.atan2(dy, run))
         q = times(turn((0, 1, 0), math.degrees(math.atan2(dx, dz))), turn((1, 0, 0), -slope))
-        return self.add("box", (thick, height, length), [(p + r) / 2 for p, r in zip(a, b)], look, MATERIAL[look], q=q, see_through=True, part="rail", **k)
+        return self.add("box", (thick, height, length), [(p + r) / 2 for p, r in zip(a, b)], look, MATERIAL[look.split(":")[0]], q=q, see_through=True, part="rail", **k)
 
     def edge_wall(self, rect, y0=None, y1=None):
         """An unseen wall at the edge of the world."""

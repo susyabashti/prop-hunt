@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-map="{{id}}">
 <head>
 <meta charset="utf-8">
-<title>Village plaza layout</title>
-<meta name="claude:search" content="Layout of a playable map for a prop-hunt video game, shown as a live 3D block model. A person turns the village around, lifts off its floors, follows escape routes and walks through it at eye level to judge its size and flow. Warm paper, teal and yellow look with chunky game lettering. Also known as a level design blockout, greybox or map plan.">
+<title>{{title}}</title>
+<meta name="claude:search" content="Layout of a playable map for a prop-hunt video game, shown as a live 3D block model: {{about}}. A person turns it around, lifts off its floors, follows escape routes and walks through it at eye level to judge its size and flow. Warm paper, teal and yellow look with chunky game lettering. Also known as a level design blockout, greybox or map plan.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700;800&display=swap">
 <link rel="stylesheet" href="styles.css">
@@ -11,12 +11,12 @@
 </head>
 <body>
 <section id="stage">
-  <canvas id="view" tabindex="0" aria-label="3D model of the village. Drag to turn it, scroll or pinch to zoom."></canvas>
+  <canvas id="view" tabindex="0" aria-label="3D model of {{about}}. Drag to turn it, scroll or pinch to zoom."></canvas>
   <div id="names" aria-hidden="true"></div>
-  <p id="wait" role="status">Building the village…</p>
+  <p id="wait" role="status">Building the model…</p>
   <header>
-    <h1>The village plaza</h1>
-    <p>Map 1 in plain blocks: its places, size and routes. The finished look comes after you're happy with this.</p>
+    <h1>{{heading}}</h1>
+    <p>{{intro}}</p>
   </header>
   <p id="caption" role="status" hidden></p>
   <div class="bar" id="look">
@@ -33,41 +33,18 @@
 
 <section class="ink">
   <div class="wrap">
-    <h2>Five ways to get away</h2>
-    <p class="lead">Pick one to see it run through the model. Four of them loop back to the square, and the well is a one-way drop.</p>
+    <h2>{{routesHeading}}</h2>
+    <p class="lead">{{routesLead}}</p>
     <div id="routes" role="group" aria-label="Escape routes"></div>
   </div>
 </section>
 
 <section class="sand">
   <div class="wrap">
-    <h2>Three levels, one hillside</h2>
-    <p class="lead">The square sits in the middle. The rooftops look down on it, and a cellar, a tunnel and the sea lane run underneath.</p>
+    <h2>{{levelsHeading}}</h2>
+    <p class="lead">{{levelsLead}}</p>
     <div class="levels">
-      <article>
-        <img src="img/upper.webp" alt="The upper level from above" width="900" height="800" loading="lazy">
-        <div>
-        <h3>Rooftops</h3>
-        <p>The best view, with the fewest places to hide. There are three ways up, and a balcony you can drop from.</p>
-        <dl id="p-upper"></dl>
-        </div>
-      </article>
-      <article>
-        <img src="img/ground.webp" alt="The ground level from above" width="900" height="800" loading="lazy">
-        <div>
-        <h3>Square and shops</h3>
-        <p>Most of the hiding places are here. Every shop has at least two doors, and most have a window you can jump through.</p>
-        <dl id="p-ground"></dl>
-        </div>
-      </article>
-      <article>
-        <img src="img/lower.webp" alt="The lower level from above" width="900" height="800" loading="lazy">
-        <div>
-        <h3>Cellar and sea lane</h3>
-        <p>Dark and close inside, wide open by the sea. Three outdoor stairs, the tavern stairs and a barrel slide connect it to the square.</p>
-        <dl id="p-lower"></dl>
-        </div>
-      </article>
+{{levels}}
     </div>
   </div>
 </section>
@@ -78,15 +55,13 @@
 
 <section>
   <div class="wrap two">
-    <figure><img src="img/look.webp" alt="The approved village: plastered houses with tiled roofs, painted shutters and a stone fountain on round cobbles" width="1200" height="573" loading="lazy"></figure>
+    <figure><img src="img/look.webp" alt="{{lookAlt}}" width="1200" height="573" loading="lazy"></figure>
     <div>
       <h2>The look you approved goes on top</h2>
-      <p class="lead">The same cobbles, plaster, shutters, awnings and flowers will cover these blocks. The walls and routes stay where they are here.</p>
+      <p class="lead">{{lookLead}}</p>
       <h3>What to look for</h3>
       <ul>
-        <li>Does the square feel big enough, or too big?</li>
-        <li>Is any place missing, or one too many?</li>
-        <li>Do you like running over the roofs and under the square?</li>
+{{questions}}
       </ul>
       <p class="lead">Tell me in the thread. Moving a wall is quick now and slow once it is finished.</p>
     </div>

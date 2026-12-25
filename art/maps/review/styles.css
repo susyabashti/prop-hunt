@@ -71,8 +71,7 @@ ul { margin: 8px 0 0; padding-inline-start: 20px; }
 @media (max-width: 560px) {
   #stage { min-height: 560px; height: 86vh; }
   .seg button { padding-inline: 9px; font-size: 14px; }
-  #names span { font-size: 13px; padding: 1px 7px; }
-  #names .quiet { display: none; }
+  #names { visibility: hidden; }      /* They would cover the model. The pictures further down have them. */
   #caption { bottom: 128px; }
 }
 

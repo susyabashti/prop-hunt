@@ -73,21 +73,27 @@ class ClipPlayer {
 public:
     // Starts `clip` from the beginning. The clip must outlive the player.
     void play(const Clip& clip, bool loop, float fade_seconds = 0.12f);
+    // Starts `clip` the moment the newest one ends, with no gap and no blend. Several follow each other in order.
+    // play() forgets the ones that have not started.
+    void then(const Clip& clip) { next_.push_back(&clip); }
     // Moves time on. Names of events passed on the way are added to `events`.
     void advance(float seconds, std::vector<const ClipEvent*>* events = nullptr);
     void pose(const std::vector<Node>& nodes, Stance& out) const;
 
     const Clip* clip() const { return playing_.empty() ? nullptr : playing_.back().clip; }
     float time() const { return playing_.empty() ? 0 : playing_.back().time; }
-    bool finished() const { return playing_.empty() || (!playing_.back().loop && playing_.back().time >= playing_.back().clip->length); }
+    bool finished() const { return next_.empty() && (playing_.empty() || (!playing_.back().loop && playing_.back().time >= playing_.back().clip->length)); }
 
 private:
     struct Playing {
         const Clip* clip;
         float time, fade, age;
-        bool loop;
+        bool loop, begun = false;
     };
+    void step(float seconds, std::vector<const ClipEvent*>* events);
+
     std::vector<Playing> playing_;  // Oldest first. The last one is the newest.
+    std::vector<const Clip*> next_;
 };
 
 }  // namespace ph

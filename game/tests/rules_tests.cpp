@@ -5,6 +5,8 @@
 
 #include "bot_match.h"
 #include "check.h"
+#include "play/hands.h"
+#include "scene/puppet.h"
 
 using namespace ph;
 
@@ -204,6 +206,171 @@ void shotgun_loads_shell_by_shell() {
     d.heard.clear();
     d.press(0, kFire);
     CHECK(d.count(What::kShot) == 1 && d.h().reload_left <= 0, "a reload could not be cut short: %d shots", d.count(What::kShot));
+}
+
+// A gun with a slide that every named clip leaves where it was, except those that say otherwise.
+struct Trial {
+    Scene scene;
+    std::vector<std::string> played;  // Every clip, in the order it started. A shell is a clip of its own.
+    std::unique_ptr<Hands> hands;
+
+    struct Move {
+        const char* name;
+        float length, ready, slide_from, slide_to;  // No slide track when both are 0.
+    };
+    explicit Trial(std::initializer_list<Move> moves) {
+        auto m = std::make_shared<Model>();
+        m->nodes = {{"weapon", -1, {}, 0}, {"slide", 0, {}, 0}};
+        for (const Move& move : moves) {
+            Clip c;
+            c.name = move.name, c.length = move.length;
+            c.events.push_back({0, move.name});
+            if (move.ready > 0) c.events.push_back({move.ready, "ready"});
+            if (move.slide_from != 0 || move.slide_to != 0) {
+                Track t;
+                t.node = 1, t.times = {0, move.length}, t.values = {0, 0, move.slide_from, 0, 0, move.slide_to};
+                c.tracks.push_back(t);
+            }
+            m->clips.push_back(c);
+        }
+        hands = std::make_unique<Hands>(scene, add_model(scene, m));
+    }
+    void update(float seconds) {
+        for (const ClipEvent* e : hands->update(scene, {}, seconds))
+            if (e->name != "ready") played.push_back(e->name);
+    }
+    float slide() const { return scene.puppets[0].pose.joints[1].move.z; }
+    std::string list() const {
+        std::string all;
+        for (const std::string& name : played) all += (all.empty() ? "" : " ") + name;
+        return all;
+    }
+};
+
+// Steps the match and shows the Hunter's hands what happened, as the game does.
+void play(Duel& d, Trial& t, int steps) {
+    for (int i = 0; i < steps; ++i) {
+        const size_t before = d.heard.size();
+        d.step();
+        for (size_t e = before; e < d.heard.size(); ++e)
+            if (d.heard[e].player == d.hunter) t.hands->act(d.heard[e], d.h());
+        t.update(1 / 60.f);
+    }
+}
+
+void hands_load_shell_by_shell() {
+    const auto shotgun = [] {
+        return Trial({{"draw", 0.8f, 0.5f, 0, 0}, {"fire", 0.88f, 0.72f, 0, 0}, {"reload-start", 0.35f, 0, 0, 0}, {"reload", 0.48f, 0.48f, 0, 0}, {"reload-end", 0.6f, 0, 0, 0}, {"reload-end-empty", 0.9f, 0, 0, 0}});
+    };
+    const auto start = [](Duel& d, int shells) {
+        d.match.players()[0].loadout.weapon[0] = uint8_t(find_weapon("remington-870"));
+        give_weapons(d.h(), d.match.players()[0].loadout);
+        d.h().loaded[0] = int16_t(shells);
+        d.step(40);
+        d.heard.clear();
+        d.in[0].buttons = kReload;
+    };
+    {
+        Duel d;
+        Trial t = shotgun();
+        start(d, 3);
+        play(d, t, 2);
+        d.in[0].buttons = 0;
+        play(d, t, 200);
+        CHECK(t.list() == "reload-start reload reload reload reload-end", "three shells played: %s", t.list().c_str());
+    }
+    {
+        Duel d;
+        Trial t = shotgun();
+        start(d, 0);
+        play(d, t, 2);
+        d.in[0].buttons = 0;
+        play(d, t, 300);
+        CHECK(t.list() == "reload-start reload reload reload reload reload reload reload-end-empty", "an empty gun played: %s", t.list().c_str());
+    }
+    {
+        // A shot cuts in, and nothing is left over from the reload.
+        Duel d;
+        Trial t = shotgun();
+        start(d, 3);
+        play(d, t, 2);
+        d.in[0].buttons = 0;
+        play(d, t, 60);
+        d.in[0].buttons = kFire;
+        play(d, t, 1);
+        CHECK(t.hands->clip()->name == "fire", "a shot during a reload shows %s", t.hands->clip()->name.c_str());
+        d.in[0].buttons = 0;
+        play(d, t, 80);
+        CHECK(t.played.back() == "fire", "after the shot came %s", t.list().c_str());
+    }
+    {
+        // The rules can call a reload off without a shot. The hands still finish what they were doing.
+        Trial t = shotgun();
+        Actor a;
+        a.loadout.weapon[0] = uint8_t(find_weapon("remington-870"));
+        a.loaded[0] = 3;
+        Event e;
+        e.what = What::kReload;
+        t.hands->act(e, a);
+        for (int i = 0; i < 120; ++i) t.update(1 / 60.f);
+        CHECK(t.list() == "reload-start reload reload-end", "a reload that was called off played: %s", t.list().c_str());
+    }
+    {
+        // Nothing is lost between two clips, however the frames fall.
+        Trial t = shotgun();
+        t.hands->use(weapon_table()[size_t(find_weapon("remington-870"))]);
+        for (int i = 0; i < 2; ++i) {
+            while (!t.hands->fire()) t.update(0.007f);
+        }
+        while (!t.hands->ready()) t.update(0.007f);
+        t.played.clear();
+        CHECK(t.hands->reload(), "a used gun does not reload");
+        t.update(0.35f + 0.48f + 0.01f);
+        CHECK(t.list() == "reload-start reload" && t.hands->clip()->name == "reload", "one long frame played: %s", t.list().c_str());
+        for (int i = 0; i < 300; ++i) t.update(0.013f);
+        CHECK(t.list() == "reload-start reload reload reload-end" && !t.hands->reload(), "two shells played: %s", t.list().c_str());
+    }
+}
+
+void an_empty_gun_stays_open() {
+    Duel d;
+    d.match.players()[0].loadout.weapon[1] = uint8_t(find_weapon("desert-eagle"));
+    give_weapons(d.h(), d.match.players()[0].loadout);
+    d.in[0].choice = 2;
+    d.step(40);
+    d.in[0].choice = 0;
+    d.h().loaded[1] = 2;
+    d.heard.clear();
+    Trial t({{"draw", 0.5f, 0.28f, 0, 0}, {"inspect", 5, 4.7f, 0, 0}, {"fire", 0.38f, 0, 0.001f, 0}, {"fire-last", 0.38f, 0, 0, -0.05f}, {"reload", 1.9f, 1.7f, 0, 0}, {"reload-empty", 2.2f, 2, -0.05f, 0}});
+    const auto press = [&](uint16_t button, int steps) {
+        d.in[0].buttons = button;
+        play(d, t, 1);
+        d.in[0].buttons = 0;
+        play(d, t, steps);
+    };
+    press(kFire, 30);
+    CHECK(t.list() == "fire" && abs(t.slide()) < 1e-5f, "the first of two shots played: %s, and left the slide at %.3f", t.list().c_str(), t.slide());
+    press(kFire, 30);
+    CHECK(t.list() == "fire fire-last" && abs(t.slide() + 0.05f) < 1e-5f, "the last shot played: %s, and left the slide at %.3f", t.list().c_str(), t.slide());
+    press(kInspect, 60);
+    CHECK(t.played.back() == "inspect" && abs(t.slide() + 0.05f) < 1e-5f, "looking an empty gun over closed it: %.3f", t.slide());
+    press(kReload, 140);
+    CHECK(t.played.back() == "reload-empty" && abs(t.slide()) < 1e-5f, "the reload played: %s, and left the slide at %.3f", t.list().c_str(), t.slide());
+    press(kInspect, 60);
+    CHECK(abs(t.slide()) < 1e-5f, "a loaded gun is open: %.3f", t.slide());
+    press(kFire, 30);
+    press(kReload, 1);
+    CHECK(t.played.back() == "reload", "a round was left, but it played: %s", t.list().c_str());
+
+    // The Final Frenzy makes reloads faster, and nothing else.
+    for (const bool reloading : {true, false}) {
+        Trial f({{"reload", 1.8f, 0, 0, 0}, {"draw", 0.9f, 0, 0, 0}});
+        f.hands->reload_speed = 1.2f;
+        CHECK(reloading ? f.hands->reload() : f.hands->draw(), "could not start");
+        int thousandths = 0;
+        while (!f.hands->ready()) f.update(0.001f), ++thousandths;
+        CHECK(std::abs(thousandths - (reloading ? 1500 : 900)) < 5, "%s took %d ms", reloading ? "a reload of 1.8 s" : "a draw of 0.9 s", thousandths);
+    }
 }
 
 void shots_hit_props_and_tell_them_apart() {
@@ -533,6 +700,8 @@ int main() {
     whistles_keep_time();
     guns_keep_time_and_never_run_out();
     shotgun_loads_shell_by_shell();
+    hands_load_shell_by_shell();
+    an_empty_gun_stays_open();
     shots_hit_props_and_tell_them_apart();
     shots_look_back_in_time();
     form_changes_cost_charges_and_keep_damage();

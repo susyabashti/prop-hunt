@@ -100,17 +100,32 @@ void Stance::place(const std::vector<Node>& nodes, std::vector<float4x4>& out) c
 }
 
 void ClipPlayer::play(const Clip& clip, bool loop, float fade_seconds) {
+    next_.clear();
     if (playing_.size() == 4) playing_.erase(playing_.begin());  // Enough for clips started in quick succession.
     playing_.push_back({&clip, 0, playing_.empty() ? 0 : fade_seconds, 0, loop});
 }
 
 void ClipPlayer::advance(float seconds, std::vector<const ClipEvent*>* events) {
+    while (!next_.empty()) {
+        const float left = playing_.empty() ? 0 : max(playing_.back().clip->length - playing_.back().time, 0.f);
+        if (left > seconds) break;
+        step(left, events);
+        seconds -= left;
+        playing_ = {{next_.front(), 0, 0, 0, false}};
+        next_.erase(next_.begin());
+    }
+    step(seconds, events);
+}
+
+void ClipPlayer::step(float seconds, std::vector<const ClipEvent*>* events) {
     for (size_t i = 0; i < playing_.size(); ++i) {
         Playing& p = playing_[i];
         const float from = p.time, length = p.clip->length;
         // An event at the very start belongs to the first step, so the first step includes its beginning.
-        const bool first = p.age == 0;
+        const bool first = !p.begun;
+        p.begun = true;
         p.time += seconds;
+        if (!p.loop && p.time > length - 1e-4f) p.time = max(p.time, length);  // Rounding must not hide an event at the very end.
         p.age += seconds;
         const bool wrapped = p.loop && length > 0 && p.time >= length;
         if (events && i + 1 == playing_.size())
