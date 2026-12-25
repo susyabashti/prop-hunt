@@ -108,6 +108,11 @@ header p { max-width: 42ch; }
 .gun h2 + p { margin-top: -6px; }
 .gun h3 { font-size: 19px; margin-top: 4px; }
 .plays { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: 10px; }
+.pairs { display: grid; gap: 10px; }
+.pair-row { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(0, 5fr); gap: 8px 10px; align-items: center; }
+.gun .pair-row h3 { margin: 0; font-size: 18px; }
+.pair-row .player:last-child .mark { background: var(--sand); }
+.pair-row .player.on:last-child .mark { background: var(--teal); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -4px; }
 .chips button { min-height: 44px; padding: 6px 14px; border: 2px solid var(--sand); border-radius: 12px; background: none; font-weight: 700; font-size: 16px; }
 .chips button:hover { background: #ffe9bd; }
@@ -141,6 +146,8 @@ header p { max-width: 42ch; }
   .sound { grid-template-columns: minmax(0, 1fr); }
   .gun-body { padding: 18px 16px; }
   .plays { grid-template-columns: minmax(0, 1fr); }
+  .pair-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gun .pair-row h3 { grid-column: 1 / -1; margin-top: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }

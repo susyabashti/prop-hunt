@@ -322,11 +322,17 @@ function weapon(g) {
     };
     return b;
   })) : null;
+  // The same thing in the game, after a change and before it.
+  const pairs = g.pairs?.length ? el('div', { className: 'pairs' }, ...g.pairs.map((p) => el('div', { className: 'pair-row', role: 'group', 'aria-label': p.name },
+    el('h3', { textContent: p.name }),
+    player('New', p.new, { name: `${g.name}, ${p.name.toLowerCase()}, new` }),
+    player('Old', p.old, { name: `${g.name}, ${p.name.toLowerCase()}, old` })))) : null;
   return el('article', { className: `gun${g.picture ? '' : ' plain'}`, id: g.id },
     g.picture ? el('figure', {}, el('img', { src: g.picture, alt: g.name, loading: 'lazy' })) : null,
     el('div', { className: 'gun-body' },
       el('h2', { textContent: g.name }), el('p', { textContent: g.say }),
-      el('div', { className: 'plays' }, ...g.plays.map((p) => player(p.name, p.takes, { name: `${g.name}, ${p.name.toLowerCase()}` }))),
+      pairs,
+      g.plays.length ? el('div', { className: 'plays' }, ...g.plays.map((p) => player(p.name, p.takes, { name: `${g.name}, ${p.name.toLowerCase()}` }))) : null,
       chips && el('h3', { textContent: g.picture ? 'Part by part' : 'Small ones' }), chips,
       g.origin && el('p', { className: 'small', textContent: g.origin }),
       reviewBox(g.id, g.name)));
@@ -334,7 +340,7 @@ function weapon(g) {
 
 const allWeapons = [...guns, ...melee, cases];
 function showWeapons() {
-  return [head('Realistic, recorded from real guns', 'Press a sound again to hear another take. The game never plays the same take twice in a row.', approveAll(allWeapons.map((g) => g.id), 'weapon sounds')),
+  return [head('Made again from real guns', 'New and old side by side, just as the game plays them. Quiet ones are turned up here, both by the same amount.', approveAll(allWeapons.map((g) => g.id), 'weapon sounds')),
     el('div', { className: 'wrap cards' }, ...allWeapons.map(weapon))];
 }
 

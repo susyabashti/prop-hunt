@@ -24,7 +24,7 @@ python3 art/audio/build.py                  # all of them into content/audio, ab
 python3 art/audio/build.py weapons/ak-47    # only what starts with this name
 ```
 
-The first run downloads the recordings, about 2 GB. The same code always makes the same samples.
+The first run downloads the recordings, about 4 GB. The same code always makes the same samples.
 
 ## Rules
 

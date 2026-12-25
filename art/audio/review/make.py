@@ -1,13 +1,17 @@
 #!/usr/bin/env python3
 """Puts the listening page together in a folder, ready to publish.
 
-    python3 make.py OUT --pictures FOLDER --weapons FOLDER --rounds FOLDER
+    python3 make.py OUT --pictures FOLDER --weapons FOLDER --rounds FOLDER --range FOLDER
 
 The pictures are the approved map pictures (village-hero.webp ...) and the weapon side views. The rounds are
 what the game's own engine plays in a practice match:
 
-    match_sound ROUNDS/hunter.wav hunter 90 1 CONTENT
-    match_sound ROUNDS/prop.wav prop 90 2 CONTENT
+    match_sound ROUNDS/hunter.wav hunter 90 5 CONTENT
+    match_sound ROUNDS/prop.wav prop 90 8 CONTENT
+
+The range is every weapon as the player hears it in the game, before a change (RANGE/old) and after it (RANGE/new):
+
+    shooting_range RANGE/new CONTENT
 """
 import argparse
 import json
@@ -42,14 +46,30 @@ MAPS = [
         (98.0, 60, "Rum cask"), (43.9, 69, "Coil of rope"), (77.0, 77, "Treasure chest"), (64.1, 81, "Grog mug")]),
 ]
 # The part of each recorded round worth hearing, in seconds.
-ROUNDS = [("hunter", "As a Hunter", 28.6, 62.4), ("prop", "As a Prop", 44, 67)]
+ROUNDS = [("hunter", "As a Hunter", 73, 89), ("prop", "As a Prop", 52, 73)]
 GUNS = {
-    "mp5": ("MP5", "Fast and snappy, with a light metal chatter under every shot.", "Built from recordings of another 9 mm submachine gun and a 9 mm pistol. I found no free recording of an MP5."),
-    "m4a1-s": ("M4A1-S", "The silencer turns the bang into a thud and a breath of gas, so you hear the bolt working.", "Built from recordings of an AR-15, which has the same action. The silencer is my own work."),
-    "ak-47": ("AK-47", "A hard crack, a heavy push and a loose steel rattle.", "Built from recordings of a real AK-47."),
-    "remington-870": ("Remington 870", "A wide boom you feel in your chest, then the pump.", "Built from recordings of three other 12 gauge pump shotguns."),
-    "desert-eagle": ("Desert Eagle", "Much bigger than a pistol should be, with a heavy slide.", "Built from a .45 pistol with a .30-30 rifle under it. I found no free recording of a Desert Eagle."),
+    "mp5": ("MP5", "Quick, dry cracks, with the bolt hammering between them.",
+            "Real recordings: a Carl Gustav M45 submachine gun close up, an H&K P30L pistol across a field, and the M45's own bolt and magazine. All fire the MP5's 9 mm cartridge. Nobody I found has published a free recording of an MP5."),
+    "m4a1-s": ("M4A1-S", "The silencer takes the crack away. What is left is a hard cough of gas and the bolt slamming.",
+               "Real recordings: rifles with silencers, close up and across a field, and the bolt, magazine and catches of an AR-15, which are the same as the M4A1's."),
+    "ak-47": ("AK-47", "A hard crack that rolls out over the field, and loose steel.",
+              "Real recordings: an AK-47 through three microphones close up, an SKS with the same cartridge across a field, and the AK-47's own bolt and magazine."),
+    "remington-870": ("Remington 870", "A wide boom, then the pump.",
+                      "Real recordings: a Remington 870 fired two metres away, a copy of it close up, another 12 gauge across a field, and the copy's own pump and shells."),
+    "desert-eagle": ("Desert Eagle", "Far bigger than a pistol should be, with a heavy slide.",
+                     "Real recordings: a .45 pistol close up, a big .45-70 rifle across a field for its size, and the pistol's own slide and magazine. Nobody I found has published a free recording of a Desert Eagle."),
 }
+# What was recorded on the range in the game.
+SCENES = [("one-outside", "One shot, outside"), ("burst-outside", "Several shots, outside"), ("one-inside", "One shot, in a room"), ("burst-inside", "Several shots, in a room"),
+          ("near", "Another player, 8 m away"), ("away", "Another player, 25 m away"), ("far", "Another player, 50 m away"), ("reload", "Reload when empty")]
+RANGE = None
+
+
+def old_and_new(sheet, name, before, after):
+    """The same thing before and after a change, both turned up by the same amount if it is a quiet one."""
+    ears = [x.mean(1) if x.ndim == 2 else x for x in (before, after)]
+    up = dsp.db(max(0, -22 - max(dsp.loudness(x) for x in ears)))
+    return dict(name=name, new=[sheet.add(after * up)], old=[sheet.add(before * up)])
 
 
 def shape(x, n=72):
@@ -97,14 +117,14 @@ def whistles(_):
 def weapon(g):
     name, say, origin = GUNS[g]
     sheet = Sheet(g)
-    plays = [dict(id=k, name=n, takes=[sheet.add(x) for x in takes]) for k, n, takes in demos.weapon_demos(g)]
+    pairs = [old_and_new(sheet, title, *[dsp.read(RANGE / when / f"{g}-{scene}.wav") for when in ("old", "new")]) for scene, title in SCENES]
     parts = []
     for s in bank.SOUNDS.values():
         key = s.id.split("/")[-1]
         if s.id.startswith(f"weapons/{g}/") and not key.startswith(("fire", "tail", "distant")):
             parts.append(dict(id=key, name=s.title.split(": ")[1].capitalize(), takes=[sheet.add(s.render(i)) for i in range(s.variants)]))
     sheet.write()
-    return dict(id=f"weapon-{g}", name=name, say=say, origin=origin, picture=f"img/{g}.webp", plays=plays, parts=parts)
+    return dict(id=f"weapon-{g}", name=name, say=say, origin=origin, picture=f"img/{g}.webp", pairs=pairs, plays=[], parts=parts)
 
 
 def melee(_):
@@ -128,7 +148,7 @@ def cases(_):
     s = bank.SOUNDS["weapons/near-miss"]
     plays.append(dict(id="near-miss", name="A shot that just missed", takes=[sheet.add(s.render(i)) for i in range(3)]))
     sheet.write()
-    return dict(id="weapon-cases", name="Cases and near misses", say="Empty cases bounce, ring and roll, and every surface answers differently. Played louder here than in the game.", plays=plays)
+    return dict(id="weapon-cases", name="Cases and near misses", say="Real cartridge cases dropping, and real bullets going by. All of these are new. They are louder here than in the game.", plays=plays)
 
 
 def even(x, target=-17.0):
@@ -201,7 +221,7 @@ def rounds(folder):
         x = x[int(start * rate):int(end * rate)] / (32768 if x.dtype == np.int16 else 1)
         plays.append(dict(name=name, takes=[sheet.add(dsp.fade(x, 0.3, 1.2))]))
     sheet.write()
-    return dict(name="From a real round", say="Recorded in the game, in a practice match with computer players. As a Hunter, the hunt begins, the Props whistle and one blinds you. As a Prop, you whistle, get hit and are found. Listen for what comes from behind a wall.", plays=plays)
+    return dict(name="From a real round", say="Recorded in the game, in a practice match with computer players. As a Hunter, the Props whistle and you hunt them. As a Prop, you whistle, get hit and are found. Listen for what comes from behind a wall.", plays=plays)
 
 
 def whole_match(_):
@@ -217,8 +237,10 @@ def main():
     p.add_argument("--pictures", required=True)
     p.add_argument("--weapons", required=True)
     p.add_argument("--rounds", required=True)
+    p.add_argument("--range", required=True)
     a = p.parse_args()
-    global OUT
+    global OUT, RANGE
+    RANGE = Path(a.range)
     OUT = Path(a.out)
     (OUT / "img").mkdir(parents=True, exist_ok=True)
     shutil.rmtree(OUT / "sounds", ignore_errors=True)
