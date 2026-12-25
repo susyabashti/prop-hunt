@@ -86,7 +86,7 @@ bool run_effects(const std::vector<std::string>& args, int& code) {
     printf("%s, %ux%u, budget %.1f ms\n", device.name.UTF8String, w, h, kBudget);
     stage->play_busiest(scene, [&](const CameraPose& camera, float seconds, const char* finished) {
         const std::vector<GpuSprite> sprites = scene.sprites;
-        const std::vector<GpuLight> flashes = scene.flashes;
+        const std::vector<GpuFlash> flashes = scene.flashes;
         most = std::max(most, sprites.size());
         std::vector<double> differences, whole;
         for (int i = 0; i < 5; ++i) {

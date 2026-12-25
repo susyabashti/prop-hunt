@@ -2,6 +2,7 @@
 // squares in place and gathers the light on them. How each one looks is in render/sprites.h, and why there are three
 // layers is in render/billow.h.
 #include "common.h"
+#include "render/reach.h"
 #include "render/sprites.h"
 
 // Each layer has its own copy of the shaders, with only the kinds it can hold.
@@ -59,7 +60,7 @@ vertex SpriteVertex sprite_vertex(uint vid [[vertex_id]], uint iid [[instance_id
     if (kLayer == kSmoke) out.position.z = 0.5f * out.position.w;  // Nothing is tested against it.
     // Things that lie flat come a little closer, so that they do not sink into what they lie on.
     else if (kLayer == kFlat) out.position.z /= max(1 - 0.004f - 0.012f / max(out.away, 0.05f), 0.5f);
-    else out.position.z /= clamp(1 - sprite_bulge(kind, float2(0), s.at_size.w) / middle_away, min(1.f, 1.5f * f.camera_near.w / middle_away), 1.f);
+    else out.position.z /= clamp(1 - sprite_bulge(kind, float2(0), s.at_size.w) / middle_away, min(1.f, 2 * f.camera_near.w / middle_away), 1.f);
 
     const float3 lifted = kLayer == kFlat ? s.along.xyz * 0.04f : float3(0);
     float lit = 0;
@@ -78,7 +79,8 @@ vertex SpriteVertex sprite_vertex(uint vid [[vertex_id]], uint iid [[instance_id
     const float ball = kind == PH_SPRITE_PUFF || kind == PH_SPRITE_WISP ? 0.5f : 0.02f;
     for (uint i = 0; i < uint(f.time_frame.w); ++i) {
         const float away2 = distance_squared(f.flashes[i].position_radius.xyz, middle);
-        add_lamp(f.flashes[i], (away2 + 0.02f) / (away2 + ball), middle, way, light);
+        const float passes = away2 < 0.01f ? 1.f : flash_passes(f.flashes[i], (middle - f.flashes[i].position_radius.xyz) / sqrt(away2), sqrt(away2));
+        add_lamp({f.flashes[i].position_radius, f.flashes[i].colour}, passes * (away2 + 0.02f) / (away2 + ball), middle, way, light);
     }
     for (uint i = 0; i < uint(f.time_frame.z); ++i) add_lamp(lamps[i], f.lamp_power[i / 4][i % 4], middle, way, light);
     out.to_flash = seen_from(frame, unit_or(way, float3(0, 1, 0)));

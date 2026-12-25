@@ -107,7 +107,7 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds) {
         if (!session.solids().ray(from, (to - from) / far, far, skip, hit)) return false;
         at = hit.point, normal = hit.normal;
         return true;
-    });
+    }, [&](float3 from, float3 direction, float length) { return session.solids().light(from, direction, length); });
 }
 
 // --- The ground ---

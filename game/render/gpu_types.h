@@ -11,6 +11,7 @@ PH_SHARED_BEGIN
 #define PH_CASCADES 4
 #define PH_MAX_LIGHTS 32
 #define PH_MAX_FLASHES 4   // Muzzle flashes and bangs that light the scene at once.
+#define PH_REACH_SIDE 13   // Rays across and down, for how far a flash shines. See render/reach.h.
 #define PH_MAX_PUSHES 16   // Things close enough to part the grass.
 
 // Placeholder surface detail, drawn by the shader until real textures arrive.
@@ -94,6 +95,13 @@ struct GpuLight {
     float4 colour;
 };
 
+// A muzzle flash or a bang.
+struct GpuFlash {
+    float4 position_radius;
+    float4 colour;
+    uint32_t reach[(PH_REACH_SIDE * PH_REACH_SIDE + 15) / 16 * 4];  // A byte for each ray.
+};
+
 struct GpuFrame {
     float4x4 view;
     float4x4 projection;
@@ -128,7 +136,7 @@ struct GpuFrame {
     float4 air;                // density, height falloff, forward scatter, farthest distance
     float4 post;               // exposure, bloom amount, occlusion radius, occlusion strength
     float4 time_frame;         // seconds, frame number, light count, how many flashes
-    GpuLight flashes[PH_MAX_FLASHES];  // Short lights. They reach everything near them and cast no shadows.
+    GpuFlash flashes[PH_MAX_FLASHES];  // Short lights. They stop at walls, but objects cast no shadows in them.
     float4 pushes[PH_MAX_PUSHES];      // Things that part the grass: xyz the middle of its foot, w how wide it is, or 0 for none.
 };
 

@@ -5,8 +5,10 @@
 #include "check.h"
 #include "play/effects.h"
 #include "render/billow.h"
+#include "render/reach.h"
 #include "render/view.h"
 #include "sim/forms.h"
+#include "sim/solids.h"
 #include "sim/weapons.h"
 
 using namespace ph;
@@ -306,10 +308,51 @@ void the_strongest_lights_reach_the_frame() {
     one.effects->fire(0, {0, 1, 0}, {0, 0, 1}, 0);
     one.effects->update(one.scene, 0.004f);
     CHECK(row.scene.flashes.size() == 1 && one.scene.flashes.size() == 1, "%zu lights from three shots", row.scene.flashes.size());
-    const GpuLight &three = row.scene.flashes[0], &single = one.scene.flashes[0];
+    const GpuFlash &three = row.scene.flashes[0], &single = one.scene.flashes[0];
     CHECK(abs(three.colour.x - 3 * single.colour.x) < 0.01f * three.colour.x, "three shots give %g, and one %g", three.colour.x, single.colour.x);
-    CHECK(abs(three.position_radius.x - 0.4f) < 0.05f, "the light of three shots is at %g", three.position_radius.x);
+    CHECK(three.position_radius.x >= -0.01f && three.position_radius.x < 0.81f, "the light of three shots is at %g", three.position_radius.x);
     CHECK(f.pushes[0].w > 0.4f && f.pushes[PH_MAX_PUSHES - 1].x < 20, "the nearest things do not part the grass");
+}
+
+void flashes_stop_at_walls() {
+    // A wall across the way at x = 1, with a doorway from z = 1 to z = 2 and a railing in front of it.
+    std::vector<StaticSolid> map(4);
+    map[0].shape.size = {0.2f, 3, 10}, map[0].pose.position = {1.1f, 0, -4};
+    map[1].shape.size = {0.2f, 3, 10}, map[1].pose.position = {1.1f, 0, 7};
+    map[2].shape.size = {40, 0.2f, 40}, map[2].pose.position = {0, -0.2f, 0};
+    map[3].shape.size = {0.05f, 1, 1}, map[3].pose.position = {0.9f, 0, 1.5f}, map[3].see_through = true;
+    const Solids solids(map, {});
+    const Effects::Walls walls = [&](float3 from, float3 way, float length) { return solids.light(from, way, length); };
+    CHECK(abs(walls({0, 1, 0}, {1, 0, 0}, 5) - 1) < 0.01f, "the wall is at %g", walls({0, 1, 0}, {1, 0, 0}, 5));
+    CHECK(walls({0, 0.5f, 1.5f}, {1, 0, 0}, 5) == 5, "a railing stops the light at %g", walls({0, 0.5f, 1.5f}, {1, 0, 0}, 5));
+    const auto gets = [](const GpuFlash& f, float3 to) {
+        const float3 way = to - f.position_radius.xyz();
+        return flash_passes(f, way / length(way), length(way));
+    };
+    Stage s;
+    s.effects->bang({0, 0.4f, 1.5f}, 0);
+    s.effects->update(s.scene, 0.004f, {}, walls);
+    const GpuFlash bang = s.scene.flashes.at(0);
+    for (const float3 lit : {float3(0.99f, 1, -2), float3(0.99f, 2, 1.5f - 4), float3(-6, 0.01f, 3), float3(5, 0.5f, 1.5f), float3(3, 0.01f, 1.6f)})
+        CHECK(gets(bang, lit) > 0.9f, "%g of a bang gets to %g %g %g", gets(bang, lit), lit.x, lit.y, lit.z);
+    for (const float3 dark : {float3(2, 1, -2), float3(2, 0.01f, -1), float3(4, 0.01f, 7), float3(3, 0.01f, -4)})
+        CHECK(gets(bang, dark) < 0.05f, "%g of a bang gets through a wall to %g %g %g", gets(bang, dark), dark.x, dark.y, dark.z);
+
+    // One that goes off right on the floor still lights the room.
+    Stage low;
+    low.effects->bang({0, 0, 1.5f}, 0);
+    low.effects->update(low.scene, 0.004f, {}, walls);
+    CHECK(gets(low.scene.flashes.at(0), {-3, 1, 1.5f}) > 0.9f, "%g of a bang on the floor", gets(low.scene.flashes.at(0), {-3, 1, 1.5f}));
+
+    // Shots on both sides of a wall stay two lights. A muzzle that pokes into the wall shines from in front of it.
+    Stage both;
+    both.effects->fire(0, {0.6f, 1, -3}, {0, 0, -1}, 0);
+    both.effects->fire(1, {1.6f, 1, -3}, {0, 0, -1}, 0);
+    both.effects->fire(2, {1.05f, 1, -8}, {1, 0, 0}, 0);
+    both.effects->update(both.scene, 0.004f, {}, walls);
+    CHECK(both.scene.flashes.size() == 3, "%zu lights from shots with a wall in between", both.scene.flashes.size());
+    for (const GpuFlash& f : both.scene.flashes)
+        if (f.position_radius.z > -8.01f && f.position_radius.z < -7.9f) CHECK(f.position_radius.x < 1 && gets(f, {-2, 1, -8}) > 0.9f, "a muzzle in the wall shines from %g", f.position_radius.x);
 }
 
 }  // namespace
@@ -325,5 +368,6 @@ int main() {
     a_wild_fight_stays_within_limits();
     the_frame_rate_does_not_matter();
     the_strongest_lights_reach_the_frame();
+    flashes_stop_at_walls();
     return report();
 }

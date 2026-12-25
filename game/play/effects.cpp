@@ -4,6 +4,7 @@
 #include <cstring>
 
 #include "render/look.h"
+#include "render/reach.h"
 #include "sim/forms.h"
 #include "sim/weapons.h"
 
@@ -12,6 +13,7 @@ namespace {
 
 constexpr float kGravity = 9.8f;
 constexpr float kTracerSpeed = 240;  // Metres each second. Slower than a bullet, so the eye catches it.
+constexpr float kFarthestLight = 12.5f;  // Just more than the light of a bang gets.
 constexpr size_t kMostMotes = 900, kMostBits = 240, kMostMarks = 90;
 constexpr int kPieceSlots = int(kMostBits) + 40;  // Some pieces are made of two shapes.
 
@@ -112,7 +114,7 @@ void Effects::add(const Bit& b) {
     if (bits_.size() >= kMostBits) bits_.erase(bits_.begin());
     bits_.push_back(b);
 }
-void Effects::light(float3 at, float3 colour, float reach, float life) { lights_.push_back({at, colour, reach, 0, life}); }
+void Effects::light(float3 at, float3 from, float3 colour, float reach, float life) { lights_.push_back({at, from, colour, reach, 0, life}); }
 
 // --- Things that many effects share ---
 
@@ -270,7 +272,7 @@ void Effects::fire(int who, float3 at, float3 along, int weapon) {
     m.wears_from = 0;
     m.life = life * 1.6f;
     add(m);
-    light(at + along * 0.10f, kFire * gun->light, gun->light > 2 ? 7.f : 3.f, 0.060f);
+    light(at + along * 0.10f, at - along * 0.5f, kFire * gun->light, gun->light > 2 ? 7.f : 3.f, 0.060f);
 
     // A little cloud pushed out ahead, on top of what rises from the barrel later.
     const int clouds = gun->smoke > 1.5f ? 5 : gun->smoke > 0.8f ? 3 : 2;
@@ -464,7 +466,7 @@ void Effects::impact(float3 at, float3 normal, Material material, bool mark) {
             m.wears_from = 0.45f;
             add(m);
         }
-        if (material == Material::kMetal) light(at + normal * 0.05f, kFire * 0.8f, 1.5f, 0.05f);
+        if (material == Material::kMetal) light(at + normal * 0.05f, at + normal * 0.05f, kFire * 0.8f, 1.5f, 0.05f);
     }
 }
 
@@ -585,7 +587,7 @@ void Effects::pop(float3 middle, int form, float3 push, float floor) {
     m.life = 0.12f;
     m.wears_from = 0;
     add(m);
-    light(middle, float3(1, 0.70f, 0.36f) * (4 + 6 * mean), 4, 0.10f);
+    light(middle, middle, float3(1, 0.70f, 0.36f) * (4 + 6 * mean), 4, 0.10f);
     puffs(middle, half * 0.6f, mean * 0.72f, int(clamp(8 + mean * 10, 9, 15)), tint, 1.4f + mean * 1.8f, 0.60f);
     glints(middle, half * 0.8f, 7, 0.06f + mean * 0.07f, 3 + mean * 3, 0.45f);
     pieces_of(form, middle, half, int(clamp(14 + mean * 34, 16, 40)), clamp(0.45f + mean * 1.15f, 0.5f, 1.35f), push, 2.0f + mean * 2.4f, floor, 1.7f);
@@ -677,7 +679,7 @@ void Effects::bang(float3 at, float floor) {
     m.life = 0.10f;
     m.turn = random(0, 2 * kPi);
     add(m);
-    light(at + float3(0, 0.3f, 0), float3(1, 0.95f, 0.86f) * 70.f, 12, 0.26f);
+    light(at + float3(0, 0.3f, 0), at, float3(1, 0.95f, 0.86f) * 70.f, 12, 0.26f);
     for (int i = 0; i < 22; ++i) {
         const float3 way = normalize(random_direction() + float3(0, 0.35f, 0));
         m = {};
@@ -880,7 +882,25 @@ void Effects::move(Bit& b, float seconds, const Ground& ground) {
     b.turn = unit(around(b.axis, b.spin * seconds) * b.turn);
 }
 
-void Effects::update(Scene& scene, float seconds, const Ground& ground) {
+// Where the light of a flash is stopped. Without this, a bang would light the room next door, and give away who is there.
+void Effects::find_walls(Light& l, const Walls& walls) {
+    if (!walls || l.reach < 2) return;  // The smallest do not get anywhere.
+    // A muzzle that pokes into a wall shines from in front of it. One that is all in the wall gives no light.
+    if (const float far = length(l.at - l.from); far > 0.01f) {
+        const float3 way = (l.at - l.from) / far;
+        const float free = walls(l.from, way, far + 0.08f);
+        if (free > 0.001f && free < far + 0.08f) l.at = l.from + way * max(free - 0.08f, 0.f);
+    }
+    for (int y = 0; y < PH_REACH_SIDE; ++y)
+        for (int x = 0; x < PH_REACH_SIDE; ++x) {
+            const float3 way = reach_direction({float(x), float(y)});
+            const float far = walls(l.at, way, kFarthestLight);
+            const int i = y * PH_REACH_SIDE + x;
+            if (far < kFarthestLight) l.flash.reach[i / 4] |= reach_pack(way, far) << (i % 4 * 8);
+        }
+}
+
+void Effects::update(Scene& scene, float seconds, const Ground& ground, const Walls& walls) {
     clock_ = std::fmod(clock_ + seconds, 1000.f);
     // Quick things need small steps, or they would bounce differently at another frame rate.
     const int steps = std::clamp(int(std::ceil(seconds / 0.0085f)), 1, 12);
@@ -974,28 +994,35 @@ void Effects::update(Scene& scene, float seconds, const Ground& ground) {
     kept = 0;
     for (Light& l : lights_) {
         const float left = 1 - l.age / l.life;
+        if (l.age == 0) find_walls(l, walls);
         l.age += seconds;  // After, so that even the shortest is seen for a frame.
         if (left <= 0) continue;
-        scene.flashes.push_back({float4(l.at, l.reach), float4(l.colour * (left * left), 0)});
+        l.flash.position_radius = float4(l.at, l.reach);
+        l.flash.colour = float4(l.colour * (left * left), 0);
+        scene.flashes.push_back(l.flash);
         lights_[kept++] = l;
     }
     lights_.resize(kept);
     // Only the strongest few are drawn.
-    std::sort(scene.flashes.begin(), scene.flashes.end(), [](const GpuLight& a, const GpuLight& b) { return a.colour.x * a.position_radius.w > b.colour.x * b.position_radius.w; });
-    // Those close together light the scene as one, from between them. That looks the same and costs far less.
+    std::sort(scene.flashes.begin(), scene.flashes.end(), [](const GpuFlash& a, const GpuFlash& b) { return a.colour.x * a.position_radius.w > b.colour.x * b.position_radius.w; });
+    // Those close together, with no wall in between, light the scene as one. That looks the same and costs far less.
+    const auto beside = [](const GpuFlash& a, const GpuFlash& b) {
+        const float3 way = b.position_radius.xyz() - a.position_radius.xyz();
+        const float away = length(way);
+        return away < 0.01f || (away < 1.3f && flash_passes(a, way / away, away) > 0.5f);
+    };
     size_t apart = 0;
     for (size_t i = 0; i < scene.flashes.size(); ++i) {
-        const GpuLight l = scene.flashes[i];
+        const GpuFlash l = scene.flashes[i];
         size_t near = 0;
-        while (near < apart && length(scene.flashes[near].position_radius.xyz() - l.position_radius.xyz()) > 1.3f) ++near;
-        if (near == apart) {
-            if (apart < PH_MAX_FLASHES) scene.flashes[apart++] = l;
-            continue;
+        while (near < apart && !beside(scene.flashes[near], l)) ++near;
+        if (near < apart) {
+            GpuFlash& to = scene.flashes[near];
+            to.position_radius.w = max(to.position_radius.w, l.position_radius.w);
+            to.colour = to.colour + l.colour;
+        } else if (apart < PH_MAX_FLASHES) {
+            scene.flashes[apart++] = l;
         }
-        GpuLight& to = scene.flashes[near];
-        const float part = l.colour.x / max(to.colour.x + l.colour.x, 1e-6f);
-        to.position_radius = float4(mix(to.position_radius.xyz(), l.position_radius.xyz(), part), max(to.position_radius.w, l.position_radius.w));
-        to.colour = to.colour + l.colour;
     }
     scene.flashes.resize(apart);
 }

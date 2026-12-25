@@ -104,7 +104,7 @@ void EffectsStage::run(Scene& scene, const Act& act, const OnFrame& on_frame) {
             const float far = length(to - from);
             if (!solids_->ray(from, (to - from) / far, far, {}, hit)) return false;
             return at = hit.point, normal = hit.normal, true;
-        });
+        }, [&](float3 from, float3 direction, float length) { return solids_->light(from, direction, length); });
         char name[64];
         const bool keep = now_ >= act.pictures[next];
         if (keep) snprintf(name, sizeof name, "%s-%zu", act.name, ++next);
@@ -159,6 +159,11 @@ void EffectsStage::play(Scene& scene, const OnFrame& on_frame) {
             at(0.5f + float(i) * 0.1f, [&] { effects_.fire(1, muzzle, {1, 0, 0}, rifle), effects_.eject(port, {-0.4f, 1.7f, 1.9f}, rifle, 0); });
         effects_.hold(1, muzzle, {1, 0, 0}, seconds);
         show(scene, 1, planter, kStage + float3(0.9f, 0, -1.2f), 0);
+    }}, on_frame);
+
+    // From a doorway, with a bang in the room on the right and a wall between that and the room on the left.
+    run(scene, {"next-door", looking_at({16.8f, 1.3f, -6}, 180, 12, 2.4f), {0.508f, 0.55f}, [&](float) {
+        at(0.5f, [&] { effects_.bang({14, 0.4f, -5}, 0); });
     }}, on_frame);
 
     static const Material kinds[] = {Material::kStone, Material::kWood, Material::kMetal, Material::kCeramic, Material::kGlass, Material::kPlaster};

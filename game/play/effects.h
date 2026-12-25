@@ -30,6 +30,8 @@ class Effects {
 public:
     // Finds what a small piece runs into on its way. Without it, pieces only know the floor they were given.
     using Ground = std::function<bool(float3 from, float3 to, float3& at, float3& normal)>;
+    // How far light gets in a direction before a wall, up to `length`. Without it, flashes shine through everything.
+    using Walls = std::function<float(float3 from, float3 direction, float length)>;
 
     explicit Effects(Scene& scene);
 
@@ -57,7 +59,7 @@ public:
     void splash(float3 at, float radius, float strength, float room = 10);
 
     void clear();
-    void update(Scene& scene, float seconds, const Ground& ground = {});
+    void update(Scene& scene, float seconds, const Ground& ground = {}, const Walls& walls = {});
 
     int sprites() const { return int(motes_.size()); }
     int pieces() const { return int(bits_.size()); }
@@ -91,8 +93,9 @@ private:
         uint32_t with_material = 0;
     };
     struct Light {
-        float3 at, colour;
+        float3 at, from, colour;
         float reach = 5, age = 0, life = 0.05f;
+        GpuFlash flash = {};  // What the shaders get.
     };
     struct Barrel {
         int who = 0;
@@ -106,7 +109,9 @@ private:
     float3 random_colour_near(float3 colour, float by);
     void add(Mote m);
     void add(const Bit& b);
-    void light(float3 at, float3 colour, float reach, float life);
+    // `from` is a place that is surely not inside a wall. The light stops where one is in between.
+    void light(float3 at, float3 from, float3 colour, float reach, float life);
+    void find_walls(Light& l, const Walls& walls);
     void puffs(float3 middle, float3 reach, float size, int count, float3 colour, float speed, float life);
     void glints(float3 middle, float3 reach, int count, float size, float speed, float life);
     void drops(float3 at, float3 way, float spread, int count, float size, float speed, float3 colour, float floor);

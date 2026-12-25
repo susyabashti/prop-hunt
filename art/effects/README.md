@@ -16,6 +16,10 @@ pip install ziglang
 art/effects/build.sh                 # after every change to the shared code, then publish the page again
 ```
 
+The page also shows five weapons (`ak-47`, `desert-eagle`, `m4a1-s`, `mp5` and `remington-870`). Those models still
+wait for their own approval, so they are not in the repo. `node art/effects/models.mjs art/effects/page/models FILE.glb ...`
+makes them from the weapons' own files. The page needs them only to be published again as a whole.
+
 ## Changing an effect
 
 How an effect **moves** is in `game/play/effects.cpp`, and which pieces a Prop breaks into in `game/play/pieces.cpp`.

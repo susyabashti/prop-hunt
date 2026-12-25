@@ -69,7 +69,7 @@ struct Scene {
     std::vector<Instance> instances;  // Still objects first, then moving ones.
     std::vector<GpuLight> lights;
     std::vector<GpuSprite> sprites;   // Smoke, sparkles, splashes and so on. Filled anew every frame, in any order.
-    std::vector<GpuLight> flashes;    // Short lights such as muzzle flashes, at most PH_MAX_FLASHES. Also anew every frame.
+    std::vector<GpuFlash> flashes;    // Short lights such as muzzle flashes, at most PH_MAX_FLASHES. Also anew every frame.
     std::vector<float4> pushes;       // Everything that parts grass, near or far: the middle of its foot and how wide it is.
     std::vector<Aabb> solids;         // What players bump into.
     std::vector<ImageFile> images;

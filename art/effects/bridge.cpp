@@ -114,7 +114,7 @@ PAGE(advance) void advance(float seconds) {
         placed.insert(placed.end(), &i.transform.c[0].x, &i.transform.c[0].x + 16);
     }
     lights.clear();
-    for (const GpuLight& l : scene.flashes) lights.insert(lights.end(), &l.position_radius.x, &l.position_radius.x + 8);
+    for (const GpuFlash& l : scene.flashes) lights.insert(lights.end(), &l.position_radius.x, &l.position_radius.x + 8);
 }
 // Write the camera's view-projection and projection matrices here first.
 PAGE(camera_matrices) float* camera_matrices() { return frame_in; }

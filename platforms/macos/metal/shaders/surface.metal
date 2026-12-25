@@ -1,6 +1,7 @@
 // Shadows, depth, and the main pass that lights every surface.
 #include "common.h"
 #include "render/grass.h"
+#include "render/reach.h"
 #include "render/sprites.h"
 
 struct SurfaceVertex {
@@ -284,15 +285,16 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
         if (light.x > 0.02f && (dot(n, to_lamp) > 0 || s.subsurface_strength > 0.01f)) colour += shade_light(s, to_lamp, light, 1);
     }
 
-    // Muzzle flashes and bangs. They light every pixel near them, but only for a few frames. So they cast no shadows
-    // and give no sharp highlights, which costs a tenth as much and does not show.
+    // Muzzle flashes and bangs. They light every pixel near them, but only for a few frames. So they stop at walls, but
+    // objects cast no shadows and there are no sharp highlights, which costs a tenth as much and does not show.
     if (f.time_frame.w > 0) {
         float3 flash = 0;
         for (uint i = 0; i < uint(f.time_frame.w); ++i) {
             // As lamp_light, without its early way out: every pixel here is near one.
             const half3 d = half3(f.flashes[i].position_radius.xyz - in.world);
             const half d2 = dot(d, d) + 0.001h, far = d2 * half(1 / (f.flashes[i].position_radius.w * f.flashes[i].position_radius.w)), window = saturate(1 - far * far);
-            flash += f.flashes[i].colour.xyz * float(window * window * saturate(dot(half3(n), d) * rsqrt(d2)) / (d2 + 0.02h));
+            const half much = window * window * saturate(dot(half3(n), d) * rsqrt(d2)) / (d2 + 0.02h);
+            if (much > 5e-4h) flash += f.flashes[i].colour.xyz * float(much) * flash_passes(f.flashes[i], float3(-d * rsqrt(d2)), float(sqrt(d2)));
         }
         colour += flash * float3(s.diffuse + 0.5h * s.f0) / M_PI_F;
     }
