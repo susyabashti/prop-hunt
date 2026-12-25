@@ -98,7 +98,7 @@ struct GpuLight {
 // A muzzle flash or a bang.
 struct GpuFlash {
     float4 position_radius;
-    float4 colour;
+    float4 colour;           // rgb, a the most it lights a surface that is right in front of it
     packed_half4x16 reach[(PH_REACH_SIDE * PH_REACH_SIDE + 1) / 2 * 2];  // What each ray met, see reach.h.
 };
 
@@ -134,7 +134,7 @@ struct GpuFrame {
     float4 reflection_max;
     float4 screen;             // width, height, 1/width, 1/height
     float4 air;                // density, height falloff, forward scatter, farthest distance
-    float4 post;               // exposure, bloom amount, occlusion radius, occlusion strength
+    float4 post;               // exposure, bloom amount, occlusion radius, occlusion strength. No exposure means a finished picture stands in for the world.
     float4 time_frame;         // seconds, frame number, light count, how many flashes
     GpuFlash flashes[PH_MAX_FLASHES];  // Short lights. They stop at walls, but objects cast no shadows in them.
     float4 pushes[PH_MAX_PUSHES];      // Things that part the grass: xyz the middle of its foot, w how wide it is, or 0 for none.

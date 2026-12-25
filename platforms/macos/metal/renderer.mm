@@ -10,6 +10,7 @@
 #include "metal/light_file.h"
 #include "metal/pictures.h"
 #include "metal/scene_images.h"
+#include "render/shading.h"
 #include "render/ray_tree.h"
 
 namespace ph {
@@ -102,6 +103,7 @@ public:
         for (int i = 0; i < kBloomLevels; ++i)
             bloom_levels_[i] = [bloom_ newTextureViewWithPixelFormat:bloom_.pixelFormat textureType:MTLTextureType2D levels:NSMakeRange(NSUInteger(i), 1) slices:NSMakeRange(0, 1)];
         frame_number_ = 0;
+        blurred_picture_ = nil;
     }
 
     void draw(const Scene& scene, const CameraPose& pose, float seconds, id<MTLTexture> target, id<CAMetalDrawable> drawable,
@@ -125,7 +127,11 @@ public:
         float around = 0;
         for (int i = 0; i < kPhaseCount; ++i)
             if (const float share = scene.daylight.weight(Phase(i))) around += share * stored_[i].map.at(pose.position);
-        f.post.x *= eye_.adjust(around, f.open_average.w, pose.position, seconds - before_);
+        const float eye = eye_.adjust(around, f.open_average.w, pose.position, seconds - before_);
+        f.post.x *= eye;
+        // A flash is as bright on the screen in a dark room as in the open, and a shot right at a wall lights it no more
+        // than the sun would. Otherwise each shot indoors would fill the screen with white.
+        for (GpuFlash& flash : f.flashes) flash.colour = float4(flash.colour.xyz(), 0.6f * luminance(f.sun_colour.xyz())) / eye;
         before_ = seconds;
         previous_ = f.view_projection;
         have_previous_ = true;
@@ -151,6 +157,7 @@ public:
         effects_.draw_smoke(commands, slot, light_for_effects(mine));
         draw_main(commands, camera, mine, slot);
         run_bloom(commands, mine);
+        blurred_picture_ = nil;
         if (overlay_) overlay_->prepare(commands, slot);
         draw_final(commands, target, mine, slot);
         if (drawable) [commands presentDrawable:drawable];
@@ -170,6 +177,45 @@ public:
         }];
         [commands commit];
         ++frame_number_;
+    }
+
+    void draw_picture(id<MTLTexture> picture, float4 part, id<MTLTexture> target, id<CAMetalDrawable> drawable, std::function<void(const FrameTiming&)> done) override {
+        dispatch_semaphore_wait(in_flight_, DISPATCH_TIME_FOREVER);
+        const auto started = Clock::now();
+        const uint32_t slot = slot_;
+        slot_ = (slot_ + 1) % kFramesInFlight;
+        PerFrame& mine = frames_[slot];
+        const GpuFrame f = {};  // Tells the interface that the colours behind it are finished.
+        memcpy(mine.frame.contents, &f, sizeof f);
+        have_previous_ = false;
+
+        id<MTLCommandBuffer> commands = [queue_ commandBuffer];
+        commands.label = @"Frame with a picture";
+        if (picture != blurred_picture_ || memcmp(&part, &blurred_part_, sizeof part)) {  // It stays the same from frame to frame.
+            blurred_picture_ = picture;
+            blurred_part_ = part;
+            id<MTLComputeCommandEncoder> enc = [commands computeCommandEncoder];
+            [enc setTexture:picture atIndex:0];
+            [enc setTexture:lit_ atIndex:1];
+            [enc setBytes:&part length:sizeof part atIndex:0];
+            dispatch(enc, "picture_behind", MTLSizeMake(lit_.width, lit_.height, 1));
+            [enc endEncoding];
+            run_bloom(commands, mine);
+        }
+        if (overlay_) overlay_->prepare(commands, slot);
+        draw_final(commands, target, mine, slot, picture, part);
+        if (drawable) [commands presentDrawable:drawable];
+        dispatch_semaphore_t in_flight = in_flight_;
+        FrameTiming timing;
+        timing.cpu_ms = ms_since(started);
+        [commands addCompletedHandler:^(id<MTLCommandBuffer> c) {
+            FrameTiming t = timing;
+            t.gpu_ms = (c.GPUEndTime - c.GPUStartTime) * 1000;
+            t.gpu_end = c.GPUEndTime;
+            dispatch_semaphore_signal(in_flight);
+            if (done) done(t);
+        }];
+        [commands commit];
     }
 
     void wait_until_idle() override {
@@ -254,7 +300,8 @@ private:
             !(hole_pipeline_ = render_pipeline(@"surface_vertex", @"hole_fragment", hdr, d32, 4, false, &e)) ||
             !(fading_pipeline_ = render_pipeline(@"surface_vertex", @"fading_fragment", hdr, d32, 4, false, &e)) ||
             !(sky_pipeline_ = render_pipeline(@"sky_vertex", @"sky_fragment", hdr, d32, 4, false, &e)) ||
-            !(final_pipeline_ = render_pipeline(@"final_vertex", @"final_fragment", output_, none, 1, false, &e)))
+            !(final_pipeline_ = render_pipeline(@"final_vertex", @"final_fragment", output_, none, 1, false, &e)) ||
+            !(picture_pipeline_ = render_pipeline(@"final_vertex", @"picture_fragment", output_, none, 1, false, &e)))
             return fail(error, @"Could not build a drawing pipeline", e);
 
         MTLTileRenderPipelineDescriptor* tile = [MTLTileRenderPipelineDescriptor new];
@@ -267,7 +314,7 @@ private:
         if (!resolve_pipeline_) return fail(error, @"Could not build the tile pipeline", e);
 
         for (NSString* name in @[ @"occlusion", @"occlusion_smooth", @"air_light", @"air_gather", @"bloom_shrink", @"bloom_grow",
-                                  @"bake_points", @"bake_finish", @"bake_brightness", @"bake_brightness_map", @"bake_reflection", @"blur_reflection", @"blend_volume", @"blend_cube", @"bend" ]) {
+                                  @"bake_points", @"bake_finish", @"bake_brightness", @"bake_brightness_map", @"bake_reflection", @"blur_reflection", @"blend_volume", @"blend_cube", @"bend", @"picture_behind" ]) {
             id<MTLComputePipelineState> p = [device_ newComputePipelineStateWithFunction:[library_ newFunctionWithName:name] error:&e];
             if (!p) return fail(error, [@"Could not build " stringByAppendingString:name], e);
             compute_[name.UTF8String] = p;
@@ -1015,7 +1062,7 @@ private:
         [enc endEncoding];
     }
 
-    void draw_final(id<MTLCommandBuffer> commands, id<MTLTexture> target, PerFrame& mine, uint32_t slot) {
+    void draw_final(id<MTLCommandBuffer> commands, id<MTLTexture> target, PerFrame& mine, uint32_t slot, id<MTLTexture> picture = nil, float4 part = {}) {
         MTLRenderPassDescriptor* d = [MTLRenderPassDescriptor renderPassDescriptor];
         d.colorAttachments[0].texture = target;
         d.colorAttachments[0].loadAction = MTLLoadActionDontCare;
@@ -1023,10 +1070,16 @@ private:
         time_pass(d, mine, kCameraView - 1 + kPassFinal);
         id<MTLRenderCommandEncoder> enc = [commands renderCommandEncoderWithDescriptor:d];
         enc.label = @"Tone mapping";
-        [enc setRenderPipelineState:final_pipeline_];
-        [enc setFragmentBuffer:mine.frame offset:0 atIndex:0];
-        [enc setFragmentTexture:lit_ atIndex:0];
-        [enc setFragmentTexture:bloom_levels_[0] atIndex:1];
+        if (picture) {
+            [enc setRenderPipelineState:picture_pipeline_];
+            [enc setFragmentBytes:&part length:sizeof part atIndex:0];
+            [enc setFragmentTexture:picture atIndex:0];
+        } else {
+            [enc setRenderPipelineState:final_pipeline_];
+            [enc setFragmentBuffer:mine.frame offset:0 atIndex:0];
+            [enc setFragmentTexture:lit_ atIndex:0];
+            [enc setFragmentTexture:bloom_levels_[0] atIndex:1];
+        }
         [enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
         if (overlay_) overlay_->draw(enc, bloom_, mine.frame, slot);
         [enc endEncoding];
@@ -1037,12 +1090,14 @@ private:
     id<MTLCommandQueue> queue_;
     id<MTLLibrary> library_;
     MTLPixelFormat output_ = MTLPixelFormatInvalid;
-    id<MTLRenderPipelineState> shadow_pipeline_, kept_shadow_pipeline_, depth_pipeline_, surface_pipeline_, glass_pipeline_, hand_pipeline_, hole_shadow_pipeline_, hole_depth_pipeline_, hole_pipeline_, fading_pipeline_, sky_pipeline_, resolve_pipeline_, final_pipeline_;
+    id<MTLRenderPipelineState> shadow_pipeline_, kept_shadow_pipeline_, depth_pipeline_, surface_pipeline_, glass_pipeline_, hand_pipeline_, hole_shadow_pipeline_, hole_depth_pipeline_, hole_pipeline_, fading_pipeline_, sky_pipeline_, resolve_pipeline_, final_pipeline_, picture_pipeline_;
     id<MTLDepthStencilState> shadow_depth_, any_depth_, solid_depth_, clear_depth_;
     std::map<std::string, id<MTLComputePipelineState>> compute_;
     id<MTLBuffer> vertices_, indices_, materials_, lights_, meshes_, influences_, morphs_, pictures_;
     id<MTLTexture> shadow_, kept_shadow_, air_[2], air_total_;
     id<MTLTexture> colour4_, depth4_, lit_, half_depth_, half_normal_, occlusion_raw_, occlusion_, bloom_, bloom_levels_[kBloomLevels];
+    id<MTLTexture> blurred_picture_;   // The finished picture that is in lit_ and bloom_ now, if any.
+    float4 blurred_part_ = {};
     StoredLight stored_[kPhaseCount], blended_, *light_ = nullptr;
     EffectsRenderer effects_;
     std::vector<id<MTLTexture>> images_;  // One for each of the scene's.

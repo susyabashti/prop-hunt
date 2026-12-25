@@ -86,6 +86,10 @@ std::string to_text(const Settings& settings, const Profile& profile) {
             std::snprintf(line, sizeof line, "finish %s %s %g\n", weapons[w].id, finish_table()[size_t(p.finish[w])].id, double(p.wear[w]));
             out += line;
         }
+    if (p.gloves >= 0) {
+        std::snprintf(line, sizeof line, "gloves %s %g\n", glove_table()[size_t(p.gloves)].id, double(p.glove_wear));
+        out += line;
+    }
     return out;
 }
 
@@ -110,6 +114,8 @@ void read_text(std::string_view text, Settings& s, Profile& p) {
             if (w < 0 || w >= int(std::size(p.finish)) || f < 0 || find_weapon(finish_table()[size_t(f)].weapon) != w) continue;
             p.finish[w] = f;
             p.wear[w] = clamp(float(std::atof(std::string(line).c_str())), 0, 1);
+        } else if (name == "gloves") {
+            if (const int g = find_glove(next(line, ' ')); g >= 0) p.gloves = g, p.glove_wear = clamp(float(std::atof(std::string(line).c_str())), 0, 1);
         } else {
             const double number = std::atof(std::string(line).c_str());
             each_value(s, p, [&](const char* known, auto& value, float low, float high) {

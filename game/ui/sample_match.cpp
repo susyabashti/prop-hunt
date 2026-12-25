@@ -354,7 +354,7 @@ void SampleMatch::answer(const Request& r, Interface& ui) {
 
 const std::vector<std::string>& SampleMatch::scenes() {
     static const std::vector<std::string> all = {
-        "main", "finding", "friends", "friends-join", "friends-invite", "problem", "play", "lobby", "loadout", "skins", "hunters", "hunters-many", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits", "pause",
+        "main", "finding", "friends", "friends-join", "friends-invite", "problem", "play", "lobby", "loadout", "loadout-gloves", "skins", "skins-gloves", "skins-own-gloves", "skins-gloves-in-hand", "hunters", "hunters-many", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits", "pause",
         "hunter-hiding", "hunter-hunt", "hunter-whistle", "hunter-frenzy", "hunter-inspect", "scoreboard",
         "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "round-over", "match-over"};
     return all;
@@ -393,6 +393,10 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
     if (is("play")) return open(Screen::kPlay);
     if (is("loadout")) return open(Screen::kLoadout);
     if (is("skins")) return open(Screen::kSkins);
+    if (is("loadout-gloves") || is("skins-gloves") || is("skins-own-gloves") || is("skins-gloves-in-hand")) {
+        ui.show_gloves(is("skins-own-gloves"), is("skins-gloves-in-hand"));
+        return open(is("loadout-gloves") ? Screen::kLoadout : Screen::kSkins);
+    }
     if (is("hunters") || is("hunters-many")) {
         if (is("hunters-many"))  // As the list would be with 24 of them.
             for (size_t real = ui.hunter_kinds.size(); real > 0 && ui.hunter_kinds.size() < 24;) ui.hunter_kinds.push_back(ui.hunter_kinds[ui.hunter_kinds.size() % real]), ui.hunter_kinds.back().id += "-again";

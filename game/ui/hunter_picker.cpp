@@ -14,7 +14,6 @@ namespace {
 const Rect kStage{380, 100, 648, 800};        // Between the panels. Dragging here turns the Hunter.
 const float2 kPlaceGrowsFrom{704, 380};
 constexpr float kTurn = 0.45f;                    // Degrees for each point of a drag.
-constexpr float kPortraitLow = 0.3f;              // Of what does not fit, this much is cut from above.
 
 const Rect kList{40, 128, 340, 687};          // The panel, at its tallest.
 constexpr float kListTop = 56, kListEnd = 20;     // Above the portraits in it, and below them.
@@ -37,17 +36,6 @@ struct Cards {
 };
 
 std::string_view without_the(std::string_view name) { return name.starts_with("The ") ? name.substr(4) : name; }
-
-// One Hunter's piece of a picture that holds `hunters` of them, cut to fill `room`.
-float4 piece(int hunter, int hunters, float2 size, float2 room) {
-    hunter %= hunters;
-    const float2 all{float(kHuntersAcross), float((hunters + kHuntersAcross - 1) / kHuntersAcross)};
-    const float2 first{float(hunter % kHuntersAcross), float(hunter / kHuntersAcross)};
-    const float k = min(size.x / room.x, size.y / room.y);
-    const float2 part{room.x * k / size.x, room.y * k / size.y};
-    const float2 from = (first + float2((1 - part.x) * 0.5f, (1 - part.y) * kPortraitLow)) / all, to = from + part / all;
-    return {from.x, from.y, to.x, to.y};
-}
 
 // The same style, smaller if it has to be to fit. A name may not be cut short here, even with the largest text.
 TextStyle fitted(const Painter& p, std::string_view s, float room, TextStyle style) {
@@ -211,7 +199,7 @@ void Interface::hunter_card(int hunter, Rect r, const Press& press, float pictur
     }
     const Rect tray{r.x + kEdge, r.y + kEdge, r.w - 2 * kEdge, picture};
     p.box(tray, {.fill = rgb(0xecc98f), .fill_low = rgb(0xb57f48), .corners = {kCorner - kEdge, kCorner - kEdge, 0, 0}});
-    if (hunter_pictures > 0) p.picture(kHunterFaces, tray, 1, 0, piece(hunter, hunter_pictures, kHunterFaceSize, {tray.w, tray.h}));
+    if (hunter_pictures > 0) p.picture(kHunterFaces, tray, 1, 0, hunter_piece(hunter, hunter_pictures, kHunterFaceSize, {tray.w, tray.h}));
     else p.icon("hunter", around(tray.centre(), picture * 0.5f, picture * 0.5f), kInk.with(0.35f));
     const std::string_view name = without_the(h.name);
     const TextStyle t = fitted(p, name, r.w - 2 * kEdge - 8, display(small ? 13.f : 18.f).at(Align::kCentre));
@@ -254,7 +242,7 @@ void Interface::hunter_details(const HunterKind& h) {
     const Rect shown{x + 6, y + 4, 84, 68};
     if (!h.gloves.empty()) {
         thing("Own gloves", h.gloves, "Worn until you swap them");
-        if (hunter_pictures > 0) p.picture(kHunterGloves, shown, 1, 0, piece(picker_.hunter, hunter_pictures, kHunterGloveSize, {shown.w, shown.h}));
+        if (hunter_pictures > 0) p.picture(kHunterGloves, shown, 1, 0, hunter_piece(picker_.hunter, hunter_pictures, kHunterGloveSize, {shown.w, shown.h}));
     }
     const int held = profile.loadout.weapon[0];
     const PictureId picture = profile.finish[held] >= 0 ? finish_picture(profile.finish[held]) : weapon_picture(held);

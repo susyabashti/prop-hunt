@@ -165,9 +165,9 @@ void Painter::picture(PictureId id, Rect r, float opacity, float radius, float4 
     s.fill = theme::kWhite.with(opacity).packed();
     s.picture = id;
 }
-void Painter::silhouette(PictureId id, Rect r, Colour c) {
+void Painter::silhouette(PictureId id, Rect r, Colour c, float4 part) {
     UiShape& s = add(PH_UI_PICTURE, r, true);
-    s.extra = {0, 0, 1, 1};
+    s.extra = part;
     s.fill = c.packed();
     s.picture = id | 1u << 31;
 }
