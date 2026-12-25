@@ -18,12 +18,13 @@ source file.
 
 | Hunter | State |
 | :--- | :--- |
-| The Marshal | Finished, waiting for approval |
+| The Marshal | Approved, in the game's content |
 | Nonna | Finished, waiting for approval |
 | The Tinker | Finished, waiting for approval |
 | The Harbormaster | Finished, waiting for approval |
 
-Finished files are exported to [`content/characters/`](../../content/) once their look is approved.
+Once a look is approved, `tools/release.py <id>` copies the finished file to [`content/characters/`](../../content/characters/)
+and writes what the game needs to know about it in `hunters.json`. The `game_tests` check every Hunter listed there.
 
 ## Rebuild a Hunter
 

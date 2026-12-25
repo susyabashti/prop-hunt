@@ -1,0 +1,28 @@
+{
+ "hunters": [
+  {
+   "id": "marshal",
+   "name": "The Marshal",
+   "model": "marshal.glb",
+   "sizeMetres": {
+    "width": 0.836,
+    "depth": 0.528,
+    "height": 1.879
+   },
+   "triangles": 39305,
+   "textureSize": 2048,
+   "expressions": [
+    "blink",
+    "happy",
+    "angry",
+    "surprised",
+    "suspicious",
+    "laugh",
+    "talk"
+   ],
+   "clips": [
+    "idle"
+   ]
+  }
+ ]
+}
