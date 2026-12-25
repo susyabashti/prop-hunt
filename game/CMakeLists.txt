@@ -40,6 +40,7 @@ add_library(game STATIC
   sim/weapons.cpp
   ui/atlas.cpp
   ui/catalogue.cpp
+  ui/dialogs.cpp
   ui/draw.cpp
   ui/hud.cpp
   ui/interface.cpp
@@ -77,6 +78,13 @@ target_link_libraries(session_tests PRIVATE game)
 foreach(part hunter prop rest)
   add_test(NAME session-${part} COMMAND session_tests ${part})
 endforeach()
+
+# The interface tests draw every screen, so they need the letters and icons.
+add_executable(interface_tests tests/interface_tests.cpp)
+target_compile_definitions(interface_tests PRIVATE PH_UI_ATLAS="${PROJECT_BINARY_DIR}/tools/ui_atlas/ui.atlas")
+target_link_libraries(interface_tests PRIVATE game)
+add_dependencies(interface_tests ui_atlas_file)
+add_test(NAME interface COMMAND interface_tests)
 
 add_executable(bot_matches ${PROJECT_SOURCE_DIR}/tools/bot_matches.cpp)
 target_link_libraries(bot_matches PRIVATE game)
