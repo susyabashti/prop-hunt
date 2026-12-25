@@ -111,16 +111,18 @@ void sprites_come_in_layers() {
     all.push_back(sprite(PH_SPRITE_GLINT, {3, 1.6f, -2}, 0.05f));  // Beside it.
     for (int i = 0; i < 6; ++i) all.push_back(sprite(PH_SPRITE_PUFF, {0, 1.6f, float((i * 5) % 6) * 0.1f}, 0.5f));
     all.push_back(sprite(PH_SPRITE_RIPPLE, {0, 0, 0}, 0.5f));
+    all.push_back(sprite(PH_SPRITE_SHOCK, {0, 0, 0}, 0.6f));
     SpriteLayers l = arrange_sprites(all, frame, {}, 0.3f, out.data(), kMostSprites);
-    CHECK(l.flat == 1 && l.smoke == 6 && l.sharp >= 2, "%d flat, %d smoke, %d sharp", l.flat, l.smoke, l.sharp);
+    CHECK(l.flat == 1 && l.smoke == 7 && l.sharp >= 2, "%d flat, %d smoke, %d sharp", l.flat, l.smoke, l.sharp);
     CHECK(int(out[0].look.x) == PH_SPRITE_RIPPLE, "the first is of kind %g", out[0].look.x);
-    for (int i = 2; i <= l.smoke; ++i) CHECK(out[size_t(i)].at_size.z <= out[size_t(i - 1)].at_size.z, "puff %d is out of order", i);
+    for (int i = 2; i < l.smoke; ++i) CHECK(out[size_t(i)].at_size.z <= out[size_t(i - 1)].at_size.z, "puff %d is out of order", i);
+    CHECK(int(out[size_t(l.smoke)].look.x) == PH_SPRITE_SHOCK, "the ring on the ground is not the last of the smoke");
     for (int i = l.flat + l.smoke; i < l.flat + l.smoke + l.sharp; ++i) {
         const GpuSprite& s = out[size_t(i)];
         const bool behind = s.at_size.x == 0 && s.at_size.z < 0;
         CHECK(behind ? s.glow.w < 0.2f : s.glow.w == 1, "the sparkle at %g %g shows %g", s.at_size.x, s.at_size.z, s.glow.w);
     }
-    CHECK(l.from.x > 300 && l.to.x < 1300 && l.from.x < 800 && l.to.x > 800 && l.from.y < 450 && l.to.y > 450, "the smoke is from %g %g to %g %g", l.from.x, l.from.y, l.to.x, l.to.y);
+    CHECK(l.from.x > 300 && l.to.x < 1300 && l.from.x < 800 && l.to.x > 800 && l.from.y < 450 && l.to.y > 600, "the smoke is from %g %g to %g %g", l.from.x, l.from.y, l.to.x, l.to.y);
     // The nearer the smoke, the smaller its picture. And that does not go back and forth.
     int before = 0;
     for (const float away : {3.f, 1.5f, 1.f, 0.6f}) {
@@ -134,6 +136,17 @@ void sprites_come_in_layers() {
     CHECK(before >= 4, "smoke right in front has a step of %d", before);
     l = arrange_sprites({}, frame, l, 0.3f, out.data(), kMostSprites);
     CHECK(l.flat + l.smoke + l.sharp == 0, "something is left");
+
+    // The dust of a hit is a little nearer than its flash, and must not hide it. Thick smoke well in front does.
+    for (const float puff : {0.05f, 1.f}) {
+        const std::vector<GpuSprite> hit = {sprite(PH_SPRITE_FLARE, {0, 1.6f, 0}, 0.2f), sprite(PH_SPRITE_PUFF, {0, 1.6f, puff}, 0.3f), sprite(PH_SPRITE_PUFF, {0, 1.6f, puff}, 0.3f)};
+        l = arrange_sprites(hit, frame, {}, 0.3f, out.data(), kMostSprites);
+        const float shows = l.sharp == 1 ? out[size_t(l.flat + l.smoke)].glow.w : 0;
+        CHECK(puff < 0.5f ? shows == 1 : shows < 0.1f, "a flash shows %g with smoke %g in front", shows, puff);
+    }
+    // A ring that reaches behind the eye still counts, and takes up the whole width.
+    l = arrange_sprites({sprite(PH_SPRITE_SHOCK, {0, 0, 5}, 3)}, frame, {}, 0.3f, out.data(), kMostSprites);
+    CHECK(l.smoke == 1 && l.from.x == 0 && l.to.x == 1600, "a ring around the player: %d, from %g to %g", l.smoke, l.from.x, l.to.x);
 }
 
 // Flat ground at a height of 0.

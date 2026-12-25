@@ -113,7 +113,6 @@ fragment SpriteOut sprite_fragment(SpriteVertex in [[stage_in]], const device Gp
         float4 c;
         if (kind == PH_SPRITE_RIPPLE) c = shade_ripple(in.p, billow_at(in, s, billow), s.colour, wear, light_on(in));
         else if (kind == PH_SPRITE_SPOT) c = shade_spot(in.p, billow_at(in, s, billow), s.colour, wear, light_on(in));
-        else if (kind == PH_SPRITE_SHOCK) c = shade_shock(in.p, billow_at(in, s, billow), glow, s.colour.w, wear);
         else c = shade_mark(in.p, billow_at(in, s, billow), s.colour, s.glow.x, s.glow.y, seed, wear, light_on(in));
         return {half4(half3(seen_through_air(in, c)), half(c.w))};
     }
@@ -134,65 +133,91 @@ fragment SpriteOut sprite_fragment(SpriteVertex in [[stage_in]], const device Gp
 
 // --- Smoke, in its own smaller picture ---
 
-// The depth that one point of the smaller picture stands for. Points take turns to go by the nearest and by the
-// farthest thing they cover, so that something thin in front of the smoke is known to some of them.
-inline float smoke_depth(uint2 at, float step, depth2d<float> depth) {
-    if (step < 2.5f) return depth.read(min(at, uint2(depth.get_width() - 1, depth.get_height() - 1)));
+// Which part of the screen has smoke, and how the smaller picture fits on it. The same as in effects_renderer.mm.
+struct SmokeArea {
+    float2 from, to;  // In pixels of the screen.
+    float2 points;    // How many points of the smaller picture are used.
+    float step;
+};
+struct WholeVertex {
+    float4 position [[position]];
+};
+constant constexpr float kInFront = 1.015f;  // Smoke stays this much nearer than what it touches.
+
+vertex WholeVertex smoke_start_vertex(uint vid [[vertex_id]]) { return {float4(float2((vid << 1) & 2, vid & 2) * 2 - 1, 0.5f, 1)}; }
+
+// Before any smoke: how deep the scene is at each point. Something thin or the edge of something counts as not there, so
+// the smoke behind it goes on under it. smoke_over_fragment cuts it out again, at full size.
+struct SmokeStart {
+    half4 colour [[color(0)]];
+    float place [[color(1)]];
+    float surface [[color(2)]];
+};
+fragment SmokeStart smoke_start_fragment(WholeVertex in [[stage_in]], constant SmokeArea& area [[buffer(5)]], depth2d<float> depth [[texture(7)]]) {
     constexpr sampler nearest(filter::nearest, address::clamp_to_edge);
-    const float4 z = depth.gather(nearest, (float2(at) + 0.5f) * (step * 0.5f) / float2(depth.get_width(), depth.get_height()));
-    return (at.x ^ at.y) & 1 ? max(max(z.x, z.y), max(z.z, z.w)) : min(min(z.x, z.y), min(z.z, z.w));
+    const float2 at = in.position.xy / area.points, beside = 0.75f / area.points;
+    const float middle = depth.sample(nearest, at);
+    const float4 a = depth.gather(nearest, at - beside), b = depth.gather(nearest, at + beside);
+    const float4 c = depth.gather(nearest, at + float2(beside.x, -beside.y)), d = depth.gather(nearest, at + float2(-beside.x, beside.y));
+    const float4 low = min(min(a, b), min(c, d)), high = max(max(a, b), max(c, d));
+    const float farthest = min(min(low.x, low.y), min(low.z, low.w)), closest = max(max(high.x, high.y), max(high.z, high.w));
+    // On a floor or a wall these numbers change evenly, however steeply it is seen. There the middle is exact.
+    const bool even = abs(dot(a + b + c + d, float4(1.f / 16)) - middle) < 0.01f * middle && closest - farthest < 0.3f * middle;
+    const float surface = even ? middle : farthest;
+    return {half4(0), min(surface * kInFront, 0.4999f), surface};
 }
 
-// The nearest is drawn first and `before` holds what is there so far, so each adds what still shows through.
-fragment SpriteOut smoke_fragment(SpriteVertex in [[stage_in]], half4 before [[color(0)]], const device GpuSprite* sprites [[buffer(4)]],
-                                  constant GpuFrame& f [[buffer(2)]], constant float& step [[buffer(5)]], depth2d<float> depth [[texture(7)]],
-                                  texture2d<float> billow [[texture(8)]]) {
-    if (before.w > 0.99h) return {before};
+// The nearest is drawn first and `before` holds what is there so far, so each adds what still shows through. `place`
+// is how far away it is, averaged by how much each part of it shows.
+struct SmokeOut {
+    half4 colour [[color(0)]];
+    float place [[color(1)]];
+};
+inline float shows(float4 c) { return c.w + 0.25f * luminance(c.xyz); }
+
+fragment SmokeOut smoke_fragment(SpriteVertex in [[stage_in]], half4 before [[color(0)]], float place [[color(1)]], float surface [[color(2)]],
+                                 const device GpuSprite* sprites [[buffer(4)]], constant GpuFrame& f [[buffer(2)]], texture2d<float> billow [[texture(8)]]) {
+    if (before.w > 0.99h) return {before, place};
     const GpuSprite s = sprites[in.which];
     const int kind = int(s.look.x);
-    const float behind = f.camera_near.w / max(smoke_depth(uint2(in.position.xy), step, depth), 1e-6f), gap = behind - in.away + sprite_bulge(kind, in.p, s.at_size.w);
-    if (gap <= 0) return {before};
+    const float behind = f.camera_near.w / max(surface, 1e-6f), bulge = sprite_bulge(kind, in.p, s.at_size.w);
+    // A ring on the ground is right at the surface, so it needs some room.
+    const float gap = behind - in.away + (kind == PH_SPRITE_SHOCK ? 0.03f + 0.015f * in.away : bulge);
+    if (gap <= 0) return {before, place};
     float4 c;
     if (kind == PH_SPRITE_PUFF) c = shade_puff(in.p, billow_at(in, s, billow), s.colour, s.glow.w, s.look.y, light_on(in));
     else if (kind == PH_SPRITE_WISP) c = shade_wisp(in.p, billow_at(in, s, billow), s.colour, s.look.y, light_on(in));
     else if (kind == PH_SPRITE_GLOW) c = shade_glow(in.p, s.glow.xyz, s.look.y);
+    else if (kind == PH_SPRITE_SHOCK) c = shade_shock(in.p, billow_at(in, s, billow), s.glow.xyz, s.colour.w, s.look.y);
     else c = shade_flare(in.p, billow_at(in, s, billow), s.glow.xyz, s.colour.x, s.look.z, s.look.y);
-    c *= sprite_fade(kind, s.at_size.w, gap, in.away);
-    return {before + half4(half3(seen_through_air(in, c)), half(c.w)) * (1 - before.w)};
+    c *= sprite_fade(kind, s.at_size.w, gap, in.away) * float(1 - before.w);
+    c.xyz = seen_through_air(in, c);
+    const half4 after = before + half4(c);
+    const float here = clamp(f.camera_near.w / max(in.away - 0.5f * bulge, 0.05f), min(surface * kInFront, 0.4999f), 0.4999f);
+    return {after, mix(place, here, saturate(shows(c) / max(shows(float4(after)), 1e-4f)))};
 }
 
-// Puts that picture over the main one.
-struct SmokeArea {
-    float2 from, to;  // In pixels.
-    float step;
-};
-struct OverVertex {
-    float4 position [[position]];
-};
-vertex OverVertex smoke_over_vertex(uint vid [[vertex_id]], constant SmokeArea& area [[buffer(0)]], constant GpuFrame& f [[buffer(3)]]) {
+// --- That picture on the main one ---
+
+// Drawn twice. First of all, where the smoke hides everything, it goes in like something solid: nothing behind it is
+// drawn then, which saves more than the smoke costs. And last, over everything, where it is thinner. Both go by where
+// the smoke is, so that whatever is in front of it keeps clean edges.
+constant bool kSolid [[function_constant(1)]];
+
+vertex WholeVertex smoke_over_vertex(uint vid [[vertex_id]], constant SmokeArea& area [[buffer(0)]], constant GpuFrame& f [[buffer(3)]]) {
     const float2 at = select(area.from, area.to, bool2(vid & 1, vid >> 1)) * f.screen.zw;
-    return {float4(at.x * 2 - 1, 1 - at.y * 2, 0.4999f, 1)};  // Behind the player's own hands, in front of everything else.
+    return {float4(at.x * 2 - 1, 1 - at.y * 2, 0.4999f, 1)};
 }
-fragment SpriteOut smoke_over_fragment(OverVertex in [[stage_in]], constant GpuFrame& f [[buffer(2)]], constant SmokeArea& area [[buffer(5)]],
-                                       depth2d<float> depth [[texture(7)]], texture2d<half> smoke [[texture(9)]]) {
+struct OverOut {
+    half4 colour [[color(0)]];
+    float place [[depth(any)]];
+};
+fragment OverOut smoke_over_fragment(WholeVertex in [[stage_in]], constant GpuFrame& f [[buffer(2)]], constant SmokeArea& area [[buffer(5)]],
+                                     texture2d<half> smoke [[texture(9)]], texture2d<float> places [[texture(10)]]) {
     constexpr sampler smooth_sampler(filter::linear, address::clamp_to_edge);
-    constexpr sampler nearest(filter::nearest, address::clamp_to_edge);
-    const float2 place = in.position.xy / area.step, size = float2(smoke.get_width(), smoke.get_height());
-    const half4 blended = smoke.sample(smooth_sampler, place / size);
-    if (all(blended == 0)) return {half4(0)};
-    // Take the points that lie on the same surface as this pixel, or smoke would spill over whatever stands in front.
-    const float here = depth.sample(nearest, in.position.xy * f.screen.zw);
-    const float2 corner = floor(place - 0.5f), part = place - 0.5f - corner;
-    const uint2 last = uint2(ceil(f.screen.xy / area.step)) - 1;
-    half4 sum = 0;
-    float weights = 0;
-    for (uint i = 0; i < 4; ++i) {
-        const float2 step_by = float2(i & 1, i >> 1);
-        const uint2 at = min(uint2(max(corner + step_by, 0.f)), last);
-        const float2 share = mix(1 - part, part, step_by);
-        const float weight = (share.x * share.y + 1e-3f) / (0.03f + abs(smoke_depth(at, area.step, depth) - here) / (here + 1e-4f));
-        sum += smoke.read(at) * half(weight);
-        weights += weight;
-    }
-    return {sum / half(weights)};
+    const float2 at = min(in.position.xy * f.screen.zw * area.points, area.points - 0.5f) / float2(smoke.get_width(), smoke.get_height());
+    const half4 c = smoke.sample(smooth_sampler, at);
+    const bool hides_all = c.w >= 0.985h;
+    if (kSolid ? !hides_all : hides_all || all(c == 0)) discard_fragment();
+    return {kSolid ? half4(c.xyz / max(c.w, 0.5h), 1) : c, places.sample(smooth_sampler, at).x};
 }

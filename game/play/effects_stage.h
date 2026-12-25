@@ -32,6 +32,7 @@ private:
         CameraPose camera;
         std::vector<float> pictures;  // In seconds.
         std::function<void(float seconds)> each;
+        bool lawn = false;  // With the patch of grass.
     };
     explicit EffectsStage(Scene& scene) : effects_(scene) {}
     // Once, in the first frame after `when`.
@@ -50,6 +51,7 @@ private:
     PropsOnShow props_;
     Thing things_[kThings];
     std::unique_ptr<Solids> solids_;
+    size_t lawn_ = 0;  // Which of the scene's instances is the grass.
     float before_ = 0, now_ = 0, clock_ = 0;
 };
 

@@ -21,7 +21,7 @@ CameraPose looking_at(float3 target, float side, float height, float distance) {
     return c;
 }
 
-// A patch of grass, until the maps have their own.
+// A patch of grass, until the maps have their own. Only some scenes show it, because it would stand in front of others.
 void add_lawn(Scene& scene) {
     std::minstd_rand random(7);
     const auto between = [&](float a, float b) { return a + (b - a) * float(random() % 10000) / 10000; };
@@ -57,7 +57,7 @@ void add_lawn(Scene& scene) {
     i.transform = translation(kLawn);
     i.mesh = mesh.simpler;
     i.material = uint32_t(scene.materials.size());
-    i.cutout = i.grass = true;
+    i.cutout = i.grass = i.moves = true;
     scene.meshes.push_back(mesh);
     scene.materials.push_back(m);
     scene.instances.push_back(i);
@@ -68,10 +68,12 @@ void add_lawn(Scene& scene) {
 std::unique_ptr<EffectsStage> EffectsStage::create(const std::string& content, Scene& scene, std::string& error) {
     MapFile map;
     if (!load_map(content, MapId::kVillage, map, error) || !load_map_scene(content, map, scene, error)) return nullptr;
+    const size_t lawn = scene.instances.size();
     add_lawn(scene);
     PropsOnShow props;
     if (!props.load(content, MapId::kVillage, kThings, scene, error)) return nullptr;
     std::unique_ptr<EffectsStage> stage(new EffectsStage(scene));
+    stage->lawn_ = lawn;
     stage->props_ = std::move(props);
     stage->solids_ = std::make_unique<Solids>(map.rules.solids, std::vector<SolidShape>{});
     scene.daylight.set(Phase::kActiveHunt);
@@ -91,6 +93,7 @@ void EffectsStage::run(Scene& scene, const Act& act, const OnFrame& on_frame) {
     effects_.clear();
     for (Thing& t : things_) t = {};
     before_ = now_ = 0;
+    scene.instances[lawn_].shown = act.lawn;
     size_t next = 0;
     while (next < act.pictures.size()) {
         before_ = now_, now_ += kFrame, clock_ += kFrame;
@@ -178,7 +181,7 @@ void EffectsStage::play(Scene& scene, const OnFrame& on_frame) {
     run(scene, {"grass", looking_at(kLawn + float3(0, 0.2f, 0), -10, 26, 3.7f), {0.10f, 1.2f, 1.7f}, [&](float) {
         const float k = saturate(now_ / 1.6f);
         show(scene, 0, amphora, kLawn + float3(-2.1f + 2.2f * k * k * (3 - 2 * k), 0, -0.1f), 0);
-    }}, on_frame);
+    }, true}, on_frame);
 }
 
 void EffectsStage::play_busiest(Scene& scene, const OnFrame& on_frame) {
@@ -187,10 +190,10 @@ void EffectsStage::play_busiest(Scene& scene, const OnFrame& on_frame) {
     run(scene, {"behind-smoke", looking_at(kStage + float3(0, 0.6f, 0), -10, 14, 2.4f), {1.0f}, [&](float) {
         at(0.02f, [&] { effects_.bang(kStage + float3(0, 0.4f, 0), 0); });
         show(scene, 0, barrel, kStage, 0);
-    }}, on_frame);
+    }, true}, on_frame);
     run(scene, {"inside-smoke", looking_at(kStage + float3(0, 0.6f, 0), -10, 20, 0.9f), {1.0f}, [&](float) {
         at(0.02f, [&] { effects_.bang(kStage + float3(0, 0.4f, 0), 0); });
-    }}, on_frame);
+    }, true}, on_frame);
     // A bang fills the screen with smoke right in front of the player, while six others fire and Props pop behind it.
     run(scene, {"busiest", looking_at(kStage + float3(0, 0.6f, 0), -10, 10, 2.6f), {2.0f}, [&](float seconds) {
         at(0.02f, [&] { effects_.bang(kStage + float3(0, 0.4f, 0), 0); });
@@ -203,7 +206,7 @@ void EffectsStage::play_busiest(Scene& scene, const OnFrame& on_frame) {
                 at(0.05f + float(i) * 0.1f + float(gun) * 0.015f, [&] { effects_.fire(gun, muzzle, {1, 0, 0}, rifle), effects_.eject(muzzle, {-0.4f, 1.7f, 1.9f}, rifle, 0); });
             effects_.hold(gun, muzzle, {1, 0, 0}, seconds);
         }
-    }}, on_frame);
+    }, true}, on_frame);
 }
 
 }  // namespace ph

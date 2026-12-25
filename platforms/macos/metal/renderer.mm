@@ -887,6 +887,8 @@ private:
         time_pass(d, mine, kCameraView - 1 + kPassMain);
         id<MTLRenderCommandEncoder> enc = [commands renderCommandEncoderWithDescriptor:d];
         enc.label = @"Main pass";
+        [enc setDepthStencilState:solid_depth_];
+        effects_.draw_wall(enc, slot, light_for_effects(mine));
         bind_geometry(enc, mine);
         [enc setFragmentBuffer:materials_ offset:0 atIndex:0];
         [enc setFragmentBuffer:lights_ offset:0 atIndex:1];
@@ -898,7 +900,6 @@ private:
         for (NSUInteger i = 0; i < 3; ++i) [enc setFragmentTexture:light_->bounce[i] atIndex:3 + i];
         [enc setFragmentTexture:light_->reflection atIndex:6];
         [enc setRenderPipelineState:surface_pipeline_];
-        [enc setDepthStencilState:solid_depth_];
         issue(enc, draws.hand, mine);  // First, because it hides what is behind it.
         issue(enc, draws.solid, mine);
         issue_holes(enc, hole_pipeline_, draws, mine);

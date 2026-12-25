@@ -22,7 +22,8 @@ int order_sprites(const std::vector<GpuSprite>& sprites, const GpuFrame& frame, 
 // draws in three steps, each a part of one list:
 //  1. what lies flat, such as ripples and bullet marks, the farthest first;
 //  2. smoke and wide soft light, into a smaller picture that then goes over the screen. It is soft, so that does not
-//     show. The nearest comes first, because whatever is behind thick smoke needs no work at all;
+//     show. The nearest comes first, because whatever is behind thick smoke needs no work at all. A renderer can make this
+//     picture before it draws the scene, and leave out whatever the smoke hides;
 //  3. sharp things, such as sparkles and flames, the farthest first. How much of each shows through the smoke in front
 //     of it is in glow.w.
 struct SpriteLayers {

@@ -107,14 +107,34 @@ struct OnScreen {
     float2 at;
     float reach = 0, away = 0;
 };
+// A part of the screen, in pixels from the top left.
+struct Part {
+    float2 from, to;
+};
 OnScreen on_screen(const GpuSprite& s, const GpuFrame& f) {
     const float4 c = f.view_projection * float4(s.at_size.xyz(), 1);
     const float w = max(c.w, 0.05f), size = max(s.at_size.w * sprite_reach(int(s.look.x), s.glow.w, s.look.y), sprite_follows(int(s.look.x)) ? s.along.w : 0.f);
     return {{(c.x / w * 0.5f + 0.5f) * f.screen.x, (0.5f - c.y / w * 0.5f) * f.screen.y}, size * f.projection.c[1].y / w * 0.5f * f.screen.y, c.w};
 }
-// How many pixels of the screen it covers.
-float area_of(const OnScreen& p, const GpuFrame& f) {
-    const float w = min(p.at.x + p.reach, f.screen.x) - max(p.at.x - p.reach, 0.f), h = min(p.at.y + p.reach, f.screen.y) - max(p.at.y - p.reach, 0.f);
+Part part_of(const OnScreen& p, const GpuFrame& f) {
+    return {{max(p.at.x - p.reach, 0.f), max(p.at.y - p.reach, 0.f)}, {min(p.at.x + p.reach, f.screen.x), min(p.at.y + p.reach, f.screen.y)}};
+}
+// The same for something that lies flat, by its corners.
+Part part_of_flat(const GpuSprite& s, const GpuFrame& f) {
+    const SpriteFrame frame = sprite_frame(s, f.camera_near.xyz(), {1, 0, 0}, {0, 1, 0});
+    Part part = {{f.screen.x, f.screen.y}, {0, 0}};
+    for (int i = 0; i < 4; ++i) {
+        const float3 corner = s.at_size.xyz() + frame.right * (i & 1 ? s.at_size.w : -s.at_size.w) + frame.up * (i & 2 ? s.at_size.w : -s.at_size.w);
+        const float4 c = f.view_projection * float4(corner, 1);
+        if (c.w < 0.05f) return {{0, 0}, {f.screen.x, f.screen.y}};  // It goes on behind the eye.
+        const float x = (c.x / c.w * 0.5f + 0.5f) * f.screen.x, y = (0.5f - c.y / c.w * 0.5f) * f.screen.y;
+        part = {{max(min(part.from.x, x), 0.f), max(min(part.from.y, y), 0.f)}, {min(max(part.to.x, x), f.screen.x), min(max(part.to.y, y), f.screen.y)}};
+    }
+    return part;
+}
+// How many pixels of the screen something round covers in there.
+float area_of(const Part& p) {
+    const float w = p.to.x - p.from.x, h = p.to.y - p.from.y;
     return w > 0 && h > 0 ? w * h * 0.79f : 0;
 }
 
@@ -130,22 +150,31 @@ SpriteLayers arrange_sprites(const std::vector<GpuSprite>& sprites, const GpuFra
     const auto is_smoke = [&](const GpuSprite& s, const OnScreen& p) {
         const int kind = int(s.look.x);
         // The flash of a bang covers most of the screen, and is soft at that size.
-        return kind == PH_SPRITE_PUFF || kind == PH_SPRITE_WISP || kind == PH_SPRITE_GLOW || (kind == PH_SPRITE_FLARE && area_of(p, f) > screen * 0.15f);
+        return kind == PH_SPRITE_PUFF || kind == PH_SPRITE_WISP || kind == PH_SPRITE_GLOW || (kind == PH_SPRITE_FLARE && area_of(part_of(p, f)) > screen * 0.15f);
     };
-    for (int i = 0; i < count; ++i)
-        if (sprite_lies_flat(int(all[size_t(i)].look.x))) out[layers.flat++] = all[size_t(i)];
+    for (int i = 0; i < count; ++i) {
+        const int kind = int(all[size_t(i)].look.x);
+        if (sprite_lies_flat(kind) && kind != PH_SPRITE_SHOCK) out[layers.flat++] = all[size_t(i)];
+    }
     float work = 0;
+    const auto add_smoke = [&](const GpuSprite& s, const OnScreen& p, const Part& part, float share) {
+        const float area = area_of(part) * share;
+        if (area <= 0) return;
+        work += area / screen;
+        layers.from = {min(layers.from.x, part.from.x), min(layers.from.y, part.from.y)};
+        layers.to = {max(layers.to.x, part.to.x), max(layers.to.y, part.to.y)};
+        places[size_t(layers.smoke)] = p;
+        out[layers.flat + layers.smoke++] = s;
+    };
     for (int i = count - 1; i >= 0; --i) {
         const GpuSprite& s = all[size_t(i)];
         const OnScreen p = on_screen(s, f);
-        if (sprite_lies_flat(int(s.look.x)) || !is_smoke(s, p)) continue;
-        const float area = area_of(p, f);
-        if (area <= 0) continue;
-        work += area / screen;
-        layers.from = {max(min(layers.from.x, p.at.x - p.reach), 0.f), max(min(layers.from.y, p.at.y - p.reach), 0.f)};
-        layers.to = {min(max(layers.to.x, p.at.x + p.reach), f.screen.x), min(max(layers.to.y, p.at.y + p.reach), f.screen.y)};
-        places[size_t(layers.smoke)] = p;
-        out[layers.flat + layers.smoke++] = s;
+        if (!sprite_lies_flat(int(s.look.x)) && is_smoke(s, p)) add_smoke(s, p, part_of(p, f), 1);
+    }
+    // The ring of a bang runs along the ground, under all smoke. It is soft too, and half of its square is empty.
+    for (int i = count - 1; i >= 0; --i) {
+        const GpuSprite& s = all[size_t(i)];
+        if (int(s.look.x) == PH_SPRITE_SHOCK) add_smoke(s, on_screen(s, f), part_of_flat(s, f), 0.5f);
     }
     for (const int step : {2, 3, 4, 6, 8}) {
         layers.step = step;
@@ -157,8 +186,11 @@ SpriteLayers arrange_sprites(const std::vector<GpuSprite>& sprites, const GpuFra
         GpuSprite s = all[size_t(i)];
         const OnScreen p = on_screen(s, f);
         if (sprite_lies_flat(int(s.look.x)) || is_smoke(s, p)) continue;
+        // Flames are deep, so smoke only hides them once it is well in front. Otherwise the dust of a hit would hide its flash.
+        const int kind = int(s.look.x);
+        const float front = p.away - (kind == PH_SPRITE_FLARE || kind == PH_SPRITE_TONGUE ? max(s.at_size.w, 0.15f) : 0.f);
         float shows = 1;
-        for (int j = 0; j < layers.smoke && places[size_t(j)].away < p.away && shows > 0.01f; ++j) {
+        for (int j = 0; j < layers.smoke && places[size_t(j)].away < front && shows > 0.01f; ++j) {
             const GpuSprite& puff = smoke[j];
             if (int(puff.look.x) != PH_SPRITE_PUFF) continue;
             const float2 off = (p.at - places[size_t(j)].at) * (sprite_reach(PH_SPRITE_PUFF, puff.glow.w, puff.look.y) / max(places[size_t(j)].reach, 1.f));
