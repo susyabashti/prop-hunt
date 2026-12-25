@@ -7,7 +7,7 @@ const el = (tag, props = {}, ...kids) => {
   n.append(...kids.filter((k) => k != null));
   return n;
 };
-const { whistles, maps, guns, melee, cases, moments, music } = await (await fetch('catalog.json')).json();
+const { whistles, maps, guns, hits, melee, cases, moments, music } = await (await fetch('catalog.json')).json();
 
 // ------------------------------------------------------------ playing
 
@@ -338,7 +338,7 @@ function weapon(g) {
       reviewBox(g.id, g.name)));
 }
 
-const allWeapons = [...guns, ...melee, cases];
+const allWeapons = [...guns, hits, cases, ...melee];
 function showWeapons() {
   return [head('Made again from real guns', 'New and old side by side, just as the game plays them. Quiet ones are turned up here, both by the same amount.', approveAll(allWeapons.map((g) => g.id), 'weapon sounds')),
     el('div', { className: 'wrap cards' }, ...allWeapons.map(weapon))];

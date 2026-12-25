@@ -62,9 +62,9 @@ def write_credits(folder, made):
     lines = ["# Where the sounds come from", "",
              "Written by `art/audio/build.py`. Every sound and all the music was made for this game by the code in",
              "`art/audio`. Some of it is built on the recordings below. All of them may be changed, published and sold with",
-             "the game. Those marked CC BY 4.0 ask for their makers to be named, here and on the game's Credits page",
+             "the game. Those marked CC BY ask for their makers to be named, here and on the game's Credits page",
              "(`content/licences/licences.json`). The others are in the public domain. We name them because they earned it.", "",
-             "The licences: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).", ""]
+             "The licences: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).", ""]
     for name, lib in sources.LIBRARIES.items():
         used = {file for rows in by_sound.values() for library, file in rows if library == name}
         lines += [f"- **{lib['title']}** by {lib['by']}. {lib['licence']} {len(used)} recordings used. <{lib['page']}>"]

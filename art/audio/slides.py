@@ -7,13 +7,14 @@ pieces that overlap, with real grit thrown in, so it never repeats a stroke.
 """
 import numpy as np
 
-from impacts import chips, kenney, real, unit
+from impacts import kenney, real, unit
 from kit import dsp
 from kit.bank import sound
-from kit.dsp import curve, decay, noise, place, seconds, tone
+from kit.dsp import curve, place, seconds
 from kit.sources import foley, take
 from movement import SURFACES, heel
 from places import at, seamless, slow
+from struck import RUBBLE, cut
 
 # Seconds from the last stride until boot, shin and hip are on the ground, as in the Hunters' animations.
 # The hip's is in game/sim/slide.h too.
@@ -75,8 +76,9 @@ def crumbs(rng, s, recordings, rate, length=0.04, speed=1.0):
 
 
 def weight(rng, s, low, high, bumps):
-    """A body on uneven ground: what is felt more than heard."""
-    x = dsp.bandpass(noise(s, rng, -3), low, high)
+    """A body on uneven ground: what is felt more than heard. The same strokes, much slower and so much deeper."""
+    x = dsp.lowpass(dsp.highpass(drag(rng, s, "coarse", 0.42), low), high)
+    x = x / (np.sqrt(np.mean(x ** 2)) + 1e-9) * 0.2
     return x * slow(rng, s, 1 / bumps, 0.25, 1.0) ** 1.4
 
 
@@ -115,7 +117,7 @@ def scrape(rng, surface, s):
         parts = [(-7, dsp.highpass(cloth, 600)), (-5, sheet), (-6, hard), (-14, dsp.lowpass(drag(rng, s, "blade", 0.8), 6500) * skips), (-13, rattle), (-10, weight(rng, s, 80, 300, 15))]
     else:
         spray = crumbs(rng, s, recorded(SPLASHES), 42, 0.13, 1.1)
-        sheet = dsp.bandpass(noise(s, rng, -2), 900, 6500) * slow(rng, s, 0.07, 0.4, 1.0)
+        sheet = crumbs(rng, s, recorded(SPLASHES), 30, 0.30, 0.9)
         parts = [(-2, spray), (-10, sheet), (-7, dsp.lowpass(coarse, 2200)), (-10, dsp.lowpass(hard, 3000)), (-10, weight(rng, s, 70, 260, 11))]
     return sum(at(level, x) for level, x in parts)
 
@@ -132,14 +134,14 @@ def going_down(rng, surface, i):
     push = push / np.sqrt(np.mean(push ** 2)) * 0.13 * curve([(0, 0), (HIP - 0.02, 0), (HIP + 0.03, 1.25), (HIP + 0.14, 0.95), (HIP + 0.48, 0.38), (s, 0)], s)
     boot = dsp.highpass(scrape(rng, surface, 0.45), 450)  # Only a sole, so without the weight of the body.
     boot = boot / np.sqrt(np.mean(boot ** 2)) * 0.13 * curve([(0, 0), (0.03, 0.26), (SHIN - BOOT, 0.34), (HIP - BOOT, 0.50), (0.45, 0)], 0.45)
-    drop = tone(curve([(0, 112), (0.10, 50)], 0.2, "exp")) * decay(0.2, 0.15, 0.002)
+    drop = dsp.lowpass(cut([("185536", 0.165, 0.45)], 0, 0.8), 900)
     hip = {"soft": 0.75, "water": 0.7}.get(surface, 1.0)
     parts = [(0, heel(rng, surface, i), 0.42), (0, push, 1), (BOOT, boot, 1), (0.03, unit(foley(f"rpg-audio/cloth{1 + i % 4}")), 0.18),
              (BOOT, heel(rng, surface, i + 1), 0.22), (SHIN, unit(kenney("impactSoft_medium", i, rng, 1.05)), 0.20),
              (HIP, unit(dsp.lowpass(kenney("impactPunch_heavy", i, rng, 0.9), 1500)), 0.62 * hip), (HIP, unit(kenney("impactSoft_heavy", i, rng, 0.95)), 0.40), (HIP, drop, 0.62 * hip),
              (HIP + 0.012, heel(rng, surface, i + 2), 0.38), (HIP + 0.015, gear(rng, i), 0.24), (HIP + 0.11, gear(rng, i + 1), 0.12)]
     if surface == "stone":
-        parts += [(HIP + 0.02, chips(rng, 0.5, 150, 1800, 9000, 0.0025), 0.13)]
+        parts += [(HIP + 0.02, cut(RUBBLE, i, 1.05, low=600), 0.13)]
     if surface == "water":
         parts += [(HIP - 0.01, real("opengameart/splash-5", rng.uniform(0.85, 1.0)), 0.75), (HIP + 0.05, real("opengameart/splash-2", rng.uniform(0.95, 1.1)), 0.45)]
     if surface == "wood":

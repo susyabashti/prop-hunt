@@ -10,7 +10,8 @@ approved by ear on 25 December 2026, except for the slides and everything a weap
 | `guns.py` | The shots: how they are put together from recordings of real ones, and their echo |
 | `handling.py` | Magazines, bolts, pumps and triggers, each with the moment it lands |
 | `weapons.py` | Cases, near misses, the karambit and the mallet |
-| `impacts.py`, `movement.py`, `actions.py` | What bullets hit, steps and moving Props, decoys, flashes and the clock |
+| `struck.py` | Everything that is hit or breaks, for each material |
+| `impacts.py`, `movement.py`, `actions.py` | What a Hunter hears when a shot hits a Prop, steps and moving Props, decoys, flashes and the clock |
 | `slides.py` | A Hunter slides: going down, scraping along and getting up, on every kind of ground |
 | `interface.py`, `places.py`, `music.py` | Menus, the sound of each place, and the score |
 | `kit/` | Filters, echo and levels, struck materials, the small orchestra, and where recordings come from |

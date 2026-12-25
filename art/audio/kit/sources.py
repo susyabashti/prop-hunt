@@ -72,10 +72,29 @@ LIBRARIES = {
         folders=["/licenses/lavender-cc0-sounds/LICENSE"] + [f"/sounds/lavender-cc0-sounds/{pack}/" for pack in (
             "25-CC0-mud-sfx", "40-cc0-water-splash-slime-sfx", "75-cc0-breaking-falling-hit-sfx", "80-CC0-RPG-SFX", "100-cc0-sfx-2", "100-CC0-wood-metal-SFX")]),
     "freesound": dict(
-        title="Recordings from Freesound", by="chris_81 (gunshot indoors) and JakLocke (Bullets dropping to floor 3)",
-        page="https://huggingface.co/datasets/benjamin-paine/freesound-laion-640k", licence="CC0 1.0 (chris_81) and CC BY 4.0 (JakLocke). Cut and filtered here.", named=True,
+        title="Recordings from Freesound", by="JakLocke (Bullets dropping to floor 3), rakurka (Incoming Ricochets), lsprice (los33), jorickhoofd (Dropping glass shard 4), Troutpack (glass fall break), chris_81, wavecal22, LampEight, gevaroy, Pablobd, craigsmith, mickyman5000, nellylongarms, Sheyvan, martian, simon.danielsson and vero.marengere",
+        page="https://huggingface.co/datasets/benjamin-paine/freesound-laion-640k", licence="CC BY 4.0 (JakLocke, jorickhoofd, Troutpack), CC BY 3.0 (rakurka, lsprice), CC0 1.0 (the others). Cut and filtered here.", named=True,
         rows={  # Where each is kept in that public copy of Freesound's free recordings: https://freesound.org/s/<number>
-            "388051.flac": (329, "a40ad54bd7ab343474aaa7eac53485147c6a5ff6c58fadff56b11be8dadc1bca"), "412259.flac": (3635, "2a4ba45b32f5388a89053ccecc094e9f6afe2d6250459f6756ab53d02759ff4c")}),
+            "388051.flac": ("train", 329, "a40ad54bd7ab343474aaa7eac53485147c6a5ff6c58fadff56b11be8dadc1bca"),
+            "412259.flac": ("train", 3635, "2a4ba45b32f5388a89053ccecc094e9f6afe2d6250459f6756ab53d02759ff4c"),
+            "109958.flac": ("train", 2579, "a9ba50537d334bb75d7e12b46f055bbc623b66941f5198ee2917e922503bd42e"),  # Incoming Ricochets, by rakurka, CC BY 3.0
+            "88948.flac": ("test", 1364, "d68d14c1de94e6d52d84dafe5e4ab0b45f3fe7bfaf5e54548c32ecee77f5c962"),  # los33, by lsprice, CC BY 3.0
+            "179258.flac": ("train", 402, "8afe734f43f8fe456c82a683ace9794f231e4fe355bc06a1336068d5a3c6a078"),  # Dropping glass shard 4, by jorickhoofd, CC BY 4.0
+            "537435.flac": ("train", 393, "db1d575aff53f5f9ccf787ae380c0e588196420660e44a2aba4207fc2fb676e0"),  # Wood Chop 8, by wavecal22, CC0
+            "537436.flac": ("train", 555, "aefd67a9a628428c309882445325406dcf119231d385858cbb0da87f123f4aca"),  # wood crackling-14, by wavecal22, CC0
+            "400645.flac": ("train", 108, "89808889b4c9881c0b9ab3498377be5d8c53857edc9b5342e3ca68547f39be95"),  # Wood panel board cracking snapping long, by LampEight, CC0
+            "173576.flac": ("test", 2628, "91664d26c5853838cab44b5a657f26228661a06b9b91ae0d0fa0fcf2c944cc05"),  # 006, by gevaroy, CC0
+            "173585.flac": ("train", 218, "7999deb947df5a0858c0fc4fbdf4642b80f8506420753687164eb821e2f0ddb1"),  # 025, by gevaroy, CC0
+            "502999.flac": ("train", 76, "bd2517b5833fd10b49fb89bde1bb22e2bafff4c3d5ca8e1e9afb17119700c6fb"),  # Wine bottles bouncing and breaking, by Pablobd, CC0
+            "438328.flac": ("test", 1023, "746db533a508787a685fbc05d52c290dd35731f3680b0f64aa52d25bae9d1d73"),  # G26-11-Glass Globe Break, by craigsmith, CC0
+            "340536.flac": ("train", 480, "aa18dc80c1fbd076536426d38d9de9b514e9feb886cf730e7f309dae31805b1b"),  # Metallic Hits Various, by mickyman5000, CC0
+            "627525.flac": ("train", 577, "4af357e2dbe54e6885ea4b8091f567cfdea36754c1706708b2bea988314a65a9"),  # metal polyhedron hit, by nellylongarms, CC0
+            "569738.flac": ("test", 3361, "2eba6f42721822f5bfb72d34f702d40cd8888d43a87f16bee95c07be2550d77a"),  # Gravel Stone Dirt Debris Falling Small 1 5, by Sheyvan, CC0
+            "185536.flac": ("test", 3064, "cc8888ba621960ac5d83b2eaafdcee69ec5e81fae12319fbf015c132610faf51"),  # sandbag punch single4, by martian, CC0
+            "460697.flac": ("test", 1065, "19bd23c5ff6c7197765d30861d8531a449e365c70d90f5376d9f8470bf1d33d6"),  # General-007, by simon.danielsson, CC0
+            "524524.flac": ("train", 2354, "d3a2d110895b9894e34db35b78fa001239d8bbe9b8bfc526805ad2d29247976d"),  # Water Splash in Lake 05, by vero.marengere, CC0
+            "590126.flac": ("train", 3211, "bb28586e29e55ed4b14d511f44b62d385c9caffc388adcfbb93ceecd95355944"),  # glass fall break, by Troutpack, CC BY 4.0
+        }),
     "whistling": dict(
         title="People whistling, from Wikimedia Commons", by="TwoWings, stilgar, Makemi and El aprendelenguas",
         page="https://commons.wikimedia.org/wiki/Category:Whistling", licence="Released into the public domain by each of them.",
@@ -187,8 +206,8 @@ def fetch(name):
         return home
     if "rows" in lib:
         with tempfile.TemporaryDirectory(dir=HOME) as scratch:
-            for file, (row, digest) in lib["rows"].items():
-                where = f"https://datasets-server.huggingface.co/rows?dataset={lib['page'].split('datasets/')[1]}&config=default&split=train&offset={row}&length=1"
+            for file, (split, row, digest) in lib["rows"].items():
+                where = f"https://datasets-server.huggingface.co/rows?dataset={lib['page'].split('datasets/')[1]}&config=default&split={split}&offset={row}&length=1"
                 data = download(json.loads(download(where))["rows"][0]["row"]["audio"][0]["src"])
                 if hashlib.sha256(data).hexdigest() != digest:
                     raise ValueError(f"{file} is not the recording these sounds were made from")
