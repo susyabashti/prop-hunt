@@ -100,6 +100,12 @@ int order_sprites(const std::vector<GpuSprite>& sprites, const GpuFrame& f, GpuS
     return int(count - skip);
 }
 
+void keep_from_glaring(GpuSprite* sprites, int count, float eye) {
+    if (eye <= 1) return;
+    for (int i = 0; i < count; ++i)
+        if (sprite_shines(int(sprites[i].look.x))) sprites[i].glow = float4(sprites[i].glow.xyz() / eye, sprites[i].glow.w);
+}
+
 namespace {
 
 // Where a sprite is on the screen: its middle in pixels from the top left, how far it reaches, and how far away it is.

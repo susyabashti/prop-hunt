@@ -179,8 +179,25 @@ void EffectsStage::play(Scene& scene, const OnFrame& on_frame) {
     static const Material kinds[] = {Material::kStone, Material::kWood, Material::kMetal, Material::kCeramic, Material::kGlass, Material::kPlaster};
     run(scene, {"bullet-hits", looking_at(kStage + float3(0, 0, 0), -20, 40, 3.1f), {0.54f, 1.0f, 1.5f, 3.0f}, [&](float) {
         for (int i = 0; i < 6; ++i)
-            at(0.5f + float(i) * 0.1f, [&] { effects_.impact(kStage + float3(float(i % 3 - 1) * 0.8f, 0, i < 3 ? -0.5f : 0.4f), {0, 1, 0}, kinds[i], true); });
+            at(0.5f + float(i) * 0.1f, [&] { effects_.impact(kStage + float3(float(i % 3 - 1) * 0.8f, 0, i < 3 ? -0.5f : 0.4f), {0, 1, 0}, kinds[i], rifle, true); });
     }}, on_frame);
+
+    // What each gun leaves in a plastered wall, from close by. The same order as in weapon_table().
+    run(scene, {"bullet-holes", looking_at({-16, 1.5f, 6}, 0, 0, 1.2f), {0.54f, 3.5f}, [&](float) {
+        float across = -16.7f;
+        for (int w = 0; w < int(weapon_table().size()); ++w, across += 0.23f)
+            for (int i = 0; i < 3; ++i) at(0.5f, [&] { effects_.impact({across, 1.3f + 0.2f * float(i), 6}, {0, 0, 1}, Material::kPlaster, w, true); });
+    }}, on_frame);
+
+    // In a room without daylight, a metre from the wall. The eye has adjusted to the dark, but not to the shot.
+    for (const char* gun : {"desert-eagle", "ak-47"}) {
+        const std::string name = std::string("indoors-") + gun;
+        CameraPose camera;
+        camera.position = {-15.5f, 1.6f, -5.4f}, camera.field_of_view = 60;
+        run(scene, {name.c_str(), camera, {0.45f, 0.508f, 0.525f, 0.60f}, [&](float) {
+            at(0.5f, [&] { effects_.fire(1, camera.position + float3(0.16f, -0.12f, -0.7f), {0, 0, -1}, find_weapon(gun)); });
+        }}, on_frame);
+    }
 
     run(scene, {"landing", looking_at(kStage + float3(0.1f, 0.5f, 0), -10, 11, 5), {0.55f, 0.65f, 0.90f, 1.3f}, [&](float) {
         const float height = max(1.2f * (0.5f - now_) * 4, 0.f);
