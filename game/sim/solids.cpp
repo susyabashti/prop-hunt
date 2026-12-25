@@ -1,8 +1,7 @@
 #include "sim/solids.h"
 
-#include <Jolt/Jolt.h>
+#include "sim/jolt.h"
 
-#include <Jolt/Core/Factory.h>
 #include <Jolt/Physics/Collision/CastResult.h>
 #include <Jolt/Physics/Collision/CollideShape.h>
 #include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
@@ -12,7 +11,6 @@
 #include <Jolt/Physics/Collision/Shape/ConvexHullShape.h>
 #include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
 #include <Jolt/Physics/Collision/ShapeCast.h>
-#include <Jolt/RegisterTypes.h>
 
 #include <algorithm>
 #include <functional>
@@ -23,21 +21,9 @@ namespace {
 constexpr int kSides = 20;            // Around cylinders and capsules.
 constexpr float kRounding = 0.004f;   // How much Jolt may round corners. Small, so hits match what is seen.
 
-JPH::Vec3 to_jolt(float3 v) { return {v.x, v.y, v.z}; }
-JPH::Quat to_jolt(Quat q) { return JPH::Quat(q.x, q.y, q.z, q.w).Normalized(); }
-float3 from_jolt(JPH::Vec3Arg v) { return {v.GetX(), v.GetY(), v.GetZ()}; }
+}  // namespace
 
-void start_jolt() {
-    static const bool started = [] {
-        JPH::RegisterDefaultAllocator();
-        JPH::Factory::sInstance = new JPH::Factory();
-        JPH::RegisterTypes();
-        return true;
-    }();
-    (void)started;
-}
-
-JPH::RefConst<JPH::Shape> build(const SolidShape& s, uint64_t user_data) {
+JPH::RefConst<JPH::Shape> build_solid(const SolidShape& s, uint64_t user_data) {
     const float3 half = s.size * 0.5f;
     JPH::Ref<JPH::Shape> result;
     if (s.kind == SolidShape::Kind::kBox) {
@@ -73,6 +59,8 @@ JPH::RefConst<JPH::Shape> build(const SolidShape& s, uint64_t user_data) {
     result->SetUserData(user_data);
     return result.GetPtr();
 }
+
+namespace {
 
 // Our poses are at the centre of the base. Jolt's are at the centre of mass.
 JPH::Mat44 place(const JPH::Shape& shape, const SolidShape& s, const Pose& p) {
@@ -152,14 +140,14 @@ bool Skip::skips(const Body& b) const {
 Solids::Solids(const std::vector<StaticSolid>& map, const std::vector<SolidShape>& shapes) : shapes_(shapes), geometry_(std::make_unique<Geometry>()) {
     start_jolt();
     for (const SolidShape& s : shapes) {
-        geometry_->shapes.push_back(build(s, 0));
+        geometry_->shapes.push_back(build_solid(s, 0));
         // A round bottom would catch on every kerb, so capsules get around on a flat one.
         const bool round = s.kind == SolidShape::Kind::kCapsule;
-        geometry_->movers.push_back(round ? build({SolidShape::Kind::kCylinder, s.size}, 0) : geometry_->shapes.back());
+        geometry_->movers.push_back(round ? build_solid({SolidShape::Kind::kCylinder, s.size}, 0) : geometry_->shapes.back());
     }
     JPH::StaticCompoundShapeSettings all;
     for (const StaticSolid& s : map) {
-        JPH::RefConst<JPH::Shape> shape = build(s.shape, geometry_->materials.size());
+        JPH::RefConst<JPH::Shape> shape = build_solid(s.shape, geometry_->materials.size());
         geometry_->materials.push_back(s.material);
         geometry_->see_through.push_back(s.see_through);
         const JPH::Quat turn = to_jolt(s.pose.turn);
@@ -281,6 +269,21 @@ bool Solids::clear(float3 from, float3 direction, float length, const Skip& skip
     const JPH::RayCast ray{geometry_->map_place.InversedRotationTranslation() * to_jolt(from), to_jolt(direction * length)};
     JPH::RayCastResult found;
     return !geometry_->map->CastRay(ray, {}, found);
+}
+
+float Solids::light(float3 from, float3 direction, float length, float3& normal) const {
+    constexpr float kStep = 0.12f;
+    Skip skip;
+    skip.all_bodies = true;
+    RayHit hit;
+    float done = 0;
+    for (int i = 0; i < 8 && done < length; ++i) {
+        if (!ray(from + direction * done, direction, length - done, skip, hit)) return length;
+        done += hit.distance;
+        if (!hit.see_through) return normal = hit.normal, done;
+        done += kStep;
+    }
+    return length;
 }
 
 bool Solids::ray(float3 from, float3 direction, float length, const Skip& skip, RayHit& hit) const {

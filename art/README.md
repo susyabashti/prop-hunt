@@ -12,6 +12,7 @@ to [`content/`](../content/).
 | `maps/` | Layouts of the three maps, and the page that shows one for approval |
 | `weapons/` | Weapons and finishes |
 | `screens/` | Menu and HUD designs |
+| `effects/` | The page that shows smoke, flashes, debris and splashes for approval |
 | `audio/` | Sounds and music, as the code that makes them |
 
 Create a folder when its first file lands.

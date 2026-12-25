@@ -1,0 +1,252 @@
+// Smoke, flames, sparkles, splashes and bullet marks: everything in Scene::sprites. This file only puts the
+// squares in place and gathers the light on them. How each one looks is in render/sprites.h, and why there are three
+// layers is in render/billow.h.
+#include "common.h"
+#include "render/reach.h"
+#include "render/sprites.h"
+
+// Each layer has its own copy of the shaders, with only the kinds it can hold.
+constant int kLayer [[function_constant(0)]];
+constant constexpr int kFlat = 0, kSmoke = 1;  // And 2 for sharp things.
+
+struct SpriteVertex {
+    float4 position [[position]];
+    float2 p;                   // From -1 to 1 across the square.
+    float away;                 // How far it is from the eye, along the view.
+    float3 sun;                 // Dimmed at each corner by itself, so a shadow can fall across a puff.
+    float4 air;                 // The light of the air in front of it, and how much shines through that.
+    float3 to_sun [[flat]];
+    float3 up [[flat]];
+    float3 above [[flat]];
+    float3 below [[flat]];
+    float3 to_flash [[flat]];
+    float3 flash [[flat]];
+    float blur [[flat]];        // Which size of the billow picture fits.
+    uint which [[flat]];
+};
+
+inline float3 seen_from(SpriteFrame s, float3 d) { return float3(dot(s.right, d), dot(s.up, d), dot(s.front, d)); }
+
+inline void add_lamp(GpuLight lamp, float power, float3 at, thread float3& way, thread float3& light) {
+    float3 to_lamp;
+    const float3 one = lamp_light(lamp, at, to_lamp) * power;
+    if (one.x + one.y + one.z <= 0) return;
+    way += to_lamp * luminance(one);
+    light += one;
+}
+
+vertex SpriteVertex sprite_vertex(uint vid [[vertex_id]], uint iid [[instance_id]], const device GpuSprite* sprites [[buffer(0)]],
+                                  const device GpuLight* lamps [[buffer(1)]], constant GpuFrame& f [[buffer(3)]], constant float& step [[buffer(4)]],
+                                  depth2d_array<float> shadow [[texture(0)]], texture3d<float> air [[texture(2)]],
+                                  texture3d<float> bounce_red [[texture(3)]], texture3d<float> bounce_green [[texture(4)]],
+                                  texture3d<float> bounce_blue [[texture(5)]]) {
+    const GpuSprite s = sprites[iid];
+    const int kind = int(s.look.x);
+    const float3 eye = f.camera_near.xyz, middle = s.at_size.xyz;
+    const SpriteFrame frame = sprite_frame(s, eye, float3(f.view[0][0], f.view[1][0], f.view[2][0]), float3(f.view[0][1], f.view[1][1], f.view[2][1]));
+    // Eight corners fit round things more closely than four. Those that follow a direction do fill a whole rectangle.
+    constexpr float kIn = 0.41421356f;
+    constexpr float2 corners[8] = {{-kIn, -1}, {kIn, -1}, {-1, -kIn}, {1, -kIn}, {-1, kIn}, {1, kIn}, {-kIn, 1}, {kIn, 1}};
+    const float2 p = (sprite_follows(kind) ? sign(corners[vid]) : corners[vid]) * sprite_reach(kind, s.glow.w, s.look.y);
+    const float3 across = frame.right * (p.x * frame.half_size.x) + frame.up * (p.y * frame.half_size.y), at = middle + across;
+
+    SpriteVertex out;
+    out.position = f.view_projection * float4(at, 1);
+    out.p = p;
+    out.away = out.position.w;
+    out.which = iid;
+    const float middle_away = max((f.view_projection * float4(middle, 1)).w, 0.05f);
+    // Only the depth changes here, never the place on the screen.
+    if (kLayer == kSmoke) out.position.z = 0.5f * out.position.w;  // Nothing is tested against it.
+    // Things that lie flat come a little closer, so that they do not sink into what they lie on.
+    else if (kLayer == kFlat) out.position.z /= max(1 - 0.004f - 0.012f / max(out.away, 0.05f), 0.5f);
+    else out.position.z /= clamp(1 - sprite_bulge(kind, float2(0), s.at_size.w) / middle_away, min(1.f, 2 * f.camera_near.w / middle_away), 1.f);
+
+    const float3 lifted = kLayer == kFlat ? s.along.xyz * 0.04f : float3(0);
+    float lit = 0;
+    for (int i = 1; i <= 3; ++i) lit += sun_visible_hard(middle + across * (0.3f * float(i)) + lifted, max(out.away, 0.f), shadow, f);
+    out.sun = f.sun_colour.xyz * (lit / 3);
+    out.to_sun = seen_from(frame, f.sun_direction.xyz);
+    out.up = seen_from(frame, float3(0, 1, 0));
+    const BounceLight bounce = {bounce_red, bounce_green, bounce_blue};
+    const float3 least = f.open_average.xyz * 0.03f;  // As surfaces get in the darkest corners.
+    out.above = max(bounce_light(bounce, middle, float3(0, 1, 0), f), least);
+    out.below = max(bounce_light(bounce, middle, float3(0, -1, 0), f), least);
+
+    float3 way = 0, light = 0;
+    // Smoke hangs right at the muzzle, where the light of a point would burn it out to a blob. So for smoke a flash is
+    // a ball of light, which gives no more than twice what it gives at a metre.
+    const float ball = kind == PH_SPRITE_PUFF || kind == PH_SPRITE_WISP ? 0.5f : 0.02f;
+    for (uint i = 0; i < uint(f.time_frame.w); ++i) {
+        const float3 way_there = middle - f.flashes[i].position_radius.xyz;
+        const float away2 = length_squared(way_there), passes = away2 < 0.01f ? 1.f : float(flash_passes(f.flashes[i], half3(way_there)));
+        add_lamp({f.flashes[i].position_radius, f.flashes[i].colour}, passes * (away2 + 0.02f) / (away2 + ball), middle, way, light);
+    }
+    for (uint i = 0; i < uint(f.time_frame.z); ++i) add_lamp(lamps[i], f.lamp_power[i / 4][i % 4], middle, way, light);
+    out.to_flash = seen_from(frame, unit_or(way, float3(0, 1, 0)));
+    out.flash = light / M_PI_F;
+
+    constexpr sampler smooth_sampler(filter::linear, address::clamp_to_edge);
+    const float2 on_screen = float2(out.position.x, -out.position.y) / max(out.away, 0.05f) * 0.5f + 0.5f;
+    out.air = air.sample(smooth_sampler, float3(on_screen, saturate(air_slice(out.away, f))), level(0));
+
+    // A square shows about a third of the picture from its middle to its side.
+    const float points = s.at_size.w * f.projection[1][1] / middle_away * 0.5f * f.screen.y / (kLayer == kSmoke ? step : 1.f);
+    out.blur = max(log2(256 * 0.32f / max(points, 1.f)), 0.f);
+    return out;
+}
+
+inline float4 billow_at(SpriteVertex in, GpuSprite s, texture2d<float> billow) {
+    constexpr sampler repeats(filter::linear, mip_filter::linear, address::repeat);
+    float4 b = billow.sample(repeats, billow_place(int(s.look.x), in.p, s.look.z, s.look.y), level(in.blur));
+    b.xy = b.xy * 2 - 1;
+    return b;
+}
+inline SpriteLight light_on(SpriteVertex in) { return {in.to_sun, in.sun, in.up, in.above, in.below, in.to_flash, in.flash}; }
+inline float3 seen_through_air(SpriteVertex in, float4 c) { return min(c.xyz, 4000.f) * in.air.w + in.air.xyz * c.w; }
+
+struct SpriteOut {
+    half4 colour [[color(0)]];
+};
+
+// --- What lies flat, and sharp things. In the main pass ---
+
+fragment SpriteOut sprite_fragment(SpriteVertex in [[stage_in]], const device GpuSprite* sprites [[buffer(4)]], constant GpuFrame& f [[buffer(2)]],
+                                   depth2d<float> depth [[texture(7)]], texture2d<float> billow [[texture(8)]]) {
+    const GpuSprite s = sprites[in.which];
+    const int kind = int(s.look.x);
+    const float wear = s.look.y, seed = s.look.z;
+    const float3 glow = s.glow.xyz;
+    if (kLayer == kFlat) {
+        float4 c;
+        if (kind == PH_SPRITE_RIPPLE) c = shade_ripple(in.p, billow_at(in, s, billow), s.colour, wear, light_on(in));
+        else if (kind == PH_SPRITE_SPOT) c = shade_spot(in.p, billow_at(in, s, billow), s.colour, wear, light_on(in));
+        else c = shade_mark(in.p, billow_at(in, s, billow), s.colour, s.glow.x, s.glow.y, seed, wear, light_on(in));
+        return {half4(half3(seen_through_air(in, c)), half(c.w))};
+    }
+    float4 c;
+    if (kind == PH_SPRITE_GLINT) c = shade_glint(in.p, glow, wear);
+    else if (kind == PH_SPRITE_DROP) c = shade_drop(in.p, s.colour, light_on(in));
+    else if (kind == PH_SPRITE_STREAK) c = shade_streak(in.p, glow, wear);
+    else if (kind == PH_SPRITE_TONGUE) c = shade_tongue(in.p, billow_at(in, s, billow), glow, s.colour.x, wear);
+    else if (kind == PH_SPRITE_FIRE) c = shade_fire(in.p, billow_at(in, s, billow), glow, s.colour.x, s.colour.y, wear);
+    else c = shade_flare(in.p, billow_at(in, s, billow), glow, s.colour.x, seed, wear);
+    c *= s.glow.w;  // What the smoke in front of it lets through.
+    if (kind == PH_SPRITE_GLINT || kind == PH_SPRITE_DROP || kind == PH_SPRITE_FIRE) {
+        constexpr sampler nearest(filter::nearest, address::clamp_to_edge);
+        const float behind = f.camera_near.w / max(depth.sample(nearest, in.position.xy * f.screen.zw), 1e-6f);
+        c *= sprite_fade(kind, s.at_size.w, max(behind - in.away + sprite_bulge(kind, in.p, s.at_size.w), 0.f), in.away);
+    }
+    return {half4(half3(seen_through_air(in, c)), half(c.w))};
+}
+
+// --- Smoke, in its own smaller picture ---
+
+// Which part of the screen has smoke, and how the smaller picture fits on it. The same as in effects_renderer.mm.
+struct SmokeArea {
+    float2 from, to;  // In pixels of the screen.
+    float2 points;    // How many points of the smaller picture are used.
+    float step;
+    float solid;      // From this opacity on, smoke is drawn like something solid.
+};
+struct WholeVertex {
+    float4 position [[position]];
+};
+constant constexpr float kInFront = 1.015f;  // Smoke stays this much nearer than what it touches.
+
+vertex WholeVertex smoke_start_vertex(uint vid [[vertex_id]]) { return {float4(float2((vid << 1) & 2, vid & 2) * 2 - 1, 0.5f, 1)}; }
+
+// Depth grows towards the eye. This is just in front of something, and never so near that the screen cuts it off.
+inline float in_front_of(float depth) { return min(depth * kInFront, 0.4999f); }
+// The same with more room, for light. The depth picture has half the points of the screen, so it misses things as thin as
+// the rim of a roof tile. Without this room they would show through a bang as dark specks.
+inline float well_in_front_of(float depth) { return min(depth * 1.15f, 0.4999f); }
+
+// Before any smoke: how deep the scene is at each point. Something thin or the edge of something counts as not there, so
+// the smoke behind it goes on under it. smoke_over_fragment cuts it out again, at full size.
+struct SmokeStart {
+    half4 colour [[color(0)]];
+    float2 place [[color(1)]];
+    float4 scene [[color(2)]];  // How deep it is, and its closest part. Then what smoke_fragment adds up.
+};
+fragment SmokeStart smoke_start_fragment(WholeVertex in [[stage_in]], constant SmokeArea& area [[buffer(5)]], depth2d<float> depth [[texture(7)]]) {
+    constexpr sampler nearest(filter::nearest, address::clamp_to_edge);
+    const float2 at = in.position.xy / area.points, beside = 0.75f / area.points;
+    const float middle = depth.sample(nearest, at);
+    const float4 a = depth.gather(nearest, at - beside), b = depth.gather(nearest, at + beside);
+    const float4 c = depth.gather(nearest, at + float2(beside.x, -beside.y)), d = depth.gather(nearest, at + float2(-beside.x, beside.y));
+    const float4 low = min(min(a, b), min(c, d)), high = max(max(a, b), max(c, d));
+    const float farthest = min(min(low.x, low.y), min(low.z, low.w)), closest = max(max(high.x, high.y), max(high.z, high.w));
+    // On a floor or a wall these numbers change evenly, however steeply it is seen. There the middle is exact.
+    const bool even = abs(dot(a + b + c + d, float4(1.f / 16)) - middle) < 0.01f * middle && closest - farthest < 0.3f * middle;
+    const float surface = even ? middle : farthest;
+    return {half4(0), float2(in_front_of(surface)), float4(surface, even ? middle : closest, 0, in_front_of(surface))};
+}
+
+// The nearest is drawn first and `before` holds what is there so far, so each adds what still shows through. `place`
+// is how far away it is, averaged by how much each part of it shows. Where most of it is in front of the closest thing
+// there, it all goes in front, or the edge of that thing would show through as a line. Then it also hides everything
+// behind the middle of its smoke and light, such as a thin railing that the depth picture missed.
+struct SmokeOut {
+    half4 colour [[color(0)]];
+    float2 place [[color(1)]];  // Where it goes, and the average place with light counted where it shines from.
+    float4 scene [[color(2)]];  // Adds up how much shows in front of the closest thing, and the average place.
+};
+inline float shows(float4 c) { return c.w + 0.25f * luminance(c.xyz); }
+
+fragment SmokeOut smoke_fragment(SpriteVertex in [[stage_in]], half4 before [[color(0)]], float2 place [[color(1)]], float4 scene [[color(2)]],
+                                 const device GpuSprite* sprites [[buffer(4)]], constant GpuFrame& f [[buffer(2)]], texture2d<float> billow [[texture(8)]]) {
+    if (before.w > 0.99h) return {before, place, scene};
+    const GpuSprite s = sprites[in.which];
+    const int kind = int(s.look.x);
+    const float bulge = sprite_bulge(kind, in.p, s.at_size.w);
+    // A ring on the ground is right at the surface, so it needs some room.
+    const float2 gaps = f.camera_near.w / max(scene.xy, 1e-6f) - in.away + (kind == PH_SPRITE_SHOCK ? 0.03f + 0.015f * in.away : bulge);
+    if (gaps.x <= 0) return {before, place, scene};
+    float4 c;
+    if (kind == PH_SPRITE_PUFF) c = shade_puff(in.p, billow_at(in, s, billow), s.colour, s.glow.w, s.look.y, light_on(in));
+    else if (kind == PH_SPRITE_WISP) c = shade_wisp(in.p, billow_at(in, s, billow), s.colour, s.look.y, light_on(in));
+    else if (kind == PH_SPRITE_GLOW) c = shade_glow(in.p, s.glow.xyz, s.look.y);
+    else if (kind == PH_SPRITE_SHOCK) c = shade_shock(in.p, billow_at(in, s, billow), s.glow.xyz, s.colour.w, s.look.y);
+    else if (kind == PH_SPRITE_FIRE) c = shade_fire(in.p, billow_at(in, s, billow), s.glow.xyz, s.colour.x, s.colour.y, s.look.y);
+    else c = shade_flare(in.p, billow_at(in, s, billow), s.glow.xyz, s.colour.x, s.look.z, s.look.y);
+    const float fade = sprite_fade(kind, s.at_size.w, gaps.x, in.away);
+    c *= fade * float(1 - before.w);
+    c.xyz = seen_through_air(in, c);
+    const half4 after = before + half4(c);
+    const float part = shows(c), all = max(shows(float4(after)), 1e-4f);
+    // Light has no place of its own. It counts as being on what it falls on.
+    const bool light = kind == PH_SPRITE_GLOW || kind == PH_SPRITE_FLARE || kind == PH_SPRITE_FIRE || kind == PH_SPRITE_SHOCK;
+    const float itself = clamp(f.camera_near.w / max(in.away - 0.5f * bulge, 0.05f), in_front_of(scene.x), 0.4999f);
+    if (gaps.y > 0) scene.z += part * saturate(sprite_fade(kind, s.at_size.w, gaps.y, in.away) / max(fade, 1e-4f));
+    scene.w = mix(scene.w, light ? well_in_front_of(scene.x) : itself, saturate(part / all));
+    const float middle = mix(place.y, itself, saturate(part / all));
+    // Compared as the eye sees it. A bang is so bright that all else would count for nothing.
+    const bool covers = scene.z / (1 + scene.z) > 0.45f * all / (1 + all);
+    return {after, float2(covers ? max(max(scene.w, middle), in_front_of(scene.y)) : scene.w, middle), scene};
+}
+
+// --- That picture on the main one ---
+
+// Drawn twice. First of all, where the smoke hides everything, it goes in like something solid: nothing behind it is
+// drawn then, which saves more than the smoke costs. And last, over everything, where it is thinner. Both go by where
+// the smoke is, so that whatever is in front of it keeps clean edges.
+constant bool kSolid [[function_constant(1)]];
+
+vertex WholeVertex smoke_over_vertex(uint vid [[vertex_id]], constant SmokeArea& area [[buffer(0)]], constant GpuFrame& f [[buffer(3)]]) {
+    const float2 at = select(area.from, area.to, bool2(vid & 1, vid >> 1)) * f.screen.zw;
+    return {float4(at.x * 2 - 1, 1 - at.y * 2, 0.4999f, 1)};
+}
+struct OverOut {
+    half4 colour [[color(0)]];
+    float place [[depth(any)]];
+};
+fragment OverOut smoke_over_fragment(WholeVertex in [[stage_in]], constant GpuFrame& f [[buffer(2)]], constant SmokeArea& area [[buffer(5)]],
+                                     texture2d<half> smoke [[texture(9)]], texture2d<float> places [[texture(10)]]) {
+    constexpr sampler smooth_sampler(filter::linear, address::clamp_to_edge);
+    const float2 at = min(in.position.xy * f.screen.zw * area.points, area.points - 0.5f) / float2(smoke.get_width(), smoke.get_height());
+    const half4 c = smoke.sample(smooth_sampler, at);
+    const bool hides_all = c.w >= half(area.solid);
+    if (kSolid ? !hides_all : hides_all || all(c == 0)) discard_fragment();
+    return {kSolid ? half4(c.xyz / max(c.w, 0.5h), 1) : c, places.sample(smooth_sampler, at).x};
+}

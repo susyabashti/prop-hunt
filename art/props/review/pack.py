@@ -2,6 +2,8 @@
 
     python art/props/review/pack.py <folder with baked props> <page folder> [maps, such as village,harbor]
 
+The small loose things come from content/clutter/.
+
 The page folder then holds the page itself, `catalog.json` and the parts of three.js that the live
 viewer uses. `optimise.mjs` adds the models, `pictures.mjs` the pictures of the props, and
 `settings/render.py` the pictures of the maps. Run this again after `pictures.mjs`, because the
@@ -16,10 +18,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 import bpy  # noqa: E402,F401  (first: it makes bmesh importable)
+import clutter  # noqa: E402,F401
 import harbor  # noqa: E402,F401
 import village  # noqa: E402,F401
 import workshop  # noqa: E402,F401
-from kit.catalog import PROPS  # noqa: E402
+from kit.catalog import CLUTTER, PROPS  # noqa: E402
 
 TIERS = [
     dict(tier=1, name="Large", hp=[150, 200], about="Heavy cover that is hard to miss. The most health, the slowest to move, and the hardest to place well."),
@@ -60,6 +63,28 @@ MAPS = [
                     ("nets", "Hanging nets"), ("posts", "Barnacled posts"), ("ropes", "Mooring rope"), ("shingles", "Split shingles")]),
 ]
 
+SMALL = dict(id="small", short="Small things", name="Small things that scatter",
+             mood="Loose bits on the floors and tables. They scatter when someone runs past or shoots, and leaves, feathers and shavings fly up.",
+             setting="Nobody can hide as one of these. They keep at least 60 cm away from every place where a prop can stand, so they never point at a "
+                     "player. There are about 100 on each map, and each is drawn larger than life, like the props.",
+             hero="img/small-village-stall.webp", heroAlt="Apples and a lemon on the cobbles in front of a market stall",
+             scenes=[("village-stall", "Apples and a lemon in front of the fruit stall"), ("village-terrace", "Vine leaves on the terrace"),
+                     ("workshop-castle", "Toy blocks inside the toy castle"), ("workshop-sewing", "Buttons and a pencil on the cutting table"),
+                     ("harbor-taproom", "Empty tin mugs in the tavern"), ("harbor-cabin", "Gold on the captain's desk")])
+
+
+def small_things():
+    """The small loose things as one more tab, in the order that clutter.py lists them."""
+    kinds = json.load(open(os.path.join(HERE, "../../../content/clutter/clutter.json")))["kinds"]
+    things = []
+    for k in kinds:
+        d = CLUTTER[k["id"]]
+        w, h, dep = k["size"]
+        things.append(dict(id=k["id"], name=k["name"], tier=0, map=d["map"], look=d["look"], yaw=d["yaw"], pitch=d["pitch"],
+                           sizeMetres=dict(width=w, depth=dep, height=h), triangles=k["triangles"], textureSize=256,
+                           sound=k["material"], flutters=d["flutters"]))
+    return dict(SMALL, props=things, scenes=[dict(src=f"img/small-{i}.webp", text=t) for i, t in SMALL["scenes"]])
+
 
 def main():
     baked, page = sys.argv[1:3]
@@ -84,6 +109,10 @@ def main():
             if os.path.exists(line):
                 m["line"] = json.load(open(line))
         out.append(m)
+    out.append(small_things())
+    line = os.path.join(page, "img", "small-line.json")
+    if os.path.exists(line):
+        out[-1]["line"] = json.load(open(line))
     with open(os.path.join(page, "catalog.json"), "w") as f:
         json.dump(dict(tiers=TIERS, maps=out), f, indent=1)
 

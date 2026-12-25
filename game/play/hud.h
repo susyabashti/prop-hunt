@@ -1,5 +1,7 @@
 // Fills in HudState from what the player's side of the match knows.
 #pragma once
+#include <map>
+
 #include "net/client.h"
 #include "play/hud_state.h"
 
@@ -10,6 +12,7 @@ struct HudInput {
     const Actor& me;                                 // Smooth.
     const std::vector<Event>& events;                // Of this frame.
     const std::array<HudWeapon, kWeaponSlots>& skins;
+    const std::map<int, std::string>& muted;
     int watching = -1;
     double seconds = 0;                              // Since the last frame.
 };

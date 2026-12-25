@@ -8,9 +8,12 @@
 #include <memory>
 #include <string>
 
+#import "audio/microphone.h"
 #import "audio/sound_output.h"
+#import "metal/hunter_renderer.h"
 #import "metal/ui_renderer.h"
 #include "audio/game_audio.h"
+#include "ui/hunter_show.h"
 #include "ui/interface.h"
 #include "ui/match_flow.h"
 #include "ui/sample_match.h"
@@ -19,7 +22,8 @@ namespace ph {
 
 class InterfaceHost {
 public:
-    static std::unique_ptr<InterfaceHost> create(id<MTLDevice> device, MTLPixelFormat output, std::string& error);
+    // `content` is the folder with the Hunters, among other things.
+    static std::unique_ptr<InterfaceHost> create(id<MTLDevice> device, MTLPixelFormat output, const std::string& content, std::string& error);
 
     // Lets the menus start real matches. Without this they show the sample match.
     void connect(MatchServices services);
@@ -45,6 +49,7 @@ public:
     ControlState update(float seconds, float2 pixels);
     // Only draws the interface for these states, without anyone to use it.
     void show(float seconds, float2 pixels, const MenuState& menus, const HudState& match);
+    void finish_loading() { hunter_show_->settle(*interface_); }  // Whatever the screen still waits for. For taking pictures.
     Overlay* overlay() { return drawing_.get(); }
 
     Interface& interface() { return *interface_; }
@@ -56,14 +61,21 @@ public:
     std::function<void()> quit;      // Called when the player chooses Quit.
 
 private:
+    void draw_hunter(id<MTLCommandBuffer> commands, uint32_t slot);
     void open_output();
     void play_sounds(const std::vector<Request>& asked, float seconds);
+    void use_microphone();
+    void turn_off_voice(std::string why);
     MenuState& own_menu() { return flow() ? flow_->menu() : sample_->menu(); }
 
     NSData* atlas_bytes_;
     Atlas atlas_;
     std::unique_ptr<UiRenderer> drawing_;
     std::unique_ptr<Interface> interface_;
+    HunterRenderer hunter_renderer_;
+    std::unique_ptr<HunterShow> hunter_show_;  // After the renderer, which it uses until it is gone.
+    id<MTLTexture> hunter_picture_;
+    float2 pixels_;
     std::unique_ptr<SampleMatch> sample_;
     std::unique_ptr<MatchFlow> flow_;
     std::string computer_;
@@ -75,6 +87,9 @@ private:
     bool aloud_ = false;
     std::string no_output_;                    // Why nothing can be heard.
     std::unique_ptr<GameAudio> audio_;
+    std::unique_ptr<Microphone> microphone_;   // Once somebody talks.
+    bool asking_ = false, may_listen_ = false;
+    std::shared_ptr<bool> here_ = std::make_shared<bool>(true);  // For answers that come later than the end of this.
     std::unique_ptr<SoundOutput> output_;      // Last, so that it is gone before what it plays.
 };
 

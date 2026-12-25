@@ -45,6 +45,9 @@ struct MapFile {
 // On failure returns false, and `error` says which part of the file is wrong.
 bool read_map(std::string_view text, MapId id, MapFile& out, std::string& error);
 
+// By the names that the files use, such as "wood".
+bool find_material(std::string_view name, Material& out);
+
 // The folder a map is kept in, in both content/maps and content/props.
 const char* map_folder(MapId id);
 // The same from content/maps. `content` is the content folder.

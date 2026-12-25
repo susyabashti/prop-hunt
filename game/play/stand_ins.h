@@ -14,6 +14,7 @@ struct StandInWeapon {
     int magazine = -1;    // The piece that comes out when reloading.
     int pump = -1;        // The piece that is worked back and forth after each shot.
     float3 muzzle;        // Where shots leave.
+    float3 port;          // Where empty cases come out, on the right side.
     float3 support;       // Where the left hand holds. The right hand holds the grip.
     float sight = 0;      // How far above the grip the eye looks along it.
     bool two_handed = false;
@@ -29,7 +30,7 @@ struct StandIns {
         uint32_t pelvis, chest, neck, head, hat, upper_arm, forearm, hand, thigh, shin, boot;  // The boot points along +Z.
     } body;
     uint32_t cloth, vest, skin, leather, trousers;  // Materials.
-    uint32_t sleeve, flare, flare_glow;             // First person: a forearm that runs off the screen, and the light at the muzzle.
+    uint32_t sleeve;                                         // First person: a forearm that runs off the screen.
 };
 
 // How long the bones are, in metres. Together they make someone 1.8 m tall.

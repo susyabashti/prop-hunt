@@ -39,7 +39,7 @@ void each_value(Settings& s, Profile& p, Use use) {
     use("volume-weapons", s.weapons, 0, 1);
     use("volume-music", s.music, 0, 1);
     use("volume-voices", s.voices, 0, 1);
-    use("team-voice", s.team_voice, 0, 2);
+    use("voice-chat", s.team_voice, 0, 2);
     use("speakers", s.speakers, 0, 1);
     use("spatial-sound", s.spatial, 0, 1);
     use("text-size", s.text_size, 0, 2);
@@ -78,6 +78,7 @@ std::string to_text(const Settings& settings, const Profile& profile) {
         std::snprintf(line, sizeof line, "key %zu %d %d %d\n", a, int(k.keyboard), int(k.second), int(k.pad));
         out += line;
     }
+    out += "hunter " + p.hunter + "\n";
     const auto weapons = weapon_table();
     for (int slot = 0; slot < kWeaponSlots; ++slot) out += std::string("carry ") + weapons[p.loadout.weapon[slot]].id + "\n";
     for (size_t w = 0; w < weapons.size() && w < std::size(p.finish); ++w)
@@ -99,6 +100,8 @@ void read_text(std::string_view text, Settings& s, Profile& p) {
             bool good = a >= 0 && a < int(kActionCount);
             for (int k : keys) good = good && k >= 0 && k < int(kKeyCount);
             if (good && !fixed(Action(a))) s.bindings[size_t(a)] = {Key(keys[0]), Key(keys[1]), Key(keys[2])};
+        } else if (name == "hunter") {
+            if (!line.empty() && line.size() <= 32) p.hunter = line;
         } else if (name == "carry") {
             const int w = find_weapon(std::string(line).c_str());
             if (w >= 0) p.loadout.weapon[size_t(weapon_table()[size_t(w)].slot)] = uint8_t(w);

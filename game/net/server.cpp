@@ -7,6 +7,11 @@
 namespace ph {
 namespace {
 
+// Each message of talk holds 20 ms. Clocks differ a little, and some arrive in a bunch.
+constexpr float kTalksPerStep = 55.f / kStepsPerSecond;
+constexpr float kMostTalksAtOnce = 25;
+constexpr Tick kTalkShows = kStepsPerSecond / 4;  // How long the mark beside a name stays after the last one.
+
 const char* const kBotNames[] = {"Clementine", "Buck", "Juniper", "Silas", "Marigold", "Hank", "Opal", "Wyatt", "Hazel", "Otis", "Dolly", "Amos"};
 
 }  // namespace
@@ -42,6 +47,12 @@ void Server::step() {
     for (const ServerLink::Happening& h : happenings_) {
         if (h.kind == ServerLink::Happening::Kind::kMessage) read(h.peer, h.bytes);
         if (h.kind == ServerLink::Happening::Kind::kLeft) leave(seat_of(h.peer));
+    }
+    for (int i = 0; i < kMaxPlayers; ++i) {
+        Seat& s = seats_[size_t(i)];
+        s.talk_left = min(s.talk_left + kTalksPerStep, kMostTalksAtOnce);
+        Player& p = match_.players()[size_t(i)];
+        if (p.talking && match_.now() - s.talked_at > kTalkShows) p.talking = false;
     }
     // Places are kept for a while, but not in the lobby, where nobody has anything to lose.
     for (int i = 0; i < kMaxPlayers; ++i) {
@@ -80,6 +91,7 @@ void Server::keep_bots() {
         do name = kBotNames[bots_made_++ % int(std::size(kBotNames))];
         while (std::any_of(match_.players().begin(), match_.players().end(), [&](const Player& p) { return p.present && p.name == name; }));
         match_.players()[size_t(i)].name = name;
+        outfits_[size_t(i)] = {};
         bots_[size_t(i)] = std::make_unique<Bot>(paths_, uint32_t(random_bits()), options_.bot_skill);
     }
 }
@@ -145,13 +157,33 @@ void Server::read(PeerId peer, const Bytes& bytes) {
         Player& p = match_.players()[size_t(player)];
         p.ready = wish.ready;
         p.wants_rematch = wish.rematch && match_.round().stage == Stage::kMatchOver;
-        p.talking = wish.talking;
+        outfits_[size_t(player)] = wish.outfit;
         if (allowed(wish.loadout) && !(wish.loadout == p.loadout)) {
             p.loadout = wish.loadout;
             // Hunters may still change their mind while they wait.
             if (p.actor.alive && p.actor.team == Team::kHunters && match_.round().stage == Stage::kHiding) give_weapons(p.actor, p.loadout);
         }
         if (wish.side >= 0) match_.set_side(player, wish.side);
+    } else if (kind == FromPlayer::kTalk) {
+        Talk talk;
+        if (read_talk(in, talk)) pass_on(player, talk);
+    }
+}
+
+// Only to their own team, in the lobby as well.
+void Server::pass_on(int player, Talk& talk) {
+    Seat& s = seats_[size_t(player)];
+    if (s.talk_left < 1) return;
+    s.talk_left -= 1;
+    s.talked_at = match_.now();
+    std::array<Player, kMaxPlayers>& players = match_.players();
+    players[size_t(player)].talking = true;
+    talk.player = uint8_t(player);
+    Bytes bytes;
+    for (int i = 0; i < kMaxPlayers; ++i) {
+        if (i == player || !seats_[size_t(i)].here || players[size_t(i)].side != players[size_t(player)].side) continue;
+        if (bytes.empty()) bytes = write_talk_from(talk);
+        link_.send(seats_[size_t(i)].peer, bytes, Delivery::kNewest);
     }
 }
 
@@ -169,6 +201,7 @@ void Server::welcome(PeerId peer, const Hello& hello) {
         s.input_tick = {};
         s.has_view = 0;
         s.last_roster.clear();
+        s.told_kits = {};
     } else {
         const std::string name = clean_name(hello.name);
         player = match_.add_player(name);
@@ -204,6 +237,7 @@ void Server::welcome(PeerId peer, const Hello& hello) {
     s.knowledge = std::make_unique<Knowledge>(sight_, uint32_t(random_bits()));
     Player& p = match_.players()[size_t(player)];
     p.connected = true;
+    outfits_[size_t(player)] = hello.outfit;
     if (allowed(hello.loadout)) p.loadout = hello.loadout;
     if (fresh && p.actor.alive && p.actor.team == Team::kHunters) give_weapons(p.actor, p.loadout);
     link_.send(peer, write_welcome({uint8_t(player), s.token, match_.map().id, fingerprint(match_.map()), match_.rules()}), Delivery::kInOrder);
@@ -235,7 +269,7 @@ Roster Server::roster_for(int viewer) const {
         r.alive = p.actor.alive;
         r.ready = p.ready;
         r.rematch = p.wants_rematch;
-        r.talking = p.talking && (!playing || p.actor.team == mine);
+        r.talking = p.talking && p.side == players[size_t(viewer)].side;
         r.name = p.name;
         r.side = p.side;
         r.colour = p.colour;
@@ -261,6 +295,12 @@ void Server::send_to(int player) {
         if (roster != s.last_roster) {
             link_.send(s.peer, roster, Delivery::kInOrder);
             s.last_roster = std::move(roster);
+        }
+        for (size_t i = 0; i < outfits_.size(); ++i) {
+            Kit kit{outfits_[i], match_.players()[i].loadout};
+            if (kit == s.told_kits[i]) continue;
+            link_.send(s.peer, write_kit(int(i), kit), Delivery::kInOrder);
+            s.told_kits[i] = std::move(kit);
         }
     }
     std::vector<Event> events;

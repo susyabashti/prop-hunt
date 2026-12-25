@@ -26,8 +26,8 @@ public:
 
     // Shows a form, by its place in form_table(), standing at `pose`. A form of -1 hides whatever was there.
     // A form from another map also shows nothing. `stretch` makes it taller and thinner, or flatter and wider
-    // below 1, for the bounce of a Prop that jumps or changes.
-    void show(Scene& scene, int slot, int form, const Pose& pose, float stretch = 1);
+    // below 1, for the bounce of a Prop that jumps or changes. `struck` makes it glow from a hit, up to 1.
+    void show(Scene& scene, int slot, int form, const Pose& pose, float stretch = 1, float struck = 0);
 
     int most() const { return int(shown_.size()); }
 
@@ -44,6 +44,23 @@ private:
     std::vector<std::vector<Part>> forms_;  // For each form. Empty for those of other maps.
     std::vector<int> shown_;                // The form in each slot.
     size_t first_instance_ = 0, parts_ = 0; // Each slot has room for the prop with the most parts.
+};
+
+// A fixed number of models that are always on show and may move: the small things that lie about on a map.
+class ThingsOnShow {
+public:
+    // One for each of `which`, a place in `files`. They show from the first time that they are placed. Call before the
+    // renderer is made from the scene.
+    bool load(const std::vector<std::string>& files, const std::vector<int>& which, Scene& scene, std::string& error);
+    // `there` is how much of it can be seen, as for props.
+    void place(Scene& scene, int thing, const Pose& pose, float there = 1);
+
+private:
+    struct Thing {
+        size_t first_instance = 0;
+        std::vector<float4x4> parts;
+    };
+    std::vector<Thing> things_;
 };
 
 }  // namespace ph

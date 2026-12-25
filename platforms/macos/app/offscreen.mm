@@ -11,10 +11,14 @@
 #include <random>
 #include <sstream>
 
+#import "app/hunter_pictures.h"
 #import "app/interface_host.h"
 #include "metal/light_file.h"
 #include "metal/pictures.h"
+#import "metal/hunter_renderer.h"
 #import "metal/renderer.h"
+#import "metal/ui_renderer.h"
+#include "play/armory.h"
 #include "scene/puppet.h"
 #include "scene/greybox.h"
 #include "scene/light_card.h"
@@ -93,12 +97,15 @@ bool TryOut::load(const std::vector<std::string>& args, Scene& scene, std::strin
     const float at = std::stof(option(args, "--clip-time", "0"));
     still = !clip.empty();
     if (has_option(args, "--props") && !fill_spots(args, props, scene, error)) return false;
-    if (has_option(args, "--hands")) {
-        auto model = load_model(option(args, "--hands", ""), error);
+    if (has_option(args, "--hands") || has_option(args, "--weapon")) {
+        const std::string name = option(args, "--weapon", ""), file = name.empty() ? std::filesystem::path(option(args, "--hands", "")).filename().string() : name;
+        const float wear = std::stof(option(args, "--wear", "0"));
+        auto model = name.empty() ? load_model(option(args, "--hands", ""), error)
+                                  : first_person_weapon(content_folder(args), find_weapon(name.c_str()), {option(args, "--finish", ""), wear, std::stoi(option(args, "--pattern", "0"))},
+                                                        {option(args, "--gloves", ""), wear}, option(args, "--hunter-is", "marshal"), error);
         if (!model) return false;
         hands = std::make_unique<Hands>(scene, add_model(scene, model));
         // A file named after a weapon gets that weapon's rate of fire and ammunition.
-        const std::string file = std::filesystem::path(option(args, "--hands", "")).filename().string();
         for (const Weapon& w : weapon_table())
             if (file.starts_with(w.id)) hands->use(w);
         if (still ? !hands->show(clip, at) : !hands->draw()) {
@@ -325,6 +332,7 @@ int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, R
         for (int i = 0; i < 50; ++i)
             @autoreleasepool {
                 host.update(1 / 60.f, pixels);
+                if (i == 37) host.finish_loading();
                 if (i < 38) continue;  // The interface has to settle. The world does not.
                 const CameraPose pose = host.interface().wants_menu_scene() ? host.interface().menu_camera() : tour(std::stof(option(args, "--at", "0.3")));
                 renderer.draw(scene, pose, time, target, nil, nullptr);
@@ -340,6 +348,27 @@ int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, R
     return 0;
 }
 
+// Builds every shader as the app does when it starts. That fails if a shader and the code that draws with it disagree.
+int check_shaders() {
+    id<MTLDevice> device = MTLCreateSystemDefaultDevice();
+    if (![device supportsFamily:MTLGPUFamilyApple5]) {
+        printf("The shaders were not checked, because this machine has no Apple GPU.\n");
+        return 77;  // ctest calls this skipped.
+    }
+    NSBundle* bundle = NSBundle.mainBundle;
+    NSURL* shaders = [bundle URLForResource:@"shaders" withExtension:@"metallib"];
+    NSData* bytes = [NSData dataWithContentsOfURL:[bundle URLForResource:@"ui" withExtension:@"atlas"]];
+    Atlas atlas;
+    std::string error;
+    if (!Renderer::shaders_fit(device, shaders, MTLPixelFormatBGRA8Unorm, error) || !atlas.read(static_cast<const uint8_t*>(bytes.bytes), bytes.length, error) ||
+        !UiRenderer::create(device, shaders, atlas, MTLPixelFormatBGRA8Unorm, error) || !HunterRenderer().start(device, shaders, nil, error)) {
+        fprintf(stderr, "%s\n", error.c_str());
+        return 1;
+    }
+    printf("Every shader fits, on %s.\n", device.name.UTF8String);
+    return 0;
+}
+
 }  // namespace
 
 bool run_offscreen(const std::vector<std::string>& args, int& code) {
@@ -349,6 +378,18 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     }
     if (args.size() == 3 && args[0] == "--pack-light") {  // The same, for the bounced light of the maps.
         code = pack_light(args[1], [NSBundle.mainBundle URLForResource:@"shaders" withExtension:@"metallib"], [NSURL fileURLWithPath:@(args[2].c_str())]) ? 0 : 1;
+        return true;
+    }
+    if (args.size() == 3 && args[0] == "--pack-hunters") {  // The same, for the small pictures of the Hunters.
+        code = make_hunter_pictures(args[1], [NSURL fileURLWithPath:@(args[2].c_str())]) ? 0 : 1;
+        return true;
+    }
+    if (has_option(args, "--hunters-check")) {
+        code = check_hunters(args);
+        return true;
+    }
+    if (has_option(args, "--shader-check")) {
+        code = check_shaders();
         return true;
     }
     const bool shot = has_option(args, "--screenshot"), bench = has_option(args, "--benchmark"), check = has_option(args, "--light-check"), look = has_option(args, "--plaza-check");
@@ -398,11 +439,16 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
 
     std::unique_ptr<InterfaceHost> host;
     if (has_option(args, "--screen")) {
-        if (!(host = InterfaceHost::create(device, MTLPixelFormatBGRA8Unorm, error))) {
+        if (!(host = InterfaceHost::create(device, MTLPixelFormatBGRA8Unorm, content_folder(args), error))) {
             fprintf(stderr, "%s\n", error.c_str());
             return true;
         }
         renderer->set_overlay(host->overlay());
+        host->interface().credits = read_credits(content_folder(args), error);
+        if (!error.empty()) {
+            fprintf(stderr, "%s\n", error.c_str());
+            return true;
+        }
         if (shot) {
             code = picture_screens(args, *host, *renderer, scene, device, target);
             return true;

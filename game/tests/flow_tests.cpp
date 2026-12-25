@@ -163,6 +163,20 @@ void friends() {
     guest.ask(What::kInvite);
     CHECK(guest.flow.menu().invite_code.empty() && !guest.flow.take_note().empty(), "a guest cannot give out codes");
 
+    // Only somebody on your own side can be heard, so only they can be muted.
+    const auto grace = [&] {
+        for (const auto* team : {&host.flow.menu().hunters, &host.flow.menu().props})
+            for (const MenuPlayer& p : *team)
+                if (!p.you && !p.bot) return p;
+        return MenuPlayer{};
+    };
+    host.ask(What::kMute, grace().number);
+    CHECK(!wait(0.2f, {&host, &guest}, [&] { return grace().muted || grace().can_mute; }), "a player of the other team was muted");
+    guest.ask(What::kSwapTeam);
+    CHECK(wait(2, {&host, &guest}, [&] { return grace().can_mute; }), "a teammate cannot be muted");
+    host.ask(What::kMute, grace().number);
+    CHECK(wait(1, {&host, &guest}, [&] { return grace().muted; }), "muting does nothing");
+
     host.ask(What::kReady, 1);
     CHECK(!wait(2, {&host, &guest}, [&] { return host.flow.menu().starts_in >= 0; }), "it should wait for the guest");
     guest.ask(What::kReady, 1);
@@ -179,6 +193,7 @@ void friends() {
     // Back again, and this time the host goes.
     guest.ask(What::kJoinMatch, 0, "OPEN");
     CHECK(wait(4, {&host, &guest}, [&] { return guest.flow.session() != nullptr; }), "coming back did not work");
+    for (const HudPlayer& p : host.flow.hud().players) CHECK(!p.muted, "%s is muted from the start", p.name.c_str());
     host.ask(What::kLeaveMatch);
     CHECK(wait(2, {&guest}, [&] { return !guest.flow.running(); }) && guest.flow.menu().problem.find("host") != std::string::npos, "the guest should hear why: %s", guest.flow.menu().problem.c_str());
 

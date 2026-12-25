@@ -95,6 +95,130 @@
     "soundMark": {"radius": 232, "arcDegreesNear": 26, "stroke": 10},
     "aimPoint": {"gap": 6, "length": 9, "thickness": 4, "outline": 2, "dot": 2.2}
   },
+  "hunterPicker": {
+    "list": {
+      "x": 40,
+      "y": 128,
+      "width": 340,
+      "padding": 18,
+      "maxHeight": 687,
+      "twoColumns": {"upTo": 8, "tile": [146, 166], "picture": 126, "gap": [12, 14], "name": 18},
+      "threeColumns": {"tile": [94.67, 104], "picture": 74, "gap": [10, 12], "name": 13}
+    },
+    "details": {"anchor": "topRight", "x": 40, "y": 128, "width": 372, "padding": 26},
+    "camera": {
+      "unit": "m",
+      "distance": 5.6,
+      "height": 0.95,
+      "viewHeight": 2.36,
+      "closestViewHeight": 1.1,
+      "feetAtY": 846,
+      "middleAtX": 704,
+      "closestFaceAtY": 372,
+      "restTurnDegrees": -14
+    },
+    "lights": {
+      "sun": {"color": "#ffe6cb", "strength": 4.1, "from": [-3.7, 3.6, 2.0], "shadow": true},
+      "warmEdge": {"color": "#ffb46a", "strength": 4.2, "from": [2.6, 2.4, -2.6]},
+      "coolEdge": {"color": "#8fb4ff", "strength": 2.2, "from": [-2.8, 2.3, -2.7]},
+      "aimAt": [0, 1, 0]
+    },
+    "shadowGoneAt": 1.5,
+    "backdropWhenClosest": {"scale": 1.2, "blur": 7},
+    "turnDegreesPerPoint": 0.45,
+    "fade": 220
+  },
+  "mute": {
+    "icon": {"heard": "speaker", "muted": "muted"},
+    "radius": 12,
+    "border": 2.5,
+    "scores": {
+      "size": [38, 34],
+      "pressArea": [66, 52],
+      "icon": 20,
+      "gapToFirstColumn": 14,
+      "word": 14
+    },
+    "lobby": {
+      "size": [44, 40],
+      "pressArea": [72, 66],
+      "icon": 24,
+      "gapToReady": 12,
+      "rightPadding": 16,
+      "word": 15,
+      "wordColor": "mute"
+    },
+    "heard": {"fill": "paper", "icon": "ink", "lip": 3},
+    "muted": {
+      "fill": "ink",
+      "icon": "paper",
+      "lip": 0,
+      "sinks": 3,
+      "innerLine": {"width": 1.5, "color": "rgba(255,244,222,.45)"}
+    },
+    "picked": {"ring": 4, "gap": 3, "color": "sun"},
+    "teamList": {"icon": "muted", "size": 18, "color": "paper"}
+  },
+  "credits": {
+    "tabIcon": "credits",
+    "list": {
+      "x": 296,
+      "y": 128,
+      "width": 600,
+      "height": 660,
+      "padding": 30,
+      "groups": {"y": 155, "height": 50},
+      "firstRowY": 224,
+      "row": {"height": 74, "gap": 12, "radius": 18, "padding": 18, "name": 21, "use": 15, "licence": 15},
+      "footer": {"height": 56, "text": 15}
+    },
+    "row": {"resting": {"fill": "well"}, "picked": {"fill": "paper", "border": 3, "lip": 4}},
+    "details": {
+      "x": 920,
+      "y": 128,
+      "width": 480,
+      "height": 660,
+      "padding": [24, 28],
+      "name": 30,
+      "by": 16,
+      "licence": 15,
+      "address": 15,
+      "longNames": "second line"
+    },
+    "words": {
+      "size": 15,
+      "lineHeight": 1.5,
+      "paragraphGap": 12,
+      "fadeAtBottom": 44,
+      "bar": {"width": 8, "fill": "mute", "track": "well"},
+      "startsAtTopForEachEntry": true
+    },
+    "shortLicence": {
+      "MIT License": "MIT",
+      "BSD 3-Clause License": "BSD",
+      "ISC License": "ISC",
+      "SIL Open Font License 1.1": "Open Font License",
+      "CC0 1.0, public domain": "CC0",
+      "Public domain": "Public domain"
+    },
+    "withoutText": {
+      "CC0 1.0, public domain": [
+        "Given to everyone by its makers. Anybody may use, change and sell it, and nobody has to be named.",
+        "We name them because they earned it."
+      ],
+      "Public domain": [
+        "Given to everyone by the people who whistled. Nobody has to be named.",
+        "We name them because they earned it."
+      ]
+    },
+    "hints": [
+      ["Up Down", "Move"],
+      ["Left Right", "Next group"],
+      ["Return", "Read on"],
+      ["Q E", "Switch page"],
+      ["Esc", "Go back"]
+    ]
+  },
   "motion": {
     "unit": "ms",
     "pressDown": 90,

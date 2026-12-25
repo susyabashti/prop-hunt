@@ -2,6 +2,7 @@
 // made as bad as we like. Run with: ctest --test-dir build
 #include <cstring>
 #include <map>
+#include <set>
 
 #include "bot_match.h"
 #include "check.h"
@@ -9,6 +10,7 @@
 #include "net/local_link.h"
 #include "net/server.h"
 #include "net/steady.h"
+#include "play/hunters.h"
 
 using namespace ph;
 
@@ -433,6 +435,60 @@ void coming_back() {
     CHECK(party.clients[1]->roster()[size_t(player)].name == "Player 2", "the name was lost");
 }
 
+// Everyone sees what the others wear, also after they change it.
+void outfits_are_seen() {
+    LocalNetwork network;
+    ServerOptions options;
+    options.rules = quick();
+    options.rules.team_size = 4;
+    Server server(network.server(), options);
+    Hello hello[2];
+    hello[0].outfit.hunter = "harbormaster";
+    hello[0].outfit.gloves = {.id = "quench-gloves", .wear = 200 / 255.f, .pattern = 999};
+    hello[1].outfit.weapons[1] = {.id = "krakens-toll", .wear = 12 / 255.f, .pattern = 407};
+    std::unique_ptr<Client> clients[2];
+    const auto run = [&](int steps) {
+        for (int i = 0; i < steps; ++i) {
+            network.advance(1.0 / 60);
+            server.step();
+            for (auto& c : clients) c->advance(1.0 / 60, [] { return Input{}; });
+        }
+    };
+    for (int i = 0; i < 2; ++i) clients[i] = std::make_unique<Client>(network.join(), hello[i]);
+    run(30);
+    const auto everyone_sees = [&](int who, const Outfit& worn) {
+        for (const auto& c : clients) CHECK(c->ready() && c->kit(clients[who]->player()).outfit == worn, "someone sees another outfit on player %d", who);
+    };
+    everyone_sees(0, hello[0].outfit);
+    everyone_sees(1, hello[1].outfit);
+    Wish wish;
+    wish.outfit = hello[1].outfit;
+    wish.outfit.hunter = "tinker";
+    wish.outfit.weapons[1] = {};
+    for (size_t i = 2; i < kMostWeapons; ++i) wish.outfit.weapons[i] = {.id = "the-longest-name-a-finish-can-ha", .wear = 1, .pattern = int(i)};
+    clients[1]->wish(wish);
+    run(30);
+    everyone_sees(0, hello[0].outfit);
+    everyone_sees(1, wish.outfit);
+    // Nobody can slip in something that is not an id.
+    wish.outfit.hunter = "../../secrets";
+    clients[1]->wish(wish);
+    run(30);
+    wish.outfit.hunter.clear();
+    everyone_sees(1, wish.outfit);
+    // Bots are not all the same Hunter.
+    const std::vector<HunterKind> kinds = {{.id = "a"}, {.id = "b"}, {.id = "c"}};
+    for (int side = 0; side < 2; ++side) {
+        std::set<size_t> looks;
+        for (int i = 0; i < kMaxPlayers; ++i) {
+            const RosterRow& r = clients[0]->roster()[size_t(i)];
+            if (r.present && r.bot && r.side == side) looks.insert(hunter_of(kinds, clients[0]->kit(i).outfit.hunter, i));
+        }
+        CHECK(looks.size() > 1, "every bot on side %d looks the same", side);
+    }
+    CHECK(hunter_of(kinds, "c", 0) == 2, "a Hunter was not found by name");
+}
+
 // Bots fill the empty places and make room for people.
 void bots_make_room() {
     LocalNetwork network;
@@ -525,6 +581,14 @@ void nonsense() {
         Roster roster;
         BitReader in3(junk);
         read_roster(in3, roster);
+        Kit kit;
+        int who = 0;
+        BitReader in4(junk);
+        read_kit(in4, who, kit);
+        Talk talk;
+        BitReader in5(junk);
+        CHECK(!read_talk_from(in5, talk) || (talk.player < kMaxPlayers && !talk.sound.empty() && talk.sound.size() <= kLargestTalk), "talk that cannot be");
+        CHECK(kit.outfit.hunter.find_first_of("/.\\") == std::string::npos && kit.outfit.gloves.pattern < 1000, "an outfit that cannot be");
     }
     CHECK(client.ready(), "the match did not survive");
     for (const Player& p : server.match().players()) {
@@ -549,6 +613,7 @@ int main(int argc, char** argv) {
         steady_delivery();
         coming_back();
         bots_make_room();
+        outfits_are_seen();
         nonsense();
     }
     if (part.empty() || part == "secrets") secrets(), behind_a_wall();

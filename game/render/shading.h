@@ -8,6 +8,7 @@ PH_SHARED_BEGIN
 struct Surface {
     float3 position;
     float3 normal;
+    float3 coat_normal;     // The clear coat's own, because varnish fills what is fine and lies smooth over it.
     float3 tangent;
     float3 view;            // Towards the camera.
     mediump3 diffuse;       // Light scattered back from inside the surface.
@@ -135,10 +136,12 @@ PH_FN float3 shade_light(Surface s, float3 to_light, float3 light, float visible
 
     // Clear varnish or glaze on top. What it reflects never reaches the layer below.
     if (s.coat > mediump(0)) {
+        const float3 cn = s.coat_normal;
+        mediump c_l = mediump(saturate(dot(cn, to_light))), c_v = max(mediump(abs(dot(cn, s.view))), mediump(1e-3f));
         float ca = max(float(s.coat_roughness) * float(s.coat_roughness), 0.002f);
         mediump m = one - v_h, m2 = m * m;
         mediump cf = (mediump(0.04f) + mediump(0.96f) * m2 * m2 * m) * s.coat;
-        float coat = ggx_distribution(n_h, ca) * float(cf * ggx_visibility(n_v, n_l, mediump(ca)) * seen);
+        float coat = ggx_distribution(saturate(dot(cn, h)), ca) * float(cf * ggx_visibility(c_v, c_l, mediump(ca)) * seen);
         result = result * float(one - cf) + float3(coat);
     }
     return result * light;

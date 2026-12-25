@@ -50,10 +50,14 @@ private:
         std::array<View, kViewsKept> views;
         std::unique_ptr<Knowledge> knowledge;
         Bytes last_roster;
+        std::array<Kit, kMaxPlayers> told_kits;  // Empty ones are what everyone starts from.
+        float talk_left = 0;       // How many messages of talk are still welcome. Fills up at the pace of speech.
+        Tick talked_at = 0;
     };
 
     void welcome(PeerId peer, const Hello& hello);
     void read(PeerId peer, const Bytes& bytes);
+    void pass_on(int player, Talk& talk);
     void leave(int player);
     void keep_bots();
     void send_to(int player);
@@ -69,6 +73,7 @@ private:
     std::shared_ptr<const Sight> sight_;
     std::array<std::unique_ptr<Bot>, kMaxPlayers> bots_;
     std::array<Seat, kMaxPlayers> seats_;
+    std::array<Outfit, kMaxPlayers> outfits_;
     std::vector<ServerLink::Happening> happenings_;
     uint64_t random_state_;
     int bots_made_ = 0;

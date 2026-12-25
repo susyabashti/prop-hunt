@@ -1,11 +1,19 @@
 // Checks that what is drawn is what the match says, by playing a round without a screen.
 #include <algorithm>
+#include <chrono>
 #include <cmath>
-#include <map>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <set>
 #include <string>
+#include <thread>
 
 #include "check.h"
+#include "play/armory.h"
 #include "play/rehearsal.h"
+#include "render/sprites.h"
+#include "ui/catalogue.h"
 
 using namespace ph;
 
@@ -18,24 +26,109 @@ bool finite(const float4x4& m) {
     return true;
 }
 
-void shows_the_match(Team team) {
+// The real content, with bread and bells on the ground wherever players begin.
+struct Littered {
+    const std::string folder = (std::filesystem::temp_directory_path() / ("littered-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()))).string();
+
+    Littered() {
+        namespace fs = std::filesystem;
+        const auto link = [&](const std::string& from) {
+            for (const auto& e : fs::directory_iterator(std::string(PH_CONTENT) + from))
+                if (const std::string name = e.path().filename().string(); name != "maps" && name != "village" && name != "clutter" && name != "clutter.json") fs::create_symlink(e.path(), folder + from + "/" + name);
+        };
+        fs::create_directories(folder + "/maps/village"), fs::create_directories(folder + "/clutter");
+        link(""), link("/maps"), link("/maps/village");
+        std::ofstream(folder + "/clutter/clutter.json") << R"({"format": 1, "kinds": [
+            {"id": "bread", "model": "../props/village/rustic-bread.glb", "shape": "ball", "size": [0.2, 0.2, 0.2], "grams": 500, "material": "wood"},
+            {"id": "bell", "model": "../props/village/hand-bell.glb", "shape": "cylinder", "size": [0.12, 0.2, 0.12], "grams": 400, "material": "metal"}]})";
+        MapFile map;
+        std::string error;
+        CHECK(find_map(folder, MapId::kVillage, map, error), "%s", error.c_str());
+        std::ofstream out(folder + "/maps/village/clutter.json");
+        out << R"({"format": 1, "things": [)";
+        int n = 0;
+        for (const auto* spawns : {&map.rules.hunter_spawns, &map.rules.prop_spawns})
+            for (const Spawn& s : *spawns)
+                for (int i = 0; i < 12; ++i, ++n) {
+                    const float a = float(i) * 2.4f, far = 0.7f + 0.13f * float(i);
+                    out << (n ? "," : "") << R"({"id": ")" << (i % 2 ? "bell" : "bread") << R"(", "at": [)" << s.at.x + far * ph::sin(a) << "," << s.at.y << "," << s.at.z + far * ph::cos(a) << "]}";
+                }
+        out << "]}";
+    }
+    ~Littered() { std::filesystem::remove_all(folder); }
+};
+
+void shows_the_match(Team team, bool finished) {
+    const Littered content;
     Scene scene;
     std::string error;
-    const std::unique_ptr<MatchScene> show = MatchScene::create(PH_CONTENT, MapId::kVillage, scene, error);
+    Kit you;
+    you.outfit.hunter = "nonna";
+    you.outfit.gloves.id = "quench-gloves";
+    you.outfit.weapons[0] = {finish_table()[0].id, 0.2f, 3};
+    const std::unique_ptr<MatchScene> show = MatchScene::create(content.folder, MapId::kVillage, finished ? &you : nullptr, scene, error);
     CHECK(show, "%s", error.c_str());
     if (!show) return;
     const size_t instances = scene.instances.size(), meshes = scene.meshes.size(), materials = scene.materials.size();
     const size_t still = scene.still_count();
     for (size_t i = still; i < instances; ++i) CHECK(scene.instances[i].moves && !scene.instances[i].shown, "instance %zu is showing before the match", i);
 
+    const Clutter& clutter = show->clutter();
+    CHECK(clutter.size() > 100, "%d small things", clutter.size());
+    std::vector<Pose> before;
+    for (int i = 0; i < clutter.size(); ++i) before.push_back(clutter.pose(i));
+
+    // How many models may be on show and so have their pictures in full.
+    const auto awake = [&](bool in_hand) {
+        int n = 0;
+        for (size_t m = 0; m < scene.models.size(); ++m)
+            if (!scene.models[m].resting) n += std::any_of(scene.puppets.begin(), scene.puppets.end(), [&](const Puppet& p) { return p.model == m && (in_hand ? scene.instances[p.first_instance].in_hand : scene.instances[p.first_instance].hunter); });
+        return n;
+    };
+    if (finished) CHECK(awake(false) == 0 && awake(true) == kWeaponSlots, "%d Hunters and %d weapons of yours have their pictures before the match", awake(false), awake(true));
+    Kit other = you;
+    other.outfit.hunter = "tinker";
+    CHECK(!show->wear(other), "a Hunter's arms change without a new scene");
+    const auto finish_in_hand = [&](size_t weapon) -> const Painting* {
+        for (const Puppet& p : scene.puppets)
+            if (scene.instances[p.first_instance].in_hand && weapon-- == 0)
+                for (uint32_t i : scene.models[p.model].images)
+                    if (scene.images[i].painting) return scene.images[i].painting.get();
+        return nullptr;
+    };
+    const Painting *first = nullptr, *second = nullptr;
+
     int frames = 0, pictures = 0, most_hunters = 0, armed = 0;
-    std::map<uint16_t, int> in_way;  // The last frame in which each object was between the camera and the Prop.
-    const bool played = rehearse(PH_CONTENT, MapId::kVillage, team, scene, *show, [&](const Session& s, const char* picture) {
+    int waiting = 0, fidgeting = 0;
+    float3 muzzle;
+    const bool played = rehearse(content.folder, MapId::kVillage, team, scene, *show, [&](const Session& s, const char* picture) {
         ++frames;
         pictures += picture != nullptr;
-        for (const Client::Thing& t : s.things())
-            if (in_the_way(s.camera(), t.id, t.form, t.pose)) in_way[t.id] = frames;
+        if (finished && s.hud().hunter.waiting_to_start && s.me().team == Team::kHunters)
+            for (const Puppet& p : scene.puppets) {
+                const Instance& i = scene.instances[p.first_instance];
+                if (!i.in_hand || !i.shown) continue;
+                const Model& m = *scene.models[p.model].model;
+                std::vector<float4x4> places;
+                p.pose.place(m.nodes, places);
+                const float3 at = places[size_t(m.find_node("socket-muzzle"))].c[3].xyz();
+                ++waiting, fidgeting += length(at - muzzle) > 1e-5f;
+                muzzle = at;
+            }
         if (!picture && frames % 30) return;
+        if (finished) {
+            // Four Hunters in a round, of whom you see at most three of your own.
+            const int hunt = team == Team::kHunters ? 3 : 4;
+            CHECK(awake(false) > 0 && awake(false) <= hunt, "%d Hunters have their pictures", awake(false));
+            CHECK(awake(true) == (team == Team::kHunters ? kWeaponSlots : 0), "%d weapons of yours have their pictures", awake(true));
+            if (frames == 600) {
+                first = finish_in_hand(0);
+                other = you;
+                other.outfit.weapons[0].id = finish_table()[1].id;
+                CHECK(show->wear(other), "another finish takes a new scene");
+            }
+            if (frames == 1200) second = finish_in_hand(0);
+        }
         // Count what is showing, by the marks that the renderer goes by.
         int plain = 0, hunters = 0, hands = 0;
         for (size_t i = still; i < scene.instances.size(); ++i) {
@@ -48,15 +141,30 @@ void shows_the_match(Team team) {
         const Session::Camera& view = s.camera();
         CHECK((hands > 0) == (view.first_person && s.me().alive), "%d pieces in hand, first person %d", hands, view.first_person);
         CHECK((hunters > 0) == !s.hunters().empty(), "%d pieces for %zu Hunters", hunters, s.hunters().size());
-        // Each object has at least one piece, unless it is or just was between the camera and the Prop it follows.
-        const auto things = std::count_if(s.things().begin(), s.things().end(), [&](const Client::Thing& t) { return !in_way.count(t.id) || in_way[t.id] < frames - 20; });
-        const int objects = int(things) + (s.me().alive && s.me().team == Team::kProps && length(s.me().motion.position - view.at) > 2);
-        CHECK(plain >= objects, "%d pieces for %d objects", plain, objects);
+        // Each object has at least one piece, also when it is see-through.
+        const int objects = int(s.things().size()) + (s.me().alive && s.me().team == Team::kProps);
+        CHECK(plain >= objects + clutter.size(), "%d pieces for %d objects and %d small things", plain, objects, clutter.size());
         CHECK(length(show->camera().position - view.at) == 0 && show->camera().field_of_view <= 80, "the camera is somewhere else");
+        if (picture && std::strstr(picture, "firing")) {
+            const long fire = std::count_if(scene.sprites.begin(), scene.sprites.end(), [&](const GpuSprite& p) {
+                return int(p.look.x) == PH_SPRITE_FIRE && length(p.at_size.xyz() - view.at) < 2;
+            });
+            CHECK(fire > 0 && !scene.flashes.empty(), "%s: %ld balls of fire and %zu lights", picture, fire, scene.flashes.size());
+        }
         most_hunters = std::max(most_hunters, int(s.hunters().size()));
         armed += hands > 0;
     }, error);
     CHECK(played, "%s", error.c_str());
+    if (finished && team == Team::kHunters) CHECK(fidgeting > waiting / 4 && fidgeting < waiting * 3 / 4, "the hands move in %d of %d frames of waiting", fidgeting, waiting);
+    CHECK(!finished || (first && second && first != second && first->rules.finish != 0), "the finish did not change in the middle of the match");
+    int went = 0;
+    for (int i = 0; i < clutter.size(); ++i) {
+        const float3 at = clutter.pose(i).position;
+        went += length(at - before[size_t(i)].position) > 0.1f;
+        CHECK(at.y > -5 && length(at - before[size_t(i)].position) < 25, "small thing %d went to %g %g %g", i, at.x, at.y, at.z);
+    }
+    CHECK(went > 5 && went < clutter.size(), "%d of %d small things were kicked", went, clutter.size());
+    CHECK(!show->take_knocks().empty(), "nobody heard them");
     CHECK(scene.instances.size() == instances && scene.meshes.size() == meshes, "the scene grew while playing");
     CHECK(frames > 3000 && pictures > 10, "%d frames, %d pictures", frames, pictures);
     CHECK(most_hunters == (team == Team::kHunters ? 3 : 4), "%d Hunters at most", most_hunters);
@@ -69,19 +177,19 @@ void nothing_hides_your_own_prop() {
     camera.at = {0, 1.5f, 4};
     camera.body = {0, 0.5f, 0};
     camera.behind = true;
-    CHECK(in_the_way(camera, 7, barrel, {{0, 0, 2}, {}}), "a barrel between the camera and the Prop is on show");
-    CHECK(!in_the_way(camera, 7, barrel, {{2, 0, 2}, {}}), "a barrel to the side is gone");
-    CHECK(!in_the_way(camera, 7, barrel, {{0, 0, -2}, {}}), "a barrel beyond the Prop is gone");
-    CHECK(in_the_way(camera, 7, barrel, {{0, 0.8f, 4}, {}}), "the camera is inside a barrel that is on show");
+    CHECK(share_on_show(camera, 7, barrel, {{0, 0, 2}, {}}) < 1, "a barrel hides the Prop that the camera follows");
+    CHECK(share_on_show(camera, 7, barrel, {{2, 0, 2}, {}}) == 1, "a barrel to the side is gone");
+    CHECK(share_on_show(camera, 7, barrel, {{0, 0, -2}, {}}) == 1, "a barrel beyond the Prop is gone");
+    CHECK(share_on_show(camera, 7, barrel, {{0, 0.8f, 4}, {}}) == 0, "the camera is inside a barrel that is on show");
     camera.object = 7;
-    CHECK(!in_the_way(camera, 7, barrel, {{0, 0, 0}, {}}), "the Prop that the camera follows is gone");
+    CHECK(share_on_show(camera, 7, barrel, {{0, 0, 0}, {}}) == 1, "the Prop that the camera follows is gone");
     const float top = form_table()[size_t(barrel)].size.y;
     camera.at = {0, top + 0.08f, 0.2f};
-    CHECK(!in_the_way(camera, 7, barrel, {{0, 0, 0}, {}}), "the Prop is gone when the camera is right above it");
-    CHECK(in_the_way(camera, 8, barrel, {{0, 0, 0}, {}}), "another barrel fills the picture");
+    CHECK(share_on_show(camera, 7, barrel, {{0, 0, 0}, {}}) == 1, "the Prop is gone when the camera is right above it");
+    CHECK(share_on_show(camera, 8, barrel, {{0, 0, 0}, {}}) == 0, "another barrel fills the picture");
     camera.at = {0, 1.5f, 4};
     camera.object = 0, camera.behind = false;
-    CHECK(!in_the_way(camera, 7, barrel, {{0, 0, 2}, {}}), "a Hunter sees through a barrel");
+    CHECK(share_on_show(camera, 7, barrel, {{0, 0, 2}, {}}) == 1, "a Hunter sees through a barrel");
 }
 
 void arms_and_legs_keep_their_length() {
@@ -94,15 +202,178 @@ void arms_and_legs_keep_their_length() {
     }
 }
 
+// Everyone has the model of the Hunter they chose, with their weapon in its right hand, and leaves nothing behind.
+void hunters_have_their_own_models() {
+    std::string error;
+    const std::vector<HunterKind> kinds = load_hunter_kinds(PH_CONTENT, error);
+    CHECK(!kinds.empty(), "%s", error.c_str());
+    std::vector<HunterLook> looks(1);  // The first is shown with stand-in shapes.
+    for (const HunterKind& k : kinds) {
+        if (!std::filesystem::exists(k.moves)) continue;
+        HunterLook look;
+        look.model = load_model(k.model, error);
+        const auto moves = load_model(k.moves, error);
+        if (look.model && moves) look.moves = read_hunter_moves(*look.model, *moves, error);
+        CHECK(look.moves, "%s", error.c_str());
+        if (look.moves) looks.push_back(look);
+    }
+    std::vector<std::shared_ptr<const Model>> carried;
+    for (int w = 0; w < int(weapon_table().size()); ++w) carried.push_back(carried_weapon(PH_CONTENT, w, {}, error));
+
+    Scene scene;
+    const StandIns shapes(scene);
+    HunterFigures figures(scene, shapes, 3, looks, carried);
+    const size_t bodies = 3 * (looks.size() - 1);  // They come first, then the weapons.
+    const auto shown = [&](size_t from, size_t to) {
+        std::vector<size_t> all;
+        for (size_t p = from; p < to; ++p)
+            if (scene.instances[scene.puppets[p].first_instance].shown) all.push_back(p);
+        return all;
+    };
+    std::vector<Client::Figure> two(2);
+    two[0].player = 4, two[0].position = {3, 1, 2}, two[0].yaw = 0.8f, two[0].aiming = true;
+    two[1].player = 9, two[1].position = {5, 1, 2}, two[1].weapon = 5;
+    const auto play = [&](const HunterMotion::Ground& ground = {}) {
+        for (int i = 0; i < 40; ++i) figures.update(scene, two, 1 / 60.f, ground);
+    };
+    for (size_t look = 0; look < looks.size(); ++look) {
+        figures.wear(4, look);
+        play();
+        const std::vector<size_t> body = shown(0, bodies), weapons = shown(bodies, scene.puppets.size());
+        CHECK(body.size() == (look > 0) && weapons.size() == 2, "look %zu: %zu bodies and %zu weapons on show", look, body.size(), weapons.size());
+        float3 at, along;
+        CHECK(figures.muzzle(4, at, along), "no muzzle");
+        const float3 ahead(-ph::sin(0.8f), 0, -ph::cos(0.8f));
+        CHECK(dot(along, ahead) > 0.99f && dot(at - two[0].position, ahead) > 0.4f && at.y > 2.2f, "look %zu aims along %.2f %.2f %.2f from %.2f m up", look, along.x, along.y, along.z, at.y - 1);
+        if (body.size() != 1 || weapons.empty()) continue;
+        const Puppet &hunter = scene.puppets[body[0]], &weapon = scene.puppets[weapons[0]];
+        const auto place_of = [&](const Puppet& p, const char* name) {
+            const Model& m = *scene.models[p.model].model;
+            std::vector<float4x4> places;
+            p.pose.place(m.nodes, places);
+            const int node = m.find_node(name);
+            CHECK(node >= 0, "no %s", name);
+            return node < 0 ? float3() : (p.place * places[size_t(node)]).c[3].xyz();
+        };
+        const float apart = length(place_of(hunter, "hand_r") - place_of(weapon, "socket-grip"));
+        CHECK(apart < 0.13f, "look %zu holds the weapon %.2f m from the hand", look, apart);
+        // On a crate the map's floor is far below, and the feet stay on the crate.
+        const float foot = place_of(hunter, "foot_l").y;
+        play([](float3 p) { return p.y - 0.4f; });
+        CHECK(abs(place_of(hunter, "foot_l").y - foot) < 0.03f, "look %zu: a foot went from %.2f to %.2f", look, foot, place_of(hunter, "foot_l").y);
+    }
+    // Whoever comes too close to the camera makes way for the view, with what they hold.
+    const auto there = [&](float away) {
+        figures.update(scene, two, 1 / 60.f, {}, {}, two[0].position + float3(away, 1.6f, 0));
+        float least = 1, most = 0;
+        for (const Puppet& p : scene.puppets)
+            for (size_t i = 0; i < scene.models[p.model].model->parts.size(); ++i)
+                if (const Instance& part = scene.instances[p.first_instance + i]; part.shown && length(part.transform.c[3].xyz() - two[0].position) < 1.8f) least = min(least, part.fade), most = max(most, part.fade);
+        CHECK(least == most, "%.2f m away, %.2f of one part shows and %.2f of another", away, least, most);
+        return least;
+    };
+    if (looks.size() > 1) {
+        const float inside = there(0.3f), close = there(0.7f), beside = there(1.1f);
+        CHECK(inside == 0 && close > 0.2f && close < 0.8f && beside == 1, "%.2f of them shows from inside, %.2f close by and %.2f beside", inside, close, beside);
+    }
+    figures.update(scene, {}, 1 / 60.f);
+    for (size_t i = 0; i < scene.instances.size(); ++i) CHECK(!scene.instances[i].shown, "instance %zu stayed behind", i);
+    float3 at, along;
+    CHECK(!figures.muzzle(4, at, along), "a muzzle of someone out of sight");
+}
+
 }  // namespace
+
+// Everyone's own finishes, with a renderer that takes a while to paint them.
+void weapons_get_their_finishes() {
+    std::string error;
+    std::vector<std::shared_ptr<const Model>> carried;
+    for (int w = 0; w < int(weapon_table().size()); ++w) carried.push_back(carried_weapon(PH_CONTENT, w, {}, error));
+    Scene scene;
+    const StandIns shapes(scene);
+    HunterFigures figures(scene, shapes, 2, {}, carried, [](int weapon, const SkinChoice& finish) {
+        std::string why;
+        return weapon_paint(PH_CONTENT, weapon, finish, SeenFrom::kCarried, why);
+    });
+    const size_t images = scene.images.size(), materials = scene.materials.size();
+    std::vector<const Painting*> painted(images);
+    const ShownInFull in_full = [&](const Scene& s, uint32_t i) { return painted[i] == s.images[i].painting.get(); };
+
+    std::vector<Client::Figure> seen;
+    const auto play = [&](int frames, bool paints) {
+        for (int i = 0; i < frames; ++i) {
+            figures.update(scene, seen, 1 / 60.f, {}, in_full);
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            for (size_t p = 0; paints && p < images; ++p) painted[p] = scene.images[p].painting.get();
+        }
+    };
+    const auto kit = [&](size_t finish) {
+        static constexpr const char* kFinishes[] = {"krakens-toll", "lantern-dragon", "plaza-tile", "clockmaker", "bonehead", "sapphire", "ruby"};
+        Kit k;
+        for (SkinChoice& s : k.outfit.weapons) s = {kFinishes[finish], 0.1f, 5};
+        return k;
+    };
+    // What the weapon of each figure is painted with. Null while it is plain and small.
+    const auto on_show = [&] {
+        std::vector<const Painting*> all;
+        for (const Puppet& p : scene.puppets) {
+            const Instance& i = scene.instances[p.first_instance];
+            if (!i.shown) continue;
+            const uint32_t image = scene.materials[i.material].colour_image - 1;
+            CHECK(image < images && scene.images[image].painting, "a weapon has no pictures");
+            all.push_back(scene.images[image].users ? scene.images[image].painting.get() : nullptr);
+            if (scene.images[image].users) CHECK(painted[image] == all.back(), "a weapon shows pictures that are not painted yet");
+        }
+        return all;
+    };
+    const auto paintings = [&] {
+        std::set<const Painting*> all;
+        for (const ImageFile& i : scene.images)
+            if (i.users && i.painting) all.insert(i.painting.get());
+        return all.size();
+    };
+
+    play(5, true);
+    CHECK(paintings() == 0, "%zu paintings before anyone came", paintings());
+    figures.wear(1, 0, kit(0)), figures.wear(2, 0, kit(1));
+    play(150, false);
+    CHECK(paintings() == 6, "%zu paintings for two Hunters with three weapons each", paintings());
+    seen.resize(2);
+    seen[0].player = 1, seen[1].player = 2;
+    play(1, false);
+    CHECK(on_show() == std::vector<const Painting*>(2), "a finish shows before it is painted");
+    play(3, true);
+    const std::vector<const Painting*> theirs = on_show();
+    CHECK(theirs.size() == 2 && theirs[0] && theirs[1] && theirs[0] != theirs[1], "two Hunters do not have their own finishes");
+    CHECK(paintings() == 6, "%zu paintings", paintings());
+
+    // Someone with the same taste shares them. Whoever is gone takes theirs along.
+    figures.wear(2, 0, kit(0));
+    play(150, true);
+    const std::vector<const Painting*> same = on_show();
+    CHECK(same.size() == 2 && same[0] == theirs[0] && same[1] == same[0] && paintings() == 3, "%zu paintings for the same finishes", paintings());
+    // A weapon that nobody was told about, and more finishes than there is room for.
+    seen[1].weapon = 1;
+    for (int p = 3; p < 7; ++p) figures.wear(p, 0, kit(size_t(p)));
+    play(200, true);
+    CHECK(on_show()[1] && paintings() == 6, "%zu paintings with six Hunters where two were planned", paintings());
+    for (int p = 0; p < kMaxPlayers; ++p) figures.leave_out(p);
+    seen.clear();
+    play(150, true);
+    CHECK(paintings() == 0, "%zu paintings are left", paintings());
+    CHECK(scene.images.size() == images && scene.materials.size() == materials, "the scene grew");
+}
 
 int main(int argc, char** argv) {
     const std::string part = argc > 1 ? argv[1] : "";
     if (part.empty() || part == "hunter") {
         arms_and_legs_keep_their_length();
         nothing_hides_your_own_prop();
-        shows_the_match(Team::kHunters);
+        hunters_have_their_own_models();
+        weapons_get_their_finishes();
+        shows_the_match(Team::kHunters, true);
+        shows_the_match(Team::kHunters, false);
     }
-    if (part.empty() || part == "prop") shows_the_match(Team::kProps);
+    if (part.empty() || part == "prop") shows_the_match(Team::kProps, true);
     return report();
 }

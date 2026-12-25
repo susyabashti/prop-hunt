@@ -224,6 +224,7 @@ export class Stage {
     this.camera.aspect = aspect;
     this.camera.position.copy(this.centre).addScaledVector(d, this.radius / Math.sin(f) / fit / zoom);
     this.camera.lookAt(this.centre);
+    this.camera.near = Math.min(0.02, this.radius * 0.1);
     this.camera.updateProjectionMatrix();
   }
 

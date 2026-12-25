@@ -21,6 +21,7 @@ def pieces():
     n = {k: i for i, k in enumerate(names)}
     waist, neck = B["pelvis"][1], B["neck_01"][1]
     shirt, jeans, vest, scarf, hat, boots, gloves, belt = (where.load("marshal", k) for k in ("shirt", "jeans", "vest", "scarf", "hat", "boots", "gloves", "belt"))
+    vest = {**vest, "W": sew.stiff(vest["W"], names)}
     out = []
 
     # ---- neckerchief first: the shirt has to stay under it
@@ -34,16 +35,24 @@ def pieces():
 
     # ---- shirt: only what shows. The vest and the neckerchief press it flat.
     x, F = shirt["x"], shirt["F"]
-    x, k = fit.tuck(x, F, vest, 0.0035, 0.09, shirt["arm"] < 0.62)
-    x, _ = fit.tuck(x, F, dict(x=tied[0], F=tied[1]), 0.0025, 0.03, shirt["arm"] < 0.30)
-    stree = c.bvh(x, F)
-    edge = cKDTree(vest["x"][c.border(vest["F"], len(vest["x"])) > 0]).query(x)[0]
-    hide = ((k > 0) & (edge > 0.012)) | (x[:, 2] < waist[2] + 0.03)
-    G = F[~sew.hidden(F, hide)]
+    x = sew.open_armpits(x, shirt["rest"], B)
     arm = shirt["arm"]
-    x, G, W, rest, arm = c.compact(x, G, shirt["W"], shirt["rest"], arm)
+    under = x[:, 2] < B["upperarm_l"][1][2] - 0.06  # The sleeve that hangs beside the armhole is not under the leather.
+    x, k = fit.tuck(x, F, vest, 0.0035, 0.09, arm < np.where(under, 0.55, 0.92))
+    x, _ = fit.tuck(x, F, dict(x=tied[0], F=tied[1]), 0.0025, 0.03, arm < 0.30)
+    stree = c.bvh(x, F)
+    rim = vest["x"][c.border(vest["F"], len(vest["x"])) > 0]
+    edge, i = cKDTree(rim).query(x)
+    # A raised arm pulls the shirt out of the armhole, so there it goes on for a hand's width under the leather.
+    hole = (np.abs(rim[i, 0]) > 0.085) & (rim[i, 2] > waist[2] + 0.12)
+    x = x - c.normals(x, F) * (0.0045 * k * step(0.012, 0.040, edge))[:, None]
+    hide = ((k > 0) & (edge > np.where(hole, 0.055, 0.016))) | (x[:, 2] < waist[2] + 0.03)
+    G = sew.largest_parts(F[~sew.hidden(F, hide)], len(x))
+    W = fit.together(x, shirt["W"], k, vest, edge, np.where(hole, -0.030, -0.004), 0.004)
+    x, G, W, rest, arm, k, edge, hole = c.compact(x, G, W, shirt["rest"], arm, k, edge, hole)
+    W = sew.ease_weights(x, G, W, (k > 0) | (edge < 0.02) & hole, reach=0.045, it=70)
     hs = a.hi(x, G, rest=rest, ridge=sew.ridges(x, G), arm=arm, down=np.maximum(fit.frac(x, B, "lowerarm_l"), fit.frac(x, B, "lowerarm_r")) * (arm > 0.5))
-    y, T = a.lighter(x, G, 3600)
+    y, T = a.lighter(x, G, 4050)
     m = y[T].mean(1)
     ra, rr = sew.nearest(x, m, arm, rest)
     # sleeves open flat along the underside
