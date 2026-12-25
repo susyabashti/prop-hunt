@@ -427,6 +427,11 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
             return true;
         }
         renderer->set_overlay(host->overlay());
+        host->interface().credits = read_credits(content_folder(args), error);
+        if (!error.empty()) {
+            fprintf(stderr, "%s\n", error.c_str());
+            return true;
+        }
         if (shot) {
             code = picture_screens(args, *host, *renderer, scene, device, target);
             return true;

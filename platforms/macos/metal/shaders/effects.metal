@@ -168,14 +168,22 @@ struct SmokeStart {
 };
 fragment SmokeStart smoke_start_fragment(WholeVertex in [[stage_in]], constant SmokeArea& area [[buffer(5)]], depth2d<float> depth [[texture(7)]]) {
     constexpr sampler nearest(filter::nearest, address::clamp_to_edge);
-    const float2 at = in.position.xy / area.points, beside = 0.75f / area.points;
-    const float middle = depth.sample(nearest, at);
-    const float4 a = depth.gather(nearest, at - beside), b = depth.gather(nearest, at + beside);
-    const float4 c = depth.gather(nearest, at + float2(beside.x, -beside.y)), d = depth.gather(nearest, at + float2(-beside.x, beside.y));
-    const float4 low = min(min(a, b), min(c, d)), high = max(max(a, b), max(c, d));
-    const float farthest = min(min(low.x, low.y), min(low.z, low.w)), closest = max(max(high.x, high.y), max(high.z, high.w));
+    // Every pixel that this point has a share in, four at a time. Fewer points look at more each, so it costs the same.
+    const int n = int(area.step);
+    const float2 pixel = 1 / float2(depth.get_width(), depth.get_height());
+    const float2 at = in.position.xy / area.points + (n & 1 ? 0.5f : 0.f) * pixel;  // Between four pixels.
+    float farthest = 1, closest = 0, sum = 0;
+    for (int y = 0; y < n; ++y) {
+        for (int x = 0; x < n; ++x) {
+            const float4 four = depth.gather(nearest, at + float2(2 * x + 1 - n, 2 * y + 1 - n) * pixel);
+            farthest = min(farthest, min(min(four.x, four.y), min(four.z, four.w)));
+            closest = max(closest, max(max(four.x, four.y), max(four.z, four.w)));
+            sum += dot(four, float4(0.25f));
+        }
+    }
+    const float middle = dot(depth.gather(nearest, at), float4(0.25f));
     // On a floor or a wall these numbers change evenly, however steeply it is seen. There the middle is exact.
-    const bool even = abs(dot(a + b + c + d, float4(1.f / 16)) - middle) < 0.01f * middle && closest - farthest < 0.3f * middle;
+    const bool even = abs(sum / float(n * n) - middle) < 0.01f * middle && closest - farthest < 0.3f * middle;
     const float surface = even ? middle : farthest;
     return {half4(0), in_front_of(surface), float4(surface, even ? middle : closest, 0, in_front_of(surface))};
 }
