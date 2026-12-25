@@ -8,11 +8,13 @@ struct CameraPose {
     float3 position;
     float yaw = 0;    // Radians, turning left is positive. 0 looks along -Z.
     float pitch = 0;  // Radians, up is positive.
+    float roll = 0;   // Radians, tipped to the left is positive.
     float field_of_view = 80;  // Horizontal degrees at 16:9.
     float hand_field_of_view = 62.7f;  // The same for the player's own weapon and hands. 37.8 degrees from top to bottom.
 };
 
 float3 look_direction(const CameraPose& pose);
+float4x4 seen_from(const CameraPose& pose);  // From the world to the camera's own space.
 
 constexpr int kShadowSize = 2048;
 constexpr float kShadowMargin = 0.08f;   // Each shadow map covers this much more than the view needs.

@@ -178,7 +178,7 @@ bool ControlReader::down(Action a) const {
     return is(k.keyboard) || is(k.second) || is(k.pad);
 }
 
-ControlState ControlReader::take(float seconds, bool as_prop, bool aiming) {
+ControlState ControlReader::take(float seconds, bool as_prop, bool aiming, const StickHelp& help) {
     ControlState s;
     for (size_t i = 0; i < kActionCount; ++i) {
         const Action a = Action(i);
@@ -201,11 +201,12 @@ ControlState ControlReader::take(float seconds, bool as_prop, bool aiming) {
     if (tuning.press_once && length(s.move) < 0.1f) latched_.reset(size_t(Action::kSprint));  // Standing still ends a sprint.
 
     const float slow = aiming ? tuning.aim_speed : 1.f, mouse = kMouseTurn * tuning.mouse_speed / kStandardMouse;
-    const float pad = kStickTurn * tuning.stick_speed / kStandardStick * seconds;
     const float l = length(right_);  // Gentle near the middle, for fine aim.
+    const float pad = kStickTurn * tuning.stick_speed / kStandardStick * seconds * mix(help.slow, 1.f, smoothstep(0.75f, 1.f, l));
     s.turn = {-look_.x * mouse - right_.x * l * pad, -look_.y * mouse + right_.y * l * pad * 0.7f};
     s.turn = s.turn * slow;
     if (tuning.flip_vertical) s.turn.y = -s.turn.y;
+    if (l > 0.05f || length(left_) > 0.2f) s.turn = s.turn + help.follow;
     look_ = {};
     fresh_.reset();
     return s;

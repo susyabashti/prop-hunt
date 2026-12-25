@@ -147,7 +147,7 @@ def main():
         shots = os.path.join(ASSETS, "shots")
         os.makedirs(shots, exist_ok=True)
         with tempfile.TemporaryDirectory() as tmp:
-            subprocess.run(["node", os.path.join(HERE, "stills.mjs"), PAGE, tmp], check=True)
+            subprocess.run(["node", os.path.join(HERE, "stills.mjs"), PAGE, tmp, "^(?!game-)"], check=True)
             for path in glob.glob(os.path.join(tmp, "*.png")):
                 name, picture = os.path.splitext(os.path.basename(path))[0], Image.open(path)
                 if name.startswith("side-"):

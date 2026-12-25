@@ -152,6 +152,9 @@ When everything above is made, `python export.py` writes the game's files, in ab
 the game's `armory-models`, `armory-hands` and `armory-paint` tests. The last compares average colours with approved
 ones in `game/tests/approved_looks.inc`, so it fails when a finish no longer looks the way it did.
 
+`python game_pictures.py` draws the pictures of weapons and finishes that the game's menus show, in about a
+minute. It prints their sizes for `game/ui/catalogue.cpp`, and the `interface` test compares them.
+
 Serve `build/page` with any static server to open it. Approvals only save on the shared page.
 
 `python bundle.py ak-47` writes `build/first-person/ak-47.glb`, one file with the weapon, both
