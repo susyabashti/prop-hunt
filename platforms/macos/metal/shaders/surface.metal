@@ -314,7 +314,10 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
             // Less than a hundredth of the light in a dark room is left out, or the walls would be looked up for nothing.
             const half3 bright = half3(f.flashes[i].colour.xyz);
             const half much = window * window * saturate(dot(half3(n), d) * rsqrt(d2)) / (d2 + 0.02h) - 0.02h / max(bright.x, 1.h);
-            if (much > 0) flash += float3(bright * (much * flash_passes(f.flashes[i], -d)));
+            if (much > 0) {
+                const float3 lit = float3(bright * (much * flash_passes(f.flashes[i], -d)));
+                flash += lit * (f.flashes[i].colour.w / max(f.flashes[i].colour.w + lit.x, 1e-4f));
+            }
         }
         colour += flash * float3(s.diffuse + 0.5h * s.f0) / M_PI_F;
     }
