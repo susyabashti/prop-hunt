@@ -4,7 +4,7 @@ namespace ph {
 namespace {
 
 constexpr uint16_t kMyself = 0xFFFF;  // Real objects have smaller numbers.
-constexpr float kStaysOut = 0.25f;
+constexpr float kSeeThrough = 0.2f;  // What is left of an object that is in the way.
 
 // From whole steps to the moment on screen.
 Pose swaying(const Pose& rest, double steps, int player) {
@@ -41,11 +41,11 @@ bool crosses(int form, const Pose& pose, float3 from, float3 to) {
 
 }  // namespace
 
-bool in_the_way(const Session::Camera& camera, uint16_t object, int form, const Pose& pose) {
+float share_on_show(const Session::Camera& camera, uint16_t object, int form, const Pose& pose) {
     // The camera may come very close above the Prop that it follows. That one stays unless the camera is all but in it.
     const bool followed = camera.behind && object == (camera.object ? camera.object : kMyself);
-    if (swallows(form, pose, camera.at, followed ? 0.04f : 0.12f)) return true;
-    return camera.behind && !followed && crosses(form, pose, camera.at, camera.body);
+    if (swallows(form, pose, camera.at, followed ? 0.04f : 0.12f)) return 0;
+    return camera.behind && !followed && crosses(form, pose, camera.at, camera.body) ? kSeeThrough : 1.f;
 }
 
 std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId map, Scene& scene, std::string& error) {
@@ -160,9 +160,11 @@ void MatchScene::show(Scene& scene, const Session::Camera& camera, uint16_t id, 
         const float much = 0.09f * saturate(b.shaken * 4), t = float(clock_) * 60;
         at.turn = unit(at.turn * Quat{much * sin(t), 0, much * cos(t * 1.3f), 1});
     }
-    // Once out of the way it takes a moment to come back, so that it does not flicker while the camera turns.
-    b.left_out = in_the_way(camera, id, form, pose) ? kStaysOut : max(0.f, b.left_out - seconds);
-    props_.show(scene, b.slot, b.left_out > 0 ? -1 : form, at, 1 + b.stretch);
+    props_.show(scene, b.slot, form, at, 1 + b.stretch);
+    // It gets out of the way quickly and comes back gently.
+    const float share = share_on_show(camera, id, form, pose);
+    b.there = share < b.there ? max(share, b.there - seconds * 10) : min(share, b.there + seconds * 4);
+    props_.fade(scene, b.slot, b.there);
 }
 
 // --- What happened ---

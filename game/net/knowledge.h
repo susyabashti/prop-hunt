@@ -30,6 +30,7 @@ private:
         float3 middle, half;
         Quat back;
         bool straight;
+        Region around;
     };
     static bool blocks(const Wall& wall, float3 from, float3 to);
     std::vector<Wall> walls_;
@@ -56,6 +57,8 @@ private:
     struct Unseen {
         uint16_t real = 0;
         GridPose pose;
+        Tick when = 0;
+        uint32_t stand = 0;    // Where the Hunter was, as counted by stand_.
     };
     void look_as_hunter(const Match& match, int viewer, const View& base, int most, View& out);
     uint16_t new_alias();
@@ -65,6 +68,7 @@ private:
     std::shared_ptr<const Sight> sight_;
     std::vector<Unseen> unseen_;
     Region eyes_;
+    uint32_t stand_ = 0;       // Goes up when the Hunter gets to another small part of the map.
     uint32_t random_;
     uint32_t blur_ = 1;        // Changes each round.
     int round_ = -1;
