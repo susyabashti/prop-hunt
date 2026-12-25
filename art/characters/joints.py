@@ -9,7 +9,7 @@ import os
 import sys
 
 import numpy as np
-from scipy.sparse import coo_matrix
+from scipy.sparse import coo_matrix, diags
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
 
@@ -141,6 +141,30 @@ def hanging(v, n, W, faces, names, P0, band=0.0):
             if np.quantile(far[on], 0.9) < 0.03:
                 W[on], lift[on] = W[loose][near[on]], lift[loose][near[on]]
     return out, W, lift
+
+
+def underarm(v, faces, W, names, P0, times):
+    """A wide sleeve hangs beside the chest and would part from it in one step, which tears when the arm goes up. Spreads that step over the
+    cloth under the arm, `times` points far in each direction."""
+    _, spot = np.unique(np.round(v * 2000).astype(int), axis=0, return_inverse=True)
+    spot, many = spot.ravel(), spot.max() + 1
+    e = spot[np.concatenate([faces[:, :2], faces[:, 1:], faces[:, ::2]])]
+    e = np.unique(np.concatenate([e, e[:, ::-1]]), axis=0)
+    beside = coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (many, many)).tocsr()
+    beside = diags(1 / np.maximum(np.asarray(beside.sum(1)).ravel(), 1)) @ beside
+    S, p = np.zeros((many, W.shape[1])), np.zeros((many, 3))
+    S[spot], p[spot] = W, v
+    free = np.zeros(many)
+    for s in SIDES:
+        arm = S[:, [names.index(f"{b}_{s}") for b in ("upperarm", "lowerarm")]].sum(1)
+        step = np.abs(arm[e[:, 0]] - arm[e[:, 1]]) > 0.4
+        torn = np.unique(e[step])
+        torn = torn[p[torn, 1] < P0["upperarm_" + s][1] - 0.03]
+        if len(torn):
+            free = np.maximum(free, ramp(-cKDTree(p[torn]).query(p)[0], -0.09, 0.05) * ramp(P0["upperarm_" + s][1] - p[:, 1], 0.03, 0.03))
+    for _ in range(times):
+        S += free[:, None] * 0.7 * (beside @ S - S)
+    return S[spot]
 
 
 def finer(v, n, more, F, P0, spare, longest=0.022, reach=0.085):
@@ -327,6 +351,8 @@ def rework(path, out=None):
                         v = u
                         moved[key[0]] = put(u.astype(np.float32), "VEC3", 34962), put(n.astype(np.float32), "VEC3", 34962)
                         g["accessors"][moved[key[0]][0]].update(min=u.min(0).tolist(), max=u.max(0).tolist())
+                if "underarm" in how:
+                    W = underarm(v, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), W, names, P0, how["underarm"])
                 W = weigh(v, W, names, P0, hang)
                 best = np.argsort(-W, 1, kind="stable")[:, :4]
                 w = np.take_along_axis(W, best, 1)

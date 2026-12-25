@@ -74,7 +74,10 @@ whole forearm. So `build.py` ends with `joints.py`, which works on the finished 
   `game/play/hunter_motion.cpp` does the same in the game. Change both together. The clips for menus hold them ready-made.
 - It gives skin and clothes new weights, by where each point is. Knees and elbows get a corner on the outside and a
   soft fold on the inside.
-- It takes off what is too wide beside the rest of the body (`balance.py`, and `BALANCE` in `hunters/<id>/__init__.py`).
+- It shapes what a body scan alone does not give a dressed person (`balance.py`, and `BALANCE` in
+  `hunters/<id>/__init__.py`): narrower hips, a seat, trousers that fall round and full past the knee, a lower crotch,
+  closer sleeves.
+- It cuts long triangles round the knees, as far as the 40,000 triangles allow, so a bent knee stays round.
 
 Look at them bent: `tools/pose.py` with the clip `sprint` at 0.2 and 0.45 seconds from the side, and
 `stand+aim-ak-47` from the front and the back.
