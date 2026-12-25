@@ -65,6 +65,14 @@ struct Puppet {
     Stance pose;
 };
 
+// A part of the map that turns for ever on its axle, such as a cogwheel. Players never bump into it.
+struct Wheel {
+    uint32_t instance = 0;
+    float4x4 holder;              // Where what holds it is. That never moves.
+    Joint axle;
+    const Track* turn = nullptr;  // Once round. It belongs to the map's model.
+};
+
 struct Scene {
     std::vector<GpuVertex> vertices;
     std::vector<uint32_t> indices;
@@ -85,6 +93,7 @@ struct Scene {
     uint32_t repainted = 0;
     std::vector<SceneModel> models;
     std::vector<Puppet> puppets;
+    std::vector<Wheel> wheels;
     std::vector<GpuInfluence> influences;
     std::vector<GpuMorph> morphs;
     std::vector<GpuBend> bends;       // One for each part of a puppet whose shape changes.
@@ -113,7 +122,8 @@ struct Scene {
     size_t triangles_of(const Instance& i) const { return meshes[i.mesh].gpu.index_count / 3; }
 };
 
-// Moves the animated placeholders to where they are at `seconds`.
+// Moves the animated placeholders and the wheels to where they are at `seconds`.
 void animate(Scene& scene, float seconds);
+void turn_wheels(Scene& scene, double seconds);
 
 }  // namespace ph

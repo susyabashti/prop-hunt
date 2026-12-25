@@ -111,10 +111,10 @@ stays open.
   fewer rays. Everywhere else the hardware does it, and none of this is in the app.
 - **The sky lights surfaces with one set of colours and is drawn with another.** The approved shade is
   warm and bright, while the sky the player sees is blue. `game/render/look.cpp` holds both.
-- **The picture brightens indoors, as eyes do.** How much depends on the stored light where the player stands, not on
-  what is on screen, so turning around never makes it pump. The open air keeps the approved look exactly. Two
-  players in the same place see the same brightness, and no corner is ever pure black. `game/render/eye.cpp` holds
-  the numbers.
+- **The picture brightens indoors, as eyes do.** How much depends on the stored light where the player stands, next to
+  that of the open air at the same time of day, and not on what is on screen, so turning around never makes it pump.
+  The open air keeps the approved look exactly. Two players in the same place see the same brightness, and no corner
+  is ever pure black. `game/render/eye.cpp` holds the numbers.
 - **Scenery beyond the map takes its light from the open sky.** Light is only stored where players can go.
 - **Kept shadows cover a little more than the view.** Each one stays good until the camera has moved
   through that margin, and at most one is redrawn early in a frame, so the work is spread out. A prop that has lain

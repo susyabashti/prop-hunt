@@ -7,6 +7,8 @@
 #include <memory>
 
 #include "check.h"
+#include "render/ray_tree.h"
+#include "render/view.h"
 #include "scene/map_scene.h"
 #include "sim/map_file.h"
 
@@ -100,6 +102,82 @@ void finished_maps_keep_the_rules() {
         Scene scene;
         CHECK(load_map_scene(PH_CONTENT, m, scene, error), "%s: %s", map_folder(id), error.c_str());
         CHECK(!scene.instances.empty() && scene.lights.size() == m.lamps.size(), "%s draws nothing", map_folder(id));
+        CHECK(scene.still_count() + scene.wheels.size() == scene.instances.size(), "%s has still things after its wheels", map_folder(id));
+        CHECK(!scene.wheels.empty() == (id == MapId::kWorkshop), "%s has %zu wheels", map_folder(id), scene.wheels.size());
+    }
+}
+
+void wheels_go_round_their_axles() {
+    MapFile m;
+    Scene scene;
+    std::string error;
+    if (!load_map(PH_CONTENT, MapId::kWorkshop, m, error) || !load_map_scene(PH_CONTENT, m, scene, error)) {
+        CHECK(false, "%s", error.c_str());
+        return;
+    }
+    for (const Wheel& w : scene.wheels) {
+        const float4x4& now = scene.instances[w.instance].transform;
+        const float once = w.turn->times.back();
+        const auto at = [&](double seconds) {
+            turn_wheels(scene, seconds);
+            return now;
+        };
+        const float4x4 start = at(0), later = at(once * 0.1), end = at(once * 1000.0);
+        CHECK(length(start.c[0].xyz() - end.c[0].xyz()) < 2e-3f, "a wheel jumps when it has gone round");
+        CHECK(abs(dot(start.c[0].xyz(), later.c[0].xyz()) - ph::cos(0.2f * kPi)) < 1e-3f, "a wheel does not turn evenly");
+        CHECK(dot(start.c[2].xyz(), later.c[2].xyz()) > 0.9999f && length(start.c[3].xyz() - later.c[3].xyz()) == 0, "a wheel leaves its axle");
+    }
+}
+
+// Shadows are drawn from the faces that look at the sun, so a wall without an outer side casts none, and the sun shines
+// into the room behind it. Looks around from every place an object can lie.
+void the_sun_stays_outside() {
+    for (int i = 0; i < kMapCount; ++i) {
+        MapFile m;
+        Scene scene;
+        std::string error;
+        if (!load_map(PH_CONTENT, MapId(i), m, error) || !load_map_scene(PH_CONTENT, m, scene, error)) {
+            CHECK(false, "%s", error.c_str());
+            continue;
+        }
+        const std::vector<RayEntry> tree = make_ray_tree(still_triangles(scene));
+        const auto facing = [&](const TreeHit& hit) {
+            const Instance& object = scene.instances[hit.object];
+            const GpuMesh& mesh = scene.meshes[object.mesh].gpu;
+            float3 c[3];
+            for (uint32_t k = 0; k < 3; ++k) {
+                const GpuVertex& v = scene.vertices[mesh.base_vertex + scene.indices[mesh.first_index + hit.triangle * 3 + k]];
+                c[k] = (object.transform * float4(v.px, v.py, v.pz, 1)).xyz();
+            }
+            return cross(c[1] - c[0], c[2] - c[0]);
+        };
+        const float3 sun = make_frame(scene, scene.daylight.look(), {}, 1600, 1000, 0, 0, nullptr).sun_direction.xyz();
+        int seen = 0, wrong = 0;
+        float3 where;
+        constexpr int kLooks = 400;
+        for (const LooseSpot& spot : m.rules.spots) {
+            const float3 eye = spot.at + float3(0, 1.5f, 0);
+            for (int k = 0; k < kLooks; ++k) {
+                const float y = 1 - (2 * float(k) + 1) / kLooks, flat = std::sqrt(1 - y * y), turn = 2.399963f * float(k);
+                const float3 way(flat * ph::cos(turn), y, flat * ph::sin(turn));
+                const TreeHit hit = follow_ray(tree.data(), eye, way, 0.001f, 60, false);
+                if (hit.distance >= PH_RAY_MISSED) continue;
+                const float3 out = normalize(facing(hit)), at = eye + way * hit.distance + out * 0.001f;
+                if (at.x < m.rules.lo.x || at.x > m.rules.hi.x || at.z < m.rules.lo.z || at.z > m.rules.hi.z || dot(out, way) > 0) continue;
+                ++seen;
+                if (dot(out, sun) < 0.08f) continue;
+                bool shaded = false, shadow = false;
+                float3 from = at;
+                for (TreeHit way_out; !shadow && (way_out = follow_ray(tree.data(), from, sun, 0.0005f, 200, false)).distance < PH_RAY_MISSED;) {
+                    shaded = true;
+                    shadow = scene.instances[way_out.object].cutout || dot(facing(way_out), sun) > 0;
+                    from = from + sun * (way_out.distance + 0.0005f);
+                }
+                if (shaded && !shadow) ++wrong, where = at;
+            }
+        }
+        CHECK(seen > 30000 && wrong < seen / 1000, "%s: the sun shines through walls onto %d of %d places, such as %.1f %.1f %.1f", map_folder(MapId(i)), wrong, seen, where.x,
+              where.y, where.z);
     }
 }
 
@@ -160,5 +238,7 @@ void check_maps() {
     a_map_reads_as_it_was_written();
     broken_maps_give_a_reason();
     finished_maps_keep_the_rules();
+    wheels_go_round_their_axles();
+    the_sun_stays_outside();
     props_change_places_without_a_trace();
 }
