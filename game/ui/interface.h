@@ -64,7 +64,7 @@ public:
 
     // --- Choosing a Hunter ---
     std::vector<HunterKind> hunter_kinds;         // In the order to show them. Fill this in once, at the start.
-    bool hunters_have_pictures = false;           // kHunterFaces and kHunterGloves are there.
+    int hunter_pictures = 0;                      // How many of them kHunterFaces and kHunterGloves show. Any after that use the same again.
     // The one to draw in kHunterOnShow. `hunter` is -1 while that screen is closed.
     struct OnShow {
         int hunter = -1;

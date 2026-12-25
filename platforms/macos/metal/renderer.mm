@@ -145,6 +145,7 @@ public:
         effects_.draw_smoke(commands, slot, light_for_effects(mine));
         draw_main(commands, camera, mine, slot);
         run_bloom(commands, mine);
+        if (overlay_) overlay_->prepare(commands, slot);
         draw_final(commands, target, mine, slot);
         if (drawable) [commands presentDrawable:drawable];
         dispatch_semaphore_t in_flight = in_flight_;

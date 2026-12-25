@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "play/hunters.h"
 #include "ui/catalogue.h"
 
 namespace ph {
@@ -13,17 +14,28 @@ namespace {
 NSString* const kSavedSettings = @"Settings";
 }
 
-std::unique_ptr<InterfaceHost> InterfaceHost::create(id<MTLDevice> device, MTLPixelFormat output, std::string& error) {
+std::unique_ptr<InterfaceHost> InterfaceHost::create(id<MTLDevice> device, MTLPixelFormat output, const std::string& content, std::string& error) {
     auto h = std::make_unique<InterfaceHost>();
     NSBundle* bundle = NSBundle.mainBundle;
     h->atlas_bytes_ = [NSData dataWithContentsOfURL:[bundle URLForResource:@"ui" withExtension:@"atlas"]];
     if (!h->atlas_.read(static_cast<const uint8_t*>(h->atlas_bytes_.bytes), h->atlas_bytes_.length, error)) return nullptr;
-    h->drawing_ = UiRenderer::create(device, [bundle URLForResource:@"shaders" withExtension:@"metallib"], h->atlas_, output, error);
+    NSURL* const shaders = [bundle URLForResource:@"shaders" withExtension:@"metallib"];
+    h->drawing_ = UiRenderer::create(device, shaders, h->atlas_, output, error);
     if (!h->drawing_) return nullptr;
     for (const PictureFile& p : picture_files())
         if (!h->drawing_->load_picture(p.slot, [bundle URLForResource:@(p.file) withExtension:nil subdirectory:@"pictures"])) return error = std::string("The picture ") + p.file + " is missing", nullptr;
     h->interface_ = std::make_unique<Interface>(h->atlas_);
     h->sample_ = std::make_unique<SampleMatch>(h->interface_->profile);
+
+    std::string problem;
+    h->interface_->hunter_kinds = load_hunter_kinds(content, problem);
+    if (h->interface_->hunter_kinds.empty()) NSLog(@"No Hunters to choose from: %s", problem.c_str());
+    NSURL* const made = [bundle.resourceURL URLByAppendingPathComponent:@"hunter-pictures"];
+    if (h->drawing_->load_picture(kHunterFaces, [made URLByAppendingPathComponent:@"faces.png"]) && h->drawing_->load_picture(kHunterGloves, [made URLByAppendingPathComponent:@"gloves.png"]))
+        h->interface_->hunter_pictures = int(h->interface_->hunter_kinds.size());
+    if (!h->hunter_renderer_.start(device, shaders, [bundle.resourceURL URLByAppendingPathComponent:@"packed-pictures"], error)) return nullptr;
+    h->hunter_show_ = std::make_unique<HunterShow>(content, [r = &h->hunter_renderer_](const HunterStage& stage, const std::atomic<bool>& stop, std::string& e) { return r->prepare(stage, stop, e); });
+    h->drawing_->draw_pictures = [host = h.get()](id<MTLCommandBuffer> commands, uint32_t slot) { host->draw_hunter(commands, slot); };
     h->computer_ = [device.name stringByReplacingOccurrencesOfString:@"Apple " withString:@""].UTF8String;
     h->displays_hz_ = int(NSScreen.mainScreen.maximumFramesPerSecond);
     return h;
@@ -103,8 +115,18 @@ void InterfaceHost::handle(const InputEvent& e) {
 void InterfaceHost::show(float seconds, float2 pixels, const MenuState& menus, const HudState& match) {
     const CFTimeInterval began = CACurrentMediaTime();
     interface_->update(seconds, pixels, menus, match);
+    hunter_show_->update(*interface_, seconds);
+    pixels_ = pixels;
     drawing_->set_shapes(interface_->painter());
     build_seconds_ = CACurrentMediaTime() - began;
+}
+
+void InterfaceHost::draw_hunter(id<MTLCommandBuffer> commands, uint32_t slot) {
+    const HunterShow::Now& now = hunter_show_->now();
+    id<MTLTexture> picture = nil;
+    if (now.stage && pixels_.x >= 1 && pixels_.y >= 1) picture = hunter_renderer_.draw(commands, *now.stage, now.prepared.get(), now.light, NSUInteger(pixels_.x), NSUInteger(pixels_.y), slot);
+    else hunter_renderer_.forget_picture();
+    if (picture != hunter_picture_) drawing_->set_picture(kHunterOnShow, hunter_picture_ = picture);
 }
 
 ControlState InterfaceHost::update(float seconds, float2 pixels) {

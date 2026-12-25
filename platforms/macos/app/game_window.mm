@@ -253,7 +253,7 @@ using namespace ph;
         return;
     }
     std::string missing;
-    _interface = InterfaceHost::create(_view.metalLayer.device, MTLPixelFormatBGR10A2Unorm, missing);
+    _interface = InterfaceHost::create(_view.metalLayer.device, MTLPixelFormatBGR10A2Unorm, content_folder(_arguments), missing);
     if (!_interface) {
         NSAlert* alert = [NSAlert new];
         alert.messageText = @"The menus could not be loaded";

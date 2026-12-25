@@ -402,7 +402,7 @@ void many_hunters_fit() {
         Game g;
         while (int(g.ui.hunter_kinds.size()) < count) g.ui.hunter_kinds.push_back({.id = std::to_string(g.ui.hunter_kinds.size()), .name = "Someone"});
         g.ui.hunter_kinds.resize(size_t(count));
-        g.ui.hunters_have_pictures = true;
+        g.ui.hunter_pictures = count;
         g.open("hunters");
         for (int i = 0; i < count; ++i) {
             CHECK(g.ui.on_show().hunter == i, "%d of %d shows %d", i, count, g.ui.on_show().hunter);

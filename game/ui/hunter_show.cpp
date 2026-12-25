@@ -94,7 +94,7 @@ void HunterShow::update(Interface& ui, float seconds) {
 }
 
 void HunterShow::settle(Interface& ui) {
-    for (update(ui, 0); ui.on_show().hunter >= 0 && ui.hunter_shown >= 0 && ui.hunter_shown < 1; update(ui, kFadeIn))
+    for (update(ui, 0); ui.on_show().hunter >= 0 && (loading_ || (ui.hunter_shown >= 0 && ui.hunter_shown < 1)); update(ui, kFadeIn))
         while (loading_ && !loading_->done) std::this_thread::sleep_for(std::chrono::milliseconds(2));
 }
 

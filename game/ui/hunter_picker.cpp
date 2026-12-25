@@ -34,9 +34,10 @@ struct Cards {
 
 std::string_view without_the(std::string_view name) { return name.starts_with("The ") ? name.substr(4) : name; }
 
-// One Hunter's piece of a picture that holds them all, cut to fill `room`.
-float4 piece(int hunter, size_t hunters, float2 size, float2 room) {
-    const float2 all{float(kHuntersAcross), float((int(hunters) + kHuntersAcross - 1) / kHuntersAcross)};
+// One Hunter's piece of a picture that holds `hunters` of them, cut to fill `room`.
+float4 piece(int hunter, int hunters, float2 size, float2 room) {
+    hunter %= hunters;
+    const float2 all{float(kHuntersAcross), float((hunters + kHuntersAcross - 1) / kHuntersAcross)};
     const float2 first{float(hunter % kHuntersAcross), float(hunter / kHuntersAcross)};
     const float k = min(size.x / room.x, size.y / room.y);
     const float2 part{room.x * k / size.x, room.y * k / size.y};
@@ -206,7 +207,7 @@ void Interface::hunter_card(int hunter, Rect r, const Press& press, float pictur
     }
     const Rect tray{r.x + kLine, r.y + kLine, r.w - 2 * kLine, picture};
     p.box(tray, {.fill = rgb(0xecc98f), .fill_low = rgb(0xb57f48), .corners = {kRadius - kLine, kRadius - kLine, 0, 0}});
-    if (hunters_have_pictures) p.picture(kHunterFaces, tray, 1, 0, piece(hunter, hunter_kinds.size(), kHunterFaceSize, {tray.w, tray.h}));
+    if (hunter_pictures > 0) p.picture(kHunterFaces, tray, 1, 0, piece(hunter, hunter_pictures, kHunterFaceSize, {tray.w, tray.h}));
     else p.icon("hunter", around(tray.centre(), picture * 0.5f, picture * 0.5f), kInk.with(0.35f));
     const std::string_view name = without_the(h.name);
     const TextStyle t = fitted(p, name, r.w - 2 * kLine - 8, display(small ? 13.f : 18.f).at(Align::kCentre));
@@ -249,7 +250,7 @@ void Interface::hunter_details(const HunterKind& h) {
     const Rect shown{x + 6, y + 4, 84, 68};
     if (!h.gloves.empty()) {
         thing("Own gloves", h.gloves, "Worn until you swap them");
-        if (hunters_have_pictures) p.picture(kHunterGloves, shown, 1, 0, piece(picker_.hunter, hunter_kinds.size(), kHunterGloveSize, {shown.w, shown.h}));
+        if (hunter_pictures > 0) p.picture(kHunterGloves, shown, 1, 0, piece(picker_.hunter, hunter_pictures, kHunterGloveSize, {shown.w, shown.h}));
     }
     const int held = profile.loadout.weapon[0];
     const PictureId picture = profile.finish[held] >= 0 ? finish_picture(profile.finish[held]) : weapon_picture(held);
