@@ -1,0 +1,40 @@
+#!/bin/bash
+# Draws pictures of the game without opening a window. GitHub's Macs do this for every pull request.
+#
+#   tools/pictures.sh OUT         the usual ones: each map at each time of day, every screen, every
+#                                 Hunter, and a round as a Hunter and as a Prop
+#   tools/pictures.sh OUT LIST    your own. Each line of the file LIST is a name and options for --screenshot,
+#                                 such as:  stall --map village --phase hiding --from-point 5,1.7,11,-2,1.4,-6
+#                                 With - for LIST it reads the lines from the standard input.
+#
+# Build the game first. platforms/macos/README.md lists the options.
+set -o pipefail
+case "${1:---help}" in -h|--help) sed -n '2,10p' "$0" | cut -c3-; exit 0;; esac
+out=$1 list=$2 root="$(dirname "$0")/.."
+app="$root/build/platforms/macos/A Fistful of Props.app/Contents/MacOS/A Fistful of Props"
+failed=0
+draw() {  # What it is, then options.
+    local what=$1; shift
+    "$app" "$@" < /dev/null || { echo "Not drawn: $what"; failed=1; }
+}
+mkdir -p "$out"
+
+if [ -n "$list" ]; then
+    while read -r name options || [ -n "$name" ]; do
+        # shellcheck disable=SC2086  # The options are separate words.
+        [ -z "$name" ] || draw "$name" --screenshot "$out/$name.png" $options
+    done < <(cat -- "$list")
+    exit $failed
+fi
+
+for file in "$root"/content/maps/*/map.json; do
+    map=$(basename "$(dirname "$file")")
+    for phase in hiding hunt frenzy; do
+        draw "$map" --screenshot "$out/$map-$phase.png" --map "$map" --props 1 --phase $phase
+    done
+done
+mkdir -p "$out/screens" "$out/hunters" "$out/hunter" "$out/prop"
+draw "the screens" --screenshot "$out/screens" --screen all --size 1440x900
+draw "every Hunter on the screen for choosing one" --hunters-check --screenshots "$out/hunters"
+for side in hunter prop; do draw "a round as a $side" --match-pictures "$out/$side" --side $side --quick; done
+exit $failed

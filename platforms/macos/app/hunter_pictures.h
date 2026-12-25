@@ -1,5 +1,4 @@
-// The small pictures of the Hunters for the menus, and a check of the screen for choosing one. Neither draws a map, so
-// both also work on machines that cannot trace rays.
+// The small pictures of the Hunters for the menus, and a check of the screen for choosing one.
 #pragma once
 #import <Foundation/Foundation.h>
 

@@ -6,6 +6,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      pictures:
+        description: What to draw, one picture in each line, as tools/pictures.sh explains. Empty for the usual ones.
 
 permissions:
   contents: read
@@ -40,27 +43,31 @@ jobs:
         run: cmake -S . -B build -G Ninja -DPH_RAY_TRACING=OFF -DCMAKE_OSX_ARCHITECTURES=${{ matrix.chip }}
 
       - name: Build
+        id: build
         run: cmake --build build -- -k 0  # Goes on after an error, to show all of them at once.
 
       - name: Test
         run: ctest --test-dir build --output-on-failure --parallel 3
 
-      - name: TEMPORARY - keep pictures
-        if: ${{ !cancelled() && matrix.chip == 'arm64' }}
-        run: |
-          mkdir -p shots shots/large && app="build/platforms/macos/A Fistful of Props.app/Contents/MacOS/A Fistful of Props"
-          "$app" --hunters-check --screenshots shots || true
-          "$app" --hunters-check --size 2880x1800 --screenshots shots/large || true
-          cp build/platforms/macos/hunter-pictures/* shots/ || true
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && matrix.chip == 'arm64' }}
-        with: {name: shots, path: shots}
+      - name: Draw pictures
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.chip == 'arm64' }}
+        env:
+          LIST: ${{ inputs.pictures }}
+        run: if [ -n "$LIST" ]; then tools/pictures.sh build/pictures - <<< "$LIST"; else tools/pictures.sh build/pictures; fi
+
+      - name: Keep the pictures
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.chip == 'arm64' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: pictures
+          path: build/pictures
+          retention-days: 14
 
       - name: Say what was not tested
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.chip == 'x86_64' }}
         run: |
           {
-            echo "This machine cannot draw the game, so looks, speed and these tests still need a real Mac:"
+            echo "This machine cannot draw the game, so these tests only ran on Apple silicon, if GitHub had a machine free:"
             ctest --test-dir build --show-only=json-v1 |
               jq -r '.tests[] | select(any(.properties[]?; .name == "DISABLED" and .value)) | "- `\(.name)`"'
           } >> "$GITHUB_STEP_SUMMARY"

@@ -15,7 +15,7 @@ namespace ph {
 
 constexpr int kReflectionLevels = 7;
 constexpr NSUInteger kReflectionSize = 256;
-constexpr uint32_t kBakeBounces = 4, kBakeBatches = 6, kBakeRays = 64;
+constexpr uint32_t kBakeBounces = 4, kBakeBatches = PH_RAYS_BY_HAND ? 2 : 6, kBakeRays = 64;  // By hand it takes longer.
 
 // Everything stored about the light around the scene at one time of day.
 struct StoredLight {
