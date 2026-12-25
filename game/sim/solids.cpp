@@ -247,6 +247,26 @@ bool Solids::ray_at(ShapeId id, const Pose& pose, float3 from, float3 direction,
     return true;
 }
 
+namespace {
+// Whether a ray passes a shape by a wide margin.
+bool well_clear(const SolidShape& shape, const Pose& pose, float3 from, float3 direction, float length) {
+    const float3 middle = pose.position + rotate(pose.turn, {0, shape.size.y * 0.5f, 0});
+    const float along = clamp(dot(middle - from, direction), 0, length);
+    const float3 gap = from + direction * along - middle;
+    return dot(gap, gap) > dot(shape.size, shape.size) * 0.25f + 0.01f;
+}
+}  // namespace
+
+bool Solids::clear(float3 from, float3 direction, float length, const Skip& skip) const {
+    RayHit hit;
+    for (const Body& b : bodies_)
+        if (!skip.skips(b) && !well_clear(shapes_[b.shape], b.pose, from, direction, length) && ray_at(b.shape, b.pose, from, direction, length, hit)) return false;
+    if (!geometry_->map) return true;
+    const JPH::RayCast ray{geometry_->map_place.InversedRotationTranslation() * to_jolt(from), to_jolt(direction * length)};
+    JPH::RayCastResult found;
+    return !geometry_->map->CastRay(ray, {}, found);
+}
+
 bool Solids::ray(float3 from, float3 direction, float length, const Skip& skip, RayHit& hit) const {
     bool any = false;
     float nearest = length;
@@ -266,12 +286,7 @@ bool Solids::ray(float3 from, float3 direction, float length, const Skip& skip, 
         }
     }
     for (const Body& b : bodies_) {
-        if (skip.skips(b)) continue;
-        // Skip bodies the ray passes well clear of.
-        const float3 size = shapes_[b.shape].size, middle = b.pose.position + rotate(b.pose.turn, {0, size.y * 0.5f, 0});
-        const float along = clamp(dot(middle - from, direction), 0, nearest);
-        const float3 gap = from + direction * along - middle;
-        if (dot(gap, gap) > dot(size, size) * 0.25f + 0.01f) continue;
+        if (skip.skips(b) || well_clear(shapes_[b.shape], b.pose, from, direction, nearest)) continue;
         RayHit there;
         if (!ray_at(b.shape, b.pose, from, direction, length, there) || there.distance >= nearest) continue;
         any = true;

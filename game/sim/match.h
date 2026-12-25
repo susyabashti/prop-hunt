@@ -146,6 +146,7 @@ private:
     RoundState round_;
     Tick now_ = 1;
     uint32_t random_state_;
+    uint32_t first_place_ = 0;      // Where the first of each side starts this round.
     std::vector<uint16_t> ids_;     // Shuffled every round, so a number says nothing.
     size_t next_id_ = 0;
 

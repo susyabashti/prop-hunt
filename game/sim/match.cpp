@@ -224,9 +224,10 @@ void Match::spawn(int player) {
     a.team = team_of(p.side);
     a.alive = true;
     const std::vector<Spawn>& places = a.team == Team::kHunters ? map_.hunter_spawns : map_.prop_spawns;
-    int before = 0;
+    // Another place every round, or everyone would soon know who starts where.
+    size_t before = first_place_;
     for (int i = 0; i < player; ++i) before += players_[size_t(i)].present && players_[size_t(i)].side == p.side;
-    const Spawn& place = places[size_t(before) % places.size()];
+    const Spawn& place = places[before % places.size()];
     a.motion.position = place.at + float3(0, 0.05f, 0);
     a.yaw = place.yaw;
     if (a.team == Team::kHunters) {
@@ -266,6 +267,7 @@ void Match::begin_round() {
     round_.round_ends = 0;
     begin(Stage::kHiding, rules_.hiding_seconds);
     scatter_objects();
+    first_place_ = random_bits() % kMaxPlayers;
     for (int i = 0; i < kMaxPlayers; ++i) players_[size_t(i)].object = 0;
     for (int i = 0; i < kMaxPlayers; ++i)
         if (players_[size_t(i)].present) spawn(i);

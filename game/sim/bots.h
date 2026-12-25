@@ -23,7 +23,7 @@ private:
     bool follow(const Match& match, const Actor& me, Input& in, bool sprint);
     // How far to turn from `way` to get past the objects in front, in radians. Paths only know the map.
     float way_round(const Match& match, const Actor& me, float3 way, float left) const;
-    void go_to(const Actor& me, float3 where);
+    void go_to(Tick now, const Actor& me, float3 where);
     void look_at(float3 eye, float3 target, float quickness);
     float random() {
         random_ ^= random_ << 13;
@@ -44,7 +44,7 @@ private:
     float3 last_at_;
     float stuck_ = 0;
     float steer_ = 0;
-    Tick looked_ = 0;
+    Tick looked_ = 0, planned_ = 0;
 
     // As a Hunter.
     struct Memory {
