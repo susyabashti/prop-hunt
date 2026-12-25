@@ -80,6 +80,18 @@ private:
         float moving = 0, sprinting = 0;
         float swinging = 0;        // How far the arms have given up the stance for the stride.
 
+        bool sliding = false;
+        float slide = 0;           // How much of them is in the slide,
+        float slide_arms = 0;      // and of their arms, which are slower.
+        float slide_for = 0;       // Seconds since they went down.
+        float slid = 0;            // Metres on the ground so far.
+        float risen = -1;          // Metres since they began to get up, or negative,
+        float rising_for = 0;      // and seconds.
+        int pushed = 0;            // The side of the foot that pushed off.
+        float both_hands = 0;      // How far they need both hands for a reload, or to draw.
+        float slide_way = 0;       // Where the hips point, to the left of where they look.
+        float slope = 0;           // Of the ground they slide on, along the way. Up is positive.
+
         float air = 0, air_for = 0, landed_for = 10, landed_hard = 0, falling = 0;
         bool jumped = false;
         bool standing = false;     // The feet are planted.
@@ -103,6 +115,8 @@ private:
     void start(Doing what, float blend_seconds, float from = 0);
     void follow(const Client::Figure& f, float seconds);
     HunterPose legs_and_body(const Client::Figure& f, float seconds);
+    void slide(const Client::Figure& f, float seconds);
+    void lie_down(HunterPose& body) const;
     HunterPose hold(const Client::Figure& f, const HunterPose& body, float seconds);
     void put_together(const Client::Figure& f, HunterPose body, const HunterPose& arms, float seconds, const Ground& ground);
     void face(float seconds);

@@ -96,6 +96,7 @@ def main(model, weapons, out, *only):
         print(gun, "chest", g.blade, "hand back", round(g.slip, 3))
         add(f"ready-{gun}", still(g.ready()), dict(length=1.0), both)
         add(f"carry-{gun}", [g.carry(p) for p in np.linspace(0, 1, 21)], dict(length=1.0), both)
+        add(f"slide-{gun}", over(g.slide, slide.DOWN, 60), dict(length=slide.DOWN), ARM["r"])
         if kind == "long":
             add(f"low-{gun}", *g.idle(hunter(who).WAYS, stand.SECONDS), ARM["l"] + ARM["r"])
             add(f"sprint-{gun}", [g.sprint(p) for p in np.linspace(0, 1, 21)], dict(length=1.0), both)

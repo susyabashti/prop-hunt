@@ -140,7 +140,9 @@ class Hand:
                 look = palm if f != "thumb" else unit(P["index_01_" + s] - P["thumb_02_" + s])
                 look = unit(look - unit(end) * (look @ unit(end)))
                 on = np.nonzero(top == n)[0]
-                side = r[on] @ look
+                if len(on) < 4:  # A coarse glove may have no point that follows this piece most.
+                    on = np.argsort(-self.w[:, n])[:8]
+                side = (self.v[on] - self.rest[n]) @ look
                 self.pads[f, i] = on[side > np.quantile(side, 0.62)]
         on = np.nonzero(top == 0)[0]
         self.pads["palm"] = on[(r[on] @ palm > np.quantile(r[on] @ palm, 0.6)) & (r[on] @ along > 0.015)]

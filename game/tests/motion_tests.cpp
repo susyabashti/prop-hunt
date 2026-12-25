@@ -8,6 +8,7 @@
 #include "check.h"
 #include "play/hunter_motion.h"
 #include "sim/player.h"
+#include "sim/slide.h"
 #include "sim/weapons.h"
 
 using namespace ph;
@@ -253,6 +254,116 @@ void nothing_jumps(const Hunter& who) {
     }
 }
 
+// Slides out of a sprint until the rules end it, frame by frame, and runs on. Gives how long the slide was.
+template <typename Each>
+float slide(Stage& s, Each each) {
+    const Slide rules;
+    s.act(What::kSlide), s.f.sliding = true;
+    float time = 0;
+    while (length(s.f.velocity) > rules.ends || time < rules.drop) {
+        const float before = length(s.f.velocity);
+        float now = before;
+        for (int i = 0; i < int(kFrame / kStepSeconds + 0.5f); ++i) now = slid(rules, now, 4.3f, time, now * kStepSeconds, 0);
+        s.f.velocity = s.wanted = s.f.velocity * (now / before);
+        s.step(), time += kFrame, each();
+    }
+    s.f.sliding = false;
+    return time;
+}
+
+// Down on one hip with a hand on the ground, never through it, and up again over a foot that stays where it is.
+void slides_like_a_person(const Hunter& who) {
+    for (const char* weapon : kIds)
+        for (float later : {0.f, 0.08f, 0.16f, 0.24f, 0.32f, 0.40f, 0.48f}) {  // From every moment of a stride.
+            Stage s(who, weapon);
+            Smoothness smooth;
+            s.go(6.2f, 0), s.run(1.5f + later);
+            const float tall = s.at("head").y;
+            float down_after = 0, time = 0, low = 0, hand = 1, deepest = 1;
+            const auto watch = [&] {
+                time += kFrame;
+                if (!down_after && s.at("head").y < 0.6f * tall) down_after = time;
+                for (const char* name : {"pelvis", "head", "hand_l", "hand_r", "calf_l", "calf_r", "foot_l", "foot_r", "ball_l", "ball_r"}) deepest = min(deepest, s.at(name).y);
+                if (time > 0.45f) low = max(low, s.at("pelvis").y), hand = min(hand, s.at("hand_l").y);
+                smooth.look(s, "sliding");
+            };
+            slide(s, watch);
+            CHECK(down_after > 0.13f && down_after < 0.30f, "%s with the %s is down after %.2f s", who.id.c_str(), weapon, double(down_after));
+            CHECK(low < 0.26f, "%s with the %s: the hips are %.2f m above the ground", who.id.c_str(), weapon, double(low));
+            CHECK(hand < 0.13f, "%s with the %s: the free hand is %.2f m above the ground", who.id.c_str(), weapon, double(hand));
+            CHECK(deepest > -0.012f, "%s with the %s: something goes %.0f mm into the ground", who.id.c_str(), weapon, double(-deepest * 1000));
+            // Up again. The foot ahead carries them.
+            float slipped = 0, went = 0;
+            float3 before = s.at("foot_r");
+            const float3 way = normalize(s.f.velocity);
+            s.run(0.6f, [&] {
+                s.f.velocity = s.wanted = way * min(6.2f, length(s.f.velocity) + 9 * kFrame);
+                const float3 at = s.at("foot_r");
+                time += kFrame, smooth.look(s, "getting up");
+                if (at.y < 0.115f && s.at("pelvis").y > 0.4f * tall / 1.6f && time < 1.4f)
+                    slipped += length(float2(at.x - before.x, at.z - before.z)), went += length(s.f.velocity) * kFrame;
+                before = at;
+            });
+            CHECK(went > 0.3f && slipped < 0.17f * went, "%s with the %s: the foot slips %.2f m of %.2f m while they get up", who.id.c_str(), weapon, double(slipped), double(went));
+            CHECK(s.at("head").y > 0.88f * tall, "%s with the %s is not up again", who.id.c_str(), weapon);
+            CHECK(smooth.fastest < 14, "%s with the %s: %s at %.1f m/s", who.id.c_str(), weapon, smooth.where.c_str(), double(smooth.fastest));
+        }
+}
+
+// Whatever else they do in a slide, and however it ends, nothing jumps.
+void slides_end_well(const Hunter& who) {
+    for (const char* weapon : {"ak-47", "desert-eagle", "karambit"})
+        for (int what = 0; what < 6; ++what) {
+            Stage s(who, weapon);
+            Smoothness smooth;
+            const char* const names[] = {"aiming in a slide", "reloading in a slide", "turning in a slide", "jumping out of a slide", "stopped in a slide", "falling out of a slide"};
+            const auto go = [&](float seconds) { s.run(seconds, [&] { smooth.look(s, names[what]); }); };
+            s.go(6.2f, 0), s.run(1.7f);
+            s.f.sliding = true, s.act(What::kSlide);
+            go(0.3f);
+            const float3 way = s.f.velocity;
+            if (what == 0) s.f.aiming = true, go(0.5f), s.f.aiming = false, go(0.1f);
+            if (what == 1) s.f.reloading = true, s.act(What::kReload), go(0.6f);
+            if (what == 2)
+                for (int i = 0; i < 40; ++i) s.f.yaw += radians(5), go(kFrame);
+            s.f.sliding = false;
+            if (what == 3 || what == 5) {
+                s.f.grounded = false, s.f.velocity = way + float3(0, what == 3 ? 6.2f : 0, 0), s.f.position.y = what == 3 ? 0 : 1;
+                if (what == 3) s.act(What::kJump);
+                while (s.f.position.y > 0 || s.f.velocity.y > 0) s.f.velocity.y -= 19 * kFrame, go(kFrame);
+                s.f.position.y = 0, s.f.velocity.y = 0, s.f.grounded = true;
+            }
+            if (what == 4) s.wanted = {}, s.f.velocity = {};
+            go(1);
+            CHECK(smooth.fastest < 17, "%s with the %s: %s at %.1f m/s", who.id.c_str(), weapon, smooth.where.c_str(), double(smooth.fastest));
+            CHECK(s.at("head").y > 1.2f, "%s with the %s does not get up after %s", who.id.c_str(), weapon, names[what]);
+        }
+}
+
+// Down a slope and over stairs they lie along the ground.
+void slides_follow_the_ground(const Hunter& who) {
+    for (float slope : {-0.45f, -0.2f, 0.2f, 0.45f}) {
+        Stage s(who, "ak-47");
+        s.ground = [&](float3 at) { return slope * at.z; };
+        s.f.yaw = kPi;
+        s.go(6.2f, 0);
+        float deepest = 1, highest = 0;
+        const auto go = [&](float seconds, bool look) {
+            for (int i = 0, n = int(seconds / kFrame); i < n; ++i) {
+                s.f.position.y = slope * (s.f.position.z + s.f.velocity.z * kFrame), s.f.velocity.y = 0, s.step();
+                if (!look) continue;
+                for (const char* name : {"pelvis", "hand_l", "calf_l", "foot_l", "foot_r", "ball_l"}) {
+                    const float3 at = s.at(name);
+                    const float above = (at.y - s.ground(at)) * ph::cos(ph::atan2(slope, 1));
+                    deepest = min(deepest, above), highest = max(highest, above);
+                }
+            }
+        };
+        go(1.5f, false), s.f.sliding = true, s.act(What::kSlide), go(0.4f, false), go(0.4f, true);
+        CHECK(deepest > -0.03f && highest < 0.30f, "%s on a slope of %.0f%%: from %.2f to %.2f m above the ground", who.id.c_str(), double(slope * 100), double(deepest), double(highest));
+    }
+}
+
 // On stairs each foot finds its own step.
 void feet_find_the_stairs(const Hunter& who) {
     Stage s(who, "ak-47");
@@ -355,6 +466,9 @@ int main(int argc, char** argv) {
         aim_follows_the_look(who);
         both_hands_hold_on(who);
         nothing_jumps(who);
+        slides_like_a_person(who);
+        slides_end_well(who);
+        slides_follow_the_ground(who);
         feet_find_the_stairs(who);
         reloads_follow_the_figure(who);
         blades_cannot_aim(who);

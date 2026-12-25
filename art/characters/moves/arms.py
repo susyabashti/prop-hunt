@@ -7,6 +7,7 @@ from scipy.optimize import least_squares
 
 import clasp
 import gait
+import slide
 from body import FINGERS, FRONT, LEFT, SIDES, UP, carry, part_way, spin, turn, unit
 
 
@@ -114,6 +115,7 @@ class Weapon:
     def __init__(self, body, hold, kind, stand, path=None):
         """path: the weapon as others see it. The hands are closed on that one, see clasp.py."""
         self.b, self.h, self.kind, self.stand = body, hold, kind, stand
+        self.down = slide.moments_down(body, "left")
         self.drawn = {s: grasp(body, s, hold.hand(s)) for s in "lr"}
         self.size = body.hip / 0.987
         self.gun, self.blade, self.reach, self.slip = kind == "long", -36, 16, 0.0
@@ -269,6 +271,20 @@ class Weapon:
         (up, side, roll), (x, y, z), elbows = self.how["sprint"]
         w = weight(p, "sprint", 0.61, more=5)
         return self.carried((up + w.dip, side + w.twist, roll + w.list), (x + w.aside, y + w.up, z + w.ahead), (0, -8 + w.chest[0], w.chest[1]), elbows=elbows)
+
+    def slide(self, t):
+        """In the right hand alone, up beside the chest, t seconds after going down. The left one is on the ground, see slide.py.
+        The weapon floats while they fall and sinks when the hip meets the ground."""
+        now = slide.through(self.down, t)
+        C = slide.lean(now["chest"])
+        float_, sink = np.exp(-((t - 0.15) / 0.07) ** 2), np.exp(-((t - 0.315) / 0.06) ** 2)
+        P = self.stand(arms=True)
+        trunk(self.b, P, C, C)
+        shoulders(P, C, (0, 0), (4 + 6 * float_, 3 + 8 * float_ - 4 * sink))
+        (up, side, roll), at = ((12, 13, 14), (-0.170, -0.275, 0.215)) if self.gun else ((8, 10, 10), (-0.12, -0.20, 0.40))
+        R = look(up + 10 * float_ - 14 * sink, side + 5 * float_, roll)
+        at = self.b.place(P, "neck_01") + C @ (np.array(at) + [0, 0.035 * float_ - 0.040 * sink, 0]) * self.size - R @ self.h.socket("grip")
+        return self.both(P, (R, at), C, None, (-0.9, -0.75, -0.55), only="r")
 
     def fire(self, t):
         """One shot from the shoulder at time t, with whatever the left hand does to the weapon afterwards."""
