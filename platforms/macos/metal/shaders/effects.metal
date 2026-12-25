@@ -6,7 +6,7 @@
 
 // Each layer has its own copy of the shaders, with only the kinds it can hold.
 constant int kLayer [[function_constant(0)]];
-constant constexpr int kFlat = 0, kSmoke = 1, kSharp = 2;
+constant constexpr int kFlat = 0, kSmoke = 1;  // And 2 for sharp things.
 
 struct SpriteVertex {
     float4 position [[position]];
