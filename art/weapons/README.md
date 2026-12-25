@@ -2,7 +2,7 @@
 
 Sources for section 3 of the [game spec](../../docs/spec/game-design-document.md): seven weapons at
 real size, gloved hands that hold them, every first-person animation, 20 finishes in six families,
-six glove skins, and four wear tiers.
+six glove skins, the four Hunters' arms, and four wear tiers.
 
 **Status:** waiting for approval on the
 [Weapons and finishes](https://claude.ai/artifact/QkPWUuMhBAEFndALNQdnfP) page. Once approved, the
@@ -16,7 +16,9 @@ models, textures and clips are exported to `content/weapons/`.
 | `roster/rules.py` | Reads the match rules' times from `game/sim/weapons.cpp` and says which clips differ |
 | `kit.py`, `parts.py` | The shapes they are built from: pressed sheets, turned parts, tubes, pins, screws |
 | `detail.py` | Fine marks baked into the normal map: seams, welds, stipple, lettering |
-| `hands/` | The hand, three glove cuts and a sleeve, with their bones |
+| `hands/` | The hand and five gloves, with their bones |
+| `hands/arm.py`, `hands/drape.py` | The Hunters' forearms and sleeves. Their folds come from a small cloth simulation |
+| `hands/arm_paint.py`, `hands/build_arms.py` | Paints skin, cotton, denim and knit, and writes the arm files |
 | `build.py` | Makes the weapon `.glb` files and bakes their masks |
 | `grips.py` | Closes the fingers round each weapon until they touch. Results: `roster/grips.json` |
 | `clips.py` | Bakes the animations |
@@ -39,8 +41,15 @@ models, textures and clips are exported to `content/weapons/`.
   muzzle, ejection port and sight.
 - Every surface belongs to a zone: body, furniture, magazine, grip, steel, dark, accent, bright or
   copper. A finish says which zones it covers, so any finish fits any weapon.
-- Hands have normal human proportions (19 cm). Gloves end at the wrist and are separate from the
-  sleeve, so a glove skin works on any Hunter.
+- Hands have normal human proportions (19 cm).
+- Gloves and arms are separate files on bones of the same names, so any glove fits any Hunter. Until
+  a player equips a pair, a Hunter wears their own: `work` for the Marshal, the Tinker and the
+  Harbormaster, `rubber` for Nonna.
+- Arms match the Hunters in `art/characters/`: colours, how thick the arm is, and where the sleeve
+  ends. The values are in `HUNTERS` in `hands/arm.py`, and in `page/data.js` for own gloves and for
+  the skin that open gloves show. Change them when a Hunter changes.
+- Weapon, gloves and arms stay under 90,000 triangles together, the most the game allows in first
+  person. The M4A1-S in the Tinker's hands comes to 89,409, so nothing here can grow much.
 
 | Weapon | Length | Triangles |
 | :--- | ---: | ---: |
@@ -51,7 +60,8 @@ models, textures and clips are exported to `content/weapons/`.
 | Desert Eagle | 272 mm | 16,110 |
 | Karambit | 184 mm | 8,664 |
 | Workshop mallet | 329 mm | 32,644 |
-| Gloves and sleeves, both hands | | about 24,000 |
+| Gloves, both hands | | 15,582 to 17,870 |
+| Arms, both sides | | 5,184 to 11,168 |
 
 ## How a finish works
 
@@ -62,6 +72,9 @@ deep the mark is). Gloves keep the zone number in the blue channel of their mask
 pattern number whenever that combination changes. After that it is an ordinary clear-coated metal
 and paint surface. Two families also shift colour with viewing angle when drawn: candy coat and
 pearlescent.
+
+The Hunters' arms take no finish. They come with their own colour, normal and
+occlusion-roughness-metal textures inside the file.
 
 ## How a clip works
 
@@ -92,7 +105,8 @@ ignores.
 pip install -r requirements.txt
 python patterns.py
 python build.py                       # or name the weapons you changed
-HAND_TEXELS=4096 python -m hands.build field driver fingerless
+HAND_TEXELS=4096 python -m hands.build field driver fingerless work rubber
+python -m hands.build_arms            # or name the Hunters you changed
 python grips.py                       # only after changing a weapon's shape, a hold or the hand
 python clips.py
 python plaza.py env build/plaza.hdr
@@ -103,7 +117,8 @@ python page/assemble.py --stills      # the finished page is in build/page
 Serve `build/page` with any static server to open it. Approvals only save on the shared page.
 
 `python bundle.py ak-47` writes `build/first-person/ak-47.glb`, one file with the weapon, both
-gloved hands and every clip. See the
+gloved hands, the Marshal's arms and every clip. `--hunter nonna` and `--gloves driver` choose
+others. See the
 [content pipeline](../../docs/architecture/content-pipeline.md) for trying it in the game.
 
 ## Licences

@@ -11,6 +11,7 @@ class Glb:
     def __init__(self):
         self.blobs, self.views, self.accs, self.meshes, self.nodes = [], [], [], [], []
         self.skins, self.clips, self.materials, self.size = [], [], [], 0
+        self.images = []
 
     def push(self, arr, target=None, **acc):
         arr = np.ascontiguousarray(arr)
@@ -31,6 +32,16 @@ class Glb:
         if name not in [m["name"] for m in self.materials]:
             self.materials.append({"name": name, "pbrMetallicRoughness": {"metallicFactor": 0.6, "roughnessFactor": 0.45}})
         return [m["name"] for m in self.materials].index(name)
+
+    def picture_material(self, name, color, normal, orm):
+        """A finished surface from three PNG files, given as bytes and kept inside the glTF file."""
+        first = len(self.images)
+        for raw in (color, normal, orm):
+            self.push(np.frombuffer(raw, np.uint8), componentType=UBYTE, type="SCALAR")
+            self.accs.pop()
+            self.images.append({"bufferView": len(self.views) - 1, "mimeType": "image/png"})
+        self.materials.append({"name": name, "normalTexture": {"index": first + 1}, "occlusionTexture": {"index": first + 2}, "pbrMetallicRoughness": {
+            "baseColorTexture": {"index": first}, "metallicRoughnessTexture": {"index": first + 2}, "metallicFactor": 0, "roughnessFactor": 1}})
 
     def mesh(self, name, pos, nor, uv, faces, zone=None, joints=None, weights=None, material="finish"):
         """Positions in metres, uv with v pointing up. Returns the mesh index."""
@@ -84,7 +95,8 @@ class Glb:
                "extensionsUsed": ["KHR_mesh_quantization"], "extensionsRequired": ["KHR_mesh_quantization"],
                "scene": 0, "scenes": [{"nodes": roots, **({"extras": extras} if extras else {})}], "nodes": self.nodes, "meshes": self.meshes, "materials": self.materials,
                "accessors": self.accs, "bufferViews": self.views, "buffers": [{"byteLength": self.size}]}
-        for key, items in (("skins", self.skins), ("animations", self.clips)):
+        textures = [{"source": i, "sampler": 0} for i in range(len(self.images))]
+        for key, items in (("skins", self.skins), ("animations", self.clips), ("images", self.images), ("textures", textures), ("samplers", [{"wrapS": 10497, "wrapT": 33071}] * bool(textures))):
             if items:
                 doc[key] = items
         if not self.meshes:

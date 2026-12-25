@@ -7,10 +7,10 @@ const gltf = new GLTFLoader(), tex = new THREE.TextureLoader(), BASE = new URL('
 const fan = rows => Object.fromEntries(['index', 'middle', 'ring', 'pinky'].flatMap((f, i) => ['proximal', 'intermediate', 'distal'].map((p, k) => [`${f}-finger-phalanx-${p}`, [rows[i][k], 0, 0]])));
 export const REST_HANDS = {
   up: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0))),
-  left: { at: [-.066, 0, 0], tilt: [-6, 16, 9], bend: { ...fan([[8, 10, 6], [12, 14, 8], [16, 18, 10], [20, 22, 12]]), 'thumb-metacarpal': [4, 8, 12] } },
-  right: { at: [.066, 0, .012], tilt: [-6, -22, -9], bend: { ...fan([[14, 20, 12], [20, 28, 16], [26, 34, 18], [30, 38, 20]]), 'thumb-metacarpal': [8, 10, 16] } },
+  left: { at: [-.066, 0, 0], apart: [-.135, .015, 0], lean: -58, tilt: [-6, 16, 9], bend: { ...fan([[8, 10, 6], [12, 14, 8], [16, 18, 10], [20, 22, 12]]), 'thumb-metacarpal': [4, 8, 12] } },
+  right: { at: [.066, 0, .012], apart: [.135, .015, .012], lean: 58, tilt: [-6, -22, -9], bend: { ...fan([[14, 20, 12], [20, 28, 16], [26, 34, 18], [30, 38, 20]]), 'thumb-metacarpal': [8, 10, 16] } },
 };
-export const GLOVE_ZONES = ['main', 'panel', 'pad', 'trim', 'lining', 'metal', 'thread', 'skin', 'nail', 'cloth', 'cuff'];
+export const GLOVE_ZONES = ['main', 'panel', 'pad', 'trim', 'lining', 'metal', 'thread', 'skin', 'nail'];
 const AXES = new THREE.Matrix3(0, 0, 1, 1, 0, 0, 0, 1, 0), rad = THREE.MathUtils.degToRad, cuts = new Map();
 
 export function loadCut(id) {
@@ -36,9 +36,24 @@ export function gloveSubject(cut, def) {
   return { def: { glove: true, zones: GLOVE_ZONES, axes: AXES, mm: [290, 290], focus: { x: 60, y: 0, h: 80 }, art: { w: 220, x: 60, y: 0 }, ...def }, mask: cut.mask, detail: cut.detail, half: 12, origin: new THREE.Vector3(), max: new THREE.Vector3(box.x, 0, 0), min: new THREE.Vector3(-box.x, 0, 0),
     art: def.artOf, uvMeshes: mat => { const m = new THREE.Mesh(cut.sides.left.mesh.glove.geometry, mat); m.frustumCulled = false; return [m]; } };
 }
-export function armSubject(cut, def) {
-  return { ...gloveSubject(cut, def), def: { zones: GLOVE_ZONES, axes: AXES, mm: [610, 240], focus: { x: 60, y: 0, h: 80 }, art: { w: 220, x: 60, y: 0 }, id: 'arm', ...def, glove: false }, mask: null, detail: null,
-    uvMeshes: mat => { const m = new THREE.Mesh(cut.sides.left.mesh.arm.geometry, mat); m.frustumCulled = false; return [m]; } };
+// A Hunter's forearms and sleeves, finished surfaces and all. They move on the bones of whichever gloves are worn.
+const arms = new Map(), REST = new THREE.Matrix4();
+export function loadArm(who) {
+  if (!arms.has(who)) arms.set(who, (async () => {
+    const [{ glb }, ...maps] = await Promise.all([fetch(`${BASE}arm-${who}.json`).then(r => r.json()), ...['color', 'normal', 'orm'].map(n => tex.loadAsync(`${BASE}arm-${who}-${n}.webp`))]);
+    for (const t of maps) { t.flipY = false; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; } maps[0].colorSpace = THREE.SRGBColorSpace;
+    const [map, normalMap, orm] = maps, mat = new THREE.MeshStandardMaterial({ map, normalMap, aoMap: orm, roughnessMap: orm, metalnessMap: orm, metalness: 0, roughness: 1, normalScale: new THREE.Vector2(1, -1) });
+    const g = await gltf.parseAsync(Uint8Array.from(atob(glb), c => c.charCodeAt(0)).buffer, ''), shape = {};
+    for (const side of ['left', 'right']) { shape[side] = g.scene.getObjectByName(side + '-arm').geometry; shape[side].setAttribute('uv1', shape[side].getAttribute('uv')); }
+    return { who, mat, shape };
+  })());
+  return arms.get(who);
+}
+export function wearArm(cut, arm) {
+  for (const [name, side] of Object.entries(cut.sides)) {
+    if (!side.mesh.arm) { const m = side.mesh.arm = new THREE.SkinnedMesh(arm.shape[name], arm.mat); m.frustumCulled = false; m.castShadow = m.receiveShadow = true; side.root.add(m); m.bind(new THREE.Skeleton([side.bones.wrist, side.bones.forearm], [REST, REST]), REST); }
+    side.mesh.arm.geometry = arm.shape[name]; side.mesh.arm.material = arm.mat;
+  }
 }
 const q = new THREE.Quaternion(), e = new THREE.Euler();
 // angles: { bone: [flex, spread, twist] } in degrees, the same for either hand

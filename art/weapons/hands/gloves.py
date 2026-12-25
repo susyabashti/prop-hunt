@@ -357,4 +357,107 @@ def fingerless(h):
     return out
 
 
-CUTS = {"field": field, "driver": driver, "fingerless": fingerless}
+def work(h):
+    """The Hunters' own work glove: soft leather, three stitched points on the back, gathered at the wrist."""
+    out = base_fields(h)
+    out["form"] += full_finger(h, .5) * .72
+    creases(h, out, 1.15)
+    stitched_seam(h, out, 1.72, 5, h.len - 5)
+    # three points: the leather is pinched into a ridge and sewn through
+    for pts in ([(-24, 84), (-19, 62), (-13, 38)], [(-1.5, 88), (-1, 64), (0, 36)], [(20, 81), (16, 60), (11, 38)]):
+        c = curve(pts)
+        draw_on(h, out, Sheet().line(c, 1.7), 1, .85, .42, None, .55)
+        draw_on(h, out, Sheet().line(beside(c, 1.7), .5).line(beside(c, -1.7), .5), 1, -.40, .16, dirt=.6)
+        draw_on(h, out, Sheet().stitch(beside(c, .9), .5, 2.2, 1.2).stitch(beside(c, -.9), .5, 2.2, 1.2), 1, .24, .07, "thread", thresh=.45)
+    # a keystone thumb seam, front and back
+    for path, side in (([(-34, 66), (-29, 46), (-22, 30), (-17, 18)], 1), ([(-30, 70), (-14, 58), (-6, 40), (-8, 20)], -1)):
+        c = curve(path)
+        draw_on(h, out, Sheet().line(c, .5), side, -.5, .16, dirt=.8)
+        draw_on(h, out, Sheet().line(beside(c, 1.6), 1.4), side, .22, .5)
+        draw_on(h, out, Sheet().stitch(beside(c, 1.7), .5, 2.2, 1.2), side, .26, .07, "thread", thresh=.45)
+    # a second layer of leather where a tool sits in the palm
+    panel(h, out, -1, [(-32, 82), (-10, 90), (14, 88), (38, 75), (40, 58), (18, 60), (-8, 64), (-30, 64)], "panel", .4, .6)
+    # elastic at the wrist gathers the leather into small pleats
+    z = h.p[:, 2] + 1.6 * np.sin(h.p[:, 0] * .05)
+    ang = np.arctan2(h.p[:, 0], h.p[:, 1] + 1)
+    puff = np.sin(ang * 23 + 3.4 * (noise(h.p, 9.0) - .5) * 2)
+    loose = 1 - ease(.2, .5, h.on)
+    pinch = (bump(z - 5, 8.5) + .35 * bump(z + 9, 7)) * loose
+    out["h"] += .85 * pinch * puff
+    out["form"] -= .5 * bump(z - 5, 6) * loose
+    out["dirt"] = np.maximum(out["dirt"], .55 * pinch * ease(.2, 1, -puff))
+    for e in (2.6, 7.4):
+        out["h"] -= .5 * bump(z - e, .7) * loose
+        dash = np.abs(((ang * 28 / 3.0) % 1) - .5) < .34
+        k = (np.abs(z - e) < .32) & dash & (h.on < .3)
+        out["zone"][k] = Z["thread"]
+        out["h"] += .25 * bump(z - e, .36) * dash * loose
+    # oil and dust gather at the fingertips and in the palm
+    tip = ease(h.len - 26, h.len - 2, h.t) * (h.on > .5) * (.45 + .55 * noise(h.p, 5.0))
+    out["dirt"] = np.maximum(out["dirt"], .42 * tip)
+    return out
+
+
+def rubber(h):
+    """Nonna's washing-up glove: soft moulded rubber with a grip on the palm side."""
+    out = base_fields(h)
+    out["form"] += .9 + .5 * h.on + .7 * h.on * ease(h.len - 14, h.len + 2, h.t)
+    creases(h, out, .62)
+    slack = noise(h.p, np.array([26, 26, 11.0])) - .5
+    out["h"] += .9 * slack * (1 - ease(.4, .9, h.on))
+    # raised lozenges
+    x, z = np.where(h.on > .6, h.phi * h.r, h.p[:, 0]), np.where(h.on > .6, h.t, h.p[:, 2])
+    row = z / 3.0
+    fx, fz = np.abs((x / 4.2 + .5 * (np.floor(row) % 2)) % 1 - .5) * 2, np.abs(row % 1 - .5) * 2
+    grip = ease(.98, .60, fx + fz * .8)
+    where = np.where(h.on > .6, ease(1.75, 2.0, h.side) * ease(3, 9, h.t), ease(-.45, -.75, h.back) * ease(12, 20, h.p[:, 2]))
+    out["h"] += .34 * grip * where
+    out["dirt"] = np.maximum(out["dirt"], .10 * where * ease(.3, 0, grip))
+    # the faint line where the two halves of the mould met
+    d, g = h.seam(1.57, 4, h.len + 4)
+    out["h"] += .22 * bump(d, .45) * g
+    return out
+
+
+def leather_cuff(p, outside, along):
+    """The short loose end of the work glove: a turned hem, sewn down. outside: 1 on the outer face, 0 on the lining.
+    along: millimetres from where the cuff is sewn on."""
+    n = len(p)
+    out = dict(h=.14 * noise(p, 3.0) + .5 * (noise(p, np.array([7, 7, 22.0])) - .5), dirt=np.zeros(n, np.float32), zone=np.where(outside > .5, Z["main"], Z["lining"]).astype(np.uint8))
+    ang = np.arctan2(p[:, 0] - 1, (p[:, 1] + 1) * 1.3)
+    z = p[:, 2]
+    out["h"] -= .42 * bump(z + 33.2, .5) * outside
+    dash = (np.abs(((ang * 27 / 3.0) % 1) - .5) < .34) * outside
+    out["zone"][(np.abs(z + 34.4) < .32) & (dash > 0)] = Z["thread"]
+    out["h"] += .24 * bump(z + 34.4, .34) * dash
+    out["dirt"] = np.maximum(.5 * bump(z + 33.2, .45) * outside, .5 * (1 - outside))
+    # where it is sewn to the glove
+    for e in (4.0, 6.0):
+        out["h"] -= .34 * bump(along - e, .8) * outside
+        out["zone"][(np.abs(along - e) < .32) & (dash > 0)] = Z["thread"]
+        out["h"] += .30 * bump(along - e, .34) * dash
+    return out
+
+
+def rubber_cuff(p, outside, along):
+    """The long cuff of the rubber glove, ending in a rolled bead."""
+    z = p[:, 2]
+    fold = noise(p, np.array([24, 24, 6.5])) - .5
+    ring = 1 - np.abs(noise(p + 40, np.array([30, 30, 9.0])) - .5) * 3
+    out = dict(h=1.3 * fold * bump(z + 34, 22) + .5 * np.clip(ring, 0, 1) ** 3 * bump(z + 36, 26) + .10 * noise(p, 6.0), dirt=np.zeros(len(p), np.float32),
+               zone=np.where(outside > .5, Z["main"], Z["lining"]).astype(np.uint8))
+    out["h"] = np.where(z > -118.5, out["h"], 0)
+    for e in (-117.8,):
+        out["dirt"] = np.maximum(out["dirt"], .5 * bump(z - e, .7) * outside)
+    out["dirt"] = np.maximum(out["dirt"], .5 * (1 - outside))
+    return out
+
+
+CUTS = {"field": field, "driver": driver, "fingerless": fingerless, "work": work, "rubber": rubber}
+# Gloves with a longer cuff: its painter, its profile from the hand backwards as
+# (z, distance from the arm), and how far it is sewn over the glove.
+CUFFS = {
+    "work": (leather_cuff, [(-25, 2.0), (-29, 2.5), (-33, 3.0), (-36.5, 3.5), (-37.8, 3.4), (-38, 2.6), (-36, 1.9), (-28, 1.5), (-14, .5)], 2.2),
+    "rubber": (rubber_cuff, [(-26, 2.2), (-30, 3.0), (-34, 2.2), (-38, 2.9), (-43, 2.2), (-49, 2.9), (-58, 2.9), (-70, 3.3), (-84, 3.8), (-98, 4.3), (-111, 4.8), (-117.5, 5.0),
+                             (-119, 6.2), (-121, 7.2), (-123.2, 7.2), (-125, 6.0), (-125, 4.4), (-122, 3.4), (-112, 3.0), (-80, 2.4), (-40, 1.4), (-20, .4)], 0),
+}

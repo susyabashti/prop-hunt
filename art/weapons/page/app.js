@@ -1,4 +1,4 @@
-import { WEAPONS, FAMILIES, FINISHES, WEAR, GLOVES, GLOVE_CUTS } from './data.js';
+import { WEAPONS, FAMILIES, FINISHES, WEAR, GLOVES, GLOVE_CUTS, HUNTERS } from './data.js';
 import { Stage } from './stage.js';
 import { review, connect } from './review.js';
 
@@ -16,7 +16,7 @@ const slider = (name, max, step, value, run) => {
 const WEAR_TRACK = 'linear-gradient(90deg,#ffe9b8 0 7%,#eec98a 7% 15%,#c08e5c 15% 45%,#7c5540 45%)';
 
 const MOVES = [['fire', 'Fire'], ['reload', 'Reload'], ['empty', 'Empty reload'], ['inspect', 'Inspect'], ['draw', 'Draw']], KEYS = { r: 'reload', e: 'empty', f: 'inspect', q: 'draw' };
-const plain = GLOVE_CUTS[0], glove = id => GLOVES.find(g => g.id === id) || GLOVE_CUTS.find(c => c.id === id), melee = w => w.slot === 'Melee';
+const hunter = id => HUNTERS.find(h => h.id === id), glove = id => GLOVES.find(g => g.id === id) || GLOVE_CUTS.find(c => c.id === id), melee = w => w.slot === 'Melee';
 const LOADS = ['reload', 'empty'];
 // Buttons for the moves. Holding Fire keeps an automatic weapon firing.
 function moves(stage, keys) {
@@ -34,13 +34,16 @@ function views(stage, close) {
 }
 
 // ---- bench
-const bench = new Stage($('bench-stage'), { weapon: weapon('ak-47'), finish: finish('kraken'), gloves: plain }, { still: shot('hands-ak-47'), sweep: false, held: true, sharp: true }); $('bench-stage').classList.add('held');
+const bench = new Stage($('bench-stage'), { weapon: weapon('ak-47'), finish: finish('kraken'), hunter: HUNTERS[0], gloves: HUNTERS[0].own }, { still: shot('hands-ak-47'), sweep: false, held: true, sharp: true }); $('bench-stage').classList.add('held');
 const plate = make('p', 'plate'); plate.setAttribute('aria-live', 'polite');
-const weaponRow = new Map(), finishRow = new Map(), gloveRow = new Map(); let patternButton, benchMoves;
+const weaponRow = new Map(), finishRow = new Map(), gloveRow = new Map(), hunterRow = new Map(); let patternButton, benchMoves;
 function show(change) {
-  bench.set(change); const { weapon: w, finish: f, gloves: g, wear, seed } = bench.state;
-  plate.innerHTML = `<b>${w.name}${f ? ', ' + f.name : ''}</b><span>${f ? family(f).name : 'Plain, as issued'}. ${tier(wear).name}, ${wear.toFixed(2)}${f?.seeded ? `. Pattern ${Math.round(seed * 100)}` : ''}</span><span>${g.cut ? g.name + ' gloves' : `${g.name}, ${g.plain}`}</span>`;
-  for (const [row, id] of [[weaponRow, w.id], [finishRow, f?.id || 'stock'], [gloveRow, g.id]]) row.forEach((b, k) => b.setAttribute('aria-pressed', k === id));
+  // whoever holds the weapon wears their own gloves until you pick a pair
+  const { hunter: was, gloves: worn } = bench.state, now = change.hunter || was; if (change.gloves === 'own' || !change.gloves && worn === was.own) change = { ...change, gloves: now.own };
+  bench.set(change); const { weapon: w, finish: f, gloves: g, hunter: h, wear, seed } = bench.state, own = g === h.own;
+  plate.innerHTML = `<b>${w.name}${f ? ', ' + f.name : ''}</b><span>${f ? family(f).name : 'Plain, as issued'}. ${tier(wear).name}, ${wear.toFixed(2)}${f?.seeded ? `. Pattern ${Math.round(seed * 100)}` : ''}</span><span>${h.name}, ${own ? g.name : g.cut ? g.name + ' gloves' : `${g.name}, ${g.plain}`}</span>`;
+  for (const [row, id] of [[weaponRow, w.id], [finishRow, f?.id || 'stock'], [gloveRow, own ? 'own' : g.id], [hunterRow, h.id]]) row.forEach((b, k) => b.setAttribute('aria-pressed', k === id));
+  const mine = gloveRow.get('own'); if (mine) { mine.style.backgroundImage = `url(assets/shots/sw-${h.own.id}.webp)`; mine.title = `${h.own.name}, ${h.name}'s own`; mine.setAttribute('aria-label', mine.title); }
   if (patternButton) patternButton.hidden = !f?.seeded && g.family !== 'patina'; benchMoves?.fit(w);
 }
 {
@@ -50,7 +53,8 @@ function show(change) {
 
   const swatches = (list, row, pick) => { const el = make('div', 'swatches'); list.forEach(([id, name]) => { const b = button('', () => pick(id), false); b.style.backgroundImage = `url(assets/shots/sw-${id}.webp)`; b.title = name; b.setAttribute('aria-label', name); row.set(id, b); el.append(b); }); return el; };
   const one = make('div', '', '<h2>Weapon</h2>'), row = make('div', 'chips'); WEAPONS.forEach(w => { const b = button(w.name, () => show({ weapon: w }), false); weaponRow.set(w.id, b); row.append(b); });
-  const pairs = GLOVE_CUTS.flatMap(c => [[c.id, `${c.name}, ${c.plain}`], ...GLOVES.filter(g => g.cut === c.id).map(g => [g.id, `${g.name}, ${c.name.toLowerCase()}`])]); one.append(row, make('h2', 'next', 'Gloves'), swatches(pairs, gloveRow, id => show({ gloves: glove(id) })));
+  const pairs = GLOVE_CUTS.flatMap(c => [[c.id, `${c.name}, ${c.plain}`], ...GLOVES.filter(g => g.cut === c.id).map(g => [g.id, `${g.name}, ${c.name.toLowerCase()}`])]); const who = make('div', 'chips'); HUNTERS.forEach(h => { const b = button(h.name, () => show({ hunter: h }), false); hunterRow.set(h.id, b); who.append(b); });
+  one.append(row, make('h2', 'next', 'Whose hands'), who, make('h2', 'next', 'Gloves'), swatches([['own', ''], ...pairs], gloveRow, id => show({ gloves: id === 'own' ? 'own' : glove(id) })));
   const two = make('div', '', '<h2>Finish</h2>'); two.append(swatches([['stock', 'Plain, as issued'], ...FINISHES.map(f => [f.id, f.name])], finishRow, id => show({ finish: finish(id) })));
   patternButton = button('Try another pattern', () => show({ seed: Math.round(Math.random() * 999) / 100 })); const more = make('div', 'chips'); more.style.marginTop = '12px'; more.append(patternButton); two.append(more);
   const three = make('div', '', '<h2>Wear and light</h2>');
@@ -62,17 +66,29 @@ function show(change) {
 const toBench = change => { show(change); bench.hold(true); bench.onhold(true); $('bench').scrollIntoView(); };
 
 // ---- weapons
+const HELD_BY = { mp5: 'nonna', 'm4a1-s': 'tinker', 'ak-47': 'harbormaster', 'remington-870': 'marshal', 'desert-eagle': 'harbormaster', karambit: 'tinker', mallet: 'nonna' };
 WEAPONS.forEach(w => {
   const a = make('a', '', `<img src="${shot('side-' + w.id)}" alt="">${w.name}`); a.href = '#' + w.id; a.style.setProperty('--mm', w.length); $('rack').append(a);
-  const el = make('article', 'item'), box = make('div', 'stage'), info = make('div', 'info', `<div><h3>${w.name}</h3></div><p>${w.slot}. ${w.role}</p><dl><div><dt>How it handles</dt><dd>${w.feel}</dd></div><div><dt>Look for</dt><dd>${w.look}</dd></div><div><dt>In your hands</dt><dd>${w.works}</dd></div></dl>`);
-  el.id = w.id; const s = new Stage(box, { weapon: w, finish: null, gloves: plain }, { still: shot('plain-' + w.id) }), close = closer(s), over = make('div', 'over'); over.append(...moves(s), close); box.append(views(s, close), over);
+  const el = make('article', 'item'), box = make('div', 'stage'), info = make('div', 'info', `<div><h3>${w.name}</h3></div><p>${w.slot}. ${w.role}</p><dl><div><dt>How it handles</dt><dd>${w.feel}</dd></div><div><dt>Look for</dt><dd>${w.look}</dd></div><div><dt>In your hands</dt><dd>${w.works} Held here by ${hunter(HELD_BY[w.id]).name}.</dd></div></dl>`);
+  el.id = w.id; const h = hunter(HELD_BY[w.id]), s = new Stage(box, { weapon: w, finish: null, hunter: h, gloves: h.own }, { still: shot('plain-' + w.id) }), close = closer(s), over = make('div', 'over'); over.append(...moves(s), close); box.append(views(s, close), over);
   info.append(review('weapon-' + w.id, w.name)); el.append(box, info); $('weapon-items').append(el);
 });
+
+// ---- hunters
+{
+  const el = make('article', 'item'), left = make('div'), box = make('div', 'stage'), set = make('div', 'set four'); let now = HUNTERS[0];
+  const s = new Stage(box, { hunter: now, gloves: now.own, sleeves: true }, { still: shot('arms-' + now.id) });
+  const cards = HUNTERS.map((h, i) => button(`<img src="${shot('arms-' + h.id)}" alt="" loading="lazy">${h.name}<span>${h.own.note}</span>`, () => { now = h; s.set({ hunter: h, gloves: h.own }); press(cards, i); }, !i)); set.append(...cards);
+  const over = make('div', 'over'); over.append(closer(s), button('Try on the bench', () => toBench({ hunter: now, gloves: 'own' }))); box.append(over); left.append(box, set);
+  const info = make('div', 'info', `<div><h3>Arms and own gloves</h3></div><p>These follow the four Hunters in the art book, so you see the same person when you look down as other players see from outside.</p><dl><div><dt>Own gloves</dt><dd>What a Hunter wears until you equip another pair. Any pair fits any Hunter.</dd></div><div><dt>Sleeves</dt><dd>They end where they end on the Hunter, and stay when you change gloves.</dd></div><div><dt>Bare skin</dt><dd>Open knuckles and fingertips take the Hunter's own skin.</dd></div></dl>`);
+  const wear = slider('Glove wear', 1, .01, .02, v => { s.set({ wear: v }); return `${tier(v).name}, ${v.toFixed(2)}`; }); wear.input.style.setProperty('--track', WEAR_TRACK);
+  info.append(wear, review('arms', 'Arms and own gloves', 'What should change? Name the Hunter if it is just one.')); el.append(left, info); $('hunter-items').append(el);
+}
 
 // ---- gloves
 GLOVE_CUTS.forEach(c => {
   const all = [c, ...GLOVES.filter(g => g.cut === c.id)], el = make('article', 'item'), left = make('div'), box = make('div', 'stage'), set = make('div', 'set');
-  const s = new Stage(box, { gloves: all[1] }, { still: shot('gloves-' + all[1].id) }); let now = all[1];
+  const s = new Stage(box, { hunter: HUNTERS[0], gloves: all[1] }, { still: shot('gloves-' + all[1].id) }); let now = all[1];
   const cards = all.map((g, i) => button(`<img src="${shot('gloves-' + g.id)}" alt="" loading="lazy">${g.cut ? g.name : c.plain}<span>${g.cut ? g.note : 'The plain pair.'}</span>`, () => { now = g; s.set({ gloves: g }); press(cards, i); }, i === 1)); set.append(...cards);
   const over = make('div', 'over'); over.append(closer(s), button('Wear them on the bench', () => toBench({ gloves: now, ...(now.set && { finish: finish(now.set), weapon: weapon(finish(now.set).on) }) }))); box.append(over); left.append(box, set);
   const info = make('div', 'info', `<div><h3>${c.name}</h3></div><p>${c.line}</p><dl>${all.slice(1).map(g => `<div><dt>${g.name}</dt><dd>${family(g).name}. Matches ${finish(g.set).name} on the ${weapon(finish(g.set).on).name}.</dd></div>`).join('')}</dl>`);

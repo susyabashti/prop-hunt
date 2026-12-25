@@ -1,6 +1,6 @@
-"""Build the gloved first-person arms: python -m hands.build [cut ...]
+"""Build the gloves: python -m hands.build [cut ...]
 
-Writes build/hands/<cut>.glb with both hands on one skeleton each (wrist at the origin of its hand,
+Writes build/hands/<cut>.glb with a pair of gloves on one skeleton each (wrist at the origin of its hand,
 metres, +x little finger, +y back of the hand, +z fingertips) and the textures finishes read:
   <cut>-detail.png  red and green: slope of seams, stitches and creases, blue: how deep they lie
   <cut>-masks.png   red: occlusion, green: spots that rub, blue: material number x 25
@@ -16,14 +16,13 @@ from scipy.spatial import cKDTree
 
 import detail
 from gltf import Glb
-from hands import arm as arms
-from hands import base, gloves
+from hands import arm, base, gloves
 from hands.base import FINGERS, LINKS, unit
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(HERE, "build/hands")
 FACES = 7000
-CLOTH, CUFF = 9, 10
+CUFF_BOX = (.66, .02, .98, .30)  # the part of the texture left for a long cuff
 SIZE = int(os.environ.get("HAND_TEXELS", 4096))
 
 
@@ -32,8 +31,8 @@ def finger_share(mesh, joints):
     return np.stack([mesh["w"][:, [J.index(b) for b in LINKS[f][(0 if f == "thumb" else 1):-1]]].sum(1) for f in FINGERS], 1)
 
 
-def hem(v, n, f, same):
-    """Turn the open wrist edge over into a soft rolled hem. Returns rings and the edge order."""
+def wrist_edge(v, f, same):
+    """The open edge of the glove as 44 evenly spaced points."""
     tri = same[f]
     count = {}
     for t in tri:
@@ -52,14 +51,38 @@ def hem(v, n, f, same):
     # even spacing
     s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(np.vstack([P, P[:1]]), axis=0), axis=1))])
     u = np.linspace(0, s[-1], 45)[:-1]
-    R = np.stack([np.interp(u, s, np.append(P[:, k], P[0, k])) for k in range(3)], 1)
-    c = R.mean(0)
-    out = R - c
+    return np.stack([np.interp(u, s, np.append(P[:, k], P[0, k])) for k in range(3)], 1)
+
+
+def hem(R):
+    """Turn the wrist edge over into a soft rolled hem. Returns rings of points."""
+    out = R - R.mean(0)
     out[:, 2] = 0
     out = unit(out)
     back = np.array([0, 0, -1.0])
     prof = [(-3.0, -.7), (0.6, .3), (2.4, 1.0), (4.6, 1.25), (6.6, .9), (7.6, 0), (7.4, -1.1), (6.0, -1.7), (2.0, -1.9), (-8.0, -2.1)]
     return [R + back * a + out * b for a, b in prof]
+
+
+def cuff(R, prof, lap):
+    """Carry the glove on up the arm. The first rings ease from the wrist edge into the round of the arm.
+    lap: how far the cuff is sewn over the glove, or 0 for a glove made in one piece."""
+    c = R.mean(0)
+    a = np.arctan2((R[:, 1] - c[1]) / 18.7, (R[:, 0] - c[0]) / 26.2)
+    side = unit((R - c) * [1, 1, 0])
+    rings = [R + [0, 0, lap] - side * .3, R + [0, 0, lap + .5] + side * .55, R + [0, 0, lap - .5] + side * 1.05] if lap else [R + [0, 0, 1.5] - side * .35]
+    for i, (z, off) in enumerate(prof):
+        x, y = arm.outline(z, a)
+        x1, y1 = arm.outline(z, a + 1e-3)
+        n = unit(np.stack([y1 - y, x - x1], 1))
+        wave = gloves.noise(np.stack([np.cos(a) * 20, np.sin(a) * 20, np.full(len(a), z * .9)], 1), 14.0) - .5
+        q = np.stack([x + n[:, 0] * (off + 1.8 * wave), y + n[:, 1] * (off + 1.8 * wave), np.full(len(a), z)], 1)
+        t = min(1, (i + 1) / 3) if i < len(prof) - 1 else .6
+        q[:, :2] = q[:, :2] * t + (R + side * ((1.0 if lap else .15) if i < 3 else -.9))[:, :2] * (1 - t)
+        if i < 2:
+            q[:, 2] = np.minimum(z, R[:, 2] - 2.0 * (i + 1))
+        rings.append(q)
+    return rings
 
 
 def strip_uv(rings, box, rows=2):
@@ -147,18 +170,22 @@ def top4(w):
 
 def texture(cut, mesh, own, at, rim, size):
     """Paint the fields of a cut into its two textures."""
-    rv, ruv, rf = rim
+    rv, rn, along, ruv, rf = rim
     n0 = len(mesh["v"])
     attrs = np.concatenate([np.concatenate([mesh["v"], mesh["n"], own, np.zeros((n0, 1))], 1),
-                            np.concatenate([rv, np.zeros((len(rv), 8)), np.ones((len(rv), 1))], 1)]).astype(np.float32)
+                            np.concatenate([rv, rn, along[:, None], np.zeros((len(rv), 4)), np.ones((len(rv), 1))], 1)]).astype(np.float32)
     img, hit = detail.raster(np.concatenate([mesh["uv"], ruv]), np.concatenate([mesh["f"], rf + n0]), attrs, size)
     q = img[hit]
     rimmed = q[:, 11] > .5
     h = gloves.Hand(at, q[:, :3], unit(q[:, 3:6] + 1e-9), q[:, 6:11])
     out = gloves.CUTS[cut](h)
-    out["zone"][rimmed] = gloves.Z["trim"]
-    out["h"][rimmed] = .12 * gloves.noise(q[rimmed, :3], 3.0)
-    out["dirt"][rimmed] = 0
+    if cut in gloves.CUFFS:
+        p, face = q[rimmed, :3], q[rimmed, 3:6]
+        end = gloves.CUFFS[cut][0](p, (face[:, 0] * (p[:, 0] - 1.1) + face[:, 1] * (p[:, 1] + 1.5) > 0).astype(np.float32), q[rimmed, 6])
+    else:
+        end = dict(zone=gloves.Z["trim"], h=.12 * gloves.noise(q[rimmed, :3], 3.0), dirt=0)
+    for k, x in end.items():
+        out[k][rimmed] = x
     H = np.zeros((size, size), np.float32); D = np.zeros_like(H); zone = np.zeros((size, size), np.uint8)
     H[hit], D[hit], zone[hit] = out["h"], out["dirt"], out["zone"]
     # texels per millimetre, measured where it matters: across the back of the hand
@@ -178,7 +205,7 @@ def texture(cut, mesh, own, at, rim, size):
     k = size / 4096
     rub = np.clip((soft(H, 2 * k) - soft(H, 26 * k)) * 1.5, 0, 1) * hit
     knob = np.zeros_like(H)
-    knob[hit] = np.where(rimmed, .3, .30 * h.on * gloves.ease(h.len - 12, h.len, h.t) + .22 * h.on * (h.finger > 0) * gloves.bump(h.t - h.knots[:, 1], 7) * (h.side < 1.1))
+    knob[hit] = np.where(rimmed, .12 if cut in gloves.CUFFS else .3, .30 * h.on * gloves.ease(h.len - 12, h.len, h.t) + .22 * h.on * (h.finger > 0) * gloves.bump(h.t - h.knots[:, 1], 7) * (h.side < 1.1))
     occ = np.clip(1 - .55 * soft(D, 2.5 * k) - .8 * np.clip(soft(H, 14 * k) - soft(H, 2 * k), 0, .5), 0, 1)
     msk = np.stack([np.where(hit, occ, 1), np.clip(rub + knob, 0, 1), zone * 25 / 255], -1)
     to8 = lambda a: (np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)
@@ -212,40 +239,33 @@ def main():
         w[:, J.index("forearm")], w[:, J.index("wrist")] = a, 1 - a
         return w
 
-    # arm and sleeve share one texture: arm in the left half, sleeve in the right
-    pieces = []
-    for part, zone, u0 in ((arms.forearm(), gloves.Z["skin"], .01), (arms.rolled_sleeve(), CLOTH, .51)):
-        v, n, f, uv = np.array(part.v), np.array(part.n), np.array(part.f), np.array(part.uv, float)
-        isl = np.array(part.isl)
-        uv = (uv - uv.min(0)) / (uv.max(0) - uv.min(0) + 1e-9)
-        if isl.max() > 0:  # rows of islands side by side
-            k = isl.max() + 1
-            for i in range(k):
-                q = uv[isl == i]
-                q = (q - q.min(0)) / (q.max(0) - q.min(0) + 1e-9)
-                uv[isl == i] = np.stack([(i + .02 + .96 * q[:, 0]) / k, q[:, 1]], 1)
-        uv = uv * [.48, .98] + [u0, .01]
-        pieces.append((v, n, f, uv, np.full(len(v), zone), on_arm(v[:, 2])))
-    off = np.cumsum([0] + [len(p[0]) for p in pieces])
-    arm = [np.concatenate([p[k] + (off[i] if k == 2 else 0) for i, p in enumerate(pieces)]) for k in range(6)]
-
     for cut in cuts:
         h = gloves.Hand(at, mesh["v"], mesh["n"], own)
         fld = gloves.CUTS[cut](h)
         v = mesh["v"] + mesh["n"] * (fld["form"] + .35 * np.clip(fld["h"], -1, 1))[:, None]
         n = smooth_normals(v, mesh["f"])
         n = np.where((n * mesh["n"]).sum(1, keepdims=True) < 0, -n, n)
-        rings = hem(v, n, mesh["f"], mesh["same"])
-        rv, ruv, rf = strip_uv(rings, (.02, .76, .33, .95))
+        edge = wrist_edge(v, mesh["f"], mesh["same"])
+        long = cut in gloves.CUFFS
+        rings = cuff(edge, *gloves.CUFFS[cut][1:]) if long else hem(edge)
+        rv, ruv, rf = strip_uv(rings, CUFF_BOX if long else (.02, .76, .33, .95))
         rn = smooth_normals(rv, rf)
-        mid = np.array([r.mean(0) for r in rings]).mean(0)
-        ref = np.concatenate([rings[4]]).mean(0)
-        if ((rn[:45] * (rv[:45] - mid)).sum(1)).mean() < 0:
+        ring = (rv[:, None] - np.array(rings).reshape(-1, 3)[None] == 0).all(2).argmax(1) // len(edge)
+        out = ring == 4  # by here the outer face looks away from the arm
+        if (rn[out] * (rv[out] - rings[4].mean(0)) * [1, 1, 0]).sum() < 0:
             rn = -rn
         rf = outward(rv, rn, rf)
+        along = np.concatenate([[0], np.cumsum([np.linalg.norm(b - a, axis=1).mean() for a, b in zip(rings, rings[1:])])])[ring]
+        if long and not gloves.CUFFS[cut][2]:  # one piece: shaded as one, too
+            t = gloves.ease(2, 12, along)[:, None]
+            rn = unit(n[cKDTree(v).query(rv)[1]] * (1 - t) + rn * t)
         V, N, UV, F, W, _ = reduce(v, n, mesh["uv"], mesh["f"], mesh["w"], mesh["same"], FACES)
         F = outward(V, N, F)
-        F = np.concatenate([F, rf + len(V)]); W = np.concatenate([W, on_arm(rv[:, 2])])
+        end = on_arm(rv[:, 2])
+        if long:  # leaves the wrist moving exactly as the glove does there, so the join never opens
+            t = gloves.ease(0, 16, edge[:, 2].min() + 4 - rv[:, 2])[:, None]
+            end = mesh["w"][cKDTree(mesh["v"]).query(rv)[1]] * (1 - t) + end * t
+        F = np.concatenate([F, rf + len(V)]); W = np.concatenate([W, end])
         V, N, UV = np.concatenate([V, rv]), np.concatenate([N, rn]), np.concatenate([UV, ruv])
 
         glb, roots = Glb(), []
@@ -266,20 +286,16 @@ def main():
                 if j.parent:
                     glb.nodes[nodes[j.parent][0]].setdefault("children", []).append(i)
             skin_ = glb.skin(side, [nodes[j.name][0] for j in joints], inv)
-            kids = [nodes["wrist"][0]]
-            for name, (a, b, c, d, e, w) in (("glove", (V, N, F, UV, None, W)), ("arm", (arm[0], arm[1], arm[2], arm[3], arm[4], arm[5]))):
-                if s < 0:
-                    a, b, c = mirror(a, b, c)
-                jj, ww = top4(w)
-                k = glb.mesh(f"{side}-{name}", a * .001, b, d, c, zone=e, joints=jj, weights=ww, material=name)
-                kids.append(glb.node(f"{side}-{name}", mesh=k, skin=skin_))
-            roots.append(glb.node(side, children=kids))
+            a, b, c = (V, N, F) if s > 0 else mirror(V, N, F)
+            jj, ww = top4(W)
+            k = glb.mesh(f"{side}-glove", a * .001, b, UV, c, joints=jj, weights=ww, material="glove")
+            roots.append(glb.node(side, children=[nodes["wrist"][0], glb.node(f"{side}-glove", mesh=k, skin=skin_)]))
         glb.save(os.path.join(OUT, cut + ".glb"), roots)
-        det, msk = texture(cut, mesh, own, at, (rv, ruv, rf), SIZE)
+        det, msk = texture(cut, mesh, own, at, (rv, rn, along, ruv, rf), SIZE)
         Image.fromarray(det).save(os.path.join(OUT, cut + "-detail.png"))
         Image.fromarray(msk).save(os.path.join(OUT, cut + "-masks.png"))
         np.savez(os.path.join(OUT, cut + "-solve.npz"), v=V, n=N, f=F, w=W)
-        print(cut, len(F), "glove +", len(arm[2]), "arm and sleeve triangles per side", flush=True)
+        print(cut, len(F), "triangles per glove", flush=True)
 
 
 def quat(R):

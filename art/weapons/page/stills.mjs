@@ -24,14 +24,14 @@ const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--ena
 const page = await browser.newPage();
 page.on('pageerror', error => { console.error(error); process.exitCode = 1; });
 await page.goto(`http://127.0.0.1:${server.address().port}/`);
-const { weapons, finishes, gloves, wear } = await page.evaluate(async () => {
+const { weapons, finishes, gloves, hunters, wear } = await page.evaluate(async () => {
   const [{ Studio }, data, first] = await Promise.all([import('/studio.js'), import('/data.js'), import('/firstperson.js')]);
   Object.assign(window, { data, first, studio: new Studio() }); await studio.init();
-  return { weapons: data.WEAPONS.map(w => w.id), finishes: data.FINISHES.map(f => ({ id: f.id, on: f.on })), gloves: [...data.GLOVE_CUTS, ...data.GLOVES].map(g => g.id), wear: data.WEAR };
+  return { weapons: data.WEAPONS.map(w => w.id), finishes: data.FINISHES.map(f => ({ id: f.id, on: f.on })), gloves: [...data.GLOVE_CUTS, ...data.GLOVES].map(g => g.id), hunters: data.HUNTERS.map(h => h.id), wear: data.WEAR };
 });
 
-// name, { weapon, finish, gloves, wear }, width, height, background (none is see-through), pose.
-// With both a weapon and gloves the weapon is held.
+// name, { weapon, finish, gloves, hunter, wear }, width, height, background (none is see-through), pose.
+// With both a weapon and a Hunter the weapon is held. A Hunter without gloves wears their own.
 const jobs = [
   ...weapons.map(weapon => [`plain-${weapon}`, { weapon }, 1200, 600, null, REST]),
   ...weapons.map(weapon => [`side-${weapon}`, { weapon }, 2000, 1200, null, { yaw: 0, pitch: 0 }]),
@@ -41,11 +41,14 @@ const jobs = [
   ...gloves.map(g => [`gloves-${g}`, { gloves: g }, 1200, 600, null, {}]),
   ...gloves.map(g => [`sw-${g}`, { gloves: g }, 384, 384, SAND, { zoom: 2.4, x: .073 }]),
   ...wear.map(t => [`wear-${t.id}`, { weapon: 'ak-47', finish: 'kraken', wear: t.at }, 1200, 800, SAND, { ...REST, at: 1, zoom: 3.4, x: -.02, y: .02 }]),
-  ['hands-ak-47', { weapon: 'ak-47', finish: 'kraken', gloves: 'field' }, 2100, 700, null, {}],
+  ...hunters.map(h => [`arms-${h}`, { hunter: h }, 1200, 600, null, { sleeves: true }]),
+  ...hunters.map(h => [`sw-own-${h}`, { hunter: h }, 384, 384, SAND, { zoom: 2.4, x: .073 }]),
+  ['hands-ak-47', { weapon: 'ak-47', finish: 'kraken', hunter: 'marshal' }, 2100, 700, null, {}],
 ].filter(([name]) => !only || name.match(only));
 for (const [name, ...job] of jobs) {
-  const url = await page.evaluate(async ([{ weapon, finish, gloves, wear = .02 }, w, h, background, pose]) => {
-    const gun = weapon && await studio.look(data.WEAPONS.find(x => x.id === weapon), data.FINISHES.find(x => x.id === finish) || null, { wear }), pair = gloves && await studio.gloves(data.GLOVES.find(x => x.id === gloves) || data.GLOVE_CUTS.find(x => x.id === gloves), { wear });
+  const url = await page.evaluate(async ([{ weapon, finish, gloves, hunter, wear = .02 }, w, h, background, pose]) => {
+    const gun = weapon && await studio.look(data.WEAPONS.find(x => x.id === weapon), data.FINISHES.find(x => x.id === finish) || null, { wear }), who = data.HUNTERS.find(x => x.id === hunter) || data.HUNTERS[0];
+    const pair = (gloves || hunter) && await studio.gloves([...data.GLOVES, ...data.GLOVE_CUTS].find(x => x.id === gloves) || who.own, who, { wear, arms: !!hunter });
     if (gun && pair) { const [clip, time] = first.IDLE; Object.assign(pose, { hands: new first.FirstPerson(), gloves: pair, set: await first.loadClips(weapon), clip, time, view: {} }); }
     studio.draw(gun || pair, w, h, pose);
     const canvas = Object.assign(document.createElement('canvas'), { width: w, height: h }), ctx = canvas.getContext('2d');

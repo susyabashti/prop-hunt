@@ -1,6 +1,6 @@
 """Put the approval page together: python page/assemble.py [--stills]
 
-Reads the models, gloves, clips, artwork and plaza from build/ (see the README for the commands that make them)
+Reads the models, gloves, arms, clips, artwork and plaza from build/ (see the README for the commands that make them)
 and writes a complete page to build/page/. --stills also renders every picture the page shows
 before the live 3D is ready, with the page's own code (needs node and Playwright).
 """
@@ -74,10 +74,32 @@ def header(path):
         return json.loads(fh.read(size))
 
 
-def as_text(path, name, **more):
+def without_pictures(raw):
+    """A .glb file less the pictures inside it, which the page loads on their own."""
+    size = struct.unpack("<I", raw[12:16])[0]
+    doc, data, body, place = json.loads(raw[20:20 + size]), raw[28 + size:], b"", {}
+    pictures = {i["bufferView"] for i in doc["images"]}
+    for i, view in enumerate(doc["bufferViews"]):
+        if i not in pictures:
+            place[i], start = len(place), view["byteOffset"]
+            view["byteOffset"] = len(body)
+            body += data[start:start + view["byteLength"]] + b"\0" * (-view["byteLength"] % 4)
+    doc["bufferViews"] = [doc["bufferViews"][i] for i in place]
+    for item in doc["accessors"]:
+        item["bufferView"] = place[item["bufferView"]]
+    for key in ("images", "textures", "samplers"):
+        del doc[key]
+    doc["materials"] = [{"name": m["name"]} for m in doc["materials"]]
+    doc["buffers"] = [{"byteLength": len(body)}]
+    js = json.dumps(doc, separators=(",", ":")).encode()
+    js += b" " * (-len(js) % 4)
+    return struct.pack("<5I", 0x46546C67, 2, 28 + len(js) + len(body), len(js), 0x4E4F534A) + js + struct.pack("<2I", len(body), 0x004E4942) + body
+
+
+def as_text(path, name, change=bytes, **more):
     """A shared page may only fetch text, pictures and fonts, so models travel as text."""
     with open(path, "rb") as fh:
-        glb = base64.b64encode(fh.read()).decode()
+        glb = base64.b64encode(change(fh.read())).decode()
     with open(os.path.join(ASSETS, name), "w") as fh:
         json.dump({**more, "glb": glb}, fh)
 
@@ -105,6 +127,12 @@ def main():
         Image.open(os.path.join(BUILD, f"hands/{cut}-masks.png")).save(os.path.join(ASSETS, f"hands-{cut}-masks.webp"), lossless=True)
         Image.open(os.path.join(BUILD, f"hands/{cut}-detail.png")).save(os.path.join(ASSETS, f"hands-{cut}-detail.webp"), quality=92)
         as_text(path, f"hands-{cut}.json")
+
+    for path in glob.glob(os.path.join(BUILD, "arms/*.glb")):
+        hunter = os.path.splitext(os.path.basename(path))[0]
+        for sheet, quality in (("color", 90), ("normal", 88), ("orm", 84)):
+            Image.open(os.path.join(BUILD, f"arms/{hunter}-{sheet}.png")).save(os.path.join(ASSETS, f"arm-{hunter}-{sheet}.webp"), quality=quality)
+        as_text(path, f"arm-{hunter}.json", change=without_pictures)
 
     for path in glob.glob(os.path.join(BUILD, "patterns/*.png")):
         name = os.path.splitext(os.path.basename(path))[0]

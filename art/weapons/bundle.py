@@ -1,81 +1,121 @@
-"""One self-contained first-person file per weapon: python bundle.py [weapon ...]
+"""One self-contained first-person file per weapon: python bundle.py [--hunter marshal] [--gloves work] [weapon ...]
 
-Joins the weapon, a pair of gloves with sleeves, and the clips into
+Joins the weapon, a pair of gloves, a Hunter's arms and the clips into
 build/first-person/<weapon>.glb, for testing playback or opening in a viewer:
 
   weapon                 animated: carries everything in view space, the eye at the origin
     <weapon parts>       magazine, bolt, trigger ... animated
     socket-*             empties
-    left, right          skinned glove and sleeve, joints named left-wrist, left-forearm ...
+    left, right          bones named left-wrist, left-forearm ..., and on them:
+      left-glove         the glove
+      left-arm           the forearm and sleeve, with finished textures
 
 The scene's extras hold fov, the angle from top to bottom that the hold was made for, in degrees.
 """
+import argparse
 import json
 import os
 import struct
-import sys
+
+from hands.arm import HUNTERS
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "build/first-person")
+BUILD = os.path.join(HERE, "build")
+OWN_GLOVES = {"nonna": "rubber"}  # every other Hunter wears the leather work gloves
+KINDS = ("nodes", "meshes", "materials", "accessors", "bufferViews", "skins", "images", "textures", "samplers", "animations")
 
 
 def read(path):
-    raw = open(path, "rb").read()
+    with open(path, "rb") as fh:
+        raw = fh.read()
     n = struct.unpack("<I", raw[12:16])[0]
     return json.loads(raw[20:20 + n]), raw[28 + n:]
 
 
-def join(weapon, hands, clips):
-    docs = [read(p) for p in (weapon, hands, clips)]
-    out = {"asset": {"version": "2.0", "generator": "prop-hunt weapon kit"}, "extensionsUsed": ["KHR_mesh_quantization"], "extensionsRequired": ["KHR_mesh_quantization"],
-           "scene": 0, "nodes": [], "meshes": [], "materials": [], "accessors": [], "bufferViews": [], "skins": [], "animations": []}
-    body, roots, base = b"", [], []
-    for doc, data in docs:
-        off = {k: len(out[k]) for k in ("nodes", "meshes", "materials", "accessors", "bufferViews", "skins")}
-        base.append(off["nodes"])
-        for v in doc["bufferViews"]:
-            out["bufferViews"].append({**v, "byteOffset": v.get("byteOffset", 0) + len(body)})
-        body += data
-        for a in doc["accessors"]:
-            out["accessors"].append({**a, "bufferView": a["bufferView"] + off["bufferViews"]})
-        out["materials"] += doc.get("materials", [])
-        for m in doc.get("meshes", []):
-            out["meshes"].append({"name": m["name"], "primitives": [
-                {"attributes": {k: i + off["accessors"] for k, i in p["attributes"].items()}, "indices": p["indices"] + off["accessors"], "material": p["material"] + off["materials"]} for p in m["primitives"]]})
-        for s in doc.get("skins", []):
-            out["skins"].append({**s, "joints": [j + off["nodes"] for j in s["joints"]], "inverseBindMatrices": s["inverseBindMatrices"] + off["accessors"]})
-        if doc is docs[2][0]:
-            continue
-        for n in doc["nodes"]:
-            n = {**n, **({"children": [c + off["nodes"] for c in n["children"]]} if "children" in n else {})}
-            for k, t in (("mesh", "meshes"), ("skin", "skins")):
-                if k in n:
-                    n[k] += off[t]
-            out["nodes"].append(n)
-        roots += [r + off["nodes"] for r in doc["scenes"][0]["nodes"]]
-    clip = docs[2][0]
-    hub = next(n for n in clip["nodes"] if n["name"] == "weapon")
-    out["nodes"].append({"name": "weapon", "translation": hub["translation"], "rotation": hub["rotation"], "children": roots})
-    out["scenes"] = [{"nodes": [len(out["nodes"]) - 1], "extras": clip["scenes"][0]["extras"]}]
-    where = {n["name"]: i for i, n in enumerate(out["nodes"])}
-    acc = len(out["accessors"]) - len(clip["accessors"])
-    for a in clip["animations"]:
-        chans = [{"sampler": c["sampler"], "target": {**c["target"], "node": where[clip["nodes"][c["target"]["node"]]["name"]]}} for c in a["channels"]]
-        out["animations"].append({**a, "channels": chans, "samplers": [{**s, "input": s["input"] + acc, "output": s["output"] + acc} for s in a["samplers"]]})
-    out["buffers"] = [{"byteLength": len(body)}]
-    js = json.dumps(out, separators=(",", ":")).encode()
-    js += b" " * (-len(js) % 4)
-    return struct.pack("<III", 0x46546C67, 2, 28 + len(js) + len(body)) + struct.pack("<II", len(js), 0x4E4F534A) + js + struct.pack("<II", len(body), 0x004E4942) + body
+class Bundle:
+    def __init__(self):
+        self.doc, self.body = {k: [] for k in KINDS}, b""
+
+    def named(self, name):
+        return [n["name"] for n in self.doc["nodes"]].index(name)
+
+    def add(self, path, bones=()):
+        """Copy a file in. Nodes named in bones are taken from what is already here. Returns its roots."""
+        src, data = read(path)
+        off = {k: len(self.doc[k]) for k in KINDS}
+
+        def moved(item, **kinds):
+            return {**item, **{k: item[k] + off[kind] for k, kind in kinds.items() if k in item}}
+
+        def material(m):
+            pbr = {k: moved(v, index="textures") if isinstance(v, dict) else v for k, v in m["pbrMetallicRoughness"].items()}
+            return {**{k: moved(v, index="textures") if k.endswith("Texture") else v for k, v in m.items()}, "pbrMetallicRoughness": pbr}
+
+        where, new = [], off["nodes"]
+        for n in src["nodes"]:
+            known = n["name"] in bones
+            where.append(self.named(n["name"]) if known else new)
+            new += not known
+        for i, n in enumerate(src["nodes"]):
+            children = [where[c] for c in n.get("children", ())]
+            if where[i] < off["nodes"]:
+                have = self.doc["nodes"][where[i]]
+                have["children"] = have.get("children", []) + [c for c in children if c >= off["nodes"]]
+            else:
+                self.doc["nodes"].append({**moved(n, mesh="meshes", skin="skins"), **({"children": children} if children else {})})
+        for v in src["bufferViews"]:
+            self.doc["bufferViews"].append({**v, "byteOffset": v.get("byteOffset", 0) + len(self.body)})
+        self.body += data
+        self.doc["accessors"] += [moved(a, bufferView="bufferViews") for a in src["accessors"]]
+        self.doc["images"] += [moved(a, bufferView="bufferViews") for a in src.get("images", ())]
+        self.doc["textures"] += [moved(t, source="images", sampler="samplers") for t in src.get("textures", ())]
+        self.doc["samplers"] += src.get("samplers", [])
+        self.doc["materials"] += [material(m) for m in src.get("materials", ())]
+        for m in src.get("meshes", ()):
+            self.doc["meshes"].append({**m, "primitives": [
+                {**moved(p, indices="accessors", material="materials"), "attributes": {k: i + off["accessors"] for k, i in p["attributes"].items()}} for p in m["primitives"]]})
+        for s in src.get("skins", ()):
+            self.doc["skins"].append({**moved(s, inverseBindMatrices="accessors"), "joints": [where[j] for j in s["joints"]]})
+        for a in src.get("animations", ()):
+            self.doc["animations"].append({**a, "samplers": [moved(s, input="accessors", output="accessors") for s in a["samplers"]],
+                                           "channels": [{**c, "target": {**c["target"], "node": where[c["target"]["node"]]}} for c in a["channels"]]})
+        return [where[r] for r in src["scenes"][0]["nodes"] if where[r] >= off["nodes"]]
+
+    def triangles(self):
+        return sum(self.doc["accessors"][p["indices"]]["count"] // 3 for m in self.doc["meshes"] for p in m["primitives"])
+
+    def save(self, path, root, extras):
+        doc = {"asset": {"version": "2.0", "generator": "prop-hunt weapon kit"}, "extensionsUsed": ["KHR_mesh_quantization"], "extensionsRequired": ["KHR_mesh_quantization"],
+               "scene": 0, "scenes": [{"nodes": [root], "extras": extras}], "buffers": [{"byteLength": len(self.body)}], **{k: v for k, v in self.doc.items() if v}}
+        js = json.dumps(doc, separators=(",", ":")).encode()
+        js += b" " * (-len(js) % 4)
+        with open(path, "wb") as fh:
+            fh.write(struct.pack("<III", 0x46546C67, 2, 28 + len(js) + len(self.body)))
+            fh.write(struct.pack("<II", len(js), 0x4E4F534A) + js)
+            fh.write(struct.pack("<II", len(self.body), 0x004E4942) + self.body)
 
 
 def main():
-    os.makedirs(OUT, exist_ok=True)
-    clips = os.path.join(HERE, "build/clips")
-    for name in sys.argv[1:] or [f[:-4] for f in sorted(os.listdir(clips)) if f.endswith(".glb")]:
-        data = join(os.path.join(HERE, "build/models", name, name + ".glb"), os.path.join(HERE, "build/hands/field.glb"), os.path.join(clips, name + ".glb"))
-        with open(os.path.join(OUT, name + ".glb"), "wb") as fh:
-            fh.write(data)
-        print(name, len(data) // 1024, "KB")
+    clips = os.path.join(BUILD, "clips")
+    ask = argparse.ArgumentParser()
+    ask.add_argument("weapons", nargs="*", default=[f[:-4] for f in sorted(os.listdir(clips)) if f.endswith(".glb")])
+    ask.add_argument("--hunter", choices=HUNTERS, default="marshal")
+    ask.add_argument("--gloves", help="work, rubber, field, driver or fingerless. Left out, the Hunter's own")
+    ask = ask.parse_args()
+    out = os.path.join(BUILD, "first-person")
+    os.makedirs(out, exist_ok=True)
+    for name in ask.weapons:
+        clip, _ = read(os.path.join(clips, name + ".glb"))
+        hub = next(n for n in clip["nodes"] if n["name"] == "weapon")
+        b = Bundle()
+        parts = b.add(os.path.join(BUILD, "models", name, name + ".glb"))
+        parts += b.add(os.path.join(BUILD, "hands", (ask.gloves or OWN_GLOVES.get(ask.hunter, "work")) + ".glb"))
+        b.add(os.path.join(BUILD, "arms", ask.hunter + ".glb"), bones=[f"{s}{k}" for s in ("left", "right") for k in ("", "-wrist", "-forearm")])
+        b.doc["nodes"].append({"name": "weapon", "translation": hub["translation"], "rotation": hub["rotation"], "children": parts})
+        b.add(os.path.join(clips, name + ".glb"), bones=[n["name"] for n in clip["nodes"]])
+        path = os.path.join(out, name + ".glb")
+        b.save(path, b.named("weapon"), clip["scenes"][0]["extras"])
+        print(f"{name}: {b.triangles():,} triangles, {os.path.getsize(path) // 1024:,} KB")
 
 
 if __name__ == "__main__":

@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { Compositor, weaponMaterial } from './finish.js';
 import { loadWeapon, needArt, artOf } from './model.js';
-import { loadCut, gloveSubject, armSubject, bend, REST_HANDS } from './hands.js';
-import { GLOVE_CUTS, SLEEVE } from './data.js';
+import { loadCut, loadArm, gloveSubject, wearArm, bend, REST_HANDS } from './hands.js';
+import { GLOVE_CUTS } from './data.js';
 
 // From the shared art foundations, Active Hunt light.
 export const SUN = { color: '#ffe0c5', intensity: 3.4, elevation: 34, azimuth: -40 };
@@ -34,18 +34,18 @@ export class Studio {
   async look(def, finish, { wear = .02, seed = 1, size = 2048 } = {}) {
     const [weapon] = await Promise.all([loadWeapon(def), needArt(finish)]); return this.dress(weapon, finish, wear, seed, size);
   }
-  // The same for a pair of gloves. skin: an entry of GLOVES, or of GLOVE_CUTS for the plain pair.
-  async gloves(skin, { wear = .02, seed = 1, size = 2048 } = {}) {
-    const base = GLOVE_CUTS.find(c => c.id === (skin.cut || skin.id)), finish = skin.cut ? skin : null, [cut] = await Promise.all([loadCut(base.id), needArt(finish)]);
-    if (!this.sleeve) { const t = this.texture(1024), m = weaponMaterial(); this.comp.paint(t, armSubject(cut, { stock: { ...base.stock, ...SLEEVE.stock } }), null, .02, 1); m.apply(t, null); this.sleeve = m; }
-    return Object.assign(this.dress(gloveSubject(cut, { id: skin.id, stock: base.stock, artOf }), finish, wear, seed, size), { cut, skin });
+  // The same for a pair of gloves, on the arms of one Hunter. skin: an entry of GLOVES, of GLOVE_CUTS for the
+  // plain pair, or the pair a Hunter owns. arms: whether their sleeves are needed.
+  async gloves(skin, hunter, { wear = .02, seed = 1, size = 2048, arms = true } = {}) {
+    const base = skin.cut ? GLOVE_CUTS.find(c => c.id === skin.cut) : skin, finish = skin.cut ? skin : null, [cut, arm] = await Promise.all([loadCut(base.model || base.id), arms && loadArm(hunter.id), needArt(finish)]);
+    return Object.assign(this.dress(gloveSubject(cut, { id: skin.id, stock: { ...base.stock, skin: hunter.skin, nail: hunter.nail }, artOf }), finish, wear, seed, size), { cut, arm, skin, hunter });
   }
   dress(weapon, finish, wear, seed, size) {
     const target = this.texture(size), L = { weapon, finish, wear, seed, target, mat: weaponMaterial(), dirty: true, free() { target.busy = false; L.mat.dispose(); } }; L.mat.apply(target, finish); return L;
   }
   set(L, o) { Object.assign(L, o); L.dirty = true; }
   paint(L) { if (L.dirty) { this.comp.paint(L.target, L.weapon, L.finish, L.wear, L.seed); L.dirty = false; } }
-  wearGloves(G) { for (const s of Object.values(G.cut.sides)) { s.mesh.glove.material = G.mat; s.mesh.arm.material = this.sleeve; } }
+  wearGloves(G, sleeves) { if (sleeves) wearArm(G.cut, G.arm); for (const s of Object.values(G.cut.sides)) { s.mesh.glove.material = G.mat; if (s.mesh.arm) s.mesh.arm.visible = sleeves; } }
 
   // pose: { yaw, pitch, zoom, at, sunAz, sun, sky, foot }, plus for a weapon in the hands
   // { hands: a FirstPerson, gloves: a glove look, clip, time, view, effects, now }.
@@ -72,20 +72,21 @@ export class Studio {
     cam.fov = 20; cam.near = .02; cam.position.set(0, 0, dist); cam.lookAt(0, 0, 0); rig.position.set((pose.x || 0) * W.size.z, (pose.y || 0) * W.size.y + foot * half * dist, 0);
     return { mid: rig.position, reach: Math.max(W.size.z, W.size.y) * (.62 + .4 * near), sky: 2, turn: 0 };
   }
-  // A pair of gloves, backs towards you, each hand turning on its own wrist.
+  // A pair of gloves, backs towards you, each hand turning on its own wrist. With sleeves the arms come in from
+  // the lower corners, as they do in the player's view.
   pair(L, pose) {
-    const { rig, cam } = this, foot = pose.foot || 0, half = Math.tan(rad(11)), dist = Math.max(.235 / (1 - foot) / 2 / half, .30 / 2 / half / cam.aspect) / (pose.zoom || 1) + .04; this.wearGloves(L);
+    const { rig, cam } = this, foot = pose.foot || 0, half = Math.tan(rad(11)), sleeves = !!pose.sleeves, [wide, high] = sleeves ? [.74, .33] : [.30, .235];
+    const dist = Math.max(high / (1 - foot) / 2 / half, wide / 2 / half / cam.aspect) / (pose.zoom || 1) + .04; this.wearGloves(L, sleeves);
     for (const [name, side] of Object.entries(L.cut.sides)) {
-      const P = REST_HANDS[name], spot = new THREE.Group(), tilt = new THREE.Group(); bend(side, P.bend); side.root.position.set(0, -.085, 0); side.root.quaternion.copy(REST_HANDS.up); tilt.rotation.set(...P.tilt.map(rad), 'YXZ'); tilt.add(side.root);
-      spot.rotation.set(rad(pose.pitch || 0), rad(pose.yaw || 0), 0, 'XYZ'); spot.position.fromArray(P.at); spot.add(tilt); rig.add(spot);
+      const P = REST_HANDS[name], lean = new THREE.Group(), spot = new THREE.Group(), tilt = new THREE.Group(); bend(side, P.bend); side.root.position.set(0, sleeves ? 0 : -.085, 0); side.root.quaternion.copy(REST_HANDS.up); tilt.rotation.set(...P.tilt.map(rad), 'YXZ'); tilt.add(side.root);
+      spot.rotation.set(rad(pose.pitch || 0), rad(pose.yaw || 0), 0, 'XYZ'); spot.add(tilt); lean.position.fromArray(sleeves ? P.apart : P.at); if (sleeves) { lean.rotation.z = rad(P.lean); lean.position.x *= 1.2 - .2 * Math.cos(rad(pose.yaw || 0)); /* turned round, the fingers point inwards */ } lean.add(spot); rig.add(lean);
     }
     cam.fov = 22; cam.near = .02; cam.position.set(0, .05, dist); cam.lookAt(0, 0, 0); rig.position.set(pose.x || 0, foot * half * dist, 0);
-    for (const s of Object.values(L.cut.sides)) s.mesh.arm.visible = false;
-    return { mid: rig.position, reach: .22, sky: 2, turn: 0 };
+    return { mid: rig.position, reach: sleeves ? .45 : .22, sky: 2, turn: 0 };
   }
   // In the player's hands.
   first(L, w, h, pose) {
-    const { rig, cam } = this, H = pose.hands, G = pose.gloves; this.wearGloves(G); for (const s of Object.values(G.cut.sides)) s.mesh.arm.visible = true;
+    const { rig, cam } = this, H = pose.hands, G = pose.gloves; this.wearGloves(G, true);
     for (const m of L.weapon.meshes) m.material = L.mat; H.wear(L.weapon, pose.set, G.cut); H.pose(pose.clip, pose.time, pose.view); rig.add(H.root);
     if (pose.effects) { rig.add(pose.effects.root); this.flash.intensity = pose.effects.update(pose.now, H) * (pose.calm ? 0 : 1); const m = this.flash.intensity && H.point('muzzle'); if (m) this.flash.position.copy(m).addScaledVector(H.way(0, 0, 1), .05); }
     H.camera(cam, w, h); return { mid: new THREE.Vector3(.1, -.15, -.5), reach: .6, high: 49, sky: 1.7, turn: rad(-17), env: rad(197) };

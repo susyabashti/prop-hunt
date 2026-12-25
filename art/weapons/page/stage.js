@@ -28,7 +28,8 @@ const near = new IntersectionObserver(es => es.forEach(e => e.target.stage.near(
 const seen = new IntersectionObserver(es => es.forEach(e => { e.target.stage.visible = e.isIntersecting; e.target.stage.touch(); }));
 
 export class Stage {
-  // state: { weapon, finish, gloves, wear, seed }. Without a weapon it shows the gloves by themselves.
+  // state: { weapon, finish, gloves, hunter, wear, seed }. Without a weapon it shows the gloves by themselves,
+  // or with the Hunter's sleeves if state.sleeves is set.
   // still: picture shown until the live view is ready. held: start in the player's hands.
   // sharp: worth the largest textures.
   constructor(el, state, { still, sweep = true, held = false, sharp = false } = {}) {
@@ -39,8 +40,8 @@ export class Stage {
     new ResizeObserver(() => this.touch()).observe(el); near.observe(el); seen.observe(el);
   }
   label() {
-    const { weapon: w, finish: f, gloves: g } = this.state, what = w ? `${w.name}${f ? ' in ' + f.name : ', plain'}` : g.name;
-    this.canvas.setAttribute('aria-label', this.held ? `${what}, in the player's hands. Press Enter to use it.` : `${what}. Drag or use the arrow keys to turn it.`);
+    const { weapon: w, finish: f, gloves: g, hunter, sleeves } = this.state, what = w ? `${w.name}${f ? ' in ' + f.name : ', plain'}` : sleeves ? `${hunter.name}'s arms and gloves` : g.name;
+    this.canvas.setAttribute('aria-label', this.held ? `${what}, in the hands of ${hunter.name}. Press Enter to use it.` : `${what}. Drag or use the arrow keys to turn it.`);
   }
   touch() { this.dirty = true; wake(); }
   async near(yes) {
@@ -51,10 +52,10 @@ export class Stage {
   set(change) { Object.assign(this.state, change); this.label(); if (this.wanted) return this.refresh(); }
   async hold(yes) { if (this.held === yes) return; this.held = yes; this.yaw = this.pitch = 0; this.clip = null; this.effects?.clear(); this.label(); this.el.classList.toggle('held', yes); if (this.wanted) await this.refresh(); }
   async refresh() {
-    const turn = this.turn = (this.turn || 0) + 1, { weapon, finish, gloves, wear, seed } = this.state; if (!studio) return;
+    const turn = this.turn = (this.turn || 0) + 1, { weapon, finish, gloves, hunter, sleeves, wear, seed } = this.state; if (!studio) return;
     const wide = this.el.clientWidth * Math.min(devicePixelRatio || 1, 2), size = this.sharp && wide > 1700 && fine.matches ? 4096 : wide > 900 || this.held ? 2048 : 1024;
-    const same = this.look && this.look.finish === (weapon ? finish : gloves.cut ? gloves : null) && (weapon ? this.look.weapon.def === weapon : this.look.skin === gloves), pair = !weapon || !this.held || this.pair?.skin === gloves;
-    const [look, hands, clips] = await Promise.all([same ? this.look : weapon ? studio.look(weapon, finish, { size }) : studio.gloves(gloves, { size: Math.min(size, 2048) }), pair ? this.pair : studio.gloves(gloves, { size: 2048 }), this.held && weapon ? loadClips(weapon.id) : null]);
+    const same = this.look && this.look.finish === (weapon ? finish : gloves.cut ? gloves : null) && (weapon ? this.look.weapon.def === weapon : this.look.skin === gloves && this.look.hunter === hunter), pair = !weapon || !this.held || this.pair?.skin === gloves && this.pair.hunter === hunter;
+    const [look, hands, clips] = await Promise.all([same ? this.look : weapon ? studio.look(weapon, finish, { size }) : studio.gloves(gloves, hunter, { size: Math.min(size, 2048), arms: !!sleeves }), pair ? this.pair : studio.gloves(gloves, hunter), this.held && weapon ? loadClips(weapon.id) : null]);
     if (turn !== this.turn || !this.wanted) { if (look !== this.look) look.free(); if (hands !== this.pair) hands.free(); return; }
     if (look !== this.look) { this.look?.free(); this.look = look; this.clip = null; this.effects?.clear(); } if (hands !== this.pair) { this.pair?.free(); this.pair = hands; }
     if (clips) { this.clips = clips; this.hands ??= new FirstPerson(); this.effects ??= new Effects(); }
@@ -90,7 +91,7 @@ export class Stage {
     if (idle) this.clock += dt * this.rate; const sway = idle ? Math.sin(this.clock * .6) : 0, drift = idle && this.sweep && !held ? 34 * Math.sin(this.clock * .5) : 0;
     const r = Math.min(devicePixelRatio || 1, 2), w = Math.round(this.el.clientWidth * r), h = Math.round(this.el.clientHeight * r); if (!w || !h) return false;
     const pose = { sun: this.light, sky: .4 + .6 * this.light, sunAz: this.sunAz + drift };
-    if (held) this.hand(pose, idle); else Object.assign(pose, { yaw: (this.state.weapon ? -14 : 0) + this.yaw + sway * 6, pitch: (this.state.weapon ? 8 : 0) + this.pitch, zoom: 1 + this.close * 1.35, at: this.close, foot: (1 - this.close) * 64 / this.el.clientHeight });
+    if (held) this.hand(pose, idle); else Object.assign(pose, { yaw: (this.state.weapon ? -14 : 0) + this.yaw + sway * 6, pitch: (this.state.weapon ? 8 : 0) + this.pitch, zoom: 1 + this.close * 1.35, at: this.close, foot: (1 - this.close) * 64 / this.el.clientHeight, sleeves: this.state.sleeves });
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
     studio.draw(this.look, w, h, pose); if (held) this.answer(); studio.blit(this.ctx, w, h); if (!this.posed) this.posed = true; this.el.classList.add('live');
     return idle || moving;
