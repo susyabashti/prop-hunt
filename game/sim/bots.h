@@ -25,7 +25,8 @@ private:
     // How far to turn from `way` to get past the objects in front, in radians. Paths only know the map.
     float way_round(const Match& match, const Actor& me, float3 way, float left) const;
     void go_to(const Match& match, const Actor& me, float3 where);
-    void look_at(float3 eye, float3 target, float quickness);
+    // `kick` is how far the weapon has thrown the view, in degrees up and to the right. It pulls against that much.
+    void look_at(float3 eye, float3 target, float quickness, float2 kick = {});
     float random() {
         random_ ^= random_ << 13;
         random_ ^= random_ >> 17;
@@ -78,6 +79,8 @@ private:
     int shots_at_target_ = 0;
     bool sure_ = false;            // The target has squeaked.
     float2 wobble_;
+    bool resting_ = false;         // Lets the weapon come down before it goes on shooting.
+    Tick glance_ = 0;              // When it next looks up at the ceilings and roofs, or since when it has.
     float3 last_known_;
 
     // As a Prop.
@@ -86,6 +89,7 @@ private:
     float patience_ = 0;
     int health_ = 0;
     Tick whistled_ = 0;
+    bool airy_ = false;            // Will freeze in the middle of a jump.
     bool pressed_ = false;         // Keys must come up between presses.
 };
 

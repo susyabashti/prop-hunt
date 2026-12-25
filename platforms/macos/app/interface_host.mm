@@ -12,6 +12,7 @@
 namespace ph {
 namespace {
 NSString* const kSavedSettings = @"Settings";
+NSURL* picture_file(const PictureFile& p) { return [NSBundle.mainBundle URLForResource:@(p.file.c_str()) withExtension:nil subdirectory:@"pictures"]; }
 }
 
 std::unique_ptr<InterfaceHost> InterfaceHost::create(id<MTLDevice> device, MTLPixelFormat output, const std::string& content, std::string& error) {
@@ -23,7 +24,7 @@ std::unique_ptr<InterfaceHost> InterfaceHost::create(id<MTLDevice> device, MTLPi
     h->drawing_ = UiRenderer::create(device, shaders, h->atlas_, output, error);
     if (!h->drawing_) return nullptr;
     for (const PictureFile& p : picture_files())
-        if (!h->drawing_->load_picture(p.slot, [bundle URLForResource:@(p.file) withExtension:nil subdirectory:@"pictures"])) return error = std::string("The picture ") + p.file + " is missing", nullptr;
+        if (!h->drawing_->load_picture(p.slot, picture_file(p))) return error = "The picture " + p.file + " is missing", nullptr;
     h->interface_ = std::make_unique<Interface>(h->atlas_);
     h->sample_ = std::make_unique<SampleMatch>(h->interface_->profile);
 
@@ -185,9 +186,17 @@ void InterfaceHost::show(float seconds, float2 pixels, const MenuState& menus, c
     const CFTimeInterval began = CACurrentMediaTime();
     interface_->update(seconds, pixels, menus, match);
     hunter_show_->update(*interface_, seconds);
+    load_pictures_of(interface_->profile.hunter);
     pixels_ = pixels;
     drawing_->set_shapes(interface_->painter());
     build_seconds_ = CACurrentMediaTime() - began;
+}
+
+void InterfaceHost::load_pictures_of(const std::string& hunter) {
+    if (hunter == pictured_hunter_) return;
+    pictured_hunter_ = hunter;
+    for (const PictureFile& p : pictures_of_hunter(hunter))
+        if (!drawing_->load_picture(p.slot, picture_file(p))) NSLog(@"The picture %s is missing", p.file.c_str());
 }
 
 void InterfaceHost::draw_hunter(id<MTLCommandBuffer> commands, uint32_t slot) {
