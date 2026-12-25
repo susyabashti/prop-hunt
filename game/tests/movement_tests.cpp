@@ -115,6 +115,43 @@ void stairs_and_ramps_can_be_climbed() {
     }
 }
 
+// Comes down between the side of a doorway and a bell that stands in it, with the lintel right above.
+// Nobody may end up hanging there with the head in the lintel.
+void nobody_hangs_in_a_doorway() {
+    std::vector<SolidShape> shapes = all_shapes();
+    const ShapeId hunter = ShapeId(shapes.size());
+    shapes.push_back({SolidShape::Kind::kCylinder, {0.6f, 1.75f, 0.6f}});
+    Solids solids({{{SolidShape::Kind::kBox, {20, 1, 20}}, {{0, -1, 0}, {}}, Material::kStone},
+                   {{SolidShape::Kind::kBox, {1.3f, 0.76f, 0.4f}}, {{0, 2.3f, 0}, {}}, Material::kStone},
+                   {{SolidShape::Kind::kBox, {3, 3, 0.4f}}, {{-2.14f, 0, 0}, {}}, Material::kStone}}, shapes);
+    Body bell;
+    bell.id = 1;
+    bell.shape = ShapeId(find_form("hand-bell"));
+    bell.pose = {{0.024f, 0, -0.132f}, turned_by(0.956f)};
+    solids.bodies() = {bell};
+    const Gait gait;
+    Random random;
+    int caught = 0;
+    for (int run = 0; run < 200; ++run) {
+        Motion m;
+        m.position = {-0.348f + random.range(-0.01f, 0.01f), 0.53f + random.range(-0.02f, 0.02f), 0.1f + random.range(-0.03f, 0.03f)};
+        m.velocity = {-0.38f, -0.47f, 0.12f};
+        float3 way;
+        for (int t = 0; t < 400; ++t) {
+            if (t % 15 == 0) way = normalize(float3(random.range(-0.8f, 0.2f), 0, random.range(-1.15f, -0.15f))) * gait.walk;
+            m = walk(solids, hunter, {}, {}, m, way, false, gait);
+        }
+        float furthest = 0;
+        for (int k = 0; k < 8 && furthest < 0.5f; ++k) {
+            Motion out = m;
+            for (int t = 0; t < 120; ++t) out = walk(solids, hunter, {}, {}, out, heading(float(k) * kPi / 4) * gait.walk, t % 30 == 5, gait);
+            furthest = max(furthest, length(out.position - m.position));
+        }
+        caught += furthest < 0.5f;
+    }
+    CHECK(caught == 0, "could not get away %d of 200 times", caught);
+}
+
 void locked_props_sit_flush() {
     const std::vector<SolidShape> shapes = all_shapes();
     const Map map = make_plaza();
@@ -210,6 +247,7 @@ int main() {
     every_form_can_walk_and_jump();
     nobody_gets_through_walls();
     stairs_and_ramps_can_be_climbed();
+    nobody_hangs_in_a_doorway();
     locked_props_sit_flush();
     growing_makes_room_but_not_through_walls();
     rays_hit_what_they_should();
