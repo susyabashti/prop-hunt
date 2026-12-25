@@ -176,7 +176,7 @@ function wire() {
 
 try {
   map = await (await fetch(MAP + '.json')).json();
-  world = await build(map, MAP + '-props.json', { withSea: map.open.sea });
+  world = await build(map, MAP + '-props.json', { sea: map.open.sea });
   walker = new Walker(map);
   wire();
   size();
