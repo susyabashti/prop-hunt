@@ -430,6 +430,7 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     };
     const char* stuck = play();
     printf("play %s %s\n", stuck ? "FAILED at" : "ok", stuck ? stuck : "");
+    if (stuck) printf("The window was %s\n", (_window.occlusionState & NSWindowOcclusionStateVisible) ? "in sight" : "out of sight");
     if (stuck && !flow.menu().problem.empty()) printf("The game says: %s\n", flow.menu().problem.c_str());
     fflush(stdout);
     [self stopDrawing];
@@ -569,7 +570,13 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
         drawn.swap(_drawn);
     }
     for (const auto& [took, at] : drawn) _steady.drew(took + (between ? 2 * _showing : 0), at);
-    renderer.set_options({.quality = _steady.quality(), .scale = _steady.scale(), .motion_blur = s.motion_blur, .frames_between = s.frames_between && playing, .headroom = _headroom});
+    DrawOptions options = {.quality = _steady.quality(), .headroom = _headroom};
+    if (playing || _interface->interface().behind().picture == kNoPicture) {  // Else a finished picture is behind the menus.
+        options.scale = _steady.scale();
+        options.motion_blur = s.motion_blur;
+        options.frames_between = s.frames_between && playing;
+    }
+    renderer.set_options(options);
 }
 
 - (void)metalDisplayLink:(CAMetalDisplayLink*)link needsUpdate:(CAMetalDisplayLinkUpdate*)update {
@@ -618,7 +625,8 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
 
     __weak GameAppDelegate* weak = self;
     [drawable addPresentedHandler:^(id<MTLDrawable> d) { [weak shownAt:d.presentedTime]; }];
-    renderer.draw(scene, _camera, seconds, drawable.texture, drawable, [weak](const FrameTiming& t) { [weak drew:t]; });
+    const auto drew = [weak](const FrameTiming& t) { [weak drew:t]; };
+    if (session || _testSeconds > 0 || !_interface->draw_behind(renderer, drawable.texture, drawable, drew)) renderer.draw(scene, _camera, seconds, drawable.texture, drawable, drew);
 
     if (now - _titleUpdated > 0.5) {
         _titleUpdated = now;
@@ -682,8 +690,7 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
         else if (_window.isKeyWindow) [_view capture];
     }
 
-    if (ui.wants_menu_scene() || _interface->flow()) {  // In a match, its own camera replaces this one.
-        _camera = ui.menu_camera();
+    if (ui.behind().picture != kNoPicture || _interface->flow()) {  // A match has its own camera.
         _wasInMenus = YES;
         return;
     }

@@ -1,8 +1,17 @@
 # Pictures the interface shows
 
-Weapons, weapon finishes and maps, copied from the approved
+Weapons, weapon finishes, gloves, maps and the plaza behind the menus, from the approved
 [menu and match screens](https://claude.ai/artifact/JuBdiM7xqkWygUjtF5xpF1). They are renders of the
 project's own models and scenes.
+
+| Files | What they show |
+| --- | --- |
+| `menu-plaza.jpg` | The Marshal and the barrel in Village Plaza, behind every menu. It is shown in its own colours, without the light and colour steps the 3D world goes through |
+| `pair-<id>.webp` | A pair of gloves on their own |
+| `hands-<id>.webp` | The same pair around a weapon. The arms and the stock are cut off at the bottom and right edges |
+
+`own-<hunter>` is the pair a Hunter wears when the player has not picked one. For a Hunter without such a picture, the
+menus show a smaller one that the build draws. Only the Marshal has a picture around a weapon.
 
 They stand in until the game can draw its real models inside the menus. When it can, delete them and
 fill the same slots with drawn models (`UiRenderer::set_picture`).
@@ -14,5 +23,5 @@ does this. The portraits and gloves of the Hunters are drawn in the same way, by
 `hunter-place.jpg` is the square behind the Hunter who is being chosen, and `hunter-place-soft.jpg` the same place out of
 focus. The light on the Hunter, in `content/ui/light`, belongs to that place.
 
-Names follow the ids in `game/sim/prop_table.inc` and `game/sim/weapons.cpp`.
-`game/ui/catalogue.cpp` lists every file.
+Names follow the ids in `game/sim/prop_table.inc`, `game/sim/weapons.cpp` and `game/ui/catalogue.cpp`,
+which also lists every file.

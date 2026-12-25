@@ -73,6 +73,10 @@ public:
     // Draws one frame. `drawable` is shown when the frame is ready, or pass nil to only draw.
     virtual void draw(const Scene& scene, const CameraPose& pose, float seconds, id<MTLTexture> target,
                       id<CAMetalDrawable> drawable, std::function<void(const FrameTiming&)> done) = 0;
+    // The same with a finished picture in place of the world, which takes next to no work. `part` is the
+    // piece of it that fills the screen: left, top, right and bottom, 0 to 1.
+    virtual void draw_picture(id<MTLTexture> picture, float4 part, id<MTLTexture> target, id<CAMetalDrawable> drawable,
+                              std::function<void(const FrameTiming&)> done) = 0;
     // Whether it shows this image of the scene as the scene has it now, and not in an earlier or a small version.
     virtual bool in_full(const Scene& scene, uint32_t image) const = 0;
     // Waits until it shows all of them like that, for taking pictures. A game goes on without them.
