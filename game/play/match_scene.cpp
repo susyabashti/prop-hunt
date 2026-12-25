@@ -9,6 +9,8 @@ namespace ph {
 namespace {
 
 constexpr uint16_t kMyself = 0xFFFF;  // Real objects have smaller numbers.
+constexpr uint32_t kFirstHunter = 0x10000;
+const SolidShape kHunterFeet{SolidShape::Kind::kCylinder, {0.56f, 1.7f, 0.56f}};  // As wide as a stride, and not as the shape that bumps into walls.
 constexpr float kSeeThrough = 0.2f;  // What is left of an object that is in the way.
 
 // A model that is being made on a thread of its own, or why it could not be.
@@ -127,6 +129,14 @@ std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId
     s->figures_ = std::make_unique<HunterFigures>(scene, *s->shapes_, kPlayersPerSide, looks, carried);
     s->weapon_ = std::make_unique<WeaponView>(scene, *s->shapes_, in_hand);
     s->effects_ = std::make_unique<Effects>(scene);
+    ClutterPlan plan;
+    if (!load_clutter(content, map, plan, error)) return nullptr;
+    std::vector<std::string> files;
+    std::vector<int> which;
+    for (const ClutterKind& k : plan.kinds) files.push_back(k.model);
+    for (const ClutterThing& t : plan.things) which.push_back(t.kind);
+    if (!s->clutter_on_show_.load(files, which, scene, error)) return nullptr;
+    s->clutter_ = std::make_unique<Clutter>(s->map_.rules.solids, std::move(plan));
     return s;
 }
 
@@ -136,6 +146,7 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds) {
     if (hud.round != round_) {
         round_ = hud.round;
         effects_->clear();
+        clutter_->reset();
         feet_ = {};
     }
     // Morning while the Props hide, midday for the hunt, sunset for the frenzy. Results keep the last light.
@@ -167,6 +178,7 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds) {
     weapon_->update(scene, view.first_person && me.alive ? &me : nullptr, camera_, seconds, hud.stage == Stage::kFrenzy);
     act_out(session);
     show_barrels(session, seconds);
+    show_clutter(scene, session, seconds);
     Skip skip;
     skip.all_bodies = true;  // Pieces fall through objects, which could move away beneath them.
     effects_->update(scene, seconds, [&](float3 from, float3 to, float3& at, float3& normal) {
@@ -243,6 +255,7 @@ void MatchScene::show_barrels(const Session& session, float seconds) {
 
 void MatchScene::show_objects(Scene& scene, const Session& session, float seconds) {
     scene.pushes.clear();
+    movers_.clear();
     for (auto& [id, body] : bodies_) body.here = false;
     for (const Client::Thing& t : session.things()) show(scene, session, t.id, t.form, t.pose, seconds);
     const Actor& me = session.me();
@@ -262,6 +275,7 @@ void MatchScene::show_objects(Scene& scene, const Session& session, float second
         here[size_t(player)] = true;
         scene.pushes.push_back(float4(foot, 0.30f));
         touch_ground(session, feet_[size_t(player)], foot, 0.26f, 0.8f, seconds);
+        movers_.push_back({kFirstHunter + uint32_t(player), kHunterFeet, {foot, {}}, true});
     };
     for (const Client::Figure& f : session.hunters())
         if (f.player < kMaxPlayers) walks(f.player, f.position);
@@ -294,6 +308,7 @@ void MatchScene::show(Scene& scene, const Session& session, uint16_t id, int for
     }
     const float wide = max(size.x, size.z) * 0.5f;
     scene.pushes.push_back(float4(pose.position, wide));
+    movers_.push_back({id, form_table()[size_t(form)].shape(), pose});
     touch_ground(session, b.footing, pose.position, wide, clamp(0.45f + size.x * size.y * size.z * 2, 0.45f, 1.f), seconds);
     if (seconds > 0) b.bounce.update((pose.position.y - b.last.y) / seconds, seconds);
     b.last = pose.position;
@@ -311,6 +326,18 @@ void MatchScene::show(Scene& scene, const Session& session, uint16_t id, int for
     props_.fade(scene, b.slot, b.there);
 }
 
+// The small things that lie about. Nothing about them comes from the server, so they can say no more than what is on
+// screen already.
+void MatchScene::show_clutter(Scene& scene, const Session& session, float seconds) {
+    clutter_->update(seconds, movers_);
+    for (int i = 0; i < clutter_->size(); ++i) {
+        const float3 size = clutter_->kind(i).size;
+        const Pose& at = clutter_->pose(i);
+        const float near = length(at.position + rotate(at.turn, {0, size.y * 0.5f, 0}) - session.camera().at) - 0.5f * max(size.x, max(size.y, size.z));
+        clutter_on_show_.place(scene, i, at, saturate((near - 0.06f) / 0.08f));
+    }
+}
+
 // --- What happened ---
 
 void MatchScene::act_out(const Session& session) {
@@ -320,6 +347,7 @@ void MatchScene::act_out(const Session& session) {
                 shot(session, e);
                 break;
             case What::kImpact: {
+                clutter_->burst(e.at, 0.3f, 2.5f);
                 if (e.hit != HitKind::kScenery) {
                     // The nearest object is the one that was hit. It rattles, glows for a moment, and loses chips.
                     Body* struck = nullptr;
@@ -346,12 +374,14 @@ void MatchScene::act_out(const Session& session) {
             case What::kDecoyPopped: {
                 if (e.detail < 0 || size_t(e.detail) >= form_table().size()) break;
                 const float floor = floor_below(session, e.at);
+                clutter_->burst(e.at, 1.2f, 2.5f);
                 // `direction` points at the shooter, so the pieces fly the other way.
                 if (e.what == What::kPropPopped) effects_->pop(e.at, e.detail, -e.direction, floor);
                 else effects_->pop_decoy(e.at, e.detail, floor);
                 break;
             }
             case What::kFlashUsed:
+                clutter_->burst(e.at, 3, 5);
                 effects_->bang(e.at + float3(0, 0.4f, 0), floor_below(session, e.at + float3(0, 0.2f, 0)));
                 break;
             default: break;
@@ -374,6 +404,7 @@ void MatchScene::shot(const Session& session, const Event& e) {
         RayHit hit;
         const float far = session.solids().ray(e.at, way, w.range, skip, hit) ? hit.distance : w.range;
         effects_->tracer(from, e.at + way * far);
+        clutter_->shot(e.at, way, far, w.pellets > 1 ? 0.8f : 2.5f);
     }
 }
 

@@ -6,6 +6,7 @@
 #include <memory>
 #include <unordered_map>
 
+#include "play/clutter.h"
 #include "play/effects.h"
 #include "play/hunter_figures.h"
 #include "play/hunters.h"
@@ -34,6 +35,9 @@ public:
     // Where the player looks from. Valid after update().
     const CameraPose& camera() const { return camera_; }
     MapId map() const { return map_.rules.id; }
+    // The small loose things that hit something since the last call, to be heard.
+    std::vector<Clutter::Knock> take_knocks() { return clutter_->take_knocks(); }
+    const Clutter& clutter() const { return *clutter_; }
 
     float field_of_view = 80;  // From the settings, in degrees from left to right.
 
@@ -64,6 +68,7 @@ private:
     void touch_ground(const Session& session, Footing& f, float3 foot, float radius, float weight, float seconds);
     void act_out(const Session& session);
     void shot(const Session& session, const Event& e);
+    void show_clutter(Scene& scene, const Session& session, float seconds);
 
     MapFile map_;
     PropsOnShow props_;
@@ -72,6 +77,9 @@ private:
     std::unique_ptr<HunterFigures> figures_;
     std::unique_ptr<WeaponView> weapon_;
     std::unique_ptr<Effects> effects_;
+    std::unique_ptr<Clutter> clutter_;
+    ThingsOnShow clutter_on_show_;
+    std::vector<Clutter::Mover> movers_;       // Everything on show that can shove it aside.
 
     CameraPose camera_;
     std::unordered_map<uint16_t, Body> bodies_;

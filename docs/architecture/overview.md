@@ -73,6 +73,7 @@ between bots, which has to be the same everywhere.
 | `game/play/session` | One player's side of a match. The app hands it what the player did and reads back what to draw |
 | `game/play/match_scene` | Keeps a scene in step with the session: objects, Hunters, the weapon in hand, effects and light |
 | `game/play/hunter_figures` | The Hunters in sight: who has which model, which weapon is in their hands, and where its shots leave |
+| `game/play/clutter` | The small loose things that scatter: apples, coins, leaves. Only for the eye |
 | `game/play/hunter_motion` | How a Hunter moves: picks and blends the clips and keeps the feet on the ground |
 | `platforms/common/network/services` | Opens a match to friends and reaches theirs |
 | `platforms/macos/app/match_world` | Makes the map's scene and renderer in the background, while the menus stay on screen |

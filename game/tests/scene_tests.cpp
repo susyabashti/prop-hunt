@@ -1,7 +1,9 @@
 // Checks that what is drawn is what the match says, by playing a round without a screen.
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 #include <string>
 
 #include "check.h"
@@ -20,22 +22,60 @@ bool finite(const float4x4& m) {
     return true;
 }
 
+// The real content, with bread and bells on the ground wherever players begin.
+struct Littered {
+    const std::string folder = (std::filesystem::temp_directory_path() / ("littered-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()))).string();
+
+    Littered() {
+        namespace fs = std::filesystem;
+        const auto link = [&](const std::string& from) {
+            for (const auto& e : fs::directory_iterator(std::string(PH_CONTENT) + from))
+                if (const std::string name = e.path().filename().string(); name != "maps" && name != "village" && name != "clutter" && name != "clutter.json") fs::create_symlink(e.path(), folder + from + "/" + name);
+        };
+        fs::create_directories(folder + "/maps/village"), fs::create_directories(folder + "/clutter");
+        link(""), link("/maps"), link("/maps/village");
+        std::ofstream(folder + "/clutter/clutter.json") << R"({"format": 1, "kinds": [
+            {"id": "bread", "model": "../props/village/rustic-bread.glb", "shape": "ball", "size": [0.2, 0.2, 0.2], "grams": 500, "material": "wood"},
+            {"id": "bell", "model": "../props/village/hand-bell.glb", "shape": "cylinder", "size": [0.12, 0.2, 0.12], "grams": 400, "material": "metal"}]})";
+        MapFile map;
+        std::string error;
+        CHECK(find_map(folder, MapId::kVillage, map, error), "%s", error.c_str());
+        std::ofstream out(folder + "/maps/village/clutter.json");
+        out << R"({"format": 1, "things": [)";
+        int n = 0;
+        for (const auto* spawns : {&map.rules.hunter_spawns, &map.rules.prop_spawns})
+            for (const Spawn& s : *spawns)
+                for (int i = 0; i < 12; ++i, ++n) {
+                    const float a = float(i) * 2.4f, far = 0.7f + 0.13f * float(i);
+                    out << (n ? "," : "") << R"({"id": ")" << (i % 2 ? "bell" : "bread") << R"(", "at": [)" << s.at.x + far * ph::sin(a) << "," << s.at.y << "," << s.at.z + far * ph::cos(a) << "]}";
+                }
+        out << "]}";
+    }
+    ~Littered() { std::filesystem::remove_all(folder); }
+};
+
 void shows_the_match(Team team, bool finished) {
+    const Littered content;
     Scene scene;
     std::string error;
     Outfit you;
     you.hunter = "nonna";
     you.gloves.id = "quench-gloves";
     you.weapons[0] = {finish_table()[0].id, 0.2f, 3};
-    const std::unique_ptr<MatchScene> show = MatchScene::create(PH_CONTENT, MapId::kVillage, finished ? &you : nullptr, scene, error);
+    const std::unique_ptr<MatchScene> show = MatchScene::create(content.folder, MapId::kVillage, finished ? &you : nullptr, scene, error);
     CHECK(show, "%s", error.c_str());
     if (!show) return;
     const size_t instances = scene.instances.size(), meshes = scene.meshes.size(), materials = scene.materials.size();
     const size_t still = scene.still_count();
     for (size_t i = still; i < instances; ++i) CHECK(scene.instances[i].moves && !scene.instances[i].shown, "instance %zu is showing before the match", i);
 
+    const Clutter& clutter = show->clutter();
+    CHECK(clutter.size() > 100, "%d small things", clutter.size());
+    std::vector<Pose> before;
+    for (int i = 0; i < clutter.size(); ++i) before.push_back(clutter.pose(i));
+
     int frames = 0, pictures = 0, most_hunters = 0, armed = 0;
-    const bool played = rehearse(PH_CONTENT, MapId::kVillage, team, scene, *show, [&](const Session& s, const char* picture) {
+    const bool played = rehearse(content.folder, MapId::kVillage, team, scene, *show, [&](const Session& s, const char* picture) {
         ++frames;
         pictures += picture != nullptr;
         if (!picture && frames % 30) return;
@@ -53,12 +93,20 @@ void shows_the_match(Team team, bool finished) {
         CHECK((hunters > 0) == !s.hunters().empty(), "%d pieces for %zu Hunters", hunters, s.hunters().size());
         // Each object has at least one piece, also when it is see-through.
         const int objects = int(s.things().size()) + (s.me().alive && s.me().team == Team::kProps);
-        CHECK(plain >= objects, "%d pieces for %d objects", plain, objects);
+        CHECK(plain >= objects + clutter.size(), "%d pieces for %d objects and %d small things", plain, objects, clutter.size());
         CHECK(length(show->camera().position - view.at) == 0 && show->camera().field_of_view <= 80, "the camera is somewhere else");
         most_hunters = std::max(most_hunters, int(s.hunters().size()));
         armed += hands > 0;
     }, error);
     CHECK(played, "%s", error.c_str());
+    int went = 0;
+    for (int i = 0; i < clutter.size(); ++i) {
+        const float3 at = clutter.pose(i).position;
+        went += length(at - before[size_t(i)].position) > 0.1f;
+        CHECK(at.y > -5 && length(at - before[size_t(i)].position) < 25, "small thing %d went to %g %g %g", i, at.x, at.y, at.z);
+    }
+    CHECK(went > 5 && went < clutter.size(), "%d of %d small things were kicked", went, clutter.size());
+    CHECK(!show->take_knocks().empty(), "nobody heard them");
     CHECK(scene.instances.size() == instances && scene.meshes.size() == meshes, "the scene grew while playing");
     CHECK(frames > 3000 && pictures > 10, "%d frames, %d pictures", frames, pictures);
     CHECK(most_hunters == (team == Team::kHunters ? 3 : 4), "%d Hunters at most", most_hunters);

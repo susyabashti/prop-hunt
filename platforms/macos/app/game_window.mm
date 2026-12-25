@@ -515,6 +515,8 @@ using namespace ph;
     if (session) {
         world->show->field_of_view = _interface->interface().settings.field_of_view;
         world->show->update(scene, *session, passed);
+        if (GameAudio* const audio = _interface->audio())
+            for (const Clutter::Knock& k : world->show->take_knocks()) audio->match().knock(k.at, k.material, k.speed, k.grams);
         _camera = world->show->camera();
     } else {
         animate(scene, seconds);

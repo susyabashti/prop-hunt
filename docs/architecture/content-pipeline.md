@@ -157,6 +157,30 @@ Materials are `stone`, `wood`, `metal`, `ceramic`, `glass`, `fabric`, `rubber`, 
 decide how a bullet hit looks and what a landing raises. A puddle is a very thin `water` solid, and whatever lands or
 moves in it splashes.
 
+### Small loose things
+
+Apples, coins and leaves that scatter when somebody runs past or shoots. They are only for the eye. Every player's
+machine moves its own, the server knows nothing about them, and they never stop a step or a shot.
+`game/play/clutter` moves them. A map without a `clutter.json` has none.
+
+`content/clutter/clutter.json` lists the kinds:
+
+| Field | Holds |
+| :--- | :--- |
+| `id`, `model` | A name, and the `.glb` next to this file |
+| `shape` | `ball`, `box` or `cylinder`. A ball with three different sizes rolls like a lemon |
+| `size` | Width, height and depth in metres. A handle may stick out |
+| `grams`, `material` | How hard it is to push, how it bounces and how it sounds |
+| `flutters` | Optional. `true` for leaves and paper, which fall slowly and rise in the wake of a runner |
+
+`content/maps/<map>/clutter.json` lists the `things`, at most 200: `id`, `at` (the centre of its base) and either `yaw`
+or `turn`. Place them at rest, and keep them 60 cm from every spot for a loose object. Things in a stack are separate
+entries.
+
+What is new on screen makes no stir: things that lie where it stands are beside it from the first moment on. That is
+the same for a living Prop, a decoy and a loose object, so they give nobody away. A Prop that waits sways a little,
+and that moves nothing either.
+
 ## Textures
 
 | Map | Channels | Colour space |

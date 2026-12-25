@@ -29,6 +29,7 @@ add_library(game STATIC
   net/steady.cpp
   net/view.cpp
   play/armory.cpp
+  play/clutter.cpp
   play/effects.cpp play/effects_stage.cpp
   play/hands.cpp
   play/hosted_match.cpp
@@ -122,6 +123,10 @@ endforeach()
 add_executable(effects_tests tests/effects_tests.cpp)
 target_link_libraries(effects_tests PRIVATE game)
 add_test(NAME effects COMMAND effects_tests)
+
+add_executable(clutter_tests tests/clutter_tests.cpp)
+target_link_libraries(clutter_tests PRIVATE game)
+add_test(NAME clutter COMMAND clutter_tests)
 
 add_executable(armory_tests tests/armory_tests.cpp)
 target_compile_definitions(armory_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")

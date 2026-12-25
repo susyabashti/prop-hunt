@@ -31,7 +31,7 @@ and filters smoothly, so nothing clicks.
 | Together | Levels from the settings, hushing, ringing ears, and a limiter so it never distorts | `mixer.cpp` |
 
 Loose objects never muffle anything. If they did, a player could hear where a barrel stands that they have
-not seen yet. For the same reason sounds only use what the player's own machine was told, and that is a
+not seen yet. The small things that scatter are heard only from what is on screen as well. For the same reason sounds only use what the player's own machine was told, and that is a
 place somewhat off for the sounds of Props. [Networking](networking.md) has the rules.
 
 ## Places
