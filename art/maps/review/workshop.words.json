@@ -12,7 +12,7 @@
   "lookLead": "The same boards, beams, brass gears, sunbeams and bunting will cover these blocks. The walls and routes stay where they are here.",
   "questions": ["Does it feel like a giant attic, or like too many rooms?", "Is any place missing, or one too many?", "Do you like the slides, the drop through the clock and the rope bridge?"]
  },
- "open": {"view": "upper", "button": "With the roof", "sea": false, "walkFrom": [0, 0.6, 11.6], "walkYaw": 0, "walkLight": 1.7},
+ "open": {"view": "upper", "button": "With the roof", "sea": null, "walkFrom": [0, 0.6, 11.6], "walkYaw": 0, "walkLight": 1.7},
  "levels": [
   {"floor": "upper", "button": "Galleries and lofts", "name": "Galleries and lofts", "says": "Galleries run round three sides of the hall. The lofts behind them have windows onto it, so you can look across, or jump."},
   {"floor": "ground", "button": "Main floor", "name": "Great hall and workrooms", "says": "Most of the hiding places are here. Every room has at least two ways out, and a toy castle stands in the middle to run round."},
