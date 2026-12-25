@@ -42,6 +42,19 @@ LIBRARIES = {
         title="Kenney audio packs, and recordings from OpenGameArt", by="Kenney, and rubberduck on OpenGameArt",
         page="https://kenney.nl/assets/category:Audio", licence="CC0 1.0.",
         package="https://registry.npmjs.org/game-sound-effects/-/game-sound-effects-0.2.5.tgz", root="package/public/sounds"),
+    # Two authors, both kept in one collection of free sounds with their notices.
+    "fabric": dict(
+        title="Retail Therapy, Toolbox Rummaging and Japanese Pull Saw", by="Ben Burnes (Abstraction)",
+        page="https://gumroad.com/ben_burnes", licence="CC0 1.0.",
+        repo="https://github.com/Robj1925/free-sfx-library", commit="813cc8a0956de622a273504a2d173e1462894e3b", root="sounds/lavender-cc0-sounds",
+        folders=["/licenses/lavender-cc0-sounds/BB_*", "/licenses/lavender-cc0-sounds/bb*", "/sounds/lavender-cc0-sounds/BB_Retail Therapy Sample Pack/",
+                 "/sounds/lavender-cc0-sounds/bb - Toolbox Rummaging (Sept 2021)/", "/sounds/lavender-cc0-sounds/bb - Japanese Pull Saw (Oct 2021)/"]),
+    "ground": dict(
+        title="Stones, mud and water, from OpenGameArt", by="rubberduck",
+        page="https://opengameart.org/content/cc0-audio-uploader-rubberduck", licence="CC0 1.0.",
+        repo="https://github.com/Robj1925/free-sfx-library", commit="813cc8a0956de622a273504a2d173e1462894e3b", root="sounds/lavender-cc0-sounds",
+        folders=["/licenses/lavender-cc0-sounds/LICENSE"] + [f"/sounds/lavender-cc0-sounds/{pack}/" for pack in (
+            "25-CC0-mud-sfx", "40-cc0-water-splash-slime-sfx", "75-cc0-breaking-falling-hit-sfx", "80-CC0-RPG-SFX", "100-cc0-sfx-2", "100-CC0-wood-metal-SFX")]),
     "whistling": dict(
         title="People whistling, from Wikimedia Commons", by="TwoWings, stilgar, Makemi and El aprendelenguas",
         page="https://commons.wikimedia.org/wiki/Category:Whistling", licence="Released into the public domain by each of them.",

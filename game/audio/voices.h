@@ -33,6 +33,10 @@ public:
     uint32_t play_at(std::string_view id, float3 at, const How& how = {});
     // A loop somewhere in the world. Only takes up a voice while it is near enough to hear.
     void keep(std::string_view id, float3 at);
+    // A loop that somebody makes for as long as they do something, such as sliding. Call it every frame, with where
+    // they are and how it sounds by now. It begins with the first call and fades out when a frame goes by without one.
+    // `who` is anyone's own number. With another `id`, one sound turns into the other. `own` is for your own body.
+    void go_on(int who, std::string_view id, float3 at, bool own, const How& how = {});
 
     void call_off(int owner);     // What this owner has not begun yet.
     void stop(uint32_t voice, float seconds) { mixer_.stop(voice, seconds); }
@@ -61,6 +65,13 @@ private:
         float3 at;
         uint32_t voice = 0;
     };
+    struct Lasting {
+        int who = 0, sound = 0;
+        uint32_t voice = 0;
+        float pitch = 1;          // Its own small change.
+        float age = 0;
+        bool called = true;       // In this frame.
+    };
     struct Later {
         int sound = 0;
         bool placed = false;
@@ -71,7 +82,7 @@ private:
         float3 at, ear;
         float blocked = 0, age = 0;
     };
-    uint32_t begin(int sound, bool placed, float3 at, const How& how);
+    uint32_t begin(int sound, bool placed, float3 at, const How& how, float fade_in);
     int pick(int sound, int takes);
     float random();
 
@@ -81,6 +92,7 @@ private:
     const Solids* solids_ = nullptr;
     std::vector<Placed> placed_;
     std::vector<Kept> kept_;
+    std::vector<Lasting> lasting_;
     std::vector<Later> later_;
     std::vector<Answer> answers_;
     std::vector<int> last_take_;

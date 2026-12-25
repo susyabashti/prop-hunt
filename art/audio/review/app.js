@@ -367,8 +367,11 @@ const TABS = [
 ];
 
 let current = null;
+/** The address may name a tab, or a tab and one of its parts, such as #moments/match. */
 function route(again) {
-  const want = TABS.find((t) => `#${t.id}` === location.hash ) ?? current ?? TABS[0];
+  const [tab, part] = location.hash.slice(1).split('/');
+  const want = TABS.find((t) => t.id === tab) ?? current ?? TABS[0];
+  if (part && again !== true && open[tab] !== part) { open[tab] = part; again = true; }
   if (want === current && again !== true) return;
   const first = !current;
   current = want;

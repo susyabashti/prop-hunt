@@ -105,6 +105,13 @@ Sound2 hear_at(const SoundClip& clip, float3 at, float blocked = 0, bool speaker
     return render(m, clip.seconds());
 }
 
+// How often it crosses the middle in a second, which rises with the pitch.
+float crossings(const Sound2& s) {
+    int n = 0;
+    for (size_t i = 2; i < s.size(); i += 2) n += (s[i] > 0) != (s[i - 2] > 0);
+    return float(n) * kSampleRate / float(s.size() / 2);
+}
+
 // ------------------------------------------------------------ The mixer
 
 void test_mixer() {
@@ -440,6 +447,43 @@ void test_maps() {
 }
 
 // The game never waits for the sounds, and still has to notice that some are missing.
+// A slide: someone who scrapes along the ground, slower and slower, from stone onto wood, and then gets up.
+void test_lasting() {
+    GameAudio audio;
+    fill(audio);
+    const float frame = 1.f / 60;
+    Voices& voices = audio.voices();
+    const auto slide = [&](const char* id, float3 from, float3 step, int frames, bool own, How how) {
+        Sound2 heard;
+        for (int i = 0; i < frames; ++i) {
+            voices.listen({{}, 0, 0}, nullptr, frame);
+            if (id) voices.go_on(3, id, from + step * float(i), own, how);
+            const Sound2 now = render(audio.mixer(), frame);
+            heard.insert(heard.end(), now.begin(), now.end());
+        }
+        return heard;
+    };
+    // Past the listener, from the left to the right.
+    const Sound2 past = slide("steps/slide-stone-on", {-6, 0, -2}, {12.f / 90, 0, 0}, 90, false, {});
+    CHECK(voices.in_the_world() == 1, "%d voices for one slide", voices.in_the_world());
+    CHECK(level(past, 0, 0.2f, 0.5f) > level(past, 1, 0.2f, 0.5f) + 3 && level(past, 1, 1.2f, 1.5f) > level(past, 0, 1.2f, 1.5f) + 3, "the slide stays where it began: left %.1f and %.1f, right %.1f and %.1f dB",
+          level(past, 0, 0.2f, 0.5f), level(past, 0, 1.2f, 1.5f), level(past, 1, 0.2f, 0.5f), level(past, 1, 1.2f, 1.5f));
+    // Onto other ground without a gap.
+    const Sound2 wood = slide("steps/slide-wood-on", {6, 0, -2}, {}, 40, false, {});
+    CHECK(both(wood, 0.03f, 0.10f) > both(wood, 0.3f, 0.6f) - 9, "a gap between two kinds of ground: %.1f after %.1f dB", both(wood, 0.03f, 0.10f), both(wood, 0.3f, 0.6f));
+    CHECK(voices.in_the_world() == 1, "%d voices after the ground changed", voices.in_the_world());
+    // Nobody says that it is over. It just is.
+    const Sound2 after = slide(nullptr, {}, {}, 30, false, {});
+    CHECK(both(after, 0.16f, 0.2f) < both(after, 0, 0.02f) - 18 && both(after, 0.4f) < -90 && voices.in_the_world() == 0, "the slide goes on for %d voices at %.1f dB, and then %.1f", voices.in_the_world(), both(after, 0.16f, 0.2f), both(after, 0.4f));
+
+    // Your own: slower is quieter and lower.
+    const Sound2 fast = slide("steps/slide-stone-on", {}, {}, 60, true, {}), slow = slide("steps/slide-stone-on", {}, {}, 60, true, {.db = -8, .pitch = 0.7f});
+    CHECK(both(fast, 0.3f) > -40 && both(slow, 0.3f) < both(fast, 0.3f) - 5, "fast %.1f dB, slow %.1f dB", both(fast, 0.3f), both(slow, 0.3f));
+    CHECK(crossings(slow) < 0.88f * crossings(fast), "it does not get lower: %.0f and %.0f", crossings(fast), crossings(slow));
+    voices.silence(0.1f);
+    CHECK(both(slide(nullptr, {}, {}, 30, true, {}), 0.4f) < -90, "it goes on after the match");
+}
+
 void test_missing() {
     const std::filesystem::path folder = std::filesystem::temp_directory_path() / "prop-hunt-no-sounds";
     std::filesystem::create_directories(folder);
@@ -734,7 +778,7 @@ int main(int argc, char** argv) {
     const std::string part = argc > 1 ? argv[1] : "";
     if (argc > 2) content = argv[2];
     if (part.empty() || part == "mixer") test_mixer(), test_threads(), test_directions(), test_walls(), test_rooms();
-    if (part.empty() || part == "sounds") test_list(), test_maps(), test_missing(), test_music(), test_settings(), test_menus();
+    if (part.empty() || part == "sounds") test_list(), test_maps(), test_lasting(), test_missing(), test_music(), test_settings(), test_menus();
     if (part.empty() || part == "match") test_match_sounds(), test_practice();
     return report();
 }

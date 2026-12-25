@@ -49,6 +49,13 @@ A zone in `map.json` names one of these in `sound`:
 An unknown name sounds like `plaza`. Lamps that flicker also burn audibly from close by. A map can put a
 `fountain`, `gears` or a `lantern` anywhere with its `sounds` list.
 
+## Sounds that last
+
+A place has loops that never stop, and `Voices::keep()` starts them once. What somebody does for a while,
+such as sliding, is a loop too, but nobody knows beforehand how long it takes. Call `Voices::go_on()` every
+frame with where they are and how fast. The loop begins with the first call, follows them, gets lower and
+quieter as asked, turns into another sound when the ground changes, and fades out when the calls stop.
+
 ## Whistles
 
 All Props whistle at the same moment. The game spreads them a third of a second apart, in a random order,

@@ -7,6 +7,8 @@ namespace {
 
 constexpr int kQuestionsAFrame = 4;      // About how many sounds may ask what is in the way. The rest wait their turn.
 constexpr float kAnswerHolds = 0.15f;    // Seconds.
+constexpr float kLoopRises = 0.4f;       // Seconds until a loop is all there.
+constexpr float kRises = 0.1f, kFalls = 0.12f;  // Seconds, for what somebody does for a while.
 
 }  // namespace
 
@@ -36,7 +38,7 @@ float Voices::blocked(float3 at) {
     return answers_.back().blocked;
 }
 
-uint32_t Voices::begin(int sound, bool placed, float3 at, const How& how) {
+uint32_t Voices::begin(int sound, bool placed, float3 at, const How& how, float fade_in) {
     const Sound& s = bank_.sounds()[size_t(sound)];
     const float distance = placed ? length(at - ears_.at) : 0;
     if (distance >= s.reach.far) return 0;
@@ -48,7 +50,7 @@ uint32_t Voices::begin(int sound, bool placed, float3 at, const How& how) {
     start.gain = s.gain * from_db(how.db);
     start.rate = how.pitch * (how.exact ? 1 : 1 + s.pitch * (2 * random() - 1));
     start.loop = s.loop;
-    start.fade_in = s.loop ? 0.4f : 0;
+    start.fade_in = fade_in;
     start.placed = placed;
     // What is near matters more than what is far, and all of it less than the next step of priority.
     start.importance = float(s.priority) + 0.9f * (1 - distance / s.reach.far);
@@ -75,19 +77,48 @@ uint32_t Voices::play(std::string_view id, const How& how) {
     const int sound = bank_.find(id);
     if (sound < 0) return 0;
     if (how.after > 0) return later_.push_back({sound, false, {}, how}), 0;
-    return begin(sound, false, {}, how);
+    return begin(sound, false, {}, how, bank_.sounds()[size_t(sound)].loop ? kLoopRises : 0);
 }
 
 uint32_t Voices::play_at(std::string_view id, float3 at, const How& how) {
     const int sound = bank_.find(id);
     if (sound < 0) return 0;
     if (how.after > 0) return later_.push_back({sound, true, at, how}), 0;
-    return begin(sound, true, at, how);
+    return begin(sound, true, at, how, bank_.sounds()[size_t(sound)].loop ? kLoopRises : 0);
 }
 
 void Voices::keep(std::string_view id, float3 at) {
     const int sound = bank_.find(id);
     if (sound >= 0) kept_.push_back({sound, at});
+}
+
+void Voices::go_on(int who, std::string_view id, float3 at, bool own, const How& how) {
+    const int sound = bank_.find(id);
+    if (sound < 0) return;
+    const Sound& s = bank_.sounds()[size_t(sound)];
+    auto l = std::find_if(lasting_.begin(), lasting_.end(), [&](const Lasting& other) { return other.who == who; });
+    if (l != lasting_.end() && l->sound != sound) {
+        mixer_.stop(l->voice, kFalls);
+        lasting_.erase(l);
+        l = lasting_.end();
+    }
+    if (l == lasting_.end()) {
+        lasting_.push_back({.who = who, .sound = sound, .pitch = 1 + s.pitch * (2 * random() - 1)});
+        l = lasting_.end() - 1;
+    }
+    l->called = true;
+    How now = how;
+    now.pitch *= l->pitch;
+    now.exact = true;
+    if (!mixer_.playing(l->voice)) {             // Not yet, too far away until now, or it had to make way.
+        l->voice = begin(sound, !own, at, now, kRises);
+        l->age = 0;
+        return;
+    }
+    for (Placed& p : placed_)
+        if (p.voice == l->voice) p.at = at;
+    mixer_.set_gain(l->voice, s.gain * from_db(now.db), max(kRises - l->age, 0.04f));
+    mixer_.set_rate(l->voice, now.pitch);
 }
 
 void Voices::call_off(int owner) {
@@ -96,8 +127,10 @@ void Voices::call_off(int owner) {
 
 void Voices::silence(float seconds) {
     for (const Placed& p : placed_) mixer_.stop(p.voice, seconds);
+    for (const Lasting& l : lasting_) mixer_.stop(l.voice, seconds);
     placed_.clear();
     kept_.clear();
+    lasting_.clear();
     later_.clear();
     answers_.clear();
 }
@@ -109,6 +142,13 @@ void Voices::listen(const Ears& ears, const Solids* solids, float seconds) {
     questions_ = 0;
     for (Answer& a : answers_) a.age += seconds;
     std::erase_if(answers_, [&](const Answer& a) { return a.age > kAnswerHolds; });
+
+    for (Lasting& l : lasting_) {
+        if (!l.called) mixer_.stop(l.voice, kFalls);
+        l.age += seconds;
+    }
+    std::erase_if(lasting_, [](const Lasting& l) { return !l.called; });
+    for (Lasting& l : lasting_) l.called = false;
 
     std::erase_if(placed_, [&](const Placed& p) { return !mixer_.playing(p.voice); });
     // Those that waited longest ask first.
@@ -131,14 +171,14 @@ void Voices::listen(const Ears& ears, const Solids* solids, float seconds) {
         if (mixer_.playing(k.voice)) {
             if (distance > far + 1) mixer_.stop(k.voice, 0.3f), k.voice = 0;
         } else if (distance < far) {
-            k.voice = begin(k.sound, true, k.at, {});
+            k.voice = begin(k.sound, true, k.at, {}, kLoopRises);
         }
     }
     std::vector<Later> due;
     for (Later& l : later_)
         if ((l.how.after -= seconds) <= 0) due.push_back(l);
     std::erase_if(later_, [](const Later& l) { return l.how.after <= 0; });
-    for (Later& l : due) l.how.after = 0, begin(l.sound, l.placed, l.at, l.how);
+    for (Later& l : due) l.how.after = 0, begin(l.sound, l.placed, l.at, l.how, bank_.sounds()[size_t(l.sound)].loop ? kLoopRises : 0);
 }
 
 }  // namespace ph

@@ -123,6 +123,34 @@ def step_demos():
     yield "jump", "Jump and land", [scene(1.6, (0, "steps/jump", i, 9, 0), (0.55, f"steps/land-{g}", i, 4, 0)) for i, g in enumerate(("stone", "wood", "soft"))]
 
 
+def sliding(ground, k, lasts=0.85, before=6, level=6.0, slope=0.0):
+    """A run, a slide and a few steps on. The scrape gets quieter and lower with the speed, as in the game."""
+    from slides import HIP
+    gap, down = 0.29, before * 0.29
+    n = dsp.seconds(lasts)
+    speed = np.interp(np.arange(n) / n, [0, 0.16, 1], [6.5, 7.1, 3.2 + slope])
+    on = get(f"steps/slide-{ground}-on", k)
+    at = np.cumsum(0.72 + 0.28 * speed / 7.1) % (len(on) - 1)
+    scrape = np.interp(at, np.arange(len(on)), on) * speed / 7.1
+    scrape[:dsp.seconds(HIP)] = 0
+    scrape = np.concatenate([scrape, np.zeros(dsp.seconds(0.02))])
+    a, b = dsp.seconds(HIP), dsp.seconds(0.1)
+    scrape[a:a + b] *= np.linspace(0, 1, b)
+    scrape[n - b:n] *= np.linspace(1, 0, b)
+    steps = [(i * gap, f"steps/{ground}", (i * 2 + i // 3) % 6, -1.2 if i % 2 else 0, -0.12 if i % 2 else 0.12) for i in range(before)]
+    up = down + lasts - 0.04
+    steps += [(up + 0.42 + i * gap, f"steps/{ground}", (i * 2 + 1) % 6, -1.2 if i % 2 else 0, 0.12 if i % 2 else -0.12) for i in range(3)]
+    x = scene(up + 1.7, (down, f"steps/slide-{ground}", k, 0, 0), (up, f"steps/slide-{ground}-up", k, 0, 0), *steps)
+    return dsp.limit(dsp.place(len(x) / dsp.SR, (0, x, 1), (down, pan(scrape, 0), 1)) * dsp.db(level), -1)
+
+
+def slide_demos():
+    for id, name in GROUND:
+        yield id, name, [sliding(id, k) for k in range(2)]
+    yield "downhill", "Down a slope, on stone", [sliding("stone", 0, lasts=2.2, before=4, slope=3.4)]
+    yield "alone", "Only the scrape, on stone", one("steps/slide-stone-on", 4)
+
+
 def prop_demos():
     for size, name, count, gap, level in (("tiny", "Tiny: a teacup or a duck", 9, 0.17, 12), ("medium", "Medium: a crate or a chair", 6, 0.30, 9), ("large", "Large: a cart or a rowboat", 4, 0.52, 6)):
         yield size, name, [dsp.place(count * gap + 1.4, (0, walk(f"props/{size}", g, count, gap, level), 1), (count * gap + 0.25, pan(get(f"props/{size}/land", i), 0) * dsp.db(level), 1)) for i, g in enumerate(("stone", "wood", "soft"))]

@@ -160,6 +160,7 @@ def hits(_):
 def match(_):
     m = "moments/"
     return dict(id="match", name="Props and Hunters", cards=[
+        card("moment-slide", "A Hunter slides", "New. A run, the slide and up again. The hip lands, cloth and gear scrape along the ground, and the scrape gets quieter and lower as the Hunter slows down. Press again to hear another take.", demos.slide_demos()),
         card("moment-prop", "Being a Prop", "Changing shape, leaving a decoy, locking in place and getting hit.",
              alone([m + k for k in ("change", "decoy-placed", "hurt", "lock", "unlock", "no-room")])),
         card("moment-flash", "The flash", "The bang, what a Hunter's ears do after it, and the small flutter that tells Props it worked.", alone([m + k for k in ("flash", "ears-ringing", "hunter-blinded")])),
