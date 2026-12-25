@@ -59,6 +59,7 @@ struct Model {
     std::vector<uint32_t> indices;
     std::vector<GpuInfluence> influences;  // One for each vertex, or empty when no part has a skeleton.
     std::vector<GpuMorph> morphs;
+    std::vector<uint8_t> zones;            // For weapons: which area of the paint rules each vertex is in. Empty when the file does not say.
 
     std::vector<ModelPart> parts;
     std::vector<ModelMaterial> materials;
