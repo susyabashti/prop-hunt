@@ -46,5 +46,12 @@ export class FirstPerson {
   // A named point on the weapon, in view space, with the barrel direction.
   point(name) { const s = this.weapon.sockets[name]; return s && s.clone().applyMatrix4(this.hub.matrixWorld); }
   way(x, y, z) { return new THREE.Vector3(x, y, z).transformDirection(this.hub.matrixWorld); }
-  camera(cam, w, h) { cam.position.set(0, 0, 0); cam.quaternion.identity(); cam.aspect = w / h; const wide = Math.tan(rad(this.set.fov / 2)) * 1.5; cam.fov = Math.max(this.set.fov, 2 * Math.atan(wide / cam.aspect) * 180 / Math.PI); cam.near = .02; }
+  // around: walk round one hand instead of looking through the player's eyes. { at: [sockets to try], yaw, pitch } with yaw 0 in front of the muzzle and 90 on the left.
+  camera(cam, w, h, around) {
+    cam.up.set(0, 1, 0);
+    if (around) {
+      const at = this.point(around.at.find(n => this.weapon.sockets[n])), y = rad(around.yaw), p = rad(around.pitch), far = .62 * Math.max(1, 1.5 * h / w);
+      cam.position.copy(at).addScaledVector(this.way(Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p)), far); cam.up.copy(this.way(0, 1, 0)); cam.lookAt(at); cam.aspect = w / h; cam.fov = 26; cam.near = .02; return;
+    }
+    cam.position.set(0, 0, 0); cam.quaternion.identity(); cam.aspect = w / h; const wide = Math.tan(rad(this.set.fov / 2)) * 1.5; cam.fov = Math.max(this.set.fov, 2 * Math.atan(wide / cam.aspect) * 180 / Math.PI); cam.near = .02; }
 }

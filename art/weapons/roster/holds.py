@@ -1,99 +1,150 @@
-"""How each hand sits on each weapon. Read by grips.py, which presses the palm on and closes the
-fingers until they touch.
+"""How each hand sits on each weapon. Read by grips.py, which closes the hand the way grasp.py explains.
 
-palm: the way the palm faces. fingers: the way straight fingers would point. at: the socket the
-hand rests near, moved by shift (mm). rest: the spot of the hand that goes there, in hand axes.
-push: directions to press the hand on until it touches. aim: where the thumb pad lies.
-reach: where a fingertip pad goes. on: the parts of the weapon that count.
-Axes: +x left of the weapon, +y up, +z towards the muzzle.
+How the hand comes in:
+  hand      left or right
+  palm      the way the palm faces
+  fingers   the way straight fingers would point
+  at        the socket the hand goes to, moved by shift (mm)
+  rest      the spot of the hand that goes there, in the axes of a left hand (see hands/base.py)
+  pose      how a finger is bent at the start, and where it likes to stay: three bends, or for the
+            thumb flex, spread and twist at its root and then two bends
+  free      how far the hand may turn from this, in degrees
+What it has to do:
+  goals     a fingertip pad ("index"), a finger bone ("index-middle") or the web of the thumb ("web")
+            that has a place to be: to a socket, moved by shift, within so many millimetres.
+            facing is where the pad looks, along where the finger points
+  touch     how much each part of the hand wants to lie on the weapon. 1 if not said, 0 for not at all
+  stiff     fingers that keep their pose
+What counts as the weapon:
+  on, off   only these parts, or all but these
+  over      also the other hand, in this hold
+  goes      a part that is moved while it is held, and the places it goes to: the hand keeps clear of the
+            rest of the weapon all the way
+A hold can start from another one (like), taken away from there by some millimetres (away). If it moves
+one finger (only), the rest of the hand stays where it was, so the hand never slips while the finger
+goes to the trigger.
+
+Axes: +x left of the weapon, +y up, +z towards the muzzle. "front" is the front of the trigger, and
+"pulled" the same spot with the trigger pulled.
 """
-TRIGGER = dict(to="trigger", shift=(-2, -6, 7), like=(28, 0, 48, 25))
-
 # finger shapes for a hand that holds nothing
 FREE = {
-    "open": {"thumb-metacarpal": (6, 4, 10), "index-finger-phalanx-proximal": (14, -4, 0), "index-finger-phalanx-intermediate": (18, 0, 0), "middle-finger-phalanx-proximal": (18, 0, 0),
+    "open": {"thumb-metacarpal": (2, -6, 4), "thumb-phalanx-proximal": (6, 0, 0), "thumb-phalanx-distal": (10, 0, 0), "index-finger-phalanx-proximal": (14, -4, 0), "index-finger-phalanx-intermediate": (18, 0, 0), "middle-finger-phalanx-proximal": (18, 0, 0),
              "middle-finger-phalanx-intermediate": (22, 0, 0), "ring-finger-phalanx-proximal": (22, 2, 0), "ring-finger-phalanx-intermediate": (26, 0, 0), "pinky-finger-phalanx-proximal": (24, 6, 0),
              "pinky-finger-phalanx-intermediate": (28, 0, 0), "index-finger-phalanx-distal": (10, 0, 0), "middle-finger-phalanx-distal": (12, 0, 0), "ring-finger-phalanx-distal": (14, 0, 0), "pinky-finger-phalanx-distal": (14, 0, 0)},
-    "curled": {"thumb-metacarpal": (14, 8, 25), "thumb-phalanx-proximal": (14, 0, 0), "thumb-phalanx-distal": (20, 0, 0), "index-finger-phalanx-proximal": (38, -2, 0), "index-finger-phalanx-intermediate": (52, 0, 0),
+    "curled": {"thumb-metacarpal": (12, -16, 12), "thumb-phalanx-proximal": (18, 0, 0), "thumb-phalanx-distal": (24, 0, 0), "index-finger-phalanx-proximal": (38, -2, 0), "index-finger-phalanx-intermediate": (52, 0, 0),
                "middle-finger-phalanx-proximal": (46, 0, 0), "middle-finger-phalanx-intermediate": (58, 0, 0), "ring-finger-phalanx-proximal": (52, 0, 0), "ring-finger-phalanx-intermediate": (60, 0, 0),
                "pinky-finger-phalanx-proximal": (54, 4, 0), "pinky-finger-phalanx-intermediate": (60, 0, 0), "index-finger-phalanx-distal": (28, 0, 0), "middle-finger-phalanx-distal": (30, 0, 0),
                "ring-finger-phalanx-distal": (30, 0, 0), "pinky-finger-phalanx-distal": (30, 0, 0)},
 }
 
-AK_GRIP = dict(hand="right", at="grip", shift=(-6, 30, -24), rest=(-34, -8, 46), palm=(.85, 0, .5), fingers=(-.5, 0, .86), push=[((1, 0, 0), 25), ((0, 0, 1), 25), ((1, 0, 0), 6)],
-               on=["base", "trigger"], aim=dict(to="grip", shift=(20, 28, 34), facing=(-1, .1, 0), like=(10, 10, 60, 10, 20)), reach={"index": TRIGGER})
+def trigger_hand(web, middle=None, thumb=(18, -16, 44), **more):
+    """The right hand high up behind the grip: the web of the thumb at its back, the thumb forward along
+    the left side, three fingers round the front and the index finger on the trigger."""
+    goals = dict(web=dict(to="grip", shift=web, within=4), index=dict(to="front", within=.5, facing=(0, 0, -1)),
+                 thumb=dict(to="grip", shift=tuple(a + b for a, b in zip(web, thumb)), within=7, along=(-.45, -.35, .82)))
+    if middle:
+        goals["middle"] = dict(to="grip", shift=middle, within=8, facing=(-1, 0, -.3))
+    return {**dict(hand="right", at="grip", shift=web, rest=(-42, -19, 75), palm=(.93, -.25, .27), fingers=(-.22, .2, .95), goals=goals, free=14,
+                   pose=dict(thumb=(20, -20, 34, 28, 34), index=(12, 30, 30), middle=(48, 65, 42), ring=(52, 66, 44), pinky=(55, 50, 40)),
+                   touch={"index-tip": 0, "index-middle": 0, "index-root": .2, "web": 1}), **more}
 
-SUPPORT = dict(hand="left", at="support", shift=(16, -10, -34), rest=(0, -20, 84), palm=(-.72, .69, 0), fingers=(-.4, .3, .86), push=[((-.7, .7, 0), 45)], ratio=(1, .5, .8),
-               aim=dict(to="support", shift=(25, 8, 40), facing=(-1, 0, 0)))
-SAFE = dict(to="trigger", shift=(-20, 26, 46), like=(20, -8, 14, 8))
-# four fingers hooked over the front of a handle, palm to the rear
-HOOK = dict(hand="left", at="charge", shift=(4, 2, 4), rest=(-14, -13, 124), palm=(0, -.45, -.9), fingers=(-1, -.18, 0), push=[((0, 0, -1), 16)],
-            limits=dict(index=(20, 50, 40), middle=(20, 52, 40), ring=(26, 58, 44), pinky=(30, 60, 46)), aim=dict(to="charge", shift=(20, 14, -14), facing=(-.2, -.9, .3)))
-M4_GRIP = {**AK_GRIP, "shift": (-6, 34, -24)}
-MP5_GRIP = {**AK_GRIP, "shift": (-6, 40, -20)}
-PUMP_GRIP = {**AK_GRIP, "shift": (-12, 18, -16), "palm": (.75, .45, .48), "fingers": (-.5, -.05, .86), "push": [((1, 0, 0), 25), ((0, .3, 1), 25), ((1, 0, 0), 6)]}
-PISTOL_GRIP = {**AK_GRIP, "shift": (-6, 36, -22), "reach": {"index": {**TRIGGER, "shift": (-2, -4, 7)}}}
-CLAW = dict(hand="right", at="ring", rest=(-24, -30, 106), palm=(0, -.61, .79), fingers=(.88, -.38, -.29), push=[], fixed=dict(index=(55, 45, 25)), aim=dict(to="ring", shift=(20, -4, 14), facing=(-.6, .3, -.6)))
-# the ring hangs on a straight index finger, clear of the fist, so the knife can whirl
-SPIN = dict(hand="right", at="ring", rest=(-23, -9, 127), palm=(0, -.61, .79), fingers=(1, 0, 0), push=[], fixed=dict(index=(4, 10, 8), middle=(70, 92, 50), ring=(74, 92, 50), pinky=(76, 90, 50)), aim=dict(to="ring", shift=(-19, -17, 36), facing=(0, .61, -.79)))
-FLAT = dict(index=(8, 10, 8), middle=(10, 12, 8), ring=(12, 14, 10), pinky=(14, 16, 12))  # an open hand, for a slap
+
+def beside(up, ahead):
+    """The index finger straight along the frame, off the trigger."""
+    return dict(like="grip", only="index", goals=dict(index=dict(to="trigger", shift=(-16, up, ahead), within=6, facing=(1, 0, 0), along=(.1, .1, 1))),
+                pose=dict(index=(8, 12, 8)), touch={"index-tip": 1.5, "index-middle": 1})
+
+
+PULL = dict(like="grip", only="index", goals=dict(index=dict(to="pulled", within=.5, facing=(0, 0, -1))), touch={"index-tip": 0, "index-middle": 0, "index-root": 0})
+
+
+def under(shift, thumb=(26, 4, 30), at="support"):
+    """The left hand from below and from the left: palm under the handguard, thumb along its left side,
+    four fingers up the right side."""
+    return dict(hand="left", at=at, shift=shift, rest=(0, -20, 78), palm=(-.35, .93, .05), fingers=(-.6, -.05, .8),
+                goals=dict(thumb=dict(to=at, shift=thumb, within=8, facing=(-1, 0, 0), along=(0, .2, 1))), pose=dict(thumb=(0, -5, 10, 8, 10)), touch=dict(web=0, heel=.2))
+
+
+def round_magazine(shift, thumb):
+    """The left hand takes a long magazine from the left: fingers round its front, thumb behind."""
+    return dict(hand="left", at="magazine", shift=shift, rest=(0, -20, 78), palm=(-1, 0, .1), fingers=(-.05, .36, .92),
+                goals=dict(thumb=dict(to="magazine", shift=thumb, within=8)), pose=dict(thumb=(10, -30, 20, 20, 24)), touch=dict(web=.3, heel=.2))
+
+
+# an open hand, for a slap
+FLAT = dict(index=(8, 10, 8), middle=(10, 12, 8), ring=(12, 14, 10), pinky=(14, 16, 12), thumb=(-6, 0, 0, 6, 8))
+FOUR = ("index", "middle", "ring", "pinky")
+NOWHERE = dict.fromkeys(("heel", "hollow", "knuckles", "web", *(f"{f}-{k}" for f in ("thumb", *FOUR) for k in ("root", "middle", "tip"))), 0)
 
 HOLDS = {
     "mp5": {
-        "support": {**SUPPORT, "shift": (18, -14, -44), "palm": (-.8, .6, 0), "push": [((-.8, .6, 0), 45)]},
-        "grip": MP5_GRIP,
-        "safe": {**MP5_GRIP, "reach": {"index": SAFE}},
-        "magazine": dict(hand="left", at="magazine", shift=(12, -78, 14), rest=(0, -20, 78), palm=(-1, 0, .1), fingers=(-.05, .30, .95), push=[((-1, 0, 0), 40)], on=["magazine"],
-                         aim=dict(to="magazine", shift=(7, -40, -20), facing=(-.4, 0, .9))),
-        "charge": dict(hand="left", at="charge", shift=(10, 0, 4), rest=(-14, -13, 124), palm=(-.25, -.1, -.95), fingers=(-.55, .83, .05), push=[((0, 0, -1), 20)], on=["charge"],
-                       limits=dict(index=(20, 50, 40), middle=(20, 52, 40), ring=(40, 70, 44), pinky=(50, 76, 46)), aim=dict(to="charge", shift=(12, -6, -14), facing=(-.4, .2, .9))),
-        "slap": dict(hand="left", at="charge", shift=(8, 6, 0), rest=(-4, -18, 72), palm=(-.35, -.93, 0), fingers=(-.55, .2, .81), push=[((-.3, -.95, 0), 40)], on=["charge", "base"],
-                     fixed=FLAT, aim=dict(to="charge", shift=(30, 20, -40), facing=(-.4, -.9, 0))),
+        "support": under((10, -34, -28), (24, 2, 20)),
+        "grip": trigger_hand((0, 31, -7), (16, -14, 14)),
+        "safe": beside(24, 40),
+        "pull": PULL,
+        "magazine": round_magazine((12, -78, 14), (4, -46, -28)),
+        # the first finger round the front of the handle, the thumb behind it
+        "charge": dict(hand="left", at="charge", goes=(["charge"], [dict(z=-45), dict(z=-86), dict(z=-86, roll=-34)]), shift=(6, 0, 4), rest=(-24, -13, 112), palm=(-.25, -.1, -.95), fingers=(-.55, .83, .05), free=30,
+                       goals={"index-middle": dict(to="charge", shift=(4, 4, 14), within=2, facing=(0, 0, -1)), "thumb": dict(to="charge", shift=(4, 4, -8), within=4, facing=(0, 0, 1))},
+                       pose=dict(index=(45, 60, 34), middle=(56, 70, 40), ring=(60, 74, 40), pinky=(62, 74, 40)), touch={**NOWHERE, "index-middle": 1, "index-tip": .5, "thumb-tip": 1}),
+        "slap": dict(hand="left", at="charge", shift=(8, 6, 0), rest=(-4, -18, 72), palm=(-.35, -.93, 0), fingers=(-.55, .2, .81), pose=FLAT, stiff=(*FOUR, "thumb"),
+                     touch={**NOWHERE, "hollow": .7, "knuckles": 1}),
     },
     "remington-870": {
-        "support": dict(hand="left", at="pump", shift=(20, -14, -16), rest=(0, -20, 72), palm=(-.55, .83, 0), fingers=(-.52, -.30, .78), push=[((-.6, .8, 0), 45)], ratio=(1, .8, .8), on=["pump"],
-                        aim=dict(to="pump", shift=(26, 8, 44), facing=(-1, 0, 0))),
-        "grip": PUMP_GRIP,
-        "safe": {**PUMP_GRIP, "reach": {"index": {**SAFE, "shift": (-20, 34, 40)}}},
-        "load": dict(hand="left", at="shell", shift=(0, 0, -4), rest=(-10, -29, 126), palm=(-.25, .96, .1), fingers=(-.42, -.18, .89), push=[], on=["shell"],
-                     fixed=dict(index=(10, 24, 16), middle=(14, 26, 18), ring=(34, 44, 24), pinky=(46, 50, 28)), aim=dict(to="shell", shift=(5, 9, -24), facing=(-.3, -.95, .1))),
+        "support": {**under((8, -26, -5), at="pump"), "off": ["shell"]},
+        # a straight stock: the hand lies over its wrist, thumb across the top
+        "grip": trigger_hand((0, 7, -24), None, (20, -14, 36), palm=(.97, -.24, -.08), fingers=(-.04, -.46, .89), off=["shell"],
+                             pose=dict(thumb=(7, -14, 34, 24, 28), index=(6, 16, 39), middle=(60, 58, 36), ring=(50, 58, 34), pinky=(44, 62, 34))),
+        "safe": {**beside(32, 36), "off": ["shell"]},
+        "pull": {**PULL, "off": ["shell"]},
+        # a shell between thumb and two fingers
+        "load": dict(hand="left", at="shell", shift=(0, 0, -4), rest=(-10, -29, 126), palm=(-.25, .96, .1), fingers=(-.42, -.18, .89), on=["shell"], free=30,
+                     goals=dict(thumb=dict(to="shell", shift=(9, 2, -14), within=2, facing=(-1, 0, 0)), index=dict(to="shell", shift=(-9, -2, 8), within=2, facing=(1, .3, 0)),
+                                middle=dict(to="shell", shift=(-8, -5, -10), within=2, facing=(1, .5, 0))),
+                     pose=dict(ring=(44, 50, 28), pinky=(50, 54, 30)), touch={**NOWHERE, "thumb-tip": 1, "index-tip": 1, "middle-tip": 1}),
     },
     "desert-eagle": {
-        "support": dict(hand="left", at="support", shift=(30, 4, 6), rest=(-6, -20, 70), palm=(-.86, .12, -.5), fingers=(-.42, -.30, .86), push=[],  # wrapped over the right hand
-                        fixed=dict(index=(44, 62, 30), middle=(48, 64, 32), ring=(50, 64, 32), pinky=(52, 62, 32)), aim=dict(to="trigger", shift=(20, 20, -6), facing=(-1, 0, 0))),
-        "grip": PISTOL_GRIP,
-        "safe": {**PISTOL_GRIP, "reach": {"index": {**SAFE, "shift": (-19, 20, 22), "like": (12, -16, 24, 14)}}},
-        "magazine": dict(hand="left", at="magazine", shift=(16, 4, 8), rest=(0, -20, 72), palm=(-.6, .75, -.28), fingers=(-.15, .25, .95), push=[((-.6, .75, 0), 40)], on=["magazine"],
-                         aim=dict(to="magazine", shift=(12, 34, -14), facing=(-1, 0, 0))),
-        "slide": dict(hand="left", at="slide", shift=(4, 14, 2), rest=(-2, -20, 88), palm=(.05, -.98, -.15), fingers=(-.93, -.05, .36), push=[((0, -1, 0), 40)], on=["slide"],
-                      aim=dict(to="slide", shift=(16, -4, 10), facing=(-1, 0, 0))),
+        # wrapped over the right hand
+        "support": dict(hand="left", at="support", shift=(30, 4, 6), rest=(-6, -20, 70), palm=(-.86, .12, -.5), fingers=(-.42, -.30, .86), over="grip", free=25,
+                        goals=dict(thumb=dict(to="trigger", shift=(20, 12, 0), within=8, facing=(-1, 0, 0), along=(-.1, .1, 1))), pose=dict(thumb=(0, -10, 10, 10, 12))),
+        "grip": trigger_hand((0, 36, -22), (18, 4, 32)),
+        "safe": beside(22, 22),
+        "pull": PULL,
+        "magazine": dict(hand="left", at="magazine", shift=(6, -10, 0), rest=(0, -20, 72), palm=(-.35, .93, -.1), fingers=(-.45, .1, .88), over="safe", free=25, pose=dict(thumb=(0, -10, 10, 14, 18)), touch=dict(web=0)),
+        "slide": dict(hand="left", at="slide", goes=(["slide", "safety"], [dict(z=-50), dict(z=-54)]), shift=(4, 14, 2), rest=(-2, -20, 88), palm=(.05, -.98, -.15), fingers=(-.93, -.05, .36), over="safe", free=25, touch=dict(web=0, heel=0, hollow=.3)),
     },
     "karambit": {
         # reverse grip: the index finger goes through the ring and the blade comes out by the little finger
-        "grip": CLAW,
-        "open": SPIN,
+        "grip": dict(hand="right", at="ring", rest=(-24, -30, 106), palm=(0, -.61, .79), fingers=(.88, -.38, -.29), free=25,
+                     goals={"index-middle": dict(to="ring", within=1.5, along=(1, 0, 0))}, pose=dict(index=(55, 45, 25), middle=(62, 76, 44), ring=(64, 78, 44), pinky=(64, 74, 42)), touch={"index-tip": 0, "index-root": 0}),
+        # the ring hangs on a straight index finger, clear of the fist, so the knife can whirl
+        "open": dict(hand="right", at="ring", rest=(-23, -9, 127), palm=(0, -.61, .79), fingers=(1, 0, 0), free=6, stiff=(*FOUR, "thumb"),
+                     goals={"index-middle": dict(to="ring", within=1.5, along=(1, 0, 0))}, pose=dict(index=(4, 10, 8), middle=(70, 92, 50), ring=(74, 92, 50), pinky=(76, 90, 50), thumb=(26, -24, 20, 30, 34)),
+                     touch=NOWHERE),
     },
     "mallet": {
-        "grip": dict(hand="right", at="grip", shift=(0, 0, 0), rest=(4, -20, 82), palm=(1, 0, 0), fingers=(0, .12, 1), push=[((1, 0, 0), 40)], on=["base"], aim=dict(to="grip", shift=(8, 30, 16), facing=(-.7, 0, -.7))),
-        "open": dict(hand="right", at="grip", shift=(-34, -6, 0), rest=(4, -20, 82), palm=(1, .1, 0), fingers=(0, .12, 1), push=[], fixed=dict(index=(14, 24, 16), middle=(18, 26, 16), ring=(22, 28, 18), pinky=(26, 30, 20)),
-                     aim=dict(to="grip", shift=(-8, 40, -6), facing=(-.9, 0, -.4))),
+        "grip": dict(hand="right", at="grip", rest=(4, -20, 82), palm=(1, 0, 0), fingers=(0, .12, 1), free=25, pose=dict(thumb=(16, -30, 24, 24, 30), index=(60, 66, 38), middle=(62, 68, 40), ring=(62, 68, 40), pinky=(60, 64, 38))),
+        "open": dict(like="grip", away=(-22, -4, 0), pose=dict(index=(14, 24, 16), middle=(18, 26, 16), ring=(22, 28, 18), pinky=(26, 30, 20), thumb=(-6, -10, 0, 8, 10)), stiff=(*FOUR, "thumb"), touch=NOWHERE),
     },
     "ak-47": {
-        "support": SUPPORT,
-        "grip": AK_GRIP,
-        "safe": {**AK_GRIP, "reach": {"index": SAFE}},
-        "magazine": dict(hand="left", at="magazine", shift=(14, -74, 6), rest=(0, -20, 78), palm=(-1, 0, .1), fingers=(-.05, .42, .9), push=[((-1, 0, 0), 40)], on=["magazine"],
-                         aim=dict(to="magazine", shift=(9, -34, -34), facing=(-.4, 0, .9))),
-        "charge": {**HOOK, "on": ["bolt"]},
+        "support": under((10, -30, -22)),
+        "grip": trigger_hand((0, 13, -17), (16, -9, 8)),
+        "safe": beside(24, 40),
+        "pull": PULL,
+        "magazine": {**round_magazine((14, -88, 26), (10, -66, -30)), "fingers": (-.05, .55, .83)},
+        # over the top of the rifle, two fingers in front of the handle
+        "charge": dict(hand="left", at="charge", goes=(["bolt"], [dict(z=-46), dict(z=-92)]), shift=(4, 2, 6), rest=(-14, -13, 124), palm=(0, -.45, -.9), fingers=(-1, -.18, 0), free=25,
+                       goals=dict(index=dict(to="charge", shift=(4, 0, 8), within=4, facing=(0, 0, -1)), middle=dict(to="charge", shift=(-6, 0, 8), within=4, facing=(0, 0, -1))),
+                       pose=dict(index=(30, 40, 24), middle=(30, 42, 24), ring=(36, 48, 28), pinky=(40, 50, 30)), touch=dict(web=0, heel=0, hollow=0)),
     },
     "m4a1-s": {
-        "support": {**SUPPORT, "shift": (18, -14, -20)},
-        "grip": M4_GRIP,
-        "safe": {**M4_GRIP, "reach": {"index": SAFE}},
-        "magazine": dict(hand="left", at="magazine", shift=(14, -58, -2), rest=(0, -20, 78), palm=(-1, 0, .1), fingers=(-.05, .34, .93), push=[((-1, 0, 0), 40)], on=["magazine"],
-                         aim=dict(to="magazine", shift=(9, -20, -36), facing=(-.4, 0, .9))),
-        "charge": {**HOOK, "shift": (12, 4, 6), "on": ["charge"], "aim": dict(to="charge", shift=(24, 10, -20), facing=(-.2, -.7, .6))},
-        "slap": dict(hand="left", at="catch", shift=(2, 4, 0), rest=(-8, -18, 62), palm=(-1, .05, 0), fingers=(-.12, .62, .78), push=[((-1, 0, 0), 40)], on=["base", "bolt-catch"],
-                     fixed=FLAT, aim=dict(to="catch", shift=(14, 40, -52), facing=(-.8, -.4, 0))),
+        "support": under((10, -34, -5), (32, 4, 40)),
+        "grip": trigger_hand((0, 42, -6), (17, 12, 20)),
+        "safe": beside(24, 40),
+        "pull": PULL,
+        "magazine": round_magazine((14, -58, -2), (4, -26, -38)),
+        "slap": dict(hand="left", at="catch", shift=(2, 4, 0), rest=(-8, -18, 62), palm=(-1, .05, 0), fingers=(-.12, .62, .78), pose=FLAT, stiff=(*FOUR, "thumb"),
+                     touch={**NOWHERE, "hollow": .7, "knuckles": 1}),
     },
 }
