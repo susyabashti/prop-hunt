@@ -110,6 +110,16 @@ on any weapon, and one set of clips moves them all. `game/play/armory.h` does th
 - In a match, `Hands::act()` turns what the rules decided into clips. Reload clips play 1.2 times as fast in the
   Final Frenzy.
 
+### Weapons in the menus
+
+- Skins draws the weapon live in the finish and condition the player looks at, with `game/play/weapon_stage`. The
+  Loadout does the same when there is no still picture of the weapon in its finish. A new weapon or finish needs
+  nothing for this.
+- The sun, the lens and the light around are those of the weapons page, so a still picture can turn into the live one.
+  The light around is `content/ui/light/plaza-day.hdr`: the page's `plaza-light.webp`, made by `art/weapons/plaza.py`,
+  averaged down to 128 x 64.
+- The cards in Skins need a still picture, `content/ui/pictures/finish-<finish>.webp`, of the finish on one weapon.
+
 ### Simpler versions
 
 Export only the full shape. As a model loads, the game makes up to three lighter versions of each part for far

@@ -4,7 +4,6 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
-#include <mutex>
 
 #include "assets/join.h"
 #include "play/armory.h"
@@ -37,31 +36,6 @@ std::shared_ptr<Model> read_model(const std::string& path, std::string& error) {
     return model;
 }
 
-// Worked out once. Every Hunter stands in the same place.
-std::shared_ptr<const Surroundings> evening(const std::string& content, std::string& error) {
-    static std::mutex mutex;
-    static std::shared_ptr<const Surroundings> known;
-    std::lock_guard lock(mutex);
-    if (known) return known;
-    const std::string path = content + "/ui/light/plaza-evening.hdr";
-    std::ifstream in(path, std::ios::binary);
-    const std::vector<uint8_t> file((std::istreambuf_iterator<char>(in)), {});
-    auto fresh = std::make_shared<Surroundings>();
-    if (!fresh->read(file, error)) return error = path + ": " + error, nullptr;
-    return known = fresh;
-}
-
-// The sun's view of the stage, from 0 to 1 across, down and away from it.
-float4x4 shadow_view() {
-    constexpr float kLeft = -1.3f, kRight = 1.3f, kTop = 1.5f, kBottom = -1.7f, kNear = 1, kFar = 9;
-    float4x4 fit;
-    fit.c[0] = {1 / (kRight - kLeft), 0, 0, 0};
-    fit.c[1] = {0, 1 / (kBottom - kTop), 0, 0};
-    fit.c[2] = {0, 0, 1 / (kNear - kFar), 0};
-    fit.c[3] = {kLeft / (kLeft - kRight), kTop / (kTop - kBottom), kNear / (kNear - kFar), 1};
-    return fit * look_along(kLamps[0].from, kLampsAim - kLamps[0].from, {0, 1, 0});
-}
-
 // 0 to 1 and back while a clip asks for `name`.
 float face(const Clip& clip, float time, std::string_view name) {
     float most = 0;
@@ -84,7 +58,7 @@ std::unique_ptr<HunterStage> HunterStage::load(const std::string& content, const
         if (!moves) return nullptr;
         join(*model, *moves);
     }
-    s->surroundings_ = evening(content, error);
+    s->surroundings_ = surroundings_from(content + "/ui/light/plaza-evening.hdr", error);
     const auto held = weapon_on_show(content, weapon, finish, error);
     if (!held || !s->surroundings_) return nullptr;
 
@@ -137,12 +111,8 @@ GpuStage HunterStage::show(const StageView& view) {
 GpuStage HunterStage::light(const StageView& view) const {
     const float turn = radians(view.turned);
     GpuStage g = {};
-    const float w = view.right - view.left, h = view.top - view.bottom, x = (view.left + view.right) / w, y = view.bottom + view.top;
-    g.view_projection.c[0] = {2 * kAway / w, 0, 0, 0};
-    g.view_projection.c[1] = {0, 2 * kAway / h, 0, 0};
-    g.view_projection.c[2] = {x, (y - 2 * view.eye) / h, 0, -1};
-    g.view_projection.c[3] = {-x * kAway, -y * kAway / h, 0.3f, kAway};
-    static const float4x4 shadow = shadow_view();
+    g.view_projection = stage_camera(kAway, view.left, view.right, view.top - view.eye, view.bottom - view.eye) * translation({0, -view.eye, 0});
+    static const float4x4 shadow = light_view(kLamps[0].from, kLampsAim, -1.3f, 1.3f, 1.5f, -1.7f);
     g.shadow = shadow;
     g.eye = {0, view.eye, kAway, kAroundBright};
     for (int i = 0; i < PH_STAGE_LIGHTS; ++i) {
@@ -151,6 +121,7 @@ GpuStage HunterStage::light(const StageView& view) const {
     }
     for (size_t i = 0; i < 9; ++i) g.around[i] = surroundings_->around[i] * kAroundBright;
     g.facing = {sin(turn), 0, cos(turn), 0};
+    g.across = {1, 0, 0, 0};
     for (int i = 0; i < 2; ++i) {
         float3 sole = soles_[i] < 0 ? float3(i ? -0.12f : 0.12f, 0, 0) : places_[size_t(soles_[i])].c[3].xyz();
         sole = {sole.x, 0, sole.z + 0.06f};

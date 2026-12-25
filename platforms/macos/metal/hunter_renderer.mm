@@ -89,7 +89,7 @@ id<MTLTexture> HunterRenderer::texture(MTLPixelFormat format, NSUInteger width, 
     return [device_ newTextureWithDescriptor:d];
 }
 
-std::shared_ptr<void> HunterRenderer::prepare(const HunterStage& stage, const std::atomic<bool>& stop, std::string& error) const {
+std::shared_ptr<void> HunterRenderer::prepare(const OnStage& stage, const std::atomic<bool>& stop, std::string& error) const {
     auto p = std::make_shared<Prepared>();
     const Scene& scene = stage.scene();
     @autoreleasepool {
@@ -155,7 +155,7 @@ void HunterRenderer::draw_parts(id<MTLRenderCommandEncoder> pass, const Scene& s
     }
 }
 
-id<MTLTexture> HunterRenderer::draw(id<MTLCommandBuffer> commands, const HunterStage& stage, void* prepared, const GpuStage& light, NSUInteger width, NSUInteger height, uint32_t slot) {
+id<MTLTexture> HunterRenderer::draw(id<MTLCommandBuffer> commands, const OnStage& stage, void* prepared, const GpuStage& light, NSUInteger width, NSUInteger height, uint32_t slot) {
     const Prepared& p = *static_cast<const Prepared*>(prepared);
     const Scene& scene = stage.scene();
     slot %= kSlots;
@@ -211,9 +211,11 @@ id<MTLTexture> HunterRenderer::draw(id<MTLCommandBuffer> commands, const HunterS
     [pass setFragmentTexture:shadow_ atIndex:4];
     [pass setFragmentTexture:p.around atIndex:5];
     draw_parts(pass, scene, p, solid_, holes_, true);
-    [pass setDepthStencilState:ground_depth_];
-    [pass setRenderPipelineState:ground_];
-    [pass drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4];
+    if (stage.on_ground()) {
+        [pass setDepthStencilState:ground_depth_];
+        [pass setRenderPipelineState:ground_];
+        [pass drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4];
+    }
     [pass endEncoding];
     return picture_;
 }

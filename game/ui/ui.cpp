@@ -105,7 +105,7 @@ void Ui::handle(const InputEvent& e) {
             device_ = Device::kKeyboard;
             if (!pointer_down_) show_focus_ = false;
             break;
-        case InputEvent::What::kScroll: wheel_ += e.by.y; break;
+        case InputEvent::What::kScroll: wheel_ = wheel_ + e.by; break;
         case InputEvent::What::kSticks:
             stick_ = e.at;
             right_stick_ = length(e.by) > 0.12f ? e.by : float2();
@@ -114,11 +114,12 @@ void Ui::handle(const InputEvent& e) {
         case InputEvent::What::kLoseFocus:
             pointer_down_ = shift_ = false;
             held_ = dragging_ = 0;
+            down_.clear();
             break;
         case InputEvent::What::kLook: break;
         case InputEvent::What::kPress:
             device_ = is_pad(e.key) ? Device::kController : Device::kKeyboard;
-            if (!e.repeat) keys_.push_back(e.key);
+            if (!e.repeat) keys_.push_back(e.key), std::erase(down_, e.key), down_.push_back(e.key);
             switch (e.key) {
                 case Key::kMouseLeft:
                     pointer_down_ = true;
@@ -155,6 +156,7 @@ void Ui::handle(const InputEvent& e) {
             }
             break;
         case InputEvent::What::kRelease:
+            std::erase(down_, e.key);
             if (e.key == Key::kShift) shift_ = false;
             if (e.key == Key::kMouseLeft) {
                 const Stop* s = under(pointer_);
@@ -173,6 +175,7 @@ void Ui::focus_first(WidgetId w) {
 }
 
 bool Ui::pressed(Key k) const { return !asleep && std::find(keys_.begin(), keys_.end(), k) != keys_.end(); }
+bool Ui::held(Key k) const { return !asleep && std::find(down_.begin(), down_.end(), k) != down_.end(); }
 std::vector<Key> Ui::take_presses() {
     std::vector<Key> k = keys_;
     keys_.clear();
@@ -191,11 +194,10 @@ float2 Ui::drag(WidgetId w, Rect r) {
     return d;
 }
 
-float Ui::wheel(Rect r) {
+float Ui::wheel(Rect r, bool sideways) {
     if (!pointer_in(r)) return 0;
-    const float w = wheel_;
-    wheel_ = 0;
-    return w;
+    const float2 w = std::exchange(wheel_, {});
+    return sideways && std::fabs(w.x) > std::fabs(w.y) ? w.x : w.y;
 }
 
 void Ui::begin(float seconds, float2 pixels) {
@@ -228,7 +230,7 @@ void Ui::end() {
     clicked_.clear();
     stepped_.clear();
     keys_.clear();
-    wheel_ = 0;
+    wheel_ = {};
     dragged_ = {};
     sideways_ = false;
     if (motion_.size() > 512) std::erase_if(motion_, [&](const auto& m) { return now_ - m.second.seen > 5; });
