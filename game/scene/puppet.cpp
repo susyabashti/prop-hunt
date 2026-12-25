@@ -181,4 +181,14 @@ void update_puppet(Scene& scene, uint32_t puppet) {
     }
 }
 
+void show_puppet(Scene& scene, uint32_t puppet, bool shown) {
+    const Puppet& a = scene.puppets[puppet];
+    for (size_t p = 0; p < scene.models[a.model].model->parts.size(); ++p) {
+        Instance& i = scene.instances[a.first_instance + p];
+        if (i.shown == shown) continue;
+        i.shown = shown;
+        ++scene.rearranged;
+    }
+}
+
 }  // namespace ph

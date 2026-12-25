@@ -60,6 +60,10 @@ The loader refuses a file that breaks one of these limits, and says why.
   open. Parts stay where `fire-last` leaves them, through every other clip, until the gun is loaded.
 - A gun that loads shell by shell has `reload-start`, `reload` for one shell, `reload-end`, and `reload-end-empty` if
   it began empty. They follow each other without a blend, so each has to start exactly where the one before ends.
+- The first moment of `inspect` is how the weapon is held when nothing happens. Every other clip begins and ends there.
+- `socket-sight`, `socket-muzzle` and `socket-grip` are empty nodes with +Z along the barrel and +Y up. Aiming brings
+  `socket-sight` to the middle of the view, shots seem to leave from `socket-muzzle`, and the weapon sways around
+  `socket-grip`. `game/play/weapon_view` adds the sway, the steps and the aim, so no clip needs them.
 - In a match, `Hands::act()` turns what the rules decided into clips. Reload clips play 1.2 times as fast in the
   Final Frenzy.
 

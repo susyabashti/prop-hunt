@@ -87,15 +87,14 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds) {
     camera_.yaw = view.yaw;
     camera_.pitch = view.pitch;
     camera_.field_of_view = field_of_view * view.zoom;
-    camera_.hand_field_of_view = CameraPose().hand_field_of_view * mix(1.f, 0.88f, view.first_person ? me.aim : 0.f);
 
     show_objects(scene, session, seconds);
     for (const Event& e : session.events()) {
-        if (e.player == session.my_number()) weapon_->act(e);
+        if (e.player == session.my_number()) weapon_->act(e, me);
         else figures_->act(e);
     }
     figures_->update(scene, session.hunters(), seconds);
-    weapon_->update(scene, view.first_person && me.alive ? &me : nullptr, camera_, seconds);
+    weapon_->update(scene, view.first_person && me.alive ? &me : nullptr, camera_, seconds, hud.stage == Stage::kFrenzy);
     act_out(session);
     effects_->update(scene, seconds);
 }
