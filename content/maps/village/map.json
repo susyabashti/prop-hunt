@@ -699,6 +699,9 @@
     {"name": "Back alley", "sound": "stone", "lo": [-21.0, 0.0, -19.0], "hi": [9.0, 6.4, -15.0]},
     {"name": "Everywhere else", "sound": "plaza", "lo": [-21.5, -3.0, -19.0], "hi": [21.5, 6.4, 19.0]}
   ],
+  "sounds": [
+    {"sound": "fountain", "at": [1.2, 1.0, -1.2]}
+  ],
   "lamps": [
     {"at": [-20.0, 1.0, 1.6], "radius": 7, "colour": "#ff9a3d", "strength": 1.6, "flicker": true},
     {"at": [-12.5, 2.5, 1.0], "radius": 5.5, "colour": "#ffb45e", "strength": 1.0, "flicker": false},

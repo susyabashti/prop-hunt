@@ -138,6 +138,7 @@ def square(m):
     m.cylinder((x, 0, z), .7, 1.5, "stone", part="fountain")
     m.cylinder((x, 1.4, z), 1.72, .25, "stone", part="fountain")
     m.cylinder((x, 1.65, z), .4, .9, "stone", part="fountain")
+    m.sound("fountain", (x, 1.0, z))
 
     for px, pz, wide, long in ((3.7, .9, 1.3, .9), (-2.6, -3.2, .9, 1.2)):        # Puddles, where the fountain splashes over.
         m.cylinder((px, 0, pz), wide, .008, "water", depth=long, part="puddle")
