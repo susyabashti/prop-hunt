@@ -36,7 +36,7 @@ float deepest(const Solids& s, ShapeId shape, const Pose& p) {
     return worst;
 }
 
-float3 heading(float yaw) { return {-sin(yaw), 0, -cos(yaw)}; }
+float3 heading(float yaw) { return {-ph::sin(yaw), 0, -ph::cos(yaw)}; }
 
 void every_form_can_walk_and_jump() {
     const std::vector<SolidShape> shapes = all_shapes();

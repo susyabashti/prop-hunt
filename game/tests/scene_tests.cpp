@@ -61,7 +61,7 @@ void arms_and_legs_keep_their_length() {
     for (int i = 0; i < 500; ++i) {
         const float a = float(i) * 0.37f, far = 0.02f + float(i % 23) * 0.05f;
         const float3 start(0.1f, 1.4f, 0);
-        float3 end = start + float3(cos(a) * far, sin(a * 1.7f) * far, sin(a) * far);
+        float3 end = start + float3(ph::cos(a) * far, ph::sin(a * 1.7f) * far, ph::sin(a) * far);
         const float3 joint = bend_to(start, end, 0.29f, 0.27f, {0.5f, -1, 0});
         CHECK(abs(length(joint - start) - 0.29f) < 2e-3f && abs(length(end - joint) - 0.27f) < 2e-3f, "%.4f and %.4f at %.2f m", length(joint - start), length(end - joint), far);
     }
