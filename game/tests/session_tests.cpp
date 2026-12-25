@@ -124,6 +124,22 @@ void practice(Team side) {
             p.frame(10);
             CHECK(hud.hunter.reloading && hud.hunter.reload_done < 0.5f, "not reloading");
             CHECK(p.wait(5, [&] { return !hud.hunter.reloading; }) && hud.hunter.slots[0].loaded == hud.hunter.slots[0].magazine, "the reload did not finish");
+            // Holding the view down against it, and then letting go of everything: the picture never jumps, and stays there.
+            p.frame(30);
+            const float level = p.session->camera().pitch;
+            const auto step = [&](uint16_t held, float pull) {
+                const float was = p.session->camera().pitch;
+                p.in.held = held;
+                p.in.turn = {0, pull};
+                p.frame();
+                return p.session->camera().pitch - was - pull;
+            };
+            for (int i = 0; i < 100; ++i) step(kFire, (level - p.session->camera().pitch) * 0.12f);
+            const float held_at = p.session->camera().pitch;
+            CHECK(p.session->me().countered.x > 1, "only %.2f degrees were pulled back", double(p.session->me().countered.x));
+            float jump = 0, sunk = 0;
+            for (int i = 0; i < 120; ++i) jump = max(jump, abs(step(0, 0))), sunk = max(sunk, held_at - p.session->camera().pitch);
+            CHECK(jump < radians(0.25f) && sunk < radians(1.5f), "after letting go the view jumped by %.2f degrees and sank by %.2f", double(degrees(jump)), double(degrees(sunk)));
             p.in.next_weapon = 1;
             p.frame(5);
             CHECK(hud.hunter.held == 1, "slot %d in hand", hud.hunter.held);

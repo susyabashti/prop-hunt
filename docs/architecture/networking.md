@@ -33,6 +33,7 @@ built without graphics, so rules cannot drift apart between server and app.
 | Your own movement | Applied at once on your machine, then corrected if the server disagrees. Corrections are blended, not snapped |
 | Other players | Shown about 50 ms in the past, blended between two server updates, so they move smoothly |
 | Shooting | The shot is drawn at once. The server rewinds everyone to what the shooter saw, up to 200 ms, and decides the hit |
+| Recoil | Part of the rules: it lifts where the weapon points, the same on both sides. A player who has pulled it back keeps the view where it is, and tells the server so with one bit of the input |
 | Hit marks | Shown only when the server confirms, so a decoy never flashes a false "living Prop" tick |
 | Lost packets | Inputs are repeated in the next few packets. Updates carry only what changed since the last one received |
 

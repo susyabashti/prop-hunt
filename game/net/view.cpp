@@ -17,9 +17,9 @@ void fields_of(A& a, F&& f) {
     f(a.slot);
     for (auto& n : a.loaded) f(n);
     f(a.fire_wait), f(a.reload_left), f(a.draw_left), f(a.swing_left), f(a.inspect_for), f(a.aim);
-    f(a.kicked.x), f(a.kicked.y), f(a.shot_heat), f(a.burst), f(a.since_shot), f(a.shots);
+    f(a.kicked.x), f(a.kicked.y), f(a.kicking.x), f(a.kicking.y), f(a.countered.x), f(a.countered.y), f(a.shot_heat), f(a.burst), f(a.since_shot), f(a.shots);
     f(a.blind), f(a.slowed), f(a.blind_from);
-    f(a.form), f(a.turn.x), f(a.turn.y), f(a.turn.z), f(a.turn.w), f(a.locked), f(a.lock_waiting);
+    f(a.form), f(a.turn.x), f(a.turn.y), f(a.turn.z), f(a.turn.w), f(a.locked), f(a.lock_waiting), f(a.hung);
     f(a.rest.position.x), f(a.rest.position.y), f(a.rest.position.z);
     f(a.rest.turn.x), f(a.rest.turn.y), f(a.rest.turn.z), f(a.rest.turn.w);
     f(a.chosen), f(a.changes), f(a.decoys), f(a.flashes);
