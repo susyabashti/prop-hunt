@@ -197,6 +197,7 @@ bool HunterStage::show_gloves(float aspect, GpuStage& out) {
             Instance& instance = scene_.instances[body.first_instance + p];
             instance.shown = true;
             instance.transform = {};
+            scene_.materials[instance.material].image_use.y = 0;  // The sleeves that shade the cuffs are gone.
         }
     }
     if (turned.empty() || around[0].lo.x > around[0].hi.x || around[1].lo.x > around[1].hi.x) return false;

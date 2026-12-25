@@ -22,7 +22,6 @@ struct HunterRenderer::Prepared {
     id<MTLBuffer> vertices, indices, influences, morphs;
     id<MTLBuffer> bones[kSlots], bent;
     std::vector<id<MTLTexture>> images;  // One for each of the scene's. Null where there is none.
-    std::vector<GpuMaterial> materials;
     id<MTLTexture> around;
 };
 
@@ -134,7 +133,6 @@ std::shared_ptr<void> HunterRenderer::prepare(const HunterStage& stage, const st
             if (stop) return nullptr;
             if (!p->images[i]) return error = "Could not read the picture " + image.name, nullptr;
         }
-        p->materials = scene.materials;
     }
     return p;
 }
@@ -144,7 +142,7 @@ void HunterRenderer::draw_parts(id<MTLRenderCommandEncoder> pass, const Scene& s
     for (const Instance& i : scene.instances) {
         if (!i.shown) continue;
         const Mesh& mesh = scene.meshes[i.mesh];
-        const GpuMaterial& m = p.materials[i.material];
+        const GpuMaterial& m = scene.materials[i.material];
         id<MTLRenderPipelineState> wanted = m.image_use.z > 0 ? holes : solid;
         if (wanted != set) [pass setRenderPipelineState:set = wanted];
         [pass setVertexBuffer:mesh.bend >= 0 ? p.bent : p.vertices offset:0 atIndex:0];
