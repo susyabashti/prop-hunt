@@ -50,7 +50,7 @@ h1 { font-size: clamp(34px, 5.4vw, 56px); text-shadow: 0 3px 0 var(--ink), 0 0 1
 
 .sand { background: var(--sand); }
 .levels article { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px; align-items: start; margin-top: 30px; }
-.levels img { width: 100%; border-radius: 18px; }
+.levels img { width: 100%; border-radius: 18px; position: sticky; top: 20px; }
 .levels article p { max-width: 62ch; margin-top: 6px; }
 .levels dl { columns: 2 230px; column-gap: 28px; }
 .levels dt { break-after: avoid; }
@@ -67,6 +67,7 @@ dd { margin: 0; }
 .two h3 { margin-top: 22px; }
 ul { margin: 8px 0 0; padding-inline-start: 20px; }
 @media (max-width: 860px) { .two, .levels article { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 860px) { .levels img { position: static; } }
 @media (max-width: 560px) {
   #stage { min-height: 560px; height: 86vh; }
   .seg button { padding-inline: 9px; font-size: 14px; }

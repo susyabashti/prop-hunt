@@ -115,7 +115,7 @@ export async function build(map, propsUrl, { outside = '#8b9560', withSea = true
   }
 
   // The loose objects of one real round, set down by the game's own rules.
-  const gltf = await new GLTFLoader().loadAsync(propsUrl);
+  const gltf = await new GLTFLoader().parseAsync(Uint8Array.from(atob((await (await fetch(propsUrl)).json()).glb), (c) => c.charCodeAt(0)).buffer, '');
   const models = {};
   gltf.scene.traverse((o) => { if (o.isMesh) models[o.name] = o; });
   const kinds = new Map();

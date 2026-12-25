@@ -172,7 +172,7 @@ function wire() {
 
 try {
   map = await (await fetch('village.json')).json();
-  world = await build(map, 'village-props.glb');
+  world = await build(map, 'village-props.json');
   walker = new Walker(map);
   wire();
   size();
