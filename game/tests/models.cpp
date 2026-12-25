@@ -1,11 +1,14 @@
 // Checks on loading models, playing their animations, and the models in content/.
 #include <algorithm>
+#include <array>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <memory>
 
 #include "assets/model.h"
+#include "assets/simplify.h"
 #include "check.h"
 #include "core/json.h"
 #include "render/pack.h"
@@ -319,6 +322,109 @@ void finished_props_keep_the_rules() {
     printf("%zu finished props load and keep to the limits\n", checked);
 }
 
+float3 place(const GpuVertex& v) { return {v.px, v.py, v.pz}; }
+
+// A flat sheet whose picture is cut down the middle, so the cut has two vertices in each place.
+void a_simpler_sheet_keeps_its_rim_and_its_picture() {
+    std::vector<GpuVertex> vertices;
+    std::vector<uint32_t> indices;
+    const int n = 16;
+    for (int half = 0; half < 2; ++half)
+        for (int y = 0; y <= n; ++y)
+            for (int x = 0; x <= n; ++x) {
+                const float px = float(x + half * n) / n, pz = float(y) / n;
+                vertices.push_back({px, 0, pz, pack_direction({0, 1, 0}), pack_tangent({1, 0, 0}, 1), half ? 5 - px : px, pz});
+                const uint32_t v = uint32_t(vertices.size() - 1), row = uint32_t(n + 1);
+                if (x < n && y < n) indices.insert(indices.end(), {v, v + row, v + 1, v + 1, v + row, v + row + 1});
+            }
+    const size_t targets[] = {100, 2};
+    const std::vector<Simplified> levels = simplify(vertices, indices, targets, 0.01f, true);
+    CHECK(!levels.empty() && levels.back().indices.size() / 3 <= 12, "a flat sheet keeps %zu triangles", levels.empty() ? 0 : levels.back().indices.size() / 3);
+    for (const Simplified& s : levels) {
+        float area = 0;
+        int torn = 0;
+        for (size_t i = 0; i < s.indices.size(); i += 3) {
+            const GpuVertex *a = &vertices[s.indices[i]], *b = &vertices[s.indices[i + 1]], *c = &vertices[s.indices[i + 2]];
+            area += cross(place(*b) - place(*a), place(*c) - place(*a)).y / 2;
+            const bool right = a->u > 2 || b->u > 2 || c->u > 2;
+            for (const GpuVertex* v : {a, b, c}) torn += std::fabs(v->u - (right ? 5 - v->px : v->px)) > 1e-5f;
+        }
+        CHECK(std::fabs(area - 2) < 1e-4f && s.error < 1e-3f, "the sheet became %.4f square metres, %.5f m off", area, s.error);
+        CHECK(torn == 0, "%d corners have another part of the picture", torn);
+    }
+}
+
+void a_simpler_ball_stays_whole_and_round() {
+    std::vector<GpuVertex> vertices;
+    std::vector<uint32_t> indices;
+    const int around = 48, up = 24;
+    for (int y = 0; y <= up; ++y)
+        for (int x = 0; x < around; ++x) {
+            const float a = 2 * kPi * float(x) / around, h = kPi * float(y) / up;
+            const float3 p = y == 0 ? float3(0, 1, 0) : y == up ? float3(0, -1, 0) : float3(std::sin(h) * std::cos(a), std::cos(h), std::sin(h) * std::sin(a));
+            vertices.push_back({p.x, p.y, p.z, pack_direction(p), pack_tangent({1, 0, 0}, 1), 0, 0});
+            const uint32_t v = uint32_t(y * around + x), next = uint32_t(y * around + (x + 1) % around), row = uint32_t(around);
+            if (y < up) indices.insert(indices.end(), {v, next, v + row, next, next + row, v + row});
+        }
+    const size_t targets[] = {800, 300, 100};
+    for (const bool keep_picture : {false, true}) {
+        const std::vector<Simplified> levels = simplify(vertices, indices, targets, 0.2f, keep_picture);
+        CHECK(levels.size() == 3, "a ball has %zu simpler versions", levels.size());
+        float before = 0;
+        for (size_t l = 0; l < levels.size(); ++l) {
+            const Simplified& s = levels[l];
+            CHECK(s.indices.size() / 3 <= targets[l] && s.error >= before, "version %zu has %zu triangles and is %.4f off", l, s.indices.size() / 3, s.error);
+            before = s.error;
+            std::map<std::array<float, 6>, int> edges;
+            float deepest = 0;
+            for (size_t i = 0; i < s.indices.size(); i += 3) {
+                float3 middle(0.f);
+                for (size_t c = 0; c < 3; ++c) {
+                    const float3 p = place(vertices[s.indices[i + c]]), q = place(vertices[s.indices[i + (c + 1) % 3]]);
+                    ++edges[{p.x, p.y, p.z, q.x, q.y, q.z}];
+                    middle += p / 3;
+                }
+                deepest = std::max(deepest, 1 - length(middle));
+            }
+            int open = 0;
+            for (const auto& [e, count] : edges) open += count != 1 || !edges.count({e[3], e[4], e[5], e[0], e[1], e[2]});
+            CHECK(open == 0, "version %zu has %d open or doubled edges", l, open);
+            CHECK(deepest < 5 * s.error + 0.01f, "version %zu dips %.4f but says %.4f", l, deepest, s.error);
+        }
+    }
+}
+
+void finished_props_have_simpler_versions() {
+    int parts = 0;
+    size_t full = 0, light = 0, shadow = 0;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(PH_CONTENT "/props")) {
+        if (entry.path().extension() != ".glb") continue;
+        std::string error;
+        const auto model = load_model(entry.path().string(), error);
+        CHECK(model, "%s", error.c_str());
+        if (!model) continue;
+        for (const ModelPart& p : model->parts) {
+            ++parts;
+            for (const auto* levels : {&p.simpler, &p.shadow}) {
+                uint32_t count = p.mesh.index_count;
+                float before = 0;
+                for (const ModelLevel& l : *levels) {
+                    bool fits = l.mesh.base_vertex == p.mesh.base_vertex && l.mesh.first_index + l.mesh.index_count <= model->indices.size();
+                    for (uint32_t i = 0; fits && i < l.mesh.index_count; ++i) fits = model->indices[l.mesh.first_index + i] < p.mesh.vertex_count;
+                    CHECK(fits && l.mesh.index_count < count && l.mesh.index_count > 0 && l.error >= before && l.error <= length(p.bounds.hi - p.bounds.lo) * 0.0121f, "%s has a bad version with %u corners, %.4f m off",
+                          p.name.c_str(), l.mesh.index_count, l.error);
+                    count = l.mesh.index_count, before = l.error;
+                }
+            }
+            full += p.mesh.index_count / 3;
+            light += (p.simpler.empty() ? p.mesh : p.simpler.back().mesh).index_count / 3;
+            shadow += (p.shadow.empty() ? p.mesh : p.shadow.back().mesh).index_count / 3;
+        }
+    }
+    CHECK(light * 4 < full && shadow * 6 < full, "the simplest versions still have %zu and %zu of %zu triangles", light, shadow, full);
+    printf("%d parts of props go from %zu triangles to %zu far away, and %zu for shadows\n", parts, full, light, shadow);
+}
+
 }  // namespace
 
 void check_models() {
@@ -329,5 +435,8 @@ void check_models() {
     puppets_stay_inside_their_bounds();
     only_the_strongest_expressions_show();
     hands_finish_a_reload_before_firing();
+    a_simpler_sheet_keeps_its_rim_and_its_picture();
+    a_simpler_ball_stays_whole_and_round();
     finished_props_keep_the_rules();
+    finished_props_have_simpler_versions();
 }

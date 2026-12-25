@@ -1,6 +1,26 @@
 # Game code (shared)
 
 Code that runs on every platform: match rules, player and prop movement, weapons, networking,
-animation, and the parts of rendering that decide how the game looks.
+animation, the menus and in-match screens, and the parts of rendering that decide how the game looks.
+
+| Folder | Holds |
+| :--- | :--- |
+| `core/`, `assets/` | Maths, small helpers, and reading models |
+| `sim/` | The rules: maps, movement, weapons, forms, bots |
+| `net/` | Online play |
+| `play/` | A match as the app sees it: `session.h` runs one, `hud_state.h` is what the screen shows |
+| `scene/`, `anim/`, `render/` | What is in the picture, how it moves and how it is lit |
+| `input/` | Keys, mouse and controller turned into what the player wants to do, and key changes |
+| `ui/` | Every menu and in-match screen |
+
+## The interface
+
+`ui/interface.h` is the way in. Each frame it is given two states to show, `ui/menu_state.h` and
+`play/hud_state.h`, and gives back a list of shapes to draw and a list of `Request`s, such as "find a
+match". It never changes the match itself. `ui/sample_match.h` is a pretend match that fills both
+states, for trying the screens and for taking pictures of them.
+
+Sizes are those of the approved designs in `art/screens`, drawn for a 1440 by 900 window and scaled
+to fit. `ui/theme.h` has the colours and `ui/ui.h` the buttons, sliders and other shared parts.
 
 Nothing in here may include an operating system header or call a platform API directly.

@@ -6,6 +6,7 @@
 #include <map>
 
 #include "assets/model.h"
+#include "assets/simplify.h"
 #include "core/json.h"
 #include "render/pack.h"
 
@@ -685,7 +686,10 @@ std::shared_ptr<const Model> load_model(const std::string& path, std::string& er
     in.seekg(0);
     in.read(reinterpret_cast<char*>(file.data()), size);
     auto model = std::make_shared<Model>();
-    if (in.gcount() == size && load_glb(file, *model, error)) return model;
+    if (in.gcount() == size && load_glb(file, *model, error)) {
+        add_simpler_shapes(*model);
+        return model;
+    }
     error = path + ": " + (error.empty() ? "could not be read" : error);
     return nullptr;
 }

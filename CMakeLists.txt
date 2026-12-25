@@ -15,6 +15,7 @@ add_compile_options(-Wall -Wextra -Wshadow)
 enable_testing()
 
 add_subdirectory(game)
+add_subdirectory(tools/ui_atlas)
 add_subdirectory(platforms/common)
 add_subdirectory(platforms/server)
 if(APPLE)

@@ -24,6 +24,7 @@ bool phase_option(const std::vector<std::string>& arguments, const std::string& 
 //   --map NAME        village, workshop or harbor
 //   --content FOLDER  where to find maps and props, instead of the app's own
 //   --load budget     the greybox plaza, as dense as final art may be
+//   --full-shapes     never use the simpler versions of far-away things
 bool make_scene(const std::vector<std::string>& arguments, Scene& scene, std::string& error);
 
 // Models named on the command line, for trying out files before the game loads its own.

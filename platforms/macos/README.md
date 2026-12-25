@@ -22,9 +22,12 @@ The program is inside the app at `Contents/MacOS/A Fistful of Props`.
 | `--light-check` | Draws plain shapes at each time of day and compares their colours with the approved art book |
 | `--load budget` | Uses the dense version of the scene with any of the above |
 | `--phase hunt` | Uses the light of one phase: `hiding`, `hunt` or `frenzy` |
+| `--screen lobby` | With `--screenshot`, draws one menu or in-match screen over the picture. `all` draws every screen into a folder. With `--benchmark`, times one. Without either, opens the window there |
+| `--text-size 2`, `--solid` | With `--screen`, uses the largest text, or panels that are not see-through |
 | `--light-card` | With `--screenshot`, draws the plain shapes used by `--light-check` |
 | `--from hunt --after 1.5` | With `--screenshot` and `--phase`, draws the change of light part way through |
 
-In the window, the View menu switches between the three lights with Command 1, 2 and 3.
+In the window, the View menu switches between the three lights with Command 1, 2 and 3, and View > Screens
+jumps to any screen of the interface.
 
 Set `MTL_DEBUG_LAYER=1` to have Metal check every call.

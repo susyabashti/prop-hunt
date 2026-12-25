@@ -26,6 +26,12 @@ struct ModelMaterial {
 };
 
 // One shape with one material, attached to one node.
+// A lighter version of a part, over the same vertices.
+struct ModelLevel {
+    GpuMesh mesh = {};
+    float error = 0;  // How far its surface is from the full one, at most.
+};
+
 struct ModelPart {
     std::string name;
     int node = 0;
@@ -38,6 +44,8 @@ struct ModelPart {
     std::vector<std::string> expressions;
     uint32_t first_morph = 0;                 // Each expression has one entry for every vertex.
     float morph_move = 0, morph_turn = 0;     // The size of a full entry.
+
+    std::vector<ModelLevel> simpler, shadow;  // For far away and for shadows, each lighter than the one before.
 };
 
 struct ModelSkin {
@@ -66,7 +74,7 @@ struct Model {
 
 // Reads a whole .glb file. On failure returns false, and `error` says what is wrong with the file.
 bool load_glb(std::span<const uint8_t> file, Model& out, std::string& error);
-// The same from disk. Null on failure.
+// The same from disk, with simpler versions of every part added. Null on failure.
 std::shared_ptr<const Model> load_model(const std::string& path, std::string& error);
 
 }  // namespace ph
