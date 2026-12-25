@@ -7,9 +7,9 @@ finished art is then generated from the same layout, so what is drawn and what i
 | :--- | :--- |
 | `<map>.py` | One map's layout: rooms, stairs, spots for objects, starting places, lamps, sounds and place names |
 | `layout.py` | The parts every layout is made of, such as walls with openings, floors with holes, stairs and railings |
-| `build.py` | Writes `content/maps/<map>/map.json`, the file the match rules read |
+| `build.py` | Writes `content/maps/<map>/map.json`, the file the match rules read. Refuses a stair where a Hunter would hit their head |
 | `finish/` | Makes `content/maps/<map>/map.glb`, the finished art, from the layout |
-| `review/` | The pages that show a map: `pack.py` for a layout and `pack_finished.py` for the finished art |
+| `review/` | The pages that show a map: `pack.py` for a layout, with its texts in `<map>.words.json`, and `pack_finished.py` for the finished art |
 
 ```bash
 python3 art/maps/build.py village                               # after every change to the layout
@@ -50,6 +50,9 @@ python3 art/maps/review/pack_finished.py village content/maps/village/map.glb bu
 - Metres, +Y up, north is -Z, and the middle of the map at ground level is the origin.
 - Doors are at least 1.1 m wide and 2.2 m high. Main routes are at least 1.7 m wide.
 - A lip under 0.32 m is walked over, a jump clears 0.95 m, and a slope of up to 50 degrees can be climbed.
+- The hole above a stair starts 0.7 m from its foot under a 2.85 m ceiling. Slides are closed below and have rails, so
+  that nobody gets caught at their sides.
+- A map with a `map.json` is in the game. Leave that file out of the main branch until the layout is approved.
 - The outer walls are at least 0.5 m thick, and the ground has no gaps.
 - A wall not marked `seeThrough` hides what is behind it even on the server, so it must be drawn solid.
 - Every shop and yard has at least two ways out.
