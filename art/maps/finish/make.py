@@ -14,10 +14,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE)]
 from glb import Glb  # noqa: E402
 
-FINISH = dict(village="plaza", workshop="attic")
-STOREYS = dict(village=(-.36, 3.04), workshop=(-.36, 3.04))
+FINISH = dict(village="plaza", workshop="attic", harbor="pier")
+STOREYS = dict(village=(-.36, 3.04), workshop=(-.36, 3.04), harbor=(-.36, 3.04))
 SQUARE = 8.0
-SHEETS = ("cobbles", "flags", "masonry", "brick", "planks", "boards", "paving", "plaster", "details", "toys", "metal", "fabric", "stone", "clay", "cloth", "foliage")
+SHINY = {"plaster:ice": .22, "sand:wet": .09}  # How rough these are, as a part of what their sheet says.
+CUTOUTS = dict(foliage=.45, net=.3)  # Sheets with holes, and how solid a dot must be to be drawn.
+SHEETS = ("cobbles", "flags", "masonry", "brick", "planks", "boards", "paving", "plaster", "details", "toys", "metal", "fabric", "stone", "clay", "cloth", "foliage", "siding", "pier", "sand", "wharf", "net")
 
 
 def linear(c):
@@ -27,11 +29,12 @@ def linear(c):
 
 PLASTER = linear("#efe3cc")
 WALLS = dict(cream="#ead9b8", rose="#dfae96", ochre="#dfae74", apricot="#e8c294", tan="#dcc49c", sage="#b9c0a0", blue="#a9bcc0")
-TINTS = {"cobbles": (1.10, 1.03, .95), "cobbles:dark": (.80, .76, .74), "planks:dark": (.62, .52, .46), "planks:warm": (.95, .84, .74), **{"plaster:" + k: linear(c) / PLASTER for k, c in WALLS.items()}}
+TINTS = {"cobbles": (1.10, 1.03, .95), "cobbles:dark": (.80, .76, .74), "planks:dark": (.62, .52, .46), "planks:warm": (.95, .84, .74),
+         "paving:warm": (1.04, .98, .90), "pier:warm": (1.10, 1.0, .88), "plaster:ice": (.62, .98, 1.16), "sand:wet": (.42, .45, .46), **{"plaster:" + k: linear(c) / PLASTER for k, c in WALLS.items()}}
 PLAIN = {  # Colour, roughness, metal, and light given off.
     "glow": ("#ffcf86", .5, 0, ("#ffae4a", 5.0)), "pane": ("#2f4a63", .10, 0, None), "ember": ("#5a1e0c", .9, 0, ("#ff5a14", 3.0)), "flame": ("#ffb04a", .8, 0, ("#ff9430", 7.0)),
     "soot": ("#2b2522", .95, 0, None), "soil": ("#5b3f2c", .95, 0, None), "linen": ("#eee4cf", .9, 0, None), "crust": ("#c98a45", .75, 0, None), "cutwood": ("#d2a873", .85, 0, None),
-    "leafcore": ("#38502a", .9, 0, None), "dial": ("#efe2c4", .35, 0, None), "water": ("#3f8a8e", .04, 0, None), "sea": ("#2f7288", .16, 0, None), "puddle": ("#4a4438", .03, 0, None),
+    "leafcore": ("#38502a", .9, 0, None), "dial": ("#efe2c4", .35, 0, None), "water": ("#3f8a8e", .04, 0, None), "sea": ("#2f7288", .16, 0, None), "puddle": ("#4a4438", .03, 0, None),"crushed ice": ("#dcebee", .35, 0, None),
     "far:land": ("#8d8a5e", .95, 0, None), "far:roof": ("#bd7a58", .9, 0, None), "far:hill": ("#8f9a80", 1, 0, None), "far:haze": ("#a3adad", 1, 0, None)}
 
 
@@ -41,8 +44,8 @@ def materials(g, sheets, used):
         sheet = "foliage" if name == "Grass" else name.split(":")[0]  # The game sways whatever is called Grass.
         if sheet in SHEETS:
             files = [f"{sheets}/{sheet}-{what}.webp" for what in ("colour", "normal", "orm")]
-            more = dict(alphaMode="MASK", alphaCutoff=.45, doubleSided=True) if sheet == "foliage" else {}
-            out[name] = g.material(name, (*TINTS.get(name, (1, 1, 1)), 1), 1, 1, files, **more)
+            more = dict(alphaMode="MASK", alphaCutoff=CUTOUTS[sheet], doubleSided=True) if sheet in CUTOUTS else {}
+            out[name] = g.material(name, (*TINTS.get(name, (1, 1, 1)), 1), SHINY.get(name, 1), 1, files, **more)
         elif name == "fall":
             out[name] = g.material(name, (.80, .93, .92, .45), .05, 0, alphaMode="BLEND")
         elif name == "clear":  # Glass in a window. The sun shines through whatever is see-through.

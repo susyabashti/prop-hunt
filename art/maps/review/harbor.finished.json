@@ -1,0 +1,58 @@
+{
+ "page": {
+  "title": "Finished harbor",
+  "about": "An old harbor at low tide on a warm evening, with a tarred tavern, a fish market, a boat shed, a ship lying on the sand between two piers, a lamp tower, and cellars with a smugglers' tunnel",
+  "place": "the harbor",
+  "heading": "The harbor tavern and pier",
+  "intro": "Map 3 as it could look when finished, on the layout of the plain blocks.",
+  "shotsLead": "These pictures use the light of the art book you approved. I made them outside the game, which will light the rooms in its own way.",
+  "lookAlt": "The approved pier: a dark tarred tavern with a grey shingle roof, teal shutters and a red door, grey planks with rope between the posts, string lights, and a town across the bay",
+  "lookLead": "The tarred boards, shingles, teal shutters, red door, ropes and string lights come from this picture, which you approved with the props. The walls, stairs and hiding places are exactly where they are in the plain blocks."
+ },
+ "rooms": [
+  [-12.6, -9.8, -2.4, -1.2, 0, 3.2, 0.6],
+  [-12.6, -9.8, -2.4, -1.2, 3.2, 6, 0.6],
+  [3, -9.8, 13, -1.2, 0, 3.2, 0.6],
+  [3, -9.8, 13, -1.2, 3.2, 6, 0.6],
+  [13, -9.8, 21, 2, 0, 6, 0.6],
+  [-21, -9.8, -16, -1, 0, 3.1, 0.6],
+  [-2, -13.6, 2.8, -11.1, 0, 2.8, 0.6],
+  [4.8, 12.9, 9.6, 15.2, 0, 2.7, 0.7],
+  [-20.4, 10.7, -16, 15.2, 0, 3.1, 0.6],
+  [-6.6, 4.4, -2.6, 9.2, 1, 3.3, 0.6],
+  [-6.6, 4.4, 6.6, 9.2, -3, 0.9, 0.6],
+  [-12.6, -9.8, 13, 1.4, -3.2, -0.3, 0.7]
+ ],
+ "stands": [
+  {"name": "Quay", "at": [9.4, 0, 1.3], "yaw": 1.62, "pitch": 0.02},
+  {"name": "Ship's deck", "at": [5.6, 1, 8.4], "yaw": 0.89, "pitch": 0.03},
+  {"name": "Tavern", "at": [-3.4, 0, -2.2], "yaw": 1.12, "pitch": -0.04},
+  {"name": "Fish market", "at": [11.6, 0, -7.0], "yaw": 2.09, "pitch": -0.08},
+  {"name": "Net loft", "at": [3.9, 3.4, -9.0], "yaw": -2.28, "pitch": -0.05},
+  {"name": "Lamp tower", "at": [-16.7, 3.4, 11.5], "yaw": -1.2, "pitch": -0.17},
+  {"name": "The sands", "at": [-8.8, -3, 3.2], "yaw": -2.06, "pitch": -0.02},
+  {"name": "Rum cellar", "at": [-2.6, -3, -0.4], "yaw": 0.99, "pitch": -0.06}
+ ],
+ "shots": [
+  ["quay", "The quay", "The street along the water between the ship and the houses"],
+  ["ship", "The old ship", "A wooden ship lying on the sand beside the pier, with string lights to her mast"],
+  ["deck", "On her deck", "The tavern and its balcony seen from the ship's deck"],
+  ["tavern", "The tavern", "A long red bar, striped tables and a stair in a panelled room"],
+  ["best", "The captain's room", "A bed, a rug and shelves in a green room"],
+  ["market", "The fish market", "Wide stone arches and blue stalls"],
+  ["stalls", "Between the stalls", "Four closed stalls with beds of ice"],
+  ["loft", "The net loft", "Fishing nets hanging under the beams"],
+  ["shed", "The boat shed", "A tall shed seen from its gallery"],
+  ["slip", "The slipway", "A broad ramp from the sands up into the boat shed"],
+  ["office", "The harbor office", "A counter, a chart of the bay and a rug"],
+  ["tower", "The lamp tower", "A white tower with a red lantern roof over the sea"],
+  ["lamproom", "The great lamp", "A brass lamp behind glass, and the bay beyond it"],
+  ["bay", "Across the bay", "Fishing boats, a town and a lighthouse in the evening sun"],
+  ["under", "Under the piers", "Posts, pools and rocks on the sand"],
+  ["hold", "The ship's hold", "Cargo under canvas between the ship's ribs"],
+  ["rum", "The rum cellar", "Great casks in a stone cellar"],
+  ["tunnel", "The smugglers' tunnel", "A low round passage between two cellars"],
+  ["ice", "The ice cellar", "Blocks of ice in a stone cellar"],
+  ["lane", "The back lane", "Painted houses and a smokehouse in a narrow lane"]
+ ]
+}

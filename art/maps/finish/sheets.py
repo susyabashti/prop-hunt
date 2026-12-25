@@ -22,6 +22,7 @@ from PIL import Image  # noqa: E402
 STONE, TRIM = "#b3a48c", "#cbb894"
 PAINT = dict(teal="#3f8f88", olive="#7d8a55", blue="#5f86a0", red="#a8543c")
 TOYS = dict(sage="#5e7f78", cherry="#c5352b", sun="#e0a63a", cobalt="#2b63c6", leaf="#4c8a4a")
+GREY, SILVER, TAR = ("#a08a70", "#93806a"), "#b3a28a", ("#55483f", "#5f5148", "#4b4039")   # The pier's boards and the tavern's.
 
 
 # ---------------------------------------------------------------- what lies on each sheet
@@ -151,6 +152,65 @@ def paving(w, h):
     flat(w, h, M.smooth("#4f463d", .92, bump=2.2), -.020)
 
 
+def siding(w, h):
+    """The tavern's walls: tarred boards that lie over each other like tiles, so that rain runs off."""
+    kinds = [M.timber(c, rough=.62, wear=.9, bump=1.3) for c in TAR]
+    n = 20
+    for i in range(n):
+        cut, first = rng().uniform(0, w), rng().uniform(.40, .60) * w
+        for x, length in ((cut, first), (cut + first, w - first)):
+            q = rng()
+            box(length * .997, h / n * 1.19, .055, kinds[q.randrange(3)], ((x + length / 2) % w, (i + .5) * h / n, -.036), (6, 0, 0), bevel=.012, wonk=.04, grain="x")
+            for end in (x + .06, x + length - .06):
+                shapes.bolt((end % w, (i + .38) * h / n, -.004), M.iron(tarnish=.9), .010, h=.4, seg=8)
+    flat(w, h, M.smooth("#241d19", .9), -.07)
+
+
+def pier(w, h):
+    """The deck of the pier: broad grey boards that sun and salt have split."""
+    kinds = [M.timber(c, rough=.79, wear=1.0, bump=1.5) for c in (*GREY, SILVER)]
+    n = 14
+    for i in range(n):
+        y, cut, first = (i + .5) * h / n, rng().uniform(0, w), rng().uniform(.40, .60) * w
+        for x, length in ((cut, first), (cut + first, w - first)):
+            q = rng()
+            box(length * .996, h / n * .94, .085, kinds[q.randrange(3)], ((x + length / 2) % w, y, -.045 + q.uniform(-.010, .006)), (q.uniform(-.8, .8), 0, 0), bevel=.018, wonk=.05, grain="x")
+            for end in (x + .08, x + length - .08):
+                for side in (-1, 1):
+                    shapes.bolt((end % w, y + side * .075, -.002), M.iron(tarnish=.9), .013, h=.4, seg=8)
+    flat(w, h, M.smooth("#1f1a17", .95), -.075)
+
+
+def sand(w, h):
+    """Wet sand that the tide has left in ripples, with a few shells and pebbles. `ripples` adds its waves afterwards."""
+    flat(w + .2, h + .2, M.smooth("#cfae7d", .80, mottle=1.4, bump=1.6), 0, -.1, -.1)
+
+
+def ripples(w, h, dots):
+    """How high the sand lies, for every dot of its picture. It repeats along both sides."""
+    y, x = np.mgrid[0:round(h * dots), 0:round(w * dots)] / dots
+    x, y = 2 * math.pi * x / w, 2 * math.pi * (h - y) / h
+    bend = 1.5 * np.sin(x + .7) + .9 * np.sin(2 * x + y + 2) + .7 * np.sin(x - 2 * y) + .35 * np.sin(5 * x + 2 * y + 1)
+    s = .5 + .5 * np.sin(20 * y + 2 * x + bend)
+    strong = .55 + .45 * np.sin(x + 2 * y + .4) * np.sin(2 * x - y + 1.3)
+    return .015 * strong * (s ** 1.5 + .12 * np.sin(41 * y - 3 * x + 2 * bend))
+
+
+def net(w, h):
+    """A fishing net, with holes where it has holes."""
+    cord = M.fibre("#c8a873", contrast=.8)
+    n = 9
+    for s in (-1, 1):
+        for i in range(-1, 2 * n + 1):
+            x = i * w / n
+            pts = [(x + s * t * w, t * h, .008 * s * math.sin(t * n * 2 * math.pi)) for t in np.linspace(-.1, 1.1, 61)]
+            shapes.tube([(a - (w if s > 0 else 0), b, c) for a, b, c in pts], .0085, cord, seg=6)
+    for i in range(2 * n + 1):
+        for j in range(2 * n + 1):
+            if (i + j) % 2 == 0:
+                shapes.ball(.017, cord, (i * w / n / 2, j * h / n / 2, 0), sub=2)
+
+
 def plaster(w, h):
     """Pale, so that each house can tint it. It runs on past the sides, to keep the edge out of the picture."""
     flat(w + .2, h + .2, M.plaster("#efe3cc", trowel=1.2), 0, -.1, -.1)
@@ -195,6 +255,19 @@ def metal(w, h):
 def fabric(w, h):
     strips("fabric", w, [("velvet", M.velvet("#8e2f3a"), .70, 1), ("plush", M.velvet("#1f7a74"), .48, 1), ("felt", M.canvas("#55804a", weave=.5), .48, 1),
                          ("paper", M.paper("#ead7ae"), .24, 1)])
+
+
+def wharf(w, h):
+    """Everything long and thin at the harbor: weathered posts and beams, shingles, white paint, and rope with its strands laid round each other."""
+    rough = lambda c, r, b: M.timber(c, rough=r, wear=1.0, bump=b)
+    strips("wharf", w, [("grey", rough(GREY[0], .78, 1.5), .30, 1), ("silver", rough(SILVER, .80, 1.5), .24, 1), ("shake", rough("#7f6a55", .85, 1.6), .24, 1), ("tar", rough(TAR[1], .62, 1.3), .24, 1),
+                        ("driftwood", rough("#c0a27a", .70, 1.3), .24, 1), ("wet", rough("#5d5145", .55, 1.8), .24, 1), ("white", M.painted("#e6d9bd", chips=.34, wear=1.1), .24, 1),
+                        ("rope", M.fibre("#cba56c"), .08, 1)])
+    _, y, high = STRIPS["wharf"][-1]
+    cord, n = M.fibre("#cba56c"), 31
+    for i in range(-5, round(n * 1.3)):                        # Three strands meet again after once round the rope.
+        x = i * w / n
+        shapes.tube([(x - w / n * .1, y - .003, -.002), (x + 1.5 * w / n, y + high / 2, .002), (x + w / n * 3.1, y + high + .003, -.002)], .0142, cord, seg=10)
 
 
 def stone(w, h):
@@ -290,11 +363,16 @@ SHEETS = {  # name: what lies on it, width and height in metres, pixels, the siz
     "planks": (planks, 2.4, 2.4, 1024, 1.5, "both"),
     "boards": (boards, 4, 4, 2048, 1.1, "both"),
     "paving": (paving, 4, 4, 2048, 1.5, "both"),
+    "siding": (siding, 4, 4, 2048, 1.3, "both"),
+    "pier": (pier, 4, 4, 2048, 1.1, "both"),
+    "sand": (sand, 4, 4, 2048, 1.6, "torus"),
+    "net": (net, 1, 1, 1024, .5, "holes"),
     "plaster": (plaster, 4, 4, 2048, 2.6, "torus"),
     "details": (details, 2, 2, 2048, 1.0, "blend"),
     "toys": (toys, 2, 2, 2048, 1.0, "blend"),
     "metal": (metal, 2, 2, 2048, 1.0, "blend"),
     "fabric": (fabric, 2, 2, 2048, 1.0, "blend"),
+    "wharf": (wharf, 2, 2, 2048, 1.0, "blend"),
     "stone": (stone, 2, 2, 2048, 1.0, "blend"),
     "clay": (clay, 1, 1, 1024, .45, "none"),
     "cloth": (cloth, 2, 2, 1024, 1.0, "blend"),
@@ -315,6 +393,7 @@ def flat(w, h, mat, z, y=0.0, x=0.0, wide=False, upright=False, tile=True):
     for i, v in enumerate(ob.data.vertices):
         c = v.co
         gco[i].vector = (c.x, shift[1], c.y + shift[2]) if upright else (c.y + shift[0], .4, c.x + shift[2])
+    ob.data.shade_flat()                                            # Or its normals would bend towards its sides.
     ob["flat"] = 1
     return ob
 
@@ -425,7 +504,7 @@ def make(name, out, scale=1.0, samples=24):
                 if n.bl_idname == "ShaderNodeTexNoise":
                     n.noise_dimensions = "4D"
                     t.links.new(w4.outputs["Fac"], n.inputs["W"])
-    if repeat == "both":  # The same blocks again on every side, so that nothing changes at the seam.
+    if repeat in ("both", "holes"):  # The same blocks again on every side, so that nothing changes at the seam.
         for dx in (-w, 0, w):
             for dy in (-h, 0, h):
                 if dx or dy:
@@ -437,7 +516,7 @@ def make(name, out, scale=1.0, samples=24):
     pictures = {}
     for what in ("colour", "normal", "orm"):
         channel(mats, what)
-        a = photograph(scene, wide, h, dots, samples if what != "normal" else max(4, samples // 2), alpha=repeat == "cutout")
+        a = photograph(scene, wide, h, dots, samples if what != "normal" else max(4, samples // 2), alpha=repeat in ("cutout", "holes"))
         if repeat == "blend":
             n, extra = round(w * dots), a.shape[1] - round(w * dots)
             t = np.linspace(0, 1, extra)[None, :, None]
@@ -451,7 +530,14 @@ def make(name, out, scale=1.0, samples=24):
     if name == "plaster":  # Quieter than on a prop, because a wall shows metres of it at once.
         mean = colour[..., :3].mean((0, 1))
         colour[..., :3] = mean + (colour[..., :3] - mean) * .55
-    if repeat == "cutout":
+    if name == "sand":
+        high = ripples(w, h, dots)
+        dy, dx = (np.roll(high, -1, i) - np.roll(high, 1, i) for i in (0, 1))
+        n[..., :2] += np.stack([-dx, dy], 2) * dots / 2
+        low = high / high.max()
+        colour[..., :3] *= (.66 + .42 * low)[..., None] * (1, .985, .96)
+        orm[..., 1] *= .52 + .55 * low                              # The troughs are still wet.
+    if repeat in ("cutout", "holes"):
         alpha = colour[..., 3:]
         clear = np.maximum(alpha, 1e-3)
         rgb = colour[..., :3] / clear

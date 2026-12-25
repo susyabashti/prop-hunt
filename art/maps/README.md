@@ -9,7 +9,7 @@ finished art is then generated from the same layout, so what is drawn and what i
 | `layout.py` | The parts every layout is made of, such as walls with openings, floors with holes, stairs and railings |
 | `build.py` | Writes `content/maps/<map>/map.json`, the file the match rules read. Refuses a stair where a Hunter would hit their head |
 | `finish/` | Makes `content/maps/<map>/map.glb`, the finished art, from the layout |
-| `review/` | The pages that show a map: `pack.py` for a layout, with its texts in `<map>.words.json`, and `pack_finished.py` for the finished art |
+| `review/` | The pages that show a map: `pack.py` for a layout, with its texts in `<map>.words.json`, and `pack_finished.py` for the finished art, with its texts, views and pictures in `<map>.finished.json` |
 
 ```bash
 python3 art/maps/build.py village                               # after every change to the layout
@@ -30,17 +30,21 @@ python3 art/maps/review/pack_finished.py village content/maps/village/map.glb bu
 
 | File in `finish/` | Holds |
 | :--- | :--- |
-| `sheets.py` | Eleven surface sheets, photographed straight down from the approved materials: paving, masonry, planks, foliage and so on |
+| `sheets.py` | 21 surface sheets, photographed straight down from the approved materials: paving, masonry, planks, painted wood, sand, foliage and so on |
 | `mesh.py`, `surfaces.py` | Making shapes that are laid out on those sheets, and the walls and floors, without the parts nobody can see |
 | `parts.py` | What is built more than once: windows, doors, shutters, awnings, roofs, railings, furniture, plants |
 | `builder.py` | The steps that are the same for every map |
-| `plaza.py` | What only the village has: its colours, its fountain, stalls and trees, and what stands around it |
+| `house.py` | What the workshop and the harbor share: panelled rooms, timber and rope railings, workbenches, rugs, lampshades |
+| `plaza.py`, `attic.py`, `pier.py` | What only the village, the workshop and the harbor have: their colours, their own pieces, and what stands around them |
 
 - A solid in the layout has a `part` name when `finish/` draws something other than a plain block for it. Whatever is
   drawn fills its solid: tables are draped and counters are closed, because the server hides what is behind a solid.
 - Furniture never quite fills its box, so walls and floors carry on behind and under it.
 - Decoration never looks like an object of the round. No loose pots, crates or chairs that are only for show.
-- Pieces are 8 metres or less and use one material each. The village has 660 of them and 650,000 triangles.
+- Pieces are 8 metres or less and use one material each. The village has 660 of them and 650,000 triangles, the workshop
+  610 and 730,000, the harbor 790 and 760,000.
+- What nobody in the map can see, such as the far slope of a roof, gets a plain sheet.
+- GitHub refuses files over 50 MB, and `make.py` prints how big the model is.
 - Grass is its own piece for each square, with the piece's origin at the height of its floor, and a material called
   `Grass`. The game sways it and bends it away from whoever walks through.
 - Water, down to the smallest puddle, is a solid made of `water` in the layout, so that steps and shots splash.
