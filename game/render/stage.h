@@ -53,7 +53,7 @@ PH_FN float3 stage_colour(Surface s, PH_IN GpuStage& g, float sunlit, float crev
     float sheen_amount = max(float(s.sheen.x), max(float(s.sheen.y), float(s.sheen.z)));
     if (sheen_amount > 0.f) ambient += float3(s.sheen) * around * (sheen_response(float(s.sheen_roughness), n_v) * crevice);
     if (float(s.coat) > 0.f) {
-        float cf = (0.04f + 0.96f * fifth_power(1.f - n_v)) * float(s.coat);
+        float cf = (0.04f + 0.96f * fifth_power(1.f - max(dot(s.coat_normal, s.view), 1e-3f))) * float(s.coat);
         ambient = ambient * (1.f - cf) + coat_mirrored * (cf * open * g.eye.w);
     }
     return colour + ambient;

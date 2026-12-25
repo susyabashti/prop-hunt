@@ -94,6 +94,7 @@ inline float3 stage_seen(StageVertex in, bool front, constant GpuMaterial& m, co
     Surface s;
     s.position = in.world;
     s.normal = n;
+    s.coat_normal = painted ? smooth_normal : n;
     s.tangent = unit_or(in.tangent.xyz - n * dot(in.tangent.xyz, n), float3(0));
     s.view = view;
     s.diffuse = mediump3(base * (1 - metallic));
@@ -113,9 +114,8 @@ inline float3 stage_seen(StageVertex in, bool front, constant GpuMaterial& m, co
     float3 q = (g.shadow * float4(in.world + smooth_normal * 0.012f, 1)).xyz;
     q.z -= 0.0004f;
     const float sunlit = stage_sunlit(q, 3.5f / t.shadow.get_width(), 16, in.position.xy, t.shadow);
-    const float3 r = reflect(-view, n);
-    const float3 coated = coat > 0 ? stage_mirrored(r, s.coat_roughness, t.around) : float3(0);
-    return stage_display(glow + stage_colour(s, g, sunlit, crevice, stage_mirrored(r, s.roughness, t.around), coated));
+    const float3 coated = coat > 0 ? stage_mirrored(reflect(-view, s.coat_normal), s.coat_roughness, t.around) : float3(0);
+    return stage_display(glow + stage_colour(s, g, sunlit, crevice, stage_mirrored(reflect(-view, n), s.roughness, t.around), coated));
 }
 
 fragment float4 stage_fragment(StageVertex in [[stage_in]], bool front [[front_facing]], constant GpuMaterial& m [[buffer(0)]], constant GpuStage& g [[buffer(1)]],

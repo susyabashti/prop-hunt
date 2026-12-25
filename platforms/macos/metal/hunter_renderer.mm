@@ -1,6 +1,7 @@
 #import "metal/hunter_renderer.h"
 
 #include <algorithm>
+#include <map>
 #include <vector>
 
 namespace ph {
@@ -31,6 +32,7 @@ bool HunterRenderer::start(id<MTLDevice> device, NSURL* shaders, NSURL* packed, 
     NSError* e = nil;
     id<MTLLibrary> library = [device newLibraryWithURL:shaders error:&e];
     if (!library) return fail(error, @"Could not prepare the Hunters", e);
+    if (!painter_.start(device, library, &e)) return fail(error, @"Could not prepare the finishes", e);
     bend_ = [device newComputePipelineStateWithFunction:[library newFunctionWithName:@"bend"] error:&e];
     if (!bend_) return fail(error, @"Could not prepare the Hunters", e);
 
@@ -118,21 +120,21 @@ std::shared_ptr<void> HunterRenderer::prepare(const HunterStage& stage, const st
                 if (!stop && !scene.images[i].painting) images[i] = pictures_->load(scene.images[i], nil);
             }
         });
-        if (stop) return nullptr;
+        // The weapon's pictures are painted here, by its finish.
+        std::map<const Painting*, PaintedSheets> painted;
         for (size_t i = 0; i < p->images.size(); ++i) {
-            if (scene.images[i].painting || p->images[i]) continue;
-            error = "Could not read the picture " + scene.images[i].name;
-            return nullptr;
+            const ImageFile& image = scene.images[i];
+            if (image.painting) {
+                const auto [sheets, is_new] = painted.try_emplace(image.painting.get());
+                NSError* e = nil;
+                if (is_new) sheets->second = painter_.paint_gently(*image.painting, *pictures_, stop, &e);
+                p->images[i] = sheets->second[size_t(image.sheet)];
+                if (!p->images[i] && !stop) return fail(error, @"Could not paint the weapon", e), nullptr;
+            }
+            if (stop) return nullptr;
+            if (!p->images[i]) return error = "Could not read the picture " + image.name, nullptr;
         }
         p->materials = scene.materials;
-        for (GpuMaterial& m : p->materials) {
-            if (!m.colour_image || !scene.images[m.colour_image - 1].painting || p->images[m.colour_image - 1]) continue;
-            m = {};  // Nobody has painted it, so it stays plain steel.
-            m.base_metallic = {0.30f, 0.30f, 0.32f, 0.85f};
-            m.rough_coat = {0.42f, 0, 0, 0};
-            m.sheen = {0, 0, 0, 0.5f};
-            m.emissive_alpha = {0, 0, 0, 1};
-        }
     }
     return p;
 }

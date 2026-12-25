@@ -6,6 +6,7 @@
 #include <memory>
 #include <string>
 
+#include "metal/finish_painter.h"
 #include "metal/pictures.h"
 #include "ui/hunter_show.h"
 
@@ -31,6 +32,7 @@ private:
 
     id<MTLDevice> device_;
     std::unique_ptr<PictureLoader> pictures_;
+    FinishPainter painter_;
     id<MTLComputePipelineState> bend_;
     id<MTLRenderPipelineState> shadow_solid_, shadow_holes_, solid_, holes_, ground_;
     id<MTLDepthStencilState> shadow_depth_, solid_depth_, ground_depth_;
