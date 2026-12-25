@@ -44,16 +44,22 @@ def metres(mat):
 
 class Mesh:
     def __init__(self):
-        self.parts = {}  # material: [positions, normals, uvs, triangles, count]
+        self.parts = {}  # material: [positions, normals, uvs, triangles, count, slack]
+        self.wheels = []  # What turns for ever: its own mesh, where its axle is, how it is turned at first, and seconds for one turn.
 
-    def put(self, mat, p, n, uv, tri):
+    def put(self, mat, p, n, uv, tri, slack=None):
+        """`slack` marks cloth that the wind moves: for each corner, how many metres hang free of what holds it.
+
+        It moves along its normals, and less than its slack. Below zero is cloth against a wall, which only moves away from that.
+        """
         p, n, uv = np.asarray(p, "f8").reshape(-1, 3), np.asarray(n, "f8").reshape(-1, 3), np.asarray(uv, "f8").reshape(-1, 2)
-        l = self.parts.setdefault(sheet_of(mat) if mat in STRIPS or mat in CELLS else mat, [[], [], [], [], 0])
+        l = self.parts.setdefault(sheet_of(mat) if mat in STRIPS or mat in CELLS else mat, [[], [], [], [], 0, []])
         l[0].append(p)
         l[1].append(n)
         l[2].append(uv)
         l[3].append(np.asarray(tri, "i8").reshape(-1, 3) + l[4])
         l[4] += len(p)
+        l[5].append(np.zeros(len(p)) if slack is None else np.broadcast_to(np.asarray(slack, "f8").ravel(), len(p)))
         return self
 
     def add(self, other, at=(0, 0, 0), turn=None, scale=None):
@@ -61,22 +67,29 @@ class Mesh:
         m = np.eye(3) if turn is None else np.asarray(turn, "f8")
         s = np.ones(3) if scale is None else np.asarray(scale, "f8")
         flip = np.linalg.det(m) * s.prod() < 0
-        for mat, p, n, uv, t in other.pieces():
+        for (mat, p, n, uv, t), slack in zip(other.pieces(), other.slacks()):
             k = n / s @ m.T
-            self.put(mat, p * s @ m.T + at, k / np.maximum(np.linalg.norm(k, axis=1, keepdims=True), 1e-9), uv, t[:, ::-1] if flip else t)
+            self.put(mat, p * s @ m.T + at, k / np.maximum(np.linalg.norm(k, axis=1, keepdims=True), 1e-9), uv, t[:, ::-1] if flip else t, slack * abs(s.prod()) ** (1 / 3))
+        assert not other.wheels or not flip and np.allclose(s, 1), "a wheel cannot be stretched"
+        self.wheels += [(w, m @ np.asarray(a, "f8") + at, m @ t, seconds) for w, a, t, seconds in other.wheels]
         return self
 
     def arrays(self, mat):
-        p, n, uv, tri, _ = self.parts[mat]
+        p, n, uv, tri = self.parts[mat][:4]
         return np.concatenate(p), np.concatenate(n), np.concatenate(uv), np.concatenate(tri)
 
     def pieces(self):
         """Every piece as it was put in: material, positions, normals, uvs, triangles."""
-        for mat, (p, n, uv, tri, _) in self.parts.items():
+        for mat, (p, n, uv, tri, _, _) in self.parts.items():
             first = 0
             for a, b, c, t in zip(p, n, uv, tri):
                 yield mat, a, b, c, t - first
                 first += len(a)
+
+    def slacks(self):
+        """The slack of every piece, in the same order."""
+        for part in self.parts.values():
+            yield from part[5]
 
     @property
     def triangles(self):
@@ -118,6 +131,14 @@ class Maker:
         inner, self.mesh = self.mesh, outer
         outer.add(inner, at, rot_y(yaw) if turn is None else turn, scale)
 
+    @contextmanager
+    def turning(self, seconds, at=(0, 0, 0), turn=None):
+        """Everything made inside turns round its own Z, once in so many seconds. Below zero it turns clockwise, seen from +Z."""
+        outer, self.mesh = self.mesh, Mesh()
+        yield self
+        inner, self.mesh = self.mesh, outer
+        outer.wheels.append((inner, np.asarray(at, "f8"), np.eye(3) if turn is None else np.asarray(turn, "f8"), seconds))
+
     # ---------------------------------------------------------------- where a surface lies on its sheet
 
     def _on_strip(self, mat, along, across, wrap=False):
@@ -153,6 +174,7 @@ class Maker:
         """A box with rounded edges, `at` its middle, or the middle of its base with `foot`.
 
         `grain` is the axis its picture runs along: the longest, unless given. `skip` leaves out hidden faces, such as "-y".
+        `taper` is how wide the top is, as a part of the base: one number, or one for X and one for Z.
         """
         size = np.asarray(size, "f8")
         b = min(bevel, size.min() * .45)
@@ -242,8 +264,8 @@ class Maker:
 
     # ---------------------------------------------------------------- round things
 
-    def grid(self, P, mat, uv, closed_u=False, sharp=False, flip=False):
-        """A surface through a grid of points, P[row][column], with smooth normals. `uv` is an array of the same shape."""
+    def grid(self, P, mat, uv, closed_u=False, sharp=False, flip=False, slack=None):
+        """A surface through a grid of points, P[row][column], with smooth normals. `uv` is an array of the same shape, and so is `slack` (see Mesh.put)."""
         P = np.asarray(P, "f8")
         rows, cols = P.shape[:2]
         du = np.gradient(P, axis=1) if not closed_u else (np.roll(P[:, :-1], -1, 1) - np.roll(P[:, :-1], 1, 1))
@@ -265,7 +287,7 @@ class Maker:
             tri, n = tri[:, ::-1], -n
         flat = P.reshape(-1, 3)
         area = np.linalg.norm(np.cross(flat[tri[:, 1]] - flat[tri[:, 0]], flat[tri[:, 2]] - flat[tri[:, 0]]), axis=1)
-        self.mesh.put(mat, flat, n.reshape(-1, 3), np.asarray(uv).reshape(-1, 2), tri[area > 1e-10])
+        self.mesh.put(mat, flat, n.reshape(-1, 3), np.asarray(uv).reshape(-1, 2), tri[area > 1e-10], slack)
         return self
 
     def tube(self, points, r, mat, sides=8, radii=None, caps=False):
@@ -325,7 +347,7 @@ class Maker:
 
     # ---------------------------------------------------------------- flat things
 
-    def face(self, corners, mat, uv=None, normal=None):
+    def face(self, corners, mat, uv=None, normal=None, slack=None):
         """A flat outline of three or more corners, listed anticlockwise from the front, or in any order if its `normal` is given."""
         P = np.asarray(corners, "f8")
         n = unit(np.cross(P[1] - P[0], P[2] - P[0])) if normal is None else unit(normal)
@@ -336,7 +358,7 @@ class Maker:
             f = self._on_strip(mat, np.ptp(s), np.ptp(t))
             uv = f((s - s.min()) / max(np.ptp(s), 1e-6), (t - t.min()) / max(np.ptp(t), 1e-6))
         back = np.dot(np.cross(P[1] - P[0], P[2] - P[0]), n) < 0
-        self.mesh.put(mat, P, np.tile(n, (len(P), 1)), uv, [[0, i + 1, i] if back else [0, i, i + 1] for i in range(1, len(P) - 1)])
+        self.mesh.put(mat, P, np.tile(n, (len(P), 1)), uv, [[0, i + 1, i] if back else [0, i, i + 1] for i in range(1, len(P) - 1)], slack)
         return self
 
 

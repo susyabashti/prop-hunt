@@ -199,6 +199,18 @@ static void eyes_adjust_to_the_dark() {
     CHECK(0.3f * kitchen.adjust(0.3f, 1, {}, 0) > 0.05f * cellar.adjust(0.05f, 1, {}, 0), "a cellar looks brighter than a kitchen");
     // A new life somewhere else, or a cut to another camera, does not start blinded.
     CHECK(fast.adjust(1, 1, {20, 0, 0}, 1 / 240.f) == 1, "a jump took time to adjust");
+
+    // A dim hall brightens at any time of day, also when the whole map is indoors. The village's plaza never does.
+    const float plaza[kPhaseCount] = {1.12f, 1.0f, 0.78f}, hall[kPhaseCount] = {0.12f, 0.12f, 0.08f};
+    Scene s = make_greybox(GreyboxLoad::kNormal);
+    for (int i = 0; i < kPhaseCount; ++i) {
+        s.daylight.set(Phase(i));
+        const float open = make_frame(s, s.daylight.look(), {}, 1600, 1000, 0, 0, nullptr).open_average.w;
+        CHECK(abs(open / plaza[i] - 1) < 0.1f, "phase %d is %.2f bright out of doors", i, open);
+        EyeAdjustment outside, inside;
+        CHECK(outside.adjust(plaza[i], open, {}, 0) == 1 && inside.adjust(hall[i], open, {}, 0) > 2.5f, "a hall in phase %d is %.2f times brighter", i,
+              inside.adjust(hall[i], open, {}, 0));
+    }
 }
 
 static void only_hunters_get_the_edge_light() {
