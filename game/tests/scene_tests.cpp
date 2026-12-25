@@ -144,7 +144,8 @@ void shows_the_match(Team team, bool finished) {
         // Each object has at least one piece, also when it is see-through.
         const int objects = int(s.things().size()) + (s.me().alive && s.me().team == Team::kProps);
         CHECK(plain >= objects + clutter.size(), "%d pieces for %d objects and %d small things", plain, objects, clutter.size());
-        CHECK(length(show->camera().position - view.at) == 0 && show->camera().field_of_view <= 80, "the camera is somewhere else");
+        CHECK(length(show->camera().position - view.at) == 0 && show->camera().field_of_view < 84.1f, "the camera is somewhere else");
+        if (picture && std::strcmp(picture, "sliding") == 0) CHECK(s.me().slide_for > 0 && s.me().low > 0.9f && show->camera().roll > 0, "no slide after %.1f m/s", length(s.me().motion.velocity));
         if (picture && std::strstr(picture, "firing")) {
             const long fire = std::count_if(scene.sprites.begin(), scene.sprites.end(), [&](const GpuSprite& p) {
                 return int(p.look.x) == PH_SPRITE_FIRE && length(p.at_size.xyz() - view.at) < 2;
@@ -282,6 +283,42 @@ void hunters_have_their_own_models() {
     CHECK(!figures.muzzle(4, at, along), "a muzzle of someone out of sight");
 }
 
+// Films of a Hunter keep it in the middle of the picture, and it does what was asked.
+void films_follow_the_star() {
+    for (const auto& [moves, from] : {std::pair("slide", "side"), {"slide", "eyes"}, {"run", "front"}, {"slide-jump", "still"}, {"slide-shoot", "behind"}}) {
+        Scene scene;
+        std::string error;
+        const std::unique_ptr<MatchScene> show = MatchScene::create(PH_CONTENT, MapId::kVillage, nullptr, scene, error);
+        CHECK(show, "%s", error.c_str());
+        if (!show) return;
+        Film film;
+        film.moves = moves, film.from = from;
+        const bool own = film.from == "eyes", runs = film.moves == "run", jumps = film.moves == "slide-jump";
+        int frames = 0, slides = 0, off = 0, flies = 0;
+        float went = 0;
+        float3 last;
+        const bool shot = shoot_film(PH_CONTENT, film, scene, *show, [&](const Session& s, const char* name) {
+            if (!name) return;
+            float3 at = s.me().motion.position;
+            bool sliding = s.me().slide_for > 0, grounded = s.me().motion.grounded;
+            float nearest = 1e9f;
+            for (const Client::Figure& f : s.hunters()) {
+                const float3 way = f.position + float3(0, 0.85f, 0) - show->camera().position;
+                if (own || length(way) > nearest) continue;
+                nearest = length(way), at = f.position, sliding = f.sliding, grounded = f.grounded;
+                off += dot(normalize(way), look_direction(show->camera())) < 0.95f;
+            }
+            if (frames) went += length(at - last);
+            last = at;
+            ++frames, slides += sliding, flies += !grounded;
+        }, error);
+        CHECK(shot, "%s", error.c_str());
+        CHECK(frames == 99 && went > 14 && went < 20 && off == 0, "%s from %s: %d frames, %.1f m, out of the picture in %d", moves, from, frames, double(went), off);
+        CHECK(runs ? slides == 0 : slides > (jumps ? 9 : 20) && slides < 30, "%s from %s: slides in %d frames", moves, from, slides);
+        CHECK((flies > 8) == jumps, "%s from %s: in the air in %d frames", moves, from, flies);
+    }
+}
+
 }  // namespace
 
 // Everyone's own finishes, with a renderer that takes a while to paint them.
@@ -375,5 +412,6 @@ int main(int argc, char** argv) {
         shows_the_match(Team::kHunters, false);
     }
     if (part.empty() || part == "prop") shows_the_match(Team::kProps, true);
+    if (part.empty() || part == "films") films_follow_the_star();
     return report();
 }

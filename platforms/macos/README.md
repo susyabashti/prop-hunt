@@ -23,6 +23,7 @@ The program is inside the app at `Contents/MacOS/A Fistful of Props`.
 | `--input-test` | Sends key, mouse and resize events through the window, walks through the menus and checks the result |
 | `--play-test` | Clicks through the menus into a real match, moves about as a Prop and leaves again, in real time. The sound runs too, but only silence reaches the speakers |
 | `--match-pictures folder --side prop` | Plays a fixed round without a window and saves pictures of it, as a `hunter` or a `prop`. Add `--no-hud` to leave out the interface, `--quick` to skip most of the frames in between, and `--hunter-is nonna`, `--gloves id`, `--finish id` or `--wear 0.4` to dress for it |
+| `--match-film folder --moves slide` | Films one Hunter who runs and slides, without a window: 30 pictures for each second. `--moves` can also be `run`, `slide-shoot` or `slide-jump`, and `--from` where it is filmed from: `side`, `front`, `behind`, `still` or the Hunter's own `eyes`. Choose with `--map`, `--weapon ak-47`, `--hunter-is`, `--gloves` and `--finish` |
 | `--match-benchmark --side prop` | Times that round |
 | `--effects-pictures folder` | Saves a few moments of every effect: smoke, debris, splashes and the rest |
 | `--effects-benchmark` | Times the effects at their busiest, and fails if they are over their budget |

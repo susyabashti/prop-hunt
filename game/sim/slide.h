@@ -9,8 +9,9 @@ namespace ph {
 
 struct Slide {
     float push = 1.55f;            // The fastest it gets on flat ground, times walking speed.
-    float drop = 0.14f;            // Seconds from the last stride until the hip is on the ground. It gains speed until then.
-    float friction = 0.55f;        // Cloth and leather on stone.
+    float drop = 0.14f;            // Seconds the last stride pushes. It gains speed until then.
+    float hip = 0.30f;             // Seconds until the hip meets the ground, as in the clips of the Hunters. Boot and shin come first.
+    float friction = 0.60f;        // Cloth and leather on stone, with the whole weight on it.
     float ends = 3.2f;             // Metres per second. Any slower and the Hunter gets up.
     float fastest = 9.f;           // Downhill.
     float steer = radians(40);     // How far it can turn in a second.
@@ -20,8 +21,9 @@ struct Slide {
     float rest = 0.6f;             // Seconds on the ground before the next one.
     float shortest = 0.25f;        // Seconds before a second press ends it.
 
-    float eye = 0.95f;             // Metres above the ground. Standing it is kHunterEye.
-    float down = 0.15f, up = 0.28f;  // Seconds for the eye to get there and back.
+    float eye = 0.80f;             // Metres above the ground. Standing it is kHunterEye.
+    float down = 0.25f, up = 0.28f;  // Seconds for the eye to get there and back.
+    float regain = 9.f;            // Metres per second each second while getting up: the foot ahead stands still on the ground meanwhile.
 };
 
 // The speed after one step of a slide that has gone on for `seconds`: `across` metres over the ground and `rise` metres up,

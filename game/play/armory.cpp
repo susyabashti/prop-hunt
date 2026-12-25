@@ -157,6 +157,7 @@ std::shared_ptr<const Model> first_person_weapon(const std::string& content, int
     auto out = std::make_shared<Model>(*parts);
     dress(*out, paint, id, plan);
     Model worn = *hands;
+    settle(worn, "broad", looks->breadth(hunter));
     dress(worn, glove_paint, pair.gloves, pair);
     join(*out, worn);
     join(*out, *arms);

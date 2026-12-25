@@ -27,16 +27,22 @@ function moves(stage, keys) {
   });
   list.fit = w => list.forEach(b => { if (LOADS.includes(b.move)) b.hidden = melee(w); if (b.move === 'fire') b.firstChild.textContent = melee(w) ? 'Swing' : 'Fire'; }); list.fit(stage.state.weapon); return list;
 }
+// See how a hand holds the weapon, from close by. Pressing again goes back to the player's own view.
+const HANDS = [['Right hand', { at: ['trigger', 'grip'], yaw: -72, pitch: 6 }], ['Left hand', { at: ['support'], yaw: 62, pitch: -8 }]];
+function grips(stage) {
+  const list = HANDS.map(([name, around], k) => button(name, () => { const on = stage.around !== around; stage.walk(on ? around : null); press(list, on ? k : -1); }, false));
+  list.fit = w => { list[1].hidden = !stage.held || melee(w); list[0].hidden = !stage.held; if (list[1].hidden && stage.around === HANDS[1][1]) stage.walk(null); press(list, HANDS.findIndex(h => h[1] === stage.around)); }; return list;
+}
 // "In your hands" or "By itself"
-function views(stage, close) {
-  const box = make('div', 'views'), names = [['In your hands', true], ['By itself', false]], show = held => { press(list, held ? 0 : 1); close.hidden = held; };
+function views(stage, close, hands) {
+  const box = make('div', 'views'), names = [['In your hands', true], ['By itself', false]], show = held => { press(list, held ? 0 : 1); close.hidden = held; hands?.fit(stage.state.weapon); };
   const list = names.map(([name, held]) => button(name, () => { stage.hold(held); show(held); }, stage.held === held)); stage.onhold = show; close.hidden = stage.held; box.append(...list); return box;
 }
 
 // ---- bench
 const bench = new Stage($('bench-stage'), { weapon: weapon('ak-47'), finish: finish('kraken'), hunter: HUNTERS[0], gloves: HUNTERS[0].own }, { still: shot('hands-ak-47'), sweep: false, held: true, sharp: true }); $('bench-stage').classList.add('held');
 const plate = make('p', 'plate'); plate.setAttribute('aria-live', 'polite');
-const weaponRow = new Map(), finishRow = new Map(), gloveRow = new Map(), hunterRow = new Map(); let patternButton, benchMoves;
+const weaponRow = new Map(), finishRow = new Map(), gloveRow = new Map(), hunterRow = new Map(); let patternButton, benchMoves, hands;
 function show(change) {
   // whoever holds the weapon wears their own gloves until you pick a pair
   const { hunter: was, gloves: worn } = bench.state, now = change.hunter || was; if (change.gloves === 'own' || !change.gloves && worn === was.own) change = { ...change, gloves: now.own };
@@ -44,11 +50,11 @@ function show(change) {
   plate.innerHTML = `<b>${w.name}${f ? ', ' + f.name : ''}</b><span>${f ? family(f).name : 'Plain, as issued'}. ${tier(wear).name}, ${wear.toFixed(2)}${f?.seeded ? `. Pattern ${Math.round(seed * 100)}` : ''}</span><span>${h.name}, ${own ? g.name : g.cut ? g.name + ' gloves' : `${g.name}, ${g.plain}`}</span>`;
   for (const [row, id] of [[weaponRow, w.id], [finishRow, f?.id || 'stock'], [gloveRow, own ? 'own' : g.id], [hunterRow, h.id]]) row.forEach((b, k) => b.setAttribute('aria-pressed', k === id));
   const mine = gloveRow.get('own'); if (mine) { mine.style.backgroundImage = `url(assets/shots/sw-${h.own.id}.webp)`; mine.title = `${h.own.name}, ${h.name}'s own`; mine.setAttribute('aria-label', mine.title); }
-  if (patternButton) patternButton.hidden = !f?.seeded && g.family !== 'patina'; benchMoves?.fit(w);
+  if (patternButton) patternButton.hidden = !f?.seeded && g.family !== 'patina'; benchMoves?.fit(w); hands?.fit(w);
 }
 {
-  const close = closer(bench), slow = button('Slow motion', b => { bench.rate = bench.rate < 1 ? 1 : .3; b.setAttribute('aria-pressed', bench.rate < 1); }, false); benchMoves = moves(bench, true);
-  const over = make('div', 'over'); over.append(...benchMoves, slow, close); $('bench-stage').append(plate, views(bench, close), over);
+  const close = closer(bench); hands = grips(bench); const slow = button('Slow motion', b => { bench.rate = bench.rate < 1 ? 1 : .3; b.setAttribute('aria-pressed', bench.rate < 1); }, false); benchMoves = moves(bench, true);
+  const over = make('div', 'over'); over.append(...benchMoves, slow, ...hands, close); $('bench-stage').append(plate, views(bench, close, hands), over);
   addEventListener('keydown', e => { const id = KEYS[e.key.toLowerCase()]; if (id && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat && !/TEXTAREA|SELECT/.test(e.target.tagName) && bench.visible && !(LOADS.includes(id) && melee(bench.state.weapon))) bench.play(id); });
 
   const swatches = (list, row, pick) => { const el = make('div', 'swatches'); list.forEach(([id, name]) => { const b = button('', () => pick(id), false); b.style.backgroundImage = `url(assets/shots/sw-${id}.webp)`; b.title = name; b.setAttribute('aria-label', name); row.set(id, b); el.append(b); }); return el; };
@@ -66,7 +72,7 @@ function show(change) {
 const toBench = change => { show(change); bench.hold(true); bench.onhold(true); $('bench').scrollIntoView(); };
 
 // ---- weapons
-const HELD_BY = { mp5: 'nonna', 'm4a1-s': 'tinker', 'ak-47': 'harbormaster', 'remington-870': 'marshal', 'desert-eagle': 'harbormaster', karambit: 'tinker', mallet: 'nonna' };
+const HELD_BY = { mp5: 'nonna', 'm4a1-s': 'tinker', 'ak-47': 'harbormaster', 'remington-870': 'marshal', 'desert-eagle': 'detective', karambit: 'lookout', mallet: 'strongman' };
 WEAPONS.forEach(w => {
   const a = make('a', '', `<img src="${shot('side-' + w.id)}" alt="">${w.name}`); a.href = '#' + w.id; a.style.setProperty('--mm', w.length); $('rack').append(a);
   const el = make('article', 'item'), box = make('div', 'stage'), info = make('div', 'info', `<div><h3>${w.name}</h3></div><p>${w.slot}. ${w.role}</p><dl><div><dt>How it handles</dt><dd>${w.feel}</dd></div><div><dt>Look for</dt><dd>${w.look}</dd></div><div><dt>In your hands</dt><dd>${w.works} Held here by ${hunter(HELD_BY[w.id]).name}.</dd></div></dl>`);
@@ -80,9 +86,9 @@ WEAPONS.forEach(w => {
   const s = new Stage(box, { hunter: now, gloves: now.own, sleeves: true }, { still: shot('arms-' + now.id) });
   const cards = HUNTERS.map((h, i) => button(`<img src="${shot('arms-' + h.id)}" alt="" loading="lazy">${h.name}<span>${h.own.note}</span>`, () => { now = h; s.set({ hunter: h, gloves: h.own }); press(cards, i); }, !i)); set.append(...cards);
   const over = make('div', 'over'); over.append(closer(s), button('Try on the bench', () => toBench({ hunter: now, gloves: 'own' }))); box.append(over); left.append(box, set);
-  const info = make('div', 'info', `<div><h3>Arms and own gloves</h3></div><p>These follow the four Hunters in the art book, so you see the same person when you look down as other players see from outside.</p><dl><div><dt>Own gloves</dt><dd>What a Hunter wears until you equip another pair. Any pair fits any Hunter.</dd></div><div><dt>Sleeves</dt><dd>They end where they end on the Hunter, and stay when you change gloves.</dd></div><div><dt>Bare skin</dt><dd>Open knuckles and fingertips take the Hunter's own skin.</dd></div></dl>`);
+  const info = make('div', 'info', `<div><h3>Arms and own gloves</h3></div><p>These follow the Hunters in the art book, so you see the same person when you look down as other players see from outside. The Strongman has two crossed hooks tattooed on the right arm, and the Lookout has a compass on the left one. Try either of them on the bench with any weapon.</p><dl><div><dt>Own gloves</dt><dd>What a Hunter wears until you equip another pair. Any pair fits any Hunter, whatever the size of their hands.</dd></div><div><dt>Sleeves</dt><dd>They end where they end on the Hunter, and stay when you change gloves. A watch or a tattoo stays too.</dd></div><div><dt>Bare skin</dt><dd>Open knuckles and fingertips take the Hunter's own skin.</dd></div></dl>`);
   const wear = slider('Glove wear', 1, .01, .02, v => { s.set({ wear: v }); return `${tier(v).name}, ${v.toFixed(2)}`; }); wear.input.style.setProperty('--track', WEAR_TRACK);
-  info.append(wear, review('arms', 'Arms and own gloves', 'What should change? Name the Hunter if it is just one.')); el.append(left, info); $('hunter-items').append(el);
+  info.append(wear, review('arms-strongman-lookout', 'Arms of the Strongman and the Lookout', 'What should change? Name the Hunter if it is just one.')); el.append(left, info); $('hunter-items').append(el);
 }
 
 // ---- gloves

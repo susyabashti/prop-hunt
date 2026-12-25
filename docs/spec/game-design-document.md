@@ -109,9 +109,9 @@ Physics must balance **playful toy-like responsiveness** with **predictable, fai
 ### A2. Hunter Slide
 Asked for by Eran on 2026-12-25: Hunters slide as in *Call of Duty*, and both the animation and the physics look realistic. Props cannot slide.
 * **In and out:** Only out of a run (`C`, or the right face button on a controller). It ends by itself once it is slower than a fast walk, or sooner with a second press, by pulling back or by jumping out of it. Asked for in the air, it begins on landing.
-* **Speed:** The body goes down and gains a little speed, from 6.6 to 7.1 m/s with a primary weapon, then clothes and boots rub it away: about 4.7 metres in 0.85 seconds on flat ground. Downhill goes further and faster, uphill less far. The edges of stairs give nothing back.
+* **Speed:** The body goes down and gains a little speed, from 6.6 to 7.1 m/s with a primary weapon, then clothes and boots rub it away: about 4.9 metres in 0.87 seconds on flat ground. Downhill goes further and faster, uphill less far. The edges of stairs give nothing back.
 * **Control:** It goes where the body was going. The player looks around freely, steers only a little (40° in a second), and may shoot, aim and reload.
-* **Fairness:** One slide after another is slower than running. The eye comes down from 1.62 to 0.95 metres, the body that bumps into things stays as tall as it is, so nobody slips under anything.
+* **Fairness:** One slide after another is slower than running. The eye comes down from 1.62 to 0.80 metres in a quarter of a second, the body that bumps into things stays as tall as it is, so nobody slips under anything.
 * **Where:** Every number is in `game/sim/slide.h`, and `game/tests/slide_tests.cpp` holds the rules to them.
 
 ### B. Hitboxes, Hurtboxes & Fairness Rules

@@ -50,7 +50,9 @@ export class Stage {
   }
   drop() { this.look?.free(); this.pair?.free(); this.look = this.pair = null; this.clip = null; this.effects?.clear(); }
   set(change) { Object.assign(this.state, change); this.label(); if (this.wanted) return this.refresh(); }
-  async hold(yes) { if (this.held === yes) return; this.held = yes; this.yaw = this.pitch = 0; this.clip = null; this.effects?.clear(); this.label(); this.el.classList.toggle('held', yes); if (this.wanted) await this.refresh(); }
+  // Look at one hand from outside: { at: [sockets], yaw, pitch }, or nothing for the player's own view. Dragging walks round it.
+  walk(around) { this.around = around; this.yaw = this.pitch = 0; this.touch(); }
+  async hold(yes) { if (this.held === yes) return; this.held = yes; this.around = null; this.yaw = this.pitch = 0; this.clip = null; this.effects?.clear(); this.label(); this.el.classList.toggle('held', yes); if (this.wanted) await this.refresh(); }
   async refresh() {
     const turn = this.turn = (this.turn || 0) + 1, { weapon, finish, gloves, hunter, sleeves, wear, seed } = this.state; if (!studio) return;
     const wide = this.el.clientWidth * Math.min(devicePixelRatio || 1, 2), size = this.sharp && wide > 1700 && fine.matches ? 4096 : wide > 900 || this.held ? 2048 : 1024;
@@ -85,7 +87,7 @@ export class Stage {
   step(dt) {
     const held = this.held && this.clips && this.pair && this.state.weapon, idle = !calm.matches && lag < 60; this.time += dt * this.rate;
     if (held && this.firing && !(this.clip?.name === 'fire' && this.time - this.clip.from < this.state.weapon.beat)) this.play('fire');
-    const back = held && !this.isDown() && Math.abs(this.yaw) + Math.abs(this.pitch) > .05, moving = this.clip || this.effects?.busy || back || Math.abs(this.close - this.closeTo) > .002 || this.time - this.mixFrom < .3;
+    const back = held && !this.around && !this.isDown() && Math.abs(this.yaw) + Math.abs(this.pitch) > .05, moving = this.clip || this.effects?.busy || back || Math.abs(this.close - this.closeTo) > .002 || this.time - this.mixFrom < .3;
     if (!idle && !moving && !this.dirty) return false; this.dirty = false;
     this.close += (this.closeTo - this.close) * (calm.matches ? 1 : 1 - Math.exp(-dt * 8)); if (back) { const k = Math.exp(-dt * 7); this.yaw *= k; this.pitch *= k; }
     if (idle) this.clock += dt * this.rate; const sway = idle ? Math.sin(this.clock * .6) : 0, drift = idle && this.sweep && !held ? 34 * Math.sin(this.clock * .5) : 0;
@@ -101,9 +103,9 @@ export class Stage {
     let c = this.clip; const done = () => c && this.time - c.from >= this.clips.clips[c.name].length;
     while (done() && c.next.length) c = this.clip = { name: c.next[0], next: c.next.slice(1), from: c.from + this.clips.clips[c.name].length, seen: -1, ease: 0 };
     if (done()) { this.hands.hold(); this.clip = c = null; this.mixFrom = this.time; this.rested = true; }
-    const [name, time] = c ? [c.name, this.time - c.from] : IDLE, over = c ? c.ease : .14, since = this.time - (this.mixFrom ?? -9), t = this.clock, look = v => 13 * Math.tanh(v / 40);
+    const [name, time] = c ? [c.name, this.time - c.from] : IDLE, over = c ? c.ease : .14, since = this.time - (this.mixFrom ?? -9), t = this.clock, look = v => this.around ? 0 : 13 * Math.tanh(v / 40);
     const view = { mix: over ? smooth(Math.min(1, since / over)) : 1, yaw: -look(this.yaw) + (idle ? .22 * Math.sin(t * .7) : 0), pitch: -look(this.pitch) * .7 + (idle ? .16 * Math.sin(t * 1.4) : 0), y: idle ? .0012 * Math.sin(t * 1.4 + 1) : 0, x: idle ? .0008 * Math.sin(t * .7 + 2) : 0 };
-    Object.assign(pose, { hands: this.hands, gloves: this.pair, set: this.clips, clip: name, time, view, effects: this.effects, now: this.time, calm: calm.matches });
+    Object.assign(pose, { hands: this.hands, gloves: this.pair, set: this.clips, clip: name, time, view, effects: this.effects, now: this.time, calm: calm.matches, around: this.around && { at: this.around.at, yaw: this.around.yaw - this.yaw, pitch: limit(this.around.pitch + this.pitch, 80) } });
   }
   // Let the moments of a clip set off flash, smoke and brass. Shown from the next picture on.
   answer() {

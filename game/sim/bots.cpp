@@ -171,11 +171,11 @@ bool Bot::follow(const Match& match, const Actor& me, Input& in, bool sprint) {
     if (stuck_ > 2.5f) return blocked();
     in.set_move(stick);
     if (sprint && stick.y > 0.5f) in.buttons |= kSprint;
-    // Hunters slide now and then, where there is room for it.
-    if (sprint && me.team == Team::kHunters && match.now() >= next_slide_ && steer_ == 0 && stick.y > 0.95f && length(me.motion.velocity) > 5.5f) {
+    // Hunters slide now and then, where there is room for it and nothing to keep an eye on.
+    if (sprint && me.team == Team::kHunters && !target_ && match.now() >= next_slide_ && steer_ == 0 && stick.y > 0.95f && length(me.motion.velocity) > 5.5f) {
         const bool room = straight_ahead(me) > 6.5f;
         if (room) in.buttons |= kSlide;
-        next_slide_ = match.now() + Tick(ticks(room ? 7 + 20 * random() : 0.5f));
+        next_slide_ = match.now() + Tick(ticks(room ? 15 + 30 * random() : 0.5f));
     }
     return false;
 }

@@ -13,12 +13,13 @@ constexpr float kSteepest = 1.2f;  // Up for each metre across. Whatever is stee
 float slid(const Slide& slide, float speed, float walking, float seconds, float across, float rise) {
     const float peak = slide.push * walking;
     if (seconds <= slide.drop) {
-        // Still going down. A run is about 1.43 times as fast as walking, and the fall of the body makes up the rest.
+        // Still pushing. A run is about 1.43 times as fast as walking, and the fall of the body makes up the rest.
         const Gait gait;
         const float gain = (slide.push - gait.sprint / gait.walk) * walking / slide.drop;
         if (speed < peak) speed = min(peak, speed + gain * kStepSeconds);
     } else {
-        speed = max(0.f, speed - slide.friction * kEarth * kStepSeconds);
+        const float weight = smoothstep(slide.drop, slide.hip, seconds);  // On the ground already.
+        speed = max(0.f, speed - weight * slide.friction * kEarth * kStepSeconds);
     }
     // Falling off the edge of a stair ends in a bump and pushes nobody on. Climbing one costs all it costs.
     const float gained = rise < -kSteepest * across - 0.01f ? 0.f : -rise;

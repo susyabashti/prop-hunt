@@ -72,7 +72,7 @@ const StaticSolid floor_below{{SolidShape::Kind::kBox, {200, 1, 200}}, {{0, -1, 
 
 // Flat until 6 metres ahead, then a slope that rises `grade` metres for each metre.
 std::vector<StaticSolid> with_slope(float grade) {
-    const float tilt = atan2(grade, 1);
+    const float tilt = ph::atan2(grade, 1);
     const Quat turn = around({1, 0, 0}, tilt);
     const float3 edge(0, 0, -6);
     return {{{SolidShape::Kind::kBox, {200, 1, 106}}, {{0, -1, 47}, {}}, Material::kStone},
@@ -94,7 +94,7 @@ void a_slide_on_flat_ground() {
     printf("flat: %.1f m/s, up to %.2f, %.2f s, %.2f m, eye at %.2f m\n", before, s.fastest, s.seconds, s.metres, s.lowest);
     CHECK(s.fastest > 7.0f && s.fastest < 7.2f, "%.2f m/s", s.fastest);
     CHECK(s.seconds > 0.75f && s.seconds < 1.0f && s.metres > 4.2f && s.metres < 5.2f, "%.2f s, %.2f m", s.seconds, s.metres);
-    CHECK(s.lowest < 0.96f && s.lowest > 0.9f, "the eye was at %.2f m", s.lowest);
+    CHECK(s.lowest < 0.81f && s.lowest > 0.79f, "the eye was at %.2f m", s.lowest);
     CHECK(r.count(What::kSlide) == 1 && r.count(What::kFootstep) == steps, "%d slides, %d footsteps", r.count(What::kSlide), r.count(What::kFootstep) - steps);
     // Up again and back to a run, without a jolt.
     float last = r.speed(), worst = 0;
@@ -195,7 +195,7 @@ void it_goes_where_the_body_goes() {
     s.run(), s.press(kSlide), s.step(2);
     s.in.set_move({0.7f, 0.7f});
     s.step(30);
-    const float turned = atan2(s.a.motion.velocity.x, -s.a.motion.velocity.z) * 180 / kPi;
+    const float turned = ph::atan2(s.a.motion.velocity.x, -s.a.motion.velocity.z) * 180 / kPi;
     CHECK(turned > 14 && turned < 24, "turned by %.0f degrees", turned);
 }
 
@@ -212,7 +212,7 @@ void hands_stay_free() {
     CHECK(r.sliding() && r.count(What::kShot) > 0 && r.a.reload_left > 0, "%d shots, reload %.2f", r.count(What::kShot), r.a.reload_left);
     const Event* shot = nullptr;
     for (const Event& e : r.heard) shot = e.what == What::kShot ? &e : shot;
-    CHECK(shot && shot->at.y < 1.05f, "the shot left from %.2f m up", shot ? shot->at.y : 0);
+    CHECK(shot && shot->at.y < 0.9f, "the shot left from %.2f m up", shot ? shot->at.y : 0);
 }
 
 // Neither one slide after another nor hopping out of each gets anywhere much sooner than running.
