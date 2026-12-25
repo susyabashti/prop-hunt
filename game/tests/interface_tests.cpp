@@ -444,6 +444,7 @@ void many_hunters_fit() {
                 whole = s.rect.y - s.rect.w >= 175 && s.rect.y + s.rect.w <= 815 && s.rect.x - s.rect.z > 40 && s.rect.x + s.rect.z < 380;
             }
             CHECK(whole && cards <= 24, "%d of %d is out of sight, with %d cards drawn", i, count, cards);
+            if (count <= 8) CHECK(cards == count, "%d of %d are in sight at once", cards, count);
             g.press(Key::kRight);
         }
         CHECK(g.ui.on_show().hunter == 0, "all the way round");

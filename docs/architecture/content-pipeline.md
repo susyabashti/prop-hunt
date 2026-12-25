@@ -65,6 +65,7 @@ picture of their gloves from the model.
   a calm stand that loops, and `picked-<weapon>`, a greeting that ends where the idle begins. Without the file they
   stand as `idle` in their model has them. A clip's extras may hold `faces`, a list of `name`, `start` and `end` in
   seconds, for the expressions that go with it.
+- The portrait shows the first moment of `idle-mp5`, cut off at the chest and without the weapon.
 - The weapon is held by the node `weapon` in that file. Make the file again when the model's skeleton changes.
 - Gloves are the parts whose material is named `<id>-gloves`. The picture shows their backs with the fingers up, and as
   straight as they were modelled.

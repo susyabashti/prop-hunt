@@ -17,7 +17,7 @@ constexpr float kTurn = 0.45f;                    // Degrees for each point of a
 constexpr float kPortraitLow = 0.3f;              // Of what does not fit, this much is cut from above.
 
 const Rect kList{40, 128, 340, 687};          // The panel, at its tallest.
-constexpr float kListTop = 56;                    // Where the portraits begin in it.
+constexpr float kListTop = 56, kListEnd = 20;     // Above the portraits in it, and below them.
 constexpr size_t kLargeCards = 8;                 // More Hunters than this get smaller cards, three in a row.
 
 struct Cards {
@@ -27,6 +27,10 @@ struct Cards {
     explicit Cards(size_t hunters) {
         if (hunters <= kLargeCards) across = 2, width = 146, height = 166, picture = 126, gap_x = 12, gap_y = 14;
         else across = 3, width = 94.67f, height = 104, picture = 74, gap_x = 10, gap_y = 12;
+        // Large cards are a little lower if that lets everyone fit without scrolling.
+        const float rows = float((int(hunters) + across - 1) / across);
+        const float fits = std::floor((kList.h - kListTop - kListEnd - (rows - 1) * gap_y) / rows);
+        if (across == 2 && fits < height) picture -= height - fits, height = fits;
     }
     float top(int hunter) const { return float(hunter / across) * (height + gap_y); }
     float all(size_t hunters) const { return top(int(hunters) - 1) + height; }
@@ -145,7 +149,7 @@ void Interface::hunter_list() {
     Picker& at = picker_;
     const int count = int(hunter_kinds.size());
     const Cards cards(hunter_kinds.size());
-    const float all = cards.all(hunter_kinds.size()), height = min(kListTop + all + 20, kList.h);
+    const float all = cards.all(hunter_kinds.size()), height = min(kListTop + all + kListEnd, kList.h);
     const Rect panel{kList.x, kList.y, kList.w, height};
     ui_.paper(panel);
     p.text("Hunters", panel.x + 20, panel.y + 16, display(24));
@@ -154,7 +158,7 @@ void Interface::hunter_list() {
     // Everything outside the window is cut off. It is a little larger than the cards, for the lines around them.
     constexpr float kRoom = 9;
     const Rect window{panel.x + 4, panel.y + kListTop - kRoom, panel.w - 8, height - kListTop + kRoom - 4};
-    const bool scrolls = kListTop + all + 20 > kList.h;
+    const bool scrolls = kListTop + all + kListEnd > kList.h;
     const float most = scrolls ? all + 2 * kRoom - window.h : 0;
     const auto showing = [&](int hunter, float from) {  // As little scrolling as shows this card whole.
         const float top = cards.top(hunter);

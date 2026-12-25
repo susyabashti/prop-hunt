@@ -62,6 +62,11 @@ void every_hunter_holds_every_weapon() {
             if (moves) CHECK(length(grip - hand) < 0.16f, "%s holds %s %.2f m from their hand", kind.id.c_str(), weapon_table()[size_t(weapon)].id, length(grip - hand));
             for (const float4& sole : g.feet) CHECK(abs(sole.y) < 0.001f && length(sole.xyz()) < 0.5f, "%s has a foot at %.2f %.2f", kind.id.c_str(), sole.x, sole.z);
         }
+        const Instance& gun = stage->scene().instances[stage->scene().puppets[1].first_instance];
+        stage->show(portrait_view(stage->head()));
+        CHECK(!gun.shown, "a weapon sticks into the portrait of %s", kind.id.c_str());
+        stage->show({});
+        CHECK(gun.shown == moves, "%s stands %s", kind.id.c_str(), moves ? "without the weapon" : "beside a floating weapon");
         // Their gloves alone, for the small picture beside their name.
         GpuStage g;
         if (stage->show_gloves(1.24f, g)) {
