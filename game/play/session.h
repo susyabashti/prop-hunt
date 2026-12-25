@@ -78,6 +78,9 @@ public:
         float yaw = 0, pitch = 0;
         float zoom = 1;             // The usual field of view is multiplied by this.
         bool first_person = false;  // Draw the hands and the weapon, not the body.
+        bool behind = false;        // It looks at a Prop from behind: at your own, or at the object of a teammate.
+        uint16_t object = 0;        // That teammate's object, or 0 for your own.
+        float3 body;                // The middle of that Prop.
     };
     const Camera& camera() const { return camera_; }
     // You: weapon, ammunition, recoil, aim, form, lock and so on, smooth between steps.
@@ -100,7 +103,8 @@ private:
     Session(const PlayerCard& card, const std::string& content);
     void connect();
     Input next_input();
-    void place_camera();
+    void place_camera(float seconds);
+    void look_past(const Actor& prop, uint16_t object, float seconds);
 
     PlayerCard card_;
     std::string content_;
@@ -123,6 +127,7 @@ private:
 
     Actor me_;
     Camera camera_;
+    float camera_up_ = 0, camera_room_ = 0;  // How far above and behind the Prop it is now.
     std::vector<Event> events_;
     HudState hud_;
     HudKeeper keeper_;

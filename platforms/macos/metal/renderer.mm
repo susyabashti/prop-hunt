@@ -5,6 +5,7 @@
 #include <chrono>
 #include <map>
 
+#include "metal/light_file.h"
 #include "metal/pictures.h"
 
 namespace ph {
@@ -19,8 +20,6 @@ constexpr int kFramesInFlight = 3;
 constexpr int kMovingViews = PH_CASCADES, kCameraView = 2 * PH_CASCADES, kViews = kCameraView + 1;
 constexpr float kUnseen = 0.6f;  // Pixels. A simpler shape is used once its surface is off by less than this.
 constexpr int kBloomLevels = 6;
-constexpr int kReflectionLevels = 7;
-constexpr NSUInteger kReflectionSize = 256;
 constexpr NSUInteger kSamplesPerPass = 4;
 constexpr NSUInteger kTimedPasses = kCameraView + kPassCount - 1;
 
@@ -29,12 +28,6 @@ double ms_since(Clock::time_point t) { return std::chrono::duration<double, std:
 
 struct BakePass {
     uint32_t pass, rays, seed, mirror_level;
-};
-
-// Everything stored about the light around the scene at one time of day.
-struct StoredLight {
-    id<MTLTexture> bounce[3], reflection;
-    float brightness = 1;  // Where the reflection image was taken.
 };
 
 struct DrawCall {
@@ -59,13 +52,16 @@ public:
         if (!device.supportsRaytracing) return fail(error, @"This GPU cannot trace rays", nil);
         if (!make_pipelines(error)) return false;
         make_buffers(scene);
+        NSURL* resources = shaders.URLByDeletingLastPathComponent;
         @autoreleasepool {  // Lets go of everything that was only needed for loading.
-            if (!load_images(scene, [shaders.URLByDeletingLastPathComponent URLByAppendingPathComponent:@"packed-pictures"], error)) return false;
+            if (!load_images(scene, [resources URLByAppendingPathComponent:@"packed-pictures"], error)) return false;
         }
         make_fixed_textures(scene);
         make_timers();
         auto t = Clock::now();
-        bake(scene);
+        const std::array<GpuFrame, kPhaseCount> frames = bake_frames(scene);
+        light_was_stored_ = read_light(queue_, light_file([resources URLByAppendingPathComponent:@"packed-light"], scene, frames), scene, stored_);
+        if (!light_was_stored_) bake(scene, frames);
         bake_seconds_ = ms_since(t) / 1000;
         return true;
     }
@@ -107,6 +103,11 @@ public:
         commands.label = @"Frame";
         choose_light(commands, scene.daylight);
         f.reflection_centre.w = light_->brightness;
+        float around = 0;
+        for (int i = 0; i < kPhaseCount; ++i)
+            if (const float share = scene.daylight.weight(Phase(i))) around += share * stored_[i].map.at(pose.position);
+        f.post.x *= eye_.adjust(around, light_->brightness, pose.position, seconds - before_);
+        before_ = seconds;
         previous_ = f.view_projection;
         have_previous_ = true;
         memcpy(mine.frame.contents, &f, sizeof f);
@@ -153,6 +154,8 @@ public:
         for (int i = 0; i < kFramesInFlight; ++i) dispatch_semaphore_signal(in_flight_);
     }
     double bake_seconds() const override { return bake_seconds_; }
+    bool light_was_stored() const override { return light_was_stored_; }
+    bool keep_light(NSURL* file, std::string& error) override { return write_light(queue_, file, stored_, error); }
     void set_overlay(Overlay* overlay) override { overlay_ = overlay; }
 
 private:
@@ -233,7 +236,7 @@ private:
         if (!resolve_pipeline_) return fail(error, @"Could not build the tile pipeline", e);
 
         for (NSString* name in @[ @"occlusion", @"occlusion_smooth", @"air_light", @"air_gather", @"bloom_shrink", @"bloom_grow",
-                                  @"bake_points", @"bake_finish", @"bake_brightness", @"bake_reflection", @"blur_reflection", @"blend_volume", @"blend_cube", @"bend" ]) {
+                                  @"bake_points", @"bake_finish", @"bake_brightness", @"bake_brightness_map", @"bake_reflection", @"blur_reflection", @"blend_volume", @"blend_cube", @"bend" ]) {
             id<MTLComputePipelineState> p = [device_ newComputePipelineStateWithFunction:[library_ newFunctionWithName:name] error:&e];
             if (!p) return fail(error, [@"Could not build " stringByAppendingString:name], e);
             compute_[name.UTF8String] = p;
@@ -394,7 +397,7 @@ private:
     }
 
     // --- Bounced light, worked out once ---
-    void bake(const Scene& scene) {
+    void bake(const Scene& scene, const std::array<GpuFrame, kPhaseCount>& frames) {
         id<MTLCommandBuffer> commands = [queue_ commandBuffer];
         id<MTLAccelerationStructureCommandEncoder> build = [commands accelerationStructureCommandEncoder];
         std::map<uint32_t, uint32_t> slot_of;
@@ -435,16 +438,13 @@ private:
         id<MTLAccelerationStructure> world = build_structure(build, d);
         [build endEncoding];
         [commands commit];
-        for (int i = 0; i < kPhaseCount; ++i) bake_phase(scene, look_for(Phase(i)), world, shapes, stored_[i]);
+        for (int i = 0; i < kPhaseCount; ++i) bake_phase(scene, frames[size_t(i)], world, shapes, stored_[i]);
     }
 
-    void bake_phase(const Scene& scene, const Look& look, id<MTLAccelerationStructure> world, NSArray<id<MTLAccelerationStructure>>* shapes, StoredLight& light) {
+    void bake_phase(const Scene& scene, const GpuFrame& f, id<MTLAccelerationStructure> world, NSArray<id<MTLAccelerationStructure>>* shapes, StoredLight& light) {
         id<MTLCommandBuffer> commands;
         id<MTLTexture> __strong* bounce = light.bounce;
         id<MTLTexture> reflection = light.reflection;
-        CameraPose pose;
-        pose.position = scene.spawn;
-        GpuFrame f = make_frame(scene, look, pose, 16, 9, 0, 0, nullptr);
         id<MTLBuffer> frame = [device_ newBufferWithBytes:&f length:sizeof f options:MTLResourceStorageModeShared];
         NSUInteger w = bounce[0].width, h = bounce[0].height, z = bounce[0].depth;
         id<MTLTexture> sums[4];
@@ -464,12 +464,11 @@ private:
             for (id<MTLAccelerationStructure> s in shapes) [enc useResource:s usage:MTLResourceUsageRead];
             for (NSUInteger i = 0; i < 3; ++i) [enc setTexture:bounce[i] atIndex:i];
         };
-        const uint32_t bounces = 4, batches = 6;
-        for (uint32_t step = 0; step < bounces; ++step) {
-            for (uint32_t batch = 0; batch < batches; ++batch) {
+        for (uint32_t step = 0; step < kBakeBounces; ++step) {
+            for (uint32_t batch = 0; batch < kBakeBatches; ++batch) {
                 commands = [queue_ commandBuffer];
                 id<MTLComputeCommandEncoder> enc = [commands computeCommandEncoder];
-                bind_world(enc, {batch, 64, step * batches + batch, 0});
+                bind_world(enc, {batch, kBakeRays, step * kBakeBatches + batch, 0});
                 for (NSUInteger i = 0; i < 4; ++i) [enc setTexture:sums[i] atIndex:3 + i];
                 dispatch(enc, "bake_points", MTLSizeMake(w, h, z));
                 [enc endEncoding];
@@ -511,10 +510,17 @@ private:
         [enc setBuffer:brightness offset:0 atIndex:1];
         for (NSUInteger i = 0; i < 3; ++i) [enc setTexture:bounce[i] atIndex:i];
         dispatch(enc, "bake_brightness", MTLSizeMake(1, 1, 1));
+        id<MTLBuffer> map = [device_ newBufferWithLength:w * h * z * sizeof(float) options:MTLResourceStorageModeShared];
+        const uint32_t size[4] = {uint32_t(w), uint32_t(h), uint32_t(z), 0};
+        [enc setBytes:size length:sizeof size atIndex:0];
+        [enc setBuffer:map offset:0 atIndex:1];
+        dispatch(enc, "bake_brightness_map", MTLSizeMake(w, h, z));
         [enc endEncoding];
         [commands commit];
         [commands waitUntilCompleted];
         light.brightness = *static_cast<const float*>(brightness.contents);
+        const float* values = static_cast<const float*>(map.contents);
+        light.map = {scene.bounds.lo, scene.light_spacing, int(w), int(h), int(z), {values, values + w * h * z}};
         if (commands.error) NSLog(@"Light bake failed: %@", commands.error);
     }
 
@@ -607,7 +613,10 @@ private:
             if (!camera && !drawn[size_t(v)]) continue;
             const float smallest = camera ? 0 : (&f.cascade_texel.x)[cascade] * 1.5f;  // Shadows thinner than this do not show.
             const float3 eye = f.camera_near.xyz();
-            const float pixel = 2 / (f.projection.c[1].y * f.screen.y);  // Its size one metre away.
+            // Things in the player's hands are drawn with a view of their own. The size of a pixel is that one metre away.
+            const float4x4& held = f.hand_view_projection;
+            const float pixel = 2 / (f.projection.c[1].y * f.screen.y), held_pixel = 2 / (length(float3(held.c[0].y, held.c[1].y, held.c[2].y)) * f.screen.y);
+            const Culler held_culler = Culler::for_camera(held);
             Culler culler = camera ? Culler::for_camera(f.view_projection) : Culler::for_shadow(f.shadow_matrix[cascade]);
             uint32_t shape = 0;
             int kind = 0;
@@ -628,12 +637,12 @@ private:
             for (uint32_t i : camera ? order_ : moving ? moving_order_ : still_order_) {
                 const Instance& s = scene.instances[i];
                 if (!camera && (s.transparent || !s.casts_shadow || spheres_[i].w < smallest)) continue;
-                if (!culler.sees(spheres_[i].xyz(), spheres_[i].w)) continue;
+                if (!(s.in_hand ? held_culler : culler).sees(spheres_[i].xyz(), spheres_[i].w)) continue;
                 if (moving) views[v].area = both(views[v].area, area_of(f.shadow_matrix[cascade], (&f.cascade_texel.x)[cascade], spheres_[i]));
                 if (shape != s.mesh || kind != kind_of(s)) list_picked();
                 shape = s.mesh, kind = kind_of(s);
                 const float away = max(0.f, length(spheres_[i].xyz() - eye) - spheres_[i].w), scale = spheres_[i].w / max(scene.meshes[s.mesh].radius, 1e-6f);
-                const float unseen = camera ? away * pixel * kUnseen : (&f.cascade_texel.x)[cascade];
+                const float unseen = camera ? away * (s.in_hand ? held_pixel : pixel) * kUnseen : (&f.cascade_texel.x)[cascade];
                 picked_.push_back({version_of(scene, s.mesh, scale, scene.full_shapes ? -1 : unseen, !camera), i});
             }
             list_picked();
@@ -948,7 +957,10 @@ private:
     uint32_t width_ = 0, height_ = 0, slot_ = 0, frame_number_ = 0;
     float4x4 previous_;
     bool have_previous_ = false;
+    EyeAdjustment eye_;
+    float before_ = 0;  // When the last picture was drawn.
     double tick_ms_ = 1e-6, bake_seconds_ = 0;
+    bool light_was_stored_ = false;
 };
 
 }  // namespace

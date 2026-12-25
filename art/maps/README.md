@@ -7,9 +7,9 @@ finished art is then generated from the same layout, so what is drawn and what i
 | :--- | :--- |
 | `<map>.py` | One map's layout: rooms, stairs, spots for objects, starting places, lamps, sounds and place names |
 | `layout.py` | The parts every layout is made of, such as walls with openings, floors with holes, stairs and railings |
-| `build.py` | Writes `content/maps/<map>/map.json`, the file the match rules read |
+| `build.py` | Writes `content/maps/<map>/map.json`, the file the match rules read. Refuses a stair where a Hunter would hit their head |
 | `finish/` | Makes `content/maps/<map>/map.glb`, the finished art, from the layout |
-| `review/` | The pages that show a map: `pack.py` for a layout and `pack_finished.py` for the finished art |
+| `review/` | The pages that show a map: `pack.py` for a layout, with its texts in `<map>.words.json`, and `pack_finished.py` for the finished art |
 
 ```bash
 python3 art/maps/build.py village                               # after every change to the layout
@@ -23,6 +23,7 @@ python3 art/maps/review/pack.py village build /tmp/village-page # the page
 ```bash
 python3 art/maps/finish/sheets.py SHEETS                          # the surfaces, once: slow, and needs Blender's bpy
 python3 art/maps/finish/make.py village SHEETS                    # the model, after every change to the layout: seconds
+python3 art/maps/finish/holes.py village                          # is there a floor everywhere?
 python3 art/maps/finish/preview.py village content/maps/village/map.glb OUT square tavern   # pictures, with bpy
 python3 art/maps/review/pack_finished.py village content/maps/village/map.glb build OUT     # the page to walk through
 ```
@@ -37,8 +38,9 @@ python3 art/maps/review/pack_finished.py village content/maps/village/map.glb bu
 
 - A solid in the layout has a `part` name when `finish/` draws something other than a plain block for it. Whatever is
   drawn fills its solid: tables are draped and counters are closed, because the server hides what is behind a solid.
+- Furniture never quite fills its box, so walls and floors carry on behind and under it.
 - Decoration never looks like an object of the round. No loose pots, crates or chairs that are only for show.
-- Pieces are 8 metres or less and use one material each. The village has 660 of them and 670,000 triangles.
+- Pieces are 8 metres or less and use one material each. The village has 660 of them and 650,000 triangles.
 - Grass is its own piece for each square, with the piece's origin at the height of its floor, and a material called
   `Grass`. The game sways it and bends it away from whoever walks through.
 - Water, down to the smallest puddle, is a solid made of `water` in the layout, so that steps and shots splash.
@@ -48,6 +50,9 @@ python3 art/maps/review/pack_finished.py village content/maps/village/map.glb bu
 - Metres, +Y up, north is -Z, and the middle of the map at ground level is the origin.
 - Doors are at least 1.1 m wide and 2.2 m high. Main routes are at least 1.7 m wide.
 - A lip under 0.32 m is walked over, a jump clears 0.95 m, and a slope of up to 50 degrees can be climbed.
+- The hole above a stair starts 0.7 m from its foot under a 2.85 m ceiling. Slides are closed below and have rails, so
+  that nobody gets caught at their sides.
+- A map with a `map.json` is in the game. Leave that file out of the main branch until the layout is approved.
 - The outer walls are at least 0.5 m thick, and the ground has no gaps.
 - A wall not marked `seeThrough` hides what is behind it even on the server, so it must be drawn solid.
 - Every shop and yard has at least two ways out.

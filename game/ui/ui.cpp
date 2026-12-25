@@ -493,6 +493,10 @@ float Ui::text_within(std::string_view s, float x, float y, float width, TextSty
     const float height = paint.line_height(style), size = max(style.size * width / full, min(style.size, 13.f));
     style.size = size;
     y += (height - paint.line_height(style)) * 0.5f;
+    return paint.text(shortened(s, width, style), x, y, style);
+}
+
+std::string Ui::shortened(std::string_view s, float width, const TextStyle& style) const {
     std::string shorter(s);
     while (shorter.size() > 1 && paint.measure(shorter, style) > width) {
         size_t cut = shorter.size() - 1;
@@ -502,7 +506,7 @@ float Ui::text_within(std::string_view s, float x, float y, float width, TextSty
         while (!shorter.empty() && shorter.back() == ' ') shorter.pop_back();
         shorter += "…";
     }
-    return paint.text(shorter, x, y, style);
+    return shorter;
 }
 
 void Ui::dashed_box(Rect r, float radius, float width, float dash, Colour c) {

@@ -6,10 +6,12 @@
 
 #include <algorithm>
 #include <chrono>
+#include <filesystem>
 #include <mutex>
 #include <random>
 
 #import "app/interface_host.h"
+#include "metal/light_file.h"
 #include "metal/pictures.h"
 #import "metal/renderer.h"
 #include "scene/puppet.h"
@@ -93,6 +95,10 @@ bool TryOut::load(const std::vector<std::string>& args, Scene& scene, std::strin
         auto model = load_model(option(args, "--hands", ""), error);
         if (!model) return false;
         hands = std::make_unique<Hands>(scene, add_model(scene, model));
+        // A file named after a weapon gets that weapon's rate of fire and ammunition.
+        const std::string file = std::filesystem::path(option(args, "--hands", "")).filename().string();
+        for (const Weapon& w : weapon_table())
+            if (file.starts_with(w.id)) hands->use(w);
         if (still ? !hands->show(clip, at) : !hands->draw()) {
             error = "The weapon has no clip named " + (still ? clip : std::string("draw"));
             return false;
@@ -123,9 +129,13 @@ bool TryOut::load(const std::vector<std::string>& args, Scene& scene, std::strin
     return true;
 }
 
-void TryOut::update(Scene& scene, const CameraPose& camera, float seconds) {
+void TryOut::update(Scene& scene, CameraPose& camera, float seconds) {
     if (still) seconds = 0;
-    if (hands) hands->update(scene, camera, seconds);
+    if (hands) {
+        camera.hand_field_of_view = hands->field_of_view();
+        hands->reload_speed = scene.daylight.target() == Phase::kFinalFrenzy ? Rules().frenzy_reload : 1;
+        hands->update(scene, camera, seconds);
+    }
     for (size_t h = 0; h < hunters.size(); ++h) {
         Puppet& a = scene.puppets[hunters[h]];
         const Model& m = *scene.models[a.model].model;
@@ -330,6 +340,10 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
         code = pack_pictures([NSURL fileURLWithPath:@(args[1].c_str())], [NSURL fileURLWithPath:@(args[2].c_str())]) ? 0 : 1;
         return true;
     }
+    if (args.size() == 3 && args[0] == "--pack-light") {  // The same, for the bounced light of the maps.
+        code = pack_light(args[1], [NSBundle.mainBundle URLForResource:@"shaders" withExtension:@"metallib"], [NSURL fileURLWithPath:@(args[2].c_str())]) ? 0 : 1;
+        return true;
+    }
     const bool shot = has_option(args, "--screenshot"), bench = has_option(args, "--benchmark"), check = has_option(args, "--light-check"), look = has_option(args, "--plaza-check");
     if (!shot && !bench && !check && !look) return false;
     code = 1;
@@ -424,7 +438,7 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
             fprintf(stderr, "Could not write %s\n", path.UTF8String);
             return true;
         }
-        printf("Wrote %s. Bounced light took %.2f s.\n", path.UTF8String, renderer->bake_seconds());
+        printf("Wrote %s. Bounced light took %.2f s%s.\n", path.UTF8String, renderer->bake_seconds(), renderer->light_was_stored() ? " to read" : "");
         code = 0;
         return true;
     }
@@ -444,11 +458,12 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
             float progress = solo ? float(i - flowing) / float(alone) : float(std::max(i, 0)) / float(flowing), time = float(i + warm_up) / 120.f;
             animate(scene, time);
             if (host) host->update(1 / 120.f, {float(w), float(h)});
-            try_out.update(scene, tour(progress), 1.f / 120);
+            CameraPose camera = tour(progress);
+            try_out.update(scene, camera, 1.f / 120);
             if (try_out.hands && try_out.hands->ready()) try_out.hands->reload();  // Always busy, so the time includes it.
             const double animated_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
             if (i >= 0) animation.push_back(animated_ms);
-            renderer->draw(scene, tour(progress), time, target, nil, [&, i, solo](const FrameTiming& t) {
+            renderer->draw(scene, camera, time, target, nil, [&, i, solo](const FrameTiming& t) {
                 std::lock_guard<std::mutex> hold(lock);
                 if (i >= 0) {
                     cpu.push_back(t.cpu_ms);

@@ -68,17 +68,30 @@ inline float3 bounce_position(float3 p, constant GpuFrame& f) {
     return ((p - f.gi_origin_spacing.xyz) / f.gi_origin_spacing.w + 0.5f) / f.gi_size.xyz;
 }
 
+// 0 where light is stored, rising to 1 three metres beyond. Distant hills are out in the open, and must not take
+// their light from whatever stands at the edge of the map.
+inline float in_the_open(float3 at, constant GpuFrame& f) {
+    float3 past = max(max(-at, at - 1), 0.f) * f.gi_size.xyz * f.gi_origin_spacing.w;
+    return saturate(max(past.x, max(past.y, past.z)) / 3);
+}
+
 // Diffuse light arriving at a surface facing `n`, already divided by pi.
 inline float3 bounce_light(BounceLight v, float3 p, float3 n, constant GpuFrame& f) {
     constexpr sampler s(filter::linear, address::clamp_to_edge);
     float3 at = bounce_position(p + n * (0.6f * f.gi_origin_spacing.w), f);
-    return float3(bounce_channel(v.red.sample(s, at, level(0)), n), bounce_channel(v.green.sample(s, at, level(0)), n),
-                  bounce_channel(v.blue.sample(s, at, level(0)), n));
+    float3 light = float3(bounce_channel(v.red.sample(s, at, level(0)), n), bounce_channel(v.green.sample(s, at, level(0)), n),
+                          bounce_channel(v.blue.sample(s, at, level(0)), n));
+    float open = in_the_open(at, f);
+    if (open > 0) light = mix(light, open_light(n, f.sun_direction.xyz, f.fill_zenith.xyz, f.fill_middle.xyz, f.fill_horizon.xyz, f.fill_ground.xyz, f.fill_glow.xyz), open);
+    return light;
 }
 inline float3 bounce_average(BounceLight v, float3 p, constant GpuFrame& f) {
     constexpr sampler s(filter::linear, address::clamp_to_edge);
     float3 at = bounce_position(p, f);
-    return float3(v.red.sample(s, at, level(0)).x, v.green.sample(s, at, level(0)).x, v.blue.sample(s, at, level(0)).x);
+    float3 light = float3(v.red.sample(s, at, level(0)).x, v.green.sample(s, at, level(0)).x, v.blue.sample(s, at, level(0)).x);
+    float open = in_the_open(at, f);
+    if (open > 0) light = mix(light, f.open_average.xyz, open);
+    return light;
 }
 
 // --- Sun shadows ---

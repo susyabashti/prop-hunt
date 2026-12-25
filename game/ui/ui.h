@@ -125,6 +125,7 @@ public:
     static TextStyle title(float size, Colour c = theme::kPaper);
     // Shrinks a line until it fits, then cuts it short. Returns the width.
     float text_within(std::string_view s, float x, float y, float width, TextStyle style);
+    std::string shortened(std::string_view s, float width, const TextStyle& style) const;  // Ends in … if it had to be cut.
     void dashed_box(Rect r, float radius, float width, float dash, Colour c);
 
 private:

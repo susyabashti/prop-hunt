@@ -43,8 +43,8 @@ add_custom_command(OUTPUT ${form_pictures}
   DEPENDS form_pictures ${shot_library} ${prop_models} VERBATIM)
 set_source_files_properties(${form_pictures} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/pictures GENERATED TRUE)
 
-add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/game_window.mm app/input.mm app/interface_host.mm app/match_pictures.mm app/match_world.mm app/offscreen.mm audio/sound_output.mm metal/pictures.mm
-  metal/renderer.mm
+add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/game_window.mm app/input.mm app/interface_host.mm app/match_pictures.mm app/match_world.mm app/offscreen.mm
+  audio/sound_output.mm metal/light_file.mm metal/pictures.mm metal/renderer.mm
   metal/ui_renderer.mm ${metallib} ${UI_ATLAS} ${ui_pictures} ${form_pictures})
 add_dependencies(FistfulOfProps ui_atlas_file)
 target_include_directories(FistfulOfProps PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
@@ -58,7 +58,8 @@ set_target_properties(FistfulOfProps PROPERTIES
 # The app reads maps and props from inside itself. While developing, that is a link to the repo's own folder.
 add_custom_command(TARGET FistfulOfProps POST_BUILD COMMAND ${CMAKE_COMMAND} -E create_symlink
   ${PROJECT_SOURCE_DIR}/content "$<TARGET_BUNDLE_CONTENT_DIR:FistfulOfProps>/Resources/content"
-  COMMAND ${CMAKE_COMMAND} -E create_symlink ${CMAKE_CURRENT_BINARY_DIR}/packed-pictures "$<TARGET_BUNDLE_CONTENT_DIR:FistfulOfProps>/Resources/packed-pictures" VERBATIM)
+  COMMAND ${CMAKE_COMMAND} -E create_symlink ${CMAKE_CURRENT_BINARY_DIR}/packed-pictures "$<TARGET_BUNDLE_CONTENT_DIR:FistfulOfProps>/Resources/packed-pictures"
+  COMMAND ${CMAKE_COMMAND} -E create_symlink ${CMAKE_CURRENT_BINARY_DIR}/packed-light "$<TARGET_BUNDLE_CONTENT_DIR:FistfulOfProps>/Resources/packed-light" VERBATIM)
 
 # Compresses the models' pictures. Only new ones are done, so this is slow the first time only.
 file(GLOB_RECURSE models CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/content/*.glb)
@@ -68,6 +69,26 @@ add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/packed-pictures.done
   DEPENDS ${models} metal/pictures.mm VERBATIM)
 add_custom_target(packed_pictures ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/packed-pictures.done)
 add_dependencies(packed_pictures FistfulOfProps)
+
+# Works out the light of each map. Only again when something changes that the light depends on, such as the map
+# itself or one of these shaders.
+set(light_shaders ${shader_dir}/bake.metal ${shader_dir}/common.h ${PROJECT_SOURCE_DIR}/game/render/gpu_types.h ${PROJECT_SOURCE_DIR}/game/render/shading.h
+  ${PROJECT_SOURCE_DIR}/game/core/shader_compat.h)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${light_shaders})
+set(light_hashes)
+foreach(shader ${light_shaders})
+  file(SHA256 ${shader} hash)
+  string(APPEND light_hashes ${hash})
+endforeach()
+string(SHA256 light_hash "${light_hashes}")
+set_source_files_properties(metal/light_file.mm PROPERTIES COMPILE_DEFINITIONS PH_LIGHT_SHADERS="${light_hash}")
+file(GLOB map_files CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/content/maps/*/map.*)
+add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/packed-light.done
+  COMMAND FistfulOfProps --pack-light ${PROJECT_SOURCE_DIR}/content ${CMAKE_CURRENT_BINARY_DIR}/packed-light
+  COMMAND ${CMAKE_COMMAND} -E touch ${CMAKE_CURRENT_BINARY_DIR}/packed-light.done
+  DEPENDS FistfulOfProps ${map_files} ${CMAKE_CURRENT_BINARY_DIR}/packed-pictures.done VERBATIM)
+add_custom_target(packed_light ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/packed-light.done)
+add_dependencies(packed_light packed_pictures)
 
 # Sends real key, mouse and resize events through the window. Opens it for a moment.
 add_test(NAME mac_input COMMAND FistfulOfProps --input-test)

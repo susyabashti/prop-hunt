@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "check.h"
+#include "render/eye.h"
 #include "render/pack.h"
 #include "render/shading.h"
 #include "render/view.h"
@@ -171,6 +172,33 @@ static void daylight_changes_smoothly() {
     CHECK(fast.weight(Phase::kFinalFrenzy) == 1 && last == 18, "ended at %.3f degrees", last);
 }
 
+static void eyes_adjust_to_the_dark() {
+    BrightnessMap map{{-1, 0, 2}, 0.5f, 3, 2, 2, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}};
+    CHECK(map.at({-1, 0, 2}) == 0 && map.at({0, 0.5f, 2.5f}) == 11 && abs(map.at({-0.75f, 0.25f, 2.25f}) - 5) < 1e-5f && map.at({9, 9, 9}) == 11,
+          "%.3f between points, %.3f beyond the edge", map.at({-0.75f, 0.25f, 2.25f}), map.at({9, 9, 9}));
+
+    // The open air and light shade keep the approved look exactly.
+    EyeAdjustment eye;
+    CHECK(eye.adjust(1.4f, 1, {}, 0) == 1 && eye.adjust(0.5f, 1, {}, 1) == 1, "the open air changed");
+    // Walking into a dark room brightens it bit by bit, the same at any frame rate.
+    EyeAdjustment slow = eye, fast = eye;
+    float before = 1, largest = 0, half = 0;
+    for (int i = 0; i < 480; ++i) {
+        const float now = fast.adjust(0.02f, 1, {}, 1 / 240.f);
+        largest = max(largest, now / before), before = now;
+        if (i < 120) half = now;
+    }
+    float at_30 = 0;
+    for (int i = 0; i < 15; ++i) at_30 = slow.adjust(0.02f, 1, {}, 1 / 30.f);
+    CHECK(largest < 1.03f && abs(at_30 / half - 1) < 1e-3f, "one frame made it %.3f times brighter, and half a second %.3f against %.3f times", largest, at_30, half);
+    CHECK(before > 4 && before < 6, "a dark room is %.2f times brighter", before);
+    // Darker rooms still look darker.
+    EyeAdjustment kitchen, cellar;
+    CHECK(0.3f * kitchen.adjust(0.3f, 1, {}, 0) > 0.05f * cellar.adjust(0.05f, 1, {}, 0), "a cellar looks brighter than a kitchen");
+    // A new life somewhere else, or a cut to another camera, does not start blinded.
+    CHECK(fast.adjust(1, 1, {20, 0, 0}, 1 / 240.f) == 1, "a jump took time to adjust");
+}
+
 static void only_hunters_get_the_edge_light() {
     Scene s = make_greybox(GreyboxLoad::kNormal);
     size_t hunters = 0;
@@ -298,6 +326,7 @@ int main() {
     light_matches_the_art_book();
     sky_reaches_the_screen_as_specified();
     daylight_changes_smoothly();
+    eyes_adjust_to_the_dark();
     only_hunters_get_the_edge_light();
     lamps_that_reach_a_surface_are_kept();
     walking_is_the_same_at_any_frame_rate();

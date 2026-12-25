@@ -1,0 +1,34 @@
+{
+ "page": {
+  "title": "Harbor layout",
+  "about": "a harbor at low tide with a tavern, a fish market, a boat shed and piers round an old ship",
+  "heading": "The harbor tavern and pier",
+  "intro": "Map 3 in plain blocks: its places, size and routes. The finished look comes after you're happy with this.",
+  "routesHeading": "Five ways to get away",
+  "routesLead": "Pick one to see it run through the model. Four of them loop back to the quay, and the trapdoor is a one-way drop.",
+  "levelsHeading": "Three levels, with the tide out",
+  "levelsLead": "An old ship sits on the sand in the middle, with piers all round it. You can run over the ship, through her hold, or under the piers.",
+  "lookAlt": "The approved harbor: grey planks, a wooden tavern with a red door and glowing windows, a painted boat, nets, and a lighthouse across the bay",
+  "lookLead": "The same planks, shingles, red door, amber windows, ropes and nets will cover these blocks. The walls and routes stay where they are here.",
+  "questions": ["Do you like the ship in the middle, with the tide out so that you can run underneath?", "Is any place missing, or one too many?", "Are the piers wide enough to feel safe, or too wide?"]
+ },
+ "open": {"view": "all", "button": "Everything", "sea": -3.06, "walkFrom": [0.6, 0, 1.2], "walkYaw": 200, "walkLight": 1.15},
+ "levels": [
+  {"floor": "upper", "button": "Up high", "name": "Balconies, lofts and lookouts", "says": "Bridges join the harbor office, the tavern, the ship and the net loft, so you can cross half the harbor without touching the ground."},
+  {"floor": "ground", "button": "Quay and piers", "name": "Quay, houses and piers", "says": "Most of the hiding places are here. The piers and the quay make one big ring round the ship, and three planks lead aboard."},
+  {"floor": "lower", "button": "Sands and cellars", "name": "The sands and the cellars", "says": "Half in the open under the piers, half in the dark under the houses. Stairs, the slipway, a trapdoor and a hatch lead down here, and you can jump off the piers."}
+ ],
+ "routes": [
+  {"name": "Over the ship", "says": "Up the plank, across the deck and onto the quarterdeck, then over the bridge to the tavern's balcony and down.", "via": [[0, 0, 0], [-1, 0, 1.2], [-1, 1, 5], [1.6, 1, 8.4], [-3, 3.4, 8.4], [-4.1, 3.4, 5.4], [-4.1, 3.4, 0.6], [-13.4, 3.4, -0.6], [-13.3, 0, -6.6], [-15, 0, -2], [-7.2, 0, 0], [0, 0, 0]]},
+  {"name": "Round the piers", "says": "The long way round, past the sails and the bait hut, with the open sea beside you.", "via": [[0, 0, 0], [-11.8, 0, 2.6], [-11.8, 0, 12.4], [4, 0, 12], [11.8, 0, 12], [11.8, 0, 2.6], [0, 0, 0]]},
+  {"name": "Under the houses", "says": "Down the shore stairs, through the rum cellar and the tunnel, and up through the fish market.", "via": [[0, 0, 0], [-15, 0, 1], [-19.6, 0, 2.8], [-14.2, -3, 2.8], [-8.7, -3, 1.6], [-2.6, -3, -4.7], [4.4, -3, -4.7], [11.8, -3, -8.5], [6.8, 0, -8.5], [5.3, 0, -1], [0, 0, 0]]},
+  {"name": "Through the hold", "says": "In through the hole in her side, up the stairs to the deck, and off by the east plank.", "via": [[0, 0, 0], [11.8, 0, 4], [11.8, 0, 11.9], [3.6, 0, 12.2], [-1.6, 0, 13.6], [3.6, -3, 13.6], [0.4, -3, 11.6], [0.4, -2.4, 8], [5.1, -2.4, 5.4], [-0.6, 1, 5.4], [5.6, 1, 6.9], [10.6, 0, 6.9], [11.8, 0, 3], [0, 0, 0]]},
+  {"name": "The trapdoor", "says": "A last-second escape. Run round the bar and drop into the rum cellar. You can't climb back.", "via": [[0, 0, 0], [-7.2, 0, -0.4], [-7.2, 0, -2.6], [-4.1, 0, -4.4], [-4.3, 0, -5.3], [-5.25, 0, -5.3, "jump"], [-5.25, -3, -5.3, "jump"], [-8.7, -3, -1.0]]}
+ ],
+ "facts": [
+  ["42 × 33 m", "About six seconds to sprint from one side to the other."],
+  ["3 levels", "Balconies and lofts, the quay and piers, and the sands and cellars."],
+  ["300 objects", "About that many each round, mixed up every time, so nobody can learn them by heart."],
+  ["Even odds", "Hunters win about half the rounds when the computer plays both sides."]
+ ]
+}

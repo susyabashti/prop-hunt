@@ -1,4 +1,23 @@
 {
+ "page": {
+  "title": "Village plaza layout",
+  "about": "a sunny village square with houses, rooftops and a cellar",
+  "heading": "The village plaza",
+  "intro": "Map 1 in plain blocks: its places, size and routes. The finished look comes after you're happy with this.",
+  "routesHeading": "Five ways to get away",
+  "routesLead": "Pick one to see it run through the model. Four of them loop back to the square, and the well is a one-way drop.",
+  "levelsHeading": "Three levels, one hillside",
+  "levelsLead": "The square sits in the middle. The rooftops look down on it, and a cellar, a tunnel and the sea lane run underneath.",
+  "lookAlt": "The approved village: plastered houses with tiled roofs, painted shutters and a stone fountain on round cobbles",
+  "lookLead": "The same cobbles, plaster, shutters, awnings and flowers will cover these blocks. The walls and routes stay where they are here.",
+  "questions": ["Does the square feel big enough, or too big?", "Is any place missing, or one too many?", "Do you like running over the roofs and under the square?"]
+ },
+ "open": {"view": "all", "button": "Everything", "sea": -6.5, "walkFrom": [-1.5, 0, 8.6], "walkYaw": 10, "walkLight": 1},
+ "levels": [
+  {"floor": "upper", "button": "Rooftops", "name": "Rooftops", "says": "The best view, with the fewest places to hide. There are three ways up, and a balcony you can drop from."},
+  {"floor": "ground", "button": "Square", "name": "Square and shops", "says": "Most of the hiding places are here. Every shop has at least two doors, and most have a window you can jump through."},
+  {"floor": "lower", "button": "Cellar", "name": "Cellar and sea lane", "says": "Dark and close inside, wide open by the sea. Three outdoor stairs, the tavern stairs and a barrel slide connect it to the square."}
+ ],
  "routes": [
   {"name": "Over the rooftops", "says": "Up through the tavern, across the bridge and the gallery, over the bakery and down into the potter's yard.", "via": [[-1, 0, 2], [-13, 0, 1.2], [-11.8, 0, 4.9], [-19, 3.4, 3.4], [-12, 3.4, -4.5], [-10.7, 3.4, -9.2], [1.5, 3.4, -12.2], [12.8, 3.4, -10.7], [16, 3.4, -2.6], [13, 0, 2.4], [10.8, 0, 4.6], [-1, 0, 2]]},
   {"name": "Under your feet", "says": "Down to the sea lane, into the wash house, through the tunnel and back up through the cellar.", "via": [[3, 0, 2], [0, 0, 10.4], [2.8, -3, 13], [5.5, -3, 9.6], [0, -3, 4.2], [-11, -3, 4.2], [-19.4, -3, 5.4], [-19.4, 0, 10], [-8.5, 0, 7.6], [3, 0, 2]]},

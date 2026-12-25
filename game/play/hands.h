@@ -1,6 +1,6 @@
 // What the player holds in first person: the weapon, the gloved hands, and what they are doing.
 // Which clip plays when is decided here, so it feels the same on every platform. How a weapon shoots,
-// how much ammunition it has and what it hits will live with the rules of the match.
+// how much ammunition it has and what it hits live with the rules of the match, in sim/.
 #pragma once
 #include <string_view>
 #include <vector>
@@ -11,16 +11,25 @@
 
 namespace ph {
 
-constexpr float kBetweenShots = 0.1f;  // Seconds. The same for every weapon until each has its own numbers.
+struct Actor;
+struct Event;
+struct Weapon;
 
 class Hands {
 public:
-    // `model` is a place in Scene::models. Its clips are named `draw`, `fire`, `reload` and `inspect`.
+    // `model` is a place in Scene::models. Its clips are named `draw`, `fire`, `reload` and `inspect`, and may also be
+    // `reload-empty` and `fire-last`. A gun that loads shell by shell has `reload-start`, `reload` for one shell,
+    // `reload-end` and `reload-end-empty`.
     Hands(Scene& scene, uint32_t model);
 
-    // Each returns false if the hands are busy, or the weapon has no such clip.
+    // In a match: something the player holding this did. The rules have already decided, so nothing is refused.
+    void act(const Event& event, const Actor& me);
+
+    // Without a match, for trying a weapon out. Each returns false if the hands are busy, or the weapon has no such
+    // clip. use() gives the weapon its rate of fire and ammunition. Without it a gun is never empty.
+    void use(const Weapon& weapon);
     bool draw();
-    bool fire();
+    bool fire();  // Starts the clip again on every shot, because automatic weapons fire faster than it lasts.
     bool reload();
     bool inspect();
     // Shows one moment of a clip, for pictures.
@@ -30,18 +39,42 @@ public:
     // as `magazine-out`, for sounds and effects.
     const std::vector<const ClipEvent*>& update(Scene& scene, const CameraPose& camera, float seconds);
 
+    float between_shots = 0.1f;  // Seconds.
+    float reload_speed = 1;      // The Final Frenzy makes reloads faster.
+
+    // The view this weapon is posed for, for CameraPose::hand_field_of_view. In any other it sits in the wrong place.
+    float field_of_view() const;
+
     const Clip* clip() const { return player_.clip(); }
-    // False from the start of a draw or reload until its `ready` event. Looking a weapon over can be cut short.
+    // False from the start of a draw or reload until its `ready` event, and after a shot by a weapon that has to be
+    // worked by hand. Looking a weapon over can be cut short.
     bool ready() const { return ready_; }
 
 private:
-    bool start(std::string_view name, float fade, bool ready);
+    enum class Load { kRoundLeft, kEmpty, kNextShell };
+
+    bool start(std::string_view name, float fade, bool can_cut_short);
+    bool shoot(bool last);
+    bool load(Load how);
+    void loaded();
 
     const Model* model_;
     uint32_t puppet_;
     ClipPlayer player_;
     std::vector<const ClipEvent*> events_;
-    bool ready_ = true, firing_ = false;
+    bool ready_ = true;
+    float since_shot_ = 100;
+
+    // The last shot leaves some guns open. They stay open, whatever the hands do, until the gun is loaded again.
+    std::vector<Node> open_nodes_;
+    bool empty_ = false, open_ = false;
+
+    // Loading shell by shell.
+    bool shells_ = false, last_shell_in_ = false, began_empty_ = false;
+    float waited_ = 0;
+
+    const Weapon* weapon_ = nullptr;
+    int rounds_ = 0;
 };
 
 }  // namespace ph
