@@ -38,7 +38,7 @@ uint32_t StillShadows::update(GpuFrame& f, uint32_t frame_number, uint32_t wrong
         const float4x4 &fresh = f.shadow_matrix[i], &kept = kept_[i];
         bool sun_moved = false;
         for (int c = 0; c < 3; ++c) sun_moved |= length(fresh.c[c].xyz() - kept.c[c].xyz()) > 1e-6f;
-        const float radius = (&f.cascade_texel.x)[i] * kShadowSize / 2;
+        const float radius = (&f.cascade_texel.x)[i] * float(points_) / 2;
         const float spare = radius - radius / (1 + kShadowMargin);
         const float3 moved = (fresh.c[3] - kept.c[3]).xyz() * float3(radius, radius, kShadowReach + radius);
         const float used = max(abs(moved.x), max(abs(moved.y), abs(moved.z))) / spare;
@@ -128,7 +128,7 @@ Culler Culler::for_shadow(const float4x4& m) {
 }
 
 GpuFrame make_frame(const Scene& scene, const Look& look, const CameraPose& pose, float width, float height, float seconds,
-                    uint32_t frame_number, const float4x4* previous) {
+                    uint32_t frame_number, const float4x4* previous, int shadow_points) {
     GpuFrame f = {};
     float aspect = width / height;
     auto top_to_bottom = [](float across) { return 2 * std::atan(tan(radians(across) * 0.5f) * 9.f / 16.f); };
@@ -159,7 +159,7 @@ GpuFrame make_frame(const Scene& scene, const Look& look, const CameraPose& pose
         float centre = min(end, 0.5f * (start + end) * (1 + k));
         float radius = sqrt((end - centre) * (end - centre) + end * end * k);
         radius = std::ceil(radius * (1 + kShadowMargin) * 16.f) / 16.f;
-        float texel = 2 * radius / kShadowSize;
+        float texel = 2 * radius / float(shadow_points);
         float3 middle = pose.position + forward * centre;
         float4x4 light = look_along(float3(0.f), -sun, {0, 1, 0});
         float4 m = light * float4(middle, 1);

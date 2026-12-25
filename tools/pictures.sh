@@ -2,7 +2,8 @@
 # Draws pictures of the game without opening a window. GitHub's Macs do this for every pull request.
 #
 #   tools/pictures.sh OUT         the usual ones: each map at each time of day, every screen, every Hunter,
-#                                 every effect, and a round as a Hunter and as a Prop
+#                                 every effect, the plaza with each graphics setting, and a round as a Hunter and
+#                                 as a Prop
 #   tools/pictures.sh OUT LIST    your own. Each line of the file LIST is a name and options for --screenshot,
 #                                 such as:  stall --map village --phase hiding --from-point 5,1.7,11,-2,1.4,-6
 #                                 Options that start with --side draw a whole round into a folder of that name:
@@ -11,7 +12,7 @@
 #
 # Build the game first. platforms/macos/README.md lists the options.
 set -o pipefail
-case "${1:---help}" in -h|--help) sed -n '2,12p' "$0" | cut -c3-; exit 0;; esac
+case "${1:---help}" in -h|--help) sed -n '2,13p' "$0" | cut -c3-; exit 0;; esac
 out=$1 list=$2 root="$(dirname "$0")/.."
 app="$root/build/platforms/macos/A Fistful of Props.app/Contents/MacOS/A Fistful of Props"
 failed=0
@@ -39,12 +40,13 @@ for file in "$root"/content/maps/*/map.json; do
         draw "$map" --screenshot "$out/$map-$phase.png" --map "$map" --props 1 --phase $phase
     done
 done
-mkdir -p "$out/screens" "$out/hunters" "$out/effects" "$out/hunter" "$out/prop"
+mkdir -p "$out/screens" "$out/hunters" "$out/effects" "$out/hunter" "$out/prop" "$out/settings"
 draw "the screens" --screenshot "$out/screens" --screen all --size 1440x900
 for hunter in nonna harbormaster detective; do  # The screens have the Marshal. Gloves are shown with everyone's own arms.
     draw "gloves on $hunter" --screenshot "$out/screens/skins-gloves-in-hand-$hunter.png" --screen skins-gloves-in-hand --hunter-is $hunter --size 1440x900
 done
 draw "every Hunter on the screen for choosing one" --hunters-check --screenshots "$out/hunters"
+draw "the graphics settings" --settings-check --screenshots "$out/settings"
 draw "the effects" --effects-pictures "$out/effects"
 for side in hunter prop; do draw "a round as a $side" --match-pictures "$out/$side" --side $side --quick; done
 exit $failed

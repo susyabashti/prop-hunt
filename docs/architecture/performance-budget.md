@@ -127,7 +127,7 @@ What earlier work saved, each compared side by side:
 - **Shadows of things that never move are kept.** An early comparison showed the dense scene's sun shadows dropping
   from 1.08 to 0.36 ms. Later runs do not repeat that: they take about 1.1 ms.
 
-Planned work, in order:
-
-1. Lower the drawing resolution slightly and upscale with MetalFX when a frame runs long, so heavy
-   moments cost a little sharpness instead of smoothness.
+**When a frame runs long,** the picture is drawn with fewer pixels for a while and enlarged with MetalFX, so heavy
+moments cost a little sharpness instead of smoothness. Players can turn that off in Settings. What it saves, and what
+Ultra, motion blur, HDR and frames in between cost, has not been measured on the M3 Max yet. `--benchmark` with
+`--quality`, `--scale` and `--motion-blur` does it.
