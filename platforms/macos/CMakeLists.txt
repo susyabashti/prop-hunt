@@ -147,7 +147,8 @@ set_tests_properties(mac_shaders PROPERTIES SKIP_RETURN_CODE 77)
 
 # Draws the screen for choosing a Hunter with each of them on it.
 add_test(NAME mac_hunters COMMAND FistfulOfProps --hunters-check)
-set_tests_properties(mac_hunters PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME mac_skins COMMAND FistfulOfProps --skins-check)
+set_tests_properties(mac_hunters mac_skins PROPERTIES SKIP_RETURN_CODE 77)
 
 # Draws a few plain shapes at each time of day and compares their colours with the approved art book.
 add_test(NAME mac_light COMMAND FistfulOfProps --light-check)

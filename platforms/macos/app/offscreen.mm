@@ -381,6 +381,10 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
         code = check_hunters(args);
         return true;
     }
+    if (has_option(args, "--skins-check")) {
+        code = check_skins(args);
+        return true;
+    }
     if (has_option(args, "--shader-check")) {
         code = check_shaders();
         return true;

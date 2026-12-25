@@ -1,4 +1,4 @@
-// The small pictures of the Hunters for the menus, and a check of the screen for choosing one.
+// The small pictures of the Hunters for the menus, and checks of the screens that draw a Hunter or a weapon live.
 #pragma once
 #import <Foundation/Foundation.h>
 
@@ -15,5 +15,7 @@ bool make_hunter_pictures(const std::string& content, NSURL* folder);
 //   --screenshots FOLDER  keeps the pictures, one for each Hunter
 //   --size 1440x900
 int check_hunters(const std::vector<std::string>& arguments);
+// The same for Skins, with every weapon in finishes that there is no picture of.
+int check_skins(const std::vector<std::string>& arguments);
 
 }  // namespace ph
