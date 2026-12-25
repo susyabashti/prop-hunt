@@ -38,7 +38,7 @@ void every_sprite_is_drawn_well() {
                         if (kind == PH_SPRITE_FLARE) s.colour.x = 5;
                         if (kind == PH_SPRITE_MARK) s.glow = {1, 1, 0, 0};
                         const float2 p(float(x) / 20, float(y) / 20);
-                        const float4 billow(sin(float(x + seed)), cos(float(y)), 0.5f + 0.5f * sin(float(x * y)), 0.5f + 0.5f * cos(float(x - y)));
+                        const float4 billow(ph::sin(float(x + seed)), ph::cos(float(y)), 0.5f + 0.5f * ph::sin(float(x * y)), 0.5f + 0.5f * ph::cos(float(x - y)));
                         const float4 c = shade_sprite(p, billow, s, light);
                         CHECK(finite(c) && c.x >= 0 && c.y >= 0 && c.z >= 0 && c.w >= 0 && c.w <= 1.0001f, "kind %d at %g %g: %g %g %g %g", kind, p.x, p.y, c.x, c.y, c.z, c.w);
                         const float strength = max(c.w, max(c.x, max(c.y, c.z)));
