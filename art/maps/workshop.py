@@ -383,6 +383,7 @@ def galleries(m):
     spots(m, UP, ((-2.8, -13.0, ANY), (.2, -13.0, SMALLER), (2.8, -12.9, MID), (6.8, -13.0, LARGER), (-6.4, -10.9, MID), (6.2, -10.9, SMALLER), (0, -10.7, TINY)))
     m.lamp((-3.6, UP + 2.0, -12.0), 5)
     m.lamp((3.6, UP + 2.0, -12.0), 5)
+    m.lamp((0, UP + 2.2, -13.1), 5)                                                        # It makes the brass shine.
 
 
 def west_loft(m):

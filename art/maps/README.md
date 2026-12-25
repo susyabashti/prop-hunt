@@ -23,7 +23,7 @@ python3 art/maps/review/pack.py village build /tmp/village-page # the page
 ```bash
 python3 art/maps/finish/sheets.py SHEETS                          # the surfaces, once: slow, and needs Blender's bpy
 python3 art/maps/finish/make.py village SHEETS                    # the model, after every change to the layout: seconds
-python3 art/maps/finish/holes.py village                          # is there a floor everywhere?
+python3 art/maps/finish/holes.py village                          # is everything drawn that a player can look at?
 python3 art/maps/finish/preview.py village content/maps/village/map.glb OUT square tavern   # pictures, with bpy
 python3 art/maps/review/pack_finished.py village content/maps/village/map.glb build OUT     # the page to walk through
 ```
@@ -41,12 +41,17 @@ python3 art/maps/review/pack_finished.py village content/maps/village/map.glb bu
   drawn fills its solid: tables are draped and counters are closed, because the server hides what is behind a solid.
 - Furniture never quite fills its box, so walls and floors carry on behind and under it.
 - Decoration never looks like an object of the round. No loose pots, crates or chairs that are only for show.
+- The game leaves out the side of a face that nobody looks at, and for shadows it looks from the sun. A wall or roof that
+  is only seen from inside still needs a plain outer side, or the sun shines through it. A test looks for such places.
 - Pieces are 8 metres or less and use one material each. The village has 660 of them and 650,000 triangles, the workshop
-  610 and 730,000, the harbor 790 and 760,000.
+  650 and 730,000, the harbor 800 and 760,000.
 - What nobody in the map can see, such as the far slope of a roof, gets a plain sheet.
 - GitHub refuses files over 50 MB, and `make.py` prints how big the model is.
 - Grass is its own piece for each square, with the piece's origin at the height of its floor, and a material called
   `Grass`. The game sways it and bends it away from whoever walks through.
+- What turns, such as a cogwheel, is made inside `Maker.turning`, and gets a node and an animation of its own. `train` in
+  `attic.py` sets wheels so that their teeth meet and stay together. Nothing a player can stand on may turn, because it
+  would not carry them.
 - Water, down to the smallest puddle, is a solid made of `water` in the layout, so that steps and shots splash.
 
 ## Rules for a layout

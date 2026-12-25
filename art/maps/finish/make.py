@@ -1,7 +1,7 @@
 """Make the finished model of a map: python art/maps/finish/make.py village SHEETS [OUT]
 
 SHEETS is the folder that sheets.py filled. Everything is sorted into squares of 8 metres on each storey, with one
-piece for each material in a square, so that the game can skip what is out of view.
+piece for each material in a square, so that the game can skip what is out of view. Wheels that turn are apart.
 """
 import importlib
 import os
@@ -9,6 +9,7 @@ import sys
 from collections import defaultdict
 
 import numpy as np
+from scipy.spatial.transform import Rotation
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE)]
@@ -59,11 +60,30 @@ def materials(g, sheets, used):
     return out
 
 
+def joined(pieces):
+    """Several pieces (positions, normals, uvs, slack, triangles) as one."""
+    first, tri = 0, []
+    for p, *_, t in pieces:
+        tri.append(t + first)
+        first += len(p)
+    p, n, uv, slack = (np.concatenate([q[i] for q in pieces]) for i in range(4))
+    assert np.isfinite(p).all() and np.isfinite(uv).all() and np.isfinite(n).all()
+    return p, n, np.concatenate(tri), uv - np.floor(uv.min(0)), slack
+
+
+def all_the_way_round(turn, back):
+    """Nine turns as x, y, z, w that take something once round its own Z, beginning and ending at `turn`, a 3 x 3 matrix."""
+    out = (Rotation.from_matrix(turn) * Rotation.from_euler("z", np.arange(9)[:, None] * (-45 if back else 45), degrees=True)).as_quat()
+    for i in range(1, 9):  # Each has two ways to write it. Neighbours have to agree, or what is between them goes the long way.
+        out[i] *= 1 if out[i] @ out[i - 1] > 0 else -1
+    return out
+
+
 def main(name, sheets, out):
     f = importlib.import_module(FINISH[name]).build(importlib.import_module(name).build())
     low, up = STOREYS[name]
     groups = defaultdict(list)
-    for mat, p, n, uv, t in f.mesh.pieces():
+    for (mat, p, n, uv, t), slack in zip(f.mesh.pieces(), f.mesh.slacks()):
         mid = (p.min(0) + p.max(0)) / 2
         far = abs(mid[0]) > 27 or mid[2] > 21 or mid[2] < -24
         square = ("far", 0, 0) if far else (int(mid[1] > low) + int(mid[1] > up), int((mid[0] + 60) // SQUARE), int((mid[2] + 60) // SQUARE))
@@ -71,26 +91,34 @@ def main(name, sheets, out):
         if mat == "Grass":  # The game bends grass by its height above the ground, so its own zero lies on its floor.
             floor = round(float(p[:, 1].min()) + .004, 2)
             square = (f"at {floor}", *square[1:])
-        groups[square, mat].append((p - (0, floor, 0), n, uv, t))
+        groups[square, mat, bool(slack.any())].append((p - (0, floor, 0), n, uv, slack, t))
     g = Glb()
-    made = materials(g, sheets, {m for _, m in groups})
+    made = materials(g, sheets, {m for _, m, _ in groups} | {mat for wheel, *_ in f.mesh.wheels for mat in wheel.parts})
     count, corners, per = 0, 0, defaultdict(int)
-    for (square, mat), pieces in sorted(groups.items(), key=lambda i: (str(i[0][0]), i[0][1])):
-        first, tri = 0, []
-        for p, _, _, t in pieces:
-            tri.append(t + first)
-            first += len(p)
-        p, n, uv = (np.concatenate([q[i] for q in pieces]) for i in range(3))
-        assert np.isfinite(p).all() and np.isfinite(uv).all() and np.isfinite(n).all(), (square, mat)
-        t = np.concatenate(tri)
-        uv = uv - np.floor(uv.min(0))
-        title = f"{mat} {' '.join(map(str, square))}"
-        g.node(title, g.mesh(title, [g.part(p, n, t, made[mat], uv)]), (0, float(square[0][3:]) if mat == "Grass" else 0, 0))
+    for (square, mat, loose), pieces in sorted(groups.items(), key=lambda i: (str(i[0][0]), *i[0][1:])):
+        p, n, t, uv, slack = joined(pieces)
+        title = f"{mat} {' '.join(map(str, square))}{' loose' * loose}"
+        g.node(title, g.mesh(title, [g.part(p, n, t, made[mat], uv, slack=slack if loose else None)]), (0, float(square[0][3:]) if mat == "Grass" else 0, 0))
         count += len(t)
         corners += len(p)
         per[mat] += len(t)
+    # What turns has a node of its own at its axle, and an animation that takes it round once.
+    for i, (wheel, at, turn, seconds) in enumerate(f.mesh.wheels):
+        parts = defaultdict(list)
+        for (mat, *piece, t), slack in zip(wheel.pieces(), wheel.slacks()):
+            parts[mat].append((*piece, slack, t))
+        shapes = []
+        for mat, pieces in sorted(parts.items()):
+            p, n, t, uv, _ = joined(pieces)
+            shapes.append(g.part(p, n, t, made[mat], uv))
+            count += len(t)
+            corners += len(p)
+            per[mat] += len(t)
+        keys = all_the_way_round(turn, seconds < 0)
+        node = g.node(f"wheel {i}", g.mesh(f"wheel {i}", shapes), at, keys[0])
+        g.turning(f"wheel {i}", node, np.linspace(0, abs(seconds), 9), keys)
     g.write(out)
-    print(f"{name}: {count:,} triangles, {corners:,} corners, {len(groups)} pieces, {len(made)} materials, {os.path.getsize(out) / 1e6:.1f} MB")
+    print(f"{name}: {count:,} triangles, {corners:,} corners, {len(groups)} pieces, {len(f.mesh.wheels)} wheels, {len(made)} materials, {os.path.getsize(out) / 1e6:.1f} MB")
     print("  " + ", ".join(f"{m} {c:,}" for m, c in sorted(per.items(), key=lambda i: -i[1])))
 
 

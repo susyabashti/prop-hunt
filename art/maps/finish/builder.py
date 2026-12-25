@@ -106,7 +106,10 @@ class Finish:
     # ---------------------------------------------------------------- steps, ramps and railings
 
     def steps(self, wood=lambda s: ("oak", "timber")):
-        """Treads for every flight. `wood` names what the treads of a wooden one are made of, and what carries them."""
+        """Treads for every flight. `wood` names what the treads of a wooden one are made of, and what carries them.
+
+        A tread runs in under the next step, so that its rounded back edge leaves no gap there.
+        """
         for i, s in enumerate(s for s in self.solids if s.get("part") == "step"):
             k = self.maker(f"step{i}")
             (lo, hi), down = bounds(s), s["down"]
@@ -114,17 +117,16 @@ class Finish:
             with k.placed(((lo[0] + hi[0]) / 2, hi[1], (lo[2] + hi[2]) / 2), FACE[down]):  # Facing down the flight.
                 if s["look"] == "wood":
                     top, under = wood(s)
-                    k.block((wide, .045, deep + .035), (0, -.0225, .0175), top, .012, grain="x")
-                    k.block((wide - .01, .165, .03), (0, -.125, deep / 2 - .014), top, .004, skip="-z", grain="x")
+                    k.block((wide, .045, deep + .047), (0, -.0225, .0115), top, .012, grain="x")
+                    k.block((wide - .01, .185, .03), (0, -.135, deep / 2 - .014), top, .004, skip="-z", grain="x")
                     k.block((wide - .06, .05, deep + .1), (0, -.22, -.02), under, .01, grain="z")
                 else:
                     n = max(1, round(wide / 1.05))
                     edge = np.linspace(-wide / 2, wide / 2, n + 1)
                     edge[1:-1] += k.r.uniform(-.16, .16, n - 1)
                     for a, b in zip(edge, edge[1:]):
-                        k.block((b - a - .008 + (.024 if n == 1 else 0), .24, deep + .035), ((a + b) / 2, -.12 + k.r.uniform(-.003, .003), .0175), "stone", .020, skip="-z-y", wonk=.012, grain="x")
-                    if s["size"][1] <= .25:  # Nothing else stands behind the lowest step, so its joints need something dark in them.
-                        k.block((wide - .03, .20, deep), (0, -.12, 0), "mossy", .005, skip="-y")
+                        k.block((b - a - .008 + (.024 if n == 1 else 0), .24, deep + .055), ((a + b) / 2, -.12 + k.r.uniform(-.003, .003), .0075), "stone", .020, skip="-z-y", wonk=.012, grain="x")
+                    k.block((wide - .012, .22, deep), (0, -.13, 0), "mossy", .003, skip="-y")  # Something dark behind the joints.
 
     def rails(self):
         k = self.maker("rails")
@@ -307,6 +309,17 @@ def timber_frame(k, w, h, t):
             k.block((w + .36, .17, .06), (0, h + .075, .012), "oak", .012, skip="-z", grain="x")
     for s in (-1, 1):
         k.block((.03, h, t), (s * (w / 2 - .005), h / 2, -t / 2), "oak", .004, grain="y", skip="-y")
+
+
+def boxed_in(s, axis, sign):
+    """Whether a face of a step is closed with boards or stone. That is its sides, its back and what hangs over a room.
+
+    `Finish.steps` makes the treads and what stands under their front edge, which can only be seen from the front.
+    """
+    run = 0 if s["down"][1] == "x" else 2
+    if axis == run:
+        return sign == (1 if s["down"][0] == "-" else -1)
+    return axis != 1 or sign < 0
 
 
 def bounds_any(s):
