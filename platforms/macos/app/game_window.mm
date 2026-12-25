@@ -375,12 +375,19 @@ using namespace ph;
         const Session& s = *flow.session();
         if (s.hud().team != Team::kProps) return "starting as a Prop";
         rest(1);
-        const float3 from = s.me().motion.position;
-        [self key:kVK_ANSI_W text:@"w" down:YES];
-        rest(1);
-        [self key:kVK_ANSI_W text:@"w" down:NO];
-        const float walked = length(s.me().motion.position - from);
-        printf("walked %.2f m, %s\n", walked, _showedMatch ? "in sight" : "with the window out of sight");
+        // Where a Prop starts, and what stands around it, differs every time. Some way out is always free.
+        float walked = 0;
+        const std::pair<unsigned short, NSString*> ways[] = {{kVK_ANSI_W, @"w"}, {kVK_ANSI_D, @"d"}, {kVK_ANSI_S, @"s"}, {kVK_ANSI_A, @"a"}};
+        for (auto [code, text] : ways) {
+            if (walked > 1) break;
+            const float3 from = s.me().motion.position;
+            [self key:code text:text down:YES];
+            rest(1);
+            [self key:code text:text down:NO];
+            walked = length(s.me().motion.position - from);
+            printf("%s: %.2f m, ", text.UTF8String, walked);
+        }
+        printf("%s\n", _showedMatch ? "in sight" : "with the window out of sight");
         if (walked < 1) return "walking";
         [self type:kVK_Escape text:@"\x1b"];
         if (!wait(1, [&] { return ui.screen() == Screen::kPause; })) return "Escape to Pause";
