@@ -56,7 +56,7 @@ struct Clip {
     float length = 0;
     std::vector<Track> tracks;
     std::vector<ClipEvent> events;  // In order of time.
-    std::vector<ClipFace> faces;
+    std::vector<ClipFace> faces{};
 };
 
 // Where every node of a model is at one moment, and how strongly each expression shows.

@@ -197,16 +197,16 @@ void Interface::hunter_card(int hunter, Rect r, const Press& press, float pictur
     Painter& p = ui_.paint;
     const HunterKind& h = hunter_kinds[size_t(hunter)];
     const bool on = hunter == picker_.hunter, small = r.w < 120;
-    constexpr float kRadius = 18, kLine = 3;
+    constexpr float kCorner = 18, kLine = 3;
     if (on) {
-        ui_.focus_ring(r, kRadius, press.focus);
-        p.fill(r.grown(4), kSun, kRadius + 4);
-        p.box(r, {.fill = kPaper, .radius = kRadius, .line = kLine});
+        ui_.focus_ring(r, kCorner, press.focus);
+        p.fill(r.grown(4), kSun, kCorner + 4);
+        p.box(r, {.fill = kPaper, .radius = kCorner, .line = kLine});
     } else {
-        p.fill(r, mix(kWell, kPaperHover, press.hover), kRadius);
+        p.fill(r, mix(kWell, kPaperHover, press.hover), kCorner);
     }
     const Rect tray{r.x + kLine, r.y + kLine, r.w - 2 * kLine, picture};
-    p.box(tray, {.fill = rgb(0xecc98f), .fill_low = rgb(0xb57f48), .corners = {kRadius - kLine, kRadius - kLine, 0, 0}});
+    p.box(tray, {.fill = rgb(0xecc98f), .fill_low = rgb(0xb57f48), .corners = {kCorner - kLine, kCorner - kLine, 0, 0}});
     if (hunter_pictures > 0) p.picture(kHunterFaces, tray, 1, 0, piece(hunter, hunter_pictures, kHunterFaceSize, {tray.w, tray.h}));
     else p.icon("hunter", around(tray.centre(), picture * 0.5f, picture * 0.5f), kInk.with(0.35f));
     const std::string_view name = without_the(h.name);

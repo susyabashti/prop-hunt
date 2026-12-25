@@ -56,9 +56,9 @@ inline float stage_sunlit(float3 q, float wide, int points, float2 pixel, depth2
 
 inline float3 stage_mirrored(float3 direction, float roughness, texture2d_array<float> around) {
     constexpr sampler s(filter::linear, s_address::repeat, t_address::clamp_to_edge);
-    const float level = saturate(roughness) * (PH_STAGE_ROUGHNESSES - 1), low = min(floor(level), float(PH_STAGE_ROUGHNESSES - 2));
+    const float layer = saturate(roughness) * (PH_STAGE_ROUGHNESSES - 1), low = min(floor(layer), float(PH_STAGE_ROUGHNESSES - 2));
     const float2 at = stage_place(direction);
-    return mix(around.sample(s, at, uint(low), level(0)).xyz, around.sample(s, at, uint(low) + 1, level(0)).xyz, level - low);
+    return mix(around.sample(s, at, uint(low), level(0)).xyz, around.sample(s, at, uint(low) + 1, level(0)).xyz, layer - low);
 }
 
 // What the camera sees at one point, as a display shows it.
