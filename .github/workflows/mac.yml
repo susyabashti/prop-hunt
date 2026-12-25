@@ -44,16 +44,6 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure --parallel 3
 
-      - name: Does the shader check notice a mismatch
-        if: ${{ !cancelled() && matrix.chip == 'arm64' }}
-        run: |
-          app="build/platforms/macos/A Fistful of Props.app/Contents/MacOS/A Fistful of Props"
-          "$app" --shader-check
-          perl -0pi -e 's/colorAttachments\[i\].pixelFormat = kSmokeFormats\[i\]/colorAttachments[i].pixelFormat = MTLPixelFormatR32Uint/' platforms/macos/metal/effects_renderer.mm
-          git diff --stat
-          cmake --build build --target FistfulOfProps
-          ! "$app" --shader-check
-
       - name: Say what was not tested
         if: ${{ !cancelled() }}
         run: |

@@ -128,3 +128,4 @@ target_include_directories(sound_output_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}
 target_compile_options(sound_output_test PRIVATE -fobjc-arc)
 target_link_libraries(sound_output_test PRIVATE game "-framework AVFAudio" "-framework AudioToolbox" "-framework CoreAudio" "-framework Foundation")
 add_test(NAME mac_sound COMMAND sound_output_test)
+set_tests_properties(mac_sound PROPERTIES RUN_SERIAL TRUE)  # A busy machine falls behind the pace it measures.
