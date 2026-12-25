@@ -97,9 +97,22 @@ void shows_the_match(Team team, bool finished) {
     const Painting *first = nullptr, *second = nullptr;
 
     int frames = 0, pictures = 0, most_hunters = 0, armed = 0;
+    int waiting = 0, fidgeting = 0;
+    float3 muzzle;
     const bool played = rehearse(content.folder, MapId::kVillage, team, scene, *show, [&](const Session& s, const char* picture) {
         ++frames;
         pictures += picture != nullptr;
+        if (finished && s.hud().hunter.waiting_to_start && s.me().team == Team::kHunters)
+            for (const Puppet& p : scene.puppets) {
+                const Instance& i = scene.instances[p.first_instance];
+                if (!i.in_hand || !i.shown) continue;
+                const Model& m = *scene.models[p.model].model;
+                std::vector<float4x4> places;
+                p.pose.place(m.nodes, places);
+                const float3 at = places[size_t(m.find_node("socket-muzzle"))].c[3].xyz();
+                ++waiting, fidgeting += length(at - muzzle) > 1e-5f;
+                muzzle = at;
+            }
         if (!picture && frames % 30) return;
         if (finished) {
             // Four Hunters in a round, of whom you see at most three of your own.
@@ -134,6 +147,7 @@ void shows_the_match(Team team, bool finished) {
         armed += hands > 0;
     }, error);
     CHECK(played, "%s", error.c_str());
+    if (finished && team == Team::kHunters) CHECK(fidgeting > waiting / 4 && fidgeting < waiting * 3 / 4, "the hands move in %d of %d frames of waiting", fidgeting, waiting);
     CHECK(!finished || (first && second && first != second && first->rules.finish != 0), "the finish did not change in the middle of the match");
     int went = 0;
     for (int i = 0; i < clutter.size(); ++i) {

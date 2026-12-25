@@ -6,6 +6,8 @@
 namespace ph {
 namespace {
 
+constexpr float kPatience = 8;  // Seconds. Looking a weapon over takes 5 of them.
+
 void ease(float& value, float target, float speed, float seconds) { value += (target - value) * (1 - exp(-speed * seconds)); }
 
 // A spring pulled to 0, in small steps so that a slow frame cannot make it fly off.
@@ -71,6 +73,7 @@ void WeaponView::repaint(Scene& scene, int weapon, const Paint& paint) {
 }
 
 void WeaponView::act(const Event& e, const Actor& me) {
+    bored_ = 0;
     if (e.what == What::kShot) {
         const Weapon& w = weapon_table()[size_t(e.detail)];
         since_shot_ = 0;
@@ -84,7 +87,7 @@ void WeaponView::act(const Event& e, const Actor& me) {
 }
 
 // Everything here is in the camera's own space: +X is right, +Y is up and -Z is forward.
-void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float seconds, bool frenzy) {
+void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float seconds, bool frenzy, bool wait) {
     Hands* const hands = me ? hands_[me->loadout.weapon[me->slot]].get() : nullptr;
     if (in_use_ && in_use_ != hands) in_use_->put_away(scene);
     in_use_ = hands;
@@ -124,6 +127,9 @@ void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float
     camera.hand_field_of_view = (hands ? hands->field_of_view() : CameraPose().hand_field_of_view) * mix(1.f, 0.88f, me->aim);
     if (hands) {
         hands->reload_speed = frenzy ? Rules().frenzy_reload : 1.f;
+        if (bored_ > 0 && !wait) hands->look_up();
+        bored_ = wait ? bored_ + seconds : 0;
+        if (bored_ > kPatience && hands->inspect()) bored_ = 0.01f;
         carry(scene, *hands, *me, camera, seconds);
     } else {
         draw_stand_in(scene, *me, camera);

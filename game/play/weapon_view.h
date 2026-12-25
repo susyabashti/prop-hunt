@@ -27,8 +27,8 @@ public:
     // Something you did.
     void act(const Event& event, const Actor& me);
     // Each frame. `me` is null when there is nothing to hold. Changes the camera's view of the hands to the one that
-    // the weapon is posed for.
-    void update(Scene& scene, const Actor* me, CameraPose& camera, float seconds, bool frenzy = false);
+    // the weapon is posed for. While you `wait` for the hunt with nothing to do, you look your weapon over now and then.
+    void update(Scene& scene, const Actor* me, CameraPose& camera, float seconds, bool frenzy = false, bool wait = false);
     // Where your shots seem to leave from, as a place in the world. The weapon is drawn with its own
     // field of view, so this is not where its shape is.
     float3 muzzle() const { return muzzle_; }
@@ -59,6 +59,7 @@ private:
     float back_ = 0, back_speed_ = 0;  // The kick, as a spring.
     float dip_ = 0, dip_speed_ = 0;    // Landing.
     float since_shot_ = 10, since_swing_ = 10;
+    float bored_ = 0;                  // Seconds of waiting with idle hands.
     float3 muzzle_, port_, out_;
     int cases_ = 0;
 };
