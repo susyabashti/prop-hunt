@@ -18,7 +18,7 @@ endif()
 set(shader_dir ${CMAKE_CURRENT_SOURCE_DIR}/metal/shaders)
 file(GLOB shader_headers CONFIGURE_DEPENDS ${shader_dir}/*.h)
 set(airs)
-foreach(name surface effects screen bake bend paint ui hunter)
+foreach(name surface effects screen motion bake bend paint ui hunter)
   set(air ${CMAKE_CURRENT_BINARY_DIR}/${name}.air)
   add_custom_command(
     OUTPUT ${air}
@@ -26,7 +26,8 @@ foreach(name surface effects screen bake bend paint ui hunter)
             -I ${PROJECT_SOURCE_DIR}/game -I ${shader_dir} -c ${shader_dir}/${name}.metal -o ${air}
     DEPENDS ${shader_dir}/${name}.metal ${shader_headers} ${PROJECT_SOURCE_DIR}/game/render/gpu_types.h ${PROJECT_SOURCE_DIR}/game/render/ui_types.h
             ${PROJECT_SOURCE_DIR}/game/render/shading.h ${PROJECT_SOURCE_DIR}/game/render/sprites.h ${PROJECT_SOURCE_DIR}/game/render/grass.h ${PROJECT_SOURCE_DIR}/game/render/reach.h
-            ${PROJECT_SOURCE_DIR}/game/render/paint.h ${PROJECT_SOURCE_DIR}/game/render/stage.h
+            ${PROJECT_SOURCE_DIR}/game/render/paint.h ${PROJECT_SOURCE_DIR}/game/render/stage.h ${PROJECT_SOURCE_DIR}/game/render/display.h
+            ${PROJECT_SOURCE_DIR}/game/render/motion.h
             ${PROJECT_SOURCE_DIR}/game/core/shader_compat.h
     VERBATIM)
   list(APPEND airs ${air})
@@ -75,13 +76,13 @@ if(NOT can_draw)
 endif()
 
 add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/effects_pictures.mm app/game_window.mm app/hunter_pictures.mm app/input.mm app/interface_host.mm app/match_pictures.mm app/match_world.mm
-  app/offscreen.mm app/pad_rumble.mm audio/microphone.mm audio/sound_output.mm metal/effects_renderer.mm metal/finish_painter.mm metal/hunter_renderer.mm metal/light_file.mm metal/pictures.mm metal/renderer.mm metal/scene_images.mm
-  metal/ui_renderer.mm ${metallib} ${UI_ATLAS} ${ui_pictures} ${form_pictures})
+  app/offscreen.mm app/pad_rumble.mm app/settings_check.mm audio/microphone.mm audio/sound_output.mm metal/effects_renderer.mm metal/finish_painter.mm metal/hunter_renderer.mm metal/light_file.mm metal/motion.mm metal/pictures.mm metal/renderer.mm metal/scene_images.mm
+  metal/ui_renderer.mm metal/upscaling.mm ${metallib} ${UI_ATLAS} ${ui_pictures} ${form_pictures})
 target_sources(FistfulOfProps PRIVATE ${hand_library})  # Empty where the chip can trace rays.
 add_dependencies(FistfulOfProps ui_atlas_file)
 target_include_directories(FistfulOfProps PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(FistfulOfProps PRIVATE -fobjc-arc)
-target_link_libraries(FistfulOfProps PRIVATE game network "-framework AppKit" "-framework Metal" "-framework QuartzCore"
+target_link_libraries(FistfulOfProps PRIVATE game network "-framework AppKit" "-framework Metal" "-framework MetalFX" "-framework QuartzCore"
   ate "-framework GameController" "-framework CoreHaptics" "-framework ImageIO" "-framework MetalKit" "-framework UniformTypeIdentifiers" "-framework AVFoundation" "-framework AVFAudio" "-framework AudioToolbox" "-framework CoreAudio")
 set_target_properties(FistfulOfProps PROPERTIES
   OUTPUT_NAME "A Fistful of Props"
@@ -147,7 +148,8 @@ set_tests_properties(mac_shaders PROPERTIES SKIP_RETURN_CODE 77)
 
 # Draws the screen for choosing a Hunter with each of them on it.
 add_test(NAME mac_hunters COMMAND FistfulOfProps --hunters-check)
-set_tests_properties(mac_hunters PROPERTIES SKIP_RETURN_CODE 77)
+add_test(NAME mac_skins COMMAND FistfulOfProps --skins-check)
+set_tests_properties(mac_hunters mac_skins PROPERTIES SKIP_RETURN_CODE 77)
 
 # Draws a few plain shapes at each time of day and compares their colours with the approved art book.
 add_test(NAME mac_light COMMAND FistfulOfProps --light-check)
@@ -155,10 +157,13 @@ add_test(NAME mac_light COMMAND FistfulOfProps --light-check)
 # Looks around the plaza for patches that came out black.
 add_test(NAME mac_plaza COMMAND FistfulOfProps --plaza-check)
 
-set_tests_properties(mac_input mac_play mac_light mac_plaza PROPERTIES TIMEOUT 300)
+# Draws the plaza with each of the graphics settings, to see that they do what they say.
+add_test(NAME mac_settings COMMAND FistfulOfProps --settings-check)
+
+set_tests_properties(mac_input mac_play mac_light mac_plaza mac_settings PROPERTIES TIMEOUT 300)
 set_tests_properties(mac_input mac_play PROPERTIES RUN_SERIAL TRUE)  # They play in real time.
 if(NOT can_draw)
-  set_tests_properties(mac_input mac_play mac_light mac_plaza PROPERTIES DISABLED TRUE)  # ctest lists them as not run.
+  set_tests_properties(mac_input mac_play mac_light mac_plaza mac_settings PROPERTIES DISABLED TRUE)  # ctest lists them as not run.
 endif()
 
 # Opens the sound output for a moment, in silence, and checks its pace.

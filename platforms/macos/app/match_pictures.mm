@@ -58,6 +58,12 @@ bool run_match(const std::vector<std::string>& args, int& code) {
         return true;
     }
     const double loading = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
+    DrawOptions options;
+    if (!draw_options(args, options)) {
+        fprintf(stderr, "--quality must be balanced, high or ultra, and --scale from 0.25 to 1\n");
+        return true;
+    }
+    renderer->set_options(options);
     renderer->resize(w, h);
     std::unique_ptr<InterfaceHost> hud;
     if (!has_option(args, "--no-hud")) {

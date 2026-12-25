@@ -26,6 +26,7 @@ void Interface::show(Screen screen) {
     waiting_ = Action::kCount;
     ui_.forget_focus();
     if (screen == Screen::kHunters) open_picker();
+    if (screen == Screen::kSkins) open_skins();
 }
 
 void Interface::show_settings(SettingsPage page) {
@@ -170,6 +171,7 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
     const float2 origin = (pixels - float2(kWidth, kHeight) * s) * 0.5f;
     const float gone = leaving_ == screen_ ? 1 : saturate(leaving_age_ / kPanelOut), here = saturate(age_ / kPanelIn);
 
+    on_bench_ = {};
     ui_.paint.push(origin, s);
     // While Props hide, a Hunter sees only bright mist. It lies under every screen, so opening a menu shows no more.
     covered_ = hunters_wait();

@@ -108,8 +108,10 @@ pictures take 40 MB, and those of a weapon 16 to 67 MB.
 | 5 | Sunlit air | God rays and depth haze, worked out on a coarse 3D grid | Settings |
 | 6 | Smoke | Smoke and wide soft light, into a smaller picture. Left out when there is none | `game/render/sprites.h` |
 | 7 | Main pass | Smoke that hides everything, then all surfaces, lit in one go with 4x anti-aliasing, then thinner smoke, sparks and splashes over them | Shared material maths, `game/render/sprites.h` |
-| 8 | Bloom | Soft glow on bright glints and lamps | Settings |
-| 9 | Tone mapping | ACES filmic curve, then the display | Shared maths |
+| 8 | Motion | How far everything moved since the last picture. Only for motion blur, which follows here, and frames in between | `game/render/motion.h` |
+| 9 | Bloom | Soft glow on bright glints and lamps | Settings |
+| 10 | Tone mapping | ACES filmic curve, then the display | Shared maths, `game/render/display.h` |
+| 11 | Enlarging, frames in between | Only when the player's settings, or a slow moment, ask for them. The interface goes on top afterwards, at full size | `game/render/detail.h` |
 
 ### Choices behind this order
 
@@ -175,6 +177,13 @@ pictures take 40 MB, and those of a weapon 16 to 67 MB.
   but no more than a shot for players who chose "Soften flashes".
 - **Bullet marks are as large as real ones.** `game/play/effects.cpp` knows how wide each gun's bullet is, and how far
   each material breaks away around it. Blades and the mallet leave no hole.
+- **The graphics settings start from the approved look.** Quality High, all pixels and no motion blur give exactly the
+  picture that was approved. With HDR on a display that can go brighter, only light more than about four times as
+  strong as white gets brighter, such as the sun, lamps and sparks.
+- **Slow moments cost sharpness, not smoothness.** `SteadyPicture` watches how long the graphics chip takes. When too
+  many frames are late it draws fewer pixels, in small steps, and goes back when there is room again.
+- **With frames in between, the game draws one picture ahead.** So each picture has two frames' time, and is ready when
+  it has to be shown. The interface is drawn on every frame, and is never a mix of two.
 - **Lamps are few and local.** At most 32. Each object carries a note of which lamps reach it, so a
   surface only pays for those. Lamps do not cast shadows yet.
 

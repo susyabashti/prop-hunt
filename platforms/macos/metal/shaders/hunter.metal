@@ -72,8 +72,9 @@ inline float3 stage_seen(StageVertex in, bool front, constant GpuMaterial& m, co
     const bool painted = m.image_use.w > 0;
     if (m.colour_image) {
         const float4 c = t.colour.sample(kPictureSampler, in.uv);
+        const float2 seen = in.world.xz - g.eye.xz, right = g.across.xz;
         base *= painted && m.shift[0].w > 0 ? shifted_colour(c.xyz, int(m.shift[0].w), m.shift[0].xyz, m.shift[1].xyz, m.shift[2].xyz, m.shift[3].xyz, c.w,
-                                                             saturate(dot(smooth_normal, view)), smooth_normal.y, in.world.x / (g.eye.z - in.world.z))
+                                                             saturate(dot(smooth_normal, view)), smooth_normal.y, dot(seen, right) / dot(seen, float2(right.y, -right.x)))
                                             : c.xyz;
     }
     if (m.surface_image) {
@@ -100,9 +101,11 @@ inline float3 stage_seen(StageVertex in, bool front, constant GpuMaterial& m, co
     s.diffuse = mediump3(base * (1 - metallic));
     s.f0 = mediump3(mix(float3(0.04f), base, metallic));
     // As light_surface() in surface.metal: tight bevels hold many angles in one pixel, so the highlight gets wider.
-    const float3 dx = dfdx(smooth_normal), dy = dfdy(smooth_normal);
+    const float3 dx = dfdx(smooth_normal), dy = dfdy(smooth_normal), bump_dx = dfdx(n), bump_dy = dfdy(n);
     const float spread = min(0.5f * (dot(dx, dx) + dot(dy, dy)), 0.18f);
-    s.roughness = sqrt(sqrt(saturate(sq(sq(max(roughness, 0.045f))) + spread)));
+    // The fine grooves of a weapon would glitter as it turns.
+    const float bumps = painted ? min(0.5f * (dot(bump_dx, bump_dx) + dot(bump_dy, bump_dy)), 0.18f) : 0;
+    s.roughness = sqrt(sqrt(saturate(sq(sq(max(roughness, 0.045f))) + max(spread, bumps))));
     s.anisotropy = m.rough_coat.w;
     s.coat = coat;
     s.coat_roughness = sqrt(sqrt(saturate(sq(sq(max(coat_roughness, 0.045f))) + spread)));

@@ -3,6 +3,7 @@
 #import <Metal/Metal.h>
 
 #include "render/billow.h"
+#include "render/detail.h"
 #include "scene/scene.h"
 
 namespace ph {
@@ -13,6 +14,7 @@ public:
     bool start(id<MTLDevice> device, id<MTLLibrary> library, id<MTLCommandQueue> queue, MTLPixelFormat colour, MTLPixelFormat depth,
                NSUInteger samples, int slots, NSError** e);
     void resize(uint32_t width, uint32_t height);
+    void set_most_smoke(float screens) { most_smoke_ = screens; }  // See Detail in render/detail.h.
     // Each frame, before anything is drawn.
     // `eye` is how much brighter the picture is than out in the open.
     void update(const Scene& scene, const GpuFrame& frame, float eye, uint32_t slot);
@@ -43,6 +45,7 @@ private:
     id<MTLBuffer> sprites_[kMostSlots];
     SpriteLayers layers_[kMostSlots], last_;
     uint32_t width_ = 0, height_ = 0;
+    float most_smoke_ = Detail().most_smoke;
 };
 
 }  // namespace ph

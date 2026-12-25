@@ -16,8 +16,8 @@ put the sizes it prints into `game/ui/catalogue.cpp`.
 The last two kinds exist for every Hunter named in `kPicturedHunters` in `game/ui/catalogue.cpp`, and the game only loads
 those of the chosen Hunter. For any other Hunter, the menus show a smaller picture of the own pair that the build draws.
 
-They stand in until the game can draw its real models inside the menus. When it can, delete them and
-fill the same slots with drawn models (`UiRenderer::set_picture`).
+Every finish is shown on one weapon, for the cards in Skins and wherever a weapon is small. The large weapon in Skins is
+drawn live, so any weapon can be seen in any finish. Its still picture only shows until the live one is there.
 
 Pictures of the 57 Props are not kept here. The build draws them from the finished models in
 `content/props`, so they always match what players see in a match. `platforms/macos/form_pictures`
