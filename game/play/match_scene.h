@@ -8,6 +8,7 @@
 
 #include "play/effects.h"
 #include "play/hunter_figures.h"
+#include "play/hunters.h"
 #include "play/session.h"
 #include "play/stand_ins.h"
 #include "play/weapon_view.h"
@@ -24,7 +25,7 @@ class MatchScene {
 public:
     // Fills an empty scene with a map and everything a match on it can need. The renderer is made from the
     // scene after this. `you` is how you look, for the weapons and gloves in your own hands. Without it, stand-in shapes
-    // take the place of every weapon. Null on failure, and `error` says why.
+    // take the place of every weapon and Hunter. Null on failure, and `error` says why.
     static std::unique_ptr<MatchScene> create(const std::string& content, MapId map, const Outfit* you, Scene& scene, std::string& error);
 
     // Once a frame, after Session::advance() and only while session.has_picture(). The session has to be
@@ -67,6 +68,7 @@ private:
     MapFile map_;
     PropsOnShow props_;
     std::unique_ptr<StandIns> shapes_;
+    std::vector<HunterKind> hunters_;
     std::unique_ptr<HunterFigures> figures_;
     std::unique_ptr<WeaponView> weapon_;
     std::unique_ptr<Effects> effects_;

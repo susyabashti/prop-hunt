@@ -17,7 +17,7 @@ std::vector<HunterKind> load_hunter_kinds(const std::string& content, std::strin
     std::vector<HunterKind> kinds;
     for (const Json& h : list["hunters"].items) {
         if (h["id"].text.empty() || h["model"].text.empty()) return error = path + ": a Hunter has no id or no model", std::vector<HunterKind>();
-        kinds.push_back({h["id"].text, h["name"].text, folder + h["model"].text});
+        kinds.push_back({h["id"].text, h["name"].text, folder + h["model"].text, folder + h["id"].text + "-moves.glb"});
     }
     if (kinds.empty()) error = path + ": there are no Hunters in it";
     return kinds;

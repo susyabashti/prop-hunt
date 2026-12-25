@@ -1,5 +1,6 @@
 #include "play/match_scene.h"
 
+#include <filesystem>
 #include <future>
 
 #include "play/armory.h"
@@ -31,6 +32,17 @@ bool finish(std::vector<Loading>& all, std::vector<std::shared_ptr<const Model>>
     return true;
 }
 
+// Empty without movements. With a reason if something is wrong.
+std::pair<HunterLook, std::string> load_look(const HunterKind& kind) {
+    HunterLook look;
+    std::string why;
+    if (!std::filesystem::exists(kind.moves)) return {look, why};
+    const std::shared_ptr<const Model> moves = load_model(kind.moves, why);
+    if (moves) look.model = load_model(kind.model, why);
+    if (look.model) look.moves = read_hunter_moves(*look.model, *moves, why);
+    return {look, look.moves ? "" : why};
+}
+
 // From whole steps to the moment on screen.
 Pose swaying(const Pose& rest, double steps, int player) {
     // The same slow sway that everyone else sees on an unlocked Prop, so that you know about it.
@@ -40,6 +52,13 @@ Pose swaying(const Pose& rest, double steps, int player) {
     o.sways = true;
     const Tick whole = Tick(steps);
     return {rest.position, blend(as_seen(o, whole).turn, as_seen(o, whole + 1).turn, float(steps - double(whole)))};
+}
+
+// The map right below a place. False if there is nothing near.
+bool ground_below(const Session& session, float3 at, float far, RayHit& hit) {
+    Skip skip;
+    skip.all_bodies = true;
+    return session.solids().ray(at, {0, -1, 0}, far, skip, hit);
 }
 
 // Whether the camera is in the object, or so close that it would see inside. Decoys and loose objects do not stop
@@ -82,7 +101,13 @@ std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId
         yours.push_back(load([=](std::string& why) { return first_person_weapon(content, w, you->weapons[size_t(w)], you->gloves, you->hunter, why); }));
         theirs.push_back(load([=](std::string& why) { return carried_weapon(content, w, {}, why); }));
     }
+    // And every Hunter, because anyone may join. Who has no movements yet is shown with stand-in shapes.
+    std::vector<HunterKind> hunters;
+    if (you && (hunters = load_hunter_kinds(content, error)).empty()) return nullptr;
+    std::vector<std::future<std::pair<HunterLook, std::string>>> looking;
+    for (const HunterKind& h : hunters) looking.push_back(std::async(std::launch::async, [h] { return load_look(h); }));
     std::unique_ptr<MatchScene> s(new MatchScene(std::move(file)));
+    s->hunters_ = std::move(hunters);
     if (!load_map_scene(content, s->map_, scene, error)) return nullptr;
     // Still things come first in a scene, and everything from here on moves.
     const Rules rules;
@@ -93,7 +118,13 @@ std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId
     s->shapes_ = std::make_unique<StandIns>(scene);
     std::vector<std::shared_ptr<const Model>> in_hand, carried;
     if (!finish(yours, in_hand, error) || !finish(theirs, carried, error)) return nullptr;
-    s->figures_ = std::make_unique<HunterFigures>(scene, *s->shapes_, kPlayersPerSide, carried);
+    std::vector<HunterLook> looks;
+    for (auto& l : looking) {
+        auto [look, why] = l.get();
+        if (!why.empty()) return error = why, nullptr;
+        looks.push_back(std::move(look));
+    }
+    s->figures_ = std::make_unique<HunterFigures>(scene, *s->shapes_, kPlayersPerSide, looks, carried);
     s->weapon_ = std::make_unique<WeaponView>(scene, *s->shapes_, in_hand);
     s->effects_ = std::make_unique<Effects>(scene);
     return s;
@@ -127,7 +158,12 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds) {
         if (e.player == session.my_number()) weapon_->act(e, me);
         else figures_->act(e);
     }
-    figures_->update(scene, session.hunters(), seconds);
+    if (!hunters_.empty())
+        for (const Client::Figure& f : session.hunters()) figures_->wear(f.player, hunter_of(hunters_, session.outfit(f.player).hunter, f.player));
+    figures_->update(scene, session.hunters(), seconds, [&](float3 at) {
+        RayHit hit;
+        return ground_below(session, at + float3(0, 0.5f, 0), 1, hit) ? hit.point.y : at.y;
+    });
     weapon_->update(scene, view.first_person && me.alive ? &me : nullptr, camera_, seconds, hud.stage == Stage::kFrenzy);
     act_out(session);
     show_barrels(session, seconds);
@@ -146,12 +182,6 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds) {
 
 namespace {
 
-// The map right below a place. False if there is nothing near.
-bool ground_below(const Session& session, float3 at, float far, RayHit& hit) {
-    Skip skip;
-    skip.all_bodies = true;
-    return session.solids().ray(at, {0, -1, 0}, far, skip, hit);
-}
 // How far water reaches around a place on it, at least and up to 3 metres.
 float water_around(const Session& session, float3 at) {
     float room = 3;

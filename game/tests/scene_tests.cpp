@@ -1,9 +1,11 @@
 // Checks that what is drawn is what the match says, by playing a round without a screen.
 #include <algorithm>
 #include <cmath>
+#include <filesystem>
 #include <string>
 
 #include "check.h"
+#include "play/armory.h"
 #include "play/rehearsal.h"
 #include "ui/catalogue.h"
 
@@ -94,6 +96,72 @@ void arms_and_legs_keep_their_length() {
     }
 }
 
+// Everyone has the model of the Hunter they chose, with their weapon in its right hand, and leaves nothing behind.
+void hunters_have_their_own_models() {
+    std::string error;
+    const std::vector<HunterKind> kinds = load_hunter_kinds(PH_CONTENT, error);
+    CHECK(!kinds.empty(), "%s", error.c_str());
+    std::vector<HunterLook> looks(1);  // The first is shown with stand-in shapes.
+    for (const HunterKind& k : kinds) {
+        if (!std::filesystem::exists(k.moves)) continue;
+        HunterLook look;
+        look.model = load_model(k.model, error);
+        const auto moves = load_model(k.moves, error);
+        if (look.model && moves) look.moves = read_hunter_moves(*look.model, *moves, error);
+        CHECK(look.moves, "%s", error.c_str());
+        if (look.moves) looks.push_back(look);
+    }
+    std::vector<std::shared_ptr<const Model>> carried;
+    for (int w = 0; w < int(weapon_table().size()); ++w) carried.push_back(carried_weapon(PH_CONTENT, w, {}, error));
+
+    Scene scene;
+    const StandIns shapes(scene);
+    HunterFigures figures(scene, shapes, 3, looks, carried);
+    const size_t bodies = 3 * (looks.size() - 1);  // They come first, then the weapons.
+    const auto shown = [&](size_t from, size_t to) {
+        std::vector<size_t> all;
+        for (size_t p = from; p < to; ++p)
+            if (scene.instances[scene.puppets[p].first_instance].shown) all.push_back(p);
+        return all;
+    };
+    std::vector<Client::Figure> two(2);
+    two[0].player = 4, two[0].position = {3, 1, 2}, two[0].yaw = 0.8f, two[0].aiming = true;
+    two[1].player = 9, two[1].position = {5, 1, 2}, two[1].weapon = 5;
+    const auto play = [&](const HunterMotion::Ground& ground = {}) {
+        for (int i = 0; i < 40; ++i) figures.update(scene, two, 1 / 60.f, ground);
+    };
+    for (size_t look = 0; look < looks.size(); ++look) {
+        figures.wear(4, look);
+        play();
+        const std::vector<size_t> body = shown(0, bodies), weapons = shown(bodies, scene.puppets.size());
+        CHECK(body.size() == (look > 0) && weapons.size() == 2, "look %zu: %zu bodies and %zu weapons on show", look, body.size(), weapons.size());
+        float3 at, along;
+        CHECK(figures.muzzle(4, at, along), "no muzzle");
+        const float3 ahead(-ph::sin(0.8f), 0, -ph::cos(0.8f));
+        CHECK(dot(along, ahead) > 0.99f && dot(at - two[0].position, ahead) > 0.4f && at.y > 2.2f, "look %zu aims along %.2f %.2f %.2f from %.2f m up", look, along.x, along.y, along.z, at.y - 1);
+        if (body.size() != 1 || weapons.empty()) continue;
+        const Puppet &hunter = scene.puppets[body[0]], &weapon = scene.puppets[weapons[0]];
+        const auto place_of = [&](const Puppet& p, const char* name) {
+            const Model& m = *scene.models[p.model].model;
+            std::vector<float4x4> places;
+            p.pose.place(m.nodes, places);
+            const int node = m.find_node(name);
+            CHECK(node >= 0, "no %s", name);
+            return node < 0 ? float3() : (p.place * places[size_t(node)]).c[3].xyz();
+        };
+        const float apart = length(place_of(hunter, "hand_r") - place_of(weapon, "socket-grip"));
+        CHECK(apart < 0.13f, "look %zu holds the weapon %.2f m from the hand", look, apart);
+        // On a crate the map's floor is far below, and the feet stay on the crate.
+        const float foot = place_of(hunter, "foot_l").y;
+        play([](float3 p) { return p.y - 0.4f; });
+        CHECK(abs(place_of(hunter, "foot_l").y - foot) < 0.03f, "look %zu: a foot went from %.2f to %.2f", look, foot, place_of(hunter, "foot_l").y);
+    }
+    figures.update(scene, {}, 1 / 60.f);
+    for (size_t i = 0; i < scene.instances.size(); ++i) CHECK(!scene.instances[i].shown, "instance %zu stayed behind", i);
+    float3 at, along;
+    CHECK(!figures.muzzle(4, at, along), "a muzzle of someone out of sight");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -101,6 +169,7 @@ int main(int argc, char** argv) {
     if (part.empty() || part == "hunter") {
         arms_and_legs_keep_their_length();
         nothing_hides_your_own_prop();
+        hunters_have_their_own_models();
         shows_the_match(Team::kHunters, true);
         shows_the_match(Team::kHunters, false);
     }

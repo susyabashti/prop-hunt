@@ -72,11 +72,17 @@ between bots, which has to be the same everywhere.
 | `game/ui/match_flow` | Answers what the player asks for in the menus, runs the session, and fills in the two states the interface shows |
 | `game/play/session` | One player's side of a match. The app hands it what the player did and reads back what to draw |
 | `game/play/match_scene` | Keeps a scene in step with the session: objects, Hunters, the weapon in hand, effects and light |
+| `game/play/hunter_figures` | The Hunters in sight: who has which model, which weapon is in their hands, and where its shots leave |
+| `game/play/hunter_motion` | How a Hunter moves: picks and blends the clips and keeps the feet on the ground |
 | `platforms/common/network/services` | Opens a match to friends and reaches theirs |
 | `platforms/macos/app/match_world` | Makes the map's scene and renderer in the background, while the menus stay on screen |
 
 Nobody has to play before their map is there. Until then the player counts as not ready, and the lobby
 stays open.
+
+**A new Hunter needs no code.** Put the model and `<id>-moves.glb` in `content/characters/`, and name the Hunter in
+`hunters.json` there. Every match loads all of them, because anyone may join with any. A Hunter without movements is
+shown with stand-in shapes.
 
 ## One frame
 
