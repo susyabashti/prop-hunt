@@ -189,7 +189,7 @@ def furniture(f):
             elif part == "logs":
                 P.logs(k, a, h, b)
             elif part == "post":
-                post(k, w, h, s["shape"] == "cylinder")
+                post(k, w, h, s["shape"] == "cylinder", f.braces(s))
             elif part == "deck":
                 deck(k, a, h, b)
             elif part == "bench":
@@ -221,13 +221,13 @@ def _stripe(f, at):
     return best["look"].split(":")[1]
 
 
-def post(k, w, h, round_):
+def post(k, w, h, round_, braces=()):
     if round_:
         k.lathe([(w * .62, 0), (w * .62, .10), (w * .5, .14), (w * .46, h * .5), (w * .5, h - .06), (w * .5, h)], "timber", sides=10)
     else:
         k.block((w, h, w), (0, h / 2, 0), "timber", .02, skip="-y", grain="y", wonk=.02)
         k.block((w + .06, .14, w + .06), (0, .07, 0), "stone", .02, skip="-y")
-        for yaw in (0, 180, 90, 270):
+        for yaw in braces:
             with k.placed((0, 0, 0), yaw):
                 k.beam((0, h - .45, w * .3), (0, h - .02, w * .3 + .40), .07, .07, "timber", .01)
 

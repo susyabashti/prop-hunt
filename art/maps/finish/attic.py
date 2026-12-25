@@ -262,7 +262,7 @@ def furniture(f):
         a, b = (w, d) if yaw in (0, 180) else (d, w)
         k = f.maker(f"{part}{done}")
         with k.placed(s["at"], yaw):
-            make(k, a, h, b, s)
+            make(k, a, h, b, {**s, "braces": f.braces(s)} if part == "post" else s)
 
 
 def painted_cupboard(k, w, h, d, s):

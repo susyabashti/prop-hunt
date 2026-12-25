@@ -365,8 +365,8 @@ def potter(m):
     m.stairs((13.6, 0, .75), "+x", 1.4, UP, look="stone", under=0)
     m.rail((13.6, 0, 1.48), (18.4, UP, 1.48), .95)
     for x in (13.0, 17.4):                                                    # Drying shelter with a tiled roof.
-        for z in (7.0, 10.2):
-            m.box((x - .1, 0, z - .1), (x + .1, 2.2, z + .1), "wood", part="post")
+        for z, top in ((7.0, 2.2), (10.2, 2.7)):
+            m.box((x - .1, 0, z - .1), (x + .1, top, z + .1), "wood", part="post")
     m.ramp((15.2, 2.3, 6.4), (15.2, 3.0, 10.7), 5.2, thick=.2, look="tile")
     m.box((13.4, 0, 9.6), (17.0, .5, 10.3), "wood", part="rack")
     m.box((14.2, 0, 5.4), (15.6, .8, 6.2), "wood", part="counter")
@@ -525,3 +525,5 @@ def starts(m):
         m.lamp(at, 4.5, flicker=True)
     for at in ((-15, LOW + 2.2, 1.2), (-12, LOW + 2.2, 8.2), (-3, LOW + 2.2, 4.2), (7.4, LOW + 2.2, 4.0)):
         m.lamp(at, 6, flicker=True)
+    for at in ((-16.5, 2.2, -7.8), (19.1, 2.0, -18.2)):  # Under the roofs of the barrel shed and the woodpile, where no sky is seen.
+        m.lamp(at, 4.5, flicker=True)

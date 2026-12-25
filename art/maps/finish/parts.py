@@ -298,7 +298,16 @@ def _barrel(segments, r0, r1, length, up, thick=.02):
     return P, N, uv, T
 
 
+def _hollow(tile, segments, thick=.02):
+    """The inside of a tile that is open below. It meets the outside at the long edges."""
+    P, N, uv, T = tile
+    n = 2 * (segments + 1)
+    T = T[(T < n).all(1)]
+    return P[:n] - N[:n] * thick * N[:n, 1:2], -N[:n], uv[:n], T[:, ::-1]
+
+
 UP, DOWN = _barrel(6, .118, .102, .44, True), _barrel(4, .112, .112, .44, False)
+HOLLOW = _hollow(UP, 6)
 
 
 def tiles(k, width, length, narrow=0.0, eave=True, patch=8, lift=.0):
@@ -313,7 +322,7 @@ def tiles(k, width, length, narrow=0.0, eave=True, patch=8, lift=.0):
     sp = width / cols
     for base, up in ((UP, True), (DOWN, False)):
         for first in range(0, cols + 1, patch):
-            places, turns, shift = [], [], []
+            places, turns, shift, hollow = [], [], [], []
             for c in range(first, min(first + patch, cols + (1 if up else 0))):
                 for j in range(rows):
                     x = -width / 2 + sp * (c + (0 if up else .5))
@@ -323,22 +332,30 @@ def tiles(k, width, length, narrow=0.0, eave=True, patch=8, lift=.0):
                     turns.append(rot_y(r.uniform(-2, 2)) @ rot_x(2.2 + r.uniform(-.8, .8)) @ np.diag([sp / .27, 1, pitch / .36]))
                     cell = r.integers(0, 8) if r.random() < .8 else r.integers(0, 2)
                     shift.append(((cell % 4 + .06) / 4, (cell // 4 + .04) / 2))
+                    hollow.append(up and (j == 0 or c in (0, cols)))  # Those that people can look into from below.
             if places:
                 p, n, uv, t = base
                 k.stamp((p, n, uv * (.22, .46), t), "clay", turns, places, shift)
+            if any(hollow):
+                p, n, uv, t = HOLLOW
+                k.stamp((p, n, uv * (.22, .46), t), "clay", *(np.array(each)[hollow] for each in (turns, places, shift)))
     if eave:
         under_roof(k, width, length, lift, .62)
 
 
-def under_roof(k, width, length, lift=0.0, reach=None):
-    """Boards on rafters below the tiles. The rafters are as long as the roof, or only show `reach` of their ends."""
-    y, w, l = -.09 + lift, width / 2 - .02, length - .02
+def under_roof(k, width, length, lift=0.0, reach=None, tiled=True):
+    """Boards on rafters below the tiles. The rafters are as long as the roof, or only show `reach` of their ends.
+
+    Along its sides stand boards. Below tiles they reach up into the outermost ones, so that nobody sees daylight in between.
+    """
+    y, w, l = -.09 + lift, width / 2 + (.06 if tiled else -.02), length - .02
+    low, high = -.08, .19 if tiled else .12
     size = metres("planks")
     for n, c in ((-1, [(-w, y, .02), (w, y, .02), (w, y, l), (-w, y, l)]), (1, [(-w, y + .05, l), (w, y + .05, l), (w, y + .05, .02), (-w, y + .05, .02)])):
         k.mesh.put("planks", c, [(0, n, 0)] * 4, [(x / size, z / size) for x, _, z in c], [[0, 1, 2], [0, 2, 3]])
     for x in (-w, w):
-        k.block((.05, .20, length), (x, y + .02, length / 2), "timber", .010, grain="z")
-    k.block((width, .10, .05), (0, y + .03, .02), "timber", .010, grain="x")
+        k.block((.05, high - low, length), (x, y + (low + high) / 2, length / 2), "timber", .010, grain="z")
+    k.block((2 * w if tiled else width, .10, .05), (0, y + .03, .02), "timber", .010, grain="x")
     n = max(2, round(width / (.55 if reach else .8)))
     long = min(reach or length, length) - .04
     for i in range(n):

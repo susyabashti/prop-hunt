@@ -325,7 +325,7 @@ def shingled(f, piece, wall):
                             k.quad((-long / 2, .055, a), (-long / 2, .02, b), (long / 2, .02, b), (long / 2, .055, a), "grey")
                     else:
                         shakes(k, long, slope)
-                    P.under_roof(k, long, slope, .03, .62)
+                    P.under_roof(k, long, slope, .03, .62, tiled=False)
         t = np.linspace(-long / 2, long / 2, max(2, round(long / 1.5)))
         k.tube(np.stack([t, 0 * t + rise + .10, 0 * t], 1), .085, "rope", 9, caps=True)
         size = metres(wall)
@@ -458,7 +458,7 @@ def furniture(f):
         a, b = (w, d) if yaw in (0, 180) else (d, w)
         k = f.maker(f"{part}{done}")
         with k.placed(s["at"], yaw):
-            make(k, a, h, b, s)
+            make(k, a, h, b, {**s, "braces": f.braces(s)} if part == "post" else s)
 
 
 def sail(k, w, h, d, s):
@@ -723,7 +723,7 @@ MAKERS = {"sail": sail, "pile": pile, "stacked timber": lambda k, w, h, d, s: st
           "workbench": lambda k, w, h, d, s: workbench(k, w, h, d, body="grey", top="driftwood"), "counter": lambda k, w, h, d, s: P.counter(k, w, h, d, "blue", "honey"),
           "cupboard": lambda k, w, h, d, s: P.cupboard(k, w, h, d, "driftwood", paint(*s["at"]) if s["at"][1] >= 0 else "teal"), "rack": lambda k, w, h, d, s: P.rack(k, w, h, d, "tar"),
           "table": lambda k, w, h, d, s: P.draped_table(k, w, h, d, "blue" if s["at"][0] < -7 else "red"), "panel": lambda k, w, h, d, s: P.panel(k, w, h, d, "driftwood"),
-          "post": lambda k, w, h, d, s: post(k, w, h, d, None, "driftwood", "grey"), "net chest": lambda k, w, h, d, s: P.counter(k, w, h, d, "teal", "driftwood"),
+          "post": lambda k, w, h, d, s: post(k, w, h, d, s, "driftwood", "grey"), "net chest": lambda k, w, h, d, s: P.counter(k, w, h, d, "teal", "driftwood"),
           "flag chest": lambda k, w, h, d, s: P.counter(k, w, h, d, "red", "driftwood")}
 
 
