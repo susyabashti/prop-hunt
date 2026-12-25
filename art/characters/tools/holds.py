@@ -20,7 +20,7 @@ b = Body(model)
 print(f"{os.path.basename(model)[:-4]:14}{'hand':7}{'deepest':>9}{'where':>12}{'on the trigger':>16}{'wrist aiming, ready':>21}")
 for gun, kind in arms.KINDS.items():
     path, h = f"{weapons}/carried/{gun}.glb", Hold(f"{weapons}/{gun}.glb")
-    g = arms.Weapon(b, h, kind, lambda arms=False: stand.stand(b, arms=arms, drop=0.022), path)
+    g = arms.Weapon(b, h, kind, lambda arms=False: stand.stance(b, arms=arms), path)
     held = [g.aim(), g.ready()] if kind in ("long", "pistol") else []
     v, f = clasp.mesh(path)
     for s in "rl" if held else "r":

@@ -1,4 +1,5 @@
 // Checks on how Hunters move: feet that hold the ground, hands that hold the weapon, and no jumps from one moment to the next.
+#include <algorithm>
 #include <array>
 #include <memory>
 #include <string>
@@ -88,7 +89,7 @@ const char* const kIds[] = {"mp5", "m4a1-s", "ak-47", "remington-870", "desert-e
 void standing_is_alive(const Hunter& who) {
     for (const char* weapon : kIds) {
         Stage s(who, weapon);
-        s.run(1);
+        s.run(4.5f);  // By now they stand at ease.
         const float3 left = s.at("foot_l"), right = s.at("foot_r");
         float slid = 0, turned = 0, moved = 0;
         const float3 hand = s.at("hand_r");
@@ -108,6 +109,20 @@ void standing_is_alive(const Hunter& who) {
                 CHECK(at.y < 1.06f && abs(at.z) < 0.17f && abs(at.x) > 0.18f, "%s: %s hangs at %.2f %.2f %.2f", who.id.c_str(), name, double(at.x), double(at.y), double(at.z));
             }
     }
+}
+
+// With a weapon up the feet are wide apart and one ahead. After a while with nothing to do they come together, and part again.
+void feet_know_the_stance(const Hunter& who) {
+    Stage s(who, "ak-47");
+    const auto apart = [&] { return length(s.at("foot_l") - s.at("foot_r")); };
+    s.run(1);
+    const float ready = apart();
+    s.run(4);
+    const float at_ease = apart();
+    s.f.aiming = true, s.run(1);
+    const float again = apart();
+    CHECK(ready > at_ease + 0.12f, "%s: the feet are %.2f m apart in the stance and %.2f m at ease", who.id.c_str(), double(ready), double(at_ease));
+    CHECK(abs(again - ready) < 0.03f, "%s: aiming, the feet are %.2f m apart, not %.2f m", who.id.c_str(), double(again), double(ready));
 }
 
 // The foot that carries the weight stays where it is, whichever way and however fast they go.
@@ -314,9 +329,11 @@ void joints_keep_their_shape(const Hunter& who) {
 
 }  // namespace
 
-int main() {
+// All Hunters, or the ones named.
+int main(int argc, char** argv) {
     int checked = 0;
     for (const char* id : {"marshal", "nonna", "tinker", "harbormaster", "strongman", "lookout", "gatecrasher", "detective"}) {
+        if (argc > 1 && std::none_of(argv + 1, argv + argc, [&](const char* name) { return std::string(name) == id; })) continue;
         std::string error;
         Hunter who = {id, nullptr, nullptr};
         const auto moves = load_model(PH_CONTENT "/characters/" + who.id + "-moves.glb", error);
@@ -332,6 +349,7 @@ int main() {
         if (!who.moves) continue;
         ++checked;
         standing_is_alive(who);
+        feet_know_the_stance(who);
         feet_hold_the_ground(who);
         turning_takes_steps(who);
         aim_follows_the_look(who);

@@ -63,7 +63,8 @@ def main(model, weapons, out, *only):
         return w.save(out)
     everything = WHOLE + ["eye_l", "eye_r"] + ARM["l"][4:] + ARM["r"][4:]
     add("idle", *stand.idle(b, who), everything, True)
-    add("stand", [stand.stand(b, drop=0.022)] * 2, dict(length=1.0), everything, True)
+    n = stand.READY_SECONDS
+    add("stand", [stand.stance(b, arms=True, t=t) for t in np.linspace(0, n, 57)], dict(length=n), everything, True)
     for style in gait.STYLES:
         for way in gait.WAYS if style != "sprint" else ["forward"]:
             poses, info = gait.stride(b, style, way)
@@ -74,7 +75,7 @@ def main(model, weapons, out, *only):
     right = ["hand_r", *ARM["r"][4:]]
     still = lambda p: [p, p]
     over = lambda f, seconds, fps=30: [f(t) for t in np.linspace(0, seconds, max(2, round(seconds * fps) + 1))]
-    quiet = lambda arms=False: stand.stand(b, arms=arms, drop=0.022)
+    quiet = lambda arms=False: stand.stance(b, arms=arms)
     n = 1.6
     add("dazzled", over(lambda t: arms.dazzled(b, quiet, t, n), n, 15), dict(length=n), TRUNK + ARM["l"])
     for gun, kind in arms.KINDS.items():

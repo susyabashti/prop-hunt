@@ -25,6 +25,7 @@ HALF = {"shoulder": ("clavicle", "upperarm", 0.5), "elbow": ("upperarm", "lowera
 # Name: (how far down the forearm, how much of the hand's turn about the forearm).
 TWIST = {"forearm_01": (0.45, 0.5), "forearm_02": (0.88, 1.0)}
 SIDES = ("l", "r")
+MOST = 40000  # Triangles of a Hunter.
 NAMES = [f"{n}_{s}" for s in SIDES for n in (*HALF, *TWIST)]
 
 
@@ -88,10 +89,10 @@ def hinge(v, at, before, after, bends_to, near=0.05, corner=0.011, wide=0.026):
     return 1 - ramp(t, -middle, width), ramp(t, middle, width)
 
 
-def hanging(v, n, W, faces, names, P0):
+def hanging(v, n, W, faces, names, P0, band=0.0):
     """Skirts and aprons: pieces that reach down to a knee but do not go round the shin. For each point, whether that is so on the left and on
     the right. And W again, where such a piece goes with the trousers it lies on, without steps from one point to the next. And how far each
-    point should come away from what is under it, because cloth on cloth shows through when both move."""
+    point should come away from what is under it, because cloth on cloth shows through when both move; that begins `band` metres above the hips."""
     _, spot = np.unique(np.round(v * 2000).astype(int), axis=0, return_inverse=True)  # Seams of the texture do not part a piece.
     spot, many = spot.ravel(), spot.max() + 1
     e = np.concatenate([faces[:, :2], faces[:, 1:]])
@@ -132,7 +133,7 @@ def hanging(v, n, W, faces, names, P0):
             far, near = cKDTree(v[others]).query(v[on])
             close = far < 0.03
             if close.any() and np.mean(np.sum((v[on] - v[others][near]) * n[on], 1)[close] > 0) > 0.6:
-                lift[on] = 0.006 * ramp(P0["thigh_l"][1] - v[on, 1], 0.0, 0.12)[:, None] * n[on]
+                lift[on] = 0.006 * ramp(P0["thigh_l"][1] - v[on, 1], -band, 0.12)[:, None] * n[on]
         # Pockets and what is in them go with the cloth they are on.
         far, near = cKDTree(v[loose]).query(v)
         for k in np.unique(piece[~loose & (far < 0.012)]):
@@ -140,6 +141,64 @@ def hanging(v, n, W, faces, names, P0):
             if np.quantile(far[on], 0.9) < 0.03:
                 W[on], lift[on] = W[loose][near[on]], lift[loose][near[on]]
     return out, W, lift
+
+
+def finer(v, n, more, F, P0, spare, longest=0.022, reach=0.085):
+    """Shorter triangles round the knees, where long ones would show as spikes once the knee is bent. more: arrays that go along with the points.
+    spare: how many triangles may be added. New points lie on the curve between the two they come from."""
+    def places(v):
+        _, first, back = np.unique(np.round(v * 20000).astype(int), axis=0, return_index=True, return_inverse=True)
+        return first, back.ravel()
+
+    for _ in range(3):
+        first, spot = places(v)
+        smooth = np.zeros((len(first), 3))
+        np.add.at(smooth, spot, n)
+        smooth /= np.maximum(np.linalg.norm(smooth, axis=1, keepdims=True), 1e-9)
+        score = np.zeros(len(F) * 3)
+        E = np.stack([F, F[:, [1, 2, 0]]], 2).reshape(-1, 2)  # Three edges of each triangle.
+        for s in SIDES:
+            knee, down = P0["calf_" + s], unit(P0["foot_" + s] - P0["thigh_" + s])
+            t = (v[E] - knee) @ down
+            on = (np.abs(t.mean(1)) < reach) & (np.linalg.norm(v[E].mean(1) - knee, axis=1) < 0.16)
+            score = np.where(on, np.maximum(score, np.abs(t[:, 0] - t[:, 1])), score)
+        edges, which = np.unique(np.sort(spot[E], 1), axis=0, return_inverse=True)
+        which = which.ravel()
+        long = np.zeros(len(edges))
+        np.maximum.at(long, which, score)
+        order = np.argsort(-long)
+        order = order[long[order] > longest]
+        order = order[np.cumsum(np.bincount(which, minlength=len(edges))[order]) <= spare]
+        if not len(order):
+            break
+        cut = np.isin(which, order)
+        pairs, new = np.unique(np.sort(E[cut], 1), axis=0, return_inverse=True)
+        a, b = pairs.T
+        d, na, nb = v[b] - v[a], smooth[spot[a]], smooth[spot[b]]
+        bow = (np.sum(d * na, 1)[:, None] * na - np.sum(d * nb, 1)[:, None] * nb) / 8
+        at = np.full(len(E), -1)
+        at[cut] = new.ravel() + len(v)
+        v = np.concatenate([v, (v[a] + v[b]) / 2 - bow])
+        m = n[a] + n[b]
+        n = np.concatenate([n, m / np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9)])
+        more = [np.concatenate([q, (q[a] + q[b]) / 2]) for q in more]
+        out = []
+        for (i, j, k), (x, y, z) in zip(F, at.reshape(-1, 3)):  # x is between i and j, y between j and k, z between k and i.
+            for _ in range(3):  # Turn it until the first edge is cut and the last is not, if that can be.
+                if x >= 0 and (z < 0 or y >= 0):
+                    break
+                i, j, k, x, y, z = j, k, i, y, z, x
+            if x < 0:
+                out.append((i, j, k))
+            elif y < 0:
+                out += [(i, x, k), (x, j, k)]
+            elif z < 0:
+                out += [(x, j, y), (i, x, y), (i, y, k)]
+            else:
+                out += [(i, x, z), (x, j, y), (z, y, k), (x, y, z)]
+        spare -= len(out) - len(F)
+        F = np.array(out)
+    return v, n, more, F
 
 
 def weigh(v, W, names, P0, hang):
@@ -230,9 +289,29 @@ def rework(path, out=None):
     skin["inverseBindMatrices"] = put(np.stack([np.linalg.inv(M[n]).T.ravel() for n in names + NAMES]).astype(np.float32), "MAT4")
     how = getattr(hunter(g["nodes"][g["scenes"][0]["nodes"][0]]["name"]), "BALANCE", {})
     done, moved = {}, {}
+    spare = MOST - sum(g["accessors"][p["indices"]]["count"] // 3 for m in g["meshes"] for p in m["primitives"])
     for mesh in g["meshes"]:
         for p in mesh["primitives"]:
             a = p["attributes"]
+            if not p.get("targets"):
+                F = gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3)
+                v, n = (gltf.numbers(g, blob, a[k]).astype(float) for k in ("POSITION", "NORMAL"))
+                j, w = gltf.numbers(g, blob, a["JOINTS_0"]).astype(int), gltf.numbers(g, blob, a["WEIGHTS_0"]).astype(float)
+                W = np.zeros((len(v), len(names)))
+                for k in range(4):
+                    np.add.at(W, (np.arange(len(v)), j[:, k]), w[:, k])
+                rest = [k for k in a if k not in ("POSITION", "NORMAL", "JOINTS_0", "WEIGHTS_0")]
+                v, n, (W, *more), f = finer(v, n, [W, *(gltf.numbers(g, blob, a[k]).astype(float) for k in rest)], F, P0, spare)
+                if len(f) > len(F):
+                    spare -= len(f) - len(F)
+                    best = np.argsort(-W, 1, kind="stable")[:, :4]
+                    w = np.take_along_axis(W, best, 1)
+                    best[w == 0] = 0
+                    for k, q, kind in (("POSITION", v, "VEC3"), ("NORMAL", n, "VEC3"), ("WEIGHTS_0", w / w.sum(1, keepdims=True), "VEC4"), *((k, q, f"VEC{q.shape[1]}") for k, q in zip(rest, more))):
+                        a[k] = put(q.astype(np.float32), kind, 34962)
+                    a["JOINTS_0"] = put(best.astype(np.uint8), "VEC4", 34962)
+                    g["accessors"][a["POSITION"]].update(min=v.min(0).tolist(), max=v.max(0).tolist())
+                    p["indices"] = put(f.astype(np.uint32 if len(v) > 65535 else np.uint16).ravel(), "SCALAR", 34963)
             key = (a["POSITION"], a["JOINTS_0"], a["WEIGHTS_0"])
             if key not in done:
                 v, j, w = (gltf.numbers(g, blob, k).astype(float) for k in key)
@@ -241,7 +320,7 @@ def rework(path, out=None):
                     np.add.at(W, (np.arange(len(v)), j[:, k].astype(int)), w[:, k])
                 W /= W.sum(1, keepdims=True)
                 n = gltf.numbers(g, blob, a["NORMAL"]).astype(float)
-                hang, W, lift = hanging(v, n, W, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), names, P0)
+                hang, W, lift = hanging(v, n, W, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), names, P0, how.get("band", 0.0))
                 if how or lift.any():
                     u, n = balance.move(v + lift, n, W, names, P0, how)
                     if np.abs(u - v).max() > 1e-5:

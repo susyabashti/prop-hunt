@@ -60,12 +60,12 @@ def fall(body, fps=20, seconds=1.6):
 
 
 def land(body, fps=60, seconds=0.50):
-    """Into the knees and up again, to the quiet stand."""
+    """Into the knees and up again, to the stance."""
     out = []
     for i in range(round(seconds * fps) + 1):
         t = i / fps
         at = [0, 0.09, 0.16, 0.34, seconds]
         k = lambda *v: float(along_keys(at, v, t))
-        P = stand.stand(body, drop=k(0.050, 0.150, 0.135, 0.040, 0.022), chest=(k(4, 13, 12, 3, 0), 0, 0), head=(k(4, 7, 4, 0, 0), 0, 0), wide=k(30, 24, 20, 13, 11), forward=k(4, 10, 8, 2, 0))
+        P = stand.stance(body, arms=True, drop=k(0.028, 0.128, 0.113, 0.018, 0), chest=(k(4, 13, 12, 3, 0), 0, 0), head=(k(-2, -5, -3, 0, 0), 0, 0), wide=k(30, 26, 22, 18, 16), forward=k(4, 10, 8, 4, 3))
         out.append(P)
     return out, dict(length=seconds)

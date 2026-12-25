@@ -64,6 +64,7 @@ const char* const kStyles[3] = {"walk", "jog", "run"};
 constexpr float kStyleSpeed[4] = {1.8f, 3.2f, 4.6f, 6.6f};  // The last is the sprint.
 constexpr float kLegsApart = 0.42f;  // The moment in every step when both feet are off the ground, and again half a stride later.
 constexpr float kAimSteps = 40;  // Degrees between the aims.
+constexpr float kAtEase = 2.2f;  // Seconds without anything to do before they lower the weapon and stand at ease.
 
 // Bones no clip moves. They stand half way between the two bones of a joint, or take part of the hand's turn along the
 // forearm, so that skin and sleeves keep their shape. art/characters/joints.py makes them; its turns() says the same as this.
@@ -87,9 +88,9 @@ struct HunterMoves {
     int parent[kBones];
     int node[kBones];                  // In the Hunter's model. The weapon has none.
     Place root;                        // What the pelvis hangs from.
-    HunterPose quiet;                  // The quiet stand.
+    HunterPose quiet;                  // The stance: ready for anything, with a weapon up.
     Quat spine[kHeadBone + 1];         // The same from the pelvis to the head, seen from the model.
-    Place feet[2];
+    Place feet[2][2];                  // Left and right, in the stance and when they stand at ease.
     float leg_length[2];
     std::vector<Helper> helpers;       // Of older models, none.
     Quat bind[kBones];                 // How each bone is turned in the shape the Hunter was made in, seen from the model.
@@ -256,7 +257,7 @@ std::shared_ptr<const HunterMoves> read_hunter_moves(const Model& model, const M
         return t;
     };
 
-    // The quiet stand comes first, because the others are measured from it.
+    // The stance comes first, because the others are measured from it.
     const Clip* quiet = moves.find_clip("stand");
     if (!quiet) {
         error = "The Hunter's movements have no clip called stand";
@@ -268,8 +269,6 @@ std::shared_ptr<const HunterMoves> read_hunter_moves(const Model& model, const M
     for (int i = 1; i <= kHeadBone; ++i) m.spine[i] = m.spine[i - 1] * m.quiet.turn[size_t(i)];
     for (int side = 0; side < 2; ++side) {
         m.leg_length[side] = length(m.at[leg(side) + 1]) + length(m.at[leg(side) + 2]);
-        m.feet[side] = {m.quiet.turn[kPelvis], m.quiet.hips};
-        for (int i = 0; i < 3; ++i) m.feet[side] = m.feet[side] * Place{m.quiet.turn[size_t(leg(side) + i)], m.at[leg(side) + i]};
     }
     for (const Clip& clip : moves.clips) m.takes[clip.name] = read(clip);
 
@@ -306,6 +305,14 @@ std::shared_ptr<const HunterMoves> read_hunter_moves(const Model& model, const M
         m.weapons.push_back(w);
     }
     if (!error.empty()) return nullptr;
+    HunterPose at_ease = m.quiet;
+    mix_in(at_ease, *m.idle, 0, 1);
+    for (int side = 0; side < 2; ++side)
+        for (int calm = 0; calm < 2; ++calm) {
+            const HunterPose& p = calm ? at_ease : m.quiet;
+            Place& foot = m.feet[side][calm] = {p.turn[kPelvis], p.hips};
+            for (int i = 0; i < 3; ++i) foot = foot * Place{p.turn[size_t(leg(side) + i)], m.at[leg(side) + i]};
+        }
     for (auto& [name, t] : m.takes)  // The left hand is on the weapon, except on the ones made for one hand.
         t.both = name.ends_with("-karambit") || name.ends_with("-mallet") || name.starts_with("grip-") ? 0.f : 1.f;
 
@@ -409,7 +416,7 @@ void HunterMotion::follow(const Client::Figure& f, float seconds) {
     s.still_facing = still_looking ? 0 : s.still_facing + seconds;
     const bool busy = still_looking || length(s.going) > 0.2f || f.aiming || f.reloading || f.dazzled || !f.grounded || s.doing != Doing::kNothing || s.shots[0] < 0.6f;
     s.calm = busy ? 0 : s.calm + seconds;
-    s.relaxed = towards(s.relaxed, s.calm > 2.2f ? 1.f : 0.f, seconds / (s.calm > 0 ? 1.5f : 0.28f));
+    s.relaxed = towards(s.relaxed, s.calm > kAtEase ? 1.f : 0.f, seconds / (s.calm > 0 ? 1.5f : 0.28f));
     s.dazzled = towards(s.dazzled, f.dazzled ? 1.f : 0.f, seconds / (f.dazzled ? 0.12f : 0.35f));
     s.dazzled_for = s.dazzled > 0 ? s.dazzled_for + seconds : 0;
 }
@@ -419,7 +426,8 @@ HunterPose HunterMotion::legs_and_body(const Client::Figure& f, float seconds) {
     const HunterMoves& m = *moves_;
     State& s = now_;
     HunterPose body = m.quiet;
-    mix_in(body, *m.idle, round_and_round(s.clock, m.idle->length), mix(0.6f, 1, ease(s.relaxed)) * (1 - 0.6f * s.aim));
+    mix_in(body, *m.stand, round_and_round(s.clock, m.stand->length), 1 - 0.6f * s.aim);
+    mix_in(body, *m.idle, round_and_round(s.clock, m.idle->length), ease(s.relaxed));
 
     const float speed = length(s.going);
     const float before = s.moving;
@@ -656,9 +664,11 @@ void HunterMotion::put_together(const Client::Figure& f, HunterPose body, const 
     }
     bool corrected = s.landed_for < 0.4f;
     const bool planted_now = standing && !s.standing;
+    const int calm = s.calm > kAtEase ? 1 : 0;
     for (int side = 0; side < 2; ++side) {
         Foot &foot = s.feet[size_t(side)], &other = s.feet[size_t(1 - side)];
-        const Place own = {facing * hips * m.feet[side].turn, s.at + rotate(facing * hips, m.feet[side].at)};  // For standing.
+        const Place& stands = m.feet[side][calm];
+        const Place own = {facing * hips * stands.turn, s.at + rotate(facing * hips, stands.at)};  // For standing.
         if (ground && f.grounded) {
             const float lift = clamp(ground(standing && foot.stepping < 0 && !s.fresh ? foot.at : goal[side].at) - s.at.y, -0.45f, 0.45f);
             foot.lift = s.fresh ? lift : mix(foot.lift, lift, 1 - exp(-18 * seconds));
@@ -680,7 +690,7 @@ void HunterMotion::put_together(const Client::Figure& f, HunterPose body, const 
             const float turned = angle_of(foot.turn * inverse(own.turn));
             if (foot.stepping < 0 && (off > 0.045f || turned > radians(13) || above > 0.02f)) {
                 // One after the other, the one that is further off first. A foot in the air comes down in any case.
-                const float other_turned = angle_of(other.turn * inverse(facing * hips * m.feet[1 - side].turn));
+                const float other_turned = angle_of(other.turn * inverse(facing * hips * m.feet[1 - side][calm].turn));
                 const bool first = turned > other_turned + 0.02f || (turned > other_turned - 0.02f && (s.hips_behind < 0) == (side == 0));
                 const bool alone = other.stepping < 0 ? first || off > 0.045f : other.stepping > 0.17f;
                 if ((planted_now && above > 0.02f) || alone) foot.stepping = 0, foot.from = foot.at, foot.from_turn = foot.turn;
@@ -737,7 +747,9 @@ void HunterMotion::put_together(const Client::Figure& f, HunterPose body, const 
     carried[0] = turn[kPelvis];
     for (int i = 1; i <= kHeadBone; ++i) carried[i] = carried[i - 1] * m.quiet.turn[size_t(i)];
     const Quat bent = chest * inverse(carried[kChestBone]);
-    const Quat neck = blend(chest * inverse(m.spine[kChestBone]), head * inverse(m.spine[kHeadBone]), 0.5f) * m.spine[kNeck];
+    // Half way between the two, but down to the stock while they aim.
+    const Quat between_both = blend(chest * inverse(m.spine[kChestBone]), head * inverse(m.spine[kHeadBone]), 0.5f) * m.spine[kNeck];
+    const Quat neck = blend(between_both, chest * arms.turn[kNeck], aim);
     const Quat trunk[] = {part_of(bent, 0.30f) * carried[1], part_of(bent, 0.62f) * carried[2], chest, neck, head};
     for (int i = kSpine; i <= kHeadBone; ++i) hang(i, inverse(turn[m.parent[i]]) * trunk[i - 1]);
     for (int side = 0; side < 2; ++side) hang(kEyes + side, part_of(body.turn[size_t(kEyes + side)], relaxed));
