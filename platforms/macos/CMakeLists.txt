@@ -18,7 +18,7 @@ endif()
 set(shader_dir ${CMAKE_CURRENT_SOURCE_DIR}/metal/shaders)
 file(GLOB shader_headers CONFIGURE_DEPENDS ${shader_dir}/*.h)
 set(airs)
-foreach(name surface effects screen bake bend ui)
+foreach(name surface effects screen bake bend paint ui)
   set(air ${CMAKE_CURRENT_BINARY_DIR}/${name}.air)
   add_custom_command(
     OUTPUT ${air}
@@ -26,6 +26,7 @@ foreach(name surface effects screen bake bend ui)
             -I ${PROJECT_SOURCE_DIR}/game -I ${shader_dir} -c ${shader_dir}/${name}.metal -o ${air}
     DEPENDS ${shader_dir}/${name}.metal ${shader_headers} ${PROJECT_SOURCE_DIR}/game/render/gpu_types.h ${PROJECT_SOURCE_DIR}/game/render/ui_types.h
             ${PROJECT_SOURCE_DIR}/game/render/shading.h ${PROJECT_SOURCE_DIR}/game/render/sprites.h ${PROJECT_SOURCE_DIR}/game/render/grass.h ${PROJECT_SOURCE_DIR}/game/render/cloth.h ${PROJECT_SOURCE_DIR}/game/render/reach.h
+            ${PROJECT_SOURCE_DIR}/game/render/paint.h
             ${PROJECT_SOURCE_DIR}/game/core/shader_compat.h
     VERBATIM)
   list(APPEND airs ${air})
@@ -74,7 +75,7 @@ if(NOT can_draw)
 endif()
 
 add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/effects_pictures.mm app/game_window.mm app/input.mm app/interface_host.mm app/match_pictures.mm app/match_world.mm
-  app/offscreen.mm audio/sound_output.mm metal/effects_renderer.mm metal/light_file.mm metal/pictures.mm metal/renderer.mm
+  app/offscreen.mm audio/sound_output.mm metal/effects_renderer.mm metal/finish_painter.mm metal/light_file.mm metal/pictures.mm metal/renderer.mm
   metal/ui_renderer.mm ${metallib} ${UI_ATLAS} ${ui_pictures} ${form_pictures})
 target_sources(FistfulOfProps PRIVATE ${hand_library})  # Empty where the chip can trace rays.
 add_dependencies(FistfulOfProps ui_atlas_file)
@@ -153,3 +154,12 @@ target_compile_options(sound_output_test PRIVATE -fobjc-arc)
 target_link_libraries(sound_output_test PRIVATE game "-framework AVFAudio" "-framework AudioToolbox" "-framework CoreAudio" "-framework Foundation")
 add_test(NAME mac_sound COMMAND sound_output_test)
 set_tests_properties(mac_sound PROPERTIES RUN_SERIAL TRUE)  # A busy machine falls behind the pace it measures.
+
+# Paints finishes on the graphics chip and compares them with what the same rules give on the processor.
+add_executable(finish_painter_test metal/finish_painter_test.mm metal/finish_painter.mm metal/pictures.mm ${metallib})
+target_include_directories(finish_painter_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_options(finish_painter_test PRIVATE -fobjc-arc)
+target_link_libraries(finish_painter_test PRIVATE game ate "-framework CoreGraphics" "-framework Foundation" "-framework ImageIO" "-framework Metal" "-framework MetalKit"
+  "-framework UniformTypeIdentifiers")
+add_test(NAME mac_finishes COMMAND finish_painter_test ${metallib} ${PROJECT_SOURCE_DIR}/content)
+set_tests_properties(mac_finishes PROPERTIES SKIP_RETURN_CODE 77)

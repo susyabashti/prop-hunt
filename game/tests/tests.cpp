@@ -39,7 +39,7 @@ static void maths_is_right() {
 
 static Surface plain(float roughness, float metallic) {
     Surface s = {};
-    s.normal = {0, 1, 0};
+    s.normal = s.coat_normal = {0, 1, 0};
     s.tangent = {1, 0, 0};
     s.view = normalize({0.4f, 1, 0});
     s.diffuse = float3(1.f - metallic);
