@@ -78,7 +78,9 @@ whole forearm. So `build.py` ends with `joints.py`, which works on the finished 
   `hunters/<id>/__init__.py`): narrower hips, a seat, trousers that fall round and full past the knee, a lower crotch,
   closer sleeves. Under a wide sleeve the step from arm to chest is spread out, or the cloth tears when the arm goes up,
   and skin under a vest or sleeve follows what covers it, or it shows through.
-- It cuts long triangles round the knees, as far as the 40,000 triangles allow, so a bent knee stays round.
+- It cuts long triangles round the knees, as far as the 40,000 triangles allow, so a bent knee stays round. Long, thin ones
+  anywhere get the other diagonal: they turn over when the cloth moves a little and show as dark slits.
+- A skirt that hangs below the knee falls from the knee (`fall`), or it stands straight out when its wearer slides or sits.
 - It finishes the shoes (`shoes.py`): a welt closes the gap between sole and leather, and long trousers end in a clean hem
   on the shoe.
 
@@ -136,8 +138,10 @@ so both views agree. The hands of the first-person view are a little different i
 Hunter's own fingers on the weapon until they touch it, with the first finger on the trigger. `tools/holds.py` prints how
 deep any finger is in the metal, how far the trigger is and how far the wrists are bent. `HELD` in `moves/arms.py` says how
 soldiers hold a long weapon when they do not aim: the stock stays high at the shoulder, the muzzle points down, the left
-hand is under the handguard near the belly, and the first finger lies straight above the trigger. After a change to a
-weapon's clips or to a Hunter's body, make the movements again:
+hand is under the handguard, and the first finger lies straight above the trigger. In the menus the weapon hangs further
+across the body, with the left hand over the handguard from the outside: from below, that hold asks a forearm for twice the
+turn it has. For the same reason `put_hand` lets an elbow give way before a forearm turns more than about 80 degrees from
+"thumb up". After a change to a weapon's clips or to a Hunter's body, make the movements again:
 
 ```sh
 python art/characters/moves/build.py build/characters/marshal.glb content/weapons content/characters/marshal-moves.glb

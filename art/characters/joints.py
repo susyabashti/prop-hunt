@@ -8,6 +8,7 @@ of their own: turns() derives them from the other bones, and so does game/play/h
 import os
 import sys
 
+import bpy  # noqa: F401  Before mathutils.
 import numpy as np
 from scipy.sparse import coo_matrix, diags
 from scipy.sparse.csgraph import connected_components, dijkstra
@@ -90,10 +91,11 @@ def hinge(v, at, before, after, bends_to, near=0.05, corner=0.011, wide=0.026):
     return 1 - ramp(t, -middle, width), ramp(t, middle, width)
 
 
-def hanging(v, n, W, faces, names, P0, band=0.0):
+def hanging(v, n, W, faces, names, P0, band=0.0, fall=0.0):
     """Skirts and aprons: pieces that reach down to a knee but do not go round the shin. For each point, whether that is so on the left and on
     the right. And W again, where such a piece goes with the trousers it lies on, without steps from one point to the next. And how far each
-    point should come away from what is under it, because cloth on cloth shows through when both move; that begins `band` metres above the hips."""
+    point should come away from what is under it, because cloth on cloth shows through when both move; that begins `band` metres above the hips. fall: how much of what is
+    below a knee goes with the shin, or a long skirt stands straight out from the thigh when its wearer sits."""
     _, spot = np.unique(np.round(v * 2000).astype(int), axis=0, return_inverse=True)  # Seams of the texture do not part a piece.
     spot, many = spot.ravel(), spot.max() + 1
     e = np.concatenate([faces[:, :2], faces[:, 1:]])
@@ -129,6 +131,10 @@ def hanging(v, n, W, faces, names, P0, band=0.0):
             for _ in range(2):
                 S = S[near_by[:, :9]].mean(1)
             W[loose] = S[back.ravel()]
+        for k, s in enumerate(SIDES):
+            low = fall * ramp(P0["calf_" + s][1] - v[loose, 1], 0.03, 0.12) * W[loose, legs[k]]
+            W[loose, legs[k]] -= low
+            W[loose, legs[k + 2]] += low
         for k in np.unique(piece[loose]):
             on, others = piece == k, (piece != k) & (W[:, legs].sum(1) > 0.2)
             far, near = cKDTree(v[others]).query(v[on])
@@ -144,15 +150,21 @@ def hanging(v, n, W, faces, names, P0, band=0.0):
     return out, W, lift
 
 
-def underarm(v, faces, W, names, P0, times):
-    """A wide sleeve hangs beside the chest and would part from it in one step, which tears when the arm goes up. Spreads that step over the
-    cloth under the arm, `times` points far in each direction."""
+def neighbours(v, faces):
+    """Which place each point is at (seams of the texture do not part it), how many places there are, the pairs that share an edge, and a
+    matrix that gives each place the mean of those beside it."""
     _, spot = np.unique(np.round(v * 2000).astype(int), axis=0, return_inverse=True)
     spot, many = spot.ravel(), spot.max() + 1
     e = spot[np.concatenate([faces[:, :2], faces[:, 1:], faces[:, ::2]])]
     e = np.unique(np.concatenate([e, e[:, ::-1]]), axis=0)
     beside = coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (many, many)).tocsr()
-    beside = diags(1 / np.maximum(np.asarray(beside.sum(1)).ravel(), 1)) @ beside
+    return spot, many, e, diags(1 / np.maximum(np.asarray(beside.sum(1)).ravel(), 1)) @ beside
+
+
+def underarm(v, faces, W, names, P0, times):
+    """A wide sleeve hangs beside the chest and would part from it in one step, which tears when the arm goes up. Spreads that step over the
+    cloth under the arm, `times` points far in each direction."""
+    spot, many, e, beside = neighbours(v, faces)
     S, p = np.zeros((many, W.shape[1])), np.zeros((many, 3))
     S[spot], p[spot] = W, v
     free = np.zeros(many)
@@ -171,6 +183,61 @@ def underarm(v, faces, W, names, P0, times):
     for _ in range(times):
         S += free[:, None] * 0.7 * (beside @ S - S)
     return S[spot]
+
+
+def gusset(v, faces, W, P0, times):
+    """Where the legs of loose trousers meet low down, one step from the left leg to the right one folds the cloth over when the feet part.
+    Spreads it `times` points far in each direction."""
+    spot, many, _, beside = neighbours(v, faces)
+    S, p = np.zeros((many, W.shape[1])), np.zeros((many, 3))
+    S[spot], p[spot] = W, v
+    free = 1 - ramp(np.linalg.norm((p - (0, P0["thigh_l"][1] - 0.234, 0.005)) / (0.055, 0.13, 0.09), axis=1), 0.825, 0.35)
+    for _ in range(times):
+        S += free[:, None] * 0.7 * (beside @ S - S)
+    return S[spot]
+
+
+def evener(v, uv, F):
+    """No long, thin triangles: the smallest move of the cloth turns them over, and they show as dark slits. The pair at the longest edge of
+    such a one gets the other diagonal, where that keeps the shape and the picture on it."""
+    F = F.copy()
+
+    def area(p, t):
+        x, y = p[t[1]] - p[t[0]], p[t[2]] - p[t[0]]
+        return np.cross(x, y) if len(x) == 3 else x[0] * y[1] - x[1] * y[0]
+
+    def round_(t):
+        return np.linalg.norm(area(v, t)) / max(np.sum((v[t] - v[np.roll(t, 1)]) ** 2, 1).max(), 1e-12)
+
+    for _ in range(3):
+        at = {(t[k], t[(k + 1) % 3]): i for i, t in enumerate(F.tolist()) for k in range(3)}
+        long = np.sum((v[F] - v[np.roll(F, 1, 1)]) ** 2, 2).max(1)
+        thin = np.linalg.norm(np.cross(v[F[:, 1]] - v[F[:, 0]], v[F[:, 2]] - v[F[:, 0]]), axis=1) / np.maximum(long, 1e-12)
+        fixed, changed = 0, set()
+        for i in np.nonzero(thin < 0.2)[0][np.argsort(thin[thin < 0.2])]:
+            t = F[i]
+            k = int(np.argmax(np.sum((v[t] - v[np.roll(t, -1)]) ** 2, 1)))
+            a, b, c = np.roll(t, -k)
+            o = at.get((b, a))
+            if o is None or i in changed or o in changed:
+                continue
+            d = next(q for q in F[o] if q != a and q != b)
+            one, two = np.array([a, d, c]), np.array([d, b, c])
+            if d == c or (c, d) in at or (d, c) in at or min(round_(one), round_(two)) < 1.5 * min(round_(t), round_(F[o])):
+                continue
+            n = area(v, F[o]) + area(v, t)
+            n /= max(np.linalg.norm(n), 1e-12)
+            if min(area(v, q) @ n / max(np.linalg.norm(area(v, q)), 1e-12) for q in (one, two)) < 0.8 or abs((v[c] - v[d]) @ n) > 0.006:
+                continue
+            old = area(uv, F[o])
+            if min(area(uv, one) * np.sign(old), area(uv, two) * np.sign(old)) <= 0.02 * abs(old):
+                continue
+            F[i], F[o] = one, two
+            changed |= {i, o}
+            fixed += 1
+        if not fixed:
+            break
+    return F
 
 
 def finer(v, n, more, F, P0, spare, longest=0.022, reach=0.085):
@@ -297,6 +364,7 @@ def tucked(parts, names, P0, much):
     cloth = F[np.concatenate([np.full(len(q[3]), q[4]) for q in parts])]
     tree = BVHTree.FromPolygons(v.tolist(), cloth.tolist())
     close = np.min([np.linalg.norm(v - 0.5 * (P0["upperarm_" + s] + P0["lowerarm_" + s]), axis=1) for s in SIDES], 0) < 0.24
+    close |= np.min([np.linalg.norm(v - P0["hand_" + s], axis=1) for s in SIDES], 0) < 0.10
     close |= (v[:, 1] > P0["spine_01"][1]) & (v[:, 1] < P0["neck_01"][1] + 0.03) & (np.abs(v[:, 0]) < P0["upperarm_l"][0])
     cover = np.full((len(v), 3), -1)
     for i in np.nonzero(close)[0]:
@@ -372,12 +440,13 @@ def rework(path, out=None):
         for p in mesh["primitives"]:
             a = p["attributes"]
             if not p.get("targets"):
-                F = gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3)
+                old = gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3)
                 v, n = (gltf.numbers(g, blob, a[k]).astype(float) for k in ("POSITION", "NORMAL"))
                 j, w = gltf.numbers(g, blob, a["JOINTS_0"]).astype(int), gltf.numbers(g, blob, a["WEIGHTS_0"]).astype(float)
                 W = np.zeros((len(v), len(names)))
                 for k in range(4):
                     np.add.at(W, (np.arange(len(v)), j[:, k]), w[:, k])
+                F = evener(v, gltf.numbers(g, blob, a["TEXCOORD_0"]).astype(float), old)
                 rest = [k for k in a if k not in ("POSITION", "NORMAL", "JOINTS_0", "WEIGHTS_0")]
                 v, n, (W, *more), f = finer(v, n, [W, *(gltf.numbers(g, blob, a[k]).astype(float) for k in rest)], F, P0, spare)
                 if len(f) > len(F):
@@ -389,6 +458,7 @@ def rework(path, out=None):
                         a[k] = put(q.astype(np.float32), kind, 34962)
                     a["JOINTS_0"] = put(best.astype(np.uint8), "VEC4", 34962)
                     g["accessors"][a["POSITION"]].update(min=v.min(0).tolist(), max=v.max(0).tolist())
+                if len(f) > len(old) or (f != old).any():
                     p["indices"] = put(f.astype(np.uint32 if len(v) > 65535 else np.uint16).ravel(), "SCALAR", 34963)
             key = (a["POSITION"], a["JOINTS_0"], a["WEIGHTS_0"])
             if key not in done:
@@ -398,7 +468,7 @@ def rework(path, out=None):
                     np.add.at(W, (np.arange(len(v)), j[:, k].astype(int)), w[:, k])
                 W /= W.sum(1, keepdims=True)
                 n = gltf.numbers(g, blob, a["NORMAL"]).astype(float)
-                hang, W, lift = hanging(v, n, W, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), names, P0, how.get("band", 0.0))
+                hang, W, lift = hanging(v, n, W, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), names, P0, how.get("band", 0.0), how.get("fall", 0.0))
                 if how or lift.any():
                     u, n = balance.move(v + lift, n, W, names, P0, how)
                     if np.abs(u - v).max() > 1e-5:
@@ -408,6 +478,8 @@ def rework(path, out=None):
                 if "underarm" in how:
                     W = underarm(v, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), W, names, P0, how["underarm"])
                 W = weigh(v, W, names, P0, hang)
+                if "gusset" in how:
+                    W = gusset(v, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), W, P0, how["gusset"])
                 best = np.argsort(-W, 1, kind="stable")[:, :4]
                 w = np.take_along_axis(W, best, 1)
                 best[w == 0] = 0

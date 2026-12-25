@@ -43,11 +43,26 @@ def grasp(body, s, h):
 
 
 def put_hand(body, P, s, W, wrist, D, elbow):
-    """Bring a hand to its place on the weapon W (turn, place). elbow: where that joint should point."""
+    """Bring a hand to its place on the weapon W (turn, place). elbow: where that joint should point. It gives way when the forearm would have to turn
+    further than a real one can, which is about a right angle to either side of the thumb pointing up."""
     R, at = W
     for n, d in D.items():
         P.D[n] = R @ d
-    return body.bend(P, "upperarm_" + s, "lowerarm_" + s, "hand_" + s, R @ wrist + at, np.asarray(elbow, float))
+    goal, elbow = R @ wrist + at, np.asarray(elbow, float)
+    line = unit(goal - body.place(P, "upperarm_" + s))
+
+    def strain(a):
+        far = body.bend(P, "upperarm_" + s, "lowerarm_" + s, "hand_" + s, goal, turn(line, a) @ elbow)
+        t = body.twisted(P, s)
+        return max(-t - 82, t - 68, 0) / 9, far
+    much, far = strain(0)
+    if much > 0:
+        near = 0.0
+        for step in (8, 2, 0.5):
+            tries = near + step * np.arange(-6 if step == 8 else -4, 7 if step == 8 else 5)
+            near = min(tries, key=lambda a: strain(a)[0] ** 2 + (a / 26) ** 2)
+        far = strain(near)[1]
+    return far
 
 
 def shoulders(P, C, left=(0, 0), right=(0, 0)):
@@ -98,28 +113,34 @@ def weight(p, style, seconds, more):
                            ahead=late(k["ahead"], 4.2), aside=0.0022 * late(twist, 3.0, 0.7))
 
 
-# How long weapons are held when nobody aims, after the US Army's rifle manual (TC 3-22.9) and pictures of soldiers. The end of the stock is at the front of the
-# right shoulder. ready: the low ready, muzzle down and ahead. low: the collapsed low ready for a calm moment, across the body with the left hand near the belly
-# and the first finger off the trigger. turn: up, to the left and roll, seen from the chest. stock: how far its end is from the hollow of the shoulder, to the left,
-# up and ahead. elbows: how far the left and the right one point away from the body, in degrees. left: how the left hand differs from the way it holds an aimed
-# weapon, degrees round the weapon, metres along it and degrees across it. right: how the right hand turns on the grip, degrees round it and up.
-# Found by a search over all Hunters for straight wrists, a left elbow at a right angle and nothing inside the chest.
+# How long weapons are held, after the US Army's rifle manual (TC 3-22.9) and pictures of soldiers. The end of the stock is at the front of the right shoulder.
+# ready: the low ready, muzzle down and ahead. lower: the same for a calm moment in a match, further down. across: at ease, across the body with the muzzle at
+# the left knee. There the underside of the weapon looks away from the body, so the left hand lies over the handguard from outside.
+# turn: up, to the left and roll, seen from the chest. stock: how far its end is from the hollow of the shoulder, to the left, up and ahead. elbows: how far the
+# left and the right one point away from the body, in degrees. under and over: how the left hand differs from the way it holds the weapon in the first-person view,
+# degrees round the weapon, metres along it and degrees across it; for `over` after it was turned to point back. right: how the right hand turns on the grip,
+# degrees round it and up. Found by a search over all Hunters for wrists and forearms that turn no further than real ones, elbows near a right angle and nothing
+# inside the chest.
 HELD = {
-    "mp5": dict(ready=((-22, 45, -12), (-0.004, -0.027, 0.032), (31, 70)), low=((-52, 69, -21), (-0.008, -0.011, 0.033), (19, 70)),
-                    left=(35, -0.010, -9), right=(-17, -16)),
-    "m4a1-s": dict(ready=((-22, 44, 3), (-0.009, -0.035, 0.034), (25, 70)), low=((-51, 73, -28), (0.001, -0.017, 0.040), (17, 70)),
-                       left=(56, 0.004, -11), right=(-23, -16)),
-    "ak-47": dict(ready=((-22, 47, 0), (-0.009, -0.024, 0.033), (28, 70)), low=((-52, 71, -26), (-0.008, -0.006, 0.035), (16, 70)),
-                      left=(46, -0.023, -10), right=(-20, -16)),
-    "remington-870": dict(ready=((-21, 50, -3), (-0.030, -0.018, -0.010), (50, 68)), low=((-50, 69, 20), (-0.012, -0.003, -0.003), (40, 70)),
-                              left=(0, -0.070, -2), right=(12, -16)),
+    "mp5": dict(ready=((-18, 45, 15), (-0.013, -0.035, 0.040), (-8, 55)), lower=((-12, 4, 0), (18, -11)), aim=-15,
+                across=((-58, 75, -16), (-0.013, -0.002, 0.039), (23, 62), (-14, -20)),
+                under=(-15, 0.013, 14), over=(212, -0.050, -50)),
+    "m4a1-s": dict(ready=((-18, 45, 8), (-0.015, -0.046, 0.011), (-8, 55)), lower=((-12, 4, 0), (14, -16)), aim=-15,
+                   across=((-56, 76, -27), (-0.005, -0.010, 0.046), (24, 68), (-27, -20)),
+                   under=(12, 0.016, 27), over=(216, -0.040, -45)),
+    "ak-47": dict(ready=((-18, 45, 7), (-0.007, -0.024, 0.030), (-8, 55)), lower=((-12, 4, 0), (14, -13)), aim=-15,
+                  across=((-57, 76, -15), (-0.017, 0.003, 0.039), (26, 66), (-12, -20)),
+                  under=(3, -0.013, 24), over=(204, -0.030, -50)),
+    "remington-870": dict(ready=((-18, 45, 15), (-0.003, -0.045, -0.008), (-8, 59)), lower=((-12, 4, 0), (11, -17)), aim=-15,
+                          across=((-48, 79, 8), (-0.030, 0.017, 0.041), (26, 70), (9, -20)),
+                          under=(-9, -0.022, 26), over=(188, -0.015, -50)),
 }
 # Where they are while running fast, and other things a kind of weapon needs. sprint: turn, place of the grip from the neck, where the left and the right elbow point.
 CARRY = dict(
     rifle=dict(sprint=((-14, 62, -6), (-0.130, -0.380, 0.225), ((0.95, -1.0, -0.70), (-0.95, -0.95, -0.95))),
-               aim=((0.36, -1.0, -0.15), (-0.12, -1.0, -0.2)), back=(-0.035, 0.017)),
+               aim=(-0.12, -1.0, -0.2), back=(-0.035, 0.017)),
     pump=dict(sprint=((-4, 58, -10), (-0.140, -0.400, 0.215), ((0.95, -1.0, -0.60), (-1.05, -0.92, -0.60))),
-              aim=((0.36, -1.0, -0.15), (-0.40, -1.0, -0.2)), back=(-0.045, 0.016), **{"raise": 36}),
+              aim=(-0.40, -1.0, -0.2), back=(-0.045, 0.016), **{"raise": 36}),
 )
 ASIDE = (-9, -18)  # The chest at the low ready.
 
@@ -151,9 +172,12 @@ class Weapon:
             knuckles = wrist + D["hand_r"] @ body.offset("hand_r", "middle_01_r")
             R = turn(LEFT, -self.how["raise"])
             self.drawn["r"] = knuckles + R @ (wrist - knuckles), {n: R @ d for n, d in D.items()}
-        self.hands = self.drawn
+        self.first = self.drawn["l"]
         if self.gun:
-            self.hold(path)
+            self.other = HELD[os.path.basename(path)[:-4]]
+            self.drawn["l"] = self.moved(*self.other["under"])
+            self.hold()
+        self.hands = self.drawn
         self.settle()
         if path:
             held = [self.aim(), self.ready()] if kind in ("long", "pistol") else []
@@ -161,7 +185,15 @@ class Weapon:
             self.settle()
         self.calm = self.hands
         if self.gun:
-            self.calm = clasp.closed(body, path, hold, dict(l=self.further(), r=self.finger_off()), kind, self.forearms([self.lowered()]), trigger=False)
+            around, along, across = self.other["over"]
+            for back in np.arange(0, 0.07, 0.01):  # Short arms take it further back.
+                loose = dict(l=self.moved(around, along - back, across, back=True), r=self.finger_off(*self.other["across"][3]))
+                P = self.across(hands=loose)
+                if np.linalg.norm(body.place(P, "hand_l") - body.place(P, "upperarm_l")) < 0.80 * sum(body.arm["l"]):
+                    break
+            self.over = clasp.closed(body, path, hold, loose, kind, self.forearms([self.across(hands=loose)]), trigger=False)
+            loose = dict(l=self.drawn["l"], r=self.finger_off(*self.other["lower"][1]))
+            self.calm = {**clasp.closed(body, path, hold, loose, kind, self.forearms([self.lowered(hands=loose)]), trigger=False), "l": self.hands["l"]}
             (at, D), off = self.hands["r"], self.calm["r"][1]
             self.beside = dict(r=(at, {n: D["hand_r"] @ off["hand_r"].T @ off[n] if n.startswith("index") else d for n, d in D.items()}))
             self.upheld = self.upright()
@@ -172,37 +204,37 @@ class Weapon:
         """Where the forearms point in these poses, seen from the weapon."""
         return {s: [P.D["weapon"].T @ unit(P.D["lowerarm_" + s] @ self.b.offset("lowerarm_" + s, "hand_" + s)) for P in held] for s in "lr"}
 
-    def hold(self, path):
-        """Turn, place of the grip from the neck and elbows for the two holds in HELD, a finger's breadth clear of what this Hunter wears on the chest."""
-        how, b, C = HELD[os.path.basename(path)[:-4]], self.b, np.eye(3)
+    def hold(self):
+        """Turn, place of the grip from the neck and elbows for the holds in HELD, a finger's breadth clear of what this Hunter wears on the chest."""
+        how, b, C = self.other, self.b, np.eye(3)
         P = self.stand()
         trunk(b, P, C, C)
         shoulders(P, C, (10, 2), (5, 2))
         joint, neck = b.place(P, "upperarm_r"), b.place(P, "neck_01")
         hollow = joint + (neck - joint) * [0.36, 0, 0.36] + np.array([0, 0.004, 0.088]) * self.size
-        v = np.unique(np.round(clasp.mesh(path)[0], 2), axis=0)
-        self.held, self.other = {}, how
-        for n in ("ready", "low"):
-            turned, at, elbows = how[n]
+        v = np.unique(np.round(self.shape, 2), axis=0)
+        self.held = {}
+        for n, (turned, at, elbows) in (("ready", how["ready"]), ("low", (np.add(how["ready"][0], how["lower"][0]), *how["ready"][1:])), ("across", how["across"][:3])):
             R = look(*turned)
             o = hollow + np.array(at) * self.size - R @ np.array([0, self.butt, self.h.low[2]])
             o = o + FRONT * np.clip(0.010 - b.clear(v @ R.T + o - b.place(P, "spine_03")), -0.03, 0.06)
-            self.held[n] = turned, tuple((o + R @ self.h.socket("grip") - neck) / self.size), beside(*elbows)
+            self.held[n] = tuple(turned), tuple((o + R @ self.h.socket("grip") - neck) / self.size), beside(*elbows)
 
-    def further(self):
-        """The left hand for a calm moment, before it is closed: further round the weapon, on the side of the body."""
-        (wrist, D), (around, along, across) = self.hands["l"], self.other["left"]
-        v, z = self.shape, self.h.hand("l")["middle"][0][0][2]
-        near = v[(np.abs(v[:, 2] - z) < 0.03) & (np.abs(v[:, 0]) < 0.05), 1]
+    def moved(self, around, along, across, back=False):
+        """The left hand of the first-person view, before it is closed, turned round the weapon, moved along it and turned across it.
+        back: first turned to the other end of the weapon, so that a hand from above has its thumb towards the body."""
+        wrist, D = self.first
+        v, h = self.shape, self.h.hand("l")
+        z, low = h["middle"][0][0][2], min(p[1] for f in FINGERS for p in h[f][0])
+        near = v[(np.abs(v[:, 2] - z) < 0.03) & (np.abs(v[:, 0]) < 0.05) & (v[:, 1] > low), 1]  # Without a magazine that curves forward below it.
         c, R = np.array([0, 0.5 * (near.min() + near.max()), z]), turn(FRONT, around)
-        R = turn(R @ UP, across) @ R
+        R = turn(R @ UP, across) @ R @ (turn(UP, 180) if back else np.eye(3))
         return c + R @ (wrist - c) + [0, 0, along], {n: R @ d for n, d in D.items()}
 
-    def finger_off(self):
+    def finger_off(self, around=0, up=0):
         """The right hand for a calm moment, before it is closed: loose on the grip, the first finger straight above the trigger."""
         (wrist, D), b = self.hands["r"], self.b
         if self.gun:
-            around, up = self.other["right"]
             c, R = self.h.socket("grip"), turn(unit(np.array([0, 0.95, 0.31])), around) @ turn(LEFT, up)
             wrist, D = c + R @ (wrist - c), {n: R @ d for n, d in D.items()}
         to = self.h.trigger() + [-0.024, 0.030, 0.050] - wrist - D["hand_r"] @ b.offset("hand_r", "index_01_r")
@@ -220,7 +252,7 @@ class Weapon:
     def left(self, clip, t):
         """The left hand in a clip. As long as it holds the weapon in its usual way, it is closed on it as in the calm hold."""
         wrist, D = grasp(self.b, "l", self.h.hand("l", clip, t))
-        (wrist0, D0), (wrist1, D1) = self.drawn["l"], self.hands["l"]
+        (wrist0, D0), (wrist1, D1) = self.first, self.hands["l"]
         off = {n: np.degrees(np.linalg.norm(spin(D[n] @ D0[n].T))) for n in D}
         k = np.exp(-(off["hand_l"] / 18) ** 2 - (np.mean([a for n, a in off.items() if n != "hand_l"]) / 25) ** 2)
         return wrist + k * (wrist1 - wrist0), {n: part_way(np.eye(3), D1[n] @ D0[n].T, k) @ d for n, d in D.items()}
@@ -273,7 +305,7 @@ class Weapon:
         N, H, eye, at = bowed(x)
         trunk(b, P, C, H, N)
         self.bowed = x
-        left, right = self.how["aim"]
+        left, right = beside(self.other["aim"], 0)[0], self.how["aim"]
         return self.both(P, (R, at), C, left, right, hands=hands)
 
     def reached(self, pitch, kick, hands):
@@ -319,20 +351,24 @@ class Weapon:
     def ready(self):
         return self.carried(*self.rest)
 
-    def lowered(self, turned=(0, 0, 0), at=(0, 0, 0)):
-        """Calm, with the weapon across the body. A little turned and moved, if so told."""
-        t, p, elbows = self.held["low"]
-        return self.carried(tuple(np.add(t, turned)), tuple(np.add(p, at)), (0, 0), (0, 0), elbows=elbows, hands=self.calm)
+    def lowered(self, turned=(0, 0, 0), at=(0, 0, 0), hands=None, which="low"):
+        """Calm. A little turned and moved, if so told."""
+        t, p, elbows = self.held[which]
+        return self.carried(tuple(np.add(t, turned)), tuple(np.add(p, at)), (0, 0), (0, 0), elbows=elbows, hands=hands or (self.calm if which == "low" else self.over))
 
-    def idle(self, who, seconds):
-        """Calm for as long as nothing happens. Now and then the hands bring the weapon up a little and settle their grip, with the stock where it is."""
+    def across(self, turned=(0, 0, 0), at=(0, 0, 0), hands=None):
+        """At ease, with the weapon across the body and the left hand over it."""
+        return self.lowered(turned, at, hands, "across")
+
+    def idle(self, who, seconds, hold=None):
+        """Calm for as long as nothing happens. hold: lowered or across. Now and then the hands bring the weapon up a little and settle their grip, with the stock where it is."""
         poses, keys = [], round(seconds * 10)
         for i in range(keys + 1):
             t = i / 10
             breath = -np.cos(2 * np.pi * t * 4 / seconds)
             lift = sum(np.exp(-((t - at - 0.3) / 0.45) ** 2) for _, at in who["hands"][:2])
             slow = np.sin(2 * np.pi * t / seconds), np.sin(4 * np.pi * t / seconds + 1)
-            poses.append(self.lowered((0.8 * breath + 8 * lift + 1.2 * slow[0], 1.5 * slow[1] - 4 * lift, 2 * slow[0]),
+            poses.append((hold or self.lowered)((0.8 * breath + 8 * lift + 1.2 * slow[0], 1.5 * slow[1] - 4 * lift, 2 * slow[0]),
                                       (0.004 * slow[1], 0.004 * breath + 0.074 * lift, 0.004 * breath + 0.034 * lift)))
         return poses, dict(length=seconds)
 

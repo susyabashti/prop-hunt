@@ -17,23 +17,26 @@ from hands import Hold
 
 model, weapons = sys.argv[1:3]
 b = Body(model)
-print(f"{os.path.basename(model)[:-4]:14}{'hand':7}{'deepest':>9}{'where':>12}{'on the trigger':>16}{'wrist aiming, ready':>21}{'deepest when calm':>19}")
+print(f"{os.path.basename(model)[:-4]:14}{'hand':7}{'deepest':>9}{'where':>12}{'on the trigger':>16}{'wrist aiming, ready':>21}{'calm in a match, in a menu':>28}")
 for gun, kind in arms.KINDS.items():
     path, h = f"{weapons}/carried/{gun}.glb", Hold(f"{weapons}/{gun}.glb")
     g = arms.Weapon(b, h, kind, lambda arms=False: stand.stance(b, arms=arms), path)
     held = [g.aim(), g.ready()] if kind in ("long", "pistol") else []
-    v, f = clasp.mesh(path)
+    solid = clasp.Solid.kept(*clasp.mesh(path), os.path.join(clasp.HERE, "build", "holds", f"{gun}.npz"))
     for s in "rl" if held else "r":
         hand = clasp.Hand(b, s)
-        solid = clasp.Solid.kept(v, f, np.round(h.hand(s)["middle"][0][0], 3), os.path.join(clasp.HERE, "build", "holds", f"{gun}-{s}.npz"))
         forearms = [P.D["weapon"].T @ unit(P.D["lowerarm_" + s] @ b.offset("lowerarm_" + s, "hand_" + s)) for P in held]
-        fit = clasp.Fit(hand, [solid], g.hands[s], h.trigger() if s == "r" and held else None, forearms)
-        wrist, D = g.hands[s]
-        d = -1000 * fit.distance(hand.shape(fit.D0, wrist))
-        off = f"{abs(fit.report(g.hands[s])[2][2]):.1f} mm off" if fit.trigger is not None else ""
-        bent = ", ".join(f"{a:.0f}" for a in fit.wrists(D["hand_" + s])[:, 0])
-        calm = ""
-        if s in g.calm:
-            wrist, D = g.calm[s]
-            calm = f"{max(-1000 * fit.distance(hand.shape(np.stack([D[n] for n in hand.bones]), wrist)).min(), 0):.1f} mm"
-        print(f"{gun:14}{'right' if s == 'r' else 'left':7}{max(d.max(), 0):6.1f} mm{hand.bones[hand.w[d.argmax()].argmax()][:-2]:>12}{off:>16}{bent:>21}{calm:>19}")
+
+        def depth(hold):
+            """How deep each point of the hand is in the weapon, in millimetres."""
+            wrist, D = hold
+            return -1000 * solid(hand.shape(np.stack([D[n] for n in hand.bones]), wrist))
+        fit = clasp.Fit(hand, [], g.hands[s], h.trigger() if s == "r" and held else None, forearms)
+        d = depth(g.hands[s])
+        off = ""
+        if fit.trigger is not None:
+            p = hand.shape(fit.D0, g.hands[s][0])
+            off = f"{abs(p[hand.pad].mean(0)[2] - fit.trigger[2]) * 1000:.1f} mm off"
+        bent = ", ".join(f"{a:.0f}" for a in fit.wrists(g.hands[s][1]["hand_" + s])[:, 0])
+        calm = ", ".join(f"{max(depth(q[s]).max(), 0):.1f}" for q in (g.calm, getattr(g, "over", {})) if s in q)
+        print(f"{gun:14}{'right' if s == 'r' else 'left':7}{max(d.max(), 0):6.1f} mm{hand.bones[hand.w[d.argmax()].argmax()][:-2]:>12}{off:>16}{bent:>21}{calm:>28}")
