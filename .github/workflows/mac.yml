@@ -21,8 +21,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {machine: xcode-27, xcode: /Applications/Xcode_27.2.app}
-          - {machine: macos-26, xcode: /Applications/Xcode_26.6.app}
+          - {machine: xcode-27, xcode: /Applications/Xcode_27.2.app, chip: arm64}
+          - {machine: macos-26-intel, xcode: /Applications/Xcode_26.6.app, chip: x86_64}
     runs-on: ${{ matrix.machine }}  # Standard machines, free for public repositories. Labels that end in -xlarge cost money.
     timeout-minutes: 60
     env:
@@ -36,7 +36,7 @@ jobs:
         run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
 
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DPH_RAY_TRACING=OFF
+        run: cmake -S . -B build -G Ninja -DPH_RAY_TRACING=OFF -DCMAKE_OSX_ARCHITECTURES=${{ matrix.chip }}
 
       - name: Build
         run: cmake --build build -- -k 0  # Goes on after an error, to show all of them at once.
