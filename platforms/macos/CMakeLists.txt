@@ -75,7 +75,7 @@ if(NOT can_draw)
 endif()
 
 add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/effects_pictures.mm app/game_window.mm app/hunter_pictures.mm app/input.mm app/interface_host.mm app/match_pictures.mm app/match_world.mm
-  app/offscreen.mm audio/microphone.mm audio/sound_output.mm metal/effects_renderer.mm metal/finish_painter.mm metal/hunter_renderer.mm metal/light_file.mm metal/pictures.mm metal/renderer.mm metal/scene_images.mm
+  app/offscreen.mm audio/microphone.mm audio/sound_output.mm audio/system_voice.mm metal/effects_renderer.mm metal/finish_painter.mm metal/hunter_renderer.mm metal/light_file.mm metal/pictures.mm metal/renderer.mm metal/scene_images.mm
   metal/ui_renderer.mm ${metallib} ${UI_ATLAS} ${ui_pictures} ${form_pictures})
 target_sources(FistfulOfProps PRIVATE ${hand_library})  # Empty where the chip can trace rays.
 add_dependencies(FistfulOfProps ui_atlas_file)
@@ -168,6 +168,14 @@ target_compile_options(sound_output_test PRIVATE -fobjc-arc)
 target_link_libraries(sound_output_test PRIVATE game "-framework AVFAudio" "-framework AudioToolbox" "-framework CoreAudio" "-framework Foundation")
 add_test(NAME mac_sound COMMAND sound_output_test)
 set_tests_properties(mac_sound PROPERTIES RUN_SERIAL TRUE)  # A busy machine falls behind the pace it measures.
+
+# Has the Mac's voice read a few lines, in silence.
+add_executable(system_voice_test audio/system_voice_test.mm audio/system_voice.mm)
+target_include_directories(system_voice_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_options(system_voice_test PRIVATE -fobjc-arc)
+target_link_libraries(system_voice_test PRIVATE game "-framework AVFAudio" "-framework Foundation")
+add_test(NAME mac_voice COMMAND system_voice_test)
+set_tests_properties(mac_voice PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 400)
 
 # Paints finishes on the graphics chip and compares them with what the same rules give on the processor.
 add_executable(finish_painter_test metal/finish_painter_test.mm metal/finish_painter.mm metal/pictures.mm metal/scene_images.mm ${metallib})

@@ -101,6 +101,7 @@ void Interface::handle(const InputEvent& e) {
     }
     if (e.what == InputEvent::What::kLoseFocus) {
         scores_ = talks_ = false;
+        speak("", true);  // Another app is in front now.
         if (screen_ == Screen::kMatch && stage_ != Stage::kMatchOver) show(Screen::kPause);
     }
     if (press && wants_text()) {

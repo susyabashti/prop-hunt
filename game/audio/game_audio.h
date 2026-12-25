@@ -32,6 +32,8 @@ public:
     void test_whistle();
     float testing() const { return testing_; }   // Seconds left of it.
 
+    bool reading = false;                        // A voice reads the menus aloud, so the music makes room for it.
+
     // Talking to your team, and hearing them. Call one of these every frame as well, before the ones above: the first in
     // a match and its lobby, with whether the key for it is down, and the second everywhere else.
     // While wants_microphone(), the platform hands what the microphone hears to my_voice().feed(), from any one thread.
@@ -51,13 +53,14 @@ public:
 
 private:
     void set_levels(const Settings& settings, float beds, float music);
+    float room_for_words(float seconds);         // How loud the music may be beside whoever is talking.
     void leave_match();
 
     SoundBank bank_;
     MyVoice mine_;
     TheirVoices theirs_;
     std::vector<Talk> said_;
-    float hush_ = 1;                             // The music makes room for voices.
+    float hush_ = 1, quiet_ = 1;                 // The music makes room for voices, and for reading aloud.
     std::unique_ptr<Mixer> mixer_;
     Voices voices_;
     Music music_;

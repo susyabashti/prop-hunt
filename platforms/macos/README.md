@@ -21,7 +21,7 @@ The program is inside the app at `Contents/MacOS/A Fistful of Props`.
 | `--benchmark` | Times the camera tour without a window. Add `--report out.json`. `tools/benchmark.sh` wraps this |
 | `--display-test 8` | Runs the tour in a real window for 8 seconds and reports late frames. The window must stay visible |
 | `--input-test` | Sends key, mouse and resize events through the window, walks through the menus and checks the result |
-| `--play-test` | Clicks through the menus into a real match, moves about as a Prop and leaves again, in real time. The sound runs too, but only silence reaches the speakers |
+| `--play-test` | Clicks through the menus into a real match, moves about as a Prop and leaves again, in real time. The sound and the voice that reads the menus run too, but only silence reaches the speakers |
 | `--match-pictures folder --side prop` | Plays a fixed round without a window and saves pictures of it, as a `hunter` or a `prop`. Add `--no-hud` to leave out the interface, `--quick` to skip most of the frames in between, and `--hunter-is nonna`, `--gloves id`, `--finish id` or `--wear 0.4` to dress for it |
 | `--match-benchmark --side prop` | Times that round |
 | `--effects-pictures folder` | Saves a few moments of every effect: smoke, debris, splashes and the rest |

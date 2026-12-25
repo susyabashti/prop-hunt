@@ -97,6 +97,15 @@ void InterfaceHost::play_sounds(const std::vector<Request>& asked, float seconds
     audio_->interface({interface_->take_cue(), asked, menu(), match != nullptr}, seconds);
 }
 
+void InterfaceHost::read_aloud() {
+    const std::vector<SpokenLine> lines = interface_->take_lines();
+    if (!audio_) return;
+    if (!voice_ && !lines.empty()) voice_ = std::make_unique<SystemVoice>(aloud_);
+    const float volume = slider(interface_->settings.volume, Settings().volume);
+    for (const SpokenLine& l : lines) voice_->say(l, volume);
+    audio_->reading = voice_ && voice_->speaking();
+}
+
 // The system asks the player as soon as they turn team voice on, and not in the middle of their first match.
 void InterfaceHost::use_microphone() {
     if (interface_->settings.team_voice == 0) {
@@ -135,6 +144,7 @@ void InterfaceHost::load_settings() {
     NSWorkspace* system = NSWorkspace.sharedWorkspace;
     s.reduce_motion = system.accessibilityDisplayShouldReduceMotion;
     s.solid_panels = system.accessibilityDisplayShouldReduceTransparency;
+    s.read_aloud = system.voiceOverEnabled;
     if (NSString* saved = [NSUserDefaults.standardUserDefaults stringForKey:kSavedSettings]) read_text(saved.UTF8String, s, interface_->profile);
     sample_->answer({Request::What::kLoadoutChanged}, *interface_);
 }
@@ -182,6 +192,7 @@ ControlState InterfaceHost::update(float seconds, float2 pixels) {
     else sample_->update(seconds, controls);
     show(seconds, pixels, menu(), hud());
     const std::vector<Request> asked = ui.take_requests();
+    read_aloud();
     play_sounds(asked, seconds);  // Before the answers, which may end the match.
     for (const Request& r : asked) {
         if (r.what == Request::What::kSettingsChanged || r.what == Request::What::kLoadoutChanged) save_settings();
