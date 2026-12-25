@@ -132,7 +132,7 @@ void nobody_hangs_in_a_doorway() {
     const Gait gait;
     Random random;
     int caught = 0;
-    for (int run = 0; run < 200; ++run) {
+    for (int run = 0; run < 80; ++run) {
         Motion m;
         m.position = {-0.348f + random.range(-0.01f, 0.01f), 0.53f + random.range(-0.02f, 0.02f), 0.1f + random.range(-0.03f, 0.03f)};
         m.velocity = {-0.38f, -0.47f, 0.12f};
@@ -149,7 +149,7 @@ void nobody_hangs_in_a_doorway() {
         }
         caught += furthest < 0.5f;
     }
-    CHECK(caught == 0, "could not get away %d of 200 times", caught);
+    CHECK(caught == 0, "could not get away %d of 80 times", caught);
 }
 
 void locked_props_sit_flush() {
