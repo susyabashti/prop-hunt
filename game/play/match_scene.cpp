@@ -156,6 +156,7 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds, con
         effects_->clear();
         clutter_->reset();
         feet_ = {};
+        shaking_.stop();
     }
     // Morning while the Props hide, midday for the hunt, sunset for the frenzy. Results keep the last light.
     if (hud.stage != Stage::kRoundOver && hud.stage != Stage::kMatchOver) {
@@ -171,6 +172,9 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds, con
     camera_.yaw = view.yaw;
     camera_.pitch = view.pitch;
     camera_.field_of_view = field_of_view * view.zoom;
+    camera_.roll = 0;
+    for (const Event& e : session.events()) shaking_.feel(jolt_of(e, session.my_number(), me));
+    shaking_.update(camera_, seconds, shake);
 
     show_objects(scene, session, seconds);
     for (const Event& e : session.events()) {

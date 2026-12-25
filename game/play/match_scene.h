@@ -11,6 +11,7 @@
 #include "play/effects.h"
 #include "play/hunter_figures.h"
 #include "play/hunters.h"
+#include "play/jolts.h"
 #include "play/session.h"
 #include "play/stand_ins.h"
 #include "play/weapon_view.h"
@@ -46,6 +47,7 @@ public:
 
     // From the settings.
     float field_of_view = 80;      // In degrees from left to right.
+    float shake = 0;               // How hard the camera shakes, 0 to 1.
     bool soften_flashes = false;
 
 private:
@@ -94,6 +96,7 @@ private:
     std::vector<Clutter::Mover> movers_;       // Everything on show that can shove it aside.
 
     CameraPose camera_;
+    CameraShake shaking_;
     std::unordered_map<uint16_t, Body> bodies_;
     std::array<Footing, kMaxPlayers> feet_;  // The Hunters'.
     std::vector<int> free_;
