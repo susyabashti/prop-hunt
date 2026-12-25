@@ -159,7 +159,8 @@ def build(who, size=2048, fast=False):
     f = where.out(who + ".glb")
     rig.export(f, [ao, *every])
     rig.pack(f)
-    subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "moves/idle.py"), f], check=True)
+    for step in ("joints.py", "moves/idle.py"):
+        subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), step), f], check=True)
     say("finished", f, f"{os.path.getsize(f) / 1e6:.1f} MB")
 
 

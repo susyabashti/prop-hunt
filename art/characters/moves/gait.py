@@ -14,16 +14,16 @@ wave = lambda phase, top=0.0: np.cos(2 * np.pi * (phase - top))
 # down: share of the stride a foot is on the ground. straight: how far the leg is stretched when its foot lands and when it leaves; this and the leg's
 # length decide how long a step is. drop, bounce: hips below standing height, and half of their rise and fall. roll: pitch of the foot while it is down
 # (share of that time, degrees), raised heel positive. swing: thigh forward, knee bend, foot pitch at moments between leaving and meeting the ground.
-# lean, twist, list, shift: the body.
+# lean, twist, list, shift: the body. arms: swing and bent elbows. fist: how far the hands are closed.
 STYLES = dict(
     walk=dict(speed=1.8, down=0.58, straight=(0.990, 0.960), drop=0.036, bounce=0.020, roll=((0, -20), (0.16, 0), (0.55, 3), (1, 56)),
-              swing=((0.33, 4, 62, 52), (0.62, 24, 48, 10), (0.86, 27, 14, -14)), lean=3, twist=6, chest=5, list=4, shift=0.022, narrow=0.075, arms=(20, 24), nod=1.0),
+              swing=((0.33, 4, 62, 52), (0.62, 24, 48, 10), (0.86, 27, 14, -14)), lean=3, twist=6, chest=5, list=4, shift=0.022, narrow=0.075, arms=(20, 24), fist=4, nod=1.0),
     jog=dict(speed=3.2, down=0.37, straight=(0.965, 0.980), drop=0.075, bounce=0.020, roll=((0, -9), (0.15, 0), (0.45, 5), (1, 56)),
-             swing=((0.33, 6, 78, 72), (0.62, 32, 72, 26), (0.87, 35, 28, -8)), lean=8, twist=6, chest=4, list=3.5, shift=0.014, narrow=0.075, arms=(24, 78), nod=1.2),
+             swing=((0.33, 6, 78, 72), (0.62, 32, 72, 26), (0.87, 35, 28, -8)), lean=8, twist=6, chest=4, list=3.5, shift=0.014, narrow=0.075, arms=(24, 78), fist=15, nod=1.2),
     run=dict(speed=4.6, down=0.275, straight=(0.975, 0.990), drop=0.060, bounce=0.034, roll=((0, -7), (0.14, 0), (0.42, 6), (1, 62)),
-             swing=((0.30, 4, 92, 88), (0.60, 36, 92, 40), (0.86, 42, 38, -4)), lean=9, twist=7, chest=8, list=4, shift=0.010, narrow=0.060, arms=(34, 88), nod=1.6),
+             swing=((0.30, 4, 92, 88), (0.60, 36, 92, 40), (0.86, 42, 38, -4)), lean=9, twist=7, chest=8, list=4, shift=0.010, narrow=0.060, arms=(34, 88), fist=20, nod=1.6),
     sprint=dict(speed=6.6, down=0.215, straight=(0.965, 0.994), drop=0.062, bounce=0.028, roll=((0, 6), (0.2, 4), (0.42, 10), (1, 66)),
-                swing=((0.28, 3, 112, 104), (0.58, 48, 108, 48), (0.85, 55, 48, 4)), lean=15, twist=10, chest=11, list=4, shift=0.006, narrow=0.045, arms=(48, 92), nod=1.6),
+                swing=((0.28, 3, 112, 104), (0.58, 48, 108, 48), (0.85, 55, 48, 4)), lean=15, twist=10, chest=11, list=4, shift=0.006, narrow=0.045, arms=(48, 92), fist=17, nod=1.6),
 )
 # Going backwards is a forward stride played in reverse, with shorter and flatter steps.
 BACK = dict(
@@ -161,11 +161,13 @@ def upper(body, P, k, p, m, backwards, aside):
     swing, elbow = k["arms"]
     for s, x in SIDES.items():
         w = x * -wave(p, 0.02)  # Each arm goes forward with the other leg.
-        P.D["clavicle_" + s] = C @ turn(UP, x * -4 * w) @ turn(FRONT, x * 2)
+        P.D["clavicle_" + s] = C @ turn(UP, x * -8 * w) @ turn(FRONT, x * (2 + 3 * max(w, 0)))
         a = swing * w * (0.8 if w > 0 else 1.0) - (4 if elbow > 60 else 0)  # Forward positive.
         e = elbow + 0.35 * swing * w * (1 if elbow > 60 else 0.6)
         loose_arm(body, P, s, C, a, e)
     body.relax(P)
+    for s in "lr":
+        body.curl(P, s, k["fist"])
 
 
 def loose_arm(body, P, s, C, forward, elbow, out=9, inward=14):

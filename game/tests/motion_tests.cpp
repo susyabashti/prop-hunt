@@ -1,4 +1,5 @@
 // Checks on how Hunters move: feet that hold the ground, hands that hold the weapon, and no jumps from one moment to the next.
+#include <array>
 #include <memory>
 #include <string>
 #include <vector>
@@ -279,11 +280,43 @@ void blades_cannot_aim(const Hunter& who) {
     }
 }
 
+// The bones no clip moves stand half way between their neighbours, in every movement.
+void joints_keep_their_shape(const Hunter& who) {
+    const Model& model = *who.model;
+    if (model.find_node("knee_l") < 0) return;  // Made before there were any.
+    std::vector<float4x4> made;
+    Stance::rest(model.nodes).place(model.nodes, made);
+    Stage s(who, "ak-47");
+    float worst = 0, bent = 0;
+    std::string where;
+    const auto look = [&] {
+        const auto since = [&](const std::string& name) {
+            const size_t i = size_t(model.find_node(name));
+            return s.bones[i] * inverse(made[i]);
+        };
+        const auto between = [](const float4x4& a, const float4x4& b) {
+            const float trace = dot(a.c[0].xyz(), b.c[0].xyz()) + dot(a.c[1].xyz(), b.c[1].xyz()) + dot(a.c[2].xyz(), b.c[2].xyz());
+            return ph::acos(clamp((trace - 1) / 2, -1, 1));
+        };
+        for (const std::string side : {"_l", "_r"})
+            for (const auto& [name, up, down] : {std::array<std::string, 3>{"shoulder", "clavicle", "upperarm"}, {"elbow", "upperarm", "lowerarm"}, {"wrist", "forearm_02", "hand"}, {"hip", "pelvis", "thigh"}, {"knee", "thigh", "calf"}}) {
+                const float4x4 a = since(up == "pelvis" ? up : up + side), b = since(down + side), h = since(name + side);
+                const float all = between(a, b), off = max(abs(between(a, h) - all / 2), abs(between(h, b) - all / 2));
+                bent = max(bent, all);
+                if (off > worst) worst = off, where = name + side;
+            }
+    };
+    s.run(0.5f, look), s.go(6.2f, 0), s.run(1, look), s.go(0, 0);
+    s.f.aiming = true, s.run(1, look), s.f.aiming = false, s.f.reloading = true, s.act(What::kReload), s.run(2, look);
+    CHECK(bent > radians(80), "%s: no joint bent more than %.0f degrees", who.id.c_str(), double(bent * 180 / kPi));
+    CHECK(worst < radians(1), "%s: %s is %.1f degrees from the middle", who.id.c_str(), where.c_str(), double(worst * 180 / kPi));
+}
+
 }  // namespace
 
 int main() {
     int checked = 0;
-    for (const char* id : {"marshal", "nonna", "tinker", "harbormaster"}) {
+    for (const char* id : {"marshal", "nonna", "tinker", "harbormaster", "strongman", "lookout", "gatecrasher", "detective"}) {
         std::string error;
         Hunter who = {id, nullptr, nullptr};
         const auto moves = load_model(PH_CONTENT "/characters/" + who.id + "-moves.glb", error);
@@ -307,6 +340,7 @@ int main() {
         feet_find_the_stairs(who);
         reloads_follow_the_figure(who);
         blades_cannot_aim(who);
+        joints_keep_their_shape(who);
     }
     printf("%d Hunters checked\n", checked);
     return report();

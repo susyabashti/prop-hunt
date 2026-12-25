@@ -35,6 +35,8 @@ def pose(body, k, wave=(0.0, 0.0)):
         P.D["clavicle_" + s] = C @ turn(FRONT, x * 0.16 * out)
         loose_arm(body, P, s, C, forward + 3 * wave[0], elbow + 3 * wave[1], out + 4 * wave[1] * x)
     body.relax(P)
+    for s in "lr":
+        body.curl(P, s, 8)
     return P
 
 

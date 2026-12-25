@@ -13,3 +13,5 @@ WAYS = dict(first="l", shifts=(6.2, 12.0), looks=((1.5, -32, 2), (4.2, -36, -8),
 # what the left hand does when they are picked (moves/show.py)
 PICKED = dict(length=1.7, at=(0.45, 0.60, 0.92, 1.08), wrist=((0.170, -0.060, 0.080), (0.140, -0.085, 0.060), (0.140, -0.085, 0.060), (0.215, -0.040, 0.140)),
               points=((-0.52, 0.84, 0.06),) * 4, across=((-0.50, -0.36, 0.78),) * 4, fingers=(14, 26, 54, 62), thumb=22, nod=((0.2, 1), (0.60, -9), (0.95, -7), (1.25, 1)), face="suspicious")
+# what is taken off the finished body (balance.py)
+BALANCE = dict(hips=0.018, sleeves=(0.060, 0.55))

@@ -39,12 +39,7 @@ def put_hand(body, P, s, W, wrist, D, elbow):
     R, at = W
     for n, d in D.items():
         P.D[n] = R @ d
-    far = body.bend(P, "upperarm_" + s, "lowerarm_" + s, "hand_" + s, R @ wrist + at, np.asarray(elbow, float))
-    # The forearm takes half of the hand's twist, as in a real arm, and the upper arm a little.
-    ax = unit(P.D["lowerarm_" + s] @ body.offset("lowerarm_" + s, "hand_" + s))
-    twist = float(spin(P.D["hand_" + s] @ P.D["lowerarm_" + s].T) @ ax)
-    P.D["lowerarm_" + s] = turn(ax, np.degrees(twist) * 0.55) @ P.D["lowerarm_" + s]
-    return far
+    return body.bend(P, "upperarm_" + s, "lowerarm_" + s, "hand_" + s, R @ wrist + at, np.asarray(elbow, float))
 
 
 def shoulders(P, C, left=(0, 0), right=(0, 0)):
@@ -76,6 +71,20 @@ def along_keys(times, values, t):
     return PchipInterpolator(times, np.array(values, float))(np.clip(t, times[0], times[-1]))
 
 
+# Where long weapons are carried: turn (up, to the left, roll), place of the grip from the neck, and where the left and the right elbow point.
+# Found by a search over four very different bodies, for the least of clothes, arms and legs inside the weapon and the straightest wrists.
+CARRY = dict(
+    rifle=dict(rest=((-28, 49, -7), (-0.106, -0.286, 0.251), ((0.67, -0.96, -0.16), (-0.54, -1.12, -0.35))),
+               low=((-37, 59, 1), (-0.157, -0.446, 0.210), ((0.95, -1.25, -0.53), (-0.85, -1.24, -0.58))),
+               sprint=((16, 71, 1), (-0.078, -0.339, 0.265), ((0.26, -1.47, -0.86), (-0.49, -2.19, -1.42))),
+               aim=((0.63, -0.79, 0.06), (-0.40, -1.0, -0.2)), back=(-0.035, 0.017)),
+    pump=dict(rest=((-13, 40, -9), (-0.123, -0.312, 0.256), ((0.54, -1.0, 0.0), (-1.44, -0.13, 0.0))),
+              low=((-11, 57, -10), (-0.166, -0.468, 0.198), ((0.91, -1.05, -0.44), (-1.08, -0.91, -0.36))),
+              sprint=((38, 59, -15), (-0.113, -0.365, 0.223), ((0.79, -0.82, 0.0), (-0.95, -0.89, -0.44))),
+              aim=((0.71, -0.98, 0.0), (-1.3, 0.05, -0.8)), back=(-0.045, 0.016)),
+)
+
+
 class Weapon:
     """One weapon in the hands of one Hunter. Places are in metres for a person of the Marshal's size and grow with the person."""
 
@@ -84,8 +93,8 @@ class Weapon:
         self.b, self.h, self.kind, self.stand = body, hold, kind, stand
         self.drawn = {s: grasp(body, s, hold.hand(s)) for s in "lr"}
         self.size = body.hip / 0.987
-        self.gun, self.blade, self.reach, self.slip = kind == "long", -22, 8, 0.0
-        self.pump = "pump" in hold.at  # The hand comes to such a stock from above, so the elbow stands further out.
+        self.gun, self.blade, self.reach, self.slip = kind == "long", -22, 16, 0.0
+        self.how = CARRY["pump" if "pump" in hold.at else "rifle"]  # The hand comes to the stock of a pump gun from above.
         self.hands = self.drawn
         self.settle()
         if path:
@@ -98,7 +107,7 @@ class Weapon:
         """Turn the chest further, then bring the hand back along the weapon, until the left arm is long enough."""
         while self.gun and max(self.aim(p).far for p in (-80, -40, 0, 80)) > 0.985 and self.slip < 0.10:
             if self.blade > -38:
-                self.blade, self.reach = self.blade - 2, self.reach + 1.2
+                self.blade, self.reach = self.blade - 2, min(self.reach + 1.2, 24)
             else:
                 self.slip += 0.005
 
@@ -125,20 +134,22 @@ class Weapon:
     def aim(self, pitch=0.0, kick=0.0, hands=None):
         """Shouldered and looking down the sights. kick: 1 is the full push of a shot."""
         P, gun = self.stand(), self.gun
-        k = 0.42 if pitch > 0 else 0.48
+        k = 0.46 if pitch > 0 else 0.48
         C = look(k * pitch + 2.0 * kick, 0) @ (look(-7, self.blade) if gun else look(-6, -6))
         trunk(self.b, P, C, look(0.88 * pitch + 1.0 * kick, 0) @ (look(-9, -6, 13) if gun else look(-5, 0, 4)))
-        shoulders(P, C, *(((self.reach, 5), (6, 7)) if gun else ((9, 3), (9, 3))))
+        up = 0.09 * pitch  # A shoulder follows its arm.
+        shoulders(P, C, *(((self.reach, 10 + up), (9, 6 - 0.05 * pitch if pitch > 0 else 9)) if gun else ((15, 8 + up), (15, 8 + up))))
         place = lambda n: self.b.place(P, n)
         eye = place("eye_r") if gun else 0.5 * (place("eye_r") + place("eye_l"))
         R = look(pitch + (2.2 if gun else 9.0) * kick)
         line, sight = R @ FRONT, self.h.socket("sight")
-        elbows = dict(left=(0.7, -1, 0.0), right=(-1.5, -0.65, -0.1) if self.pump else (-1.2, -0.75, -0.1)) if gun else dict(left=(0.6, -1, 0), right=(-0.6, -1, 0))
+        elbows = dict(zip(("left", "right"), self.how["aim"] if gun else ((0.6, -1, 0), (-0.6, -1, 0))))
         if gun:
             # Sights at the height of the eye, stock just inside the shoulder.
             butt = place("upperarm_r") * 0.62 + place("neck_01") * 0.38 + C @ np.array([0, -0.045, 0.085]) * self.size
             at = eye - R @ sight
-            at = at + line * ((butt - at) @ line - self.h.low[2] - 0.024 * kick)
+            tilt = np.sin(np.radians(pitch))
+            at = at + line * ((butt - at) @ line - self.h.low[2] - 0.024 * kick + self.how["back"][pitch < 0] * abs(tilt))
             return self.both(P, (R, at), C, **elbows, hands=hands)
         # A pistol goes out as far as the arms let it, elbows a little soft.
         near, far = 0.2, 0.7
@@ -151,10 +162,10 @@ class Weapon:
     def carried(self, turned, at, chest, head=(-2, 0), hands=None, elbows=None, only="lr", P=None):
         """Held in front of the body: how the weapon is turned and where its grip is, seen from the chest."""
         P = P or self.stand()
-        elbows = elbows or ((0.55, -1, -0.1), (-1.4, -0.3, -0.25) if self.pump else (-0.8, -1, -0.25))
+        elbows = elbows or (self.how["rest"][2] if self.gun else ((0.55, -1, -0.1), (-0.8, -1, -0.25)))
         C = look(*chest)
         trunk(self.b, P, C, look(*head))
-        shoulders(P, C, (7, 1), (3, 1))
+        shoulders(P, C, (10, 2), (5, 2))
         R = C @ look(*turned)
         n = self.b.place(P, "neck_01")
         at = n + C @ np.asarray(at, float) * self.size - R @ self.h.socket("grip")
@@ -168,7 +179,7 @@ class Weapon:
     @property
     def rest(self):
         """The resting hold: turn of the weapon, place of its grip, chest."""
-        return ((-24, 30, -8), (-0.085, -0.30, 0.235), (-4, -14)) if self.gun else ((-32, 8, 0), (-0.015, -0.33, 0.39), (-3, -4))
+        return (*self.how["rest"][:2], (-4, -14)) if self.gun else ((-32, 8, 0), (-0.015, -0.33, 0.39), (-3, -4))
 
     def ready(self):
         return self.carried(*self.rest)
@@ -176,14 +187,14 @@ class Weapon:
     def idle(self, who, seconds):
         """Hanging low across the body from both hands, as long as nothing happens. Now and then the hands settle their grip."""
         poses, keys = [], round(seconds * 10)
+        (up, side, roll), (x, y, z), elbows = self.how["low"]
         for i in range(keys + 1):
             t = i / 10
             breath = -np.cos(2 * np.pi * t * 4 / seconds)
             lift = sum(np.exp(-((t - at - 0.3) / 0.45) ** 2) for _, at in who["hands"][:2])
             slow = np.sin(2 * np.pi * t / seconds), np.sin(4 * np.pi * t / seconds + 1)
-            poses.append(self.carried((-34 + 0.8 * breath + 5 * lift + 1.2 * slow[0], 58 + 1.5 * slow[1] - 3 * lift, -10 + 2 * slow[0]),
-                                      (-0.150 + 0.004 * slow[1], -0.485 + 0.004 * breath + 0.022 * lift, 0.190 + 0.004 * breath + 0.008 * lift), (0, 0), (0, 0),
-                                      elbows=((0.9, -1, -0.45), (-0.9, -1, -0.55))))
+            poses.append(self.carried((up + 0.8 * breath + 5 * lift + 1.2 * slow[0], side + 1.5 * slow[1] - 3 * lift, roll + 2 * slow[0]),
+                                      (x + 0.004 * slow[1], y + 0.004 * breath + 0.022 * lift, z + 0.004 * breath + 0.008 * lift), (0, 0), (0, 0), elbows=elbows))
         return poses, dict(length=seconds)
 
     def carry(self, p, much=1.0):
@@ -196,9 +207,9 @@ class Weapon:
     def sprint(self, p):
         """Across the chest with the muzzle up, swinging with the stride."""
         a = 2 * np.pi * p
-        return self.carried((38 + 4 * np.sin(2 * a), 62 + 9 * np.cos(a), -14 + 5 * np.sin(a)),
-                            (-0.115 + 0.03 * np.cos(a), -0.36 + 0.018 * np.cos(2 * a + 0.8), 0.215 + 0.02 * np.cos(a)), (0, -10 + 3 * np.cos(a)),
-                            elbows=((0.8, -0.8, 0.1), (-0.8, -0.8, -0.5)))
+        (up, side, roll), (x, y, z), elbows = self.how["sprint"]
+        return self.carried((up + 4 * np.sin(2 * a), side + 9 * np.cos(a), roll + 5 * np.sin(a)),
+                            (x + 0.03 * np.cos(a), y + 0.018 * np.cos(2 * a + 0.8), z + 0.02 * np.cos(a)), (0, -10 + 3 * np.cos(a)), elbows=elbows)
 
     def fire(self, t):
         """One shot from the shoulder at time t, with whatever the left hand does to the weapon afterwards."""

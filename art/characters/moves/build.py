@@ -11,6 +11,7 @@ import air
 import arms
 import gait
 import gltf
+import joints
 import show
 import stand
 from body import FINGERS, Body
@@ -20,6 +21,7 @@ from where import hunter
 TRUNK = ["spine_01", "spine_02", "spine_03", "neck_01", "head"]
 ARM = {s: [f"{n}_{s}" for n in ("clavicle", "upperarm", "lowerarm", "hand", *(f"{f}_0{i}" for f in (*FINGERS, "thumb") for i in (1, 2, 3)))] for s in "lr"}
 LEGS = ["pelvis"] + [f"{n}_{s}" for s in "lr" for n in ("thigh", "calf", "foot", "ball")]
+HELPERS = joints.NAMES
 WHOLE = LEGS + TRUNK + [n for s in "lr" for n in ARM[s][:4]]
 
 
@@ -49,11 +51,11 @@ def main(model, weapons, out, *only):
     who = nodes[root]["name"]
     if only == ("show",):
         only = ()
-        add("idle", *stand.idle(b, who), WHOLE + ["eye_l", "eye_r"] + ARM["l"][4:] + ARM["r"][4:], True)
+        add("idle", *stand.idle(b, who), WHOLE + ["eye_l", "eye_r"] + ARM["l"][4:] + ARM["r"][4:] + HELPERS, True)
         for gun, kind in arms.KINDS.items():
             g = arms.Weapon(b, Hold(f"{weapons}/{gun}.glb"), kind, lambda arms=False: stand.stand(b, arms=arms), f"{weapons}/carried/{gun}.glb")
             poses, info = stand.idle(b, who)
-            bones = WHOLE + ["eye_l", "eye_r"] + ARM["l"][4:] + ARM["r"][4:]
+            bones = WHOLE + ["eye_l", "eye_r"] + ARM["l"][4:] + ARM["r"][4:] + HELPERS
             poses = show.together(b, poses, g.idle(hunter(who).WAYS, stand.SECONDS)[0]) if kind == "long" else [g.in_hand(P) for P in poses]
             add(f"idle-{gun}", poses, info, bones, True)
             first = poses[0]
@@ -65,7 +67,7 @@ def main(model, weapons, out, *only):
     for style in gait.STYLES:
         for way in gait.WAYS if style != "sprint" else ["forward"]:
             poses, info = gait.stride(b, style, way)
-            add(style if style == "sprint" else f"{style}-{way}", poses, info, WHOLE, True)
+            add(style if style == "sprint" else f"{style}-{way}", poses, info, WHOLE + ARM["l"][4:] + ARM["r"][4:], True)
     for name in ("jump", "reach", "fall", "land"):
         add(name, *getattr(air, name)(b), WHOLE + ARM["l"][4:] + ARM["r"][4:], True)
     both = TRUNK + ARM["l"] + ARM["r"]

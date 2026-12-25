@@ -63,6 +63,21 @@ Keep the hand at 19 to 20 cm for men and about 18 cm for women: the grips on the
 Clothes make a body look thin when they cling. Trousers need 1 to 2 cm of room all round at the thigh and
 2 to 3 cm at the knee, sleeves 2 to 3 cm.
 
+## Joints
+
+With two bones at a joint, a bent knee turns into a hose, a raised shoulder caves in and a turned hand wrings the
+whole forearm. So `build.py` ends with `joints.py`, which works on the finished file:
+
+- It adds 14 helper bones: half way between the two bones of each shoulder, elbow, wrist, hip and knee, and two along
+  each forearm that take part of the turn of the hand. No clip of a match moves them. `turns()` derives them from the other bones, and
+  `game/play/hunter_motion.cpp` does the same in the game. Change both together. The clips for menus hold them ready-made.
+- It gives skin and clothes new weights, by where each point is. Knees and elbows get a corner on the outside and a
+  soft fold on the inside.
+- It takes off what is too wide beside the rest of the body (`balance.py`, and `BALANCE` in `hunters/<id>/__init__.py`).
+
+Look at them bent: `tools/pose.py` with the clip `sprint` at 0.2 and 0.45 seconds from the side, and
+`stand+aim-ak-47` from the front and the back.
+
 ## Add a Hunter
 
 1. Copy the folder in `hunters/` that is closest: shirt, vest, trousers and boots are in `marshal`, an apron and
@@ -92,7 +107,10 @@ names and models are never copied from them.
 
 Movements are computed, not recorded. Steps come from how far a leg reaches at each speed, so feet do not
 slide, and the hands take the grips and reloads of the first-person clips in [`content/weapons/`](../../content/weapons/),
-so both views agree. After a change to a weapon's clips or to a Hunter's body, make the movements again:
+so both views agree. The hands of the first-person view are a little different in size, so `moves/clasp.py` closes each
+Hunter's own fingers on the weapon until they touch it, with the first finger on the trigger. `tools/holds.py` prints how
+deep any finger is in the metal, how far the trigger is and how far the wrists are bent. `CARRY` in `moves/arms.py` says
+where long weapons are carried. After a change to a weapon's clips or to a Hunter's body, make the movements again:
 
 ```sh
 python art/characters/moves/build.py build/characters/marshal.glb content/weapons content/characters/marshal-moves.glb

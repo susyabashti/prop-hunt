@@ -39,11 +39,7 @@ def hang(body, P, s, C, wide=11, forward=1.0, elbow=17, inward=26, curl=0.0):
     P.D["hand_" + s] = turn(ax, x * inward) @ L
     body.relax(P, s)
     if curl:
-        kn = P.D["hand_" + s] @ (body.P0["pinky_01_" + s] - body.P0["index_01_" + s])
-        for i, f in enumerate(FINGERS):
-            for j in (1, 2, 3):
-                n = f"{f}_0{j}_{s}"
-                P.D[n] = turn(kn, x * curl * j * (0.7 + 0.12 * i)) @ P.D[n]
+        body.curl(P, s, curl)
 
 
 def hips(body, P, x, z, drop):

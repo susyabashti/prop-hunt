@@ -65,6 +65,17 @@ constexpr float kStyleSpeed[4] = {1.8f, 3.2f, 4.6f, 6.6f};  // The last is the s
 constexpr float kLegsApart = 0.42f;  // The moment in every step when both feet are off the ground, and again half a stride later.
 constexpr float kAimSteps = 40;  // Degrees between the aims.
 
+// Bones no clip moves. They stand half way between the two bones of a joint, or take part of the hand's turn along the
+// forearm, so that skin and sleeves keep their shape. art/characters/joints.py makes them; its turns() says the same as this.
+struct Helper {
+    int node;                     // In the Hunter's model.
+    int parent;                   // The bone it hangs from.
+    int from = 0, to = 0;         // Half way between these two,
+    float twist = 0;              // or, if this is not 0, so much of the turn of the hand about the forearm.
+    Quat bind;                    // How it is turned in the shape the Hunter was made in, seen from the model.
+};
+constexpr const char* kHelpers[] = {"shoulder", "elbow", "hip", "knee", "forearm_01", "forearm_02", "wrist"};
+
 }  // namespace
 
 struct HunterMoves {
@@ -80,6 +91,9 @@ struct HunterMoves {
     Quat spine[kHeadBone + 1];         // The same from the pelvis to the head, seen from the model.
     Place feet[2];
     float leg_length[2];
+    std::vector<Helper> helpers;       // Of older models, none.
+    Quat bind[kBones];                 // How each bone is turned in the shape the Hunter was made in, seen from the model.
+    float3 forearm[2];                 // Along each forearm in that shape.
     std::vector<int> blinks;           // Which expressions close the eyes.
     Stance rest;
 };
@@ -169,6 +183,26 @@ std::shared_ptr<const HunterMoves> read_hunter_moves(const Model& model, const M
     const auto turn_of = [](const Joint& j) { return Quat{j.turn.x, j.turn.y, j.turn.z, j.turn.w}; };
     for (int n = moves.nodes[size_t(moves.find_node("pelvis"))].parent; n >= 0; n = moves.nodes[size_t(n)].parent)
         m.root = Place{turn_of(moves.nodes[size_t(n)].rest), moves.nodes[size_t(n)].rest.move} * m.root;
+
+    const auto shape = [&](int node) {
+        Place p;
+        for (int n = node; n >= 0; n = model.nodes[size_t(n)].parent) p = Place{turn_of(model.nodes[size_t(n)].rest), model.nodes[size_t(n)].rest.move} * p;
+        return p;
+    };
+    for (int i = 0; i < kBones; ++i)
+        if (m.node[i] >= 0) m.bind[i] = shape(m.node[i]).turn;
+    for (int side = 0; side < 2; ++side) {
+        const int a = arm(side), l = leg(side);
+        m.forearm[side] = normalize(shape(m.node[a + 3]).at - shape(m.node[a + 2]).at);
+        const Helper all[] = {{0, a, a, a + 1}, {0, a + 1, a + 1, a + 2}, {0, kPelvis, kPelvis, l}, {0, l, l, l + 1}, {0, a + 2, 0, 0, 0.5f}, {0, a + 2, 0, 0, 1}, {0, a + 2, a + 2, a + 3}};
+        for (size_t i = 0; i < std::size(all); ++i) {
+            Helper h = all[i];
+            h.node = model.find_node(std::string(kHelpers[i]) + (side ? "_r" : "_l"));
+            if (h.node < 0) continue;
+            h.bind = shape(h.node).turn;
+            m.helpers.push_back(h);
+        }
+    }
 
     // Reads one clip at even steps. Bones it does not move are left out.
     const auto read = [&](const Clip& clip) {
@@ -739,6 +773,29 @@ void HunterMotion::put_together(const Client::Figure& f, HunterPose body, const 
         const Quat q = inverse(i == kPelvis ? m.root.turn : turn[m.parent[i]]) * turn[i];
         j.turn = {q.x, q.y, q.z, q.w};
         if (i == kPelvis) j.move = rotate(inverse(m.root.turn), at[kPelvis] - m.root.at);
+    }
+
+    // The helpers follow, each turned from the shape the Hunter was made in as the bones around it are.
+    const auto since = [&](int bone) { return turn[bone] * inverse(m.bind[bone]); };
+    Quat twist[2];
+    for (int side = 0; side < 2; ++side) {
+        const Quat q = inverse(since(arm(side) + 2)) * since(arm(side) + 3);
+        const float3 axis = m.forearm[side];
+        const float along = q.x * axis.x + q.y * axis.y + q.z * axis.z;
+        twist[side] = along * along + q.w * q.w < 1e-8f ? Quat{} : unit({axis.x * along, axis.y * along, axis.z * along, q.w});
+    }
+    for (const Helper& h : m.helpers) {
+        const int side = h.parent == arm(1) + 2 ? 1 : 0;
+        Quat now;
+        if (h.twist > 0) now = since(h.parent) * part_of(twist[side], h.twist);
+        else {
+            Quat from = since(h.from);
+            if (h.parent == arm(side) + 2) from = from * twist[side];  // The wrist: the end of the forearm has turned with the hand already.
+            now = blend(from, since(h.to), 0.5f);
+        }
+        Joint& j = stance_.joints[size_t(h.node)];
+        const Quat q = inverse(turn[h.parent]) * now * h.bind;
+        j.turn = {q.x, q.y, q.z, q.w};
     }
 }
 

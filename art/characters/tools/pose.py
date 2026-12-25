@@ -10,13 +10,14 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path += [os.path.join(os.path.dirname(HERE), "props"), os.path.join(HERE, "moves")]
+sys.path += [os.path.join(os.path.dirname(HERE), "props"), os.path.join(HERE, "moves"), HERE]
 import bpy
 import numpy as np
 from mathutils import Matrix
 from PIL import Image
 
 import gltf
+import joints
 from body import from_quat
 from kit import build
 
@@ -67,6 +68,21 @@ def places(path, clips, seconds):
     return out
 
 
+def with_helpers(at, model):
+    """Put the helper bones where the other bones want them, as the game does."""
+    rest = {n: np.linalg.inv(m) for n, m in bindings(model).items()}
+    if joints.NAMES[0] in rest:
+        P0 = {n: m[:3, 3] for n, m in rest.items()}
+        D = {n: at[n][:3, :3] @ rest[n][:3, :3].T for n in rest if n in at}
+        for n, R in joints.turns(D, P0).items():
+            s = n[-1]
+            up = joints.HALF[n[:-2]][1] if n[:-2] in joints.HALF else "lowerarm"
+            at[n] = np.eye(4)
+            at[n][:3, :3] = R @ rest[n][:3, :3]
+            at[n][:3, 3] = at[f"{up}_{s}"][:3, 3] + D[f"{up}_{s}"] @ (P0[n] - P0[f"{up}_{s}"])
+    return at
+
+
 def bindings(path):
     g, blob = gltf.read(path)
     s = g["skins"][0]
@@ -100,10 +116,15 @@ with tempfile.TemporaryDirectory() as tmp:
         sc = bpy.context.scene
         rig = next(o for o in bring(path) if o.type == "ARMATURE")
         at = places(moves[i] or path, clips[i % len(clips)].split("+"), a.seconds)
+        at = with_helpers(at, path)
         sc.frame_set(1)
         hold(rig, path, at)
         if a.gun:
-            for o in bring(a.gun):
+            carried = bring(a.gun)
+            for m in {m for o in carried if o.type == "MESH" for m in o.data.materials if m and m.name.startswith("finish")}:
+                # The game paints it. Here it only has to be dark.
+                next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (0.03, 0.03, 0.033, 1)
+            for o in carried:
                 if o.parent is None:
                     o.matrix_world = Matrix((UPRIGHT @ at["weapon"] @ UPRIGHT.T).tolist()) @ o.matrix_world
         for o in bpy.data.objects:  # the importer's own shapes for bones

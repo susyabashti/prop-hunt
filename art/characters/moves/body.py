@@ -2,9 +2,14 @@
 
 A pose says how far each bone is turned away from the way the model was built, seen from outside, not from its parent.
 Bones it does not name go along with their parent."""
+import os
+import sys
+
 import numpy as np
 
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import gltf
+import joints
 
 UP, FRONT, LEFT = np.eye(3)[1], np.eye(3)[2], np.eye(3)[0]
 SIDES = dict(l=1, r=-1)
@@ -137,6 +142,8 @@ class Body:
             p = self.parent[n]
             D[n] = pose.D.get(n, D[p] if p else np.eye(3))
             P[n] = pose.at if n == "pelvis" else self.P0[n] if not p else P[p] + D[p] @ self.offset(p, n)
+        if joints.NAMES[0] in self.P0:
+            D.update(joints.turns(D, self.P0))
         return D, P
 
     def place(self, pose, bone):
@@ -166,6 +173,14 @@ class Body:
             for n, D in self.relaxed[s].items():
                 pose.D[n] = hand @ D
         return pose
+
+    def curl(self, pose, s, much):
+        """Close the fingers further, by about `much` degrees at the knuckles, twice that at the next joint and three times at the last."""
+        knuckles = self.turned(pose, "hand_" + s) @ (self.P0["pinky_01_" + s] - self.P0["index_01_" + s])
+        for i, f in enumerate(FINGERS):
+            for j in (1, 2, 3):
+                n = f"{f}_0{j}_{s}"
+                pose.D[n] = turn(knuckles, SIDES[s] * much * j * (0.7 + 0.12 * i)) @ pose.D[n]
 
     def bend(self, pose, upper, lower, end, target, towards):
         """Turn two bones so that `end` lands on target, with the joint between them pointing `towards`. Returns how far it had to stretch, 1 is straight."""
