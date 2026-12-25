@@ -587,6 +587,11 @@ float Ui::text_within(std::string_view s, float x, float y, float width, TextSty
     return paint.text(shortened(s, width, style), x, y, style);
 }
 
+void Ui::two_lines(std::string_view s, float x, float y, float width, float line_step, TextStyle style) {
+    while (style.size > 13 && paint.lines(s, width, style).size() > 2) style.size -= 0.5f;
+    paint.paragraph(s, x, y, width, line_step, style);
+}
+
 std::string Ui::shortened(std::string_view s, float width, const TextStyle& style) const {
     std::string shorter(s);
     while (shorter.size() > 1 && paint.measure(shorter, style) > width) {

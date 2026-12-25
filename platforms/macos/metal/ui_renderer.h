@@ -17,6 +17,7 @@ public:
     // Fills a slot with an image file. Returns false if it could not be read.
     virtual bool load_picture(PictureId slot, NSURL* file) = 0;
     virtual void set_picture(PictureId slot, id<MTLTexture> texture) = 0;  // Nil empties it.
+    virtual id<MTLTexture> picture(PictureId slot) = 0;  // Waits until it is loaded.
     // The shapes the next frame shows. Copied, so the painter can start on the frame after.
     virtual void set_shapes(const Painter& painter) = 0;
     // Draws pictures that are new in every frame. Called before the interface is drawn, for each frame.

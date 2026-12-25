@@ -22,6 +22,8 @@ TextStyle scene_text(float size) {
     t.shadow = {1, 4, kInk};
     return t;
 }
+constexpr int kGloveSlot = kWeaponSlots, kSlots = kWeaponSlots + 1;  // Loadout shows the weapons, then the gloves.
+constexpr int kGloveSkins = 100;                                     // The last filter in Skins.
 constexpr Colour kReady = kPropDeep;
 
 }  // namespace
@@ -358,14 +360,11 @@ void Interface::pause() {
 
 // --- Loadout ---
 
-void Interface::showcase(PictureId picture, float2 centre, float width, float tilt, float shade_y, float shade_width) {
+void Interface::showcase(const Look& look, Rect room, float shade_y, float shade_width) {
     Painter& p = ui_.paint;
     // A soft pool of shade below it. The shape that casts it is far off screen.
-    p.shadow({centre.x - shade_width * 0.5f, shade_y - 5000, shade_width, 46}, 23, {5000, 36, kInk.with(0.45f)});
-    p.push_turn(centre, tilt);
-    const Rect r = fit(picture, around(centre, width, width * 0.62f));
-    p.picture(picture, r);
-    p.pop();
+    p.shadow({room.centre().x - shade_width * 0.5f, shade_y - 5000, shade_width, 46}, 23, {5000, 36, kInk.with(0.45f)});
+    p.picture(look.picture, fit(look.picture, room), 1, 0, look.part);
 }
 
 std::string Interface::words_about_weapon(int weapon) const {
@@ -385,19 +384,19 @@ void Interface::loadout() {
     if (header("Loadout")) return back();
     const float skins_w = p.measure("Skins", display(20)) + 87;
     if (ui_.button(Ui::id("to-skins"), {1400 - skins_w, 38, skins_w, 52}, "Skins", {.icon = "skins", .text = 20})) {
-        skin_filter_ = profile.loadout.weapon[slot_] + 1;
+        skin_filter_ = slot_ == kGloveSlot ? kGloveSkins : profile.loadout.weapon[slot_] + 1;
+        look_at_worn_gloves();
         return go(Screen::kSkins);
     }
     const float hunter_w = p.measure("Hunter", display(20)) + 87;
     if (!hunter_kinds.empty() && ui_.button(Ui::id("to-hunters"), {1400 - skins_w - 16 - hunter_w, 38, hunter_w, 52}, "Hunter", {.icon = "hunter", .text = 20})) return go(Screen::kHunters);
 
-    // The slots. A fourth, for gloves, fits below at y 590.
-    static const char* const names[kWeaponSlots] = {"Primary", "Sidearm", "Melee"};
-    static const char* const titles[kWeaponSlots] = {"Primary weapons", "Sidearms", "Melee weapons"};
+    static const char* const names[kSlots] = {"Primary", "Sidearm", "Melee", "Gloves"};
+    static const char* const titles[kSlots] = {"Primary weapons", "Sidearms", "Melee weapons", "Gloves"};
+    const Pair worn = gloves(profile.gloves);
     int slot = slot_;
-    for (int s = 0; s < kWeaponSlots; ++s) {
-        const int w = profile.loadout.weapon[s];
-        const Rect r{40, 128 + 154 * float(s), 300, 136};
+    for (int s = 0; s < kSlots; ++s) {
+        const Rect r{40, 128 + 176 * float(s), 300, 160};
         const bool on = s == slot_;
         const Press press = ui_.press(Ui::id("slot", s), r);
         if (on) ui_.button_face(r, press, {.kind = ButtonKind::kMain, .radius = 24});
@@ -406,26 +405,34 @@ void Interface::loadout() {
             p.box(r.moved(0, ui_.calm ? 0 : press.raise * 0.6f), {.fill = mix(kPaper, kPaperHover, press.hover), .radius = 24, .shadow = {10, 24, kInk.with(0.22f + 0.1f * press.hover)}});
         }
         const float y = r.y + press.raise * (on ? 1.f : 0.6f);
-        p.text(names[s], r.x + 21, y + 17, body(14, on ? kInk : kMute));
-        p.text(weapons[size_t(w)].name, r.x + 21, y + 38, display(24));
-        const PictureId picture = profile.finish[w] >= 0 ? finish_picture(profile.finish[w]) : weapon_picture(w);
-        const Rect fitted = fit(picture, {r.x + 100, y + 60, 183, 66});
-        p.picture(picture, {r.right() - 17 - fitted.w, r.y + press.raise + 126 - fitted.h, fitted.w, fitted.h});
-        if (ui_.wants_words(Ui::id("slot", s))) ui_.name(Ui::id("slot", s), std::string(names[s]) + ", " + weapons[size_t(w)].name), ui_.value(Ui::id("slot", s), on ? "open" : "");
+        const int w = s == kGloveSlot ? 0 : profile.loadout.weapon[s];
+        const bool own_gloves = s == kGloveSlot && profile.gloves < 0;
+        ui_.text_within(own_gloves ? "Gloves, your Hunter’s own" : names[s], r.x + 21, y + 17, 258, body(14, on ? kInk : kMute));
+        ui_.text_within(s == kGloveSlot ? worn.name : weapons[size_t(w)].name, r.x + 21, y + 38, 258, display(24));
+        const Look look = s == kGloveSlot ? worn.look : profile.finish[w] >= 0 ? finish_picture(profile.finish[w]) : weapon_picture(w);
+        const Rect fitted = fit(look.picture, {0, 0, 220, 70});
+        p.picture(look.picture, {r.right() - 14 - fitted.w, y + 150 - fitted.h, fitted.w, fitted.h}, 1, 0, look.part);
+        if (const WidgetId id = Ui::id("slot", s); ui_.wants_words(id)) ui_.name(id, std::string(names[s]) + ", " + (s == kGloveSlot ? worn.name : weapons[size_t(w)].name)), ui_.value(id, on ? "open" : "");
         if (press.clicked) slot = s;
     }
-    for (int s = 0; s < kWeaponSlots; ++s)
+    for (int s = 0; s < kSlots; ++s)
         if (ui_.pressed(Key(int(Key::k1) + s))) slot = s;
-    if (ui_.pressed(Key::kPadR1)) slot = (slot + 1) % kWeaponSlots;
-    if (ui_.pressed(Key::kPadL1)) slot = (slot + kWeaponSlots - 1) % kWeaponSlots;
+    if (ui_.pressed(Key::kPadR1)) slot = (slot + 1) % kSlots;
+    if (ui_.pressed(Key::kPadL1)) slot = (slot + kSlots - 1) % kSlots;
     if (slot != slot_) {
-        ui_.cue(Cue::kTab), slot_ = slot;
-        if (!ui_.wants_words(Ui::id("slot", slot))) speak(std::string(titles[slot]) + ". " + weapons[size_t(profile.loadout.weapon[slot])].name, true);
+        ui_.cue(Cue::kTab);
+        slot_ = slot;
+        // On to what is carried there, so that the next key already changes it.
+        const int pairs = int(glove_table().size());
+        ui_.set_focus(slot == kGloveSlot ? Ui::id("pair", profile.gloves < 0 ? pairs : profile.gloves) : Ui::id("weapon", profile.loadout.weapon[slot]));
+        if (ui_.focus()) speak(titles[slot], true), ui_.forget_words();     // Then what is carried there says what it is.
+        else if (!ui_.wants_words(Ui::id("slot", slot))) speak(std::string(titles[slot]) + ". " + (slot == kGloveSlot ? worn.name : weapons[size_t(profile.loadout.weapon[slot])].name), true);
     }
+    if (slot_ == kGloveSlot) return gloves_to_carry();
 
     const int held = profile.loadout.weapon[slot_];
     const Weapon& w = weapons[size_t(held)];
-    showcase(profile.finish[held] >= 0 ? finish_picture(profile.finish[held]) : weapon_picture(held), {692, 355}, 620, 0, 468, 560);
+    showcase(profile.finish[held] >= 0 ? finish_picture(profile.finish[held]) : weapon_picture(held), around({692, 355}, 620, 384), 468, 560);
 
     // What it is like to use.
     const WeaponCard& card = weapon_card(held);
@@ -434,7 +441,7 @@ void Interface::loadout() {
     const float chip_w = p.measure(card.sort, body(15)) + 24;
     p.fill({1374 - chip_w, 159, chip_w, 30}, kWell, 10);
     p.text(card.sort, 1374 - chip_w + 12, 164, body(15));
-    p.paragraph(card.about, 1070, 208.9f, 304, 22.94f, body(17, kInk, Font::kBody));
+    ui_.two_lines(card.about, 1070, 208.9f, 304, 22.94f, body(17, kInk, Font::kBody));
     ui_.rule(1070, 271.8f, 304);
     const std::pair<const char*, float> bars[] = {{"Damage", card.damage}, {"Range", card.range}, {"Fire rate", card.rate}, {"Control", card.control}, {"Speed", card.speed}};
     float y = 289.8f;
@@ -473,7 +480,8 @@ void Interface::loadout() {
             p.fill(r.moved(0, ui_.calm ? 0 : press.raise * 0.6f), kPaper.with(0.82f + 0.18f * press.hover), 22);
         }
         const float top = r.y + press.raise * (on ? 1.f : 0.6f);
-        p.text(weapons[size_t(o)].name, r.x + 19, top + (on ? 17.f : 15.f), display(19));
+        const float beside = on ? 38 : p.measure(weapon_card(o).sort, body(14)) + 10;
+        ui_.text_within(weapons[size_t(o)].name, r.x + 19, top + (on ? 17.f : 15.f), width - 38 - beside, display(19));
         if (on) {
             p.box({r.right() - 45, top + 15, 26, 26}, {.fill = kSun, .radius = 9, .line = 2});
             p.icon("check", {r.right() - 39, top + 21, 14, 14}, kInk);
@@ -490,7 +498,82 @@ void Interface::loadout() {
             ask(Request::What::kLoadoutChanged, 1);
         }
     }
-    ui_.hints(40, 842, {{"1 2 3", "L1 R1", "Switch slot"}, {"← →", "← →", "Change weapon"}, {"Esc", "pad-circle", "Back"}});
+    ui_.hints(40, 842, {{"1 2 3 4", "L1 R1", "Switch slot"}, {"← →", "← →", "Change weapon"}, {"Esc", "pad-circle", "Back"}});
+}
+
+// The fourth slot. One pair, worn with every weapon.
+void Interface::gloves_to_carry() {
+    Painter& p = ui_.paint;
+    const Pair g = gloves(profile.gloves);
+    showcase(g.look, around({692, 365}, 640, 370), 512, 440);
+
+    ui_.paper({1044, 128, 356, profile.gloves >= 0 ? 214.f : 166.f});
+    ui_.text_within(g.name, 1070, 152, 304, display(p.measure(g.name, display(38)) > 304 ? 30.f : 38.f));
+    p.text(g.cut, 1070, 196.7f, body(16, kMute));
+    ui_.two_lines(g.about, 1070, 230.3f, 304, 22.94f, body(17, kInk, Font::kBody));
+    if (profile.gloves >= 0) {
+        ui_.rule(1070, 291, 304);
+        p.text("Condition", 1070, 305, body(15, kMute));
+        p.text(condition_name(profile.glove_wear), 1374, 304, body(16).at(Align::kRight));
+    }
+
+    p.text("Gloves", 372, 655.8f, scene_label(24));
+    const int pairs = int(glove_table().size());
+    const float gap = 10, width = (1028 - gap * float(pairs)) / float(pairs + 1);
+    for (int i = 0; i <= pairs; ++i) {
+        const int pair = i < pairs ? i : -1;      // The Hunter's own come last, as in Skins.
+        const Rect r{372 + (width + gap) * float(i), 694, width, 122};
+        const bool on = pair == profile.gloves;
+        const WidgetId id = Ui::id("pair", i);
+        const Press press = ui_.press(id, r);
+        if (on) ui_.focus_first(id);
+        if (on) ui_.button_face(r, press, {.radius = 22});
+        else {
+            ui_.focus_ring(r, 22, press.focus);
+            p.fill(r.moved(0, ui_.calm ? 0 : press.raise * 0.6f), kPaper.with(0.82f + 0.18f * press.hover), 22);
+        }
+        const float top = r.y + press.raise * (on ? 1.f : 0.6f);
+        const Pair of = gloves(pair);
+        ui_.text_within(of.name, r.x + 15, top + 15, width - 28, display(16));
+        p.picture(of.look.picture, fit(of.look.picture, {r.x + 14, top + 42, width - (on ? 54.f : 28.f), 68}), 1, 0, of.look.part);
+        if (on) {
+            p.box({r.right() - 40, top + 82, 26, 26}, {.fill = kSun, .radius = 9, .line = 2});
+            p.icon("check", {r.right() - 34, top + 88, 14, 14}, kInk);
+        }
+        if (ui_.wants_words(id)) ui_.name(id, of.name, of.cut + ". " + of.about + (on && pair >= 0 ? std::string(" Condition: ") + condition_name(profile.glove_wear) : "")), ui_.value(id, on ? "chosen" : "");
+        const bool keyed = ui_.focus() == id && !on && ui_.focus_moved_sideways();
+        if ((press.clicked || keyed) && !on) wear_gloves(pair, profile.gloves >= 0 ? profile.glove_wear : kConditions[0].wear);
+    }
+    ui_.hints(40, 842, {{"1 2 3 4", "L1 R1", "Switch slot"}, {"← →", "← →", "Change gloves"}, {"Esc", "pad-circle", "Back"}});
+}
+
+Interface::Pair Interface::gloves(int pair) const {
+    if (pair >= 0) {
+        const Glove& g = glove_table()[size_t(pair)];
+        return {g.name, g.cut, g.sort, g.about, g.tray, glove_picture(pair, {}), glove_picture_in_hand(pair, {})};
+    }
+    const auto at = std::find_if(hunter_kinds.begin(), hunter_kinds.end(), [&](const HunterKind& h) { return h.id == profile.hunter; });
+    const std::string who = at == hunter_kinds.end() ? "Your Hunter" : at->name;
+    Pair own{at == hunter_kinds.end() || at->gloves.empty() ? "Own gloves" : at->gloves, who + "’s own", "", who + " wears these until you pick a pair.", rgb(0xefdcc0), glove_picture(-1, profile.hunter), glove_picture_in_hand(-1, profile.hunter)};
+    // A new Hunter's pair may only be in the picture that the build draws of all of them.
+    if (own.look.picture == kNoPicture && at != hunter_kinds.end() && hunter_pictures > 0)
+        own.look = {kHunterGloves, hunter_piece(int(at - hunter_kinds.begin()), hunter_pictures, kHunterGloveSize, kHunterGloveSize)};
+    return own;
+}
+void Interface::wear_gloves(int pair, float wear) {
+    profile.gloves = pair;
+    profile.glove_wear = pair < 0 ? 0 : wear;
+    ask(Request::What::kLoadoutChanged, pair < 0 ? 0 : 3);
+}
+void Interface::show_gloves(bool own, bool in_hands) {
+    in_hands_ = in_hands;
+    slot_ = kGloveSlot, skin_filter_ = kGloveSkins;
+    look_at_worn_gloves();
+    if (own) pair_ = -1;
+}
+void Interface::look_at_worn_gloves() {
+    pair_ = max(profile.gloves, 0);
+    if (profile.gloves >= 0) condition_ = condition_of(profile.glove_wear);
 }
 
 // --- Skins ---
@@ -509,16 +592,23 @@ void Interface::skins() {
     std::vector<int> filter = {0};
     for (const char* id : order)
         if (const int w = find_weapon(id); w >= 0) shown.push_back(tabs[size_t(w) + 1]), filter.push_back(w + 1);
+    shown.push_back("Gloves"), filter.push_back(kGloveSkins);
     int tab = int(std::find(filter.begin(), filter.end(), skin_filter_) - filter.begin());
     if (tab >= int(filter.size())) tab = 0;
     tab = ui_.choice(Ui::id("skin-filter"), 1400, 38, 52, shown, tab, 15, Align::kRight);
     if (ui_.pressed(Key::kPadR1)) tab = min(tab + 1, int(filter.size()) - 1);
     if (ui_.pressed(Key::kPadL1)) tab = max(tab - 1, 0);
     if (skin_filter_ != filter[size_t(tab)]) {
-        ui_.cue(Cue::kTab), skin_filter_ = filter[size_t(tab)];
-        if (!ui_.wants_words(Ui::id("skin-filter"))) speak("Skins for " + std::string(tab ? shown[size_t(tab)] : "every weapon"), true);
+        ui_.cue(Cue::kTab);
+        skin_filter_ = filter[size_t(tab)];
+        if (skin_filter_ == kGloveSkins) look_at_worn_gloves();
+        if (!ui_.wants_words(Ui::id("skin-filter"))) {
+            speak("Skins for " + std::string(tab ? shown[size_t(tab)] : "every weapon"), true);
+            if (ui_.focus()) ui_.forget_words(), ui_.set_focus(0);   // On to the skin on show, which then says what it is.
+        }
     }
-    ui_.name(Ui::id("skin-filter"), "Weapon");
+    ui_.name(Ui::id("skin-filter"), "Skins for");
+    if (skin_filter_ == kGloveSkins) return glove_skins();
 
     std::vector<int> cards;
     for (size_t i = 0; i < finishes.size(); ++i)
@@ -527,40 +617,26 @@ void Interface::skins() {
 
     if (cards.empty()) {
         const int w = skin_filter_ - 1;
-        showcase(weapon_picture(w), {510, 345}, 620, 0, 478, 560);
+        showcase(weapon_picture(w), around({510, 345}, 620, 384), 478, 560);
         const Rect r{300, 660, 420, 96};
         ui_.smoke(r, 24, 0.6f);
         p.text("No skins for this one yet", r.centre().x, 678, display(22, kPaper).at(Align::kCentre));
         p.text("It looks good as it is.", r.centre().x, 710, body(16, kPaper, Font::kBody).at(Align::kCentre));
         ui_.focus_first(Ui::id("skin-filter"));
+        ui_.name(Ui::id("skin-filter"), "No skins yet for");
         ui_.hints(40, 842, {{"Esc", "pad-circle", "Back"}});
         return;
     }
 
     const Finish& f = finishes[size_t(skin_)];
     const int weapon = find_weapon(f.weapon);
-    showcase(finish_picture(skin_), {510, 345}, 830, 0, 478, 720);
+    showcase(finish_picture(skin_), around({510, 345}, 830, 515), 478, 720);
 
     ui_.paper({1028, 128, 372, 505.4f});
     p.text(f.name, 1054, 152, display(34));
     p.text(std::string(weapons[size_t(weapon)].name) + ", " + f.sort, 1054, 192.7f, body(16, kMute));
-    p.paragraph(f.about, 1054, 230.3f, 320, 22.94f, body(17, kInk, Font::kBody));
-    p.text("Condition", 1054, 293.2f, body(15, kMute));
-    for (int c = 0; c < kConditionCount; ++c) {
-        const Rect r{1054, 321.4f + 54 * float(c), 320, 46};
-        const bool on = c == condition_;
-        const Press press = ui_.press(Ui::id("condition", c), r);
-        if (on) ui_.button_face(r, press, {.radius = 14, .lip = 3});
-        else {
-            ui_.focus_ring(r, 14, press.focus);
-            p.fill(r, mix(kWell, kPaperHover, press.hover), 14);
-        }
-        const float y = r.y + (on ? press.raise * 0.6f : 0);
-        p.text(kConditions[c].name, r.x + 19, y + 12, body(16));
-        p.text(kConditions[c].about, r.right() - 19, y + 13.5f, body(14, kMute, Font::kBody).at(Align::kRight));
-        ui_.name(Ui::id("condition", c), kConditions[c].name, kConditions[c].about), ui_.value(Ui::id("condition", c), on ? "chosen" : "");
-        if (press.clicked) condition_ = c;
-    }
+    ui_.two_lines(f.about, 1054, 230.3f, 320, 22.94f, body(17, kInk, Font::kBody));
+    condition_list(293.2f, false);
     const bool equipped = profile.finish[weapon] == skin_ && std::fabs(profile.wear[weapon] - kConditions[condition_].wear) < 1e-3f;
     ui_.main_action(Ui::id("equip"));
     if (ui_.button(Ui::id("equip"), {1054, 545.4f, 320, 62}, equipped ? "Take off" : "Equip", {.kind = equipped ? ButtonKind::kSecond : ButtonKind::kMain, .icon = equipped ? "" : "check", .text = 28})) {
@@ -576,35 +652,116 @@ void Interface::skins() {
         const Finish& skin = finishes[size_t(c)];
         const int w = find_weapon(skin.weapon);
         const Rect r{40 + pitch * float(i), 648, 213.33f, 168};
-        const bool on = c == skin_;
         const WidgetId id = Ui::id("skin", c);
-        const Press press = ui_.press(id, r);
-        if (on) ui_.focus_first(id);
-        const float move = on ? press.raise : ui_.calm ? 0 : press.raise * 0.6f;
-        if (on) {
-            ui_.focus_ring(r.moved(0, move).grown(3), 25, press.focus);
-            p.fill(r.moved(0, move).grown(5), kSun, 27);
-            p.box(r.moved(0, move), {.fill = kPaper, .radius = 22, .line = 3, .bottom = 4});
-        } else {
-            ui_.focus_ring(r, 22, press.focus);
-            p.box(r.moved(0, move), {.fill = mix(kPaper, kPaperHover, press.hover), .radius = 22, .shadow = {10, 24, kInk.with(0.25f)}});
-        }
-        const Rect tray{r.x + 3, r.y + 3 + move, r.w - 6, 98};
-        p.box(tray, {.fill = skin.tray, .corners = {19, 19, 0, 0}});
-        const Rect fitted = fit(finish_picture(c), around(tray.centre(), tray.w * 0.86f, 80));
-        p.silhouette(finish_picture(c), fitted.moved(0, 4), kInk.with(0.16f));
-        p.picture(finish_picture(c), fitted);
-        ui_.text_within(skin.name, r.x + 17, r.y + 110 + move, r.w - 60, display(18));
-        p.text(weapons[size_t(w)].name, r.x + 17, r.y + 132.8f + move, body(14, kMute));
-        if (profile.finish[w] == c) {
-            p.box({r.right() - 43, r.y + 118 + move, 26, 26}, {.fill = kSun, .radius = 9, .line = 2});
-            p.icon("check", {r.right() - 37, r.y + 124 + move, 14, 14}, kInk);
-        }
-        if (ui_.wants_words(id)) ui_.name(id, skin.name, std::string(weapons[size_t(w)].name) + ", " + skin.sort + ". " + skin.about), ui_.value(id, profile.finish[w] == c ? "equipped" : on ? "not equipped" : "");
-        const bool keyed = ui_.focus() == id && !on && ui_.focus_moved_sideways();
-        if (press.clicked || keyed) skin_ = c;
+        if (skin_card(id, r, c == skin_, profile.finish[w] == c, skin.tray, finish_picture(c), skin.name, weapons[size_t(w)].name)) skin_ = c;
+        if (ui_.wants_words(id)) ui_.name(id, skin.name, std::string(weapons[size_t(w)].name) + ", " + skin.sort + ". " + skin.about), ui_.value(id, profile.finish[w] == c ? "equipped" : c == skin_ ? "not equipped" : "");
     }
     ui_.hints(40, 842, {{"← →", "← →", "Choose"}, {"Return", "pad-triangle", equipped ? "Take off" : "Equip"}, {"Esc", "pad-circle", "Back"}});
+}
+
+// How worn it looks, from the four to choose from.
+void Interface::condition_list(float y, bool gloves) {
+    Painter& p = ui_.paint;
+    p.text("Condition", 1054, y, body(15, kMute));
+    for (int c = 0; c < kConditionCount; ++c) {
+        const Rect r{1054, y + 28.2f + 54 * float(c), 320, 46};
+        const bool on = c == condition_;
+        const Press press = ui_.press(Ui::id("condition", c), r);
+        if (on) ui_.button_face(r, press, {.radius = 14, .lip = 3});
+        else {
+            ui_.focus_ring(r, 14, press.focus);
+            p.fill(r, mix(kWell, kPaperHover, press.hover), 14);
+        }
+        const float top = r.y + (on ? press.raise * 0.6f : 0);
+        p.text(kConditions[c].name, r.x + 19, top + 12, body(16));
+        p.text(gloves ? kConditions[c].about_gloves : kConditions[c].about, r.right() - 19, top + 13.5f, body(14, kMute, Font::kBody).at(Align::kRight));
+        ui_.name(Ui::id("condition", c), kConditions[c].name, gloves ? kConditions[c].about_gloves : kConditions[c].about), ui_.value(Ui::id("condition", c), on ? "chosen" : "");
+        if (press.clicked) condition_ = c;
+    }
+}
+
+// One look to choose, in the row at the bottom. True when the player picks it.
+bool Interface::skin_card(WidgetId id, Rect r, bool chosen, bool worn, Colour tray_colour, const Look& look, std::string_view name, std::string_view sort) {
+    Painter& p = ui_.paint;
+    const Press press = ui_.press(id, r);
+    if (chosen) ui_.focus_first(id);
+    const float move = chosen ? press.raise : ui_.calm ? 0 : press.raise * 0.6f;
+    if (chosen) {
+        ui_.focus_ring(r.moved(0, move).grown(3), 25, press.focus);
+        p.fill(r.moved(0, move).grown(5), kSun, 27);
+        p.box(r.moved(0, move), {.fill = kPaper, .radius = 22, .line = 3, .bottom = 4});
+    } else {
+        ui_.focus_ring(r, 22, press.focus);
+        p.box(r.moved(0, move), {.fill = mix(kPaper, kPaperHover, press.hover), .radius = 22, .shadow = {10, 24, kInk.with(0.25f)}});
+    }
+    const Rect tray{r.x + 3, r.y + 3 + move, r.w - 6, 98};
+    p.box(tray, {.fill = tray_colour, .corners = {19, 19, 0, 0}});
+    const Rect fitted = fit(look.picture, around(tray.centre(), tray.w * 0.86f, 80));
+    p.silhouette(look.picture, fitted.moved(0, 4), kInk.with(0.16f), look.part);
+    p.picture(look.picture, fitted, 1, 0, look.part);
+    const float room = r.w - 32, beside = room - (worn ? 36 : 0);
+    const bool above = p.measure(sort, body(14)) > beside;      // The mark moves up when the second line needs the room.
+    ui_.text_within(name, r.x + 17, r.y + 110 + move, beside, display(18));
+    ui_.text_within(sort, r.x + 17, r.y + 132.8f + move, above ? room : beside, body(14, kMute));
+    if (worn) {
+        const Rect mark{r.right() - 43, r.y + (above ? 105 : 118) + move, 26, 26};
+        p.box(mark, {.fill = kSun, .radius = 9, .line = 2});
+        p.icon("check", around(mark.centre(), 14, 14), kInk);
+    }
+    const bool keyed = ui_.focus() == id && !chosen && ui_.focus_moved_sideways();
+    return press.clicked || keyed;
+}
+
+void Interface::glove_skins() {
+    Painter& p = ui_.paint;
+    const Pair g = gloves(pair_);
+    const bool can_hold = g.in_hand != kNoPicture, own = pair_ < 0, worn = profile.gloves == pair_ && (own || condition_of(profile.glove_wear) == condition_);
+    if (in_hands_ && can_hold) {
+        // As through the Hunter's own eyes: arms and weapon reach in from the edges of a window onto the plaza.
+        const Rect window{60, 116, 900, 408};
+        const Rect hands = fit(g.in_hand, window);
+        p.box(window, {.radius = 28, .shadow = {18, 44, kInk.with(0.3f)}, .behind = ui_.solid ? 0.f : 3.f, .behind_colour = 1});
+        p.picture(g.in_hand, hands.moved(window.right() - hands.right(), 0), 1, 28);
+        p.box(window, {.radius = 28, .line = 4});
+    } else {
+        showcase(g.look, {120, 116, 780, 410}, 472, 520);
+    }
+    if (can_hold && (ui_.pressed(Key::kH) || ui_.pressed(Key::kPadLeft))) {
+        in_hands_ = !in_hands_, ui_.cue(Cue::kTab);
+        if (!ui_.wants_words(Ui::id("in-hands"))) speak(in_hands_ ? "In your hands" : "On their own", true);
+    }
+    if (can_hold) in_hands_ = ui_.choice(Ui::id("in-hands"), 510, 536, 52, {"On their own", "In your hands"}, in_hands_ ? 1 : 0, 15, Align::kCentre) == 1, ui_.name(Ui::id("in-hands"), "Show the gloves");
+
+    ui_.paper({1028, 128, 372, own ? 262.f : 505.4f});
+    ui_.text_within(g.name, 1054, 152, 320, display(34));
+    ui_.text_within(own ? g.cut : g.cut + ", " + g.sort, 1054, 192.7f, 320, body(16, kMute));
+    ui_.two_lines(g.about, 1054, 230.3f, 320, 22.94f, body(17, kInk, Font::kBody));
+    if (!own) condition_list(293.2f, true);
+    const Rect button{1054, own ? 302.f : 545.4f, 320, 62};
+    if (own && worn) {
+        p.text("You are wearing these", button.centre().x, button.y + 19, body(17, kMute).at(Align::kCentre));
+    } else {
+        ui_.main_action(Ui::id("equip"));
+        if (ui_.button(Ui::id("equip"), button, worn ? "Take off" : "Wear", {.kind = worn ? ButtonKind::kSecond : ButtonKind::kMain, .icon = worn ? "" : "check", .text = 28}))
+            wear_gloves(worn ? -1 : pair_, kConditions[condition_].wear);
+        if (ui_.wants_words(Ui::id("equip"))) ui_.name(Ui::id("equip"), worn ? "You are wearing these. Take off" : "Wear " + g.name);
+    }
+
+    const int pairs = int(glove_table().size());
+    const float width = (1360 - 16 * float(pairs)) / float(pairs + 1);
+    for (int i = 0; i <= pairs; ++i) {
+        const int pair = i < pairs ? i : -1;
+        const Pair card = gloves(pair);
+        const WidgetId id = Ui::id("pair", i);
+        if (skin_card(id, {40 + (width + 16) * float(i), 648, width, 168}, pair == pair_, pair == profile.gloves, card.tray, card.look, card.name, card.cut)) pair_ = pair;
+        if (ui_.wants_words(id)) ui_.name(id, card.name, card.cut + (card.sort.empty() ? ". " : ", " + card.sort + ". ") + card.about), ui_.value(id, pair == profile.gloves ? "you are wearing these" : pair == pair_ ? "not worn" : "");
+    }
+    const char* does = worn ? "Take off" : "Wear";
+    const char* sees = in_hands_ ? "See them on their own" : "See them in your hands";
+    if (!can_hold && worn) ui_.hints(40, 842, {{"← →", "← →", "Choose"}, {"Esc", "pad-circle", "Back"}});
+    else if (!can_hold) ui_.hints(40, 842, {{"← →", "← →", "Choose"}, {"Return", "pad-triangle", does}, {"Esc", "pad-circle", "Back"}});
+    else if (own && worn) ui_.hints(40, 842, {{"← →", "← →", "Choose"}, {"H", "pad-square", sees}, {"Esc", "pad-circle", "Back"}});
+    else ui_.hints(40, 842, {{"← →", "← →", "Choose"}, {"H", "pad-square", sees}, {"Return", "pad-triangle", does}, {"Esc", "pad-circle", "Back"}});
 }
 
 }  // namespace ph

@@ -17,6 +17,7 @@ struct PictureFile {
 };
 std::span<const PictureFile> picture_files();
 constexpr PictureId kNoPicture = 0;
+constexpr PictureId kMenuPicture = 4;  // The village plaza behind the menus.
 // For choosing a Hunter. These count back from the last slot.
 constexpr PictureId kHunterOnShow = PH_UI_PICTURE_SLOTS - 1;    // As large as the screen, and drawn anew for every frame. See play/hunter_stage.h.
 constexpr PictureId kHunterFaces = PH_UI_PICTURE_SLOTS - 2, kHunterGloves = PH_UI_PICTURE_SLOTS - 3;  // One of each Hunter, all in one picture.
@@ -27,8 +28,15 @@ PictureId map_picture(MapId map);
 PictureId form_picture(int form);
 PictureId weapon_picture(int weapon);
 PictureId finish_picture(int finish);
+// -1 is this Hunter's own pair. Theirs may have no picture.
+PictureId glove_picture(int glove, std::string_view hunter);
+PictureId glove_picture_in_hand(int glove, std::string_view hunter);  // The same pair around a weapon, cut off at the right and at the bottom.
 // The largest rectangle with the picture's proportions inside `room`.
 Rect fit(PictureId picture, Rect room);
+// One Hunter's piece of kHunterFaces or kHunterGloves, which hold `hunters` of them of this size, cut to fill `room`.
+float4 hunter_piece(int hunter, int hunters, float2 size, float2 room);
+// The part of the picture that fills a room of this size, cut evenly on both sides. As left, top, right and bottom, 0 to 1.
+float4 fill_part(PictureId picture, float2 room);
 
 const char* form_name(int form);         // Short enough for a card. "Prop" when unknown.
 const char* form_with_article(int form); // "a hay bale", for sentences.
@@ -54,13 +62,27 @@ struct Finish {
 std::span<const Finish> finish_table();
 int find_finish(std::string_view id);    // -1 when there is none.
 
+// Painted and treated gloves. Any Hunter can wear any pair.
+struct Glove {
+    const char* id;
+    const char* name;
+    const char* cut;                     // "Field glove"
+    const char* sort;                    // "custom paint job"
+    const char* about;
+    Colour tray;
+};
+std::span<const Glove> glove_table();
+int find_glove(std::string_view id);     // -1 when there is none. Also what Profile calls the Hunter's own pair.
+
 struct Condition {
     const char* name;
     const char* about;
+    const char* about_gloves;
     float wear;                          // 0 factory new to 1 battle-scarred.
 };
 constexpr int kConditionCount = 4;
 extern const Condition kConditions[kConditionCount];
-const char* condition_name(float wear);
+int condition_of(float wear);            // Into kConditions.
+inline const char* condition_name(float wear) { return kConditions[condition_of(wear)].name; }
 
 }  // namespace ph
