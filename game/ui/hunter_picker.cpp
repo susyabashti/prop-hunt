@@ -197,21 +197,21 @@ void Interface::hunter_card(int hunter, Rect r, const Press& press, float pictur
     Painter& p = ui_.paint;
     const HunterKind& h = hunter_kinds[size_t(hunter)];
     const bool on = hunter == picker_.hunter, small = r.w < 120;
-    constexpr float kCorner = 18, kLine = 3;
+    constexpr float kCorner = 18, kEdge = 3;
     if (on) {
         ui_.focus_ring(r, kCorner, press.focus);
         p.fill(r.grown(4), kSun, kCorner + 4);
-        p.box(r, {.fill = kPaper, .radius = kCorner, .line = kLine});
+        p.box(r, {.fill = kPaper, .radius = kCorner, .line = kEdge});
     } else {
         p.fill(r, mix(kWell, kPaperHover, press.hover), kCorner);
     }
-    const Rect tray{r.x + kLine, r.y + kLine, r.w - 2 * kLine, picture};
-    p.box(tray, {.fill = rgb(0xecc98f), .fill_low = rgb(0xb57f48), .corners = {kCorner - kLine, kCorner - kLine, 0, 0}});
+    const Rect tray{r.x + kEdge, r.y + kEdge, r.w - 2 * kEdge, picture};
+    p.box(tray, {.fill = rgb(0xecc98f), .fill_low = rgb(0xb57f48), .corners = {kCorner - kEdge, kCorner - kEdge, 0, 0}});
     if (hunter_pictures > 0) p.picture(kHunterFaces, tray, 1, 0, piece(hunter, hunter_pictures, kHunterFaceSize, {tray.w, tray.h}));
     else p.icon("hunter", around(tray.centre(), picture * 0.5f, picture * 0.5f), kInk.with(0.35f));
     const std::string_view name = without_the(h.name);
-    const TextStyle t = fitted(p, name, r.w - 2 * kLine - 8, display(small ? 13.f : 18.f).at(Align::kCentre));
-    p.text(name, r.centre().x, (tray.bottom() + r.bottom() - kLine - p.line_height(t)) * 0.5f, t);
+    const TextStyle t = fitted(p, name, r.w - 2 * kEdge - 8, display(small ? 13.f : 18.f).at(Align::kCentre));
+    p.text(name, r.centre().x, (tray.bottom() + r.bottom() - kEdge - p.line_height(t)) * 0.5f, t);
     if (h.id == profile.hunter) {                 // The one you play.
         const float size = small ? 21.f : 26.f, in = small ? 4.f : 7.f, tick = small ? 11.f : 15.f;
         const Rect badge{tray.right() - in - size, tray.y + in, size, size};

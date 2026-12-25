@@ -22,8 +22,13 @@ std::unique_ptr<InterfaceHost> InterfaceHost::create(id<MTLDevice> device, MTLPi
     NSURL* const shaders = [bundle URLForResource:@"shaders" withExtension:@"metallib"];
     h->drawing_ = UiRenderer::create(device, shaders, h->atlas_, output, error);
     if (!h->drawing_) return nullptr;
-    for (const PictureFile& p : picture_files())
-        if (!h->drawing_->load_picture(p.slot, [bundle URLForResource:@(p.file) withExtension:nil subdirectory:@"pictures"])) return error = std::string("The picture ") + p.file + " is missing", nullptr;
+    for (const PictureFile& p : picture_files()) {
+        if (h->drawing_->load_picture(p.slot, [bundle URLForResource:@(p.file) withExtension:nil subdirectory:@"pictures"])) continue;
+#ifdef PH_NO_PROP_PICTURES  // The Mac that built this app could not draw them.
+        if (std::string_view(p.file).starts_with("form-")) continue;
+#endif
+        return error = std::string("The picture ") + p.file + " is missing", nullptr;
+    }
     h->interface_ = std::make_unique<Interface>(h->atlas_);
     h->sample_ = std::make_unique<SampleMatch>(h->interface_->profile);
 

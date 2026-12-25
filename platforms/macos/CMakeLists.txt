@@ -51,6 +51,7 @@ add_custom_command(OUTPUT ${form_pictures}
 set_source_files_properties(${form_pictures} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/pictures GENERATED TRUE)
 if(NOT PH_RAY_TRACING)
   set(form_pictures)
+  set_source_files_properties(app/interface_host.mm PROPERTIES COMPILE_DEFINITIONS PH_NO_PROP_PICTURES)
 endif()
 
 add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/effects_pictures.mm app/game_window.mm app/hunter_pictures.mm app/input.mm app/interface_host.mm app/match_pictures.mm app/match_world.mm

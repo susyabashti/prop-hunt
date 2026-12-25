@@ -139,7 +139,7 @@ std::shared_ptr<void> HunterRenderer::prepare(const HunterStage& stage, const st
     return p;
 }
 
-void HunterRenderer::draw_parts(id<MTLRenderCommandEncoder> pass, const Scene& scene, const Prepared& p, uint32_t slot, id<MTLRenderPipelineState> solid, id<MTLRenderPipelineState> holes, bool lit) const {
+void HunterRenderer::draw_parts(id<MTLRenderCommandEncoder> pass, const Scene& scene, const Prepared& p, id<MTLRenderPipelineState> solid, id<MTLRenderPipelineState> holes, bool lit) const {
     id<MTLRenderPipelineState> set = nil;
     for (const Instance& i : scene.instances) {
         if (!i.shown) continue;
@@ -191,7 +191,7 @@ id<MTLTexture> HunterRenderer::draw(id<MTLCommandBuffer> commands, const HunterS
     pass.label = @"Shadow of the Hunter";
     [pass setDepthStencilState:shadow_depth_];
     [pass setVertexBytes:&light length:sizeof light atIndex:2];
-    draw_parts(pass, scene, p, slot, shadow_solid_, shadow_holes_, false);
+    draw_parts(pass, scene, p, shadow_solid_, shadow_holes_, false);
     [pass endEncoding];
 
     d = [MTLRenderPassDescriptor renderPassDescriptor];
@@ -212,7 +212,7 @@ id<MTLTexture> HunterRenderer::draw(id<MTLCommandBuffer> commands, const HunterS
     [pass setFragmentBytes:&light length:sizeof light atIndex:1];
     [pass setFragmentTexture:shadow_ atIndex:4];
     [pass setFragmentTexture:p.around atIndex:5];
-    draw_parts(pass, scene, p, slot, solid_, holes_, true);
+    draw_parts(pass, scene, p, solid_, holes_, true);
     [pass setDepthStencilState:ground_depth_];
     [pass setRenderPipelineState:ground_];
     [pass drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4];

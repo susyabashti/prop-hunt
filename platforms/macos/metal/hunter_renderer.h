@@ -28,7 +28,7 @@ public:
 private:
     struct Prepared;
     id<MTLTexture> texture(MTLPixelFormat format, NSUInteger width, NSUInteger height, MTLTextureUsage usage, NSUInteger samples, bool only_while_drawing) const;
-    void draw_parts(id<MTLRenderCommandEncoder> pass, const Scene& scene, const Prepared& p, uint32_t slot, id<MTLRenderPipelineState> solid, id<MTLRenderPipelineState> holes, bool lit) const;
+    void draw_parts(id<MTLRenderCommandEncoder> pass, const Scene& scene, const Prepared& p, id<MTLRenderPipelineState> solid, id<MTLRenderPipelineState> holes, bool lit) const;
 
     id<MTLDevice> device_;
     std::unique_ptr<PictureLoader> pictures_;
