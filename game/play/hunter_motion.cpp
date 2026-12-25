@@ -62,6 +62,7 @@ Place seen_from(const Place& a, const Place& b) { return {inverse(a.turn) * b.tu
 const char* const kWays[8] = {"forward", "forward-left", "left", "back-left", "back", "back-right", "right", "forward-right"};
 const char* const kStyles[3] = {"walk", "jog", "run"};
 constexpr float kStyleSpeed[4] = {1.8f, 3.2f, 4.6f, 6.6f};  // The last is the sprint.
+constexpr float kLegsApart = 0.42f;  // The moment in every step when both feet are off the ground, and again half a stride later.
 constexpr float kAimSteps = 40;  // Degrees between the aims.
 
 }  // namespace
@@ -429,7 +430,10 @@ HunterPose HunterMotion::legs_and_body(const Client::Figure& f, float seconds) {
         float all = 0, stride = 0;
         for (int i = 0; i < count; ++i) all += parts[i].share, stride += parts[i].share * parts[i].stride;
         stride *= s.moving / all;
-        s.stride = round_and_round(s.stride + speed * seconds / stride * (1 - 0.8f * s.air), 1);
+        float step = speed * seconds / stride;
+        // Off the ground the legs swing on until they are far apart, and wait like that for the next step.
+        if (s.air_for > 0) step = min(step, round_and_round(kLegsApart - s.stride, 0.5f) * min(9 * seconds, 1.f));
+        s.stride = round_and_round(s.stride + step, 1);
         HunterPose stepping = body;
         float so_far = 0;
         for (int i = 0; i < count; ++i) so_far += parts[i].share, mix_in(stepping, *parts[i].take, s.stride * parts[i].take->length, parts[i].share / so_far, parts[i].turned);
@@ -444,7 +448,9 @@ HunterPose HunterMotion::legs_and_body(const Client::Figure& f, float seconds) {
         if (s.jumped && t < jump) mix_in(up, *m.jump, t, 1);
         else if (s.jumped && t < jump + reach) mix_in(up, *m.reach, t - jump, 1);
         else mix_in(up, *m.reach, reach, 1), mix_in(up, *m.fall, round_and_round(t, m.fall->length), s.jumped ? smoothstep(jump + reach, jump + reach + 0.3f, t) : 1.f);
-        mix_in(body, up, ease(s.air));
+        // Whoever jumps at a run leaps, with one leg ahead.
+        const float leap = s.moving > 0 ? smoothstep(2.5f, 5.5f, speed) * (1 - s.back) : 0.f;
+        mix_in(body, up, ease(s.air) * (1 - 0.7f * leap));
     }
     if (s.landed_for < m.land->length)
         mix_in(body, *m.land, s.landed_for, s.landed_hard * (1 - s.moving) * (1 - ease(s.air)) * (1 - smoothstep(m.land->length - 0.15f, m.land->length, s.landed_for)));
