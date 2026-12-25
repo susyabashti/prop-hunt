@@ -4,6 +4,7 @@ include(dependencies.cmake)
 add_library(game STATIC
   anim/clip.cpp
   assets/glb.cpp
+  assets/simplify.cpp
   core/grid.cpp
   core/json.cpp
   core/math.cpp

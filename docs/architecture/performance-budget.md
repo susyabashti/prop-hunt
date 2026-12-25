@@ -97,9 +97,15 @@ There is no full measurement of the work below yet, because other apps kept the 
   of 0.5 ms. The test Hunter has every expression switched on by mistake, which is the most work it can be.
   This needs measuring again with the final Hunters. Playing their animations took 0.05 ms of CPU time.
 
+- **Far-away things and shadows use simpler shapes.** With a prop in each of the village's 182 spots, shadows went
+  from 3.4 to 0.9 million triangles and from 1.74 to 1.18 ms, on a GPU that other apps kept about 98% busy. The
+  same map without props took 0.81 ms. In the view that changed most, 0.05% of the picture's pixels differed by
+  more than an eighth of full brightness.
+- **Pictures take too much memory.** The village's 19 props bring the GPU's memory from 321 to 924 MB.
+
 Planned work, in order:
 
-1. Draw simpler versions of props that are far away. None exist yet, and a full map needs them.
+1. Store pictures compressed, in the ASTC format that Apple GPUs read directly.
 2. Run the material maths at half precision where that cannot be seen, which Apple GPUs do faster.
 3. Lower the drawing resolution slightly and upscale with MetalFX when a frame runs long, so heavy
    moments cost a little sharpness instead of smoothness.

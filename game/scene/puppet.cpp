@@ -73,6 +73,27 @@ uint32_t add_model(Scene& scene, std::shared_ptr<const Model> model) {
     return uint32_t(scene.models.size() - 1);
 }
 
+uint32_t add_meshes(Scene& scene, const SceneModel& model, const ModelPart& part, Mesh full) {
+    const uint32_t first = uint32_t(scene.meshes.size());
+    full.simpler = full.shadow = first;
+    scene.meshes.push_back(full);
+    for (const bool shadow : {false, true}) {
+        uint32_t before = first;
+        for (const ModelLevel& level : shadow ? part.shadow : part.simpler) {
+            const uint32_t place = uint32_t(scene.meshes.size());
+            Mesh mesh = full;
+            mesh.gpu.first_index = model.first_index + level.mesh.first_index;
+            mesh.gpu.index_count = level.mesh.index_count;
+            mesh.error = level.error;
+            mesh.simpler = mesh.shadow = place;
+            (shadow ? scene.meshes[before].shadow : scene.meshes[before].simpler) = place;
+            scene.meshes.push_back(mesh);
+            before = place;
+        }
+    }
+    return first;
+}
+
 uint32_t add_puppet(Scene& scene, uint32_t model, const float4x4& place, PuppetKind kind) {
     const SceneModel& s = scene.models[model];
     const Model& m = *s.model;
@@ -107,10 +128,9 @@ uint32_t add_puppet(Scene& scene, uint32_t model, const float4x4& place, PuppetK
             scene.bends.push_back(b);
         }
         set_bounds(mesh, part.bounds);
-        mesh.simpler = uint32_t(scene.meshes.size());
         const bool known = part.material >= 0;
         Instance i;
-        i.mesh = uint32_t(scene.meshes.size());
+        i.mesh = add_meshes(scene, s, part, mesh);
         i.material = s.first_material + uint32_t(known ? part.material : int(m.materials.size()));
         i.moves = true;
         i.transparent = known && m.materials[size_t(part.material)].glass;
@@ -119,7 +139,6 @@ uint32_t add_puppet(Scene& scene, uint32_t model, const float4x4& place, PuppetK
         i.casts_shadow = kind != PuppetKind::kInHand;
         i.hunter = kind == PuppetKind::kHunter;
         i.in_hand = kind == PuppetKind::kInHand;
-        scene.meshes.push_back(mesh);
         scene.instances.push_back(i);
     }
     scene.puppets.push_back(std::move(a));

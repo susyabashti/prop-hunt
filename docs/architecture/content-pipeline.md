@@ -55,6 +55,16 @@ The loader refuses a file that breaks one of these limits, and says why.
   `magazine-out`. The game reports each one as it passes, for sounds and effects. After `ready` the player can
   fire again.
 
+### Simpler versions
+
+Export only the full shape. As a model loads, the game makes up to three lighter versions of each part for far
+away, and up to three more for shadows, by merging points. They share the full shape's points, so they bend with
+the same bones and expressions. The game measures how far off each one is and uses it only where that is under 0.6
+of a pixel, or one dot of a shadow. The rule is the same for a living Prop, a decoy and a loose object.
+
+Many small islands in the texture layout leave less to merge, because a point on the border of an island can only
+move along it. To compare a view with and without simpler versions, add `--full-shapes`.
+
 ### What the loader refuses
 
 It checks every number in a file and gives a reason when it says no. The common ones are pictures kept
@@ -80,11 +90,40 @@ the plaza and plays its first animation. Add `--expression smile=1` to see a fac
 `--screenshot out.png --clip reload --clip-time 1.0` to save a picture of one moment instead of opening
 the window.
 
+`--map village` opens a map, and `--props 1` puts loose objects in its spots, different for each number. To try
+files that are not in `content/` yet, add `--content FOLDER`, laid out like `content/`.
+
 ### Nothing may give a living Prop away
 
 A living Prop, a decoy and a loose object of the same kind must look identical. Any effect meant to
 make Props stand out applies to all three or to none. The rim light is for Hunters only: no Prop,
 decoy or loose object ever gets one.
+
+## Maps
+
+A map is a folder in `content/maps/`: `village`, `workshop` or `harbor`.
+
+- **`map.glb`** holds everything that never moves, in pieces of 8 metres or less, so the game can skip what is out
+  of view. Pieces that look the same should share one mesh. It has no bones, no expressions and no collision
+  shapes. Until it exists, the game draws the solids from `map.json` in plain colours, so a layout can be walked
+  before its art is made.
+- **`map.json`** holds everything else, and is all the match server reads. Distances are in metres, angles in
+  degrees, north is -Z, and `turn` is a rotation as x, y, z, w.
+
+| Field | Holds |
+| :--- | :--- |
+| `format` | 1 |
+| `id`, `name` | The folder's name, and the name players see |
+| `bounds` | `lo` and `hi`. Everything happens inside this box |
+| `sunHeading` | Clockwise from north |
+| `solids` | What players bump into: `shape` (`box`, `cylinder` or `capsule`), `size`, `at` (the centre of its base), `turn`, `material`, and `seeThrough` for railings, glass and anything not drawn |
+| `lamps` | Up to 32: `at`, `radius`, `colour` such as `#ffb45e`, `strength` (1 is a wall lantern), `flicker` |
+| `spots` | Where loose objects may stand: `at`, `yaw`, and `tiers`, such as `[1, 2]` for large and medium |
+| `spawns` | `hunters` and `props`, at least 6 each: `at`, `yaw` |
+| `zones` | Places that sound different: `name`, `sound`, `lo`, `hi`. The first that fits wins |
+| `reflection` | Optional. `at` is where the picture that shiny things reflect is taken, and `lo` and `hi` the open space around it. Without it, the middle of the map |
+
+Materials are `stone`, `wood`, `metal`, `ceramic`, `glass`, `fabric`, `rubber`, `plaster`, `water` and `flesh`.
 
 ## Textures
 
