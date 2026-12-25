@@ -21,8 +21,30 @@ file(GLOB ui_pictures CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/content/ui/picture
   ${PROJECT_SOURCE_DIR}/content/ui/pictures/*.webp)
 set_source_files_properties(${ui_pictures} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/pictures)
 
+# Draws a picture of every Prop for the menus, from the finished models. Only again when one changes.
+set(shot_library ${CMAKE_CURRENT_BINARY_DIR}/shot.metallib)
+add_custom_command(OUTPUT ${shot_library}
+  COMMAND xcrun metal -std=metal3.2 -mmacosx-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET} -O2 -Wall
+          -I ${PROJECT_SOURCE_DIR}/game -I ${shader_dir} -I ${CMAKE_CURRENT_SOURCE_DIR} -o ${shot_library} ${CMAKE_CURRENT_SOURCE_DIR}/form_pictures/shot.metal
+  DEPENDS form_pictures/shot.metal form_pictures/shot.h ${shader_headers} ${PROJECT_SOURCE_DIR}/game/render/gpu_types.h ${PROJECT_SOURCE_DIR}/game/render/shading.h
+  VERBATIM)
+add_executable(form_pictures form_pictures/main.mm ${shot_library})
+target_include_directories(form_pictures PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_options(form_pictures PRIVATE -fobjc-arc)
+target_link_libraries(form_pictures PRIVATE game "-framework Foundation" "-framework Metal" "-framework MetalKit" "-framework CoreGraphics" "-framework ImageIO")
+file(GLOB prop_models CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/content/props/*/*.glb)
+set(form_pictures)
+foreach(model ${prop_models})
+  get_filename_component(id ${model} NAME_WE)
+  list(APPEND form_pictures ${CMAKE_CURRENT_BINARY_DIR}/form-pictures/form-${id}.png)
+endforeach()
+add_custom_command(OUTPUT ${form_pictures}
+  COMMAND form_pictures ${PROJECT_SOURCE_DIR}/content ${shot_library} ${CMAKE_CURRENT_BINARY_DIR}/form-pictures
+  DEPENDS form_pictures ${shot_library} ${prop_models} VERBATIM)
+set_source_files_properties(${form_pictures} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/pictures GENERATED TRUE)
+
 add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/game_window.mm app/input.mm app/interface_host.mm app/match_pictures.mm app/offscreen.mm metal/pictures.mm metal/renderer.mm
-  metal/ui_renderer.mm ${metallib} ${UI_ATLAS} ${ui_pictures})
+  metal/ui_renderer.mm ${metallib} ${UI_ATLAS} ${ui_pictures} ${form_pictures})
 add_dependencies(FistfulOfProps ui_atlas_file)
 target_include_directories(FistfulOfProps PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(FistfulOfProps PRIVATE -fobjc-arc)
