@@ -1,10 +1,38 @@
 #include "sim/weapons.h"
 
+#include <algorithm>
 #include <cstring>
 #include <iterator>
 
 namespace ph {
 namespace {
+
+// How each weapon climbs, shot by shot: up, then to the right. Two things set the size. The free recoil of the real weapon,
+// from the mass of bullet, powder and weapon: 2 J for the MP5, 4 J for the M4A1-S, 6.5 J for the AK-47, 31 J for the
+// Desert Eagle and 39 J for the shotgun. And how far shooters let such weapons climb over a whole magazine: about 11 degrees
+// for an AK-47 and half of that for the carbine, nearly all of it in the first ten shots. By then the arms push back as
+// hard as the weapon does, and it wanders to the sides instead.
+const float2 kMp5Pattern[] = {
+    {0.30f, 0.00f}, {0.34f, 0.07f}, {0.40f, 0.11f}, {0.44f, -0.09f}, {0.44f, -0.18f}, {0.42f, -0.11f}, {0.38f, 0.13f}, {0.34f, 0.26f},
+    {0.30f, 0.33f}, {0.26f, 0.31f}, {0.20f, 0.22f}, {0.16f, 0.04f}, {0.12f, -0.18f}, {0.10f, -0.33f}, {0.08f, -0.40f}, {0.06f, -0.37f},
+    {0.05f, -0.31f}, {0.04f, -0.18f}, {0.04f, 0.04f}, {0.03f, 0.22f}, {0.02f, 0.31f}, {0.02f, 0.33f}, {0.00f, 0.26f}, {0.02f, 0.11f},
+    {0.02f, -0.07f}, {0.00f, -0.18f}, {0.02f, -0.22f}, {-0.02f, -0.18f}, {0.00f, -0.04f}, {0.00f, 0.09f},
+};
+const float2 kM4Pattern[] = {
+    {0.40f, 0.00f}, {0.50f, 0.06f}, {0.62f, -0.07f}, {0.70f, -0.11f}, {0.72f, -0.17f}, {0.66f, -0.28f}, {0.58f, -0.35f}, {0.52f, -0.35f},
+    {0.48f, -0.25f}, {0.42f, -0.07f}, {0.18f, 0.14f}, {0.12f, 0.35f}, {0.08f, 0.49f}, {0.06f, 0.56f}, {0.05f, 0.49f}, {0.04f, 0.35f},
+    {0.04f, 0.14f}, {0.02f, -0.07f}, {0.02f, -0.28f}, {0.02f, -0.35f}, {0.00f, -0.28f}, {0.00f, -0.14f}, {0.02f, 0.07f}, {0.00f, 0.21f},
+    {0.00f, 0.21f},
+};
+const float2 kAk47Pattern[] = {
+    {0.75f, 0.05f}, {0.95f, -0.10f}, {1.15f, 0.10f}, {1.25f, 0.15f}, {1.20f, -0.05f}, {1.05f, 0.25f}, {0.95f, 0.40f}, {0.80f, 0.50f},
+    {0.65f, 0.50f}, {0.50f, 0.40f}, {0.35f, 0.25f}, {0.30f, 0.00f}, {0.20f, -0.35f}, {0.15f, -0.65f}, {0.10f, -0.85f}, {0.05f, -0.95f},
+    {0.05f, -0.90f}, {0.10f, -0.75f}, {0.10f, -0.50f}, {0.15f, -0.20f}, {0.10f, 0.15f}, {0.05f, 0.45f}, {0.00f, 0.70f}, {-0.05f, 0.80f},
+    {0.00f, 0.75f}, {0.10f, 0.60f}, {0.10f, 0.35f}, {0.05f, 0.10f}, {-0.05f, -0.15f}, {0.00f, -0.20f},
+};
+// These two come back to rest between shots, or nearly so. Held in the right hand they twist to the right more than to the left.
+const float2 kShotgunPattern[] = {{6.0f, 0.60f}, {5.7f, 0.25f}, {6.3f, 0.95f}, {6.0f, -0.10f}, {5.8f, 0.70f}, {6.2f, 0.35f}};
+const float2 kDesertEaglePattern[] = {{5.2f, 0.40f}, {5.5f, -0.20f}, {4.9f, 0.70f}, {5.7f, 0.10f}, {5.2f, -0.50f}, {4.7f, 0.60f}, {5.4f, -0.10f}};
 
 // Health runs from 50 (tiny) to 200 (large), so a tiny Prop falls to one or two rifle shots and a
 // large one takes most of a second of steady hits.
@@ -13,27 +41,27 @@ const Weapon kWeapons[] = {
      .damage = 19, .far_damage = 12, .near = 12, .far = 30, .shots_per_minute = 780, .automatic = true, .magazine = 30,
      .reload = 1.9f, .reload_empty = 2.6f, .draw = 0.35f,
      .hip_spread = 1.3f, .aimed_spread = 0.45f, .moving_spread = 0.8f, .shot_spread = 0.12f, .max_shot_spread = 1.1f,
-     .aim_time = 0.13f, .aimed_view = 0.86f, .kick_up = 0.42f, .kick_side = 0.22f, .settle = 11, .speed = 1.0f, .aimed_speed = 0.85f},
+     .aim_time = 0.13f, .aimed_view = 0.86f, .kick_up = 0.38f, .pattern = kMp5Pattern, .settle = 9, .speed = 1.0f, .aimed_speed = 0.85f},
     {.id = "m4a1-s", .name = "M4A1-S", .kind = "Tactical carbine", .slot = WeaponSlot::kPrimary,
      .damage = 32, .far_damage = 27, .near = 25, .far = 50, .shots_per_minute = 600, .automatic = true, .magazine = 25,
      .reload = 2.3f, .reload_empty = 2.8f, .draw = 0.45f,
      .hip_spread = 1.8f, .aimed_spread = 0.12f, .moving_spread = 1.6f, .shot_spread = 0.16f, .max_shot_spread = 1.3f,
-     .aim_time = 0.18f, .aimed_view = 0.72f, .kick_up = 0.62f, .kick_side = 0.26f, .settle = 10, .speed = 0.96f, .aimed_speed = 0.7f, .loudness = 0.55f},
+     .aim_time = 0.18f, .aimed_view = 0.72f, .kick_up = 0.56f, .pattern = kM4Pattern, .settle = 7.5f, .speed = 0.96f, .aimed_speed = 0.7f, .loudness = 0.55f},
     {.id = "ak-47", .name = "AK-47", .kind = "Tactical rifle", .slot = WeaponSlot::kPrimary,
      .damage = 38, .far_damage = 32, .near = 25, .far = 50, .shots_per_minute = 600, .automatic = true, .magazine = 30,
      .reload = 2.4f, .reload_empty = 2.9f, .draw = 0.5f,
      .hip_spread = 2.0f, .aimed_spread = 0.16f, .moving_spread = 1.9f, .shot_spread = 0.2f, .max_shot_spread = 1.7f,
-     .aim_time = 0.2f, .aimed_view = 0.75f, .kick_up = 0.9f, .kick_side = 0.42f, .settle = 9, .speed = 0.94f, .aimed_speed = 0.68f, .loudness = 1.2f},
+     .aim_time = 0.2f, .aimed_view = 0.75f, .kick_up = 0.93f, .pattern = kAk47Pattern, .settle = 6.5f, .speed = 0.94f, .aimed_speed = 0.68f, .loudness = 1.2f},
     {.id = "remington-870", .name = "Remington 870", .kind = "Pump shotgun", .slot = WeaponSlot::kPrimary,
      .damage = 14, .far_damage = 4, .near = 7, .far = 20, .range = 40, .pellets = 9, .shots_per_minute = 68, .magazine = 6,
      .reload = 0.48f, .reload_empty = 0.48f, .one_at_a_time = true, .reload_start = 0.35f, .draw = 0.5f,
      .hip_spread = 3.6f, .aimed_spread = 2.8f, .moving_spread = 0.4f, .air_spread = 1.5f,
-     .aim_time = 0.18f, .aimed_view = 0.88f, .kick_up = 3.6f, .kick_side = 0.7f, .settle = 7, .speed = 0.95f, .aimed_speed = 0.75f, .loudness = 1.3f},
+     .aim_time = 0.18f, .aimed_view = 0.88f, .kick_up = 6, .pattern = kShotgunPattern, .settle = 5, .speed = 0.95f, .aimed_speed = 0.75f, .loudness = 1.3f},
     {.id = "desert-eagle", .name = "Desert Eagle", .kind = "Sidearm", .slot = WeaponSlot::kSidearm,
      .damage = 52, .far_damage = 36, .near = 14, .far = 35, .shots_per_minute = 260, .magazine = 7,
      .reload = 1.7f, .reload_empty = 2.0f, .draw = 0.28f,
      .hip_spread = 0.9f, .aimed_spread = 0.2f, .moving_spread = 1.0f, .shot_spread = 0.9f, .max_shot_spread = 2.2f,
-     .aim_time = 0.13f, .aimed_view = 0.84f, .kick_up = 2.4f, .kick_side = 0.5f, .settle = 8, .speed = 1.07f, .aimed_speed = 0.85f, .loudness = 1.1f},
+     .aim_time = 0.13f, .aimed_view = 0.84f, .kick_up = 5.2f, .pattern = kDesertEaglePattern, .settle = 5, .speed = 1.07f, .aimed_speed = 0.85f, .loudness = 1.1f},
     {.id = "karambit", .name = "Karambit", .kind = "Knife", .slot = WeaponSlot::kMelee,
      .damage = 42, .far_damage = 42, .shots_per_minute = 125, .automatic = true, .draw = 0.25f, .air_spread = 0,
      .speed = 1.14f, .loudness = 0.15f, .swing_reach = 1.7f, .swing_radius = 0.22f, .swing_hits_after = 0.1f},
@@ -61,12 +89,11 @@ int find_weapon(const char* id) {
 }
 
 float2 kick(const Weapon& w, int n) {
-    // Straight up at first, then drifting right and left. Learnable, like the games it borrows from.
-    static const float up[] = {1.0f, 1.15f, 1.2f, 1.1f, 0.95f, 0.8f, 0.65f, 0.5f, 0.45f, 0.4f};
-    static const float side[] = {0, 0.25f, -0.2f, 0.5f, 0.9f, 1.0f, 0.6f, -0.2f, -0.9f, -1.1f, -0.9f, -0.3f, 0.5f, 1.0f, 0.8f, 0.1f};
-    const int last_up = int(std::size(up)) - 1, tail = 8;
-    const int s = n < int(std::size(side)) ? n : int(std::size(side)) - tail + (n - int(std::size(side))) % tail;
-    return {w.kick_up * up[n < last_up ? n : last_up], w.kick_side * side[s]};
+    const int shots = int(w.pattern.size());
+    if (!shots) return {};
+    // Past the end of a magazine it goes on as it did at the end. A weapon that fires once for each press goes round.
+    const int tail = w.automatic ? std::min(shots, 8) : shots;
+    return w.pattern[size_t(n < shots ? n : shots - tail + (n - shots) % tail)];
 }
 
 float2 scatter(float spread_degrees, uint32_t seed, int pellet) {
