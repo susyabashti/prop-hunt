@@ -985,8 +985,7 @@ def flying_machine(k):
         G = np.array([*G, lines[-1]])
         f = k._on_strip("paper", 2.0, .24)
         u, v = np.meshgrid(np.linspace(0, 1, 8), np.linspace(0, 1, len(G)))
-        for lift, flip in ((.004, s > 0), (-.004, s < 0)):
-            k.grid(G + (0, lift, 0), "paper", f(u, v), flip=flip)
+        P.two_sided(k, G, "paper", f(u, v), .008)
     k.lathe([(.09, 0), (.08, .08), (0, .14)], "gold", (0, 0, 1.38), 14, rot_x(90))
     for i in range(3):
         with k.placed((0, 0, 1.44), turn=rot_z(120 * i + 15)):
