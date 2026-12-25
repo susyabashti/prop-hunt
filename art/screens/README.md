@@ -7,7 +7,7 @@ approves (sign-in needed). The codes below, such as `H2`, are the screen names t
 
 **Status:** all approved. The menus and in-match screens were approved on 2026-12-24. The main menu
 picture, the gloves (the fourth Loadout slot and M6b), the first-person hold with arms and choosing a
-Hunter (M5b) were approved on 2026-12-25.
+Hunter (M5b and M5c) were approved on 2026-12-25.
 
 | File | What it is |
 | :--- | :--- |

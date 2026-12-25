@@ -26,6 +26,7 @@ The program is inside the app at `Contents/MacOS/A Fistful of Props`.
 | `--match-benchmark --side prop` | Times that round |
 | `--effects-pictures folder` | Saves a few moments of every effect: smoke, debris, splashes and the rest |
 | `--effects-benchmark` | Times the effects at their busiest, and fails if they are over their budget |
+| `--hunters-check` | Draws the screen for choosing a Hunter with each of them on it, and checks that they are there. Add `--screenshots folder` to keep the pictures. Works on GitHub's Apple silicon Macs too |
 | `--shader-check` | Builds every shader as the app does when it starts, and draws nothing. Works on GitHub's Apple silicon Macs too |
 | `--light-check` | Draws plain shapes at each time of day and compares their colours with the approved art book |
 | `--load budget` | Uses the dense version of the scene with any of the above |
