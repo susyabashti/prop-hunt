@@ -372,22 +372,43 @@ Eye prop_eye(const Actor& a, const Solids& solids) {
     eye.direction = look_towards(eye.yaw, eye.pitch);
     const float3 size = a.form >= 0 ? form_table()[size_t(a.form)].size : float3(0.6f, 1.7f, 0.6f);
     // Up from the middle of the body, then back. Stopping at walls means the camera cannot peek through them.
-    // Looking up starts higher, so that the player's own body is not what they see.
     const float3 middle = a.motion.position + float3(0, max(0.02f + kLens, size.y * 0.5f), 0);
-    const float steep = min(1.6f, tan(max(0.f, eye.pitch)) * 0.5f * length(float2(size.x, size.z)));
-    const float rise = size.y * 0.5f + 0.3f + steep, back = 1.5f + 1.1f * max(size.x, max(size.y, size.z));
+    const float back = 1.5f + 1.1f * max(size.x, max(size.y, size.z));
+    // The aim point has to be on the world, not on the player's own body, so looking up starts higher.
+    const float3 ahead = rotate(inverse(a.turn), look_towards(eye.yaw, 0));
+    const float deep = 0.5f * min(size.x / max(0.01f, abs(ahead.x)), size.z / max(0.01f, abs(ahead.z)));
+    const float least = size.y * 0.5f + 0.08f + min(1.6f, tan(max(0.f, eye.pitch)) * deep), rise = max(size.y * 0.5f + 0.3f, least);
     const float most = clear_way(solids, middle, {0, 1, 0}, rise + 0.9f);
-    float best = -1;
-    for (float higher : {0.f, 0.3f, 0.6f, 0.9f}) {
-        // When something low is right behind, look from above it instead, as long as the body stays in the picture.
+    Skip map_only;
+    map_only.all_bodies = true;
+    const auto in_picture = [&](float up, float room) {
+        const float above = up - 0.4f * size.y;  // Its top is enough.
+        return above * cos(eye.pitch) < 0.42f * (room - above * eye.direction.y);
+    };
+    float best_up = min(rise, most), best = clear_way(solids, middle + float3(0, best_up, 0), -eye.direction, back);
+    // When something low is right behind, look from above it instead, as long as the body can still be seen.
+    for (float higher : {0.3f, 0.6f, 0.9f}) {
         const float up = min(rise + higher, most);
+        if (best > back * 0.75f || up <= best_up) break;
         const float3 at = middle + float3(0, up, 0);
-        const float room = clear_way(solids, at, eye.direction * -1.f, back);
-        if (best >= 0 && (room < best + 0.35f || room < 2 * (up - steep))) continue;
+        const float room = clear_way(solids, at, -eye.direction, back);
+        if (room < best + 0.35f || !in_picture(up, room)) continue;
+        const float3 way = middle + float3(0, size.y * 0.35f, 0) - (at - eye.direction * room);
+        const float far = length(way);
+        if (!solids.clear(at - eye.direction * room, way / far, far, map_only)) continue;
+        best_up = up;
         best = room;
-        eye.at = at - eye.direction * room;
-        if (room > back * 0.75f || up >= most) break;
     }
+    // With a wall right behind, look from just above the body, or it would be below the picture.
+    for (float lower : {0.5f, 1.f}) {
+        const float up = mix(rise, least, lower);
+        if (in_picture(best_up, best) || up >= best_up) break;
+        const float room = clear_way(solids, middle + float3(0, up, 0), -eye.direction, back);
+        if (room < best - 0.05f) continue;
+        best_up = up;
+        best = room;
+    }
+    eye.at = middle + float3(0, best_up, 0) - eye.direction * best;
     return eye;
 }
 

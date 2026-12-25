@@ -4,6 +4,7 @@ namespace ph {
 namespace {
 
 constexpr uint16_t kMyself = 0xFFFF;  // Real objects have smaller numbers.
+constexpr float kStaysOut = 0.25f;
 
 // From whole steps to the moment on screen.
 Pose swaying(const Pose& rest, double steps, int player) {
@@ -158,7 +159,9 @@ void MatchScene::show(Scene& scene, const Session::Camera& camera, uint16_t id, 
         const float much = 0.09f * saturate(b.shaken * 4), t = float(clock_) * 60;
         at.turn = unit(at.turn * Quat{much * sin(t), 0, much * cos(t * 1.3f), 1});
     }
-    props_.show(scene, b.slot, in_the_way(camera, id, form, pose) ? -1 : form, at, 1 + b.stretch);
+    // Once out of the way it takes a moment to come back, so that it does not flicker while the camera turns.
+    b.left_out = in_the_way(camera, id, form, pose) ? kStaysOut : max(0.f, b.left_out - seconds);
+    props_.show(scene, b.slot, b.left_out > 0 ? -1 : form, at, 1 + b.stretch);
 }
 
 // --- What happened ---

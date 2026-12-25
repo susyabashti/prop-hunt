@@ -164,7 +164,7 @@ bool stands_firmly(const Solids& solids, ShapeId shape, const Pose& at, const Sk
         for (int z = -1; z <= 1; ++z) {
             const float3 from = at.position + rotate(at.turn, {float(x) * 0.33f * size.x, 0.05f, float(z) * 0.33f * size.z});
             RayHit hit;
-            if (!solids.ray(from, {0, -1, 0}, 0.12f, skip, hit)) continue;
+            if (!solids.ray(from, {0, -1, 0}, 0.08f, skip, hit)) continue;
             ++held;
             left += x < 0, right += x > 0, front += z > 0, behind += z < 0;
         }

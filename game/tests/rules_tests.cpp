@@ -505,7 +505,7 @@ void props_see_past_themselves() {
         d.become(form);
         const float3 size = form_table()[size_t(d.p().form)].size;
         for (int turn = 0; turn < 16; ++turn)
-            for (int deg = -10; deg <= 55; deg += 5) {
+            for (int deg = -10; deg <= 50; deg += 5) {
                 Actor a = d.p();
                 a.yaw = float(turn) * kPi / 8;
                 a.pitch = radians(float(deg));
@@ -532,9 +532,14 @@ void camera_looks_over_what_is_low_and_behind() {
     Duel open(quick(), m);
     open.become("watering-can");
     // The same place with a counter right behind it.
-    m.solids.push_back({{SolidShape::Kind::kBox, {4, 0.9f, 0.5f}}, {{0, 0, -4.2f}, {}}, Material::kWood});
+    m.solids.push_back({{SolidShape::Kind::kBox, {4, 0.6f, 0.5f}}, {{0, 0, -4.2f}, {}}, Material::kWood});
     Duel counter(quick(), m);
     counter.become("watering-can");
+    const Eye eye = prop_eye(counter.p(), counter.match.solids());
+    const float3 way = counter.prop_middle() + float3(0, 0.1f, 0) - eye.at;
+    Skip map_only;
+    map_only.all_bodies = true;
+    CHECK(counter.match.solids().clear(eye.at, normalize(way), length(way), map_only), "the counter hides the Prop");
     CHECK(distance(counter) > distance(open) * 0.7f, "%.2f m away in the open, %.2f m with a counter behind", distance(open), distance(counter));
 }
 

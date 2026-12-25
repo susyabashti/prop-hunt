@@ -41,6 +41,7 @@ private:
         float3 last;
         float stretch = 0, stretch_speed = 0;  // Bounces about 0.
         float shaken = 0;                      // Seconds of rattling left.
+        float left_out = 0;                    // Seconds that it stays out of the picture.
     };
 
     explicit MatchScene(MapFile map) : map_(std::move(map)) {}
