@@ -14,7 +14,6 @@ import gltf
 from body import FINGERS, spin, turn, unit
 
 HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
-TRIGGER = np.array([-0.002, -0.006, 0.007])  # From the pin of a trigger to where the finger lies on it.
 SOFT = 0.0012  # Skin and leather give this much.
 ALL = (*FINGERS, "thumb")
 
@@ -240,7 +239,13 @@ class Fit:
     def solve(self, rounds=40):
         def slopes(x):
             return np.stack([(self.cost(x + e) - self.cost(x - e)) / 0.06 for e in np.eye(len(x)) * 0.03], 1)
-        self.x = least_squares(self.cost, np.zeros(27), jac=slopes, max_nfev=rounds).x
+        # Once from the hold as it is, and once from a hand a little off the weapon and half open, which cannot get caught inside it.
+        open_ = np.zeros(27)
+        open_[:3] = -self.D0[0] @ self.h.palm * 1.2
+        open_[6:22] = np.tile([-1.5, 0, -2, -1], 4)
+        open_[25:] = -1
+        best = min((least_squares(self.cost, x, jac=slopes, max_nfev=rounds) for x in (np.zeros(27), open_)), key=lambda r: r.cost)
+        self.x = best.x
         return self.done(self.x)
 
     def done(self, x):
@@ -281,7 +286,7 @@ def closed(body, path, hold, start, kind, cache=os.path.join(HERE, "build", "hol
         if s == "l" and kind == "pistol":  # The left hand closes round the right one.
             D = np.stack([out["r"][1][n] for n in hands["r"].bones])
             solids.append(Solid(hands["r"].shape(D, out["r"][0]), hands["r"].f, middle, fine=0.004, clean=True))
-        trigger = hold.socket("trigger") + TRIGGER if s == "r" and kind in ("long", "pistol") else None
+        trigger = hold.trigger() if s == "r" and kind in ("long", "pistol") else None
         fits[s] = Fit(hand, solids, start[s], trigger)
         out[s] = fits[s].solve()
     np.savez(kept, **{s: np.stack(list(out[s][1].values())) for s in sides}, **{s + "-wrist": out[s][0] for s in sides})
