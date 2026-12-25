@@ -228,7 +228,8 @@ class Grasp:
         if self.firm:
             d = self.field(h.skin(P))
             out.append(2.2 * self.firm * np.minimum(0, d + .7))               # leather gives way by less than a millimetre
-            out.append(4 * self.firm * np.minimum(0, d - h.swell + 2.4))      # and by little more on the broadest and the slimmest hand
+            if self.firm == 1:
+                out.append(4 * np.minimum(0, d - h.swell + 2.4))              # and by little more on the broadest and the slimmest hand
             for k, w in self.touch.items():
                 if w:
                     q = d[:, h.patches[k]]

@@ -1,7 +1,10 @@
-"""Work out how the gloved hands hold each weapon: python grips.py [weapon ...] [weapon:hold ...]
+"""Work out how the gloved hands hold each weapon: python grips.py [weapon ...] [weapon:hold ...] [--near]
 
 roster/holds.py says what every hold is for, grasp.py closes the hand round the weapon until nothing
 floats and nothing sinks in. Results go to roster/grips.json, which clips.py reads.
+
+Many holds are nearly as good as each other. A hold that is there already stays, touched up, unless another
+is clearly better, so that what has been looked at does not jump. --near only touches up, which is quick.
 
 Weapon axes here are the exported ones: +z along the barrel, +y up, +x to the left of the weapon.
 """
@@ -67,8 +70,8 @@ def elbow(name, side):
 
 class Holder:
     """One weapon and the two hands that hold it."""
-    def __init__(self, name):
-        self.name = name
+    def __init__(self, name, known, near=False):
+        self.name, self.known, self.near = name, known, near
         self.v, self.f, self.g, self.sockets = weapon_surface(name)
         if (self.g == "trigger").any():
             self.sockets.update(trigger_fronts(name, self.v, self.f, self.g))
@@ -110,7 +113,11 @@ class Holder:
             turn, place, bend = grasp.read(before)
             left, x, turn = grasp.start(turn, place + np.array(want.get("away", (0, 0, 0)), float), np.where(grasp.move[6:], grasp.like, bend), (0, .15, 1))
         else:
-            left, x, turn = grasp.solve(frame(want["palm"], want["fingers"]), middle, want.get("rest", (0, -20, 74)))
+            last = self.known.get(key)
+            tries = [grasp.start(*grasp.read(last), (1,))] if last else []
+            if not (last and self.near):
+                tries.append(grasp.solve(frame(want["palm"], want["fingers"]), middle, want.get("rest", (0, -20, 74))))
+            left, x, turn = tries[0] if tries[0][0] < 1.25 * tries[-1][0] + 5 else tries[-1]
         self.done[key] = grasp.hold(x, turn)
         return report(grasp, x, left)
 
@@ -125,8 +132,8 @@ def report(grasp, x, left):
 
 def solve(task):
     """Every hold of a weapon, or only some of them on top of what is there."""
-    name, keys, known = task
-    holder, order, lines = Holder(name), [k for k in HOLDS[name] if not keys or k in keys], []
+    name, keys, known, near = task
+    holder, order, lines = Holder(name, known, near), [k for k in HOLDS[name] if not keys or k in keys], []
     holder.done = {k: h for k, h in known.items() if k not in order}
     while order:
         ready = [k for k in order if all(HOLDS[name][k].get(q, k) in holder.done or q not in HOLDS[name][k] for q in ("like", "over"))]
@@ -141,12 +148,12 @@ def main():
         out = json.load(open(FILE))
     except FileNotFoundError:
         out = {}
-    asked = {}
-    for a in sys.argv[1:] or WEAPONS:
+    asked, near = {}, "--near" in sys.argv
+    for a in [a for a in sys.argv[1:] if a != "--near"] or WEAPONS:
         name, _, key = a.partition(":")
         asked.setdefault(name, []).extend([key] if key else [])
     with Pool() as pool:
-        for name, holds, lines in pool.imap_unordered(solve, [(name, keys, out.get(name, {})) for name, keys in asked.items()]):
+        for name, holds, lines in pool.imap_unordered(solve, [(name, keys, out.get(name, {}), near) for name, keys in asked.items()]):
             out[name] = holds
             print("\n".join(lines), flush=True)
     with open(FILE, "w") as fh:

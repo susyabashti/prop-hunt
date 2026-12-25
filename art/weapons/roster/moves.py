@@ -111,7 +111,7 @@ def ak47():
         weapon=[*swap["weapon"], (1.72, dict(y=30, pitch=13, roll=-10)), (2.08, dict(x=-60, y=20, z=-20, yaw=12, pitch=6, roll=34)), (2.27, dict(x=-56, y=12, z=2, yaw=10, pitch=8, roll=37)), (2.345, dict(x=-60, y=20, z=-26, yaw=12, pitch=4, roll=33)),
                 (2.46, dict(x=-58, y=20, z=-20, yaw=11, pitch=6, roll=31)), (2.80, dict(x=4, y=-7, z=4, yaw=-1.2, pitch=-1.6, roll=-3)), (2.95, dict(x=-1, y=2, z=0, yaw=.3, pitch=.4, roll=.8)), (3.10, REST)],
         hands=dict(left=[*swap["left"], (2.08, on("charge", "bolt"), dict(arc=(-91, 57, 81), loose=.15)), (2.29, on("charge", "bolt")),
-                         (2.40, on("charge", None, off=(8, 18, -104), turn=(0, -8, 0)), dict(arc=(-11, 0, 6), loose=1)), (2.62, on("support", None, off=(78, -63, -30), fingers_like="open"), dict(arc=(-128, 58, 35))), (2.84, "support", dict(arc=(-20, -20, 0), loose=.6)), (3.10, "support")],
+                         (2.40, on("charge", None, off=(9, 20, -103), turn=(0, -8, 0)), dict(arc=(-42, 8, 16), loose=.13)), (2.62, on("support", None, off=(89, -63, -30), fingers_like="open"), dict(arc=(-128, 58, 35))), (2.84, "support", dict(arc=(-20, -20, 0), loose=1)), (3.10, "support")],
                    right=[(0, "grip"), (.16, "safe"), (2.70, "safe"), (2.90, "grip")]),
         events=[*swap["events"], (2.27, "bolt-back"), (2.34, "bolt-home"), (2.84, "grab"), (2.90, "ready")])
     shot = fire(17, dict(bolt=[(0, {}), (.008, {}), (.040, dict(z=-96)), (.050, dict(z=-96)), (.088, dict(z=0))], trigger=[(0, dict(pitch=13)), (.07, dict(pitch=13)), (.12, dict(pitch=0))]), dict(trigger=(0, 172, -112)))

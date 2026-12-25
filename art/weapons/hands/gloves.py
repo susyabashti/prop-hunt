@@ -135,7 +135,7 @@ class Hand:
     def seam(self, phi0, a, b):
         """Distance in millimetres to a line along the finger at angle phi0, live from a to b along it."""
         d = (self.side - phi0) * self.r
-        gate = (self.on > .5) * ease(a - 1, a, self.t) * (1 - ease(b, b + 1.5, self.t))
+        gate = ease(.55, .85, self.on) * (1 - ease(12, 15, self.r)) * ease(a - 1, a, self.t) * (1 - ease(b, b + 1.5, self.t))  # it runs out before the web
         return d, gate
 
 
@@ -369,14 +369,14 @@ def work(h):
         draw_on(h, out, Sheet().line(c, 1.7), 1, .85, .42, None, .55)
         draw_on(h, out, Sheet().line(beside(c, 1.7), .5).line(beside(c, -1.7), .5), 1, -.40, .16, dirt=.6)
         draw_on(h, out, Sheet().stitch(beside(c, .9), .5, 2.2, 1.2).stitch(beside(c, -.9), .5, 2.2, 1.2), 1, .24, .07, "thread", thresh=.45)
-    # a keystone thumb seam, front and back
-    for path, side in (([(-34, 66), (-29, 46), (-22, 30), (-17, 18)], 1), ([(-30, 70), (-14, 58), (-6, 40), (-8, 20)], -1)):
+    # a keystone thumb seam, front and back, ending short of the web, where a seam would smear round the fold
+    for path, side in (([(-29, 58), (-27, 46), (-22, 30), (-17, 18)], 1), ([(-20, 62), (-12, 54), (-6, 40), (-8, 20)], -1)):
         c = curve(path)
         draw_on(h, out, Sheet().line(c, .5), side, -.5, .16, dirt=.8)
         draw_on(h, out, Sheet().line(beside(c, 1.6), 1.4), side, .22, .5)
         draw_on(h, out, Sheet().stitch(beside(c, 1.7), .5, 2.2, 1.2), side, .26, .07, "thread", thresh=.45)
     # a second layer of leather where a tool sits in the palm
-    panel(h, out, -1, [(-32, 82), (-10, 90), (14, 88), (38, 75), (40, 58), (18, 60), (-8, 64), (-30, 64)], "panel", .4, .6)
+    panel(h, out, -1, [(-24, 82), (-10, 90), (14, 88), (38, 75), (40, 58), (18, 60), (-8, 65), (-22, 68)], "panel", .4, .6)
     # elastic at the wrist gathers the leather into small pleats
     z = h.p[:, 2] + 1.6 * np.sin(h.p[:, 0] * .05)
     ang = np.arctan2(h.p[:, 0], h.p[:, 1] + 1)
