@@ -4,6 +4,7 @@ import sys
 
 import numpy as np
 
+import air
 import arms
 import gait
 import gltf
@@ -61,6 +62,8 @@ def main(model, weapons, out, *only):
         for way in gait.WAYS if style != "sprint" else ["forward"]:
             poses, info = gait.stride(b, style, way)
             add(style if style == "sprint" else f"{style}-{way}", poses, info, WHOLE, True)
+    for name in ("jump", "reach", "fall", "land"):
+        add(name, *getattr(air, name)(b), WHOLE + ARM["l"][4:] + ARM["r"][4:], True)
     both = TRUNK + ARM["l"] + ARM["r"]
     right = ["hand_r", *ARM["r"][4:]]
     still = lambda p: [p, p]
