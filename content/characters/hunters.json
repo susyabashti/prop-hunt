@@ -95,6 +95,62 @@
    "clips": [
     "idle"
    ]
+  },
+  {
+   "id": "gatecrasher",
+   "name": "The Gatecrasher",
+   "line": "Uninvited guest",
+   "about": "He came to the beach party in a painted sun mask and never took it off. If a door is locked, he has the pry bar for it.",
+   "says": "Relax, I'm on the list.",
+   "gloves": "Grey leather gloves",
+   "model": "gatecrasher.glb",
+   "sizeMetres": {
+    "width": 0.887,
+    "depth": 0.544,
+    "height": 1.879
+   },
+   "triangles": 38496,
+   "textureSize": 2048,
+   "expressions": [
+    "blink",
+    "happy",
+    "angry",
+    "surprised",
+    "suspicious",
+    "laugh",
+    "talk"
+   ],
+   "clips": [
+    "idle"
+   ]
+  },
+  {
+   "id": "detective",
+   "name": "The Detective",
+   "line": "Masked sleuth",
+   "about": "The only detective in the business who hides his own face. He counts the chairs when he walks in, and again when he walks out.",
+   "says": "One chair too many in this room.",
+   "gloves": "Studded fingerless gloves",
+   "model": "detective.glb",
+   "sizeMetres": {
+    "width": 0.861,
+    "depth": 0.528,
+    "height": 1.888
+   },
+   "triangles": 33867,
+   "textureSize": 2048,
+   "expressions": [
+    "blink",
+    "happy",
+    "angry",
+    "surprised",
+    "suspicious",
+    "laugh",
+    "talk"
+   ],
+   "clips": [
+    "idle"
+   ]
   }
  ]
 }

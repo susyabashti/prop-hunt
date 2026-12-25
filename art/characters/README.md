@@ -27,8 +27,8 @@ source file.
 | Nonna | Approved, in the game's content |
 | The Tinker | Approved, in the game's content |
 | The Harbormaster | Approved, in the game's content |
-| The Gatecrasher | Waiting for approval, not in the game's content |
-| The Detective | Waiting for approval, not in the game's content |
+| The Gatecrasher | Approved, in the game's content |
+| The Detective | Approved, in the game's content |
 
 Once a look is approved, `tools/release.py <id>` copies the finished file to [`content/characters/`](../../content/characters/)
 and writes what the game needs to know about it in `hunters.json`. The `game_tests` check every Hunter listed there.
