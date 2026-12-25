@@ -45,6 +45,17 @@ jobs:
       - name: Test
         run: ctest --test-dir build --output-on-failure --parallel 3
 
+      - name: TEMPORARY - keep pictures
+        if: ${{ !cancelled() && matrix.chip == 'arm64' }}
+        run: |
+          mkdir -p shots shots/large && app="build/platforms/macos/A Fistful of Props.app/Contents/MacOS/A Fistful of Props"
+          "$app" --hunters-check --screenshots shots || true
+          "$app" --hunters-check --size 2880x1800 --screenshots shots/large || true
+          cp build/platforms/macos/hunter-pictures/* shots/ || true
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && matrix.chip == 'arm64' }}
+        with: {name: shots, path: shots}
+
       - name: Say what was not tested
         if: ${{ !cancelled() }}
         run: |
