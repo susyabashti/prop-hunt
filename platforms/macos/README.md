@@ -4,7 +4,7 @@ The native macOS app: AppKit for the window and menus, Metal for drawing. arm64 
 
 | Folder | Holds |
 | :--- | :--- |
-| `app/` | Window, menu bar, keyboard, mouse and controller input, and the command-line modes below |
+| `app/` | Window, menu bar, keyboard, mouse and controller input, controller vibration, and the command-line modes below |
 | `metal/` | The renderer and its shaders |
 | `audio/` | Hands the sound that `game/audio` mixes to the Mac |
 | `form_pictures/` | Draws the menus' picture of every Prop from its model, during the build. Takes about 10 seconds, and only runs again when a model or the program changes |
