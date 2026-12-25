@@ -44,7 +44,9 @@ public:
     std::vector<Clutter::Knock> take_knocks() { return clutter_->take_knocks(); }
     const Clutter& clutter() const { return *clutter_; }
 
-    float field_of_view = 80;  // From the settings, in degrees from left to right.
+    // From the settings.
+    float field_of_view = 80;      // In degrees from left to right.
+    bool soften_flashes = false;
 
 private:
     // How something meets the ground, judged only from where it is on screen.

@@ -146,12 +146,14 @@ void EffectsStage::play(Scene& scene, const OnFrame& on_frame) {
         show(scene, 0, now_ < 0.5f ? planter : -1, kStage, 0);
     }}, on_frame);
 
-    run(scene, {"flash", looking_at(kStage + float3(0.3f, 0.7f, 0), -6, 12, 4.4f), {0.52f, 0.58f, 0.75f, 1.2f, 1.9f}, [&](float) {
-        at(0.5f, [&] { effects_.bang(kStage + float3(0, 0.4f, 0), 0); });
-        const float gone = saturate((now_ - 0.55f) / 0.8f);  // The Prop runs off behind the smoke.
-        show(scene, 0, barrel, kStage + float3(3.6f * gone * gone, 0, -0.7f * sin(gone * kPi)), 0);
-        show(scene, 1, planter, kStage + float3(1.5f, 0, -1.6f), 0);
-    }}, on_frame);
+    for (const bool softened : {false, true}) {  // The second is for players who chose "Soften flashes".
+        run(scene, {softened ? "flash-softened" : "flash", looking_at(kStage + float3(0.3f, 0.7f, 0), -6, 12, 4.4f), {0.508f, 0.52f, 0.58f, 0.75f, 1.2f, 1.9f}, [&](float) {
+            at(0.5f, [&] { effects_.bang(kStage + float3(0, 0.4f, 0), 0, softened); });
+            const float gone = saturate((now_ - 0.55f) / 0.8f);  // The Prop runs off behind the smoke.
+            show(scene, 0, barrel, kStage + float3(3.6f * gone * gone, 0, -0.7f * sin(gone * kPi)), 0);
+            show(scene, 1, planter, kStage + float3(1.5f, 0, -1.6f), 0);
+        }}, on_frame);
+    }
 
     const float3 muzzle = kStage + float3(0.35f, 1.25f, 0), port = kStage + float3(-0.05f, 1.3f, 0.02f);
     run(scene, {"gunfire", looking_at(kStage + float3(0.06f, 1.25f, 0), -24, 8, 1.35f), {0.508f, 0.52f, 1.12f, 1.6f, 2.3f}, [&](float seconds) {

@@ -419,6 +419,18 @@ void fire_does_not_glare_in_the_dark() {
     s.effects->bang({0, 0.4f, 0}, 0);
     s.effects->update(s.scene, 0.004f);
     CHECK(shots == 1 && s.scene.flashes.at(0).colour.w > 3, "three shots may light a wall by %g, and a bang by %g", shots, s.scene.flashes.at(0).colour.w);
+    // With "Soften flashes", a bang lights walls no more than a shot, and does not fill the view with white.
+    const auto whitest = [&] {
+        float most = 0;
+        for (const GpuSprite& m : s.scene.sprites)
+            if (m.at_size.w > 0.4f && sprite_shines(int(m.look.x)) && int(m.look.x) != PH_SPRITE_SHOCK) most = max(most, m.glow.x);
+        return most;
+    };
+    const float full = whitest();
+    s.effects->clear();
+    s.effects->bang({0, 0.4f, 0}, 0, true);
+    s.effects->update(s.scene, 0.004f);
+    CHECK(s.scene.flashes.at(0).colour.w == shots && full > 30 && whitest() < 8, "a softened bang may light a wall by %g and glows with %g, not %g", s.scene.flashes.at(0).colour.w, whitest(), full);
 }
 
 }  // namespace

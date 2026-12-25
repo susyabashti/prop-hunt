@@ -418,7 +418,7 @@ void MatchScene::act_out(const Session& session) {
             }
             case What::kFlashUsed:
                 clutter_->burst(e.at, 3, 5);
-                effects_->bang(e.at + float3(0, 0.4f, 0), floor_below(session, e.at + float3(0, 0.2f, 0)));
+                effects_->bang(e.at + float3(0, 0.4f, 0), floor_below(session, e.at + float3(0, 0.2f, 0)), soften_flashes);
                 break;
             default: break;
         }

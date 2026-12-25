@@ -52,7 +52,8 @@ public:
     // `push` is the way the last shot was going.
     void pop(float3 middle, int form, float3 push, float floor);
     void pop_decoy(float3 middle, int form, float floor);
-    void bang(float3 at, float floor);
+    // `softened` is for players who chose "Soften flashes": it lights walls no more than a shot does.
+    void bang(float3 at, float floor, bool softened = false);
 
     // --- The ground. `strength` runs from 0 to 1.
     // `room` is how far the water reaches from there. Rings end at its edge.

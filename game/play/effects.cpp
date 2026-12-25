@@ -708,25 +708,26 @@ void Effects::pop_decoy(float3 middle, int form, float floor) {
     }
 }
 
-void Effects::bang(float3 at, float floor) {
+void Effects::bang(float3 at, float floor, bool softened) {
+    const float bright = softened ? 0.1f : 1;  // Of the white in the middle, which can fill the whole view.
     Mote m;
     m.kind = PH_SPRITE_GLOW;
     m.at = at;
-    m.glow = float3(1, 0.96f, 0.90f) * 60.f;
+    m.glow = float3(1, 0.96f, 0.90f) * (60 * bright);
     m.from = 1.6f;
     m.to = 2.8f;
     m.life = 0.16f;
     m.wears_from = 0;
     add(m);
     m.kind = PH_SPRITE_FLARE;
-    m.glow = float3(1, 0.97f, 0.92f) * 40.f;
+    m.glow = float3(1, 0.97f, 0.92f) * (40 * bright);
     m.colour = float3(9.f);
     m.from = 0.5f;
     m.to = 1.15f;
     m.life = 0.10f;
     m.turn = random(0, 2 * kPi);
     add(m);
-    light(at + float3(0, 0.3f, 0), at, float3(1, 0.95f, 0.86f) * 70.f, 12, 0.26f, 6);  // It blinds, so it may wash out what is close.
+    light(at + float3(0, 0.3f, 0), at, float3(1, 0.95f, 0.86f) * 70.f, 12, 0.26f, softened ? 1.f : 6.f);  // It blinds, so it may wash out what is close.
     for (int i = 0; i < 22; ++i) {
         const float3 way = normalize(random_direction() + float3(0, 0.35f, 0));
         m = {};
