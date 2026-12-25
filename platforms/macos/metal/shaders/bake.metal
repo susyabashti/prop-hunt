@@ -164,6 +164,12 @@ kernel void bake_brightness(constant GpuFrame& f [[buffer(0)]], device float& ou
     out = luminance(bounce_average({red, green, blue}, f.reflection_centre.xyz, f));
 }
 
+// How bright it is around every point, for the game to read.
+kernel void bake_brightness_map(uint3 id [[thread_position_in_grid]], constant uint3& size [[buffer(0)]], device float* out [[buffer(1)]],
+                                texture3d<float> red [[texture(0)]], texture3d<float> green [[texture(1)]], texture3d<float> blue [[texture(2)]]) {
+    out[(id.z * size.y + id.y) * size.x + id.x] = luminance(float3(red.read(id).x, green.read(id).x, blue.read(id).x));
+}
+
 // --- The reflection image, taken once from the middle of the plaza ---
 inline float3 cube_direction(uint2 id, uint face, float size) {
     float2 c = (float2(id) + 0.5f) / size * 2 - 1;

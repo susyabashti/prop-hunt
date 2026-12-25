@@ -277,6 +277,9 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     if (m.image_use.z > 0) ao = mix(0.35f, 1.f, ao);  // Light finds its way between strands of hair, which that image takes for solid.
     float n_v = max(dot(n, s.view), 1e-3f);
     float3 around = bounce_light(bounce, in.world, n, f);
+    // The darkest corners get a little light from nowhere, so that nobody can hide in pure black.
+    float3 least = f.open_average.xyz * 0.03f;
+    around += least * saturate(1 - luminance(around) / luminance(least));
     // Light also bounces inside a pale crevice, so pale surfaces darken less.
     float3 a = 2.0404f * s.diffuse - 0.3324f, b = -4.7951f * s.diffuse + 0.6417f, c = 2.7552f * s.diffuse + 0.6903f;
     float3 soft_ao = max(float3(ao), ((ao * a + b) * ao + c) * ao);

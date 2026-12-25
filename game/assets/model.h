@@ -25,13 +25,13 @@ struct ModelMaterial {
     bool glass = false;
 };
 
-// One shape with one material, attached to one node.
 // A lighter version of a part, over the same vertices.
 struct ModelLevel {
     GpuMesh mesh = {};
     float error = 0;  // How far its surface is from the full one, at most.
 };
 
+// One shape with one material, attached to one node.
 struct ModelPart {
     std::string name;
     int node = 0;
@@ -67,6 +67,7 @@ struct Model {
     std::vector<ModelSkin> skins;
     std::vector<Clip> clips;
     std::vector<float3> collision;  // Corners of the simple shape used for bumping and hits.
+    float held_view = 0;            // For a first-person weapon: the view it is posed for, in degrees from top to bottom. 0 if the file does not say.
 
     int find_node(std::string_view name) const;          // -1 when there is none.
     const Clip* find_clip(std::string_view name) const;  // Null when there is none.
