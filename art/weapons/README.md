@@ -127,6 +127,7 @@ was made for. Each clip's `extras` give its `length` and its `events`: `shot`, `
 | `fire-last` | The shot that empties the M4A1-S or Desert Eagle and leaves it open |
 | `reload-start`, `reload-end`, `reload-end-empty` | The shotgun, before the first shell and after the last. The empty one pumps |
 | `sprint`, `slide-down`, `slide`, `slide-up` | Running and sliding, every weapon. `sprint` and `slide` go round and round |
+| `sprint-raised` | The second way to run with a long gun, with the muzzle up. Round and round too |
 
 Every whole move starts and ends in the resting pose, the first frame of `inspect`. Running and sliding
 do not: the game lays them under whatever else the hands do. `roster/running.py` keeps the times of the

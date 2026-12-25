@@ -89,7 +89,7 @@ void WeaponView::act(const Event& e, const Actor& me) {
 }
 
 // Everything here is in the camera's own space: +X is right, +Y is up and -Z is forward.
-void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float seconds, bool frenzy, bool wait) {
+void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float seconds, bool frenzy, bool wait, int player) {
     Hands* const hands = me ? hands_[me->loadout.weapon[me->slot]].get() : nullptr;
     if (in_use_ && in_use_ != hands) in_use_->put_away(scene);
     in_use_ = hands;
@@ -118,6 +118,8 @@ void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float
     // Getting up from a slide it takes a moment to be fast again.
     since_slide_ = slides ? 0 : since_slide_ + seconds;
     const bool run = (me->held & kSprint) && !slides && speed > (since_slide_ < 0.4f ? 2.5f : 5.f) && me->aim <= 0 && me->reload_left <= 0 && since_shot_ > 0.35f && since_swing_ > 0.5f;
+    // A slide that is still fast belongs to the run it came from.
+    const bool raised = sprints_.raised(run || (slides && speed > 5), player);
     ease(running_, run ? 1.f : 0.f, 9, seconds);
     // While the body falls the weapon floats up a little. The hip lands with a bump, and after that the ground is felt in the hands.
     // Finished weapons have both in their clips.
@@ -150,7 +152,7 @@ void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float
         if (bored_ > 0 && !wait) hands->look_up();
         bored_ = wait ? bored_ + seconds : 0;
         if (bored_ > kPatience && hands->inspect()) bored_ = 0.01f;
-        hands->go({.runs = run, .stride = going_, .slide_for = me->slide_for, .aim = smoothstep(0, 1, me->aim)}, seconds);
+        hands->go({.runs = run, .raised = raised, .stride = going_, .slide_for = me->slide_for, .aim = smoothstep(0, 1, me->aim)}, seconds);
         carry(scene, *hands, *me, camera, seconds);
     } else {
         draw_stand_in(scene, *me, camera);
