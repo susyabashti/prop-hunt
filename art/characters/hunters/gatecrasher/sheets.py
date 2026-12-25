@@ -43,6 +43,7 @@ def pieces():
     # ---- shirt: only what shows
     shirt["W"] = tailor.without_legs(tailor.sleeve_weights(shirt, B, names), names, shirt["rest"][:, 2], waist[2])
     trousers["W"] = tailor.leg_weights(trousers, B, names)
+    trousers["x"] = tailor.legs_apart(trousers, B, names)
     x, F, arm = shirt["x"], shirt["F"], shirt["arm"]
     x = sew.open_armpits(x, shirt["rest"], B)
     under = x[:, 2] < B["upperarm_l"][1][2] - 0.06
@@ -52,7 +53,7 @@ def pieces():
     edge, i = cKDTree(rim).query(x)
     hole = (np.abs(rim[i, 0]) > 0.085) & (rim[i, 2] > waist[2] + 0.12)
     x = x - c.normals(x, F) * (0.0045 * k * step(0.012, 0.040, edge))[:, None]
-    hide = ((k > 0) & (edge > np.where(hole | (x[:, 2] < waist[2] + 0.15), 0.055, 0.018))) | (x[:, 2] < waist[2] + 0.030)
+    hide = ((k > 0) & (edge > np.where(hole, 0.055, 0.018))) | (x[:, 2] < waist[2] + 0.030)
     ends = {s: (shirt["x"][sew.loop(shirt["x"], shirt["F"], B["upperarm_" + s][2])]) for s in "lr"}
     past = np.zeros(len(x), bool)  # the raw edge of the sleeve stays inside the turned-up end
     for s in "lr":

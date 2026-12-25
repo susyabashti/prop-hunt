@@ -38,6 +38,7 @@ def pieces():
     # ---- shirt: only what shows
     shirt["W"] = tailor.without_legs(tailor.sleeve_weights(shirt, B, names), names, shirt["rest"][:, 2], waist[2])
     trousers["W"] = tailor.leg_weights(trousers, B, names)
+    trousers["x"] = tailor.legs_apart(trousers, B, names)
     x, F, arm = shirt["x"], shirt["F"], shirt["arm"]
     x = sew.open_armpits(x, shirt["rest"], B)
     under = x[:, 2] < B["upperarm_l"][1][2] - 0.06

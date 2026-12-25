@@ -1,6 +1,6 @@
 """Clothes that more than one Hunter can wear, cut to the person: a shirt with rolled sleeves, its collar, straight trousers, low shoes."""
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from scipy.sparse import coo_matrix, diags
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
@@ -369,6 +369,44 @@ def leg_weights(d, B, names, reach=0.16, it=700):
     for _ in range(it):  # and the hips bend in a round, not in a crease
         W = W + (A @ W - W) * (0.8 * ease)[:, None]
     return W
+
+
+# how the thighs turn from the shape the clothes are made in to the way a Hunter stands (moves/stand.py): degrees, and the axis
+STANCE = {"l": (17.6, (-0.74, 0.20, 0.64)), "r": (20.1, (-0.38, -0.07, -0.92))}
+
+
+def legs_apart(d, B, names, gap=0.0055, long=0.34):
+    """Trousers (as trousers() returns them, with their last weights) whose legs lie against each other when the Hunter stands, instead of inside each other. Returns the points."""
+    x, F, W = np.array(d["x"], float), d["F"], np.asarray(d["W"], float)
+    # small folds between the legs would catch on each other: smooth them
+    hip = (B["thigh_l"][1] + B["thigh_r"][1]) / 2
+    calm = step(0.085, 0.045, np.abs(x[:, 0])) * step(hip[2] - 0.36, hip[2] - 0.28, x[:, 2]) * step(hip[2] - 0.02, hip[2] - 0.07, x[:, 2])
+    x = c.relax(x, F, 60, 0.6, hold=1 - calm)
+    M, T = np.tile(np.eye(3), (len(names), 1, 1)), np.zeros((len(names), 3))
+    for s, (a, ax) in STANCE.items():
+        R = np.array(Matrix.Rotation(np.radians(a), 3, Vector(ax).normalized()))
+        for b in ("thigh_", "calf_", "foot_", "ball_"):
+            i, h = names.index(b + s), B["thigh_" + s][1]
+            M[i], T[i] = R, h - R @ h
+    Mx = np.einsum("nb,bij->nij", W, M)
+    legs = W[:, [names.index(b + s) for s in "lr" for b in ("thigh_", "calf_", "foot_", "ball_")]]
+    l, r = legs[:, :4].sum(1), legs[:, 4:].sum(1)
+    sign = np.sign(l - r)
+    y = np.einsum("nij,nj->ni", Mx, x) + W @ T
+    top = y[(l > 0.2) & (r > 0.2)][:, 2].min()  # below this every point is on one leg
+    z = np.linspace(top - long, top + 0.01, 36)
+    near = lambda k, q: np.abs(y[:, 2] - q) < 0.008 if k is None else (np.abs(y[:, 2] - q) < 0.008) & (sign == k)
+    mid = np.array([(y[near(1, q), 0].min() + y[near(-1, q), 0].max()) / 2 for q in z])
+    mid = np.convolve(np.pad(mid, 4, mode="edge"), np.ones(9) / 9, "valid")
+    A = c.neighbours(F, len(x))
+    n = np.maximum(np.asarray(A.sum(1)).ravel(), 1)
+    on = step(top + 0.03, top - 0.012, y[:, 2]) * step(top - long, top - long + 0.06, y[:, 2])
+    deep = np.maximum((np.interp(y[:, 2], z, mid) - y[:, 0]) * sign + gap, 0) * on
+    push = deep.copy()
+    for _ in range(12):  # the cloth beside it follows
+        push = np.maximum(A @ push / n * 0.97, deep)
+    back = np.linalg.inv(Mx)
+    return x + back[:, :, 0] * (push * sign)[:, None]
 
 
 def armhole_seam(Q, arm, B, at=-0.004, r=0.088):
