@@ -16,7 +16,7 @@ carries into the game without being remade.
 | Object | Triangles, close up | Texture size |
 | :--- | ---: | ---: |
 | Hunter | 40,000 | 2048 |
-| First-person weapon and gloves | 60,000 | 4096 |
+| First-person weapon and gloves | 90,000 | 4096 |
 | Tier 1 prop (large) | 12,000 | 2048 |
 | Tier 2 prop (medium) | 8,000 | 1024 |
 | Tier 3 prop (tiny) | 5,000 | 1024 |
