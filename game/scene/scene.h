@@ -44,8 +44,8 @@ struct ImageFile {
     std::string name;
     std::vector<uint8_t> file;
     bool colour = true;  // False when it holds measurements, such as roughness, and not colours.
-    std::shared_ptr<const Painting> painting;  // Then `file` is empty, and three images in a row share one painting.
-    int sheet = 0;                             // Which of its pictures this is: 0 colour, 1 surface, 2 normal.
+    std::shared_ptr<const Painting> painting = nullptr;  // Then `file` is empty, and three images in a row share one painting.
+    int sheet = 0;                                       // Which of its pictures this is: 0 colour, 1 surface, 2 normal.
 };
 
 // A model whose shapes and materials are in the scene's lists, ready to be placed any number of times.

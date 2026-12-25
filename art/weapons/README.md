@@ -4,9 +4,9 @@ Sources for section 3 of the [game spec](../../docs/spec/game-design-document.md
 real size, gloved hands that hold them, every first-person animation, 20 finishes in six families,
 six glove skins, the four Hunters' arms, and four wear tiers.
 
-**Status:** waiting for approval on the
-[Weapons and finishes](https://claude.ai/artifact/QkPWUuMhBAEFndALNQdnfP) page. Once approved, the
-models, textures and clips are exported to `content/weapons/`.
+**Status:** approved on 25 December 2026, on the
+[Weapons and finishes](https://claude.ai/artifact/QkPWUuMhBAEFndALNQdnfP) page. The game's copies are in
+[`content/weapons/`](../../content/weapons/).
 
 | File | What it is |
 | :--- | :--- |
@@ -23,10 +23,13 @@ models, textures and clips are exported to `content/weapons/`.
 | `grips.py` | Closes the fingers round each weapon until they touch. Results: `roster/grips.json` |
 | `clips.py` | Bakes the animations |
 | `bundle.py` | Joins weapon, hands and clips into one file, to try in the game |
+| `export.py` | Writes everything the game loads to `content/weapons/` |
+| `carried.py` | Makes the light shapes of weapons that other players hold |
 | `patterns.py` | Draws the finish artwork as vector art |
 | `plaza.py` | Renders the sunlit plaza used for reflections and the backdrop |
 | `page/data.js` | The roster, materials, finishes, gloves and wear tiers, as plain data |
-| `page/finish.js` | The finish painter: base material, then finish, then wear, in one shader pass |
+| `page/finish.js` | The finish painter: base material, then finish, then wear, in one shader pass. The game's copy of its rules is `game/render/paint.h`: change both together |
+| `page/looks.mjs` | Turns `data.js` into the game's `looks.json` |
 | `page/effects.js` | Muzzle flash, smoke and flying cases |
 | `page/` | The approval page |
 
@@ -113,6 +116,10 @@ python plaza.py env build/plaza.hdr
 python plaza.py backdrop build/plaza.png
 python page/assemble.py --stills      # the finished page is in build/page
 ```
+
+When everything above is made, `python export.py` writes the game's files, in about two minutes. Then run
+the game's `armory-models` and `armory-paint` tests. The second compares average colours with approved
+ones in `game/tests/approved_looks.inc`, so it fails when a finish no longer looks the way it did.
 
 Serve `build/page` with any static server to open it. Approvals only save on the shared page.
 
