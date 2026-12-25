@@ -53,7 +53,7 @@ struct Request {
         kSwapTeam,
         kLeaveMatch,
         kPlayAgain,       // `value` is 1 for yes.
-        kLoadoutChanged,  // `value` is 1 for another weapon, 2 for a finish put on and 0 for one taken off.
+        kLoadoutChanged,  // `value` is 1 for another weapon, 2 for a finish put on, 3 for gloves and 0 for either taken off.
         kInvite,          // Fill in `invite_code`. From the main menu, host a match for friends first.
         kCopyInvite,      // Put `text` on the clipboard.
         kPaste,           // Hand the text on the clipboard to Interface::enter_text().

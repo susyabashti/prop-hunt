@@ -1,8 +1,16 @@
 # Pictures the interface shows
 
-Weapons, weapon finishes and maps, copied from the approved
+Weapons, weapon finishes, gloves, maps and the plaza behind the menus, from the approved
 [menu and match screens](https://claude.ai/artifact/JuBdiM7xqkWygUjtF5xpF1). They are renders of the
 project's own models and scenes.
+
+| Files | What they show |
+| --- | --- |
+| `menu-plaza.jpg` | The Marshal and the barrel in Village Plaza, behind every menu. It is shown in its own colours, without the light and colour steps the 3D world goes through |
+| `pair-<id>.webp` | A pair of gloves on their own |
+| `hands-<id>.webp` | The same pair around a weapon. The arms and the stock are cut off at the bottom and right edges |
+
+`own-marshal` is the pair the Marshal wears when the player has not picked one.
 
 They stand in until the game can draw its real models inside the menus. When it can, delete them and
 fill the same slots with drawn models (`UiRenderer::set_picture`).
@@ -11,5 +19,5 @@ Pictures of the 57 Props are not kept here. The build draws them from the finish
 `content/props`, so they always match what players see in a match. `platforms/macos/form_pictures`
 does this.
 
-Names follow the ids in `game/sim/prop_table.inc` and `game/sim/weapons.cpp`.
-`game/ui/catalogue.cpp` lists every file.
+Names follow the ids in `game/sim/prop_table.inc`, `game/sim/weapons.cpp` and `game/ui/catalogue.cpp`,
+which also lists every file.

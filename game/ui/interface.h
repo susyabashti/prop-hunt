@@ -40,6 +40,7 @@ public:
     Screen screen() const { return screen_; }
     void show(Screen screen);                     // Goes there without a way back.
     void show_settings(SettingsPage page);
+    void show_gloves(bool own, bool in_hands);    // Loadout and Skins open at the gloves the next time.
     bool dialog_open() const { return dialog_ != Dialog::kNone; }
     void close_dialog() { open(Dialog::kNone); }
     void open_friends(bool join, std::string_view code = {});
@@ -48,9 +49,12 @@ public:
     bool wants_text() const { return dialog_ == Dialog::kFriends && joining_ && !in_lobby_; }
     // True while the pointer is needed. The match gets the mouse and keys otherwise.
     bool wants_pointer() const;
-    // True when the world behind should be the menu scene and not the player's own view.
-    bool wants_menu_scene() const { return !in_match_; }
-    CameraPose menu_camera() const;
+    // What to show behind the interface instead of the match, and which part of it. No picture while in a match.
+    struct Behind {
+        PictureId picture = kNoPicture;
+        float4 part;
+    };
+    Behind behind() const;
     void notify(std::string message);             // A short message at the bottom of the screen.
     void set_pad_brand(PadBrand brand) { ui_.brand = brand; }
     // Takes this state as it is, without moving to the screen that would normally follow it, and
@@ -69,6 +73,7 @@ private:
     void open(Dialog dialog);
     void draw(Screen screen);
     void backdrop(Screen screen, float weight);
+    float4 settings_view(Rect window) const;
     Rect whole() const;                           // The full screen, in points of the menu block.
 
     // --- menus.cpp ---
@@ -84,7 +89,13 @@ private:
     void pause();
     void loadout();
     void skins();
-    void showcase(PictureId picture, float2 centre, float width, float tilt, float shade_y, float shade_width);
+    void gloves_to_carry();                       // What Loadout shows for them.
+    void glove_skins();                           // And Skins.
+    void wear_gloves(int pair, float wear);
+    void look_at_worn_gloves();
+    void condition_list(float y, bool gloves);
+    bool skin_card(WidgetId id, Rect r, bool chosen, bool worn, Colour tray, PictureId picture, std::string_view name, std::string_view sort);
+    void showcase(PictureId picture, Rect room, float shade_y, float shade_width);
 
     // --- dialogs.cpp ---
     void draw_dialog();
@@ -165,7 +176,9 @@ private:
     // What each menu remembers.
     bool friends_only_ = false;
     int slot_ = 0;
-    int skin_filter_ = 0, skin_ = 0, condition_ = 0;
+    int skin_filter_ = 0, skin_ = 0, condition_ = 0;  // The filter is 0 for all, or 1 more than a weapon. Or kGloveSkins.
+    int pair_ = 0;                                // The gloves on show there. -1 is the Hunter's own.
+    bool in_hands_ = false;                       // Shown around a weapon.
     float2 turned_;                               // How far the weapon in Skins was dragged round, in degrees.
     SettingsPage page_ = SettingsPage::kGraphics;
     int controls_tab_ = 0;

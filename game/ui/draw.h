@@ -112,6 +112,7 @@ public:
     static float digits_width(std::string_view s, float size);
     // Breaks lines to fit. Returns the height.
     float paragraph(std::string_view s, float x, float y, float width, float line_step, const TextStyle& style);
+    std::vector<std::string_view> lines(std::string_view s, float width, const TextStyle& style) const;
 
 private:
     struct State {

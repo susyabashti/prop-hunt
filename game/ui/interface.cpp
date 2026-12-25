@@ -58,15 +58,12 @@ void Interface::notify(std::string message) {
     note_age_ = 0;
 }
 
-CameraPose Interface::menu_camera() const {
-    // A corner of the plaza, drifting slowly. Reduced motion holds it still.
-    const float t = ui_.calm ? 0 : float(ui_.now());
-    CameraPose p;
-    p.position = {5.2f + 0.35f * sin(t * 0.11f), 1.75f + 0.08f * sin(t * 0.17f), 11.5f};
-    p.yaw = 0.42f + 0.02f * sin(t * 0.09f);
-    p.pitch = -0.02f;
-    p.field_of_view = screen_ == Screen::kSettings && page_ == SettingsPage::kGraphics ? settings.field_of_view : 74;
-    return p;
+Interface::Behind Interface::behind() const {
+    if (in_match_) return {};
+    float4 part = fill_part(kMenuPicture, pixels_);
+    const float up = part.y * 0.5f;     // Very wide displays lose more of the ground than of the sky, which keeps the party clear of the hat.
+    part.y -= up, part.w -= up;
+    return {kMenuPicture, part};
 }
 
 void Interface::ask(Request::What what, int value, std::string text) {
@@ -219,6 +216,17 @@ void Interface::draw(Screen screen) {
     }
 }
 
+// Which part of the picture behind the menus the window in Settings shows, as Painter::picture() takes it.
+float4 Interface::settings_view(Rect window) const {
+    float2 centre{0.6875f, 0.5f};                 // The Hunter and the barrel.
+    float height = 1, above = 0.5f;               // How much of the picture fits in, and how much of that is above the centre.
+    if (page_ == SettingsPage::kGraphics) height = tan(radians(settings.field_of_view * 0.5f)) / tan(radians(55.f));  // A narrower view sees less.
+    if (page_ == SettingsPage::kCrosshair) centre = {0.47f, 0.69f}, height = 0.56f, above = 0.46f;                    // The aim point rests on the barrel.
+    const float4 all = fill_part(kMenuPicture, {window.w, window.h});
+    const float half_width = (all.z - all.x) * 0.5f * height;
+    return {centre.x - half_width, centre.y - height * above, centre.x + half_width, centre.y + height * (1 - above)};
+}
+
 // The world behind each menu: how blurred, and how it is shaded so text stays readable.
 void Interface::backdrop(Screen screen, float weight) {
     if (weight <= 0) return;
@@ -255,6 +263,8 @@ void Interface::backdrop(Screen screen, float weight) {
             else if (page_ == SettingsPage::kCrosshair) window = {980, 128, 420, 660};
             else if (page_ == SettingsPage::kAccessibility) window = {980, 128, 420, 470};
             p.veil(kInk.with(0.28f), max(12.f, least), 1, 1, window, 28);
+            // From the menus there is no world to look at. The same picture stands in, cut to what each page is about.
+            if (!in_match_ && window.w > 0) p.picture(kMenuPicture, window, 1, 28, settings_view(window));
             break;
         }
         case Screen::kPause: p.veil(kInk.with(0.34f), max(8.f, least)); break;

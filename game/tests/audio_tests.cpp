@@ -689,6 +689,8 @@ void test_menus() {
     check(heard(Cue::kPress), "equip-weapon", "a weapon");
     asked = {{Request::What::kLoadoutChanged, 2}};
     check(heard(Cue::kPress), "equip-finish", "a finish");
+    asked = {{Request::What::kLoadoutChanged, 3}};
+    check(heard(Cue::kPress), "equip-gloves", "gloves");
     asked = {{Request::What::kLoadoutChanged, 0}};
     check(heard(Cue::kPress), "press", "a finish taken off");
 
@@ -724,7 +726,7 @@ void test_menus() {
     SoundBank bank;
     std::string error;
     CHECK(bank.open(PH_CONTENT "/audio", error), "%s", error.c_str());
-    for (const char* name : {"hover", "message", "slide", "press", "tab", "off", "on", "open", "close", "back", "ready", "not-ready", "equip-weapon", "equip-finish", "wrong", "match-found", "joined", "left", "countdown"})
+    for (const char* name : {"hover", "message", "slide", "press", "tab", "off", "on", "open", "close", "back", "ready", "not-ready", "equip-weapon", "equip-finish", "equip-gloves", "wrong", "match-found", "joined", "left", "countdown"})
         CHECK(bank.find(std::string("interface/") + name) >= 0, "%s", name);
 }
 

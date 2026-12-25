@@ -68,6 +68,8 @@ void every_letter_is_there() {
     };
     for (int i = 0; i < int(form_table().size()); ++i) check(form_name(i)), check(form_with_article(i));
     for (const Finish& f : finish_table()) check(f.name), check(f.about), check(f.sort);
+    for (int g = -1; g < int(glove_table().size()); ++g) check(glove(g).name), check(glove(g).cut), check(glove(g).sort), check(glove(g).about);
+    for (const Condition& c : kConditions) check(c.name), check(c.about), check(c.about_gloves);
     for (size_t a = 0; a < kActionCount; ++a) check(name_of(Action(a)));
     for (int m = 0; m < kMapCount; ++m) check(map_name(MapId(m))), check(map_about(MapId(m)));
 }
@@ -84,6 +86,17 @@ void every_prop_has_a_picture() {
         for (const PictureFile& p : picture_files()) found |= p.slot == form_picture(form) && p.file == file;
         CHECK(found, "%s", file.c_str());
     }
+}
+
+// The ids are saved with the player's choices and sent to the others in a match.
+void gloves_keep_their_ids() {
+    const char* const ids[] = {"kraken-gloves", "sapphire-gloves", "scarab-gloves", "quench-gloves", "maestro-gloves", "shard-gloves"};
+    CHECK(glove_table().size() >= std::size(ids), "%zu pairs", glove_table().size());
+    for (int i = 0; i < int(std::size(ids)); ++i) CHECK(find_glove(ids[i]) == i, "%s", ids[i]);
+    CHECK(find_glove("own-marshal") == -1 && find_glove("") == -1, "a Hunter's own pair is not in the list");
+    std::set<PictureId> seen;
+    for (int g = -1; g < int(glove_table().size()); ++g)
+        for (PictureId p : {glove_picture(g), glove_picture_in_hand(g)}) CHECK(p != kNoPicture && seen.insert(p).second, "%s needs two pictures of its own", glove(g).name);
 }
 
 // Every screen, on different displays and with the options that change the layout.
@@ -210,6 +223,61 @@ void controller_reaches_everything() {
     CHECK(g.was_asked(Request::What::kFindMatch), "the top button is the main action");
 }
 
+void gloves_can_be_worn() {
+    Game g;
+    const auto changed = [&g] {
+        int value = -1;
+        for (const Request& r : std::exchange(g.asked, {}))
+            if (r.what == Request::What::kLoadoutChanged) value = r.value;
+        return value;
+    };
+    g.open("loadout");
+    changed();
+    const int own = g.ui.profile.gloves;
+    CHECK(own == -1, "a new player wears the Hunter's own");
+    g.press(Key::k4);
+    CHECK(shows(g.ui.painter().shapes(), glove_picture(5)), "the fourth slot lists them");
+    g.press(Key::kLeft);
+    CHECK(g.ui.profile.gloves == 5 && changed() == 3, "the keys put on the next pair, not %d", g.ui.profile.gloves);
+    g.press(Key::kRight);
+    CHECK(g.ui.profile.gloves == -1 && changed() == 0, "and take it off");
+
+    g.open("skins-gloves");
+    changed();
+    CHECK(shows(g.ui.painter().shapes(), glove_picture(0)) && !shows(g.ui.painter().shapes(), glove_picture_in_hand(0)), "on their own first");
+    for (Key k : {Key::kH, Key::kPadLeft}) {
+        g.press(k);
+        CHECK(shows(g.ui.painter().shapes(), glove_picture_in_hand(0)), "in your hands");
+        g.press(k);
+        CHECK(!shows(g.ui.painter().shapes(), glove_picture_in_hand(0)), "and back");
+    }
+    g.press(Key::kRight);
+    CHECK(g.ui.profile.gloves == -1 && changed() == -1, "looking is not wearing");
+    g.press(Key::kReturn);
+    CHECK(g.ui.profile.gloves == 1 && changed() == 3, "Return puts on the pair on show, not %d", g.ui.profile.gloves);
+    g.press(Key::kReturn);
+    CHECK(g.ui.profile.gloves == -1 && changed() == 0, "and takes it off");
+}
+
+// The approved picture is behind the menus, and never behind a match.
+void menus_have_a_picture_behind() {
+    for (const char* scene : {"main", "play", "loadout", "skins", "settings-graphics", "lobby"})
+        for (float2 size : {float2{1440, 900}, float2{2560, 1080}, float2{1280, 960}}) {
+            Game g;
+            g.pixels = size;
+            g.open(scene);
+            const Interface::Behind b = g.ui.behind();
+            CHECK(b.picture == kMenuPicture, "%s has no picture", scene);
+            const float wide = (b.part.z - b.part.x) * 1600, tall = (b.part.w - b.part.y) * 1000;
+            CHECK(b.part.x >= 0 && b.part.y >= 0 && b.part.z <= 1.0001f && b.part.w <= 1.0001f && std::fabs(wide / tall - size.x / size.y) < 0.01f, "%s is stretched", scene);
+        }
+    for (const char* scene : {"hunter-hunt", "prop-hunt", "pause"}) {
+        Game g;
+        g.open(scene);
+        CHECK(g.ui.behind().picture == kNoPicture, "%s hides the match", scene);
+    }
+}
+
 void losing_focus_pauses() {
     Game g;
     g.open("hunter-hunt");
@@ -313,9 +381,15 @@ void settings_survive_saving() {
     p.maps = 0b101, p.team_size = 4;
     const int painted = find_weapon(finish_table()[3].weapon);
     p.finish[painted] = 3, p.wear[painted] = 0.4f;
+    p.gloves = 4, p.glove_wear = 0.3f;
     read_text(to_text(s, p), back, p_back);
     CHECK(to_text(s, p) == to_text(back, p_back), "%s", to_text(back, p_back).c_str());
     CHECK(back.field_of_view == 104 && back.bindings[size_t(Action::kDecoy)].keyboard == Key::kT && p_back.maps == 0b101, "read back");
+    CHECK(p_back.gloves == 4 && p_back.glove_wear == 0.3f, "the gloves");
+    p.gloves = -1, p.glove_wear = 0;
+    Profile bare;
+    read_text(to_text(s, p) + "gloves a-pair-from-a-later-version 0.3\n", back, bare);
+    CHECK(bare.gloves == -1, "unknown gloves are left off");
     // A damaged file never breaks the game.
     const std::string whole = to_text(s, p);
     for (size_t cut = 0; cut < whole.size(); cut += 7) read_text(whole.substr(cut), back, p_back);
@@ -412,12 +486,15 @@ int main() {
     if (failures) return report();
     every_letter_is_there();
     every_prop_has_a_picture();
+    gloves_keep_their_ids();
     every_screen_draws();
     hunters_never_see_a_living_props_form();
     nothing_covers_your_prop();
     waiting_hunters_see_no_map();
     the_keyboard_reaches_everything();
     controller_reaches_everything();
+    gloves_can_be_worn();
+    menus_have_a_picture_behind();
     losing_focus_pauses();
     codes_can_be_entered();
     inviting_shows_a_code();

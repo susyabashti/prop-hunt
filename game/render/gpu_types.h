@@ -122,7 +122,7 @@ struct GpuFrame {
     float4 reflection_max;
     float4 screen;             // width, height, 1/width, 1/height
     float4 air;                // density, height falloff, forward scatter, farthest distance
-    float4 post;               // exposure, bloom amount, occlusion radius, occlusion strength
+    float4 post;               // exposure, bloom amount, occlusion radius, occlusion strength. No exposure means a finished picture stands in for the world.
     float4 time_frame;         // seconds, frame number, light count, unused
 };
 

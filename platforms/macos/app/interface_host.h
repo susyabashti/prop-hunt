@@ -46,6 +46,8 @@ public:
     // Only draws the interface for these states, without anyone to use it.
     void show(float seconds, float2 pixels, const MenuState& menus, const HudState& match);
     Overlay* overlay() { return drawing_.get(); }
+    // Draws a frame with the picture that is behind the menus. False in a match, where the world is to be drawn.
+    bool draw_behind(Renderer& renderer, id<MTLTexture> target, id<CAMetalDrawable> drawable, std::function<void(const FrameTiming&)> done);
 
     Interface& interface() { return *interface_; }
     const MenuState& menu() const { return flow() ? flow_->menu() : sample_->menu(); }

@@ -24,8 +24,23 @@ const PictureFile kPictures[] = {
     {14, "finish-quench-blue.webp", 1343, 945},
     {15, "finish-maestro.webp", 1768, 484},
     {16, "finish-shard.webp", 1763, 761},
+    {kMenuPicture, "menu-plaza.jpg", 3840, 2400},
+    {18, "pair-own-marshal.webp", 1512, 1240},
+    {19, "pair-kraken-gloves.webp", 1511, 1161},
+    {20, "pair-sapphire-gloves.webp", 1512, 1166},
+    {21, "pair-scarab-gloves.webp", 1512, 1160},
+    {22, "pair-quench-gloves.webp", 1512, 1171},
+    {23, "pair-maestro-gloves.webp", 1512, 1166},
+    {24, "pair-shard-gloves.webp", 1512, 1171},
+    {25, "hands-own-marshal.webp", 1616, 1000},
+    {26, "hands-kraken-gloves.webp", 1616, 1000},
+    {27, "hands-sapphire-gloves.webp", 1616, 1000},
+    {28, "hands-scarab-gloves.webp", 1616, 1000},
+    {29, "hands-quench-gloves.webp", 1616, 1000},
+    {30, "hands-maestro-gloves.webp", 1616, 1000},
+    {31, "hands-shard-gloves.webp", 1616, 1000},
 };
-constexpr PictureId kFirstForm = 17;  // The Props follow, in the order of form_table().
+constexpr PictureId kFirstForm = 32;  // The Props follow, in the order of form_table().
 
 // "weapon-" and "mp5" find "weapon-mp5.webp".
 PictureId find_picture(const char* sort, const char* id) {
@@ -140,12 +155,26 @@ const Finish kFinishes[] = {
     {"shard", "Shard", "m4a1-s", "cut color", "Clean angles of color, like light through broken glass.", rgb(0xf0dfbd)},
 };
 
+// Saved with the player's choices and sent to the others in a match, so an id never changes.
+const Glove kGloves[] = {
+    {"kraken-gloves", "Kraken’s Reach", "Field glove", "custom paint job", "The sea monster from the AK-47, painted across both hands.", rgb(0xf3ddb4)},
+    {"sapphire-gloves", "Sapphire", "Driver glove", "candy coat", "Deep blue patent leather with steel snaps.", rgb(0xf6dcc4)},
+    {"scarab-gloves", "Scarab", "Field glove", "pearl shift", "Gold that turns to emerald as the hand moves.", rgb(0xd3e6df)},
+    {"quench-gloves", "Quench Blue", "Fingerless glove", "heat-treated foil", "Foil leather in the colors of tempered steel. Every pair is different.", rgb(0xf3ddb4)},
+    {"maestro-gloves", "Maestro", "Driver glove", "gold leaf", "Cream leather pressed with gold leaf scrollwork.", rgb(0xd3e6df)},
+    {"shard-gloves", "Shard", "Fingerless glove", "printed cloth", "Harbor colors printed on hard-wearing cloth.", rgb(0xf0dfbd)},
+};
+
 }  // namespace
 
 const Condition kConditions[kConditionCount] = {
-    {"Factory New", "Spotless", 0.03f}, {"Minimal Wear", "Tiny scratches", 0.12f}, {"Field-Tested", "Chipped corners", 0.3f}, {"Battle-Scarred", "Faded and sooty", 0.8f}};
+    {"Factory New", "Spotless", "Spotless", 0.03f},
+    {"Minimal Wear", "Tiny scratches", "Soft creases", 0.12f},
+    {"Field-Tested", "Chipped corners", "Rubbed knuckles", 0.3f},
+    {"Battle-Scarred", "Faded and sooty", "Torn and faded", 0.8f},
+};
 
-const char* condition_name(float wear) { return kConditions[wear < 0.07f ? 0 : wear < 0.15f ? 1 : wear < 0.45f ? 2 : 3].name; }
+int condition_of(float wear) { return wear < 0.07f ? 0 : wear < 0.15f ? 1 : wear < 0.45f ? 2 : 3; }
 
 std::span<const PictureFile> picture_files() {
     static const std::vector<PictureFile> all = [] {
@@ -167,6 +196,11 @@ PictureId weapon_picture(int weapon) {
     }();
     return weapon >= 0 && weapon < int(all.size()) ? all[size_t(weapon)] : kNoPicture;
 }
+static PictureId glove_picture(const char* sort, int glove) {
+    return glove < 0 ? find_picture(sort, "own-marshal") : glove < int(std::size(kGloves)) ? find_picture(sort, kGloves[glove].id) : kNoPicture;
+}
+PictureId glove_picture(int glove) { return glove_picture("pair-", glove); }
+PictureId glove_picture_in_hand(int glove) { return glove_picture("hands-", glove); }
 PictureId finish_picture(int finish) { return finish >= 0 && finish < int(std::size(kFinishes)) ? find_picture("finish-", kFinishes[finish].id) : kNoPicture; }
 
 const std::vector<int>& weapons_for(WeaponSlot slot) {
@@ -181,12 +215,21 @@ const std::vector<int>& weapons_for(WeaponSlot slot) {
     return all[size_t(slot)];
 }
 
-Rect fit(PictureId picture, Rect room) {
-    float w = 1, h = 1;
+static float2 size_of(PictureId picture) {
     for (const PictureFile& p : kPictures)
-        if (p.slot == picture) w = p.width, h = p.height;
-    const float k = min(room.w / w, room.h / h);
-    return around(room.centre(), w * k, h * k);
+        if (p.slot == picture) return {p.width, p.height};
+    return {1, 1};  // Every form's picture is square.
+}
+Rect fit(PictureId picture, Rect room) {
+    const float2 size = size_of(picture);
+    const float k = min(room.w / size.x, room.h / size.y);
+    return around(room.centre(), size.x * k, size.y * k);
+}
+float4 fill_part(PictureId picture, float2 room) {
+    const float2 size = size_of(picture);
+    const float k = max(room.x / size.x, room.y / size.y);
+    const float x = 0.5f * room.x / (size.x * k), y = 0.5f * room.y / (size.y * k);
+    return {0.5f - x, 0.5f - y, 0.5f + x, 0.5f + y};
 }
 
 const char* form_name(int form) { return form >= 0 && form < int(form_infos().size()) ? form_infos()[size_t(form)].name : "Prop"; }
@@ -210,5 +253,14 @@ int find_finish(std::string_view id) {
         if (id == kFinishes[i].id) return int(i);
     return -1;
 }
+
+std::span<const Glove> glove_table() { return kGloves; }
+int find_glove(std::string_view id) {
+    for (size_t i = 0; i < std::size(kGloves); ++i)
+        if (id == kGloves[i].id) return int(i);
+    return -1;
+}
+const Glove kOwnGloves{"own", "Ranch leathers", "The Marshal’s own", "", "Plain brown leather. The Marshal wears these until you pick a pair.", rgb(0xefdcc0)};
+const Glove& glove(int index) { return index >= 0 && index < int(std::size(kGloves)) ? kGloves[index] : kOwnGloves; }
 
 }  // namespace ph

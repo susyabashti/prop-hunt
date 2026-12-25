@@ -534,7 +534,8 @@ using namespace ph;
 
     __weak GameAppDelegate* weak = self;
     [drawable addPresentedHandler:^(id<MTLDrawable> d) { [weak shownAt:d.presentedTime]; }];
-    renderer.draw(scene, _camera, seconds, drawable.texture, drawable, [weak](const FrameTiming& t) { [weak drew:t]; });
+    const auto drew = [weak](const FrameTiming& t) { [weak drew:t]; };
+    if (session || _testSeconds > 0 || !_interface->draw_behind(renderer, drawable.texture, drawable, drew)) renderer.draw(scene, _camera, seconds, drawable.texture, drawable, drew);
 
     if (now - _titleUpdated > 0.5) {
         _titleUpdated = now;
@@ -596,8 +597,7 @@ using namespace ph;
         else if (_window.isKeyWindow) [_view capture];
     }
 
-    if (ui.wants_menu_scene() || _interface->flow()) {  // In a match, its own camera replaces this one.
-        _camera = ui.menu_camera();
+    if (ui.behind().picture != kNoPicture || _interface->flow()) {  // A match has its own camera.
         _wasInMenus = YES;
         return;
     }
