@@ -15,7 +15,8 @@ uint32_t MeshBuilder::with_simpler(const std::function<uint32_t()>& build) {
         detail_ = std::max(1, detail / 2);
         uint32_t light = build();
         detail_ = detail;
-        scene_.meshes[full].simpler = light;
+        scene_.meshes[full].simpler = scene_.meshes[full].shadow = light;
+        scene_.meshes[light].error = scene_.meshes[full].radius * 0.004f;  // About right for all of these round shapes.
     }
     return full;
 }
@@ -48,7 +49,7 @@ uint32_t MeshBuilder::finish(uint32_t first_vertex, uint32_t first_index) {
         const GpuVertex& v = scene_.vertices[i];
         mesh.radius = max(mesh.radius, length(float3(v.px, v.py, v.pz) - mesh.centre));
     }
-    mesh.simpler = uint32_t(scene_.meshes.size());
+    mesh.simpler = mesh.shadow = uint32_t(scene_.meshes.size());
     scene_.meshes.push_back(mesh);
     return uint32_t(scene_.meshes.size() - 1);
 }

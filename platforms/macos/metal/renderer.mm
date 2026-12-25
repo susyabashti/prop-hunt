@@ -17,7 +17,7 @@ constexpr int kFramesInFlight = 3;
 // What to draw is chosen for each view: still things in each shadow cascade, moving things in each
 // shadow cascade, then the camera.
 constexpr int kMovingViews = PH_CASCADES, kCameraView = 2 * PH_CASCADES, kViews = kCameraView + 1;
-constexpr float kSimplerBeyond = 9.f;  // Distance, in multiples of an object's radius, where the lighter mesh takes over.
+constexpr float kUnseen = 0.6f;  // Pixels. A simpler shape is used once its surface is off by less than this.
 constexpr int kBloomLevels = 6;
 constexpr int kReflectionLevels = 7;
 constexpr NSUInteger kReflectionSize = 256;
@@ -575,6 +575,16 @@ private:
         return {NSUInteger(x0), NSUInteger(y0), NSUInteger(std::ceil(x1)) - NSUInteger(x0), NSUInteger(std::ceil(y1)) - NSUInteger(y0)};
     }
 
+    // The lightest version of an object's shape that nobody can tell from the full one, `metres` being how far its
+    // surface may be off. The same for everything that looks alike, so it never gives a disguised player away.
+    static uint32_t version_of(const Scene& scene, uint32_t mesh, float scale, float metres, bool shadow) {
+        for (;;) {
+            const uint32_t next = shadow ? scene.meshes[mesh].shadow : scene.meshes[mesh].simpler;
+            if (next == mesh || scene.meshes[next].error * scale > metres) return mesh;
+            mesh = next;
+        }
+    }
+
     // Lists what each view draws. `drawn` says which still shadows to draw, and gets the same for moving ones.
     void choose_visible(const Scene& scene, const GpuFrame& f, std::array<bool, kCameraView>& drawn, PerFrame& mine, ViewDraws (&views)[kViews]) {
         auto* visible = static_cast<uint32_t*>(mine.visible.contents);
@@ -587,22 +597,36 @@ private:
             if (!camera && !drawn[size_t(v)]) continue;
             const float smallest = camera ? 0 : (&f.cascade_texel.x)[cascade] * 1.5f;  // Shadows thinner than this do not show.
             const float3 eye = f.camera_near.xyz();
+            const float pixel = 2 / (f.projection.c[1].y * f.screen.y);  // Its size one metre away.
             Culler culler = camera ? Culler::for_camera(f.view_projection) : Culler::for_shadow(f.shadow_matrix[cascade]);
+            uint32_t shape = 0;
+            int kind = 0;
+            // Lists the objects picked so far, which all have the same shape, one version of it at a time.
+            auto list_picked = [&] {
+                std::vector<DrawCall>* lists[] = {&views[v].solid, &views[v].holes, &views[v].hand, &views[v].clear};
+                std::vector<DrawCall>& list = *lists[kind];
+                std::stable_sort(picked_.begin(), picked_.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+                for (size_t p = 0; p < picked_.size(); ++p) {
+                    const auto [mesh, instance] = picked_[p];
+                    if (p == 0 || scene.separate_draws || mesh != picked_[p - 1].first) list.push_back({mesh, next, 0});
+                    ++list.back().count;
+                    visible[next++] = instance;
+                    views[v].triangles += scene.meshes[mesh].gpu.index_count / 3;
+                }
+                picked_.clear();
+            };
             for (uint32_t i : camera ? order_ : moving ? moving_order_ : still_order_) {
                 const Instance& s = scene.instances[i];
                 if (!camera && (s.transparent || !s.casts_shadow || spheres_[i].w < smallest)) continue;
                 if (!culler.sees(spheres_[i].xyz(), spheres_[i].w)) continue;
                 if (moving) views[v].area = both(views[v].area, area_of(f.shadow_matrix[cascade], (&f.cascade_texel.x)[cascade], spheres_[i]));
-                const bool light = camera ? length(spheres_[i].xyz() - eye) > spheres_[i].w * kSimplerBeyond : true;
-                const uint32_t mesh = light ? scene.meshes[s.mesh].simpler : s.mesh;
-                std::vector<DrawCall>* lists[] = {&views[v].solid, &views[v].holes, &views[v].hand, &views[v].clear};
-                std::vector<DrawCall>& list = *lists[kind_of(s)];
-                if (scene.separate_draws || list.empty() || list.back().mesh != mesh || list.back().first + list.back().count != next)
-                    list.push_back({mesh, next, 0});
-                ++list.back().count;
-                visible[next++] = i;
-                views[v].triangles += scene.meshes[mesh].gpu.index_count / 3;
+                if (shape != s.mesh || kind != kind_of(s)) list_picked();
+                shape = s.mesh, kind = kind_of(s);
+                const float away = max(0.f, length(spheres_[i].xyz() - eye) - spheres_[i].w), scale = spheres_[i].w / max(scene.meshes[s.mesh].radius, 1e-6f);
+                const float unseen = camera ? away * pixel * kUnseen : (&f.cascade_texel.x)[cascade];
+                picked_.push_back({version_of(scene, s.mesh, scale, scene.full_shapes ? -1 : unseen, !camera), i});
             }
+            list_picked();
         }
         scene_meshes_ = &scene.meshes;
     }
@@ -907,6 +931,7 @@ private:
     MTLScissorRect had_area_[PH_CASCADES] = {};  // Where moving things were last drawn in each map.
     const std::vector<Mesh>* scene_meshes_ = nullptr;
     size_t still_ = 0;
+    std::vector<std::pair<uint32_t, uint32_t>> picked_;  // While listing: a mesh and the instance to draw with it.
     uint32_t arranged_ = 0;
     uint32_t width_ = 0, height_ = 0, slot_ = 0, frame_number_ = 0;
     float4x4 previous_;

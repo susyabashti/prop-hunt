@@ -15,7 +15,9 @@ struct Mesh {
     float3 centre;       // Bounding sphere, used to skip what the camera cannot see.
     float radius = 0;
     Aabb bounds;
-    uint32_t simpler = 0;  // A lighter version for far away and for shadows. May be the mesh itself.
+    // The next lighter version, for far away and for shadows. The mesh itself if there is none.
+    uint32_t simpler = 0, shadow = 0;
+    float error = 0;       // How far the surface is from the full version, at most.
     int bend = -1;         // Its place in Scene::bends if its shape changes each frame. base_vertex then counts bent vertices.
 };
 
@@ -80,6 +82,7 @@ struct Scene {
     float3 spawn;
     float spawn_yaw = 0;
     bool separate_draws = false;      // Draw every object on its own, as final art mostly will be.
+    bool full_shapes = false;         // Never use simpler versions. For finding out whether they show.
 
     uint32_t rearranged = 0;          // Goes up when a moving object gets another shape, or is shown or hidden.
 

@@ -18,6 +18,9 @@ enum class PuppetKind {
 };
 
 // Places a model that can move. Returns its place in Scene::puppets.
+// Adds a part's mesh and its simpler versions. `full` is the finished mesh of the full version. Returns its place.
+uint32_t add_meshes(Scene& scene, const SceneModel& model, const ModelPart& part, Mesh full);
+
 uint32_t add_puppet(Scene& scene, uint32_t model, const float4x4& place, PuppetKind kind);
 
 // Moves every part of the puppet to match its place and pose. Call after changing either.

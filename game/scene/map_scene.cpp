@@ -19,16 +19,14 @@ public:
     SharedMeshes(Scene& scene, const SceneModel& model) : scene_(scene), model_(model) {}
 
     uint32_t of(const ModelPart& part) {
-        const auto [found, fresh] = known_.try_emplace(part.mesh.first_index, uint32_t(scene_.meshes.size()));
-        if (!fresh) return found->second;
+        const auto known = known_.find(part.mesh.first_index);
+        if (known != known_.end()) return known->second;
         Mesh mesh;
         mesh.gpu = {model_.first_index + part.mesh.first_index, part.mesh.index_count, model_.first_vertex + part.mesh.base_vertex, part.mesh.vertex_count};
         mesh.bounds = part.bounds;
         mesh.centre = (part.bounds.lo + part.bounds.hi) * 0.5f;
         mesh.radius = length(part.bounds.hi - part.bounds.lo) * 0.5f;
-        mesh.simpler = found->second;
-        scene_.meshes.push_back(mesh);
-        return found->second;
+        return known_[part.mesh.first_index] = add_meshes(scene_, model_, part, mesh);
     }
     uint32_t material_of(const ModelPart& part) const { return model_.first_material + uint32_t(part.material >= 0 ? part.material : int(model_.model->materials.size())); }
 
