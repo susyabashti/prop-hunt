@@ -31,9 +31,12 @@ def pieces():
     names = skel.weights()[1]
     CUT.update(waist=waist, neck=neck, B=B)
     out = []
-    vest = {**vest, "W": sew.stiff(vest["W"], names)}
+    v = vest["x"]
+    down = 0.014 * step(waist[2] + 0.19, waist[2] + 0.07, v[:, 2]) * step(neck[1] - 0.04, neck[1] + 0.05, v[:, 1])
+    vest = {**vest, "x": v - down[:, None] * (0, 0, 1), "W": sew.stiff(vest["W"], names)}  # the back reaches the belt
 
     # ---- shirt: only what shows
+    shirt["W"] = tailor.sleeve_weights(shirt, B, names)
     x, F, arm = shirt["x"], shirt["F"], shirt["arm"]
     x = sew.open_armpits(x, shirt["rest"], B)
     under = x[:, 2] < B["upperarm_l"][1][2] - 0.06
@@ -50,7 +53,7 @@ def pieces():
         u0, u1 = B["upperarm_" + s][1:3]
         d = (u1 - u0) / np.linalg.norm(u1 - u0)
         past |= (arm > 0.6) & ((x[:, 0] > 0) == (s == "l")) & ((x - u0) @ d > ((ends[s] - u0) @ d).mean() - 0.012)
-    G = sew.largest_parts(F[~sew.hidden(F, hide) & ~past[F].any(1)], len(x))
+    G = sew.largest_parts(F[~sew.hidden(F, hide) & ~past[F].any(1)], len(x), 400)
     W = fit.together(x, shirt["W"], k, vest, edge, np.where(hole, -0.030, -0.004), 0.004)
     x, G, W, rest, arm, k, edge, hole = c.compact(x, G, W, shirt["rest"], arm, k, edge, hole)
     W = sew.ease_weights(x, G, W, (k > 0) | (edge < 0.02) & hole, reach=0.045, it=70)
@@ -62,9 +65,10 @@ def pieces():
     out.append(a.Piece("shirt", y, T, h, a.tidy(lab, T), p_shirt, 1.0, glue, W=sew.nearest(x, y, W)[0]))
     for s in "lr":
         ax = B["upperarm_" + s][1:3]
-        v, f = sew.rolled(ends[s], shirt["x"][(shirt["arm"] > 0.75) & ((shirt["x"][:, 0] > 0) == (s == "l"))], ax, SLEEVE, seed=0.3 if s == "l" else 2.0)
+        own = (shirt["arm"] > 0.75) & ((shirt["x"][:, 0] > 0) == (s == "l"))  # not the body beside the arm
+        v, f = sew.rolled(ends[s], shirt["x"][own], ax, SLEEVE, seed=0.3 if s == "l" else 2.0)
         T = a.tris(f)
-        out.append(a.Piece("rolled sleeve " + s, v, T, a.hi(v, f), (T.min(1) % 26 >= 13).astype(int), p_roll, 0.85, [(0, 1)], W=sew.nearest(shirt["x"], v, shirt["W"])[0]))
+        out.append(a.Piece("rolled sleeve " + s, v, T, a.hi(v, f), (T.min(1) % 26 >= 13).astype(int), p_roll, 0.85, [(0, 1)], W=sew.nearest(shirt["x"][own], v, shirt["W"][own])[0]))
 
     tree = c.bvh(whole, shirt["F"])
     for i, z in enumerate((neck[2] - 0.098, neck[2] - 0.172)):
@@ -83,6 +87,7 @@ def pieces():
     wv = sew.nearest(x, y, vest["W"])[0]
     out.append(a.Piece("vest", y, T, hv, a.tidy((m[:, 1] > np.interp(m[:, 2], *SIDE)).astype(int), T), p_vest, 1.15, W=wv))
     v, f = sew.rim(y, T, c.normals(y, T), 0.0070)
+    bound = v, a.tris(f)
     out.append(a.Piece("vest edge", v, f, a.hi(v, f), np.zeros(2 * len(f), int), p_binding, 0.7, W=sew.nearest(y, v, wv)[0]))
     vt = c.bvh(x, F)
     soft = gear.nearest_weights((vest["x"], vest["W"]), (whole[shirt["arm"] < 0.4], shirt["W"][shirt["arm"] < 0.4]), (trousers["x"], trousers["W"]))
@@ -112,7 +117,8 @@ def pieces():
     P, N = [], []
     for z in zs:
         q, n, *_ = vt.ray_cast(Vector((0.0, -1, z)), Vector((0, 1, 0)))
-        P.append(np.array(q)), N.append(np.array(n))
+        if q is not None and q.y < waist[1]:  # not through the open neck
+            P.append(np.array(q)), N.append(np.array(n))
     P, N = np.array(P), np.array(N)
     for _ in range(3):
         P[1:-1] = (P[:-2] + 2 * P[1:-1] + P[2:]) / 4
@@ -215,8 +221,8 @@ def pieces():
     line = tailor.front_edge(whole, shirt["F"], neck)
     pads = [(PAD[s][0].reshape(-1, 3), shapes.grid(8, 9, closed=False) if s == "l" else shapes.grid(8, 9, closed=False)[:, ::-1]) for s in "lr"]
     pads = [(v, f if c.normals(v, f)[:, 1].mean() < 0 else f[:, ::-1]) for v, f in pads]
-    x, F, al, q = tailor.collar(line, tailor.Under((whole, shirt["F"]), (vest["x"], vest["F"]), *pads), neck, wide=0.056, point=0.080, start=0.095, stand=0.030, lean=30, lift=0.0058, seed=2)
-    y, T = a.lighter(x, F, 620)
+    x, F, al, q = tailor.collar(line, tailor.Under((whole, shirt["F"]), (vest["x"], vest["F"]), bound, *pads), neck, wide=0.056, point=0.080, start=0.095, stand=0.030, lean=30, lift=0.0068, seed=2)
+    y, T = a.lighter(x, F, 760)
     out.append(a.Piece("collar", y, T, a.hi(x, F, al=al.astype(np.float32), q=q.astype(np.float32)), np.zeros(len(T), int), p_collar, 1.0, W=soft(y, 0.05)))
 
     # ---- boots

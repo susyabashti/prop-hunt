@@ -295,6 +295,23 @@ def spread(Q, arm, B, r=0.074):
     return U, V
 
 
+def sleeve_weights(d, B, names, elbow=0.35):
+    """Bone weights of a shirt (as shirt() returns it) whose short sleeves stay round the arm in every pose: towards its end a sleeve follows only the arm, and the forearm only a little."""
+    n = {k: i for i, k in enumerate(names)}
+    W = np.array(d["W"], float)
+    for s in "lr":
+        up, lo = n["upperarm_" + s], n["lowerarm_" + s]
+        t = step(0.35, 0.70, fit.frac(d["rest"], B, "upperarm_" + s)) * (d["arm"] > 0.45) * ((d["rest"][:, 0] > 0) == (s == "l"))
+        bend = W[:, lo] * (1 - (1 - elbow) * t)
+        rest = 1 - W[:, up] - W[:, lo]
+        other = np.ones(len(names), bool)
+        other[[up, lo]] = False
+        W[:, other] *= (1 - t)[:, None]
+        W[:, lo] = bend
+        W[:, up] = 1 - bend - rest * (1 - t)
+    return W
+
+
 def sleeves(m, arm, B, first=2):
     """Panels for the triangles of both sleeves, which open flat along their undersides. Returns the panel numbers (-1 on the body) and which stay joined."""
     lab = np.full(len(m), -1)

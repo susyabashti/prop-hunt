@@ -144,7 +144,7 @@ def cover(H, x):
     eyes = (H.joint("l-eye") + H.joint("r-eye")) / 2
     d = x - eyes - (0, 0.095, 0.010)
     az, el = np.arctan2(d[:, 0], -d[:, 1]), np.degrees(np.arctan2(d[:, 2], np.hypot(d[:, 0], d[:, 1])))
-    under = (np.abs(d[:, 0]) < 0.12) & (x[:, 2] > eyes[2] - np.interp(np.abs(np.degrees(az)), [0, 60, 100, 180], [0.142, 0.120, 0.095, 0.075]))
+    under = (np.abs(d[:, 0]) < 0.12) & (x[:, 2] > eyes[2] - np.interp(np.abs(np.degrees(az)), [0, 60, 100, 180], [0.166, 0.130, 0.100, 0.078]))
     return under & ~seen(H, x, 0.009)
 
 
@@ -297,9 +297,9 @@ def out_from(x, F, o):
 def pipe(H):
     """A bent briar pipe in the left corner of his mouth."""
     m = places(H)[1]
-    lip = Skull(H).lay(np.radians([[7.0, m[1] - 0.6]]), 0.0)[0]
+    lip = Skull(H).lay(np.radians([[8.5, m[1] - 0.6]]), 0.0)[0]
     P0 = lip + (0, 0.006, 0)
-    way = np.array([(0, 0, 0), (0.0040, -0.016, -0.001), (0.0085, -0.034, -0.0045), (0.0140, -0.052, -0.013), (0.0195, -0.068, -0.026), (0.0235, -0.081, -0.0385)])
+    way = np.array([(0, 0, 0), (0.0065, -0.0155, -0.001), (0.0145, -0.032, -0.0045), (0.0240, -0.048, -0.013), (0.0330, -0.062, -0.026), (0.0395, -0.073, -0.0385)])
     P = P0 + st.smooth(way, 3)
     s = np.linspace(0, 1, len(P))
     r = np.interp(s, [0, 0.05, 0.25, 0.60, 0.63, 0.66, 1], [0.0042, 0.0036, 0.0034, 0.0046, 0.0064, 0.0066, 0.0088])
@@ -309,7 +309,7 @@ def pipe(H):
     T = a.tris(sew.outward(v, f))
     lab, glue = sew.slit(a.tris(f), 8, len(P), 2)
     out = [a.Piece("pipe stem", v, a.tris(f) if (T == a.tris(f)).all() else a.tris(f)[:, ::-1], a.hi(v, f, s=np.repeat(s, 8).astype(np.float32)), lab, stem, 1.2, glue, bone="head")]
-    lean = np.array([0.10, -0.22, 0.97])
+    lean = np.array([0.14, -0.20, 0.97])
     lean /= np.linalg.norm(lean)
     M = sew.frame(lean)
     at = P[-1] + lean * 0.006 + (0.0008, -0.004, 0)
@@ -358,16 +358,18 @@ def binding(t):
 def tweed(t, U, V):
     """Our own check: broad bands of brown and moss on oat, with a rust thread."""
     P = 0.034
-    tw = np.mod((U + V) / 0.0021, 1)
+    TW = 0.0032
+    tw = np.mod((U + V) / TW, 1)
+    clear = step(0.42, 0.27, np.median(np.linalg.norm(np.diff(t.P, axis=0), axis=1)) / TW)  # a small picture can't show every thread
     slub, big = st.n_(t.P, 900, 221, 2), st.n_(t.P, 14, 222, 3)
-    ground = st.shade(st.base(t, OAT), 1 + 0.10 * slub + 0.05 * big + 0.10 * np.sin(2 * np.pi * tw))
+    ground = st.shade(st.base(t, OAT), 1 + 0.10 * slub + 0.05 * big + 0.10 * clear * np.sin(2 * np.pi * tw))
 
     def bands(q, warp):
         q = np.mod(q / P, 1)
         broad = step(0.02, 0.0, np.abs(q - 0.30) - 0.155)
         slim = step(0.02, 0.0, np.abs(q - 0.72) - 0.045)
         thread = step(0.016, 0.004, np.abs(q - 0.30) - 0.012)
-        on = (tw < 0.5) if warp else (tw >= 0.5)
+        on = 0.5 + clear * np.clip((1 if warp else -1) * 1.6 * np.sin(2 * np.pi * tw), -0.5, 0.5)
         return broad * on, slim * on, thread * on
     C = ground
     for q, warp in ((U, True), (V, False)):
@@ -378,7 +380,7 @@ def tweed(t, U, V):
     f1, _, rr = st.c_(t.P, 260, 223)
     C = st.mix(C, "#dcc9a0", 0.55 * step(0.14, 0.05, f1) * (rr > 0.82))  # flecks
     C = st.mix(C, "#7f6c4e", 0.10 + 0.10 * np.clip(big, -1, 1))
-    return C, 0.00016 * np.sin(2 * np.pi * tw) + 0.00008 * slub, np.full(len(U), 0.94, np.float32)
+    return C, 0.00016 * clear * np.sin(2 * np.pi * tw) + 0.00008 * slub, np.full(len(U), 0.94, np.float32)
 
 
 def sewn(t, C, h, d, along, at, thread="#cdb88c"):

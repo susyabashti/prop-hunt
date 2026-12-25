@@ -30,7 +30,7 @@ def vest(H, B, body, bodies):
         ax, front = np.abs(m[:, 0]), m[:, 1] < n[1] - 0.005
         v0, top = n[2] - 0.215, n[2] - 0.010
         vneck = front & (ax < 0.006 + 0.082 * np.clip((m[:, 2] - v0) / (top - v0), 0, 1) ** 0.75) & (m[:, 2] > v0)
-        nape = ~front & (m[:, 2] > n[2] - 0.004)
+        nape = ~front & (m[:, 2] > n[2] - 0.004) & (ax < 0.080)
         return tailor.armhole(m, B, thick) | vneck | nape | (ax < 0.074) & (m[:, 2] > n[2] + 0.010) | (m[:, 2] < w[2] + 0.062)
     return tailor.vest(H, B, body, bodies, cut, out=0.028, gap=0.0160, bend=0.5, longer=0.012, seed=82)
 

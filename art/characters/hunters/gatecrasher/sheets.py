@@ -41,6 +41,7 @@ def pieces():
     vest = {**vest, "x": under_belt(vest["x"], vest["F"], belt.tight(), waist[2] + 0.13), "W": sew.stiff(vest["W"], names)}
 
     # ---- shirt: only what shows
+    shirt["W"] = tailor.sleeve_weights(shirt, B, names)
     x, F, arm = shirt["x"], shirt["F"], shirt["arm"]
     x = sew.open_armpits(x, shirt["rest"], B)
     under = x[:, 2] < B["upperarm_l"][1][2] - 0.06
@@ -70,9 +71,10 @@ def pieces():
     out.append(a.Piece("shirt", y, T, h, a.tidy(lab, T), p_shirt, 1.0, glue, W=sew.nearest(x, y, W)[0]))
     for s in "lr":
         ax = B["upperarm_" + s][1:3]
-        v, f = sew.rolled(ends[s], shirt["x"][(shirt["arm"] > 0.75) & ((shirt["x"][:, 0] > 0) == (s == "l"))], ax, SLEEVE, seed=1.0 if s == "l" else 2.4)
+        own = (shirt["arm"] > 0.75) & ((shirt["x"][:, 0] > 0) == (s == "l"))  # not the body beside the arm
+        v, f = sew.rolled(ends[s], shirt["x"][own], ax, SLEEVE, seed=1.0 if s == "l" else 2.4)
         T = a.tris(f)
-        out.append(a.Piece("turned-up sleeve " + s, v, T, a.hi(v, f), (T.min(1) % 26 >= 13).astype(int), p_roll, 0.85, [(0, 1)], W=sew.nearest(shirt["x"], v, shirt["W"])[0]))
+        out.append(a.Piece("turned-up sleeve " + s, v, T, a.hi(v, f), (T.min(1) % 26 >= 13).astype(int), p_roll, 0.85, [(0, 1)], W=sew.nearest(shirt["x"][own], v, shirt["W"][own])[0]))
 
     # ---- waistcoat
     x, F = vest["x"], vest["F"]
