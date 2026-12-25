@@ -41,8 +41,8 @@ The loader refuses a file that breaks one of these limits, and says why.
   one that holds five faces fully on shows all five at once.
 - Animations are named too, and run at 30 keys per second. The game blends between them.
 - Hair and other shapes with holes use the glTF `MASK` alpha mode. They are drawn from both sides.
-  Hunters' materials marked two-sided are too. Everything else is drawn from the front only, even when marked
-  two-sided, because most tools mark every material.
+  Hunters' materials marked two-sided are too, and so is all that the player holds in first person. Everything else
+  is drawn from the front only, even when marked two-sided, because most tools mark every material.
 
 ### First-person weapons
 
@@ -115,6 +115,9 @@ the plaza and plays its first animation. Add `--expression smile=1` to see a fac
 `--screenshot out.png --clip reload --clip-time 1.0` to save a picture of one moment instead of opening
 the window.
 
+`--weapon ak-47` puts a finished weapon in your hands. Add `--finish krakens-toll`, `--gloves maestro-gloves`,
+`--wear 0.1`, `--pattern 137` and `--hunter-is nonna` to choose how it looks and who holds it.
+
 `--map village` opens a map, and `--props 1` puts loose objects in its spots, different for each number. To try
 files that are not in `content/` yet, add `--content FOLDER`, laid out like `content/`.
 
@@ -183,6 +186,10 @@ same ones: change both together.
 
 A weapon says which area each point belongs to in a vertex attribute, `_ZONE`, a number into `weaponZones` in
 `looks.json`.
+
+On the Mac, `metal/finish_painter` does the painting: everything in the scene while it loads, and one finish at a time in
+the background when `Scene::repainted` says that a look changed during a match. The clear coat follows the smooth shape
+and not the fine relief, as varnish does.
 
 A painted picture reaches the renderer as an `ImageFile` with a `painting` and no `file`. Three in a row share one
 painting: colour, surface and normal. Their channels are listed at `Painted` in `paint.h`.
