@@ -32,37 +32,28 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Probe
-        run: |
-          git rev-parse --show-object-format; du -sh .git content
-          sw_vers; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize; df -h .
-          xcodebuild -version; cmake --version | head -1; ninja --version
-          xcrun metal --version || true
-          system_profiler SPDisplaysDataType || true
-          cat > /tmp/gpu.swift <<'S'
-          import Metal
-          if let d = MTLCreateSystemDefaultDevice() {
-            print(d.name, "raytracing", d.supportsRaytracing, "render raytracing", d.supportsRaytracingFromRender, "argument buffers", d.argumentBuffersSupport.rawValue)
-            for n in 1001...1011 { if let f = MTLGPUFamily(rawValue: n) { print("apple", n - 1000, d.supportsFamily(f)) } }
-            print("metal3", d.supportsFamily(.metal3), "mac2", d.supportsFamily(.mac2), "counters", d.supportsCounterSampling(.atStageBoundary), "memory", d.recommendedMaxWorkingSetSize)
-          } else { print("no GPU") }
-          S
-          swift /tmp/gpu.swift || true
-
-      - name: Metal toolchain
-        run: xcrun metal --version || (xcodebuild -downloadComponent MetalToolchain && xcrun metal --version)
+      - name: Get the Metal toolchain
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
 
       - name: Configure
-        run: cmake -S . -B build -G Ninja
+        run: cmake -S . -B build -G Ninja -DPH_RAY_TRACING=OFF
 
       - name: Build
-        run: cmake --build build -- -k 0
+        run: cmake --build build -- -k 0  # Goes on after an error, to show all of them at once.
 
       - name: Test
-        if: ${{ !cancelled() }}
-        run: ctest --test-dir build -E '^mac_' --output-on-failure --parallel 3
+        run: ctest --test-dir build --output-on-failure --parallel 3
 
-      - name: Test mac_
+      - name: Probe sound
         if: ${{ !cancelled() }}
-        continue-on-error: true
-        run: ctest --test-dir build -R '^mac_' --output-on-failure --timeout 180
+        run: ctest --test-dir build -R mac_sound -V
+
+      - name: Say what was not tested
+        if: ${{ !cancelled() }}
+        run: |
+          {
+            echo "This machine cannot draw the game, so looks, speed and these tests still need a real Mac:"
+            ctest --test-dir build --show-only=json-v1 |
+              jq -r '.tests[] | select(any(.properties[]?; .name == "DISABLED" and .value)) | "- `\(.name)`"'
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat "$GITHUB_STEP_SUMMARY"
