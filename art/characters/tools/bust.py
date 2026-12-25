@@ -35,14 +35,14 @@ look = importlib.import_module(f"hunters.{a.who}.body")
 build.reset()
 sc = bpy.context.scene
 H = look.person()
-o, used, m, _ = game.head(H, a.size, skel.relaxed(H), lash=hair.lashes(H)[0][:, 0], **look.SKIN)
+o, used, m, _ = game.head(H, a.size, skel.relaxed(H), lash=hair.lashes(H)[0], **look.SKIN)
 o.data.materials.append(rig.material("head", m["color"], m["normal"], m["rough"], skin=True))
 eye = face.sheet(game.eye_texture(**look.EYES))
 wet = rig.material("eyes", eye, rough=np.full(eye.shape[:2], 0.25, np.float32), coat=1.0)
 for s in "lr":
     game.eyeball(H, s).data.materials.append(wet)
 if not a.bald:
-    mat = rig.material("hair", hair.atlas(1024, **look.HAIR), hair=True, value=0.42)
+    mat = rig.material("hair", hair.atlas(1024, **look.HAIR), hair=True, value=getattr(look, "HAIR_ROUGH", 0.42), one_sided=getattr(look, "HAIR_ONE_SIDED", False))
     for q in look.hair(H, m["P"], m["N"], m["mask"]):
         q.data.materials.append(mat)
         print(q.name, sum(len(f.vertices) - 2 for f in q.data.polygons), "triangles")

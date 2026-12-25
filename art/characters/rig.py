@@ -2,10 +2,8 @@
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
-from scipy.spatial import cKDTree
 
 import head as game
-import skel
 
 
 def skeleton(name, B, eyes=None):
@@ -79,7 +77,7 @@ def remove(o, points):
     return keep
 
 
-def material(name, color=None, normal=None, rough=None, metal=None, ao_=None, skin=False, hair=False, coat=0.0, value=0.5):
+def material(name, color=None, normal=None, rough=None, metal=None, ao_=None, skin=False, hair=False, coat=0.0, value=0.5, one_sided=False):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     t = m.node_tree
@@ -95,6 +93,7 @@ def material(name, color=None, normal=None, rough=None, metal=None, ao_=None, sk
         t.links.new(c.outputs[1], b.inputs["Alpha"])
         b.inputs["Specular IOR Level"].default_value = 0.35
     b.inputs["Roughness"].default_value = value
+    m.use_backface_culling = one_sided
     if rough is not None:
         orm = np.stack([np.ones_like(rough) if ao_ is None else ao_, rough, np.zeros_like(rough) if metal is None else metal], -1)
         r = tex("orm", orm)

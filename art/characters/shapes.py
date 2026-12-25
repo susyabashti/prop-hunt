@@ -133,6 +133,22 @@ def settle(x, q, solids, collar, centre, gap=0.004):
 GROUND = -0.022  # boots lift the foot off the floor by this much
 
 
+def slab(o, z1, z0, shrink=1.0):
+    """A flat solid between two heights. o = its outline: down one side and back up the other."""
+    m = len(o)
+    c0 = o.mean(0)
+    lo = c0 + (o - c0) * shrink
+    A = np.concatenate([np.column_stack([o, z1]), np.column_stack([lo, z0])])
+    k = np.arange(m)
+    S = [np.stack([k, (k + 1) % m, (k + 1) % m + m, k + m], 1)]
+    h = m // 2
+    a = np.arange(h - 1)
+    for off, fl in ((0, 1), (m, -1)):
+        q = np.stack([a, a + 1, m - 2 - a, m - 1 - a], 1) + off
+        S.append(q[:, ::-1] if fl > 0 else q)
+    return A, np.concatenate(S)[:, ::-1]
+
+
 def boot(side, leg, n=36, tall=0.335):
     """A western boot round the foot of the base body (left foot at x = +0.19). Returns upper, sole and heel.
     leg = points of the left lower leg, so that the shaft follows the calf."""
@@ -196,19 +212,6 @@ def boot(side, leg, n=36, tall=0.335):
     n_ = np.stack([t_[:, 1], -t_[:, 0]], 1) / np.linalg.norm(t_, axis=1, keepdims=True)
     outline = o + n_ * (0.0042 + 0.0008 * step(0.03, -0.05, o[:, 1]))[:, None]
 
-    def slab(o, z1, z0, shrink=1.0):
-        m = len(o)
-        c0 = o.mean(0)
-        lo = c0 + (o - c0) * shrink
-        A = np.concatenate([np.column_stack([o, z1]), np.column_stack([lo, z0])])
-        k = np.arange(m)
-        S = [np.stack([k, (k + 1) % m, (k + 1) % m + m, k + m], 1)]
-        h = m // 2
-        a = np.arange(h - 1)
-        for off, fl in ((0, 1), (m, -1)):
-            q = np.stack([a, a + 1, m - 2 - a, m - 1 - a], 1) + off
-            S.append(q[:, ::-1] if fl > 0 else q)
-        return A, np.concatenate(S)[:, ::-1]
     z1 = sole(outline[:, 1]) + 0.0045
     So = slab(outline, z1, z1 - 0.0095)
     yh = 0.004 + 0.066 * np.sin(np.linspace(0, np.pi / 2, 9))
@@ -233,3 +236,124 @@ def belt(path_radius, z, w=0.042, t=0.0045, n=72, tilt=0.0):
         V.append(np.column_stack([xy, z + h * w + tilt * (xy[:, 1])]))
     V = np.concatenate(V)
     return V, grid(n, len(prof)), th
+
+
+def rubber_boot(side, body, tall=0.31, n=34, ease=0.006, flare=0.012, ground=-0.020):
+    """A rubber boot round any foot. body = points of the person. Returns upper, sole and heel for one side."""
+    m = body[:, 0] > 0.02
+    p = body[m & (body[:, 2] < tall + 0.03)]
+    th = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    se = lambda t, k: np.sign(t) * np.abs(t) ** k
+    foot = p[p[:, 2] < 0.075]
+    y0, y1 = foot[:, 1].min(), foot[:, 1].max()
+    front = p[np.abs(p[:, 2] - 0.12) < 0.012][:, 1].min()
+    C = np.array([front - 0.046, 0.168])  # the instep curves round this point, in front of the ankle
+
+    def slice_(y, w=0.010):
+        q = foot[np.abs(foot[:, 1] - y) < w]
+        return q[:, 0].min(), q[:, 0].max(), p[(np.abs(p[:, 1] - y) < w * 0.6) & (p[:, 2] < 0.13)][:, 2].max()
+    Y = np.linspace(y0 + 0.012, C[0], 9)
+    S = np.array([slice_(y) for y in Y])
+    for _ in range(2):
+        S[1:-1] = (S[:-2] + 2 * S[1:-1] + S[2:]) / 4
+    cx, half, top = S[:, :2].mean(1), np.ptp(S[:, :2], axis=1) / 2 + ease, np.maximum(S[:, 2] + ease + 0.007, 0.058)
+    # a round, roomy toe in front of the foot's own toes
+    tip = y0 - 0.014
+    t = np.array([0.02, 0.10, 0.25, 0.45, 0.70])
+    ys = np.concatenate([tip + (Y[0] - tip) * t, Y])
+    k = np.sqrt(np.clip(1 - (1 - t) ** 2, 0, 1))
+    half = np.concatenate([half[0] * k, half])
+    cx = np.concatenate([cx[0] + (cx[0] - cx[1]) * 0.6 * (1 - t), cx])
+    top = np.concatenate([0.016 + (top[0] - 0.016) * k ** 0.8, top])
+    R = []
+    for y, c0, a, h in zip(ys, cx, half, top):
+        zc, r = h * 0.44, 1.0
+        x = a * se(np.sin(th), 0.85)
+        z = np.where(np.cos(th) > 0, zc + (h - zc) * se(np.cos(th), 0.95), zc + zc * se(np.cos(th), 0.7))
+        R.append(np.stack([c0 + x * np.where(z > zc, 1 - 0.14 * ((z - zc) / (h - zc)) ** 2, 1), np.full(n, y), z], 1))
+    R.insert(0, R[0].mean(0) + (R[0] - R[0].mean(0)) * 0.05 - (0, 0.0012, 0))
+    # over the instep and round the heel, in slices that turn from upright to flat
+    low = p[p[:, 2] < 0.24]
+    v = low[:, 1:] - C
+    ang = np.degrees(np.arctan2(v[:, 0], -v[:, 1]))
+    fan, M = np.linspace(8, 90, 14), []
+    for f in fan:
+        q = np.abs(ang - f) < 7
+        d = np.array([np.sin(np.radians(f)), -np.cos(np.radians(f))])
+        floor = C[1] / max(np.cos(np.radians(f)), 1e-3)
+        along = v[q] @ d
+        far = floor if C[0] + d[0] * floor < y1 - 0.020 else min(along.max() + ease, floor)
+        loose = 0.005 * step(30, 90, f)  # room round the ankle
+        M.append((along.min() - ease - 0.004 - loose, far + loose, low[q, 0].min() - loose, low[q, 0].max() + loose))
+    M = np.array(M)
+    for _ in range(2):
+        M[1:-1] = (M[:-2] + 2 * M[1:-1] + M[2:]) / 4
+    for f, (near, far, a, b) in zip(np.radians(fan), M):
+        d = np.array([np.sin(f), -np.cos(f)])
+        c0 = C + d * (near + far) / 2
+        end = np.where(np.cos(th) < 0, np.interp(np.degrees(f), [40, 75], [0.5, 0.95]), 0.90)  # flat where it stands, round behind the heel
+        r = (far - near) / 2 * se(np.cos(th), end)
+        R.append(np.stack([(a + b) / 2 + ((b - a) / 2 + ease) * se(np.sin(th), 0.85), c0[0] - d[0] * r, c0[1] - d[1] * r], 1))
+    # the shaft follows the calf loosely
+    zs = np.linspace(C[1] + 0.014, tall, 8)
+    Q = np.array([[q[:, 0].min(), q[:, 0].max(), q[:, 1].min(), q[:, 1].max()] for q in (p[np.abs(p[:, 2] - z) < 0.014] for z in zs)])
+    Q[0] = M[-1, 2], M[-1, 3], C[0] + M[-1, 0] + ease, C[0] + M[-1, 1] - ease
+    for _ in range(8):
+        Q[1:-1] = (Q[:-2] + 2 * Q[1:-1] + Q[2:]) / 4
+    e = ease + flare * np.linspace(0, 1, len(zs))
+    for z, (a, b, c0, d), g_ in zip(zs, Q, e):
+        R.append(np.stack([(a + b) / 2 + ((b - a) / 2 + g_) * np.sin(th), (c0 + d) / 2 - ((d - c0) / 2 + g_) * np.cos(th), np.full(n, z)], 1))
+    V = np.concatenate(R)
+    V[:, 2] = np.maximum(V[:, 2], 0)
+    F = grid(n, len(R))
+    # sole: one line round the boot
+    m_ = 20
+    back = V[V[:, 2] < 0.03][:, 1].max()
+    yy = tip + (back - tip) * (1 - np.cos(np.linspace(0, np.pi, m_))) / 2
+    w0, c1 = np.interp(yy, ys, half), np.interp(yy, ys, cx)
+    heel = yy > ys[-1]
+    hx = np.array([(q[:, 0].min(), q[:, 0].max()) for q in (foot[np.abs(foot[:, 1] - np.clip(y, y0 + 0.02, y1 - 0.02)) < 0.012] for y in yy)])
+    c1 = np.where(heel, hx.mean(1), c1)
+    w0 = np.where(heel, np.ptp(hx, axis=1) / 2 + ease, w0)
+    r_ = 0.034
+    w0 = np.where(yy > back - r_, w0 * np.sqrt(np.clip(1 - ((yy - back + r_) / r_) ** 2, 0.006, 1)), w0)
+    w0[0] = 0.004
+    for q in (c1, w0):
+        q[1:-1] = (q[:-2] + 2 * q[1:-1] + q[2:]) / 4
+    o = np.concatenate([np.stack([c1 + w0, yy], 1), np.stack([c1 - w0, yy], 1)[::-1]])
+    for _ in range(2):
+        o = (np.roll(o, 1, 0) + 4 * o + np.roll(o, -1, 0)) / 6
+    t_ = np.roll(o, -1, 0) - np.roll(o, 1, 0)
+    o = o + np.stack([t_[:, 1], -t_[:, 0]], 1) / np.linalg.norm(t_, axis=1, keepdims=True) * 0.0035
+    So = slab(o, np.full(len(o), 0.0125), np.full(len(o), -0.0100))
+    hb = o[:, 1] > back - 0.075
+    ho = o[hb]
+    k0 = np.argmax(np.linalg.norm(ho - np.roll(ho, 1, 0), axis=1))  # start at the straight front edge
+    ho = np.roll(ho, -k0, 0)
+    He = slab(ho[:len(ho) // 2 * 2] * (1, 1), np.full(len(ho) // 2 * 2, -0.0085), np.full(len(ho) // 2 * 2, ground), 0.97)
+    out = [(V, F), So, He]
+    if side == "r":
+        out = [(v_ * (-1, 1, 1), f[:, ::-1]) for v_, f in out]
+    return out
+
+
+def tube(P, r, n=6, closed=False, up=None):
+    """A round wire along points P. r = radius, or one radius per point. up = a direction the wire never runs in; give it for a bent wire that lies in a plane."""
+    P = np.asarray(P, float)
+    T = np.roll(P, -1, 0) - np.roll(P, 1, 0) if closed else np.gradient(P, axis=0)
+    T /= np.maximum(np.linalg.norm(T, axis=1, keepdims=True), 1e-12)
+    if up is None:
+        up = np.array([0, 0, 1.0]) if np.abs(T[:, 2]).mean() < 0.8 else np.array([0, 1.0, 0])
+    A = np.cross(T, up)
+    A /= np.maximum(np.linalg.norm(A, axis=1, keepdims=True), 1e-9)
+    B = np.cross(A, T)
+    a = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    r = np.broadcast_to(np.asarray(r, float), len(P))[:, None, None]
+    V = P[:, None] + (A[:, None] * np.cos(a)[None, :, None] + B[:, None] * np.sin(a)[None, :, None]) * r
+    F = grid(n, len(P))
+    if closed:
+        i = np.arange(n)
+        e = (len(P) - 1) * n
+        F = np.concatenate([F, np.stack([e + i, e + (i + 1) % n, (i + 1) % n, i], 1)])
+    return V.reshape(-1, 3), F[:, ::-1]
+

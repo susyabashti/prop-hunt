@@ -25,10 +25,10 @@ def matching(E, n, seed=0):
 
 
 class Body:
-    """A solid thing cloth rests on, known by dense surface points and normals."""
+    """A solid thing cloth rests on, known by dense surface points and normals. reach = an open sheet, like the shaft of a boot, only holds what is this near."""
 
-    def __init__(self, x, n):
-        self.x, self.n, self.tree = x, n, cKDTree(x)
+    def __init__(self, x, n, reach=None):
+        self.x, self.n, self.tree, self.reach = x, n, cKDTree(x), reach
 
     def push(self, p, gap):
         d, i = self.tree.query(p, k=3, workers=4)
@@ -38,7 +38,9 @@ class Body:
         n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
         h = ((p - q) * n).sum(1)
         hit = h < gap
-        return hit, n, np.maximum(gap - h, 0)
+        if self.reach:
+            hit &= d[:, 0] < self.reach
+        return hit, n, np.maximum(gap - h, 0) * hit
 
 
 def springs(F, n):

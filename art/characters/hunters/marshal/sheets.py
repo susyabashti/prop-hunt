@@ -160,15 +160,7 @@ def pieces():
                 mid = 0.192 + np.interp(m[:, 2], [0.12, 0.34], [0, -0.012])
                 lab = a.tidy((np.abs(m[:, 0]) > mid).astype(int), T, 3, 20)
             else:
-                nz = c.normals(y, T)
-                fn = np.cross(y[T[:, 1]] - y[T[:, 0]], y[T[:, 2]] - y[T[:, 0]])
-                fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
-                lab = np.where(np.abs(fn[:, 2]) < 0.6, 0, np.where(fn[:, 2] < 0, 1, 2))
-                if kind == 2:
-                    keep = lab != 2
-                    T, lab = T[keep], lab[keep]
-                used = np.unique(lab)
-                lab = np.searchsorted(used, lab)
+                T, lab = sew.flat_sides(y, T, open_top=kind == 2)
                 hb = a.hi(y, T)
             bw = sew.nearest(bx, np.column_stack([y[:, :2], np.maximum(y[:, 2], 0.004)]), bW)[0]
             out.append(a.Piece(f"boot{kind}{s}", y, T, hb, lab, (p_boot, p_sole, p_heel)[kind], (1.05, 0.55, 0.75)[kind], W=sew.blend(y, bw, 0.03)))
@@ -219,33 +211,7 @@ def pieces():
     out.append(o_)
 
     # ---- gloves on their own sheet
-    x, F = gloves["x"], gloves["F"]
-    hg = a.hi(x, F, rest=gloves["rest"], t=gloves["t"].astype(np.float32), ridge=sew.ridges(x, F, 6))
-    y, T = a.lighter(x, F, 2500)
-    m = y[T].mean(1)
-    Ns = c.normals(c.relax(x, F, 6, 0.6), F)
-    mn, = sew.nearest(x, m, Ns)
-    lab = np.zeros(len(T), int)
-    back = {}
-    lat, along = np.zeros(len(x), np.float32), np.zeros(len(x), np.float32)
-    for s, k0 in (("l", 0), ("r", 2)):
-        # the back of the hand faces away from the palm: across the knuckles and along the hand
-        kn = B["pinky_01_" + s][1] - B["index_01_" + s][1]
-        al = B["middle_01_" + s][1] - B["hand_" + s][1]
-        d = np.cross(al, kn)
-        d /= np.linalg.norm(d)
-        if d[0] * (1 if s == "l" else -1) < 0:
-            d = -d
-        back[s] = d
-        q = (x[:, 0] > 0) == (s == "l")
-        i0 = B["index_01_" + s][1]
-        lat[q] = ((x[q] - i0) @ kn) / (kn @ kn)
-        along[q] = ((x[q] - B["hand_" + s][1]) @ al) / (al @ al)
-        me = (m[:, 0] > 0) == (s == "l")
-        lab = np.where(me, k0 + ((mn @ d) < 0), lab)
-    hg["lat"], hg["along"] = lat, along
-    hg["back"] = np.where((x[:, 0] > 0)[:, None], back["l"], back["r"]).astype(np.float32)
-    hand = a.Piece("gloves", y, T, hg, a.tidy(lab, T, 5, 30), p_glove, 1.0, W=sew.nearest(x, y, gloves["W"])[0])
+    hand = sew.glove(gloves, B, p_glove)
     return H, B, out, [hand]
 
 
@@ -559,39 +525,7 @@ def p_horn(t):
 
 
 def p_glove(t):
-    rd = t.get("ridge")
-    b = (t.N * t.get("back")).sum(1)
-    q = t.get("t")
-    palm = step(-0.1, -0.6, b)
-    C, h, r = st.leather(t, "#7a5230", "#b58c5a", 0.25 + 0.55 * step(0.004, 0.0, t.hem) + np.clip(rd * 260, -0.15, 0.4), 1.2, 0.62, 13, 1.3)
-    big = st.n_(t.P, 40, 5, 3)
-    C = st.mix(C, "#3a2818", 0.42 * palm * step(-0.3, 0.9, big))  # grip dirt
-    k, g_ = st.stitch(np.minimum(t.seam, t.hem), st.run(t.P), 0.0028, 0.0036, 0.0007)
-    C = st.shade(C, 1 - 0.28 * g_ - 0.45 * step(0.0011, 0.0002, t.seam))
-    C = st.mix(C, "#d0b07c", 0.80 * k)
-    h = h - 0.0006 * step(0.0014, 0.0002, t.seam) - 0.0003 * g_ + 0.0002 * k
-    # three raised, stitched lines on the back, creased knuckles, a gathered wrist
-    lat, al = t.get("lat"), t.get("along")
-    on = step(0.15, 0.45, b)
-    for c0 in (0.16, 0.50, 0.84):
-        e = np.abs(lat - c0 - 0.10 * (c0 - 0.5) * (al - 1)) * 0.062
-        w = on * step(0.38, 0.46, al) * step(0.99, 0.93, al)
-        k, g_ = st.stitch(e, al * 0.09, 0.0024, 0.0036, 0.0007)
-        h = h + (0.0013 * np.exp(-(e / 0.0013) ** 2) - 0.0002 * g_ + 0.0002 * k) * w
-        C = st.shade(C, 1 - 0.25 * w * step(0.0022, 0.0012, np.abs(e - 0.0022)))
-        C = st.mix(C, "#d0b07c", 0.75 * k * w)
-        C = st.mix(C, "#b58c5a", 0.35 * w * np.exp(-(e / 0.0010) ** 2))
-    kn = on * np.exp(-((al - 1.06) / 0.07) ** 2)
-    fold = np.abs(st.n_(np.stack([lat * 0.4, al * 6, 0 * al], 1), 3.0, 3, 2))
-    crease = np.exp(-(fold / 0.10) ** 2)
-    C = st.mix(C, "#a67c4c", 0.40 * kn * (1 - crease))
-    C = st.shade(C, 1 - 0.30 * crease * np.clip(kn + on * step(1.1, 1.3, al) * 0.7, 0, 1))
-    h = h - 0.0007 * crease * np.clip(kn + on * step(1.1, 1.3, al) * 0.8, 0, 1)
-    wr = np.exp(-((al + 0.02) / 0.05) ** 2)
-    ga = np.sin(lat * 60 + 3 * st.n_(t.P, 60, 8))
-    h = h + 0.0005 * wr * ga
-    C = st.shade(C, 1 - 0.14 * wr * np.clip(-ga, 0, 1))
-    return dict(color=C, rough=r, height=h)
+    return st.work_glove(t, "#7a5230", "#b58c5a", "#d0b07c")
 
 
 BELT, VEST_SIDE, LEG_SIDE = {}, [], []

@@ -85,14 +85,14 @@ def build(who, size=2048, fast=False):
         wear.append(o)
 
     # head with bare forearms, eyes, teeth and tongue
-    o, use, m, _ = game.head(H, size, B, lash=hair.lashes(H)[0][:, 0], **look.SKIN)
+    o, use, m, _ = game.head(H, size, B, lash=hair.lashes(H)[0], **look.SKIN)
     o.data.materials.append(rig.material(f"{who}-head", m["color"], m["normal"], m["rough"], skin=True))
     hat = where.load(who, "hat")
     if hat:
         use = use[under_hat(o, hat, me.HAT_ROW)]
     rig.weigh(o, ao, W[use], names)
     eye = face.sheet(game.eye_texture(**look.EYES), **getattr(look, "TEETH", {}))
-    wet = rig.material(f"{who}-eyes", eye, rough=np.full(eye.shape[:2], 0.25, np.float32), coat=1.0)
+    wet = rig.material(f"{who}-eyes", eye, rough=np.where(np.arange(eye.shape[1])[None] * 2 < eye.shape[1], 0.25, 0.45).repeat(eye.shape[0], 0).astype(np.float32), coat=1.0)
     parts, move = [o], [{k: d[use] for k, d in D.items()}]
     for s in "lr":
         e = game.eyeball(H, s)
@@ -102,6 +102,7 @@ def build(who, size=2048, fast=False):
         move.append({k: np.zeros((len(e.data.vertices), 3)) for k in D})
     t, tu = face.mouth(H)
     t.data.materials.append(wet)
+    t.data.materials.append(o.data.materials[0])
     rig.fixed(t, ao, "head")
     parts.append(t)
     move.append({k: d[tu] for k, d in D.items()})
@@ -109,7 +110,7 @@ def build(who, size=2048, fast=False):
     rig.expressions(head, {k: np.concatenate([q[k] for q in move]) for k in D})
 
     # hair moves with the skin it grows from
-    mat = rig.material(f"{who}-hair", hair.atlas(1024, **look.HAIR), hair=True, value=0.42)
+    mat = rig.material(f"{who}-hair", hair.atlas(1024, **look.HAIR), hair=True, value=getattr(look, "HAIR_ROUGH", 0.42), one_sided=getattr(look, "HAIR_ONE_SIDED", False))
     parts, move = [], []
     for q in look.hair(H, m["P"], m["N"], m["mask"], hat=(hat["x"], cloth.normals(hat["x"], hat["F"])) if hat else None):
         q.data.materials.append(mat)
@@ -131,6 +132,9 @@ def build(who, size=2048, fast=False):
     say("triangles", sum(count.values()), count)
     if not fast:
         for n, a in {**rig.occlusion([head], reach=0.10, floor=0.42), **rig.occlusion(wear, both=True)}.items():
+            if n.endswith("-eyes"):  # teeth are only seen in an open mouth, and the bake sees it closed
+                n2 = a.shape[1] // 2
+                a[:, n2:] = np.where(np.arange(a.shape[0])[:, None] < 0.24 * a.shape[0], 0.40, 0.70)
             rig.add_occlusion(bpy.data.materials[n], a)
         say("occlusion")
     rig.lift(ao, every, -me.GROUND)

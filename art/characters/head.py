@@ -3,7 +3,6 @@ import bpy
 import numpy as np
 
 import headmesh
-import human
 import skinpaint
 import tex
 
@@ -64,9 +63,9 @@ def image(name, a, srgb=False):
     return im
 
 
-def head(H, res=2048, B=None, **look):
-    o, used, P, N, mask = headmesh.maps(H, res, B)
-    s = skinpaint.paint(P, N, mask, eyes=(H.joint("l-eye") + H.joint("r-eye")) / 2, **look)
+def head(H, res=2048, B=None, arms=(0.23, 1.02), **look):
+    o, used, P, N, mask = headmesh.maps(H, res, B, arms)
+    s = skinpaint.paint(P, N, mask, eyes=(H.joint("l-eye") + H.joint("r-eye")) / 2, balls=[H.joint(f"{s}-eye") for s in "lr"], **look)
     n = N - tex.gradient(P, s["height"], mask)
     n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-6)
     x, nr = limit(o)
@@ -121,7 +120,7 @@ def eyeball(H, side, iris=("#5f7f93", "#8fa9b0", "#3b4a55"), look=(0, 0), r=None
     return o
 
 
-def eye_texture(res=512, dark="#2f3b44", mid="#5d7a86", light="#9db4b4", ring="#1d2429", seed=2):
+def eye_texture(res=512, dark="#2f3b44", mid="#5d7a86", light="#9db4b4", ring="#1d2429", seed=2, amber=0.55, white="#cabfb5"):
     """Iris with fibres, a dark rim and a natural, slightly veined white."""
     y, x = (np.mgrid[0:res, 0:res] + 0.5) / res * 2 - 1
     d, a = np.hypot(x, y) * 92, np.arctan2(y, x)  # degrees from the pupil
@@ -134,18 +133,18 @@ def eye_texture(res=512, dark="#2f3b44", mid="#5d7a86", light="#9db4b4", ring="#
     col = np.empty((res, res, 3))
     m = np.clip(0.5 + 0.35 * fib + 0.25 * fib2, 0, 1)[..., None]
     iris = c(dark) * (1 - m) + c(mid) * m
-    amber = skinpaint.step(0.62, 0.42, t + 0.05 * fib)[..., None]
-    iris = iris * (1 - 0.55 * amber) + c("#a9895a") * 0.55 * amber
+    warm = amber * skinpaint.step(0.62, 0.42, t + 0.05 * fib)[..., None]
+    iris = iris * (1 - warm) + c("#a9895a") * warm
     k = np.clip(fib2 * 0.9 - 0.2, 0, 1)[..., None] * skinpaint.step(0.95, 0.7, t)[..., None]
     iris = iris * (1 - 0.5 * k) + c(light) * 0.5 * k
     iris *= (1 - 0.72 * skinpaint.step(0.78, 1.0, t))[..., None]
     pup = skinpaint.step(0.36, 0.31, t + 0.01 * fib)[..., None]
     iris = iris * (1 - pup) + 0.012 * pup
-    white = np.broadcast_to(c("#cabfb5"), col.shape).copy()
+    ball = np.broadcast_to(c(white), col.shape).copy()
     ve = np.abs(tex.noise(np.stack([x * 6, y * 6, 0 * x], -1), 1.6, 9, 3, 0.6))
     vk = (skinpaint.step(0.07, 0.0, ve) * skinpaint.step(34, 70, d))[..., None]
-    white = white * (1 - 0.35 * vk) + c("#b04a40") * 0.35 * vk
+    ball = ball * (1 - 0.35 * vk) + c("#b04a40") * 0.35 * vk
     far = skinpaint.step(38, 78, d)[..., None]
-    white = white * (1 - 0.22 * far) + c("#c2988a") * 0.22 * far
+    ball = ball * (1 - 0.22 * far) + c("#c2988a") * 0.22 * far
     e = skinpaint.step(I - 1.0, I + 2.6, d)[..., None]
-    return (iris * (1 - e) + white * e).astype(np.float32)
+    return (iris * (1 - e) + ball * e).astype(np.float32)

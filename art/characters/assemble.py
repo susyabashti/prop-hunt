@@ -4,7 +4,6 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 import cloth as c
-import skel
 import tex
 
 

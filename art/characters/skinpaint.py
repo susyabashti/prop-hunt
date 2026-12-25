@@ -163,7 +163,7 @@ def strands(S, where, count, metres, seed, want, spread=0.22, width=1.0, seg=5):
     return np.asarray(im.resize((r, r), Image.BOX), np.float32) / 255 * S.mask
 
 
-def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base="#c99274", age=0.8, red=1.0, sun=1.0, freckles=0.4, stubble=1.0, stubble_color="#4a3a30", lips="#a8665a", seed=3, beard=None, lash=None, scar=True, scalp_hair=SCALP_HAIR, comb=None, folds="#7d3f33", frown=1.0):
+def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base="#c99274", age=0.8, red=1.0, sun=1.0, freckles=0.4, stubble=1.0, stubble_color="#4a3a30", lips="#a8665a", seed=3, beard=None, lash=None, scar=True, scalp_hair=SCALP_HAIR, comb=None, folds="#7d3f33", frown=1.0, like=None, full=0.0, brow=None, rim=None, balls=(), white=None):
     S = Sheet(P, N, mask)
     u, w = S.u, S.w
     R = S.res
@@ -175,7 +175,7 @@ def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base
     lid = np.clip(S.spot(EYE_U, EYE_V, 0.040, 0.042) * 1.5, 0, 1)
     socket = S.spot(EYE_U + 0.018, EYE_V - 0.005, 0.055, 0.058)
     q = (w / 0.0575)
-    up, lo = 0.470 + 0.034 * np.clip(q, 0, 1.4) ** 2.2 + 0.004 * np.exp(-(w / 0.012) ** 2), 0.557 - 0.040 * np.clip(q, 0, 1.4) ** 2.4
+    up, lo = 0.470 - full + 0.034 * np.clip(q, 0, 1.4) ** 2.2 + 0.004 * np.exp(-(w / 0.012) ** 2), 0.557 - 0.040 * np.clip(q, 0, 1.4) ** 2.4
     lip = step(up - 0.006, up + 0.004, u) * step(lo + 0.007, lo - 0.004, u) * step(0.064, 0.054, w)
     ear = step(1.25, 0.8, from_ear(P, eyes))
     inside = (u < 0.10) & (S.v < 0.10)
@@ -209,38 +209,67 @@ def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base
     c0 = rgb(base)
     C = np.broadcast_to(c0, P.shape).astype(np.float32).copy()
 
-    def tint(col, k):
+    own = c0 / rgb(like) if like else 1  # the tints below were chosen on light skin: carry them over to a darker one
+
+    def tint(col, k, skin=False):
         nonlocal C
-        C += (rgb(col).astype(np.float32) - C) * np.clip(k, 0, 1)[..., None]
+        t = rgb(col).astype(np.float32) * (own if skin else 1)
+        C += (t - C) * np.clip(k, 0, 1)[..., None]
     mott = noise(P, 38, 31, 4, 0.6)
     mot2 = noise(P, 140, 32, 3, 0.6)
-    tint("#d9ab86", 0.45 * forehead + 0.25 * np.clip(mott, 0, 1) * 0.6)
-    tint("#b5604c", red * (0.40 * nose + 0.30 * cheek * step(0.24, 0.30, u) + 0.40 * ear + 0.18 * S.spot(0.60, 0, 0.05, 0.05) + 0.10 * np.clip(-mott, 0, 1.5) + 0.07 * np.clip(mot2, 0, 1.5)))
-    tint("#a87a62", 0.30 * socket * (0.8 + 0.2 * mott))
-    tint("#94685a", 0.22 * S.spot(EYE_U + 0.040, EYE_V - 0.012, 0.022, 0.034) + 0.15 * S.spot(EYE_U, 0.050, 0.02, 0.014))
-    tint("#c0785f", 0.35 * neck * sun * (0.8 + 0.3 * mott))
+    tint("#d9ab86", 0.45 * forehead + 0.25 * np.clip(mott, 0, 1) * 0.6, True)
+    tint("#b5604c", red * (0.40 * nose + 0.30 * cheek * step(0.24, 0.30, u) + 0.40 * ear + 0.18 * S.spot(0.60, 0, 0.05, 0.05) + 0.10 * np.clip(-mott, 0, 1.5) + 0.07 * np.clip(mot2, 0, 1.5)), True)
+    tint("#a87a62", 0.30 * socket * (0.8 + 0.2 * mott), True)
+    tint("#94685a", 0.22 * S.spot(EYE_U + 0.040, EYE_V - 0.012, 0.022, 0.034) + 0.15 * S.spot(EYE_U, 0.050, 0.02, 0.014), True)
+    tint("#c0785f", 0.35 * neck * sun * (0.8 + 0.3 * mott), True)
     # broken veins on the nose and cheeks
     ve = np.abs(noise(P, 240, 41, 2)) + 0.25 * np.abs(noise(P, 520, 42))
-    tint("#a03a34", red * 0.55 * step(0.085, 0.0, ve) * np.clip(0.9 * nose + 0.75 * cheek, 0, 1) * step(0.0, 0.9, noise(P, 60, 43)))
+    tint("#a03a34", red * 0.55 * step(0.085, 0.0, ve) * np.clip(0.9 * nose + 0.75 * cheek, 0, 1) * step(0.0, 0.9, noise(P, 60, 43)), True)
     # sun spots and freckles
     a1, _, rr = cells(P, 170, 51)
-    tint("#8a5638", freckles * 0.75 * step(0.30, 0.12, a1 + 0.10 * mot2) * (rr > 0.72) * (1 - lip) * np.clip(forehead + cheek + 0.35, 0, 1))
+    tint("#8a5638", freckles * 0.75 * step(0.30, 0.12, a1 + 0.10 * mot2) * (rr > 0.72) * (1 - lip) * np.clip(forehead + cheek + 0.35, 0, 1), True)
     a2, _, r2 = cells(P, 420, 52)
-    tint("#93603f", freckles * 0.55 * step(0.32, 0.10, a2) * (r2 > 0.62) * (1 - lip))
+    tint("#93603f", freckles * 0.55 * step(0.32, 0.10, a2) * (r2 > 0.62) * (1 - lip), True)
     # pores and folds are darker and redder
-    tint("#8a4a3a", 0.30 * pore * oily)
-    tint(folds, np.clip(wr * 0.75, 0, 0.55))
-    tint("#e2b79e", 0.55 * scar)
-    # the edge of the lids, where the lashes grow
-    if lash is not None:
+    tint("#8a4a3a", 0.30 * pore * oily, True)
+    tint(folds, np.clip(wr * 0.75, 0, 0.55), True)
+    tint("#e2b79e", 0.55 * scar, True)
+    if brow:  # short hairs too fine for cards, under the brows: colour, how much, line of the brow as in hair.brows(), and its half width along it
+        col, much, arch, thick = brow
+        b = np.array(arch)
+        off = np.abs(u - np.interp(w, b[:, 1], b[:, 0])) / np.interp(w, b[:, 1], thick)
+        fine = 0.75 + 0.25 * noise(np.stack([S.u * 60 + w * 90, S.v * 420, 0 * u], -1), 1.0, 61, 2)
+        tint(col, much * step(1.25, 0.35, off) * step(b[0, 1] - 0.004, b[0, 1] + 0.010, w) * step(b[-1, 1] + 0.006, b[-1, 1] - 0.006, w) * fine)
+    if lash is not None:  # the edge of the lids, where the lashes grow
         from scipy.spatial import cKDTree
-        near = mask & (np.linalg.norm(P - lash.mean(0), axis=-1) < 0.075)
+        roots = lash[:, 0]
+        near = mask & (np.linalg.norm(P - roots.mean(0), axis=-1) < 0.075)
         d = np.full(P.shape[:2], 9, np.float32)
-        d[near] = cKDTree(lash).query(P[near])[0]
+        d[near] = cKDTree(roots).query(P[near])[0]
         tint("#3a241c", 0.72 * step(0.0017, 0.0005, d))
+    if rim:  # a dark line along the visible edge of the lids: colour, how much above and below, width
+        from scipy.ndimage import median_filter
+        col, over, under, wide = rim
+        for eye in balls:
+            q = P - eye
+            r, a = np.hypot(q[..., 0], q[..., 2]), np.arctan2(q[..., 2], q[..., 0])
+            front = np.nonzero(mask & (q[..., 1] < -0.004) & (N[..., 1] < -0.25) & (r < 0.024))
+            part = ((a[front] / np.pi + 1) * 36).astype(int) % 72
+            edge = np.array([r[front][part == k].min(initial=0.024) for k in range(72)])
+            edge = np.convolve(np.pad(median_filter(edge, 5, mode="wrap"), 2, "wrap"), np.ones(5) / 5, "valid")
+            off = np.full(P.shape[:2], 9, np.float32)
+            off[front] = r[front] - np.interp(a[front], (np.arange(-1, 73) + 0.5) / 36 * np.pi - np.pi, np.pad(edge, 1, "wrap"))
+            tint(col, (under + (over - under) * step(-0.002, 0.002, q[..., 2])) * step(wide, 0.3 * wide, off))
     # lips
     tint(lips, 0.80 * lip * (0.85 + 0.15 * cr))
     tint("#7a3a38", 0.65 * lip * np.exp(-((u - LIP_U) / 0.007) ** 2))
+    if white:  # the skin under a white beard is hardly seen
+        thick = blur(beard_area(S).astype(np.float32), 4) * step(0.9, 1.3, from_ear(P, eyes))
+        tint(white, 0.72 * thick * (0.85 + 0.15 * mott))
+        for sd, (col, n, k) in enumerate(scalp_hair, 51):
+            t = strands(S, thick, n, 0.014, sd, (0, -0.1, -1))
+            tint(col, k * t)
+            h += 0.05 * t
     # beard shadow and stubble
     if stubble:
         dens = beard * (0.75 + 0.25 * np.clip(mott, -1, 1))
@@ -254,10 +283,10 @@ def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base
     else:
         hs = gray = 0
     # inside of the mouth and nostrils
-    C[inside] = rgb("#8c3f3c")
+    C[inside] = rgb("#823430")
     # scalp under the hair, so no bare skin shines through
     if scalp:
-        sc_ = hair_area(S, eyes, hairline, 0.016)
+        sc_ = hair_area(S, eyes, hairline, 0.016) * step(eyes[2] - 0.155, eyes[2] - 0.130, P[..., 2])
         tint(scalp, 0.62 * blur((sc_ * step(0.05, 0.75, sc_)).astype(np.float32), 5) * (0.85 + 0.15 * mott))
         way = combed(N) if comb is None else comb(P, eyes)
         for sd, (col, n, k) in enumerate(scalp_hair, 41):
@@ -269,11 +298,20 @@ def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base
     rough = np.where(beard > 0.3, rough + 0.05, rough)
     if scalp:
         rough = rough + 0.10 * sc_
-    rough[inside] = 0.30
+    rough[inside] = 0.60
     C = np.clip(C, 0.02, 0.92)
     return dict(color=C, rough=np.clip(rough, 0.25, 0.8).astype(np.float32), height=(h * mm).astype(np.float32), beard=beard, lip=lip, ear=ear, S=S, wr=wr)
 
 
+
+
+def beard_area(S):
+    """Where a full beard grows (1), without the moustache."""
+    u, w = S.u, S.w
+    b = step(0.440, 0.520, u + 0.45 * np.clip(w - 0.085, 0, 1)) * step(0.735, 0.690, u) * step(0.255, 0.225, w)
+    side = step(0.268, 0.252, w) * step(0.180, 0.212, w) * step(0.20, 0.26, u) * step(0.62, 0.55, u)
+    mouth = step(0.085, 0.066, w) * step(0.575, 0.545, u)
+    return np.maximum(b, side) * (1 - mouth) * (1 - 0.8 * S.spot(0.572, 0.028, 0.012, 0.014)) * S.mask
 
 
 def hair_area(S, eyes, line=HAIRLINE, soft=0.006):

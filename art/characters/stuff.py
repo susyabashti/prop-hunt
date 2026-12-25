@@ -127,3 +127,59 @@ def metal(t, col="#b18a48", dark="#4c3518", rough=0.30, seed=0, tarnish=0.5):
     k = np.clip(tarnish * (0.35 + 0.6 * big) + tarnish * 0.7 * step(0.0012, 0.0002, t.edge), 0, 0.9)
     C = mix(base(t, col), dark, k)
     return dict(color=C, rough=(rough + 0.25 * k + 0.05 * fine).astype(np.float32), metal=np.full(len(Q), 1, np.float32) * (1 - 0.35 * k), height=0.00002 * fine)
+
+
+def work_glove(t, col, worn, thread):
+    """A leather work glove: three stitched lines on the back, creased knuckles, a gathered wrist, grip dirt on the palm."""
+    rd = t.get("ridge")
+    b = (t.N * t.get("back")).sum(1)
+    q = t.get("t")
+    palm = step(-0.1, -0.6, b)
+    C, h, r = leather(t, col, worn, 0.25 + 0.55 * step(0.004, 0.0, t.hem) + np.clip(rd * 260, -0.15, 0.4), 1.2, 0.62, 13, 1.3)
+    big = n_(t.P, 40, 5, 3)
+    C = mix(C, "#3a2818", 0.42 * palm * step(-0.3, 0.9, big))  # grip dirt
+    k, g_ = stitch(np.minimum(t.seam, t.hem), run(t.P), 0.0028, 0.0036, 0.0007)
+    C = shade(C, 1 - 0.28 * g_ - 0.45 * step(0.0011, 0.0002, t.seam))
+    C = mix(C, thread, 0.80 * k)
+    h = h - 0.0006 * step(0.0014, 0.0002, t.seam) - 0.0003 * g_ + 0.0002 * k
+    # three raised, stitched lines on the back, creased knuckles, a gathered wrist
+    lat, al = t.get("lat"), t.get("along")
+    on = step(0.15, 0.45, b)
+    for c0 in (0.16, 0.50, 0.84):
+        e = np.abs(lat - c0 - 0.10 * (c0 - 0.5) * (al - 1)) * 0.062
+        w = on * step(0.38, 0.46, al) * step(0.99, 0.93, al)
+        k, g_ = stitch(e, al * 0.09, 0.0024, 0.0036, 0.0007)
+        h = h + (0.0013 * np.exp(-(e / 0.0013) ** 2) - 0.0002 * g_ + 0.0002 * k) * w
+        C = shade(C, 1 - 0.25 * w * step(0.0022, 0.0012, np.abs(e - 0.0022)))
+        C = mix(C, thread, 0.75 * k * w)
+        C = mix(C, worn, 0.35 * w * np.exp(-(e / 0.0010) ** 2))
+    kn = on * np.exp(-((al - 1.06) / 0.07) ** 2)
+    fold = np.abs(n_(np.stack([lat * 0.4, al * 6, 0 * al], 1), 3.0, 3, 2))
+    crease = np.exp(-(fold / 0.10) ** 2)
+    C = mix(C, "#a67c4c", 0.40 * kn * (1 - crease))
+    C = shade(C, 1 - 0.30 * crease * np.clip(kn + on * step(1.1, 1.3, al) * 0.7, 0, 1))
+    h = h - 0.0007 * crease * np.clip(kn + on * step(1.1, 1.3, al) * 0.8, 0, 1)
+    wr = np.exp(-((al + 0.02) / 0.05) ** 2)
+    ga = np.sin(lat * 60 + 3 * n_(t.P, 60, 8))
+    h = h + 0.0005 * wr * ga
+    C = shade(C, 1 - 0.14 * wr * np.clip(-ga, 0, 1))
+    return dict(color=C, rough=r, height=h)
+
+
+def knit(U, V, wide=0.0070, high=0.0056):
+    """Stocking stitch: columns of little Vs. Returns how high the yarn stands (0 to 1) and the number of row and column."""
+    u = np.mod(U / wide, 1) - 0.5
+    v = V / high + 0.95 * np.abs(u)
+    leg = np.clip(1 - ((np.abs(u) - 0.25) / 0.255) ** 2, 0, 1) ** 0.5
+    along = 0.5 + 0.5 * np.cos(2 * np.pi * (np.mod(v, 1) - 0.5))
+    return leg * (0.35 + 0.65 * along ** 0.6), np.floor(v), np.floor(U / wide)
+
+
+def rubber(t, col, worn, seed=0, rough=0.50):
+    """Smooth moulded rubber: dull patches, fine scratches, a chalky bloom."""
+    big, mid = n_(t.P, 16, seed + 1, 3), n_(t.P, 90, seed + 2, 3)
+    f1, f2, _ = c_(t.P * (1, 1, 0.25), 300, seed + 3)
+    scratch = step(0.04, 0.0, f2 - f1) * step(0.2, 1.0, mid)
+    k = np.clip(0.16 + 0.16 * big + 0.5 * step(0.004, 0.0, t.hem) + 0.35 * scratch, 0, 0.8)
+    C = mix(shade(base(t, col), 1 + 0.05 * big + 0.03 * mid), worn, 0.45 * k)
+    return C, 0.00004 * mid - 0.00004 * scratch, np.clip(rough + 0.16 * big + 0.05 * mid + 0.15 * k, 0.25, 0.9).astype(np.float32)

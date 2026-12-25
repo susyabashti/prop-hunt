@@ -6,7 +6,6 @@ import functools
 import gzip
 import importlib.util
 import itertools
-import json
 import os
 
 import numpy as np

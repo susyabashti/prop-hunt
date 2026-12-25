@@ -98,6 +98,11 @@ def ribbons(name, C, Nm, width, cell, mat=None, seed=0, twist=0.35, taper=0.55, 
     return o
 
 
+def both(C, Nm, width):
+    """Strands with a second card behind each, for hair whose material shows only front faces."""
+    return np.concatenate([C, C]), np.concatenate([Nm, -Nm]), np.concatenate([width, width])
+
+
 # atlas: a 4 x 2 grid of dense locks on top, thin locks, brow hairs and lashes below
 DENSE = [(i / 8 + 0.004, 0.502, (i + 1) / 8 - 0.004, 0.998) for i in range(8)]
 SOLID = DENSE[7]
@@ -106,8 +111,8 @@ BROW = [(i / 8 + 0.004, 0.127, (i + 1) / 8 - 0.004, 0.248) for i in range(8)]
 LASH = [(i / 8 + 0.004, 0.002, (i + 1) / 8 - 0.004, 0.123) for i in range(8)]
 
 
-def atlas(res=1024, dark="#5b4028", light="#a5794c", grey="#cfc6ba", greys=0.45, seed=4, solid=False, roots=0.03):
-    """Paint the strands. solid = the last dense lock has no gaps, for the inside of buns and puffs. Returns RGBA, colour filled in behind the strands so edges stay clean."""
+def atlas(res=1024, dark="#5b4028", light="#a5794c", grey="#cfc6ba", greys=0.45, seed=4, solid=False, roots=0.03, coils=()):
+    """Paint the strands. solid = the last dense lock has no gaps, for the inside of buns and puffs. coils = numbers of the dense locks that are tight curls. Returns RGBA, colour filled in behind the strands so edges stay clean."""
     k = 3
     R = res * k
     rng = np.random.default_rng(seed)
@@ -140,8 +145,28 @@ def atlas(res=1024, dark="#5b4028", light="#a5794c", grey="#cfc6ba", greys=0.45,
                 da.line(p, fill=int(255 * soft), width=w)
                 dg.line(p, fill=g, width=w)
                 dq.line(p, fill=q, width=w)
-    for c in DENSE:
-        cell(c, 170, 1.15, 0.04, 0.21, roots, 0.45)
+
+    def coil(c, n=46, turns=11, wide=0.085):
+        """A clump of tightly coiled hair that opens toward the tips."""
+        x0, x1, y0, y1 = c[0] * R, c[2] * R, (1 - c[3]) * R, (1 - c[1]) * R
+        t = np.linspace(0, 1, 150)
+        for _ in range(n):
+            a, b = rng.uniform(-0.16, 0.16), rng.uniform(-0.36, 0.36)
+            ln, r = rng.uniform(0.45, 0.97), wide * rng.uniform(0.6, 1.25)
+            ph = 2 * np.pi * (turns * rng.uniform(0.8, 1.2) * ln * t + rng.random()) + 0.6 * np.sin(t * rng.uniform(5, 12))
+            grow_ = np.clip(t * 5, 0.25, 1)
+            x = 0.5 + a * (1 - t) + b * t ** 0.8 + r * grow_ * np.sin(ph) + 0.03 * np.sin(t * rng.uniform(3, 7) + rng.uniform(0, 6))
+            y = ln * t + 0.035 * grow_ * np.cos(ph)
+            X, Y = x0 + np.clip(x, 0.02, 0.98) * (x1 - x0), y0 + np.clip(y, 0, 0.985) * (y1 - y0)
+            g, q = int(np.clip(rng.normal(120, 22), 20, 240)), 255 if rng.random() < greys else 0
+            for i in range(149):
+                p, w = [(X[i], Y[i]), (X[i + 1], Y[i + 1])], max(1, int(round((1.9 - 0.7 * t[i]) * k)))
+                near = np.cos(ph[i])  # the turns nearest the eye catch the light
+                da.line(p, fill=255, width=w)
+                dg.line(p, fill=int(np.clip(g + 46 * near, 5, 250)), width=w)
+                dq.line(p, fill=q, width=w)
+    for i, c in enumerate(DENSE):
+        coil(c) if i in coils else cell(c, 170, 1.15, 0.04, 0.21, roots, 0.45)
     for c in THIN:
         cell(c, 48, 1.05, 0.06, 0.21, 0.12, 0.35)
     for c in BROW:
@@ -161,6 +186,9 @@ def atlas(res=1024, dark="#5b4028", light="#a5794c", grey="#cfc6ba", greys=0.45,
     mean = np.where(low, c("#1c120c"), c(dark) * 0.5 + c(light) * 0.5)
     f = np.clip(a * 1.6, 0, 1)[..., None]
     col = col * f + mean * (1 - f)
+    for i in coils:  # deep inside a puff it is dark
+        x0, x1, y0, y1 = (int(round(q * res)) for q in (DENSE[i][0], DENSE[i][2], 1 - DENSE[i][3], 1 - DENSE[i][1]))
+        col[y0:y1, x0:x1] *= np.interp(np.linspace(0, 1, y1 - y0), [0, 0.35, 0.8], [0.30, 0.55, 1])[:, None, None]
     if solid:
         c0 = SOLID
         a[int((1 - c0[3]) * res):int((1 - c0[1]) * res), int(c0[0] * res):int(c0[2] * res)] = 1
@@ -232,6 +260,26 @@ def moustache(H, n=330, length=0.030, seed=2, top=0.418, low=0.470, half=0.066, 
     return [np.concatenate(q) for q in zip(*out)]
 
 
+def beard(H, eyes, n=600, chin=0.070, cheek=0.030, seed=5, width=0.0125, thick=0.013, wave=0.10, area=None):
+    """A full beard: long under the chin, shorter toward the ears, hanging clear of the neck. chin, cheek = lengths in metres.
+    area = a function of the head's sheet that says where, to grow the beard in parts."""
+    S = skinpaint.Sheet(H.P, H.N, H.mask)
+    u, v = scatter(H, skinpaint.beard_area(S) * (0.60 + 0.40 * skinpaint.step(0.13, 0.20, S.w)) * (area(S) if area else 1), n, seed)
+    w = np.abs(v - 0.5)
+    rng = np.random.default_rng(seed)
+    p, nr, *_ = H.at(u, v)
+    front = skinpaint.step(0.200, 0.040, w)  # 1 in the middle, 0 at the sideburns
+    under = skinpaint.step(0.630, 0.700, u)  # on the throat
+    d = np.stack([0.10 * np.sign(p[:, 0]) * (1 - front) - 1.2 * p[:, 0] * front, -0.18 - 0.85 * under * (0.4 + 0.6 * front), np.full(n, -1.0) + 0.25 * under], 1)
+    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    L = (cheek + (chin - cheek) * front ** 1.2) * np.interp(u, [0.42, 0.55, 0.64, 0.73], [0.75, 0.95, 1.0, 0.80]) * rng.uniform(0.75, 1.12, n)
+    lay = thick * (0.35 + 0.65 * rng.random(n)) * (0.28 + 0.72 * front)
+    C, Nm = grow(H, u, v, d, L, 4, 0.55, 0.45, lay + 0.0015, curl=wave, seed=seed, jitter=0.09, stiff=0.8)
+    Nm = Nm + np.array([0, -0.35, 0]) * np.linspace(0, 1, Nm.shape[1])[None, :, None]  # the loose ends face forward
+    ok = (skinpaint.from_ear(C, eyes) > 1.10).all(1)
+    return C[ok], (Nm / np.linalg.norm(Nm, axis=2, keepdims=True))[ok], (width * (0.60 + 0.40 * front) * rng.uniform(0.7, 1.2, n))[ok]
+
+
 def sides(H, eyes, n=560, length=0.030, seed=3, line=skinpaint.HAIRLINE, width=0.010, lift=0.18, back=0.8, gap=0.003, below=None, hat=None):
     """Head hair combed back over the ears and down the neck."""
     S = skinpaint.Sheet(H.P, H.N, H.mask)
@@ -260,10 +308,13 @@ def sides(H, eyes, n=560, length=0.030, seed=3, line=skinpaint.HAIRLINE, width=0
     return C[ok], Nm[ok], (width * rng.uniform(0.7, 1.2, n))[ok]
 
 
-def swept(H, eyes, to, n=420, seed=6, line=skinpaint.HAIRLINE, width=0.013, seg=6, gap=0.004, volume=0.008, edge=0.45, wild=0.05):
-    """Long hair combed from the hairline over the head and gathered at the point `to`."""
+def swept(H, eyes, to, n=420, seed=6, line=skinpaint.HAIRLINE, width=0.013, seg=6, gap=0.004, volume=0.008, edge=0.45, wild=0.05, part=0, low=0.45):
+    """Long hair combed from the hairline over the head and gathered at the point `to`.
+    low = how high the lower third of the locks lies, next to the rest. part = half the width of a parting in the middle: then each half is gathered on its own side, at `to` and its mirror image."""
     S = skinpaint.Sheet(H.P, H.N, H.mask)
     dens = skinpaint.hair_area(S, eyes, line)
+    if part:
+        dens = dens * skinpaint.step(part * 0.7, part * 1.3, np.abs(H.P[..., 0]))
     rim = dens * (1 - skinpaint.hair_area(S, eyes, [(a, h + 0.014) for a, h in line]))
     m = int(n * edge)
     u, v = (np.concatenate(q) for q in zip(scatter(H, dens, n - m, seed), scatter(H, rim, m, seed + 1)))
@@ -271,10 +322,13 @@ def swept(H, eyes, to, n=420, seed=6, line=skinpaint.HAIRLINE, width=0.013, seg=
     p, nr, *_ = H.at(u, v)
     x = p + nr * 0.0004
     to = np.asarray(to, float)
+    if part:
+        to = np.stack([np.sign(x[:, 0]) * to[0], np.full(n, to[1]), np.full(n, to[2])], 1)
     left = np.linalg.norm(to - x, axis=1)
     step_ = left * 1.22 / seg
     side = rng.normal(0, wild, n)
     g = gap * rng.uniform(0.6, 1.2, n)
+    lift = volume * np.where(rng.random(n) < 0.35, low, 1)  # a lower layer fills the room under the raised one
     out, nrm = [x.copy()], [nr]
     for s in range(1, seg + 1):
         t = s / seg
@@ -286,13 +340,60 @@ def swept(H, eyes, to, n=420, seed=6, line=skinpaint.HAIRLINE, width=0.013, seg=
         d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-6)
         go = np.minimum(step_, np.linalg.norm(to - x, axis=1))
         x = x + d * go[:, None]
-        high = 1 + volume / gap * np.sin(np.pi * min(t * 1.05, 1)) * np.clip((x[:, 2] - eyes[2]) / 0.08, 0.15, 1)
-        x, k = H.outside(x, g * high * min(1, 0.12 + 1.5 * t))
+        high = lift * np.sin(np.pi * min(t * 1.05, 1)) * np.clip((x[:, 2] - eyes[2]) / 0.08, 0.15, 1)
+        x, k = H.outside(x, (g + high) * min(1, 0.12 + 1.5 * t))
         out.append(x.copy())
         nrm.append(k)
     C = np.stack(out, 1)
     ok = (skinpaint.from_ear(C, eyes) > 1.15).all(1)  # over and behind the ears, never on them
     return C[ok], np.stack(nrm, 1)[ok], (width * rng.uniform(0.7, 1.2, n))[ok]
+
+
+def cap(H, eyes, to, line=skinpaint.HAIRLINE, gap=0.004, volume=0.008, n=26, rings=7, far=0.26):
+    """A closed layer under swept(), so that a gap between two locks shows hair and never their undersides."""
+    S = skinpaint.Sheet(H.P, H.N, H.mask)
+    k = np.nonzero(H.mask.ravel())[0][::11]
+    grows = skinpaint.hair_area(S, eyes, line).ravel()[k]
+    # walk from the bun straight over the head in every direction until the hair ends
+    x0, m0 = H.outside(np.asarray(to, float)[None], 0)
+    x0 = x0 - m0 * ((x0 - H.pts[H.tree.query(x0)[1]]) * m0).sum(1, keepdims=True)
+    e1 = np.cross(m0, (1.0, 0, 0))
+    e1 /= np.linalg.norm(e1)
+    e2 = np.cross(m0, e1)
+    a = np.linspace(0, 2 * np.pi, n + 1)[:-1, None]
+    d, x = np.cos(a) * e1 + np.sin(a) * e2, np.repeat(x0, n, 0)
+    step_, path, dens = 0.004, [x], [np.ones(n)]
+    for _ in range(int(far / step_)):
+        x = x + d * step_
+        i = H.tree.query(x)[1]
+        m = H.nrm[i]
+        x = x - m * ((x - H.pts[i]) * m).sum(1, keepdims=True)
+        d = d - m * (d * m).sum(1, keepdims=True)
+        d /= np.linalg.norm(d, axis=1, keepdims=True)
+        path.append(x)
+        dens.append(grows[i])
+    path, dens = np.stack(path, 1), np.stack(dens, 1)
+    out = dens < 0.6
+    end = np.where(out.any(1), out.argmax(1), out.shape[1]) - 3  # stop a little inside the hairline
+    end = np.minimum(end, np.roll(np.minimum(np.roll(end, 1), np.roll(end, -1)) + 8, 0)).clip(2)
+    X, M = [], []
+    for r in range(rings + 1):
+        f = end * r / rings
+        i = np.floor(f).astype(int)
+        q = path[np.arange(n), i] + (path[np.arange(n), np.minimum(i + 1, path.shape[1] - 1)] - path[np.arange(n), i]) * (f - i)[:, None]
+        t = 1 - r / rings  # 0 at the hairline, 1 at the bun, as in swept()
+        high = volume * 0.86 * np.sin(np.pi * min(t * 1.05, 1)) * np.clip((q[:, 2] - eyes[2]) / 0.08, 0.15, 1)
+        q, m = H.outside(q, (gap * 0.5 + high) * min(1, 0.05 + 1.5 * t))
+        X.append(q)
+        M.append(m)
+    X, M = np.stack(X, 1), np.stack(M, 1)
+    X, M = np.concatenate([X, X[:1]]), np.concatenate([M, M[:1]])
+    i = np.arange(n)[:, None] * (rings + 1) + np.arange(rings)[None]
+    F = np.stack([i, i + 1, i + rings + 2, i + rings + 1], -1).reshape(-1, 4)
+    c, u = SOLID, np.abs((np.arange(n + 1) / 2 + 0.5) % 2 - 1)  # there and back, half a lock per step
+    v = np.linspace(0.06, 0.94, rings + 1)
+    uv = np.stack(np.broadcast_arrays(c[0] + (c[2] - c[0]) * (0.06 + 0.88 * u[:, None]), c[1] + (c[3] - c[1]) * v[None]), -1)
+    return X.reshape(-1, 3), M.reshape(-1, 3), F, uv.reshape(-1, 2)
 
 
 def bun(centre, axis, r, n=120, seed=8, width=0.012, seg=8, depth=0.78, turns=0.62):
@@ -323,6 +424,32 @@ def bun(centre, axis, r, n=120, seed=8, width=0.012, seg=8, depth=0.78, turns=0.
     c = SOLID
     uv = np.stack([c[0] + (c[2] - c[0]) * (0.1 + 0.8 * b / 2.2), c[1] + (c[3] - c[1]) * (0.12 + 0.8 * np.abs(a / np.pi - 1))], -1)
     return (C, Nm, width * rng.uniform(0.7, 1.2, n)), (X.reshape(-1, 3), M.reshape(-1, 3), F, uv.reshape(-1, 2))
+
+
+def puff(centre, r, n=150, seed=9, width=0.030, seg=3, core=0.80, tall=1.0):
+    """A round puff of coiled hair. Returns the strands, and the closed shape inside them like bun()."""
+    rng = np.random.default_rng(seed)
+    i = np.arange(n) + 0.5
+    z, a = 1 - 2 * i / n, np.pi * (1 + 5 ** 0.5) * i
+    d = np.stack([np.sqrt(1 - z ** 2) * np.cos(a), np.sqrt(1 - z ** 2) * np.sin(a), z], 1) + rng.normal(0, 0.10, (n, 3))
+    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    side = np.cross(d, rng.normal(0, 1, (n, 3)))
+    side /= np.linalg.norm(side, axis=1, keepdims=True)
+    t = np.linspace(0, 1, seg + 1)[None, :, None]
+    k = r * rng.uniform(0.93, 1.07, (n, 1, 1))
+    # out of the middle, then leaning over so that the clumps overlap like shingles
+    C = d[:, None] * k * (0.62 + 0.42 * np.sin(t * 1.35)) + side[:, None] * k * 0.34 * t ** 1.4
+    ax = np.array([1, 1, tall])
+    Nm = C / np.linalg.norm(C, axis=2, keepdims=True)
+    p, q = np.meshgrid(np.linspace(0, 2 * np.pi, 19), np.linspace(0.02, np.pi - 0.02, 11))
+    M = np.stack([np.sin(q) * np.cos(p), np.sin(q) * np.sin(p), np.cos(q)], -1)
+    lump = 1 + 0.05 * np.sin(5 * p + 3 * q) * np.sin(q) + 0.04 * np.sin(3 * p - 7 * q) * np.sin(q)
+    j = np.arange(10)[:, None] * 19 + np.arange(18)[None]
+    F = np.stack([j, j + 19, j + 20, j + 1], -1).reshape(-1, 4)
+    c = SOLID
+    uv = np.stack([c[0] + (c[2] - c[0]) * (0.1 + 0.8 * q / np.pi), c[1] + (c[3] - c[1]) * (0.12 + 0.8 * np.abs(p / np.pi - 1))], -1)
+    X = M * (r * core * lump)[..., None] * ax
+    return (np.asarray(centre) + C * ax, Nm, width * rng.uniform(0.8, 1.2, n)), (np.asarray(centre) + X.reshape(-1, 3), M.reshape(-1, 3), F, uv.reshape(-1, 2))
 
 
 def solid(name, X, M, F, uv):

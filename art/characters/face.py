@@ -28,10 +28,11 @@ def moves(H, mix):
 
 
 def mouth(H):
-    """Teeth and tongue as one mesh. Texture: right half of the eye sheet."""
-    x, F, U, use = [], [], [], []
+    """Teeth and tongue as one mesh. The teeth use the right half of the eye sheet, the tongue (second material) the inside of
+    the mouth on the head sheet: with the eyes' wet coat it would mirror the sky."""
+    x, F, U, use, slot = [], [], [], [], []
     m = 0
-    for part, cell in (("helper-upper-teeth", (0.55, 0.55, 0.40, 0.18)), ("helper-lower-teeth", (0.55, 0.78, 0.40, 0.18)), ("helper-tongue", (0.55, 0.05, 0.40, 0.40))):
+    for part, cell in (("helper-upper-teeth", (0.55, 0.55, 0.40, 0.18)), ("helper-lower-teeth", (0.55, 0.78, 0.40, 0.18)), ("helper-tongue", (0.008, 0.008, 0.032, 0.032))):
         f, _ = human.part(part)
         i = np.unique(np.concatenate(f))
         r = {k: j for j, k in enumerate(i)}
@@ -44,12 +45,14 @@ def mouth(H):
         U.append(np.stack([cell[0] + cell[2] * q[:, 0], cell[1] + cell[3] * v], 1))
         F += [[r[k] + m for k in q_] for q_ in f]
         x.append(p), use.append(i)
+        slot += [int(part == "helper-tongue")] * len(f)
         m += len(i)
     uv = np.concatenate(U)
     me = bpy.data.meshes.new("mouth")
     me.from_pydata(np.concatenate(x).tolist(), [], F)
     l = me.uv_layers.new(name="UVMap")
     l.uv.foreach_set("vector", uv[np.concatenate(F)].astype(np.float32).ravel())
+    me.polygons.foreach_set("material_index", slot)
     me.update()
     me.shade_smooth()
     o = bpy.data.objects.new("mouth", me)
@@ -57,8 +60,8 @@ def mouth(H):
     return o, np.concatenate(use)
 
 
-def sheet(eye, enamel="#c9b89a", gum="#8c4a46"):
-    """Eye on the left, teeth and tongue on the right."""
+def sheet(eye, enamel=("#cbbb9d", "#9c8d72"), gum="#8c4a46"):
+    """Eye on the left, teeth on the right: the upper row, then the lower row, which always lies in the shade of the mouth."""
     import skinpaint
     import tex
     n = eye.shape[0]
@@ -69,13 +72,13 @@ def sheet(eye, enamel="#c9b89a", gum="#8c4a46"):
     c = lambda h: skinpaint.rgb(h).astype(np.float32)
     P = np.stack([x * 60, v * 60, 0 * x], -1)
     t = c(gum) * (1 + 0.10 * tex.noise(P, 1.5, 1, 3))[..., None]
-    for v0 in (0.55, 0.78):
+    for v0, white in zip((0.55, 0.78), enamel):
         e = (v - v0) / 0.18
         k = skinpaint.step(0.66, 0.50, e)[..., None]
         gap = np.abs(np.mod((x - 0.55) / 0.40 * 14, 1) - 0.5)
-        dark = (0.62 + 0.38 * skinpaint.step(0.5, 0.42, gap))[..., None]
+        dark = (0.80 + 0.20 * skinpaint.step(0.5, 0.44, gap))[..., None]
         inn = ((e > -0.1) & (e < 1.1))[..., None]
-        t = np.where(inn, t * (1 - k) + c(enamel) * dark * k, t)
+        t = np.where(inn, t * (1 - k) + c(white) * dark * k, t)
     m = (x > 0.51)[..., None]
     return np.where(m, t, out)
 

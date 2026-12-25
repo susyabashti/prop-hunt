@@ -19,7 +19,9 @@ source file.
 | Hunter | State |
 | :--- | :--- |
 | The Marshal | Finished, waiting for approval |
-| Nonna, the Tinker, the Harbormaster | To be built the same way |
+| Nonna | Finished, waiting for approval |
+| The Tinker | Finished, waiting for approval |
+| The Harbormaster | Finished, waiting for approval |
 
 Finished files are exported to [`content/characters/`](../../content/) once their look is approved.
 
@@ -37,7 +39,10 @@ python art/characters/tools/show.py marshal look.png --yaw 0,90,180
 ```
 
 The clothes are cut and draped on the first run and kept in `build/characters/`. After a change to a
-Hunter's `clothes.py`, add `--clothes` to make them again.
+Hunter's `clothes.py`, add `--clothes` to make them all again. To drape only some pieces, name them first in a
+run of their own: `build.py nonna --drape shawl,apron`.
+
+Look at the draped cloth without paint with `tools/drape.py`, and at a head with `tools/bust.py`.
 
 ## Rules each Hunter keeps
 

@@ -41,12 +41,12 @@ def layout(vt, isl):
     m = isl == 2  # inside of the mouth
     out[m] = (vt[m] - [0.755, 0.008]) * 0.60 + MOUTH_AT
     m = isl == 3  # nape: from the body island
-    out[m] = (vt[m] - [0.25, 0.86]) * 0.29 + NAPE_AT
+    out[m] = (vt[m] - [0.25, 0.86]) * 0.20 + NAPE_AT
     return out
 
 
 EAR = ([0.83, 0.835], [0.83, 0.005])
-MOUTH_AT, NAPE_AT = [0.004, 0.004], [0.004, 0.93]
+MOUTH_AT, NAPE_AT = [0.004, 0.004], [0.012, 0.957]  # clear of the scalp
 
 
 def islands(f, ft):
@@ -112,13 +112,13 @@ def subdivide(o, level):
     return x.reshape(-1, 3), n.reshape(-1, 3), T.reshape(-1, 3), uv.reshape(-1, 2)[L]
 
 
-def maps(H, res, B=None):
-    """Position and normal of every texel of the head sheet. With the bones B, the bare forearms are part of it."""
+def maps(H, res, B=None, bare=(0.23, 1.02)):
+    """Position and normal of every texel of the head sheet. With the bones B, the bare part of the arms is on it too."""
     import tex
     F, FT, uv = build(H)
     if B is not None:
         n = len(uv)
-        G, GT, uv2 = arms(H, B)
+        G, GT, uv2 = arms(H, B, *bare)
         more = uv2[len(human.base()[1]):]
         off = n - len(human.base()[1])
         uv = np.concatenate([uv, more])
@@ -135,28 +135,34 @@ def maps(H, res, B=None):
 # ---------------------------------------------------------------- bare forearms share the sheet with the head
 
 def arms(H, B, start=0.23, end=1.02):
-    """Faces of both forearms, from below the elbow to just inside the glove, placed in the free strip on the right."""
+    """Faces of both arms between the sleeve and the glove, placed in the free strip on the right.
+    start, end = where, in lengths of the forearm from the elbow; less than 0 is above the elbow."""
     import skel
     f, ft = human.part("body")
     _, vt, *_ = human.base()
     W, names = skel.weights()
     F, FT, uv = [], [], vt.copy()
     for s, v0 in (("l", 0.52), ("r", 0.23)):
-        i = names.index("lowerarm_" + s)
-        a, b = B["lowerarm_" + s][1], B["lowerarm_" + s][2]
+        a, b, top = B["lowerarm_" + s][1], B["lowerarm_" + s][2], B["upperarm_" + s][1]
         L = np.linalg.norm(b - a)
-        d = (b - a) / L
-        e1 = np.cross(d, [0, -1, 0])
-        e1 /= np.linalg.norm(e1)
-        e2 = np.cross(d, e1)
+        mine = W[:, [names.index(k + s) for k in ("upperarm_", "lowerarm_", "hand_")]].sum(1)
+        ax = []
+        for d in ((a - top) / np.linalg.norm(a - top), (b - a) / L):  # above and below the elbow
+            e1 = np.cross(d, [0, -1, 0])
+            e1 /= np.linalg.norm(e1)
+            ax.append((d, e1, np.cross(d, e1)))
+        bend = ax[0][0] + ax[1][0]
+        place = {}
+        for j in np.unique([i for q in f for i in q]):
+            p = H.x[j] - a
+            d, e1, e2 = ax[int(p @ bend > 0)]
+            place[j] = p @ d / L, np.arctan2(p @ e2, p @ e1), np.linalg.norm(np.cross(p, d)), mine[j]
         new = {}
         for q, t in zip(f, ft):
-            c = H.x[q].mean(0)
-            k = (c - a) @ d / L
-            if not (start < k < end) or np.linalg.norm(np.cross(c - a, d)) > 0.075:
+            k, _, far, me = np.mean([place[j] for j in q], 0)
+            if not (start < k < end) or far > 0.075 or me < 0.6:
                 continue
-            ang = [np.arctan2((H.x[j] - a) @ e2, (H.x[j] - a) @ e1) for j in q]
-            ang = np.array(ang)
+            ang = np.array([place[j][1] for j in q])
             if np.ptp(ang) > np.pi:
                 ang[ang < 0] += 2 * np.pi
             T = []
@@ -168,6 +174,6 @@ def arms(H, B, start=0.23, end=1.02):
             F.append(q)
             FT.append(T)
         if new:
-            P = np.array([[0.845 + 0.125 * ((H.x[j] - a) @ d / L - start) / (end - start), v0 + 0.25 * (an + np.pi) / (2.5 * np.pi)] for j, an in new])
+            P = np.array([[0.845 + 0.125 * (place[j][0] - start) / (end - start), v0 + 0.25 * (an + np.pi) / (2.5 * np.pi)] for j, an in new])
             uv = np.concatenate([uv, P])
     return F, FT, uv

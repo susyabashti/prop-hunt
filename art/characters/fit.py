@@ -49,8 +49,8 @@ def tuck(x, F, over, gap=0.0035, reach=0.06, only=None):
     return x + push, k
 
 
-def gloves(H, B, thick=0.0021, loose=0.0040):
-    """Thin leather work gloves that end just past the wrist."""
+def gloves(H, B, thick=0.0021, loose=0.0040, start=0.86, full=(1.02, 0.88)):
+    """Gloves of a thin material. start = how far down the forearm they begin; `loose` is added at the cuff, fading in over `full`."""
     names = skel.weights()[1]
     n = {k: i for i, k in enumerate(names)}
     hand = {s: [i for i, k in enumerate(names) if k.endswith("_" + s) and k.split("_")[0] in ("hand", "thumb", "index", "middle", "ring", "pinky")] for s in "lr"}
@@ -58,7 +58,7 @@ def gloves(H, B, thick=0.0021, loose=0.0040):
     def keep(p, q):
         w = skel.weights()[0][q].mean(0)
         for s in "lr":
-            if w[hand[s]].sum() > 0.5 or (w[n["lowerarm_" + s]] > 0.3 and frac(p, B, "lowerarm_" + s) > 0.86):
+            if w[hand[s]].sum() > 0.5 or (w[n["lowerarm_" + s]] > 0.3 and frac(p, B, "lowerarm_" + s) > start):
                 return True
         return False
     x, F, W = c.surface(H, 1, keep)
@@ -67,5 +67,5 @@ def gloves(H, B, thick=0.0021, loose=0.0040):
     t = np.where(x[:, 0] > 0, frac(x, B, "lowerarm_l"), frac(x, B, "lowerarm_r"))
     y = c.relax(x, F, 2, 0.5)
     N = c.normals(y, F)
-    cuff = step(1.02, 0.88, t)
+    cuff = step(*full, t)
     return dict(x=y + N * (thick + loose * cuff)[:, None], F=F, W=W, rest=y, t=t)

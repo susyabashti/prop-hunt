@@ -6,7 +6,6 @@ import fit
 import pbd
 import shapes
 import skel
-import tex
 import where
 from hunters.marshal import body as body_
 from skinpaint import step
