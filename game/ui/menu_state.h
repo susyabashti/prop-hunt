@@ -41,6 +41,8 @@ struct MenuState {
     std::string problem;              // Why a match ended or never began. Shown until the next one starts.
 
     int displays_hz = 120;            // How often this display refreshes.
+    bool display_is_bright = true;    // It can show more than white, for HDR.
+    bool can_make_frames = true;      // This computer can make frames in between.
     int frames_a_second = 0;          // How fast the game is drawing. 0 while not known.
     std::string computer = "Mac";     // "Tuned for your Mac"
 };

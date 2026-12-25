@@ -6,9 +6,6 @@
 namespace ph {
 namespace {
 
-// How much smoke may be drawn in one frame, in screens covered once at the size of the smaller picture.
-constexpr float kMostSmoke = 0.50f;
-
 // Drawing smoke like something solid slows the main pass down, so it has to hide at least this much of the screen.
 constexpr float kWorthAWall = 0.05f;
 bool has_wall(const SpriteLayers& l) { return l.smoke > 0 && l.hidden >= kWorthAWall; }
@@ -103,7 +100,7 @@ void EffectsRenderer::update(const Scene& scene, const GpuFrame& frame, float ey
     layers_[slot] = {};
     if (!scene.sprites.empty()) {
         const auto sprites = static_cast<GpuSprite*>(sprites_[slot].contents);
-        SpriteLayers& l = layers_[slot] = arrange_sprites(scene.sprites, frame, last_, kMostSmoke, sprites, kMostSprites);
+        SpriteLayers& l = layers_[slot] = arrange_sprites(scene.sprites, frame, last_, most_smoke_, sprites, kMostSprites);
         keep_from_glaring(sprites, l.flat + l.smoke + l.sharp, eye);
     }
     last_ = layers_[slot];

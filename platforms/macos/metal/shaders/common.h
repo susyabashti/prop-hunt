@@ -118,7 +118,7 @@ inline float sun_visible_in(int c, float3 p, float3 n, float2x2 turn, depth2d_ar
     float4x4 m = f.shadow_matrix[c];
     float3 q = (m * float4(lifted, 1)).xyz;
     float2 uv = float2(q.x, -q.y) * 0.5f + 0.5f;
-    float to_uv = 1.f / (texel * 2048.f);
+    float to_uv = 1.f / (texel * float(map.get_width()));
     float range = 1.f / length(float3(m[0][2], m[1][2], m[2][2]));
     float bias = texel * 0.6f / range;
 
