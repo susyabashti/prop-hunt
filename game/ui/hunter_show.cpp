@@ -23,7 +23,9 @@ StageView picker_view(const Interface::OnShow& on_show, float head) {
 
 StageView portrait_view(float head) {
     constexpr float kWide = 374;
-    return picker_view({.hunter = 0, .turned = -9, .near = 0.74f, .screen = {510, 70, kWide, kWide * kHunterFaceSize.y / kHunterFaceSize.x}}, head);
+    StageView v = picker_view({.hunter = 0, .turned = -9, .near = 0.74f, .screen = {510, 70, kWide, kWide * kHunterFaceSize.y / kHunterFaceSize.x}}, head);
+    v.weapon = false;
+    return v;
 }
 
 void HunterShow::load(const Interface& ui, const Wanted& what) {
