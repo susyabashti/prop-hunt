@@ -1,8 +1,10 @@
 # Pictures the interface shows
 
-Weapons, weapon finishes, gloves, maps and the plaza behind the menus, from the approved
-[menu and match screens](https://claude.ai/artifact/JuBdiM7xqkWygUjtF5xpF1). They are renders of the
-project's own models and scenes.
+Weapons, weapon finishes, gloves, maps and the plaza behind the menus. They are renders of the project's own
+models and scenes. The maps, the gloves and the plaza are from the approved
+[menu and match screens](https://claude.ai/artifact/JuBdiM7xqkWygUjtF5xpF1). `python game_pictures.py` in
+`art/weapons` draws the weapons and finishes from the finished models. Run it again when one changes, and put
+the sizes it prints into `game/ui/catalogue.cpp`.
 
 | Files | What they show |
 | --- | --- |
