@@ -24,7 +24,7 @@ into about 60 bytes and back.
   game. "Hold to talk" keeps that short.
 - **Nobody can be muted one by one yet.** The volume of all voices can be turned down. This has to come before
   strangers can meet in a match.
-- **Licences.** Opus and netcode ask for their licence texts to come with the app. That is open until the first release.
+- **Licences.** Opus asks for its licence text to come with the app. It is in `content/licences/`, with all the others.
 
 ## What would change our minds
 

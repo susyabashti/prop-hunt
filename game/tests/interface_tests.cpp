@@ -7,6 +7,7 @@
 #include <set>
 
 #include "check.h"
+#include "core/json.h"
 #include "ui/interface.h"
 #include "ui/sample_match.h"
 
@@ -426,6 +427,27 @@ void actions_have_sounds() {
     }
 }
 
+// The list that the app shows, and the texts that have to come with it.
+void licences_are_complete() {
+    const auto read = [](const std::string& name) {
+        std::ifstream in(PH_CONTENT "/" + name, std::ios::binary);
+        return std::string(std::istreambuf_iterator<char>(in), {});
+    };
+    Json list;
+    std::string error;
+    CHECK(Json::parse(read("licences/licences.json"), list, error), "%s", error.c_str());
+    std::set<std::string> ids;
+    for (const Json& e : list["entries"].items) {
+        const std::string& id = e["id"].text;
+        CHECK(ids.insert(id).second, "%s is there twice", id.c_str());
+        for (const char* field : {"name", "by", "use", "licence", "url"}) CHECK(!e[field].text.empty(), "%s has no %s", id.c_str(), field);
+        // Only what is in the public domain may do without.
+        const bool free = e["licence"].text.find("ublic domain") != std::string::npos;
+        CHECK(free ? !e["text"] : read(e["text"].text).size() > 500, "the licence of %s is missing", id.c_str());
+    }
+    for (const char* id : {"jolt", "netcode", "libsodium", "opus", "stb-vorbis", "lilita-one", "nunito"}) CHECK(ids.contains(id), "%s is not in the list", id);
+}
+
 }  // namespace
 
 int main() {
@@ -449,6 +471,7 @@ int main() {
     problems_are_shown_once();
     settings_survive_saving();
     keys_never_clash();
+    licences_are_complete();
     quick_presses_count();
     actions_have_sounds();
     return report();

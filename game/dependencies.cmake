@@ -1,6 +1,15 @@
 # Open source libraries the shared game uses. Fetched once at configure time, pinned by hash.
 include(FetchContent)
 
+# The app ships the licence texts in content/licences. This notices when a new version brings another one.
+function(expect_licence ours theirs)
+  file(SHA256 ${PROJECT_SOURCE_DIR}/content/licences/${ours} here)
+  file(SHA256 ${theirs} there)
+  if(NOT here STREQUAL there)
+    message(FATAL_ERROR "content/licences/${ours} is not the text in ${theirs}. Copy the new one, and check licences.json.")
+  endif()
+endfunction()
+
 # Jolt Physics: solid shapes, and the questions movement and shooting ask about them.
 set(GENERATE_DEBUG_SYMBOLS OFF CACHE BOOL "" FORCE)
 set(OVERRIDE_CXX_FLAGS OFF CACHE BOOL "" FORCE)
@@ -25,6 +34,7 @@ FetchContent_Declare(JoltPhysics
   SOURCE_SUBDIR Build
   EXCLUDE_FROM_ALL SYSTEM)
 FetchContent_MakeAvailable(JoltPhysics)
+expect_licence(jolt.txt ${joltphysics_SOURCE_DIR}/LICENSE)
 
 # stb_vorbis: reads the game's sounds. One file in the public domain.
 FetchContent_Declare(stb_vorbis
@@ -46,3 +56,4 @@ FetchContent_Declare(opus
   URL_HASH SHA256=6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1
   EXCLUDE_FROM_ALL SYSTEM)
 FetchContent_MakeAvailable(opus)
+expect_licence(opus.txt ${opus_SOURCE_DIR}/COPYING)

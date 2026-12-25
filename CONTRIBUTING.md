@@ -36,3 +36,5 @@ Intel Mac and once on Apple silicon. It takes 4 to 10 minutes.
   renders or exports that a script in the repo can recreate.
 - This repository is public. Never commit keys, tokens, personal data, or art, fonts and sounds
   we do not have the right to publish.
+- Whatever we ship that others made has an entry in `content/licences/licences.json`, with the text of its licence
+  beside it unless it is in the public domain. The app shows this list.

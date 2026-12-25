@@ -1,0 +1,117 @@
+{
+ "format": 1,
+ "entries": [
+  {
+   "id": "jolt",
+   "name": "Jolt Physics",
+   "by": "Jorrit Rouwe",
+   "use": "What is solid, and what a shot meets",
+   "licence": "MIT License",
+   "url": "https://github.com/jrouwe/JoltPhysics",
+   "text": "licences/jolt.txt"
+  },
+  {
+   "id": "netcode",
+   "name": "netcode",
+   "by": "Más Bandwidth LLC",
+   "use": "Encrypted connections to a match",
+   "licence": "BSD 3-Clause License",
+   "url": "https://github.com/mas-bandwidth/netcode",
+   "text": "licences/netcode.txt"
+  },
+  {
+   "id": "libsodium",
+   "name": "libsodium",
+   "by": "Frank Denis",
+   "use": "The encryption inside netcode",
+   "licence": "ISC License",
+   "url": "https://libsodium.org",
+   "text": "licences/libsodium.txt"
+  },
+  {
+   "id": "opus",
+   "name": "Opus",
+   "by": "Xiph.Org, Skype Limited, Octasic and others",
+   "use": "Team voice",
+   "licence": "BSD 3-Clause License",
+   "url": "https://opus-codec.org",
+   "text": "licences/opus.txt"
+  },
+  {
+   "id": "stb-vorbis",
+   "name": "stb_vorbis",
+   "by": "Sean Barrett",
+   "use": "Reads sounds and music",
+   "licence": "MIT License",
+   "url": "https://github.com/nothings/stb",
+   "text": "licences/stb-vorbis.txt"
+  },
+  {
+   "id": "lilita-one",
+   "name": "Lilita One",
+   "by": "Juan Montoreano",
+   "use": "Headings",
+   "licence": "SIL Open Font License 1.1",
+   "url": "https://fonts.google.com/specimen/Lilita+One",
+   "text": "ui/fonts/lilita-one-license.txt"
+  },
+  {
+   "id": "nunito",
+   "name": "Nunito",
+   "by": "The Nunito Project Authors",
+   "use": "Everything else you read",
+   "licence": "SIL Open Font License 1.1",
+   "url": "https://github.com/googlefonts/nunito",
+   "text": "ui/fonts/nunito-license.txt"
+  },
+  {
+   "id": "webxr-hand",
+   "name": "WebXR Input Profiles",
+   "by": "Amazon and contributors",
+   "use": "The hand that our gloves were shaped on",
+   "licence": "MIT License",
+   "url": "https://github.com/immersive-web/webxr-input-profiles",
+   "text": "licences/webxr-hand.txt"
+  },
+  {
+   "id": "makehuman",
+   "name": "MakeHuman",
+   "by": "The MakeHuman Community and Mika Suominen",
+   "use": "The bodies and faces that our Hunters were shaped on",
+   "licence": "CC0 1.0, public domain",
+   "url": "https://static.makehumancommunity.org"
+  },
+  {
+   "id": "firearm-sounds",
+   "name": "The Free Firearm Sound Library",
+   "by": "Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney",
+   "use": "Recordings in the sounds of weapons",
+   "licence": "CC0 1.0, public domain",
+   "url": "https://opengameart.org/content/the-free-firearm-sound-library"
+  },
+  {
+   "id": "vsco",
+   "name": "VSCO 2 Community Edition and Versilian Community Sample Library",
+   "by": "Versilian Studios and contributors",
+   "use": "Instruments in the music",
+   "licence": "CC0 1.0, public domain",
+   "url": "https://versilian-studios.com/vsco-community/"
+  },
+  {
+   "id": "kenney",
+   "name": "Kenney audio packs and OpenGameArt",
+   "by": "Kenney and rubberduck",
+   "use": "Recordings in the sounds of things",
+   "licence": "CC0 1.0, public domain",
+   "url": "https://kenney.nl/assets/category:Audio"
+  },
+  {
+   "id": "whistles",
+   "name": "People whistling, on Wikimedia Commons",
+   "by": "TwoWings, stilgar, Makemi and El aprendelenguas",
+   "use": "The whistles",
+   "licence": "Public domain",
+   "url": "https://commons.wikimedia.org/wiki/Category:Whistling"
+  }
+ ]
+}
