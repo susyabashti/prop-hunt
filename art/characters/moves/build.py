@@ -79,7 +79,8 @@ def main(model, weapons, out, *only):
     right = ["hand_r", *ARM["r"][4:]]
     still = lambda p: [p, p]
     over = lambda f, seconds, fps=30: [f(t) for t in np.linspace(0, seconds, max(2, round(seconds * fps) + 1))]
-    quiet = lambda arms=False: stand.stance(b, arms=arms)
+    calm = {arms: stand.stance(b, arms=arms) for arms in (False, True)}
+    quiet = lambda arms=False: copy.deepcopy(calm[arms])
     n = 1.6
     add("dazzled", over(lambda t: arms.dazzled(b, quiet, t, n), n, 15), dict(length=n), TRUNK + ARM["l"])
     for gun, kind in arms.KINDS.items():

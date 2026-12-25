@@ -64,11 +64,17 @@ def to_quat(R):
     return (q if q[3] >= 0 else -q) / np.linalg.norm(q)
 
 
+def cross(a, b):
+    """np.cross for two directions, many times quicker."""
+    (x, y, z), (u, v, w) = a.tolist(), b.tolist()
+    return np.array([y * w - z * v, z * u - x * w, x * v - y * u])
+
+
 def frame(a, b):
     """Three axes from a main direction and a second one."""
     a = unit(a)
     b = unit(b - a * (b @ a))
-    return np.stack([a, b, np.cross(a, b)], 1)
+    return np.stack([a, b, cross(a, b)], 1)
 
 
 def carry(a0, b0, a1, b1):
@@ -231,8 +237,8 @@ class Body:
         E = S + d * n
         u0, l0 = self.offset(upper, lower), self.offset(lower, end)
         # The hinge, as the model was built. A leg is almost straight there, so its own bend says little.
-        h0 = np.cross(FRONT, u0 + l0) if upper.startswith("thigh") else np.cross(u0, l0)
-        h = np.cross(side, d)
+        h0 = cross(FRONT, u0 + l0) if upper.startswith("thigh") else cross(u0, l0)
+        h = cross(side, d)
         pose.D[upper] = carry(u0, h0, J - S, h)
         pose.D[lower] = carry(l0, h0, E - J, h)
         return far
