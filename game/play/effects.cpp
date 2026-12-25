@@ -471,7 +471,7 @@ void Effects::hit(float3 at, float3 normal, Material material, int form) {
     m.wears_from = 0;
     add(m);
     m.kind = PH_SPRITE_FLARE;
-    m.at = at + normal * 0.05f;
+    m.at = at + normal * 0.16f;  // In front of its own dust.
     m.glow = float3(1, 0.80f, 0.50f) * 16.f;
     m.colour = float3(6.f);
     m.from = 0.12f;

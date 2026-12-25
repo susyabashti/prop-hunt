@@ -146,12 +146,15 @@ constant constexpr float kInFront = 1.015f;  // Smoke stays this much nearer tha
 
 vertex WholeVertex smoke_start_vertex(uint vid [[vertex_id]]) { return {float4(float2((vid << 1) & 2, vid & 2) * 2 - 1, 0.5f, 1)}; }
 
+// Depth grows towards the eye. This is just in front of something, and never so near that the screen cuts it off.
+inline float in_front_of(float depth) { return min(depth * kInFront, 0.4999f); }
+
 // Before any smoke: how deep the scene is at each point. Something thin or the edge of something counts as not there, so
 // the smoke behind it goes on under it. smoke_over_fragment cuts it out again, at full size.
 struct SmokeStart {
     half4 colour [[color(0)]];
     float place [[color(1)]];
-    float surface [[color(2)]];
+    float4 scene [[color(2)]];  // How deep it is, and its closest part. Then what smoke_fragment adds up.
 };
 fragment SmokeStart smoke_start_fragment(WholeVertex in [[stage_in]], constant SmokeArea& area [[buffer(5)]], depth2d<float> depth [[texture(7)]]) {
     constexpr sampler nearest(filter::nearest, address::clamp_to_edge);
@@ -164,37 +167,47 @@ fragment SmokeStart smoke_start_fragment(WholeVertex in [[stage_in]], constant S
     // On a floor or a wall these numbers change evenly, however steeply it is seen. There the middle is exact.
     const bool even = abs(dot(a + b + c + d, float4(1.f / 16)) - middle) < 0.01f * middle && closest - farthest < 0.3f * middle;
     const float surface = even ? middle : farthest;
-    return {half4(0), min(surface * kInFront, 0.4999f), surface};
+    return {half4(0), in_front_of(surface), float4(surface, even ? middle : closest, 0, in_front_of(surface))};
 }
 
 // The nearest is drawn first and `before` holds what is there so far, so each adds what still shows through. `place`
-// is how far away it is, averaged by how much each part of it shows.
+// is how far away it is, averaged by how much each part of it shows. Where most of it is in front of the closest thing
+// there, it all goes in front, or the edge of that thing would show through as a line.
 struct SmokeOut {
     half4 colour [[color(0)]];
     float place [[color(1)]];
+    float4 scene [[color(2)]];  // Adds up how much shows in front of the closest thing, and the average place.
 };
 inline float shows(float4 c) { return c.w + 0.25f * luminance(c.xyz); }
 
-fragment SmokeOut smoke_fragment(SpriteVertex in [[stage_in]], half4 before [[color(0)]], float place [[color(1)]], float surface [[color(2)]],
+fragment SmokeOut smoke_fragment(SpriteVertex in [[stage_in]], half4 before [[color(0)]], float place [[color(1)]], float4 scene [[color(2)]],
                                  const device GpuSprite* sprites [[buffer(4)]], constant GpuFrame& f [[buffer(2)]], texture2d<float> billow [[texture(8)]]) {
-    if (before.w > 0.99h) return {before, place};
+    if (before.w > 0.99h) return {before, place, scene};
     const GpuSprite s = sprites[in.which];
     const int kind = int(s.look.x);
-    const float behind = f.camera_near.w / max(surface, 1e-6f), bulge = sprite_bulge(kind, in.p, s.at_size.w);
+    const float bulge = sprite_bulge(kind, in.p, s.at_size.w);
     // A ring on the ground is right at the surface, so it needs some room.
-    const float gap = behind - in.away + (kind == PH_SPRITE_SHOCK ? 0.03f + 0.015f * in.away : bulge);
-    if (gap <= 0) return {before, place};
+    const float2 gaps = f.camera_near.w / max(scene.xy, 1e-6f) - in.away + (kind == PH_SPRITE_SHOCK ? 0.03f + 0.015f * in.away : bulge);
+    if (gaps.x <= 0) return {before, place, scene};
     float4 c;
     if (kind == PH_SPRITE_PUFF) c = shade_puff(in.p, billow_at(in, s, billow), s.colour, s.glow.w, s.look.y, light_on(in));
     else if (kind == PH_SPRITE_WISP) c = shade_wisp(in.p, billow_at(in, s, billow), s.colour, s.look.y, light_on(in));
     else if (kind == PH_SPRITE_GLOW) c = shade_glow(in.p, s.glow.xyz, s.look.y);
     else if (kind == PH_SPRITE_SHOCK) c = shade_shock(in.p, billow_at(in, s, billow), s.glow.xyz, s.colour.w, s.look.y);
     else c = shade_flare(in.p, billow_at(in, s, billow), s.glow.xyz, s.colour.x, s.look.z, s.look.y);
-    c *= sprite_fade(kind, s.at_size.w, gap, in.away) * float(1 - before.w);
+    const float fade = sprite_fade(kind, s.at_size.w, gaps.x, in.away);
+    c *= fade * float(1 - before.w);
     c.xyz = seen_through_air(in, c);
     const half4 after = before + half4(c);
-    const float here = clamp(f.camera_near.w / max(in.away - 0.5f * bulge, 0.05f), min(surface * kInFront, 0.4999f), 0.4999f);
-    return {after, mix(place, here, saturate(shows(c) / max(shows(float4(after)), 1e-4f)))};
+    const float part = shows(c), all = max(shows(float4(after)), 1e-4f);
+    // Light has no place of its own. It counts as being on what it falls on.
+    const bool light = kind == PH_SPRITE_GLOW || kind == PH_SPRITE_FLARE || kind == PH_SPRITE_SHOCK;
+    const float here = light ? in_front_of(scene.x) : clamp(f.camera_near.w / max(in.away - 0.5f * bulge, 0.05f), in_front_of(scene.x), 0.4999f);
+    if (gaps.y > 0) scene.z += part * saturate(sprite_fade(kind, s.at_size.w, gaps.y, in.away) / max(fade, 1e-4f));
+    scene.w = mix(scene.w, here, saturate(part / all));
+    // Compared as the eye sees it. A bang is so bright that all else would count for nothing.
+    const bool covers = scene.z / (1 + scene.z) > 0.45f * all / (1 + all);
+    return {after, covers ? max(scene.w, in_front_of(scene.y)) : scene.w, scene};
 }
 
 // --- That picture on the main one ---

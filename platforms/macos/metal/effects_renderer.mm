@@ -9,8 +9,8 @@ namespace {
 // How much smoke may be drawn in one frame, in screens covered once at the size of the smaller picture.
 constexpr float kMostSmoke = 0.50f;
 
-// Of the smaller picture: the smoke itself, how far away it is, and how deep the scene is.
-constexpr MTLPixelFormat kSmokeFormats[3] = {MTLPixelFormatRGBA16Float, MTLPixelFormatR16Float, MTLPixelFormatR32Float};
+// Of the smaller picture: the smoke itself, how far away it is, and what is only needed while it is drawn.
+constexpr MTLPixelFormat kSmokeFormats[3] = {MTLPixelFormatRGBA16Float, MTLPixelFormatR16Float, MTLPixelFormatRGBA16Float};
 
 // The same layout as in shaders/effects.metal.
 struct SmokeArea {
@@ -62,7 +62,6 @@ bool EffectsRenderer::start(id<MTLDevice> device, id<MTLLibrary> library, id<MTL
     d.rasterSampleCount = 1;
     for (NSUInteger i = 0; i < 3; ++i) d.colorAttachments[i].pixelFormat = kSmokeFormats[i];
     start_ = pipeline(@"Scene behind the smoke", [library newFunctionWithName:@"smoke_start_vertex"], [library newFunctionWithName:@"smoke_start_fragment"]);
-    d.colorAttachments[2].writeMask = MTLColorWriteMaskNone;
     if (start_) smoke_ = pipeline(@"Smoke", function(@"sprite_vertex", 1), function(@"smoke_fragment", 1));
     if (!smoke_) return false;
 
@@ -87,7 +86,7 @@ void EffectsRenderer::resize(uint32_t width, uint32_t height) {
     width_ = width, height_ = height;
     for (NSUInteger i = 0; i < 3; ++i) {
         MTLTextureDescriptor* d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:kSmokeFormats[i] width:(width + 1) / 2 height:(height + 1) / 2 mipmapped:NO];
-        const bool kept = i < 2;  // The depth of the scene is only needed while the smoke is drawn.
+        const bool kept = i < 2;
         d.usage = kept ? MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead : MTLTextureUsageRenderTarget;
         d.storageMode = kept ? MTLStorageModePrivate : MTLStorageModeMemoryless;
         smoke_pictures_[i] = [device_ newTextureWithDescriptor:d];
