@@ -17,7 +17,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from kit import bank, dsp, sources  # noqa: E402
 
-MODULES = [m for m in ("whistles", "guns", "handling", "weapons", "impacts", "movement", "actions", "interface", "places", "slides", "music") if (HERE / f"{m}.py").exists()]
+MODULES = [m for m in ("whistles", "guns", "handling", "weapons", "impacts", "movement", "actions", "interface", "places", "slides", "breathing", "music") if (HERE / f"{m}.py").exists()]
 CONTENT = HERE.parents[1] / "content" / "audio"
 for _m in MODULES:
     importlib.import_module(_m)

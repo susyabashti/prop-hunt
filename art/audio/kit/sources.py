@@ -72,7 +72,7 @@ LIBRARIES = {
         folders=["/licenses/lavender-cc0-sounds/LICENSE"] + [f"/sounds/lavender-cc0-sounds/{pack}/" for pack in (
             "25-CC0-mud-sfx", "40-cc0-water-splash-slime-sfx", "75-cc0-breaking-falling-hit-sfx", "80-CC0-RPG-SFX", "100-cc0-sfx-2", "100-CC0-wood-metal-SFX")]),
     "freesound": dict(
-        title="Recordings from Freesound", by="JakLocke (Bullets dropping to floor 3), rakurka (Incoming Ricochets), lsprice (los33), jorickhoofd (Dropping glass shard 4), Troutpack (glass fall break), chris_81, wavecal22, LampEight, gevaroy, Pablobd, craigsmith, mickyman5000, nellylongarms, Sheyvan, martian, simon.danielsson and vero.marengere",
+        title="Recordings from Freesound", by="JakLocke (Bullets dropping to floor 3), rakurka (Incoming Ricochets), lsprice (los33), jorickhoofd (Dropping glass shard 4), Troutpack (glass fall break), chris_81, wavecal22, LampEight, gevaroy, Pablobd, craigsmith, mickyman5000, nellylongarms, Sheyvan, martian, simon.danielsson, nicktermer and vero.marengere",
         page="https://huggingface.co/datasets/benjamin-paine/freesound-laion-640k", licence="CC BY 4.0 (JakLocke, jorickhoofd, Troutpack), CC BY 3.0 (rakurka, lsprice), CC0 1.0 (the others). Cut and filtered here.", named=True,
         rows={  # Where each is kept in that public copy of Freesound's free recordings: https://freesound.org/s/<number>
             "388051.flac": ("train", 329, "a40ad54bd7ab343474aaa7eac53485147c6a5ff6c58fadff56b11be8dadc1bca"),
@@ -94,6 +94,8 @@ LIBRARIES = {
             "460697.flac": ("test", 1065, "19bd23c5ff6c7197765d30861d8531a449e365c70d90f5376d9f8470bf1d33d6"),  # General-007, by simon.danielsson, CC0
             "524524.flac": ("train", 2354, "d3a2d110895b9894e34db35b78fa001239d8bbe9b8bfc526805ad2d29247976d"),  # Water Splash in Lake 05, by vero.marengere, CC0
             "590126.flac": ("train", 3211, "bb28586e29e55ed4b14d511f44b62d385c9caffc388adcfbb93ceecd95355944"),  # glass fall break, by Troutpack, CC BY 4.0
+            "320258.flac": ("train", 1118, "29e982d40f26b9b6c579940b8689ee85dab353e14ae0774f899e12fd2c74c3e7"),  # Rough Breathing, by nicktermer, CC0
+            "513407.flac": ("train", 381, "5cad7bb6d5b95c80542444abb090357de5e8f690cedde65151305c8fdca334d5"),  # Woman Breathing ASMR 01, by vero.marengere, CC0
         }),
     "whistling": dict(
         title="People whistling, from Wikimedia Commons", by="TwoWings, stilgar, Makemi and El aprendelenguas",

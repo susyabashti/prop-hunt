@@ -7,6 +7,7 @@ add_library(game STATIC
   assets/join.cpp
   assets/painting.cpp
   assets/simplify.cpp
+  audio/breathing.cpp
   audio/clip.cpp
   audio/game_audio.cpp
   audio/hearing.cpp

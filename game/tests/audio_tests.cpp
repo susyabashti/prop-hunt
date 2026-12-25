@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <thread>
 
+#include "audio/breathing.h"
 #include "audio/game_audio.h"
 #include "check.h"
 #include "play/session.h"
@@ -484,6 +485,41 @@ void test_lasting() {
     CHECK(both(slide(nullptr, {}, {}, 30, true, {}), 0.4f) < -90, "it goes on after the match");
 }
 
+void test_breathing() {
+    GameAudio audio;
+    fill(audio);
+    const float frame = 1.f / 60;
+    Breathing breathing(audio.voices());
+    const auto listen = [&](Runner r, float seconds, bool there = true) {
+        Sound2 heard;
+        for (int i = 0; i < int(seconds * 60); ++i) {
+            audio.voices().listen({{}, 0, 0}, nullptr, frame);
+            breathing.update(there ? std::vector<Runner>{r} : std::vector<Runner>{}, frame);
+            const Sound2 now = render(audio.mixer(), frame);
+            heard.insert(heard.end(), now.begin(), now.end());
+        }
+        return heard;
+    };
+    for (const bool woman : {false, true}) {
+        Runner me{.player = 3, .own = true, .woman = woman};
+        CHECK(both(listen(me, 2), 0) < -90, "somebody rested can be heard");
+        me.breath = 0.35f;
+        const float some = both(listen(me, 4), 0.5f);
+        me.breath = 0, me.winded = true;
+        const float all = both(listen(me, 4), 0.5f);
+        CHECK(some > -75 && all > some + 5, "half out of breath %.1f dB, out of it %.1f dB", some, all);
+        // It calms down, and then it is quiet.
+        me.breath = 1, me.winded = false;
+        const Sound2 calmer = listen(me, 9);
+        CHECK(both(calmer, 0, 1) > both(calmer, 3, 4) + 4 && both(calmer, 7) < -80, "after a rest %.1f, then %.1f, then %.1f dB", both(calmer, 0, 1), both(calmer, 3, 4), both(calmer, 7));
+    }
+    // Somebody else, to the left. Nothing is left over once they are gone.
+    Runner other{.player = 5, .head = {-5, 0, 0}, .breath = 0, .winded = true};
+    const Sound2 left = listen(other, 3);
+    CHECK(level(left, 0, 0.5f) > level(left, 1, 0.5f) + 3, "left %.1f, right %.1f dB", level(left, 0, 0.5f), level(left, 1, 0.5f));
+    CHECK(both(listen(other, 3, false), 1.5f) < -90, "somebody who has gone still breathes");
+}
+
 void test_missing() {
     const std::filesystem::path folder = std::filesystem::temp_directory_path() / "prop-hunt-no-sounds";
     std::filesystem::create_directories(folder);
@@ -792,7 +828,7 @@ int main(int argc, char** argv) {
     const std::string part = argc > 1 ? argv[1] : "";
     if (argc > 2) content = argv[2];
     if (part.empty() || part == "mixer") test_mixer(), test_threads(), test_directions(), test_walls(), test_rooms();
-    if (part.empty() || part == "sounds") test_list(), test_maps(), test_lasting(), test_missing(), test_music(), test_settings(), test_menus();
+    if (part.empty() || part == "sounds") test_list(), test_maps(), test_lasting(), test_breathing(), test_missing(), test_music(), test_settings(), test_menus();
     if (part.empty() || part == "match") test_match_sounds(), test_practice();
     return report();
 }
