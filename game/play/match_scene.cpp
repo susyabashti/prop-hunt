@@ -109,6 +109,10 @@ std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId
     if (you && (hunters = load_hunter_kinds(content, error)).empty()) return nullptr;
     std::vector<std::future<std::pair<HunterLook, std::string>>> looking;
     for (const HunterKind& h : hunters) looking.push_back(std::async(std::launch::async, [h] { return load_look(h); }));
+    HandShapes hands;
+    std::string no_hands;
+    std::future<bool> gripping;
+    if (you) gripping = std::async(std::launch::async, [&] { return load_hand_shapes(content, hands, no_hands); });
     std::unique_ptr<MatchScene> s(new MatchScene(std::move(file)));
     s->hunters_ = std::move(hunters);
     s->content_ = content;
@@ -135,6 +139,8 @@ std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId
     });
     s->weapon_ = std::make_unique<WeaponView>(scene, *s->shapes_, in_hand);
     if (you) s->weapon_->expect(scene, {you->loadout.weapon, you->loadout.weapon + kWeaponSlots});
+    if (you && !gripping.get()) return error = no_hands, nullptr;
+    if (you) s->guest_ = std::make_unique<GuestHands>(scene, hands, content);
     s->effects_ = std::make_unique<Effects>(scene);
     ClutterPlan plan;
     if (!load_clutter(content, map, plan, error)) return nullptr;
@@ -197,12 +203,15 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds, con
         if (e.player == session.own_number()) weapon_->act(e, me);
         else figures_->act(e);
     }
-    if (!hunters_.empty()) dress(scene, session);
+    if (!hunters_.empty()) dress(scene, session, in_full);
     figures_->update(scene, session.hunters(), seconds, [&](float3 at) {
         RayHit hit;
         return ground_below(session, at + float3(0, 0.5f, 0), 1, hit) ? hit.point.y : at.y;
     }, in_full, view.at);
+    weapon_->bare = session.replaying() && guest_ && guest_->ready();
     weapon_->update(scene, view.first_person && me.alive ? &me : nullptr, camera_, seconds, session.frenzy(), hud.hunter.waiting_to_start && me.team == Team::kHunters);
+    if (weapon_->bare && weapon_->in_use()) guest_->hold(scene, weapon_->in_use()->puppet());
+    else if (guest_) guest_->put_away(scene);
     act_out(session);
     show_barrels(session, seconds);
     show_clutter(scene, session, seconds);
@@ -224,7 +233,7 @@ bool MatchScene::wear(const Kit& you) {
 }
 
 // Everyone's looks, and which of them need their pictures in full.
-void MatchScene::dress(Scene& scene, const Session& session) {
+void MatchScene::dress(Scene& scene, const Session& session, const ShownInFull& in_full) {
     const int me = session.my_number();
     const Replay* const replay = session.replay();
     for (int p = 0; p < kMaxPlayers; ++p)
@@ -236,6 +245,11 @@ void MatchScene::dress(Scene& scene, const Session& session) {
     if (session.hunts(me)) mine.insert(mine.end(), std::begin(you_.loadout.weapon), std::end(you_.loadout.weapon));
     if (session.me().team == Team::kHunters) mine.insert(mine.end(), std::begin(session.me().loadout.weapon), std::end(session.me().loadout.weapon));
     weapon_->expect(scene, mine);
+    if (guest_) {
+        GuestHands::Guest guest;
+        if (replay) guest = {hunters_[hunter_of(hunters_, session.kit(replay->hunter).outfit.hunter, replay->hunter)].id, session.kit(replay->hunter).outfit.gloves};
+        guest_->expect(scene, replay && replay->hunter != me ? &guest : nullptr, in_full);
+    }
     for (size_t w = 0; w < weapon_table().size(); ++w) {
         const bool lent = std::find(theirs.begin(), theirs.end(), w) != theirs.end();
         const SkinChoice& finish = (lent ? session.kit(replay->hunter) : you_).outfit.weapons[w];

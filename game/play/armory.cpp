@@ -177,6 +177,37 @@ Paint weapon_paint(const std::string& content, int weapon, const SkinChoice& fin
     return out;
 }
 
+bool load_hand_shapes(const std::string& content, HandShapes& out, std::string& error) {
+    const std::string folder = content + "/weapons/";
+    error.clear();
+    out = {};
+    const auto looks = looks_in(folder, error);
+    if (!looks) return false;
+    for (const std::string& id : looks->hunters()) out.arms.push_back({id, load_model(folder + "arms/" + id + ".glb", error)});
+    for (const std::string& id : looks->kinds_of_gloves()) {
+        const auto shape = load_model(folder + "gloves/" + id + ".glb", error);
+        if (!shape) return false;
+        auto bare = std::make_shared<Model>(*shape);
+        dress(*bare, nullptr, id, {});
+        bare->images.clear();
+        for (ModelMaterial& m : bare->materials) m.values.colour_image = m.values.surface_image = m.values.normal_image = 0;
+        out.gloves.push_back({id, std::move(bare)});
+    }
+    return std::all_of(out.arms.begin(), out.arms.end(), [](const auto& a) { return a.second != nullptr; });
+}
+
+GuestLook look_of_hands(const std::string& content, const SkinChoice& gloves, std::string_view hunter, std::string& error) {
+    const std::string folder = content + "/weapons/";
+    error.clear();
+    const auto looks = looks_in(folder, error);
+    if (!looks) return {};
+    const Looks::Plan pair = looks->gloves(gloves, hunter);
+    GuestLook out{looks->hunter(hunter), pair.gloves, looks->breadth(hunter), {}};
+    out.paint.painting = painting(folder, "gloves/" + pair.gloves, pair, kInHand, error);
+    std::copy(std::begin(pair.shift), std::end(pair.shift), out.paint.shift.begin());
+    return out;
+}
+
 namespace {
 
 // A weapon without hands. `shapes` is the folder of its model, below content/weapons/.

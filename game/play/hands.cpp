@@ -5,6 +5,12 @@
 #include "sim/actor.h"
 
 namespace ph {
+namespace {
+
+bool is_hand(const ModelPart& p) { return p.name.ends_with("-arm") || p.name.ends_with("-glove"); }
+bool is_weapon(const ModelPart& p) { return !is_hand(p); }
+
+}  // namespace
 
 Hands::Hands(Scene& scene, uint32_t model, const BendRoom* room)
     : model_(scene.models[model].model.get()), puppet_(add_puppet(scene, model, float4x4(), PuppetKind::kInHand, room)), open_nodes_(model_->nodes) {
@@ -162,7 +168,8 @@ const std::vector<const ClipEvent*>& Hands::update(Scene& scene, const CameraPos
     player_.pose(open_ ? open_nodes_ : model_->nodes, a.pose);
     moved_ = moved;
     a.place = inverse(look_along(camera.position, look_direction(camera), {0, 1, 0})) * moved;
-    show_puppet(scene, puppet_, true);
+    show_puppet(scene, puppet_, true, bare ? is_weapon : nullptr);
+    if (bare) show_puppet(scene, puppet_, false, is_hand);
     update_puppet(scene, puppet_);
     return events_;
 }

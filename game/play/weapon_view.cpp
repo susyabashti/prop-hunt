@@ -140,6 +140,7 @@ void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float
 
     camera.hand_field_of_view = (hands ? hands->field_of_view() : CameraPose().hand_field_of_view) * mix(1.f, 0.88f, me->aim);
     if (hands) {
+        hands->bare = bare;
         hands->reload_speed = frenzy ? Rules().frenzy_reload : 1.f;
         if (bored_ > 0 && !wait) hands->look_up();
         bored_ = wait ? bored_ + seconds : 0;

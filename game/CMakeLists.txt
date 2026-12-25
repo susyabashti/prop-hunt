@@ -35,6 +35,7 @@ add_library(game STATIC
   play/armory.cpp
   play/clutter.cpp
   play/effects.cpp play/effects_stage.cpp
+  play/guest_hands.cpp
   play/hands.cpp
   play/hosted_match.cpp
   play/hud.cpp
@@ -138,7 +139,7 @@ add_test(NAME hunters COMMAND hunter_tests)
 add_executable(scene_tests tests/scene_tests.cpp)
 target_compile_definitions(scene_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
 target_link_libraries(scene_tests PRIVATE game)
-foreach(part hunter prop)
+foreach(part hunter prop replay)
   add_test(NAME scene-${part} COMMAND scene_tests ${part})
 endforeach()
 
@@ -157,7 +158,7 @@ add_test(NAME clutter COMMAND clutter_tests)
 add_executable(armory_tests tests/armory_tests.cpp)
 target_compile_definitions(armory_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
 target_link_libraries(armory_tests PRIVATE game)
-foreach(part models hands paint)
+foreach(part models hands guests paint)
   add_test(NAME armory-${part} COMMAND armory_tests ${part})
 endforeach()
 

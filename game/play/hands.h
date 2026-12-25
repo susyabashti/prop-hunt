@@ -54,6 +54,8 @@ public:
 
     float between_shots = 0.1f;  // Seconds.
     float reload_speed = 1;      // The Final Frenzy makes reloads faster.
+    bool bare = false;           // Only the weapon. Somebody else's arms and gloves hold it, see play/guest_hands.h.
+    uint32_t puppet() const { return puppet_; }
 
     // The view this weapon is posed for, for CameraPose::hand_field_of_view. In any other it sits in the wrong place.
     float field_of_view() const;

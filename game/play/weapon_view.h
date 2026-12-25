@@ -27,6 +27,11 @@ public:
     // Somebody else's hands from now on, or your own at another time. They go on with whatever `me` is in the middle of.
     void start_afresh() { holding_ = false, begins_ = true; }
 
+    // Hides the arms and gloves, because a guest's are there.
+    bool bare = false;
+    // The hands with the weapon that is on show, or null.
+    const Hands* in_use() const { return in_use_; }
+
     // Something you did.
     void act(const Event& event, const Actor& me);
     // Each frame. `me` is null when there is nothing to hold. Changes the camera's view of the hands to the one that
