@@ -97,8 +97,8 @@ def idle(body, who, fps=30):
 
     def gaze(t, lag, takes):
         """Where they look at time t, `lag` seconds late, each turn taking so long."""
-        now = np.array(looks[-1][1:], float) * [0, 0]
-        for (at, yaw, pitch) in looks:
+        now = np.array(looks[-1][1:], float)
+        for (at, yaw, pitch) in [(at - T, *to) for at, *to in looks] + list(looks):  # What the last loop began goes on in this one.
             k = ease(at + lag, at + lag + takes, t)
             now = now + (np.array([yaw, pitch], float) - now) * k
         return now

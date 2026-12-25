@@ -9,6 +9,8 @@ import gltf
 UP, FRONT, LEFT = np.eye(3)[1], np.eye(3)[2], np.eye(3)[0]
 SIDES = dict(l=1, r=-1)
 FINGERS = ("index", "middle", "ring", "pinky")
+# An empty hand at rest: how far the first and the second bone of each finger point towards the palm, and towards the little finger. In degrees.
+REST = dict(index=((27, -5), (50, -3)), middle=((33, 1), (59, 1)), ring=((37, 7), (65, 5)), pinky=((38, 13), (64, 9)), thumb=((58, -30), (46, -20)))
 
 
 def unit(v):
@@ -101,7 +103,7 @@ class Body:
         self.arm = {s: (self.length("upperarm_" + s, "lowerarm_" + s), self.length("lowerarm_" + s, "hand_" + s)) for s in "lr"}
         self.hip = self.P0["thigh_l"][1]
         self.heel = {s: self.P0["foot_" + s] * [1, 0, 1] - [0, 0, 0.045] for s in "lr"}  # Where a heel meets the ground.
-        self.relaxed = self.locals_of("idle")
+        self.relaxed = {s: self.at_rest(s) for s in "lr"}
         # Which way a turn about the line through the knuckles closes the left hand: towards the palm, which faces the body.
         self.closes = 1 if np.cross(self.offset("index_01_l", "pinky_01_l"), self.offset("middle_01_l", "middle_02_l")) @ -LEFT > 0 else -1
 
@@ -111,10 +113,22 @@ class Body:
     def offset(self, a, b):
         return self.P0[b] - self.P0[a]
 
-    def locals_of(self, name):
-        """The turns of every bone in the first moment of a clip in the model's own file, as the file stores them."""
-        c, _ = gltf.clip(self.g, self.blob, name)
-        return {n: from_quat(c[n]["rotation"][1][0]) for n in c if n in self.node and "rotation" in c[n]}
+    def at_rest(self, s):
+        """How the fingers of an empty hand hang, as turns from the way they were modelled, seen from the hand."""
+        along = unit(self.offset("hand_" + s, "middle_01_" + s))
+        across = self.offset("index_01_" + s, "pinky_01_" + s)
+        across = unit(across - along * (across @ along))
+        palm = np.cross(across, along) * SIDES[s]  # Where the palm looks.
+        out = {}
+        for f, bones in REST.items():
+            for i, (bend, aside) in enumerate(bones, 1):
+                n = f"{f}_0{i}_{s}"
+                u0 = unit(self.offset(n, f"{f}_0{i + 1}_{s}"))
+                b, a = np.radians(bend), np.radians(aside)
+                u = np.cos(a) * (np.cos(b) * along + np.sin(b) * palm) + np.sin(a) * across
+                out[n] = carry(u0, across, u, across)
+            out[f"{f}_03_{s}"] = turn(np.cross(along, palm), 12) @ out[f"{f}_02_{s}"]
+        return out
 
     def solve(self, pose):
         """Every bone's turn and place."""
@@ -148,12 +162,9 @@ class Body:
     def relax(self, pose, sides="lr"):
         """Fingers as they hang when the hand holds nothing."""
         for s in sides:
-            for f in FINGERS + ("thumb",):
-                for i in (1, 2, 3):
-                    n = f"{f}_0{i}_{s}"
-                    p = self.parent[n]
-                    G = self.turned(pose, p) @ self.R0[p] @ self.relaxed[n]
-                    pose.D[n] = G @ self.R0[n].T
+            hand = self.turned(pose, "hand_" + s)
+            for n, D in self.relaxed[s].items():
+                pose.D[n] = hand @ D
         return pose
 
     def bend(self, pose, upper, lower, end, target, towards):
