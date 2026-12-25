@@ -1,9 +1,12 @@
 #include "assets/simplify.h"
 
 #include <algorithm>
+#include <array>
+#include <atomic>
 #include <cmath>
 #include <map>
 #include <numeric>
+#include <thread>
 #include <tuple>
 #include <utility>
 
@@ -19,6 +22,7 @@ constexpr float kTurn = 0.01f;        // Light falls differently on a surface th
                                       // moving by this part of the shape's size.
 constexpr size_t kFewest = 12;        // Triangles. Less is not worth the trouble.
 constexpr float kFurthest = 0.012f;   // How far a surface may move, as a part of the shape's size.
+constexpr size_t kWorthThreads = 20000;  // Triangles. Smaller models are done before other threads would have started.
 
 // The mean squared distance of a point from a set of planes, larger triangles counting for more.
 // Garland and Heckbert, "Surface Simplification Using Quadric Error Metrics", 1997.
@@ -100,7 +104,9 @@ private:
         // Once the cheapest are done, a new round finds cheaper ones than the rest of this list.
         const size_t cheap = merges_.size() / kRoundShare;
         size_t merged = 0;
+        sorted_ = 0;
         for (size_t i = 0; i < merges_.size(); ++i) {
+            if (i == sorted_) sort_more(cheap + 1);
             const Merge& m = merges_[i];
             if (left <= most || (merged * 100 > cheap && i > cheap && m.cost > merges_[cheap].cost)) break;
             if (touched[m.from] || touched[m.to] || !allowed(m)) continue;
@@ -196,8 +202,17 @@ private:
                 }
                 if (cost <= limit) merges_.push_back({a, b, cost});
             }
-        // Ties are settled by position in the list, so every machine makes the same shapes.
-        std::sort(merges_.begin(), merges_.end(), [](const Merge& x, const Merge& y) { return std::tie(x.cost, x.from, x.to) < std::tie(y.cost, y.from, y.to); });
+    }
+
+    // Puts the next `count` merges in order. A round seldom gets far down the list, so sorting all of it is wasted.
+    void sort_more(size_t count) {
+        // Ties are settled by the points' numbers, so every machine makes the same shapes.
+        const auto cheaper = [](const Merge& x, const Merge& y) { return x.cost != y.cost ? x.cost < y.cost : std::tie(x.from, x.to) < std::tie(y.from, y.to); };
+        const auto from = merges_.begin() + ptrdiff_t(sorted_);
+        sorted_ = std::min(merges_.size(), sorted_ + count);
+        const auto to = merges_.begin() + ptrdiff_t(sorted_);
+        std::nth_element(from, to, merges_.end(), cheaper);
+        std::sort(from, to, cheaper);
     }
 
     // Whether moving one point onto the other keeps the surface whole and facing the same way.
@@ -272,6 +287,7 @@ private:
     std::vector<uint32_t> first_user_, users_;  // The triangles around each point.
     std::vector<uint32_t> becomes_, ring_;
     std::vector<Merge> merges_;
+    size_t sorted_ = 0;  // How many of them are in order.
     std::vector<std::pair<uint32_t, uint32_t>> pairs_;
     size_t shared_ = 0;
 };
@@ -283,34 +299,60 @@ std::vector<Simplified> simplify(std::span<const GpuVertex> vertices, std::span<
 }
 
 void add_simpler_shapes(Model& model) {
-    std::map<uint32_t, size_t> done;  // Parts that use the same shape share its simpler versions too.
+    struct Job {
+        size_t part;
+        bool shadow;
+        std::vector<Simplified> made;
+    };
+    std::vector<Job> jobs;
+    std::map<uint32_t, size_t> first;  // Parts that use the same shape share its simpler versions too.
+    size_t triangles = 0;
+    const auto holes = [&](const ModelPart& p) { return p.material >= 0 && model.materials[size_t(p.material)].cutout; };  // They are in the picture.
     for (size_t i = 0; i < model.parts.size(); ++i) {
-        ModelPart& part = model.parts[i];
-        const auto [first, fresh] = done.try_emplace(part.mesh.first_index, i);
-        if (!fresh) {
-            part.simpler = model.parts[first->second].simpler;
-            part.shadow = model.parts[first->second].shadow;
-            continue;
-        }
+        if (!first.try_emplace(model.parts[i].mesh.first_index, i).second) continue;
+        triangles += model.parts[i].mesh.index_count / 3;
+        jobs.push_back({i, false, {}});
+        if (!holes(model.parts[i])) jobs.push_back({i, true, {}});
+    }
+
+    const auto work = [&](Job& job) {
+        const ModelPart& part = model.parts[job.part];
         const std::span<const GpuVertex> vertices(model.vertices.data() + part.mesh.base_vertex, part.mesh.vertex_count);
-        const std::vector<uint32_t> indices(model.indices.begin() + part.mesh.first_index, model.indices.begin() + part.mesh.first_index + part.mesh.index_count);
-        const float size = length(part.bounds.hi - part.bounds.lo);
-        const bool holes = part.material >= 0 && model.materials[size_t(part.material)].cutout;  // They are in the picture.
-        const auto make = [&](std::initializer_list<float> shares, bool keep_picture) {
-            std::vector<size_t> targets;
-            for (float share : shares) targets.push_back(std::max(kFewest, size_t(float(indices.size() / 3) * share)));
-            std::vector<ModelLevel> levels;
-            size_t before = indices.size();
-            for (const Simplified& s : simplify(vertices, indices, targets, size * kFurthest, keep_picture)) {
-                if (s.indices.size() * 5 > before * 4) continue;  // Not worth a version of its own.
-                before = s.indices.size();
-                levels.push_back({{uint32_t(model.indices.size()), uint32_t(s.indices.size()), part.mesh.base_vertex, part.mesh.vertex_count}, s.error});
-                model.indices.insert(model.indices.end(), s.indices.begin(), s.indices.end());
-            }
-            return levels;
-        };
-        part.simpler = make({0.4f, 0.15f, 0.05f}, true);
-        part.shadow = holes ? part.simpler : make({0.3f, 0.08f, 0.02f}, false);
+        const std::span<const uint32_t> indices(model.indices.data() + part.mesh.first_index, part.mesh.index_count);
+        std::vector<size_t> targets;
+        for (float share : job.shadow ? std::array{0.3f, 0.08f, 0.02f} : std::array{0.4f, 0.15f, 0.05f})
+            targets.push_back(std::max(kFewest, size_t(float(indices.size() / 3) * share)));
+        job.made = simplify(vertices, indices, targets, length(part.bounds.hi - part.bounds.lo) * kFurthest, !job.shadow);
+    };
+    // The largest first, so that no thread is left with a long one at the end.
+    std::vector<Job*> order;
+    for (Job& job : jobs) order.push_back(&job);
+    std::stable_sort(order.begin(), order.end(), [&](const Job* a, const Job* b) { return model.parts[a->part].mesh.index_count > model.parts[b->part].mesh.index_count; });
+    std::atomic<size_t> next = 0;
+    const auto help = [&] {
+        for (size_t i; (i = next++) < order.size();) work(*order[i]);
+    };
+    std::vector<std::thread> helpers;
+    if (triangles > kWorthThreads) helpers.resize(std::min<size_t>(order.size(), std::max(1u, std::thread::hardware_concurrency())) - 1);
+    for (std::thread& t : helpers) t = std::thread(help);
+    help();
+    for (std::thread& t : helpers) t.join();
+
+    // Added in the order of the parts, so the result does not depend on which thread was faster.
+    for (const Job& job : jobs) {
+        ModelPart& part = model.parts[job.part];
+        size_t before = part.mesh.index_count;
+        for (const Simplified& s : job.made) {
+            if (s.indices.size() * 5 > before * 4) continue;  // Not worth a version of its own.
+            before = s.indices.size();
+            (job.shadow ? part.shadow : part.simpler).push_back({{uint32_t(model.indices.size()), uint32_t(s.indices.size()), part.mesh.base_vertex, part.mesh.vertex_count}, s.error});
+            model.indices.insert(model.indices.end(), s.indices.begin(), s.indices.end());
+        }
+    }
+    for (ModelPart& part : model.parts) {
+        const ModelPart& same = model.parts[first[part.mesh.first_index]];
+        if (&same != &part) part.simpler = same.simpler, part.shadow = same.shadow;
+        if (holes(part)) part.shadow = part.simpler;
     }
 }
 

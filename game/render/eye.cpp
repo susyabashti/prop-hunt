@@ -25,7 +25,7 @@ float BrightnessMap::at(float3 p) const {
     return sum;
 }
 
-float Eye::adjust(float around, float open, float3 camera, float seconds) {
+float EyeAdjustment::adjust(float around, float open, float3 camera, float seconds) {
     const float dim = kDim * open / max(around, 1e-6f);
     const float goal = open > 0 ? clamp(kMakesUp * std::log2(dim), 0, kMostStops) : 0;
     if (stops_ < 0 || length(camera - last_) > kJump) stops_ = goal;
