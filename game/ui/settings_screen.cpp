@@ -61,6 +61,7 @@ void Interface::key_row(float y, std::string_view label, std::initializer_list<A
     for (Action a : actions) {
         const KeyPair& k = settings.bindings[size_t(a)];
         for (const bool controller : {false, true}) {
+            if (controller && !pad.empty()) continue;  // A stick, which has only this one use.
             const Key key = controller ? k.pad : k.keyboard;
             const bool waiting = waiting_ == a && waiting_second_ == controller;
             const char* text = waiting ? "Press a key" : key == Key::kNone ? "Not set" : label_of(key, ui_.brand);
@@ -152,7 +153,7 @@ void Interface::controls_page() {
         next("Run", {A::kSprint});
         next("Talk to your team", {A::kTalk}, {}, {}, false);
     } else {
-        next("Walk", {A::kForward, A::kLeft, A::kBack, A::kRight});
+        next("Walk", {A::kForward, A::kLeft, A::kBack, A::kRight}, {}, "Left stick");
         next("See the scores", {A::kScores});
         next("Pause", {A::kPause});
         next("Move in menus", {}, "↑ ↓ ← →", "Left stick");
