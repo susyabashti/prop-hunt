@@ -1,0 +1,11 @@
+CMU Graphics Lab Motion Capture Database
+http://mocap.cs.cmu.edu
+
+The data used in this project was obtained from mocap.cs.cmu.edu.
+The database was created with funding from NSF EIA-0196217.
+
+The Graphics Lab of Carnegie Mellon University states these terms:
+
+This data is free for use in research projects. You may include this data in commercially-sold products, but you may not resell this data directly, even in converted form.
+
+The game does not contain the recordings. We measured how the hips, the chest, the head and the legs of real runners move over a stride, took the average, and made the running of our Hunters from those measures.

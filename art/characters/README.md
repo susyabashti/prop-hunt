@@ -145,6 +145,10 @@ The game blends the clips in `game/play/hunter_motion.cpp`, and the `motion` tes
 on the ground, both hands stay on the weapon, and nothing jumps from one frame to the next. A clip that repeats
 must end exactly where it begins.
 
+Running (`moves/gait.py`) is measured on real runners, and `moves/slide.py` makes the slide: down on the left hip out
+of either foot, along the ground, and up again over the foot ahead. The game plays `slide-up` by the way they make, not
+by the clock, so that foot stands still.
+
 ## Rules each Hunter keeps
 
 - At most 40,000 triangles, 128 bones, four bones for each point, and 2048 px textures.
@@ -162,3 +166,6 @@ The people start from the MakeHuman base mesh, its shape targets and its game sk
 MPFB2), and their expressions use the Face Units asset pack by Mika Suominen. Both are released under CC0 1.0.
 They are read from the data folder of the `anny` package 0.6.2 on PyPI. That package's own code is not used
 and nothing of it is stored here.
+
+How the hips, chest, head and legs move in a run are averages of recordings from the CMU Graphics Lab Motion Capture
+Database (mocap.cs.cmu.edu), created with funding from NSF EIA-0196217. The recordings themselves are not stored here.
