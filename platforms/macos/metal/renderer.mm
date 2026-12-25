@@ -42,7 +42,8 @@ struct ViewDraws {
 
 class MetalRenderer final : public Renderer {
 public:
-    bool start(id<MTLDevice> device, NSURL* shaders, const Scene& scene, MTLPixelFormat output, std::string& error) {
+    // Everything that does not depend on the scene: loads the shaders and builds them into what the GPU runs.
+    bool prepare(id<MTLDevice> device, NSURL* shaders, MTLPixelFormat output, std::string& error) {
         device_ = device;
         output_ = output;
         queue_ = [device newCommandQueue];
@@ -50,10 +51,15 @@ public:
         NSError* e = nil;
         library_ = [device newLibraryWithURL:shaders error:&e];
         if (!library_) return fail(error, @"Could not load the shaders", e);
-        if (!device.supportsRaytracing) return fail(error, @"This GPU cannot trace rays", nil);
         if (!make_pipelines(error)) return false;
         if (!effects_.start(device, library_, queue_, MTLPixelFormatRG11B10Float, MTLPixelFormatDepth32Float, 4, kFramesInFlight, &e))
             return fail(error, @"Could not build the effects", e);
+        return true;
+    }
+
+    bool start(id<MTLDevice> device, NSURL* shaders, const Scene& scene, MTLPixelFormat output, std::string& error) {
+        if (!device.supportsRaytracing) return fail(error, @"This GPU cannot trace rays", nil);
+        if (!prepare(device, shaders, output, error)) return false;
         make_buffers(scene);
         NSURL* resources = shaders.URLByDeletingLastPathComponent;
         @autoreleasepool {  // Lets go of everything that was only needed for loading.
@@ -1009,6 +1015,10 @@ std::unique_ptr<Renderer> Renderer::create(id<MTLDevice> device, NSURL* shaders,
     auto r = std::make_unique<MetalRenderer>();
     if (!r->start(device, shaders, scene, output, error)) return nullptr;
     return r;
+}
+
+bool Renderer::shaders_fit(id<MTLDevice> device, NSURL* shaders, MTLPixelFormat output, std::string& error) {
+    return std::make_unique<MetalRenderer>()->prepare(device, shaders, output, error);
 }
 
 }  // namespace ph

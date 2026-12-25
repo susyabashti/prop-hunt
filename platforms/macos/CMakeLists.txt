@@ -108,6 +108,10 @@ add_test(NAME mac_input COMMAND FistfulOfProps --input-test)
 # Clicks through the menus into a real match, moves about and leaves. Opens the window for about 15 seconds.
 add_test(NAME mac_play COMMAND FistfulOfProps --play-test)
 
+# Builds every shader as the app does when it starts, to see that they fit the code that draws with them.
+add_test(NAME mac_shaders COMMAND FistfulOfProps --shader-check)
+set_tests_properties(mac_shaders PROPERTIES SKIP_RETURN_CODE 77)
+
 # Draws a few plain shapes at each time of day and compares their colours with the approved art book.
 add_test(NAME mac_light COMMAND FistfulOfProps --light-check)
 
