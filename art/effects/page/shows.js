@@ -31,8 +31,10 @@ class Thing {
   }
   material() {
     if (this.floor()) return MATERIAL.wood;
-    return Math.hypot((this.at.x - PUDDLE.x) / 1.25, (this.at.z - PUDDLE.z) / 0.8) < PUDDLE.r * 0.95 ? MATERIAL.water : ground.village;
+    return this.room() > 0 ? MATERIAL.water : ground.village;
   }
+  // How far the puddle reaches from here.
+  room() { return (PUDDLE.r * 0.95 - Math.hypot((this.at.x - PUDDLE.x) / 1.25, (this.at.z - PUDDLE.z) / 0.8)) * 0.8; }
   change(id) {
     const old = this.size;
     this.become(id);
@@ -66,12 +68,12 @@ class Thing {
       this.ring -= dt;
       const m = this.material();
       if (this.falling > 1.8 && down < 0.3 * this.falling) {
-        game.land(this.at.x, this.at.y, this.at.z, this.wide, clamp((this.falling - 1) / 7, 0, 1) * weight, m);
+        game.land(this.at.x, this.at.y, this.at.z, this.wide, clamp((this.falling - 1) / 7, 0, 1) * weight, m, this.room());
         this.falling = 0;
         this.ring = 0.2;
       } else if (along > 0.8 && this.ring <= 0 && this.at.y < 0.12) {
         this.ring = 0.19;
-        if (m === MATERIAL.water) game.splash(this.at.x, 0.006, this.at.z, this.wide * 0.6, 0.1 + 0.35 * clamp(along / 7, 0, 1) * weight);
+        if (m === MATERIAL.water) game.splash(this.at.x, 0.006, this.at.z, this.wide * 0.6, 0.1 + 0.35 * clamp(along / 7, 0, 1) * weight, this.room());
       }
       this.stretch = game.bounce(this.slot, -down, dt);
       this.last.copy(this.at);

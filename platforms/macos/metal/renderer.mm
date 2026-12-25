@@ -81,6 +81,7 @@ public:
         width_ = width;
         height_ = height;
         NSUInteger hw = (width + 1) / 2, hh = (height + 1) / 2;
+        effects_.resize(width, height);
         colour4_ = texture(MTLPixelFormatRG11B10Float, width, height, MTLTextureUsageRenderTarget, 4, MTLStorageModeMemoryless);
         depth4_ = texture(MTLPixelFormatDepth32Float, width, height, MTLTextureUsageRenderTarget, 4, MTLStorageModeMemoryless);
         lit_ = texture(MTLPixelFormatRG11B10Float, width, height, MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite);
@@ -138,6 +139,7 @@ public:
         draw_depth(commands, camera, mine);
         run_occlusion(commands, mine);
         run_air(commands, mine);
+        effects_.draw_smoke(commands, slot, light_for_effects(mine));
         draw_main(commands, camera, mine, slot);
         run_bloom(commands, mine);
         draw_final(commands, target, mine, slot);
@@ -869,6 +871,10 @@ private:
         [enc endEncoding];
     }
 
+    EffectsRenderer::Light light_for_effects(const PerFrame& mine) const {
+        return {mine.frame, lights_, shadow_, air_total_, {light_->bounce[0], light_->bounce[1], light_->bounce[2]}, half_depth_};
+    }
+
     void draw_main(id<MTLCommandBuffer> commands, const ViewDraws& draws, PerFrame& mine, uint32_t slot) {
         MTLRenderPassDescriptor* d = [MTLRenderPassDescriptor renderPassDescriptor];
         d.colorAttachments[0].texture = colour4_;
@@ -905,7 +911,7 @@ private:
             [enc setRenderPipelineState:glass_pipeline_];
             issue(enc, draws.clear, mine);
         }
-        effects_.draw(enc, slot, mine.frame, lights_, shadow_, air_total_, light_->bounce, half_depth_);
+        effects_.draw(enc, slot, light_for_effects(mine));
         [enc setRenderPipelineState:resolve_pipeline_];
         [enc setTileTexture:lit_ atIndex:0];
         [enc dispatchThreadsPerTile:MTLSizeMake(enc.tileWidth, enc.tileHeight, 1)];

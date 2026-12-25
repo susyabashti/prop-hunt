@@ -10,7 +10,7 @@ namespace ph {
 namespace {
 
 constexpr float kFrame = 1.f / 120;
-const float3 kStage(7.5f, 0, -0.25f), kPuddle(3.7f, 0.008f, 0.9f), kLawn(6.4f, 0, 3.0f);
+const float3 kStage(7.5f, 0, -0.25f), kPuddle(3.7f, 0.008f, 0.9f), kLawn(6.4f, 0, 0.6f);
 
 // Looks at `target` from a side and a height, both in degrees, as on the approval page.
 CameraPose looking_at(float3 target, float side, float height, float distance) {
@@ -143,9 +143,10 @@ void EffectsStage::play(Scene& scene, const OnFrame& on_frame) {
         show(scene, 0, now_ < 0.5f ? planter : -1, kStage, 0);
     }}, on_frame);
 
-    run(scene, {"flash", looking_at(kStage + float3(0.3f, 0.7f, 0), -6, 12, 6.2f), {0.52f, 0.58f, 0.75f, 1.2f, 1.9f}, [&](float) {
+    run(scene, {"flash", looking_at(kStage + float3(0.3f, 0.7f, 0), -6, 12, 4.4f), {0.52f, 0.58f, 0.75f, 1.2f, 1.9f}, [&](float) {
         at(0.5f, [&] { effects_.bang(kStage + float3(0, 0.4f, 0), 0); });
-        show(scene, 0, barrel, kStage, 0);
+        const float gone = saturate((now_ - 0.55f) / 0.8f);  // The Prop runs off behind the smoke.
+        show(scene, 0, barrel, kStage + float3(3.6f * gone * gone, 0, -0.7f * sin(gone * kPi)), 0);
         show(scene, 1, planter, kStage + float3(1.5f, 0, -1.6f), 0);
     }}, on_frame);
 
@@ -170,7 +171,7 @@ void EffectsStage::play(Scene& scene, const OnFrame& on_frame) {
     }}, on_frame);
 
     run(scene, {"splash", looking_at(kPuddle + float3(0, 0.25f, 0), -12, 24, 4.2f), {0.55f, 0.65f, 0.90f, 1.4f}, [&](float) {
-        at(0.5f, [&] { effects_.splash(kPuddle, size_of(amphora).x * 0.5f, 0.8f); });
+        at(0.5f, [&] { effects_.splash(kPuddle, size_of(amphora).x * 0.5f, 0.8f, 0.45f); });
         show(scene, 0, amphora, kPuddle, 0);
     }}, on_frame);
 
@@ -182,6 +183,14 @@ void EffectsStage::play(Scene& scene, const OnFrame& on_frame) {
 
 void EffectsStage::play_busiest(Scene& scene, const OnFrame& on_frame) {
     const int barrel = find_form("wine-barrel"), amphora = find_form("amphora"), rifle = find_weapon("ak-47");
+    // What a Prop sees that gets away behind its own smoke, and what a Hunter sees who runs into it.
+    run(scene, {"behind-smoke", looking_at(kStage + float3(0, 0.6f, 0), -10, 14, 2.4f), {1.0f}, [&](float) {
+        at(0.02f, [&] { effects_.bang(kStage + float3(0, 0.4f, 0), 0); });
+        show(scene, 0, barrel, kStage, 0);
+    }}, on_frame);
+    run(scene, {"inside-smoke", looking_at(kStage + float3(0, 0.6f, 0), -10, 20, 0.9f), {1.0f}, [&](float) {
+        at(0.02f, [&] { effects_.bang(kStage + float3(0, 0.4f, 0), 0); });
+    }}, on_frame);
     // A bang fills the screen with smoke right in front of the player, while six others fire and Props pop behind it.
     run(scene, {"busiest", looking_at(kStage + float3(0, 0.6f, 0), -10, 10, 2.6f), {2.0f}, [&](float seconds) {
         at(0.02f, [&] { effects_.bang(kStage + float3(0, 0.4f, 0), 0); });

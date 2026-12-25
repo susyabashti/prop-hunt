@@ -284,11 +284,16 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
         if (light.x > 0.02f && (dot(n, to_lamp) > 0 || s.subsurface_strength > 0.01f)) colour += shade_light(s, to_lamp, light, 1);
     }
 
-    // Muzzle flashes and bangs. They last a few frames, so they cast no shadows.
-    for (uint i = 0; i < uint(f.time_frame.w); ++i) {
-        float3 to_flash;
-        float3 light = lamp_light(f.flashes[i], in.world, to_flash);
-        if (light.x > 0.02f && (dot(n, to_flash) > 0 || s.subsurface_strength > 0.01f)) colour += shade_light(s, to_flash, light, 1);
+    // Muzzle flashes and bangs. They light every pixel near them, but only for a few frames. So they cast no shadows
+    // and give no sharp highlights, which costs a tenth as much and does not show.
+    if (f.time_frame.w > 0) {
+        float3 flash = 0;
+        for (uint i = 0; i < uint(f.time_frame.w); ++i) {
+            float3 to_flash = 0;
+            float3 light = lamp_light(f.flashes[i], in.world, to_flash);
+            flash += light * saturate(dot(n, to_flash));
+        }
+        colour += flash * (s.diffuse + 0.5f * s.f0) / M_PI_F;
     }
 
     // Bounced light and sky, dimmed in corners and under objects.

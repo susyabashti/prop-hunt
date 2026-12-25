@@ -26,6 +26,8 @@ SpriteLight daylight() {
     return l;
 }
 
+float strength_of(float4 c) { return max(c.w, max(c.x, max(c.y, c.z))); }
+
 void every_sprite_is_drawn_well() {
     const SpriteLight light = daylight();
     for (int kind = PH_SPRITE_PUFF; kind <= PH_SPRITE_SPOT; ++kind) {
@@ -40,8 +42,9 @@ void every_sprite_is_drawn_well() {
                         const float2 p(float(x) / 20, float(y) / 20);
                         const float4 billow(ph::sin(float(x + seed)), ph::cos(float(y)), 0.5f + 0.5f * ph::sin(float(x * y)), 0.5f + 0.5f * ph::cos(float(x - y)));
                         const float4 c = shade_sprite(p, billow, s, light);
+                        if (strength_of(c) > 0) CHECK(length(p) <= sprite_reach(kind, s.glow.w, s.look.y) + 1e-4f || sprite_follows(kind), "kind %d shows something at %g, which is not drawn", kind, length(p));
                         CHECK(finite(c) && c.x >= 0 && c.y >= 0 && c.z >= 0 && c.w >= 0 && c.w <= 1.0001f, "kind %d at %g %g: %g %g %g %g", kind, p.x, p.y, c.x, c.y, c.z, c.w);
-                        const float strength = max(c.w, max(c.x, max(c.y, c.z)));
+                        const float strength = strength_of(c);
                         most = max(most, strength);
                         if (abs(x) == 20 || (abs(y) == 20 && kind != PH_SPRITE_WISP)) at_the_side = max(at_the_side, strength);
                         if (wear == 10 && kind != PH_SPRITE_DROP) CHECK(strength < 0.02f, "kind %d is still there when it is worn away: %g", kind, strength);
@@ -93,6 +96,44 @@ void sprites_come_farthest_first() {
     CHECK(out[size_t(n - 1)].at_size.z < 10.5f, "one behind the camera is drawn");
     const int few = order_sprites(all, frame, out.data(), 50);
     CHECK(few == 50 && out[0].at_size.z > -12, "the nearest are kept: %d from %g", few, out[0].at_size.z);
+}
+
+void sprites_come_in_layers() {
+    Scene scene;
+    scene.bounds = {{-10, 0, -10}, {10, 5, 10}};
+    CameraPose camera;
+    camera.position = {0, 1.6f, 4};
+    const GpuFrame frame = make_frame(scene, scene.daylight.look(), camera, 1600, 900, 0, 0, nullptr);
+    const auto sprite = [](int kind, float3 at, float size, float opacity = 1) { return GpuSprite{float4(at, size), {0, 1, 0, size}, {1, 1, 1, opacity}, {1, 1, 1, 0.2f}, {float(kind), 0, 0, 0}}; };
+    std::vector<GpuSprite> all, out = std::vector<GpuSprite>(size_t(kMostSprites));
+    all.push_back(sprite(PH_SPRITE_GLINT, {0, 1.6f, -2}, 0.05f));  // Behind the smoke.
+    all.push_back(sprite(PH_SPRITE_GLINT, {0, 1.6f, 2}, 0.05f));   // In front of it.
+    all.push_back(sprite(PH_SPRITE_GLINT, {3, 1.6f, -2}, 0.05f));  // Beside it.
+    for (int i = 0; i < 6; ++i) all.push_back(sprite(PH_SPRITE_PUFF, {0, 1.6f, float((i * 5) % 6) * 0.1f}, 0.5f));
+    all.push_back(sprite(PH_SPRITE_RIPPLE, {0, 0, 0}, 0.5f));
+    SpriteLayers l = arrange_sprites(all, frame, {}, 0.3f, out.data(), kMostSprites);
+    CHECK(l.flat == 1 && l.smoke == 6 && l.sharp >= 2, "%d flat, %d smoke, %d sharp", l.flat, l.smoke, l.sharp);
+    CHECK(int(out[0].look.x) == PH_SPRITE_RIPPLE, "the first is of kind %g", out[0].look.x);
+    for (int i = 2; i <= l.smoke; ++i) CHECK(out[size_t(i)].at_size.z <= out[size_t(i - 1)].at_size.z, "puff %d is out of order", i);
+    for (int i = l.flat + l.smoke; i < l.flat + l.smoke + l.sharp; ++i) {
+        const GpuSprite& s = out[size_t(i)];
+        const bool behind = s.at_size.x == 0 && s.at_size.z < 0;
+        CHECK(behind ? s.glow.w < 0.2f : s.glow.w == 1, "the sparkle at %g %g shows %g", s.at_size.x, s.at_size.z, s.glow.w);
+    }
+    CHECK(l.from.x > 300 && l.to.x < 1300 && l.from.x < 800 && l.to.x > 800 && l.from.y < 450 && l.to.y > 450, "the smoke is from %g %g to %g %g", l.from.x, l.from.y, l.to.x, l.to.y);
+    // The nearer the smoke, the smaller its picture. And that does not go back and forth.
+    int before = 0;
+    for (const float away : {3.f, 1.5f, 1.f, 0.6f}) {
+        for (size_t i = 3; i < 9; ++i) all[i].at_size.z = 4 - away - float(i) * 0.01f;
+        l = arrange_sprites(all, frame, l, 0.3f, out.data(), kMostSprites);
+        CHECK(l.step >= before, "a step of %d after %d", l.step, before);
+        before = l.step;
+        const SpriteLayers again = arrange_sprites(all, frame, l, 0.3f, out.data(), kMostSprites);
+        CHECK(again.step == l.step, "a step of %d and then %d", l.step, again.step);
+    }
+    CHECK(before >= 4, "smoke right in front has a step of %d", before);
+    l = arrange_sprites({}, frame, l, 0.3f, out.data(), kMostSprites);
+    CHECK(l.flat + l.smoke + l.sharp == 0, "something is left");
 }
 
 // Flat ground at a height of 0.
@@ -231,6 +272,7 @@ int main() {
     sprites_face_whoever_looks();
     the_billow_picture_repeats();
     sprites_come_farthest_first();
+    sprites_come_in_layers();
     every_effect_ends();
     a_wild_fight_stays_within_limits();
     the_frame_rate_does_not_matter();

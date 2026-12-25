@@ -21,7 +21,8 @@ public:
     // in between.
     using OnFrame = std::function<void(const CameraPose& camera, float seconds, const char* picture)>;
     void play(Scene& scene, const OnFrame& on_frame);
-    // Two seconds that are busier than a match should ever be: a bang close by, gunfire, and Props popping.
+    // The most expensive moments: standing in the smoke of a bang, and two seconds that are busier than a match should
+    // ever be. `picture` names the scene in its last frame.
     void play_busiest(Scene& scene, const OnFrame& on_frame);
 
 private:

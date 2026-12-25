@@ -98,6 +98,17 @@ bool ground_below(const Session& session, float3 at, float far, RayHit& hit) {
     skip.all_bodies = true;
     return session.solids().ray(at, {0, -1, 0}, far, skip, hit);
 }
+// How far water reaches around a place on it, at least and up to 3 metres.
+float water_around(const Session& session, float3 at) {
+    float room = 3;
+    RayHit hit;
+    for (int i = 0; i < 8; ++i) {
+        const float a = kPi / 4 * float(i);
+        for (float r = 0.2f; r < room; r *= 1.35f)
+            if (!ground_below(session, at + float3(r * sin(a), 0.1f, r * cos(a)), 0.2f, hit) || hit.material != Material::kWater) room = r / 1.17f;
+    }
+    return room;
+}
 float floor_below(const Session& session, float3 at) {
     RayHit hit;
     return ground_below(session, at, 12, hit) ? hit.point.y : at.y - 12;
@@ -124,11 +135,11 @@ void MatchScene::touch_ground(const Session& session, Footing& f, float3 foot, f
     RayHit ground;
     if (!ground_below(session, foot + float3(0, 0.12f, 0), 0.32f, ground)) return;
     if (lands) {
-        effects_->land(ground.point, radius, saturate((speed - 1) / 7) * weight, ground.material);
+        effects_->land(ground.point, radius, saturate((speed - 1) / 7) * weight, ground.material, ground.material == Material::kWater ? water_around(session, ground.point) : 0);
         f.next_ring = 0.2f;
     } else {
         f.next_ring = 0.19f;
-        if (ground.material == Material::kWater) effects_->splash(ground.point, radius * 0.6f, 0.10f + 0.35f * saturate(along / 7) * weight);
+        if (ground.material == Material::kWater) effects_->splash(ground.point, radius * 0.6f, 0.10f + 0.35f * saturate(along / 7) * weight, water_around(session, ground.point));
     }
 }
 

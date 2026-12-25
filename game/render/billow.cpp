@@ -88,6 +88,8 @@ int order_sprites(const std::vector<GpuSprite>& sprites, const GpuFrame& f, GpuS
         const float4 c = f.view_projection * float4(s.at_size.xyz(), 1);
         // c.w is how far away it is. The projection's scale says how far the edges of the screen are at that distance.
         if (c.w < -reach) continue;
+        // Smoke and light right at the eye have faded out, but would still cost a whole screen of work.
+        if (c.w < 0.12f && !sprite_lies_flat(int(s.look.x)) && !sprite_follows(int(s.look.x))) continue;
         const float beside = c.w + reach * 2;
         if (abs(c.x) > beside + reach * f.projection.c[0].x || abs(c.y) > beside + reach * f.projection.c[1].y) continue;
         places[count++] = {c.w, uint32_t(i)};
@@ -96,6 +98,76 @@ int order_sprites(const std::vector<GpuSprite>& sprites, const GpuFrame& f, GpuS
     const size_t skip = count > size_t(most) ? count - size_t(most) : 0;
     for (size_t i = skip; i < count; ++i) out[i - skip] = sprites[places[i].which];
     return int(count - skip);
+}
+
+namespace {
+
+// Where a sprite is on the screen: its middle in pixels from the top left, how far it reaches, and how far away it is.
+struct OnScreen {
+    float2 at;
+    float reach = 0, away = 0;
+};
+OnScreen on_screen(const GpuSprite& s, const GpuFrame& f) {
+    const float4 c = f.view_projection * float4(s.at_size.xyz(), 1);
+    const float w = max(c.w, 0.05f), size = max(s.at_size.w * sprite_reach(int(s.look.x), s.glow.w, s.look.y), sprite_follows(int(s.look.x)) ? s.along.w : 0.f);
+    return {{(c.x / w * 0.5f + 0.5f) * f.screen.x, (0.5f - c.y / w * 0.5f) * f.screen.y}, size * f.projection.c[1].y / w * 0.5f * f.screen.y, c.w};
+}
+// How many pixels of the screen it covers.
+float area_of(const OnScreen& p, const GpuFrame& f) {
+    const float w = min(p.at.x + p.reach, f.screen.x) - max(p.at.x - p.reach, 0.f), h = min(p.at.y + p.reach, f.screen.y) - max(p.at.y - p.reach, 0.f);
+    return w > 0 && h > 0 ? w * h * 0.79f : 0;
+}
+
+}  // namespace
+
+SpriteLayers arrange_sprites(const std::vector<GpuSprite>& sprites, const GpuFrame& f, const SpriteLayers& last, float most_work, GpuSprite* out, int most) {
+    std::array<GpuSprite, size_t(kMostSprites)> all;
+    std::array<OnScreen, size_t(kMostSprites)> places;  // Of the smoke, in the order it is drawn in.
+    const int count = order_sprites(sprites, f, all.data(), std::min(most, kMostSprites));
+    const float screen = f.screen.x * f.screen.y;
+    SpriteLayers layers;
+    layers.from = {f.screen.x, f.screen.y};
+    const auto is_smoke = [&](const GpuSprite& s, const OnScreen& p) {
+        const int kind = int(s.look.x);
+        // The flash of a bang covers most of the screen, and is soft at that size.
+        return kind == PH_SPRITE_PUFF || kind == PH_SPRITE_WISP || kind == PH_SPRITE_GLOW || (kind == PH_SPRITE_FLARE && area_of(p, f) > screen * 0.15f);
+    };
+    for (int i = 0; i < count; ++i)
+        if (sprite_lies_flat(int(all[size_t(i)].look.x))) out[layers.flat++] = all[size_t(i)];
+    float work = 0;
+    for (int i = count - 1; i >= 0; --i) {
+        const GpuSprite& s = all[size_t(i)];
+        const OnScreen p = on_screen(s, f);
+        if (sprite_lies_flat(int(s.look.x)) || !is_smoke(s, p)) continue;
+        const float area = area_of(p, f);
+        if (area <= 0) continue;
+        work += area / screen;
+        layers.from = {max(min(layers.from.x, p.at.x - p.reach), 0.f), max(min(layers.from.y, p.at.y - p.reach), 0.f)};
+        layers.to = {min(max(layers.to.x, p.at.x + p.reach), f.screen.x), min(max(layers.to.y, p.at.y + p.reach), f.screen.y)};
+        places[size_t(layers.smoke)] = p;
+        out[layers.flat + layers.smoke++] = s;
+    }
+    for (const int step : {2, 3, 4, 6, 8}) {
+        layers.step = step;
+        // Goes back to a sharper picture only when that is well within the limit.
+        if (work <= float(step * step) * most_work * (step < last.step && last.smoke > 0 ? 0.75f : 1.f)) break;
+    }
+    const GpuSprite* smoke = out + layers.flat;
+    for (int i = 0; i < count; ++i) {
+        GpuSprite s = all[size_t(i)];
+        const OnScreen p = on_screen(s, f);
+        if (sprite_lies_flat(int(s.look.x)) || is_smoke(s, p)) continue;
+        float shows = 1;
+        for (int j = 0; j < layers.smoke && places[size_t(j)].away < p.away && shows > 0.01f; ++j) {
+            const GpuSprite& puff = smoke[j];
+            if (int(puff.look.x) != PH_SPRITE_PUFF) continue;
+            const float2 off = (p.at - places[size_t(j)].at) * (sprite_reach(PH_SPRITE_PUFF, puff.glow.w, puff.look.y) / max(places[size_t(j)].reach, 1.f));
+            shows *= 1 - puff.colour.w * puff_cover(dot(off, off), 0.6f, 0.5f, puff.glow.w, puff.look.y);
+        }
+        s.glow.w = shows;
+        if (shows > 0.01f) out[layers.flat + layers.smoke + layers.sharp++] = s;
+    }
+    return layers;
 }
 
 }  // namespace ph

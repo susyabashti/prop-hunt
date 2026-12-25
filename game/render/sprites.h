@@ -76,9 +76,20 @@ PH_FN SpriteFrame sprite_frame(GpuSprite s, float3 eye, float3 camera_right, flo
 }
 
 // Smoke is a ball and not a flat square: this far in front of its middle, for something that is `size` wide from
-// there. So it wraps round what stands in it, and does not cut it in half.
+// there. So it wraps round what stands in it, and does not cut it in half. A sparkle comes forward too, or the ground
+// would cut the points off one that lies on it.
 PH_FN float sprite_bulge(int kind, float2 p, float size) {
+    if (kind == PH_SPRITE_GLINT) return 0.7f * size;
     return kind == PH_SPRITE_PUFF ? 0.8f * size * sqrt(saturate(1.f - dot(p, p))) : 0.f;
+}
+
+// How far from its middle a sprite can still show anything, as a part of its size. Smoke that wears away shrinks, and
+// drawing only what is left of it saves much of its cost.
+PH_FN float sprite_reach(int kind, float softness, float wear) {
+    if (kind == PH_SPRITE_SPOT) return saturate(1.175f - 1.20f * wear);
+    if (kind != PH_SPRITE_PUFF) return 1.f;
+    float least = saturate((mix(0.26f, 1.01f + softness * 0.5f, wear) - softness * 0.5f - 0.40f) / 0.60f);
+    return sqrt(1.f - least * least);
 }
 
 PH_FN float sprite_random(float n) {
@@ -92,16 +103,22 @@ PH_FN float2 billow_place(float2 p, float seed, float wear) {
     return float2(p.x * bulge + seed * 0.731f + 0.06f * wear, p.y * bulge + seed * 0.417f - 0.10f * wear);
 }
 
+// How much a puff hides at one place. `r2` is the distance from its middle, squared. `h` and `slow` are the last two
+// numbers of the billow picture there. Thin parts wear through first.
+PH_FN float puff_cover(float r2, float h, float slow, float softness, float wear) {
+    if (r2 >= 1.f) return 0.f;
+    float solid = sqrt(1.f - r2) * 0.60f + h * 0.24f + slow * 0.16f;
+    float cut = mix(0.26f, 1.01f + softness * 0.5f, wear);
+    return smoothstep(cut - softness * 0.5f, cut + softness * 0.5f, solid) * saturate((1.f - r2) * mix(7.f, 1.1f, saturate(softness)));
+}
+
 // Smoke in soft cartoon steps of light: a sunny side, a shady side, and a brighter crest between.
 // `billow` is the picture there: slope right, slope up, height, and a slower noise.
 PH_FN float4 shade_puff(float2 p, float4 billow, float4 colour, float softness, float wear, SpriteLight l) {
     float r2 = dot(p, p);
-    if (r2 >= 1.f) return float4(0.f, 0.f, 0.f, 0.f);
+    float alpha = puff_cover(r2, billow.z, billow.w, softness, wear);
+    if (alpha <= 0.f) return float4(0.f, 0.f, 0.f, 0.f);
     float z = sqrt(1.f - r2), h = billow.z;
-    // Thin parts wear through first.
-    float solid = z * 0.60f + h * 0.24f + billow.w * 0.16f;
-    float cut = mix(0.26f, 1.01f + softness * 0.5f, wear);
-    float alpha = smoothstep(cut - softness * 0.5f, cut + softness * 0.5f, solid) * saturate((1.f - r2) * mix(7.f, 1.1f, saturate(softness)));
     float3 n = normalize(float3(p.x - billow.x * 0.55f, p.y - billow.y * 0.55f, z + 0.10f));
     float lit = dot(n, l.to_sun) + (h - 0.6f) * 0.30f;
     float steps = 0.05f + 0.55f * smoothstep(-0.12f, 0.22f, lit) + 0.40f * smoothstep(0.42f, 0.80f, lit);
@@ -223,11 +240,11 @@ PH_FN float4 shade_drop(float2 p, float4 colour, SpriteLight l) {
     if (r2 >= 1.f) return float4(0.f, 0.f, 0.f, 0.f);
     float3 n = float3(q.x, q.y, sqrt(1.f - r2));
     float through = smoothstep(-0.2f, 0.9f, -dot(n, l.to_sun) + 0.6f * n.z);
-    float shine = smoothstep(0.90f, 0.96f, dot(n, normalize(l.to_sun + float3(0.f, 0.f, 1.f))));
+    float shine = smoothstep(0.965f, 0.99f, dot(n, normalize(l.to_sun + float3(0.f, 0.f, 1.f))));
     float3 body = float3(colour.x, colour.y, colour.z) * (l.sun * ((0.18f + 0.70f * through) / 3.14159265f) + mix(l.below, l.above, n.y * 0.5f + 0.5f) + l.flash * 0.5f);
     float edge = saturate((1.f - r2) * 5.f);
     float a = colour.w * edge;
-    return float4(body * (0.55f + 0.45f * n.z) * a, a) + float4(l.sun * (shine * 0.55f * edge) + l.above * (shine * edge), 0.f);
+    return float4(body * (0.55f + 0.45f * n.z) * a, a) + float4(l.sun * (shine * 0.30f * edge) + l.above * (shine * 0.6f * edge), 0.f);
 }
 
 // A bullet mark. `depth` is how deep it goes: 1 leaves a hole, 0 only a scuff. `cracks` is 1 for glass and glaze.
@@ -235,14 +252,15 @@ PH_FN float4 shade_mark(float2 p, float4 billow, float4 colour, float depth, flo
     float r = length(p);
     if (r >= 1.f || r < 1e-4f) return float4(0.f, 0.f, 0.f, 0.f);
     float ragged = (billow.w - 0.5f) * 0.55f + (billow.z - 0.5f) * 0.22f;
-    float chip = 1.f - smoothstep(0.50f, 0.62f, r + ragged * 0.8f);
+    float wide = mix(1.f, 0.55f, cracks);  // Glass and glaze crack far, and lose only a small chip.
+    float chip = 1.f - smoothstep(0.50f * wide, 0.62f * wide, r + ragged * 0.8f * wide);
     float hole = (1.f - smoothstep(0.20f, 0.30f, r + ragged * 0.35f)) * depth;
     float2 way = p / r;
     // The chipped bowl catches the sun on its far side.
     float bowl = smoothstep(0.16f, 0.5f, r);
     float3 n = normalize(float3(-way.x * bowl, -way.y * bowl, 0.8f));
     float3 light = l.sun * (saturate(dot(n, l.to_sun)) / 3.14159265f) + l.above * 0.8f;
-    float3 inside = float3(colour.x, colour.y, colour.z) * light * (0.75f + 0.5f * billow.z);
+    float3 inside = float3(colour.x, colour.y, colour.z) * light * (0.45f + 0.35f * billow.z + 0.30f * bowl);
     float spokes = 9.f, around = (atan2(p.y, p.x) / 6.2831853f + 0.5f) * spokes;
     float which = floor(around), part = abs(around - which - 0.3f - 0.4f * sprite_random(which + seed * 9.f));
     float reach = 0.5f + 0.5f * sprite_random(which * 5.f + seed * 23.f);
@@ -292,6 +310,7 @@ PH_FN float sprite_fade(int kind, float size, float gap, float eye_distance) {
     float near = saturate((eye_distance - 0.12f) / 0.45f);
     if (kind == PH_SPRITE_FLARE || kind == PH_SPRITE_TONGUE || kind == PH_SPRITE_STREAK) return 1.f;
     if (kind == PH_SPRITE_PUFF || kind == PH_SPRITE_GLOW || kind == PH_SPRITE_WISP) return near * saturate(gap / (size * 0.40f));
+    if (kind == PH_SPRITE_GLINT) return near * saturate(gap / (size * 0.5f));
     return near * saturate(gap / 0.02f + 0.5f);
 }
 

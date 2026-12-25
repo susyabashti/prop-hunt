@@ -129,7 +129,7 @@ void Effects::puffs(float3 middle, float3 reach, float size, int count, float3 c
         m.fall = -0.5f;
         m.colour = random_colour_near(colour, 0.05f);
         m.to = size * random(0.80f, 1.25f);
-        m.from = m.to * 0.70f;
+        m.from = m.to * 0.84f;  // Large from the start, because it often hides something from its first frame.
         m.grown = 0.25f;
         m.life = life * random(0.75f, 1.15f);
         m.wears_from = 0.18f;
@@ -721,8 +721,8 @@ void Effects::bang(float3 at, float floor) {
 
 // --- The ground ---
 
-void Effects::land(float3 at, float radius, float strength, Material ground) {
-    if (ground == Material::kWater) return splash(at, radius, strength);
+void Effects::land(float3 at, float radius, float strength, Material ground, float room) {
+    if (ground == Material::kWater) return splash(at, radius, strength, room);
     const float3 dust = dust_of(ground);
     radius = clamp(radius, 0.08f, 1.1f);
     const int count = int(clamp(12 + radius * 22, 14, 28));
@@ -749,7 +749,7 @@ void Effects::land(float3 at, float radius, float strength, Material ground) {
     }
 }
 
-void Effects::splash(float3 at, float radius, float strength) {
+void Effects::splash(float3 at, float radius, float strength, float room) {
     radius = clamp(radius, 0.04f, 1.1f);
     for (int i = 0; i < 2; ++i) {
         Mote m;
@@ -758,7 +758,8 @@ void Effects::splash(float3 at, float radius, float strength) {
         m.colour = hex(0xEAF6F6);
         m.opacity = i ? 0.6f : 0.9f;
         m.from = radius * (i ? 0.2f : 0.7f);
-        m.to = (0.16f + radius * 2.7f) * (0.6f + 0.6f * strength) * (i ? 0.7f : 1.f);
+        m.to = min((0.16f + radius * 2.7f) * (0.6f + 0.6f * strength) * (i ? 0.7f : 1.f), max(room * 1.1f, 0.12f));
+        m.from = min(m.from, m.to * 0.8f);
         m.grown = 0.95f;
         m.wears_from = 0.08f;
         m.life = (0.6f + 0.5f * strength) * (i ? 1.25f : 1.f);
@@ -781,7 +782,7 @@ void Effects::splash(float3 at, float radius, float strength) {
         m.life = 0.9f;
         m.wears_from = 1;
         m.floor = at.y;
-        m.on_water = true;
+        m.on_water = radius * 0.8f + length(float2(m.velocity.x, m.velocity.z)) * (2 * m.velocity.y / kGravity) < room;
         add(m);
     }
     for (int i = 0; i < int(3 + 7 * strength); ++i) {  // Spray.

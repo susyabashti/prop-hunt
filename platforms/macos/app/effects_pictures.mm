@@ -82,7 +82,9 @@ bool run_effects(const std::vector<std::string>& args, int& code) {
         }
         return ms;
     };
-    stage->play_busiest(scene, [&](const CameraPose& camera, float seconds, const char*) {
+    double worst = 0;
+    printf("%s, %ux%u, budget %.1f ms\n", device.name.UTF8String, w, h, kBudget);
+    stage->play_busiest(scene, [&](const CameraPose& camera, float seconds, const char* finished) {
         const std::vector<GpuSprite> sprites = scene.sprites;
         const std::vector<GpuLight> flashes = scene.flashes;
         most = std::max(most, sprites.size());
@@ -94,14 +96,16 @@ bool run_effects(const std::vector<std::string>& args, int& code) {
             differences.push_back(with - time(camera, seconds));
         }
         cost.push_back(middle(differences));
+        if (!finished) return;
+        std::sort(cost.begin(), cost.end());
+        double sum = 0;
+        for (double c : cost) sum += c;
+        const double high = cost[cost.size() * 95 / 100];
+        printf("%-16s %.2f ms average, %.2f at the 95th percentile, %.2f worst, up to %zu sprites\n", finished, sum / double(cost.size()), high, cost.back(), most);
+        worst = std::max(worst, high);
+        cost.clear(), most = 0;
     });
-    std::sort(cost.begin(), cost.end());
-    double sum = 0;
-    for (double c : cost) sum += c;
-    const double high = cost[cost.size() * 95 / 100];
-    printf("%s, %ux%u, up to %zu sprites\neffects: %.2f ms average, %.2f at the 95th percentile, %.2f worst, of a budget of %.1f\n", device.name.UTF8String, w, h, most,
-           sum / double(cost.size()), high, cost.back(), kBudget);
-    code = high <= kBudget ? 0 : 1;
+    code = worst <= kBudget ? 0 : 1;
     return true;
 }
 

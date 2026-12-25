@@ -52,8 +52,9 @@ public:
     void bang(float3 at, float floor);
 
     // --- The ground. `strength` runs from 0 to 1.
-    void land(float3 at, float radius, float strength, Material ground);
-    void splash(float3 at, float radius, float strength);
+    // `room` is how far the water reaches from there. Rings end at its edge, and drops beyond it only leave wet spots.
+    void land(float3 at, float radius, float strength, Material ground, float room = 10);
+    void splash(float3 at, float radius, float strength, float room = 10);
 
     void clear();
     void update(Scene& scene, float seconds, const Ground& ground = {});
