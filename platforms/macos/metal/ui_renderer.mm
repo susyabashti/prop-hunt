@@ -8,6 +8,8 @@ namespace {
 
 class MetalUiRenderer final : public UiRenderer {
 public:
+    ~MetalUiRenderer() override { finish_loading(); }
+
     bool start(id<MTLDevice> device, NSURL* shaders, const Atlas& atlas, MTLPixelFormat output, std::string& error) {
         device_ = device;
         queue_ = [device newCommandQueue];
@@ -43,27 +45,15 @@ public:
     bool load_picture(PictureId slot, NSURL* file) override {
         CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)file, nullptr);
         if (!source) return false;
-        CGImageRef image = CGImageSourceCreateImageAtIndex(source, 0, nullptr);
-        CFRelease(source);
-        if (!image) return false;
-        const size_t w = CGImageGetWidth(image), h = CGImageGetHeight(image);
-        std::vector<uint8_t> pixels(w * h * 4);
-        CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-        CGContextRef context = CGBitmapContextCreate(pixels.data(), w, h, 8, w * 4, space, uint32_t(kCGImageAlphaPremultipliedLast));
-        CGContextDrawImage(context, CGRectMake(0, 0, double(w), double(h)), image);
-        CGContextRelease(context);
-        CGColorSpaceRelease(space);
-        CGImageRelease(image);
-        MTLTextureDescriptor* t = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:w height:h mipmapped:YES];
-        t.usage = MTLTextureUsageShaderRead;
-        id<MTLTexture> texture = [device_ newTextureWithDescriptor:t];
-        [texture replaceRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:0 withBytes:pixels.data() bytesPerRow:w * 4];
-        make_smaller_copies(texture);
-        set_picture(slot, texture);
-        return true;
+        const bool good = CGImageSourceGetStatus(source) == kCGImageStatusComplete;
+        // Unpacking is the slow part. Every core helps with it, and the first frame that needs a picture waits.
+        if (good) dispatch_group_async(loading_, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ unpack(slot, source); });
+        else CFRelease(source);
+        return good;
     }
     void set_picture(PictureId slot, id<MTLTexture> texture) override {
-        if (slot < PH_UI_PICTURE_SLOTS) pictures_[slot] = texture;
+        finish_loading();
+        keep(slot, texture);
     }
 
     void set_shapes(const Painter& painter) override {
@@ -74,6 +64,7 @@ public:
 
     void draw(id<MTLRenderCommandEncoder> enc, id<MTLTexture> blurred, id<MTLBuffer> frame, uint32_t slot) override {
         if (shapes_.empty()) return;
+        finish_loading();
         const size_t size = shapes_.size() * sizeof(UiShape);
         id<MTLBuffer> __strong& buffer = buffers_[slot % 3];
         if (!buffer || buffer.length < size) buffer = [device_ newBufferWithLength:std::max<size_t>(size * 3 / 2, 256 * sizeof(UiShape)) options:MTLResourceStorageModeShared];
@@ -93,14 +84,43 @@ public:
     }
 
 private:
+    void finish_loading() { dispatch_group_wait(loading_, DISPATCH_TIME_FOREVER); }
+    void keep(PictureId slot, id<MTLTexture> texture) {
+        if (slot < PH_UI_PICTURE_SLOTS) pictures_[slot] = texture;
+    }
+
+    void unpack(PictureId slot, CGImageSourceRef source) {
+        CGImageRef image = CGImageSourceCreateImageAtIndex(source, 0, nullptr);
+        CFRelease(source);
+        if (!image) return;
+        const size_t w = CGImageGetWidth(image), h = CGImageGetHeight(image);
+        std::vector<uint8_t> pixels(w * h * 4);
+        CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+        CGContextRef context = CGBitmapContextCreate(pixels.data(), w, h, 8, w * 4, space, uint32_t(kCGImageAlphaPremultipliedLast));
+        CGContextDrawImage(context, CGRectMake(0, 0, double(w), double(h)), image);
+        CGContextRelease(context);
+        CGColorSpaceRelease(space);
+        CGImageRelease(image);
+        MTLTextureDescriptor* t = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:w height:h mipmapped:YES];
+        t.usage = MTLTextureUsageShaderRead;
+        id<MTLTexture> texture = [device_ newTextureWithDescriptor:t];
+        [texture replaceRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:0 withBytes:pixels.data() bytesPerRow:w * 4];
+        make_smaller_copies(texture);
+        keep(slot, texture);
+    }
+
     void make_smaller_copies(id<MTLTexture> texture) {
         id<MTLCommandBuffer> commands = [queue_ commandBuffer];
         id<MTLBlitCommandEncoder> blit = [commands blitCommandEncoder];
         [blit generateMipmapsForTexture:texture];
         [blit endEncoding];
+        dispatch_group_t loading = loading_;  // The frame is drawn from another queue, which would not wait for this one.
+        dispatch_group_enter(loading);
+        [commands addCompletedHandler:^(id<MTLCommandBuffer>) { dispatch_group_leave(loading); }];
         [commands commit];
     }
 
+    dispatch_group_t loading_ = dispatch_group_create();
     id<MTLDevice> device_;
     id<MTLCommandQueue> queue_;
     id<MTLRenderPipelineState> pipeline_;

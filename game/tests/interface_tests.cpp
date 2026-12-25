@@ -4,6 +4,7 @@
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <set>
 
 #include "check.h"
 #include "ui/interface.h"
@@ -66,6 +67,20 @@ void every_letter_is_there() {
 }
 
 // Every screen, on different displays and with the options that change the layout.
+void every_prop_has_a_picture() {
+    std::set<PictureId> slots;
+    for (const PictureFile& p : picture_files()) {
+        CHECK(p.slot != kNoPicture && p.slot < PH_UI_PICTURE_SLOTS, "%s is in slot %d", p.file, int(p.slot));
+        CHECK(slots.insert(p.slot).second, "%s shares its slot", p.file);
+    }
+    for (int form = 0; form < int(form_table().size()); ++form) {
+        const std::string file = "form-" + std::string(form_table()[size_t(form)].id) + ".png";
+        bool found = false;
+        for (const PictureFile& p : picture_files()) found |= p.slot == form_picture(form) && p.file == file;
+        CHECK(found, "%s", file.c_str());
+    }
+}
+
 void every_screen_draws() {
     const float2 sizes[] = {{1440, 900}, {2560, 1080}, {1280, 960}, {3456, 2160}};
     for (const std::string& scene : SampleMatch::scenes())
@@ -313,6 +328,7 @@ int main() {
     CHECK(atlas.read(reinterpret_cast<const uint8_t*>(atlas_bytes.data()), atlas_bytes.size(), error), "%s", error.c_str());
     if (failures) return report();
     every_letter_is_there();
+    every_prop_has_a_picture();
     every_screen_draws();
     hunters_never_see_a_living_props_form();
     waiting_hunters_see_no_map();

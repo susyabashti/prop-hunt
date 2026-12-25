@@ -10,6 +10,7 @@ class Glb:
         self.doc = dict(asset=dict(version="2.0", generator="art/maps"), scene=0, scenes=[dict(nodes=[])], nodes=[], meshes=[], materials=[],
                         accessors=[], bufferViews=[], buffers=[])
         self.data = bytearray()
+        self.pictures = {}
 
     def _view(self, raw, target=None):
         self.data += b"\0" * (-len(self.data) % 4)
@@ -19,6 +20,15 @@ class Glb:
         self.data += raw
         self.doc["bufferViews"].append(v)
         return len(self.doc["bufferViews"]) - 1
+
+    def _normals(self, normal):
+        """Directions in a byte for each axis, which is as fine as the eye can tell."""
+        self.need("KHR_mesh_quantization")
+        n = np.zeros((len(normal), 4), "i1")
+        n[:, :3] = np.round(np.clip(normal, -1, 1) * 127)
+        i = self._accessor(n, "VEC3", 34962, normalized=True)
+        self.doc["bufferViews"][self.doc["accessors"][i]["bufferView"]]["byteStride"] = 4
+        return i
 
     def _accessor(self, a, kind, target, normalized=False, bounds=False):
         code = {"f": 5126, "H": 5123, "I": 5125, "B": 5121, "b": 5120}[a.dtype.char if a.dtype.char != "L" else "I"]
@@ -30,14 +40,42 @@ class Glb:
         self.doc["accessors"].append(out)
         return len(self.doc["accessors"]) - 1
 
-    def material(self, name, colour=(1, 1, 1, 1), rough=.8, metal=0.0, **more):
-        self.doc["materials"].append(dict(name=name, pbrMetallicRoughness=dict(baseColorFactor=[round(float(c), 4) for c in colour], roughnessFactor=rough,
-                                                                              metallicFactor=metal), **more))
+    def texture(self, path):
+        """A picture as its file is, shared by every material that asks for the same one."""
+        if path not in self.pictures:
+            kind = {"webp": "image/webp", "png": "image/png", "jpg": "image/jpeg"}[path.rsplit(".", 1)[1]]
+            with open(path, "rb") as f:
+                self.doc.setdefault("images", []).append(dict(bufferView=self._view(f.read()), mimeType=kind))
+            self.doc.setdefault("samplers", [dict(magFilter=9729, minFilter=9987, wrapS=10497, wrapT=10497)])
+            source = len(self.doc["images"]) - 1
+            if kind == "image/webp":
+                self.need("EXT_texture_webp")
+                self.doc.setdefault("textures", []).append(dict(sampler=0, extensions=dict(EXT_texture_webp=dict(source=source))))
+            else:
+                self.doc.setdefault("textures", []).append(dict(sampler=0, source=source))
+            self.pictures[path] = len(self.doc["textures"]) - 1
+        return self.pictures[path]
+
+    def need(self, extension, required=True):
+        for k in ("extensionsUsed", "extensionsRequired") if required else ("extensionsUsed",):
+            if extension not in self.doc.setdefault(k, []):
+                self.doc[k].append(extension)
+
+    def material(self, name, colour=(1, 1, 1, 1), rough=.8, metal=0.0, pictures=None, **more):
+        """`pictures` are the files for colour, normal, and occlusion, roughness and metal together."""
+        surface = dict(baseColorFactor=[round(float(c), 4) for c in colour], roughnessFactor=rough, metallicFactor=metal)
+        if pictures:
+            base, normal, orm = (self.texture(p) for p in pictures)
+            surface.update(baseColorTexture=dict(index=base), metallicRoughnessTexture=dict(index=orm))
+            more.update(normalTexture=dict(index=normal), occlusionTexture=dict(index=orm))
+        for extension in more.get("extensions", {}):
+            self.need(extension, False)
+        self.doc["materials"].append(dict(name=name, pbrMetallicRoughness=surface, **more))
         return len(self.doc["materials"]) - 1
 
     def part(self, position, normal, index, material, uv=None, colour=None):
         p = np.asarray(position, "f4")
-        at = dict(POSITION=self._accessor(p, "VEC3", 34962, bounds=True), NORMAL=self._accessor(np.asarray(normal, "f4"), "VEC3", 34962))
+        at = dict(POSITION=self._accessor(p, "VEC3", 34962, bounds=True), NORMAL=self._normals(normal))
         if uv is not None:
             at["TEXCOORD_0"] = self._accessor(np.asarray(uv, "f4"), "VEC2", 34962)
         if colour is not None:

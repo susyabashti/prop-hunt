@@ -1,6 +1,7 @@
 #include "ui/catalogue.h"
 
 #include <cstring>
+#include <string>
 #include <unordered_map>
 
 namespace ph {
@@ -23,19 +24,10 @@ const PictureFile kPictures[] = {
     {14, "finish-quench-blue.webp", 1343, 945},
     {15, "finish-maestro.webp", 1768, 484},
     {16, "finish-shard.webp", 1763, 761},
-    {17, "form-wine-barrel.png", 256, 256},
-    {18, "form-amphora.png", 256, 256},
-    {19, "form-watering-can.png", 256, 256},
-    {20, "form-cheese-wheel.png", 256, 256},
-    {21, "form-hay-bale.png", 256, 256},
-    {22, "form-rubber-duck.png", 256, 256},
-    {23, "form-hand-bell.png", 256, 256},
-    {24, "form-life-buoy.png", 256, 256},
-    {25, "form-tavern-chair.png", 256, 256},
-    {26, "form-citrus-tree.png", 256, 256},
 };
+constexpr PictureId kFirstForm = 17;  // The Props follow, in the order of form_table().
 
-// "form-" and "amphora" find "form-amphora.png".
+// "weapon-" and "mp5" find "weapon-mp5.webp".
 PictureId find_picture(const char* sort, const char* id) {
     const size_t a = std::strlen(sort), b = std::strlen(id);
     for (const PictureFile& p : kPictures)
@@ -115,7 +107,7 @@ const std::vector<FormInfo>& form_infos() {
     static const std::vector<FormInfo> all = [] {
         std::vector<FormInfo> out;
         for (const Form& f : form_table()) {
-            FormInfo i{find_picture("form-", f.id), f.name, f.name};
+            FormInfo i{PictureId(kFirstForm + out.size()), f.name, f.name};
             for (const Words& w : kFormWords)
                 if (!std::strcmp(w.id, f.id)) i.name = w.name, i.sentence = w.sentence;
             out.push_back(i);
@@ -155,7 +147,16 @@ const Condition kConditions[kConditionCount] = {
 
 const char* condition_name(float wear) { return kConditions[wear < 0.07f ? 0 : wear < 0.15f ? 1 : wear < 0.45f ? 2 : 3].name; }
 
-std::span<const PictureFile> picture_files() { return kPictures; }
+std::span<const PictureFile> picture_files() {
+    static const std::vector<PictureFile> all = [] {
+        static std::vector<std::string> names;
+        for (const Form& f : form_table()) names.push_back("form-" + std::string(f.id) + ".png");
+        std::vector<PictureFile> out(std::begin(kPictures), std::end(kPictures));
+        for (size_t i = 0; i < names.size(); ++i) out.push_back({PictureId(kFirstForm + i), names[i].c_str(), 1, 1});
+        return out;
+    }();
+    return all;
+}
 PictureId map_picture(MapId map) { return PictureId(1 + int(map)); }
 PictureId form_picture(int form) { return form >= 0 && form < int(form_infos().size()) ? form_infos()[size_t(form)].picture : kNoPicture; }
 PictureId weapon_picture(int weapon) {
