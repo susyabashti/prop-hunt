@@ -6,6 +6,7 @@ The native macOS app: AppKit for the window and menus, Metal for drawing. arm64 
 | :--- | :--- |
 | `app/` | Window, menu bar, keyboard, mouse and controller input, and the command-line modes below |
 | `metal/` | The renderer and its shaders |
+| `audio/` | Hands the sound that `game/audio` mixes to the Mac |
 
 The app needs macOS 26 or later. It has only been run on macOS 27.2 on an M3 Max.
 
