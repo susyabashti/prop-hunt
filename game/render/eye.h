@@ -18,7 +18,7 @@ struct BrightnessMap {
     float at(float3 p) const;
 };
 
-class Eye {
+class EyeAdjustment {
 public:
     // `around` is how bright it is where the camera is, and `open` how bright it is out in the open. Returns how
     // much brighter to make the picture: 1 in the open, more in a dim place. A camera that jumps adjusts at once.

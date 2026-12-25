@@ -97,8 +97,9 @@ has no pictures.
 - **A first-person weapon of 86,000 triangles costs no frame time.** The village took 5.9 ms with it and 6.2 ms
   without, because the weapon hides part of the scene. Its budget is now 90,000.
 - **The CPU has plenty of room:** 0.3 ms to prepare a dense frame, against a budget of 1.2 ms.
-- **Loading the village is over its target of 3 seconds.** It takes 5.2 s from start to first picture on a busy GPU, 2.7 s
-  of it working out bounced light, and uses up to 1.8 GB of memory on the way.
+- **Loading the village takes about 1 second**, from starting the app to the first picture, against a target of 3. It
+  took 5.4 s before its bounced light was stored and every core helped to make simpler shapes. Memory peaks at
+  1.3 GB on the way.
 
 What earlier work saved, each compared side by side on a GPU that other apps were using:
 
@@ -113,7 +114,6 @@ What earlier work saved, each compared side by side on a GPU that other apps wer
 
 Planned work, in order:
 
-1. Save the bounced light with each map instead of working it out at every start.
-2. Run the material maths at half precision where that cannot be seen, which Apple GPUs do faster.
-3. Lower the drawing resolution slightly and upscale with MetalFX when a frame runs long, so heavy
+1. Run the material maths at half precision where that cannot be seen, which Apple GPUs do faster.
+2. Lower the drawing resolution slightly and upscale with MetalFX when a frame runs long, so heavy
    moments cost a little sharpness instead of smoothness.

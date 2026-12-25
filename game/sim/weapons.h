@@ -27,6 +27,7 @@ struct Weapon {
     float reload = 0;               // Seconds. For one shell when `one_at_a_time`.
     float reload_empty = 0;         // Longer, because the bolt has to be worked too.
     bool one_at_a_time = false;     // Loads shell by shell and can stop early to shoot.
+    float reload_start = 0;         // Then added once, for bringing up the first shell.
     float draw = 0.4f;              // Seconds before it can be used after switching to it.
 
     float hip_spread = 0;           // Half angle in degrees, standing still.

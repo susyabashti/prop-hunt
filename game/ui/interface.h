@@ -140,6 +140,7 @@ private:
     // Points inside are measured on the 1440 x 900 reference. `side` says which part of the real screen
     // stands still: -1 left or top, 0 the middle, 1 right or bottom.
     void anchor(int side_x, int side_y, float needs_width = 0);
+    float scale_for(float needs_width) const;     // How much larger text makes a group that needs that much room.
     void release() { ui_.paint.pop(); }
 
     Ui ui_;

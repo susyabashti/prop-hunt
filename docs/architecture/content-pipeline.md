@@ -56,6 +56,12 @@ The loader refuses a file that breaks one of these limits, and says why.
   `magazine-out`. The game reports each one as it passes, for sounds and effects. After `ready` the player can
   fire again.
 - `fire` may last longer than the time between shots. Each shot starts it again.
+- Optional clips: `reload-empty` for a gun with no round left in it, and `fire-last` for a shot that leaves the gun
+  open. Parts stay where `fire-last` leaves them, through every other clip, until the gun is loaded.
+- A gun that loads shell by shell has `reload-start`, `reload` for one shell, `reload-end`, and `reload-end-empty` if
+  it began empty. They follow each other without a blend, so each has to start exactly where the one before ends.
+- In a match, `Hands::act()` turns what the rules decided into clips. Reload clips play 1.2 times as fast in the
+  Final Frenzy.
 
 ### Simpler versions
 

@@ -7,20 +7,24 @@ const COLOURS = {
   plaster: '#e6d5b8', 'plaster:cream': '#ead7b4', 'plaster:rose': '#e2b79a', 'plaster:ochre': '#dfae74', 'plaster:apricot': '#e3bd92', 'plaster:sage': '#b9bd97', 'plaster:blue': '#a9bcc4',
   brick: '#b9785a', tile: '#c27651', wood: '#a9774a', dark: '#6d4a2e', water: '#5fa6ad', iron: '#4b4a50', leaf: '#7f9f42', canvas: '#c5352b', clay: '#c98660',
   'canvas:red': '#c9483c', 'canvas:green': '#6f8f5c', 'canvas:yellow': '#e0a93a', 'canvas:blue': '#3f73b8', copper: '#d0703f', brass: '#d9a441', velvet: '#8f2f3c', paint: '#2b8f88',
+  'paint:red': '#c9483c', 'paint:yellow': '#e0a93a', 'paint:blue': '#3f73b8', 'paint:green': '#5d8a5a', glass: '#cfe3ea',
+  sand: '#dcc190', planks: '#a8957c', timber: '#7d634a', hull: '#8d5a3b', shingle: '#8b7763', rope: '#cba56c', ice: '#bfe0ea', 'canvas:cream': '#ead9b5',
 };
-const FLOORS = ['lower', 'ground', 'upper', 'roof'];
+const FLOORS = ['lower', 'ground', 'upper', 'roof'];     // From the bottom up. What stands around the map is 'around'.
 
 const lin = (hex) => new THREE.Color(hex);
 
 // Soft corners and a little life in every block: darker towards the foot, and no two quite the same.
 function shade(geometry, piece, colour) {
-  const p = geometry.attributes.position, c = new Float32Array(p.count * 3);
+  const p = geometry.attributes.position, n = geometry.attributes.normal, c = new Float32Array(p.count * 3), ceiling = lin('#d8bf9c');
   const seed = Math.abs(Math.sin(piece.at[0] * 12.9 + piece.at[2] * 78.2 + piece.at[1] * 37.7) * 43758.5) % 1;
   const tone = piece.part === 'step' ? 1 : 0.94 + seed * 0.12;
+  const wide = piece.size[0] * piece.size[2] > 4 && !piece.seeThrough;
   for (let i = 0; i < p.count; i++) {
     const up = p.getY(i) / Math.max(piece.size[1], 0.01);
     const k = tone * (piece.size[1] > 1.2 ? 0.86 + 0.14 * Math.min(1, up * 1.6) : 1);
-    c.set([colour.r * k, colour.g * k, colour.b * k], i * 3);
+    const from = wide && n.getY(i) < -0.9 ? ceiling : colour;       // Pale from below, since no light bounces here.
+    c.set([from.r * k, from.g * k, from.b * k], i * 3);
   }
   geometry.setAttribute('color', new THREE.BufferAttribute(c, 3));
   return geometry;
@@ -46,7 +50,7 @@ function shapeOf(p) {
   return new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0).toNonIndexed();
 }
 
-// One mesh for each floor and kind of surface, so the whole village is a few dozen draws.
+// One mesh for each floor and kind of surface, so a whole map is a few dozen draws.
 function merge(list) {
   const total = list.reduce((n, g) => n + g.attributes.position.count, 0);
   const out = new THREE.BufferGeometry();
@@ -59,7 +63,8 @@ function merge(list) {
   return out;
 }
 
-function sky(scene) {
+// `sea` is the height of the water around the map, or null where there is only a street far below.
+function sky(scene, sea) {
   const dome = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
     vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -68,17 +73,17 @@ function sky(scene) {
       gl_FragColor = vec4(h < 0.0 ? vec3(0.89,0.80,0.66) : c, 1.0); }`,
   }));
   scene.add(dome);
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(800, 800).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#7fa3a8', roughness: 0.35 }));
-  sea.position.set(0, -6.5, 0);
-  scene.add(sea);
+  const land = new THREE.Mesh(new THREE.PlaneGeometry(800, 800).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial(sea !== null ? { color: '#7fa3a8', roughness: 0.35 } : { color: '#b9a88e', roughness: 1 }));
+  land.position.set(0, sea ?? -9, 0);
+  scene.add(land);
 }
 
-export async function build(map, propsUrl, { outside = '#8b9560', withSea = true } = {}) {
+export async function build(map, propsUrl, { sea = null } = {}) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog('#e3cdac', 120, 420);
-  if (withSea) sky(scene);
+  sky(scene, sea);
   const floors = {};
-  for (const f of FLOORS) scene.add((floors[f] = new THREE.Group()));
+  for (const f of [...FLOORS, 'around']) scene.add((floors[f] = new THREE.Group()));
 
   const sun = new THREE.DirectionalLight('#ffe0c5', 3.6);
   const heading = THREE.MathUtils.degToRad(map.sunHeading), high = THREE.MathUtils.degToRad(36);
@@ -94,7 +99,7 @@ export async function build(map, propsUrl, { outside = '#8b9560', withSea = true
 
   const piles = new Map();
   for (const p of [...map.solids, ...map.drawn]) {
-    const thin = p.seeThrough && p.part === 'rail';
+    const thin = p.seeThrough && (p.part === 'rail' || p.part === 'pane');
     const key = `${p.floor}|${thin ? 'rail' : p.look === 'leaf' ? 'leaf' : p.look === 'water' ? 'water' : 'block'}`;
     const g = shapeOf(p);
     const plain = p.shape === 'gable' || p.shape === 'pyramid' ? (g.computeVertexNormals(), g) : g;

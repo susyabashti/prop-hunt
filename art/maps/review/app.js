@@ -3,19 +3,19 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { Walker } from './walk.js';
 
 const $ = (id) => document.getElementById(id);
-const VIEWS = [['all', 'Everything'], ['upper', 'Rooftops'], ['ground', 'Square'], ['lower', 'Cellar']];
+const MAP = document.documentElement.dataset.map;
 const canvas = $('view'), stage = $('stage'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
 const camera = new THREE.PerspectiveCamera(36, 1, 0.08, 900);
 const orbit = new OrbitControls(camera, canvas);
 Object.assign(orbit, { enableDamping: true, maxPolarAngle: 1.45, minDistance: 8, maxDistance: 260, enablePan: true });
 
-let map, world, walker, view = 'all', route = null, walking = false, dirty = true, tiny = false;
+let map, world, walker, view, route = null, walking = false, dirty = true, tiny = false;
 const look = { yaw: 0, pitch: 0 }, keys = new Set(), stick = { x: 0, y: 0 };
 let jump = false;
 
@@ -32,6 +32,8 @@ function show(next, move = true) {
   view = next;
   const top = { all: 3, upper: 2, ground: 1, lower: 0 }[view];
   FLOORS.forEach((f, i) => { world.floors[f].visible = i <= top; });
+  renderer.toneMappingExposure = walking ? map.open.walkLight : 1;
+  world.floors.around.visible = walking;                                      // The houses across the street would hide the model.
   for (const b of $('floors').children) b.setAttribute('aria-pressed', b.dataset.v === view);
   if (move) framed();
   renderer.shadowMap.needsUpdate = dirty = true;
@@ -42,7 +44,7 @@ function pick(i) {
   if (!route) drawRoute(world, null);
   [...$('routes').children].forEach((b, k) => b.setAttribute('aria-pressed', route?.i === k));
   caption(route ? map.loops[i].says : '');
-  if (route) { if (walking) leave(); show('all'); stage.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' }); }
+  if (route) { if (walking) leave(); show(map.open.view); stage.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' }); }
   dirty = true;
 }
 
@@ -52,8 +54,8 @@ function enter() {
   if (route) pick(null);
   walking = true;
   show('all', false);
-  walker.at.set(-1.5, 0, 8.6); walker.speed.set(0, 0, 0); walker.grounded = true;
-  look.yaw = -0.18; look.pitch = 0.02;
+  walker.at.set(...map.open.walkFrom); walker.speed.set(0, 0, 0); walker.grounded = true;
+  look.yaw = -THREE.MathUtils.degToRad(map.open.walkYaw); look.pitch = 0.02;
   orbit.enabled = false;
   camera.fov = 68; size();
   stage.classList.add('in');
@@ -69,7 +71,7 @@ function leave() {
   walking = false; orbit.enabled = true; camera.fov = 36; keys.clear(); stick.x = stick.y = 0;
   stage.classList.remove('in');
   $('look').hidden = false; $('walking').hidden = $('stick').hidden = $('jump').hidden = true;
-  caption(''); size(); framed(); dirty = true;
+  caption(''); size(); show(map.open.view);
 }
 
 function size() {
@@ -89,7 +91,7 @@ function names() {
   if (hide) return;
   const w = canvas.clientWidth, h = canvas.clientHeight;
   for (const s of $('names').children) {
-    const p = map.places[s.dataset.i], seen = view === 'all' ? p.loud : p.floor === view;
+    const p = map.places[s.dataset.i], seen = view === 'all' ? p.loud && map.open.view === 'all' : p.floor === view;
     label.set(p.at[0], p.at[1] + (view === 'all' ? 2.4 : 1.2), p.at[2]).project(camera);
     s.style.display = seen && Math.abs(label.x) < 1 && Math.abs(label.y) < 0.98 ? '' : 'none';
     s.style.transform = `translate(${((label.x + 1) / 2) * w}px, ${((1 - label.y) / 2) * h}px) translate(-50%, -50%)`;
@@ -125,7 +127,9 @@ function frame(now) {
 }
 
 function wire() {
-  $('floors').innerHTML = VIEWS.map(([v, n]) => `<button data-v="${v}">${n}</button>`).join('');
+  const views = map.levels.map((l) => [l.floor, l.button]);
+  views.splice(map.open.view === 'all' ? 0 : views.length, 0, ['all', map.open.button]);
+  $('floors').innerHTML = views.map(([v, n]) => `<button data-v="${v}">${n}</button>`).join('');
   $('floors').onclick = (e) => { const v = e.target.dataset.v; if (v) { if (route) pick(null); show(v); } };
   $('routes').innerHTML = map.loops.map((l) => `<button aria-pressed="false"><b>${l.name}</b><span>${l.says}</span><i>${l.seconds} seconds, ${l.metres} metres</i></button>`).join('');
   [...$('routes').children].forEach((b, i) => { b.onclick = () => pick(i); });
@@ -171,12 +175,12 @@ function wire() {
 }
 
 try {
-  map = await (await fetch('village.json')).json();
-  world = await build(map, 'village-props.json');
+  map = await (await fetch(MAP + '.json')).json();
+  world = await build(map, MAP + '-props.json', { sea: map.open.sea });
   walker = new Walker(map);
   wire();
   size();
-  show('all');
+  show(map.open.view);
   $('wait').hidden = true;
   if (new URLSearchParams(location.search).has('still')) window.page = { THREE, map, world, camera, renderer, walker, show, pick, enter, look, orbit, frame, names };
   else renderer.setAnimationLoop(frame);
