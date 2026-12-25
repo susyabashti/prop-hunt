@@ -23,11 +23,13 @@ add_library(game STATIC
   render/view.cpp
   scene/greybox.cpp
   scene/light_card.cpp
+  scene/map_scene.cpp
   scene/mesh_builder.cpp
   scene/puppet.cpp
   sim/actor.cpp
   sim/bots.cpp
   sim/forms.cpp
+  sim/map_file.cpp
   sim/match.cpp
   sim/paths.cpp
   sim/plaza.cpp
@@ -50,7 +52,7 @@ target_include_directories(game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 find_package(Threads REQUIRED)
 target_link_libraries(game PUBLIC Jolt Threads::Threads)
 
-add_executable(game_tests tests/tests.cpp tests/models.cpp)
+add_executable(game_tests tests/tests.cpp tests/models.cpp tests/maps.cpp)
 target_compile_definitions(game_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
 target_link_libraries(game_tests PRIVATE game)
 add_test(NAME game COMMAND game_tests)
@@ -71,7 +73,9 @@ endforeach()
 
 add_executable(session_tests tests/session_tests.cpp)
 target_link_libraries(session_tests PRIVATE game)
-add_test(NAME session COMMAND session_tests)
+foreach(part hunter prop rest)
+  add_test(NAME session-${part} COMMAND session_tests ${part})
+endforeach()
 
 add_executable(bot_matches ${PROJECT_SOURCE_DIR}/tools/bot_matches.cpp)
 target_link_libraries(bot_matches PRIVATE game)

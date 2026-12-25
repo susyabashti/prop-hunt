@@ -13,6 +13,7 @@
 using namespace ph;
 
 void check_models();  // In models.cpp.
+void check_maps();    // In maps.cpp.
 
 static Surface plain(float roughness, float metallic) {
     Surface s = {};
@@ -284,5 +285,6 @@ int main() {
     view_skips_what_it_cannot_see();
     kept_shadows_cover_the_view();
     check_models();
+    check_maps();
     return report();
 }

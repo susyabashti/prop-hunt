@@ -116,6 +116,11 @@ inline float4x4 translation(float3 t) {
     m.c[3] = float4(t, 1);
     return m;
 }
+inline float4x4 scaling(float3 s) {
+    float4x4 m;
+    m.c[0].x = s.x, m.c[1].y = s.y, m.c[2].z = s.z;
+    return m;
+}
 inline float4x4 scaling(float s) {
     float4x4 m;
     m.c[0].x = m.c[1].y = m.c[2].z = s;

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <chrono>
 #include <mutex>
+#include <random>
 
 #import "app/interface_host.h"
 #import "metal/renderer.h"
@@ -32,10 +33,60 @@ bool phase_option(const std::vector<std::string>& a, const std::string& which, P
     return true;
 }
 
+static std::string content_folder(const std::vector<std::string>& args) { return option(args, "--content", std::string(NSBundle.mainBundle.resourcePath.UTF8String) + "/content"); }
+
+// False if there is no such map.
+static bool map_option(const std::vector<std::string>& args, MapId& id) {
+    for (int i = 0; i < kMapCount; ++i)
+        if (option(args, "--map", "") == map_folder(MapId(i))) return id = MapId(i), true;
+    return false;
+}
+
+bool make_scene(const std::vector<std::string>& args, Scene& scene, std::string& error) {
+    if (!has_option(args, "--map")) {
+        scene = make_greybox(option(args, "--load", "greybox") == "budget" ? GreyboxLoad::kFinalArtBudget : GreyboxLoad::kNormal);
+        return true;
+    }
+    MapId id;
+    if (!map_option(args, id)) {
+        error = "--map must be village, workshop or harbor";
+        return false;
+    }
+    MapFile map;
+    return load_map(content_folder(args), id, map, error) && load_map_scene(content_folder(args), map, scene, error);
+}
+
+// Puts an object in every spot, let down onto what is below, much as a round does.
+static bool fill_spots(const std::vector<std::string>& args, PropsOnShow& props, Scene& scene, std::string& error) {
+    MapId id;
+    MapFile map;
+    if (!map_option(args, id)) {
+        error = "--props needs a --map";
+        return false;
+    }
+    if (!load_map(content_folder(args), id, map, error) || !props.load(content_folder(args), id, int(map.rules.spots.size()), scene, error)) return false;
+    std::minstd_rand random(unsigned(std::stoi(option(args, "--props", "1"))));
+    const std::vector<int> forms = forms_of(id);
+    for (size_t i = 0; i < map.rules.spots.size(); ++i) {
+        const LooseSpot& spot = map.rules.spots[i];
+        std::vector<int> fitting;
+        for (int form : forms)
+            if (spot.tiers >> (form_table()[size_t(form)].tier - 1) & 1) fitting.push_back(form);
+        if (fitting.empty()) continue;
+        float ground = map.rules.lo.y;
+        for (const Aabb& s : scene.solids)
+            if (spot.at.x > s.lo.x && spot.at.x < s.hi.x && spot.at.z > s.lo.z && spot.at.z < s.hi.z && s.hi.y <= spot.at.y + 0.01f) ground = std::max(ground, s.hi.y);
+        const float turn = radians(spot.yaw + float(random() % 41) - 20);
+        props.show(scene, int(i), fitting[random() % fitting.size()], {{spot.at.x, ground, spot.at.z}, turned_by(turn)});
+    }
+    return true;
+}
+
 bool TryOut::load(const std::vector<std::string>& args, Scene& scene, std::string& error) {
     const std::string clip = option(args, "--clip", "");
     const float at = std::stof(option(args, "--clip-time", "0"));
     still = !clip.empty();
+    if (has_option(args, "--props") && !fill_spots(args, props, scene, error)) return false;
     if (has_option(args, "--hands")) {
         auto model = load_model(option(args, "--hands", ""), error);
         if (!model) return false;
@@ -281,7 +332,13 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
         fprintf(stderr, "--phase and --from must be hiding, hunt or frenzy\n");
         return true;
     }
-    Scene scene = card ? make_light_card() : make_greybox(budget ? GreyboxLoad::kFinalArtBudget : GreyboxLoad::kNormal);
+    Scene scene;
+    std::string error;
+    if (card) scene = make_light_card();
+    else if (!make_scene(args, scene, error)) {
+        fprintf(stderr, "%s\n", error.c_str());
+        return true;
+    }
     scene.daylight.set(phase);
     if (has_option(args, "--from")) {  // Part way through the change from one phase to the next.
         scene.daylight.set(from);
@@ -289,7 +346,6 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
         scene.daylight.advance(std::stof(option(args, "--after", "1")));
     }
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
-    std::string error;
     TryOut try_out;
     if (!try_out.load(args, scene, error)) {
         fprintf(stderr, "%s\n", error.c_str());

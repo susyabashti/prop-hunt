@@ -77,7 +77,7 @@ public:
     }
     void lamp(float3 at, float radius, float3 colour) {
         if (scene.lights.size() < PH_MAX_LIGHTS)
-            scene.lights.push_back({float4(at, radius), float4(colour, 0)});
+            scene.lights.push_back({float4(at, radius), float4(colour, 1)});
     }
 
     Scene& scene;

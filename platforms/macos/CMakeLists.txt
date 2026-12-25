@@ -32,6 +32,10 @@ set_target_properties(FistfulOfProps PROPERTIES
   OUTPUT_NAME "A Fistful of Props"
   MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in)
 
+# The app reads maps and props from inside itself. While developing, that is a link to the repo's own folder.
+add_custom_command(TARGET FistfulOfProps POST_BUILD COMMAND ${CMAKE_COMMAND} -E create_symlink
+  ${PROJECT_SOURCE_DIR}/content "$<TARGET_BUNDLE_CONTENT_DIR:FistfulOfProps>/Resources/content" VERBATIM)
+
 # Sends real key, mouse and resize events through the window. Opens it for a moment.
 add_test(NAME mac_input COMMAND FistfulOfProps --input-test)
 

@@ -14,12 +14,6 @@ struct SurfaceVertex {
     uint flags [[flat]];
 };
 
-// A list of pictures that any surface can pick from.
-struct Picture {
-    texture2d<float> image;
-};
-constexpr sampler kPictureSampler(filter::linear, mip_filter::linear, address::repeat, max_anisotropy(8));
-
 inline float3 position_of(const device GpuVertex& v) { return float3(v.px, v.py, v.pz); }
 
 vertex float4 shadow_vertex(uint vid [[vertex_id]], uint iid [[instance_id]], const device GpuVertex* vertices [[buffer(0)]],

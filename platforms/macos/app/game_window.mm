@@ -211,15 +211,15 @@ using namespace ph;
 
     id<MTLDevice> device = _view.metalLayer.device;
     NSURL* shaders = [NSBundle.mainBundle URLForResource:@"shaders" withExtension:@"metallib"];
-    BOOL budget = option(_arguments, "--load", "greybox") == "budget";
     Phase phase = Phase::kActiveHunt;
     phase_option(_arguments, "--phase", phase);
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        auto* scene = new Scene(make_greybox(budget ? GreyboxLoad::kFinalArtBudget : GreyboxLoad::kNormal));
-        scene->daylight.set(phase);
+        auto* scene = new Scene;
         std::string error;
         Renderer* renderer = nullptr;
-        if (self->_tryOut.load(self->_arguments, *scene, error)) renderer = Renderer::create(device, shaders, *scene, MTLPixelFormatBGR10A2Unorm, error).release();
+        const bool made = make_scene(self->_arguments, *scene, error);
+        scene->daylight.set(phase);
+        if (made && self->_tryOut.load(self->_arguments, *scene, error)) renderer = Renderer::create(device, shaders, *scene, MTLPixelFormatBGR10A2Unorm, error).release();
         NSString* message = @(error.c_str());
         dispatch_async(dispatch_get_main_queue(), ^{ [self startWithScene:scene renderer:renderer error:message]; });
     });

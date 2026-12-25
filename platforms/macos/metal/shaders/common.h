@@ -42,6 +42,12 @@ inline uint pack_direction(float3 d) { return pack_float_to_snorm2x16(octahedral
 inline uint pack_tangent(float3 d, uint side_bit) { return (pack_direction(d) & ~1u) | side_bit; }
 inline float tangent_side(uint p) { return p & 1 ? -1.f : 1.f; }
 
+// A list of pictures that any surface can pick from.
+struct Picture {
+    texture2d<float> image;
+};
+constexpr sampler kPictureSampler(filter::linear, mip_filter::linear, address::repeat, max_anisotropy(8));
+
 // --- Stored bounce light ---
 // Three small volumes, one for each colour. Each point holds the average light (x) and the
 // direction it mostly comes from (yzw).
