@@ -6,7 +6,9 @@ namespace {
 // How suspicious something has to be before a Hunter goes after it. With this and the numbers in Bot::hunt(),
 // Hunters and Props of the same skill win about as many rounds each, on every map. tools/bot_matches.cpp measures that.
 constexpr float kSuspicious = 1.93f;
+constexpr float kInTheAir = 0.12f;  // How often a Prop hides in the middle of a jump.
 constexpr float kWalksFor = 12;   // Seconds that it takes the trouble to walk to something suspicious.
+constexpr float kSeesUp = 28 * kPi / 180;  // How far above the middle of the picture it still sees things.
 constexpr float kRemembers = 30;  // Seconds that a Hunter remembers where a whistle came from.
 
 bool in_the_open(const Match& match, float3 from, float3 to, uint32_t target) {
@@ -35,6 +37,7 @@ Input Bot::think(const Match& match, int player) {
     if (me.motion.grounded) stood_ = me.motion.position;
     if (me.team == Team::kHunters) hunt(match, me, in);
     else hide(match, p, in);
+    in.buttons |= take_over(me, yaw_, pitch_);
     in.set_look(yaw_, pitch_);
     in.seen = match.now() * 256;
     return in;
@@ -58,6 +61,8 @@ void Bot::start_round(const Match& match, const Actor& me) {
     last_at_ = stood_ = me.motion.position;
     stuck_ = 0;
     whistled_ = 0;
+    resting_ = airy_ = false;
+    glance_ = match.now() + Tick(ticks(random() * 6));
 }
 
 void Bot::go_to(const Match& match, const Actor& me, float3 where) {
@@ -78,9 +83,9 @@ void Bot::go_to(const Match& match, const Actor& me, float3 where) {
     planned_ = match.now();
 }
 
-void Bot::look_at(float3 eye, float3 target, float quickness) {
+void Bot::look_at(float3 eye, float3 target, float quickness, float2 kick) {
     const float3 way = normalize(target - eye);
-    const float yaw = atan2(-way.x, -way.z), pitch = asin(clamp(way.y, -1, 1));
+    const float yaw = atan2(-way.x, -way.z) + radians(kick.y), pitch = asin(clamp(way.y, -1, 1)) - radians(kick.x);
     const float follow = 1 - exp(-quickness * kStepSeconds);
     yaw_ = wrap_angle(yaw_ + wrap_angle(yaw - yaw_) * follow);
     pitch_ += (pitch - pitch_) * follow;
@@ -227,7 +232,8 @@ void Bot::hunt(const Match& match, const Actor& me, Input& in) {
         if ((k + match.now()) % 6 && o.id != target_) continue;
         const float3 at = middle_of(o), way = at - eye.at;
         const float distance = length(way);
-        if (distance > 26 || dot(normalize(way), forward) < 0.5f || !in_the_open(match, eye.at, at, o.id)) continue;
+        // Nobody sees what is overhead without looking up.
+        if (distance > 26 || dot(normalize(way), forward) < 0.5f || asin(clamp(way.y / distance, -1, 1)) > eye.pitch + kSeesUp || !in_the_open(match, eye.at, at, o.id)) continue;
         auto [entry, is_new] = seen_.try_emplace(o.id, Memory{at, false, 0.2f + random() * 0.5f, 0});
         Memory& m = entry->second;
         const bool watched = match.now() - m.when < 20;
@@ -249,6 +255,8 @@ void Bot::hunt(const Match& match, const Actor& me, Input& in) {
             m.cleared = false;
         }
         if (o.sways && distance < 9) m.suspicion += 0.02f * skill_;
+        // Nothing hangs in the air by itself. Up close that is plain to see.
+        if (o.hangs && distance < 18) m.suspicion += (0.05f + 0.15f * skill_) * (1 - distance / 18);
         m.at = at;
     }
 
@@ -292,12 +300,17 @@ void Bot::hunt(const Match& match, const Actor& me, Input& in) {
         const float3 size = form_table()[target->form].size;
         const float3 side = normalize(cross(at - eye.at, {0, 1, 0}));
         const float slack = min(1.f, 0.3f + max(size.x, size.y) * 0.5f);
-        if (visible) look_at(eye.at, at + side * (wobble_.x * slack) + float3(0, wobble_.y * slack, 0), 3 + 7 * skill_);
+        // They pull part of a kick back down, a moment after it came. Good shooters pull back most of it.
+        if (visible) look_at(eye.at, at + side * (wobble_.x * slack) + float3(0, wobble_.y * slack, 0), 3 + 7 * skill_, me.kicked * (0.3f + 0.5f * skill_));
         const float off = acos(clamp(dot(eye.direction, normalize(at - eye.at)), -1, 1));
         const float wide = atan2(0.5f * max(size.x, size.y) + 0.12f, distance);
         const Tick thinking = Tick(ticks(0.35f + 0.6f * (1 - skill_)));
         if (visible && distance < reach && off < wide && match.now() - target_since_ > thinking) {
-            const bool press = me.weapon().automatic || match.now() % 8 < 2;
+            // Short bursts from further away, or everything after the first few shots goes over it.
+            const int most = distance < 4 ? 100 : distance < 8 ? 10 : 6;
+            if (me.burst >= most) resting_ = true;
+            if (me.burst == 0 && me.kicked.x < 1.5f) resting_ = false;
+            const bool press = !resting_ && (me.weapon().automatic || match.now() % 8 < 2);
             if (press) in.buttons |= kFire;
             if (!me.held || !(me.held & kFire)) ++shots_at_target_;
         }
@@ -318,7 +331,13 @@ void Bot::hunt(const Match& match, const Actor& me, Input& in) {
     }
     if (!target && match.now() - planned_ > 20 && (path_.empty() || step_ >= path_.size())) go_to(match, me, somewhere_new(me));
     if (!path_.empty() && step_ < path_.size()) {
-        if (!visible) look_at(eye.at, path_[std::min(path_.size() - 1, step_ + 2)] + float3(0, 1.1f, 0), 6);
+        if (!visible) {
+            // On its way it looks up now and then, because a Prop can hang anywhere.
+            const float3 there = path_[std::min(path_.size() - 1, step_ + 2)] + float3(0, 1.1f, 0);
+            if (match.now() > glance_ + Tick(ticks(0.8f))) glance_ = match.now() + Tick(ticks(3 + 5 * random()));
+            const bool up = match.now() >= glance_;
+            look_at(eye.at, there + float3(0, up ? length(float2(there.x - eye.at.x, there.z - eye.at.z)) * 0.55f : 0, 0), 6);
+        }
         if (follow(match, me, in, !visible)) path_.clear();
     }
     const Weapon& w = me.weapon();
@@ -403,6 +422,7 @@ void Bot::hide(const Match& match, const Player& player, Input& in) {
                     pick_place(true);
                 } else {
                     change_plan(Plan::kHold, 0.6f + random() * 2);
+                    airy_ = random() < kInTheAir;
                     whistled_ = 0;
                 }
             }
@@ -415,7 +435,13 @@ void Bot::hide(const Match& match, const Player& player, Input& in) {
                 break;
             }
             if (!me.locked) {
-                if (!me.lock_waiting) press(kLock);
+                if (airy_ && !me.hung && waited < 3) {
+                    // Up, and freeze near the top.
+                    if (me.motion.grounded) press(kJump);
+                    else if (me.motion.velocity.y < 2) press(kLock), airy_ = !me.lock_waiting;
+                } else if (!me.lock_waiting) {
+                    press(kLock);
+                }
                 break;
             }
             // Everyone just heard where it is. If nobody is looking, leave a decoy and move on.

@@ -140,6 +140,7 @@ void Match::copy_bodies() {
             const Actor& a = players_[o.owner].actor;
             o.pose = a.pose();
             o.sways = !a.locked;
+            o.hangs = a.locked && a.hung;
         }
     std::vector<Body>& bodies = solids_.bodies();
     bodies.clear();
@@ -471,6 +472,7 @@ void Match::handle(int player, const Input& input, Event e) {
             Pose rest;
             if (!p.actor.locked && find_rest(solids_, ShapeId(p.actor.form), pose, skip, rest)) pose = rest;
             Object& decoy = add_object(p.actor.form, pose, Object::Kind::kDecoy, uint8_t(player));
+            decoy.hangs = p.actor.locked && p.actor.hung;
             decoy.health = int16_t(std::max(1.f, float(form_table()[size_t(p.actor.form)].health) * rules_.decoy_health));
             e.object = decoy.id;
             e.at = pose.position;

@@ -107,8 +107,8 @@ void Session::mute(int player, bool on) {
 Input Session::next_input() {
     Input in;
     in.set_move(now_.move);
+    in.buttons = uint16_t(now_.held | pressed_ | take_over(client_->me(), yaw_, pitch_));
     in.set_look(yaw_, pitch_);
-    in.buttons = uint16_t(now_.held | pressed_);
     in.choice = uint8_t(choose_);
     pressed_ = 0;
     choose_ = 0;

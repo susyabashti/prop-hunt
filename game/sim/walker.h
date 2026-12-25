@@ -48,5 +48,7 @@ bool make_room(const Solids& solids, ShapeId shape, Quat turn, const Skip& skip,
 // The resting place for a Prop that locks: flush with the floor and leaning with it, and drawn against
 // a wall that is within easy reach. Returns false if there is no floor close below.
 bool find_rest(const Solids& solids, ShapeId shape, const Pose& from, const Skip& skip, Pose& rest);
+// The same in mid-air: only the wall counts. Without one it stays where it is.
+Pose find_hold(const Solids& solids, ShapeId shape, const Pose& from, const Skip& skip);
 
 }  // namespace ph
