@@ -13,7 +13,12 @@ public:
 
     // Points to walk through from one place to another, the last being the goal. Empty if there is no way.
     // It goes as near as possible to a goal that nobody can stand at, such as the top of a shelf.
-    std::vector<float3> find(float3 from, float3 to) const;
+    // It goes round `things` if there is any other way.
+    struct Thing {
+        Pose pose;
+        float3 size;
+    };
+    std::vector<float3> find(float3 from, float3 to, const std::vector<Thing>& things = {}) const;
     // A random place to stand, never one that cannot be reached.
     float3 anywhere(uint32_t random) const { return nodes_[reachable_[random % reachable_.size()]].at; }
     size_t size() const { return reachable_.size(); }
