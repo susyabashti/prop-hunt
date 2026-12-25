@@ -2,7 +2,7 @@
 
 Sources for section 3 of the [game spec](../../docs/spec/game-design-document.md): seven weapons at
 real size, gloved hands that hold them, every first-person animation, 20 finishes in six families,
-six glove skins, the four Hunters' arms, and four wear tiers.
+six glove skins, the Hunters' arms, and four wear tiers.
 
 **Status:** approved on 25 December 2026, on the
 [Weapons and finishes](https://claude.ai/artifact/QkPWUuMhBAEFndALNQdnfP) page. The game's copies are in
@@ -16,7 +16,7 @@ six glove skins, the four Hunters' arms, and four wear tiers.
 | `roster/rules.py` | Reads the match rules' times from `game/sim/weapons.cpp` and says which clips differ |
 | `kit.py`, `parts.py` | The shapes they are built from: pressed sheets, turned parts, tubes, pins, screws |
 | `detail.py` | Fine marks baked into the normal map: seams, welds, stipple, lettering |
-| `hands/` | The hand and five gloves, with their bones, in every size from slim to broad |
+| `hands/` | The hand and seven gloves, with their bones, in every size from slim to broad |
 | `hands/arm.py`, `hands/drape.py` | The Hunters' forearms and sleeves. Their folds come from a small cloth simulation |
 | `hands/worn.py` | What they wear on their wrists: a watch and a bracelet, shape and paint |
 | `hands/arm_paint.py`, `hands/build_arms.py` | Paints skin, cotton, denim and knit, and writes the arm files |
@@ -48,7 +48,7 @@ six glove skins, the four Hunters' arms, and four wear tiers.
 - Hands have normal human proportions (19 cm).
 - Gloves and arms are separate files on bones of the same names, so any glove fits any Hunter. Until
   a player equips a pair, a Hunter wears their own: `work` for the Marshal, the Tinker and the
-  Harbormaster, `rubber` for Nonna.
+  Harbormaster, `rubber` for Nonna, `thin` for the Gatecrasher and `studded` for the Detective.
 - Arms match the Hunters in `art/characters/`: colours, how thick the arm is, and where the sleeve
   ends. The values are in `HUNTERS` in `hands/arm.py`, and in `page/data.js` for own gloves and for
   the skin that open gloves show. Change them when a Hunter changes.
