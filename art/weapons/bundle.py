@@ -66,6 +66,10 @@ class Bundle:
         def moved(item, **kinds):
             return {**item, **{k: item[k] + off[kind] for k, kind in kinds.items() if k in item}}
 
+        def each(p, by):
+            more = {"targets": [{k: i + by for k, i in t.items()} for t in p["targets"]]} if "targets" in p else {}
+            return {"attributes": {k: i + by for k, i in p["attributes"].items()}, **more}
+
         def material(m):
             pbr = {k: moved(v, index="textures") if isinstance(v, dict) else v for k, v in m["pbrMetallicRoughness"].items()}
             return {**{k: moved(v, index="textures") if k.endswith("Texture") else v for k, v in m.items()}, "pbrMetallicRoughness": pbr}
@@ -92,7 +96,7 @@ class Bundle:
         self.doc["materials"] += [material(m) for m in src.get("materials", ())]
         for m in src.get("meshes", ()):
             self.doc["meshes"].append({**m, "primitives": [
-                {**moved(p, indices="accessors", material="materials"), "attributes": {k: i + off["accessors"] for k, i in p["attributes"].items()}} for p in m["primitives"]]})
+                {**moved(p, indices="accessors", material="materials"), **each(p, off["accessors"])} for p in m["primitives"]]})
         for s in src.get("skins", ()):
             self.doc["skins"].append({**moved(s, inverseBindMatrices="accessors"), "joints": [where[j] for j in s["joints"]]})
         for a in src.get("animations", ()):
@@ -132,6 +136,11 @@ def main():
 
     def hands(b):
         roots = b.add(os.path.join(BUILD, "hands", (ask.gloves or OWN_GLOVES.get(ask.hunter, "work")) + ".glb"))
+        with open(os.path.join(HERE, "../../content/weapons/looks.json")) as fh:
+            breadth = next(h["breadth"] for h in json.load(fh)["hunters"] if h["id"] == ask.hunter)
+        for m in b.doc["meshes"]:
+            if "broad" in m.get("extras", {}).get("targetNames", ()):
+                m["weights"] = [breadth]
         b.add(os.path.join(BUILD, "arms", ask.hunter + ".glb"), bones=[f"{s}{k}" for s in ("left", "right") for k in ("", "-wrist", "-forearm")])
         return roots
 

@@ -33,18 +33,18 @@ class Glb:
             self.materials.append({"name": name, "pbrMetallicRoughness": {"metallicFactor": 0.6, "roughnessFactor": 0.45}})
         return [m["name"] for m in self.materials].index(name)
 
-    def picture_material(self, name, color, normal, orm):
-        """A finished surface from three PNG files, given as bytes and kept inside the glTF file."""
+    def picture_material(self, name, color, normal, orm, metal=0):
+        """A finished surface from three PNG files, given as bytes and kept inside the glTF file. metal: 1 if orm marks some."""
         first = len(self.images)
         for raw in (color, normal, orm):
             self.push(np.frombuffer(raw, np.uint8), componentType=UBYTE, type="SCALAR")
             self.accs.pop()
             self.images.append({"bufferView": len(self.views) - 1, "mimeType": "image/png"})
         self.materials.append({"name": name, "normalTexture": {"index": first + 1}, "occlusionTexture": {"index": first + 2}, "pbrMetallicRoughness": {
-            "baseColorTexture": {"index": first}, "metallicRoughnessTexture": {"index": first + 2}, "metallicFactor": 0, "roughnessFactor": 1}})
+            "baseColorTexture": {"index": first}, "metallicRoughnessTexture": {"index": first + 2}, "metallicFactor": metal, "roughnessFactor": 1}})
 
-    def mesh(self, name, pos, nor, uv, faces, zone=None, joints=None, weights=None, material="finish"):
-        """Positions in metres, uv with v pointing up. Returns the mesh index."""
+    def mesh(self, name, pos, nor, uv, faces, zone=None, joints=None, weights=None, material="finish", shapes=None):
+        """Positions in metres, uv with v pointing up. shapes: {name: (moves, changes of the normals)}. Returns the mesh index."""
         u, inv = np.unique(faces, return_inverse=True)
         p = pos[u].astype(np.float32)
         n4 = np.zeros((len(u), 4), np.int16)
@@ -64,8 +64,13 @@ class Glb:
             q[np.arange(len(q)), q.argmax(1)] += 255 - q.sum(1)
             attrs["JOINTS_0"] = self.push(joints[u].astype(np.uint8), 34962, componentType=UBYTE, type="VEC4")
             attrs["WEIGHTS_0"] = self.push(q.astype(np.uint8), 34962, componentType=UBYTE, type="VEC4", normalized=True)
-        self.meshes.append({"name": name, "primitives": [{"attributes": attrs, "material": self.material(material),
-                            "indices": self.push(inv.reshape(-1).astype(np.uint32), 34963, componentType=UINT, type="SCALAR")}]})
+        whole = {"attributes": attrs, "material": self.material(material),
+                 "indices": self.push(inv.reshape(-1).astype(np.uint32), 34963, componentType=UINT, type="SCALAR")}
+        self.meshes.append({"name": name, "primitives": [whole]})
+        if shapes:
+            vec = lambda q: self.push(q[u].astype(np.float32), 34962, componentType=FLOAT, type="VEC3", min=q[u].astype(np.float32).min(0).tolist(), max=q[u].astype(np.float32).max(0).tolist())
+            whole["targets"] = [{"POSITION": vec(move), "NORMAL": vec(turn)} for move, turn in shapes.values()]
+            self.meshes[-1].update(weights=[0.0] * len(shapes), extras={"targetNames": list(shapes)})
         return len(self.meshes) - 1
 
     def node(self, name, **fields):

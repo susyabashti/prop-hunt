@@ -42,9 +42,9 @@ export function loadArm(who) {
   if (!arms.has(who)) arms.set(who, (async () => {
     const [{ glb }, ...maps] = await Promise.all([fetch(`${BASE}arm-${who}.json`).then(r => r.json()), ...['color', 'normal', 'orm'].map(n => tex.loadAsync(`${BASE}arm-${who}-${n}.webp`))]);
     for (const t of maps) { t.flipY = false; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; } maps[0].colorSpace = THREE.SRGBColorSpace;
-    const [map, normalMap, orm] = maps, mat = new THREE.MeshStandardMaterial({ map, normalMap, aoMap: orm, roughnessMap: orm, metalnessMap: orm, metalness: 0, roughness: 1, normalScale: new THREE.Vector2(1, -1) });
+    const [map, normalMap, orm] = maps, mat = new THREE.MeshStandardMaterial({ map, normalMap, aoMap: orm, roughnessMap: orm, metalnessMap: orm, roughness: 1, normalScale: new THREE.Vector2(1, -1) });
     const g = await gltf.parseAsync(Uint8Array.from(atob(glb), c => c.charCodeAt(0)).buffer, ''), shape = {};
-    for (const side of ['left', 'right']) { shape[side] = g.scene.getObjectByName(side + '-arm').geometry; shape[side].setAttribute('uv1', shape[side].getAttribute('uv')); }
+    for (const side of ['left', 'right']) { const arm = g.scene.getObjectByName(side + '-arm'); shape[side] = arm.geometry; mat.metalness = arm.material.metalness; shape[side].setAttribute('uv1', shape[side].getAttribute('uv')); }
     return { who, mat, shape };
   })());
   return arms.get(who);

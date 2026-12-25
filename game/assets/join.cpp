@@ -1,5 +1,7 @@
 #include "assets/join.h"
 
+#include "render/pack.h"
+
 namespace ph {
 
 void join(Model& into, const Model& from) {
@@ -58,6 +60,28 @@ void join(Model& into, const Model& from) {
         into.clips.push_back(std::move(c));
     }
     if (into.held_view == 0) into.held_view = from.held_view;
+}
+
+void settle(Model& model, std::string_view expression, float amount) {
+    for (ModelPart& part : model.parts) {
+        for (size_t e = 0; e < part.expressions.size(); ++e) {
+            if (part.expressions[e] != expression) continue;
+            const float move = amount * part.morph_move / 32767, turn = amount * part.morph_turn / 32767;
+            for (uint32_t i = 0; i < part.mesh.vertex_count; ++i) {
+                GpuVertex& v = model.vertices[part.mesh.base_vertex + i];
+                const GpuMorph& m = model.morphs[part.first_morph + e * part.mesh.vertex_count + i];
+                v.px += move * m.mx, v.py += move * m.my, v.pz += move * m.mz;
+                v.normal = pack_direction(normalize(unpack_direction(v.normal) + float3(m.nx, m.ny, m.nz) * turn));
+            }
+            const float3 reach(std::fabs(amount) * part.morph_move);
+            auto grow = [&](Aabb& box) { box = {box.lo - reach, box.hi + reach}; };
+            grow(part.bounds);
+            for (auto& [bone, box] : part.around_bones) grow(box);
+        }
+        part.expressions.clear();
+        model.nodes[size_t(part.node)].expressions = 0;
+    }
+    model.morphs.clear();
 }
 
 }  // namespace ph
