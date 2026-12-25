@@ -3,6 +3,9 @@
 #import <AppKit/AppKit.h>
 #import <QuartzCore/QuartzCore.h>
 
+#include <algorithm>
+#include <cmath>
+
 #include "ui/catalogue.h"
 
 namespace ph {
@@ -44,6 +47,39 @@ void InterfaceHost::show_game() {
 }
 
 void InterfaceHost::set_frame_rate(int frames_a_second) { own_menu().frames_a_second = frames_a_second; }
+
+void InterfaceHost::start_sound(const std::string& content, bool aloud) {
+    aloud_ = aloud;
+    audio_ = std::make_unique<GameAudio>();
+    std::string problem;
+    if (!audio_->open(content, problem)) NSLog(@"No sounds: %s", problem.c_str());
+    open_output();
+}
+
+void InterfaceHost::open_output() {
+    output_ = SoundOutput::start([this, audio = audio_.get(), aloud = aloud_](float* out, int frames) {
+        audio->render(out, frames);
+        if (aloud) return;
+        float most = loudest_.load(std::memory_order_relaxed);
+        for (int i = 0; i < 2 * frames; ++i) most = std::max(most, std::fabs(out[i])), out[i] = 0;
+        loudest_.store(most, std::memory_order_relaxed);
+    }, no_output_);
+}
+
+void InterfaceHost::play_sounds(const std::vector<Request>& asked, float seconds) {
+    if (!audio_) return;
+    const Session* match = flow() ? flow_->session() : nullptr;
+    if (match) audio_->in_match(interface_->settings, *match, seconds);
+    else audio_->in_menus(interface_->settings, seconds);
+    for (const Request& r : asked) {
+        if (r.what != Request::What::kTestWhistle) continue;
+        if (!output_) open_output();  // There may be headphones by now.
+        const SoundBank& bank = audio_->bank();
+        if (!output_) interface_->notify(no_output_);
+        else if (bank.sounds().empty() || (bank.loaded() == 1 && !bank.problem().empty())) interface_->notify("The game has no sound yet");
+    }
+    audio_->interface({interface_->take_cue(), asked, menu(), match != nullptr}, seconds);
+}
 
 void InterfaceHost::load_settings() {
     saves_ = true;
@@ -87,7 +123,9 @@ ControlState InterfaceHost::update(float seconds, float2 pixels) {
     if (game) game->update(seconds, controls, ui.profile);
     else sample_->update(seconds, controls);
     show(seconds, pixels, menu(), hud());
-    for (const Request& r : ui.take_requests()) {
+    const std::vector<Request> asked = ui.take_requests();
+    play_sounds(asked, seconds);  // Before the answers, which may end the match.
+    for (const Request& r : asked) {
         if (r.what == Request::What::kSettingsChanged || r.what == Request::What::kLoadoutChanged) save_settings();
         if (r.what == Request::What::kQuit && quit) quit();
         NSPasteboard* clipboard = NSPasteboard.generalPasteboard;

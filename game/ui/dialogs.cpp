@@ -51,6 +51,7 @@ void Interface::open(Dialog dialog) {
     dialog_ = dialog;
     dialog_age_ = 0;
     copied_age_ = 100;
+    ui_.cue(dialog == Dialog::kNone ? Cue::kClose : Cue::kOpen);
     ui_.forget_focus();
 }
 

@@ -55,6 +55,21 @@ so the ear can tell them apart. Each is 3 to 6% higher or lower. They carry furt
 get through walls better, so a Hunter always hears that there is one, and roughly where. Meanwhile the
 music and the sounds of the place step back by 5 dB.
 
+## Menus
+
+A widget reports what the player did with it as a `Cue`: pointed at, pressed, switched on, and so on. When
+several happen in one frame, one is heard. `menu_sounds.cpp` turns that into a sound, and adds what happens
+around the player: a match is found, a friend comes in, something went wrong. A new button needs nothing. A
+new kind of widget calls `Ui::cue()`.
+
+## Once a frame
+
+    audio.in_match(settings, session, seconds);   // Or in_menus(settings, seconds).
+    audio.interface({ui.take_cue(), requests, menu, in_match}, seconds);
+
+Call these after the session and the interface have moved on, and before the requests are answered, because an
+answer may end the match. Keep calling them while the window is covered and the match goes on.
+
 ## Music
 
 In a match all music runs at 120 beats a minute, so a second is two beats. It is timed by samples played and

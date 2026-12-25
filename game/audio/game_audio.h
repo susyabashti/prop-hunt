@@ -6,6 +6,7 @@
 #include <string_view>
 
 #include "audio/match_sounds.h"
+#include "audio/menu_sounds.h"
 #include "play/session.h"
 #include "ui/settings.h"
 
@@ -22,8 +23,10 @@ public:
     void in_menus(const Settings& settings, float seconds);
     void in_match(const Settings& settings, const Session& session, float seconds);
 
-    // Menus: "press", "hover", "back" and so on. art/audio/interface.py lists them all.
-    void interface(std::string_view name);
+    // Then this, in the menus and in a match: buttons, sliders, the lobby and the test whistle.
+    void interface(const MenuSounds::Frame& frame, float seconds);
+    // One sound of the interface by its name, such as "press". content/audio/sounds.json has them all.
+    void interface(std::string_view name, int take = -1);
     // For the sound settings: whistles from the left, ahead, the right, behind and above.
     void test_whistle();
     float testing() const { return testing_; }   // Seconds left of it.
@@ -46,6 +49,7 @@ private:
     Voices voices_;
     Music music_;
     MatchSounds match_;
+    MenuSounds menus_;
     std::string content_;
     MapFile map_;
     bool playing_ = false;

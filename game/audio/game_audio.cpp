@@ -77,8 +77,14 @@ void GameAudio::in_match(const Settings& settings, const Session& session, float
     set_levels(settings, match_.beds(), min(match_.music_level(), testing_ > 0 ? 0.25f : 1));
 }
 
-void GameAudio::interface(std::string_view name) {
-    voices_.play(std::string("interface/").append(name));
+void GameAudio::interface(const MenuSounds::Frame& frame, float seconds) {
+    for (const MenuSounds::Sound& s : menus_.update(frame, seconds)) interface(s.name, s.take);
+    for (const Request& r : frame.asked)
+        if (r.what == Request::What::kTestWhistle) test_whistle();
+}
+
+void GameAudio::interface(std::string_view name, int take) {
+    voices_.play(std::string("interface/").append(name), {.take = take});
 }
 
 void GameAudio::test_whistle() {

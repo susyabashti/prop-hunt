@@ -606,13 +606,73 @@ void test_settings() {
     CHECK(audio.testing() == 0, "the test never ends");
 }
 
+void test_menus() {
+    MenuSounds sounds;
+    MenuState menu;
+    std::vector<Request> asked;
+    const auto heard = [&](Cue cue = Cue::kNone, float seconds = 0.1f, bool in_match = false) {
+        std::string all;
+        for (const MenuSounds::Sound& s : sounds.update({cue, asked, menu, in_match}, seconds)) all += (all.empty() ? "" : " ") + std::string(s.name) + (s.take < 0 ? "" : std::to_string(s.take));
+        asked.clear();
+        return all;
+    };
+    const auto check = [](const std::string& is, const char* should, const char* what) { CHECK(is == should, "%s: '%s'", what, is.c_str()); };
+    check(heard(), "", "nothing happened");
+    check(heard(Cue::kPress), "press", "a button");
+    int ticks = 0;
+    for (int i = 0; i < 120; ++i) ticks += !heard(Cue::kSlide, 1 / 120.f).empty();
+    CHECK(ticks > 10 && ticks < 24, "%d ticks in a second of pulling a slider", ticks);
+
+    asked = {{Request::What::kLoadoutChanged, 1}};
+    check(heard(Cue::kPress), "equip-weapon", "a weapon");
+    asked = {{Request::What::kLoadoutChanged, 2}};
+    check(heard(Cue::kPress), "equip-finish", "a finish");
+    asked = {{Request::What::kLoadoutChanged, 0}};
+    check(heard(Cue::kPress), "press", "a finish taken off");
+
+    menu.finding = true;
+    check(heard(Cue::kPress), "press", "looking for a match");
+    menu.finding = false;
+    check(heard(Cue::kPress), "press", "no longer looking");
+    menu.finding = true, heard();
+    menu.finding = false, menu.in_lobby = true, menu.starts_in = 20;
+    menu.hunters = {{.name = "You", .you = true}, {.name = "Bolt", .bot = true}};
+    menu.props = {{.name = "Chip", .bot = true}};
+    check(heard(), "match-found", "a match");
+    menu.props[0] = {.name = "June"};
+    check(heard(), "joined", "a friend in the place of a bot");
+    std::swap(menu.hunters, menu.props);
+    check(heard(Cue::kPress), "press", "changing sides");
+    menu.hunters.clear();
+    check(heard(), "left", "a friend leaves");
+    asked = {{Request::What::kReady, 1}};
+    check(heard(Cue::kPress), "ready", "ready");
+    asked = {{Request::What::kReady, 0}};
+    check(heard(Cue::kPress), "not-ready", "not ready");
+    std::string count;
+    for (menu.starts_in = 4; menu.starts_in > 0; menu.starts_in -= 0.1f) count += heard();
+    CHECK(count == "countdown0countdown1countdown2", "'%s'", count.c_str());
+    menu = {};
+    check(heard(Cue::kNone, 0.1f, true), "", "the match begins");
+    menu.problem = "The host left";
+    check(heard(Cue::kOpen), "wrong", "a problem");
+    check(heard(Cue::kClose), "close", "read it");
+
+    // Every name is on the list, or it would be silent.
+    SoundBank bank;
+    std::string error;
+    CHECK(bank.open(PH_CONTENT "/audio", error), "%s", error.c_str());
+    for (const char* name : {"hover", "message", "slide", "press", "tab", "off", "on", "open", "close", "back", "ready", "not-ready", "equip-weapon", "equip-finish", "wrong", "match-found", "joined", "left", "countdown"})
+        CHECK(bank.find(std::string("interface/") + name) >= 0, "%s", name);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     const std::string part = argc > 1 ? argv[1] : "";
     if (argc > 2) content = argv[2];
     if (part.empty() || part == "mixer") test_mixer(), test_threads(), test_directions(), test_walls(), test_rooms();
-    if (part.empty() || part == "sounds") test_list(), test_music(), test_settings();
+    if (part.empty() || part == "sounds") test_list(), test_music(), test_settings(), test_menus();
     if (part.empty() || part == "match") test_match_sounds(), test_practice();
     return report();
 }

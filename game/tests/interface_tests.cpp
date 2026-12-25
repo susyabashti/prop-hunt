@@ -25,13 +25,19 @@ struct Game {
     SampleMatch match{ui.profile};
     float2 pixels = {1440, 900};
     std::vector<Request> asked;
+    std::vector<Cue> heard;
 
     void run(float seconds = 0.5f) {
         for (int i = 0; i < int(std::ceil(seconds / kFrame)); ++i) {
             match.update(kFrame, {});
             ui.update(kFrame, pixels, match.menu(), match.hud());
             for (const Request& r : ui.take_requests()) asked.push_back(r), match.answer(r, ui);
+            if (const Cue c = ui.take_cue(); c != Cue::kNone) heard.push_back(c);
         }
+    }
+    void point(float2 at) {
+        ui.handle({.what = InputEvent::What::kPointer, .at = at});
+        run(0.1f);
     }
     void press(Key k) {
         ui.handle({.what = InputEvent::What::kPress, .key = k});
@@ -327,6 +333,55 @@ void quick_presses_count() {
     CHECK(r.take(kFrame, false).move.y == 0, "stops when another app comes to the front");
 }
 
+// What the player does in the menus has one sound each, and what they did not do has none.
+void actions_have_sounds() {
+    using Cues = std::vector<Cue>;
+    Game g;
+    const auto heard = [&g] { return std::exchange(g.heard, {}); };
+    g.open("main");
+    CHECK(heard().empty(), "a screen that is only there makes a sound");
+    g.press(Key::kDown), g.press(Key::kDown);
+    CHECK((heard() == Cues{Cue::kHover, Cue::kHover}), "moving the focus");
+    g.press(Key::kReturn);
+    CHECK((heard() == Cues{Cue::kPress}), "a button");
+    g.press(Key::kEscape);
+    CHECK((heard() == Cues{Cue::kBack}), "going back");
+
+    g.ui.show_settings(SettingsPage::kSound);
+    g.run();
+    heard();
+    g.point({700, 500}), g.point({1190, 730}), g.point({1200, 735});
+    CHECK((heard().back() == Cue::kHover), "pointing at a button");
+    g.run(1);
+    CHECK(heard().empty(), "resting on it");
+    g.press(Key::kMouseLeft);
+    CHECK((heard() == Cues{Cue::kPress}) && g.was_asked(Request::What::kTestWhistle), "the test whistle");
+    g.press(Key::kE);
+    CHECK((heard() == Cues{Cue::kTab}), "another page");
+
+    g.ui.open_friends(true);
+    g.run(0.1f);
+    CHECK((heard() == Cues{Cue::kOpen}), "a panel opens");
+    g.press(Key::kEscape);
+    CHECK((heard() == Cues{Cue::kClose}), "a panel closes");
+    g.ui.notify("Hello");
+    g.run(0.1f);
+    CHECK((heard() == Cues{Cue::kMessage}), "a message");
+
+    // The keys and the stick that move the player are not for the menus.
+    for (const char* scene : {"hunter-hunt", "prop-hiding", "prop-hunt"}) {
+        Game m;
+        m.open(scene);
+        m.heard.clear();
+        m.ui.handle({.what = InputEvent::What::kSticks, .at = {1, 0}});
+        m.run(1);
+        for (Key k : {Key::kUp, Key::kLeft, Key::kSpace, Key::kE, Key::kQ, Key::k1, Key::kMouseLeft, Key::kPadBottom, Key::kPadL1}) m.press(k);
+        CHECK(m.heard.empty(), "%s: playing makes the sound %d of the menus", scene, m.heard.empty() ? 0 : int(m.heard[0]));
+        m.press(Key::kEscape), m.press(Key::kEscape);
+        CHECK((m.heard == Cues{Cue::kOpen, Cue::kClose}), "%s: the pause menu", scene);
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -349,5 +404,6 @@ int main() {
     settings_survive_saving();
     keys_never_clash();
     quick_presses_count();
+    actions_have_sounds();
     return report();
 }

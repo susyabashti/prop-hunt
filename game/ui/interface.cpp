@@ -41,6 +41,7 @@ void Interface::go(Screen screen) {
 }
 
 void Interface::back() {
+    ui_.cue(Cue::kBack);
     if (trail_.empty()) return show(in_match_ ? Screen::kMatch : in_lobby_ ? Screen::kLobby : Screen::kMain);
     std::vector<Screen> trail = trail_;
     const Screen to = trail.back();
@@ -53,6 +54,7 @@ bool Interface::wants_pointer() const { return dialog_ != Dialog::kNone || scree
 
 void Interface::notify(std::string message) {
     note_ = std::move(message);
+    ui_.cue(Cue::kMessage);
     note_age_ = 0;
 }
 

@@ -9,6 +9,7 @@ add_library(game STATIC
   audio/game_audio.cpp
   audio/hearing.cpp
   audio/match_sounds.cpp
+  audio/menu_sounds.cpp
   audio/mixer.cpp
   audio/music.cpp
   audio/room.cpp

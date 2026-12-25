@@ -333,7 +333,7 @@ void Interface::pause() {
     p.text("The match keeps going without you.", 556, 261.4f, body(16));
     ui_.focus_first(Ui::id("resume"));
     if (ui_.button(Ui::id("resume"), {506, 316, 428, 72}, "Back to the match", {.kind = ButtonKind::kMain, .icon = "play", .text = 30, .icon_size = 32}) || ui_.back() || ui_.pressed(Key::kPadMenu))
-        return show(Screen::kMatch);
+        return ui_.cue(Cue::kClose), show(Screen::kMatch);
     if (ui_.button(Ui::id("pause-loadout"), {506, 408, 428, 60}, "Loadout", {.icon = "loadout"})) go(Screen::kLoadout);
     if (ui_.button(Ui::id("pause-settings"), {506, 488, 428, 60}, "Settings", {.icon = "settings"})) go(Screen::kSettings);
     if (ui_.link(Ui::id("leave"), {626, 570, 188, 44}, "Leave match", "leave", rgb(0xa32318), false)) ask(Request::What::kLeaveMatch);
@@ -365,6 +365,7 @@ void Interface::loadout() {
     // The slots. A fourth, for gloves, fits below at y 590.
     static const char* const names[kWeaponSlots] = {"Primary", "Sidearm", "Melee"};
     static const char* const titles[kWeaponSlots] = {"Primary weapons", "Sidearms", "Melee weapons"};
+    int slot = slot_;
     for (int s = 0; s < kWeaponSlots; ++s) {
         const int w = profile.loadout.weapon[s];
         const Rect r{40, 128 + 154 * float(s), 300, 136};
@@ -381,12 +382,13 @@ void Interface::loadout() {
         const PictureId picture = profile.finish[w] >= 0 ? finish_picture(profile.finish[w]) : weapon_picture(w);
         const Rect fitted = fit(picture, {r.x + 100, y + 60, 183, 66});
         p.picture(picture, {r.right() - 17 - fitted.w, r.y + press.raise + 126 - fitted.h, fitted.w, fitted.h});
-        if (press.clicked) slot_ = s;
+        if (press.clicked) slot = s;
     }
     for (int s = 0; s < kWeaponSlots; ++s)
-        if (ui_.pressed(Key(int(Key::k1) + s))) slot_ = s;
-    if (ui_.pressed(Key::kPadR1)) slot_ = (slot_ + 1) % kWeaponSlots;
-    if (ui_.pressed(Key::kPadL1)) slot_ = (slot_ + kWeaponSlots - 1) % kWeaponSlots;
+        if (ui_.pressed(Key(int(Key::k1) + s))) slot = s;
+    if (ui_.pressed(Key::kPadR1)) slot = (slot + 1) % kWeaponSlots;
+    if (ui_.pressed(Key::kPadL1)) slot = (slot + kWeaponSlots - 1) % kWeaponSlots;
+    if (slot != slot_) ui_.cue(Cue::kTab), slot_ = slot;
 
     const int held = profile.loadout.weapon[slot_];
     const Weapon& w = weapons[size_t(held)];
@@ -451,7 +453,7 @@ void Interface::loadout() {
         const bool keyed = ui_.focus() == Ui::id("weapon", o) && !on && ui_.focus_moved_sideways();
         if ((press.clicked || keyed) && !on) {
             profile.loadout.weapon[slot_] = uint8_t(o);
-            ask(Request::What::kLoadoutChanged);
+            ask(Request::What::kLoadoutChanged, 1);
         }
     }
     ui_.hints(40, 842, {{"1 2 3", "L1 R1", "Switch slot"}, {"← →", "← →", "Change weapon"}, {"Esc", "pad-circle", "Back"}});
@@ -478,7 +480,7 @@ void Interface::skins() {
     tab = ui_.choice(Ui::id("skin-filter"), 1400, 38, 52, shown, tab, 15, Align::kRight);
     if (ui_.pressed(Key::kPadR1)) tab = min(tab + 1, int(filter.size()) - 1);
     if (ui_.pressed(Key::kPadL1)) tab = max(tab - 1, 0);
-    skin_filter_ = filter[size_t(tab)];
+    if (skin_filter_ != filter[size_t(tab)]) ui_.cue(Cue::kTab), skin_filter_ = filter[size_t(tab)];
 
     std::vector<int> cards;
     for (size_t i = 0; i < finishes.size(); ++i)
@@ -525,7 +527,7 @@ void Interface::skins() {
     if (ui_.button(Ui::id("equip"), {1054, 545.4f, 320, 62}, equipped ? "Take off" : "Equip", {.kind = equipped ? ButtonKind::kSecond : ButtonKind::kMain, .icon = equipped ? "" : "check", .text = 28})) {
         profile.finish[weapon] = equipped ? -1 : skin_;
         profile.wear[weapon] = kConditions[condition_].wear;
-        ask(Request::What::kLoadoutChanged);
+        ask(Request::What::kLoadoutChanged, equipped ? 0 : 2);
     }
 
     const float pitch = 229.33f;

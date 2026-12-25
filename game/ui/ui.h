@@ -5,9 +5,11 @@
 // whether it was just used. What must last from frame to frame, such as how far a button is pressed
 // in, is kept here under the widget's id.
 #pragma once
+#include <algorithm>
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 #include "input/controls.h"
@@ -27,6 +29,10 @@ struct Press {
     int step = 0;            // Left (-1) or right (1) was pressed while it had the focus.
     float raise = 0;         // How far to move it down (up when negative), in points.
 };
+
+// What the player just did, for its sound. When several happen at once, the last in this list is the one
+// to hear.
+enum class Cue : uint8_t { kNone, kHover, kMessage, kSlide, kPress, kTab, kOff, kOn, kOpen, kClose, kBack };
 
 enum class ButtonKind : uint8_t { kMain, kSecond };
 
@@ -84,6 +90,9 @@ public:
     void raise_layer() { ++layer_; }                  // Widgets from here on take all input, as an open list does.
     void lower_layer() { --layer_; }
     bool asleep = false;                              // Widgets draw but do not react. For a screen that is leaving.
+
+    void cue(Cue c) { cue_ = std::max(cue_, c); }
+    Cue take_cue() { return std::exchange(cue_, Cue::kNone); }  // Since it was last asked.
 
     // --- Building blocks ---
     Press press(WidgetId w, Rect r, bool stop = true, bool enabled = true, bool steps = false);
@@ -144,8 +153,11 @@ private:
     std::vector<Key> keys_;
     std::unordered_map<WidgetId, double> tapped_;  // Used with the keyboard, so it dips for a moment.
     WidgetId held_ = 0, focus_ = 0, first_ = 0, main_ = 0, dragging_ = 0;
+    WidgetId over_ = 0, was_over_ = 0;             // Below the pointer in this frame and the last.
+    Cue cue_ = Cue::kNone;
     float2 pointer_ = {-1, -1}, drag_from_, dragged_, stick_, right_stick_;
     float wheel_ = 0, stick_wait_ = 0;
+    bool pointer_moved_ = false;
     bool pointer_down_ = false, show_focus_ = false, shift_ = false, sideways_ = false;
     Device device_ = Device::kKeyboard;
     float seconds_ = 0;
