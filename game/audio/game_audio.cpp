@@ -1,0 +1,101 @@
+#include "audio/game_audio.h"
+
+#include <algorithm>
+
+namespace ph {
+namespace {
+
+const Settings kUsual;
+
+Ears ears_of(const Settings& s, float3 at, float yaw, float pitch) { return {at, yaw, pitch, s.spatial, s.speakers == 1}; }
+
+}  // namespace
+
+float slider(float value, float usual) {
+    if (value <= usual) return pow(max(value, 0.f) / usual, 2.f);
+    return from_db(6 * (value - usual) / (1 - usual));
+}
+
+GameAudio::GameAudio() : mixer_(std::make_unique<Mixer>()), voices_(*mixer_, bank_), music_(*mixer_, bank_), match_(*mixer_, voices_, music_) {
+    std::fill(std::begin(levels_), std::end(levels_), 1.f);
+}
+
+bool GameAudio::open(const std::string& content, std::string& error) {
+    content_ = content;
+    return bank_.open(content + "/audio", error);
+}
+
+void GameAudio::set_levels(const Settings& s, float beds, float music) {
+    const float all = slider(s.volume, kUsual.volume), cues = all * slider(s.cues, kUsual.cues), weapons = all * slider(s.weapons, kUsual.weapons);
+    const auto set = [&](Bus bus, float level) {
+        float& now = levels_[int(bus)];
+        if (abs(level - now) < 0.004f * max(level, now) || level == now) return;
+        mixer_->set_bus(bus, now = level);
+    };
+    set(Bus::kWhistles, cues);
+    set(Bus::kSteps, cues);
+    set(Bus::kHits, cues);
+    set(Bus::kWorld, cues);
+    set(Bus::kWeapons, weapons);
+    set(Bus::kImpacts, weapons);
+    set(Bus::kPlaces, all * beds);
+    set(Bus::kMusic, all * slider(s.music, kUsual.music) * music);
+    set(Bus::kInterface, all);
+}
+
+void GameAudio::leave_match() {
+    if (playing_) match_.end();
+    playing_ = false;
+}
+
+void GameAudio::in_menus(const Settings& settings, float seconds) {
+    leave_match();
+    testing_ = max(0, testing_ - seconds);
+    // Music makes room for the test whistle.
+    set_levels(settings, 1, testing_ > 0 ? 0.25f : 1);
+    voices_.listen(ears_of(settings, {}, 0, 0), nullptr, seconds);
+    music_.update(Music::Scene::kMenu, 0);
+}
+
+void GameAudio::in_match(const Settings& settings, const Session& session, float seconds) {
+    testing_ = max(0, testing_ - seconds);
+    if (!session.has_picture()) return in_menus(settings, seconds);
+    if (!playing_ || map_.rules.id != session.map().id) {
+        std::string problem;
+        MapFile file;
+        if (!find_map(content_, session.map().id, file, problem)) file = {};
+        file.rules.id = session.map().id;
+        match_.end();
+        map_ = std::move(file);
+        match_.begin(map_);
+        playing_ = true;
+    }
+    const Session::Camera& c = session.camera();
+    voices_.listen(ears_of(settings, c.at, c.yaw, c.pitch), &session.solids(), seconds);
+    match_.soften_flashes = settings.soften_flashes;
+    match_.update({session.hud(), session.events(), session.solids(), map_, c.at, c.yaw, c.pitch, session.my_number(), session.me().motion.position}, seconds);
+    set_levels(settings, match_.beds(), min(match_.music_level(), testing_ > 0 ? 0.25f : 1));
+}
+
+void GameAudio::interface(std::string_view name) {
+    voices_.play(std::string("interface/").append(name));
+}
+
+void GameAudio::test_whistle() {
+    if (testing_ > 0) return;
+    // Left, ahead, right, behind, above: once around.
+    static const struct {
+        const char* id;
+        float3 at;                               // To the right, up, back.
+    } calls[] = {{"whistles/yoo-hoo", {-4, 0, 0}}, {"whistles/fweet-fweet", {0, 0, -4}}, {"whistles/over-here", {4, 0, 0}}, {"whistles/fweeoo-whit", {0, 0, 4}}, {"whistles/yoo-hoo", {0, 4, -1}}};
+    const Ears& e = voices_.ears();
+    const float3 right = {cos(e.yaw), 0, -sin(e.yaw)}, back = {sin(e.yaw), 0, cos(e.yaw)};
+    float after = 0;
+    for (const auto& c : calls) {
+        voices_.play_at(c.id, e.at + right * c.at.x + float3(0, c.at.y, 0) + back * c.at.z, {.after = after + 0.01f});
+        after += 1.3f;
+    }
+    testing_ = after;
+}
+
+}  // namespace ph

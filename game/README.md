@@ -10,6 +10,7 @@ animation, the menus and in-match screens, and the parts of rendering that decid
 | `net/` | Online play |
 | `play/` | A match as the app sees it: `session.h` runs one, `hud_state.h` is what the screen shows |
 | `scene/`, `anim/`, `render/` | What is in the picture, how it moves and how it is lit |
+| `audio/` | What the player hears, down to the last sample. `game_audio.h` is the way in |
 | `input/` | Keys, mouse and controller turned into what the player wants to do, and key changes |
 | `ui/` | Every menu and in-match screen |
 
