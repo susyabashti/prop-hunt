@@ -144,7 +144,7 @@ async function open() {
     const chips = el('div', { className: 'chips', role: 'group', 'aria-label': 'Seen from' });
     let eyes = false;
     $('pick').append(el('h3', { textContent: 'Seen from' }), chips);
-    choices(chips, [[false, 'The side'], [true, 'Behind the gun']], () => eyes, (on) => { eyes = on; from(on ? s.eyes : s.view); });
+    choices(chips, [[false, s.sides?.[0] ?? 'The side'], [true, s.sides?.[1] ?? 'Behind the gun']], () => eyes, (on) => { eyes = on; from(on ? s.eyes : s.view); });
   }
   words.value = drafts.get(s.id) ?? '';
   paint();

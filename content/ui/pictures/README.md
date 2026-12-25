@@ -1,17 +1,20 @@
 # Pictures the interface shows
 
-Weapons, weapon finishes, gloves, maps and the plaza behind the menus, from the approved
-[menu and match screens](https://claude.ai/artifact/JuBdiM7xqkWygUjtF5xpF1). They are renders of the
-project's own models and scenes.
+Weapons, weapon finishes, gloves, maps and the plaza behind the menus. They are renders of the project's own
+models and scenes. The maps and the plaza are from the approved
+[menu and match screens](https://claude.ai/artifact/JuBdiM7xqkWygUjtF5xpF1). `python game_pictures.py` in
+`art/weapons` draws the weapons, finishes and gloves from the finished models. Run it again when one changes, and
+put the sizes it prints into `game/ui/catalogue.cpp`.
 
 | Files | What they show |
 | --- | --- |
 | `menu-plaza.jpg` | The Marshal and the barrel in Village Plaza, behind every menu. It is shown in its own colours, without the light and colour steps the 3D world goes through |
 | `pair-<id>.webp` | A pair of gloves on their own |
-| `hands-<id>.webp` | The same pair around a weapon. The arms and the stock are cut off at the bottom and right edges |
+| `pair-own-<hunter>.webp` | The pair a Hunter wears when the player has not picked one |
+| `hands-<hunter>-<id>.webp` | A pair around a weapon, with this Hunter's arms. `own` stands for their own pair. The arms and the stock are cut off at the bottom and right edges |
 
-`own-<hunter>` is the pair a Hunter wears when the player has not picked one. For a Hunter without such a picture, the
-menus show a smaller one that the build draws. Only the Marshal has a picture around a weapon.
+The last two kinds exist for every Hunter named in `kPicturedHunters` in `game/ui/catalogue.cpp`, and the game only loads
+those of the chosen Hunter. For any other Hunter, the menus show a smaller picture of the own pair that the build draws.
 
 They stand in until the game can draw its real models inside the menus. When it can, delete them and
 fill the same slots with drawn models (`UiRenderer::set_picture`).

@@ -2,6 +2,8 @@
 // in sim/.
 #pragma once
 #include <span>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "sim/forms.h"
@@ -12,10 +14,13 @@ namespace ph {
 
 struct PictureFile {
     PictureId slot;
-    const char* file;           // In content/ui/pictures, or drawn during the build for a form.
+    std::string file;           // In content/ui/pictures, or drawn during the build for a form.
     float width, height;        // Its proportions.
 };
 std::span<const PictureFile> picture_files();
+// The pictures of gloves that show one Hunter: their own pair, and every pair around a weapon with their arms. Only the
+// chosen Hunter's are ever on show, so they take the slots of the one before. Empty for a Hunter without any.
+std::vector<PictureFile> pictures_of_hunter(std::string_view hunter);
 constexpr PictureId kNoPicture = 0;
 constexpr PictureId kMenuPicture = 4;  // The village plaza behind the menus.
 // For choosing a Hunter. These count back from the last slot.
@@ -28,7 +33,7 @@ PictureId map_picture(MapId map);
 PictureId form_picture(int form);
 PictureId weapon_picture(int weapon);
 PictureId finish_picture(int finish);
-// -1 is this Hunter's own pair. Theirs may have no picture.
+// -1 is this Hunter's own pair. See pictures_of_hunter: not every Hunter has a picture of it, or of any pair in their hands.
 PictureId glove_picture(int glove, std::string_view hunter);
 PictureId glove_picture_in_hand(int glove, std::string_view hunter);  // The same pair around a weapon, cut off at the right and at the bottom.
 // The largest rectangle with the picture's proportions inside `room`.

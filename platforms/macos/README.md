@@ -4,7 +4,7 @@ The native macOS app: AppKit for the window and menus, Metal for drawing. arm64 
 
 | Folder | Holds |
 | :--- | :--- |
-| `app/` | Window, menu bar, keyboard, mouse and controller input, and the command-line modes below |
+| `app/` | Window, menu bar, keyboard, mouse and controller input, controller vibration, and the command-line modes below |
 | `metal/` | The renderer and its shaders |
 | `audio/` | Hands the sound that `game/audio` mixes to the Mac |
 | `form_pictures/` | Draws the menus' picture of every Prop from its model, during the build. Takes about 10 seconds, and only runs again when a model or the program changes |
@@ -32,7 +32,7 @@ The program is inside the app at `Contents/MacOS/A Fistful of Props`.
 | `--light-check` | Draws plain shapes at each time of day and compares their colours with the approved art book |
 | `--load budget` | Uses the dense version of the scene with any of the above |
 | `--phase hunt` | Uses the light of one phase: `hiding`, `hunt` or `frenzy` |
-| `--screen lobby` | With `--screenshot`, draws one menu or in-match screen over the picture. `all` draws every screen into a folder. With `--benchmark`, times one. Without either, opens the window there |
+| `--screen lobby` | With `--screenshot`, draws one menu or in-match screen over the picture. `all` draws every screen into a folder, and `--hunter-is nonna` chooses who you are. With `--benchmark`, times one. Without either, opens the window there |
 | `--text-size 2`, `--solid`, `--controller` | With `--screen`, uses the largest text, panels that are not see-through, or controller hints |
 | `--light-card` | With `--screenshot`, draws the plain shapes used by `--light-check` |
 | `--from hunt --after 1.5` | With `--screenshot` and `--phase`, draws the change of light part way through |

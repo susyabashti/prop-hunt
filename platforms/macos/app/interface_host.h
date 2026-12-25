@@ -8,11 +8,13 @@
 #include <memory>
 #include <string>
 
+#import "app/pad_rumble.h"
 #import "audio/microphone.h"
 #import "audio/sound_output.h"
 #import "metal/hunter_renderer.h"
 #import "metal/ui_renderer.h"
 #include "audio/game_audio.h"
+#include "play/aim_help.h"
 #include "ui/hunter_show.h"
 #include "ui/interface.h"
 #include "ui/match_flow.h"
@@ -63,10 +65,12 @@ public:
     std::function<void()> quit;      // Called when the player chooses Quit.
 
 private:
+    void load_pictures_of(const std::string& hunter);
     void draw_hunter(id<MTLCommandBuffer> commands, uint32_t slot);
     void open_output();
     void play_sounds(const std::vector<Request>& asked, float seconds);
     void use_microphone();
+    void vibrate(const Session* match, float seconds);
     void turn_off_voice(std::string why);
     MenuState& own_menu() { return flow() ? flow_->menu() : sample_->menu(); }
 
@@ -77,12 +81,18 @@ private:
     HunterRenderer hunter_renderer_;
     std::unique_ptr<HunterShow> hunter_show_;  // After the renderer, which it uses until it is gone.
     id<MTLTexture> hunter_picture_;
+    std::string pictured_hunter_;              // Whose gloves and arms are loaded.
     float2 pixels_;
     std::unique_ptr<SampleMatch> sample_;
     std::unique_ptr<MatchFlow> flow_;
     std::string computer_;
     int displays_hz_ = 60;
     ControlReader controls_;
+    AimHelp aim_help_;
+    Rumble rumble_;
+    PadRumble pad_rumble_;
+    float vibration_ = -1;                     // The setting, as it was last felt.
+    bool was_in_match_ = false;
     bool pointer_was_wanted_ = true, saves_ = false, sampling_ = true;
     double build_seconds_ = 0;
     std::atomic<float> loudest_{0};
