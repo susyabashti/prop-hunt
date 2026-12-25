@@ -11,6 +11,7 @@
 #include <random>
 
 #import "app/interface_host.h"
+#include "metal/light_file.h"
 #include "metal/pictures.h"
 #import "metal/renderer.h"
 #include "scene/puppet.h"
@@ -339,6 +340,10 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
         code = pack_pictures([NSURL fileURLWithPath:@(args[1].c_str())], [NSURL fileURLWithPath:@(args[2].c_str())]) ? 0 : 1;
         return true;
     }
+    if (args.size() == 3 && args[0] == "--pack-light") {  // The same, for the bounced light of the maps.
+        code = pack_light(args[1], [NSBundle.mainBundle URLForResource:@"shaders" withExtension:@"metallib"], [NSURL fileURLWithPath:@(args[2].c_str())]) ? 0 : 1;
+        return true;
+    }
     const bool shot = has_option(args, "--screenshot"), bench = has_option(args, "--benchmark"), check = has_option(args, "--light-check"), look = has_option(args, "--plaza-check");
     if (!shot && !bench && !check && !look) return false;
     code = 1;
@@ -433,7 +438,7 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
             fprintf(stderr, "Could not write %s\n", path.UTF8String);
             return true;
         }
-        printf("Wrote %s. Bounced light took %.2f s.\n", path.UTF8String, renderer->bake_seconds());
+        printf("Wrote %s. Bounced light took %.2f s%s.\n", path.UTF8String, renderer->bake_seconds(), renderer->light_was_stored() ? " to read" : "");
         code = 0;
         return true;
     }

@@ -99,9 +99,10 @@ stays open.
   lets skin, clearcoat, cloth and glass each use their own shading.
 - **Bounced light is calculated by tracing rays, then stored.** A grid of points through the map
   records the light arriving there, including colour picked up from awnings and walls. Moving
-  objects read from the same grid. In the greybox it is calculated when the scene loads. For
-  shipped maps it will be calculated once and saved with the map, so every platform shows
-  identical lighting even without ray tracing hardware. There is one saved version for each phase of
+  objects read from the same grid. The build calculates it once for every map and keeps it in
+  `packed-light`, named after everything it depends on, so it is redone only when the map or its shaders
+  change. A scene without a stored copy, such as the greybox, calculates it while loading. Other platforms can
+  read the same files, even without ray tracing hardware. There is one saved version for each phase of
   a match (Hiding, Active Hunt, Final Frenzy), and a change of phase blends between them over about
   four seconds.
 - **The sky lights surfaces with one set of colours and is drawn with another.** The approved shade is
