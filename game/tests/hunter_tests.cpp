@@ -189,6 +189,13 @@ void one_follows_the_other() {
     p.run(0.5f);
     CHECK(p.ui.hunter_shown == 1, "back to where they were, now %.2f", p.ui.hunter_shown);
 
+    const HunterStage* before = p.show.now().stage;
+    p.ui.handle({.what = InputEvent::What::kPress, .key = Key::kRight});
+    p.ui.update(kFrame, {1440, 900}, p.match.menu(), p.match.hud());
+    p.show.settle(p.ui);
+    CHECK(p.ui.hunter_shown == 1 && p.show.now().stage && p.show.now().stage != before, "a picture waits for the one that was just picked");
+    p.run(kFrame);
+
     p.press(Key::kEscape);
     for (int i = 0; i < 10000 && (p.show.now().stage || p.ui.hunter_shown != 0); ++i) p.run(kFrame), std::this_thread::sleep_for(std::chrono::milliseconds(1));
     CHECK(!p.show.now().stage && p.ui.hunter_shown == 0, "nobody is kept once the screen is closed");
