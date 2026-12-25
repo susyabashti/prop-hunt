@@ -7,6 +7,7 @@
 
 #include "play/armory.h"
 #include "play/hands.h"
+#include "play/sprints.h"
 #include "play/stand_ins.h"
 #include "render/view.h"
 #include "sim/actor.h"
@@ -28,7 +29,10 @@ public:
     void act(const Event& event, const Actor& me);
     // Each frame. `me` is null when there is nothing to hold. Changes the camera's view of the hands to the one that
     // the weapon is posed for. While you `wait` for the hunt with nothing to do, you look your weapon over now and then.
-    void update(Scene& scene, const Actor* me, CameraPose& camera, float seconds, bool frenzy = false, bool wait = false);
+    // `player` is your number in the match, so that you run the way others see you run.
+    void update(Scene& scene, const Actor* me, CameraPose& camera, float seconds, bool frenzy = false, bool wait = false, int player = 0);
+    // For films: always sprint in this way with a long weapon.
+    void sprint_like(Sprint way) { sprints_.like = way; }
     // Where your shots seem to leave from, as a place in the world. The weapon is drawn with its own
     // field of view, so this is not where its shape is.
     float3 muzzle() const { return muzzle_; }
@@ -52,6 +56,7 @@ private:
     std::vector<uint32_t> models_;               // Theirs, in Scene::models.
     Hands* in_use_ = nullptr;
 
+    Sprints sprints_;
     bool holding_ = false;
     float last_yaw_ = 0, last_pitch_ = 0, last_fall_ = 0;
     float2 sway_;                      // Lags behind the view.

@@ -179,9 +179,9 @@ void weapons_are_carried_on_the_run() {
     for (size_t w = 0; w < weapon_table().size(); ++w) {
         const char* id = weapon_table()[w].id;
         const auto m = held(int(w));
-        const int weapon = m->find_node("weapon"), left = m->find_node("left-wrist"), right = m->find_node("right-wrist");
+        const int weapon = m->find_node("weapon"), left = m->find_node("left-wrist"), right = m->find_node("right-wrist"), arm = m->find_node("left-forearm");
         const Clip *sprint = m->find_clip("sprint"), *down = m->find_clip("slide-down"), *slide = m->find_clip("slide"), *up = m->find_clip("slide-up"), *still = m->find_clip("inspect");
-        CHECK(sprint && down && slide && up && still && weapon >= 0 && left >= 0 && right >= 0, "%s lacks a clip for running or sliding", id);
+        CHECK(sprint && down && slide && up && still && weapon >= 0 && left >= 0 && right >= 0 && arm >= 0, "%s lacks a clip for running or sliding", id);
         if (!sprint || !down || !slide || !up || !still) continue;
         const auto at = [&](const Clip& clip, float time) {
             Stance pose = Stance::rest(m->nodes);
@@ -213,50 +213,95 @@ void weapons_are_carried_on_the_run() {
             for (float t = 0; t <= slide->length; t += 0.1f) CHECK(stands(at(*slide, t)) > 0.09f, "%s: the muzzle stands at %.2f in a slide, too near the middle", id, double(stands(at(*slide, t))));
         }
 
+        // The long guns have a second way to run, upright in one hand.
+        const Clip* raised = m->find_clip("sprint-raised");
+        const std::string_view name = id;
+        CHECK((raised != nullptr) == (name == "mp5" || name == "m4a1-s" || name == "ak-47" || name == "remington-870"), "%s: the wrong ways to run", id);
+        if (raised) {
+            CHECK(raised->length == sprint->length, "%s: the strides of the two runs differ", id);
+            for (int node : {weapon, left, right}) CHECK(apart(*m, at(*raised, raised->length), at(*raised, 0), node) < 0.002f, "%s jumps between two strides with the muzzle up", id);
+        }
+
         // Into a run and a slide, in steps far shorter than a frame: nothing may leap. The hand that lets go
-        // of the weapon to catch the fall is the fastest.
-        Carry carry(*m, rest);
-        CHECK(carry.any(), "%s does not use its clips", id);
-        Going now;
-        Stance last = rest;
-        const auto step = [&](bool busy) {
-            carry.update(now, busy, kStep);
-            Stance pose = rest;
-            carry.put_on(pose);
-            for (int node : {weapon, left, right}) CHECK(apart(*m, last, pose, node) < 12 * kStep, "%s: %s leaps %.1f mm, %.3f s into a slide", id, m->nodes[size_t(node)].name.c_str(), double(apart(*m, last, pose, node) * 1000), double(now.slide_for));
-            last = pose;
-        };
-        const auto run = [&](float seconds) {
-            for (float t = 0; t < seconds; t += kStep) now.stride = std::fmod(now.stride + kStep / sprint->length, 1.f), step(false);
-        };
-        now.runs = true;
-        run(0.8f);
-        CHECK(apart(*m, last, rest, weapon) > 0.03f, "%s is not carried on the run", id);
-        now.runs = false;
-        for (int i = 0; i < 7 * kTenth; ++i) now.slide_for += kStep, step(false);
-        CHECK(apart(*m, last, rest, left) > 0.1f, "%s: the left hand stays on the weapon in a slide", id);
+        // of the weapon to catch the fall is the fastest, and its elbow swings furthest.
+        for (const bool up_high : {false, true}) {
+            if (up_high && !raised) continue;
+            const char* way = up_high ? "muzzle up" : "muzzle down";
+            Carry carry(*m, rest);
+            CHECK(carry.any(), "%s does not use its clips", id);
+            Going now;
+            Stance last = rest;
+            float passed = 0;
+            const auto begin = [&](const Going& going) { carry = Carry(*m, rest), last = rest, now = going, passed = 0; };
+            const auto step = [&](bool busy) {
+                now.stride = std::fmod(now.stride + kStep / sprint->length, 1.f), passed += kStep;
+                carry.update(now, busy, kStep);
+                Stance pose = rest;
+                carry.put_on(pose);
+                for (int node : {weapon, left, right, arm}) CHECK(apart(*m, last, pose, node) < (node == arm ? 16 : 12) * kStep, "%s, %s: %s leaps %.1f mm after %.3f s, %.3f s into a slide", id, way, m->nodes[size_t(node)].name.c_str(), double(apart(*m, last, pose, node) * 1000), double(passed), double(now.slide_for));
+                last = pose;
+            };
+            const auto steps = [&](float seconds, bool busy = false) {
+                for (float t = 0; t < seconds; t += kStep) step(busy);
+            };
+            const auto slides = [&](float seconds, bool busy = false) {
+                for (float t = 0; t < seconds; t += kStep) now.slide_for += kStep, step(busy);
+            };
+            const auto rests = [&](const char* when) {
+                for (int node : {weapon, left, right}) CHECK(apart(*m, last, rest, node) < 0.001f, "%s, %s: %s is %.1f mm off its place %s", id, way, m->nodes[size_t(node)].name.c_str(), double(apart(*m, last, rest, node) * 1000), when);
+            };
+            begin({.runs = true, .raised = up_high});
+            steps(0.8f);
+            CHECK(apart(*m, last, at(up_high ? *raised : *sprint, now.stride * sprint->length), weapon) < 0.001f, "%s, %s: the run is not the one that was asked for", id, way);
+            now.runs = false;
+            slides(0.7f);
+            CHECK(apart(*m, last, rest, left) > 0.1f, "%s, %s: the left hand stays on the weapon in a slide", id, way);
 
-        // Looking down the sights puts the weapon where it always is then, and any work brings the hand back in 0.2 s.
-        for (int i = 0; i < 2 * kTenth; ++i) now.slide_for += kStep, now.aim = min(1.f, now.aim + 6 * kStep), step(true);
-        for (int node : {weapon, left, right}) CHECK(apart(*m, last, rest, node) < 0.001f, "%s: %s is %.1f mm away while aiming in a slide", id, m->nodes[size_t(node)].name.c_str(), double(apart(*m, last, rest, node) * 1000));
-        for (int i = 0; i < 2 * kTenth; ++i) now.slide_for += kStep, now.aim = max(0.f, now.aim - 6 * kStep), step(false);
-        CHECK(length(last.joints[size_t(left)].move - rest.joints[size_t(left)].move) < 0.001f, "%s: the left hand leaves the weapon again in the same slide", id);
+            // Looking down the sights puts the weapon where it always is then, and any work brings the hand back in 0.2 s.
+            for (int i = 0; i < 2 * kTenth; ++i) now.aim = min(1.f, now.aim + 6 * kStep), slides(kStep, true);
+            rests("while aiming in a slide");
+            for (int i = 0; i < 2 * kTenth; ++i) now.aim = max(0.f, now.aim - 6 * kStep), slides(kStep);
+            CHECK(length(last.joints[size_t(left)].move - rest.joints[size_t(left)].move) < 0.001f, "%s, %s: the left hand leaves the weapon again in the same slide", id, way);
 
-        // Up again, into the run and to a stop.
-        now.slide_for = 0, now.runs = true;
-        run(0.8f);
-        now.runs = false;
-        for (int i = 0; i < 4 * kTenth; ++i) step(false);
-        for (int node : {weapon, left, right}) CHECK(apart(*m, last, rest, node) < 0.001f, "%s: %s does not come back to rest", id, m->nodes[size_t(node)].name.c_str());
+            // Up again, into the run and to a stop.
+            now.slide_for = 0, now.runs = true;
+            steps(0.8f);
+            now.runs = false;
+            steps(0.4f);
+            rests("after a run");
 
-        // A shot at any moment of a slide, or right after it. The hand may have to turn round half way.
-        for (float shot = 0; shot < 1.2f; shot += 0.09f) {
-            carry = Carry(*m, rest), last = rest;
-            now = {.runs = true, .stride = shot};
-            run(0.3f);
-            for (float t = 0; t < 1.2f; t += kStep) {
-                now.slide_for = t < 0.87f ? t + kStep : 0, now.runs = t >= 0.87f;
-                step(t >= shot && t < shot + 0.05f);
+            // A shot at any moment of a slide, or right after it. The hand may have to turn round half way.
+            for (float shot = 0; shot < 1.3f; shot += 0.09f) {
+                begin({.runs = true, .raised = up_high, .stride = shot});
+                steps(0.4f);
+                for (float t = 0; t < 1.3f; t += kStep) {
+                    const bool busy = t >= shot && t < shot + 0.05f;
+                    now.slide_for = t < 0.87f ? t + kStep : 0, now.runs = t >= 0.87f && !(t >= shot && t < shot + 0.35f);
+                    step(busy);
+                }
+            }
+            // A slide that ends early, on the way into a run or out of it, with the other run after it, or with none.
+            for (float early = 0.02f; early < 0.6f; early += 0.06f)
+                for (const int next : {0, 1, 2}) {
+                    begin({.runs = true, .raised = up_high, .stride = early});
+                    steps(early);
+                    now.runs = false;
+                    slides(max(0.6f - early, 0.1f));
+                    now.slide_for = 0, now.runs = next > 0, now.raised = next == 2;
+                    steps(early);
+                    now.runs = !now.runs;
+                    steps(0.1f);
+                    now.runs = false;
+                    steps(0.4f);
+                    rests("after a short slide");
+                }
+            // A shot out of the run brings the weapon down at once.
+            if (up_high) {
+                begin({.runs = true, .raised = true});
+                steps(0.6f);
+                now.runs = false;
+                steps(0.152f, true);
+                CHECK(apart(*m, last, rest, weapon) < 0.001f, "%s is not down 0.15 s after a shot", id);
             }
         }
     }

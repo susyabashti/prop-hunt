@@ -8,14 +8,17 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)'), fine = matchMedia('
 const stages = new Set(); let studio = null, booting = null, raf = 0, last = 0, lag = 0;
 const boot = () => booting ??= (async () => { const s = new Studio(); await s.init(); studio = s; })();
 const wake = () => { raf ||= requestAnimationFrame(frame); };
-// Which clips make up a move. A clip can be a name, or [name, from, to] in seconds. An empty reload starts with the
-// shot that emptied the gun, and the shotgun loads shell by shell. A slide begins and ends in the middle of a stride.
-function parts(move, clips) {
+// Which clips make up a move. A clip can be a name, or [name, from, to, ease] in seconds, where ease is how long it takes to
+// get there from what is on show. An empty reload starts with the shot that emptied the gun, and the shotgun loads shell by
+// shell. A slide begins and ends in the middle of a stride. high: with the muzzle up, in the times of game/play/carry.cpp.
+function parts(move, clips, high) {
   const shells = n => ['reload-start', ...Array(n).fill('reload')], single = 'reload-start' in clips;
   if (move === 'reload' && single) return [...shells(2), 'reload-end'];
   if (move === 'empty') return [clips['fire-last'] ? 'fire-last' : 'fire', ...(single ? [...shells(6), 'reload-end-empty'] : ['reload-empty'])];
-  if (move === 'sprint') return Array(4).fill('sprint');
-  if (move === 'slide') { const stride = clips.sprint.length; return ['sprint', 'sprint', ['sprint', 0, .15 * stride], 'slide-down', ['slide', 0, .33], 'slide-up', ['sprint', .66 * stride, stride], 'sprint']; }
+  const stride = clips.sprint.length, up = 'sprint-raised', rise = [up, 0, stride, .32];
+  if (move === 'sprint') return high ? [rise, up, up, up] : Array(4).fill('sprint');
+  if (move === 'slide' && high) return [rise, up, [up, 0, .15 * stride], ['slide-down', 0, clips['slide-down'].length, .26], ['slide', 0, .33], [up, .25 * stride, stride, .3], up];
+  if (move === 'slide') return ['sprint', 'sprint', ['sprint', 0, .15 * stride], 'slide-down', ['slide', 0, .33], 'slide-up', ['sprint', .66 * stride, stride], 'sprint'];
   return [move];
 }
 const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }, limit = (v, by) => Math.max(-by, Math.min(by, v));
@@ -66,16 +69,19 @@ export class Stage {
     for (const l of [look, hands]) if (l && (l.wear !== wear || l.seed !== seed)) studio.set(l, { wear, seed });
     this.touch();
   }
-  // Start a move: draw, fire, reload, empty (the last shot, then a reload), inspect, sprint or slide.
+  // Start a move: draw, fire, reload, empty (the last shot, then a reload), inspect, sprint or slide. Long guns have two ways
+  // to run: this.high picks one, and without it they take turns.
   async play(move) {
     if (!this.state.weapon) return; if (!this.held) { this.onhold?.(true); await this.hold(true); } if (!this.look || !this.clips) return;
     if (move === 'fire' && this.clip?.name === 'fire' && this.time - this.clip.from < this.state.weapon.beat) return;
-    if (this.clip || this.posed) this.hands.hold(); this.begin(parts(move, this.clips.clips), this.time, move === 'draw' ? 0 : move === 'fire' || move === 'empty' ? .03 : .16); this.mixFrom = this.time; wake();
+    const runs = move === 'sprint' || move === 'slide'; if (runs) this.up = 'sprint-raised' in this.clips.clips && (this.high ?? !this.up);
+    this.apart = this.clip?.name === 'sprint-raised' || runs && this.up;
+    if (this.clip || this.posed) this.hands.hold(); this.begin(parts(move, this.clips.clips, this.up), this.time, move === 'draw' ? 0 : move === 'fire' || move === 'empty' ? .03 : .16); this.mixFrom = this.time; wake();
   }
   // from: when the first of these clips would have been at its start.
   begin([first, ...next], now, ease) {
-    const [name, start = 0, end = this.clips.clips[name].length] = [first].flat();
-    this.clip = { name, next, from: now - start, until: now + end - start, seen: -1, ease };
+    const [name, start = 0, end = this.clips.clips[name].length, slow] = [first].flat(); if (slow) { this.hands.hold(); this.mixFrom = now; }
+    this.clip = { name, next, from: now - start, until: now + end - start, seen: -1, ease: slow || ease };
   }
   // Holding the trigger keeps an automatic going, at the rate the match rules give it.
   trigger(on) { this.firing = on && !this.state.weapon.single; if (on) this.play('fire'); }
@@ -108,18 +114,18 @@ export class Stage {
   hand(pose, idle) {
     let c = this.clip; const done = () => c && this.time >= c.until;
     while (done() && c.next.length) { this.begin(c.next, c.until, 0); c = this.clip; }
-    if (done()) { this.hands.hold(); this.settle = c.name === 'sprint' ? .26 : .14; this.clip = c = null; this.mixFrom = this.time; this.rested = true; }
+    if (done()) { this.hands.hold(); this.settle = c.name.startsWith('sprint') ? .26 : .14; this.clip = c = null; this.mixFrom = this.time; this.rested = true; }
     const [name, time] = c ? [c.name, this.time - c.from] : IDLE, over = c ? c.ease : this.settle || .14, since = this.time - (this.mixFrom ?? -9), t = this.clock, look = v => this.around ? 0 : 13 * Math.tanh(v / 40);
-    const view = { mix: over ? smooth(Math.min(1, since / over)) : 1, yaw: -look(this.yaw) + (idle ? .22 * Math.sin(t * .7) : 0), pitch: -look(this.pitch) * .7 + (idle ? .16 * Math.sin(t * 1.4) : 0), y: idle ? .0012 * Math.sin(t * 1.4 + 1) : 0, x: idle ? .0008 * Math.sin(t * .7 + 2) : 0 };
+    const view = { apart: this.apart, mix: over ? smooth(Math.min(1, since / over)) : 1, yaw: -look(this.yaw) + (idle ? .22 * Math.sin(t * .7) : 0), pitch: -look(this.pitch) * .7 + (idle ? .16 * Math.sin(t * 1.4) : 0), y: idle ? .0012 * Math.sin(t * 1.4 + 1) : 0, x: idle ? .0008 * Math.sin(t * .7 + 2) : 0 };
     Object.assign(pose, { hands: this.hands, gloves: this.pair, set: this.clips, clip: name, time, view, effects: this.effects, now: this.time, calm: calm.matches, around: this.around && { at: this.around.at, yaw: this.around.yaw - this.yaw, pitch: limit(this.around.pitch + this.pitch, 80) } });
   }
   // What is behind the weapon moves with the player: up and down with each step, nearer on the way, and down to the ground in a slide.
   world(dt) {
     if (calm.matches || !this.el.classList.contains('plaza')) return;
-    const { name, from } = this.clip || {}, t = this.time - from, runs = name === 'sprint', slides = name?.startsWith('slide'), way = this.way ??= { run: 0, low: 0, far: 0 };
+    const { name, from } = this.clip || {}, t = this.time - from, runs = name?.startsWith('sprint'), slides = name?.startsWith('slide'), way = this.way ??= { run: 0, low: 0, far: 0 };
     if (!runs && !slides && way.far < .001) return;
     way.run += ((runs ? 1 : 0) - way.run) * (1 - Math.exp(-dt * 12)); way.far = Math.max(0, way.far + dt * (runs || slides ? 1 : -1.6 * Math.max(.1, way.far)));
-    way.low = name === 'slide-down' ? smooth(t / .32) : name === 'slide' ? 1 : name === 'slide-up' ? 1 - smooth(t / .25) : 0;
+    way.low = name === 'slide-down' ? smooth(t / .32) : name === 'slide' ? 1 : name === 'slide-up' ? 1 - smooth(t / .25) : way.low * Math.exp(-dt * 12);
     const step = runs ? Math.cos(4 * Math.PI * (t / this.clips.clips.sprint.length + .14)) : 0, land = name === 'slide-down' ? Math.exp(-(((t - .33) / .05) ** 2)) : 0;
     const set = (k, v) => this.el.style.setProperty(k, v); set('--drop', `${(1.1 * way.run * step - 9 * way.low - 1.4 * land).toFixed(2)}%`); set('--tilt', `${(3.2 * way.low).toFixed(2)}deg`); set('--near', (1 + .14 * (1 - Math.exp(-way.far * .5))).toFixed(4));
   }

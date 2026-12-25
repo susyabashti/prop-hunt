@@ -17,6 +17,10 @@ export function loadClips(id) {
 }
 
 const a = new THREE.Quaternion(), b = new THREE.Quaternion(), turn = new THREE.Euler();
+// Where a joint is once what it hangs on is at "on", and the other way round. Both are [x, y, z, and a quaternion].
+const placed = (on, v) => { const q = new THREE.Quaternion(...on.slice(3)); return [...new THREE.Vector3(...v).applyQuaternion(q).add(new THREE.Vector3(...on)).toArray(), ...q.multiply(b.fromArray(v, 3)).toArray()]; };
+const seenFrom = (on, v) => { const q = new THREE.Quaternion(...on.slice(3)).invert(); return [...new THREE.Vector3(...v).sub(new THREE.Vector3(...on)).applyQuaternion(q).toArray(), ...q.multiply(b.fromArray(v, 3)).toArray()]; };
+const partWay = (f, v, t) => { for (let i = 0; i < 3; i++) v[i] = f[i] + (v[i] - f[i]) * t; a.fromArray(f, 3).slerp(b.fromArray(v, 3), t).toArray(v, 3); return v; };
 export class FirstPerson {
   constructor() { this.root = new THREE.Group(); this.hub = new THREE.Group(); this.hub.name = 'weapon'; this.root.add(this.hub); this.now = new Map(); this.from = null; }
   // weapon: loaded model, set: its clips, cut: loaded gloves. Models are shared between views, so this
@@ -30,17 +34,17 @@ export class FirstPerson {
   }
   // Remember the pose on screen, so the next clip can ease in from it.
   hold() { this.from = new Map([...this.now].map(([k, v]) => [k, v.slice()])); }
-  // Put everything where a clip has it at one moment. mix: how far the ease from the held pose has come.
-  pose(name, t, { mix = 1, yaw = 0, pitch = 0, x = 0, y = 0, z = 0 } = {}) {
+  // Put everything where a clip has it at one moment. mix: how far the ease from the held pose has come. apart: the left hand
+  // is off the weapon meanwhile, so it moves past it and not along with it, as in game/play/carry.cpp.
+  pose(name, t, { mix = 1, apart = false, yaw = 0, pitch = 0, x = 0, y = 0, z = 0 } = {}) {
     const clip = this.set.clips[name]; t = Math.min(t, clip.length);
     for (const [k, r] of this.rest) { let v = this.now.get(k); if (!v) this.now.set(k, v = [...r.at]); else for (let i = 0; i < 7; i++) v[i] = r.at[i]; }
     for (const c of clip.tracks) { const v = this.now.get(c.node); if (!v) continue; const s = c.read(t); for (let i = 0; i < c.size; i++) v[c.slot + i] = s[i]; }
+    const on = this.now.get('weapon'), wrist = this.now.get('left-wrist'), was = mix < 1 && this.from, hand = was && apart && partWay(placed(was.get('weapon'), was.get('left-wrist')), placed(on, wrist), mix);
+    if (was) for (const [k, v] of this.now) if (was.has(k)) partWay(was.get(k), v, mix);
+    if (hand) seenFrom(on, hand).forEach((x, i) => { wrist[i] = x; });
     this.weapon.root.position.set(0, 0, 0); this.weapon.root.quaternion.identity();
-    for (const [k, r] of this.rest) {
-      const v = this.now.get(k), f = mix < 1 && this.from?.get(k);
-      if (f) { for (let i = 0; i < 3; i++) v[i] = f[i] + (v[i] - f[i]) * mix; a.fromArray(f, 3).slerp(b.fromArray(v, 3), mix).toArray(v, 3); }
-      r.node.position.fromArray(v); r.node.quaternion.fromArray(v, 3);
-    }
+    for (const [k, r] of this.rest) { const v = this.now.get(k); r.node.position.fromArray(v); r.node.quaternion.fromArray(v, 3); }
     this.root.position.set(x, y, z); this.root.quaternion.setFromEuler(turn.set(rad(pitch), rad(yaw), 0, 'YXZ')); this.root.updateMatrixWorld(true);
   }
   // A named point on the weapon, in view space, with the barrel direction.

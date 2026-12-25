@@ -106,6 +106,7 @@ on any weapon, and one set of clips moves them all. `game/play/armory.h` does th
   `socket-sight` to the middle of the view, shots seem to leave from `socket-muzzle`, and the weapon sways around
   `socket-grip`. Empty cases come out of `socket-eject` when the clip says `eject`. `game/play/weapon_view` adds the sway, the steps and the aim, so no clip needs them.
   Running and sliding are clips again (`sprint`, `slide-down`, `slide`, `slide-up`). `game/play/carry` lays them under the clip that plays.
+  A long gun may have `sprint-raised`, as long as `sprint`: then each sprint is one of the two, and `game/play/sprints.h` picks the same one that others see.
 - In a match, `Hands::act()` turns what the rules decided into clips. Reload clips play 1.2 times as fast in the
   Final Frenzy.
 

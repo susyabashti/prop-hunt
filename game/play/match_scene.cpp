@@ -191,7 +191,7 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds, con
         RayHit hit;
         return ground_below(session, at + float3(0, 0.5f, 0), 1, hit) ? hit.point.y : at.y;
     }, in_full, view.at);
-    weapon_->update(scene, view.first_person && me.alive ? &me : nullptr, camera_, seconds, hud.stage == Stage::kFrenzy, hud.hunter.waiting_to_start && me.team == Team::kHunters);
+    weapon_->update(scene, view.first_person && me.alive ? &me : nullptr, camera_, seconds, hud.stage == Stage::kFrenzy, hud.hunter.waiting_to_start && me.team == Team::kHunters, session.my_number());
     act_out(session);
     show_barrels(session, seconds);
     show_clutter(scene, session, seconds);
@@ -206,7 +206,7 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds, con
     }, [&](float3 from, float3 direction, float length, float3& normal) { return session.solids().light(from, direction, length, normal); });
 }
 
-void MatchScene::sprint_like(Sprint way) { figures_->sprint = way; }
+void MatchScene::sprint_like(Sprint way) { figures_->sprint = way, weapon_->sprint_like(way); }
 
 bool MatchScene::wear(const Kit& you) {
     if (!(you.outfit.gloves == you_.outfit.gloves) || you.outfit.hunter != you_.outfit.hunter) return false;
