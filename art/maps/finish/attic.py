@@ -870,11 +870,12 @@ def slides(f):
             n = round(run / .24)
             for u in (-1, 1):
                 x = u * (w / 2 - .03)
+                back = [(x - u * .01, 0, 0), (x - u * .01, 0, run), (x - u * .01, high[1] - foot, run), (x - u * .01, low[1] - foot, 0)]
+                k.face(back[::-1] if u > 0 else back, "soot")        # Something dark behind the joints.
                 for j in range(n):
                     z0, z1 = run * j / n + .003, run * (j + 1) / n - .003
                     c = [(x, 0, z0), (x, 0, z1), (x, rise(z1), z1), (x, rise(z0), z0)]
                     k.face(c[::-1] if u > 0 else c, side if j % 4 else "sun")
-                    k.quad((x - u * .01, 0, z1), (x - u * .01, 0, z1 + .006), (x - u * .01, rise(z1), z1 + .006), (x - u * .01, rise(z1), z1), "soot", normal=(u, 0, 0))
             k.quad((w / 2 - .03, 0, run), (-w / 2 + .03, 0, run), (-w / 2 + .03, rise(run), run), (w / 2 - .03, rise(run), run), side)
 
 

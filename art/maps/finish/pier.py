@@ -71,7 +71,7 @@ def paint(x, y, z):
 
 def build(layout):
     f = Finish(layout, ROOMS, {})
-    f.surfaces(look, covers=lambda s: s.get("part") not in DRAWN)
+    f.surfaces(look, covers=lambda s: "loosely" if s.get("part") == "step" else s.get("part") not in DRAWN)
     f.along_walls(lambda p: not f.room_at(p) and p[1] < 8)
     f.copings(lambda s: s["look"] == "stone" and s.get("part") is None and s["at"][1] == 0)
     f.puddles("shallows", "sand:wet")
@@ -485,13 +485,13 @@ def sail(k, w, h, d, s):
                 q, r = np.meshgrid(np.linspace(0, 1, part.shape[1]), np.linspace(0, 1, m + 1))
                 k.grid(part, "paper", f(r, q), flip=z > 0, slack=slack[:, a:a + 10])
                 if a:
-                    k.tube(part[:, 0] + (0, 0, z * .002), .006, "rope", 4)
+                    k.tube(part[:, 0] + (0, 0, z * .005), .006, "rope", 4)
                     on_cloth()
             for y0, step in ((h * .72, .34), (h * .36, .34)):       # Rows of short ropes to tie it up with, on a band of stronger cloth.
                 j = round((1 - y0 / h) * m)
                 k.grid(np.stack([p[j] + (0, .05, z * .006), p[j] - (0, .05, -z * .006)]), "paper", k._on_strip("paper", w, .1)(*np.meshgrid(np.linspace(0, 1, n + 1), [1, 0])), flip=z > 0, slack=np.stack([slack[j]] * 2))
                 for q in np.arange(3, n - 2, round(step / .07)):
-                    k.tube([p[j, q] + (0, 0, z * .012), p[j, q] + (0, -.02, z * .030), p[j, q] + (.01, -.20, z * .022), p[j, q] + (-.01, -.30, z * .026)], .009, "rope", 5, caps=True)
+                    k.tube([p[j, q] + (0, 0, z * .014), p[j, q] + (0, -.02, z * .034), p[j, q] + (.01, -.20, z * .032), p[j, q] + (-.01, -.30, z * .036)], .009, "rope", 5, caps=True)
                     on_cloth()
         else:
             row = ("red", "green", "yellow", "blue").index(colour)
