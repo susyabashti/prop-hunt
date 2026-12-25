@@ -133,7 +133,7 @@ private:
     };
     Struck strike(float3 from, float3 direction, float range, float seen) const;
     HitKind damage_prop(int prop, int by, int damage, float3 from);
-    HitKind damage_decoy(uint16_t object, int by, int damage);
+    HitKind damage_decoy(uint16_t object, int by, int damage, float3 from);
     void whistle();
     void say(Event e) { events_.push_back(e); }
 
@@ -146,6 +146,7 @@ private:
     RoundState round_;
     Tick now_ = 1;
     uint32_t random_state_;
+    uint32_t first_place_ = 0;      // Where the first of each side starts this round.
     std::vector<uint16_t> ids_;     // Shuffled every round, so a number says nothing.
     size_t next_id_ = 0;
 

@@ -86,7 +86,9 @@ public:
     bool sweep(ShapeId shape, const Pose& pose, float3 travel, const Skip& skip, SweepHit& hit) const;
 
     bool ray(float3 from, float3 direction, float length, const Skip& skip, RayHit& hit) const;
-    // The same for one shape anywhere, such as where a Prop was a moment ago.
+    // Whether nothing is in the way. Quicker, because it does not matter what that would be.
+    bool clear(float3 from, float3 direction, float length, const Skip& skip) const;
+    // The same as ray() for one shape anywhere, such as where a Prop was a moment ago.
     bool ray_at(ShapeId shape, const Pose& pose, float3 from, float3 direction, float length, RayHit& hit) const;
 
 private:

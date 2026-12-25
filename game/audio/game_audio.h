@@ -1,0 +1,59 @@
+// All the sound of the game behind one door. The app opens it, calls one of the frame functions once a
+// frame, and lets its sound output call render() from the system's own sound thread.
+#pragma once
+#include <memory>
+#include <string>
+#include <string_view>
+
+#include "audio/match_sounds.h"
+#include "play/session.h"
+#include "ui/settings.h"
+
+namespace ph {
+
+class GameAudio {
+public:
+    GameAudio();
+
+    // `content` is the content folder. Returns false when there are no sounds. The game then goes on in silence.
+    bool open(const std::string& content, std::string& error);
+
+    // Call one of these every frame, on the main thread.
+    void in_menus(const Settings& settings, float seconds);
+    void in_match(const Settings& settings, const Session& session, float seconds);
+
+    // Menus: "press", "hover", "back" and so on. art/audio/interface.py lists them all.
+    void interface(std::string_view name);
+    // For the sound settings: whistles from the left, ahead, the right, behind and above.
+    void test_whistle();
+    float testing() const { return testing_; }   // Seconds left of it.
+
+    // Fills `frames` pairs of left and right samples, 48,000 a second. From any one thread.
+    void render(float* out, int frames) { mixer_->render(out, frames); }
+
+    SoundBank& bank() { return bank_; }
+    Mixer& mixer() { return *mixer_; }
+    Voices& voices() { return voices_; }
+    Music& music() { return music_; }
+    MatchSounds& match() { return match_; }
+
+private:
+    void set_levels(const Settings& settings, float beds, float music);
+    void leave_match();
+
+    SoundBank bank_;
+    std::unique_ptr<Mixer> mixer_;
+    Voices voices_;
+    Music music_;
+    MatchSounds match_;
+    std::string content_;
+    MapFile map_;
+    bool playing_ = false;
+    float levels_[kBuses];
+    float testing_ = 0;
+};
+
+// How loud a slider makes things. At `usual`, where it stands at first, sounds are as they were mixed.
+float slider(float value, float usual);
+
+}  // namespace ph

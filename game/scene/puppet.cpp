@@ -100,7 +100,6 @@ uint32_t add_puppet(Scene& scene, uint32_t model, const float4x4& place, PuppetK
     Puppet a;
     a.model = model;
     a.first_instance = uint32_t(scene.instances.size());
-    a.first_mesh = uint32_t(scene.meshes.size());
     a.first_bone = uint32_t(scene.bones.size());
     a.place = place;
     a.pose = Stance::rest(m.nodes);
@@ -160,7 +159,7 @@ void update_puppet(Scene& scene, uint32_t puppet) {
     for (size_t p = 0; p < m.parts.size(); ++p) {
         const ModelPart& part = m.parts[p];
         Instance& instance = scene.instances[a.first_instance + p];
-        Mesh& mesh = scene.meshes[a.first_mesh + p];
+        Mesh& mesh = scene.meshes[instance.mesh];
         // Bones already hold where a skinned part is, so its own node does not move it.
         instance.transform = part.skin >= 0 ? a.place : a.place * places[size_t(part.node)];
         if (mesh.bend < 0) continue;

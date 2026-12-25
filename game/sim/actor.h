@@ -116,8 +116,8 @@ enum class What : uint8_t {
     // Results, decided by the server.
     kImpact,        // hit: what was struck. at, direction: the surface. amount: damage, shooter only.
     kPropHurt,      // amount: damage. direction: towards the shooter.
-    kPropPopped,    // detail: form. other: who did it.
-    kDecoyPopped,   // detail: form. other: who did it.
+    kPropPopped,    // detail: form. other: who did it. direction: towards the shooter.
+    kDecoyPopped,   // The same.
     kBlinded,       // amount: 0 to 100.
     kStageBegan,    // detail: Stage.
 };

@@ -379,10 +379,17 @@ Eye prop_eye(const Actor& a, const Solids& solids, uint32_t self) {
 int form_in_sight(const Actor& a, const StepAround& around) {
     if (a.team != Team::kProps || !a.alive) return -1;
     const Eye eye = prop_eye(a, around.solids, around.self);
+    // The camera is behind the Prop, so what stands between the two does not count, and neither does anything
+    // the Prop is standing in, such as a decoy it has just left.
+    const float3 from = eye.at + eye.direction * max(0.f, dot(a.motion.position - eye.at, eye.direction));
     Skip skip;
     skip.self = around.self;
+    std::vector<Touch> inside;
+    around.solids.touches(probe_shape(), {from, {}}, 0, skip, inside);
+    for (const Touch& t : inside)
+        if (t.body) skip.also.push_back(t.body);
     RayHit hit;
-    if (!around.solids.ray(eye.at, eye.direction, around.rules.copy_reach + 3, skip, hit) || !hit.body) return -1;
+    if (!around.solids.ray(from, eye.direction, around.rules.copy_reach + 1, skip, hit) || !hit.body) return -1;
     if (length(hit.point - a.motion.position) > around.rules.copy_reach) return -1;
     for (const Body& b : around.solids.bodies())
         if (b.id == hit.body && b.shape != ShapeId(a.form)) return b.shape;

@@ -5,6 +5,15 @@ add_library(game STATIC
   anim/clip.cpp
   assets/glb.cpp
   assets/simplify.cpp
+  audio/clip.cpp
+  audio/game_audio.cpp
+  audio/hearing.cpp
+  audio/match_sounds.cpp
+  audio/mixer.cpp
+  audio/music.cpp
+  audio/room.cpp
+  audio/sound_bank.cpp
+  audio/voices.cpp
   core/grid.cpp
   core/json.cpp
   core/math.cpp
@@ -60,7 +69,7 @@ add_library(game STATIC
   ui/ui.cpp)
 target_include_directories(game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 find_package(Threads REQUIRED)
-target_link_libraries(game PUBLIC Jolt Threads::Threads)
+target_link_libraries(game PUBLIC Jolt Threads::Threads PRIVATE stb_vorbis)
 
 add_executable(game_tests tests/tests.cpp tests/models.cpp tests/maps.cpp)
 target_compile_definitions(game_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
@@ -106,8 +115,19 @@ target_compile_definitions(flow_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/
 target_link_libraries(flow_tests PRIVATE game)
 add_test(NAME flow COMMAND flow_tests)
 
+add_executable(audio_tests tests/audio_tests.cpp)
+target_compile_definitions(audio_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
+target_link_libraries(audio_tests PRIVATE game)
+foreach(part mixer sounds match)
+  add_test(NAME audio-${part} COMMAND audio_tests ${part})
+endforeach()
+
 add_executable(bot_matches ${PROJECT_SOURCE_DIR}/tools/bot_matches.cpp)
 target_link_libraries(bot_matches PRIVATE game)
+
+add_executable(match_sound ${PROJECT_SOURCE_DIR}/tools/match_sound.cpp)
+target_compile_definitions(match_sound PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
+target_link_libraries(match_sound PRIVATE game)
 
 add_executable(map_check ${PROJECT_SOURCE_DIR}/tools/map_check.cpp)
 target_link_libraries(map_check PRIVATE game)

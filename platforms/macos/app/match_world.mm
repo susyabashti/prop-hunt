@@ -1,0 +1,73 @@
+#import "app/match_world.h"
+
+#include <chrono>
+
+namespace ph {
+
+std::unique_ptr<MatchWorld> MatchWorld::make(id<MTLDevice> device, MTLPixelFormat output, const std::string& content, MapId map, std::string& error) {
+    const auto began = std::chrono::steady_clock::now();
+    auto w = std::make_unique<MatchWorld>();
+    w->map = map;
+    w->show = MatchScene::create(content, map, w->scene, error);
+    if (!w->show) return nullptr;
+    w->renderer = Renderer::create(device, [NSBundle.mainBundle URLForResource:@"shaders" withExtension:@"metallib"], w->scene, output, error);
+    if (!w->renderer) return nullptr;
+    w->seconds_to_make = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
+    return w;
+}
+
+MatchWorld::~MatchWorld() {
+    if (renderer) renderer->wait_until_idle();
+}
+
+struct WorldKeeper::State {
+    id<MTLDevice> device;
+    MTLPixelFormat output;
+    std::string content;
+    Overlay* overlay = nullptr;
+    std::unique_ptr<MatchWorld> world;
+    bool making = false, started = false;
+    std::string problem;
+};
+
+WorldKeeper::WorldKeeper(id<MTLDevice> device, MTLPixelFormat output, std::string content, Overlay* overlay) : state_(std::make_shared<State>()) {
+    state_->device = device;
+    state_->output = output;
+    state_->content = std::move(content);
+    state_->overlay = overlay;
+}
+
+WorldKeeper::~WorldKeeper() {
+    state_->world.reset();
+    state_->overlay = nullptr;
+}
+
+MatchWorld* WorldKeeper::world() const { return state_->world.get(); }
+bool WorldKeeper::started() const { return state_->started; }
+
+std::string WorldKeeper::take_problem() {
+    std::string p;
+    p.swap(state_->problem);
+    return p;
+}
+
+void WorldKeeper::want(MapId map) {
+    if (state_->making || (state_->world && state_->world->map == map)) return;
+    state_->world.reset();  // Two at a time would only take memory.
+    state_->making = state_->started = true;
+    const std::shared_ptr<State> state = state_;  // The blocks keep a copy, so the keeper may go while they work.
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        std::string error;
+        MatchWorld* made = nullptr;
+        @autoreleasepool { made = MatchWorld::make(state->device, state->output, state->content, map, error).release(); }
+        dispatch_async(dispatch_get_main_queue(), ^{
+            std::unique_ptr<MatchWorld> world(made);
+            state->making = false;
+            if (world) world->renderer->set_overlay(state->overlay);
+            else state->problem = error.empty() ? "The map could not be loaded." : error;
+            state->world = std::move(world);
+        });
+    });
+}
+
+}  // namespace ph

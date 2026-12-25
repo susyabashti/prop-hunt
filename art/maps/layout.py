@@ -118,6 +118,7 @@ class Layout:
         n = round(height / rise)
         rise = height / n
         dx, dz = {"+x": (1, 0), "-x": (-1, 0), "+z": (0, 1), "-z": (0, -1)}[direction]
+        k["down"] = "-+"[direction[0] == "-"] + direction[1]
         for i in range(n - 1):
             top = start[1] + rise * (i + 1)
             low = under if under is not None else max(start[1], top - thick)

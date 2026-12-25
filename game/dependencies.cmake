@@ -25,3 +25,14 @@ FetchContent_Declare(JoltPhysics
   SOURCE_SUBDIR Build
   EXCLUDE_FROM_ALL SYSTEM)
 FetchContent_MakeAvailable(JoltPhysics)
+
+# stb_vorbis: reads the game's sounds. One file in the public domain.
+FetchContent_Declare(stb_vorbis
+  URL https://raw.githubusercontent.com/nothings/stb/21866938dc8288aec83f31bb02e655a0d3847cd7/stb_vorbis.c
+  URL_HASH SHA256=97a8febc738e6a29fafc8d8bc557c7f17ad3db7ba6544485f59395cc6008b764
+  DOWNLOAD_NO_EXTRACT ON)
+FetchContent_MakeAvailable(stb_vorbis)
+add_library(stb_vorbis STATIC ${stb_vorbis_SOURCE_DIR}/stb_vorbis.c)
+target_compile_definitions(stb_vorbis PRIVATE STB_VORBIS_NO_STDIO STB_VORBIS_NO_PUSHDATA_API)
+target_compile_options(stb_vorbis PRIVATE -w)
+target_include_directories(stb_vorbis SYSTEM INTERFACE ${stb_vorbis_SOURCE_DIR})

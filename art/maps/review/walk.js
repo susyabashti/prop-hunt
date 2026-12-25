@@ -1,5 +1,5 @@
 // Walking through the block model: the same step, jump and speed numbers as the game, on simpler shapes.
-import { THREE } from './world.js';
+import * as THREE from 'three';
 
 const STEP = 0.34, GRAVITY = 19, JUMP = 6.2;
 

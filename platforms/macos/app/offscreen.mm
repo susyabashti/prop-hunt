@@ -294,13 +294,13 @@ int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, R
     s.solid_panels = has_option(args, "--solid");
     const float2 pixels(float(target.width), float(target.height));
     for (const std::string& name : names) {
-        if (!host.sample().set_scene(name, host.interface(), true)) {
+        if (!host.show_sample(name, true)) {
             fprintf(stderr, "There is no screen called %s. Use one of:", name.c_str());
             for (const std::string& n : SampleMatch::scenes()) fprintf(stderr, " %s", n.c_str());
             fprintf(stderr, "\n");
             return 1;
         }
-        if (!has_option(args, "--phase")) scene.daylight.set(light_for(host.sample().hud()));
+        if (!has_option(args, "--phase")) scene.daylight.set(light_for(host.hud()));
         // Any controller button changes the hints. This one does nothing in the menus.
         if (has_option(args, "--controller")) host.interface().handle({.what = InputEvent::What::kPress, .key = Key::kPadL3});
         const float time = 2;
@@ -386,7 +386,7 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
             code = picture_screens(args, *host, *renderer, scene, device, target);
             return true;
         }
-        if (!host->sample().set_scene(option(args, "--screen", "hunter-hunt"), host->interface(), true)) {
+        if (!host->show_sample(option(args, "--screen", "hunter-hunt"), true)) {
             fprintf(stderr, "There is no screen with that name\n");
             return true;
         }
