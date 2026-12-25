@@ -304,7 +304,7 @@ void Interface::hunter_waiting(const HudState& hud) {
         p.text(weapons[size_t(o)].name, r.centre().x, 808 + move, body(14).at(Align::kCentre));
         if ((press.clicked || (ui_.focus() == id && ui_.focus_moved_sideways())) && !on) {
             profile.loadout.weapon[0] = uint8_t(o);
-            ask(Request::What::kLoadoutChanged);
+            ask(Request::What::kLoadoutChanged, 1);
         }
         x += 152;
     }
@@ -680,7 +680,7 @@ void Interface::prop_popped(const HudState& hud) {
 void Interface::match(const HudState& hud) {
     Painter& p = ui_.paint;
     if (hud.stage == Stage::kMatchOver) return match_over(hud);
-    if (ui_.pressed(Key::kEscape) || ui_.pressed(Key::kPadMenu)) return show(Screen::kPause);
+    if (ui_.pressed(Key::kEscape) || ui_.pressed(Key::kPadMenu)) return ui_.cue(Cue::kOpen), show(Screen::kPause);
     if (hud.stage == Stage::kRoundOver) return round_over(hud);
 
     const float open = ui_.glide(Ui::id("scores"), scores_ ? 1 : 0, 0.12f, 0.1f);

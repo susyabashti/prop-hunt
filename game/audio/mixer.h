@@ -29,7 +29,7 @@ struct Placement {
 };
 
 struct Start {
-    const Clip* clip = nullptr;
+    const SoundClip* clip = nullptr;
     Bus bus = Bus::kWorld;
     float gain = 1;
     float rate = 1;               // Speed, and so pitch.
@@ -78,7 +78,7 @@ private:
 
     struct Voice {
         uint32_t id = 0;
-        const Clip* clip = nullptr;
+        const SoundClip* clip = nullptr;
         double at = 0;
         float rate = 1;
         uint64_t when = 0;

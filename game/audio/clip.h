@@ -9,7 +9,7 @@ namespace ph {
 
 constexpr int kSampleRate = 48000;
 
-struct Clip {
+struct SoundClip {
     std::vector<int16_t> samples;  // Left and right take turns when there are two channels.
     int channels = 1;
     int frames = 0;
@@ -18,6 +18,6 @@ struct Clip {
 };
 
 // Reads an Ogg Vorbis file. On failure returns false, and `error` says what is wrong.
-bool decode_clip(std::span<const uint8_t> file, Clip& out, std::string& error);
+bool decode_clip(std::span<const uint8_t> file, SoundClip& out, std::string& error);
 
 }  // namespace ph

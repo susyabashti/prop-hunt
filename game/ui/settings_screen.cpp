@@ -379,6 +379,7 @@ void Interface::settings_screen() {
     }
 
     if (page != int(page_)) {
+        ui_.cue(Cue::kTab);
         page_ = SettingsPage(page);
         waiting_ = Action::kCount;
         list_ = {};
