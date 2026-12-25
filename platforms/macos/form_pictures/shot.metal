@@ -96,15 +96,15 @@ bool look(Object o, ray r, float blur, thread Found& out) {
     s.normal = n;
     s.tangent = unit_or(tangent - n * dot(tangent, n), float3(0));
     s.view = -r.direction;
-    s.diffuse = base * (1 - metallic);
-    s.f0 = mix(float3(0.04f), base, metallic);
+    s.diffuse = mediump3(base * (1 - metallic));
+    s.f0 = mediump3(mix(float3(0.04f), base, metallic));
     s.roughness = max(roughness, 0.045f);
     s.anisotropy = m.rough_coat.w;
     s.coat = m.rough_coat.y;
     s.coat_roughness = max(m.rough_coat.z, 0.045f);
-    s.sheen = m.sheen.xyz;
+    s.sheen = mediump3(m.sheen.xyz);
     s.sheen_roughness = m.sheen.w;
-    s.subsurface = m.subsurface.xyz;
+    s.subsurface = mediump3(m.subsurface.xyz);
     s.subsurface_strength = m.subsurface.w;
     out.s = s;
     out.glow = glow;
@@ -168,7 +168,7 @@ kernel void follow_light(uint2 id [[thread_position_in_grid]], constant Shot& sh
                 // Seen directly, glass gets the same share of every ray. Leaving that to chance would look grainy.
                 const Surface g = f.s;
                 const float2 e = environment_response(g.roughness, max(dot(g.normal, g.view), 1e-3f));
-                float3 c = g.diffuse * surroundings(g.normal) + (g.f0 * e.x + e.y) * surroundings(reflect(r.direction, g.normal));
+                float3 c = float3(g.diffuse) * surroundings(g.normal) + (float3(g.f0) * e.x + e.y) * surroundings(reflect(r.direction, g.normal));
                 if (dot(g.normal, shot.to_sun.xyz) > 0) c += shade_light(g, shot.to_sun.xyz, shot.sun.xyz, sunlit(o, g.position, shot.to_sun.xyz));
                 const float bright = max(f.opacity, saturate(0.25f * luminance(c) - 0.25f));  // A glint hides what is behind it.
                 light += through * bright * min(c, 6.f);
@@ -198,7 +198,7 @@ kernel void follow_light(uint2 id [[thread_position_in_grid]], constant Shot& sh
                 d = mirrored(s.normal, r.direction, s.coat_roughness, state);
             } else {
                 const float2 e = environment_response(s.roughness, n_v);
-                const float3 mirror = s.f0 * e.x + e.y, soft = s.diffuse * (1 - mirror) + s.sheen * sheen_response(s.sheen_roughness, n_v);
+                const float3 mirror = float3(s.f0) * e.x + e.y, soft = float3(s.diffuse) * (1 - mirror) + float3(s.sheen) * sheen_response(s.sheen_roughness, n_v);
                 const float a = luminance(mirror), chance = a / max(a + luminance(soft), 1e-4f);
                 if (random(state) < chance) {
                     d = mirrored(s.normal, r.direction, s.roughness, state);

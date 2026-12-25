@@ -21,6 +21,7 @@ from PIL import Image  # noqa: E402
 
 STONE, TRIM = "#b3a48c", "#cbb894"
 PAINT = dict(teal="#3f8f88", olive="#7d8a55", blue="#5f86a0", red="#a8543c")
+TOYS = dict(sage="#5e7f78", cherry="#c5352b", sun="#e0a63a", cobalt="#2b63c6", leaf="#4c8a4a")
 
 
 # ---------------------------------------------------------------- what lies on each sheet
@@ -117,6 +118,39 @@ def planks(w, h):
     flat(w, h, M.smooth("#33261c", .95), -.02)
 
 
+def boards(w, h):
+    """The attic's floor: broad, worn and waxed, nailed down at both ends."""
+    wood = [M.oak(c, rough=r, wear=.7) for c, r in (("#98683f", .40), ("#8c5e38", .44), ("#a17046", .42))]
+    n = 13
+    for i in range(n):
+        y, cut, first = (i + .5) * h / n, rng().uniform(0, w), rng().uniform(.42, .58) * w
+        for x, length in ((cut, first), (cut + first, w - first)):
+            q = rng()
+            box(length * .997, h / n * .975, .08, wood[q.randrange(3)], ((x + length / 2) % w, y, -.04 + q.uniform(-.004, .003)), (q.uniform(-.3, .3), 0, 0),
+                bevel=.012, wonk=.02, grain="x")
+            for end in (x + .07, x + length - .07):
+                for side in (-1, 1):
+                    shapes.bolt((end % w, y + side * .085, -.001), M.iron(), .011, h=.35, seg=8)
+    flat(w, h, M.smooth("#2f211a", .9), -.03)
+
+
+def paving(w, h):
+    """Big dark slabs, a little damp, for cellars and tunnels."""
+    kinds = [M.stone(c, .74, chips=.8, wet=.25) for c in ("#8f806c", "#827562", "#998973")]
+    heights = np.array([rng().uniform(.48, .80) for _ in range(6)])
+    y = 0
+    for H in heights / heights.sum() * h:
+        lengths = np.array([rng().uniform(.6, 1.2) for _ in range(5)])
+        x = rng().uniform(0, .6)
+        for L in lengths / lengths.sum() * w:
+            q = rng()
+            box(L * .975, H * .965, .16, kinds[q.choices(range(3), (5, 3, 2))[0]], ((x + L / 2) % w, y + H / 2, -.08 + q.uniform(-.006, .006)),
+                (q.uniform(-.7, .7), q.uniform(-.7, .7), q.uniform(-.6, .6)), bevel=.028, seg=4, wonk=.05, grain="z")
+            x += L
+        y += H
+    flat(w, h, M.smooth("#4f463d", .92, bump=2.2), -.020)
+
+
 def plaster(w, h):
     """Pale, so that each house can tint it. It runs on past the sides, to keep the edge out of the picture."""
     flat(w + .2, h + .2, M.plaster("#efe3cc", trowel=1.2), 0, -.1, -.1)
@@ -144,6 +178,23 @@ def details(w, h):
     paint = [(k, M.painted(c, chips=.34, wear=1.1), .24, 1) for k, c in PAINT.items()]
     strips("details", w, paint + [("timber", M.timber("#957043"), .24, 1), ("oak", M.oak("#7d4f2c", rough=.6), .24, 1),
                                   ("trim", M.stone(TRIM, .82, chips=.6), .30, 1), ("iron", M.iron(), .05, 1), ("brass", M.brass(tarnish=.6), .04, 1)])
+
+
+def toys(w, h):
+    """The toymaker's paints, the hewn beams of the attic, and the honey-coloured wood of the benches."""
+    strips("toys", w, [(k, M.painted(c, chips=.32, wear=1.0), .24, 1) for k, c in TOYS.items()] +
+           [("hewn", M.oak("#80522f", rough=.62, wear=1.0, bump=1.5), .34, 1), ("honey", M.oak("#b07543", rough=.42, wear=1.0, bump=1.3), .24, 1)])
+
+
+def metal(w, h):
+    """Broad pieces of metal, for wheels, boilers and vats."""
+    strips("metal", w, [("gold", M.brass(tarnish=.95, rough=.32), .62, 1), ("bronze", M.brass("#c98f3a", tarnish=1.0, rough=.38), .40, 1),
+                        ("copper", M.copper(), .50, 1), ("black", M.iron(), .34, 1)])
+
+
+def fabric(w, h):
+    strips("fabric", w, [("velvet", M.velvet("#8e2f3a"), .70, 1), ("plush", M.velvet("#1f7a74"), .48, 1), ("felt", M.canvas("#55804a", weave=.5), .48, 1),
+                         ("paper", M.paper("#ead7ae"), .24, 1)])
 
 
 def stone(w, h):
@@ -237,8 +288,13 @@ SHEETS = {  # name: what lies on it, width and height in metres, pixels, the siz
     "masonry": (masonry, 4, 4, 2048, 1.5, "both"),
     "brick": (brick, 2, 2, 1024, 1.0, "both"),
     "planks": (planks, 2.4, 2.4, 1024, 1.5, "both"),
+    "boards": (boards, 4, 4, 2048, 1.1, "both"),
+    "paving": (paving, 4, 4, 2048, 1.5, "both"),
     "plaster": (plaster, 4, 4, 2048, 2.6, "torus"),
     "details": (details, 2, 2, 2048, 1.0, "blend"),
+    "toys": (toys, 2, 2, 2048, 1.0, "blend"),
+    "metal": (metal, 2, 2, 2048, 1.0, "blend"),
+    "fabric": (fabric, 2, 2, 2048, 1.0, "blend"),
     "stone": (stone, 2, 2, 2048, 1.0, "blend"),
     "clay": (clay, 1, 1, 1024, .45, "none"),
     "cloth": (cloth, 2, 2, 1024, 1.0, "blend"),

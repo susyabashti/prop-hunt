@@ -450,7 +450,7 @@ void Ui::hints(float x, float y, const std::vector<Hint>& all, Align align) {
     float width = -26;
     for (const Hint& h : all)
         if (!chip(h).empty()) width += key_chip_width(chip(h)) + 9 + paint.measure(h.does, t) + 26;
-    if (align == Align::kCentre) x -= width * 0.5f;
+    if (align != Align::kLeft) x -= align == Align::kCentre ? width * 0.5f : width;
     for (const Hint& h : all) {
         if (chip(h).empty()) continue;
         key_chip(x, y, chip(h), pad);

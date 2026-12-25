@@ -137,7 +137,10 @@ void props_change_places_without_a_trace() {
     props.show(scene, 1, village[1], {{4, 0, 0}, turned_by(1)});
     const uint32_t before = scene.rearranged;
     props.show(scene, 1, village[1], {{5, 0, 0}, turned_by(2)});
-    CHECK(scene.rearranged == before, "moving a prop rearranged the scene");
+    props.fade(scene, 1, 0.5f);
+    CHECK(scene.rearranged == before, "moving or fading a prop rearranged the scene");
+    CHECK(std::count_if(scene.instances.begin(), scene.instances.end(), [](const Instance& i) { return i.shown && i.fade == 0.5f; }) == visible() / 2, "one of two props fades, and not all of it does");
+    props.fade(scene, 1, 1);
     const size_t each = scene.instances.size() / 3;
     for (size_t p = 0; p < each; ++p) {
         const Instance &a = scene.instances[p], &b = scene.instances[each + p];

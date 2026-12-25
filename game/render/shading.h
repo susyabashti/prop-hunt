@@ -10,16 +10,16 @@ struct Surface {
     float3 normal;
     float3 tangent;
     float3 view;            // Towards the camera.
-    float3 diffuse;         // Light scattered back from inside the surface.
-    float3 f0;              // Mirror colour seen straight on.
-    float roughness;
-    float anisotropy;       // Positive stretches highlights along the tangent.
-    float coat;
-    float coat_roughness;
-    float3 sheen;
-    float sheen_roughness;
-    float3 subsurface;
-    float subsurface_strength;
+    mediump3 diffuse;       // Light scattered back from inside the surface.
+    mediump3 f0;            // Mirror colour seen straight on.
+    mediump roughness;
+    mediump anisotropy;     // Positive stretches highlights along the tangent.
+    mediump coat;
+    mediump coat_roughness;
+    mediump3 sheen;
+    mediump sheen_roughness;
+    mediump3 subsurface;
+    mediump subsurface_strength;
 };
 
 PH_FN float sq(float x) { return x * x; }
@@ -33,12 +33,12 @@ PH_FN float ggx_distribution(float n_h, float a) {
     return a2 / (3.14159265f * d * d + 1e-7f);
 }
 
-// How much the tiny bumps hide each other, height-correlated Smith.
-PH_FN float ggx_visibility(float n_v, float n_l, float a) {
-    float a2 = a * a;
-    float gv = n_l * sqrt((-n_v * a2 + n_v) * n_v + a2);
-    float gl = n_v * sqrt((-n_l * a2 + n_l) * n_l + a2);
-    return 0.5f / (gv + gl + 1e-5f);
+// How much the tiny bumps hide each other, height-correlated Smith. Times n_l, which keeps it small enough for 16 bits.
+PH_FN mediump ggx_visibility(mediump n_v, mediump n_l, mediump a) {
+    mediump a2 = max(mediump(a * a), mediump(2e-4f)), one = 1;
+    mediump gv = sqrt(n_v * n_v * (one - a2) + a2);
+    mediump gl = sqrt(n_l * n_l * (one - a2) + a2);
+    return mediump(0.5f) * n_l / max(mediump(n_l * gv + n_v * gl), mediump(1e-4f));
 }
 
 PH_FN float ggx_distribution_stretched(float n_h, float t_h, float b_h, float at, float ab) {
@@ -48,9 +48,9 @@ PH_FN float ggx_distribution_stretched(float n_h, float t_h, float b_h, float at
     return a2 * w2 * w2 * (1.f / 3.14159265f);
 }
 
-PH_FN float3 fresnel(float3 f0, float v_h) {
-    float f = fifth_power(saturate(1.f - v_h));
-    return f0 + (float3(1.f) - f0) * f;
+PH_FN mediump3 fresnel(mediump3 f0, mediump v_h) {
+    mediump m = saturate(mediump(1) - v_h), m2 = m * m, f = m2 * m2 * m;
+    return f0 + (mediump3(1) - f0) * f;
 }
 
 // Soft fuzz at grazing angles, for velvet and burlap.
@@ -83,60 +83,63 @@ PH_FN float2 environment_response(float roughness, float n_v) {
 
 // Light arriving from one direction and leaving towards the camera.
 // `visible` is 1 in full light and 0 in full shadow.
+// Only the shape of the highlight needs full precision: on a polished surface it is a thousand times brighter in
+// the middle than next to it.
 PH_FN float3 shade_light(Surface s, float3 to_light, float3 light, float visible) {
     float3 n = s.normal;
     float n_l_raw = dot(n, to_light);
-    bool skin = s.subsurface_strength > 0.01f;
+    bool skin = s.subsurface_strength > mediump(0.01f);
     if (n_l_raw <= 0.f && !skin) return float3(0.f);
     float3 h = normalize(to_light + s.view);
-    float n_l = saturate(n_l_raw);
-    float n_v = max(abs(dot(n, s.view)), 1e-3f);
     float n_h = saturate(dot(n, h));
-    float v_h = saturate(dot(s.view, h));
+    mediump one = 1, seen = mediump(visible);
+    mediump n_l = mediump(saturate(n_l_raw));
+    mediump n_v = max(mediump(abs(dot(n, s.view))), mediump(1e-3f));
+    mediump v_h = mediump(saturate(dot(s.view, h)));
 
     // Diffuse. Skin lets light wrap past the shadow edge, red furthest, and glow through thin parts.
-    float3 diffuse = s.diffuse * (n_l * visible);
+    mediump3 diffuse = s.diffuse * (n_l * seen);
     if (skin) {
-        float3 wrap = s.subsurface * (0.5f * s.subsurface_strength);
-        float3 wrapped = saturate((float3(n_l_raw) + wrap) / ((float3(1.f) + wrap) * (float3(1.f) + wrap)));
-        float3 soft_visible = mix(float3(visible), float3(sqrt(visible)), 0.6f * s.subsurface_strength);
-        float glow = saturate(dot(s.view, -normalize(to_light + n * 0.4f)));
+        mediump3 wrap = s.subsurface * (mediump(0.5f) * s.subsurface_strength);
+        mediump3 wrapped = saturate((mediump3(mediump(n_l_raw)) + wrap) / ((mediump3(1) + wrap) * (mediump3(1) + wrap)));
+        mediump3 soft_visible = mix(mediump3(seen), mediump3(sqrt(seen)), mediump(0.6f) * s.subsurface_strength);
+        mediump glow = mediump(saturate(dot(s.view, -normalize(to_light + n * 0.4f))));
         diffuse = s.diffuse * wrapped * soft_visible;
-        diffuse = diffuse + s.subsurface * s.diffuse * (0.9f * glow * glow * glow * s.subsurface_strength * visible);
+        diffuse = diffuse + s.subsurface * s.diffuse * (mediump(0.9f) * glow * glow * glow * s.subsurface_strength * seen);
     }
-    diffuse = diffuse * (1.f / 3.14159265f);
+    diffuse = diffuse * mediump(1.f / 3.14159265f);
 
     // Main highlight.
-    float a = max(s.roughness * s.roughness, 0.002f);
+    float a = max(float(s.roughness) * float(s.roughness), 0.002f);
     float d;
-    if (abs(s.anisotropy) > 0.01f) {
+    if (abs(s.anisotropy) > mediump(0.01f)) {
         float3 b = cross(n, s.tangent);
-        float at = max(a * (1.f + s.anisotropy), 0.002f);
-        float ab = max(a * (1.f - s.anisotropy), 0.002f);
+        float at = max(a * (1.f + float(s.anisotropy)), 0.002f);
+        float ab = max(a * (1.f - float(s.anisotropy)), 0.002f);
         d = ggx_distribution_stretched(n_h, dot(s.tangent, h), dot(b, h), at, ab);
     } else {
         d = ggx_distribution(n_h, a);
     }
     // Skin has a second, tighter lobe that gives the fine sheen on cheekbones and nose.
-    if (skin)
-        d = mix(d, ggx_distribution(n_h, max(a * 0.35f, 0.002f)), 0.18f);
-    float3 f = fresnel(s.f0, v_h);
-    float3 specular = f * (d * ggx_visibility(n_v, n_l, a) * n_l * visible);
-    float3 result = diffuse * (float3(1.f) - f) + specular;
+    if (skin) d = mix(d, ggx_distribution(n_h, max(a * 0.35f, 0.002f)), 0.18f);
+    mediump3 f = fresnel(s.f0, v_h);
+    float strength = d * float(ggx_visibility(n_v, n_l, mediump(a)) * seen);
+    float3 result = float3(diffuse * (mediump3(1) - f)) + float3(f) * strength;
 
     // Cloth fuzz.
-    float sheen_amount = max(s.sheen.x, max(s.sheen.y, s.sheen.z));
-    if (sheen_amount > 0.f) {
-        float fuzz = sheen_distribution(n_h, s.sheen_roughness) * sheen_visibility(n_v, n_l) * n_l * visible;
-        result = result * (1.f - 0.4f * sheen_amount) + s.sheen * fuzz;
+    mediump sheen_amount = max(s.sheen.x, max(s.sheen.y, s.sheen.z));
+    if (sheen_amount > mediump(0)) {
+        float fuzz = sheen_distribution(n_h, s.sheen_roughness) * sheen_visibility(n_v, n_l) * float(n_l * seen);
+        result = result * (1.f - 0.4f * float(sheen_amount)) + float3(s.sheen) * fuzz;
     }
 
     // Clear varnish or glaze on top. What it reflects never reaches the layer below.
-    if (s.coat > 0.f) {
-        float ca = max(s.coat_roughness * s.coat_roughness, 0.002f);
-        float cf = (0.04f + 0.96f * fifth_power(1.f - v_h)) * s.coat;
-        float coat = cf * ggx_distribution(n_h, ca) * ggx_visibility(n_v, n_l, ca) * n_l * visible;
-        result = result * (1.f - cf) + float3(coat);
+    if (s.coat > mediump(0)) {
+        float ca = max(float(s.coat_roughness) * float(s.coat_roughness), 0.002f);
+        mediump m = one - v_h, m2 = m * m;
+        mediump cf = (mediump(0.04f) + mediump(0.96f) * m2 * m2 * m) * s.coat;
+        float coat = ggx_distribution(n_h, ca) * float(cf * ggx_visibility(n_v, n_l, mediump(ca)) * seen);
+        result = result * float(one - cf) + float3(coat);
     }
     return result * light;
 }

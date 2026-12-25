@@ -88,7 +88,7 @@
       "slot": [84, 40],
       "lowAtFraction": 0.25
     },
-    "propGroup": {"anchor": "bottom", "y": 30, "gap": 26},
+    "propGroup": {"anchor": ["bottomLeft", "bottomRight"], "x": 32, "y": 30, "gap": 34},
     "health": {"width": 326, "height": 92, "radius": 26, "bar": 16, "lowBelowFraction": 0.4},
     "whistle": {"size": 132, "stroke": 9, "soonSeconds": 5, "rings": [16, 34]},
     "charge": {"size": 66, "radius": 21, "bar": [14, 9]},
