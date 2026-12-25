@@ -1,8 +1,19 @@
 # The native Mac app.
 
-# GitHub's Macs have a virtual GPU that cannot trace rays, which drawing the game needs. With this off, everything
-# is still compiled, but nothing is drawn: no pictures of the Props, no light of the maps, and no tests that draw.
-option(PH_RAY_TRACING "The GPU of this Mac can trace rays" ON)
+# GitHub's Macs have a virtual graphics chip that cannot trace rays. With this off, ordinary shaders do that work, which
+# is slower: see game/render/ray_tree.h. Nothing else about the game changes.
+option(PH_RAY_TRACING "The graphics chip of this Mac can trace rays" ON)
+set(can_draw ON)
+if(NOT PH_RAY_TRACING)
+  add_compile_definitions(PH_RAYS_BY_HAND=1)
+  set(by_hand -include ${CMAKE_CURRENT_SOURCE_DIR}/metal/shaders/rays_by_hand.h)
+  # The chip of GitHub's Intel Macs cannot draw the game at all. There everything is only compiled.
+  if(NOT CMAKE_OSX_ARCHITECTURES STREQUAL arm64)
+    set(can_draw OFF)
+  endif()
+else()
+  add_compile_definitions(PH_RAYS_BY_HAND=0)
+endif()
 
 set(shader_dir ${CMAKE_CURRENT_SOURCE_DIR}/metal/shaders)
 file(GLOB shader_headers CONFIGURE_DEPENDS ${shader_dir}/*.h)
@@ -22,7 +33,16 @@ foreach(name surface effects screen bake bend paint ui)
 endforeach()
 set(metallib ${CMAKE_CURRENT_BINARY_DIR}/shaders.metallib)
 add_custom_command(OUTPUT ${metallib} COMMAND xcrun metal -frecord-sources -o ${metallib} ${airs} DEPENDS ${airs} VERBATIM)
-set_source_files_properties(${metallib} ${UI_ATLAS} PROPERTIES MACOSX_PACKAGE_LOCATION Resources GENERATED TRUE)
+if(NOT PH_RAY_TRACING)  # The shader for the light once more, but tracing by hand.
+  set(hand_library ${CMAKE_CURRENT_BINARY_DIR}/bake-by-hand.metallib)
+  add_custom_command(OUTPUT ${hand_library}
+    COMMAND xcrun metal -std=metal3.2 -mmacosx-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET} -O2 -Wall ${by_hand}
+            -I ${PROJECT_SOURCE_DIR}/game -I ${shader_dir} -o ${hand_library} ${shader_dir}/bake.metal
+    DEPENDS ${shader_dir}/bake.metal ${shader_headers} ${PROJECT_SOURCE_DIR}/game/render/ray_tree.h ${PROJECT_SOURCE_DIR}/game/render/gpu_types.h
+            ${PROJECT_SOURCE_DIR}/game/render/shading.h ${PROJECT_SOURCE_DIR}/game/core/shader_compat.h
+    VERBATIM)
+endif()
+set_source_files_properties(${metallib} ${hand_library} ${UI_ATLAS} PROPERTIES MACOSX_PACKAGE_LOCATION Resources GENERATED TRUE)
 
 file(GLOB ui_pictures CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/content/ui/pictures/*.png ${PROJECT_SOURCE_DIR}/content/ui/pictures/*.jpg
   ${PROJECT_SOURCE_DIR}/content/ui/pictures/*.webp)
@@ -31,9 +51,10 @@ set_source_files_properties(${ui_pictures} PROPERTIES MACOSX_PACKAGE_LOCATION Re
 # Draws a picture of every Prop for the menus, from the finished models. Only again when one changes.
 set(shot_library ${CMAKE_CURRENT_BINARY_DIR}/shot.metallib)
 add_custom_command(OUTPUT ${shot_library}
-  COMMAND xcrun metal -std=metal3.2 -mmacosx-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET} -O2 -Wall
+  COMMAND xcrun metal -std=metal3.2 -mmacosx-version-min=${CMAKE_OSX_DEPLOYMENT_TARGET} -O2 -Wall ${by_hand}
           -I ${PROJECT_SOURCE_DIR}/game -I ${shader_dir} -I ${CMAKE_CURRENT_SOURCE_DIR} -o ${shot_library} ${CMAKE_CURRENT_SOURCE_DIR}/form_pictures/shot.metal
   DEPENDS form_pictures/shot.metal form_pictures/shot.h ${shader_headers} ${PROJECT_SOURCE_DIR}/game/render/gpu_types.h ${PROJECT_SOURCE_DIR}/game/render/shading.h
+          ${PROJECT_SOURCE_DIR}/game/render/ray_tree.h
   VERBATIM)
 add_executable(form_pictures form_pictures/main.mm ${shot_library})
 target_include_directories(form_pictures PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
@@ -49,13 +70,14 @@ add_custom_command(OUTPUT ${form_pictures}
   COMMAND form_pictures ${PROJECT_SOURCE_DIR}/content ${shot_library} ${CMAKE_CURRENT_BINARY_DIR}/form-pictures
   DEPENDS form_pictures ${shot_library} ${prop_models} VERBATIM)
 set_source_files_properties(${form_pictures} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/pictures GENERATED TRUE)
-if(NOT PH_RAY_TRACING)
+if(NOT can_draw)
   set(form_pictures)
 endif()
 
 add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/effects_pictures.mm app/game_window.mm app/input.mm app/interface_host.mm app/match_pictures.mm app/match_world.mm
   app/offscreen.mm audio/microphone.mm audio/sound_output.mm metal/effects_renderer.mm metal/finish_painter.mm metal/light_file.mm metal/pictures.mm metal/renderer.mm metal/scene_images.mm
   metal/ui_renderer.mm ${metallib} ${UI_ATLAS} ${ui_pictures} ${form_pictures})
+target_sources(FistfulOfProps PRIVATE ${hand_library})  # Empty where the chip can trace rays.
 add_dependencies(FistfulOfProps ui_atlas_file)
 target_include_directories(FistfulOfProps PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(FistfulOfProps PRIVATE -fobjc-arc)
@@ -97,7 +119,7 @@ add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/packed-light.done
   COMMAND FistfulOfProps --pack-light ${PROJECT_SOURCE_DIR}/content ${CMAKE_CURRENT_BINARY_DIR}/packed-light
   COMMAND ${CMAKE_COMMAND} -E touch ${CMAKE_CURRENT_BINARY_DIR}/packed-light.done
   DEPENDS FistfulOfProps ${map_files} ${CMAKE_CURRENT_BINARY_DIR}/packed-pictures.done VERBATIM)
-if(PH_RAY_TRACING)
+if(can_draw)
   set(always ALL)
 endif()
 add_custom_target(packed_light ${always} DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/packed-light.done)
@@ -119,7 +141,9 @@ add_test(NAME mac_light COMMAND FistfulOfProps --light-check)
 # Looks around the plaza for patches that came out black.
 add_test(NAME mac_plaza COMMAND FistfulOfProps --plaza-check)
 
-if(NOT PH_RAY_TRACING)
+set_tests_properties(mac_input mac_play mac_light mac_plaza PROPERTIES TIMEOUT 300)
+set_tests_properties(mac_input mac_play PROPERTIES RUN_SERIAL TRUE)  # They play in real time.
+if(NOT can_draw)
   set_tests_properties(mac_input mac_play mac_light mac_plaza PROPERTIES DISABLED TRUE)  # ctest lists them as not run.
 endif()
 

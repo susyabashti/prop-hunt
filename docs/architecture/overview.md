@@ -123,6 +123,9 @@ pictures take 40 MB, and those of a weapon 16 to 67 MB.
   read the same files, even without ray tracing hardware. There is one saved version for each phase of
   a match (Hiding, Active Hunt, Final Frenzy), and a change of phase blends between them over about
   four seconds.
+- **Rays can also be traced without hardware for it,** by ordinary shaders that look through a list of boxes
+  (`game/render/ray_tree.h`). GitHub's Macs need this. It is far slower, so a build with `PH_RAY_TRACING` off follows
+  fewer rays. Everywhere else the hardware does it, and none of this is in the app.
 - **The sky lights surfaces with one set of colours and is drawn with another.** The approved shade is
   warm and bright, while the sky the player sees is blue. `game/render/look.cpp` holds both.
 - **The picture brightens indoors, as eyes do.** How much depends on the stored light where the player stands, not on
