@@ -15,7 +15,7 @@ namespace ph {
 struct PlayerCard {
     std::string name = "Player";
     Loadout loadout;
-    std::array<HudWeapon, kWeaponSlots> skins;  // Only `finish` and `wear` are read.
+    std::array<HudWeapon, kWeaponSlots> skins;  // `finish` and `wear` for `weapon`, or for any when that is -1.
 };
 
 struct MatchSetup {
@@ -64,13 +64,15 @@ public:
     void set_ready(bool ready) { wish_.ready = ready; }
     void ask_for_rematch(bool wanted) { wish_.rematch = wanted; }
     void take_side(int side);       // 0 or 1.
+    void change_side();             // To the other one.
     // At any time. New weapons are handed out at the start of the next round.
-    void set_loadout(const Loadout& loadout) { wish_.loadout = loadout; }
+    void set_card(const PlayerCard& card);
     void set_talking(bool talking) { wish_.talking = talking; }
 
     // --- What to draw. Only while playing, once has_picture() is true.
     bool has_picture() const { return client_ && client_->ready(); }
     const Map& map() const { return client_->map(); }
+    const Rules& rules() const { return client_->rules(); }
     struct Camera {
         float3 at;
         float yaw = 0, pitch = 0;

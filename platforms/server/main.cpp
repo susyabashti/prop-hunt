@@ -80,4 +80,5 @@ int main(int argc, char** argv) {
         if (Clock::now() - next > std::chrono::milliseconds(250)) next = Clock::now();
         std::this_thread::sleep_until(next);
     }
+    server.close();
 }

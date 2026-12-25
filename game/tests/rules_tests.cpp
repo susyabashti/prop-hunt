@@ -403,7 +403,47 @@ void tiny_props_outrun_large_ones() {
 
 }  // namespace
 
+// A gap below something, or an odd place, would tell a Prop from the scenery.
+void everything_stands_on_the_ground() {
+    const auto on_something = [](const Solids& solids, ShapeId shape, const Pose& pose, const Skip& skip, bool& map) {
+        std::vector<Touch> below;
+        solids.touches(shape, pose, 0.012f, skip, below);
+        bool any = false;
+        for (const Touch& t : below)
+            if (t.normal.y > 0.6f) any = true, map = map || !t.body;
+        return any;
+    };
+    size_t fewest = 1000;
+    int locked = 0;
+    for (uint64_t seed = 1; seed <= 12; ++seed) {
+        BotMatch game(Rules{}, uint32_t(seed));
+        const Match& m = game.match;
+        while (m.round().stage != Stage::kHiding) game.step();
+        fewest = std::min(fewest, m.objects().size());
+        for (const Object& o : m.objects()) {
+            if (o.kind != Object::Kind::kLoose) continue;
+            Skip skip;
+            skip.self = o.id;
+            bool map = false;
+            CHECK(on_something(m.solids(), o.form, o.pose, skip, map) && map, "seed %d: a %s hangs in the air or stands on another object at %.2f %.2f %.2f", int(seed), form_table()[o.form].id,
+                  double(o.pose.position.x), double(o.pose.position.y), double(o.pose.position.z));
+        }
+        while (m.round().stage != Stage::kHunt) game.step();
+        for (const Player& p : m.players()) {
+            if (!p.actor.alive || !p.actor.locked) continue;
+            ++locked;
+            Skip skip;
+            skip.self = p.object;
+            skip.living = true;
+            bool map = false;
+            CHECK(on_something(m.solids(), ShapeId(p.actor.form), p.actor.rest, skip, map), "seed %d: a locked %s hangs in the air", int(seed), form_table()[size_t(p.actor.form)].id);
+        }
+    }
+    CHECK(fewest > 60 && locked > 20, "only %zu objects and %d locked Props", fewest, locked);
+}
+
 int main() {
+    everything_stands_on_the_ground();
     health_follows_size();
     a_match_plays_to_the_end();
     the_same_match_twice_is_the_same();

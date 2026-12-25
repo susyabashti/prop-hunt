@@ -22,7 +22,9 @@ ServerOptions options_for(const MatchSetup& setup, Map map) {
 }  // namespace
 
 Session::Session(const PlayerCard& card, const std::string& content) : card_(card), content_(content) { wish_.loadout = last_wish_.loadout = card.loadout; }
-Session::~Session() = default;
+Session::~Session() {
+    if (client_ && !hosted_) client_->say_goodbye();
+}
 
 std::unique_ptr<Session> Session::practice(const PlayerCard& card, const MatchSetup& setup) {
     std::unique_ptr<Session> s = host(card, setup, nullptr);
@@ -75,6 +77,15 @@ void Session::take_side(int side) {
     }
 }
 
+void Session::change_side() {
+    if (has_picture()) take_side(client_->roster()[size_t(client_->player())].side ^ 1);
+}
+
+void Session::set_card(const PlayerCard& card) {
+    card_.skins = card.skins;
+    card_.loadout = wish_.loadout = card.loadout;
+}
+
 Input Session::next_input() {
     Input in;
     in.set_move(now_.move);
@@ -108,7 +119,7 @@ void Session::advance(double seconds, const FrameInput& input) {
     const Client::State now = client_->state();
     if (now == Client::State::kRefused) {
         state_ = State::kOver;
-        problem_ = client_->refusal() == Refusal::kFull ? "This match is full." : client_->refusal() == Refusal::kOtherVersion ? "The host has a different version of the game." : "The match has ended.";
+        problem_ = client_->refusal() == Refusal::kFull ? "This match is full." : client_->refusal() == Refusal::kOtherVersion ? "The host has a different version of the game." : "The host has ended the match.";
         return;
     }
     if (now == Client::State::kLost || (state_ == State::kPlaying && client_->silent_for() > 8)) {

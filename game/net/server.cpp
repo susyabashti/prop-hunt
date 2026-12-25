@@ -63,6 +63,12 @@ void Server::step() {
     link_.flush();
 }
 
+void Server::close() {
+    for (const Seat& s : seats_)
+        if (s.here) link_.send(s.peer, write_refused(Refusal::kClosing), Delivery::kInOrder);
+    link_.flush();
+}
+
 void Server::keep_bots() {
     if (!options_.bots) return;
     if (people() == 0) return;
@@ -116,7 +122,11 @@ void Server::read(PeerId peer, const Bytes& bytes) {
     }
     if (player < 0) return;
     Seat& s = seats_[size_t(player)];
-    if (kind == FromPlayer::kInputs) {
+    if (kind == FromPlayer::kGoodbye) {
+        match_.remove_player(player);
+        s = {};
+        link_.drop(peer);
+    } else if (kind == FromPlayer::kInputs) {
         InputPacket packet;
         if (!read_inputs(in, packet)) return;
         const Tick now = match_.now();

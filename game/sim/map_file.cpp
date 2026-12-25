@@ -198,6 +198,8 @@ bool find_map(const std::string& content, MapId id, MapFile& out, std::string& e
     if (std::filesystem::exists(content + "/maps/" + map_folder(id) + "/map.json")) return load_map(content, id, out, error);
     out = MapFile();
     out.rules = make_plaza();
+    out.rules.id = id;  // Its own objects, on the stand-in ground.
+    out.rules.name = map_name(id);
     out.lamps = {{{-14.4f, 0.8f, -2.2f}, 7.5f, {1.0f, 0.46f, 0.14f}, 5, true}, {{-5.0f, 2.4f, -9.75f}, 4.5f, {1.0f, 0.52f, 0.18f}, 1, true}, {{6.3f, 2.6f, -9.95f}, 4.5f, {1.0f, 0.52f, 0.18f}, 1, true}};
     out.reflection_at = {0, 2.2f, 4.5f};
     out.reflection_lo = {-9, 0, -10};

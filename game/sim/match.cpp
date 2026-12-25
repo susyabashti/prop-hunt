@@ -162,11 +162,19 @@ void Match::scatter_objects() {
         const int form = random_form(-1, tier);
         const Quat turn = turned_by(radians(yaw_degrees + (random() - 0.5f) * 50 + (random() < 0.3f ? 180.f : 0.f)));
         Pose rest;
-        if (!make_room(solids_, ShapeId(form), turn, {}, at, 0.7f)) return;
-        // Let it down onto whatever is below.
-        SweepHit hit;
-        if (solids_.sweep(ShapeId(form), {at, turn}, {0, -1.2f, 0}, {}, hit)) at.y -= hit.distance;
-        if (!find_rest(solids_, ShapeId(form), {at + float3(0, 0.02f, 0), turn}, {}, rest)) return;
+        // Let it down onto the map, never onto another object, and then away from its neighbours.
+        Skip map_only;
+        map_only.all_bodies = true;
+        const auto let_down = [&] {
+            SweepHit hit;
+            if (!make_room(solids_, ShapeId(form), turn, map_only, at, 0.7f) || !solids_.sweep(ShapeId(form), {at, turn}, {0, -1.2f, 0}, map_only, hit) || hit.normal.y < 0.6f) return false;
+            at.y -= hit.distance - 0.002f;
+            return true;
+        };
+        if (!let_down() || !make_room(solids_, ShapeId(form), turn, {}, at, 0.7f)) return;
+        const float before = at.y;
+        if (!let_down() || abs(at.y - before) > 0.3f || !solids_.fits(ShapeId(form), {at, turn}, {})) return;
+        if (!find_rest(solids_, ShapeId(form), {at, turn}, {}, rest)) return;
         const Object& o = add_object(form, rest, Object::Kind::kLoose, kNobody);
         solids_.bodies().push_back({o.id, o.form, o.pose, false});
     };

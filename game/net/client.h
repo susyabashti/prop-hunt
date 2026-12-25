@@ -20,6 +20,7 @@ public:
     // Moves time on. `sample` is asked for the keys and the look for each step this takes.
     void advance(double seconds, const std::function<Input()>& sample);
     void wish(const Wish& wish);
+    void say_goodbye();              // Before leaving on purpose.
 
     State state() const { return state_; }
     Refusal refusal() const { return refusal_; }

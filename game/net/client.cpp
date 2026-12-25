@@ -13,6 +13,12 @@ void Client::wish(const Wish& wish) {
     if (state_ == State::kPlaying) link_->send(write_wish(wish), Delivery::kInOrder);
 }
 
+void Client::say_goodbye() {
+    if (state_ != State::kPlaying) return;
+    link_->send(write_goodbye(), Delivery::kInOrder);
+    link_->flush();
+}
+
 Stage Client::stage_at(Tick tick) const {
     // The server says when each stage ends, so the next one starts on time here too.
     const RoundFacts& r = newest_view().round;

@@ -1,0 +1,39 @@
+#include "network/services.h"
+
+#include "network/socket_link.h"
+
+namespace ph {
+namespace {
+constexpr uint16_t kFirstPort = 40100;
+constexpr int kPortsToTry = 10;  // More than one game may run on this machine.
+}  // namespace
+
+MatchServices online_services(std::string content, std::string player_name) {
+    MatchServices s;
+    s.content = std::move(content);
+    s.player_name = std::move(player_name);
+    s.secret = new_secret;
+    s.open = [](int most_players, std::string& code) -> std::unique_ptr<ServerLink> {
+        const auto here = own_address();
+        if (!here) return nullptr;
+        Invite invite;
+        invite.address = *here;
+        invite.secret = new_secret();
+        for (int i = 0; i < kPortsToTry; ++i) {
+            invite.port = uint16_t(kFirstPort + i);
+            if (std::unique_ptr<SocketServer> link = SocketServer::open(invite, most_players)) {
+                code = invite.code();
+                return link;
+            }
+        }
+        return nullptr;
+    };
+    s.reach = [](const std::string& code) -> Session::Connect {
+        const std::optional<Invite> invite = read_invite(code);
+        if (!invite) return nullptr;
+        return [invite = *invite] { return SocketClient::open(invite); };
+    };
+    return s;
+}
+
+}  // namespace ph

@@ -5,13 +5,13 @@
 
 namespace ph {
 
-constexpr uint32_t kProtocol = 1;       // Raise whenever a message changes.
+constexpr uint32_t kProtocol = 2;       // Raise whenever a message changes.
 constexpr int kInputsPerMessage = 6;    // Each is sent this often, so a few lost messages do no harm.
 constexpr int kViewsKept = 64;
 constexpr int kNewObjects = 44;         // The most objects in one update. Keeps it in one network packet.
 
 enum class FromServer : uint8_t { kWelcome, kRefused, kRoster, kEvents, kUpdate };
-enum class FromPlayer : uint8_t { kHello, kWish, kInputs };
+enum class FromPlayer : uint8_t { kHello, kWish, kInputs, kGoodbye };
 
 struct Hello {
     uint32_t protocol = kProtocol;
@@ -58,6 +58,7 @@ using Roster = std::array<RosterRow, kMaxPlayers>;
 
 Bytes write_hello(const Hello& hello);
 Bytes write_wish(const Wish& wish);
+Bytes write_goodbye();                  // Leaving for good, so nobody has to keep the place.
 Bytes write_inputs(const InputPacket& packet);
 Bytes write_welcome(const Welcome& welcome);
 Bytes write_refused(Refusal why);

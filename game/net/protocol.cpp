@@ -112,6 +112,7 @@ Bytes write_wish(const Wish& w) {
     write_loadout(out, w.loadout);
     return out.bytes();
 }
+Bytes write_goodbye() { return begin(FromPlayer::kGoodbye).bytes(); }
 bool read_wish(BitReader& in, Wish& w) {
     w.ready = in.flag(), w.rematch = in.flag(), w.talking = in.flag();
     w.side = int8_t(int(in.bits(2)) - 1);

@@ -97,10 +97,28 @@ private:
     std::vector<Touch>& out_;
 };
 
+// Which way out of one solid that a shape already touches.
+class SideCollector : public JPH::CollideShapeCollector {
+public:
+    explicit SideCollector(JPH::SubShapeID part) : part_(part) {}
+    bool found = false;
+    float3 normal;
+    void AddHit(const JPH::CollideShapeResult& r) override {
+        if (r.mSubShapeID2 != part_ || r.mPenetrationAxis.LengthSq() < 1e-12f) return;
+        found = true;
+        normal = from_jolt(-r.mPenetrationAxis.Normalized());
+    }
+
+private:
+    JPH::SubShapeID part_;
+};
+
 class SweepCollector : public JPH::CastShapeCollector {
 public:
-    explicit SweepCollector(float3 direction) : direction_(direction) {}
+    SweepCollector(const JPH::ShapeCast& cast, float3 direction) : cast_(cast), direction_(direction) {}
     uint32_t body = 0;
+    const JPH::Shape* other = nullptr;  // What it may hit, and where that is.
+    JPH::Mat44 there;
     bool found = false;
     float fraction = 1;
     float3 normal;
@@ -108,7 +126,17 @@ public:
     void AddHit(const JPH::ShapeCastResult& r) override {
         if (found && r.mFraction >= fraction) return;
         if (r.mPenetrationAxis.LengthSq() < 1e-12f) return;
-        const float3 out = from_jolt(-r.mPenetrationAxis.Normalized());
+        float3 out = from_jolt(-r.mPenetrationAxis.Normalized());
+        if (r.mFraction <= 1e-5f && dot(out, direction_) < -0.9999f) {
+            // For something it only just touches at the start, Jolt says "straight against you" when it cannot
+            // tell. Ask again which side it is on, or a body would hang in the air by the wall it leans on.
+            SideCollector side(r.mSubShapeID2);
+            JPH::CollideShapeSettings settings;
+            settings.mMaxSeparationDistance = 0.01f;
+            const JPH::Vec3 one = JPH::Vec3::sReplicate(1);
+            JPH::CollisionDispatch::sCollideShapeVsShape(cast_.mShape, other, one, one, cast_.mCenterOfMassStart, there, {}, {}, settings, side);
+            if (side.found) out = side.normal;
+        }
         if (dot(out, direction_) > -0.03f) return;  // Sliding along it or leaving it.
         found = true;
         fraction = r.mFraction;
@@ -117,6 +145,7 @@ public:
     }
 
 private:
+    const JPH::ShapeCast& cast_;
     float3 direction_;
 };
 
@@ -202,7 +231,9 @@ bool Solids::sweep(ShapeId id, const Pose& pose, float3 travel, const Skip& skip
     bounds.Encapsulate(cast.mShapeWorldBounds.mMax + to_jolt(travel));
     JPH::ShapeCastSettings settings;
     settings.mReturnDeepestPoint = true;
-    SweepCollector collector(travel / length);
+    SweepCollector collector(cast, travel / length);
+    collector.other = geometry_->map;
+    collector.there = geometry_->map_place;
     if (geometry_->map) JPH::CollisionDispatch::sCastShapeVsShapeWorldSpace(cast, settings, geometry_->map, one, {}, geometry_->map_place, {}, {}, collector);
     for (const Body& b : bodies_) {
         if (skip.skips(b)) continue;
@@ -210,6 +241,8 @@ bool Solids::sweep(ShapeId id, const Pose& pose, float3 travel, const Skip& skip
         const JPH::Mat44 there = place(other, shapes_[b.shape], b.pose);
         if (!bounds.Overlaps(other.GetWorldSpaceBounds(there, one))) continue;
         collector.body = b.id;
+        collector.other = &other;
+        collector.there = there;
         JPH::CollisionDispatch::sCastShapeVsShapeWorldSpace(cast, settings, &other, one, {}, there, {}, {}, collector);
     }
     if (!collector.found) return false;

@@ -25,6 +25,8 @@ public:
 
     // Call 60 times a second.
     void step();
+    // Tells everyone that the match is over for good. Nothing works after this.
+    void close();
 
     Match& match() { return match_; }
     const Match& match() const { return match_; }
