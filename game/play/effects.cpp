@@ -1,60 +1,86 @@
 #include "play/effects.h"
 
+#include <algorithm>
+#include <cstring>
+
 #include "render/look.h"
-#include "scene/mesh_builder.h"
+#include "sim/forms.h"
+#include "sim/weapons.h"
 
 namespace ph {
 namespace {
 
 constexpr float kGravity = 9.8f;
-constexpr float kTracerSpeed = 220;  // Metres each second. Slower than a bullet, so the eye catches it.
-constexpr float kTracerLength = 3.2f;
+constexpr float kTracerSpeed = 240;  // Metres each second. Slower than a bullet, so the eye catches it.
+constexpr size_t kMostMotes = 900, kMostBits = 240, kMostMarks = 90;
+constexpr int kPieceSlots = int(kMostBits) + 40;  // Some pieces are made of two shapes.
 
-uint32_t paint(Scene& scene, float3 colour, float roughness, float metallic = 0, float3 glow = {}) {
-    GpuMaterial m = {};
-    m.base_metallic = float4(colour, metallic);
-    m.rough_coat = {roughness, 0, 0.1f, 0};
-    m.sheen = {0, 0, 0, 0.5f};
-    m.emissive_alpha = float4(glow, 1);
-    scene.materials.push_back(m);
-    return uint32_t(scene.materials.size() - 1);
+const float3 kSunny(1.f, 0.74f, 0.30f), kFire(1.f, 0.62f, 0.26f);
+
+// How each gun fires, by its id.
+struct Muzzle {
+    const char* id;
+    float flash;       // Half the width of the flash in metres. 0 for none.
+    float points;      // How many tongues it has.
+    float flame;       // Half the length of the flame straight ahead.
+    float light;       // At one metre.
+    float smoke;
+    int sparks;
+    PieceShape shell;
+};
+const Muzzle kMuzzles[] = {
+    {"mp5", 0.105f, 5, 0.09f, 6.5f, 0.45f, 1, PieceShape::kSmallCase},
+    {"m4a1-s", 0.030f, 3, 0.03f, 0.9f, 0.95f, 0, PieceShape::kRifleCase},  // Its silencer hides the flash, not the smoke.
+    {"ak-47", 0.160f, 5, 0.13f, 11.f, 0.70f, 3, PieceShape::kRifleCase},
+    {"remington-870", 0.230f, 7, 0.24f, 15.f, 1.70f, 7, PieceShape::kShotshell},
+    {"desert-eagle", 0.190f, 6, 0.15f, 13.f, 1.10f, 3, PieceShape::kPistolCase},
+};
+const Muzzle* muzzle_of(int weapon) {
+    if (weapon < 0 || size_t(weapon) >= weapon_table().size()) return nullptr;
+    for (const Muzzle& m : kMuzzles)
+        if (!std::strcmp(m.id, weapon_table()[size_t(weapon)].id)) return &m;
+    return nullptr;
+}
+
+// The dust a surface gives off.
+float3 dust_of(Material m) {
+    switch (m) {
+        case Material::kWood: return hex(0xC9A67C);
+        case Material::kMetal: return hex(0xB8B2AA);
+        case Material::kCeramic: return hex(0xD49A78);
+        case Material::kGlass: return hex(0xE4EFEA);
+        case Material::kFabric: return hex(0xE3D3AC);
+        case Material::kPlaster: return hex(0xF0E4CE);
+        case Material::kWater: return hex(0xE8F4F4);
+        case Material::kRubber: return hex(0x8A8580);
+        default: return hex(0xD2C5AF);
+    }
+}
+
+float3 aside(float3 way) { return normalize(cross(way, abs(way.y) < 0.9f ? float3(0, 1, 0) : float3(1, 0, 0))); }
+
+// Quickly to nearly full size, then slowly on.
+float growth(float t, float grown) {
+    if (t >= grown) return 1 + 0.12f * (t - grown);
+    const float left = 1 - t / grown;
+    return 1 - left * left * left;
 }
 
 }  // namespace
 
-Effects::Effects(Scene& scene) {
-    MeshBuilder build(scene, 1);
-    const uint32_t ball = build.sphere(0.5f, 14);
-    const uint32_t plank = build.rounded_box({0.07f, 0.34f, 0.025f}, 0.006f, 1);
-    const uint32_t lump = build.rounded_box({0.11f, 0.09f, 0.10f}, 0.03f, 1);
-    const uint32_t shard = build.rounded_box({0.13f, 0.11f, 0.018f}, 0.006f, 1);
-    const uint32_t cog = build.turned({{0.025f, 0, 0}, {0.06f, 0, 0.004f}, {0.06f, 0.02f, 0.004f}, {0.025f, 0.02f, 0}}, 10);
-    const uint32_t scrap = build.rounded_box({0.045f, 0.06f, 0.004f}, 0.0015f, 1);
-    const uint32_t streak = build.rounded_box({0.012f, 1, 0.012f}, 0.005f, 1);
-    const uint32_t disc = build.turned({{0, 0, 0}, {0.03f, 0, 0}, {0.022f, 0.002f, 0.001f}, {0, 0.002f, 0}}, 10);
+void Bounce::update(float rise, float seconds) {
+    const float target = abs(rise) < 25 ? clamp(rise * 0.028f, -0.10f, 0.14f) : 0.f;
+    for (float left = min(seconds, 0.1f); left > 0; left -= 0.004f) {
+        const float dt = min(left, 0.004f);
+        speed += (300 * (target - stretch) - 14 * speed) * dt;
+        stretch += speed * dt;
+    }
+    if (abs(stretch) < 2e-4f && abs(speed) < 2e-3f) stretch = speed = 0;
+}
 
-    int all = 0;
-    auto kind = [&](Kind k, uint32_t mesh, uint32_t material, int most) {
-        styles_[k] = {mesh, material, most};
-        all += most;
-    };
-    kind(kPuff, ball, paint(scene, hex(0xD8CDBB), 1), 48);
-    kind(kSmoke, ball, paint(scene, hex(0xF4EDE0), 1, 0, float3(0.05f)), 40);
-    kind(kSpark, scrap, paint(scene, {1, 0.7f, 0.3f}, 0.5f, 0, float3(1, 0.55f, 0.18f) * 18.f), 40);
-    kind(kFlash, ball, paint(scene, {1, 0.8f, 0.4f}, 0.5f, 0, float3(1, 0.62f, 0.25f) * 22.f), 12);
-    kind(kGlare, ball, paint(scene, {1, 1, 1}, 0.5f, 0, float3(1, 0.95f, 0.85f) * 40.f), 3);
-    kind(kTracer, streak, paint(scene, {1, 0.8f, 0.5f}, 0.5f, 0, float3(1, 0.66f, 0.3f) * 9.f), 40);
-    kind(kMark, disc, paint(scene, hex(0x2E2925), 0.95f), 90);
-    kind(kWood, plank, paint(scene, hex(0xB5713A), 0.6f), 40);
-    kind(kStone, lump, paint(scene, hex(0xB5AA9A), 0.85f), 40);
-    kind(kClay, shard, paint(scene, hex(0xBF7450), 0.6f), 40);
-    kind(kMetal, cog, paint(scene, hex(0xE2A93B), 0.35f, 1), 40);
-    kind(kGlass, shard, paint(scene, hex(0x7FB08A), 0.08f), 40);
-    kind(kCloth, scrap, paint(scene, hex(0xE9D9A8), 0.95f), 40);
-    kind(kPink, scrap, paint(scene, hex(0xE8507A), 0.6f), 40);
-    kind(kTeal, scrap, paint(scene, hex(0x1FA79E), 0.6f), 40);
-    kind(kYellow, scrap, paint(scene, hex(0xF2B632), 0.6f), 40);
-    slots_ = Slots(scene, all, PuppetKind::kObject, false);
+Effects::Effects(Scene& scene) : shapes_(scene), slots_(scene, kPieceSlots, PuppetKind::kObject, true) {
+    motes_.reserve(kMostMotes + 64);
+    bits_.reserve(kMostBits + 1);
 }
 
 float Effects::random(float from, float to) {
@@ -63,222 +89,879 @@ float Effects::random(float from, float to) {
     state_ ^= state_ << 5;
     return from + (to - from) * float(state_ >> 8) / 16777216.f;
 }
-
 float3 Effects::random_direction() {
     const float y = random(-1, 1), a = random(0, 2 * kPi), r = sqrt(1 - y * y);
-    return {r * cos(a), y, r * sin(a)};
+    return {r * ph::cos(a), y, r * ph::sin(a)};
 }
+float3 Effects::random_colour_near(float3 colour, float by) { return colour * random(1 - by, 1 + by); }
 
-Effects::Kind Effects::debris_of(Material material) {
-    switch (material) {
-        case Material::kWood: return kWood;
-        case Material::kMetal: return kMetal;
-        case Material::kCeramic: return kClay;
-        case Material::kGlass: return kGlass;
-        case Material::kFabric:
-        case Material::kRubber:
-        case Material::kFlesh: return kCloth;
-        default: return kStone;
+void Effects::add(Mote m) {
+    m.seed = random(0, 1);
+    if (m.kind == PH_SPRITE_MARK) {
+        size_t marks = 0, oldest = 0;
+        for (size_t i = motes_.size(); i-- > 0;)
+            if (motes_[i].kind == PH_SPRITE_MARK) ++marks, oldest = i;
+        if (marks >= kMostMarks) motes_.erase(motes_.begin() + long(oldest));
+    } else if (motes_.size() >= kMostMotes) {
+        const auto oldest = std::find_if(motes_.begin(), motes_.end(), [](const Mote& o) { return o.kind != PH_SPRITE_MARK; });
+        if (oldest != motes_.end()) motes_.erase(oldest);
+    }
+    motes_.push_back(m);
+}
+void Effects::add(const Bit& b) {
+    if (bits_.size() >= kMostBits) bits_.erase(bits_.begin());
+    bits_.push_back(b);
+}
+void Effects::light(float3 at, float3 colour, float reach, float life) { lights_.push_back({at, colour, reach, 0, life}); }
+
+// --- Things that many effects share ---
+
+// A cloud of round puffs around a shape. Even spacing, so that it never leaves a hole.
+void Effects::puffs(float3 middle, float3 reach, float size, int count, float3 colour, float speed, float life) {
+    const float turn = random(0, 2 * kPi);
+    for (int i = 0; i < count; ++i) {
+        const float y = 1 - 2 * (float(i) + 0.5f) / float(count), r = sqrt(1 - y * y), a = turn + float(i) * 2.39996f;
+        const float3 way = normalize(float3(r * ph::cos(a), y, r * ph::sin(a)) + random_direction() * 0.25f);
+        Mote m;
+        m.at = middle + way * reach;
+        m.velocity = float3(way.x, way.y * 0.7f + 0.25f, way.z) * (speed * random(0.7f, 1.3f));
+        m.drag = 5;
+        m.fall = -0.5f;
+        m.colour = random_colour_near(colour, 0.05f);
+        m.to = size * random(0.80f, 1.25f);
+        m.from = m.to * 0.55f;
+        m.grown = 0.30f;
+        m.life = life * random(0.75f, 1.15f);
+        m.wears_from = 0.18f;
+        m.softness = 0.16f;
+        m.curl = 0.35f;
+        m.turn = random(0, 2 * kPi);
+        m.spin = random(-0.7f, 0.7f);
+        add(m);
     }
 }
 
-void Effects::add(const Bit& bit) {
-    // When there are too many of one kind, the oldest makes room.
-    int same = 0;
-    size_t oldest = bits_.size();
-    for (size_t i = 0; i < bits_.size(); ++i)
-        if (bits_[i].kind == bit.kind && same++ == 0) oldest = i;
-    if (same >= styles_[bit.kind].most) bits_.erase(bits_.begin() + long(oldest));
-    bits_.push_back(bit);
+void Effects::glints(float3 middle, float3 reach, int count, float size, float speed, float life) {
+    const float turn = random(0, 2 * kPi);
+    for (int i = 0; i < count; ++i) {
+        const float y = random(-0.25f, 0.95f), r = sqrt(1 - y * y), a = turn + 2 * kPi * (float(i) + random(-0.25f, 0.25f)) / float(count);
+        const float3 way(r * ph::cos(a), y, r * ph::sin(a));
+        Mote m;
+        m.kind = PH_SPRITE_GLINT;
+        m.at = middle + way * reach;
+        m.velocity = way * (speed * random(0.7f, 1.25f));
+        m.drag = 5.5f;
+        m.fall = 0.6f;
+        m.glow = (i % 3 == 0 ? float3(1, 0.93f, 0.80f) : kSunny) * 9.f;
+        m.from = size * 0.3f;
+        m.to = size * random(0.6f, 1.25f);
+        m.grown = 0.25f;
+        m.wears_from = 0.55f;
+        m.twinkle = random(5, 9);
+        m.life = life * random(0.7f, 1.2f);
+        m.turn = random(-0.25f, 0.25f);
+        add(m);
+    }
+}
+
+void Effects::drops(float3 at, float3 way, float spread, int count, float size, float speed, float3 colour, float floor) {
+    for (int i = 0; i < count; ++i) {
+        Mote m;
+        m.kind = PH_SPRITE_DROP;
+        m.at = at + random_direction() * (size * 2);
+        m.velocity = (way + random_direction() * spread) * (speed * random(0.45f, 1.15f));
+        m.fall = kGravity;
+        m.drag = 0.6f;
+        m.colour = colour;
+        m.opacity = 0.92f;
+        m.from = m.to = size * random(0.5f, 1.2f);
+        m.life = random(0.5f, 1.0f);
+        m.wears_from = 1;
+        m.floor = floor;
+        add(m);
+    }
+}
+
+void Effects::pieces_of(int form, float3 middle, float3 reach, int count, float size, float3 push, float speed, float floor, float life) {
+    const Matter& matter = matter_of(form);
+    for (int i = 0; i < count; ++i) {
+        const int part = i % 4 < 2 ? 0 : i % 4 - 1;
+        const Substance& s = matter.parts[part];
+        const float3 way = random_direction();
+        Bit b;
+        b.mesh = shapes_.mesh(s.shape, state_ >> 9);
+        b.material = shapes_.material(form, part);
+        b.at = middle + way * reach * random(0.3f, 0.9f);
+        b.at.y = max(b.at.y, floor + 0.03f);
+        b.velocity = float3(way.x, abs(way.y) * 0.9f + 0.35f, way.z) * (speed * random(0.55f, 1.25f)) + push * random(0.5f, 1.3f);
+        b.axis = random_direction();
+        b.turn = around(random_direction(), random(0, 6));
+        b.spin = random(-16, 16);
+        b.size = size * random(0.7f, 1.3f);
+        b.life = life * random(0.8f, 1.25f);
+        b.floor = floor;
+        const bool light_stuff = s.shape == PieceShape::kScrap || s.shape == PieceShape::kPaper || s.shape == PieceShape::kLeaf || s.shape == PieceShape::kFluff;
+        b.paper = light_stuff;
+        b.drag = light_stuff ? 2.6f : s.shape == PieceShape::kStraw ? 2.0f : 0.15f;
+        b.bounce = light_stuff ? 0.05f : s.metal ? 0.42f : s.shape == PieceShape::kLump ? 0.3f : 0.34f;
+        b.rest = s.shape == PieceShape::kLump || s.shape == PieceShape::kFluff ? Bit::kTumbles : Bit::kOnItsFace;
+        add(b);
+    }
+}
+
+// --- Weapons ---
+
+Effects::Barrel& Effects::barrel(int who) {
+    for (Barrel& b : barrels_)
+        if (b.who == who) return b;
+    barrels_.push_back({});
+    barrels_.back().who = who;
+    barrels_.back().clock = random(0, 20);
+    return barrels_.back();
+}
+
+void Effects::fire(int who, float3 at, float3 along, int weapon) {
+    const Muzzle* gun = muzzle_of(weapon);
+    if (!gun) return;
+    const float big = random(0.82f, 1.18f), life = random(0.034f, 0.046f);
+    Mote m;
+    m.kind = PH_SPRITE_FLARE;
+    m.at = at + along * (gun->flash * 0.18f);
+    m.glow = float3(1, 0.86f, 0.62f) * (gun->points > 3 ? 26.f : 9.f);
+    m.colour = float3(gun->points);
+    m.to = gun->flash * big;
+    m.from = m.to * 0.8f;
+    m.grown = 0.4f;
+    m.wears_from = 0.1f;
+    m.life = life;
+    m.turn = random(0, 2 * kPi);
+    add(m);
+    m = {};
+    m.kind = PH_SPRITE_TONGUE;
+    m.length = gun->flame * big;
+    m.at = at + along * m.length;
+    m.along = along;
+    m.glow = float3(1, 0.80f, 0.52f) * (gun->points > 3 ? 20.f : 7.f);
+    m.from = m.to = gun->flame * 0.42f;
+    m.wears_from = 0.1f;
+    m.life = life * 1.15f;
+    add(m);
+    m = {};
+    m.kind = PH_SPRITE_GLOW;
+    m.at = at + along * (gun->flash * 0.4f);
+    m.glow = kFire * (gun->light * 0.16f);
+    m.from = m.to = gun->flash * 3.2f;
+    m.wears_from = 0;
+    m.life = life * 1.6f;
+    add(m);
+    light(at + along * 0.10f, kFire * gun->light, gun->light > 2 ? 7.f : 3.f, 0.060f);
+
+    // A little cloud pushed out ahead, on top of what rises from the barrel later.
+    const int clouds = gun->smoke > 1.5f ? 5 : gun->smoke > 0.8f ? 3 : 2;
+    for (int i = 0; i < clouds; ++i) {
+        Mote s;
+        s.at = at + along * random(0.02f, 0.10f);
+        s.velocity = (along + random_direction() * 0.22f) * random(1.2f, 3.2f);
+        s.drag = 6.5f;
+        s.fall = -0.35f;
+        s.curl = 0.5f;
+        s.colour = hex(0xE9E4DC);
+        s.opacity = 0.17f + 0.08f * gun->smoke;
+        s.softness = 0.75f;
+        s.from = 0.018f;
+        s.to = random(0.06f, 0.11f) * (0.75f + 0.35f * gun->smoke);
+        s.grown = 0.55f;
+        s.wears_from = 0.10f;
+        s.life = random(0.35f, 0.65f);
+        s.turn = random(0, 2 * kPi);
+        s.spin = random(-1, 1);
+        add(s);
+    }
+    for (int i = 0; i < gun->sparks; ++i) {
+        Mote s;
+        s.kind = PH_SPRITE_STREAK;
+        s.at = at;
+        s.velocity = (along + random_direction() * 0.30f) * random(6, 15);
+        s.drag = 7;
+        s.fall = 4;
+        s.glow = kFire * 14.f;
+        s.from = s.to = 0.005f;
+        s.life = random(0.07f, 0.16f);
+        s.wears_from = 0.4f;
+        add(s);
+    }
+    Barrel& b = barrel(who);
+    b.heat = min(b.heat + 0.16f * gun->smoke, 1.f);
+    b.since = 0;
+}
+
+void Effects::hold(int who, float3 at, float3 along, float seconds) {
+    Barrel* found = nullptr;
+    for (Barrel& b : barrels_)
+        if (b.who == who) found = &b;
+    if (!found) return;
+    Barrel& b = *found;
+    b.since += seconds;
+    b.clock += seconds;
+    b.heat *= ph::exp(-seconds * 0.95f);
+    if (b.heat < 0.09f || b.since < 0.10f) return;
+    // One strand that winds as it climbs: each new part starts off the way the last one was going.
+    for (b.owed += seconds * 46; b.owed >= 1; b.owed -= 1) {
+        const float t = b.clock - b.owed / 46;
+        Mote m;
+        m.kind = PH_SPRITE_WISP;
+        m.at = at + along * 0.004f;
+        m.velocity = float3(0.075f * ph::sin(t * 5.3f) + 0.04f * ph::sin(t * 11.7f), 0.34f + 0.05f * ph::sin(t * 3.1f), 0.075f * ph::cos(t * 4.1f) + 0.04f * ph::cos(t * 9.3f)) + along * 0.05f;
+        m.drag = 0.5f;
+        m.curl = 0.45f;
+        m.colour = hex(0xEFEBE4);
+        m.opacity = 0.34f * saturate(b.heat * 1.6f);
+        m.from = 0.007f;
+        m.to = 0.034f;
+        m.grown = 1;
+        m.length = 0.026f;
+        m.wears_from = 0.25f;
+        m.life = random(0.95f, 1.25f);
+        add(m);
+    }
+}
+
+void Effects::eject(float3 port, float3 velocity, int weapon, float floor) {
+    const Muzzle* gun = muzzle_of(weapon);
+    if (!gun) return;
+    Bit b;
+    const bool shell = gun->shell == PieceShape::kShotshell;
+    b.mesh = shapes_.mesh(gun->shell, 0);
+    b.material = shell ? shapes_.shell_red : shapes_.brass;
+    if (shell) b.with = int(shapes_.mesh(gun->shell, 1)), b.with_material = shapes_.brass;
+    b.at = port;
+    b.velocity = velocity + random_direction() * 0.25f;
+    const float3 way = normalize(velocity);
+    b.turn = between({0, 1, 0}, aside(way));
+    b.axis = normalize(cross(way, {0, 1, 0}) + random_direction() * 0.5f);
+    b.spin = random(16, 34) * (random(0, 1) < 0.5f ? -1.f : 1.f);
+    b.size = shell ? 1.1f : 1.25f;
+    b.bounce = shell ? 0.32f : 0.5f;
+    b.life = random(3.0f, 4.0f);
+    b.floor = floor;
+    b.rest = Bit::kOnItsSide;
+    add(b);
+    Mote m;  // A breath of smoke from the port.
+    m.at = port;
+    m.velocity = velocity * 0.25f;
+    m.drag = 5;
+    m.colour = hex(0xE9E4DC);
+    m.opacity = 0.16f;
+    m.softness = 0.8f;
+    m.from = 0.01f;
+    m.to = 0.045f;
+    m.life = 0.35f;
+    m.wears_from = 0.1f;
+    add(m);
 }
 
 void Effects::tracer(float3 from, float3 to) {
     const float distance = length(to - from);
     if (distance < 1.5f) return;
-    Bit b;
-    b.kind = kTracer;
-    b.at = from;
-    b.velocity = (to - from) / distance * kTracerSpeed;
-    b.turn = between({0, 1, 0}, (to - from) / distance);
-    b.size = distance;  // How far it has to go.
-    b.life = distance / kTracerSpeed;
-    add(b);
-}
-
-void Effects::flash(float3 at, float3 direction) {
-    Bit b;
-    b.kind = kFlash;
-    b.at = at + direction * 0.06f;
-    b.size = random(0.12f, 0.17f);
-    b.life = 0.045f;
-    add(b);
+    const float3 way = (to - from) / distance;
+    Mote m;
+    m.kind = PH_SPRITE_STREAK;
+    m.length = min(1.5f, distance * 0.3f);
+    m.at = from + way * m.length;
+    m.along = way;
+    m.velocity = way * kTracerSpeed;
+    m.glow = float3(1, 0.72f, 0.36f) * 11.f;
+    m.from = m.to = 0.011f;
+    m.life = max((distance - 2 * m.length) / kTracerSpeed, 0.008f);
+    m.wears_from = 1;
+    add(m);
 }
 
 void Effects::impact(float3 at, float3 normal, Material material, bool mark) {
-    if (mark && material != Material::kWater) {
-        Bit b;
-        b.kind = kMark;
-        b.at = at + normal * 0.001f;
-        b.turn = between({0, 1, 0}, normal);
-        b.size = random(0.8f, 1.2f);
-        b.life = 25;
-        add(b);
+    if (material == Material::kWater) {
+        splash(at, 0.05f, 0.35f);
+        return;
     }
-    for (int i = 0; i < 2; ++i) {
-        Bit b;
-        b.kind = kPuff;
-        b.at = at + normal * 0.03f;
-        b.velocity = (normal + random_direction() * 0.5f) * random(0.3f, 0.9f);
-        b.size = random(0.06f, 0.13f);
-        b.life = random(0.22f, 0.4f);
-        add(b);
+    const Substance chip = shapes_.chip(material);
+    const float3 dust = dust_of(material), across = aside(normal);
+    const bool sparks = material == Material::kMetal || material == Material::kStone;
+    if (mark) {
+        const bool cracks = material == Material::kGlass || material == Material::kCeramic;
+        Mote m;
+        m.kind = PH_SPRITE_MARK;
+        m.at = at + normal * 0.004f;
+        m.along = normal;
+        m.colour = material == Material::kMetal ? hex(0xC9C6C0) : material == Material::kWood ? hex(0xDDB07C) : material == Material::kGlass ? hex(0xF2FBF8) : dust;
+        m.glow = {material == Material::kFabric || material == Material::kRubber ? 0.9f : material == Material::kMetal ? 0.7f : 1.f, cracks ? 1.f : 0.f, 0};
+        m.opacity = 0.95f;
+        m.from = m.to = (cracks ? 0.085f : material == Material::kMetal ? 0.038f : 0.055f) * random(0.8f, 1.25f);
+        m.life = 25;
+        m.wears_from = 0.92f;
+        m.turn = random(0, 2 * kPi);
+        add(m);
     }
-    for (int i = 0; i < 2; ++i) {
+    // One plume straight out, and a low ring of dust along the surface.
+    for (int i = 0; i < 6; ++i) {
+        const bool plume = i < 3;
+        const float a = 2 * kPi * float(i) / 3 + random(0, 1);
+        const float3 ring = across * ph::cos(a) + cross(normal, across) * ph::sin(a);
+        Mote m;
+        m.at = at + normal * 0.02f;
+        m.velocity = plume ? (normal + random_direction() * 0.25f) * random(0.8f, 2.2f) : (ring + normal * 0.35f) * random(0.35f, 0.8f);
+        m.drag = 6;
+        m.curl = 0.3f;
+        m.colour = random_colour_near(dust, 0.06f);
+        m.opacity = plume ? 0.85f : 0.6f;
+        m.softness = 0.32f;
+        m.from = 0.018f;
+        m.to = plume ? random(0.05f, 0.085f) : random(0.045f, 0.07f);
+        m.grown = 0.4f;
+        m.wears_from = 0.12f;
+        m.life = random(0.32f, 0.55f);
+        m.turn = random(0, 2 * kPi);
+        m.spin = random(-1.5f, 1.5f);
+        add(m);
+    }
+    const int chips = material == Material::kMetal ? 1 : 4;
+    for (int i = 0; i < chips; ++i) {
         Bit b;
-        b.kind = material == Material::kMetal || material == Material::kStone ? kSpark : debris_of(material);
+        b.mesh = shapes_.mesh(chip.shape, state_ >> 9);
+        b.material = shapes_.chip_material(material);
         b.at = at + normal * 0.02f;
-        b.velocity = (normal + random_direction() * 0.7f) * random(1.2f, 3.f);
-        b.axis = random_direction();
-        b.spin = random(-18, 18);
-        b.size = b.kind == kSpark ? random(0.25f, 0.45f) : random(0.12f, 0.3f);
-        b.life = random(0.2f, 0.5f);
-        add(b);
-    }
-}
-
-void Effects::hit(float3 at, float3 normal, Material material) {
-    for (int i = 0; i < 7; ++i) {
-        Bit b;
-        b.kind = i < 2 ? kSpark : debris_of(material);
-        b.at = at + normal * 0.03f;
-        b.velocity = (normal + random_direction() * 0.8f) * random(1.5f, 4.f);
+        b.velocity = (normal + random_direction() * 0.7f) * random(1.2f, 3.2f);
         b.axis = random_direction();
         b.spin = random(-20, 20);
-        b.size = random(0.2f, 0.5f);
-        b.life = random(0.3f, 0.7f);
+        b.size = random(0.12f, 0.26f) * (chip.shape == PieceShape::kStraw ? 2.f : 1.f);
+        b.life = random(0.35f, 0.7f);
+        b.drag = 0.4f;
         add(b);
+    }
+    if (sparks) {
+        const int count = material == Material::kMetal ? 9 : 3;
+        for (int i = 0; i < count; ++i) {
+            Mote m;
+            m.kind = PH_SPRITE_STREAK;
+            m.at = at;
+            m.velocity = (normal + random_direction() * 0.85f) * random(2.5f, 8);
+            m.drag = 3;
+            m.fall = 7;
+            m.glow = kFire * 16.f;
+            m.from = m.to = 0.0045f;
+            m.life = random(0.10f, 0.28f);
+            m.wears_from = 0.45f;
+            add(m);
+        }
+        if (material == Material::kMetal) light(at + normal * 0.05f, kFire * 0.8f, 1.5f, 0.05f);
     }
 }
 
-void Effects::smoke(float3 at, float size) {
-    for (int i = 0; i < 9; ++i) {
-        Bit b;
-        b.kind = kSmoke;
-        const float3 way = random_direction();
-        b.at = at + way * float3(size * 0.35f);
-        b.velocity = float3(way.x, abs(way.y) * 0.8f + 0.2f, way.z) * random(0.6f, 1.4f) * (0.5f + size * 0.5f);
-        b.size = size * random(0.35f, 0.6f);
-        b.life = random(0.28f, 0.5f);
-        add(b);
+void Effects::hit(float3 at, float3 normal, Material material, int form) {
+    // A warm wink where the shot lands, chips of the thing itself, and a few drops if it holds something.
+    Mote m;
+    m.kind = PH_SPRITE_GLOW;
+    m.at = at + normal * 0.03f;
+    m.glow = float3(1, 0.55f, 0.20f) * 7.f;
+    m.from = 0.10f;
+    m.to = 0.22f;
+    m.life = 0.09f;
+    m.wears_from = 0;
+    add(m);
+    for (int i = 0; i < 4; ++i) {
+        m = {};
+        m.at = at + normal * 0.03f;
+        m.velocity = (normal + random_direction() * 0.6f) * random(0.7f, 1.8f);
+        m.drag = 6;
+        m.colour = mix(hex(0xF6EEDF), dust_of(material), 0.45f);
+        m.softness = 0.22f;
+        m.from = 0.025f;
+        m.to = random(0.06f, 0.10f);
+        m.wears_from = 0.12f;
+        m.life = random(0.28f, 0.45f);
+        m.turn = random(0, 2 * kPi);
+        add(m);
     }
-}
-
-void Effects::burst(float3 at, float size, float floor, Material material) {
-    smoke(at, size * 0.8f);
-    for (int i = 0; i < 24; ++i) {
+    const Matter* matter = form >= 0 ? &matter_of(form) : nullptr;
+    for (int i = 0; i < 8; ++i) {
+        const int part = i % 4 < 2 ? 0 : i % 4 - 1;
+        const Substance s = matter ? matter->parts[part] : shapes_.chip(material);
         Bit b;
-        b.kind = debris_of(material);
-        const float3 way = random_direction();
-        b.at = at + way * float3(size * 0.3f);
-        b.velocity = float3(way.x, abs(way.y) + 0.5f, way.z) * random(1.6f, 4.2f);
+        b.mesh = shapes_.mesh(s.shape, state_ >> 9);
+        b.material = matter ? shapes_.material(form, part) : shapes_.chip_material(material);
+        b.at = at + normal * 0.03f;
+        b.velocity = (normal + random_direction() * 0.75f) * random(1.4f, 4.2f);
         b.axis = random_direction();
-        b.spin = random(-14, 14);
-        b.size = random(0.6f, 1.2f) * clamp(size, 0.35f, 1.3f);
-        b.life = random(1.4f, 2.6f);
-        b.floor = floor;
-        add(b);
-    }
-}
-
-void Effects::confetti(float3 at, float size, float floor) {
-    for (int i = 0; i < 42; ++i) {
-        Bit b;
-        b.kind = Kind(kPink + i % 3);
-        const float3 way = random_direction();
-        b.at = at + way * float3(size * 0.25f);
-        b.velocity = float3(way.x, abs(way.y) + 0.6f, way.z) * random(1.5f, 4.5f);
-        b.axis = random_direction();
+        b.turn = around(random_direction(), random(0, 6));
         b.spin = random(-22, 22);
-        b.size = random(0.7f, 1.3f);
-        b.life = random(1.2f, 2.4f);
+        b.size = random(0.22f, 0.42f);
+        b.life = random(0.45f, 0.8f);
+        b.drag = 0.5f;
+        add(b);
+    }
+    if (material == Material::kMetal)
+        for (int i = 0; i < 6; ++i) {
+            m = {};
+            m.kind = PH_SPRITE_STREAK;
+            m.at = at;
+            m.velocity = (normal + random_direction() * 0.8f) * random(2.5f, 7);
+            m.drag = 3;
+            m.fall = 7;
+            m.glow = kFire * 14.f;
+            m.from = m.to = 0.005f;
+            m.life = random(0.10f, 0.25f);
+            add(m);
+        }
+    if (matter && matter->liquid) drops(at, normal, 0.55f, 9, 0.016f, 2.6f, hex(matter->liquid), -1000);
+}
+
+// --- Props ---
+
+void Effects::change_form(float3 base, float3 size) {
+    const float3 half = size * 0.5f, middle = base + float3(0, half.y, 0);
+    const float mean = clamp((half.x + half.y + half.z) / 3, 0.12f, 0.75f);
+    // Thick enough to cover the moment one shape becomes another, and gone soon after.
+    const int count = int(clamp(9 + mean * 14, 10, 18));
+    puffs(middle, half * 0.72f, mean * 0.80f, count, hex(0xFBF3E6), 1.1f + mean * 1.6f, 0.62f);
+    puffs(middle, half * 0.25f, mean * 0.95f, 3, hex(0xFBF3E6), 0.3f, 0.42f);
+    glints(middle, half * 0.9f, 11, 0.07f + mean * 0.09f, 2.4f + mean * 3.2f, 0.55f);
+    // Short bright lines straight outwards.
+    const float turn = random(0, 2 * kPi);
+    for (int i = 0; i < 9; ++i) {
+        const float y = random(-0.1f, 0.8f), r = sqrt(1 - y * y), a = turn + 2 * kPi * float(i) / 9;
+        const float3 way(r * ph::cos(a), y, r * ph::sin(a));
+        Mote m;
+        m.kind = PH_SPRITE_STREAK;
+        m.at = middle + way * half * 1.1f;
+        m.along = way;
+        m.velocity = way * (3.5f + mean * 5);
+        m.drag = 7;
+        m.length = 0.05f + mean * 0.14f;
+        m.glow = kSunny * 7.f;
+        m.from = m.to = 0.008f + mean * 0.010f;
+        m.life = random(0.16f, 0.24f);
+        m.wears_from = 0.3f;
+        add(m);
+    }
+}
+
+void Effects::pop(float3 middle, int form, float3 push, float floor) {
+    if (form < 0 || size_t(form) >= form_table().size()) return;
+    const float3 size = form_table()[size_t(form)].size, half = size * 0.5f;
+    const float mean = clamp((half.x + half.y + half.z) / 3, 0.12f, 0.75f);
+    const Matter& matter = matter_of(form);
+    const float3 tint = mix(hex(0xF6EEDF), hex(matter.parts[0].colour), 0.30f);
+    push = push * (1.4f + mean * 1.6f);
+
+    Mote m;
+    m.kind = PH_SPRITE_GLOW;
+    m.at = middle;
+    m.glow = float3(1, 0.70f, 0.36f) * 8.f;
+    m.from = mean * 1.2f;
+    m.to = mean * 3.4f;
+    m.life = 0.12f;
+    m.wears_from = 0;
+    add(m);
+    light(middle, float3(1, 0.70f, 0.36f) * (4 + 6 * mean), 4, 0.10f);
+    puffs(middle, half * 0.6f, mean * 0.72f, int(clamp(8 + mean * 10, 9, 15)), tint, 1.4f + mean * 1.8f, 0.60f);
+    glints(middle, half * 0.8f, 7, 0.06f + mean * 0.07f, 3 + mean * 3, 0.45f);
+    pieces_of(form, middle, half, int(clamp(14 + mean * 34, 16, 40)), clamp(0.45f + mean * 1.15f, 0.5f, 1.35f), push, 2.0f + mean * 2.4f, floor, 1.7f);
+    if (matter.liquid) {
+        drops(middle, normalize(push * 0.3f + float3(0, 1, 0)), 0.9f, int(18 + mean * 24), 0.020f + mean * 0.022f, 2.2f + mean * 2.4f, hex(matter.liquid), floor);
+        Mote ring;
+        ring.kind = PH_SPRITE_RIPPLE;
+        ring.at = float3(middle.x, floor + 0.006f, middle.z);
+        ring.colour = mix(hex(matter.liquid), float3(1.f), 0.25f);
+        ring.opacity = 0.85f;
+        ring.from = mean * 0.5f;
+        ring.to = mean * 2.6f;
+        ring.grown = 0.9f;
+        ring.life = 0.75f;
+        ring.wears_from = 0.05f;
+        add(ring);
+    }
+}
+
+void Effects::pop_decoy(float3 middle, int form, float floor) {
+    const float3 half = form >= 0 && size_t(form) < form_table().size() ? form_table()[size_t(form)].size * 0.5f : float3(0.3f);
+    const float mean = clamp((half.x + half.y + half.z) / 3, 0.14f, 0.7f);
+    puffs(middle, half * 0.45f, mean * 0.55f, 9, hex(0xFFF8EC), 1.8f + mean * 1.6f, 0.42f);
+    for (int i = 0; i < 64; ++i) {
+        const float3 way = random_direction();
+        Bit b;
+        b.mesh = shapes_.mesh(PieceShape::kConfetti, uint32_t(i));
+        b.material = shapes_.confetti[size_t(i) % std::size(shapes_.confetti)];
+        b.at = middle + way * half * 0.4f;
+        b.at.y = max(b.at.y, floor + 0.03f);
+        b.velocity = float3(way.x, abs(way.y) + 0.75f, way.z) * (random(2.2f, 6.4f) * (0.75f + 0.5f * mean));
+        b.axis = random_direction();
+        b.turn = around(random_direction(), random(0, 6));
+        b.spin = random(-26, 26);
+        b.size = random(0.75f, 1.35f) * (0.8f + 0.5f * mean);
+        b.drag = 3.4f;
+        b.bounce = 0;
+        b.paper = true;
+        b.rest = Bit::kOnItsFace;
+        b.life = random(2.0f, 3.4f);
         b.floor = floor;
         add(b);
     }
-}
-
-void Effects::glare(float3 at) {
-    Bit b;
-    b.kind = kGlare;
-    b.at = at;
-    b.size = 1.6f;
-    b.life = 0.22f;
-    add(b);
-    smoke(at, 0.8f);
-}
-
-void Effects::clear() { bits_.clear(); }
-
-void Effects::update(Scene& scene, float seconds) {
-    size_t kept = 0;
-    for (Bit& b : bits_) {
-        b.age += seconds;
-        if (b.age >= b.life) continue;
-        bits_[kept++] = b;
+    const float turn = random(0, 2 * kPi);
+    for (int i = 0; i < 7; ++i) {
+        const float a = turn + 2 * kPi * float(i) / 7;
+        Bit b;
+        b.mesh = shapes_.mesh(PieceShape::kStar, 0);
+        b.material = shapes_.star;
+        b.at = middle;
+        b.velocity = float3(ph::cos(a), random(1.0f, 1.9f), ph::sin(a)) * (random(1.6f, 2.3f) * (0.8f + 0.7f * mean));
+        b.axis = normalize(float3(ph::cos(a), 0.4f, ph::sin(a)));
+        b.turn = turned_by(random(0, 6));
+        b.spin = random(5, 9) * (i % 2 ? 1.f : -1.f);
+        b.size = random(0.75f, 1.2f) * (0.7f + 0.9f * mean);
+        b.drag = 0.9f;
+        b.bounce = 0.45f;
+        b.life = random(0.95f, 1.3f);
+        b.pops_in = 0.16f;
+        b.floor = floor;
+        b.ends_in_glint = true;
+        add(b);
     }
-    bits_.resize(kept);
-    for (Bit& b : bits_) {
-        const float t = b.age / b.life;
-        float3 scale(b.size);
-        float3 at = b.at;
-        switch (b.kind) {
-            case kTracer: {
-                // `size` is the whole way. The streak never sticks out beyond either end.
-                const float head = min(b.size, b.age * kTracerSpeed + kTracerLength * 0.5f), tail = max(0.f, head - kTracerLength);
-                at = b.at + b.velocity / kTracerSpeed * ((head + tail) * 0.5f);
-                scale = {1, max(0.01f, head - tail), 1};
-                break;
+    // Glitter hangs in the air and winks.
+    for (int i = 0; i < 34; ++i) {
+        const float3 way = random_direction();
+        Mote m;
+        m.kind = PH_SPRITE_GLINT;
+        m.at = middle + way * half * 0.5f;
+        m.velocity = float3(way.x, way.y * 0.8f + 0.7f, way.z) * random(1.4f, 4.4f);
+        m.drag = 3.6f;
+        m.fall = 0.9f;
+        m.curl = 0.5f;
+        m.glow = (i % 3 == 0 ? float3(1, 0.95f, 0.86f) : i % 3 == 1 ? kSunny : float3(1, 0.52f, 0.66f)) * 8.f;
+        m.from = m.to = random(0.022f, 0.050f);
+        m.wears_from = 0.7f;
+        m.twinkle = random(3, 7);
+        m.life = random(0.8f, 1.7f);
+        add(m);
+    }
+}
+
+void Effects::bang(float3 at, float floor) {
+    Mote m;
+    m.kind = PH_SPRITE_GLOW;
+    m.at = at;
+    m.glow = float3(1, 0.96f, 0.90f) * 60.f;
+    m.from = 1.6f;
+    m.to = 2.8f;
+    m.life = 0.16f;
+    m.wears_from = 0;
+    add(m);
+    m.kind = PH_SPRITE_FLARE;
+    m.glow = float3(1, 0.97f, 0.92f) * 40.f;
+    m.colour = float3(9.f);
+    m.from = 0.5f;
+    m.to = 1.15f;
+    m.life = 0.10f;
+    m.turn = random(0, 2 * kPi);
+    add(m);
+    light(at + float3(0, 0.3f, 0), float3(1, 0.95f, 0.86f) * 70.f, 12, 0.26f);
+    for (int i = 0; i < 22; ++i) {
+        const float3 way = normalize(random_direction() + float3(0, 0.35f, 0));
+        m = {};
+        m.kind = PH_SPRITE_STREAK;
+        m.at = at + way * 0.2f;
+        m.velocity = way * random(9, 20);
+        m.drag = 6;
+        m.fall = 5;
+        m.glow = float3(1, 0.88f, 0.62f) * 18.f;
+        m.from = m.to = random(0.007f, 0.014f);
+        m.life = random(0.18f, 0.50f);
+        m.wears_from = 0.4f;
+        add(m);
+    }
+    m = {};
+    m.kind = PH_SPRITE_SHOCK;
+    m.at = float3(at.x, floor + 0.02f, at.z);
+    m.glow = float3(1, 0.95f, 0.86f) * 6.f;
+    m.opacity = 0.9f;
+    m.from = 0.3f;
+    m.to = 3.0f;
+    m.grown = 1;
+    m.life = 0.32f;
+    m.wears_from = 0;
+    add(m);
+    // The smoke rolls outwards along the ground and leaves a gap to slip through.
+    const float turn = random(0, 2 * kPi);
+    for (int i = 0; i < 18; ++i) {
+        const float a = turn + 2 * kPi * (float(i) + random(-0.2f, 0.2f)) / 18;
+        const float3 way(ph::cos(a), 0, ph::sin(a));
+        m = {};
+        m.to = random(0.38f, 0.60f);
+        m.from = m.to * 0.35f;
+        m.at = float3(at.x, max(floor + m.to * 0.45f, at.y - 0.25f), at.z) + way * 0.25f;
+        m.velocity = (way + float3(0, random(0.05f, 0.22f), 0)) * random(5.5f, 8.5f);
+        m.drag = 4.2f;
+        m.fall = -0.25f;
+        m.curl = 0.4f;
+        m.colour = random_colour_near(hex(0xF1ECE4), 0.05f);
+        m.softness = 0.22f;
+        m.grown = 0.35f;
+        m.wears_from = 0.30f;
+        m.life = random(1.1f, 1.7f);
+        m.turn = random(0, 2 * kPi);
+        m.spin = random(-0.5f, 0.5f);
+        add(m);
+    }
+    puffs(at + float3(0, 0.15f, 0), float3(0.3f, 0.3f, 0.3f), 0.46f, 9, hex(0xF6F1E9), 2.6f, 1.15f);
+}
+
+// --- The ground ---
+
+void Effects::land(float3 at, float radius, float strength, Material ground) {
+    if (ground == Material::kWater) return splash(at, radius, strength);
+    const float3 dust = dust_of(ground);
+    radius = clamp(radius, 0.08f, 1.1f);
+    const int count = int(clamp(8 + radius * 14, 9, 18));
+    const float turn = random(0, 2 * kPi);
+    for (int i = 0; i < count; ++i) {
+        const float a = turn + 2 * kPi * (float(i) + random(-0.3f, 0.3f)) / float(count);
+        const float3 way(ph::cos(a), 0, ph::sin(a));
+        Mote m;
+        m.to = (0.05f + radius * 0.24f) * random(0.75f, 1.2f) * (0.55f + 0.45f * strength);
+        m.from = m.to * 0.45f;
+        m.at = at + way * (radius * 0.85f) + float3(0, m.to * 0.35f, 0);
+        m.velocity = (way + float3(0, random(0.10f, 0.30f), 0)) * ((0.7f + 1.9f * strength) * (0.6f + radius));
+        m.drag = 5.5f;
+        m.fall = -0.15f;
+        m.colour = random_colour_near(dust, 0.06f);
+        m.opacity = 0.45f + 0.35f * strength;
+        m.softness = 0.42f;
+        m.grown = 0.5f;
+        m.wears_from = 0.10f;
+        m.life = random(0.40f, 0.70f) * (0.75f + 0.4f * radius);
+        m.turn = random(0, 2 * kPi);
+        m.spin = random(-1, 1);
+        add(m);
+    }
+}
+
+void Effects::splash(float3 at, float radius, float strength) {
+    radius = clamp(radius, 0.04f, 1.1f);
+    for (int i = 0; i < 2; ++i) {
+        Mote m;
+        m.kind = PH_SPRITE_RIPPLE;
+        m.at = at + float3(0, 0.006f + 0.002f * float(i), 0);
+        m.colour = hex(0xEAF6F6);
+        m.opacity = i ? 0.55f : 0.9f;
+        m.from = radius * (i ? 0.2f : 0.7f);
+        m.to = (0.10f + radius * 2.3f) * (0.6f + 0.6f * strength) * (i ? 0.7f : 1.f);
+        m.grown = 0.95f;
+        m.wears_from = 0.08f;
+        m.life = (0.6f + 0.5f * strength) * (i ? 1.25f : 1.f);
+        add(m);
+    }
+    const int crown = int(6 + 22 * strength * (0.4f + min(radius, 0.8f)));
+    const float turn = random(0, 2 * kPi);
+    for (int i = 0; i < crown; ++i) {
+        const float a = turn + 2 * kPi * float(i) / float(crown);
+        const float3 way(ph::cos(a), 0, ph::sin(a));
+        Mote m;
+        m.kind = PH_SPRITE_DROP;
+        m.at = at + way * (radius * 0.8f) + float3(0, 0.02f, 0);
+        m.velocity = (way * random(0.35f, 0.75f) + float3(0, random(0.8f, 1.5f), 0)) * (1.1f + 1.8f * strength);
+        m.fall = kGravity;
+        m.drag = 0.5f;
+        m.colour = hex(0xC4E2E4);
+        m.opacity = 0.9f;
+        m.from = m.to = (0.006f + 0.014f * strength * (0.4f + min(radius, 0.8f))) * random(0.6f, 1.4f);
+        m.life = 0.9f;
+        m.wears_from = 1;
+        m.floor = at.y;
+        add(m);
+    }
+    for (int i = 0; i < int(3 + 7 * strength); ++i) {  // Spray.
+        const float3 way = random_direction();
+        Mote m;
+        m.to = (0.03f + 0.13f * radius) * random(0.7f, 1.2f);
+        m.from = m.to * 0.4f;
+        m.at = at + float3(way.x * radius * 0.7f, 0.02f, way.z * radius * 0.7f);
+        m.velocity = float3(way.x * 0.5f, 0.6f + abs(way.y), way.z * 0.5f) * (0.5f + 1.2f * strength);
+        m.drag = 5;
+        m.fall = 2;
+        m.colour = hex(0xF4FBFB);
+        m.opacity = 0.5f;
+        m.softness = 0.5f;
+        m.wears_from = 0.05f;
+        m.life = random(0.22f, 0.42f);
+        m.turn = random(0, 2 * kPi);
+        add(m);
+    }
+}
+
+// --- Motion ---
+
+void Effects::clear() {
+    motes_.clear();
+    born_.clear();
+    bits_.clear();
+    lights_.clear();
+    barrels_.clear();
+}
+
+void Effects::move(Mote& m, float seconds) {
+    if (m.curl > 0) {
+        // Slow eddies, the same for everything in one place, so that neighbours drift together.
+        const float3 q = m.at * 3.1f;
+        const float3 air(ph::sin(q.y * 1.7f + clock_ * 1.3f) + ph::sin(q.z * 1.1f - clock_ * 0.9f), 0.5f * ph::sin(q.x * 1.3f + clock_ * 1.1f), ph::sin(q.x * 1.5f - clock_ * 1.2f) + ph::cos(q.y * 1.9f + clock_ * 0.8f));
+        m.velocity += air * (m.curl * seconds);
+    }
+    m.velocity.y -= m.fall * seconds;
+    m.velocity *= ph::exp(-m.drag * seconds);
+    m.at += m.velocity * seconds;
+    m.turn += m.spin * seconds;
+}
+
+void Effects::move(Bit& b, float seconds, const Ground& ground) {
+    if (b.still) return;
+    b.velocity.y -= kGravity * (b.paper ? 0.55f : 1.f) * seconds;
+    if (b.drag > 0) b.velocity *= ph::exp(-b.drag * seconds);
+    if (b.paper) {
+        // Paper slides from side to side as it falls.
+        const float sway = b.age * 5 + b.axis.x * 9;
+        b.velocity += float3(ph::sin(sway), 0, ph::cos(sway * 0.8f)) * (1.6f * seconds);
+    }
+    const float3 before = b.at;
+    b.at += b.velocity * seconds;
+    float3 normal(0, 1, 0), touch = b.at;
+    const float thick = b.size * 0.012f;
+    bool lands = false;
+    if (ground && length(b.at - before) > 1e-5f) lands = ground(before, b.at + normalize(b.at - before) * thick, touch, normal);
+    if (!lands && b.at.y < b.floor + thick && b.velocity.y < 0) lands = true, touch = float3(b.at.x, b.floor, b.at.z);
+    if (lands) {
+        b.at = touch + normal * thick;
+        const float into = dot(b.velocity, normal);
+        const float3 along = b.velocity - normal * into;
+        b.velocity = along * (b.paper ? 0.2f : 0.62f) + normal * (into < 0 ? -into * b.bounce : 0);
+        b.spin *= 0.55f;
+        if (length(b.velocity) < 0.55f && normal.y > 0.6f) {
+            b.velocity = {};
+            b.still = b.rest == Bit::kTumbles;
+            // Lies down over the next moment.
+            b.spin = 0;
+            const float3 thin = rotate(b.turn, b.rest == Bit::kOnItsSide ? float3(0, 1, 0) : float3(0, 0, 1));
+            if (b.rest == Bit::kOnItsFace) {
+                const float side = dot(thin, normal) < 0 ? -1.f : 1.f;
+                b.turn = blend(b.turn, between(thin, normal * side) * b.turn, 1 - ph::exp(-22 * seconds));
+                b.still = abs(dot(thin, normal)) > 0.9995f;
+            } else if (b.rest == Bit::kOnItsSide) {
+                const float3 flat = thin - normal * dot(thin, normal);
+                if (length(flat) > 1e-3f) b.turn = blend(b.turn, between(thin, normalize(flat)) * b.turn, 1 - ph::exp(-22 * seconds));
+                b.still = abs(dot(thin, normal)) < 0.02f;
             }
-            case kMark:
-                scale = float3(b.size * (t > 0.9f ? (1 - t) * 10 : 1.f));
-                break;
-            case kPuff:
-            case kSmoke:
-                // Swells fast, then thins out to nothing.
-                b.velocity *= exp(-seconds * 4);
-                b.at += b.velocity * seconds;
-                at = b.at;
-                scale = float3(b.size * (t < 0.25f ? mix(0.4f, 1.f, t * 4) : 1 - smoothstep(0.25f, 1, t)));
-                break;
-            case kFlash:
-                scale = float3(b.size * (1 - t * 0.5f));
-                break;
-            case kGlare:
-                scale = float3(b.size * sin(kPi * min(1.f, 0.25f + t * 0.75f)));
-                break;
-            default: {
-                // Thrown bits: they fall, bounce, spin and shrink away at the end. Paper is slowed by the air.
-                const bool paper = b.kind == kPink || b.kind == kTeal || b.kind == kYellow || b.kind == kCloth;
-                b.velocity.y -= kGravity * (b.kind == kSpark ? 0.4f : 1.f) * seconds;
-                if (paper) b.velocity *= exp(-seconds * 3.2f);
-                b.at += b.velocity * seconds;
-                b.angle += b.spin * seconds;
-                if (b.at.y < b.floor + 0.02f && b.velocity.y < 0) {
-                    b.at.y = b.floor + 0.02f;
-                    b.velocity = {b.velocity.x * 0.55f, paper ? 0 : -b.velocity.y * 0.38f, b.velocity.z * 0.55f};
-                    b.spin *= 0.5f;
-                    if (b.velocity.y < 0.5f) b.velocity.y = 0;
-                }
-                at = b.at;
-                if (t > 0.8f) scale = scale * ((1 - t) * 5);
-                b.turn = around(b.axis, b.angle);
-                break;
+            return;
+        }
+    }
+    b.turn = unit(around(b.axis, b.spin * seconds) * b.turn);
+}
+
+void Effects::update(Scene& scene, float seconds, const Ground& ground) {
+    clock_ = std::fmod(clock_ + seconds, 1000.f);
+    // Quick things need small steps, or they would bounce differently at another frame rate.
+    const int steps = std::clamp(int(std::ceil(seconds / 0.0085f)), 1, 12);
+    const float step = seconds / float(steps);
+
+    size_t kept = 0;
+    for (size_t i = 0; i < motes_.size(); ++i) {
+        Mote& m = motes_[i];
+        m.age += seconds;
+        bool gone = m.age >= m.life;
+        for (int s = 0; s < steps && !gone; ++s) move(m, step);
+        if (!gone && m.kind == PH_SPRITE_DROP && m.at.y < m.floor) {
+            gone = true;
+            if (m.seed < 0.5f) {  // Some leave a small ring where they fall.
+                Mote ring;
+                ring.kind = PH_SPRITE_RIPPLE;
+                ring.at = float3(m.at.x, m.floor + 0.008f, m.at.z);
+                ring.colour = mix(m.colour, float3(1.f), 0.3f);
+                ring.opacity = 0.7f;
+                ring.from = m.to;
+                ring.to = m.to * 5;
+                ring.grown = 0.9f;
+                ring.life = 0.32f;
+                ring.wears_from = 0.05f;
+                born_.push_back(ring);
             }
         }
-        float4x4 place = to_matrix(b.turn, at);
-        for (int c = 0; c < 3; ++c) place.c[c] = place.c[c] * (&scale.x)[c];
-        slots_.add(scene, styles_[b.kind].mesh, styles_[b.kind].material, place);
+        if (!gone) motes_[kept++] = m;
+    }
+    motes_.resize(kept);
+
+    kept = 0;
+    for (size_t i = 0; i < bits_.size(); ++i) {
+        Bit& b = bits_[i];
+        b.age += seconds;
+        if (b.age < b.life) {
+            for (int s = 0; s < steps; ++s) move(b, step, ground);
+            bits_[kept++] = b;
+        } else if (b.ends_in_glint) {
+            Mote m;
+            m.kind = PH_SPRITE_GLINT;
+            m.at = b.at;
+            m.glow = kSunny * 9.f;
+            m.from = b.size * 0.10f;
+            m.to = b.size * 0.24f;
+            m.life = 0.22f;
+            m.wears_from = 0.3f;
+            born_.push_back(m);
+        }
+    }
+    bits_.resize(kept);
+    for (const Mote& m : born_) add(m);
+    born_.clear();
+
+    // --- What the renderer gets.
+    scene.sprites.clear();
+    for (const Mote& m : motes_) {
+        const float t = saturate(m.age / m.life);
+        float half = mix(m.from, m.to, growth(t, m.grown));
+        if (m.twinkle > 0) half *= 0.35f + 0.65f * abs(ph::sin((m.age * m.twinkle + m.seed * 7) * kPi));
+        if (m.kind == PH_SPRITE_DROP) half *= saturate((1 - t) * 4);  // Drops shrink away, because they cannot fade.
+        float3 along = m.along;
+        float reach = m.length;
+        if (sprite_follows(m.kind) && !(m.kind == PH_SPRITE_TONGUE)) {
+            const float speed = length(m.velocity);
+            if (speed > 1e-3f) along = m.velocity / speed;
+            // Drawn out by their own speed, as if a camera had caught them moving.
+            if (reach <= 0) reach = max(half * (m.kind == PH_SPRITE_DROP ? 1.15f : 2.f), speed * (m.kind == PH_SPRITE_DROP ? 0.007f : 0.012f));
+            if (m.kind == PH_SPRITE_WISP) reach *= 1 + 1.5f * t;
+        }
+        const float wear = m.wears_from >= 1 ? 0 : smoothstep(m.wears_from, 1, t);
+        scene.sprites.push_back({float4(m.at, half), float4(along, reach), float4(m.colour, m.opacity), float4(m.glow, m.softness), {float(m.kind), wear, m.seed, m.turn}});
+    }
+    for (const Bit& b : bits_) {
+        const float t = b.age / b.life;
+        float size = b.size * saturate((1 - t) * 6);
+        if (b.pops_in > 0 && b.age < b.pops_in) {
+            const float in = b.age / b.pops_in;
+            size *= in * (1 + 1.1f * (1 - in) * in * 2);
+        }
+        float4x4 place = to_matrix(b.turn, b.at);
+        for (int c = 0; c < 3; ++c) place.c[c] = place.c[c] * max(size, 1e-3f);
+        slots_.add(scene, b.mesh, b.material, place);
+        if (b.with >= 0) slots_.add(scene, uint32_t(b.with), b.with_material, place);
     }
     slots_.finish(scene);
+
+    scene.flashes.clear();
+    kept = 0;
+    for (Light& l : lights_) {
+        const float left = 1 - l.age / l.life;
+        l.age += seconds;  // After, so that even the shortest is seen for a frame.
+        if (left <= 0) continue;
+        scene.flashes.push_back({float4(l.at, l.reach), float4(l.colour * (left * left), 0)});
+        lights_[kept++] = l;
+    }
+    lights_.resize(kept);
+    // Only the strongest few are drawn.
+    std::sort(scene.flashes.begin(), scene.flashes.end(), [](const GpuLight& a, const GpuLight& b) { return a.colour.x * a.position_radius.w > b.colour.x * b.position_radius.w; });
+    if (scene.flashes.size() > PH_MAX_FLASHES) scene.flashes.resize(PH_MAX_FLASHES);
 }
 
 }  // namespace ph

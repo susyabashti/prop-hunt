@@ -154,14 +154,13 @@ void WeaponView::update(Scene& scene, const Actor* me, const CameraPose& camera,
         arm(hand, hand + float3(-0.20f, -0.26f, 0.24f));
     }
 
-    const float3 tip = in_view(shape.muzzle);
-    if (since_shot_ < 0.04f && w.slot != WeaponSlot::kMelee) {
-        const float size = w.loudness < 0.7f ? 0.45f : 1.f;
-        part(shapes_.flare, shapes_.flare_glow, gun * translation(shape.muzzle) * rotation({1, 0, 0}, kPi / 2) * rotation({0, 1, 0}, float(me->shots) * 2.4f) * scaling(size));
-    }
     // The same spot on the screen, but in the world's field of view.
     const float wider = tan(radians(camera.field_of_view) / 2) / tan(radians(camera.hand_field_of_view) / 2);
-    muzzle_ = (world * float4(tip.x * wider, tip.y * wider, tip.z, 1)).xyz();
+    const auto seen_at = [&](float3 p) { return (world * float4(p.x * wider, p.y * wider, p.z, 1)).xyz(); };
+    muzzle_ = seen_at(in_view(shape.muzzle));
+    port_ = seen_at(in_view(shape.port));
+    // To the right, up and a little back.
+    out_ = (world * float4(1.9f + 0.4f * sin(float(me->shots) * 1.7f), 1.7f, 0.5f, 0)).xyz() + me->motion.velocity;
     slots_.finish(scene);
 }
 

@@ -28,6 +28,14 @@ bool HunterFigures::muzzle(int player, float3& at, float3& direction) const {
     return true;
 }
 
+bool HunterFigures::port(int player, float3& at, float3& velocity) const {
+    if (player < 0 || player >= kMaxPlayers || !motion_[size_t(player)].showing) return false;
+    const Motion& m = motion_[size_t(player)];
+    at = (m.gun * float4(shapes_.weapons[m.weapon].port, 1)).xyz();
+    velocity = (m.gun * float4(-1.9f, 1.7f, -0.5f, 0)).xyz();
+    return true;
+}
+
 void HunterFigures::update(Scene& scene, const std::vector<Client::Figure>& figures, float seconds) {
     std::array<bool, kMaxPlayers> here = {};
     for (const Client::Figure& f : figures) {

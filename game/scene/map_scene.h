@@ -26,8 +26,8 @@ public:
 
     // Shows a form, by its place in form_table(), standing at `pose`. A form of -1 hides whatever was there.
     // A form from another map also shows nothing. `stretch` makes it taller and thinner, or flatter and wider
-    // below 1, for the bounce of a Prop that jumps or changes.
-    void show(Scene& scene, int slot, int form, const Pose& pose, float stretch = 1);
+    // below 1, for the bounce of a Prop that jumps or changes. `struck` makes it glow from a hit, up to 1.
+    void show(Scene& scene, int slot, int form, const Pose& pose, float stretch = 1, float struck = 0);
 
     int most() const { return int(shown_.size()); }
 

@@ -1,0 +1,239 @@
+// Checks the effects without a screen: how they are drawn, how they move, and that they clean up after themselves.
+#include <cmath>
+#include <cstring>
+
+#include "check.h"
+#include "play/effects.h"
+#include "render/billow.h"
+#include "render/view.h"
+#include "sim/forms.h"
+#include "sim/weapons.h"
+
+using namespace ph;
+
+namespace {
+
+bool finite(float v) { return std::isfinite(v); }
+bool finite(float3 v) { return finite(v.x) && finite(v.y) && finite(v.z); }
+bool finite(float4 v) { return finite(v.xyz()) && finite(v.w); }
+
+SpriteLight daylight() {
+    SpriteLight l;
+    l.to_sun = normalize(float3(0.4f, 0.7f, 0.3f)), l.sun = float3(11, 9, 7);
+    l.up = {0, 1, 0};
+    l.above = float3(1.2f), l.below = float3(0.6f);
+    l.to_flash = {1, 0, 0}, l.flash = float3(20, 14, 6);
+    return l;
+}
+
+void every_sprite_is_drawn_well() {
+    const SpriteLight light = daylight();
+    for (int kind = PH_SPRITE_PUFF; kind <= PH_SPRITE_MARK; ++kind) {
+        float most = 0, at_the_side = 0;
+        for (int wear = 0; wear <= 10; ++wear)
+            for (int seed = 0; seed < 5; ++seed)
+                for (int y = -20; y <= 20; ++y)
+                    for (int x = -20; x <= 20; ++x) {
+                        GpuSprite s = {{0, 0, 0, 0.2f}, {0, 1, 0, 0.4f}, {0.9f, 0.8f, 0.7f, 1}, {8, 5, 2, 0.2f}, {float(kind), float(wear) / 10, float(seed) / 5, 0}};
+                        if (kind == PH_SPRITE_FLARE) s.colour.x = 5;
+                        if (kind == PH_SPRITE_MARK) s.glow = {1, 1, 0, 0};
+                        const float2 p(float(x) / 20, float(y) / 20);
+                        const float4 billow(sin(float(x + seed)), cos(float(y)), 0.5f + 0.5f * sin(float(x * y)), 0.5f + 0.5f * cos(float(x - y)));
+                        const float4 c = shade_sprite(p, billow, s, light);
+                        CHECK(finite(c) && c.x >= 0 && c.y >= 0 && c.z >= 0 && c.w >= 0 && c.w <= 1.0001f, "kind %d at %g %g: %g %g %g %g", kind, p.x, p.y, c.x, c.y, c.z, c.w);
+                        const float strength = max(c.w, max(c.x, max(c.y, c.z)));
+                        most = max(most, strength);
+                        if (abs(x) == 20 || (abs(y) == 20 && kind != PH_SPRITE_WISP)) at_the_side = max(at_the_side, strength);
+                        if (wear == 10 && kind != PH_SPRITE_DROP) CHECK(strength < 0.02f, "kind %d is still there when it is worn away: %g", kind, strength);
+                    }
+        CHECK(most > 0.3f, "kind %d shows nothing", kind);
+        CHECK(at_the_side < 0.02f, "kind %d is cut off at its side: %g", kind, at_the_side);
+    }
+}
+
+void sprites_face_whoever_looks() {
+    const float3 eye(3, 2, 5), right(1, 0, 0), up(0, 1, 0);
+    for (int kind = PH_SPRITE_PUFF; kind <= PH_SPRITE_MARK; ++kind) {
+        const GpuSprite s = {{0, 0, 0, 0.2f}, float4(normalize(float3(0.2f, 0.9f, 0.1f)), 0.4f), {}, {}, {float(kind), 0, 0, 0.7f}};
+        const SpriteFrame f = sprite_frame(s, eye, right, up);
+        CHECK(abs(length(f.right) - 1) < 1e-4f && abs(length(f.up) - 1) < 1e-4f && abs(dot(f.right, f.up)) < 1e-4f, "kind %d is skewed", kind);
+        CHECK(dot(f.front, eye) > 0, "kind %d is seen from behind", kind);
+        if (sprite_lies_flat(kind)) CHECK(dot(f.front, s.along.xyz()) > 0.999f, "kind %d does not lie flat", kind);
+    }
+}
+
+void the_billow_picture_repeats() {
+    const std::vector<uint8_t> picture = make_billow_picture();
+    CHECK(picture.size() == size_t(kBillowSize * kBillowSize * 4), "%zu bytes", picture.size());
+    const auto at = [&](int x, int y, int c) { return int(picture[size_t((y * kBillowSize + x) * 4 + c)]); };
+    double inside = 0, seam = 0, height = 0;
+    for (int i = 0; i < kBillowSize; ++i) {
+        inside += std::abs(at(100, i, 2) - at(101, i, 2)) + std::abs(at(i, 100, 2) - at(i, 101, 2));
+        seam += std::abs(at(kBillowSize - 1, i, 2) - at(0, i, 2)) + std::abs(at(i, kBillowSize - 1, 2) - at(i, 0, 2));
+        for (int x = 0; x < kBillowSize; ++x) height += at(x, i, 2);
+    }
+    CHECK(seam < inside * 2.5 + 200, "a seam of %g against %g inside", seam, inside);
+    height /= 255.0 * kBillowSize * kBillowSize;
+    CHECK(height > 0.4 && height < 0.85, "average height %g", height);
+}
+
+void sprites_come_farthest_first() {
+    Scene scene;
+    scene.bounds = {{-10, 0, -10}, {10, 5, 10}};
+    CameraPose camera;
+    camera.position = {0, 1.6f, 10};
+    const Look look = scene.daylight.look();
+    const GpuFrame frame = make_frame(scene, look, camera, 1600, 900, 0, 0, nullptr);
+    std::vector<GpuSprite> all;
+    for (int i = 0; i < 300; ++i) all.push_back({{float(i % 7) - 3, 1, float((i * 37) % 60) - 30, 0.1f}, {0, 1, 0, 0}, {1, 1, 1, 1}, {}, {}});
+    std::vector<GpuSprite> out(400);
+    const int n = order_sprites(all, frame, out.data(), 400);
+    CHECK(n > 100 && n < 300, "%d of 300 can be seen", n);
+    for (int i = 1; i < n; ++i) CHECK(out[size_t(i)].at_size.z >= out[size_t(i - 1)].at_size.z, "sprite %d is out of order", i);
+    CHECK(out[size_t(n - 1)].at_size.z < 10.5f, "one behind the camera is drawn");
+    const int few = order_sprites(all, frame, out.data(), 50);
+    CHECK(few == 50 && out[0].at_size.z > -12, "the nearest are kept: %d from %g", few, out[0].at_size.z);
+}
+
+// Flat ground at a height of 0.
+bool floor(float3 from, float3 to, float3& at, float3& normal) {
+    if (from.y < 0 || to.y >= 0) return false;
+    at = mix(from, to, from.y / (from.y - to.y));
+    normal = {0, 1, 0};
+    return true;
+}
+
+struct Stage {
+    Scene scene;
+    std::unique_ptr<Effects> effects;
+    Stage() {
+        effects = std::make_unique<Effects>(scene);
+        scene.flashes.reserve(64);
+    }
+    int showing() const {
+        int n = 0;
+        for (const Instance& i : scene.instances) n += i.shown;
+        return n;
+    }
+    // Runs for a while and checks everything that would reach the renderer.
+    void run(float seconds, const char* what, int frames_per_second = 120) {
+        const size_t instances = scene.instances.size(), meshes = scene.meshes.size(), materials = scene.materials.size();
+        for (int f = 0; f < int(seconds * float(frames_per_second)); ++f) {
+            effects->update(scene, 1.f / float(frames_per_second), floor);
+            CHECK(scene.sprites.size() <= size_t(kMostSprites), "%s: %zu sprites", what, scene.sprites.size());
+            CHECK(scene.flashes.size() <= PH_MAX_FLASHES, "%s: %zu lights", what, scene.flashes.size());
+            for (const GpuSprite& s : scene.sprites) {
+                const bool good = finite(s.at_size) && finite(s.along) && finite(s.colour) && finite(s.glow) && finite(s.look) && s.at_size.w >= 0 && s.look.y >= 0 && s.look.y <= 1;
+                CHECK(good, "%s: a broken sprite of kind %g", what, s.look.x);
+                if (sprite_follows(int(s.look.x)) || sprite_lies_flat(int(s.look.x))) CHECK(abs(length(s.along.xyz()) - 1) < 1e-3f, "%s: kind %g has no direction", what, s.look.x);
+            }
+            for (const Instance& i : scene.instances) {
+                if (!i.shown) continue;
+                CHECK(finite(i.transform.c[3]) && i.mesh < meshes && i.material < materials, "%s: a broken piece", what);
+                CHECK(i.transform.c[3].y > -0.05f, "%s: a piece fell through the floor to %g", what, i.transform.c[3].y);
+                CHECK(!i.hunter && !i.in_hand, "%s: a piece has a mark that only Hunters and hands have", what);
+            }
+        }
+        CHECK(scene.instances.size() == instances, "%s: the scene grew", what);
+    }
+};
+
+void every_effect_ends() {
+    Stage s;
+    struct Try {
+        const char* what;
+        std::function<void(Effects&)> start;
+        int sprites, pieces;  // At least this many.
+    };
+    std::vector<Try> all = {
+        {"form change", [](Effects& e) { e.change_form({0, 0, 0}, {0.6f, 0.8f, 0.6f}); }, 25, 0},
+        {"bang", [](Effects& e) { e.bang({0, 0.4f, 0}, 0); }, 40, 0},
+        {"splash", [](Effects& e) { e.splash({0, 0, 0}, 0.4f, 1); }, 15, 0},
+        {"tracer", [](Effects& e) { e.tracer({0, 1, 0}, {0, 1, 30}); }, 1, 0},
+    };
+    for (int m = int(Material::kStone); m <= int(Material::kFlesh); ++m) {
+        all.push_back({"landing", [m](Effects& e) { e.land({0, 0, 0}, 0.4f, 1, Material(m)); }, 8, 0});
+        all.push_back({"impact", [m](Effects& e) { e.impact({0, 1, 0}, {0, 0, 1}, Material(m), false); }, 6, 0});
+    }
+    for (int w = 0; w < int(weapon_table().size()); ++w) {
+        if (weapon_table()[size_t(w)].slot == WeaponSlot::kMelee) continue;
+        all.push_back({weapon_table()[size_t(w)].id, [w](Effects& e) { e.fire(1, {0, 1.4f, 0}, {0, 0, 1}, w), e.eject({0, 1.4f, 0}, {2, 1, 0}, w, 0); }, 5, 1});
+    }
+    for (int form = 0; form < int(form_table().size()); ++form) {
+        const float3 middle(0, form_table()[size_t(form)].size.y / 2, 0);
+        all.push_back({form_table()[size_t(form)].id, [=](Effects& e) { e.pop(middle, form, {0, 0, 1}, 0); }, 15, 15});
+        all.push_back({form_table()[size_t(form)].id, [=](Effects& e) { e.pop_decoy(middle, form, 0); }, 30, 60});
+        all.push_back({form_table()[size_t(form)].id, [=](Effects& e) { e.hit(middle, {0, 0, 1}, Material::kWood, form); }, 5, 8});
+    }
+    for (const Try& t : all) {
+        s.effects->clear();
+        t.start(*s.effects);
+        s.effects->update(s.scene, 1.f / 120);
+        const int sprites = int(s.scene.sprites.size()), pieces = s.showing();
+        CHECK(sprites >= t.sprites && pieces >= t.pieces, "%s starts with %d sprites and %d pieces", t.what, sprites, pieces);
+        s.run(5, t.what, 40);
+        CHECK(s.scene.sprites.empty() && s.showing() == 0 && s.scene.flashes.empty(), "%s never ends", t.what);
+    }
+}
+
+void a_wild_fight_stays_within_limits() {
+    Stage s;
+    int most = 0;
+    for (int f = 0; f < 600; ++f) {
+        for (int who = 0; who < 6; ++who) {
+            s.effects->hold(who, {float(who), 1.4f, 0}, {0, 0, 1}, 1.f / 120);
+            if (f % 12 == who) s.effects->fire(who, {float(who), 1.4f, 0}, {0, 0, 1}, 1 + who % 3), s.effects->eject({float(who), 1.4f, 0}, {2, 1, 0}, 1 + who % 3, 0), s.effects->impact({float(who), 1, 10}, {0, 0, -1}, Material::kStone, true);
+        }
+        if (f % 60 == 0) s.effects->pop({0, 0.5f, 5}, f / 60, {0, 0, 1}, 0), s.effects->pop_decoy({2, 0.5f, 5}, f / 60, 0), s.effects->bang({4, 0.4f, 5}, 0);
+        s.run(1.f / 120 + 1e-4f, "a wild fight");
+        most = max(most, int(s.scene.sprites.size()));
+    }
+    CHECK(most > 200, "only %d sprites", most);
+    int marks = 0;
+    for (const GpuSprite& sprite : s.scene.sprites) marks += int(sprite.look.x) == PH_SPRITE_MARK;
+    CHECK(marks > 20 && marks <= 90, "%d marks", marks);
+}
+
+// A slow computer must not send the pieces elsewhere.
+void the_frame_rate_does_not_matter() {
+    float height[2], spread[2];
+    for (int run = 0; run < 2; ++run) {
+        Stage s;
+        s.effects->pop({0, 0.4f, 0}, 0, {0, 0, 1}, 0);
+        s.run(0.5f, "a pop", run ? 30 : 120);
+        float3 middle;
+        int n = 0;
+        for (const Instance& i : s.scene.instances)
+            if (i.shown) middle += i.transform.c[3].xyz(), ++n;
+        height[run] = middle.y / float(n), spread[run] = middle.z / float(n);
+    }
+    CHECK(abs(height[0] - height[1]) < 0.06f && abs(spread[0] - spread[1]) < 0.12f, "%g %g against %g %g", height[0], spread[0], height[1], spread[1]);
+    CHECK(spread[0] > 0.2f, "the pieces do not fly the way the shot went: %g", spread[0]);
+}
+
+void the_strongest_lights_reach_the_frame() {
+    Stage s;
+    s.scene.bounds = {{-10, 0, -10}, {10, 5, 10}};
+    for (int i = 0; i < 9; ++i) s.effects->fire(i, {float(i), 1, 0}, {0, 0, 1}, i % 5);
+    s.effects->bang({0, 0.5f, 3}, 0);
+    s.effects->update(s.scene, 0.004f);
+    for (int i = 0; i < 40; ++i) s.scene.pushes.push_back({float(i), 0, 0, 0.5f});
+    CameraPose camera;
+    const GpuFrame f = make_frame(s.scene, s.scene.daylight.look(), camera, 1600, 900, 0, 0, nullptr);
+    CHECK(f.time_frame.w == PH_MAX_FLASHES && f.flashes[0].position_radius.w > 10, "the bang is not the first of %g lights", f.time_frame.w);
+    CHECK(f.pushes[0].w > 0.4f && f.pushes[PH_MAX_PUSHES - 1].x < 20, "the nearest things do not part the grass");
+}
+
+}  // namespace
+
+int main() {
+    every_sprite_is_drawn_well();
+    sprites_face_whoever_looks();
+    the_billow_picture_repeats();
+    sprites_come_farthest_first();
+    every_effect_ends();
+    a_wild_fight_stays_within_limits();
+    the_frame_rate_does_not_matter();
+    the_strongest_lights_reach_the_frame();
+    return report();
+}
