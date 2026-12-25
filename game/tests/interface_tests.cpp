@@ -83,9 +83,10 @@ void every_letter_is_there() {
 void every_prop_has_a_picture() {
     std::set<PictureId> slots;
     for (const PictureFile& p : picture_files()) {
-        CHECK(p.slot != kNoPicture && p.slot < PH_UI_PICTURE_SLOTS, "%s is in slot %d", p.file, int(p.slot));
-        CHECK(slots.insert(p.slot).second, "%s shares its slot", p.file);
+        CHECK(p.slot != kNoPicture && p.slot < PH_UI_PICTURE_SLOTS, "%s is in slot %d", p.file.c_str(), int(p.slot));
+        CHECK(slots.insert(p.slot).second, "%s shares its slot", p.file.c_str());
     }
+    for (const PictureFile& p : pictures_of_hunter("marshal")) CHECK(p.slot < kHunterPlaceSoft && slots.insert(p.slot).second, "%s shares its slot or has none", p.file.c_str());
     for (int form = 0; form < int(form_table().size()); ++form) {
         const std::string file = "form-" + std::string(form_table()[size_t(form)].id) + ".png";
         bool found = false;
@@ -96,14 +97,20 @@ void every_prop_has_a_picture() {
 
 // The menus fit a picture into its place by the size the catalogue gives, so a wrong one would stretch it.
 void pictures_have_the_size_the_catalogue_gives() {
-    for (const PictureFile& p : picture_files()) {
-        if (!std::strstr(p.file, ".webp")) continue;
+    std::vector<PictureFile> all(picture_files().begin(), picture_files().end());
+    for (const char* hunter : {"marshal", "nonna", "tinker", "harbormaster", "strongman", "lookout", "gatecrasher", "detective"}) {
+        const std::vector<PictureFile> theirs = pictures_of_hunter(hunter);
+        CHECK(theirs.size() == 2 + glove_table().size(), "%s has %zu pictures", hunter, theirs.size());
+        all.insert(all.end(), theirs.begin(), theirs.end());
+    }
+    for (const PictureFile& p : all) {
+        if (!p.file.ends_with(".webp")) continue;
         unsigned char head[30] = {};
-        std::ifstream(PH_CONTENT "/ui/pictures/" + std::string(p.file), std::ios::binary).read(reinterpret_cast<char*>(head), sizeof head);
+        std::ifstream(PH_CONTENT "/ui/pictures/" + p.file, std::ios::binary).read(reinterpret_cast<char*>(head), sizeof head);
         // See-through WebP files start with a VP8X part, which holds both sizes less one, low byte first.
-        CHECK(!std::memcmp(head + 12, "VP8X", 4), "%s", p.file);
+        CHECK(!std::memcmp(head + 12, "VP8X", 4), "%s", p.file.c_str());
         const auto size = [&](int at) { return 1 + head[at] + head[at + 1] * 256 + head[at + 2] * 65536; };
-        CHECK(size(24) == int(p.width) && size(27) == int(p.height), "%s is %d x %d", p.file, size(24), size(27));
+        CHECK(size(24) == int(p.width) && size(27) == int(p.height), "%s is %d x %d", p.file.c_str(), size(24), size(27));
     }
 }
 
@@ -263,12 +270,12 @@ void gloves_can_be_worn() {
 
     g.open("skins-gloves");
     changed();
-    CHECK(shows(g.ui.painter().shapes(), glove_picture(0, {})) && !shows(g.ui.painter().shapes(), glove_picture_in_hand(0, {})), "on their own first");
+    CHECK(shows(g.ui.painter().shapes(), glove_picture(0, {})) && !shows(g.ui.painter().shapes(), glove_picture_in_hand(0, g.ui.profile.hunter)), "on their own first");
     for (Key k : {Key::kH, Key::kPadLeft}) {
         g.press(k);
-        CHECK(shows(g.ui.painter().shapes(), glove_picture_in_hand(0, {})), "in your hands");
+        CHECK(shows(g.ui.painter().shapes(), glove_picture_in_hand(0, g.ui.profile.hunter)), "in your hands");
         g.press(k);
-        CHECK(!shows(g.ui.painter().shapes(), glove_picture_in_hand(0, {})), "and back");
+        CHECK(!shows(g.ui.painter().shapes(), glove_picture_in_hand(0, g.ui.profile.hunter)), "and back");
     }
     g.press(Key::kRight);
     CHECK(g.ui.profile.gloves == -1 && changed() == -1, "looking is not wearing");
@@ -277,16 +284,28 @@ void gloves_can_be_worn() {
     g.press(Key::kReturn);
     CHECK(g.ui.profile.gloves == -1 && changed() == 0, "and takes it off");
 
-    // The own pair is that of the Hunter who was chosen, also when nobody made a picture of it.
+    // Arms and own pair are those of the Hunter who was chosen. One without such pictures does not borrow another's.
     for (const char* hunter : {"marshal", "nonna", "somebody-new"}) {
         g.ui.profile.hunter = hunter;
-        g.open("skins-own-gloves");
-        const PictureId own_pair = glove_picture(-1, hunter);
-        CHECK(own_pair == kNoPicture || shows(g.ui.painter().shapes(), own_pair), "%s wears someone else's", hunter);
-        const bool held = glove_picture_in_hand(-1, hunter) != kNoPicture;
-        g.press(Key::kH);
-        CHECK(shows(g.ui.painter().shapes(), glove_picture_in_hand(-1, "marshal")) == held, "%s has the Marshal's hands", hunter);
-        g.press(Key::kH);
+        const bool pictured = !pictures_of_hunter(hunter).empty();
+        CHECK(pictured == (hunter != std::string("somebody-new")), "%s", hunter);
+        for (int pair : {-1, 0}) {
+            g.open(pair < 0 ? "skins-own-gloves" : "skins-gloves");
+            CHECK(shows(g.ui.painter().shapes(), glove_picture(-1, "marshal")) == pictured, "%s wears someone else's", hunter);
+            g.press(Key::kH);
+            CHECK(shows(g.ui.painter().shapes(), glove_picture_in_hand(pair, "marshal")) == pictured, "%s has someone else's hands", hunter);
+            g.press(Key::kH);
+        }
+    }
+}
+
+// Only the pictures of one Hunter are loaded, so another's have to fit into the same places.
+void hunters_take_turns_with_their_pictures() {
+    const std::vector<PictureFile> first = pictures_of_hunter("marshal"), second = pictures_of_hunter("nonna");
+    CHECK(first.size() == second.size(), "%zu and %zu", first.size(), second.size());
+    for (size_t i = 0; i < first.size(); ++i) {
+        CHECK(first[i].slot == second[i].slot && first[i].width == second[i].width && first[i].height == second[i].height, "%s", second[i].file.c_str());
+        CHECK(first[i].file != second[i].file, "%s", second[i].file.c_str());
     }
 }
 
@@ -767,6 +786,7 @@ int main() {
     the_keyboard_reaches_everything();
     controller_reaches_everything();
     gloves_can_be_worn();
+    hunters_take_turns_with_their_pictures();
     choices_reach_the_match();
     menus_have_a_picture_behind();
     losing_focus_pauses();

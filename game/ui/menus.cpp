@@ -524,7 +524,7 @@ void Interface::gloves_to_carry() {
 Interface::Pair Interface::gloves(int pair) const {
     if (pair >= 0) {
         const Glove& g = glove_table()[size_t(pair)];
-        return {g.name, g.cut, g.sort, g.about, g.tray, glove_picture(pair, {}), glove_picture_in_hand(pair, {})};
+        return {g.name, g.cut, g.sort, g.about, g.tray, glove_picture(pair, profile.hunter), glove_picture_in_hand(pair, profile.hunter)};
     }
     const auto at = std::find_if(hunter_kinds.begin(), hunter_kinds.end(), [&](const HunterKind& h) { return h.id == profile.hunter; });
     const std::string who = at == hunter_kinds.end() ? "Your Hunter" : at->name;

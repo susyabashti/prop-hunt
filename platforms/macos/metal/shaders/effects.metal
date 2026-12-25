@@ -121,7 +121,7 @@ fragment SpriteOut sprite_fragment(SpriteVertex in [[stage_in]], const device Gp
         float4 c;
         if (kind == PH_SPRITE_RIPPLE) c = shade_ripple(in.p, billow_at(in, s, billow), s.colour, wear, light_on(in));
         else if (kind == PH_SPRITE_SPOT) c = shade_spot(in.p, billow_at(in, s, billow), s.colour, wear, light_on(in));
-        else c = shade_mark(in.p, billow_at(in, s, billow), s.colour, s.glow.x, s.glow.y, seed, wear, light_on(in));
+        else c = shade_mark(in.p, billow_at(in, s, billow), s.colour, glow.x, glow.y, glow.z, seed, wear, length(fwidth(in.p)) * 0.7f, light_on(in));
         return {half4(half3(seen_through_air(in, c)), half(c.w))};
     }
     float4 c;

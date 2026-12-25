@@ -18,6 +18,10 @@ std::vector<uint8_t> make_billow_picture();
 // more than `most`, the farthest are left out. Returns how many there are.
 int order_sprites(const std::vector<GpuSprite>& sprites, const GpuFrame& frame, GpuSprite* out, int most);
 
+// In a dim room the picture is `eye` times brighter, see EyeAdjustment. Fire and sparks are not, or a shot in a cellar
+// would be one white glare.
+void keep_from_glaring(GpuSprite* sprites, int count, float eye);
+
 // A bang close by covers every pixel five times over and more, which costs far too much at full size. So a renderer
 // draws in three steps, each a part of one list:
 //  1. what lies flat, such as ripples and bullet marks, the farthest first;

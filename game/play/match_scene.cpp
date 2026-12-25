@@ -412,7 +412,7 @@ void MatchScene::act_out(const Session& session) {
                 skip.all_bodies = true;
                 RayHit wall;
                 const bool still = session.solids().ray(e.at + e.direction * 0.04f, -e.direction, 0.08f, skip, wall);
-                if (!still || !wall.see_through) effects_->impact(e.at, e.direction, e.material, still);
+                if (!still || !wall.see_through) effects_->impact(e.at, e.direction, e.material, e.detail, still);
                 break;
             }
             case What::kPropPopped:
@@ -427,7 +427,7 @@ void MatchScene::act_out(const Session& session) {
             }
             case What::kFlashUsed:
                 clutter_->burst(e.at, 3, 5);
-                effects_->bang(e.at + float3(0, 0.4f, 0), floor_below(session, e.at + float3(0, 0.2f, 0)));
+                effects_->bang(e.at + float3(0, 0.4f, 0), floor_below(session, e.at + float3(0, 0.2f, 0)), soften_flashes);
                 break;
             default: break;
         }

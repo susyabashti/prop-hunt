@@ -346,7 +346,7 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
             const half much = window * window * saturate(dot(half3(n), d) * rsqrt(d2)) / (d2 + 0.02h) - 0.02h / max(bright.x, 1.h);
             if (much > 0) {
                 const float3 lit = float3(bright * (much * flash_passes(f.flashes[i], -d)));
-                flash += lit * (f.flashes[i].colour.w / max(f.flashes[i].colour.w + lit.x, 1e-4f));
+                flash += lit * held_back(lit.x, f.flashes[i].colour.w);
             }
         }
         colour += flash * float3(s.diffuse + 0.5h * s.f0) / M_PI_F;

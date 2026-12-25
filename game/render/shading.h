@@ -26,6 +26,11 @@ struct Surface {
 PH_FN float sq(float x) { return x * x; }
 PH_FN float fifth_power(float x) { return sq(sq(x)) * x; }
 PH_FN float luminance(float3 c) { return dot(c, float3(0.2126f, 0.7152f, 0.0722f)); }
+// What part of a light to keep so that it never gets above `most`. Up to half of that it changes next to nothing.
+PH_FN float held_back(float light, float most) {
+    float over = sq(light / max(most, 1e-4f));
+    return 1.f / sqrt(sqrt(1.f + sq(over)));
+}
 
 // GGX highlight shape.
 PH_FN float ggx_distribution(float n_h, float a) {
