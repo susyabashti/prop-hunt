@@ -18,12 +18,12 @@ The program is inside the app at `Contents/MacOS/A Fistful of Props`.
 | `--screenshot out.png` | Draws one picture without a window. Add `--at 0..1` for the place along the camera tour and `--size 1920x1200` |
 | `--benchmark` | Times the camera tour without a window. Add `--report out.json`. `tools/benchmark.sh` wraps this |
 | `--display-test 8` | Runs the tour in a real window for 8 seconds and reports late frames. The window must stay visible |
-| `--input-test` | Sends key, mouse and resize events through the window and checks the result |
+| `--input-test` | Sends key, mouse and resize events through the window, walks through the menus and checks the result |
 | `--light-check` | Draws plain shapes at each time of day and compares their colours with the approved art book |
 | `--load budget` | Uses the dense version of the scene with any of the above |
 | `--phase hunt` | Uses the light of one phase: `hiding`, `hunt` or `frenzy` |
 | `--screen lobby` | With `--screenshot`, draws one menu or in-match screen over the picture. `all` draws every screen into a folder. With `--benchmark`, times one. Without either, opens the window there |
-| `--text-size 2`, `--solid` | With `--screen`, uses the largest text, or panels that are not see-through |
+| `--text-size 2`, `--solid`, `--controller` | With `--screen`, uses the largest text, panels that are not see-through, or controller hints |
 | `--light-card` | With `--screenshot`, draws the plain shapes used by `--light-check` |
 | `--from hunt --after 1.5` | With `--screenshot` and `--phase`, draws the change of light part way through |
 
