@@ -27,7 +27,7 @@ int main(int argc, char** argv) {
     const auto paths = std::make_shared<const Paths>(map.rules);
     int rounds = 0, hunters = 0, pops = 0, popped_tier[4] = {}, decoys = 0, changes = 0, dropped = 0, flashes = 0, shots = 0, on_target = 0;
     double hunt_seconds = 0, life = 0, worst_ms = 0, total_ms = 0;
-    long steps = 0;
+    long steps = 0, walking = 0, stuck = 0, in_the_air = 0;
     for (int m = 0; m < matches; ++m) {
         BotMatch game(map.rules, paths, rules, (seed * 1000 + uint32_t(m)) * 7919 + 1, skill);
         Tick hunt_began = 0;
@@ -38,6 +38,14 @@ int main(int argc, char** argv) {
             worst_ms = std::max(worst_ms, ms);
             total_ms += ms;
             ++steps;
+            if (const Stage s = game.match.round().stage; s == Stage::kHunt || s == Stage::kFrenzy)
+                for (size_t i = 0; i < game.bots.size(); ++i) {
+                    const Actor& a = game.match.players()[i].actor;
+                    if (!a.alive || a.team != Team::kHunters || !game.bots[i].walking()) continue;
+                    ++walking;
+                    stuck += length(float2(a.motion.velocity.x, a.motion.velocity.z)) < 0.5f;
+                    in_the_air += !a.motion.grounded;
+                }
             for (const Event& e : game.match.events()) {
                 if (e.what == What::kStageBegan && Stage(e.detail) == Stage::kHunt) hunt_began = game.match.now();
                 if (e.what == What::kStageBegan && (Stage(e.detail) == Stage::kRoundOver || Stage(e.detail) == Stage::kMatchOver)) {
@@ -59,5 +67,6 @@ int main(int argc, char** argv) {
     printf("%d matches, %d rounds. Hunters won %.0f%%. A hunt lasted %.0f s, a popped Prop %.0f s.\n", matches, rounds, 100 * hunters / r, hunt_seconds / r, life / std::max(pops, 1));
     printf("Each round: %.1f of %d Props popped (large %.1f, medium %.1f, tiny %.1f), %.0f shots, %.0f hits, %.1f decoys dropped, %.1f popped, %.1f form changes, %.1f flashes.\n", pops / r,
            rules.team_size, popped_tier[1] / r, popped_tier[2] / r, popped_tier[3] / r, shots / r, on_target / r, dropped / r, decoys / r, changes / r, flashes / r);
+    printf("While going somewhere, Hunters were stuck %.1f%% of the time and in the air %.1f%%.\n", 100 * double(stuck) / double(std::max(walking, 1l)), 100 * double(in_the_air) / double(std::max(walking, 1l)));
     printf("One step took %.3f ms on average and %.2f ms at worst, bots included.\n", total_ms / double(steps), worst_ms);
 }

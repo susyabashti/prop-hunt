@@ -55,15 +55,20 @@ inline float3& operator+=(float3& a, float3 b) { return a = a + b; }
 inline float3& operator*=(float3& a, float s) { return a = a * s; }
 
 using std::abs;
-using std::acos;
-using std::cos;
-using std::exp;
 using std::exp2;
 using std::floor;
 using std::pow;
-using std::sin;
 using std::sqrt;
-using std::tan;
+
+// Every system's own versions of these round a little differently. The match uses these instead, so that
+// it plays out the same on every machine. Correct to the last digit or the one before it.
+float sin(float radians);
+float cos(float radians);
+float tan(float radians);
+float asin(float v);
+float acos(float v);
+float atan2(float y, float x);
+float exp(float v);
 
 inline float max(float a, float b) { return a > b ? a : b; }
 inline float min(float a, float b) { return a < b ? a : b; }

@@ -2,15 +2,17 @@
 
 #include <algorithm>
 
+#include "sim/map_file.h"
+
 namespace ph {
 namespace {
 
 constexpr float kSteepest = 88 * kPi / 180;
 constexpr double kKeepTrying = 55;      // Seconds. The server keeps the place for 60.
 
-ServerOptions options_for(const MatchSetup& setup) {
+ServerOptions options_for(const MatchSetup& setup, Map map) {
     ServerOptions o;
-    o.map = setup.map;
+    o.map = std::move(map);
     o.rules.team_size = std::clamp(setup.team_size, 1, kMaxPlayers / 2);
     o.seed = setup.seed;
     o.bot_skill = setup.bot_skill;
@@ -19,8 +21,10 @@ ServerOptions options_for(const MatchSetup& setup) {
 
 }  // namespace
 
-Session::Session(const PlayerCard& card) : card_(card) { wish_.loadout = last_wish_.loadout = card.loadout; }
-Session::~Session() = default;
+Session::Session(const PlayerCard& card, const std::string& content) : card_(card), content_(content) { wish_.loadout = last_wish_.loadout = card.loadout; }
+Session::~Session() {
+    if (client_ && !hosted_) client_->say_goodbye();
+}
 
 std::unique_ptr<Session> Session::practice(const PlayerCard& card, const MatchSetup& setup) {
     std::unique_ptr<Session> s = host(card, setup, nullptr);
@@ -29,15 +33,20 @@ std::unique_ptr<Session> Session::practice(const PlayerCard& card, const MatchSe
 }
 
 std::unique_ptr<Session> Session::host(const PlayerCard& card, const MatchSetup& setup, std::unique_ptr<ServerLink> far) {
-    std::unique_ptr<Session> s(new Session(card));
-    s->hosted_ = std::make_unique<HostedMatch>(options_for(setup), std::move(far));
+    std::unique_ptr<Session> s(new Session(card, setup.content));
+    MapFile map;
+    if (!find_map(setup.content, setup.map, map, s->problem_)) {
+        s->state_ = State::kOver;
+        return s;
+    }
+    s->hosted_ = std::make_unique<HostedMatch>(options_for(setup, std::move(map.rules)), std::move(far));
     s->connect_ = [hosted = s->hosted_.get()] { return hosted->join(); };
     s->connect();
     return s;
 }
 
-std::unique_ptr<Session> Session::join(const PlayerCard& card, Connect connect) {
-    std::unique_ptr<Session> s(new Session(card));
+std::unique_ptr<Session> Session::join(const PlayerCard& card, const std::string& content, Connect connect) {
+    std::unique_ptr<Session> s(new Session(card, content));
     s->connect_ = std::move(connect);
     s->connect();
     return s;
@@ -54,7 +63,7 @@ void Session::connect() {
     hello.name = card_.name;
     hello.loadout = wish_.loadout;
     hello.token = token_;
-    client_ = std::make_unique<Client>(std::move(link), hello);
+    client_ = std::make_unique<Client>(std::move(link), hello, content_);
     last_wish_ = {};
     last_wish_.loadout = wish_.loadout;
     lives_ = 0;
@@ -66,6 +75,15 @@ void Session::take_side(int side) {
         w.side = int8_t(side);
         client_->wish(w);
     }
+}
+
+void Session::change_side() {
+    if (has_picture()) take_side(client_->roster()[size_t(client_->player())].side ^ 1);
+}
+
+void Session::set_card(const PlayerCard& card) {
+    card_.skins = card.skins;
+    card_.loadout = wish_.loadout = card.loadout;
 }
 
 Input Session::next_input() {
@@ -101,7 +119,7 @@ void Session::advance(double seconds, const FrameInput& input) {
     const Client::State now = client_->state();
     if (now == Client::State::kRefused) {
         state_ = State::kOver;
-        problem_ = client_->refusal() == Refusal::kFull ? "This match is full." : client_->refusal() == Refusal::kOtherVersion ? "The host has a different version of the game." : "The match has ended.";
+        problem_ = client_->refusal() == Refusal::kFull ? "This match is full." : client_->refusal() == Refusal::kOtherVersion ? "The host has a different version of the game." : "The host has ended the match.";
         return;
     }
     if (now == Client::State::kLost || (state_ == State::kPlaying && client_->silent_for() > 8)) {

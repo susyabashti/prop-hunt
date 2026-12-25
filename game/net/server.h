@@ -11,7 +11,7 @@
 namespace ph {
 
 struct ServerOptions {
-    MapId map = MapId::kVillage;
+    Map map = make_plaza();
     Rules rules;
     uint64_t seed = 1;             // Must be hard to guess for a public match.
     bool bots = true;              // Fill empty places.
@@ -25,6 +25,8 @@ public:
 
     // Call 60 times a second.
     void step();
+    // Tells everyone that the match is over for good. Nothing works after this.
+    void close();
 
     Match& match() { return match_; }
     const Match& match() const { return match_; }

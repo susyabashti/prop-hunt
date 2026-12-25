@@ -110,14 +110,15 @@ struct HudSound {
 };
 
 struct HudState {
-    bool in_match = false;
+    bool in_match = false;           // Not in the lobby.
     Stage stage = Stage::kWaiting;
     float seconds_left = 0;          // In this stage. During the hunt it counts through the frenzy to the end of the round.
+                                     // Below 0 in a lobby that waits for someone.
     float stage_age = 0;             // Seconds since this stage began.
     std::string map_name;
     int round = 0, wins_needed = 4;
     int my_wins = 0, their_wins = 0;
-    Team team = Team::kNone;
+    Team team = Team::kNone;         // In the lobby, what you start as.
     int props_hiding = 0, props_total = 0;
     bool alive = false;
     std::string watching;            // The teammate you follow after popping.

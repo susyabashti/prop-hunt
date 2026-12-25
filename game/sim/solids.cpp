@@ -138,6 +138,7 @@ struct Solids::Geometry {
     std::vector<JPH::RefConst<JPH::Shape>> movers;  // What moves around.
     JPH::RefConst<JPH::Shape> map;
     std::vector<Material> materials;
+    std::vector<bool> see_through;
     JPH::Mat44 map_place = JPH::Mat44::sIdentity();
 };
 
@@ -160,6 +161,7 @@ Solids::Solids(const std::vector<StaticSolid>& map, const std::vector<SolidShape
     for (const StaticSolid& s : map) {
         JPH::RefConst<JPH::Shape> shape = build(s.shape, geometry_->materials.size());
         geometry_->materials.push_back(s.material);
+        geometry_->see_through.push_back(s.see_through);
         const JPH::Quat turn = to_jolt(s.pose.turn);
         all.AddShape(to_jolt(s.pose.position) + turn * JPH::Vec3(0, s.shape.size.y * 0.5f, 0), turn, shape);
     }
@@ -258,7 +260,9 @@ bool Solids::ray(float3 from, float3 direction, float length, const Skip& skip, 
             hit.point = from + direction * nearest;
             hit.normal = from_jolt(geometry_->map->GetSurfaceNormal(found.mSubShapeID2, ray.GetPointOnRay(found.mFraction)));
             hit.body = 0;
-            hit.material = geometry_->materials[geometry_->map->GetSubShapeUserData(found.mSubShapeID2)];
+            const size_t which = geometry_->map->GetSubShapeUserData(found.mSubShapeID2);
+            hit.material = geometry_->materials[which];
+            hit.see_through = geometry_->see_through[which];
         }
     }
     for (const Body& b : bodies_) {
