@@ -87,7 +87,6 @@ def pieces():
     wv = sew.nearest(x, y, vest["W"])[0]
     out.append(a.Piece("vest", y, T, hv, a.tidy((m[:, 1] > np.interp(m[:, 2], *SIDE)).astype(int), T), p_vest, 1.15, W=wv))
     v, f = sew.rim(y, T, c.normals(y, T), 0.0070)
-    bound = v, a.tris(f)
     out.append(a.Piece("vest edge", v, f, a.hi(v, f), np.zeros(2 * len(f), int), p_binding, 0.7, W=sew.nearest(y, v, wv)[0]))
     vt = c.bvh(x, F)
     soft = gear.nearest_weights((vest["x"], vest["W"]), (whole[shirt["arm"] < 0.4], shirt["W"][shirt["arm"] < 0.4]), (trousers["x"], trousers["W"]))
@@ -134,8 +133,8 @@ def pieces():
         us, vs = np.linspace(-1, 1, 8), np.linspace(0, 1, 9)
         for v_ in vs:
             for u in us:
-                z = neck[2] - 0.078 - 0.112 * v_
-                x_ = k * (0.112 + 0.004 * v_ + u * 0.030)
+                z = neck[2] - 0.092 - 0.106 * v_
+                x_ = k * (0.1115 + u * 0.0262)
                 q, n = min((k_.ray_cast(Vector((x_, -1, z)), Vector((0, 1, 0)))[:2] for k_ in (vt, tree)), key=lambda t: t[0].y if t[0] is not None else 9)
                 e = min(1 - abs(u), 2 * v_, 2 * (1 - v_))
                 g.append(np.array(q) + np.array(n) * (0.0075 * step(0.0, 0.16, e) + 0.0006))
@@ -221,8 +220,10 @@ def pieces():
     line = tailor.front_edge(whole, shirt["F"], neck)
     pads = [(PAD[s][0].reshape(-1, 3), shapes.grid(8, 9, closed=False) if s == "l" else shapes.grid(8, 9, closed=False)[:, ::-1]) for s in "lr"]
     pads = [(v, f if c.normals(v, f)[:, 1].mean() < 0 else f[:, ::-1]) for v, f in pads]
-    x, F, al, q = tailor.collar(line, tailor.Under((whole, shirt["F"]), (vest["x"], vest["F"]), bound, *pads), neck, wide=0.056, point=0.080, start=0.095, stand=0.030, lean=30, lift=0.0068, seed=2)
-    y, T = a.lighter(x, F, 760)
+    top = vest["x"][(np.abs(vest["x"][:, 0]) < 0.11) & (vest["x"][:, 2] > neck[2] - 0.03)]
+    slope = tailor.swell(whole, shirt["F"], vest["x"], vest["F"], sew.loop(vest["x"], vest["F"], top[np.abs(top[:, 0]).argmin()]))
+    x, F, al, q = tailor.collar(line, tailor.Under((slope, shirt["F"]), *pads), neck, wide=0.066, point=0.084, start=0.095, stand=0.030, lean=24, lift=0.0055, seed=2)
+    y, T = a.lighter(x, F, 860)
     out.append(a.Piece("collar", y, T, a.hi(x, F, al=al.astype(np.float32), q=q.astype(np.float32)), np.zeros(len(T), int), p_collar, 1.0, W=soft(y, 0.05)))
 
     # ---- boots
@@ -313,8 +314,8 @@ def p_shirt(t):
     front = np.where(fr, np.abs(np.abs(x) - 0.0155), 9)
     yoke = np.where((t.N[:, 1] > 0.2) & (arm < 0.4), np.abs(z - n[2] + 0.105 + 0.10 * np.abs(x)), 9)
     k, g = np.zeros(len(x), np.float32), np.zeros(len(x), np.float32)
-    seam = np.where(arm > 0.35, t.seam, 9)
-    for d, s_ in ((front, z), (yoke, x), (seam, V)):
+    seam, round_ = tailor.armhole_seam(t.Q, arm, CUT["B"])
+    for d, s_ in ((front, z), (yoke, x), (seam, round_)):
         for at in (0.0024, 0.0064):
             kk, gg = st.stitch(d, s_, at, 0.0030, 0.0007)
             k, g = np.maximum(k, kk), np.maximum(g, gg)

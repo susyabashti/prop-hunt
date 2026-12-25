@@ -14,6 +14,8 @@ source file.
 | `girth.py` | Measures a body with a tape, and makes one to given sizes |
 | `human.py`, `head.py`, `face.py`, `hair.py`, `skinpaint.py` | The person: body shape, head, teeth and expressions, hair, skin |
 | `cloth.py`, `pbd.py`, `fit.py`, `shapes.py`, `sew.py` | The clothes: patterns, a small cloth solver, boots, hats and small parts |
+| `tailor.py`, `gear.py`, `fingers.py` | Clothes any Hunter can wear: shirt, collar, trousers, vest and shoes; belts, pouches, straps, chains and laces; gloves with and without fingers |
+| `shell.py` | Masks and knitted hoods: a flat pattern with holes, laid round the head |
 | `stuff.py`, `tex.py`, `assemble.py` | Materials painted per texel, texture tools, panels and texture space |
 | `skel.py`, `rig.py` | Skeleton, weights, standing pose, occlusion and export |
 | `moves/` | Every movement: standing, steps, jumps, and what the hands do with each weapon |
@@ -25,6 +27,8 @@ source file.
 | Nonna | Approved, in the game's content |
 | The Tinker | Approved, in the game's content |
 | The Harbormaster | Approved, in the game's content |
+| The Gatecrasher | Waiting for approval, not in the game's content |
+| The Detective | Waiting for approval, not in the game's content |
 
 Once a look is approved, `tools/release.py <id>` copies the finished file to [`content/characters/`](../../content/characters/)
 and writes what the game needs to know about it in `hunters.json`. The `game_tests` check every Hunter listed there.
@@ -62,7 +66,9 @@ Clothes make a body look thin when they cling. Trousers need 1 to 2 cm of room a
 ## Add a Hunter
 
 1. Copy the folder in `hunters/` that is closest: shirt, vest, trousers and boots are in `marshal`, an apron and
-   rolled sleeves in `tinker`, a jumper, bib and knitted hat in `harbormaster`, a skirt and long gloves in `nonna`.
+   rolled sleeves in `tinker`, a jumper, bib and knitted hat in `harbormaster`, a skirt and long gloves in `nonna`,
+   a hard mask and long hair in `gatecrasher`, a balaclava, a hat with a brim and a load vest in `detective`. The last
+   two are cut with `tailor.py` and `gear.py`, which fit any body.
    Change the name of the folder in the imports and in every `where.load`.
 2. `body.py`: choose the age, `muscle` and `weight` (from 0 to 1), then `SIZE`, then the face. Look at the head
    alone with `tools/bust.py <id> out.png`.
@@ -71,8 +77,12 @@ Clothes make a body look thin when they cling. Trousers need 1 to 2 cm of room a
 4. `sheets.py`: `pieces()` turns the cloth into light game meshes with panels, and one `p_…` function per material
    paints it. Keep the sum below 40,000 triangles: about 10,500 for the head, 7,500 for hair, 2,500 for gloves
    and the rest for clothes.
+   A Hunter with a covered face can add three things: `COVER(H, x)` names the points of the head that nobody sees, so
+   they cost no triangles; `CALM(H)` says how much of each expression is left at every point, so a cheek does not
+   push through a mask; `MOVES` lists the sheets that stretch with the face, such as a balaclava.
 5. `__init__.py`: `NAME`, `STAND`, `GROUND` (how high the soles lift the feet), `WAYS` and `PICKED`.
-6. `build.py <id> --size 1024 --fast`, look, repeat. Then the full build, `tools/check.py` and `tools/facing.py`.
+6. `build.py <id> --size 1024 --fast`, look from every side and from above, repeat. Look again with a weapon at the
+   shoulder (`tools/pose.py`, clip `stand+aim-ak-47`): sleeves and straps that follow the wrong bone only show there. Then the full build, `tools/check.py` and `tools/facing.py`.
 7. Make the movements, and add the arms for the first-person view in `art/weapons/hands/arm.py`.
 
 Every Hunter is our own design. Pictures from other games show a direction, but faces, masks, patterns, tattoos,
