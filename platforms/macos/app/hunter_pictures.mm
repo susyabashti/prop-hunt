@@ -74,7 +74,7 @@ public:
         behind_ = [device newTextureWithDescriptor:d];
         const uint32_t black = 0xFF000000;
         [behind_ replaceRegion:MTLRegionMake2D(0, 0, 1, 1) mipmapLevel:0 withBytes:&black bytesPerRow:4];
-        const Scene nothing;
+        Scene nothing;
         const GpuFrame frame = make_frame(nothing, nothing.daylight.look(), {}, float(w), float(h), 0, 0, nullptr);
         frame_ = [device newBufferWithBytes:&frame length:sizeof frame options:MTLResourceStorageModeShared];
         pixels_ = [device newBufferWithLength:w * h * 4 options:MTLResourceStorageModeShared];
