@@ -37,14 +37,37 @@ WeaponView::WeaponView(Scene& scene, const StandIns& shapes, const std::vector<s
     for (const StandInWeapon& w : shapes.weapons) weapon = std::max(weapon, w.pieces.size());
     slots_ = Slots(scene, int(weapon) + 5, PuppetKind::kInHand, false);
     hands_.resize(weapon_table().size());
+    models_.resize(hands_.size());
     uint32_t largest = 0;
     for (const auto& m : models) largest = m ? std::max(largest, bend_size(*m)) : largest;
     const BendRoom room = add_bend_room(scene, largest);
     for (size_t i = 0; i < std::min(models.size(), hands_.size()); ++i) {
         if (!models[i]) continue;
-        hands_[i] = std::make_unique<Hands>(scene, add_model(scene, models[i]), &room);
+        models_[i] = add_model(scene, models[i]);
+        hands_[i] = std::make_unique<Hands>(scene, models_[i], &room);
         hands_[i]->put_away(scene);
     }
+}
+
+void WeaponView::expect(Scene& scene, const std::vector<uint8_t>& weapons) {
+    for (size_t i = 0; i < hands_.size(); ++i)
+        if (hands_[i]) rest_model(scene, models_[i], std::find(weapons.begin(), weapons.end(), i) == weapons.end());
+}
+
+void WeaponView::repaint(Scene& scene, int weapon, const Paint& paint) {
+    if (!hands_[size_t(weapon)] || !paint.painting) return;
+    const SceneModel& m = scene.models[models_[size_t(weapon)]];
+    // The weapon's own painting comes before that of the gloves.
+    const auto& pictures = m.model->images;
+    const auto own = std::find_if(pictures.begin(), pictures.end(), [](const ImageFile& i) { return i.painting != nullptr; });
+    if (pictures.end() - own < 3) return;
+    const uint32_t* const places = &m.images[size_t(own - pictures.begin())];
+    for (int i = 0; i < 3; ++i) scene.images[places[i]].painting = paint.painting;
+    for (size_t i = 0; i < m.model->materials.size(); ++i) {
+        GpuMaterial& g = scene.materials[m.first_material + i];
+        if (g.colour_image == places[0] + 1) std::copy(paint.shift.begin(), paint.shift.end(), std::begin(g.shift));
+    }
+    ++scene.repainted;
 }
 
 void WeaponView::act(const Event& e, const Actor& me) {

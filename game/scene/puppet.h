@@ -11,6 +11,16 @@ namespace ph {
 // Everything has to be in the scene before the renderer is made from it.
 uint32_t add_model(Scene& scene, std::shared_ptr<const Model> model);
 
+// A model that nobody will see for now rests, so that its pictures take next to no memory. The renderer gets them in the
+// background after it wakes, and shows small versions until then.
+void rest_model(Scene& scene, uint32_t model, bool resting);
+
+// Adds the model's materials once more, with three other images in place of those that are painted. `first_image` is the
+// place of the first in Scene::images. Returns the place of the first material, for dress_puppet().
+uint32_t add_materials(Scene& scene, uint32_t model, uint32_t first_image);
+// Shows a puppet in a set of its model's materials: SceneModel::first_material, or one from add_materials().
+void dress_puppet(Scene& scene, uint32_t puppet, uint32_t first_material);
+
 enum class PuppetKind {
     kObject,
     kHunter,  // Gets the edge light.

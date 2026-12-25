@@ -40,10 +40,10 @@ bool run_match(const std::vector<std::string>& args, int& code) {
     const Team team = option(args, "--side", "hunter") == "prop" ? Team::kProps : Team::kHunters;
     const std::string content = content_folder(args);
 
-    Outfit you;
-    you.hunter = option(args, "--hunter-is", "marshal");
-    you.gloves.id = option(args, "--gloves", "");
-    for (SkinChoice& s : you.weapons) s.id = option(args, "--finish", ""), s.wear = float(std::atof(option(args, "--wear", "0").c_str()));
+    Kit you;
+    you.outfit.hunter = option(args, "--hunter-is", "marshal");
+    you.outfit.gloves.id = option(args, "--gloves", "");
+    for (SkinChoice& s : you.outfit.weapons) s.id = option(args, "--finish", ""), s.wear = float(std::atof(option(args, "--wear", "0").c_str()));
 
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
     Scene scene;

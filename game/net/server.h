@@ -50,7 +50,7 @@ private:
         std::array<View, kViewsKept> views;
         std::unique_ptr<Knowledge> knowledge;
         Bytes last_roster;
-        std::array<Outfit, kMaxPlayers> told_outfits;  // Empty ones are what everyone starts from.
+        std::array<Kit, kMaxPlayers> told_kits;  // Empty ones are what everyone starts from.
         float talk_left = 0;       // How many messages of talk are still welcome. Fills up at the pace of speech.
         Tick talked_at = 0;
     };

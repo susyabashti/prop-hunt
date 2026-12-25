@@ -1,5 +1,6 @@
 #include "play/match_scene.h"
 
+#include <chrono>
 #include <filesystem>
 #include <future>
 
@@ -94,13 +95,13 @@ float share_on_show(const Session::Camera& camera, uint16_t object, int form, co
     return camera.behind && !followed && crosses(form, pose, camera.at, camera.body) ? kSeeThrough : 1.f;
 }
 
-std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId map, const Outfit* you, Scene& scene, std::string& error) {
+std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId map, const Kit* you, Scene& scene, std::string& error) {
     MapFile file;
     if (!find_map(content, map, file, error)) return nullptr;
     // Every weapon, because you may choose another one at any time. They load while the map does.
     std::vector<Loading> yours, theirs;
     for (int w = 0; you && w < int(weapon_table().size()); ++w) {
-        yours.push_back(load([=](std::string& why) { return first_person_weapon(content, w, you->weapons[size_t(w)], you->gloves, you->hunter, why); }));
+        yours.push_back(load([=](std::string& why) { return first_person_weapon(content, w, you->outfit.weapons[size_t(w)], you->outfit.gloves, you->outfit.hunter, why); }));
         theirs.push_back(load([=](std::string& why) { return carried_weapon(content, w, {}, why); }));
     }
     // And every Hunter, because anyone may join. Who has no movements yet is shown with stand-in shapes.
@@ -110,6 +111,8 @@ std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId
     for (const HunterKind& h : hunters) looking.push_back(std::async(std::launch::async, [h] { return load_look(h); }));
     std::unique_ptr<MatchScene> s(new MatchScene(std::move(file)));
     s->hunters_ = std::move(hunters);
+    s->content_ = content;
+    if (you) s->you_ = *you, s->painted_ = you->outfit.weapons;
     if (!load_map_scene(content, s->map_, scene, error)) return nullptr;
     // Still things come first in a scene, and everything from here on moves.
     const Rules rules;
@@ -126,8 +129,12 @@ std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId
         if (!why.empty()) return error = why, nullptr;
         looks.push_back(std::move(look));
     }
-    s->figures_ = std::make_unique<HunterFigures>(scene, *s->shapes_, kPlayersPerSide, looks, carried);
+    s->figures_ = std::make_unique<HunterFigures>(scene, *s->shapes_, kPlayersPerSide, looks, carried, !you ? PaintedWeapons::Mix() : [content](int weapon, const SkinChoice& finish) {
+        std::string why;
+        return weapon_paint(content, weapon, finish, SeenFrom::kCarried, why);
+    });
     s->weapon_ = std::make_unique<WeaponView>(scene, *s->shapes_, in_hand);
+    if (you) s->weapon_->expect(scene, {you->loadout.weapon, you->loadout.weapon + kWeaponSlots});
     s->effects_ = std::make_unique<Effects>(scene);
     ClutterPlan plan;
     if (!load_clutter(content, map, plan, error)) return nullptr;
@@ -140,7 +147,7 @@ std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId
     return s;
 }
 
-void MatchScene::update(Scene& scene, const Session& session, float seconds) {
+void MatchScene::update(Scene& scene, const Session& session, float seconds, const ShownInFull& in_full) {
     clock_ += seconds;
     const HudState& hud = session.hud();
     if (hud.round != round_) {
@@ -169,12 +176,11 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds) {
         if (e.player == session.my_number()) weapon_->act(e, me);
         else figures_->act(e);
     }
-    if (!hunters_.empty())
-        for (const Client::Figure& f : session.hunters()) figures_->wear(f.player, hunter_of(hunters_, session.outfit(f.player).hunter, f.player));
+    if (!hunters_.empty()) dress(scene, session);
     figures_->update(scene, session.hunters(), seconds, [&](float3 at) {
         RayHit hit;
         return ground_below(session, at + float3(0, 0.5f, 0), 1, hit) ? hit.point.y : at.y;
-    });
+    }, in_full);
     weapon_->update(scene, view.first_person && me.alive ? &me : nullptr, camera_, seconds, hud.stage == Stage::kFrenzy);
     act_out(session);
     show_barrels(session, seconds);
@@ -188,6 +194,35 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds) {
         at = hit.point, normal = hit.normal;
         return true;
     }, [&](float3 from, float3 direction, float length, float3& normal) { return session.solids().light(from, direction, length, normal); });
+}
+
+bool MatchScene::wear(const Kit& you) {
+    if (!(you.outfit.gloves == you_.outfit.gloves) || you.outfit.hunter != you_.outfit.hunter) return false;
+    you_ = you;
+    return true;
+}
+
+// Everyone's looks, and which of them need their pictures in full.
+void MatchScene::dress(Scene& scene, const Session& session) {
+    const int me = session.my_number();
+    for (int p = 0; p < kMaxPlayers; ++p)
+        figures_->wear(p, hunter_of(hunters_, session.kit(p).outfit.hunter, p), session.kit(p), p != me && session.hunts(p));
+    // What you hold, and what you will hold in the next round.
+    std::vector<uint8_t> mine;
+    if (session.hunts(me)) mine.insert(mine.end(), std::begin(you_.loadout.weapon), std::end(you_.loadout.weapon));
+    if (session.me().team == Team::kHunters) mine.insert(mine.end(), std::begin(session.me().loadout.weapon), std::end(session.me().loadout.weapon));
+    weapon_->expect(scene, mine);
+    for (size_t w = 0; w < weapon_table().size(); ++w) {
+        if (mixing_[w].valid()) {
+            if (mixing_[w].wait_for(std::chrono::seconds(0)) == std::future_status::ready) weapon_->repaint(scene, int(w), mixing_[w].get());
+        } else if (!(painted_[w] == you_.outfit.weapons[w])) {
+            painted_[w] = you_.outfit.weapons[w];
+            mixing_[w] = std::async(std::launch::async, [content = content_, w, finish = painted_[w]] {
+                std::string why;
+                return weapon_paint(content, int(w), finish, SeenFrom::kInHand, why);
+            });
+        }
+    }
 }
 
 // --- The ground ---

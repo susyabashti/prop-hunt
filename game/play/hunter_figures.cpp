@@ -31,7 +31,7 @@ float3 measure(const Model& model, StandInWeapon& w) {
 
 }  // namespace
 
-HunterFigures::HunterFigures(Scene& scene, const StandIns& shapes, int most, const std::vector<HunterLook>& looks, const std::vector<std::shared_ptr<const Model>>& carried)
+HunterFigures::HunterFigures(Scene& scene, const StandIns& shapes, int most, const std::vector<HunterLook>& looks, const std::vector<std::shared_ptr<const Model>>& carried, PaintedWeapons::Mix mix)
     : shapes_(shapes), weapons_(shapes.weapons), finished_(shapes.weapons.size()), bodies_(looks.size()), taken_(size_t(most)) {
     // One of everything for each seat. Only one body and one weapon of a seat are ever on show, so they share their room.
     std::vector<BendRoom> body_room, weapon_room;
@@ -45,20 +45,54 @@ HunterFigures::HunterFigures(Scene& scene, const StandIns& shapes, int most, con
             puppets.push_back(add_puppet(scene, added, float4x4(), PuppetKind::kHunter, &room));
             show_puppet(scene, puppets.back(), false);
         }
+        return added;
     };
     bool all_finished = !looks.empty();
     for (size_t i = 0; i < looks.size(); ++i) {
-        if (looks[i].model && looks[i].moves) bodies_[i].moves = looks[i].moves, fill(looks[i].model, body_room, bodies_[i].puppets);
+        if (looks[i].model && looks[i].moves) bodies_[i].moves = looks[i].moves, bodies_[i].model = fill(looks[i].model, body_room, bodies_[i].puppets);
         else all_finished = false;
     }
+    std::vector<uint32_t> models(weapons_.size(), PaintedWeapons::kNone);
     for (size_t i = 0; i < std::min(carried.size(), weapons_.size()); ++i) {
         if (!carried[i]) continue;
         finished_[i].grip = measure(*carried[i], weapons_[i]);
-        fill(carried[i], weapon_room, finished_[i].puppets);
+        models[i] = fill(carried[i], weapon_room, finished_[i].puppets);
     }
+    if (mix) painted_ = PaintedWeapons(scene, std::move(models), most * kWeaponSlots, std::move(mix));
+    for (const Body& b : bodies_)
+        if (b.moves) rest_model(scene, b.model, true);
     size_t pieces = 0;
     for (const StandInWeapon& w : weapons_) pieces = std::max(pieces, w.pieces.size());
     slots_ = Slots(scene, most * int((all_finished ? 0 : 17) + pieces), PuppetKind::kHunter, true);
+}
+
+void HunterFigures::wear(int player, size_t look, const Kit& kit, bool expected) {
+    Guise& g = guises_[size_t(player)];
+    g.look = look;
+    g.expected = expected;
+    if (!(g.kit == kit)) g.kit = kit;
+}
+
+void HunterFigures::keep_pictures(Scene& scene, const std::vector<Client::Figure>& figures, const ShownInFull& in_full) {
+    std::vector<bool> awake(bodies_.size());
+    const auto wake = [&](size_t look) {
+        if (look < awake.size()) awake[look] = true;
+    };
+    wanted_.clear();
+    for (const Client::Figure& f : figures) {
+        if (f.player >= kMaxPlayers) continue;
+        const Guise& g = guises_[f.player];
+        wake(g.look);
+        if (f.weapon < weapons_.size()) wanted_.push_back({f.weapon, g.kit.outfit.weapons[f.weapon]});
+    }
+    for (const Guise& g : guises_) {
+        if (!g.expected) continue;
+        wake(g.look);
+        for (uint8_t w : g.kit.loadout.weapon) wanted_.push_back({w, g.kit.outfit.weapons[w % kMostWeapons]});
+    }
+    for (size_t i = 0; i < bodies_.size(); ++i)
+        if (bodies_[i].moves) rest_model(scene, bodies_[i].model, !awake[i]);
+    painted_.want(scene, wanted_, in_full);
 }
 
 void HunterFigures::act(const Event& e) {
@@ -84,7 +118,8 @@ bool HunterFigures::port(int player, float3& at, float3& velocity) const {
     return true;
 }
 
-void HunterFigures::update(Scene& scene, const std::vector<Client::Figure>& figures, float seconds, const HunterMotion::Ground& ground) {
+void HunterFigures::update(Scene& scene, const std::vector<Client::Figure>& figures, float seconds, const HunterMotion::Ground& ground, const ShownInFull& in_full) {
+    keep_pictures(scene, figures, in_full);
     // Whoever is gone first, so that their place is free for someone new.
     for (size_t i = 0; i < motion_.size(); ++i)
         if (motion_[i].showing && std::none_of(figures.begin(), figures.end(), [&](const Client::Figure& f) { return f.player == i; })) leave(scene, motion_[i]);
@@ -99,7 +134,7 @@ void HunterFigures::update(Scene& scene, const std::vector<Client::Figure>& figu
             m.seat = size_t(free - taken_.begin());
         }
         m.weapon = uint8_t(std::min(size_t(f.weapon), weapons_.size() - 1));
-        const size_t look = looks_of_[f.player];
+        const size_t look = guises_[f.player].look;
         if (look < bodies_.size() && bodies_[look].moves) {
             if (!m.own || m.look != look) m.own = std::make_unique<HunterMotion>(bodies_[look].moves);
             m.look = look;
@@ -110,7 +145,7 @@ void HunterFigures::update(Scene& scene, const std::vector<Client::Figure>& figu
             swap(scene, m.body, kNone);
             move_stand_in(scene, f, m, seconds);
         }
-        hold(scene, m);
+        hold(scene, m, guises_[f.player].kit.outfit.weapons[m.weapon % kMostWeapons]);
     }
     slots_.finish(scene);
 }
@@ -129,11 +164,12 @@ void HunterFigures::leave(Scene& scene, Motion& m) {
     m = Motion();
 }
 
-void HunterFigures::hold(Scene& scene, Motion& m) {
+void HunterFigures::hold(Scene& scene, Motion& m, const SkinChoice& finish) {
     const Finished& model = finished_[m.weapon];
     swap(scene, m.held, model.puppets.empty() ? kNone : model.puppets[m.seat]);
     slots_.add(scene, weapons_[m.weapon].pieces, m.gun);
     if (m.held == kNone) return;
+    if (painted_) dress_puppet(scene, m.held, painted_.materials(scene, m.weapon, finish));
     scene.puppets[m.held].place = m.gun * translation(-model.grip);
     update_puppet(scene, m.held);
 }

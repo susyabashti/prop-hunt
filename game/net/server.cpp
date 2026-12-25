@@ -201,7 +201,7 @@ void Server::welcome(PeerId peer, const Hello& hello) {
         s.input_tick = {};
         s.has_view = 0;
         s.last_roster.clear();
-        s.told_outfits = {};
+        s.told_kits = {};
     } else {
         const std::string name = clean_name(hello.name);
         player = match_.add_player(name);
@@ -297,9 +297,10 @@ void Server::send_to(int player) {
             s.last_roster = std::move(roster);
         }
         for (size_t i = 0; i < outfits_.size(); ++i) {
-            if (outfits_[i] == s.told_outfits[i]) continue;
-            link_.send(s.peer, write_outfit(int(i), outfits_[i]), Delivery::kInOrder);
-            s.told_outfits[i] = outfits_[i];
+            Kit kit{outfits_[i], match_.players()[i].loadout};
+            if (kit == s.told_kits[i]) continue;
+            link_.send(s.peer, write_kit(int(i), kit), Delivery::kInOrder);
+            s.told_kits[i] = std::move(kit);
         }
     }
     std::vector<Event> events;

@@ -7,6 +7,7 @@
 
 #include "net/client.h"
 #include "play/hunter_motion.h"
+#include "play/painted_weapons.h"
 #include "play/stand_ins.h"
 
 namespace ph {
@@ -20,15 +21,17 @@ struct HunterLook {
 class HunterFigures {
 public:
     // `shapes` must outlive this. `most` can be seen at once. `carried` holds a model for each in weapon_table(), and
-    // any of them, or all, may be missing.
-    HunterFigures(Scene& scene, const StandIns& shapes, int most, const std::vector<HunterLook>& looks = {}, const std::vector<std::shared_ptr<const Model>>& carried = {});
+    // any of them, or all, may be missing. `mix` reads their finishes. Without it they stay plain.
+    HunterFigures(Scene& scene, const StandIns& shapes, int most, const std::vector<HunterLook>& looks = {}, const std::vector<std::shared_ptr<const Model>>& carried = {}, PaintedWeapons::Mix mix = {});
 
-    // Which of the looks a player has. It may change at any time.
-    void wear(int player, size_t look) { looks_of_[size_t(player)] = look; }
+    // Which of the looks a player has, and what is on their weapons. It may change at any time. `expected` says that they
+    // may come into sight soon. Only the pictures of those, and of whoever is in sight, are kept in full.
+    void wear(int player, size_t look, const Kit& kit = {}, bool expected = true);
+    void leave_out(int player) { guises_[size_t(player)].expected = false; }
     // Something a Hunter did, to be seen on their figure.
     void act(const Event& event);
     // Each frame: everyone who can be seen. `ground` gives the height of the map under a point.
-    void update(Scene& scene, const std::vector<Client::Figure>& figures, float seconds, const HunterMotion::Ground& ground = {});
+    void update(Scene& scene, const std::vector<Client::Figure>& figures, float seconds, const HunterMotion::Ground& ground = {}, const ShownInFull& in_full = {});
     // Where this player's shots leave from. False if the figure is not showing.
     bool muzzle(int player, float3& at, float3& direction) const;
     // Where empty cases come out, and how fast.
@@ -53,7 +56,8 @@ private:
     // Both move the body and say where the weapon goes.
     void move_model(Scene& scene, const Client::Figure& f, Motion& m, float seconds, const HunterMotion::Ground& ground);
     void move_stand_in(Scene& scene, const Client::Figure& f, Motion& m, float seconds);
-    void hold(Scene& scene, Motion& m);
+    void hold(Scene& scene, Motion& m, const SkinChoice& finish);
+    void keep_pictures(Scene& scene, const std::vector<Client::Figure>& figures, const ShownInFull& in_full);
     void leave(Scene& scene, Motion& m);
     // Puts one puppet on show in place of another.
     static void swap(Scene& scene, uint32_t& now, uint32_t wanted);
@@ -67,10 +71,18 @@ private:
     std::vector<Finished> finished_;
     struct Body {
         std::shared_ptr<const HunterMoves> moves;
+        uint32_t model = kNone;
         std::vector<uint32_t> puppets;         // The same.
     };
     std::vector<Body> bodies_;                 // By look.
-    std::array<size_t, kMaxPlayers> looks_of_ = {};
+    struct Guise {
+        size_t look = 0;
+        Kit kit;
+        bool expected = false;
+    };
+    std::array<Guise, kMaxPlayers> guises_;
+    PaintedWeapons painted_;
+    std::vector<PaintedWeapons::Wanted> wanted_;
     std::vector<bool> taken_;                  // By seat.
     Slots slots_;
     std::array<Motion, kMaxPlayers> motion_;

@@ -5,6 +5,7 @@
 #include <utility>
 #include <vector>
 
+#include "play/armory.h"
 #include "play/hands.h"
 #include "play/stand_ins.h"
 #include "render/view.h"
@@ -17,6 +18,11 @@ public:
     // `shapes` must outlive this. `models` holds a weapon with its hands for each in weapon_table(). Any of them, or all,
     // may be missing.
     WeaponView(Scene& scene, const StandIns& shapes, const std::vector<std::shared_ptr<const Model>>& models = {});
+
+    // Only the weapons you may hold soon keep their pictures in full.
+    void expect(Scene& scene, const std::vector<uint8_t>& weapons);
+    // Puts another finish on one of them. The old one stays on screen until the renderer has the new one.
+    void repaint(Scene& scene, int weapon, const Paint& paint);
 
     // Something you did.
     void act(const Event& event, const Actor& me);
@@ -43,6 +49,7 @@ private:
     const StandIns& shapes_;
     Slots slots_;
     std::vector<std::unique_ptr<Hands>> hands_;  // One for each weapon. Null for a stand-in.
+    std::vector<uint32_t> models_;               // Theirs, in Scene::models.
     Hands* in_use_ = nullptr;
 
     bool holding_ = false;

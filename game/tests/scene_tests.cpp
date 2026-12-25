@@ -4,7 +4,9 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <set>
 #include <string>
+#include <thread>
 
 #include "check.h"
 #include "play/armory.h"
@@ -58,10 +60,10 @@ void shows_the_match(Team team, bool finished) {
     const Littered content;
     Scene scene;
     std::string error;
-    Outfit you;
-    you.hunter = "nonna";
-    you.gloves.id = "quench-gloves";
-    you.weapons[0] = {finish_table()[0].id, 0.2f, 3};
+    Kit you;
+    you.outfit.hunter = "nonna";
+    you.outfit.gloves.id = "quench-gloves";
+    you.outfit.weapons[0] = {finish_table()[0].id, 0.2f, 3};
     const std::unique_ptr<MatchScene> show = MatchScene::create(content.folder, MapId::kVillage, finished ? &you : nullptr, scene, error);
     CHECK(show, "%s", error.c_str());
     if (!show) return;
@@ -74,11 +76,44 @@ void shows_the_match(Team team, bool finished) {
     std::vector<Pose> before;
     for (int i = 0; i < clutter.size(); ++i) before.push_back(clutter.pose(i));
 
+    // How many models may be on show and so have their pictures in full.
+    const auto awake = [&](bool in_hand) {
+        int n = 0;
+        for (size_t m = 0; m < scene.models.size(); ++m)
+            if (!scene.models[m].resting) n += std::any_of(scene.puppets.begin(), scene.puppets.end(), [&](const Puppet& p) { return p.model == m && (in_hand ? scene.instances[p.first_instance].in_hand : scene.instances[p.first_instance].hunter); });
+        return n;
+    };
+    if (finished) CHECK(awake(false) == 0 && awake(true) == kWeaponSlots, "%d Hunters and %d weapons of yours have their pictures before the match", awake(false), awake(true));
+    Kit other = you;
+    other.outfit.hunter = "tinker";
+    CHECK(!show->wear(other), "a Hunter's arms change without a new scene");
+    const auto finish_in_hand = [&](size_t weapon) -> const Painting* {
+        for (const Puppet& p : scene.puppets)
+            if (scene.instances[p.first_instance].in_hand && weapon-- == 0)
+                for (uint32_t i : scene.models[p.model].images)
+                    if (scene.images[i].painting) return scene.images[i].painting.get();
+        return nullptr;
+    };
+    const Painting *first = nullptr, *second = nullptr;
+
     int frames = 0, pictures = 0, most_hunters = 0, armed = 0;
     const bool played = rehearse(content.folder, MapId::kVillage, team, scene, *show, [&](const Session& s, const char* picture) {
         ++frames;
         pictures += picture != nullptr;
         if (!picture && frames % 30) return;
+        if (finished) {
+            // Four Hunters in a round, of whom you see at most three of your own.
+            const int hunt = team == Team::kHunters ? 3 : 4;
+            CHECK(awake(false) > 0 && awake(false) <= hunt, "%d Hunters have their pictures", awake(false));
+            CHECK(awake(true) == (team == Team::kHunters ? kWeaponSlots : 0), "%d weapons of yours have their pictures", awake(true));
+            if (frames == 600) {
+                first = finish_in_hand(0);
+                other = you;
+                other.outfit.weapons[0].id = finish_table()[1].id;
+                CHECK(show->wear(other), "another finish takes a new scene");
+            }
+            if (frames == 1200) second = finish_in_hand(0);
+        }
         // Count what is showing, by the marks that the renderer goes by.
         int plain = 0, hunters = 0, hands = 0;
         for (size_t i = still; i < scene.instances.size(); ++i) {
@@ -99,6 +134,7 @@ void shows_the_match(Team team, bool finished) {
         armed += hands > 0;
     }, error);
     CHECK(played, "%s", error.c_str());
+    CHECK(!finished || (first && second && first != second && first->rules.finish != 0), "the finish did not change in the middle of the match");
     int went = 0;
     for (int i = 0; i < clutter.size(); ++i) {
         const float3 at = clutter.pose(i).position;
@@ -212,12 +248,93 @@ void hunters_have_their_own_models() {
 
 }  // namespace
 
+// Everyone's own finishes, with a renderer that takes a while to paint them.
+void weapons_get_their_finishes() {
+    std::string error;
+    std::vector<std::shared_ptr<const Model>> carried;
+    for (int w = 0; w < int(weapon_table().size()); ++w) carried.push_back(carried_weapon(PH_CONTENT, w, {}, error));
+    Scene scene;
+    const StandIns shapes(scene);
+    HunterFigures figures(scene, shapes, 2, {}, carried, [](int weapon, const SkinChoice& finish) {
+        std::string why;
+        return weapon_paint(PH_CONTENT, weapon, finish, SeenFrom::kCarried, why);
+    });
+    const size_t images = scene.images.size(), materials = scene.materials.size();
+    std::vector<const Painting*> painted(images);
+    const ShownInFull in_full = [&](const Scene& s, uint32_t i) { return painted[i] == s.images[i].painting.get(); };
+
+    std::vector<Client::Figure> seen;
+    const auto play = [&](int frames, bool paints) {
+        for (int i = 0; i < frames; ++i) {
+            figures.update(scene, seen, 1 / 60.f, {}, in_full);
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            for (size_t p = 0; paints && p < images; ++p) painted[p] = scene.images[p].painting.get();
+        }
+    };
+    const auto kit = [&](size_t finish) {
+        static constexpr const char* kFinishes[] = {"krakens-toll", "lantern-dragon", "plaza-tile", "clockmaker", "bonehead", "sapphire", "ruby"};
+        Kit k;
+        for (SkinChoice& s : k.outfit.weapons) s = {kFinishes[finish], 0.1f, 5};
+        return k;
+    };
+    // What the weapon of each figure is painted with. Null while it is plain and small.
+    const auto on_show = [&] {
+        std::vector<const Painting*> all;
+        for (const Puppet& p : scene.puppets) {
+            const Instance& i = scene.instances[p.first_instance];
+            if (!i.shown) continue;
+            const uint32_t image = scene.materials[i.material].colour_image - 1;
+            CHECK(image < images && scene.images[image].painting, "a weapon has no pictures");
+            all.push_back(scene.images[image].users ? scene.images[image].painting.get() : nullptr);
+            if (scene.images[image].users) CHECK(painted[image] == all.back(), "a weapon shows pictures that are not painted yet");
+        }
+        return all;
+    };
+    const auto paintings = [&] {
+        std::set<const Painting*> all;
+        for (const ImageFile& i : scene.images)
+            if (i.users && i.painting) all.insert(i.painting.get());
+        return all.size();
+    };
+
+    play(5, true);
+    CHECK(paintings() == 0, "%zu paintings before anyone came", paintings());
+    figures.wear(1, 0, kit(0)), figures.wear(2, 0, kit(1));
+    play(150, false);
+    CHECK(paintings() == 6, "%zu paintings for two Hunters with three weapons each", paintings());
+    seen.resize(2);
+    seen[0].player = 1, seen[1].player = 2;
+    play(1, false);
+    CHECK(on_show() == std::vector<const Painting*>(2), "a finish shows before it is painted");
+    play(3, true);
+    const std::vector<const Painting*> theirs = on_show();
+    CHECK(theirs.size() == 2 && theirs[0] && theirs[1] && theirs[0] != theirs[1], "two Hunters do not have their own finishes");
+    CHECK(paintings() == 6, "%zu paintings", paintings());
+
+    // Someone with the same taste shares them. Whoever is gone takes theirs along.
+    figures.wear(2, 0, kit(0));
+    play(150, true);
+    const std::vector<const Painting*> same = on_show();
+    CHECK(same.size() == 2 && same[0] == theirs[0] && same[1] == same[0] && paintings() == 3, "%zu paintings for the same finishes", paintings());
+    // A weapon that nobody was told about, and more finishes than there is room for.
+    seen[1].weapon = 1;
+    for (int p = 3; p < 7; ++p) figures.wear(p, 0, kit(size_t(p)));
+    play(200, true);
+    CHECK(on_show()[1] && paintings() == 6, "%zu paintings with six Hunters where two were planned", paintings());
+    for (int p = 0; p < kMaxPlayers; ++p) figures.leave_out(p);
+    seen.clear();
+    play(150, true);
+    CHECK(paintings() == 0, "%zu paintings are left", paintings());
+    CHECK(scene.images.size() == images && scene.materials.size() == materials, "the scene grew");
+}
+
 int main(int argc, char** argv) {
     const std::string part = argc > 1 ? argv[1] : "";
     if (part.empty() || part == "hunter") {
         arms_and_legs_keep_their_length();
         nothing_hides_your_own_prop();
         hunters_have_their_own_models();
+        weapons_get_their_finishes();
         shows_the_match(Team::kHunters, true);
         shows_the_match(Team::kHunters, false);
     }

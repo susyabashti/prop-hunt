@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "anim/clip.h"
+#include "core/bytes.h"
 #include "render/gpu_types.h"
 #include "render/look.h"
 #include "render/sprites.h"
@@ -45,16 +46,21 @@ struct Painting;
 // itself, by the rules in render/paint.h, when a finished weapon or a pair of gloves is loaded.
 struct ImageFile {
     std::string name;
-    std::vector<uint8_t> file;
+    SharedBytes file;
     bool colour = true;  // False when it holds measurements, such as roughness, and not colours.
     std::shared_ptr<const Painting> painting = nullptr;  // Then `file` is empty, and three images in a row share one painting.
     int sheet = 0;                                       // Which of its pictures this is: 0 colour, 1 surface, 2 normal.
+    // In a scene: how many of the models that may be on show use it. At 0 a small version is enough. With neither a file
+    // nor a painting, nothing shows it yet.
+    int users = 1;
 };
 
 // A model whose shapes and materials are in the scene's lists, ready to be placed any number of times.
 struct SceneModel {
     std::shared_ptr<const Model> model;
     uint32_t first_vertex = 0, first_index = 0, first_influence = 0, first_morph = 0, first_material = 0;
+    std::vector<uint32_t> images;  // Their places in Scene::images, in the model's order.
+    bool resting = false;          // See rest_model().
 };
 
 // A placed model that can move and be animated. Has one instance and one mesh for each part of its model.
@@ -77,6 +83,12 @@ struct Scene {
     std::vector<float4> pushes;       // Everything that parts grass, near or far: the middle of its foot and how wide it is.
     std::vector<Aabb> solids;         // What players bump into.
     std::vector<ImageFile> images;
+    // Goes up when the game gave images another painting. To show another finish, change `painting` in all images that
+    // hold the old one, and `shift` in the materials that use them, and raise this once. The old finish stays on screen,
+    // pictures and `shift` together, until the new one has been painted in the background. If it changes again before
+    // that, the last one counts. Images that hold the same Painting object share its pictures. Two objects are painted
+    // twice, even when they say the same, and one that was changed in place is not painted again.
+    uint32_t repainted = 0;
     std::vector<SceneModel> models;
     std::vector<Puppet> puppets;
     std::vector<GpuInfluence> influences;

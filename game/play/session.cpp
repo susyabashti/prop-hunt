@@ -87,6 +87,11 @@ void Session::change_side() {
     if (has_picture()) take_side(client_->roster()[size_t(client_->player())].side ^ 1);
 }
 
+bool Session::hunts(int player) const {
+    const RosterRow& row = client_->roster()[size_t(player)];
+    return row.present && row.side == (client_->round().hunting_side ^ (hud_.stage == Stage::kRoundOver ? 1 : 0));
+}
+
 void Session::set_card(const PlayerCard& card) {
     card_.skins = card.skins;
     card_.loadout = wish_.loadout = card.loadout;

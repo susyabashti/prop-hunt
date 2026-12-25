@@ -279,16 +279,18 @@ bool read_roster(BitReader& in, Roster& roster) {
     return in.ok();
 }
 
-Bytes write_outfit(int player, const Outfit& outfit) {
-    BitWriter out = begin(FromServer::kOutfit);
+Bytes write_kit(int player, const Kit& kit) {
+    BitWriter out = begin(FromServer::kKit);
     out.bits(uint32_t(player), 4);
-    write_outfit(out, outfit);
+    write_loadout(out, kit.loadout);
+    write_outfit(out, kit.outfit);
     return out.bytes();
 }
-bool read_outfit(BitReader& in, int& player, Outfit& outfit) {
+bool read_kit(BitReader& in, int& player, Kit& kit) {
     player = int(in.bits(4));
-    read_outfit(in, outfit);
-    return in.ok() && player < kMaxPlayers;
+    read_loadout(in, kit.loadout);
+    read_outfit(in, kit.outfit);
+    return in.ok() && player < kMaxPlayers && allowed(kit.loadout);
 }
 
 Bytes write_events(Tick tick, const std::vector<Event>& events) {

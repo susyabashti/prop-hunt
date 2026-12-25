@@ -6,7 +6,7 @@
 
 namespace ph {
 
-std::unique_ptr<MatchWorld> MatchWorld::make(id<MTLDevice> device, MTLPixelFormat output, const std::string& content, MapId map, const Outfit& you, std::string& error) {
+std::unique_ptr<MatchWorld> MatchWorld::make(id<MTLDevice> device, MTLPixelFormat output, const std::string& content, MapId map, const Kit& you, std::string& error) {
     const auto began = std::chrono::steady_clock::now();
     auto w = std::make_unique<MatchWorld>();
     w->map = map;
@@ -31,7 +31,7 @@ struct WorldKeeper::State {
     std::unique_ptr<MatchWorld> world;
     bool making = false, started = false;
     std::string problem;
-    std::optional<Outfit> hopeless;  // Looks that could not be made for the map on show.
+    std::optional<Kit> hopeless;  // Looks that could not be made for the map on show.
 };
 
 WorldKeeper::WorldKeeper(id<MTLDevice> device, MTLPixelFormat output, std::string content, Overlay* overlay) : state_(std::make_shared<State>()) {
@@ -55,17 +55,21 @@ std::string WorldKeeper::take_problem() {
     return p;
 }
 
-void WorldKeeper::want(MapId map, const Outfit& you) {
+void WorldKeeper::want(MapId map, const Kit& you) {
     if (state_->making) return;
     if (state_->world && state_->world->map == map) {
         if (state_->world->you == you || state_->hopeless == you) return;
+        if (state_->world->show->wear(you)) {
+            state_->world->you = you;
+            return;
+        }
     } else {
         state_->world.reset();  // Two maps at a time would only take memory.
         state_->hopeless.reset();
     }
     state_->making = state_->started = true;
     const std::shared_ptr<State> state = state_;  // The blocks keep a copy, so the keeper may go while they work.
-    const Outfit looks = you;
+    const Kit looks = you;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         std::string error;
         MatchWorld* made = nullptr;

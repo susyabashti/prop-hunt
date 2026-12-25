@@ -553,7 +553,10 @@ using namespace ph;
     // Once the menus are up, one map is made ahead of time, so that Play rarely has to wait.
     const bool ahead = !_worlds->started() && CACurrentMediaTime() - _began > 1;
     const Profile& profile = _interface->interface().profile;
-    if ((running && running->has_picture()) || ahead) _worlds->want(flow->wanted_map(profile), card_of(profile, "").outfit);
+    if ((running && running->has_picture()) || ahead) {
+        const PlayerCard card = card_of(profile, "");
+        _worlds->want(flow->wanted_map(profile), {card.outfit, card.loadout});
+    }
     const std::string problem = _worlds->take_problem();
     if (!problem.empty() && running) flow->fail(problem), running = nullptr;
     flow->map_on_show(_worlds->world() ? std::optional(_worlds->world()->map) : std::nullopt);

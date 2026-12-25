@@ -97,8 +97,10 @@ public:
     // kNobody when you may not know. Your own steps, shots and form changes are in here too.
     const std::vector<Event>& events() const { return events_; }
     // How a player looks. Yours too, as others see it.
-    const Outfit& outfit(int player) const { return client_->outfit(player); }
+    const Kit& kit(int player) const { return client_->kit(player); }
     int my_number() const { return client_->player(); }
+    // Whether this player is a Hunter in this round or, once it is over, in the next.
+    bool hunts(int player) const;
     const Solids& solids() const { return client_->solids(); }
     double server_now() const { return client_->server_now(); }  // In steps.
 

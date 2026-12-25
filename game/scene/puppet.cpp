@@ -52,13 +52,14 @@ uint32_t add_model(Scene& scene, std::shared_ptr<const Model> model) {
     s.first_morph = uint32_t(scene.morphs.size());
     s.first_material = uint32_t(scene.materials.size());
     // Files often bring the same picture along, such as the arms with every weapon. One copy is enough for all of them.
-    std::vector<uint32_t> pictures;
     for (const ImageFile& image : m.images) {
         const auto same = std::find_if(scene.images.begin(), scene.images.end(), [&](const ImageFile& i) {
             return i.colour == image.colour && i.painting == image.painting && i.sheet == image.sheet && i.file == image.file;
         });
-        pictures.push_back(uint32_t(same - scene.images.begin()) + 1);
-        if (same == scene.images.end()) scene.images.push_back(image);
+        const uint32_t place = uint32_t(same - scene.images.begin());
+        if (same == scene.images.end()) scene.images.push_back(image), scene.images.back().users = 0;
+        ++scene.images[place].users;
+        s.images.push_back(place);
     }
     scene.vertices.insert(scene.vertices.end(), m.vertices.begin(), m.vertices.end());
     scene.indices.insert(scene.indices.end(), m.indices.begin(), m.indices.end());
@@ -67,7 +68,7 @@ uint32_t add_model(Scene& scene, std::shared_ptr<const Model> model) {
     for (const ModelMaterial& material : m.materials) {
         GpuMaterial g = material.values;
         for (uint32_t* image : {&g.colour_image, &g.surface_image, &g.normal_image, &g.glow_image})
-            if (*image) *image = pictures[*image - 1];
+            if (*image) *image = s.images[*image - 1] + 1;
         scene.materials.push_back(g);
     }
     GpuMaterial plain = {};  // For parts without a material of their own.
@@ -78,6 +79,32 @@ uint32_t add_model(Scene& scene, std::shared_ptr<const Model> model) {
     s.model = std::move(model);
     scene.models.push_back(std::move(s));
     return uint32_t(scene.models.size() - 1);
+}
+
+void rest_model(Scene& scene, uint32_t model, bool resting) {
+    SceneModel& m = scene.models[model];
+    if (m.resting == resting) return;
+    m.resting = resting;
+    for (uint32_t image : m.images) scene.images[image].users += resting ? -1 : 1;
+    ++scene.repainted;
+}
+
+uint32_t add_materials(Scene& scene, uint32_t model, uint32_t first_image) {
+    const uint32_t from = scene.models[model].first_material, first = uint32_t(scene.materials.size());
+    for (uint32_t i = 0; i <= scene.models[model].model->materials.size(); ++i) {  // With the plain one at the end.
+        GpuMaterial g = scene.materials[from + i];
+        for (uint32_t* image : {&g.colour_image, &g.surface_image, &g.normal_image, &g.glow_image})
+            if (*image && scene.images[*image - 1].painting) *image = first_image + uint32_t(scene.images[*image - 1].sheet) + 1;
+        scene.materials.push_back(g);
+    }
+    return first;
+}
+
+void dress_puppet(Scene& scene, uint32_t puppet, uint32_t first_material) {
+    const Puppet& a = scene.puppets[puppet];
+    const Model& m = *scene.models[a.model].model;
+    for (size_t p = 0; p < m.parts.size(); ++p)
+        scene.instances[a.first_instance + p].material = first_material + uint32_t(m.parts[p].material >= 0 ? m.parts[p].material : int(m.materials.size()));
 }
 
 uint32_t add_meshes(Scene& scene, const SceneModel& model, const ModelPart& part, Mesh full) {

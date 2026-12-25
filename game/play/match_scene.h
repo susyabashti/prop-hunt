@@ -3,6 +3,7 @@
 // what the session says this player may know.
 #pragma once
 #include <array>
+#include <future>
 #include <memory>
 #include <unordered_map>
 
@@ -25,13 +26,17 @@ float share_on_show(const Session::Camera& camera, uint16_t object, int form, co
 class MatchScene {
 public:
     // Fills an empty scene with a map and everything a match on it can need. The renderer is made from the
-    // scene after this. `you` is how you look, for the weapons and gloves in your own hands. Without it, stand-in shapes
-    // take the place of every weapon and Hunter. Null on failure, and `error` says why.
-    static std::unique_ptr<MatchScene> create(const std::string& content, MapId map, const Outfit* you, Scene& scene, std::string& error);
+    // scene after this. `you` is for the weapons and gloves in your own hands. Without it, stand-in shapes take the
+    // place of every weapon and Hunter. Null on failure, and `error` says why.
+    static std::unique_ptr<MatchScene> create(const std::string& content, MapId map, const Kit* you, Scene& scene, std::string& error);
+
+    // You look different now. False if that takes a new scene, because of other gloves or another Hunter. The finishes of
+    // weapons change in this one, in the background.
+    bool wear(const Kit& you);
 
     // Once a frame, after Session::advance() and only while session.has_picture(). The session has to be
     // playing on this map.
-    void update(Scene& scene, const Session& session, float seconds);
+    void update(Scene& scene, const Session& session, float seconds, const ShownInFull& in_full = {});
     // Where the player looks from. Valid after update().
     const CameraPose& camera() const { return camera_; }
     MapId map() const { return map_.rules.id; }
@@ -68,9 +73,14 @@ private:
     void touch_ground(const Session& session, Footing& f, float3 foot, float radius, float weight, float seconds);
     void act_out(const Session& session);
     void shot(const Session& session, const Event& e);
+    void dress(Scene& scene, const Session& session);
     void show_clutter(Scene& scene, const Session& session, float seconds);
 
     MapFile map_;
+    std::string content_;
+    Kit you_;
+    std::array<SkinChoice, kMostWeapons> painted_;         // The finishes that your own weapons have, or are getting.
+    std::array<std::future<Paint>, kMostWeapons> mixing_;  // Reads what those need.
     PropsOnShow props_;
     std::unique_ptr<StandIns> shapes_;
     std::vector<HunterKind> hunters_;

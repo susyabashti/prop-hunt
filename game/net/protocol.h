@@ -12,7 +12,7 @@ constexpr int kViewsKept = 64;
 constexpr size_t kLargestTalk = 200;    // Bytes of sound in one message. Usually about 60.
 constexpr int kNewObjects = 44;         // The most objects in one update. Keeps it in one network packet.
 
-enum class FromServer : uint8_t { kWelcome, kRefused, kRoster, kEvents, kUpdate, kOutfit, kTalk };
+enum class FromServer : uint8_t { kWelcome, kRefused, kRoster, kEvents, kUpdate, kKit, kTalk };
 enum class FromPlayer : uint8_t { kHello, kWish, kInputs, kGoodbye, kTalk };
 
 struct Hello {
@@ -77,7 +77,7 @@ Bytes write_talk_from(const Talk& talk);                 // From the server.
 Bytes write_welcome(const Welcome& welcome);
 Bytes write_refused(Refusal why);
 Bytes write_roster(const Roster& roster);
-Bytes write_outfit(int player, const Outfit& outfit);
+Bytes write_kit(int player, const Kit& kit);
 Bytes write_events(Tick tick, const std::vector<Event>& events);
 
 FromPlayer kind_from_player(BitReader& in);
@@ -90,7 +90,7 @@ bool read_talk_from(BitReader& in, Talk& talk);
 bool read_welcome(BitReader& in, Welcome& welcome);
 bool read_refused(BitReader& in, Refusal& why);
 bool read_roster(BitReader& in, Roster& roster);
-bool read_outfit(BitReader& in, int& player, Outfit& outfit);
+bool read_kit(BitReader& in, int& player, Kit& kit);
 bool read_events(BitReader& in, Tick& tick, std::vector<Event>& events);
 
 // An update is a view, written as its difference from one the player already has.

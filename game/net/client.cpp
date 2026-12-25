@@ -83,10 +83,10 @@ void Client::read(const Bytes& bytes) {
             if (read_roster(in, roster)) roster_ = roster;
             break;
         }
-        case FromServer::kOutfit: {
+        case FromServer::kKit: {
             int player = 0;
-            Outfit outfit;
-            if (read_outfit(in, player, outfit)) outfits_[size_t(player)] = outfit;
+            Kit kit;
+            if (read_kit(in, player, kit)) kits_[size_t(player)] = kit;
             break;
         }
         case FromServer::kEvents: {
