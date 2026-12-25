@@ -177,7 +177,10 @@ int check_hunters(const std::vector<std::string>& args) {
     bool all = !host->interface().hunter_kinds.empty();
     for (const HunterKind& kind : host->interface().hunter_kinds) {
         @autoreleasepool {
-            host->show_sample("main", true);  // The screen shows the player's Hunter each time that it opens.
+            // The screen shows the player's Hunter each time that it opens, and that one just stands there: only a Hunter
+            // who is picked from the list greets the player.
+            host->show_sample("main", true);
+            host->update(1 / 60.f, pixels);
             host->interface().profile.hunter = kind.id;
             host->show_sample("hunters", true);
             host->update(1 / 60.f, pixels);
