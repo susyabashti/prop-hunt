@@ -51,7 +51,7 @@ void Interface::back() {
     trail_ = trail;
 }
 
-bool Interface::wants_pointer() const { return dialog_ != Dialog::kNone || screen_ != Screen::kMatch || stage_ == Stage::kMatchOver || hunters_wait(); }
+bool Interface::wants_pointer() const { return dialog_ != Dialog::kNone || screen_ != Screen::kMatch || results_ || hunters_wait(); }
 
 void Interface::notify(std::string message) {
     note_ = std::move(message);
@@ -97,7 +97,7 @@ void Interface::handle(const InputEvent& e) {
     }
     if (e.what == InputEvent::What::kLoseFocus) {
         scores_ = talks_ = false;
-        if (screen_ == Screen::kMatch && stage_ != Stage::kMatchOver) show(Screen::kPause);
+        if (screen_ == Screen::kMatch && !results_) show(Screen::kPause);
     }
     if (press && wants_text()) {
         if (e.key == Key::kDelete && !code_.empty()) code_.pop_back();
@@ -149,8 +149,9 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
         show(menu.in_lobby ? Screen::kLobby : Screen::kMain);
     }
     in_lobby_ = menu.in_lobby;
-    if (hud.stage == Stage::kMatchOver && stage_ != Stage::kMatchOver && in_match_) show(Screen::kMatch);  // The result replaces whatever is open.
+    if (up(hud) && !results_ && in_match_) show(Screen::kMatch);  // The result replaces whatever is open.
     stage_ = hud.stage;
+    results_ = up(hud);
     if (menu.problem != problem_) {
         if (!menu.problem.empty()) {
             open(Dialog::kProblem);
@@ -237,7 +238,9 @@ void Interface::draw(Screen screen) {
         case Screen::kSettings: settings_screen(); break;
         case Screen::kPause: pause(); break;
         case Screen::kMatch:
-            if (hud_) match(*hud_);
+            if (!hud_) break;
+            match(*hud_);
+            if (hud_->dark > 0) ui_.paint.fill(whole(), kInk.with(hud_->dark));
             break;
         case Screen::kCount: break;
     }

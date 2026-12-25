@@ -361,6 +361,34 @@ void talking_has_to_be_turned_on() {
     CHECK(s.team_voice == 0, "old settings turn the microphone on");
 }
 
+// The last catch comes before the results of a match. Until those are up, nothing needs the pointer and Escape pauses.
+void results_wait_for_the_last_catch() {
+    Game g;
+    g.open("last-catch");
+    HudState hud = g.match.hud();
+    hud.stage = Stage::kMatchOver;
+    const auto run = [&] {
+        for (int i = 0; i < 40; ++i) g.ui.update(kFrame, g.pixels, g.match.menu(), hud);
+    };
+    run();
+    CHECK(g.ui.screen() == Screen::kMatch && !g.ui.wants_pointer(), "a replay needs no pointer");
+    const size_t during = g.ui.painter().shapes().size();
+    CHECK(shows(g.ui.painter().shapes(), form_picture(hud.replay.form)), "it does not show what they were");
+    hud.dark = 1;
+    run();
+    CHECK(g.ui.painter().shapes().size() == during + 1, "the picture does not go dark");
+    hud.dark = 0;
+    hud.replay = {};
+    run();  // The headline.
+    CHECK(!g.ui.wants_pointer(), "a headline needs no pointer");
+    g.ui.handle({.what = InputEvent::What::kPress, .key = Key::kEscape});
+    run();
+    CHECK(g.ui.screen() == Screen::kPause && g.ui.wants_pointer(), "Escape does not pause");
+    hud.results_age = 0.5f;
+    run();
+    CHECK(g.ui.screen() == Screen::kMatch && g.ui.wants_pointer(), "the results do not come up");
+}
+
 void losing_focus_pauses() {
     Game g;
     g.open("hunter-hunt");
@@ -790,6 +818,7 @@ int main() {
     choices_reach_the_match();
     menus_have_a_picture_behind();
     losing_focus_pauses();
+    results_wait_for_the_last_catch();
     teammates_can_be_muted();
     talking_has_to_be_turned_on();
     codes_can_be_entered();

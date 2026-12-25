@@ -311,18 +311,9 @@ void Interface::hunter_waiting(const HudState& hud) {
     release();
 }
 
-void Interface::hunter_hud(const HudState& hud) {
+// The aim point, and what your shots did.
+void Interface::aiming(const HudHunter& h, bool frenzy) {
     Painter& p = ui_.paint;
-    const HudHunter& h = hud.hunter;
-    const bool frenzy = hud.stage == Stage::kFrenzy;
-    // Looking a weapon over clears the screen. Only its name stays.
-    const float inspect = ui_.glide(Ui::id("inspect"), h.inspecting ? 1 : 0, kPanelIn, kPanelOut);
-    const auto weapons = weapon_table();
-    const HudWeapon& held = h.slots[size_t(std::clamp(h.held, 0, 2))];
-
-    if (frenzy) p.glow(whole(), 150, 30, rgb(0xffaa3c).with(0.5f * saturate(hud.stage_age / 0.6f)));
-    p.push_opacity(1 - inspect);
-    sound_marks(hud, kMiddle);
     if (h.aim < 0.98f) {
         p.push_opacity(1 - h.aim);
         // The gap shows where shots can land: the spread angle as a distance on this screen.
@@ -339,6 +330,26 @@ void Interface::hunter_hud(const HudState& hud) {
         p.text(std::to_string(m.damage), 786, 384 - (ui_.calm ? 0 : 26 * ease_out(m.age / 0.8f)), t);
         p.pop();
     }
+}
+
+// A flash covers everything, the aim point included.
+void Interface::blinding(const HudHunter& h) {
+    if (h.blinded > 0) ui_.paint.fill(whole(), (settings.soften_flashes ? rgb(0x8b8782) : rgb(0xfffdf6)).with(saturate(h.blinded)));
+}
+
+void Interface::hunter_hud(const HudState& hud) {
+    Painter& p = ui_.paint;
+    const HudHunter& h = hud.hunter;
+    const bool frenzy = hud.stage == Stage::kFrenzy;
+    // Looking a weapon over clears the screen. Only its name stays.
+    const float inspect = ui_.glide(Ui::id("inspect"), h.inspecting ? 1 : 0, kPanelIn, kPanelOut);
+    const auto weapons = weapon_table();
+    const HudWeapon& held = h.slots[size_t(std::clamp(h.held, 0, 2))];
+
+    if (frenzy) p.glow(whole(), 150, 30, rgb(0xffaa3c).with(0.5f * saturate(hud.stage_age / 0.6f)));
+    p.push_opacity(1 - inspect);
+    sound_marks(hud, kMiddle);
+    aiming(h, frenzy);
     clock(hud);
     feed(hud);
     team_list(hud);
@@ -414,8 +425,7 @@ void Interface::hunter_hud(const HudState& hud) {
         p.pop();
         release();
     }
-    // A flash covers everything, the aim point included.
-    if (h.blinded > 0) p.fill(whole(), (settings.soften_flashes ? rgb(0x8b8782) : rgb(0xfffdf6)).with(saturate(h.blinded)));
+    blinding(h);
 }
 
 // --- Props ---
@@ -679,14 +689,15 @@ void Interface::prop_popped(const HudState& hud) {
 
 void Interface::match(const HudState& hud) {
     Painter& p = ui_.paint;
-    if (hud.stage == Stage::kMatchOver) return match_over(hud);
+    const bool over = !hud.replay.on && (hud.stage == Stage::kRoundOver || hud.stage == Stage::kMatchOver);
+    if (over && hud.stage == Stage::kMatchOver && hud.results_age >= 0) return match_over(hud);
     if (ui_.pressed(Key::kEscape) || ui_.pressed(Key::kPadMenu)) return ui_.cue(Cue::kOpen), show(Screen::kPause);
-    if (hud.stage == Stage::kRoundOver) return round_over(hud);
+    if (over) return hud.stage == Stage::kMatchOver ? match_over(hud) : round_over(hud);
 
     const float open = ui_.glide(Ui::id("scores"), scores_ ? 1 : 0, 0.12f, 0.1f);
     if (open < 0.99f) {
         p.push_opacity(1 - open);
-        if (!hunters_wait()) {
+        if (!hunters_wait() && !hud.replay.on) {
             // A little shade along the top and bottom keeps small text readable over bright walls.
             const Rect all = whole();
             const float choosing = ui_.glide(Ui::id("choosing"), hud.team == Team::kProps && hud.prop.choosing ? 1 : 0, 0.3f);
@@ -694,7 +705,9 @@ void Interface::match(const HudState& hud) {
             p.box({all.x, all.y, all.w, all.h * 0.18f}, {.fill = kInk.with(0.22f), .fill_low = kInk.with(0), .smooth = true});
             p.box({all.x, all.y + all.h * low, all.w, all.h * (1 - low)}, {.fill = kInk.with(0), .fill_low = kInk.with(mix(0.32f, 0.55f, choosing)), .smooth = true});
         }
-        if (hud.team == Team::kProps) {
+        if (hud.replay.on) {
+            replay(hud);
+        } else if (hud.team == Team::kProps) {
             if (hud.alive) prop_hud(hud);
             else prop_popped(hud);
         } else if (hud.hunter.waiting_to_start) {
