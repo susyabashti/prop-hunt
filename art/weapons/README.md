@@ -11,7 +11,7 @@ six glove skins, the four Hunters' arms, and four wear tiers.
 | File | What it is |
 | :--- | :--- |
 | `roster/<weapon>.py` | One weapon each, built part by part the way the real one is |
-| `roster/holds.py` | Where each palm rests, for every moment a hand touches a weapon |
+| `roster/holds.py` | What each hold is for: where the palm goes and what the fingers have to reach |
 | `roster/moves.py` | What happens and when in every clip, and where the camera is |
 | `roster/rules.py` | Reads the match rules' times from `game/sim/weapons.cpp` and says which clips differ |
 | `kit.py`, `parts.py` | The shapes they are built from: pressed sheets, turned parts, tubes, pins, screws |
@@ -20,7 +20,7 @@ six glove skins, the four Hunters' arms, and four wear tiers.
 | `hands/arm.py`, `hands/drape.py` | The Hunters' forearms and sleeves. Their folds come from a small cloth simulation |
 | `hands/arm_paint.py`, `hands/build_arms.py` | Paints skin, cotton, denim and knit, and writes the arm files |
 | `build.py` | Makes the weapon `.glb` files and bakes their masks |
-| `grips.py` | Closes the fingers round each weapon until they touch. Results: `roster/grips.json` |
+| `grasp.py`, `grips.py` | Fit the hands to each weapon. Results: `roster/grips.json` |
 | `clips.py` | Bakes the animations |
 | `bundle.py` | Joins weapon, hands and clips into one file, to try in the game |
 | `export.py` | Writes everything the game loads to `content/weapons/` |
@@ -86,6 +86,26 @@ pearlescent.
 The Hunters' arms take no finish. They come with their own colour, normal and
 occlusion-roughness-metal textures inside the file.
 
+## How a hold is made
+
+`grasp.py` feels its way round the real shape of a weapon. It moves the palm and every joint until the skin
+touches without sinking in, the fingers reach their goals (the first finger on the trigger, for example), the
+wrist stays as straight as it can and no joint bends further than a person's. It tries many starts, because a
+hand easily gets stuck halfway.
+
+- One set of holds serves every Hunter and glove. It is made for a hand of middling breadth and minds the
+  broadest and the slimmest.
+- A hold that is there already stays, touched up, unless another is clearly better. `--near` only touches up.
+  `python grips.py ak-47:charge` makes one hold again.
+- `front` is where a fingertip lies on the trigger, `pulled` where it lies when the trigger is back. The fire
+  clips go from the hold `grip` to `pull` and back.
+- A thumb bends about its own axis, `THUMB_BACK` in `hands/base.py`. It is not the axis of the fingers.
+- The game's `armory-hands` test checks every weapon with every Hunter's own gloves and sleeves: nothing more
+  than 4 mm deep, which is soft leather giving way, and the first finger within 2 mm of the trigger.
+
+Between two holds a hand moves in a straight line, which often leads through the weapon. `arc` and `loose` in
+`roster/moves.py` swing it out and open the fingers on the way.
+
 ## How a clip works
 
 A clip file holds nodes and animations only, so the same clips drive any glove and any finish. The
@@ -117,7 +137,7 @@ python patterns.py
 python build.py                       # or name the weapons you changed
 HAND_TEXELS=4096 python -m hands.build field driver fingerless work rubber
 python -m hands.build_arms            # or name the Hunters you changed
-python grips.py                       # only after changing a weapon's shape, a hold or the hand
+python grips.py                       # only after changing a weapon's shape, a hold or the hand; 3 minutes
 python clips.py
 python plaza.py env build/plaza.hdr
 python plaza.py backdrop build/plaza.png
@@ -125,7 +145,7 @@ python page/assemble.py --stills      # the finished page is in build/page
 ```
 
 When everything above is made, `python export.py` writes the game's files, in about two minutes. Then run
-the game's `armory-models` and `armory-paint` tests. The second compares average colours with approved
+the game's `armory-models`, `armory-hands` and `armory-paint` tests. The last compares average colours with approved
 ones in `game/tests/approved_looks.inc`, so it fails when a finish no longer looks the way it did.
 
 Serve `build/page` with any static server to open it. Approvals only save on the shared page.
