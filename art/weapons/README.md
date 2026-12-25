@@ -18,6 +18,7 @@ six glove skins, the four Hunters' arms, and four wear tiers.
 | `detail.py` | Fine marks baked into the normal map: seams, welds, stipple, lettering |
 | `hands/` | The hand and five gloves, with their bones, in every size from slim to broad |
 | `hands/arm.py`, `hands/drape.py` | The Hunters' forearms and sleeves. Their folds come from a small cloth simulation |
+| `hands/worn.py` | What they wear on their wrists: a watch and a bracelet, shape and paint |
 | `hands/arm_paint.py`, `hands/build_arms.py` | Paints skin, cotton, denim and knit, and writes the arm files |
 | `build.py` | Makes the weapon `.glb` files and bakes their masks |
 | `grasp.py`, `grips.py` | Fit the hands to each weapon. Results: `roster/grips.json` |
