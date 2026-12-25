@@ -43,17 +43,18 @@ static bool map_option(const std::vector<std::string>& args, MapId& id) {
 }
 
 bool make_scene(const std::vector<std::string>& args, Scene& scene, std::string& error) {
+    MapFile map;
+    MapId id;
     if (!has_option(args, "--map")) {
         scene = make_greybox(option(args, "--load", "greybox") == "budget" ? GreyboxLoad::kFinalArtBudget : GreyboxLoad::kNormal);
-        return true;
-    }
-    MapId id;
-    if (!map_option(args, id)) {
+    } else if (!map_option(args, id)) {
         error = "--map must be village, workshop or harbor";
         return false;
+    } else if (!load_map(content_folder(args), id, map, error) || !load_map_scene(content_folder(args), map, scene, error)) {
+        return false;
     }
-    MapFile map;
-    return load_map(content_folder(args), id, map, error) && load_map_scene(content_folder(args), map, scene, error);
+    scene.full_shapes = has_option(args, "--full-shapes");
+    return true;
 }
 
 // Puts an object in every spot, let down onto what is below, much as a round does.
@@ -458,7 +459,7 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     NSMutableArray* parts = [NSMutableArray array];
     for (int p = 0; p < kPassCount; ++p) [parts addObject:@{@"name" : @(kPassNames[p]), @"ms" : summary(passes[p])}];
     NSDictionary* report = @{
-        @"device" : device.name, @"width" : @(w), @"height" : @(h), @"frames" : @(flowing), @"solo_frames" : @(alone), @"load" : budget ? @"budget" : @"greybox",
+        @"device" : device.name, @"width" : @(w), @"height" : @(h), @"frames" : @(flowing), @"solo_frames" : @(alone), @"load" : @(option(args, "--map", budget ? "budget" : "greybox").c_str()),
         @"cpu_ms" : summary(cpu), @"animation_ms" : summary(animation), @"gpu_ms" : summary(gpu), @"frame_apart_ms" : summary(apart), @"passes" : parts,
         @"most_triangles" : @(triangles), @"most_shadow_triangles" : @(shadow_triangles), @"most_draws" : @(draws), @"lamps" : @(scene.lights.size()),
         @"bake_seconds" : @(renderer->bake_seconds()), @"gpu_memory_mb" : @(double(device.currentAllocatedSize) / 1048576.0),
