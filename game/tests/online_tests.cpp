@@ -477,7 +477,7 @@ void outfits_are_seen() {
     wish.outfit.hunter.clear();
     everyone_sees(1, wish.outfit);
     // Bots are not all the same Hunter.
-    const std::vector<HunterKind> kinds = {{"a", "", ""}, {"b", "", ""}, {"c", "", ""}};
+    const std::vector<HunterKind> kinds = {{.id = "a"}, {.id = "b"}, {.id = "c"}};
     for (int side = 0; side < 2; ++side) {
         std::set<size_t> looks;
         for (int i = 0; i < kMaxPlayers; ++i) {
