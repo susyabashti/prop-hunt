@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 
+#import "audio/microphone.h"
 #import "audio/sound_output.h"
 #import "metal/ui_renderer.h"
 #include "audio/game_audio.h"
@@ -58,6 +59,8 @@ public:
 private:
     void open_output();
     void play_sounds(const std::vector<Request>& asked, float seconds);
+    void use_microphone();
+    void turn_off_voice(std::string why);
     MenuState& own_menu() { return flow() ? flow_->menu() : sample_->menu(); }
 
     NSData* atlas_bytes_;
@@ -75,6 +78,9 @@ private:
     bool aloud_ = false;
     std::string no_output_;                    // Why nothing can be heard.
     std::unique_ptr<GameAudio> audio_;
+    std::unique_ptr<Microphone> microphone_;   // Once somebody talks.
+    bool asking_ = false, may_listen_ = false;
+    std::shared_ptr<bool> here_ = std::make_shared<bool>(true);  // For answers that come later than the end of this.
     std::unique_ptr<SoundOutput> output_;      // Last, so that it is gone before what it plays.
 };
 

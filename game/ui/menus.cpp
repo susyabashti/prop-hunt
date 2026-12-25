@@ -239,14 +239,20 @@ void Interface::lobby_team(Rect r, bool hunters) {
             p.box(row, {.fill = m.you ? kSun : kPaper, .radius = 20, .line = m.you ? 3.f : 0.f});
             ui_.player_badge({row.x + 12, row.y + 9, 48, 48}, player_colour(m.colour), !hunters, 3, 14);
             const float name_y = m.note.empty() ? row.y + 20.5f : row.y + 11;
-            ui_.text_within(m.you ? "You" : m.name, row.x + 74, name_y, 190, display(21));
-            if (!m.note.empty()) ui_.text_within(m.note, row.x + 74, row.y + 34, 190, body(14, m.you ? kInk : kMute, Font::kBody));
+            float x = row.right() - 19;
+            if (m.can_mute) {
+                x -= 44;
+                if (ui_.mute_button(Ui::id("lobby-mute", m.number), {x, row.y + 13, 44, 40}, {72, 66}, 24, m.muted)) ask(Request::What::kMute, m.number);
+                x -= 12;
+            }
             const TextStyle state = body(15, m.ready ? (m.you ? kInk : kReady) : m.you ? kInk : kMute).at(Align::kRight);
-            const std::string_view word = m.ready ? "Ready" : "Not ready";
-            const float w = p.text(word, row.right() - 19, row.y + 22.9f, state);
-            float x = row.right() - 19 - w;
+            x -= p.text(m.ready ? "Ready" : "Not ready", x, row.y + 22.9f, state);
             if (m.ready) x -= 26, p.icon("check", {x, row.y + 23, 20, 20}, state.colour);
-            if (m.talking) p.icon("sound", {x - 34, row.y + 22, 22, 22}, m.you ? kInk : kReady);
+            if (m.talking) x -= 34, p.icon("sound", {x, row.y + 22, 22, 22}, m.you ? kInk : kReady);
+            else if (m.muted) x -= 12, x -= p.text("Muted", x, row.y + 22.9f, body(15, kMute).at(Align::kRight));
+            const float room = min(x - 12 - (row.x + 74), 190.f);
+            ui_.text_within(m.you ? "You" : m.name, row.x + 74, name_y, room, display(21));
+            if (!m.note.empty()) ui_.text_within(m.note, row.x + 74, row.y + 34, room, body(14, m.you ? kInk : kMute, Font::kBody));
         } else if (i == int(players.size())) {
             const Press press = ui_.press(Ui::id("lobby-invite", hunters), row);
             ui_.focus_ring(row, 20, press.focus);

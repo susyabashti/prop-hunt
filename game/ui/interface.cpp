@@ -86,10 +86,19 @@ void Interface::handle(const InputEvent& e) {
     const bool press = e.what == InputEvent::What::kPress, release = e.what == InputEvent::What::kRelease;
     if (press || release) {
         const KeyPair& k = settings.bindings[size_t(Action::kScores)];
-        if (e.key == k.keyboard || e.key == k.second || e.key == k.pad) scores_ = press && screen_ == Screen::kMatch;
+        if (e.key == k.keyboard || e.key == k.second || e.key == k.pad) {
+            scores_ = press && screen_ == Screen::kMatch;
+            if (scores_ && !e.repeat) ui_.forget_focus(), ui_.rows_only = true;  // No row is picked before the first press.
+        }
+        const KeyPair& t = settings.bindings[size_t(Action::kTalk)];
+        if (e.key == t.keyboard || e.key == t.second || e.key == t.pad) {
+            talks_ = press && !wants_text() && waiting_ == Action::kCount;
+            // Not for a controller in the lobby, where the same button moves through the menu.
+            if (talks() && !e.repeat && settings.team_voice == 0 && (screen_ == Screen::kMatch || !is_pad(e.key))) notify("Team voice is off. You can turn it on in Settings, under Sound");
+        }
     }
     if (e.what == InputEvent::What::kLoseFocus) {
-        scores_ = false;
+        scores_ = talks_ = false;
         if (screen_ == Screen::kMatch && stage_ != Stage::kMatchOver) show(Screen::kPause);
     }
     if (press && wants_text()) {
@@ -97,6 +106,20 @@ void Interface::handle(const InputEvent& e) {
         if (e.key == Key::kSpace) return;  // Part of the text, not a press of the button in focus.
     }
     ui_.handle(e);
+}
+
+bool Interface::keeps(const InputEvent& e) const {
+    using W = InputEvent::What;
+    if (wants_pointer()) return e.what == W::kPress;
+    if (!borrows_pointer()) return false;
+    if (e.what == W::kLook) return true;
+    if (e.what != W::kPress) return false;  // What was held before can still be let go.
+    switch (e.key) {
+        case Key::kMouseLeft: case Key::kMouseRight: case Key::kMouseMiddle:
+        case Key::kUp: case Key::kDown: case Key::kReturn:
+        case Key::kPadUp: case Key::kPadDown: case Key::kPadBottom: return true;
+        default: return false;
+    }
 }
 
 // --- Every frame ---
@@ -114,6 +137,8 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
     hud_ = &hud;
     ui_.calm = settings.reduce_motion;
     ui_.solid = settings.solid_panels;
+    ui_.rows_only = screen_ == Screen::kMatch && (scores_ || !wants_pointer());
+    borrows_ = std::any_of(hud.players.begin(), hud.players.end(), [](const HudPlayer& p) { return p.can_mute; });
     ui_.begin(seconds, pixels);
     ui_.paint.set_small_text(screen_ == Screen::kMatch ? 1 : settings.text_scale());
 

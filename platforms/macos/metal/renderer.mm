@@ -6,8 +6,11 @@
 #include <map>
 
 #include "metal/effects_renderer.h"
+#include "metal/finish_painter.h"
 #include "metal/light_file.h"
 #include "metal/pictures.h"
+#include "metal/scene_images.h"
+#include "render/ray_tree.h"
 
 namespace ph {
 
@@ -54,12 +57,14 @@ public:
         if (!make_pipelines(error)) return false;
         if (!effects_.start(device, library_, queue_, MTLPixelFormatRG11B10Float, MTLPixelFormatDepth32Float, 4, kFramesInFlight, &e))
             return fail(error, @"Could not build the effects", e);
+        if (!painter_->start(device, library_, &e)) return fail(error, @"Could not build the painter of finishes", e);
         return true;
     }
 
     bool start(id<MTLDevice> device, NSURL* shaders, const Scene& scene, MTLPixelFormat output, std::string& error) {
-        if (!device.supportsRaytracing) return fail(error, @"This GPU cannot trace rays", nil);
+        if (!PH_RAYS_BY_HAND && !device.supportsRaytracing) return fail(error, @"This GPU cannot trace rays", nil);
         if (!prepare(device, shaders, output, error)) return false;
+        if (PH_RAYS_BY_HAND && !trace_by_hand([shaders URLByDeletingLastPathComponent], error)) return false;
         make_buffers(scene);
         NSURL* resources = shaders.URLByDeletingLastPathComponent;
         @autoreleasepool {  // Lets go of everything that was only needed for loading.
@@ -106,6 +111,7 @@ public:
         const uint32_t slot = slot_;
         slot_ = (slot_ + 1) % kFramesInFlight;
         PerFrame& mine = frames_[slot];
+        change_pictures(scene);
 
         GpuFrame f = make_frame(scene, scene.daylight.look(), pose, width_, height_, seconds, frame_number_, have_previous_ ? &previous_ : nullptr);
         resting_.watch(scene);
@@ -119,7 +125,7 @@ public:
         float around = 0;
         for (int i = 0; i < kPhaseCount; ++i)
             if (const float share = scene.daylight.weight(Phase(i))) around += share * stored_[i].map.at(pose.position);
-        f.post.x *= eye_.adjust(around, light_->brightness, pose.position, seconds - before_);
+        f.post.x *= eye_.adjust(around, f.open_average.w, pose.position, seconds - before_);
         before_ = seconds;
         previous_ = f.view_projection;
         have_previous_ = true;
@@ -157,6 +163,7 @@ public:
             t.gpu_ms = (c.GPUEndTime - c.GPUStartTime) * 1000;
             t.gpu_end = c.GPUEndTime;
             read_timers(samples, tick_ms, bends, drawn, t);
+            if (c.error) NSLog(@"A frame was not drawn: %@", c.error.localizedDescription);
             dispatch_semaphore_signal(in_flight);
             if (done) done(t);
         }];
@@ -171,6 +178,12 @@ public:
     double bake_seconds() const override { return bake_seconds_; }
     bool light_was_stored() const override { return light_was_stored_; }
     bool keep_light(NSURL* file, std::string& error) override { return write_light(queue_, file, stored_, error); }
+    bool in_full(const Scene& scene, uint32_t image) const override { return wanted_.in_full(scene, image); }
+    void catch_up(const Scene& scene) override {
+        if (wanted_.settled(scene)) return;
+        wait_until_idle();
+        for (const auto began = Clock::now(); !wanted_.settled(scene) && ms_since(began) < 20000; [NSThread sleepForTimeInterval:0.002]) change_pictures(scene);
+    }
     void set_overlay(Overlay* overlay) override { overlay_ = overlay; }
 
 private:
@@ -234,6 +247,7 @@ private:
             !(depth_pipeline_ = render_pipeline(@"depth_vertex", @"depth_fragment", MTLPixelFormatRG16Snorm, d32, 1, false, &e)) ||
             !(surface_pipeline_ = render_pipeline(@"surface_vertex", @"surface_fragment", hdr, d32, 4, false, &e)) ||
             !(glass_pipeline_ = render_pipeline(@"surface_vertex", @"glass_fragment", hdr, d32, 4, true, &e)) ||
+            !(hand_pipeline_ = render_pipeline(@"surface_vertex", @"hand_fragment", hdr, d32, 4, false, &e)) ||
             !(hole_shadow_pipeline_ = render_pipeline(@"hole_shadow_vertex", @"hole_shadow_fragment", none, d32, 1, false, &e)) ||
             !(hole_depth_pipeline_ = render_pipeline(@"depth_vertex", @"hole_depth_fragment", MTLPixelFormatRG16Snorm, d32, 1, false, &e)) ||
             !(hole_pipeline_ = render_pipeline(@"surface_vertex", @"hole_fragment", hdr, d32, 4, false, &e)) ||
@@ -281,7 +295,8 @@ private:
     void make_buffers(const Scene& scene) {
         vertices_ = buffer_of(scene.vertices);
         indices_ = buffer_of(scene.indices);
-        materials_ = buffer_of(scene.materials);
+        shown_materials_ = scene.materials;
+        materials_ = buffer_of(shown_materials_);
         std::vector<GpuLight> lights = scene.lights;
         if (lights.empty()) lights.push_back({});
         lights_ = buffer_of(lights);
@@ -330,38 +345,49 @@ private:
     // Things drawn in the same way sit together.
     static int kind_of(const Instance& i) { return i.transparent ? 3 : i.in_hand ? 2 : i.cutout ? 1 : 0; }
 
-    // Loads every picture and makes a list of them that any surface can pick from.
+    // A list of pictures that any surface can pick from.
+    void list_images() {
+        std::vector<MTLResourceID> list;
+        for (id<MTLTexture> t : images_) list.push_back(t.gpuResourceID);
+        pictures_ = buffer_of(list);
+    }
+
+    // Gets every picture, small or in full.
     bool load_images(const Scene& scene, NSURL* packed, std::string& error) {
-        pictures_ = [device_ newBufferWithLength:std::max<size_t>(1, scene.images.size()) * sizeof(MTLResourceID) options:MTLResourceStorageModeShared];
+        list_images();
         if (scene.images.empty()) return true;
         NSError* e = nil;
         const PictureLoader pictures(device_, packed);
         MTLResidencySetDescriptor* d = [MTLResidencySetDescriptor new];
         d.label = @"Pictures";
         d.initialCapacity = scene.images.size();
-        id<MTLResidencySet> set = [device_ newResidencySetWithDescriptor:d error:&e];
-        if (!set) return fail(error, @"Could not keep the pictures in memory", e);
-        const size_t count = scene.images.size();
-        std::vector<id<MTLTexture>> loaded(count);
-        std::vector<NSError*> problems(count);
-        id<MTLTexture> __strong* const textures = loaded.data();
-        NSError* __strong* const problem = problems.data();
-        dispatch_apply(count, DISPATCH_APPLY_AUTO, ^(size_t i) {
-            @autoreleasepool {
-                NSError* why = nil;
-                textures[i] = pictures.load(scene.images[i], &why);
-                problem[i] = why;
-            }
-        });
-        auto* out = static_cast<MTLResourceID*>(pictures_.contents);
-        for (size_t i = 0; i < count; ++i) {
-            if (!loaded[i]) return fail(error, [NSString stringWithFormat:@"Could not read the picture %s", scene.images[i].name.c_str()], problems[i]);
-            out[i] = loaded[i].gpuResourceID;
-            [set addAllocation:loaded[i]];
-        }
-        [set commit];
-        [queue_ addResidencySet:set];  // The queue keeps the set, and the set keeps the pictures.
+        resident_ = [device_ newResidencySetWithDescriptor:d error:&e];
+        if (!resident_ && !PH_RAYS_BY_HAND) return fail(error, @"Could not keep the pictures in memory", e);
+        if (!wanted_.start(device_, painter_, pictures, scene, images_, &e)) return fail(error, @"Could not get the pictures", e);
+        for (id<MTLTexture> t : images_) [resident_ addAllocation:t];
+        [resident_ commit];
+        if (resident_) [queue_ addResidencySet:resident_];
+        list_images();
         return true;
+    }
+
+    // Shows the pictures that came since the last frame. New lists are made instead of changing the old ones,
+    // which the frames on their way still read. The old pictures stay for as long as those need them.
+    void change_pictures(const Scene& scene) {
+        ++drawn_;
+        const auto gone = std::find_if(replaced_.begin(), replaced_.end(), [&](const auto& r) { return drawn_ - r.first < uint64_t(kFramesInFlight); });
+        for (auto r = replaced_.begin(); r != gone; ++r) [resident_ removeAllocation:r->second];
+        const bool fewer = gone != replaced_.begin();
+        replaced_.erase(replaced_.begin(), gone);
+
+        const SceneImages::Change change = wanted_.update(scene, images_, shown_materials_);
+        for (id<MTLTexture> t : change.added) [resident_ addAllocation:t];
+        for (id<MTLTexture> t : change.removed) replaced_.push_back({drawn_, t});
+        if (change.shows) {
+            list_images();
+            materials_ = buffer_of(shown_materials_);
+        }
+        if (fewer || !change.added.empty()) [resident_ commit];
     }
 
     static float4 sphere_of(const Scene& scene, const Instance& i) {
@@ -414,8 +440,26 @@ private:
         if (g1 > g0) tick_ms_ = double(c1 - c0) / double(g1 - g0) * 1e-6;
     }
 
+    // Takes the tracing shaders that need no hardware for it. Only builds with PH_RAY_TRACING off have them.
+    bool trace_by_hand(NSURL* resources, std::string& error) {
+        NSError* e = nil;
+        id<MTLLibrary> library = [device_ newLibraryWithURL:[resources URLByAppendingPathComponent:@"bake-by-hand.metallib"] error:&e];
+        for (NSString* name in @[ @"bake_points", @"bake_reflection" ]) {
+            id<MTLComputePipelineState> p = library ? [device_ newComputePipelineStateWithFunction:[library newFunctionWithName:name] error:&e] : nil;
+            if (!p) return fail(error, @"Could not prepare the light", e);
+            compute_[name.UTF8String] = p;
+        }
+        return true;
+    }
+
     // --- Bounced light, worked out once ---
     void bake(const Scene& scene, const std::array<GpuFrame, kPhaseCount>& frames) {
+        if (PH_RAYS_BY_HAND) {
+            tree_ = buffer_of(make_ray_tree(still_triangles(scene)));
+            for (int i = 0; i < kPhaseCount; ++i) bake_phase(scene, frames[size_t(i)], nil, nil, stored_[i]);
+            tree_ = nil;
+            return;
+        }
         id<MTLCommandBuffer> commands = [queue_ commandBuffer];
         id<MTLAccelerationStructureCommandEncoder> build = [commands accelerationStructureCommandEncoder];
         std::map<uint32_t, uint32_t> slot_of;
@@ -471,7 +515,8 @@ private:
         auto bind_world = [&](id<MTLComputeCommandEncoder> enc, const BakePass& pass) {
             [enc setBuffer:frame offset:0 atIndex:0];
             [enc setBytes:&pass length:sizeof pass atIndex:1];
-            [enc setAccelerationStructure:world atBufferIndex:2];
+            if (tree_) [enc setBuffer:tree_ offset:0 atIndex:2];
+            else [enc setAccelerationStructure:world atBufferIndex:2];
             [enc setBuffer:vertices_ offset:0 atIndex:3];
             [enc setBuffer:indices_ offset:0 atIndex:4];
             [enc setBuffer:frames_[0].instances offset:0 atIndex:5];
@@ -480,6 +525,7 @@ private:
             [enc setBuffer:lights_ offset:0 atIndex:8];
             [enc setBuffer:pictures_ offset:0 atIndex:9];
             for (id<MTLAccelerationStructure> s in shapes) [enc useResource:s usage:MTLResourceUsageRead];
+            if (!resident_ && !images_.empty()) [enc useResources:images_.data() count:images_.size() usage:MTLResourceUsageRead];
             for (NSUInteger i = 0; i < 3; ++i) [enc setTexture:bounce[i] atIndex:i];
         };
         for (uint32_t step = 0; step < kBakeBounces; ++step) {
@@ -766,6 +812,12 @@ private:
         [enc setCullMode:MTLCullModeBack];
     }
 
+    void bind_pictures(id<MTLRenderCommandEncoder> enc) {
+        [enc setFragmentBuffer:pictures_ offset:0 atIndex:3];
+        // GitHub's virtual chip has no residency sets, so there every pass names the pictures it may read.
+        if (!resident_ && !images_.empty()) [enc useResources:images_.data() count:images_.size() usage:MTLResourceUsageRead stages:MTLRenderStageFragment];
+    }
+
     // Still things go into maps that are kept. Each frame starts from a copy of those and adds what moves.
     void draw_shadows(id<MTLCommandBuffer> commands, const ViewDraws (&views)[kViews], std::array<bool, kCameraView>& drawn, PerFrame& mine) {
         for (int i = 0; i < PH_CASCADES; ++i)
@@ -830,7 +882,7 @@ private:
     void issue_holes(id<MTLRenderCommandEncoder> enc, id<MTLRenderPipelineState> pipeline, const ViewDraws& draws, PerFrame& mine) {
         if (draws.holes.empty() && draws.fading.empty() && draws.fading_holes.empty()) return;
         [enc setFragmentBuffer:materials_ offset:0 atIndex:0];
-        [enc setFragmentBuffer:pictures_ offset:0 atIndex:3];
+        bind_pictures(enc);
         const bool main = pipeline == hole_pipeline_;
         if (!draws.fading.empty()) {
             [enc setRenderPipelineState:main ? fading_pipeline_ : depth_pipeline_];
@@ -915,14 +967,18 @@ private:
         [enc setFragmentBuffer:materials_ offset:0 atIndex:0];
         [enc setFragmentBuffer:lights_ offset:0 atIndex:1];
         [enc setFragmentBuffer:mine.frame offset:0 atIndex:2];
-        [enc setFragmentBuffer:pictures_ offset:0 atIndex:3];
+        bind_pictures(enc);
         [enc setFragmentTexture:shadow_ atIndex:0];
         [enc setFragmentTexture:occlusion_ atIndex:1];
         [enc setFragmentTexture:air_total_ atIndex:2];
         for (NSUInteger i = 0; i < 3; ++i) [enc setFragmentTexture:light_->bounce[i] atIndex:3 + i];
         [enc setFragmentTexture:light_->reflection atIndex:6];
+        // The player's own hands come first, because they hide what is behind them.
+        [enc setCullMode:MTLCullModeNone];
+        [enc setRenderPipelineState:hand_pipeline_];
+        issue(enc, draws.hand, mine);
+        [enc setCullMode:MTLCullModeBack];
         [enc setRenderPipelineState:surface_pipeline_];
-        issue(enc, draws.hand, mine);  // First, because it hides what is behind it.
         issue(enc, draws.solid, mine);
         issue_holes(enc, hole_pipeline_, draws, mine);
         [enc setCullMode:MTLCullModeNone];
@@ -980,7 +1036,7 @@ private:
     id<MTLCommandQueue> queue_;
     id<MTLLibrary> library_;
     MTLPixelFormat output_ = MTLPixelFormatInvalid;
-    id<MTLRenderPipelineState> shadow_pipeline_, kept_shadow_pipeline_, depth_pipeline_, surface_pipeline_, glass_pipeline_, hole_shadow_pipeline_, hole_depth_pipeline_, hole_pipeline_, fading_pipeline_, sky_pipeline_, resolve_pipeline_, final_pipeline_;
+    id<MTLRenderPipelineState> shadow_pipeline_, kept_shadow_pipeline_, depth_pipeline_, surface_pipeline_, glass_pipeline_, hand_pipeline_, hole_shadow_pipeline_, hole_depth_pipeline_, hole_pipeline_, fading_pipeline_, sky_pipeline_, resolve_pipeline_, final_pipeline_;
     id<MTLDepthStencilState> shadow_depth_, any_depth_, solid_depth_, clear_depth_;
     std::map<std::string, id<MTLComputePipelineState>> compute_;
     id<MTLBuffer> vertices_, indices_, materials_, lights_, meshes_, influences_, morphs_, pictures_;
@@ -988,6 +1044,13 @@ private:
     id<MTLTexture> colour4_, depth4_, lit_, half_depth_, half_normal_, occlusion_raw_, occlusion_, bloom_, bloom_levels_[kBloomLevels];
     StoredLight stored_[kPhaseCount], blended_, *light_ = nullptr;
     EffectsRenderer effects_;
+    std::vector<id<MTLTexture>> images_;  // One for each of the scene's.
+    id<MTLResidencySet> resident_;        // Keeps those where the graphics chip can reach them.
+    std::shared_ptr<FinishPainter> painter_ = std::make_shared<FinishPainter>();
+    SceneImages wanted_;                  // What those should be.
+    std::vector<GpuMaterial> shown_materials_;
+    std::vector<std::pair<uint64_t, id<MTLTexture>>> replaced_;  // Pictures no longer shown, and since which frame.
+    uint64_t drawn_ = 0;
     PerFrame frames_[kFramesInFlight];
     dispatch_semaphore_t in_flight_;
     std::vector<float4> spheres_;
@@ -1007,6 +1070,7 @@ private:
     float before_ = 0;  // When the last picture was drawn.
     double tick_ms_ = 1e-6, bake_seconds_ = 0;
     bool light_was_stored_ = false;
+    id<MTLBuffer> tree_;  // While tracing by hand: what the rays meet.
 };
 
 }  // namespace

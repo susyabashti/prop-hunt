@@ -16,6 +16,8 @@ add_library(game STATIC
   audio/music.cpp
   audio/room.cpp
   audio/sound_bank.cpp
+  audio/speech_codec.cpp
+  audio/talk.cpp
   audio/voices.cpp
   core/grid.cpp
   core/json.cpp
@@ -29,11 +31,13 @@ add_library(game STATIC
   net/steady.cpp
   net/view.cpp
   play/armory.cpp
+  play/clutter.cpp
   play/effects.cpp play/effects_stage.cpp
   play/hands.cpp
   play/hosted_match.cpp
   play/hud.cpp
   play/hunter_figures.cpp
+  play/painted_weapons.cpp
   play/hunter_motion.cpp
   play/hunters.cpp
   play/match_scene.cpp
@@ -45,6 +49,7 @@ add_library(game STATIC
   render/billow.cpp
   render/eye.cpp
   render/look.cpp
+  render/ray_tree.cpp
   render/view.cpp
   scene/greybox.cpp
   scene/light_card.cpp
@@ -65,6 +70,8 @@ add_library(game STATIC
   sim/weapons.cpp
   ui/atlas.cpp
   ui/catalogue.cpp
+  ui/credits.cpp
+  ui/credits_page.cpp
   ui/dialogs.cpp
   ui/draw.cpp
   ui/hud.cpp
@@ -77,8 +84,9 @@ add_library(game STATIC
   ui/settings_screen.cpp
   ui/ui.cpp)
 target_include_directories(game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+set_source_files_properties(ui/credits_page.cpp PROPERTIES COMPILE_DEFINITIONS PH_VERSION="${PROJECT_VERSION}")
 find_package(Threads REQUIRED)
-target_link_libraries(game PUBLIC Jolt Threads::Threads PRIVATE stb_vorbis)
+target_link_libraries(game PUBLIC Jolt Threads::Threads PRIVATE stb_vorbis opus)
 
 add_executable(game_tests tests/tests.cpp tests/models.cpp tests/maps.cpp)
 target_compile_definitions(game_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
@@ -107,7 +115,7 @@ endforeach()
 
 # The interface tests draw every screen, so they need the letters and icons.
 add_executable(interface_tests tests/interface_tests.cpp)
-target_compile_definitions(interface_tests PRIVATE PH_UI_ATLAS="${PROJECT_BINARY_DIR}/tools/ui_atlas/ui.atlas")
+target_compile_definitions(interface_tests PRIVATE PH_UI_ATLAS="${PROJECT_BINARY_DIR}/tools/ui_atlas/ui.atlas" PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
 target_link_libraries(interface_tests PRIVATE game)
 add_dependencies(interface_tests ui_atlas_file)
 add_test(NAME interface COMMAND interface_tests)
@@ -122,6 +130,10 @@ endforeach()
 add_executable(effects_tests tests/effects_tests.cpp)
 target_link_libraries(effects_tests PRIVATE game)
 add_test(NAME effects COMMAND effects_tests)
+
+add_executable(clutter_tests tests/clutter_tests.cpp)
+target_link_libraries(clutter_tests PRIVATE game)
+add_test(NAME clutter COMMAND clutter_tests)
 
 add_executable(armory_tests tests/armory_tests.cpp)
 target_compile_definitions(armory_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
@@ -142,6 +154,10 @@ foreach(part mixer sounds match)
   add_test(NAME audio-${part} COMMAND audio_tests ${part})
 endforeach()
 
+add_executable(talk_tests tests/talk_tests.cpp)
+target_link_libraries(talk_tests PRIVATE game)
+add_test(NAME talk COMMAND talk_tests)
+
 add_executable(bot_matches ${PROJECT_SOURCE_DIR}/tools/bot_matches.cpp)
 target_link_libraries(bot_matches PRIVATE game)
 
@@ -153,7 +169,9 @@ add_executable(map_check ${PROJECT_SOURCE_DIR}/tools/map_check.cpp)
 target_link_libraries(map_check PRIVATE game)
 add_executable(map_sample ${PROJECT_SOURCE_DIR}/tools/map_sample.cpp)
 target_link_libraries(map_sample PRIVATE game)
-add_test(NAME map-village COMMAND map_check village ${PROJECT_SOURCE_DIR}/content)
+foreach(map village workshop harbor)
+  add_test(NAME map-${map} COMMAND map_check ${map} ${PROJECT_SOURCE_DIR}/content)
+endforeach()
 
 add_executable(motion_tests tests/motion_tests.cpp)
 target_compile_definitions(motion_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")

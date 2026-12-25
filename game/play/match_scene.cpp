@@ -1,10 +1,50 @@
 #include "play/match_scene.h"
 
+#include <chrono>
+#include <filesystem>
+#include <future>
+
+#include "play/armory.h"
+
 namespace ph {
 namespace {
 
 constexpr uint16_t kMyself = 0xFFFF;  // Real objects have smaller numbers.
+constexpr uint32_t kFirstHunter = 0x10000;
+const SolidShape kHunterFeet{SolidShape::Kind::kCylinder, {0.56f, 1.7f, 0.56f}};  // As wide as a stride, and not as the shape that bumps into walls.
 constexpr float kSeeThrough = 0.2f;  // What is left of an object that is in the way.
+
+// A model that is being made on a thread of its own, or why it could not be.
+using Loading = std::future<std::pair<std::shared_ptr<const Model>, std::string>>;
+
+template <class F>
+Loading load(F make) {
+    return std::async(std::launch::async, [make] {
+        std::string why;
+        std::shared_ptr<const Model> model = make(why);
+        return std::pair(std::move(model), std::move(why));
+    });
+}
+
+bool finish(std::vector<Loading>& all, std::vector<std::shared_ptr<const Model>>& models, std::string& error) {
+    for (Loading& l : all) {
+        auto [model, why] = l.get();
+        if (!model) return error = why, false;
+        models.push_back(std::move(model));
+    }
+    return true;
+}
+
+// Empty without movements. With a reason if something is wrong.
+std::pair<HunterLook, std::string> load_look(const HunterKind& kind) {
+    HunterLook look;
+    std::string why;
+    if (!std::filesystem::exists(kind.moves)) return {look, why};
+    const std::shared_ptr<const Model> moves = load_model(kind.moves, why);
+    if (moves) look.model = load_model(kind.model, why);
+    if (look.model) look.moves = read_hunter_moves(*look.model, *moves, why);
+    return {look, look.moves ? "" : why};
+}
 
 // From whole steps to the moment on screen.
 Pose swaying(const Pose& rest, double steps, int player) {
@@ -15,6 +55,13 @@ Pose swaying(const Pose& rest, double steps, int player) {
     o.sways = true;
     const Tick whole = Tick(steps);
     return {rest.position, blend(as_seen(o, whole).turn, as_seen(o, whole + 1).turn, float(steps - double(whole)))};
+}
+
+// The map right below a place. False if there is nothing near.
+bool ground_below(const Session& session, float3 at, float far, RayHit& hit) {
+    Skip skip;
+    skip.all_bodies = true;
+    return session.solids().ray(at, {0, -1, 0}, far, skip, hit);
 }
 
 // Whether the camera is in the object, or so close that it would see inside. Decoys and loose objects do not stop
@@ -48,10 +95,24 @@ float share_on_show(const Session::Camera& camera, uint16_t object, int form, co
     return camera.behind && !followed && crosses(form, pose, camera.at, camera.body) ? kSeeThrough : 1.f;
 }
 
-std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId map, Scene& scene, std::string& error) {
+std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId map, const Kit* you, Scene& scene, std::string& error) {
     MapFile file;
     if (!find_map(content, map, file, error)) return nullptr;
+    // Every weapon, because you may choose another one at any time. They load while the map does.
+    std::vector<Loading> yours, theirs;
+    for (int w = 0; you && w < int(weapon_table().size()); ++w) {
+        yours.push_back(load([=](std::string& why) { return first_person_weapon(content, w, you->outfit.weapons[size_t(w)], you->outfit.gloves, you->outfit.hunter, why); }));
+        theirs.push_back(load([=](std::string& why) { return carried_weapon(content, w, {}, why); }));
+    }
+    // And every Hunter, because anyone may join. Who has no movements yet is shown with stand-in shapes.
+    std::vector<HunterKind> hunters;
+    if (you && (hunters = load_hunter_kinds(content, error)).empty()) return nullptr;
+    std::vector<std::future<std::pair<HunterLook, std::string>>> looking;
+    for (const HunterKind& h : hunters) looking.push_back(std::async(std::launch::async, [h] { return load_look(h); }));
     std::unique_ptr<MatchScene> s(new MatchScene(std::move(file)));
+    s->hunters_ = std::move(hunters);
+    s->content_ = content;
+    if (you) s->you_ = *you, s->painted_ = you->outfit.weapons;
     if (!load_map_scene(content, s->map_, scene, error)) return nullptr;
     // Still things come first in a scene, and everything from here on moves.
     const Rules rules;
@@ -60,18 +121,40 @@ std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId
     if (!s->props_.load(content, map, most, scene, error)) return nullptr;
     for (int i = most - 1; i >= 0; --i) s->free_.push_back(i);
     s->shapes_ = std::make_unique<StandIns>(scene);
-    s->figures_ = std::make_unique<HunterFigures>(scene, *s->shapes_, kPlayersPerSide);
-    s->weapon_ = std::make_unique<WeaponView>(scene, *s->shapes_);
+    std::vector<std::shared_ptr<const Model>> in_hand, carried;
+    if (!finish(yours, in_hand, error) || !finish(theirs, carried, error)) return nullptr;
+    std::vector<HunterLook> looks;
+    for (auto& l : looking) {
+        auto [look, why] = l.get();
+        if (!why.empty()) return error = why, nullptr;
+        looks.push_back(std::move(look));
+    }
+    s->figures_ = std::make_unique<HunterFigures>(scene, *s->shapes_, kPlayersPerSide, looks, carried, !you ? PaintedWeapons::Mix() : [content](int weapon, const SkinChoice& finish) {
+        std::string why;
+        return weapon_paint(content, weapon, finish, SeenFrom::kCarried, why);
+    });
+    s->weapon_ = std::make_unique<WeaponView>(scene, *s->shapes_, in_hand);
+    if (you) s->weapon_->expect(scene, {you->loadout.weapon, you->loadout.weapon + kWeaponSlots});
     s->effects_ = std::make_unique<Effects>(scene);
+    ClutterPlan plan;
+    if (!load_clutter(content, map, plan, error)) return nullptr;
+    std::vector<std::string> files;
+    std::vector<int> which;
+    for (const ClutterKind& k : plan.kinds) files.push_back(k.model);
+    for (const ClutterThing& t : plan.things) which.push_back(t.kind);
+    if (!s->clutter_on_show_.load(files, which, scene, error)) return nullptr;
+    s->clutter_ = std::make_unique<Clutter>(s->map_.rules.solids, std::move(plan));
     return s;
 }
 
-void MatchScene::update(Scene& scene, const Session& session, float seconds) {
+void MatchScene::update(Scene& scene, const Session& session, float seconds, const ShownInFull& in_full) {
     clock_ += seconds;
+    turn_wheels(scene, clock_);
     const HudState& hud = session.hud();
     if (hud.round != round_) {
         round_ = hud.round;
         effects_->clear();
+        clutter_->reset();
         feet_ = {};
     }
     // Morning while the Props hide, midday for the hunt, sunset for the frenzy. Results keep the last light.
@@ -94,10 +177,15 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds) {
         if (e.player == session.my_number()) weapon_->act(e, me);
         else figures_->act(e);
     }
-    figures_->update(scene, session.hunters(), seconds);
-    weapon_->update(scene, view.first_person && me.alive ? &me : nullptr, camera_, seconds, hud.stage == Stage::kFrenzy);
+    if (!hunters_.empty()) dress(scene, session);
+    figures_->update(scene, session.hunters(), seconds, [&](float3 at) {
+        RayHit hit;
+        return ground_below(session, at + float3(0, 0.5f, 0), 1, hit) ? hit.point.y : at.y;
+    }, in_full, view.at);
+    weapon_->update(scene, view.first_person && me.alive ? &me : nullptr, camera_, seconds, hud.stage == Stage::kFrenzy, hud.hunter.waiting_to_start && me.team == Team::kHunters);
     act_out(session);
     show_barrels(session, seconds);
+    show_clutter(scene, session, seconds);
     Skip skip;
     skip.all_bodies = true;  // Pieces fall through objects, which could move away beneath them.
     effects_->update(scene, seconds, [&](float3 from, float3 to, float3& at, float3& normal) {
@@ -109,16 +197,39 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds) {
     }, [&](float3 from, float3 direction, float length, float3& normal) { return session.solids().light(from, direction, length, normal); });
 }
 
+bool MatchScene::wear(const Kit& you) {
+    if (!(you.outfit.gloves == you_.outfit.gloves) || you.outfit.hunter != you_.outfit.hunter) return false;
+    you_ = you;
+    return true;
+}
+
+// Everyone's looks, and which of them need their pictures in full.
+void MatchScene::dress(Scene& scene, const Session& session) {
+    const int me = session.my_number();
+    for (int p = 0; p < kMaxPlayers; ++p)
+        figures_->wear(p, hunter_of(hunters_, session.kit(p).outfit.hunter, p), session.kit(p), p != me && session.hunts(p));
+    // What you hold, and what you will hold in the next round.
+    std::vector<uint8_t> mine;
+    if (session.hunts(me)) mine.insert(mine.end(), std::begin(you_.loadout.weapon), std::end(you_.loadout.weapon));
+    if (session.me().team == Team::kHunters) mine.insert(mine.end(), std::begin(session.me().loadout.weapon), std::end(session.me().loadout.weapon));
+    weapon_->expect(scene, mine);
+    for (size_t w = 0; w < weapon_table().size(); ++w) {
+        if (mixing_[w].valid()) {
+            if (mixing_[w].wait_for(std::chrono::seconds(0)) == std::future_status::ready) weapon_->repaint(scene, int(w), mixing_[w].get());
+        } else if (!(painted_[w] == you_.outfit.weapons[w])) {
+            painted_[w] = you_.outfit.weapons[w];
+            mixing_[w] = std::async(std::launch::async, [content = content_, w, finish = painted_[w]] {
+                std::string why;
+                return weapon_paint(content, int(w), finish, SeenFrom::kInHand, why);
+            });
+        }
+    }
+}
+
 // --- The ground ---
 
 namespace {
 
-// The map right below a place. False if there is nothing near.
-bool ground_below(const Session& session, float3 at, float far, RayHit& hit) {
-    Skip skip;
-    skip.all_bodies = true;
-    return session.solids().ray(at, {0, -1, 0}, far, skip, hit);
-}
 // How far water reaches around a place on it, at least and up to 3 metres.
 float water_around(const Session& session, float3 at) {
     float room = 3;
@@ -180,6 +291,7 @@ void MatchScene::show_barrels(const Session& session, float seconds) {
 
 void MatchScene::show_objects(Scene& scene, const Session& session, float seconds) {
     scene.pushes.clear();
+    movers_.clear();
     for (auto& [id, body] : bodies_) body.here = false;
     for (const Client::Thing& t : session.things()) show(scene, session, t.id, t.form, t.pose, seconds);
     const Actor& me = session.me();
@@ -199,6 +311,7 @@ void MatchScene::show_objects(Scene& scene, const Session& session, float second
         here[size_t(player)] = true;
         scene.pushes.push_back(float4(foot, 0.30f));
         touch_ground(session, feet_[size_t(player)], foot, 0.26f, 0.8f, seconds);
+        movers_.push_back({kFirstHunter + uint32_t(player), kHunterFeet, {foot, {}}, true});
     };
     for (const Client::Figure& f : session.hunters())
         if (f.player < kMaxPlayers) walks(f.player, f.position);
@@ -231,6 +344,7 @@ void MatchScene::show(Scene& scene, const Session& session, uint16_t id, int for
     }
     const float wide = max(size.x, size.z) * 0.5f;
     scene.pushes.push_back(float4(pose.position, wide));
+    movers_.push_back({id, form_table()[size_t(form)].shape(), pose});
     touch_ground(session, b.footing, pose.position, wide, clamp(0.45f + size.x * size.y * size.z * 2, 0.45f, 1.f), seconds);
     if (seconds > 0) b.bounce.update((pose.position.y - b.last.y) / seconds, seconds);
     b.last = pose.position;
@@ -248,6 +362,18 @@ void MatchScene::show(Scene& scene, const Session& session, uint16_t id, int for
     props_.fade(scene, b.slot, b.there);
 }
 
+// The small things that lie about. Nothing about them comes from the server, so they can say no more than what is on
+// screen already.
+void MatchScene::show_clutter(Scene& scene, const Session& session, float seconds) {
+    clutter_->update(seconds, movers_);
+    for (int i = 0; i < clutter_->size(); ++i) {
+        const float3 size = clutter_->kind(i).size;
+        const Pose& at = clutter_->pose(i);
+        const float near = length(at.position + rotate(at.turn, {0, size.y * 0.5f, 0}) - session.camera().at) - 0.5f * max(size.x, max(size.y, size.z));
+        clutter_on_show_.place(scene, i, at, saturate((near - 0.06f) / 0.08f));
+    }
+}
+
 // --- What happened ---
 
 void MatchScene::act_out(const Session& session) {
@@ -257,6 +383,7 @@ void MatchScene::act_out(const Session& session) {
                 shot(session, e);
                 break;
             case What::kImpact: {
+                clutter_->burst(e.at, 0.3f, 2.5f);
                 if (e.hit != HitKind::kScenery) {
                     // The nearest object is the one that was hit. It rattles, glows for a moment, and loses chips.
                     Body* struck = nullptr;
@@ -283,12 +410,14 @@ void MatchScene::act_out(const Session& session) {
             case What::kDecoyPopped: {
                 if (e.detail < 0 || size_t(e.detail) >= form_table().size()) break;
                 const float floor = floor_below(session, e.at);
+                clutter_->burst(e.at, 1.2f, 2.5f);
                 // `direction` points at the shooter, so the pieces fly the other way.
                 if (e.what == What::kPropPopped) effects_->pop(e.at, e.detail, -e.direction, floor);
                 else effects_->pop_decoy(e.at, e.detail, floor);
                 break;
             }
             case What::kFlashUsed:
+                clutter_->burst(e.at, 3, 5);
                 effects_->bang(e.at + float3(0, 0.4f, 0), floor_below(session, e.at + float3(0, 0.2f, 0)));
                 break;
             default: break;
@@ -311,6 +440,7 @@ void MatchScene::shot(const Session& session, const Event& e) {
         RayHit hit;
         const float far = session.solids().ray(e.at, way, w.range, skip, hit) ? hit.distance : w.range;
         effects_->tracer(from, e.at + way * far);
+        clutter_->shot(e.at, way, far, w.pellets > 1 ? 0.8f : 2.5f);
     }
 }
 

@@ -48,6 +48,9 @@ public:
     const Session* session() const { return playing() ? session_.get() : nullptr; }
     Session* session() { return playing() ? session_.get() : nullptr; }
 
+    // In the lobby too: whom you talk to.
+    Session* company() { return session_ && session_->has_picture() ? session_.get() : nullptr; }
+
     // The keys follow this. After popping, a Prop's buttons work like a Hunter's: Fire moves on to the next teammate.
     bool controls_a_prop() const { return playing() && session_->hud().team == Team::kProps && session_->hud().alive; }
 

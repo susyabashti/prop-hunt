@@ -8,13 +8,15 @@ import os
 import tempfile
 
 import bpy
+from mathutils import Matrix
 
 from . import shapes
 from .build import assemble, tris
-from .catalog import PROPS
+from .catalog import CLUTTER, PROPS
 
-SIZE = {1: 2048, 2: 1024, 3: 1024}
-TRIANGLES = {1: 12000, 2: 8000, 3: 5000}  # ceilings from docs/architecture/content-pipeline.md
+# By tier. Tier 0 is the small loose clutter, which is drawn by the dozen.
+SIZE = {0: 256, 1: 2048, 2: 1024, 3: 1024}
+TRIANGLES = {0: 300, 1: 12000, 2: 8000, 3: 5000}  # ceilings from docs/architecture/content-pipeline.md
 
 
 def _only(ob):
@@ -129,9 +131,9 @@ def _collision(body, dims):
 
 
 def bake(slug, folder, spp=16, scale=1.0):
-    d = PROPS[slug]
+    d = PROPS.get(slug) or CLUTTER[slug]
     s = bpy.context.scene
-    ob = assemble(shapes.begin(slug) and _build(d), slug)
+    ob = assemble(shapes.begin(slug) and _build(d), slug, hull=d.get("hull"))
     live = _split_live(ob)
     room = TRIANGLES[d["tier"]]
     glassy = sum(tris(o) for o in live)
@@ -204,11 +206,13 @@ def bake(slug, folder, spp=16, scale=1.0):
     for k in list(ob.keys()):
         if k not in ("dims",):
             del ob[k]
-    dims = list(ob["dims"])
+    big = d.get("scale", 1)
+    ob.data.transform(Matrix.Scale(big, 4))
+    dims = [x * big for x in ob["dims"]]
     del ob["dims"]
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, slug + ".glb")
-    hull = _collision(d["body"], dims)
+    hull = _collision(d["body"], dims) if d["body"] else None
     for o in bpy.context.scene.objects:
         o.select_set(o in (ob, hull) or o in live)
     bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_yup=True,

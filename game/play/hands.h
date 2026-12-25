@@ -8,7 +8,7 @@
 
 #include "anim/clip.h"
 #include "render/view.h"
-#include "scene/scene.h"
+#include "scene/puppet.h"
 
 namespace ph {
 
@@ -20,8 +20,8 @@ class Hands {
 public:
     // `model` is a place in Scene::models. Its clips are named `draw`, `fire`, `reload` and `inspect`, and may also be
     // `reload-empty` and `fire-last`. A gun that loads shell by shell has `reload-start`, `reload` for one shell,
-    // `reload-end` and `reload-end-empty`.
-    Hands(Scene& scene, uint32_t model);
+    // `reload-end` and `reload-end-empty`. `room` is shared with other weapons that are never on show together with this.
+    Hands(Scene& scene, uint32_t model, const BendRoom* room = nullptr);
 
     // In a match: something the player holding this did. The rules have already decided, so nothing is refused.
     void act(const Event& event, const Actor& me);

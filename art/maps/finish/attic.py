@@ -165,8 +165,8 @@ def roofs(f):
             k.block((.46, .56, 7.0), (s * 8.2, HIGH + .24, a + 3.5), dark, .04, grain="z")
     for a in np.arange(-14, 14, 7.0):
         k.block((.26, .34, 7.0), (0, ridge - .24, a + 3.5), dark, .04, grain="z")
-    for z, s, foot in ((-10.0, 1, HIGH), (-10.4, -1, HIGH), (13.6, -1, HIGH), (-13.6, 1, ROOF)):   # The walls go on up to the roof.
-        gable_wall(k, z, s, 8.3, foot, under, tan)
+    for z, s, foot, deep in ((-10.0, 1, HIGH, 0), (-10.4, -1, HIGH, 0), (13.6, -1, HIGH, .4), (-13.6, 1, ROOF, .4)):   # The walls go on up to the roof.
+        gable_wall(k, z, s, 8.3, foot, under, tan, deep)
     k.block((16, .30, .56), (0, HIGH + .02, -10.2), dark, .04, grain="x")
     # The wings. Their ridges run east to west.
     rise = WING_RISE
@@ -192,7 +192,7 @@ def roofs(f):
         for x, face, w in ((s * WING, s, wall), (s * 18.6, -s, wall)):
             top = [(x, max(wing_roof(z), ROOF), z) for z in np.linspace(-14, 14, 15)]
             for a, b in zip(top, top[1:]):
-                side_wall(k, x, face, a, b, ROOF if abs(x) > 10 else HIGH, w)
+                side_wall(k, x, face, a, b, *((ROOF, w, .4) if abs(x) > 10 else (HIGH, w, .2)))
             k.block((.12, .28, 28), (x + face * .02, ROOF + .02, 0), dark, .03, grain="z")
         for z in (1.2, -5.2 if s > 0 else -9.4, 2.8):                 # Beams along the tops of the walls between the lofts.
             if (s < 0 and z == 1.2) or (s > 0 and z in (-5.2, 2.8)):
@@ -505,7 +505,7 @@ def castle_tower(k, w, h, d, s):
     k.lathe([(.022, h), (.018, h + .95), (.03, h + .97), (.03, h + 1.0), (0, h + 1.03)], "brass", sides=8)
     t = np.linspace(0, 1, 9)
     X = np.stack([.02 + .5 * t, 0 * t, .05 * np.sin(t * 5)], 1)
-    P._cloth(k, np.stack([X + (0, h + .90, 0) - np.outer(t, (0, .13, 0)), X + (0, h + .62, 0) + np.outer(t, (0, .13, 0))]), "red" if s["at"][0] < 0 else "blue", .5, .3)
+    P._cloth(k, np.stack([X + (0, h + .90, 0) - np.outer(t, (0, .13, 0)), X + (0, h + .62, 0) + np.outer(t, (0, .13, 0))]), "red" if s["at"][0] < 0 else "blue", .5, .3, slack=[.15 * t] * 2)
 
 
 def castle_keep(k, w, h, d, s):
@@ -616,16 +616,19 @@ def round_corners(points, r, n=5):
 # ---------------------------------------------------------------- machinery
 
 
+TIP, ROOT = .30, .38  # How far a tooth reaches past the line where two wheels meet, and how far down it begins, in tooth widths.
+
+
 def gear(k, r, teeth, deep, mat, spokes=6, solid=False, hub="black", rim=.80):
     """A toothed wheel that faces +Z, its middle at the origin. A `solid` one has a plate behind its spokes."""
     face = rot_x(90)
-    tooth = .16 * r ** .5
+    pitch = TAU * r / (teeth + TAU * TIP)                            # From one tooth to the next, where two wheels meet.
+    tooth = (TIP + ROOT) * pitch
     ro, ri, z = r - tooth, r * rim - tooth * .3, deep / 2
     k.turned([(ri, -z), (ro - .01, -z), (ro, -z + .01), (ro, z - .01), (ro - .01, z), (ri + .01, z), (ri, z - .01), (ri, -z)], mat, sharp=(1, 2, 3, 4, 5, 6), sides=max(24, teeth * 2), turn=face)
     for i in range(teeth):
-        a = 360 * i / teeth
-        with k.placed(turn=rot_z(a)):
-            k.block((tooth + .03, TAU * ro / teeth * .52, deep * .96), (ro + tooth / 2 - .015, 0, 0), mat, min(.012, tooth * .15), skip="-x", grain="z")
+        with k.placed(turn=rot_z(360 * i / teeth - 90)):
+            k.block((pitch * .63, tooth + .02, deep * .96), (0, ro + tooth / 2 - .01, 0), mat, min(.012, tooth * .15), skip="-y", grain="z", taper=(.46, 1))
     for i in range(spokes):
         with k.placed(turn=rot_z(360 * i / spokes)):
             k.block((ri - r * .10 + .04, r * .13 + .02, deep * .62), ((ri + r * .10) / 2, 0, 0), mat, .014, skip="-x+x", grain="x")
@@ -637,6 +640,32 @@ def gear(k, r, teeth, deep, mat, spokes=6, solid=False, hub="black", rim=.80):
         for q in (-1, 1):
             t = np.linspace(0, TAU, 33)
             k.grid(np.stack([np.stack([np.cos(t) * e, np.sin(t) * e, 0 * t + q * z * .35], 1) for e in (ri + .02, r * .12)]), "bronze", ring_uv(k, "bronze", ri, t), flip=q > 0)
+
+
+def train(k, pitch, first, others, seconds):
+    """Wheels that drive each other, tooth into gap. All their teeth are `pitch` apart.
+
+    `first` is (x, y, teeth, metal, thickness, spokes) and goes round once in so many seconds. Each of the others is (the number
+    of the wheel that drives it, the way to it in degrees, teeth, metal, thickness, spokes).
+    """
+    made = []
+    for i, w in enumerate([first, *others]):
+        half = w[2] * pitch / TAU
+        if i == 0:
+            x, y, turn, pace = w[0], w[1], 0, seconds
+        else:
+            x, y, turn, pace, theirs = made[w[0]]
+            way = math.radians(w[1])
+            # Where they meet, a gap of this one has to be where the other has a tooth.
+            turn = way + math.pi + (pitch / 2 - theirs * (turn - way)) / half
+            x, y, pace = x + math.cos(way) * (theirs + half), y + math.sin(way) * (theirs + half), -pace * half / theirs
+        for a, b, *_, other in made:
+            gap = math.hypot(x - a, y - b) - half - other
+            assert abs(gap) < 1e-6 or gap > 2 * TIP * pitch, f"wheel {i} runs into another one"
+        made.append((x, y, turn, pace, half))
+        with k.turning(pace, (x, y, 0), rot_z(math.degrees(turn))):
+            gear(k, half + TIP * pitch, *w[2:3], w[4], w[3], w[5])
+    return made
 
 
 def ring_uv(k, mat, r, t):
@@ -702,7 +731,7 @@ def engine(k, w, h, d, s):
         for x in np.linspace(-a / 2 + .15, a / 2 - .15, round(a / .24)):
             k.lathe([(.024, 0), (.02, .016), (0, .02)], "gold", (x, h * .22, 0), 7, rot_x(90))
         if i % 2 == 0:
-            with k.placed((-a * .16, h * .62, -.02)):
+            with k.turning(6, (-a * .16, h * .62, 0)):
                 gear(k, h * .30, 18, .08, "gold", 5)
             with k.placed((a * .30, h * .66, -.03)):
                 dial(k, .16)
@@ -797,16 +826,13 @@ def clockwork(k, w, h, d, s):
     """The works behind the clock's face: a dark plate in an iron frame, covered with wheels on both sides."""
     k.block((w - .04, h - .04, d * .5), (0, h / 2, 0), "black", .02, grain="x")
     for x in (-1, 0, 1):
-        k.block((.14, h, d - .06), (x * (w / 2 - .07), h / 2, 0), "hewn", .02, skip="-y", grain="y")
+        k.block((.14, h, d - .06 if x else d / 2 + .02), (x * (w / 2 - .07), h / 2, 0), "hewn", .02, skip="-y", grain="y")
     for y in (.08, h - .08):
         k.block((w, .16, d - .04), (0, y, 0), "hewn", .02, grain="x")
-    z = d / 4 + .055
     for yaw in (0, 180):
-        with k.placed(yaw=yaw):
-            for x, y, r, teeth, mat, turn in ((-.98, 1.18, .60, 24, "gold", 0), (-.20, 1.62, .36, 14, "bronze", 7), (.36, 1.02, .52, 20, "gold", 3), (1.12, 1.42, .44, 16, "bronze", 5),
-                                              (-.32, .62, .34, 13, "copper", 9), (1.10, .56, .34, 13, "gold", 2), (.42, 1.80, .25, 10, "copper", 4)):
-                with k.placed((x, y, z), turn=rot_z(turn)):
-                    gear(k, r, teeth, .085, mat, 5)
+        with k.placed((0, 0, 0), yaw), k.placed((0, 0, d / 4 + .055)):
+            train(k, .142, (.396, 1.018, 20, "gold", .085, 5),
+                  ((0, 135, 14, "bronze", .085, 5), (1, 200, 24, "gold", .085, 5), (0, 24, 16, "bronze", .085, 5), (0, 212, 13, "copper", .085, 5), (0, -36, 13, "gold", .085, 5), (0, 80, 10, "copper", .085, 5)), 18)
 
 
 MAKERS = {"workbench": workbench, "cupboard": painted_cupboard, "shelves": shelves, "bookcase": bookcase, "cloth shelves": cloth_shelves, "table": desk, "cutting table": cutting_table,
@@ -877,17 +903,17 @@ def hall(f):
         for i in range(12):
             a = TAU * (i + .5) / 12
             k.lathe([(.035, 0), (.03, .03), (0, .036)], "black", (math.cos(a) * (r + .09), math.sin(a) * (r + .09), .155), 8, rot_x(90))
-        for x, y, q, teeth, mat, turn in ((-2.55, -.40, .62, 20, "gold", 3), (-3.42, .25, .48, 16, "bronze", 0), (2.62, -.30, .68, 22, "gold", 0), (3.60, .28, .54, 18, "bronze", 6), (2.75, .82, .42, 14, "copper", 4), (-2.55, .72, .46, 15, "copper", 8)):
-            with k.placed((x, y + .35, .14), turn=rot_z(turn)):
-                gear(k, q, teeth, .13, mat, 5)
+        with k.placed((0, .35, .14)):
+            train(k, .188, (-2.55, -.40, 20, "gold", .13, 5), ((0, 148, 16, "bronze", .13, 5), (0, 83, 15, "copper", .13, 5)), 24)
+            train(k, .188, (2.62, -.30, 22, "gold", .13, 5), ((0, 27, 18, "bronze", .13, 5), (0, 88, 14, "copper", .13, 5)), -26)
     # The big wheels beside the great window, as in the approved picture.
     k = f.maker("window wheels")
     with k.placed((0, 0, OUTER[1]), 180):
-        for x, y, r, teeth, mat, turn, deep in ((-4.75, 5.70, 1.32, 30, "gold", 0, .22), (-6.55, 4.55, .72, 16, "bronze", 5, .16), (-6.78, 6.62, .84, 18, "gold", 8, .16), (-3.50, 7.35, .50, 11, "bronze", 3, .15),
-                                               (4.80, 6.05, 1.10, 25, "gold", 0, .20), (6.45, 5.25, .72, 16, "bronze", 4, .16), (6.40, 7.00, .60, 13, "gold", 2, .15), (3.62, 4.70, .56, 12, "copper", 8, .15)):
-            with k.placed((x, y, .20), turn=rot_z(turn)):
-                gear(k, r, teeth, deep, mat, 6)
-                k.lathe([(r * .08, -.2), (r * .08, .05)], "black", sides=12, turn=rot_x(90))
+        with k.placed((0, 0, .26)):
+            wheels = [*train(k, .275, (-4.75, 5.70, 30, "gold", .22, 6), ((0, 212.6, 16, "bronze", .16, 6), (0, 155.6, 18, "gold", .16, 6), (0, 52.9, 11, "bronze", .15, 6)), 40),
+                      *train(k, .275, (4.80, 6.05, 25, "gold", .20, 6), ((0, -25.9, 16, "bronze", .16, 6), (0, 30.7, 13, "gold", .15, 6), (0, 228.8, 12, "copper", .15, 6)), -34)]
+            for x, y, *_, r in wheels:
+                k.lathe([(r * .08, -.26), (r * .08, .05)], "black", (x, y, 0), sides=12, turn=rot_x(90))
         for x, s in ((-5.4, -1), (5.4, 1)):
             for y in (4.2, 7.1):
                 k.block((4.6, .22, .16), (x, y, .06), "hewn", .03, skip="-z", grain="x", wonk=.03)

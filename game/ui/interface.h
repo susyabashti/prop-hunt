@@ -14,6 +14,7 @@
 
 #include "render/view.h"
 #include "ui/catalogue.h"
+#include "ui/credits.h"
 #include "ui/menu_state.h"
 #include "ui/settings.h"
 #include "ui/ui.h"
@@ -22,7 +23,7 @@ namespace ph {
 
 enum class Screen : uint8_t { kMain, kPlay, kLobby, kLoadout, kSkins, kSettings, kPause, kMatch, kCount };
 enum class Dialog : uint8_t { kNone, kFriends, kProblem };  // Opens over a screen.
-enum class SettingsPage : uint8_t { kGraphics, kControls, kCrosshair, kSound, kAccessibility, kCount };
+enum class SettingsPage : uint8_t { kGraphics, kControls, kCrosshair, kSound, kAccessibility, kCredits, kCount };
 
 class Interface {
 public:
@@ -30,6 +31,7 @@ public:
 
     Settings settings;
     Profile profile;
+    std::vector<Credit> credits;                  // For the page in Settings. Fill this in once, at the start.
 
     void handle(const InputEvent& e);
     void update(float seconds, float2 pixels, const MenuState& menu, const HudState& hud);
@@ -48,6 +50,12 @@ public:
     bool wants_text() const { return dialog_ == Dialog::kFriends && joining_ && !in_lobby_; }
     // True while the pointer is needed. The match gets the mouse and keys otherwise.
     bool wants_pointer() const;
+    // True while the pointer is needed for the table of scores, but the match goes on: you keep walking.
+    bool borrows_pointer() const { return borrows_ && scores_ && !wants_pointer(); }
+    // Whether the match must not get this event, because it was meant for a menu or the table of scores.
+    bool keeps(const InputEvent& e) const;
+    // The key for talking to your team is down, in a match or its lobby.
+    bool talks() const { return talks_ && (in_match_ || in_lobby_); }
     // True when the world behind should be the menu scene and not the player's own view.
     bool wants_menu_scene() const { return !in_match_; }
     CameraPose menu_camera() const;
@@ -100,6 +108,8 @@ private:
     void crosshair_page();
     void sound_page();
     void accessibility_page();
+    void credits_page();                          // In credits_page.cpp.
+    void licence(const Credit& c, Rect r, bool turn_page);
     void row(float x, float y, float width, std::string_view label, std::string_view note, bool line = true, float height = 78);
     void toggle_row(float x, float y, float width, std::string_view label, std::string_view note, bool& value, bool line = true);
     void slider_row(float x, float y, float width, std::string_view label, std::string_view note, float& value, float low, float high, float step, float track, const char* format, float shown = 1,
@@ -169,6 +179,13 @@ private:
     float2 turned_;                               // How far the weapon in Skins was dragged round, in degrees.
     SettingsPage page_ = SettingsPage::kGraphics;
     int controls_tab_ = 0;
+    struct Reading {
+        int credit = 0;
+        const void* laid_out = nullptr;           // The credit the lines are of.
+        float size = 0, height = 0;               // Of the letters, and of all lines together.
+        std::vector<std::pair<float, std::string_view>> lines;  // With the height each stands at.
+        float at = 0, to = 0;                     // How far it is scrolled, in points, and will be.
+    } reading_;
     Action waiting_ = Action::kCount;             // The action whose key is being chosen.
     bool waiting_second_ = false;
     struct OpenList {
@@ -182,7 +199,8 @@ private:
     float note_age_ = 100;
 
     // Match.
-    bool scores_ = false;
+    bool scores_ = false, talks_ = false;
+    bool borrows_ = false;                        // There is somebody in the table of scores to mute.
     bool covered_ = false;                        // Hunters wait, so nothing on screen may show the map.
     int last_form_ = -1;
     float form_age_ = 10;

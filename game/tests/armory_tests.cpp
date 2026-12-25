@@ -78,8 +78,8 @@ void every_set_fits_together() {
     printf("%zu weapons fit four Hunters, with at most %zu triangles\n", weapons.size(), most);
 }
 
-// The game draws nothing where a surface is seen from behind, so an open shape has a hole there. This looks at the
-// weapon through the player's eye, at every moment of every clip, and counts the points that show one.
+// Where a surface is seen from behind, an open shape shows that it is hollow, and in others' hands it has a hole. This
+// looks at the weapon through the player's eye, at every moment of every clip, and counts the points that show one.
 void weapons_have_no_holes() {
     constexpr int kWide = 800, kHigh = 450;
     for (size_t w = 0; w < weapon_table().size(); ++w) {

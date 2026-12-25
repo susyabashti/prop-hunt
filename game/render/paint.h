@@ -3,8 +3,8 @@
 // runs them once for each texel when a weapon is loaded, and the tests run the same code.
 //
 // Drawing a painted surface takes these steps for each texel its triangles cover in the texture layout:
-//   1. paint_spot() with the point, the marks and the detail pictures there.
-//   2. Read the artwork at paint_art_place(), and paint_engraving_at() for engraved finishes.
+//   1. paint_spot() with the point, the marks and the detail pictures there. Read both at paint_level().
+//   2. Read the artwork at paint_art_place(), and paint_engraving_at() for engraved finishes, all at paint_art_level().
 //   3. paint() gives the surface, and paint_normal() its fine relief from how `chip` changes to the next texel.
 //   4. Store it as three pictures, laid out as Painted says.
 //   5. Texels no triangle covers take the nearest covered one within 6, so no seams show from far away.
@@ -160,6 +160,12 @@ PH_FN float2 paint_art_place(PH_IN PaintRules& rules, float3 p, float3 n) {
 // Which of the three places for PaintArt::engraved: 0 the spot, 1 the texel to the right, 2 the one up.
 PH_FN float2 paint_engraving_at(PH_IN PaintRules& rules, PaintSpot s, int which) {
     return paint_art_place(rules, which == 1 ? s.at + s.step_right : which == 2 ? s.at + s.step_up : s.at, s.normal);
+}
+// Which of a picture's smaller versions to read, so that fine lines are not skipped. 0 is the picture itself.
+// `texels` is how many it has across, and `wanted` how many the painting has.
+PH_FN float paint_level(float texels, float wanted) { return log2(max(texels / wanted, 1.f)); }
+PH_FN float paint_art_level(PH_IN PaintRules& rules, PaintSpot s, float texels) {
+    return paint_level(texels * max(length(s.step_right), length(s.step_up)), rules.art.x);
 }
 PH_FN bool paint_has_art(PH_IN PaintRules& rules) { return rules.finish == PH_FINISH_MURAL || rules.finish == PH_FINISH_ENGRAVED || rules.finish == PH_FINISH_HYDRO; }
 

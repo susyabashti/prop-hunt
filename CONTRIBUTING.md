@@ -16,18 +16,46 @@
 ## Checks on pull requests
 
 GitHub builds the Mac app and runs the tests on every pull request (`.github/workflows/mac.yml`), once on an
-Intel Mac and once on Apple silicon. It takes 4 to 10 minutes.
+Intel Mac and once on Apple silicon. It takes about 10 minutes.
 
-- **These Macs cannot draw the game**, because their virtual GPU cannot trace rays. They compile everything,
-  shaders included, but make no light for the maps and no pictures of the Props, and leave out `mac_input`,
-  `mac_play`, `mac_light` and `mac_plaza`. Run those on a real Mac, as well as anything about speed or looks.
-  `-DPH_RAY_TRACING=OFF` gives the same build on your own machine.
-- `mac_shaders` builds every shader the way the app does when it starts. It needs an Apple GPU, so only the
-  Apple silicon machine runs it. If you change shaders, see that this one passed.
+- **The Apple silicon machine draws the game**, runs every test and keeps [pictures](#pictures-from-github). Its
+  virtual graphics chip cannot trace rays, so ordinary shaders do that work, with fewer rays. The light is a
+  little grainier than on a real Mac. `-DPH_RAY_TRACING=OFF` gives the same build on your own machine.
+- **Speed, and whether something looks right in the end, still need a real Mac.**
+- `mac_finishes` paints weapons and gloves on the graphics chip and compares them with the same rules worked out on the
+  processor. On a real Mac, `finish_painter_test SHADERS CONTENT --match` also says how long the paintings of a match
+  take and how much memory they use.
+- The Intel machine only compiles the Mac app and runs the shared tests. It leaves out `mac_input`, `mac_play`,
+  `mac_light`, `mac_plaza`, `mac_shaders` and `mac_finishes`.
 - **"Cancelled" on Apple silicon is not a failure of your code.** GitHub is short of those machines and drops
-  a job that found none within 15 minutes. Re-run it if you changed shaders. Otherwise a pass on Intel is enough.
+  a job that found none within 15 minutes. Re-run it if you changed how the Mac app draws or behaves. Otherwise a
+  pass on Intel is enough.
 - If a pull request shows no check, merge `main` into its branch.
 - Use only GitHub's standard machines. Labels that end in `-large` or `-xlarge` cost money.
+
+### Pictures from GitHub
+
+Every run keeps pictures of the maps, the screens, the effects and a round from both sides for two weeks, as
+`pictures` under Artifacts on the page of the run. To see your own work instead, start a run on your branch and
+say what to draw. Each line is a name and options for `--screenshot`, which `platforms/macos/README.md` lists.
+Options that start with `--side hunter` or `--side prop` are for `--match-pictures` and give a folder with a whole
+round:
+
+```bash
+gh api -X POST repos/susyabashti/prop-hunt/actions/workflows/mac.yml/dispatches -f ref=BRANCH \
+  -f 'inputs[pictures]=stall --map village --phase hiding --from-point 5,1.7,11,-2,1.4,-6
+ak --hands content/weapons/ak-47.glb --clip reload --clip-time 1
+nonna --side hunter --map harbor --hunter-is nonna --finish ruby'
+```
+
+When it is done, fetch them:
+
+```bash
+gh api repos/susyabashti/prop-hunt/actions/runs/RUN/artifacts --jq '.artifacts[].id'
+gh api repos/susyabashti/prop-hunt/actions/artifacts/ID/zip > pictures.zip
+```
+
+`tools/pictures.sh` draws the same pictures on your own Mac.
 
 ## Files
 
@@ -36,3 +64,5 @@ Intel Mac and once on Apple silicon. It takes 4 to 10 minutes.
   renders or exports that a script in the repo can recreate.
 - This repository is public. Never commit keys, tokens, personal data, or art, fonts and sounds
   we do not have the right to publish.
+- Whatever we ship that others made has an entry in `content/licences/licences.json`, with the text of its licence
+  beside it unless it is in the public domain. The app shows this list.

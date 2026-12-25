@@ -87,10 +87,21 @@ void Session::change_side() {
     if (has_picture()) take_side(client_->roster()[size_t(client_->player())].side ^ 1);
 }
 
+bool Session::hunts(int player) const {
+    const RosterRow& row = client_->roster()[size_t(player)];
+    return row.present && row.side == (client_->round().hunting_side ^ (hud_.stage == Stage::kRoundOver ? 1 : 0));
+}
+
 void Session::set_card(const PlayerCard& card) {
     card_.skins = card.skins;
     card_.loadout = wish_.loadout = card.loadout;
     card_.outfit = wish_.outfit = card.outfit;
+}
+
+void Session::mute(int player, bool on) {
+    if (player < 0 || player >= kMaxPlayers || player == my_number()) return;
+    if (on) muted_[player] = client_->roster()[size_t(player)].name;
+    else muted_.erase(player);
 }
 
 Input Session::next_input() {
@@ -106,6 +117,7 @@ Input Session::next_input() {
 
 void Session::advance(double seconds, const FrameInput& input) {
     events_.clear();
+    heard_.clear();
     if (state_ == State::kOver) return;
     now_ = input;
     pressed_ |= input.pressed;
@@ -163,9 +175,15 @@ void Session::advance(double seconds, const FrameInput& input) {
         watching_ = -1;
     }
     events_ = client_->take_events();
+    std::erase_if(muted_, [&](const auto& m) {
+        const RosterRow& row = client_->roster()[size_t(m.first)];
+        return !row.present || row.bot || row.name != m.second;
+    });
+    heard_ = client_->take_talk();
+    std::erase_if(heard_, [&](const Talk& t) { return muted_.contains(t.player); });
     me_ = client_->me_smooth(yaw_, pitch_);
     place_camera(float(seconds));
-    keeper_.fill({*client_, me_, events_, card_.skins, watching_, seconds}, hud_);
+    keeper_.fill({*client_, me_, events_, card_.skins, muted_, watching_, seconds}, hud_);
 }
 
 // Behind a Prop. The camera comes closer at once when a wall is in the way, and goes back gently.

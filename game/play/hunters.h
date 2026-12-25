@@ -8,7 +8,7 @@ namespace ph {
 
 struct HunterKind {
     std::string id, name;
-    std::string model;                  // A file.
+    std::string model, moves;           // Files. The one with the movements may not be there yet.
 };
 
 // In the order to show them. Empty on failure, and `error` says why.

@@ -10,6 +10,7 @@ struct Performer {
     Scene& scene;
     MatchScene& show;
     const OnFrame& on_frame;
+    const ShownInFull& in_full;
     FrameInput input;
     double owed = 0;
 
@@ -21,7 +22,7 @@ struct Performer {
         input.choose = input.next_weapon = 0;
         input.turn = {};
         if (!session.has_picture()) return;
-        show.update(scene, session, float(kFrame));
+        show.update(scene, session, float(kFrame), in_full);
         scene.daylight.advance(float(kFrame));
         on_frame(session, picture);
     }
@@ -42,6 +43,14 @@ struct Performer {
         }
         return done();
     }
+    // Holds the trigger until the next shot goes off, and names the frame after it, while the muzzle still burns.
+    void shoot(const char* picture) {
+        const auto loaded = [&] { return session.hud().hunter.slots[size_t(session.hud().hunter.held)].loaded; };
+        const int before = loaded();
+        input.held = kFire;
+        until(0.5f, [&] { return loaded() < before; });
+        frame(picture);
+    }
     void look_at(float3 there) {
         const float3 d = there - session.camera().at;
         input.turn = {wrap_angle(std::atan2(-d.x, -d.z) - session.camera().yaw), std::atan2(d.y, length(float2(d.x, d.z))) - session.camera().pitch};
@@ -57,7 +66,8 @@ void hunt(Performer& p) {
     p.input.held = 0;
     p.go_on(0.4f);
     p.input.held = kFire;
-    p.go_on(0.29f, "firing");
+    p.go_on(0.25f);
+    p.shoot("firing");
     p.go_on(0.3f);
     p.input.held = 0;
     p.go_on(0.1f, "fired");
@@ -73,6 +83,9 @@ void hunt(Performer& p) {
     p.go_on(3.5f);
     p.input.next_weapon = 1;
     p.go_on(1, "sidearm");
+    p.shoot("sidearm-firing");
+    p.input.held = 0;
+    p.go_on(0.6f);
     p.input.next_weapon = 1;
     p.go_on(1, "melee");
     p.input.held = kFire;
@@ -130,7 +143,7 @@ void hide(Performer& p) {
 
 }  // namespace
 
-bool rehearse(const std::string& content, MapId map, Team team, Scene& scene, MatchScene& show, const OnFrame& on_frame, std::string& error) {
+bool rehearse(const std::string& content, MapId map, Team team, Scene& scene, MatchScene& show, const OnFrame& on_frame, std::string& error, const ShownInFull& in_full) {
     MatchSetup setup;
     setup.content = content;
     setup.map = map;
@@ -141,7 +154,7 @@ bool rehearse(const std::string& content, MapId map, Team team, Scene& scene, Ma
         return false;
     }
     session->hosted()->stop_clock();
-    Performer p{*session, scene, show, on_frame, {}};
+    Performer p{*session, scene, show, on_frame, in_full, {}};
     if (!p.until(3, [&] { return session->has_picture(); })) {
         error = "The match never opened";
         return false;

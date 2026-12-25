@@ -128,13 +128,16 @@ void practice(Team side) {
     CHECK(played, "never got to play that side");
 }
 
-// The real thing, with the server on its own thread and the clock on the wall.
+// The real thing, with the server on its own thread and the clock on the wall. Plays the first 2 seconds of a round,
+// which begins 5 seconds after the map is loaded. A slow machine may take longer over that, but not for ever.
 void on_its_own_thread() {
     std::unique_ptr<Session> s = Session::practice({}, setup(5));
     const auto from = std::chrono::steady_clock::now();
     auto last = from;
     int steps = 0;
-    while (std::chrono::steady_clock::now() - from < std::chrono::milliseconds(7500)) {
+    auto until = from + std::chrono::seconds(30);
+    bool begun = false;
+    while (last < until) {
         std::this_thread::sleep_for(std::chrono::milliseconds(8));
         const auto now = std::chrono::steady_clock::now();
         FrameInput in;
@@ -143,6 +146,7 @@ void on_its_own_thread() {
         s->advance(std::chrono::duration<double>(now - last).count(), in);
         last = now;
         ++steps;
+        if (!begun && s->state() == Session::State::kPlaying && s->hud().stage == Stage::kHiding) begun = true, until = now + std::chrono::seconds(2);
     }
     CHECK(s->state() == Session::State::kPlaying && s->hud().stage == Stage::kHiding, "no match after %d frames", steps);
     const Client::Health h = s->client()->health();

@@ -7,6 +7,7 @@
 #include <set>
 
 #include "check.h"
+#include "ui/credits.h"
 #include "ui/interface.h"
 #include "ui/sample_match.h"
 
@@ -210,6 +211,30 @@ void controller_reaches_everything() {
     CHECK(g.was_asked(Request::What::kFindMatch), "the top button is the main action");
 }
 
+void talking_has_to_be_turned_on() {
+    Game g;
+    g.open("hunter-hunt");
+    g.heard.clear();
+    const auto hold = [&](bool down) { g.ui.handle({.what = down ? InputEvent::What::kPress : InputEvent::What::kRelease, .key = Key::kV}), g.run(0.1f); };
+    hold(true);
+    CHECK(g.ui.settings.team_voice == 0 && g.ui.talks() && std::count(g.heard.begin(), g.heard.end(), Cue::kMessage) == 1, "nothing says that team voice is off");
+    hold(false);
+    CHECK(!g.ui.talks(), "the key came up");
+    g.ui.settings.team_voice = 1;
+    g.heard.clear();
+    hold(true);
+    CHECK(g.ui.talks() && g.heard.empty(), "a note about something that works");
+    g.ui.handle({.what = InputEvent::What::kLoseFocus});
+    CHECK(!g.ui.talks(), "the key counts as held in another app");
+    g.open("main");
+    hold(true);
+    CHECK(!g.ui.talks(), "talking to nobody in the main menu");
+    // Settings from before there was a choice to make say nothing about it.
+    Settings s;
+    read_text("team-voice 1\n", s, g.ui.profile);
+    CHECK(s.team_voice == 0, "old settings turn the microphone on");
+}
+
 void losing_focus_pauses() {
     Game g;
     g.open("hunter-hunt");
@@ -402,6 +427,94 @@ void actions_have_sounds() {
     }
 }
 
+// While the scores are held open, the pointer and a few keys belong to them and everything else to the match.
+void teammates_can_be_muted() {
+    using W = InputEvent::What;
+    Game g;
+    g.open("hunter-hunt");
+    const auto muted = [&] {
+        std::string names;
+        for (const HudPlayer& p : g.match.hud().players)
+            if (p.muted) names += p.name + " ";
+        return names;
+    };
+    const auto keeps = [&](Key k) { return g.ui.keeps({.what = W::kPress, .key = k}); };
+    CHECK(!keeps(Key::kMouseLeft) && !keeps(Key::kUp) && !g.ui.borrows_pointer(), "the match lost keys while nothing is open");
+    g.press(Key::kReturn), g.press(Key::kDown), g.press(Key::kReturn);
+    CHECK(!g.was_asked(Request::What::kMute), "somebody was muted without the scores");
+
+    g.ui.handle({.what = W::kPress, .key = Key::kTab});
+    g.run();
+    CHECK(g.ui.borrows_pointer() && !g.ui.wants_pointer(), "the scores need the pointer, and the match goes on");
+    CHECK(keeps(Key::kMouseLeft) && keeps(Key::kReturn) && keeps(Key::kDown) && keeps(Key::kPadUp) && keeps(Key::kPadBottom) && g.ui.keeps({.what = W::kLook, .by = {5, 0}}), "the match hears what was meant for the scores");
+    CHECK(!keeps(Key::kW) && !keeps(Key::kSpace) && !g.ui.keeps({.what = W::kRelease, .key = Key::kMouseLeft}) && !g.ui.keeps({.what = W::kSticks, .at = {0, 1}}), "you stop walking to look at the scores");
+    g.ui.handle({.what = W::kPress, .key = Key::kTab, .repeat = true});
+    g.ui.handle({.what = W::kSticks, .at = {0, -1}});
+    g.press(Key::kSpace), g.press(Key::kReturn);
+    CHECK(muted().empty(), "%swas muted before a row was picked", muted().c_str());
+    g.press(Key::kDown), g.press(Key::kDown), g.press(Key::kSpace), g.press(Key::kReturn);
+    CHECK(muted() == "Otto ", "the second row is %s", muted().c_str());
+    g.press(Key::kPadUp), g.press(Key::kPadBottom), g.press(Key::kPadDown), g.press(Key::kPadBottom);
+    CHECK(muted() == "Maya ", "a controller muted %s", muted().c_str());
+    g.point({387, 528}), g.press(Key::kMouseLeft);
+    CHECK(muted() == "Maya Nils ", "the pointer, beside the button, muted %s", muted().c_str());
+
+    g.ui.handle({.what = W::kRelease, .key = Key::kTab});
+    g.press(Key::kMouseLeft);
+    CHECK(!g.ui.borrows_pointer() && muted() == "Maya Nils ", "a button that is gone was pressed");
+    HudState alone = g.match.hud();
+    for (HudPlayer& p : alone.players) p.can_mute = false;
+    g.ui.handle({.what = W::kPress, .key = Key::kTab});
+    g.ui.update(kFrame, g.pixels, g.match.menu(), alone);
+    CHECK(!g.ui.borrows_pointer(), "with nobody to mute, the mouse still turns you");
+
+    g.open("lobby");
+    g.asked.clear();
+    g.point({417, 328}), g.press(Key::kMouseLeft);
+    CHECK(g.was_asked(Request::What::kMute) && g.match.menu().hunters[1].muted, "Maya's button in the lobby");
+}
+
+// Whatever others made comes with its licence, and all of it can be written on the screen.
+void licences_are_complete() {
+    std::string error;
+    const std::vector<Credit> credits = read_credits(PH_CONTENT, error);
+    CHECK(error.empty(), "%s", error.c_str());
+    std::set<std::string> names;
+    for (const Credit& c : credits) {
+        CHECK(names.insert(c.name).second && !c.group.empty() && !c.by.empty() && !c.use.empty() && !c.licence.empty() && !c.url.empty(), "something is missing or double for %s", c.name.c_str());
+        // Only what is in the public domain may do without a text.
+        const bool free = c.licence.find("ublic domain") != std::string::npos;
+        std::string text;
+        for (const std::string& paragraph : c.text) text += paragraph + "\n";
+        CHECK(free ? c.text.size() == 2 && !c.text[0].empty() : text.size() > 500, "the licence of %s has %zu letters", c.name.c_str(), text.size());
+        for (const std::string& t : {c.name, c.by, c.use, c.licence, c.in_short, c.url, text})
+            for (size_t at = 0; at < t.size();) {
+                const uint32_t letter = next_character(t, at);
+                CHECK(letter == ' ' || letter == '\n' || atlas.has(Font::kBody, letter), "%s needs character %u", c.name.c_str(), letter);
+            }
+    }
+    CHECK(credits.size() >= 14, "only %zu are listed", credits.size());
+
+    // Everything can be reached with the keys, and read to its end.
+    Game g;
+    g.ui.credits = credits;
+    g.open("settings-credits");
+    std::set<size_t> pages;  // By how much is drawn on them.
+    g.point({600, 261}), g.press(Key::kMouseLeft);
+    for (size_t i = 0; i < credits.size(); ++i) {
+        if (i) g.press(credits[i].group == credits[i - 1].group ? Key::kDown : Key::kRight);
+        g.run(), pages.insert(g.ui.painter().shapes().size());
+    }
+    CHECK(pages.size() >= 10, "only %zu pages look different", pages.size());
+    for (int group = 0; group < 3; ++group) g.press(Key::kLeft);
+    g.run();
+    const std::vector<UiShape> top = g.ui.painter().shapes();
+    g.press(Key::kReturn), g.run(1);
+    CHECK(!same(top, g.ui.painter().shapes()), "Return does not turn the page");
+    g.press(Key::kReturn), g.run(1);
+    CHECK(top.size() == g.ui.painter().shapes().size(), "after the last page comes the first");
+}
+
 }  // namespace
 
 int main() {
@@ -419,11 +532,14 @@ int main() {
     the_keyboard_reaches_everything();
     controller_reaches_everything();
     losing_focus_pauses();
+    teammates_can_be_muted();
+    talking_has_to_be_turned_on();
     codes_can_be_entered();
     inviting_shows_a_code();
     problems_are_shown_once();
     settings_survive_saving();
     keys_never_clash();
+    licences_are_complete();
     quick_presses_count();
     actions_have_sounds();
     return report();
