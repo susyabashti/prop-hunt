@@ -149,7 +149,7 @@ const std::vector<const ClipEvent*>& Hands::update(Scene& scene, const CameraPos
     Puppet& a = scene.puppets[puppet_];
     player_.pose(open_ ? open_nodes_ : model_->nodes, a.pose);
     moved_ = moved;
-    a.place = inverse(look_along(camera.position, look_direction(camera), {0, 1, 0})) * moved;
+    a.place = inverse(seen_from(camera)) * moved;
     show_puppet(scene, puppet_, true);
     update_puppet(scene, puppet_);
     return events_;

@@ -76,6 +76,9 @@ void hunt(Performer& p) {
     p.input.held = kSprint;
     p.input.move = {0, 1};
     p.go_on(0.8f, "running");
+    p.press(kSlide, 0.35f, "sliding");
+    p.go_on(0.4f);
+    p.go_on(0.3f, "getting-up");
     p.input.held = 0;
     p.input.move = {};
     p.go_on(0.5f);

@@ -775,6 +775,33 @@ void Effects::land(float3 at, float radius, float strength, Material ground, flo
     }
 }
 
+void Effects::scrape(float3 at, float3 velocity, Material ground) {
+    const float speed = length(velocity);
+    if (speed < 0.5f) return;
+    const float3 way = velocity / speed, side = normalize(cross(way, {0, 1, 0})), dust = dust_of(ground);
+    const float strength = saturate(speed / 7);
+    for (int i = 0; i < 2; ++i) {
+        const float out = random(-1, 1);
+        Mote m;
+        m.to = random(0.11f, 0.24f) * (0.5f + 0.5f * strength);
+        m.from = m.to * 0.35f;
+        m.at = at + side * (0.24f * out) + way * random(-0.35f, 0.45f) + float3(0, m.to * 0.35f, 0);
+        // Dragged along for a moment, then it hangs in the air behind.
+        m.velocity = velocity * random(0.12f, 0.38f) + side * (0.9f * out * strength) + float3(0, random(0.15f, 0.55f) * strength, 0);
+        m.drag = 5;
+        m.fall = -0.12f;
+        m.colour = random_colour_near(dust, 0.06f);
+        m.opacity = 0.20f + 0.22f * strength;
+        m.softness = 0.80f;
+        m.grown = 0.6f;
+        m.wears_from = 0.05f;
+        m.life = random(0.45f, 0.95f);
+        m.turn = random(0, 2 * kPi);
+        m.spin = random(-1, 1);
+        add(m);
+    }
+}
+
 void Effects::splash(float3 at, float radius, float strength, float room) {
     radius = clamp(radius, 0.04f, 1.1f);
     for (int i = 0; i < 2; ++i) {

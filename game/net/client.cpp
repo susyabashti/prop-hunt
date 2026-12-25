@@ -272,6 +272,7 @@ Actor Client::me_smooth(float yaw, float pitch) const {
         me.turn = blend(last.after.turn, me.turn, t);
         me.kicked = last.after.kicked + (me.kicked - last.after.kicked) * t;
         me.aim = mix(last.after.aim, me.aim, t);
+        me.low = mix(last.after.low, me.low, t);
         me.blind = mix(last.after.blind, me.blind, t);
     }
     me.motion.position = me.motion.position + slip_;
@@ -316,7 +317,7 @@ void Client::draw_up() {
             things_.push_back(thing);
         }
         for (const SeenHunter& h : a->hunters) {
-            Figure f{h.player, h.position(), {}, h.yaw_radians(), h.pitch_radians(), h.weapon, h.aiming, h.grounded, h.reloading, h.dazzled};
+            Figure f{h.player, h.position(), {}, h.yaw_radians(), h.pitch_radians(), h.weapon, h.aiming, h.grounded, h.reloading, h.dazzled, h.sliding};
             for (const SeenHunter& next : b->hunters) {
                 if (next.player != h.player || a == b) continue;
                 const float3 way = next.position() - f.position;

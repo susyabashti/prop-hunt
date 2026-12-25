@@ -2,6 +2,7 @@
 
 #include "assets/model.h"
 #include "sim/rules.h"
+#include "sim/slide.h"
 
 namespace ph {
 namespace {
@@ -29,7 +30,7 @@ Quat straightened(const float4x4& from) {
 // the screen in the world's.
 float3 seen_at(const CameraPose& camera, float3 p) {
     const float wider = tan(radians(camera.field_of_view) / 2) / tan(radians(camera.hand_field_of_view) / 2);
-    return (inverse(look_along(camera.position, look_direction(camera), {0, 1, 0})) * float4(p.x * wider, p.y * wider, p.z, 1)).xyz();
+    return (inverse(seen_from(camera)) * float4(p.x * wider, p.y * wider, p.z, 1)).xyz();
 }
 
 }  // namespace
@@ -111,9 +112,17 @@ void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float
 
     const float3 v = me->motion.velocity;
     const float speed = me->motion.grounded ? length(float2(v.x, v.z)) : 0.f;
-    ease(moving_, saturate(speed / 5), 10, seconds);
-    const bool run = (me->held & kSprint) && speed > 5 && me->aim <= 0 && me->reload_left <= 0 && since_shot_ > 0.35f;
+    const bool slides = me->slide_for > 0;
+    ease(moving_, slides ? 0.f : saturate(speed / 5), 10, seconds);
+    const bool run = (me->held & kSprint) && !slides && speed > 5 && me->aim <= 0 && me->reload_left <= 0 && since_shot_ > 0.35f;
     ease(running_, run ? 1.f : 0.f, 9, seconds);
+    // While the body falls the weapon floats up a little. The hip lands with a bump, and after that the ground is felt in the hands.
+    const bool rubs = me->slide_for >= Slide().hip;
+    if (slides && !slid_) dip_speed_ += 0.10f;
+    if (rubs && scraped_ == 0) dip_speed_ -= 0.42f;
+    slid_ = slides;
+    scraped_ = rubs ? scraped_ + max(speed * seconds, 1e-4f) : 0;
+    ease(sliding_, slides ? 1.f : 0.f, slides ? 10.f : 8.f, seconds);
     ease(inspect_, me->inspect_for > 0 ? 1.f : 0.f, 6, seconds);
     ease(reload_, me->reload_left > 0 ? 1.f : 0.f, 11, seconds);
     stride_ = std::fmod(stride_ + seconds * speed * 1.75f, 2 * kPi);
@@ -135,7 +144,7 @@ void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float
         draw_stand_in(scene, *me, camera);
     }
     // Empty cases go to the right, up and a little back.
-    const float4x4 world = inverse(look_along(camera.position, look_direction(camera), {0, 1, 0}));
+    const float4x4 world = inverse(seen_from(camera));
     out_ = (world * float4(1.9f + 0.4f * sin(float(me->shots) * 1.7f), 1.7f, 0.5f, 0)).xyz() + me->motion.velocity;
     slots_.finish(scene);
 }
@@ -155,6 +164,13 @@ WeaponView::Lean WeaponView::lean(float aim, float kick) const {
     l.at = l.at + float3(-0.02f, -0.035f, 0.02f) * running_;
     l.yaw += 0.55f * running_;
     l.up -= 0.22f * running_;
+    // Sliding: pulled in and tipped over to the left, and shaken by what goes by underneath.
+    const float down = sliding_ * loose, shaken = scraped_ > 0 ? down : 0;
+    l.at = l.at + float3(-0.030f, 0.012f, 0.035f) * down;
+    l.at.x += 0.0012f * shaken * sin(scraped_ * 23);
+    l.at.y += 0.0020f * shaken * sin(scraped_ * 31 + 1);
+    l.roll += (0.34f + 0.010f * sin(scraped_ * 17)) * down;
+    l.up += 0.05f * down;
     return l;
 }
 
@@ -231,7 +247,7 @@ void WeaponView::draw_stand_in(Scene& scene, const Actor& now, const CameraPose&
         roll += 0.5f * strike;
     }
 
-    const float4x4 world = inverse(look_along(camera.position, look_direction(camera), {0, 1, 0}));
+    const float4x4 world = inverse(seen_from(camera));
     const float4x4 gun = translation(at) * rotation({0, 1, 0}, yaw) * rotation({1, 0, 0}, up) * rotation({0, 0, 1}, roll) * rotation({0, 1, 0}, kPi);
     const auto part = [&](uint32_t mesh, uint32_t material, const float4x4& place) { slots_.add(scene, mesh, material, world * place); };
     const float pumped = shape.pump >= 0 ? sin(kPi * saturate((since_shot_ - 0.22f) / 0.42f)) : 0;
