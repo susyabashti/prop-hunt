@@ -72,7 +72,7 @@ bool run_effects(const std::vector<std::string>& args, int& code) {
 
     // Every frame is drawn with its effects and then without them, a few times over and one at a time. The
     // difference is what they cost, however fast the chip is running just then.
-    std::vector<double> cost;
+    std::vector<double> cost, frames;
     size_t most = 0;
     const auto time = [&](const CameraPose& camera, float seconds) {
         double ms = 0;
@@ -88,22 +88,26 @@ bool run_effects(const std::vector<std::string>& args, int& code) {
         const std::vector<GpuSprite> sprites = scene.sprites;
         const std::vector<GpuLight> flashes = scene.flashes;
         most = std::max(most, sprites.size());
-        std::vector<double> differences;
+        std::vector<double> differences, whole;
         for (int i = 0; i < 5; ++i) {
             scene.sprites = sprites, scene.flashes = flashes;
             const double with = time(camera, seconds);
             scene.sprites.clear(), scene.flashes.clear();
             differences.push_back(with - time(camera, seconds));
+            whole.push_back(with);
         }
         cost.push_back(middle(differences));
+        frames.push_back(middle(whole));
         if (!finished) return;
         std::sort(cost.begin(), cost.end());
+        std::sort(frames.begin(), frames.end());
         double sum = 0;
         for (double c : cost) sum += c;
         const double high = cost[cost.size() * 95 / 100];
-        printf("%-16s %.2f ms average, %.2f at the 95th percentile, %.2f worst, up to %zu sprites\n", finished, sum / double(cost.size()), high, cost.back(), most);
+        printf("%-16s %.2f ms average, %.2f at the 95th percentile, %.2f worst, up to %zu sprites. The whole frame takes %.2f ms at the 95th percentile, %.2f worst\n",
+               finished, sum / double(cost.size()), high, cost.back(), most, frames[frames.size() * 95 / 100], frames.back());
         worst = std::max(worst, high);
-        cost.clear(), most = 0;
+        cost.clear(), frames.clear(), most = 0;
     });
     code = worst <= kBudget ? 0 : 1;
     return true;
