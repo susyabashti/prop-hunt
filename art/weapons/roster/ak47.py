@@ -76,6 +76,7 @@ def ak47():
                 else:
                     fix.append((z, y))
             pts = fix
+        pts = [(pts[0][0] + 2.4, pts[0][1]), *pts, (pts[-1][0] - 2.4, pts[-1][1])]  # the pressed edge turns in
         return [(x, y, z) for z, y in pts]
 
     xs = [x_rear, X(1275), X(1286), X(1300), X(1318), X(1345), X(1372), X(1390), X(1400), X(1412), X(1440), X(1590), X(1622), X(1655), X(1690)]
@@ -85,10 +86,10 @@ def ak47():
     xs = sorted(xs)
     w.add("body", skin([cover_ring(x) for x in xs], 46, caps=(True, False), closed=False), group="cover")
     # underside of the roof, so the open port never looks straight through
-    w.add("dark", skin([[(x, y - .9, z * .94) for x, y, z in cover_ring(q, port=False) if z <= 9.5][::-1] for q in (X(1700), X(1985), X(2036), x_front - .5)], 60, caps=(False, False), closed=False), group="cover")
-    w.add("body", side_plate(m((1345, 334, 1.2), (1592, 334, 1.2), (1592, 316, 1.2), (1345, 316, 1.2)), 15.6, 1.2, 1, .8, sink=1), group="cover")
+    w.add("dark", skin([[(x, y - .9, z * .94) for x, y, z in cover_ring(q, port=False) if z <= 9.5][::-1] for q in (X(1700), X(1985), X(2036), x_front - .5)], 60, caps=(False, False), closed=False, inward=True), group="cover")
+    w.add("body", side_plate(m((1345, 334, 1.2), (1592, 334, 1.2), (1592, 316, 1.2), (1345, 316, 1.2)), 15.6, 1.2, 1, .8, sink=1, back=True), group="cover")
     for s in (1, -1):
-        w.add("body", side_plate(m((1390, 337, 1.8), (2330, 337, 1.8), (2330, 319, 1.8), (1390, 319, 1.8)) if s < 0 else m((1600, 296, .6), (1960, 296, .6), (1960, 290, .6), (1600, 290, .6)), 15.6, .9, s, .7, sink=1), group="cover")
+        w.add("body", side_plate(m((1390, 337, 1.8), (2330, 337, 1.8), (2330, 319, 1.8), (1390, 319, 1.8)) if s < 0 else m((1600, 296, .6), (1960, 296, .6), (1960, 290, .6), (1600, 290, .6)), 15.6, .9, s, .7, sink=1, back=True), group="cover")
     # recoil spring guide poking through the back of the cover: the catch you press to open it
     w.add("steel", plate([(x_rear - 4.4, 8.2, .8), (x_rear + 6, 8.2, .5), (x_rear + 6, 17.6, .5), (x_rear - 2.6, 17.6, 1.2)], -5.4, 5.4, .9), group="cover")
     for i in range(5):
@@ -111,7 +112,7 @@ def ak47():
     blk = m((2358, 238, 1.5), (2374, 206, 1.5), (2392, 200, 1.5), (2560, 196, 2), (2640, 200, 3), (2647, 214, 2), (2647, 312, 1.5), (2446, 312, 1), (2446, 296, 1), (2358, 282, 1.5))
     w.add("steel", plate(blk, -12.8, 12.8, 1.5))
     for s in (1, -1):
-        w.add("steel", side_plate(m((2380, 206, 1), (2550, 198, 1), (2560, 186, 1.5), (2546, 170, 3), (2530, 170, 3), (2520, 186, 1), (2380, 196, 1)), 5.6, 3.2, s, .7, sink=0))
+        w.add("steel", side_plate(m((2380, 206, 1), (2550, 198, 1), (2560, 186, 1.5), (2546, 170, 3), (2530, 170, 3), (2520, 186, 1), (2380, 196, 1)), 5.6, 3.2, s, .7, sink=0, back=True))
         w.add("steel", button(X(2553), Y(176), 8.6, 1.7, s, .5, .3))
     leaf = m((2322, 184, .5), (2540, 182, .5), (2540, 172, .5), (2470, 168, .5), (2322, 170, .5))
     w.add("steel", plate(leaf, -5.5, 5.5, .5), group="sight")
@@ -129,7 +130,7 @@ def ak47():
             w.mark("text", "top", str(8 - i if i < 8 else "D"), X(2380) + i * 3.1, 2.6, 2.4, depth=.14, turn=90)
     # gas tube lock lever, right side
     w.add("steel", rivet(X(2616), Y(187), 12.4, 6.2, 1, 2.4), button(X(2616), Y(187), 12.4, 4.2, -1, 1.0))
-    w.add("steel", side_plate(m((2600, 176, 3), (2622, 204, 3), (2556, 236, 2), (2548, 252, 1.5), (2528, 250, 2), (2522, 238, 2), (2536, 214, 2)), 12.6, 1.7, 1, .7))
+    w.add("steel", side_plate(m((2600, 176, 3), (2622, 204, 3), (2556, 236, 2), (2548, 252, 1.5), (2528, 250, 2), (2522, 238, 2), (2536, 214, 2)), 12.6, 1.7, 1, .7, back=True))
     w.mark("text", 1, "П", X(2532), Y(232), 3.2, depth=.2)
 
     # ---- upper handguard over the gas tube
@@ -231,7 +232,7 @@ def ak47():
     # feed lips and the top round, seen while reloading
     tx0, tx1 = r_[0][0], f_[0][0]
     for s in (1, -1):
-        w.add("magazine", side_plate([(tx0 + 1, Y(494), .8), (tx1 - 9, Y(494), .8), (tx1 - 13, Y(456), 2), (tx0 + 1, Y(452), 1)], 9.6, 1.8, s, .7, sink=1.2), group="magazine")
+        w.add("magazine", side_plate([(tx0 + 1, Y(494), .8), (tx1 - 9, Y(494), .8), (tx1 - 13, Y(456), 2), (tx0 + 1, Y(452), 1)], 9.6, 1.8, s, .7, sink=1.2, back=True), group="magazine")
     w.add("steel", plate([(tx0 - 3.4, Y(500), 1), (tx0 + 3, Y(500), 1), (tx0 + 3, Y(478), 1), (tx0 - 3.4, Y(482), 1.6)], -5, 5, .8), plate([(tx1 - 3, Y(500), .6), (tx1 + 2.6, Y(500), .8), (tx1 + 2.6, Y(482), 1.6), (tx1 - 3, Y(480), .6)], -5, 5, .8), group="magazine")
     brass, tip = cartridge(tx1 - tx0 - 5, (tx1 - tx0 - 5) * .69, 5.5, 4.3, 3.95, tx0 + 2.4, Y(470), 0)
     w.add("accent", brass, group="magazine")
@@ -252,7 +253,7 @@ def ak47():
     lev = m((1534, 360, 6), (1562, 384, 9), (1570, 418, 8), (1534, 434, 9), (1496, 424, 9), (1486, 392, 9), (1504, 364, 7))
     w.add("steel", side_plate(lev, W, 2.6, 1, .8), group="selector")
     arm = m((1556, 366, 5), (1660, 306, 3), (1995, 300, 1.5), (2002, 334, 1.5), (1900, 352, 3), (1560, 434, 6), (1534, 436, 6))
-    w.add("steel", side_plate(arm, W, 1.5, 1, .7), group="selector")
+    w.add("steel", side_plate(arm, W, 1.5, 1, .7, back=True), group="selector")
     w.add("steel", side_plate(m((1536, 441, 1), (1536, 433, .6), (1904, 349, 1), (2000, 330, .6), (2002, 338, .6), (1906, 358, 1)), W, 3.6, 1, .8, sink=1.6), group="selector")
     w.add("steel", side_plate(m((1915, 302, 1), (1964, 300, 1), (1970, 332, 1), (1915, 342, 1)), W + 1.4, 1.1, 1, .5, sink=1), group="selector")
     w.add("steel", button(X(1531), Y(394), W + 2.4, 5.6, 1, 1.4, .7), button(X(1531), Y(394), W + 3.4, 3.4, 1, 1.4, .5), group="selector")

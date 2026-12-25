@@ -78,6 +78,57 @@ void every_set_fits_together() {
     printf("%zu weapons fit four Hunters, with at most %zu triangles\n", weapons.size(), most);
 }
 
+// The game draws nothing where a surface is seen from behind, so an open shape has a hole there. This looks at the
+// weapon through the player's eye, at every moment of every clip, and counts the points that show one.
+void weapons_have_no_holes() {
+    constexpr int kWide = 800, kHigh = 450;
+    for (size_t w = 0; w < weapon_table().size(); ++w) {
+        const auto m = held(int(w));
+        const float zoom = float(kHigh) / 2 / std::tan(m->held_view * kPi / 360);
+        std::vector<float> near(kWide * kHigh);
+        std::vector<uint8_t> hole(near.size());
+        std::vector<float4x4> at;
+        std::vector<float3> seen;  // Where a point is on the screen, and how near.
+        for (const Clip& clip : m->clips)
+            for (float t = 0; t <= clip.length; t += 0.2f) {
+                Stance pose = Stance::rest(m->nodes);
+                pose.mix_in(clip, t, 1, m->nodes);
+                pose.place(m->nodes, at);
+                std::fill(near.begin(), near.end(), 0.f);
+                std::fill(hole.begin(), hole.end(), uint8_t(0));
+                for (const ModelPart& p : m->parts) {
+                    if (p.skin >= 0) continue;  // Gloves and sleeves bend.
+                    seen.clear();
+                    for (uint32_t i = 0; i < p.mesh.vertex_count; ++i) {
+                        const GpuVertex& v = m->vertices[p.mesh.base_vertex + i];
+                        const float3 q = (at[size_t(p.node)] * float4(v.px, v.py, v.pz, 1)).xyz();
+                        const float close = q.z < -0.02f ? -1 / q.z : 0;
+                        seen.push_back({float(kWide) / 2 + q.x * close * zoom, float(kHigh) / 2 - q.y * close * zoom, close});
+                    }
+                    for (uint32_t i = 0; i < p.mesh.index_count; i += 3) {
+                        const uint32_t* corner = &m->indices[p.mesh.first_index + i];
+                        const float3 a = seen[corner[0]], b = seen[corner[1]], c = seen[corner[2]];
+                        const float area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+                        if (a.z == 0 || b.z == 0 || c.z == 0 || abs(area) < 1e-6f) continue;
+                        const int x0 = std::max(0, int(min(a.x, min(b.x, c.x)))), x1 = std::min(kWide - 1, int(max(a.x, max(b.x, c.x))));
+                        const int y0 = std::max(0, int(min(a.y, min(b.y, c.y)))), y1 = std::min(kHigh - 1, int(max(a.y, max(b.y, c.y))));
+                        for (int y = y0; y <= y1; ++y)
+                            for (int x = x0; x <= x1; ++x) {
+                                const float px = float(x) + 0.5f - a.x, py = float(y) + 0.5f - a.y;
+                                const float kb = (px * (c.y - a.y) - (c.x - a.x) * py) / area, kc = ((b.x - a.x) * py - px * (b.y - a.y)) / area;
+                                if (kb < 0 || kc < 0 || kb + kc > 1) continue;
+                                const float close = a.z + (b.z - a.z) * kb + (c.z - a.z) * kc;
+                                const size_t k = size_t(y * kWide + x);
+                                if (close > near[k]) near[k] = close, hole[k] = area > 0;
+                            }
+                    }
+                }
+                const auto holes = std::count(hole.begin(), hole.end(), uint8_t(1));
+                CHECK(holes <= 40, "%s shows %d points of holes in %s at %.1f s", weapon_table()[w].id, int(holes), clip.name.c_str(), double(t));
+            }
+    }
+}
+
 // Every glove and every arm must follow the hand that holds the weapon, in each clip.
 void arms_stay_in_the_gloves() {
     const auto m = held(0, {}, {"kraken-gloves"}, "nonna");
@@ -243,7 +294,7 @@ void colours_shift_with_the_angle() {
 
 int main(int argc, char** argv) {
     const std::string part = argc > 1 ? argv[1] : "";
-    if (part.empty() || part == "models") every_set_fits_together(), arms_stay_in_the_gloves(), carried_weapons_are_light(), choices_from_elsewhere_are_safe(), equal_choices_share_one_painting();
+    if (part.empty() || part == "models") every_set_fits_together(), weapons_have_no_holes(), arms_stay_in_the_gloves(), carried_weapons_are_light(), choices_from_elsewhere_are_safe(), equal_choices_share_one_painting();
     if (part.empty() || part == "paint") every_finish_paints_and_wears(), the_approved_look_stays(), colours_shift_with_the_angle();
     return report();
 }
