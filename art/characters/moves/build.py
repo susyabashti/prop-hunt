@@ -13,6 +13,7 @@ import gait
 import gltf
 import joints
 import show
+import slide
 import stand
 from body import FINGERS, Body
 from hands import Hold
@@ -71,6 +72,8 @@ def main(model, weapons, out, *only):
             add(style if style == "sprint" else f"{style}-{way}", poses, info, WHOLE + ARM["l"][4:] + ARM["r"][4:], True)
     for name in ("jump", "reach", "fall", "land"):
         add(name, *getattr(air, name)(b), WHOLE + ARM["l"][4:] + ARM["r"][4:], True)
+    for name, poses, info in slide.clips(b):
+        add(name, poses, info, WHOLE + ARM["l"][4:] + ARM["r"][4:], True)
     both = TRUNK + ARM["l"] + ARM["r"]
     right = ["hand_r", *ARM["r"][4:]]
     still = lambda p: [p, p]
@@ -92,10 +95,10 @@ def main(model, weapons, out, *only):
             continue
         print(gun, "chest", g.blade, "hand back", round(g.slip, 3))
         add(f"ready-{gun}", still(g.ready()), dict(length=1.0), both)
-        add(f"carry-{gun}", [g.carry(p) for p in np.linspace(0, 1, 17)], dict(length=1.0), both)
+        add(f"carry-{gun}", [g.carry(p) for p in np.linspace(0, 1, 21)], dict(length=1.0), both)
         if kind == "long":
             add(f"low-{gun}", *g.idle(hunter(who).WAYS, stand.SECONDS), ARM["l"] + ARM["r"])
-            add(f"sprint-{gun}", [g.sprint(p) for p in np.linspace(0, 1, 17)], dict(length=1.0), both)
+            add(f"sprint-{gun}", [g.sprint(p) for p in np.linspace(0, 1, 21)], dict(length=1.0), both)
         else:
             add(f"grip-{gun}", still(g.in_hand(quiet(True))), dict(length=1.0), right)
         for p in (-80, -40, 0, 40, 80):

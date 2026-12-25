@@ -1,7 +1,9 @@
 """Walking and running, one stride per clip: from the left foot meeting the ground until it does so again.
 
 While a foot carries weight it moves back at exactly the speed of the clip, so it stands still on the ground in the game.
-The numbers follow measured human strides: how long a foot stays down, how far the knee and hip bend, how the hips turn and drop."""
+How the body leans, rolls and twists over each step, and the path of the free leg, are averages of real runners from the
+Carnegie Mellon motion capture database (mocap.cs.cmu.edu, funded by NSF EIA-0196217), checked against film of people
+who run with a rifle."""
 import numpy as np
 from scipy.interpolate import CubicSpline, PchipInterpolator
 from scipy.optimize import brentq
@@ -11,25 +13,47 @@ from body import FRONT, LEFT, SIDES, UP, Pose, carry, part_way, turn, unit
 FPS = 30
 wave = lambda phase, top=0.0: np.cos(2 * np.pi * (phase - top))
 
+
+def sway(terms, p):
+    """Waves on top of each other. Each is: how often in a stride, how far, and when it is at its most."""
+    return sum(far * np.cos(2 * np.pi * often * (p - top)) for often, far, top in terms)
+
+
 # down: share of the stride a foot is on the ground. straight: how far the leg is stretched when its foot lands and when it leaves; this and the leg's
-# length decide how long a step is. drop, bounce: hips below standing height, and half of their rise and fall. roll: pitch of the foot while it is down
-# (share of that time, degrees), raised heel positive. swing: thigh forward, knee bend, foot pitch at moments between leaving and meeting the ground.
-# lean, twist, list, shift: the body. arms: swing and bent elbows. fist: how far the hands are closed.
+# length decide how long a step is. drop: hips below standing height. roll: pitch of the foot while it is down (share of that time, degrees), raised heel
+# positive. swing: thigh forward, knee bend, foot pitch at moments between leaving and meeting the ground. narrow: from the middle to the line of a foot.
+# lean: how far the hips and the chest bow forward. nose: how far the head does. arms: swing and bent elbows. fist: how far the hands are closed.
+# The rest are waves, see sway(). Turns are in degrees: twist to the left, bow forward, list to the right. Shifts are in metres: up, ahead and to the left.
+# What is the same for both steps comes twice in a stride, what the left does and then the right once or three times.
 STYLES = dict(
-    walk=dict(speed=1.8, down=0.58, straight=(0.990, 0.960), drop=0.036, bounce=0.020, roll=((0, -20), (0.16, 0), (0.55, 3), (1, 56)),
-              swing=((0.33, 4, 62, 52), (0.62, 24, 48, 10), (0.86, 27, 14, -14)), lean=4, twist=6, chest=5, list=4, shift=0.022, narrow=0.075, arms=(20, 24), fist=4, nod=1.0),
-    jog=dict(speed=3.2, down=0.37, straight=(0.965, 0.980), drop=0.075, bounce=0.020, roll=((0, -9), (0.15, 0), (0.45, 5), (1, 56)),
-             swing=((0.33, 6, 78, 72), (0.62, 32, 72, 26), (0.87, 35, 28, -8)), lean=11, twist=6, chest=4, list=3.5, shift=0.014, narrow=0.075, arms=(24, 78), fist=15, nod=1.2),
-    run=dict(speed=4.6, down=0.275, straight=(0.975, 0.990), drop=0.060, bounce=0.034, roll=((0, -7), (0.14, 0), (0.42, 6), (1, 62)),
-             swing=((0.30, 4, 92, 88), (0.60, 36, 92, 40), (0.86, 42, 38, -4)), lean=15, twist=7, chest=8, list=4, shift=0.010, narrow=0.060, arms=(34, 88), fist=20, nod=1.6),
-    sprint=dict(speed=6.6, down=0.215, straight=(0.965, 0.994), drop=0.062, bounce=0.028, roll=((0, 6), (0.2, 4), (0.42, 10), (1, 66)),
-                swing=((0.28, 3, 112, 104), (0.58, 48, 108, 48), (0.85, 55, 48, 4)), lean=20, twist=10, chest=11, list=4, shift=0.006, narrow=0.045, arms=(48, 92), fist=17, nod=1.6),
+    walk=dict(speed=1.8, down=0.58, straight=(0.990, 0.960), drop=0.036, roll=((0, -20), (0.16, 0), (0.55, 3), (1, 56)),
+              swing=((0.33, 4, 62, 52), (0.62, 24, 48, 10), (0.86, 27, 14, -14)), narrow=0.075, lean=(2, 5), nose=1, arms=(20, 24), fist=4,
+              up=((2, 0.020, 0.29),), ahead=(), side=((1, 0.022, 0.29),),
+              hips=dict(twist=((1, -6, 0.02),), bow=(), list=((1, 4, 0.29),)), chest=dict(twist=((1, 5, 0.03),), bow=((2, 1.2, 0.29),), list=((1, -1.6, 0.29),)), head=((2, 1, 0.70),)),
+    jog=dict(speed=3.2, down=0.36, straight=(0.962, 0.980), drop=0.078, roll=((0, -9), (0.15, 0), (0.45, 6), (1, 62)),
+             swing=((0.15, -24, 50, 86), (0.32, -4, 82, 98), (0.47, 20, 98, 84), (0.62, 35, 84, 50), (0.77, 39, 56, 16), (0.89, 34, 28, -6)),
+             narrow=0.070, lean=(6, 13), nose=4, arms=(26, 82), fist=15,
+             up=((2, 0.036, -0.13), (4, 0.002, -0.02)), ahead=((2, 0.016, -0.06),), side=((1, 0.010, 0.30),),
+             hips=dict(twist=((1, 4.5, 0.07), (3, 0.6, 0.09)), bow=((2, 1.6, 0.18),), list=((1, 5.0, 0.30), (3, 1.6, 0.12))),
+             chest=dict(twist=((1, 8, -0.05), (3, 1.0, 0.10)), bow=((2, 2.0, 0.13), (4, 0.4, -0.09)), list=((1, -3.0, 0.14),)), head=((2, 0.6, 0.30),)),
+    run=dict(speed=4.6, down=0.285, straight=(0.960, 0.986), drop=0.074, roll=((0, -6), (0.14, 0), (0.42, 8), (1, 66)),
+             swing=((0.15, -28, 54, 96), (0.32, -7, 90, 106), (0.47, 21, 108, 88), (0.62, 38, 100, 58), (0.77, 47, 74, 18), (0.89, 45, 42, -8)),
+             narrow=0.055, lean=(11, 20), nose=7, arms=(36, 90), fist=20,
+             up=((2, 0.035, -0.13), (4, 0.003, -0.08)), ahead=((2, 0.020, -0.07),), side=((1, 0.012, 0.28),),
+             hips=dict(twist=((1, 7.0, 0.12), (3, 1.0, 0.08)), bow=((2, 1.8, 0.19),), list=((1, 7.0, 0.31), (3, 2.0, 0.11))),
+             chest=dict(twist=((1, 11, -0.03), (3, 1.4, 0.10)), bow=((2, 3.4, 0.11), (4, 1.0, 0.05)), list=((1, -4.0, 0.15),)), head=((2, 0.8, 0.28),)),
+    sprint=dict(speed=6.6, down=0.235, straight=(0.956, 0.990), drop=0.078, roll=((0, 3), (0.2, 3), (0.42, 11), (1, 68)),
+                swing=((0.15, -30, 60, 100), (0.32, -5, 104, 110), (0.47, 26, 120, 92), (0.62, 47, 112, 64), (0.77, 57, 82, 26), (0.89, 53, 48, 0)),
+                narrow=0.040, lean=(14, 26), nose=9, arms=(50, 94), fist=17,
+                up=((2, 0.033, -0.14), (4, 0.004, -0.10)), ahead=((2, 0.018, -0.08),), side=((1, 0.014, 0.26),),
+                hips=dict(twist=((1, 8.5, 0.12), (3, 1.2, 0.08)), bow=((2, 2.0, 0.20),), list=((1, 7.5, 0.31), (3, 2.4, 0.11))),
+                chest=dict(twist=((1, 13, -0.03), (3, 1.6, 0.10)), bow=((2, 3.8, 0.12), (4, 1.2, 0.05)), list=((1, -5.5, 0.15),)), head=((2, 0.9, 0.28),)),
 )
 # Going backwards is a forward stride played in reverse, with shorter and flatter steps.
 BACK = dict(
-    walk=dict(straight=(0.975, 0.955), lean=2, swing=((0.35, 6, 46, 34), (0.64, 20, 38, 6), (0.86, 22, 14, -8))),
-    jog=dict(straight=(0.955, 0.960), lean=3, drop=0.085, swing=((0.34, 8, 58, 40), (0.62, 28, 54, 12), (0.87, 30, 24, -6))),
-    run=dict(straight=(0.965, 0.975), down=0.31, lean=3, drop=0.085, bounce=0.026, swing=((0.32, 8, 70, 54), (0.60, 32, 66, 18), (0.86, 36, 28, -6))),
+    walk=dict(straight=(0.975, 0.955), lean=(1, 2), nose=0, swing=((0.35, 6, 46, 34), (0.64, 20, 38, 6), (0.86, 22, 14, -8))),
+    jog=dict(straight=(0.955, 0.960), lean=(1, 4), nose=1, drop=0.085, swing=((0.34, 8, 58, 40), (0.62, 28, 54, 12), (0.87, 30, 24, -6))),
+    run=dict(straight=(0.965, 0.975), down=0.31, lean=(1, 5), nose=1, drop=0.085, swing=((0.32, 8, 70, 54), (0.60, 32, 66, 18), (0.86, 36, 28, -6))),
 )
 # Which way the hips, the feet and the chest turn for each way of going. Weapons are held at the right shoulder, so there is less room to turn left.
 WAYS = {"forward": (0, 0, 0, 0), "forward-left": (45, 24, 34, 6), "left": (90, 34, 52, 11), "back-left": (135, -30, -38, -6),
@@ -68,15 +92,13 @@ def stride(body, style, way):
     out = turn(UP, 90) @ f  # Left of that.
     roll = PchipInterpolator(*np.array(k["roll"]).T)
     l1, l2 = np.mean(list(body.leg.values()), 0)
-    high = body.hip - k["drop"] * size
     calm = 1 - 0.30 * abs(np.sin(np.radians(go - hips)))  # Smaller steps when they go sideways, seen from the hips.
-    low = k["down"] / 2  # When the left foot is right under the body.
 
     def hips_at(p):
-        up = wave(2 * p, 2 * low) * (1 if style == "walk" else -1)  # A runner is lowest over the foot, a walker highest.
-        P = Pose(body.P0["pelvis"] + UP * size * (k["bounce"] * up - k["drop"]) + out * k["shift"] * wave(p, low))
-        lean = turn(LEFT, 0.45 * k["lean"]) if backwards else turn(np.cross(UP, m), 0.45 * k["lean"])
-        P.D["pelvis"] = lean @ turn(UP, hips - k["twist"] * wave(p, 0.02)) @ turn(FRONT, k["list"] * wave(p, low))
+        up, ahead, side = (sway(k[n], p) for n in ("up", "ahead", "side"))
+        P = Pose(body.P0["pelvis"] + size * (UP * (up - k["drop"]) + f * ahead + out * side))
+        bow = k["lean"][0] + sway(k["hips"]["bow"], p)
+        P.D["pelvis"] = turn(LEFT if backwards else np.cross(UP, m), bow) @ turn(UP, hips + sway(k["hips"]["twist"], p)) @ turn(FRONT, sway(k["hips"]["list"], p))
         return P
 
     apart = {s: SIDES[s] * 0.055 * (turn(UP, hips) @ LEFT @ f) for s in "lr"}  # The leading hip carries its foot ahead.
@@ -107,7 +129,8 @@ def stride(body, style, way):
         t, pts, pit = [0.0], [a1], [roll(1.0)]
         for u, thigh, knee, pitch in k["swing"]:
             th, kn = np.radians(thigh * (1 if thigh < 10 else calm)), np.radians(knee * calm)
-            q = f * (l1 * np.sin(th) - l2 * np.sin(kn - th) + apart[s] * 0.6) + UP * (high - l1 * np.cos(th) - l2 * np.cos(kn - th))
+            hip = body.place(hips_at(k["down"] + u * up + (0 if s == "l" else 0.5)), "thigh_" + s)
+            q = f * (hip @ f + l1 * np.sin(th) - l2 * np.sin(kn - th)) + UP * (hip[1] - l1 * np.cos(th) - l2 * np.cos(kn - th))
             t.append(u * up), pts.append(q + out * SIDES[s] * (k["narrow"] + 0.012) * size), pit.append(pitch * calm if pitch > 0 else pitch)
         t.append(up), pts.append(a0), pit.append(roll(0.0))
         v0 = v0 * [0.8, 0, 0.8] - UP * (0.9 if style != "walk" else 0.35) * seconds
@@ -150,14 +173,14 @@ def stride(body, style, way):
 
 def upper(body, P, k, p, m, backwards, aside):
     """Chest, head and swinging arms."""
-    into = np.cross(UP, m) * [1, 0, 0.45]  # Ahead they lean into the run, sideways much less.
-    lean = turn(into, k["lean"] * 0.8 * np.linalg.norm(into)) @ turn(LEFT, k["lean"] * 0.2) if not backwards else turn(LEFT, k["lean"])
-    breath = turn(LEFT, 1.2 * wave(2 * p, k["down"]))
-    C = lean @ breath @ turn(UP, aside + k["chest"] * wave(p, 0.03)) @ turn(FRONT, -0.35 * k["list"] * wave(p, k["down"] / 2))
+    way = LEFT if backwards else np.cross(UP, m) * [1, 0, 0.45]  # Ahead they lean into the run, sideways much less.
+    twist, bow, list_ = (sway(k["chest"][n], p) for n in ("twist", "bow", "list"))
+    lean = turn(way, k["lean"][1] * np.linalg.norm(way))
+    C = lean @ turn(UP, aside + twist) @ turn(LEFT, bow) @ turn(FRONT, list_)
     H = P.D["pelvis"]
     for n, t in (("spine_01", 0.30), ("spine_02", 0.62), ("spine_03", 1)):
         P.D[n] = part_way(H, C, t)
-    head = turn(LEFT, 0.30 * k["lean"] + k["nod"] * wave(2 * p, k["down"] + 0.12)) @ turn(UP, 0.12 * k["chest"] * wave(p, 0.03))
+    head = turn(LEFT, k["nose"] + sway(k["head"], p)) @ turn(UP, 0.12 * twist) @ turn(FRONT, 0.2 * list_)  # The eyes stay on the goal.
     P.D["neck_01"], P.D["head"] = part_way(C, head, 0.5), head
     swing, elbow = k["arms"]
     for s, x in SIDES.items():

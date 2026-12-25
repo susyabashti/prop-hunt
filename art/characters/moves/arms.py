@@ -1,9 +1,12 @@
 """Hold, aim, fire, reload and swing. Clips made here move the body from the spine up; the legs come from gait.py and stand.py."""
+from types import SimpleNamespace
+
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 from scipy.optimize import least_squares
 
 import clasp
+import gait
 from body import FINGERS, FRONT, LEFT, SIDES, UP, carry, part_way, spin, turn, unit
 
 
@@ -72,16 +75,35 @@ def along_keys(times, values, t):
     return PchipInterpolator(times, np.array(values, float))(np.clip(t, times[0], times[-1]))
 
 
+def weight(p, style, seconds, more):
+    """How a weapon hangs behind the body at p of a stride of this many seconds. It is a mass on springy arms: they give way when a step catches the
+    body, and pull it along when the shoulders turn. more: how much further than with empty hands the shoulders turn, in degrees."""
+    k = gait.STYLES[style]
+
+    def late(terms, hertz, damped=0.5):
+        """Waves of the body, and how far the weapon is from where it would be without its weight."""
+        z = 0
+        for often, far, top in terms:
+            r = often / seconds / hertz
+            z += far * np.exp(2j * np.pi * often * (p - top)) * r * r / (1 - r * r + 2j * damped * r)
+        return z.real
+    twist = k["chest"]["twist"] + ((1, more, -0.03),)
+    list_ = k["chest"]["list"] + ((1, -0.4 * more, 0.15),)
+    up = late(k["up"], 4.2)
+    return SimpleNamespace(chest=(more * gait.wave(p, -0.03), -0.4 * more * gait.wave(p, 0.15)), twist=late(twist, 3.0), list=late(list_, 3.0), up=up, dip=110 * up,
+                           ahead=late(k["ahead"], 4.2), aside=0.0022 * late(twist, 3.0, 0.7))
+
+
 # Where long weapons are carried: turn (up, to the left, roll), place of the grip from the neck, and where the left and the right elbow point.
 # Found by a search over four very different bodies, for the least of clothes, arms and legs inside the weapon and the straightest wrists.
 CARRY = dict(
     rifle=dict(rest=((-28, 49, -7), (-0.106, -0.286, 0.251), ((0.67, -0.96, -0.16), (-0.54, -1.12, -0.35))),
                low=((-37, 59, 1), (-0.157, -0.446, 0.210), ((0.95, -1.25, -0.53), (-0.85, -1.24, -0.58))),
-               sprint=((16, 71, 1), (-0.078, -0.339, 0.265), ((0.26, -1.47, -0.86), (-0.49, -2.19, -1.42))),
+               sprint=((-14, 62, -6), (-0.130, -0.380, 0.225), ((0.95, -1.0, -0.70), (-0.95, -0.95, -0.95))),
                aim=((0.36, -1.0, -0.15), (-0.12, -1.0, -0.2)), back=(-0.035, 0.017)),
     pump=dict(rest=((-13, 40, -9), (-0.123, -0.312, 0.256), ((0.54, -1.0, 0.0), (-1.44, -0.13, 0.0))),
               low=((-11, 57, -10), (-0.166, -0.468, 0.198), ((0.91, -1.05, -0.44), (-1.08, -0.91, -0.36))),
-              sprint=((38, 59, -15), (-0.113, -0.365, 0.223), ((0.79, -0.82, 0.0), (-0.95, -0.89, -0.44))),
+              sprint=((-4, 58, -10), (-0.140, -0.400, 0.215), ((0.95, -1.0, -0.60), (-1.05, -0.92, -0.60))),
               aim=((0.36, -1.0, -0.15), (-0.40, -1.0, -0.2)), back=(-0.045, 0.016), **{"raise": 36}),
 )
 
@@ -236,19 +258,17 @@ class Weapon:
                                       (x + 0.004 * slow[1], y + 0.004 * breath + 0.022 * lift, z + 0.004 * breath + 0.008 * lift), (0, 0), (0, 0), elbows=elbows))
         return poses, dict(length=seconds)
 
-    def carry(self, p, much=1.0):
-        """The resting hold on the run, a stride from 0 to 1. The weapon lags a little behind the body."""
+    def carry(self, p):
+        """The resting hold on the run, a stride from 0 to 1."""
         (up, side, roll), (x, y, z), (_, aside) = self.rest
-        a = 2 * np.pi * p
-        return self.carried((up + 2.4 * much * np.sin(2 * a + 0.6), side + 4 * much * np.cos(a - 0.5), roll + 2.5 * much * np.sin(a)),
-                            (x + 0.012 * much * np.cos(a - 0.4), y + 0.012 * much * np.cos(2 * a + 0.9), z), (-2, aside))  # The legs bring the lean.
+        w = weight(p, "run", 0.69, more=2 if self.gun else 0)
+        return self.carried((up + w.dip, side + w.twist, roll + w.list), (x + w.aside, y + w.up, z), (0, aside + w.chest[0], w.chest[1]))  # The legs bring the lean.
 
     def sprint(self, p):
-        """Across the chest with the muzzle up, swinging with the stride."""
-        a = 2 * np.pi * p
+        """Low across the body with the muzzle down to the left. The arms cannot swing, so the shoulders do."""
         (up, side, roll), (x, y, z), elbows = self.how["sprint"]
-        return self.carried((up + 4 * np.sin(2 * a), side + 9 * np.cos(a), roll + 5 * np.sin(a)),
-                            (x + 0.03 * np.cos(a), y + 0.018 * np.cos(2 * a + 0.8), z + 0.02 * np.cos(a)), (0, -10 + 3 * np.cos(a)), elbows=elbows)
+        w = weight(p, "sprint", 0.61, more=5)
+        return self.carried((up + w.dip, side + w.twist, roll + w.list), (x + w.aside, y + w.up, z + w.ahead), (0, -8 + w.chest[0], w.chest[1]), elbows=elbows)
 
     def fire(self, t):
         """One shot from the shoulder at time t, with whatever the left hand does to the weapon afterwards."""
