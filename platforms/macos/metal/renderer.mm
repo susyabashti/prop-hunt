@@ -127,7 +127,7 @@ public:
         run_air(commands, mine);
         draw_main(commands, camera, mine);
         run_bloom(commands, mine);
-        draw_final(commands, target, mine);
+        draw_final(commands, target, mine, slot);
         if (drawable) [commands presentDrawable:drawable];
         dispatch_semaphore_t in_flight = in_flight_;
         id<MTLCounterSampleBuffer> samples = mine.samples;
@@ -151,6 +151,7 @@ public:
         for (int i = 0; i < kFramesInFlight; ++i) dispatch_semaphore_signal(in_flight_);
     }
     double bake_seconds() const override { return bake_seconds_; }
+    void set_overlay(Overlay* overlay) override { overlay_ = overlay; }
 
 private:
     struct PerFrame {
@@ -895,7 +896,7 @@ private:
         [enc endEncoding];
     }
 
-    void draw_final(id<MTLCommandBuffer> commands, id<MTLTexture> target, PerFrame& mine) {
+    void draw_final(id<MTLCommandBuffer> commands, id<MTLTexture> target, PerFrame& mine, uint32_t slot) {
         MTLRenderPassDescriptor* d = [MTLRenderPassDescriptor renderPassDescriptor];
         d.colorAttachments[0].texture = target;
         d.colorAttachments[0].loadAction = MTLLoadActionDontCare;
@@ -908,9 +909,11 @@ private:
         [enc setFragmentTexture:lit_ atIndex:0];
         [enc setFragmentTexture:bloom_levels_[0] atIndex:1];
         [enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+        if (overlay_) overlay_->draw(enc, bloom_, mine.frame, slot);
         [enc endEncoding];
     }
 
+    Overlay* overlay_ = nullptr;
     id<MTLDevice> device_;
     id<MTLCommandQueue> queue_;
     id<MTLLibrary> library_;

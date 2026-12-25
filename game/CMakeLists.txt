@@ -8,6 +8,7 @@ add_library(game STATIC
   core/grid.cpp
   core/json.cpp
   core/math.cpp
+  input/controls.cpp
   net/client.cpp
   net/knowledge.cpp
   net/local_link.cpp
@@ -43,7 +44,18 @@ add_library(game STATIC
   sim/player.cpp
   sim/solids.cpp
   sim/walker.cpp
-  sim/weapons.cpp)
+  sim/weapons.cpp
+  ui/atlas.cpp
+  ui/catalogue.cpp
+  ui/draw.cpp
+  ui/hud.cpp
+  ui/interface.cpp
+  ui/menus.cpp
+  ui/results.cpp
+  ui/sample_match.cpp
+  ui/settings.cpp
+  ui/settings_screen.cpp
+  ui/ui.cpp)
 target_include_directories(game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 find_package(Threads REQUIRED)
 target_link_libraries(game PUBLIC Jolt Threads::Threads)
