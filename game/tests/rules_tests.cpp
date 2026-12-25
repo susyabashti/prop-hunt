@@ -315,6 +315,15 @@ void props_copy_what_they_point_at() {
         found = form_in_sight(d.p(), d.match.around(1)) == amphora;
     }
     CHECK(found, "the amphora was never under the aim point");
+    // From the far side the amphora is between the camera and the Prop, which is no way to point at something.
+    bool behind = false;
+    for (int deg = -60; deg <= 60; deg += 2) {
+        Actor turned = d.p();
+        turned.yaw = 0;
+        turned.pitch = radians(float(deg));
+        behind |= form_in_sight(turned, d.match.around(1)) >= 0;
+    }
+    CHECK(!behind, "something behind the Prop is under the aim point");
     d.press(1, kCopy);
     CHECK(d.p().form == amphora && d.p().changes == 2, "copied form %d", d.p().form);
 }
@@ -421,7 +430,7 @@ void everything_stands_on_the_ground() {
     };
     size_t fewest = 1000;
     int locked = 0;
-    for (uint64_t seed = 1; seed <= 12; ++seed) {
+    for (uint64_t seed = 1; seed <= 20; ++seed) {
         BotMatch game(Rules{}, uint32_t(seed));
         const Match& m = game.match;
         while (m.round().stage != Stage::kHiding) game.step();

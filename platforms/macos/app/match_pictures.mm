@@ -6,6 +6,7 @@
 #include <chrono>
 #include <mutex>
 
+#import "app/interface_host.h"
 #import "app/offscreen.h"
 #import "metal/renderer.h"
 #include "play/rehearsal.h"
@@ -49,6 +50,14 @@ bool run_match(const std::vector<std::string>& args, int& code) {
         return true;
     }
     renderer->resize(w, h);
+    std::unique_ptr<InterfaceHost> hud;
+    if (!has_option(args, "--no-hud")) {
+        if (!(hud = InterfaceHost::create(device, MTLPixelFormatBGRA8Unorm, error))) {
+            fprintf(stderr, "%s\n", error.c_str());
+            return true;
+        }
+        renderer->set_overlay(hud->overlay());
+    }
     MTLTextureDescriptor* d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm width:w height:h mipmapped:NO];
     d.usage = MTLTextureUsageRenderTarget;
     d.storageMode = MTLStorageModePrivate;
@@ -61,7 +70,8 @@ bool run_match(const std::vector<std::string>& args, int& code) {
     uint32_t draws = 0;
     int frames = 0, saved = 0;
     auto shown = std::chrono::steady_clock::now();
-    const bool played = rehearse(content, map, team, scene, *show, [&](const Session&, const char* picture) {
+    const bool played = rehearse(content, map, team, scene, *show, [&](const Session& session, const char* picture) {
+        if (hud) hud->show(1 / 120.f, {float(w), float(h)}, {}, session.hud());
         // What the match itself took since the last frame was handed over.
         if (frames > 240) game.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - shown).count());
         @autoreleasepool {

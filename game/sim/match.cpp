@@ -94,6 +94,7 @@ bool Match::force_form(int player, int form) {
     Player& p = players_[size_t(player)];
     if (!take_form(p.actor, form, around(player))) return false;
     p.actor.health = int16_t(form_table()[size_t(form)].health);
+    p.actor.next_random = int16_t(random_form(form));
     remove_object(p.object);
     p.object = add_object(form, p.actor.pose(), Object::Kind::kProp, uint8_t(player)).id;
     copy_bodies();
@@ -224,9 +225,10 @@ void Match::spawn(int player) {
     a.team = team_of(p.side);
     a.alive = true;
     const std::vector<Spawn>& places = a.team == Team::kHunters ? map_.hunter_spawns : map_.prop_spawns;
-    int before = 0;
+    // Another place every round, or everyone would soon know who starts where.
+    size_t before = first_place_;
     for (int i = 0; i < player; ++i) before += players_[size_t(i)].present && players_[size_t(i)].side == p.side;
-    const Spawn& place = places[size_t(before) % places.size()];
+    const Spawn& place = places[before % places.size()];
     a.motion.position = place.at + float3(0, 0.05f, 0);
     a.yaw = place.yaw;
     if (a.team == Team::kHunters) {
@@ -266,6 +268,7 @@ void Match::begin_round() {
     round_.round_ends = 0;
     begin(Stage::kHiding, rules_.hiding_seconds);
     scatter_objects();
+    first_place_ = random_bits() % kMaxPlayers;
     for (int i = 0; i < kMaxPlayers; ++i) players_[size_t(i)].object = 0;
     for (int i = 0; i < kMaxPlayers; ++i)
         if (players_[size_t(i)].present) spawn(i);
@@ -436,6 +439,10 @@ void Match::handle(int player, const Input& input, Event e) {
             say(e);
             return;
         }
+        case What::kNoRoom:
+            p.actor.next_random = int16_t(random_form(p.actor.form));  // Perhaps the next one fits.
+            say(e);
+            return;
         case What::kDecoyDropped: {
             Pose pose = p.actor.locked ? p.actor.rest : p.actor.pose();
             Skip skip;
@@ -539,7 +546,7 @@ HitKind Match::damage_prop(int prop, int by, int damage, float3 from) {
     return HitKind::kPop;
 }
 
-HitKind Match::damage_decoy(uint16_t id, int by, int damage) {
+HitKind Match::damage_decoy(uint16_t id, int by, int damage, float3 from) {
     for (Object& o : objects_) {
         if (o.id != id) continue;
         o.health = int16_t(o.health - damage);
@@ -555,6 +562,7 @@ HitKind Match::damage_decoy(uint16_t id, int by, int damage) {
         e.object = o.id;
         e.detail = int16_t(o.form);
         e.at = o.pose.position + rotate(o.pose.turn, {0, form_table()[o.form].size.y * 0.5f, 0});
+        e.direction = normalize(from - e.at);
         e.material = form_table()[o.form].sound;
         say(e);
         remove_object(id);
@@ -614,7 +622,7 @@ void Match::resolve_shot(int player, const Input& input, const Event& shot) {
     for (Total& t : totals) {
         const int damage = int(t.damage + 0.5f);
         if (t.prop >= 0 && players_[size_t(t.prop)].actor.alive) t.impact.hit = damage_prop(t.prop, player, damage, shot.at);
-        else if (t.impact.hit == HitKind::kDecoy) t.impact.hit = damage_decoy(t.object, player, damage);
+        else if (t.impact.hit == HitKind::kDecoy) t.impact.hit = damage_decoy(t.object, player, damage, shot.at);
         t.impact.amount = int16_t(t.impact.hit == HitKind::kScenery ? 0 : damage);
         say(t.impact);
     }
@@ -644,7 +652,7 @@ void Match::resolve_blow(int player, const Input& input, const Event& blow) {
     impact.detail = blow.detail;
     const int damage = int(w.damage);
     if (best.prop >= 0) impact.hit = damage_prop(best.prop, player, damage, blow.at);
-    else if (best.kind == HitKind::kDecoy) impact.hit = damage_decoy(best.object, player, damage);
+    else if (best.kind == HitKind::kDecoy) impact.hit = damage_decoy(best.object, player, damage, blow.at);
     impact.amount = int16_t(impact.hit == HitKind::kScenery ? 0 : damage);
     say(impact);
 }

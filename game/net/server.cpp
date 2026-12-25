@@ -14,7 +14,7 @@ const char* const kBotNames[] = {"Clementine", "Buck", "Juniper", "Silas", "Mari
 Server::Server(ServerLink& link, const ServerOptions& options)
     : link_(link), options_(options), match_(options.map, options.rules, uint32_t(options.seed ^ options.seed >> 32)), random_state_(options.seed * 0x9E3779B97F4A7C15ull + 1) {
     sight_ = std::make_shared<const Sight>(match_.map());
-    if (options.bots) paths_ = std::make_shared<const Paths>(match_.map());
+    if (options.bots) paths_ = paths_around(match_.map());
 }
 
 uint64_t Server::random_bits() {
