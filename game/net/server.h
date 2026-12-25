@@ -34,6 +34,9 @@ public:
     int people() const;            // Connected right now.
     bool person(int player) const { return seats_[size_t(player)].person; }
 
+    // For films and tests: how a player who is run by the computer looks.
+    void dress(int player, const Outfit& outfit) { outfits_[size_t(player)] = outfit; }
+
 private:
     struct Seat {
         bool person = false;

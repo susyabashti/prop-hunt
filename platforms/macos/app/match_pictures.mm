@@ -26,11 +26,11 @@ void print_times(const char* what, std::vector<double>& ms) {
 }  // namespace
 
 bool run_match(const std::vector<std::string>& args, int& code) {
-    const bool pictures = has_option(args, "--match-pictures"), bench = has_option(args, "--match-benchmark");
+    const bool filming = has_option(args, "--match-film"), pictures = filming || has_option(args, "--match-pictures"), bench = has_option(args, "--match-benchmark");
     if (!pictures && !bench) return false;
     code = 1;
     unsigned w = 0, h = 0;
-    if (sscanf(option(args, "--size", bench ? "3456x2234" : "1920x1200").c_str(), "%ux%u", &w, &h) != 2 || w < 16 || h < 16 || w > 8192 || h > 8192) {
+    if (sscanf(option(args, "--size", bench ? "3456x2234" : filming ? "1280x720" : "1920x1200").c_str(), "%ux%u", &w, &h) != 2 || w < 16 || h < 16 || w > 8192 || h > 8192) {
         fprintf(stderr, "--size must look like 1920x1200\n");
         return true;
     }
@@ -77,12 +77,12 @@ bool run_match(const std::vector<std::string>& args, int& code) {
     uint32_t draws = 0;
     int frames = 0, saved = 0;
     auto shown = std::chrono::steady_clock::now();
-    const bool played = rehearse(content, map, team, scene, *show, [&](const Session& session, const char* picture) {
+    const OnFrame on_frame = [&](const Session& session, const char* picture) {
         if (hud) hud->show(1 / 120.f, {float(w), float(h)}, {}, session.hud());
         // What the match itself took since the last frame was handed over.
         if (frames > 240) game.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - shown).count());
         // The renderer keeps things from frame to frame, such as shadows. A few frames of the same moment bring it up to date.
-        const int times = !quick ? 1 : picture ? 8 : frames % 16 == 0;
+        const int times = filming ? (picture ? 2 : frames % 40 == 0) : !quick ? 1 : picture ? 8 : frames % 16 == 0;
         for (int i = 0; i < times; ++i) @autoreleasepool {
             if (pictures) renderer->catch_up(scene);
             renderer->draw(scene, show->camera(), float(frames) / 120, target, nil, [&, frame = frames](const FrameTiming& t) {
@@ -99,14 +99,18 @@ bool run_match(const std::vector<std::string>& args, int& code) {
             });
             if (picture && pictures && i + 1 == times) {
                 renderer->wait_until_idle();
-                NSString* path = [NSString stringWithFormat:@"%s/%s-%02d-%s.png", option(args, "--match-pictures", ".").c_str(), team == Team::kProps ? "prop" : "hunter", saved, picture];
+                NSString* path = filming ? [NSString stringWithFormat:@"%s/%04d-%s.jpg", option(args, "--match-film", ".").c_str(), saved, picture]
+                                         : [NSString stringWithFormat:@"%s/%s-%02d-%s.png", option(args, "--match-pictures", ".").c_str(), team == Team::kProps ? "prop" : "hunter", saved, picture];
                 if (save_png(device, target, path)) ++saved;
                 else fprintf(stderr, "Could not write %s\n", path.UTF8String);
             }
         }
         ++frames;
         shown = std::chrono::steady_clock::now();
-    }, error, [&](const Scene& s, uint32_t image) { return renderer->in_full(s, image); });
+    };
+    const ShownInFull in_full = [&](const Scene& s, uint32_t image) { return renderer->in_full(s, image); };
+    const CatchFilm film{.map = map, .seed = uint32_t(std::atoi(option(args, "--seed", "0").c_str())), .outfit = you.outfit};
+    const bool played = filming ? film_catches(content, film, scene, *show, on_frame, error, in_full) : rehearse(content, map, team, scene, *show, on_frame, error, in_full);
     renderer->wait_until_idle();
     if (!played) {
         fprintf(stderr, "%s\n", error.c_str());

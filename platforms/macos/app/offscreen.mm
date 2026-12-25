@@ -287,10 +287,11 @@ bool save_png(id<MTLDevice> device, id<MTLTexture> texture, NSString* path) {
     CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
     CGContextRef context = CGBitmapContextCreate(pixels.contents, w, h, 8, row, space, uint32_t(kCGImageAlphaNoneSkipFirst) | uint32_t(kCGBitmapByteOrder32Little));
     CGImageRef image = CGBitmapContextCreateImage(context);
-    CGImageDestinationRef out = CGImageDestinationCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:path], (__bridge CFStringRef)UTTypePNG.identifier, 1, nullptr);
+    const bool jpeg = [path.pathExtension isEqualToString:@"jpg"];
+    CGImageDestinationRef out = CGImageDestinationCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:path], (__bridge CFStringRef)(jpeg ? UTTypeJPEG : UTTypePNG).identifier, 1, nullptr);
     bool ok = false;
     if (out) {
-        CGImageDestinationAddImage(out, image, nullptr);
+        CGImageDestinationAddImage(out, image, (__bridge CFDictionaryRef)@{(__bridge NSString*)kCGImageDestinationLossyCompressionQuality : @0.92});
         ok = CGImageDestinationFinalize(out);
         CFRelease(out);
     }
