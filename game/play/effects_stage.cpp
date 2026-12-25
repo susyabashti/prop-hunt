@@ -161,6 +161,16 @@ void EffectsStage::play(Scene& scene, const OnFrame& on_frame) {
         show(scene, 1, planter, kStage + float3(0.9f, 0, -1.2f), 0);
     }}, on_frame);
 
+    // One shot from each gun, from the side.
+    for (int w = 0; w < int(weapon_table().size()); ++w) {
+        if (weapon_table()[size_t(w)].slot == WeaponSlot::kMelee) continue;
+        const std::string name = std::string("shot-") + weapon_table()[size_t(w)].id;
+        run(scene, {name.c_str(), looking_at(kStage + float3(0.55f, 1.25f, 0), -24, 8, 1.35f), {0.508f, 0.525f, 0.60f}, [&](float) {
+            at(0.5f, [&] { effects_.fire(1, muzzle, {1, 0, 0}, w); });
+            show(scene, 1, planter, kStage + float3(0.9f, 0, -1.2f), 0);
+        }}, on_frame);
+    }
+
     // From a doorway, with a bang in the room on the right and a wall between that and the room on the left.
     run(scene, {"next-door", looking_at({16.8f, 1.3f, -6}, 180, 12, 2.4f), {0.508f, 0.55f}, [&](float) {
         at(0.5f, [&] { effects_.bang({14, 0.4f, -5}, 0); });
