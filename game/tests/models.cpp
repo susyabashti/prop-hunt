@@ -464,6 +464,43 @@ void finished_props_keep_the_rules() {
     printf("%zu finished props load and keep to the limits\n", checked);
 }
 
+// The same for the Hunters. A Hunter also needs parts that can be told apart, a face that moves and a way to stand.
+void finished_hunters_keep_the_rules() {
+    std::ifstream in(PH_CONTENT "/characters/hunters.json");
+    const std::string text((std::istreambuf_iterator<char>(in)), {});
+    if (text.empty()) return;
+    Json list;
+    std::string error;
+    CHECK(Json::parse(text, list, error), "hunters.json: %s", error.c_str());
+    size_t checked = 0;
+    for (const Json& hunter : list["hunters"].items) {
+        const std::string id = hunter["id"].text;
+        const auto m = load_model(PH_CONTENT "/characters/" + hunter["model"].text, error);
+        CHECK(m, "%s", error.c_str());
+        if (!m) continue;
+        ++checked;
+        size_t triangles = 0;
+        Aabb box = {float3(1e9f), float3(-1e9f)};
+        for (const ModelPart& p : m->parts) {
+            triangles += p.mesh.index_count / 3;
+            box = {min(box.lo, p.bounds.lo), max(box.hi, p.bounds.hi)};
+            CHECK(p.skin >= 0, "%s: %s does not follow the skeleton", id.c_str(), p.name.c_str());
+        }
+        const float3 size = box.hi - box.lo;
+        const Json& told = hunter["sizeMetres"];
+        CHECK(near(size, {told["width"].as_float(0), told["height"].as_float(0), told["depth"].as_float(0)}, 0.01f), "%s is %.2f x %.2f x %.2f m", id.c_str(), size.x, size.y, size.z);
+        CHECK(abs(box.lo.y) < 0.02f, "%s floats or sinks by %.3f m", id.c_str(), box.lo.y);
+        CHECK(triangles <= 40000, "%s has %zu triangles", id.c_str(), triangles);
+        for (const char* piece : {"-head", "-hair", "-body", "-gloves"})
+            CHECK(std::any_of(m->materials.begin(), m->materials.end(), [&](const ModelMaterial& q) { return q.name == id + piece; }), "%s has no %s", id.c_str(), piece + 1);
+        for (const char* face : {"blink", "happy", "angry", "surprised", "suspicious", "laugh", "talk"})
+            CHECK(std::any_of(m->parts.begin(), m->parts.end(), [&](const ModelPart& p) { return std::count(p.expressions.begin(), p.expressions.end(), face) > 0; }), "%s cannot look %s", id.c_str(), face);
+        const Clip* idle = m->find_clip("idle");
+        CHECK(idle && idle->length > 1, "%s cannot stand idle", id.c_str());
+    }
+    printf("%zu finished Hunters load and keep to the limits\n", checked);
+}
+
 float3 place(const GpuVertex& v) { return {v.px, v.py, v.pz}; }
 
 // A flat sheet whose picture is cut down the middle, so the cut has two vertices in each place.
@@ -584,5 +621,6 @@ void check_models() {
     a_simpler_sheet_keeps_its_rim_and_its_picture();
     a_simpler_ball_stays_whole_and_round();
     finished_props_keep_the_rules();
+    finished_hunters_keep_the_rules();
     finished_props_have_simpler_versions();
 }

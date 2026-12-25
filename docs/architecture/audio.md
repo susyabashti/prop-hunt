@@ -46,7 +46,8 @@ A zone in `map.json` names one of these in `sound`:
 | `attic` | Wood, a little larger | Wind at the skylight, a clock a few rooms away | Creaks, a spring toy |
 | `harbor` | Open, almost none | Water against the pier | Gulls, rigging |
 
-An unknown name sounds like `plaza`. Lamps that flicker also burn audibly from close by.
+An unknown name sounds like `plaza`. Lamps that flicker also burn audibly from close by. A map can put a
+`fountain`, `gears` or a `lantern` anywhere with its `sounds` list.
 
 ## Whistles
 
