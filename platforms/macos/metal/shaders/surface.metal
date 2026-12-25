@@ -81,6 +81,7 @@ vertex DepthVertex depth_vertex(uint vid [[vertex_id]], uint iid [[instance_id]]
     out.normal = (f.view * float4(normalize(turn_normal(i.transform, unpack_direction(v.normal))), 0)).xyz;
     out.uv = float2(v.u, v.v);
     out.material = i.material;
+    if (i.flags >> PH_GONE_SHIFT > 127) out.position = float4(0, 0, -1, 1);  // Hardly there any more, so it darkens nothing near it.
     return out;
 }
 fragment float2 depth_fragment(DepthVertex in [[stage_in]]) { return octahedral_encode(unit_or(in.normal, float3(0, 0, 1))); }
@@ -359,6 +360,31 @@ fragment ColourOut hole_fragment(SurfaceVertex in [[stage_in]], bool front [[fro
     return {half4(half3(light_surface(in, m, t, lamps, f, pictures)), half(covered))};
 }
 
+// How many of a pixel's four samples a fading object covers. The pattern repeats every 4 x 4 pixels, which gives 64 steps
+// and dots too fine to notice in a tenth of a second.
+inline uint fading_samples(float2 pixel, uint flags) {
+    constexpr uchar kOrder[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
+    uint2 at = uint2(pixel) & 3;
+    float share = 1 - float(flags >> PH_GONE_SHIFT) / 255;
+    uint count = uint(share * 4 + (float(kOrder[at.y * 4 + at.x]) + 0.5f) / 16), turn = (at.x + at.y * 2) & 3;
+    uint mask = (1u << min(count, 4u)) - 1;
+    return ((mask << turn) | (mask >> (4 - turn))) & 15;
+}
+struct FadingOut {
+    half4 colour [[color(0)]];
+    uint samples [[sample_mask]];
+};
+// For anything between the camera and what it looks at, on its way out of the picture or back.
+fragment FadingOut fading_fragment(SurfaceVertex in [[stage_in]], bool front [[front_facing]], const device GpuMaterial* materials [[buffer(0)]],
+                                   const device GpuLight* lamps [[buffer(1)]], constant GpuFrame& f [[buffer(2)]], const device Picture* pictures [[buffer(3)]],
+                                   SurfaceTextures t) {
+    const device GpuMaterial& m = materials[in.material];
+    uint samples = fading_samples(in.position.xy, in.flags);
+    if (samples == 0 || (m.image_use.z > 0 && opacity_at(in.uv, m, pictures) < m.image_use.z)) discard_fragment();
+    if (!front) in.normal = -in.normal;
+    return {half4(half3(light_surface(in, m, t, lamps, f, pictures)), 1), samples};
+}
+
 fragment ColourOut glass_fragment(SurfaceVertex in [[stage_in]], const device GpuMaterial* materials [[buffer(0)]],
                                   const device GpuLight* lamps [[buffer(1)]], constant GpuFrame& f [[buffer(2)]], const device Picture* pictures [[buffer(3)]],
                                   SurfaceTextures t) {
@@ -366,7 +392,7 @@ fragment ColourOut glass_fragment(SurfaceVertex in [[stage_in]], const device Gp
     float3 colour = light_surface(in, m, t, lamps, f, pictures);
     float edge = pow(1 - saturate(abs(dot(unit_or(in.normal, float3(0)), normalize(f.camera_near.xyz - in.world)))), 2.5f);
     float alpha = mix(m.emissive_alpha.w, 0.95f, edge);
-    return {half4(half3(colour), half(alpha))};
+    return {half4(half3(colour), half(alpha * (1 - float(in.flags >> PH_GONE_SHIFT) / 255)))};
 }
 
 struct SkyVertex {

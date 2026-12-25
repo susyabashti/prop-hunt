@@ -120,6 +120,8 @@ stays open.
 - **Blocks of four pixels share what they find out about a soft shadow.** Each pixel looks at the shadow map in eight
   places, the four look in different ones, and then they compare. That gives smoother edges than the 16 looks each
   that it replaces, for less time. Where an edge really is sharp they keep their own answers.
+- **Anything can fade out of the picture.** `Instance::fade` below 1 draws only part of an object, in a pattern of
+  dots finer than a pixel. It is for things between the camera and a Prop. The object keeps its shadow.
 - **Material maths uses 16-bit numbers** (`mediump`) wherever that cannot be seen. The shape of a highlight stays at
   32 bits.
 - **Bending happens once a frame, before anything is drawn.** Shadows, depth and the main pass all read
