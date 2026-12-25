@@ -4,6 +4,7 @@ namespace ph {
 namespace {
 
 constexpr uint16_t kMyself = 0xFFFF;  // Real objects have smaller numbers.
+constexpr float kStaysOut = 0.25f;
 
 // From whole steps to the moment on screen.
 Pose swaying(const Pose& rest, double steps, int player) {
@@ -18,13 +19,34 @@ Pose swaying(const Pose& rest, double steps, int player) {
 
 // Whether the camera is in the object, or so close that it would see inside. Decoys and loose objects do not stop
 // the camera behind a Prop, so it can end up in one.
-bool swallows(int form, const Pose& pose, float3 camera) {
-    constexpr float close = 0.12f;
+bool swallows(int form, const Pose& pose, float3 camera, float close) {
     const float3 size = form_table()[size_t(form)].size, at = rotate(inverse(pose.turn), camera - pose.position);
     return abs(at.x) < size.x / 2 + close && abs(at.z) < size.z / 2 + close && at.y > -close && at.y < size.y + close;
 }
 
+// Whether the straight line between two points goes through the object.
+bool crosses(int form, const Pose& pose, float3 from, float3 to) {
+    const float3 half = form_table()[size_t(form)].size * 0.5f;
+    const Quat back = inverse(pose.turn);
+    const float3 a = rotate(back, from - pose.position) - float3(0, half.y, 0);
+    float3 way = rotate(back, to - from);
+    // A tiny tilt keeps the division sound.
+    if (abs(way.x) < 1e-5f) way.x = 1e-5f;
+    if (abs(way.y) < 1e-5f) way.y = 1e-5f;
+    if (abs(way.z) < 1e-5f) way.z = 1e-5f;
+    const float3 one = (-half - a) / way, other = (half - a) / way, first = min(one, other), last = max(one, other);
+    const float in = max(0.f, max(first.x, max(first.y, first.z))), out = min(1.f, min(last.x, min(last.y, last.z)));
+    return in < out;
+}
+
 }  // namespace
+
+bool in_the_way(const Session::Camera& camera, uint16_t object, int form, const Pose& pose) {
+    // The camera may come very close above the Prop that it follows. That one stays unless the camera is all but in it.
+    const bool followed = camera.behind && object == (camera.object ? camera.object : kMyself);
+    if (swallows(form, pose, camera.at, followed ? 0.04f : 0.12f)) return true;
+    return camera.behind && !followed && crosses(form, pose, camera.at, camera.body);
+}
 
 std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId map, Scene& scene, std::string& error) {
     MapFile file;
@@ -215,7 +237,9 @@ void MatchScene::show(Scene& scene, const Session& session, uint16_t id, int for
         const float much = 0.09f * saturate(b.shaken * 4), t = float(clock_) * 60;
         at.turn = unit(at.turn * Quat{much * sin(t), 0, much * cos(t * 1.3f), 1});
     }
-    props_.show(scene, b.slot, swallows(form, pose, camera_.position) ? -1 : form, at, b.bounce.height(), b.struck * b.struck);
+    // Once out of the way it takes a moment to come back, so that it does not flicker while the camera turns.
+    b.left_out = in_the_way(session.camera(), id, form, pose) ? kStaysOut : max(0.f, b.left_out - seconds);
+    props_.show(scene, b.slot, b.left_out > 0 ? -1 : form, at, b.bounce.height(), b.struck * b.struck);
     b.struck = max(b.struck - seconds / 0.22f, 0.f);
 }
 

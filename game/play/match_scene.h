@@ -15,6 +15,10 @@
 
 namespace ph {
 
+// Whether an object is left out because the camera is in it, or because it hides the Prop that the camera follows.
+// Props, decoys and ordinary objects are all judged alike. `object` is the number of the thing on show.
+bool in_the_way(const Session::Camera& camera, uint16_t object, int form, const Pose& pose);
+
 class MatchScene {
 public:
     // Fills an empty scene with a map and everything a match on it can need. The renderer is made from the
@@ -47,6 +51,7 @@ private:
         float shaken = 0;                      // Seconds of rattling left.
         float struck = 0;                      // Glows from 1 down to 0 after a hit.
         Footing footing;
+        float left_out = 0;                    // Seconds that it stays out of the picture.
     };
 
     explicit MatchScene(MapFile map) : map_(std::move(map)) {}

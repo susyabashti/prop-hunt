@@ -132,11 +132,9 @@ void HudKeeper::fill(const HudInput& in, HudState& hud) {
             const bool mine = skin.weapon < 0 || skin.weapon == weapon;
             h.slots[size_t(i)] = {weapon, w.magazine ? me.loaded[i] : 0, w.magazine, mine ? skin.finish : "", mine ? skin.wear : 0};
         }
-        const Weapon& w = me.weapon();
         h.held = me.slot;
         h.reloading = me.reload_left > 0;
-        const float whole = me.loaded[me.slot] == 0 ? w.reload_empty : w.reload;
-        h.reload_done = h.reloading && whole > 0 ? saturate(1 - me.reload_left / whole) : 0;
+        h.reload_done = reload_done(me);
         h.aim = me.aim;
         h.spread_degrees = spread_now(me);
         h.inspecting = me.inspect_for > 0;
