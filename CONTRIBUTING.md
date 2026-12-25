@@ -16,14 +16,16 @@
 ## Checks on pull requests
 
 GitHub builds the Mac app and runs the tests on every pull request (`.github/workflows/mac.yml`), once on an
-Intel Mac and once on Apple silicon. It takes about five minutes.
+Intel Mac and once on Apple silicon. It takes 4 to 10 minutes.
 
 - **These Macs cannot draw the game**, because their virtual GPU cannot trace rays. They compile everything,
   shaders included, but make no light for the maps and no pictures of the Props, and leave out `mac_input`,
   `mac_play`, `mac_light` and `mac_plaza`. Run those on a real Mac, as well as anything about speed or looks.
   `-DPH_RAY_TRACING=OFF` gives the same build on your own machine.
+- `mac_shaders` builds every shader the way the app does when it starts. It needs an Apple GPU, so only the
+  Apple silicon machine runs it. If you change shaders, see that this one passed.
 - **"Cancelled" on Apple silicon is not a failure of your code.** GitHub is short of those machines and drops
-  a job that found none within 15 minutes. A pass on Intel is enough then, or re-run the job.
+  a job that found none within 15 minutes. Re-run it if you changed shaders. Otherwise a pass on Intel is enough.
 - If a pull request shows no check, merge `main` into its branch.
 - Use only GitHub's standard machines. Labels that end in `-large` or `-xlarge` cost money.
 
