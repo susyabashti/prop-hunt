@@ -9,17 +9,21 @@ namespace {
 // How much smoke may be drawn in one frame, in screens covered once at the size of the smaller picture.
 constexpr float kMostSmoke = 0.50f;
 
+// Drawing smoke like something solid slows the main pass down, so it has to hide at least this much of the screen.
+constexpr float kWorthAWall = 0.05f;
+bool has_wall(const SpriteLayers& l) { return l.smoke > 0 && l.hidden >= kWorthAWall; }
+
 // Of the smaller picture: the smoke itself, how far away it is, and what is only needed while it is drawn.
 constexpr MTLPixelFormat kSmokeFormats[3] = {MTLPixelFormatRGBA16Float, MTLPixelFormatR16Float, MTLPixelFormatRGBA16Float};
 
 // The same layout as in shaders/effects.metal.
 struct SmokeArea {
     float2 from, to, points;
-    float step, unused = 0;
+    float step, solid;
 };
 SmokeArea area_of(const SpriteLayers& l, uint32_t width, uint32_t height) {
     const float step = float(l.step);
-    return {l.from, l.to, {std::ceil(float(width) / step), std::ceil(float(height) / step)}, step};
+    return {l.from, l.to, {std::ceil(float(width) / step), std::ceil(float(height) / step)}, step, has_wall(l) ? 0.985f : 2.f};
 }
 
 }  // namespace
@@ -164,7 +168,9 @@ void EffectsRenderer::lay_smoke(id<MTLRenderCommandEncoder> pass, id<MTLRenderPi
     [pass drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4];
 }
 
-void EffectsRenderer::draw_wall(id<MTLRenderCommandEncoder> pass, uint32_t slot, const Light& light) { lay_smoke(pass, wall_, slot, light); }
+void EffectsRenderer::draw_wall(id<MTLRenderCommandEncoder> pass, uint32_t slot, const Light& light) {
+    if (has_wall(layers_[slot])) lay_smoke(pass, wall_, slot, light);
+}
 
 void EffectsRenderer::draw(id<MTLRenderCommandEncoder> pass, uint32_t slot, const Light& light) {
     const SpriteLayers& l = layers_[slot];

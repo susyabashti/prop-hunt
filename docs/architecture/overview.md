@@ -133,12 +133,15 @@ stays open.
   pass 3. Pieces that fall and bounce are ordinary objects.
 - **Thick smoke saves work instead of costing it.** A bang close by covers every pixel many times over. That happens in
   a picture with fewer points, 2 to 8 times fewer across and down, the nearest smoke first. Where that picture hides
-  everything, it goes into the main pass before all surfaces, and nothing behind it is drawn. `game/render/billow.h`
-  sorts the sprites for this, so other platforms can do the same.
+  everything, it goes into the main pass before all surfaces, and nothing behind it is drawn. That step has a cost
+  of its own, so it is left out when it would hide less than a twentieth of the screen. `game/render/billow.h` sorts
+  the sprites for this, so other platforms can do the same.
 - **What stands in smoke keeps clean edges,** although the smoke has fewer points than the screen. The smaller picture
   also knows how far away its smoke is, and the depth test of the main pass cuts grass and outlines out of it at full
-  size. Smoke behind something thin is worked out as if the thin thing were not there.
-- **Muzzle flashes and bangs light everything near them for a few frames.** At most four at once, without shadows.
+  size. Smoke behind something thin is worked out as if the thin thing were not there. Where most of the smoke is in
+  front of it, the smoke covers it whole.
+- **Muzzle flashes and bangs light everything near them for a few frames.** At most four at once, without
+  shadows. Those close together count as one.
 - **Lamps are few and local.** At most 32. Each object carries a note of which lamps reach it, so a
   surface only pays for those. Lamps do not cast shadows yet.
 

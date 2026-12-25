@@ -973,7 +973,22 @@ void Effects::update(Scene& scene, float seconds, const Ground& ground) {
     lights_.resize(kept);
     // Only the strongest few are drawn.
     std::sort(scene.flashes.begin(), scene.flashes.end(), [](const GpuLight& a, const GpuLight& b) { return a.colour.x * a.position_radius.w > b.colour.x * b.position_radius.w; });
-    if (scene.flashes.size() > PH_MAX_FLASHES) scene.flashes.resize(PH_MAX_FLASHES);
+    // Those close together light the scene as one, from between them. That looks the same and costs far less.
+    size_t apart = 0;
+    for (size_t i = 0; i < scene.flashes.size(); ++i) {
+        const GpuLight l = scene.flashes[i];
+        size_t near = 0;
+        while (near < apart && length(scene.flashes[near].position_radius.xyz() - l.position_radius.xyz()) > 1.3f) ++near;
+        if (near == apart) {
+            if (apart < PH_MAX_FLASHES) scene.flashes[apart++] = l;
+            continue;
+        }
+        GpuLight& to = scene.flashes[near];
+        const float part = l.colour.x / max(to.colour.x + l.colour.x, 1e-6f);
+        to.position_radius = float4(mix(to.position_radius.xyz(), l.position_radius.xyz(), part), max(to.position_radius.w, l.position_radius.w));
+        to.colour = to.colour + l.colour;
+    }
+    scene.flashes.resize(apart);
 }
 
 }  // namespace ph

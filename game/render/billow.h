@@ -30,6 +30,7 @@ struct SpriteLayers {
     int flat = 0, smoke = 0, sharp = 0;  // How many there are of each.
     int step = 2;                        // The smaller picture has one point for this many pixels across and down.
     float2 from, to;                     // The part of the screen that has smoke, in pixels from the top left.
+    float hidden = 0;                    // Roughly how much of the screen thick smoke hides completely, from 0 to 1.
 };
 
 // `most_work` is how much smoke may be drawn, counted in screens covered once, at the size of the smaller picture. The
