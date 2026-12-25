@@ -143,7 +143,7 @@ void MatchFlow::fill_lobby(const Profile& profile) {
     menu_.your_team = hud.team;
     menu_.hunters.clear(), menu_.props.clear();
     for (const HudPlayer& p : hud.players) {
-        MenuPlayer row{.name = p.name, .note = p.bot ? "Computer player" : "", .colour = p.colour, .you = p.you, .ready = p.ready, .talking = p.talking, .bot = p.bot};
+        MenuPlayer row{.name = p.name, .note = p.bot ? "Computer player" : "", .colour = p.colour, .you = p.you, .ready = p.ready, .talking = p.talking, .bot = p.bot, .number = p.number, .can_mute = p.can_mute, .muted = p.muted};
         if (p.you) {
             const auto weapons = weapon_table();
             row.note = std::string(weapons[profile.loadout.weapon[0]].name) + ", " + weapons[profile.loadout.weapon[1]].name;
@@ -171,6 +171,11 @@ void MatchFlow::answer(const Request& r, const Profile& profile) {
         case W::kReady: ready_ = r.value != 0; break;
         case W::kSwapTeam:
             if (session_) session_->change_side();
+            break;
+        case W::kMute:
+            if (session_ && session_->has_picture())
+                for (const HudPlayer& p : session_->hud().players)
+                    if (p.number == r.value && (p.can_mute || p.muted)) session_->mute(p.number, !p.muted);
             break;
         case W::kPlayAgain: again_ = r.value != 0; break;
         case W::kLoadoutChanged:

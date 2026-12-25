@@ -2,6 +2,7 @@
 // player did each frame, and read back what to draw, what to hear and what to show on screen.
 #pragma once
 #include <functional>
+#include <map>
 #include <memory>
 
 #include "net/client.h"
@@ -73,6 +74,8 @@ public:
         if (client_) client_->talk(talk);
     }
     const std::vector<Talk>& heard() const { return heard_; }
+    // Not to hear this player any more, or to hear them again. Only here: nobody is told. It lasts until they leave.
+    void mute(int player, bool on);
 
     // --- What to draw. Only while playing, once has_picture() is true.
     bool has_picture() const { return client_ && client_->ready(); }
@@ -139,6 +142,7 @@ private:
     float camera_up_ = 0, camera_room_ = 0;  // How far above and behind the Prop it is now.
     std::vector<Event> events_;
     std::vector<Talk> heard_;
+    std::map<int, std::string> muted_;       // By number, with the name they had. The next one in that place is somebody else.
     HudState hud_;
     HudKeeper keeper_;
 };

@@ -317,6 +317,28 @@ void a_friend_is_heard() {
     CHECK(level_of(a) > -30 && level_of(b) < -90, "the host hears %.0f dB and the guest %.0f dB", double(level_of(a)), double(level_of(b)));
     const int listening = at_host.my_voice().wants_microphone() + at_guest.my_voice().wants_microphone();
     CHECK(listening == 1, "%d microphones are open", listening);
+    // Muting is between the player and their own ears.
+    const auto friend_of = [](const Session& s) {
+        for (const HudPlayer& p : s.hud().players)
+            if (!p.you && !p.bot) return p;
+        return HudPlayer{};
+    };
+    HudPlayer them = friend_of(*host);
+    CHECK(them.number == guest->my_number() && them.can_mute && them.talking && !them.muted, "a friend who talks looks like player %d", them.number);
+    host->mute(host->my_number(), true);
+    host->mute(them.number, true);
+    play(1, true, a, b);
+    them = friend_of(*host);
+    CHECK(level_of(a, 0.5f) < -90 && them.muted && !them.talking, "%.0f dB of somebody who is muted", double(level_of(a, 0.5f)));
+    CHECK(!friend_of(*guest).muted, "the one who is muted can tell");
+    guest->change_side();
+    play(0.5f, true, a, b);
+    them = friend_of(*host);
+    CHECK(them.muted && !them.can_mute, "changing sides undoes a mute");
+    guest->change_side();
+    host->mute(them.number, false);
+    play(2, true, a, b);
+    CHECK(level_of(a, 1) > -30 && !friend_of(*host).muted, "%.0f dB after hearing them again", double(level_of(a, 1)));
     settings.voices = 0;
     play(1, true, a, b);
     CHECK(level_of(a, 1) < -90, "%.0f dB with the voices turned down", double(level_of(a, 1)));

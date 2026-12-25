@@ -15,6 +15,8 @@ struct MenuPlayer {
     int colour = 0;
     bool you = false, ready = false, talking = false;
     bool bot = false;             // Played by the computer.
+    int number = -1;              // Their place in the match, for Request::What::kMute.
+    bool can_mute = false, muted = false;
 };
 
 struct MenuState {
@@ -51,6 +53,7 @@ struct Request {
         kStopFinding,
         kReady,           // `value` is 1 for ready and 0 for not.
         kSwapTeam,
+        kMute,            // Stop hearing player number `value`, or hear them again.
         kLeaveMatch,
         kPlayAgain,       // `value` is 1 for yes.
         kLoadoutChanged,  // `value` is 1 for another weapon, 2 for a finish put on and 0 for one taken off.
