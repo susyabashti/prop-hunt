@@ -566,6 +566,10 @@ def fronts(f):
         for s in (-1, 1):
             k.block((.012, .34, .54), (s * .028, 0, .42), "trim", .004, grain="z")
             k.lathe([(0, -.11), (.07, -.11), (.10, -.03), (.055, .07), (.035, .12), (.05, .14), (0, .14)], "brass", (s * .04, 0, .42), 12)
+    for z in (-.85, 3.0):
+        k, place = on((-9.5, 5.12, z), "+x", "banner")
+        with place:
+            P.banner(k)
     # A course of stone between the arcade and the gallery above it.
     k, place = on((-9.5, 3.22, -11.0), "+z", "band")
     with place:

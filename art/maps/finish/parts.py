@@ -843,6 +843,31 @@ def washing(k, a, b, drop=.18, cloths=5):
             _cloth(k, P, ("blue", "red", "yellow", "green")[i % 4], w, h, slack=v * h)
 
 
+def banner(k, high=1.40, wide=.60, cloth="red"):
+    """A tavern's banner on an iron pole that sticks out from the wall: two stripes with a goblet between them, and a notch below. The origin is where the pole meets the wall."""
+    k.lathe([(.06, 0), (.06, .015), (.03, .03), (0, .03)], "iron", (0, 0, 0), 10, rot_x(90))
+    k.tube([(0, 0, 0), (0, 0, wide + .22)], .016, "iron", 7)
+    k.lathe([(0, -.03), (.03, 0), (0, .05)], "brass", (0, 0, wide + .23), 8, rot_x(90))
+    k.tube([(0, .34, .01), (0, .20, wide * .5), (0, .015, wide + .05)], .007, "iron", 5)
+    row = ("red", "green", "yellow", "blue").index(cloth) * .25
+
+    def at(u, v):
+        """Where a place on the cloth hangs: `u` from the wall to the tip, `v` from the pole to the notch."""
+        return np.stack([.028 * np.sin(u * 7 + v * 2.5) * v, -.02 - v * high * (1 - .13 * (1 - np.abs(2 * u - 1)) * v ** 6), .12 + u * wide], -1)
+    u, v = np.meshgrid(np.linspace(0, 1, 13), np.linspace(0, 1, 15))
+    # The sheet has stripes of 20 cm: red, cream and red. It is not as high as the banner, so its picture goes down and up again.
+    two_sided(k, at(u, v), "cloth", np.stack([.15 + u * .30, 1 - row - .02 - .21 * (1 - np.abs(1 - 2 * v))], -1), slack=v * high)
+    y = np.array([0, .03, .06, .10, .30, .34, .40, .50, .62, .76, .90, 1])
+    half = np.array([.62, .60, .32, .16, .15, .24, .55, .80, .92, .90, .84, .80])
+    a, b = np.meshgrid(np.linspace(-1, 1, 7), np.arange(len(y))[::-1])
+    U, V = .5 + a * half[b] * .15, .60 - y[b] * .30
+    for side in (1, -1):
+        k.grid(at(U, V) + (side * .006, 0, 0), "cloth", np.stack([.20 + a * half[b] * .04, 1 - row - .05 - y[b] * .15], -1), flip=side < 0, slack=V * high)
+    for i in range(6):  # The loops it hangs from.
+        t = np.linspace(0, TAU, 9)
+        k.tube(np.stack([np.cos(t) * .024, np.sin(t) * .024 - .004, 0 * t + .12 + (i + .5) / 6 * wide], 1), .006, "linen", 4)
+
+
 # ---------------------------------------------------------------- far away
 
 
