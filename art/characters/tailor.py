@@ -345,7 +345,8 @@ def leg_weights(d, B, names, reach=0.16, it=700):
     A = A + A.T
     A = diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)) @ A
     low = y[:, 2] < fork[2] - 0.004
-    _, lab = connected_components(A.multiply(low[:, None]).multiply(low[None]).tocsr(), False)
+    b = e[low[e].all(1)]
+    _, lab = connected_components(coo_matrix((np.ones(len(b)), (b[:, 0], b[:, 1])), (len(y), len(y))), False)
     side = np.clip(y[:, 0] / 0.03, -1, 1)
     for k in np.unique(lab[low]):
         side[lab == k] = np.sign(y[lab == k, 0].mean())
