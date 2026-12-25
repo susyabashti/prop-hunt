@@ -210,6 +210,30 @@ void controller_reaches_everything() {
     CHECK(g.was_asked(Request::What::kFindMatch), "the top button is the main action");
 }
 
+void talking_has_to_be_turned_on() {
+    Game g;
+    g.open("hunter-hunt");
+    g.heard.clear();
+    const auto hold = [&](bool down) { g.ui.handle({.what = down ? InputEvent::What::kPress : InputEvent::What::kRelease, .key = Key::kV}), g.run(0.1f); };
+    hold(true);
+    CHECK(g.ui.settings.team_voice == 0 && g.ui.talks() && std::count(g.heard.begin(), g.heard.end(), Cue::kMessage) == 1, "nothing says that team voice is off");
+    hold(false);
+    CHECK(!g.ui.talks(), "the key came up");
+    g.ui.settings.team_voice = 1;
+    g.heard.clear();
+    hold(true);
+    CHECK(g.ui.talks() && g.heard.empty(), "a note about something that works");
+    g.ui.handle({.what = InputEvent::What::kLoseFocus});
+    CHECK(!g.ui.talks(), "the key counts as held in another app");
+    g.open("main");
+    hold(true);
+    CHECK(!g.ui.talks(), "talking to nobody in the main menu");
+    // Settings from before there was a choice to make say nothing about it.
+    Settings s;
+    read_text("team-voice 1\n", s, g.ui.profile);
+    CHECK(s.team_voice == 0, "old settings turn the microphone on");
+}
+
 void losing_focus_pauses() {
     Game g;
     g.open("hunter-hunt");
@@ -419,6 +443,7 @@ int main() {
     the_keyboard_reaches_everything();
     controller_reaches_everything();
     losing_focus_pauses();
+    talking_has_to_be_turned_on();
     codes_can_be_entered();
     inviting_shows_a_code();
     problems_are_shown_once();

@@ -87,9 +87,15 @@ void Interface::handle(const InputEvent& e) {
     if (press || release) {
         const KeyPair& k = settings.bindings[size_t(Action::kScores)];
         if (e.key == k.keyboard || e.key == k.second || e.key == k.pad) scores_ = press && screen_ == Screen::kMatch;
+        const KeyPair& t = settings.bindings[size_t(Action::kTalk)];
+        if (e.key == t.keyboard || e.key == t.second || e.key == t.pad) {
+            talks_ = press && !wants_text() && waiting_ == Action::kCount;
+            // Not for a controller in the lobby, where the same button moves through the menu.
+            if (talks() && !e.repeat && settings.team_voice == 0 && (screen_ == Screen::kMatch || !is_pad(e.key))) notify("Team voice is off. You can turn it on in Settings, under Sound");
+        }
     }
     if (e.what == InputEvent::What::kLoseFocus) {
-        scores_ = false;
+        scores_ = talks_ = false;
         if (screen_ == Screen::kMatch && stage_ != Stage::kMatchOver) show(Screen::kPause);
     }
     if (press && wants_text()) {

@@ -4,6 +4,7 @@
 #pragma once
 #include <functional>
 #include <memory>
+#include <utility>
 
 #include "net/link.h"
 #include "net/protocol.h"
@@ -21,6 +22,7 @@ public:
     void advance(double seconds, const std::function<Input()>& sample);
     void wish(const Wish& wish);
     void say_goodbye();              // Before leaving on purpose.
+    void talk(const Talk& talk);     // To your team.
 
     State state() const { return state_; }
     Refusal refusal() const { return refusal_; }
@@ -70,6 +72,8 @@ public:
 
     // What happened since the last call, in time with what is on screen.
     std::vector<Event> take_events();
+    // What your team said since the last call. In no particular order, and some of it may be missing.
+    std::vector<Talk> take_talk() { return std::exchange(talk_, {}); }
 
     struct Health {
         int updates = 0, corrections = 0, jumps = 0;
@@ -137,6 +141,7 @@ private:
     std::vector<Figure> figures_;
     std::vector<std::pair<Tick, Event>> to_come_;
     std::vector<Event> fresh_;
+    std::vector<Talk> talk_;
     Health health_;
 };
 

@@ -16,6 +16,8 @@ add_library(game STATIC
   audio/music.cpp
   audio/room.cpp
   audio/sound_bank.cpp
+  audio/speech_codec.cpp
+  audio/talk.cpp
   audio/voices.cpp
   core/grid.cpp
   core/json.cpp
@@ -79,7 +81,7 @@ add_library(game STATIC
   ui/ui.cpp)
 target_include_directories(game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 find_package(Threads REQUIRED)
-target_link_libraries(game PUBLIC Jolt Threads::Threads PRIVATE stb_vorbis)
+target_link_libraries(game PUBLIC Jolt Threads::Threads PRIVATE stb_vorbis opus)
 
 add_executable(game_tests tests/tests.cpp tests/models.cpp tests/maps.cpp)
 target_compile_definitions(game_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
@@ -146,6 +148,10 @@ target_link_libraries(audio_tests PRIVATE game)
 foreach(part mixer sounds match)
   add_test(NAME audio-${part} COMMAND audio_tests ${part})
 endforeach()
+
+add_executable(talk_tests tests/talk_tests.cpp)
+target_link_libraries(talk_tests PRIVATE game)
+add_test(NAME talk COMMAND talk_tests)
 
 add_executable(bot_matches ${PROJECT_SOURCE_DIR}/tools/bot_matches.cpp)
 target_link_libraries(bot_matches PRIVATE game)

@@ -585,6 +585,9 @@ void nonsense() {
         int who = 0;
         BitReader in4(junk);
         read_outfit(in4, who, outfit);
+        Talk talk;
+        BitReader in5(junk);
+        CHECK(!read_talk_from(in5, talk) || (talk.player < kMaxPlayers && !talk.sound.empty() && talk.sound.size() <= kLargestTalk), "talk that cannot be");
         CHECK(outfit.hunter.find_first_of("/.\\") == std::string::npos && outfit.gloves.pattern < 1000, "an outfit that cannot be");
     }
     CHECK(client.ready(), "the match did not survive");

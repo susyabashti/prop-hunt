@@ -106,6 +106,7 @@ Input Session::next_input() {
 
 void Session::advance(double seconds, const FrameInput& input) {
     events_.clear();
+    heard_.clear();
     if (state_ == State::kOver) return;
     now_ = input;
     pressed_ |= input.pressed;
@@ -163,6 +164,7 @@ void Session::advance(double seconds, const FrameInput& input) {
         watching_ = -1;
     }
     events_ = client_->take_events();
+    heard_ = client_->take_talk();
     me_ = client_->me_smooth(yaw_, pitch_);
     place_camera(float(seconds));
     keeper_.fill({*client_, me_, events_, card_.skins, watching_, seconds}, hud_);

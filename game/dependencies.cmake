@@ -36,3 +36,13 @@ add_library(stb_vorbis STATIC ${stb_vorbis_SOURCE_DIR}/stb_vorbis.c)
 target_compile_definitions(stb_vorbis PRIVATE STB_VORBIS_NO_STDIO STB_VORBIS_NO_PUSHDATA_API)
 target_compile_options(stb_vorbis PRIVATE -w)
 target_include_directories(stb_vorbis SYSTEM INTERFACE ${stb_vorbis_SOURCE_DIR})
+
+# Opus: makes voices small enough to send. BSD licence.
+foreach(feature OPUS_BUILD_SHARED_LIBRARY OPUS_BUILD_TESTING OPUS_BUILD_PROGRAMS OPUS_INSTALL_PKG_CONFIG_MODULE OPUS_INSTALL_CMAKE_CONFIG_MODULE)
+  set(${feature} OFF CACHE BOOL "" FORCE)
+endforeach()
+FetchContent_Declare(opus
+  URL https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz
+  URL_HASH SHA256=6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1
+  EXCLUDE_FROM_ALL SYSTEM)
+FetchContent_MakeAvailable(opus)

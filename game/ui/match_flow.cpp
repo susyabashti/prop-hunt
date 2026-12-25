@@ -116,7 +116,6 @@ void MatchFlow::join(const Profile& profile, const std::string& code) {
 void MatchFlow::update(float seconds, const ControlState& controls, const Profile& profile) {
     if (!session_) return;
     const bool in_match = playing();
-    session_->set_talking(controls.is_held(Action::kTalk));
     session_->advance(seconds, in_match ? frame_input(controls, controls_a_prop()) : FrameInput{});
     if (session_->state() == Session::State::kOver) return fail(session_->problem());
 

@@ -68,7 +68,11 @@ public:
     void change_side();             // To the other one.
     // At any time. New weapons are handed out at the start of the next round.
     void set_card(const PlayerCard& card);
-    void set_talking(bool talking) { wish_.talking = talking; }
+    // Your voice, for your team, and what they said since the last frame. audio/talk.h makes and plays both.
+    void talk(const Talk& talk) {
+        if (client_) client_->talk(talk);
+    }
+    const std::vector<Talk>& heard() const { return heard_; }
 
     // --- What to draw. Only while playing, once has_picture() is true.
     bool has_picture() const { return client_ && client_->ready(); }
@@ -132,6 +136,7 @@ private:
     Camera camera_;
     float camera_up_ = 0, camera_room_ = 0;  // How far above and behind the Prop it is now.
     std::vector<Event> events_;
+    std::vector<Talk> heard_;
     HudState hud_;
     HudKeeper keeper_;
 };

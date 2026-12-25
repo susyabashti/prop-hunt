@@ -48,6 +48,8 @@ public:
     bool wants_text() const { return dialog_ == Dialog::kFriends && joining_ && !in_lobby_; }
     // True while the pointer is needed. The match gets the mouse and keys otherwise.
     bool wants_pointer() const;
+    // The key for talking to your team is down, in a match or its lobby.
+    bool talks() const { return talks_ && (in_match_ || in_lobby_); }
     // True when the world behind should be the menu scene and not the player's own view.
     bool wants_menu_scene() const { return !in_match_; }
     CameraPose menu_camera() const;
@@ -182,7 +184,7 @@ private:
     float note_age_ = 100;
 
     // Match.
-    bool scores_ = false;
+    bool scores_ = false, talks_ = false;
     bool covered_ = false;                        // Hunters wait, so nothing on screen may show the map.
     int last_form_ = -1;
     float form_age_ = 10;

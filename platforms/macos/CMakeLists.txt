@@ -53,13 +53,13 @@ if(NOT PH_RAY_TRACING)
 endif()
 
 add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/effects_pictures.mm app/game_window.mm app/input.mm app/interface_host.mm app/match_pictures.mm app/match_world.mm
-  app/offscreen.mm audio/sound_output.mm metal/effects_renderer.mm metal/light_file.mm metal/pictures.mm metal/renderer.mm
+  app/offscreen.mm audio/microphone.mm audio/sound_output.mm metal/effects_renderer.mm metal/light_file.mm metal/pictures.mm metal/renderer.mm
   metal/ui_renderer.mm ${metallib} ${UI_ATLAS} ${ui_pictures} ${form_pictures})
 add_dependencies(FistfulOfProps ui_atlas_file)
 target_include_directories(FistfulOfProps PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(FistfulOfProps PRIVATE -fobjc-arc)
 target_link_libraries(FistfulOfProps PRIVATE game network "-framework AppKit" "-framework Metal" "-framework QuartzCore"
-  ate "-framework GameController" "-framework ImageIO" "-framework MetalKit" "-framework UniformTypeIdentifiers" "-framework AVFAudio" "-framework AudioToolbox" "-framework CoreAudio")
+  ate "-framework GameController" "-framework ImageIO" "-framework MetalKit" "-framework UniformTypeIdentifiers" "-framework AVFoundation" "-framework AVFAudio" "-framework AudioToolbox" "-framework CoreAudio")
 set_target_properties(FistfulOfProps PROPERTIES
   OUTPUT_NAME "A Fistful of Props"
   MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in)

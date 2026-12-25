@@ -51,10 +51,13 @@ private:
         std::unique_ptr<Knowledge> knowledge;
         Bytes last_roster;
         std::array<Outfit, kMaxPlayers> told_outfits;  // Empty ones are what everyone starts from.
+        float talk_left = 0;       // How many messages of talk are still welcome. Fills up at the pace of speech.
+        Tick talked_at = 0;
     };
 
     void welcome(PeerId peer, const Hello& hello);
     void read(PeerId peer, const Bytes& bytes);
+    void pass_on(int player, Talk& talk);
     void leave(int player);
     void keep_bots();
     void send_to(int player);
