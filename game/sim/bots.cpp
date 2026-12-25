@@ -439,7 +439,7 @@ void Bot::hide(const Match& match, const Player& player, Input& in) {
                     // Up, and freeze near the top.
                     if (me.motion.grounded) press(kJump);
                     else if (me.motion.velocity.y < 2) press(kLock), airy_ = !me.lock_waiting;
-                } else if (!me.lock_waiting) {
+                } else if (!me.lock_waiting && me.motion.grounded) {
                     press(kLock);
                 }
                 break;
