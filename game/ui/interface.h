@@ -44,7 +44,8 @@ public:
     void show(Screen screen);                     // Goes there without a way back.
     void show_settings(SettingsPage page);
     void show_gloves(bool own, bool in_hands);    // Loadout and Skins open at the gloves the next time.
-    void show_skins(int weapon) { skin_filter_ = weapon + 1; }  // Skins opens at this weapon the next time.
+    void show_skins(int weapon) { skin_filter_ = weapon + 1; }  // Skins opens at this weapon the next time. -1 is all of them.
+    bool skins_at_gloves() const;
     bool dialog_open() const { return dialog_ != Dialog::kNone; }
     void close_dialog() { open(Dialog::kNone); }
     void open_friends(bool join, std::string_view code = {});

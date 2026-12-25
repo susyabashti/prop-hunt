@@ -12,6 +12,7 @@
 namespace ph {
 namespace {
 NSString* const kSavedSettings = @"Settings";
+NSURL* picture_file(const PictureFile& p) { return [NSBundle.mainBundle URLForResource:@(p.file.c_str()) withExtension:nil subdirectory:@"pictures"]; }
 }
 
 std::unique_ptr<InterfaceHost> InterfaceHost::create(id<MTLDevice> device, MTLPixelFormat output, const std::string& content, std::string& error) {
@@ -23,7 +24,7 @@ std::unique_ptr<InterfaceHost> InterfaceHost::create(id<MTLDevice> device, MTLPi
     h->drawing_ = UiRenderer::create(device, shaders, h->atlas_, output, error);
     if (!h->drawing_) return nullptr;
     for (const PictureFile& p : picture_files())
-        if (!h->drawing_->load_picture(p.slot, [bundle URLForResource:@(p.file) withExtension:nil subdirectory:@"pictures"])) return error = std::string("The picture ") + p.file + " is missing", nullptr;
+        if (!h->drawing_->load_picture(p.slot, picture_file(p))) return error = "The picture " + p.file + " is missing", nullptr;
     h->interface_ = std::make_unique<Interface>(h->atlas_);
     h->sample_ = std::make_unique<SampleMatch>(h->interface_->profile);
 
@@ -136,6 +137,21 @@ void InterfaceHost::turn_off_voice(std::string why) {
     interface_->notify(std::move(why));
 }
 
+// Right after the match has moved on, while what just happened is known. `match` is null while menus are open.
+void InterfaceHost::vibrate(const Session* match, float seconds) {
+    const float strength = interface_->settings.vibration;
+    if (vibration_ != strength) {  // Somebody moves the slider, and should feel what it does.
+        if (vibration_ >= 0 && rumble_.still()) rumble_.feel({.heavy = 0.6f, .light = 0.5f, .lasts = 0.25f});
+        vibration_ = strength;
+    } else if (!match && was_in_match_) {
+        rumble_.stop();
+    }
+    was_in_match_ = match != nullptr;
+    if (match && controls_.last_device() == Device::kController)
+        for (const Event& e : match->events()) rumble_.feel(jolt_of(e, match->my_number(), match->me()));
+    pad_rumble_.run(rumble_.update(seconds, strength));
+}
+
 void InterfaceHost::load_settings() {
     saves_ = true;
     Settings& s = interface_->settings;
@@ -153,15 +169,24 @@ void InterfaceHost::save_settings() const {
 void InterfaceHost::handle(const InputEvent& e) {
     interface_->handle(e);
     if (!interface_->keeps(e)) controls_.handle(e);
+    if (e.what == InputEvent::What::kLoseFocus) rumble_.stop(), pad_rumble_.run({});
 }
 
 void InterfaceHost::show(float seconds, float2 pixels, const MenuState& menus, const HudState& match) {
     const CFTimeInterval began = CACurrentMediaTime();
     interface_->update(seconds, pixels, menus, match);
     hunter_show_->update(*interface_, seconds);
+    load_pictures_of(interface_->profile.hunter);
     pixels_ = pixels;
     drawing_->set_shapes(interface_->painter());
     build_seconds_ = CACurrentMediaTime() - began;
+}
+
+void InterfaceHost::load_pictures_of(const std::string& hunter) {
+    if (hunter == pictured_hunter_) return;
+    pictured_hunter_ = hunter;
+    for (const PictureFile& p : pictures_of_hunter(hunter))
+        if (!drawing_->load_picture(p.slot, picture_file(p))) NSLog(@"The picture %s is missing", p.file.c_str());
 }
 
 void InterfaceHost::draw_hunter(id<MTLCommandBuffer> commands, uint32_t slot) {
@@ -180,13 +205,18 @@ ControlState InterfaceHost::update(float seconds, float2 pixels) {
     if (menus != pointer_was_wanted_) controls_.let_go();
     pointer_was_wanted_ = menus;
     MatchFlow* const game = flow();
-    ControlState controls = controls_.take(seconds, game ? game->controls_a_prop() : hud().team == Team::kProps, hud().hunter.aim > 0.5f);
+    const Session* const match = game ? game->session() : nullptr;
+    StickHelp help;
+    if (match && !menus && ui.settings.aim_help && controls_.last_device() == Device::kController) help = aim_help_.update(*match, seconds);
+    else aim_help_.forget();
+    ControlState controls = controls_.take(seconds, game ? game->controls_a_prop() : hud().team == Team::kProps, hud().hunter.aim > 0.5f, help);
     if (menus) controls = {};
 
     own_menu().computer = computer_;
     own_menu().displays_hz = displays_hz_;
     if (game) game->update(seconds, controls, ui.profile);
     else sample_->update(seconds, controls);
+    vibrate(menus || !game ? nullptr : game->session(), seconds);
     show(seconds, pixels, menu(), hud());
     const std::vector<Request> asked = ui.take_requests();
     play_sounds(asked, seconds);  // Before the answers, which may end the match.

@@ -50,12 +50,14 @@ public:
     bool load_picture(PictureId slot, NSURL* file) override {
         CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)file, nullptr);
         if (!source) return false;
-        const bool good = CGImageSourceGetStatus(source) == kCGImageStatusComplete;
+        if (CGImageSourceGetStatus(source) != kCGImageStatusComplete) return CFRelease(source), false;
         // Unpacking is the slow part. Every core helps with it, and the first frame that needs a picture waits.
-        dispatch_group_t loading = loading_[slot] = dispatch_group_create();
-        if (good) dispatch_group_async(loading, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ unpack(slot, source); });
-        else CFRelease(source);
-        return good;
+        dispatch_group_t before = loading_[slot], loading = loading_[slot] = dispatch_group_create();
+        dispatch_group_async(loading, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+            if (before) dispatch_group_wait(before, DISPATCH_TIME_FOREVER);  // Or an older picture could take the newer one's place.
+            unpack(slot, source, loading);
+        });
+        return true;
     }
     void set_picture(PictureId slot, id<MTLTexture> texture) override {
         finish_loading(slot);
@@ -109,7 +111,7 @@ private:
         pictures_[slot] = texture ?: empty_;
     }
 
-    void unpack(PictureId slot, CGImageSourceRef source) {
+    void unpack(PictureId slot, CGImageSourceRef source, dispatch_group_t loading) {
         CGImageRef image = CGImageSourceCreateImageAtIndex(source, 0, nullptr);
         CFRelease(source);
         if (!image) return;
@@ -125,7 +127,7 @@ private:
         t.usage = MTLTextureUsageShaderRead;
         id<MTLTexture> texture = [device_ newTextureWithDescriptor:t];
         [texture replaceRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:0 withBytes:pixels.data() bytesPerRow:w * 4];
-        make_smaller_copies(texture, loading_[slot]);
+        make_smaller_copies(texture, loading);
         keep(slot, texture);
     }
 

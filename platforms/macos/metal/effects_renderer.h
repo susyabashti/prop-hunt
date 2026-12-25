@@ -14,7 +14,8 @@ public:
                NSUInteger samples, int slots, NSError** e);
     void resize(uint32_t width, uint32_t height);
     // Each frame, before anything is drawn.
-    void update(const Scene& scene, const GpuFrame& frame, uint32_t slot);
+    // `eye` is how much brighter the picture is than out in the open.
+    void update(const Scene& scene, const GpuFrame& frame, float eye, uint32_t slot);
 
     // What the light on a sprite is worked out from.
     struct Light {

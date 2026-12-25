@@ -101,9 +101,11 @@ inline float3 stage_seen(StageVertex in, bool front, constant GpuMaterial& m, co
     s.diffuse = mediump3(base * (1 - metallic));
     s.f0 = mediump3(mix(float3(0.04f), base, metallic));
     // As light_surface() in surface.metal: tight bevels hold many angles in one pixel, so the highlight gets wider.
-    const float3 dx = dfdx(smooth_normal), dy = dfdy(smooth_normal);
+    const float3 dx = dfdx(smooth_normal), dy = dfdy(smooth_normal), bump_dx = dfdx(n), bump_dy = dfdy(n);
     const float spread = min(0.5f * (dot(dx, dx) + dot(dy, dy)), 0.18f);
-    s.roughness = sqrt(sqrt(saturate(sq(sq(max(roughness, 0.045f))) + spread)));
+    // The fine grooves of a weapon would glitter as it turns.
+    const float bumps = painted ? min(0.5f * (dot(bump_dx, bump_dx) + dot(bump_dy, bump_dy)), 0.18f) : 0;
+    s.roughness = sqrt(sqrt(saturate(sq(sq(max(roughness, 0.045f))) + max(spread, bumps))));
     s.anisotropy = m.rough_coat.w;
     s.coat = coat;
     s.coat_roughness = sqrt(sqrt(saturate(sq(sq(max(coat_roughness, 0.045f))) + spread)));

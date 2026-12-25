@@ -571,7 +571,7 @@ void Interface::gloves_to_carry() {
 Interface::Pair Interface::gloves(int pair) const {
     if (pair >= 0) {
         const Glove& g = glove_table()[size_t(pair)];
-        return {g.name, g.cut, g.sort, g.about, g.tray, glove_picture(pair, {}), glove_picture_in_hand(pair, {})};
+        return {g.name, g.cut, g.sort, g.about, g.tray, glove_picture(pair, profile.hunter), glove_picture_in_hand(pair, profile.hunter)};
     }
     const auto at = std::find_if(hunter_kinds.begin(), hunter_kinds.end(), [&](const HunterKind& h) { return h.id == profile.hunter; });
     const std::string who = at == hunter_kinds.end() ? "Your Hunter" : at->name;
@@ -586,6 +586,8 @@ void Interface::wear_gloves(int pair, float wear) {
     profile.glove_wear = pair < 0 ? 0 : wear;
     ask(Request::What::kLoadoutChanged, pair < 0 ? 0 : 3);
 }
+bool Interface::skins_at_gloves() const { return skin_filter_ == kGloveSkins; }
+
 void Interface::show_gloves(bool own, bool in_hands) {
     in_hands_ = in_hands;
     slot_ = kGloveSlot, skin_filter_ = kGloveSkins;
@@ -653,7 +655,7 @@ void Interface::skins() {
     const Finish& f = finishes[size_t(skin_)];
     const int shown_on = find_weapon(f.weapon), weapon = only < 0 ? shown_on : only;
     turn_weapon();
-    live_weapon(weapon, skin_, kConditions[condition_].wear, around({510, 345}, 830, 515), 478, 720);
+    live_weapon(weapon, skin_, kConditions[condition_].wear, around({510, 347}, 830, 456), 478, 720);  // Clear of the tabs and the cards.
     if (hunter_shown < 0 && shown_on != weapon) {
         const std::string where = std::string("Shown on the ") + weapons[size_t(shown_on)].name;
         const float w = p.measure(where, Ui::on_scene(15)) + 36;

@@ -156,6 +156,7 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds, con
         effects_->clear();
         clutter_->reset();
         feet_ = {};
+        shaking_.stop();
     }
     // Morning while the Props hide, midday for the hunt, sunset for the frenzy. Results keep the last light.
     if (hud.stage != Stage::kRoundOver && hud.stage != Stage::kMatchOver) {
@@ -171,6 +172,9 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds, con
     camera_.yaw = view.yaw;
     camera_.pitch = view.pitch;
     camera_.field_of_view = field_of_view * view.zoom;
+    camera_.roll = 0;
+    for (const Event& e : session.events()) shaking_.feel(jolt_of(e, session.my_number(), me));
+    shaking_.update(camera_, seconds, shake);
 
     show_objects(scene, session, seconds);
     for (const Event& e : session.events()) {
@@ -403,7 +407,7 @@ void MatchScene::act_out(const Session& session) {
                 skip.all_bodies = true;
                 RayHit wall;
                 const bool still = session.solids().ray(e.at + e.direction * 0.04f, -e.direction, 0.08f, skip, wall);
-                if (!still || !wall.see_through) effects_->impact(e.at, e.direction, e.material, still);
+                if (!still || !wall.see_through) effects_->impact(e.at, e.direction, e.material, e.detail, still);
                 break;
             }
             case What::kPropPopped:
@@ -418,7 +422,7 @@ void MatchScene::act_out(const Session& session) {
             }
             case What::kFlashUsed:
                 clutter_->burst(e.at, 3, 5);
-                effects_->bang(e.at + float3(0, 0.4f, 0), floor_below(session, e.at + float3(0, 0.2f, 0)));
+                effects_->bang(e.at + float3(0, 0.4f, 0), floor_below(session, e.at + float3(0, 0.2f, 0)), soften_flashes);
                 break;
             default: break;
         }

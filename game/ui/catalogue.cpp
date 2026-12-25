@@ -1,5 +1,6 @@
 #include "ui/catalogue.h"
 
+#include <algorithm>
 #include <cstring>
 #include <string>
 #include <unordered_map>
@@ -43,25 +44,22 @@ const NamedPicture kPictures[] = {           // The first is in slot 1. The maps
     {"finish-night-watch.webp", 1758, 495},
     {"finish-halftone-dusk.webp", 1761, 699},
     {"finish-alley-tag.webp", 1768, 538},
-    {"pair-own-marshal.webp", 1512, 1240},
-    {"pair-own-nonna.webp", 963, 772},
-    {"pair-own-tinker.webp", 963, 772},
-    {"pair-own-harbormaster.webp", 963, 772},
-    {"pair-kraken-gloves.webp", 1511, 1161},
-    {"pair-sapphire-gloves.webp", 1512, 1166},
-    {"pair-scarab-gloves.webp", 1512, 1160},
-    {"pair-quench-gloves.webp", 1512, 1171},
-    {"pair-maestro-gloves.webp", 1512, 1166},
-    {"pair-shard-gloves.webp", 1512, 1171},
-    {"hands-own-marshal.webp", 1616, 1000},
-    {"hands-kraken-gloves.webp", 1616, 1000},
-    {"hands-sapphire-gloves.webp", 1616, 1000},
-    {"hands-scarab-gloves.webp", 1616, 1000},
-    {"hands-quench-gloves.webp", 1616, 1000},
-    {"hands-maestro-gloves.webp", 1616, 1000},
-    {"hands-shard-gloves.webp", 1616, 1000},
+    {"pair-kraken-gloves.webp", 1530, 1120},
+    {"pair-sapphire-gloves.webp", 1512, 1111},
+    {"pair-scarab-gloves.webp", 1530, 1120},
+    {"pair-quench-gloves.webp", 1498, 1104},
+    {"pair-maestro-gloves.webp", 1512, 1111},
+    {"pair-shard-gloves.webp", 1498, 1104},
 };
 constexpr PictureId kFirstForm = 1 + PictureId(std::size(kPictures));  // The Props follow, in the order of form_table().
+
+// The Hunters with pictures of their gloves, which all have the same two sizes. See pictures_of_hunter.
+const char* const kPicturedHunters[] = {"marshal", "nonna", "tinker", "harbormaster", "strongman", "lookout", "gatecrasher", "detective"};
+const float2 kOwnPairSize = {1400, 1120}, kInHandSize = {1848, 1002};
+bool has_pictures(std::string_view hunter) { return std::find(std::begin(kPicturedHunters), std::end(kPicturedHunters), hunter) != std::end(kPicturedHunters); }
+// After the last Prop: the own pair, then every pair in hand, beginning with the own one again.
+PictureId own_pair() { return PictureId(kFirstForm + form_table().size()); }
+PictureId in_hand(int glove) { return PictureId(own_pair() + 2 + glove); }
 
 // "weapon-" and "mp5" find "weapon-mp5.webp".
 PictureId find_picture(std::string_view sort, std::string_view id) {
@@ -212,14 +210,19 @@ int condition_of(float wear) { return wear < 0.07f ? 0 : wear < 0.15f ? 1 : wear
 
 std::span<const PictureFile> picture_files() {
     static const std::vector<PictureFile> all = [] {
-        static std::vector<std::string> names;
-        for (const Form& f : form_table()) names.push_back("form-" + std::string(f.id) + ".png");
         std::vector<PictureFile> out = {{kHunterPlace, "hunter-place.jpg", 1800, 1125}, {kHunterPlaceSoft, "hunter-place-soft.jpg", 720, 450}};
         for (size_t i = 0; i < std::size(kPictures); ++i) out.push_back({PictureId(1 + i), kPictures[i].file, kPictures[i].width, kPictures[i].height});
-        for (size_t i = 0; i < names.size(); ++i) out.push_back({PictureId(kFirstForm + i), names[i].c_str(), 1, 1});
+        for (size_t i = 0; i < form_table().size(); ++i) out.push_back({PictureId(kFirstForm + i), "form-" + std::string(form_table()[i].id) + ".png", 1, 1});
         return out;
     }();
     return all;
+}
+std::vector<PictureFile> pictures_of_hunter(std::string_view hunter) {
+    if (!has_pictures(hunter)) return {};
+    const std::string id(hunter);
+    std::vector<PictureFile> out = {{own_pair(), "pair-own-" + id + ".webp", kOwnPairSize.x, kOwnPairSize.y}};
+    for (int g = -1; g < int(std::size(kGloves)); ++g) out.push_back({in_hand(g), "hands-" + id + "-" + (g < 0 ? "own" : kGloves[g].id) + ".webp", kInHandSize.x, kInHandSize.y});
+    return out;
 }
 PictureId map_picture(MapId map) { return PictureId(1 + int(map)); }
 PictureId form_picture(int form) { return form >= 0 && form < int(form_infos().size()) ? form_infos()[size_t(form)].picture : kNoPicture; }
@@ -233,11 +236,11 @@ PictureId weapon_picture(int weapon) {
 }
 SkinChoice skin_choice(int finish, float wear) { return finish < 0 ? SkinChoice() : SkinChoice{.id = kFinishes[finish].id, .wear = wear}; }
 PictureId weapon_picture(int weapon, int finish) { return finish >= 0 && find_weapon(kFinishes[finish].weapon) == weapon ? finish_picture(finish) : weapon_picture(weapon); }
-static PictureId glove_picture(const char* sort, int glove, std::string_view hunter) {
-    return glove < 0 ? find_picture(sort, "own-" + std::string(hunter)) : glove < int(std::size(kGloves)) ? find_picture(sort, kGloves[glove].id) : kNoPicture;
+PictureId glove_picture(int glove, std::string_view hunter) {
+    if (glove < 0) return has_pictures(hunter) ? own_pair() : kNoPicture;
+    return glove < int(std::size(kGloves)) ? find_picture("pair-", kGloves[glove].id) : kNoPicture;
 }
-PictureId glove_picture(int glove, std::string_view hunter) { return glove_picture("pair-", glove, hunter); }
-PictureId glove_picture_in_hand(int glove, std::string_view hunter) { return glove_picture("hands-", glove, hunter); }
+PictureId glove_picture_in_hand(int glove, std::string_view hunter) { return has_pictures(hunter) && glove < int(std::size(kGloves)) ? in_hand(max(glove, -1)) : kNoPicture; }
 PictureId finish_picture(int finish) { return finish >= 0 && finish < int(std::size(kFinishes)) ? find_picture("finish-", kFinishes[finish].id) : kNoPicture; }
 
 const std::vector<int>& weapons_for(WeaponSlot slot) {
@@ -254,6 +257,8 @@ const std::vector<int>& weapons_for(WeaponSlot slot) {
 
 static float2 size_of(PictureId picture) {
     if (picture == kHunterGloves) return kHunterGloveSize;  // One pair of them.
+    if (picture == own_pair()) return kOwnPairSize;
+    if (picture >= in_hand(-1) && picture < in_hand(int(std::size(kGloves)))) return kInHandSize;
     for (const PictureFile& p : picture_files())
         if (p.slot == picture) return {p.width, p.height};
     return {1, 1};

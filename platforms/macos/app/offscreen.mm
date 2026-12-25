@@ -316,6 +316,17 @@ int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, R
     Settings& s = host.interface().settings;
     s.text_size = std::stoi(option(args, "--text-size", "0"));
     s.solid_panels = has_option(args, "--solid");
+    std::string& hunter = host.interface().profile.hunter;
+    hunter = option(args, "--hunter-is", hunter);
+    if (const int w = find_weapon(option(args, "--weapon", "").c_str()); w >= 0) {
+        Profile& p = host.interface().profile;
+        const auto finishes = finish_table();
+        const auto at = std::find_if(finishes.begin(), finishes.end(), [&](const Finish& f) { return option(args, "--finish", "") == f.id; });
+        p.loadout.weapon[size_t(weapon_table()[size_t(w)].slot)] = uint8_t(w);
+        p.finish[w] = at == finishes.end() ? -1 : int(at - finishes.begin());
+        p.wear[w] = std::stof(option(args, "--wear", "0"));
+        host.interface().show_skins(w);
+    }
     const float2 pixels(float(target.width), float(target.height));
     for (const std::string& name : names) {
         if (!host.show_sample(name, true)) {
