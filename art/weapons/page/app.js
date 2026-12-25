@@ -80,9 +80,9 @@ WEAPONS.forEach(w => {
   const s = new Stage(box, { hunter: now, gloves: now.own, sleeves: true }, { still: shot('arms-' + now.id) });
   const cards = HUNTERS.map((h, i) => button(`<img src="${shot('arms-' + h.id)}" alt="" loading="lazy">${h.name}<span>${h.own.note}</span>`, () => { now = h; s.set({ hunter: h, gloves: h.own }); press(cards, i); }, !i)); set.append(...cards);
   const over = make('div', 'over'); over.append(closer(s), button('Try on the bench', () => toBench({ hunter: now, gloves: 'own' }))); box.append(over); left.append(box, set);
-  const info = make('div', 'info', `<div><h3>Arms and own gloves</h3></div><p>These follow the four Hunters in the art book, so you see the same person when you look down as other players see from outside.</p><dl><div><dt>Own gloves</dt><dd>What a Hunter wears until you equip another pair. Any pair fits any Hunter.</dd></div><div><dt>Sleeves</dt><dd>They end where they end on the Hunter, and stay when you change gloves.</dd></div><div><dt>Bare skin</dt><dd>Open knuckles and fingertips take the Hunter's own skin.</dd></div></dl>`);
+  const info = make('div', 'info', `<div><h3>Arms and own gloves</h3></div><p>These follow the four Hunters in the art book, so you see the same person when you look down as other players see from outside. Since 25 December they match the stronger bodies: thicker forearms, wider wrists, and broader palms and fingers.</p><dl><div><dt>Own gloves</dt><dd>What a Hunter wears until you equip another pair. Any pair fits any Hunter, whatever the size of their hands.</dd></div><div><dt>Sleeves</dt><dd>They end where they end on the Hunter, and stay when you change gloves.</dd></div><div><dt>Bare skin</dt><dd>Open knuckles and fingertips take the Hunter's own skin.</dd></div></dl>`);
   const wear = slider('Glove wear', 1, .01, .02, v => { s.set({ wear: v }); return `${tier(v).name}, ${v.toFixed(2)}`; }); wear.input.style.setProperty('--track', WEAR_TRACK);
-  info.append(wear, review('arms', 'Arms and own gloves', 'What should change? Name the Hunter if it is just one.')); el.append(left, info); $('hunter-items').append(el);
+  info.append(wear, review('arms-stronger', 'Stronger arms and hands', 'What should change? Name the Hunter if it is just one.')); el.append(left, info); $('hunter-items').append(el);
 }
 
 // ---- gloves
