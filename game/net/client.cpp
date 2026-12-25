@@ -106,6 +106,11 @@ void Client::read(const Bytes& bytes) {
             if (read_talk_from(in, talk) && talk_.size() < 500) talk_.push_back(std::move(talk));
             break;
         }
+        case FromServer::kReplay: {
+            ReplayPieces::Piece piece;
+            if (state_ == State::kPlaying && read_replay_piece(in, piece)) (piece.last_catch ? last_catch_ : own_catch_).add(piece);
+            break;
+        }
         case FromServer::kUpdate:
             if (state_ == State::kPlaying) read_update(in);
             break;
@@ -151,6 +156,7 @@ void Client::read_update(BitReader& in) {
     } else {
         lead_ += (double(head.lead) - lead_) * 0.1;
     }
+    if (const Stage stage = Stage(newest_view().round.stage); stage == Stage::kWaiting || stage == Stage::kHiding) own_catch_.forget(), last_catch_.forget();
     settle(newest_view());
 }
 
@@ -286,6 +292,38 @@ const Client::Thing* Client::thing(uint16_t id) const {
     return nullptr;
 }
 
+void show_between(const View& a, const View& b, double at, const std::function<bool(uint16_t object)>& without, std::vector<Client::Thing>& things, std::vector<Client::Figure>& hunters) {
+    const float gap = float(b.tick - a.tick);
+    const float t = gap > 0 ? clamp(float(at - double(a.tick)) / gap, 0, 1) : 0;
+    for (const SeenObject& o : a.objects) {
+        if (without(o.id)) continue;
+        Client::Thing thing{o.id, o.form, from_grid(o.pose)};
+        const SeenObject* next = &a == &b ? nullptr : b.object(o.id);
+        if (next && next->form == o.form && !(next->pose == o.pose)) {
+            const Pose to = from_grid(next->pose);
+            // Too far for one step means it was moved, not that it ran.
+            if (length(to.position - thing.pose.position) < 0.3f + 0.3f * gap) {
+                thing.pose.position = mix(thing.pose.position, to.position, t);
+                thing.pose.turn = blend(thing.pose.turn, to.turn, t);
+            }
+        }
+        things.push_back(thing);
+    }
+    for (const SeenHunter& h : a.hunters) {
+        Client::Figure f{h.player, h.position(), {}, h.yaw_radians(), h.pitch_radians(), h.weapon, h.aiming, h.grounded, h.reloading, h.dazzled};
+        for (const SeenHunter& next : b.hunters) {
+            if (next.player != h.player || &a == &b) continue;
+            const float3 way = next.position() - f.position;
+            if (length(way) > 0.3f + 0.3f * gap) continue;
+            f.velocity = way * (kStepsPerSecond / gap);
+            f.position = f.position + way * t;
+            f.yaw += wrap_angle(next.yaw_radians() - f.yaw) * t;
+            f.pitch = mix(f.pitch, next.pitch_radians(), t);
+        }
+        hunters.push_back(f);
+    }
+}
+
 // Works out the picture for the moment on screen.
 void Client::draw_up() {
     const View *a = nullptr, *b = nullptr;
@@ -298,37 +336,7 @@ void Client::draw_up() {
     if (!b) b = a;
     things_.clear();
     figures_.clear();
-    if (a) {
-        const float gap = float(b->tick - a->tick);
-        const float t = gap > 0 ? clamp(float(screen_ - double(a->tick)) / gap, 0, 1) : 0;
-        for (const SeenObject& o : a->objects) {
-            if (o.id == a->my_object || o.id == b->my_object || o.id == newest_view().my_object) continue;
-            Thing thing{o.id, o.form, from_grid(o.pose)};
-            const SeenObject* next = a == b ? nullptr : b->object(o.id);
-            if (next && next->form == o.form && !(next->pose == o.pose)) {
-                const Pose to = from_grid(next->pose);
-                // Too far for one step means it was moved, not that it ran.
-                if (length(to.position - thing.pose.position) < 0.3f + 0.3f * gap) {
-                    thing.pose.position = mix(thing.pose.position, to.position, t);
-                    thing.pose.turn = blend(thing.pose.turn, to.turn, t);
-                }
-            }
-            things_.push_back(thing);
-        }
-        for (const SeenHunter& h : a->hunters) {
-            Figure f{h.player, h.position(), {}, h.yaw_radians(), h.pitch_radians(), h.weapon, h.aiming, h.grounded, h.reloading, h.dazzled};
-            for (const SeenHunter& next : b->hunters) {
-                if (next.player != h.player || a == b) continue;
-                const float3 way = next.position() - f.position;
-                if (length(way) > 0.3f + 0.3f * gap) continue;
-                f.velocity = way * (kStepsPerSecond / gap);
-                f.position = f.position + way * t;
-                f.yaw += wrap_angle(next.yaw_radians() - f.yaw) * t;
-                f.pitch = mix(f.pitch, next.pitch_radians(), t);
-            }
-            figures_.push_back(f);
-        }
-    }
+    if (a) show_between(*a, *b, screen_, [&](uint16_t id) { return id == a->my_object || id == b->my_object || id == newest_view().my_object; }, things_, figures_);
     for (size_t i = 0; i < to_come_.size();) {
         if (double(to_come_[i].first) > screen_) {
             ++i;

@@ -27,6 +27,7 @@ add_library(game STATIC
   net/knowledge.cpp
   net/local_link.cpp
   net/protocol.cpp
+  net/replay.cpp
   net/server.cpp
   net/steady.cpp
   net/view.cpp
@@ -109,7 +110,7 @@ add_test(NAME rules COMMAND rules_tests)
 
 add_executable(online_tests tests/online_tests.cpp)
 target_link_libraries(online_tests PRIVATE game)
-foreach(part near middling far secrets rest)
+foreach(part near middling far secrets replays rest)
   add_test(NAME online-${part} COMMAND online_tests ${part})
 endforeach()
 

@@ -12,6 +12,8 @@ constexpr float kTalksPerStep = 55.f / kStepsPerSecond;
 constexpr float kMostTalksAtOnce = 25;
 constexpr Tick kTalkShows = kStepsPerSecond / 4;  // How long the mark beside a name stays after the last one.
 
+constexpr Tick kPieceEvery = 3;                   // Steps. That is 20 KB a second, and a whole replay in little more than one.
+
 const char* const kBotNames[] = {"Clementine", "Buck", "Juniper", "Silas", "Marigold", "Hank", "Opal", "Wyatt", "Hazel", "Otis", "Dolly", "Amos"};
 
 }  // namespace
@@ -69,6 +71,8 @@ void Server::step() {
     std::array<Input, kMaxPlayers> inputs;
     for (int i = 0; i < kMaxPlayers; ++i) inputs[size_t(i)] = input_for(i);
     match_.step(inputs);
+    recorder_.watch(match_, inputs);
+    give_out_replays();
     for (int i = 0; i < kMaxPlayers; ++i)
         if (seats_[size_t(i)].here) send_to(i);
     link_.flush();
@@ -321,6 +325,42 @@ void Server::send_to(int player) {
     head.lead = int8_t(clamp(float(int32_t(s.newest_input - now)), -100, 100));
     link_.send(s.peer, write_update(head, view, base), Delivery::kNewest);
     s.views[now % kViewsKept] = std::move(view);
+}
+
+// Every living Prop is in a replay. Those who have popped know where their team is, and may see at once how they were
+// caught. A Hunter only learns it when there is nobody left to find.
+void Server::give_out_replays() {
+    const Stage stage = match_.round().stage;
+    const bool over = stage == Stage::kRoundOver || stage == Stage::kMatchOver, hunting = stage == Stage::kHunt || stage == Stage::kFrenzy;
+    const std::shared_ptr<const Recorder::Take> last = match_.rules().last_catch_seconds > 0 ? recorder_.last() : nullptr;
+    for (int i = 0; i < kMaxPlayers; ++i) {
+        Seat& s = seats_[size_t(i)];
+        if (!hunting && !(s.parcel && s.parcel->last_catch && over)) s.parcel.reset();
+        if (!over) s.had_last_catch = false;
+        if (!s.here) {
+            s.parcel.reset();
+            s.had_last_catch = false;
+            continue;
+        }
+        if (over && last && !s.had_last_catch) s.parcel = {last, true}, s.had_last_catch = true;
+        // Whoever was caught last sees it together with everyone else.
+        for (const auto& take : recorder_.fresh())
+            if (hunting && take->replay.prop == i && match_.living_props() > 0) s.parcel = {take, false};
+        if (s.parcel && match_.now() % kPieceEvery == Tick(i) % kPieceEvery) send_piece(i);
+    }
+}
+
+void Server::send_piece(int player) {
+    Seat& s = seats_[size_t(player)];
+    Seat::Parcel& p = *s.parcel;
+    if (p.part >= p.take->ready) return;  // It has yet to happen.
+    const Bytes& part = p.take->parts[size_t(p.part)];
+    const size_t to = std::min(part.size(), p.sent + kReplayPiece);
+    link_.send(s.peer, write_replay_piece({p.take->number, uint8_t(p.part), p.last_catch, to == part.size(), {part.begin() + long(p.sent), part.begin() + long(to)}}), Delivery::kInOrder);
+    p.sent = to;
+    if (to < part.size()) return;
+    p.sent = 0;
+    if (++p.part == kReplayParts) s.parcel.reset();
 }
 
 }  // namespace ph

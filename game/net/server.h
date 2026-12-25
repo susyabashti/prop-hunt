@@ -2,6 +2,7 @@
 // the app of someone who hosts, and behind practice against bots.
 #pragma once
 #include <memory>
+#include <optional>
 
 #include "net/knowledge.h"
 #include "net/link.h"
@@ -53,6 +54,15 @@ private:
         std::array<Kit, kMaxPlayers> told_kits;  // Empty ones are what everyone starts from.
         float talk_left = 0;       // How many messages of talk are still welcome. Fills up at the pace of speech.
         Tick talked_at = 0;
+        // A replay on its way to them, piece by piece.
+        struct Parcel {
+            std::shared_ptr<const Recorder::Take> take;
+            bool last_catch = false;
+            int part = 0;
+            size_t sent = 0;       // Bytes of that part.
+        };
+        std::optional<Parcel> parcel;
+        bool had_last_catch = false;  // Of this round.
     };
 
     void welcome(PeerId peer, const Hello& hello);
@@ -61,6 +71,8 @@ private:
     void leave(int player);
     void keep_bots();
     void send_to(int player);
+    void give_out_replays();
+    void send_piece(int player);
     Input input_for(int player);
     Roster roster_for(int viewer) const;
     int seat_of(PeerId peer) const;
@@ -74,6 +86,7 @@ private:
     std::array<std::unique_ptr<Bot>, kMaxPlayers> bots_;
     std::array<Seat, kMaxPlayers> seats_;
     std::array<Outfit, kMaxPlayers> outfits_;
+    Recorder recorder_;
     std::vector<ServerLink::Happening> happenings_;
     uint64_t random_state_;
     int bots_made_ = 0;
