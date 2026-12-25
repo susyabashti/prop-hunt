@@ -31,7 +31,7 @@ if __name__ == "__main__":
     have = {q["id"]: q for q in json.load(open(book))["hunters"]} if os.path.exists(book) else {}
     for who in sys.argv[1:]:
         source = os.path.join(ROOT, "build/characters", who + ".glb")
-        have[who] = facts(source, who)
+        have[who] = {**have.get(who, {}), **facts(source, who)}  # The words of the screen for choosing one are written there by hand.
         shutil.copyfile(source, os.path.join(OUT, who + ".glb"))
         print(have[who])
     with open(book, "w") as f:

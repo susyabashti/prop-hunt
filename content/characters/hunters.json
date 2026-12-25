@@ -3,6 +3,10 @@
   {
    "id": "marshal",
    "name": "The Marshal",
+   "line": "Weathered lawman",
+   "about": "Thirty years of keeping the peace, and the first time a barrel ever blinked.",
+   "says": "That crate was not there yesterday.",
+   "gloves": "Ranch leathers",
    "model": "marshal.glb",
    "sizeMetres": {
     "width": 0.836,
@@ -27,6 +31,10 @@
   {
    "id": "nonna",
    "name": "Nonna",
+   "line": "Not to be argued with",
+   "about": "Knows every pot in the village, and knows when one is new.",
+   "says": "I dust that shelf every morning. You are not mine.",
+   "gloves": "Washing-up gloves",
    "model": "nonna.glb",
    "sizeMetres": {
     "width": 0.741,
@@ -51,6 +59,10 @@
   {
    "id": "tinker",
    "name": "The Tinker",
+   "line": "Quick mechanic",
+   "about": "Built half the toys in the workshop, so a fake one never gets far.",
+   "says": "I never put eyes on that one.",
+   "gloves": "Workbench leathers",
    "model": "tinker.glb",
    "sizeMetres": {
     "width": 0.771,
@@ -75,6 +87,10 @@
   {
    "id": "harbormaster",
    "name": "The Harbormaster",
+   "line": "Broad as a door",
+   "about": "Counts every crate off the pier. Tonight there is one too many.",
+   "says": "Crates do not cough.",
+   "gloves": "Rope leathers",
    "model": "harbormaster.glb",
    "sizeMetres": {
     "width": 0.824,

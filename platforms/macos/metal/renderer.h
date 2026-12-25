@@ -30,6 +30,8 @@ struct FrameTiming {
 class Overlay {
 public:
     virtual ~Overlay() = default;
+    // Just before that pass, for what it needs drawn first.
+    virtual void prepare(id<MTLCommandBuffer>, uint32_t /*slot*/) {}
     virtual void draw(id<MTLRenderCommandEncoder> pass, id<MTLTexture> blurred, id<MTLBuffer> frame, uint32_t slot) = 0;
 };
 

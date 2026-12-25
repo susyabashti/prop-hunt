@@ -258,7 +258,7 @@ using namespace ph;
     _renderer.reset(renderer);
     if (!renderer) return [self giveUp:@"The game could not start" because:error];
     std::string missing;
-    _interface = InterfaceHost::create(_view.metalLayer.device, MTLPixelFormatBGR10A2Unorm, missing);
+    _interface = InterfaceHost::create(_view.metalLayer.device, MTLPixelFormatBGR10A2Unorm, content_folder(_arguments), missing);
     if (!_interface) return [self giveUp:@"The menus could not be loaded" because:@(missing.c_str())];
     const std::string first = option(_arguments, "--screen", _inputTest ? "hunter-hunt" : "");
     if (_testSeconds <= 0 && !_inputTest && !_playTest) _interface->load_settings();
