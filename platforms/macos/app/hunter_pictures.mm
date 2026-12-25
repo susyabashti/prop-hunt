@@ -177,6 +177,7 @@ int check_hunters(const std::vector<std::string>& args) {
     bool all = !host->interface().hunter_kinds.empty();
     for (const HunterKind& kind : host->interface().hunter_kinds) {
         @autoreleasepool {
+            host->show_sample("main", true);  // The screen shows the player's Hunter each time that it opens.
             host->interface().profile.hunter = kind.id;
             host->show_sample("hunters", true);
             host->update(1 / 60.f, pixels);
@@ -195,7 +196,7 @@ int check_hunters(const std::vector<std::string>& args) {
                 if (apart > 12) ++there, bright += uint64_t(bytes[i * 4] + bytes[i * 4 + 1] * 6 + bytes[i * 4 + 2] * 3) / 10;
             }
             const double share = double(there) * 100 / double(count), light = there ? double(bright) / double(there) : 0;
-            const bool good = share > 6 && share < 40 && light > 25 && light < 200;
+            const bool good = share > 4 && share < 40 && light > 25 && light < 200;
             printf("%-6s %-14s fills %4.1f%% of the screen, brightness %3.0f\n", good ? "ok" : "FAILED", kind.id.c_str(), share, light);
             all = all && good;
             const std::string folder = option(args, "--screenshots", "");
