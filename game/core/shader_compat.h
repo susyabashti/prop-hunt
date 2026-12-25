@@ -6,6 +6,7 @@ using namespace metal;
 #define PH_FN static inline
 #define PH_SHARED_BEGIN
 #define PH_SHARED_END
+#define PH_IN constant  // For a large value that is only read, as in `PH_IN GpuFrame& frame`.
 // At least 16 bits, for colours and other numbers that need no more. Graphics chips work on twice as many at once.
 typedef half mediump;
 typedef half3 mediump3;
@@ -14,7 +15,9 @@ typedef half3 mediump3;
 #define PH_FN inline
 #define PH_SHARED_BEGIN namespace ph {
 #define PH_SHARED_END }
+#define PH_IN const
 namespace ph {
+using uint = unsigned int;
 using mediump = float;
 using mediump3 = float3;
 }  // namespace ph

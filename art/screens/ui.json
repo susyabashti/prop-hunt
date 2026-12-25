@@ -95,6 +95,39 @@
     "soundMark": {"radius": 232, "arcDegreesNear": 26, "stroke": 10},
     "aimPoint": {"gap": 6, "length": 9, "thickness": 4, "outline": 2, "dot": 2.2}
   },
+  "hunterPicker": {
+    "list": {
+      "x": 40,
+      "y": 128,
+      "width": 340,
+      "padding": 18,
+      "maxHeight": 687,
+      "twoColumns": {"upTo": 8, "tile": [146, 166], "picture": 126, "gap": [12, 14], "name": 18},
+      "threeColumns": {"tile": [94.67, 104], "picture": 74, "gap": [10, 12], "name": 13}
+    },
+    "details": {"anchor": "topRight", "x": 40, "y": 128, "width": 372, "padding": 26},
+    "camera": {
+      "unit": "m",
+      "distance": 5.6,
+      "height": 0.95,
+      "viewHeight": 2.36,
+      "closestViewHeight": 1.1,
+      "feetAtY": 846,
+      "middleAtX": 704,
+      "closestFaceAtY": 372,
+      "restTurnDegrees": -14
+    },
+    "lights": {
+      "sun": {"color": "#ffe6cb", "strength": 4.1, "from": [-3.7, 3.6, 2.0], "shadow": true},
+      "warmEdge": {"color": "#ffb46a", "strength": 4.2, "from": [2.6, 2.4, -2.6]},
+      "coolEdge": {"color": "#8fb4ff", "strength": 2.2, "from": [-2.8, 2.3, -2.7]},
+      "aimAt": [0, 1, 0]
+    },
+    "shadowGoneAt": 1.5,
+    "backdropWhenClosest": {"scale": 1.2, "blur": 7},
+    "turnDegreesPerPoint": 0.45,
+    "fade": 220
+  },
   "motion": {
     "unit": "ms",
     "pressDown": 90,

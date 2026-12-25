@@ -1,0 +1,132 @@
+// The roster and the finishes. Colours are sRGB hex. The game reads the same definitions.
+// A focus is what the eye should land on: the main panel of a weapon (millimetres from its centre, and
+// panel height), and the face or word in a piece of art. Art is scaled and moved so the two meet.
+export const ZONES = ['body', 'furniture', 'magazine', 'grip', 'steel', 'dark', 'accent', 'bright', 'copper'];
+export const GLOVE_ZONES = ['main', 'panel', 'pad', 'trim', 'lining', 'metal', 'thread', 'skin', 'nail'];
+
+// Materials a zone can be made of: [kind, colour]
+const steel = '#b9bcc2', iron = '#4b4a50', brass = '#e2a93b';
+const BRIGHT = ['steel', '#a9a7a4'], COPPER = ['brass', '#b8683f'];
+export const SPARE = { bright: BRIGHT, copper: COPPER };  // for weapons that do not say
+const DARK = ['dark', '#1c1718'], BRASS = ['brass', brass], STEEL = ['steel', steel], BLUED = ['steel', '#9a9da8'];
+
+export const WEAPONS = [
+  { id: 'mp5', length: 699, beat: .077, name: 'MP5', slot: 'Compact SMG', use: 'Default primary', role: 'Checks everything and chases tiny props.',
+    feel: 'Fast on target, small neat spray, quick reload, 30 rounds.',
+    look: 'Folded sheet-steel body with its weld lines, drum rear sight, hooded front sight, cocking handle on the left.',
+    works: 'The curved magazine swaps in under two seconds. When it is empty, the handle locks back first and a slap drops the bolt home.',
+    stock: { body: ['phosphate', '#5a5b60'], furniture: ['polymer', '#303134'], magazine: ['phosphate', '#505157'], grip: ['polymer', '#303134'], steel: ['phosphate', '#56575c'], dark: DARK, accent: ['brass', '#c98a3a'] }, focus: { x: 25, y: 70, h: 60 }, art: { w: 700, x: 0, y: 40 } },
+  { id: 'm4a1-s', length: 909, beat: .1, name: 'M4A1-S', slot: 'Tactical carbine', use: 'Quiet and precise', role: 'Long looks across the plaza without giving away where you are.',
+    feel: 'Accurate first shot, punchy kick that settles fast, soft suppressed crack.',
+    look: 'Carry handle with its sight wheels, ribbed handguard, open dust cover with the bolt behind it, long suppressor.',
+    works: 'The magazine drops free and a new one clicks in. When it is empty, the bolt stays back until the left hand slaps the bolt catch. No flash, only smoke.',
+    stock: { body: ['anodized', '#55575c'], furniture: ['polymer', '#303134'], magazine: ['anodized', '#7a7e84'], grip: ['polymer', '#2d2d30'], steel: ['phosphate', '#4d4e53'], dark: DARK, accent: ['brass', '#c98a3a'] }, focus: { x: -177, y: 42, h: 75 }, art: { w: 820, x: 30, y: 30 } },
+  { id: 'ak-47', length: 891, beat: .1, name: 'AK-47', slot: 'Tactical rifle', use: 'Loud and heavy', role: 'The same job as the M4A1-S for players who want more punch.',
+    feel: 'Strong upward kick, slower rhythm, big satisfying single taps.',
+    look: 'Rivets and pressed dimples in the stamped steel, laminated wood, chequered grip, long safety lever.',
+    works: 'The magazine rocks out and back in. When it is empty, the left hand also pulls the bolt handle and lets it snap.',
+    stock: { body: ['blued', '#605d5c'], furniture: ['laminate', '#96552a'], magazine: ['blued', '#62666f'], grip: ['bakelite', '#5e2814'], steel: ['blued', '#5b5958'], dark: DARK, accent: ['brass', '#c98a3a'] }, focus: { x: -42, y: 84, h: 72 }, art: { w: 800, x: 0, y: 32 } },
+  { id: 'remington-870', length: 978, beat: .882, single: true, name: 'Remington 870', slot: 'Pump shotgun', use: 'Room clearer', role: 'Clears rooms and punishes stacks of decoys and large props.',
+    feel: 'Heavy shove, wide readable spread, a pump and a tumbling red shell after every shot.',
+    look: 'Machined receiver, twin action bars, grooved walnut fore-end, vented rubber butt pad.',
+    works: 'Shells go in one at a time from below, and an empty gun gets a pump at the end. Every shot is pumped by hand and throws a red hull.',
+    stock: { body: ['blued', '#67656a'], furniture: ['walnut', '#9a5a30'], magazine: ['blued', '#5b5958'], grip: ['rubber', '#2c2624'], steel: ['blued', '#5f5d62'], dark: DARK, accent: ['brass', '#d9a045'], bright: ['steel', '#c0bdb8'], copper: ['polymer', '#a3231c'] }, focus: { x: -32, y: 50, h: 62 }, art: { w: 720, x: 0, y: -30 } },
+  { id: 'desert-eagle', length: 272, beat: .231, single: true, name: 'Desert Eagle', slot: 'Sidearm', use: 'Backup', role: 'The instant backup when your primary runs dry mid-chase.',
+    feel: 'Snappy draw, a big slide that slams back and returns, fast feet while held.',
+    look: 'Slab-sided slide with slanted finger grooves, ridge along the barrel, exposed hammer, safety on both sides.',
+    works: 'The slide slams back and cocks the hammer. After the last round it stays open, and the left hand lets it go once a new magazine is in.',
+    stock: { body: ['steel', '#b2b4b8'], furniture: ['polymer', '#2b2b2e'], magazine: ['blued', '#6a6a70'], grip: ['rubber', '#27272a'], steel: ['steel', '#a4a6ab'], dark: ['phosphate', '#2e2e31'], accent: ['brass', '#c99a45'] }, focus: { x: -25, y: 42, h: 74 }, art: { w: 400, x: 20, y: 40 } },
+  { id: 'karambit', length: 184, beat: .48, name: 'Karambit', slot: 'Melee', use: 'Knife', role: 'Top sprint speed between rooms, and the best thing to show off.',
+    feel: 'Quick, light slashes. Swinging never slows you down.',
+    look: 'Hollow-ground claw blade, full steel tang, milled scales with pins, thumb notches, finger ring.',
+    works: 'It whirls on the index finger when drawn and inspected, and slashes across the view.',
+    stock: { body: ['steel', '#b4b6bb'], furniture: ['polymer', '#2f2b30'], magazine: STEEL, grip: ['nylon', '#2b2d2c'], steel: ['blued', '#6d6c70'], dark: DARK, accent: ['polymer', '#a3331f'] }, focus: { x: 20, y: 34, h: 48 }, art: { w: 330, x: 40, y: 70 } },
+  { id: 'mallet', length: 329, beat: .8, name: 'Workshop mallet', slot: 'Melee', use: 'Inspection tool', role: 'Same speed as the knife. Tap a suspicious barrel and listen.',
+    feel: 'A heavier swing with a hollow knock on wood.',
+    look: 'Turned walnut head, cast brass bands, faces of rolled rawhide, leather strip wound round a hickory handle.',
+    works: 'A short swing from the elbow, and a toss and catch while you inspect it.',
+    stock: { body: ['hide', '#a9744a'], furniture: ['walnut', '#8d5530'], magazine: ['walnut', '#a87442'], grip: ['hide', '#5d3421'], steel: ['blued', '#8a8784'], dark: DARK, accent: ['brass', '#c59643'] }, focus: { x: 0, y: 120, h: 80 }, art: { w: 330, x: 0, y: 150 }, whole: true },
+];
+
+const BLACK = ['polymer', '#2b2830'], WALNUT = ['walnut', '#8a4a28'], CHROME = ['steel', '#d4d6db'];
+export const FAMILIES = [
+  { id: 'mural', name: 'Custom paint job', line: 'Bold illustrated art, painted by hand and sealed under a gloss coat.',
+    light: 'The sun slides over the clear coat while the paint underneath stays put.', covers: 'Body, wood and magazine. Barrel, sights and grip stay bare.' },
+  { id: 'candy', name: 'Anodized and candy coat', line: 'See-through colour over brushed metal, polished like a sports car.',
+    light: 'Deepens to rich colour at the edges and flares almost white in the sun.', covers: 'All metal. Wood and plastic turn black, small parts turn gold.' },
+  { id: 'pearl', name: 'Pearlescent shift', line: 'A finish that is one colour face-on and another at an angle.',
+    light: 'Turn it and the colour travels across the weapon.', covers: 'Body, stock and magazine. Trim turns bright chrome.' },
+  { id: 'patina', name: 'Patina and case-hardened', line: 'Bare metal coloured by heat, acid or salt air. No two are the same.',
+    light: 'Real metal under the colour, so every patch keeps its own shine.', covers: 'All metal. The pattern number moves the patches around.' },
+  { id: 'engraved', name: 'Gunsmith and engraved', line: 'Scrollwork cut into the metal and filled with gold, with dark walnut to hold.',
+    light: 'The cut edges catch light one after another as it rolls.', covers: 'Metal is engraved. Furniture and grip become oiled walnut.' },
+  { id: 'hydro', name: 'Hydrographic and camo', line: 'Matte printed patterns with crisp masked edges.',
+    light: 'Stays flat and quiet. The bare metal next to it does the shining.', covers: 'Body, furniture and magazine. Rubber and sights are masked off.' },
+];
+
+const paint = { cover: ['body', 'furniture', 'magazine'] };
+const metal = { cover: ['body', 'magazine'], zones: { furniture: BLACK, grip: BLACK, steel: CHROME, accent: BRASS } };
+export const FINISHES = [
+  { id: 'kraken', on: 'ak-47', name: "Kraken's Toll", family: 'mural', art: 'kraken', focus: { u: .4525, v: .67, w: 9 }, ...paint, note: 'A nautical sea monster over rolling waves.' },
+  { id: 'dragon', on: 'remington-870', name: 'Lantern Dragon', family: 'mural', art: 'dragon', focus: { u: .70, v: .575, w: 6.1 }, ...paint, note: 'A dragon chasing a paper lantern toward the muzzle.' },
+  { id: 'tile', on: 'mp5', name: 'Plaza Tile', family: 'mural', art: 'tile', artScale: .72, tile: 1, ...paint, note: 'Glazed Mediterranean tiles with real grout lines.' },
+  { id: 'clockmaker', on: 'm4a1-s', name: 'Clockmaker', family: 'mural', art: 'clockmaker', artScale: .8, ...paint, note: 'A blueprint of the toy workshop, brass ink on blue.' },
+  { id: 'bonehead', on: 'desert-eagle', name: 'Bonehead', family: 'mural', art: 'bonehead', artScale: .72, ...paint, note: 'Playful cartoon skulls with hats.' },
+  { id: 'sapphire', on: 'desert-eagle', name: 'Sapphire', family: 'candy', colors: ['#2f7dff', '#2f7dff', '#2f7dff', '#2f7dff'], ...metal, note: 'Deep blue over brushed aluminium.' },
+  { id: 'ruby', on: 'mp5', name: 'Ruby', family: 'candy', colors: ['#ee1c34', '#ee1c34', '#ee1c34', '#ee1c34'], ...metal, note: 'Toffee-apple red.' },
+  { id: 'emerald', on: 'ak-47', name: 'Emerald', family: 'candy', colors: ['#12b868', '#12b868', '#12b868', '#12b868'], ...metal, note: 'Bottle green with a bright core.' },
+  { id: 'sundown', on: 'm4a1-s', name: 'Sundown Fade', family: 'candy', colors: ['#ffb21f', '#ff4a3a', '#c4249a', '#4a2fd0'], span: [-250, 430], ...metal, cover: ['body', 'magazine', 'steel'], note: 'Gold at the back, violet at the muzzle.' },
+  { id: 'nautilus', on: 'mp5', name: 'Nautilus', family: 'pearl', colors: ['#d62fa0', '#7b3ff0', '#12b5d8', '#5ff0e0'], cover: ['body', 'furniture', 'magazine'], zones: { steel: CHROME, grip: BLACK }, note: 'Magenta to cyan.' },
+  { id: 'scarab', on: 'ak-47', name: 'Scarab', family: 'pearl', colors: ['#f0a51c', '#a8b81c', '#0f9d58', '#0a6a78'], cover: ['body', 'furniture', 'magazine'], zones: { steel: CHROME, grip: BLACK }, note: 'Gold to emerald, like a beetle shell.' },
+  { id: 'opal', on: 'm4a1-s', name: 'Sea Opal', family: 'pearl', colors: ['#f4e9e4', '#f2b3c8', '#9fd4ee', '#b6f0d0'], cover: ['body', 'furniture', 'magazine'], zones: { steel: ['brass', '#e2a93b'], grip: ['leather', '#8a4b2a'] }, note: 'Milky white with a pastel glow.' },
+  { id: 'quench', on: 'karambit', name: 'Quench Blue', family: 'patina', variant: 0, seeded: true, cover: ['body', 'magazine'], zones: { steel: STEEL, accent: BRASS }, note: 'Case-hardened steel. Blue, violet, bronze and straw.' },
+  { id: 'harbor', on: 'desert-eagle', name: 'Harbor Copper', family: 'patina', variant: 1, seeded: true, cover: ['body', 'magazine'], zones: { steel: ['steel', '#8e9096'], accent: ['brass', '#d0703f'] }, note: 'Hammered copper gone green in the sea air.' },
+  { id: 'ripple', on: 'karambit', name: 'Ripple Steel', family: 'patina', variant: 2, seeded: true, cover: ['body', 'magazine'], zones: { steel: ['steel', '#6d6f78'], accent: BRASS }, note: 'Folded steel, etched so the layers show.' },
+  { id: 'maestro', on: 'remington-870', name: 'Maestro', family: 'engraved', art: 'scroll', artScale: .32, colors: ['#c9ccd2', '#e8ab35'], cover: ['body', 'magazine'], zones: { furniture: WALNUT, grip: WALNUT, steel: CHROME, accent: ['brass', '#f0b83f'] }, note: 'Bright steel, gold scrollwork, walnut.' },
+  { id: 'nightwatch', on: 'ak-47', name: 'Night Watch', family: 'engraved', art: 'scroll', artScale: .5, colors: ['#5b6a92', '#f0b03a'], cover: ['body', 'magazine'], zones: { furniture: ['walnut', '#643720'], grip: ['walnut', '#643720'], steel: ['steel', '#5b5f70'], accent: ['brass', '#f0b83f'] }, note: 'Blue-black steel with gold inlay.' },
+  { id: 'shard', on: 'm4a1-s', name: 'Shard', family: 'hydro', art: 'shard', artScale: .8, ...paint, note: 'Angular splits in harbour colours.' },
+  { id: 'halftone', on: 'mp5', name: 'Halftone Dusk', family: 'hydro', art: 'halftone', artScale: .75, ...paint, note: 'Comic-book dots over a sunset.' },
+  { id: 'alleytag', on: 'm4a1-s', name: 'Alley Tag', family: 'hydro', art: 'alleytag', focus: { u: .722, v: .63, w: 6.4 }, flipText: true, ...paint, note: 'Taunts sprayed on a plaster wall.' },
+];
+
+export const WEAR = [
+  { id: 'new', name: 'Factory New', at: .02, range: '0.00 to 0.07', text: 'Mirror-clean gloss, full colour, spotless gold.' },
+  { id: 'minimal', name: 'Minimal Wear', at: .12, range: '0.07 to 0.15', text: 'Hairline scratches on sharp edges, a faint shine where hands go.' },
+  { id: 'field', name: 'Field-Tested', at: .34, range: '0.15 to 0.45', text: 'Paint chipped off the corners down to brushed steel, first warm tarnish.' },
+  { id: 'scarred', name: 'Battle-Scarred', at: .86, range: '0.45 to 1.00', text: 'Edges worn wide open, sun-faded colour, soot at the muzzle, dirt in the creases.' },
+];
+
+// Gloves. Three cuts, each with its own plain look, and a skin per finish family. They share the wear tiers.
+const CHROMED = ['chrome', '#a9abb0'], GOLD = ['brass', '#e0ab45'], INK = ['nylon', '#1d1b20'];
+// The four Hunters as first person shows them. skin and nail colour whatever a glove leaves bare. own: the pair a
+// Hunter wears until the player equips another. Sleeves and forearms are finished pictures, see hands/arm.py.
+const leather = (main, panel, thread) => ({ main: ['hide', main], panel: ['hide', panel], pad: ['suede', panel], trim: ['hide', panel], lining: ['suede', '#a98a64'], metal: ['brass', '#b08a48'], thread: ['thread', thread] });
+export const HUNTERS = [
+  { id: 'marshal', name: 'The Marshal', skin: ['skin', '#d29c76'], nail: ['nail', '#d9a78c'], own: { id: 'own-marshal', model: 'work', name: 'Ranch leathers', stock: leather('#7a5230', '#6a4427', '#b99b6d'), note: 'Brown work gloves, a cotton sleeve pushed up and turned back once, fine hair on the arm.' } },
+  { id: 'nonna', name: 'Nonna', skin: ['skin', '#ebb28b'], nail: ['nail', '#e6b9a6'], own: { id: 'own-nonna', model: 'rubber', name: 'Washing-up gloves', stock: { ...leather('#dba324', '#c98f1c', '#dba324'), main: ['rubber', '#dba324'], lining: ['suede', '#d9c48c'] }, note: 'Yellow rubber up to the middle of the arm, with a grip on the palm. Freckles above it.' } },
+  { id: 'tinker', name: 'The Tinker', skin: ['skin', '#935b39'], nail: ['nail', '#b98a72'], own: { id: 'own-tinker', model: 'work', name: 'Workbench leathers', stock: leather('#a0632f', '#8a5226', '#dcc08c'), note: 'Tan work gloves, a blue shirt rolled up high, with oil on the cloth.' } },
+  { id: 'harbormaster', name: 'The Harbormaster', skin: ['skin', '#e1a582'], nail: ['nail', '#dba795'], own: { id: 'own-harbormaster', model: 'work', name: 'Rope leathers', stock: leather('#6e4526', '#5f3a20', '#c9ab74'), note: 'Dark leather under a cream cable-knit jumper that comes down over the wrist.' } },
+];
+export const GLOVE_CUTS = [
+  { id: 'field', name: 'Field glove', line: 'Full leather with padded knuckles, a strap at the wrist and flex ribs on the fingers.', plain: 'Deckhand Black',
+    stock: { main: ['hide', '#26211f'], panel: ['hide', '#2f2926'], pad: ['suede', '#2a2523'], trim: ['hide', '#1d1917'], lining: INK, metal: CHROMED, thread: ['thread', '#4a423a'] } },
+  { id: 'driver', name: 'Driver glove', line: 'Thin soft leather with punched holes, open knuckles and a snap at the back.', plain: 'Harbour Tan',
+    stock: { main: ['hide', '#8a5230'], panel: ['hide', '#6d3e24'], pad: ['suede', '#7b4c2f'], trim: ['hide', '#4a2a19'], lining: ['suede', '#5a3a26'], metal: ['brass', '#c79a4a'], thread: ['thread', '#d9bd8c'] } },
+  { id: 'fingerless', name: 'Fingerless glove', line: 'Woven back and suede palm, cut off above the knuckles.', plain: 'Workshop Olive',
+    stock: { main: ['nylon', '#4d4a34'], panel: ['hide', '#33291f'], pad: ['suede', '#5a4631'], trim: ['nylon', '#2b271e'], lining: INK, metal: ['chrome', '#8a8a88'], thread: ['thread', '#7d7152'] } },
+];
+const back = ['main', 'panel'];
+export const GLOVES = [
+  { id: 'kraken-gloves', cut: 'field', name: 'Kraken\'s Reach', family: 'mural', set: 'kraken', art: 'kraken', artMap: { w: 430, x: 20, y: 0, turn: true }, cover: back,
+    zones: { pad: ['suede', '#1c3a40'], trim: ['hide', '#12262c'], metal: GOLD, thread: ['thread', '#e2b35a'] }, note: 'The sea monster from the AK-47, painted across both hands.' },
+  { id: 'sapphire-gloves', cut: 'driver', name: 'Sapphire', family: 'candy', set: 'sapphire', colors: ['#1f62f0', '#1f62f0', '#2a7bff', '#2a7bff'], cover: back,
+    zones: { pad: ['suede', '#141a33'], trim: ['hide', '#11131f'], lining: ['suede', '#1a2140'], metal: CHROMED, thread: ['thread', '#b9c6e8'] }, note: 'Deep blue patent leather with steel snaps.' },
+  { id: 'scarab-gloves', cut: 'field', name: 'Scarab', family: 'pearl', set: 'scarab', colors: ['#f0a51c', '#a8b81c', '#0f9d58', '#0a6a78'], cover: back,
+    zones: { pad: ['suede', '#1d2a1e'], trim: ['hide', '#161a14'], metal: GOLD, thread: ['thread', '#c9a240'] }, note: 'Gold that turns to emerald as the hand moves.' },
+  { id: 'quench-gloves', cut: 'fingerless', name: 'Quench Blue', family: 'patina', set: 'quench', variant: 0, seeded: true, cover: back,
+    zones: { pad: ['suede', '#2b2523'], trim: ['hide', '#1b1a20'], metal: CHROMED, thread: ['thread', '#8b8fa8'] }, note: 'Foil leather in the colours of tempered steel. Every pair is different.' },
+  { id: 'maestro-gloves', cut: 'driver', name: 'Maestro', family: 'engraved', set: 'maestro', art: 'scroll', artMap: { w: 190, x: 40, y: 0 }, colors: ['#e8dcc4', '#e0a435'], cover: back,
+    zones: { pad: ['suede', '#5d3722'], trim: ['hide', '#4a2b1a'], lining: ['suede', '#7a4d30'], metal: GOLD, thread: ['thread', '#b8893c'] }, note: 'Cream leather pressed with gold leaf scrollwork.' },
+  { id: 'shard-gloves', cut: 'fingerless', name: 'Shard', family: 'hydro', set: 'shard', art: 'shard', artMap: { w: 260, x: 40, y: 0 }, cover: back,
+    zones: { pad: ['suede', '#2a2a2e'], trim: ['nylon', '#1c1c20'], metal: ['chrome', '#77787c'], thread: ['thread', '#d8cdb8'] }, note: 'Harbour colours printed on hard-wearing cloth.' },
+];
