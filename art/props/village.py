@@ -50,7 +50,8 @@ def market_cart():
     fruit = [M.smooth("#e8842a", .42), M.smooth("#f0c33a", .4), M.smooth("cherry", .28, coat=.5)]
     for b, (cx, m) in enumerate(zip((-.54, 0, .54), fruit)):
         r = (.075, .068, .07)[b]
-        ball(1, m, (cx, 0, zb + .06), scale=(.25, .40, .20), sub=2)
+        # The heart of the heap. Cut flat inside the floorboards, so nothing shows from below
+        ball(1, m, (cx, 0, zb + .06), scale=(.25, .40, .20), sub=2, shape=lambda v: V(v.x, v.y, max(v.z, -.25)))
         for i in range(4):
             for j in range(6):
                 x = cx + (i - 1.5) * .125 + rng().uniform(-.012, .012)
@@ -470,7 +471,7 @@ def tavern_chair():
             y = -d_ / 2 * (1 - t) - .004
             z = zs + .032 - .020 * t
             moved([tube([(-half, y, z - .008), (0, y, z), (half, y, z - .008)], .0195, rush, seg=6, smooth=2)], rot=(0, 0, 90 * side))
-    box(W * .92, D * .92, .02, rush, (0, 0, zs + .005), bevel=.006)
+    box(W * .92, D * .92, .036, rush, (0, 0, zs - .004), bevel=.006)  # deep enough to hide the weave from below
 
 
 @prop(MAP, 2, "copper-washbasin", "Copper washbasin", 125,
