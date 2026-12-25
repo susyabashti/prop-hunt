@@ -39,12 +39,16 @@ struct Instance {
 };
 
 struct Model;
+struct Painting;
 
-// A picture for a surface, still in its JPEG, PNG or WebP form. The platform decodes it.
+// A picture for a surface, still in its JPEG, PNG or WebP form. The platform decodes it. Or one the platform paints
+// itself, by the rules in render/paint.h, when a finished weapon or a pair of gloves is loaded.
 struct ImageFile {
     std::string name;
     std::vector<uint8_t> file;
     bool colour = true;  // False when it holds measurements, such as roughness, and not colours.
+    std::shared_ptr<const Painting> painting = nullptr;  // Then `file` is empty, and three images in a row share one painting.
+    int sheet = 0;                                       // Which of its pictures this is: 0 colour, 1 surface, 2 normal.
 };
 
 // A model whose shapes and materials are in the scene's lists, ready to be placed any number of times.

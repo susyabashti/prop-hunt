@@ -46,7 +46,20 @@ The loader refuses a file that breaks one of these limits, and says why.
 
 ### First-person weapons
 
-- One file holds the weapon, both gloved hands and every clip. The eye is at the origin, looking along -Z.
+A set is three models that the game joins as it loads, matching nodes by name. So any gloves fit any Hunter's arms
+on any weapon, and one set of clips moves them all. `game/play/armory.h` does this.
+
+| In `content/weapons/` | Holds |
+| :--- | :--- |
+| `<weapon>.glb` | The weapon, its clips, and the bones of both hands with nothing on them |
+| `gloves/<gloves>.glb` | A pair of gloves on the same bones |
+| `arms/<hunter>.glb` | A Hunter's forearms and sleeves on the same bones, with finished pictures inside |
+| `carried/<weapon>.glb` | The weapon other players see: one light shape with the same sockets, at most 5,000 triangles |
+| `<weapon>-marks.jpg`, `-detail.png` | What the game paints the weapon from. Gloves have the same two. See [Painted surfaces](#painted-surfaces) |
+| `patterns/<artwork>.png` | Artwork that finishes put on |
+| `looks.json` | Every material, finish, pair of gloves and wear tier |
+
+- The eye is at the origin, looking along -Z.
 - The scene's extras hold `fov`, the view the weapon is posed for, in degrees from top to bottom. Without it the
   game uses 37.8, and a weapon posed for another view sits in the wrong place.
 - Each moving part of the weapon is its own node, such as `magazine` or `bolt`.
@@ -144,16 +157,31 @@ moves in it splashes.
 | Base colour | RGB, plus alpha if needed | sRGB |
 | Surface | R occlusion, G roughness, B metalness (the glTF layout) | Linear |
 | Normal | OpenGL direction (+Y up), as glTF requires | Linear |
-| Wear mask | R edge wear, G crevice dirt, B paint coverage, A pattern | Linear |
-
-The wear mask is our own addition. It lets one weapon or prop show every condition from Factory
-New to Battle-Scarred without a new set of textures.
 
 Store pictures in the file as PNG or JPEG. The Mac build compresses each one once for the GPU, and does only new
 or changed ones after that. A file opened with `--hunter` or `--hands` from outside `content/` skips this, so it
 takes four times the memory.
 
 Paint no lighting into base colour. Keep it between about 0.04 and 0.85 so bounced light behaves.
+
+### Painted surfaces
+
+Weapons and gloves come without colours. When one is loaded, the game paints it from the bare material, the finish,
+how worn it is and its pattern number. So every finish fits every weapon in every condition, with no pictures stored
+for each. The rules are in `game/render/paint.h`, and the review page in `art/weapons/page/finish.js` follows the
+same ones: change both together.
+
+| Picture | Channels, all linear |
+| :--- | :--- |
+| Marks, weapon | R occlusion, G edges that hands rub, B creases that hold dirt |
+| Marks, gloves | R and G the same, B the number of the area. Never blend it between texels, and store it as PNG |
+| Detail | R and G the slope of engraving, pins and seams, B how deep they are |
+
+A weapon says which area each point belongs to in a vertex attribute, `_ZONE`, a number into `weaponZones` in
+`looks.json`.
+
+A painted picture reaches the renderer as an `ImageFile` with a `painting` and no `file`. Three in a row share one
+painting: colour, surface and normal. Their channels are listed at `Painted` in `paint.h`.
 
 ## Materials
 

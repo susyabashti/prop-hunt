@@ -4,6 +4,8 @@ include(dependencies.cmake)
 add_library(game STATIC
   anim/clip.cpp
   assets/glb.cpp
+  assets/join.cpp
+  assets/painting.cpp
   assets/simplify.cpp
   audio/clip.cpp
   audio/game_audio.cpp
@@ -26,6 +28,7 @@ add_library(game STATIC
   net/server.cpp
   net/steady.cpp
   net/view.cpp
+  play/armory.cpp
   play/effects.cpp play/effects_stage.cpp
   play/hands.cpp
   play/hosted_match.cpp
@@ -117,6 +120,13 @@ endforeach()
 add_executable(effects_tests tests/effects_tests.cpp)
 target_link_libraries(effects_tests PRIVATE game)
 add_test(NAME effects COMMAND effects_tests)
+
+add_executable(armory_tests tests/armory_tests.cpp)
+target_compile_definitions(armory_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
+target_link_libraries(armory_tests PRIVATE game)
+foreach(part models paint)
+  add_test(NAME armory-${part} COMMAND armory_tests ${part})
+endforeach()
 
 add_executable(flow_tests tests/flow_tests.cpp)
 target_compile_definitions(flow_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")

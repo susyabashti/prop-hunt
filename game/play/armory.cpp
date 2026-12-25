@@ -1,0 +1,178 @@
+#include "play/armory.h"
+
+#include <fstream>
+#include <functional>
+#include <iterator>
+#include <map>
+#include <mutex>
+
+#include "assets/join.h"
+#include "sim/weapons.h"
+
+namespace ph {
+namespace {
+
+constexpr int kInHand = 2048, kCarried = 1024;  // Texels along each side of the painted pictures.
+
+bool read_file(const std::string& path, std::vector<uint8_t>& out) {
+    std::ifstream in(path, std::ios::binary);
+    out.assign(std::istreambuf_iterator<char>(in), {});
+    return in && !out.empty();
+}
+
+// Hands out one copy of each thing for as long as someone uses it, so two weapons that show the same gloves share
+// them, and the renderer paints them once.
+template <typename T>
+class Shared {
+public:
+    std::shared_ptr<const T> get(const std::string& key, const std::function<std::shared_ptr<const T>()>& make) {
+        {
+            std::lock_guard lock(mutex_);
+            if (auto known = known_[key].lock()) return known;
+        }
+        auto made = make();
+        std::lock_guard lock(mutex_);
+        if (auto known = known_[key].lock()) return known;  // Another thread was faster.
+        std::erase_if(known_, [](const auto& entry) { return entry.second.expired(); });
+        if (made) known_[key] = made;
+        return made;
+    }
+
+private:
+    std::mutex mutex_;
+    std::map<std::string, std::weak_ptr<const T>> known_;
+};
+
+std::shared_ptr<const Looks> looks_in(const std::string& folder, std::string& error) {
+    static std::mutex mutex;
+    static std::map<std::string, std::shared_ptr<const Looks>> known;  // Small, and needed all the time.
+    std::lock_guard lock(mutex);
+    if (const auto at = known.find(folder); at != known.end()) return at->second;
+    const std::string path = folder + "looks.json";
+    std::vector<uint8_t> file;
+    auto looks = std::make_shared<Looks>();
+    if (!read_file(path, file)) return error = "Could not open " + path, nullptr;
+    if (!Looks::read({reinterpret_cast<const char*>(file.data()), file.size()}, *looks, error)) return error = path + ": " + error, nullptr;
+    return known[folder] = looks;
+}
+
+std::shared_ptr<const ImageFile> picture(const std::string& path, bool colour, std::string& error) {
+    static Shared<ImageFile> all;
+    return all.get(path, [&]() -> std::shared_ptr<const ImageFile> {
+        auto image = std::make_shared<ImageFile>();
+        image->name = path.substr(path.rfind('/') + 1);
+        image->colour = colour;
+        if (!read_file(path, image->file)) return error = "Could not open " + path, nullptr;
+        return image;
+    });
+}
+
+// The triangles to paint on: every part of a weapon, and one hand of a pair, because both share its pictures.
+std::shared_ptr<const PaintShape> shape_of(const Model& model, bool gloves) {
+    auto out = std::make_shared<PaintShape>();
+    std::vector<uint32_t> place(model.vertices.size(), PH_NOTHING);
+    for (const ModelPart& part : model.parts) {
+        if (gloves && part.name != "left-glove") continue;
+        for (uint32_t i = 0; i < part.mesh.index_count; ++i) {
+            const uint32_t from = part.mesh.base_vertex + model.indices[part.mesh.first_index + i];
+            if (place[from] == PH_NOTHING) {
+                place[from] = uint32_t(out->vertices.size());
+                out->vertices.push_back(model.vertices[from]);
+                if (!gloves) out->zones.push_back(from < model.zones.size() ? model.zones[from] : uint8_t(0));
+            }
+            out->indices.push_back(place[from]);
+        }
+    }
+    return out;
+}
+
+// `surface` is a weapon or a model of glove, as a path below content/weapons/ without its ending.
+std::shared_ptr<const Painting> painting(const std::string& folder, const std::string& surface, const Looks::Plan& plan, int size, std::string& error) {
+    static Shared<Painting> all;
+    static Shared<PaintShape> shapes;
+    const bool gloves = !plan.gloves.empty();
+    // Two choices that come out the same are the same painting: the rules say everything about it but the shape.
+    std::string key = folder + surface + " " + std::to_string(size) + " " + plan.art + " ";
+    key.append(reinterpret_cast<const char*>(&plan.rules), sizeof plan.rules);
+    return all.get(key, [&]() -> std::shared_ptr<const Painting> {
+        auto out = std::make_shared<Painting>();
+        out->rules = plan.rules;
+        out->size = size;
+        out->shape = shapes.get(folder + surface, [&]() -> std::shared_ptr<const PaintShape> {
+            std::vector<uint8_t> file;
+            Model model;
+            const std::string path = folder + surface + ".glb";
+            if (!read_file(path, file)) return error = "Could not open " + path, nullptr;
+            if (!load_glb(file, model, error)) return error = path + ": " + error, nullptr;
+            return shape_of(model, gloves);
+        });
+        out->marks = picture(folder + surface + (gloves ? "-marks.png" : "-marks.jpg"), false, error);
+        out->detail = picture(folder + surface + (gloves ? "-detail.jpg" : "-detail.png"), false, error);
+        const bool engraved = plan.rules.finish == PH_FINISH_ENGRAVED;  // Then the artwork is a depth.
+        if (!plan.art.empty()) out->art = picture(folder + "patterns/" + plan.art + ".png", !engraved, error);
+        return out->shape && out->marks && out->detail && (plan.art.empty() || out->art) ? out : nullptr;
+    });
+}
+
+// Gives every material of the model the painted pictures.
+void dress(Model& model, std::shared_ptr<const Painting> painting, const std::string& name, const Looks::Plan& plan) {
+    const uint32_t first = uint32_t(model.images.size()) + 1;
+    static constexpr const char* kSheets[] = {"-colour", "-surface", "-normal"};
+    for (int sheet = 0; sheet < 3; ++sheet) model.images.push_back({name + kSheets[sheet], {}, sheet == 0, painting, sheet});
+    for (ModelMaterial& m : model.materials) {
+        GpuMaterial& g = m.values = {};
+        g.base_metallic = {1, 1, 1, 1};
+        g.rough_coat = {1, 1, 1, 0};
+        g.sheen = {0, 0, 0, 0.5f};
+        g.emissive_alpha = {0, 0, 0, 1};
+        g.image_use = {1, 1, 0, 1};
+        g.colour_image = first, g.surface_image = first + 1, g.normal_image = first + 2;
+        std::copy(std::begin(plan.shift), std::end(plan.shift), std::begin(g.shift));
+    }
+}
+
+const char* weapon_id(int weapon) {
+    const auto table = weapon_table();
+    return weapon >= 0 && size_t(weapon) < table.size() ? table[size_t(weapon)].id : "";
+}
+
+}  // namespace
+
+std::shared_ptr<const Model> first_person_weapon(const std::string& content, int weapon, const SkinChoice& finish, const SkinChoice& gloves, std::string_view hunter, std::string& error) {
+    const std::string folder = content + "/weapons/", id = weapon_id(weapon);
+    error.clear();
+    const auto looks = looks_in(folder, error);
+    if (!looks) return nullptr;
+    Looks::Plan plan;
+    if (!looks->weapon(id, finish, plan)) return error = "There is no finished model of weapon " + std::to_string(weapon), nullptr;
+    const Looks::Plan pair = looks->gloves(gloves, hunter);
+    const std::string glove = "gloves/" + pair.gloves;
+
+    const auto paint = painting(folder, id, plan, kInHand, error), glove_paint = painting(folder, glove, pair, kInHand, error);
+    const auto parts = load_model(folder + id + ".glb", error), hands = load_model(folder + glove + ".glb", error), arms = load_model(folder + "arms/" + looks->hunter(hunter) + ".glb", error);
+    if (!paint || !glove_paint || !parts || !hands || !arms) return nullptr;
+    auto out = std::make_shared<Model>(*parts);
+    dress(*out, paint, id, plan);
+    Model worn = *hands;
+    dress(worn, glove_paint, pair.gloves, pair);
+    join(*out, worn);
+    join(*out, *arms);
+    return out;
+}
+
+std::shared_ptr<const Model> carried_weapon(const std::string& content, int weapon, const SkinChoice& finish, std::string& error) {
+    const std::string folder = content + "/weapons/", id = weapon_id(weapon);
+    error.clear();
+    const auto looks = looks_in(folder, error);
+    if (!looks) return nullptr;
+    Looks::Plan plan;
+    if (!looks->weapon(id, finish, plan)) return error = "There is no finished model of weapon " + std::to_string(weapon), nullptr;
+    const auto paint = painting(folder, id, plan, kCarried, error);
+    const auto shape = load_model(folder + "carried/" + id + ".glb", error);
+    if (!paint || !shape) return nullptr;
+    auto out = std::make_shared<Model>(*shape);
+    dress(*out, paint, id, plan);
+    return out;
+}
+
+}  // namespace ph
