@@ -41,8 +41,8 @@ public:
     bool open(const std::string& folder, std::string& error);
     void wait();                     // Until everything is loaded.
     float loaded() const;            // 0 to 1.
-    // The first file that could not be read, or empty. Only once everything is loaded.
-    const std::string& problem() const { return problem_; }
+    // The first file that could not be read, or empty. Known once everything is loaded.
+    std::string problem() const;
 
     const std::vector<Sound>& sounds() const { return sounds_; }
     int find(std::string_view id) const;                 // -1 if there is none.
@@ -66,7 +66,6 @@ private:
     std::atomic<size_t> next_{0}, done_{0};
     std::atomic<bool> stop_{false};
     std::vector<std::thread> loaders_;
-    std::string problem_;
 };
 
 float from_db(float decibels);

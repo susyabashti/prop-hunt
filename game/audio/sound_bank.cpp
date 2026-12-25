@@ -101,10 +101,14 @@ void SoundBank::load_files() {
 
 void SoundBank::wait() {
     for (std::thread& t : loaders_) t.join();
-    if (!loaders_.empty())
-        for (const auto& f : files_)
-            if (problem_.empty()) problem_ = f->problem;
     loaders_.clear();
+}
+
+std::string SoundBank::problem() const {
+    if (loaded() < 1) return {};
+    for (const auto& f : files_)
+        if (!f->problem.empty()) return f->problem;
+    return {};
 }
 
 float SoundBank::loaded() const { return files_.empty() ? 0 : float(done_.load()) / float(files_.size()); }

@@ -416,6 +416,18 @@ void test_list() {
 
 // ------------------------------------------------------------ Music
 
+// The game never waits for the sounds, and still has to notice that some are missing.
+void test_missing() {
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / "prop-hunt-no-sounds";
+    std::filesystem::create_directories(folder);
+    std::filesystem::copy_file(PH_CONTENT "/audio/sounds.json", folder / "sounds.json", std::filesystem::copy_options::overwrite_existing);
+    SoundBank bank;
+    std::string error;
+    CHECK(bank.open(folder.string(), error), "%s", error.c_str());
+    for (int i = 0; i < 1000 && bank.loaded() < 1; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    CHECK(bank.loaded() == 1 && bank.problem().find("missing") != std::string::npos, "'%s'", bank.problem().c_str());
+}
+
 void test_music() {
     GameAudio audio;
     CHECK(fill(audio), "no list");
@@ -672,7 +684,7 @@ int main(int argc, char** argv) {
     const std::string part = argc > 1 ? argv[1] : "";
     if (argc > 2) content = argv[2];
     if (part.empty() || part == "mixer") test_mixer(), test_threads(), test_directions(), test_walls(), test_rooms();
-    if (part.empty() || part == "sounds") test_list(), test_music(), test_settings(), test_menus();
+    if (part.empty() || part == "sounds") test_list(), test_missing(), test_music(), test_settings(), test_menus();
     if (part.empty() || part == "match") test_match_sounds(), test_practice();
     return report();
 }
