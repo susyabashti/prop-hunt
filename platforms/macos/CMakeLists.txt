@@ -79,3 +79,10 @@ add_test(NAME mac_light COMMAND FistfulOfProps --light-check)
 
 # Looks around the plaza for patches that came out black.
 add_test(NAME mac_plaza COMMAND FistfulOfProps --plaza-check)
+
+# Opens the sound output for a moment, in silence, and checks its pace.
+add_executable(sound_output_test audio/sound_output_test.mm audio/sound_output.mm)
+target_include_directories(sound_output_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_options(sound_output_test PRIVATE -fobjc-arc)
+target_link_libraries(sound_output_test PRIVATE game "-framework AVFAudio" "-framework AudioToolbox" "-framework CoreAudio" "-framework Foundation")
+add_test(NAME mac_sound COMMAND sound_output_test)
