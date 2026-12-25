@@ -102,6 +102,13 @@ void alone() {
     const HudState& hud = p.flow.hud();
     CHECK(!menu.in_lobby && hud.in_match && hud.stage == Stage::kHiding && hud.team != first && hud.players.size() == 10, "the first round looks wrong");
 
+    // Another Hunter, chosen while the match goes on.
+    const auto hunter = [&] { return p.flow.session()->kit(p.flow.session()->my_number()).outfit.hunter; };
+    CHECK(hunter() == p.profile.hunter, "you are %s and not %s", hunter().c_str(), p.profile.hunter.c_str());
+    p.profile.hunter = p.profile.hunter == "nonna" ? "tinker" : "nonna";
+    p.ask(What::kLoadoutChanged, 4);
+    CHECK(wait(1, {&p}, [&] { return hunter() == p.profile.hunter; }), "you are still %s", hunter().c_str());
+
     // The keys arrive. A Prop picks a form, a Hunter another weapon.
     p.profile.finish[p.profile.loadout.weapon[0]] = 0;
     p.ask(What::kLoadoutChanged);

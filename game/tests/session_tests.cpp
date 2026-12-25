@@ -2,6 +2,7 @@
 #include <chrono>
 
 #include "check.h"
+#include "play/aim_help.h"
 #include "play/session.h"
 
 using namespace ph;
@@ -98,6 +99,15 @@ void practice(Team side) {
             CHECK(p.session->camera().first_person && !hud.hunter.waiting_to_start, "the Hunter is still waiting");
             CHECK(hud.hunter.slots[0].loaded == hud.hunter.slots[0].magazine && hud.hunter.slots[0].finish == "candy-chrome", "the weapon is wrong");
             CHECK(p.session->things().size() > 40, "only %zu things in the world", p.session->things().size());
+            // Aim help finds what is really there: with the crosshair on them, some things in sight are small enough.
+            const Eye eye = hunter_eye(p.session->me());
+            float slowest = 1;
+            for (const Client::Thing& t : p.session->things()) {
+                AimHelp help;
+                const float3 way = t.pose.position + float3(0, form_table()[t.form].size.y * 0.5f, 0) - eye.at;
+                for (int i = 0; i < 30; ++i) slowest = min(slowest, help.look(eye.at, ph::atan2(-way.x, -way.z), ph::atan2(way.y, length(float2(way.x, way.z))), p.session->things(), p.session->solids(), 1.f / 60).slow);
+            }
+            CHECK(slowest < 0.7f, "aim help finds nothing, %.2f at most", double(slowest));
             p.heard.clear();
             p.in.held = kFire;
             p.frame(60);

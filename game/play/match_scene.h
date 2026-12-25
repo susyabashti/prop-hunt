@@ -12,6 +12,7 @@
 #include "play/effects.h"
 #include "play/hunter_figures.h"
 #include "play/hunters.h"
+#include "play/jolts.h"
 #include "play/session.h"
 #include "play/stand_ins.h"
 #include "play/weapon_view.h"
@@ -48,6 +49,7 @@ public:
     float field_of_view = 80;  // From the settings, in degrees from left to right.
     std::optional<CameraPose> look_from;  // For films: the picture is taken from here, whoever you are.
     bool reduce_motion = false;  // Also from the settings. The view does not tip over in a slide.
+    float shake = 0;           // Also from there: how hard the camera shakes, 0 to 1.
 
 private:
     // How something meets the ground, judged only from where it is on screen.
@@ -95,6 +97,7 @@ private:
     std::vector<Clutter::Mover> movers_;       // Everything on show that can shove it aside.
 
     CameraPose camera_;
+    CameraShake shaking_;
     std::unordered_map<uint16_t, Body> bodies_;
     std::array<Footing, kMaxPlayers> feet_;  // The Hunters'.
     std::vector<int> free_;
