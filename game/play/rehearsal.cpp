@@ -181,6 +181,9 @@ bool find_lane(const Solids& solids, const Map& map, Lane& best) {
     for (const auto* spawns : {&map.hunter_spawns, &map.prop_spawns})
         for (const Spawn& s : *spawns) starts.push_back(s.at);
     for (const LooseSpot& s : map.spots) starts.push_back(s.at);
+    // And around each of these.
+    for (size_t i = 0, all = starts.size(); i < all; ++i)
+        for (int k = 0; k < 8; ++k) starts.push_back(starts[i] + look_towards(float(k) * kPi / 4, 0) * 2);
     for (float3 start : starts) {
         for (int k = 0; k < 24; ++k) {
             Lane t;
@@ -198,8 +201,8 @@ bool find_lane(const Solids& solids, const Map& map, Lane& best) {
             for (float turn : {1.f, -1.f}) {
                 t.side = float3(-t.way.z, 0, t.way.x) * turn;
                 float open = 0;
-                for (float along = 1; along <= kLane; along += 0.5f)
-                    for (float height : {0.3f, 1.4f}) open += solids.clear(t.from + t.way * along + float3(0, height, 0), t.side, kAside + 0.4f, skip);
+                for (float along = 1; along <= kLane; along += 0.25f)
+                    for (float height : {0.3f, 1.0f, 1.7f}) open += solids.clear(t.from + t.way * along + float3(0, height, 0), t.side, kAside + 0.4f, skip);
                 if (open > most) most = open, best = t;
             }
         }

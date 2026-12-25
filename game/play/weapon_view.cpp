@@ -177,14 +177,15 @@ WeaponView::Lean WeaponView::lean(float aim, float kick, bool by_clip) const {
     l.at = l.at + float3(-0.02f, -0.035f, 0.02f) * running;
     l.yaw += 0.55f * running;
     l.up -= 0.22f * running;
-    // Sliding: shaken by what goes by underneath, pulled in and tipped over to the left.
+    // Sliding: shaken by what goes by underneath, pulled in and tipped over to the left, clear of the middle.
     const float down = sliding_ * loose, shaken = scraped_ > 0 ? down : 0, tipped = by_clip ? 0 : down;
     l.at.x += 0.0012f * shaken * sin(scraped_ * 23);
     l.at.y += 0.0020f * shaken * sin(scraped_ * 31 + 1);
     l.roll += 0.010f * shaken * sin(scraped_ * 17);
-    l.at = l.at + float3(-0.030f, 0.012f, 0.035f) * tipped;
+    l.at = l.at + float3(0.012f, -0.004f, 0.035f) * tipped;
     l.roll += 0.34f * tipped;
-    l.up += 0.05f * tipped;
+    l.yaw -= 0.03f * tipped;
+    l.up -= 0.02f * tipped;
     return l;
 }
 
