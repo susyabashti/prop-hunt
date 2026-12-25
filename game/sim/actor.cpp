@@ -84,12 +84,12 @@ struct Step {
         a.inspect_for = 0;
     }
 
-    void reload(const Weapon& w) {
+    void reload(const Weapon& w, bool next_shell = false) {
         if (w.magazine == 0 || a.loaded[a.slot] >= w.magazine || a.reload_left > 0 || a.draw_left > 0) return;
         const bool empty = a.loaded[a.slot] == 0;
-        a.reload_left = empty ? w.reload_empty : w.reload;
+        a.reload_left = (empty ? w.reload_empty : w.reload) + (next_shell ? 0.f : w.reload_start);
         a.inspect_for = 0;
-        say(What::kReload, a.loadout.weapon[a.slot]).amount = empty;
+        say(What::kReload, a.loadout.weapon[a.slot]).amount = next_shell ? 2 : empty;
     }
 
     void hunter() {
@@ -135,7 +135,7 @@ struct Step {
                 a.reload_left = 0;
                 a.loaded[a.slot] = int16_t(w.one_at_a_time ? a.loaded[a.slot] + 1 : w.magazine);
                 say(What::kReloaded, a.loadout.weapon[a.slot]);
-                if (w.one_at_a_time && !down(kFire)) reload(w);
+                if (w.one_at_a_time && !down(kFire)) reload(w, true);
             } else if (w.one_at_a_time && pressed(kFire) && a.loaded[a.slot] > 0) {
                 a.reload_left = 0;
             }
@@ -394,6 +394,12 @@ int form_in_sight(const Actor& a, const StepAround& around) {
     for (const Body& b : around.solids.bodies())
         if (b.id == hit.body && b.shape != ShapeId(a.form)) return b.shape;
     return -1;
+}
+
+float reload_done(const Actor& a) {
+    const Weapon& w = a.weapon();
+    const float whole = a.loaded[a.slot] == 0 ? w.reload_empty : w.reload;
+    return a.reload_left > 0 && whole > 0 ? saturate(1 - a.reload_left / whole) : 0;
 }
 
 float spread_now(const Actor& a) {

@@ -196,9 +196,11 @@ void shotgun_loads_shell_by_shell() {
     give_weapons(d.h(), d.match.players()[0].loadout);
     d.h().loaded[0] = 2;
     d.step(40);
+    // The first takes 0.35 s longer, because the hand has to leave the pump. Then one lands every 0.48 s.
+    const auto shells_after = [&](int steps) { return d.step(steps), int(d.h().loaded[0]); };
     d.press(0, kReload);
-    d.step(65);
-    CHECK(d.h().loaded[0] == 4, "%d shells after a second", d.h().loaded[0]);
+    CHECK(shells_after(46) == 2 && shells_after(4) == 3, "the first shell came at the wrong time");
+    CHECK(shells_after(24) == 3 && shells_after(6) == 4, "the second shell came at the wrong time");
     d.heard.clear();
     d.press(0, kFire);
     CHECK(d.count(What::kShot) == 1 && d.h().reload_left <= 0, "a reload could not be cut short: %d shots", d.count(What::kShot));

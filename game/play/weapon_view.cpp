@@ -101,8 +101,7 @@ void WeaponView::update(Scene& scene, const Actor* me, const CameraPose& camera,
     up -= 0.9f * raise;
 
     // Reloading: tilted to show the magazine well, with the left hand fetching the next one.
-    const float whole = me->loaded[me->slot] == 0 ? w.reload_empty : w.reload;
-    const float done = whole > 0 ? saturate(1 - me->reload_left / whole) : 0;
+    const float done = reload_done(*me);
     roll -= 0.42f * reload_;
     up += 0.20f * reload_;
     at = at + float3(-0.015f, 0.03f, 0.01f) * reload_;

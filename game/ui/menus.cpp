@@ -413,7 +413,7 @@ void Interface::loadout() {
         ui_.rule(1070, 471, 304);
         char rounds[16], reload[16];
         std::snprintf(rounds, sizeof rounds, "%d", w.magazine);
-        std::snprintf(reload, sizeof reload, "%.1f s", double(w.one_at_a_time ? w.reload * float(w.magazine) : w.reload));
+        std::snprintf(reload, sizeof reload, "%.1f s", double(w.one_at_a_time ? w.reload_start + w.reload * float(w.magazine) : w.reload));
         const std::pair<const char*, const char*> facts[] = {{rounds, "Rounds"}, {reload, "Reload"}, {"No limit", "Spare ammo"}};
         float x = 1070;
         for (auto [number, what] : facts) {
