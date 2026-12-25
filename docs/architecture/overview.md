@@ -87,9 +87,10 @@ stays open.
 | 3 | Depth and normals | Surface positions at half size, for the next pass | |
 | 4 | Ambient occlusion | Grounds every object, including locked Props | Settings |
 | 5 | Sunlit air | God rays and depth haze, worked out on a coarse 3D grid | Settings |
-| 6 | Main pass | All surfaces, lit in one go with 4x anti-aliasing, then smoke, sparks and splashes over them | Shared material maths, `game/render/sprites.h` |
-| 7 | Bloom | Soft glow on bright glints and lamps | Settings |
-| 8 | Tone mapping | ACES filmic curve, then the display | Shared maths |
+| 6 | Smoke | Smoke and wide soft light, into a smaller picture. Left out when there is none | `game/render/sprites.h` |
+| 7 | Main pass | Smoke that hides everything, then all surfaces, lit in one go with 4x anti-aliasing, then thinner smoke, sparks and splashes over them | Shared material maths, `game/render/sprites.h` |
+| 8 | Bloom | Soft glow on bright glints and lamps | Settings |
+| 9 | Tone mapping | ACES filmic curve, then the display | Shared maths |
 
 ### Choices behind this order
 
@@ -99,9 +100,10 @@ stays open.
   lets skin, clearcoat, cloth and glass each use their own shading.
 - **Bounced light is calculated by tracing rays, then stored.** A grid of points through the map
   records the light arriving there, including colour picked up from awnings and walls. Moving
-  objects read from the same grid. In the greybox it is calculated when the scene loads. For
-  shipped maps it will be calculated once and saved with the map, so every platform shows
-  identical lighting even without ray tracing hardware. There is one saved version for each phase of
+  objects read from the same grid. The build calculates it once for every map and keeps it in
+  `packed-light`, named after everything it depends on, so it is redone only when the map or its shaders
+  change. A scene without a stored copy, such as the greybox, calculates it while loading. Other platforms can
+  read the same files, even without ray tracing hardware. There is one saved version for each phase of
   a match (Hiding, Active Hunt, Final Frenzy), and a change of phase blends between them over about
   four seconds.
 - **The sky lights surfaces with one set of colours and is drawn with another.** The approved shade is
@@ -122,6 +124,13 @@ stays open.
 - **Smoke is flat squares that are shaded as balls.** Shared code moves them, sorts them and says how each one looks.
   The renderer only gathers the light on them and fades them where they meet something solid, using the depth from
   pass 3. Pieces that fall and bounce are ordinary objects.
+- **Thick smoke saves work instead of costing it.** A bang close by covers every pixel many times over. That happens in
+  a picture with fewer points, 2 to 8 times fewer across and down, the nearest smoke first. Where that picture hides
+  everything, it goes into the main pass before all surfaces, and nothing behind it is drawn. `game/render/billow.h`
+  sorts the sprites for this, so other platforms can do the same.
+- **What stands in smoke keeps clean edges,** although the smoke has fewer points than the screen. The smaller picture
+  also knows how far away its smoke is, and the depth test of the main pass cuts grass and outlines out of it at full
+  size. Smoke behind something thin is worked out as if the thin thing were not there.
 - **Muzzle flashes and bangs light everything near them for a few frames.** At most four at once, without shadows.
 - **Lamps are few and local.** At most 32. Each object carries a note of which lamps reach it, so a
   surface only pays for those. Lamps do not cast shadows yet.

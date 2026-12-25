@@ -11,6 +11,7 @@
 #include <random>
 
 #import "app/interface_host.h"
+#include "metal/light_file.h"
 #include "metal/pictures.h"
 #import "metal/renderer.h"
 #include "scene/puppet.h"
@@ -94,10 +95,10 @@ bool TryOut::load(const std::vector<std::string>& args, Scene& scene, std::strin
         auto model = load_model(option(args, "--hands", ""), error);
         if (!model) return false;
         hands = std::make_unique<Hands>(scene, add_model(scene, model));
-        // A file named after a weapon fires at that weapon's rate.
+        // A file named after a weapon gets that weapon's rate of fire and ammunition.
         const std::string file = std::filesystem::path(option(args, "--hands", "")).filename().string();
         for (const Weapon& w : weapon_table())
-            if (file.starts_with(w.id)) hands->between_shots = 60 / w.shots_per_minute;
+            if (file.starts_with(w.id)) hands->use(w);
         if (still ? !hands->show(clip, at) : !hands->draw()) {
             error = "The weapon has no clip named " + (still ? clip : std::string("draw"));
             return false;
@@ -132,6 +133,7 @@ void TryOut::update(Scene& scene, CameraPose& camera, float seconds) {
     if (still) seconds = 0;
     if (hands) {
         camera.hand_field_of_view = hands->field_of_view();
+        hands->reload_speed = scene.daylight.target() == Phase::kFinalFrenzy ? Rules().frenzy_reload : 1;
         hands->update(scene, camera, seconds);
     }
     for (size_t h = 0; h < hunters.size(); ++h) {
@@ -338,6 +340,10 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
         code = pack_pictures([NSURL fileURLWithPath:@(args[1].c_str())], [NSURL fileURLWithPath:@(args[2].c_str())]) ? 0 : 1;
         return true;
     }
+    if (args.size() == 3 && args[0] == "--pack-light") {  // The same, for the bounced light of the maps.
+        code = pack_light(args[1], [NSBundle.mainBundle URLForResource:@"shaders" withExtension:@"metallib"], [NSURL fileURLWithPath:@(args[2].c_str())]) ? 0 : 1;
+        return true;
+    }
     const bool shot = has_option(args, "--screenshot"), bench = has_option(args, "--benchmark"), check = has_option(args, "--light-check"), look = has_option(args, "--plaza-check");
     if (!shot && !bench && !check && !look) return false;
     code = 1;
@@ -432,7 +438,7 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
             fprintf(stderr, "Could not write %s\n", path.UTF8String);
             return true;
         }
-        printf("Wrote %s. Bounced light took %.2f s.\n", path.UTF8String, renderer->bake_seconds());
+        printf("Wrote %s. Bounced light took %.2f s%s.\n", path.UTF8String, renderer->bake_seconds(), renderer->light_was_stored() ? " to read" : "");
         code = 0;
         return true;
     }
