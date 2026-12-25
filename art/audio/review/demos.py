@@ -123,7 +123,7 @@ def step_demos():
     yield "jump", "Jump and land", [scene(1.6, (0, "steps/jump", i, 9, 0), (0.55, f"steps/land-{g}", i, 4, 0)) for i, g in enumerate(("stone", "wood", "soft"))]
 
 
-def sliding(ground, k, lasts=0.85, before=6, level=6.0, slope=0.0):
+def sliding(ground, k, lasts=0.87, before=6, level=6.0, slope=0.0):
     """A run, a slide and a few steps on. The scrape gets quieter and lower with the speed, as in the game."""
     from slides import HIP
     gap, down = 0.29, before * 0.29

@@ -1,7 +1,7 @@
 """A Hunter slides: out of a run, down on one hip, along the ground and up again.
 
-Three sounds for every ground. The start holds the last boot, the hip coming down after 0.14 seconds and the first
-scrape. `-on` is the scrape itself, a loop that lasts as long as the slide and that the game turns down with the speed.
+Three sounds for every ground. The start holds the last stride, the boot and the shin touching the ground, the hip
+landing after 0.30 seconds and the first scrape. `-on` is the scrape itself, a loop that lasts as long as the slide and that the game turns down with the speed.
 `-up` is the Hunter getting back on their feet. The scrape is real cloth rubbed over real surfaces, cut into short
 pieces that overlap, with real grit thrown in, so it never repeats a stroke.
 """
@@ -15,7 +15,9 @@ from kit.sources import foley, take
 from movement import SURFACES, heel
 from places import at, seamless, slow
 
-HIP = 0.14  # Seconds from the last stride until the hip is on the ground. The same as in game/sim/slide.h.
+# Seconds from the last stride until boot, shin and hip are on the ground, as in the Hunters' animations.
+# The hip's is in game/sim/slide.h too.
+BOOT, SHIN, HIP = 0.15, 0.23, 0.30
 
 # Long strokes without a gap: the recording, and from where to where in seconds.
 SHOP, SAW = "BB_Retail Therapy Sample Pack/", "bb - Japanese Pull Saw (Oct 2021)/"
@@ -125,12 +127,15 @@ def gear(rng, i, level=1.0):
 
 
 def going_down(rng, surface, i):
-    s = 0.95
+    s = 1.10
     push = scrape(rng, surface, s)
-    push = push / np.sqrt(np.mean(push ** 2)) * 0.13 * curve([(0, 0), (0.03, 0.30), (HIP - 0.02, 0.45), (HIP + 0.03, 1.25), (HIP + 0.14, 0.95), (0.62, 0.38), (s, 0)], s)
+    push = push / np.sqrt(np.mean(push ** 2)) * 0.13 * curve([(0, 0), (HIP - 0.02, 0), (HIP + 0.03, 1.25), (HIP + 0.14, 0.95), (HIP + 0.48, 0.38), (s, 0)], s)
+    boot = dsp.highpass(scrape(rng, surface, 0.45), 450)  # Only a sole, so without the weight of the body.
+    boot = boot / np.sqrt(np.mean(boot ** 2)) * 0.13 * curve([(0, 0), (0.03, 0.26), (SHIN - BOOT, 0.34), (HIP - BOOT, 0.50), (0.45, 0)], 0.45)
     drop = tone(curve([(0, 112), (0.10, 50)], 0.2, "exp")) * decay(0.2, 0.15, 0.002)
     hip = {"soft": 0.75, "water": 0.7}.get(surface, 1.0)
-    parts = [(0, heel(rng, surface, i), 0.42), (0, push, 1), (0.01, unit(foley(f"rpg-audio/cloth{1 + i % 4}")), 0.16),
+    parts = [(0, heel(rng, surface, i), 0.42), (0, push, 1), (BOOT, boot, 1), (0.03, unit(foley(f"rpg-audio/cloth{1 + i % 4}")), 0.18),
+             (BOOT, heel(rng, surface, i + 1), 0.22), (SHIN, unit(kenney("impactSoft_medium", i, rng, 1.05)), 0.20),
              (HIP, unit(dsp.lowpass(kenney("impactPunch_heavy", i, rng, 0.9), 1500)), 0.62 * hip), (HIP, unit(kenney("impactSoft_heavy", i, rng, 0.95)), 0.40), (HIP, drop, 0.62 * hip),
              (HIP + 0.012, heel(rng, surface, i + 2), 0.38), (HIP + 0.015, gear(rng, i), 0.24), (HIP + 0.11, gear(rng, i + 1), 0.12)]
     if surface == "stone":
