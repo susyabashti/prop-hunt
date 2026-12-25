@@ -1,0 +1,174 @@
+// One player's body and everything that belongs to it. step_actor() is the part of the rules that a
+// player's own machine runs ahead of the server, so it only uses what that player knows.
+#pragma once
+#include <vector>
+
+#include "sim/forms.h"
+#include "sim/match_words.h"
+#include "sim/rules.h"
+#include "sim/weapons.h"
+
+namespace ph {
+
+using Tick = uint32_t;
+
+enum Button : uint16_t {
+    kJump = 1 << 0,
+    kSprint = 1 << 1,
+    kFire = 1 << 2,
+    kAim = 1 << 3,
+    kReload = 1 << 4,
+    kInspect = 1 << 5,
+    kLock = 1 << 6,
+    kCopy = 1 << 7,
+    kChange = 1 << 8,
+    kDecoy = 1 << 9,
+    kFlash = 1 << 10,
+    kTurnLeft = 1 << 11,
+    kTurnRight = 1 << 12,
+};
+
+// What a player asked for during one step. Stored exactly as it is sent, so both ends agree.
+struct Input {
+    uint16_t buttons = 0;
+    int8_t right = 0, forward = 0;   // -127 to 127.
+    uint16_t yaw = 0;                // A full turn is 65536.
+    int16_t pitch = 0;               // 32767 is straight up.
+    uint8_t choice = 0;              // Hunters: weapon slot 1 to 3. Props: starting form 1 to 4. 0 for none.
+    uint32_t seen = 0;               // The moment on screen, in 1/256 steps of the server's clock.
+
+    void set_move(float2 v);
+    void set_look(float yaw_radians, float pitch_radians);
+    float2 move() const { return {float(right) / 127.f, float(forward) / 127.f}; }
+    float yaw_radians() const { return float(yaw) * (2 * kPi / 65536.f); }
+    float pitch_radians() const { return float(pitch) * (kPi / 2 / 32767.f); }
+    bool operator==(const Input&) const = default;
+};
+
+struct Actor {
+    Team team = Team::kNone;
+    bool alive = false;
+    Motion motion;
+    float yaw = 0, pitch = 0;        // Where the player looks.
+    uint16_t held = 0;               // Buttons down last step, to notice new presses.
+    float stride = 0;                // Metres since the last footstep.
+
+    // Hunters.
+    Loadout loadout;
+    uint8_t slot = 0;
+    int16_t loaded[kWeaponSlots] = {};
+    float fire_wait = 0;             // Seconds until the next shot.
+    float reload_left = 0, draw_left = 0;
+    float swing_left = 0;            // Seconds until a swing lands. 0 when not swinging.
+    float inspect_for = 0;
+    float aim = 0;                   // 0 hip to 1 aimed.
+    float2 kicked;                   // How far recoil has moved the view, in degrees: up, right.
+    float shot_heat = 0;             // Extra spread from firing, in degrees.
+    uint16_t burst = 0;              // Shots since the gun last came to rest.
+    float since_shot = 10;           // Seconds.
+    uint16_t shots = 0;              // This life. Seeds the scatter.
+    float blind = 0, slowed = 0;     // Seconds left.
+    float blind_from = 1;            // What blind started at, to fade it.
+
+    // Props.
+    int16_t form = -1;
+    Quat turn;
+    bool locked = false;
+    bool lock_waiting = false;       // Asked to lock in the air. Happens on landing.
+    Pose rest;                       // Where a locked Prop settles.
+    bool chosen = false;             // Has picked a starting form.
+    int8_t changes = 0, decoys = 0, flashes = 0;
+    int16_t offered[4] = {-1, -1, -1, -1};
+    int16_t next_random = -1;        // Rolled ahead by the server, so a change can be shown at once.
+    float pause = 0;                 // Seconds until the next form change, decoy or flash.
+    float no_room = 0;               // Seconds left to show that a change did not fit.
+    int16_t health = 0;
+
+    Pose pose() const { return {motion.position, turn}; }
+    const Weapon& weapon() const { return weapon_table()[loadout.weapon[slot]]; }
+};
+
+constexpr int kWhistles = 6;       // One small set, shared by every Prop on every map.
+
+// Things that happen. The same list feeds sounds, effects, scores and the network.
+enum class What : uint8_t {
+    // Hunters.
+    kShot,          // detail: weapon. seed: scatter. at, direction.
+    kSwing,         // detail: weapon.
+    kDryFire,
+    kReload,        // detail: weapon. amount: 1 if it was empty.
+    kReloaded,
+    kDraw,          // detail: weapon.
+    kInspect,       // detail: weapon.
+    kBlow,          // A swing lands. Only inside the match.
+    // Anyone.
+    kJump,
+    kLand,          // amount: speed in cm/s.
+    kFootstep,      // detail: size tier, or 0 for a Hunter.
+    // Props.
+    kLocked,
+    kUnlocked,
+    kNoRoom,
+    kFormChange,    // detail: the new form.
+    kDecoyDropped,  // detail: form.
+    kFlashUsed,
+    kWhistle,       // detail: which of the kWhistles. seed: pitch.
+    // Results, decided by the server.
+    kImpact,        // hit: what was struck. at, direction: the surface. amount: damage, shooter only.
+    kPropHurt,      // amount: damage. direction: towards the shooter.
+    kPropPopped,    // detail: form. other: who did it.
+    kDecoyPopped,   // detail: form. other: who did it.
+    kBlinded,       // amount: 0 to 100.
+    kStageBegan,    // detail: Stage.
+};
+
+constexpr uint8_t kNobody = 255;
+
+struct Event {
+    What what = What::kShot;
+    uint8_t player = kNobody;   // Who did it, or who it happened to.
+    uint8_t other = kNobody;
+    HitKind hit = HitKind::kScenery;
+    Material material = Material::kStone;
+    int16_t detail = 0;
+    int16_t amount = 0;
+    uint32_t seed = 0;
+    uint16_t object = 0;        // The object it happened to, or 0.
+    float3 at, direction;
+};
+
+// Shapes used by a match: every form by its index, then these two.
+std::vector<SolidShape> match_shapes();
+ShapeId hunter_shape();
+ShapeId probe_shape();          // A small ball that keeps cameras out of walls.
+constexpr float kHunterEye = 1.62f;
+
+struct StepAround {
+    const Solids& solids;
+    const Rules& rules;
+    Stage stage = Stage::kHunt;
+    uint32_t self = 0;          // The object this Prop is, so it does not bump into itself.
+};
+
+void step_actor(Actor& actor, const Input& input, const StepAround& around, std::vector<Event>& events);
+
+// Where the player's eye is and which way it looks, recoil included.
+struct Eye {
+    float3 at, direction;
+    float yaw = 0, pitch = 0;
+};
+Eye hunter_eye(const Actor& actor);
+Eye prop_eye(const Actor& actor, const Solids& solids, uint32_t self);
+float3 look_towards(float yaw, float pitch);
+
+// The form under a Prop's aim point that it may copy, or -1.
+int form_in_sight(const Actor& actor, const StepAround& around);
+
+float spread_now(const Actor& actor);
+// The direction of one pellet of a shot.
+float3 pellet_direction(float3 direction, float spread_degrees, uint32_t seed, int pellet);
+
+void give_weapons(Actor& actor, const Loadout& loadout);
+bool take_form(Actor& actor, int form, const StepAround& around);
+
+}  // namespace ph

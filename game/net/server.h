@@ -1,0 +1,77 @@
+// Runs one match for people who play over a link. The same code runs on a machine of its own, inside
+// the app of someone who hosts, and behind practice against bots.
+#pragma once
+#include <memory>
+
+#include "net/knowledge.h"
+#include "net/link.h"
+#include "net/protocol.h"
+#include "sim/bots.h"
+
+namespace ph {
+
+struct ServerOptions {
+    Map map = make_plaza();
+    Rules rules;
+    uint64_t seed = 1;             // Must be hard to guess for a public match.
+    bool bots = true;              // Fill empty places.
+    float bot_skill = 0.5f;
+    float keep_place_seconds = 60;
+};
+
+class Server {
+public:
+    Server(ServerLink& link, const ServerOptions& options);
+
+    // Call 60 times a second.
+    void step();
+    // Tells everyone that the match is over for good. Nothing works after this.
+    void close();
+
+    Match& match() { return match_; }
+    const Match& match() const { return match_; }
+    int people() const;            // Connected right now.
+    bool person(int player) const { return seats_[size_t(player)].person; }
+
+private:
+    struct Seat {
+        bool person = false;
+        bool here = false;         // Connected.
+        PeerId peer = 0;
+        uint64_t token = 0;
+        Tick left_at = 0;
+        // Inputs wait here for the step they were made for.
+        std::array<Input, 64> inputs;
+        std::array<Tick, 64> input_tick = {};
+        Tick newest_input = 0;
+        Input last;
+        // What this player's machine is known to have.
+        Tick has_view = 0;
+        std::array<View, kViewsKept> views;
+        std::unique_ptr<Knowledge> knowledge;
+        Bytes last_roster;
+    };
+
+    void welcome(PeerId peer, const Hello& hello);
+    void read(PeerId peer, const Bytes& bytes);
+    void leave(int player);
+    void keep_bots();
+    void send_to(int player);
+    Input input_for(int player);
+    Roster roster_for(int viewer) const;
+    int seat_of(PeerId peer) const;
+    uint64_t random_bits();
+
+    ServerLink& link_;
+    ServerOptions options_;
+    Match match_;
+    std::shared_ptr<const Paths> paths_;
+    std::shared_ptr<const Sight> sight_;
+    std::array<std::unique_ptr<Bot>, kMaxPlayers> bots_;
+    std::array<Seat, kMaxPlayers> seats_;
+    std::vector<ServerLink::Happening> happenings_;
+    uint64_t random_state_;
+    int bots_made_ = 0;
+};
+
+}  // namespace ph

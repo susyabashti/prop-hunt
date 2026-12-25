@@ -1,0 +1,131 @@
+// A match, from the app's side. This is the one thing the app talks to: start one, hand it what the
+// player did each frame, and read back what to draw, what to hear and what to show on screen.
+#pragma once
+#include <functional>
+#include <memory>
+
+#include "net/client.h"
+#include "play/hosted_match.h"
+#include "play/hud.h"
+#include "play/hud_state.h"
+
+namespace ph {
+
+// Who the player is, from the menus.
+struct PlayerCard {
+    std::string name = "Player";
+    Loadout loadout;
+    std::array<HudWeapon, kWeaponSlots> skins;  // `finish` and `wear` for `weapon`, or for any when that is -1.
+};
+
+struct MatchSetup {
+    std::string content;                        // The folder with the maps. Empty for the stand-in plaza.
+    MapId map = MapId::kVillage;
+    int team_size = 4;                          // 4 to 6.
+    float bot_skill = 0.5f;                     // 0 gentle to 1 sharp.
+    uint64_t seed = 0;                          // Something hard to guess.
+};
+
+// What the player did since the last frame.
+struct FrameInput {
+    float2 move;                    // Right and forward, up to length 1.
+    float2 turn;                    // Radians since the last frame: left, up.
+    uint16_t held = 0;              // Button bits that are down.
+    uint16_t pressed = 0;           // Went down since the last frame, even if up again by now.
+    int choose = 0;                 // Hunters: weapon slot 1 to 3. Props: starting form 1 to 4.
+    int next_weapon = 0;            // 1 for the next weapon, -1 for the one before.
+};
+
+class Session {
+public:
+    enum class State {
+        kConnecting,
+        kPlaying,                   // Lobby, rounds and results. hud().stage says which.
+        kOver,                      // It ended, or never began. problem() says why.
+    };
+
+    // On your own against bots. Begins by itself.
+    static std::unique_ptr<Session> practice(const PlayerCard& card, const MatchSetup& setup);
+    // Your own match, that others can join over `far`. Bots fill the empty places.
+    static std::unique_ptr<Session> host(const PlayerCard& card, const MatchSetup& setup, std::unique_ptr<ServerLink> far);
+    // Someone else's. `connect` makes a new connection, and is called again if this one drops.
+    using Connect = std::function<std::unique_ptr<ClientLink>()>;
+    static std::unique_ptr<Session> join(const PlayerCard& card, const std::string& content, Connect connect);
+    ~Session();
+
+    // Call once a frame.
+    void advance(double seconds, const FrameInput& input);
+
+    State state() const { return state_; }
+    const std::string& problem() const { return problem_; }
+    const HudState& hud() const { return hud_; }
+
+    // In the lobby and after a match.
+    void set_ready(bool ready) { wish_.ready = ready; }
+    void ask_for_rematch(bool wanted) { wish_.rematch = wanted; }
+    void take_side(int side);       // 0 or 1.
+    void change_side();             // To the other one.
+    // At any time. New weapons are handed out at the start of the next round.
+    void set_card(const PlayerCard& card);
+    void set_talking(bool talking) { wish_.talking = talking; }
+
+    // --- What to draw. Only while playing, once has_picture() is true.
+    bool has_picture() const { return client_ && client_->ready(); }
+    const Map& map() const { return client_->map(); }
+    const Rules& rules() const { return client_->rules(); }
+    struct Camera {
+        float3 at;
+        float yaw = 0, pitch = 0;
+        float zoom = 1;             // The usual field of view is multiplied by this.
+        bool first_person = false;  // Draw the hands and the weapon, not the body.
+    };
+    const Camera& camera() const { return camera_; }
+    // You: weapon, ammunition, recoil, aim, form, lock and so on, smooth between steps.
+    const Actor& me() const { return me_; }
+    // Everything else.
+    const std::vector<Client::Thing>& things() const { return client_->things(); }
+    const std::vector<Client::Figure>& hunters() const { return client_->hunters(); }
+    // What happened since the last frame, for sounds and effects. `player` is you, another Hunter, or
+    // kNobody when you may not know. Your own steps, shots and form changes are in here too.
+    const std::vector<Event>& events() const { return events_; }
+    int my_number() const { return client_->player(); }
+    const Solids& solids() const { return client_->solids(); }
+    double server_now() const { return client_->server_now(); }  // In steps.
+
+    // For tests and for tuning on a bad connection.
+    Client* client() { return client_.get(); }
+    HostedMatch* hosted() { return hosted_.get(); }
+
+private:
+    Session(const PlayerCard& card, const std::string& content);
+    void connect();
+    Input next_input();
+    void place_camera();
+
+    PlayerCard card_;
+    std::string content_;
+    std::unique_ptr<HostedMatch> hosted_;       // Outlives the client.
+    Connect connect_;
+    std::unique_ptr<Client> client_;
+    State state_ = State::kConnecting;
+    std::string problem_;
+    uint64_t token_ = 0;
+    double waited_ = 0, away_ = 0;
+
+    Wish wish_, last_wish_;
+    float yaw_ = 0, pitch_ = 0;
+    int lives_ = 0;
+    FrameInput now_;
+    uint16_t pressed_ = 0;          // Not yet used by a step.
+    int choose_ = 0;
+    int watching_ = -1;             // The teammate you follow after popping.
+    bool fire_was_down_ = false;
+
+    Actor me_;
+    Camera camera_;
+    std::vector<Event> events_;
+    HudState hud_;
+    HudKeeper keeper_;
+};
+
+}  // namespace ph

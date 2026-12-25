@@ -1,0 +1,116 @@
+# The shared game. Plain C++20 with no platform dependencies.
+include(dependencies.cmake)
+
+add_library(game STATIC
+  anim/clip.cpp
+  assets/glb.cpp
+  assets/simplify.cpp
+  core/grid.cpp
+  core/json.cpp
+  core/math.cpp
+  input/controls.cpp
+  net/client.cpp
+  net/knowledge.cpp
+  net/local_link.cpp
+  net/protocol.cpp
+  net/server.cpp
+  net/steady.cpp
+  net/view.cpp
+  play/effects.cpp
+  play/hands.cpp
+  play/hosted_match.cpp
+  play/hud.cpp
+  play/hunter_figures.cpp
+  play/match_scene.cpp
+  play/rehearsal.cpp
+  play/session.cpp
+  play/stand_ins.cpp
+  play/weapon_view.cpp
+  render/look.cpp
+  render/view.cpp
+  scene/greybox.cpp
+  scene/light_card.cpp
+  scene/map_scene.cpp
+  scene/mesh_builder.cpp
+  scene/puppet.cpp
+  scene/slots.cpp
+  sim/actor.cpp
+  sim/bots.cpp
+  sim/forms.cpp
+  sim/map_file.cpp
+  sim/match.cpp
+  sim/paths.cpp
+  sim/plaza.cpp
+  sim/player.cpp
+  sim/solids.cpp
+  sim/walker.cpp
+  sim/weapons.cpp
+  ui/atlas.cpp
+  ui/catalogue.cpp
+  ui/dialogs.cpp
+  ui/draw.cpp
+  ui/hud.cpp
+  ui/interface.cpp
+  ui/match_flow.cpp
+  ui/menus.cpp
+  ui/results.cpp
+  ui/sample_match.cpp
+  ui/settings.cpp
+  ui/settings_screen.cpp
+  ui/ui.cpp)
+target_include_directories(game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+find_package(Threads REQUIRED)
+target_link_libraries(game PUBLIC Jolt Threads::Threads)
+
+add_executable(game_tests tests/tests.cpp tests/models.cpp tests/maps.cpp)
+target_compile_definitions(game_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
+target_link_libraries(game_tests PRIVATE game)
+add_test(NAME game COMMAND game_tests)
+
+add_executable(movement_tests tests/movement_tests.cpp)
+target_link_libraries(movement_tests PRIVATE game)
+add_test(NAME movement COMMAND movement_tests)
+
+add_executable(rules_tests tests/rules_tests.cpp)
+target_link_libraries(rules_tests PRIVATE game)
+add_test(NAME rules COMMAND rules_tests)
+
+add_executable(online_tests tests/online_tests.cpp)
+target_link_libraries(online_tests PRIVATE game)
+foreach(part near middling far secrets rest)
+  add_test(NAME online-${part} COMMAND online_tests ${part})
+endforeach()
+
+add_executable(session_tests tests/session_tests.cpp)
+target_link_libraries(session_tests PRIVATE game)
+foreach(part hunter prop rest)
+  add_test(NAME session-${part} COMMAND session_tests ${part})
+endforeach()
+
+# The interface tests draw every screen, so they need the letters and icons.
+add_executable(interface_tests tests/interface_tests.cpp)
+target_compile_definitions(interface_tests PRIVATE PH_UI_ATLAS="${PROJECT_BINARY_DIR}/tools/ui_atlas/ui.atlas")
+target_link_libraries(interface_tests PRIVATE game)
+add_dependencies(interface_tests ui_atlas_file)
+add_test(NAME interface COMMAND interface_tests)
+
+add_executable(scene_tests tests/scene_tests.cpp)
+target_compile_definitions(scene_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
+target_link_libraries(scene_tests PRIVATE game)
+foreach(part hunter prop)
+  add_test(NAME scene-${part} COMMAND scene_tests ${part})
+endforeach()
+
+add_executable(flow_tests tests/flow_tests.cpp)
+target_compile_definitions(flow_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
+target_link_libraries(flow_tests PRIVATE game)
+add_test(NAME flow COMMAND flow_tests)
+
+add_executable(bot_matches ${PROJECT_SOURCE_DIR}/tools/bot_matches.cpp)
+target_link_libraries(bot_matches PRIVATE game)
+
+add_executable(map_check ${PROJECT_SOURCE_DIR}/tools/map_check.cpp)
+target_link_libraries(map_check PRIVATE game)
+add_executable(map_sample ${PROJECT_SOURCE_DIR}/tools/map_sample.cpp)
+target_link_libraries(map_sample PRIVATE game)
+add_test(NAME map-village COMMAND map_check village ${PROJECT_SOURCE_DIR}/content)

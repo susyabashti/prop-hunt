@@ -1,0 +1,269 @@
+#include "ui/interface.h"
+
+#include <algorithm>
+#include <cstdio>
+
+namespace ph {
+
+using namespace theme;
+
+std::string clock_text(float seconds) {
+    const int s = max(int(std::ceil(seconds - 0.001f)), 0);
+    char text[16];
+    std::snprintf(text, sizeof text, "%d:%02d", s / 60, s % 60);
+    return text;
+}
+
+// --- Getting around ---
+
+void Interface::show(Screen screen) {
+    trail_.clear();
+    if (screen == screen_) return;
+    leaving_ = screen_;
+    screen_ = screen;
+    age_ = leaving_age_ = 0;
+    list_ = {};
+    waiting_ = Action::kCount;
+    ui_.forget_focus();
+}
+
+void Interface::show_settings(SettingsPage page) {
+    go(Screen::kSettings);
+    page_ = page;
+}
+
+void Interface::go(Screen screen) {
+    if (screen == screen_) return;
+    std::vector<Screen> trail = trail_;
+    trail.push_back(screen_);
+    show(screen);
+    trail_ = trail;
+}
+
+void Interface::back() {
+    if (trail_.empty()) return show(in_match_ ? Screen::kMatch : in_lobby_ ? Screen::kLobby : Screen::kMain);
+    std::vector<Screen> trail = trail_;
+    const Screen to = trail.back();
+    trail.pop_back();
+    show(to);
+    trail_ = trail;
+}
+
+bool Interface::wants_pointer() const { return dialog_ != Dialog::kNone || screen_ != Screen::kMatch || stage_ == Stage::kMatchOver || hunters_wait(); }
+
+void Interface::notify(std::string message) {
+    note_ = std::move(message);
+    note_age_ = 0;
+}
+
+CameraPose Interface::menu_camera() const {
+    // A corner of the plaza, drifting slowly. Reduced motion holds it still.
+    const float t = ui_.calm ? 0 : float(ui_.now());
+    CameraPose p;
+    p.position = {5.2f + 0.35f * sin(t * 0.11f), 1.75f + 0.08f * sin(t * 0.17f), 11.5f};
+    p.yaw = 0.42f + 0.02f * sin(t * 0.09f);
+    p.pitch = -0.02f;
+    p.field_of_view = screen_ == Screen::kSettings && page_ == SettingsPage::kGraphics ? settings.field_of_view : 74;
+    return p;
+}
+
+std::vector<Request> Interface::take_requests() {
+    std::vector<Request> r;
+    r.swap(requests_);
+    return r;
+}
+
+void Interface::handle(const InputEvent& e) {
+    const bool press = e.what == InputEvent::What::kPress, release = e.what == InputEvent::What::kRelease;
+    if (press || release) {
+        const KeyPair& k = settings.bindings[size_t(Action::kScores)];
+        if (e.key == k.keyboard || e.key == k.second || e.key == k.pad) scores_ = press && screen_ == Screen::kMatch;
+    }
+    if (e.what == InputEvent::What::kLoseFocus) {
+        scores_ = false;
+        if (screen_ == Screen::kMatch && stage_ != Stage::kMatchOver) show(Screen::kPause);
+    }
+    if (press && wants_text()) {
+        if (e.key == Key::kDelete && !code_.empty()) code_.pop_back();
+        if (e.key == Key::kSpace) return;  // Part of the text, not a press of the button in focus.
+    }
+    ui_.handle(e);
+}
+
+// --- Every frame ---
+
+Rect Interface::whole() const {
+    const float s = min(pixels_.x / kWidth, pixels_.y / kHeight);
+    const float w = pixels_.x / s, h = pixels_.y / s;
+    return {(kWidth - w) * 0.5f, (kHeight - h) * 0.5f, w, h};
+}
+
+void Interface::update(float seconds, float2 pixels, const MenuState& menu, const HudState& hud) {
+    const bool was_joining = menu_.joining || menu.joining;
+    pixels_ = pixels;
+    menu_ = menu;
+    hud_ = &hud;
+    ui_.calm = settings.reduce_motion;
+    ui_.solid = settings.solid_panels;
+    ui_.begin(seconds, pixels);
+    ui_.paint.set_small_text(screen_ == Screen::kMatch ? 1 : settings.text_scale());
+
+    // The game decides when a match or a lobby begins and ends. The screens follow.
+    const bool was_playing = in_match_ || in_lobby_;
+    if (hud.in_match != in_match_) {
+        in_match_ = hud.in_match;
+        show(in_match_ ? Screen::kMatch : menu.in_lobby ? Screen::kLobby : Screen::kMain);
+    } else if (menu.in_lobby != in_lobby_ && !in_match_) {
+        show(menu.in_lobby ? Screen::kLobby : Screen::kMain);
+    }
+    in_lobby_ = menu.in_lobby;
+    if (hud.stage == Stage::kMatchOver && stage_ != Stage::kMatchOver && in_match_) show(Screen::kMatch);  // The result replaces whatever is open.
+    stage_ = hud.stage;
+    if (menu.problem != problem_) {
+        if (!menu.problem.empty()) {
+            open(Dialog::kProblem);
+            problem_ = menu.problem;
+            problem_title_ = was_playing ? "The match ended" : was_joining ? "Could not join" : "Could not start";
+        }
+        else if (dialog_ != Dialog::kProblem) problem_.clear();
+    }
+    age_ += seconds;
+    dialog_age_ += seconds;
+    closing_age_ += seconds;
+    copied_age_ += seconds;
+    leaving_age_ += seconds;
+    note_age_ += seconds;
+
+    const float s = min(pixels.x / kWidth, pixels.y / kHeight);
+    const float2 origin = (pixels - float2(kWidth, kHeight) * s) * 0.5f;
+    const float gone = leaving_ == screen_ ? 1 : saturate(leaving_age_ / kPanelOut), here = saturate(age_ / kPanelIn);
+
+    ui_.paint.push(origin, s);
+    // While Props hide, a Hunter sees only bright mist. It lies under every screen, so opening a menu shows no more.
+    covered_ = hunters_wait();
+    const float mist = covered_ ? 1 : ui_.glide(Ui::id("mist"), 0, 0.3f, 0.45f);
+    if (covered_) ui_.glide(Ui::id("mist"), 1, 0.01f, 0.01f);
+    if (mist > 0.004f) {
+        ui_.paint.push_opacity(mist);
+        ui_.paint.veil(rgb(0xd6e2f0).with(0.46f), 26, 1.12f, 0.9f);
+        ui_.paint.glow(whole(), 220, 90, kWhite.with(0.62f));
+        ui_.paint.pop();
+    }
+    if (gone < 1) backdrop(leaving_, 1 - gone);
+    backdrop(screen_, ease_out(here));
+    ui_.paint.pop();
+
+    if (gone < 1 && leaving_ != Screen::kMatch) {
+        ui_.asleep = true;
+        ui_.paint.push(origin, s);
+        ui_.paint.push_opacity(1 - gone);
+        draw(leaving_);
+        ui_.paint.pop();
+        ui_.paint.pop();
+        ui_.asleep = false;
+    }
+    ui_.paint.push(origin, s);
+    ui_.asleep = dialog_ != Dialog::kNone;
+    if (screen_ == Screen::kMatch) {
+        ui_.paint.push_opacity(ease_out(here));
+        draw(screen_);
+        ui_.paint.pop();
+    } else {
+        // New screens rise into place with a small overshoot.
+        const float rise = ui_.calm ? 0 : 1 - spring_out(here);
+        ui_.paint.push_opacity(ease_out(here * 1.6f));
+        ui_.paint.push_turn({kWidth * 0.5f, kHeight * 0.5f}, 0, 1 - 0.03f * rise);
+        ui_.paint.push({0, 26 * rise}, 1);
+        draw(screen_);
+        ui_.paint.pop();
+        ui_.paint.pop();
+        ui_.paint.pop();
+    }
+    ui_.asleep = false;
+    draw_dialog();
+    if (note_age_ < 3.5f) {
+        const float show_note = saturate(note_age_ / 0.2f) * saturate((3.5f - note_age_) / 0.3f);
+        const TextStyle t = body(16, kPaper);
+        const float w = ui_.paint.measure(note_, t) + 44;
+        ui_.paint.push_opacity(show_note);
+        ui_.smoke({(kWidth - w) * 0.5f, 776 + (ui_.calm ? 0 : 10 * (1 - ease_out(note_age_ / 0.2f))), w, 46}, 16, 0.78f);
+        ui_.paint.text(note_, kWidth * 0.5f, 788, t.at(Align::kCentre));
+        ui_.paint.pop();
+    }
+    ui_.paint.pop();
+    ui_.end();
+}
+
+void Interface::draw(Screen screen) {
+    switch (screen) {
+        case Screen::kMain: main_menu(); break;
+        case Screen::kPlay: play(); break;
+        case Screen::kLobby: lobby(); break;
+        case Screen::kLoadout: loadout(); break;
+        case Screen::kSkins: skins(); break;
+        case Screen::kSettings: settings_screen(); break;
+        case Screen::kPause: pause(); break;
+        case Screen::kMatch:
+            if (hud_) match(*hud_);
+            break;
+        case Screen::kCount: break;
+    }
+}
+
+// The world behind each menu: how blurred, and how it is shaded so text stays readable.
+void Interface::backdrop(Screen screen, float weight) {
+    if (weight <= 0) return;
+    Painter& p = ui_.paint;
+    const Rect all = whole();
+    const float least = covered_ ? 26 : 0;
+    p.push_opacity(weight);
+    auto down = [&](float from, float to, float a, float b) {  // A band shaded from one height to another, as parts of the screen.
+        p.box({all.x, all.y + all.h * from, all.w, all.h * (to - from)}, {.fill = kInk.with(a), .fill_low = kInk.with(b), .smooth = true});
+    };
+    switch (screen) {
+        case Screen::kMain:
+            p.box({all.x, all.y, all.w * 0.26f, all.h}, {.fill = kInk.with(0.62f), .fill_low = kInk.with(0.36f), .sideways = true});
+            p.box({all.x + all.w * 0.26f, all.y, all.w * 0.22f, all.h}, {.fill = kInk.with(0.36f), .fill_low = kInk.with(0), .sideways = true});
+            break;
+        case Screen::kPlay:
+            p.veil(kNone, max(14.f, least), 1.08f);
+            down(0, 0.2f, 0.74f, 0.62f), down(0.2f, 0.45f, 0.62f, 0.34f), down(0.45f, 1, 0.34f, 0.42f);
+            break;
+        case Screen::kLobby: p.veil(kInk.with(0.16f), max(9.f, least), 1.1f, 1.1f); break;
+        case Screen::kLoadout:
+            p.veil(kNone, max(10.f, least), 1.15f);
+            down(0, 0.4f, 0.42f, 0.1f), down(0.4f, 1, 0.1f, 0.42f);
+            break;
+        case Screen::kSkins:
+            p.veil(kNone, max(10.f, least), 1.15f);
+            down(0, 0.4f, 0.42f, 0.1f), down(0.4f, 1, 0.1f, 0.45f);
+            break;
+        case Screen::kSettings: {
+            // The world shows through a window, so graphics and aim point changes can be seen at once.
+            Rect window;
+            if (covered_) window = {};
+            else if (page_ == SettingsPage::kGraphics) window = {980, 128, 420, 420};
+            else if (page_ == SettingsPage::kCrosshair) window = {980, 128, 420, 660};
+            else if (page_ == SettingsPage::kAccessibility) window = {980, 128, 420, 470};
+            p.veil(kInk.with(0.28f), max(12.f, least), 1, 1, window, 28);
+            break;
+        }
+        case Screen::kPause: p.veil(kInk.with(0.34f), max(8.f, least)); break;
+        case Screen::kMatch:
+        case Screen::kCount: break;
+    }
+    p.pop();
+}
+
+void Interface::anchor(int side_x, int side_y, float needs_width) {
+    const float s = min(pixels_.x / kWidth, pixels_.y / kHeight);
+    float grow = settings.text_scale();
+    if (needs_width > 0) grow = max(min(grow, pixels_.x / s / needs_width), 1.f);
+    const Rect all = whole();
+    // Where the still point is on the real screen, and where it was on the reference one.
+    const float2 real = {side_x < 0 ? all.x : side_x > 0 ? all.right() : kWidth * 0.5f, side_y < 0 ? all.y : side_y > 0 ? all.bottom() : kHeight * 0.5f};
+    const float2 reference = {side_x < 0 ? 0 : side_x > 0 ? kWidth : kWidth * 0.5f, side_y < 0 ? 0 : side_y > 0 ? kHeight : kHeight * 0.5f};
+    ui_.paint.push(real - reference * grow, grow);
+}
+
+}  // namespace ph

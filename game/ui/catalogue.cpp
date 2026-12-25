@@ -1,0 +1,214 @@
+#include "ui/catalogue.h"
+
+#include <cstring>
+#include <string>
+#include <unordered_map>
+
+namespace ph {
+namespace {
+
+const PictureFile kPictures[] = {
+    {1, "map-village-plaza.jpg", 1600, 1000},
+    {2, "map-toy-workshop.jpg", 1600, 1000},
+    {3, "map-harbor-tavern.jpg", 1600, 1000},
+    {4, "weapon-mp5.webp", 1748, 945},
+    {5, "weapon-m4a1-s.webp", 1763, 761},
+    {6, "weapon-ak-47.webp", 1743, 748},
+    {7, "weapon-remington-870.webp", 1768, 484},
+    {8, "weapon-desert-eagle.webp", 1337, 941},
+    {9, "weapon-karambit.webp", 1343, 945},
+    {10, "weapon-mallet.webp", 482, 916},
+    {11, "finish-krakens-toll.webp", 1743, 748},
+    {12, "finish-lantern-dragon.webp", 1768, 484},
+    {13, "finish-sapphire.webp", 1337, 941},
+    {14, "finish-quench-blue.webp", 1343, 945},
+    {15, "finish-maestro.webp", 1768, 484},
+    {16, "finish-shard.webp", 1763, 761},
+};
+constexpr PictureId kFirstForm = 17;  // The Props follow, in the order of form_table().
+
+// "weapon-" and "mp5" find "weapon-mp5.webp".
+PictureId find_picture(const char* sort, const char* id) {
+    const size_t a = std::strlen(sort), b = std::strlen(id);
+    for (const PictureFile& p : kPictures)
+        if (!std::strncmp(p.file, sort, a) && !std::strncmp(p.file + a, id, b) && p.file[a + b] == '.') return p.slot;
+    return kNoPicture;
+}
+
+// Forms whose full name is too long for a card, and how each reads in a sentence.
+struct Words {
+    const char *id, *name, *sentence;
+};
+const Words kFormWords[] = {
+    {"market-cart", "Market cart", "a market cart"},
+    {"wine-barrel", "Wine barrel", "a wine barrel"},
+    {"awning-pole", "Awning pole", "an awning pole"},
+    {"fountain-planter", "Stone planter", "a stone planter"},
+    {"hay-bale", "Hay bale", "a hay bale"},
+    {"oak-table", "Oak table", "an oak table"},
+    {"amphora", "Amphora", "an amphora"},
+    {"bread-crate", "Bread crate", "a bread crate"},
+    {"laundry-basket", "Laundry basket", "a laundry basket"},
+    {"citrus-tree", "Citrus tree", "a citrus tree"},
+    {"tavern-chair", "Tavern chair", "a tavern chair"},
+    {"copper-washbasin", "Copper basin", "a copper basin"},
+    {"cheese-wheel", "Cheese wheel", "a cheese wheel"},
+    {"rustic-bread", "Rustic bread", "a loaf of bread"},
+    {"hand-bell", "Hand bell", "a hand bell"},
+    {"olive-oil-bottle", "Olive oil", "a bottle of olive oil"},
+    {"painted-plate", "Painted plate", "a painted plate"},
+    {"watering-can", "Watering can", "a watering can"},
+    {"roof-tiles", "Roof tiles", "a pile of roof tiles"},
+    {"rocking-horse", "Rocking horse", "a rocking horse"},
+    {"steamer-trunk", "Steamer trunks", "a stack of trunks"},
+    {"gear-housing", "Gear housing", "a gear housing"},
+    {"easel", "Easel", "an easel"},
+    {"velvet-armchair", "Armchair", "an armchair"},
+    {"giant-toolbox", "Toolbox", "a toolbox"},
+    {"paint-bucket", "Paint bucket", "a paint bucket"},
+    {"spellbooks", "Spellbooks", "a stack of spellbooks"},
+    {"toy-train-car", "Toy train car", "a toy train car"},
+    {"lantern-cage", "Lantern cage", "a lantern cage"},
+    {"nutcracker", "Nutcracker", "a nutcracker"},
+    {"sewing-mannequin", "Mannequin", "a sewing mannequin"},
+    {"rubber-duck", "Rubber duck", "a rubber duck"},
+    {"wind-up-key", "Wind-up key", "a wind-up key"},
+    {"glass-inkwell", "Inkwell", "an inkwell"},
+    {"spinning-top", "Spinning top", "a spinning top"},
+    {"magnifying-glass", "Magnifier", "a magnifying glass"},
+    {"thread-spool", "Thread spool", "a spool of thread"},
+    {"brush-jar", "Brush jar", "a jar of brushes"},
+    {"ship-anchor", "Ship anchor", "a ship anchor"},
+    {"rum-cask", "Rum cask", "a rum cask"},
+    {"rowboat", "Rowboat", "a rowboat"},
+    {"fishing-crate", "Fishing crate", "a fishing crate"},
+    {"deck-cannon", "Deck cannon", "a deck cannon"},
+    {"lobster-traps", "Lobster traps", "a stack of lobster traps"},
+    {"hemp-rope", "Coiled rope", "a coil of rope"},
+    {"life-buoy", "Life buoy", "a life buoy"},
+    {"treasure-chest", "Treasure chest", "a treasure chest"},
+    {"porthole-lantern", "Ship lantern", "a ship lantern"},
+    {"wooden-oar", "Wooden oar", "a wooden oar"},
+    {"ice-bucket", "Ice bucket", "an ice bucket"},
+    {"message-bottle", "Message bottle", "a message in a bottle"},
+    {"frying-pan", "Frying pan", "a frying pan"},
+    {"brass-compass", "Compass", "a compass"},
+    {"grog-mug", "Grog mug", "a grog mug"},
+    {"sailors-cap", "Sailor’s cap", "a sailor’s cap"},
+    {"glass-float", "Glass float", "a glass float"},
+    {"ship-in-a-bottle", "Ship in a bottle", "a ship in a bottle"},
+};
+
+struct FormInfo {
+    PictureId picture;
+    const char *name, *sentence;
+};
+const std::vector<FormInfo>& form_infos() {
+    static const std::vector<FormInfo> all = [] {
+        std::vector<FormInfo> out;
+        for (const Form& f : form_table()) {
+            FormInfo i{PictureId(kFirstForm + out.size()), f.name, f.name};
+            for (const Words& w : kFormWords)
+                if (!std::strcmp(w.id, f.id)) i.name = w.name, i.sentence = w.sentence;
+            out.push_back(i);
+        }
+        return out;
+    }();
+    return all;
+}
+
+struct WeaponWords {
+    const char* id;
+    WeaponCard card;
+};
+const WeaponWords kWeaponWords[] = {  // In the order the menus show them.
+    {"mp5", {"SMG", "Quick to raise and easy to hold steady. Best up close.", 0.42f, 0.45f, 0.81f, 0.76f, 0.7f}},
+    {"ak-47", {"Rifle", "Hits hard at long range. Kicks up, settles fast.", 0.84f, 0.78f, 0.62f, 0.48f, 0.55f}},
+    {"m4a1-s", {"Rifle", "Quiet and precise. Hard for Props to tell where you are.", 0.71f, 0.8f, 0.62f, 0.62f, 0.6f}},
+    {"remington-870", {"Shotgun", "Clears a corner in one shot. Loads shell by shell.", 1.0f, 0.24f, 0.16f, 0.4f, 0.58f}},
+    {"desert-eagle", {"Pistol", "Seven heavy rounds. Take your time with each one.", 0.95f, 0.55f, 0.3f, 0.34f, 0.84f}},
+    {"karambit", {"Knife", "Light and quiet. Run faster while you hold it.", 0.72f, 0.08f, 0.52f, 1.0f, 1.0f}},
+    {"mallet", {"Tool", "Made for tapping things that might not be things.", 1.0f, 0.09f, 0.3f, 1.0f, 0.95f}},
+};
+
+const Finish kFinishes[] = {
+    {"krakens-toll", "Kraken’s Toll", "ak-47", "hand-painted mural", "A sea giant wraps the whole rifle, one arm down the magazine.", rgb(0xf3ddb4)},
+    {"lantern-dragon", "Lantern Dragon", "remington-870", "hand-painted mural", "A paper dragon runs from the stock to the muzzle, lit from inside.", rgb(0xd3e6df)},
+    {"sapphire", "Sapphire", "desert-eagle", "deep blue steel", "Dark blue metal that lights up along the edges when it turns.", rgb(0xf3ddb4)},
+    {"quench-blue", "Quench Blue", "karambit", "heat-treated steel", "Straw, purple and blue, just as the steel left the fire.", rgb(0xf6dcc4)},
+    {"maestro", "Maestro", "remington-870", "engraved metal", "Scrollwork cut by hand, with warm walnut to match.", rgb(0xd3e6df)},
+    {"shard", "Shard", "m4a1-s", "cut color", "Clean angles of color, like light through broken glass.", rgb(0xf0dfbd)},
+};
+
+}  // namespace
+
+const Condition kConditions[kConditionCount] = {
+    {"Factory New", "Spotless", 0.03f}, {"Minimal Wear", "Tiny scratches", 0.12f}, {"Field-Tested", "Chipped corners", 0.3f}, {"Battle-Scarred", "Faded and sooty", 0.8f}};
+
+const char* condition_name(float wear) { return kConditions[wear < 0.07f ? 0 : wear < 0.15f ? 1 : wear < 0.45f ? 2 : 3].name; }
+
+std::span<const PictureFile> picture_files() {
+    static const std::vector<PictureFile> all = [] {
+        static std::vector<std::string> names;
+        for (const Form& f : form_table()) names.push_back("form-" + std::string(f.id) + ".png");
+        std::vector<PictureFile> out(std::begin(kPictures), std::end(kPictures));
+        for (size_t i = 0; i < names.size(); ++i) out.push_back({PictureId(kFirstForm + i), names[i].c_str(), 1, 1});
+        return out;
+    }();
+    return all;
+}
+PictureId map_picture(MapId map) { return PictureId(1 + int(map)); }
+PictureId form_picture(int form) { return form >= 0 && form < int(form_infos().size()) ? form_infos()[size_t(form)].picture : kNoPicture; }
+PictureId weapon_picture(int weapon) {
+    static const std::vector<PictureId> all = [] {
+        std::vector<PictureId> out;
+        for (const Weapon& w : weapon_table()) out.push_back(find_picture("weapon-", w.id));
+        return out;
+    }();
+    return weapon >= 0 && weapon < int(all.size()) ? all[size_t(weapon)] : kNoPicture;
+}
+PictureId finish_picture(int finish) { return finish >= 0 && finish < int(std::size(kFinishes)) ? find_picture("finish-", kFinishes[finish].id) : kNoPicture; }
+
+const std::vector<int>& weapons_for(WeaponSlot slot) {
+    static const std::vector<std::vector<int>> all = [] {
+        std::vector<std::vector<int>> out(3);
+        const auto table = weapon_table();
+        for (const WeaponWords& w : kWeaponWords)
+            for (size_t i = 0; i < table.size(); ++i)
+                if (!std::strcmp(w.id, table[i].id)) out[size_t(table[i].slot)].push_back(int(i));
+        return out;
+    }();
+    return all[size_t(slot)];
+}
+
+Rect fit(PictureId picture, Rect room) {
+    float w = 1, h = 1;
+    for (const PictureFile& p : kPictures)
+        if (p.slot == picture) w = p.width, h = p.height;
+    const float k = min(room.w / w, room.h / h);
+    return around(room.centre(), w * k, h * k);
+}
+
+const char* form_name(int form) { return form >= 0 && form < int(form_infos().size()) ? form_infos()[size_t(form)].name : "Prop"; }
+const char* form_with_article(int form) { return form >= 0 && form < int(form_infos().size()) ? form_infos()[size_t(form)].sentence : "a Prop"; }
+const char* map_about(MapId map) {
+    return map == MapId::kVillage ? "Rooftops, awnings and a fountain to circle" : map == MapId::kWorkshop ? "A sunlit attic full of gears and toys" : "Creaky piers over open water";
+}
+
+const WeaponCard& weapon_card(int weapon) {
+    static const WeaponCard none{"", "", 0, 0, 0, 0, 0};
+    const auto table = weapon_table();
+    if (weapon < 0 || weapon >= int(table.size())) return none;
+    for (const WeaponWords& w : kWeaponWords)
+        if (!std::strcmp(w.id, table[size_t(weapon)].id)) return w.card;
+    return none;
+}
+
+std::span<const Finish> finish_table() { return kFinishes; }
+int find_finish(std::string_view id) {
+    for (size_t i = 0; i < std::size(kFinishes); ++i)
+        if (id == kFinishes[i].id) return int(i);
+    return -1;
+}
+
+}  // namespace ph

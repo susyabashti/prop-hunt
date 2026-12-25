@@ -1,0 +1,119 @@
+#include "ui/settings.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+#include "ui/catalogue.h"
+
+namespace ph {
+namespace {
+
+// Calls `use(name, value, low, high)` for every saved value, so reading and writing cannot drift apart.
+template <class Use>
+void each_value(Settings& s, Profile& p, Use use) {
+    use("quality", s.quality, 0, 3);
+    use("frame-rate", s.frame_rate, 0, 3);
+    use("upscaling", s.upscaling, 0, 2);
+    use("frames-between", s.frames_between, 0, 1);
+    use("hdr", s.hdr, 0, 1);
+    use("field-of-view", s.field_of_view, 80, 110);
+    use("motion-blur", s.motion_blur, 0, 1);
+    use("camera-shake", s.camera_shake, 0, 1);
+    use("mouse-speed", s.tuning.mouse_speed, 1, 10);
+    use("stick-speed", s.tuning.stick_speed, 1, 10);
+    use("aim-speed", s.tuning.aim_speed, 0.2f, 1.5f);
+    use("flip-vertical", s.tuning.flip_vertical, 0, 1);
+    use("press-once", s.tuning.press_once, 0, 1);
+    use("aim-help", s.aim_help, 0, 1);
+    use("vibration", s.vibration, 0, 1);
+    use("crosshair-moving", s.crosshair.moving, 0, 1);
+    use("crosshair-color", s.crosshair.colour, 0, 4);
+    use("crosshair-length", s.crosshair.length, 0, 20);
+    use("crosshair-thickness", s.crosshair.thickness, 1, 8);
+    use("crosshair-gap", s.crosshair.gap, 0, 20);
+    use("crosshair-outline", s.crosshair.outline, 0, 3);
+    use("crosshair-dot", s.crosshair.dot, 0, 1);
+    use("volume", s.volume, 0, 1);
+    use("volume-cues", s.cues, 0, 1);
+    use("volume-weapons", s.weapons, 0, 1);
+    use("volume-music", s.music, 0, 1);
+    use("volume-voices", s.voices, 0, 1);
+    use("team-voice", s.team_voice, 0, 2);
+    use("speakers", s.speakers, 0, 1);
+    use("spatial-sound", s.spatial, 0, 1);
+    use("text-size", s.text_size, 0, 2);
+    use("show-sounds", s.show_sounds, 0, 1);
+    use("team-colors", s.team_colours, 0, 2);
+    use("soften-flashes", s.soften_flashes, 0, 1);
+    use("reduce-motion", s.reduce_motion, 0, 1);
+    use("solid-panels", s.solid_panels, 0, 1);
+    use("read-aloud", s.read_aloud, 0, 1);
+    use("maps", p.maps, 1, 7);
+    use("team-size", p.team_size, 4, 6);
+}
+
+std::string_view next(std::string_view& text, char until) {
+    const size_t end = text.find(until);
+    std::string_view part = text.substr(0, end);
+    text.remove_prefix(end == std::string_view::npos ? text.size() : end + 1);
+    return part;
+}
+
+}  // namespace
+
+std::string to_text(const Settings& settings, const Profile& profile) {
+    Settings s = settings;
+    Profile p = profile;
+    std::string out = "# A Fistful of Props settings\n";
+    char line[96];
+    each_value(s, p, [&](const char* name, auto& value, float, float) {
+        std::snprintf(line, sizeof line, "%s %g\n", name, double(value));
+        out += line;
+    });
+    const Bindings standard = standard_bindings();
+    for (size_t a = 0; a < kActionCount; ++a) {
+        const KeyPair &k = s.bindings[a], &was = standard[a];
+        if (k.keyboard == was.keyboard && k.second == was.second && k.pad == was.pad) continue;  // Only what the player changed.
+        std::snprintf(line, sizeof line, "key %zu %d %d %d\n", a, int(k.keyboard), int(k.second), int(k.pad));
+        out += line;
+    }
+    const auto weapons = weapon_table();
+    for (int slot = 0; slot < kWeaponSlots; ++slot) out += std::string("carry ") + weapons[p.loadout.weapon[slot]].id + "\n";
+    for (size_t w = 0; w < weapons.size() && w < std::size(p.finish); ++w)
+        if (p.finish[w] >= 0) {
+            std::snprintf(line, sizeof line, "finish %s %s %g\n", weapons[w].id, finish_table()[size_t(p.finish[w])].id, double(p.wear[w]));
+            out += line;
+        }
+    return out;
+}
+
+void read_text(std::string_view text, Settings& s, Profile& p) {
+    while (!text.empty()) {
+        std::string_view line = next(text, '\n');
+        const std::string_view name = next(line, ' ');
+        if (name.empty() || name[0] == '#') continue;
+        if (name == "key") {
+            const int a = std::atoi(std::string(next(line, ' ')).c_str());
+            const int keys[3] = {std::atoi(std::string(next(line, ' ')).c_str()), std::atoi(std::string(next(line, ' ')).c_str()), std::atoi(std::string(next(line, ' ')).c_str())};
+            bool good = a >= 0 && a < int(kActionCount);
+            for (int k : keys) good = good && k >= 0 && k < int(kKeyCount);
+            if (good && !fixed(Action(a))) s.bindings[size_t(a)] = {Key(keys[0]), Key(keys[1]), Key(keys[2])};
+        } else if (name == "carry") {
+            const int w = find_weapon(std::string(line).c_str());
+            if (w >= 0) p.loadout.weapon[size_t(weapon_table()[size_t(w)].slot)] = uint8_t(w);
+        } else if (name == "finish") {
+            const int w = find_weapon(std::string(next(line, ' ')).c_str()), f = find_finish(next(line, ' '));
+            if (w < 0 || w >= int(std::size(p.finish)) || f < 0 || find_weapon(finish_table()[size_t(f)].weapon) != w) continue;
+            p.finish[w] = f;
+            p.wear[w] = clamp(float(std::atof(std::string(line).c_str())), 0, 1);
+        } else {
+            const double number = std::atof(std::string(line).c_str());
+            each_value(s, p, [&](const char* known, auto& value, float low, float high) {
+                if (name == known) value = std::remove_reference_t<decltype(value)>(clamp(float(number), low, high));
+            });
+        }
+    }
+}
+
+}  // namespace ph

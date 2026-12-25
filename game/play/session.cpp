@@ -1,0 +1,210 @@
+#include "play/session.h"
+
+#include <algorithm>
+
+#include "sim/map_file.h"
+
+namespace ph {
+namespace {
+
+constexpr float kSteepest = 88 * kPi / 180;
+constexpr double kKeepTrying = 55;      // Seconds. The server keeps the place for 60.
+
+ServerOptions options_for(const MatchSetup& setup, Map map) {
+    ServerOptions o;
+    o.map = std::move(map);
+    o.rules.team_size = std::clamp(setup.team_size, 1, kMaxPlayers / 2);
+    o.seed = setup.seed;
+    o.bot_skill = setup.bot_skill;
+    return o;
+}
+
+}  // namespace
+
+Session::Session(const PlayerCard& card, const std::string& content) : card_(card), content_(content) { wish_.loadout = last_wish_.loadout = card.loadout; }
+Session::~Session() {
+    if (client_ && !hosted_) client_->say_goodbye();
+}
+
+std::unique_ptr<Session> Session::practice(const PlayerCard& card, const MatchSetup& setup) {
+    std::unique_ptr<Session> s = host(card, setup, nullptr);
+    s->wish_.ready = true;
+    return s;
+}
+
+std::unique_ptr<Session> Session::host(const PlayerCard& card, const MatchSetup& setup, std::unique_ptr<ServerLink> far) {
+    std::unique_ptr<Session> s(new Session(card, setup.content));
+    MapFile map;
+    if (!find_map(setup.content, setup.map, map, s->problem_)) {
+        s->state_ = State::kOver;
+        return s;
+    }
+    s->hosted_ = std::make_unique<HostedMatch>(options_for(setup, std::move(map.rules)), std::move(far));
+    s->connect_ = [hosted = s->hosted_.get()] { return hosted->join(); };
+    s->connect();
+    return s;
+}
+
+std::unique_ptr<Session> Session::join(const PlayerCard& card, const std::string& content, Connect connect) {
+    std::unique_ptr<Session> s(new Session(card, content));
+    s->connect_ = std::move(connect);
+    s->connect();
+    return s;
+}
+
+void Session::connect() {
+    std::unique_ptr<ClientLink> link = connect_();
+    if (!link) {
+        state_ = State::kOver;
+        problem_ = "There is no network connection.";
+        return;
+    }
+    Hello hello;
+    hello.name = card_.name;
+    hello.loadout = wish_.loadout;
+    hello.token = token_;
+    client_ = std::make_unique<Client>(std::move(link), hello, content_);
+    last_wish_ = {};
+    last_wish_.loadout = wish_.loadout;
+    lives_ = 0;
+}
+
+void Session::take_side(int side) {
+    if (client_ && client_->state() == Client::State::kPlaying) {
+        Wish w = wish_;
+        w.side = int8_t(side);
+        client_->wish(w);
+    }
+}
+
+void Session::change_side() {
+    if (has_picture()) take_side(client_->roster()[size_t(client_->player())].side ^ 1);
+}
+
+void Session::set_card(const PlayerCard& card) {
+    card_.skins = card.skins;
+    card_.loadout = wish_.loadout = card.loadout;
+}
+
+Input Session::next_input() {
+    Input in;
+    in.set_move(now_.move);
+    in.set_look(yaw_, pitch_);
+    in.buttons = uint16_t(now_.held | pressed_);
+    in.choice = uint8_t(choose_);
+    pressed_ = 0;
+    choose_ = 0;
+    return in;
+}
+
+void Session::advance(double seconds, const FrameInput& input) {
+    events_.clear();
+    if (state_ == State::kOver) return;
+    now_ = input;
+    pressed_ |= input.pressed;
+    if (input.choose) choose_ = input.choose;
+
+    const Actor& before = client_->me();
+    if (client_->ready() && before.alive && before.team == Team::kHunters) {
+        if (input.next_weapon) choose_ = 1 + (before.slot + (input.next_weapon > 0 ? 1 : kWeaponSlots - 1)) % kWeaponSlots;
+        choose_ = min(choose_, kWeaponSlots);
+    }
+    // Aiming down the sights slows the view by as much as it magnifies it.
+    const float slower = camera_.first_person ? camera_.zoom : 1.f;
+    yaw_ = wrap_angle(yaw_ + input.turn.x * slower);
+    pitch_ = clamp(pitch_ + input.turn.y * slower, -kSteepest, kSteepest);
+
+    client_->advance(seconds, [this] { return next_input(); });
+
+    const Client::State now = client_->state();
+    if (now == Client::State::kRefused) {
+        state_ = State::kOver;
+        problem_ = client_->refusal() == Refusal::kFull ? "This match is full." : client_->refusal() == Refusal::kOtherVersion ? "The host has a different version of the game." : "The host has ended the match.";
+        return;
+    }
+    if (now == Client::State::kLost || (state_ == State::kPlaying && client_->silent_for() > 8)) {
+        // Come back to the same place, if there is one.
+        away_ += seconds;
+        waited_ += seconds;
+        hud_.reconnecting = true;
+        if (!token_ || away_ > kKeepTrying) {
+            state_ = State::kOver;
+            problem_ = token_ ? "The connection was lost." : "The host did not answer.";
+        } else if (waited_ > 2) {
+            waited_ = 0;
+            connect();
+        }
+        return;
+    }
+    if (!client_->ready()) {
+        if (token_) away_ += seconds;
+        return;
+    }
+    state_ = State::kPlaying;
+    token_ = client_->token();
+    away_ = waited_ = 0;
+
+    if (Stage(client_->round().stage) != Stage::kMatchOver) wish_.rematch = false;
+    if (!(wish_ == last_wish_)) {
+        client_->wish(wish_);
+        last_wish_ = wish_;
+    }
+    if (client_->lives() != lives_) {
+        lives_ = client_->lives();
+        yaw_ = client_->spawn_yaw();
+        pitch_ = 0;
+        watching_ = -1;
+    }
+    events_ = client_->take_events();
+    me_ = client_->me_smooth(yaw_, pitch_);
+    place_camera();
+    keeper_.fill({*client_, me_, events_, card_.skins, watching_, seconds}, hud_);
+}
+
+void Session::place_camera() {
+    camera_ = {};
+    camera_.yaw = yaw_;
+    camera_.pitch = pitch_;
+    const bool fire = now_.held & kFire;
+    const bool fire_pressed = fire && !fire_was_down_;
+    fire_was_down_ = fire;
+    if (me_.alive) {
+        if (me_.team == Team::kHunters) {
+            const Eye eye = hunter_eye(me_);
+            camera_ = {eye.at, eye.yaw, eye.pitch, mix(1.f, me_.weapon().aimed_view, me_.aim), true};
+        } else {
+            const Eye eye = prop_eye(me_, client_->solids(), client_->my_object());
+            camera_ = {eye.at, eye.yaw, eye.pitch, 1, false};
+        }
+        return;
+    }
+    // Popped: follow a teammate who is still hiding. Fire moves on to the next one.
+    const std::vector<SeenMate>& mates = client_->mates();
+    const SeenMate* follow = nullptr;
+    for (const SeenMate& m : mates)
+        if (m.player == watching_) follow = &m;
+    if (!mates.empty() && (!follow || fire_pressed)) {
+        const auto next = std::find_if(mates.begin(), mates.end(), [&](const SeenMate& m) { return int(m.player) > watching_; });
+        follow = next != mates.end() ? &*next : &mates.front();
+    }
+    watching_ = follow ? follow->player : -1;
+    const Client::Thing* thing = follow ? client_->thing(follow->object) : nullptr;
+    Actor other = me_;
+    if (thing) {
+        other.form = int16_t(thing->form);
+        other.motion.position = thing->pose.position;
+        other.turn = thing->pose.turn;
+    }
+    if (thing || me_.team != Team::kNone) {
+        const Eye eye = prop_eye(other, client_->solids(), 0);
+        camera_ = {eye.at, eye.yaw, eye.pitch, 1, false};
+        return;
+    }
+    // In the lobby: over the middle of the map, turning slowly.
+    const Map& m = client_->map();
+    camera_.yaw = float(std::fmod(client_->server_now() / kStepsPerSecond * 0.05, 2 * double(kPi)));
+    camera_.pitch = radians(-14);
+    camera_.at = float3((m.lo.x + m.hi.x) / 2, max(m.lo.y, 0.f) + 5.5f, (m.lo.z + m.hi.z) / 2) - look_towards(camera_.yaw, 0) * 6.f;
+}
+
+}  // namespace ph

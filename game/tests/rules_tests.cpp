@@ -1,0 +1,468 @@
+// Checks on the rules of a match. Run with: ctest --test-dir build
+#include <bit>
+#include <cstring>
+#include <set>
+
+#include "bot_match.h"
+#include "check.h"
+
+using namespace ph;
+
+namespace {
+
+// An empty field with one wall across it at z = 0, from x = 2 to x = 12.
+Map field() {
+    Map m;
+    m.name = "Field";
+    m.lo = {-30, -1, -30};
+    m.hi = {30, 20, 30};
+    m.solids = {{{SolidShape::Kind::kBox, {60, 1, 60}}, {{0, -1, 0}, {}}, Material::kStone}, {{SolidShape::Kind::kBox, {10, 4, 0.4f}}, {{7, 0, 0}, {}}, Material::kPlaster}};
+    m.hunter_spawns = {{{0, 0, 10}, 0}};
+    m.prop_spawns = {{{0, 0, -5}, 0}};
+    return m;
+}
+
+Rules quick() {
+    Rules r;
+    r.waiting_seconds = 0.1f;
+    r.hiding_seconds = 0.5f;
+    r.hunt_seconds = 60;
+    r.frenzy_seconds = 10;
+    r.round_over_seconds = 0.2f;
+    return r;
+}
+
+// One Hunter and one Prop who do exactly what a test says.
+struct Duel {
+    Match match;
+    std::array<Input, kMaxPlayers> in;
+    std::vector<Event> heard;
+    int hunter = 0, prop = 1;
+
+    explicit Duel(const Rules& rules = quick(), Map map = field()) : match(std::move(map), rules, 99) {
+        match.add_player("Hunter");
+        match.add_player("Prop");
+        match.start_early = true;
+        while (match.round().stage != Stage::kHunt) step();
+    }
+    Actor& h() { return match.players()[size_t(hunter)].actor; }
+    Actor& p() { return match.players()[size_t(prop)].actor; }
+    void step(int n = 1) {
+        for (int i = 0; i < n; ++i) {
+            match.step(in);
+            heard.insert(heard.end(), match.events().begin(), match.events().end());
+        }
+    }
+    void press(int who, Button b) {
+        in[size_t(who)].buttons |= b;
+        step();
+        in[size_t(who)].buttons &= uint16_t(~b);
+        step();
+    }
+    int count(What what) const {
+        int n = 0;
+        for (const Event& e : heard) n += e.what == what;
+        return n;
+    }
+    void aim_at(float3 target) {
+        const float3 way = normalize(target - hunter_eye(h()).at);
+        in[size_t(hunter)].set_look(std::atan2(-way.x, -way.z), std::asin(way.y));
+    }
+    float3 prop_middle() { return p().motion.position + float3(0, form_table()[size_t(p().form)].size.y / 2, 0); }
+    void become(const char* form) {
+        CHECK(match.force_form(prop, find_form(form)), "no room to become a %s", form);
+        step();
+    }
+};
+
+void health_follows_size() {
+    const int low[] = {0, 150, 100, 50}, high[] = {0, 200, 125, 75};
+    for (const Form& f : form_table()) CHECK(f.health >= low[f.tier] && f.health <= high[f.tier], "%s has %d health in tier %d", f.id, f.health, f.tier);
+}
+
+void a_match_plays_to_the_end() {
+    Rules rules = quick();
+    rules.hiding_seconds = 6;
+    rules.hunt_seconds = 40;
+    rules.whistle_every_min = 6;
+    rules.whistle_every_max = 8;
+    BotMatch game(rules, 5);
+    Stage last = Stage::kWaiting;
+    int rounds = 0, hunting = -1, wrong_order = 0, outside = 0, uneven_whistles = 0;
+    std::array<int, 2> wins = {0, 0};
+    for (int t = 0; t < 60 * 60 * 10 && last != Stage::kMatchOver; ++t) {
+        game.step();
+        const RoundState& r = game.match.round();
+        if (r.stage != last) {
+            const bool fine = (last == Stage::kWaiting && r.stage == Stage::kHiding) || (last == Stage::kHiding && r.stage == Stage::kHunt) || (last == Stage::kHunt && (r.stage == Stage::kFrenzy || r.stage == Stage::kRoundOver || r.stage == Stage::kMatchOver)) ||
+                              (last == Stage::kFrenzy && (r.stage == Stage::kRoundOver || r.stage == Stage::kMatchOver)) || (last == Stage::kRoundOver && r.stage == Stage::kHiding);
+            wrong_order += !fine;
+            if (r.stage == Stage::kHiding) {
+                ++rounds;
+                CHECK(int(r.hunting_side) != hunting, "side %d hunted twice in a row", hunting);
+                hunting = r.hunting_side;
+            }
+            if (r.stage == Stage::kRoundOver || r.stage == Stage::kMatchOver) {
+                const int side = r.winner == Team::kHunters ? hunting : 1 - hunting;
+                ++wins[size_t(side)];
+                CHECK(wins == r.wins, "the score says %d to %d", r.wins[0], r.wins[1]);
+                CHECK((r.winner == Team::kProps) == (game.match.living_props() > 0), "%d Props left", game.match.living_props());
+            }
+            last = r.stage;
+        }
+        int whistles = 0;
+        for (const Event& e : game.match.events()) whistles += e.what == What::kWhistle;
+        if (whistles && whistles != game.match.living_props()) ++uneven_whistles;
+        for (const Player& p : game.match.players()) {
+            if (!p.present || !p.actor.alive) continue;
+            const float3 at = p.actor.motion.position;
+            outside += !(abs(at.x) < 16.1f && abs(at.z) < 16.1f && at.y > -0.1f && at.y < 12);
+            if (p.actor.team == Team::kProps) CHECK(p.actor.health > 0 && p.actor.changes >= 0 && p.actor.decoys >= 0 && p.actor.flashes >= 0, "a living Prop with %d health", p.actor.health);
+        }
+    }
+    CHECK(last == Stage::kMatchOver && (wins[0] == 4 || wins[1] == 4), "ended %d to %d", wins[0], wins[1]);
+    CHECK(rounds == wins[0] + wins[1] && rounds >= 4 && rounds <= 7, "%d rounds", rounds);
+    CHECK(wrong_order == 0 && outside == 0 && uneven_whistles == 0, "%d stages out of order, %d steps outside the map, %d uneven whistles", wrong_order, outside, uneven_whistles);
+}
+
+void the_same_match_twice_is_the_same() {
+    Rules rules = quick();
+    rules.hiding_seconds = 3;
+    BotMatch a(rules, 11), b(rules, 11);
+    for (int t = 0; t < 60 * 20; ++t) a.step(), b.step();
+    for (int i = 0; i < 8; ++i) {
+        const Actor &x = a.match.players()[size_t(i)].actor, &y = b.match.players()[size_t(i)].actor;
+        CHECK(length(x.motion.position - y.motion.position) == 0 && x.health == y.health && x.form == y.form, "player %d differs", i);
+    }
+    // Compare this number between systems and compilers: it must be the same on all of them.
+    uint32_t print = 2166136261u;
+    for (const Object& o : a.match.objects())
+        for (float v : {o.pose.position.x, o.pose.position.y, o.pose.position.z, o.pose.turn.y, float(o.form)}) print = (print ^ std::bit_cast<uint32_t>(v)) * 16777619u;
+    printf("After 20 seconds the match looks like %08x.\n", print);
+}
+
+void whistles_keep_time() {
+    Rules rules = quick();
+    rules.hunt_seconds = 200;
+    Duel d(rules);
+    Tick last = d.match.round().stage_began;
+    int heard = 0;
+    for (int t = 0; t < 60 * 150; ++t) {
+        d.step();
+        for (const Event& e : d.match.events()) {
+            if (e.what != What::kWhistle) continue;
+            const float gap = float(d.match.now() - last) / 60;
+            CHECK(gap >= 19.9f && gap <= 25.1f, "whistled after %.1f s", gap);
+            last = d.match.now();
+            ++heard;
+        }
+    }
+    CHECK(heard >= 5 && heard <= 7, "%d whistles in 150 s", heard);
+}
+
+void guns_keep_time_and_never_run_out() {
+    Duel d;
+    d.in[0].set_look(kPi, 0);  // Away from the Prop.
+    d.step(40);  // Draw.
+    d.heard.clear();
+    d.in[0].buttons = kFire;
+    d.step(120);
+    const int shots = d.count(What::kShot);
+    CHECK(shots >= 25 && shots <= 27, "the MP5 fired %d times in two seconds", shots);
+    float highest = 0;
+    for (int t = 0; t < 60 * 20; ++t) {
+        d.step();
+        highest = max(highest, d.h().kicked.x);
+    }
+    CHECK(d.count(What::kReload) >= 4, "reloaded %d times", d.count(What::kReload));
+    CHECK(d.count(What::kShot) > 100, "only %d shots in 22 s", d.count(What::kShot));
+    CHECK(highest > 0.6f && highest < 6, "recoil lifted the view %.2f degrees", highest);
+    d.in[0].buttons = 0;
+    d.step(60);
+    CHECK(d.h().kicked.x < 0.02f && d.h().shot_heat < 0.02f, "recoil did not settle: %.3f", d.h().kicked.x);
+    // A semi-automatic needs a new press for every shot.
+    d.in[0].choice = 2;
+    d.step(30);
+    d.in[0].choice = 0;
+    d.heard.clear();
+    d.in[0].buttons = kFire;
+    d.step(60);
+    CHECK(d.count(What::kShot) == 1, "holding the trigger fired the sidearm %d times", d.count(What::kShot));
+}
+
+void shotgun_loads_shell_by_shell() {
+    Duel d;
+    d.match.players()[0].loadout.weapon[0] = uint8_t(find_weapon("remington-870"));
+    give_weapons(d.h(), d.match.players()[0].loadout);
+    d.h().loaded[0] = 2;
+    d.step(40);
+    d.press(0, kReload);
+    d.step(65);
+    CHECK(d.h().loaded[0] == 4, "%d shells after a second", d.h().loaded[0]);
+    d.heard.clear();
+    d.press(0, kFire);
+    CHECK(d.count(What::kShot) == 1 && d.h().reload_left <= 0, "a reload could not be cut short: %d shots", d.count(What::kShot));
+}
+
+void shots_hit_props_and_tell_them_apart() {
+    Duel d;
+    d.become("wine-barrel");
+    d.step(60);
+    d.press(1, kDecoy);
+    // Walk away from the decoy.
+    d.in[1].set_move({-1, 0});
+    d.step(50);
+    d.in[1].set_move({0, 0});
+    d.step(20);
+    const Object* decoy = nullptr;
+    for (const Object& o : d.match.objects())
+        if (o.kind == Object::Kind::kDecoy) decoy = &o;
+    CHECK(decoy, "no decoy was left behind");
+    if (!decoy) return;
+    const uint16_t decoy_id = decoy->id;
+    auto shoot = [&](float3 at) {
+        d.aim_at(at);
+        d.step();
+        d.heard.clear();
+        d.press(0, kFire);
+        d.step(12);
+        for (const Event& e : d.heard)
+            if (e.what == What::kImpact) return e;
+        return Event{};
+    };
+    Event e = shoot(decoy->pose.position + float3(0, 0.6f, 0));
+    CHECK(e.hit == HitKind::kDecoy && e.object == decoy_id, "hitting a decoy reported %d", int(e.hit));
+    const int before = d.p().health;
+    e = shoot(d.prop_middle());
+    CHECK(e.hit == HitKind::kProp && e.amount > 0 && d.p().health == before - e.amount, "hitting a Prop reported %d for %d", int(e.hit), e.amount);
+    e = shoot({5, 1.5f, 0.2f});
+    CHECK(e.hit == HitKind::kScenery && e.material == Material::kPlaster && e.amount == 0, "hitting the wall reported %d", int(e.hit));
+    int shots = 0;
+    while (shots < 25 && e.hit != HitKind::kPop) e = shoot(d.prop_middle()), ++shots;
+    CHECK(shots >= 6 && shots <= 14, "the barrel took %d shots", shots);
+    CHECK(d.match.round().wins[0] == 1 && d.match.players()[0].score.pops == 1, "the Hunters did not get the round");
+}
+
+// The shooter sees others a little in the past. A shot must count where they were on that screen.
+void shots_look_back_in_time() {
+    for (int lag : {0, 4, 9, 30}) {
+        Duel d;
+        d.become("bread-crate");
+        d.step(30);
+        d.in[1].set_move({-1, 0});
+        d.in[1].buttons = kSprint;
+        std::vector<float3> trail;
+        for (int t = 0; t < 40; ++t) {
+            d.step();
+            trail.push_back(d.prop_middle());
+        }
+        // The next step runs at now + 1. Aim at where the Prop was `lag` steps before now.
+        d.aim_at(trail[trail.size() - 1 - size_t(lag)]);
+        d.in[0].seen = (d.match.now() - uint32_t(lag)) * 256;
+        d.in[0].buttons = kFire;
+        d.heard.clear();
+        d.step();
+        bool hit = false;
+        for (const Event& e : d.heard) hit = hit || (e.what == What::kImpact && e.hit == HitKind::kProp);
+        const bool should = lag <= 9;  // Half a second is more than anyone is allowed.
+        CHECK(hit == should, "a shot from %d steps ago %s", lag, hit ? "hit" : "missed");
+    }
+}
+
+void form_changes_cost_charges_and_keep_damage() {
+    Duel d;
+    d.become("wine-barrel");
+    d.p().health = int16_t(form_table()[size_t(d.p().form)].health / 2);
+    std::set<uint16_t> numbers = {d.match.players()[1].object};
+    for (int i = 0; i < 5; ++i) {
+        d.press(1, kChange);
+        numbers.insert(d.match.players()[1].object);
+        d.step(40);
+    }
+    CHECK(d.count(What::kFormChange) == 3 && d.p().changes == 0, "%d changes", d.count(What::kFormChange));
+    CHECK(numbers.size() == 4, "an object kept its number through a change");
+    const float share = float(d.p().health) / float(form_table()[size_t(d.p().form)].health);
+    CHECK(share > 0.48f && share < 0.55f, "changing form moved health to %.2f", share);
+    for (int i = 0; i < 5; ++i) {
+        d.press(1, kDecoy);
+        d.step(40);
+    }
+    CHECK(d.count(What::kDecoyDropped) == 3, "%d decoys", d.count(What::kDecoyDropped));
+    d.press(1, kFlash);
+    d.step(40);
+    d.press(1, kFlash);
+    CHECK(d.count(What::kFlashUsed) == 1, "%d flashes", d.count(What::kFlashUsed));
+}
+
+void props_copy_what_they_point_at() {
+    Duel d;
+    d.become("cheese-wheel");
+    d.step(30);
+    // A decoy of something else to point at.
+    d.become("amphora");
+    d.step(5);
+    d.press(1, kDecoy);
+    d.become("cheese-wheel");
+    d.in[1].set_move({0, 1});
+    d.step(60);
+    d.in[1].set_move({0, 0});
+    d.step(30);
+    const int amphora = find_form("amphora");
+    bool found = false;
+    for (int deg = -30; deg <= 10 && !found; ++deg) {
+        d.in[1].set_look(kPi, radians(float(deg)));  // Look back at it.
+        d.step(12);
+        found = form_in_sight(d.p(), d.match.around(1)) == amphora;
+    }
+    CHECK(found, "the amphora was never under the aim point");
+    d.press(1, kCopy);
+    CHECK(d.p().form == amphora && d.p().changes == 2, "copied form %d", d.p().form);
+}
+
+void locked_props_hold_perfectly_still() {
+    Duel d;
+    d.become("tavern-chair");
+    d.in[1].set_look(0.7f, 0);
+    d.step(60);
+    d.press(1, kLock);
+    d.step(40);
+    CHECK(d.p().locked, "did not lock");
+    const Pose before = d.p().pose();
+    d.in[1].set_look(2.9f, 0.4f);
+    d.in[1].set_move({1, 1});
+    d.step(120);
+    const Pose after = d.p().pose();
+    CHECK(length(after.position - before.position) == 0 && likeness(after.turn, before.turn) > 0.9999999f, "a locked Prop moved %.5f m", length(after.position - before.position));
+    CHECK(!d.match.object(d.match.players()[1].object)->sways, "a locked Prop sways");
+    d.in[1].set_move({0, 0});
+    d.in[1].buttons = kTurnLeft;
+    d.step(30);
+    d.in[1].buttons = 0;
+    CHECK(likeness(d.p().turn, before.turn) < 0.97f, "a locked Prop could not be turned");
+    d.press(1, kLock);
+    CHECK(!d.p().locked, "did not unlock");
+    // Asking in the air locks on landing.
+    d.press(1, kJump);
+    d.press(1, kLock);
+    CHECK(!d.p().locked && d.p().lock_waiting, "locked in the air");
+    d.step(70);
+    CHECK(d.p().locked && d.p().motion.position.y < 0.01f, "did not lock on landing");
+}
+
+void flashes_blind_hunters_in_sight() {
+    for (bool behind_wall : {false, true}) {
+        Duel d;
+        d.become("cheese-wheel");
+        d.h().motion.position = behind_wall ? float3(7, 0.01f, 3) : float3(-4, 0.01f, 3);
+        d.p().motion.position = behind_wall ? float3(7, 0.01f, -2) : float3(-4, 0.01f, -2);
+        d.step(5);
+        d.press(1, kFlash);
+        CHECK((d.h().blind > 0) == !behind_wall, "behind a wall: %d, blind for %.1f s", behind_wall, d.h().blind);
+        if (behind_wall) continue;
+        d.in[0].set_move({0, 1});
+        d.step(30);
+        const float slow = length(d.h().motion.velocity);
+        d.step(60 * 4);
+        CHECK(d.h().blind == 0, "still blind after four seconds");
+        d.h().motion.position = {-4, 0.01f, 8};
+        d.step(30);
+        CHECK(slow < 0.7f * length(d.h().motion.velocity), "%.1f m/s slowed, %.1f m/s normally", slow, length(d.h().motion.velocity));
+    }
+}
+
+void hunters_wait_while_props_hide() {
+    Rules rules = quick();
+    rules.hiding_seconds = 3;
+    Match match(field(), rules, 3);
+    match.add_player("Hunter");
+    match.add_player("Prop");
+    match.start_early = true;
+    std::array<Input, kMaxPlayers> in;
+    while (match.round().stage != Stage::kHiding) match.step(in);
+    const float3 hunter = match.players()[0].actor.motion.position, prop = match.players()[1].actor.motion.position;
+    in[0].buttons = in[1].buttons = kFire | kSprint;
+    in[0].set_move({0, 1});
+    in[1].set_move({0, 1});
+    int shots = 0;
+    for (int t = 0; t < 120; ++t) {
+        match.step(in);
+        for (const Event& e : match.events()) shots += e.what == What::kShot;
+    }
+    CHECK(length(match.players()[0].actor.motion.position - hunter) < 0.1f && shots == 0, "a Hunter moved or fired %d shots while hiding", shots);
+    CHECK(length(match.players()[1].actor.motion.position - prop) > 5, "a Prop could not move while hiding");
+}
+
+void tiny_props_outrun_large_ones() {
+    float speed[4] = {};
+    const char* forms[4] = {"", "wine-barrel", "amphora", "cheese-wheel"};
+    for (int tier = 1; tier <= 3; ++tier) {
+        Duel d;
+        d.become(forms[tier]);
+        d.in[1].set_look(kPi, 0);
+        d.in[1].buttons = kSprint;
+        d.in[1].set_move({0, -1});
+        d.step(60);
+        speed[tier] = length(d.p().motion.velocity);
+    }
+    CHECK(speed[1] < speed[2] && speed[2] < speed[3] && speed[3] > 7, "%.1f, %.1f, %.1f m/s", speed[1], speed[2], speed[3]);
+}
+
+}  // namespace
+
+// A gap below something, or an odd place, would tell a Prop from the scenery.
+void everything_stands_on_the_ground() {
+    const auto on_something = [](const Solids& solids, ShapeId shape, const Pose& pose, const Skip& skip, bool& map) {
+        std::vector<Touch> below;
+        solids.touches(shape, pose, 0.012f, skip, below);
+        bool any = false;
+        for (const Touch& t : below)
+            if (t.normal.y > 0.6f) any = true, map = map || !t.body;
+        return any;
+    };
+    size_t fewest = 1000;
+    int locked = 0;
+    for (uint64_t seed = 1; seed <= 12; ++seed) {
+        BotMatch game(Rules{}, uint32_t(seed));
+        const Match& m = game.match;
+        while (m.round().stage != Stage::kHiding) game.step();
+        fewest = std::min(fewest, m.objects().size());
+        for (const Object& o : m.objects()) {
+            if (o.kind != Object::Kind::kLoose) continue;
+            Skip skip;
+            skip.self = o.id;
+            bool map = false;
+            CHECK(on_something(m.solids(), o.form, o.pose, skip, map) && map, "seed %d: a %s hangs in the air or stands on another object at %.2f %.2f %.2f", int(seed), form_table()[o.form].id,
+                  double(o.pose.position.x), double(o.pose.position.y), double(o.pose.position.z));
+        }
+        while (m.round().stage != Stage::kHunt) game.step();
+        for (const Player& p : m.players()) {
+            if (!p.actor.alive || !p.actor.locked) continue;
+            ++locked;
+            Skip skip;
+            skip.self = p.object;
+            skip.living = true;
+            bool map = false;
+            CHECK(on_something(m.solids(), ShapeId(p.actor.form), p.actor.rest, skip, map), "seed %d: a locked %s hangs in the air", int(seed), form_table()[size_t(p.actor.form)].id);
+        }
+    }
+    CHECK(fewest > 60 && locked > 20, "only %zu objects and %d locked Props", fewest, locked);
+}
+
+int main() {
+    everything_stands_on_the_ground();
+    health_follows_size();
+    a_match_plays_to_the_end();
+    the_same_match_twice_is_the_same();
+    whistles_keep_time();
+    guns_keep_time_and_never_run_out();
+    shotgun_loads_shell_by_shell();
+    shots_hit_props_and_tell_them_apart();
+    shots_look_back_in_time();
+    form_changes_cost_charges_and_keep_damage();
+    props_copy_what_they_point_at();
+    locked_props_hold_perfectly_still();
+    flashes_blind_hunters_in_sight();
+    hunters_wait_while_props_hide();
+    tiny_props_outrun_large_ones();
+    return report();
+}

@@ -9,6 +9,7 @@ to [`content/`](../content/).
 | `foundations/` | Palette, lighting, bevel and proportion rules, material library |
 | `characters/` | Hunters |
 | `props/` | Props, by map |
+| `maps/` | Layouts of the three maps, and the page that shows one for approval |
 | `weapons/` | Weapons and finishes |
 | `screens/` | Menu and HUD designs |
 

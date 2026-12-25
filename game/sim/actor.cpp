@@ -1,0 +1,433 @@
+#include "sim/actor.h"
+
+namespace ph {
+namespace {
+
+constexpr float kDt = kStepSeconds;
+
+void cool(float& seconds) { seconds = max(0.f, seconds - kDt); }
+
+struct Step {
+    Actor& a;
+    const Input& in;
+    const StepAround& around;
+    std::vector<Event>& events;
+
+    bool down(Button b) const { return in.buttons & b; }
+    bool pressed(Button b) const { return (in.buttons & b) && !(a.held & b); }
+
+    Event& say(What what, int detail = 0) {
+        Event e;
+        e.what = what;
+        e.detail = int16_t(detail);
+        e.at = a.motion.position;
+        events.push_back(e);
+        return events.back();
+    }
+
+    float3 wanted(float speed) const {
+        float2 m = in.move();
+        const float amount = length(m);
+        if (amount > 1) m = m / amount;
+        const float3 forward(-sin(a.yaw), 0, -cos(a.yaw)), right(cos(a.yaw), 0, -sin(a.yaw));
+        return (right * m.x + forward * m.y) * speed;
+    }
+
+    void move(ShapeId shape, Quat turn, float3 want, const Gait& gait, int foot_kind, float stride_length) {
+        MotionEvents happened;
+        Skip skip;
+        skip.self = around.self;
+        skip.living = a.team == Team::kProps;
+        const float3 before = a.motion.position;
+        a.motion = walk(around.solids, shape, turn, skip, a.motion, want, pressed(kJump), gait, &happened);
+        if (happened.jumped) say(What::kJump, foot_kind);
+        if (happened.landed > 1.5f) say(What::kLand, foot_kind).amount = int16_t(min(happened.landed * 100, 32000));
+        if (a.motion.grounded) {
+            const float3 moved = a.motion.position - before;
+            a.stride += length(float2(moved.x, moved.z));
+            if (a.stride > stride_length) {
+                a.stride = 0;
+                say(What::kFootstep, foot_kind).amount = down(kSprint) ? 100 : 60;
+            }
+        }
+    }
+
+    // --- Hunters ---
+
+    void draw(int slot) {
+        if (slot == a.slot || slot < 0 || slot >= kWeaponSlots) return;
+        a.slot = uint8_t(slot);
+        a.reload_left = a.swing_left = a.inspect_for = 0;
+        a.aim = 0;
+        a.burst = 0;
+        a.shot_heat = 0;
+        a.draw_left = a.weapon().draw;
+        a.fire_wait = 0;
+        say(What::kDraw, a.loadout.weapon[a.slot]);
+    }
+
+    void shoot(const Weapon& w) {
+        const Eye eye = hunter_eye(a);
+        Event& e = say(What::kShot, a.loadout.weapon[a.slot]);
+        e.at = eye.at;
+        e.direction = eye.direction;
+        e.seed = a.shots;
+        e.amount = int16_t(spread_now(a) * 1000);
+        const float2 k = kick(w, a.burst);
+        const float steady = mix(1.f, 0.75f, a.aim);
+        a.kicked = a.kicked + k * steady;
+        a.shot_heat = min(w.max_shot_spread, a.shot_heat + w.shot_spread);
+        ++a.shots;
+        ++a.burst;
+        a.since_shot = 0;
+        --a.loaded[a.slot];
+        a.inspect_for = 0;
+    }
+
+    void reload(const Weapon& w) {
+        if (w.magazine == 0 || a.loaded[a.slot] >= w.magazine || a.reload_left > 0 || a.draw_left > 0) return;
+        const bool empty = a.loaded[a.slot] == 0;
+        a.reload_left = empty ? w.reload_empty : w.reload;
+        a.inspect_for = 0;
+        say(What::kReload, a.loadout.weapon[a.slot]).amount = empty;
+    }
+
+    void hunter() {
+        cool(a.blind);
+        cool(a.slowed);
+        const bool frozen = around.stage == Stage::kHiding;
+        if (in.choice >= 1 && in.choice <= kWeaponSlots) draw(in.choice - 1);
+        const Weapon& w = a.weapon();
+        const bool frenzy = around.stage == Stage::kFrenzy;
+
+        // Aiming.
+        const bool can_aim = w.magazine > 0 && down(kAim) && a.reload_left <= 0 && a.draw_left <= 0 && !frozen;
+        a.aim = clamp(a.aim + (can_aim ? kDt : -kDt) / w.aim_time, 0, 1);
+
+        // Moving.
+        Gait gait;
+        const bool sprinting = down(kSprint) && in.forward > 40 && a.aim <= 0 && !down(kFire);
+        float speed = (sprinting ? gait.sprint : gait.walk) * w.speed * mix(1.f, w.aimed_speed, a.aim);
+        if (frenzy) speed *= around.rules.frenzy_speed;
+        if (a.slowed > 0) speed *= around.rules.slow_speed;
+        if (!frozen) move(hunter_shape(), {}, wanted(speed), gait, 0, sprinting ? 2.0f : 1.6f);
+
+        // Recoil settles slowly while firing and quickly once the trigger is let go.
+        a.fire_wait -= kDt;
+        a.since_shot = min(10.f, a.since_shot + kDt);
+        const bool firing = a.since_shot < 60.f / w.shots_per_minute + 0.06f;
+        const float rest = exp(-w.settle * (firing ? 0.3f : 1.f) * kDt);
+        a.kicked = a.kicked * rest;
+        a.shot_heat *= firing ? 1.f : exp(-7.f * kDt);
+        if (!firing) a.burst = 0;
+
+        if (frozen) {
+            a.fire_wait = max(a.fire_wait, 0.f);
+            return;
+        }
+
+        // Drawing, reloading, inspecting.
+        cool(a.draw_left);
+        cool(a.inspect_for);
+        if (a.reload_left > 0) {
+            a.reload_left -= kDt * (frenzy ? around.rules.frenzy_reload : 1.f);
+            if (a.reload_left <= 0) {
+                a.reload_left = 0;
+                a.loaded[a.slot] = int16_t(w.one_at_a_time ? a.loaded[a.slot] + 1 : w.magazine);
+                say(What::kReloaded, a.loadout.weapon[a.slot]);
+                if (w.one_at_a_time && !down(kFire)) reload(w);
+            } else if (w.one_at_a_time && pressed(kFire) && a.loaded[a.slot] > 0) {
+                a.reload_left = 0;
+            }
+        }
+        if (pressed(kReload)) reload(w);
+        if (pressed(kInspect) && a.reload_left <= 0 && a.draw_left <= 0 && a.aim <= 0) {
+            a.inspect_for = 4;
+            say(What::kInspect, a.loadout.weapon[a.slot]);
+        }
+
+        // Swinging.
+        if (a.swing_left > 0) {
+            a.swing_left -= kDt;
+            if (a.swing_left <= 0) {
+                a.swing_left = 0;
+                const Eye eye = hunter_eye(a);
+                Event& e = say(What::kBlow, a.loadout.weapon[a.slot]);
+                e.at = eye.at;
+                e.direction = eye.direction;
+            }
+        }
+
+        // Shooting.
+        const bool trigger = w.automatic ? down(kFire) : pressed(kFire);
+        const bool ready = a.fire_wait <= 0 && a.draw_left <= 0 && a.reload_left <= 0;
+        if (!trigger || !ready) {
+            a.fire_wait = max(a.fire_wait, -kDt);
+            return;
+        }
+        if (w.magazine > 0 && a.loaded[a.slot] <= 0) {
+            if (pressed(kFire)) say(What::kDryFire, a.loadout.weapon[a.slot]);
+            reload(w);
+            a.fire_wait = max(a.fire_wait, -kDt);
+            return;
+        }
+        a.fire_wait = max(a.fire_wait, -kDt) + 60.f / w.shots_per_minute;
+        if (w.magazine > 0) {
+            shoot(w);
+        } else {
+            a.swing_left = w.swing_hits_after;
+            a.inspect_for = 0;
+            ++a.burst;
+            a.since_shot = 0;
+            say(What::kSwing, a.loadout.weapon[a.slot]).seed = a.burst;
+        }
+    }
+
+    // --- Props ---
+
+    void settle_down() {
+        Skip skip;
+        skip.self = around.self;
+        skip.living = true;
+        Pose rest;
+        if (!a.motion.grounded || !find_rest(around.solids, ShapeId(a.form), a.pose(), skip, rest)) {
+            a.lock_waiting = true;
+            return;
+        }
+        a.lock_waiting = false;
+        a.locked = true;
+        a.rest = rest;
+        a.motion.velocity = {};
+        say(What::kLocked);
+    }
+
+    void stand_up() {
+        a.lock_waiting = false;
+        if (!a.locked) return;
+        a.locked = false;
+        // Upright again, facing the way it faced.
+        const float3 front = rotate(a.turn, {0, 0, 1});
+        const Quat upright = turned_by(atan2(front.x, front.z));
+        float3 at = a.motion.position + float3(0, 0.02f, 0);
+        Skip skip;
+        skip.self = around.self;
+        skip.living = true;
+        if (make_room(around.solids, ShapeId(a.form), upright, skip_overlapping(around.solids, ShapeId(a.form), a.pose(), skip), at, 0.8f)) a.motion.position = at;
+        a.turn = upright;
+        a.motion.grounded = true;
+        say(What::kUnlocked);
+    }
+
+    void change_to(int form, bool free) {
+        if (form < 0 || form == a.form) return;
+        if (!free && (a.changes <= 0 || a.pause > 0)) return;
+        const bool was_locked = a.locked;
+        if (!take_form(a, form, around)) {
+            a.no_room = 1;
+            say(What::kNoRoom);
+            return;
+        }
+        if (!free) {
+            --a.changes;
+            a.pause = around.rules.action_pause;
+        }
+        a.chosen = true;
+        say(What::kFormChange, form);
+        if (was_locked) settle_down();
+    }
+
+    void prop() {
+        cool(a.pause);
+        cool(a.no_room);
+        const bool hiding = around.stage == Stage::kHiding, playing = hiding || around.stage == Stage::kHunt || around.stage == Stage::kFrenzy;
+        const int tier = form_table()[size_t(a.form)].tier;
+
+        if (hiding && !a.chosen && in.choice >= 1 && in.choice <= 4) {
+            if (a.offered[in.choice - 1] == a.form) {
+                a.chosen = true;
+            } else {
+                change_to(a.offered[in.choice - 1], true);
+            }
+        }
+        if (playing && pressed(kCopy)) change_to(form_in_sight(a, around), hiding && !a.chosen);
+        if (playing && pressed(kChange) && a.next_random >= 0) {
+            const int form = a.next_random;
+            if (a.changes > 0 && a.pause <= 0) {
+                change_to(form, false);
+                if (a.form == form) a.next_random = -1;
+            }
+        }
+        if (playing && pressed(kDecoy) && a.decoys > 0 && a.pause <= 0 && (a.locked || a.motion.grounded)) {
+            --a.decoys;
+            a.pause = around.rules.action_pause;
+            say(What::kDecoyDropped, a.form);
+        }
+        if (playing && !hiding && pressed(kFlash) && a.flashes > 0 && a.pause <= 0) {
+            --a.flashes;
+            a.pause = around.rules.action_pause;
+            say(What::kFlashUsed).at = a.motion.position + float3(0, form_table()[size_t(a.form)].size.y * 0.5f, 0);
+        }
+
+        if (pressed(kLock)) {
+            if (a.locked || a.lock_waiting) stand_up();
+            else settle_down();
+        } else if (a.locked && pressed(kJump)) {
+            stand_up();
+        } else if (a.lock_waiting && a.motion.grounded) {
+            settle_down();
+        }
+
+        if (a.locked) {
+            const float spin = (down(kTurnLeft) ? 1.f : 0.f) - (down(kTurnRight) ? 1.f : 0.f);
+            if (spin != 0) {
+                const Quat turned = unit(a.rest.turn * turned_by(spin * 1.6f * kDt));
+                Skip skip;
+                skip.self = around.self;
+                skip.living = true;
+                skip = skip_overlapping(around.solids, ShapeId(a.form), a.rest, skip);
+                const float3 lift = rotate(a.rest.turn, {0, 0.006f, 0});
+                if (around.solids.fits(ShapeId(a.form), {a.rest.position + lift, turned}, skip, 0.02f)) a.rest.turn = turned;
+            }
+            // Ease into place over about a tenth of a second, then hold perfectly still.
+            const float follow = 1 - exp(-22 * kDt);
+            a.motion.position = mix(a.motion.position, a.rest.position, follow);
+            a.turn = blend(a.turn, a.rest.turn, follow);
+            if (length(a.motion.position - a.rest.position) < 0.0005f && abs(likeness(a.turn, a.rest.turn)) > 0.9999995f) {
+                a.motion.position = a.rest.position;
+                a.turn = a.rest.turn;
+            }
+            a.motion.velocity = {};
+            a.motion.grounded = true;
+            return;
+        }
+
+        const Gait gait = prop_gait(tier);
+        const float3 want = wanted(down(kSprint) ? gait.sprint : gait.walk);
+        // The body turns with the camera. Models face +Z, so looking along -Z shows their back.
+        Skip skip;
+        skip.self = around.self;
+        skip.living = true;
+        a.turn = turn_in_place(around.solids, ShapeId(a.form), a.turn, blend(a.turn, turned_by(a.yaw + kPi), 1 - exp(-16 * kDt)), skip, a.motion.position);
+        move(ShapeId(a.form), a.turn, want, gait, tier, tier == 1 ? 1.2f : tier == 2 ? 0.8f : 0.45f);
+    }
+};
+
+}  // namespace
+
+void Input::set_move(float2 v) {
+    right = int8_t(std::lround(clamp(v.x, -1, 1) * 127));
+    forward = int8_t(std::lround(clamp(v.y, -1, 1) * 127));
+}
+
+void Input::set_look(float yaw_radians_in, float pitch_radians_in) {
+    yaw = uint16_t(int64_t(std::lround(double(yaw_radians_in) * (65536.0 / (2 * double(kPi))))) & 0xFFFF);
+    pitch = int16_t(std::lround(clamp(pitch_radians_in / (kPi / 2), -1, 1) * 32767));
+}
+
+std::vector<SolidShape> match_shapes() {
+    std::vector<SolidShape> shapes;
+    for (const Form& f : form_table()) shapes.push_back(f.shape());
+    shapes.push_back({SolidShape::Kind::kCylinder, {0.6f, 1.75f, 0.6f}});
+    shapes.push_back({SolidShape::Kind::kBox, {0.24f, 0.24f, 0.24f}});
+    return shapes;
+}
+ShapeId hunter_shape() { return ShapeId(form_table().size()); }
+ShapeId probe_shape() { return ShapeId(form_table().size() + 1); }
+
+void step_actor(Actor& actor, const Input& input, const StepAround& around, std::vector<Event>& events) {
+    if (!actor.alive) return;
+    actor.yaw = input.yaw_radians();
+    actor.pitch = input.pitch_radians();
+    Step step{actor, input, around, events};
+    if (actor.team == Team::kHunters) step.hunter();
+    else if (actor.form >= 0) step.prop();
+    actor.held = input.buttons;
+}
+
+float3 look_towards(float yaw, float pitch) { return {-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch)}; }
+
+Eye hunter_eye(const Actor& a) {
+    Eye eye;
+    eye.at = a.motion.position + float3(0, kHunterEye, 0);
+    eye.yaw = a.yaw - radians(a.kicked.y);
+    eye.pitch = clamp(a.pitch + radians(a.kicked.x), -kPi / 2, kPi / 2);
+    eye.direction = look_towards(eye.yaw, eye.pitch);
+    return eye;
+}
+
+Eye prop_eye(const Actor& a, const Solids& solids, uint32_t self) {
+    Eye eye;
+    eye.yaw = a.yaw;
+    eye.pitch = clamp(a.pitch, radians(-80), radians(70));
+    eye.direction = look_towards(eye.yaw, eye.pitch);
+    const float3 size = a.form >= 0 ? form_table()[size_t(a.form)].size : float3(0.6f, 1.7f, 0.6f);
+    Skip skip;
+    skip.self = self;
+    skip.all_bodies = true;
+    const float half = 0.12f;
+    // Up from the middle of the body, then back. Stopping at walls means the camera cannot peek through them.
+    float3 at = a.motion.position + float3(0, max(0.02f, size.y * 0.5f - half), 0);
+    SweepHit hit;
+    const float rise = size.y * 0.35f + 0.35f;
+    at.y += solids.sweep(probe_shape(), {at, {}}, {0, rise, 0}, skip, hit) ? max(0.f, hit.distance - 0.02f) : rise;
+    const float back = 1.5f + 1.1f * max(size.x, max(size.y, size.z));
+    const float room = solids.sweep(probe_shape(), {at, {}}, eye.direction * -back, skip, hit) ? max(0.f, hit.distance - 0.02f) : back;
+    eye.at = at - eye.direction * room + float3(0, half, 0);
+    return eye;
+}
+
+int form_in_sight(const Actor& a, const StepAround& around) {
+    if (a.team != Team::kProps || !a.alive) return -1;
+    const Eye eye = prop_eye(a, around.solids, around.self);
+    Skip skip;
+    skip.self = around.self;
+    RayHit hit;
+    if (!around.solids.ray(eye.at, eye.direction, around.rules.copy_reach + 3, skip, hit) || !hit.body) return -1;
+    if (length(hit.point - a.motion.position) > around.rules.copy_reach) return -1;
+    for (const Body& b : around.solids.bodies())
+        if (b.id == hit.body && b.shape != ShapeId(a.form)) return b.shape;
+    return -1;
+}
+
+float spread_now(const Actor& a) {
+    const Weapon& w = a.weapon();
+    if (!w.magazine) return 0;
+    const float pace = saturate(length(float2(a.motion.velocity.x, a.motion.velocity.z)) / 4.6f);
+    return mix(w.hip_spread, w.aimed_spread, a.aim) + w.moving_spread * pace * mix(1.f, 0.4f, a.aim) + (a.motion.grounded ? 0.f : w.air_spread) + a.shot_heat;
+}
+
+float3 pellet_direction(float3 direction, float spread_degrees, uint32_t seed, int pellet) {
+    const float2 off = scatter(spread_degrees, seed, pellet);
+    const float3 side = normalize(cross(direction, abs(direction.y) < 0.99f ? float3(0, 1, 0) : float3(1, 0, 0))), up = cross(side, direction);
+    return normalize(direction + side * tan(radians(off.x)) + up * tan(radians(off.y)));
+}
+
+void give_weapons(Actor& a, const Loadout& loadout) {
+    a.loadout = allowed(loadout) ? loadout : Loadout{};
+    a.slot = 0;
+    for (int i = 0; i < kWeaponSlots; ++i) a.loaded[i] = int16_t(weapon_table()[a.loadout.weapon[i]].magazine);
+    a.fire_wait = a.reload_left = a.swing_left = a.inspect_for = a.aim = a.shot_heat = 0;
+    a.kicked = {};
+    a.burst = 0;
+    a.since_shot = 10;
+    a.draw_left = a.weapon().draw;
+}
+
+bool take_form(Actor& a, int form, const StepAround& around) {
+    const float3 front = rotate(a.turn, {0, 0, 1});
+    const Quat upright = turned_by(atan2(front.x, front.z));
+    Skip skip;
+    skip.self = around.self;
+    skip.living = true;
+    // Decoys and loose objects the old form stood inside of still do not count.
+    if (a.form >= 0) skip = skip_overlapping(around.solids, ShapeId(a.form), a.pose(), skip);
+    float3 at = a.motion.position + float3(0, 0.01f, 0);
+    if (!make_room(around.solids, ShapeId(form), upright, skip, at, 1.6f)) return false;
+    a.form = int16_t(form);
+    a.motion.position = at;
+    a.turn = upright;
+    a.locked = false;
+    return true;
+}
+
+}  // namespace ph

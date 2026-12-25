@@ -22,6 +22,31 @@ behaves is shared, and only a thin layer is written per platform.
 The rule that keeps future platforms cheap: if a player could notice a change in how the
 game looks or plays, it belongs in `game/` or `content/`, never in `platforms/`.
 
+## Build and run
+
+Needs a Mac with Apple silicon, macOS 26 or later, Xcode with the Metal toolchain, CMake and Ninja.
+The first build downloads two
+libraries, Jolt Physics and netcode, at fixed versions. There are no other dependencies.
+
+```bash
+cmake -S . -B build -G Ninja && cmake --build build
+```
+
+```bash
+open "build/platforms/macos/A Fistful of Props.app"
+```
+
+Click the window to look around and press Esc to let go of the mouse. Move with WASD or the arrow
+keys, sprint with Shift, jump with Space. Game controllers work too. The title bar shows the frame
+rate. This is a placeholder scene that proves the lighting and speed, not the final art.
+
+| To | Run |
+| :--- | :--- |
+| Run the tests | `ctest --test-dir build` |
+| Measure frame times | `tools/benchmark.sh` |
+| Run a match server | `build/platforms/server/prop-server` |
+| Watch bots play each other, for balance | `build/game/bot_matches 4 4 0.5` |
+
 ## Start here
 
 - [Game design document](docs/spec/game-design-document.md): what we are building.

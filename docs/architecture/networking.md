@@ -1,12 +1,23 @@
 # Networking
 
-Design for 4v4 to 6v6 matches. Nothing here is built yet. Numbers are targets to test against.
+How 4v4 to 6v6 matches work over a network. The code is in [`game/net`](../../game/net/), and in
+[`platforms/common/network`](../../platforms/common/network/) for what has to call the operating system.
 
 ## Shape
 
 One server runs each match and decides everything that matters: movement, hits, health, form
 changes, whistles and the clock. Players send only their inputs. The server is the shared game code
 built without graphics, so rules cannot drift apart between server and app.
+
+| File | What it does |
+| :--- | :--- |
+| `net/server` | Runs a match for the people connected to it, with bots in the empty places |
+| `net/client` | Runs ahead of the server for your own player, and blends everyone else |
+| `net/knowledge` | Decides what each player may know. Everything sent to a player goes through it |
+| `net/view`, `net/protocol` | What the messages look like |
+| `net/steady` | Resends what must arrive, over a connection that loses things |
+| `net/local_link` | A server and its players in one program, for practice and for tests |
+| `platforms/server` | `prop-server`, a match server without a screen |
 
 - **Online matches** run on dedicated servers. The server program is plain C++ with no Mac
   dependency, so it can run on low-cost Linux machines.
@@ -23,15 +34,14 @@ built without graphics, so rules cannot drift apart between server and app.
 | Hit marks | Shown only when the server confirms, so a decoy never flashes a false "living Prop" tick |
 | Lost packets | Inputs are repeated in the next few packets. Updates carry only what changed since the last one received |
 
-| Setting | Target |
-| :--- | ---: |
-| Server simulation | 60 steps per second |
-| Updates to each player | 60 per second |
-| Inputs from each player | 60 per second |
-| Download per player | under 30 KB/s |
-| Upload per player | under 10 KB/s |
-| Comfortable round-trip delay | up to 80 ms |
-| Still playable | up to 150 ms |
+| Setting | Target | Measured with 12 players |
+| :--- | ---: | ---: |
+| Server simulation, updates and inputs | 60 per second | 60 per second |
+| Download per player | under 30 KB/s | 6 KB/s of messages, about 10 with network overhead |
+| Upload per player | under 10 KB/s | 2 KB/s of messages, about 6 with network overhead |
+| Server work for each step | under 16 ms | 1.2 ms on average, 16 ms once at the start of a hunt |
+| Comfortable round-trip delay | up to 80 ms | 3 visible corrections a minute, 1% lost |
+| Still playable | up to 150 ms | 4 visible corrections a minute, 3% lost |
 
 ## Hidden Props must stay hidden
 
@@ -41,14 +51,18 @@ Hunters.
 
 1. **A Prop, a decoy and a loose barrel look the same on the wire.** Hunters receive "object 41,
    barrel, here", with the same fields for all three. No flag, name, health or team is attached.
-2. **Object numbers carry no hint.** They are shuffled every round and reassigned when a Prop
-   changes form.
-3. **Whistles arrive as a sound at a place**, not linked to an object.
-4. **Objects Hunters could not possibly see are not sent** where the map makes that certain.
-   Players do hear through walls, so sounds are sent separately.
-5. **Timing gives nothing away.** Loose objects and decoys are updated on the same schedule as a
-   locked Prop, so an object that updates more often does not stand out.
-6. **Killing a decoy and hitting a Prop are told apart only after the server resolves the shot.**
+2. **An object is only sent once the Hunter could possibly see it**, whichever of the three it is. If
+   only Props were held back, a late arrival would give them away.
+3. **Object numbers carry no hint.** They are made up for each Hunter. Something that moved while out
+   of sight comes back under a new number, and the old one stays where it was last seen until the
+   Hunter looks there again.
+4. **Loose objects are placed at random every round**, so comparing the world with the map file shows
+   nothing.
+5. **Sounds arrive as a sound at a place**, not linked to an object or a player. The place is blurred by
+   about as much as human hearing is, and always the same way for the same spot, so listening to many
+   whistles does not average it out.
+6. **Timing gives nothing away.** A locked Prop is updated exactly as often as a barrel: never.
+7. **Killing a decoy and hitting a Prop are told apart only after the server resolves the shot.**
 
 A Prop that moves in view can still be seen moving. That is the game.
 
@@ -62,20 +76,24 @@ A player who drops keeps their place for 60 seconds. Their Prop stays where it w
 
 ## Transport
 
-[GameNetworkingSockets](https://github.com/ValveSoftware/GameNetworkingSockets) carries the traffic:
-encrypted UDP with both reliable and unreliable messages.
+[netcode](https://github.com/mas-bandwidth/netcode) carries the traffic, encrypted, over UDP. The
+[decision](../decisions/0002-network-library.md) says why. A host hands out an **invite code** that holds
+the address and a secret. Without the code nobody can connect or listen in.
 
 | Traffic | Delivery |
 | :--- | :--- |
-| Inputs, world updates | Unreliable, newest wins |
-| Form changes, decoys, damage, round events | Reliable and in order |
+| Inputs, world updates | Newest wins, lost ones are not resent |
+| Sounds, shots, hits, scores, what stage it is | Always arrives, in order |
 
-## How we will test it
+## How it is tested
 
-- A headless server plus 12 scripted players on one Mac, run for full matches.
-- The same with added delay, jitter and loss: 80 ms with 1% loss, and 150 ms with 3% loss.
-- A check that reads everything a Hunter's machine receives and fails if any field separates a
-  living Prop from a decoy or loose object.
+`ctest --test-dir build` runs all of these:
+
+- A server and 12 scripted players, on a good connection, at 80 ms with 1% loss and at 150 ms with 3%
+  loss. It checks the traffic, the corrections and that everyone is drawn where they really were.
+- A reader of everything Hunters are sent. It fails if anything singles out a living Prop, and also if a
+  Prop in plain view is ever missing.
+- Messages that are damaged, made up or lost, dropped players who come back, and bots making room.
 
 ## Open questions
 

@@ -23,6 +23,108 @@ carries into the game without being remade.
 
 These are ceilings, not goals. Tiny props get plenty because Hunters inspect them from very close.
 
+### Characters
+
+The loader refuses a file that breaks one of these limits, and says why.
+
+| | Limit |
+| :--- | ---: |
+| Bones in one skeleton | 128 |
+| Bones pulling on one vertex | 4 |
+| Expressions (morph targets) stored in one mesh | 64 |
+| Expressions showing at once. With more, the 8 strongest show | 8 |
+
+- Keep the head as its own mesh part. Expressions then store only the head's vertices, which keeps
+  memory small.
+- Expressions store position and normal changes. Name each one, such as `smile` or `blink-left`.
+- Leave expressions at 0 in an animation unless it uses them. An animation is played as it is written, so
+  one that holds five faces fully on shows all five at once.
+- Animations are named too, and run at 30 keys per second. The game blends between them.
+- Hair and other shapes with holes use the glTF `MASK` alpha mode. They are drawn from both sides.
+  Hunters' materials marked two-sided are too. Everything else is drawn from the front only, even when marked
+  two-sided, because most tools mark every material.
+
+### First-person weapons
+
+- One file holds the weapon, both gloved hands and every clip. The eye is at the origin, looking along -Z,
+  and the view is 37.8 degrees from top to bottom.
+- Each moving part of the weapon is its own node, such as `magazine` or `bolt`.
+- Clips are named `draw`, `fire`, `reload` and `inspect`. A node that a clip does not move goes back to its rest
+  position.
+- A clip's extras may hold `length` in seconds and `events`, a list of `time` and `name`, such as
+  `magazine-out`. The game reports each one as it passes, for sounds and effects. After `ready` the player can
+  fire again.
+
+### Simpler versions
+
+Export only the full shape. As a model loads, the game makes up to three lighter versions of each part for far
+away, and up to three more for shadows, by merging points. They share the full shape's points, so they bend with
+the same bones and expressions. The game measures how far off each one is and uses it only where that is under 0.6
+of a pixel, or one dot of a shadow. The rule is the same for a living Prop, a decoy and a loose object.
+
+Many small islands in the texture layout leave less to merge, because a point on the border of an island can only
+move along it. To compare a view with and without simpler versions, add `--full-shapes`.
+
+### What the loader refuses
+
+It checks every number in a file and gives a reason when it says no. The common ones are pictures kept
+outside the file, mirrored nodes (apply the scale before exporting), more than four bones on a vertex, and
+occlusion kept in a different picture from roughness and metalness.
+
+Tangents may be left out. The loader works them out in the way that baking tools expect (MikkTSpace).
+
+### Trying a file
+
+These work before a model has a place in the game:
+
+```bash
+"build/platforms/macos/A Fistful of Props.app/Contents/MacOS/A Fistful of Props" --hands weapon.glb
+```
+
+```bash
+"build/platforms/macos/A Fistful of Props.app/Contents/MacOS/A Fistful of Props" --hunter hunter.glb
+```
+
+`--hands` puts a weapon in your hands: click to fire, R to reload, F to inspect. `--hunter` stands any model in
+the plaza and plays its first animation. Add `--expression smile=1` to see a face. Add
+`--screenshot out.png --clip reload --clip-time 1.0` to save a picture of one moment instead of opening
+the window.
+
+`--map village` opens a map, and `--props 1` puts loose objects in its spots, different for each number. To try
+files that are not in `content/` yet, add `--content FOLDER`, laid out like `content/`.
+
+### Nothing may give a living Prop away
+
+A living Prop, a decoy and a loose object of the same kind must look identical. Any effect meant to
+make Props stand out applies to all three or to none. The rim light is for Hunters only: no Prop,
+decoy or loose object ever gets one.
+
+## Maps
+
+A map is a folder in `content/maps/`: `village`, `workshop` or `harbor`.
+
+- **`map.glb`** holds everything that never moves, in pieces of 8 metres or less, so the game can skip what is out
+  of view. Pieces that look the same should share one mesh. It has no bones, no expressions and no collision
+  shapes. Until it exists, the game draws the solids from `map.json` in plain colours, so a layout can be walked
+  before its art is made.
+- **`map.json`** holds everything else, and is all the match server reads. Distances are in metres, angles in
+  degrees, north is -Z, and `turn` is a rotation as x, y, z, w.
+
+| Field | Holds |
+| :--- | :--- |
+| `format` | 1 |
+| `id`, `name` | The folder's name, and the name players see |
+| `bounds` | `lo` and `hi`. Everything happens inside this box |
+| `sunHeading` | Clockwise from north |
+| `solids` | What players bump into: `shape` (`box`, `cylinder` or `capsule`), `size`, `at` (the centre of its base), `turn`, `material`, and `seeThrough` for railings, glass and anything not drawn |
+| `lamps` | Up to 32: `at`, `radius`, `colour` such as `#ffb45e`, `strength` (1 is a wall lantern), `flicker` |
+| `spots` | Where loose objects may stand: `at`, `yaw`, and `tiers`, such as `[1, 2]` for large and medium |
+| `spawns` | `hunters` and `props`, at least 6 each: `at`, `yaw` |
+| `zones` | Places that sound different: `name`, `sound`, `lo`, `hi`. The first that fits wins |
+| `reflection` | Optional. `at` is where the picture that shiny things reflect is taken, and `lo` and `hi` the open space around it. Without it, the middle of the map |
+
+Materials are `stone`, `wood`, `metal`, `ceramic`, `glass`, `fabric`, `rubber`, `plaster`, `water` and `flesh`.
+
 ## Textures
 
 | Map | Channels | Colour space |
@@ -34,6 +136,10 @@ These are ceilings, not goals. Tiny props get plenty because Hunters inspect the
 
 The wear mask is our own addition. It lets one weapon or prop show every condition from Factory
 New to Battle-Scarred without a new set of textures.
+
+Store pictures in the file as PNG or JPEG. The Mac build compresses each one once for the GPU, and does only new
+or changed ones after that. A file opened with `--hunter` or `--hands` from outside `content/` skips this, so it
+takes four times the memory.
 
 Paint no lighting into base colour. Keep it between about 0.04 and 0.85 so bounced light behaves.
 
@@ -47,7 +153,7 @@ browser viewers as well as in the game.
 | Wood, stone, plaster, painted surfaces | Standard metallic-roughness |
 | Brushed brass, iron, steel | Metalness 1 plus `KHR_materials_anisotropy` |
 | Glazed ceramic, glossy paint, candy coat | `KHR_materials_clearcoat` |
-| Pearlescent finishes | `KHR_materials_iridescence` |
+| Pearlescent finishes | `KHR_materials_iridescence` (loads, but is not drawn yet) |
 | Velvet, burlap, felt | `KHR_materials_sheen` |
 | Glass and liquids | `KHR_materials_transmission`, `_ior`, `_volume` |
 | Lamps, forge, glowing liquid | `emissive` plus `KHR_materials_emissive_strength` |
@@ -56,5 +162,11 @@ browser viewers as well as in the game.
 
 ## Lighting to preview under
 
-The game's lighting numbers are in `game/render/look.h`. Design pages should use the same sun
-colour, sky colour and tone mapping, so approvals are made under the light the game will use.
+The art book was approved on 24 December 2026, and its stage light is the reference. The game's copy of
+those numbers is in `game/render/look.cpp`, one set for each phase of a match: Hiding, Active Hunt and
+Final Frenzy. The `mac_light` test draws the same plain shapes in the game and fails if a colour lit by
+the sun or sky drifts from the art book.
+
+The sky a player sees has its own colours, separate from the light the sky casts. Haze at the horizon matches
+the art book's backdrop. The stage has
+no visible sky, so the blues above it come from the spec.

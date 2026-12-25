@@ -1,0 +1,194 @@
+// The whole interface: every menu and everything shown during a match. The game gives it input and
+// two descriptions of what is going on, and gets back shapes to draw and what the player asked for.
+//
+//   interface.handle(event);                          // As events arrive.
+//   interface.update(seconds, pixels, menu, hud);     // Once per frame.
+//   for (const Request& r : interface.take_requests()) ...
+//   draw(interface.painter());
+//
+// Layout is in points on a 1440 x 900 screen (see art/screens). Menus keep that block centred. During
+// a match each group keeps its distance from its own corner.
+#pragma once
+#include <string>
+#include <vector>
+
+#include "render/view.h"
+#include "ui/catalogue.h"
+#include "ui/menu_state.h"
+#include "ui/settings.h"
+#include "ui/ui.h"
+
+namespace ph {
+
+enum class Screen : uint8_t { kMain, kPlay, kLobby, kLoadout, kSkins, kSettings, kPause, kMatch, kCount };
+enum class Dialog : uint8_t { kNone, kFriends, kProblem };  // Opens over a screen.
+enum class SettingsPage : uint8_t { kGraphics, kControls, kCrosshair, kSound, kAccessibility, kCount };
+
+class Interface {
+public:
+    explicit Interface(const Atlas& atlas) : ui_(atlas) {}
+
+    Settings settings;
+    Profile profile;
+
+    void handle(const InputEvent& e);
+    void update(float seconds, float2 pixels, const MenuState& menu, const HudState& hud);
+    const Painter& painter() const { return ui_.paint; }
+    std::vector<Request> take_requests();
+
+    Screen screen() const { return screen_; }
+    void show(Screen screen);                     // Goes there without a way back.
+    void show_settings(SettingsPage page);
+    bool dialog_open() const { return dialog_ != Dialog::kNone; }
+    void close_dialog() { open(Dialog::kNone); }
+    void open_friends(bool join, std::string_view code = {});
+    // What was typed or pasted, while the player may enter a code. Other text in it is left out.
+    void enter_text(std::string_view text);
+    bool wants_text() const { return dialog_ == Dialog::kFriends && joining_ && !in_lobby_; }
+    // True while the pointer is needed. The match gets the mouse and keys otherwise.
+    bool wants_pointer() const;
+    // True when the world behind should be the menu scene and not the player's own view.
+    bool wants_menu_scene() const { return !in_match_; }
+    CameraPose menu_camera() const;
+    void notify(std::string message);             // A short message at the bottom of the screen.
+    void set_pad_brand(PadBrand brand) { ui_.brand = brand; }
+    // Takes this state as it is, without moving to the screen that would normally follow it, and
+    // finishes every movement that has started. For going straight to one screen.
+    void settle(const MenuState& menu, const HudState& hud) {
+        in_match_ = hud.in_match, in_lobby_ = menu.in_lobby, stage_ = hud.stage;
+        age_ = dialog_age_ = 10, leaving_ = screen_, closing_ = Dialog::kNone;
+    }
+    void hold_scores(bool on) { scores_ = on; }
+
+private:
+    // --- Getting around ---
+    void go(Screen screen);                       // Remembers where it came from.
+    void back();
+    void ask(Request::What what, int value = 0, std::string text = {}) { requests_.push_back({what, value, std::move(text)}); }
+    void open(Dialog dialog);
+    void draw(Screen screen);
+    void backdrop(Screen screen, float weight);
+    Rect whole() const;                           // The full screen, in points of the menu block.
+
+    // --- menus.cpp ---
+    bool header(std::string_view title);          // True when Back was pressed.
+    void main_menu();
+    void logo();
+    void party();
+    bool menu_row(std::string_view icon, std::string_view label, float y);
+    void finding();
+    void play();
+    void lobby();
+    void lobby_team(Rect r, bool hunters);
+    void pause();
+    void loadout();
+    void skins();
+    void showcase(PictureId picture, float2 centre, float width, float tilt, float shade_y, float shade_width);
+
+    // --- dialogs.cpp ---
+    void draw_dialog();
+    bool friends();                               // These return true when the player is done with them.
+    bool problem();
+    void code_boxes(Rect r, std::string_view letters, bool typing);
+    static std::string code_with_dashes(std::string_view letters);
+
+    // --- settings_screen.cpp ---
+    void settings_screen();
+    void graphics_page();
+    void controls_page();
+    void crosshair_page();
+    void sound_page();
+    void accessibility_page();
+    void row(float x, float y, float width, std::string_view label, std::string_view note, bool line = true, float height = 78);
+    void toggle_row(float x, float y, float width, std::string_view label, std::string_view note, bool& value, bool line = true);
+    void slider_row(float x, float y, float width, std::string_view label, std::string_view note, float& value, float low, float high, float step, float track, const char* format, float shown = 1,
+                    bool line = true, float height = 78);
+    int choice_row(float x, float y, float width, std::string_view label, std::string_view note, const std::vector<std::string_view>& options, int value, bool line = true, float text = 15,
+                   float height = 78);
+    void list_button(WidgetId id, Rect r, const std::vector<std::string>& options, int& value);
+    void key_row(float y, std::string_view label, std::initializer_list<Action> actions, std::string_view keyboard = {}, std::string_view pad = {}, bool line = true);
+
+    // --- hud.cpp ---
+    void match(const HudState& hud);
+    void clock(const HudState& hud);
+    void feed(const HudState& hud);
+    void team_list(const HudState& hud);
+    void hunter_waiting(const HudState& hud);
+    void hunter_hud(const HudState& hud);
+    void prop_choosing(const HudState& hud);
+    void prop_hud(const HudState& hud);
+    void prop_popped(const HudState& hud);
+    void aim_point(float2 centre, bool open, float spread_points, bool frenzy);
+    void hit_mark(float2 centre, const HudHitMark& mark);
+    void sound_marks(const HudState& hud, float2 centre);
+    void sound_mark(float2 centre, float direction, float nearness, float opacity, HudSound::What what, float radius);
+    void frenzy_banner(const HudState& hud);
+    bool hunters_wait() const;
+    std::string player_name(const HudState& hud, const std::string& name, bool& you) const;
+    float chip(float x, float y, std::string_view text, std::string_view icon, Colour fill, Colour label, Align align = Align::kCentre, float height = 46);
+
+    // --- results.cpp ---
+    void scores(const HudState& hud);
+    void round_over(const HudState& hud);
+    void match_over(const HudState& hud);
+    void score_table(Rect r, const HudState& hud, Team team, bool whole_match, Colour fill, std::string_view title);
+    void win_boxes(float x, float y, int wins, int needed, bool from_right);
+
+    const theme::TeamColours& team_colours(bool hunters) const { return theme::kTeamColours[settings.team_colours == 2 ? 2 : settings.team_colours == 1 ? 1 : 0][hunters ? 0 : 1]; }
+
+    // --- Groups that keep their place on any screen shape ---
+    // Points inside are measured on the 1440 x 900 reference. `side` says which part of the real screen
+    // stands still: -1 left or top, 0 the middle, 1 right or bottom.
+    void anchor(int side_x, int side_y, float needs_width = 0);
+    void release() { ui_.paint.pop(); }
+
+    Ui ui_;
+    std::vector<Request> requests_;
+    Screen screen_ = Screen::kMain, leaving_ = Screen::kMain;
+    std::vector<Screen> trail_;
+    float age_ = 10, leaving_age_ = 10;           // Seconds since this screen came in and the last one went.
+    float2 pixels_ = {1440, 900};
+    bool in_match_ = false, in_lobby_ = false;
+    Stage stage_ = Stage::kWaiting;
+    MenuState menu_;
+    const HudState* hud_ = nullptr;
+
+    Dialog dialog_ = Dialog::kNone, closing_ = Dialog::kNone;
+    float dialog_age_ = 10, closing_age_ = 10;
+    bool joining_ = false;                        // The page for entering a code is open.
+    std::string code_;                            // Entered so far, without dashes.
+    float copied_age_ = 100;
+    std::string problem_, problem_title_;
+
+    // What each menu remembers.
+    bool friends_only_ = false;
+    int slot_ = 0;
+    int skin_filter_ = 0, skin_ = 0, condition_ = 0;
+    float2 turned_;                               // How far the weapon in Skins was dragged round, in degrees.
+    SettingsPage page_ = SettingsPage::kGraphics;
+    int controls_tab_ = 0;
+    Action waiting_ = Action::kCount;             // The action whose key is being chosen.
+    bool waiting_second_ = false;
+    struct OpenList {
+        WidgetId id = 0;
+        Rect at;
+        std::vector<std::string> options;
+        int* value = nullptr;
+        float opened = 0;
+    } list_;
+    std::string note_;
+    float note_age_ = 100;
+
+    // Match.
+    bool scores_ = false;
+    bool covered_ = false;                        // Hunters wait, so nothing on screen may show the map.
+    int last_form_ = -1;
+    float form_age_ = 10;
+    int last_held_ = 0;
+};
+
+// Shared by the menus and the match.
+std::string clock_text(float seconds);            // 2:41
+constexpr size_t kCodeLetters = 24;               // In an invite code, without its dashes.
+
+}  // namespace ph
