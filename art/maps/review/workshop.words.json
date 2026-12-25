@@ -1,0 +1,34 @@
+{
+ "page": {
+  "title": "Toy workshop layout",
+  "about": "a toymaker's attic with a great hall, workrooms, lofts and machine cellars",
+  "heading": "The clockwork toy workshop",
+  "intro": "Map 2 in plain blocks: its places, size and routes. The finished look comes after you're happy with this.",
+  "routesHeading": "Five ways to get away",
+  "routesLead": "Pick one to see it run through the model. Four of them loop back to the hall, and the clock pit is a one-way drop.",
+  "levelsHeading": "Three floors round one great clock",
+  "levelsLead": "The hall is open to the roof, with the clock at one end and the great window at the other. Lofts look down into it, and the machinery runs in the cellars below.",
+  "lookAlt": "The approved attic: warm wooden beams and floorboards, big brass gears, an arched window with sunbeams, bunting and a rocking horse",
+  "lookLead": "The same boards, beams, brass gears, sunbeams and bunting will cover these blocks. The walls and routes stay where they are here.",
+  "questions": ["Does it feel like a giant attic, or like too many rooms?", "Is any place missing, or one too many?", "Do you like the slides, the drop through the clock and the rope bridge?"]
+ },
+ "open": {"view": "upper", "button": "With the roof", "sea": null, "walkFrom": [0, 0.6, 11.6], "walkYaw": 0, "walkLight": 1.7},
+ "levels": [
+  {"floor": "upper", "button": "Galleries and lofts", "name": "Galleries and lofts", "says": "Galleries run round three sides of the hall. The lofts behind them have windows onto it, so you can look across, or jump."},
+  {"floor": "ground", "button": "Main floor", "name": "Great hall and workrooms", "says": "Most of the hiding places are here. Every room has at least two ways out, and a toy castle stands in the middle to run round."},
+  {"floor": "lower", "button": "Cellars", "name": "Machine cellars", "says": "Dim and close, with the works of the clock in the middle. Three stairs, a toy chute and the clock pit connect them to the main floor."}
+ ],
+ "routes": [
+  {"name": "Round the galleries", "says": "Up the west stairs, over the rope bridge and through the train room, then down the toy slide.", "via": [[0, 0, 8.6], [-7.2, 0, 11.9], [-6.9, 3.4, 4.0], [0, 3.4, 0.1], [6.8, 3.4, 2.4], [9.6, 3.4, 6.0], [9.6, 3.4, 12.4], [9.6, 3.4, 5.2], [7.2, 3.4, 5.6], [7.2, 0, 11.9], [0, 0, 8.6]]},
+  {"name": "Under the floor", "says": "Down into the engine room, through the storeroom and back up into the sewing room.", "via": [[0, 0, 8.6], [5.4, 0, -1.0], [7.2, 0, -0.8], [7.0, -3.2, -6.6], [-6.6, -3.2, 1.4], [-11.0, -3.2, 1.6], [-17.8, -3.2, 3.0], [-17.8, 0, 8.8], [-9.6, 0, 4.0], [0, 0, 8.6]]},
+  {"name": "Behind the clock", "says": "Through the paint room and the brush store, behind the pendulum and out past the drawing office.", "via": [[0, 0, 8.6], [-7.2, 0, -6.0], [-10.0, 0, -6.0], [-16.6, 0, -9.4], [-9.4, 0, -12.0], [0, 0, -10.8], [9.4, 0, -12.0], [10.2, 0, -6.6], [7.2, 0, 0.6], [0, 0, 8.6]]},
+  {"name": "The toy chute", "says": "Slide from the shop to the packing room, then back up through the library.", "via": [[0, 0, 8.6], [9.6, 0, 12.5], [17.6, 0, 9.6], [17.6, -3.2, 4.8], [17.8, -3.2, 2.4], [17.8, 0, -3.8], [9.6, 0, 0.6], [0, 0, 8.6]]},
+  {"name": "The clock pit", "says": "A last-second escape. Drop onto the great gear and down into the engine room. You can't climb back.", "via": [[0, 0, 8.6], [0, 0, -2.4], [0, -1.6, -4.1, "jump"], [-2.6, -3.2, -3.4, "jump"], [-6.6, -3.2, 1.4]]}
+ ],
+ "facts": [
+  ["38 × 28 m", "About six seconds to sprint from one side to the other."],
+  ["3 floors", "Lofts and galleries, the main floor, and the machine cellars."],
+  ["300 objects", "About that many each round, mixed up every time, so nobody can learn them by heart."],
+  ["Even odds", "Hunters win about half the rounds when the computer plays both sides."]
+ ]
+}

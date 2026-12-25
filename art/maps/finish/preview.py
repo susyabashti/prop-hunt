@@ -1,0 +1,124 @@
+"""Pictures of a finished map, in the light of the approved art book, with some of its props standing in it.
+
+    python art/maps/finish/preview.py village MAP.glb OUT [view ...]
+
+SCALE and SPP in the environment make quick, small pictures.
+"""
+import importlib
+import json
+import math
+import os
+import random
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, "..", "..", "..")
+sys.path[:0] = [HERE, os.path.dirname(HERE), os.path.join(HERE, "..", "..", "props")]
+
+import bpy  # noqa: E402
+from kit import build, setting  # noqa: E402
+from settings.render import finish  # noqa: E402
+
+sys.path.insert(0, os.path.dirname(HERE))  # The maps, before the folders of props that have the same names.
+
+VIEWS = {  # Eye, what it looks at, both in the map's own metres, and the lens in mm.
+    "village": {
+        "square": ((8.8, 2.0, 1.5), (-3.0, 2.3, -5.0), 18), "tavern": ((2.5, 1.62, 3.6), (-9.5, 2.3, -1.2), 24), "arcade": ((-3.6, 1.62, 1.0), (-2.0, 2.4, -11.0), 22),
+        "bakery": ((1.4, 1.62, 3.0), (12.0, 2.2, -4.0), 24), "lane": ((-8.5, -1.4, 14.6), (4.0, -1.2, 11.5), 22), "sea": ((-1.0, 5.0, -12.2), (2.0, .5, 14.0), 20),
+        "taproom": ((-11.0, 1.62, 4.6), (-19.0, 1.2, -.4), 18), "cellar": ((-11.0, -1.4, 9.6), (-18.5, -2.0, -.5), 18), "loft": ((-10.6, 5.0, 4.6), (-18.0, 4.2, -1.0), 18),
+        "alley": ((8.4, 1.62, -16.2), (-6.0, 2.3, -17.0), 22), "court": ((11.0, 1.62, -17.0), (17.5, 1.9, -9.8), 20), "potter": ((13.0, 1.62, 9.6), (19.0, 1.5, 2.0), 20),
+        "yard": ((-13.0, 1.62, -14.0), (-18.0, 1.8, -8.0), 20), "roof": ((13.0, 5.0, -1.2), (18.0, 4.3, -8.0), 20), "gallery": ((-11.0, 5.0, -12.0), (6.0, 4.6, -13.2), 20),
+        "wash": ((4.2, -1.4, 9.4), (9.0, -2.2, 3.6), 18), "above": ((24, 26, 27), (-1, 0, -2), 30), "cobbles": ((-2.2, 1.5, 3.0), (-.6, 0, 1.0), 40), "terrace": ((-10.2, 1.62, 9.9), (-17.0, 1.2, 6.2), 20),
+        "bakehouse": ((17.3, 1.62, -1.2), (19.4, 1.1, -6.2), 18), "fountain": ((-2.4, 1.5, 2.2), (1.2, 1.0, -1.2), 30), "flowers": ((-7.0, 2.0, 4.6), (-9.5, 1.3, 4.2), 40),
+        "eaves": ((-7.2, 4.6, 5.2), (-9.5, 5.6, 2.2), 30), "stalls": ((-1.8, 1.62, -3.4), (-6.5, 1.2, -6.0), 26)},
+    "workshop": {
+        "hall": ((-4.6, 5.0, -8.8), (1.5, 3.2, 8.0), 18), "clock": ((3.2, 2.2, 12.6), (-.6, 4.0, -8.0), 20), "castle": ((-5.4, 1.62, 9.2), (1.0, 1.4, 3.0), 22), "pit": ((3.6, 1.62, -1.8), (-1.0, .2, -6.4), 22),
+        "roof": ((-6.8, 5.0, 3.0), (6.0, 8.4, -4.0), 18), "slide": ((3.0, 1.62, 9.6), (8.0, 2.0, 6.5), 22), "gallery": ((-7.0, 5.0, 5.4), (-5.8, 4.8, -9.0), 20), "window": ((0, 5.0, .1), (.6, 4.6, 13.6), 20),
+        "paint": ((-9.2, 1.62, 1.0), (-16.0, 1.2, -6.4), 18), "sewing": ((-17.4, 1.62, 4.6), (-10.4, 1.1, 12.0), 18), "brushes": ((-9.2, 1.62, -10.2), (-17.0, 1.4, -12.4), 18), "behind": ((7.2, 1.62, -11.0), (-4.0, 1.3, -12.6), 18),
+        "office": ((9.2, 1.62, -6.8), (16.5, 1.2, -12.4), 18), "library": ((9.2, 1.62, -5.0), (15.0, 1.2, 1.8), 18), "shop": ((9.4, 1.62, 12.8), (15.5, 1.0, 6.2), 18),
+        "kites": ((-9.4, 5.0, .2), (-15.0, 5.4, -9.0), 18), "theatre": ((-10.0, 5.0, 3.0), (-16.6, 4.6, 12.4), 20), "clockroom": ((7.2, 5.0, -13.0), (-3.0, 4.6, -11.2), 18), "beds": ((17.6, 5.0, -6.2), (10.6, 4.2, -13.0), 18),
+        "inventor": ((9.2, 5.0, 2.0), (15.6, 5.2, -3.4), 18), "trains": ((9.0, 5.0, 12.6), (15.6, 4.0, 6.4), 18),
+        "engine": ((-5.0, -1.58, -3.4), (1.2, -1.5, -7.0), 18), "store": ((-10.0, -1.6, -6.2), (-16.6, -2.2, 3.0), 18), "boiler": ((10.0, -1.6, -5.2), (17.0, -2.1, -7.6), 18), "packing": ((10.8, -1.6, -2.0), (15.6, -2.2, 8.6), 18),
+        "above": ((26, 34, 30), (0, 0, 0), 30)},
+    "harbor": {
+        "quay": ((9.4, 2.0, 3.6), (-8.0, 1.9, -1.0), 20), "ship": ((-12.6, 1.9, 13.6), (0.5, 1.8, 4.6), 20), "deck": ((5.6, 2.62, 8.4), (-6.0, 3.0, -1.0), 20), "pier": ((-11.8, 1.62, 3.0), (-12.6, 1.2, 15.0), 20),
+        "tower": ((-8.4, 1.8, 12.4), (-18.2, 2.8, 12.6), 22), "market": ((2.6, 1.62, 1.4), (9.2, 1.5, -4.6), 20), "yard": ((.6, 1.62, 1.2), (.2, 1.8, -8.0), 20), "stalls": ((11.8, 1.62, -8.8), (4.6, 1.0, -3.0), 18),
+        "tavern": ((-3.4, 1.62, -2.2), (-10.4, 1.3, -5.6), 18), "kitchen": ((-7.4, 1.62, -9.0), (-12.2, 1.1, -7.6), 18), "rum": ((-2.6, -1.6, -.4), (-11.4, -2.0, -6.2), 18), "tunnel": ((-3.0, -1.6, -4.7), (6.0, -2.0, -4.7), 20),
+        "ice": ((10.4, -1.38, -1.8), (4.2, -2.2, -8.6), 18), "sands": ((-8.8, -1.5, 3.2), (4.0, -1.6, 10.0), 18), "under": ((13.4, -1.38, 2.4), (3.4, -1.4, 8.6), 18), "hold": ((5.0, -.8, 8.4), (-5.6, -1.2, 5.4), 18),
+        "cabin": ((-3.0, 2.62, 8.4), (-6.4, 2.1, 5.6), 18), "quarterdeck": ((-6.0, 5.02, 8.8), (0.4, 5.0, -2.0), 20), "bunks": ((-7.9, 5.02, -2.2), (-10.4, 4.0, -8.6), 18), "best": ((-3.2, 5.02, -2.1), (-6.6, 4.2, -8.6), 18),
+        "loft": ((10.6, 5.02, -9.0), (4.6, 4.8, -3.4), 18), "shed": ((20.2, 1.62, 1.3), (15.0, 1.8, -7.4), 18), "slip": ((17.2, -1.4, 9.0), (17.2, .8, -6.0), 20), "office": ((-16.8, 1.62, -8.8), (-20.6, 1.2, -3.2), 18),
+        "signal": ((-16.6, 5.02, -9.0), (-20.0, 4.8, 6.0), 20), "lane": ((-15.6, 1.62, -11.4), (0, 1.8, -12.2), 20), "smoke": ((2.0, 1.62, -11.9), (-2.0, 1.7, -12.6), 18), "bait": ((5.4, 1.62, 13.6), (9.0, 1.2, 14.6), 18),
+        "lamproom": ((-16.9, 5.02, 11.4), (-19.0, 4.8, 14.6), 20), "above": ((26, 34, 34), (0, 0, 0), 30), "bay": ((-4.0, 1.8, 14.6), (-30.0, 3.0, 70.0), 24), "town": ((2.0, 5.0, 14.0), (-3.0, 5.0, -14.0), 18)}}
+DIM = {"village": {"taproom": 2.3, "cellar": 2.4, "loft": 1.4, "wash": 1.8, "bakehouse": 2.6, "potter": .5},  # How much longer the picture is lit, where it is dark.
+       "workshop": {"hall": 1.8, "clock": 1.8, "castle": 1.8, "pit": 2, "roof": 1.6, "slide": 1.8, "gallery": 1.8, "window": 1, "kites": 2, "theatre": 2, "clockroom": 2.4, "beds": 2, "inventor": 2, "trains": 2,
+                    "paint": 2.2, "sewing": 2.2, "brushes": 2.4, "behind": 2.6, "office": 2.4, "library": 2.4, "shop": 2.2, "engine": 2.8, "store": 2.8, "boiler": 2.6, "packing": 2.8},
+       "harbor": {"stalls": 1.4, "tavern": 2.0, "kitchen": 2.2, "rum": 2.6, "tunnel": 2.6, "ice": 2.4, "under": .8, "sands": .5, "hold": 2.4, "cabin": 2.0, "bunks": 2.2, "best": 2.2, "loft": 1.9, "shed": 1.6, "slip": .6,
+                  "office": 1.8, "smoke": 2.0, "bait": 1.6}}
+
+
+def turned(p):
+    return p[0], -p[2], p[1]
+
+
+def from_the_front(m):
+    """The game draws surfaces from the front only, so whatever faces the wrong way must be missing here too."""
+    t = m.node_tree
+    out = next(n for n in t.nodes if n.type == "OUTPUT_MATERIAL")
+    surface = out.inputs["Surface"].links[0].from_socket
+    mix, clear, side = (t.nodes.new("ShaderNode" + n) for n in ("MixShader", "BsdfTransparent", "NewGeometry"))
+    t.links.new(side.outputs["Backfacing"], mix.inputs[0])
+    t.links.new(surface, mix.inputs[1])
+    t.links.new(clear.outputs[0], mix.inputs[2])
+    t.links.new(mix.outputs[0], out.inputs["Surface"])
+
+
+def main(name, model, out, wanted):
+    layout = importlib.import_module(name).build()
+    s = build.reset()
+    bpy.ops.import_scene.gltf(filepath=model)
+    for m in bpy.data.materials:
+        if m.use_nodes and m.name not in ("foliage", "Grass", "clear", "fall", "net"):
+            from_the_front(m)
+    # Props stand where a round could put them.
+    folder = os.path.join(ROOT, "content", "props", name)
+    q = random.Random(4)
+    props = json.load(open(os.path.join(folder, "props.json")))["props"]
+    places = {}
+    for spot in layout.spots:
+        fits = [p for p in props if p["tier"] in spot["tiers"]]
+        p = q.choice(fits)
+        x, y, z = spot["at"]
+        places.setdefault(p["id"], []).append((*turned((x, y - .35, z)), -spot["yaw"] + q.uniform(-20, 20)))
+        if min(spot["tiers"]) < 3 and q.random() < .8:
+            a, t = q.uniform(0, 6.28), q.choice([p for p in props if p["tier"] == 3])
+            places.setdefault(t["id"], []).append((*turned((x + 1.0 * math.cos(a), y - .35, z + 1.0 * math.sin(a))), q.uniform(0, 360)))
+    if not os.environ.get("BARE"):
+        for slug, where in places.items():
+            setting.load_prop(os.path.join(folder, slug + ".glb"), where)
+    setting.light(s, azimuth=180 - layout.sun_heading, clouds=(.35, .2, 0))
+    for l in layout.lamps:
+        data = bpy.data.lights.new("lamp", "POINT")
+        data.energy, data.shadow_soft_size = 26 * l["strength"] * (l["radius"] / 5) ** 2, .06
+        data.color = [((int(l["colour"][i:i + 2], 16) / 255 + .055) / 1.055) ** 2.4 for i in (1, 3, 5)]
+        ob = bpy.data.objects.new("lamp", data)
+        ob.location = turned(l["at"])
+        ob.visible_shadow = True
+        s.collection.objects.link(ob)
+    for o in bpy.data.objects:  # Lamp glass must not hold its own light in.
+        if o.type == "MESH" and any(m and m.name.split(".")[0] in ("glow", "flame", "ember", "clear") for m in o.data.materials):
+            o.visible_shadow = False
+    if name in DIM and name != "village":  # Indoors the game brightens the picture, as eyes do. An even light in every corner stands in for that.
+        s.cycles.use_fast_gi, s.cycles.fast_gi_method, s.cycles.ao_bounces_render = True, "ADD", 2
+        s.world.light_settings.ao_factor, s.world.light_settings.distance = .10, 2.5
+    scale, spp = float(os.environ.get("SCALE", 1)), int(os.environ.get("SPP", 48))
+    os.makedirs(out, exist_ok=True)
+    for view in wanted or VIEWS[name]:
+        eye, at, lens = VIEWS[name][view]
+        dim = DIM.get(name, {}).get(view, 0)
+        setting.picture(s, "/tmp/preview.png" if not os.environ.get("TAG") else f"/tmp/preview{os.environ['TAG']}.png", turned(eye), turned(at), lens, (int(1600 * scale), int(900 * scale)), spp, .75 + dim)
+        finish(s.render.filepath, os.path.join(out, view + ".webp"))
+        print("view", view, flush=True)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:])

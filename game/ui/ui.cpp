@@ -450,7 +450,7 @@ void Ui::hints(float x, float y, const std::vector<Hint>& all, Align align) {
     float width = -26;
     for (const Hint& h : all)
         if (!chip(h).empty()) width += key_chip_width(chip(h)) + 9 + paint.measure(h.does, t) + 26;
-    if (align == Align::kCentre) x -= width * 0.5f;
+    if (align != Align::kLeft) x -= align == Align::kCentre ? width * 0.5f : width;
     for (const Hint& h : all) {
         if (chip(h).empty()) continue;
         key_chip(x, y, chip(h), pad);
@@ -478,6 +478,10 @@ float Ui::text_within(std::string_view s, float x, float y, float width, TextSty
     const float height = paint.line_height(style), size = max(style.size * width / full, min(style.size, 13.f));
     style.size = size;
     y += (height - paint.line_height(style)) * 0.5f;
+    return paint.text(shortened(s, width, style), x, y, style);
+}
+
+std::string Ui::shortened(std::string_view s, float width, const TextStyle& style) const {
     std::string shorter(s);
     while (shorter.size() > 1 && paint.measure(shorter, style) > width) {
         size_t cut = shorter.size() - 1;
@@ -487,7 +491,7 @@ float Ui::text_within(std::string_view s, float x, float y, float width, TextSty
         while (!shorter.empty() && shorter.back() == ' ') shorter.pop_back();
         shorter += "…";
     }
-    return paint.text(shorter, x, y, style);
+    return shorter;
 }
 
 void Ui::dashed_box(Rect r, float radius, float width, float dash, Colour c) {

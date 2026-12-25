@@ -3,14 +3,17 @@
 namespace ph {
 namespace {
 
+// How suspicious something has to be before a Hunter goes after it. With this and the numbers in Bot::hunt(),
+// Hunters and Props of the same skill win about as many rounds each. tools/bot_matches.cpp measures that.
+constexpr float kSuspicious = 1.6f;
+
 bool in_the_open(const Match& match, float3 from, float3 to, uint32_t target) {
     const float3 way = to - from;
     const float distance = length(way);
     if (distance < 0.2f) return true;
     Skip skip;
     skip.self = target;
-    RayHit hit;
-    return !match.solids().ray(from, way / distance, distance - 0.05f, skip, hit);
+    return match.solids().clear(from, way / distance, distance - 0.05f, skip);
 }
 
 float3 middle_of(const Object& o) { return o.pose.position + rotate(o.pose.turn, {0, form_table()[o.form].size.y * 0.5f, 0}); }
@@ -22,6 +25,7 @@ Input Bot::think(const Match& match, int player) {
     const Player& p = match.players()[size_t(player)];
     const Actor& me = p.actor;
     if (!me.alive) return in;
+    player_ = player;
     if (round_ != match.round().round) {
         round_ = match.round().round;
         start_round(match, me);
@@ -50,11 +54,19 @@ void Bot::start_round(const Match& match, const Actor& me) {
     whistled_ = 0;
 }
 
-void Bot::go_to(const Actor& me, float3 where) {
+void Bot::go_to(const Match& match, const Actor& me, float3 where) {
     goal_ = where;
-    path_ = paths_->find(me.motion.position, where);
+    // Loose objects, decoys and Props alike. What it can step over does not count.
+    std::vector<Paths::Thing> things;
+    things.reserve(match.objects().size());
+    const uint32_t self = match.around(player_).self;
+    for (const Object& o : match.objects())
+        if (o.id != self) things.push_back({o.pose, form_table()[o.form].size});
+    path_ = paths_->find(me.motion.position, where, things);
     step_ = 0;
+    nearing_ = size_t(-1);
     stuck_ = 0;
+    planned_ = match.now();
 }
 
 void Bot::look_at(float3 eye, float3 target, float quickness) {
@@ -65,7 +77,28 @@ void Bot::look_at(float3 eye, float3 target, float quickness) {
     pitch_ += (pitch - pitch_) * follow;
 }
 
-bool Bot::follow(const Actor& me, Input& in, bool sprint) {
+float Bot::way_round(const Match& match, const Actor& me, float3 way, float left) const {
+    const bool hunter = me.team == Team::kHunters;
+    const ShapeId shape = hunter ? hunter_shape() : ShapeId(me.form);
+    const Pose from{me.motion.position + float3(0, Gait().step_up + 0.03f, 0), hunter ? Quat{} : me.turn};
+    Skip skip;
+    skip.living = true;
+    skip.self = match.around(player_).self;
+    skip = skip_overlapping(match.solids(), shape, from, skip);
+    const float ahead = min(1.1f, left);
+    // Straight on if possible, then ever further round, on the side it has already chosen first.
+    const float side = side_;
+    float best = 0, furthest = -1;
+    for (float turn : {0.f, 0.45f, -0.45f, 0.9f, -0.9f, 1.35f, -1.35f, 1.9f, -1.9f}) {
+        SweepHit hit;
+        const float3 there = rotate(turned_by(turn * side), way);
+        if (!match.solids().sweep(shape, from, there * ahead, skip, hit)) return turn * side;
+        if (hit.distance > furthest + 0.1f) furthest = hit.distance, best = turn * side;
+    }
+    return best;
+}
+
+bool Bot::follow(const Match& match, const Actor& me, Input& in, bool sprint) {
     const float3 at = me.motion.position;
     while (step_ < path_.size()) {
         const float3 left = path_[step_] - at;
@@ -74,15 +107,31 @@ bool Bot::follow(const Actor& me, Input& in, bool sprint) {
         ++step_;
     }
     if (step_ >= path_.size()) return true;
-    const float3 way = normalize(float3(path_[step_].x - at.x, 0, path_[step_].z - at.z));
+    const float3 straight(path_[step_].x - at.x, 0, path_[step_].z - at.z);
+    const float left = length(straight);
+    // Fell off the way, or gets no closer to the next point: look for another one from here.
+    if (step_ != nearing_ || left < nearest_ - 0.15f) nearing_ = step_, nearest_ = left, nearer_ = match.now();
+    const Tick waited = match.now() - nearer_;
+    if (abs(path_[step_].y - at.y) > 1.3f || left > 3 || waited > Tick(ticks(2.5f))) return true;
+    if (waited > Tick(ticks(0.9f))) {
+        // Furniture all across the way. Over it, then.
+        steer_ = 0;
+        if (waited % 45 < 3) in.buttons |= kJump;
+    } else if (match.now() - looked_ >= 6) {
+        looked_ = match.now();
+        steer_ = way_round(match, me, normalize(straight), left);
+        if (steer_ != 0) side_ = steer_ < 0 ? -1.f : 1.f;
+        if (steer_ != 0 && step_ + 1 == path_.size() && left < 1.4f) return true;  // Next to what it came to see.
+    }
+    const float3 way = rotate(turned_by(steer_), normalize(straight));
     const float3 forward(-sin(yaw_), 0, -cos(yaw_)), right(cos(yaw_), 0, -sin(yaw_));
     float2 stick(dot(way, right), dot(way, forward));
 
-    // Something is in the way: hop, then step aside, then find another way.
+    // Still stuck: hop once in a while, step aside, then find another way.
     const float moved = length(at - last_at_);
     last_at_ = at;
     stuck_ = moved < 0.012f ? stuck_ + kStepSeconds : max(0.f, stuck_ - kStepSeconds * 2);
-    if (stuck_ > 0.2f && int(stuck_ * 60) % 24 == 0) in.buttons |= kJump;
+    if (stuck_ > 0.3f && int(stuck_ * 60) % 60 == 20) in.buttons |= kJump;
     if (stuck_ > 0.5f) {
         const float side = int(stuck_ * 2) & 1 ? 0.9f : -0.9f;
         stick = float2(stick.x * 0.4f + stick.y * side, stick.y * 0.4f - stick.x * side);
@@ -109,8 +158,8 @@ void Bot::hunt(const Match& match, const Actor& me, Input& in) {
         // Ears give a direction and a rough distance, not a spot on the floor.
         const float blur = 1.6f + length(nearest_whistle->at - eye.at) * 0.3f * (1.4f - skill_);
         const float3 heard = nearest_whistle->at + float3{random() - 0.5f, 0, random() - 0.5f} * (2 * blur);
-        for (auto& [id, m] : seen_) m.suspicion += (0.5f + 0.7f * skill_) * exp(-dot(m.at - heard, m.at - heard) / (2 * blur * blur));
-        if (!sure_ && random() < 0.6f && length(heard - eye.at) > 5) go_to(me, heard);
+        for (auto& [id, m] : seen_) m.suspicion += (0.3f + 0.55f * skill_) * exp(-dot(m.at - heard, m.at - heard) / (2 * blur * blur));
+        if (!sure_ && random() < 0.6f && length(heard - eye.at) > 5) go_to(match, me, heard);
     }
     for (const Event& e : match.events()) {
         if (e.what == What::kImpact && e.object && e.object == target_ && &match.players()[e.player].actor == &me) {
@@ -133,12 +182,20 @@ void Bot::hunt(const Match& match, const Actor& me, Input& in) {
         const float3 at = middle_of(o), way = at - eye.at;
         const float distance = length(way);
         if (distance > 26 || dot(normalize(way), forward) < 0.5f || !in_the_open(match, eye.at, at, o.id)) continue;
-        auto [entry, is_new] = seen_.try_emplace(o.id, Memory{at, false, 0.2f + random() * 0.5f});
+        auto [entry, is_new] = seen_.try_emplace(o.id, Memory{at, false, 0.2f + random() * 0.5f, 0});
         Memory& m = entry->second;
+        const bool watched = match.now() - m.when < 20;
+        if (!is_new && !watched && length(at - m.at) > 0.5f) {
+            // It went somewhere else out of sight. Nobody could tell that this is the same thing, only that it is new here.
+            m = {at, false, 0.2f + random() * 0.5f, 0};
+            is_new = true;
+        }
+        m.when = match.now();
         if (is_new && match.now() - match.round().stage_began > Tick(ticks(12))) m.suspicion += 0.3f;
         const float moved = length(at - m.at);
         if (moved > 0.04f) {
-            m.suspicion += moved * (6 + 10 * skill_);  // Barrels do not walk.
+            // Barrels do not walk. But far off, or at the edge of what it sees, that is easy to miss.
+            m.suspicion += moved * (2 + 5 * skill_) * saturate(1.2f - distance / 20) * saturate(dot(normalize(way), forward) * 2 - 0.9f);
             m.cleared = false;
         }
         if (o.sways && distance < 9) m.suspicion += 0.02f * skill_;
@@ -149,7 +206,7 @@ void Bot::hunt(const Match& match, const Actor& me, Input& in) {
     const Object* target = target_ ? match.object(target_) : nullptr;
     if (target_ && !target) {
         // It popped or changed. Look where it was.
-        if (sure_) go_to(me, last_known_);
+        if (sure_) go_to(match, me, last_known_);
         target_ = 0;
         sure_ = false;
     }
@@ -159,7 +216,7 @@ void Bot::hunt(const Match& match, const Actor& me, Input& in) {
         const bool idle = match.now() >= next_check_;  // Time for a shot at something that only might be a Prop.
         for (const auto& [id, m] : seen_) {
             const Object* o = match.object(id);
-            if (!o || m.cleared || (m.suspicion < 1 && !idle)) continue;
+            if (!o || m.cleared || (m.suspicion < kSuspicious && !idle)) continue;
             const float distance = length(m.at - eye.at);
             const float score = m.suspicion * 2 + 3.f / (2 + distance) + 0.15f * float((id * 7 + uint32_t(random_)) % 8) / 8;
             if (score > best && distance < 24) best = score, target_ = id;
@@ -174,10 +231,12 @@ void Bot::hunt(const Match& match, const Actor& me, Input& in) {
 
     bool visible = false;
     if (target) {
-        const float3 at = middle_of(*target);
-        const float distance = length(at - eye.at);
+        // Out of sight it is where it was last seen, as far as anyone knows.
+        float3 at = middle_of(*target);
         visible = !blind && in_the_open(match, eye.at, at, target_);
         if (visible) last_known_ = at;
+        else at = seen_[target_].at;
+        const float distance = length(at - eye.at);
         const float reach = me.weapon().slot == WeaponSlot::kMelee ? 1.3f : me.weapon().pellets > 1 ? 6.f : 13.f;
         if (match.now() % 20 == 0) wobble_ = float2{random() - 0.5f, random() - 0.5f} * (0.9f * (1.2f - skill_));
         const float3 size = form_table()[target->form].size;
@@ -200,14 +259,14 @@ void Bot::hunt(const Match& match, const Actor& me, Input& in) {
         }
         if (visible && distance < reach * 0.8f && !sure_) {
             path_.clear();
-        } else if (path_.empty() || length(goal_ - at) > 1.5f) {
-            go_to(me, at);
+        } else if (match.now() - planned_ > 20 && (path_.empty() || length(goal_ - at) > 1.5f)) {
+            go_to(match, me, at);
         }
     }
-    if (!target && (path_.empty() || step_ >= path_.size())) go_to(me, paths_->anywhere(uint32_t(random() * 1e6f)));
+    if (!target && match.now() - planned_ > 20 && (path_.empty() || step_ >= path_.size())) go_to(match, me, paths_->anywhere(uint32_t(random() * 1e6f)));
     if (!path_.empty() && step_ < path_.size()) {
         if (!visible) look_at(eye.at, path_[std::min(path_.size() - 1, step_ + 2)] + float3(0, 1.1f, 0), 6);
-        if (follow(me, in, !visible)) path_.clear();
+        if (follow(match, me, in, !visible)) path_.clear();
     }
     const Weapon& w = me.weapon();
     if (w.magazine && me.loaded[me.slot] < w.magazine / 3 && !(in.buttons & kFire)) in.buttons |= kReload;
@@ -259,7 +318,7 @@ void Bot::hide(const Match& match, const Player& player, Input& in) {
             if (spot.at.y > 1 && spot.at.y < 2) score -= 20;  // Shelves need a jump that bots cannot make.
             if (score > best_score) best_score = score, best = at;
         }
-        go_to(me, best);
+        go_to(match, me, best);
     };
 
     if (stage == Stage::kHiding && !me.chosen && waited > patience_) {
@@ -280,7 +339,7 @@ void Bot::hide(const Match& match, const Player& player, Input& in) {
                 break;
             }
             if (!path_.empty() && step_ < path_.size()) look_at(eye, path_[std::min(path_.size() - 1, step_ + 1)] + float3(0, 0.3f, 0), 10);
-            const bool there = path_.empty() || follow(me, in, plan_ == Plan::kFlee || nearest < 1e8f || waited > 4);
+            const bool there = path_.empty() || follow(match, me, in, plan_ == Plan::kFlee || nearest < 1e8f || waited > 4);
             if (plan_ == Plan::kFlee) {
                 if (nearest < 6 && me.flashes > 0 && me.pause <= 0) press(kFlash);
                 else if (nearest > 1e8f && waited > 0.8f && me.pause <= 0 && me.changes > 0 && random() < 0.05f) press(kChange);

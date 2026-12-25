@@ -31,6 +31,10 @@ public:
 
     int most() const { return int(shown_.size()); }
 
+    // Makes what is in a slot partly see-through, for things between the camera and what it looks at. 1 is all there
+    // and 0 is gone, but its shadow stays. It keeps this until told otherwise, or until show() gets another form.
+    void fade(Scene& scene, int slot, float there);
+
 private:
     struct Part {
         uint32_t mesh, material;

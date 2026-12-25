@@ -39,16 +39,17 @@ shared.
 | `game/core` | Maths, reading JSON | First version |
 | `game/assets` | Loads finished models from `.glb` files | First version |
 | `game/anim` | Plays and blends animations | First version |
-| `game/sim` | The rules, movement, weapons and bots, advanced in fixed steps | Complete match, on a stand-in map |
+| `game/sim` | The rules, movement, weapons and bots, advanced in fixed steps | Complete match |
 | `game/play` | One player's side of a match: what the app starts, feeds and draws, and their weapon and hands | First version |
 | `game/scene` | Meshes, materials, lights, and the greybox test scene | First version |
 | `game/render` | Lighting settings, camera, and the material maths shared with the GPU | First version |
 | `game/net` | Online play: server, player side, and what each player may know | First version |
-| `game/audio` | Which sounds play, where, and how they are filtered | Not started |
+| `game/audio` | [Which sounds play, where, and how they are mixed](audio.md) | First version, not yet connected on the Mac |
 | `platforms/common` | What every platform shares but has to call the operating system: sockets, invite codes | First version |
 | `platforms/server` | `prop-server`, a match server without a screen | First version |
 | `platforms/macos/app` | Window, menus, keyboard, mouse and controller input | First version |
 | `platforms/macos/metal` | Metal renderer and shaders | First version |
+| `platforms/macos/audio` | Hands the mixed sound to the Mac | First version |
 
 ## Two clocks
 
@@ -58,12 +59,31 @@ shared.
   between the last two simulation steps. Looking around uses the newest mouse movement directly,
   so aiming never waits for a simulation step.
 
+**The same input gives the same match on every system.** Three habits keep it that way: shared code uses
+`sin`, `exp` and the like from `core/math.h` and never those of `std::`, which round differently from
+system to system. The compiler may not fuse a multiplication and an addition into one step. And random
+numbers are drawn one at a time, never as arguments of the same call. `ctest` prints a number for a match
+between bots, which has to be the same everywhere.
+
+## From the menus into a match
+
+| Part | What it does |
+| :--- | :--- |
+| `game/ui/match_flow` | Answers what the player asks for in the menus, runs the session, and fills in the two states the interface shows |
+| `game/play/session` | One player's side of a match. The app hands it what the player did and reads back what to draw |
+| `game/play/match_scene` | Keeps a scene in step with the session: objects, Hunters, the weapon in hand, effects and light |
+| `platforms/common/network/services` | Opens a match to friends and reaches theirs |
+| `platforms/macos/app/match_world` | Makes the map's scene and renderer in the background, while the menus stay on screen |
+
+Nobody has to play before their map is there. Until then the player counts as not ready, and the lobby
+stays open.
+
 ## One frame
 
 | Order | Pass | What it does | Where the look is defined |
 | :--- | :--- | :--- | :--- |
 | 1 | Bending | Works out this frame's shape for Hunters, gloved hands and faces that are about to be drawn | The model's bones and expressions |
-| 2 | Sun shadows | Four cascades with edges that soften with distance. Shadows of things that never move are kept, and only what moves is redrawn | `game/render` settings |
+| 2 | Sun shadows | Four cascades with edges that soften with distance. Shadows of everything at rest are kept, and only what moves is redrawn | `game/render` settings |
 | 3 | Depth and normals | Surface positions at half size, for the next pass | |
 | 4 | Ambient occlusion | Grounds every object, including locked Props | Settings |
 | 5 | Sunlit air | God rays and depth haze, worked out on a coarse 3D grid | Settings |
@@ -79,15 +99,30 @@ shared.
   lets skin, clearcoat, cloth and glass each use their own shading.
 - **Bounced light is calculated by tracing rays, then stored.** A grid of points through the map
   records the light arriving there, including colour picked up from awnings and walls. Moving
-  objects read from the same grid. In the greybox it is calculated when the scene loads. For
-  shipped maps it will be calculated once and saved with the map, so every platform shows
-  identical lighting even without ray tracing hardware. There is one saved version for each phase of
+  objects read from the same grid. The build calculates it once for every map and keeps it in
+  `packed-light`, named after everything it depends on, so it is redone only when the map or its shaders
+  change. A scene without a stored copy, such as the greybox, calculates it while loading. Other platforms can
+  read the same files, even without ray tracing hardware. There is one saved version for each phase of
   a match (Hiding, Active Hunt, Final Frenzy), and a change of phase blends between them over about
   four seconds.
 - **The sky lights surfaces with one set of colours and is drawn with another.** The approved shade is
   warm and bright, while the sky the player sees is blue. `game/render/look.cpp` holds both.
+- **The picture brightens indoors, as eyes do.** How much depends on the stored light where the player stands, not on
+  what is on screen, so turning around never makes it pump. The open air keeps the approved look exactly. Two
+  players in the same place see the same brightness, and no corner is ever pure black. `game/render/eye.cpp` holds
+  the numbers.
+- **Scenery beyond the map takes its light from the open sky.** Light is only stored where players can go.
 - **Kept shadows cover a little more than the view.** Each one stays good until the camera has moved
-  through that margin, and at most one is redrawn early in a frame, so the work is spread out.
+  through that margin, and at most one is redrawn early in a frame, so the work is spread out. A prop that has lain
+  still for a quarter of a second is drawn into them too. When something touches it, the maps that show it are
+  corrected one per frame, nearest first.
+- **Blocks of four pixels share what they find out about a soft shadow.** Each pixel looks at the shadow map in eight
+  places, the four look in different ones, and then they compare. That gives smoother edges than the 16 looks each
+  that it replaces, for less time. Where an edge really is sharp they keep their own answers.
+- **Anything can fade out of the picture.** `Instance::fade` below 1 draws only part of an object, in a pattern of
+  dots finer than a pixel. It is for things between the camera and a Prop. The object keeps its shadow.
+- **Material maths uses 16-bit numbers** (`mediump`) wherever that cannot be seen. The shape of a highlight stays at
+  32 bits.
 - **Bending happens once a frame, before anything is drawn.** Shadows, depth and the main pass all read
   the same result, so a Hunter's shadow always matches the Hunter.
 - **The player's own weapon and hands have their own field of view and their own depth range.** They are

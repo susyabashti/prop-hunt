@@ -5,6 +5,8 @@
 
 #include "bot_match.h"
 #include "check.h"
+#include "play/hands.h"
+#include "scene/puppet.h"
 
 using namespace ph;
 
@@ -196,12 +198,179 @@ void shotgun_loads_shell_by_shell() {
     give_weapons(d.h(), d.match.players()[0].loadout);
     d.h().loaded[0] = 2;
     d.step(40);
+    // The first takes 0.35 s longer, because the hand has to leave the pump. Then one lands every 0.48 s.
+    const auto shells_after = [&](int steps) { return d.step(steps), int(d.h().loaded[0]); };
     d.press(0, kReload);
-    d.step(65);
-    CHECK(d.h().loaded[0] == 4, "%d shells after a second", d.h().loaded[0]);
+    CHECK(shells_after(46) == 2 && shells_after(4) == 3, "the first shell came at the wrong time");
+    CHECK(shells_after(24) == 3 && shells_after(6) == 4, "the second shell came at the wrong time");
     d.heard.clear();
     d.press(0, kFire);
     CHECK(d.count(What::kShot) == 1 && d.h().reload_left <= 0, "a reload could not be cut short: %d shots", d.count(What::kShot));
+}
+
+// A gun with a slide that every named clip leaves where it was, except those that say otherwise.
+struct Trial {
+    Scene scene;
+    std::vector<std::string> played;  // Every clip, in the order it started. A shell is a clip of its own.
+    std::unique_ptr<Hands> hands;
+
+    struct Move {
+        const char* name;
+        float length, ready, slide_from, slide_to;  // No slide track when both are 0.
+    };
+    explicit Trial(std::initializer_list<Move> moves) {
+        auto m = std::make_shared<Model>();
+        m->nodes = {{"weapon", -1, {}, 0}, {"slide", 0, {}, 0}};
+        for (const Move& move : moves) {
+            Clip c;
+            c.name = move.name, c.length = move.length;
+            c.events.push_back({0, move.name});
+            if (move.ready > 0) c.events.push_back({move.ready, "ready"});
+            if (move.slide_from != 0 || move.slide_to != 0) {
+                Track t;
+                t.node = 1, t.times = {0, move.length}, t.values = {0, 0, move.slide_from, 0, 0, move.slide_to};
+                c.tracks.push_back(t);
+            }
+            m->clips.push_back(c);
+        }
+        hands = std::make_unique<Hands>(scene, add_model(scene, m));
+    }
+    void update(float seconds) {
+        for (const ClipEvent* e : hands->update(scene, {}, seconds))
+            if (e->name != "ready") played.push_back(e->name);
+    }
+    float slide() const { return scene.puppets[0].pose.joints[1].move.z; }
+    std::string list() const {
+        std::string all;
+        for (const std::string& name : played) all += (all.empty() ? "" : " ") + name;
+        return all;
+    }
+};
+
+// Steps the match and shows the Hunter's hands what happened, as the game does.
+void play(Duel& d, Trial& t, int steps) {
+    for (int i = 0; i < steps; ++i) {
+        const size_t before = d.heard.size();
+        d.step();
+        for (size_t e = before; e < d.heard.size(); ++e)
+            if (d.heard[e].player == d.hunter) t.hands->act(d.heard[e], d.h());
+        t.update(1 / 60.f);
+    }
+}
+
+void hands_load_shell_by_shell() {
+    const auto shotgun = [] {
+        return Trial({{"draw", 0.8f, 0.5f, 0, 0}, {"fire", 0.88f, 0.72f, 0, 0}, {"reload-start", 0.35f, 0, 0, 0}, {"reload", 0.48f, 0.48f, 0, 0}, {"reload-end", 0.6f, 0, 0, 0}, {"reload-end-empty", 0.9f, 0, 0, 0}});
+    };
+    const auto start = [](Duel& d, int shells) {
+        d.match.players()[0].loadout.weapon[0] = uint8_t(find_weapon("remington-870"));
+        give_weapons(d.h(), d.match.players()[0].loadout);
+        d.h().loaded[0] = int16_t(shells);
+        d.step(40);
+        d.heard.clear();
+        d.in[0].buttons = kReload;
+    };
+    {
+        Duel d;
+        Trial t = shotgun();
+        start(d, 3);
+        play(d, t, 2);
+        d.in[0].buttons = 0;
+        play(d, t, 200);
+        CHECK(t.list() == "reload-start reload reload reload reload-end", "three shells played: %s", t.list().c_str());
+    }
+    {
+        Duel d;
+        Trial t = shotgun();
+        start(d, 0);
+        play(d, t, 2);
+        d.in[0].buttons = 0;
+        play(d, t, 300);
+        CHECK(t.list() == "reload-start reload reload reload reload reload reload reload-end-empty", "an empty gun played: %s", t.list().c_str());
+    }
+    {
+        // A shot cuts in, and nothing is left over from the reload.
+        Duel d;
+        Trial t = shotgun();
+        start(d, 3);
+        play(d, t, 2);
+        d.in[0].buttons = 0;
+        play(d, t, 60);
+        d.in[0].buttons = kFire;
+        play(d, t, 1);
+        CHECK(t.hands->clip()->name == "fire", "a shot during a reload shows %s", t.hands->clip()->name.c_str());
+        d.in[0].buttons = 0;
+        play(d, t, 80);
+        CHECK(t.played.back() == "fire", "after the shot came %s", t.list().c_str());
+    }
+    {
+        // The rules can call a reload off without a shot. The hands still finish what they were doing.
+        Trial t = shotgun();
+        Actor a;
+        a.loadout.weapon[0] = uint8_t(find_weapon("remington-870"));
+        a.loaded[0] = 3;
+        Event e;
+        e.what = What::kReload;
+        t.hands->act(e, a);
+        for (int i = 0; i < 120; ++i) t.update(1 / 60.f);
+        CHECK(t.list() == "reload-start reload reload-end", "a reload that was called off played: %s", t.list().c_str());
+    }
+    {
+        // Nothing is lost between two clips, however the frames fall.
+        Trial t = shotgun();
+        t.hands->use(weapon_table()[size_t(find_weapon("remington-870"))]);
+        for (int i = 0; i < 2; ++i) {
+            while (!t.hands->fire()) t.update(0.007f);
+        }
+        while (!t.hands->ready()) t.update(0.007f);
+        t.played.clear();
+        CHECK(t.hands->reload(), "a used gun does not reload");
+        t.update(0.35f + 0.48f + 0.01f);
+        CHECK(t.list() == "reload-start reload" && t.hands->clip()->name == "reload", "one long frame played: %s", t.list().c_str());
+        for (int i = 0; i < 300; ++i) t.update(0.013f);
+        CHECK(t.list() == "reload-start reload reload reload-end" && !t.hands->reload(), "two shells played: %s", t.list().c_str());
+    }
+}
+
+void an_empty_gun_stays_open() {
+    Duel d;
+    d.match.players()[0].loadout.weapon[1] = uint8_t(find_weapon("desert-eagle"));
+    give_weapons(d.h(), d.match.players()[0].loadout);
+    d.in[0].choice = 2;
+    d.step(40);
+    d.in[0].choice = 0;
+    d.h().loaded[1] = 2;
+    d.heard.clear();
+    Trial t({{"draw", 0.5f, 0.28f, 0, 0}, {"inspect", 5, 4.7f, 0, 0}, {"fire", 0.38f, 0, 0.001f, 0}, {"fire-last", 0.38f, 0, 0, -0.05f}, {"reload", 1.9f, 1.7f, 0, 0}, {"reload-empty", 2.2f, 2, -0.05f, 0}});
+    const auto press = [&](uint16_t button, int steps) {
+        d.in[0].buttons = button;
+        play(d, t, 1);
+        d.in[0].buttons = 0;
+        play(d, t, steps);
+    };
+    press(kFire, 30);
+    CHECK(t.list() == "fire" && abs(t.slide()) < 1e-5f, "the first of two shots played: %s, and left the slide at %.3f", t.list().c_str(), t.slide());
+    press(kFire, 30);
+    CHECK(t.list() == "fire fire-last" && abs(t.slide() + 0.05f) < 1e-5f, "the last shot played: %s, and left the slide at %.3f", t.list().c_str(), t.slide());
+    press(kInspect, 60);
+    CHECK(t.played.back() == "inspect" && abs(t.slide() + 0.05f) < 1e-5f, "looking an empty gun over closed it: %.3f", t.slide());
+    press(kReload, 140);
+    CHECK(t.played.back() == "reload-empty" && abs(t.slide()) < 1e-5f, "the reload played: %s, and left the slide at %.3f", t.list().c_str(), t.slide());
+    press(kInspect, 60);
+    CHECK(abs(t.slide()) < 1e-5f, "a loaded gun is open: %.3f", t.slide());
+    press(kFire, 30);
+    press(kReload, 1);
+    CHECK(t.played.back() == "reload", "a round was left, but it played: %s", t.list().c_str());
+
+    // The Final Frenzy makes reloads faster, and nothing else.
+    for (const bool reloading : {true, false}) {
+        Trial f({{"reload", 1.8f, 0, 0, 0}, {"draw", 0.9f, 0, 0, 0}});
+        f.hands->reload_speed = 1.2f;
+        CHECK(reloading ? f.hands->reload() : f.hands->draw(), "could not start");
+        int thousandths = 0;
+        while (!f.hands->ready()) f.update(0.001f), ++thousandths;
+        CHECK(std::abs(thousandths - (reloading ? 1500 : 900)) < 5, "%s took %d ms", reloading ? "a reload of 1.8 s" : "a draw of 0.9 s", thousandths);
+    }
 }
 
 void shots_hit_props_and_tell_them_apart() {
@@ -315,8 +484,88 @@ void props_copy_what_they_point_at() {
         found = form_in_sight(d.p(), d.match.around(1)) == amphora;
     }
     CHECK(found, "the amphora was never under the aim point");
+    // From the far side the amphora is between the camera and the Prop, which is no way to point at something.
+    bool behind = false;
+    for (int deg = -60; deg <= 60; deg += 2) {
+        Actor turned = d.p();
+        turned.yaw = 0;
+        turned.pitch = radians(float(deg));
+        behind |= form_in_sight(turned, d.match.around(1)) >= 0;
+    }
+    CHECK(!behind, "something behind the Prop is under the aim point");
     d.press(1, kCopy);
     CHECK(d.p().form == amphora && d.p().changes == 2, "copied form %d", d.p().form);
+}
+
+// Unless they look down, the aim point is on the world and not on their own body, however large that is.
+void props_see_past_themselves() {
+    Duel d;
+    for (const char* form : {"market-cart", "wine-barrel", "watering-can"}) {
+        if (find_form(form) < 0) continue;
+        d.become(form);
+        const float3 size = form_table()[size_t(d.p().form)].size;
+        for (int turn = 0; turn < 16; ++turn)
+            for (int deg = -10; deg <= 50; deg += 5) {
+                Actor a = d.p();
+                a.yaw = float(turn) * kPi / 8;
+                a.pitch = radians(float(deg));
+                const Eye eye = prop_eye(a, d.match.solids());
+                const float3 at = a.motion.position;
+                bool own = false;
+                for (float far = 0; far < 8; far += 0.05f) {
+                    const float3 p = rotate(inverse(a.turn), eye.at + eye.direction * far - at);
+                    own |= abs(p.x) < size.x / 2 && abs(p.z) < size.z / 2 && p.y > 0 && p.y < size.y;
+                }
+                CHECK(!own, "a %s that turns to %d and looks up %d degrees sees itself", form, turn * 45 / 2, deg);
+            }
+    }
+}
+
+void camera_looks_over_what_is_low_and_behind() {
+    Map m = field();
+    const auto distance = [](Duel& d) {
+        Actor a = d.p();
+        a.yaw = 0;
+        a.pitch = radians(-10);
+        return length(prop_eye(a, d.match.solids()).at - d.prop_middle());
+    };
+    Duel open(quick(), m);
+    open.become("watering-can");
+    // The same place with a counter right behind it.
+    m.solids.push_back({{SolidShape::Kind::kBox, {4, 0.6f, 0.5f}}, {{0, 0, -4.2f}, {}}, Material::kWood});
+    Duel counter(quick(), m);
+    counter.become("watering-can");
+    const Eye eye = prop_eye(counter.p(), counter.match.solids());
+    const float3 way = counter.prop_middle() + float3(0, 0.1f, 0) - eye.at;
+    Skip map_only;
+    map_only.all_bodies = true;
+    CHECK(counter.match.solids().clear(eye.at, normalize(way), length(way), map_only), "the counter hides the Prop");
+    CHECK(distance(counter) > distance(open) * 0.7f, "%.2f m away in the open, %.2f m with a counter behind", distance(open), distance(counter));
+}
+
+void computer_hunters_get_around() {
+    int hunting = 0, pacing = 0;
+    for (uint32_t seed = 1; seed <= 4; ++seed) {
+        BotMatch game(quick(), seed);
+        std::array<float3, kMaxPlayers> lo, hi, last;
+        std::array<float, kMaxPlayers> walked = {};
+        for (int t = 0; t < 60 * 50; ++t) {
+            game.step();
+            const bool fresh = t % 240 == 0;
+            for (size_t i = 0; i < game.bots.size(); ++i) {
+                const Actor& a = game.match.players()[i].actor;
+                const float3 at = a.motion.position;
+                if (!fresh && a.team == Team::kHunters && t % 240 == 239) {
+                    ++hunting;
+                    pacing += walked[i] > 7 && max(hi[i].x - lo[i].x, hi[i].z - lo[i].z) < 2.2f;
+                }
+                if (fresh) lo[i] = hi[i] = last[i] = at, walked[i] = 0;
+                walked[i] += length(at - last[i]);
+                lo[i] = min(lo[i], at), hi[i] = max(hi[i], at), last[i] = at;
+            }
+        }
+    }
+    CHECK(hunting > 100 && pacing * 25 < hunting, "%d of %d times a Hunter walked up and down in one spot for four seconds", pacing, hunting);
 }
 
 void locked_props_hold_perfectly_still() {
@@ -421,7 +670,7 @@ void everything_stands_on_the_ground() {
     };
     size_t fewest = 1000;
     int locked = 0;
-    for (uint64_t seed = 1; seed <= 12; ++seed) {
+    for (uint64_t seed = 1; seed <= 20; ++seed) {
         BotMatch game(Rules{}, uint32_t(seed));
         const Match& m = game.match;
         while (m.round().stage != Stage::kHiding) game.step();
@@ -456,10 +705,15 @@ int main() {
     whistles_keep_time();
     guns_keep_time_and_never_run_out();
     shotgun_loads_shell_by_shell();
+    hands_load_shell_by_shell();
+    an_empty_gun_stays_open();
     shots_hit_props_and_tell_them_apart();
     shots_look_back_in_time();
     form_changes_cost_charges_and_keep_damage();
     props_copy_what_they_point_at();
+    props_see_past_themselves();
+    camera_looks_over_what_is_low_and_behind();
+    computer_hunters_get_around();
     locked_props_hold_perfectly_still();
     flashes_blind_hunters_in_sight();
     hunters_wait_while_props_hide();

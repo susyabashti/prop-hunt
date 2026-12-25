@@ -67,6 +67,7 @@ vertex DepthVertex depth_vertex(uint vid [[vertex_id]], uint iid [[instance_id]]
     out.normal = (f.view * float4(normalize(turn_normal(i.transform, unpack_direction(v.normal))), 0)).xyz;
     out.uv = float2(v.u, v.v);
     out.material = i.material;
+    if (i.flags >> PH_GONE_SHIFT > 127) out.position = float4(0, 0, -1, 1);  // Hardly there any more, so it darkens nothing near it.
     return out;
 }
 fragment float2 depth_fragment(DepthVertex in [[stage_in]]) { return octahedral_encode(unit_or(in.normal, float3(0, 0, 1))); }
@@ -237,8 +238,8 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     s.normal = n;
     s.tangent = unit_or(in.tangent.xyz - n * dot(in.tangent.xyz, n), float3(0));
     s.view = to_eye / eye_distance;
-    s.diffuse = look.base * (1 - metallic);
-    s.f0 = mix(float3(0.04f), look.base, metallic);
+    s.diffuse = mediump3(look.base * (1 - metallic));
+    s.f0 = mediump3(mix(float3(0.04f), look.base, metallic));
     // Tight bevels seen from far away hold many angles in one pixel. Widen the highlight to match,
     // so edges glow steadily and never flicker.
     float3 dx = dfdx(smooth_normal), dy = dfdy(smooth_normal);
@@ -248,9 +249,9 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     s.anisotropy = m.rough_coat.w;
     s.coat = m.rough_coat.y;
     s.coat_roughness = sqrt(sqrt(saturate(sq(sq(m.rough_coat.z)) + spread)));
-    s.sheen = m.sheen.xyz;
+    s.sheen = mediump3(m.sheen.xyz);
     s.sheen_roughness = m.sheen.w;
-    s.subsurface = m.subsurface.xyz;
+    s.subsurface = mediump3(m.subsurface.xyz);
     s.subsurface_strength = m.subsurface.w;
 
     float2 uv = in.position.xy * f.screen.zw;
@@ -258,10 +259,9 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
 
     // Sun.
     float facing = dot(smooth_normal, f.sun_direction.xyz);
-    if (facing > -0.6f * s.subsurface_strength) {
-        float visible = sun_visible(in.world, smooth_normal, view_depth, in.position.xy, t.shadow, f);
-        if (visible > 0) colour += shade_light(s, f.sun_direction.xyz, f.sun_colour.xyz, visible);
-    }
+    bool faces_sun = facing > -0.6f * s.subsurface_strength;
+    float visible = sun_visible(faces_sun, in.world, smooth_normal, view_depth, in.position.xy, t.shadow, f);
+    if (faces_sun && visible > 0) colour += shade_light(s, f.sun_direction.xyz, f.sun_colour.xyz, visible);
     // Lamps.
     for (uint left = in.lamps; left != 0; left &= left - 1) {
         uint i = ctz(left);
@@ -277,13 +277,17 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     if (m.image_use.z > 0) ao = mix(0.35f, 1.f, ao);  // Light finds its way between strands of hair, which that image takes for solid.
     float n_v = max(dot(n, s.view), 1e-3f);
     float3 around = bounce_light(bounce, in.world, n, f);
+    // The darkest corners get a little light from nowhere, so that nobody can hide in pure black.
+    float3 least = f.open_average.xyz * 0.03f;
+    around += least * saturate(1 - luminance(around) / luminance(least));
     // Light also bounces inside a pale crevice, so pale surfaces darken less.
-    float3 a = 2.0404f * s.diffuse - 0.3324f, b = -4.7951f * s.diffuse + 0.6417f, c = 2.7552f * s.diffuse + 0.6903f;
-    float3 soft_ao = max(float3(ao), ((ao * a + b) * ao + c) * ao);
-    float3 ambient = around * s.diffuse * soft_ao;
-    if (s.subsurface_strength > 0) ambient += bounce_light(bounce, in.world, -n, f) * s.subsurface * s.diffuse * (0.25f * s.subsurface_strength);
+    half3 a = 2.0404h * s.diffuse - 0.3324h, b = -4.7951h * s.diffuse + 0.6417h, c = 2.7552h * s.diffuse + 0.6903h;
+    half dim = half(ao);
+    half3 soft_ao = max(half3(dim), ((dim * a + b) * dim + c) * dim);
+    float3 ambient = around * float3(s.diffuse * soft_ao);
+    if (s.subsurface_strength > 0) ambient += bounce_light(bounce, in.world, -n, f) * float3(s.subsurface * s.diffuse * (0.25h * s.subsurface_strength));
     float2 response = environment_response(s.roughness, n_v);
-    float reflect_ao = saturate(pow(n_v + ao, exp2(-16 * s.roughness - 1)) - 1 + ao);
+    float reflect_ao = saturate(pow(n_v + ao, exp2(-16 * float(s.roughness) - 1)) - 1 + ao);
     float3 r = reflect(-s.view, n);
     float3 local_light = bounce_average(bounce, in.world + n * 0.3f, f);
     // Edge light on Hunters. It fades indoors, where nothing bright is behind them.
@@ -292,9 +296,9 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
         colour += shade_light(s, f.rim_direction.xyz, f.rim_colour.xyz, open_air * ao);
     }
     float3 mirrored = reflection_from(in.world, r, s.roughness, local_light, t, f);
-    ambient += mirrored * (s.f0 * response.x + response.y) * reflect_ao;
+    ambient += mirrored * (float3(s.f0) * response.x + response.y) * reflect_ao;
     float sheen_amount = max(s.sheen.x, max(s.sheen.y, s.sheen.z));
-    if (sheen_amount > 0) ambient += s.sheen * around * (sheen_response(s.sheen_roughness, n_v) * ao);
+    if (sheen_amount > 0) ambient += float3(s.sheen) * around * (sheen_response(s.sheen_roughness, n_v) * ao);
     if (s.coat > 0) {
         float cf = (0.04f + 0.96f * fifth_power(1 - n_v)) * s.coat;
         ambient = ambient * (1 - cf) + reflection_from(in.world, r, s.coat_roughness, local_light, t, f) * (cf * reflect_ao);
@@ -327,6 +331,31 @@ fragment ColourOut hole_fragment(SurfaceVertex in [[stage_in]], bool front [[fro
     return {half4(half3(light_surface(in, m, t, lamps, f, pictures)), half(covered))};
 }
 
+// How many of a pixel's four samples a fading object covers. The pattern repeats every 4 x 4 pixels, which gives 64 steps
+// and dots too fine to notice in a tenth of a second.
+inline uint fading_samples(float2 pixel, uint flags) {
+    constexpr uchar kOrder[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
+    uint2 at = uint2(pixel) & 3;
+    float share = 1 - float(flags >> PH_GONE_SHIFT) / 255;
+    uint count = uint(share * 4 + (float(kOrder[at.y * 4 + at.x]) + 0.5f) / 16), turn = (at.x + at.y * 2) & 3;
+    uint mask = (1u << min(count, 4u)) - 1;
+    return ((mask << turn) | (mask >> (4 - turn))) & 15;
+}
+struct FadingOut {
+    half4 colour [[color(0)]];
+    uint samples [[sample_mask]];
+};
+// For anything between the camera and what it looks at, on its way out of the picture or back.
+fragment FadingOut fading_fragment(SurfaceVertex in [[stage_in]], bool front [[front_facing]], const device GpuMaterial* materials [[buffer(0)]],
+                                   const device GpuLight* lamps [[buffer(1)]], constant GpuFrame& f [[buffer(2)]], const device Picture* pictures [[buffer(3)]],
+                                   SurfaceTextures t) {
+    const device GpuMaterial& m = materials[in.material];
+    uint samples = fading_samples(in.position.xy, in.flags);
+    if (samples == 0 || (m.image_use.z > 0 && opacity_at(in.uv, m, pictures) < m.image_use.z)) discard_fragment();
+    if (!front) in.normal = -in.normal;
+    return {half4(half3(light_surface(in, m, t, lamps, f, pictures)), 1), samples};
+}
+
 fragment ColourOut glass_fragment(SurfaceVertex in [[stage_in]], const device GpuMaterial* materials [[buffer(0)]],
                                   const device GpuLight* lamps [[buffer(1)]], constant GpuFrame& f [[buffer(2)]], const device Picture* pictures [[buffer(3)]],
                                   SurfaceTextures t) {
@@ -334,7 +363,7 @@ fragment ColourOut glass_fragment(SurfaceVertex in [[stage_in]], const device Gp
     float3 colour = light_surface(in, m, t, lamps, f, pictures);
     float edge = pow(1 - saturate(abs(dot(unit_or(in.normal, float3(0)), normalize(f.camera_near.xyz - in.world)))), 2.5f);
     float alpha = mix(m.emissive_alpha.w, 0.95f, edge);
-    return {half4(half3(colour), half(alpha))};
+    return {half4(half3(colour), half(alpha * (1 - float(in.flags >> PH_GONE_SHIFT) / 255)))};
 }
 
 struct SkyVertex {

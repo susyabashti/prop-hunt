@@ -69,6 +69,7 @@ struct GpuInstance {
     uint32_t flags;
 };
 
+#define PH_GONE_SHIFT 24  // The highest eight bits say how much of it has faded away, from 0 for nothing to 255.
 #define PH_HUNTER 1   // Gets the edge light. Never set it on a Prop.
 #define PH_IN_HAND 2  // The player's own weapon and hands, drawn over the world.
 
@@ -107,6 +108,7 @@ struct GpuFrame {
     float4 fill_horizon;
     float4 fill_ground;
     float4 fill_glow;
+    float4 open_average;       // rgb: light arriving from all around with nothing in the way
     float4 sky_top;            // The sky as the player sees it.
     float4 sky_low;
     float4 sky_haze;

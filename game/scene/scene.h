@@ -25,6 +25,7 @@ struct Instance {
     float4x4 transform;
     uint32_t mesh = 0;
     uint32_t material = 0;
+    float fade = 1;            // Below 1 only some of its dots are drawn, and at 0 none. Its shadow stays. Only for things that move.
     bool moves = false;        // Moving objects receive stored bounce light but do not add to it.
     bool transparent = false;
     bool casts_shadow = true;  // Off for the ground, which has nothing below it to shade.
@@ -52,7 +53,7 @@ struct SceneModel {
 // A placed model that can move and be animated. Has one instance and one mesh for each part of its model.
 struct Puppet {
     uint32_t model = 0;
-    uint32_t first_instance = 0, first_mesh = 0, first_bone = 0;
+    uint32_t first_instance = 0, first_bone = 0;
     float4x4 place;  // Where it stands in the world.
     Stance pose;
 };

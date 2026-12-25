@@ -20,8 +20,10 @@ private:
     void hunt(const Match& match, const Actor& me, Input& in);
     void hide(const Match& match, const Player& player, Input& in);
     // Walks along the path. Returns true once there.
-    bool follow(const Actor& me, Input& in, bool sprint);
-    void go_to(const Actor& me, float3 where);
+    bool follow(const Match& match, const Actor& me, Input& in, bool sprint);
+    // How far to turn from `way` to get past the objects in front, in radians. Paths only know the map.
+    float way_round(const Match& match, const Actor& me, float3 way, float left) const;
+    void go_to(const Match& match, const Actor& me, float3 where);
     void look_at(float3 eye, float3 target, float quickness);
     float random() {
         random_ ^= random_ << 13;
@@ -33,7 +35,7 @@ private:
     std::shared_ptr<const Paths> paths_;
     uint32_t random_;
     float skill_;
-    int round_ = -1;
+    int round_ = -1, player_ = 0;
     float yaw_ = 0, pitch_ = 0;
 
     std::vector<float3> path_;
@@ -41,12 +43,18 @@ private:
     float3 goal_;
     float3 last_at_;
     float stuck_ = 0;
+    float steer_ = 0, side_ = 1;   // Which side it goes round things on.
+    size_t nearing_ = 0;           // The step it is getting nearer to,
+    float nearest_ = 0;            // how near it has been,
+    Tick nearer_ = 0;              // and when it last got nearer.
+    Tick looked_ = 0, planned_ = 0;
 
     // As a Hunter.
     struct Memory {
         float3 at;
         bool cleared = false;      // Shot it, and it was only scenery.
         float suspicion = 0;
+        Tick when = 0;             // Last seen.
     };
     std::map<uint16_t, Memory> seen_;
     uint16_t target_ = 0;

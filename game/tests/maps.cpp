@@ -21,7 +21,8 @@ const std::string kSmallMap = R"({"format":1,"id":"harbor","name":"Test yard","b
  "spots":[{"at":[1,0,1],"tiers":[1,3],"yaw":45},{"at":[2,0,1]}],
  "spawns":{"hunters":[{"at":[0,0,0],"yaw":90},{"at":[1,0,0]},{"at":[2,0,0]},{"at":[3,0,0]},{"at":[4,0,0]},{"at":[5,0,0]}],
            "props":[{"at":[0,0,5]},{"at":[1,0,5]},{"at":[2,0,5]},{"at":[3,0,5]},{"at":[4,0,5]},{"at":[5,0,5]}]},
- "zones":[{"name":"Yard","sound":"plaza","lo":[-10,-1,-10],"hi":[10,6,10]}]})";
+ "zones":[{"name":"Yard","sound":"plaza","lo":[-10,-1,-10],"hi":[10,6,10]}],
+ "sounds":[{"sound":"fountain","at":[2,1,-3]}]})";
 
 std::string with(const std::string& from, const std::string& to) {
     std::string text = kSmallMap;
@@ -42,6 +43,7 @@ void a_map_reads_as_it_was_written() {
     CHECK(r.spots.size() == 2 && r.spots[0].tiers == 0b101 && r.spots[0].yaw == 45 && r.spots[1].tiers == 0b111, "the spots differ");
     CHECK(r.hunter_spawns.size() == 6 && r.prop_spawns.size() == 6 && std::fabs(r.hunter_spawns[0].yaw - kPi / 2) < 1e-5f, "the starting places differ");
     CHECK(m.lamps.size() == 1 && m.lamps[0].flicker && m.lamps[0].colour.x == 1 && std::fabs(m.lamps[0].colour.y - 0.2159f) < 1e-3f && m.lamps[0].colour.z == 0, "the lamp differs");
+    CHECK(m.sounds.size() == 1 && m.sounds[0].sound == "fountain" && m.sounds[0].at.z == -3, "the sound differs");
     CHECK(m.zones.size() == 1 && m.zones[0].sound == "plaza" && m.reflection_at.y > 0 && m.reflection_hi.x == 10, "the zones or the reflection differ");
 }
 
@@ -67,6 +69,8 @@ void broken_maps_give_a_reason() {
         {"tiers as one number", "\"tiers\":[1,3]", "\"tiers\":5", "spots[0].tiers"},
         {"a spot outside the map", "\"at\":[2,0,1]", "\"at\":[20,0,1]", "spots[1]"},
         {"too few starting places", "{\"at\":[0,0,5]},", "", "spawns.props"},
+        {"a sound without a name", "\"sound\":\"fountain\"", "\"sound\":\"\"", "sounds[0]"},
+        {"a sound that is nowhere", "\"at\":[2,1,-3]", "\"at\":[2,1]", "sounds[0].at"},
         {"a silent zone", "\"sound\":\"plaza\"", "\"sound\":\"\"", "zones[0]"},
     };
     for (const auto& c : cases) {
@@ -133,7 +137,10 @@ void props_change_places_without_a_trace() {
     props.show(scene, 1, village[1], {{4, 0, 0}, turned_by(1)});
     const uint32_t before = scene.rearranged;
     props.show(scene, 1, village[1], {{5, 0, 0}, turned_by(2)});
-    CHECK(scene.rearranged == before, "moving a prop rearranged the scene");
+    props.fade(scene, 1, 0.5f);
+    CHECK(scene.rearranged == before, "moving or fading a prop rearranged the scene");
+    CHECK(std::count_if(scene.instances.begin(), scene.instances.end(), [](const Instance& i) { return i.shown && i.fade == 0.5f; }) == visible() / 2, "one of two props fades, and not all of it does");
+    props.fade(scene, 1, 1);
     const size_t each = scene.instances.size() / 3;
     for (size_t p = 0; p < each; ++p) {
         const Instance &a = scene.instances[p], &b = scene.instances[each + p];

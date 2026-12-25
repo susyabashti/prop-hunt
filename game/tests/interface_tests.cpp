@@ -66,7 +66,6 @@ void every_letter_is_there() {
     for (int m = 0; m < kMapCount; ++m) check(map_name(MapId(m))), check(map_about(MapId(m)));
 }
 
-// Every screen, on different displays and with the options that change the layout.
 void every_prop_has_a_picture() {
     std::set<PictureId> slots;
     for (const PictureFile& p : picture_files()) {
@@ -81,6 +80,7 @@ void every_prop_has_a_picture() {
     }
 }
 
+// Every screen, on different displays and with the options that change the layout.
 void every_screen_draws() {
     const float2 sizes[] = {{1440, 900}, {2560, 1080}, {1280, 960}, {3456, 2160}};
     for (const std::string& scene : SampleMatch::scenes())
@@ -124,6 +124,26 @@ void hunters_never_see_a_living_props_form() {
 }
 
 // While Props hide, whatever a waiting Hunter opens keeps the map covered.
+// A small Prop stands low in the middle of the picture, whether it is yours or a teammate's you watch.
+void nothing_covers_your_prop() {
+    for (const char* scene : {"prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped"})
+        for (int text = 0; text < 3; ++text)
+            for (const bool pad : {false, true}) {
+                Game g;
+                g.ui.settings.text_size = text;
+                g.open(scene);
+                if (pad) g.press(Key::kPadL3);
+                int over = 0;
+                for (const UiShape& s : g.ui.painter().shapes()) {
+                    const bool whole_screen = s.rect.z >= 700;  // Shade, and the red edges when hurt.
+                    // Points at where a shot came from. Its box is the whole circle around the aim point.
+                    const bool around_aim = s.kind == PH_UI_ARC && s.rect.x == 720 && s.rect.y == 450;
+                    over += !whole_screen && !around_aim && s.rect.x + s.rect.z > 600 && s.rect.x - s.rect.z < 780 && s.rect.y + s.rect.w > 560;
+                }
+                CHECK(over == 0, "%s with text size %d has %d shapes over the Prop", scene, text, over);
+            }
+}
+
 void waiting_hunters_see_no_map() {
     Game g;
     g.open("hunter-hiding");
@@ -268,6 +288,14 @@ void problems_are_shown_once() {
     g.run();
     CHECK(!g.ui.dialog_open(), "OK closes it, and the same problem does not come back");
     CHECK(g.ui.screen() == Screen::kMain, "still at the main menu");
+    // Trying again clears it. The same thing goes wrong before the next frame.
+    g.ui.open_friends(true, "K7QF2MXA9PTD4WHB8JRC5NVE");
+    g.run();
+    g.press(Key::kReturn);
+    CHECK(g.was_asked(Request::What::kJoinMatch), "joining");
+    g.match.menu().problem = "The connection was lost.";
+    g.run();
+    CHECK(g.ui.dialog_open() && !g.ui.wants_text(), "the same problem again is news");
 }
 
 void settings_survive_saving() {
@@ -331,6 +359,7 @@ int main() {
     every_prop_has_a_picture();
     every_screen_draws();
     hunters_never_see_a_living_props_form();
+    nothing_covers_your_prop();
     waiting_hunters_see_no_map();
     the_keyboard_reaches_everything();
     controller_reaches_everything();

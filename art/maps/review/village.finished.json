@@ -1,0 +1,48 @@
+{
+ "page": {
+  "title": "Finished village plaza",
+  "about": "A sunny Mediterranean village square with plastered houses, tiled roofs, painted shutters, a stone fountain, market stalls, a tavern, a wine cellar and a lane by the sea",
+  "place": "the village",
+  "heading": "The village plaza",
+  "intro": "Map 1 in its finished look, on the layout you approved.",
+  "gameLead": "Taken from the real game. This map is fast enough there for 120 frames a second. Indoors, the picture brightens to suit the room you are in.",
+  "shotsLead": "These pictures use the light of the art book you approved, so you can see every room.",
+  "lookAlt": "The approved village: plastered houses with tiled roofs, painted shutters and a stone fountain on round cobbles",
+  "lookLead": "Every surface comes from the materials in this picture, which you approved with the props. The walls, stairs and hiding places are exactly where they were in the plain blocks."
+ },
+ "rooms": [
+  [-20.6, -7.1, -9.9, 5.6, 0, 3.05],
+  [-12.0, -14.6, 8.6, -11.5, 0, 3.05],
+  [12.4, -9.6, 20.6, -0.4, 0, 3.05],
+  [-20.6, -2.2, -9.9, 5.6, 3.4, 5.9],
+  [-20.6, -2.0, -9.9, 10.6, -3.0, -0.35],
+  [-9.9, 3.5, 3.5, 5.2, -3.0, -0.35],
+  [3.5, 3.0, 11.5, 10.6, -3.0, -0.35]
+ ],
+ "stands": [
+  {"name": "Square", "at": [8.8, 0, 1.6], "yaw": 1.07},
+  {"name": "Tavern", "at": [-11.2, 0, 4.4], "yaw": 1.15},
+  {"name": "Rooftops", "at": [-11.0, 3.4, -12.4], "yaw": -1.75, "pitch": -0.06},
+  {"name": "Alley", "at": [8.4, 0, -16.2], "yaw": 1.55},
+  {"name": "Sea lane", "at": [-9.0, -3, 14.8], "yaw": -1.4},
+  {"name": "Cellar", "at": [-11.2, -3, 9.2], "yaw": 0.75}
+ ],
+ "shots": [
+  ["square", "The square", "The square with its fountain, market stalls and old olive tree"],
+  ["tavern", "The tavern", "The tavern front with teal shutters, a balcony and pink flowers"],
+  ["arcade", "The arcade and bell tower", "Five stone arches under a gallery and a bell tower"],
+  ["bakery", "The bakery", "The bakery with a red door and a striped awning"],
+  ["alley", "The back alley", "A narrow alley between painted houses"],
+  ["potter", "The potter's yard", "A brick kiln in a walled yard"],
+  ["taproom", "Inside the tavern", "A taproom with a fire, a bar and striped tablecloths"],
+  ["bakehouse", "The oven room", "A brick oven with a fire inside"],
+  ["sea", "The view over the bay", "The square seen from the gallery, with the sea and hills behind"],
+  ["lane", "The sea lane", "A stone lane below the square with a fig tree"],
+  ["cellar", "The wine cellar", "A dark cellar with stone pillars and barrels"],
+  ["terrace", "The vine terrace", "Tables under a roof of vines"]
+ ],
+ "game": [
+  ["game-square", "The square and the bell tower", "The fountain, stalls and bell tower as the game draws them"],
+  ["game-bay", "The view over the bay", "The square, sea and hills from the gallery, as the game draws them"]
+ ]
+}

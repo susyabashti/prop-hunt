@@ -64,7 +64,7 @@ private:
     // --- Getting around ---
     void go(Screen screen);                       // Remembers where it came from.
     void back();
-    void ask(Request::What what, int value = 0, std::string text = {}) { requests_.push_back({what, value, std::move(text)}); }
+    void ask(Request::What what, int value = 0, std::string text = {});
     void open(Dialog dialog);
     void draw(Screen screen);
     void backdrop(Screen screen, float weight);
@@ -112,7 +112,7 @@ private:
     void match(const HudState& hud);
     void clock(const HudState& hud);
     void feed(const HudState& hud);
-    void team_list(const HudState& hud);
+    void team_list(const HudState& hud, bool above_health = false);
     void hunter_waiting(const HudState& hud);
     void hunter_hud(const HudState& hud);
     void prop_choosing(const HudState& hud);
@@ -140,6 +140,7 @@ private:
     // Points inside are measured on the 1440 x 900 reference. `side` says which part of the real screen
     // stands still: -1 left or top, 0 the middle, 1 right or bottom.
     void anchor(int side_x, int side_y, float needs_width = 0);
+    float scale_for(float needs_width) const;     // How much larger text makes a group that needs that much room.
     void release() { ui_.paint.pop(); }
 
     Ui ui_;

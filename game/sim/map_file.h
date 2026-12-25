@@ -26,6 +26,12 @@ struct MapZone {
     float3 lo, hi;
 };
 
+// Something that can be heard all the time from one place, such as a fountain.
+struct MapSound {
+    std::string sound;
+    float3 at;
+};
+
 struct MapFile {
     Map rules;
     float sun_heading = 157;         // Degrees, clockwise from north (-Z) seen from above.
@@ -33,6 +39,7 @@ struct MapFile {
     float3 reflection_at;            // Where the picture that shiny things reflect is taken. The middle of the map, unless the file says.
     float3 reflection_lo, reflection_hi;  // The open space around it.
     std::vector<MapZone> zones;
+    std::vector<MapSound> sounds;
 };
 
 // On failure returns false, and `error` says which part of the file is wrong.

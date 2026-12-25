@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 
 BIG, MID, TINY = [1], [2], [3]
 ANY, LARGER, SMALLER = [1, 2, 3], [1, 2], [2, 3]
+BODY, TALL, STEP = 0.62, 1.8, 0.32   # A Hunter with a little room, and the highest step they walk over.
 
 
 def r3(v):
@@ -56,6 +57,8 @@ class Layout:
     props: list = field(default_factory=list)
     zones: list = field(default_factory=list)
     lamps: list = field(default_factory=list)
+    sounds: list = field(default_factory=list)     # What can be heard all the time, and from where.
+    flights: list = field(default_factory=list)    # Where the feet are on every stair, to check that nobody hits their head.
     places: list = field(default_factory=list)     # Named places, for people and for the bots' report.
     floor: str = "ground"                          # The storey that new pieces belong to.
     area: str = ""
@@ -110,27 +113,43 @@ class Layout:
         for x0, z0, x1, z1 in minus(rect, holes):
             self.box((x0, y0, z0), (x1, y1, z1), look, **k)
 
-    def stairs(self, start, direction, width, height, tread=0.30, rise=0.20, look="stone", under=None, thick=0.36, **k):
+    def stairs(self, start, direction, width, height, tread=0.30, rise=0.20, look="stone", under=None, thick=0.36, closed=0.7, **k):
         """Steps that go up from `start`, the middle of the foot. The last rise is onto the floor above.
 
-        `under` is the height that the steps are solid down to. Without it they are a hanging flight.
+        `under` is the height that the steps are solid down to. Without it they are a hanging flight, which is `closed`
+        down to the floor where it hangs lower than this, because a small Prop's view has no room there.
         """
         n = round(height / rise)
         rise = height / n
         dx, dz = {"+x": (1, 0), "-x": (-1, 0), "+z": (0, 1), "-z": (0, -1)}[direction]
+        k["down"] = "-+"[direction[0] == "-"] + direction[1]
         for i in range(n - 1):
             top = start[1] + rise * (i + 1)
-            low = under if under is not None else max(start[1], top - thick)
+            low = under if under is not None else top - thick if top - thick - start[1] >= closed else start[1]
             a, b = tread * i, tread * (i + 1)
             c = [(start[0] + dx * a, start[2] + dz * a), (start[0] + dx * b, start[2] + dz * b)]
             half = width / 2
             x0, x1 = min(p[0] for p in c) - (half if dz else 0), max(p[0] for p in c) + (half if dz else 0)
             z0, z1 = min(p[1] for p in c) - (half if dx else 0), max(p[1] for p in c) + (half if dx else 0)
-            self.box((x0, low, z0), (x1, top, z1), look, part="step", **k)
+            self.box((x0, low, z0), (x1, top, z1), look, part="step", closed=low == start[1], **k)
+            self.flights.append(((x0 + x1) / 2 - dx * tread / 2 - dx * BODY / 2, top, (z0 + z1) / 2 - dz * tread / 2 - dz * BODY / 2))
         return tread * (n - 1)
 
-    def ramp(self, low, high, width, thick=0.16, look="wood", **k):
-        """A sloping board whose top runs from the point `low` to the point `high`, along X or Z."""
+    def bumps(self):
+        """What a Hunter would hit their head on while walking up a stair, as pairs of the feet and the solid."""
+        half, found = BODY / 2, []
+        for x, y, z in self.flights:
+            for s in self.solids:
+                (w, h, d), (a, b, c) = s["size"], s["at"]
+                if s.get("part") not in ("rail", "step") and b < y + TALL and b + h > y + STEP and abs(a - x) < half + w / 2 - .01 and abs(c - z) < half + d / 2 - .01:
+                    found.append(((round(x, 1), round(y, 1), round(z, 1)), s["look"]))
+        return found
+
+    def ramp(self, low, high, width, thick=0.16, look="wood", under=None, **k):
+        """A sloping board whose top runs from the point `low` to the point `high`, along X or Z.
+
+        `under` is the height that it is closed down to, so that nobody gets caught beneath it.
+        """
         dx, dy, dz = (b - a for a, b in zip(low, high))
         run = math.hypot(dx, dz)
         length, slope = math.hypot(run, dy), math.degrees(math.atan2(dy, run))
@@ -140,6 +159,17 @@ class Layout:
         s, c = math.sin(math.radians(slope)), math.cos(math.radians(slope))
         up = (-dx / run * s, c, -dz / run * s)
         at = [m - u * thick for m, u in zip(mid, up)]
+        if under is not None:
+            along, n = 2 if abs(dz) > abs(dx) else 0, round(run / 0.4)
+            for i in range(n):
+                a = [p + (q - p) * i / n for p, q in zip(low, high)]
+                b = [p + (q - p) * (i + 1) / n for p, q in zip(low, high)]
+                top = a[1] - thick / c + 0.02
+                if top - under > 0.05:
+                    lo, hi = [min(a[0], b[0]), under, min(a[2], b[2])], [max(a[0], b[0]), top, max(a[2], b[2])]
+                    lo[2 - along] -= width / 2 - 0.02
+                    hi[2 - along] += width / 2 - 0.02
+                    self.box(lo, hi, look, part="under ramp")
         return self.add("box", (width, thick, length), at, look, MATERIAL[look.split(":")[0]], q=q, part="ramp", **k)
 
     def rail(self, a, b, height=0.95, look="iron", thick=0.06, **k):
@@ -153,7 +183,7 @@ class Layout:
         # A sloping rail is a leaning box as long as the flight.
         length, slope = math.hypot(run, dy), math.degrees(math.atan2(dy, run))
         q = times(turn((0, 1, 0), math.degrees(math.atan2(dx, dz))), turn((1, 0, 0), -slope))
-        return self.add("box", (thick, height, length), [(p + r) / 2 for p, r in zip(a, b)], look, MATERIAL[look], q=q, see_through=True, part="rail", **k)
+        return self.add("box", (thick, height, length), [(p + r) / 2 for p, r in zip(a, b)], look, MATERIAL[look.split(":")[0]], q=q, see_through=True, part="rail", **k)
 
     def edge_wall(self, rect, y0=None, y1=None):
         """An unseen wall at the edge of the world."""
@@ -191,6 +221,9 @@ class Layout:
     def zone(self, name, sound, lo, hi):
         self.zones.append(dict(name=name, sound=sound, lo=r3(lo), hi=r3(hi)))
 
+    def sound(self, sound, at):
+        self.sounds.append(dict(sound=sound, at=r3(at)))
+
     def lamp(self, at, radius=5.0, colour="#ffb45e", strength=1.0, flicker=False):
         self.lamps.append(dict(at=r3(at), radius=radius, colour=colour, strength=strength, flicker=flicker, area=self.area))
 
@@ -205,7 +238,7 @@ class Layout:
         return dict(format=1, id=self.id, name=self.name, bounds=dict(lo=r3(self.lo), hi=r3(self.hi)), sunHeading=self.sun_heading,
                     solids=[{k: s[k] for k in keep if k in s and not (k == "turn" and s[k] == [0, 0, 0, 1])} for s in self.solids],
                     spots=[{k: s[k] for k in ("at", "tiers", "yaw")} for s in self.spots],
-                    spawns=dict(hunters=self.hunters, props=self.props), zones=self.zones,
+                    spawns=dict(hunters=self.hunters, props=self.props), zones=self.zones, sounds=self.sounds,
                     lamps=[{k: v for k, v in l.items() if k != "area"} for l in self.lamps])
 
     def everything(self):
@@ -215,7 +248,9 @@ class Layout:
 
 # What each look is made of, for shot marks and sounds.
 MATERIAL = dict(paving="stone", stone="stone", trim="stone", earth="stone", plaster="plaster", brick="ceramic", tile="ceramic", clay="ceramic",
-                wood="wood", dark="wood", canvas="fabric", hay="fabric", iron="metal", copper="metal", leaf="fabric", water="water", unseen="stone")
+                wood="wood", dark="wood", canvas="fabric", hay="fabric", iron="metal", copper="metal", leaf="fabric", water="water", unseen="stone",
+                paint="wood", velvet="fabric", brass="metal", glass="glass", sand="stone", planks="wood", timber="wood", hull="wood",
+                shingle="wood", rope="fabric", ice="glass")
 
 
 def minus(rect, holes):

@@ -6,10 +6,12 @@ The pictures of each level and of the approved look are taken by hand and go in 
 """
 import base64
 import glob
+import html
 import importlib
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -82,18 +84,42 @@ def pack_three(lib):
     shutil.copy(os.path.join(three, "LICENSE"), os.path.join(lib, "LICENSE.txt"))
 
 
+def drawn(s):
+    return {k: s[k] for k in KEEP if k in s and not (k == "turn" and s[k] == [0, 0, 0, 1])}
+
+
+def sample(name, build, asked):
+    """The loose objects of one real round, and a walk for each pair of places asked for, from the game itself."""
+    tool = next(p for p in glob.glob(os.path.join(build, "**", "map_sample"), recursive=True) if os.path.isfile(p))
+    lines = subprocess.run([tool, name, os.path.join(ROOT, "content")], input=asked, capture_output=True, text=True, check=True).stdout.split("\n")
+    return [[l.split()[1], *map(float, l.split()[2:])] for l in lines if l.startswith("object")], [[float(v) for v in l.split()[1:]] for l in lines if l.startswith("route")]
+
+
+def filled(words):
+    """The page itself, with this map's words in it."""
+    level = """      <article>
+        <img src="img/{floor}.webp" alt="{name}, seen from above" width="900" height="800" loading="lazy">
+        <div>
+        <h3>{name}</h3>
+        <p>{says}</p>
+        <dl id="p-{floor}"></dl>
+        </div>
+      </article>"""
+    say = {k: html.escape(v) for k, v in words["page"].items() if k != "questions"}
+    say["questions"] = "\n".join(f"        <li>{html.escape(q)}</li>" for q in words["page"]["questions"])
+    say["levels"] = "\n".join(level.format(**{k: html.escape(v) for k, v in l.items()}) for l in words["levels"])
+    return re.sub(r"\{\{(\w+)\}\}", lambda m: say[m[1]], open(os.path.join(HERE, "index.html")).read())
+
+
 def main(name, build, out):
     layout = importlib.import_module(name).build()
     d = layout.everything()
     words = json.load(open(os.path.join(HERE, name + ".words.json")))
+    words["page"]["id"] = name
 
     # Walk every route in the game. A stop marked "jump" is reached in a straight line instead.
     legs = [(r, a, b) for r, route in enumerate(words["routes"]) for a, b in zip(route["via"], route["via"][1:])]
-    asked = "\n".join(" ".join(map(str, a[:3] + b[:3])) for _, a, b in legs)
-    tool = next(p for p in glob.glob(os.path.join(build, "**", "map_sample"), recursive=True) if os.path.isfile(p))
-    lines = subprocess.run([tool, name, os.path.join(ROOT, "content")], input=asked, capture_output=True, text=True, check=True).stdout.split("\n")
-    objects = [[l.split()[1], *map(float, l.split()[2:])] for l in lines if l.startswith("object")]
-    walks = [[float(v) for v in l.split()[1:]] for l in lines if l.startswith("route")]
+    objects, walks = sample(name, build, "\n".join(" ".join(map(str, a[:3] + b[:3])) for _, a, b in legs))
     paths = [[] for _ in words["routes"]]
     for (r, a, b), walk in zip(legs, walks):
         jump = len(b) > 3
@@ -105,20 +131,19 @@ def main(name, build, out):
         metres = sum(math.dist(a, b) for a, b in zip(path, path[1:]))
         routes.append(dict(name=route["name"], says=route["says"], metres=round(metres), seconds=round(metres / SPRINT), path=path))
 
-    def drawn(s):
-        return {k: s[k] for k in KEEP if k in s and not (k == "turn" and s[k] == [0, 0, 0, 1])}
-
     page = dict(id=d["id"], name=d["name"], lo=d["lo"], hi=d["hi"], sunHeading=layout.sun_heading,
                 solids=[drawn(s) for s in d["solids"] if s["look"] != "unseen"],
                 unseen=[dict(shape="box", size=s["size"], at=s["at"]) for s in d["solids"] if s["look"] == "unseen"],
                 drawn=[drawn(s) for s in d["drawn"]], places=[{k: p[k] for k in ("name", "at", "says", "floor", "loud") if k in p} for p in d["places"]],
-                hunters=d["hunters"], props=d["props"], lamps=[l["at"] for l in d["lamps"]], loops=routes, objects=objects, facts=words["facts"])
+                hunters=d["hunters"], props=d["props"], lamps=[l["at"] for l in d["lamps"]], loops=routes, objects=objects, facts=words["facts"],
+                levels=words["levels"], open=words["open"])
 
     os.makedirs(os.path.join(out, "lib"), exist_ok=True)
     json.dump(page, open(os.path.join(out, name + ".json"), "w"), separators=(",", ":"), ensure_ascii=False)
     # Published pages cannot fetch a .glb, so it travels inside a .json.
     json.dump(dict(glb=base64.b64encode(light_props(name)).decode()), open(os.path.join(out, name + "-props.json"), "w"))
-    for file in ("index.html", "styles.css", "app.js", "world.js", "walk.js"):
+    open(os.path.join(out, "index.html"), "w").write(filled(words))
+    for file in ("styles.css", "app.js", "world.js", "walk.js"):
         shutil.copy(os.path.join(HERE, file), out)
     pack_three(os.path.join(out, "lib"))
     for r in routes:

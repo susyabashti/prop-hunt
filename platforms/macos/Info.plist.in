@@ -14,6 +14,7 @@
   <key>LSApplicationCategoryType</key><string>public.app-category.action-games</string>
   <key>GCSupportsGameMode</key><true/>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSLocalNetworkUsageDescription</key><string>To play with friends on the same network.</string>
   <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict>
 </plist>

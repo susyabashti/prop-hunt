@@ -16,7 +16,7 @@ uint32_t MeshBuilder::with_simpler(const std::function<uint32_t()>& build) {
         uint32_t light = build();
         detail_ = detail;
         scene_.meshes[full].simpler = scene_.meshes[full].shadow = light;
-        scene_.meshes[light].error = scene_.meshes[full].radius * 0.004f;  // About right for all of these round shapes.
+        scene_.meshes[light].error = scene_.meshes[full].radius * 0.0027f;  // Switches these stand-ins about nine times their radius away.
     }
     return full;
 }

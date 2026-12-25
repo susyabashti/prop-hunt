@@ -84,12 +84,12 @@ struct Step {
         a.inspect_for = 0;
     }
 
-    void reload(const Weapon& w) {
+    void reload(const Weapon& w, bool next_shell = false) {
         if (w.magazine == 0 || a.loaded[a.slot] >= w.magazine || a.reload_left > 0 || a.draw_left > 0) return;
         const bool empty = a.loaded[a.slot] == 0;
-        a.reload_left = empty ? w.reload_empty : w.reload;
+        a.reload_left = (empty ? w.reload_empty : w.reload) + (next_shell ? 0.f : w.reload_start);
         a.inspect_for = 0;
-        say(What::kReload, a.loadout.weapon[a.slot]).amount = empty;
+        say(What::kReload, a.loadout.weapon[a.slot]).amount = next_shell ? 2 : empty;
     }
 
     void hunter() {
@@ -135,7 +135,7 @@ struct Step {
                 a.reload_left = 0;
                 a.loaded[a.slot] = int16_t(w.one_at_a_time ? a.loaded[a.slot] + 1 : w.magazine);
                 say(What::kReloaded, a.loadout.weapon[a.slot]);
-                if (w.one_at_a_time && !down(kFire)) reload(w);
+                if (w.one_at_a_time && !down(kFire)) reload(w, true);
             } else if (w.one_at_a_time && pressed(kFire) && a.loaded[a.slot] > 0) {
                 a.reload_left = 0;
             }
@@ -355,38 +355,87 @@ Eye hunter_eye(const Actor& a) {
     return eye;
 }
 
-Eye prop_eye(const Actor& a, const Solids& solids, uint32_t self) {
+constexpr float kLens = 0.12f;  // Half of the probe that stands for the camera, which has its origin at its base.
+
+float clear_way(const Solids& solids, float3 from, float3 way, float far) {
+    Skip skip;
+    skip.all_bodies = true;
+    SweepHit hit;
+    const float3 base = from - float3(0, kLens, 0);
+    return solids.sweep(probe_shape(), {base, {}}, way * far, skip, hit) ? max(0.f, hit.distance - 0.02f) : far;
+}
+
+Eye prop_eye(const Actor& a, const Solids& solids) {
     Eye eye;
     eye.yaw = a.yaw;
     eye.pitch = clamp(a.pitch, radians(-80), radians(70));
     eye.direction = look_towards(eye.yaw, eye.pitch);
     const float3 size = a.form >= 0 ? form_table()[size_t(a.form)].size : float3(0.6f, 1.7f, 0.6f);
-    Skip skip;
-    skip.self = self;
-    skip.all_bodies = true;
-    const float half = 0.12f;
     // Up from the middle of the body, then back. Stopping at walls means the camera cannot peek through them.
-    float3 at = a.motion.position + float3(0, max(0.02f, size.y * 0.5f - half), 0);
-    SweepHit hit;
-    const float rise = size.y * 0.35f + 0.35f;
-    at.y += solids.sweep(probe_shape(), {at, {}}, {0, rise, 0}, skip, hit) ? max(0.f, hit.distance - 0.02f) : rise;
+    const float3 middle = a.motion.position + float3(0, max(0.02f + kLens, size.y * 0.5f), 0);
     const float back = 1.5f + 1.1f * max(size.x, max(size.y, size.z));
-    const float room = solids.sweep(probe_shape(), {at, {}}, eye.direction * -back, skip, hit) ? max(0.f, hit.distance - 0.02f) : back;
-    eye.at = at - eye.direction * room + float3(0, half, 0);
+    // The aim point has to be on the world, not on the player's own body, so looking up starts higher.
+    const float3 ahead = rotate(inverse(a.turn), look_towards(eye.yaw, 0));
+    const float deep = 0.5f * min(size.x / max(0.01f, abs(ahead.x)), size.z / max(0.01f, abs(ahead.z)));
+    const float least = size.y * 0.5f + 0.08f + min(1.6f, tan(max(0.f, eye.pitch)) * deep), rise = max(size.y * 0.5f + 0.3f, least);
+    const float most = clear_way(solids, middle, {0, 1, 0}, rise + 0.9f);
+    Skip map_only;
+    map_only.all_bodies = true;
+    const auto in_picture = [&](float up, float room) {
+        const float above = up - 0.4f * size.y;  // Its top is enough.
+        return above * cos(eye.pitch) < 0.42f * (room - above * eye.direction.y);
+    };
+    float best_up = min(rise, most), best = clear_way(solids, middle + float3(0, best_up, 0), -eye.direction, back);
+    // When something low is right behind, look from above it instead, as long as the body can still be seen.
+    for (float higher : {0.3f, 0.6f, 0.9f}) {
+        const float up = min(rise + higher, most);
+        if (best > back * 0.75f || up <= best_up) break;
+        const float3 at = middle + float3(0, up, 0);
+        const float room = clear_way(solids, at, -eye.direction, back);
+        if (room < best + 0.35f || !in_picture(up, room)) continue;
+        const float3 way = middle + float3(0, size.y * 0.35f, 0) - (at - eye.direction * room);
+        const float far = length(way);
+        if (!solids.clear(at - eye.direction * room, way / far, far, map_only)) continue;
+        best_up = up;
+        best = room;
+    }
+    // With a wall right behind, look from just above the body, or it would be below the picture.
+    for (float lower : {0.5f, 1.f}) {
+        const float up = mix(rise, least, lower);
+        if (in_picture(best_up, best) || up >= best_up) break;
+        const float room = clear_way(solids, middle + float3(0, up, 0), -eye.direction, back);
+        if (room < best - 0.05f) continue;
+        best_up = up;
+        best = room;
+    }
+    eye.at = middle + float3(0, best_up, 0) - eye.direction * best;
     return eye;
 }
 
 int form_in_sight(const Actor& a, const StepAround& around) {
     if (a.team != Team::kProps || !a.alive) return -1;
-    const Eye eye = prop_eye(a, around.solids, around.self);
+    const Eye eye = prop_eye(a, around.solids);
+    // The camera is behind the Prop, so what stands between the two does not count, and neither does anything
+    // the Prop is standing in, such as a decoy it has just left.
+    const float3 from = eye.at + eye.direction * max(0.f, dot(a.motion.position - eye.at, eye.direction));
     Skip skip;
     skip.self = around.self;
+    std::vector<Touch> inside;
+    around.solids.touches(probe_shape(), {from, {}}, 0, skip, inside);
+    for (const Touch& t : inside)
+        if (t.body) skip.also.push_back(t.body);
     RayHit hit;
-    if (!around.solids.ray(eye.at, eye.direction, around.rules.copy_reach + 3, skip, hit) || !hit.body) return -1;
+    if (!around.solids.ray(from, eye.direction, around.rules.copy_reach + 1, skip, hit) || !hit.body) return -1;
     if (length(hit.point - a.motion.position) > around.rules.copy_reach) return -1;
     for (const Body& b : around.solids.bodies())
         if (b.id == hit.body && b.shape != ShapeId(a.form)) return b.shape;
     return -1;
+}
+
+float reload_done(const Actor& a) {
+    const Weapon& w = a.weapon();
+    const float whole = a.loaded[a.slot] == 0 ? w.reload_empty : w.reload;
+    return a.reload_left > 0 && whole > 0 ? saturate(1 - a.reload_left / whole) : 0;
 }
 
 float spread_now(const Actor& a) {

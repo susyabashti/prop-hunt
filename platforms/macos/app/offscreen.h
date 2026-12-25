@@ -48,7 +48,8 @@ struct TryOut {
 
     // False if a file could not be loaded. Says why in `error`.
     bool load(const std::vector<std::string>& arguments, Scene& scene, std::string& error);
-    void update(Scene& scene, const CameraPose& camera, float seconds);
+    // Gives `camera` the view that the weapon in `hands` is posed for.
+    void update(Scene& scene, CameraPose& camera, float seconds);
 };
 
 bool save_png(id<MTLDevice> device, id<MTLTexture> texture, NSString* path);
