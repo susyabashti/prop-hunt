@@ -1,5 +1,6 @@
 // The ways to look at a prop in the viewer, its texture sheets, and the stand-in Hunter.
 import * as THREE from 'three';
+import { loadProp } from './stage.js';
 
 const clay = new THREE.MeshStandardMaterial({ color: '#cbbfae', roughness: 0.75 });
 const wire = new THREE.LineBasicMaterial({ color: '#2b1d16', transparent: true, opacity: 0.55 });
@@ -82,4 +83,12 @@ export function hunterFigure(object) {
   object.traverse((o) => { if (o.isMesh && o.name !== 'collision') box.expandByObject(o); });
   g.position.set(box.min.x - 0.75, 0, Math.min(0, box.min.z * 0.3));
   return g;
+}
+
+// Another model standing next to this one, to compare their sizes
+export async function beside(object, url) {
+  const other = await loadProp(url), a = new THREE.Box3(), b = new THREE.Box3();
+  for (const [o, box] of [[object, a], [other, b]]) o.traverse((m) => { if (m.isMesh && m.name !== 'collision') box.expandByObject(m, true); });
+  other.position.x = a.min.x - 0.06 - b.max.x;
+  return other;
 }
