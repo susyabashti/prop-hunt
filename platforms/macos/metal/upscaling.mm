@@ -91,6 +91,7 @@ void FrameMaker::make(id<MTLCommandBuffer> commands, const Between& of, id<MTLTe
     m.aspectRatio = of.projection.c[1].y / of.projection.c[0].x;
     m.jitterOffsetX = m.jitterOffsetY = 0;
     m.shouldResetHistory = of.fresh;
+#ifdef __MAC_27_0  // Older versions of Xcode do not know these.
     if (@available(macOS 27.0, *)) {
         simd_float4x4 view, clip;
         for (int i = 0; i < 4; ++i) {
@@ -101,6 +102,7 @@ void FrameMaker::make(id<MTLCommandBuffer> commands, const Between& of, id<MTLTe
         m.worldToViewMatrix = view;
         m.viewToClipMatrix = clip;
     }
+#endif
     [m encodeToCommandBuffer:commands];
     m.prevColorTexture = m.colorTexture = m.depthTexture = m.motionTexture = m.outputTexture = nil;
 }
