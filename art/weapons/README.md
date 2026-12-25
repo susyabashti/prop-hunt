@@ -51,9 +51,10 @@ six glove skins, the four Hunters' arms, and four wear tiers.
 - Arms match the Hunters in `art/characters/`: colours, how thick the arm is, and where the sleeve
   ends. The values are in `HUNTERS` in `hands/arm.py`, and in `page/data.js` for own gloves and for
   the skin that open gloves show. Change them when a Hunter changes.
-- The game draws only the front of a surface, so an open shape has a hole wherever its back can be seen. Plates that
+- In your own hands the game draws both sides of a surface, because a glove is open at the wrist. In others' hands it
+  draws only the front. An open shape shows its hollow inside, or a hole, wherever its back can be seen. Plates that
   lie on something may stay open behind. Where one reaches past what it lies on, give it `back=True`. The game's
-  `armory-models` test looks for holes in every clip.
+  `armory-models` test looks for such places in every clip.
 - Weapon, gloves and arms stay under 90,000 triangles together, the most the game allows in first
   person. The M4A1-S in the Tinker's hands comes to 89,586, so nothing here can grow much.
 

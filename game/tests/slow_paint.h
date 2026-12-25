@@ -14,6 +14,7 @@ struct TestPicture {
     int width = 1, height = 1;
     std::vector<uint8_t> texels = {0, 0, 0};
     bool colour = false;
+    std::vector<TestPicture> smaller = {};  // Each half the size of the one before.
 
     float3 texel(int x, int y) const {
         const uint8_t* t = &texels[size_t(((y % height + height) % height) * width + (x % width + width) % width) * 3];
@@ -22,6 +23,12 @@ struct TestPicture {
             return !colour ? c : c <= 0.04045f ? c / 12.92f : pow((c + 0.055f) / 1.055f, 2.4f);
         };
         return {part(t[0]), part(t[1]), part(t[2])};
+    }
+    float3 read(float2 at, float level) const {
+        level = min(level, float(smaller.size()));
+        const size_t low = size_t(level), high = std::min(low + 1, smaller.size());
+        const auto version = [&](size_t i) -> const TestPicture& { return i ? smaller[i - 1] : *this; };
+        return mix(version(low).read(at), version(high).read(at), level - float(low));
     }
     float3 read(float2 at) const {
         const float x = at.x * float(width) - 0.5f, y = at.y * float(height) - 0.5f, fx = x - floor(x), fy = y - floor(y);
@@ -32,12 +39,13 @@ struct TestPicture {
 
 struct TestPainting {
     int size = 0;
+    int first = 0;  // The first row in the lists.
     std::vector<Painted> texels;
     std::vector<float3> normals;
     std::vector<uint8_t> covered;
 };
 
-// Only rows from `first` up to `last`, so that several threads can share the work.
+// Only rows from `first` up to `last`, so that several threads can share the work, or only a part is painted at all.
 inline void paint_slowly(const PaintRules& rules, const PaintShape& shape, const TestPicture& marks, const TestPicture& detail, const TestPicture& artwork, TestPainting& out, int first, int last) {
     const float n = float(out.size);
     struct Point {
@@ -63,14 +71,18 @@ inline void paint_slowly(const PaintRules& rules, const PaintShape& shape, const
         const float3 step_right = across(at, share(1, 0)) - at[0], step_up = across(at, share(0, -1)) - at[0];
         auto point = [&](int x, int y) {
             const float2 s = share(float(x) + 0.5f - ax, float(y) + 0.5f - ay), uv = float2(float(x) + 0.5f, float(y) + 0.5f) / n;
-            float3 m = marks.read(uv);
+            float3 m = marks.read(uv, paint_level(float(marks.width), n));
             if (rules.glove) m.z = marks.texel(int(uv.x * float(marks.width)), int(uv.y * float(marks.height))).z;
             Point p;
-            p.spot = paint_spot(rules, across(at, s), across(normal, s), uv, step_right, step_up, zone, m, detail.read(uv));
-            p.art.colour = paint_has_art(rules) ? artwork.read(paint_art_place(rules, p.spot.at, p.spot.normal)) : float3(1.f);
+            p.spot = paint_spot(rules, across(at, s), across(normal, s), uv, step_right, step_up, zone, m, detail.read(uv, paint_level(float(detail.width), n)));
+            p.art.colour = float3(1.f);
             p.art.engraved = float3(0.f);
-            if (rules.finish == PH_FINISH_ENGRAVED)
-                p.art.engraved = {artwork.read(paint_engraving_at(rules, p.spot, 0)).x, artwork.read(paint_engraving_at(rules, p.spot, 1)).x, artwork.read(paint_engraving_at(rules, p.spot, 2)).x};
+            if (paint_has_art(rules)) {
+                const float level = paint_art_level(rules, p.spot, float(artwork.width));
+                const auto depth = [&](int which) { return artwork.read(paint_engraving_at(rules, p.spot, which), level).x; };
+                p.art.colour = artwork.read(paint_art_place(rules, p.spot.at, p.spot.normal), level);
+                if (rules.finish == PH_FINISH_ENGRAVED) p.art.engraved = {depth(0), depth(1), depth(2)};
+            }
             p.painted = paint(rules, p.spot, p.art);
             return p;
         };
@@ -78,7 +90,7 @@ inline void paint_slowly(const PaintRules& rules, const PaintShape& shape, const
             for (int x = left; x <= right; ++x) {
                 const float2 s = share(float(x) + 0.5f - ax, float(y) + 0.5f - ay);
                 if (s.x < 0 || s.y < 0 || s.x + s.y > 1) continue;
-                const size_t place = size_t(y) * size_t(out.size) + size_t(x);
+                const size_t place = size_t(y - out.first) * size_t(out.size) + size_t(x);
                 const Point p = point(x, y);
                 out.texels[place] = p.painted;
                 out.normals[place] = paint_normal(rules, p.spot, p.art, p.painted.chip, point(x + 1, y).painted.chip - p.painted.chip, point(x, y - 1).painted.chip - p.painted.chip);

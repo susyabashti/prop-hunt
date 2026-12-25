@@ -85,6 +85,12 @@ struct Scene {
     std::vector<float4> pushes;       // Everything that parts grass, near or far: the middle of its foot and how wide it is.
     std::vector<Aabb> solids;         // What players bump into.
     std::vector<ImageFile> images;
+    // Goes up when the game gave images another painting. To show another finish, change `painting` in all images that
+    // hold the old one, and `shift` in the materials that use them, and raise this once. The old finish stays on screen,
+    // pictures and `shift` together, until the new one has been painted in the background. If it changes again before
+    // that, the last one counts. Images that hold the same Painting object share its pictures. Two objects are painted
+    // twice, even when they say the same, and one that was changed in place is not painted again.
+    uint32_t repainted = 0;
     std::vector<SceneModel> models;
     std::vector<Puppet> puppets;
     std::vector<Wheel> wheels;
