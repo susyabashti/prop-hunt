@@ -7,9 +7,9 @@ constexpr float kTipSwings = 7, kTipCalm = 0.35f;     // Times a second, and how
 constexpr float kDropSwings = 2.4f, kDropCalm = 0.6f;
 
 Jolt shot(const Weapon& w, uint32_t seed, float aim) {
-    const float kick = w.kick_up / (w.kick_up + 1);  // From 0.3 for the MP5 to 0.8 for the shotgun.
+    const float kick = w.kick_up / (w.kick_up + 1.5f);  // From 0.2 for the MP5 to 0.8 for the shotgun.
     const float side = (seed * 0x9E3779B9u) >> 31 ? 1.f : -1.f;
-    return {.heavy = 1.2f * kick, .light = 0.35f + 0.4f * kick, .lasts = 0.05f + 0.13f * kick, .tip = side * 1.6f * kick * mix(1.f, 0.6f, aim)};
+    return {.heavy = 0.1f + 1.1f * kick, .light = 0.35f + 0.4f * kick, .lasts = 0.05f + 0.13f * kick, .tip = side * 1.6f * kick * mix(1.f, 0.6f, aim)};
 }
 
 // Which way the head goes when something comes from there: away from it.

@@ -44,6 +44,9 @@ for file in "$root"/content/maps/*/map.json; do
 done
 mkdir -p "$out/screens" "$out/hunters" "$out/effects" "$out/hunter" "$out/prop"
 draw "the screens" --screenshot "$out/screens" --screen all --size 1440x900
+for hunter in nonna harbormaster detective; do  # The screens have the Marshal. Gloves are shown with everyone's own arms.
+    draw "gloves on $hunter" --screenshot "$out/screens/skins-gloves-in-hand-$hunter.png" --screen skins-gloves-in-hand --hunter-is $hunter --size 1440x900
+done
 draw "every Hunter on the screen for choosing one" --hunters-check --screenshots "$out/hunters"
 draw "the effects" --effects-pictures "$out/effects"
 for side in hunter prop; do draw "a round as a $side" --match-pictures "$out/$side" --side $side --quick; done

@@ -270,7 +270,9 @@ Actor Client::me_smooth(float yaw, float pitch) const {
         const float t = clamp(float(my_time_ - double(my_tick_)), 0, 1);
         me.motion.position = mix(last.after.motion.position, me.motion.position, t);
         me.turn = blend(last.after.turn, me.turn, t);
-        me.kicked = last.after.kicked + (me.kicked - last.after.kicked) * t;
+        // The view may have taken over part of the kick in this very step.
+        const float2 from = steps_[my_tick_ % kKept].input.buttons & kTakenOver ? last.after.kicked - last.after.countered : last.after.kicked;
+        me.kicked = from + (me.kicked - from) * t;
         me.aim = mix(last.after.aim, me.aim, t);
         me.low = mix(last.after.low, me.low, t);
         me.blind = mix(last.after.blind, me.blind, t);

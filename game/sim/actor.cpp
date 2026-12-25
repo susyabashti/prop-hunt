@@ -1,9 +1,15 @@
 #include "sim/actor.h"
 
+#include <algorithm>
+
 namespace ph {
 namespace {
 
 constexpr float kDt = kStepSeconds;
+
+constexpr float kKickSpeed = 45;    // A kick arrives at this share of what is left in a second, so nearly all of it within 0.05 s.
+constexpr float kBackToRest = 0.11f;  // Seconds after a shot until the weapon starts to come down. Automatic fire never gets there.
+constexpr float kHoverAbove = 0.25f;  // Metres. A Prop that locks lower than this over a floor stands on the floor.
 
 void cool(float& seconds) { seconds = max(0.f, seconds - kDt); }
 
@@ -117,9 +123,7 @@ struct Step {
         e.direction = eye.direction;
         e.seed = a.shots;
         e.amount = int16_t(spread_now(a) * 1000);
-        const float2 k = kick(w, a.burst);
-        const float steady = mix(1.f, 0.75f, a.aim);
-        a.kicked = a.kicked + k * steady;
+        a.kicking = a.kicking + kick(w, w.automatic ? a.burst : a.shots) * steadiness(a);
         a.shot_heat = min(w.max_shot_spread, a.shot_heat + w.shot_spread);
         ++a.shots;
         ++a.burst;
@@ -134,6 +138,31 @@ struct Step {
         a.reload_left = (empty ? w.reload_empty : w.reload) + (next_shell ? 0.f : w.reload_start);
         a.inspect_for = 0;
         say(What::kReload, a.loadout.weapon[a.slot]).amount = next_shell ? 2 : empty;
+    }
+
+    // The view turned by this much, in degrees up and to the right. Whatever goes against a kick stays when the kick settles,
+    // or the view would sink below what the player has just held it on.
+    void counter(float2 turned) {
+        if (in.buttons & kTakenOver) {
+            turned = turned - a.countered;
+            a.kicked = a.kicked - a.countered;
+            a.countered = {};
+        }
+        const float2 most = a.kicked + a.kicking;
+        a.countered.x = clamp(a.countered.x - turned.x, min(0.f, most.x), max(0.f, most.x));
+        a.countered.y = clamp(a.countered.y - turned.y, min(0.f, most.y), max(0.f, most.y));
+    }
+
+    void recoil(const Weapon& w) {
+        const float2 now = a.kicking * (1 - exp(-kKickSpeed * kDt));
+        a.kicked = a.kicked + now;
+        a.kicking = length(a.kicking) < 0.001f ? float2() : a.kicking - now;
+        if (a.since_shot < kBackToRest) return;
+        const float2 left = (a.kicked - a.countered) * exp(-w.settle * kDt);
+        a.kicked = a.countered + (length(left) < 0.001f ? float2() : left);
+        if (a.since_shot < 60.f / w.shots_per_minute + 0.06f) return;  // As fast as it can, it is still the same burst.
+        a.shot_heat *= exp(-7.f * kDt);
+        if (a.burst) --a.burst;
     }
 
     void hunter() {
@@ -164,14 +193,9 @@ struct Step {
         if (frozen) a.slide_for = a.slide_asked = 0;
         a.low = clamp(a.low + (a.slide_for > 0 ? kDt / Slide().down : -kDt / Slide().up), 0, 1);
 
-        // Recoil settles slowly while firing and quickly once the trigger is let go.
         a.fire_wait -= kDt;
         a.since_shot = min(10.f, a.since_shot + kDt);
-        const bool firing = a.since_shot < 60.f / w.shots_per_minute + 0.06f;
-        const float rest = exp(-w.settle * (firing ? 0.3f : 1.f) * kDt);
-        a.kicked = a.kicked * rest;
-        a.shot_heat *= firing ? 1.f : exp(-7.f * kDt);
-        if (!firing) a.burst = 0;
+        recoil(w);
 
         if (frozen) {
             a.fire_wait = max(a.fire_wait, 0.f);
@@ -237,15 +261,34 @@ struct Step {
 
     // --- Props ---
 
+    bool stands(const Pose& at, const Skip& skip) const {
+        std::vector<Touch> near;
+        around.solids.touches(ShapeId(a.form), at, 0.01f, skip, near);
+        return std::any_of(near.begin(), near.end(), [](const Touch& t) { return t.normal.y > 0.6f; });
+    }
+
     void settle_down() {
         Skip skip;
         skip.self = around.self;
         skip.living = true;
         Pose rest;
-        if (!a.motion.grounded || !find_rest(around.solids, ShapeId(a.form), a.pose(), skip, rest)) {
-            a.lock_waiting = true;
-            return;
+        const float3 at = a.motion.position;
+        bool on_floor = find_rest(around.solids, ShapeId(a.form), a.pose(), skip, rest);
+        // Falling past the edge of a table it has not found a floor.
+        if (on_floor && !a.motion.grounded) on_floor = at.y - rest.position.y < kHoverAbove && stands(rest, skip);
+        if (!on_floor) {
+            // It freezes where it is. Only once until it stands on something again, or a Prop could climb on nothing at all,
+            // and only over the map.
+            RayHit ground;
+            Skip map_only;
+            map_only.all_bodies = true;
+            if (a.motion.grounded || a.hung || !around.solids.ray(at + float3(0, 0.05f, 0), {0, -1, 0}, 30, map_only, ground)) {
+                a.lock_waiting = true;
+                return;
+            }
+            rest = find_hold(around.solids, ShapeId(a.form), a.pose(), skip);
         }
+        a.hung = !on_floor;
         a.lock_waiting = false;
         a.locked = true;
         a.rest = rest;
@@ -266,7 +309,7 @@ struct Step {
         skip.living = true;
         if (make_room(around.solids, ShapeId(a.form), upright, skip_overlapping(around.solids, ShapeId(a.form), a.pose(), skip), at, 0.8f)) a.motion.position = at;
         a.turn = upright;
-        a.motion.grounded = true;
+        a.motion.grounded = !a.hung;
         say(What::kUnlocked);
     }
 
@@ -285,7 +328,12 @@ struct Step {
         }
         a.chosen = true;
         say(What::kFormChange, form);
-        if (was_locked) settle_down();
+        if (was_locked) {
+            // In mid-air it stays there in its new form.
+            a.motion.grounded = !a.hung;
+            a.hung = false;
+            settle_down();
+        }
     }
 
     void prop() {
@@ -349,7 +397,7 @@ struct Step {
                 a.turn = a.rest.turn;
             }
             a.motion.velocity = {};
-            a.motion.grounded = true;
+            a.motion.grounded = !a.hung;
             return;
         }
 
@@ -361,6 +409,7 @@ struct Step {
         skip.living = true;
         a.turn = turn_in_place(around.solids, ShapeId(a.form), a.turn, blend(a.turn, turned_by(a.yaw + kPi), 1 - exp(-16 * kDt)), skip, a.motion.position);
         move(ShapeId(a.form), a.turn, want, gait, tier, tier == 1 ? 1.2f : tier == 2 ? 0.8f : 0.45f);
+        if (a.motion.grounded) a.hung = false;
     }
 };
 
@@ -388,12 +437,20 @@ ShapeId probe_shape() { return ShapeId(form_table().size() + 1); }
 
 void step_actor(Actor& actor, const Input& input, const StepAround& around, std::vector<Event>& events) {
     if (!actor.alive) return;
+    const float2 turned(degrees(input.pitch_radians() - actor.pitch), -degrees(wrap_angle(input.yaw_radians() - actor.yaw)));
     actor.yaw = input.yaw_radians();
     actor.pitch = input.pitch_radians();
     Step step{actor, input, around, events};
-    if (actor.team == Team::kHunters) step.hunter();
+    if (actor.team == Team::kHunters) step.counter(turned), step.hunter();
     else if (actor.form >= 0) step.prop();
     actor.held = input.buttons;
+}
+
+uint16_t take_over(const Actor& a, float& yaw, float& pitch) {
+    if (a.team != Team::kHunters || a.since_shot < kBackToRest) return 0;
+    yaw = wrap_angle(yaw - radians(a.countered.y));
+    pitch = clamp(pitch + radians(a.countered.x), -kPi / 2, kPi / 2);
+    return kTakenOver;
 }
 
 float3 look_towards(float yaw, float pitch) { return {-sin(yaw) * cos(pitch), sin(pitch), -cos(yaw) * cos(pitch)}; }
@@ -497,6 +554,8 @@ float spread_now(const Actor& a) {
     return mix(w.hip_spread, w.aimed_spread, a.aim) + w.moving_spread * pace * mix(1.f, 0.4f, a.aim) + (a.motion.grounded ? 0.f : w.air_spread) + a.shot_heat;
 }
 
+float steadiness(const Actor& a) { return mix(1.f, 0.75f, a.aim); }
+
 float3 pellet_direction(float3 direction, float spread_degrees, uint32_t seed, int pellet) {
     const float2 off = scatter(spread_degrees, seed, pellet);
     const float3 side = normalize(cross(direction, abs(direction.y) < 0.99f ? float3(0, 1, 0) : float3(1, 0, 0))), up = cross(side, direction);
@@ -509,7 +568,7 @@ void give_weapons(Actor& a, const Loadout& loadout) {
     for (int i = 0; i < kWeaponSlots; ++i) a.loaded[i] = int16_t(weapon_table()[a.loadout.weapon[i]].magazine);
     a.fire_wait = a.reload_left = a.swing_left = a.inspect_for = a.aim = a.shot_heat = 0;
     a.slide_for = a.low = a.slide_asked = a.slide_wait = 0;
-    a.kicked = {};
+    a.kicked = a.kicking = a.countered = {};
     a.burst = 0;
     a.since_shot = 10;
     a.draw_left = a.weapon().draw;

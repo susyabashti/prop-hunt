@@ -22,6 +22,8 @@ PH_SHARED_BEGIN
 #define PH_SPRITE_MARK 11   // A bullet mark. Lies flat.
 #define PH_SPRITE_SPOT 12   // A spot of spilled liquid. Lies flat.
 
+#define PH_MARK_CHIP 0.56f  // How much of its square a bullet mark without cracks fills. Its edge is ragged.
+
 struct GpuSprite {
     float4 at_size;  // xyz middle, w half its width in metres
     float4 along;    // xyz the direction it follows, or that its flat side faces, w half its length in metres
@@ -48,6 +50,11 @@ struct SpriteFrame {
 PH_FN bool sprite_lies_flat(int kind) { return kind == PH_SPRITE_RIPPLE || kind == PH_SPRITE_SHOCK || kind >= PH_SPRITE_MARK; }
 PH_FN bool sprite_follows(int kind) {
     return kind == PH_SPRITE_WISP || kind == PH_SPRITE_TONGUE || kind == PH_SPRITE_STREAK || kind == PH_SPRITE_DROP;
+}
+
+// Which ones give off light themselves. For the others, glow.xyz means something else or nothing.
+PH_FN bool sprite_shines(int kind) {
+    return kind == PH_SPRITE_FLARE || kind == PH_SPRITE_TONGUE || kind == PH_SPRITE_GLINT || kind == PH_SPRITE_GLOW || kind == PH_SPRITE_STREAK || kind == PH_SPRITE_SHOCK || kind == PH_SPRITE_FIRE;
 }
 
 PH_FN SpriteFrame sprite_frame(GpuSprite s, float3 eye, float3 camera_right, float3 camera_up) {
@@ -273,27 +280,33 @@ PH_FN float4 shade_drop(float2 p, float4 colour, SpriteLight l) {
     return float4(body * (0.55f + 0.45f * n.z) * a, a) + float4(l.sun * (shine * 0.30f * edge) + l.above * (shine * 0.6f * edge), 0.f);
 }
 
-// A bullet mark. `depth` is how deep it goes: 1 leaves a hole, 0 only a scuff. `cracks` is 1 for glass and glaze.
-PH_FN float4 shade_mark(float2 p, float4 billow, float4 colour, float depth, float cracks, float seed, float wear, SpriteLight l) {
+// A bullet mark. `chip` and `hole` are how wide the broken surface and the hole in it are, as parts of the square, and
+// `depth` is how dark the hole is. Where the square is wider than the chip needs, as in glass and glaze, cracks run
+// through the rest. `fine` is the width of a pixel, so that a small hole far away does not flicker.
+PH_FN float4 shade_mark(float2 p, float4 billow, float4 colour, float depth, float chip, float hole, float seed, float wear, float fine, SpriteLight l) {
     float r = length(p);
     if (r >= 1.f || r < 1e-4f) return float4(0.f, 0.f, 0.f, 0.f);
     float ragged = (billow.w - 0.5f) * 0.55f + (billow.z - 0.5f) * 0.22f;
-    float wide = mix(1.f, 0.55f, cracks);  // Glass and glaze crack far, and lose only a small chip.
-    float chip = 1.f - smoothstep(0.50f * wide, 0.62f * wide, r + ragged * 0.8f * wide);
-    float hole = (1.f - smoothstep(0.20f, 0.30f, r + ragged * 0.35f)) * depth;
+    float broken = 1.f - smoothstep(chip * 0.89f - fine, chip * 1.11f + fine, r + ragged * 1.4f * chip);
+    float edge = max(hole * 0.16f, fine);
+    float dark = hole > 0.f ? (1.f - smoothstep(hole - edge, hole + edge, r + ragged * 0.7f * hole)) * depth : 0.f;
     float2 way = p / r;
     // The chipped bowl catches the sun on its far side.
-    float bowl = smoothstep(0.16f, 0.5f, r);
+    float bowl = smoothstep(hole * 0.7f, chip * 0.9f, r);
     float3 n = normalize(float3(-way.x * bowl, -way.y * bowl, 0.8f));
     float3 light = l.sun * (saturate(dot(n, l.to_sun)) / 3.14159265f) + l.above * 0.8f;
     float3 inside = float3(colour.x, colour.y, colour.z) * light * (0.45f + 0.35f * billow.z + 0.30f * bowl);
-    float spokes = 9.f, around = (atan2(p.y, p.x) / 6.2831853f + 0.5f) * spokes;
-    float which = floor(around), part = abs(around - which - 0.3f - 0.4f * sprite_random(which + seed * 9.f));
-    float reach = 0.5f + 0.5f * sprite_random(which * 5.f + seed * 23.f);
-    float line = cracks * (1.f - smoothstep(0.012f, 0.03f, part * r / spokes * 6.2831853f)) * (1.f - smoothstep(reach * 0.8f, reach, r));
-    float soot = 0.30f * (1.f - cracks) * (1.f - smoothstep(0.35f, 0.95f, r)) * depth;
-    float a = max(max(chip, line * 0.7f), soot) * colour.w * (1.f - wear);
-    float3 c = mix(float3(0.f, 0.f, 0.f), inside, max(chip, line)) * (1.f - 0.94f * hole);
+    float line = 0.f;
+    if (chip < PH_MARK_CHIP * 0.95f) {
+        float spokes = 9.f, around = (atan2(p.y, p.x) / 6.2831853f + 0.5f) * spokes;
+        float which = floor(around), part = abs(around - which - 0.3f - 0.4f * sprite_random(which + seed * 9.f));
+        float reach = 0.5f + 0.5f * sprite_random(which * 5.f + seed * 23.f);
+        line = (1.f - smoothstep(0.012f, 0.03f + fine, part * r / spokes * 6.2831853f)) * (1.f - smoothstep(reach * 0.8f, reach, r));
+    }
+    // The bullet wipes its dirt off around the hole.
+    float soot = 0.30f * (1.f - smoothstep(chip * 0.8f, chip * 1.5f, r)) * (hole > 0.f ? depth : 0.f);
+    float a = max(max(broken, line * 0.7f), soot) * colour.w * (1.f - wear);
+    float3 c = mix(float3(0.f, 0.f, 0.f), inside, max(broken, line)) * (1.f - 0.94f * dark);
     return float4(c * a, a);
 }
 
@@ -310,8 +323,8 @@ PH_FN float4 shade_spot(float2 p, float4 billow, float4 colour, float wear, Spri
 }
 
 // Everything above, chosen by kind. The result is light already multiplied by opacity, and the opacity, which
-// is 0 for light that only adds.
-PH_FN float4 shade_sprite(float2 p, float4 billow, GpuSprite s, SpriteLight l) {
+// is 0 for light that only adds. `fine` is how wide a pixel is, in parts of half the square.
+PH_FN float4 shade_sprite(float2 p, float4 billow, GpuSprite s, float fine, SpriteLight l) {
     int kind = int(s.look.x);
     float wear = s.look.y, seed = s.look.z;
     float3 glow = float3(s.glow.x, s.glow.y, s.glow.z);
@@ -327,7 +340,7 @@ PH_FN float4 shade_sprite(float2 p, float4 billow, GpuSprite s, SpriteLight l) {
     if (kind == PH_SPRITE_SHOCK) return shade_shock(p, billow, glow, s.colour.w, wear);
     if (kind == PH_SPRITE_DROP) return shade_drop(p, s.colour, l);
     if (kind == PH_SPRITE_SPOT) return shade_spot(p, billow, s.colour, wear, l);
-    return shade_mark(p, billow, s.colour, s.glow.x, s.glow.y, seed, wear, l);
+    return shade_mark(p, billow, s.colour, s.glow.x, s.glow.y, s.glow.z, seed, wear, fine, l);
 }
 
 // How much of a sprite is left this close to a solid surface behind it, and this close to the eye. Without

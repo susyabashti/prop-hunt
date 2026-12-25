@@ -95,7 +95,7 @@ void main() {
   if (gap < (sprite_lies_flat(kind) ? -0.012 - 0.004 * away : 0.0)) discard;
   vec4 b = texture(billowMap, billow_place(kind, p, v4.z, v4.y));
   b.xy = b.xy * 2.0 - 1.0;
-  o = shade_sprite(p, b, s, SpriteLight(l0, l1, l2, l3, l4, l5, l6)) * sprite_fade(kind, v0.w, gap, away);
+  o = shade_sprite(p, b, s, length(fwidth(p)) * 0.7, SpriteLight(l0, l1, l2, l3, l4, l5, l6)) * sprite_fade(kind, v0.w, gap, away);
 }`;
 
 export class Stage {

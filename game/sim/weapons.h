@@ -39,10 +39,9 @@ struct Weapon {
     float aim_time = 0.16f;         // Seconds from hip to fully aimed.
     float aimed_view = 0.8f;        // Field of view is multiplied by this when aimed.
 
-    // Kick of each shot in degrees: up, then sideways. Follows the pattern, then repeats its tail.
-    float kick_up = 0;
-    float kick_side = 0;
-    float settle = 9;               // How fast the view comes back down. Higher is quicker.
+    float kick_up = 0;              // How far a usual shot throws the view up, in degrees.
+    std::span<const float2> pattern = {};  // What each one does exactly. See kick().
+    float settle = 9;               // How fast the view comes back down once it stops firing. Higher is quicker.
 
     float speed = 1;                // Multiplies running speed while held.
     float aimed_speed = 0.7f;
@@ -56,7 +55,8 @@ struct Weapon {
 std::span<const Weapon> weapon_table();
 int find_weapon(const char* id);    // -1 if there is none.
 
-// Upwards and sideways kick of shot number `n` in one burst, in degrees.
+// Kick of one shot in degrees: up, then to the right. For an automatic weapon `n` counts the shots of this burst, and for
+// any other the shots of this life, or every shot would throw it the same way.
 float2 kick(const Weapon& weapon, int n);
 
 // Where each pellet goes, as an offset in degrees. The same on every machine for the same seed.

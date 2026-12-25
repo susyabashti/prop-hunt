@@ -69,6 +69,13 @@ Rather than bloating the arsenal with dozens of redundant firearms, the game lau
 | **Sidearm (Pistol)** | Instant backup weapon during chases when the primary runs dry. | Ultra-crisp slide reciprocation, snappy draw animation, high movement speed multiplier. |
 | **Melee / Inspection Tool (Knife/Mallet)** | Maximum sprint speed while rotating between rooms + pure *CS2* flex/style. | Rapid draw/twirl animations, stylized chunky silhouette, zero stamina penalty on swing. |
 
+### A2. Recoil
+Asked for by Eran on 2026-12-25: recoil is realistic for each weapon, and no gift to Hunters.
+* **Climb:** Every weapon climbs in its own way, worked out from the weight of the weapon and what it fires. Ten shots lift the view by about 4° with the MP5, 6° with the M4A1-S and 9° with the AK-47. One shell lifts the Remington 870 by 6°, one round the Desert Eagle by 5°.
+* **Pattern:** After the first shots an automatic weapon drifts sideways, the same way every time, so that it can be learned. The patterns are our own.
+* **Control:** Aiming takes a quarter off. What the player pulls back stays pulled back: the view only comes down as far as nobody has brought it down yet, within half a second after the last shot.
+* **Where:** The numbers are in `game/sim/weapons.cpp`, and `game/tests/rules_tests.cpp` holds them.
+
 ### B. *CS2*-Level Gunplay & Viewmodel Polish
 * **Dedicated First-Person Inspect (`F` / D-Pad):** Every weapon and melee tool features bespoke, fluid **inspect animations**—tilting the receiver into the sunlight, spinning the blade/hammer, pulling back slightly on the bolt/slide, and letting **light roll dynamically across metallic engravings and painted art**.
 * **Dynamic Lighting on Viewmodels:** First-person weapons react seamlessly to world lighting—stepping from a shaded alley into golden-hour sunlight flashes crisp specular highlights across the barrel, polymer grain, and painted decals.
@@ -104,6 +111,7 @@ Physics must balance **playful toy-like responsiveness** with **predictable, fai
 ### A. Prop Movement, Gravity & Surface Alignment
 * **Locomotion Physics:** Arcade-tuned rigid-body character controller with snappy ground acceleration, mild air-control for expressive hops, and automatic **step-up clearance** over low lips (cobblestone curbs, rugs, door thresholds) so tiny props never snag on micro-geometry.
 * **Slope & Normal Alignment (`Lock` Mode):** When a Prop locks onto a ramp, staircase, or sloped roof, its vertical axis smoothly interpolates (`lerp`) to match the **underlying surface normal** while seating the base of its bounding box flush against the floor to prevent visible floating or clipping.
+* **Freezing in Mid-Air:** Asked for by Eran on 2026-12-25: as in *Call of Duty*, a Prop may lock wherever it is, also in the middle of a jump. It hangs there until it lets go, and then falls. It can do so once in each jump, and only where Hunters can see and shoot it, which `tools/map_check` proves for every spot of every map.
 * **Bouncy Jump Feel:** Jumping applies crisp upward impulse paired with visual **squash-and-stretch deformation** (`Y-axis` stretch on launch, brief horizontal squash on landing) decoupled from the underlying collision hull so physics remain rock-solid.
 
 ### A2. Hunter Slide

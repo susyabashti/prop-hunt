@@ -14,7 +14,7 @@ namespace ph {
 class UiRenderer : public Overlay {
 public:
     static std::unique_ptr<UiRenderer> create(id<MTLDevice> device, NSURL* shaders, const Atlas& atlas, MTLPixelFormat output, std::string& error);
-    // Fills a slot with an image file. Returns false if it could not be read.
+    // Fills a slot with an image file, in place of what was there. Returns false if it could not be read.
     virtual bool load_picture(PictureId slot, NSURL* file) = 0;
     virtual void set_picture(PictureId slot, id<MTLTexture> texture) = 0;  // Nil empties it.
     virtual id<MTLTexture> picture(PictureId slot) = 0;  // Waits until it is loaded.

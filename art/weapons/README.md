@@ -157,8 +157,8 @@ When everything above is made, `python export.py` writes the game's files, in ab
 the game's `armory-models`, `armory-hands` and `armory-paint` tests. The last compares average colours with approved
 ones in `game/tests/approved_looks.inc`, so it fails when a finish no longer looks the way it did.
 
-`python game_pictures.py` draws the pictures of weapons and finishes that the game's menus show, in about a
-minute. It prints their sizes for `game/ui/catalogue.cpp`, and the `interface` test compares them.
+`python game_pictures.py` draws the pictures of weapons, finishes and gloves that the game's menus show, in
+about ten minutes. With a part of a name, such as `finish-` or `hands-nonna`, it only draws those. It prints their sizes for `game/ui/catalogue.cpp`, and the `interface` test compares them.
 
 Serve `build/page` with any static server to open it. Approvals only save on the shared page.
 

@@ -65,7 +65,7 @@ uint64_t read_u64(BitReader& in) {
     return low | uint64_t(in.u32()) << 32;
 }
 
-constexpr int kButtonBits = 14;
+constexpr int kButtonBits = 15;
 
 // `later` is the input for the step after this one. Inputs change little from one to the next.
 void write_input(BitWriter& out, const Input& in, const Input& later) {
