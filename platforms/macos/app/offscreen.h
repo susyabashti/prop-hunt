@@ -35,7 +35,7 @@ bool make_scene(const std::vector<std::string>& arguments, Scene& scene, std::st
 //   --props SEED      loose objects in a map's spots, different for each number
 //   --hands FILE      a first-person weapon
 //   --hunter FILE     a character, standing where the player starts out looking
-//   --hunter-count N  that many of them in a ring, for measuring
+//   --hunter-count N  that many of them in a ring, for measuring. With FILE,FILE they take turns
 //   --clip NAME --clip-time SECONDS     one moment of an animation
 //   --expression NAME=AMOUNT,NAME=AMOUNT
 struct TryOut {

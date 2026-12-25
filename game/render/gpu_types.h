@@ -81,7 +81,7 @@ struct GpuMaterial {
     float4 emissive_alpha;  // rgb light given off, a opacity
     float4 second_wet;      // rgb second pattern colour, a wetness
     float4 pattern;         // kind, scale, strength, unused
-    float4 image_use;       // strength of the normal image, of the stored occlusion, opacity below which there is a hole, unused
+    float4 image_use;       // strength of the normal image, of the stored occlusion, opacity below which there is a hole, 1 if something with holes is only seen from its front
     uint32_t colour_image, surface_image, normal_image, glow_image;  // One more than the place in Scene::images, or 0 for none.
 };
 
@@ -108,7 +108,7 @@ struct GpuFrame {
     float4 fill_horizon;
     float4 fill_ground;
     float4 fill_glow;
-    float4 open_average;       // rgb: light arriving from all around with nothing in the way
+    float4 open_average;       // rgb: light arriving from all around with nothing in the way, a: how bright it is out in a street
     float4 sky_top;            // The sky as the player sees it.
     float4 sky_low;
     float4 sky_haze;

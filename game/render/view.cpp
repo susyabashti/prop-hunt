@@ -10,6 +10,9 @@ float3 look_direction(const CameraPose& p) {
 
 namespace {
 
+// How much of the open sky's light reaches a street or a square, between its houses. Measured in the plaza and the village.
+constexpr float kSeenFromAStreet = 0.5f;
+
 float4 row(const float4x4& m, int r) {
     return {(&m.c[0].x)[r], (&m.c[1].x)[r], (&m.c[2].x)[r], (&m.c[3].x)[r]};
 }
@@ -176,7 +179,8 @@ GpuFrame make_frame(const Scene& scene, const Look& look, const CameraPose& pose
     f.fill_horizon = float4(look.fill_horizon, 0);
     f.fill_ground = float4(look.fill_ground, 0);
     f.fill_glow = float4(look.fill_glow, 0);
-    f.open_average = float4(open_average(sun, look.fill_zenith, look.fill_middle, look.fill_horizon, look.fill_ground, look.fill_glow), 0);
+    const float3 open = open_average(sun, look.fill_zenith, look.fill_middle, look.fill_horizon, look.fill_ground, look.fill_glow);
+    f.open_average = float4(open, luminance(open) * kSeenFromAStreet);
     f.sky_top = float4(light_for_screen_colour(look.sky_top, look.exposure), 0);
     f.sky_low = float4(light_for_screen_colour(look.sky_low, look.exposure), 0);
     f.sky_haze = float4(light_for_screen_colour(look.sky_haze, look.exposure), 0);

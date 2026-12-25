@@ -199,6 +199,26 @@ static void eyes_adjust_to_the_dark() {
     CHECK(fast.adjust(1, 1, {20, 0, 0}, 1 / 240.f) == 1, "a jump took time to adjust");
 }
 
+// How dim a place is, is judged against the open sky and never against the map: the middle of the workshop is a room.
+static void rooms_are_judged_against_the_open_sky() {
+    const float street[kPhaseCount] = {1.16f, 1.04f, 0.82f};  // Measured in the village's square.
+    for (int i = 0; i < kPhaseCount; ++i) {
+        Scene here, there;
+        there.reflection_centre = {40, -3, 12};
+        const Look look = look_for(Phase(i));
+        const float open = make_frame(here, look, {}, 1600, 900, 0, 0, nullptr).open_average.w;
+        CHECK(open == make_frame(there, look, {}, 1600, 900, 0, 0, nullptr).open_average.w, "the map changed what counts as the open air");
+        CHECK(abs(open / street[i] - 1) < 0.1f, "phase %d: %.3f in the open, %.3f measured", i, open, street[i]);
+        // Out in the open nothing is added, and a darker room never looks brighter than a lighter one.
+        CHECK(room_lift(open, open) == 1 && room_lift(open * 0.5f, open) == 1, "the open air was brightened");
+        for (float a = open, last = open; a > 1e-4f; a *= 0.9f) {
+            const float now = a * room_lift(a, open);
+            CHECK(now <= last * 1.0001f, "a room with %.4f of light looks brighter than one with more", a);
+            last = now;
+        }
+    }
+}
+
 static void only_hunters_get_the_edge_light() {
     Scene s = make_greybox(GreyboxLoad::kNormal);
     size_t hunters = 0;
@@ -382,6 +402,7 @@ int main() {
     sky_reaches_the_screen_as_specified();
     daylight_changes_smoothly();
     eyes_adjust_to_the_dark();
+    rooms_are_judged_against_the_open_sky();
     only_hunters_get_the_edge_light();
     lamps_that_reach_a_surface_are_kept();
     walking_is_the_same_at_any_frame_rate();

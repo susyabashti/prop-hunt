@@ -567,7 +567,8 @@ using namespace ph;
 // Nothing is drawn while the window is covered or minimized, but the others in the match play on.
 - (void)playUnseen {
     const CFTimeInterval now = CACurrentMediaTime();
-    if (!_link || !_interface->flow() || !_interface->flow()->running() || now - _previous < 0.1) return;
+    const bool goes_on = _playTest || (_interface->flow() && _interface->flow()->running());  // Someone may cover the window during the test.
+    if (!_link || !_interface->flow() || !goes_on || now - _previous < 0.1) return;
     const float passed = float(std::min(now - _previous, 0.25));
     _previous = now;
     [self readInputFor:passed];
