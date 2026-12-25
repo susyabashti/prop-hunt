@@ -2,6 +2,7 @@
 
 #include "assets/model.h"
 #include "sim/rules.h"
+#include "sim/slide.h"
 
 namespace ph {
 namespace {
@@ -115,10 +116,13 @@ void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float
     ease(moving_, slides ? 0.f : saturate(speed / 5), 10, seconds);
     const bool run = (me->held & kSprint) && !slides && speed > 5 && me->aim <= 0 && me->reload_left <= 0 && since_shot_ > 0.35f;
     ease(running_, run ? 1.f : 0.f, 9, seconds);
-    // Down on the hip there is a bump, and after that the ground is felt in the hands.
-    if (slides && scraped_ == 0) dip_speed_ -= 0.38f;
-    scraped_ = slides ? scraped_ + max(speed * seconds, 1e-4f) : 0;
-    ease(sliding_, slides ? 1.f : 0.f, slides ? 13.f : 8.f, seconds);
+    // While the body falls the weapon floats up a little. The hip lands with a bump, and after that the ground is felt in the hands.
+    const bool rubs = me->slide_for >= Slide().hip;
+    if (slides && !slid_) dip_speed_ += 0.10f;
+    if (rubs && scraped_ == 0) dip_speed_ -= 0.42f;
+    slid_ = slides;
+    scraped_ = rubs ? scraped_ + max(speed * seconds, 1e-4f) : 0;
+    ease(sliding_, slides ? 1.f : 0.f, slides ? 10.f : 8.f, seconds);
     ease(inspect_, me->inspect_for > 0 ? 1.f : 0.f, 6, seconds);
     ease(reload_, me->reload_left > 0 ? 1.f : 0.f, 11, seconds);
     stride_ = std::fmod(stride_ + seconds * speed * 1.75f, 2 * kPi);

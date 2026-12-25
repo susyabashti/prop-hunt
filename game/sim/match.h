@@ -90,6 +90,8 @@ public:
     const Map& map() const { return map_; }
     const Solids& solids() const { return solids_; }
     const std::vector<Object>& objects() const { return objects_; }
+    // For films: takes the loose objects off a straight path, `wide` metres to each side.
+    void clear_path(float3 from, float3 to, float wide);
     const std::vector<Event>& events() const { return events_; }  // From the last step.
     std::array<Player, kMaxPlayers>& players() { return players_; }
     const std::array<Player, kMaxPlayers>& players() const { return players_; }

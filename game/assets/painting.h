@@ -49,6 +49,8 @@ public:
     Plan gloves(const SkinChoice& skin, std::string_view hunter) const;
     // The id of that Hunter if there is one, or of the first. Safe to use in a file name.
     const std::string& hunter(std::string_view id) const { return owner(id)["id"].text; }
+    // How broad that Hunter's hands are: 0 is the glove as its file has it, 1 its "broad" shape.
+    float breadth(std::string_view hunter) const { return owner(hunter)["breadth"].as_float(0); }
 
 private:
     const Json& owner(std::string_view hunter) const;

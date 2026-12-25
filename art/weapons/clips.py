@@ -20,6 +20,7 @@ from scipy.interpolate import PchipInterpolator
 from scipy.spatial.transform import Rotation, Slerp
 
 import grips
+from grasp import frame
 from gltf import Glb
 from hands import base
 from roster.holds import FREE
@@ -31,6 +32,7 @@ OUT = os.path.join(HERE, "build/clips")
 FPS = 60
 CHANNELS = ("x", "y", "z", "yaw", "pitch", "roll")
 FLEX = 68  # how far a wrist bends, in degrees
+ASIDE = 24  # how far the first finger swings out, in degrees, to get round the trigger guard
 
 
 def euler(yaw, pitch, roll):
@@ -118,7 +120,7 @@ class Rig:
             M = mat(Rotation.from_quat(h["rotation"]), np.array(h["position"]) * 1000)
             angles = dict(h["angles"])
         else:
-            M = np.linalg.inv(W) @ mat(grips.frame(spec["palm"], spec["fingers"], side), np.array(spec["at"], float))
+            M = np.linalg.inv(W) @ mat(frame(spec["palm"], spec["fingers"]), np.array(spec["at"], float))
             angles = {}
         if spec.get("off") is not None or spec.get("turn") is not None:
             M = mat(np.eye(3), spec.get("off", (0, 0, 0))) @ M @ mat(euler(*spec.get("turn", (0, 0, 0))), np.zeros(3))
@@ -150,8 +152,19 @@ class Rig:
         for j in set(A[1]) | set(B[1]):
             a, b = np.array(A[1].get(j, (0, 0, 0)), float), np.array(B[1].get(j, (0, 0, 0)), float)
             c = a * (1 - g) + b * g
+            if j == "index-finger-phalanx-proximal" and [keys[i][1], keys[i + 1][1]] in (["grip", "safe"], ["safe", "grip"]):
+                c[0] -= ASIDE * math.sin(math.pi * g)
             angles[j] = c * [loose if "thumb" not in j else 1, 1, 1]
+        if "keep" in opts:
+            a, b, now = (self.bone(side, opts["keep"], m, k) for m, k in (A, B, (mat(R, p), angles)))
+            p = p + a * (1 - e) + b * e - now
         return mat(R, p), angles
+
+    def bone(self, side, joint, M, angles):
+        """The middle of a finger bone, in the weapon's space."""
+        s = 1 if side == "left" else -1
+        P = base.pose(self.joints[side], {k: (a[0], a[1] * s, a[2] * s) for k, a in angles.items()})[joint]
+        return (M @ P @ [0, 0, 10, 1])[:3]
 
     def forearm(self, side, H, W, pull):
         """The arm runs from the wrist towards an elbow that follows the hand a little."""

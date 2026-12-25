@@ -156,9 +156,10 @@ struct Step {
         if (!frozen && !slide(gait.walk * pace)) {
             float speed = (sprinting ? gait.sprint : gait.walk) * pace * mix(1.f, w.aimed_speed, a.aim);
             if (a.slowed > 0) speed *= around.rules.slow_speed;
-            // Getting up again takes the legs a moment.
-            gait.ground_response = mix(gait.ground_response, 6.f, a.low);
-            move(hunter_shape(), {}, wanted(speed), gait, 0, sprinting ? 2.0f : 1.6f);
+            const float3 way = wanted(speed);
+            // Getting up from a slide they are back at speed no faster than one leg can push them.
+            if (a.low > 0) gait.ground_response = min(gait.ground_response, Slide().regain / max(0.1f, length(way - float3(a.motion.velocity.x, 0, a.motion.velocity.z))));
+            move(hunter_shape(), {}, way, gait, 0, sprinting ? 2.0f : 1.6f);
         }
         if (frozen) a.slide_for = a.slide_asked = 0;
         a.low = clamp(a.low + (a.slide_for > 0 ? kDt / Slide().down : -kDt / Slide().up), 0, 1);

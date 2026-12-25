@@ -51,6 +51,22 @@ struct Performer {
         until(0.5f, [&] { return loaded() < before; });
         frame(picture);
     }
+    // Turns to where there is the most room to run.
+    void face_open_ground(float seconds) {
+        float best = 0, turn = 0;
+        for (int k = 0; k < 16; ++k) {
+            const float off = wrap_angle(float(k) * kPi / 8);
+            float room = 0;
+            for (float above : {0.12f, 0.35f}) {  // Over low things too.
+                SweepHit hit;
+                const Pose from{session.me().motion.position + float3(0, above, 0), {}};
+                room = max(room, session.solids().sweep(hunter_shape(), from, look_towards(session.camera().yaw + off, 0) * 14.f, {}, hit) ? hit.distance : 14.f);
+            }
+            if (room > best + 0.5f) best = room, turn = off;
+        }
+        const int frames = int(seconds / float(kFrame) + 0.5f);
+        for (int i = 0; i < frames; ++i) input.turn = float2(turn / float(frames), 0), frame();
+    }
     void look_at(float3 there) {
         const float3 d = there - session.camera().at;
         input.turn = {wrap_angle(std::atan2(-d.x, -d.z) - session.camera().yaw), std::atan2(d.y, length(float2(d.x, d.z))) - session.camera().pitch};
@@ -73,6 +89,7 @@ void hunt(Performer& p) {
     p.go_on(0.1f, "fired");
     p.press(kReload, 0.8f, "reloading");
     p.go_on(2.2f);
+    p.face_open_ground(0.5f);
     p.input.held = kSprint;
     p.input.move = {0, 1};
     p.go_on(0.8f, "running");
@@ -144,7 +161,149 @@ void hide(Performer& p) {
     p.press(kFlash, 0.1f, "flash");
 }
 
+// --- Films ---
+
+constexpr float kRunUp = 1.1f, kFilmed = 3.3f;   // Seconds: until the slide, and of the whole film.
+constexpr float kLane = 16.5f;                  // Metres of open ground that takes.
+constexpr float kAside = 3.5f;                   // From the Hunter to the camera.
+
+struct Lane {
+    float3 from, way, side;       // Along the ground, and towards the camera.
+    float yaw = 0;
+};
+
+// Somewhere flat and open, with room for the camera on one side.
+bool find_lane(const Solids& solids, const Map& map, Lane& best) {
+    float most = -1;
+    Skip skip;
+    skip.all_bodies = true;  // They can be cleared away.
+    std::vector<float3> starts;
+    for (const auto* spawns : {&map.hunter_spawns, &map.prop_spawns})
+        for (const Spawn& s : *spawns) starts.push_back(s.at);
+    for (const LooseSpot& s : map.spots) starts.push_back(s.at);
+    for (float3 start : starts) {
+        for (int k = 0; k < 24; ++k) {
+            Lane t;
+            t.yaw = float(k) * kPi / 12;
+            t.way = look_towards(t.yaw, 0);
+            t.from = start;
+            SweepHit hit;
+            RayHit ground;
+            const Pose raised{start + float3(0, 0.1f, 0), {}};
+            if (!solids.fits(hunter_shape(), raised, skip) || solids.sweep(hunter_shape(), raised, t.way * kLane, skip, hit)) continue;
+            bool flat = true;
+            for (float along = 0; flat && along <= kLane; along += 0.5f)
+                flat = solids.ray(t.from + t.way * along + float3(0, 0.5f, 0), {0, -1, 0}, 0.8f, skip, ground) && abs(ground.point.y - start.y) < 0.06f;
+            if (!flat) continue;
+            for (float turn : {1.f, -1.f}) {
+                t.side = float3(-t.way.z, 0, t.way.x) * turn;
+                float open = 0;
+                for (float along = 1; along <= kLane; along += 0.5f)
+                    for (float height : {0.3f, 1.4f}) open += solids.clear(t.from + t.way * along + float3(0, height, 0), t.side, kAside + 0.4f, skip);
+                if (open > most) most = open, best = t;
+            }
+        }
+    }
+    return most >= 0;
+}
+
+// What the Hunter does this long after the beginning.
+uint16_t cue(const std::string& moves, float seconds) {
+    uint16_t held = 0;
+    if (seconds > 0.15f && seconds < kFilmed - 0.45f) held |= kSprint;
+    if (moves == "run") return held;
+    if (seconds > kRunUp && seconds < kRunUp + 0.05f) held |= kSlide;
+    if (moves == "slide-shoot" && seconds > kRunUp + 0.2f && seconds < kRunUp + 0.8f) held |= kAim | (seconds > kRunUp + 0.35f ? kFire : 0);
+    if (moves == "slide-jump" && seconds > kRunUp + 0.45f && seconds < kRunUp + 0.5f) held |= kJump;
+    return held;
+}
+
+CameraPose filmed_from(const std::string& from, const Lane& t, float3 hunter) {
+    const float3 ahead = t.way * 0.35f, chest(0, 0.85f, 0);
+    float3 eye = hunter + ahead + t.side * kAside + float3(0, 1.0f, 0), target = hunter + ahead + chest;
+    if (from == "front") eye = hunter + t.way * 3.6f + t.side * 0.9f + float3(0, 1.1f, 0);
+    if (from == "behind") eye = hunter - t.way * 2.9f + t.side * 0.8f + float3(0, 1.6f, 0);
+    if (from == "still") eye = t.from + t.way * (0.6f * kLane) + t.side * kAside + float3(0, 1.2f, 0);
+    const float3 look = normalize(target - eye);
+    return {.position = eye, .yaw = atan2(-look.x, -look.z), .pitch = atan2(look.y, length(float2(look.x, look.z))), .field_of_view = 62};
+}
+
 }  // namespace
+
+bool shoot_film(const std::string& content, const Film& film, Scene& scene, MatchScene& show, const OnFrame& on_frame, std::string& error, const ShownInFull& in_full) {
+    MatchSetup setup;
+    setup.content = content;
+    setup.map = film.map;
+    setup.seed = 7;
+    PlayerCard card;
+    card.outfit = film.outfit;
+    const int slot = int(weapon_table()[size_t(film.weapon)].slot);
+    card.loadout.weapon[slot] = uint8_t(film.weapon);
+    const std::unique_ptr<Session> session = Session::practice(card, setup);
+    if (session->state() == Session::State::kOver) return error = session->problem(), false;
+    session->hosted()->stop_clock();
+    Performer p{*session, scene, show, on_frame, in_full, {}};
+    if (!p.until(3, [&] { return session->has_picture(); })) return error = "The match never opened", false;
+    const bool own_eyes = film.from == "eyes";
+    session->take_side(own_eyes ? 0 : 1);
+
+    // The computer's Hunters wait. One of them is the star, unless that is you.
+    Server& server = session->hosted()->server();
+    Match& match = server.match();
+    int star = -1;
+    float filmed = -1;            // Seconds since it began.
+    Lane lane;
+    server.direct([&](const Match& m, int player, Input& in) {
+        const Actor& a = m.players()[size_t(player)].actor;
+        if (a.team != Team::kHunters) return false;
+        in.set_look(a.yaw, 0);
+        if (player != star) return true;
+        in.set_look(lane.yaw, 0);
+        if (filmed < 0) return in.choice = uint8_t(slot + 1), true;
+        in.buttons = cue(film.moves, filmed);
+        if (in.buttons & kSprint) in.set_move({0, 1});
+        return true;
+    });
+    if (!p.until(45, [&] { return session->hud().stage == Stage::kHunt; })) return error = "The hunt never began", false;
+    if (!find_lane(match.solids(), match.map(), lane)) return error = "There is no room to run on this map", false;
+    for (int i = 0; i < kMaxPlayers && star < 0; ++i)
+        if (match.players()[size_t(i)].present && match.players()[size_t(i)].actor.team == Team::kHunters && match.players()[size_t(i)].bot != own_eyes) star = i;
+    if (star < 0) return error = "There is no Hunter", false;
+    server.dress(star, film.outfit);
+    for (float aside : {0.f, 0.5f * kAside, kAside}) match.clear_path(lane.from + lane.side * aside, lane.from + lane.side * aside + lane.way * kLane, 0.95f);
+    Player& player = match.players()[size_t(star)];
+    Actor& hunter = player.actor;
+    player.loadout.weapon[slot] = uint8_t(film.weapon);
+    give_weapons(hunter, player.loadout);
+    hunter.motion = {};
+    hunter.motion.position = lane.from + float3(0, 0.03f, 0);
+    hunter.yaw = lane.yaw;
+
+    const auto place = [&] {
+        for (const Client::Figure& f : session->hunters())
+            if (int(f.player) == star) show.look_from = filmed_from(film.from, lane, f.position);
+    };
+    const auto frame = [&](const char* name) {
+        if (own_eyes) {
+            p.input.held = filmed >= 0 ? cue(film.moves, filmed) : 0;
+            p.input.move = {0, p.input.held & kSprint ? 1.f : 0.f};
+            p.input.turn = float2(wrap_angle(lane.yaw - session->camera().yaw), filmed < 0 ? -session->camera().pitch : 0.f);
+            if (filmed < 0 && session->me().slot != slot) p.input.choose = slot + 1;
+        } else {
+            place();
+        }
+        p.frame(name);
+    };
+    for (int i = 0; i < 240; ++i) frame(nullptr);  // The weapon comes up, and the dust settles.
+    const int frames = int(kFilmed / float(kFrame));
+    for (int i = 0; i < frames; ++i) {
+        filmed = float(double(i) * kFrame);
+        frame(i % film.every == 0 ? "film" : nullptr);
+    }
+    show.look_from.reset();
+    server.direct({});
+    return true;
+}
 
 bool rehearse(const std::string& content, MapId map, Team team, Scene& scene, MatchScene& show, const OnFrame& on_frame, std::string& error, const ShownInFull& in_full) {
     MatchSetup setup;

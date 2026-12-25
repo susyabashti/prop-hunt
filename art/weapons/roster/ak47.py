@@ -97,7 +97,7 @@ def ak47():
         w.add("steel", plate([(x_rear - 5.2 + i * .34, y, .3), (x_rear - 3, y, .1), (x_rear - 3, y + .9, .1), (x_rear - 5.2 + i * .34, y + .9, .3)], -4.8, 4.8, .35), group="cover")
 
     # ---- bolt carrier with its curved handle
-    w.add("dark", plate(m((1980, 340), (2360, 336), (2360, 246), (1980, 246)), -12.5, 6.5, .3))
+    w.add("dark", plate(m((1980, 340), (2360, 336), (2360, 246), (1980, 246)), -11.0, 6.5, .3))
     bolt = []
     for x, hy, hz, yc in ((X(1968), 9.2, 12.2, 20), (X(2336), 9.2, 12.2, 20), (X(2352), 8, 11, 20)):
         bolt.append((x, yc, hy, hz, 8, 4))

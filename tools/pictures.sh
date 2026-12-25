@@ -7,11 +7,13 @@
 #                                 such as:  stall --map village --phase hiding --from-point 5,1.7,11,-2,1.4,-6
 #                                 Options that start with --side draw a whole round into a folder of that name:
 #                                 nonna --side hunter --map harbor --hunter-is nonna --finish ruby
+#                                 Options that start with --moves film a Hunter, 30 pictures for each second:
+#                                 slide --moves slide --from side --hunter-is marshal --weapon ak-47
 #                                 With - for LIST it reads the lines from the standard input.
 #
 # Build the game first. platforms/macos/README.md lists the options.
 set -o pipefail
-case "${1:---help}" in -h|--help) sed -n '2,12p' "$0" | cut -c3-; exit 0;; esac
+case "${1:---help}" in -h|--help) sed -n '2,14p' "$0" | cut -c3-; exit 0;; esac
 out=$1 list=$2 root="$(dirname "$0")/.."
 app="$root/build/platforms/macos/A Fistful of Props.app/Contents/MacOS/A Fistful of Props"
 failed=0
@@ -27,6 +29,7 @@ if [ -n "$list" ]; then
         # shellcheck disable=SC2086  # The options are separate words.
         case $options in
             --side*) mkdir -p "$out/$name" && draw "$name" --match-pictures "$out/$name" --quick $options;;
+            --moves*) mkdir -p "$out/$name" && draw "$name" --match-film "$out/$name" $options;;
             *) draw "$name" --screenshot "$out/$name.png" $options;;
         esac
     done < <(cat -- "$list")

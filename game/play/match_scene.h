@@ -5,6 +5,7 @@
 #include <array>
 #include <future>
 #include <memory>
+#include <optional>
 #include <unordered_map>
 
 #include "play/clutter.h"
@@ -45,6 +46,7 @@ public:
     const Clutter& clutter() const { return *clutter_; }
 
     float field_of_view = 80;  // From the settings, in degrees from left to right.
+    std::optional<CameraPose> look_from;  // For films: the picture is taken from here, whoever you are.
     bool reduce_motion = false;  // Also from the settings. The view does not tip over in a slide.
 
 private:
