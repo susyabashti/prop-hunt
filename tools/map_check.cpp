@@ -1,0 +1,153 @@
+// Walks through a finished map and prints what it found. Fails if a player could get stuck in it or out of it.
+// Usage: map_check village|workshop|harbor [content folder]
+#include <algorithm>
+#include <cmath>
+#include <map>
+
+#include "sim/map_file.h"
+#include "sim/match.h"
+#include "sim/paths.h"
+#include "tests/check.h"
+
+using namespace ph;
+
+namespace {
+
+struct Random {
+    uint32_t state = 12345;
+    float next() {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        return float(state >> 8) / 16777216.f;
+    }
+    float range(float a, float b) { return a + (b - a) * next(); }
+};
+
+constexpr float kReach = 1.7f;     // From the middle of a body to something it can walk up to.
+constexpr int kMostObjects = 400;  // In one round. More has not been measured.
+
+float distance_to(const std::vector<float3>& places, float3 p) {
+    float best = 1e9f;
+    for (const float3& at : places) best = std::min(best, length(at + float3(0, 0.8f, 0) - p));
+    return best;
+}
+
+// Everybody starts somewhere they can walk away from, and things stand where they can be walked up to.
+void every_place_can_be_reached(const Map& map, const std::vector<float3>& floor) {
+    for (const std::vector<Spawn>* side : {&map.hunter_spawns, &map.prop_spawns})
+        for (const Spawn& s : *side) CHECK(distance_to(floor, s.at + float3(0, 0.8f, 0)) < 0.8f, "nobody can walk from the start at %.1f %.1f %.1f", s.at.x, s.at.y, s.at.z);
+    int far = 0;
+    for (const LooseSpot& s : map.spots) {
+        const float away = distance_to(floor, s.at);
+        far += away > kReach;
+        // Some stand on roofs that take a jump, which this does not try.
+        CHECK(away < 3, "the spot at %.1f %.1f %.1f is %.1f m from any floor", s.at.x, s.at.y, s.at.z, away);
+    }
+    printf("%zu spots for objects, %d of them only within a jump's reach\n", map.spots.size(), far);
+    CHECK(far <= int(map.spots.size()) / 20, "%d spots are out of reach", far);
+}
+
+// How far a Hunter sees from everywhere they can stand.
+void views_are_short_enough(const Map& map, const Solids& solids, const std::vector<float3>& floor) {
+    std::vector<float> furthest;
+    for (const float3& p : floor) {
+        float far = 0;
+        for (int i = 0; i < 48; ++i) {
+            const float angle = 2 * kPi * float(i) / 48;
+            RayHit hit;
+            far = std::max(far, solids.ray(p + float3(0, 1.62f, 0), {std::cos(angle), 0, std::sin(angle)}, 80, {}, hit) ? hit.distance : 80);
+        }
+        furthest.push_back(far);
+    }
+    std::sort(furthest.begin(), furthest.end());
+    printf("The longest view is %.0f m from most places and %.0f m at worst\n", furthest[furthest.size() / 2], furthest.back());
+    CHECK(furthest.back() < 80, "someone can see out of the map between %.0f m and %.0f m", length(map.hi - map.lo), furthest.back());
+}
+
+// Pushes every Prop around at random. Nothing may end up inside a wall, stuck, or outside the map.
+void nobody_gets_stuck_or_out(const Map& map, const Solids& solids, const std::vector<float3>& floor) {
+    Random random;
+    size_t steps = 0, inside_walls = 0, rests = 0, still = 0;
+    for (int form : forms_of(map.id)) {
+        for (int from = 0; from < 8; ++from) {
+            Motion m;
+            m.position = floor[size_t(random.next() * float(floor.size() - 1))] + float3(0, 0.05f, 0);
+            float yaw = random.range(0, 2 * kPi);
+            Quat turn = turned_by(yaw);
+            if (!make_room(solids, ShapeId(form), turn, {}, m.position, 1.5f)) continue;  // Too big for this corner.
+            Gait gait;
+            gait.sprint = 7.6f;
+            float3 before = m.position;
+            for (int t = 0; t < kStepsPerSecond * 20; ++t) {
+                if (t % 45 == 0) yaw += random.range(-1.6f, 1.6f);
+                turn = turn_in_place(solids, ShapeId(form), turn, blend(turn, turned_by(yaw), 0.2f), {}, m.position);
+                const float3 wanted = float3(-std::sin(yaw), 0, -std::cos(yaw)) * gait.sprint;
+                m = walk(solids, ShapeId(form), turn, {}, m, wanted, random.next() < 0.02f, gait);
+                ++steps;
+                inside_walls += !solids.fits(ShapeId(form), {m.position, turn}, {}, 0.035f);  // Walking lets a ceiling brush 0.03 m of the top.
+                if (t % 300 == 299) {
+                    ++rests;
+                    still += length(m.position - before) < 0.05f;
+                    before = m.position;
+                }
+            }
+            const float3 p = m.position;
+            CHECK(p.y > map.lo.y - 0.1f && p.x > map.lo.x && p.x < map.hi.x && p.z > map.lo.z && p.z < map.hi.z, "%s left the map at %.1f %.1f %.1f", form_table()[size_t(form)].id, p.x, p.y, p.z);
+        }
+    }
+    printf("Props walked for %zu minutes. %.2f%% of steps touched a wall too deeply, %zu of %zu times one had not moved for 5 seconds\n", steps / kStepsPerSecond / 60, 100.0 * double(inside_walls) / double(steps), still,
+           rests);
+    CHECK(inside_walls < steps / 1000, "%zu of %zu steps were inside something", inside_walls, steps);
+    CHECK(still <= rests / 50, "%zu of %zu times a Prop was stuck", still, rests);
+}
+
+void rounds_have_enough_to_hide_among(const Map& map) {
+    int most = 0, sum = 0, tiers[4] = {};
+    constexpr int kRounds = 6;
+    for (int round = 0; round < kRounds; ++round) {
+        Match match(map, {}, uint32_t(round) * 77 + 1);
+        match.start_early = true;
+        for (int i = 0; i < 8; ++i) match.add_player("Player " + std::to_string(i + 1), true);
+        for (int t = 0; t < kStepsPerSecond * 20 && match.objects().empty(); ++t) match.step({});
+        int count = 0;
+        for (const Object& o : match.objects())
+            if (o.kind == Object::Kind::kLoose) ++count, ++tiers[form_table()[o.form].tier];
+        most = std::max(most, count);
+        sum += count;
+    }
+    printf("%d objects in a round: %d large, %d medium, %d tiny\n", sum / kRounds, tiers[1] / kRounds, tiers[2] / kRounds, tiers[3] / kRounds);
+    CHECK(sum / kRounds > 150 && most <= kMostObjects, "%d objects on average and %d at most", sum / kRounds, most);
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    int id = 0;
+    while (id < kMapCount && (argc < 2 || std::string(argv[1]) != map_folder(MapId(id)))) ++id;
+    if (id == kMapCount) return fprintf(stderr, "Usage: map_check village|workshop|harbor [content folder]\n"), 1;
+    MapFile file;
+    std::string error;
+    if (!load_map(argc > 2 ? argv[2] : "content", MapId(id), file, error)) return fprintf(stderr, "%s\n", error.c_str()), 1;
+    const Map& map = file.rules;
+
+    const Paths paths(map);
+    std::vector<float3> floor;
+    std::map<int, int> storeys;
+    for (uint32_t i = 0; i < paths.size(); ++i) {
+        floor.push_back(paths.anywhere(i));
+        ++storeys[int(std::lround(floor.back().y))];
+    }
+    printf("%s: %zu solids, %zu m2 of floor to walk on\n", map.name.c_str(), map.solids.size(), floor.size() / 4);
+    for (const auto& [height, places] : storeys)
+        if (places > 100) printf("  %4d m2 at about %d m\n", places / 4, height);
+
+    std::vector<SolidShape> shapes;
+    for (const Form& f : form_table()) shapes.push_back(f.shape());
+    const Solids solids(map.solids, shapes);
+    every_place_can_be_reached(map, floor);
+    views_are_short_enough(map, solids, floor);
+    nobody_gets_stuck_or_out(map, solids, floor);
+    rounds_have_enough_to_hide_among(map);
+    return report();
+}

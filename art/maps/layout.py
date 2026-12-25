@@ -1,0 +1,256 @@
+"""Building blocks for map layouts.
+
+A layout says where the walls, floors, stairs and hiding places of a map are. It is the single source for
+what players bump into (`map.json`) and for the finished art, so the two cannot drift apart.
+
+Metres, +Y up, north is -Z, east is +X. The origin is at the height of the main ground in the middle of the map.
+"""
+import json
+import math
+from dataclasses import dataclass, field
+
+BIG, MID, TINY = [1], [2], [3]
+ANY, LARGER, SMALLER = [1, 2, 3], [1, 2], [2, 3]
+
+
+def r3(v):
+    return [round(float(a), 4) + 0.0 for a in v]
+
+
+def turn(axis, degrees):
+    """A rotation as x, y, z, w."""
+    h = math.radians(degrees) / 2
+    s = math.sin(h)
+    return [axis[0] * s, axis[1] * s, axis[2] * s, math.cos(h)]
+
+
+def times(a, b):
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return [aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx,
+            aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz]
+
+
+@dataclass
+class Opening:
+    """A hole in a wall. `at` runs along the wall. `kind` is door, arch, window or gap."""
+    at: float
+    width: float
+    sill: float = 0.0
+    head: float = 2.3
+    kind: str = "door"
+
+
+@dataclass
+class Layout:
+    id: str
+    name: str
+    lo: tuple
+    hi: tuple
+    sun_heading: float
+    solids: list = field(default_factory=list)
+    drawn: list = field(default_factory=list)      # Seen but not bumped into, such as awnings.
+    openings: list = field(default_factory=list)
+    spots: list = field(default_factory=list)
+    hunters: list = field(default_factory=list)
+    props: list = field(default_factory=list)
+    zones: list = field(default_factory=list)
+    lamps: list = field(default_factory=list)
+    places: list = field(default_factory=list)     # Named places, for people and for the bots' report.
+    floor: str = "ground"                          # The storey that new pieces belong to.
+    area: str = ""
+
+    # ---------------------------------------------------------------- shapes
+
+    def add(self, shape, size, at, look, material, q=(0, 0, 0, 1), see_through=False, solid=True, **more):
+        piece = dict(shape=shape, size=r3(size), at=r3(at), turn=r3(q), material=material, look=look,
+                     floor=self.floor, area=self.area, **more)
+        if see_through:
+            piece["seeThrough"] = True
+        assert min(size) > 0, piece
+        (self.solids if solid else self.drawn).append(piece)
+        return piece
+
+    def box(self, lo, hi, look="plaster", material=None, **k):
+        size = [b - a for a, b in zip(lo, hi)]
+        at = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2]
+        return self.add("box", size, at, look, material or MATERIAL[look.split(":")[0]], **k)
+
+    def cylinder(self, at, width, height, look="stone", material=None, depth=None, **k):
+        return self.add("cylinder", [width, height, depth or width], at, look, material or MATERIAL[look.split(":")[0]], **k)
+
+    # ---------------------------------------------------------------- parts of a building
+
+    def wall_x(self, x0, x1, z0, z1, y0, y1, openings=(), look="plaster", **k):
+        """A wall that runs along X and is z0 to z1 thick."""
+        self._wall(x0, x1, y0, y1, openings, lambda a, b, lo, hi: self.box((a, lo, z0), (b, hi, z1), look, **k), ("x", (z0 + z1) / 2, z1 - z0))
+
+    def wall_z(self, z0, z1, x0, x1, y0, y1, openings=(), look="plaster", **k):
+        """A wall that runs along Z and is x0 to x1 thick."""
+        self._wall(z0, z1, y0, y1, openings, lambda a, b, lo, hi: self.box((x0, lo, a), (x1, hi, b), look, **k), ("z", (x0 + x1) / 2, x1 - x0))
+
+    def _wall(self, a, b, y0, y1, openings, put, where):
+        cursor = a
+        for o in sorted(openings, key=lambda o: o.at):
+            left, right = o.at - o.width / 2, o.at + o.width / 2
+            if left - cursor > 0.01:
+                put(cursor, left, y0, y1)
+            if o.sill > 0.01:
+                put(left, right, y0, y0 + o.sill)
+            if y0 + o.head < y1 - 0.01:
+                put(left, right, y0 + o.head, y1)
+            self.openings.append(dict(kind=o.kind, axis=where[0], along=o.at, across=where[1], thick=where[2], width=o.width,
+                                      sill=y0 + o.sill, head=min(y0 + o.head, y1), floor=self.floor, area=self.area))
+            cursor = right
+        if b - cursor > 0.01:
+            put(cursor, b, y0, y1)
+
+    def slab(self, rect, y0, y1, holes=(), look="paving", **k):
+        """A floor with rectangular holes. Rectangles are x0, z0, x1, z1."""
+        for x0, z0, x1, z1 in minus(rect, holes):
+            self.box((x0, y0, z0), (x1, y1, z1), look, **k)
+
+    def stairs(self, start, direction, width, height, tread=0.30, rise=0.20, look="stone", under=None, thick=0.36, **k):
+        """Steps that go up from `start`, the middle of the foot. The last rise is onto the floor above.
+
+        `under` is the height that the steps are solid down to. Without it they are a hanging flight.
+        """
+        n = round(height / rise)
+        rise = height / n
+        dx, dz = {"+x": (1, 0), "-x": (-1, 0), "+z": (0, 1), "-z": (0, -1)}[direction]
+        for i in range(n - 1):
+            top = start[1] + rise * (i + 1)
+            low = under if under is not None else max(start[1], top - thick)
+            a, b = tread * i, tread * (i + 1)
+            c = [(start[0] + dx * a, start[2] + dz * a), (start[0] + dx * b, start[2] + dz * b)]
+            half = width / 2
+            x0, x1 = min(p[0] for p in c) - (half if dz else 0), max(p[0] for p in c) + (half if dz else 0)
+            z0, z1 = min(p[1] for p in c) - (half if dx else 0), max(p[1] for p in c) + (half if dx else 0)
+            self.box((x0, low, z0), (x1, top, z1), look, part="step", **k)
+        return tread * (n - 1)
+
+    def ramp(self, low, high, width, thick=0.16, look="wood", **k):
+        """A sloping board whose top runs from the point `low` to the point `high`, along X or Z."""
+        dx, dy, dz = (b - a for a, b in zip(low, high))
+        run = math.hypot(dx, dz)
+        length, slope = math.hypot(run, dy), math.degrees(math.atan2(dy, run))
+        yaw = math.degrees(math.atan2(dx, dz))                  # +Z of the board points uphill.
+        q = times(turn((0, 1, 0), yaw), turn((1, 0, 0), -slope))
+        mid = [(a + b) / 2 for a, b in zip(low, high)]
+        s, c = math.sin(math.radians(slope)), math.cos(math.radians(slope))
+        up = (-dx / run * s, c, -dz / run * s)
+        at = [m - u * thick for m, u in zip(mid, up)]
+        return self.add("box", (width, thick, length), at, look, MATERIAL[look.split(":")[0]], q=q, part="ramp", **k)
+
+    def rail(self, a, b, height=0.95, look="iron", thick=0.06, **k):
+        """A railing or fence that shots and eyes pass through, from a to b along X, Z or a stair."""
+        dx, dy, dz = (q - p for p, q in zip(a, b))
+        run = math.hypot(dx, dz)
+        if abs(dy) < 0.01:
+            lo = [min(a[0], b[0]) - (thick / 2 if abs(dx) < .01 else 0), a[1], min(a[2], b[2]) - (thick / 2 if abs(dz) < .01 else 0)]
+            hi = [max(a[0], b[0]) + (thick / 2 if abs(dx) < .01 else 0), a[1] + height, max(a[2], b[2]) + (thick / 2 if abs(dz) < .01 else 0)]
+            return self.box(lo, hi, look, see_through=True, part="rail", **k)
+        # A sloping rail is a leaning box as long as the flight.
+        length, slope = math.hypot(run, dy), math.degrees(math.atan2(dy, run))
+        q = times(turn((0, 1, 0), math.degrees(math.atan2(dx, dz))), turn((1, 0, 0), -slope))
+        return self.add("box", (thick, height, length), [(p + r) / 2 for p, r in zip(a, b)], look, MATERIAL[look], q=q, see_through=True, part="rail", **k)
+
+    def edge_wall(self, rect, y0=None, y1=None):
+        """An unseen wall at the edge of the world."""
+        x0, z0, x1, z1 = rect
+        self.box((x0, y0 if y0 is not None else self.lo[1], z0), (x1, y1 if y1 is not None else self.hi[1] + 3, z1), "unseen", see_through=True)
+
+    def gable(self, rect, y, rise, ridge, look="tile", behind=False):
+        """A pitched roof that is only drawn. `ridge` is the axis its top runs along. `behind` adds the house it sits on."""
+        x0, z0, x1, z1 = rect
+        self.add("gable", (x1 - x0, rise, z1 - z0), ((x0 + x1) / 2, y, (z0 + z1) / 2), look, "ceramic", solid=False, ridge=ridge)
+        if behind:
+            self.box((x0 + .35, 0, z0 + .35), (x1 - .35, y, z1 - .35), "plaster:cream", solid=False)
+
+    def pyramid(self, rect, y, rise, look="tile"):
+        x0, z0, x1, z1 = rect
+        self.add("pyramid", (x1 - x0, rise, z1 - z0), ((x0 + x1) / 2, y, (z0 + z1) / 2), look, "ceramic", solid=False)
+
+    # ---------------------------------------------------------------- what the rules need
+
+    def spot(self, x, y, z, tiers=ANY, yaw=0):
+        self.spots.append(dict(at=r3((x, y + 0.35, z)), tiers=list(tiers), yaw=yaw, area=self.area))
+
+    def thin(self, apart):
+        """Leave out spots that crowd another one, since each gathers up to three smaller things around it.
+
+        Spots that can hold something large are kept first. On a table or shelf half the distance is enough.
+        """
+        kept = []
+        for s in sorted(self.spots, key=lambda s: s["tiers"]):
+            gap = apart if s["tiers"] != TINY else apart / 2
+            if all(math.dist(s["at"], k["at"]) >= gap for k in kept):
+                kept.append(s)
+        self.spots = [s for s in self.spots if s in kept]
+
+    def zone(self, name, sound, lo, hi):
+        self.zones.append(dict(name=name, sound=sound, lo=r3(lo), hi=r3(hi)))
+
+    def lamp(self, at, radius=5.0, colour="#ffb45e", strength=1.0, flicker=False):
+        self.lamps.append(dict(at=r3(at), radius=radius, colour=colour, strength=strength, flicker=flicker, area=self.area))
+
+    def place(self, name, at, says, loud=False):
+        self.places.append(dict(name=name, at=r3(at), says=says, area=self.area, floor=self.floor, loud=loud))
+
+    # ---------------------------------------------------------------- writing it down
+
+    def game(self):
+        """What the game loads. Everything about looks is left to the model beside it."""
+        keep = ("shape", "size", "at", "turn", "material", "seeThrough")
+        return dict(format=1, id=self.id, name=self.name, bounds=dict(lo=r3(self.lo), hi=r3(self.hi)), sunHeading=self.sun_heading,
+                    solids=[{k: s[k] for k in keep if k in s and not (k == "turn" and s[k] == [0, 0, 0, 1])} for s in self.solids],
+                    spots=[{k: s[k] for k in ("at", "tiers", "yaw")} for s in self.spots],
+                    spawns=dict(hunters=self.hunters, props=self.props), zones=self.zones,
+                    lamps=[{k: v for k, v in l.items() if k != "area"} for l in self.lamps])
+
+    def everything(self):
+        return dict(id=self.id, name=self.name, lo=self.lo, hi=self.hi, solids=self.solids, drawn=self.drawn, openings=self.openings, spots=self.spots,
+                    hunters=self.hunters, props=self.props, zones=self.zones, lamps=self.lamps, places=self.places)
+
+
+# What each look is made of, for shot marks and sounds.
+MATERIAL = dict(paving="stone", stone="stone", trim="stone", earth="stone", plaster="plaster", brick="ceramic", tile="ceramic", clay="ceramic",
+                wood="wood", dark="wood", canvas="fabric", hay="fabric", iron="metal", copper="metal", leaf="fabric", water="water", unseen="stone")
+
+
+def minus(rect, holes):
+    """The rectangle without the holes, as few rectangles as a simple sweep gives."""
+    x0, z0, x1, z1 = rect
+    zs = sorted({z0, z1, *(min(max(h[k], z0), z1) for h in holes for k in (1, 3))})
+    rows = []
+    for a, b in zip(zs, zs[1:]):
+        if b - a < 1e-6:
+            continue
+        mid, spans, cursor = (a + b) / 2, [], x0
+        for h in sorted(h for h in holes if h[1] < mid < h[3]):
+            if h[0] > cursor + 1e-6:
+                spans.append((cursor, min(h[0], x1)))
+            cursor = max(cursor, h[2])
+        if cursor < x1 - 1e-6:
+            spans.append((cursor, x1))
+        if rows and rows[-1][2] == spans and abs(rows[-1][1] - a) < 1e-9:
+            rows[-1][1] = b
+        else:
+            rows.append([a, b, spans])
+    return [(s, a, e, b) for a, b, spans in rows for s, e in spans if e - s > 1e-6]
+
+
+def write(path, data):
+    """One entry per line, so that a change to one wall is a change to one line."""
+    def rows(v, pad):
+        if isinstance(v, list) and v and isinstance(v[0], dict):
+            return "[\n" + ",\n".join(pad + "  " + json.dumps(x, ensure_ascii=False) for x in v) + "\n" + pad + "]"
+        return json.dumps(v, ensure_ascii=False)
+    out = []
+    for k, v in data.items():
+        if k == "spawns":
+            out.append('  "spawns": {\n' + ",\n".join(f'    "{t}": {rows(w, "    ")}' for t, w in v.items()) + "\n  }")
+        else:
+            out.append(f'  "{k}": {rows(v, "  ")}')
+    with open(path, "w") as f:
+        f.write("{\n" + ",\n".join(out) + "\n}\n")

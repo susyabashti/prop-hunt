@@ -1,0 +1,15 @@
+{
+ "routes": [
+  {"name": "Over the rooftops", "says": "Up through the tavern, across the bridge and the gallery, over the bakery and down into the potter's yard.", "via": [[-1, 0, 2], [-13, 0, 1.2], [-11.8, 0, 4.9], [-19, 3.4, 3.4], [-12, 3.4, -4.5], [-10.7, 3.4, -9.2], [1.5, 3.4, -12.2], [12.8, 3.4, -10.7], [16, 3.4, -2.6], [13, 0, 2.4], [10.8, 0, 4.6], [-1, 0, 2]]},
+  {"name": "Under your feet", "says": "Down to the sea lane, into the wash house, through the tunnel and back up through the cellar.", "via": [[3, 0, 2], [0, 0, 10.4], [2.8, -3, 13], [5.5, -3, 9.6], [0, -3, 4.2], [-11, -3, 4.2], [-19.4, -3, 5.4], [-19.4, 0, 10], [-8.5, 0, 7.6], [3, 0, 2]]},
+  {"name": "Behind the shops", "says": "Under the bridge, through the cooper's yard and the back alley, and out through the arcade.", "via": [[-4, 0, -3.4], [-10.7, 0, -9.2], [-15.2, 0, -13.6], [-12, 0, -16.4], [1.2, 0, -15.4], [-1.2, 0, -10.6], [-4, 0, -3.4]]},
+  {"name": "Through the bakery", "says": "In at the shop door, past the oven, out into the potter's yard and back through the gate.", "via": [[4.4, 0, -2], [13.4, 0, -3], [16.4, 0, -2], [19.4, 0, 1.9], [14, 0, 4.6], [10.8, 0, 4.6], [4.4, 0, -2]]},
+  {"name": "The dry well", "says": "A last-second escape. Jump in from the square and you land in the tunnel, but you can't climb back.", "via": [[-1, 0, 0.6], [-3, 0, 3.2], [-4.55, 1.2, 4.2, "jump"], [-4.55, -3, 4.2, "jump"], [2.6, -3, 4.2]]}
+ ],
+ "facts": [
+  ["43 × 38 m", "About six seconds to sprint from one side to the other."],
+  ["3 levels", "Rooftops, square, and a cellar with a sea lane below."],
+  ["315 objects", "About that many each round, mixed up every time, so nobody can learn them by heart."],
+  ["4v4 to 6v6", "Six starting places for each team. Hunters start in the baker's court."]
+ ]
+}
