@@ -24,5 +24,5 @@ python3 art/maps/review/pack.py village build /tmp/village-page # the page
 - The outer walls are at least 0.5 m thick, and the ground has no gaps.
 - A wall not marked `seeThrough` hides what is behind it even on the server, so it must be drawn solid.
 - Every shop and yard has at least two ways out.
-- Aim for 250 to 350 objects in a round. More than 400 has not been measured.
+- Aim for 300 to 380 objects in a round. More objects help the Props, and more than 400 has not been measured.
 - Hunters should win 45 to 55 of 100 rounds between bots of skill 0.5.
