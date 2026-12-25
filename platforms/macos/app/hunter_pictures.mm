@@ -90,7 +90,7 @@ public:
         d.colorAttachments[0].loadAction = MTLLoadActionClear;
         d.colorAttachments[0].storeAction = MTLStoreActionStore;
         id<MTLRenderCommandEncoder> pass = [commands renderCommandEncoderWithDescriptor:d];
-        overlay.draw(pass, behind_, frame_, 0);
+        overlay.draw(pass, behind_, frame_, 0, target_.pixelFormat);
         [pass endEncoding];
         id<MTLBlitCommandEncoder> blit = [commands blitCommandEncoder];
         [blit copyFromTexture:target_ sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0) sourceSize:MTLSizeMake(w, h, 1)

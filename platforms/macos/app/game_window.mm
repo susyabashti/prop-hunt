@@ -13,6 +13,8 @@
 #import "app/offscreen.h"
 #import "metal/renderer.h"
 #include "network/services.h"
+#include "render/detail.h"
+#include "render/display.h"
 #include "scene/greybox.h"
 #include "sim/player.h"
 
@@ -28,7 +30,17 @@ using namespace ph;
 @property(nonatomic, copy) void (^typed)(NSString*);  // Letters as the player's own keyboard makes them, or pasted text.
 - (void)capture;
 - (void)letGo;
+- (void)goBright:(BOOL)bright;  // For HDR.
 @end
+
+// Whether what is drawn can be brighter than white. All other colours look the same either way.
+static void set_bright(CAMetalLayer* layer, bool bright) {
+    layer.pixelFormat = bright ? kBrightFormat : MTLPixelFormatBGR10A2Unorm;
+    CGColorSpaceRef space = CGColorSpaceCreateWithName(bright ? kCGColorSpaceExtendedSRGB : kCGColorSpaceSRGB);
+    layer.colorspace = space;
+    CGColorSpaceRelease(space);
+    layer.wantsExtendedDynamicRangeContent = bright;
+}
 
 @implementation GameView {
     NSEventModifierFlags _modifiers;
@@ -44,15 +56,15 @@ using namespace ph;
 - (CALayer*)makeBackingLayer {
     CAMetalLayer* layer = [CAMetalLayer layer];
     layer.device = MTLCreateSystemDefaultDevice();
-    layer.pixelFormat = MTLPixelFormatBGR10A2Unorm;
-    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-    layer.colorspace = space;
-    CGColorSpaceRelease(space);
     layer.framebufferOnly = YES;
     layer.opaque = YES;
+    set_bright(layer, false);
     return layer;
 }
 - (CAMetalLayer*)metalLayer { return (CAMetalLayer*)self.layer; }
+- (void)goBright:(BOOL)bright {
+    if (self.metalLayer.wantsExtendedDynamicRangeContent != bright) set_bright(self.metalLayer, bright);
+}
 - (BOOL)acceptsFirstResponder { return YES; }
 - (BOOL)acceptsFirstMouse:(NSEvent*)event { return YES; }
 - (void)fitDrawable {
@@ -173,6 +185,14 @@ using namespace ph;
     // Timing, written from GPU completion threads.
     std::mutex _lock;
     std::vector<double> _shownAt, _gpu, _cpu;
+    std::vector<std::pair<double, double>> _drawn;  // For _steady: how long the graphics chip worked on each frame, and when it was done.
+    double _showing;                                // How long it takes to show one, with frames in between.
+
+    SteadyPicture _steady;
+    FramePacer _pacer;
+    float _rate, _displayRate;  // Frames a second: what the game aims for, and what the display can show.
+    float _headroom;            // How many times brighter than white the display goes just now.
+    float _behind;              // Seconds since the scene was brought up to date.
 
     double _testSeconds;  // Above 0 in --display-test mode.
     BOOL _inputTest;      // In --input-test mode.
@@ -511,14 +531,58 @@ using namespace ph;
     _link = nil;
 }
 
+// Asks for as many frames as the player wants, or as the display can show.
 - (void)matchDisplay {
-    float most = float((_window.screen ?: NSScreen.mainScreen).maximumFramesPerSecond);
-    _link.preferredFrameRateRange = CAFrameRateRangeMake(std::min(60.f, most), most, most);
+    constexpr float kRates[] = {0, 60, 90, 120};
+    NSScreen* const screen = _window.screen ?: NSScreen.mainScreen;
+    const float most = float(screen.maximumFramesPerSecond), wanted = _interface ? kRates[_interface->interface().settings.frame_rate] : 0;
+    const float rate = wanted > 0 ? std::min(wanted, most) : most;
+    if (!_link || (rate == _rate && most == _displayRate)) return;
+    _rate = rate, _displayRate = most;
+    // A display can only show each frame for a whole number of its own. For anything else _pacer leaves some out.
+    const bool even = std::fabs(most / rate - std::round(most / rate)) < 0.01f;
+    _link.preferredFrameRateRange = CAFrameRateRangeMake(std::min(60.f, rate), even ? rate : most, rate);
 }
 - (void)windowDidChangeScreen:(NSNotification*)note { [self matchDisplay]; }
 
+// How many times brighter than white this display can go just now. It changes with its brightness and with the room.
+- (void)matchBrightness:(float)passed {
+    NSScreen* const screen = _window.screen ?: NSScreen.mainScreen;
+    const Settings& s = _interface->interface().settings;
+    const bool can = screen.maximumPotentialExtendedDynamicRangeColorComponentValue > 1, bright = can && s.hdr;
+    _interface->set_display(int(screen.maximumFramesPerSecond), can);
+    [_view goBright:bright];
+    const float most = s.soften_flashes ? 1.5f : PH_MOST_HEADROOM;
+    const float now = bright ? std::clamp(float(screen.maximumExtendedDynamicRangeColorComponentValue), 1.f, most) : 1;
+    const float before = std::max(_headroom, 1.f);
+    _headroom = bright ? before + (now - before) * std::min(1.f, passed * 2) : 1;  // Slowly, so that nobody sees it change.
+}
+
+// Draws as the player chose, and with less when frames take too long.
+- (void)prepare:(Renderer&)renderer inMatch:(bool)playing {
+    const Settings& s = _interface->interface().settings;
+    // With frames in between there is twice as long for each one that is drawn, but both also have to be shown.
+    const bool between = renderer.makes_frames_between();
+    _steady.aim(Quality(s.quality), Upscaling(s.upscaling), (between ? 2 : 1) / double(_rate));
+    std::vector<std::pair<double, double>> drawn;
+    {
+        std::lock_guard<std::mutex> hold(_lock);
+        drawn.swap(_drawn);
+    }
+    for (const auto& [took, at] : drawn) _steady.drew(took + (between ? 2 * _showing : 0), at);
+    DrawOptions options = {.quality = _steady.quality(), .headroom = _headroom};
+    if (playing || _interface->interface().behind().picture == kNoPicture) {  // Else a finished picture is behind the menus.
+        options.scale = _steady.scale();
+        options.motion_blur = s.motion_blur;
+        options.frames_between = s.frames_between && playing;
+    }
+    renderer.set_options(options);
+}
+
 - (void)metalDisplayLink:(CAMetalDisplayLink*)link needsUpdate:(CAMetalDisplayLinkUpdate*)update {
     CFTimeInterval now = update.targetPresentationTimestamp;
+    [self matchDisplay];
+    if (!_pacer.due(now, _rate < _displayRate ? _rate : 0)) return;
     float passed = float(std::clamp(now - _previous, 0.0, 0.25));
     _previous = now;
     float seconds = float(now - _began);
@@ -532,26 +596,35 @@ using namespace ph;
     const Session* const session = world && _interface->flow() ? _interface->flow()->session() : nullptr;
     Scene& scene = session ? world->scene : *_scene;
     Renderer& renderer = session ? *world->renderer : *_renderer;
-    if (session) {
+    if (_testSeconds <= 0) {  // That test measures the approved look.
+        [self matchBrightness:passed];
+        [self prepare:renderer inMatch:session != nullptr];
+    }
+    renderer.resize(uint32_t(drawable.texture.width), uint32_t(drawable.texture.height));
+    const bool fresh = renderer.wants_scene();
+    const float behind = _behind += passed;  // Since the scene was last brought up to date.
+    if (fresh) _behind = 0;
+    if (!fresh) {
+        // This picture is made from two others.
+    } else if (session) {
         const Settings& settings = _interface->interface().settings;
         world->show->field_of_view = settings.field_of_view;
         world->show->shake = settings.reduce_motion ? 0 : settings.camera_shake;
         world->show->soften_flashes = settings.soften_flashes;
-        world->show->update(scene, *session, passed, [&](const Scene& s, uint32_t image) { return world->renderer->in_full(s, image); });
+        world->show->update(scene, *session, behind, [&](const Scene& s, uint32_t image) { return world->renderer->in_full(s, image); });
         if (GameAudio* const audio = _interface->audio())
             for (const Clutter::Knock& k : world->show->take_knocks()) audio->match().knock(k.at, k.material, k.speed, k.grams);
         _camera = world->show->camera();
     } else {
         animate(scene, seconds);
-        _tryOut.update(scene, _camera, passed);
+        _tryOut.update(scene, _camera, behind);
     }
-    scene.daylight.advance(passed);
+    if (fresh) scene.daylight.advance(behind);
     if ((session != nullptr) != _showedMatch) {  // Both renderers draw the same menus, so one has to be done before the other begins.
         _showedMatch = !_showedMatch;
         if (_showedMatch) _renderer->wait_until_idle();
         else if (world) world->renderer->wait_until_idle();
     }
-    renderer.resize(uint32_t(drawable.texture.width), uint32_t(drawable.texture.height));
 
     __weak GameAppDelegate* weak = self;
     [drawable addPresentedHandler:^(id<MTLDrawable> d) { [weak shownAt:d.presentedTime]; }];
@@ -649,8 +722,10 @@ using namespace ph;
 }
 - (void)drew:(const FrameTiming&)t {
     std::lock_guard<std::mutex> hold(_lock);
+    if (t.only_shown) return void(_showing = t.gpu_ms / 1000);
     _gpu.push_back(t.gpu_ms);
     _cpu.push_back(t.cpu_ms);
+    if (_testSeconds <= 0) _drawn.push_back({t.gpu_ms / 1000, CACurrentMediaTime()});
 }
 
 - (void)showTiming {
@@ -659,7 +734,10 @@ using namespace ph;
     double rate = double(_shownAt.size() - 1) / (_shownAt.back() - _shownAt.front()), gpu = 0;
     for (double g : _gpu) gpu += g / double(_gpu.size());
     const char* place = _showedMatch ? map_name(_worlds->world()->map) : "Greybox";
-    _window.subtitle = [NSString stringWithFormat:@"%s · %.0f fps · GPU %.1f ms%@", place, rate, gpu, _view.menus || _view.captured ? @"" : @" · Click to look around"];
+    // What Settings, Graphics came to. In full it says nothing.
+    NSString* const size = _steady.scale() < 1 ? [NSString stringWithFormat:@" · Drawn at %.0f%%", double(_steady.scale()) * 100] : @"";
+    NSString* const quality = _steady.quality() == Quality::kBalanced ? @" · Balanced" : _steady.quality() == Quality::kUltra ? @" · Ultra" : @"";
+    _window.subtitle = [NSString stringWithFormat:@"%s · %.0f fps · GPU %.1f ms%@%@%@", place, rate, gpu, size, quality, _view.menus || _view.captured ? @"" : @" · Click to look around"];
     _interface->set_frame_rate(int(rate + 0.5));
     _shownAt.erase(_shownAt.begin(), _shownAt.end() - 1);
     _gpu.clear();
