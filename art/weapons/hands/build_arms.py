@@ -12,34 +12,34 @@ import numpy as np
 from PIL import Image
 
 from gltf import Glb
-from hands import arm, arm_paint
+from hands import arm, arm_paint, worn
 from hands.gloves import ease
 
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "build/arms")
 SIZE = int(os.environ.get("ARM_TEXELS", 2048))
 
 
-def shape(who):
-    P, N, U, F = [], [], [], []
+def shapes(who):
+    """The left arm and the right one, both drawn as a left arm. Only what they wear on the wrist differs."""
+    parts = []
     for _, tube, (v0, v1) in arm.parts(who):
         p, uv, f = tube.mesh(v0, v1)
-        P.append(p), N.append(arm.normals(p, f)), U.append(uv), F.append(f + sum(len(q) for q in P[:-1]))
-    return tuple(np.concatenate(q) for q in (P, N, U, F))
+        parts.append((p, arm.normals(p, f), uv, f))
+    return [worn.joined(parts + [worn.MADE[thing](who)] if thing else parts) for thing in arm.HUNTERS[who].get("wrists", (None, None))]
 
 
 def main():
     os.makedirs(OUT, exist_ok=True)
     for who in sys.argv[1:] or arm.HUNTERS:
-        p, n, uv, f = shape(who)
-        bend = ease(6, -34, p[:, 2])  # 0 moves with the hand, 1 with the forearm
-        joints = np.tile(np.array([[0, 1, 0, 0]]), (len(p), 1))
-        weights = np.stack([1 - bend, bend, 0 * bend, 0 * bend], 1)
         pictures = arm_paint.sheets(who, SIZE)
         glb, roots = Glb(), []
         for name, im in zip(("color", "normal", "orm"), pictures):
             Image.fromarray(im).save(os.path.join(OUT, f"{who}-{name}.png"))
-        glb.picture_material(f"{who}-arm", *[png(im) for im in pictures])
-        for side, s in (("left", 1), ("right", -1)):
+        glb.picture_material(f"{who}-arm", *[png(im) for im in pictures], metal=int("wrists" in arm.HUNTERS[who]))
+        for side, s, (p, n, uv, f) in zip(("left", "right"), (1, -1), shapes(who)):
+            bend = ease(6, -34, p[:, 2])  # 0 moves with the hand, 1 with the forearm
+            joints = np.tile(np.array([[0, 1, 0, 0]]), (len(p), 1))
+            weights = np.stack([1 - bend, bend, 0 * bend, 0 * bend], 1)
             fore = glb.node(f"{side}-forearm")
             wrist = glb.node(f"{side}-wrist", children=[fore])
             bones = glb.skin(f"{side}-arm", [wrist, fore], [np.eye(4)] * 2)

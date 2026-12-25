@@ -9,6 +9,7 @@ import functools
 import math
 
 import numpy as np
+from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import map_coordinates
 
 from hands.drape import drape
@@ -18,10 +19,11 @@ SEAM = -math.pi / 2  # both edges of the texture meet on the palm side
 
 # Measured on the Hunters' own models (art/characters/tools/arms.py), in millimetres. wide and tall: the bare forearm from
 # the little finger to the thumb side and from back to palm, at the places in AT, as far as the elbow. hand: how broad
-# it is over the knuckles, and how thick the palm. muscle: how clearly the forearm's shapes show.
+# it is over the knuckles, and how thick the palm. muscle: how clearly the forearm's shapes show. wrists: what the left and
+# the right one wear, see worn.py.
 AT = (0, 25, 60, 100, 140, 180, 220)
 HUNTERS = {
-    "marshal": dict(wide=(68.0, 66.5, 68.5, 80.7, 97.7, 105.3, 99.2), tall=(51.5, 55.0, 62.0, 78.8, 100.7, 109.2, 107.4), hand=(98, 42.5), muscle=1.5,
+    "marshal": dict(wide=(67.6, 66.8, 69.2, 81.0, 97.9, 105.2, 99.2), tall=(51.6, 55.7, 62.9, 79.1, 100.9, 109.2, 107.4), hand=(95, 41.2), muscle=1.5,
                     skin="#b0856a", bare=-182, veins=.85, hair=3400, hair_color="#5a4230", freckles=.35, age=.55, red=.5,
                     sleeve=dict(kind="shirt", lip=-132, roll=40, layers=1, loose=12, push=(1.26, 1.20, 1.08, 1.0), color="#cbbd9f", inside="#c2b392", dust="#8f7752", stain=.35)),
     "nonna": dict(wide=(64.5, 64.0, 68.0, 76.7, 86.3, 86.7, 87.0), tall=(48.8, 55.5, 64.7, 79.5, 92.6, 95.4, 87.4), hand=(86, 37.3), muscle=.5,
@@ -29,16 +31,26 @@ HUNTERS = {
     "tinker": dict(wide=(61.3, 60.7, 62.9, 71.2, 80.9, 84.7, 81.0), tall=(46.7, 52.5, 62.3, 76.8, 90.3, 95.8, 90.9), hand=(86, 37.0), muscle=1.1,
                    skin="#7a4f37", bare=-224, veins=.25, hair=300, hair_color="#2a1a12", freckles=0, age=.1, red=.1,
                    sleeve=dict(kind="shirt", lip=-190, roll=50, layers=3, loose=8, push=(1.16, 1.12, 1.06, 1.02), color="#345585", inside="#617da4", dust="#1b2230", stain=.8)),
-    "harbormaster": dict(wide=(73.7, 71.2, 71.2, 83.7, 103.4, 113.1, 109.6), tall=(53.8, 57.2, 64.9, 82.0, 102.6, 112.4, 115.5), hand=(104, 45.8), muscle=1.4,
+    "harbormaster": dict(wide=(73.0, 71.8, 72.6, 84.3, 103.7, 113.0, 109.5), tall=(54.0, 58.6, 66.7, 82.5, 102.9, 112.6, 115.5), hand=(98, 43.1), muscle=1.4,
                          skin="#bd8d74", bare=-46, veins=.4, hair=0, hair_color="#8a7866", freckles=.5, age=.8, red=.8,
                          sleeve=dict(kind="knit", lip=-14, roll=70, color="#d9ccb0", worn="#8d8068")),
+    "gatecrasher": dict(wide=(68.1, 68.1, 71.2, 81.8, 97.8, 107.6, 103.9), tall=(52.4, 57.1, 64.3, 79.1, 101.1, 112.5, 112.0), hand=(95, 41.1), muscle=1.4,
+                        skin="#a97a58", bare=-420, veins=.5, hair=3000, hair_color="#2e2018", freckles=.3, age=.3, red=.35, sleeve=None, wrists=("watch", "bracelet")),
+    "detective": dict(wide=(68.5, 68.1, 70.3, 81.2, 98.2, 107.3, 103.2), tall=(51.8, 56.3, 63.9, 78.9, 99.3, 109.3, 110.1), hand=(94, 40.7), muscle=1.4,
+                      skin="#b98c72", bare=-420, veins=.6, hair=900, hair_color="#8a6a4c", freckles=.9, age=.65, red=.6, sleeve=None),
 }
+
+
+def _measure(s, who, which):
+    """A measure of the bare forearm anywhere along it, without a crease where it was taken. Past the elbow it stays."""
+    q = HUNTERS[who][which]
+    return PchipInterpolator((*AT, 260, 430), (*q, q[-1], q[-1]))(np.clip(s, 0, 430))
 
 
 def _shape(s, a, who):
     """A forearm before it is brought to its measured size."""
     h = HUNTERS[who]
-    wide, tall = np.interp(s, AT, h["wide"]) / 2, np.interp(s, AT, h["tall"]) / 2
+    wide, tall = _measure(s, who, "wide") / 2, _measure(s, who, "tall") / 2
     c, q = np.cos(a), np.sin(a)
     x, y = wide * np.sign(c) * np.abs(c) ** .89, tall * np.sign(q) * np.abs(q) ** .89
     upper, lower, big = ease(95, 190, s), 1 - ease(30, 95, s), h["muscle"]
@@ -55,11 +67,11 @@ def _shape(s, a, who):
 @functools.cache
 def _sizes(who):
     """What brings the shape at each place to the measured width and height, with its middle on the arm's axis."""
-    s, a = np.meshgrid(np.arange(0, 424, 4.0), np.linspace(0, 2 * math.pi, 361), indexing="ij")
+    s, a = np.meshgrid(np.arange(0, 424, 1.0), np.linspace(0, 2 * math.pi, 361), indexing="ij")
     out = [s[:, 0]]
     for q, size in zip(_shape(s, a, who), ("wide", "tall")):
         low, high = q.min(1), q.max(1)
-        out += [(low + high) / 2, np.interp(s[:, 0], AT, HUNTERS[who][size]) / (high - low)]
+        out += [(low + high) / 2, _measure(s[:, 0], who, size) / (high - low)]
     return out
 
 
@@ -231,8 +243,8 @@ def parts(who):
     """[(what it is, the tube, its share of the sheet from v0 to v1)]"""
     kind = (HUNTERS[who]["sleeve"] or {}).get("kind")
     skin = bare(who)
-    if not kind:
-        return [("skin", skin, (.004, .996))]
+    if not kind:  # what the wrists wear lies on a strip below
+        return [("skin", skin, (.126 if HUNTERS[who].get("wrists") else .004, .996))]
     cover = shirt(who) if kind == "shirt" else knit(who)
     cut = skin.long[-1] / (skin.long[-1] + cover.long[-1])
     return [("skin", skin, (.003, cut - .004)), (kind, cover, (cut + .004, .997))]

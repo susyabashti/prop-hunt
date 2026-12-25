@@ -1354,7 +1354,7 @@
  "hunters": [
   {
    "id": "marshal",
-   "breadth": 0.65,
+   "breadth": 0.75,
    "gloves": {
     "name": "Ranch leathers",
     "model": "work",
@@ -1541,6 +1541,102 @@
     "nail": {
      "kind": "nail",
      "colour": "#dba795"
+    }
+   }
+  },
+  {
+   "id": "gatecrasher",
+   "breadth": 0.75,
+   "gloves": {
+    "name": "Grey leather gloves",
+    "model": "thin",
+    "zones": {
+     "main": {
+      "kind": "hide",
+      "colour": "#716f6c"
+     },
+     "panel": {
+      "kind": "hide",
+      "colour": "#696764"
+     },
+     "pad": {
+      "kind": "hide",
+      "colour": "#696764"
+     },
+     "trim": {
+      "kind": "hide",
+      "colour": "#696764"
+     },
+     "lining": {
+      "kind": "suede",
+      "colour": "#8d8880"
+     },
+     "metal": {
+      "kind": "brass",
+      "colour": "#b08a48"
+     },
+     "thread": {
+      "kind": "thread",
+      "colour": "#3f3d3b"
+     }
+    }
+   },
+   "zones": {
+    "skin": {
+     "kind": "skin",
+     "colour": "#c98f63"
+    },
+    "nail": {
+     "kind": "nail",
+     "colour": "#c89575"
+    }
+   }
+  },
+  {
+   "id": "detective",
+   "breadth": 0.67,
+   "gloves": {
+    "name": "Studded fingerless gloves",
+    "model": "studded",
+    "zones": {
+     "main": {
+      "kind": "hide",
+      "colour": "#2a2726"
+     },
+     "panel": {
+      "kind": "hide",
+      "colour": "#24211f"
+     },
+     "pad": {
+      "kind": "suede",
+      "colour": "#24211f"
+     },
+     "trim": {
+      "kind": "hide",
+      "colour": "#1f1c1b"
+     },
+     "lining": {
+      "kind": "nylon",
+      "colour": "#1d1b20"
+     },
+     "metal": {
+      "kind": "chrome",
+      "colour": "#a9abb0"
+     },
+     "thread": {
+      "kind": "thread",
+      "colour": "#6f675c"
+     }
+    }
+   },
+   "zones": {
+    "skin": {
+     "kind": "skin",
+     "colour": "#dca480"
+    },
+    "nail": {
+     "kind": "nail",
+     "colour": "#dbab96"
     }
    }
   }

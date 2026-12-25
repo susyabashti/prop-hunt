@@ -33,15 +33,15 @@ class Glb:
             self.materials.append({"name": name, "pbrMetallicRoughness": {"metallicFactor": 0.6, "roughnessFactor": 0.45}})
         return [m["name"] for m in self.materials].index(name)
 
-    def picture_material(self, name, color, normal, orm):
-        """A finished surface from three PNG files, given as bytes and kept inside the glTF file."""
+    def picture_material(self, name, color, normal, orm, metal=0):
+        """A finished surface from three PNG files, given as bytes and kept inside the glTF file. metal: 1 if orm marks some."""
         first = len(self.images)
         for raw in (color, normal, orm):
             self.push(np.frombuffer(raw, np.uint8), componentType=UBYTE, type="SCALAR")
             self.accs.pop()
             self.images.append({"bufferView": len(self.views) - 1, "mimeType": "image/png"})
         self.materials.append({"name": name, "normalTexture": {"index": first + 1}, "occlusionTexture": {"index": first + 2}, "pbrMetallicRoughness": {
-            "baseColorTexture": {"index": first}, "metallicRoughnessTexture": {"index": first + 2}, "metallicFactor": 0, "roughnessFactor": 1}})
+            "baseColorTexture": {"index": first}, "metallicRoughnessTexture": {"index": first + 2}, "metallicFactor": metal, "roughnessFactor": 1}})
 
     def mesh(self, name, pos, nor, uv, faces, zone=None, joints=None, weights=None, material="finish", shapes=None):
         """Positions in metres, uv with v pointing up. shapes: {name: (moves, changes of the normals)}. Returns the mesh index."""

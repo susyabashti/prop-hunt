@@ -223,6 +223,17 @@ def texture(cut, mesh, own, at, rim, size):
     return to8(det)[::-1], msk[::-1]
 
 
+def held(cut, mesh):
+    """Which bones move each point. A stud moves in one piece, with the leather under its middle."""
+    w = mesh["w"].copy()
+    if cut == "studded":
+        up = mesh["n"][:, 1] > .1
+        for x, z in gloves.STUDS:
+            r = np.hypot(mesh["v"][:, 0] - x, mesh["v"][:, 2] - z) + 99 * ~up
+            w[r < 6.2] = w[r.argmin()]
+    return w
+
+
 def mirror(v, n, f):
     return v * [-1, 1, 1], n * [-1, 1, 1], f[:, [0, 2, 1]]
 
@@ -268,7 +279,7 @@ def main():
 
         v, n, edge, rv, rn, along, ruv, rf = glove("nonna" if cut == "rubber" else size.SLIM)  # Only Nonna wears rubber.
         v2, n2, _, rv2, rn2, *_ = glove(size.BROAD)
-        V, N, UV, F, W, spread = reduce(v, n, mesh["uv"], mesh["f"], mesh["w"], mesh["same"], FACES)
+        V, N, UV, F, W, spread = reduce(v, n, mesh["uv"], mesh["f"], held(cut, mesh), mesh["same"], FACES)
         F = outward(V, N, F)
         move, turn = np.concatenate([spread(v2 - v), rv2 - rv]), np.concatenate([unit(N + spread(n2 - n)) - N, rn2 - rn])
         end = on_arm(rv[:, 2])

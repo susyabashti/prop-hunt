@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw
 from scipy.ndimage import gaussian_filter, map_coordinates
 from scipy.spatial import cKDTree
 
-from hands import arm
+from hands import arm, worn
 from hands.gloves import bump, ease, noise
 
 
@@ -126,15 +126,17 @@ def finish(sheet, col, h, rough, ao):
     wrap = np.concatenate([h[:, -1:], h, h[:, :1]], 1)
     gx = (wrap[:, 2:] - wrap[:, :-2]) / 2 / sheet.du
     gy = np.gradient(h, axis=0) / sheet.dv
-    n = np.stack([sheet.lean[0] - gx, gy - sheet.lean[1], np.ones_like(gx)], -1)  # green points up the picture, as glTF asks
+    n = np.stack([sheet.lean[0] - gx, sheet.lean[1] - gy, np.ones_like(gx)], -1)  # green points up the finished picture, as glTF asks
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
     # what lies lower than its surroundings sees less light
     k = 1 / float(sheet.du.mean())
     h = h + sheet.fold
     low = sum(np.clip(gaussian_filter(h, r * k, mode=("nearest", "wrap")) - h, 0, None) / r for r in (.8, 2.5, 7)) * .7
-    byte = lambda q: (np.clip(q, 0, 1) * 255 + .5).astype(np.uint8)
-    orm = np.stack([ao * (1 - np.clip(low, 0, .55)), rough, np.zeros_like(rough)], -1)
-    return byte(srgb(np.clip(col, .012, .80))), byte(n * .5 + .5), byte(orm)
+    return as_bytes(np.clip(col, .012, .80), n, np.stack([ao * (1 - np.clip(low, 0, .55)), rough, np.zeros_like(rough)], -1))
+
+
+def as_bytes(col, n, orm):
+    return [(np.clip(q, 0, 1) * 255 + .5).astype(np.uint8) for q in (srgb(col), n * .5 + .5, orm)]
 
 
 def vein_paths(seed):
@@ -209,7 +211,7 @@ def skin(sheet, who, edge):
         tone = linear(h["hair_color"])
         col = mix(col, col * .62, np.clip(gaussian_filter(root, (1.2, 1.6)) * .55, 0, 1))
         col = mix(col, tone, np.clip(root * .72 + soft * .30, 0, .85))
-        if who != "tinker":
+        if h["age"] > .4:
             col = mix(col, linear("#b9ab98"), grey * .55)
         H += .07 * np.clip(root + soft * .5 + grey, 0, 1)
     # a little dirt from work, and the crease the glove leaves
@@ -366,4 +368,7 @@ def sheets(who, size=2048):
         for o, d in zip(out, done):
             o[lo:hi] = d
             o[max(lo - 6, 0):lo], o[hi:hi + 6] = d[0], d[-1]
+    if arm.HUNTERS[who].get("wrists"):
+        for o, d in zip(out, as_bytes(*worn.sheet(size))):
+            o[:len(d)] = d
     return [o[::-1] for o in out]

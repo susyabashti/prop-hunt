@@ -20,7 +20,7 @@ using namespace ph;
 namespace {
 
 const std::string content = PH_CONTENT;
-const char* const kHunters[] = {"marshal", "nonna", "tinker", "harbormaster"};
+const char* const kHunters[] = {"marshal", "nonna", "tinker", "harbormaster", "gatecrasher", "detective"};
 const char* const kGloves[] = {"", "kraken-gloves", "sapphire-gloves", "scarab-gloves", "quench-gloves", "maestro-gloves", "shard-gloves"};
 const char* const kFinishes[] = {"krakens-toll", "lantern-dragon", "plaza-tile", "clockmaker", "bonehead", "sapphire", "ruby", "emerald", "sundown-fade", "nautilus",
                                  "scarab", "sea-opal", "quench-blue", "harbor-copper", "ripple-steel", "maestro", "night-watch", "shard", "halftone-dusk", "alley-tag"};
@@ -53,8 +53,8 @@ void every_set_fits_together() {
     const auto weapons = weapon_table();
     size_t most = 0;
     for (size_t w = 0; w < weapons.size(); ++w)
-        for (size_t k = 0; k < 8; ++k) {  // Every weapon with every Hunter in their own gloves, and every other pair along the way.
-            const char *hunter = kHunters[k % 4], *gloves = k < 4 ? "" : kGloves[(w + k) % std::size(kGloves)], *id = weapons[w].id;
+        for (size_t k = 0; k < 2 * std::size(kHunters); ++k) {  // Every weapon with every Hunter in their own gloves, and every other pair along the way.
+            const char *hunter = kHunters[k % std::size(kHunters)], *gloves = k < std::size(kHunters) ? "" : kGloves[(w + k) % std::size(kGloves)], *id = weapons[w].id;
             const auto m = held(int(w), {}, {gloves}, hunter);
             most = std::max(most, triangles(*m));
             CHECK(triangles(*m) <= 90000, "%s, %s and %s have %zu triangles", id, gloves, hunter, triangles(*m));
@@ -76,7 +76,7 @@ void every_set_fits_together() {
             CHECK(m->zones.size() == m->vertices.size() && m->influences.size() == m->vertices.size(), "%s has %zu vertices, %zu zones and %zu influences", id, m->vertices.size(), m->zones.size(), m->influences.size());
             for (size_t i = 1; i < m->nodes.size(); ++i) CHECK(m->nodes[i].parent < int(i), "%s: node %zu comes before its parent", id, i);
         }
-    printf("%zu weapons fit four Hunters, with at most %zu triangles\n", weapons.size(), most);
+    printf("%zu weapons fit %zu Hunters, with at most %zu triangles\n", weapons.size(), std::size(kHunters), most);
 }
 
 // The game draws nothing where a surface is seen from behind, so an open shape has a hole there. This looks at the
