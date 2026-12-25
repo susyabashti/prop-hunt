@@ -45,7 +45,11 @@ public:
                       id<CAMetalDrawable> drawable, std::function<void(const FrameTiming&)> done) = 0;
     virtual void set_overlay(Overlay* overlay) = 0;  // Must outlive the renderer. Null for none.
     virtual void wait_until_idle() = 0;
+    // How long it took to work out the bounced light, or to read it.
     virtual double bake_seconds() const = 0;
+    virtual bool light_was_stored() const = 0;
+    // Writes the bounced light to a file. See light_file.h.
+    virtual bool keep_light(NSURL* file, std::string& error) = 0;
 };
 
 }  // namespace ph
