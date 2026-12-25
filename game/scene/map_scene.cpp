@@ -1,6 +1,7 @@
 #include "scene/map_scene.h"
 
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <future>
 #include <map>
@@ -143,8 +144,17 @@ bool make_map_scene(const MapFile& map, std::shared_ptr<const Model> shapes, Sce
     const SceneModel placed = scene.models[add_model(scene, shapes)];
     SharedMeshes meshes(scene, placed);
     const std::vector<float4x4> places = resting_places(model);
+    // Whatever an animation turns is a wheel. It moves, so it comes after everything that is still.
+    std::vector<const Track*> turns(model.nodes.size());
+    for (const Clip& clip : model.clips)
+        for (const Track& t : clip.tracks)
+            if (t.part == Track::Part::kTurn && t.times.back() > 0) turns[size_t(t.node)] = &t;
+    std::vector<const ModelPart*> parts;
+    for (const ModelPart& part : model.parts) parts.push_back(&part);
+    std::stable_partition(parts.begin(), parts.end(), [&](const ModelPart* p) { return !turns[size_t(p->node)]; });
     Aabb all = {float3(1e9f), float3(-1e9f)};
-    for (const ModelPart& part : model.parts) {
+    for (const ModelPart* p : parts) {
+        const ModelPart& part = *p;
         Instance i;
         i.transform = places[size_t(part.node)];
         i.mesh = meshes.of(part);
@@ -152,11 +162,24 @@ bool make_map_scene(const MapFile& map, std::shared_ptr<const Model> shapes, Sce
         i.transparent = part.material >= 0 && model.materials[size_t(part.material)].glass;
         i.cutout = part.material >= 0 && model.materials[size_t(part.material)].cutout;
         i.grass = part.material >= 0 && model.materials[size_t(part.material)].name == "Grass";
+        if (const Track* turn = turns[size_t(part.node)]) {
+            const Node& node = model.nodes[size_t(part.node)];
+            scene.wheels.push_back({uint32_t(scene.instances.size()), node.parent < 0 ? float4x4() : places[size_t(node.parent)], node.rest, turn});
+            i.moves = true;
+        }
         scene.instances.push_back(i);
         const Aabb box = box_around(i.transform, part.bounds);
         all = {min(all.lo, box.lo), max(all.hi, box.hi)};
     }
     return set_the_scene(map, all, scene, error);
+}
+
+void turn_wheels(Scene& scene, double seconds) {
+    for (const Wheel& w : scene.wheels) {
+        Joint now = w.axle;
+        w.turn->sample(float(std::fmod(seconds, double(w.turn->times.back()))), &now.turn.x);
+        scene.instances[w.instance].transform = w.holder * now.matrix();
+    }
 }
 
 bool load_map_scene(const std::string& content, const MapFile& map, Scene& scene, std::string& error) {
