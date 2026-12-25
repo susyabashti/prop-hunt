@@ -5,6 +5,7 @@
 
 #include "check.h"
 #include "play/rehearsal.h"
+#include "ui/catalogue.h"
 
 using namespace ph;
 
@@ -17,10 +18,14 @@ bool finite(const float4x4& m) {
     return true;
 }
 
-void shows_the_match(Team team) {
+void shows_the_match(Team team, bool finished) {
     Scene scene;
     std::string error;
-    const std::unique_ptr<MatchScene> show = MatchScene::create(PH_CONTENT, MapId::kVillage, scene, error);
+    Outfit you;
+    you.hunter = "nonna";
+    you.gloves.id = "quench-gloves";
+    you.weapons[0] = {finish_table()[0].id, 0.2f, 3};
+    const std::unique_ptr<MatchScene> show = MatchScene::create(PH_CONTENT, MapId::kVillage, finished ? &you : nullptr, scene, error);
     CHECK(show, "%s", error.c_str());
     if (!show) return;
     const size_t instances = scene.instances.size(), meshes = scene.meshes.size(), materials = scene.materials.size();
@@ -96,8 +101,9 @@ int main(int argc, char** argv) {
     if (part.empty() || part == "hunter") {
         arms_and_legs_keep_their_length();
         nothing_hides_your_own_prop();
-        shows_the_match(Team::kHunters);
+        shows_the_match(Team::kHunters, true);
+        shows_the_match(Team::kHunters, false);
     }
-    if (part.empty() || part == "prop") shows_the_match(Team::kProps);
+    if (part.empty() || part == "prop") shows_the_match(Team::kProps, true);
     return report();
 }

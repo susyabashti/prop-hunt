@@ -1,10 +1,35 @@
 #include "play/match_scene.h"
 
+#include <future>
+
+#include "play/armory.h"
+
 namespace ph {
 namespace {
 
 constexpr uint16_t kMyself = 0xFFFF;  // Real objects have smaller numbers.
 constexpr float kSeeThrough = 0.2f;  // What is left of an object that is in the way.
+
+// A model that is being made on a thread of its own, or why it could not be.
+using Loading = std::future<std::pair<std::shared_ptr<const Model>, std::string>>;
+
+template <class F>
+Loading load(F make) {
+    return std::async(std::launch::async, [make] {
+        std::string why;
+        std::shared_ptr<const Model> model = make(why);
+        return std::pair(std::move(model), std::move(why));
+    });
+}
+
+bool finish(std::vector<Loading>& all, std::vector<std::shared_ptr<const Model>>& models, std::string& error) {
+    for (Loading& l : all) {
+        auto [model, why] = l.get();
+        if (!model) return error = why, false;
+        models.push_back(std::move(model));
+    }
+    return true;
+}
 
 // From whole steps to the moment on screen.
 Pose swaying(const Pose& rest, double steps, int player) {
@@ -48,9 +73,15 @@ float share_on_show(const Session::Camera& camera, uint16_t object, int form, co
     return camera.behind && !followed && crosses(form, pose, camera.at, camera.body) ? kSeeThrough : 1.f;
 }
 
-std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId map, Scene& scene, std::string& error) {
+std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId map, const Outfit* you, Scene& scene, std::string& error) {
     MapFile file;
     if (!find_map(content, map, file, error)) return nullptr;
+    // Every weapon, because you may choose another one at any time. They load while the map does.
+    std::vector<Loading> yours, theirs;
+    for (int w = 0; you && w < int(weapon_table().size()); ++w) {
+        yours.push_back(load([=](std::string& why) { return first_person_weapon(content, w, you->weapons[size_t(w)], you->gloves, you->hunter, why); }));
+        theirs.push_back(load([=](std::string& why) { return carried_weapon(content, w, {}, why); }));
+    }
     std::unique_ptr<MatchScene> s(new MatchScene(std::move(file)));
     if (!load_map_scene(content, s->map_, scene, error)) return nullptr;
     // Still things come first in a scene, and everything from here on moves.
@@ -60,8 +91,10 @@ std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId
     if (!s->props_.load(content, map, most, scene, error)) return nullptr;
     for (int i = most - 1; i >= 0; --i) s->free_.push_back(i);
     s->shapes_ = std::make_unique<StandIns>(scene);
-    s->figures_ = std::make_unique<HunterFigures>(scene, *s->shapes_, kPlayersPerSide);
-    s->weapon_ = std::make_unique<WeaponView>(scene, *s->shapes_);
+    std::vector<std::shared_ptr<const Model>> in_hand, carried;
+    if (!finish(yours, in_hand, error) || !finish(theirs, carried, error)) return nullptr;
+    s->figures_ = std::make_unique<HunterFigures>(scene, *s->shapes_, kPlayersPerSide, carried);
+    s->weapon_ = std::make_unique<WeaponView>(scene, *s->shapes_, in_hand);
     s->effects_ = std::make_unique<Effects>(scene);
     return s;
 }

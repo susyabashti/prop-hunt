@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <mutex>
 
 #import "app/interface_host.h"
@@ -39,10 +40,15 @@ bool run_match(const std::vector<std::string>& args, int& code) {
     const Team team = option(args, "--side", "hunter") == "prop" ? Team::kProps : Team::kHunters;
     const std::string content = content_folder(args);
 
+    Outfit you;
+    you.hunter = option(args, "--hunter-is", "marshal");
+    you.gloves.id = option(args, "--gloves", "");
+    for (SkinChoice& s : you.weapons) s.id = option(args, "--finish", ""), s.wear = float(std::atof(option(args, "--wear", "0").c_str()));
+
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
     Scene scene;
     std::string error;
-    const std::unique_ptr<MatchScene> show = MatchScene::create(content, map, scene, error);
+    const std::unique_ptr<MatchScene> show = MatchScene::create(content, map, &you, scene, error);
     std::unique_ptr<Renderer> renderer;
     if (show) renderer = Renderer::create(device, [NSBundle.mainBundle URLForResource:@"shaders" withExtension:@"metallib"], scene, MTLPixelFormatBGRA8Unorm, error);
     if (!renderer) {

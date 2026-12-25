@@ -23,8 +23,9 @@ float share_on_show(const Session::Camera& camera, uint16_t object, int form, co
 class MatchScene {
 public:
     // Fills an empty scene with a map and everything a match on it can need. The renderer is made from the
-    // scene after this. Null on failure, and `error` says why.
-    static std::unique_ptr<MatchScene> create(const std::string& content, MapId map, Scene& scene, std::string& error);
+    // scene after this. `you` is how you look, for the weapons and gloves in your own hands. Without it, stand-in shapes
+    // take the place of every weapon. Null on failure, and `error` says why.
+    static std::unique_ptr<MatchScene> create(const std::string& content, MapId map, const Outfit* you, Scene& scene, std::string& error);
 
     // Once a frame, after Session::advance() and only while session.has_picture(). The session has to be
     // playing on this map.

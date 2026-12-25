@@ -550,7 +550,8 @@ using namespace ph;
     const Session* running = flow->running();
     // Once the menus are up, one map is made ahead of time, so that Play rarely has to wait.
     const bool ahead = !_worlds->started() && CACurrentMediaTime() - _began > 1;
-    if ((running && running->has_picture()) || ahead) _worlds->want(flow->wanted_map(_interface->interface().profile));
+    const Profile& profile = _interface->interface().profile;
+    if ((running && running->has_picture()) || ahead) _worlds->want(flow->wanted_map(profile), card_of(profile, "").outfit);
     const std::string problem = _worlds->take_problem();
     if (!problem.empty() && running) flow->fail(problem), running = nullptr;
     flow->map_on_show(_worlds->world() ? std::optional(_worlds->world()->map) : std::nullopt);

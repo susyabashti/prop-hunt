@@ -1,16 +1,49 @@
 #include "play/hunter_figures.h"
 
+#include <algorithm>
+
+#include "assets/model.h"
+#include "scene/puppet.h"
+
 namespace ph {
 namespace {
 
 // Moves towards a target at the same pace whatever the frame rate.
 void ease(float& value, float target, float speed, float seconds) { value += (target - value) * (1 - exp(-speed * seconds)); }
 
+// Where a finished weapon is held, where its shots leave and so on, as sizes for the stand-in motion.
+float3 measure(const Model& model, StandInWeapon& w) {
+    std::vector<float4x4> places;
+    Stance::rest(model.nodes).place(model.nodes, places);
+    const auto find = [&](const char* socket, float3 otherwise) {
+        const int node = model.find_node(socket);
+        return node < 0 ? otherwise : places[size_t(node)].c[3].xyz();
+    };
+    const float3 grip = find("socket-grip", {}), tip = find("socket-tip", grip);
+    w.muzzle = find("socket-muzzle", tip) - grip;
+    w.port = find("socket-eject", grip) - grip;
+    w.support = find("socket-support", grip) - grip;
+    w.sight = find("socket-sight", grip).y - grip.y;
+    w.pieces.clear();
+    w.magazine = w.pump = -1;
+    return grip;
+}
+
 }  // namespace
 
-HunterFigures::HunterFigures(Scene& scene, const StandIns& shapes, int most) : shapes_(shapes) {
+HunterFigures::HunterFigures(Scene& scene, const StandIns& shapes, int most, const std::vector<std::shared_ptr<const Model>>& carried)
+    : shapes_(shapes), weapons_(shapes.weapons), finished_(shapes.weapons.size()), taken_(size_t(most)) {
+    for (size_t i = 0; i < std::min(carried.size(), weapons_.size()); ++i) {
+        if (!carried[i]) continue;
+        finished_[i].grip = measure(*carried[i], weapons_[i]);
+        const uint32_t model = add_model(scene, carried[i]);
+        for (int seat = 0; seat < most; ++seat) {
+            finished_[i].puppets.push_back(add_puppet(scene, model, float4x4(), PuppetKind::kHunter));
+            show_puppet(scene, finished_[i].puppets.back(), false);
+        }
+    }
     size_t weapon = 0;
-    for (const StandInWeapon& w : shapes.weapons) weapon = std::max(weapon, w.pieces.size());
+    for (const StandInWeapon& w : weapons_) weapon = std::max(weapon, w.pieces.size());
     slots_ = Slots(scene, most * int(17 + weapon), PuppetKind::kHunter, true);
 }
 
@@ -23,7 +56,7 @@ void HunterFigures::act(const Event& e) {
 bool HunterFigures::muzzle(int player, float3& at, float3& direction) const {
     if (player < 0 || player >= kMaxPlayers || !motion_[size_t(player)].showing) return false;
     const Motion& m = motion_[size_t(player)];
-    at = (m.gun * float4(shapes_.weapons[m.weapon].muzzle, 1)).xyz();
+    at = (m.gun * float4(weapons_[m.weapon].muzzle, 1)).xyz();
     direction = m.gun.c[2].xyz();
     return true;
 }
@@ -31,30 +64,44 @@ bool HunterFigures::muzzle(int player, float3& at, float3& direction) const {
 bool HunterFigures::port(int player, float3& at, float3& velocity) const {
     if (player < 0 || player >= kMaxPlayers || !motion_[size_t(player)].showing) return false;
     const Motion& m = motion_[size_t(player)];
-    at = (m.gun * float4(shapes_.weapons[m.weapon].port, 1)).xyz();
+    at = (m.gun * float4(weapons_[m.weapon].port, 1)).xyz();
     velocity = (m.gun * float4(-1.9f, 1.7f, -0.5f, 0)).xyz();
     return true;
 }
 
 void HunterFigures::update(Scene& scene, const std::vector<Client::Figure>& figures, float seconds) {
-    std::array<bool, kMaxPlayers> here = {};
+    // Whoever is gone first, so that their place is free for someone new.
+    for (size_t i = 0; i < motion_.size(); ++i)
+        if (motion_[i].showing && std::none_of(figures.begin(), figures.end(), [&](const Client::Figure& f) { return f.player == i; })) leave(scene, motion_[i]);
     for (const Client::Figure& f : figures) {
         if (f.player >= kMaxPlayers) continue;
         Motion& m = motion_[f.player];
-        if (!m.showing) m = Motion();
-        here[f.player] = m.showing = true;
+        if (!m.showing) {
+            const auto free = std::find(taken_.begin(), taken_.end(), false);
+            if (free == taken_.end()) continue;
+            *free = true;
+            m = Motion();
+            m.showing = true;
+            m.seat = int(free - taken_.begin());
+        }
         draw(scene, f, m, seconds);
     }
-    for (size_t i = 0; i < here.size(); ++i) motion_[i].showing = here[i];
     slots_.finish(scene);
+}
+
+void HunterFigures::leave(Scene& scene, Motion& m) {
+    if (!finished_[m.weapon].puppets.empty()) show_puppet(scene, finished_[m.weapon].puppets[size_t(m.seat)], false);
+    taken_[size_t(m.seat)] = false;
+    m = Motion();
 }
 
 // Everything below is in the figure's own space: +Z is forward and the right hand is on the -X side.
 void HunterFigures::draw(Scene& scene, const Client::Figure& f, Motion& m, float seconds) {
     const Bones bones;
     const StandIns::Body& body = shapes_.body;
-    const size_t held = min(float(f.weapon), float(shapes_.weapons.size() - 1));
-    const StandInWeapon& weapon = shapes_.weapons[held];
+    const size_t held = std::min(size_t(f.weapon), weapons_.size() - 1);
+    const StandInWeapon& weapon = weapons_[held];
+    if (m.weapon != held && !finished_[m.weapon].puppets.empty()) show_puppet(scene, finished_[m.weapon].puppets[size_t(m.seat)], false);
     m.weapon = uint8_t(held);
 
     const float speed = length(float2(f.velocity.x, f.velocity.z));
@@ -129,6 +176,12 @@ void HunterFigures::draw(Scene& scene, const Client::Figure& f, Motion& m, float
     const float4x4 gun = translation(hand_at) * rotation({0, 1, 0}, across) * rotation({1, 0, 0}, up) * rotation({0, 0, 1}, roll);
     m.gun = place * gun;
     for (size_t p = 0; p < weapon.pieces.size(); ++p) part(weapon.pieces[p].mesh, weapon.pieces[p].material, gun * weapon.pieces[p].at);
+    if (const Finished& model = finished_[held]; !model.puppets.empty()) {
+        const uint32_t puppet = model.puppets[size_t(m.seat)];
+        scene.puppets[puppet].place = m.gun * translation(-model.grip);
+        update_puppet(scene, puppet);
+        show_puppet(scene, puppet, true);
+    }
 
     // Arms reach for wherever the weapon is.
     float3 hands[2] = {(gun * float4(0, -0.03f, -0.015f, 1)).xyz(), (gun * float4(weapon.support, 1)).xyz()};

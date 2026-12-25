@@ -79,7 +79,7 @@ on any weapon, and one set of clips moves them all. `game/play/armory.h` does th
 - The first moment of `inspect` is how the weapon is held when nothing happens. Every other clip begins and ends there.
 - `socket-sight`, `socket-muzzle` and `socket-grip` are empty nodes with +Z along the barrel and +Y up. Aiming brings
   `socket-sight` to the middle of the view, shots seem to leave from `socket-muzzle`, and the weapon sways around
-  `socket-grip`. `game/play/weapon_view` adds the sway, the steps and the aim, so no clip needs them.
+  `socket-grip`. Empty cases come out of `socket-eject` when the clip says `eject`. `game/play/weapon_view` adds the sway, the steps and the aim, so no clip needs them.
 - In a match, `Hands::act()` turns what the rules decided into clips. Reload clips play 1.2 times as fast in the
   Final Frenzy.
 
