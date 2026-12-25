@@ -334,8 +334,7 @@ int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, R
                 host.update(1 / 60.f, pixels);
                 if (i == 37) host.finish_loading();
                 if (i < 38) continue;  // The interface has to settle. The world does not.
-                const CameraPose pose = host.interface().wants_menu_scene() ? host.interface().menu_camera() : tour(std::stof(option(args, "--at", "0.3")));
-                renderer.draw(scene, pose, time, target, nil, nullptr);
+                if (!host.draw_behind(renderer, target, nil, nullptr)) renderer.draw(scene, tour(std::stof(option(args, "--at", "0.3"))), time, target, nil, nullptr);
             }
         renderer.wait_until_idle();
         const std::string to = option(args, "--screenshot", "screenshot.png"), path = all ? to + "/" + name + ".png" : to;

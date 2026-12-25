@@ -58,6 +58,13 @@ void InterfaceHost::show_game() {
     interface_->show(Screen::kMain);
 }
 
+bool InterfaceHost::draw_behind(Renderer& renderer, id<MTLTexture> target, id<CAMetalDrawable> drawable, std::function<void(const FrameTiming&)> done) {
+    const Interface::Behind behind = interface_->behind();
+    if (behind.picture == kNoPicture) return false;
+    renderer.draw_picture(drawing_->picture(behind.picture), behind.part, target, drawable, std::move(done));
+    return true;
+}
+
 void InterfaceHost::set_frame_rate(int frames_a_second) { own_menu().frames_a_second = frames_a_second; }
 
 void InterfaceHost::start_sound(const std::string& content, bool aloud) {

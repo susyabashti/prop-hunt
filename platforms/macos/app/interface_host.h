@@ -51,6 +51,8 @@ public:
     void show(float seconds, float2 pixels, const MenuState& menus, const HudState& match);
     void finish_loading() { hunter_show_->settle(*interface_); }  // Whatever the screen still waits for. For taking pictures.
     Overlay* overlay() { return drawing_.get(); }
+    // Draws a frame with the picture that is behind the menus. False in a match, where the world is to be drawn.
+    bool draw_behind(Renderer& renderer, id<MTLTexture> target, id<CAMetalDrawable> drawable, std::function<void(const FrameTiming&)> done);
 
     Interface& interface() { return *interface_; }
     const MenuState& menu() const { return flow() ? flow_->menu() : sample_->menu(); }
