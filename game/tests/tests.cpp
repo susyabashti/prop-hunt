@@ -213,6 +213,24 @@ static void eyes_adjust_to_the_dark() {
     }
 }
 
+// Rooms show more of their bounced light than they really would, so that nobody has to play in the dark.
+static void dim_rooms_are_lifted() {
+    for (int i = 0; i < kPhaseCount; ++i) {
+        Scene here, there;
+        there.reflection_centre = {40, -3, 12};
+        const Look look = look_for(Phase(i));
+        const float open = make_frame(here, look, {}, 1600, 900, 0, 0, nullptr).open_average.w;
+        CHECK(open == make_frame(there, look, {}, 1600, 900, 0, 0, nullptr).open_average.w, "the middle of the map changed what counts as out of doors");
+        CHECK(room_lift(open, open) == 1 && room_lift(open * 0.5f, open) == 1, "a street was brightened");
+        // A darker room never looks brighter than a lighter one.
+        for (float a = open, last = open; a > 1e-4f; a *= 0.9f) {
+            const float now = a * room_lift(a, open);
+            CHECK(now <= last * 1.0001f, "a room with %.4f of light looks brighter than one with more", a);
+            last = now;
+        }
+    }
+}
+
 static void only_hunters_get_the_edge_light() {
     Scene s = make_greybox(GreyboxLoad::kNormal);
     size_t hunters = 0;
@@ -437,6 +455,7 @@ int main() {
     sky_reaches_the_screen_as_specified();
     daylight_changes_smoothly();
     eyes_adjust_to_the_dark();
+    dim_rooms_are_lifted();
     only_hunters_get_the_edge_light();
     lamps_that_reach_a_surface_are_kept();
     walking_is_the_same_at_any_frame_rate();
