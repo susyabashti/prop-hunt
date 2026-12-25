@@ -21,6 +21,7 @@ struct MatchMoment {
     float yaw = 0, pitch = 0;
     int me = -1;                     // My player number.
     float3 feet;                     // Where my own body is.
+    bool frenzy = false;             // Hunters are quicker now.
 };
 
 class MatchSounds {

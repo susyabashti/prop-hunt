@@ -46,6 +46,7 @@ add_library(game STATIC
   play/jolts.cpp
   play/match_scene.cpp
   play/pieces.cpp
+  play/playback.cpp
   play/rehearsal.cpp
   play/session.cpp
   play/stand_ins.cpp
@@ -116,7 +117,7 @@ endforeach()
 
 add_executable(session_tests tests/session_tests.cpp)
 target_link_libraries(session_tests PRIVATE game)
-foreach(part hunter prop rest)
+foreach(part hunter prop replays rest)
   add_test(NAME session-${part} COMMAND session_tests ${part})
 endforeach()
 

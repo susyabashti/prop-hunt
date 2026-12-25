@@ -33,6 +33,8 @@ public:
     bool fire();  // Starts the clip again on every shot, because automatic weapons fire faster than it lasts.
     bool reload();
     bool inspect();
+    // Begins somewhere in the middle of a clip, 0 to 1, and forgets everything before that. Without a name the hands rest.
+    void join_in(std::string_view clip, float done);
     // Shows one moment of a clip, for pictures.
     bool show(std::string_view clip, float seconds);
 

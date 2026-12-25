@@ -10,6 +10,13 @@ namespace {
 constexpr float kSteepest = 88 * kPi / 180;
 constexpr double kKeepTrying = 55;      // Seconds. The server keeps the place for 60.
 
+// Replays, in seconds.
+constexpr float kSeeItHappen = 1.4f;    // You see yourself pop before you see how it came to that.
+constexpr float kHeadline = 2;          // Who won, before the last catch.
+constexpr float kWorthTheWait = 2;      // After that the results come up without it.
+constexpr float kDarkens = 0.14f, kClears = 0.25f;  // Before and after the picture jumps.
+constexpr float kNoSkip = 0.5f;         // Whoever is still firing does not mean to skip.
+
 ServerOptions options_for(const MatchSetup& setup, Map map) {
     ServerOptions o;
     o.map = std::move(map);
@@ -89,7 +96,8 @@ void Session::change_side() {
 
 bool Session::hunts(int player) const {
     const RosterRow& row = client_->roster()[size_t(player)];
-    return row.present && row.side == (client_->round().hunting_side ^ (hud_.stage == Stage::kRoundOver ? 1 : 0));
+    const bool next_round = hud_.stage == Stage::kRoundOver && results_age_ >= 0;  // Until then the last catch is still to come.
+    return row.present && row.side == (client_->round().hunting_side ^ (next_round ? 1 : 0));
 }
 
 void Session::set_card(const PlayerCard& card) {
@@ -106,6 +114,13 @@ void Session::mute(int player, bool on) {
 
 Input Session::next_input() {
     Input in;
+    if (playback_) {
+        // You stand still while you watch.
+        in.set_look(yaw_, pitch_);
+        pressed_ = 0;
+        choose_ = 0;
+        return in;
+    }
     in.set_move(now_.move);
     in.set_look(yaw_, pitch_);
     in.buttons = uint16_t(now_.held | pressed_);
@@ -130,8 +145,10 @@ void Session::advance(double seconds, const FrameInput& input) {
     }
     // Aiming down the sights slows the view by as much as it magnifies it.
     const float slower = camera_.first_person ? camera_.zoom : 1.f;
-    yaw_ = wrap_angle(yaw_ + input.turn.x * slower);
-    pitch_ = clamp(pitch_ + input.turn.y * slower, -kSteepest, kSteepest);
+    if (!playback_) {
+        yaw_ = wrap_angle(yaw_ + input.turn.x * slower);
+        pitch_ = clamp(pitch_ + input.turn.y * slower, -kSteepest, kSteepest);
+    }
 
     client_->advance(seconds, [this] { return next_input(); });
 
@@ -182,8 +199,54 @@ void Session::advance(double seconds, const FrameInput& input) {
     heard_ = client_->take_talk();
     std::erase_if(heard_, [&](const Talk& t) { return muted_.contains(t.player); });
     me_ = client_->me_smooth(yaw_, pitch_);
+    choose_picture(float(seconds));
     place_camera(float(seconds));
-    keeper_.fill({*client_, me_, events_, card_.skins, muted_, watching_, seconds}, hud_);
+    keeper_.fill({*client_, me_, events_, card_.skins, muted_, watching_, seconds, playback_.get(), dark_, results_age_}, hud_);
+}
+
+// Live, or a replay.
+void Session::choose_picture(float seconds) {
+    const RoundFacts& r = client_->round();
+    const Stage stage = client_->stage();
+    const double now = client_->server_now();
+    const auto since = [&](Tick tick) { return float((now - double(tick)) / kStepsPerSecond); };
+    const bool over = stage == Stage::kRoundOver || stage == Stage::kMatchOver;
+    const bool caught = !me_.alive && me_.team == Team::kProps && (stage == Stage::kHunt || stage == Stage::kFrenzy);
+    const auto cut = [&] { ++cuts_, since_cut_ = 0; };
+    since_cut_ += seconds;
+    next_ = nullptr;
+
+    if (playback_) {
+        playback_->advance(seconds);
+        const bool skipped = (now_.pressed & (kFire | kJump)) && playback_->age() > kNoSkip;
+        if (skipped || playback_->over() || !(playback_->last_catch() ? over : caught)) playback_.reset(), cut();
+        fire_was_down_ = true;  // The same press is not for anything else.
+    }
+    if (!over) had_last_catch_ = client_->rules().last_catch_seconds <= 0, results_age_ = 0;
+    float wait = 0;
+    if (playback_) {
+        wait = playback_->left();
+    } else if (over && !had_last_catch_) {
+        next_ = client_->last_catch();
+        wait = kHeadline - since(r.stage_began);
+        // Nobody was caught, it does not arrive, or there is no time left for it.
+        if (r.found_by == kNobody || (!next_ && wait < -kWorthTheWait) || (r.stage_ends && -since(r.stage_ends) < kReplayBefore + kReplayAfter + 1)) had_last_catch_ = true, next_ = nullptr;
+    } else if (caught && client_->own_catch() != had_) {
+        next_ = client_->own_catch();
+        if (next_) wait = kSeeItHappen - since(next_->popped);
+    }
+    if (next_ && wait <= 0) {
+        had_ = next_;
+        playback_ = std::make_unique<Playback>(std::move(next_), over);
+        next_ = nullptr;
+        had_last_catch_ = had_last_catch_ || over;
+        wait = playback_->left();
+        cut();
+    }
+    if (over) results_age_ = !had_last_catch_ || playback_ ? -1 : r.found_by == kNobody ? since(r.stage_began) : max(results_age_, 0.f) + seconds;
+    const bool changes_soon = playback_ || next_;
+    dark_ = max(changes_soon ? 1 - wait / kDarkens : 0.f, 1 - since_cut_ / kClears);
+    dark_ = saturate(dark_);
 }
 
 // Behind a Prop. The camera comes closer at once when a wall is in the way, and goes back gently.
@@ -208,6 +271,17 @@ void Session::look_past(const Actor& prop, uint16_t object, float seconds) {
 }
 
 void Session::place_camera(float seconds) {
+    if (playback_) {
+        const Eye& eye = playback_->eye();
+        const Actor& hunter = playback_->me();
+        camera_ = {};
+        camera_.at = eye.at;
+        camera_.yaw = eye.yaw;
+        camera_.pitch = eye.pitch;
+        camera_.zoom = mix(1.f, hunter.weapon().aimed_view, hunter.aim);
+        camera_.first_person = true;
+        return;
+    }
     const bool fire = now_.held & kFire;
     const bool fire_pressed = fire && !fire_was_down_;
     fire_was_down_ = fire;

@@ -162,6 +162,7 @@ void Recorder::begin(const Match& match, const Event& popped, const Input& input
     r.prop = popped.player;
     r.form = popped.detail;
     r.weapon = hunter.loadout.weapon[hunter.slot];
+    r.frenzy = match.round().stage == Stage::kFrenzy;
     r.popped = now;
     r.to = now + Tick(ticks(kReplayAfter));
     const Tick before = Tick(ticks(kReplayBefore));
@@ -215,6 +216,7 @@ bool Recorder::write(Take& take, Tick from, Tick to) {
         out.bits(r.hunter, 4), out.bits(r.prop, 4);
         out.bits(uint16_t(r.form), 16);
         out.bits(r.weapon, 5);
+        out.flag(r.frenzy);
         out.u32(r.from), out.number(r.popped - r.from), out.number(r.to - r.popped);
     }
     write_part(out, views, take.latest, events, from);
@@ -247,6 +249,7 @@ void ReplayPieces::add(const Piece& p) {
         r.hunter = uint8_t(in.bits(4)), r.prop = uint8_t(in.bits(4));
         r.form = int16_t(in.bits(16));
         r.weapon = uint8_t(in.bits(5));
+        r.frenzy = in.flag();
         r.from = in.u32();
         r.popped = r.from + in.number();
         r.to = r.popped + in.number();

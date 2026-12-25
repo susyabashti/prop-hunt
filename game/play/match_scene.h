@@ -76,6 +76,7 @@ private:
     void act_out(const Session& session);
     void shot(const Session& session, const Event& e);
     void dress(Scene& scene, const Session& session);
+    void start_afresh(Scene& scene);
     void show_clutter(Scene& scene, const Session& session, float seconds);
 
     MapFile map_;
@@ -99,7 +100,7 @@ private:
     std::array<Footing, kMaxPlayers> feet_;  // The Hunters'.
     std::vector<int> free_;
     double clock_ = 0;
-    int round_ = -1;
+    int round_ = -1, cuts_ = 0;
     bool lit_ = false;
 };
 

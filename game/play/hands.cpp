@@ -117,6 +117,18 @@ bool Hands::reload() {
 }
 bool Hands::inspect() { return ready_ && !shells_ && start("inspect", 0.2f, true); }
 
+void Hands::join_in(std::string_view name, float done) {
+    player_ = ClipPlayer();
+    empty_ = open_ = shells_ = last_shell_in_ = false;
+    ready_ = true;
+    since_shot_ = 100;
+    const Clip* clip = name.empty() ? nullptr : model_->find_clip(name);
+    if (!clip && name == "reload-empty") clip = model_->find_clip("reload");
+    if (!clip) return rest();
+    start(clip->name, 0, false);
+    player_.advance(clip->length * saturate(done));
+}
+
 bool Hands::show(std::string_view clip, float seconds) {
     player_ = ClipPlayer();
     if (!start(clip, 0, true)) return false;

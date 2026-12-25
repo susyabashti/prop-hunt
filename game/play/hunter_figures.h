@@ -27,6 +27,8 @@ public:
     // Which of the looks a player has, and what is on their weapons. It may change at any time. `expected` says that they
     // may come into sight soon. Only the pictures of those, and of whoever is in sight, are kept in full.
     void wear(int player, size_t look, const Kit& kit = {}, bool expected = true);
+    // Forgets how everyone was moving, because the picture jumps to another time.
+    void start_afresh(Scene& scene);
     void leave_out(int player) { guises_[size_t(player)].expected = false; }
     // Something a Hunter did, to be seen on their figure.
     void act(const Event& event);

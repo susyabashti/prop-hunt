@@ -21,6 +21,7 @@ struct Replay {
     uint8_t hunter = kNobody, prop = kNobody;
     int16_t form = -1;                                   // What the Prop looked like.
     uint8_t weapon = 0;
+    bool frenzy = false;                                 // It was the last part of the hunt, when Hunters are quicker.
     Tick from = 0, popped = 0, to = 0;
     std::vector<View> views;                             // `me` is the Hunter, and `hunters` are the other ones.
     std::vector<std::pair<Tick, Event>> events;          // What that Hunter could see and hear.

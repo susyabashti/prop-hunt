@@ -9,6 +9,7 @@
 #include "play/hosted_match.h"
 #include "play/hud.h"
 #include "play/hud_state.h"
+#include "play/playback.h"
 
 namespace ph {
 
@@ -92,13 +93,13 @@ public:
     };
     const Camera& camera() const { return camera_; }
     // You: weapon, ammunition, recoil, aim, form, lock and so on, smooth between steps.
-    const Actor& me() const { return me_; }
+    const Actor& me() const { return playback_ ? playback_->me() : me_; }
     // Everything else.
-    const std::vector<Client::Thing>& things() const { return client_->things(); }
-    const std::vector<Client::Figure>& hunters() const { return client_->hunters(); }
+    const std::vector<Client::Thing>& things() const { return playback_ ? playback_->things() : client_->things(); }
+    const std::vector<Client::Figure>& hunters() const { return playback_ ? playback_->hunters() : client_->hunters(); }
     // What happened since the last frame, for sounds and effects. `player` is you, another Hunter, or
     // kNobody when you may not know. Your own steps, shots and form changes are in here too.
-    const std::vector<Event>& events() const { return events_; }
+    const std::vector<Event>& events() const { return playback_ ? playback_->events() : events_; }
     // How a player looks. Yours too, as others see it.
     const Kit& kit(int player) const { return client_->kit(player); }
     int my_number() const { return client_->player(); }
@@ -106,6 +107,23 @@ public:
     bool hunts(int player) const;
     const Solids& solids() const { return client_->solids(); }
     double server_now() const { return client_->server_now(); }  // In steps.
+
+    // --- Replays. After you were caught you see how, through that Hunter's eyes, and at the end of a round everyone sees
+    // the last catch. While one is on show, all of the above tells about that Hunter at that time, and not about you now.
+    bool replaying() const { return playback_ != nullptr; }
+    // The one on show or about to be, so that what the Hunter holds can be made ready. Null if there is none.
+    const Replay* replay() const { return playback_ ? &playback_->replay() : next_.get(); }
+    // The player whose eyes and hands these are: you, the Hunter in a replay, or kNobody while you follow a teammate or
+    // look at the lobby.
+    int eyes() const { return playback_ ? playback_->replay().hunter : me_.alive ? my_number() : int(kNobody); }
+    // Whose deeds are felt and heard as your own: that Hunter's in a replay, and yours at any other time.
+    int own_number() const { return playback_ ? playback_->replay().hunter : my_number(); }
+    // How fast time goes by. Below 1 in the slow motion of a replay.
+    float pace() const { return playback_ ? playback_->pace() : 1; }
+    // Hunters are quicker now.
+    bool frenzy() const { return playback_ ? playback_->replay().frenzy : hud_.stage == Stage::kFrenzy; }
+    // Goes up whenever the picture jumps to another time and place, so that nothing carries over.
+    int cuts() const { return cuts_; }
 
     // For tests and for tuning on a bad connection.
     Client* client() { return client_.get(); }
@@ -115,6 +133,7 @@ private:
     Session(const PlayerCard& card, const std::string& content);
     void connect();
     Input next_input();
+    void choose_picture(float seconds);
     void place_camera(float seconds);
     void look_past(const Actor& prop, uint16_t object, float seconds);
 
@@ -136,6 +155,13 @@ private:
     int choose_ = 0;
     int watching_ = -1;             // The teammate you follow after popping.
     bool fire_was_down_ = false;
+
+    std::unique_ptr<Playback> playback_;           // Null while the picture is live.
+    std::shared_ptr<const Replay> next_, had_;  // The one that is about to begin, and the last one that did.
+    bool had_last_catch_ = false;                  // Shown, or no longer worth waiting for.
+    float results_age_ = 0;
+    float dark_ = 0, since_cut_ = 10;              // How far the picture is faded out, and seconds since it last jumped.
+    int cuts_ = 0;
 
     Actor me_;
     Camera camera_;
