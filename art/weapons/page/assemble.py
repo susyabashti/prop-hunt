@@ -89,7 +89,7 @@ def without_pictures(raw):
         item["bufferView"] = place[item["bufferView"]]
     for key in ("images", "textures", "samplers"):
         del doc[key]
-    doc["materials"] = [{"name": m["name"]} for m in doc["materials"]]
+    doc["materials"] = [{"name": m["name"], "pbrMetallicRoughness": {"metallicFactor": m["pbrMetallicRoughness"]["metallicFactor"]}} for m in doc["materials"]]
     doc["buffers"] = [{"byteLength": len(body)}]
     js = json.dumps(doc, separators=(",", ":")).encode()
     js += b" " * (-len(js) % 4)

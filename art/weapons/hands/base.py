@@ -15,6 +15,7 @@ FINGERS = ["thumb", "index", "middle", "ring", "pinky"]
 LINKS = {"thumb": ["thumb-metacarpal", "thumb-phalanx-proximal", "thumb-phalanx-distal", "thumb-tip"],
          **{f: [f"{f}-finger-metacarpal", f"{f}-finger-phalanx-proximal", f"{f}-finger-phalanx-intermediate",
                 f"{f}-finger-phalanx-distal", f"{f}-finger-tip"] for f in FINGERS[1:]}}
+THUMB_BACK = np.array([-.67, .38, -.63])  # where the thumbnail looks: a thumb sits a quarter turn round from the fingers
 
 
 def unit(v):
@@ -98,16 +99,10 @@ def skeleton(at):
     joints = [Joint("wrist", None, np.zeros(3), np.eye(3)), Joint("forearm", "wrist", np.zeros(3), np.eye(3))]
     for f in FINGERS:
         ch = [at[n] for n in LINKS[f]]
-        # the plane the finger curls in
-        a, b, c = ch[-4 if f != "thumb" else 0], ch[-3 if f != "thumb" else 1], ch[-1]
-        bend = np.cross(b - a, c - b) if f == "thumb" else np.zeros(3)
+        back = THUMB_BACK if f == "thumb" else np.array([0, 1.0, 0])
         for k in range(len(ch) - 1):
             z = unit(ch[k + 1] - ch[k])
-            back = np.array([0, 1.0, 0]) if f != "thumb" else unit(np.array([.35, 1.0, .75]))
-            if f != "thumb":
-                x = unit(np.cross(back, z))
-            else:
-                x = unit(np.cross(back, z))
+            x = unit(np.cross(back, z))  # every joint bends round this, towards the pad
             y = np.cross(z, x)
             joints.append(Joint(LINKS[f][k], "wrist" if k == 0 else LINKS[f][k - 1], ch[k], np.stack([x, y, z], 1)))
     return joints

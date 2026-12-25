@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from scipy.ndimage import map_coordinates
 
-from hands.base import FINGERS, LINKS, unit
+from hands.base import FINGERS, LINKS, THUMB_BACK, unit
 
 ZONES = ["main", "panel", "pad", "trim", "lining", "metal", "thread", "skin", "nail"]
 Z = {n: i for i, n in enumerate(ZONES)}
@@ -117,7 +117,7 @@ class Hand:
             best, t_, rad, ang = np.full(len(q), 1e9), np.zeros(len(q)), np.zeros(len(q)), np.zeros(len(q))
             for j in range(3):
                 z = unit(ch[j + 1] - ch[j])
-                back = np.array([0, 1.0, 0]) if f != "thumb" else unit(np.array([.35, 1.0, .75]))
+                back = THUMB_BACK if f == "thumb" else np.array([0, 1.0, 0])
                 x = unit(np.cross(back, z)); y = np.cross(z, x)
                 rel = q - ch[j]
                 s = rel @ z
@@ -135,7 +135,7 @@ class Hand:
     def seam(self, phi0, a, b):
         """Distance in millimetres to a line along the finger at angle phi0, live from a to b along it."""
         d = (self.side - phi0) * self.r
-        gate = (self.on > .5) * ease(a - 1, a, self.t) * (1 - ease(b, b + 1.5, self.t))
+        gate = ease(.55, .85, self.on) * (1 - ease(12, 15, self.r)) * ease(a - 1, a, self.t) * (1 - ease(b, b + 1.5, self.t))  # it runs out before the web
         return d, gate
 
 
@@ -315,16 +315,11 @@ def driver(h):
     return out
 
 
-def fingerless(h):
-    """Workshop glove: cropped fingers, heavy cotton, leather palm, bare fingertips."""
-    out = base_fields(h)
-    cut = np.where(h.finger == 0, h.knots[:, 1] + 13, h.knots[:, 1] + 1.0) + .8 * np.sin(h.phi * 2)
+def crop(h, out, cut, keep):
+    """End the fingers of a glove at `cut` along each of them, with a sewn hem and bare skin beyond.
+    keep: the creases, which the skin shows too, only softer."""
     bare = ease(-.35, .35, h.t - cut) * (h.on > .5)
-    out["form"] += (full_finger(h) + .5) * (1 - bare) + .35 * bare
-    creases(h, out, 1.0)
-    keep = out["h"].copy()
-    stitched_seam(h, out, 1.72, 4, cut - 5)
-    # hem at the cropped edge
+    out["form"] = out["form"] * (1 - bare) + .35 * bare
     d = cut - h.t
     hem = ease(0, .8, d) * (1 - ease(5.2, 6, d)) * (h.on > .5)
     out["h"] += .5 * hem
@@ -347,6 +342,17 @@ def fingerless(h):
     lip = bump(np.abs(h.phi) * h.r - 5.4, .55) * (e > -8) * (e < 5) + bump(e + 7.6, .6) * (np.abs(h.phi) * h.r < 5.4)
     out["h"] += np.where(skin_, .35 * np.clip(lip, 0, 1), 0)
     out["dirt"] = np.maximum(out["dirt"], np.where(skin_, .35 * bump(np.abs(h.phi) * h.r - 5.1, .3) * (e > -7.5) * (e < 4), 0))
+
+
+def fingerless(h):
+    """Workshop glove: cropped fingers, heavy cotton, leather palm, bare fingertips."""
+    out = base_fields(h)
+    cut = np.where(h.finger == 0, h.knots[:, 1] + 13, h.knots[:, 1] + 1.0) + .8 * np.sin(h.phi * 2)
+    out["form"] += full_finger(h) + .5
+    creases(h, out, 1.0)
+    keep = out["h"].copy()
+    stitched_seam(h, out, 1.72, 4, cut - 5)
+    crop(h, out, cut, keep)
     panel(h, out, 1, [(-34, 74), (-30, 98), (-1, 105), (38, 92), (45, 78), (40, 64), (0, 72)], "panel", .45, .8)
     c = curve([(-24, 72), (-18, 48), (-13, 24), (-11, 12)])
     for path in (c, curve([(28, 66), (22, 44), (17, 24), (15, 12)])):
@@ -355,6 +361,15 @@ def fingerless(h):
     panel(h, out, -1, [(-36, 82), (-12, 90), (14, 88), (40, 74), (42, 40), (30, 14), (8, 12), (-6, 34), (-14, 60)], "pad", .5, .8)
     strap(h, out, -13, 8, raise_=.8, tab=(-10, 20))
     return out
+
+
+def thumb_seam(h, out):
+    """A keystone thumb seam, front and back, ending short of the web, where a seam would smear round the fold."""
+    for path, side in (([(-29, 58), (-27, 46), (-22, 30), (-17, 18)], 1), ([(-20, 62), (-12, 54), (-6, 40), (-8, 20)], -1)):
+        c = curve(path)
+        draw_on(h, out, Sheet().line(c, .5), side, -.5, .16, dirt=.8)
+        draw_on(h, out, Sheet().line(beside(c, 1.6), 1.4), side, .22, .5)
+        draw_on(h, out, Sheet().stitch(beside(c, 1.7), .5, 2.2, 1.2), side, .26, .07, "thread", thresh=.45)
 
 
 def work(h):
@@ -369,14 +384,9 @@ def work(h):
         draw_on(h, out, Sheet().line(c, 1.7), 1, .85, .42, None, .55)
         draw_on(h, out, Sheet().line(beside(c, 1.7), .5).line(beside(c, -1.7), .5), 1, -.40, .16, dirt=.6)
         draw_on(h, out, Sheet().stitch(beside(c, .9), .5, 2.2, 1.2).stitch(beside(c, -.9), .5, 2.2, 1.2), 1, .24, .07, "thread", thresh=.45)
-    # a keystone thumb seam, front and back
-    for path, side in (([(-34, 66), (-29, 46), (-22, 30), (-17, 18)], 1), ([(-30, 70), (-14, 58), (-6, 40), (-8, 20)], -1)):
-        c = curve(path)
-        draw_on(h, out, Sheet().line(c, .5), side, -.5, .16, dirt=.8)
-        draw_on(h, out, Sheet().line(beside(c, 1.6), 1.4), side, .22, .5)
-        draw_on(h, out, Sheet().stitch(beside(c, 1.7), .5, 2.2, 1.2), side, .26, .07, "thread", thresh=.45)
+    thumb_seam(h, out)
     # a second layer of leather where a tool sits in the palm
-    panel(h, out, -1, [(-32, 82), (-10, 90), (14, 88), (38, 75), (40, 58), (18, 60), (-8, 64), (-30, 64)], "panel", .4, .6)
+    panel(h, out, -1, [(-24, 82), (-10, 90), (14, 88), (38, 75), (40, 58), (18, 60), (-8, 65), (-22, 68)], "panel", .4, .6)
     # elastic at the wrist gathers the leather into small pleats
     z = h.p[:, 2] + 1.6 * np.sin(h.p[:, 0] * .05)
     ang = np.arctan2(h.p[:, 0], h.p[:, 1] + 1)
@@ -398,10 +408,88 @@ def work(h):
     return out
 
 
+BETWEEN = [(-13, 80), (-10, 58), (-7, 35)], [(8, 79), (7, 57), (4, 34)], [(26, 71), (20, 53), (13, 33)]  # lines on the back, from between the knuckles
+
+
+def wrist_seam(h, out, at, rows=(-1.7, 1.7)):
+    """Where the cuff is set on: a groove right round the wrist with a row of stitches on either side."""
+    z = h.p[:, 2] + 1.6 * np.sin(h.p[:, 0] * .05) - at
+    loose = 1 - ease(.2, .5, h.on)
+    ang = np.arctan2(h.p[:, 0], h.p[:, 1] + 1) * 28
+    out["h"] -= .55 * bump(z, .5) * loose
+    out["dirt"] = np.maximum(out["dirt"], .8 * bump(z, .45) * loose)
+    for e in rows:
+        dash = np.abs(((ang / 2.7) % 1) - .5) < .33
+        out["zone"][(np.abs(z - e) < .28) & dash & (h.on < .3)] = Z["thread"]
+        out["h"] += .22 * bump(z - e, .34) * dash * loose
+
+
+def thin(h):
+    """The Gatecrasher's glove: one thin layer of leather that shows every crease, three lines on the back, a short cuff."""
+    out = base_fields(h)
+    out["form"] += full_finger(h, .4) * .55
+    out["form"] += .9 * ease(14, -6, h.p[:, 2]) * (1 - h.on)  # room for the wrist to bend
+    creases(h, out, 1.3)
+    stitched_seam(h, out, 1.72, 5, h.len - 5)
+    # the leather is pinched along each line and sewn through
+    for pts in BETWEEN:
+        c = curve(pts)
+        draw_on(h, out, Sheet().line(c, 1.3), 1, .60, .34, None, .40)
+        draw_on(h, out, Sheet().line(beside(c, 1.35), .45).line(beside(c, -1.35), .45), 1, -.40, .14, dirt=.7)
+        draw_on(h, out, Sheet().stitch(beside(c, 1.35), .45, 1.7, 1.0).stitch(beside(c, -1.35), .45, 1.7, 1.0), 1, .22, .07, "thread", thresh=.45)
+    thumb_seam(h, out)
+    # soft leather gathers a little where the wrist bends
+    z = h.p[:, 2]
+    fold = 1 - np.abs(noise(h.p + 60, np.array([26, 26, 5.0])) - .5) * 2.6
+    out["h"] += .55 * np.clip(fold, 0, 1) ** 3 * bump(z - 9, 11) * (1 - ease(.2, .5, h.on))
+    wrist_seam(h, out, -2)
+    tip = ease(h.len - 24, h.len - 2, h.t) * (h.on > .5) * (.4 + .6 * noise(h.p, 5.0))
+    out["dirt"] = np.maximum(out["dirt"], .22 * tip)
+    return out
+
+
+STUDS = [(-23.0, 86.5), (-1.8, 87.0), (17.2, 80.0), (34.6, 69.0)]  # just behind the knuckles, where the back of the hand still holds them
+
+
+def cropped(h):
+    """The Strongman's glove: plain leather cropped at the middle joints, a wide band at the wrist."""
+    out = base_fields(h)
+    cut = np.where(h.finger == 0, h.knots[:, 1] + 11, h.knots[:, 1] - 1.0) + .8 * np.sin(h.phi * 2)
+    out["form"] += full_finger(h, 0) * .85
+    out["form"] += .8 * ease(14, -6, h.p[:, 2]) * (1 - h.on)
+    creases(h, out, 1.15)
+    keep = out["h"].copy()
+    stitched_seam(h, out, 1.72, 4, cut - 6)
+    crop(h, out, cut, keep)
+    for pts in BETWEEN:
+        c = curve(pts)
+        draw_on(h, out, Sheet().line(c, .5), 1, -.5, .15, dirt=.8)
+        draw_on(h, out, Sheet().line(beside(c, 1.5), 1.3).line(beside(c, -1.5), 1.3), 1, .20, .4)
+        draw_on(h, out, Sheet().stitch(beside(c, 1.6), .5, 2.1, 1.2).stitch(beside(c, -1.6), .5, 2.1, 1.2), 1, .26, .07, "thread", thresh=.45)
+    thumb_seam(h, out)
+    panel(h, out, -1, [(-24, 82), (-10, 90), (14, 88), (38, 75), (40, 58), (18, 60), (-8, 65), (-22, 68)], "panel", .4, .6)
+    strap(h, out, -14, 9, raise_=.9, tab=None)
+    return out
+
+
+def studded(h):
+    """The same glove for the Detective and the Lookout, with a steel stud behind each knuckle."""
+    out = cropped(h)
+    for x, z in STUDS:
+        r = np.hypot(h.p[:, 0] - x, h.p[:, 2] - z) + 9 * (h.back < .1)
+        dome = np.sqrt(np.clip(1 - (r / 5.4) ** 2, 0, 1))
+        out["form"] += 1.9 * ease(6.2, 4.2, r) * (.55 + .45 * dome)
+        out["h"] += 1.1 * dome - .45 * bump(r - 6.0, .7)
+        out["zone"][r < 5.4] = Z["metal"]
+        out["dirt"] = np.maximum(np.where(r < 5.0, 0, out["dirt"]), bump(r - 5.8, .5))
+    return out
+
+
 def rubber(h):
     """Nonna's washing-up glove: soft moulded rubber with a grip on the palm side."""
     out = base_fields(h)
     out["form"] += .9 + .5 * h.on + .7 * h.on * ease(h.len - 14, h.len + 2, h.t)
+    out["form"] += 1.3 * ease(48, 12, h.p[:, 2]) * (1 - h.on)  # loose where the hand bends
     creases(h, out, .62)
     slack = noise(h.p, np.array([26, 26, 11.0])) - .5
     out["h"] += .9 * slack * (1 - ease(.4, .9, h.on))
@@ -419,18 +507,18 @@ def rubber(h):
     return out
 
 
-def leather_cuff(p, outside, along):
+def leather_cuff(p, outside, along, hem=-33.2):
     """The short loose end of the work glove: a turned hem, sewn down. outside: 1 on the outer face, 0 on the lining.
-    along: millimetres from where the cuff is sewn on."""
+    along: millimetres from where the cuff is sewn on. hem: how far up the arm the seam of the turned hem runs."""
     n = len(p)
     out = dict(h=.14 * noise(p, 3.0) + .5 * (noise(p, np.array([7, 7, 22.0])) - .5), dirt=np.zeros(n, np.float32), zone=np.where(outside > .5, Z["main"], Z["lining"]).astype(np.uint8))
     ang = np.arctan2(p[:, 0] - 1, (p[:, 1] + 1) * 1.3)
     z = p[:, 2]
-    out["h"] -= .42 * bump(z + 33.2, .5) * outside
+    out["h"] -= .42 * bump(z - hem, .5) * outside
     dash = (np.abs(((ang * 27 / 3.0) % 1) - .5) < .34) * outside
-    out["zone"][(np.abs(z + 34.4) < .32) & (dash > 0)] = Z["thread"]
-    out["h"] += .24 * bump(z + 34.4, .34) * dash
-    out["dirt"] = np.maximum(.5 * bump(z + 33.2, .45) * outside, .5 * (1 - outside))
+    out["zone"][(np.abs(z - hem + 1.2) < .32) & (dash > 0)] = Z["thread"]
+    out["h"] += .24 * bump(z - hem + 1.2, .34) * dash
+    out["dirt"] = np.maximum(.5 * bump(z - hem, .45) * outside, .5 * (1 - outside))
     # where it is sewn to the glove
     for e in (4.0, 6.0):
         out["h"] -= .34 * bump(along - e, .8) * outside
@@ -453,11 +541,14 @@ def rubber_cuff(p, outside, along):
     return out
 
 
-CUTS = {"field": field, "driver": driver, "fingerless": fingerless, "work": work, "rubber": rubber}
+CUTS = {"field": field, "driver": driver, "fingerless": fingerless, "work": work, "rubber": rubber, "thin": thin, "studded": studded, "cropped": cropped}
 # Gloves with a longer cuff: its painter, its profile from the hand backwards as
 # (z, distance from the arm), and how far it is sewn over the glove.
 CUFFS = {
+    "thin": (lambda *at: leather_cuff(*at, hem=-28.5), [(-25, 2.1), (-29, 2.5), (-33, 2.8), (-37.4, 3.0), (-38.6, 2.9), (-38.8, 2.3), (-36.5, 1.7), (-28, 1.4), (-14, .5)], 1.6),
+    "studded": (leather_cuff, [(-25, 2.7), (-29, 3.0), (-33, 3.2), (-36.8, 3.4), (-38.0, 3.3), (-38.2, 2.6), (-36, 1.9), (-28, 1.5), (-14, .5)], 2.0),
+    "cropped": (lambda *at: leather_cuff(*at, hem=-41.2), [(-25, 2.7), (-31, 3.0), (-38, 3.2), (-44.8, 3.4), (-46.0, 3.3), (-46.2, 2.6), (-44, 1.9), (-30, 1.5), (-14, .5)], 2.0),
     "work": (leather_cuff, [(-25, 2.0), (-29, 2.5), (-33, 3.0), (-36.5, 3.5), (-37.8, 3.4), (-38, 2.6), (-36, 1.9), (-28, 1.5), (-14, .5)], 2.2),
     "rubber": (rubber_cuff, [(-26, 2.2), (-30, 3.0), (-34, 2.2), (-38, 2.9), (-43, 2.2), (-49, 2.9), (-58, 2.9), (-70, 3.3), (-84, 3.8), (-98, 4.3), (-111, 4.8), (-117.5, 5.0),
-                             (-119, 6.2), (-121, 7.2), (-123.2, 7.2), (-125, 6.0), (-125, 4.4), (-122, 3.4), (-112, 3.0), (-80, 2.4), (-40, 1.4), (-20, .4)], 0),
+                             (-119, 6.2), (-121, 7.2), (-123.2, 7.2), (-125, 6.0), (-125, 4.4), (-122, 3.2), (-112, 2.6), (-96, 2.0), (-80, 1.6), (-62, 1.0), (-42, .6), (-20, .2)], 0),
 }
