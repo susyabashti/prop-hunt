@@ -220,7 +220,7 @@ void replays() {
                     CHECK(shots > 0 && pops == 1 && nearest < 0.6f && darkest > 0.9f, "%d shots, %d pops, %.2f metres off the crosshair at best, %.2f dark", shots, pops, double(nearest), double(darkest));
                     ++own;
                 }
-                p.frame(240);
+                p.wait(2, [&] { return over() || me.replaying(); });
                 CHECK(!me.replaying() || over(), "the same one is shown twice");
             }
             p.wait(230, over);
