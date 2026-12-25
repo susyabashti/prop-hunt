@@ -21,11 +21,29 @@ std::unique_ptr<InterfaceHost> InterfaceHost::create(id<MTLDevice> device, MTLPi
         if (!h->drawing_->load_picture(p.slot, [bundle URLForResource:@(p.file) withExtension:nil subdirectory:@"pictures"])) return error = std::string("The picture ") + p.file + " is missing", nullptr;
     h->interface_ = std::make_unique<Interface>(h->atlas_);
     h->sample_ = std::make_unique<SampleMatch>(h->interface_->profile);
-    MenuState& menu = h->sample_->menu();
-    menu.computer = [device.name stringByReplacingOccurrencesOfString:@"Apple " withString:@""].UTF8String;
-    menu.displays_hz = int(NSScreen.mainScreen.maximumFramesPerSecond);
+    h->computer_ = [device.name stringByReplacingOccurrencesOfString:@"Apple " withString:@""].UTF8String;
+    h->displays_hz_ = int(NSScreen.mainScreen.maximumFramesPerSecond);
     return h;
 }
+
+void InterfaceHost::connect(MatchServices services) {
+    flow_ = std::make_unique<MatchFlow>(std::move(services));
+    sampling_ = false;
+}
+
+bool InterfaceHost::show_sample(std::string_view name, bool hold) {
+    if (flow_) flow_->answer({Request::What::kLeaveMatch}, interface_->profile);
+    sampling_ = true;
+    return sample_->set_scene(name, *interface_, hold);
+}
+
+void InterfaceHost::show_game() {
+    if (!flow_) return void(show_sample("main", false));
+    sampling_ = false;
+    interface_->show(Screen::kMain);
+}
+
+void InterfaceHost::set_frame_rate(int frames_a_second) { own_menu().frames_a_second = frames_a_second; }
 
 void InterfaceHost::load_settings() {
     saves_ = true;
@@ -46,6 +64,13 @@ void InterfaceHost::handle(const InputEvent& e) {
     if (!interface_->wants_pointer() || e.what != InputEvent::What::kPress) controls_.handle(e);
 }
 
+void InterfaceHost::show(float seconds, float2 pixels, const MenuState& menus, const HudState& match) {
+    const CFTimeInterval began = CACurrentMediaTime();
+    interface_->update(seconds, pixels, menus, match);
+    drawing_->set_shapes(interface_->painter());
+    build_seconds_ = CACurrentMediaTime() - began;
+}
+
 ControlState InterfaceHost::update(float seconds, float2 pixels) {
     Interface& ui = *interface_;
     controls_.bindings = ui.settings.bindings;
@@ -53,23 +78,26 @@ ControlState InterfaceHost::update(float seconds, float2 pixels) {
     const bool menus = ui.wants_pointer();
     if (menus != pointer_was_wanted_) controls_.let_go();
     pointer_was_wanted_ = menus;
-    const HudState& hud = sample_->hud();
-    ControlState controls = controls_.take(seconds, hud.team == Team::kProps, hud.hunter.aim > 0.5f);
+    MatchFlow* const game = flow();
+    ControlState controls = controls_.take(seconds, game ? game->controls_a_prop() : hud().team == Team::kProps, hud().hunter.aim > 0.5f);
     if (menus) controls = {};
 
-    sample_->update(seconds, controls);
-    const CFTimeInterval began = CACurrentMediaTime();
-    ui.update(seconds, pixels, sample_->menu(), sample_->hud());
-    drawing_->set_shapes(ui.painter());
-    build_seconds_ = CACurrentMediaTime() - began;
+    own_menu().computer = computer_;
+    own_menu().displays_hz = displays_hz_;
+    if (game) game->update(seconds, controls, ui.profile);
+    else sample_->update(seconds, controls);
+    show(seconds, pixels, menu(), hud());
     for (const Request& r : ui.take_requests()) {
         if (r.what == Request::What::kSettingsChanged || r.what == Request::What::kLoadoutChanged) save_settings();
         if (r.what == Request::What::kQuit && quit) quit();
         NSPasteboard* clipboard = NSPasteboard.generalPasteboard;
         if (r.what == Request::What::kCopyInvite) [clipboard clearContents], [clipboard setString:@(r.text.c_str()) forType:NSPasteboardTypeString];
         if (r.what == Request::What::kPaste) ui.enter_text([clipboard stringForType:NSPasteboardTypeString].UTF8String ?: "");
-        sample_->answer(r, ui);
+        if (game) game->answer(r, ui.profile);
+        else sample_->answer(r, ui);
     }
+    if (game)
+        if (std::string note = game->take_note(); !note.empty()) ui.notify(std::move(note));
     return controls;
 }
 

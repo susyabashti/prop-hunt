@@ -27,6 +27,8 @@ public:
     const CameraPose& camera() const { return camera_; }
     MapId map() const { return map_.rules.id; }
 
+    float field_of_view = 80;  // From the settings, in degrees from left to right.
+
 private:
     // One object on show, with the little motions that are only for the eye.
     struct Body {

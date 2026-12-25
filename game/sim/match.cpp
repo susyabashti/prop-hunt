@@ -539,7 +539,7 @@ HitKind Match::damage_prop(int prop, int by, int damage, float3 from) {
     return HitKind::kPop;
 }
 
-HitKind Match::damage_decoy(uint16_t id, int by, int damage) {
+HitKind Match::damage_decoy(uint16_t id, int by, int damage, float3 from) {
     for (Object& o : objects_) {
         if (o.id != id) continue;
         o.health = int16_t(o.health - damage);
@@ -555,6 +555,7 @@ HitKind Match::damage_decoy(uint16_t id, int by, int damage) {
         e.object = o.id;
         e.detail = int16_t(o.form);
         e.at = o.pose.position + rotate(o.pose.turn, {0, form_table()[o.form].size.y * 0.5f, 0});
+        e.direction = normalize(from - e.at);
         e.material = form_table()[o.form].sound;
         say(e);
         remove_object(id);
@@ -614,7 +615,7 @@ void Match::resolve_shot(int player, const Input& input, const Event& shot) {
     for (Total& t : totals) {
         const int damage = int(t.damage + 0.5f);
         if (t.prop >= 0 && players_[size_t(t.prop)].actor.alive) t.impact.hit = damage_prop(t.prop, player, damage, shot.at);
-        else if (t.impact.hit == HitKind::kDecoy) t.impact.hit = damage_decoy(t.object, player, damage);
+        else if (t.impact.hit == HitKind::kDecoy) t.impact.hit = damage_decoy(t.object, player, damage, shot.at);
         t.impact.amount = int16_t(t.impact.hit == HitKind::kScenery ? 0 : damage);
         say(t.impact);
     }
@@ -644,7 +645,7 @@ void Match::resolve_blow(int player, const Input& input, const Event& blow) {
     impact.detail = blow.detail;
     const int damage = int(w.damage);
     if (best.prop >= 0) impact.hit = damage_prop(best.prop, player, damage, blow.at);
-    else if (best.kind == HitKind::kDecoy) impact.hit = damage_decoy(best.object, player, damage);
+    else if (best.kind == HitKind::kDecoy) impact.hit = damage_decoy(best.object, player, damage, blow.at);
     impact.amount = int16_t(impact.hit == HitKind::kScenery ? 0 : damage);
     say(impact);
 }

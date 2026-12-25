@@ -315,6 +315,15 @@ void props_copy_what_they_point_at() {
         found = form_in_sight(d.p(), d.match.around(1)) == amphora;
     }
     CHECK(found, "the amphora was never under the aim point");
+    // From the far side the amphora is between the camera and the Prop, which is no way to point at something.
+    bool behind = false;
+    for (int deg = -60; deg <= 60; deg += 2) {
+        Actor turned = d.p();
+        turned.yaw = 0;
+        turned.pitch = radians(float(deg));
+        behind |= form_in_sight(turned, d.match.around(1)) >= 0;
+    }
+    CHECK(!behind, "something behind the Prop is under the aim point");
     d.press(1, kCopy);
     CHECK(d.p().form == amphora && d.p().changes == 2, "copied form %d", d.p().form);
 }

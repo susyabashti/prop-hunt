@@ -1,4 +1,5 @@
 // Checks that what is drawn is what the match says, by playing a round without a screen.
+#include <algorithm>
 #include <cmath>
 #include <string>
 
@@ -43,9 +44,11 @@ void shows_the_match(Team team) {
         const Session::Camera& view = s.camera();
         CHECK((hands > 0) == (view.first_person && s.me().alive), "%d pieces in hand, first person %d", hands, view.first_person);
         CHECK((hunters > 0) == !s.hunters().empty(), "%d pieces for %zu Hunters", hunters, s.hunters().size());
-        // Each object has at least one piece, and so do you.
-        const size_t mine = s.me().alive && s.me().team == Team::kProps;
-        CHECK(plain >= int(s.things().size() + mine), "%d pieces for %zu objects", plain, s.things().size() + mine);
+        // Each object has at least one piece. Only one that the camera is in may be missing.
+        const auto apart = [&](float3 at) { return length(at - view.at) > 2; };
+        const auto things = std::count_if(s.things().begin(), s.things().end(), [&](const Client::Thing& t) { return apart(t.pose.position); });
+        const int objects = int(things) + (s.me().alive && s.me().team == Team::kProps && apart(s.me().motion.position));
+        CHECK(plain >= objects, "%d pieces for %d objects", plain, objects);
         CHECK(length(show->camera().position - view.at) == 0 && show->camera().field_of_view <= 80, "the camera is somewhere else");
         most_hunters = std::max(most_hunters, int(s.hunters().size()));
         armed += hands > 0;

@@ -21,12 +21,12 @@ file(GLOB ui_pictures CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/content/ui/picture
   ${PROJECT_SOURCE_DIR}/content/ui/pictures/*.webp)
 set_source_files_properties(${ui_pictures} PROPERTIES MACOSX_PACKAGE_LOCATION Resources/pictures)
 
-add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/game_window.mm app/input.mm app/interface_host.mm app/match_pictures.mm app/offscreen.mm metal/pictures.mm metal/renderer.mm
+add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/game_window.mm app/input.mm app/interface_host.mm app/match_pictures.mm app/match_world.mm app/offscreen.mm metal/pictures.mm metal/renderer.mm
   metal/ui_renderer.mm ${metallib} ${UI_ATLAS} ${ui_pictures})
 add_dependencies(FistfulOfProps ui_atlas_file)
 target_include_directories(FistfulOfProps PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(FistfulOfProps PRIVATE -fobjc-arc)
-target_link_libraries(FistfulOfProps PRIVATE game "-framework AppKit" "-framework Metal" "-framework QuartzCore"
+target_link_libraries(FistfulOfProps PRIVATE game network "-framework AppKit" "-framework Metal" "-framework QuartzCore"
   ate "-framework GameController" "-framework ImageIO" "-framework MetalKit" "-framework UniformTypeIdentifiers")
 set_target_properties(FistfulOfProps PROPERTIES
   OUTPUT_NAME "A Fistful of Props"
@@ -48,6 +48,9 @@ add_dependencies(packed_pictures FistfulOfProps)
 
 # Sends real key, mouse and resize events through the window. Opens it for a moment.
 add_test(NAME mac_input COMMAND FistfulOfProps --input-test)
+
+# Clicks through the menus into a real match, moves about and leaves. Opens the window for about 15 seconds.
+add_test(NAME mac_play COMMAND FistfulOfProps --play-test)
 
 # Draws a few plain shapes at each time of day and compares their colours with the approved art book.
 add_test(NAME mac_light COMMAND FistfulOfProps --light-check)

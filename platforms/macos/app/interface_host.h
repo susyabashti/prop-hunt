@@ -9,6 +9,7 @@
 
 #import "metal/ui_renderer.h"
 #include "ui/interface.h"
+#include "ui/match_flow.h"
 #include "ui/sample_match.h"
 
 namespace ph {
@@ -17,29 +18,46 @@ class InterfaceHost {
 public:
     static std::unique_ptr<InterfaceHost> create(id<MTLDevice> device, MTLPixelFormat output, std::string& error);
 
+    // Lets the menus start real matches. Without this they show the sample match.
+    void connect(MatchServices services);
+    // The way into a match and back. Null while the sample is on show.
+    MatchFlow* flow() const { return sampling_ ? nullptr : flow_.get(); }
+
+    // One of the designed screens with sample players, for looking at it. False if there is none with that name.
+    bool show_sample(std::string_view name, bool hold);
+    void show_game();                // Back from there to the main menu.
+
     void load_settings();            // From the last time, or suited to the system's accessibility settings.
     void save_settings() const;
 
     void handle(const InputEvent& e);
     // Works out one frame of the interface and returns what the player wants to do in the match.
     ControlState update(float seconds, float2 pixels);
+    // Only draws the interface for these states, without anyone to use it.
+    void show(float seconds, float2 pixels, const MenuState& menus, const HudState& match);
     Overlay* overlay() { return drawing_.get(); }
 
     Interface& interface() { return *interface_; }
-    SampleMatch& sample() { return *sample_; }
-    bool in_match() const { return sample_->hud().in_match; }
+    const MenuState& menu() const { return flow() ? flow_->menu() : sample_->menu(); }
+    const HudState& hud() const { return flow() ? flow_->hud() : sample_->hud(); }
+    void set_frame_rate(int frames_a_second);
     double seconds_to_build() const { return build_seconds_; }  // Main thread time for the last frame.
 
     std::function<void()> quit;      // Called when the player chooses Quit.
 
 private:
+    MenuState& own_menu() { return flow() ? flow_->menu() : sample_->menu(); }
+
     NSData* atlas_bytes_;
     Atlas atlas_;
     std::unique_ptr<UiRenderer> drawing_;
     std::unique_ptr<Interface> interface_;
     std::unique_ptr<SampleMatch> sample_;
+    std::unique_ptr<MatchFlow> flow_;
+    std::string computer_;
+    int displays_hz_ = 60;
     ControlReader controls_;
-    bool pointer_was_wanted_ = true, saves_ = false;
+    bool pointer_was_wanted_ = true, saves_ = false, sampling_ = true;
     double build_seconds_ = 0;
 };
 

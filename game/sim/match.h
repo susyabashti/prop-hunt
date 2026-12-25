@@ -133,7 +133,7 @@ private:
     };
     Struck strike(float3 from, float3 direction, float range, float seen) const;
     HitKind damage_prop(int prop, int by, int damage, float3 from);
-    HitKind damage_decoy(uint16_t object, int by, int damage);
+    HitKind damage_decoy(uint16_t object, int by, int damage, float3 from);
     void whistle();
     void say(Event e) { events_.push_back(e); }
 
