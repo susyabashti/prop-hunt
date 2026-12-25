@@ -1,8 +1,10 @@
 # Pictures the interface shows
 
-Weapons, weapon finishes, gloves, maps and the plaza behind the menus, from the approved
-[menu and match screens](https://claude.ai/artifact/JuBdiM7xqkWygUjtF5xpF1). They are renders of the
-project's own models and scenes.
+Weapons, weapon finishes, gloves, maps and the plaza behind the menus. They are renders of the project's own
+models and scenes. The maps, the gloves and the plaza are from the approved
+[menu and match screens](https://claude.ai/artifact/JuBdiM7xqkWygUjtF5xpF1). `python game_pictures.py` in
+`art/weapons` draws the weapons and finishes from the finished models. Run it again when one changes, and put
+the sizes it prints into `game/ui/catalogue.cpp`.
 
 | Files | What they show |
 | --- | --- |
@@ -13,8 +15,8 @@ project's own models and scenes.
 `own-<hunter>` is the pair a Hunter wears when the player has not picked one. For a Hunter without such a picture, the
 menus show a smaller one that the build draws. Only the Marshal has a picture around a weapon.
 
-They stand in until the game can draw its real models inside the menus. When it can, delete them and
-fill the same slots with drawn models (`UiRenderer::set_picture`).
+Every finish is shown on one weapon, for the cards in Skins and wherever a weapon is small. The large weapon in Skins is
+drawn live, so any weapon can be seen in any finish. Its still picture only shows until the live one is there.
 
 Pictures of the 57 Props are not kept here. The build draws them from the finished models in
 `content/props`, so they always match what players see in a match. `platforms/macos/form_pictures`

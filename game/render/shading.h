@@ -166,6 +166,11 @@ PH_FN float3 open_light(float3 n, float3 sun_direction, float3 zenith, float3 mi
     const float3 side = fill_light(n, sun_direction, zenith, middle, horizon, ground, none);
     return mix(average, side, 0.67f) + glow * (0.22f * saturate(dot(n, sun_direction)));
 }
+
+// How much more of its bounced light a room shows than it really would, as a painter lights a room, so that a corner is
+// moody but never too dark to play in. `around` is how bright it is there and `open` how bright it is out in a street.
+PH_FN float room_lift(float around, float open) { return clamp(sqrt(0.45f * open / max(around, 1e-4f)), 1.f, 4.f); }
+
 PH_FN float3 open_average(float3 sun_direction, float3 zenith, float3 middle, float3 horizon, float3 ground, float3 glow) {
     return (zenith + ground + 4 * fill_light(float3(1, 0, 0), sun_direction, zenith, middle, horizon, ground, float3(0.f))) / 6.f + glow * 0.055f;
 }
