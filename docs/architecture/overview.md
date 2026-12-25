@@ -44,7 +44,7 @@ shared.
 | `game/scene` | Meshes, materials, lights, and the greybox test scene | First version |
 | `game/render` | Lighting settings, camera, and the material maths shared with the GPU | First version |
 | `game/net` | Online play: server, player side, and what each player may know | First version |
-| `game/audio` | Which sounds play, where, and how they are filtered | Not started |
+| `game/audio` | [Which sounds play, where, and how they are mixed](audio.md) | First version, not yet connected on the Mac |
 | `platforms/common` | What every platform shares but has to call the operating system: sockets, invite codes | First version |
 | `platforms/server` | `prop-server`, a match server without a screen | First version |
 | `platforms/macos/app` | Window, menus, keyboard, mouse and controller input | First version |
