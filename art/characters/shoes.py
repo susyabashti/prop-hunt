@@ -54,11 +54,12 @@ def welted(v, F, spot, piece, legs):
 
 
 def over(v, F, spot, piece, legs):
-    """Trousers that reach the shoe end on it, higher in front than at the heel, and lie on the leather. Returns the points and whose place each one took."""
-    v, took = v.copy(), np.arange(len(v))
+    """Trousers that reach the shoe end on it, higher in front than at the heel, and lie on the leather. Laces end under them.
+    Returns the points, whose place each one took, and which faces are gone."""
+    v, took, gone = v.copy(), np.arange(len(v)), np.zeros(len(F), bool)
     shoe = [q for q in np.unique(piece[v[:, 1] < 0.1]) if q not in legs and v[piece == q, 1].max() < 0.4]
     if not shoe or not len(legs):
-        return v, took
+        return v, took, gone
     hem = lambda p: 0.045 + 0.35 * (p[..., 2] + 0.07)
     cloth = np.isin(piece, legs)
     e = np.concatenate([F[:, :2], F[:, 1:], F[:, [2, 0]]])
@@ -86,7 +87,11 @@ def over(v, F, spot, piece, legs):
             if deep < 0.006 and abs(deep) > 0.7 * d:
                 v[i] = at + n * (0.006 + (max(deep, -0.02) - 0.006) * 4 / 26)
     v[low] = v[took[low]]
-    return v, took
+    for q in np.unique(piece[(v[:, 1] < 0.25) & ~cloth & ~np.isin(piece, shoe)]):
+        of = piece[F[:, 0]] == q
+        if v[piece == q, 1].max() < 0.3 and near.find_nearest(v[piece == q].mean(0).tolist(), 0.03)[0] is not None:
+            gone |= of & (v[F, 1] > hem(v[F]) + 0.004).all(1)
+    return v, took, gone
 
 
 def finish(g, blob, put):
@@ -101,7 +106,7 @@ def finish(g, blob, put):
         copy, places, faces = welted(v, F, spot, piece, legs)
         if not copy:
             continue
-        v, took = over(v, F, spot, piece, legs)
+        v, took, gone = over(v, F, spot, piece, legs)
         for k in ("JOINTS_0", "WEIGHTS_0"):
             D[k] = D[k][took]
         normal = np.tile(UP, (len(copy), 1))
@@ -109,6 +114,6 @@ def finish(g, blob, put):
             q = np.concatenate([v, places]) if k == "POSITION" else np.concatenate([q, normal if k == "NORMAL" else q[copy]])
             a[k] = put(q.astype(D[k].dtype), f"VEC{q.shape[1]}", 34962)
         n = len(v) + len(places)
-        p["indices"] = put(np.concatenate([F, faces + len(v)]).astype(np.uint32 if n > 65535 else np.uint16).ravel(), "SCALAR", 34963)
+        p["indices"] = put(np.concatenate([F[~gone], faces + len(v)]).astype(np.uint32 if n > 65535 else np.uint16).ravel(), "SCALAR", 34963)
         g["accessors"][a["POSITION"]].update(min=np.minimum(v.min(0), places.min(0)).tolist(), max=np.maximum(v.max(0), places.max(0)).tolist())
-        print(f"welt of {len(faces)} triangles, trousers over the shoe: {len(legs)}")
+        print(f"welt of {len(faces)} triangles, trousers over the shoe: {len(legs)}, laces under them: {gone.sum()}")

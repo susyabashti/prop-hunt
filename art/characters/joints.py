@@ -28,6 +28,8 @@ HALF = {"shoulder": ("clavicle", "upperarm", 0.5), "elbow": ("upperarm", "lowera
 TWIST = {"forearm_01": (0.45, 0.5), "forearm_02": (0.88, 1.0)}
 SIDES = ("l", "r")
 MOST = 40000  # Triangles of a Hunter.
+_k = np.arange(40) + 0.5
+SPHERE = np.stack([np.sqrt(1 - (1 - _k / 20) ** 2) * np.cos(2.4 * _k), 1 - _k / 20, np.sqrt(1 - (1 - _k / 20) ** 2) * np.sin(2.4 * _k)], 1)  # Ways in every direction.
 NAMES = [f"{n}_{s}" for s in SIDES for n in (*HALF, *TWIST)]
 
 
@@ -197,9 +199,26 @@ def gusset(v, faces, W, P0, times):
     return S[spot]
 
 
-def evener(v, uv, F):
+def relaxed(v, n, faces, places):
+    """Cloth that lies in a knot from the start, where a sleeve meets a cuff or the chest, pulled smooth. places: x, y, z and radius, the same on both sides."""
+    spot, many, _, beside = neighbours(v, faces)
+    p, free = np.zeros((many, 3)), np.zeros(many)
+    p[spot] = v
+    for x, y, z, r in places:
+        for side in (1, -1):
+            free = np.maximum(free, 1 - ramp(np.linalg.norm(p - (x * side, y, z), axis=1), 0.75 * r, 0.5 * r))
+    q = p.copy()
+    for _ in range(12):
+        q += free[:, None] * 0.6 * (beside @ q - q)
+    F, m = spot[faces], np.zeros((many, 3))
+    np.add.at(m, F.ravel(), np.repeat(np.cross(q[F[:, 1]] - q[F[:, 0]], q[F[:, 2]] - q[F[:, 0]]), 3, 0))
+    m = n * (1 - free[spot, None]) + (m / np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-12))[spot] * free[spot, None]
+    return v + (q - p)[spot], m / np.maximum(np.linalg.norm(m, axis=1, keepdims=True), 1e-9)
+
+
+def evener(v, n, uv, F):
     """No long, thin triangles: the smallest move of the cloth turns them over, and they show as dark slits. The pair at the longest edge of
-    such a one gets the other diagonal, where that keeps the shape and the picture on it."""
+    such a one gets the other diagonal, where that keeps the shape, the light and the picture on it."""
     F = F.copy()
 
     def area(p, t):
@@ -225,9 +244,10 @@ def evener(v, uv, F):
             one, two = np.array([a, d, c]), np.array([d, b, c])
             if d == c or (c, d) in at or (d, c) in at or min(round_(one), round_(two)) < 1.5 * min(round_(t), round_(F[o])):
                 continue
-            n = area(v, F[o]) + area(v, t)
-            n /= max(np.linalg.norm(n), 1e-12)
-            if min(area(v, q) @ n / max(np.linalg.norm(area(v, q)), 1e-12) for q in (one, two)) < 0.8 or abs((v[c] - v[d]) @ n) > 0.006:
+            out = area(v, F[o]) + area(v, t)
+            out /= max(np.linalg.norm(out), 1e-12)
+            new = [area(v, q) / max(np.linalg.norm(area(v, q)), 1e-12) for q in (one, two)]
+            if min(m @ out for m in new) < 0.8 or abs((v[c] - v[d]) @ out) > 0.006 or min((n[q] @ m).min() for q, m in zip((one, two), new)) < 0.6:
                 continue
             old = area(uv, F[o])
             if min(area(uv, one) * np.sign(old), area(uv, two) * np.sign(old)) <= 0.02 * abs(old):
@@ -298,8 +318,23 @@ def finer(v, n, more, F, P0, spare, longest=0.022, reach=0.085):
     return v, n, more, F
 
 
-def weigh(v, W, names, P0, hang):
-    """New weights for points at `v` in the rest. W: a column for each of `names`. Returns one for each of names + NAMES. hang: see hanging()."""
+def short_sleeves(v, W, faces, names, P0):
+    """For each point, on the left and on the right, whether it is on a sleeve that ends near the elbow. Such a cuff hangs on the upper arm."""
+    spot, many, e, _ = neighbours(v, faces)
+    piece = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (many, many)))[1][spot]
+    out = np.zeros((len(v), 2), bool)
+    for k, s in enumerate(SIDES):
+        arm = W[:, [names.index(f"{b}_{s}") for b in ("upperarm", "lowerarm", "hand")]].sum(1) > 0.5
+        fore = P0["hand_" + s] - P0["lowerarm_" + s]
+        t = (v - P0["lowerarm_" + s]) @ fore / (fore @ fore)
+        has, far = np.bincount(piece[arm], minlength=many) > 0, np.bincount(piece[arm & (t > 0.4)], minlength=many) > 0
+        out[:, k] = (has & ~far)[piece]
+    return out
+
+
+def weigh(v, W, names, P0, hang, short):
+    """New weights for points at `v` in the rest. W: a column for each of `names`. Returns one for each of names + NAMES. hang: see hanging().
+    short: see short_sleeves()."""
     at = {n: i for i, n in enumerate(names)}
     out = np.concatenate([W, np.zeros((len(W), len(NAMES)))], 1)
     new = {n: len(names) + i for i, n in enumerate(NAMES)}
@@ -312,6 +347,7 @@ def weigh(v, W, names, P0, hang):
         fore = p["hand"] - p["lowerarm"]
         to = fore - (p["lowerarm"] - p["upperarm"]) * (fore @ (p["lowerarm"] - p["upperarm"])) / np.sum((p["lowerarm"] - p["upperarm"]) ** 2)
         up, low = hinge(v, p["lowerarm"], p["upperarm"], p["hand"], to)
+        up, low = np.where(short[:, k], np.maximum(up, 0.4), up), np.where(short[:, k], 0, low)
         upper = arm * up
         out[:, new["elbow_" + s]] = arm * (1 - up - low)
         # Forearm and wrist.
@@ -348,9 +384,16 @@ def weigh(v, W, names, P0, hang):
     return out / out.sum(1, keepdims=True)
 
 
+def shut_in(tree, at, n):
+    """Whether cloth is all round a point of the skin: most ways out of it first meet the inner side of some cloth."""
+    ways = SPHERE[SPHERE @ n > 0.15]
+    hits = [tree.ray_cast((at + n * 0.0003).tolist(), w.tolist(), 0.6) for w in ways]
+    return sum(h[0] is not None and np.array(h[1]) @ w > 0 for h, w in zip(hits, ways)) > 0.55 * len(ways)
+
+
 def tucked(parts, names, P0, much):
     """Skin or a shirt under a sleeve, a vest or a scarf: it moves with what covers it, `much` metres further in, so it does not come through when an arm goes up.
-    parts: for each primitive its points, normals, weights and faces, and if it is cloth: a beard covers nothing. Changes points and weights."""
+    parts: for each primitive its points, normals, weights and faces, if it is cloth (a beard covers nothing), and if it is skin. Changes points and weights."""
     from mathutils.bvhtree import BVHTree
     v, n, W = (np.concatenate([q[k] for q in parts]) for k in range(3))
     start = np.cumsum([0, *(len(q[0]) for q in parts)])
@@ -364,11 +407,17 @@ def tucked(parts, names, P0, much):
     cloth = F[np.concatenate([np.full(len(q[3]), q[4]) for q in parts])]
     tree = BVHTree.FromPolygons(v.tolist(), cloth.tolist())
     close = np.min([np.linalg.norm(v - 0.5 * (P0["upperarm_" + s] + P0["lowerarm_" + s]), axis=1) for s in SIDES], 0) < 0.24
+    reach = np.where(close, 0.065, 0.035)  # Sleeves can be wide.
     close |= np.min([np.linalg.norm(v - P0["hand_" + s], axis=1) for s in SIDES], 0) < 0.10
     close |= (v[:, 1] > P0["spine_01"][1]) & (v[:, 1] < P0["neck_01"][1] + 0.03) & (np.abs(v[:, 0]) < P0["upperarm_l"][0])
-    cover = np.full((len(v), 3), -1)
+    bare = np.concatenate([np.full(len(q[0]), q[5]) for q in parts])
+    for i in np.nonzero(close & bare)[0]:  # Skin that is out already goes back in.
+        hit, across, k, d = tree.ray_cast((v[i] - n[i] * 0.0003).tolist(), (-n[i]).tolist(), 0.010)
+        if hit is not None and not bare[cloth[k, 0]] and np.array(across) @ n[i] > 0.2:
+            v[i] -= n[i] * (d + 0.003)
+    cover, inside = np.full((len(v), 3), -1), np.zeros(len(v), bool)
     for i in np.nonzero(close)[0]:
-        at, far = v[i] + n[i] * 0.0003, 0.035
+        at, far = v[i] + n[i] * 0.0003, reach[i]
         while far > 0:  # What is glued to it, like a button, is no cover.
             hit, across, k, d = tree.ray_cast(at.tolist(), n[i].tolist(), far)
             if hit is None:
@@ -377,8 +426,10 @@ def tucked(parts, names, P0, much):
                 cover[i] = cloth[k]
                 break
             at, far = np.array(hit) + n[i] * 0.0003, far - d - 0.0003
+        if cover[i, 0] < 0 and bare[i]:  # The arm in a wide sleeve that is one hollow with the chest.
+            inside[i] = shut_in(tree, v[i], n[i])
     under = np.ones(many, bool)
-    np.logical_and.at(under, spot, cover[:, 0] >= 0)
+    np.logical_and.at(under, spot, (cover[:, 0] >= 0) | inside)
     if not under.any():
         return parts
     deep = np.minimum(dijkstra(near_by, directed=False, indices=np.nonzero(~under)[0], min_only=True), 1)[spot]
@@ -394,6 +445,35 @@ def tucked(parts, names, P0, much):
         np.add.at(mean, spot, q)
         q[:] = (mean / np.bincount(spot, minlength=many)[:, None])[spot]
     return [(v[a:b], n[a:b], W[a:b], q[3]) for a, b, q in zip(start, start[1:], parts)]
+
+
+def unseen(parts, P0):
+    """Skin that nobody can look at, deep inside a sleeve, a glove or a shirt, for each of `parts` (see tucked()) a mask of its faces. Left in, it comes
+    through the cloth in some movement. How deep it has to be depends on how wide the opening is that one could look into."""
+    from mathutils.bvhtree import BVHTree
+    v, n = (np.concatenate([q[k] for q in parts]) for k in range(2))
+    start = np.cumsum([0, *(len(q[0]) for q in parts)])
+    cloth = np.concatenate([q[3] + a for q, a in zip(parts, start) if q[4] and not q[5]])
+    tree, out = BVHTree.FromPolygons(v.tolist(), cloth.tolist()), []
+    for q in parts:
+        F = q[3]
+        if not q[5]:
+            out.append(np.zeros(len(F), bool))
+            continue
+        _, spot = np.unique(np.round(q[0] * 2000).astype(int), axis=0, return_inverse=True)
+        spot, many = spot.ravel(), spot.max() + 1
+        gap = np.full(len(q[0]), np.inf)
+        for i in np.nonzero(q[0][:, 1] < P0["neck_01"][1] + 0.02)[0]:
+            if shut_in(tree, q[0][i], q[1][i]):
+                gap[i] = min(tree.ray_cast((q[0][i] + q[1][i] * 0.0003).tolist(), q[1][i].tolist(), 0.6)[3] or 1, 0.02)
+        wide = np.zeros(many)
+        np.maximum.at(wide, spot, gap)
+        e = np.concatenate([F[:, :2], F[:, 1:]])
+        long = np.linalg.norm(q[0][e[:, 0]] - q[0][e[:, 1]], axis=1)
+        near_by = coo_matrix((np.maximum(long, 1e-6), (spot[e[:, 0]], spot[e[:, 1]])), (many, many)).tocsr()
+        deep = dijkstra(near_by, directed=False, indices=np.nonzero(np.isinf(wide))[0], min_only=True)
+        out.append((deep > 0.012 + wide)[spot[F]].all(1))
+    return out
 
 
 def rework(path, out=None):
@@ -446,7 +526,7 @@ def rework(path, out=None):
                 W = np.zeros((len(v), len(names)))
                 for k in range(4):
                     np.add.at(W, (np.arange(len(v)), j[:, k]), w[:, k])
-                F = evener(v, gltf.numbers(g, blob, a["TEXCOORD_0"]).astype(float), old)
+                F = evener(v, n, gltf.numbers(g, blob, a["TEXCOORD_0"]).astype(float), old)
                 rest = [k for k in a if k not in ("POSITION", "NORMAL", "JOINTS_0", "WEIGHTS_0")]
                 v, n, (W, *more), f = finer(v, n, [W, *(gltf.numbers(g, blob, a[k]).astype(float) for k in rest)], F, P0, spare)
                 if len(f) > len(F):
@@ -471,13 +551,15 @@ def rework(path, out=None):
                 hang, W, lift = hanging(v, n, W, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), names, P0, how.get("band", 0.0), how.get("fall", 0.0))
                 if how or lift.any():
                     u, n = balance.move(v + lift, n, W, names, P0, how)
+                    if "relax" in how and "targets" not in p:
+                        u, n = relaxed(u, n, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), how["relax"])
                     if np.abs(u - v).max() > 1e-5:
                         v = u
                         moved[key[0]] = put(u.astype(np.float32), "VEC3", 34962), put(n.astype(np.float32), "VEC3", 34962)
                         g["accessors"][moved[key[0]][0]].update(min=u.min(0).tolist(), max=u.max(0).tolist())
                 if "underarm" in how:
                     W = underarm(v, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), W, names, P0, how["underarm"])
-                W = weigh(v, W, names, P0, hang)
+                W = weigh(v, W, names, P0, hang, short_sleeves(v, W, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), names, P0) & ("targets" not in p))
                 if "gusset" in how:
                     W = gusset(v, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), W, P0, how["gusset"])
                 best = np.argsort(-W, 1, kind="stable")[:, :4]
@@ -492,8 +574,12 @@ def rework(path, out=None):
         W = np.zeros((len(v), len(names + NAMES)))
         for k in range(4):
             np.add.at(W, (np.arange(len(v)), j[:, k].astype(int)), w[:, k])
-        parts.append((v, n, W, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), "targets" not in p))
-    for p, (v, _, W, _) in zip(some, tucked(parts, names, P0, how.get("tuck", 0.004))):
+        parts.append((v, n, W, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), "targets" not in p, g["materials"][p["material"]]["name"].endswith(("-head", "-skin"))))
+    tidy = tucked(parts, names, P0, how.get("tuck", 0.004))
+    for p, F, gone in zip(some, [q[3] for q in parts], unseen([(*q, *r[4:]) for q, r in zip(tidy, parts)], P0)):
+        if gone.any():
+            p["indices"] = put(F[~gone].astype(np.uint32 if F.max() > 65535 else np.uint16).ravel(), "SCALAR", 34963)
+    for p, (v, _, W, _) in zip(some, tidy):
         a = p["attributes"]
         best = np.argsort(-W, 1, kind="stable")[:, :4]
         w = np.take_along_axis(W, best, 1)

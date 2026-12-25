@@ -12,7 +12,8 @@ HAT_ROW = 2  # the lowest row of the hat
 # how they stand around (moves/stand.py)
 WAYS = dict(first="r", shifts=(6.4, 12.2), looks=((1.8, -34, 5), (5.0, -8, 0), (7.4, 38, 6), (10.8, 0, -4)), wide=13, hands=(("l", 5.2), ("r", 10.0)), shrug=9.2, sway=0.85)
 # what the left hand does when they are picked (moves/show.py)
-PICKED = dict(length=1.8, at=(0.48, 0.62, 1.00, 1.14), wrist=((0.245, -0.030, 0.050), (0.222, -0.034, 0.030), (0.222, -0.034, 0.030), (0.260, -0.010, 0.120)),
-              points=((-0.80, 0.58, -0.05),) * 4, across=((-0.05, -0.20, 0.97),) * 4, fingers=(4, 4, 5, 6), thumb=8, nod=((0.35, 4), (0.62, 3), (1.05, 3), (1.35, -6)), face="happy")
+PICKED = dict(length=1.8, at=(0.48, 0.62, 1.00, 1.14), wrist=((0.220, -0.060, 0.120), (0.196, -0.066, 0.108), (0.196, -0.066, 0.108), (0.235, -0.060, 0.170)),
+              points=((-0.62, 0.76, 0.04),) * 4, across=((-0.20, -0.22, 0.95),) * 4, fingers=(4, 4, 5, 6), thumb=8, nod=((0.35, 4), (0.62, 3), (1.05, 3), (1.35, -6)), face="happy")
 # what is taken off the finished body (balance.py)
-BALANCE = dict(hips=0.015, seat=0.036, thigh=0.016, knee=0.04, sleeves=(0.062, 0.6), gusset=10)
+BALANCE = dict(hips=0.015, seat=0.036, thigh=0.016, knee=0.04, sleeves=(0.062, 0.6), gusset=10,
+               relax=((0.41, 1.22, 0.19, 0.035), (0.20, 1.35, -0.02, 0.05), (0.17, 1.25, 0.03, 0.05)))

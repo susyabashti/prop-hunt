@@ -77,12 +77,14 @@ whole forearm. So `build.py` ends with `joints.py`, which works on the finished 
 - It shapes what a body scan alone does not give a dressed person (`balance.py`, and `BALANCE` in
   `hunters/<id>/__init__.py`): narrower hips, a seat, trousers that fall round and full past the knee, a lower crotch,
   closer sleeves. Under a wide sleeve the step from arm to chest is spread out, or the cloth tears when the arm goes up,
-  and skin under a vest or sleeve follows what covers it, or it shows through.
+  and skin under a vest or sleeve follows what covers it, or it shows through. A rolled sleeve that ends near the elbow
+  hangs on the upper arm.
+- It cuts out the skin that nobody can see under clothes (`unseen`), and pulls knots in the cloth smooth (`relax`).
 - It cuts long triangles round the knees, as far as the 40,000 triangles allow, so a bent knee stays round. Long, thin ones
   anywhere get the other diagonal: they turn over when the cloth moves a little and show as dark slits.
 - A skirt that hangs below the knee falls from the knee (`fall`), or it stands straight out when its wearer slides or sits.
 - It finishes the shoes (`shoes.py`): a welt closes the gap between sole and leather, and long trousers end in a clean hem
-  on the shoe.
+  on the shoe, over the laces.
 
 Look at them bent: `tools/pose.py` with the clip `sprint` at 0.2 and 0.45 seconds from the side, and
 `stand+aim-ak-47` from the front and the back. `tools/through.py` lists where skin or a shirt comes through what lies over it:
