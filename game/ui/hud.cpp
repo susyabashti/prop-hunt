@@ -13,6 +13,8 @@ namespace {
 const float2 kMiddle{720, 450};
 constexpr Colour kBright = rgb(0xfffaf0);
 constexpr float kFeedStays = 7;
+// How much room the bottom row needs with the team list beside it.
+constexpr float kPropPanelWidth = 1230, kPropCardsWidth = 1290;
 
 const char* stage_name(Stage s) {
     switch (s) {
@@ -141,16 +143,27 @@ void Interface::team_list(const HudState& hud) {
     int count = 0;
     for (const HudPlayer& m : hud.players) count += m.team == hud.team && !m.you;
     float y = 877 - 41 * float(count);
+    // Long names stop short of what is in the middle.
+    const bool cards = hud.team == Team::kProps && hud.prop.choosing;
+    const float middle = cards ? 462 * scale_for(kPropCardsWidth) : 418 * scale_for(kPropPanelWidth);
+    const float widest = (whole().w * 0.5f - middle - 6) / scale_for(0) - 32;
     for (const HudPlayer& m : hud.players) {
         if (m.team != hud.team || m.you) continue;
-        p.push_opacity(m.alive && m.connected ? 1 : 0.55f);
-        ui_.player_badge({32, y, 34, 34}, player_colour(m.colour), m.team == Team::kProps, 2, 10);
-        TextStyle t = body(15, kPaper);
-        t.shadow = {1, 3, kInk.with(0.75f)};
-        float x = 75 + p.text(!m.connected ? m.name + ", lost connection" : m.alive ? m.name : m.name + ", popped", 75, y + 7, t) + 9;
+        const bool here = m.alive && m.connected;
+        const TextStyle t = body(15, kPaper.with(here ? 1 : 0.75f));
+        const std::string state = here ? "" : m.connected ? ", popped" : ", offline";
+        float extras = 12 + (m.talking ? 27 : 0) + (m.alive && m.form >= 0 ? 32 : 0);
+        std::string words = m.name + state;
+        const bool cross = !here && p.measure(words, t) > widest - 43 - extras;  // Says the same in less room, as the scoreboard does.
+        if (cross) words = m.name, extras += 22;
+        words = ui_.shortened(words, widest - 43 - extras, t);
+        const float w = 43 + p.measure(words, t) + extras;
+        ui_.smoke({32, y, w, 34}, 10, 0.62f);  // Names have to be readable on sunlit ground too.
+        ui_.player_badge({32, y, 34, 34}, player_colour(m.colour).with(here ? 1 : 0.55f), m.team == Team::kProps, 2, 10);
+        float x = 75 + p.text(words, 75, y + 7, t) + 9;
+        if (cross) p.icon("close", {x - 1, y + 9, 16, 16}, t.colour), x += 22;
         if (m.talking) p.icon("sound", {x, y + 8, 18, 18}, kSun), x += 27;
         if (m.alive && m.form >= 0) p.picture(form_picture(m.form), {x, y + 3, 28, 28});
-        p.pop();
         y += 41;
     }
     release();
@@ -422,7 +435,7 @@ void Interface::prop_choosing(const HudState& hud) {
     release();
 
     const bool pad = ui_.device() == Device::kController;
-    anchor(0, 1, 1260);  // The cards, and the team list beside them.
+    anchor(0, 1, kPropCardsWidth);  // The cards, and the team list beside them.
     for (int i = 0; i < 4; ++i) {
         const int form = hud.prop.offered[size_t(i)];
         if (form < 0 || form >= int(forms.size())) continue;
@@ -495,7 +508,7 @@ void Interface::prop_hud(const HudState& hud) {
     }
     release();
 
-    anchor(0, 1, 1040);
+    anchor(0, 1, kPropPanelWidth);
     // What you are, and how much you can take.
     if (me.form != last_form_) last_form_ = me.form, form_age_ = 0;
     form_age_ += ui_.seconds();
