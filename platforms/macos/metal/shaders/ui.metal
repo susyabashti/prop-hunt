@@ -68,6 +68,7 @@ inline float3 world_behind(float2 uv, texture2d<float> blurred, float level, con
     float2 g0 = w0 + w1, g1 = w2 + w3, h0 = (base - 0.5f + w1 / g0) / size, h1 = (base + 1.5f + w3 / g1) / size;
     float3 c = g0.y * (g0.x * blurred.sample(s, float2(h0.x, h0.y), metal::level(level)).xyz + g1.x * blurred.sample(s, float2(h1.x, h0.y), metal::level(level)).xyz) +
                g1.y * (g0.x * blurred.sample(s, float2(h0.x, h1.y), metal::level(level)).xyz + g1.x * blurred.sample(s, float2(h1.x, h1.y), metal::level(level)).xyz);
+    if (f.post.x <= 0) return c;  // A finished picture, in the colours of the screen already.
     c = aces_filmic(c * f.post.x);
     return select(1.055f * pow(c, 1 / 2.4f) - 0.055f, c * 12.92f, c <= 0.0031308f);
 }
