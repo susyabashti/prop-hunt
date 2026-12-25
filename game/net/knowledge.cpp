@@ -67,7 +67,12 @@ Sight::Sight(const Map& map) {
         const float3 half = s.shape.size * 0.5f - float3(0.05f, 0.05f, 0.05f);
         if (half.x <= 0 || half.y <= 0 || half.z <= 0) continue;
         const float3 middle = s.pose.position + rotate(s.pose.turn, {0, s.shape.size.y * 0.5f, 0});
-        walls_.push_back({middle, half, inverse(s.pose.turn), abs(s.pose.turn.w) > 0.99999f});
+        Region around{middle, middle};
+        for (int i = 0; i < 8; ++i) {
+            const float3 at = middle + rotate(s.pose.turn, {i & 1 ? half.x : -half.x, i & 2 ? half.y : -half.y, i & 4 ? half.z : -half.z});
+            around = {min(around.lo, at), max(around.hi, at)};
+        }
+        walls_.push_back({middle, half, inverse(s.pose.turn), abs(s.pose.turn.w) > 0.99999f, around});
     }
 }
 
@@ -90,18 +95,45 @@ bool Sight::blocks(const Wall& w, float3 from, float3 to) {
 }
 
 bool Sight::may_see(const Region& eyes, const Region& thing) const {
+    // Only walls near the lines between the two can be in the way.
+    thread_local std::vector<const Wall*> between;
+    between.clear();
+    const Region all{min(eyes.lo, thing.lo), max(eyes.hi, thing.hi)};
+    for (const Wall& w : walls_)
+        if (w.around.lo.x <= all.hi.x && w.around.hi.x >= all.lo.x && w.around.lo.y <= all.hi.y && w.around.hi.y >= all.lo.y && w.around.lo.z <= all.hi.z && w.around.hi.z >= all.lo.z)
+            between.push_back(&w);
+    if (between.empty()) return true;
+
+    // Most of the time one wall hides it all. What a wall hides from a point has no hollows, and neither does the
+    // set of points that it hides something from. So a wall that is in the way of all lines between the corners
+    // is in the way of every other line as well.
+    const auto corner = [](const Region& r, int i) { return float3(i & 1 ? r.hi.x : r.lo.x, i & 2 ? r.hi.y : r.lo.y, i & 4 ? r.hi.z : r.lo.z); };
+    const float3 from_middle = (eyes.lo + eyes.hi) * 0.5f, to_middle = (thing.lo + thing.hi) * 0.5f;
+    for (const Wall* w : between) {
+        bool whole = blocks(*w, from_middle, to_middle);
+        for (int i = 0; i < 64 && whole; ++i) whole = blocks(*w, corner(eyes, i & 7), corner(thing, i >> 3));
+        if (whole) return false;
+    }
+
+    // Several walls together may still hide it.
     thread_local std::vector<float3> from, to;
     sample(eyes, 0.6f, from);
     sample(thing, 0.6f, to);
-    size_t last = 0;
-    for (float3 a : from)
+    const auto hides_all_from = [&](const Wall& w, float3 a) {
+        for (int i = 0; i < 8; ++i)
+            if (!blocks(w, a, corner(thing, i))) return false;
+        return true;
+    };
+    const Wall* last = between.front();
+    for (float3 a : from) {
+        if (hides_all_from(*last, a)) continue;
         for (float3 b : to) {
-            if (last < walls_.size() && blocks(walls_[last], a, b)) continue;
-            bool blocked = false;
-            for (size_t i = 0; i < walls_.size() && !blocked; ++i)
-                if (blocks(walls_[i], a, b)) blocked = true, last = i;
-            if (!blocked) return true;
+            if (blocks(*last, a, b)) continue;
+            const auto w = std::find_if(between.begin(), between.end(), [&](const Wall* wall) { return blocks(*wall, a, b); });
+            if (w == between.end()) return true;
+            last = *w;
         }
+    }
     return false;
 }
 
@@ -227,13 +259,16 @@ void Knowledge::look_as_hunter(const Match& match, int viewer, const View& base,
     const Region eyes{{down(lo.x), down(lo.y), down(lo.z)}, {up(hi.x), up(hi.y), up(hi.z)}};
     if (length(eyes.lo - eyes_.lo) + length(eyes.hi - eyes_.hi) > 0.001f) {
         eyes_ = eyes;
-        unseen_.clear();
+        ++stand_;
     }
+    // After a step to the side most things are still out of sight. Looking again at each of them a little later,
+    // and not at all of them at once, keeps this quick. The margin above is worth more steps than that.
+    unseen_.erase(std::remove_if(unseen_.begin(), unseen_.end(), [&](const Unseen& u) { return u.stand != stand_ && match.now() - u.when >= 3 + u.real % 5u; }), unseen_.end());
     const auto visible = [&](const SeenObject& o, uint16_t real) {
         for (const Unseen& u : unseen_)
             if (u.real == real && u.pose == o.pose) return false;
         if (sight_->may_see(eyes, region_of(o))) return true;
-        unseen_.push_back({real, o.pose});
+        unseen_.push_back({real, o.pose, match.now(), stand_});
         return false;
     };
 
