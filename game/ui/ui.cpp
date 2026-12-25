@@ -55,6 +55,7 @@ void Ui::move_focus(int dx, int dy) {
         for (const Stop& s : stops_)
             if (s.stop && s.layer == top && (s.id == first_ || !from)) from = &s;
         focus_ = from ? from->id : 0;
+        if (from) cue(Cue::kHover);
         return;
     }
     if (dx && from->steps) {
@@ -76,6 +77,7 @@ void Ui::move_focus(int dx, int dy) {
     }
     if (!best) return;
     focus_ = best->id;
+    cue(Cue::kHover);
     sideways_ = dx != 0;
 }
 
@@ -89,6 +91,7 @@ void Ui::step_focus(int by) {
     const int n = int(all.size());
     int i = at == all.end() ? (by > 0 ? -1 : n) : int(at - all.begin());
     focus_ = all[size_t(((i + by) % n + n) % n)];
+    cue(Cue::kHover);
     show_focus_ = true;
 }
 
@@ -98,6 +101,7 @@ void Ui::handle(const InputEvent& e) {
             if (length(e.at - pointer_) < 0.5f) break;  // Appearing under a resting pointer is not moving it.
             if (pointer_down_ && dragging_) dragged_ = dragged_ + (e.at - pointer_);
             pointer_ = e.at;
+            pointer_moved_ = true;
             device_ = Device::kKeyboard;
             if (!pointer_down_) show_focus_ = false;
             break;
@@ -210,6 +214,10 @@ void Ui::begin(float seconds, float2 pixels) {
 }
 
 void Ui::end() {
+    // A button that appears below a resting pointer makes no sound.
+    if (over_ && over_ != was_over_ && pointer_moved_) cue(Cue::kHover);
+    was_over_ = std::exchange(over_, 0);
+    pointer_moved_ = false;
     stops_.swap(building_);
     clicked_.clear();
     stepped_.clear();
@@ -254,6 +262,8 @@ Press Ui::press(WidgetId w, Rect r, bool stop, bool enabled, bool steps) {
     const bool down = enabled && ((held_ == w && over) || tapped);
     p.focused = enabled && show_focus_ && stop && focus_ == w && layer_ == top_layer();
     p.clicked = enabled && std::find(clicked_.begin(), clicked_.end(), w) != clicked_.end();
+    if (over && stop) over_ = w;
+    if (p.clicked && stop && !steps) cue(Cue::kPress);  // What has steps knows better what it did.
     for (auto [id, by] : stepped_)
         if (id == w) p.step += by;
     p.hover = glide(w ^ 0x9E3779B9u, over ? 1 : 0, 0.12f);
@@ -372,14 +382,17 @@ int Ui::choice(WidgetId w, float x, float y, float height, const std::vector<std
         paint.text(labels[size_t(i)], cell.x + 20, cell.y + (cell.h - paint.line_height(t)) * 0.5f, t);
         if (p.clicked) now = i;
     }
+    if (now != chosen) cue(Cue::kTab);
     return now;
 }
 
 bool Ui::toggle(WidgetId w, float x, float y, bool on) {
     const Rect r{x, y, 72, 40};
     const Press p = press(w, r, true, true, true);
+    const bool was = on;
     if (p.clicked) on = !on;
     else if (p.step) on = p.step > 0;
+    if (on != was) cue(on ? Cue::kOn : Cue::kOff);
     focus_ring(r, 20, p.focus);
     const float t = glide(w ^ 1u, on ? 1 : 0, 0.18f, 0.18f, true);
     paint.box(r, {.fill = mix(kTrack, kProp, saturate(t)), .radius = 20, .line = 3});
@@ -390,9 +403,11 @@ bool Ui::toggle(WidgetId w, float x, float y, bool on) {
 float Ui::slider(WidgetId w, Rect track, float value, float low, float high, float step) {
     const Rect grab{track.x - 15, track.y - 15, track.w + 30, track.h + 30};
     const Press p = press(w, grab, true, true, true);
+    const float was = value;
     if (!asleep && held_ == w) value = low + (high - low) * saturate((paint.to_points(pointer_).x - track.x) / track.w);
     else value += float(p.step) * max(step, (high - low) / 20.f);
     value = clamp(step > 0 ? low + std::round((value - low) / step) * step : value, low, high);
+    if (value != was && ((!asleep && held_ == w) || p.step)) cue(Cue::kSlide);
     const float t = (value - low) / (high - low), at = track.x + track.w * t;
     paint.box(track, {.fill = kTrack, .radius = 8, .top = 2, .top_colour = kInk.with(0.18f)});
     paint.box({track.x, track.y, max(track.w * t, 14.f), track.h}, {.fill = kSun, .radius = 8, .line = 2.5f});

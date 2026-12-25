@@ -14,6 +14,7 @@ struct MenuPlayer {
     std::string note;             // A line below the name, such as "MP5, karambit" or "Party of 2".
     int colour = 0;
     bool you = false, ready = false, talking = false;
+    bool bot = false;             // Played by the computer.
 };
 
 struct MenuState {
@@ -52,7 +53,7 @@ struct Request {
         kSwapTeam,
         kLeaveMatch,
         kPlayAgain,       // `value` is 1 for yes.
-        kLoadoutChanged,
+        kLoadoutChanged,  // `value` is 1 for another weapon, 2 for a finish put on and 0 for one taken off.
         kInvite,          // Fill in `invite_code`. From the main menu, host a match for friends first.
         kCopyInvite,      // Put `text` on the clipboard.
         kPaste,           // Hand the text on the clipboard to Interface::enter_text().

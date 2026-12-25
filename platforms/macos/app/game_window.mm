@@ -269,6 +269,7 @@ using namespace ph;
         NSString* name = [NSFullUserName() componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceCharacterSet].firstObject;
         const std::string content = content_folder(_arguments);
         _interface->connect(online_services(content, name.length ? name.UTF8String : "Player"));
+        _interface->start_sound(content, !_playTest);
         _worlds = std::make_unique<WorldKeeper>(_view.metalLayer.device, MTLPixelFormatBGR10A2Unorm, content, _interface->overlay());
         __weak GameAppDelegate* weak = self;
         _unseen = [NSTimer timerWithTimeInterval:1.0 / 30 repeats:YES block:^(NSTimer*) { [weak playUnseen]; }];
@@ -360,6 +361,13 @@ using namespace ph;
         return bool(done());
     };
     auto rest = [&](float seconds) { wait(seconds, [] { return false; }); };
+    auto heard = [&](const char* where) {
+        const float loudest = self->_interface->loudest_sound();
+        const SoundBank& bank = self->_interface->audio()->bank();
+        const bool have = self->_interface->can_be_heard() && bank.loaded() == 1 && bank.problem().empty() && !bank.sounds().empty();
+        printf("The loudest sound in %s is %.3f%s\n", where, loudest, have ? "" : ", because there are no sounds here");
+        return !have || (loudest > 0.01f && loudest < 0.95f);
+    };
     auto play = [&]() -> const char* {
         if (!wait(60, [&] { return self->_worlds->world() != nullptr; })) return "making the map";
         printf("The map took %.1f seconds, %.1f of them for its light\n", _worlds->world()->seconds_to_make, _worlds->world()->renderer->bake_seconds());
@@ -370,6 +378,7 @@ using namespace ph;
         if (!wait(5, [&] { return ui.screen() == Screen::kLobby; })) return "opening a lobby";
         flow.running()->take_side(1);
         rest(0.5f);
+        if (!heard("the menus")) return "hearing the menus";
         [self type:kVK_Return text:@"\r"];
         if (!wait(30, [&] { return flow.session() != nullptr && ui.screen() == Screen::kMatch; })) return "starting the match";
         const Session& s = *flow.session();
@@ -389,6 +398,7 @@ using namespace ph;
         }
         printf("%s\n", _showedMatch ? "in sight" : "with the window out of sight");
         if (walked < 1) return "walking";
+        if (!heard("the match")) return "hearing the match";
         [self type:kVK_Escape text:@"\x1b"];
         if (!wait(1, [&] { return ui.screen() == Screen::kPause; })) return "Escape to Pause";
         rest(0.5f);
