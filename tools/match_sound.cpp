@@ -7,6 +7,7 @@
 
 #include "audio/game_audio.h"
 #include "play/session.h"
+#include "sim/bots.h"
 
 using namespace ph;
 
@@ -60,23 +61,28 @@ int main(int argc, char** argv) {
         if (only != "weapons") settings.weapons = 0;
         if (only != "music") settings.music = 0;
     }
-    uint32_t dice = uint32_t(setup.seed) * 2654435761u + 1;
-    FrameInput in;
-    float turn = 0;
+    Match& match = session->hosted()->server().match();
+    Bot player(std::make_shared<const Paths>(match.map()), uint32_t(setup.seed) * 2 + 1, 0.6f);
+    uint16_t held = 0;
+    uint8_t chosen = 0;
+    int next_lock = 0;
     const char* const stages[] = {"waiting", "hiding", "hunt", "frenzy", "round over", "match over"};
     static const char* const happened[] = {"shot", "swing", "dry fire", "reload", "reloaded", "draw", "inspect", "blow", "jump", "land", "step", "locked", "unlocked", "no room", "form change",
                                            "decoy", "flash", "WHISTLE", "impact", "HURT", "PROP POPPED", "decoy popped", "blinded", "stage"};
     Stage last = Stage::kWaiting;
     for (int f = 0; f < int(seconds * 60); ++f) {
-        // A player who wanders about, looks around, and shoots a little.
-        if (f % 45 == 0) {
-            dice ^= dice << 13, dice ^= dice >> 17, dice ^= dice << 5;
-            in.move = {0, dice % 5 ? 1.f : 0.f};
-            turn = (float(dice >> 8 & 255) / 255 - 0.5f) * 0.05f;
-            in.held = side == Team::kHunters && (dice >> 16) % 6 == 0 ? uint16_t(kFire) : (dice >> 16) % 3 == 0 ? uint16_t(kSprint) : uint16_t(0);
-        }
-        in.turn = {turn, 0};
-        in.choose = side == Team::kProps && f == 60 ? 1 : 0;
+        // A computer player holds the controls.
+        const Input wish = player.think(match, session->my_number());
+        FrameInput in;
+        in.move = wish.move();
+        in.turn = {std::remainder(wish.yaw_radians() - session->me().yaw, 2 * kPi), wish.pitch_radians() - session->me().pitch};
+        in.held = wish.buttons;
+        // It sees the match a moment late here, and would lock and unlock without end.
+        if (in.held & kLock && f < next_lock) in.held &= uint16_t(~kLock);
+        else if (in.held & kLock) next_lock = f + 40;
+        in.pressed = uint16_t(in.held & ~held);
+        in.choose = wish.choice != chosen ? wish.choice : 0;
+        held = in.held, chosen = wish.choice;
         session->hosted()->step();
         session->advance(1.0 / 60, in);
         audio.in_match(settings, *session, 1.f / 60);
