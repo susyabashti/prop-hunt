@@ -23,19 +23,24 @@ def ring_shape(z, a):
 
 
 def forearm(z0=-20.0, z1=-290.0, seg=40):
+    """Skin up to the wrist, closed with a round end so a sharply bent wrist never shows a gap."""
     a = np.linspace(0, 2 * math.pi, seg, endpoint=False)
     rings = []
+    for t in (4, 22, 42, 62, 78):
+        k = math.radians(t)
+        x, y = ring_shape(0.0, a)
+        rings.append(np.stack([x * math.sin(k) * .95, y * math.sin(k) * .95, np.full(seg, 15 * math.cos(k) - 6)], 1))
     for z in np.concatenate([np.linspace(z0, -70, 9), np.linspace(-85, z1, 12)]):
         x, y = ring_shape(z, a)
         rings.append(np.stack([x, y, np.full(seg, z)], 1))
     return skin(rings, 70, caps=(False, False))
 
 
-def rolled_sleeve(lip=-68.0, end=-300.0, seg=56, ease_=7.0, roll=46.0):
+def rolled_sleeve(lip=-68.0, end=-420.0, seg=56, ease_=7.0, roll=46.0):
     """A work shirt sleeve turned up twice. lip is where the turned edge sits."""
     a = np.linspace(0, 2 * math.pi, seg, endpoint=False)
     prof = [(lip - 22, 2.0), (lip - 6, 2.6), (lip - 1.2, 3.4), (lip, 5.0), (lip - 1.0, 6.6), (lip - 4, 7.6), (lip - 12, 8.0), (lip - 24, 8.2), (lip - roll + 6, 8.0), (lip - roll + 1.2, 7.4),
-            (lip - roll, 6.2), (lip - roll + 1.0, 5.0), (lip - roll - 1.5, 4.6), (lip - roll - 10, 5.4), (lip - roll - 24, 6.8), (lip - roll - 40, 7.6), (lip - roll - 60, 7.8), (lip - roll - 84, 7.6), (end, 7.4)]
+            (lip - roll, 6.2), (lip - roll + 1.0, 5.0), (lip - roll - 1.5, 4.6), (lip - roll - 10, 5.4), (lip - roll - 24, 6.8), (lip - roll - 40, 7.6), (lip - roll - 60, 7.8), (lip - roll - 84, 7.6), (-300, 7.4), (-350, 7.8), (end, 7.4)]
     rings = []
     for i, (z, off) in enumerate(prof):
         x, y = ring_shape(min(z, -20), a)

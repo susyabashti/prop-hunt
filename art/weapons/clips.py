@@ -95,6 +95,13 @@ class Rig:
         p = np.array(move.get("pivot", self.pivot), float)
         return mat(np.eye(3), p + d[:3]) @ mat(euler(*d[3:]), np.zeros(3)) @ mat(np.eye(3), -p) @ self.base
 
+    def spin(self, move, t):
+        """A weapon whirled round a finger or tossed: it turns about a socket while the hand stays."""
+        if "spin" not in move:
+            return np.eye(4)
+        p, d = self.sockets[move["spin"]["about"]], move["_spin"](t)
+        return mat(np.eye(3), p + d[:3]) @ mat(euler(*d[3:]), np.zeros(3)) @ mat(np.eye(3), -p)
+
     def part(self, move, name, t):
         """Movement of a part in the weapon's space, turning about its socket."""
         d = move["_parts"][name](t) if name in move["_parts"] else np.zeros(6)
@@ -161,6 +168,9 @@ class Rig:
         """All node transforms over time: {node: (positions in metres, quaternions)}."""
         length = move["length"]
         move["_weapon"] = track(move.get("weapon", []), length)
+        if "spin" in move:
+            move["_spin"] = track(move["spin"]["turns"], length)
+        move["_elbows"] = {k: track(v, length) for k, v in move.get("elbows", {}).items()}
         move["_parts"] = {k: track(v, length) for k, v in move.get("parts", {}).items()}
         n = int(round(length * FPS)) + 1
         times = np.arange(n) / FPS
@@ -171,15 +181,20 @@ class Rig:
         rest = {}
         for i, t in enumerate(times):
             W = self.weapon(move, t)
-            put("weapon", W)
+            S = self.spin(move, t)
+            back = np.linalg.inv(S)
+            put("weapon", W @ S)
             for p in move["_parts"]:
                 put(p, self.part(move, p, t))
             for side in move["hands"]:
                 H, angles = self.hand(move, side, t, W)
                 v = (W @ H)[:3, 3]
                 rest.setdefault(side, (self.base @ self.reach(move, side, self.idle(side), 0, W)[0])[:3, 3] if self.idle(side) else v)
-                put(f"{side}-wrist", H)
-                fore = self.forearm(side, H, W, (v - rest[side]) * move.get("follow", .45))
+                put(f"{side}-wrist", back @ H)
+                pull = (v - rest[side]) * move.get("follow", .45)
+                if side in move["_elbows"]:
+                    pull = pull + move["_elbows"][side](t)[:3]
+                fore = self.forearm(side, H, W, pull)
                 turned = {k: (a[0], a[1] * (1 if side == "left" else -1), a[2] * (1 if side == "left" else -1)) for k, a in angles.items()}
                 by = {j.name: j for j in self.joints[side]}
                 for j in self.joints[side]:
