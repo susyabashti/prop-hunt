@@ -2,10 +2,12 @@
 // A focus is what the eye should land on: the main panel of a weapon (millimetres from its centre, and
 // panel height), and the face or word in a piece of art. Art is scaled and moved so the two meet.
 export const ZONES = ['body', 'furniture', 'magazine', 'grip', 'steel', 'dark', 'accent', 'bright', 'copper'];
+export const GLOVE_ZONES = ['main', 'panel', 'pad', 'trim', 'lining', 'metal', 'thread', 'skin', 'nail'];
 
 // Materials a zone can be made of: [kind, colour]
 const steel = '#b9bcc2', iron = '#4b4a50', brass = '#e2a93b';
 const BRIGHT = ['steel', '#a9a7a4'], COPPER = ['brass', '#b8683f'];
+export const SPARE = { bright: BRIGHT, copper: COPPER };  // for weapons that do not say
 const DARK = ['dark', '#1c1718'], BRASS = ['brass', brass], STEEL = ['steel', steel], BLUED = ['steel', '#9a9da8'];
 
 export const WEAPONS = [

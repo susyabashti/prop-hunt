@@ -32,6 +32,24 @@ def read(path):
     return json.loads(raw[20:20 + n]), raw[28 + n:]
 
 
+def write(path, doc, body):
+    doc = {**doc, "buffers": [{"byteLength": len(body)}]}
+    js = json.dumps(doc, separators=(",", ":")).encode()
+    js += b" " * (-len(js) % 4)
+    with open(path, "wb") as fh:
+        fh.write(struct.pack("<III", 0x46546C67, 2, 28 + len(js) + len(body)))
+        fh.write(struct.pack("<II", len(js), 0x4E4F534A) + js)
+        fh.write(struct.pack("<II", len(body), 0x004E4942) + body)
+
+
+def skeleton(path):
+    """The nodes of a file that carry no shape, and nothing else."""
+    src, _ = read(path)
+    kept = [i for i, n in enumerate(src["nodes"]) if "mesh" not in n]
+    nodes = [{**src["nodes"][i], "children": [kept.index(c) for c in src["nodes"][i].get("children", ()) if c in kept]} for i in kept]
+    return {"nodes": nodes, "scenes": [{"nodes": [kept.index(r) for r in src["scenes"][0]["nodes"]]}], "accessors": [], "bufferViews": []}
+
+
 class Bundle:
     def __init__(self):
         self.doc, self.body = {k: [] for k in KINDS}, b""
@@ -39,9 +57,10 @@ class Bundle:
     def named(self, name):
         return [n["name"] for n in self.doc["nodes"]].index(name)
 
-    def add(self, path, bones=()):
-        """Copy a file in. Nodes named in bones are taken from what is already here. Returns its roots."""
-        src, data = read(path)
+    def add(self, path, bones=(), shapes=True):
+        """Copy a file in. Nodes named in bones are taken from what is already here. Returns its roots.
+        Without shapes, only the nodes that carry none are copied: the skeleton."""
+        src, data = read(path) if shapes else (skeleton(path), b"")
         off = {k: len(self.doc[k]) for k in KINDS}
 
         def moved(item, **kinds):
@@ -85,14 +104,20 @@ class Bundle:
         return sum(self.doc["accessors"][p["indices"]]["count"] // 3 for m in self.doc["meshes"] for p in m["primitives"])
 
     def save(self, path, root, extras):
-        doc = {"asset": {"version": "2.0", "generator": "prop-hunt weapon kit"}, "extensionsUsed": ["KHR_mesh_quantization"], "extensionsRequired": ["KHR_mesh_quantization"],
-               "scene": 0, "scenes": [{"nodes": [root], "extras": extras}], "buffers": [{"byteLength": len(self.body)}], **{k: v for k, v in self.doc.items() if v}}
-        js = json.dumps(doc, separators=(",", ":")).encode()
-        js += b" " * (-len(js) % 4)
-        with open(path, "wb") as fh:
-            fh.write(struct.pack("<III", 0x46546C67, 2, 28 + len(js) + len(self.body)))
-            fh.write(struct.pack("<II", len(js), 0x4E4F534A) + js)
-            fh.write(struct.pack("<II", len(self.body), 0x004E4942) + self.body)
+        write(path, {"asset": {"version": "2.0", "generator": "prop-hunt weapon kit"}, "extensionsUsed": ["KHR_mesh_quantization"], "extensionsRequired": ["KHR_mesh_quantization"],
+                     "scene": 0, "scenes": [{"nodes": [root], "extras": extras}], **{k: v for k, v in self.doc.items() if v}}, self.body)
+
+
+def animated(name, hands):
+    """A weapon with its clips. hands(bundle) adds what holds it and returns the roots."""
+    path = os.path.join(BUILD, "clips", name + ".glb")
+    clip, _ = read(path)
+    hub = next(n for n in clip["nodes"] if n["name"] == "weapon")
+    b = Bundle()
+    parts = b.add(os.path.join(BUILD, "models", name, name + ".glb")) + hands(b)
+    b.doc["nodes"].append({"name": "weapon", "translation": hub["translation"], "rotation": hub["rotation"], "children": parts})
+    b.add(path, bones=[n["name"] for n in clip["nodes"]])
+    return b, clip["scenes"][0]["extras"]
 
 
 def main():
@@ -104,17 +129,16 @@ def main():
     ask = ask.parse_args()
     out = os.path.join(BUILD, "first-person")
     os.makedirs(out, exist_ok=True)
-    for name in ask.weapons:
-        clip, _ = read(os.path.join(clips, name + ".glb"))
-        hub = next(n for n in clip["nodes"] if n["name"] == "weapon")
-        b = Bundle()
-        parts = b.add(os.path.join(BUILD, "models", name, name + ".glb"))
-        parts += b.add(os.path.join(BUILD, "hands", (ask.gloves or OWN_GLOVES.get(ask.hunter, "work")) + ".glb"))
+
+    def hands(b):
+        roots = b.add(os.path.join(BUILD, "hands", (ask.gloves or OWN_GLOVES.get(ask.hunter, "work")) + ".glb"))
         b.add(os.path.join(BUILD, "arms", ask.hunter + ".glb"), bones=[f"{s}{k}" for s in ("left", "right") for k in ("", "-wrist", "-forearm")])
-        b.doc["nodes"].append({"name": "weapon", "translation": hub["translation"], "rotation": hub["rotation"], "children": parts})
-        b.add(os.path.join(clips, name + ".glb"), bones=[n["name"] for n in clip["nodes"]])
+        return roots
+
+    for name in ask.weapons:
+        b, extras = animated(name, hands)
         path = os.path.join(out, name + ".glb")
-        b.save(path, b.named("weapon"), clip["scenes"][0]["extras"])
+        b.save(path, b.named("weapon"), extras)
         print(f"{name}: {b.triangles():,} triangles, {os.path.getsize(path) // 1024:,} KB")
 
 

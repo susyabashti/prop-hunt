@@ -1,7 +1,7 @@
 // Finish compositor. Paints a weapon's texture set in one pass: base material per zone, then the
-// finish on top, then wear. The same maths moves to Metal in the game.
+// finish on top, then wear. game/render/paint.h holds the same rules for the game: change both together.
 import * as THREE from 'three';
-import { ZONES } from './data.js';
+import { SPARE, ZONES } from './data.js';
 
 const KIND = { steel: 0, wood: 1, polymer: 2, leather: 3, brass: 4, dark: 5, coat: 6, rubber: 7, paint: 8, blued: 9, laminate: 10, bakelite: 11, phosphate: 12, anodized: 13, hide: 14, suede: 15, nylon: 16, skin: 17, nail: 18, thread: 19, cloth: 20, chrome: 21, walnut: 22 };
 const FAMILY = { stock: 0, mural: 1, candy: 2, pearl: 3, patina: 4, engraved: 5, hydro: 6 };
@@ -38,7 +38,7 @@ uniform vec4 uArtMap;  // width in mm, x offset, y offset, mirror text
 uniform bool uRound;
 
 float hash(vec3 p) { p = fract(p * .3183099 + vec3(.71, .113, .419)); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
-vec2 hash2(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+vec2 hash2(vec2 p) { return vec2(hash(vec3(p, .5)), hash(vec3(p.yx, 7.5))); }  // no sine: chips round large ones differently
 float noise(vec3 x) {
   vec3 i = floor(x), f = fract(x); f = f * f * f * (f * (f * 6. - 15.) + 10.);
   return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y),
@@ -122,7 +122,7 @@ Surf baseSurf(int k, vec3 tint, vec3 p, float crease, float edge) {
     float m = fbm(p * .022 + 3.), h = fbm(p * .16); s.metal = 1.; s.rough = .44 + .20 * (h - .5) + .16 * (m - .5) + .06 * (noise(p * vec3(.12, 2.8, 2.8)) - .5);
     s.col *= (.70 + .6 * m) * (.84 + .32 * noise(p * 1.9)); s.col = mix(s.col, s.col * vec3(1.14, 1.03, .92), smoothstep(.45, .75, fbm(p * .05 + 31.))); }
   else if (k == 10) {  // plywood laid up in thin sheets: curved cuts show the sheets as contour lines
-    float z = p.z + .055 * p.y + .016 * p.x + 2.2 * (fbm(p * vec3(.006, .02, .02)) - .5) + .35 * (noise(p * vec3(.03, .2, .2)) - .5), ply = z / 1.45, id = floor(ply), f = fract(ply); float h = fract(sin(id * 91.7) * 4375.5);
+    float z = p.z + .055 * p.y + .016 * p.x + 2.2 * (fbm(p * vec3(.006, .02, .02)) - .5) + .35 * (noise(p * vec3(.03, .2, .2)) - .5), ply = z / 1.45, id = floor(ply), f = fract(ply); float h = hash(vec3(id, 3.5, 11.5));
     float fig = fbm(vec3(p.x * .010, p.y * .11 + id * 3.7, id)), fib = noise(p * vec3(.05, 2.4, 2.4)), glue = smoothstep(-.02, .09, f) * smoothstep(1.02, .91, f);
     s.metal = 0.; s.rough = .46 + .1 * fib; s.col *= mix(.80, 1.14, h) * mix(.66, 1.26, fig) * (.86 + .24 * fib); s.col *= mix(vec3(.62, .52, .48), vec3(1.), glue);
     s.col = mix(s.col, s.col * vec3(.62, .44, .36), .7 * smoothstep(.5, .78, fbm(p * vec3(.012, .035, .035) + 17.))); s.coat = .85; s.coatRough = .13 + .10 * noise(p * .3); }
@@ -277,7 +277,6 @@ void main() {
 
 const lin = h => new THREE.Color(h);
 const WEAPON_AXES = new THREE.Matrix3(0, 0, 1, 0, 1, 0, -1, 0, 0);
-const SPARE = { bright: ['steel', '#a9a7a4'], copper: ['brass', '#b8683f'], cloth: ['cloth', '#27324a'], cuff: ['cloth', '#27324a'] };
 const LEAF = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); LEAF.needsUpdate = true;
 const CLEAN = new THREE.DataTexture(new Uint8Array([255, 0, 255, 255]), 1, 1); CLEAN.needsUpdate = true;
 const FLAT = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); FLAT.needsUpdate = true;

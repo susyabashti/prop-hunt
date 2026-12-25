@@ -1,6 +1,7 @@
 // First-person arms: loads a pair of gloved hands and bends them into the grips solved for each weapon.
 import * as THREE from 'three';
 import { GLTFLoader } from './lib/GLTFLoader.js';
+import { GLOVE_ZONES } from './data.js';
 
 const gltf = new GLTFLoader(), tex = new THREE.TextureLoader(), BASE = new URL('./assets/', import.meta.url).href;
 // How a pair is held up to be looked at: fingers a little curled, thumbs in.
@@ -10,7 +11,6 @@ export const REST_HANDS = {
   left: { at: [-.066, 0, 0], apart: [-.135, .015, 0], lean: -58, tilt: [-6, 16, 9], bend: { ...fan([[8, 10, 6], [12, 14, 8], [16, 18, 10], [20, 22, 12]]), 'thumb-metacarpal': [4, 8, 12] } },
   right: { at: [.066, 0, .012], apart: [.135, .015, .012], lean: 58, tilt: [-6, -22, -9], bend: { ...fan([[14, 20, 12], [20, 28, 16], [26, 34, 18], [30, 38, 20]]), 'thumb-metacarpal': [8, 10, 16] } },
 };
-export const GLOVE_ZONES = ['main', 'panel', 'pad', 'trim', 'lining', 'metal', 'thread', 'skin', 'nail'];
 const AXES = new THREE.Matrix3(0, 0, 1, 1, 0, 0, 0, 1, 0), rad = THREE.MathUtils.degToRad, cuts = new Map();
 
 export function loadCut(id) {
