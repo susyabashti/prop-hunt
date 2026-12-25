@@ -12,7 +12,7 @@ namespace ph {
 
 struct PictureFile {
     PictureId slot;
-    const char* file;           // In content/ui/pictures.
+    const char* file;           // In content/ui/pictures, or drawn during the build for a form.
     float width, height;        // Its proportions.
 };
 std::span<const PictureFile> picture_files();
