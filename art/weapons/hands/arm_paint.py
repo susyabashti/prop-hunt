@@ -3,6 +3,7 @@
 Relief is in millimetres. No light is painted into the colour: shade lives in the occlusion channel.
 """
 import math
+import os
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -155,8 +156,19 @@ def vein_paths(seed):
     return out, inner
 
 
+def tattoo(sheet, ink):
+    """How much ink is in each spot. Its picture is never mirrored, on the right arm either."""
+    pic = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ink", ink["picture"] + ".png"))
+    pic = np.asarray(pic, np.float32) / 255
+    round_ = np.cumsum(sheet.du, 1)
+    middle = round_[:, [int(((math.radians(ink["turn"]) - arm.SEAM) / (2 * math.pi)) % 1 * sheet.w)]]
+    x = (middle - round_) / ink["size"] * (1 if ink["side"] == "left" else -1)
+    y = (sheet.z - ink["at"]) / ink["size"]
+    return map_coordinates(pic, [(y + .5) * len(pic) - .5, (x + .5) * len(pic) - .5], order=1)
+
+
 def skin(sheet, who, edge):
-    """edge: where a sleeve starts to cover the arm, or None."""
+    """edge: where a sleeve starts to cover the arm, or None. Returns the skin without a tattoo and with it."""
     h, z = arm.HUNTERS[who], sheet.z
     back, thumb = np.sin(sheet.a), -np.cos(sheet.a)
     out = ease(-.45, .75, back + .35 * thumb)  # the side that gets the sun
@@ -169,7 +181,7 @@ def skin(sheet, who, edge):
     col = mix(col, col * [1.10, .87, .82], blood * .8)
     col = mix(col, col * [.97, 1.02, .86], .5 * ease(.55, .9, sheet.noise(19, 130)))
     # veins lift the skin and cool its colour
-    paths, inner = vein_paths(7 + len(who))
+    paths, inner = vein_paths(h.get("seed", 7 + len(who)))
     far, thin = sheet.away(paths), sheet.away(inner)
     wide = 2.0 + 1.3 * sheet.noise(22, 170)
     strong = h["veins"] * (.35 + .65 * ease(.3, .7, sheet.noise(30, 210)))
@@ -200,6 +212,9 @@ def skin(sheet, who, edge):
             d = d + .10 * (sheet.noise(pitch * .22, seed * 9) - .5)
             spots = np.maximum(spots, ease(size, size * .45, d) * ease(1 - keep, 1.1 - keep, sheet.noise(pitch * 1.7, seed * 31)))
         col = mix(col, col * [.62, .47, .38], spots * h["freckles"] * (.12 + .5 * out))
+    looks = [col]
+    if h.get("ink"):  # old ink, a little uneven, under the hair
+        looks.append(mix(col, linear("#26343a"), .80 * tattoo(sheet, h["ink"]) * (.80 + .30 * mid) * (1 - .3 * pore)))
     # hair grows from the thumb side over the back of the arm, thinner near the hand
     if h["hair"]:
         where = ease(-.25, .75, back + .15 * np.cos(sheet.a)) * ease(-18, -75, z) * (.35 + .65 * ease(.3, .7, big))
@@ -209,20 +224,20 @@ def skin(sheet, who, edge):
         soft = sheet.strokes(where, h["hair"] * 2, length * .6, lie, 22, .5, .5, 1)
         grey = sheet.strokes(where, h["hair"] // 5, length, lie, 23, .45, .7)
         tone = linear(h["hair_color"])
-        col = mix(col, col * .62, np.clip(gaussian_filter(root, (1.2, 1.6)) * .55, 0, 1))
-        col = mix(col, tone, np.clip(root * .72 + soft * .30, 0, .85))
+        looks = [mix(c, c * .62, np.clip(gaussian_filter(root, (1.2, 1.6)) * .55, 0, 1)) for c in looks]
+        looks = [mix(c, tone, np.clip(root * .72 + soft * .30, 0, .85)) for c in looks]
         if h["age"] > .4:
-            col = mix(col, linear("#b9ab98"), grey * .55)
+            looks = [mix(c, linear("#b9ab98"), grey * .55) for c in looks]
         H += .07 * np.clip(root + soft * .5 + grey, 0, 1)
     # a little dirt from work, and the crease the glove leaves
     dust = ease(.55, .8, sheet.noise(17, 260)) * ease(-150, -40, z) * (.0 if who == "nonna" else .22)
-    col = mix(col, col * [.62, .55, .48], dust)
+    looks = [mix(c, c * [.62, .55, .48], dust) for c in looks]
     rough = .50 + .10 * (small - .5) + .10 * net + .05 * (1 - out) - .05 * np.clip(vein, 0, 1) + (.03 if who == "nonna" else 0)
     ao = np.ones(z.shape)
     ao *= .45 + .55 * ease(-16, -40, z)
     if edge is not None:
         ao *= .16 + .84 * ease(edge - 5, edge + 24, z)
-    return finish(sheet, col, H, rough, ao)
+    return [finish(sheet, c, H, rough, ao) for c in looks]
 
 
 def stitches(sheet, off, along, pitch, width=.42):
@@ -353,7 +368,7 @@ def knit(sheet, who):
     return finish(sheet, col, H, np.full(z.shape, .94) - .03 * low, ao)
 
 
-PAINT = {"skin": skin, "shirt": shirt, "knit": knit}
+PAINT = {"shirt": shirt, "knit": knit}
 
 
 def sheets(who, size=2048):
@@ -364,10 +379,15 @@ def sheets(who, size=2048):
     for name, tube, (v0, v1) in arm.parts(who):
         lo, hi = int(round(v0 * size)), int(round(v1 * size))
         sheet = Sheet(tube, size, hi - lo)
-        done = PAINT[name](sheet, who, cover["lip"] if cover else None) if name == "skin" else PAINT[name](sheet, who)
+        done, *with_ink = skin(sheet, who, cover["lip"] if cover else None) if name == "skin" else [PAINT[name](sheet, who)]
         for o, d in zip(out, done):
             o[lo:hi] = d
             o[max(lo - 6, 0):lo], o[hi:hi + 6] = d[0], d[-1]
+        if with_ink:
+            i, j, lower = arm.inked(who)
+            rows = [round((v0 + (v1 - v0) * tube.long[k] / tube.long[-1]) * size) + spare for k, spare in ((i, -6), (j, 6))]
+            for o, d in zip(out, with_ink[0]):
+                o[rows[0] - round(lower * size):rows[1] - round(lower * size)] = d[rows[0] - lo:rows[1] - lo]
     if arm.HUNTERS[who].get("wrists"):
         for o, d in zip(out, as_bytes(*worn.sheet(size))):
             o[:len(d)] = d

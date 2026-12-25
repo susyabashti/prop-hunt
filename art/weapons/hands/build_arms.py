@@ -20,12 +20,16 @@ SIZE = int(os.environ.get("ARM_TEXELS", 2048))
 
 
 def shapes(who):
-    """The left arm and the right one, both drawn as a left arm. Only what they wear on the wrist differs."""
+    """The left arm and the right one, both drawn as a left arm. Only what they wear on the wrist and a tattoo differ."""
     parts = []
     for _, tube, (v0, v1) in arm.parts(who):
         p, uv, f = tube.mesh(v0, v1)
         parts.append((p, arm.normals(p, f), uv, f))
-    return [worn.joined(parts + [worn.MADE[thing](who)] if thing else parts) for thing in arm.HUNTERS[who].get("wrists", (None, None))]
+    h, out = arm.HUNTERS[who], []
+    for side, thing in zip(("left", "right"), h.get("wrists", (None, None))):
+        own = [arm.onto_ink(who, *parts[0])] + parts[1:] if h.get("ink", {}).get("side") == side else parts
+        out.append(worn.joined(own + [worn.MADE[thing](who)] if thing else own))
+    return out
 
 
 def main():

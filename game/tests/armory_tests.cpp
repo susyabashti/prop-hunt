@@ -20,7 +20,7 @@ using namespace ph;
 namespace {
 
 const std::string content = PH_CONTENT;
-const char* const kHunters[] = {"marshal", "nonna", "tinker", "harbormaster", "gatecrasher", "detective"};
+const char* const kHunters[] = {"marshal", "nonna", "tinker", "harbormaster", "gatecrasher", "detective", "strongman", "lookout"};
 const char* const kGloves[] = {"", "kraken-gloves", "sapphire-gloves", "scarab-gloves", "quench-gloves", "maestro-gloves", "shard-gloves"};
 const char* const kFinishes[] = {"krakens-toll", "lantern-dragon", "plaza-tile", "clockmaker", "bonehead", "sapphire", "ruby", "emerald", "sundown-fade", "nautilus",
                                  "scarab", "sea-opal", "quench-blue", "harbor-copper", "ripple-steel", "maestro", "night-watch", "shard", "halftone-dusk", "alley-tag"};
@@ -276,7 +276,7 @@ void hands_hold_the_weapon() {
                     for (uint32_t i = 0; i < p.mesh.vertex_count; ++i) {
                         const size_t v = p.mesh.base_vertex + i;
                         deepest = max(deepest, weapon.depth(points[v]));
-                        if (m->nodes[size_t(s.bones[m->influences[v].bones & 255])].name == "right-index-finger-phalanx-distal" && i % 3 == 0) finger = min(finger, trigger.distance(points[v]));
+                        if (m->nodes[size_t(s.bones[m->influences[v].bones & 255])].name == "right-index-finger-phalanx-distal") finger = min(finger, trigger.distance(points[v]));
                     }
                     CHECK(deepest < 0.004f, "%s of the %s is %.1f mm inside %s in %s", p.name.c_str(), hunter, double(deepest * 1000), id, moment.clip);
                 }

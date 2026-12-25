@@ -72,7 +72,7 @@ function show(change) {
 const toBench = change => { show(change); bench.hold(true); bench.onhold(true); $('bench').scrollIntoView(); };
 
 // ---- weapons
-const HELD_BY = { mp5: 'nonna', 'm4a1-s': 'tinker', 'ak-47': 'harbormaster', 'remington-870': 'marshal', 'desert-eagle': 'detective', karambit: 'gatecrasher', mallet: 'nonna' };
+const HELD_BY = { mp5: 'nonna', 'm4a1-s': 'tinker', 'ak-47': 'harbormaster', 'remington-870': 'marshal', 'desert-eagle': 'detective', karambit: 'lookout', mallet: 'strongman' };
 WEAPONS.forEach(w => {
   const a = make('a', '', `<img src="${shot('side-' + w.id)}" alt="">${w.name}`); a.href = '#' + w.id; a.style.setProperty('--mm', w.length); $('rack').append(a);
   const el = make('article', 'item'), box = make('div', 'stage'), info = make('div', 'info', `<div><h3>${w.name}</h3></div><p>${w.slot}. ${w.role}</p><dl><div><dt>How it handles</dt><dd>${w.feel}</dd></div><div><dt>Look for</dt><dd>${w.look}</dd></div><div><dt>In your hands</dt><dd>${w.works} Held here by ${hunter(HELD_BY[w.id]).name}.</dd></div></dl>`);
@@ -86,9 +86,9 @@ WEAPONS.forEach(w => {
   const s = new Stage(box, { hunter: now, gloves: now.own, sleeves: true }, { still: shot('arms-' + now.id) });
   const cards = HUNTERS.map((h, i) => button(`<img src="${shot('arms-' + h.id)}" alt="" loading="lazy">${h.name}<span>${h.own.note}</span>`, () => { now = h; s.set({ hunter: h, gloves: h.own }); press(cards, i); }, !i)); set.append(...cards);
   const over = make('div', 'over'); over.append(closer(s), button('Try on the bench', () => toBench({ hunter: now, gloves: 'own' }))); box.append(over); left.append(box, set);
-  const info = make('div', 'info', `<div><h3>Arms and own gloves</h3></div><p>These follow the Hunters in the art book, so you see the same person when you look down as other players see from outside. The Gatecrasher wears thin grey leather, a watch and a gold bracelet. The Detective wears black leather with steel studs. Try either of them on the bench with any weapon.</p><dl><div><dt>Own gloves</dt><dd>What a Hunter wears until you equip another pair. Any pair fits any Hunter, whatever the size of their hands.</dd></div><div><dt>Sleeves</dt><dd>They end where they end on the Hunter, and stay when you change gloves. A watch stays too.</dd></div><div><dt>Bare skin</dt><dd>Open knuckles and fingertips take the Hunter's own skin.</dd></div></dl>`);
+  const info = make('div', 'info', `<div><h3>Arms and own gloves</h3></div><p>These follow the Hunters in the art book, so you see the same person when you look down as other players see from outside. The Strongman has two crossed hooks tattooed on the right arm, and the Lookout has a compass on the left one. Try either of them on the bench with any weapon.</p><dl><div><dt>Own gloves</dt><dd>What a Hunter wears until you equip another pair. Any pair fits any Hunter, whatever the size of their hands.</dd></div><div><dt>Sleeves</dt><dd>They end where they end on the Hunter, and stay when you change gloves. A watch or a tattoo stays too.</dd></div><div><dt>Bare skin</dt><dd>Open knuckles and fingertips take the Hunter's own skin.</dd></div></dl>`);
   const wear = slider('Glove wear', 1, .01, .02, v => { s.set({ wear: v }); return `${tier(v).name}, ${v.toFixed(2)}`; }); wear.input.style.setProperty('--track', WEAR_TRACK);
-  info.append(wear, review('arms-gatecrasher-detective', 'Arms of the Gatecrasher and the Detective', 'What should change? Name the Hunter if it is just one.')); el.append(left, info); $('hunter-items').append(el);
+  info.append(wear, review('arms-strongman-lookout', 'Arms of the Strongman and the Lookout', 'What should change? Name the Hunter if it is just one.')); el.append(left, info); $('hunter-items').append(el);
 }
 
 // ---- gloves

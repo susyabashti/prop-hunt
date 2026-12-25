@@ -16,9 +16,10 @@ six glove skins, the Hunters' arms, and four wear tiers.
 | `roster/rules.py` | Reads the match rules' times from `game/sim/weapons.cpp` and says which clips differ |
 | `kit.py`, `parts.py` | The shapes they are built from: pressed sheets, turned parts, tubes, pins, screws |
 | `detail.py` | Fine marks baked into the normal map: seams, welds, stipple, lettering |
-| `hands/` | The hand and seven gloves, with their bones, in every size from slim to broad |
+| `hands/` | The hand and eight gloves, with their bones, in every size from slim to broad |
 | `hands/arm.py`, `hands/drape.py` | The Hunters' forearms and sleeves. Their folds come from a small cloth simulation |
 | `hands/worn.py` | What they wear on their wrists: a watch and a bracelet, shape and paint |
+| `hands/ink/` | Their tattoos, white on black, drawn by `ink.py` of each Hunter in `art/characters/hunters/` |
 | `hands/arm_paint.py`, `hands/build_arms.py` | Paints skin, cotton, denim and knit, and writes the arm files |
 | `build.py` | Makes the weapon `.glb` files and bakes their masks |
 | `grasp.py`, `grips.py` | Fit the hands to each weapon. Results: `roster/grips.json` |
@@ -48,7 +49,8 @@ six glove skins, the Hunters' arms, and four wear tiers.
 - Hands have normal human proportions (19 cm).
 - Gloves and arms are separate files on bones of the same names, so any glove fits any Hunter. Until
   a player equips a pair, a Hunter wears their own: `work` for the Marshal, the Tinker and the
-  Harbormaster, `rubber` for Nonna, `thin` for the Gatecrasher and `studded` for the Detective.
+  Harbormaster, `rubber` for Nonna, `thin` for the Gatecrasher, `studded` for the
+  Detective and the Lookout, and `cropped` for the Strongman.
 - One glove file fits slim and broad hands. It holds the glove for the slimmest Hunter and a shape named
   `broad` for the broadest (`hands/size.py`), and `breadth` in `page/data.js` says how much of it each
   Hunter gets. Only the back, the sides and the wrist grow. The palm side and the length of the fingers

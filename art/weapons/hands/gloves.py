@@ -451,8 +451,8 @@ def thin(h):
 STUDS = [(-23.0, 86.5), (-1.8, 87.0), (17.2, 80.0), (34.6, 69.0)]  # just behind the knuckles, where the back of the hand still holds them
 
 
-def studded(h):
-    """The Detective's glove: black leather cropped at the middle joints, a steel stud behind each knuckle, a wide band at the wrist."""
+def cropped(h):
+    """The Strongman's glove: plain leather cropped at the middle joints, a wide band at the wrist."""
     out = base_fields(h)
     cut = np.where(h.finger == 0, h.knots[:, 1] + 11, h.knots[:, 1] - 1.0) + .8 * np.sin(h.phi * 2)
     out["form"] += full_finger(h, 0) * .85
@@ -468,6 +468,13 @@ def studded(h):
         draw_on(h, out, Sheet().stitch(beside(c, 1.6), .5, 2.1, 1.2).stitch(beside(c, -1.6), .5, 2.1, 1.2), 1, .26, .07, "thread", thresh=.45)
     thumb_seam(h, out)
     panel(h, out, -1, [(-24, 82), (-10, 90), (14, 88), (38, 75), (40, 58), (18, 60), (-8, 65), (-22, 68)], "panel", .4, .6)
+    strap(h, out, -14, 9, raise_=.9, tab=None)
+    return out
+
+
+def studded(h):
+    """The same glove for the Detective and the Lookout, with a steel stud behind each knuckle."""
+    out = cropped(h)
     for x, z in STUDS:
         r = np.hypot(h.p[:, 0] - x, h.p[:, 2] - z) + 9 * (h.back < .1)
         dome = np.sqrt(np.clip(1 - (r / 5.4) ** 2, 0, 1))
@@ -475,7 +482,6 @@ def studded(h):
         out["h"] += 1.1 * dome - .45 * bump(r - 6.0, .7)
         out["zone"][r < 5.4] = Z["metal"]
         out["dirt"] = np.maximum(np.where(r < 5.0, 0, out["dirt"]), bump(r - 5.8, .5))
-    strap(h, out, -14, 9, raise_=.9, tab=None)
     return out
 
 
@@ -535,12 +541,13 @@ def rubber_cuff(p, outside, along):
     return out
 
 
-CUTS = {"field": field, "driver": driver, "fingerless": fingerless, "work": work, "rubber": rubber, "thin": thin, "studded": studded}
+CUTS = {"field": field, "driver": driver, "fingerless": fingerless, "work": work, "rubber": rubber, "thin": thin, "studded": studded, "cropped": cropped}
 # Gloves with a longer cuff: its painter, its profile from the hand backwards as
 # (z, distance from the arm), and how far it is sewn over the glove.
 CUFFS = {
     "thin": (lambda *at: leather_cuff(*at, hem=-28.5), [(-25, 2.1), (-29, 2.5), (-33, 2.8), (-37.4, 3.0), (-38.6, 2.9), (-38.8, 2.3), (-36.5, 1.7), (-28, 1.4), (-14, .5)], 1.6),
     "studded": (leather_cuff, [(-25, 2.7), (-29, 3.0), (-33, 3.2), (-36.8, 3.4), (-38.0, 3.3), (-38.2, 2.6), (-36, 1.9), (-28, 1.5), (-14, .5)], 2.0),
+    "cropped": (lambda *at: leather_cuff(*at, hem=-41.2), [(-25, 2.7), (-31, 3.0), (-38, 3.2), (-44.8, 3.4), (-46.0, 3.3), (-46.2, 2.6), (-44, 1.9), (-30, 1.5), (-14, .5)], 2.0),
     "work": (leather_cuff, [(-25, 2.0), (-29, 2.5), (-33, 3.0), (-36.5, 3.5), (-37.8, 3.4), (-38, 2.6), (-36, 1.9), (-28, 1.5), (-14, .5)], 2.2),
     "rubber": (rubber_cuff, [(-26, 2.2), (-30, 3.0), (-34, 2.2), (-38, 2.9), (-43, 2.2), (-49, 2.9), (-58, 2.9), (-70, 3.3), (-84, 3.8), (-98, 4.3), (-111, 4.8), (-117.5, 5.0),
                              (-119, 6.2), (-121, 7.2), (-123.2, 7.2), (-125, 6.0), (-125, 4.4), (-122, 3.2), (-112, 2.6), (-96, 2.0), (-80, 1.6), (-62, 1.0), (-42, .6), (-20, .2)], 0),

@@ -20,7 +20,8 @@ SEAM = -math.pi / 2  # both edges of the texture meet on the palm side
 # Measured on the Hunters' own models (art/characters/tools/arms.py), in millimetres. wide and tall: the bare forearm from
 # the little finger to the thumb side and from back to palm, at the places in AT, as far as the elbow. hand: how broad
 # it is over the knuckles, and how thick the palm. muscle: how clearly the forearm's shapes show. wrists: what the left and
-# the right one wear, see worn.py.
+# the right one wear, see worn.py. ink: a tattoo on one arm: the picture in ink/ (its top towards the elbow), how far its middle is
+# from the wrist, where round the arm in degrees (90 the back, 180 the thumb side), and its size in millimetres.
 AT = (0, 25, 60, 100, 140, 180, 220)
 HUNTERS = {
     "marshal": dict(wide=(67.6, 66.8, 69.2, 81.0, 97.9, 105.2, 99.2), tall=(51.6, 55.7, 62.9, 79.1, 100.9, 109.2, 107.4), hand=(95, 41.2), muscle=1.5,
@@ -38,6 +39,12 @@ HUNTERS = {
                         skin="#a97a58", bare=-420, veins=.5, hair=3000, hair_color="#2e2018", freckles=.3, age=.3, red=.35, sleeve=None, wrists=("watch", "bracelet")),
     "detective": dict(wide=(68.5, 68.1, 70.3, 81.2, 98.2, 107.3, 103.2), tall=(51.8, 56.3, 63.9, 78.9, 99.3, 109.3, 110.1), hand=(94, 40.7), muscle=1.4,
                       skin="#b98c72", bare=-420, veins=.6, hair=900, hair_color="#8a6a4c", freckles=.9, age=.65, red=.6, sleeve=None),
+    "strongman": dict(wide=(69.4, 69.4, 71.8, 83.1, 98.9, 108.1, 107.2), tall=(53.9, 58.5, 64.6, 83.7, 104.2, 117.3, 115.3), hand=(96, 41.5), muscle=1.6,
+                      skin="#a26d50", bare=-420, veins=1.0, hair=3200, hair_color="#241a15", freckles=.25, age=.4, red=.4, sleeve=None, seed=31,
+                      ink=dict(side="right", picture="hooks", at=-176, turn=110, size=92)),
+    "lookout": dict(wide=(68.8, 68.7, 71.1, 84.2, 101.5, 110.0, 107.0), tall=(53.1, 57.6, 64.0, 83.7, 106.5, 117.3, 115.6), hand=(95, 41.1), muscle=1.5,
+                    skin="#ae7958", bare=-420, veins=.8, hair=1700, hair_color="#2a211c", freckles=.45, age=.6, red=.75, sleeve=None, seed=47,
+                    ink=dict(side="left", picture="compass", at=-173, turn=102, size=88)),
 }
 
 
@@ -161,7 +168,44 @@ def bare(who):
     ball = [(9.4 * math.cos(math.radians(t)), -deep * (1 - math.sin(math.radians(t)))) for t in (0, 30, 55, 75)]
     step = 16 if h["sleeve"] else 20
     z = np.linspace(-1, h["bare"], max(4, int(-h["bare"] / step)))
+    if h.get("ink"):  # a row at either end of the tattoo
+        for end in _ends(h["ink"]):
+            z[np.abs(z - end).argmin()] = end
     return Tube(ball + [(k, 0) for k in z], 54, who)
+
+
+def _ends(ink):
+    return ink["at"] + ink["size"] / 2 + 2, ink["at"] - ink["size"] / 2 - 2
+
+
+def inked(who):
+    """Both arms share one sheet, but a tattoo is on one of them. So the skin under it lies on the sheet twice, and the copy
+    has the ink. Returns the rows the copy goes from and to, and how much lower on the sheet it lies."""
+    tube = bare(who)
+    i, j = (int(np.abs(tube.rows[:, 0] - end).argmin()) for end in _ends(HUNTERS[who]["ink"]))
+    v0, v1 = _share(who, tube)
+    low = v0 + (v1 - v0) * tube.long[i] / tube.long[-1] - .008
+    return i, j, math.floor(low * 512) / 512  # whole texels at any size of sheet
+
+
+def _share(who, tube):
+    """The part of the sheet that the skin of a Hunter without sleeves takes. What only one arm needs lies below."""
+    h = HUNTERS[who]
+    if h.get("ink"):
+        near, far = (np.interp(-end, -tube.rows[:, 0], tube.long) for end in _ends(h["ink"]))
+        return .996 - .980 * tube.long[-1] / (tube.long[-1] + far - near), .996
+    return (.126 if h.get("wrists") else .004), .996
+
+
+def onto_ink(who, p, n, uv, f):
+    """The arm with the tattoo: the same shape, but part of it shows the copy."""
+    i, j, lower = inked(who)
+    w = bare(who).seg + 1
+    first, last = i * w, (j + 1) * w
+    f = np.where(((f >= first) & (f < last)).all(1, keepdims=True), f - first + len(p), f)
+    p, n, uv = (np.concatenate([q, q[first:last] - np.array(d)]) for q, d in ((p, 0), (n, 0), (uv, (0, lower))))
+    used, f = np.unique(f, return_inverse=True)
+    return p[used], n[used], uv[used], f.reshape(-1, 3)
 
 
 def shirt(who):
@@ -243,8 +287,8 @@ def parts(who):
     """[(what it is, the tube, its share of the sheet from v0 to v1)]"""
     kind = (HUNTERS[who]["sleeve"] or {}).get("kind")
     skin = bare(who)
-    if not kind:  # what the wrists wear lies on a strip below
-        return [("skin", skin, (.126 if HUNTERS[who].get("wrists") else .004, .996))]
+    if not kind:
+        return [("skin", skin, _share(who, skin))]
     cover = shirt(who) if kind == "shirt" else knit(who)
     cut = skin.long[-1] / (skin.long[-1] + cover.long[-1])
     return [("skin", skin, (.003, cut - .004)), (kind, cover, (cut + .004, .997))]

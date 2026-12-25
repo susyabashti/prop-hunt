@@ -1639,6 +1639,102 @@
      "colour": "#dbab96"
     }
    }
+  },
+  {
+   "id": "strongman",
+   "breadth": 0.83,
+   "gloves": {
+    "name": "Cropped leather gloves",
+    "model": "cropped",
+    "zones": {
+     "main": {
+      "kind": "hide",
+      "colour": "#3d3028"
+     },
+     "panel": {
+      "kind": "hide",
+      "colour": "#352a23"
+     },
+     "pad": {
+      "kind": "suede",
+      "colour": "#352a23"
+     },
+     "trim": {
+      "kind": "hide",
+      "colour": "#2f2620"
+     },
+     "lining": {
+      "kind": "nylon",
+      "colour": "#1d1b20"
+     },
+     "metal": {
+      "kind": "brass",
+      "colour": "#b08a48"
+     },
+     "thread": {
+      "kind": "thread",
+      "colour": "#8f7c60"
+     }
+    }
+   },
+   "zones": {
+    "skin": {
+     "kind": "skin",
+     "colour": "#c0805a"
+    },
+    "nail": {
+     "kind": "nail",
+     "colour": "#bf8a6e"
+    }
+   }
+  },
+  {
+   "id": "lookout",
+   "breadth": 0.75,
+   "gloves": {
+    "name": "Brown studded gloves",
+    "model": "studded",
+    "zones": {
+     "main": {
+      "kind": "hide",
+      "colour": "#5a452f"
+     },
+     "panel": {
+      "kind": "hide",
+      "colour": "#4e3c2a"
+     },
+     "pad": {
+      "kind": "suede",
+      "colour": "#4e3c2a"
+     },
+     "trim": {
+      "kind": "hide",
+      "colour": "#46362a"
+     },
+     "lining": {
+      "kind": "nylon",
+      "colour": "#1d1b20"
+     },
+     "metal": {
+      "kind": "chrome",
+      "colour": "#a9abb0"
+     },
+     "thread": {
+      "kind": "thread",
+      "colour": "#b39c6e"
+     }
+    }
+   },
+   "zones": {
+    "skin": {
+     "kind": "skin",
+     "colour": "#ce8e63"
+    },
+    "nail": {
+     "kind": "nail",
+     "colour": "#cd967a"
+    }
+   }
   }
  ],
  "wear": [
