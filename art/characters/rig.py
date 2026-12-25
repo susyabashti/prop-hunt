@@ -274,57 +274,6 @@ def lift(ao, objects, dz):
     ao.data.transform(m)
 
 
-FPS = 30
-AX = dict(X=(1, 0, 0), Y=(0, 1, 0), Z=(0, 0, 1))
-
-
-def idle(ao, stand, seconds=4.0, energy=1.0, faces=()):
-    """Breathing, a slow shift of weight, a small look around and two blinks, on top of the way the person stands."""
-    X, Y, Z = AX["X"], AX["Y"], AX["Z"]
-    n = int(seconds * FPS)
-    k = energy
-    bpy.context.scene.render.fps = FPS
-    for f in range(0, n + 1, 5):
-        a = 2 * np.pi * f / n
-        br, sh = np.sin(2 * a), np.sin(a)
-        add = {
-            "pelvis": [(Y, 0.6 * sh * k)], "spine_01": [(X, 0.6 * br), (Y, -0.6 * sh * k)], "spine_03": [(X, -1.2 * br), (Z, -1.2 * sh * k)],
-            "neck_01": [(X, 0.6 * br)], "head": [(X, 0.7 * np.sin(2 * a - 0.6)), (Z, 3.0 * np.sin(a - 0.5) * k), (Y, 0.9 * np.cos(a) * k)],
-            "thigh_l": [(Y, -0.6 * sh * k)], "thigh_r": [(Y, -0.6 * sh * k)],
-        }
-        for s, sx in (("l", 1), ("r", -1)):
-            add["clavicle_" + s] = [(Y, -sx * 0.7 * br)]
-            add["upperarm_" + s] = [(Y, -sx * (0.4 + 0.9 * br)), (X, 1.0 * np.sin(2 * a - 0.8))]
-            add["lowerarm_" + s] = [(X, 1.6 * np.sin(2 * a - 1.2))]
-            add["hand_" + s] = [(X, 1.5 * np.sin(2 * a - 1.7))]
-        t = {q: stand.get(q, []) + add.get(q, []) for q in {**stand, **add}}
-        pose(ao, t)
-        for q in t:
-            ao.pose.bones[q].keyframe_insert("rotation_quaternion", frame=f + 1)
-    push(ao, "idle")
-    for o in faces:
-        sk = o.data.shape_keys
-        for kb in sk.key_blocks[1:]:
-            # every expression is written, resting at 0, so nothing is left hanging
-            for f in (1, n + 1):
-                kb.value = 0
-                kb.keyframe_insert("value", frame=f)
-        kb = sk.key_blocks["blink"]
-        for f0 in (int(n * 0.30), int(n * 0.82)):
-            for df, v in ((-3, 0), (0, 1), (1, 1), (5, 0)):
-                kb.value = v
-                kb.keyframe_insert("value", frame=f0 + df)
-        kb.value = 0
-        push(sk, "idle")
-
-
-def push(owner, name):
-    tr = owner.animation_data.nla_tracks.new()
-    tr.name = name
-    tr.strips.new(name, 1, owner.animation_data.action)
-    owner.animation_data.action = None
-
-
 def export(path, objects):
     for o in bpy.context.view_layer.objects:
         o.select_set(o in objects)
