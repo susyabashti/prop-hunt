@@ -9,6 +9,7 @@
 #include <mutex>
 #include <random>
 
+#import "app/interface_host.h"
 #include "metal/pictures.h"
 #import "metal/renderer.h"
 #include "scene/puppet.h"
@@ -273,6 +274,48 @@ bool save_png(id<MTLDevice> device, id<MTLTexture> texture, NSString* path) {
     return ok;
 }
 
+// The time of day that goes with a screen.
+Phase light_for(const HudState& hud) {
+    if (!hud.in_match) return Phase::kHiding;
+    return hud.stage == Stage::kHiding ? Phase::kHiding : hud.stage == Stage::kFrenzy ? Phase::kFinalFrenzy : Phase::kActiveHunt;
+}
+
+// Pictures of the interface: one screen by name, or "all" into a folder.
+int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, Renderer& renderer, Scene& scene, id<MTLDevice> device, id<MTLTexture> target) {
+    const std::string which = option(args, "--screen", "main");
+    const bool all = which == "all";
+    const std::vector<std::string> names = all ? SampleMatch::scenes() : std::vector<std::string>{which};
+    Settings& s = host.interface().settings;
+    s.text_size = std::stoi(option(args, "--text-size", "0"));
+    s.solid_panels = has_option(args, "--solid");
+    const float2 pixels(float(target.width), float(target.height));
+    for (const std::string& name : names) {
+        if (!host.sample().set_scene(name, host.interface(), true)) {
+            fprintf(stderr, "There is no screen called %s. Use one of:", name.c_str());
+            for (const std::string& n : SampleMatch::scenes()) fprintf(stderr, " %s", n.c_str());
+            fprintf(stderr, "\n");
+            return 1;
+        }
+        if (!has_option(args, "--phase")) scene.daylight.set(light_for(host.sample().hud()));
+        const float time = 2;
+        animate(scene, time);
+        for (int i = 0; i < 50; ++i)
+            @autoreleasepool {
+                host.update(1 / 60.f, pixels);
+                const CameraPose pose = host.interface().wants_menu_scene() ? host.interface().menu_camera() : tour(std::stof(option(args, "--at", "0.3")));
+                renderer.draw(scene, pose, time, target, nil, nullptr);
+            }
+        renderer.wait_until_idle();
+        const std::string to = option(args, "--screenshot", "screenshot.png"), path = all ? to + "/" + name + ".png" : to;
+        if (!save_png(device, target, @(path.c_str()))) {
+            fprintf(stderr, "Could not write %s\n", path.c_str());
+            return 1;
+        }
+    }
+    printf("Wrote %zu %s.\n", names.size(), names.size() == 1 ? "picture" : "pictures");
+    return 0;
+}
+
 }  // namespace
 
 bool run_offscreen(const std::vector<std::string>& args, int& code) {
@@ -325,6 +368,23 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     d.storageMode = MTLStorageModePrivate;
     id<MTLTexture> target = [device newTextureWithDescriptor:d];
 
+    std::unique_ptr<InterfaceHost> host;
+    if (has_option(args, "--screen")) {
+        if (!(host = InterfaceHost::create(device, MTLPixelFormatBGRA8Unorm, error))) {
+            fprintf(stderr, "%s\n", error.c_str());
+            return true;
+        }
+        renderer->set_overlay(host->overlay());
+        if (shot) {
+            code = picture_screens(args, *host, *renderer, scene, device, target);
+            return true;
+        }
+        if (!host->sample().set_scene(option(args, "--screen", "hunter-hunt"), host->interface(), true)) {
+            fprintf(stderr, "There is no screen with that name\n");
+            return true;
+        }
+    }
+
     if (check) {
         code = light_matches(*renderer, scene, device, target) ? 0 : 1;
         return true;
@@ -376,6 +436,7 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
             const auto started = std::chrono::steady_clock::now();
             float progress = solo ? float(i - flowing) / float(alone) : float(std::max(i, 0)) / float(flowing), time = float(i + warm_up) / 120.f;
             animate(scene, time);
+            if (host) host->update(1 / 120.f, {float(w), float(h)});
             try_out.update(scene, tour(progress), 1.f / 120);
             if (try_out.hands && try_out.hands->ready()) try_out.hands->reload();  // Always busy, so the time includes it.
             const double animated_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();

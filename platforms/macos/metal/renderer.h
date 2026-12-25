@@ -25,6 +25,14 @@ struct FrameTiming {
     uint64_t shadow_triangles = 0;
 };
 
+// Something drawn over the finished picture, inside the last pass. `blurred` holds the bloom pass's
+// small blurred copies of the scene, `frame` the GpuFrame, and `slot` counts frames in flight.
+class Overlay {
+public:
+    virtual ~Overlay() = default;
+    virtual void draw(id<MTLRenderCommandEncoder> pass, id<MTLTexture> blurred, id<MTLBuffer> frame, uint32_t slot) = 0;
+};
+
 class Renderer {
 public:
     // `output` is the pixel format of the textures passed to draw().
@@ -35,6 +43,7 @@ public:
     // Draws one frame. `drawable` is shown when the frame is ready, or pass nil to only draw.
     virtual void draw(const Scene& scene, const CameraPose& pose, float seconds, id<MTLTexture> target,
                       id<CAMetalDrawable> drawable, std::function<void(const FrameTiming&)> done) = 0;
+    virtual void set_overlay(Overlay* overlay) = 0;  // Must outlive the renderer. Null for none.
     virtual void wait_until_idle() = 0;
     virtual double bake_seconds() const = 0;
 };
