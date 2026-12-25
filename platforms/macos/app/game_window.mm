@@ -532,8 +532,10 @@ using namespace ph;
     Scene& scene = session ? world->scene : *_scene;
     Renderer& renderer = session ? *world->renderer : *_renderer;
     if (session) {
-        world->show->field_of_view = _interface->interface().settings.field_of_view;
-        world->show->reduce_motion = _interface->interface().settings.reduce_motion;
+        const Settings& settings = _interface->interface().settings;
+        world->show->field_of_view = settings.field_of_view;
+        world->show->reduce_motion = settings.reduce_motion;
+        world->show->shake = settings.reduce_motion ? 0 : settings.camera_shake;
         world->show->update(scene, *session, passed, [&](const Scene& s, uint32_t image) { return world->renderer->in_full(s, image); });
         if (GameAudio* const audio = _interface->audio())
             for (const Clutter::Knock& k : world->show->take_knocks()) audio->match().knock(k.at, k.material, k.speed, k.grams);

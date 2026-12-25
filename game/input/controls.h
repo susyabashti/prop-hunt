@@ -98,6 +98,12 @@ struct ControlState {
     bool is_pressed(Action a) const { return pressed[size_t(a)]; }
 };
 
+// What aim help does to the right stick of a controller during one frame. play/aim_help.h works it out.
+struct StickHelp {
+    float slow = 1;                  // It turns at this share of its speed, unless it is pushed all the way.
+    float2 follow;                   // Radians to turn along while a stick is held. Like ControlState::turn.
+};
+
 class ControlReader {
 public:
     Bindings bindings = standard_bindings();
@@ -105,7 +111,7 @@ public:
 
     void handle(const InputEvent& e);
     // Everything since the last call. `seconds` is the time that passed, for the sticks.
-    ControlState take(float seconds, bool as_prop, bool aiming = false);
+    ControlState take(float seconds, bool as_prop, bool aiming = false, const StickHelp& help = {});
     void let_go();                   // Drops everything held, for example when a menu opens.
     Device last_device() const { return device_; }
     void set_last_device(Device d) { device_ = d; }
