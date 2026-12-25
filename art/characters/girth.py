@@ -95,9 +95,9 @@ def sized(shape, body, size, steps=6):
     """The person with this shape and these sizes. What was found is kept, because every piece of clothing asks for it again."""
     import where
     key = hashlib.sha1(json.dumps([shape, body, size, SHAPES], sort_keys=True).encode()).hexdigest()[:16]
-    f = where.out("sizes", key + ".json")
-    if os.path.exists(f):
-        return human.Human(shape=json.load(open(f)), **body)
+    kept = where.out("sizes", key + ".json")
+    if os.path.exists(kept):
+        return human.Human(shape=json.load(open(kept)), **body)
     rows = list(size)
 
     def with_(w):
@@ -114,13 +114,20 @@ def sized(shape, body, size, steps=6):
     e = error(w)
     J = np.stack([(error(d) - e) / 0.25 for d in np.eye(len(rows)) * 0.25], 1)
     for _ in range(steps):
-        w = w - np.linalg.solve(J.T @ J + 1e-5 * np.eye(len(rows)), J.T @ e)
-        e = error(w)
+        d = np.linalg.solve(J.T @ J + 1e-5 * np.eye(len(rows)), J.T @ e)
+        for much in (1, 0.5, 0.25):  # a shorter step where the full one overshoots
+            v = w - d * much
+            f = error(v)
+            if (f ** 2).sum() < (e ** 2).sum():
+                break
+        else:
+            break
+        w, e = v, f
         if np.abs(e).max() < 0.004:
             break
     if np.abs(e).max() > 0.03:
         print("sizes missed:", {r: round(float(100 * q), 1) for r, q in zip(rows, e) if abs(q) > 0.01}, "%", flush=True)
-    json.dump(with_(w), open(f, "w"), indent=1)
+    json.dump(with_(w), open(kept, "w"), indent=1)
     return human.Human(shape=with_(w), **body)
 
 

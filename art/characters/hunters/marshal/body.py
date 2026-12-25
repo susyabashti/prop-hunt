@@ -3,7 +3,7 @@ from girth import sized
 
 BODY = dict(tall=1.80, gender=1.0, age=0.76, muscle=0.95, weight=0.64, ideal=0.80, height=0.55, race={"caucasian": 1.0})
 # round each part in centimetres, relaxed (girth.py shows them next to people of the real world)
-SIZE = {"neck": 44, "shoulders": 55, "chest": 115, "waist": 92, "hips": 104, "upper arm": 40, "forearm": 33.5, "wrist": 19, "palm": 9.8, "hand": 19.4,
+SIZE = {"neck": 44, "shoulders": 55, "chest": 115, "waist": 92, "hips": 104, "upper arm": 40, "forearm": 33.5, "wrist": 19, "palm": 9.5, "hand": 19.8,
         "thigh": 63, "knee": 40.5, "calf": 42, "ankle": 25}
 SHAPE = {
     "head/head-oval": 0.30, "head/head-rectangular": 0.20, "head/head-fat": -0.30, "head/head-back-scale-depth": 0.10,

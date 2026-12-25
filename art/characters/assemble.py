@@ -53,9 +53,10 @@ def lighter(x, F, count, name="low"):
 class Piece:
     """One garment. x, F: game mesh. hi: dict with the detailed surface (x, F, N and any values per point)."""
 
-    def __init__(self, name, x, F, hi, panels, paint, scale=1.0, glue=(), W=None, bone=None):
+    def __init__(self, name, x, F, hi, panels, paint, scale=1.0, glue=(), W=None, bone=None, N=None):
         self.name, self.x, self.F, self.hi, self.paint, self.scale, self.W, self.bone = name, np.asarray(x, float), tris(F), hi, paint, scale, W, bone
         self.panel = np.asarray(panels)  # number per triangle
+        self.N = N  # normals of the points, where it has to meet another mesh without a visible seam
         self.glue = {frozenset(q) for q in glue}  # neighbouring panels that stay joined on the sheet
         assert len(self.panel) == len(self.F), name
 
@@ -118,7 +119,13 @@ def unwrap(pieces, name, margin=0.004, res=2048):
     bpy.ops.object.mode_set(mode="OBJECT")
     me.shade_smooth()
     # Large triangles count more: a sliver folded under the rest must not turn the surface away.
-    me.normals_split_custom_set_from_vertices(c.normals(X, F).tolist())
+    n = c.normals(X, F)
+    m = 0
+    for p in pieces:
+        if p.N is not None:
+            n[m:m + len(p.x)] = p.N
+        m += len(p.x)
+    me.normals_split_custom_set_from_vertices(n.tolist())
     return o, S, L
 
 
@@ -242,6 +249,7 @@ def paint(o, S, L, pieces, res):
             seam = straight(seam)
             d = [cKDTree(q).query(P[m], workers=4)[0].astype(np.float32) if len(q) else np.full(m.sum(), 9, np.float32) for q in (hem, seam)]
             t = Texels(P[m], p, None, lid[m] - p0)
+            t.at, t.res = m, res  # where these texels are on the sheet, for painters that draw lines on it
             t.hem, t.seam, t.edge = d[0], d[1], np.minimum(*d)
             r = p.paint(t)
             N[m], color[m], rough[m], metal[m], height[m] = t.N, r["color"], r["rough"], r.get("metal", 0), r.get("height", 0)

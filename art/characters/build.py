@@ -21,6 +21,7 @@ import head as game
 import pbd
 import rig
 import skel
+import skinpaint
 import where
 
 T0 = time.time()
@@ -80,17 +81,22 @@ def build(who, size=2048, fast=False):
     wear = []
     for k, (o, ps, m) in sheets.items():
         o.name = o.data.name = f"{who}-{k}"
-        o.data.materials.append(rig.material(f"{who}-{k}", m["color"], m["normal"], m["rough"], m["metal"]))
+        o.data.materials.append(rig.material(f"{who}-{k}", m["color"], m["normal"], m["rough"], None if k == "skin" else m["metal"], skin=k == "skin"))
         rig.weigh(o, ao, rig.piece_weights(ps, names), names)
         wear.append(o)
 
     # head with bare forearms, eyes, teeth and tongue
-    o, use, m, _ = game.head(H, size, B, lash=hair.lashes(H)[0], **look.SKIN)
+    body = getattr(H, "bare", None)  # the skin of a bare chest, which goes on under the neck
+    o, use, m, _ = game.head(H, size, B, body=body, lash=hair.lashes(H)[0], **look.SKIN)
     o.data.materials.append(rig.material(f"{who}-head", m["color"], m["normal"], m["rough"], skin=True))
     hat = where.load(who, "hat")
     if hat:
         use = use[under_hat(o, hat, me.HAT_ROW)]
     rig.weigh(o, ao, W[use], names)
+    if body:  # the edge of the head stays on the body, whatever the face does
+        still = skinpaint.step(0.004, 0.040, body.line.query(rig.points(o))[0])[:, None]
+        for d in D.values():
+            d[use] *= still
     eye = face.sheet(game.eye_texture(**look.EYES), **getattr(look, "TEETH", {}))
     wet = rig.material(f"{who}-eyes", eye, rough=np.where(np.arange(eye.shape[1])[None] * 2 < eye.shape[1], 0.25, 0.45).repeat(eye.shape[0], 0).astype(np.float32), coat=1.0)
     parts, move = [o], [{k: d[use] for k, d in D.items()}]
@@ -131,7 +137,8 @@ def build(who, size=2048, fast=False):
     count = {q.name: sum(len(p.vertices) - 2 for p in q.data.polygons) for q in every}
     say("triangles", sum(count.values()), count)
     if not fast:
-        for n, a in {**rig.occlusion([head], reach=0.10, floor=0.42), **rig.occlusion(wear, both=True)}.items():
+        flesh, cloth_ = [head, *(q for q in wear if q.name.endswith("-skin"))], [q for q in wear if not q.name.endswith("-skin")]
+        for n, a in {**rig.occlusion(flesh, reach=0.10, floor=0.42), **rig.occlusion(cloth_, both=True)}.items():
             if n.endswith("-eyes"):  # teeth are only seen in an open mouth, and the bake sees it closed
                 n2 = a.shape[1] // 2
                 a[:, n2:] = np.where(np.arange(a.shape[0])[:, None] < 0.24 * a.shape[0], 0.40, 0.70)
