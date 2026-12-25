@@ -166,8 +166,9 @@ class Hand:
 class Fit:
     """One hand on one weapon. `solids` is all it must stay out of."""
 
-    def __init__(self, hand, solids, start, trigger=None):
-        self.h, self.solids, self.trigger = hand, solids, trigger
+    def __init__(self, hand, solids, start, trigger=None, arms=()):
+        """arms: where the forearm points when the weapon is held in different ways, seen from the weapon."""
+        self.h, self.solids, self.trigger, self.arms = hand, solids, trigger, np.reshape(arms, (-1, 3))
         self.wrist0 = np.asarray(start[0], float)
         self.D0 = np.stack([start[1][n] for n in hand.bones])
         rng = np.random.default_rng(1)
@@ -227,6 +228,8 @@ class Fit:
         r.append(x * calm)
         # A joint does not bend backwards, nor further than it can.
         flex = []
+        for along, aside in self.wrists(D[0]):
+            flex += [0.13 * max(along - 50, 0), 0.13 * max(abs(aside) - 25, 0)]
         for k in range(4):
             u = [D[3 * k + i] @ e for i, e in ((1, unit(self.h.rest[3 * k + 2] - self.h.rest[3 * k + 1])), (2, unit(self.h.rest[3 * k + 3] - self.h.rest[3 * k + 2])), (3, unit(self.h.b.R0[self.h.bones[3 * k + 3]][:, 1])))]
             ax = D[3 * k + 1] @ self.h.across * self.closes
@@ -235,6 +238,12 @@ class Fit:
                 flex.append(max(ang - most, 0) * 0.3 + max(-4 - ang, 0) * 0.3)
         r.append(flex)
         return np.concatenate([np.ravel(q) for q in r])
+
+    def wrists(self, H):
+        """How far the wrist is bent in all, and how far of that to the side, for every way to hold the weapon."""
+        a = self.arms @ H
+        side = unit(self.h.across - self.h.along * (self.h.across @ self.h.along))
+        return np.degrees(np.stack([np.arccos(np.clip(a @ self.h.along, -1, 1)), np.arcsin(np.clip(a @ side, -1, 1))], 1))
 
     def solve(self, rounds=40):
         def slopes(x):
@@ -264,14 +273,14 @@ class Fit:
         return deep, touch, off
 
 
-def closed(body, path, hold, start, kind, cache=os.path.join(HERE, "build", "holds"), tell=False):
-    """Both hands of a Hunter on a weapon. start: the holds as grasp() gives them. Kept in `cache`, as it takes a while."""
+def closed(body, path, hold, start, kind, arms, cache=os.path.join(HERE, "build", "holds"), tell=False):
+    """Both hands of a Hunter on a weapon. start: the holds as grasp() gives them. arms: see Fit, for each side. Kept in `cache`, as it takes a while."""
     v, f = mesh(path)
     gun = os.path.basename(path)[:-4]
     sides = "rl" if kind in ("long", "pistol") else "r"
     hands = {s: Hand(body, s) for s in sides}
     key = hashlib.sha1(open(__file__, "rb").read())
-    for a in (v, *(q for s in sides for q in (hands[s].v, hands[s].w, start[s][0], *start[s][1].values()))):
+    for a in (v, *(q for s in sides for q in (hands[s].v, hands[s].w, start[s][0], *start[s][1].values(), arms[s]))):
         key.update(np.round(np.asarray(a, float), 5).tobytes())
     kept = os.path.join(cache, f"hands-{key.hexdigest()[:20]}.npz")
     if os.path.exists(kept) and not tell:
@@ -287,7 +296,7 @@ def closed(body, path, hold, start, kind, cache=os.path.join(HERE, "build", "hol
             D = np.stack([out["r"][1][n] for n in hands["r"].bones])
             solids.append(Solid(hands["r"].shape(D, out["r"][0]), hands["r"].f, middle, fine=0.004, clean=True))
         trigger = hold.trigger() if s == "r" and kind in ("long", "pistol") else None
-        fits[s] = Fit(hand, solids, start[s], trigger)
+        fits[s] = Fit(hand, solids, start[s], trigger, arms[s])
         out[s] = fits[s].solve()
     np.savez(kept, **{s: np.stack(list(out[s][1].values())) for s in sides}, **{s + "-wrist": out[s][0] for s in sides})
     return (out, fits) if tell else out

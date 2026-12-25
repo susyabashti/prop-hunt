@@ -83,16 +83,24 @@ class Weapon:
         """path: the weapon as others see it. The hands are closed on that one, see clasp.py."""
         self.b, self.h, self.kind, self.stand = body, hold, kind, stand
         self.drawn = {s: grasp(body, s, hold.hand(s)) for s in "lr"}
-        self.hands = {**self.drawn, **clasp.closed(body, path, hold, self.drawn, kind)} if path else self.drawn
         self.size = body.hip / 0.987
         self.gun, self.blade, self.reach, self.slip = kind == "long", -22, 8, 0.0
-        if self.gun:
-            # Turn the chest further, then bring the hand back along the weapon, until the left arm is long enough.
-            while self.aim(0).far > 0.985 and self.slip < 0.10:
-                if self.blade > -38:
-                    self.blade, self.reach = self.blade - 2, self.reach + 1.2
-                else:
-                    self.slip += 0.005
+        self.pump = "pump" in hold.at  # The hand comes to such a stock from above, so the elbow stands further out.
+        self.hands = self.drawn
+        self.settle()
+        if path:
+            held = [self.aim(), self.ready()] if kind in ("long", "pistol") else []
+            arms = {s: [P.D["weapon"].T @ unit(P.D["lowerarm_" + s] @ body.offset("lowerarm_" + s, "hand_" + s)) for P in held] for s in "lr"}
+            self.hands = {**self.drawn, **clasp.closed(body, path, hold, self.drawn, kind, arms)}
+            self.settle()
+
+    def settle(self):
+        """Turn the chest further, then bring the hand back along the weapon, until the left arm is long enough."""
+        while self.gun and max(self.aim(p).far for p in (-80, -40, 0, 80)) > 0.985 and self.slip < 0.10:
+            if self.blade > -38:
+                self.blade, self.reach = self.blade - 2, self.reach + 1.2
+            else:
+                self.slip += 0.005
 
     def left(self, clip, t):
         """The left hand in a clip. As long as it holds the weapon in its usual way, it is closed on it as in the calm hold."""
@@ -125,7 +133,7 @@ class Weapon:
         eye = place("eye_r") if gun else 0.5 * (place("eye_r") + place("eye_l"))
         R = look(pitch + (2.2 if gun else 9.0) * kick)
         line, sight = R @ FRONT, self.h.socket("sight")
-        elbows = dict(left=(0.45, -1, 0.0), right=(-0.75, -0.8, -0.1) if gun else (-0.5, -1, 0))
+        elbows = dict(left=(0.7, -1, 0.0), right=(-1.5, -0.65, -0.1) if self.pump else (-1.2, -0.75, -0.1)) if gun else dict(left=(0.6, -1, 0), right=(-0.6, -1, 0))
         if gun:
             # Sights at the height of the eye, stock just inside the shoulder.
             butt = place("upperarm_r") * 0.62 + place("neck_01") * 0.38 + C @ np.array([0, -0.045, 0.085]) * self.size
@@ -140,20 +148,27 @@ class Weapon:
             near, far = (d, far) if P.far < 0.955 else (near, d)
         return self.both(P, (R, eye + line * (near - 0.05 * kick) - R @ sight), C, **elbows, hands=hands)
 
-    def carried(self, turned, at, chest, head=(-2, 0), hands=None, elbows=((0.55, -1, -0.1), (-0.7, -1, -0.25)), only="lr", P=None):
+    def carried(self, turned, at, chest, head=(-2, 0), hands=None, elbows=None, only="lr", P=None):
         """Held in front of the body: how the weapon is turned and where its grip is, seen from the chest."""
         P = P or self.stand()
+        elbows = elbows or ((0.55, -1, -0.1), (-1.4, -0.3, -0.25) if self.pump else (-0.8, -1, -0.25))
         C = look(*chest)
         trunk(self.b, P, C, look(*head))
         shoulders(P, C, (7, 1), (3, 1))
         R = C @ look(*turned)
         n = self.b.place(P, "neck_01")
-        return self.both(P, (R, n + C @ np.asarray(at, float) * self.size - R @ self.h.socket("grip")), C, *elbows, only=only, hands=hands)
+        at = n + C @ np.asarray(at, float) * self.size - R @ self.h.socket("grip")
+        if self.gun and "l" in only and not hands:
+            # A long weapon comes closer until the left hand reaches it.
+            arm = self.b.length("upperarm_l", "lowerarm_l") + self.b.length("lowerarm_l", "hand_l")
+            to = self.b.place(P, "upperarm_l") - (R @ (self.hands["l"][0] - [0, 0, self.slip]) + at)
+            at = at + unit(to) * max(np.linalg.norm(to) - 0.975 * arm, 0)
+        return self.both(P, (R, at), C, *elbows, only=only, hands=hands)
 
     @property
     def rest(self):
         """The resting hold: turn of the weapon, place of its grip, chest."""
-        return ((-24, 30, -8), (-0.085, -0.30, 0.235), (-4, -14)) if self.gun else ((-38, 8, 0), (-0.015, -0.33, 0.30), (-3, -4))
+        return ((-24, 30, -8), (-0.085, -0.30, 0.235), (-4, -14)) if self.gun else ((-32, 8, 0), (-0.015, -0.33, 0.39), (-3, -4))
 
     def ready(self):
         return self.carried(*self.rest)
