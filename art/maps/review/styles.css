@@ -78,6 +78,7 @@ ul { margin: 8px 0 0; padding-inline-start: 20px; }
   #stage:has(#stick:not([hidden])) #caption { bottom: 262px; }
   #spots { max-width: 100%; overflow-x: auto; scrollbar-width: none; }      /* More places than fit side by side: swipe. */
   #spots button { flex: none; padding-inline: 12px; white-space: nowrap; }
+  #spots ~ button { padding-inline: 11px; font-size: 14px; }
 }
 
 /* The finished map's page. */
