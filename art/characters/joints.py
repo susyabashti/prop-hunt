@@ -208,7 +208,7 @@ def whole(v, faces, place):
 
 def over_arm(v, W, faces, names, place, reach, loose):
     """A shawl lies on the sleeves. In front of the armpit it has to go with the arm, or the arm comes through it when it reaches forward.
-    place: a point of the shawl. reach: how far from a sleeve that ends. loose: how much further out it lies there. In metres."""
+    place: a point of the shawl. reach: how far from a sleeve that ends. loose: how much further out it lies there, and how far the dress gives way. In metres."""
     if np.linalg.norm(v - place, axis=1).min() > 0.02:
         return v, W  # Gloves and skin have none.
     shawl = whole(v, faces, place)
@@ -219,7 +219,10 @@ def over_arm(v, W, faces, names, place, reach, loose):
     much = (ramp(-d[:, 0], -0.6 * reach, 0.8 * reach) * ramp(v[shawl, 2], 0.075, 0.07) * ramp(v[shawl, 1], place[1] - 0.08, 0.07))[:, None]  # Not at the back and the hem, which stay on the chest.
     v, W = v.copy(), W.copy()
     W[shawl] = W[shawl] * (1 - much) + np.einsum("ni,nij->nj", share, W[sleeve][k]) * much
-    v[shawl] += np.stack([0.4 * np.sign(v[shawl, 0]), 0 * d[:, 0], 0.92 + 0 * d[:, 0]], 1) * 4 * much * (1 - much) * loose
+    out = np.stack([0.4 * np.sign(v[:, 0]), 0 * v[:, 0], 0.92 + 0 * v[:, 0]], 1)
+    v[shawl] += (out * loose)[shawl] * 4 * much * (1 - much)
+    under = ~shawl * (1 - ramp(np.linalg.norm(np.abs(v) - (place[0] + 0.01, place[1] - 0.05, place[2] - 0.03), axis=1), 0.055, 0.05))
+    v -= out * 1.8 * loose * under[:, None]  # Where the shawl folds as the arm goes down, the dress makes room.
     return v, W
 
 
