@@ -65,6 +65,9 @@ ControlState InterfaceHost::update(float seconds, float2 pixels) {
     for (const Request& r : ui.take_requests()) {
         if (r.what == Request::What::kSettingsChanged || r.what == Request::What::kLoadoutChanged) save_settings();
         if (r.what == Request::What::kQuit && quit) quit();
+        NSPasteboard* clipboard = NSPasteboard.generalPasteboard;
+        if (r.what == Request::What::kCopyInvite) [clipboard clearContents], [clipboard setString:@(r.text.c_str()) forType:NSPasteboardTypeString];
+        if (r.what == Request::What::kPaste) ui.enter_text([clipboard stringForType:NSPasteboardTypeString].UTF8String ?: "");
         sample_->answer(r, ui);
     }
     return controls;

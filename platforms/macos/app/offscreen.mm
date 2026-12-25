@@ -301,11 +301,14 @@ int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, R
             return 1;
         }
         if (!has_option(args, "--phase")) scene.daylight.set(light_for(host.sample().hud()));
+        // Any controller button changes the hints. This one does nothing in the menus.
+        if (has_option(args, "--controller")) host.interface().handle({.what = InputEvent::What::kPress, .key = Key::kPadL3});
         const float time = 2;
         animate(scene, time);
         for (int i = 0; i < 50; ++i)
             @autoreleasepool {
                 host.update(1 / 60.f, pixels);
+                if (i < 38) continue;  // The interface has to settle. The world does not.
                 const CameraPose pose = host.interface().wants_menu_scene() ? host.interface().menu_camera() : tour(std::stof(option(args, "--at", "0.3")));
                 renderer.draw(scene, pose, time, target, nil, nullptr);
             }

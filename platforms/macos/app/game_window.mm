@@ -23,6 +23,7 @@ using namespace ph;
 @property(nonatomic) BOOL menus;               // The pointer is needed, so clicks go to the interface.
 @property(nonatomic) BOOL leavesCursorAlone;   // For tests, so they never take the real cursor.
 @property(nonatomic, copy) void (^tell)(const InputEvent&);
+@property(nonatomic, copy) void (^typed)(NSString*);  // Letters as the player's own keyboard makes them, or pasted text.
 - (void)capture;
 - (void)letGo;
 @end
@@ -124,7 +125,14 @@ using namespace ph;
     [self say:InputEvent::What::kPress key:key repeat:NO];
     [self say:InputEvent::What::kRelease key:key repeat:NO];
 }
-- (void)keyDown:(NSEvent*)event { [self say:InputEvent::What::kPress key:key_for(event.keyCode) repeat:event.isARepeat]; }
+- (void)keyDown:(NSEvent*)event {
+    [self say:InputEvent::What::kPress key:key_for(event.keyCode) repeat:event.isARepeat];
+    if (_typed && !(event.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl))) _typed(event.characters);
+}
+- (void)paste:(id)sender {
+    NSString* text = [NSPasteboard.generalPasteboard stringForType:NSPasteboardTypeString];
+    if (text && _typed) _typed(text);
+}
 - (void)keyUp:(NSEvent*)event { [self say:InputEvent::What::kRelease key:key_for(event.keyCode) repeat:NO]; }
 - (void)flagsChanged:(NSEvent*)event {
     const std::pair<NSEventModifierFlags, ph::Key> keys[] = {
@@ -253,6 +261,7 @@ using namespace ph;
     _interface->quit = [] { [NSApp terminate:nil]; };
     InterfaceHost* interface = _interface.get();
     _view.tell = ^(const InputEvent& e) { interface->handle(e); };
+    _view.typed = ^(NSString* text) { interface->interface().enter_text(text.UTF8String ?: ""); };
     _view.menus = YES;
     [_loading removeFromSuperview];
     PlayerState start;
@@ -270,6 +279,52 @@ using namespace ph;
 }
 
 // Sends real events through the window and checks the game responds. Does not touch the user's cursor.
+// Goes round the menus with real clicks and keys, starting from Pause. Says where it stopped, or nothing.
+- (const char*)walkMenus {
+    Interface& ui = _interface->interface();
+    auto frames = [self] {
+        for (int i = 0; i < 30; ++i) [self readInputFor:kStepSeconds];
+    };
+    auto click = [&](float x, float y) {  // Where it is on the 1440 x 900 drawing of the screen.
+        const NSSize size = self->_view.bounds.size;
+        const CGFloat s = fmin(size.width / 1440, size.height / 900);
+        const NSPoint at = NSMakePoint(size.width / 2 + (x - 720) * s, size.height / 2 - (y - 450) * s);
+        for (NSEventType type : {NSEventTypeMouseMoved, NSEventTypeLeftMouseDown, NSEventTypeLeftMouseUp}) {
+            NSEvent* e = [NSEvent mouseEventWithType:type location:at modifierFlags:0 timestamp:0 windowNumber:self->_window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
+            if (type == NSEventTypeMouseMoved) [self->_view mouseMoved:e];
+            else if (type == NSEventTypeLeftMouseDown) [self->_view mouseDown:e];
+            else [self->_view mouseUp:e];
+            [self readInputFor:kStepSeconds];
+        }
+        frames();
+    };
+    auto type = [&](unsigned short code, NSString* text) {
+        for (NSEventType t : {NSEventTypeKeyDown, NSEventTypeKeyUp})
+            [self->_window sendEvent:[NSEvent keyEventWithType:t location:NSZeroPoint modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:self->_window.windowNumber
+                                                 context:nil characters:text charactersIgnoringModifiers:text isARepeat:NO keyCode:code]];
+        [self readInputFor:kStepSeconds];
+    };
+    frames();
+    click(720, 498);
+    if (ui.screen() != Screen::kSettings) return "clicking Settings in Pause";
+    type(kVK_Escape, @"\x1b"), frames();
+    if (ui.screen() != Screen::kPause) return "Escape back to Pause";
+    click(720, 592);
+    if (ui.screen() != Screen::kMain) return "clicking Leave match";
+    click(214, 386);
+    if (ui.screen() != Screen::kPlay) return "clicking Play";
+    click(66, 64);
+    if (ui.screen() != Screen::kMain) return "clicking the back arrow";
+    type(kVK_ANSI_P, @"p"), frames();
+    if (!ui.dialog_open()) return "P for friends";
+    click(560, 356);  // Join with a code.
+    if (!ui.wants_text()) return "clicking Join with a code";
+    // Where a letter sits differs between keyboards, so only the letter itself counts.
+    for (int i = 0; i < 24; ++i) type(kVK_ANSI_A, [@"K7QF2MXA9PTD4WHB8JRC5NVE" substringWithRange:NSMakeRange(NSUInteger(i), 1)]);
+    type(kVK_Return, @"\r"), frames();
+    return ui.dialog_open() ? "typing a code and Return" : nullptr;
+}
+
 - (void)runInputTest {
     auto key = [self](NSEventType type, unsigned short code, NSString* text) {
         [self->_window sendEvent:[NSEvent keyEventWithType:type location:NSZeroPoint modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:self->_window.windowNumber
@@ -330,10 +385,12 @@ using namespace ph;
     const bool size_ok = size.width == 1100 * scale && size.height == 700 * scale, esc_ok = !_view.captured;
     printf("walk %s (%.2f m), look %s (%.3f rad), jump %s (%.2f m), resize %s (%.0fx%.0f), light menu %s, escape %s, pause %s\n", walk_ok ? "ok" : "FAILED", walked, turn_ok ? "ok" : "FAILED", turned,
            jump_ok ? "ok" : "FAILED", height, size_ok ? "ok" : "FAILED", size.width, size.height, light_ok ? "ok" : "FAILED", esc_ok ? "ok" : "FAILED", pause_ok ? "ok" : "FAILED");
+    const char* stuck = [self walkMenus];
+    printf("menus %s %s\n", stuck ? "FAILED at" : "ok", stuck ? stuck : "");
     fflush(stdout);
     [self stopDrawing];
     _renderer->wait_until_idle();
-    exit(walk_ok && turn_ok && jump_ok && size_ok && light_ok && esc_ok && pause_ok && hands_ok ? 0 : 1);
+    exit(!stuck && walk_ok && turn_ok && jump_ok && size_ok && light_ok && esc_ok && pause_ok && hands_ok ? 0 : 1);
 }
 
 // Safe to call more than once. Invalidating the same display link twice crashes inside QuartzCore.
@@ -515,6 +572,7 @@ using namespace ph;
     [app addItemWithTitle:@"Show All" action:@selector(unhideAllApplications:) keyEquivalent:@""];
     [app addItem:NSMenuItem.separatorItem];
     [app addItemWithTitle:[@"Quit " stringByAppendingString:name] action:@selector(terminate:) keyEquivalent:@"q"];
+    [add(@"Edit") addItemWithTitle:@"Paste" action:@selector(paste:) keyEquivalent:@"v"];
     NSMenu* view = add(@"View");
     NSMenuItem* full = [view addItemWithTitle:@"Enter Full Screen" action:@selector(toggleFullScreen:) keyEquivalent:@"f"];
     full.keyEquivalentModifierMask = NSEventModifierFlagCommand | NSEventModifierFlagControl;
