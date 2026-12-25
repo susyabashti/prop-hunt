@@ -4,7 +4,7 @@ import numpy as np
 import cloth as c
 import fingers
 import fit
-import gear
+import field
 import pbd
 import skel
 import where
@@ -20,7 +20,7 @@ def waist(B):
 
 
 def boots(H, B, body, bodies):
-    return gear.boots(H, tall=0.215, ease=0.0085)
+    return field.boots(H, tall=0.215, ease=0.0085)
 
 
 def gloves(H, B, body, bodies):
@@ -28,11 +28,11 @@ def gloves(H, B, body, bodies):
 
 
 def headband(H, B, body, bodies):
-    return gear.headband(H, low=13.5)
+    return field.headband(H, low=13.5)
 
 
 def trousers(H, B, body, bodies):
-    return gear.bloused(H, B, body, bodies, where.load("lookout", "boots"), waist(B), seed=74, roomy=1.45, blouse=0.17)
+    return field.bloused(H, B, body, bodies, where.load("lookout", "boots"), waist(B), seed=74, roomy=1.45, blouse=0.17)
 
 
 def armhole(m, B, grow=0.0):

@@ -4,7 +4,7 @@ from mathutils import Vector
 
 import cloth as c
 import fit
-import gear
+import field
 import pbd
 import shapes
 import skel
@@ -152,4 +152,4 @@ def gloves(H, B, body, bodies):
 
 
 def hat(H, B, body, bodies):
-    return gear.knit_cap(H)
+    return field.knit_cap(H)

@@ -1,6 +1,6 @@
 """What the Strongman wears, cut on the body and draped."""
 import fingers
-import gear
+import field
 import where
 
 ORDER = [[["boots", "gloves", "hat"]], [["trousers"]]]
@@ -12,7 +12,7 @@ def waist(B):
 
 
 def boots(H, B, body, bodies):
-    return gear.boots(H, tall=0.245, ease=0.0085)
+    return field.boots(H, tall=0.245, ease=0.0085)
 
 
 def gloves(H, B, body, bodies):
@@ -20,8 +20,8 @@ def gloves(H, B, body, bodies):
 
 
 def hat(H, B, body, bodies):
-    return gear.knit_cap(H)
+    return field.knit_cap(H)
 
 
 def trousers(H, B, body, bodies):
-    return gear.bloused(H, B, body, bodies, where.load("strongman", "boots"), waist(B), seed=61, roomy=1.3)
+    return field.bloused(H, B, body, bodies, where.load("strongman", "boots"), waist(B), seed=61, roomy=1.3)

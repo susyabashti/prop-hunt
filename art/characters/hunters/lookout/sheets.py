@@ -7,7 +7,7 @@ import bare
 import cloth as c
 import fingers
 import fit
-import gear
+import field
 import sew
 import shapes
 import skel
@@ -73,14 +73,14 @@ def pieces():
     H = look.person()
     B = skel.relaxed(H)
     trousers, boots, gloves, band, tank, vest = (where.load("lookout", k) for k in ("trousers", "boots", "gloves", "headband", "tank", "vest"))
-    o = gear.Outfit(H, B)
+    o = field.Outfit(H, B)
     skin = bare.Skin(H, B)
     H.bare = skin
     w, neck, pelvis, sh = lc.waist(B), B["neck_01"][1], B["pelvis"][1], B["upperarm_l"][1]
     names = o.names
     n = {k: i for i, k in enumerate(names)}
-    arm = [i for i, k in enumerate(names) if k.split("_")[0] in ("upperarm", "lowerarm", *gear.HAND)]
-    hand = [i for i, k in enumerate(names) if k.split("_")[0] in gear.HAND]
+    arm = [i for i, k in enumerate(names) if k.split("_")[0] in ("upperarm", "lowerarm", *field.HAND)]
+    hand = [i for i, k in enumerate(names) if k.split("_")[0] in field.HAND]
 
     def shows(p, q):
         if q[hand].sum() > 0.6:
@@ -102,12 +102,12 @@ def pieces():
     out = k - (H.joint("l-eye") + H.joint("r-eye")) / 2 - (0, 0.090, 0)
     out[2] = 0
     out /= np.linalg.norm(out)
-    side = np.cross(gear.UP, out)
+    side = np.cross(field.UP, out)
     t = np.linspace(0, 1, 7)
     v, f = sew.lathe([(0.0004, -0.013), (0.0085, -0.011), (0.0118, -0.004), (0.0115, 0.005), (0.0080, 0.011), (0.0004, 0.013)], 9)
-    o.solid("knot", v @ np.stack([side, out, gear.UP], 1).T + k + out * 0.004, f, p_knot, 1.0, bone="head")
+    o.solid("knot", v @ np.stack([side, out, field.UP], 1).T + k + out * 0.004, f, p_knot, 1.0, bone="head")
     for i, (q, long_, wide) in enumerate(((1, 0.105, 0.028), (-0.7, 0.082, 0.026))):  # the two loose ends
-        P = k + out * 0.010 + side * (q * (0.006 + 0.026 * np.sin(1.4 * t)))[:, None] + out * (0.018 * np.sin(2.2 * t))[:, None] - gear.UP * (long_ * t ** 1.2)[:, None]
+        P = k + out * 0.010 + side * (q * (0.006 + 0.026 * np.sin(1.4 * t)))[:, None] + out * (0.018 * np.sin(2.2 * t))[:, None] - field.UP * (long_ * t ** 1.2)[:, None]
         N = out + side * 0.5 * q * np.sin(2.6 * t)[:, None]
         N /= np.linalg.norm(N, axis=1, keepdims=True)
         W_ = wide * np.interp(t, [0, 0.25, 0.8, 1], [0.35, 0.9, 1.0, 0.75])
@@ -146,16 +146,16 @@ def pieces():
     # ---- trousers and boots
     knee = B["calf_l"][1][2]
     camo = ["#4a4936", "#6b6447", "#2f3027", "#7c7152"]
-    tx, tF, tW = o.trousers(trousers, w - 0.004, lambda t: gear.canvas(t, o, w, camo, thread="#8d835f", patches=False, cargo=0.150, seed=231, size=0.085), 2720)
-    o.boots(boots, lambda t: gear.boot_leather(t, B, "#4a3020", "#94704a", "#b8955f", high=0.215, seed=16), gear.boot_sole, lambda t: gear.hide(t, "#4a3020", "#94704a"), lambda t: gear.lace(t, "#8c774f"), laces=6)
+    tx, tF, tW = o.trousers(trousers, w - 0.004, lambda t: field.canvas(t, o, w, camo, thread="#8d835f", patches=False, cargo=0.150, seed=231, size=0.085), 2720)
+    o.boots(boots, lambda t: field.boot_leather(t, B, "#4a3020", "#94704a", "#b8955f", high=0.215, seed=16), field.boot_sole, lambda t: field.hide(t, "#4a3020", "#94704a"), lambda t: field.lace(t, "#8c774f"), laces=6)
 
     # ---- belt with a square buckle, pouches and shells
     top = tx[tx[:, 2] > w - 0.10]
     at = o.belt(np.concatenate([top, tank["x"][np.abs(tank["x"][:, 2] - w) < 0.05]]), w, p_webbing, wide=0.050, thick=0.0045, name="belt")
-    v, f = gear.prongs(0.060, 0.062, 1)
-    o.on("buckle", v, f, lambda t: gear.steel(t, "#6f706c", 0.42, 0.7), at(0.0, 0.0004), (0, -1, 0))
-    o.shells(at, 0.40, lambda t, z: gear.shell(t, z, "#a3301c"), gear.brass, p_webbing_plain, n=4)
-    cloth_ = lambda t: gear.pouch_paint(t, "#5a5540", "#a39a77", "#a39a77", cloth=True, stud="#5d5b57", seed=171)
+    v, f = field.prongs(0.060, 0.062, 1)
+    o.on("buckle", v, f, lambda t: field.steel(t, "#6f706c", 0.42, 0.7), at(0.0, 0.0004), (0, -1, 0))
+    o.shells(at, 0.40, lambda t, z: field.shell(t, z, "#a3301c"), field.brass, p_webbing_plain, n=4)
+    cloth_ = lambda t: field.pouch_paint(t, "#5a5540", "#a39a77", "#a39a77", cloth=True, stud="#5d5b57", seed=171)
     o.pouch(at, -0.62, 0.074, 0.108, 0.034, cloth_, drop=0.034, name="pouch a", flap=0.42)
     o.pouch(at, 1.25, 0.110, 0.120, 0.046, cloth_, drop=0.040, name="pouch b")
     o.pouch(at, 2.75, 0.135, 0.100, 0.044, cloth_, drop=0.026, name="pouch c")
@@ -167,14 +167,14 @@ def pieces():
         q = leg[np.abs(leg[:, 2] - z) < 0.05]
         at2 = o.belt(q, z, p_webbing_plain, wide=0.026, thick=0.0030, n=20, name=f"thigh strap {i}", leg=True, gap=0.0005)
         if i == 0:
-            p = o.pouch(at2, -1.62, 0.088, 0.190, 0.036, lambda t: gear.pouch_paint(t, "#33231a", "#8a6342", "#a88a5a", stud=None, seed=151), drop=0.034, name="holster", flap=0)
+            p = o.pouch(at2, -1.62, 0.088, 0.190, 0.036, lambda t: field.pouch_paint(t, "#33231a", "#8a6342", "#a88a5a", stud=None, seed=151), drop=0.034, name="holster", flap=0)
     p, d, e_ = p
     (gv, gf), (fv, ff) = flare_pistol()
-    M = np.stack([d, np.cross(gear.UP, d), gear.UP], 1)
-    spot = p + d * 0.019 + gear.UP * 0.098
-    o.solid("grip", gv @ M.T + spot, sew.outward(gv @ M.T, gf), lambda t: gear.wood(t, "#5b3a22"), 1.0, at=p)
-    o.solid("frame", fv @ M.T + spot, sew.outward(fv @ M.T, ff), gear.brass, 0.9, at=p)
-    P = np.array([at(-1.62, 0.002, -0.02), at(-1.62, 0.006, -0.06), p + gear.UP * 0.085 - d * 0.001])  # it hangs from the belt
+    M = np.stack([d, np.cross(field.UP, d), field.UP], 1)
+    spot = p + d * 0.019 + field.UP * 0.098
+    o.solid("grip", gv @ M.T + spot, sew.outward(gv @ M.T, gf), lambda t: field.wood(t, "#5b3a22"), 1.0, at=p)
+    o.solid("frame", fv @ M.T + spot, sew.outward(fv @ M.T, ff), field.brass, 0.9, at=p)
+    P = np.array([at(-1.62, 0.002, -0.02), at(-1.62, 0.006, -0.06), p + field.UP * 0.085 - d * 0.001])  # it hangs from the belt
     v, f = sew.strap(st.smooth(P, 3), np.repeat(d[None], 7, 0), 0.030, 0.0030)
     o.add("hanger", v, f, p_webbing_plain, 0.8, W=o.soft(v, 0.05))
 
@@ -193,13 +193,13 @@ def pieces():
     solid = np.concatenate([skin.x, vx, tank["x"]])
     far = c.bvh(solid, np.concatenate([a.tris(skin.F[(skin.W[:, arm].sum(1) < 0.35)[skin.F].all(1)]), a.tris(vF) + len(skin.x), a.tris(tank["F"]) + len(skin.x) + len(vx)]))
     ends = [np.array([s * 0.062, 0.028, -0.010]) @ R.T + spot for s in (1, -1)]
-    o.hang(far, ends, (0, neck[1] + 0.062, neck[2] + 0.022), STRAP, 0.0026, lambda t: gear.sling_leather(t, STRAP, "#2a211c", "#7a5d43", "#8f7a55", seed=212))
+    o.hang(far, ends, (0, neck[1] + 0.062, neck[2] + 0.022), STRAP, 0.0026, lambda t: field.sling_leather(t, STRAP, "#2a211c", "#7a5d43", "#8f7a55", seed=212))
 
     # ---- a brass star on the left of the vest
     tree = c.bvh(vx, vF)
     h, nr, *_ = tree.ray_cast((0.118, -1, neck[2] - 0.135), (0, 1, 0))
     v, f = sew.badge(0.0225)
-    s_ = o.on("star", v, f, gear.star, np.array(h), np.array(nr), lift=0.0006)
+    s_ = o.on("star", v, f, field.star, np.array(h), np.array(nr), lift=0.0006)
     s_.W = np.repeat(sew.nearest(vx, np.array(h)[None], vW)[0], len(s_.x), 0)
 
     hand_ = fingers.pieces(gloves, H, B, lambda t: fingers.leather(t, "#4b3a28", "#94784f", "#b39c6e", studs="#6d6c68"), lambda t: fingers.skin(t, "#ad7b5a", age=0.8, dirt=0.35), fingers.edge)
@@ -315,7 +315,7 @@ def p_vest(t, w, neck):
     # studs on the flaps
     m = np.zeros(len(C), np.float32)
     rough = np.full(len(C), 0.90, np.float32)
-    C, h, rough, m = gear.studs(C, h - 0.0003 * g_ + 0.0002 * k, rough, np.where(fr, np.hypot(ax - 0.112, z - w - 0.181), 9), 0.0062, "#5d5e59")
+    C, h, rough, m = field.studs(C, h - 0.0003 * g_ + 0.0002 * k, rough, np.where(fr, np.hypot(ax - 0.112, z - w - 0.181), 9), 0.0062, "#5d5e59")
     dust = step(0.2, 1.4, st.n_(t.P, 12, 55, 4, 0.6) + 0.7 * np.clip(t.N[:, 2], 0, 1))
     C = st.mix(C, "#8b7c62", 0.30 * dust)
     return dict(color=C, rough=rough, metal=m, height=h - 0.0006 * side)

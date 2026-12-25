@@ -77,13 +77,15 @@ def build(who, size=2048, fast=False):
     say("clothes painted")
     ao = rig.skeleton(who, B, {s: H.joint(f"{s}-eye") for s in "lr"})
     D = {k: face.moves(H, v) for k, v in face.EXPRESSIONS.items()}
+    if hasattr(sheets_, "CALM"):  # under a mask only a part of the face moves
+        D = {k: d * sheets_.CALM(H)[:, None] for k, d in D.items()}
 
-    wear = []
+    wear, masks = [], []
     for k, (o, ps, m) in sheets.items():
         o.name = o.data.name = f"{who}-{k}"
         o.data.materials.append(rig.material(f"{who}-{k}", m["color"], m["normal"], m["rough"], None if k == "skin" else m["metal"], skin=k == "skin"))
         rig.weigh(o, ao, rig.piece_weights(ps, names), names)
-        wear.append(o)
+        (masks if k in getattr(sheets_, "MOVES", ()) else wear).append(o)
 
     # head with bare forearms, eyes, teeth and tongue
     body = getattr(H, "bare", None)  # the skin of a bare chest, which goes on under the neck
@@ -92,6 +94,8 @@ def build(who, size=2048, fast=False):
     hat = where.load(who, "hat")
     if hat:
         use = use[under_hat(o, hat, me.HAT_ROW)]
+    if hasattr(sheets_, "COVER"):  # nobody sees what a mask hides
+        use = use[rig.remove(o, np.nonzero(sheets_.COVER(H, rig.points(o)))[0].tolist())]
     rig.weigh(o, ao, W[use], names)
     if body:  # the edge of the head stays on the body, whatever the face does
         still = skinpaint.step(0.004, 0.040, body.line.query(rig.points(o))[0])[:, None]
@@ -112,6 +116,9 @@ def build(who, size=2048, fast=False):
     rig.fixed(t, ao, "head")
     parts.append(t)
     move.append({k: d[tu] for k, d in D.items()})
+    for q in masks:  # cloth on the face moves with the skin under it
+        parts.append(q)
+        move.append({k: face.carried(H, d, rig.points(q)) for k, d in D.items()})
     head = rig.join(f"{who}-head", parts)
     rig.expressions(head, {k: np.concatenate([q[k] for q in move]) for k in D})
 
