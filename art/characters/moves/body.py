@@ -224,6 +224,11 @@ class Body:
         pose.D[lower] = carry(l0, h0, E - J, h)
         return far
 
+    def twisted(self, pose, s):
+        """How far a hand is turned about its forearm, in degrees from the thumb pointing up: palm down is positive, palm up negative."""
+        axis = unit(self.offset("lowerarm_" + s, "hand_" + s))
+        return SIDES[s] * np.degrees(joints.twist(pose.D["lowerarm_" + s].T @ pose.D["hand_" + s], axis))
+
     def tracks(self, poses, bones, seconds, moves=False):
         """The turns of these bones as the file stores them. poses: one per key, evenly over the clip."""
         t = np.linspace(0, seconds, len(poses))

@@ -151,8 +151,11 @@ def pieces():
     x = c.relax(cinch(x, skirt, 0.013, arm < 0.3, 0.060, 0.016), F, 3, 0.5)
     x = cinch(x, skirt, 0.009, arm < 0.3, 0.012, 0.004)
     d = edge_of(shawl).query(x)[0]
-    G = F[~sew.hidden(F, ((k > 0) & (d > 0.022)) | (x[:, 2] < waist - 0.012))]
+    G = F[~sew.hidden(F, ((k > 0) & (d > 0.065)) | (x[:, 2] < waist - 0.012))]
     x, G, W, rest, arm = c.compact(x, G, fit.together(x, top["W"], k, shawl, d, np.where(arm < 0.5, -0.004, 0.0), np.where(arm < 0.5, 0.010, 0.030)), top["rest"], arm)
+    for side in (1, -1):  # Taken in under the arms, or it comes through the shawl there when an arm goes up.
+        off = np.sum(((x - (0.175 * side, -0.05, 1.16)) / (0.09, 0.108, 0.09)) ** 2, 1)
+        x[:, 0] -= 0.03 * side * np.maximum(1 - off, 0)
     W = sew.ease_weights(x, G, W, arm < 0.35, jump=0.06, reach=0.03, it=60)
     h = a.hi(x, G, rest=rest, ridge=sew.ridges(x, G), arm=arm)
     y, T = a.lighter(x, G, 2380)

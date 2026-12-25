@@ -5,8 +5,8 @@ Each Hunter says how much in BALANCE in hunters/<id>/__init__.py: hips, how much
 bones of the arm cloth may stay as it is, and what is left of anything further out; front, what stands off the chest: for each height, where the
 chest is and how far the rest comes back to it; seat, how far the trousers go back behind the hips, and thigh, how far they go back in front, in
 metres; knee, how much wider they get around it, as a share; crotch, how far it is below the joints of the hips and how far down it should go. joints.py
-reads band, for an apron that is tied over a dress, and underarm, for wide sleeves: how many points of the cloth share the pull of a raised arm; and tuck,
-how much further in, in metres, lies what a sleeve, a vest or a scarf covers."""
+reads band, for an apron that is tied over a dress; fall, for a skirt that hangs below the knees; underarm, for wide sleeves: how many points of the cloth share the pull of a raised arm; gusset,
+the same for loose trousers whose legs meet low down; and tuck, how much further in, in metres, lies what a sleeve, a vest or a scarf covers."""
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 
@@ -77,7 +77,7 @@ def sleeves(v, P0, keep, rest):
             closer = d < far
             near = q if near is None else np.where(closer[:, None], q, near)
             far, along = np.where(closer, d, far), np.where(closer, i + t, along)
-        much = ease(along, 0.35, 0.75) * (1 - ease(along, 1.75, 1.95))
+        much = ease(along, 0.35, 0.75) * (1 - ease(along, 1.75, 1.95)) * (v[:, 0] * x > 0)  # The other arm is no matter.
         off = np.maximum(far - keep, 0) * (1 - rest) * much
         out -= (v - near) / np.maximum(far, 1e-6)[:, None] * off[:, None]
     return out
@@ -116,4 +116,5 @@ def move(v, n, W, names, P0, how):
     e, d = 1e-3, off(v)
     J = np.stack([np.eye(3)[k] + (off(v + np.eye(3)[k] * e) - off(v - np.eye(3)[k] * e)) / (2 * e) for k in range(3)], 2)
     m = np.linalg.solve(J.transpose(0, 2, 1), n[:, :, None])[:, :, 0]
+    m *= np.sign(np.linalg.det(J))[:, None]  # Where depths trade places, the outside is still the outside.
     return v + d, m / np.linalg.norm(m, axis=1, keepdims=True)

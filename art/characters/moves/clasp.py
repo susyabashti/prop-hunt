@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import bpy  # noqa: F401  first, mathutils comes with it
 from mathutils.bvhtree import BVHTree
-from scipy.ndimage import map_coordinates
+from scipy.ndimage import distance_transform_edt, label, map_coordinates, maximum_position
 from scipy.optimize import least_squares
 
 import gltf
@@ -33,47 +33,54 @@ def winding(p, tri, step=48):
 
 
 class Solid:
-    """Distance to a closed shape in a box round a point, in metres, below zero inside it."""
+    """Distance to a closed shape in metres, below zero inside it, on a grid that goes a little beyond it."""
 
-    def __init__(self, v, f, middle, half=0.13, fine=0.0025, clean=False):
+    def __init__(self, v, f, fine=0.0025, clean=False):
         """clean: one skin without overlaps, whose own direction tells in from out."""
         tree = BVHTree.FromPolygons(v.tolist(), f.tolist())
-        n = int(2 * half / fine / 2) * 2 + 1
-        self.at, self.fine = np.asarray(middle, float) - half, fine
-        axis = np.arange(n) * fine
-        rough = np.stack(np.meshgrid(axis[::2], axis[::2], axis[::2], indexing="ij"), -1).reshape(-1, 3) + self.at
-        near = v[f][(np.abs(v[f] - middle) < half + 0.25).all(2).any(1)]
+        self.at, self.fine = v.min(0) - 0.03, fine
+        half = np.ceil((v.max(0) + 0.03 - self.at) / fine / 2).astype(int) + 1
+        size = 2 * half - 1
 
-        def signed(p):
+        def far(p):
             q = [tree.find_nearest(o) for o in p]
             d = np.array([o[3] for o in q])
             if clean:
-                return np.where(((p - np.array([o[0] for o in q])) * np.array([o[1] for o in q])).sum(1) < 0, -d, d)
-            close = d < 0.05
-            inside = np.zeros(len(p), bool)
-            inside[close] = winding(p[close], near) > 0.5
-            return np.where(inside, -d, d)
-        m = (n + 1) // 2
-        d = signed(rough).reshape(m, m, m)
+                d[((p - np.array([o[0] for o in q])) * np.array([o[1] for o in q])).sum(1) < 0] *= -1
+            return d
+        rough = np.stack(np.meshgrid(*[np.arange(n) * 2 * fine for n in half], indexing="ij"), -1).reshape(-1, 3) + self.at
+        full = far(rough).reshape(half)
         # Between those, and exactly wherever a finger could touch.
-        g = np.stack(np.meshgrid(*[np.arange(n) / 2] * 3, indexing="ij"))
-        full = map_coordinates(d, g.reshape(3, -1), order=1).reshape(n, n, n)
-        at = np.argwhere(np.abs(full) < 0.0075)
-        p = at * fine + self.at
-        full[tuple(at.T)] = signed(p)
+        full = map_coordinates(full, np.stack(np.meshgrid(*[np.arange(n) / 2 for n in size], indexing="ij")).reshape(3, -1), order=1).reshape(size)
+        at = np.argwhere(np.abs(full) < 0.012)
+        full[tuple(at.T)] = far(at * fine + self.at)
+        if not clean:  # Nobody gets from the outside to the inside without coming close to the skin, so one point tells for all that hang together.
+            skin = full < 0.6 * fine
+            at = np.argwhere(skin)
+            sign = np.ones(size)
+            sign[tuple(at.T)] = np.where(winding(at * fine + self.at, v[f]) > 0.5, -1, 1)
+            room, many = label(~skin)
+            deepest = np.array(maximum_position(full, room, np.arange(1, many + 1)))
+            sign[~skin] = np.where(winding(deepest * fine + self.at, v[f]) > 0.5, -1, 1)[room[~skin] - 1]
+            full *= sign
+            # A hollow is as good as metal if no fingertip gets in, or one that starts in there finds no way out.
+            rooms = label(full > 0.004)[0]
+            shut = rooms != rooms[0, 0, 0]
+            reach = 0.004 - distance_transform_edt(shut) * fine
+            full = np.where(shut & (reach < full - 0.002), reach, full)
         self.d = full.astype(np.float32)
 
     @classmethod
-    def kept(cls, v, f, middle, path):
-        """From an earlier run, if that was the same shape in the same place."""
+    def kept(cls, v, f, path):
+        """From an earlier run, if that was the same shape."""
         if os.path.exists(path):
             q = np.load(path)
-            if q["v"].shape == v.shape and np.allclose(q["v"], v) and np.allclose(q["middle"], middle):
+            if q["v"].shape == v.shape and np.allclose(q["v"], v):
                 old = cls.__new__(cls)
                 old.d, old.at, old.fine = q["d"], q["at"], float(q["fine"])
                 return old
-        new = cls(v, f, middle)
-        np.savez(path, d=new.d, at=new.at, fine=new.fine, middle=middle, v=v)
+        new = cls(v, f)
+        np.savez(path, d=new.d, at=new.at, fine=new.fine, v=v)
         return new
 
     def __call__(self, p):
@@ -212,7 +219,8 @@ class Fit:
         D, wrist = self.pose(x)
         p = self.h.shape(D, wrist, self.on)
         d = self.distance(p)
-        r = [np.maximum(-d - SOFT, 0) * 1000 * 0.9]
+        deep = np.maximum(-d - SOFT, 0) * 1000
+        r = [deep * (0.9 + 0.4 * deep)]
         rest = lambda q, much, far: much * np.minimum(max(np.sort(d[q])[:max(len(q) // 5, 3)].mean() + 0.0006, 0) * 1000, far)
         for f in ALL:
             for i, much in enumerate((0.25, 0.6, 0.8)):
@@ -245,15 +253,34 @@ class Fit:
         side = unit(self.h.across - self.h.along * (self.h.across @ self.h.along))
         return np.degrees(np.stack([np.arccos(np.clip(a @ self.h.along, -1, 1)), np.arcsin(np.clip(a @ side, -1, 1))], 1))
 
+    def touching(self):
+        """How far the hand has to go back, in cm, until its palm rests on the weapon."""
+        palm, back = self.h.shape(self.D0, self.wrist0, self.h.pads["palm"]), -self.D0[0] @ self.h.palm
+        steps = np.arange(-5, 3, 0.2)
+        inside = [self.distance(palm + back * o * 0.01).min() < 0 for o in steps]
+        return steps[len(steps) - inside[::-1].index(True) - 1] + 0.2 if any(inside) else 0
+
     def solve(self, rounds=40):
         def slopes(x):
             return np.stack([(self.cost(x + e) - self.cost(x - e)) / 0.06 for e in np.eye(len(x)) * 0.03], 1)
-        # Once from the hold as it is, and once from a hand a little off the weapon and half open, which cannot get caught inside it.
-        open_ = np.zeros(27)
-        open_[:3] = -self.D0[0] @ self.h.palm * 1.2
-        open_[6:22] = np.tile([-1.5, 0, -2, -1], 4)
-        open_[25:] = -1
-        best = min((least_squares(self.cost, x, jac=slopes, max_nfev=rounds) for x in (np.zeros(27), open_)), key=lambda r: r.cost)
+        def from_(off, much):
+            """A hand `off` cm from the weapon and more open by `much`, which cannot get caught inside it."""
+            x = np.zeros(27)
+            x[:3] = -self.D0[0] @ self.h.palm * off
+            x[6:22] = np.tile([-1.5 * much, 0, -2 * much, -1 * much], 4)
+            x[25:] = -much
+            return x
+        off = self.touching() if self.trigger is None else 0
+        first = [least_squares(self.cost, x, jac=slopes, max_nfev=12) for x in (np.zeros(27), from_(1.2, 1), from_(2.8, 2.2), from_(off + 0.3, 1), from_(off + 0.3, 2.2))]
+        best = least_squares(self.cost, min(first, key=lambda r: r.cost).x, jac=slopes, max_nfev=rounds)
+        for _ in range(4):  # What had no say and went in gets one.
+            D, wrist = self.pose(best.x)
+            d = self.distance(self.h.shape(D, wrist))
+            deep = np.setdiff1d(np.nonzero(d < -0.0018)[0], self.on)
+            if not len(deep):
+                break
+            self.on = np.concatenate([self.on, deep])
+            best = least_squares(self.cost, best.x, jac=slopes, max_nfev=rounds)
         self.x = best.x
         return self.done(self.x)
 
@@ -291,11 +318,10 @@ def closed(body, path, hold, start, kind, arms, cache=os.path.join(HERE, "build"
     out, fits = {}, {}
     for s in sides:
         hand = hands[s]
-        middle = np.round(hold.hand(s)["middle"][0][0], 3)  # The same for every Hunter.
-        solids = [Solid.kept(v, f, middle, os.path.join(cache, f"{gun}-{s}.npz"))]
+        solids = [Solid.kept(v, f, os.path.join(cache, f"{gun}.npz"))]
         if s == "l" and kind == "pistol":  # The left hand closes round the right one.
             D = np.stack([out["r"][1][n] for n in hands["r"].bones])
-            solids.append(Solid(hands["r"].shape(D, out["r"][0]), hands["r"].f, middle, fine=0.004, clean=True))
+            solids.append(Solid(hands["r"].shape(D, out["r"][0]), hands["r"].f, fine=0.004, clean=True))
         press = hold.trigger() if trigger and s == "r" and kind in ("long", "pistol") else None
         fits[s] = Fit(hand, solids, start[s], press, arms[s])
         out[s] = fits[s].solve()
