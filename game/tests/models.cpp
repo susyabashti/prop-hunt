@@ -244,6 +244,11 @@ void puppets_stay_inside_their_bounds() {
     const float3 tip = bent(scene, scene.bends[0], 4), resting = bent(scene, scene.bends[1], 4);
     CHECK(near(tip, {1, 0.5f, 0.25f}, 2e-3f), "the tip is at %.3f %.3f %.3f", tip.x, tip.y, tip.z);
     CHECK(near(resting, {-0.5f, 2, 0}), "animating one puppet moved the other");
+    // Two that are never on show together can use the same room.
+    const BendRoom room = add_bend_room(scene, bend_size(m));
+    const uint32_t before = scene.bent_vertices;
+    add_puppet(scene, model, float4x4(), PuppetKind::kObject, &room), add_puppet(scene, model, float4x4(), PuppetKind::kObject, &room);
+    CHECK(room.size == 8 && scene.bent_vertices == before && scene.bends[2].first_out == room.first && scene.bends[3].first_out == room.first, "the room was not shared");
     (void)b;
 }
 

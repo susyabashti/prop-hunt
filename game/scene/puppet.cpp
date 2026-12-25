@@ -101,9 +101,22 @@ uint32_t add_meshes(Scene& scene, const SceneModel& model, const ModelPart& part
     return first;
 }
 
-uint32_t add_puppet(Scene& scene, uint32_t model, const float4x4& place, PuppetKind kind) {
+uint32_t bend_size(const Model& model) {
+    uint32_t size = 0;
+    for (const ModelPart& part : model.parts) size += bends(part) ? part.mesh.vertex_count : 0;
+    return size;
+}
+
+BendRoom add_bend_room(Scene& scene, uint32_t size) {
+    scene.bent_vertices += size;
+    return {scene.bent_vertices - size, size};
+}
+
+uint32_t add_puppet(Scene& scene, uint32_t model, const float4x4& place, PuppetKind kind, const BendRoom* room) {
     const SceneModel& s = scene.models[model];
     const Model& m = *s.model;
+    const uint32_t size = bend_size(m);
+    uint32_t bent = room && size <= room->size ? room->first : add_bend_room(scene, size).first;
     Puppet a;
     a.model = model;
     a.first_instance = uint32_t(scene.instances.size());
@@ -125,12 +138,12 @@ uint32_t add_puppet(Scene& scene, uint32_t model, const float4x4& place, PuppetK
             b.vertex_count = part.mesh.vertex_count;
             b.first_influence = part.skin < 0 ? PH_NOTHING : s.first_influence + part.mesh.base_vertex;
             b.first_bone = part.skin < 0 ? 0 : first_bone[size_t(part.skin)];
-            b.first_out = scene.bent_vertices;
+            b.first_out = bent;
             b.first_morph = s.first_morph + part.first_morph;
             b.morph_size = {part.morph_move, part.morph_turn, 0, 0};
             mesh.bend = int(scene.bends.size());
-            mesh.gpu.base_vertex = scene.bent_vertices;
-            scene.bent_vertices += part.mesh.vertex_count;
+            mesh.gpu.base_vertex = bent;
+            bent += part.mesh.vertex_count;
             scene.bends.push_back(b);
         }
         set_bounds(mesh, part.bounds);

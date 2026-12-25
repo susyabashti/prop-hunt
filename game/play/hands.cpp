@@ -2,13 +2,12 @@
 
 #include <algorithm>
 
-#include "scene/puppet.h"
 #include "sim/actor.h"
 
 namespace ph {
 
-Hands::Hands(Scene& scene, uint32_t model)
-    : model_(scene.models[model].model.get()), puppet_(add_puppet(scene, model, float4x4(), PuppetKind::kInHand)), open_nodes_(model_->nodes) {
+Hands::Hands(Scene& scene, uint32_t model, const BendRoom* room)
+    : model_(scene.models[model].model.get()), puppet_(add_puppet(scene, model, float4x4(), PuppetKind::kInHand, room)), open_nodes_(model_->nodes) {
     if (const Clip* last = model_->find_clip("fire-last")) {
         Stance end = Stance::rest(model_->nodes);
         end.mix_in(*last, last->length, 1, model_->nodes);

@@ -37,9 +37,12 @@ WeaponView::WeaponView(Scene& scene, const StandIns& shapes, const std::vector<s
     for (const StandInWeapon& w : shapes.weapons) weapon = std::max(weapon, w.pieces.size());
     slots_ = Slots(scene, int(weapon) + 5, PuppetKind::kInHand, false);
     hands_.resize(weapon_table().size());
+    uint32_t largest = 0;
+    for (const auto& m : models) largest = m ? std::max(largest, bend_size(*m)) : largest;
+    const BendRoom room = add_bend_room(scene, largest);
     for (size_t i = 0; i < std::min(models.size(), hands_.size()); ++i) {
         if (!models[i]) continue;
-        hands_[i] = std::make_unique<Hands>(scene, add_model(scene, models[i]));
+        hands_[i] = std::make_unique<Hands>(scene, add_model(scene, models[i]), &room);
         hands_[i]->put_away(scene);
     }
 }
