@@ -1,15 +1,17 @@
 # Hunters
 
-The four Hunters, as realistic people with normal human proportions. Everything is written as code and built
+The Hunters, as realistic people with normal human proportions. Everything is written as code and built
 with Blender's Python module, so a face, a seam or a boot can be changed, rebuilt and compared like any other
 source file.
 
 | Path | Holds |
 | :--- | :--- |
-| `hunters/<id>/body.py` | Who the person is: age, build, face, skin, eyes and hair |
+| `hunters/<id>/__init__.py` | Name, standing pose, how they stand around, and what they do when they are picked |
+| `hunters/<id>/body.py` | Who the person is: age, build, sizes in centimetres, face, skin, eyes and hair |
 | `hunters/<id>/clothes.py` | How each piece of clothing is cut and how it falls |
 | `hunters/<id>/sheets.py` | The game pieces, and how each one is painted |
 | `build.py` | Puts a Hunter together and writes the game file |
+| `girth.py` | Measures a body with a tape, and makes one to given sizes |
 | `human.py`, `head.py`, `face.py`, `hair.py`, `skinpaint.py` | The person: body shape, head, teeth and expressions, hair, skin |
 | `cloth.py`, `pbd.py`, `fit.py`, `shapes.py`, `sew.py` | The clothes: patterns, a small cloth solver, boots, hats and small parts |
 | `stuff.py`, `tex.py`, `assemble.py` | Materials painted per texel, texture tools, panels and texture space |
@@ -45,6 +47,36 @@ Hunter's `clothes.py`, add `--clothes` to make them all again. To drape only som
 run of their own: `build.py nonna --drape shawl,apron`.
 
 Look at the draped cloth without paint with `tools/drape.py`, and at a head with `tools/bust.py`.
+
+## Bodies
+
+A Hunter must have a believable body. `SIZE` in `body.py` says how many centimetres a tape shows round the neck,
+chest, waist, hips, upper arm, forearm, wrist, thigh, knee, calf and ankle, how wide the shoulders and the palm
+are, and how long the hand is. `girth.sized` finds the shapes that give those sizes. `python girth.py marshal nonna`
+prints the sizes next to an average and a strong man and woman, so nobody ends up thinner than a real person.
+Keep the hand at 19 to 20 cm for men and about 18 cm for women: the grips on the weapons are fitted to it.
+
+Clothes make a body look thin when they cling. Trousers need 1 to 2 cm of room all round at the thigh and
+2 to 3 cm at the knee, sleeves 2 to 3 cm.
+
+## Add a Hunter
+
+1. Copy the folder in `hunters/` that is closest: shirt, vest, trousers and boots are in `marshal`, an apron and
+   rolled sleeves in `tinker`, a jumper, bib and knitted hat in `harbormaster`, a skirt and long gloves in `nonna`.
+   Change the name of the folder in the imports and in every `where.load`.
+2. `body.py`: choose the age, `muscle` and `weight` (from 0 to 1), then `SIZE`, then the face. Look at the head
+   alone with `tools/bust.py <id> out.png`.
+3. `clothes.py`: each function cuts one piece from the body and lets it fall. `ORDER` says which pieces need others
+   first. Look at them without paint with `tools/drape.py <id> out.png`.
+4. `sheets.py`: `pieces()` turns the cloth into light game meshes with panels, and one `p_…` function per material
+   paints it. Keep the sum below 40,000 triangles: about 10,500 for the head, 7,500 for hair, 2,500 for gloves
+   and the rest for clothes.
+5. `__init__.py`: `NAME`, `STAND`, `GROUND` (how high the soles lift the feet), `WAYS` and `PICKED`.
+6. `build.py <id> --size 1024 --fast`, look, repeat. Then the full build, `tools/check.py` and `tools/facing.py`.
+7. Make the movements, and add the arms for the first-person view in `art/weapons/hands/arm.py`.
+
+Every Hunter is our own design. Pictures from other games show a direction, but faces, masks, patterns, tattoos,
+names and models are never copied from them.
 
 ## Movement
 

@@ -1,7 +1,10 @@
 """The Marshal: a weathered lawman of about fifty."""
-from human import Human
+from girth import sized
 
-BODY = dict(tall=1.80, gender=1.0, age=0.76, muscle=0.66, weight=0.54, ideal=0.62, height=0.55, race={"caucasian": 1.0})
+BODY = dict(tall=1.80, gender=1.0, age=0.76, muscle=0.95, weight=0.64, ideal=0.80, height=0.55, race={"caucasian": 1.0})
+# round each part in centimetres, relaxed (girth.py shows them next to people of the real world)
+SIZE = {"neck": 44, "shoulders": 55, "chest": 115, "waist": 92, "hips": 104, "upper arm": 40, "forearm": 33.5, "wrist": 19, "palm": 9.8, "hand": 19.4,
+        "thigh": 63, "knee": 40.5, "calf": 42, "ankle": 25}
 SHAPE = {
     "head/head-oval": 0.30, "head/head-rectangular": 0.20, "head/head-fat": -0.30, "head/head-back-scale-depth": 0.10,
     "forehead/forehead-trans": -0.20, "forehead/forehead-temple": -0.25,
@@ -18,7 +21,7 @@ SHAPE = {
 
 
 def person():
-    return Human(shape={k: v for k, v in SHAPE.items() if v}, **BODY)
+    return sized({k: v for k, v in SHAPE.items() if v}, BODY, SIZE)
 
 
 SKIN = dict(arms=(0.30, 1.02), base="#b0856a", age=0.85, red=0.36, sun=1.0, freckles=0.45, stubble=1.0, stubble_color="#54402f", lips="#a2675b")

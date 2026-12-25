@@ -1,8 +1,11 @@
 """Make every movement of a Hunter: python moves/build.py <model.glb> <folder with the weapons> <moves.glb>"""
 import copy
+import os
 import sys
 
 import numpy as np
+
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import air
 import arms
@@ -12,6 +15,7 @@ import show
 import stand
 from body import FINGERS, Body
 from hands import Hold
+from where import hunter
 
 TRUNK = ["spine_01", "spine_02", "spine_03", "neck_01", "head"]
 ARM = {s: [f"{n}_{s}" for n in ("clavicle", "upperarm", "lowerarm", "hand", *(f"{f}_0{i}" for f in (*FINGERS, "thumb") for i in (1, 2, 3)))] for s in "lr"}
@@ -50,7 +54,7 @@ def main(model, weapons, out, *only):
             g = arms.Weapon(b, Hold(f"{weapons}/{gun}.glb"), kind, lambda arms=False: stand.stand(b, arms=arms))
             poses, info = stand.idle(b, who)
             bones = WHOLE + ["eye_l", "eye_r"] + ARM["l"][4:] + ARM["r"][4:]
-            poses = show.together(b, poses, g.idle(stand.WAYS[who], stand.SECONDS)[0]) if kind == "long" else [g.in_hand(P) for P in poses]
+            poses = show.together(b, poses, g.idle(hunter(who).WAYS, stand.SECONDS)[0]) if kind == "long" else [g.in_hand(P) for P in poses]
             add(f"idle-{gun}", poses, info, bones, True)
             first = poses[0]
             add(f"picked-{gun}", *show.picked(b, who, lambda: copy.deepcopy(first)), bones, True)
@@ -87,7 +91,7 @@ def main(model, weapons, out, *only):
         add(f"ready-{gun}", still(g.ready()), dict(length=1.0), both)
         add(f"carry-{gun}", [g.carry(p) for p in np.linspace(0, 1, 17)], dict(length=1.0), both)
         if kind == "long":
-            add(f"low-{gun}", *g.idle(stand.WAYS[who], stand.SECONDS), ARM["l"] + ARM["r"])
+            add(f"low-{gun}", *g.idle(hunter(who).WAYS, stand.SECONDS), ARM["l"] + ARM["r"])
             add(f"sprint-{gun}", [g.sprint(p) for p in np.linspace(0, 1, 17)], dict(length=1.0), both)
         else:
             add(f"grip-{gun}", still(g.in_hand(quiet(True))), dict(length=1.0), right)

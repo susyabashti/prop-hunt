@@ -1,4 +1,5 @@
 """The Tinker: a quick, tall mechanic of about twenty-eight in a cobalt work shirt, a leather apron and lace-up boots."""
+NAME = "The Tinker"
 X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1)
 STAND = {
     "pelvis": [(Y, -2.0), (Z, -4)], "spine_01": [(Y, 2.0), (X, -1)], "spine_03": [(Z, 5), (X, -1)], "neck_01": [(X, 2)], "head": [(Z, 6), (Y, 2), (X, -1)],
@@ -7,3 +8,9 @@ STAND = {
     "lowerarm_l": [(X, 10)], "lowerarm_r": [(X, 16)]}
 CURL = dict(l=24, r=20)  # degrees per finger joint
 GROUND = -0.020  # the boots lift the feet by this much
+# how they stand around (moves/stand.py)
+WAYS = dict(first="l", shifts=(4.0, 8.2), looks=((0.8, 24, 14), (2.4, -28, 6), (4.6, -36, -10), (6.7, 10, 0), (8.9, 40, 3), (11.7, 0, -1)), wide=10, hands=(("r", 2.6), ("l", 6.6), ("r", 10.8)), shrug=5.4, sway=1.25)
+# what the left hand does when they are picked (moves/show.py)
+PICKED = dict(length=1.6, at=(0.42, 0.56, 0.78, 0.96), wrist=((0.130, 0.020, 0.115), (0.115, 0.030, 0.105), (0.190, 0.050, 0.200), (0.240, 0.010, 0.235)),
+              points=((-0.55, 0.80, 0.05), (-0.60, 0.78, -0.05), (-0.10, 0.92, 0.30), (0.10, 0.90, 0.40)), across=((0.35, 0.10, -0.90),) * 4, fingers=(4, 8, 66, 70), thumb=26,
+              nod=((0.3, 0), (0.56, -5), (0.80, 7), (1.2, 1)), face="happy")

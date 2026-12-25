@@ -5,18 +5,13 @@ import numpy as np
 from arms import ease, look, trunk
 from body import FINGERS, FRONT, LEFT, SIDES, UP, Pose, carry, turn, unit
 from gait import foot_at
+from where import hunter
 
 FEET = dict(l=(0.120, 0.045, 11), r=(0.130, -0.055, -20))  # To the side, ahead, and which way the toes point.
 SECONDS = 14.0
 
-# How each Hunter stands around. first: the leg that carries them at the start. looks: when they turn to look at something, how far to the left and up in degrees.
+# How a Hunter stands around is in WAYS in hunters/<id>/__init__.py. first: the leg that carries them at the start. looks: when they turn to look at something, how far to the left and up in degrees.
 # wide: how far their arms are away from the body. hands: when a hand moves its fingers. shrug: when they roll their shoulders. sway: how much they move.
-WAYS = dict(
-    marshal=dict(first="r", shifts=(5.6, 11.4), looks=((1.3, 34, 1), (3.9, 4, -2), (6.9, -40, 2), (9.6, -14, -8), (11.0, 2, 0)), wide=11, hands=(("r", 4.6), ("l", 9.0)), shrug=8.4, sway=1.0),
-    nonna=dict(first="l", shifts=(4.8, 10.2), looks=((0.9, -30, -6), (3.0, 26, 4), (5.6, 30, -12), (7.6, -4, 2), (10.6, -36, 0), (12.6, 0, 0)), wide=12, hands=(("l", 3.4), ("r", 7.9)), shrug=11.6, sway=0.8),
-    tinker=dict(first="l", shifts=(4.0, 8.2), looks=((0.8, 24, 14), (2.4, -28, 6), (4.6, -36, -10), (6.7, 10, 0), (8.9, 40, 3), (11.7, 0, -1)), wide=10, hands=(("r", 2.6), ("l", 6.6), ("r", 10.8)), shrug=5.4, sway=1.25),
-    harbormaster=dict(first="r", shifts=(6.4, 12.2), looks=((1.8, -34, 5), (5.0, -8, 0), (7.4, 38, 6), (10.8, 0, -4)), wide=13, hands=(("l", 5.2), ("r", 10.0)), shrug=9.2, sway=0.85),
-)
 
 
 def feet(body, P):
@@ -89,7 +84,7 @@ def round_and_round(t, seed, seconds):
 
 def idle(body, who, fps=30):
     """The living loop."""
-    w, T = WAYS[who], SECONDS
+    w, T = hunter(who).WAYS, SECONDS
     a, b = w["shifts"]
     side = 1 if w["first"] == "l" else -1
     looks = w["looks"]

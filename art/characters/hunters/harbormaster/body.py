@@ -1,8 +1,11 @@
 """The Harbormaster: a big, weather-beaten man of about sixty-three."""
-from human import Human
+from girth import sized
 from skinpaint import step
 
-BODY = dict(tall=1.86, gender=1.0, age=0.86, muscle=0.74, weight=0.90, ideal=0.36, height=0.70, race={"caucasian": 1.0})
+BODY = dict(tall=1.86, gender=1.0, age=0.86, muscle=0.92, weight=0.88, ideal=0.55, height=0.70, race={"caucasian": 1.0})
+# round each part in centimetres, relaxed (girth.py shows them next to people of the real world)
+SIZE = {"neck": 47, "shoulders": 58, "chest": 124, "waist": 109, "hips": 112, "upper arm": 42.5, "forearm": 35.5, "wrist": 20.3, "palm": 10.4, "hand": 19.6,
+        "thigh": 68, "knee": 43, "calf": 44, "ankle": 26.5}
 SHAPE = {
     "head/head-square": 0.35, "head/head-fat": 0.25, "head/head-scale-horiz": 0.10,
     "forehead/forehead-trans": -0.10,
@@ -18,7 +21,7 @@ SHAPE = {
 
 
 def person():
-    return Human(shape={k: v for k, v in SHAPE.items() if v}, **BODY)
+    return sized({k: v for k, v in SHAPE.items() if v}, BODY, SIZE)
 
 
 SKIN = dict(arms=(0.70, 1.02), base="#bd8d74", age=0.95, red=0.62, sun=0.9, freckles=0.40, stubble=0, lips="#a4655a", scar=False, frown=0.6, white="#b4aca0", scalp="#8f867b",
