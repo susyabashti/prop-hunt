@@ -47,4 +47,7 @@ void update_puppet(Scene& scene, uint32_t puppet);
 // Takes every part of the puppet out of the picture, or puts it back.
 void show_puppet(Scene& scene, uint32_t puppet, bool shown);
 
+// How much of the puppet there is to see, as for Instance::fade.
+void fade_puppet(Scene& scene, uint32_t puppet, float there);
+
 }  // namespace ph

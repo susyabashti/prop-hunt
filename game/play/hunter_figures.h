@@ -30,8 +30,9 @@ public:
     void leave_out(int player) { guises_[size_t(player)].expected = false; }
     // Something a Hunter did, to be seen on their figure.
     void act(const Event& event);
-    // Each frame: everyone who can be seen. `ground` gives the height of the map under a point.
-    void update(Scene& scene, const std::vector<Client::Figure>& figures, float seconds, const HunterMotion::Ground& ground = {}, const ShownInFull& in_full = {});
+    // Each frame: everyone who can be seen. `ground` gives the height of the map under a point. Players walk through
+    // each other, so a finished model fades where it comes too close to `eye`.
+    void update(Scene& scene, const std::vector<Client::Figure>& figures, float seconds, const HunterMotion::Ground& ground = {}, const ShownInFull& in_full = {}, float3 eye = {0, 1e6f, 0});
     // Where this player's shots leave from. False if the figure is not showing.
     bool muzzle(int player, float3& at, float3& direction) const;
     // Where empty cases come out, and how fast.

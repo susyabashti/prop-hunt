@@ -238,4 +238,9 @@ void show_puppet(Scene& scene, uint32_t puppet, bool shown) {
     }
 }
 
+void fade_puppet(Scene& scene, uint32_t puppet, float there) {
+    const Puppet& a = scene.puppets[puppet];
+    for (size_t p = 0; p < scene.models[a.model].model->parts.size(); ++p) scene.instances[a.first_instance + p].fade = there;
+}
+
 }  // namespace ph

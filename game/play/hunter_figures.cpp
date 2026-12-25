@@ -11,6 +11,12 @@ namespace {
 // Moves towards a target at the same pace whatever the frame rate.
 void ease(float& value, float target, float speed, float seconds) { value += (target - value) * (1 - exp(-speed * seconds)); }
 
+// How much of a Hunter with these feet to show to an eye: nothing from inside their body, and all from a step away.
+float share_beside(float3 eye, float3 feet) {
+    const float3 middle(feet.x, clamp(eye.y, feet.y, feet.y + 1.8f), feet.z);
+    return saturate((length(eye - middle) - 0.45f) / 0.55f);
+}
+
 // Where a finished weapon is held, where its shots leave and so on, as sizes for the stand-in motion.
 float3 measure(const Model& model, StandInWeapon& w) {
     std::vector<float4x4> places;
@@ -118,7 +124,7 @@ bool HunterFigures::port(int player, float3& at, float3& velocity) const {
     return true;
 }
 
-void HunterFigures::update(Scene& scene, const std::vector<Client::Figure>& figures, float seconds, const HunterMotion::Ground& ground, const ShownInFull& in_full) {
+void HunterFigures::update(Scene& scene, const std::vector<Client::Figure>& figures, float seconds, const HunterMotion::Ground& ground, const ShownInFull& in_full, float3 eye) {
     keep_pictures(scene, figures, in_full);
     // Whoever is gone first, so that their place is free for someone new.
     for (size_t i = 0; i < motion_.size(); ++i)
@@ -146,6 +152,9 @@ void HunterFigures::update(Scene& scene, const std::vector<Client::Figure>& figu
             move_stand_in(scene, f, m, seconds);
         }
         hold(scene, m, guises_[f.player].kit.outfit.weapons[m.weapon % kMostWeapons]);
+        const float there = share_beside(eye, f.position);
+        for (uint32_t puppet : {m.body, m.held})
+            if (puppet != kNone) fade_puppet(scene, puppet, there);
     }
     slots_.finish(scene);
 }

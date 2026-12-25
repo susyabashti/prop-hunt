@@ -180,7 +180,7 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds, con
     figures_->update(scene, session.hunters(), seconds, [&](float3 at) {
         RayHit hit;
         return ground_below(session, at + float3(0, 0.5f, 0), 1, hit) ? hit.point.y : at.y;
-    }, in_full);
+    }, in_full, view.at);
     weapon_->update(scene, view.first_person && me.alive ? &me : nullptr, camera_, seconds, hud.stage == Stage::kFrenzy, hud.hunter.waiting_to_start && me.team == Team::kHunters);
     act_out(session);
     show_barrels(session, seconds);

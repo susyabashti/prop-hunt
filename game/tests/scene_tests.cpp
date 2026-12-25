@@ -254,6 +254,20 @@ void hunters_have_their_own_models() {
         play([](float3 p) { return p.y - 0.4f; });
         CHECK(abs(place_of(hunter, "foot_l").y - foot) < 0.03f, "look %zu: a foot went from %.2f to %.2f", look, foot, place_of(hunter, "foot_l").y);
     }
+    // Whoever comes too close to the camera makes way for the view, with what they hold.
+    const auto there = [&](float away) {
+        figures.update(scene, two, 1 / 60.f, {}, {}, two[0].position + float3(away, 1.6f, 0));
+        float least = 1, most = 0;
+        for (const Puppet& p : scene.puppets)
+            for (size_t i = 0; i < scene.models[p.model].model->parts.size(); ++i)
+                if (const Instance& part = scene.instances[p.first_instance + i]; part.shown && length(part.transform.c[3].xyz() - two[0].position) < 1.8f) least = min(least, part.fade), most = max(most, part.fade);
+        CHECK(least == most, "%.2f m away, %.2f of one part shows and %.2f of another", away, least, most);
+        return least;
+    };
+    if (looks.size() > 1) {
+        const float inside = there(0.3f), close = there(0.7f), beside = there(1.1f);
+        CHECK(inside == 0 && close > 0.2f && close < 0.8f && beside == 1, "%.2f of them shows from inside, %.2f close by and %.2f beside", inside, close, beside);
+    }
     figures.update(scene, {}, 1 / 60.f);
     for (size_t i = 0; i < scene.instances.size(); ++i) CHECK(!scene.instances[i].shown, "instance %zu stayed behind", i);
     float3 at, along;
