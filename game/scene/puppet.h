@@ -1,5 +1,6 @@
 // Puts finished models into a scene and keeps them in step with their animations.
 #pragma once
+#include <functional>
 #include <memory>
 
 #include "assets/model.h"
@@ -37,6 +38,8 @@ BendRoom add_bend_room(Scene& scene, uint32_t size);
 
 // Adds a part's mesh and its simpler versions. `full` is the finished mesh of the full version. Returns its place.
 uint32_t add_meshes(Scene& scene, const SceneModel& model, const ModelPart& part, Mesh full);
+// The same for a part that never bends, as it is in the file.
+uint32_t add_meshes(Scene& scene, const SceneModel& model, const ModelPart& part);
 
 // Places a model that can move. Returns its place in Scene::puppets. Without a `room` it gets one of its own.
 uint32_t add_puppet(Scene& scene, uint32_t model, const float4x4& place, PuppetKind kind, const BendRoom* room = nullptr);
@@ -44,8 +47,10 @@ uint32_t add_puppet(Scene& scene, uint32_t model, const float4x4& place, PuppetK
 // Moves every part of the puppet to match its place and pose. Call after changing either.
 void update_puppet(Scene& scene, uint32_t puppet);
 
-// Takes every part of the puppet out of the picture, or puts it back. Or only those that `which` picks.
-void show_puppet(Scene& scene, uint32_t puppet, bool shown, bool (*which)(const ModelPart& part) = nullptr);
+// Takes every part of the puppet out of the picture, or puts it back.
+void show_puppet(Scene& scene, uint32_t puppet, bool shown);
+// Shows the parts that `which` picks, and no others.
+void show_parts(Scene& scene, uint32_t puppet, const std::function<bool(const ModelPart& part)>& which);
 
 // How much of the puppet there is to see, as for Instance::fade.
 void fade_puppet(Scene& scene, uint32_t puppet, float there);

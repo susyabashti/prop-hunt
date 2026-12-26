@@ -36,22 +36,28 @@ constexpr float kBrisk = 0.4f;             // From this speed on, somebody kicks
 constexpr size_t kMostThings = 200;        // On one map.
 constexpr size_t kMostStanding = 2000;     // Movers that stand still. Far more than a match has.
 constexpr int kMostKnocks = 6;             // In one update.
+constexpr float kFeet = 0.3f;              // Metres above the ground. Only feet move what somebody let go of.
+constexpr float kFromTheHand = 0.7f;       // Seconds. Until then it falls past whoever let go of it.
+constexpr float kInWater = 7;              // How fast water slows down what sinks in it, a second.
 
-// What touches what: the things touch everything, and nothing else touches anything.
-constexpr JPH::ObjectLayer kMap = 0, kStanding = 1, kLoose = 2;
+// What touches what: the things touch everything, and nothing else touches anything. But what somebody let go of is heavy,
+// and sinks in water.
+constexpr JPH::ObjectLayer kMap = 0, kStanding = 1, kWater = 2, kLoose = 3, kDropped = 4;
+bool may_move(JPH::ObjectLayer layer) { return layer >= kLoose; }
+bool touch(JPH::ObjectLayer a, JPH::ObjectLayer b) { return (may_move(a) || may_move(b)) && !(a == kWater && b == kDropped) && !(a == kDropped && b == kWater); }
 
 class Layers : public JPH::BroadPhaseLayerInterface {
     JPH::uint GetNumBroadPhaseLayers() const override { return 2; }
-    JPH::BroadPhaseLayer GetBroadPhaseLayer(JPH::ObjectLayer layer) const override { return JPH::BroadPhaseLayer(layer == kLoose); }
+    JPH::BroadPhaseLayer GetBroadPhaseLayer(JPH::ObjectLayer layer) const override { return JPH::BroadPhaseLayer(may_move(layer)); }
 #if defined(JPH_EXTERNAL_PROFILE) || defined(JPH_PROFILE_ENABLED)
     const char* GetBroadPhaseLayerName(JPH::BroadPhaseLayer) const override { return "layer"; }
 #endif
 };
 class LayerPairs : public JPH::ObjectLayerPairFilter {
-    bool ShouldCollide(JPH::ObjectLayer a, JPH::ObjectLayer b) const override { return a == kLoose || b == kLoose; }
+    bool ShouldCollide(JPH::ObjectLayer a, JPH::ObjectLayer b) const override { return touch(a, b); }
 };
 class LayerAgainstTree : public JPH::ObjectVsBroadPhaseLayerFilter {
-    bool ShouldCollide(JPH::ObjectLayer a, JPH::BroadPhaseLayer b) const override { return a == kLoose || b == JPH::BroadPhaseLayer(1); }
+    bool ShouldCollide(JPH::ObjectLayer a, JPH::BroadPhaseLayer b) const override { return may_move(a) || b == JPH::BroadPhaseLayer(1); }
 };
 
 float bounce_of(Material m) {
@@ -61,6 +67,15 @@ float bounce_of(Material m) {
         case Material::kCeramic: case Material::kStone: return 0.25f;
         case Material::kFabric: return 0.05f;
         default: return 0.28f;
+    }
+}
+// How much of its bounce steel keeps on such a floor.
+float hardness_of(Material m) {
+    switch (m) {
+        case Material::kFabric: case Material::kFlesh: return 0.3f;
+        case Material::kRubber: return 0.6f;
+        case Material::kWood: return 0.8f;
+        default: return 1;
     }
 }
 
@@ -76,6 +91,12 @@ JPH::RefConst<JPH::Shape> build_thing(const ClutterKind& k) {
             points.push_back(to_jolt(float3(wide * cos(around), up, wide * sin(around)) * half));
         }
         return JPH::ConvexHullShapeSettings(points, 0.001f).Create().Get();
+    }
+    if (k.shape == ClutterKind::Shape::kHull) {
+        JPH::Array<JPH::Vec3> points;
+        for (const float3& c : k.corners) points.push_back(to_jolt(c - float3(0, half.y, 0)));
+        const JPH::Shape::ShapeResult made = JPH::ConvexHullShapeSettings(points, 0.0015f).Create();
+        if (made.IsValid()) return made.Get();
     }
     if (k.shape == ClutterKind::Shape::kCylinder) return new JPH::CylinderShape(half.y, (half.x + half.z) / 2, rounding);
     return new JPH::BoxShape(to_jolt(half), rounding);
@@ -186,9 +207,13 @@ struct Clutter::World : JPH::ContactListener {
     JPH::TempAllocatorImplWithMallocFallback scratch{1 << 20};
     JPH::JobSystemSingleThreaded jobs{JPH::cMaxPhysicsJobs};
     JPH::PhysicsSystem system;
-    std::vector<JPH::BodyID> loose;                // One for each thing.
+    std::vector<JPH::BodyID> loose;                // One for each thing, and then for what was let go of. Those may be missing.
+    std::vector<int> kinds;                        // Theirs.
+    std::vector<JPH::RefConst<JPH::Shape>> of_kind;
     std::vector<Pose> before, now;                 // The last two steps.
-    std::vector<float> rushed;                     // Seconds until a rush of air can lift it again.
+    std::vector<float> rushed;                     // Seconds until a rush of air or a foot can lift it again.
+    std::vector<bool> wet;                         // It is in water.
+    std::vector<StaticSolid> waters;
     struct Standing {
         SolidShape shape;
         Pose pose;
@@ -205,7 +230,7 @@ struct Clutter::World : JPH::ContactListener {
     uint32_t dice = 0x9E3779B9;
 
     World(const std::vector<StaticSolid>& map, const ClutterPlan& p) : plan(p) {
-        const auto most = JPH::uint(map.size() + p.things.size() + kMostStanding);
+        const auto most = JPH::uint(map.size() + p.things.size() + size_t(p.room) + kMostStanding);
         system.Init(most, 0, 4096, 2048, layers, against_tree, pairs);
         JPH::PhysicsSettings settings;
         // Meant for crates and people. These things are ten times smaller.
@@ -219,37 +244,56 @@ struct Clutter::World : JPH::ContactListener {
         system.SetContactListener(this);
         JPH::BodyInterface& bodies = system.GetBodyInterfaceNoLock();
         for (const StaticSolid& s : map) {
-            JPH::BodyCreationSettings b(build_solid(s.shape, 0), centre(s.pose, s.shape.size.y), to_jolt(s.pose.turn), JPH::EMotionType::Static, kMap);
+            JPH::BodyCreationSettings b(build_solid(s.shape, 0), centre(s.pose, s.shape.size.y), to_jolt(s.pose.turn), JPH::EMotionType::Static, s.material == Material::kWater ? kWater : kMap);
             b.mFriction = 0.7f;
-            b.mUserData = kMap;
+            b.mUserData = JPH::uint64(s.material);
+            if (s.material == Material::kWater) waters.push_back(s);
             bodies.CreateAndAddBody(b, JPH::EActivation::DontActivate);
         }
-        std::vector<JPH::RefConst<JPH::Shape>> things;
-        for (const ClutterKind& k : p.kinds) things.push_back(build_thing(k));
+        for (const ClutterKind& k : p.kinds) of_kind.push_back(build_thing(k));
         for (const ClutterThing& t : p.things) {
-            const ClutterKind& k = p.kinds[size_t(t.kind)];
-            JPH::BodyCreationSettings b(things[size_t(t.kind)], centre(t.pose, k.size.y), to_jolt(t.pose.turn), JPH::EMotionType::Dynamic, kLoose);
-            b.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
-            b.mMassPropertiesOverride.mMass = k.grams / 1000;
-            b.mFriction = 0.55f;
-            b.mRestitution = k.flutters ? 0 : bounce_of(k.material);
-            b.mLinearDamping = k.flutters ? 3.f : 0.1f;
-            b.mAngularDamping = k.flutters ? 2.f : 0.3f;
-            b.mMaxLinearVelocity = kFastest * 1.3f;
-            b.mMaxAngularVelocity = 45;
-            b.mMotionQuality = JPH::EMotionQuality::LinearCast;
-            loose.push_back(bodies.CreateAndAddBody(b, JPH::EActivation::DontActivate));
+            kinds.push_back(t.kind);
+            loose.push_back(bodies.CreateAndAddBody(body(t.kind, t.pose, kLoose), JPH::EActivation::DontActivate));
         }
         system.OptimizeBroadPhase();
         for (const ClutterThing& t : p.things) before.push_back(t.pose);
+        const size_t all = p.things.size() + size_t(p.room);
+        loose.resize(all);
+        kinds.resize(all);
+        before.resize(all);
         now = before;
-        rushed.assign(p.things.size(), 0);
+        rushed.assign(all, 0);
+        wet.assign(all, false);
         listening = true;
     }
 
+    JPH::BodyCreationSettings body(int kind, const Pose& pose, JPH::ObjectLayer layer) const {
+        const ClutterKind& k = plan.kinds[size_t(kind)];
+        JPH::BodyCreationSettings b(of_kind[size_t(kind)], centre(pose, k.size.y), to_jolt(pose.turn), JPH::EMotionType::Dynamic, layer);
+        b.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
+        b.mMassPropertiesOverride.mMass = k.grams / 1000;
+        b.mFriction = 0.55f;
+        b.mRestitution = k.flutters ? 0 : bounce_of(k.material);
+        b.mLinearDamping = k.flutters ? 3.f : 0.1f;
+        b.mAngularDamping = k.flutters ? 2.f : 0.3f;
+        b.mMaxLinearVelocity = kFastest * 1.3f;
+        b.mMaxAngularVelocity = 45;
+        b.mMotionQuality = JPH::EMotionQuality::LinearCast;
+        return b;
+    }
+
     static JPH::Vec3 centre(const Pose& p, float height) { return to_jolt(p.position + rotate(p.turn, {0, height * 0.5f, 0})); }
-    float height(size_t i) const { return plan.kinds[size_t(plan.things[i].kind)].size.y; }
-    const ClutterKind& kind(size_t i) const { return plan.kinds[size_t(plan.things[i].kind)]; }
+    const ClutterKind& kind(size_t i) const { return plan.kinds[size_t(kinds[i])]; }
+    float height(size_t i) const { return kind(i).size.y; }
+    bool missing(size_t i) const { return loose[i].IsInvalid(); }
+    bool was_dropped(size_t i) const { return i >= plan.things.size(); }
+    void take_away(size_t i) {
+        if (missing(i)) return;
+        JPH::BodyInterface& bodies = system.GetBodyInterfaceNoLock();
+        bodies.RemoveBody(loose[i]);
+        bodies.DestroyBody(loose[i]);
+        loose[i] = {};
+    }
     float3 middle(size_t i) const { return now[i].position + rotate(now[i].turn, {0, height(i) * 0.5f, 0}); }
     float roll() {
         dice ^= dice << 13, dice ^= dice >> 17, dice ^= dice << 5;
@@ -286,8 +330,10 @@ struct Clutter::World : JPH::ContactListener {
         // What rolls has to stop some time. The physics has no word for that.
         JPH::BodyInterface& bodies = system.GetBodyInterfaceNoLock();
         for (size_t i = 0; i < loose.size(); ++i) {
+            if (missing(i) || !bodies.IsActive(loose[i])) continue;
+            if (was_dropped(i)) sink(i);
             const ClutterKind& k = kind(i);
-            if (k.shape == ClutterKind::Shape::kBox || !bodies.IsActive(loose[i])) continue;
+            if (k.shape == ClutterKind::Shape::kBox || k.shape == ClutterKind::Shape::kHull) continue;
             JPH::Vec3 going, turning;
             bodies.GetLinearAndAngularVelocity(loose[i], going, turning);
             if (std::fabs(going.GetY()) > 0.3f) continue;
@@ -297,10 +343,29 @@ struct Clutter::World : JPH::ContactListener {
         }
     }
 
+    void sink(size_t i) {
+        JPH::BodyInterface& bodies = system.GetBodyInterfaceNoLock();
+        const float3 size = kind(i).size, at = from_jolt(JPH::Vec3(bodies.GetPosition(loose[i])));
+        const float3 lowest = at - float3(0, 0.5f * min(size.x, min(size.y, size.z)), 0);
+        const auto around = std::find_if(waters.begin(), waters.end(), [&](const StaticSolid& s) {
+            float3 out;
+            return lowest.y > s.pose.position.y - 0.05f && lowest.y < s.pose.position.y + s.shape.size.y && outside(s.shape, s.pose, at, out) < 0;
+        });
+        const bool in = around != waters.end();
+        JPH::Vec3 going, turning;
+        bodies.GetLinearAndAngularVelocity(loose[i], going, turning);
+        if (in && !wet[i] && going.GetY() < -0.8f && knocks.size() < size_t(kMostKnocks))
+            knocks.push_back({{at.x, around->pose.position.y + around->shape.size.y, at.z}, Material::kWater, -going.GetY(), kind(i).grams});
+        wet[i] = in;
+        // A puddle is too shallow to slow anything down.
+        if (in && around->shape.size.y > 0.05f) bodies.SetLinearAndAngularVelocity(loose[i], going * (1 - kInWater * kStep), turning * (1 - kInWater * kStep));
+    }
+
     // Moves what is in the way of newcomers beside them, and lets it come to rest there before anyone sees it.
     void set_aside(const std::vector<const Clutter::Mover*>& newcomers) {
         std::vector<size_t> aside;
         for (size_t i = 0; i < loose.size(); ++i) {
+            if (missing(i)) continue;
             const float reach = length(float2(kind(i).size.x, kind(i).size.z)) * 0.5f;
             Pose p = now[i];
             bool in_the_way = false;
@@ -329,7 +394,7 @@ struct Clutter::World : JPH::ContactListener {
         };
         std::vector<Waiting> waiting;
         for (size_t i = 0; i < loose.size(); ++i) {
-            if (!bodies.IsActive(loose[i]) || std::find(aside.begin(), aside.end(), i) != aside.end()) continue;
+            if (missing(i) || !bodies.IsActive(loose[i]) || std::find(aside.begin(), aside.end(), i) != aside.end()) continue;
             Waiting w{i, now[i], {}, {}};
             bodies.GetLinearAndAngularVelocity(loose[i], w.velocity, w.spin);
             waiting.push_back(w);
@@ -339,6 +404,7 @@ struct Clutter::World : JPH::ContactListener {
         for (size_t i : aside) bodies.SetLinearAndAngularVelocity(loose[i], JPH::Vec3::sZero(), JPH::Vec3::sZero()), bodies.ActivateBody(loose[i]);
         for (int n = 0; n < 90 && system.GetNumActiveBodies(JPH::EBodyType::RigidBody) > 0; ++n) step();
         for (size_t i = 0; i < loose.size(); ++i) {
+            if (missing(i)) continue;
             if (bodies.IsActive(loose[i])) bodies.DeactivateBody(loose[i]);
             read(i);
             before[i] = now[i];
@@ -381,6 +447,7 @@ struct Clutter::World : JPH::ContactListener {
         bool inside = false;
         JPH::BodyInterface& bodies = system.GetBodyInterfaceNoLock();
         for (size_t i = 0; i < loose.size(); ++i) {
+            if (missing(i)) continue;
             const float3 at = middle(i), gap = at - m.pose.position;
             const ClutterKind& k = kind(i);
             if (abs(gap.x) > wide + 1.6f || abs(gap.z) > wide + 1.6f || !over_the_ground(m.shape, m.pose, at)) continue;
@@ -393,6 +460,13 @@ struct Clutter::World : JPH::ContactListener {
                 rushed[i] = 0.3f;
                 const float much = 1 - far / 0.7f;
                 kick(i, going + (out * 0.5f + velocity / speed * 0.6f + float3(0, 0.9f + 0.7f * roll(), 0)) * (speed * 0.4f * much), 6);
+                continue;
+            }
+            // Feet pass over what lies there, stay beside it, or now and then catch it and send it a little way.
+            if (m.walks && was_dropped(i)) {
+                if (speed < kBrisk || far > 0 || gap.y > kFeet || rushed[i] > 0) continue;
+                rushed[i] = kFromTheHand;
+                kick(i, (velocity * (0.25f + 0.25f * roll()) + out * (speed * 0.2f) + float3(0, speed * 0.08f, 0)) * share(i, 5000), 5);
                 continue;
             }
             inside = true;
@@ -414,12 +488,16 @@ struct Clutter::World : JPH::ContactListener {
     }
 
     // Called by the physics for every new contact.
-    void OnContactAdded(const JPH::Body& a, const JPH::Body& b, const JPH::ContactManifold& m, JPH::ContactSettings&) override {
+    void OnContactAdded(const JPH::Body& a, const JPH::Body& b, const JPH::ContactManifold& m, JPH::ContactSettings& how) override {
+        if (a.GetObjectLayer() == kMap || b.GetObjectLayer() == kMap) {
+            const JPH::Body &floor = a.GetObjectLayer() == kMap ? a : b, &other = a.GetObjectLayer() == kMap ? b : a;
+            if (other.GetObjectLayer() == kDropped) how.mCombinedRestitution *= hardness_of(Material(floor.GetUserData()));
+        }
         if (!listening || knocks.size() >= size_t(kMostKnocks)) return;
         const JPH::RVec3 at = m.GetWorldSpaceContactPointOn1(0);
         const float speed = std::fabs((a.GetPointVelocity(at) - b.GetPointVelocity(at)).Dot(m.mWorldSpaceNormal));
         if (speed < 0.8f) return;
-        const JPH::BodyID which = a.GetObjectLayer() == kLoose ? a.GetID() : b.GetID();
+        const JPH::BodyID which = may_move(a.GetObjectLayer()) ? a.GetID() : b.GetID();
         const size_t i = size_t(std::find(loose.begin(), loose.end(), which) - loose.begin());
         if (i < loose.size() && !kind(i).flutters) knocks.push_back({from_jolt(JPH::Vec3(at)), kind(i).material, speed, kind(i).grams});
     }
@@ -427,6 +505,7 @@ struct Clutter::World : JPH::ContactListener {
 
 Clutter::Clutter(const std::vector<StaticSolid>& map, ClutterPlan plan) : plan_(std::move(plan)) {
     for (const ClutterThing& t : plan_.things) shown_.push_back(t.pose);
+    shown_.resize(shown_.size() + size_t(plan_.room));
     moved_.assign(shown_.size(), false);
     if (shown_.empty()) return;
     start_jolt();
@@ -440,7 +519,9 @@ void Clutter::reset() {
     JPH::BodyInterface& bodies = w.system.GetBodyInterfaceNoLock();
     for (auto& [id, s] : w.others) w.leave(s);
     w.others.clear();
-    for (size_t i = 0; i < shown_.size(); ++i) {
+    for (size_t i = plan_.things.size(); i < shown_.size(); ++i) w.take_away(i);
+    next_place_ = 0;
+    for (size_t i = 0; i < plan_.things.size(); ++i) {
         const Pose& home = plan_.things[i].pose;
         bodies.SetLinearAndAngularVelocity(w.loose[i], JPH::Vec3::sZero(), JPH::Vec3::sZero());
         bodies.DeactivateBody(w.loose[i]);
@@ -505,6 +586,7 @@ void Clutter::update(float seconds, std::span<const Mover> movers) {
             w.owed -= kStep;
             w.step();
             for (size_t i = 0; i < shown_.size(); ++i) {
+                if (w.missing(i)) continue;
                 w.before[i] = w.now[i];
                 if (bodies.IsActive(w.loose[i]) || w.owed < kStep) w.read(i);
                 // One that fell out of the world stays where it was last seen.
@@ -525,7 +607,9 @@ void Clutter::shot(float3 from, float3 direction, float length, float force) {
     World& w = *world_;
     const JPH::RRayCast ray{to_jolt(from), to_jolt(direction * length)};
     JPH::RayCastResult hit;
-    const JPH::SpecifiedObjectLayerFilter only(kLoose);
+    struct : JPH::ObjectLayerFilter {
+        bool ShouldCollide(JPH::ObjectLayer layer) const override { return may_move(layer); }
+    } only;
     if (!w.system.GetNarrowPhaseQueryNoLock().CastRay(ray, hit, {}, only)) return;
     const size_t i = size_t(std::find(w.loose.begin(), w.loose.end(), hit.mBodyID) - w.loose.begin());
     if (i >= w.loose.size()) return;
@@ -536,6 +620,7 @@ void Clutter::burst(float3 at, float reach, float speed) {
     if (!world_) return;
     World& w = *world_;
     for (size_t i = 0; i < shown_.size(); ++i) {
+        if (w.missing(i)) continue;
         const float3 gap = w.middle(i) - at;
         const float far = ph::length(gap);
         if (far > reach) continue;
@@ -546,7 +631,47 @@ void Clutter::burst(float3 at, float reach, float speed) {
     }
 }
 
+int Clutter::drop(const Drop& what) {
+    World& w = *world_;
+    const int place = next_place_;
+    next_place_ = (next_place_ + 1) % plan_.room;
+    const size_t i = plan_.things.size() + size_t(place);
+    w.take_away(i);
+    w.kinds[i] = what.kind;
+    JPH::BodyCreationSettings b = w.body(what.kind, what.pose, kDropped);
+    const float3 middle = from_jolt(JPH::Vec3(b.mPosition)), way = middle - what.from;
+    const float far = length(way);
+    struct : JPH::ObjectLayerFilter {
+        bool ShouldCollide(JPH::ObjectLayer layer) const override { return layer == kMap || layer == kStanding; }
+    } walls;
+    JPH::RayCastResult hit;
+    if (far > 0.01f && w.system.GetNarrowPhaseQueryNoLock().CastRay({to_jolt(what.from), to_jolt(way)}, hit, {}, walls)) b.mPosition += to_jolt(way * (max(0.f, hit.mFraction - 0.05f / far) - 1));
+    // The physics counts the speed of the centre of its weight.
+    const float3 heart = rotate(what.pose.turn, from_jolt(b.GetShape()->GetCenterOfMass()));
+    const float3 velocity = what.velocity + cross(what.spin, heart);
+    const float speed = length(velocity), spin = length(what.spin);
+    b.mLinearVelocity = to_jolt(velocity * min(1.f, kFastest / max(speed, 1e-3f)));
+    b.mAngularVelocity = to_jolt(what.spin * min(1.f, 40 / max(spin, 1e-3f)));
+    w.loose[i] = w.system.GetBodyInterfaceNoLock().CreateAndAddBody(b, JPH::EActivation::Activate);
+    w.rushed[i] = kFromTheHand;
+    w.wet[i] = false;
+    if (w.missing(i)) return place;
+    w.read(i);
+    w.before[i] = shown_[i] = w.now[i];
+    return place;
+}
+
+const Pose* Clutter::dropped(int place) const {
+    const size_t i = plan_.things.size() + size_t(place);
+    return world_ && !world_->missing(i) ? &shown_[i] : nullptr;
+}
+
 int Clutter::stirring() const { return world_ ? int(world_->system.GetNumActiveBodies(JPH::EBodyType::RigidBody)) : 0; }
+
+const std::vector<Clutter::Knock>& Clutter::knocks() const {
+    static const std::vector<Knock> none;
+    return world_ ? world_->knocks : none;
+}
 
 std::vector<Clutter::Knock> Clutter::take_knocks() {
     return world_ ? std::exchange(world_->knocks, {}) : std::vector<Knock>();

@@ -77,6 +77,7 @@ between bots, which has to be the same everywhere.
 | `game/play/hunter_figures` | The Hunters in sight: who has which model, which weapon is in their hands, and where its shots leave |
 | `game/play/painted_weapons` | The finishes on the weapons they carry, painted before anyone comes into sight |
 | `game/play/clutter` | The small loose things that scatter: apples, coins, leaves. Only for the eye |
+| `game/play/magazines` | The old magazines that Hunters let go of. They fall among the clutter and lie there until the round is over |
 | `game/play/jolts` | What a player feels: how the camera shakes and what a controller's motors do. The middle of the picture never moves, so shots still go where the crosshair is |
 | `game/play/aim_help` | Slows a controller's stick near small things. It treats every object alike, so it gives no Prop away |
 | `game/play/hunter_motion` | How a Hunter moves: picks and blends the clips and keeps the feet on the ground |

@@ -1,6 +1,6 @@
 // Small loose things that lie about on a map, such as apples, coins and leaves. They scatter when somebody runs past
 // or shoots. They are only for the eye: every player's machine moves its own, the server knows nothing about them, and
-// they never stop a step or a shot. docs/architecture/content-pipeline.md describes the files.
+// they never stop a step or a shot. What a Hunter lets go of, such as an empty magazine, joins them. docs/architecture/content-pipeline.md describes the files.
 #pragma once
 #include <memory>
 #include <span>
@@ -12,13 +12,14 @@
 namespace ph {
 
 struct ClutterKind {
-    enum class Shape : uint8_t { kBall, kBox, kCylinder };
+    enum class Shape : uint8_t { kBall, kBox, kCylinder, kHull };
     std::string id, model;            // `model` is a file.
     Shape shape = Shape::kBox;
     float3 size;
     float grams = 100;
     Material material = Material::kWood;
     bool flutters = false;            // Leaves and paper: slow to fall, and a rush of air lifts them.
+    std::vector<float3> corners = {}; // Of a kHull, from the centre of its base. It is as tight around them as a stretched skin.
 };
 
 struct ClutterThing {
@@ -29,6 +30,7 @@ struct ClutterThing {
 struct ClutterPlan {
     std::vector<ClutterKind> kinds;
     std::vector<ClutterThing> things;
+    int room = 0;                     // How many more can lie about that somebody lets go of later. See Clutter::drop().
 };
 
 // The things of one map. A map may have none. On failure returns false, and `error` says which part is wrong.
@@ -46,8 +48,15 @@ public:
     // One of the things hit something, hard enough to hear.
     struct Knock {
         float3 at;
-        Material material = Material::kWood;
+        Material material = Material::kWood;  // Of the thing. Or water, when that is what it fell into.
         float speed = 0, grams = 0;
+    };
+    // Something let go of in the middle of a match.
+    struct Drop {
+        int kind = 0;
+        Pose pose;
+        float3 velocity, spin;        // Of its middle, in metres and radians a second.
+        float3 from;                  // Whoever let go of it is here, so it cannot begin on the far side of a wall.
     };
 
     // `map` holds the solid parts that they lie on and bounce off.
@@ -62,6 +71,9 @@ public:
     // A bullet, up to where the map stops it, and what flies away from a hit or a bang.
     void shot(float3 from, float3 direction, float length, float force);
     void burst(float3 at, float reach, float speed);
+    // Returns its place, from 0 up to room(). It falls, and then lies there until the next reset. When there is no more
+    // room, it takes the place of the one that was let go of first.
+    int drop(const Drop& what);
 
     int size() const { return int(plan_.things.size()); }
     const ClutterKind& kind(int thing) const { return plan_.kinds[size_t(plan_.things[size_t(thing)].kind)]; }
@@ -69,15 +81,20 @@ public:
     // Where it is on screen, and whether that is new since the last update.
     const Pose& pose(int thing) const { return shown_[size_t(thing)]; }
     bool moved(int thing) const { return moved_[size_t(thing)]; }
+    // What was let go of, by its place. Null when there is nothing.
+    int room() const { return plan_.room; }
+    const Pose* dropped(int place) const;
     // How many are on the move.
     int stirring() const;
+    const std::vector<Knock>& knocks() const;
     std::vector<Knock> take_knocks();
 
 private:
     struct World;
     ClutterPlan plan_;
-    std::vector<Pose> shown_;
+    std::vector<Pose> shown_;         // The things of the plan, and then what was let go of.
     std::vector<bool> moved_;
+    int next_place_ = 0;
     std::unique_ptr<World> world_;    // Null when there is nothing to move.
 };
 

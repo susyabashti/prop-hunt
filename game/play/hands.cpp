@@ -8,7 +8,7 @@ namespace ph {
 namespace {
 
 bool is_hand(const ModelPart& p) { return p.name.ends_with("-arm") || p.name.ends_with("-glove"); }
-bool is_weapon(const ModelPart& p) { return !is_hand(p); }
+bool is_magazine(const ModelPart& p) { return p.name == "magazine" || p.name == "rounds"; }
 
 }  // namespace
 
@@ -49,6 +49,7 @@ bool Hands::start(std::string_view name, float fade, bool can_cut_short) {
     if (!clip) return false;
     open_ = empty_;
     player_.play(*clip, false, fade);
+    without_ = false;
     shells_ = last_shell_in_ = false;
     ready_ = can_cut_short;
     return true;
@@ -64,6 +65,7 @@ bool Hands::shoot(bool last) {
 }
 
 bool Hands::load(Load how) {
+    rounds_left_ = how != Load::kEmpty;
     const Clip *shell = model_->find_clip("reload");
     if (!shell || !model_->find_clip("reload-start")) return (how == Load::kEmpty && start("reload-empty", 0.12f, false)) || start("reload", 0.12f, false);
     if (shells_) {
@@ -133,6 +135,8 @@ void Hands::join_in(std::string_view name, float done) {
     if (!clip) return rest();
     start(clip->name, 0, false);
     player_.advance(clip->length * saturate(done));
+    for (const ClipEvent& e : clip->events)
+        if (e.time <= player_.time() && (e.name == "magazine-drop" || e.name == "pouch")) without_ = e.name == "magazine-drop";
 }
 
 bool Hands::show(std::string_view clip, float seconds) {
@@ -155,7 +159,10 @@ const std::vector<const ClipEvent*>& Hands::update(Scene& scene, const CameraPos
     }
     const bool reloading = clip() && clip()->name.starts_with("reload");
     player_.advance(reloading ? seconds * reload_speed : seconds, &events_);
+    dropped_ = false;
     for (const ClipEvent* e : events_) {
+        if (e->name == "magazine-drop") without_ = dropped_ = true;
+        if (e->name == "pouch") without_ = false;
         if (e->name != "ready") continue;
         ready_ = true;
         if (!weapon_ || !reloading) continue;
@@ -168,8 +175,8 @@ const std::vector<const ClipEvent*>& Hands::update(Scene& scene, const CameraPos
     player_.pose(open_ ? open_nodes_ : model_->nodes, a.pose);
     moved_ = moved;
     a.place = inverse(look_along(camera.position, look_direction(camera), {0, 1, 0})) * moved;
-    show_puppet(scene, puppet_, true, bare ? is_weapon : nullptr);
-    if (bare) show_puppet(scene, puppet_, false, is_hand);
+    const auto shows = [&](const ModelPart& p) { return !(bare && is_hand(p)) && !(without_ && is_magazine(p)); };
+    show_parts(scene, puppet_, shows);
     update_puppet(scene, puppet_);
     return events_;
 }
@@ -194,6 +201,26 @@ bool Hands::is_at(const Scene& scene, std::string_view node, float4x4& at) const
     at = float4x4();
     for (; n >= 0; n = model_->nodes[size_t(n)].parent) at = scene.puppets[puppet_].pose.joints[size_t(n)].matrix() * at;
     at = moved_ * at;
+    return true;
+}
+
+bool Hands::let_go(const Scene& scene, LetGo& magazine) const {
+    if (!dropped_ || !is_at(scene, "magazine", magazine.at)) return false;
+    // The clip already carries the beginning of the fall.
+    constexpr float kSoon = 0.03f;
+    const int node = model_->find_node("magazine");
+    const auto place = [&](float time) {
+        Stance s = Stance::rest(model_->nodes);
+        s.mix_in(*clip(), time, 1, model_->nodes);
+        float4x4 at;
+        for (int n = node; n >= 0; n = model_->nodes[size_t(n)].parent) at = s.joints[size_t(n)].matrix() * at;
+        return moved_ * at;
+    };
+    const float4x4 now = place(player_.time()), soon = place(player_.time() + kSoon);
+    const float pace = reload_speed / kSoon;
+    magazine.velocity = (soon.c[3].xyz() - now.c[3].xyz()) * pace;
+    magazine.spin = way_round(turn_of(now), turn_of(soon)) * pace;
+    magazine.rounds = rounds_left_;
     return true;
 }
 
