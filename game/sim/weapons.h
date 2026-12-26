@@ -23,6 +23,9 @@ struct Weapon {
 
     float shots_per_minute = 0;
     bool automatic = false;
+    // Shots per minute with the selector on full auto. 0 for a weapon without one. It comes with single shots, and then
+    // `shots_per_minute` is as fast as the trigger can be pulled. `automatic` stays false. See fires_on().
+    float full_auto = 0;
     int magazine = 0;
     float reload = 0;               // Seconds. For one shell when `one_at_a_time`.
     float reload_empty = 0;         // The same with a magazine, because the weapon is cocked every time.

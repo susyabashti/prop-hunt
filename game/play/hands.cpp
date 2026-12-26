@@ -21,11 +21,18 @@ float over(const Clip& clip) {
 }  // namespace
 
 Hands::Hands(Scene& scene, uint32_t model, const BendRoom* room)
-    : model_(scene.models[model].model.get()), puppet_(add_puppet(scene, model, float4x4(), PuppetKind::kInHand, room)), carry_(*model_, Stance::rest(model_->nodes)), recoil_(*model_), open_nodes_(model_->nodes) {
+    : model_(scene.models[model].model.get()), puppet_(add_puppet(scene, model, float4x4(), PuppetKind::kInHand, room)), carry_(*model_, Stance::rest(model_->nodes)), recoil_(*model_), closed_nodes_(model_->nodes), open_nodes_(model_->nodes) {
     if (const Clip* last = model_->find_clip("fire-last")) {
         Stance end = Stance::rest(model_->nodes);
         end.mix_in(*last, last->length, 1, model_->nodes);
         for (size_t n = 0; n < open_nodes_.size(); ++n) open_nodes_[n].rest = end.joints[n];
+    }
+    const auto lever = std::find_if(model_->nodes.begin(), model_->nodes.end(), [](const Node& n) { return n.name == "selector"; });
+    if (const Clip* over = model_->find_clip("to-auto"); over && lever != model_->nodes.end()) {
+        selector_ = int(lever - model_->nodes.begin());
+        Stance end = Stance::rest(model_->nodes);
+        end.mix_in(*over, over->length, 1, model_->nodes);
+        on_single_ = lever->rest, on_auto_ = end.joints[size_t(selector_)];
     }
     // A skeleton on its own has its fingers spread. The first moment of `inspect` is where every other clip begins and ends.
     auto still = std::make_shared<Clip>();
@@ -65,9 +72,10 @@ bool Hands::start(std::string_view name, float fade, bool can_cut_short, float f
 }
 
 bool Hands::shoot(bool last) {
-    const Clip* clip = model_->find_clip("fire");
+    const char* const name = auto_ && !last && model_->find_clip("fire-auto") ? "fire-auto" : "fire";
+    const Clip* clip = model_->find_clip(name);
     const bool worked = clip && std::any_of(clip->events.begin(), clip->events.end(), [](const ClipEvent& e) { return e.name == "ready"; });
-    const bool shown = (last && start("fire-last", 0.03f, !worked)) || start("fire", 0.03f, !worked);
+    const bool shown = (last && start("fire-last", 0.03f, !worked)) || start(name, 0.03f, !worked);
     empty_ = last;
     since_shot_ = 0;
     recoil_.shot();
@@ -112,6 +120,7 @@ void Hands::act(const Event& e, const Actor& me) {
     switch (e.what) {
         case What::kDraw: empty_ = out, start("draw", 0, false); break;
         case What::kInspect: start("inspect", 0.2f, true); break;
+        case What::kFireMode: auto_ = e.amount, start(auto_ ? "to-auto" : "to-single", 0.06f, false); break;
         case What::kShot: shoot(out); break;
         case What::kSwing: shoot(false); break;
         case What::kReload: load(e.amount == 2 ? Load::kNextShell : e.amount == 1 ? Load::kEmpty : Load::kRoundLeft, int(e.seed)); break;
@@ -167,6 +176,7 @@ void Hands::join_reload(const Actor& me) {
 }
 
 void Hands::agree(const Actor& me) {
+    auto_ = fires_on(me);
     // Shell by shell the next one is right again.
     if (me.reload_left <= 0 || me.reload_style == style_ || shells_ || ready_ || !clip()->name.starts_with("reload")) return;
     style_ = min(int(me.reload_style), 2);
@@ -214,7 +224,9 @@ const std::vector<const ClipEvent*>& Hands::update(Scene& scene, const CameraPos
     }
     ready_ = ready_ || player_.finished();
     Puppet& a = scene.puppets[puppet_];
-    player_.pose(open_ ? open_nodes_ : model_->nodes, a.pose);
+    std::vector<Node>& still = open_ ? open_nodes_ : closed_nodes_;
+    if (selector_ >= 0) still[size_t(selector_)].rest = auto_ ? on_auto_ : on_single_;
+    player_.pose(still, a.pose);
     carry_.put_on(a.pose);
     recoil_.update(seconds);
     recoil_.put_on(a.pose, aim_);

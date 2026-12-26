@@ -24,7 +24,8 @@ public:
     // `model` is a place in Scene::models. Its clips are named `draw`, `fire`, `reload` and `inspect`, and may also be
     // `reload-empty` and `fire-last`. A gun that loads shell by shell has `reload-start`, `reload` for one shell and
     // `reload-end`, and its `reload-empty` is for the first shell, which goes straight into the chamber. In a fight the same clips are called
-    // `reload-fast` and `reload-rush`, as in `reload-rush-empty`. `room` is shared with other weapons that are never on show together with this.
+    // `reload-fast` and `reload-rush`, as in `reload-rush-empty`. A gun with a selector has `to-auto` and `to-single`, which turn the node
+    // `selector` from single shots to full auto and back, and `fire-auto`, a shorter `fire`. `room` is shared with other weapons that are never on show together with this.
     Hands(Scene& scene, uint32_t model, const BendRoom* room = nullptr);
 
     // In a match: something the player holding this did. The rules have already decided, so nothing is refused.
@@ -42,7 +43,7 @@ public:
     void join_in(std::string_view clip, float done);
     // The same for a reload that is going on.
     void join_reload(const Actor& me);
-    // Reloads the way the rules say, if an event that came early said otherwise.
+    // Reloads the way the rules say, if an event that came early said otherwise, and holds the selector where it belongs.
     void agree(const Actor& me);
     // Shows one moment of a clip, for pictures.
     bool show(std::string_view clip, float seconds);
@@ -113,8 +114,13 @@ private:
     float since_shot_ = 100;
 
     // The last shot leaves some guns open. They stay open, whatever the hands do, until the gun is loaded again.
-    std::vector<Node> open_nodes_;
+    std::vector<Node> closed_nodes_, open_nodes_;
     bool empty_ = false, open_ = false;
+
+    // Where the selector stands when no clip moves it. -1 if there is none.
+    int selector_ = -1;
+    Joint on_single_, on_auto_;
+    bool auto_ = false;
 
     // Loading shell by shell.
     bool shells_ = false, last_shell_in_ = false;

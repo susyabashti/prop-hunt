@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "sim/actor.h"
+
 namespace ph {
 namespace {
 
@@ -156,9 +158,12 @@ void SampleMatch::tick_hunter(float seconds, const ControlState& c) {
     if (c.is_pressed(Action::kMelee)) h.held = 2;
     if (c.is_pressed(Action::kNextWeapon)) h.held = (h.held + 1) % 3;
     if (c.is_pressed(Action::kPreviousWeapon)) h.held = (h.held + 2) % 3;
+    if (h.held != before) h.full_auto = false;
     if (h.held != before) h.reloading = h.inspecting = false, next_shot_ = 0.3f;
     HudWeapon& slot = h.slots[size_t(h.held)];
     const Weapon& w = weapons[size_t(max(slot.weapon, 0))];
+    h.selector = w.full_auto > 0;
+    if (h.selector && c.is_pressed(Action::kFireMode) && !h.reloading) h.full_auto = !h.full_auto, next_shot_ = kModeTime;
     const bool aim = c.is_held(Action::kAim) && w.magazine > 0;
     h.aim = saturate(h.aim + seconds / max(w.aim_time, 0.05f) * (aim ? 1.f : -1.f));
     if (c.is_pressed(Action::kInspect)) h.inspecting = !h.inspecting;
@@ -170,10 +175,10 @@ void SampleMatch::tick_hunter(float seconds, const ControlState& c) {
     }
     next_shot_ -= seconds;
     h.spread_degrees = max(h.spread_degrees - 9 * seconds, w.hip_spread + w.moving_spread * running);
-    const bool pull = w.automatic ? c.is_held(Action::kFire) : c.is_pressed(Action::kFire);
+    const bool pull = w.automatic || h.full_auto ? c.is_held(Action::kFire) : c.is_pressed(Action::kFire);
     if (!pull || next_shot_ > 0 || h.reloading) return;
     if (w.magazine && !slot.loaded) return void((h.reloading = true, h.reload_done = 0));
-    next_shot_ = 60 / max(w.shots_per_minute, 30.f);
+    next_shot_ = 60 / max(h.full_auto ? w.full_auto : w.shots_per_minute, 30.f);
     if (w.magazine) slot.loaded--;
     h.spread_degrees = min(h.spread_degrees + w.shot_spread, w.hip_spread + w.moving_spread + w.max_shot_spread);
     // Every shot hits something, so each of the four marks comes round.

@@ -330,11 +330,13 @@ void Bot::hunt(const Match& match, const Actor& me, Input& in) {
             const int most = distance < 4 ? 100 : distance < 8 ? 10 : 6;
             if (me.burst >= most) resting_ = true;
             if (me.burst == 0 && me.kicked.x < 1.5f) resting_ = false;
-            const bool press = !resting_ && (me.weapon().automatic || match.now() % 8 < 2);
+            const bool press = !resting_ && (fires_on(me) || match.now() % 8 < 2);
             if (press) in.buttons |= kFire;
             if (!me.held || !(me.held & kFire)) ++shots_at_target_;
         }
         if (distance > 7 && distance < reach && visible) in.buttons |= kAim;
+        // Full auto for what is close, single shots for the rest.
+        if (me.weapon().full_auto > 0 && visible && !(me.held & kFireMode) && (fires_on(me) ? distance > 8 : distance < 5)) in.buttons |= kFireMode;
         // Walking there from another room takes a while. Once it is in front of it, a few seconds have to do.
         const bool on_the_way = !visible && step_ < path_.size() && match.now() - target_since_ < Tick(ticks(kWalksFor));
         if (on_the_way) facing_since_ = match.now();

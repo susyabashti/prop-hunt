@@ -206,6 +206,60 @@ Duel armed_with(const char* id) {
     return d;
 }
 
+// Everything about a selector, for every weapon that has one.
+void a_selector_turns_single_shots_into_full_auto() {
+    for (const Weapon& w : weapon_table()) {
+        if (w.full_auto <= 0) continue;
+        CHECK(!w.automatic && w.full_auto > w.shots_per_minute && w.magazine > 0, "%s has a selector that makes no sense", w.id);
+        Duel d = armed_with(w.id);
+        CHECK(!fires_on(d.h()), "%s comes on full auto", w.id);
+        d.heard.clear();
+        d.in[0].buttons = kFire;
+        d.step(60);
+        CHECK(d.count(What::kShot) == 1, "%s fired %d times on single shots", w.id, d.count(What::kShot));
+        // The key while the trigger is down: it waits for the thumb, then goes on by itself.
+        d.heard.clear();
+        d.in[0].buttons = kFire | kFireMode;
+        d.step();
+        CHECK(fires_on(d.h()) && d.count(What::kFireMode) == 1 && d.heard.back().amount == 1 && d.heard.back().detail == find_weapon(w.id), "%s did not change over", w.id);
+        int waited = 0;
+        while (d.count(What::kShot) == 0 && waited < 60) d.step(), ++waited;
+        CHECK(std::abs(waited - ticks(kModeTime)) <= 1, "%s fired %d steps after changing over", w.id, waited);
+        CHECK(d.count(What::kFireMode) == 1, "holding the key goes on changing over");
+        int took = 0;
+        while (d.count(What::kShot) < 10 && took < 600) d.step(), ++took;
+        const float rate = 9 * 3600.f / float(took);
+        CHECK(std::abs(rate - w.full_auto) < w.full_auto * 0.06f, "%s fires %.0f times a minute on full auto", w.id, rate);
+        // Not in the middle of a reload.
+        while (d.h().reload_left <= 0) d.step();
+        d.in[0].buttons = 0;
+        d.step();
+        d.press(0, kFireMode);
+        CHECK(fires_on(d.h()), "%s changed over while it was being loaded", w.id);
+        while (d.h().reload_left > 0) d.step();
+        // Another weapon keeps its own.
+        d.in[0].choice = 3;
+        d.step(40);
+        d.heard.clear();
+        d.press(0, kFireMode);
+        CHECK(d.count(What::kFireMode) == 0, "a knife has no selector");
+        d.in[0].choice = uint8_t(int(w.slot) + 1);
+        d.step(60);
+        d.in[0].choice = 0;
+        CHECK(fires_on(d.h()), "%s forgot where its selector stood", w.id);
+        d.heard.clear();
+        d.press(0, kFireMode);
+        CHECK(!fires_on(d.h()) && d.count(What::kFireMode) == 1 && d.heard[0].amount == 0, "%s does not go back to single shots", w.id);
+        give_weapons(d.h(), d.match.players()[0].loadout);
+        CHECK(!fires_on(d.h()), "a new round begins with single shots");
+    }
+    // Where there is none, the key does nothing.
+    Duel d = armed_with("mp5");
+    d.heard.clear();
+    d.press(0, kFireMode);
+    CHECK(d.count(What::kFireMode) == 0 && fires_on(d.h()) && d.h().mode_left == 0, "the MP5 has no selector");
+}
+
 void every_weapon_climbs_in_its_own_way() {
     struct Climb {
         float first = 0, ten = 0, highest = 0, left = 0, right = 0, rest = 0;
@@ -956,6 +1010,7 @@ int main() {
     the_same_match_twice_is_the_same();
     whistles_keep_time();
     guns_keep_time_and_never_run_out();
+    a_selector_turns_single_shots_into_full_auto();
     every_weapon_climbs_in_its_own_way();
     what_a_shooter_pulls_back_stays();
     a_fight_makes_hands_quick();

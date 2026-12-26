@@ -341,6 +341,7 @@ void MatchSounds::hear_event(const MatchMoment& now, const Event& e) {
         case What::kDraw:
             voices_.call_off(owner);     // Whatever the hands were doing.
             return own_or_at(now, e, std::string("weapons/") + sounding(e.detail).folder + "/draw");
+        case What::kFireMode: return own_or_at(now, e, "weapons/selector");
         case What::kInspect:
             if (sounding(e.detail).melee) return own_or_at(now, e, std::string("weapons/") + sounding(e.detail).folder + "/spin", {.after = 0.25f, .owner = owner});
             own_or_at(now, e, "weapons/turn-over", {.after = 0.3f, .owner = owner});
