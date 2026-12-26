@@ -261,6 +261,12 @@ inline float3 colour_from_here(float4 colour, const device GpuMaterial& m, float
                           saturate(dot(normal, view)), (f.view * float4(normal, 0)).y, -seen.x / seen.z);
 }
 
+// The streaks of coloured chrome. See shifted_sheen().
+inline float3 sheen_from_here(float alpha, const device GpuMaterial& m, float3 at, float3 normal, float3 view, constant GpuFrame& f) {
+    const float3 seen = (f.view * float4(at, 1)).xyz;
+    return shifted_sheen(int(m.shift[0].w), alpha, saturate(dot(normal, view)), (f.view * float4(normal, 0)).y, -seen.x / seen.z, -seen.y / seen.z);
+}
+
 inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, SurfaceTextures t, const device GpuLight* lamps, constant GpuFrame& f,
                             const device Picture* pictures) {
     float3 to_eye = f.camera_near.xyz - in.world;
@@ -280,6 +286,10 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
         float4 c = pictures[m.colour_image - 1].image.sample(t.pictures, in.uv);
         look.base *= painted && m.shift[0].w > 0 ? colour_from_here(c, m, in.world, smooth_normal, to_eye / eye_distance, f) : c.xyz;
         if (painted) own = c.xyz * shifted_glow(int(m.shift[0].w), c.w);
+        if (painted && int(m.shift[0].w) >= PH_SHIFT_CHROME) {  // A mirror shows less where there is less to mirror.
+            const float here = luminance(bounce_average({t.bounce_red, t.bounce_green, t.bounce_blue}, in.world, f));
+            own += sheen_from_here(c.w, m, in.world, smooth_normal, to_eye / eye_distance, f) * (0.3f + 0.7f * saturate(here / f.open_average.w));
+        }
         if (painted && m.shift[1].w > 0) {
             const float here = luminance(bounce_average({t.bounce_red, t.bounce_green, t.bounce_blue}, in.world, f));
             look.base *= 1 - m.shift[1].w * c.w * smoothstep(0.3f, 0.8f, here / f.open_average.w);

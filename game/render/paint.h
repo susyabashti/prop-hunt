@@ -52,8 +52,9 @@ PH_SHARED_BEGIN
 #define PH_PATINA_COPPER 1
 #define PH_PATINA_RIPPLE 2
 
+#define PH_FLIES 3            // Copies of its artwork on each weapon.
 #define PH_PEARL_CHROME 1     // Coloured mirror chrome with lit artwork. Its shape.z and shape.w are the two lines below.
-#define PH_CHROME_GAIN 1.7f   // It throws back more than plain metal would, which is what makes it look wet.
+#define PH_CHROME_GAIN 2.0f   // It throws back more than plain metal would, which is what makes it look wet.
 #define PH_CHROME_GLOW 0.55f  // How much of its own colour its artwork gives off.
 
 // Lengths are millimetres and colours linear. On a weapon x runs along the barrel to the muzzle, y up and z
@@ -66,6 +67,7 @@ struct PaintRules {
     float4 shape;                      // Where the muzzle is, half the thickness, and where the fade starts and ends.
                                        // For coloured chrome instead: above which height the body stays black, behind where the stock is chrome.
     float4 choice;                     // Wear from 0 to 1, the pattern, 1 for artwork made of tiles, 1 when it points to the fingertips.
+    float4 flies[PH_FLIES];            // Coloured chrome: where each copy of the artwork goes (x, y), how far across, how it is turned in degrees.
     uint32_t zone_stuff[PH_ZONES];
     uint32_t finish, variant, glove, soot;  // `glove` and `soot` are 0 or 1.
     uint32_t unused[3];
@@ -150,8 +152,20 @@ PH_FN float2 paint_sheet(PH_IN PaintRules& rules, float3 p, float3 n) {
     float side = n.y > 0.f ? 1.f : n.y < 0.f ? -1.f : 0.f;
     return float2(p.x, p.y + smoothstep(0.35f, 0.8f, abs(n.y)) * side * max(0.f, rules.shape.y - abs(p.z)));
 }
-// Where to read the artwork, from the bottom left, 0 to 1. Beyond that it repeats.
+PH_FN bool paint_is_chrome(PH_IN PaintRules& rules) { return rules.finish == PH_FINISH_PEARL && rules.variant == PH_PEARL_CHROME; }
+// Where to read the artwork, from the bottom left, 0 to 1. Beyond that it repeats. Coloured chrome instead has a few
+// copies of its own on flat sides, and reads the picture's bare corner everywhere else.
 PH_FN float2 paint_art_place_up(PH_IN PaintRules& rules, float3 p, float3 n) {
+    if (paint_is_chrome(rules)) {
+        if (abs(n.z) > 0.6f)
+            for (int i = 0; i < PH_FLIES; ++i) {
+                const float4 f = rules.flies[i];
+                const float high = f.z * 1.1636f, turn = f.w * 0.017453293f, c = cos(turn), s = sin(turn), x = p.x - f.x, y = p.y - f.y;
+                const float2 q = float2(c * x - s * y, s * x + c * y);
+                if (high > 0.f && max(abs(q.x), abs(q.y)) < high * 0.5f) return float2(q.x / (2.f * high) + 0.5f, q.y / high + 0.5f);
+            }
+        return float2(0.002f, 0.002f);
+    }
     float2 q = paint_sheet(rules, p, n);
     if (rules.choice.w > 0.5f) q = float2(-q.y, q.x);
     q = float2(q.x - rules.art.y, q.y - rules.art.z);
@@ -173,7 +187,6 @@ PH_FN float paint_level(float texels, float wanted) { return log2(max(texels / w
 PH_FN float paint_art_level(PH_IN PaintRules& rules, PaintSpot s, float texels) {
     return paint_level(texels * max(length(s.step_right), length(s.step_up)), rules.art.x);
 }
-PH_FN bool paint_is_chrome(PH_IN PaintRules& rules) { return rules.finish == PH_FINISH_PEARL && rules.variant == PH_PEARL_CHROME; }
 PH_FN bool paint_has_art(PH_IN PaintRules& rules) {
     return rules.finish == PH_FINISH_MURAL || rules.finish == PH_FINISH_ENGRAVED || rules.finish == PH_FINISH_HYDRO || paint_is_chrome(rules);
 }
@@ -501,20 +514,21 @@ PH_FN Painted paint_finish(PH_IN PaintRules& rules, PaintSpot spot, PaintArt art
         s.coat_rough = 0.04f;
         s.shift = 1;
     } else if (paint_is_chrome(rules)) {  // Mirror chrome, with lit artwork that does not change colour.
-        const float2 place = paint_art_place_up(rules, p, spot.normal);
-        const float inside = abs(place.x - 0.5f) <= 0.5f && abs(place.y - 0.5f) <= 0.5f ? 1.f : 0.f;  // It does not repeat.
-        const float on = smoothstep(0.10f, 0.30f, max(art.colour.x, art.colour.z)) * inside;
-        // The anodizing itself runs in soft slanting bands, so that flat sides are never one colour.
-        const float band = 0.5f + 0.5f * sin(p.x * 0.034f + p.y * 0.065f + 5.f * paint_clouds(p * 0.012f));
-        const float3 metal = band < 0.5f ? mix(paint_rgb(rules.fade[0]), paint_rgb(rules.fade[1]), band * 2.f)
-                                         : mix(paint_rgb(rules.fade[1]), paint_rgb(rules.fade[3]), pow(band * 2.f - 1.f, 1.6f));
-        s.colour = mix(metal, art.colour, on);
+        const float on = smoothstep(0.05f, 0.18f, max(art.colour.x, art.colour.z)), halo = smoothstep(0.002f, 0.05f, art.colour.x) * (1.f - on);
+        // The anodizing runs in soft slanting bands from deep blue to a pale lilac, rounded edges catch the light and
+        // hollows turn blue.
+        const float band = 0.5f + 0.5f * sin(p.x * 0.034f + p.y * 0.075f + 5.f * paint_clouds(p * 0.012f));
+        float3 metal = band < 0.5f ? mix(paint_rgb(rules.fade[0]), paint_rgb(rules.fade[1]), band * 2.f)
+                                   : mix(paint_rgb(rules.fade[1]), paint_rgb(rules.fade[3]), pow(band * 2.f - 1.f, 1.1f));
+        metal = mix(metal, paint_rgb(rules.fade[3]), 0.8f * smoothstep(0.10f, 0.55f, spot.edge));
+        metal = mix(paint_rgb(rules.fade[0]), metal, mix(0.35f, 1.f, smoothstep(0.2f, 0.85f, spot.crevice)));
+        s.colour = mix(mix(metal, float3(1.f, 0.05f, 0.45f), 0.6f * halo), art.colour, on);
         s.metal = 1.f - on;
-        s.rough = mix(0.14f + 0.03f * paint_noise(p * 1.3f), 0.28f, on);
+        s.rough = mix(0.10f + 0.03f * paint_noise(p * 1.3f), 0.28f, on);
         s.coat = 1;
         s.coat_rough = 0.03f;
-        s.shift = 0.55f * (1.f - on);
-        s.glow = on * art.colour.x;
+        s.shift = 0.55f * (1.f - on) * (1.f - halo);
+        s.glow = max(on * art.colour.x, 0.5f * halo);
     } else if (rules.finish == PH_FINISH_PEARL) {
         s.colour = paint_rgb(rules.fade[0]);
         s.metal = 0.72f;
@@ -599,7 +613,7 @@ PH_FN bool paint_is_bare(PH_IN PaintRules& rules, int zone) {
 }
 
 // What a spot is made of, and whether the finish covers it. Coloured chrome goes by the place on the weapon too: it
-// takes a rifle's stock as well, and above the line between the two halves it leaves black anodizing.
+// takes a rifle's stock as well, and above the line between the two halves it leaves plain black.
 struct PaintZone {
     bool covered;
     uint stuff;
@@ -612,7 +626,7 @@ PH_FN PaintZone paint_zone(PH_IN PaintRules& rules, PaintSpot spot) {
     z.tint = paint_rgb(rules.zone_colour[spot.zone]);
     if (paint_is_chrome(rules) && rules.glove == 0) {
         if (spot.zone == 1 && spot.at.x < rules.shape.w) z.covered = true;
-        if (spot.zone == 0 && spot.at.y > rules.shape.z) z.covered = false, z.stuff = PH_STUFF_ANODIZED, z.tint = float3(0.010f, 0.009f, 0.013f);
+        if (spot.zone == 0 && spot.at.y > rules.shape.z) z.covered = false, z.stuff = PH_STUFF_ANODIZED, z.tint = float3(0.012f, 0.019f, 0.048f);
     }
     return z;
 }
@@ -722,8 +736,10 @@ PH_FN float3 paint_normal(PH_IN PaintRules& rules, PaintSpot spot, PaintArt art,
     const float right = max(length(spot.step_right), 1e-4f), up = max(length(spot.step_up), 1e-4f);
     const float h = paint_height(rules, spot, spot.at, art.engraved.x);
     const float left_on = 1.f - chip * 0.85f, rim = paint_is_bare(rules, spot.zone) ? 0.f : -0.05f;
-    float x = (paint_height(rules, spot, spot.at + spot.step_right, art.engraved.y) - h) / right * left_on + chip_right * rim / right + spot.cut.x;
-    float y = (paint_height(rules, spot, spot.at + spot.step_up, art.engraved.z) - h) / up * left_on + chip_up * rim / up + spot.cut.y;
+    // A mirror shows the finest grain, so coloured chrome has it polished away.
+    const float2 cut = paint_is_chrome(rules) ? spot.cut * smoothstep(0.05f, 0.2f, length(spot.cut)) : spot.cut;
+    float x = (paint_height(rules, spot, spot.at + spot.step_right, art.engraved.y) - h) / right * left_on + chip_right * rim / right + cut.x;
+    float y = (paint_height(rules, spot, spot.at + spot.step_up, art.engraved.z) - h) / up * left_on + chip_up * rim / up + cut.y;
     return normalize(float3(-clamp(x, -1.6f, 1.6f), -clamp(y, -1.6f, 1.6f), 1.f));
 }
 
@@ -737,6 +753,15 @@ PH_FN float3 paint_normal(PH_IN PaintRules& rules, PaintSpot spot, PaintArt art,
 
 // The light a painted surface gives off, as a share of its colour. Only coloured chrome has any.
 PH_FN float shifted_glow(int shift, float alpha) { return shift >= PH_SHIFT_CHROME ? saturate(1.f - 2.f * alpha) * PH_CHROME_GLOW : 0.f; }
+
+// The bright streaks a mirror throws back, as light to add. They run slanted over flat faces and travel as the weapon
+// moves. `rise` is how far above the middle of the view the surface is, as a tangent like `across`.
+PH_FN float3 shifted_sheen(int shift, float alpha, float facing, float up, float across, float rise) {
+    if (shift < PH_SHIFT_CHROME) return float3(0.f, 0.f, 0.f);
+    const float run = 0.5f + 0.5f * sin(17.f * across + 26.f * rise + 5.f * facing + 4.f * up);
+    return (float3(0.62f, 0.30f, 0.95f) * (0.22f * pow(run, 6.f)) + float3(1.f, 0.72f, 0.96f) * (0.30f * pow(run, 40.f))) *
+           saturate(2.f * alpha - 1.f);
+}
 
 // The colour a painted surface has from here. `amount` is the alpha of its colour picture. `facing` is how squarely the
 // smooth surface faces the camera, 0 to 1. `up` is how far its normal points up on screen, and `across` how far right
@@ -753,8 +778,15 @@ PH_FN float3 shifted_colour(float3 colour, int shift, float3 c0, float3 c1, floa
         // or all of it would have the last colour.
         float grazing = pow(1.f - facing, 0.72f);
         float t = held ? grazing * 0.6f + 1.2f * (across - 0.45f) + 0.15f : grazing * 1.45f + 1.5f * across + 0.16f;
-        t = saturate(t + 0.12f * up) * 3.f;
-        const float3 seen = mix(colour, t < 1.f ? mix(c0, c1, t) : t < 2.f ? mix(c1, c2, t - 1.f) : mix(c2, c3, t - 2.f), amount);
+        if (chrome) t = 0.42f + (held ? 0.9f * (across - 0.3f) : 1.1f * across) + 0.3f * up;
+        t = saturate(chrome ? t : t + 0.12f * up) * 3.f;
+        float3 seen = mix(colour, t < 1.f ? mix(c0, c1, t) : t < 2.f ? mix(c1, c2, t - 1.f) : mix(c2, c3, t - 2.f), amount);
+        if (chrome) {  // Deep blue towards the edges, and a glint that travels as the weapon turns.
+            seen = mix(seen, c0, 0.7f * smoothstep(0.45f, 0.95f, grazing) * amount);
+            const float glint = pow(0.5f + 0.5f * sin(7.f * facing + 5.f * up + 3.f * across), 3.f);
+            seen = mix(seen, mix(c3, float3(1.f, 0.66f, 0.92f), 0.5f), 0.75f * glint * amount);
+            seen = seen * (1.f + 1.1f * glint * amount);
+        }
         return chrome ? seen * (1.f + (PH_CHROME_GAIN - 1.f) * amount) : seen;
     }
     return colour;

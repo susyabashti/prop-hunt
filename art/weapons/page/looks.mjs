@@ -16,7 +16,7 @@ const finish = f => ({
 console.log(JSON.stringify({
   format: 1,
   weaponZones: ZONES, gloveZones: GLOVE_ZONES,
-  weapons: WEAPONS.map(w => ({ id: w.id, name: w.name, zones: zones({ ...SPARE, ...w.stock }, ZONES), art: w.art, focus: w.focus, ...(w.upper !== undefined && { upper: w.upper }), ...(w.rear !== undefined && { rear: w.rear }), ...(w.whole && { paintsFurniture: true }), ...(w.slot !== 'Melee' && { hasMuzzle: true }) })),
+  weapons: WEAPONS.map(w => ({ id: w.id, name: w.name, zones: zones({ ...SPARE, ...w.stock }, ZONES), art: w.art, focus: w.focus, flies: w.flies, ...(w.upper !== undefined && { upper: w.upper }), ...(w.rear !== undefined && { rear: w.rear }), ...(w.whole && { paintsFurniture: true }), ...(w.slot !== 'Melee' && { hasMuzzle: true }) })),
   finishes: FINISHES.map(finish),
   families: FAMILIES.map(f => ({ id: f.id, name: f.name })),
   gloves: GLOVE_CUTS.map(g => ({ id: g.id, name: g.name, zones: zones(g.stock) })),
