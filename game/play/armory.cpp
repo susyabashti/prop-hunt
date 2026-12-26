@@ -134,6 +134,11 @@ void dress(Model& model, std::shared_ptr<const Painting> painting, const std::st
     }
 }
 
+// Pearl paint shows its colours differently on a weapon in the player's own hands.
+void hold(Looks::Plan& plan) {
+    if (int(plan.shift[0].w) == PH_SHIFT_PEARL) plan.shift[0].w = PH_SHIFT_PEARL_HELD;
+}
+
 const char* weapon_id(int weapon) {
     const auto table = weapon_table();
     return weapon >= 0 && size_t(weapon) < table.size() ? table[size_t(weapon)].id : "";
@@ -148,6 +153,7 @@ std::shared_ptr<const Model> first_person_weapon(const std::string& content, int
     if (!looks) return nullptr;
     Looks::Plan plan;
     if (!looks->weapon(id, finish, plan)) return error = "There is no finished model of weapon " + std::to_string(weapon), nullptr;
+    hold(plan);
     const Looks::Plan pair = looks->gloves(gloves, hunter);
     const std::string glove = "gloves/" + pair.gloves;
 
@@ -171,6 +177,7 @@ Paint weapon_paint(const std::string& content, int weapon, const SkinChoice& fin
     if (!looks) return {};
     Looks::Plan plan;
     if (!looks->weapon(id, finish, plan)) return error = "There is no finished model of weapon " + std::to_string(weapon), Paint();
+    if (from == SeenFrom::kInHand) hold(plan);
     Paint out;
     out.painting = painting(folder, id, plan, from == SeenFrom::kInHand ? kInHand : kCarried, error);
     std::copy(std::begin(plan.shift), std::end(plan.shift), out.shift.begin());

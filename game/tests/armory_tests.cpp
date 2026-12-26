@@ -433,10 +433,16 @@ void the_approved_look_stays() {
 
 void colours_shift_with_the_angle() {
     const float3 blue(0.02f, 0.2f, 1.f), a(1, 0, 0), b(0, 1, 0), c(0, 0, 1), d(1, 1, 1);
-    auto seen = [&](int kind, float facing, float amount = 1) { return shifted_colour(blue, kind, a, b, c, d, amount, facing, 0, 0); };
+    auto seen = [&](int kind, float facing, float amount = 1, float across = 0) { return shifted_colour(blue, kind, a, b, c, d, amount, facing, 0, across); };
     CHECK(length(seen(PH_SHIFT_NONE, 0.3f) - blue) == 0 && length(seen(PH_SHIFT_CANDY, 0.3f, 0) - blue) < 1e-6f, "a plain colour shifts");
     CHECK(luminance(seen(PH_SHIFT_CANDY, 1)) > luminance(seen(PH_SHIFT_CANDY, 0.1f)) + 0.05f, "candy paint does not darken towards its edges");
     CHECK(length(seen(PH_SHIFT_PEARL, 1) - seen(PH_SHIFT_PEARL, 0.3f)) > 0.5f, "pearl paint has one colour");
+    // A weapon in the hands fills the right of the view and is seen along its length.
+    CHECK(length(seen(PH_SHIFT_PEARL_HELD, 0.6f, 1, 0.3f) - seen(PH_SHIFT_PEARL_HELD, 0.2f, 1, 0.7f)) > 0.5f, "pearl paint has one colour in the hands");
+    std::string why;
+    const int rifle = find_weapon("m4a1-s");
+    CHECK(weapon_paint(PH_CONTENT, rifle, {"sea-opal", 0, 0}, SeenFrom::kInHand, why).shift[0].w == PH_SHIFT_PEARL_HELD, "pearl paint in the hands is not marked %s", why.c_str());
+    CHECK(weapon_paint(PH_CONTENT, rifle, {"sea-opal", 0, 0}, SeenFrom::kCarried, why).shift[0].w == PH_SHIFT_PEARL, "pearl paint on others is marked");
 }
 
 }  // namespace

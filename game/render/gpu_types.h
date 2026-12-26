@@ -89,7 +89,7 @@ struct GpuMaterial {
     uint32_t colour_image, surface_image, normal_image, glow_image;  // One more than the place in Scene::images, or 0 for none.
     // Painted surfaces only, see render/paint.h. Their pictures hold the clear coat in the alpha of `surface`, its
     // roughness in that of `normal`, and in that of `colour` how much shifted_colour() changes it.
-    float4 shift[4];        // rgb the finish's colours. The first also holds the kind, PH_SHIFT_CANDY or PH_SHIFT_PEARL.
+    float4 shift[4];        // rgb the finish's colours. The first also holds the kind, one of PH_SHIFT_ in paint.h.
 };
 
 struct GpuLight {

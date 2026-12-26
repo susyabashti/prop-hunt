@@ -340,7 +340,8 @@ export function weaponMaterial() {
       .replace('#include <clearcoat_normal_fragment_begin>', `#include <clearcoat_normal_fragment_begin>
       { float fx = diffuseColor.a; float nv = clamp(dot(nonPerturbedNormal, normalize(vViewPosition)), 0., 1.);
         if (uShiftMode == 1) diffuseColor.rgb = mix(diffuseColor.rgb, pow(max(diffuseColor.rgb, vec3(1e-4)), vec3(mix(.60, 2.3, pow(1. - nv, 1.4)))), fx);
-        if (uShiftMode == 2) diffuseColor.rgb = mix(diffuseColor.rgb, ramp4(pow(1. - nv, .72) * 1.45 + .12 * nonPerturbedNormal.y - 1.5 * vViewPosition.x / vViewPosition.z + .16), fx); diffuseColor.a = 1.; }`)
+        if (uShiftMode >= 2) { float g = pow(1. - nv, .72), across = -vViewPosition.x / vViewPosition.z;   // 3 is a weapon in the hands
+          diffuseColor.rgb = mix(diffuseColor.rgb, ramp4((uShiftMode == 2 ? g * 1.45 + 1.5 * across + .16 : g * .6 + 1.2 * (across - .45) + .15) + .12 * nonPerturbedNormal.y), fx); } diffuseColor.a = 1.; }`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
       material.clearcoat = texture2D(roughnessMap, vRoughnessMapUv).a; material.clearcoatRoughness = clamp(texture2D(normalMap, vNormalMapUv).a, .05, 1.);`);
   };
