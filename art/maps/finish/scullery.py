@@ -55,7 +55,7 @@ def look(s, axis, sign, p):
     if part == "worktop":
         return "inox"
     if part == "cooker":
-        return "enamel:night" if 12.55 < p[0] < 18.85 and 3.35 < p[1] < 8.25 and p[2] < -9.95 else "inox"
+        return "enamel:oven" if 12.55 < p[0] < 18.85 and 3.35 < p[1] < 8.25 and p[2] < -9.95 else "inox"
     if part == "larder":
         if inside(p, LARDER, .05):
             return "cherrywood:inside" if axis == 1 else "wallpaper"
@@ -677,9 +677,10 @@ def lamps(f):
         elif l["colour"] == "#ff9a3d":   # The lamp of the oven.
             with k.placed((x, y, -16.8)):
                 k.lathe([(.5, 0), (.5, .08), (.42, .12)], "inox", turn=OUT, sides=20)
-                k.lathe([(.4, .06), (.38, .24), (.24, .36), (0, .4)], "glow", turn=OUT, sides=16)
+                k.lathe([(.4, .06), *[(.4 * math.cos(q), .14 + .27 * math.sin(q)) for q in np.linspace(0, math.pi / 2, 9)]], "glow", turn=OUT, sides=32)
         else:
             with k.placed((x, y, z)):
                 k.tube([(0, .2, 0), (.05, up * .5 + .1, .03), (0, up, 0)], .035, "soot", 6)
                 k.turned([(.13, .02), (.14, .16), (.10, .24), (.04, .28)], "enamel:cream", sharp=(1,), sides=14)
-                k.lathe([(0, -.36), (.10, -.34), (.17, -.24), (.18, -.14), (.12, -.02), (.09, .04)], "glow", sides=16)
+                glass = [(.185 * math.sin(q), -.18 - .185 * math.cos(q)) for q in np.linspace(0, 2.0, 12)]
+                k.lathe([*glass, (.135, -.05), (.108, 0), (.09, .04)], "glow", sides=28)
