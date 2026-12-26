@@ -9,14 +9,16 @@ const COLOURS = {
   'canvas:red': '#c9483c', 'canvas:green': '#6f8f5c', 'canvas:yellow': '#e0a93a', 'canvas:blue': '#3f73b8', copper: '#d0703f', brass: '#d9a441', velvet: '#8f2f3c', paint: '#2b8f88',
   'paint:red': '#c9483c', 'paint:yellow': '#e0a93a', 'paint:blue': '#3f73b8', 'paint:green': '#5d8a5a', glass: '#cfe3ea',
   sand: '#dcc190', planks: '#a8957c', timber: '#7d634a', hull: '#8d5a3b', shingle: '#8b7763', rope: '#cba56c', ice: '#bfe0ea', 'canvas:cream': '#ead9b5',
+  'tile:black': '#2b2523', 'tile:mint': '#cdd6b8', 'plaster:mint': '#c3ccb0', 'plaster:white': '#dcdacd', oak: '#b08d47', cherry: '#9a4d20', 'wood:pink': '#b58670', 'wood:bread': '#c98a44', steel: '#b9c0c2', 'steel:dark': '#4a4846', 'steel:wire': '#a9d5dc',
+  card: '#b58a5a', 'card:grove': '#3f7a45', 'card:nib': '#2f9a4a', 'card:wash': '#c3271f', 'card:frost': '#8fd0dc', 'card:match': '#e0a93a', 'enamel:white': '#e9e6db', 'enamel:red': '#b32a20', 'glass:jam': '#8d1526', cork: '#c0935a', paper: '#e6e0d0',
 };
 const FLOORS = ['lower', 'ground', 'upper', 'roof'];     // From the bottom up. What stands around the map is 'around'.
 
 const lin = (hex) => new THREE.Color(hex);
 
 // Soft corners and a little life in every block: darker towards the foot, and no two quite the same.
-function shade(geometry, piece, colour) {
-  const p = geometry.attributes.position, n = geometry.attributes.normal, c = new Float32Array(p.count * 3), ceiling = lin('#d8bf9c');
+function shade(geometry, piece, colour, under = '#d8bf9c') {
+  const p = geometry.attributes.position, n = geometry.attributes.normal, c = new Float32Array(p.count * 3), ceiling = lin(under);
   const seed = Math.abs(Math.sin(piece.at[0] * 12.9 + piece.at[2] * 78.2 + piece.at[1] * 37.7) * 43758.5) % 1;
   const tone = piece.part === 'step' ? 1 : 0.94 + seed * 0.12;
   const wide = piece.size[0] * piece.size[2] > 4 && !piece.seeThrough;
@@ -103,7 +105,7 @@ export async function build(map, propsUrl, { sea = null } = {}) {
     const key = `${p.floor}|${thin ? 'rail' : p.look === 'leaf' ? 'leaf' : p.look === 'water' ? 'water' : 'block'}`;
     const g = shapeOf(p);
     const plain = p.shape === 'gable' || p.shape === 'pyramid' ? (g.computeVertexNormals(), g) : g;
-    shade(plain, p, lin(COLOURS[p.look] || COLOURS[p.look.split(':')[0]] || '#cccccc'));
+    shade(plain, p, lin(COLOURS[p.look] || COLOURS[p.look.split(':')[0]] || '#cccccc'), map.open.under);
     const q = p.turn ? new THREE.Quaternion(...p.turn) : new THREE.Quaternion();
     plain.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...p.at), q, new THREE.Vector3(1, 1, 1)));
     if (!piles.has(key)) piles.set(key, []);
@@ -124,7 +126,8 @@ export async function build(map, propsUrl, { sea = null } = {}) {
   const models = {};
   gltf.scene.traverse((o) => { if (o.isMesh) models[o.name] = o; });
   const kinds = new Map();
-  const floorAt = (y) => (y < -1.6 ? 'lower' : y < 3 ? 'ground' : 'upper');
+  const [ground, upper] = map.open.heights || [-1.6, 3];           // Where one level ends and the next begins.
+  const floorAt = (y) => (y < ground ? 'lower' : y < upper ? 'ground' : 'upper');
   for (const [id, x, y, z, a, b, c, d] of map.objects) {
     const key = `${floorAt(y)}|${id}`;
     if (!kinds.has(key)) kinds.set(key, []);

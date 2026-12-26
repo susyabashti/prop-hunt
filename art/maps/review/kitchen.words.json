@@ -1,0 +1,46 @@
+{
+ "page": {
+  "title": "Rats' kitchen layout",
+  "about": "a giant kitchen in which players are the size of rats, with a fridge, cupboards, an oven and passages inside the walls to walk through",
+  "heading": "The Rats' Kitchen",
+  "intro": "Map 4, a tribute to de_rats: the kitchen in plain blocks to walk through, with early pictures of the look below.",
+  "galleryHeading": "Early pictures",
+  "galleryLead": "Quick studies, to agree on mood and place. The finished map gets far more detail: dents, fingerprints, frost, crumbs and worn edges. Everything here is drawn and modelled by us.",
+  "routesHeading": "Five ways to get away",
+  "routesLead": "Pick one to see it run through the model. All of them can be walked, so nobody needs a ladder, and Hunters can follow everywhere.",
+  "levelsHeading": "Three levels, joined inside the walls",
+  "levelsLead": "The landmarks stand where you remember them from de_rats: fridge, sink and cooker along the window wall, the door on the left, the calendar cupboard, the table and the long shelf opposite.",
+  "lookHeading": "19 new things to hide as",
+  "lookAlt": "The nineteen kitchen objects in three rows by size, from teapot and milk carton to sugar lump and walnut, with a Hunter standing beside them",
+  "lookLead": "At this scale everyday things have just the right size. Large: soup tin, milk carton, teapot, biscuit tin, egg box, tea caddy. Medium: mug, jam jar, salt shaker, drink can, yoghurt pot, dish sponge. Tiny: wine cork, sugar lump, stack of bottle caps, matchbox, egg, cheese wedge, walnut. These are simple stand-ins for now.",
+  "questions": ["Is it de_rats enough at first sight, or is a landmark missing?", "Is the fridge what you hoped for? Its door always stands open here, so nobody gets locked in.", "Would you add or drop any of the 19 objects?"]
+ },
+ "gallery": [
+  {"img": "room", "alt": "The whole kitchen from above the table: checkered floor, open icy fridge, sink under the window with blue curtains, cooker and a December calendar", "says": "The view everybody remembers"},
+  {"img": "east", "alt": "The kitchen from the other corner, with the cork board, the cooker, the calendar cupboard and packages on the table", "says": "Cork board, cooker, calendar and packages"},
+  {"img": "fridge", "alt": "Inside the fridge: ribbed turquoise walls with frost, wire shelves with icicles, a box of peas and a Hunter", "says": "Inside the fridge"},
+  {"img": "floor", "alt": "The kitchen from the floor at the height of a Hunter's eyes, among teapots and cups as large as they are", "says": "What a Hunter sees from the floor"},
+  {"img": "worktop", "alt": "The steel worktop in evening sun, with kettle, tap and a Hunter, and red rocks outside the window", "says": "On the worktop in the evening sun"},
+  {"img": "table", "alt": "On the table between our own soap powder, sweets and pineapple boxes, looking at the kitchen door", "says": "On the table, with our own packages"}
+ ],
+ "open": {"view": "all", "button": "Whole kitchen", "sea": null, "walkFrom": [2.4, 0, 8.6], "walkYaw": -32, "walkLight": 1.7, "light": 1.9, "under": "#c9c7b8", "heights": [3.3, 12],
+  "cameras": {"all": {"at": [0, 5, -1], "from": [-4, 42, 55]}, "upper": {"at": [0, 5, -1], "from": [-4, 42, 55]}, "ground": {"at": [0, 4, -1], "from": [-3, 50, 52]}, "lower": {"at": [0, 0, 0], "from": [0, 58, 40]}}},
+ "levels": [
+  {"floor": "upper", "button": "Up high", "name": "The long shelf", "says": "The highest walk, 14 metres up, with a view over the whole room. It joins the top of the larder to the stairs inside the west wall."},
+  {"floor": "ground", "button": "Counters", "name": "Fridge, counters and table", "says": "The heart of the map, 7 to 13 metres up. The fridge, the cupboards, the oven and the larder are all places to walk into, and each has at least two ways out."},
+  {"floor": "lower", "button": "Floor", "name": "The kitchen floor", "says": "Wide open and quick to cross, with a cardboard box, a chair, slippers and a mousetrap for cover. Two mouse holes and the gap beside the cooker lead into the walls."}
+ ],
+ "routes": [
+  {"name": "Through the fridge", "says": "In at the bottom, up over the wire shelves and out onto the worktop beside the tap.", "via": [[-6, 0, -3.5], [-14.2, 0, -6.6], [-14.6, 1.4, -10.6], [-16, 5.2, -11.2], [-13.4, 9, -16.8], [-10.2, 9, -17.2]]},
+  {"name": "Behind the sink", "says": "Into the gap beside the cooker, up inside the wall and out through the missing tile behind the tap.", "via": [[6, 0, -3], [10.5, 0, -10], [10.5, 0, -19.5], [2.4, 5, -19.7], [-4.9, 9, -19.6], [-4.9, 9, -17.3], [0.6, 9, -13]]},
+  {"name": "The hollow wall", "says": "Through the mouse hole under the cork board, then out of the oven and down the baking tray.", "via": [[13, 0, -0.4], [21.7, 0, -0.4], [21.7, 3.4, -7], [21.7, 3.4, -12.8], [15.7, 3.4, -13.4], [15.7, 3.4, -6.2], [15.7, 0, -0.6]]},
+  {"name": "Over the table", "says": "Up through the larder, out onto the table and down over the blue tub.", "via": [[12.1, 0, 4], [13, 0.4, 10], [19.2, 7.6, 7.7], [10.2, 7.6, 12.9], [6, 7.6, 12], [-8, 7.6, 15.3], [-14.6, 3.2, 13], [-14.6, 0, 6.6]]},
+  {"name": "The long way round", "says": "Behind the tub, up the stairs in the west wall, along the shelf and down through the larder.", "via": [[-14, 0, 5], [-18.6, 0, 13.8], [-22, 14, 16.6], [-8, 14, 16], [9.8, 14, 16.6], [13, 7.6, 12], [12.1, 0, 4]]}
+ ],
+ "facts": [
+  ["10 times", "Everything is ten times life size, so you are 18 cm tall."],
+  ["40 × 36 m", "About six seconds to sprint from wall to wall, and 24 metres up to the ceiling."],
+  ["300 objects", "About that many each round, mixed up every time, as on the other maps."],
+  ["50 minutes", "That long Props ran through it in the game's own check. Nobody fell out, and nobody could hide where a Hunter can't see them."]
+ ]
+}

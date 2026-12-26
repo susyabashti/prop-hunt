@@ -6,7 +6,7 @@ finished art is then generated from the same layout, so what is drawn and what i
 | File | Holds |
 | :--- | :--- |
 | `<map>.py` | One map's layout: rooms, stairs, spots for objects, starting places, lamps, sounds and place names |
-| `layout.py` | The parts every layout is made of, such as walls with openings, floors with holes, stairs and railings |
+| `layout.py` | The parts every layout is made of, such as walls with openings, floors with holes, stairs and railings. `carve` cuts rooms and passages out of a solid block |
 | `build.py` | Writes `content/maps/<map>/map.json`, the file the match rules read. Refuses a stair where a Hunter would hit their head |
 | `finish/` | Makes `content/maps/<map>/map.glb`, the finished art, from the layout |
 | `review/` | The pages that show a map: `pack.py` for a layout, with its texts in `<map>.words.json`, and `pack_finished.py` for the finished art, with its texts, views and pictures in `<map>.finished.json` |
@@ -57,6 +57,13 @@ python3 art/maps/review/pack_finished.py village content/maps/village/map.glb bu
   would not carry them.
 - Water, down to the smallest puddle, is a solid made of `water` in the layout, so that steps and shots splash. What a
   puddle looks like is drawn by `finish/puddles.py`: water fills the joints of the very stones that lie under it.
+
+## The kitchen
+
+`kitchen.py` is the layout of a fourth map, which waits for approval. The game does not know it yet: it has no `map.json`,
+no objects of its own and no finished art. Everything in it is ten times life size, so sizes come from real kitchens.
+Its landmarks stand where de_rats by Chris Spain has them, as a tribute. Every model, picture and package is our own, and
+nothing may be taken from the Counter-Strike map or carry a real brand.
 
 ## Rules for a layout
 

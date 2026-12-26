@@ -202,6 +202,25 @@ class Layout:
         x0, z0, x1, z1 = rect
         self.add("pyramid", (x1 - x0, rise, z1 - z0), ((x0 + x1) / 2, y, (z0 + z1) / 2), look, "ceramic", solid=False)
 
+    def carve(self, lo, hi, voids, look="plaster", **k):
+        """A solid block with rooms, passages and holes cut out of it, each given by its two corners.
+
+        `look` may be a function that says what a piece is made of from its two corners.
+        """
+        ys = sorted({lo[1], hi[1], *(min(max(v[i][1], lo[1]), hi[1]) for v in voids for i in (0, 1))})
+        layers = []
+        for a, b in zip(ys, ys[1:]):
+            holes = [(v[0][0], v[0][2], v[1][0], v[1][2]) for v in voids if v[0][1] < (a + b) / 2 < v[1][1]]
+            rects = minus((lo[0], lo[2], hi[0], hi[2]), holes)
+            if layers and layers[-1][2] == rects:
+                layers[-1][1] = b
+            else:
+                layers.append([a, b, rects])
+        for a, b, rects in layers:
+            for x0, z0, x1, z1 in rects:
+                ends = (x0, a, z0), (x1, b, z1)
+                self.box(*ends, look(*ends) if callable(look) else look, **k)
+
     # ---------------------------------------------------------------- what the rules need
 
     def spot(self, x, y, z, tiers=ANY, yaw=0):
@@ -251,7 +270,8 @@ class Layout:
 MATERIAL = dict(paving="stone", stone="stone", trim="stone", earth="stone", plaster="plaster", brick="ceramic", tile="ceramic", clay="ceramic",
                 wood="wood", dark="wood", canvas="fabric", hay="fabric", iron="metal", copper="metal", leaf="fabric", water="water", unseen="stone",
                 paint="wood", velvet="fabric", brass="metal", glass="glass", sand="stone", planks="wood", timber="wood", hull="wood",
-                shingle="wood", rope="fabric", ice="glass")
+                shingle="wood", rope="fabric", ice="glass", steel="metal", cork="wood", card="wood", paper="fabric", enamel="ceramic", foam="rubber", oak="wood",
+                cherry="wood")
 
 
 def minus(rect, holes):
