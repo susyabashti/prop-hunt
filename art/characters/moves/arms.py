@@ -155,8 +155,11 @@ MOVING = {
 FAST = ("reload-fast", "reload-rush", "reload-race")  # The reloads for a fight. Not every weapon has all of them.
 BEHIND = turn(UP, 180)
 # Pistols that rest high, ready in front of the chest, and are reloaded in front of the face. rest: turn, place of the grip from the neck and chest.
+# rolled: a reload in which the pistol lies on its side, how many degrees less it does so than in the first-person view, and `off` for that one. All the way over
+# the left wrist would have to bend by a right angle.
 # off: how much lower and closer than in the first-person view they are reloaded, in metres: at the height of the chin others still see the face.
-HIGH = {"glock-18": dict(rest=((-4, 6, 0), (-0.030, -0.200, 0.430), (-8, -8)), off=(-0.100, -0.020), elbows=((0.35, -1, 0), (-0.35, -1, 0)), belt=((-0.4, -0.7, 0.5), (0.1, -0.15, -1), (1.2, 0, -0.4)))}
+HIGH = {"glock-18": dict(rest=((-4, 6, 0), (-0.030, -0.200, 0.430), (-8, -8)), off=(-0.100, -0.020), elbows=((0.35, -1, 0), (-0.35, -1, 0)), belt=((-0.4, -0.7, 0.5), (0.1, -0.15, -1), (1.2, 0, -0.4)),
+                       rolled=("reload-rush", 30, (-0.160, 0)))}
 ASIDE = (-9, -18)  # The chest at the low ready.
 # Crouched, the stock stays at the shoulder, and the muzzle a little below where they look and over the knee ahead. The legs bow the chest, on one knee and
 # more on the move, so seen from there it points up. Turn of a long weapon, how far the elbows are off the body, and turn and place of a pistol.
@@ -690,8 +693,15 @@ class Weapon:
         shoulders(P, C, (10 + 4 * w - 13 * down, 2 + 5 * w - 6 * down), (5 + 5 * w, 2 + 6 * w))
         grip = h.socket("grip")
         V, v = h.weapon(clip, t)
+        clips, less, lower = self.high["rolled"]
+        off = np.array(self.high["off"], float)
+        if clip.startswith(clips):
+            much = near(at["magazine-drop"], at["magazine-in"] + 0.03)
+            off += much * (np.array(lower) - off)
+            G = turn(V @ FRONT, -less * much)
+            V, v = G @ V, v + V @ grip - G @ V @ grip
         R0, o0 = C @ look(*turned), b.place(P, "neck_01") + C @ np.asarray(place, float) * self.size
-        R1, o1 = BEHIND @ V, eye + BEHIND @ (V @ grip + v) * self.size + UP * (self.high["off"][0] + 0.010 * jolt) + FRONT * self.high["off"][1]
+        R1, o1 = BEHIND @ V, eye + BEHIND @ (V @ grip + v) * self.size + UP * (off[0] + 0.010 * jolt) + FRONT * off[1]
         R = part_way(R0, R1, w)
         o = o0 * (1 - w) + o1 * w - R @ grip
         wrist, D = self.left(clip, t)
