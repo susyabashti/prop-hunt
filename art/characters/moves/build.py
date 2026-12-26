@@ -79,7 +79,11 @@ def main(model, weapons, out, *only):
             g = arms.Weapon(b, Hold(f"{weapons}/{gun}.glb"), kind, lambda arms=False: stand.stand(b, arms=arms), f"{weapons}/carried/{gun}.glb")
             poses, info = stand.idle(b, who)
             bones = WHOLE + ["eye_l", "eye_r"] + ARM["l"][4:] + ARM["r"][4:] + HELPERS
-            poses = show.together(b, poses, g.idle(hunter(who).WAYS, stand.SECONDS, g.across)[0]) if kind == "long" else [g.in_hand(P) for P in poses]
+            ways = hunter(who).WAYS
+            if kind == "long":
+                poses = show.together(b, poses, g.idle(ways, stand.SECONDS, g.across)[0])
+            else:
+                poses = [g.beside(P, *ways["beside"]) if "beside" in ways else g.in_hand(P) for P in poses]
             add(f"idle-{gun}", poses, info, bones, True)
             first = poses[0]
             add(f"picked-{gun}", *show.picked(b, who, lambda: copy.deepcopy(first)), bones, True)

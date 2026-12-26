@@ -609,7 +609,7 @@ void weapons_work_visibly(const Hunter& who) {
     for (const char* weapon : {"mp5", "m4a1-s", "ak-47", "remington-870", "desert-eagle", "glock-18"}) {
         const Weapon& rules = weapon_table()[size_t(find_weapon(weapon))];
         const auto out = [](const Stage& s, size_t part) { return length(s.motion.gear()[part].move); };
-        for (int kind = 0; kind < 6; ++kind) {
+        for (int kind = 0; kind < 2 + 2 * rules.fast_reloads; ++kind) {
             const bool empty = kind % 2 == 1;
             const uint32_t style = uint32_t(kind) / 2;
             Stage s(who, weapon);
@@ -687,7 +687,7 @@ void shells_follow_the_first(const Hunter& who) {
 void magazines_leave_the_hand(const Hunter& who) {
     for (const char* weapon : {"mp5", "m4a1-s", "ak-47", "desert-eagle", "glock-18"}) {
         const Weapon& rules = weapon_table()[size_t(find_weapon(weapon))];
-        for (int kind = 0; kind < 6; ++kind) {
+        for (int kind = 0; kind < 2 + 2 * rules.fast_reloads; ++kind) {
             const bool empty = kind % 2 == 1;
             const uint32_t style = uint32_t(kind) / 2;
             Stage s(who, weapon);

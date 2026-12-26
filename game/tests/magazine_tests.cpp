@@ -105,9 +105,9 @@ void they_go_from_the_hand_to_the_ground() {
     for (int w = 0; w < int(weapon_table().size()); ++w) {
         const Weapon& rules = weapon_table()[size_t(w)];
         if (!rules.magazine) continue;
-        for (const int way : {0, 1, 2, 3, 4, 5}) {
+        for (int way = 0; way < 2 + 2 * rules.fast_reloads; ++way) {
             const bool rounds = way % 2 == 0;
-            const int style = way / 2;  // Calm, and the two of a fight.
+            const int style = way / 2;  // Calm, and those of a fight.
             r.clutter.reset();
             r.me.motion.position = {};
             r.hold(w, rounds);
@@ -167,7 +167,7 @@ void they_go_from_the_hand_to_the_ground() {
             printf("  %s, %s, reload %d: it lies %.1f m from the feet\n", rules.id, rounds ? "with rounds" : "empty", style, double(length(float2(at.x - r.me.motion.position.x + r.me.motion.velocity.x * 3, at.z - r.me.motion.position.z + r.me.motion.velocity.z * 3))));
         }
     }
-    CHECK(fallen == 30, "%zu fell", fallen);
+    CHECK(fallen == 32, "%zu fell", fallen);
     CHECK(r.scene.meshes.size() == meshes && r.scene.instances.size() == instances, "the scene grew");
 
     // The rules have the last word on how fast it goes, even if the news of it came too early.

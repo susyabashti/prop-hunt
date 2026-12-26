@@ -765,6 +765,14 @@ class Weapon:
         P.D["weapon"], P.weapon = R, self.b.place(P, "hand_r") - R @ rel
         return P
 
+    def beside(self, P, out, turned):
+        """In the right hand as well, but with the arm so many degrees out from the body and the hand turned to the outside, for whoever wears a wide skirt."""
+        along = unit(self.b.place(P, "hand_r") - self.b.place(P, "lowerarm_r"))
+        for n in [n for n in P.D if n.endswith("_r") and n.startswith(("upperarm", "lowerarm", "hand", *FINGERS, "thumb"))]:
+            q = turn(along, turned * (0 if n.startswith("upperarm") else 0.5 if n.startswith("lowerarm") else 1))
+            P.D[n] = turn(FRONT, -out) @ q @ P.D[n]
+        return self.in_hand(P)
+
     def grip(self, wrist, points, across, chest, head=(-2, 0), left=None, P=None):
         """wrist, points and across: where the right hand is, where its knuckles point and the way from its first to its last finger, seen from the chest.
         left: the same for an empty left hand."""

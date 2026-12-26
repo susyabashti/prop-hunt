@@ -10,7 +10,7 @@ CURL = dict(l=30, r=24)  # degrees per finger joint
 GROUND = -0.020  # the boots lift the feet by this much
 BALANCE = dict(band=0.22, fall=0.8, over=((0.125, 1.239, 0.156), 0.13, 0.010))  # what joints.py and balance.py change
 # how they stand around (moves/stand.py)
-WAYS = dict(first="l", shifts=(4.8, 10.2), looks=((0.9, -30, -6), (3.0, 26, 4), (5.6, 30, -12), (7.6, -4, 2), (10.6, -36, 0), (12.6, 0, 0)), wide=12, hands=(("l", 3.4), ("r", 7.9)), shrug=11.6, sway=0.8)
+WAYS = dict(first="l", shifts=(4.8, 10.2), looks=((0.9, -30, -6), (3.0, 26, 4), (5.6, 30, -12), (7.6, -4, 2), (10.6, -36, 0), (12.6, 0, 0)), wide=12, hands=(("l", 3.4), ("r", 7.9)), shrug=11.6, sway=0.8, beside=(12, 35))
 # what the left hand does when they are picked (moves/show.py)
 PICKED = dict(length=1.9, at=(0.45, 0.62, 0.80, 0.98, 1.16, 1.30), wrist=((0.185, -0.170, 0.235), (0.150, -0.165, 0.245), (0.195, -0.170, 0.235), (0.150, -0.165, 0.245), (0.195, -0.170, 0.235), (0.180, -0.175, 0.235)),
               points=((0.10, 0.97, 0.10), (-0.22, 0.95, 0.12), (0.18, 0.95, 0.10), (-0.22, 0.95, 0.12), (0.18, 0.95, 0.10), (0.05, 0.97, 0.12)), across=((0.70, 0.0, 0.70),) * 6,
