@@ -90,6 +90,7 @@ struct GpuMaterial {
     // Painted surfaces only, see render/paint.h. Their pictures hold the clear coat in the alpha of `surface`, its
     // roughness in that of `normal`, and in that of `colour` how much shifted_colour() changes it.
     float4 shift[4];        // rgb the finish's colours. The first also holds the kind, one of PH_SHIFT_ in paint.h.
+                            // The second also holds how much darker its colour is under an open sky, 0 to 1.
 };
 
 struct GpuLight {

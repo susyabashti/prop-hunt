@@ -278,6 +278,10 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     if (m.colour_image) {
         float4 c = pictures[m.colour_image - 1].image.sample(t.pictures, in.uv);
         look.base *= painted && m.shift[0].w > 0 ? colour_from_here(c, m, in.world, smooth_normal, to_eye / eye_distance, f) : c.xyz;
+        if (painted && m.shift[1].w > 0) {
+            const float here = luminance(bounce_average({t.bounce_red, t.bounce_green, t.bounce_blue}, in.world, f));
+            look.base *= 1 - m.shift[1].w * c.w * smoothstep(0.3f, 0.8f, here / f.open_average.w);
+        }
     }
     if (m.surface_image) {
         float4 s = pictures[m.surface_image - 1].image.sample(t.pictures, in.uv);

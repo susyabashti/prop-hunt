@@ -443,6 +443,8 @@ void colours_shift_with_the_angle() {
     const int rifle = find_weapon("m4a1-s");
     CHECK(weapon_paint(PH_CONTENT, rifle, {"sea-opal", 0, 0}, SeenFrom::kInHand, why).shift[0].w == PH_SHIFT_PEARL_HELD, "pearl paint in the hands is not marked %s", why.c_str());
     CHECK(weapon_paint(PH_CONTENT, rifle, {"sea-opal", 0, 0}, SeenFrom::kCarried, why).shift[0].w == PH_SHIFT_PEARL, "pearl paint on others is marked");
+    CHECK(weapon_paint(PH_CONTENT, rifle, {"sapphire", 0, 0}, SeenFrom::kInHand, why).shift[1].w > 0, "Sapphire is not deeper under an open sky");
+    CHECK(weapon_paint(PH_CONTENT, rifle, {"ruby", 0, 0}, SeenFrom::kInHand, why).shift[1].w == 0, "Ruby is darker under an open sky");
 }
 
 }  // namespace
