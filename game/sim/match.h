@@ -12,6 +12,7 @@
 namespace ph {
 
 constexpr int kMaxPlayers = 12;
+constexpr float kClearOfStarts = 1.2f;  // Metres around every starting place where no loose object stands.
 
 struct Score {
     int pops = 0, prop_hits = 0, decoys_popped = 0;                      // As a Hunter.
