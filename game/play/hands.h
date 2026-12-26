@@ -114,13 +114,14 @@ private:
     float since_shot_ = 100;
 
     // The last shot leaves some guns open. They stay open, whatever the hands do, until the gun is loaded again.
-    std::vector<Node> closed_nodes_, open_nodes_;
+    std::vector<Node> open_nodes_;
     bool empty_ = false, open_ = false;
 
-    // Where the selector stands when no clip moves it. -1 if there is none.
+    // Only the clips that turn the selector move it. Between them it stands where the last one left it. -1 if there is none.
     int selector_ = -1;
     Joint on_single_, on_auto_;
     bool auto_ = false;
+    void put_selector(Stance& pose) const;
 
     // Loading shell by shell.
     bool shells_ = false, last_shell_in_ = false;

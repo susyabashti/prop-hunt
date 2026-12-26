@@ -251,7 +251,7 @@ void a_selector_turns_single_shots_into_full_auto() {
         d.press(0, kFireMode);
         CHECK(!fires_on(d.h()) && d.count(What::kFireMode) == 1 && d.heard[0].amount == 0, "%s does not go back to single shots", w.id);
         give_weapons(d.h(), d.match.players()[0].loadout);
-        CHECK(!fires_on(d.h()), "a new round begins with single shots");
+        CHECK(d.h().full_auto == 0, "a new round begins with single shots");
     }
     // Where there is none, the key does nothing.
     Duel d = armed_with("mp5");
@@ -264,16 +264,17 @@ void every_weapon_climbs_in_its_own_way() {
     struct Climb {
         float first = 0, ten = 0, highest = 0, left = 0, right = 0, rest = 0;
     };
-    const auto climb_of = [](const char* id, bool aimed) {
+    const auto climb_of = [](const char* id, bool aimed, bool full_auto = false) {
         Duel d = armed_with(id);
         const Weapon& w = d.h().weapon();
         const uint16_t held = aimed ? kAim : 0;
+        if (full_auto) d.press(0, kFireMode);
         d.in[0].buttons = held;
         d.step(30);
         d.heard.clear();
         Climb c;
         for (int t = 0; t < 60 * 6 && d.count(What::kShot) < w.magazine; ++t) {
-            d.in[0].buttons = uint16_t(held | (w.automatic || t % 2 == 0 ? kFire : 0));
+            d.in[0].buttons = uint16_t(held | (fires_on(d.h()) || t % 2 == 0 ? kFire : 0));
             d.step();
             const float2 k = d.h().kicked + d.h().kicking;
             if (d.count(What::kShot) == 1) c.first = max(c.first, k.x);
@@ -283,7 +284,7 @@ void every_weapon_climbs_in_its_own_way() {
         d.in[0].buttons = held;
         const float2 last = d.h().kicked + d.h().kicking;
         while (d.h().kicked.x + d.h().kicking.x > 0.1f * last.x && c.rest < 5) d.step(), c.rest += 1 / 60.f;
-        printf("%-14s %s: %.1f degrees for one shot, %.1f after ten, %.1f at most, %.1f to the left and %.1f to the right. Back within %.2f s.\n", id, aimed ? "aimed" : "hip  ", c.first, c.ten, c.highest, -c.left, c.right, c.rest);
+        printf("%-14s %s: %.1f degrees for one shot, %.1f after ten, %.1f at most, %.1f to the left and %.1f to the right. Back within %.2f s.\n", id, full_auto ? "auto " : aimed ? "aimed" : "hip  ", c.first, c.ten, c.highest, -c.left, c.right, c.rest);
         return c;
     };
     const Climb mp5 = climb_of("mp5", false), m4 = climb_of("m4a1-s", false), ak = climb_of("ak-47", false), aimed = climb_of("ak-47", true), shotgun = climb_of("remington-870", false), pistol = climb_of("desert-eagle", false);
@@ -292,6 +293,11 @@ void every_weapon_climbs_in_its_own_way() {
     CHECK(pistol.first > 4 && shotgun.first > pistol.first, "one shot lifts the pistol by %.1f and the shotgun by %.1f degrees", pistol.first, shotgun.first);
     CHECK(aimed.highest < ak.highest * 0.8f && aimed.highest > ak.highest * 0.7f, "aimed it still climbs %.1f of %.1f degrees", aimed.highest, ak.highest);
     CHECK(-ak.left > 2 && ak.right > 1.5f, "it wanders %.1f degrees to the left and %.1f to the right", -ak.left, ak.right);
+    for (const Weapon& w : weapon_table()) {
+        if (w.full_auto <= 0) continue;
+        const Climb single = climb_of(w.id, false), full = climb_of(w.id, false, true);
+        CHECK(full.ten > single.ten * 1.2f && full.highest < 18, "%s climbs %.1f degrees in ten shots on full auto and %.1f with single ones", w.id, full.ten, single.ten);
+    }
     for (const Climb& c : {mp5, m4, ak, shotgun, pistol}) CHECK(c.rest > 0.2f && c.rest < 0.8f, "back at rest after %.2f s", c.rest);
 }
 

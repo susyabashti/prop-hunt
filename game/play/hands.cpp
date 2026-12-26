@@ -21,7 +21,7 @@ float over(const Clip& clip) {
 }  // namespace
 
 Hands::Hands(Scene& scene, uint32_t model, const BendRoom* room)
-    : model_(scene.models[model].model.get()), puppet_(add_puppet(scene, model, float4x4(), PuppetKind::kInHand, room)), carry_(*model_, Stance::rest(model_->nodes)), recoil_(*model_), closed_nodes_(model_->nodes), open_nodes_(model_->nodes) {
+    : model_(scene.models[model].model.get()), puppet_(add_puppet(scene, model, float4x4(), PuppetKind::kInHand, room)), carry_(*model_, Stance::rest(model_->nodes)), recoil_(*model_), open_nodes_(model_->nodes) {
     if (const Clip* last = model_->find_clip("fire-last")) {
         Stance end = Stance::rest(model_->nodes);
         end.mix_in(*last, last->length, 1, model_->nodes);
@@ -184,6 +184,15 @@ void Hands::agree(const Actor& me) {
     if (right && right != clip()) join(*right, reload_done(me), 0.1f);
 }
 
+void Hands::put_selector(Stance& pose) const {
+    Joint& lever = pose.joints[size_t(selector_)];
+    lever = auto_ ? on_auto_ : on_single_;
+    if (!clip() || !clip()->name.starts_with("to-") || player_.finished()) return;
+    Stance now = rest_;
+    now.mix_in(*clip(), player_.time(), 1, model_->nodes);
+    lever = now.joints[size_t(selector_)];
+}
+
 void Hands::see(const ClipEvent& e) {
     if (e.name == "magazine-drop") without_ = true;
     if (e.name == "pouch") without_ = false;
@@ -224,9 +233,8 @@ const std::vector<const ClipEvent*>& Hands::update(Scene& scene, const CameraPos
     }
     ready_ = ready_ || player_.finished();
     Puppet& a = scene.puppets[puppet_];
-    std::vector<Node>& still = open_ ? open_nodes_ : closed_nodes_;
-    if (selector_ >= 0) still[size_t(selector_)].rest = auto_ ? on_auto_ : on_single_;
-    player_.pose(still, a.pose);
+    player_.pose(open_ ? open_nodes_ : model_->nodes, a.pose);
+    if (selector_ >= 0) put_selector(a.pose);
     carry_.put_on(a.pose);
     recoil_.update(seconds);
     recoil_.put_on(a.pose, aim_);
