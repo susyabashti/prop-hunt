@@ -18,7 +18,7 @@ bool rehearse(const std::string& content, MapId map, Team team, Scene& scene, Ma
 // A short film of one Hunter who goes in a straight line and does something on the way, to judge how that moves.
 struct Film {
     MapId map = MapId::kVillage;
-    std::string moves = "slide";   // Or "run", "slide-shoot", "slide-jump", "slide-crouch", "slide-kneel", "crouch", "crouch-walk", "reload", "reload-fast", "reload-rush", each with "-empty" at the end for the last rounds, and "reload-look", which looks down at the old magazine.
+    std::string moves = "slide";   // Or "run", "slide-shoot", "slide-jump", "slide-crouch", "slide-kneel", "crouch", "crouch-walk", "reload", "reload-fast", "reload-rush", "reload-race", each with "-empty" at the end for the last rounds, and "reload-look", which looks down at the old magazine.
     Sprint sprint = Sprint::kEither;  // With the muzzle low or raised.
     std::string from = "side";     // Or "front", "behind", "still" for a camera that stays where it is, and "eyes".
     Outfit outfit;                 // Of that Hunter.

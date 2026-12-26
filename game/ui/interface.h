@@ -186,6 +186,8 @@ private:
     // --- hud.cpp ---
     void match(const HudState& hud);
     void breath_line(const Rect& panel, const HudBreath& breath);
+    void mode_mark(const Rect& r, bool full_auto);
+    void prompt(Action action, const char* words);
     void clock(const HudState& hud);
     void feed(const HudState& hud);
     void team_list(const HudState& hud, bool above_health = false);
@@ -325,7 +327,7 @@ private:
         // In a match.
         int form = -1, health = 0, health_said = 0, changes = 0, decoys = 0, flashes = 0, held = 0, seconds = 0;
         float health_steady = 0, scores_open = 0;
-        bool locked = false, denied = false, whistle_soon = false, low = false, inspecting = false, reconnecting = false, scores = false;
+        bool locked = false, denied = false, whistle_soon = false, low = false, full_auto = false, inspecting = false, reconnecting = false, scores = false;
         int dazzled = 0;
         std::string watching;
         std::vector<HudFeedRow> feed;
@@ -333,6 +335,8 @@ private:
     std::vector<SpokenLine> lines_;
 
     // Match.
+    static constexpr double kModeShown = 1.6;  // Seconds that the interface names what the trigger does.
+    struct { bool selector = false, full_auto = false; int weapon = -1; double since = -10; } mode_;
     bool scores_ = false, talks_ = false;
     bool borrows_ = false;                        // There is somebody in the table of scores to mute.
     bool covered_ = false;                        // Hunters wait, so nothing on screen may show the map.

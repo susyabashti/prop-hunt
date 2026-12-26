@@ -17,7 +17,7 @@ void fields_of(A& a, F&& f) {
     for (auto& w : a.loadout.weapon) f(w);
     f(a.slot);
     for (auto& n : a.loaded) f(n);
-    f(a.fire_wait), f(a.reload_left), f(a.reload_style), f(a.fast_reloads), f(a.fight), f(a.draw_left), f(a.swing_left), f(a.inspect_for), f(a.aim);
+    f(a.fire_wait), f(a.full_auto), f(a.mode_left), f(a.reload_left), f(a.reload_style), f(a.fast_reloads), f(a.fight), f(a.draw_left), f(a.swing_left), f(a.inspect_for), f(a.aim);
     f(a.kicked.x), f(a.kicked.y), f(a.kicking.x), f(a.kicking.y), f(a.countered.x), f(a.countered.y), f(a.shot_heat), f(a.burst), f(a.since_shot), f(a.shots);
     f(a.blind), f(a.slowed), f(a.blind_from);
     f(a.slide_for), f(a.low), f(a.slide_asked), f(a.slide_wait), f(a.crouched), f(a.crouch), f(a.crouch_held);
@@ -67,7 +67,7 @@ constexpr int width() {
 
 template <class T, class Visit>
 void write_changes(BitWriter& out, const T& now, const T& base, Visit&& visit) {
-    uint32_t before[80];
+    uint32_t before[96];
     int n = 0;
     visit(base, [&](const auto& v) { before[n++] = raw(v); });
     n = 0;
