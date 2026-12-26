@@ -54,7 +54,7 @@ An unknown name sounds like `plaza`. Lamps that flicker also burn audibly from c
 A place has loops that never stop, and `Voices::keep()` starts them once. What somebody does for a while,
 such as sliding, is a loop too, but nobody knows beforehand how long it takes. Call `Voices::go_on()` every
 frame with where they are and how fast. The loop begins with the first call, follows them, gets lower and
-quieter as asked, turns into another sound when the ground changes, and fades out when the calls stop.
+quieter as asked, turns into another sound when the name changes, and fades out when the calls stop.
 
 ## Whistles
 

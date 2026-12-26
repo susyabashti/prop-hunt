@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Puts the listening page together in a folder, ready to publish.
 
-    python3 make.py OUT --pictures FOLDER --weapons FOLDER --rounds FOLDER --range FOLDER --before FOLDER
+    python3 make.py OUT --pictures FOLDER --weapons FOLDER --rounds FOLDER --range FOLDER
 
 The pictures are the approved map pictures (village-hero.webp ...) and the weapon side views. The rounds are
 what the game's own engine plays in a practice match:
@@ -62,7 +62,7 @@ GUNS = {
 # What was recorded on the range in the game.
 SCENES = [("one-outside", "One shot, outside"), ("burst-outside", "Several shots, outside"), ("one-inside", "One shot, in a room"), ("burst-inside", "Several shots, in a room"),
           ("near", "Another player, 8 m away"), ("away", "Another player, 25 m away"), ("far", "Another player, 50 m away"), ("reload", "Reload when empty")]
-RANGE = BEFORE = None
+RANGE = None
 
 
 def old_and_new(sheet, name, before, after):
@@ -151,24 +151,6 @@ def cases(_):
     return dict(id="weapon-cases", name="Cases and near misses", say="Real cartridge cases dropping, and real bullets going by. All of these are new. They are louder here than in the game.", plays=plays)
 
 
-KNOCKS = (("wood", "Wood"), ("stone", "Stone"), ("metal", "Metal"), ("glass", "Glass"), ("ceramic", "Ceramic"), ("plaster", "Plaster wall"), ("water", "Water"))
-
-
-def knocks(_):
-    """Every bullet hit before and after the change, five in a row as when somebody misses."""
-    sheet, pairs = Sheet("knocks"), []
-    after = lambda id, i: bank.SOUNDS[id].render(i)
-    before = lambda id, i: dsp.read(BEFORE / f"{id}-{i + 1}.ogg")
-    row = lambda get, id, n, gap: dsp.place(n * gap + 1.4, *[(k * gap, demos.pan(get(id, k), 0), 1.6) for k in range(n)])
-    for m, name in KNOCKS:
-        pairs.append(old_and_new(sheet, name, row(before, f"impacts/{m}/shot", 5, 0.42), row(after, f"impacts/{m}/shot", 5, 0.42)))
-    for m, name in KNOCKS[:1] + KNOCKS[2:5]:
-        pairs.append(old_and_new(sheet, f"{name} falls apart", row(before, f"impacts/{m}/break", 2, 1.5), row(after, f"impacts/{m}/break", 2, 1.5)))
-    sheet.write()
-    return dict(id="weapon-hits", name="What bullets hit", pairs=pairs, plays=[], say="Five bullets into each. Now and then one glances off stone or metal and whines away.",
-                origin="Real recordings: an axe in wood, a hammer on sheet metal, breaking windows, bottles and bowls, falling stones, and real bullets that glanced past a microphone.")
-
-
 def even(x, target=-17.0):
     """Quiet sounds are played louder here than in the game, or you could not judge them."""
     return dsp.limit(x * dsp.db(target - dsp.loudness(x.mean(1) if x.ndim == 2 else x)), -1.0)
@@ -198,8 +180,6 @@ def hits(_):
 def match(_):
     m = "moments/"
     return dict(id="match", name="Props and Hunters", cards=[
-        card("moment-slide", "A Hunter slides", "New. A run, the slide and up again. The hip lands, cloth and gear scrape along the ground, and the scrape gets quieter and lower as the Hunter slows down. Press again to hear another take.", demos.slide_demos()),
-        card("moment-breath", "Out of breath", "New. Whoever runs for too long breathes harder and harder, has to walk, and calms down again. Two voices, a man's and a woman's. Crouched steps are much quieter.", demos.breath_demos()),
         card("moment-prop", "Being a Prop", "Changing shape, leaving a decoy, locking in place and getting hit.",
              alone([m + k for k in ("change", "decoy-placed", "hurt", "lock", "unlock", "no-room")])),
         card("moment-flash", "The flash", "The bang, what a Hunter's ears do after it, and the small flutter that tells Props it worked.", alone([m + k for k in ("flash", "ears-ringing", "hunter-blinded")])),
@@ -257,10 +237,9 @@ def main():
     p.add_argument("--weapons", required=True)
     p.add_argument("--rounds", required=True)
     p.add_argument("--range", required=True)
-    p.add_argument("--before", required=True, help="content/audio from before the change")
     a = p.parse_args()
-    global OUT, RANGE, BEFORE
-    RANGE, BEFORE = Path(a.range), Path(a.before)
+    global OUT, RANGE
+    RANGE = Path(a.range)
     OUT = Path(a.out)
     (OUT / "img").mkdir(parents=True, exist_ok=True)
     shutil.rmtree(OUT / "sounds", ignore_errors=True)
@@ -275,9 +254,9 @@ def main():
     with ProcessPoolExecutor(4) as pool:  # Started after OUT is set, so every worker has it.
         t, demo = pool.map(tune, tunes), pool.submit(whole_match, 0)
         ro = pool.submit(rounds, a.rounds)
-        w, g, me, ca, kn = pool.submit(whistles, 0), pool.map(weapon, GUNS), pool.submit(melee, 0), pool.submit(cases, 0), pool.submit(knocks, 0)
+        w, g, me, ca = pool.submit(whistles, 0), pool.map(weapon, GUNS), pool.submit(melee, 0), pool.submit(cases, 0)
         mo = [pool.submit(f, 0) for f in (hits, match, places, menus)]
-        catalog = dict(whistles=w.result(), maps=[dict(m, picture=f"img/{m['id']}.webp") for m in MAPS], guns=list(g), melee=me.result(), hits=kn.result(), cases=ca.result(),
+        catalog = dict(whistles=w.result(), maps=[dict(m, picture=f"img/{m['id']}.webp") for m in MAPS], guns=list(g), melee=me.result(), cases=ca.result(),
                        moments=[f.result() for f in mo], music=dict(rounds=ro.result(), demo=demo.result(), items=list(t)))
     (OUT / "catalog.json").write_text(json.dumps(catalog, separators=(",", ":")))
     print(f"{len(list((OUT / 'sounds').iterdir()))} sound files, {sum(f.stat().st_size for f in OUT.rglob('*') if f.is_file()) / 1e6:.1f} MB in {OUT}")
