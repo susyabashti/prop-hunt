@@ -263,7 +263,7 @@ def glock():
     wick = reload(
         1.0, work, dict(at=.19, until=.34, push=2400, thrown=(900, 600, -300), spin=(40, -120, -700)),
         [(.045, dict(x=2, y=-6, z=10, pitch=-3, roll=-6)), (.11, dict(x=-72, y=70, z=74, yaw=8, pitch=58, roll=-12)), (.165, dict(x=-80, y=70, z=72, yaw=14, pitch=66, roll=-34)),
-         (.215, dict(x=-10, y=66, z=50, yaw=-24, pitch=30, roll=58)), (.30, dict(x=-72, y=80, z=76, yaw=18, pitch=48, roll=-48)), (.40, dict(x=-80, y=84, z=82, **work)),
+         (.224, dict(x=-18, y=68, z=54, yaw=-22, pitch=32, roll=54)), (.30, dict(x=-72, y=80, z=76, yaw=18, pitch=48, roll=-48)), (.40, dict(x=-80, y=84, z=82, **work)),
          (.50, dict(x=-79, y=78, z=82, yaw=18, pitch=48, roll=-41)), (.56, dict(x=-77, y=100, z=78, yaw=17, pitch=58, roll=-35))],
         ((-60, -120, 30), (-170, -330, 80)), .41, .54,
         [(0, "support"), (.03, "support"), (.19, dict(OFFSCREEN), dict(arc=(-60, 0, 10), loose=.7)), *fetch(.34, M, M), (.57, on(M, M))],
