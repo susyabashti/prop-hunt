@@ -55,7 +55,7 @@ def look(s, axis, sign, p):
     if part == "worktop":
         return "inox"
     if part == "cooker":
-        return "enamel:night" if 12.55 < p[0] < 18.85 and 3.35 < p[1] < 8.25 and p[2] < -9.95 else "inox"
+        return "enamel:oven" if 12.55 < p[0] < 18.85 and 3.35 < p[1] < 8.25 and p[2] < -9.95 else "inox"
     if part == "larder":
         if inside(p, LARDER, .05):
             return "cherrywood:inside" if axis == 1 else "wallpaper"

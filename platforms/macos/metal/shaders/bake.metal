@@ -81,15 +81,26 @@ inline Seen look_along_ray(World w, float3 from, float3 d, BounceLight bounce, b
     float3 light = bounce_light(bounce, p, n, f);
     float sun = dot(n, f.sun_direction.xyz);
     if (sun > 0 && open_path(w, p, f.sun_direction.xyz, 200)) light += f.sun_colour.xyz * (sun / 3.14159265f);
-    int lamps = int(f.time_frame.z);
-    if (lamps > 0) {  // One lamp picked at random stands in for all of them.
-        int k = min(int(random(state) * lamps), lamps - 1);
-        float3 to_lamp;
-        float3 l = lamp_light(w.lamps[k], p, to_lamp) * f.sun_colour.w;
-        float facing = dot(n, to_lamp);
-        if (l.x > 1e-4f && facing > 0 && open_path(w, p, to_lamp, max(length(w.lamps[k].position_radius.xyz - p) - 0.22f, 0.01f)))
-            light += l * (facing * lamps / 3.14159265f);
+    // One lamp stands in for all of them, picked by how much light it would bring if nothing were in its way. Picking
+    // blindly is right on average too, but in a room with many lamps it leaves blotches on the walls.
+    float3 from_lamp = 0, to_lamp = 0;
+    float all = 0, chosen = 0, reach = 0, dice = random(state);
+    for (int k = 0; k < int(f.time_frame.z); ++k) {
+        float3 way = 0;
+        float3 l = lamp_light(w.lamps[k], p, way) * f.sun_colour.w;
+        l *= max(dot(n, way), 0.f);
+        const float much = luminance(l);
+        if (much <= 1e-5f) continue;
+        all += much;
+        const float share = much / all;
+        if (dice < share) {
+            from_lamp = l, to_lamp = way, chosen = much, reach = length(w.lamps[k].position_radius.xyz - p) - 0.22f;
+            dice /= share;
+        } else {
+            dice = (dice - share) / (1 - share);
+        }
     }
+    if (chosen > 0 && open_path(w, p, to_lamp, max(reach, 0.01f))) light += from_lamp * (all / (chosen * 3.14159265f));
     return {base * light + (show_lamps ? glow : float3(0)), false};
 }
 
