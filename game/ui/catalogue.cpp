@@ -44,6 +44,7 @@ const NamedPicture kPictures[] = {           // The first is in slot 1. The maps
     {"finish-night-watch.webp", 1758, 495},
     {"finish-halftone-dusk.webp", 1761, 699},
     {"finish-alley-tag.webp", 1768, 538},
+    {"finish-amethyst-wings.webp", 1768, 538},
     {"pair-kraken-gloves.webp", 1530, 1120},
     {"pair-sapphire-gloves.webp", 1512, 1111},
     {"pair-scarab-gloves.webp", 1530, 1120},
@@ -185,6 +186,7 @@ const Finish kFinishes[] = {
     {"night-watch", "Night Watch", "ak-47", "engraved metal", "Gold scrollwork in blue-black steel, with dark walnut.", rgb(0xd3e6df)},
     {"halftone-dusk", "Halftone Dusk", "mp5", "printed color", "Comic-book dots, from peach to purple as the sun goes down.", rgb(0xd3e6df)},
     {"alley-tag", "Alley Tag", "m4a1-s", "spray paint", "Taunts from Props that got away. One swears it is not a chair.", rgb(0xf6dcc4)},
+    {"amethyst-wings", "Amethyst Wings", "m4a1-s", "violet chrome", "Mirror-bright violet that runs to pink, with glowing butterflies.", rgb(0xf3ddb4)},
 };
 
 // Saved with the player's choices and sent to the others in a match, so an id never changes.

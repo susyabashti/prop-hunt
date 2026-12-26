@@ -437,6 +437,41 @@ def alleytag():
 
 
 # -------------------------------------------------------------------------------- Scrollwork
+# ------------------------------------------------------------------------------------ Butterflies
+def butterfly(cx, cy, size, turn):
+    """One lit butterfly seen from above: pink wings with darker veins inside a pale rim. size: its span in pixels."""
+    k = size / 200
+    fore = [(4, -6), (22, -48), (58, -76), (92, -78), (100, -60), (86, -30), (62, -8), (30, 2)]
+    hind = [(5, 2), (40, 6), (66, 24), (68, 50), (52, 66), (32, 60), (16, 40), (6, 18)]
+    wings = [[(side * x, y) for x, y in w] for side in (1, -1) for w in (fore, hind)]
+    shapes = [smooth(w, True) for w in wings]
+    out = "".join(el(d, "#ffc4f2", "#ffc4f2", 17) for d in shapes)      # the rim
+    out += "".join(el(d, "#f0309f", "#8d0f74", 3.5) for d in shapes)    # the wing
+    for side in (1, -1):
+        for (x, y), bend in (((84, -68), -8), ((88, -44), -4), ((62, -16), 2), ((38, -58), -10), ((56, 48), 6), ((36, 52), 8), ((56, 24), 2)):
+            start = (5, -4) if y < 0 else (5, 8)
+            mid = ((start[0] + x) / 2, (start[1] + y) / 2 + bend)
+            out += el(smooth([(side * start[0], start[1]), (side * mid[0], mid[1]), (side * x, y)]), stroke="#9c1280", sw=4)
+        for x, y, r in ((80, -63, 7), (73, -44, 4.5), (52, 48, 6)):
+            out += circ(side * x, y, r, "#ffd9f7")
+    out += el(smooth([(0, -20), (7, -4), (4, 32), (0, 44), (-4, 32), (-7, -4)], True), "#ff8fdc", "#7a0c66", 3)
+    for side in (1, -1):
+        out += el(smooth([(side * 3, -20), (side * 14, -40), (side * 30, -52)]), stroke="#ffc4f2", sw=5)
+        out += circ(side * 31, -53, 5, "#ffc4f2")
+    return f'<g transform="translate({cx} {cy}) rotate({turn}) scale({k})">{out}</g>'
+
+
+def butterflies():
+    """A loose flight of them round the middle, which finishes put on the part players look at. Black is bare.
+    The picture is 600 mm wide on a rifle: 3.4 pixels to the millimetre."""
+    mm = W / 600
+    body = f'<rect width="{W}" height="{H}" fill="#000000"/>'
+    # millimetres from the middle (x to the muzzle's side of the art, y up), span, turn
+    for x, y, span, turn in ((-6, 6, 50, -18), (-52, -14, 28, 22), (40, -8, 23, -34), (-34, 30, 15, -40), (70, 14, 17, 16), (-92, 8, 20, 34), (14, -30, 13, 28)):
+        body += butterfly(W / 2 + x * mm, H / 2 - y * mm, span * mm, turn)
+    return body
+
+
 def scroll():
     """Black and white: white is cut into the metal and filled with gold."""
     s = f'<rect width="{W}" height="{H}" fill="#000"/>'
@@ -479,7 +514,7 @@ def scroll():
 
 
 PATTERNS = dict(kraken=kraken, tile=tile, clockmaker=clockmaker, dragon=dragon, bonehead=bonehead, shard=shard,
-                halftone=halftone, alleytag=alleytag, scroll=scroll)
+                halftone=halftone, alleytag=alleytag, scroll=scroll, butterflies=butterflies)
 
 if __name__ == "__main__":
     import resvg_py

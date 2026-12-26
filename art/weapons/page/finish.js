@@ -22,6 +22,7 @@ export const FINISH_GLSL = /* glsl */`
 precision highp float; precision highp int; precision highp sampler2D;
 in vec3 vP; in vec3 vN; in vec2 vUv; flat in int vZ;
 #define ZMAX 12
+#define BLACK_UPPER vec3(.010, .009, .013)   // black anodizing, linear
 int gZ = 0;
 layout(location = 0) out vec4 oColor;   // rgb base colour, a: how much the colour shifts with angle
 layout(location = 1) out vec4 oSurf;    // occlusion, roughness, metal, clear coat
@@ -33,6 +34,8 @@ uniform int uFamily, uVariant;
 uniform vec3 uC[4];
 uniform float uWear, uSeed, uMuzzle, uTail, uHalf, uTile, uTexel;
 uniform vec2 uSpan;     // where a colour fade starts and ends along the barrel, mm
+uniform float uUpper;   // above this height a coloured chrome leaves the body black, mm
+uniform float uRear;    // behind this a coloured chrome takes the furniture too, the stock, mm along the barrel
 uniform float uTurn;    // 1 when the top of the art points at the fingertips
 uniform vec4 uArtMap;  // width in mm, x offset, y offset, mirror text
 uniform bool uRound;
@@ -77,7 +80,7 @@ float hairs(vec3 p) {
   }
   return s * top;
 }
-struct Surf { vec3 col; float rough, metal, coat, coatRough, shift; };
+struct Surf { vec3 col; float rough, metal, coat, coatRough, shift, glow; };
 
 // ---- base materials: colour response and a height in millimetres
 float woodRings(vec3 p) { if (gZ == 3) p = p.yxz; vec3 q = p * vec3(.010, .062, .075); q.yz += .95 * vec2(fbm(p * vec3(.009, .024, .024)), fbm(p * vec3(.011, .026, .026) + 9.)); return q.y * 2.4 + q.z * 1.3 + 1.6 * fbm(p * vec3(.006, .02, .02)); }
@@ -108,7 +111,7 @@ float baseHeight(int k, vec3 p) {
 }
 Surf baseSurf(int k, vec3 tint, vec3 p, float crease, float edge) {
   if (k == 22 && gZ == 2) p = p.yxz;  // a handle that stands upright
-  Surf s; s.shift = 0.; s.coat = 0.; s.coatRough = .3; s.col = tint; float n = fbm(p * .045);
+  Surf s; s.shift = 0.; s.glow = 0.; s.coat = 0.; s.coatRough = .3; s.col = tint; float n = fbm(p * .045);
   if (k == 0) { s.metal = 1.; s.rough = .31 + .05 * noise(p * vec3(.05, 5., 5.)) + .08 * (n - .5); s.col *= .94 + .12 * n; }
   else if (k == 1) { float r = abs(fract(woodRings(p)) - .5) * 2.; s.metal = 0.; s.rough = .52 - .1 * r; s.col *= mix(.62, 1.16, smoothstep(.05, .85, r)) * (.86 + .3 * n) * (.9 + .2 * noise(p * vec3(.05, 1.6, 1.6)));
     s.col = mix(s.col, s.col * vec3(1.25, 1.12, .92), edge * .45); s.coat = .35; s.coatRough = .32; }
@@ -169,13 +172,13 @@ float finishHeight(vec3 p, vec3 n) {
   if (uFamily == 1) { if (uTile > .5) { vec2 u = artUv(p, n); vec2 id = floor(u * vec2(16., 8.)); vec2 h = hash2(id) - .5, f = fract(u * vec2(16., 8.)) - .5; return .42 * tileDome(u) + dot(h, f) * .16; }
     return .022 * noise(p * vec3(.22, .8, .8)); }
   if (uFamily == 2) return .020 * noise(p * vec3(.03, 3.0, 3.0));
-  if (uFamily == 3) return .010 * noise(p * 1.3);
+  if (uFamily == 3) return uVariant == 1 ? .002 * noise(p * 1.3) : .010 * noise(p * 1.3);
   if (uFamily == 4) { if (uVariant == 1) { float d = dent(p * .105 + uSeed); return .55 * smoothstep(0., .62, d); } if (uVariant == 2) return .05 * smoothstep(.35, .65, ripple(p)); return .008 * noise(p * 2.); }
   if (uFamily == 5) { float a = textureLod(uArt, artUv(p, n), 0.).r; return -.32 * a + .012 * noise(p * vec3(.03, 3.2, 3.2)); }
   return .03 * noise(p * 1.6);
 }
 Surf finishSurf(vec3 p, vec3 n, float crease, float edge) {
-  Surf s; s.shift = 0.; s.coat = 0.; s.coatRough = .1; vec3 art = texture(uArt, artUv(p, n)).rgb;
+  Surf s; s.shift = 0.; s.glow = 0.; s.coat = 0.; s.coatRough = .1; vec3 art = texture(uArt, artUv(p, n)).rgb;
   if (uFamily == 1) {
     s.col = art; s.metal = 0.; s.rough = .42 + .08 * noise(p * vec3(.22, .8, .8)); s.coat = 1.; s.coatRough = .09;
     s.col *= .93 + .14 * fbm(p * vec3(.05, .2, .2));
@@ -183,6 +186,11 @@ Surf finishSurf(vec3 p, vec3 n, float crease, float edge) {
   } else if (uFamily == 2) {
     float t = clamp((p.x - uSpan.x) / (uSpan.y - uSpan.x), 0., 1.) * 3.; vec3 c = t < 1. ? mix(uC[0], uC[1], t) : t < 2. ? mix(uC[1], uC[2], t - 1.) : mix(uC[2], uC[3], t - 2.);
     s.col = c * (.9 + .2 * noise(p * vec3(.03, 3., 3.))); s.metal = 1.; s.rough = .24 + .08 * noise(p * vec3(.03, 2.4, 2.4)); s.coat = 1.; s.coatRough = .04; s.shift = 1.;
+  } else if (uFamily == 3 && uVariant == 1) {  // coloured chrome, with lit butterflies that do not change colour
+    vec2 u = artUv(p, n); float on = smoothstep(.10, .30, max(art.r, art.b)) * step(abs(u.x - .5), .5) * step(abs(u.y - .5), .5);
+    // the anodizing itself runs in soft slanting bands, so that flat sides are never one colour
+    float band = .5 + .5 * sin(p.x * .034 + p.y * .065 + 5. * fbm(p * .012)); vec3 metal = band < .5 ? mix(uC[0], uC[1], band * 2.) : mix(uC[1], uC[3], pow(band * 2. - 1., 1.6));
+    s.col = mix(metal, art, on); s.metal = 1. - on; s.rough = mix(.14 + .03 * noise(p * 1.3), .28, on); s.coat = 1.; s.coatRough = .03; s.shift = .55 * (1. - on); s.glow = on * art.r;
   } else if (uFamily == 3) { s.col = uC[0]; s.metal = .72; s.rough = .30 + .05 * noise(p * 1.3); s.coat = 1.; s.coatRough = .05; s.shift = 1.; }
   else if (uFamily == 4) {
     if (uVariant == 0) { float t = clamp((swirl(p) - .27) * 2.35, 0., 1.); if (uGlove) t *= .74; s.col = heat(t) * (.9 + .2 * fbm(p * .3)); s.metal = 1.; s.rough = .24 + .10 * fbm(p * .12); s.coat = .5; s.coatRough = .12; }
@@ -215,7 +223,11 @@ void main() {
   float w = uWear < .15 ? uWear / .15 * .32 : .32 + .68 * pow((uWear - .15) / .85, .72);
   vec2 sh = sheet(p, n) + vec2(0., p.z * .35);
 
-  Surf base = baseSurf(k, uTint[gZ], p, crease, edge), s = base;
+  // Coloured chrome takes a rifle's stock as well, and stops at the line between its two halves: the upper one stays black.
+  bool chrome = uFamily == 3 && uVariant == 1, top = chrome && gZ == 0 && p.y > uUpper; vec3 tint = uTint[gZ];
+  if (chrome && gZ == 1 && p.x < uRear) cover = 1.;
+  if (top) { cover = 0.; k = 13; tint = BLACK_UPPER; }
+  Surf base = baseSurf(k, tint, p, crease, edge), s = base;
   if (cover > .5) s = finishSurf(p, n, crease, edge);
 
   // --- wear: chips start on rounded edges, then spread
@@ -242,7 +254,7 @@ void main() {
   s.coat *= 1. - .75 * smoothstep(.3, 1., w); s.coatRough += .38 * smoothstep(.12, .9, w); s.rough = mix(s.rough, min(1., s.rough + .16), smoothstep(.3, 1., w));
 
   // what shows underneath
-  Surf under; under.shift = 0.; under.coat = 0.; under.coatRough = .4;
+  Surf under; under.shift = 0.; under.glow = 0.; under.coat = 0.; under.coatRough = .4;
   bool woody = gZ == 1 && (uKind[1] == 1 || uRound == false && uKind[1] == 1);
   if (cover > .5 && gZ == 1 && uFamily != 2) { under.col = woody ? vec3(.62, .40, .22) * (.8 + .4 * noise(p * vec3(.05, 1.2, 1.2))) : vec3(.20, .19, .20); under.metal = 0.; under.rough = .7; }
   else { under.col = vec3(.60, .60, .62) * (.85 + .25 * noise(p * vec3(.05, 2.6, 2.6))); under.metal = 1.; under.rough = .34; }
@@ -251,7 +263,7 @@ void main() {
   if (uGlove && cover > .5) { under.col = k == 16 ? vec3(.36, .33, .27) : vec3(.25, .145, .085) * (.7 + .6 * noise(p * 1.4)); under.metal = 0.; under.rough = .74; bare = false; }
   if (bare) { under.col = mix(s.col * 1.25, vec3(.66, .64, .62), .55); under.rough = .22; }
   float hit = bare ? max(smoothstep(.1, .8, edge) * smoothstep(.05, .8, w) * .7, scr * .35) : max(chip, scr * (soft ? .4 : .85));
-  s.col = mix(s.col, under.col, hit); s.metal = mix(s.metal, under.metal, hit); s.rough = mix(s.rough, under.rough, hit); s.coat *= 1. - hit; s.shift *= 1. - hit;
+  s.col = mix(s.col, under.col, hit); s.metal = mix(s.metal, under.metal, hit); s.rough = mix(s.rough, under.rough, hit); s.coat *= 1. - hit; s.shift *= 1. - hit; s.glow *= 1. - hit;
   // handling shine, then warm tarnish, dirt and soot
   if (soft) s.rough = mix(s.rough, s.rough * .72, edge * smoothstep(.05, .3, w));
   if (s.metal > .5) s.col = mix(s.col, s.col * vec3(.86, .66, .44), .55 * smoothstep(.2, .8, w) * (1. - crease * .7) * fbm(p * .05 + 2.));
@@ -270,12 +282,14 @@ void main() {
   g = clamp(g, -1.6, 1.6);
   vec3 nt = normalize(vec3(-g, 1.));
 
-  oColor = vec4(max(s.col, vec3(0.)), clamp(s.shift, 0., 1.));
+  oColor = vec4(max(s.col, vec3(0.)), chrome ? clamp(.5 + .5 * s.shift - .5 * s.glow * (1. - dirt), 0., 1.) : clamp(s.shift, 0., 1.));
   oSurf = vec4(ao, clamp(s.rough, .06, 1.), clamp(s.metal, 0., 1.), clamp(s.coat, 0., 1.));
   oNormal = vec4(nt * .5 + .5, clamp(s.coatRough, .04, 1.));
 }`;
 
 const lin = h => new THREE.Color(h);
+export const GAIN = 1.7;  // coloured chrome throws back more than plain metal would, which is what makes it look wet
+export const GLOW = .55;  // how much of its own colour a lit butterfly gives off
 const WEAPON_AXES = new THREE.Matrix3(0, 0, 1, 0, 1, 0, -1, 0, 0);
 const LEAF = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); LEAF.needsUpdate = true;
 const CLEAN = new THREE.DataTexture(new Uint8Array([255, 0, 255, 255]), 1, 1); CLEAN.needsUpdate = true;
@@ -287,7 +301,7 @@ export class Compositor {
     this.u = { uMask: { value: LEAF }, uDetail: { value: FLAT }, uArt: { value: LEAF }, uKind: { value: new Int32Array(12) }, uTint: { value: Array.from({ length: 12 }, () => new THREE.Color()) }, uCover: { value: new Float32Array(12) },
       uGlove: { value: false }, uMm: { value: new THREE.Vector2(290, 290) }, uStripe: { value: new THREE.Color() }, uStripeMm: { value: 0 }, uAxes: { value: new THREE.Matrix3() },
       uFamily: { value: 0 }, uVariant: { value: 0 }, uC: { value: [0, 1, 2, 3].map(() => new THREE.Color()) }, uWear: { value: 0 }, uSeed: { value: 0 }, uMuzzle: { value: 0 }, uTail: { value: 0 },
-      uHalf: { value: 20 }, uTile: { value: 0 }, uTexel: { value: 0 }, uArtMap: { value: new THREE.Vector4() }, uTurn: { value: 0 }, uSpan: { value: new THREE.Vector2() }, uRound: { value: true }, uOrigin: { value: new THREE.Vector3() } };
+      uHalf: { value: 20 }, uTile: { value: 0 }, uTexel: { value: 0 }, uArtMap: { value: new THREE.Vector4() }, uTurn: { value: 0 }, uSpan: { value: new THREE.Vector2() }, uUpper: { value: 1e4 }, uRear: { value: -1e4 }, uRound: { value: true }, uOrigin: { value: new THREE.Vector3() } };
     this.mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: 'precision highp float;' + vert, fragmentShader: FINISH_GLSL, uniforms: this.u, side: THREE.DoubleSide, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
     // fills the gaps between texture islands from their nearest edge, so no seams show when far away
     this.pad = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { a: { value: null }, b: { value: null }, c: { value: null } },
@@ -318,7 +332,7 @@ export class Compositor {
     u.uFamily.value = FAMILY[finish ? finish.family : 'stock']; u.uVariant.value = finish?.variant || 0;
     (finish?.colors || []).forEach((c, i) => u.uC.value[i].set(c));
     u.uArt.value = finish?.art ? weapon.art(finish.art) : LEAF; u.uMask.value = weapon.mask || CLEAN; u.uDetail.value = weapon.detail || FLAT;
-    u.uWear.value = wear; u.uSeed.value = seed; u.uMuzzle.value = weapon.max.x; u.uTail.value = weapon.min.x; u.uSpan.value.set(...(finish?.span || [weapon.min.x, weapon.max.x])); u.uHalf.value = weapon.half; u.uTile.value = finish?.tile || 0;
+    u.uWear.value = wear; u.uSeed.value = seed; u.uMuzzle.value = weapon.max.x; u.uTail.value = weapon.min.x; u.uSpan.value.set(...(finish?.span || [weapon.min.x, weapon.max.x])); u.uHalf.value = weapon.half; u.uUpper.value = d.upper ?? 1e4; u.uRear.value = d.rear ?? -1e4; u.uTile.value = finish?.tile || 0;
     const m = finish?.artMap; const f = finish?.focus, aw = f ? d.focus.h * f.w : d.art.w * (finish?.artScale || 1);
     u.uArtMap.value.set(aw, f ? d.focus.x - (f.u - .5) * aw : d.art.x, f ? d.focus.y - (f.v - .5) * aw * .5 : d.art.y, finish?.flipText ? 1 : 0); if (m) u.uArtMap.value.set(m.w, m.x, m.y, 0); u.uTurn.value = m?.turn ? 1 : 0;
     u.uRound.value = !d.glove && !['karambit', 'mallet'].includes(d.id); u.uOrigin.value.copy(weapon.origin);
@@ -335,19 +349,21 @@ export function weaponMaterial() {
   m.userData.u = { uShiftMode: { value: 0 }, uShiftC: { value: [0, 1, 2, 3].map(() => new THREE.Color()) } };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, m.userData.u);
-    s.fragmentShader = s.fragmentShader.replace('varying vec3 vViewPosition;', `varying vec3 vViewPosition; uniform int uShiftMode; uniform vec3 uShiftC[4];
+    s.fragmentShader = s.fragmentShader.replace('varying vec3 vViewPosition;', `#define GLOW ${GLOW.toFixed(3)}
+      #define GAIN ${GAIN.toFixed(3)}
+      varying vec3 vViewPosition; uniform int uShiftMode; uniform vec3 uShiftC[4];
       vec3 ramp4(float t) { t = clamp(t, 0., 1.) * 3.; return t < 1. ? mix(uShiftC[0], uShiftC[1], t) : t < 2. ? mix(uShiftC[1], uShiftC[2], t - 1.) : mix(uShiftC[2], uShiftC[3], t - 2.); }`)
       .replace('#include <clearcoat_normal_fragment_begin>', `#include <clearcoat_normal_fragment_begin>
-      { float fx = diffuseColor.a; float nv = clamp(dot(nonPerturbedNormal, normalize(vViewPosition)), 0., 1.);
+      { float fx = diffuseColor.a; if (uShiftMode >= 4) { totalEmissiveRadiance += diffuseColor.rgb * clamp(1. - 2. * fx, 0., 1.) * GLOW; fx = clamp(2. * fx - 1., 0., 1.); } float chrome = uShiftMode >= 4 ? fx : 0.; float nv = clamp(dot(nonPerturbedNormal, normalize(vViewPosition)), 0., 1.);
         if (uShiftMode == 1) diffuseColor.rgb = mix(diffuseColor.rgb, pow(max(diffuseColor.rgb, vec3(1e-4)), vec3(mix(.60, 2.3, pow(1. - nv, 1.4)))), fx);
         if (uShiftMode >= 2) { float g = pow(1. - nv, .72), across = -vViewPosition.x / vViewPosition.z;   // 3 is a weapon in the hands
-          diffuseColor.rgb = mix(diffuseColor.rgb, ramp4((uShiftMode == 2 ? g * 1.45 + 1.5 * across + .16 : g * .6 + 1.2 * (across - .45) + .15) + .12 * nonPerturbedNormal.y), fx); } diffuseColor.a = 1.; }`)
+          diffuseColor.rgb = mix(diffuseColor.rgb, ramp4((uShiftMode == 2 || uShiftMode == 4 ? g * 1.45 + 1.5 * across + .16 : g * .6 + 1.2 * (across - .45) + .15) + .12 * nonPerturbedNormal.y), fx); } diffuseColor.rgb *= 1. + (GAIN - 1.) * chrome; diffuseColor.a = 1.; }`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
       material.clearcoat = texture2D(roughnessMap, vRoughnessMapUv).a; material.clearcoatRoughness = clamp(texture2D(normalMap, vNormalMapUv).a, .05, 1.);`);
   };
   m.apply = (target, finish) => {
     m.map = target.textures[0]; m.aoMap = m.roughnessMap = m.metalnessMap = target.textures[1]; m.normalMap = target.textures[2];
-    m.userData.u.uShiftMode.value = finish?.family === 'candy' ? 1 : finish?.family === 'pearl' ? 2 : 0;
+    m.userData.u.uShiftMode.value = finish?.family === 'candy' ? 1 : finish?.family === 'pearl' ? (finish.variant === 1 ? 4 : 2) : 0;
     (finish?.colors || []).forEach((c, i) => m.userData.u.uShiftC.value[i].set(c)); m.needsUpdate = m.version === 0;
   };
   return m;

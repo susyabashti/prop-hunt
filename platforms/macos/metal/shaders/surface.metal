@@ -272,12 +272,14 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     float3 n = normalize(smooth_normal - (look.bump - smooth_normal * dot(look.bump, smooth_normal)) * saturate(1.4f - eye_distance * 0.05f));
     float metallic = m.base_metallic.w, crevice = 1;
     float3 glow = m.emissive_alpha.xyz;
+    float3 own = 0;  // The light of lit artwork, which does not go with the lanterns.
     // The pictures of a painted weapon or glove hold more than others do. See Painted in render/paint.h.
     const bool painted = m.image_use.w > 0;
     float coat = m.rough_coat.y, coat_roughness = m.rough_coat.z;
     if (m.colour_image) {
         float4 c = pictures[m.colour_image - 1].image.sample(t.pictures, in.uv);
         look.base *= painted && m.shift[0].w > 0 ? colour_from_here(c, m, in.world, smooth_normal, to_eye / eye_distance, f) : c.xyz;
+        if (painted) own = c.xyz * shifted_glow(int(m.shift[0].w), c.w);
         if (painted && m.shift[1].w > 0) {
             const float here = luminance(bounce_average({t.bounce_red, t.bounce_green, t.bounce_blue}, in.world, f));
             look.base *= 1 - m.shift[1].w * c.w * smoothstep(0.3f, 0.8f, here / f.open_average.w);
@@ -323,7 +325,7 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     s.subsurface_strength = m.subsurface.w;
 
     float2 uv = in.position.xy * f.screen.zw;
-    float3 colour = glow * f.sun_colour.w;
+    float3 colour = glow * f.sun_colour.w + own;
 
     // Sun.
     float facing = dot(smooth_normal, f.sun_direction.xyz);
