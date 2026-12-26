@@ -688,9 +688,10 @@ void test_match_sounds() {
     };
     all_but_weapons(0);
     for (int i = 0; i < 30; ++i) s.frame();
-    const int others = voices.in_the_world();
     const float hard = land(4), faint = land(0.8f), without = land(0);
     CHECK(hard > -60 && hard > without + 15 && hard > faint + 8, "a magazine lands at %.1f dB and settles at %.1f dB, over %.1f dB", hard, faint, without);
+    for (int i = 0; i < 60; ++i) s.frame();
+    const int others = voices.in_the_world();
     s.audio.match().magazine_lands({1, 0, -2}, 4, 400), s.frame();
     CHECK(voices.in_the_world() == others + 1, "%d sounds for a magazine", voices.in_the_world() - others);
     all_but_weapons(1);
