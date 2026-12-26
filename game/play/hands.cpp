@@ -34,6 +34,7 @@ Hands::Hands(Scene& scene, uint32_t model, const BendRoom* room)
         end.mix_in(*over, over->length, 1, model_->nodes);
         on_single_ = lever->rest, on_auto_ = end.joints[size_t(selector_)];
     }
+    head_ = model_->find_node("head");
     // A skeleton on its own has its fingers spread. The first moment of `inspect` is where every other clip begins and ends.
     auto still = std::make_shared<Clip>();
     if (const Clip* look = model_->find_clip("inspect")) {
@@ -234,6 +235,10 @@ const std::vector<const ClipEvent*>& Hands::update(Scene& scene, const CameraPos
     Puppet& a = scene.puppets[puppet_];
     player_.pose(open_ ? open_nodes_ : model_->nodes, a.pose);
     if (selector_ >= 0) put_selector(a.pose);
+    if (head_ >= 0) {
+        const float4 q = a.pose.joints[size_t(head_)].turn;
+        nod_ = {q.x, q.y, q.z, q.w};
+    }
     carry_.put_on(a.pose);
     recoil_.update(seconds);
     recoil_.put_on(a.pose, aim_);
@@ -252,7 +257,9 @@ void Hands::go(const Going& now, float seconds) {
     carry_.update(now, now.aim > 0 || !player_.finished() || since_shot_ < 0.35f, seconds);
 }
 
-void Hands::put_away(Scene& scene) { show_puppet(scene, puppet_, false); }
+Quat Hands::head() const { return nod_; }
+
+void Hands::put_away(Scene& scene) { show_puppet(scene, puppet_, false), nod_ = {}; }
 
 void Hands::look_up() {
     if (clip()->name == "inspect" || clip()->name == "show") rest(0.15f);

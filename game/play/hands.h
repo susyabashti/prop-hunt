@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "anim/clip.h"
+#include "core/quat.h"
 #include "play/carry.h"
 #include "play/let_go.h"
 #include "play/recoil.h"
@@ -65,6 +66,10 @@ public:
     // Stops looking the weapon over.
     void look_up();
 
+    // How far a clip turns the player's head, as a unit quaternion: it follows the weapon and jolts with every blow. Read before
+    // update(), it is that of the last frame.
+    Quat head() const;
+
     // Where a node such as `socket-muzzle` is in the camera's own space: at rest, and right now. False if there is none.
     bool rests_at(std::string_view node, float4x4& at) const;
     bool is_at(const Scene& scene, std::string_view node, float4x4& at) const;
@@ -99,6 +104,8 @@ private:
     const Model* model_;
     std::shared_ptr<const Clip> resting_;  // Holding the weapon and doing nothing, which is how every look at it begins.
     Stance rest_;
+    int head_ = -1;  // The node that turns the camera, or -1.
+    Quat nod_;
     uint32_t puppet_;
     float4x4 moved_;
     ClipPlayer player_;

@@ -40,9 +40,9 @@ MOVES = {
         "dry": [(AR + "16", 0.365, 0.379, 0.470)],
         "switch": [(AR + "19", 0.315, 0.330, 0.420)],
         # The show inspection. Pins and hinges are heard as another part of the same rifle that slides in aluminium and clicks: its stock.
-        "pin-out": [(AR + "18", 3.270, 3.507, 3.640), (AR + "17", 0.420, 0.648, 0.800)],
+        "pin-out": [(AR + "18", 3.420, 3.507, 3.640), (AR + "17", 0.560, 0.648, 0.800)],
         "pin-in": [(AR + "18", 0.360, 0.503, 0.660), (AR + "17", 10.560, 10.655, 10.800)],
-        "hinge-open": [(AR + "17", 2.020, 2.285, 2.460), (AR + "18", 1.560, 1.852, 2.020)],
+        "hinge-open": [(AR + "17", 2.150, 2.285, 2.460), (AR + "18", 1.710, 1.852, 2.020)],
         "hinge-shut": [(AR + "17", 12.640, 12.775, 12.960), (AR + "17", 11.640, 11.765, 11.950)],
     },
     "mp5": {
@@ -88,7 +88,7 @@ TITLES = {
     "bolt-release": "bolt catch hit", "bolt-home": "bolt slams home", "slide-back": "slide back", "slide-home": "slide home", "pump-back": "pump back",
     "pump-home": "pump home", "shell-port": "shell at the opening", "shell-in": "shell pushed in", "shell-chamber": "shell dropped into the chamber", "dry": "empty click",
     "pin-out": "pin drawn out", "pin-in": "pin pushed home", "hinge-open": "swung open", "hinge-shut": "snapped shut"}
-QUIET = {"dry": -23, "magazine-release": -23, "magazine-hook": -23, "magazine-tug": -26, "magazine-out": -21, "shell-port": -25, "shell-in": -21, "shell-chamber": -21, "pin-out": -22, "pin-in": -20, "hinge-open": -19}
+QUIET = {"dry": -23, "magazine-release": -23, "magazine-hook": -23, "magazine-tug": -26, "magazine-out": -21, "shell-port": -25, "shell-in": -21, "shell-chamber": -21}
 # The bolt or slide that slams shut ends every reload, so it is the loudest thing in it.
 SHUTS = {("m4a1-s", "bolt-home"), ("m4a1-s", "hinge-shut"), ("mp5", "bolt-home"), ("ak-47", "bolt-home"), ("desert-eagle", "slide-home")}
 OPENS = {("m4a1-s", "bolt-back"), ("mp5", "bolt-back"), ("ak-47", "bolt-back"), ("desert-eagle", "slide-back")}
@@ -99,6 +99,8 @@ RUNS = {
     "mp5": ("bolt-run", "handle slapped down, the bolt runs home", "bolt-slap", "bolt-home", [(SWEDISH + "2", 0.625, 1.05), (SWEDISH + "2", 0.610, 1.12), (SWEDISH + "2", 0.632, 1.0)]),
     "desert-eagle": ("slide-run", "slide catch pressed, the slide runs home", None, "slide-home", [(COLT + "7", 0.196, 0.90), (COLT + "8", 0.396, 0.90), (COLT + "7", 1.042, 0.86)]),
 }
+# In the show inspection nothing is placed either: a hand strikes the pin through, and the rifle is torn open.
+STRUCK = {"pin-out": -16, "pin-in": -16, "hinge-open": -15}
 RUN = 0.10                                          # From the click to the slam. A real one takes half of that, too short for an ear to follow.
 THRICE = ("pump-back", "pump-home", "shell-in")      # Heard so often that two variants would be noticed.
 
@@ -132,6 +134,12 @@ def shut(g, move, i):
     weight = dsp.lowpass(dsp.varispeed(fade(whole[seconds(lands - 0.006):seconds(lands + 0.11)], 0.002, 0.06), slow), 750)
     x = place(len(x) / dsp.SR + 0.02, (0, x / peak(x), 1), (at - 0.006 / slow, weight / peak(weight), 0.85))
     return dsp.drive(dsp.limit(x / peak(x) * db(10), 0, 0.0004, 0.02), db(4)), at
+
+
+def struck(g, move, i):
+    """As heavy as a bolt that shuts, and for a pin the hand that rams it is heard with it."""
+    x, at = shut(g, move, i)
+    return (x if move == "hinge-open" else place(len(x) / dsp.SR + 0.05, (0, x, 0.8), (at - 0.006, palm(i), 1))), at
 
 
 def run(g, i, caught=True):
@@ -178,10 +186,10 @@ for _g, _name in (("mp5", "MP5"), ("m4a1-s", "M4A1-S"), ("ak-47", "AK-47"), ("re
     for _m, _takes in MOVES[_g].items():
         if _m == "switch":                       # Only heard as part of other sounds.
             continue
-        _n = max(3 if _m in THRICE or (_g, _m) in SHUTS else 2, len(_takes))
-        _loud = -14 if (_g, _m) in SHUTS else -17 if (_g, _m) in OPENS else QUIET.get(_m, -19)
+        _n = max(3 if _m in THRICE or _m in STRUCK or (_g, _m) in SHUTS else 2, len(_takes))
+        _loud = -14 if (_g, _m) in SHUTS else -17 if (_g, _m) in OPENS else {**QUIET, **STRUCK}.get(_m, -19)
         sound(f"weapons/{_g}/{_m}", f"{_name}: {TITLES[_m]}", group=_g, variants=_n, bus="weapons", loud=_loud, near=1.2, far=16, pitch=0.015, priority=6,
-              window=0.05, lead=True)(lambda rng, i, g=_g, m=_m: run(g, i, False) if (g, m) == ("mp5", "bolt-home") else (shut if (g, m) in SHUTS else moment)(g, m, i))
+              window=0.05, lead=True)(lambda rng, i, g=_g, m=_m: run(g, i, False) if (g, m) == ("mp5", "bolt-home") else (shut if (g, m) in SHUTS else struck if m in STRUCK else moment)(g, m, i))
     if _g in RUNS:
         sound(f"weapons/{_g}/{RUNS[_g][0]}", f"{_name}: {RUNS[_g][1]}", group=_g, variants=3, bus="weapons", loud=-14, near=1.2, far=16, pitch=0.015, priority=6,
               window=0.05, lead=True)(lambda rng, i, g=_g: run(g, i))

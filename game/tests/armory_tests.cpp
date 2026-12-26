@@ -546,6 +546,39 @@ void selectors_stay_where_they_are_put() {
     check("a made-up selector", m, me);
 }
 
+// Every blow of a show inspection goes through the head, never so far that the player loses sight of the match, and a shot
+// finds the view where the rules have it.
+void a_show_turns_the_head() {
+    for (size_t w = 0; w < weapon_table().size(); ++w) {
+        const Weapon& rules = weapon_table()[w];
+        if (rules.show <= 0) continue;
+        Actor me;
+        me.slot = uint8_t(rules.slot);
+        me.loadout.weapon[me.slot] = uint8_t(w), me.loaded[me.slot] = 5;
+        Scene scene;
+        const auto m = held(int(w));
+        Hands hands(scene, add_model(scene, m));
+        const auto turned = [&] { return 2 * std::acos(min(1.f, std::fabs(hands.head().w))) * 180 / kPi; };
+        const auto frame = [&] { hands.go({.shows = true}, 1 / 60.f), hands.update(scene, {}, 1 / 60.f); };
+        const auto begin = [&] { hands.act({.what = What::kInspect, .amount = 1}, me); };
+        float most = 0, fastest = 0, last = 0;
+        begin();
+        for (int i = 0; i < int(rules.show * 60) - 1; ++i) {
+            frame();
+            most = max(most, turned()), fastest = max(fastest, std::fabs(turned() - last)), last = turned();
+            CHECK(i > 0 || last < 0.1f, "%s: the head begins at %.1f degrees", rules.id, double(last));
+        }
+        CHECK(most > 2 && most < 7 && last < 0.2f, "%s: the head turns by %.1f degrees and ends at %.1f", rules.id, double(most), double(last));
+        CHECK(fastest < 1, "%s: the head jumps by %.1f degrees in a frame", rules.id, double(fastest));
+        begin();
+        for (int i = 0; i < 60; ++i) frame();
+        const float before = turned();
+        hands.act({.what = What::kShot}, me);
+        for (int i = 0; i < 3; ++i) frame();
+        CHECK(before > 1 && turned() < 0.1f, "%s: the head is at %.1f degrees after a shot, from %.1f", rules.id, double(turned()), double(before));
+    }
+}
+
 void recoil_springs_back() {
     for (size_t w = 0; w < weapon_table().size(); ++w) {
         const Weapon& rules = weapon_table()[w];
@@ -962,7 +995,7 @@ int main(int argc, char** argv) {
     const std::string part = argc > 1 ? argv[1] : "";
     if (part.empty() || part == "models") every_set_fits_together(), weapons_have_no_holes(), arms_stay_in_the_gloves(), gloves_fit_the_hunter(), carried_weapons_are_light(), choices_from_elsewhere_are_safe(), equal_choices_share_one_painting();
     if (part.empty() || part == "hands") hands_hold_the_weapon();
-    if (part.empty() || part == "handling") reloads_flow(), two_reloads(), selectors_stay_where_they_are_put(), recoil_springs_back();
+    if (part.empty() || part == "handling") reloads_flow(), two_reloads(), selectors_stay_where_they_are_put(), a_show_turns_the_head(), recoil_springs_back();
     if (part.empty() || part == "reloads") reloads_stay_outside();
     if (part.empty() || part == "running") weapons_are_carried_on_the_run();
     if (part.empty() || part == "guests") guests_hold_the_weapon_as_their_own();

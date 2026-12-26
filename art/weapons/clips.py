@@ -20,7 +20,7 @@ from scipy.interpolate import PchipInterpolator
 from scipy.spatial.transform import Rotation, Slerp
 
 import grips
-from clear import OTHER, Surroundings, make_room, worked
+from clear import FAST, OTHER, Surroundings, make_room, worked
 from grasp import frame
 from gltf import Glb
 from hands import base
@@ -81,7 +81,7 @@ def bend(u, a, b, start, end):
 
 def passing(key):
     """Whether a hand only comes through here: open beside a hold, or out of the picture."""
-    return isinstance(key, dict) and (key.get("fingers_like") == "open" or "at" in key)
+    return isinstance(key, dict) and (key.get("fingers_like") in ("open", "claw", "hook") or "at" in key)
 
 
 GRAVITY = 9810  # mm/s²
@@ -100,11 +100,11 @@ GIVES = {
 
 def give(move, name):
     """What the weapon does at every moment on top of its keys: it gives at each action, sinks a little and
-    wanders while only one hand has it. swings: how fast it swings back, in turns a second."""
+    wanders while only one hand has it. swings: how fast it swings back, in turns a second. hard: how roughly it is handled, 1 being a reload."""
     acts = [(e[0], GIVES[e[1]], e[2] if len(e) > 2 else 1) for e in move.get("events", []) if e[1] in GIVES]
     if not worked(name):
         return lambda t: np.zeros(6)
-    swings, calm = 2 * math.pi * move.get("swings", 5.0), .42
+    swings, calm, hard = 2 * math.pi * move.get("swings", 5.0), .42, move.get("hard", 1)
     ring = swings * math.sqrt(1 - calm * calm)
     top = math.exp(-calm / math.sqrt(1 - calm * calm) * math.acos(calm)) * math.sqrt(1 - calm * calm)  # so that it gives as far as GIVES says
 
@@ -112,12 +112,31 @@ def give(move, name):
         out = np.zeros(6)
         for when, how, much in acts:
             if (u := t - when) > 0:
-                out += np.array([how.get(c, 0) for c in CHANNELS]) * much * math.exp(-calm * swings * u) * math.sin(ring * u) / top
+                out += np.array([how.get(c, 0) for c in CHANNELS]) * much * hard * math.exp(-calm * swings * u) * math.sin(ring * u) / top
         # one hand's worth of unrest, that begins and ends with nothing
         free = ease(t / .4) * ease((move["length"] - t) / .4)
         slow = [math.sin(2 * math.pi * f * t + p) for f, p in ((.9, .4), (1.3, 2.1), (.7, 4.0), (1.1, 1.2), (.8, 3.1), (1.7, 5.2))]
         return out + free * np.array([1.6, 1.8, 1.2, .35, .4, .55]) * slow
     return at
+
+
+def head(frames, move):
+    """Where the head turns while a weapon is opened up: it follows the weapon a moment late, and every blow goes through it.
+    [(yaw, pitch, roll)] in degrees, one for every frame. Begins and ends with nothing."""
+    w = np.array([Rotation.from_matrix(f["W"][:3, :3]).apply([0, 0, 1]).tolist() + f["W"][:3, 3].tolist() for f in frames])
+    middle = np.array([(f["W"] @ [0, 180, -100, 1])[:3] for f in frames])
+    out, speed, now = [], np.zeros(3), np.zeros(3)
+    for i, t in enumerate(np.arange(len(frames)) / FPS):
+        fade = ease(t / .25) * ease((move["length"] - t) / .6)
+        to = fade * np.clip([-LOOKS[0] * (middle[i, 0] - middle[0, 0]), LOOKS[1] * (middle[i, 1] - middle[0, 1]), LOOKS[2] * (w[i, 0] - w[0, 0])], -4.5, 4.5)
+        speed = speed + ((to - now) * NECK ** 2 - 2 * .75 * NECK * speed) / FPS
+        now = now + speed / FPS
+        d = move["_gives"](t)
+        out.append(now + fade * np.array([d[3], d[4], d[5]]) * .28)
+    return np.array(out)
+
+
+LOOKS, NECK = (.030, .034, -4.0), 2 * math.pi * 1.5  # degrees for every mm that the weapon goes to the side or up, and for the barrel all the way across
 
 
 class Rig:
@@ -241,7 +260,7 @@ class Rig:
         e = ease(u, opts.get("ease", "both"))
         p = A[0][:3, 3] * (1 - e) + B[0][:3, 3] * e
         if opens or closes:  # it does not stop at a place it only passes
-            e = bend(u, 0, 1, float(closes), float(opens))
+            e = min(1, max(0, bend(u, 0, 1, float(closes), float(opens))))
             ends = []
             for k, stops in ((i, not closes), (i + 1, not opens)):
                 before, after = keys[max(0, k - 1)], keys[min(len(keys) - 1, k + 1)]
@@ -322,10 +341,13 @@ class Rig:
             self.frames = {}
             for side, other in OTHER.items() if any("on" in k[1] for k in move["hands"]["right"]) else [("left", "right")]:  # a right hand that stays on its grip needs no room
                 now = self.frames[side] = [dict(f[side], other=f[other], parts=f["parts"], safe=side == "left" and self.at_ease(move, t), gone=self.gone(move, t)) for f, t in zip(frames, times)]
-                moved = make_room(self.around[kind], now, self.held(move, side), side)
+                moved = make_room(self.around[kind], now, self.held(move, side), side, FAST * (3 if "hard" in move else 1))
                 print(f"{self.name} {name}: the {side} hand goes up to {moved[0]:.0f} mm out of its way, the forearm turns up to {moved[1]:.0f} degrees", flush=True)
                 for f, k in zip(frames, now):
                     f[side] = k
+        if "hard" in move:
+            for turn in head(frames, move):
+                put("head", mat(euler(*turn), np.zeros(3)))
         for f in frames:
             put("weapon", f["W"] @ f["S"])
             back = np.linalg.inv(f["S"])
@@ -413,7 +435,7 @@ def bake(name):
         tracks = []
         for node, (p, q) in nodes.items():
             fixed = node not in ("weapon", "left-wrist", "right-wrist") and node.split("-")[0] in ("left", "right")
-            if not fixed:
+            if not fixed and node != "head":
                 tracks.append((node, "translation", *thin(times, p, .00012)))
             tracks.append((node, "rotation", *thin(times, q, .0011, True)))
         clips[clip] = (move["length"], move.get("events", []), tracks)
@@ -433,7 +455,7 @@ def main():
         print("\n".join(differences(name, MOVES[name], rules[name])) or f"{name} fits the match rules", flush=True)
         rig, clips = bake(name)
         glb, index = Glb(), {}
-        nodes = {n for _, _, tr in clips.values() for n, *_ in tr} - {"weapon"}
+        nodes = {n for _, _, tr in clips.values() for n, *_ in tr} - {"weapon", "head"}
         for n in sorted(nodes):
             index[n] = glb.node(n)
         kids = {}
@@ -447,9 +469,11 @@ def main():
         root = mat(np.eye(3), np.zeros(3)) @ rig.base
         index["weapon"] = glb.node("weapon", children=[index[n] for n in sorted(nodes - held)], translation=(root[:3, 3] * .001).tolist(),
                                    rotation=Rotation.from_matrix(root[:3, :3]).as_quat().tolist())
+        if any(n == "head" for _, _, tr in clips.values() for n, *_ in tr):
+            index["head"] = glb.node("head")
         add_clips(glb, clips, index)
         path = os.path.join(OUT, name + ".glb")
-        glb.save(path, [index["weapon"]], extras=dict(fov=VIEW[name]["fov"], **({"recoil": RECOIL[name]} if name in RECOIL else {})))
+        glb.save(path, [index[n] for n in ("weapon", "head") if n in index], extras=dict(fov=VIEW[name]["fov"], **({"recoil": RECOIL[name]} if name in RECOIL else {})))
         print(name, {k: (v[0], sum(len(t[2]) for t in v[2])) for k, v in clips.items()}, os.path.getsize(path) // 1024, "KB", flush=True)
 
 

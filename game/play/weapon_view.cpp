@@ -126,6 +126,11 @@ void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float
     sway_ = sway_ * exp(-11 * seconds);
     sway_ = {clamp(sway_.x, -0.35f, 0.35f), clamp(sway_.y, -0.25f, 0.25f)};
     last_yaw_ = camera.yaw, last_pitch_ = camera.pitch;
+    if (hands) {
+        // Never more than a few degrees, for which half the angle is as good as its sine.
+        const Quat nod = hands->head();
+        camera.yaw += 2 * nod.y * nods, camera.pitch += 2 * nod.x * nods, camera.roll += 2 * nod.z * nods;
+    }
 
     const float3 v = me->motion.velocity;
     const float speed = me->motion.grounded ? length(float2(v.x, v.z)) : 0.f;

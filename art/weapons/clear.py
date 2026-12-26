@@ -150,13 +150,13 @@ class Surroundings:
         return out
 
 
-def make_room(near, frames, held, side="left"):
+def make_room(near, frames, held, side="left", fast=FAST):
     """Moves one hand of a clip out of everything. frames: for every moment dict(H, angles, fore, other, parts, safe, gone),
-    changed in place. other: H, angles and fore of the other hand. safe: whether the right hand is in the left one's way. held: the moments (in frames) at which the hand really holds something."""
+    changed in place. other: H, angles and fore of the other hand. safe: whether the right hand is in the left one's way. held: the moments (in frames) at which the hand really holds something. fast: how fast it may leave a hold (mm/s)."""
     n = len(frames)
     aside, wide, turn = np.zeros((n, 3)), np.zeros(n), np.zeros((n, 3))
     apart = np.abs(np.arange(n)[:, None] - np.array(sorted(held))[None]).min(1) / FPS if held else np.full(n, 9.0)
-    reach, open_ = apart * FAST, np.clip(apart / .07, 0, 1)
+    reach, open_ = apart * fast, np.clip(apart * fast / 42, 0, 1)
     ends = np.minimum(1, np.minimum(np.arange(n), np.arange(n)[::-1]) / (.10 * FPS))[:, None]
     things = [near.around(f, near.shape(OTHER[side], *(f["other"][k] for k in ("H", "angles", "fore")))[2]) for f in frames]
     fingers = ~np.isin(near.own, ["wrist", "forearm"]) & ~np.array(["metacarpal" in k for k in near.own])

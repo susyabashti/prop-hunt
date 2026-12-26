@@ -162,6 +162,11 @@ No hand may go into a weapon. A key says where the hand goes, `near()` is the op
 `clear.py` moves hand, fingers and forearm round whatever is still in the way. `python clear.py` measures every
 frame, and the test `armory-reloads` does the same with the finished models.
 
+`hard` in a clip means that the weapon is handled the way a soldier does, as in `show`. Every event gives the weapon that
+many times the usual blow, and the clip gets a node `head`: the turn of the player's head, which follows the weapon a
+moment late and jolts with every blow. The game turns the camera with it, as far as the setting for camera shake allows.
+`thrown()` makes the throws: a short swing back, over in a quarter of a second, a little too far, and back.
+
 The kick of a shot is not in a clip. `roster/recoil.py` has the numbers, the clip file carries them in
 `scenes[0].extras.recoil`, and `game/play/recoil.h` and `page/recoil.js` play them with springs. Change those two together.
 

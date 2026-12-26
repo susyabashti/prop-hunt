@@ -652,7 +652,7 @@ void a_weapon_opens_up_for_a_look() {
         give_weapons(d.h(), d.match.players()[0].loadout);
         d.step(60);
     };
-    const auto trial = [] { return Trial({{"draw", 0.4f, 0.3f, 0, 0}, {"inspect", 5, 4.7f, 0, 0}, {"show", 10.75f, 10.5f, 0, 0}, {"fire", 0.2f, 0, 0, 0}, {"reload", 2, 1.8f, 0, 0}}); };
+    const auto trial = [] { return Trial({{"draw", 0.4f, 0.3f, 0, 0}, {"inspect", 5, 4.7f, 0, 0}, {"show", 10.24f, 9.99f, 0, 0}, {"fire", 0.2f, 0, 0, 0}, {"reload", 2, 1.8f, 0, 0}}); };
     const auto press = [](Duel& d, Trial& t, uint16_t button, int steps) {
         d.in[0].buttons = button;
         play(d, t, 1);

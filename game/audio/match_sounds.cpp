@@ -61,7 +61,7 @@ const Sounding& sounding(int weapon) {
                     add(quick->loaded, {{"grab", 1.22f}, {"shoulder", 1.27f, 0.5f}});
                     add(quick->empty, {{"bolt-run", 1.26f}, {"grab", 1.72f}, {"shoulder", 1.76f, 0.5f}});
                 }
-                s.show = {{"hurry", 0.20f, 0.5f}, {"hurry", 1.42f, 0.7f}, {"grab", 1.85f, 0.5f}, {"pin-out", 2.62f}, {"hurry", 3.12f}, {"hinge-open", 3.30f}, {"hurry", 4.45f, 0.5f}, {"grab", 6.85f, 0.4f}, {"bolt-back", 7.27f}, {"bolt-home", 8.45f}, {"grab", 8.85f, 0.4f}, {"hurry", 8.98f}, {"hinge-shut", 9.09f}, {"pin-in", 9.60f}, {"hurry", 10.12f, 0.6f}, {"grab", 10.33f}, {"shoulder", 10.40f, 0.6f}};
+                s.show = {{"hurry", 0.06f}, {"hurry", 1.42f}, {"grab", 1.79f}, {"slap", 1.79f, 0.6f}, {"bolt-back", 2.00f}, {"bolt-home", 2.75f}, {"grab", 3.04f}, {"slap", 3.04f, 0.6f}, {"slap", 3.24f}, {"hurry", 3.44f, 0.7f}, {"pin-out", 3.92f}, {"grab", 4.28f, 0.8f}, {"hurry", 4.50f}, {"hinge-open", 4.60f}, {"hurry", 5.46f, 0.8f}, {"hurry", 6.36f, 0.8f}, {"grab", 6.87f}, {"slap", 6.87f, 0.6f}, {"bolt-back", 7.10f}, {"bolt-home", 7.80f}, {"grab", 8.18f, 0.8f}, {"hurry", 8.24f}, {"hinge-shut", 8.38f}, {"slap", 8.38f, 0.8f}, {"pin-in", 8.80f}, {"grab", 9.11f}, {"grab", 9.38f}, {"slap", 9.38f, 0.6f}, {"hurry", 9.34f, 0.8f}, {"shoulder", 9.54f}};
             } else if (id == "ak-47") {
                 calm.loaded = calm.empty = {{"magazine-release", 0.34f}, {"magazine-out", 0.44f}, {"pouch", 0.90f, 0.5f}, {"magazine-hook", 1.40f}, {"magazine-in", 1.58f}};
                 add(calm.loaded, {{"grab", 1.94f}, {"shoulder", 1.99f, 0.5f}});
