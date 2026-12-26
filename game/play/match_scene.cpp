@@ -149,6 +149,9 @@ std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId
     for (const ClutterKind& k : plan.kinds) files.push_back(k.model);
     for (const ClutterThing& t : plan.things) which.push_back(t.kind);
     if (!s->clutter_on_show_.load(files, which, scene, error)) return nullptr;
+    std::vector<const SceneModel*> weapons;
+    for (size_t w = 0; w < weapon_table().size(); ++w) weapons.push_back(s->weapon_->model(scene, int(w)));
+    s->magazines_ = std::make_unique<Magazines>(scene, weapons, plan);
     s->clutter_ = std::make_unique<Clutter>(s->map_.rules.solids, std::move(plan));
     return s;
 }
@@ -409,7 +412,15 @@ void MatchScene::show(Scene& scene, const Session& session, uint16_t id, int for
 // The small things that lie about. Nothing about them comes from the server, so they can say no more than what is on
 // screen already.
 void MatchScene::show_clutter(Scene& scene, const Session& session, float seconds) {
+    Magazines::Falling magazine;
+    if (weapon_->let_go(magazine)) {
+        magazine.material = weapon_->model(scene, magazine.weapon)->first_material;
+        magazines_->let_go(*clutter_, magazine);
+    }
     clutter_->update(seconds, movers_);
+    magazines_->show(scene, *clutter_, session.camera().at);
+    for (const Clutter::Knock& k : clutter_->knocks())
+        if (k.material == Material::kWater) effects_->splash(k.at, 0.06f, 0.25f * saturate(k.speed / 4), water_around(session, k.at));
     for (int i = 0; i < clutter_->size(); ++i) {
         const float3 size = clutter_->kind(i).size;
         const Pose& at = clutter_->pose(i);

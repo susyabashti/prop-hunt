@@ -19,8 +19,8 @@ public:
     Slots() = default;
     Slots(Scene& scene, int most, PuppetKind kind, bool shadows);
 
-    // Each frame: add() everything there is, then finish(). Whatever no longer fits is left out.
-    void add(Scene& scene, uint32_t mesh, uint32_t material, const float4x4& place);
+    // Each frame: add() everything there is, then finish(). Whatever no longer fits is left out. `there` is Instance::fade.
+    void add(Scene& scene, uint32_t mesh, uint32_t material, const float4x4& place, float there = 1);
     void add(Scene& scene, const std::vector<Piece>& pieces, const float4x4& place) {
         for (const Piece& p : pieces) add(scene, p.mesh, p.material, place * p.at);
     }
