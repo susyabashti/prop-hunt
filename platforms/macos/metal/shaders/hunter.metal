@@ -79,8 +79,10 @@ inline float3 stage_seen(StageVertex in, bool front, constant GpuMaterial& m, co
                                             : c.xyz;
         if (painted) {
             const float ahead = dot(seen, float2(right.y, -right.x));
-            glow += shifted_sheen(int(m.shift[0].w), c.w, saturate(dot(smooth_normal, view)), smooth_normal.y, dot(seen, right) / ahead,
-                                  (in.world.y - g.eye.y) / ahead);
+            const float4 mirror = shifted_mirror(int(m.shift[0].w), c.w, saturate(dot(smooth_normal, view)), smooth_normal.y, dot(seen, right) / ahead,
+                                                 (in.world.y - g.eye.y) / ahead);
+            base *= mirror.w;
+            glow += mirror.xyz;
         }
     }
     if (m.surface_image) {

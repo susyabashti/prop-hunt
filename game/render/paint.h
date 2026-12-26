@@ -729,13 +729,16 @@ PH_FN float3 paint_normal(PH_IN PaintRules& rules, PaintSpot spot, PaintArt art,
 #define PH_SHIFT_CHROME 4
 #define PH_SHIFT_CHROME_HELD 5
 
-// The bright streaks a mirror throws back, as light to add. They run slanted over flat faces and travel as the weapon
-// moves. `rise` is how far above the middle of the view the surface is, as a tangent like `across`.
-PH_FN float3 shifted_sheen(int shift, float alpha, float facing, float up, float across, float rise) {
-    if (shift < PH_SHIFT_CHROME) return float3(0.f, 0.f, 0.f);
-    const float run = 0.5f + 0.5f * sin(17.f * across + 26.f * rise + 5.f * facing + 4.f * up);
-    return (float3(0.62f, 0.30f, 0.95f) * (0.22f * pow(run, 6.f)) + float3(1.f, 0.72f, 0.96f) * (0.30f * pow(run, 40.f))) *
-           alpha;
+// What a polished flat side of coloured chrome mirrors: a patch of bright sky with a crisp edge, deep colour beside it
+// and a thin hot line along each. They run slanted and travel as the weapon moves. `rise` is how far above the middle of
+// the view the surface is, as a tangent like `across`. Returns light to add in rgb and what to multiply the colour by in w.
+PH_FN float4 shifted_mirror(int shift, float alpha, float facing, float up, float across, float rise) {
+    if (shift < PH_SHIFT_CHROME) return float4(0.f, 0.f, 0.f, 1.f);
+    const float u = 8.f * across + 17.f * rise + 4.f * facing + 3.f * up;
+    const float sky = smoothstep(0.45f, 0.65f, sin(u)), ground = smoothstep(0.1f, 0.8f, -sin(u + 0.5f));
+    const float line = pow(0.5f + 0.5f * sin(u - 0.72f), 220.f) + 0.5f * pow(0.5f + 0.5f * sin(2.f * u + 2.4f), 400.f);
+    const float3 add = (float3(0.50f, 0.26f, 0.85f) * (0.17f * sky) + float3(1.f, 0.82f, 0.98f) * (0.45f * line)) * alpha;
+    return float4(add.x, add.y, add.z, 1.f + (0.60f * sky - 0.55f * ground) * alpha);
 }
 
 // The colour a painted surface has from here. `amount` is the alpha of its colour picture. `facing` is how squarely the

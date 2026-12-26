@@ -360,8 +360,11 @@ export function weaponMaterial() {
           diffuseColor.rgb = mix(diffuseColor.rgb, ramp4(uShiftMode >= 4 ? t : t + .12 * nonPerturbedNormal.y), fx);
           if (uShiftMode >= 4) { diffuseColor.rgb = mix(diffuseColor.rgb, uShiftC[0], .7 * smoothstep(.45, .95, g) * fx);
             float glint = pow(.5 + .5 * sin(7. * nv + 5. * nonPerturbedNormal.y + 3. * across), 3.); diffuseColor.rgb = mix(diffuseColor.rgb, mix(uShiftC[3], vec3(1., .66, .92), .5), .75 * glint * fx); diffuseColor.rgb *= 1. + 1.1 * glint * fx;
-            float rise = -vViewPosition.y / vViewPosition.z, run = .5 + .5 * sin(17. * across + 26. * rise + 5. * nv + 4. * nonPerturbedNormal.y);
-            totalEmissiveRadiance += (vec3(.62, .30, .95) * .22 * pow(run, 6.) + vec3(1., .72, .96) * .30 * pow(run, 40.)) * fx; } } diffuseColor.rgb *= 1. + (GAIN - 1.) * chrome; diffuseColor.a = 1.; }`)
+            // What a polished flat side mirrors: a bright patch of sky with a crisp edge, deep colour beside it, and a thin hot line along each edge
+            float rise = -vViewPosition.y / vViewPosition.z, u = 8. * across + 17. * rise + 4. * nv + 3. * nonPerturbedNormal.y;
+            float sky = smoothstep(.45, .65, sin(u)), ground = smoothstep(.1, .8, -sin(u + .5)), line = pow(.5 + .5 * sin(u - .72), 220.) + .5 * pow(.5 + .5 * sin(2. * u + 2.4), 400.);
+            diffuseColor.rgb *= 1. + (.60 * sky - .55 * ground) * fx;
+            totalEmissiveRadiance += (vec3(.50, .26, .85) * .17 * sky + vec3(1., .82, .98) * .45 * line) * fx; } } diffuseColor.rgb *= 1. + (GAIN - 1.) * chrome; diffuseColor.a = 1.; }`)
       .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
       material.clearcoat = texture2D(roughnessMap, vRoughnessMapUv).a; material.clearcoatRoughness = clamp(texture2D(normalMap, vNormalMapUv).a, .05, 1.);`);
   };
