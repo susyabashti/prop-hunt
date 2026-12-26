@@ -323,7 +323,8 @@ def beard_area(S, eyes=None):
         # the front edge comes down before the ear and swings forward over the cheek to the corner of the mouth
         front = np.interp(up, [-0.085, -0.072, -0.060, -0.048, -0.034, -0.015, 0.030], [-0.010, 0.002, 0.018, 0.033, 0.0435, 0.0475, 0.0465])
         side = step(-0.005, 0.007, back - front + ragged) * step(0.082, 0.076, back) * step(-0.105, -0.095, up) * step(0.035, 0.028, up) * (np.abs(S.N[..., 0]) > 0.35)
-        b = b * step(-0.004, 0.010, back - front + ragged + 0.004)
+        cheek = step(0.030, 0.044, np.abs(P[..., 0] - eyes[0])) * step(-0.088, -0.074, up)  # the chin stays full
+        b = b * (1 - cheek * step(0.010, -0.004, back - front + ragged + 0.004))
     return np.maximum(b, side) * (1 - mouth) * (1 - 0.8 * S.spot(0.572, 0.028, 0.012, 0.014)) * S.mask
 
 
