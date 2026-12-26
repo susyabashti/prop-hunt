@@ -2,7 +2,7 @@
 
 Everything the player hears, written as code: recordings that anyone may use, cut, layered and shaped in
 Python. Change a line and render again. No sound is edited by hand. They were all
-approved by ear on 25 December 2026, and what a gun does, made again from real recordings, a day later.
+approved by ear on 25 December 2026, except for the slides and everything a weapon does, which came later.
 
 | Path | Holds |
 | :--- | :--- |
@@ -10,7 +10,10 @@ approved by ear on 25 December 2026, and what a gun does, made again from real r
 | `guns.py` | The shots: how they are put together from recordings of real ones, and their echo |
 | `handling.py` | Magazines, bolts, pumps and triggers, each with the moment it lands |
 | `weapons.py` | Cases, near misses, the karambit and the mallet |
-| `impacts.py`, `movement.py`, `actions.py` | What bullets hit, steps and moving Props, decoys, flashes and the clock |
+| `struck.py` | Everything that is hit or breaks, for each material |
+| `impacts.py`, `movement.py`, `actions.py` | What a Hunter hears when a shot hits a Prop, steps and moving Props, decoys, flashes and the clock |
+| `slides.py` | A Hunter slides: going down, scraping along and getting up, on every kind of ground |
+| `breathing.py` | A Hunter out of breath, one breath at a time |
 | `interface.py`, `places.py`, `music.py` | Menus, the sound of each place, and the score |
 | `kit/` | Filters, echo and levels, struck materials, the small orchestra, and where recordings come from |
 | `review/` | The page where the sounds are approved |

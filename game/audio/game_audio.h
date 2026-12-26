@@ -5,9 +5,11 @@
 #include <string>
 #include <string_view>
 
+#include "audio/breathing.h"
 #include "audio/match_sounds.h"
 #include "audio/menu_sounds.h"
 #include "audio/talk.h"
+#include "play/hunters.h"
 #include "play/session.h"
 #include "ui/settings.h"
 
@@ -55,6 +57,7 @@ private:
     void set_levels(const Settings& settings, float beds, float music);
     float room_for_words(float seconds);         // How loud the music may be beside whoever is talking.
     void leave_match();
+    void breathe(const Session& session, float seconds);
 
     SoundBank bank_;
     MyVoice mine_;
@@ -65,6 +68,10 @@ private:
     Voices voices_;
     Music music_;
     MatchSounds match_;
+    std::vector<OnFoot> hunters_;
+    Breathing breathing_;
+    std::vector<Runner> runners_;
+    std::vector<HunterKind> kinds_;              // Who has which voice.
     MenuSounds menus_;
     std::string content_;
     MapFile map_;

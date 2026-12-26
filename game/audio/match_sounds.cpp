@@ -4,6 +4,8 @@
 #include <cstring>
 #include <iterator>
 
+#include "sim/slide.h"
+
 namespace ph {
 namespace {
 
@@ -109,6 +111,7 @@ void MatchSounds::end() {
     last_whistle_in_ = -1;
     whistles_.clear();
     for (Shooter& s : shooters_) s = {};
+    for (Slider& s : sliders_) s = {};
 }
 
 // Mine in my own head, someone else's where it happened.
@@ -218,10 +221,10 @@ void MatchSounds::step(const MatchMoment& now, const Event& e) {
     const std::string body = std::string("props/") + size_name(e.detail) + "/";
     How how;
     if (e.what == What::kFootstep) {
-        how.db = to_db(clamp(float(e.amount) / 100, 0.4f, 1));
+        how.db = to_db(clamp(float(e.amount) / 100, 0.2f, 1));
         own_or_at(now, e, hunter ? "steps/" + ground : body + ground, how);
     } else if (e.what == What::kSlide) {
-        own_or_at(now, e, "steps/slide-" + ground, how);
+        go_down(now, e, ground);
     } else if (e.what == What::kLand) {
         how.db = -9 * saturate((700 - float(e.amount)) / 500);
         own_or_at(now, e, hunter ? "steps/land-" + ground : body + "land", how);
@@ -229,6 +232,39 @@ void MatchSounds::step(const MatchMoment& now, const Event& e) {
         how.db = hunter ? 0 : -2;
         how.pitch = hunter ? 1 : 1.12f;
         own_or_at(now, e, hunter ? "steps/jump" : body + ground, how);
+    }
+}
+
+void MatchSounds::go_down(const MatchMoment& now, const Event& e, const std::string& ground) {
+    Slider& s = sliders_[std::min<size_t>(e.player, std::size(sliders_) - 1)];
+    s.start = int(e.player) == now.me ? voices_.play("steps/slide-" + ground) : voices_.play_at("steps/slide-" + ground, e.at);
+}
+
+// The scrape goes on for as long as the slide does, and gets quieter and lower with the speed.
+void MatchSounds::slides(const MatchMoment& now, float seconds) {
+    constexpr float kFull = 7.1f;        // Metres per second at the start of a slide, where it sounds as recorded.
+    for (const OnFoot& h : now.hunters) {
+        if (h.player < 0 || h.player >= int(std::size(sliders_))) continue;
+        Slider& s = sliders_[size_t(h.player)];
+        s.goes_on = h.sliding;
+        if ((!h.sliding && s.since < 0) || !h.grounded) continue;
+        const bool mine = h.player == now.me;
+        const std::string id = std::string("steps/slide-") + ground_name(ground_under(now.solids, h.at));
+        if (!h.sliding) {
+            if (mine) voices_.play(id + "-up");
+            else voices_.play_at(id + "-up", h.at);
+        } else if (s.since >= Slide().hip) {
+            const float share = clamp(h.speed / kFull, 0.3f, 1.25f);
+            voices_.go_on(h.player, id + "-on", h.at, mine, {.db = to_db(share), .pitch = 0.72f + 0.28f * share});
+        }
+    }
+    for (Slider& s : sliders_) {
+        if (s.goes_on) s.since = max(s.since, 0) + seconds;
+        else if (s.since >= 0) {         // Cut short by a jump, say. Then a hip still in the air must not be heard to land.
+            voices_.stop(s.start, s.since < Slide().hip ? 0.03f : 0.15f);
+            s = {};
+        }
+        s.goes_on = false;
     }
 }
 
@@ -253,7 +289,7 @@ void MatchSounds::hear_event(const MatchMoment& now, const Event& e) {
             if (sounding(e.detail).melee) return own_or_at(now, e, std::string("weapons/") + sounding(e.detail).folder + "/spin", {.after = 0.25f, .owner = owner});
             own_or_at(now, e, "weapons/turn-over", {.after = 0.3f, .owner = owner});
             return own_or_at(now, e, "weapons/turn-over", {.after = 1.7f, .owner = owner});
-        case What::kWinded: return;  // Seen on the line for stamina, not heard.
+        case What::kWinded: return;  // Breathing follows the breath that is left, not this moment.
         case What::kLocked: return own_or_at(now, e, "moments/lock");
         case What::kUnlocked: return own_or_at(now, e, "moments/unlock");
         case What::kFormChange: return own_or_at(now, e, "moments/change");
@@ -397,6 +433,7 @@ void MatchSounds::update(const MatchMoment& now, float seconds) {
     landed_.clear();
     pick_music(now);                 // First, so that a hit in the same frame can start the chase.
     for (const Event& e : now.events) hear_event(now, e);
+    slides(now, seconds);
     whistles();
     if (best_hit_ >= 0) {
         // The answer to my own shots: one for each frame, the best there was.

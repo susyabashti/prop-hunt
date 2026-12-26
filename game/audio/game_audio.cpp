@@ -16,13 +16,15 @@ float slider(float value, float usual) {
     return from_db(6 * (value - usual) / (1 - usual));
 }
 
-GameAudio::GameAudio() : mixer_(std::make_unique<Mixer>()), voices_(*mixer_, bank_), music_(*mixer_, bank_), match_(*mixer_, voices_, music_) {
+GameAudio::GameAudio() : mixer_(std::make_unique<Mixer>()), voices_(*mixer_, bank_), music_(*mixer_, bank_), match_(*mixer_, voices_, music_), breathing_(voices_) {
     std::fill(std::begin(levels_), std::end(levels_), 1.f);
     mixer_->set_live(&theirs_, Bus::kTalk);
 }
 
 bool GameAudio::open(const std::string& content, std::string& error) {
     content_ = content;
+    std::string no_hunters;
+    kinds_ = load_hunter_kinds(content, no_hunters);  // Without them, everyone has the same voice.
     return bank_.open(content + "/audio", error);
 }
 
@@ -52,8 +54,18 @@ float GameAudio::room_for_words(float seconds) {
 }
 
 void GameAudio::leave_match() {
-    if (playing_) match_.end();
+    if (playing_) match_.end(), breathing_.end();
     playing_ = false;
+}
+
+void GameAudio::breathe(const Session& session, float seconds) {
+    const auto woman = [&](int player) { return !kinds_.empty() && has_womans_voice(kinds_[hunter_of(kinds_, session.kit(player).outfit.hunter, player)].id); };
+    runners_.clear();
+    const Actor& me = session.me();
+    const int number = session.own_number();
+    if (me.alive && me.team == Team::kHunters) runners_.push_back({number, {}, me.breath, me.winded, true, woman(number)});
+    for (const Client::Figure& f : session.hunters()) runners_.push_back({f.player, f.position + float3(0, kHunterEye - 0.1f, 0), f.breath, f.winded, false, woman(f.player)});
+    breathing_.update(runners_, seconds);
 }
 
 void GameAudio::in_menus(const Settings& settings, float seconds) {
@@ -90,7 +102,12 @@ void GameAudio::in_match(const Settings& settings, const Session& session, float
     const Session::Camera& c = session.camera();
     voices_.listen(ears_of(settings, c.at, c.yaw, c.pitch), &session.solids(), seconds);
     match_.soften_flashes = settings.soften_flashes;
-    match_.update({session.hud(), session.events(), session.solids(), map_, c.at, c.yaw, c.pitch, session.own_number(), session.me().motion.position, session.frenzy()}, seconds);
+    hunters_.clear();
+    for (const Client::Figure& f : session.hunters()) hunters_.push_back({f.player, f.position, length(f.velocity), f.sliding, f.grounded});
+    if (const Actor& me = session.me(); me.alive && me.team == Team::kHunters)
+        hunters_.push_back({session.own_number(), me.motion.position, length(me.motion.velocity), me.slide_for > 0, me.motion.grounded});
+    match_.update({session.hud(), session.events(), session.solids(), map_, c.at, c.yaw, c.pitch, session.own_number(), session.me().motion.position, session.frenzy(), hunters_}, seconds);
+    breathe(session, seconds);
     set_levels(settings, match_.beds(), min(match_.music_level() * room_for_words(seconds), testing_ > 0 ? 0.25f : 1));
 }
 
