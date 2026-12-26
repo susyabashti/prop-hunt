@@ -40,6 +40,7 @@ float4 colour(const std::string& hex) {
 struct Subject {
     const Json &zones, &art, &focus;
     float low = 0, high = 0;  // Where it begins and ends along x.
+    float upper = 1e4f, rear = -1e4f;  // Coloured chrome's two lines, see PaintRules::shape. Gloves have neither.
 };
 
 void place_art(const Json& finish, const Subject& subject, PaintRules& rules) {
@@ -85,7 +86,11 @@ void place_finish(const Json& finish, const Json& names, const Subject& subject,
         out.art = finish["art"]["picture"].text;
         place_art(finish, subject, rules);
     }
-    const int shift = rules.finish == PH_FINISH_CANDY ? PH_SHIFT_CANDY : rules.finish == PH_FINISH_PEARL ? PH_SHIFT_PEARL : PH_SHIFT_NONE;
+    if (paint_is_chrome(rules)) {
+        rules.shape.z = subject.upper;
+        rules.shape.w = subject.rear;
+    }
+    const int shift = rules.finish == PH_FINISH_CANDY ? PH_SHIFT_CANDY : paint_is_chrome(rules) ? PH_SHIFT_CHROME : rules.finish == PH_FINISH_PEARL ? PH_SHIFT_PEARL : PH_SHIFT_NONE;
     if (shift != PH_SHIFT_NONE) {
         std::copy(std::begin(rules.fade), std::end(rules.fade), out.shift);
         out.shift[0].w = float(shift);
@@ -116,7 +121,8 @@ bool Looks::weapon(std::string_view id, const SkinChoice& skin, Plan& out) const
     rules.axis[0] = {0, 0, 1000, -middle[2].as_float(0)};
     rules.axis[1] = {0, 1000, 0, -middle[1].as_float(0)};
     rules.axis[2] = {-1000, 0, 0, 0};
-    const Subject subject{weapon["zones"], weapon["art"], weapon["focus"], -0.5f * size[2].as_float(1), 0.5f * size[2].as_float(1)};
+    const Subject subject{weapon["zones"], weapon["art"], weapon["focus"], -0.5f * size[2].as_float(1), 0.5f * size[2].as_float(1),
+                          weapon["upper"].as_float(1e4f), weapon["rear"].as_float(-1e4f)};
     rules.shape = {subject.high, size[size_t(0)].as_float(1) * 0.5f * 0.72f, 0, 0};
     rules.soot = weapon["hasMuzzle"].as_bool(false);
     place_zones(root_["weaponZones"], {&finish["zones"], &subject.zones}, rules);
