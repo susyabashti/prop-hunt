@@ -104,7 +104,7 @@ async function build() {
     if (still && /^(sea|far)/.test(m.name)) o.castShadow = false;
     if (/^(glow|flame|ember|fall)/.test(m.name)) o.castShadow = false;
     if (/^(pane|glow)$/.test(m.name)) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -8; }  // Window glass lies right on its wall.
-    if (m.name === 'puddle') { m.transparent = true; m.opacity = 0.62; m.envMapIntensity = 3; m.depthWrite = false; }
+    if (m.name === 'puddle') m.depthWrite = false;
     dimmed(m);
   });
   cloth = new Cloth(model.cloth);

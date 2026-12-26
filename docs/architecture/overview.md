@@ -49,7 +49,7 @@ shared.
 | `platforms/server` | `prop-server`, a match server without a screen | First version |
 | `platforms/macos/app` | Window, menus, keyboard, mouse and controller input | First version |
 | `platforms/macos/metal` | Metal renderer and shaders | First version |
-| `platforms/macos/audio` | Hands the mixed sound to the Mac | First version |
+| `platforms/macos/audio` | Hands the mixed sound to the Mac, listens to the microphone, and reads the menus aloud | First version |
 
 ## Two clocks
 

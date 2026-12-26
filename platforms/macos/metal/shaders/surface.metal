@@ -468,7 +468,9 @@ fragment ColourOut glass_fragment(SurfaceVertex in [[stage_in]], const device Gp
     const device GpuMaterial& m = materials[in.material];
     float3 colour = light_surface(in, m, t, lamps, f, pictures);
     float edge = pow(1 - saturate(abs(dot(unit_or(in.normal, float3(0)), normalize(f.camera_near.xyz - in.world)))), 2.5f);
-    float alpha = mix(m.emissive_alpha.w, 0.95f, edge);
+    // Where its picture has nothing, there is nothing to reflect either, as past the rim of a puddle.
+    const float there = m.colour_image ? pictures[m.colour_image - 1].image.sample(kPictureSampler, in.uv).w : 1.f;
+    float alpha = there * mix(m.emissive_alpha.w, 0.95f, edge);
     return {half4(half3(colour), half(alpha * (1 - float(in.flags >> PH_GONE_SHIFT) / 255)))};
 }
 
