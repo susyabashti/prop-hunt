@@ -205,7 +205,7 @@ void replays() {
                     seen += 1.f / 120;
                     darkest = max(darkest, hud.dark);
                     if (!me.replaying()) break;
-                    for (const Event& e : me.events()) shots += e.what == What::kShot && e.player == me.eyes(), pops += e.what == What::kPropPopped && e.player == me.my_number();  // Somebody else may be caught at that time, too.
+                    for (const Event& e : me.events()) shots += e.what == What::kShot && e.player == me.eyes(), pops += e.what == What::kPropPopped && e.player == me.my_number();  // Others may be caught in the same seconds.
                     for (const Client::Figure& f : me.hunters()) CHECK(f.player != me.eyes(), "the Hunter sees themself");
                     CHECK(me.pace() == 1, "your own is not slowed down");
                 }
