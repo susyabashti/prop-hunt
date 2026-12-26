@@ -21,6 +21,7 @@ MOST = 5000  # triangles
 MOVING = {
     "mp5": dict(feed=("magazine", "rounds"), action=("charge",)),
     "m4a1-s": dict(feed=("magazine", "rounds"), action=("bolt",)),
+    "radian-model-1": dict(feed=("magazine", "rounds"), action=("bolt",)),
     "ak-47": dict(feed=("magazine", "rounds"), action=("bolt",)),
     "remington-870": dict(feed=("shell",), action=("pump",)),
     "desert-eagle": dict(feed=("magazine", "rounds"), action=("slide",)),

@@ -180,4 +180,25 @@ HOLDS = {
                        goals={"index-middle": dict(to="charge", shift=(21, 1, 22), within=2, facing=(0, 0, -1)), "thumb": dict(to="charge", shift=(18, 2, -12), within=5, facing=(0, 0, 1))},
                        pose=dict(index=(45, 60, 34), middle=(56, 70, 40), ring=(60, 74, 40), pinky=(62, 74, 40)), touch={**NOWHERE, "index-middle": 1, "index-tip": .5, "thumb-tip": 1}),
     },
+    "radian-model-1": {
+        # the right thumb on the left paddle of the safety lever, to turn it between single and automatic
+        "lever": dict(like="grip", only="thumb", goals=dict(thumb=dict(to="lever", within=4, facing=(-1, 0, 0))), touch={"thumb-tip": 1}),
+        "lever-auto": dict(like="grip", only="thumb", goals=dict(thumb=dict(to="lever-auto", within=4, facing=(-1, 0, 0))), touch={"thumb-tip": 1}),
+        "support": under((10, -22, -5), (24, 8, 36)),
+        # the grip is deeper at the back than the M4A1-S's, under its long tang
+        "grip": trigger_hand((0, 40, -15), (17, 10, 24)),
+        "safe": beside(24, 40),
+        "pull": pull(),
+        "magazine": round_magazine((14, -54, -2), (6, -30, -30)),
+        # how a new one goes in: low on it, the first finger along its front to find the opening
+        "insert": {**round_magazine((13, -72, 6), None), "fingers": (-.05, .5, .86), "free": 30,
+                   "goals": dict(index=dict(to="magazine", shift=(3, -2, 44), within=4, facing=(0, -.1, -1), along=(-.1, .95, .2)), thumb=dict(to="magazine", shift=(12, -34, -26), within=8, facing=(-1, 0, 0), along=(0, .9, -.2)))},
+        # the palm on the bolt catch, the fingers up along the receiver
+        "slap": dict(hand="left", at="catch", shift=(4, 4, 0), rest=(-6, -18, 66), palm=(-1, .02, -.06), fingers=(-.05, .72, .69), pose=FLAT, stiff=FOUR, free=30, goals=dict(thumb=dict(to="catch", shift=(20, 24, -52), within=6, facing=(-1, 0, 0))), touch={**NOWHERE, "hollow": 1, "knuckles": .6, "heel": .6}),
+        # the first finger round the front of the handle's left wing, where the latch is, the thumb behind it
+        "charge": dict(hand="left", at="charge", goes=(["charge"], [dict(z=-45), dict(z=-88)]), held=dict(x=-78, y=36, z=-245, yaw=17, pitch=11, roll=-16, elbow=(-150, 60, -60)),
+                       shift=(20, 0, 8), rest=(-24, -13, 112), palm=(-.25, -.1, -.95), fingers=(-.6, .75, .1), free=30,
+                       goals={"index-middle": dict(to="charge", shift=(21, 1, 22), within=2, facing=(0, 0, -1)), "thumb": dict(to="charge", shift=(18, 2, -12), within=5, facing=(0, 0, 1))},
+                       pose=dict(index=(45, 60, 34), middle=(56, 70, 40), ring=(60, 74, 40), pinky=(62, 74, 40)), touch={**NOWHERE, "index-middle": 1, "index-tip": .5, "thumb-tip": 1}),
+    },
 }

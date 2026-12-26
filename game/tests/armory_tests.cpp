@@ -221,7 +221,7 @@ void weapons_are_carried_on_the_run() {
         // The long guns have a second way to run, upright in one hand.
         const Clip* raised = m->find_clip("sprint-raised");
         const std::string_view name = id;
-        CHECK((raised != nullptr) == (name == "mp5" || name == "m4a1-s" || name == "ak-47" || name == "remington-870"), "%s: the wrong ways to run", id);
+        CHECK((raised != nullptr) == (name == "mp5" || name == "m4a1-s" || name == "ak-47" || name == "remington-870" || name == "radian-model-1"), "%s: the wrong ways to run", id);
         if (raised) {
             CHECK(raised->length == sprint->length, "%s: the strides of the two runs differ", id);
             for (int node : {weapon, left, right}) CHECK(apart(*m, at(*raised, raised->length), at(*raised, 0), node) < 0.002f, "%s jumps between two strides with the muzzle up", id);

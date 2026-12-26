@@ -38,6 +38,7 @@ struct Muzzle {
 const Muzzle kMuzzles[] = {
     {"mp5", 0.050f, 3, 0.085f, 0.70f, 0.55f, 6.5f, 0.45f, 2, PieceShape::kSmallCase, 0.0090f, 0.034f},
     {"m4a1-s", 0.020f, 1, 0.025f, 0.55f, 0.6f, 0.9f, 0.95f, 0, PieceShape::kRifleCase, 0.0057f, 0.052f},  // Its silencer hides the fire, not the smoke.
+    {"radian-model-1", 0.045f, 3, 0.075f, 0.70f, 0.8f, 5.5f, 0.55f, 2, PieceShape::kRifleCase, 0.0057f, 0.052f},  // Two prongs let some fire out to the sides.
     {"ak-47", 0.074f, 5, 0.165f, 0.88f, 1.0f, 11.f, 0.70f, 5, PieceShape::kRifleCase, 0.0079f, 0.055f},
     {"remington-870", 0.105f, 9, 0.400f, 0.85f, 1.0f, 15.f, 1.70f, 14, PieceShape::kShotshell, 0.0084f, 0.026f},
     {"desert-eagle", 0.100f, 6, 0.230f, 0.80f, 0.9f, 13.f, 1.10f, 6, PieceShape::kPistolCase, 0.0127f, 0.050f},

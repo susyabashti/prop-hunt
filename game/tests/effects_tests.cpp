@@ -386,7 +386,7 @@ float2 widths_of(int weapon, Material m) {
 }
 
 void marks_are_as_large_as_real_ones() {
-    const std::pair<const char*, float> bullets[] = {{"mp5", 9.0f}, {"m4a1-s", 5.7f}, {"ak-47", 7.9f}, {"remington-870", 8.4f}, {"desert-eagle", 12.7f}};
+    const std::pair<const char*, float> bullets[] = {{"mp5", 9.0f}, {"m4a1-s", 5.7f}, {"ak-47", 7.9f}, {"remington-870", 8.4f}, {"desert-eagle", 12.7f}, {"radian-model-1", 5.7f}};
     for (const auto& [gun, bullet] : bullets)
         for (const Material m : {Material::kStone, Material::kWood, Material::kMetal, Material::kCeramic, Material::kGlass, Material::kPlaster}) {
             const float2 wide = widths_of(find_weapon(gun), m);

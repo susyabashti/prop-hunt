@@ -75,14 +75,14 @@ def ak47():
     return {**both(round_in["fast"], fast, 1.08, "reload-fast"), **both(round_in["rush"], rush, .66, "reload-rush")}
 
 
-def m4a1s():
+def m4a1s(name="m4a1-s", middle=(0, 90, -95)):
     """Fast: a flick of the rifle sends the magazine flying while the hand is on its way to the belt, and the new one is slammed in.
     Rush: the hand rips the old magazine out and throws it away.
     Empty, the bolt is locked back. The palm goes on up from the new magazine and strikes the bolt catch, and the bolt runs home:
     in the fast one the rifle is thrown over so that the open port looks up, in the rush the player sees the palm."""
     M, OPEN = "magazine", dict(z=-88)
     WORK = dict(yaw=16, pitch=26, roll=-46)
-    BELT = lambda *at: seen("m4a1-s", WORK, *at)
+    BELT = lambda *at: seen(name, WORK, *at)
     wide = dict(x=-130, y=40, z=-40)
     new = lambda t: [(t - .35, dict(BELT(-190, -330, 50), pitch=-20, roll=-6)), (t - .18, dict(BELT(-104, -112, 10), pitch=-10, roll=-4)), (t - .07, dict(y=-74, z=-12, x=1, pitch=-2, roll=0)), (t - .035, dict(y=-34, z=-5, x=0, pitch=0)), (t, dict(y=1.5, z=0)), (t + .04, dict(y=0))]
 
@@ -91,7 +91,7 @@ def m4a1s():
         weapon=[(0, {}), (.08, dict(x=12, y=9, z=-28, yaw=-3, pitch=6, roll=13)), (.21, dict(x=-36, y=62, z=-90, yaw=19, pitch=29, roll=-66)), (.29, dict(x=-22, y=50, z=-76, yaw=11, pitch=21, roll=-38)), (.43, dict(x=-34, y=62, z=-85, yaw=17, pitch=29, roll=-51)),
                 (.66, dict(x=-29, y=54, z=-81, yaw=15, pitch=25, roll=-45)), (.80, dict(x=-37, y=49, z=-89, yaw=18, pitch=23, roll=-44)), (.91, dict(x=-31, y=73, z=-78, yaw=15, pitch=30, roll=-43)), (1.01, dict(x=-33, y=56, z=-86, yaw=16, pitch=24, roll=-40))],
         parts=dict(magazine=[(0, {}), (.52, {}), *new(.90)], catch=[(0, {}), (.13, {}), (.15, dict(x=2.4)), (.30, dict(x=2.4)), (.34, dict(x=0))]),
-        falls=dict(magazine=dict(at=.155, until=.55, out=(0, -1, -.10), well=95, push=900, middle=(0, 90, -95), spin=(-160, 60, 260))),
+        falls=dict(magazine=dict(at=.155, until=.55, out=(0, -1, -.10), well=95, push=900, middle=middle, spin=(-160, 60, 260))),
         elbows=dict(left=[(0, {}), (.30, wide)]),
         hands=dict(left=[(0, "support"), (.02, "support"), (.08, near("support", None, 24, -50, -20)), (.25, dict(OFFSCREEN)), *fetch(.55, "insert", M), (.97, on("insert", M))],
                    right=[(0, "grip"), (.10, "safe")]),
@@ -104,7 +104,7 @@ def m4a1s():
                 (.74, dict(x=-30, y=56, z=-82, **WORK)), (.88, dict(x=-36, y=50, z=-88, yaw=18, pitch=24, roll=-44)), (.98, dict(x=-32, y=72, z=-79, yaw=15, pitch=30, roll=-43)), (1.07, dict(x=-34, y=55, z=-86, yaw=16, pitch=25, roll=-40))],
         parts=dict(magazine=[(0, {}), (.20, {}), (.235, dict(y=-26, z=-3)), (.29, dict(y=-100, z=-14, pitch=-4)), (.34, dict(x=60, y=-122, z=-16, pitch=-8, roll=10)), (.60, dict(x=60)), *new(.97)],
                    catch=[(0, {}), (.16, {}), (.19, dict(x=2.4)), (.32, dict(x=2.4)), (.36, dict(x=0))]),
-        falls=dict(magazine=dict(at=.34, until=.62, middle=(0, 90, -95), thrown=(-1500, 60, -300), spin=(60, 120, 480))),
+        falls=dict(magazine=dict(at=.34, until=.62, middle=middle, thrown=(-1500, 60, -300), spin=(60, 120, 480))),
         elbows=dict(left=[(0, {}), (.20, wide)]),
         hands=dict(left=[(0, "support"), (.02, "support"), (.07, near("support", None, 24, -44, -10)), (.13, near(M, M, 44, -8, 0)), (.19, HOLD), (.34, HOLD), (.41, near(M, M, 90, -20, 0, when=.34)), (.54, dict(OFFSCREEN)), *fetch(.62, "insert", M), (1.04, on("insert", M))],
                    right=[(0, "grip"), (.10, "safe")]),

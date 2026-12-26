@@ -6,6 +6,7 @@ import * as THREE from 'three';
 const SHOTS = {
   mp5: { flash: .15, smoke: .4, case: { len: .019, r: .00497, throw: [1.5, 1.0, .1] } },
   'm4a1-s': { flash: 0, smoke: .8, case: { len: .0447, r: .0048, neck: .0032, throw: [1.6, .9, -.4] } },
+  'radian-model-1': { flash: .22, smoke: .6, case: { len: .0447, r: .0048, neck: .0032, throw: [1.6, .9, -.4] } },
   'ak-47': { flash: .25, smoke: .5, case: { len: .0387, r: .00567, neck: .0043, throw: [1.7, 1.2, .6] } },
   'remington-870': { flash: .26, smoke: 2, case: { len: .070, r: .0102, shell: true, throw: [1.5, .8, -.1] } },
   'desert-eagle': { flash: .24, smoke: 1.5, case: { len: .0326, r: .00695, throw: [1.3, 2.0, -.2] } },

@@ -86,7 +86,7 @@ def passing(key):
 
 GRAVITY = 9810  # mm/s²
 SUNK = 30  # mm
-ROUNDS = ("mp5", "m4a1-s", "ak-47", "desert-eagle")  # these have rounds on show in the magazine
+ROUNDS = ("mp5", "m4a1-s", "radian-model-1", "ak-47", "desert-eagle")  # these have rounds on show in the magazine
 # How a weapon answers what is done to it while one hand holds it: how far it gives, in mm and degrees, for
 # every action at full strength. Then it swings back like the weight on a wrist that it is.
 GIVES = {

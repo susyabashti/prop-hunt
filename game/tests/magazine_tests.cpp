@@ -160,7 +160,7 @@ void they_go_from_the_hand_to_the_ground() {
             printf("  %s, %s, reload %d: it lies %.1f m from the feet\n", rules.id, rounds ? "with rounds" : "empty", style, double(length(float2(at.x - r.me.motion.position.x + r.me.motion.velocity.x * 3, at.z - r.me.motion.position.z + r.me.motion.velocity.z * 3))));
         }
     }
-    CHECK(fallen == 24, "%zu fell", fallen);
+    CHECK(fallen == 30, "%zu fell", fallen);
     CHECK(r.scene.meshes.size() == meshes && r.scene.instances.size() == instances, "the scene grew");
 
     // The rules have the last word on how fast it goes, even if the news of it came too early.

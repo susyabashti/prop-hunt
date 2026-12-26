@@ -73,6 +73,16 @@ StandInWeapon make(Gunsmith& g, const char* which) {
         g.box(w, {0.005f, 0.034f, 0.05f}, {0.017f, 0.138f, 0.03f}, g.polymer, 0, 0.002f);
         g.box(w, {0.039f, 0.005f, 0.05f}, {0, 0.156f, 0.03f}, g.polymer, 0, 0.002f);
         w.muzzle = {0, 0.075f, 0.65f}, w.port = {-0.02f, 0.085f, 0.10f}, w.support = {0, 0.045f, 0.29f}, w.sight = 0.140f;
+    } else if (id == "radian-model-1") {
+        g.box(w, {0.042f, 0.080f, 0.20f}, {0, 0.06f, 0.055f}, g.steel);
+        g.box(w, {0.044f, 0.052f, 0.34f}, {0, 0.075f, 0.32f}, g.steel, 0, 0.012f);  // The long free-floating handguard.
+        g.tube(w, 0.009f, 0.07f, {0, 0.075f, 0.52f}, g.steel);
+        g.box(w, {0.032f, 0.11f, 0.045f}, {0, -0.03f, -0.015f}, g.polymer, 16);
+        w.magazine = g.box(w, {0.026f, 0.18f, 0.062f}, {0, -0.05f, 0.115f}, g.polymer, -6);
+        g.tube(w, 0.015f, 0.12f, {0, 0.065f, -0.17f}, g.steel);
+        g.box(w, {0.036f, 0.13f, 0.12f}, {0, 0.035f, -0.23f}, g.polymer, 0, 0.012f);
+        g.box(w, {0.018f, 0.008f, 0.54f}, {0, 0.108f, 0.21f}, g.steel, 0, 0.002f);  // One rail along the whole top.
+        w.muzzle = {0, 0.075f, 0.56f}, w.port = {-0.02f, 0.085f, 0.10f}, w.support = {0, 0.045f, 0.29f}, w.sight = 0.125f;
     } else if (id == "ak-47") {
         g.box(w, {0.040f, 0.070f, 0.26f}, {0, 0.060f, 0.06f}, g.steel);
         g.box(w, {0.050f, 0.060f, 0.18f}, {0, 0.060f, 0.285f}, g.wood, 0, 0.014f);

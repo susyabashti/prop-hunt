@@ -92,7 +92,7 @@ def ak47():
     new = [(.92, dict(BELT(-150, -330, 60), pitch=-30, roll=-10)), (1.17, dict(BELT(-90, -120, 10), pitch=-52, roll=-8)), (1.34, dict(pitch=-49, x=3, y=-7, z=1, roll=0)), (1.40, dict(LEVEL, x=0, y=0, z=0)), (1.48, dict(pitch=-30)), (1.58, dict(pitch=0))]
     bolt = [(0, {}), (2.09, {}), (2.21, dict(z=-92)), *runs(2.225, dict(z=-92))]
     reload = dict(
-        length=3.15, about=dict(magazine=(0, 172, 2)), swings=4.6,
+        length=3.15, about=dict(magazine=(8, -4, -14)), swings=4.6,
         parts=dict(magazine=[(0, {}), (.34, {}), (.40, dict(pitch=-14)), (.48, LEVEL), (.52, dict(pitch=-50, x=2, y=-16, z=8)), (.56, dict(pitch=-55, x=14, y=-32, z=18)), *new], bolt=bolt,
                    release=[(0, {}), (.30, {}), (.34, dict(pitch=14)), (.44, dict(pitch=14)), (.50, dict(pitch=0)), (1.52, {}), (1.56, dict(pitch=12)), (1.59, dict(pitch=0))]),
         falls=dict(magazine=dict(at=.545, until=.90, middle=(0, 90, 20), thrown=(-420, 60, -420), spin=(60, 110, 240))), weapon=weapon,
@@ -108,13 +108,13 @@ def ak47():
     return {**both(round_in, reload, .90), **fast.ak47(), "fire": shot, "draw": draw(.50), "inspect": inspect()}
 
 
-def m4a1s():
+def m4a1s(name="m4a1-s", middle=(0, 90, -95), pivot=(0, 146, -170)):
     """The magazine drops out by itself while the left hand is already at the belt. The new one goes in with the first
     finger along its front, gets a push and a tug. An empty rifle has its bolt locked back. The player first glances at the open
     port, and at the end the palm strikes the bolt catch from the other side and the bolt runs home."""
     M, OPEN = "magazine", dict(z=-88)
     WORK = dict(yaw=16, pitch=26, roll=-46)
-    BELT = lambda *at: seen("m4a1-s", WORK, *at)
+    BELT = lambda *at: seen(name, WORK, *at)
     wide = dict(x=-130, y=40, z=-40)
     change = dict(
         length=1.54, swings=5.0,
@@ -122,7 +122,7 @@ def m4a1s():
                 (.84, dict(x=-30, y=58, z=-82, **WORK)), (1.19, dict(x=-36, y=53, z=-88, yaw=18, pitch=24, roll=-45)), (1.37, dict(x=-33, y=66, z=-80, yaw=15, pitch=27, roll=-42)), (1.48, dict(y=58, pitch=25, roll=-45))],
         parts=dict(magazine=[(0, {}), (.80, {}), (.82, dict(BELT(-190, -330, 50), pitch=-20, roll=-6)), (1.07, dict(BELT(-104, -112, 10), pitch=-10, roll=-4)), (1.24, dict(y=-74, z=-12, x=1, pitch=-2, roll=0)), (1.295, dict(y=-34, z=-5, x=0, pitch=0)), (1.36, dict(y=1.5, z=0)), (1.40, dict(y=0))],
                    catch=[(0, {}), (.20, {}), (.235, dict(x=2.4)), (.42, dict(x=2.4)), (.47, dict(x=0))]),
-        falls=dict(magazine=dict(at=.24, until=.80, out=(0, -1, -.10), well=95, middle=(0, 90, -95), spin=(-120, 40, 90))),
+        falls=dict(magazine=dict(at=.24, until=.80, out=(0, -1, -.10), well=95, middle=middle, spin=(-120, 40, 90))),
         elbows=dict(left=[(0, {}), (.50, wide)]),
         hands=dict(left=[(0, "support"), (.04, "support"), (.12, near("support", None, 24, -44, -10)), (.42, dict(OFFSCREEN)), *fetch(.82, "insert", M), (1.54, on("insert", M))], right=[(0, "grip"), (.13, "safe")]),
         events=[(.235, "magazine-release"), (.33, "magazine-out", .5), (.33, "magazine-drop"), (.76, "pouch", .5), (1.24, "magazine-hook", .6), (1.36, "magazine-in"), (1.49, "magazine-tug")])
@@ -139,10 +139,23 @@ def m4a1s():
                   [(2.30, wide), (2.54, dict(x=0, y=0, z=0))], [(2.54, "safe"), (2.70, "grip")], events=[(t, "bolt-release"), (t + .10, "bolt-home"), (2.56, "grab"), (2.62, "shoulder", .6), (2.70, "ready")])
     reloads = both(round_in, empty, .80 + LATER, bolt=[(0, OPEN), *runs(t, OPEN)], **{"bolt-catch": [(0, dict(x=1.4)), (t - .015, dict(x=1.4)), (t, dict(x=-1)), (t + .06, dict(x=0))]})
     trigger = held(600)
-    shot, last = (fire(dict(bolt=[(0, {}), (.008, {}), (.038, OPEN), *home], trigger=trigger, **more), dict(trigger=(0, 146, -170)), length=.24)
+    shot, last = (fire(dict(bolt=[(0, {}), (.008, {}), (.038, OPEN), *home], trigger=trigger, **more), dict(trigger=pivot), length=.24)
                   for home, more in (([(.047, OPEN), (.082, dict(z=0))], {}), ([(.24, OPEN)], {"bolt-catch": [(0, {}), (.036, {}), (.050, dict(x=1.4))]})))
     last["events"].append((.05, "bolt-lock"))
-    return {**reloads, **fast.m4a1s(), "fire": shot, "fire-last": last, "draw": draw(.45), "inspect": inspect(far=-170)}
+    return {**reloads, **fast.m4a1s(name, middle), "fire": shot, "fire-last": last, "draw": draw(.45), "inspect": inspect(far=-170)}
+
+
+def fire_modes():
+    """The safety lever turned by the right thumb, between single shots, where it rests, and automatic."""
+    AUTO, BACK = dict(pitch=-90), dict(pitch=0)
+
+    def turn(from_, to, grips):
+        return dict(length=.30, weapon=[(0, {}), (.09, dict(x=-3, y=2, roll=4, yaw=-1.5)), (.19, dict(x=-3, y=1, roll=3, yaw=-1)), (.30, REST)],
+                    parts=dict(selector=[(0, from_), (.05, from_), (.12, to), (.30, to)]),
+                    hands=dict(left=[(0, "support")], right=[(0, "grip"), (.05, grips[0]), (.12, grips[1]), (.19, grips[1]), (.30, "grip")]),
+                    events=[(.12, "selector"), (.28, "ready")])
+
+    return {"to-auto": turn(BACK, AUTO, ("lever", "lever-auto")), "to-single": turn(AUTO, BACK, ("lever-auto", "lever"))}
 
 
 def mp5():
@@ -165,7 +178,7 @@ def mp5():
         left = [(t - .05, on(M, M), dict(arc=(-52, -30, 13), loose=.7)), *kept, *fetch(u - .40, "insert", M), (u + .29, on("insert", M))]
         return weapon, parts, left, [(t, "magazine-release"), (t + .12, "magazine-out"), (u - .46, "pouch", .5), (u, "magazine-hook", .6), (u + .12, "magazine-in"), (u + .24, "magazine-tug")]
 
-    about = dict(charge=(0, 252.3, 212), release=(0, 146.6, 64.8), magazine=(0, 156, 95))
+    about = dict(charge=(0, 252.3, 212), release=(0, 146.6, 64.8), magazine=(8, -4, -14))
     weapon, parts, left, events = swap(.96, 1.86)
     reload = dict(
         length=3.40, about=about, swings=5.4,
@@ -344,6 +357,18 @@ def mallet():
     return dict(fire=swing, draw=draw_, inspect=look)
 
 
-MOVES = {"mallet": mallet(), "karambit": karambit(), "desert-eagle": deagle(), "remington-870": r870(), "mp5": mp5(), "ak-47": ak47(), "m4a1-s": m4a1s()}
+def wider(clips, **more):
+    """The same clips with the open hand coming to a hold from further out (mm to add, by hold), past a broader handguard."""
+    def key(row):
+        t, to, *rest = row
+        if isinstance(to, dict) and to.get("hold") in more and "off" in to:
+            to = dict(to, off=tuple(a + b for a, b in zip(to["off"], more[to["hold"]])))
+        return (t, to, *rest)
+    return {name: dict(c, hands={side: [key(r) for r in rows] for side, rows in c["hands"].items()}) if "hands" in c else c for name, c in clips.items()}
+
+
+MOVES = {"mallet": mallet(), "karambit": karambit(), "desert-eagle": deagle(), "remington-870": r870(), "mp5": mp5(), "ak-47": ak47(), "m4a1-s": m4a1s(),
+         # the same rifle underneath, so the same handling: its own magazine and trigger
+         "radian-model-1": {**wider(m4a1s("radian-model-1", (0, 90, -42), (0, 138, -105)), support=(0, -8, -20), magazine=(8, -4, -14)), **fire_modes()}}
 for name, moves in MOVES.items():
     moves.update(running(name, "support" if "reload" in moves else None))

@@ -28,6 +28,8 @@ PLACES = {
                   raised=dict(x=130, y=-15, z=-450, yaw=-50, pitch=68, roll=2), fist=-480),
     "m4a1-s": dict(run=dict(x=-14, y=36, z=-175, yaw=47, pitch=-24, roll=14), slide=dict(x=-12, y=12, z=-70, yaw=-6, pitch=1.5, roll=17),
                    raised=dict(x=107, y=30, z=-305, yaw=-50, pitch=68, roll=2), fist=-350),
+    "radian-model-1": dict(run=dict(x=-14, y=36, z=-175, yaw=47, pitch=-24, roll=14), slide=dict(x=-12, y=12, z=-70, yaw=-6, pitch=1.5, roll=17),
+                   raised=dict(x=107, y=30, z=-305, yaw=-50, pitch=68, roll=2), fist=-350),
     "mp5": dict(run=dict(x=-14, y=30, z=-60, yaw=47, pitch=-24, roll=14), slide=dict(x=-12, y=20, z=-10, yaw=-3.5, pitch=1.5, roll=17),
                 raised=dict(x=92, y=46, z=-150, yaw=-50, pitch=68, roll=2), fist=-350),
     "remington-870": dict(run=dict(x=-14, y=26, z=-70, yaw=47, pitch=-20, roll=14), slide=dict(x=-12, y=18, z=-20, yaw=-3, pitch=0, roll=17),
