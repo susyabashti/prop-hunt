@@ -117,7 +117,7 @@ A clip file holds nodes and animations only, so the same clips drive any glove a
 eye is at the origin, looking along -z. The `weapon` node carries the weapon in view space; moving
 parts and both wrists are its children. `scenes[0].extras.fov` is the vertical field of view the hold
 was made for. Each clip's `extras` give its `length` and its `events`: `shot`, `eject`,
-`magazine-out`, `magazine-in`, `ready` and so on. After `ready` the player can fire again.
+`magazine-out`, `magazine-drop`, `pouch`, `magazine-in`, `ready` and so on. After `ready` the player can fire again.
 
 | Clip | |
 | :--- | :--- |

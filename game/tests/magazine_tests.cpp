@@ -1,0 +1,186 @@
+// Checks that an old magazine goes from the hand to the ground without a jump, and that it is seen once and not twice.
+#include <algorithm>
+#include <cmath>
+
+#include "check.h"
+#include "play/armory.h"
+#include "play/weapon_view.h"
+
+using namespace ph;
+
+namespace {
+
+constexpr float kFrame = 1 / 60.f;
+
+// The weapon in the hands. Until its own clips say when they let go of the magazine, this says it for them.
+std::shared_ptr<const Model> held(int weapon) {
+    std::string error;
+    const auto model = first_person_weapon(PH_CONTENT, weapon, {}, {}, "marshal", error);
+    CHECK(model, "%s", error.c_str());
+    if (!model) return nullptr;
+    auto out = std::make_shared<Model>(*model);
+    for (auto& clip : out->clips) {
+        const auto find = [&](const char* name) { return std::find_if(clip.events.begin(), clip.events.end(), [&](const ClipEvent& e) { return e.name == name; }); };
+        const auto off = find("magazine-out"), hook = find("magazine-hook");
+        if (off == clip.events.end() || hook == clip.events.end() || find("magazine-drop") != clip.events.end()) continue;
+        const ClipEvent drop{off->time + 0.1f, "magazine-drop"}, pouch{hook->time - 0.2f, "pouch"};
+        const bool fetched = find("pouch") != clip.events.end();
+        clip.events.push_back(drop);
+        if (!fetched) clip.events.push_back(pouch);
+        std::stable_sort(clip.events.begin(), clip.events.end(), [](const ClipEvent& a, const ClipEvent& b) { return a.time < b.time; });
+    }
+    return out;
+}
+
+std::vector<StaticSolid> yard() { return {{{SolidShape::Kind::kBox, {60, 1, 60}}, {{0, -1, 0}, {}}}}; }
+
+struct Range {
+    Scene scene;
+    StandIns shapes{scene};
+    WeaponView view;
+    ClutterPlan plan;
+    Magazines magazines;
+    Clutter clutter;
+    Actor me;
+    CameraPose camera;
+
+    explicit Range(const std::vector<std::shared_ptr<const Model>>& models) : view(scene, shapes, models), magazines(scene, all(), plan), clutter(yard(), plan) {
+        me.team = Team::kHunters;
+        me.alive = true;
+        me.motion.grounded = true;
+        camera.field_of_view = 80;
+    }
+    std::vector<const SceneModel*> all() const {
+        std::vector<const SceneModel*> m;
+        for (size_t w = 0; w < weapon_table().size(); ++w) m.push_back(view.model(scene, int(w)));
+        return m;
+    }
+    void hold(int weapon, bool rounds) {
+        me.slot = uint8_t(weapon_table()[size_t(weapon)].slot);
+        me.loadout.weapon[me.slot] = uint8_t(weapon);
+        me.loaded[me.slot] = rounds ? 5 : 0;
+    }
+    void reload() {
+        Event e;
+        e.what = What::kReload;
+        e.detail = me.loadout.weapon[me.slot];
+        e.amount = me.loaded[me.slot] == 0;
+        view.act(e, me);
+    }
+    // Whether something fell in this frame.
+    bool frame() {
+        me.motion.position = me.motion.position + me.motion.velocity * kFrame;
+        camera.position = me.motion.position + float3(0, kHunterEye, 0);
+        view.update(scene, &me, camera, kFrame);
+        Magazines::Falling f;
+        const bool falls = view.let_go(f);
+        if (falls) f.material = view.model(scene, f.weapon)->first_material, magazines.let_go(clutter, f);
+        clutter.update(kFrame, {});
+        magazines.show(scene, clutter, camera.position);
+        return falls;
+    }
+    // The magazine in the hands, with what is in it, and whether it is on show.
+    const Instance* in_hand(const char* name) const {
+        for (const Puppet& p : scene.puppets) {
+            const auto& parts = scene.models[p.model].model->parts;
+            if (p.model != uint32_t(view.model(scene, me.loadout.weapon[me.slot]) - scene.models.data())) continue;
+            for (size_t i = 0; i < parts.size(); ++i)
+                if (parts[i].name == name) return &scene.instances[p.first_instance + i];
+        }
+        return nullptr;
+    }
+    std::vector<const Instance*> lying() const {
+        std::vector<const Instance*> out;
+        for (const Instance& i : scene.instances)
+            if (i.shown && !i.in_hand && !i.hunter) out.push_back(&i);
+        return out;
+    }
+    // Where on the screen a place is, and how large something of one metre looks there.
+    float3 on_screen(float3 at, float field_of_view) const {
+        const float3 p = (look_along(camera.position, look_direction(camera), {0, 1, 0}) * float4(at, 1)).xyz();
+        const float wide = -p.z * ph::tan(radians(field_of_view) / 2);
+        return {p.x / wide, p.y / wide, 1 / wide};
+    }
+};
+
+void they_go_from_the_hand_to_the_ground() {
+    std::vector<std::shared_ptr<const Model>> models;
+    for (int w = 0; w < int(weapon_table().size()); ++w) models.push_back(weapon_table()[size_t(w)].magazine ? held(w) : nullptr);
+    if (std::any_of(models.begin(), models.end(), [](const auto& m) { return m && m->nodes.empty(); })) return;
+    Range r(models);
+    const size_t meshes = r.scene.meshes.size(), instances = r.scene.instances.size();
+    size_t fallen = 0;
+    for (int w = 0; w < int(weapon_table().size()); ++w) {
+        const Weapon& rules = weapon_table()[size_t(w)];
+        if (!rules.magazine) continue;
+        for (const bool rounds : {true, false}) {
+            r.hold(w, rounds);
+            r.camera.yaw = r.me.yaw = float(w) + (rounds ? 0.5f : 0);
+            r.camera.pitch = r.me.pitch = -0.2f;
+            r.me.motion.velocity = look_towards(r.camera.yaw, 0) * (rounds ? 3.f : 0.f);
+            for (int i = 0; i < 30; ++i) r.frame();
+            r.reload();
+            bool gone = false, back = false;
+            const size_t before = r.lying().size();
+            float3 last_seen, eye;
+            for (int i = 0; i < int(4 / kFrame); ++i) {
+                const Instance* const own = r.in_hand("magazine");
+                const float3 was = own ? r.on_screen(own->transform.c[3].xyz(), r.camera.hand_field_of_view) : float3();
+                const bool falls = r.frame();
+                if (!own) {
+                    CHECK(!falls, "%s let go of a magazine that it does not have", rules.id);
+                    continue;
+                }
+                if (falls) {
+                    CHECK(!gone && own->shown == false, "%s: it falls and is still in the hand", rules.id);
+                    gone = true;
+                    ++fallen;
+                    // In this very frame it is where the clip has it, just as large, and turned alike.
+                    const Instance& f = *r.lying()[before];
+                    const float3 in_hand = r.on_screen(own->transform.c[3].xyz(), r.camera.hand_field_of_view), now = r.on_screen(f.transform.c[3].xyz(), r.camera.field_of_view);
+                    const float jump = length(float2(in_hand.x - now.x, in_hand.y - now.y)), grows = now.z / in_hand.z;
+                    CHECK(jump < 0.02f + length(float2(in_hand.x - was.x, in_hand.y - was.y)) && std::abs(grows - 1) < 0.08f, "%s: it jumps by %.3f of the screen and grows to %.2f of its size", rules.id, double(jump), double(grows));
+                    CHECK(dot(f.transform.c[1].xyz(), own->transform.c[1].xyz()) > 0.95f, "%s: it turns as it falls", rules.id);
+                    CHECK(length(f.transform.c[3].xyz() - r.camera.position) < 1, "%s: it falls %.2f m from the eye", rules.id, double(length(f.transform.c[3].xyz() - r.camera.position)));
+                }
+                if (gone && !back && own->shown) back = true;
+                if (back) CHECK(own->shown, "%s: the new magazine went away again", rules.id);
+            }
+            if (!r.in_hand("magazine")) continue;
+            CHECK(gone && back, "%s: the old magazine %s, the new one %s", rules.id, gone ? "fell" : "did not fall", back ? "came" : "did not come");
+            const auto there = r.lying();
+            const size_t pieces = rounds && r.in_hand("rounds") ? 2 : 1;
+            CHECK(there.size() == before + pieces, "%s: %zu pieces lie there and not %zu", rules.id, there.size() - before, pieces);
+            const float3 at = there.back()->transform.c[3].xyz();
+            CHECK(at.y < 0.25f && at.y > -0.05f && there.back()->fade == 1, "%s: it lies at %.2f m", rules.id, double(at.y));
+            printf("  %s, %s: it lies %.1f m from the feet\n", rules.id, rounds ? "with rounds" : "empty", double(length(float2(at.x - r.me.motion.position.x + r.me.motion.velocity.x * 3, at.z - r.me.motion.position.z + r.me.motion.velocity.z * 3))));
+        }
+    }
+    CHECK(fallen == 8, "%zu fell", fallen);
+    CHECK(r.scene.meshes.size() == meshes && r.scene.instances.size() == instances, "the scene grew");
+
+    // Whoever puts the gun away before that keeps the magazine.
+    r.hold(0, true);
+    const size_t before = r.lying().size();
+    r.reload();
+    for (int i = 0; i < 12; ++i) r.frame();
+    const int other = find_weapon("desert-eagle");
+    r.hold(other, true);
+    Event draw;
+    draw.what = What::kDraw;
+    draw.detail = int16_t(other);
+    r.view.act(draw, r.me);
+    for (int i = 0; i < 120; ++i) CHECK(!r.frame(), "a magazine fell from a gun that is put away");
+    CHECK(r.lying().size() == before && r.in_hand("magazine")->shown, "the gun has no magazine");
+    // A new round clears them all away.
+    r.clutter.reset();
+    r.frame();
+    CHECK(r.lying().empty(), "%zu pieces are left from the last round", r.lying().size());
+}
+
+}  // namespace
+
+int main() {
+    they_go_from_the_hand_to_the_ground();
+    return report();
+}

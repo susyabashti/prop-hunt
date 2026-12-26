@@ -15,6 +15,7 @@
 #include "play/hunter_figures.h"
 #include "play/hunters.h"
 #include "play/jolts.h"
+#include "play/magazines.h"
 #include "play/session.h"
 #include "play/stand_ins.h"
 #include "play/weapon_view.h"
@@ -102,6 +103,7 @@ private:
     std::unique_ptr<Effects> effects_;
     std::unique_ptr<Clutter> clutter_;
     ThingsOnShow clutter_on_show_;
+    std::unique_ptr<Magazines> magazines_;
     std::vector<Clutter::Mover> movers_;       // Everything on show that can shove it aside.
 
     CameraPose camera_;

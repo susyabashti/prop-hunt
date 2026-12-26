@@ -107,6 +107,11 @@ on any weapon, and one set of clips moves them all. `game/play/armory.h` does th
   `socket-grip`. Empty cases come out of `socket-eject` when the clip says `eject`. `game/play/weapon_view` adds the sway, the steps and the aim, so no clip needs them.
   Running and sliding are clips again (`sprint`, `slide-down`, `slide`, `slide-up`). `game/play/carry` lays them under the clip that plays.
   A long gun may have `sprint-raised`, as long as `sprint`: then each sprint is one of the two, and `game/play/sprints.h` picks the same one that others see.
+- `magazine-drop` in a reload clip is the moment when nothing holds the old magazine any more. From there the game lets
+  a real one fall, with the speed and spin that the node `magazine` has in the next 0.03 seconds of the clip, and hides
+  the nodes `magazine` and `rounds` until the event `pouch`, when the next one is in the hand. So the clip has to carry
+  the beginning of the fall, for at least 0.1 seconds and without a jump. `rounds` is what can be seen in a magazine that
+  is not empty.
 - In a match, `Hands::act()` turns what the rules decided into clips. Reload clips play 1.2 times as fast in the
   Final Frenzy.
 
@@ -221,6 +226,10 @@ machine moves its own, the server knows nothing about them, and they never stop 
 `content/maps/<map>/clutter.json` lists the `things`, at most 200: `id`, `at` (the centre of its base) and either `yaw`
 or `turn`. Place them at rest, and keep them 60 cm from every spot for a loose object. Things in a stack are separate
 entries.
+
+The old magazines that Hunters let go of fall among them, with the same physics. `game/play/magazines` makes one from the
+parts `magazine` and `rounds` of each gun. Up to 48 lie there until the round is over, and then the oldest makes room.
+They sink in water, bounce less on wood and cloth, and a runner's foot sends one a little way now and then.
 
 What is new on screen makes no stir: things that lie where it stands are beside it from the first moment on. That is
 the same for a living Prop, a decoy and a loose object, so they give nobody away. A Prop that waits sways a little,

@@ -27,10 +27,12 @@ Quat straightened(const float4x4& from) {
     return between(normalize(rotate(ahead, from.c[1].xyz())), {0, 1, 0}) * ahead;
 }
 
+float wider_than_hands(const CameraPose& camera) { return tan(radians(camera.field_of_view) / 2) / tan(radians(camera.hand_field_of_view) / 2); }
+
 // Where in the world something in the hands seems to be. It is drawn with its own field of view, so this is the same spot on
 // the screen in the world's.
 float3 seen_at(const CameraPose& camera, float3 p) {
-    const float wider = tan(radians(camera.field_of_view) / 2) / tan(radians(camera.hand_field_of_view) / 2);
+    const float wider = wider_than_hands(camera);
     return (inverse(seen_from(camera)) * float4(p.x * wider, p.y * wider, p.z, 1)).xyz();
 }
 
@@ -108,7 +110,7 @@ void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float
     in_use_ = hands;
     if (!me) {
         cases_ = 0;
-        holding_ = false;
+        holding_ = lets_go_ = false;
         slots_.finish(scene);
         return;
     }
@@ -170,12 +172,18 @@ void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float
         hands->go({.runs = run, .raised = raised, .stride = going_, .slide_for = me->slide_for, .aim = smoothstep(0, 1, me->aim)}, seconds);
         carry(scene, *hands, *me, camera, seconds);
     } else {
+        lets_go_ = false;
         draw_stand_in(scene, *me, camera);
     }
     // Empty cases go to the right, up and a little back.
     const float4x4 world = inverse(seen_from(camera));
     out_ = (world * float4(1.9f + 0.4f * sin(float(me->shots) * 1.7f), 1.7f, 0.5f, 0)).xyz() + me->motion.velocity;
     slots_.finish(scene);
+}
+
+bool WeaponView::let_go(Magazines::Falling& magazine) const {
+    if (lets_go_) magazine = magazine_;
+    return lets_go_;
 }
 
 WeaponView::Lean WeaponView::lean(float aim, float kick, bool by_clip) const {
@@ -223,6 +231,22 @@ void WeaponView::carry(Scene& scene, Hands& hands, const Actor& me, const Camera
     const float3 hold = (moved * grip.c[3]).xyz();
     moved = translation(hold + l.at) * rotation({0, 1, 0}, l.yaw) * rotation({1, 0, 0}, l.up) * rotation({0, 0, 1}, l.roll) * translation(-hold) * moved;
     for (const ClipEvent* e : hands.update(scene, camera, seconds, moved)) cases_ += e->name == "eject";
+
+    LetGo old;
+    lets_go_ = hands.let_go(scene, old);
+    if (lets_go_) {
+        // Closer to the eye than in the hand, so that the world's field of view shows it in the same place and just as large.
+        const float4x4 world = inverse(seen_from(camera));
+        const float closer = 1 / wider_than_hands(camera);
+        const auto in_world = [&](float3 v, float w) { return (world * float4(v.x, v.y, v.z * closer, w)).xyz(); };
+        magazine_.weapon = me.loadout.weapon[me.slot];
+        magazine_.rounds = old.rounds;
+        magazine_.from = camera.position;
+        magazine_.at = world * old.at;
+        magazine_.at.c[3] = float4(in_world(old.at.c[3].xyz(), 1), 1);
+        magazine_.velocity = in_world(old.velocity, 0) + me.motion.velocity;
+        magazine_.spin = (world * float4(old.spin, 0)).xyz();
+    }
 
     float4x4 at;
     if (hands.is_at(scene, "socket-muzzle", at)) muzzle_ = seen_at(camera, at.c[3].xyz());

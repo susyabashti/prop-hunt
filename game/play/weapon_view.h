@@ -7,6 +7,7 @@
 
 #include "play/armory.h"
 #include "play/hands.h"
+#include "play/magazines.h"
 #include "play/sprints.h"
 #include "play/stand_ins.h"
 #include "render/view.h"
@@ -44,6 +45,11 @@ public:
     // Where your shots seem to leave from, as a place in the world. The weapon is drawn with its own
     // field of view, so this is not where its shape is.
     float3 muzzle() const { return muzzle_; }
+    // The old magazine, if the last update let go of it, as it goes on through the world from where it was on the screen.
+    // `material` is not filled in.
+    bool let_go(Magazines::Falling& magazine) const;
+    // One of the finished models in Scene::models, or null.
+    const SceneModel* model(const Scene& scene, int weapon) const { return hands_[size_t(weapon)] ? &scene.models[models_[size_t(weapon)]] : nullptr; }
     // How many empty cases came out since the last call, where they seem to come out, and how fast.
     int take_cases() { return std::exchange(cases_, 0); }
     void port(float3& at, float3& velocity) const { at = port_, velocity = out_; }
@@ -80,6 +86,8 @@ private:
     float bored_ = 0;                  // Seconds of waiting with idle hands.
     float3 muzzle_, port_, out_;
     int cases_ = 0;
+    bool lets_go_ = false;
+    Magazines::Falling magazine_;
 };
 
 }  // namespace ph
