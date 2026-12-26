@@ -38,6 +38,22 @@ def onto(p0, p1):
     return place, turn
 
 
+def offset(poly, d):
+    """A polygon grown by d."""
+    p = np.array([q[:2] for q in poly], float)
+    way = 1 if np.sum(p[:, 0] * np.roll(p[:, 1], -1) - np.roll(p[:, 0], -1) * p[:, 1]) > 0 else -1
+    e = np.roll(p, -1, 0) - p
+    n = way * np.stack([e[:, 1], -e[:, 0]], 1) / np.linalg.norm(e, axis=1)[:, None]
+    m = np.roll(n, 1, 0)
+    return p + d * (n + m) / np.maximum(1 + (n * m).sum(1), .5)[:, None]
+
+
+def mound(poly, h, slope, sink=.6):
+    """A raised flat with flanks that run down into the face it stands on. poly is the flat on top, (x, u)."""
+    rings = [[(x, u, z) for x, u in offset(poly, d)] for d, z in ((slope, -sink), (slope, 0.0), (slope * .5, h * .55), (slope * .16, h * .9), (0.0, h))]
+    return skin(rings, 50, caps=(False, True))
+
+
 def face(w, p0, p1, x0, x1, holes=(), notch=(), thick=1.8, zone="body", group="upper", bevel=.45):
     """One flat side of the handguard. `holes` are outlines of (x, distance from p0), and `notch` cuts into its front
     end, with its points in the order of that distance."""
@@ -118,22 +134,37 @@ def radian():
     def wall(y):
         return float(np.interp(y, [-11.0, 6.5, 10.0, 14.0, 18.4, 23.5], [15.8, 15.8, 16.9, 16.9, 13.2, 12.4]))
 
-    # the forward assist's housing swells out of the wall and grows into the case deflector beside the port
-    swell = []
     across = ((0, 0), (.1, .62), (.24, 1), (.5, 1.04), (.76, 1), (.9, .62), (1, 0))
-    for u, bot, top, h in ((548, 330, 276, .2), (585, 346, 256, 1.8), (660, 352, 240, 2.2), (750, 355, 214, 2.8), (815, 356, 176, 3.8), (862, 356, 172, 4.5), (905, 354, 186, 3.8), (936, 350, 240, 1.6), (956, 344, 296, .2)):
-        ys = [r.y(bot + (top - bot) * t) for t, _ in across]
-        ring = [(r.x(u), y, wall(y) - .4 + h * k) for (_, k), y in zip(across, ys)]
-        swell.append(ring + [(r.x(u), ys[-1], wall(ys[-1]) - 1.7), (r.x(u), ys[0], wall(ys[0]) - 1.7)])
-    w.add("body", skin(swell, 24), group="upper")
-    for s in (1, -1):
-        w.mark("line", s, r((250, 180), (252, 232), (268, 262), (340, 340), (372, 356), (540, 358)), 1.3, depth=.5, soft=.45, reach=3)
+
+    def ridge(*stations, across=across):
+        """A swell on the right wall. Each station: column, lower and upper row of the picture, height."""
+        rings = []
+        for u, bot, top, h in stations:
+            ys = [r.y(bot + (top - bot) * t) for t, _ in across]
+            ring = [(r.x(u), y, wall(y) - .5 + h * k) for (_, k), y in zip(across, ys)]
+            rings.append(ring + [(r.x(u), ys[-1], wall(ys[-1]) - 1.8), (r.x(u), ys[0], wall(ys[0]) - 1.8)])
+        w.add("body", skin(rings, 30), group="upper")
+
+    # the band under the rail, which dips behind the lettering and rises again over the hollow
+    ridge((398, 148, 122, .2), (430, 174, 108, 2.0), (700, 174, 108, 2.2), (770, 168, 108, 3.2), (830, 140, 108, 3.6), (962, 134, 108, 3.0),
+          across=((0, 0), (.08, .95), (.3, 1.05), (.6, 1), (.86, .95), (.95, .7), (1, 0)))
+    # the forward assist's boss, with its flat rear face, runs forward low along the wall to the port
+    ridge((586, 340, 252, .5), (590, 343, 248, 3.3), (675, 348, 230, 3.3), (760, 353, 206, 3.6), (803, 354, 200, 4.0), (815, 356, 288, 3.6), (862, 356, 294, 3.0),
+          (936, 356, 302, 2.6), (956, 350, 322, .4))
+    # the blade that sweeps up from the boss to the band: with it, the boss and the frame of the port ring a deep hollow
+    ridge((590, 262, 236, .5), (668, 252, 214, 2.0), (728, 244, 182, 3.0), (765, 262, 140, 4.4), (800, 270, 122, 4.6), (818, 250, 118, 2.8), (838, 160, 116, .3))
+    # the rounded rear, which ends in the curve of the shoulder
+    w.add("body", side_plate(r((200, 190, 4), (296, 190, 6), (312, 250, 20), (340, 316, 30), (404, 404, 4), (200, 404, 4)), 15.4, 1.5, 1, 1.3, sink=1.2), group="upper")
+    w.mark("line", -1, r((250, 180), (252, 232), (268, 262), (340, 340), (372, 356), (540, 358)), 1.3, depth=.5, soft=.45, reach=3)
     for s in (1, -1):
         # the long chamfered shelf along both sides, and the step over the front pin
-        w.add("body", side_plate(r((196, 244, 2), (520, 244, 2), (548, 262, 1), (196, 262, 1)), 15.6, .9, s, .7, sink=1), group="upper")
+        if s < 0:
+            w.add("body", side_plate(r((196, 244, 2), (520, 244, 2), (548, 262, 1), (196, 262, 1)), 15.6, .9, s, .7, sink=1), group="upper")
         w.add("body", side_plate(r((1560, 190, 3), (1648, 190, 3), (1648, 300, 2), (1560, 340, 4)), 15.6, .7, s, .6, sink=1), group="upper")
         if s > 0:
-            w.add("body", side_plate(r((540, 366, 2), (700, 362, 3), (948, 352, 1), (948, 392, 2), (700, 400, 3), (560, 398, 2)), 15.4, 1.0, s, .8, sink=1), group="upper")
+            # the flat that runs back from the forward assist to the shoulder, and the thin ledge under the boss
+            w.add("body", side_plate(r((336, 258, 3), (580, 258, 3), (580, 326, 3), (372, 326, 8)), 15.6, 1.0, s, .9, sink=1), group="upper")
+            w.add("body", side_plate(r((533, 364, 2), (842, 362, 2), (948, 372, 1), (948, 384, 1), (536, 384, 2)), 15.6, .9, s, .7, sink=1), group="upper")
         w.add("body", side_plate(r((1556, 405, 3), (1648, 405, 3), (1648, 430, 2), (1600, 432, 2)), 12.8, 1.8, s, 1.0, back=True), group="upper")
     # forward assist: a black knob on a short stem, angled back and out, with a cut face
     ay, az = r.y(294), 17.6
@@ -176,9 +207,22 @@ def radian():
     for x in (338, 352):
         w.add("dark", lathe([(16.0, 0), (16.0, 2.4, .2), (16.7, 2.4, .2), (16.7, 0)], (x, 0, 0), "y", seg=12), group="bolt")
     # what shows in the port: the flat with its holes, and the notches that the forward assist pushes on
-    bolt = r((968, 234, 1), (1190, 234, 1), (1212, 222, 1), (1382, 222, 1), (1404, 234, 1), (1536, 234, 1), (1536, 298, 1), (968, 298, 1))
-    w.add("bright", plate(bolt, 10.0, 13.0, .5), group="bolt")
-    for u, v, rr, z in ((1062, 266, 1.6, 13.0), (1140, 293, 1.7, 13.0), (1293, 243, 1.9, 13.0), (1293, 292, 1.6, 13.0)):
+    def drum(u0, u1, top, bot, z):
+        """A round step of the carrier as the port shows it: crowned from top to bottom, its ends broken."""
+        rings = []
+        for u, back in ((u0, 1.3), (u0 + 5, .25), (u0 + 12, 0.0), (u1 - 12, 0.0), (u1 - 5, .25), (u1, 1.3)):
+            mid, half = (top + bot) / 2, (bot - top) / 2
+            front = [(r.x(u), r.y(mid + half * t), z - back - 3.4 * t * t) for t in (1, .82, .55, .2, -.2, -.55, -.82, -1)]
+            rings.append(front + [(r.x(u), r.y(top), 8.0), (r.x(u), r.y(bot), 8.0)])
+        w.add("bright", skin(rings, 40), group="bolt")
+
+    # the rear of the carrier, the raised collar over the cam pin and the front, parted by two turned grooves
+    drum(968, 1192, 232, 300, 13.4)
+    drum(1214, 1384, 218, 302, 14.6)
+    drum(1402, 1538, 232, 300, 13.2)
+    for u0, u1 in ((1186, 1220), (1378, 1408)):
+        w.add("bright", plate(r((u0, 236, .3), (u1, 236, .3), (u1, 297, .3), (u0, 297, .3)), 8.0, 11.6, .4), group="bolt")
+    for u, v, rr, z in ((1062, 264, 1.6, 13.5), (1140, 287, 1.7, 12.2), (1293, 243, 1.9, 14.2), (1293, 290, 1.6, 13.0)):
         w.add("dark", button(r.x(u), r.y(v), z, rr, 1, .15, .1, seg=14), group="bolt")
     for i in range(10):
         x = 314 + i * 2.4
@@ -210,9 +254,9 @@ def radian():
                 notch = [(x, length - u) for x, u in notch][::-1]
             face(w, *side_of(a, b), HX0, HX1, holes, notch)
 
-        def raised(a, b, outline, t, zone="body", bevel=.9):
+        def raised(a, b, outline, t, zone="body", slope=1.5):
             length = math.dist(a, b)
-            part = plate([(x, u if s > 0 else length - u, .5) for x, u in outline], -.6, t, bevel, .5, segs=2)
+            part = mound([(x, u if s > 0 else length - u) for x, u in outline], t, slope)
             w.add(zone, part.moved(*onto(*side_of(a, b))), group="upper")
 
         def screw(a, b, x, u, t):
@@ -234,13 +278,16 @@ def radian():
             screw(pts["up_r"], pts["top_r"], x, 13.6, 1.2)
             raised(pts["bot_r"], pts["low_r"], [(x - 6.4, low + .4), (x - 3.3, low - 3.4), (x - 3.3, 3.0), (x + 3.3, 3.0), (x + 3.3, low - 3.4), (x + 6.4, low + .4)], 2.1)
             screw(pts["bot_r"], pts["low_r"], x, 2.2, 1.2)
+        # the ridges along the edges of the side face, out of which all of them grow
+        raised(pts["up_r"], pts["top_r"], [(432.0, -.2), (489.0, -.2), (485.0, 1.7), (432.0, 1.7)], 1.0, slope=1.4)
+        raised(pts["bot_r"], pts["low_r"], [(432.0, low - 1.7), (485.0, low - 1.7), (489.0, low + .2), (432.0, low + .2)], 1.0, slope=1.4)
         # the long land behind them, the block between them and the ramp that runs down to the windows
-        raised(pts["up_r"], pts["top_r"], [(431.6, .2), (442.6, .2), (445.6, 3.0), (445.6, 12.0), (431.6, 12.0)], 1.3, bevel=1.2)
-        raised(pts["up_r"], pts["top_r"], [(455.6, 1.6), (465.4, 1.6), (465.4, 11.0), (455.6, 11.0)], 1.1, bevel=1.2)
-        raised(pts["up_r"], pts["top_r"], [(477.0, .2), (492.0, .2), (480.0, 12.4), (477.0, 12.4)], 1.2, bevel=1.2)
-        raised(pts["bot_r"], pts["low_r"], [(431.6, 2.8), (445.6, 2.8), (445.6, low - 3.0), (442.6, low - .2), (431.6, low - .2)], 1.3, bevel=1.2)
-        raised(pts["bot_r"], pts["low_r"], [(455.6, 3.8), (465.4, 3.8), (465.4, low - 1.6), (455.6, low - 1.6)], 1.1, bevel=1.2)
-        raised(pts["bot_r"], pts["low_r"], [(477.0, 2.4), (480.0, 2.4), (492.0, low - .2), (477.0, low - .2)], 1.2, bevel=1.2)
+        raised(pts["up_r"], pts["top_r"], [(431.6, .2), (442.6, .2), (445.6, 3.0), (445.6, 12.0), (431.6, 12.0)], 1.3, slope=2.0)
+        raised(pts["up_r"], pts["top_r"], [(455.6, 1.6), (465.4, 1.6), (465.4, 11.0), (455.6, 11.0)], 1.1, slope=1.8)
+        raised(pts["up_r"], pts["top_r"], [(477.0, .2), (492.0, .2), (480.0, 12.4), (477.0, 12.4)], 1.2, slope=1.9)
+        raised(pts["bot_r"], pts["low_r"], [(431.6, 2.8), (445.6, 2.8), (445.6, low - 3.0), (442.6, low - .2), (431.6, low - .2)], 1.3, slope=2.0)
+        raised(pts["bot_r"], pts["low_r"], [(455.6, 3.8), (465.4, 3.8), (465.4, low - 1.6), (455.6, low - 1.6)], 1.1, slope=1.8)
+        raised(pts["bot_r"], pts["low_r"], [(477.0, 2.4), (480.0, 2.4), (492.0, low - .2), (477.0, low - .2)], 1.2, slope=1.9)
     face(w, pts["top_r"], mirror(pts["top_r"]), HX0, HX1)
     face(w, mirror(pts["bot_r"]), pts["bot_r"], HX0, HX1, [slot(a, b, 8.4, 15.6) for a, b in sides[1:]])
     w.add("body", *picatinny(431.0, 782.0, 31.1), group="upper")
@@ -394,10 +441,14 @@ def radian():
     # ------------------------------------------------------------------ pistol grip, moulded polymer
     g = grp
     #  the back strap's point and the front strap's, level by level as the side picture shows them, and half the width
-    cuts = [((214, 540), (318, 544), 9.5), ((193, 562), (362, 582), 11.6), ((192, 610), (392, 652), 12.4), ((200, 634), (600, 663), 13.0), ((232, 656), (624, 690), 13.2),
+    cuts = [((214, 640), (600, 649), 10.6), ((232, 662), (615, 668), 12.8),
             ((270, 695), (630, 722), 13.0), ((293, 748), (630, 776), 13.4), ((283, 798), (631, 840), 14.6), ((256, 834), (628, 892), 15.2), ((228, 882), (590, 908), 15.2),
             ((206, 932), (556, 952), 15.0), ((176, 1010), (524, 1040), 15.2), ((142, 1100), (498, 1124), 15.4), ((116, 1184), (478, 1204), 15.6),
             ((96, 1240), (456, 1288), 15.8), ((76, 1300), (437, 1356), 16.0), ((58, 1354), (432, 1396), 16.0), ((62, 1362), (452, 1434), 16.4), ((76, 1368), (432, 1456), 15.4)]
+    # the beavertail, a moulding of its own that runs down into the top of the grip, snug under the receiver
+    w.add("grip", limb([(r.x(bu), r.y(bv), r.x(fu), r.y(fv), wd) for (bu, bv), (fu, fv), wd in
+                        (((226, 526), (290, 530), 7.5), ((201, 544), (342, 564), 10.8), ((192, 575), (369, 596), 12.2), ((192, 605), (387, 630), 12.6),
+                         ((197, 628), (400, 649), 12.8), ((207, 652), (430, 668), 13.1), ((228, 674), (440, 690), 12.4))], power=3.0, seg=22))
     w.add("grip", limb([(r.x(bu), r.y(bv), r.x(fu), r.y(fv), wd) for (bu, bv), (fu, fv), wd in cuts], power=3.0, seg=26))
     w.add("dark", plate(g((206, 926, 1), (340, 961, 1), (337, 976, 1), (203, 941, 1)), -6.0, 6.0, .5))
     pan = g((300, 405), (525, 445), (392, 905), (128, 868))

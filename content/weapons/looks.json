@@ -157,23 +157,23 @@
    "zones": {
     "body": {
      "kind": "anodized",
-     "colour": "#5b5d58"
+     "colour": "#676b68"
     },
     "furniture": {
      "kind": "polymer",
-     "colour": "#272c34"
+     "colour": "#172630"
     },
     "magazine": {
      "kind": "polymer",
-     "colour": "#272c34"
+     "colour": "#172630"
     },
     "grip": {
      "kind": "polymer",
-     "colour": "#272c34"
+     "colour": "#172630"
     },
     "steel": {
      "kind": "phosphate",
-     "colour": "#2a2d31"
+     "colour": "#232b35"
     },
     "dark": {
      "kind": "dark",
@@ -185,7 +185,7 @@
     },
     "bright": {
      "kind": "phosphate",
-     "colour": "#c4cbd4"
+     "colour": "#969da7"
     },
     "copper": {
      "kind": "anodized",
