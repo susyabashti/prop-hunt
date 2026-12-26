@@ -193,7 +193,7 @@ def radian():
     end = neck - 15.6
     knob("steel", lathe([(end, 0), (end, 5.2, .5), (end + 1.4, 7.4, 1.3), (end + 6.4, 7.4, .6), (end + 6.8, 5.4, .3), (end + 8.0, 5.4, .2), (end + 8.2, 6.0, .3), (neck - 1.2, 6.0, .3),
                          (neck - 1.0, 6.9, .3), (neck + 1.5, 6.9, .3), (neck + 1.5, 0)], (0, ay, az), seg=14))
-    bore = lathe([(neck + .2, 7.0), (neck + .2, 8.8, 1.2), (neck + 6.0, 8.8), (neck + 6.0, 7.0)], (0, ay, az), seg=18)
+    bore = lathe([(neck + .2, 7.0), (neck + .2, 8.8, 1.2), (neck + 6.0, 8.8), (neck + 6.0, 7.0), (neck + .2, 7.0)], (0, ay, az), seg=18)
     w.add("body", turned(bore, 24, (neck, ay, az), "y"), group="upper")
     for k in range(3):
         a = math.radians(90 + 120 * k)
@@ -291,7 +291,7 @@ def radian():
             length = math.dist(a, b)
             at = (x, u if s > 0 else length - u)
             w.add("dark", button(*at, t - 1.0, 2.5, 1, .5, .2, seg=8).moved(*onto(*side_of(a, b))), group="upper")
-            ring = lathe([(0, 2.5), (0, 3.7, .5), (t, 3.7, .5), (t, 2.5)], (at[0], at[1], 0), "z", seg=8)
+            ring = lathe([(0, 2.5), (0, 3.7, .5), (t, 3.7, .5), (t, 2.5), (0, 2.5)], (at[0], at[1], 0), "z", seg=8)
             w.add("body", ring.moved(*onto(*side_of(a, b))), group="upper")
 
         # side: the M-LOK slots
@@ -525,8 +525,8 @@ def radian():
                   ((236, 540), (330, 536), (342, 750), (262, 758)), ((268, 800), (356, 792), (380, 1000), (306, 1012)), ((318, 1060), (412, 1048), (436, 1226), (362, 1240)),
                   ((772, 500), (814, 497), (834, 690), (794, 696))):
             w.add("magazine", side_plate(mag(*[(u, v, 2.2) for u, v in q]), 10.7, .8, s, .6, sink=.6, segs=1), group="magazine")
-        for rib in (((803, 440), (832, 700), (866, 930), (902, 1100), (940, 1210), (954, 1330)), ((176, 470), (214, 700), (256, 920), (300, 1130), (346, 1360))):
-            w.add("magazine", side_plate(band(mag(*[(u, v, 1) for u, v in rib]), 2.2, .6), 10.7, .7, s, .5, sink=.6, segs=1), group="magazine")
+        for rib in (((790, 440), (818, 700), (852, 930), (888, 1100), (924, 1210), (940, 1320)), ((196, 470), (234, 700), (276, 920), (320, 1130), (364, 1360))):
+            w.add("magazine", side_plate(band(mag(*[(u, v, 1) for u, v in rib]), 2.2, .6), 10.7, .7, s, .5, sink=.6, segs=1, back=True), group="magazine")
         # the window with its frame; the rounds show through it
         frame = mag((346, 552, 22), (382, 522, 22), (440, 530, 16), (532, 1192, 16), (500, 1236, 20), (452, 1228, 20))
         w.add("magazine", side_plate(frame, 10.7, .9, s, .6, holes=[hole], sink=.5), group="magazine")
