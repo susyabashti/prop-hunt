@@ -86,7 +86,10 @@ def ak47():
     xs = sorted(xs)
     w.add("body", skin([cover_ring(x) for x in xs], 46, caps=(True, False), closed=False), group="cover")
     # underside of the roof, so the open port never looks straight through
-    w.add("dark", skin([[(x, y - .9, z * .94) for x, y, z in cover_ring(q, port=False) if z <= 9.5][::-1] for q in (X(1700), X(1985), X(2036), x_front - .5)], 60, caps=(False, False), closed=False, inward=True), group="cover")
+    w.add("dark", skin([[(x, max(y - .9, 7.4), z * .94) for x, y, z in cover_ring(q, port=False) if z <= 9.5][::-1] for q in (X(1700), X(1985), X(2036), x_front - .5)], 60, caps=(False, False), closed=False, inward=True), group="cover")
+    # rails inside, across the seam between cover and receiver, or a look from the side goes in at one seam and out at the other
+    for z, end in ((-14.1, 2340), (13.1, 1650)):
+        w.add("dark", plate(m((1300, 326, .1), (end, 326, .1), (end, 366, .1), (1300, 366, .1)), z, z + 1, .1, segs=1), group="cover")
     w.add("body", side_plate(m((1345, 334, 1.2), (1592, 334, 1.2), (1592, 316, 1.2), (1345, 316, 1.2)), 15.6, 1.2, 1, .8, sink=1, back=True), group="cover")
     for s in (1, -1):
         w.add("body", side_plate(m((1390, 337, 1.8), (2330, 337, 1.8), (2330, 319, 1.8), (1390, 319, 1.8)) if s < 0 else m((1600, 296, .6), (1960, 296, .6), (1960, 290, .6), (1600, 290, .6)), 15.6, .9, s, .7, sink=1, back=True), group="cover")

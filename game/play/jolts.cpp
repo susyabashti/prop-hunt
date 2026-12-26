@@ -42,6 +42,7 @@ Jolt jolt_of(const Event& e, int me, const Actor& you) {
             const float speed = float(e.amount) / 100, hard = saturate((speed - 2.5f) / 7);
             return {.heavy = 0.6f * hard, .light = 0.3f * hard, .lasts = 0.1f, .drop = hunts ? 0.10f * saturate((speed - 1.5f) / 8) : 0};
         }
+        case What::kSlide: return {.heavy = 0.4f, .light = 0.55f, .lasts = 0.7f, .tip = 0.6f};  // As long as it takes to slow down.
         case What::kLocked: return {.heavy = 0.35f, .light = 0.2f, .lasts = 0.07f};
         case What::kUnlocked: return {.light = 0.25f, .lasts = 0.05f};
         case What::kNoRoom: return {.light = 0.5f, .lasts = 0.12f};

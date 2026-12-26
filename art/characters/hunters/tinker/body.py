@@ -1,9 +1,12 @@
 """The Tinker: a quick, tall mechanic of about twenty-eight."""
 import numpy as np
 
-from human import Human
+from girth import sized
 
-BODY = dict(tall=1.76, gender=0.0, age=0.53, muscle=0.62, weight=0.46, ideal=0.62, height=0.55, race={"african": 1.0})
+BODY = dict(tall=1.76, gender=0.0, age=0.53, muscle=0.80, weight=0.52, ideal=0.72, height=0.55, race={"african": 1.0})
+# round each part in centimetres, relaxed (girth.py shows them next to people of the real world)
+SIZE = {"neck": 35.5, "shoulders": 47.5, "chest": 101, "waist": 79, "hips": 106, "upper arm": 34, "forearm": 28.5, "wrist": 17.2, "palm": 8.6, "hand": 18,
+        "thigh": 63, "knee": 40.5, "calf": 41, "ankle": 24}
 SHAPE = {
     "head/head-oval": 0.45, "head/head-fat": 0.05, "head/head-scale-horiz": -0.15, "forehead/forehead-scale-vert": -0.10,
     "eyebrows/eyebrows-angle-up": 0.10, "eyebrows/eyebrows-trans-forward": -0.40, "eyebrows/eyebrows-trans-up": 0.20,
@@ -18,7 +21,7 @@ SHAPE = {
 
 
 def person():
-    return Human(shape={k: v for k, v in SHAPE.items() if v}, **BODY)
+    return sized({k: v for k, v in SHAPE.items() if v}, BODY, SIZE)
 
 
 # where each half of the hair is tied, and the middle of its puff, from the middle between the eyes

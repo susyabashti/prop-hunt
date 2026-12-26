@@ -280,6 +280,7 @@ Actor Client::me_smooth(float yaw, float pitch) const {
         const float2 from = steps_[my_tick_ % kKept].input.buttons & kTakenOver ? last.after.kicked - last.after.countered : last.after.kicked;
         me.kicked = from + (me.kicked - from) * t;
         me.aim = mix(last.after.aim, me.aim, t);
+        me.low = mix(last.after.low, me.low, t);
         me.blind = mix(last.after.blind, me.blind, t);
     }
     me.motion.position = me.motion.position + slip_;
@@ -312,7 +313,7 @@ void show_between(const View& a, const View& b, double at, const std::function<b
         things.push_back(thing);
     }
     for (const SeenHunter& h : a.hunters) {
-        Client::Figure f{h.player, h.position(), {}, h.yaw_radians(), h.pitch_radians(), h.weapon, h.aiming, h.grounded, h.reloading, h.dazzled};
+        Client::Figure f{h.player, h.position(), {}, h.yaw_radians(), h.pitch_radians(), h.weapon, h.aiming, h.grounded, h.reloading, h.dazzled, h.sliding};
         for (const SeenHunter& next : b.hunters) {
             if (next.player != h.player || &a == &b) continue;
             const float3 way = next.position() - f.position;

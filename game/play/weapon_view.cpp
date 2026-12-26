@@ -2,11 +2,13 @@
 
 #include "assets/model.h"
 #include "sim/rules.h"
+#include "sim/slide.h"
 
 namespace ph {
 namespace {
 
 constexpr float kPatience = 8;  // Seconds. Looking a weapon over takes 5 of them.
+constexpr float kStride = 4;    // Metres from one landing of the left foot to the next on the run, as two of the rules' steps.
 
 void ease(float& value, float target, float speed, float seconds) { value += (target - value) * (1 - exp(-speed * seconds)); }
 
@@ -31,7 +33,7 @@ float wider_than_hands(const CameraPose& camera) { return tan(radians(camera.fie
 // the screen in the world's.
 float3 seen_at(const CameraPose& camera, float3 p) {
     const float wider = wider_than_hands(camera);
-    return (inverse(look_along(camera.position, look_direction(camera), {0, 1, 0})) * float4(p.x * wider, p.y * wider, p.z, 1)).xyz();
+    return (inverse(seen_from(camera)) * float4(p.x * wider, p.y * wider, p.z, 1)).xyz();
 }
 
 }  // namespace
@@ -102,7 +104,7 @@ void WeaponView::catch_up(const Actor& me) {
 }
 
 // Everything here is in the camera's own space: +X is right, +Y is up and -Z is forward.
-void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float seconds, bool frenzy, bool wait) {
+void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float seconds, bool frenzy, bool wait, int player) {
     Hands* const hands = me ? hands_[me->loadout.weapon[me->slot]].get() : nullptr;
     if (in_use_ && in_use_ != hands) in_use_->put_away(scene);
     in_use_ = hands;
@@ -127,12 +129,32 @@ void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float
 
     const float3 v = me->motion.velocity;
     const float speed = me->motion.grounded ? length(float2(v.x, v.z)) : 0.f;
-    ease(moving_, saturate(speed / 5), 10, seconds);
-    const bool run = (me->held & kSprint) && speed > 5 && me->aim <= 0 && me->reload_left <= 0 && since_shot_ > 0.35f;
+    const bool slides = me->slide_for > 0;
+    ease(moving_, slides ? 0.f : saturate(speed / 5), 10, seconds);
+    // Getting up from a slide it takes a moment to be fast again.
+    since_slide_ = slides ? 0 : since_slide_ + seconds;
+    const bool run = (me->held & kSprint) && !slides && speed > (since_slide_ < 0.4f ? 2.5f : 5.f) && me->aim <= 0 && me->reload_left <= 0 && since_shot_ > 0.35f && since_swing_ > 0.5f;
+    // A slide that is still fast belongs to the run it came from.
+    const bool raised = sprints_.raised(run || (slides && speed > 5), player);
     ease(running_, run ? 1.f : 0.f, 9, seconds);
+    // While the body falls the weapon floats up a little. The hip lands with a bump, and after that the ground is felt in the hands.
+    // Finished weapons have both in their clips.
+    const bool rubs = me->slide_for >= Slide().hip, by_clip = hands && hands->carried();
+    if (slides && !slid_ && !by_clip) dip_speed_ += 0.10f;
+    if (rubs && scraped_ == 0 && !by_clip) dip_speed_ -= 0.42f;
+    slid_ = slides;
+    scraped_ = rubs ? scraped_ + max(speed * seconds, 1e-4f) : 0;
+    ease(sliding_, slides ? 1.f : 0.f, slides ? 10.f : 8.f, seconds);
     ease(inspect_, me->inspect_for > 0 ? 1.f : 0.f, 6, seconds);
     ease(reload_, me->reload_left > 0 ? 1.f : 0.f, 11, seconds);
     stride_ = std::fmod(stride_ + seconds * speed * 1.75f, 2 * kPi);
+    // The clips need to know which foot is where. The rules count the metres since the last one was heard.
+    if (me->stride < last_step_ - 0.5f) left_ = !left_;
+    last_step_ = me->stride;
+    going_ += seconds * speed / kStride;
+    const float off = (left_ ? 0.f : 0.5f) + min(me->stride / kStride, 0.5f) - going_;
+    going_ += (off - std::round(off)) * (1 - exp(-8 * seconds));
+    going_ -= std::floor(going_);
     if (me->motion.grounded && last_fall_ < -1.5f) dip_speed_ += last_fall_ * 0.075f;
     last_fall_ = me->motion.grounded ? 0 : v.y;
     spring(back_, back_speed_, 420, 30, seconds);
@@ -147,13 +169,14 @@ void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float
         if (bored_ > 0 && !wait) hands->look_up();
         bored_ = wait ? bored_ + seconds : 0;
         if (bored_ > kPatience && hands->inspect()) bored_ = 0.01f;
+        hands->go({.runs = run, .raised = raised, .stride = going_, .slide_for = me->slide_for, .aim = smoothstep(0, 1, me->aim)}, seconds);
         carry(scene, *hands, *me, camera, seconds);
     } else {
         lets_go_ = false;
         draw_stand_in(scene, *me, camera);
     }
     // Empty cases go to the right, up and a little back.
-    const float4x4 world = inverse(look_along(camera.position, look_direction(camera), {0, 1, 0}));
+    const float4x4 world = inverse(seen_from(camera));
     out_ = (world * float4(1.9f + 0.4f * sin(float(me->shots) * 1.7f), 1.7f, 0.5f, 0)).xyz() + me->motion.velocity;
     slots_.finish(scene);
 }
@@ -163,11 +186,12 @@ bool WeaponView::let_go(Magazines::Falling& magazine) const {
     return lets_go_;
 }
 
-WeaponView::Lean WeaponView::lean(float aim, float kick) const {
+WeaponView::Lean WeaponView::lean(float aim, float kick, bool by_clip) const {
     // Walking, looking around, landing and firing.
     Lean l;
     const float loose = 1 - 0.88f * aim;
-    const float bob = moving_ * loose * (1 + 0.7f * running_);
+    const float running = by_clip ? 0 : running_;
+    const float bob = moving_ * loose * (by_clip ? 1 - running_ : 1 + 0.7f * running_);
     l.at.x = 0.0085f * bob * sin(stride_) + 0.10f * sway_.x * loose;
     l.at.y = 0.0065f * bob * cos(stride_ * 2) - 0.004f * bob - 0.09f * sway_.y * loose + dip_ * loose;
     l.at.z = kick * back_ * mix(1.f, 0.6f, aim);
@@ -175,9 +199,18 @@ WeaponView::Lean WeaponView::lean(float aim, float kick) const {
     l.up = -0.36f * sway_.y * loose + kick * back_ * 2.2f * mix(1.f, 0.35f, aim);
     l.roll = radians(0.9f) * bob * sin(stride_) + 0.35f * sway_.x * loose;
     // Running: turned across the body.
-    l.at = l.at + float3(-0.02f, -0.035f, 0.02f) * running_;
-    l.yaw += 0.55f * running_;
-    l.up -= 0.22f * running_;
+    l.at = l.at + float3(-0.02f, -0.035f, 0.02f) * running;
+    l.yaw += 0.55f * running;
+    l.up -= 0.22f * running;
+    // Sliding: shaken by what goes by underneath, pulled in and tipped over to the left, clear of the middle.
+    const float down = sliding_ * loose, shaken = scraped_ > 0 ? down : 0, tipped = by_clip ? 0 : down;
+    l.at.x += 0.0012f * shaken * sin(scraped_ * 23);
+    l.at.y += 0.0020f * shaken * sin(scraped_ * 31 + 1);
+    l.roll += 0.010f * shaken * sin(scraped_ * 17);
+    l.at = l.at + float3(0.012f, -0.004f, 0.035f) * tipped;
+    l.roll += 0.34f * tipped;
+    l.yaw -= 0.03f * tipped;
+    l.up -= 0.02f * tipped;
     return l;
 }
 
@@ -193,7 +226,7 @@ void WeaponView::carry(Scene& scene, Hands& hands, const Actor& me, const Camera
         const Quat above = around({1, 0, 0}, from.z < -0.7f ? radians(3.5f) : 0.f);
         moved = to_matrix(blend(Quat{}, above * straightened(sight), aim), mix(from, float3(0, 0, from.z), aim)) * translation(-from);
     }
-    const Lean l = lean(aim, 0);  // The clip for a shot has a kick of its own.
+    const Lean l = lean(aim, 0, hands.carried());  // The clip for a shot has a kick of its own.
     hands.rests_at("socket-grip", grip);
     const float3 hold = (moved * grip.c[3]).xyz();
     moved = translation(hold + l.at) * rotation({0, 1, 0}, l.yaw) * rotation({1, 0, 0}, l.up) * rotation({0, 0, 1}, l.roll) * translation(-hold) * moved;
@@ -203,7 +236,7 @@ void WeaponView::carry(Scene& scene, Hands& hands, const Actor& me, const Camera
     lets_go_ = hands.let_go(scene, old);
     if (lets_go_) {
         // Closer to the eye than in the hand, so that the world's field of view shows it in the same place and just as large.
-        const float4x4 world = inverse(look_along(camera.position, look_direction(camera), {0, 1, 0}));
+        const float4x4 world = inverse(seen_from(camera));
         const float closer = 1 / wider_than_hands(camera);
         const auto in_world = [&](float3 v, float w) { return (world * float4(v.x, v.y, v.z * closer, w)).xyz(); };
         magazine_.weapon = me.loadout.weapon[me.slot];
@@ -270,7 +303,7 @@ void WeaponView::draw_stand_in(Scene& scene, const Actor& now, const CameraPose&
         roll += 0.5f * strike;
     }
 
-    const float4x4 world = inverse(look_along(camera.position, look_direction(camera), {0, 1, 0}));
+    const float4x4 world = inverse(seen_from(camera));
     const float4x4 gun = translation(at) * rotation({0, 1, 0}, yaw) * rotation({1, 0, 0}, up) * rotation({0, 0, 1}, roll) * rotation({0, 1, 0}, kPi);
     const auto part = [&](uint32_t mesh, uint32_t material, const float4x4& place) { slots_.add(scene, mesh, material, world * place); };
     const float pumped = shape.pump >= 0 ? sin(kPi * saturate((since_shot_ - 0.22f) / 0.42f)) : 0;

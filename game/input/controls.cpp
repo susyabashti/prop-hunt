@@ -46,6 +46,8 @@ const ActionInfo kActions[kActionCount] = {
     {"Second prop", ActionGroup::kProp, true, {Key::k2, Key::kNone, Key::kNone}},
     {"Third prop", ActionGroup::kProp, true, {Key::k3, Key::kNone, Key::kNone}},
     {"Fourth prop", ActionGroup::kProp, true, {Key::k4, Key::kNone, Key::kNone}},
+
+    {"Slide", ActionGroup::kHunter, false, {Key::kC, Key::kNone, Key::kPadRight}},
 };
 const ActionInfo& info(Action a) { return kActions[size_t(a) < kActionCount ? size_t(a) : 0]; }
 

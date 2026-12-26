@@ -4,6 +4,7 @@ from mathutils import Vector
 
 import cloth as c
 import fit
+import field
 import pbd
 import shapes
 import skel
@@ -150,42 +151,5 @@ def gloves(H, B, body, bodies):
     return fit.gloves(H, B, thick=0.0024, loose=0.0012, start=0.80)
 
 
-def hat(H, B, body, bodies, nu=120):
-    """A knitted watch cap: a turned-up ribbed brim and a loose crown that slumps back a little."""
-    eyes = (H.joint("l-eye") + H.joint("r-eye")) / 2
-    skull = c.bvh(*c.surface(H, 1)[:2])
-    o = eyes + (0, 0.090, 0.020)
-    th = np.linspace(0, 2 * np.pi, nu, endpoint=False)
-    low = np.radians(np.interp(np.abs(np.degrees((th + np.pi) % (2 * np.pi) - np.pi)), [0, 40, 75, 100, 130, 180], [20, 17, 9, 5, -6, -14]))  # the edge: above the brows, over the tops of the ears, down at the back
-    rows, kind, up = [], [], []
-
-    def at(e, lift):
-        d = np.stack([np.cos(e) * np.sin(th), -np.cos(e) * np.cos(th), np.sin(e)], 1)
-        r = np.array([0.25 - skull.ray_cast(Vector(o + q * 0.25), Vector(-q))[3] for q in d])
-        for _ in range(8):  # an ear pushes the wool out, it does not poke into it
-            r = np.maximum(r, (np.roll(r, 1) + np.roll(r, -1)) / 2)
-        for _ in range(6):
-            r = (np.roll(r, 1) + 2 * r + np.roll(r, -1)) / 4
-        return o + d * (r + lift)[:, None]
-    wob = 0.0012 * np.sin(3 * th + 1) + 0.0008 * np.sin(7 * th)
-    high = 0.052 + 0.003 * np.sin(2 * th + 0.6)  # the brim, in metres
-    for t, lift in ((0.10, 0.0030), (0.0, 0.0040), (-0.03, 0.0080), (0.02, 0.0125), (0.15, 0.0145), (0.35, 0.0150), (0.60, 0.0150), (0.85, 0.0145), (0.97, 0.0128), (1.00, 0.0100), (0.93, 0.0075)):
-        rows.append(at(low + t * high / 0.105, lift + wob)), kind.append(0), up.append(t)
-    top = low + 0.93 * high / 0.105
-    for t in np.linspace(0.03, 1.0, 16):
-        e = top + (np.radians(89.0) - top) * t
-        slump = 0.011 * np.sin(np.pi * min(t * 0.62, 1)) + 0.016 * np.exp(-((t - 0.78) / 0.30) ** 2) * step(-0.4, 0.9, -np.cos(th))
-        rows.append(at(e, 0.0075 + slump + 0.0014 * np.sin(5 * th + 6 * t) * np.sin(np.pi * t))), kind.append(1), up.append(t)
-    x, F = np.concatenate(rows), shapes.grid(nu, len(rows))
-    if (c.normals(x, F)[-nu * 5:, 2]).mean() < 0:
-        F = F[:, ::-1]
-    r = len(rows)
-    x = c.relax(x, F, 3, 0.4)
-    q, mid = len(x) - nu + np.arange(0, nu, 2), len(x)  # the crown is gathered to a point
-    lid = np.stack([q, q + 1, len(x) - nu + (q + 2 - len(x) + nu) % nu, np.full(len(q), mid)], 1)
-    x = np.concatenate([x, x[-nu:].mean(0)[None]])
-    F = np.concatenate([F, lid])
-    if c.normals(x, F)[mid, 2] < 0:
-        F[-len(q):] = F[-len(q):, ::-1]
-    more = lambda k, last: np.r_[k, last]
-    return dict(x=x, F=F, row=more(np.repeat(np.arange(r), nu), r - 1), kind=more(np.repeat(kind, nu), 1), t=more(np.repeat(up, nu), 1.0), theta=more(np.tile(th, r), 0.0))
+def hat(H, B, body, bodies):
+    return field.knit_cap(H)

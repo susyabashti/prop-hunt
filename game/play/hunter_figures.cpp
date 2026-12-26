@@ -191,6 +191,7 @@ void HunterFigures::hold(Scene& scene, Motion& m, const SkinChoice& finish) {
 void HunterFigures::move_model(Scene& scene, const Client::Figure& f, Motion& m, float seconds, const HunterMotion::Ground& ground) {
     // On top of a crate the map's own ground is far below. Then the feet go by the figure alone.
     const bool on_map = ground && f.grounded && abs(ground(f.position) - f.position.y) < 0.25f;
+    m.own->sprint_like(sprint);
     m.own->update(f, seconds, on_map ? ground : HunterMotion::Ground());
     Puppet& body = scene.puppets[m.body];
     body.pose = m.own->stance();
@@ -206,7 +207,8 @@ void HunterFigures::move_stand_in(Scene& scene, const Client::Figure& f, Motion&
     const StandInWeapon& weapon = weapons_[m.weapon];
 
     const float speed = length(float2(f.velocity.x, f.velocity.z));
-    ease(m.moving, saturate(speed / 4.5f) * (f.grounded ? 1.f : 0.25f), 12, seconds);  // Nobody runs on air.
+    ease(m.moving, f.sliding ? 0.f : saturate(speed / 4.5f) * (f.grounded ? 1.f : 0.25f), 12, seconds);  // Nobody runs on air.
+    ease(m.slide, f.sliding ? 1.f : 0.f, 14, seconds);
     ease(m.air, f.grounded ? 0.f : 1.f, 14, seconds);
     ease(m.aim, f.aiming ? 1.f : 0.f, 16, seconds);
     ease(m.reload, f.reloading ? 1.f : 0.f, 12, seconds);
@@ -223,8 +225,8 @@ void HunterFigures::move_stand_in(Scene& scene, const Client::Figure& f, Motion&
     // Which way they walk, seen from their own body.
     const float3 way = speed > 0.1f ? rotate(turned_by(-f.yaw - kPi), {f.velocity.x / speed, 0, f.velocity.z / speed}) : float3(0, 0, 1);
     const float bounce = 0.035f * m.moving * cos(m.stride * 2);
-    const float3 hips(0, bones.hip - 0.025f - 0.02f * m.moving + bounce, 0);
-    const float lean = 0.06f + 0.10f * m.moving * way.z;
+    const float3 hips(0, mix(bones.hip - 0.025f - 0.02f * m.moving + bounce, 0.18f, m.slide), 0);
+    const float lean = 0.06f + 0.10f * m.moving * way.z - 0.35f * m.slide;
 
     // Legs. Each foot is on the ground for half of the step and swings forward during the other half.
     for (int side = 0; side < 2; ++side) {
@@ -233,6 +235,7 @@ void HunterFigures::move_stand_in(Scene& scene, const Client::Figure& f, Motion&
         float3 ankle = float3(out * mix(0.13f, 0.09f, m.moving), bones.ankle, out * mix(0.13f, 0.f, m.moving)) + way * (cos(p) * reach);
         const float swing = max(0.f, -sin(p)) * m.moving;
         ankle.y += 0.17f * swing + 0.16f * m.air;
+        ankle = mix(ankle, float3(out * 0.10f, bones.ankle + 0.04f, 0) + way * (side ? 0.75f : 0.35f), m.slide);  // One leg out ahead, the other bent.
         const float3 hip = hips + float3(out * bones.hip_apart, 0, 0);
         const float3 knee = bend_to(hip, ankle, bones.thigh, bones.shin, {out * 0.12f, 0, 1});
         part(body.thigh, shapes_.trousers, pointing(hip, knee));

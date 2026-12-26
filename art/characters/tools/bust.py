@@ -11,6 +11,8 @@ import bpy
 import numpy as np
 from PIL import Image
 
+import assemble
+import bare
 import face
 import hair
 import head as game
@@ -35,10 +37,16 @@ look = importlib.import_module(f"hunters.{a.who}.body")
 build.reset()
 sc = bpy.context.scene
 H = look.person()
-o, used, m, _ = game.head(H, a.size, skel.relaxed(H), lash=hair.lashes(H)[0], **look.SKIN)
+B = skel.relaxed(H)
+skin = None
+if hasattr(look, "BODY_SKIN"):  # a bare body: show it down to the waist
+    skin = bare.Skin(H, B)
+    s_, ps, sm = assemble.sheets(skin=([skin.piece(lambda q, w: q[2] > B["thigh_l"][1][2] + 0.02, bare.painter(skin, **{**look.SKIN, **look.BODY_SKIN}))], a.size))["skin"]
+    s_.data.materials.append(rig.material("skin", sm["color"], sm["normal"], sm["rough"], skin=True))
+o, used, m, _ = game.head(H, a.size, B, lash=hair.lashes(H)[0], body=skin, **look.SKIN)
 o.data.materials.append(rig.material("head", m["color"], m["normal"], m["rough"], skin=True))
-eye = face.sheet(game.eye_texture(**look.EYES))
-wet = rig.material("eyes", eye, rough=np.full(eye.shape[:2], 0.25, np.float32), coat=1.0)
+eye, relief = face.sheet(game.eye_texture(**look.EYES))
+wet = rig.material("eyes", eye, relief, rough=np.full(eye.shape[:2], 0.25, np.float32), coat=1.0)
 for s in "lr":
     game.eyeball(H, s).data.materials.append(wet)
 if not a.bald:

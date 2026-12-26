@@ -19,7 +19,7 @@ std::vector<MapId> wanted_maps(const Profile& profile) {
 
 FrameInput frame_input(const ControlState& c, bool as_prop) {
     static constexpr std::pair<Action, Button> buttons[] = {
-        {Action::kJump, kJump}, {Action::kSprint, kSprint}, {Action::kFire, kFire}, {Action::kAim, kAim}, {Action::kReload, kReload}, {Action::kInspect, kInspect},
+        {Action::kJump, kJump}, {Action::kSprint, kSprint}, {Action::kSlide, kSlide}, {Action::kFire, kFire}, {Action::kAim, kAim}, {Action::kReload, kReload}, {Action::kInspect, kInspect},
         {Action::kLock, kLock}, {Action::kCopy, kCopy}, {Action::kChangeForm, kChange}, {Action::kDecoy, kDecoy}, {Action::kFlash, kFlash}, {Action::kTurnLeft, kTurnLeft}, {Action::kTurnRight, kTurnRight}};
     FrameInput in;
     in.move = c.move;

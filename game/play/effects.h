@@ -59,6 +59,8 @@ public:
     // `room` is how far the water reaches from there. Rings end at its edge.
     void land(float3 at, float radius, float strength, Material ground, float room = 10);
     void splash(float3 at, float radius, float strength, float room = 10);
+    // A little of the dust that a sliding body tears loose. Call it over and over on the way.
+    void scrape(float3 at, float3 velocity, Material ground);
 
     void clear();
     // The picture jumps to another time. Only the marks on the map stay.

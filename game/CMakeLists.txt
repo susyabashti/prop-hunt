@@ -34,6 +34,7 @@ add_library(game STATIC
   net/view.cpp
   play/aim_help.cpp
   play/armory.cpp
+  play/carry.cpp
   play/cloth_brushes.cpp
   play/clutter.cpp
   play/effects.cpp play/effects_stage.cpp
@@ -80,6 +81,7 @@ add_library(game STATIC
   sim/player.cpp
   sim/solids.cpp
   sim/walker.cpp
+  sim/slide.cpp
   sim/weapons.cpp
   ui/atlas.cpp
   ui/catalogue.cpp
@@ -114,6 +116,9 @@ add_test(NAME game COMMAND game_tests)
 add_executable(movement_tests tests/movement_tests.cpp)
 target_link_libraries(movement_tests PRIVATE game)
 add_test(NAME movement COMMAND movement_tests)
+add_executable(slide_tests tests/slide_tests.cpp)
+target_link_libraries(slide_tests PRIVATE game)
+add_test(NAME slide COMMAND slide_tests)
 
 add_executable(rules_tests tests/rules_tests.cpp)
 target_link_libraries(rules_tests PRIVATE game)
@@ -147,7 +152,7 @@ add_test(NAME hunters COMMAND hunter_tests)
 add_executable(scene_tests tests/scene_tests.cpp)
 target_compile_definitions(scene_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
 target_link_libraries(scene_tests PRIVATE game)
-foreach(part hunter prop replay)
+foreach(part hunter prop films replay)
   add_test(NAME scene-${part} COMMAND scene_tests ${part})
 endforeach()
 
@@ -175,7 +180,7 @@ add_test(NAME magazines COMMAND magazine_tests)
 add_executable(armory_tests tests/armory_tests.cpp)
 target_compile_definitions(armory_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
 target_link_libraries(armory_tests PRIVATE game)
-foreach(part models hands guests paint)
+foreach(part models hands guests running paint)
   add_test(NAME armory-${part} COMMAND armory_tests ${part})
 endforeach()
 

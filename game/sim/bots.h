@@ -22,6 +22,8 @@ private:
     void hide(const Match& match, const Player& player, Input& in);
     // Walks along the path. Returns true once there.
     bool follow(const Match& match, const Actor& me, Input& in, bool sprint);
+    // Metres of open way ahead without a bend or a stair.
+    float straight_ahead(const Actor& me) const;
     // How far to turn from `way` to get past the objects in front, in radians. Paths only know the map.
     float way_round(const Match& match, const Actor& me, float3 way, float left) const;
     void go_to(const Match& match, const Actor& me, float3 where);
@@ -51,6 +53,7 @@ private:
     float nearest_ = 0;            // how near it has been,
     Tick nearer_ = 0;              // and when it last got nearer.
     Tick looked_ = 0, planned_ = 0;
+    Tick next_slide_ = 0;
     float3 blocked_;               // Where it last could not get on,
     Tick blocked_at_ = 0;          // and when.
 

@@ -39,6 +39,8 @@ public:
     bool muzzle(int player, float3& at, float3& direction) const;
     // Where empty cases come out, and how fast.
     bool port(int player, float3& at, float3& velocity) const;
+    // For films: everyone sprints in this way.
+    Sprint sprint = Sprint::kEither;
 
 private:
     static constexpr uint32_t kNone = ~0u;
@@ -50,7 +52,7 @@ private:
         size_t look = 0;
         float stride = 0;       // Where in the step they are, in radians.
         float moving = 0;       // 0 standing to 1 running.
-        float air = 0, aim = 0, reload = 0, dazzled = 0;
+        float air = 0, aim = 0, reload = 0, dazzled = 0, slide = 0;
         float reloading_for = 0;
         float since_shot = 10, since_swing = 10;
         float4x4 gun;           // The weapon, from where it is held.

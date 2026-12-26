@@ -101,10 +101,12 @@ on any weapon, and one set of clips moves them all. `game/play/armory.h` does th
   open. Parts stay where `fire-last` leaves them, through every other clip, until the gun is loaded.
 - A gun that loads shell by shell has `reload-start`, `reload` for one shell, `reload-end`, and `reload-end-empty` if
   it began empty. They follow each other without a blend, so each has to start exactly where the one before ends.
-- The first moment of `inspect` is how the weapon is held when nothing happens. Every other clip begins and ends there.
+- The first moment of `inspect` is how the weapon is held when nothing happens. Every other clip begins and ends there, except those for running and sliding.
 - `socket-sight`, `socket-muzzle` and `socket-grip` are empty nodes with +Z along the barrel and +Y up. Aiming brings
   `socket-sight` to the middle of the view, shots seem to leave from `socket-muzzle`, and the weapon sways around
   `socket-grip`. Empty cases come out of `socket-eject` when the clip says `eject`. `game/play/weapon_view` adds the sway, the steps and the aim, so no clip needs them.
+  Running and sliding are clips again (`sprint`, `slide-down`, `slide`, `slide-up`). `game/play/carry` lays them under the clip that plays.
+  A long gun may have `sprint-raised`, as long as `sprint`: then each sprint is one of the two, and `game/play/sprints.h` picks the same one that others see.
 - `magazine-drop` in a reload clip is the moment when nothing holds the old magazine any more. From there the game lets
   a real one fall, with the speed and spin that the node `magazine` has in the next 0.03 seconds of the clip, and hides
   the nodes `magazine` and `rounds` until the event `pouch`, when the next one is in the hand. So the clip has to carry

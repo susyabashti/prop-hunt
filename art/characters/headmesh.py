@@ -61,14 +61,18 @@ def islands(f, ft):
     return isl
 
 
-def build(H, below=BELOW):
-    """Returns the base quads of the head: point numbers used, faces, uv points, uv faces."""
+def build(H, below=BELOW, bare=False):
+    """Returns the base quads of the head: point numbers used, faces, uv points, uv faces.
+    bare: the head ends high on the neck, where the base mesh has a seam, and the skin of the body goes on from there."""
     f, ft = human.part("body")
     _, vt, *_ = human.base()
     x = H.x
     cut = H.joint("neck")[2] - below
     keep = [k for k, q in enumerate(f) if x[q][:, 2].min() > cut and abs(x[q][:, 0]).max() < (0.16 if x[q][:, 2].min() > cut + below - 0.03 else 0.105)]
     isl = islands(f, ft)
+    if bare:
+        keep = [k for k in range(len(f)) if (isl[ft[k]] < 3).all() and x[f[k]][:, 2].min() > cut]
+        return [f[k] for k in keep], [ft[k] for k in keep], layout(vt, isl)
     keep = [k for k in keep if (isl[ft[k]] != 9).all()]  # further down the skin has no room on this sheet
     return [f[k] for k in keep], [ft[k] for k in keep], layout(vt, isl)
 
@@ -112,11 +116,12 @@ def subdivide(o, level):
     return x.reshape(-1, 3), n.reshape(-1, 3), T.reshape(-1, 3), uv.reshape(-1, 2)[L]
 
 
-def maps(H, res, B=None, bare=(0.23, 1.02)):
-    """Position and normal of every texel of the head sheet. With the bones B, the bare part of the arms is on it too."""
+def maps(H, res, B=None, bare=(0.23, 1.02), body=None):
+    """Position and normal of every texel of the head sheet. With the bones B, the bare part of the arms is on it too.
+    body: the bare skin that goes on under the neck (bare.py)."""
     import tex
-    F, FT, uv = build(H)
-    if B is not None:
+    F, FT, uv = build(H, bare=body is not None)
+    if B is not None and body is None:
         n = len(uv)
         G, GT, uv2 = arms(H, B, *bare)
         more = uv2[len(human.base()[1]):]
@@ -128,6 +133,8 @@ def maps(H, res, B=None, bare=(0.23, 1.02)):
     vals = np.concatenate([x[T.ravel()], n[T.ravel()]], 1)
     img, mask = tex.raster(cuv, np.arange(len(T) * 3).reshape(-1, 3), vals, res)
     P, N = img[..., :3], img[..., 3:]
+    if body is not None:
+        body.meet(P, N, mask)
     N = N / np.maximum(np.linalg.norm(N, axis=-1, keepdims=True), 1e-6)
     return o, used, P, N, mask
 

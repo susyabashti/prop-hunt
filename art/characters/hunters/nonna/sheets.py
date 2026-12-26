@@ -99,21 +99,29 @@ def glasses(H):
     for k in (1, -1):
         s = "l" if k > 0 else "r"
         x0 = mid[0] + (eye[s][0] - mid[0]) * 1.03 + k * r * 1.04
-        ys = np.linspace(y + 0.0040, mid[1] + 0.092, 12)
-        P = []
-        for i, y_ in enumerate(ys):
-            z_ = mid[2] - 0.004 + 0.008 * i / 11 - 0.018 * step(0.80, 1.0, i / 11)
-            h = head.ray_cast(Vector((mid[0] + k * 0.14, y_, z_)), Vector((-k, 0, 0)))[0]
-            lie = h.x + k * 0.0016 if h else x0
-            P.append((x0 + (lie - x0) * step(0.0, 0.55, i / 11) if i < 6 else lie, y_, z_))
-        P = np.array(P)
-        P[0, 0] = x0
+        # from the rim straight back past the temple, over the ear where it meets the head, and down behind it
+        over = np.array([(0.030, 0.0005), (0.050, 0.0045), (0.062, 0.0064), (0.070, 0.0064), (0.078, 0.0044), (0.0855, -0.0010), (0.0905, -0.0100), (0.0930, -0.0210)])
+        yz = np.concatenate([np.stack([np.linspace(y + 0.0040, mid[1] + 0.012, 5), np.linspace(mid[2] - 0.0040, mid[2] - 0.0010, 5)], 1), over + mid[1:]])
+        far = []
+        for y_, z_ in yz:
+            on_ear = mid[1] + 0.056 < y_ < mid[1] + 0.088  # there the skull just above the ear counts
+            h = head.ray_cast(Vector((mid[0] + k * 0.14, y_, mid[2] + 0.009 if on_ear else z_)), Vector((-k, 0, 0)))[0]
+            far.append((h.x - mid[0]) * k + 0.0018 if h else 0)
+        far[0] = abs(x0 - mid[0])
+        n = 8  # as far as the ear the wire is taut: it touches the head only where it has to
+        for i in range(1, n):
+            far[i] = max(far[i], *(far[p] + (far[q] - far[p]) * (yz[i, 0] - yz[p, 0]) / (yz[q, 0] - yz[p, 0]) for p in range(i) for q in range(i + 1, n + 1)))
+        P = np.column_stack([mid[0] + k * np.array(far), yz])
         parts.append(shapes.tube(P, 0.00100, 4))
-    V, F, m = [], [], 0
-    for v, f in parts:
-        V.append(v), F.append(f + m)
-        m += len(v)
-    return np.concatenate(V), np.concatenate(F)
+    V, T, L, glue, m, n = [], [], [], [], 0, 0
+    for v, f in parts:  # each wire is cut open along its length, or it gets no room on the sheet
+        t = a.tris(f)
+        strips = 1 + len(v) // 60
+        lab, g = sew.slit(t, 4, len(v) // 4, strips)
+        V.append(v), T.append(t + m), L.append(lab + n)
+        glue += [(i + n, j + n) for i, j in g]
+        m, n = m + len(v), n + 3 * strips
+    return np.concatenate(V), np.concatenate(T), np.concatenate(L), glue
 
 
 def lobes(H):
@@ -151,8 +159,11 @@ def pieces():
     x = c.relax(cinch(x, skirt, 0.013, arm < 0.3, 0.060, 0.016), F, 3, 0.5)
     x = cinch(x, skirt, 0.009, arm < 0.3, 0.012, 0.004)
     d = edge_of(shawl).query(x)[0]
-    G = F[~sew.hidden(F, ((k > 0) & (d > 0.022)) | (x[:, 2] < waist - 0.012))]
+    G = F[~sew.hidden(F, ((k > 0) & (d > 0.065)) | (x[:, 2] < waist - 0.012))]
     x, G, W, rest, arm = c.compact(x, G, fit.together(x, top["W"], k, shawl, d, np.where(arm < 0.5, -0.004, 0.0), np.where(arm < 0.5, 0.010, 0.030)), top["rest"], arm)
+    for side in (1, -1):  # Taken in under the arms, or it comes through the shawl there when an arm goes up.
+        off = np.sum(((x - (0.175 * side, -0.05, 1.16)) / (0.09, 0.108, 0.09)) ** 2, 1)
+        x[:, 0] -= 0.03 * side * np.maximum(1 - off, 0)
     W = sew.ease_weights(x, G, W, arm < 0.35, jump=0.06, reach=0.03, it=60)
     h = a.hi(x, G, rest=rest, ridge=sew.ridges(x, G), arm=arm)
     y, T = a.lighter(x, G, 2380)
@@ -264,8 +275,8 @@ def pieces():
                 v, f = sew.rim(y, T, c.normals(y, T), 0.0060)
                 out.append(a.Piece(f"boot rim{s}", v, f, a.hi(v, f), np.zeros(len(a.tris(f)), int), p_boot, 0.7, W=sew.nearest(y, v, w)[0]))
 
-    v, f = glasses(H)
-    out.append(sew.solid("glasses", v, f, p_wire, 0.8, "head"))
+    v, f, lab, glue = glasses(H)
+    out.append(a.Piece("glasses", v, f, a.hi(v, f), lab, p_wire, 0.8, glue, bone="head"))
 
     for i, (p, d) in enumerate(lobes(H)):  # pearl earrings
         t = np.linspace(0.05, np.pi - 0.05, 7)

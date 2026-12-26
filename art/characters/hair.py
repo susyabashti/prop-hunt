@@ -264,7 +264,8 @@ def beard(H, eyes, n=600, chin=0.070, cheek=0.030, seed=5, width=0.0125, thick=0
     """A full beard: long under the chin, shorter toward the ears, hanging clear of the neck. chin, cheek = lengths in metres.
     area = a function of the head's sheet that says where, to grow the beard in parts."""
     S = skinpaint.Sheet(H.P, H.N, H.mask)
-    u, v = scatter(H, skinpaint.beard_area(S) * (0.60 + 0.40 * skinpaint.step(0.13, 0.20, S.w)) * (area(S) if area else 1), n, seed)
+    grows = skinpaint.beard_area(S, eyes)
+    u, v = scatter(H, grows * (0.60 + 0.40 * skinpaint.step(0.13, 0.20, S.w)) * (area(S) if area else 1), n, seed)
     w = np.abs(v - 0.5)
     rng = np.random.default_rng(seed)
     p, nr, *_ = H.at(u, v)
@@ -273,7 +274,13 @@ def beard(H, eyes, n=600, chin=0.070, cheek=0.030, seed=5, width=0.0125, thick=0
     d = np.stack([0.10 * np.sign(p[:, 0]) * (1 - front) - 1.2 * p[:, 0] * front, -0.18 - 0.85 * under * (0.4 + 0.6 * front), np.full(n, -1.0) + 0.25 * under], 1)
     d /= np.linalg.norm(d, axis=1, keepdims=True)
     L = (cheek + (chin - cheek) * front ** 1.2) * np.interp(u, [0.42, 0.55, 0.64, 0.73], [0.75, 0.95, 1.0, 0.80]) * rng.uniform(0.75, 1.12, n)
-    lay = thick * (0.35 + 0.65 * rng.random(n)) * (0.28 + 0.72 * front)
+    # short and thin where it begins, on the cheek and before the ear
+    y = np.clip(((1 - v) * S.res).astype(int), 0, S.res - 1), np.clip((u * S.res).astype(int), 0, S.res - 1)
+    full = skinpaint.step(0.35, 1.0, skinpaint.blur(grows.astype(np.float32), S.res / 110)[y]) * skinpaint.step(0.010, -0.050, p[:, 2] - eyes[2])
+    full = np.maximum(full, skinpaint.step(0.60, 0.95, front))
+    L = L * (0.40 + 0.60 * full)
+    width = width * (0.55 + 0.45 * full)
+    lay = thick * (0.35 + 0.65 * rng.random(n)) * (0.28 + 0.72 * front) * (0.45 + 0.55 * full)
     C, Nm = grow(H, u, v, d, L, 4, 0.55, 0.45, lay + 0.0015, curl=wave, seed=seed, jitter=0.09, stiff=0.8)
     Nm = Nm + np.array([0, -0.35, 0]) * np.linspace(0, 1, Nm.shape[1])[None, :, None]  # the loose ends face forward
     ok = (skinpaint.from_ear(C, eyes) > 1.10).all(1)
@@ -347,6 +354,43 @@ def swept(H, eyes, to, n=420, seed=6, line=skinpaint.HAIRLINE, width=0.013, seg=
     C = np.stack(out, 1)
     ok = (skinpaint.from_ear(C, eyes) > 1.15).all(1)  # over and behind the ears, never on them
     return C[ok], np.stack(nrm, 1)[ok], (width * rng.uniform(0.7, 1.2, n))[ok]
+
+
+def tousled(H, eyes, whorl, n=420, length=0.075, seed=7, line=skinpaint.HAIRLINE, width=0.013, gap=0.006, volume=0.012, wild=0.25, edge=0.30, front=0.0, band=None):
+    """Hair of a hand's width that falls away from the whorl as it likes, one lock over the other. front = how much of it is pushed back from the forehead (0 to 1).
+    band = points and normals of a cloth tied round the head: nothing grows under it, and what comes from above falls over it."""
+    S = skinpaint.Sheet(H.P, H.N, H.mask)
+    dens = skinpaint.hair_area(S, eyes, line)
+    rim = dens * (1 - skinpaint.hair_area(S, eyes, [(a, h + 0.014) for a, h in line]))
+    m = int(n * edge)
+    u, v = (np.concatenate(q) for q in zip(scatter(H, dens, n - m, seed), scatter(H, rim, m, seed + 1)))
+    rng = np.random.default_rng(seed)
+    p, nr, *_ = H.at(u, v)
+    far = p - whorl
+    d = far - nr * (far * nr).sum(1, keepdims=True)
+    d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-6)
+    brow = skinpaint.step(eyes[1] + 0.055, eyes[1] + 0.015, p[:, 1]) * front
+    back = np.stack([np.sign(p[:, 0]) * 0.75, np.full(n, 0.75), np.full(n, 0.35)], 1)
+    d = d * (1 - brow[:, None]) + back * brow[:, None]
+    # neighbours lean the same way, so that locks form
+    lean = np.sin(p @ (61.0, 43.0, 0.0) + 2.1 * np.sin(p @ (0.0, 57.0, 71.0)))
+    side = np.cross(nr, d)
+    d = d + side * (wild * (0.8 * lean + 0.6 * rng.normal(0, 1, n)))[:, None]
+    ear = skinpaint.from_ear(p, eyes)
+    L = length * rng.uniform(0.65, 1.15, n) * (0.45 + 0.55 * skinpaint.step(0.9, 1.7, ear)) * (0.62 + 0.38 * skinpaint.step(-0.075, -0.020, p[:, 2] - eyes[2]))
+    lay = gap * rng.uniform(0.5, 1.2, n) + volume * np.clip((p[:, 2] - eyes[2]) / 0.09, 0.1, 1) * rng.uniform(0.25, 1.0, n)
+    C, Nm = grow(H, u, v, d, L, 4, 0.20, 0.40, lay, curl=0.22, seed=seed, jitter=0.07, stiff=0.80)
+    ok = (skinpaint.from_ear(C, eyes) > 1.02).all(1)
+    if band is not None:
+        x, m = band
+        dist, k = cKDTree(x).query(C)
+        ok &= dist[:, 0] > 0.0115
+        out = ((C - x[k]) * m[k]).sum(-1)
+        push = np.where(dist < 0.024, np.maximum(0.0035 - out, 0), 0)
+        push = np.maximum(push, 0.5 * np.maximum(np.c_[push[:, 1:], push[:, -1:]], np.c_[push[:, :1], push[:, :-1]]))
+        push[:, 0] = 0
+        C = C + m[k] * push[..., None]
+    return C[ok], Nm[ok], (width * rng.uniform(0.65, 1.2, n))[ok]
 
 
 def cap(H, eyes, to, line=skinpaint.HAIRLINE, gap=0.004, volume=0.008, n=26, rings=7, far=0.26):

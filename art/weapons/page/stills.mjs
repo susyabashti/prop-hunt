@@ -54,6 +54,7 @@ const jobs = [
   ...hunters.map(h => [`arms-${h}`, { hunter: h }, 1200, 600, null, { sleeves: true }]),
   ...hunters.map(h => [`sw-own-${h}`, { hunter: h }, 384, 384, SAND, { zoom: 2.4, x: .073 }]),
   ['hands-ak-47', { weapon: 'ak-47', finish: 'kraken', hunter: 'marshal' }, 2100, 700, null, {}],
+  ['hands-m4a1-s', { weapon: 'm4a1-s', finish: 'shard', hunter: 'gatecrasher' }, 1600, 1000, null, {}],
 ].filter(([name]) => !only || name.match(only));
 for (const [name, ...job] of jobs) {
   const url = await page.evaluate(async ([{ weapon, finish, gloves, hunter, wear = .02, arms = !!hunter }, w, h, background, pose]) => {

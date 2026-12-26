@@ -220,6 +220,7 @@ void Knowledge::look(const Match& match, int viewer, const View& base, int most,
             h.grounded = a.motion.grounded;
             h.reloading = a.reload_left > 0;
             h.dazzled = a.blind > 0;
+            h.sliding = a.slide_for > 0;
             out.hunters.push_back(h);
         } else if (a.team == Team::kProps && me.actor.team == Team::kProps) {
             out.mates.push_back({uint8_t(i), p.object, a.health});
@@ -251,11 +252,13 @@ void Knowledge::look_as_hunter(const Match& match, int viewer, const View& base,
         return;
     }
     // Everywhere the eye may get to before the next few messages arrive, in steps of a quarter metre.
-    const float3 eye = me.motion.position + float3(0, kHunterEye, 0), soon = eye + me.motion.velocity * 0.25f;
+    const float3 eye = hunter_eye(me).at, soon = eye + me.motion.velocity * 0.25f;
+    // A slide takes the eye down and up again faster than messages travel.
+    const float lowest = me.low > 0 ? me.motion.position.y + Slide().eye : eye.y, highest = me.motion.position.y + kHunterEye;
     const float3 margin(0.6f, 0.4f, 0.6f);
     const auto down = [](float v) { return std::floor(v * 4) / 4; };
     const auto up = [](float v) { return std::ceil(v * 4) / 4; };
-    const float3 lo = float3(min(eye.x, soon.x), min(eye.y, soon.y), min(eye.z, soon.z)) - margin, hi = float3(max(eye.x, soon.x), max(eye.y, soon.y), max(eye.z, soon.z)) + margin;
+    const float3 lo = float3(min(eye.x, soon.x), min(lowest, soon.y), min(eye.z, soon.z)) - margin, hi = float3(max(eye.x, soon.x), max(highest, soon.y), max(eye.z, soon.z)) + margin;
     const Region eyes{{down(lo.x), down(lo.y), down(lo.z)}, {up(hi.x), up(hi.y), up(hi.z)}};
     if (length(eyes.lo - eyes_.lo) + length(eyes.hi - eyes_.hi) > 0.001f) {
         eyes_ = eyes;
@@ -317,7 +320,7 @@ void Knowledge::listen(const Match& match, int viewer, std::vector<Event>& out) 
     const Player& me = match.players()[size_t(viewer)];
     const Stage stage = match.round().stage;
     const bool hunter = me.actor.team == Team::kHunters;
-    const float3 ear = me.actor.motion.position + float3(0, hunter ? kHunterEye : 0.5f, 0);
+    const float3 ear = hunter ? hunter_eye(me.actor).at : me.actor.motion.position + float3(0, 0.5f, 0);
     // A popped Prop goes on watching its team, wherever they are.
     const auto near = [&](const Event& e, float reach) { return !me.actor.alive || length(e.at - ear) < reach; };
 
@@ -379,7 +382,7 @@ void Knowledge::listen(const Match& match, int viewer, std::vector<Event>& out) 
         }
 
         if (!from_prop) {
-            const bool quiet = e.what == What::kFootstep || e.what == What::kJump || e.what == What::kLand || e.what == What::kDryFire;
+            const bool quiet = e.what == What::kFootstep || e.what == What::kSlide || e.what == What::kJump || e.what == What::kLand || e.what == What::kDryFire;
             if (!quiet || near(e, 30)) out.push_back(e);
             continue;
         }
