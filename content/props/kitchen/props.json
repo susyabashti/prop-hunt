@@ -1,0 +1,309 @@
+{
+ "map": "kitchen",
+ "props": [
+  {
+   "id": "soup-tin",
+   "name": "Tin of tomato soup",
+   "tier": 1,
+   "hp": 170,
+   "model": "soup-tin.glb",
+   "sizeMetres": {
+    "width": 0.992,
+    "depth": 0.994,
+    "height": 1.255
+   },
+   "collision": "cylinder",
+   "sound": "metal",
+   "triangles": 9628,
+   "textureSize": 2048
+  },
+  {
+   "id": "milk-carton",
+   "name": "Carton of milk",
+   "tier": 1,
+   "hp": 165,
+   "model": "milk-carton.glb",
+   "sizeMetres": {
+    "width": 0.979,
+    "depth": 0.979,
+    "height": 1.985
+   },
+   "collision": "box",
+   "sound": "fabric",
+   "triangles": 3536,
+   "textureSize": 2048
+  },
+  {
+   "id": "teapot",
+   "name": "Blue teapot",
+   "tier": 1,
+   "hp": 160,
+   "model": "teapot.glb",
+   "sizeMetres": {
+    "width": 2.287,
+    "depth": 1.4,
+    "height": 1.385
+   },
+   "collision": "box",
+   "sound": "ceramic",
+   "triangles": 11820,
+   "textureSize": 2048
+  },
+  {
+   "id": "biscuit-tin",
+   "name": "Tin of butter biscuits",
+   "tier": 1,
+   "hp": 180,
+   "model": "biscuit-tin.glb",
+   "sizeMetres": {
+    "width": 1.906,
+    "depth": 1.906,
+    "height": 0.876
+   },
+   "collision": "cylinder",
+   "sound": "metal",
+   "triangles": 11004,
+   "textureSize": 2048
+  },
+  {
+   "id": "egg-box",
+   "name": "Box of six eggs",
+   "tier": 1,
+   "hp": 150,
+   "model": "egg-box.glb",
+   "sizeMetres": {
+    "width": 1.62,
+    "depth": 1.175,
+    "height": 0.74
+   },
+   "collision": "box",
+   "sound": "fabric",
+   "triangles": 8496,
+   "textureSize": 2048
+  },
+  {
+   "id": "tea-caddy",
+   "name": "Tea caddy",
+   "tier": 1,
+   "hp": 175,
+   "model": "tea-caddy.glb",
+   "sizeMetres": {
+    "width": 1.03,
+    "depth": 1.083,
+    "height": 1.52
+   },
+   "collision": "box",
+   "sound": "metal",
+   "triangles": 4300,
+   "textureSize": 2048
+  },
+  {
+   "id": "mug",
+   "name": "Striped mug",
+   "tier": 2,
+   "hp": 110,
+   "model": "mug.glb",
+   "sizeMetres": {
+    "width": 1.293,
+    "depth": 0.86,
+    "height": 0.969
+   },
+   "collision": "box",
+   "sound": "ceramic",
+   "triangles": 5256,
+   "textureSize": 1024
+  },
+  {
+   "id": "jam-jar",
+   "name": "Jar of strawberry jam",
+   "tier": 2,
+   "hp": 105,
+   "model": "jam-jar.glb",
+   "sizeMetres": {
+    "width": 0.777,
+    "depth": 0.777,
+    "height": 0.891
+   },
+   "collision": "cylinder",
+   "sound": "glass",
+   "triangles": 7930,
+   "textureSize": 1024
+  },
+  {
+   "id": "salt-shaker",
+   "name": "Salt shaker",
+   "tier": 2,
+   "hp": 100,
+   "model": "salt-shaker.glb",
+   "sizeMetres": {
+    "width": 0.574,
+    "depth": 0.574,
+    "height": 1.002
+   },
+   "collision": "cylinder",
+   "sound": "ceramic",
+   "triangles": 7880,
+   "textureSize": 1024
+  },
+  {
+   "id": "drink-can",
+   "name": "Can of orange pop",
+   "tier": 2,
+   "hp": 100,
+   "model": "drink-can.glb",
+   "sizeMetres": {
+    "width": 0.666,
+    "depth": 0.666,
+    "height": 1.228
+   },
+   "collision": "cylinder",
+   "sound": "metal",
+   "triangles": 7878,
+   "textureSize": 1024
+  },
+  {
+   "id": "yoghurt-pot",
+   "name": "Pot of strawberry yoghurt",
+   "tier": 2,
+   "hp": 100,
+   "model": "yoghurt-pot.glb",
+   "sizeMetres": {
+    "width": 0.776,
+    "depth": 0.875,
+    "height": 0.976
+   },
+   "collision": "cylinder",
+   "sound": "rubber",
+   "triangles": 4724,
+   "textureSize": 1024
+  },
+  {
+   "id": "dish-sponge",
+   "name": "Dish sponge",
+   "tier": 2,
+   "hp": 105,
+   "model": "dish-sponge.glb",
+   "sizeMetres": {
+    "width": 1.105,
+    "depth": 0.762,
+    "height": 0.4
+   },
+   "collision": "box",
+   "sound": "fabric",
+   "triangles": 5024,
+   "textureSize": 1024
+  },
+  {
+   "id": "wine-cork",
+   "name": "Wine cork",
+   "tier": 3,
+   "hp": 55,
+   "model": "wine-cork.glb",
+   "sizeMetres": {
+    "width": 0.243,
+    "depth": 0.242,
+    "height": 0.455
+   },
+   "collision": "cylinder",
+   "sound": "wood",
+   "triangles": 960,
+   "textureSize": 1024
+  },
+  {
+   "id": "sugar-lump",
+   "name": "Sugar lump",
+   "tier": 3,
+   "hp": 50,
+   "model": "sugar-lump.glb",
+   "sizeMetres": {
+    "width": 0.417,
+    "depth": 0.33,
+    "height": 0.224
+   },
+   "collision": "box",
+   "sound": "ceramic",
+   "triangles": 2516,
+   "textureSize": 1024
+  },
+  {
+   "id": "bottle-caps",
+   "name": "Stack of bottle caps",
+   "tier": 3,
+   "hp": 65,
+   "model": "bottle-caps.glb",
+   "sizeMetres": {
+    "width": 0.396,
+    "depth": 0.393,
+    "height": 0.188
+   },
+   "collision": "cylinder",
+   "sound": "metal",
+   "triangles": 4924,
+   "textureSize": 1024
+  },
+  {
+   "id": "matchbox",
+   "name": "Box of matches",
+   "tier": 3,
+   "hp": 60,
+   "model": "matchbox.glb",
+   "sizeMetres": {
+    "width": 0.71,
+    "depth": 0.36,
+    "height": 0.16
+   },
+   "collision": "box",
+   "sound": "wood",
+   "triangles": 2672,
+   "textureSize": 1024
+  },
+  {
+   "id": "egg",
+   "name": "Brown egg",
+   "tier": 3,
+   "hp": 50,
+   "model": "egg.glb",
+   "sizeMetres": {
+    "width": 0.58,
+    "depth": 0.413,
+    "height": 0.403
+   },
+   "collision": "capsule",
+   "sound": "ceramic",
+   "triangles": 3072,
+   "textureSize": 1024
+  },
+  {
+   "id": "cheese-wedge",
+   "name": "Wedge of cheese",
+   "tier": 3,
+   "hp": 70,
+   "model": "cheese-wedge.glb",
+   "sizeMetres": {
+    "width": 0.604,
+    "depth": 0.476,
+    "height": 0.293
+   },
+   "collision": "box",
+   "sound": "fabric",
+   "triangles": 4528,
+   "textureSize": 1024
+  },
+  {
+   "id": "walnut",
+   "name": "Walnut",
+   "tier": 3,
+   "hp": 60,
+   "model": "walnut.glb",
+   "sizeMetres": {
+    "width": 0.428,
+    "depth": 0.321,
+    "height": 0.325
+   },
+   "collision": "capsule",
+   "sound": "wood",
+   "triangles": 3072,
+   "textureSize": 1024
+  }
+ ]
+}
