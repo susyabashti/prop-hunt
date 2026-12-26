@@ -378,6 +378,7 @@ def objects(m):
     def fill(area, rect, y, gap, only=None):
         m.area = area
         x0, z0, x1, z1 = rect
+        gap *= 1.14                                                 # So that Hunters win half of the rounds between bots.
         nx, nz = max(1, round((x1 - x0) / gap)), max(1, round((z1 - z0) / gap))
         for i in range(nx):
             for j in range(nz):
