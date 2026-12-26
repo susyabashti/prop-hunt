@@ -34,6 +34,8 @@ struct Scene {
     float away;                      // Metres to the one who shoots. 0 is the player.
     int shots;
     bool reload = false;
+    int style = 0;                   // Of the reload: calm, or one of the two for a fight.
+    bool empty = true;               // Reloaded after the last round, or with one still in the chamber.
 };
 
 constexpr int kMe = 3, kOther = 5;
@@ -68,7 +70,7 @@ std::vector<int16_t> hear(const std::string& content, const Scene& scene, int we
         e.player = scene.away > 0 ? kOther : kMe, e.detail = uint8_t(weapon);
         e.at = scene.away > 0 ? float3(scene.away * 0.5f, 1.5f, -scene.away * 0.866f) : eye;
         e.direction = scene.away > 0 ? float3(1, 0, 0) : float3(0, 0, -1);
-        if (scene.reload && f == lead) e.what = What::kReload, e.amount = 1, events.push_back(e);
+        if (scene.reload && f == lead) e.what = What::kReload, e.amount = scene.empty ? 1 : 0, e.seed = uint32_t(scene.style), events.push_back(e);
         if (!scene.reload && f >= lead && f <= last && (f - lead) % apart == 0) e.what = What::kShot, events.push_back(e);
         audio.voices().listen({eye, 0, 0}, &solids, 1.f / 60);
         audio.match().update({hud, events, solids, map, eye, 0, 0, kMe, {0, 0, 0}}, 1.f / 60);
@@ -88,7 +90,8 @@ int main(int argc, char** argv) {
     std::filesystem::create_directories(folder);
     const Scene scenes[] = {
         {"one-outside", "plaza", 0, 1}, {"one-inside", "interior", 0, 1}, {"one-cellar", "stone", 0, 1}, {"burst-outside", "plaza", 0, 8}, {"burst-inside", "interior", 0, 8},
-        {"near", "plaza", 8, 3}, {"away", "plaza", 25, 3}, {"far", "plaza", 50, 3}, {"reload", "plaza", 0, 0, true},
+        {"near", "plaza", 8, 3}, {"away", "plaza", 25, 3}, {"far", "plaza", 50, 3}, {"reload", "plaza", 0, 0, true}, {"reload-fast", "plaza", 0, 0, true, 1}, {"reload-rush", "plaza", 0, 0, true, 2},
+        {"reload-loaded", "plaza", 0, 0, true, 0, false}, {"reload-loaded-fast", "plaza", 0, 0, true, 1, false}, {"reload-loaded-rush", "plaza", 0, 0, true, 2, false},
     };
     for (int w = 0; w < int(weapon_table().size()); ++w) {
         if (weapon_table()[size_t(w)].slot == WeaponSlot::kMelee) continue;

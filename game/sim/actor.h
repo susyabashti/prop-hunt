@@ -65,6 +65,9 @@ struct Actor {
     int16_t loaded[kWeaponSlots] = {};
     float fire_wait = 0;             // Seconds until the next shot.
     float reload_left = 0, draw_left = 0;
+    uint8_t reload_style = 0;        // Of the last reload: 0 calm, 1 or 2 fast. Those two only look different.
+    uint8_t fast_reloads = 2;        // Which of the two it was the last times, one bit each, the newest lowest.
+    float fight = 0;                 // How much of one they are in: 1 once they hit somebody, 0 when all is quiet.
     float swing_left = 0;            // Seconds until a swing lands. 0 when not swinging.
     float inspect_for = 0;
     float aim = 0;                   // 0 hip to 1 aimed.
@@ -112,7 +115,7 @@ enum class What : uint8_t {
     kShot,          // detail: weapon. seed: scatter. at, direction.
     kSwing,         // detail: weapon.
     kDryFire,
-    kReload,        // detail: weapon. amount: 1 if it was empty, 2 for every shell after the first.
+    kReload,        // detail: weapon. amount: 1 if it was empty, 2 for every shell after the first. seed: Actor::reload_style.
     kReloaded,
     kDraw,          // detail: weapon.
     kInspect,       // detail: weapon.
@@ -192,6 +195,8 @@ int form_in_sight(const Actor& actor, const StepAround& around);
 
 // How far along the reload is, from 0 to 1. When loading shell by shell, how far along this shell is.
 float reload_done(const Actor& actor);
+// Whether they would reload fast now.
+bool in_a_fight(const Actor& actor);
 float spread_now(const Actor& actor);
 float steadiness(const Actor& actor);  // Kicks are multiplied by this.
 // The direction of one pellet of a shot.

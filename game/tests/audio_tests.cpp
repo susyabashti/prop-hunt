@@ -589,6 +589,7 @@ struct Stand {
         hud.stage_age = 30, hud.seconds_left = 100;
         map.zones = {{"Cellar", "stone", {-50, -9, -50}, {50, -2, 50}}, {"All", "plaza", {-50, -9, -50}, {50, 50, 50}}};
         audio.match().begin(map);
+        audio.match().still = true;
         for (int i = 0; i < 90; ++i) frame();
     }
     Sound2 frame() {
@@ -636,31 +637,38 @@ void test_match_sounds() {
     CHECK(s.audio.voices().in_the_world() == 0, "something goes on: %d sounds", s.audio.voices().in_the_world());
 
     // Every hand movement of a reload is heard before the gun is ready again.
+    int style = 0;
     const auto play = [&](What what, int gun, int amount) {
         Event& e = s.say(what, 5, {2, 1.4f, 0});
-        e.detail = uint8_t(gun), e.amount = uint8_t(amount);
+        e.detail = uint8_t(gun), e.amount = uint8_t(amount), e.seed = uint32_t(style);
     };
     const Voices& voices = s.audio.voices();
     for (int gun = 0; gun < int(weapon_table().size()); ++gun)
-        for (int empty = 0; empty <= 1; ++empty) {
+        for (int n = 0; n < 6; ++n) {
             const Weapon& w = weapon_table()[size_t(gun)];
             if (!w.magazine) continue;
+            const bool empty = n % 2;
+            style = n / 2;
+            const float next = style ? w.fast_reload : w.reload, first = next + (style ? w.fast_reload_start : w.reload_start);
             play(What::kReload, gun, empty);
             s.frame();
             const int moves = voices.waiting();
-            for (int i = 1; i < int(((empty ? w.reload_empty : w.reload) + w.reload_start) * 60); ++i) s.frame();
-            CHECK(moves >= (w.one_at_a_time ? 1 : empty ? 4 : 3) && voices.waiting() == 0, "%s, %s: %d sounds, %d of them late", w.id, empty ? "empty" : "not empty", moves, voices.waiting());
+            for (int i = 1; i < int((empty ? (style ? w.fast_reload_empty : w.reload_empty) : first) * 60); ++i) s.frame();
+            CHECK(moves >= (w.one_at_a_time ? (empty ? 3 : 1) : empty ? 4 : 3) && voices.waiting() == 0, "%s, reload %d, %s: %d sounds, %d of them late", w.id, style, empty ? "empty" : "not empty", moves, voices.waiting());
             if (!w.one_at_a_time) continue;
-            // Then shell after shell, and the pump only once the last one is in, if there was none at first.
+            // Then shell after shell: the port, then past the spring.
             play(What::kReloaded, gun, 0), play(What::kReload, gun, 2);
             s.frame();
-            CHECK(voices.waiting() == 1, "%d sounds for the second shell", voices.waiting());
-            for (int i = 1; i < int(w.reload * 60); ++i) s.frame();
+            CHECK(voices.waiting() == 2, "%d sounds for the second shell", voices.waiting());
+            for (int i = 1; i < int(next * 60); ++i) s.frame();
             play(What::kReloaded, gun, 0);
             s.frame();
-            CHECK(voices.waiting() == (empty ? 2 : 0), "%d sounds after the last shell", voices.waiting());
+            CHECK(voices.waiting() == 0, "%d sounds after the last shell", voices.waiting());
             for (int i = 0; i < 40; ++i) s.frame();
         }
+
+    for (int i = 0; i < 60; ++i) s.frame();  // Until the last reload has rung out.
+    CHECK(voices.in_the_world() == 0, "%d sounds a second after the last reload", voices.in_the_world());
 
     // A Hunter slides: down, the scrape for as long as it lasts, and up. A jump cuts it short, without getting up.
     for (bool jumps : {false, true}) {

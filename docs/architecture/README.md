@@ -3,6 +3,7 @@
 - [Overview](overview.md): the layers, the folders, and what happens in one frame.
 - [Content pipeline](content-pipeline.md): how a design becomes something the game loads, and the
   exact model, texture and material rules.
+- [Adding a weapon](new-weapon.md): every step from photographs to a finished gun in a match.
 - [Networking](networking.md): how matches stay fair and responsive, and how hidden Props stay
   hidden.
 - [Performance budget](performance-budget.md): the targets, and what each part of a frame may cost.

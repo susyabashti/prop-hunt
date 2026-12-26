@@ -157,7 +157,7 @@ python art/characters/moves/build.py build/characters/marshal.glb content/weapon
 | File | Holds |
 | :--- | :--- |
 | `<id>.glb` | The Hunter, with one clip: `idle`, how they stand when nothing happens. `build.py` adds it with `moves/idle.py` |
-| `<id>-moves.glb` | The same skeleton with a `weapon` bone in the right hand, and all the clips of a match. No meshes |
+| `<id>-moves.glb` | The same skeleton with a `weapon` bone in the right hand, the weapon's moving parts `feed` and `action` under it, and all the clips of a match. No meshes |
 | `<id>-show.glb` | For one Hunter up close: `idle`, `idle-<weapon>` and `picked-<weapon>`, a greeting that ends where the idle begins. Not in the repository |
 
 The game blends the clips in `game/play/hunter_motion.cpp`, and the `motion` test measures the result: feet stay

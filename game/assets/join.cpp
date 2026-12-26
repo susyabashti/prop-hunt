@@ -60,6 +60,7 @@ void join(Model& into, const Model& from) {
         into.clips.push_back(std::move(c));
     }
     if (into.held_view == 0) into.held_view = from.held_view;
+    if (into.kickback.back.push == 0) into.kickback = from.kickback;
 }
 
 void settle(Model& model, std::string_view expression, float amount) {

@@ -47,6 +47,7 @@ public:
     void magazine_lands(float3 at, float speed, float grams);
 
     bool soften_flashes = false;
+    bool still = false;              // Nothing creaks or calls of its own accord. Tests set it, to hear only what they ask for.
     // How much the beds of the places, and the music, step back right now. 1 is not at all.
     float beds() const { return beds_; }
     float music_level() const { return music_level_; }
@@ -83,7 +84,6 @@ private:
     struct Shooter {
         uint32_t echo = 0;           // Of the last shot.
         float since = 10;
-        bool began_empty = false;    // The last reload.
     } shooters_[33];
     struct Slider {
         uint32_t start = 0;          // Boot, shin and hip coming down.

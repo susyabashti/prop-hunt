@@ -7,6 +7,7 @@
 
 #include "net/client.h"
 #include "play/hunter_motion.h"
+#include "play/magazines.h"
 #include "play/painted_weapons.h"
 #include "play/stand_ins.h"
 
@@ -39,6 +40,8 @@ public:
     bool muzzle(int player, float3& at, float3& direction) const;
     // Where empty cases come out, and how fast.
     bool port(int player, float3& at, float3& velocity) const;
+    // The old magazines that they let go of in the last update.
+    const std::vector<Magazines::Falling>& let_go() const { return let_go_; }
     // For films: everyone sprints in this way.
     Sprint sprint = Sprint::kEither;
 
@@ -56,12 +59,15 @@ private:
         float reloading_for = 0;
         float since_shot = 10, since_swing = 10;
         float4x4 gun;           // The weapon, from where it is held.
+        float4x4 gun_before;    // The same a frame ago.
         uint8_t weapon = 0;
     };
     // Both move the body and say where the weapon goes.
     void move_model(Scene& scene, const Client::Figure& f, Motion& m, float seconds, const HunterMotion::Ground& ground);
     void move_stand_in(Scene& scene, const Client::Figure& f, Motion& m, float seconds);
-    void hold(Scene& scene, Motion& m, const SkinChoice& finish);
+    void hold(Scene& scene, const Client::Figure& f, Motion& m, float seconds, const SkinChoice& finish);
+    // `at` is where the weapon's model is.
+    void drop_magazine(const Scene& scene, const Client::Figure& f, const Motion& m, float seconds, const float4x4& at);
     void keep_pictures(Scene& scene, const std::vector<Client::Figure>& figures, const ShownInFull& in_full);
     void leave(Scene& scene, Motion& m);
     // Puts one puppet on show in place of another.
@@ -71,6 +77,7 @@ private:
     std::vector<StandInWeapon> weapons_;       // The sizes are those of the finished model where there is one.
     struct Finished {
         float3 grip;                           // Where it is held.
+        std::array<int, 3> gear = {-1, -1, -1};  // Its nodes that move: `feed`, `action` and, for two magazines at once, `spare`.
         std::vector<uint32_t> puppets;         // One for each seat. Empty without a model.
     };
     std::vector<Finished> finished_;
@@ -91,6 +98,7 @@ private:
     std::vector<bool> taken_;                  // By seat.
     Slots slots_;
     std::array<Motion, kMaxPlayers> motion_;
+    std::vector<Magazines::Falling> let_go_;
 };
 
 }  // namespace ph

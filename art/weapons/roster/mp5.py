@@ -195,7 +195,7 @@ def mp5():
     for i, side in enumerate((1, -1)):
         br, bl = cartridge(29.7, 19.2, 4.95, 4.85, 4.5, x=rear[0][0] + .9, y=rear[0][1] + 2.6 - i * 4.6, z=2.4 * side, seg=22)
         o = (rear[0][0], rear[0][1], 0)
-        w.add("accent", turned(br, tilt, o), group="magazine"); w.add("copper", turned(bl, tilt, o), group="magazine")
+        w.add("accent", turned(br, tilt, o), group="rounds"); w.add("copper", turned(bl, tilt, o), group="rounds")
 
     # ---- end cap and sliding stock
     w.add("body", plate(m((1060, 230, 5), (1192, 230, 1.5), (1192, 352, 1), (996, 352, 1.5), (1006, 330, 2)), -14.8, 14.8, 3.0))
