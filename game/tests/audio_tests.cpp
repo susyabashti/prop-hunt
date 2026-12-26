@@ -644,7 +644,7 @@ void test_match_sounds() {
     };
     const Voices& voices = s.audio.voices();
     for (int gun = 0; gun < int(weapon_table().size()); ++gun)
-        for (int n = 0; n < 6; ++n) {
+        for (int n = 0; n < 8; ++n) {
             const Weapon& w = weapon_table()[size_t(gun)];
             if (!w.magazine) continue;
             const bool empty = n % 2;
