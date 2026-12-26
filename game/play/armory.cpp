@@ -1,5 +1,6 @@
 #include "play/armory.h"
 
+#include <algorithm>
 #include <fstream>
 #include <functional>
 #include <iterator>
@@ -62,7 +63,9 @@ std::shared_ptr<const ImageFile> picture(const std::string& path, bool colour, s
         auto image = std::make_shared<ImageFile>();
         image->name = path.substr(path.rfind('/') + 1);
         image->colour = colour;
-        if (!read_file(path, image->file)) return error = "Could not open " + path, nullptr;
+        std::vector<uint8_t> file;
+        if (!read_file(path, file)) return error = "Could not open " + path, nullptr;
+        image->file = std::move(file);
         return image;
     });
 }
@@ -154,25 +157,54 @@ std::shared_ptr<const Model> first_person_weapon(const std::string& content, int
     auto out = std::make_shared<Model>(*parts);
     dress(*out, paint, id, plan);
     Model worn = *hands;
+    settle(worn, "broad", looks->breadth(hunter));
     dress(worn, glove_paint, pair.gloves, pair);
     join(*out, worn);
     join(*out, *arms);
     return out;
 }
 
-std::shared_ptr<const Model> carried_weapon(const std::string& content, int weapon, const SkinChoice& finish, std::string& error) {
+Paint weapon_paint(const std::string& content, int weapon, const SkinChoice& finish, SeenFrom from, std::string& error) {
+    const std::string folder = content + "/weapons/", id = weapon_id(weapon);
+    error.clear();
+    const auto looks = looks_in(folder, error);
+    if (!looks) return {};
+    Looks::Plan plan;
+    if (!looks->weapon(id, finish, plan)) return error = "There is no finished model of weapon " + std::to_string(weapon), Paint();
+    Paint out;
+    out.painting = painting(folder, id, plan, from == SeenFrom::kInHand ? kInHand : kCarried, error);
+    std::copy(std::begin(plan.shift), std::end(plan.shift), out.shift.begin());
+    return out;
+}
+
+namespace {
+
+// A weapon without hands. `shapes` is the folder of its model, below content/weapons/.
+std::shared_ptr<const Model> alone(const std::string& content, int weapon, const SkinChoice& finish, const std::string& shapes, int size, std::string& error) {
     const std::string folder = content + "/weapons/", id = weapon_id(weapon);
     error.clear();
     const auto looks = looks_in(folder, error);
     if (!looks) return nullptr;
     Looks::Plan plan;
     if (!looks->weapon(id, finish, plan)) return error = "There is no finished model of weapon " + std::to_string(weapon), nullptr;
-    const auto paint = painting(folder, id, plan, kCarried, error);
-    const auto shape = load_model(folder + "carried/" + id + ".glb", error);
+    const auto paint = painting(folder, id, plan, size, error);
+    const auto shape = load_model(folder + shapes + id + ".glb", error);
     if (!paint || !shape) return nullptr;
     auto out = std::make_shared<Model>(*shape);
     dress(*out, paint, id, plan);
+    // The model for a player's own view waits in front of their eyes. This one stands at the origin.
+    if (const int root = out->find_node("weapon"); root >= 0) out->nodes[size_t(root)].rest = {};
     return out;
+}
+
+}  // namespace
+
+std::shared_ptr<const Model> carried_weapon(const std::string& content, int weapon, const SkinChoice& finish, std::string& error) {
+    return alone(content, weapon, finish, "carried/", kCarried, error);
+}
+
+std::shared_ptr<const Model> weapon_on_show(const std::string& content, int weapon, const SkinChoice& finish, std::string& error) {
+    return alone(content, weapon, finish, "", kInHand, error);
 }
 
 }  // namespace ph

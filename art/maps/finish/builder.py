@@ -6,8 +6,10 @@ one map has lives in that map's own file, such as plaza.py.
 import math
 
 import numpy as np
+from scipy.spatial.transform import Rotation
 
 import parts as P
+import puddles
 from mesh import Maker, Mesh, rot_x, rot_y
 from surfaces import Surfaces, bounds, picture_shift
 
@@ -21,6 +23,7 @@ class Finish:
         """`rooms` are (x0, z0, x1, z1, floor height, ceiling height, look of the floor). `paint` names each area's painted wood."""
         self.layout, self.rooms, self.paint = layout, rooms, paint
         self.mesh = Mesh()
+        self.wet = []  # The middle and the size of each puddle.
         self.solids = [s for s in layout.solids if s["look"] != "unseen"]
         self.boxes = [(bounds(s), s) for s in self.solids if bounds(s) and not s.get("seeThrough")]
 
@@ -42,6 +45,20 @@ class Finish:
         """How far the ceiling is above a point."""
         above = [lo[1] - p[1] for (lo, hi), _ in self.boxes if lo[0] < p[0] < hi[0] and lo[2] < p[2] < hi[2] and lo[1] > p[1]]
         return min(above, default=None)
+
+    def braces(self, post):
+        """The ways, as turns about Y, in which something lies on a post for half a metre, so that a brace has something to hold up."""
+        ways = []
+        for yaw in (0, 90, 180, 270):
+            p = np.array(post["at"]) + rot_y(yaw) @ (0, post["size"][1], .5)
+            for s in self.solids:
+                turn = Rotation.from_quat(s["turn"]).as_matrix()
+                half = np.abs(turn) @ np.array(s["size"]) / 2
+                mid = np.array(s["at"]) + turn[:, 1] * s["size"][1] / 2
+                if s.get("part") != "post" and (np.abs(p - mid)[[0, 2]] < half[[0, 2]]).all() and mid[1] - half[1] - .5 < p[1] < mid[1] + half[1]:
+                    ways.append(yaw)
+                    break
+        return ways
 
     # ---------------------------------------------------------------- walls and floors
 
@@ -93,8 +110,18 @@ class Finish:
                 with k.placed(at, 0 if way == 0 else 90):
                     P.coping(k, b - a, c1 - c0, mat)
 
-    def puddles(self, part, mat="puddle"):
-        """Shallow water on the ground, a little smaller than the solid that makes it splash."""
+    def puddles(self, part):
+        """Water on the ground. Its picture, which says where it stands and where stone is only damp, is drawn by puddles.py."""
+        for i, s in enumerate(s for s in self.solids if s.get("part") == part):
+            w, h, d = s["size"]
+            left, top, wide = puddles.cell(i)
+            t = np.array([[0, 1], [0, 1]]), np.array([[0, 0], [1, 1]])
+            p = np.stack([(t[0] - .5) * w * puddles.WIDER, 0 * t[0] + h, (t[1] - .5) * d * puddles.WIDER], -1) + s["at"]
+            self.maker(f"puddle{i}").grid(p, "puddle", np.stack([left + t[0] * wide, top + t[1] * wide], -1), flip=True)
+            self.wet.append((s["at"], (w, d)))
+
+    def shallows(self, part, mat):
+        """Wet ground, a little smaller than the solid that makes it splash."""
         for i, s in enumerate(s for s in self.solids if s.get("part") == part):
             k = self.maker(f"puddle{i}")
             w, h, d = s["size"]
@@ -106,7 +133,10 @@ class Finish:
     # ---------------------------------------------------------------- steps, ramps and railings
 
     def steps(self, wood=lambda s: ("oak", "timber")):
-        """Treads for every flight. `wood` names what the treads of a wooden one are made of, and what carries them."""
+        """Treads for every flight. `wood` names what the treads of a wooden one are made of, and what carries them.
+
+        A tread runs in under the next step, so that its rounded back edge leaves no gap there.
+        """
         for i, s in enumerate(s for s in self.solids if s.get("part") == "step"):
             k = self.maker(f"step{i}")
             (lo, hi), down = bounds(s), s["down"]
@@ -114,17 +144,16 @@ class Finish:
             with k.placed(((lo[0] + hi[0]) / 2, hi[1], (lo[2] + hi[2]) / 2), FACE[down]):  # Facing down the flight.
                 if s["look"] == "wood":
                     top, under = wood(s)
-                    k.block((wide, .045, deep + .035), (0, -.0225, .0175), top, .012, grain="x")
-                    k.block((wide - .01, .165, .03), (0, -.125, deep / 2 - .014), top, .004, skip="-z", grain="x")
+                    k.block((wide, .045, deep + .047), (0, -.0225, .0115), top, .012, grain="x")
+                    k.block((wide - .01, .185, .03), (0, -.135, deep / 2 - .014), top, .004, skip="-z", grain="x")
                     k.block((wide - .06, .05, deep + .1), (0, -.22, -.02), under, .01, grain="z")
                 else:
                     n = max(1, round(wide / 1.05))
                     edge = np.linspace(-wide / 2, wide / 2, n + 1)
                     edge[1:-1] += k.r.uniform(-.16, .16, n - 1)
                     for a, b in zip(edge, edge[1:]):
-                        k.block((b - a - .008 + (.024 if n == 1 else 0), .24, deep + .035), ((a + b) / 2, -.12 + k.r.uniform(-.003, .003), .0175), "stone", .020, skip="-z-y", wonk=.012, grain="x")
-                    if s["size"][1] <= .25:  # Nothing else stands behind the lowest step, so its joints need something dark in them.
-                        k.block((wide - .03, .20, deep), (0, -.12, 0), "mossy", .005, skip="-y")
+                        k.block((b - a - .008 + (.024 if n == 1 else 0), .24, deep + .055), ((a + b) / 2, -.12 + k.r.uniform(-.003, .003), .0075), "stone", .020, skip="-z-y", wonk=.012, grain="x")
+                    k.block((wide - .012, .22, deep), (0, -.13, 0), "mossy", .003, skip="-y")  # Something dark behind the joints.
 
     def rails(self):
         k = self.maker("rails")
@@ -307,6 +336,17 @@ def timber_frame(k, w, h, t):
             k.block((w + .36, .17, .06), (0, h + .075, .012), "oak", .012, skip="-z", grain="x")
     for s in (-1, 1):
         k.block((.03, h, t), (s * (w / 2 - .005), h / 2, -t / 2), "oak", .004, grain="y", skip="-y")
+
+
+def boxed_in(s, axis, sign):
+    """Whether a face of a step is closed with boards or stone. That is its sides, its back and what hangs over a room.
+
+    `Finish.steps` makes the treads and what stands under their front edge, which can only be seen from the front.
+    """
+    run = 0 if s["down"][1] == "x" else 2
+    if axis == run:
+        return sign == (1 if s["down"][0] == "-" else -1)
+    return axis != 1 or sign < 0
 
 
 def bounds_any(s):

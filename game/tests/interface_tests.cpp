@@ -7,7 +7,9 @@
 #include <set>
 
 #include "check.h"
+#include "ui/credits.h"
 #include "ui/interface.h"
+#include "ui/match_flow.h"
 #include "ui/sample_match.h"
 
 using namespace ph;
@@ -16,6 +18,7 @@ namespace {
 
 std::vector<char> atlas_bytes;
 Atlas atlas;
+std::vector<HunterKind> hunter_kinds;
 constexpr float kFrame = 1 / 60.f;
 const char* const kCode = "K7QF-2MXA-9PTD-4WHB-8JRC-5NVE";
 
@@ -26,13 +29,16 @@ struct Game {
     float2 pixels = {1440, 900};
     std::vector<Request> asked;
     std::vector<Cue> heard;
+    std::vector<SpokenLine> said;
 
+    Game() { ui.hunter_kinds = hunter_kinds; }
     void run(float seconds = 0.5f) {
         for (int i = 0; i < int(std::ceil(seconds / kFrame)); ++i) {
             match.update(kFrame, {});
             ui.update(kFrame, pixels, match.menu(), match.hud());
             for (const Request& r : ui.take_requests()) asked.push_back(r), match.answer(r, ui);
             if (const Cue c = ui.take_cue(); c != Cue::kNone) heard.push_back(c);
+            for (SpokenLine& l : ui.take_lines()) said.push_back(std::move(l));
         }
     }
     void point(float2 at) {
@@ -68,22 +74,57 @@ void every_letter_is_there() {
     };
     for (int i = 0; i < int(form_table().size()); ++i) check(form_name(i)), check(form_with_article(i));
     for (const Finish& f : finish_table()) check(f.name), check(f.about), check(f.sort);
+    for (const Glove& g : glove_table()) check(g.name), check(g.cut), check(g.sort), check(g.about);
+    for (const Condition& c : kConditions) check(c.name), check(c.about), check(c.about_gloves);
     for (size_t a = 0; a < kActionCount; ++a) check(name_of(Action(a)));
     for (int m = 0; m < kMapCount; ++m) check(map_name(MapId(m))), check(map_about(MapId(m)));
+    for (const HunterKind& h : hunter_kinds)
+        for (const std::string* words : {&h.name, &h.line, &h.about, &h.says, &h.gloves}) check(*words);
 }
 
 void every_prop_has_a_picture() {
     std::set<PictureId> slots;
     for (const PictureFile& p : picture_files()) {
-        CHECK(p.slot != kNoPicture && p.slot < PH_UI_PICTURE_SLOTS, "%s is in slot %d", p.file, int(p.slot));
-        CHECK(slots.insert(p.slot).second, "%s shares its slot", p.file);
+        CHECK(p.slot != kNoPicture && p.slot < PH_UI_PICTURE_SLOTS, "%s is in slot %d", p.file.c_str(), int(p.slot));
+        CHECK(slots.insert(p.slot).second, "%s shares its slot", p.file.c_str());
     }
+    for (const PictureFile& p : pictures_of_hunter("marshal")) CHECK(p.slot < kHunterPlaceSoft && slots.insert(p.slot).second, "%s shares its slot or has none", p.file.c_str());
     for (int form = 0; form < int(form_table().size()); ++form) {
         const std::string file = "form-" + std::string(form_table()[size_t(form)].id) + ".png";
         bool found = false;
         for (const PictureFile& p : picture_files()) found |= p.slot == form_picture(form) && p.file == file;
         CHECK(found, "%s", file.c_str());
     }
+}
+
+// The menus fit a picture into its place by the size the catalogue gives, so a wrong one would stretch it.
+void pictures_have_the_size_the_catalogue_gives() {
+    std::vector<PictureFile> all(picture_files().begin(), picture_files().end());
+    for (const char* hunter : {"marshal", "nonna", "tinker", "harbormaster", "strongman", "lookout", "gatecrasher", "detective"}) {
+        const std::vector<PictureFile> theirs = pictures_of_hunter(hunter);
+        CHECK(theirs.size() == 2 + glove_table().size(), "%s has %zu pictures", hunter, theirs.size());
+        all.insert(all.end(), theirs.begin(), theirs.end());
+    }
+    for (const PictureFile& p : all) {
+        if (!p.file.ends_with(".webp")) continue;
+        unsigned char head[30] = {};
+        std::ifstream(PH_CONTENT "/ui/pictures/" + p.file, std::ios::binary).read(reinterpret_cast<char*>(head), sizeof head);
+        // See-through WebP files start with a VP8X part, which holds both sizes less one, low byte first.
+        CHECK(!std::memcmp(head + 12, "VP8X", 4), "%s", p.file.c_str());
+        const auto size = [&](int at) { return 1 + head[at] + head[at + 1] * 256 + head[at + 2] * 65536; };
+        CHECK(size(24) == int(p.width) && size(27) == int(p.height), "%s is %d x %d", p.file.c_str(), size(24), size(27));
+    }
+}
+
+// The ids are saved with the player's choices and sent to the others in a match.
+void gloves_keep_their_ids() {
+    const char* const ids[] = {"kraken-gloves", "sapphire-gloves", "scarab-gloves", "quench-gloves", "maestro-gloves", "shard-gloves"};
+    CHECK(glove_table().size() >= std::size(ids), "%zu pairs", glove_table().size());
+    for (int i = 0; i < int(std::size(ids)); ++i) CHECK(find_glove(ids[i]) == i, "%s", ids[i]);
+    CHECK(find_glove("own-marshal") == -1 && find_glove("") == -1, "a Hunter's own pair is not in the list");
+    std::set<PictureId> seen;
+    for (int g = -1; g < int(glove_table().size()); ++g)
+        for (PictureId p : {glove_picture(g, "marshal"), glove_picture_in_hand(g, "marshal")}) CHECK(p != kNoPicture && seen.insert(p).second, "pair %d needs two pictures of its own", g);
 }
 
 // Every screen, on different displays and with the options that change the layout.
@@ -159,7 +200,7 @@ void waiting_hunters_see_no_map() {
         return s.kind == PH_UI_VEIL && s.turn.w == 1 && s.turn.z > 0.99f && s.extra.x > 2;
     };
     CHECK(covered(), "waiting");
-    for (Screen screen : {Screen::kPause, Screen::kSettings, Screen::kLoadout, Screen::kSkins}) {
+    for (Screen screen : {Screen::kPause, Screen::kSettings, Screen::kLoadout, Screen::kSkins, Screen::kHunters}) {
         g.ui.show(screen);
         for (int i = 0; i < 40; ++i) {
             g.run(kFrame);
@@ -208,6 +249,155 @@ void controller_reaches_everything() {
     CHECK(g.ui.screen() == Screen::kMain, "the right button goes back");
     g.press(Key::kPadBottom), g.press(Key::kPadTop);
     CHECK(g.was_asked(Request::What::kFindMatch), "the top button is the main action");
+}
+
+void gloves_can_be_worn() {
+    Game g;
+    const auto changed = [&g] {
+        int value = -1;
+        for (const Request& r : std::exchange(g.asked, {}))
+            if (r.what == Request::What::kLoadoutChanged) value = r.value;
+        return value;
+    };
+    g.open("loadout");
+    changed();
+    const int own = g.ui.profile.gloves;
+    CHECK(own == -1, "a new player wears the Hunter's own");
+    g.press(Key::k4);
+    CHECK(shows(g.ui.painter().shapes(), glove_picture(5, {})), "the fourth slot lists them");
+    g.press(Key::kLeft);
+    CHECK(g.ui.profile.gloves == 5 && changed() == 3, "the keys put on the next pair, not %d", g.ui.profile.gloves);
+    g.press(Key::kRight);
+    CHECK(g.ui.profile.gloves == -1 && changed() == 0, "and take it off");
+
+    g.open("skins-gloves");
+    changed();
+    CHECK(shows(g.ui.painter().shapes(), glove_picture(0, {})) && !shows(g.ui.painter().shapes(), glove_picture_in_hand(0, g.ui.profile.hunter)), "on their own first");
+    for (Key k : {Key::kH, Key::kPadLeft}) {
+        g.press(k);
+        CHECK(shows(g.ui.painter().shapes(), glove_picture_in_hand(0, g.ui.profile.hunter)), "in your hands");
+        g.press(k);
+        CHECK(!shows(g.ui.painter().shapes(), glove_picture_in_hand(0, g.ui.profile.hunter)), "and back");
+    }
+    g.press(Key::kRight);
+    CHECK(g.ui.profile.gloves == -1 && changed() == -1, "looking is not wearing");
+    g.press(Key::kReturn);
+    CHECK(g.ui.profile.gloves == 1 && changed() == 3, "Return puts on the pair on show, not %d", g.ui.profile.gloves);
+    g.press(Key::kReturn);
+    CHECK(g.ui.profile.gloves == -1 && changed() == 0, "and takes it off");
+
+    // Arms and own pair are those of the Hunter who was chosen. One without such pictures does not borrow another's.
+    for (const char* hunter : {"marshal", "nonna", "somebody-new"}) {
+        g.ui.profile.hunter = hunter;
+        const bool pictured = !pictures_of_hunter(hunter).empty();
+        CHECK(pictured == (hunter != std::string("somebody-new")), "%s", hunter);
+        for (int pair : {-1, 0}) {
+            g.open(pair < 0 ? "skins-own-gloves" : "skins-gloves");
+            CHECK(shows(g.ui.painter().shapes(), glove_picture(-1, "marshal")) == pictured, "%s wears someone else's", hunter);
+            g.press(Key::kH);
+            CHECK(shows(g.ui.painter().shapes(), glove_picture_in_hand(pair, "marshal")) == pictured, "%s has someone else's hands", hunter);
+            g.press(Key::kH);
+        }
+    }
+}
+
+// Only the pictures of one Hunter are loaded, so another's have to fit into the same places.
+void hunters_take_turns_with_their_pictures() {
+    const std::vector<PictureFile> first = pictures_of_hunter("marshal"), second = pictures_of_hunter("nonna");
+    CHECK(first.size() == second.size(), "%zu and %zu", first.size(), second.size());
+    for (size_t i = 0; i < first.size(); ++i) {
+        CHECK(first[i].slot == second[i].slot && first[i].width == second[i].width && first[i].height == second[i].height, "%s", second[i].file.c_str());
+        CHECK(first[i].file != second[i].file, "%s", second[i].file.c_str());
+    }
+}
+
+// Every weapon offers every finish, and the row keeps the one on show on the screen.
+void any_weapon_takes_any_finish() {
+    const int count = int(finish_table().size());
+    CHECK(count >= 20, "%d finishes", count);
+    for (int weapon = 0; weapon < int(weapon_table().size()); ++weapon) {
+        const WeaponSlot slot = weapon_table()[size_t(weapon)].slot;
+        Game g;
+        g.ui.profile.loadout.weapon[size_t(slot)] = uint8_t(weapon);
+        g.open("loadout");
+        g.press(Key(int(Key::k1) + int(slot)));
+        g.ui.show(Screen::kMain);
+        g.open("loadout");
+        g.ui.profile.finish[weapon] = -1;
+        g.point({1340, 64}), g.press(Key::kMouseLeft);  // Skins, at this weapon.
+        CHECK(g.ui.screen() == Screen::kSkins, "the button opens the skins");
+        std::set<int> worn;
+        for (int i = 0; i < count; ++i) {
+            g.press(Key::kReturn);
+            const int on = g.ui.profile.finish[weapon];
+            CHECK(on >= 0 && worn.insert(on).second, "%s gets finish %d for the second time", weapon_table()[size_t(weapon)].id, on);
+            g.run(0.8f);
+            bool whole = false;                   // Its picture on a card, not only the large one.
+            for (const UiShape& s : g.ui.painter().shapes()) whole |= s.kind == PH_UI_PICTURE && s.picture == finish_picture(on) && s.rect.y > 640 && s.rect.x - s.rect.z > 40 && s.rect.x + s.rect.z < 1400;
+            CHECK(whole, "the card of %s is off the screen", finish_table()[size_t(on)].id);
+            g.press(Key::kRight);
+        }
+        CHECK(int(worn.size()) == count, "%s can only have %zu finishes", weapon_table()[size_t(weapon)].id, worn.size());
+        for (int other = 0; other < int(weapon_table().size()); ++other) CHECK(other == weapon || g.ui.profile.finish[other] < 0, "another weapon changed too");
+        Settings s;
+        Profile back;
+        read_text(to_text(s, g.ui.profile), s, back);
+        CHECK(back.finish[weapon] == g.ui.profile.finish[weapon], "it is not saved");
+        const auto sent = card_of(g.ui.profile, "Eve").outfit.weapons[size_t(weapon)].id;
+        CHECK(sent == finish_table()[size_t(g.ui.profile.finish[weapon])].id, "the match gets '%s'", sent.c_str());
+    }
+}
+
+// What the player chose in the menus is what everyone sees in the match.
+void choices_reach_the_match() {
+    Profile p;
+    CHECK(card_of(p, "Eve").outfit.gloves.id.empty(), "a new player wears the Hunter's own");
+    p.hunter = "nonna", p.gloves = 3, p.glove_wear = 0.3f;
+    const Outfit o = card_of(p, "Eve").outfit;
+    CHECK(o.hunter == "nonna" && o.gloves.id == "quench-gloves" && o.gloves.wear == 0.3f, "%s wears %s", o.hunter.c_str(), o.gloves.id.c_str());
+}
+
+// The approved picture is behind the menus, and never behind a match.
+void menus_have_a_picture_behind() {
+    for (const char* scene : {"main", "play", "loadout", "skins", "settings-graphics", "lobby"})
+        for (float2 size : {float2{1440, 900}, float2{2560, 1080}, float2{1280, 960}}) {
+            Game g;
+            g.pixels = size;
+            g.open(scene);
+            const Interface::Behind b = g.ui.behind();
+            CHECK(b.picture == kMenuPicture, "%s has no picture", scene);
+            const float wide = (b.part.z - b.part.x) * 1600, tall = (b.part.w - b.part.y) * 1000;
+            CHECK(b.part.x >= 0 && b.part.y >= 0 && b.part.z <= 1.0001f && b.part.w <= 1.0001f && std::fabs(wide / tall - size.x / size.y) < 0.01f, "%s is stretched", scene);
+        }
+    for (const char* scene : {"hunter-hunt", "prop-hunt", "pause"}) {
+        Game g;
+        g.open(scene);
+        CHECK(g.ui.behind().picture == kNoPicture, "%s hides the match", scene);
+    }
+}
+
+void talking_has_to_be_turned_on() {
+    Game g;
+    g.open("hunter-hunt");
+    g.heard.clear();
+    const auto hold = [&](bool down) { g.ui.handle({.what = down ? InputEvent::What::kPress : InputEvent::What::kRelease, .key = Key::kV}), g.run(0.1f); };
+    hold(true);
+    CHECK(g.ui.settings.team_voice == 0 && g.ui.talks() && std::count(g.heard.begin(), g.heard.end(), Cue::kMessage) == 1, "nothing says that team voice is off");
+    hold(false);
+    CHECK(!g.ui.talks(), "the key came up");
+    g.ui.settings.team_voice = 1;
+    g.heard.clear();
+    hold(true);
+    CHECK(g.ui.talks() && g.heard.empty(), "a note about something that works");
+    g.ui.handle({.what = InputEvent::What::kLoseFocus});
+    CHECK(!g.ui.talks(), "the key counts as held in another app");
+    g.open("main");
+    hold(true);
+    CHECK(!g.ui.talks(), "talking to nobody in the main menu");
+    // Settings from before there was a choice to make say nothing about it.
+    Settings s;
+    read_text("team-voice 1\n", s, g.ui.profile);
+    CHECK(s.team_voice == 0, "old settings turn the microphone on");
 }
 
 void losing_focus_pauses() {
@@ -304,6 +494,124 @@ void problems_are_shown_once() {
     CHECK(g.ui.dialog_open() && !g.ui.wants_text(), "the same problem again is news");
 }
 
+bool near(float a, float b, float within) { return std::fabs(a - b) <= within; }
+
+int asked_for_a_hunter(Game& g) {
+    int times = 0;
+    for (const Request& r : std::exchange(g.asked, {})) times += r.what == Request::What::kLoadoutChanged && r.value == 4;
+    return times;
+}
+
+// Looking at a Hunter and choosing one are separate.
+void a_hunter_can_be_chosen() {
+    Game g;
+    const auto on_show = [&g] { return g.ui.on_show().hunter; };
+    const int count = int(hunter_kinds.size());
+    CHECK(count >= 4, "%d Hunters", count);
+    g.ui.profile.hunter = hunter_kinds[1].id;
+    g.open("loadout");
+    CHECK(on_show() == -1, "nobody has to be drawn for the Loadout");
+    g.point({1210, 64});
+    g.press(Key::kMouseLeft);
+    g.run();
+    CHECK(g.ui.screen() == Screen::kHunters && on_show() == 1, "it opens at your own, not at %d", on_show());
+    CHECK(shows(g.ui.painter().shapes(), kHunterPlace) && !shows(g.ui.painter().shapes(), kHunterOnShow), "the Hunter is not ready yet");
+    g.ui.hunter_shown = 1;
+    g.run();
+    CHECK(shows(g.ui.painter().shapes(), kHunterOnShow), "now they are");
+
+    g.press(Key::kRight);
+    CHECK(on_show() == 2, "right looks at the next one, not at %d", on_show());
+    g.press(Key::kLeft), g.press(Key::kLeft), g.press(Key::kLeft);
+    CHECK(on_show() == count - 1, "left goes round to the last, not to %d", on_show());
+    g.press(Key::kPadEast);
+    CHECK(on_show() == 0, "and back again");
+    g.press(Key::kDown);
+    CHECK(on_show() == 2, "down is the card below, not %d", on_show());
+    CHECK(g.ui.profile.hunter == hunter_kinds[1].id && !asked_for_a_hunter(g), "so far only looking");
+    g.press(Key::kReturn);
+    CHECK(g.ui.profile.hunter == hunter_kinds[2].id && asked_for_a_hunter(g) == 1, "Return chooses");
+    g.press(Key::kReturn);
+    CHECK(!asked_for_a_hunter(g), "once");
+    g.press(Key::kLeft), g.press(Key::kPadTop);
+    CHECK(g.ui.profile.hunter == hunter_kinds[1].id && asked_for_a_hunter(g) == 1, "and so does the top button");
+
+    g.point({130, 260}), g.press(Key::kMouseLeft);
+    CHECK(on_show() == 0 && !asked_for_a_hunter(g), "a click on a portrait looks at them, not at %d", on_show());
+    g.press(Key::kRight);
+    CHECK(on_show() == 1, "the keys go on from there, not to %d", on_show());
+    g.press(Key::kEscape);
+    g.run();
+    CHECK(g.ui.screen() == Screen::kLoadout && on_show() == -1, "Escape goes back to the Loadout");
+    CHECK(g.ui.profile.hunter == hunter_kinds[1].id, "and keeps what was chosen");
+}
+
+void a_hunter_turns_and_comes_closer() {
+    Game g;
+    g.open("hunters");
+    const auto drag = [&g](float by) {
+        g.point({700, 500});
+        g.ui.handle({.what = InputEvent::What::kPress, .key = Key::kMouseLeft});
+        g.run(kFrame);
+        for (int i = 1; i <= 10; ++i) g.ui.handle({.what = InputEvent::What::kPointer, .at = {700 + by * float(i) / 10, 500}}), g.run(kFrame);
+    };
+    const auto drop = [&g] { g.ui.handle({.what = InputEvent::What::kRelease, .key = Key::kMouseLeft}), g.run(kFrame); };
+    drag(100);
+    CHECK(near(g.ui.on_show().turned, 45, 0.5f), "100 points turn them by %.1f degrees", g.ui.on_show().turned);
+    drop();
+    g.run(0.2f);
+    const float later = g.ui.on_show().turned;
+    CHECK(later > 50, "they do not stop at once");
+    g.run(3);
+    const float rest = g.ui.on_show().turned;
+    g.run(1);
+    CHECK(near(rest, g.ui.on_show().turned, 0.1f) && rest < 200, "but they do stop");
+    g.press(Key::kRight);
+    CHECK(g.ui.on_show().turned == 0, "the next one stands as they like");
+
+    g.ui.settings.reduce_motion = true;
+    drag(100), drop(), g.run(1);
+    CHECK(near(g.ui.on_show().turned, 45, 0.5f), "without coasting where movement is unwelcome");
+
+    g.point({700, 500});
+    for (int i = 0; i < 40; ++i) g.ui.handle({.what = InputEvent::What::kScroll, .by = {0, 30}}), g.run(kFrame);
+    g.run(1);
+    CHECK(near(g.ui.on_show().near, 1, 0.01f), "scrolling comes close, to %.2f", g.ui.on_show().near);
+    CHECK(shows(g.ui.painter().shapes(), kHunterPlaceSoft), "and the place behind goes out of focus");
+    g.ui.handle({.what = InputEvent::What::kScroll, .by = {0, -2000}}), g.run(1);
+    CHECK(near(g.ui.on_show().near, 0, 0.01f), "and back again");
+}
+
+// More Hunters may come at any time. Everyone can still be reached, and the list never leaves its panel.
+void many_hunters_fit() {
+    for (const int count : {1, 5, 8, 9, 24, 60}) {
+        Game g;
+        while (int(g.ui.hunter_kinds.size()) < count) g.ui.hunter_kinds.push_back({.id = std::to_string(g.ui.hunter_kinds.size()), .name = "Someone"});
+        g.ui.hunter_kinds.resize(size_t(count));
+        g.ui.hunter_pictures = count;
+        g.open("hunters");
+        for (int i = 0; i < count; ++i) {
+            CHECK(g.ui.on_show().hunter == i, "%d of %d shows %d", i, count, g.ui.on_show().hunter);
+            g.run(0.4f);
+            // The yellow line around the one on show is the only thing of its size.
+            bool whole = false;
+            int cards = 0;
+            for (const UiShape& s : g.ui.painter().shapes()) {
+                if (s.kind != PH_UI_PICTURE || s.picture != kHunterFaces) continue;
+                ++cards;
+                CHECK(s.extra.x >= 0 && s.extra.y >= 0 && s.extra.z <= 1.0001f && s.extra.w <= 1.0001f && s.extra.x < s.extra.z && s.extra.y < s.extra.w, "%d of %d has no portrait", i, count);
+                const float2 cell{(s.extra.x + s.extra.z) * 0.5f * kHuntersAcross, (s.extra.y + s.extra.w) * 0.5f * float((count + kHuntersAcross - 1) / kHuntersAcross)};
+                if (int(cell.y) * kHuntersAcross + int(cell.x) != i) continue;
+                whole = s.rect.y - s.rect.w >= 175 && s.rect.y + s.rect.w <= 815 && s.rect.x - s.rect.z > 40 && s.rect.x + s.rect.z < 380;
+            }
+            CHECK(whole && cards <= 24, "%d of %d is out of sight, with %d cards drawn", i, count, cards);
+            if (count <= 8) CHECK(cards == count, "%d of %d are in sight at once", cards, count);
+            g.press(Key::kRight);
+        }
+        CHECK(g.ui.on_show().hunter == 0, "all the way round");
+    }
+}
+
 void settings_survive_saving() {
     Settings s, back;
     Profile p, p_back;
@@ -313,9 +621,15 @@ void settings_survive_saving() {
     p.maps = 0b101, p.team_size = 4, p.hunter = "tinker";
     const int painted = find_weapon(finish_table()[3].weapon);
     p.finish[painted] = 3, p.wear[painted] = 0.4f;
+    p.gloves = 4, p.glove_wear = 0.3f;
     read_text(to_text(s, p), back, p_back);
     CHECK(to_text(s, p) == to_text(back, p_back), "%s", to_text(back, p_back).c_str());
     CHECK(back.field_of_view == 104 && back.bindings[size_t(Action::kDecoy)].keyboard == Key::kT && p_back.maps == 0b101 && p_back.hunter == "tinker", "read back");
+    CHECK(p_back.gloves == 4 && p_back.glove_wear == 0.3f, "the gloves");
+    p.gloves = -1, p.glove_wear = 0;
+    Profile bare;
+    read_text(to_text(s, p) + "gloves a-pair-from-a-later-version 0.3\n", back, bare);
+    CHECK(bare.gloves == -1, "unknown gloves are left off");
     // A damaged file never breaks the game.
     const std::string whole = to_text(s, p);
     for (size_t cut = 0; cut < whole.size(); cut += 7) read_text(whole.substr(cut), back, p_back);
@@ -402,6 +716,328 @@ void actions_have_sounds() {
     }
 }
 
+// While the scores are held open, the pointer and a few keys belong to them and everything else to the match.
+void teammates_can_be_muted() {
+    using W = InputEvent::What;
+    Game g;
+    g.open("hunter-hunt");
+    const auto muted = [&] {
+        std::string names;
+        for (const HudPlayer& p : g.match.hud().players)
+            if (p.muted) names += p.name + " ";
+        return names;
+    };
+    const auto keeps = [&](Key k) { return g.ui.keeps({.what = W::kPress, .key = k}); };
+    CHECK(!keeps(Key::kMouseLeft) && !keeps(Key::kUp) && !g.ui.borrows_pointer(), "the match lost keys while nothing is open");
+    g.press(Key::kReturn), g.press(Key::kDown), g.press(Key::kReturn);
+    CHECK(!g.was_asked(Request::What::kMute), "somebody was muted without the scores");
+
+    g.ui.handle({.what = W::kPress, .key = Key::kTab});
+    g.run();
+    CHECK(g.ui.borrows_pointer() && !g.ui.wants_pointer(), "the scores need the pointer, and the match goes on");
+    CHECK(keeps(Key::kMouseLeft) && keeps(Key::kReturn) && keeps(Key::kDown) && keeps(Key::kPadUp) && keeps(Key::kPadBottom) && g.ui.keeps({.what = W::kLook, .by = {5, 0}}), "the match hears what was meant for the scores");
+    CHECK(!keeps(Key::kW) && !keeps(Key::kSpace) && !g.ui.keeps({.what = W::kRelease, .key = Key::kMouseLeft}) && !g.ui.keeps({.what = W::kSticks, .at = {0, 1}}), "you stop walking to look at the scores");
+    g.ui.handle({.what = W::kPress, .key = Key::kTab, .repeat = true});
+    g.ui.handle({.what = W::kSticks, .at = {0, -1}});
+    g.press(Key::kSpace), g.press(Key::kReturn);
+    CHECK(muted().empty(), "%swas muted before a row was picked", muted().c_str());
+    g.press(Key::kDown), g.press(Key::kDown), g.press(Key::kSpace), g.press(Key::kReturn);
+    CHECK(muted() == "Otto ", "the second row is %s", muted().c_str());
+    g.press(Key::kPadUp), g.press(Key::kPadBottom), g.press(Key::kPadDown), g.press(Key::kPadBottom);
+    CHECK(muted() == "Maya ", "a controller muted %s", muted().c_str());
+    g.point({387, 528}), g.press(Key::kMouseLeft);
+    CHECK(muted() == "Maya Nils ", "the pointer, beside the button, muted %s", muted().c_str());
+
+    g.ui.handle({.what = W::kRelease, .key = Key::kTab});
+    g.press(Key::kMouseLeft);
+    CHECK(!g.ui.borrows_pointer() && muted() == "Maya Nils ", "a button that is gone was pressed");
+    HudState alone = g.match.hud();
+    for (HudPlayer& p : alone.players) p.can_mute = false;
+    g.ui.handle({.what = W::kPress, .key = Key::kTab});
+    g.ui.update(kFrame, g.pixels, g.match.menu(), alone);
+    CHECK(!g.ui.borrows_pointer(), "with nobody to mute, the mouse still turns you");
+
+    g.open("lobby");
+    g.asked.clear();
+    g.point({417, 328}), g.press(Key::kMouseLeft);
+    CHECK(g.was_asked(Request::What::kMute) && g.match.menu().hunters[1].muted, "Maya's button in the lobby");
+}
+
+// All that was said since it was last asked, in one piece.
+std::string words(Game& g) {
+    std::string all;
+    for (const SpokenLine& l : std::exchange(g.said, {})) all += (all.empty() ? "" : " | ") + l.text;
+    return all;
+}
+
+void signs_become_words() {
+    const std::pair<const char*, const char*> lines[] = {
+        {"6 v 6, first to 4", "6 versus 6, first to 4"}, {"3 – 2", "3 to 2"}, {"85%", "85 percent"}, {"95°", "95 degrees"}, {"Hidden for 9:58", "Hidden for 9 minutes 58 seconds"}, {"in 1:00", "in 1 minute"}, {"“Hello”", "Hello"}, {"MP5: 30 rounds", "MP5: 30 rounds"}};
+    for (const auto& [shown, spoken] : lines) CHECK(for_the_ear(shown) == spoken, "'%s' sounds like '%s'", shown, for_the_ear(shown).c_str());
+    const std::pair<const char*, const char*> keys[] = {{"↑ ↓", "up and down"}, {"1 2 3", "1, 2 and 3"}, {"Esc", "Escape"}, {"Right stick", "Right stick"}, {"pad-cross", "Cross"}, {"/", "slash"}, {"L1 R1", "L1 and R1"}};
+    for (const auto& [shown, spoken] : keys) CHECK(spoken_key(shown) == spoken, "the key '%s' sounds like '%s'", shown, spoken_key(shown).c_str());
+}
+
+// Moving through a screen without seeing it: every single thing that can have the focus says what it is.
+void everything_says_what_it_is() {
+    std::string error;
+    const std::vector<Credit> credits = read_credits(PH_CONTENT, error);
+    int controls = 0;
+    for (const std::string& scene : SampleMatch::scenes()) {
+        Game g;
+        g.ui.credits = credits;
+        g.ui.settings.read_aloud = true;
+        g.open(scene.c_str());
+        const std::string first = words(g);
+        CHECK(first.size() > 8, "%s says only '%s' when it opens", scene.c_str(), first.c_str());
+        // Those of the keyboard and the controller, and with "Private match" and the lists open.
+        for (const Key by : {Key::kTab, Key::kDown, Key::kRight}) {
+            if (!g.ui.wants_pointer() || (by == Key::kTab && g.ui.screen() == Screen::kMatch)) continue;  // There it holds the scores open.
+            std::set<std::string> all;
+            for (int i = 0; i < 60; ++i) {
+                g.press(by);
+                const std::string now = words(g);
+                if (by == Key::kTab && scene != "problem") CHECK(!now.empty(), "%s: something is silent after '%s'", scene.c_str(), all.empty() ? "nothing" : all.rbegin()->c_str());
+                for (const char* bad : {"button", "switch", "slider", "list", ",", "."}) CHECK(!now.starts_with(bad), "%s has something without a name: '%s'", scene.c_str(), now.c_str());
+                CHECK(now.find(", ,") == std::string::npos && now.find("..") == std::string::npos && now.find("  ") == std::string::npos, "%s: '%s'", scene.c_str(), now.c_str());
+                if (by == Key::kTab && !now.empty() && !all.insert(now).second && i > 40) break;
+            }
+            controls += int(all.size());
+        }
+    }
+    CHECK(controls > 150, "only %d controls spoke", controls);
+}
+
+void only_who_wants_it_is_read_to() {
+    for (const std::string& scene : SampleMatch::scenes()) {
+        Game g;
+        g.open(scene.c_str());
+        g.press(Key::kTab), g.press(Key::kReturn), g.press(Key::kEscape);
+        g.ui.notify("Hello");
+        g.run(1);
+        CHECK(g.said.empty(), "%s: '%s'", scene.c_str(), words(g).c_str());
+    }
+}
+
+void menus_are_read_aloud() {
+    Game g;
+    g.ui.settings.read_aloud = true;
+    const auto after = [&g](Key k) { return words(g), g.press(k), words(g); };
+    const auto says = [&g](const std::string& now, const char* wanted) { CHECK(now == wanted, "'%s' instead of '%s'", now.c_str(), wanted); };
+    g.run(0.1f);
+    says(words(g), "A Fistful of Props. Main menu");
+    g.run(1);
+    says(words(g), "up and down: Move. Return: Select. P: Invite friends");
+    says(after(Key::kDown), "Play, button");
+    says(after(Key::kDown), "Loadout, button");
+    CHECK(g.said.empty(), "said twice");
+    g.run(2);
+    says(words(g), "");
+    // What the player does cuts off what is being said. The rest waits for its turn.
+    g.press(Key::kReturn);
+    g.run(1);
+    CHECK(g.said.size() == 3 && g.said[0].at_once && g.said[0].text == "Loadout" && !g.said[1].at_once && !g.said[2].at_once, "a screen, where it starts, and its keys");
+    CHECK(g.said[1].text.starts_with("MP5, chosen. SMG. ") && g.said[2].text.starts_with("1, 2, 3 and 4: Switch slot"), "'%s'", words(g).c_str());
+    CHECK(after(Key::k2).starts_with("Sidearms | Desert Eagle, chosen. Pistol. "), "another slot, and what is carried there");
+    CHECK(after(Key::k4).starts_with("Gloves | Ranch leathers, chosen. The Marshal’s own. "), "the gloves");
+    CHECK(after(Key::kLeft).starts_with("Shard, chosen. "), "another pair");
+    g.press(Key::kEscape);
+    g.ui.notify("Hello");
+    g.run(0.1f);
+    CHECK(words(g).find("Hello") != std::string::npos, "a message");
+
+    g.open("skins-gloves");
+    words(g);
+    says(after(Key::kH), "In your hands");
+    CHECK(after(Key::kLeft).starts_with("Maestro, not worn. "), "the pair on show");
+    says(after(Key::kReturn), "you are wearing these");
+    CHECK(after(Key::kPadL1).starts_with("Skins for Mallet"), "another page");
+
+    // A value that changes is said alone.
+    g.open("settings-graphics");
+    words(g);
+    for (int i = 0; i < 20 && (g.said.empty() || g.said.back().text != "HDR, on, switch. Brighter sun and glints on displays that support it"); ++i) g.press(Key::kTab);
+    says(after(Key::kLeft), "off");
+    says(after(Key::kDown), "Field of view, 95 degrees, slider");
+    says(after(Key::kRight), "97 degrees");
+    for (int i = 0; i < 5; ++i) g.press(Key::kUp);
+    says(after(Key::kLeft), "");  // It is the first already.
+    says(after(Key::kRight), "Balanced, 2 of 4");
+    says(after(Key::kDown), "Frame rate, Match display, 120, list");
+    says(after(Key::kReturn), "4 choices. Move up or down");
+    g.press(Key::kDown);
+    says(after(Key::kDown), "60, 2 of 4");
+    says(after(Key::kReturn), "Frame rate, 60, list");
+    says(after(Key::kE), "Controls, open, 2 of 6");
+
+    // The pointer reads what it rests on, but not everything on its way there.
+    g.point({900, 700}), g.run(1), words(g);
+    for (float y = 130; y < 540; y += 20) g.ui.handle({.what = InputEvent::What::kPointer, .at = {150, y}}), g.run(kFrame);
+    says(words(g), "");
+    g.run(0.5f);
+    says(words(g), "Credits, 6 of 6");
+
+    // Turning it off is the last thing said.
+    g.ui.show_settings(SettingsPage::kAccessibility);
+    g.run(1);
+    g.point({890, 725}), g.run(0.5f);
+    CHECK(words(g).ends_with("Read menus aloud, on, switch"), "its own switch");
+    says(after(Key::kMouseLeft), "Read menus aloud, off");
+    says(after(Key::kE), "");
+    g.point({150, 440}), g.press(Key::kMouseLeft), g.point({890, 725});
+    g.press(Key::kMouseLeft), g.run(0.5f);
+    says(words(g), "Read menus aloud, on, switch");
+}
+
+void typing_a_code_is_read_aloud() {
+    Game g;
+    g.ui.settings.read_aloud = true;
+    g.ui.open_friends(true);
+    g.run(1), words(g);
+    g.ui.enter_text("k"), g.run(0.1f);
+    CHECK(words(g) == "K", "a letter");
+    CHECK((g.press(Key::kDelete), words(g)) == "K, deleted", "and without it");
+    g.ui.enter_text(kCode), g.run(0.2f);
+    const std::string done = words(g);
+    CHECK(done == "The code is complete | Join, button" || done == "The code is complete", "'%s'", done.c_str());
+    g.open("friends-invite");
+    CHECK(words(g).find("K, 7, Q, F, then, 2, M, X, A, then") != std::string::npos, "the code to send");
+}
+
+void hunters_are_read_aloud() {
+    Game g;
+    g.ui.settings.read_aloud = true;
+    g.ui.profile.hunter = hunter_kinds[0].id;
+    g.open("hunters");
+    CHECK(words(g).starts_with("Choose your Hunter. All Hunters play the same."), "the screen");
+    for (size_t i = 1; i < hunter_kinds.size(); ++i) {
+        g.press(Key::kRight);
+        const HunterKind& h = hunter_kinds[i];
+        const std::string now = words(g);
+        CHECK(now.starts_with(h.name + ", " + place_of(int(i), int(hunter_kinds.size()))) && now.find(h.line) != std::string::npos && now.find(h.gloves) != std::string::npos, "'%s'", now.c_str());
+    }
+    g.press(Key::kReturn);
+    CHECK(words(g).starts_with("your Hunter, "), "choosing one");
+}
+
+void matches_are_read_aloud() {
+    const auto hears = [](Game& g, const char* wanted) {
+        const std::string now = words(g);
+        CHECK(now.find(wanted) != std::string::npos, "'%s' without '%s'", now.c_str(), wanted);
+    };
+    Game g;
+    g.ui.settings.read_aloud = true;
+    g.open("prop-hiding");
+    hears(g, "What will you be? 1, Wine barrel, chosen, Large, 180 health, Slow. 2, Amphora");
+    g.open("prop-popped");
+    hears(g, "You got popped. June found you as a cheese wheel.");
+    g.open("round-over");
+    hears(g, "Your team 3, other team 2. Last one standing: Ines, as a hay bale. Found by you. Swap sides. You hide next, in 5 seconds");
+    g.open("match-over");
+    hears(g, "Best hider: Kit. Hidden for 9 minutes 58 seconds");
+
+    // News, one at a time.
+    g.open("prop-hunt"), words(g);
+    HudState hud = g.match.hud();
+    const auto show = [&](float seconds) {
+        for (int i = 0; i < int(std::ceil(seconds / kFrame)); ++i) {
+            g.ui.update(kFrame, g.pixels, g.match.menu(), hud);
+            for (SpokenLine& l : g.ui.take_lines()) g.said.push_back(std::move(l));
+        }
+    };
+    show(1), words(g);
+    hud.prop.locked = true, show(0.1f);
+    CHECK(words(g) == "Locked", "locking");
+    hud.prop.health -= 20, show(0.1f), hud.prop.health -= 25, show(1);
+    CHECK(words(g) == "Hit. 135 health left", "two shots are one line");
+    hud.prop.whistle_in = 5, show(0.1f), hud.prop.whistle_in = 4, show(0.1f);
+    CHECK(words(g) == "You whistle in 5 seconds", "once for each whistle");
+    hud.feed.insert(hud.feed.begin(), {HudFeedRow::What::kPoppedProp, "Maya", "Kit", find_form("amphora"), false, 0}), show(0.5f);
+    CHECK(words(g) == "Maya found Kit, an amphora. 5 hiding", "who was found, once");
+    hud.seconds_left = 60, show(0.1f);
+    CHECK(words(g) == "1 minute left", "the clock");
+    hud.reconnecting = true, show(0.5f);
+    CHECK(words(g) == "Finding the server again", "trouble");
+
+    // Holding the scores reads them, and letting go ends it.
+    g.open("hunter-hunt"), words(g);
+    g.ui.handle({.what = InputEvent::What::kPress, .key = Key::kTab}), g.run(0.5f);
+    const std::string table = words(g);
+    for (const HudPlayer& p : g.match.hud().players) CHECK(table.find((p.you ? "You" : p.name) + ", ") != std::string::npos, "%s is not in the scores", p.name.c_str());
+    g.ui.handle({.what = InputEvent::What::kRelease, .key = Key::kTab}), g.run(0.1f);
+    CHECK(g.said.size() == 1 && g.said[0].at_once && g.said[0].text.empty(), "quiet again");
+
+    // A Hunter listens for whistles, so whatever can wait does.
+    g.open("hunter-whistle"), words(g);
+    hud = g.match.hud(), show(0.5f), words(g);
+    g.ui.notify("Hello"), show(0.5f);
+    CHECK(g.said.empty(), "'%s' over a whistle", words(g).c_str());
+    hud.sounds.clear(), show(0.1f);
+    CHECK(words(g).ends_with("Otto shot a decoy | Hello"), "everything after it");
+}
+
+// What a Hunter hears is what a Hunter sees, even if the match were to hand over more by mistake.
+void hunters_never_hear_a_living_props_form() {
+    for (const char* scene : {"hunter-hiding", "hunter-hunt", "hunter-whistle", "hunter-frenzy", "scoreboard"}) {
+        Game g;
+        g.ui.settings.read_aloud = true;
+        g.open(scene), words(g);
+        HudState told = g.match.hud();
+        for (HudPlayer& p : told.players)
+            if (p.team == Team::kProps && p.alive) p.form = find_form("wine-barrel"), p.health = 17;
+        told.sounds.clear();
+        std::string all;
+        for (int i = 0; i < 240; ++i) {
+            if (i == 60) g.ui.handle({.what = InputEvent::What::kPress, .key = Key::kTab});
+            if (i == 120) told.round += 1;  // Everything is read again.
+            g.ui.update(kFrame, g.pixels, g.match.menu(), told);
+            for (const SpokenLine& l : g.ui.take_lines()) all += l.text + " | ";
+        }
+        CHECK(all.size() > 50 && all.find("barrel") == std::string::npos && all.find("17") == std::string::npos, "%s: '%s'", scene, all.c_str());
+    }
+}
+
+// Whatever others made comes with its licence, and all of it can be written on the screen.
+void licences_are_complete() {
+    std::string error;
+    const std::vector<Credit> credits = read_credits(PH_CONTENT, error);
+    CHECK(error.empty(), "%s", error.c_str());
+    std::set<std::string> names;
+    for (const Credit& c : credits) {
+        CHECK(names.insert(c.name).second && !c.group.empty() && !c.by.empty() && !c.use.empty() && !c.licence.empty() && !c.url.empty(), "something is missing or double for %s", c.name.c_str());
+        // Only what is in the public domain may do without a text.
+        const bool free = c.licence.find("ublic domain") != std::string::npos;
+        std::string text;
+        for (const std::string& paragraph : c.text) text += paragraph + "\n";
+        CHECK(free ? c.text.size() == 2 && !c.text[0].empty() : text.size() > 500, "the licence of %s has %zu letters", c.name.c_str(), text.size());
+        for (const std::string& t : {c.name, c.by, c.use, c.licence, c.in_short, c.url, text})
+            for (size_t at = 0; at < t.size();) {
+                const uint32_t letter = next_character(t, at);
+                CHECK(letter == ' ' || letter == '\n' || atlas.has(Font::kBody, letter), "%s needs character %u", c.name.c_str(), letter);
+            }
+    }
+    CHECK(credits.size() >= 14, "only %zu are listed", credits.size());
+
+    // Everything can be reached with the keys, and read to its end.
+    Game g;
+    g.ui.credits = credits;
+    g.open("settings-credits");
+    std::set<size_t> pages;  // By how much is drawn on them.
+    g.point({600, 261}), g.press(Key::kMouseLeft);
+    for (size_t i = 0; i < credits.size(); ++i) {
+        if (i) g.press(credits[i].group == credits[i - 1].group ? Key::kDown : Key::kRight);
+        g.run(), pages.insert(g.ui.painter().shapes().size());
+    }
+    CHECK(pages.size() >= 10, "only %zu pages look different", pages.size());
+    for (int group = 0; group < 3; ++group) g.press(Key::kLeft);
+    g.run();
+    const std::vector<UiShape> top = g.ui.painter().shapes();
+    g.press(Key::kReturn), g.run(1);
+    CHECK(!same(top, g.ui.painter().shapes()), "Return does not turn the page");
+    g.press(Key::kReturn), g.run(1);
+    CHECK(top.size() == g.ui.painter().shapes().size(), "after the last page comes the first");
+}
+
 }  // namespace
 
 int main() {
@@ -410,21 +1046,44 @@ int main() {
     std::string error;
     CHECK(atlas.read(reinterpret_cast<const uint8_t*>(atlas_bytes.data()), atlas_bytes.size(), error), "%s", error.c_str());
     if (failures) return report();
+    hunter_kinds = load_hunter_kinds(PH_CONTENT, error);
+    CHECK(!hunter_kinds.empty(), "%s", error.c_str());
     every_letter_is_there();
     every_prop_has_a_picture();
+    pictures_have_the_size_the_catalogue_gives();
+    gloves_keep_their_ids();
     every_screen_draws();
     hunters_never_see_a_living_props_form();
     nothing_covers_your_prop();
     waiting_hunters_see_no_map();
     the_keyboard_reaches_everything();
     controller_reaches_everything();
+    gloves_can_be_worn();
+    hunters_take_turns_with_their_pictures();
+    choices_reach_the_match();
+    any_weapon_takes_any_finish();
+    menus_have_a_picture_behind();
     losing_focus_pauses();
+    teammates_can_be_muted();
+    talking_has_to_be_turned_on();
     codes_can_be_entered();
     inviting_shows_a_code();
     problems_are_shown_once();
+    a_hunter_can_be_chosen();
+    a_hunter_turns_and_comes_closer();
+    many_hunters_fit();
     settings_survive_saving();
     keys_never_clash();
+    licences_are_complete();
     quick_presses_count();
     actions_have_sounds();
+    signs_become_words();
+    everything_says_what_it_is();
+    only_who_wants_it_is_read_to();
+    menus_are_read_aloud();
+    typing_a_code_is_read_aloud();
+    hunters_are_read_aloud();
+    matches_are_read_aloud();
+    hunters_never_hear_a_living_props_form();
     return report();
 }

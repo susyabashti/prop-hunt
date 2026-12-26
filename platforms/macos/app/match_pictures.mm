@@ -4,8 +4,11 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdlib>
 #include <mutex>
+#include <optional>
 
+#import "app/chip_watch.h"
 #import "app/interface_host.h"
 #import "app/offscreen.h"
 #import "metal/renderer.h"
@@ -38,21 +41,35 @@ bool run_match(const std::vector<std::string>& args, int& code) {
         if (option(args, "--map", "") == map_folder(MapId(i))) map = MapId(i);
     const Team team = option(args, "--side", "hunter") == "prop" ? Team::kProps : Team::kHunters;
     const std::string content = content_folder(args);
+    const bool quick = pictures && has_option(args, "--quick");
 
+    Kit you;
+    you.outfit.hunter = option(args, "--hunter-is", "marshal");
+    you.outfit.gloves.id = option(args, "--gloves", "");
+    for (SkinChoice& s : you.outfit.weapons) s.id = option(args, "--finish", ""), s.wear = float(std::atof(option(args, "--wear", "0").c_str()));
+
+    const auto began = std::chrono::steady_clock::now();
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
     Scene scene;
     std::string error;
-    const std::unique_ptr<MatchScene> show = MatchScene::create(content, map, scene, error);
+    const std::unique_ptr<MatchScene> show = MatchScene::create(content, map, &you, scene, error);
     std::unique_ptr<Renderer> renderer;
     if (show) renderer = Renderer::create(device, [NSBundle.mainBundle URLForResource:@"shaders" withExtension:@"metallib"], scene, MTLPixelFormatBGRA8Unorm, error);
     if (!renderer) {
         fprintf(stderr, "%s\n", error.c_str());
         return true;
     }
+    const double loading = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
+    DrawOptions options;
+    if (!draw_options(args, options)) {
+        fprintf(stderr, "--quality must be balanced, high or ultra, and --scale from 0.25 to 1\n");
+        return true;
+    }
+    renderer->set_options(options);
     renderer->resize(w, h);
     std::unique_ptr<InterfaceHost> hud;
     if (!has_option(args, "--no-hud")) {
-        if (!(hud = InterfaceHost::create(device, MTLPixelFormatBGRA8Unorm, error))) {
+        if (!(hud = InterfaceHost::create(device, MTLPixelFormatBGRA8Unorm, content, error))) {
             fprintf(stderr, "%s\n", error.c_str());
             return true;
         }
@@ -65,6 +82,12 @@ bool run_match(const std::vector<std::string>& args, int& code) {
 
     std::mutex lock;
     std::vector<double> gpu, cpu, apart, game;
+    std::vector<std::pair<std::string, std::vector<double>>> moments;  // Those of `apart` after each picture that would be taken.
+    std::string moment = "start";
+    std::vector<std::string> slow;  // Frames that a player would notice.
+    int lost = 0;
+    std::optional<ChipWatch> watch;
+    if (bench) watch.emplace();
     double last_end = 0;
     uint64_t triangles = 0, shadow_triangles = 0;
     uint32_t draws = 0;
@@ -74,20 +97,35 @@ bool run_match(const std::vector<std::string>& args, int& code) {
         if (hud) hud->show(1 / 120.f, {float(w), float(h)}, {}, session.hud());
         // What the match itself took since the last frame was handed over.
         if (frames > 240) game.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - shown).count());
-        @autoreleasepool {
-            renderer->draw(scene, show->camera(), float(frames) / 120, target, nil, [&, frame = frames](const FrameTiming& t) {
+        // The renderer keeps things from frame to frame, such as shadows. A few frames of the same moment bring it up to date.
+        const int times = !quick ? 1 : picture ? 8 : frames % 16 == 0;
+        for (int i = 0; i < times; ++i) @autoreleasepool {
+            if (pictures) renderer->catch_up(scene);
+            renderer->draw(scene, show->camera(), float(frames) / 120, target, nil, [&, frame = frames, now = scene.daylight.weight(scene.daylight.target()) < 1 ? std::string("sun moving") : moment](const FrameTiming& t) {
                 std::lock_guard<std::mutex> hold(lock);
-                if (frame > 240) {
+                if (t.gpu_end <= 0) {  // The chip was started again, usually after another program's mistake.
+                    ++lost, last_end = 0;
+                    return;
+                }
+                if (frame > 240 && last_end > 0) {
                     gpu.push_back(t.gpu_ms);
                     cpu.push_back(t.cpu_ms);
                     apart.push_back((t.gpu_end - last_end) * 1000);
+                    if (apart.back() > 20 && slow.size() < 20) {
+                        char line[160];
+                        std::snprintf(line, sizeof line, "%s  %.0f ms, frame %d, %s", clock_at(t.gpu_end).c_str(), apart.back(), frame, now.c_str());
+                        slow.push_back(line);
+                    }
+                    auto same = std::find_if(moments.begin(), moments.end(), [&](const auto& m) { return m.first == now; });
+                    if (same == moments.end()) same = moments.insert(same, {now, {}});
+                    same->second.push_back(apart.back());
                     triangles = std::max(triangles, t.triangles);
                     shadow_triangles = std::max(shadow_triangles, t.shadow_triangles);
                     draws = std::max(draws, t.draws);
                 }
                 last_end = t.gpu_end;
             });
-            if (picture && pictures) {
+            if (picture && pictures && i + 1 == times) {
                 renderer->wait_until_idle();
                 NSString* path = [NSString stringWithFormat:@"%s/%s-%02d-%s.png", option(args, "--match-pictures", ".").c_str(), team == Team::kProps ? "prop" : "hunter", saved, picture];
                 if (save_png(device, target, path)) ++saved;
@@ -95,8 +133,9 @@ bool run_match(const std::vector<std::string>& args, int& code) {
             }
         }
         ++frames;
+        if (picture) moment = picture;
         shown = std::chrono::steady_clock::now();
-    }, error);
+    }, error, [&](const Scene& s, uint32_t image) { return renderer->in_full(s, image); });
     renderer->wait_until_idle();
     if (!played) {
         fprintf(stderr, "%s\n", error.c_str());
@@ -110,6 +149,13 @@ bool run_match(const std::vector<std::string>& args, int& code) {
         print_times("drawing", cpu);
         print_times("the match", game);
         printf("at most %.2f million triangles, %.2f million in shadows, %u draws\n", double(triangles) / 1e6, double(shadow_triangles) / 1e6, draws);
+        printf("Between frames, after each moment of the match:\n");
+        for (auto& [name, ms] : moments) print_times(("  " + name).c_str(), ms);
+        printf("%zu frames took more than 20 ms, and %d were lost\n", slow.size(), lost);
+        for (const std::string& s : slow) printf("  %s\n", s.c_str());
+        printf("Other programs on the graphics chip meanwhile:%s\n", watch->others().empty() ? " none" : "");
+        for (const auto& [program, seconds] : watch->others()) printf("  %-24s %5.1f s\n", program.c_str(), seconds);
+        printf("%.2f s to load, %.0f MB of graphics memory\n", loading, double(device.currentAllocatedSize) / 1048576);
     }
     code = 0;
     return true;

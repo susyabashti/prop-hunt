@@ -34,7 +34,7 @@ h1 { font-size: clamp(34px, 5.4vw, 56px); text-shadow: 0 3px 0 var(--ink), 0 0 1
 .seg button { border: 0; border-radius: 0; border-inline-start: 2px solid var(--ink); padding-inline: 14px; }
 .seg button:first-child { border: 0; }
 .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
-#caption { position: absolute; left: 50%; transform: translateX(-50%); bottom: 78px; width: max-content; max-width: calc(100% - 32px); padding: 8px 16px; border-radius: 12px; background: var(--ink); color: var(--paper); font-weight: 700; text-align: center; }
+#caption { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(var(--bar, 50px) + 28px); width: max-content; max-width: calc(100% - 32px); padding: 8px 16px; border-radius: 12px; background: var(--ink); color: var(--paper); font-weight: 700; text-align: center; }
 #names span { position: absolute; left: 0; top: 0; padding: 2px 9px; border-radius: 99px; background: rgb(43 29 22 / .84); color: var(--paper); font: 800 13px/1.4 var(--text); white-space: nowrap; pointer-events: none; will-change: transform; }
 #stick { position: absolute; left: 20px; bottom: 76px; width: 116px; height: 116px; border-radius: 50%; background: rgb(255 244 222 / .35); border: 2px solid rgb(43 29 22 / .5); touch-action: none; }
 #stick i { position: absolute; left: 33px; top: 33px; width: 46px; height: 46px; border-radius: 50%; background: var(--paper); border: 2px solid var(--ink); }
@@ -72,12 +72,13 @@ ul { margin: 8px 0 0; padding-inline-start: 20px; }
   #stage { min-height: 560px; height: 86vh; }
   .seg button { padding-inline: 5px; font-size: 13px; }
   #names { visibility: hidden; }      /* They would cover the model. The pictures further down have them. */
-  #caption { bottom: 128px; }
+  #caption { bottom: calc(var(--bar, 100px) + 28px); }
   #stick { bottom: 132px; }
   #jump { bottom: 152px; }
   #stage:has(#stick:not([hidden])) #caption { bottom: 262px; }
   #spots { max-width: 100%; overflow-x: auto; scrollbar-width: none; }      /* More places than fit side by side: swipe. */
   #spots button { flex: none; padding-inline: 12px; white-space: nowrap; }
+  #spots ~ button { padding-inline: 11px; font-size: 14px; }
 }
 
 /* The finished map's page. */

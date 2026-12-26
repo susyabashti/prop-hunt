@@ -42,7 +42,7 @@ std::vector<MenuSounds::Sound> MenuSounds::update(const Frame& frame, float seco
     // Some buttons do something that has a sound of its own.
     for (const Request& r : frame.asked) {
         if (r.what == Request::What::kReady) did = r.value ? "ready" : "not-ready";
-        if (r.what == Request::What::kLoadoutChanged && r.value) did = r.value == 2 ? "equip-finish" : "equip-weapon";
+        if (r.what == Request::What::kLoadoutChanged && r.value) did = r.value == 3 ? "equip-gloves" : r.value == 2 ? "equip-finish" : "equip-weapon";
     }
 
     std::vector<Sound> sounds;

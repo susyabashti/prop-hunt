@@ -167,7 +167,9 @@ def slope(k, foot, top, x0, x1, windows=(), rows=.27):
         turn = [[0, 1, 2], [0, 2, 3]] if np.dot(n, out) < 0 else [[0, 2, 1], [0, 3, 2]]
         k.mesh.put("planks:dark", c, [-out] * 4, uv, turn)
         c = [p + out * .16 for p in c]
-        k.mesh.put("far:roof", c, [out] * 4, uv, [t[::-1] for t in turn])
+        if t1 == 1:                                                 # Both outer sides meet above the ridge.
+            c[2:] = [p + d * .16 * abs(d[1] / d[2]) for p in c[2:]]
+        k.mesh.put(OUTSIDE, c, [out] * 4, uv, [t[::-1] for t in turn])
     lo, hi = SKYLIGHT
     edges = [x0, *[e for w in windows for e in w], x1]
     cuts = lambda u, v: np.linspace(u, v, max(1, math.ceil((v - u) / 7.9)) + 1)
@@ -190,23 +192,39 @@ def slope(k, foot, top, x0, x1, windows=(), rows=.27):
             k.face(c if np.dot(np.cross(c[1] - c[0], c[2] - c[0]), out) < 0 else c[::-1], "clear")
 
 
-def gable_wall(k, z, face, half, foot, under, wall):
-    """The top of a wall across the hall, from height `foot` up to its roof."""
+# The game draws the side of a face that it looks at, and leaves out the other one. That goes for shadows too, where it
+# looks from the sun. So a wall or a roof that is only seen from inside needs a plain outer side as well, or the sun
+# shines through it.
+OUTSIDE = "far:roof"
+
+
+def _outer(c, deep):
+    """The corners of a wall's outer side. Its top reaches past the outer side of the roof."""
+    return c - deep + np.array([(0, 0, 0), (0, 0, 0), (0, .4, 0), (0, .4, 0)])
+
+
+def gable_wall(k, z, face, half, foot, under, wall, deep=.4):
+    """The top of a wall across the hall, from height `foot` up to its roof. Its outer side is `deep` behind it."""
     size = P.metres(wall)
     x = np.linspace(-half, half, 13)
     for a, b in zip(x, x[1:]):
         c = np.array([(a, foot, z), (b, foot, z), (b, under(b), z), (a, under(a), z)])
         uv = np.stack([c[:, 0] * face / size, 1 - c[:, 1] / size], 1)
-        k.mesh.put(wall, c, [(0, 0, face)] * 4, uv, [[0, 1, 2], [0, 2, 3]] if face > 0 else [[0, 2, 1], [0, 3, 2]])
+        turn = [[0, 1, 2], [0, 2, 3]] if face > 0 else [[0, 2, 1], [0, 3, 2]]
+        k.mesh.put(wall, c, [(0, 0, face)] * 4, uv, turn)
+        if deep:
+            k.mesh.put(OUTSIDE, _outer(c, (0, 0, face * deep)), [(0, 0, -face)] * 4, uv, [t[::-1] for t in turn])
 
 
-def side_wall(k, x, face, a, b, foot, wall):
+def side_wall(k, x, face, a, b, foot, wall, deep=.4):
     if max(a[1], b[1]) <= foot + .01:
         return
     size = P.metres(wall)
     c = np.array([(x, foot, a[2]), (x, foot, b[2]), (x, max(b[1], foot), b[2]), (x, max(a[1], foot), a[2])])
     uv = np.stack([-c[:, 2] * face / size, 1 - c[:, 1] / size], 1)
-    k.mesh.put(wall, c, [(face, 0, 0)] * 4, uv, [[0, 2, 1], [0, 3, 2]] if face > 0 else [[0, 1, 2], [0, 2, 3]])
+    turn = [[0, 2, 1], [0, 3, 2]] if face > 0 else [[0, 1, 2], [0, 2, 3]]
+    k.mesh.put(wall, c, [(face, 0, 0)] * 4, uv, turn)
+    k.mesh.put(OUTSIDE, _outer(c, (face * deep, 0, 0)), [(-face, 0, 0)] * 4, uv, [t[::-1] for t in turn])
 
 
 # ---------------------------------------------------------------- railings
@@ -354,12 +372,12 @@ def drawers_in(k, w, h, d):
             knob(k, x, y, d / 2 - .022, .014)
 
 
-def post(k, w, h, d, s=None, body="hewn", ends="oak"):
+def post(k, w, h, d, s, body="hewn", ends="oak"):
     k.block((w, h, d), (0, h / 2, 0), body, .03, skip="-y", grain="y", wonk=.03)
     k.block((w + .07, .16, d + .07), (0, .08, 0), ends, .02, skip="-y", grain="x")
     k.block((w + .10, .09, d + .10), (0, h - .045, 0), ends, .02, grain="x")
-    for yaw in (0, 180):
-        with k.placed(yaw=yaw + 90):
+    for yaw in s["braces"]:
+        with k.placed(yaw=yaw):
             k.beam((0, h - .62, w * .3), (0, h - .06, w * .3 + .50), .11, .13, body, .02)
 
 
@@ -378,7 +396,7 @@ def bunting(k, a, b, sag, n):
         out = np.cross(d, (0, 1, 0))
         q = np.array([c - d * .15, c + d * .15, c - (0, .36, 0) + out * lean])
         for s in (1, -1):
-            k.face((q if s > 0 else q[::-1]) + np.cross(q[1] - q[0], q[2] - q[0]) * 0 - out * .002 * s, ("cherry", "paper", "plush", "sun")[i % 4])
+            k.face((q if s > 0 else q[::-1]) + np.cross(q[1] - q[0], q[2] - q[0]) * 0 - out * .002 * s, ("cherry", "paper", "plush", "sun")[i % 4], slack=(0, 0, .12))
 
 
 def draw(k, what, s, ink):

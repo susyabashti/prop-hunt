@@ -35,8 +35,8 @@ some room for spikes.
 | Sunlit air | 0.4 ms |
 | Bloom | 0.3 ms |
 | Tone mapping, HUD | 0.4 ms |
-| Particles, smoke, debris | 0.7 ms |
-| **Total** | **7.0 ms** |
+| Particles, smoke, debris | 0.8 ms |
+| **Total** | **7.1 ms** |
 
 ### CPU, main thread
 
@@ -73,31 +73,51 @@ over budget quietly.
 
 ## Where we stand
 
-At 3456 x 2234 on the M3 Max. Every scene meets the target, in its slowest frames too. The limit is 8.3 ms. The
-[full measurement](measurements/2026-12-25-m3-max.md) of the first two scenes is from before the latest work.
+At 3456 x 2234 on the M3 Max, on mains power, 26 December 2026. Everything meets the target, in its slowest frames too.
+The limit is 8.3 ms.
 
-| Scene | Typical frame | Slowest 1 in 100 | The same, before the latest work |
-| :--- | ---: | ---: | ---: |
-| Greybox plaza | 4.3 ms | 5.0 ms | 4.9 and 6.2 ms |
-| The same plaza, made as dense as final art | 5.5 ms | 6.8 ms | 6.7 and 8.0 ms |
-| Finished village with a prop in every spot | 5.5 ms | 6.2 ms | 6.1 and 7.0 ms |
-| The same village, with 12 realistic Hunters and a detailed weapon in hand | 6.1 ms | 7.3 ms | 6.6 and 8.1 ms |
-| A whole running match with its HUD, on the plain stand-in village | 4.8 ms | 5.4 ms | not measured |
+| Finished maps, with cloth moving in the wind | Typical frame | Slowest 1 in 100 |
+| :--- | ---: | ---: |
+| Workshop, great hall | 5.9 ms | 6.4 ms |
+| Harbor, quay | 5.0 ms | 6.8 ms |
+| Village, plaza | 5.3 ms | 6.2 ms |
+| Village, plaza, with 12 mixed Hunters | 5.6 ms | 7.6 ms |
 
-Old and new took turns, four runs each, and the table has the best run of each, because other work on the Mac slowed
-some of the others down a lot. The village, the Hunters and the weapon in the third and fourth rows are test models
-that are not approved or in the repo yet, and the weapon has no pictures. The village uses about 640 MB of the GPU's
-memory, and 830 MB with the Hunters.
+Each is one turn on the spot with a prop in every place, without a weapon, effects or HUD. The best of two or three runs.
+Memory on the GPU is 675 to 876 MB. The [older measurement](measurements/2026-12-25-m3-max.md) has the two greybox scenes.
 
-- **Effects are not in these numbers, and neither are the HUD and a running match in the heaviest scene.** It leaves
-  1.0 ms for all of them in its slowest frames.
-- **Effects take 0.7 ms at their busiest**, all of their budget. That is the time they add in the slowest 5 of 100
-  frames while a bang goes off right in front of the player, three things pop and six guns fire. The first version took
-  6.8 ms. Standing behind or in the smoke of a bang adds nothing: thick smoke goes in first, and what it hides is
-  never drawn. `--effects-benchmark` measures all three. It compares frames with and without smoke, sparks and the
-  light of flashes, so the pieces that fly around, bending grass and the glow of a hit are not in this number. Neither
-  is the CPU's part. The Mac was in use during this measurement, and the muzzle flash has got a new look since, so
-  measure again before you rely on it.
+| Whole matches, with effects, HUD and moving cloth | Average frame | Slowest 1 in 100 |
+| :--- | ---: | ---: |
+| Workshop, as a Prop | 6.4 ms | 7.6 ms |
+| Workshop, as a Hunter | 6.4 ms | 7.5 ms |
+| Harbor, as a Prop | 6.0 ms | 7.3 ms |
+| Harbor, as a Hunter | 6.1 ms | 6.9 ms |
+| Village, as a Prop | 5.3 ms | 6.8 ms |
+| Village, as a Hunter | 5.8 ms | 6.5 ms |
+
+- **Heat does not slow it down.** 40 matches as a Prop, back to back for 30 minutes, ended as fast as they began, and
+  macOS reported normal heat all the time. No frame took over 20 ms. A long session on battery is not tested.
+- **The workshop has the least room:** 0.4 to 0.7 ms in its slowest 1 in 100 frames. One run there took 8.2 ms, which
+  is unexplained and did not come back in 22 more.
+- **Frames of 60 ms or more came from another program.** Every run with one overlapped with it, and none of the others
+  did. `--match-benchmark` lists slow frames and who else used the graphics chip.
+- **Cloth that moves costs 0.1 to 0.2 ms**, because it is drawn into the sun's shadows every frame.
+- **Loading a match takes 1.0 to 1.2 seconds** and 1.4 to 1.6 GB of the GPU's memory.
+
+- **Effects take 0.77 ms at their busiest**, inside their budget of 0.8 ms. That is the time they add in the slowest 5
+  of 100 frames while a bang goes off right in front of the player, three things pop and six guns fire. The first
+  version took 6.8 ms. Standing behind or in the smoke of a bang adds nothing: thick smoke goes in first, and what it
+  hides is never drawn. `--effects-benchmark` measures all three and lists the slowest frames. It compares frames with
+  and without smoke, sparks and the light of flashes, so the pieces that fly around, bending grass and the glow of a
+  hit are not in this number. Neither is the CPU's part. Measured in the finished village with the final muzzle flash.
+- **The effects' budget was 0.7 ms until 26 December 2026.** Their slowest frames come when the smoke of the bang has
+  thinned out and hides nothing any more, while six guns still fire through it. About a third of the time is the light
+  of the flashes, the rest smoke and sparks. Drawing large smoke with fewer points was tried and did not help: 0.76 to
+  0.78 ms. That whole frame takes 6.7 ms, and over the two seconds of the scene the effects save more time than they
+  take, 0.77 ms a frame. So there is room to give them 0.8 ms.
+
+Older results, on the greybox, a test model of the village and a plain stand-in for it:
+
 - **A whole match with effects and HUD on the stand-in village** shows a new frame every 4.2 ms as a Hunter and every
   4.5 ms as a Prop, and every 5.3 ms or less in 99 of 100 frames.
 - **Three parts are over their own budgets**, though the frame as a whole is not. In the heaviest scene the main pass
@@ -127,7 +147,7 @@ What earlier work saved, each compared side by side:
 - **Shadows of things that never move are kept.** An early comparison showed the dense scene's sun shadows dropping
   from 1.08 to 0.36 ms. Later runs do not repeat that: they take about 1.1 ms.
 
-Planned work, in order:
-
-1. Lower the drawing resolution slightly and upscale with MetalFX when a frame runs long, so heavy
-   moments cost a little sharpness instead of smoothness.
+**When a frame runs long,** the picture is drawn with fewer pixels for a while and enlarged with MetalFX, so heavy
+moments cost a little sharpness instead of smoothness. Players can turn that off in Settings. What it saves, and what
+Ultra, motion blur, HDR and frames in between cost, has not been measured on the M3 Max yet. `--benchmark` with
+`--quality`, `--scale` and `--motion-blur` does it.

@@ -57,6 +57,7 @@ inline float3& operator*=(float3& a, float s) { return a = a * s; }
 using std::abs;
 using std::exp2;
 using std::floor;
+using std::log2;
 using std::pow;
 using std::sqrt;
 
@@ -96,6 +97,7 @@ inline float3 normalize(float3 v) {
     return l > 0 ? v / l : v;
 }
 inline float radians(float degrees) { return degrees * (kPi / 180.f); }
+inline float degrees(float radians) { return radians * (180.f / kPi); }
 
 struct Aabb {
     float3 lo, hi;

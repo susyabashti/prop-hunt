@@ -8,6 +8,7 @@
 #include "assets/model.h"
 #include "assets/simplify.h"
 #include "core/json.h"
+#include "render/cloth.h"
 #include "render/pack.h"
 
 namespace ph {
@@ -303,6 +304,7 @@ private:
             const Json &surface = pbr["metallicRoughnessTexture"], &occlusion = j["occlusionTexture"];
             const bool shares = occlusion && occlusion["index"].as_index() == surface["index"].as_index();
             g.image_use = {j["normalTexture"]["scale"].as_float(1), shares ? occlusion["strength"].as_float(1) : 0.f, m.cutout ? j["alphaCutoff"].as_float(0.5f) : 0.f, 0};
+            g.pattern.w = m.cutout && !m.two_sided ? 1.f : 0.f;
             if (occlusion && !shares) return fail("Material " + quoted(m.name) + " keeps occlusion apart from roughness and metalness. Put all three in one image");
             if (!image(pbr["baseColorTexture"], true, g.colour_image) || !image(surface, false, g.surface_image) || !image(j["normalTexture"], false, g.normal_image) ||
                 !image(j["emissiveTexture"], true, g.glow_image))
@@ -358,7 +360,7 @@ private:
         const std::string name = quoted(mesh["name"].text);
         if (p["mode"] && p["mode"].as_index() != 4) return fail("Mesh " + name + " is not made of triangles");
         const Json& attributes = p["attributes"];
-        std::vector<float> position, normal, uv, tangent, joints, weights, zone;
+        std::vector<float> position, normal, uv, tangent, joints, weights, zone, slack;
         if (!numbers(attributes["POSITION"], 3, -1, position)) return false;
         const int64_t count = int64_t(position.size() / 3);
         std::vector<uint32_t> corners;
@@ -371,6 +373,7 @@ private:
         if (attributes["TEXCOORD_0"] && !numbers(attributes["TEXCOORD_0"], 2, count, uv)) return false;
         if (attributes["TANGENT"] && !numbers(attributes["TANGENT"], 4, count, tangent)) return false;
         if (attributes["_ZONE"] && !numbers(attributes["_ZONE"], 4, count, zone)) return false;
+        if (attributes["_SLACK"] && !numbers(attributes["_SLACK"], 1, count, slack)) return false;
         if (attributes["JOINTS_1"]) return fail("Mesh " + name + " has more than 4 bones pulling on one vertex");
         if (attributes["JOINTS_0"] && attributes["WEIGHTS_0"]) {
             if (!numbers(attributes["JOINTS_0"], 4, count, joints) || !numbers(attributes["WEIGHTS_0"], 4, count, weights)) return false;
@@ -383,7 +386,7 @@ private:
         if (tangent.empty()) along = tangents(position, normal, uv, corners, from);
         else
             for (size_t i = 0; i < tangent.size(); i += 4) along.push_back({tangent[i], tangent[i + 1], tangent[i + 2], tangent[i + 3]});
-        add_copies(position, 3, from), add_copies(normal, 3, from), add_copies(uv, 2, from), add_copies(joints, 4, from), add_copies(weights, 4, from), add_copies(zone, 4, from);
+        add_copies(position, 3, from), add_copies(normal, 3, from), add_copies(uv, 2, from), add_copies(joints, 4, from), add_copies(weights, 4, from), add_copies(zone, 4, from), add_copies(slack, 1, from);
         const size_t n = position.size() / 3;
 
         ModelPart out;
@@ -401,6 +404,14 @@ private:
             out_.vertices.push_back({at.x, at.y, at.z, pack_direction(three(normal, i)), pack_tangent(along[i].xyz(), along[i].w), uv.empty() ? 0 : uv[i * 2], uv.empty() ? 0 : uv[i * 2 + 1]});
         }
         out_.indices.insert(out_.indices.end(), corners.begin(), corners.end());
+        out.cloth = !slack.empty();
+        float loosest = 0;
+        for (size_t i = 0; i < slack.size(); ++i) {
+            uint32_t& packed = out_.vertices[out.mesh.base_vertex + i].tangent;
+            packed = pack_slack(packed, slack[i]);
+            loosest = max(loosest, std::fabs(slack[i]));
+        }
+        out.bounds = {out.bounds.lo - float3(loosest * PH_CLOTH_MOST), out.bounds.hi + float3(loosest * PH_CLOTH_MOST)};
         if (!zone.empty()) {
             out_.zones.resize(out.mesh.base_vertex, 0);  // Parts before this one may have none.
             for (size_t i = 0; i < n; ++i) out_.zones.push_back(uint8_t(clamp(zone[i * 4], 0, 255)));
@@ -639,6 +650,7 @@ private:
             if (length > 0 && length <= 600) clip.length = length;
             for (const Json& e : extras["events"].items) clip.events.push_back({clamp(e["time"].as_float(0), 0, clip.length), e["name"].text});
             std::stable_sort(clip.events.begin(), clip.events.end(), [](const ClipEvent& a, const ClipEvent& b) { return a.time < b.time; });
+            for (const Json& f : extras["faces"].items) clip.faces.push_back({f["name"].text, clamp(f["start"].as_float(0), 0, clip.length), clamp(f["end"].as_float(0), 0, clip.length)});
             out_.clips.push_back(std::move(clip));
         }
         return true;

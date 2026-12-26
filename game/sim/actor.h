@@ -26,6 +26,7 @@ enum Button : uint16_t {
     kFlash = 1 << 10,
     kTurnLeft = 1 << 11,
     kTurnRight = 1 << 12,
+    kTakenOver = 1 << 14,            // Not a key. The view that comes with it holds what the player pulled back. See take_over().
 };
 
 // What a player asked for during one step. Stored exactly as it is sent, so both ends agree.
@@ -63,8 +64,10 @@ struct Actor {
     float inspect_for = 0;
     float aim = 0;                   // 0 hip to 1 aimed.
     float2 kicked;                   // How far recoil has moved the view, in degrees: up, right.
+    float2 kicking;                  // What is still to come of the last shots. A kick takes a few steps.
+    float2 countered;                // How much of `kicked` the player has pulled back. That much does not settle.
     float shot_heat = 0;             // Extra spread from firing, in degrees.
-    uint16_t burst = 0;              // Shots since the gun last came to rest.
+    uint16_t burst = 0;              // Shots since the gun last came to rest. Counts down again once it is let go.
     float since_shot = 10;           // Seconds.
     uint16_t shots = 0;              // This life. Seeds the scatter.
     float blind = 0, slowed = 0;     // Seconds left.
@@ -74,7 +77,8 @@ struct Actor {
     int16_t form = -1;
     Quat turn;
     bool locked = false;
-    bool lock_waiting = false;       // Asked to lock in the air. Happens on landing.
+    bool lock_waiting = false;       // Asked to lock where it cannot. Happens on landing.
+    bool hung = false;               // Has locked in mid-air since it last stood on something. It can only do so once.
     Pose rest;                       // Where a locked Prop settles.
     bool chosen = false;             // Has picked a starting form.
     int8_t changes = 0, decoys = 0, flashes = 0;
@@ -162,6 +166,11 @@ Eye prop_eye(const Actor& actor, const Solids& solids);
 // How far a camera can go from here before it meets a part of the map. `way` has length 1.
 float clear_way(const Solids& solids, float3 from, float3 way, float far);
 float3 look_towards(float yaw, float pitch);
+// Whoever pulls a climbing weapon back down looks further down than the picture shows. Once the shooting is over, this moves
+// that difference from the recoil into the player's own view, and nothing changes on screen. Call it before every step
+// with where the player looks, and add what it returns to the buttons of that step. It goes on saying so at rest, because
+// the message that says it first may get lost.
+uint16_t take_over(const Actor& actor, float& yaw, float& pitch);
 
 // The form under a Prop's aim point that it may copy, or -1.
 int form_in_sight(const Actor& actor, const StepAround& around);
@@ -169,6 +178,7 @@ int form_in_sight(const Actor& actor, const StepAround& around);
 // How far along the reload is, from 0 to 1. When loading shell by shell, how far along this shell is.
 float reload_done(const Actor& actor);
 float spread_now(const Actor& actor);
+float steadiness(const Actor& actor);  // Kicks are multiplied by this.
 // The direction of one pellet of a shot.
 float3 pellet_direction(float3 direction, float spread_degrees, uint32_t seed, int pellet);
 

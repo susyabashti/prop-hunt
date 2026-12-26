@@ -2,8 +2,11 @@
 // in sim/.
 #pragma once
 #include <span>
+#include <string>
+#include <string_view>
 #include <vector>
 
+#include "assets/skin.h"
 #include "sim/forms.h"
 #include "sim/weapons.h"
 #include "ui/draw.h"
@@ -12,17 +15,36 @@ namespace ph {
 
 struct PictureFile {
     PictureId slot;
-    const char* file;           // In content/ui/pictures, or drawn during the build for a form.
+    std::string file;           // In content/ui/pictures, or drawn during the build for a form.
     float width, height;        // Its proportions.
 };
 std::span<const PictureFile> picture_files();
+// The pictures of gloves that show one Hunter: their own pair, and every pair around a weapon with their arms. Only the
+// chosen Hunter's are ever on show, so they take the slots of the one before. Empty for a Hunter without any.
+std::vector<PictureFile> pictures_of_hunter(std::string_view hunter);
 constexpr PictureId kNoPicture = 0;
+constexpr PictureId kMenuPicture = 4;  // The village plaza behind the menus.
+// For choosing a Hunter. These count back from the last slot.
+constexpr PictureId kHunterOnShow = PH_UI_PICTURE_SLOTS - 1;    // As large as the screen, and drawn anew for every frame. See play/hunter_stage.h.
+constexpr PictureId kHunterFaces = PH_UI_PICTURE_SLOTS - 2, kHunterGloves = PH_UI_PICTURE_SLOTS - 3;  // One of each Hunter, all in one picture.
+constexpr PictureId kHunterPlace = PH_UI_PICTURE_SLOTS - 4, kHunterPlaceSoft = PH_UI_PICTURE_SLOTS - 5;  // Behind them, and the same out of focus.
+constexpr int kHuntersAcross = 8;                                // In those pictures. Then follows the next row.
+inline const float2 kHunterFaceSize = {384, 346}, kHunterGloveSize = {252, 204};  // Of one of them, in pixels.
 PictureId map_picture(MapId map);
 PictureId form_picture(int form);
 PictureId weapon_picture(int weapon);
-PictureId finish_picture(int finish);
+SkinChoice skin_choice(int finish, float wear);  // For the armory. -1 is a plain weapon.
+PictureId finish_picture(int finish);     // On the weapon that Finish names.
+PictureId weapon_picture(int weapon, int finish);  // With that finish, or plain when there is no picture of the two together.
+// -1 is this Hunter's own pair. See pictures_of_hunter: not every Hunter has a picture of it, or of any pair in their hands.
+PictureId glove_picture(int glove, std::string_view hunter);
+PictureId glove_picture_in_hand(int glove, std::string_view hunter);  // The same pair around a weapon, cut off at the right and at the bottom.
 // The largest rectangle with the picture's proportions inside `room`.
 Rect fit(PictureId picture, Rect room);
+// One Hunter's piece of kHunterFaces or kHunterGloves, which hold `hunters` of them of this size, cut to fill `room`.
+float4 hunter_piece(int hunter, int hunters, float2 size, float2 room);
+// The part of the picture that fills a room of this size, cut evenly on both sides. As left, top, right and bottom, 0 to 1.
+float4 fill_part(PictureId picture, float2 room);
 
 const char* form_name(int form);         // Short enough for a card. "Prop" when unknown.
 const char* form_with_article(int form); // "a hay bale", for sentences.
@@ -36,11 +58,11 @@ struct WeaponCard {
 const WeaponCard& weapon_card(int weapon);
 const std::vector<int>& weapons_for(WeaponSlot slot);  // Indexes into weapon_table(), in the order to show them.
 
-// Painted and treated looks for one weapon.
+// Painted and treated looks. Any weapon can have any of them.
 struct Finish {
     const char* id;
     const char* name;
-    const char* weapon;
+    const char* weapon;                  // The one in its picture, by id.
     const char* sort;                    // "hand-painted mural"
     const char* about;
     Colour tray;                         // Behind its picture.
@@ -48,13 +70,27 @@ struct Finish {
 std::span<const Finish> finish_table();
 int find_finish(std::string_view id);    // -1 when there is none.
 
+// Painted and treated gloves. Any Hunter can wear any pair.
+struct Glove {
+    const char* id;
+    const char* name;
+    const char* cut;                     // "Field glove"
+    const char* sort;                    // "custom paint job"
+    const char* about;
+    Colour tray;
+};
+std::span<const Glove> glove_table();
+int find_glove(std::string_view id);     // -1 when there is none. Also what Profile calls the Hunter's own pair.
+
 struct Condition {
     const char* name;
     const char* about;
+    const char* about_gloves;
     float wear;                          // 0 factory new to 1 battle-scarred.
 };
 constexpr int kConditionCount = 4;
 extern const Condition kConditions[kConditionCount];
-const char* condition_name(float wear);
+int condition_of(float wear);            // Into kConditions.
+inline const char* condition_name(float wear) { return kConditions[condition_of(wear)].name; }
 
 }  // namespace ph

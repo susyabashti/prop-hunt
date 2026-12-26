@@ -1,8 +1,9 @@
-// The five pages of Settings.
+// The pages of Settings.
 #include <algorithm>
 #include <cstdio>
 
 #include "ui/interface.h"
+#include "ui/spoken.h"
 
 namespace ph {
 
@@ -21,6 +22,7 @@ void Interface::row(float x, float y, float width, std::string_view label, std::
 void Interface::toggle_row(float x, float y, float width, std::string_view label, std::string_view note, bool& value, bool line) {
     row(x, y, width, label, note, line);
     value = ui_.toggle(Ui::id(label), x + width - 72, y + 18, value);
+    ui_.name(Ui::id(label), label, note);
 }
 
 void Interface::slider_row(float x, float y, float width, std::string_view label, std::string_view note, float& value, float low, float high, float step, float track, const char* format, float shown,
@@ -31,21 +33,28 @@ void Interface::slider_row(float x, float y, float width, std::string_view label
     char text[24];
     std::snprintf(text, sizeof text, format, double(value * shown));
     ui_.paint.text(text, x + width, middle - 11, display(20).at(Align::kRight));
+    ui_.name(Ui::id(label), label, note), ui_.value(Ui::id(label), text);
 }
 
 int Interface::choice_row(float x, float y, float width, std::string_view label, std::string_view note, const std::vector<std::string_view>& options, int value, bool line, float text, float height) {
     row(x, y, width, label, note, line, height);
-    return ui_.choice(Ui::id(label), x + width, y + (height - 2) * 0.5f - 24, 48, options, value, text, Align::kRight);
+    const int now = ui_.choice(Ui::id(label), x + width, y + (height - 2) * 0.5f - 24, 48, options, value, text, Align::kRight);
+    ui_.name(Ui::id(label), label, note);
+    return now;
 }
 
-void Interface::list_button(WidgetId id, Rect r, const std::vector<std::string>& options, int& value) {
+void Interface::list_button(WidgetId id, Rect r, std::string_view label, const std::vector<std::string>& options, int& value) {
     Painter& p = ui_.paint;
     const Press press = ui_.press(id, r);
     ui_.button_face(r, press, {.radius = 14, .lip = 3});
     const float y = r.y + press.raise * 0.6f;
     ui_.text_within(options[size_t(std::clamp(value, 0, int(options.size()) - 1))], r.x + 21, y + 13, r.w - 64, body(16));
     p.icon("arrow-down", {r.right() - 35, y + 15, 18, 18}, kInk);
-    if (press.clicked) list_ = {id, r, options, &value, 0};
+    ui_.name(id, label), ui_.value(id, options[size_t(std::clamp(value, 0, int(options.size()) - 1))]), ui_.kind(id, "list");
+    if (press.clicked) {
+        list_ = {id, r, options, &value, 0};
+        speak(count_of(int(options.size()), "choice", "choices") + ". Move up or down", true);
+    }
 }
 
 void Interface::key_row(float y, std::string_view label, std::initializer_list<Action> actions, std::string_view keyboard, std::string_view pad, bool line) {
@@ -61,6 +70,7 @@ void Interface::key_row(float y, std::string_view label, std::initializer_list<A
     for (Action a : actions) {
         const KeyPair& k = settings.bindings[size_t(a)];
         for (const bool controller : {false, true}) {
+            if (controller && !pad.empty()) continue;  // A stick, which has only this one use.
             const Key key = controller ? k.pad : k.keyboard;
             const bool waiting = waiting_ == a && waiting_second_ == controller;
             const char* text = waiting ? "Press a key" : key == Key::kNone ? "Not set" : label_of(key, ui_.brand);
@@ -79,6 +89,10 @@ void Interface::key_row(float y, std::string_view label, std::initializer_list<A
                 p.pop();
                 if (press.hover > 0.01f) p.fill(r, (controller ? kPaper : kSun).with(0.35f * press.hover), 8);
             }
+            if (ui_.wants_words(id)) {
+                ui_.name(id, std::string(actions.size() > 1 ? name_of(a) : label) + (controller ? ", on a controller" : ""));
+                ui_.value(id, waiting ? "Press the new key now, or Escape to keep the old one" : spoken_key(text));
+            }
             at += 6;
             if (press.clicked) waiting_ = a, waiting_second_ = controller;
         }
@@ -94,10 +108,12 @@ void Interface::graphics_page() {
     const std::string note = "Automatic suits your " + menu_.computer;
     s.quality = choice_row(326, 142, 600, "Quality", note, {"Automatic", "Balanced", "High", "Ultra"}, s.quality);
     row(326, 220, 600, "Frame rate", {});
-    list_button(Ui::id("frame-rate"), {706, 234, 220, 48}, {"Match display, " + std::to_string(menu_.displays_hz), "60", "90", "120"}, s.frame_rate);
-    s.upscaling = choice_row(326, 298, 600, "Upscaling", "Draws fewer pixels and sharpens them", {"Off", "Quality", "Speed"}, s.upscaling);
-    toggle_row(326, 376, 600, "In-between frames", "Smoother motion, slightly slower aim", s.frames_between);
-    toggle_row(326, 454, 600, "HDR", "Brighter sun and glints on displays that support it", s.hdr);
+    list_button(Ui::id("frame-rate"), {706, 234, 220, 48}, "Frame rate", {"Match display, " + std::to_string(menu_.displays_hz), "60", "90", "120"}, s.frame_rate);
+    static constexpr const char* kUpscaling[] = {"Always draws every pixel", "Fewer pixels, only when it gets busy", "Always fewer pixels, then sharpened"};
+    s.upscaling = choice_row(326, 298, 600, "Upscaling", kUpscaling[s.upscaling], {"Off", "Quality", "Speed"}, s.upscaling);
+    const std::string cannot = "Your " + menu_.computer + " cannot make them";
+    toggle_row(326, 376, 600, "In-between frames", menu_.can_make_frames ? "Smoother motion, slightly slower aim" : cannot, s.frames_between);
+    toggle_row(326, 454, 600, "HDR", menu_.display_is_bright ? "Brighter sun and glints on displays that support it" : "This display cannot go brighter than white", s.hdr);
     slider_row(326, 532, 600, "Field of view", {}, s.field_of_view, 80, 110, 1, 230, "%.0f°");
     toggle_row(326, 610, 600, "Motion blur", {}, s.motion_blur);
     slider_row(326, 688, 600, "Camera shake", {}, s.camera_shake, 0, 1, 0.05f, 230, "%.0f%%", 100, false);
@@ -113,7 +129,7 @@ void Interface::graphics_page() {
     }
     ui_.paper({980, 568, 420, 142});
     p.text("Tuned for your " + menu_.computer, 1006, 589, display(24));
-    p.paragraph("Automatic holds a steady frame rate first, then adds shadow, reflection and texture detail with whatever power is left.", 1006, 622.2f, 368, 21.6f, body(16, kInk, Font::kBody));
+    p.paragraph("Automatic holds a steady frame rate first, then adds shadow, shape and texture detail with whatever power is left.", 1006, 622.2f, 368, 21.6f, body(16, kInk, Font::kBody));
 }
 
 void Interface::controls_page() {
@@ -121,6 +137,7 @@ void Interface::controls_page() {
     Settings& s = settings;
     ui_.paper({296, 128, 660, 660});
     controls_tab_ = ui_.choice(Ui::id("controls-tab"), 326, 155, 50, {"As a Prop", "As a Hunter", "Menus"}, controls_tab_, 16);
+    ui_.name(Ui::id("controls-tab"), "Keys");
     p.text("Action", 326, 225.6f, body(14, kMute));
     p.text("Keyboard and mouse", 586, 225.6f, body(14, kMute));
     p.text("Controller", 776, 225.6f, body(14, kMute));
@@ -152,7 +169,7 @@ void Interface::controls_page() {
         next("Run", {A::kSprint});
         next("Talk to your team", {A::kTalk}, {}, {}, false);
     } else {
-        next("Walk", {A::kForward, A::kLeft, A::kBack, A::kRight});
+        next("Walk", {A::kForward, A::kLeft, A::kBack, A::kRight}, {}, "Left stick");
         next("See the scores", {A::kScores});
         next("Pause", {A::kPause});
         next("Move in menus", {}, "↑ ↓ ← →", "Left stick");
@@ -174,6 +191,7 @@ void Interface::controls_page() {
     char text[16];
     std::snprintf(text, sizeof text, "%.1f", double(s.tuning.stick_speed));
     p.text(text, 1372, 299, display(20).at(Align::kRight));
+    ui_.name(Ui::id("stick-speed"), "Controller speed"), ui_.value(Ui::id("stick-speed"), text);
     slider_row(1008, 350, 364, "While aiming", {}, s.tuning.aim_speed, 0.2f, 1.5f, 0.05f, 150, "%.0f%%", 100);
     toggle_row(1008, 428, 364, "Flip up and down", {}, s.tuning.flip_vertical);
     p.text("Controller", 1008, 527.9f, display(22));
@@ -195,6 +213,7 @@ void Interface::crosshair_page() {
         ui_.focus_ring(r, 15, press.focus);
         if (on) p.fill(r.grown(7), kInk, 22), p.fill(r.grown(4), kPaper, 19);
         p.box(r.moved(0, on ? 0 : press.raise * 0.5f), {.fill = kCrosshairColours[i], .radius = 15, .line = 3, .lip = on ? 0.f : 3.f});
+        if (ui_.wants_words(Ui::id(names[i]))) ui_.name(Ui::id(names[i]), std::string("Color, ") + names[i]), ui_.value(Ui::id(names[i]), on ? "chosen" : "");
         if (press.clicked) c.colour = i;
     }
     slider_row(326, 298, 600, "Length", {}, c.length, 0, 20, 1, 210, "%.0f", 1, true, 62);
@@ -203,10 +222,15 @@ void Interface::crosshair_page() {
     slider_row(326, 484, 600, "Outline", {}, c.outline, 0, 3, 0.5f, 210, "%g", 1, true, 62);
     row(326, 546, 600, "Center dot", {}, true, 72);
     c.dot = ui_.toggle(Ui::id("Center dot"), 854, 561, c.dot);
+    ui_.name(Ui::id("Center dot"), "Center dot");
     const ButtonStyle small{.text = 18, .radius = 15, .lip = 4};
+    const auto shape = [&](std::string_view id, std::string_view says) { ui_.name(Ui::id(id), says); };
     if (ui_.button(Ui::id("classic"), {326, 640, 192, 52}, "Classic", small)) c = {.moving = true, .colour = c.colour};
+    shape("classic", "Classic crosshair");
     if (ui_.button(Ui::id("dot"), {530, 640, 192, 52}, "Dot", small)) c = {.moving = false, .colour = c.colour, .length = 0, .thickness = 5, .gap = 0, .outline = 2, .dot = true};
+    shape("dot", "Crosshair that is only a dot");
     if (ui_.button(Ui::id("wide"), {734, 640, 192, 52}, "Wide", small)) c = {.moving = true, .colour = c.colour, .length = 14, .thickness = 3, .gap = 14, .outline = 2, .dot = false};
+    shape("wide", "Wide crosshair");
 
     p.box({980, 128, 420, 660}, {.radius = 28, .line = 4, .shadow = {24, 60, kInk.with(0.3f)}});
     aim_point({1190, 432}, false, 0, false);
@@ -231,7 +255,7 @@ void Interface::sound_page() {
     ui_.paper({980, 128, 420, 660});
     p.text("Where sounds come from", 1008, 163.9f, display(22));
     row(1008, 194, 364, "Playing through", {});
-    list_button(Ui::id("speakers"), {1202, 208, 170, 48}, {"Headphones", "Speakers"}, s.speakers);
+    list_button(Ui::id("speakers"), {1202, 208, 170, 48}, "Playing through", {"Headphones", "Speakers"}, s.speakers);
     toggle_row(1008, 272, 364, "3D sound", "Hear above and behind", s.spatial);
     const float2 you{1190, 527};
     p.fill({1008, 372, 364, 310}, kWell, 22);
@@ -287,8 +311,9 @@ void Interface::settings_screen() {
         }
     }
     const bool leave = header("Settings");
-    if (ui_.link(Ui::id("reset"), {1230, 42, 180, 44}, "Reset this page", "", kPaper, true)) {
+    if (page_ != SettingsPage::kCredits && ui_.link(Ui::id("reset"), {1230, 42, 180, 44}, "Reset this page", "", kPaper, true)) {
         const Settings fresh;
+        speak("This page is as it was at first");
         switch (page_) {
             case SettingsPage::kGraphics:
                 settings.quality = fresh.quality, settings.frame_rate = fresh.frame_rate, settings.upscaling = fresh.upscaling, settings.frames_between = fresh.frames_between, settings.hdr = fresh.hdr;
@@ -309,11 +334,12 @@ void Interface::settings_screen() {
                 settings.text_size = fresh.text_size, settings.show_sounds = fresh.show_sounds, settings.team_colours = fresh.team_colours, settings.soften_flashes = fresh.soften_flashes;
                 settings.reduce_motion = fresh.reduce_motion, settings.solid_panels = fresh.solid_panels, settings.read_aloud = fresh.read_aloud, settings.tuning.press_once = fresh.tuning.press_once;
                 break;
+            case SettingsPage::kCredits:
             case SettingsPage::kCount: break;
         }
     }
 
-    static const std::pair<const char*, const char*> tabs[] = {{"graphics", "Graphics"}, {"keyboard", "Controls"}, {"loadout", "Crosshair"}, {"sound", "Sound"}, {"accessibility", "Accessibility"}};
+    static const std::pair<const char*, const char*> tabs[] = {{"graphics", "Graphics"}, {"keyboard", "Controls"}, {"loadout", "Crosshair"}, {"sound", "Sound"}, {"accessibility", "Accessibility"}, {"credits", "Credits"}};
     int page = int(page_);
     for (int i = 0; i < int(SettingsPage::kCount); ++i) {
         const Rect r{40, 128 + 70 * float(i), 232, 60};
@@ -331,6 +357,7 @@ void Interface::settings_screen() {
         const Colour c = on ? kInk : kPaper;
         p.icon(tabs[i].first, {r.x + 21, r.y + 18 + move, 24, 24}, c);
         p.text(tabs[i].second, r.x + 59, r.y + 17.5f + move, display(22, c));
+        if (ui_.wants_words(id)) ui_.name(id, tabs[i].second), ui_.value(id, (on ? "open, " : "") + place_of(i, int(SettingsPage::kCount)));
         if (press.clicked) page = i;
     }
     if (waiting_ == Action::kCount && !list_.id) {
@@ -345,9 +372,10 @@ void Interface::settings_screen() {
         case SettingsPage::kCrosshair: crosshair_page(); break;
         case SettingsPage::kSound: sound_page(); break;
         case SettingsPage::kAccessibility: accessibility_page(); break;
+        case SettingsPage::kCredits: credits_page(); break;
         case SettingsPage::kCount: break;
     }
-    ui_.hints(40, 842, {{"↑ ↓", "↑ ↓", "Move"}, {"← →", "← →", "Change"}, {"Q E", "L1 R1", "Switch page"}, {"Esc", "pad-circle", "Save and go back"}});
+    if (page_ != SettingsPage::kCredits) ui_.hints(40, 842, {{"↑ ↓", "↑ ↓", "Move"}, {"← →", "← →", "Change"}, {"Q E", "L1 R1", "Switch page"}, {"Esc", "pad-circle", "Save and go back"}});
 
     if (list_.id && !ui_.asleep) {
         ui_.raise_layer();
@@ -367,6 +395,7 @@ void Interface::settings_screen() {
             if (press.hover > 0.01f || press.focused) p.fill(r, kSun.with(press.focused ? 1.f : press.hover), 11);
             p.text(list_.options[size_t(i)], r.x + 15, r.y + 12, body(16));
             if (on) p.icon("check", {r.right() - 29, r.y + 14, 18, 18}, kInk);
+            if (const WidgetId id = Ui::id("list", i); ui_.wants_words(id)) ui_.name(id, list_.options[size_t(i)]), ui_.value(id, (on ? "chosen, " : "") + place_of(i, int(list_.options.size())));
             if (press.clicked) *list_.value = i, done = true;
         }
         p.pop();
@@ -381,6 +410,7 @@ void Interface::settings_screen() {
     if (page != int(page_)) {
         ui_.cue(Cue::kTab);
         page_ = SettingsPage(page);
+        if (!ui_.focus() && !ui_.wants_words(Ui::id("settings-tab", page))) speak(tabs[page].second, true);
         waiting_ = Action::kCount;
         list_ = {};
         ui_.set_focus(Ui::id("settings-tab", page));

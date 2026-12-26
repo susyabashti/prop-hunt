@@ -1,3 +1,4 @@
+#import "app/chip_watch.h"
 #import "app/offscreen.h"
 
 #import <Foundation/Foundation.h>
@@ -8,13 +9,19 @@
 #include <chrono>
 #include <filesystem>
 #include <mutex>
+#include <optional>
 #include <random>
+#include <sstream>
 
+#import "app/hunter_pictures.h"
 #import "app/interface_host.h"
+#import "app/settings_check.h"
 #include "metal/light_file.h"
 #include "metal/pictures.h"
+#import "metal/hunter_renderer.h"
 #import "metal/renderer.h"
 #import "metal/ui_renderer.h"
+#include "play/armory.h"
 #include "scene/puppet.h"
 #include "scene/greybox.h"
 #include "scene/light_card.h"
@@ -35,6 +42,16 @@ bool phase_option(const std::vector<std::string>& a, const std::string& which, P
     else if (name == "frenzy") phase = Phase::kFinalFrenzy;
     else return false;
     return true;
+}
+
+bool draw_options(const std::vector<std::string>& args, DrawOptions& options) {
+    const std::string quality = option(args, "--quality", "high");
+    if (quality == "balanced") options.quality = Quality::kBalanced;
+    else if (quality == "ultra") options.quality = Quality::kUltra;
+    else if (quality != "high") return false;
+    options.scale = std::stof(option(args, "--scale", "1"));
+    options.motion_blur = has_option(args, "--motion-blur");
+    return options.scale >= 0.25f && options.scale <= 1;
 }
 
 std::string content_folder(const std::vector<std::string>& args) { return option(args, "--content", std::string(NSBundle.mainBundle.resourcePath.UTF8String) + "/content"); }
@@ -61,7 +78,7 @@ bool make_scene(const std::vector<std::string>& args, Scene& scene, std::string&
     return true;
 }
 
-// Puts an object in every spot, let down onto what is below, much as a round does.
+// Puts an object in every spot, let down onto what is below, much as a round does. One slot stays free.
 static bool fill_spots(const std::vector<std::string>& args, PropsOnShow& props, Scene& scene, std::string& error) {
     MapId id;
     MapFile map;
@@ -69,7 +86,7 @@ static bool fill_spots(const std::vector<std::string>& args, PropsOnShow& props,
         error = "--props needs a --map";
         return false;
     }
-    if (!load_map(content_folder(args), id, map, error) || !props.load(content_folder(args), id, int(map.rules.spots.size()), scene, error)) return false;
+    if (!load_map(content_folder(args), id, map, error) || !props.load(content_folder(args), id, int(map.rules.spots.size()) + 1, scene, error)) return false;
     std::minstd_rand random(unsigned(std::stoi(option(args, "--props", "1"))));
     const std::vector<int> forms = forms_of(id);
     for (size_t i = 0; i < map.rules.spots.size(); ++i) {
@@ -93,12 +110,34 @@ bool TryOut::load(const std::vector<std::string>& args, Scene& scene, std::strin
     const float at = std::stof(option(args, "--clip-time", "0"));
     still = !clip.empty();
     if (has_option(args, "--props") && !fill_spots(args, props, scene, error)) return false;
-    if (has_option(args, "--hands")) {
-        auto model = load_model(option(args, "--hands", ""), error);
+    if (has_option(args, "--passer")) {
+        MapId id;
+        if (!map_option(args, id) || (passer_ = find_form(option(args, "--passer", "").c_str())) < 0 || form_table()[size_t(passer_)].map != id) {
+            error = "--passer needs a --map and the name of a prop in it";
+            return false;
+        }
+        std::vector<float> numbers;
+        std::stringstream list(option(args, "--way", ""));
+        for (std::string n; std::getline(list, n, ',');) numbers.push_back(std::stof(n));
+        if (numbers.empty() || numbers.size() % 3) {
+            error = "--way needs three numbers for each point";
+            return false;
+        }
+        for (size_t i = 0; i < numbers.size(); i += 3) way_.push_back({numbers[i], numbers[i + 1], numbers[i + 2]});
+        if (!props.most() && !props.load(content_folder(args), id, 1, scene, error)) return false;
+        foot_ = way_[0];
+        if (way_.size() > 1) yaw_ = heading_ = std::atan2(way_[1].x - foot_.x, way_[1].z - foot_.z);
+        pass(scene, 0);
+    }
+    if (has_option(args, "--hands") || has_option(args, "--weapon")) {
+        const std::string name = option(args, "--weapon", ""), file = name.empty() ? std::filesystem::path(option(args, "--hands", "")).filename().string() : name;
+        const float wear = std::stof(option(args, "--wear", "0"));
+        auto model = name.empty() ? load_model(option(args, "--hands", ""), error)
+                                  : first_person_weapon(content_folder(args), find_weapon(name.c_str()), {option(args, "--finish", ""), wear, std::stoi(option(args, "--pattern", "0"))},
+                                                        {option(args, "--gloves", ""), wear}, option(args, "--hunter-is", "marshal"), error);
         if (!model) return false;
         hands = std::make_unique<Hands>(scene, add_model(scene, model));
         // A file named after a weapon gets that weapon's rate of fire and ammunition.
-        const std::string file = std::filesystem::path(option(args, "--hands", "")).filename().string();
         for (const Weapon& w : weapon_table())
             if (file.starts_with(w.id)) hands->use(w);
         if (still ? !hands->show(clip, at) : !hands->draw()) {
@@ -107,14 +146,19 @@ bool TryOut::load(const std::vector<std::string>& args, Scene& scene, std::strin
         }
     }
     if (has_option(args, "--hunter")) {
-        auto model = load_model(option(args, "--hunter", ""), error);
-        if (!model) return false;
-        const uint32_t loaded = add_model(scene, model);
+        std::vector<std::pair<uint32_t, const Clip*>> kinds;
+        std::stringstream files(option(args, "--hunter", ""));
+        for (std::string file; std::getline(files, file, ',');) {
+            auto model = load_model(file, error);
+            if (!model) return false;
+            kinds.push_back({add_model(scene, model), still && !hands ? model->find_clip(clip) : model->clips.empty() ? nullptr : &model->clips[0]});
+        }
+        if (kinds.empty()) return error = "--hunter needs a file", false;
         const int count = std::clamp(std::stoi(option(args, "--hunter-count", "1")), 1, 100);
-        const Clip* c = still && !hands ? model->find_clip(clip) : model->clips.empty() ? nullptr : &model->clips[0];
         for (int i = 0; i < count; ++i) {
             const float turn = 2 * kPi * float(i) / float(count);
             const float4x4 place = count == 1 ? translation({2.4f, 0, 6.4f}) * rotation({0, 1, 0}, radians(25)) : translation({5.5f * sin(turn), 0, 1 + 5.5f * cos(turn)}) * rotation({0, 1, 0}, turn);
+            const auto [loaded, c] = kinds[size_t(i) % kinds.size()];
             hunters.push_back(add_puppet(scene, loaded, place, PuppetKind::kHunter));
             hunter_players.emplace_back();
             if (c) hunter_players.back().play(*c, true);
@@ -129,6 +173,28 @@ bool TryOut::load(const std::vector<std::string>& args, Scene& scene, std::strin
         }
     }
     return true;
+}
+
+void TryOut::pass(Scene& scene, float seconds) {
+    if (passer_ < 0) return;
+    float left = 5.2f * seconds;  // About as fast as a Prop sprints.
+    while (left > 0 && !way_.empty()) {
+        const float3 to = way_[0] - foot_;
+        const float far = length(to);
+        if (far > left) {
+            foot_ = foot_ + to * (left / far);
+            heading_ = std::atan2(to.x, to.z);
+        } else {
+            foot_ = way_[0];
+            way_.erase(way_.begin());
+        }
+        left -= far;
+    }
+    yaw_ += wrap_angle(heading_ - yaw_) * min(1.f, 12 * seconds);
+    const float3 size = form_table()[size_t(passer_)].size;
+    brushes_.go(scene, trail_, foot_, size.y, ClothBrushes::weight(size), seconds);
+    brushes_.update(scene, seconds);
+    props.show(scene, props.most() - 1, passer_, {foot_, turned_by(yaw_)});
 }
 
 void TryOut::update(Scene& scene, CameraPose& camera, float seconds) {
@@ -238,7 +304,7 @@ bool light_matches(Renderer& renderer, Scene& scene, id<MTLDevice> device, id<MT
 
 CameraPose looking(float3 from, float3 at, float degrees) {
     const float3 ahead = normalize(at - from);
-    return {from, std::atan2(-ahead.x, -ahead.z), std::asin(ahead.y), degrees};
+    return {.position = from, .yaw = std::atan2(-ahead.x, -ahead.z), .pitch = std::asin(ahead.y), .field_of_view = degrees};
 }
 
 // Looks around the plaza for black patches. One bad number in one pixel can spread into a large one.
@@ -275,10 +341,11 @@ bool save_png(id<MTLDevice> device, id<MTLTexture> texture, NSString* path) {
     CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
     CGContextRef context = CGBitmapContextCreate(pixels.contents, w, h, 8, row, space, uint32_t(kCGImageAlphaNoneSkipFirst) | uint32_t(kCGBitmapByteOrder32Little));
     CGImageRef image = CGBitmapContextCreateImage(context);
-    CGImageDestinationRef out = CGImageDestinationCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:path], (__bridge CFStringRef)UTTypePNG.identifier, 1, nullptr);
+    const bool jpeg = [path.pathExtension isEqualToString:@"jpg"];
+    CGImageDestinationRef out = CGImageDestinationCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:path], (__bridge CFStringRef)(jpeg ? UTTypeJPEG : UTTypePNG).identifier, 1, nullptr);
     bool ok = false;
     if (out) {
-        CGImageDestinationAddImage(out, image, nullptr);
+        CGImageDestinationAddImage(out, image, (__bridge CFDictionaryRef)@{(__bridge NSString*)kCGImageDestinationLossyCompressionQuality : @0.92});
         ok = CGImageDestinationFinalize(out);
         CFRelease(out);
     }
@@ -304,6 +371,17 @@ int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, R
     Settings& s = host.interface().settings;
     s.text_size = std::stoi(option(args, "--text-size", "0"));
     s.solid_panels = has_option(args, "--solid");
+    std::string& hunter = host.interface().profile.hunter;
+    hunter = option(args, "--hunter-is", hunter);
+    if (const int w = find_weapon(option(args, "--weapon", "").c_str()); w >= 0) {
+        Profile& p = host.interface().profile;
+        const auto finishes = finish_table();
+        const auto at = std::find_if(finishes.begin(), finishes.end(), [&](const Finish& f) { return option(args, "--finish", "") == f.id; });
+        p.loadout.weapon[size_t(weapon_table()[size_t(w)].slot)] = uint8_t(w);
+        p.finish[w] = at == finishes.end() ? -1 : int(at - finishes.begin());
+        p.wear[w] = std::stof(option(args, "--wear", "0"));
+        host.interface().show_skins(w);
+    }
     const float2 pixels(float(target.width), float(target.height));
     for (const std::string& name : names) {
         if (!host.show_sample(name, true)) {
@@ -320,9 +398,9 @@ int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, R
         for (int i = 0; i < 50; ++i)
             @autoreleasepool {
                 host.update(1 / 60.f, pixels);
+                if (i == 37) host.finish_loading();
                 if (i < 38) continue;  // The interface has to settle. The world does not.
-                const CameraPose pose = host.interface().wants_menu_scene() ? host.interface().menu_camera() : tour(std::stof(option(args, "--at", "0.3")));
-                renderer.draw(scene, pose, time, target, nil, nullptr);
+                if (!host.draw_behind(renderer, target, nil, nullptr)) renderer.draw(scene, tour(std::stof(option(args, "--at", "0.3"))), time, target, nil, nullptr);
             }
         renderer.wait_until_idle();
         const std::string to = option(args, "--screenshot", "screenshot.png"), path = all ? to + "/" + name + ".png" : to;
@@ -348,7 +426,7 @@ int check_shaders() {
     Atlas atlas;
     std::string error;
     if (!Renderer::shaders_fit(device, shaders, MTLPixelFormatBGRA8Unorm, error) || !atlas.read(static_cast<const uint8_t*>(bytes.bytes), bytes.length, error) ||
-        !UiRenderer::create(device, shaders, atlas, MTLPixelFormatBGRA8Unorm, error)) {
+        !UiRenderer::create(device, shaders, atlas, MTLPixelFormatBGRA8Unorm, error) || !HunterRenderer().start(device, shaders, nil, error)) {
         fprintf(stderr, "%s\n", error.c_str());
         return 1;
     }
@@ -365,6 +443,22 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     }
     if (args.size() == 3 && args[0] == "--pack-light") {  // The same, for the bounced light of the maps.
         code = pack_light(args[1], [NSBundle.mainBundle URLForResource:@"shaders" withExtension:@"metallib"], [NSURL fileURLWithPath:@(args[2].c_str())]) ? 0 : 1;
+        return true;
+    }
+    if (args.size() == 3 && args[0] == "--pack-hunters") {  // The same, for the small pictures of the Hunters.
+        code = make_hunter_pictures(args[1], [NSURL fileURLWithPath:@(args[2].c_str())]) ? 0 : 1;
+        return true;
+    }
+    if (has_option(args, "--hunters-check")) {
+        code = check_hunters(args);
+        return true;
+    }
+    if (has_option(args, "--skins-check")) {
+        code = check_skins(args);
+        return true;
+    }
+    if (has_option(args, "--settings-check")) {
+        code = check_settings(args);
         return true;
     }
     if (has_option(args, "--shader-check")) {
@@ -410,6 +504,12 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
         fprintf(stderr, "%s\n", error.c_str());
         return true;
     }
+    DrawOptions options;
+    if (!draw_options(args, options)) {
+        fprintf(stderr, "--quality must be balanced, high or ultra, and --scale from 0.25 to 1\n");
+        return true;
+    }
+    renderer->set_options(options);
     renderer->resize(w, h);
     MTLTextureDescriptor* d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm width:w height:h mipmapped:NO];
     d.usage = MTLTextureUsageRenderTarget;
@@ -418,11 +518,16 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
 
     std::unique_ptr<InterfaceHost> host;
     if (has_option(args, "--screen")) {
-        if (!(host = InterfaceHost::create(device, MTLPixelFormatBGRA8Unorm, error))) {
+        if (!(host = InterfaceHost::create(device, MTLPixelFormatBGRA8Unorm, content_folder(args), error))) {
             fprintf(stderr, "%s\n", error.c_str());
             return true;
         }
         renderer->set_overlay(host->overlay());
+        host->interface().credits = read_credits(content_folder(args), error);
+        if (!error.empty()) {
+            fprintf(stderr, "%s\n", error.c_str());
+            return true;
+        }
         if (shot) {
             code = picture_screens(args, *host, *renderer, scene, device, target);
             return true;
@@ -441,16 +546,17 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
         code = nothing_is_black(*renderer, scene, device, target) ? 0 : 1;
         return true;
     }
-    if (shot) {
-        CameraPose pose = card ? light_card_camera() : tour(std::stof(option(args, "--at", "0")));
-        if (has_option(args, "--from-point")) {  // x,y,z of the camera, then of what it looks at.
-            float3 p, q;
-            if (sscanf(option(args, "--from-point", "").c_str(), "%f,%f,%f,%f,%f,%f", &p.x, &p.y, &p.z, &q.x, &q.y, &q.z) != 6) {
-                fprintf(stderr, "--from-point needs six numbers\n");
-                return true;
-            }
-            pose = looking(p, q, std::stof(option(args, "--view", "80")));
+    std::optional<CameraPose> chosen;
+    if (has_option(args, "--from-point")) {  // x,y,z of the camera, then of what it looks at.
+        float3 p, q;
+        if (sscanf(option(args, "--from-point", "").c_str(), "%f,%f,%f,%f,%f,%f", &p.x, &p.y, &p.z, &q.x, &q.y, &q.z) != 6) {
+            fprintf(stderr, "--from-point needs six numbers\n");
+            return true;
         }
+        chosen = looking(p, q, std::stof(option(args, "--view", "80")));
+    }
+    if (shot) {
+        CameraPose pose = chosen ? *chosen : card ? light_card_camera() : tour(std::stof(option(args, "--at", "0")));
         float time = std::stof(option(args, "--time", "2"));
         // Lead up to the moment, so whatever is kept from frame to frame is in its usual state.
         for (int i = 89; i >= 0; --i) {
@@ -458,6 +564,27 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
             if (!card) animate(scene, now);
             try_out.update(scene, pose, 1.f / 120);
             @autoreleasepool { renderer->draw(scene, pose, now, target, nil, nullptr); }
+        }
+        if (has_option(args, "--seconds")) {
+            constexpr int kRate = 30;
+            const int count = int(std::stof(option(args, "--seconds", "1")) * kRate);
+            NSString* name = @(option(args, "--screenshot", "film.png").c_str()).stringByDeletingPathExtension;
+            for (int i = 0; i < count; ++i) @autoreleasepool {
+                const float now = time + float(i + 1) / kRate;
+                animate(scene, now);
+                try_out.update(scene, pose, 1.f / kRate);
+                if (i >= kRate) try_out.pass(scene, 1.f / kRate);  // First a second without it.
+                renderer->draw(scene, pose, now, target, nil, nullptr);
+                renderer->wait_until_idle();
+                NSString* path = [NSString stringWithFormat:@"%@-%04d.jpg", name, i];
+                if (!save_png(device, target, path)) {
+                    fprintf(stderr, "Could not write %s\n", path.UTF8String);
+                    return true;
+                }
+            }
+            printf("Wrote %d pictures, %s-0000.jpg and on\n", count, name.UTF8String);
+            code = 0;
+            return true;
         }
         renderer->wait_until_idle();
         NSString* path = @(option(args, "--screenshot", "screenshot.png").c_str());
@@ -478,6 +605,7 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     uint64_t triangles = 0, shadow_triangles = 0;
     uint32_t draws = 0;
     std::mutex lock;
+    ChipWatch watch;
     for (int i = -warm_up; i < flowing + alone; ++i) {
         @autoreleasepool {
             const bool solo = i >= flowing;
@@ -485,7 +613,8 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
             float progress = solo ? float(i - flowing) / float(alone) : float(std::max(i, 0)) / float(flowing), time = float(i + warm_up) / 120.f;
             animate(scene, time);
             if (host) host->update(1 / 120.f, {float(w), float(h)});
-            CameraPose camera = tour(progress);
+            CameraPose camera = chosen ? *chosen : tour(progress);
+            if (chosen) camera.yaw += progress * 2 * kPi;  // Looks all the way round. A still picture costs less than play does.
             try_out.update(scene, camera, 1.f / 120);
             if (try_out.hands && try_out.hands->ready()) try_out.hands->reload();  // Always busy, so the time includes it.
             const double animated_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
@@ -512,11 +641,13 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     std::lock_guard<std::mutex> hold(lock);
     NSMutableArray* parts = [NSMutableArray array];
     for (int p = 0; p < kPassCount; ++p) [parts addObject:@{@"name" : @(kPassNames[p]), @"ms" : summary(passes[p])}];
+    NSMutableDictionary* others = [NSMutableDictionary dictionary];  // With much here, the times say little.
+    for (const auto& [program, seconds] : watch.others()) others[@(program.c_str())] = @(seconds);
     NSDictionary* report = @{
         @"device" : device.name, @"width" : @(w), @"height" : @(h), @"frames" : @(flowing), @"solo_frames" : @(alone), @"load" : @(option(args, "--map", budget ? "budget" : "greybox").c_str()),
         @"cpu_ms" : summary(cpu), @"animation_ms" : summary(animation), @"gpu_ms" : summary(gpu), @"frame_apart_ms" : summary(apart), @"passes" : parts,
         @"most_triangles" : @(triangles), @"most_shadow_triangles" : @(shadow_triangles), @"most_draws" : @(draws), @"lamps" : @(scene.lights.size()),
-        @"bake_seconds" : @(renderer->bake_seconds()), @"gpu_memory_mb" : @(double(device.currentAllocatedSize) / 1048576.0),
+        @"others_on_chip_seconds" : others, @"bake_seconds" : @(renderer->bake_seconds()), @"gpu_memory_mb" : @(double(device.currentAllocatedSize) / 1048576.0),
     };
     NSData* json = [NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted | NSJSONWritingSortedKeys error:nil];
     std::string path = option(args, "--report", "");

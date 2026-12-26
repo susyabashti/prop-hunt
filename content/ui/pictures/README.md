@@ -1,15 +1,30 @@
 # Pictures the interface shows
 
-Weapons, weapon finishes and maps, copied from the approved
-[menu and match screens](https://claude.ai/artifact/JuBdiM7xqkWygUjtF5xpF1). They are renders of the
-project's own models and scenes.
+Weapons, weapon finishes, gloves, maps and the plaza behind the menus. They are renders of the project's own
+models and scenes. The maps and the plaza are from the approved
+[menu and match screens](https://claude.ai/artifact/JuBdiM7xqkWygUjtF5xpF1). `python game_pictures.py` in
+`art/weapons` draws the weapons, finishes and gloves from the finished models. Run it again when one changes, and
+put the sizes it prints into `game/ui/catalogue.cpp`.
 
-They stand in until the game can draw its real models inside the menus. When it can, delete them and
-fill the same slots with drawn models (`UiRenderer::set_picture`).
+| Files | What they show |
+| --- | --- |
+| `menu-plaza.jpg` | The Marshal and the barrel in Village Plaza, behind every menu. It is shown in its own colours, without the light and colour steps the 3D world goes through |
+| `pair-<id>.webp` | A pair of gloves on their own |
+| `pair-own-<hunter>.webp` | The pair a Hunter wears when the player has not picked one |
+| `hands-<hunter>-<id>.webp` | A pair around a weapon, with this Hunter's arms. `own` stands for their own pair. The arms and the stock are cut off at the bottom and right edges |
+
+The last two kinds exist for every Hunter named in `kPicturedHunters` in `game/ui/catalogue.cpp`, and the game only loads
+those of the chosen Hunter. For any other Hunter, the menus show a smaller picture of the own pair that the build draws.
+
+Every finish is shown on one weapon, for the cards in Skins and wherever a weapon is small. The large weapon in Skins is
+drawn live, so any weapon can be seen in any finish. Its still picture only shows until the live one is there.
 
 Pictures of the 57 Props are not kept here. The build draws them from the finished models in
 `content/props`, so they always match what players see in a match. `platforms/macos/form_pictures`
-does this.
+does this. The portraits and gloves of the Hunters are drawn in the same way, by the app itself.
 
-Names follow the ids in `game/sim/prop_table.inc` and `game/sim/weapons.cpp`.
-`game/ui/catalogue.cpp` lists every file.
+`hunter-place.jpg` is the square behind the Hunter who is being chosen, and `hunter-place-soft.jpg` the same place out of
+focus. The light on the Hunter, in `content/ui/light`, belongs to that place.
+
+Names follow the ids in `game/sim/prop_table.inc`, `game/sim/weapons.cpp` and `game/ui/catalogue.cpp`,
+which also lists every file.

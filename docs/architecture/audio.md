@@ -31,7 +31,7 @@ and filters smoothly, so nothing clicks.
 | Together | Levels from the settings, hushing, ringing ears, and a limiter so it never distorts | `mixer.cpp` |
 
 Loose objects never muffle anything. If they did, a player could hear where a barrel stands that they have
-not seen yet. For the same reason sounds only use what the player's own machine was told, and that is a
+not seen yet. The small things that scatter are heard only from what is on screen as well. For the same reason sounds only use what the player's own machine was told, and that is a
 place somewhat off for the sounds of Props. [Networking](networking.md) has the rules.
 
 ## Places
@@ -56,12 +56,56 @@ so the ear can tell them apart. Each is 3 to 6% higher or lower. They carry furt
 get through walls better, so a Hunter always hears that there is one, and roughly where. Meanwhile the
 music and the sounds of the place step back by 5 dB.
 
+## Talking to your team
+
+```mermaid
+flowchart LR
+    mic["platform's microphone"] --> mine["MyVoice: when to send, how loud"] --> small["speech_codec: 60 bytes"] --> server["server: only to the team"]
+    server --> theirs["TheirVoices: order, gaps, delay"] --> mixer["mixer"]
+```
+
+`game/audio/talk.h` does everything but opening the microphone.
+
+- **Off until the player turns it on**, in Settings under Sound. The system then asks whether the game may use the
+  microphone. While it is off the microphone stays closed. The key for talking only says how to turn it on.
+- **Hold to talk** sends only what is said while the key is down. The microphone opens the first time and closes 30
+  seconds after the last, because opening it each time would cost the first word.
+- **Always on** sends only speech. It learns how loud the room is, and keeps 60 ms from before so that no word loses
+  its beginning.
+- Everyone is brought to about the same loudness. The music steps back while somebody talks. Voices have no place in
+  the world, so nothing about them tells where anyone is.
+- A voice is heard about a tenth of a second after it was said, plus the way there. A lost message is made up from
+  the one after it.
+- The mark beside a name follows the messages that reach the server, so your own shows that you are heard.
+- **One teammate can be muted**, in the lobby and in the scores. `Session::mute()` drops their messages on arrival, so
+  nobody else is told, and forgets it when they leave.
+
+`GameAudio::talk()` runs all of it once a frame. While `wants_microphone()`, a platform hands what the microphone hears
+to `my_voice().feed()`, at any rate. On a Mac that is `platforms/macos/audio/microphone`.
+
 ## Menus
 
 A widget reports what the player did with it as a `Cue`: pointed at, pressed, switched on, and so on. When
 several happen in one frame, one is heard. `menu_sounds.cpp` turns that into a sound, and adds what happens
 around the player: a match is found, a friend comes in, something went wrong. A new button needs nothing. A
 new kind of widget calls `Ui::cue()`.
+
+## Menus read aloud
+
+With this option on, a voice says which screen is open, what has the focus or lies under the pointer, each new value,
+and what happens: in the lobby, during a match, and in the scores while they are held open. `game/ui/read_aloud.cpp`
+puts all of it in order, and `Interface::take_lines()` hands it over as text. The platform only has to speak it. On a
+Mac that is `platforms/macos/audio/system_voice`, with the voice of the system and, when VoiceOver is on, the voice
+and speed chosen there. VoiceOver also turns the option on when the game starts for the first time.
+
+- **Something new needs a name.** Buttons and links take theirs from their label. Everything else calls `Ui::name()`
+  right after it is drawn, and `Ui::value()` if it has one. A test moves through every screen and fails when something
+  stays silent.
+- **The voice says what the screen shows**, never more, so nobody learns more than the others by listening. Living
+  Props' forms are as secret as in the scores.
+- **What the player did cuts off what is being said.** Everything else waits its turn. For a Hunter it also waits until
+  a whistle is over, and the music makes room.
+- What changes with every step or shot stays silent: the aim point, hits, and what a Prop could copy.
 
 ## Once a frame
 

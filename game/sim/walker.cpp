@@ -168,36 +168,46 @@ bool make_room(const Solids& solids, ShapeId shape, Quat turn, const Skip& skip,
     return true;
 }
 
-bool find_rest(const Solids& solids, ShapeId shape, const Pose& from, const Skip& skip_these, Pose& rest) {
-    const Skip skip = skip_overlapping(solids, shape, from, skip_these);
-    const SolidShape& s = solids.shape(shape);
-    rest = from;
+namespace {
 
-    // A wall within easy reach pulls the Prop flat against it.
+// A wall within easy reach pulls a Prop flat against it.
+Pose against_wall(const Solids& solids, ShapeId shape, const Pose& from, const Skip& skip) {
+    const SolidShape& s = solids.shape(shape);
     constexpr float kReach = 0.14f;
     std::vector<Touch> near;
     solids.touches(shape, {from.position + float3(0, 0.01f, 0), from.turn}, kReach, skip, near);
     const Touch* wall = nullptr;
     for (const Touch& t : near)
         if (abs(t.normal.y) < 0.2f && (!wall || t.depth > wall->depth)) wall = &t;
-    if (wall) {
-        const float3 out = normalize(float3(wall->normal.x, 0, wall->normal.z));
-        Pose flat = rest;
-        if (s.kind == SolidShape::Kind::kBox) {
-            // Square up if it is nearly square already.
-            const float3 front = rotate(rest.turn, {0, 0, 1});
-            float off = wrap_angle(atan2(front.x, front.z) - atan2(out.x, out.z));
-            off = off - kPi / 2 * floor(off / (kPi / 2) + 0.5f);
-            if (abs(off) < radians(22)) flat.turn = turned_by(-off) * flat.turn;
-        }
-        flat.position += out * 0.12f;  // Clear of the wall while turning, then back against it.
-        SweepHit hit;
-        if (solids.fits(shape, {flat.position + float3(0, 0.01f, 0), flat.turn}, skip) &&
-            solids.sweep(shape, {flat.position + float3(0, 0.01f, 0), flat.turn}, out * -(kReach + 0.24f), skip, hit) && abs(hit.normal.y) < 0.2f) {
-            flat.position = flat.position - out * hit.distance;
-            rest = flat;
-        }
+    if (!wall) return from;
+    const float3 out = normalize(float3(wall->normal.x, 0, wall->normal.z));
+    Pose flat = from;
+    if (s.kind == SolidShape::Kind::kBox) {
+        // Square up if it is nearly square already.
+        const float3 front = rotate(from.turn, {0, 0, 1});
+        float off = wrap_angle(atan2(front.x, front.z) - atan2(out.x, out.z));
+        off = off - kPi / 2 * floor(off / (kPi / 2) + 0.5f);
+        if (abs(off) < radians(22)) flat.turn = turned_by(-off) * flat.turn;
     }
+    flat.position += out * 0.12f;  // Clear of the wall while turning, then back against it.
+    SweepHit hit;
+    if (!solids.fits(shape, {flat.position + float3(0, 0.01f, 0), flat.turn}, skip) ||
+        !solids.sweep(shape, {flat.position + float3(0, 0.01f, 0), flat.turn}, out * -(kReach + 0.24f), skip, hit) || abs(hit.normal.y) >= 0.2f)
+        return from;
+    flat.position = flat.position - out * hit.distance;
+    return flat;
+}
+
+}  // namespace
+
+Pose find_hold(const Solids& solids, ShapeId shape, const Pose& from, const Skip& skip) {
+    return against_wall(solids, shape, from, skip_overlapping(solids, shape, from, skip));
+}
+
+bool find_rest(const Solids& solids, ShapeId shape, const Pose& from, const Skip& skip_these, Pose& rest) {
+    const Skip skip = skip_overlapping(solids, shape, from, skip_these);
+    const SolidShape& s = solids.shape(shape);
+    rest = against_wall(solids, shape, from, skip);
 
     // Down to the floor.
     SweepHit floor_hit;

@@ -2,7 +2,7 @@
 
 Sources for section 3 of the [game spec](../../docs/spec/game-design-document.md): seven weapons at
 real size, gloved hands that hold them, every first-person animation, 20 finishes in six families,
-six glove skins, the four Hunters' arms, and four wear tiers.
+six glove skins, the Hunters' arms, and four wear tiers.
 
 **Status:** approved on 25 December 2026, on the
 [Weapons and finishes](https://claude.ai/artifact/QkPWUuMhBAEFndALNQdnfP) page. The game's copies are in
@@ -11,16 +11,18 @@ six glove skins, the four Hunters' arms, and four wear tiers.
 | File | What it is |
 | :--- | :--- |
 | `roster/<weapon>.py` | One weapon each, built part by part the way the real one is |
-| `roster/holds.py` | Where each palm rests, for every moment a hand touches a weapon |
+| `roster/holds.py` | What each hold is for: where the palm goes and what the fingers have to reach |
 | `roster/moves.py` | What happens and when in every clip, and where the camera is |
 | `roster/rules.py` | Reads the match rules' times from `game/sim/weapons.cpp` and says which clips differ |
 | `kit.py`, `parts.py` | The shapes they are built from: pressed sheets, turned parts, tubes, pins, screws |
 | `detail.py` | Fine marks baked into the normal map: seams, welds, stipple, lettering |
-| `hands/` | The hand and five gloves, with their bones |
+| `hands/` | The hand and eight gloves, with their bones, in every size from slim to broad |
 | `hands/arm.py`, `hands/drape.py` | The Hunters' forearms and sleeves. Their folds come from a small cloth simulation |
+| `hands/worn.py` | What they wear on their wrists: a watch and a bracelet, shape and paint |
+| `hands/ink/` | Their tattoos, white on black, drawn by `ink.py` of each Hunter in `art/characters/hunters/` |
 | `hands/arm_paint.py`, `hands/build_arms.py` | Paints skin, cotton, denim and knit, and writes the arm files |
 | `build.py` | Makes the weapon `.glb` files and bakes their masks |
-| `grips.py` | Closes the fingers round each weapon until they touch. Results: `roster/grips.json` |
+| `grasp.py`, `grips.py` | Fit the hands to each weapon. Results: `roster/grips.json` |
 | `clips.py` | Bakes the animations |
 | `bundle.py` | Joins weapon, hands and clips into one file, to try in the game |
 | `export.py` | Writes everything the game loads to `content/weapons/` |
@@ -47,15 +49,21 @@ six glove skins, the four Hunters' arms, and four wear tiers.
 - Hands have normal human proportions (19 cm).
 - Gloves and arms are separate files on bones of the same names, so any glove fits any Hunter. Until
   a player equips a pair, a Hunter wears their own: `work` for the Marshal, the Tinker and the
-  Harbormaster, `rubber` for Nonna.
+  Harbormaster, `rubber` for Nonna, `thin` for the Gatecrasher, `studded` for the
+  Detective and the Lookout, and `cropped` for the Strongman.
+- One glove file fits slim and broad hands. It holds the glove for the slimmest Hunter and a shape named
+  `broad` for the broadest (`hands/size.py`), and `breadth` in `page/data.js` says how much of it each
+  Hunter gets. Only the back, the sides and the wrist grow. The palm side and the length of the fingers
+  stay, so every grip still fits.
 - Arms match the Hunters in `art/characters/`: colours, how thick the arm is, and where the sleeve
   ends. The values are in `HUNTERS` in `hands/arm.py`, and in `page/data.js` for own gloves and for
   the skin that open gloves show. Change them when a Hunter changes.
-- The game draws only the front of a surface, so an open shape has a hole wherever its back can be seen. Plates that
+- In your own hands the game draws both sides of a surface, because a glove is open at the wrist. In others' hands it
+  draws only the front. An open shape shows its hollow inside, or a hole, wherever its back can be seen. Plates that
   lie on something may stay open behind. Where one reaches past what it lies on, give it `back=True`. The game's
-  `armory-models` test looks for holes in every clip.
+  `armory-models` test looks for such places in every clip.
 - Weapon, gloves and arms stay under 90,000 triangles together, the most the game allows in first
-  person. The M4A1-S in the Tinker's hands comes to 89,586, so nothing here can grow much.
+  person. The M4A1-S in the Tinker's hands comes to 89,930, so nothing here can grow much.
 
 | Weapon | Length | Triangles |
 | :--- | ---: | ---: |
@@ -66,8 +74,8 @@ six glove skins, the four Hunters' arms, and four wear tiers.
 | Desert Eagle | 272 mm | 16,562 |
 | Karambit | 184 mm | 8,704 |
 | Workshop mallet | 329 mm | 32,644 |
-| Gloves, both hands | | 15,582 to 17,870 |
-| Arms, both sides | | 5,184 to 11,168 |
+| Gloves, both hands | | 15,582 to 18,224 |
+| Arms, both sides | | 5,184 to 11,160 |
 
 ## How a finish works
 
@@ -81,6 +89,26 @@ pearlescent.
 
 The Hunters' arms take no finish. They come with their own colour, normal and
 occlusion-roughness-metal textures inside the file.
+
+## How a hold is made
+
+`grasp.py` feels its way round the real shape of a weapon. It moves the palm and every joint until the skin
+touches without sinking in, the fingers reach their goals (the first finger on the trigger, for example), the
+wrist stays as straight as it can and no joint bends further than a person's. It tries many starts, because a
+hand easily gets stuck halfway.
+
+- One set of holds serves every Hunter and glove. It is made for a hand of middling breadth and minds the
+  broadest and the slimmest.
+- A hold that is there already stays, touched up, unless another is clearly better. `--near` only touches up.
+  `python grips.py ak-47:charge` makes one hold again.
+- `front` is where a fingertip lies on the trigger, `pulled` where it lies when the trigger is back. The fire
+  clips go from the hold `grip` to `pull` and back.
+- A thumb bends about its own axis, `THUMB_BACK` in `hands/base.py`. It is not the axis of the fingers.
+- The game's `armory-hands` test checks every weapon with every Hunter's own gloves and sleeves: nothing more
+  than 4 mm deep, which is soft leather giving way, and the first finger within 2 mm of the trigger.
+
+Between two holds a hand moves in a straight line, which often leads through the weapon. `arc` and `loose` in
+`roster/moves.py` swing it out and open the fingers on the way.
 
 ## How a clip works
 
@@ -111,9 +139,9 @@ ignores.
 pip install -r requirements.txt
 python patterns.py
 python build.py                       # or name the weapons you changed
-HAND_TEXELS=4096 python -m hands.build field driver fingerless work rubber
+HAND_TEXELS=4096 python -m hands.build                # or name the cuts you changed
 python -m hands.build_arms            # or name the Hunters you changed
-python grips.py                       # only after changing a weapon's shape, a hold or the hand
+python grips.py                       # only after changing a weapon's shape, a hold or the hand; 3 minutes
 python clips.py
 python plaza.py env build/plaza.hdr
 python plaza.py backdrop build/plaza.png
@@ -121,8 +149,11 @@ python page/assemble.py --stills      # the finished page is in build/page
 ```
 
 When everything above is made, `python export.py` writes the game's files, in about two minutes. Then run
-the game's `armory-models` and `armory-paint` tests. The second compares average colours with approved
+the game's `armory-models`, `armory-hands` and `armory-paint` tests. The last compares average colours with approved
 ones in `game/tests/approved_looks.inc`, so it fails when a finish no longer looks the way it did.
+
+`python game_pictures.py` draws the pictures of weapons, finishes and gloves that the game's menus show, in
+about ten minutes. With a part of a name, such as `finish-` or `hands-nonna`, it only draws those. It prints their sizes for `game/ui/catalogue.cpp`, and the `interface` test compares them.
 
 Serve `build/page` with any static server to open it. Approvals only save on the shared page.
 

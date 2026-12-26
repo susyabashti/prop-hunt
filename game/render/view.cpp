@@ -9,13 +9,33 @@ namespace ph {
 float3 look_direction(const CameraPose& p) {
     return {-sin(p.yaw) * cos(p.pitch), sin(p.pitch), -cos(p.yaw) * cos(p.pitch)};
 }
+float4x4 seen_from(const CameraPose& p) { return rotation({0, 0, 1}, -p.roll) * look_along(p.position, look_direction(p), {0, 1, 0}); }
 
 namespace {
+
+// How much of the light from all around reaches a street or a deck, where houses hide part of the sky. The village's
+// plaza gets this much.
+constexpr float kOutOfDoors = 0.48f;
 
 float4 row(const float4x4& m, int r) {
     return {(&m.c[0].x)[r], (&m.c[1].x)[r], (&m.c[2].x)[r], (&m.c[3].x)[r]};
 }
 float4 plane(float4 p) { return p / length(p.xyz()); }
+
+// The places nearest to the camera: how far they are and which they are, the nearest first. One more than are used, so
+// that the farthest can count for less, and nothing jumps when one takes the place of another. 1e9 metres for none.
+template <size_t kUsed, class Place>
+std::array<std::pair<float, uint32_t>, kUsed + 1> nearest_of(size_t count, float3 eye, Place place) {
+    std::array<std::pair<float, uint32_t>, kUsed + 1> nearest;
+    nearest.fill({1e9f, 0});
+    for (uint32_t i = 0; i < count; ++i) {
+        const std::pair<float, uint32_t> one = {length(place(i) - eye), i};
+        if (one.first >= nearest.back().first) continue;
+        nearest.back() = one;
+        for (size_t n = nearest.size() - 1; n > 0 && nearest[n].first < nearest[n - 1].first; --n) std::swap(nearest[n], nearest[n - 1]);
+    }
+    return nearest;
+}
 
 // Lamp flames waver a little, each at its own time.
 float flicker(float seconds, uint32_t lamp) {
@@ -33,7 +53,7 @@ uint32_t StillShadows::update(GpuFrame& f, uint32_t frame_number, uint32_t wrong
         const float4x4 &fresh = f.shadow_matrix[i], &kept = kept_[i];
         bool sun_moved = false;
         for (int c = 0; c < 3; ++c) sun_moved |= length(fresh.c[c].xyz() - kept.c[c].xyz()) > 1e-6f;
-        const float radius = (&f.cascade_texel.x)[i] * kShadowSize / 2;
+        const float radius = (&f.cascade_texel.x)[i] * float(points_) / 2;
         const float spare = radius - radius / (1 + kShadowMargin);
         const float3 moved = (fresh.c[3] - kept.c[3]).xyz() * float3(radius, radius, kShadowReach + radius);
         const float used = max(abs(moved.x), max(abs(moved.y), abs(moved.z))) / spare;
@@ -123,13 +143,13 @@ Culler Culler::for_shadow(const float4x4& m) {
 }
 
 GpuFrame make_frame(const Scene& scene, const Look& look, const CameraPose& pose, float width, float height, float seconds,
-                    uint32_t frame_number, const float4x4* previous) {
+                    uint32_t frame_number, const float4x4* previous, int shadow_points) {
     GpuFrame f = {};
     float aspect = width / height;
     auto top_to_bottom = [](float across) { return 2 * std::atan(tan(radians(across) * 0.5f) * 9.f / 16.f); };
     const float fov_y = top_to_bottom(pose.field_of_view);
     float3 forward = look_direction(pose);
-    f.view = look_along(pose.position, forward, {0, 1, 0});
+    f.view = seen_from(pose);
     f.projection = perspective_reverse_z(fov_y, aspect, kNearPlane);
     f.view_projection = f.projection * f.view;
     f.inverse_view_projection = inverse(f.view_projection);
@@ -154,7 +174,7 @@ GpuFrame make_frame(const Scene& scene, const Look& look, const CameraPose& pose
         float centre = min(end, 0.5f * (start + end) * (1 + k));
         float radius = sqrt((end - centre) * (end - centre) + end * end * k);
         radius = std::ceil(radius * (1 + kShadowMargin) * 16.f) / 16.f;
-        float texel = 2 * radius / kShadowSize;
+        float texel = 2 * radius / float(shadow_points);
         float3 middle = pose.position + forward * centre;
         float4x4 light = look_along(float3(0.f), -sun, {0, 1, 0});
         float4 m = light * float4(middle, 1);
@@ -178,7 +198,8 @@ GpuFrame make_frame(const Scene& scene, const Look& look, const CameraPose& pose
     f.fill_horizon = float4(look.fill_horizon, 0);
     f.fill_ground = float4(look.fill_ground, 0);
     f.fill_glow = float4(look.fill_glow, 0);
-    f.open_average = float4(open_average(sun, look.fill_zenith, look.fill_middle, look.fill_horizon, look.fill_ground, look.fill_glow), 0);
+    const float3 open = open_average(sun, look.fill_zenith, look.fill_middle, look.fill_horizon, look.fill_ground, look.fill_glow);
+    f.open_average = float4(open, kOutOfDoors * luminance(open));
     f.sky_top = float4(light_for_screen_colour(look.sky_top, look.exposure), 0);
     f.sky_low = float4(light_for_screen_colour(look.sky_low, look.exposure), 0);
     f.sky_haze = float4(light_for_screen_colour(look.sky_haze, look.exposure), 0);
@@ -186,7 +207,7 @@ GpuFrame make_frame(const Scene& scene, const Look& look, const CameraPose& pose
     const float3 back = normalize(float3(-sin(pose.yaw), 0, -cos(pose.yaw))), right(-back.z, 0, back.x);
     const float rim_up = radians(30), rim_side = radians(25);
     f.rim_direction = float4(back * (cos(rim_side) * cos(rim_up)) + right * (sin(rim_side) * cos(rim_up)) + float3(0, sin(rim_up), 0), 0);
-    f.rim_colour = float4(look.rim_colour, 0);
+    f.rim_colour = float4(look.rim_colour, 1);
     float3 extent = scene.bounds.hi - scene.bounds.lo;
     f.gi_origin_spacing = float4(scene.bounds.lo, scene.light_spacing);
     f.gi_size = {floor(extent.x / scene.light_spacing) + 1, floor(extent.y / scene.light_spacing) + 1,
@@ -201,19 +222,17 @@ GpuFrame make_frame(const Scene& scene, const Look& look, const CameraPose& pose
         (&f.lamp_power[i / 4].x)[i % 4] = look.lamp_strength * mix(1.f, flicker(seconds, i), i < scene.lights.size() ? scene.lights[i].colour.w : 0.f);
     f.time_frame = {seconds, float(frame_number), float(scene.lights.size()), float(std::min<size_t>(scene.flashes.size(), PH_MAX_FLASHES))};
     for (size_t i = 0; i < scene.flashes.size() && i < PH_MAX_FLASHES; ++i) f.flashes[i] = scene.flashes[i];
-    // The things nearest to the camera part the grass. The farthest of them count for less, so that no blade
-    // jumps when one takes the place of another.
-    std::array<std::pair<float, uint32_t>, PH_MAX_PUSHES + 1> nearest;
-    nearest.fill({1e9f, 0});
-    for (uint32_t i = 0; i < scene.pushes.size(); ++i) {
-        const std::pair<float, uint32_t> one = {length(scene.pushes[i].xyz() - pose.position), i};
-        if (one.first >= nearest.back().first) continue;
-        nearest.back() = one;
-        for (size_t n = nearest.size() - 1; n > 0 && nearest[n].first < nearest[n - 1].first; --n) std::swap(nearest[n], nearest[n - 1]);
+    // Only the things nearest to the camera part the grass and move cloth.
+    const auto parting = nearest_of<PH_MAX_PUSHES>(scene.pushes.size(), pose.position, [&](uint32_t i) { return scene.pushes[i].xyz(); });
+    for (size_t i = 0; i < PH_MAX_PUSHES && parting[i].first < 1e9f; ++i) {
+        f.pushes[i] = scene.pushes[parting[i].second];
+        f.pushes[i].w *= saturate(parting.back().first - parting[i].first);
     }
-    for (size_t i = 0; i < PH_MAX_PUSHES && nearest[i].first < 1e9f; ++i) {
-        f.pushes[i] = scene.pushes[nearest[i].second];
-        f.pushes[i].w *= saturate(nearest.back().first - nearest[i].first);
+    const auto brushing = nearest_of<PH_MAX_BRUSHES>(scene.brushes.size(), pose.position, [&](uint32_t i) { return scene.brushes[i].place.xyz(); });
+    for (size_t i = 0; i < PH_MAX_BRUSHES && brushing[i].first < 1e9f; ++i) {
+        const ClothBrush& b = scene.brushes[brushing[i].second];
+        f.brushes[i * 2] = b.place;
+        f.brushes[i * 2 + 1] = float4(b.push.xyz() * saturate(brushing.back().first - brushing[i].first), b.push.w);
     }
     return f;
 }

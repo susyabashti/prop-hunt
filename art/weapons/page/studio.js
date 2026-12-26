@@ -45,7 +45,7 @@ export class Studio {
   }
   set(L, o) { Object.assign(L, o); L.dirty = true; }
   paint(L) { if (L.dirty) { this.comp.paint(L.target, L.weapon, L.finish, L.wear, L.seed); L.dirty = false; } }
-  wearGloves(G, sleeves) { if (sleeves) wearArm(G.cut, G.arm); for (const s of Object.values(G.cut.sides)) { s.mesh.glove.material = G.mat; if (s.mesh.arm) s.mesh.arm.visible = sleeves; } }
+  wearGloves(G, sleeves) { if (sleeves) wearArm(G.cut, G.arm); for (const s of Object.values(G.cut.sides)) { s.mesh.glove.material = G.mat; s.mesh.glove.morphTargetInfluences[0] = G.hunter.breadth; if (s.mesh.arm) s.mesh.arm.visible = sleeves; } }
 
   // pose: { yaw, pitch, zoom, at, sunAz, sun, sky, foot }, plus for a weapon in the hands
   // { hands: a FirstPerson, gloves: a glove look, clip, time, view, effects, now }.
@@ -53,7 +53,7 @@ export class Studio {
   draw(L, w, h, pose = {}) {
     const { r, rig, cam, sun, scene } = this; this.paint(L); if (pose.gloves) this.paint(pose.gloves);
     if (w > this.w || h > this.h) { this.w = Math.max(this.w, w); this.h = Math.max(this.h, h); r.setPixelRatio(1); r.setSize(this.w, this.h, false); }
-    for (const c of [...rig.children]) rig.remove(c); rig.position.set(0, 0, 0); rig.quaternion.identity(); cam.aspect = w / h; this.flash.intensity = 0;
+    for (const c of [...rig.children]) rig.remove(c); rig.position.set(0, 0, 0); rig.quaternion.identity(); cam.clearViewOffset(); cam.aspect = w / h; this.flash.intensity = 0;
     const shade = pose.hands ? this.first(L, w, h, pose) : L.cut ? this.pair(L, pose) : this.alone(L, pose);
     const az = rad(pose.sunAz ?? SUN.azimuth) + shade.turn, el = rad(shade.high ?? SUN.elevation);
     sun.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(2).add(shade.mid); sun.target.position.copy(shade.mid); sun.target.updateMatrixWorld(); sun.intensity = SUN.intensity * (pose.sun ?? 1);
@@ -84,12 +84,13 @@ export class Studio {
     cam.fov = 22; cam.near = .02; cam.position.set(0, .05, dist); cam.lookAt(0, 0, 0); rig.position.set(pose.x || 0, foot * half * dist, 0);
     return { mid: rig.position, reach: sleeves ? .45 : .22, sky: 2, turn: 0 };
   }
-  // In the player's hands.
+  // In the player's hands. part: only this piece of the view, as { x, y, w, h } from 0 to 1.
   first(L, w, h, pose) {
     const { rig, cam } = this, H = pose.hands, G = pose.gloves; this.wearGloves(G, true);
     for (const m of L.weapon.meshes) m.material = L.mat; H.wear(L.weapon, pose.set, G.cut); H.pose(pose.clip, pose.time, pose.view); rig.add(H.root);
     if (pose.effects) { rig.add(pose.effects.root); this.flash.intensity = pose.effects.update(pose.now, H) * (pose.calm ? 0 : 1); const m = this.flash.intensity && H.point('muzzle'); if (m) this.flash.position.copy(m).addScaledVector(H.way(0, 0, 1), .05); }
-    H.camera(cam, w, h); return { mid: new THREE.Vector3(.1, -.15, -.5), reach: .6, high: 49, sky: 1.7, turn: rad(-17), env: rad(197) };
+    const part = pose.part, W = part ? w / part.w : w, high = part ? h / part.h : h;
+    H.camera(cam, W, high, pose.around); if (part) cam.setViewOffset(W, high, part.x * W, part.y * high, w, h); return { mid: new THREE.Vector3(.1, -.15, -.5), reach: .6, high: 49, sky: 1.7, turn: rad(-17), env: rad(197) };
   }
   blit(ctx, w, h) { ctx.clearRect(0, 0, w, h); ctx.drawImage(this.r.domElement, 0, this.h - h, w, h, 0, 0, w, h); }
 }

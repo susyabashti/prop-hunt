@@ -1,6 +1,8 @@
 // Shadows, depth, and the main pass that lights every surface.
 #include "common.h"
+#include "render/cloth.h"
 #include "render/grass.h"
+#include "render/paint.h"
 #include "render/reach.h"
 #include "render/sprites.h"
 
@@ -19,10 +21,22 @@ struct SurfaceVertex {
 
 inline float3 position_of(const device GpuVertex& v) { return float3(v.px, v.py, v.pz); }
 
-// Where a vertex is in the world. Grass sways in the breeze and parts around whatever stands in it. Its shapes have
-// their origin on the ground, so a vertex's own height is how far up the blade it is.
+inline float3 cloth_wind(float3 at, constant GpuFrame& f) {
+    float3 wind = cloth_breeze(at, f.time_frame.x);
+    for (int n = 0; n < PH_MAX_BRUSHES && f.brushes[n * 2 + 1].w > 0; ++n) wind += cloth_brush(at, f.brushes[n * 2], f.brushes[n * 2 + 1]);
+    return wind;
+}
+
+// Where a vertex is in the world. Cloth sways and swings. Grass sways in the breeze and parts around whatever stands in
+// it. Its shapes have their origin on the ground, so a vertex's own height is how far up the blade it is.
 inline float4 world_place(const device GpuInstance& i, const device GpuVertex& v, constant GpuFrame& f) {
     float4 world = i.transform * float4(position_of(v), 1);
+    if (i.flags & PH_CLOTH) {
+        const float3 normal = normalize(turn_normal(i.transform, unpack_direction(v.normal)));
+        const float slack = unpack_slack(v.tangent);
+        world.xyz += cloth_moved(normal, slack, cloth_lean(normal, slack, cloth_wind(world.xyz, f)));
+        return world;
+    }
     if (!(i.flags & PH_GRASS)) return world;
     const float height = max(v.py, 0.f);
     float2 lean = grass_breeze(world.xyz, height, f.time_frame.x);
@@ -31,10 +45,25 @@ inline float4 world_place(const device GpuInstance& i, const device GpuVertex& v
     return world;
 }
 
+// The side of a thin thing that is seen. A blade of grass is lit from above, whichever side of it that is.
+inline float3 seen_side(float3 normal, bool front, uint flags) { return front || (flags & PH_GRASS) ? normal : -normal; }
+
+// The way a vertex faces in the world.
+inline float3 world_normal(const device GpuInstance& i, const device GpuVertex& v, constant GpuFrame& f) {
+    const float3 normal = normalize(turn_normal(i.transform, unpack_direction(v.normal)));
+    if (!(i.flags & PH_CLOTH)) return normal;
+    const float3 at = (i.transform * float4(position_of(v), 1)).xyz, along = cloth_along(normal), across = cross(normal, along);
+    const float slack = unpack_slack(v.tangent);
+    return cloth_normal(normal, along, across, slack, cloth_lean(normal, slack, cloth_wind(at, f)), cloth_lean(normal, slack, cloth_wind(at + along * PH_CLOTH_STEP, f)),
+                        cloth_lean(normal, slack, cloth_wind(at + across * PH_CLOTH_STEP, f)));
+}
+
 vertex float4 shadow_vertex(uint vid [[vertex_id]], uint iid [[instance_id]], const device GpuVertex* vertices [[buffer(0)]],
                             const device GpuInstance* instances [[buffer(1)]], const device uint* visible [[buffer(2)]],
-                            constant float4x4& matrix [[buffer(3)]]) {
-    return matrix * (instances[visible[iid]].transform * float4(position_of(vertices[vid]), 1));
+                            constant float4x4& matrix [[buffer(3)]], constant GpuFrame& f [[buffer(4)]]) {
+    const device GpuInstance& i = instances[visible[iid]];
+    if (i.flags & PH_CLOTH) return matrix * world_place(i, vertices[vid], f);
+    return matrix * (i.transform * float4(position_of(vertices[vid]), 1));
 }
 
 // Starts a frame's shadow map from the kept one, before moving things are added.
@@ -53,10 +82,11 @@ struct HoleShadowVertex {
 };
 vertex HoleShadowVertex hole_shadow_vertex(uint vid [[vertex_id]], uint iid [[instance_id]], const device GpuVertex* vertices [[buffer(0)]],
                                            const device GpuInstance* instances [[buffer(1)]], const device uint* visible [[buffer(2)]],
-                                           constant float4x4& matrix [[buffer(3)]]) {
+                                           constant float4x4& matrix [[buffer(3)]], constant GpuFrame& f [[buffer(4)]]) {
     const device GpuInstance& i = instances[visible[iid]];
     const device GpuVertex& v = vertices[vid];
-    return {matrix * (i.transform * float4(position_of(v), 1)), float2(v.u, v.v), i.material};
+    const float4 world = i.flags & PH_CLOTH ? world_place(i, v, f) : i.transform * float4(position_of(v), 1);
+    return {matrix * world, float2(v.u, v.v), i.material};
 }
 inline float opacity_at(float2 uv, const device GpuMaterial& m, const device Picture* pictures) {
     return m.emissive_alpha.w * (m.colour_image ? pictures[m.colour_image - 1].image.sample(kPictureSampler, uv).w : 1.f);
@@ -71,6 +101,7 @@ struct DepthVertex {
     float3 normal;
     float2 uv;
     uint material [[flat]];
+    uint flags [[flat]];
 };
 vertex DepthVertex depth_vertex(uint vid [[vertex_id]], uint iid [[instance_id]], const device GpuVertex* vertices [[buffer(0)]],
                                 const device GpuInstance* instances [[buffer(1)]], const device uint* visible [[buffer(2)]],
@@ -79,9 +110,10 @@ vertex DepthVertex depth_vertex(uint vid [[vertex_id]], uint iid [[instance_id]]
     const device GpuVertex& v = vertices[vid];
     DepthVertex out;
     out.position = f.view_projection * world_place(i, v, f);
-    out.normal = (f.view * float4(normalize(turn_normal(i.transform, unpack_direction(v.normal))), 0)).xyz;
+    out.normal = (f.view * float4(world_normal(i, v, f), 0)).xyz;
     out.uv = float2(v.u, v.v);
     out.material = i.material;
+    out.flags = i.flags;
     if (i.flags >> PH_GONE_SHIFT > 127) out.position = float4(0, 0, -1, 1);  // Hardly there any more, so it darkens nothing near it.
     return out;
 }
@@ -89,8 +121,8 @@ fragment float2 depth_fragment(DepthVertex in [[stage_in]]) { return octahedral_
 fragment float2 hole_depth_fragment(DepthVertex in [[stage_in]], bool front [[front_facing]], const device GpuMaterial* materials [[buffer(0)]],
                                     const device Picture* pictures [[buffer(3)]]) {
     const device GpuMaterial& m = materials[in.material];
-    if (opacity_at(in.uv, m, pictures) < m.image_use.z) discard_fragment();
-    return octahedral_encode(unit_or(front ? in.normal : -in.normal, float3(0, 0, 1)));
+    if (opacity_at(in.uv, m, pictures) < m.image_use.z || (!front && m.pattern.w > 0)) discard_fragment();
+    return octahedral_encode(unit_or(seen_side(in.normal, front, in.flags), float3(0, 0, 1)));
 }
 
 vertex SurfaceVertex surface_vertex(uint vid [[vertex_id]], uint iid [[instance_id]], const device GpuVertex* vertices [[buffer(0)]],
@@ -102,11 +134,10 @@ vertex SurfaceVertex surface_vertex(uint vid [[vertex_id]], uint iid [[instance_
     float4 world = world_place(i, v, f);
     out.position = (i.flags & PH_IN_HAND ? f.hand_view_projection : f.view_projection) * world;
     out.world = world.xyz;
-    const float3 normal = unpack_direction(v.normal);
-    out.normal = normalize(turn_normal(i.transform, normal));
+    out.normal = world_normal(i, v, f);
     out.tangent = float4(normalize((i.transform * float4(unpack_direction(v.tangent), 0)).xyz), tangent_side(v.tangent));
     out.object = position_of(v) + float3(visible[iid] % 61) * 1.37f;
-    out.object_normal = normal;
+    out.object_normal = unpack_direction(v.normal);
     out.uv = float2(v.u, v.v);
     out.material = i.material;
     out.lamps = i.lamps;
@@ -193,6 +224,7 @@ struct SurfaceTextures {
     texture3d<float> bounce_green [[texture(4)]];
     texture3d<float> bounce_blue [[texture(5)]];
     texturecube<float> reflection [[texture(6)]];
+    sampler pictures [[sampler(0)]];  // As finely as the settings ask for.
 };
 
 // The occlusion image is half size. Take the neighbours that lie on the same surface.
@@ -222,6 +254,13 @@ inline float3 reflection_from(float3 p, float3 r, float roughness, float3 local_
     return c * clamp(here / max(there, 1e-4f), 0.02f, 1.3f);
 }
 
+// Candy and pearl paint, whose colour depends on where it is seen from.
+inline float3 colour_from_here(float4 colour, const device GpuMaterial& m, float3 at, float3 normal, float3 view, constant GpuFrame& f) {
+    const float3 seen = (f.view * float4(at, 1)).xyz;
+    return shifted_colour(colour.xyz, int(m.shift[0].w), m.shift[0].xyz, m.shift[1].xyz, m.shift[2].xyz, m.shift[3].xyz, colour.w,
+                          saturate(dot(normal, view)), (f.view * float4(normal, 0)).y, -seen.x / seen.z);
+}
+
 inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, SurfaceTextures t, const device GpuLight* lamps, constant GpuFrame& f,
                             const device Picture* pictures) {
     float3 to_eye = f.camera_near.xyz - in.world;
@@ -233,24 +272,34 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     float3 n = normalize(smooth_normal - (look.bump - smooth_normal * dot(look.bump, smooth_normal)) * saturate(1.4f - eye_distance * 0.05f));
     float metallic = m.base_metallic.w, crevice = 1;
     float3 glow = m.emissive_alpha.xyz;
-    if (m.colour_image) look.base *= pictures[m.colour_image - 1].image.sample(kPictureSampler, in.uv).xyz;
+    // The pictures of a painted weapon or glove hold more than others do. See Painted in render/paint.h.
+    const bool painted = m.image_use.w > 0;
+    float coat = m.rough_coat.y, coat_roughness = m.rough_coat.z;
+    if (m.colour_image) {
+        float4 c = pictures[m.colour_image - 1].image.sample(t.pictures, in.uv);
+        look.base *= painted && m.shift[0].w > 0 ? colour_from_here(c, m, in.world, smooth_normal, to_eye / eye_distance, f) : c.xyz;
+    }
     if (m.surface_image) {
-        float3 s = pictures[m.surface_image - 1].image.sample(kPictureSampler, in.uv).xyz;
+        float4 s = pictures[m.surface_image - 1].image.sample(t.pictures, in.uv);
+        if (painted) coat *= s.w;
         crevice = mix(1.f, s.x, m.image_use.y);
         look.roughness *= s.y;
         metallic *= s.z;
     }
     if (m.normal_image) {
-        float3 q = pictures[m.normal_image - 1].image.sample(kPictureSampler, in.uv).xyz * 2 - 1;
+        float4 picture = pictures[m.normal_image - 1].image.sample(t.pictures, in.uv);
+        if (painted) coat_roughness *= picture.w;
+        float3 q = picture.xyz * 2 - 1;
         // Exactly how baking tools expect it to be undone: neither direction is made unit length first.
         float3 up = cross(in.normal, in.tangent.xyz) * in.tangent.w;
         n = unit_or(in.tangent.xyz * (q.x * m.image_use.x) + up * (q.y * m.image_use.x) + in.normal * q.z, smooth_normal);
     }
-    if (m.glow_image) glow *= pictures[m.glow_image - 1].image.sample(kPictureSampler, in.uv).xyz;
+    if (m.glow_image) glow *= pictures[m.glow_image - 1].image.sample(t.pictures, in.uv).xyz;
 
     Surface s;
     s.position = in.world;
     s.normal = n;
+    s.coat_normal = painted ? smooth_normal : n;
     s.tangent = unit_or(in.tangent.xyz - n * dot(in.tangent.xyz, n), float3(0));
     s.view = to_eye / eye_distance;
     s.diffuse = mediump3(look.base * (1 - metallic));
@@ -262,8 +311,8 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     float a2 = sq(sq(max(look.roughness, 0.045f)));
     s.roughness = sqrt(sqrt(saturate(a2 + spread)));
     s.anisotropy = m.rough_coat.w;
-    s.coat = m.rough_coat.y;
-    s.coat_roughness = sqrt(sqrt(saturate(sq(sq(m.rough_coat.z)) + spread)));
+    s.coat = coat;
+    s.coat_roughness = sqrt(sqrt(saturate(sq(sq(coat_roughness)) + spread)));
     s.sheen = mediump3(m.sheen.xyz);
     s.sheen_roughness = m.sheen.w;
     s.subsurface = mediump3(m.subsurface.xyz);
@@ -296,7 +345,10 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
             // Less than a hundredth of the light in a dark room is left out, or the walls would be looked up for nothing.
             const half3 bright = half3(f.flashes[i].colour.xyz);
             const half much = window * window * saturate(dot(half3(n), d) * rsqrt(d2)) / (d2 + 0.02h) - 0.02h / max(bright.x, 1.h);
-            if (much > 0) flash += float3(bright * (much * flash_passes(f.flashes[i], -d)));
+            if (much > 0) {
+                const float3 lit = float3(bright * (much * flash_passes(f.flashes[i], -d)));
+                flash += lit * held_back(lit.x, f.flashes[i].colour.w);
+            }
         }
         colour += flash * float3(s.diffuse + 0.5h * s.f0) / M_PI_F;
     }
@@ -308,33 +360,41 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     if (m.image_use.z > 0) ao = mix(0.35f, 1.f, ao);  // Light finds its way between strands of hair, which that image takes for solid.
     float n_v = max(dot(n, s.view), 1e-3f);
     float3 around = bounce_light(bounce, in.world, n, f);
+    float3 local_light = bounce_average(bounce, in.world + n * 0.3f, f);
+    const float lift = room_lift(luminance(local_light), f.open_average.w);
+    around *= lift;
     // The darkest corners get a little light from nowhere, so that nobody can hide in pure black.
-    float3 least = f.open_average.xyz * 0.03f;
+    float3 least = f.open_average.xyz * 0.06f;
     around += least * saturate(1 - luminance(around) / luminance(least));
     // Light also bounces inside a pale crevice, so pale surfaces darken less.
     half3 a = 2.0404h * s.diffuse - 0.3324h, b = -4.7951h * s.diffuse + 0.6417h, c = 2.7552h * s.diffuse + 0.6903h;
     half dim = half(ao);
     half3 soft_ao = max(half3(dim), ((dim * a + b) * dim + c) * dim);
     float3 ambient = around * float3(s.diffuse * soft_ao);
-    if (s.subsurface_strength > 0) ambient += bounce_light(bounce, in.world, -n, f) * float3(s.subsurface * s.diffuse * (0.25h * s.subsurface_strength));
+    if (s.subsurface_strength > 0) ambient += bounce_light(bounce, in.world, -n, f) * float3(s.subsurface * s.diffuse * (0.25h * s.subsurface_strength)) * lift;
     float2 response = environment_response(s.roughness, n_v);
     float reflect_ao = saturate(pow(n_v + ao, exp2(-16 * float(s.roughness) - 1)) - 1 + ao);
     float3 r = reflect(-s.view, n);
-    float3 local_light = bounce_average(bounce, in.world + n * 0.3f, f);
     // Edge light on Hunters. It fades indoors, where nothing bright is behind them.
     if (in.flags & PH_HUNTER) {
-        float open_air = saturate(luminance(local_light) / max(f.reflection_centre.w, 1e-4f));
-        colour += shade_light(s, f.rim_direction.xyz, f.rim_colour.xyz, open_air * ao);
+        float open_air = saturate(luminance(local_light) / f.open_average.w);
+        const float strands = m.image_use.z > 0 ? 0.35f : 1.f;  // Hair catches far more of it than a solid edge does.
+        colour += shade_light(s, f.rim_direction.xyz, f.rim_colour.xyz, open_air * ao * strands);
     }
     // Whatever was just hit glows at its edges for a moment: a living Prop, a decoy and an ordinary object alike.
     if (uint struck = in.flags >> PH_STRUCK_SHIFT & 255) colour += hit_glow(n_v, float(struck) / 255);
-    float3 mirrored = reflection_from(in.world, r, s.roughness, local_light, t, f);
+    float3 mirrored = reflection_from(in.world, r, s.roughness, local_light, t, f) * lift;
+    if (in.flags & PH_IN_HAND) {
+        const float3 room = local_light / max(luminance(local_light), 1e-4f);  // The colour of the light here.
+        const float3 soft = mix(float3(1), room, 0.5f) * (f.open_average.w * light_on_weapon(r.y) * f.rim_colour.w);
+        mirrored += soft * saturate(1 - luminance(mirrored) / luminance(soft));
+    }
     ambient += mirrored * (float3(s.f0) * response.x + response.y) * reflect_ao;
     float sheen_amount = max(s.sheen.x, max(s.sheen.y, s.sheen.z));
     if (sheen_amount > 0) ambient += float3(s.sheen) * around * (sheen_response(s.sheen_roughness, n_v) * ao);
     if (s.coat > 0) {
-        float cf = (0.04f + 0.96f * fifth_power(1 - n_v)) * s.coat;
-        ambient = ambient * (1 - cf) + reflection_from(in.world, r, s.coat_roughness, local_light, t, f) * (cf * reflect_ao);
+        float cf = (0.04f + 0.96f * fifth_power(1 - max(dot(s.coat_normal, s.view), 1e-3f))) * s.coat;
+        ambient = ambient * (1 - cf) + reflection_from(in.world, reflect(-s.view, s.coat_normal), s.coat_roughness, local_light, t, f) * (cf * reflect_ao * lift);
     }
     colour += ambient;
     // The picture is kept at half precision, which cannot hold a glint thousands of times brighter than the sky.
@@ -351,6 +411,15 @@ fragment ColourOut surface_fragment(SurfaceVertex in [[stage_in]], const device 
     return {half4(half3(light_surface(in, materials[in.material], t, lamps, f, pictures)), 1)};
 }
 
+// The player's own weapon, arms and gloves. They are seen from both sides, because a glove is open at the wrist and shows
+// its inside when that bends.
+fragment ColourOut hand_fragment(SurfaceVertex in [[stage_in]], bool front [[front_facing]], const device GpuMaterial* materials [[buffer(0)]],
+                                 const device GpuLight* lamps [[buffer(1)]], constant GpuFrame& f [[buffer(2)]], const device Picture* pictures [[buffer(3)]],
+                                 SurfaceTextures t) {
+    if (!front) in.normal = -in.normal;
+    return {half4(half3(light_surface(in, materials[in.material], t, lamps, f, pictures)), 1)};
+}
+
 // For things with holes, such as hair. Opacity decides how many of a pixel's four samples are covered,
 // which gives soft edges without sorting.
 fragment ColourOut hole_fragment(SurfaceVertex in [[stage_in]], bool front [[front_facing]], const device GpuMaterial* materials [[buffer(0)]],
@@ -359,8 +428,8 @@ fragment ColourOut hole_fragment(SurfaceVertex in [[stage_in]], bool front [[fro
     const device GpuMaterial& m = materials[in.material];
     float opacity = opacity_at(in.uv, m, pictures);
     float covered = saturate((opacity - m.image_use.z) / max(fwidth(opacity), 1e-4f) + 0.5f);
-    if (covered <= 0) discard_fragment();
-    if (!front) in.normal = -in.normal;
+    if (covered <= 0 || (!front && m.pattern.w > 0)) discard_fragment();
+    if (m.image_use.z <= 0) in.normal = seen_side(in.normal, front, in.flags);
     return {half4(half3(light_surface(in, m, t, lamps, f, pictures)), half(covered))};
 }
 
@@ -384,8 +453,8 @@ fragment FadingOut fading_fragment(SurfaceVertex in [[stage_in]], bool front [[f
                                    SurfaceTextures t) {
     const device GpuMaterial& m = materials[in.material];
     uint samples = fading_samples(in.position.xy, in.flags);
-    if (samples == 0 || (m.image_use.z > 0 && opacity_at(in.uv, m, pictures) < m.image_use.z)) discard_fragment();
-    if (!front) in.normal = -in.normal;
+    if (samples == 0 || (m.image_use.z > 0 && opacity_at(in.uv, m, pictures) < m.image_use.z) || (!front && m.pattern.w > 0)) discard_fragment();
+    in.normal = seen_side(in.normal, front, in.flags);
     return {half4(half3(light_surface(in, m, t, lamps, f, pictures)), 1), samples};
 }
 
@@ -395,7 +464,9 @@ fragment ColourOut glass_fragment(SurfaceVertex in [[stage_in]], const device Gp
     const device GpuMaterial& m = materials[in.material];
     float3 colour = light_surface(in, m, t, lamps, f, pictures);
     float edge = pow(1 - saturate(abs(dot(unit_or(in.normal, float3(0)), normalize(f.camera_near.xyz - in.world)))), 2.5f);
-    float alpha = mix(m.emissive_alpha.w, 0.95f, edge);
+    // Where its picture has nothing, there is nothing to reflect either, as past the rim of a puddle.
+    const float there = m.colour_image ? pictures[m.colour_image - 1].image.sample(kPictureSampler, in.uv).w : 1.f;
+    float alpha = there * mix(m.emissive_alpha.w, 0.95f, edge);
     return {half4(half3(colour), half(alpha * (1 - float(in.flags >> PH_GONE_SHIFT) / 255)))};
 }
 

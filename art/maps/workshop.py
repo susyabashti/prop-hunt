@@ -13,6 +13,7 @@ HIGH = 7.8   # Where the walls of the hall end.
 
 def build():
     m = Layout("workshop", "Clockwork Toy Workshop", (-19, LOW, -14), (19, 12.0, 14), sun_heading=157)
+    m.reflection = dict(at=[0, 4.6, 7], lo=[-8.2, 0, -10.2], hi=[8.2, 11.5, 14])  # The open hall. The middle of the map is inside the toy castle.
     lower(m)
     floors(m)
     shell(m)
@@ -383,6 +384,7 @@ def galleries(m):
     spots(m, UP, ((-2.8, -13.0, ANY), (.2, -13.0, SMALLER), (2.8, -12.9, MID), (6.8, -13.0, LARGER), (-6.4, -10.9, MID), (6.2, -10.9, SMALLER), (0, -10.7, TINY)))
     m.lamp((-3.6, UP + 2.0, -12.0), 5)
     m.lamp((3.6, UP + 2.0, -12.0), 5)
+    m.lamp((0, UP + 2.2, -13.1), 5)                                                        # It makes the brass shine.
 
 
 def west_loft(m):

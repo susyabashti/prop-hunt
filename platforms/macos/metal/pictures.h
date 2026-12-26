@@ -17,11 +17,11 @@ public:
     // `packed` is a folder that pack_pictures() has filled.
     PictureLoader(id<MTLDevice> device, NSURL* packed);
     // The compressed copy if there is one. Otherwise unpacks the original, which is slower and takes four times
-    // the memory. Null if it cannot be read.
-    id<MTLTexture> load(const ImageFile& image, NSError** error) const;
+    // the memory. Null if it cannot be read. A `small` one has only the smallest sizes of the compressed copy.
+    id<MTLTexture> load(const ImageFile& image, NSError** error, bool small = false) const;
 
 private:
-    id<MTLTexture> load_packed(const ImageFile& image) const;
+    id<MTLTexture> load_packed(const ImageFile& image, bool small) const;
     id<MTLDevice> device_;
     NSURL* packed_;
     MTKTextureLoader* originals_;

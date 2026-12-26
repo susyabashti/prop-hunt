@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <limits>
 
+#include "ui/spoken.h"
+
 namespace ph {
 
 using namespace theme;
@@ -46,7 +48,7 @@ void Ui::activate(WidgetId w) {
 }
 
 void Ui::move_focus(int dx, int dy) {
-    show_focus_ = true;
+    show_focus_ = by_hand_ = true;
     const Stop* from = nullptr;
     const int top = top_layer();
     for (const Stop& s : stops_)
@@ -92,7 +94,7 @@ void Ui::step_focus(int by) {
     int i = at == all.end() ? (by > 0 ? -1 : n) : int(at - all.begin());
     focus_ = all[size_t(((i + by) % n + n) % n)];
     cue(Cue::kHover);
-    show_focus_ = true;
+    show_focus_ = by_hand_ = true;
 }
 
 void Ui::handle(const InputEvent& e) {
@@ -101,11 +103,11 @@ void Ui::handle(const InputEvent& e) {
             if (length(e.at - pointer_) < 0.5f) break;  // Appearing under a resting pointer is not moving it.
             if (pointer_down_ && dragging_) dragged_ = dragged_ + (e.at - pointer_);
             pointer_ = e.at;
-            pointer_moved_ = true;
+            pointer_moved_ = by_hand_ = true;
             device_ = Device::kKeyboard;
             if (!pointer_down_) show_focus_ = false;
             break;
-        case InputEvent::What::kScroll: wheel_ += e.by.y; break;
+        case InputEvent::What::kScroll: wheel_ = wheel_ + e.by; break;
         case InputEvent::What::kSticks:
             stick_ = e.at;
             right_stick_ = length(e.by) > 0.12f ? e.by : float2();
@@ -114,11 +116,13 @@ void Ui::handle(const InputEvent& e) {
         case InputEvent::What::kLoseFocus:
             pointer_down_ = shift_ = false;
             held_ = dragging_ = 0;
+            down_.clear();
             break;
         case InputEvent::What::kLook: break;
         case InputEvent::What::kPress:
             device_ = is_pad(e.key) ? Device::kController : Device::kKeyboard;
-            if (!e.repeat) keys_.push_back(e.key);
+            by_hand_ = true;
+            if (!e.repeat) keys_.push_back(e.key), std::erase(down_, e.key), down_.push_back(e.key);
             switch (e.key) {
                 case Key::kMouseLeft:
                     pointer_down_ = true;
@@ -128,13 +132,17 @@ void Ui::handle(const InputEvent& e) {
                     break;
                 case Key::kUp: case Key::kPadUp: move_focus(0, -1); break;
                 case Key::kDown: case Key::kPadDown: move_focus(0, 1); break;
-                case Key::kLeft: case Key::kPadWest: move_focus(-1, 0); break;
-                case Key::kRight: case Key::kPadEast: move_focus(1, 0); break;
+                case Key::kLeft: case Key::kPadWest:
+                    if (!rows_only) move_focus(-1, 0);
+                    break;
+                case Key::kRight: case Key::kPadEast:
+                    if (!rows_only) move_focus(1, 0);
+                    break;
                 case Key::kPadTop:
                     if (main_) activate(main_);
                     break;
                 case Key::kReturn: case Key::kSpace: case Key::kPadBottom:
-                    if (e.repeat) break;
+                    if (e.repeat || (rows_only && e.key == Key::kSpace)) break;
                     if (e.key == Key::kReturn && main_ && top_layer() == 0) {
                         activate(main_);
                         break;
@@ -143,12 +151,15 @@ void Ui::handle(const InputEvent& e) {
                     if (!focus_) focus_ = first_;
                     activate(focus_);
                     break;
-                case Key::kTab: step_focus(shift_ ? -1 : 1); break;
+                case Key::kTab:
+                    if (!rows_only) step_focus(shift_ ? -1 : 1);
+                    break;
                 case Key::kShift: shift_ = true; break;
                 default: break;
             }
             break;
         case InputEvent::What::kRelease:
+            std::erase(down_, e.key);
             if (e.key == Key::kShift) shift_ = false;
             if (e.key == Key::kMouseLeft) {
                 const Stop* s = under(pointer_);
@@ -167,6 +178,7 @@ void Ui::focus_first(WidgetId w) {
 }
 
 bool Ui::pressed(Key k) const { return !asleep && std::find(keys_.begin(), keys_.end(), k) != keys_.end(); }
+bool Ui::held(Key k) const { return !asleep && std::find(down_.begin(), down_.end(), k) != down_.end(); }
 std::vector<Key> Ui::take_presses() {
     std::vector<Key> k = keys_;
     keys_.clear();
@@ -185,11 +197,10 @@ float2 Ui::drag(WidgetId w, Rect r) {
     return d;
 }
 
-float Ui::wheel(Rect r) {
+float Ui::wheel(Rect r, bool sideways) {
     if (!pointer_in(r)) return 0;
-    const float w = wheel_;
-    wheel_ = 0;
-    return w;
+    const float2 w = std::exchange(wheel_, {});
+    return sideways && std::fabs(w.x) > std::fabs(w.y) ? w.x : w.y;
 }
 
 void Ui::begin(float seconds, float2 pixels) {
@@ -199,7 +210,7 @@ void Ui::begin(float seconds, float2 pixels) {
     paint.begin(pixels.x, pixels.y);
     building_.clear();
     // Holding the left stick over moves the focus again and again, slowly at first.
-    const float push = max(std::fabs(stick_.x), std::fabs(stick_.y));
+    const float push = rows_only ? 0 : max(std::fabs(stick_.x), std::fabs(stick_.y));
     if (push < 0.5f) {
         stick_wait_ = 0;
     } else {
@@ -218,15 +229,65 @@ void Ui::end() {
     if (over_ && over_ != was_over_ && pointer_moved_) cue(Cue::kHover);
     was_over_ = std::exchange(over_, 0);
     pointer_moved_ = false;
+    // Words are ready once the keys or the pointer have come to rest.
+    if (words_of_ != (show_focus_ ? focus_ : was_over_)) words_ = {}, words_of_ = 0;
+    const bool same = words_of_ == seen_of_ && words_.name == seen_.name && words_.value == seen_.value;
+    steady_ = same ? steady_ + seconds_ : 0;
+    seen_ = std::exchange(words_, {});
+    seen_of_ = std::exchange(words_of_, 0);
+    wants_hints = false;
     stops_.swap(building_);
     clicked_.clear();
     stepped_.clear();
     keys_.clear();
-    wheel_ = 0;
+    wheel_ = {};
     dragged_ = {};
     sideways_ = false;
     if (motion_.size() > 512) std::erase_if(motion_, [&](const auto& m) { return now_ - m.second.seen > 5; });
     if (tapped_.size() > 64) std::erase_if(tapped_, [&](const auto& t) { return now_ - t.second > 1; });
+}
+
+// --- Reading aloud ---
+
+bool Ui::wants_words(WidgetId w) const {
+    if (!reads || asleep) return false;
+    return show_focus_ ? focus_ == w && layer_ == top_layer() : over_ == w;
+}
+
+void Ui::name(WidgetId w, std::string_view name, std::string_view more) {
+    if (!wants_words(w)) return;
+    if (std::exchange(words_of_, w) != w) words_ = {};
+    words_.name = name, words_.more = more;
+}
+void Ui::value(WidgetId w, std::string_view value, std::string_view more) {
+    if (!wants_words(w)) return;
+    if (std::exchange(words_of_, w) != w) words_ = {};
+    words_.value = value;
+    if (!more.empty()) words_.more = more;
+}
+void Ui::kind(WidgetId w, std::string_view kind) {
+    if (!wants_words(w)) return;
+    if (std::exchange(words_of_, w) != w) words_ = {};
+    words_.kind = kind;
+}
+
+std::string Ui::take_words() {
+    if (!seen_of_) {
+        if (show_focus_ || by_hand_) said_of_ = 0;  // Coming back to the same one says it again.
+        return {};
+    }
+    if (steady_ < (show_focus_ ? 0.05f : 0.25f)) return {};
+    const bool other = seen_of_ != said_of_, renamed = seen_.name != said_.name, changed = seen_.value != said_.value;
+    if (!other && !renamed && !changed) return {};
+    said_ = seen_, said_of_ = seen_of_;
+    // What appears under a resting pointer is not said, and neither is a button that takes its usual name back.
+    if (!by_hand_ && (!show_focus_ || (!other && renamed))) return {};
+    by_hand_ = false;
+    std::string line;
+    if (other || renamed) add_words(line, seen_.name);
+    add_words(line, seen_.value, ", ");
+    if (other || renamed) add_words(line, seen_.kind, ", "), add_words(line, seen_.more);
+    return line;
 }
 
 // --- Building blocks ---
@@ -319,14 +380,16 @@ bool Ui::button(WidgetId w, Rect r, std::string_view label, const ButtonStyle& s
     const float y = r.y + p.raise * style.lip / 5;
     if (icon > 0) paint.icon(style.icon, {x, y + (r.h - icon) * 0.5f, icon, icon}, c), x += icon + style.gap;
     paint.text(label, x, y + (r.h - paint.line_height(t)) * 0.5f - style.text * 0.02f, t);
+    name(w, label), kind(w, "button");
     return p.clicked;
 }
 
-bool Ui::icon_button(WidgetId w, Rect r, std::string_view icon) {
+bool Ui::icon_button(WidgetId w, Rect r, std::string_view icon, std::string_view called) {
     const Press p = press(w, r);
     button_face(r, p, {.radius = 16, .lip = 4});
     const float s = r.w * 0.5f;
     paint.icon(icon, around(r.centre() + float2(0, p.raise * 0.8f), s, s), kInk);
+    name(w, called), kind(w, "button");
     return p.clicked;
 }
 
@@ -341,6 +404,7 @@ bool Ui::link(WidgetId w, Rect r, std::string_view label, std::string_view icon,
     const float y = r.y + max(p.raise, 0.f) * 0.4f;
     if (!icon.empty()) paint.icon(icon, {x, y + (r.h - 22) * 0.5f, 22, 22}, c);
     paint.text(label, x + gap, y + (r.h - paint.line_height(t)) * 0.5f, t);
+    name(w, label), kind(w, "button");
     return p.clicked;
 }
 
@@ -374,15 +438,22 @@ int Ui::choice(WidgetId w, float x, float y, float height, const std::vector<std
         const float mx = glide(w ^ 1u, marker_x, 0.2f, 0.2f), mw = glide(w ^ 2u, marker_w, 0.2f, 0.2f);
         paint.box({x + mx, y + 4, mw, height - 8}, {.fill = kPaper, .radius = 12, .line = 2, .lip = 3});
     }
+    int pointed = -1;
     for (int i = 0; i < count; ++i) {
         const Rect& cell = cells[size_t(i)];
         const Press p = press(w + 17u * uint32_t(i + 1), cell, false);
+        if (!show_focus_ && cell.contains(paint.to_points(pointer_))) pointed = i;
         if (i != chosen && p.hover > 0.01f) paint.fill(cell, kPaper.with(0.45f * p.hover), 12);
         const TextStyle t = body(text);
         paint.text(labels[size_t(i)], cell.x + 20, cell.y + (cell.h - paint.line_height(t)) * 0.5f, t);
         if (p.clicked) now = i;
     }
     if (now != chosen) cue(Cue::kTab);
+    if (wants_words(w)) {
+        // The pointer reads the choice below it, the keys the one that is set.
+        const int said = pointed >= 0 ? pointed : now;
+        if (said >= 0) value(w, std::string(labels[size_t(said)]) + ", " + (pointed == now ? "chosen" : place_of(said, count)));
+    }
     return now;
 }
 
@@ -397,6 +468,7 @@ bool Ui::toggle(WidgetId w, float x, float y, bool on) {
     const float t = glide(w ^ 1u, on ? 1 : 0, 0.18f, 0.18f, true);
     paint.box(r, {.fill = mix(kTrack, kProp, saturate(t)), .radius = 20, .line = 3});
     paint.box({x + 4 + 32 * t, y + 4, 32, 32}, {.fill = mix(kPaper, kPaperHover, p.hover), .radius = 13, .line = 3, .lip = 2});
+    value(w, on ? "on" : "off"), kind(w, "switch");
     return on;
 }
 
@@ -414,7 +486,25 @@ float Ui::slider(WidgetId w, Rect track, float value, float low, float high, flo
     const Rect thumb{at - 15, track.y - 8 + (held_ == w && !calm ? 1.f : 0.f), 30, 30};
     focus_ring(thumb, 10, p.focus);
     paint.box(thumb, {.fill = mix(kPaper, kPaperHover, p.hover), .radius = 10, .line = 3, .lip = 3});
+    kind(w, "slider");
     return value;
+}
+
+bool Ui::mute_button(WidgetId w, Rect r, float2 reach, float icon, bool muted) {
+    const Press p = press(w, around(r.centre(), reach.x, reach.y));
+    if (p.clicked) cue(muted ? Cue::kOn : Cue::kOff);
+    if (p.focus > 0.01f) paint.push_opacity(p.focus), paint.box(r.grown(7), {.radius = 19, .line = 4, .line_colour = kSun}), paint.pop();
+    // Muted, it stays down.
+    const Rect face = r.moved(0, muted ? 3 : saturate(p.down) * 3);
+    if (muted) {
+        paint.box(face, {.fill = kInk, .radius = 12, .line = 2.5f});
+        paint.box(face.grown(-2.5f), {.radius = 9.5f, .line = 1.5f, .line_colour = kPaper.with(0.45f + 0.35f * p.hover)});
+    } else {
+        paint.box(face, {.fill = mix(kPaper, kPaperHover, p.hover), .radius = 12, .line = 2.5f, .lip = 3 * (1 - saturate(p.down))});
+    }
+    paint.icon(muted ? "muted" : "speaker", around(face.centre(), icon, icon), muted ? kPaper : kInk);
+    value(w, muted ? "muted" : "you hear them"), kind(w, "button");
+    return p.clicked;
 }
 
 // The fonts have no arrows, so chips draw their own. Every arrow is three bytes long: E2 86, then 90 to 93.
@@ -465,6 +555,9 @@ void Ui::hints(float x, float y, const std::vector<Hint>& all, Align align) {
     float width = -26;
     for (const Hint& h : all)
         if (!chip(h).empty()) width += key_chip_width(chip(h)) + 9 + paint.measure(h.does, t) + 26;
+    if (wants_hints && !asleep)
+        for (const Hint& h : all)
+            if (!chip(h).empty()) add_words(hint_words, spoken_key(chip(h)) + ": " + std::string(h.does));
     if (align != Align::kLeft) x -= align == Align::kCentre ? width * 0.5f : width;
     for (const Hint& h : all) {
         if (chip(h).empty()) continue;
@@ -494,6 +587,11 @@ float Ui::text_within(std::string_view s, float x, float y, float width, TextSty
     style.size = size;
     y += (height - paint.line_height(style)) * 0.5f;
     return paint.text(shortened(s, width, style), x, y, style);
+}
+
+void Ui::two_lines(std::string_view s, float x, float y, float width, float line_step, TextStyle style) {
+    while (style.size > 13 && paint.lines(s, width, style).size() > 2) style.size -= 0.5f;
+    paint.paragraph(s, x, y, width, line_step, style);
 }
 
 std::string Ui::shortened(std::string_view s, float width, const TextStyle& style) const {

@@ -8,6 +8,8 @@
 import { Stage, THREE, loadProp, makeRenderer } from './stage.js';
 import { hunterFigure } from './views.js';
 
+const SMALL = 0.17;   // Small loose things are drawn at this share of the distances used for props
+
 const c = document.getElementById('c');
 const r = makeRenderer(c, { preserveDrawingBuffer: true });
 let stage = null;
@@ -51,26 +53,26 @@ window.card = async (p, w = 800, h = 640) => {
 // Every prop in one row at one scale. Also returns where each prop stands, in percent of the width.
 window.line = async (props, w = 3600, h = 380) => {
   size(w, h, '#e9cfa3');
-  const row = new THREE.Group(), gap = 0.3, items = [];
-  const hunter = hunterFigure(new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01)));
-  hunter.position.set(0.45, 0, 0);
-  row.add(hunter);
-  let x = 0.9 + gap;
+  const k = props[0].hp ? 1 : SMALL, row = new THREE.Group(), gap = 0.3 * k, items = [];
+  const beside = k === 1 ? hunterFigure(new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.01, 0.01))) : await loadProp('models/grog-mug.glb');
+  beside.position.set(k === 1 ? 0.45 : 0.17, 0, 0);
+  row.add(beside);
+  let x = (k === 1 ? 0.9 : 0.38) + gap;
   for (const p of props) {
     const g = new THREE.Group(), b = new THREE.Box3();
     g.add(await loadProp(`models/${p.id}.glb`));
     g.rotation.y = THREE.MathUtils.degToRad(-p.yaw * 0.8);
     g.updateMatrixWorld(true);
     g.traverse((m) => { if (m.isMesh && m.name !== 'collision') b.expandByObject(m, true); });
-    const wide = b.max.x - b.min.x, room = Math.max(wide, 0.85);
+    const wide = b.max.x - b.min.x, room = Math.max(wide, k === 1 ? 0.85 : 0.16);
     g.position.x += x + (room - wide) / 2 - b.min.x;
     items.push({ id: p.id, a: x, b: x + room });
     x += room + gap;
     row.add(g);
   }
   stage.show(row);
-  const total = x - gap, W = total + 0.7, H = W * h / w, tilt = THREE.MathUtils.degToRad(9);
-  const cam = new THREE.OrthographicCamera(-W / 2, W / 2, H - 0.78, -0.78, 0.1, 200);
+  const total = x - gap, W = total + 0.7 * k, H = W * h / w, tilt = THREE.MathUtils.degToRad(k === 1 ? 9 : 16), low = k === 1 ? 0.78 : 0.075;
+  const cam = new THREE.OrthographicCamera(-W / 2, W / 2, H - low, -low, 0.1, 200);
   cam.position.set(total / 2, Math.sin(tilt) * 60, Math.cos(tilt) * 60);
   cam.lookAt(total / 2, 0, 0);
   cam.updateMatrixWorld();
@@ -80,7 +82,7 @@ window.line = async (props, w = 3600, h = 380) => {
   stage.draw();
   stage.camera = keep;
   const pct = (v) => +(100 * v / W).toFixed(2);
-  return { png: c.toDataURL('image/png'), items: items.map((i) => ({ id: i.id, left: pct(i.a + 0.35 - gap * 0.4), width: pct(i.b - i.a + gap * 0.8) })) };
+  return { png: c.toDataURL('image/png'), items: items.map((i) => ({ id: i.id, left: pct(i.a + 0.35 * k - gap * 0.4), width: pct(i.b - i.a + gap * 0.8) })) };
 };
 window.ready = true;
 </script>

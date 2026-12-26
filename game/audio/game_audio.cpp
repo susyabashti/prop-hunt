@@ -18,6 +18,7 @@ float slider(float value, float usual) {
 
 GameAudio::GameAudio() : mixer_(std::make_unique<Mixer>()), voices_(*mixer_, bank_), music_(*mixer_, bank_), match_(*mixer_, voices_, music_) {
     std::fill(std::begin(levels_), std::end(levels_), 1.f);
+    mixer_->set_live(&theirs_, Bus::kTalk);
 }
 
 bool GameAudio::open(const std::string& content, std::string& error) {
@@ -41,6 +42,13 @@ void GameAudio::set_levels(const Settings& s, float beds, float music) {
     set(Bus::kPlaces, all * beds);
     set(Bus::kMusic, all * slider(s.music, kUsual.music) * music);
     set(Bus::kInterface, all);
+    set(Bus::kTalk, all * slider(s.voices, kUsual.voices));
+}
+
+float GameAudio::room_for_words(float seconds) {
+    // Down fast, up slowly, or the music would rise between any two lines.
+    quiet_ += ((reading ? 0.35f : 1.f) - quiet_) * (1 - exp(-seconds * (reading ? 10.f : 1.5f)));
+    return min(hush_, quiet_);
 }
 
 void GameAudio::leave_match() {
@@ -52,9 +60,18 @@ void GameAudio::in_menus(const Settings& settings, float seconds) {
     leave_match();
     testing_ = max(0, testing_ - seconds);
     // Music makes room for the test whistle.
-    set_levels(settings, 1, testing_ > 0 ? 0.25f : 1);
+    set_levels(settings, 1, min(room_for_words(seconds), testing_ > 0 ? 0.25f : 1));
     voices_.listen(ears_of(settings, {}, 0, 0), nullptr, seconds);
     music_.update(Music::Scene::kMenu, 0);
+}
+
+void GameAudio::talk(const Settings& settings, Session& session, bool held, float seconds) {
+    for (const Talk& t : session.heard()) theirs_.hear(t);
+    theirs_.update(seconds);
+    hush_ += ((theirs_.speaking() ? 0.5f : 1.f) - hush_) * (1 - exp(-seconds * 6));
+    said_.clear();
+    mine_.update(TeamVoice(settings.team_voice), held, seconds, said_);
+    for (const Talk& t : said_) session.talk(t);
 }
 
 void GameAudio::in_match(const Settings& settings, const Session& session, float seconds) {
@@ -74,7 +91,7 @@ void GameAudio::in_match(const Settings& settings, const Session& session, float
     voices_.listen(ears_of(settings, c.at, c.yaw, c.pitch), &session.solids(), seconds);
     match_.soften_flashes = settings.soften_flashes;
     match_.update({session.hud(), session.events(), session.solids(), map_, c.at, c.yaw, c.pitch, session.my_number(), session.me().motion.position}, seconds);
-    set_levels(settings, match_.beds(), min(match_.music_level(), testing_ > 0 ? 0.25f : 1));
+    set_levels(settings, match_.beds(), min(match_.music_level() * room_for_words(seconds), testing_ > 0 ? 0.25f : 1));
 }
 
 void GameAudio::interface(const MenuSounds::Frame& frame, float seconds) {

@@ -1,13 +1,15 @@
-"""The four Hunters' forearms and sleeves, in the hand's own axes: +x little finger, +y back of the
+"""The Hunters' forearms and sleeves, in the hand's own axes: +x little finger, +y back of the
 hand, -z from the wrist towards the elbow, millimetres.
 
 A part is a tube described by one function of (angle, row). The game's mesh samples it coarsely and
 the painter finely, so folds in the shape and folds in the surface always agree.
 Places along the arm were measured on the Hunters' own models, so both views of a Hunter match.
 """
+import functools
 import math
 
 import numpy as np
+from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import map_coordinates
 
 from hands.drape import drape
@@ -15,35 +17,78 @@ from hands.gloves import bump, ease, noise
 
 SEAM = -math.pi / 2  # both edges of the texture meet on the palm side
 
-# girth: how thick the forearm is next to the shared hand. Colours come from the Hunters' own values.
+# Measured on the Hunters' own models (art/characters/tools/arms.py), in millimetres. wide and tall: the bare forearm from
+# the little finger to the thumb side and from back to palm, at the places in AT, as far as the elbow. hand: how broad
+# it is over the knuckles, and how thick the palm. muscle: how clearly the forearm's shapes show. wrists: what the left and
+# the right one wear, see worn.py. ink: a tattoo on one arm: the picture in ink/ (its top towards the elbow), how far its middle is
+# from the wrist, where round the arm in degrees (90 the back, 180 the thumb side), and its size in millimetres.
+AT = (0, 25, 60, 100, 140, 180, 220)
 HUNTERS = {
-    "marshal": dict(girth=1.0, skin="#b0856a", bare=-172, veins=.85, hair=2600, hair_color="#5a4230", freckles=.35, age=.55, red=.5,
-                    sleeve=dict(kind="shirt", lip=-128, roll=40, layers=1, loose=9, push=(1.32, 1.24, 1.08, 1.0), color="#cbbd9f", inside="#c2b392", dust="#8f7752", stain=.35)),
-    "nonna": dict(girth=.92, skin="#c6987c", bare=-420, veins=.75, hair=260, hair_color="#b7a48c", freckles=1.0, age=1.0, red=.65, sleeve=None),
-    "tinker": dict(girth=.90, skin="#7a4f37", bare=-240, veins=.25, hair=240, hair_color="#2a1a12", freckles=0, age=.1, red=.1,
-                   sleeve=dict(kind="shirt", lip=-199, roll=50, layers=3, loose=7, push=(1.2, 1.14, 1.06, 1.02), color="#345585", inside="#617da4", dust="#1b2230", stain=.8)),
-    "harbormaster": dict(girth=1.05, skin="#bd8d74", bare=-46, veins=.4, hair=0, hair_color="#8a7866", freckles=.5, age=.8, red=.8,
+    "marshal": dict(wide=(67.6, 66.8, 69.2, 81.0, 97.9, 105.2, 99.2), tall=(51.6, 55.7, 62.9, 79.1, 100.9, 109.2, 107.4), hand=(95, 41.2), muscle=1.5,
+                    skin="#b0856a", bare=-182, veins=.85, hair=3400, hair_color="#5a4230", freckles=.35, age=.55, red=.5,
+                    sleeve=dict(kind="shirt", lip=-132, roll=40, layers=1, loose=12, push=(1.26, 1.20, 1.08, 1.0), color="#cbbd9f", inside="#c2b392", dust="#8f7752", stain=.35)),
+    "nonna": dict(wide=(64.5, 64.0, 68.0, 76.7, 86.3, 86.7, 87.0), tall=(48.8, 55.5, 64.7, 79.5, 92.6, 95.4, 87.4), hand=(86, 37.3), muscle=.5,
+                  skin="#c6987c", bare=-420, veins=.75, hair=320, hair_color="#b7a48c", freckles=1.0, age=1.0, red=.65, sleeve=None),
+    "tinker": dict(wide=(61.3, 60.7, 62.9, 71.2, 80.9, 84.7, 81.0), tall=(46.7, 52.5, 62.3, 76.8, 90.3, 95.8, 90.9), hand=(86, 37.0), muscle=1.1,
+                   skin="#7a4f37", bare=-224, veins=.25, hair=300, hair_color="#2a1a12", freckles=0, age=.1, red=.1,
+                   sleeve=dict(kind="shirt", lip=-190, roll=50, layers=3, loose=8, push=(1.16, 1.12, 1.06, 1.02), color="#345585", inside="#617da4", dust="#1b2230", stain=.8)),
+    "harbormaster": dict(wide=(73.0, 71.8, 72.6, 84.3, 103.7, 113.0, 109.5), tall=(54.0, 58.6, 66.7, 82.5, 102.9, 112.6, 115.5), hand=(98, 43.1), muscle=1.4,
+                         skin="#bd8d74", bare=-46, veins=.4, hair=0, hair_color="#8a7866", freckles=.5, age=.8, red=.8,
                          sleeve=dict(kind="knit", lip=-14, roll=70, color="#d9ccb0", worn="#8d8068")),
+    "gatecrasher": dict(wide=(68.1, 68.1, 71.2, 81.8, 97.8, 107.6, 103.9), tall=(52.4, 57.1, 64.3, 79.1, 101.1, 112.5, 112.0), hand=(95, 41.1), muscle=1.4,
+                        skin="#a97a58", bare=-420, veins=.5, hair=3000, hair_color="#2e2018", freckles=.3, age=.3, red=.35, sleeve=None, wrists=("watch", "bracelet")),
+    "detective": dict(wide=(68.5, 68.1, 70.3, 81.2, 98.2, 107.3, 103.2), tall=(51.8, 56.3, 63.9, 78.9, 99.3, 109.3, 110.1), hand=(94, 40.7), muscle=1.4,
+                      skin="#b98c72", bare=-420, veins=.6, hair=900, hair_color="#8a6a4c", freckles=.9, age=.65, red=.6, sleeve=None),
+    "strongman": dict(wide=(69.4, 69.4, 71.8, 83.1, 98.9, 108.1, 107.2), tall=(53.9, 58.5, 64.6, 83.7, 104.2, 117.3, 115.3), hand=(96, 41.5), muscle=1.6,
+                      skin="#a26d50", bare=-420, veins=1.0, hair=3200, hair_color="#241a15", freckles=.25, age=.4, red=.4, sleeve=None, seed=31),
+    "lookout": dict(wide=(68.8, 68.7, 71.1, 84.2, 101.5, 110.0, 107.0), tall=(53.1, 57.6, 64.0, 83.7, 106.5, 117.3, 115.6), hand=(95, 41.1), muscle=1.5,
+                    skin="#ae7958", bare=-420, veins=.8, hair=1700, hair_color="#2a211c", freckles=.45, age=.6, red=.75, sleeve=None, seed=47,
+                    ink=dict(side="left", picture="compass", at=-173, turn=102, size=88)),
 }
 
 
-def outline(z, a, girth=1.0):
-    """The bare forearm at z for angles a."""
-    s = -np.asarray(z, float)
-    at = [0, 25, 60, 100, 140, 180, 220, 260, 300, 420]
-    wide = np.interp(s, at, [23.0, 24.4, 26.8, 30.6, 34.8, 39.0, 42.2, 43.2, 43.0, 43.5])
-    tall = np.interp(s, at, [15.5, 17.0, 20.2, 24.8, 29.6, 34.0, 37.2, 38.6, 39.4, 41.0])
-    k = (1 + (girth - 1) * ease(15, 80, s)) * (.80 + .20 * ease(8, 34, s))  # slimmer inside the glove, so a bent wrist never pokes out
+def _measure(s, who, which):
+    """A measure of the bare forearm anywhere along it, without a crease where it was taken. Past the elbow it stays."""
+    q = HUNTERS[who][which]
+    return PchipInterpolator((*AT, 260, 430), (*q, q[-1], q[-1]))(np.clip(s, 0, 430))
+
+
+def _shape(s, a, who):
+    """A forearm before it is brought to its measured size."""
+    h = HUNTERS[who]
+    wide, tall = _measure(s, who, "wide") / 2, _measure(s, who, "tall") / 2
     c, q = np.cos(a), np.sin(a)
     x, y = wide * np.sign(c) * np.abs(c) ** .89, tall * np.sign(q) * np.abs(q) ** .89
-    upper, lower = ease(110, 215, s), 1 - ease(30, 95, s)
+    upper, lower, big = ease(95, 190, s), 1 - ease(30, 95, s), h["muscle"]
     turn = lambda at_, w: bump((a - at_ + math.pi) % (2 * math.pi) - math.pi, w)
-    x -= upper * 4.6 * turn(2.65, .55)                      # the long muscle on the thumb side
-    y -= upper * 3.2 * turn(-1.1, .75)                      # the flexors below
+    x -= upper * 4.2 * big * turn(2.65, .55)                # the long muscle on the thumb side
+    y -= upper * 3.0 * big * turn(-1.1, .75)                # the flexors below
+    y += upper * 1.8 * big * turn(1.25, .40)                # the extensors on the back
     x += ease(60, 180, s) * 1.6 * turn(.25, .18)            # the bone along the little-finger side
     y -= 1.7 * lower * (turn(-1.38, .16) + .8 * turn(-1.95, .16))  # two tendons
-    y += 1.1 * bump(s - 14, 12) * turn(.95, .35)            # the knob of the wrist
-    return x * k + 1.1, y * k - .6 - 3.0 * ease(60, 200, s)
+    y += 1.4 * bump(s - 14, 12) * turn(.95, .35)            # the knob of the wrist
+    return x, y
+
+
+@functools.cache
+def _sizes(who):
+    """What brings the shape at each place to the measured width and height, with its middle on the arm's axis."""
+    s, a = np.meshgrid(np.arange(0, 424, 1.0), np.linspace(0, 2 * math.pi, 361), indexing="ij")
+    out = [s[:, 0]]
+    for q, size in zip(_shape(s, a, who), ("wide", "tall")):
+        low, high = q.min(1), q.max(1)
+        out += [(low + high) / 2, _measure(s[:, 0], who, size) / (high - low)]
+    return out
+
+
+def outline(z, a, who, gloved=True):
+    """The bare forearm at z for angles a. gloved: slimmer where a glove covers it, so a bent wrist never pokes out."""
+    s = -np.asarray(z, float)
+    x, y = _shape(s, a, who)
+    at, *sizes = _sizes(who)
+    mx, kx, my, ky = (np.interp(s, at, q) for q in sizes)
+    k = .75 + .25 * ease(10, 32, s) if gloved else 1
+    return (x - mx) * kx * k + 1.1, (y - my) * ky * k - .6 - 3.0 * ease(60, 200, s)
 
 
 def normals(p, f):
@@ -60,8 +105,8 @@ def normals(p, f):
 class Tube:
     """rows: the profile, from the hand backwards, as (z, distance from the skin).
     lift: extra height along the surface as a function of (angle, row, z). loose: see drape()."""
-    def __init__(self, rows, seg, girth, lift=None, twist=None, loose=None):
-        self.rows, self.seg, self.girth, self.lift, self.twist = np.array(rows, float), seg, girth, lift, twist
+    def __init__(self, rows, seg, who, lift=None, twist=None, loose=None):
+        self.rows, self.seg, self.who, self.lift, self.twist = np.array(rows, float), seg, who, lift, twist
         self.long = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(self.rows, axis=0).T))])
         self.moved = None
         if loose:
@@ -70,15 +115,15 @@ class Tube:
             a, sm = np.meshgrid(SEAM + np.linspace(0, 2 * math.pi, 104, endpoint=False), s)
             still = self.at(a, sm, folds=False)
             zs = np.linspace(-430, 0, 300)
-            e, n, w, u = (outline(zs, t, girth)[k] for t, k in ((0, 0), (math.pi / 2, 1), (math.pi, 0), (-math.pi / 2, 1)))
+            e, n, w, u = (outline(zs, t, who)[k] for t, k in ((0, 0), (math.pi / 2, 1), (math.pi, 0), (-math.pi / 2, 1)))
             room = zs, (e + w) / 2, (n + u) / 2, (e - w) / 2 + gap, (n - u) / 2 + gap
             self.moved = s[0], 2.8, drape(still, room, np.interp(-still[:, 0, 2], *slack), stiff, seed=seed) - still
 
     def flat(self, a, s):
         """Middle of the cloth without folds, its outward direction, and z."""
         z, off = np.interp(s, self.long, self.rows[:, 0]), np.interp(s, self.long, self.rows[:, 1])
-        x, y = outline(np.minimum(z, 0), a, self.girth)
-        x1, y1 = outline(np.minimum(z, 0), a + 1e-3, self.girth)
+        x, y = outline(np.minimum(z, 0), a, self.who)
+        x1, y1 = outline(np.minimum(z, 0), a + 1e-3, self.who)
         n = np.stack([y1 - y, x - x1, 0 * x], -1)
         n /= np.linalg.norm(n, axis=-1, keepdims=True) + 1e-9
         return np.stack([x + n[..., 0] * off, y + n[..., 1] * off, z + (self.twist(a, s) if self.twist else 0)], -1), n, z
@@ -118,10 +163,48 @@ def around(a, r, *rest):
 def bare(who):
     """Skin. A round end closes the wrist, so a sharply bent hand never shows a gap."""
     h = HUNTERS[who]
-    ball = [(9.4 * math.cos(math.radians(t)), -22 * (1 - math.sin(math.radians(t)))) for t in (6, 30, 55, 75)]
+    deep = .36 * h["tall"][0]
+    ball = [(9.4 * math.cos(math.radians(t)), -deep * (1 - math.sin(math.radians(t)))) for t in (0, 30, 55, 75)]
     step = 16 if h["sleeve"] else 20
     z = np.linspace(-1, h["bare"], max(4, int(-h["bare"] / step)))
-    return Tube(ball + [(k, 0) for k in z], 54, h["girth"])
+    if h.get("ink"):  # a row at either end of the tattoo
+        for end in _ends(h["ink"]):
+            z[np.abs(z - end).argmin()] = end
+    return Tube(ball + [(k, 0) for k in z], 54, who)
+
+
+def _ends(ink):
+    return ink["at"] + ink["size"] / 2 + 2, ink["at"] - ink["size"] / 2 - 2
+
+
+def inked(who):
+    """Both arms share one sheet, but a tattoo is on one of them. So the skin under it lies on the sheet twice, and the copy
+    has the ink. Returns the rows the copy goes from and to, and how much lower on the sheet it lies."""
+    tube = bare(who)
+    i, j = (int(np.abs(tube.rows[:, 0] - end).argmin()) for end in _ends(HUNTERS[who]["ink"]))
+    v0, v1 = _share(who, tube)
+    low = v0 + (v1 - v0) * tube.long[i] / tube.long[-1] - .008
+    return i, j, math.floor(low * 512) / 512  # whole texels at any size of sheet
+
+
+def _share(who, tube):
+    """The part of the sheet that the skin of a Hunter without sleeves takes. What only one arm needs lies below."""
+    h = HUNTERS[who]
+    if h.get("ink"):
+        near, far = (np.interp(-end, -tube.rows[:, 0], tube.long) for end in _ends(h["ink"]))
+        return .996 - .980 * tube.long[-1] / (tube.long[-1] + far - near), .996
+    return (.126 if h.get("wrists") else .004), .996
+
+
+def onto_ink(who, p, n, uv, f):
+    """The arm with the tattoo: the same shape, but part of it shows the copy."""
+    i, j, lower = inked(who)
+    w = bare(who).seg + 1
+    first, last = i * w, (j + 1) * w
+    f = np.where(((f >= first) & (f < last)).all(1, keepdims=True), f - first + len(p), f)
+    p, n, uv = (np.concatenate([q, q[first:last] - np.array(d)]) for q, d in ((p, 0), (n, 0), (uv, (0, lower))))
+    used, f = np.unique(f, return_inverse=True)
+    return p[used], n[used], uv[used], f.reshape(-1, 3)
 
 
 def shirt(who):
@@ -150,7 +233,7 @@ def shirt(who):
         return (3.4 if n == 1 else 2.2) * np.sin(a - .6) + 1.1 * np.sin(2 * a + 1)
 
     push = (-edge, -edge + 60, -edge + 130, 420), s["push"]
-    return Tube(rows, 52, h["girth"], slack, twist, (12, push, 1.6, .4, 1 + len(who)))
+    return Tube(rows, 52, who, slack, twist, (12, push, 1.6, .4, 1 + len(who)))
 
 
 CABLES, CELL = 6, 50.0  # ropes round the sleeve, and how wide one repeat is in millimetres
@@ -196,7 +279,7 @@ def knit(who):
         return 1.8 * np.sin(a + .4)
 
     push = (-lip + roll, -lip + roll + 50, 420), (1.22, 1.16, 1.06)
-    return Tube(rows, 60, h["girth"], lift, twist, (11, push, 5.5, .4, 4))
+    return Tube(rows, 60, who, lift, twist, (11, push, 5.5, .4, 4))
 
 
 def parts(who):
@@ -204,7 +287,7 @@ def parts(who):
     kind = (HUNTERS[who]["sleeve"] or {}).get("kind")
     skin = bare(who)
     if not kind:
-        return [("skin", skin, (.004, .996))]
+        return [("skin", skin, _share(who, skin))]
     cover = shirt(who) if kind == "shirt" else knit(who)
     cut = skin.long[-1] / (skin.long[-1] + cover.long[-1])
     return [("skin", skin, (.003, cut - .004)), (kind, cover, (cut + .004, .997))]

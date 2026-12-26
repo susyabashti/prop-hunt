@@ -4,7 +4,7 @@ import math
 import numpy as np
 
 import parts as P
-from builder import CORNER, FACE, Finish, _middle, bounds_any, outer_corners
+from builder import CORNER, FACE, Finish, _middle, bounds_any, boxed_in, outer_corners
 from harbor import DECK, HOLD, ICE, ICE_ARCH, ICE_STAIR, LOW, MARKET_UP, PIER_STAIR, QUAY, RUM, RUM_ARCH, RUM_STAIR, SLAB, TAVERN_UP, TOP, TOWER_HATCH, TRAPDOOR, TUNNEL, UP
 from house import (UPWARDS, Corners, board, books_in, course, draw, merged, panelling, post, pots_in, rope_rail, rug, sides, turned, wall_place, wooden_rail,
                    workbench)
@@ -32,13 +32,13 @@ def look(s, axis, sign, p):
     part, kind = s.get("part"), s["look"].split(":")[0]
     if part in DRAWN:
         return None
-    if part == "step":                   # The sides of a flight. Its treads are made by `Finish.steps`.
-        return ("planks:dark" if s["look"] == "wood" else "masonry") if axis == (0 if s["down"][1] == "z" else 2) else None
+    if part == "step":
+        return ("planks:dark" if s["look"] == "wood" else "masonry") if boxed_in(s, axis, sign) else None
     if part == "under ramp":
-        return "planks:dark" if axis != 1 else None
+        return "planks:dark" if axis != 1 or sign > 0 else None  # One can look between the boards of the slipway.
     room = next((r for r in ROOMS if r[0] < p[0] < r[2] and r[1] < p[2] < r[3] and r[4] - .1 < p[1] < r[5] + .1), None)
     if axis == 1 and sign > 0:
-        if s["area"] == "Roofs" or p[1] > 2.6 and s["area"] in ("Bait hut", "Smokehouse") or p[1] > 5:
+        if s["area"] == "Roofs" or p[1] > 2.6 and s["area"] in ("Bait hut", "Smokehouse") or p[1] > 5.1:
             return None
         if room:
             return room[6]
@@ -71,10 +71,10 @@ def paint(x, y, z):
 
 def build(layout):
     f = Finish(layout, ROOMS, {})
-    f.surfaces(look, covers=lambda s: s.get("part") not in DRAWN)
+    f.surfaces(look, covers=lambda s: "loosely" if s.get("part") == "step" else s.get("part") not in DRAWN)
     f.along_walls(lambda p: not f.room_at(p) and p[1] < 8)
     f.copings(lambda s: s["look"] == "stone" and s.get("part") is None and s["at"][1] == 0)
-    f.puddles("shallows", "sand:wet")
+    f.shallows("shallows", "sand:wet")
     panelling(f, paint, (0, UP), indoors)
     f.steps(lambda s: ("honey", "hewn") if f.room_at((s["at"][0], s["at"][1] + s["size"][1] + .05, s["at"][2])) else ("grey", "tar"))
     ramps(f)
@@ -325,7 +325,7 @@ def shingled(f, piece, wall):
                             k.quad((-long / 2, .055, a), (-long / 2, .02, b), (long / 2, .02, b), (long / 2, .055, a), "grey")
                     else:
                         shakes(k, long, slope)
-                    P.under_roof(k, long, slope, .03, .62)
+                    P.under_roof(k, long, slope, .03, .62, tiled=False)
         t = np.linspace(-long / 2, long / 2, max(2, round(long / 1.5)))
         k.tube(np.stack([t, 0 * t + rise + .10, 0 * t], 1), .085, "rope", 9, caps=True)
         size = metres(wall)
@@ -458,7 +458,7 @@ def furniture(f):
         a, b = (w, d) if yaw in (0, 180) else (d, w)
         k = f.maker(f"{part}{done}")
         with k.placed(s["at"], yaw):
-            make(k, a, h, b, s)
+            make(k, a, h, b, {**s, "braces": f.braces(s)} if part == "post" else s)
 
 
 def sail(k, w, h, d, s):
@@ -474,29 +474,42 @@ def sail(k, w, h, d, s):
     u, v = np.meshgrid(np.linspace(-1, 1, n + 1), np.linspace(1, 0, m + 1))
     fold = .030 * np.sin(u * w * 5.5 + .8 * np.sin(v * 3)) + .012 * np.sin(u * w * 13 + v * 2)
     x, y = u * (w / 2 - .07), .015 + v * (h - .07) - .025 * np.abs(np.sin(u * w * 2.4)) * v
+    slack = .35 * (1 - v) ** .6 * np.cos(u * math.pi / 2)
     for z in (1, -1):
         p = np.stack([x, y, fold * (1.1 - .6 * v) + z * .012], -1)
+        on_cloth = lambda: sewn_on(k, p, slack, z)
         if colour == "cream":
             for a in range(0, n, 9):                                # Canvas is sewn from several lengths, and its seams show.
                 part = p[:, a:a + 10]
                 f = k._on_strip("paper", h, .24)
                 q, r = np.meshgrid(np.linspace(0, 1, part.shape[1]), np.linspace(0, 1, m + 1))
-                k.grid(part, "paper", f(r, q), flip=z > 0)
+                k.grid(part, "paper", f(r, q), flip=z > 0, slack=slack[:, a:a + 10])
                 if a:
-                    k.tube(part[:, 0] + (0, 0, z * .002), .006, "rope", 4)
+                    k.tube(part[:, 0] + (0, 0, z * .005), .006, "rope", 4)
+                    on_cloth()
             for y0, step in ((h * .72, .34), (h * .36, .34)):       # Rows of short ropes to tie it up with, on a band of stronger cloth.
                 j = round((1 - y0 / h) * m)
-                k.grid(np.stack([p[j] + (0, .05, z * .006), p[j] - (0, .05, -z * .006)]), "paper", k._on_strip("paper", w, .1)(*np.meshgrid(np.linspace(0, 1, n + 1), [1, 0])), flip=z > 0)
+                k.grid(np.stack([p[j] + (0, .05, z * .006), p[j] - (0, .05, -z * .006)]), "paper", k._on_strip("paper", w, .1)(*np.meshgrid(np.linspace(0, 1, n + 1), [1, 0])), flip=z > 0, slack=np.stack([slack[j]] * 2))
                 for q in np.arange(3, n - 2, round(step / .07)):
-                    k.tube([p[j, q] + (0, 0, z * .012), p[j, q] + (0, -.02, z * .030), p[j, q] + (.01, -.20, z * .022), p[j, q] + (-.01, -.30, z * .026)], .009, "rope", 5, caps=True)
+                    k.tube([p[j, q] + (0, 0, z * .014), p[j, q] + (0, -.02, z * .034), p[j, q] + (.01, -.20, z * .032), p[j, q] + (-.01, -.30, z * .036)], .009, "rope", 5, caps=True)
+                    on_cloth()
         else:
             row = ("red", "green", "yellow", "blue").index(colour)
             uv = np.stack([(u + 1) * w / 4, 1 - (row * .25 + .012 + (1 - v) * .22)], -1)
-            k.grid(p, "cloth", uv, flip=z > 0)
+            k.grid(p, "cloth", uv, flip=z > 0, slack=slack)
     for i in range(round(w / .30)):                                 # Rings along the top.
         t = np.linspace(0, TAU, 9)
         cx = -w / 2 + .18 + (w - .36) * i / max(1, round(w / .30) - 1)
         k.tube(np.stack([0 * t + cx, h - .05 + np.cos(t) * .045, np.sin(t) * .045], 1), .008, "rope", 5)
+
+
+def sewn_on(k, P, slack, side):
+    """Makes the rope that was made last move with the cloth P behind it, by giving it that cloth's normals and slack."""
+    n = np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0)).reshape(-1, 3)
+    n *= side * np.sign(n[:, 2:]) / np.linalg.norm(n, axis=1, keepdims=True)
+    part = k.mesh.parts["wharf"]
+    near = np.argmin(np.linalg.norm(part[0][-1][:, None] - P.reshape(-1, 3)[None], axis=2), axis=1)
+    part[1][-1], part[5][-1] = n[near], slack.ravel()[near]
 
 
 def stack(k, w, h, d, mats):
@@ -710,7 +723,7 @@ MAKERS = {"sail": sail, "pile": pile, "stacked timber": lambda k, w, h, d, s: st
           "workbench": lambda k, w, h, d, s: workbench(k, w, h, d, body="grey", top="driftwood"), "counter": lambda k, w, h, d, s: P.counter(k, w, h, d, "blue", "honey"),
           "cupboard": lambda k, w, h, d, s: P.cupboard(k, w, h, d, "driftwood", paint(*s["at"]) if s["at"][1] >= 0 else "teal"), "rack": lambda k, w, h, d, s: P.rack(k, w, h, d, "tar"),
           "table": lambda k, w, h, d, s: P.draped_table(k, w, h, d, "blue" if s["at"][0] < -7 else "red"), "panel": lambda k, w, h, d, s: P.panel(k, w, h, d, "driftwood"),
-          "post": lambda k, w, h, d, s: post(k, w, h, d, None, "driftwood", "grey"), "net chest": lambda k, w, h, d, s: P.counter(k, w, h, d, "teal", "driftwood"),
+          "post": lambda k, w, h, d, s: post(k, w, h, d, s, "driftwood", "grey"), "net chest": lambda k, w, h, d, s: P.counter(k, w, h, d, "teal", "driftwood"),
           "flag chest": lambda k, w, h, d, s: P.counter(k, w, h, d, "red", "driftwood")}
 
 
@@ -850,8 +863,8 @@ def rig(f):
     k.tube([(x, top, z), (x, top + .7, z)], .02, "driftwood", 6, caps=True)
     u, v = np.meshgrid(np.linspace(0, 1, 13), np.linspace(-1, 1, 3))
     flag = np.stack([x + .02 + 1.5 * u, top + .50 + v * .16 * (1 - .75 * u), z + .13 * np.sin(u * 7) * u + .1 * u], -1)
-    k.grid(flag, "cherry", k._on_strip("cherry", 1.5, .2)(u, (v + 1) / 2))
-    k.grid(flag - (0, 0, .004), "cherry", k._on_strip("cherry", 1.5, .2)(u, (v + 1) / 2), flip=True)
+    k.grid(flag, "cherry", k._on_strip("cherry", 1.5, .2)(u, (v + 1) / 2), slack=1.5 * u)
+    k.grid(flag - (0, 0, .004), "cherry", k._on_strip("cherry", 1.5, .2)(u, (v + 1) / 2), flip=True, slack=1.5 * u)
     for i, (h, to, sag) in enumerate(((UP + 3.7, (-6.6, 6.02, .22), .55), (UP + 3.7, (6.4, 6.0, -.58), .75), (UP + 3.5, (5.0, 4.02, 13.9), .55), (UP + 3.6, (-17.2, UP + 2.35, 12.6), .75))):
         lights(f.maker(f"lights{i}"), (x, h, z), to, sag)
 
@@ -1013,10 +1026,17 @@ def signals(k, a, b, sag, n):
         base, mark = (("cherry", "white"), ("sun", "cobalt"), ("white", "cobalt"), ("cobalt", "white"), ("sun", "cherry"), ("white", "cherry"))[i % 6]
         lean = k.r.uniform(-.10, .10)
         at = lambda x, y, e: c + flat * x * w + UPWARDS * (y * h - .02) + out * (lean * -y + e)
+        def sheet(corners, mat, s, off):
+            """A rectangle in small pieces, so that it can wave."""
+            (x0, y0), (x1, y1) = corners[0], corners[2]
+            X, Y = np.meshgrid(np.linspace(x0, x1, 2 + round((x1 - x0) * 4)), np.linspace(y1, y0, 2 + round((y1 - y0) * 3)))
+            P_ = np.stack([at(x, y, off * s) for x, y in zip(X.ravel(), Y.ravel())]).reshape(*X.shape, 3)
+            f = k._on_strip(mat, w * (x1 - x0), h * (y1 - y0))
+            k.grid(P_, mat, f((X - x0) / (x1 - x0), (Y - y0) / (y1 - y0)), flip=s > 0, slack=-1.2 * h * Y)
         for s in (1, -1):
-            k.face([at(x, y, .002 * s) for x, y in ((-.5, -1), (.5, -1), (.5, 0), (-.5, 0))], base, normal=out * s)
+            sheet(((-.5, -1), (.5, -1), (.5, 0), (-.5, 0)), base, s, .002)
             shape = (((-.22, -.75), (.22, -.75), (.22, -.25), (-.22, -.25)), ((-.5, -.68), (.5, -.68), (.5, -.32), (-.5, -.32)), ((-.5, -1), (.0, -1), (.0, 0), (-.5, 0)))[i % 3]
-            k.face([at(x, y, .005 * s) for x, y in shape], mark, normal=out * s)
+            sheet(shape, mark, s, .005)
 
 
 # ---------------------------------------------------------------- nets, charts and rugs
@@ -1028,7 +1048,7 @@ def net(k, w, h, folds=.03):
     hang = .16 * h * (1 - u * u) + .03 * h * np.cos(u * 9)
     y = v * (h - hang) - (1 - v) * .05 * h * np.cos(u * 7)
     wide = w / 2 * (.88 + .12 * v)
-    k.grid(np.stack([u * wide, y, .038 + folds * np.sin(u * w * 6 + v * 2) * (.4 + .6 * (1 - v))], -1), "net", np.stack([u * w / 2 * 1.15, (1 - v) * h * 1.15], -1))
+    k.grid(np.stack([u * wide, y, .038 + folds * np.sin(u * w * 6 + v * 2) * (.4 + .6 * (1 - v))], -1), "net", np.stack([u * w / 2 * 1.15, (1 - v) * h * 1.15], -1), flip=True, slack=-.25 * h * (1 - v))
     line = np.stack([u[0] * w / 2, h - hang[0], 0 * u[0] + .045], 1)
     k.tube(line, .013, "rope", 6)
     for i in range(1, 24, 2):
@@ -1042,7 +1062,7 @@ def swag(k, x0, z0, x1, z1, y, sag):
     u, v = np.meshgrid(np.linspace(0, 1, 19), np.linspace(0, 1, 19))
     x, z = x0 + (x1 - x0) * u, z0 + (z1 - z0) * v
     drop = sag * (np.sin(math.pi * u) * np.sin(math.pi * v)) ** .7 + .05 * np.sin(u * 14) * np.sin(math.pi * v)
-    k.grid(np.stack([x, y - drop, z], -1), "net", np.stack([x, z], -1) * 1.1)
+    k.grid(np.stack([x, y - drop, z], -1), "net", np.stack([x, z], -1) * 1.1, slack=1.5 * drop)
     for a, b in (((x0, z0), (x1, z0)), ((x1, z0), (x1, z1)), ((x1, z1), (x0, z1)), ((x0, z1), (x0, z0))):
         k.tube([(a[0], y, a[1]), ((a[0] + b[0]) / 2, y - .02, (a[1] + b[1]) / 2), (b[0], y, b[1])], .014, "rope", 5)
 
@@ -1117,11 +1137,12 @@ def distance(f):
     """The bay with its boats, the rest of the town, and the far shore. Nobody gets there."""
     k = f.maker("distance")
     q, s = k.r, 430
-    wave = lambda x, z: SEA + .035 * np.sin(x * 1.1 + .6 * np.sin(z * .7)) * np.sin(z * 1.7 + .4 * np.sin(x * .5)) + .03 * np.sin(x * .47 + z * .8) + .02 * np.sin(z * 2.9 - x * .9)
-    for x0, x1, z0, z1 in [(a, a + 24, 16.7, 62) for a in range(-72, 72, 24)] + [(21.45, 46, QUAY, 16.7), (46, 72, QUAY, 16.7), (-46, -21.45, QUAY, 16.7), (-72, -46, QUAY, 16.7)]:
+    calm = lambda x, z: np.clip(np.minimum(72 - np.abs(x), 62 - z) / 12, 0, 1)  # So that the waves meet the flat sea far out.
+    wave = lambda x, z: SEA + calm(x, z) * (.035 * np.sin(x * 1.1 + .6 * np.sin(z * .7)) * np.sin(z * 1.7 + .4 * np.sin(x * .5)) + .03 * np.sin(x * .47 + z * .8) + .02 * np.sin(z * 2.9 - x * .9))
+    for x0, x1, z0, z1 in [(a, a + 24, 16.7, 62) for a in range(-72, 72, 24)] + [(21.45, 46, QUAY, 17), (46, 72, QUAY, 17), (-46, -21.45, QUAY, 17), (-72, -46, QUAY, 17)]:
         x, z = np.meshgrid(np.linspace(x0, x1, round((x1 - x0) / .8) + 1), np.linspace(z0, z1, round((z1 - z0) / .55) + 1))
         k.grid(np.stack([x, wave(x, z), z], -1), "sea", np.stack([x, z], -1), flip=True)
-    for x0, x1, z0, z1 in ((-s, -72, QUAY, 62), (72, s, QUAY, 62), (-s, 0, 62, s), (0, s, 62, s)):
+    for x0, x1, z0, z1 in ((-s, -72, -60, 62), (72, s, -60, 62), (-s, 0, 62, s), (0, s, 62, s)):
         k.quad((x0, SEA, z1), (x1, SEA, z1), (x1, SEA, z0), (x0, SEA, z0), "sea")
     for i in range(46):                                             # Rocks on the sea's side of the wall.
         e = q.uniform(.5, 1.0)

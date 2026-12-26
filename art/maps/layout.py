@@ -58,6 +58,7 @@ class Layout:
     zones: list = field(default_factory=list)
     lamps: list = field(default_factory=list)
     sounds: list = field(default_factory=list)     # What can be heard all the time, and from where.
+    reflection: dict | None = None                 # Where the picture that shiny things reflect is taken, if not in the middle.
     flights: list = field(default_factory=list)    # Where the feet are on every stair, to check that nobody hits their head.
     places: list = field(default_factory=list)     # Named places, for people and for the bots' report.
     floor: str = "ground"                          # The storey that new pieces belong to.
@@ -239,7 +240,7 @@ class Layout:
                     solids=[{k: s[k] for k in keep if k in s and not (k == "turn" and s[k] == [0, 0, 0, 1])} for s in self.solids],
                     spots=[{k: s[k] for k in ("at", "tiers", "yaw")} for s in self.spots],
                     spawns=dict(hunters=self.hunters, props=self.props), zones=self.zones, sounds=self.sounds,
-                    lamps=[{k: v for k, v in l.items() if k != "area"} for l in self.lamps])
+                    lamps=[{k: v for k, v in l.items() if k != "area"} for l in self.lamps], **(dict(reflection=self.reflection) if self.reflection else {}))
 
     def everything(self):
         return dict(id=self.id, name=self.name, lo=self.lo, hi=self.hi, solids=self.solids, drawn=self.drawn, openings=self.openings, spots=self.spots,

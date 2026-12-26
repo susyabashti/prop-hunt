@@ -13,6 +13,8 @@
 #import "app/offscreen.h"
 #import "metal/renderer.h"
 #include "network/services.h"
+#include "render/detail.h"
+#include "render/display.h"
 #include "scene/greybox.h"
 #include "sim/player.h"
 
@@ -28,7 +30,17 @@ using namespace ph;
 @property(nonatomic, copy) void (^typed)(NSString*);  // Letters as the player's own keyboard makes them, or pasted text.
 - (void)capture;
 - (void)letGo;
+- (void)goBright:(BOOL)bright;  // For HDR.
 @end
+
+// Whether what is drawn can be brighter than white. All other colours look the same either way.
+static void set_bright(CAMetalLayer* layer, bool bright) {
+    layer.pixelFormat = bright ? kBrightFormat : MTLPixelFormatBGR10A2Unorm;
+    CGColorSpaceRef space = CGColorSpaceCreateWithName(bright ? kCGColorSpaceExtendedSRGB : kCGColorSpaceSRGB);
+    layer.colorspace = space;
+    CGColorSpaceRelease(space);
+    layer.wantsExtendedDynamicRangeContent = bright;
+}
 
 @implementation GameView {
     NSEventModifierFlags _modifiers;
@@ -44,15 +56,15 @@ using namespace ph;
 - (CALayer*)makeBackingLayer {
     CAMetalLayer* layer = [CAMetalLayer layer];
     layer.device = MTLCreateSystemDefaultDevice();
-    layer.pixelFormat = MTLPixelFormatBGR10A2Unorm;
-    CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-    layer.colorspace = space;
-    CGColorSpaceRelease(space);
     layer.framebufferOnly = YES;
     layer.opaque = YES;
+    set_bright(layer, false);
     return layer;
 }
 - (CAMetalLayer*)metalLayer { return (CAMetalLayer*)self.layer; }
+- (void)goBright:(BOOL)bright {
+    if (self.metalLayer.wantsExtendedDynamicRangeContent != bright) set_bright(self.metalLayer, bright);
+}
 - (BOOL)acceptsFirstResponder { return YES; }
 - (BOOL)acceptsFirstMouse:(NSEvent*)event { return YES; }
 - (void)fitDrawable {
@@ -116,8 +128,8 @@ using namespace ph;
 - (void)otherMouseDragged:(NSEvent*)event { [self travel:event]; }
 - (void)scrollWheel:(NSEvent*)event {
     if (!_tell) return;
-    const float y = float(event.scrollingDeltaY) * (event.hasPreciseScrollingDeltas ? 1.f : 12.f);
-    if (_menus) return _tell({.what = InputEvent::What::kScroll, .by = {float(event.scrollingDeltaX), y}});
+    const float step = event.hasPreciseScrollingDeltas ? 1.f : 12.f, y = float(event.scrollingDeltaY) * step;
+    if (_menus) return _tell({.what = InputEvent::What::kScroll, .by = {float(event.scrollingDeltaX) * step, y}});
     if (event.momentumPhase != NSEventPhaseNone) return;  // Coasting on a trackpad would keep switching weapons.
     if (event.phase == NSEventPhaseBegan) _wheel = 0;
     _wheel += y;
@@ -173,6 +185,14 @@ using namespace ph;
     // Timing, written from GPU completion threads.
     std::mutex _lock;
     std::vector<double> _shownAt, _gpu, _cpu;
+    std::vector<std::pair<double, double>> _drawn;  // For _steady: how long the graphics chip worked on each frame, and when it was done.
+    double _showing;                                // How long it takes to show one, with frames in between.
+
+    SteadyPicture _steady;
+    FramePacer _pacer;
+    float _rate, _displayRate;  // Frames a second: what the game aims for, and what the display can show.
+    float _headroom;            // How many times brighter than white the display goes just now.
+    float _behind;              // Seconds since the scene was brought up to date.
 
     double _testSeconds;  // Above 0 in --display-test mode.
     BOOL _inputTest;      // In --input-test mode.
@@ -241,27 +261,25 @@ using namespace ph;
     });
 }
 
+- (void)giveUp:(NSString*)what because:(NSString*)why {
+    if (_testSeconds > 0 || _inputTest || _playTest) {  // Nobody is there to close a message.
+        fprintf(stderr, "%s: %s\n", what.UTF8String, why.UTF8String);
+        exit(1);
+    }
+    NSAlert* alert = [NSAlert new];
+    alert.messageText = what;
+    alert.informativeText = why;
+    [alert runModal];
+    [NSApp terminate:nil];
+}
+
 - (void)startWithScene:(Scene*)scene renderer:(Renderer*)renderer error:(NSString*)error {
     _scene.reset(scene);
     _renderer.reset(renderer);
-    if (!renderer) {
-        NSAlert* alert = [NSAlert new];
-        alert.messageText = @"The game could not start";
-        alert.informativeText = error;
-        [alert runModal];
-        [NSApp terminate:nil];
-        return;
-    }
+    if (!renderer) return [self giveUp:@"The game could not start" because:error];
     std::string missing;
-    _interface = InterfaceHost::create(_view.metalLayer.device, MTLPixelFormatBGR10A2Unorm, missing);
-    if (!_interface) {
-        NSAlert* alert = [NSAlert new];
-        alert.messageText = @"The menus could not be loaded";
-        alert.informativeText = @(missing.c_str());
-        [alert runModal];
-        [NSApp terminate:nil];
-        return;
-    }
+    _interface = InterfaceHost::create(_view.metalLayer.device, MTLPixelFormatBGR10A2Unorm, content_folder(_arguments), missing);
+    if (!_interface) return [self giveUp:@"The menus could not be loaded" because:@(missing.c_str())];
     const std::string first = option(_arguments, "--screen", _inputTest ? "hunter-hunt" : "");
     if (_testSeconds <= 0 && !_inputTest && !_playTest) _interface->load_settings();
     if (_testSeconds <= 0 || !first.empty()) _renderer->set_overlay(_interface->overlay());
@@ -270,6 +288,9 @@ using namespace ph;
         const std::string content = content_folder(_arguments);
         _interface->connect(online_services(content, name.length ? name.UTF8String : "Player"));
         _interface->start_sound(content, !_playTest);
+        std::string problem;
+        _interface->interface().credits = read_credits(content, problem);
+        if (!problem.empty()) NSLog(@"%s", problem.c_str());
         _worlds = std::make_unique<WorldKeeper>(_view.metalLayer.device, MTLPixelFormatBGR10A2Unorm, content, _interface->overlay());
         __weak GameAppDelegate* weak = self;
         _unseen = [NSTimer timerWithTimeInterval:1.0 / 30 repeats:YES block:^(NSTimer*) { [weak playUnseen]; }];
@@ -355,6 +376,7 @@ using namespace ph;
     MatchFlow& flow = *_interface->flow();
     Interface& ui = _interface->interface();
     ui.profile.maps = 1 << int(MapId::kVillage);
+    ui.settings.read_aloud = true;
     auto wait = [](float seconds, auto done) {
         const CFTimeInterval end = CACurrentMediaTime() + seconds;
         while (!done() && CACurrentMediaTime() < end) [NSRunLoop.mainRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.005]];
@@ -405,10 +427,13 @@ using namespace ph;
         [self clickAt:{720, 592}];
         if (!wait(1, [&] { return ui.screen() == Screen::kMain && !flow.running(); })) return "leaving the match";
         rest(0.5f);
+        printf("%d lines were read aloud\n", self->_interface->lines_read());
+        if (SystemVoice::available() && self->_interface->lines_read() < 5) return "reading the menus aloud";
         return nullptr;
     };
     const char* stuck = play();
     printf("play %s %s\n", stuck ? "FAILED at" : "ok", stuck ? stuck : "");
+    if (stuck) printf("The window was %s\n", (_window.occlusionState & NSWindowOcclusionStateVisible) ? "in sight" : "out of sight");
     if (stuck && !flow.menu().problem.empty()) printf("The game says: %s\n", flow.menu().problem.c_str());
     fflush(stdout);
     [self stopDrawing];
@@ -467,22 +492,40 @@ using namespace ph;
     NSEvent* menu = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:NSEventModifierFlagCommand timestamp:NSProcessInfo.processInfo.systemUptime
                                  windowNumber:_window.windowNumber context:nil characters:@"3" charactersIgnoringModifiers:@"3" isARepeat:NO keyCode:20];
     const bool light_ok = [NSApp.mainMenu performKeyEquivalent:menu] && _scene->daylight.target() == Phase::kFinalFrenzy;
-    [_window setContentSize:NSMakeSize(1100, 700)];
+    // macOS keeps a window within the display, and the one of GitHub's Macs is small.
+    const NSSize room = [_window contentRectForFrameRect:(_window.screen ?: NSScreen.mainScreen).visibleFrame].size;
+    const NSSize asked = NSMakeSize(std::min(1100.0, room.width), std::min(700.0, room.height));
+    [_window setContentSize:asked];
     const CGSize size = _view.metalLayer.drawableSize;
     const CGFloat scale = _window.backingScaleFactor;
+    // While the scores are held open, a click mutes the first teammate and the keys still walk.
+    play(0.02f);
+    key(NSEventTypeKeyDown, kVK_Tab, @"\t");
+    play(0.3f);
+    const bool freed = !_view.captured;
+    [self clickAt:{417, 342}];
+    const float3 before = _player->state().position;
+    key(NSEventTypeKeyDown, kVK_ANSI_S, @"s");  // Back to where nothing is in the way.
+    play(0.4f);
+    key(NSEventTypeKeyUp, kVK_ANSI_S, @"s");
+    key(NSEventTypeKeyUp, kVK_Tab, @"\t");
+    play(0.1f);
+    int muted = 0;
+    for (const HudPlayer& p : _interface->hud().players) muted += p.muted;
+    const bool scores_ok = freed && muted == 1 && length(_player->state().position - before) > 0.3f && (_view.captured || !_window.isKeyWindow);
     key(NSEventTypeKeyDown, kVK_Escape, @"\x1b");
     play(0.1f);
     const bool pause_ok = captured && _interface->interface().screen() == Screen::kPause;
     const bool walk_ok = walked > 1.5f && walked < 5, turn_ok = abs(turned + 0.22f) < 1e-3f, jump_ok = height > 0.2f;
-    const bool size_ok = size.width == 1100 * scale && size.height == 700 * scale, esc_ok = !_view.captured;
-    printf("walk %s (%.2f m), look %s (%.3f rad), jump %s (%.2f m), resize %s (%.0fx%.0f), light menu %s, escape %s, pause %s\n", walk_ok ? "ok" : "FAILED", walked, turn_ok ? "ok" : "FAILED", turned,
-           jump_ok ? "ok" : "FAILED", height, size_ok ? "ok" : "FAILED", size.width, size.height, light_ok ? "ok" : "FAILED", esc_ok ? "ok" : "FAILED", pause_ok ? "ok" : "FAILED");
+    const bool size_ok = size.width == asked.width * scale && size.height == asked.height * scale, esc_ok = !_view.captured;
+    printf("walk %s (%.2f m), look %s (%.3f rad), jump %s (%.2f m), resize %s (%.0fx%.0f), light menu %s, scores %s, escape %s, pause %s\n", walk_ok ? "ok" : "FAILED", walked, turn_ok ? "ok" : "FAILED", turned,
+           jump_ok ? "ok" : "FAILED", height, size_ok ? "ok" : "FAILED", size.width, size.height, light_ok ? "ok" : "FAILED", scores_ok ? "ok" : "FAILED", esc_ok ? "ok" : "FAILED", pause_ok ? "ok" : "FAILED");
     const char* stuck = [self walkMenus];
     printf("menus %s %s\n", stuck ? "FAILED at" : "ok", stuck ? stuck : "");
     fflush(stdout);
     [self stopDrawing];
     _renderer->wait_until_idle();
-    exit(!stuck && walk_ok && turn_ok && jump_ok && size_ok && light_ok && esc_ok && pause_ok && hands_ok ? 0 : 1);
+    exit(!stuck && walk_ok && turn_ok && jump_ok && size_ok && light_ok && scores_ok && esc_ok && pause_ok && hands_ok ? 0 : 1);
 }
 
 // Safe to call more than once. Invalidating the same display link twice crashes inside QuartzCore.
@@ -491,14 +534,58 @@ using namespace ph;
     _link = nil;
 }
 
+// Asks for as many frames as the player wants, or as the display can show.
 - (void)matchDisplay {
-    float most = float((_window.screen ?: NSScreen.mainScreen).maximumFramesPerSecond);
-    _link.preferredFrameRateRange = CAFrameRateRangeMake(std::min(60.f, most), most, most);
+    constexpr float kRates[] = {0, 60, 90, 120};
+    NSScreen* const screen = _window.screen ?: NSScreen.mainScreen;
+    const float most = float(screen.maximumFramesPerSecond), wanted = _interface ? kRates[_interface->interface().settings.frame_rate] : 0;
+    const float rate = wanted > 0 ? std::min(wanted, most) : most;
+    if (!_link || (rate == _rate && most == _displayRate)) return;
+    _rate = rate, _displayRate = most;
+    // A display can only show each frame for a whole number of its own. For anything else _pacer leaves some out.
+    const bool even = std::fabs(most / rate - std::round(most / rate)) < 0.01f;
+    _link.preferredFrameRateRange = CAFrameRateRangeMake(std::min(60.f, rate), even ? rate : most, rate);
 }
 - (void)windowDidChangeScreen:(NSNotification*)note { [self matchDisplay]; }
 
+// How many times brighter than white this display can go just now. It changes with its brightness and with the room.
+- (void)matchBrightness:(float)passed {
+    NSScreen* const screen = _window.screen ?: NSScreen.mainScreen;
+    const Settings& s = _interface->interface().settings;
+    const bool can = screen.maximumPotentialExtendedDynamicRangeColorComponentValue > 1, bright = can && s.hdr;
+    _interface->set_display(int(screen.maximumFramesPerSecond), can);
+    [_view goBright:bright];
+    const float most = s.soften_flashes ? 1.5f : PH_MOST_HEADROOM;
+    const float now = bright ? std::clamp(float(screen.maximumExtendedDynamicRangeColorComponentValue), 1.f, most) : 1;
+    const float before = std::max(_headroom, 1.f);
+    _headroom = bright ? before + (now - before) * std::min(1.f, passed * 2) : 1;  // Slowly, so that nobody sees it change.
+}
+
+// Draws as the player chose, and with less when frames take too long.
+- (void)prepare:(Renderer&)renderer inMatch:(bool)playing {
+    const Settings& s = _interface->interface().settings;
+    // With frames in between there is twice as long for each one that is drawn, but both also have to be shown.
+    const bool between = renderer.makes_frames_between();
+    _steady.aim(Quality(s.quality), Upscaling(s.upscaling), (between ? 2 : 1) / double(_rate));
+    std::vector<std::pair<double, double>> drawn;
+    {
+        std::lock_guard<std::mutex> hold(_lock);
+        drawn.swap(_drawn);
+    }
+    for (const auto& [took, at] : drawn) _steady.drew(took + (between ? 2 * _showing : 0), at);
+    DrawOptions options = {.quality = _steady.quality(), .headroom = _headroom};
+    if (playing || _interface->interface().behind().picture == kNoPicture) {  // Else a finished picture is behind the menus.
+        options.scale = _steady.scale();
+        options.motion_blur = s.motion_blur;
+        options.frames_between = s.frames_between && playing;
+    }
+    renderer.set_options(options);
+}
+
 - (void)metalDisplayLink:(CAMetalDisplayLink*)link needsUpdate:(CAMetalDisplayLinkUpdate*)update {
     CFTimeInterval now = update.targetPresentationTimestamp;
+    [self matchDisplay];
+    if (!_pacer.due(now, _rate < _displayRate ? _rate : 0)) return;
     float passed = float(std::clamp(now - _previous, 0.0, 0.25));
     _previous = now;
     float seconds = float(now - _began);
@@ -512,25 +599,40 @@ using namespace ph;
     const Session* const session = world && _interface->flow() ? _interface->flow()->session() : nullptr;
     Scene& scene = session ? world->scene : *_scene;
     Renderer& renderer = session ? *world->renderer : *_renderer;
-    if (session) {
-        world->show->field_of_view = _interface->interface().settings.field_of_view;
-        world->show->update(scene, *session, passed);
+    if (_testSeconds <= 0) {  // That test measures the approved look.
+        [self matchBrightness:passed];
+        [self prepare:renderer inMatch:session != nullptr];
+    }
+    renderer.resize(uint32_t(drawable.texture.width), uint32_t(drawable.texture.height));
+    const bool fresh = renderer.wants_scene();
+    const float behind = _behind += passed;  // Since the scene was last brought up to date.
+    if (fresh) _behind = 0;
+    if (!fresh) {
+        // This picture is made from two others.
+    } else if (session) {
+        const Settings& settings = _interface->interface().settings;
+        world->show->field_of_view = settings.field_of_view;
+        world->show->shake = settings.reduce_motion ? 0 : settings.camera_shake;
+        world->show->soften_flashes = settings.soften_flashes;
+        world->show->update(scene, *session, behind, [&](const Scene& s, uint32_t image) { return world->renderer->in_full(s, image); });
+        if (GameAudio* const audio = _interface->audio())
+            for (const Clutter::Knock& k : world->show->take_knocks()) audio->match().knock(k.at, k.material, k.speed, k.grams);
         _camera = world->show->camera();
     } else {
         animate(scene, seconds);
-        _tryOut.update(scene, _camera, passed);
+        _tryOut.update(scene, _camera, behind);
     }
-    scene.daylight.advance(passed);
+    if (fresh) scene.daylight.advance(behind);
     if ((session != nullptr) != _showedMatch) {  // Both renderers draw the same menus, so one has to be done before the other begins.
         _showedMatch = !_showedMatch;
         if (_showedMatch) _renderer->wait_until_idle();
         else if (world) world->renderer->wait_until_idle();
     }
-    renderer.resize(uint32_t(drawable.texture.width), uint32_t(drawable.texture.height));
 
     __weak GameAppDelegate* weak = self;
     [drawable addPresentedHandler:^(id<MTLDrawable> d) { [weak shownAt:d.presentedTime]; }];
-    renderer.draw(scene, _camera, seconds, drawable.texture, drawable, [weak](const FrameTiming& t) { [weak drew:t]; });
+    const auto drew = [weak](const FrameTiming& t) { [weak drew:t]; };
+    if (session || _testSeconds > 0 || !_interface->draw_behind(renderer, drawable.texture, drawable, drew)) renderer.draw(scene, _camera, seconds, drawable.texture, drawable, drew);
 
     if (now - _titleUpdated > 0.5) {
         _titleUpdated = now;
@@ -550,7 +652,11 @@ using namespace ph;
     const Session* running = flow->running();
     // Once the menus are up, one map is made ahead of time, so that Play rarely has to wait.
     const bool ahead = !_worlds->started() && CACurrentMediaTime() - _began > 1;
-    if ((running && running->has_picture()) || ahead) _worlds->want(flow->wanted_map(_interface->interface().profile));
+    const Profile& profile = _interface->interface().profile;
+    if ((running && running->has_picture()) || ahead) {
+        const PlayerCard card = card_of(profile, "");
+        _worlds->want(flow->wanted_map(profile), {card.outfit, card.loadout});
+    }
     const std::string problem = _worlds->take_problem();
     if (!problem.empty() && running) flow->fail(problem), running = nullptr;
     flow->map_on_show(_worlds->world() ? std::optional(_worlds->world()->map) : std::nullopt);
@@ -582,16 +688,15 @@ using namespace ph;
     [self prepareMatch];
     const ControlState controls = _interface->update(passed, {float(size.width), float(size.height)});
 
-    // The match takes the mouse as soon as no menu needs it, and gives it back when one does.
-    const BOOL menus = ui.wants_pointer();
+    // The match takes the mouse as soon as nothing on screen needs it, and gives it back when something does.
+    const BOOL menus = ui.wants_pointer() || ui.borrows_pointer();
     if (menus != _view.menus) {
         _view.menus = menus;
         if (menus) [_view letGo];
         else if (_window.isKeyWindow) [_view capture];
     }
 
-    if (ui.wants_menu_scene() || _interface->flow()) {  // In a match, its own camera replaces this one.
-        _camera = ui.menu_camera();
+    if (ui.behind().picture != kNoPicture || _interface->flow()) {  // A match has its own camera.
         _wasInMenus = YES;
         return;
     }
@@ -620,8 +725,10 @@ using namespace ph;
 }
 - (void)drew:(const FrameTiming&)t {
     std::lock_guard<std::mutex> hold(_lock);
+    if (t.only_shown) return void(_showing = t.gpu_ms / 1000);
     _gpu.push_back(t.gpu_ms);
     _cpu.push_back(t.cpu_ms);
+    if (_testSeconds <= 0) _drawn.push_back({t.gpu_ms / 1000, CACurrentMediaTime()});
 }
 
 - (void)showTiming {
@@ -630,7 +737,10 @@ using namespace ph;
     double rate = double(_shownAt.size() - 1) / (_shownAt.back() - _shownAt.front()), gpu = 0;
     for (double g : _gpu) gpu += g / double(_gpu.size());
     const char* place = _showedMatch ? map_name(_worlds->world()->map) : "Greybox";
-    _window.subtitle = [NSString stringWithFormat:@"%s · %.0f fps · GPU %.1f ms%@", place, rate, gpu, _view.menus || _view.captured ? @"" : @" · Click to look around"];
+    // What Settings, Graphics came to. In full it says nothing.
+    NSString* const size = _steady.scale() < 1 ? [NSString stringWithFormat:@" · Drawn at %.0f%%", double(_steady.scale()) * 100] : @"";
+    NSString* const quality = _steady.quality() == Quality::kBalanced ? @" · Balanced" : _steady.quality() == Quality::kUltra ? @" · Ultra" : @"";
+    _window.subtitle = [NSString stringWithFormat:@"%s · %.0f fps · GPU %.1f ms%@%@%@", place, rate, gpu, size, quality, _view.menus || _view.captured ? @"" : @" · Click to look around"];
     _interface->set_frame_rate(int(rate + 0.5));
     _shownAt.erase(_shownAt.begin(), _shownAt.end() - 1);
     _gpu.clear();

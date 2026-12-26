@@ -73,13 +73,15 @@ class Glb:
         self.doc["materials"].append(dict(name=name, pbrMetallicRoughness=surface, **more))
         return len(self.doc["materials"]) - 1
 
-    def part(self, position, normal, index, material, uv=None, colour=None):
+    def part(self, position, normal, index, material, uv=None, colour=None, slack=None):
         p = np.asarray(position, "f4")
         at = dict(POSITION=self._accessor(p, "VEC3", 34962, bounds=True), NORMAL=self._normals(normal))
         if uv is not None:
             at["TEXCOORD_0"] = self._accessor(np.asarray(uv, "f4"), "VEC2", 34962)
         if colour is not None:
             at["COLOR_0"] = self._accessor(np.asarray(colour, "u1"), "VEC4", 34962, normalized=True)
+        if slack is not None:  # How loose cloth hangs at each corner. Only the game reads it.
+            at["_SLACK"] = self._accessor(np.asarray(slack, "f4"), "SCALAR", 34962)
         i = np.asarray(index).ravel()
         return dict(attributes=at, indices=self._accessor(i.astype("u2" if len(p) < 65535 else "u4"), "SCALAR", 34963), material=material)
 
@@ -97,6 +99,13 @@ class Glb:
             n["scale"] = [float(v) for v in scale]
         self.doc["nodes"].append(n)
         self.doc["scenes"][0]["nodes"].append(len(self.doc["nodes"]) - 1)
+        return len(self.doc["nodes"]) - 1
+
+    def turning(self, name, node, times, turns):
+        """An animation that turns a node: for each time in seconds a turn as x, y, z, w."""
+        times, turns = np.asarray(times, "f4")[:, None], np.asarray(turns, "f4")
+        steps = dict(input=self._accessor(times, "SCALAR", None, bounds=True), output=self._accessor(turns, "VEC4", None))
+        self.doc.setdefault("animations", []).append(dict(name=name, samplers=[steps], channels=[dict(sampler=0, target=dict(node=node, path="rotation"))]))
 
     def write(self, path):
         self.data += b"\0" * (-len(self.data) % 4)

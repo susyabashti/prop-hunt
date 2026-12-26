@@ -3,11 +3,19 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <map>
 
 #include "metal/effects_renderer.h"
+#include "metal/finish_painter.h"
 #include "metal/light_file.h"
+#include "metal/motion.h"
 #include "metal/pictures.h"
+#include "metal/scene_images.h"
+#include "metal/upscaling.h"
+#include "render/display.h"
+#include "render/shading.h"
+#include "render/ray_tree.h"
 
 namespace ph {
 
@@ -19,10 +27,13 @@ constexpr int kFramesInFlight = 3;
 // What to draw is chosen for each view: still things in each shadow cascade, moving things in each
 // shadow cascade, then the camera.
 constexpr int kMovingViews = PH_CASCADES, kCameraView = 2 * PH_CASCADES, kViews = kCameraView + 1;
-constexpr float kUnseen = 0.6f;  // Pixels. A simpler shape is used once its surface is off by less than this.
 constexpr int kBloomLevels = 6;
 constexpr NSUInteger kSamplesPerPass = 4;
 constexpr NSUInteger kTimedPasses = kCameraView + kPassCount - 1;
+
+constexpr float kShutter = 1 / 120.f;  // Seconds. How long the shutter is open for motion blur.
+constexpr float kJump = 2;             // Metres. Whatever moves farther from one picture to the next was put there, and did not move.
+constexpr float kPause = 0.25f;        // Seconds without a picture after which nothing is known about how things moved.
 
 using Clock = std::chrono::steady_clock;
 double ms_since(Clock::time_point t) { return std::chrono::duration<double, std::milli>(Clock::now() - t).count(); }
@@ -36,6 +47,7 @@ struct DrawCall {
 };
 struct ViewDraws {
     std::vector<DrawCall> solid, holes, hand, clear, fading, fading_holes;
+    std::vector<DrawCall> moving;  // Those of the first three that move by themselves, once more. Only if anyone asks how.
     MTLScissorRect area = {};  // For moving shadows, the part of the map they can touch.
     uint64_t triangles = 0;
 };
@@ -48,18 +60,23 @@ public:
         output_ = output;
         queue_ = [device newCommandQueue];
         in_flight_ = dispatch_semaphore_create(kFramesInFlight);
+        showing_ = dispatch_semaphore_create(kFramesInFlight);
         NSError* e = nil;
         library_ = [device newLibraryWithURL:shaders error:&e];
         if (!library_) return fail(error, @"Could not load the shaders", e);
         if (!make_pipelines(error)) return false;
         if (!effects_.start(device, library_, queue_, MTLPixelFormatRG11B10Float, MTLPixelFormatDepth32Float, 4, kFramesInFlight, &e))
             return fail(error, @"Could not build the effects", e);
+        if (!painter_->start(device, library_, &e)) return fail(error, @"Could not build the painter of finishes", e);
+        if (!motion_.start(device, library_, &e)) return fail(error, @"Could not build the motion of things", e);
+        use_detail();
         return true;
     }
 
     bool start(id<MTLDevice> device, NSURL* shaders, const Scene& scene, MTLPixelFormat output, std::string& error) {
-        if (!device.supportsRaytracing) return fail(error, @"This GPU cannot trace rays", nil);
+        if (!PH_RAYS_BY_HAND && !device.supportsRaytracing) return fail(error, @"This GPU cannot trace rays", nil);
         if (!prepare(device, shaders, output, error)) return false;
+        if (PH_RAYS_BY_HAND && !trace_by_hand([shaders URLByDeletingLastPathComponent], error)) return false;
         make_buffers(scene);
         NSURL* resources = shaders.URLByDeletingLastPathComponent;
         @autoreleasepool {  // Lets go of everything that was only needed for loading.
@@ -76,10 +93,32 @@ public:
     }
 
     void resize(uint32_t width, uint32_t height) override {
-        if (width == width_ && height == height_) return;
+        if (width == full_width_ && height == full_height_) return;
         wait_until_idle();
-        width_ = width;
-        height_ = height;
+        full_width_ = width;
+        full_height_ = height;
+        make_sized_textures();
+        frame_number_ = 0;
+    }
+
+    void set_options(const DrawOptions& options) override {
+        const DrawOptions was = options_;
+        options_ = options;
+        options_.scale = clamp(options.scale, 0.25f, 1.f);
+        if (options_ == was) return;
+        if (options_.frames_between != was.frames_between) wait_until_idle();  // The interface counts its frames another way then.
+        if (options_.quality != was.quality || options_.scale != was.scale) use_detail();
+        // The old textures stay for as long as the frames on their way need them.
+        if (full_width_ && (options_.scale != was.scale || options_.motion_blur != was.motion_blur || options_.frames_between != was.frames_between)) make_sized_textures();
+    }
+    bool wants_scene() const override { return !makes_frames_between() || !between_next_; }
+    bool makes_frames_between() const override { return options_.frames_between && maker_ready_; }
+    id<MTLTexture> motion() const override { return motion_.motion(); }
+
+    // Everything that depends on the size of the picture. The scene can be drawn smaller than it is shown.
+    void make_sized_textures() {
+        const uint32_t width = width_ = std::max(16u, uint32_t(std::lround(float(full_width_) * options_.scale)));
+        const uint32_t height = height_ = std::max(16u, uint32_t(std::lround(float(full_height_) * options_.scale)));
         NSUInteger hw = (width + 1) / 2, hh = (height + 1) / 2;
         effects_.resize(width, height);
         colour4_ = texture(MTLPixelFormatRG11B10Float, width, height, MTLTextureUsageRenderTarget, 4, MTLStorageModeMemoryless);
@@ -96,18 +135,58 @@ public:
         bloom_ = [device_ newTextureWithDescriptor:d];
         for (int i = 0; i < kBloomLevels; ++i)
             bloom_levels_[i] = [bloom_ newTextureViewWithPixelFormat:bloom_.pixelFormat textureType:MTLTextureType2D levels:NSMakeRange(NSUInteger(i), 1) slices:NSMakeRange(0, 1)];
-        frame_number_ = 0;
+
+        // Pictures that are not drawn straight onto the screen.
+        const bool smaller = width < full_width_ || height < full_height_;
+        enlarges_ = smaller && upscaler_.fit(device_, width, height, full_width_, full_height_);
+        maker_ready_ = options_.frames_between && enlarges_ == smaller && maker_.fit(device_, width, height, full_width_, full_height_);
+        if (!maker_ready_) maker_.forget();
+        if (options_.frames_between && !maker_ready_) NSLog(@"This Mac cannot make frames in between.");
+        MTLTextureUsage use = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
+        small_ = smaller ? texture(kPictureFormat, width, height, use | (enlarges_ ? upscaler_.needs_from() : 0)) : nil;
+        if (enlarges_) use |= upscaler_.needs_to();
+        if (maker_ready_) use |= maker_.needs_picture();
+        kept_[0] = enlarges_ || maker_ready_ ? texture(kPictureFormat, full_width_, full_height_, use) : nil;
+        kept_[1] = maker_ready_ ? texture(kPictureFormat, full_width_, full_height_, use) : nil;
+        between_ = maker_ready_ ? texture(kPictureFormat, full_width_, full_height_, MTLTextureUsageShaderRead | maker_.needs_result()) : nil;
+        kept_count_ = 0;
+        between_next_ = false;
+        if (options_.motion_blur || maker_ready_) motion_.resize(width, height, options_.motion_blur, lit_.pixelFormat, maker_ready_ ? maker_.needs_depth() : 0, maker_ready_ ? maker_.needs_motion() : 0);
+        else motion_.drop();
+        blurred_picture_ = nil;
     }
 
     void draw(const Scene& scene, const CameraPose& pose, float seconds, id<MTLTexture> target, id<CAMetalDrawable> drawable,
               std::function<void(const FrameTiming&)> done) override {
+        if (!makes_frames_between()) return draw_scene(scene, pose, seconds, target, drawable, std::move(done));
+        if (blurred_picture_) wait_until_idle();  // The last one counted in the ordinary way.
+        const bool bright = target.pixelFormat == kBrightFormat;
+        if (bright != kept_bright_) kept_count_ = 0, between_next_ = false, kept_bright_ = bright;
+        // The picture that was drawn last time is on time, whatever this one takes. It has until the picture after next.
+        if (between_next_) return show_kept(true, target, drawable, std::move(done));
+        const bool first = kept_count_ == 0;
+        if (!first) show_kept(false, target, drawable, done);
+        draw_scene(scene, pose, seconds, nil, nil, done);
+        if (first) show_kept(false, target, drawable, std::move(done));
+        between_next_ = kept_count_ >= 2;
+    }
+
+    // Without a target it keeps the picture, for frames in between.
+    void draw_scene(const Scene& scene, const CameraPose& pose, float seconds, id<MTLTexture> target, id<CAMetalDrawable> drawable,
+                    std::function<void(const FrameTiming&)> done) {
         dispatch_semaphore_wait(in_flight_, DISPATCH_TIME_FOREVER);
         auto started = Clock::now();
         const uint32_t slot = slot_;
         slot_ = (slot_ + 1) % kFramesInFlight;
         PerFrame& mine = frames_[slot];
+        change_pictures(scene);
 
-        GpuFrame f = make_frame(scene, scene.daylight.look(), pose, width_, height_, seconds, frame_number_, have_previous_ ? &previous_ : nullptr);
+        GpuFrame f = make_frame(scene, scene.daylight.look(), pose, width_, height_, seconds, frame_number_, have_previous_ ? &previous_ : nullptr, detail_.shadow_points);
+        const float passed = seconds - before_;
+        const bool cut = !have_previous_ || passed <= 0 || passed > kPause || length(pose.position - eye_was_) > kJump;
+        eye_was_ = pose.position;
+        const bool moves = motion_.depth() != nil;
+        const GpuMotion motion = moves ? motion_since(f, passed, cut) : GpuMotion{};
         resting_.watch(scene);
         const uint32_t redraw = still_shadows_.update(f, frame_number_, resting_.wrong(), resting_.missing());
         for (int i = 0; i < PH_CASCADES; ++i)
@@ -119,13 +198,20 @@ public:
         float around = 0;
         for (int i = 0; i < kPhaseCount; ++i)
             if (const float share = scene.daylight.weight(Phase(i))) around += share * stored_[i].map.at(pose.position);
-        f.post.x *= eye_.adjust(around, light_->brightness, pose.position, seconds - before_);
+        const float eye = eye_.adjust(around, f.open_average.w, pose.position, passed);
+        f.post.x *= eye;
+        f.rim_colour.w = 1 / eye;
+        // A flash is as bright on the screen in a dark room as in the open, and a shot right at a wall lights it no more
+        // than the sun would. Otherwise each shot indoors would fill the screen with white.
+        for (GpuFlash& flash : f.flashes) flash.colour = float4(flash.colour.xyz(), flash.colour.w * 0.6f * luminance(f.sun_colour.xyz())) / eye;
         before_ = seconds;
         previous_ = f.view_projection;
+        hand_previous_ = f.hand_view_projection;
         have_previous_ = true;
         memcpy(mine.frame.contents, &f, sizeof f);
         update_moving(scene, mine);
-        effects_.update(scene, f, slot);
+        if (moves) remember_places(scene, mine, cut);
+        effects_.update(scene, f, eye, slot);
         ViewDraws views[kViews];
         std::array<bool, kCameraView> drawn = {};
         for (int i = 0; i < PH_CASCADES; ++i) drawn[size_t(i)] = redraw >> i & 1;
@@ -138,15 +224,37 @@ public:
         for (int i = 0; i < kCameraView; ++i) timing.shadow_triangles += views[i].triangles;
 
         run_bend(commands, scene, views, mine);
+        mine.number = drawn_;
         draw_shadows(commands, views, drawn, mine);
         draw_depth(commands, camera, mine);
         run_occlusion(commands, mine);
         run_air(commands, mine);
         effects_.draw_smoke(commands, slot, light_for_effects(mine));
         draw_main(commands, camera, mine, slot);
-        run_bloom(commands, mine);
-        draw_final(commands, target, mine, slot);
-        if (drawable) [commands presentDrawable:drawable];
+        id<MTLTexture> seen = lit_;
+        if (moves) {
+            motion_.find_still(commands, motion);
+            if (!camera.moving.empty()) draw_moving(commands, camera, mine, slot, motion);
+            if (options_.motion_blur && !cut) seen = motion_.blur(commands, lit_, mine.frame, motion);
+        }
+        run_bloom(commands, seen, mine);
+        blurred_picture_ = nil;
+        if (!target) {
+            kept_newest_ = kept_newest_ ^ 1;
+            ++kept_count_;
+            kept_slot_ = slot, kept_seconds_ = passed, kept_cut_ = cut;
+            kept_view_ = f.view, kept_projection_ = f.projection;
+            keep_picture(commands, seen, mine, kept_bright_, kept_[kept_newest_]);
+        } else {
+            if (overlay_) overlay_->prepare(commands, slot);
+            if (small_) {
+                keep_picture(commands, seen, mine, target.pixelFormat == kBrightFormat, enlarges_ ? kept_[0] : nil);
+                show_picture(commands, enlarges_ ? kept_[0] : small_, !enlarges_, target, mine, slot);
+            } else {
+                draw_final(commands, seen, target, mine, slot);
+            }
+            if (drawable) [commands presentDrawable:drawable];
+        }
         dispatch_semaphore_t in_flight = in_flight_;
         id<MTLCounterSampleBuffer> samples = mine.samples;
         double tick_ms = tick_ms_;
@@ -157,6 +265,7 @@ public:
             t.gpu_ms = (c.GPUEndTime - c.GPUStartTime) * 1000;
             t.gpu_end = c.GPUEndTime;
             read_timers(samples, tick_ms, bends, drawn, t);
+            if (c.error) NSLog(@"A frame was not drawn: %@", c.error.localizedDescription);
             dispatch_semaphore_signal(in_flight);
             if (done) done(t);
         }];
@@ -164,18 +273,112 @@ public:
         ++frame_number_;
     }
 
+    // Shows the newest picture that was kept, or the one halfway between the last two.
+    void show_kept(bool between, id<MTLTexture> target, id<CAMetalDrawable> drawable, std::function<void(const FrameTiming&)> done) {
+        dispatch_semaphore_wait(showing_, DISPATCH_TIME_FOREVER);
+        const auto started = Clock::now();
+        const uint32_t slot = show_slot_;
+        show_slot_ = (show_slot_ + 1) % kFramesInFlight;
+        between_next_ = false;
+        id<MTLCommandBuffer> commands = [queue_ commandBuffer];
+        commands.label = between ? @"Frame in between" : @"Show a frame";
+        id<MTLTexture> picture = kept_[kept_newest_];
+        if (between) {
+            // After a cut there is nothing in between. Then the new picture is shown twice.
+            maker_.make(commands, {.before = kept_[kept_newest_ ^ 1], .after = picture, .depth = motion_.depth(), .motion = motion_.motion(), .seconds = kept_seconds_,
+                                   .view = kept_view_, .projection = kept_projection_, .near_plane = kNearPlane, .fresh = kept_cut_ || kept_count_ <= 2}, between_);
+            if (!kept_cut_) picture = between_;
+        }
+        if (overlay_) overlay_->prepare(commands, slot);
+        show_picture(commands, picture, false, target, frames_[kept_slot_], slot);
+        if (drawable) [commands presentDrawable:drawable];
+        dispatch_semaphore_t showing = showing_;
+        FrameTiming timing;
+        timing.only_shown = true;
+        timing.cpu_ms = ms_since(started);
+        [commands addCompletedHandler:^(id<MTLCommandBuffer> c) {
+            FrameTiming t = timing;
+            t.gpu_ms = (c.GPUEndTime - c.GPUStartTime) * 1000;
+            t.gpu_end = c.GPUEndTime;
+            if (c.error) NSLog(@"A frame was not shown: %@", c.error.localizedDescription);
+            dispatch_semaphore_signal(showing);
+            if (done) done(t);
+        }];
+        [commands commit];
+    }
+
+    void draw_picture(id<MTLTexture> picture, float4 part, id<MTLTexture> target, id<CAMetalDrawable> drawable, std::function<void(const FrameTiming&)> done) override {
+        // Nothing moves, so there is nothing in between either. Those frames count in another way.
+        if (kept_count_ > 0) wait_until_idle(), kept_count_ = 0, between_next_ = false;
+        dispatch_semaphore_wait(in_flight_, DISPATCH_TIME_FOREVER);
+        const auto started = Clock::now();
+        const uint32_t slot = slot_;
+        slot_ = (slot_ + 1) % kFramesInFlight;
+        PerFrame& mine = frames_[slot];
+        const GpuFrame f = {};  // Tells the interface that the colours behind it are finished.
+        memcpy(mine.frame.contents, &f, sizeof f);
+        have_previous_ = false;
+
+        id<MTLCommandBuffer> commands = [queue_ commandBuffer];
+        commands.label = @"Frame with a picture";
+        if (picture != blurred_picture_ || memcmp(&part, &blurred_part_, sizeof part)) {  // It stays the same from frame to frame.
+            blurred_picture_ = picture;
+            blurred_part_ = part;
+            id<MTLComputeCommandEncoder> enc = [commands computeCommandEncoder];
+            [enc setTexture:picture atIndex:0];
+            [enc setTexture:lit_ atIndex:1];
+            [enc setBytes:&part length:sizeof part atIndex:0];
+            dispatch(enc, "picture_behind", MTLSizeMake(lit_.width, lit_.height, 1));
+            [enc endEncoding];
+            run_bloom(commands, lit_, mine);
+        }
+        if (overlay_) overlay_->prepare(commands, slot);
+        const bool bright = target.pixelFormat == kBrightFormat;
+        id<MTLRenderCommandEncoder> enc = finish_pass(commands, target, bright, false, &mine);
+        enc.label = @"A finished picture";
+        [enc setRenderPipelineState:picture_pipeline_[bright]];
+        [enc setFragmentBytes:&part length:sizeof part atIndex:0];
+        [enc setFragmentTexture:picture atIndex:0];
+        [enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+        if (overlay_) overlay_->draw(enc, bloom_, mine.frame, slot, target.pixelFormat);
+        [enc endEncoding];
+        if (drawable) [commands presentDrawable:drawable];
+        dispatch_semaphore_t in_flight = in_flight_;
+        FrameTiming timing;
+        timing.cpu_ms = ms_since(started);
+        [commands addCompletedHandler:^(id<MTLCommandBuffer> c) {
+            FrameTiming t = timing;
+            t.gpu_ms = (c.GPUEndTime - c.GPUStartTime) * 1000;
+            t.gpu_end = c.GPUEndTime;
+            dispatch_semaphore_signal(in_flight);
+            if (done) done(t);
+        }];
+        [commands commit];
+    }
+
     void wait_until_idle() override {
-        for (int i = 0; i < kFramesInFlight; ++i) dispatch_semaphore_wait(in_flight_, DISPATCH_TIME_FOREVER);
-        for (int i = 0; i < kFramesInFlight; ++i) dispatch_semaphore_signal(in_flight_);
+        for (dispatch_semaphore_t all : {in_flight_, showing_}) {
+            for (int i = 0; i < kFramesInFlight; ++i) dispatch_semaphore_wait(all, DISPATCH_TIME_FOREVER);
+            for (int i = 0; i < kFramesInFlight; ++i) dispatch_semaphore_signal(all);
+        }
     }
     double bake_seconds() const override { return bake_seconds_; }
     bool light_was_stored() const override { return light_was_stored_; }
     bool keep_light(NSURL* file, std::string& error) override { return write_light(queue_, file, stored_, error); }
+    bool in_full(const Scene& scene, uint32_t image) const override { return wanted_.in_full(scene, image); }
+    void catch_up(const Scene& scene) override {
+        if (wanted_.settled(scene)) return;
+        wait_until_idle();
+        for (const auto began = Clock::now(); !wanted_.settled(scene) && ms_since(began) < 20000; [NSThread sleepForTimeInterval:0.002]) change_pictures(scene);
+    }
     void set_overlay(Overlay* overlay) override { overlay_ = overlay; }
 
 private:
     struct PerFrame {
         id<MTLBuffer> frame, instances, visible, bones, bent;
+        id<MTLBuffer> places;        // Where the moving things were in the picture before. Nil until anyone asks.
+        std::vector<bool> has_bent;  // Which of the shapes that bend are in `bent`,
+        uint64_t number = 0;         // and for which picture.
         id<MTLCounterSampleBuffer> samples;
     };
 
@@ -209,11 +412,12 @@ private:
     }
 
     id<MTLRenderPipelineState> render_pipeline(NSString* vertex, NSString* fragment, MTLPixelFormat colour, MTLPixelFormat depth,
-                                               NSUInteger samples, bool blend, NSError** e) {
+                                               NSUInteger samples, bool blend, NSError** e, MTLFunctionConstantValues* values = nil) {
         MTLRenderPipelineDescriptor* d = [MTLRenderPipelineDescriptor new];
         d.label = fragment ?: vertex;
         d.vertexFunction = [library_ newFunctionWithName:vertex];
-        if (fragment) d.fragmentFunction = [library_ newFunctionWithName:fragment];
+        if (values) d.fragmentFunction = [library_ newFunctionWithName:fragment constantValues:values error:e];
+        else if (fragment) d.fragmentFunction = [library_ newFunctionWithName:fragment];
         d.colorAttachments[0].pixelFormat = colour;
         d.depthAttachmentPixelFormat = depth;
         d.rasterSampleCount = samples;
@@ -234,13 +438,27 @@ private:
             !(depth_pipeline_ = render_pipeline(@"depth_vertex", @"depth_fragment", MTLPixelFormatRG16Snorm, d32, 1, false, &e)) ||
             !(surface_pipeline_ = render_pipeline(@"surface_vertex", @"surface_fragment", hdr, d32, 4, false, &e)) ||
             !(glass_pipeline_ = render_pipeline(@"surface_vertex", @"glass_fragment", hdr, d32, 4, true, &e)) ||
+            !(hand_pipeline_ = render_pipeline(@"surface_vertex", @"hand_fragment", hdr, d32, 4, false, &e)) ||
             !(hole_shadow_pipeline_ = render_pipeline(@"hole_shadow_vertex", @"hole_shadow_fragment", none, d32, 1, false, &e)) ||
             !(hole_depth_pipeline_ = render_pipeline(@"depth_vertex", @"hole_depth_fragment", MTLPixelFormatRG16Snorm, d32, 1, false, &e)) ||
             !(hole_pipeline_ = render_pipeline(@"surface_vertex", @"hole_fragment", hdr, d32, 4, false, &e)) ||
             !(fading_pipeline_ = render_pipeline(@"surface_vertex", @"fading_fragment", hdr, d32, 4, false, &e)) ||
-            !(sky_pipeline_ = render_pipeline(@"sky_vertex", @"sky_fragment", hdr, d32, 4, false, &e)) ||
-            !(final_pipeline_ = render_pipeline(@"final_vertex", @"final_fragment", output_, none, 1, false, &e)))
+            !(sky_pipeline_ = render_pipeline(@"sky_vertex", @"sky_fragment", hdr, d32, 4, false, &e)))
             return fail(error, @"Could not build a drawing pipeline", e);
+        for (int bright = 0; bright < 2; ++bright) {
+            const auto finish = [&](bool kept, MTLPixelFormat format) {
+                const bool is_bright = bright;
+                MTLFunctionConstantValues* values = [MTLFunctionConstantValues new];
+                [values setConstantValue:&is_bright type:MTLDataTypeBool atIndex:4];
+                [values setConstantValue:&kept type:MTLDataTypeBool atIndex:5];
+                return render_pipeline(@"final_vertex", @"final_fragment", format, none, 1, false, &e, values);
+            };
+            const MTLPixelFormat screen = bright ? kBrightFormat : output_;
+            if (!(final_pipeline_[bright] = finish(false, screen)) || !(keep_pipeline_[bright] = finish(true, kPictureFormat)) ||
+                !(show_pipeline_[bright] = render_pipeline(@"final_vertex", @"show_fragment", screen, none, 1, false, &e)) ||
+                !(picture_pipeline_[bright] = render_pipeline(@"final_vertex", @"picture_fragment", screen, none, 1, false, &e)))
+                return fail(error, @"Could not build a pipeline for the finished picture", e);
+        }
 
         MTLTileRenderPipelineDescriptor* tile = [MTLTileRenderPipelineDescriptor new];
         tile.label = @"resolve_tile";
@@ -251,8 +469,18 @@ private:
         resolve_pipeline_ = [device_ newRenderPipelineStateWithTileDescriptor:tile options:0 reflection:nil error:&e];
         if (!resolve_pipeline_) return fail(error, @"Could not build the tile pipeline", e);
 
-        for (NSString* name in @[ @"occlusion", @"occlusion_smooth", @"air_light", @"air_gather", @"bloom_shrink", @"bloom_grow",
-                                  @"bake_points", @"bake_finish", @"bake_brightness", @"bake_brightness_map", @"bake_reflection", @"blur_reflection", @"blend_volume", @"blend_cube", @"bend" ]) {
+        for (Quality q : {Quality::kBalanced, Quality::kHigh, Quality::kUltra}) {
+            const Detail detail = detail_for(q);
+            MTLFunctionConstantValues* values = [MTLFunctionConstantValues new];
+            [values setConstantValue:&detail.occlusion_slices type:MTLDataTypeInt atIndex:2];
+            [values setConstantValue:&detail.occlusion_steps type:MTLDataTypeInt atIndex:3];
+            id<MTLFunction> f = [library_ newFunctionWithName:@"occlusion" constantValues:values error:&e];
+            id<MTLComputePipelineState> p = f ? [device_ newComputePipelineStateWithFunction:f error:&e] : nil;
+            if (!p) return fail(error, @"Could not build occlusion", e);
+            compute_[occlusion_for(q)] = p;
+        }
+        for (NSString* name in @[ @"occlusion_smooth", @"air_light", @"air_gather", @"bloom_shrink", @"bloom_grow",
+                                  @"bake_points", @"bake_finish", @"bake_brightness", @"bake_brightness_map", @"bake_reflection", @"blur_reflection", @"blend_volume", @"blend_cube", @"bend", @"picture_behind" ]) {
             id<MTLComputePipelineState> p = [device_ newComputePipelineStateWithFunction:[library_ newFunctionWithName:name] error:&e];
             if (!p) return fail(error, [@"Could not build " stringByAppendingString:name], e);
             compute_[name.UTF8String] = p;
@@ -272,6 +500,36 @@ private:
         return true;
     }
 
+    static const char* occlusion_for(Quality q) { return q == Quality::kBalanced ? "occlusion, balanced" : q == Quality::kUltra ? "occlusion, ultra" : "occlusion"; }
+
+    // What the quality and the scale decide, apart from the size of the picture.
+    void use_detail() {
+        const Detail was = detail_;
+        detail_ = detail_for(options_.quality);
+        effects_.set_most_smoke(detail_.most_smoke);
+        MTLSamplerDescriptor* d = [MTLSamplerDescriptor new];
+        d.minFilter = d.magFilter = MTLSamplerMinMagFilterLinear;
+        d.mipFilter = MTLSamplerMipFilterLinear;
+        d.sAddressMode = d.tAddressMode = MTLSamplerAddressModeRepeat;
+        d.maxAnisotropy = NSUInteger(detail_.slanted);
+        // A smaller picture would pick smaller versions of the pictures on surfaces, and they would look soft once it is enlarged.
+        d.lodBias = std::log2(options_.scale);
+        sampler_ = [device_ newSamplerStateWithDescriptor:d];
+        if (shadow_ && detail_.shadow_points != was.shadow_points) make_shadow_maps();
+    }
+
+    void make_shadow_maps() {
+        MTLTextureDescriptor* d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatDepth32Float width:NSUInteger(detail_.shadow_points) height:NSUInteger(detail_.shadow_points) mipmapped:NO];
+        d.textureType = MTLTextureType2DArray;
+        d.arrayLength = PH_CASCADES;
+        d.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
+        d.storageMode = MTLStorageModePrivate;
+        shadow_ = [device_ newTextureWithDescriptor:d];
+        kept_shadow_ = [device_ newTextureWithDescriptor:d];
+        still_shadows_ = StillShadows(detail_.shadow_points);  // Which draws them all in the next frame.
+        for (int i = 0; i < PH_CASCADES; ++i) had_moving_[i] = false, had_area_[i] = {};
+    }
+
     template <typename T>
     id<MTLBuffer> buffer_of(const std::vector<T>& v) {
         if (v.empty()) return [device_ newBufferWithLength:16 options:MTLResourceStorageModeShared];
@@ -281,7 +539,8 @@ private:
     void make_buffers(const Scene& scene) {
         vertices_ = buffer_of(scene.vertices);
         indices_ = buffer_of(scene.indices);
-        materials_ = buffer_of(scene.materials);
+        shown_materials_ = scene.materials;
+        materials_ = buffer_of(shown_materials_);
         std::vector<GpuLight> lights = scene.lights;
         if (lights.empty()) lights.push_back({});
         lights_ = buffer_of(lights);
@@ -304,64 +563,75 @@ private:
             p.instances = buffer_of(instances);
             p.bones = [device_ newBufferWithLength:std::max<size_t>(1, scene.bones.size()) * sizeof(float4x4) options:MTLResourceStorageModeShared];
             p.bent = [device_ newBufferWithLength:std::max<size_t>(1, scene.bent_vertices) * sizeof(GpuVertex) options:MTLResourceStorageModePrivate];
-            p.visible = [device_ newBufferWithLength:std::max<size_t>(16, instances.size() * kViews * 4) options:MTLResourceStorageModeShared];
+            p.visible = [device_ newBufferWithLength:std::max<size_t>(16, instances.size() * (kViews + 1) * 4) options:MTLResourceStorageModeShared];
         }
     }
 
     static GpuInstance gpu_instance(const Scene& scene, const Instance& s) {
         const uint32_t struck = uint32_t(clamp(s.struck, 0.f, 1.f) * 255 + 0.5f);
         return {s.transform, s.mesh, s.material, lamps_reaching(scene, s),
-                (s.hunter ? PH_HUNTER : 0u) | (s.in_hand ? PH_IN_HAND : 0u) | (s.grass ? PH_GRASS : 0u) | struck << PH_STRUCK_SHIFT};
+                (s.hunter ? PH_HUNTER : 0u) | (s.in_hand ? PH_IN_HAND : 0u) | (s.grass ? PH_GRASS : 0u) | (s.cloth ? PH_CLOTH : 0u) | struck << PH_STRUCK_SHIFT};
     }
 
     // Objects that share a shape sit together, so they can be drawn in one go.
     void arrange(const Scene& scene) {
         arranged_ = scene.rearranged;
-        order_.clear(), still_order_.clear(), moving_order_.clear();
+        order_.clear(), still_order_.clear(), moving_order_.clear(), cloth_order_.clear();
         for (size_t i = 0; i < scene.instances.size(); ++i)
             if (scene.instances[i].shown) order_.push_back(uint32_t(i));
         std::stable_sort(order_.begin(), order_.end(), [&](uint32_t a, uint32_t b) {
             const Instance &x = scene.instances[a], &y = scene.instances[b];
             return kind_of(x) != kind_of(y) ? kind_of(x) < kind_of(y) : x.mesh < y.mesh;
         });
-        for (uint32_t i : order_) (scene.instances[i].moves ? moving_order_ : still_order_).push_back(i);
+        for (uint32_t i : order_) (scene.instances[i].cloth ? cloth_order_ : scene.instances[i].moves ? moving_order_ : still_order_).push_back(i);
     }
 
     // Things drawn in the same way sit together.
     static int kind_of(const Instance& i) { return i.transparent ? 3 : i.in_hand ? 2 : i.cutout ? 1 : 0; }
 
-    // Loads every picture and makes a list of them that any surface can pick from.
+    // A list of pictures that any surface can pick from.
+    void list_images() {
+        std::vector<MTLResourceID> list;
+        for (id<MTLTexture> t : images_) list.push_back(t.gpuResourceID);
+        pictures_ = buffer_of(list);
+    }
+
+    // Gets every picture, small or in full.
     bool load_images(const Scene& scene, NSURL* packed, std::string& error) {
-        pictures_ = [device_ newBufferWithLength:std::max<size_t>(1, scene.images.size()) * sizeof(MTLResourceID) options:MTLResourceStorageModeShared];
+        list_images();
         if (scene.images.empty()) return true;
         NSError* e = nil;
         const PictureLoader pictures(device_, packed);
         MTLResidencySetDescriptor* d = [MTLResidencySetDescriptor new];
         d.label = @"Pictures";
         d.initialCapacity = scene.images.size();
-        id<MTLResidencySet> set = [device_ newResidencySetWithDescriptor:d error:&e];
-        if (!set) return fail(error, @"Could not keep the pictures in memory", e);
-        const size_t count = scene.images.size();
-        std::vector<id<MTLTexture>> loaded(count);
-        std::vector<NSError*> problems(count);
-        id<MTLTexture> __strong* const textures = loaded.data();
-        NSError* __strong* const problem = problems.data();
-        dispatch_apply(count, DISPATCH_APPLY_AUTO, ^(size_t i) {
-            @autoreleasepool {
-                NSError* why = nil;
-                textures[i] = pictures.load(scene.images[i], &why);
-                problem[i] = why;
-            }
-        });
-        auto* out = static_cast<MTLResourceID*>(pictures_.contents);
-        for (size_t i = 0; i < count; ++i) {
-            if (!loaded[i]) return fail(error, [NSString stringWithFormat:@"Could not read the picture %s", scene.images[i].name.c_str()], problems[i]);
-            out[i] = loaded[i].gpuResourceID;
-            [set addAllocation:loaded[i]];
-        }
-        [set commit];
-        [queue_ addResidencySet:set];  // The queue keeps the set, and the set keeps the pictures.
+        resident_ = [device_ newResidencySetWithDescriptor:d error:&e];
+        if (!resident_ && !PH_RAYS_BY_HAND) return fail(error, @"Could not keep the pictures in memory", e);
+        if (!wanted_.start(device_, painter_, pictures, scene, images_, &e)) return fail(error, @"Could not get the pictures", e);
+        for (id<MTLTexture> t : images_) [resident_ addAllocation:t];
+        [resident_ commit];
+        if (resident_) [queue_ addResidencySet:resident_];
+        list_images();
         return true;
+    }
+
+    // Shows the pictures that came since the last frame. New lists are made instead of changing the old ones,
+    // which the frames on their way still read. The old pictures stay for as long as those need them.
+    void change_pictures(const Scene& scene) {
+        ++drawn_;
+        const auto gone = std::find_if(replaced_.begin(), replaced_.end(), [&](const auto& r) { return drawn_ - r.first < uint64_t(kFramesInFlight); });
+        for (auto r = replaced_.begin(); r != gone; ++r) [resident_ removeAllocation:r->second];
+        const bool fewer = gone != replaced_.begin();
+        replaced_.erase(replaced_.begin(), gone);
+
+        const SceneImages::Change change = wanted_.update(scene, images_, shown_materials_);
+        for (id<MTLTexture> t : change.added) [resident_ addAllocation:t];
+        for (id<MTLTexture> t : change.removed) replaced_.push_back({drawn_, t});
+        if (change.shows) {
+            list_images();
+            materials_ = buffer_of(shown_materials_);
+        }
+        if (fewer || !change.added.empty()) [resident_ commit];
     }
 
     static float4 sphere_of(const Scene& scene, const Instance& i) {
@@ -370,18 +640,12 @@ private:
     }
 
     void make_fixed_textures(const Scene& scene) {
-        MTLTextureDescriptor* d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatDepth32Float width:kShadowSize height:kShadowSize mipmapped:NO];
-        d.textureType = MTLTextureType2DArray;
-        d.arrayLength = PH_CASCADES;
-        d.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
-        d.storageMode = MTLStorageModePrivate;
-        shadow_ = [device_ newTextureWithDescriptor:d];
-        kept_shadow_ = [device_ newTextureWithDescriptor:d];
+        make_shadow_maps();
         for (auto& a : air_) a = volume(MTLPixelFormatRGBA16Float, 160, 96, 64);
         air_total_ = volume(MTLPixelFormatRGBA16Float, 160, 96, 64);
         float3 e = scene.bounds.hi - scene.bounds.lo;
         NSUInteger w = NSUInteger(e.x / scene.light_spacing) + 1, h = NSUInteger(e.y / scene.light_spacing) + 1, z = NSUInteger(e.z / scene.light_spacing) + 1;
-        d = [MTLTextureDescriptor textureCubeDescriptorWithPixelFormat:MTLPixelFormatRGBA16Float size:kReflectionSize mipmapped:YES];
+        MTLTextureDescriptor* d = [MTLTextureDescriptor textureCubeDescriptorWithPixelFormat:MTLPixelFormatRGBA16Float size:kReflectionSize mipmapped:YES];
         d.usage = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite;
         d.storageMode = MTLStorageModePrivate;
         d.mipmapLevelCount = kReflectionLevels;
@@ -414,8 +678,26 @@ private:
         if (g1 > g0) tick_ms_ = double(c1 - c0) / double(g1 - g0) * 1e-6;
     }
 
+    // Takes the tracing shaders that need no hardware for it. Only builds with PH_RAY_TRACING off have them.
+    bool trace_by_hand(NSURL* resources, std::string& error) {
+        NSError* e = nil;
+        id<MTLLibrary> library = [device_ newLibraryWithURL:[resources URLByAppendingPathComponent:@"bake-by-hand.metallib"] error:&e];
+        for (NSString* name in @[ @"bake_points", @"bake_reflection" ]) {
+            id<MTLComputePipelineState> p = library ? [device_ newComputePipelineStateWithFunction:[library newFunctionWithName:name] error:&e] : nil;
+            if (!p) return fail(error, @"Could not prepare the light", e);
+            compute_[name.UTF8String] = p;
+        }
+        return true;
+    }
+
     // --- Bounced light, worked out once ---
     void bake(const Scene& scene, const std::array<GpuFrame, kPhaseCount>& frames) {
+        if (PH_RAYS_BY_HAND) {
+            tree_ = buffer_of(make_ray_tree(still_triangles(scene)));
+            for (int i = 0; i < kPhaseCount; ++i) bake_phase(scene, frames[size_t(i)], nil, nil, stored_[i]);
+            tree_ = nil;
+            return;
+        }
         id<MTLCommandBuffer> commands = [queue_ commandBuffer];
         id<MTLAccelerationStructureCommandEncoder> build = [commands accelerationStructureCommandEncoder];
         std::map<uint32_t, uint32_t> slot_of;
@@ -471,7 +753,8 @@ private:
         auto bind_world = [&](id<MTLComputeCommandEncoder> enc, const BakePass& pass) {
             [enc setBuffer:frame offset:0 atIndex:0];
             [enc setBytes:&pass length:sizeof pass atIndex:1];
-            [enc setAccelerationStructure:world atBufferIndex:2];
+            if (tree_) [enc setBuffer:tree_ offset:0 atIndex:2];
+            else [enc setAccelerationStructure:world atBufferIndex:2];
             [enc setBuffer:vertices_ offset:0 atIndex:3];
             [enc setBuffer:indices_ offset:0 atIndex:4];
             [enc setBuffer:frames_[0].instances offset:0 atIndex:5];
@@ -480,6 +763,7 @@ private:
             [enc setBuffer:lights_ offset:0 atIndex:8];
             [enc setBuffer:pictures_ offset:0 atIndex:9];
             for (id<MTLAccelerationStructure> s in shapes) [enc useResource:s usage:MTLResourceUsageRead];
+            if (!resident_ && !images_.empty()) [enc useResources:images_.data() count:images_.size() usage:MTLResourceUsageRead];
             for (NSUInteger i = 0; i < 3; ++i) [enc setTexture:bounce[i] atIndex:i];
         };
         for (uint32_t step = 0; step < kBakeBounces; ++step) {
@@ -602,11 +886,55 @@ private:
         }
     }
 
-    static MTLScissorRect area_of(const float4x4& shadow, float texel, float4 sphere) {
+    // What the picture before was, for everything that wants to know how things moved since.
+    GpuMotion motion_since(const GpuFrame& f, float passed, bool cut) const {
+        GpuMotion m;
+        m.before = cut ? f.view_projection : previous_;
+        m.hand_before = cut ? f.hand_view_projection : hand_previous_;
+        // With a camera at rest this is exactly nothing, and not nearly nothing.
+        if (memcmp(&m.before, &f.view_projection, sizeof m.before) != 0) m.still = m.before * f.inverse_view_projection;
+        m.blur = {min(1.f, kShutter / max(passed, 1e-4f)), motion_.longest_streak(), 0, 0};
+        return m;
+    }
+
+    // Writes where each moving thing was in the picture before, and remembers where it is now.
+    void remember_places(const Scene& scene, PerFrame& mine, bool cut) {
+        if (!mine.places) mine.places = [device_ newBufferWithLength:std::max<size_t>(1, scene.instances.size()) * sizeof(float4x4) options:MTLResourceStorageModeShared];
+        auto* out = static_cast<float4x4*>(mine.places.contents);
+        places_.resize(scene.instances.size());
+        for (uint32_t i : moving_order_) {
+            const float4x4& now = scene.instances[i].transform;
+            Place& was = places_[i];
+            const bool known = !cut && was.number + 1 == drawn_ && length((now.c[3] - was.transform.c[3]).xyz()) < kJump;
+            out[i] = known ? was.transform : now;
+            was = {now, drawn_};
+        }
+    }
+
+    // Where whatever moves by itself was in the picture before.
+    void draw_moving(id<MTLCommandBuffer> commands, const ViewDraws& draws, PerFrame& mine, uint32_t slot, const GpuMotion& m) {
+        id<MTLRenderCommandEncoder> enc = motion_.begin_moving(commands, m);
+        bind_geometry(enc, mine);
+        [enc setCullMode:MTLCullModeNone];
+        [enc setVertexBuffer:mine.places offset:0 atIndex:5];
+        // The buffers of the last frame are not used again before the one after next.
+        const PerFrame& last = frames_[(slot + kFramesInFlight - 1) % kFramesInFlight];
+        for (const DrawCall& c : draws.moving) {
+            const Mesh& mesh = (*scene_meshes_)[c.mesh];
+            const bool bends = mesh.bend >= 0, known = bends && last.number + 1 == mine.number && size_t(mesh.bend) < last.has_bent.size() && last.has_bent[size_t(mesh.bend)];
+            [enc setVertexBuffer:bends ? mine.bent : vertices_ offset:0 atIndex:0];
+            [enc setVertexBuffer:known ? last.bent : bends ? mine.bent : vertices_ offset:0 atIndex:4];
+            [enc drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:mesh.gpu.index_count indexType:MTLIndexTypeUInt32 indexBuffer:indices_
+                     indexBufferOffset:mesh.gpu.first_index * 4 instanceCount:c.count baseVertex:NSInteger(mesh.gpu.base_vertex) baseInstance:c.first];
+        }
+        [enc endEncoding];
+    }
+
+    static MTLScissorRect area_of(const float4x4& shadow, float points, float texel, float4 sphere) {
         const float3 q = (shadow * float4(sphere.xyz(), 1)).xyz();
-        const float x = (q.x * 0.5f + 0.5f) * kShadowSize, y = (0.5f - q.y * 0.5f) * kShadowSize, r = sphere.w / texel + 2;
-        const float x0 = clamp(x - r, 0.f, kShadowSize - 1.f), x1 = clamp(x + r, x0 + 1, float(kShadowSize));
-        const float y0 = clamp(y - r, 0.f, kShadowSize - 1.f), y1 = clamp(y + r, y0 + 1, float(kShadowSize));
+        const float x = (q.x * 0.5f + 0.5f) * points, y = (0.5f - q.y * 0.5f) * points, r = sphere.w / texel + 2;
+        const float x0 = clamp(x - r, 0.f, points - 1), x1 = clamp(x + r, x0 + 1, points);
+        const float y0 = clamp(y - r, 0.f, points - 1), y1 = clamp(y + r, y0 + 1, points);
         return {NSUInteger(x0), NSUInteger(y0), NSUInteger(std::ceil(x1)) - NSUInteger(x0), NSUInteger(std::ceil(y1)) - NSUInteger(y0)};
     }
 
@@ -651,6 +979,15 @@ private:
                     visible[next++] = instance;
                     views[v].triangles += scene.meshes[mesh].gpu.index_count / 3;
                 }
+                if (camera && kind < 3 && motion_.depth()) {
+                    uint32_t last = PH_NOTHING;
+                    for (const auto [mesh, instance] : picked_) {
+                        if (!scene.instances[instance].moves) continue;
+                        if (mesh != last) views[v].moving.push_back({last = mesh, next, 0});
+                        ++views[v].moving.back().count;
+                        visible[next++] = instance;
+                    }
+                }
                 picked_.clear();
             };
             const auto add = [&](uint32_t i) {
@@ -658,19 +995,19 @@ private:
                 if (camera && s.fade <= 0) return;
                 if (!camera && (s.transparent || !s.casts_shadow || spheres_[i].w < smallest)) return;
                 if (!(s.in_hand ? held_culler : culler).sees(spheres_[i].xyz(), spheres_[i].w)) return;
-                if (moving) views[v].area = both(views[v].area, area_of(f.shadow_matrix[cascade], (&f.cascade_texel.x)[cascade], spheres_[i]));
+                if (moving) views[v].area = both(views[v].area, area_of(f.shadow_matrix[cascade], float(detail_.shadow_points), (&f.cascade_texel.x)[cascade], spheres_[i]));
                 int its_kind = kind_of(s);
                 if (camera && s.fade < 1 && its_kind < 2) its_kind += 4;
                 if (shape != s.mesh || kind != its_kind) list_picked();
                 shape = s.mesh, kind = its_kind;
                 const float away = max(0.f, length(spheres_[i].xyz() - eye) - spheres_[i].w), scale = spheres_[i].w / max(scene.meshes[s.mesh].radius, 1e-6f);
-                const float unseen = camera ? away * (s.in_hand ? held_pixel : pixel) * kUnseen : (&f.cascade_texel.x)[cascade];
+                const float unseen = camera ? away * (s.in_hand ? held_pixel : pixel) * detail_.unseen : (&f.cascade_texel.x)[cascade];
                 picked_.push_back({version_of(scene, s.mesh, scale, scene.full_shapes ? -1 : unseen, !camera), i});
             };
             if (camera) {
                 for (uint32_t i : order_) add(i);
             } else {
-                if (!moving) for (uint32_t i : still_order_) add(i);
+                for (uint32_t i : moving ? cloth_order_ : still_order_) add(i);  // Cloth is never at rest.
                 // A kept map also has everything that is at rest. The rest is added to it each frame.
                 for (uint32_t i : moving_order_)
                     if (resting_.kept(i, cascade) != moving) add(i);
@@ -682,6 +1019,7 @@ private:
 
     // Works out this frame's shape for everything that bends and is about to be drawn.
     void run_bend(id<MTLCommandBuffer> commands, const Scene& scene, const ViewDraws (&views)[kViews], PerFrame& mine) {
+        mine.has_bent.clear();
         if (scene.bends.empty()) return;
         memcpy(mine.bones.contents, scene.bones.data(), scene.bones.size() * sizeof(float4x4));
         std::vector<bool> needed(scene.bends.size());
@@ -701,6 +1039,7 @@ private:
             dispatch(enc, "bend", MTLSizeMake(scene.bends[i].vertex_count, 1, 1));
         }
         [enc endEncoding];
+        mine.has_bent = std::move(needed);
     }
 
     void issue(id<MTLRenderCommandEncoder> enc, const std::vector<DrawCall>& calls, PerFrame& mine) {
@@ -766,10 +1105,17 @@ private:
         [enc setCullMode:MTLCullModeBack];
     }
 
+    void bind_pictures(id<MTLRenderCommandEncoder> enc) {
+        [enc setFragmentBuffer:pictures_ offset:0 atIndex:3];
+        // GitHub's virtual chip has no residency sets, so there every pass names the pictures it may read.
+        if (!resident_ && !images_.empty()) [enc useResources:images_.data() count:images_.size() usage:MTLResourceUsageRead stages:MTLRenderStageFragment];
+    }
+
     // Still things go into maps that are kept. Each frame starts from a copy of those and adds what moves.
     void draw_shadows(id<MTLCommandBuffer> commands, const ViewDraws (&views)[kViews], std::array<bool, kCameraView>& drawn, PerFrame& mine) {
+        const MTLScissorRect whole = {0, 0, shadow_.width, shadow_.height};
         for (int i = 0; i < PH_CASCADES; ++i)
-            if (drawn[size_t(i)]) draw_shadow(commands, i, views[i], mine, {0, 0, kShadowSize, kShadowSize});
+            if (drawn[size_t(i)]) draw_shadow(commands, i, views[i], mine, whole);
         for (int i = 0; i < PH_CASCADES; ++i) {
             const size_t v = size_t(kMovingViews + i);
             const bool something = !views[v].solid.empty() || !views[v].holes.empty();
@@ -782,7 +1128,7 @@ private:
             }
             drawn[v] = stale;
             const bool all = drawn[size_t(i)];
-            if (stale) draw_shadow(commands, int(v), views[v], mine, all ? MTLScissorRect{0, 0, kShadowSize, kShadowSize} : both(now, before));
+            if (stale) draw_shadow(commands, int(v), views[v], mine, all ? whole : both(now, before));
         }
     }
 
@@ -820,6 +1166,7 @@ private:
         [enc setDepthClipMode:MTLDepthClipModeClamp];
         bind_geometry(enc, mine);
         [enc setVertexBuffer:mine.frame offset:offsetof(GpuFrame, shadow_matrix) + sizeof(float4x4) * size_t(cascade) atIndex:3];
+        [enc setVertexBuffer:mine.frame offset:0 atIndex:4];
         issue(enc, draws.solid, mine);
         issue_holes(enc, hole_shadow_pipeline_, draws, mine);
         [enc endEncoding];
@@ -830,7 +1177,7 @@ private:
     void issue_holes(id<MTLRenderCommandEncoder> enc, id<MTLRenderPipelineState> pipeline, const ViewDraws& draws, PerFrame& mine) {
         if (draws.holes.empty() && draws.fading.empty() && draws.fading_holes.empty()) return;
         [enc setFragmentBuffer:materials_ offset:0 atIndex:0];
-        [enc setFragmentBuffer:pictures_ offset:0 atIndex:3];
+        bind_pictures(enc);
         const bool main = pipeline == hole_pipeline_;
         if (!draws.fading.empty()) {
             [enc setRenderPipelineState:main ? fading_pipeline_ : depth_pipeline_];
@@ -871,7 +1218,7 @@ private:
         [enc setTexture:half_depth_ atIndex:0];
         [enc setTexture:half_normal_ atIndex:1];
         [enc setTexture:occlusion_raw_ atIndex:2];
-        dispatch(enc, "occlusion", size);
+        dispatch(enc, occlusion_for(options_.quality), size);
         [enc setTexture:occlusion_raw_ atIndex:0];
         [enc setTexture:occlusion_ atIndex:1];
         dispatch(enc, "occlusion_smooth", size);
@@ -906,6 +1253,11 @@ private:
         d.depthAttachment.loadAction = MTLLoadActionClear;
         d.depthAttachment.clearDepth = 0;
         d.depthAttachment.storeAction = MTLStoreActionDontCare;
+        if (motion_.depth()) {
+            d.depthAttachment.resolveTexture = motion_.depth();
+            d.depthAttachment.depthResolveFilter = MTLMultisampleDepthResolveFilterMax;  // 1 is near.
+            d.depthAttachment.storeAction = MTLStoreActionMultisampleResolve;
+        }
         time_pass(d, mine, kCameraView - 1 + kPassMain);
         id<MTLRenderCommandEncoder> enc = [commands renderCommandEncoderWithDescriptor:d];
         enc.label = @"Main pass";
@@ -915,14 +1267,19 @@ private:
         [enc setFragmentBuffer:materials_ offset:0 atIndex:0];
         [enc setFragmentBuffer:lights_ offset:0 atIndex:1];
         [enc setFragmentBuffer:mine.frame offset:0 atIndex:2];
-        [enc setFragmentBuffer:pictures_ offset:0 atIndex:3];
+        bind_pictures(enc);
         [enc setFragmentTexture:shadow_ atIndex:0];
         [enc setFragmentTexture:occlusion_ atIndex:1];
         [enc setFragmentTexture:air_total_ atIndex:2];
         for (NSUInteger i = 0; i < 3; ++i) [enc setFragmentTexture:light_->bounce[i] atIndex:3 + i];
         [enc setFragmentTexture:light_->reflection atIndex:6];
+        [enc setFragmentSamplerState:sampler_ atIndex:0];
+        // The player's own hands come first, because they hide what is behind them.
+        [enc setCullMode:MTLCullModeNone];
+        [enc setRenderPipelineState:hand_pipeline_];
+        issue(enc, draws.hand, mine);
+        [enc setCullMode:MTLCullModeBack];
         [enc setRenderPipelineState:surface_pipeline_];
-        issue(enc, draws.hand, mine);  // First, because it hides what is behind it.
         issue(enc, draws.solid, mine);
         issue_holes(enc, hole_pipeline_, draws, mine);
         [enc setCullMode:MTLCullModeNone];
@@ -941,11 +1298,11 @@ private:
         [enc endEncoding];
     }
 
-    void run_bloom(id<MTLCommandBuffer> commands, PerFrame& mine) {
+    void run_bloom(id<MTLCommandBuffer> commands, id<MTLTexture> picture, PerFrame& mine) {
         id<MTLComputeCommandEncoder> enc = compute_pass(commands, mine, kPassBloom);
         for (int i = 0; i < kBloomLevels; ++i) {
             uint32_t first = i == 0;
-            [enc setTexture:i == 0 ? lit_ : bloom_levels_[i - 1] atIndex:0];
+            [enc setTexture:i == 0 ? picture : bloom_levels_[i - 1] atIndex:0];
             [enc setTexture:bloom_levels_[i] atIndex:1];
             [enc setBytes:&first length:4 atIndex:0];
             dispatch(enc, "bloom_shrink", MTLSizeMake(bloom_levels_[i].width, bloom_levels_[i].height, 1));
@@ -958,20 +1315,55 @@ private:
         [enc endEncoding];
     }
 
-    void draw_final(id<MTLCommandBuffer> commands, id<MTLTexture> target, PerFrame& mine, uint32_t slot) {
+    // A pass that fills all of `target`.
+    id<MTLRenderCommandEncoder> finish_pass(id<MTLCommandBuffer> commands, id<MTLTexture> target, bool bright, bool larger, PerFrame* timed) {
         MTLRenderPassDescriptor* d = [MTLRenderPassDescriptor renderPassDescriptor];
         d.colorAttachments[0].texture = target;
         d.colorAttachments[0].loadAction = MTLLoadActionDontCare;
         d.colorAttachments[0].storeAction = MTLStoreActionStore;
-        time_pass(d, mine, kCameraView - 1 + kPassFinal);
+        if (timed) time_pass(d, *timed, kCameraView - 1 + kPassFinal);
         id<MTLRenderCommandEncoder> enc = [commands renderCommandEncoderWithDescriptor:d];
-        enc.label = @"Tone mapping";
-        [enc setRenderPipelineState:final_pipeline_];
+        const GpuDisplay display = {{bright ? clamp(options_.headroom, 1.f, PH_MOST_HEADROOM) : 1, bright ? 1 / encode_srgb(float3(PH_MOST_HEADROOM)).x : 1, larger ? 1.f : 0.f, 0}};
+        [enc setFragmentBytes:&display length:sizeof display atIndex:1];
+        return enc;
+    }
+    void draw_light(id<MTLRenderCommandEncoder> enc, id<MTLRenderPipelineState> pipeline, id<MTLTexture> seen, PerFrame& mine) {
+        [enc setRenderPipelineState:pipeline];
         [enc setFragmentBuffer:mine.frame offset:0 atIndex:0];
-        [enc setFragmentTexture:lit_ atIndex:0];
+        [enc setFragmentTexture:seen atIndex:0];
         [enc setFragmentTexture:bloom_levels_[0] atIndex:1];
         [enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
-        if (overlay_) overlay_->draw(enc, bloom_, mine.frame, slot);
+    }
+
+    // Straight onto the screen.
+    void draw_final(id<MTLCommandBuffer> commands, id<MTLTexture> seen, id<MTLTexture> target, PerFrame& mine, uint32_t slot) {
+        const bool bright = target.pixelFormat == kBrightFormat;
+        id<MTLRenderCommandEncoder> enc = finish_pass(commands, target, bright, false, &mine);
+        enc.label = @"Tone mapping";
+        draw_light(enc, final_pipeline_[bright], seen, mine);
+        if (overlay_) overlay_->draw(enc, bloom_, mine.frame, slot, target.pixelFormat);
+        [enc endEncoding];
+    }
+
+    // The same without the interface, into a picture for later. Where the scene is drawn smaller that is the small one, and
+    // then `into`, unless it is nil, gets it as large as the screen.
+    void keep_picture(id<MTLCommandBuffer> commands, id<MTLTexture> seen, PerFrame& mine, bool bright, id<MTLTexture> into) {
+        id<MTLRenderCommandEncoder> enc = finish_pass(commands, small_ ?: into, bright, false, &mine);
+        enc.label = @"Tone mapping";
+        draw_light(enc, keep_pipeline_[bright], seen, mine);
+        [enc endEncoding];
+        if (small_ && into) upscaler_.enlarge(commands, small_, into);
+    }
+
+    // Such a picture, and the interface over it. `mine` is the frame it was drawn in.
+    void show_picture(id<MTLCommandBuffer> commands, id<MTLTexture> picture, bool larger, id<MTLTexture> target, PerFrame& mine, uint32_t slot) {
+        const bool bright = target.pixelFormat == kBrightFormat;
+        id<MTLRenderCommandEncoder> enc = finish_pass(commands, target, bright, larger, nullptr);
+        enc.label = @"Show the picture";
+        [enc setRenderPipelineState:show_pipeline_[bright]];
+        [enc setFragmentTexture:picture atIndex:0];
+        [enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+        if (overlay_) overlay_->draw(enc, bloom_, mine.frame, slot, target.pixelFormat);
         [enc endEncoding];
     }
 
@@ -980,18 +1372,28 @@ private:
     id<MTLCommandQueue> queue_;
     id<MTLLibrary> library_;
     MTLPixelFormat output_ = MTLPixelFormatInvalid;
-    id<MTLRenderPipelineState> shadow_pipeline_, kept_shadow_pipeline_, depth_pipeline_, surface_pipeline_, glass_pipeline_, hole_shadow_pipeline_, hole_depth_pipeline_, hole_pipeline_, fading_pipeline_, sky_pipeline_, resolve_pipeline_, final_pipeline_;
+    id<MTLRenderPipelineState> shadow_pipeline_, kept_shadow_pipeline_, depth_pipeline_, surface_pipeline_, glass_pipeline_, hand_pipeline_, hole_shadow_pipeline_, hole_depth_pipeline_, hole_pipeline_, fading_pipeline_, sky_pipeline_, resolve_pipeline_;
+    id<MTLRenderPipelineState> final_pipeline_[2], keep_pipeline_[2], show_pipeline_[2], picture_pipeline_[2];  // For ordinary displays and for brighter ones.
     id<MTLDepthStencilState> shadow_depth_, any_depth_, solid_depth_, clear_depth_;
     std::map<std::string, id<MTLComputePipelineState>> compute_;
     id<MTLBuffer> vertices_, indices_, materials_, lights_, meshes_, influences_, morphs_, pictures_;
     id<MTLTexture> shadow_, kept_shadow_, air_[2], air_total_;
     id<MTLTexture> colour4_, depth4_, lit_, half_depth_, half_normal_, occlusion_raw_, occlusion_, bloom_, bloom_levels_[kBloomLevels];
+    id<MTLTexture> blurred_picture_;   // The finished picture that is in lit_ and bloom_ now, if any.
+    float4 blurred_part_ = {};
     StoredLight stored_[kPhaseCount], blended_, *light_ = nullptr;
     EffectsRenderer effects_;
+    std::vector<id<MTLTexture>> images_;  // One for each of the scene's.
+    id<MTLResidencySet> resident_;        // Keeps those where the graphics chip can reach them.
+    std::shared_ptr<FinishPainter> painter_ = std::make_shared<FinishPainter>();
+    SceneImages wanted_;                  // What those should be.
+    std::vector<GpuMaterial> shown_materials_;
+    std::vector<std::pair<uint64_t, id<MTLTexture>>> replaced_;  // Pictures no longer shown, and since which frame.
+    uint64_t drawn_ = 0;
     PerFrame frames_[kFramesInFlight];
     dispatch_semaphore_t in_flight_;
     std::vector<float4> spheres_;
-    std::vector<uint32_t> order_, still_order_, moving_order_;
+    std::vector<uint32_t> order_, still_order_, moving_order_, cloth_order_;
     StillShadows still_shadows_;
     RestingShadows resting_;
     bool had_moving_[PH_CASCADES] = {};
@@ -1000,16 +1402,44 @@ private:
     size_t still_ = 0;
     std::vector<std::pair<uint32_t, uint32_t>> picked_;  // While listing: a mesh and the instance to draw with it.
     uint32_t arranged_ = 0;
-    uint32_t width_ = 0, height_ = 0, slot_ = 0, frame_number_ = 0;
-    float4x4 previous_;
+    DrawOptions options_;
+    Detail detail_;
+    id<MTLSamplerState> sampler_;                     // For the pictures on surfaces.
+    uint32_t full_width_ = 0, full_height_ = 0;       // Of what is shown,
+    uint32_t width_ = 0, height_ = 0;                 // and of what is drawn.
+    uint32_t slot_ = 0, frame_number_ = 0;
+    float4x4 previous_, hand_previous_;
+    float3 eye_was_;
     bool have_previous_ = false;
+
+    // For a picture that is smaller than the screen, for motion blur and for frames in between.
+    Upscaler upscaler_;
+    FrameMaker maker_;
+    MotionRenderer motion_;                           // Has its textures only when anyone needs them.
+    bool enlarges_ = false, maker_ready_ = false;     // Whether those two can do it at this size.
+    id<MTLTexture> small_, kept_[2], between_;        // As drawn, as large as the screen, and what the maker made.
+    struct Place {
+        float4x4 transform;
+        uint64_t number = 0;                          // The picture it was there in, counted by `drawn_`.
+    };
+    std::vector<Place> places_;                       // Of the moving things.
+    int kept_newest_ = 0, kept_count_ = 0;
+    bool between_next_ = false, kept_bright_ = false, kept_cut_ = false;
+    uint32_t kept_slot_ = 0, show_slot_ = 0;
+    float kept_seconds_ = 0;
+    float4x4 kept_view_, kept_projection_;
+    dispatch_semaphore_t showing_;
     EyeAdjustment eye_;
     float before_ = 0;  // When the last picture was drawn.
     double tick_ms_ = 1e-6, bake_seconds_ = 0;
     bool light_was_stored_ = false;
+    id<MTLBuffer> tree_;  // While tracing by hand: what the rays meet.
 };
 
 }  // namespace
+
+bool Renderer::can_upscale(id<MTLDevice> device) { return Upscaler::works_on(device); }
+bool Renderer::can_make_frames_between(id<MTLDevice> device) { return FrameMaker::works_on(device); }
 
 std::unique_ptr<Renderer> Renderer::create(id<MTLDevice> device, NSURL* shaders, const Scene& scene, MTLPixelFormat output, std::string& error) {
     auto r = std::make_unique<MetalRenderer>();

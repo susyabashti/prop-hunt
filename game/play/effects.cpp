@@ -30,13 +30,17 @@ struct Muzzle {
     float smoke;
     int sparks;
     PieceShape shell;
+    float bullet;      // How wide its bullet is in metres.
+    float crater;      // How wide a crater it breaks out of stone.
 };
+// Rifles leave craters of 34 to 74 mm in limestone and sandstone (Campbell and others 2022, Royal Society Open Science 9).
+// The others are worked out from those: what breaks out grows with the energy of the bullet.
 const Muzzle kMuzzles[] = {
-    {"mp5", 0.050f, 3, 0.085f, 0.70f, 0.55f, 6.5f, 0.45f, 2, PieceShape::kSmallCase},
-    {"m4a1-s", 0.020f, 1, 0.025f, 0.55f, 0.6f, 0.9f, 0.95f, 0, PieceShape::kRifleCase},  // Its silencer hides the fire, not the smoke.
-    {"ak-47", 0.074f, 5, 0.165f, 0.88f, 1.0f, 11.f, 0.70f, 5, PieceShape::kRifleCase},
-    {"remington-870", 0.105f, 9, 0.400f, 0.85f, 1.0f, 15.f, 1.70f, 14, PieceShape::kShotshell},
-    {"desert-eagle", 0.100f, 6, 0.230f, 0.80f, 0.9f, 13.f, 1.10f, 6, PieceShape::kPistolCase},
+    {"mp5", 0.050f, 3, 0.085f, 0.70f, 0.55f, 6.5f, 0.45f, 2, PieceShape::kSmallCase, 0.0090f, 0.034f},
+    {"m4a1-s", 0.020f, 1, 0.025f, 0.55f, 0.6f, 0.9f, 0.95f, 0, PieceShape::kRifleCase, 0.0057f, 0.052f},  // Its silencer hides the fire, not the smoke.
+    {"ak-47", 0.074f, 5, 0.165f, 0.88f, 1.0f, 11.f, 0.70f, 5, PieceShape::kRifleCase, 0.0079f, 0.055f},
+    {"remington-870", 0.105f, 9, 0.400f, 0.85f, 1.0f, 15.f, 1.70f, 14, PieceShape::kShotshell, 0.0084f, 0.026f},
+    {"desert-eagle", 0.100f, 6, 0.230f, 0.80f, 0.9f, 13.f, 1.10f, 6, PieceShape::kPistolCase, 0.0127f, 0.050f},
 };
 const Muzzle* muzzle_of(int weapon) {
     if (weapon < 0 || size_t(weapon) >= weapon_table().size()) return nullptr;
@@ -115,7 +119,7 @@ void Effects::add(const Bit& b) {
     if (bits_.size() >= kMostBits) bits_.erase(bits_.begin());
     bits_.push_back(b);
 }
-void Effects::light(float3 at, float3 from, float3 colour, float reach, float life) { lights_.push_back({at, from, colour, reach, 0, life}); }
+void Effects::light(float3 at, float3 from, float3 colour, float reach, float life, float most) { lights_.push_back({at, from, colour, reach, 0, life, most}); }
 
 // --- Things that many effects share ---
 
@@ -407,7 +411,34 @@ void Effects::tracer(float3 from, float3 to) {
     add(m);
 }
 
-void Effects::impact(float3 at, float3 normal, Material material, bool mark) {
+// What a shot leaves in a surface, as widths in metres.
+struct Mark {
+    float chip;        // Where the surface is broken away.
+    float hole;        // The dark hole in it. 0 for none.
+    float cracks = 0;  // How far cracks run, in glass and glaze.
+    float depth = 1;   // How dark the hole is.
+};
+Mark mark_of(int weapon, Material m) {
+    const Muzzle* gun = muzzle_of(weapon);
+    if (!gun) {  // Blades only nick a wall, and the mallet dents it.
+        const bool blade = weapon < 0 || size_t(weapon) >= weapon_table().size() || !std::strcmp(weapon_table()[size_t(weapon)].id, "karambit");
+        const bool brittle = m == Material::kGlass || m == Material::kCeramic;
+        return blade ? Mark{0.012f, 0} : Mark{0.034f, 0, brittle ? 0.11f : 0.f};
+    }
+    const float b = gun->bullet, c = gun->crater;
+    switch (m) {
+        case Material::kStone: return {c, b * 1.3f, 0, 0.75f};  // A bowl. The bullet breaks up in it.
+        case Material::kPlaster: return {max(c * 0.6f, b * 1.9f), b * 1.2f};
+        case Material::kWood: return {b * 2.2f, b * 0.95f};  // Its fibres close up again behind a bullet, and splinter around it.
+        case Material::kMetal: return {b * 2.3f, b * 1.1f};  // Bare metal, where the paint came off.
+        case Material::kGlass:
+        case Material::kCeramic: return {b * 3.0f, b * 1.4f, c * 2.4f};
+        case Material::kRubber: return {b * 1.1f, b * 0.5f};
+        default: return {b * 1.5f, b * 0.9f};
+    }
+}
+
+void Effects::impact(float3 at, float3 normal, Material material, int weapon, bool mark) {
     if (material == Material::kWater) {
         splash(at, 0.05f, 0.35f);
         return;
@@ -416,15 +447,16 @@ void Effects::impact(float3 at, float3 normal, Material material, bool mark) {
     const float3 dust = dust_of(material), across = aside(normal);
     const bool sparks = material == Material::kMetal || material == Material::kStone;
     if (mark) {
-        const bool cracks = material == Material::kGlass || material == Material::kCeramic;
+        const Mark left = mark_of(weapon, material);
+        const float reach = max(left.chip / PH_MARK_CHIP, left.cracks);  // The whole square.
         Mote m;
         m.kind = PH_SPRITE_MARK;
         m.at = at + normal * 0.004f;
         m.along = normal;
         m.colour = material == Material::kMetal ? hex(0xC9C6C0) : material == Material::kWood ? hex(0xDDB07C) : material == Material::kGlass ? hex(0xF2FBF8) : dust;
-        m.glow = {material == Material::kFabric || material == Material::kRubber ? 0.9f : material == Material::kMetal ? 0.7f : 1.f, cracks ? 1.f : 0.f, 0};
+        m.glow = {left.depth, left.chip / reach, left.hole / reach};
         m.opacity = 0.95f;
-        m.from = m.to = (cracks ? 0.085f : material == Material::kMetal ? 0.038f : 0.055f) * random(0.8f, 1.25f);
+        m.from = m.to = reach * 0.5f * random(0.9f, 1.15f);
         m.life = 25;
         m.wears_from = 0.92f;
         m.turn = random(0, 2 * kPi);
@@ -676,25 +708,26 @@ void Effects::pop_decoy(float3 middle, int form, float floor) {
     }
 }
 
-void Effects::bang(float3 at, float floor) {
+void Effects::bang(float3 at, float floor, bool softened) {
+    const float bright = softened ? 0.1f : 1;  // Of the white in the middle, which can fill the whole view.
     Mote m;
     m.kind = PH_SPRITE_GLOW;
     m.at = at;
-    m.glow = float3(1, 0.96f, 0.90f) * 60.f;
+    m.glow = float3(1, 0.96f, 0.90f) * (60 * bright);
     m.from = 1.6f;
     m.to = 2.8f;
     m.life = 0.16f;
     m.wears_from = 0;
     add(m);
     m.kind = PH_SPRITE_FLARE;
-    m.glow = float3(1, 0.97f, 0.92f) * 40.f;
+    m.glow = float3(1, 0.97f, 0.92f) * (40 * bright);
     m.colour = float3(9.f);
     m.from = 0.5f;
     m.to = 1.15f;
     m.life = 0.10f;
     m.turn = random(0, 2 * kPi);
     add(m);
-    light(at + float3(0, 0.3f, 0), at, float3(1, 0.95f, 0.86f) * 70.f, 12, 0.26f);
+    light(at + float3(0, 0.3f, 0), at, float3(1, 0.95f, 0.86f) * 70.f, 12, 0.26f, softened ? 1.f : 6.f);  // It blinds, so it may wash out what is close.
     for (int i = 0; i < 22; ++i) {
         const float3 way = normalize(random_direction() + float3(0, 0.35f, 0));
         m = {};
@@ -1036,7 +1069,7 @@ void Effects::update(Scene& scene, float seconds, const Ground& ground, const Wa
         l.age += seconds;  // After, so that even the shortest is seen for a frame.
         if (left <= 0) continue;
         l.flash.position_radius = float4(l.at, l.reach);
-        l.flash.colour = float4(l.colour * (left * left), 0);
+        l.flash.colour = float4(l.colour * (left * left), l.most);
         scene.flashes.push_back(l.flash);
         lights_[kept++] = l;
     }
@@ -1057,7 +1090,7 @@ void Effects::update(Scene& scene, float seconds, const Ground& ground, const Wa
         if (near < apart) {
             GpuFlash& to = scene.flashes[near];
             to.position_radius.w = max(to.position_radius.w, l.position_radius.w);
-            to.colour = to.colour + l.colour;
+            to.colour = float4(to.colour.xyz() + l.colour.xyz(), max(to.colour.w, l.colour.w));
         } else if (apart < PH_MAX_FLASHES) {
             scene.flashes[apart++] = l;
         }

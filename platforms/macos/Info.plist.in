@@ -15,6 +15,7 @@
   <key>GCSupportsGameMode</key><true/>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSLocalNetworkUsageDescription</key><string>To play with friends on the same network.</string>
+  <key>NSMicrophoneUsageDescription</key><string>To talk to your team. The game only listens in a match or its lobby, and only once you turn on team voice.</string>
   <key>NSPrincipalClass</key><string>NSApplication</string>
 </dict>
 </plist>

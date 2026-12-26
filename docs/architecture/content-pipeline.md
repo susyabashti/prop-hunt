@@ -43,9 +43,34 @@ The loader refuses a file that breaks one of these limits, and says why.
 - A Hunter's movements are in a file of their own, `<id>-moves.glb`: the same skeleton and the clips, without a
   mesh. So a new movement does not store the 20 MB model again. `game/play/hunter_motion.h` blends them, from how
   fast and which way the Hunter goes, where they look and what happened to them.
-- Hair and other shapes with holes use the glTF `MASK` alpha mode. They are drawn from both sides.
-  Hunters' materials marked two-sided are too. Everything else is drawn from the front only, even when marked
-  two-sided, because most tools mark every material.
+- Hair and other shapes with holes use the glTF `MASK` alpha mode. They are drawn from both sides when marked
+  two-sided, and otherwise from the front only. Hunters' other materials marked two-sided are drawn from both sides
+  too, and so is all that the player holds in first person. Everything else is drawn from the front only, even when
+  marked two-sided, because most tools mark every material.
+
+### Choosing a Hunter
+
+The screen for choosing a Hunter shows everyone listed in `content/characters/hunters.json`, in that order. To add one,
+put their files next to it and add an entry. The screen needs no new code, and the build draws the portrait and the
+picture of their gloves from the model.
+
+| Field | Holds |
+| :--- | :--- |
+| `id`, `name`, `model` | The name in files, the name players see, and the model |
+| `line` | Two or three words under the name, such as "Weathered lawman" |
+| `about` | One or two sentences about them |
+| `says` | Something they say, without quotation marks |
+| `gloves` | What their own gloves are called. Without it, the screen shows none |
+
+- **`<id>-show.glb`** is optional and holds only movements for this screen, on the bones of the model: `idle-<weapon>`,
+  a calm stand that loops, and `picked-<weapon>`, a greeting that ends where the idle begins. Without the file they
+  stand as `idle` in their model has them. A clip's extras may hold `faces`, a list of `name`, `start` and `end` in
+  seconds, for the expressions that go with it.
+- The portrait shows the first moment of `idle-mp5`, cut off at the chest and without the weapon.
+- The weapon is held by the node `weapon` in that file. Make the file again when the model's skeleton changes.
+- Gloves are the parts whose material is named `<id>-gloves`. The picture shows their backs with the fingers up, and as
+  straight as they were modelled.
+- The light comes from `content/ui/light/plaza-evening.hdr` and `game/render/stage.h`, and is the same for everyone.
 
 ### First-person weapons
 
@@ -79,9 +104,19 @@ on any weapon, and one set of clips moves them all. `game/play/armory.h` does th
 - The first moment of `inspect` is how the weapon is held when nothing happens. Every other clip begins and ends there.
 - `socket-sight`, `socket-muzzle` and `socket-grip` are empty nodes with +Z along the barrel and +Y up. Aiming brings
   `socket-sight` to the middle of the view, shots seem to leave from `socket-muzzle`, and the weapon sways around
-  `socket-grip`. `game/play/weapon_view` adds the sway, the steps and the aim, so no clip needs them.
+  `socket-grip`. Empty cases come out of `socket-eject` when the clip says `eject`. `game/play/weapon_view` adds the sway, the steps and the aim, so no clip needs them.
 - In a match, `Hands::act()` turns what the rules decided into clips. Reload clips play 1.2 times as fast in the
   Final Frenzy.
+
+### Weapons in the menus
+
+- Skins draws the weapon live in the finish and condition the player looks at, with `game/play/weapon_stage`. The
+  Loadout does the same when there is no still picture of the weapon in its finish. A new weapon or finish needs
+  nothing for this.
+- The sun, the lens and the light around are those of the weapons page, so a still picture can turn into the live one.
+  The light around is `content/ui/light/plaza-day.hdr`: the page's `plaza-light.webp`, made by `art/weapons/plaza.py`,
+  averaged down to 128 x 64.
+- The cards in Skins need a still picture, `content/ui/pictures/finish-<finish>.webp`, of the finish on one weapon.
 
 ### Simpler versions
 
@@ -118,6 +153,9 @@ the plaza and plays its first animation. Add `--expression smile=1` to see a fac
 `--screenshot out.png --clip reload --clip-time 1.0` to save a picture of one moment instead of opening
 the window.
 
+`--weapon ak-47` puts a finished weapon in your hands. Add `--finish krakens-toll`, `--gloves maestro-gloves`,
+`--wear 0.1`, `--pattern 137` and `--hunter-is nonna` to choose how it looks and who holds it.
+
 `--map village` opens a map, and `--props 1` puts loose objects in its spots, different for each number. To try
 files that are not in `content/` yet, add `--content FOLDER`, laid out like `content/`.
 
@@ -131,11 +169,16 @@ decoy or loose object ever gets one.
 
 A map is a folder in `content/maps/`: `village`, `workshop` or `harbor`.
 
-- **`map.glb`** holds everything that never moves, in pieces of 8 metres or less, so the game can skip what is out
-  of view. Pieces that look the same should share one mesh. It has no bones, no expressions and no collision
+- **`map.glb`** holds everything players cannot move, in pieces of 8 metres or less, so the game can skip what is
+  out of view. Pieces that look the same should share one mesh. It has no bones, no expressions and no collision
   shapes. Until it exists, the game draws the solids from `map.json` in plain colours, so a layout can be walked
   before its art is made. Grass uses a material named `Grass`. Its pieces have their origin at the height of the
-  ground, because the game bends each blade by how far above that it is.
+  ground, because the game bends each blade by how far above that it is. Cloth that hangs loose is in pieces of its
+  own with a vertex attribute `_SLACK`: how many metres of it hang free of what holds it at each point, up to 2, and
+  0 where it is tied. The game moves it along its normals. Below 0 is cloth against a wall, whose normals point away
+  from that wall and which never moves the other way. Cloth has no simpler versions, so keep it light. A cogwheel
+  has a node of its own at its axle, and an animation that turns that node once round. The game plays it for ever.
+  Nothing a player can stand on may turn, because it would not carry them.
 - **`map.json`** holds everything else, and is all the match server reads. Distances are in metres, angles in
   degrees, north is -Z, and `turn` is a rotation as x, y, z, w.
 
@@ -156,6 +199,30 @@ A map is a folder in `content/maps/`: `village`, `workshop` or `harbor`.
 Materials are `stone`, `wood`, `metal`, `ceramic`, `glass`, `fabric`, `rubber`, `plaster`, `water` and `flesh`. They
 decide how a bullet hit looks and what a landing raises. A puddle is a very thin `water` solid, and whatever lands or
 moves in it splashes.
+
+### Small loose things
+
+Apples, coins and leaves that scatter when somebody runs past or shoots. They are only for the eye. Every player's
+machine moves its own, the server knows nothing about them, and they never stop a step or a shot.
+`game/play/clutter` moves them. A map without a `clutter.json` has none.
+
+`content/clutter/clutter.json` lists the kinds:
+
+| Field | Holds |
+| :--- | :--- |
+| `id`, `model` | A name, and the `.glb` next to this file |
+| `shape` | `ball`, `box` or `cylinder`. A ball with three different sizes rolls like a lemon |
+| `size` | Width, height and depth in metres. A handle may stick out |
+| `grams`, `material` | How hard it is to push, how it bounces and how it sounds |
+| `flutters` | Optional. `true` for leaves and paper, which fall slowly and rise in the wake of a runner |
+
+`content/maps/<map>/clutter.json` lists the `things`, at most 200: `id`, `at` (the centre of its base) and either `yaw`
+or `turn`. Place them at rest, and keep them 60 cm from every spot for a loose object. Things in a stack are separate
+entries.
+
+What is new on screen makes no stir: things that lie where it stands are beside it from the first moment on. That is
+the same for a living Prop, a decoy and a loose object, so they give nobody away. A Prop that waits sways a little,
+and that moves nothing either.
 
 ## Textures
 
@@ -186,6 +253,11 @@ same ones: change both together.
 
 A weapon says which area each point belongs to in a vertex attribute, `_ZONE`, a number into `weaponZones` in
 `looks.json`.
+
+On the Mac, `metal/finish_painter` does the painting: everything in the scene while it loads, and one finish at a time in
+the background when `Scene::repainted` says that a look changed during a match. `metal/scene_images` decides what is
+painted or read from a file, and in which size. The clear coat follows the smooth shape and not the fine relief, as
+varnish does.
 
 A painted picture reaches the renderer as an `ImageFile` with a `painting` and no `file`. Three in a row share one
 painting: colour, surface and normal. Their channels are listed at `Painted` in `paint.h`.

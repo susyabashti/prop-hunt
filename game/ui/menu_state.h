@@ -15,6 +15,8 @@ struct MenuPlayer {
     int colour = 0;
     bool you = false, ready = false, talking = false;
     bool bot = false;             // Played by the computer.
+    int number = -1;              // Their place in the match, for Request::What::kMute.
+    bool can_mute = false, muted = false;
 };
 
 struct MenuState {
@@ -39,6 +41,8 @@ struct MenuState {
     std::string problem;              // Why a match ended or never began. Shown until the next one starts.
 
     int displays_hz = 120;            // How often this display refreshes.
+    bool display_is_bright = true;    // It can show more than white, for HDR.
+    bool can_make_frames = true;      // This computer can make frames in between.
     int frames_a_second = 0;          // How fast the game is drawing. 0 while not known.
     std::string computer = "Mac";     // "Tuned for your Mac"
 };
@@ -51,9 +55,10 @@ struct Request {
         kStopFinding,
         kReady,           // `value` is 1 for ready and 0 for not.
         kSwapTeam,
+        kMute,            // Stop hearing player number `value`, or hear them again.
         kLeaveMatch,
         kPlayAgain,       // `value` is 1 for yes.
-        kLoadoutChanged,  // `value` is 1 for another weapon, 2 for a finish put on and 0 for one taken off.
+        kLoadoutChanged,  // `value` is 1 for another weapon, 2 for a finish put on, 3 for gloves, 0 for either taken off and 4 for another Hunter.
         kInvite,          // Fill in `invite_code`. From the main menu, host a match for friends first.
         kCopyInvite,      // Put `text` on the clipboard.
         kPaste,           // Hand the text on the clipboard to Interface::enter_text().

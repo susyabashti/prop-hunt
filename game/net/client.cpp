@@ -19,6 +19,10 @@ void Client::say_goodbye() {
     link_->flush();
 }
 
+void Client::talk(const Talk& talk) {
+    if (state_ == State::kPlaying) link_->send(write_talk(talk), Delivery::kNewest);
+}
+
 Stage Client::stage_at(Tick tick) const {
     // The server says when each stage ends, so the next one starts on time here too.
     const RoundFacts& r = newest_view().round;
@@ -79,10 +83,10 @@ void Client::read(const Bytes& bytes) {
             if (read_roster(in, roster)) roster_ = roster;
             break;
         }
-        case FromServer::kOutfit: {
+        case FromServer::kKit: {
             int player = 0;
-            Outfit outfit;
-            if (read_outfit(in, player, outfit)) outfits_[size_t(player)] = outfit;
+            Kit kit;
+            if (read_kit(in, player, kit)) kits_[size_t(player)] = kit;
             break;
         }
         case FromServer::kEvents: {
@@ -95,6 +99,11 @@ void Client::read(const Bytes& bytes) {
                 if (yours || e.what == What::kStageBegan) fresh_.push_back(e);
                 else to_come_.push_back({tick, e});
             }
+            break;
+        }
+        case FromServer::kTalk: {
+            Talk talk;
+            if (read_talk_from(in, talk) && talk_.size() < 500) talk_.push_back(std::move(talk));
             break;
         }
         case FromServer::kUpdate:
@@ -261,7 +270,9 @@ Actor Client::me_smooth(float yaw, float pitch) const {
         const float t = clamp(float(my_time_ - double(my_tick_)), 0, 1);
         me.motion.position = mix(last.after.motion.position, me.motion.position, t);
         me.turn = blend(last.after.turn, me.turn, t);
-        me.kicked = last.after.kicked + (me.kicked - last.after.kicked) * t;
+        // The view may have taken over part of the kick in this very step.
+        const float2 from = steps_[my_tick_ % kKept].input.buttons & kTakenOver ? last.after.kicked - last.after.countered : last.after.kicked;
+        me.kicked = from + (me.kicked - from) * t;
         me.aim = mix(last.after.aim, me.aim, t);
         me.blind = mix(last.after.blind, me.blind, t);
     }

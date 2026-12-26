@@ -174,15 +174,15 @@ export const SHOWS = [
     },
   },
   {
-    id: 'bullet-hits', name: 'Bullet hits', seconds: 6, view: [V(0, 1.2, WALL), -20, 4, 3.1], samples: true,
-    about: 'Dust, chips and a mark that fit what was hit. Metal throws sparks, glass and glazed clay crack, wood splinters.',
-    facts: ['Marks fade after 25 seconds', 'From the top left: stone, wood, metal, clay, glass, plaster'],
-    run(s) {
-      const kinds = [0, 1, 2, 3, 4, 7], from = V(-1.4, 1.5, 3);
+    id: 'bullet-hits', name: 'Bullet hits', pick: { id: 'weapon', name: 'Weapon', choices: WEAPONS, first: 'ak-47' }, seconds: 6, view: [V(0, 1.2, WALL), -20, 4, 3.1], eyes: [V(0.43, 1.2, WALL), -8, 2, 1.5], sides: ['3 metres away', '1.5 metres away'], samples: true,
+    about: 'Dust, chips and a mark that fit what was hit. Metal throws sparks, glass and glazed clay crack, wood splinters. Each hole is as wide as the bullet that made it.',
+    facts: ['A 9 mm hole from the MP5, 5.7 mm from the M4A1-S, 7.9 mm from the AK-47, 12.7 mm from the Desert Eagle', 'Craters in stone after measured ones: 34 to 74 mm for rifles', 'Marks fade after 25 seconds', 'From the top left: stone, wood, metal, clay, glass, plaster'],
+    run(s, p) {
+      const kinds = [0, 1, 2, 3, 4, 7], from = V(-1.4, 1.5, 3), id = weapons.get(p);
       for (let n = 0; n < 18; n++) s.at(0.5 + n * 0.2, () => {
         const i = Math.floor(n / 3), k = n % 3, at = V((i % 3 - 1) * 0.86 + [-0.17, 0.15, 0.02][k], (i < 3 ? 1.62 : 0.78) + [0.12, 0.06, -0.17][k], WALL + 0.075);
         game.tracer(from.x, from.y, from.z, at.x, at.y, at.z);
-        game.impact(at.x, at.y, at.z, 0, 0, 1, kinds[i]);
+        game.impact(at.x, at.y, at.z, 0, 0, 1, kinds[i], id);
       });
     },
   },

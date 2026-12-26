@@ -1,10 +1,13 @@
 #include "scene/map_scene.h"
 
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <future>
 #include <map>
+#include <set>
 
+#include "render/pack.h"
 #include "scene/mesh_builder.h"
 #include "scene/puppet.h"
 
@@ -99,6 +102,19 @@ Aabb box_around(const float4x4& m, const Aabb& box) {
     return out;
 }
 
+// Adds the places where a piece of cloth hangs loose to the scene.
+void mark_cloth(const Model& model, const ModelPart& part, const float4x4& transform, Scene& scene) {
+    constexpr float kApart = 0.5f;
+    std::set<std::array<int, 3>> places;
+    for (uint32_t v = 0; v < part.mesh.vertex_count; ++v) {
+        const GpuVertex& g = model.vertices[part.mesh.base_vertex + v];
+        if (unpack_slack(g.tangent) == 0) continue;
+        const float3 at = (transform * float4(g.px, g.py, g.pz, 1)).xyz() / kApart;
+        places.insert({int(std::lround(at.x)), int(std::lround(at.y)), int(std::lround(at.z))});
+    }
+    for (const auto& p : places) scene.cloth.push_back(float3(float(p[0]), float(p[1]), float(p[2])) * kApart);
+}
+
 // Draws the solids themselves, coloured by what they are made of.
 bool make_plain_scene(const MapFile& map, Scene& scene, std::string& error) {
     static const float3 colours[] = {{0.52f, 0.47f, 0.41f}, {0.42f, 0.24f, 0.12f}, {0.20f, 0.20f, 0.22f}, {0.62f, 0.24f, 0.13f}, {0.45f, 0.62f, 0.62f},
@@ -135,6 +151,26 @@ bool make_plain_scene(const MapFile& map, Scene& scene, std::string& error) {
     return set_the_scene(map, all, scene, error);
 }
 
+// Reads them all at the same time.
+bool load_all(const std::vector<std::string>& files, std::vector<std::shared_ptr<const Model>>& models, std::string& error) {
+    using Loaded = std::pair<std::shared_ptr<const Model>, std::string>;
+    std::vector<std::future<Loaded>> all;
+    for (const std::string& path : files)
+        all.push_back(std::async(std::launch::async, [&path] {
+            Loaded l;
+            l.first = load_model(path, l.second);
+            if (l.first && !solid_only(*l.first, l.second)) l = {nullptr, path + ": " + l.second};
+            return l;
+        }));
+    error.clear();
+    for (auto& a : all) {
+        Loaded l = a.get();
+        if (!l.first && error.empty()) error = l.second;
+        models.push_back(std::move(l.first));
+    }
+    return error.empty();
+}
+
 }  // namespace
 
 bool make_map_scene(const MapFile& map, std::shared_ptr<const Model> shapes, Scene& scene, std::string& error) {
@@ -143,8 +179,17 @@ bool make_map_scene(const MapFile& map, std::shared_ptr<const Model> shapes, Sce
     const SceneModel placed = scene.models[add_model(scene, shapes)];
     SharedMeshes meshes(scene, placed);
     const std::vector<float4x4> places = resting_places(model);
+    // Whatever an animation turns is a wheel. It moves, so it comes after everything that is still.
+    std::vector<const Track*> turns(model.nodes.size());
+    for (const Clip& clip : model.clips)
+        for (const Track& t : clip.tracks)
+            if (t.part == Track::Part::kTurn && t.times.back() > 0) turns[size_t(t.node)] = &t;
+    std::vector<const ModelPart*> parts;
+    for (const ModelPart& part : model.parts) parts.push_back(&part);
+    std::stable_partition(parts.begin(), parts.end(), [&](const ModelPart* p) { return !turns[size_t(p->node)]; });
     Aabb all = {float3(1e9f), float3(-1e9f)};
-    for (const ModelPart& part : model.parts) {
+    for (const ModelPart* p : parts) {
+        const ModelPart& part = *p;
         Instance i;
         i.transform = places[size_t(part.node)];
         i.mesh = meshes.of(part);
@@ -152,11 +197,26 @@ bool make_map_scene(const MapFile& map, std::shared_ptr<const Model> shapes, Sce
         i.transparent = part.material >= 0 && model.materials[size_t(part.material)].glass;
         i.cutout = part.material >= 0 && model.materials[size_t(part.material)].cutout;
         i.grass = part.material >= 0 && model.materials[size_t(part.material)].name == "Grass";
+        i.cloth = part.cloth;
+        if (part.cloth) mark_cloth(model, part, i.transform, scene);
+        if (const Track* turn = turns[size_t(part.node)]) {
+            const Node& node = model.nodes[size_t(part.node)];
+            scene.wheels.push_back({uint32_t(scene.instances.size()), node.parent < 0 ? float4x4() : places[size_t(node.parent)], node.rest, turn});
+            i.moves = true;
+        }
         scene.instances.push_back(i);
         const Aabb box = box_around(i.transform, part.bounds);
         all = {min(all.lo, box.lo), max(all.hi, box.hi)};
     }
     return set_the_scene(map, all, scene, error);
+}
+
+void turn_wheels(Scene& scene, double seconds) {
+    for (const Wheel& w : scene.wheels) {
+        Joint now = w.axle;
+        w.turn->sample(float(std::fmod(seconds, double(w.turn->times.back()))), &now.turn.x);
+        scene.instances[w.instance].transform = w.holder * now.matrix();
+    }
 }
 
 bool load_map_scene(const std::string& content, const MapFile& map, Scene& scene, std::string& error) {
@@ -173,25 +233,13 @@ void PropsOnShow::fade(Scene& scene, int slot, float there) {
 bool PropsOnShow::load(const std::string& content, MapId map, int most, Scene& scene, std::string& error) {
     forms_.assign(form_table().size(), {});
     parts_ = 0;
-    // Reads them all at the same time, then adds them in order.
-    struct Loading {
-        int form;
-        std::string error;
-        std::future<std::shared_ptr<const Model>> model;
-    };
-    std::vector<Loading> all;
-    for (int form : forms_of(map)) all.push_back({form, "", {}});
-    for (Loading& l : all)
-        l.model = std::async(std::launch::async, [&l, path = content + "/props/" + map_folder(map) + "/" + form_table()[size_t(l.form)].id + ".glb"] {
-            auto model = load_model(path, l.error);
-            if (model && !solid_only(*model, l.error)) l.error = path + ": " + l.error, model = nullptr;
-            return model;
-        });
-    for (Loading& l : all) l.model.wait();
-    for (Loading& l : all) {
-        const int form = l.form;
-        const auto model = l.model.get();
-        if (!model) return error = l.error, false;
+    std::vector<std::string> files;
+    for (int form : forms_of(map)) files.push_back(content + "/props/" + map_folder(map) + "/" + form_table()[size_t(form)].id + ".glb");
+    std::vector<std::shared_ptr<const Model>> models;
+    if (!load_all(files, models, error)) return false;
+    size_t next = 0;
+    for (int form : forms_of(map)) {
+        const auto& model = models[next++];
         const SceneModel placed = scene.models[add_model(scene, model)];
         SharedMeshes meshes(scene, placed);
         const std::vector<float4x4> places = resting_places(*model);
@@ -228,6 +276,48 @@ void PropsOnShow::show(Scene& scene, int slot, int form, const Pose& pose, float
     float4x4 place = to_matrix(pose.turn, pose.position);
     if (stretch != 1) place = place * scaling({1 / sqrt(stretch), stretch, 1 / sqrt(stretch)});
     for (size_t p = 0; p < parts.size(); ++p) instances[p].transform = place * parts[p].place, instances[p].struck = struck;
+}
+
+bool ThingsOnShow::load(const std::vector<std::string>& files, const std::vector<int>& which, Scene& scene, std::string& error) {
+    things_.clear();
+    if (which.empty()) return true;
+    std::vector<std::shared_ptr<const Model>> models;
+    if (!load_all(files, models, error)) return false;
+    // Kind by kind, so that the same shapes follow each other. Those are drawn together.
+    things_.resize(which.size());
+    for (size_t kind = 0; kind < files.size(); ++kind) {
+        if (std::find(which.begin(), which.end(), int(kind)) == which.end()) continue;
+        const Model& model = *models[kind];
+        const SceneModel placed = scene.models[add_model(scene, models[kind])];
+        SharedMeshes meshes(scene, placed);
+        const std::vector<float4x4> places = resting_places(model);
+        for (size_t t = 0; t < which.size(); ++t) {
+            if (which[t] != int(kind)) continue;
+            things_[t].first_instance = scene.instances.size();
+            for (const ModelPart& part : model.parts) {
+                const ModelMaterial* m = part.material >= 0 ? &model.materials[size_t(part.material)] : nullptr;
+                Instance i = empty_place();
+                i.mesh = meshes.of(part);
+                i.material = meshes.material_of(part);
+                i.transparent = m && m->glass;
+                i.cutout = m && m->cutout;
+                scene.instances.push_back(i);
+                things_[t].parts.push_back(places[size_t(part.node)]);
+            }
+        }
+    }
+    return true;
+}
+
+void ThingsOnShow::place(Scene& scene, int thing, const Pose& pose, float there) {
+    const Thing& t = things_[size_t(thing)];
+    const float4x4 place = to_matrix(pose.turn, pose.position);
+    for (size_t p = 0; p < t.parts.size(); ++p) {
+        Instance& i = scene.instances[t.first_instance + p];
+        if (!i.shown) i.shown = true, ++scene.rearranged;
+        i.transform = place * t.parts[p];
+        i.fade = there;
+    }
 }
 
 }  // namespace ph

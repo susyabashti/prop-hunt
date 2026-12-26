@@ -1,0 +1,19 @@
+{"format": 1, "kinds": [
+  {"id": "apple", "name": "Apple", "model": "apple.glb", "shape": "ball", "size": [0.114, 0.108, 0.116], "grams": 300, "material": "wood", "triangles": 240},
+  {"id": "lemon", "name": "Lemon", "model": "lemon.glb", "shape": "ball", "size": [0.122, 0.079, 0.078], "grams": 200, "material": "rubber", "triangles": 252},
+  {"id": "clay-cup", "name": "Clay cup", "model": "clay-cup.glb", "shape": "cylinder", "size": [0.11, 0.105, 0.108], "grams": 300, "material": "ceramic", "triangles": 266},
+  {"id": "vine-leaf", "name": "Vine leaf", "model": "vine-leaf.glb", "shape": "box", "size": [0.174, 0.053, 0.202], "grams": 4, "material": "fabric", "triangles": 176, "flutters": true},
+  {"id": "gold-leaf", "name": "Golden leaf", "model": "gold-leaf.glb", "shape": "box", "size": [0.109, 0.022, 0.195], "grams": 3, "material": "fabric", "triangles": 152, "flutters": true},
+  {"id": "pebble", "name": "Pebble", "model": "pebble.glb", "shape": "ball", "size": [0.104, 0.051, 0.079], "grams": 350, "material": "stone", "triangles": 192},
+  {"id": "toy-block", "name": "Toy block", "model": "toy-block.glb", "shape": "box", "size": [0.104, 0.104, 0.104], "grams": 220, "material": "wood", "triangles": 108},
+  {"id": "marble", "name": "Glass marble", "model": "marble.glb", "shape": "ball", "size": [0.064, 0.065, 0.064], "grams": 120, "material": "glass", "triangles": 192},
+  {"id": "small-cog", "name": "Small brass cog", "model": "small-cog.glb", "shape": "cylinder", "size": [0.116, 0.017, 0.116], "grams": 180, "material": "metal", "triangles": 256},
+  {"id": "pencil", "name": "Pencil stub", "model": "pencil.glb", "shape": "box", "size": [0.207, 0.022, 0.022], "grams": 25, "material": "wood", "triangles": 192},
+  {"id": "button", "name": "Coat button", "model": "button.glb", "shape": "cylinder", "size": [0.08, 0.013, 0.079], "grams": 25, "material": "rubber", "triangles": 216},
+  {"id": "wood-shaving", "name": "Wood shaving", "model": "wood-shaving.glb", "shape": "box", "size": [0.08, 0.073, 0.096], "grams": 3, "material": "fabric", "triangles": 212, "flutters": true},
+  {"id": "gold-coin", "name": "Gold coin", "model": "gold-coin.glb", "shape": "cylinder", "size": [0.073, 0.009, 0.073], "grams": 60, "material": "metal", "triangles": 272},
+  {"id": "tin-mug", "name": "Tin mug", "model": "tin-mug.glb", "shape": "cylinder", "size": [0.133, 0.125, 0.133], "grams": 260, "material": "metal", "triangles": 290},
+  {"id": "seashell", "name": "Scallop shell", "model": "seashell.glb", "shape": "box", "size": [0.123, 0.033, 0.077], "grams": 80, "material": "ceramic", "triangles": 226},
+  {"id": "cork", "name": "Bottle cork", "model": "cork.glb", "shape": "cylinder", "size": [0.045, 0.079, 0.045], "grams": 15, "material": "wood", "triangles": 192},
+  {"id": "gull-feather", "name": "Gull feather", "model": "gull-feather.glb", "shape": "box", "size": [0.045, 0.022, 0.243], "grams": 3, "material": "fabric", "triangles": 136, "flutters": true}
+]}

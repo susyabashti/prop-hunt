@@ -1,10 +1,12 @@
 // Checks on the shared code. Run with: ctest --test-dir build
+#include <algorithm>
 #include <cstdio>
 #include <vector>
 
 #include "check.h"
 #include "render/eye.h"
 #include "render/pack.h"
+#include "render/ray_tree.h"
 #include "render/shading.h"
 #include "render/view.h"
 #include "scene/greybox.h"
@@ -37,7 +39,7 @@ static void maths_is_right() {
 
 static Surface plain(float roughness, float metallic) {
     Surface s = {};
-    s.normal = {0, 1, 0};
+    s.normal = s.coat_normal = {0, 1, 0};
     s.tangent = {1, 0, 0};
     s.view = normalize({0.4f, 1, 0});
     s.diffuse = float3(1.f - metallic);
@@ -197,6 +199,36 @@ static void eyes_adjust_to_the_dark() {
     CHECK(0.3f * kitchen.adjust(0.3f, 1, {}, 0) > 0.05f * cellar.adjust(0.05f, 1, {}, 0), "a cellar looks brighter than a kitchen");
     // A new life somewhere else, or a cut to another camera, does not start blinded.
     CHECK(fast.adjust(1, 1, {20, 0, 0}, 1 / 240.f) == 1, "a jump took time to adjust");
+
+    // A dim hall brightens at any time of day, also when the whole map is indoors. The village's plaza never does.
+    const float plaza[kPhaseCount] = {1.12f, 1.0f, 0.78f}, hall[kPhaseCount] = {0.12f, 0.12f, 0.08f};
+    Scene s = make_greybox(GreyboxLoad::kNormal);
+    for (int i = 0; i < kPhaseCount; ++i) {
+        s.daylight.set(Phase(i));
+        const float open = make_frame(s, s.daylight.look(), {}, 1600, 1000, 0, 0, nullptr).open_average.w;
+        CHECK(abs(open / plaza[i] - 1) < 0.1f, "phase %d is %.2f bright out of doors", i, open);
+        EyeAdjustment outside, inside;
+        CHECK(outside.adjust(plaza[i], open, {}, 0) == 1 && inside.adjust(hall[i], open, {}, 0) > 2.5f, "a hall in phase %d is %.2f times brighter", i,
+              inside.adjust(hall[i], open, {}, 0));
+    }
+}
+
+// Rooms show more of their bounced light than they really would, so that nobody has to play in the dark.
+static void dim_rooms_are_lifted() {
+    for (int i = 0; i < kPhaseCount; ++i) {
+        Scene here, there;
+        there.reflection_centre = {40, -3, 12};
+        const Look look = look_for(Phase(i));
+        const float open = make_frame(here, look, {}, 1600, 900, 0, 0, nullptr).open_average.w;
+        CHECK(open == make_frame(there, look, {}, 1600, 900, 0, 0, nullptr).open_average.w, "the middle of the map changed what counts as out of doors");
+        CHECK(room_lift(open, open) == 1 && room_lift(open * 0.5f, open) == 1, "a street was brightened");
+        // A darker room never looks brighter than a lighter one.
+        for (float a = open, last = open; a > 1e-4f; a *= 0.9f) {
+            const float now = a * room_lift(a, open);
+            CHECK(now <= last * 1.0001f, "a room with %.4f of light looks brighter than one with more", a);
+            last = now;
+        }
+    }
 }
 
 static void only_hunters_get_the_edge_light() {
@@ -372,16 +404,58 @@ static void things_at_rest_keep_their_shadows() {
     CHECK(missing == 0 && twice == 0, "the shadow was missing %d times and drawn twice %d times", missing, twice);
 }
 
+// Where a graphics chip cannot trace rays, the light of a map comes from this.
+static void rays_find_what_is_there() {
+    const Scene scene = make_greybox(GreyboxLoad::kNormal);
+    const std::vector<RayTriangle> triangles = still_triangles(scene);
+    const std::vector<RayEntry> tree = make_ray_tree(triangles);
+    uint32_t state = 7;
+    const auto random = [&] { return float((state = state * 747796405u + 2891336453u) >> 8) / 16777216.f; };
+    int met = 0, wrong = 0;
+    for (int i = 0; i < 400; ++i) {
+        const float3 size = scene.bounds.hi - scene.bounds.lo;
+        float3 from, way;
+        from.x = scene.bounds.lo.x + size.x * random(), from.y = scene.bounds.lo.y + size.y * random(), from.z = scene.bounds.lo.z + size.z * random();
+        way.x = random() * 2 - 1, way.y = random() * 2 - 1, way.z = random() * 2 - 1;
+        if (i % 8 == 0) way.x = way.z = 0;  // Straight up or down, along the sides of the boxes.
+        way = normalize(way);
+        // Every triangle in turn, without the tree.
+        float nearest = PH_RAY_MISSED;
+        for (const RayTriangle& t : triangles) {
+            const float3 b = t.b - t.a, c = t.c - t.a, n = cross(b, c);
+            const float facing = dot(n, way);
+            if (abs(facing) < 1e-12f) continue;
+            const float away = dot(n, t.a - from) / facing;
+            const float3 p = from + way * away - t.a;
+            const float v = dot(cross(b, p), n) / dot(n, n), u = dot(cross(p, c), n) / dot(n, n);
+            if (away > 0.001f && away < min(nearest, 200) && u >= 0 && v >= 0 && u + v <= 1) nearest = away;
+        }
+        const TreeHit hit = follow_ray(tree.data(), from, way, 0.001f, 200, false), any = follow_ray(tree.data(), from, way, 0.001f, 200, true);
+        met += nearest < PH_RAY_MISSED;
+        bool right = abs(hit.distance - nearest) < 1e-3f && (any.distance < PH_RAY_MISSED) == (nearest < PH_RAY_MISSED);
+        if (right && nearest < PH_RAY_MISSED) {  // The corners' shares lead to the same place.
+            const auto t = std::find_if(triangles.begin(), triangles.end(), [&](const RayTriangle& r) { return r.object == hit.object && r.triangle == hit.triangle; });
+            right = length(t->a * (1 - hit.u - hit.v) + t->b * hit.u + t->c * hit.v - from - way * hit.distance) < 1e-3f;
+            right = right && follow_ray(tree.data(), from, way, 0.001f, nearest * 0.99f, true).distance == PH_RAY_MISSED;
+        }
+        wrong += !right;
+    }
+    CHECK(wrong == 0 && met > 200, "%d of %d rays went wrong", wrong, met);
+    CHECK(follow_ray(make_ray_tree({}).data(), {0, 1, 0}, {0, -1, 0}, 0.001f, 200, false).distance == PH_RAY_MISSED, "a ray met something in an empty scene");
+}
+
 int main() {
     maths_is_right();
     materials_do_not_create_light();
     tone_curve_is_well_behaved();
     matrices_agree();
     scene_is_sound();
+    rays_find_what_is_there();
     light_matches_the_art_book();
     sky_reaches_the_screen_as_specified();
     daylight_changes_smoothly();
     eyes_adjust_to_the_dark();
+    dim_rooms_are_lifted();
     only_hunters_get_the_edge_light();
     lamps_that_reach_a_surface_are_kept();
     walking_is_the_same_at_any_frame_rate();

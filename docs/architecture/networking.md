@@ -15,7 +15,7 @@ built without graphics, so rules cannot drift apart between server and app.
 | `net/client` | Runs ahead of the server for your own player, and blends everyone else |
 | `net/knowledge` | Decides what each player may know. Everything sent to a player goes through it |
 | `net/view`, `net/protocol` | What the messages look like |
-| `net/outfit` | How a player looks to everyone: which Hunter, gloves and weapon finishes. The rules never see it |
+| `net/outfit` | How a player looks to everyone: which Hunter, gloves and weapon finishes. The rules never see it. Everyone is also told which weapons they bring, so that the finishes are painted in time |
 | `net/steady` | Resends what must arrive, over a connection that loses things |
 | `net/local_link` | A server and its players in one program, for practice and for tests |
 | `platforms/server` | `prop-server`, a match server without a screen |
@@ -32,6 +32,7 @@ built without graphics, so rules cannot drift apart between server and app.
 | Your own movement | Applied at once on your machine, then corrected if the server disagrees. Corrections are blended, not snapped |
 | Other players | Shown about 50 ms in the past, blended between two server updates, so they move smoothly |
 | Shooting | The shot is drawn at once. The server rewinds everyone to what the shooter saw, up to 200 ms, and decides the hit |
+| Recoil | Part of the rules: it lifts where the weapon points, the same on both sides. A player who has pulled it back keeps the view where it is, and tells the server so with one bit of the input |
 | Hit marks | Shown only when the server confirms, so a decoy never flashes a false "living Prop" tick |
 | Lost packets | Inputs are repeated in the next few packets. Updates carry only what changed since the last one received |
 
@@ -39,7 +40,7 @@ built without graphics, so rules cannot drift apart between server and app.
 | :--- | ---: | ---: |
 | Server simulation, updates and inputs | 60 per second | 60 per second |
 | Download per player | under 30 KB/s | 6 KB/s of messages, about 10 with network overhead |
-| Upload per player | under 10 KB/s | 2 KB/s of messages, about 6 with network overhead |
+| Upload per player | under 10 KB/s | 2 KB/s of messages, about 6 with network overhead. 5 KB/s more while talking |
 | Server work for each step | under 16 ms | 1.2 ms on average, 16 ms once at the start of a hunt |
 | Comfortable round-trip delay | up to 80 ms | 3 visible corrections a minute, 1% lost |
 | Still playable | up to 150 ms | 4 visible corrections a minute, 3% lost |
@@ -85,6 +86,10 @@ the address and a secret. Without the code nobody can connect or listen in.
 | :--- | :--- |
 | Inputs, world updates | Newest wins, lost ones are not resent |
 | Sounds, shots, hits, scores, what stage it is | Always arrives, in order |
+| Voices | Lost ones are not resent. About 3 KB/s for each teammate who talks |
+
+The server passes a voice on only to the speaker's own team, in the lobby as well, and stores nothing. It takes at
+most as many messages from a player as speech needs. [Sound](audio.md#talking-to-your-team) has the rest.
 
 ## How it is tested
 

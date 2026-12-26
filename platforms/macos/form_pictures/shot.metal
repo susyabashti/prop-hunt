@@ -93,7 +93,7 @@ bool look(Object o, ray r, float blur, thread Found& out) {
 
     Surface s;
     s.position = r.origin + r.direction * hit.distance + flat * (front * 0.0004f);
-    s.normal = n;
+    s.normal = s.coat_normal = n;
     s.tangent = unit_or(tangent - n * dot(tangent, n), float3(0));
     s.view = -r.direction;
     s.diffuse = mediump3(base * (1 - metallic));

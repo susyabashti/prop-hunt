@@ -65,7 +65,7 @@ uint64_t read_u64(BitReader& in) {
     return low | uint64_t(in.u32()) << 32;
 }
 
-constexpr int kButtonBits = 13;
+constexpr int kButtonBits = 15;
 
 // `later` is the input for the step after this one. Inputs change little from one to the next.
 void write_input(BitWriter& out, const Input& in, const Input& later) {
@@ -145,7 +145,7 @@ bool read_hello(BitReader& in, Hello& h) {
 
 Bytes write_wish(const Wish& w) {
     BitWriter out = begin(FromPlayer::kWish);
-    out.flag(w.ready), out.flag(w.rematch), out.flag(w.talking);
+    out.flag(w.ready), out.flag(w.rematch);
     out.bits(uint32_t(w.side + 1), 2);
     write_loadout(out, w.loadout);
     write_outfit(out, w.outfit);
@@ -153,7 +153,7 @@ Bytes write_wish(const Wish& w) {
 }
 Bytes write_goodbye() { return begin(FromPlayer::kGoodbye).bytes(); }
 bool read_wish(BitReader& in, Wish& w) {
-    w.ready = in.flag(), w.rematch = in.flag(), w.talking = in.flag();
+    w.ready = in.flag(), w.rematch = in.flag();
     w.side = int8_t(int(in.bits(2)) - 1);
     read_loadout(in, w.loadout);
     read_outfit(in, w.outfit);
@@ -187,6 +187,41 @@ bool read_inputs(BitReader& in, InputPacket& p) {
         later = i;
     }
     return in.ok();
+}
+
+namespace {
+
+Bytes finish_talk(BitWriter& out, const Talk& t) {
+    out.flag(t.first);
+    out.bits(t.number, 16);
+    out.bits(uint32_t(t.sound.size()), 8);
+    for (uint8_t b : t.sound) out.bits(b, 8);
+    return out.bytes();
+}
+
+}  // namespace
+
+Bytes write_talk(const Talk& t) {
+    BitWriter out = begin(FromPlayer::kTalk);
+    return finish_talk(out, t);
+}
+Bytes write_talk_from(const Talk& t) {
+    BitWriter out = begin(FromServer::kTalk);
+    out.bits(t.player, 4);
+    return finish_talk(out, t);
+}
+bool read_talk(BitReader& in, Talk& t) {
+    t.first = in.flag();
+    t.number = uint16_t(in.bits(16));
+    const size_t size = in.bits(8);
+    if (size == 0 || size > kLargestTalk) return false;
+    t.sound.resize(size);
+    for (uint8_t& b : t.sound) b = uint8_t(in.bits(8));
+    return in.ok();
+}
+bool read_talk_from(BitReader& in, Talk& t) {
+    t.player = uint8_t(in.bits(4));
+    return read_talk(in, t) && t.player < kMaxPlayers;
 }
 
 Bytes write_welcome(const Welcome& w) {
@@ -244,16 +279,18 @@ bool read_roster(BitReader& in, Roster& roster) {
     return in.ok();
 }
 
-Bytes write_outfit(int player, const Outfit& outfit) {
-    BitWriter out = begin(FromServer::kOutfit);
+Bytes write_kit(int player, const Kit& kit) {
+    BitWriter out = begin(FromServer::kKit);
     out.bits(uint32_t(player), 4);
-    write_outfit(out, outfit);
+    write_loadout(out, kit.loadout);
+    write_outfit(out, kit.outfit);
     return out.bytes();
 }
-bool read_outfit(BitReader& in, int& player, Outfit& outfit) {
+bool read_kit(BitReader& in, int& player, Kit& kit) {
     player = int(in.bits(4));
-    read_outfit(in, outfit);
-    return in.ok() && player < kMaxPlayers;
+    read_loadout(in, kit.loadout);
+    read_outfit(in, kit.outfit);
+    return in.ok() && player < kMaxPlayers && allowed(kit.loadout);
 }
 
 Bytes write_events(Tick tick, const std::vector<Event>& events) {

@@ -9,20 +9,24 @@
 // Layout is in points on a 1440 x 900 screen (see art/screens). Menus keep that block centred. During
 // a match each group keeps its distance from its own corner.
 #pragma once
+#include <array>
 #include <string>
 #include <vector>
 
+#include "play/hunters.h"
 #include "render/view.h"
 #include "ui/catalogue.h"
+#include "ui/credits.h"
 #include "ui/menu_state.h"
 #include "ui/settings.h"
+#include "ui/spoken.h"
 #include "ui/ui.h"
 
 namespace ph {
 
-enum class Screen : uint8_t { kMain, kPlay, kLobby, kLoadout, kSkins, kSettings, kPause, kMatch, kCount };
+enum class Screen : uint8_t { kMain, kPlay, kLobby, kLoadout, kSkins, kHunters, kSettings, kPause, kMatch, kCount };
 enum class Dialog : uint8_t { kNone, kFriends, kProblem };  // Opens over a screen.
-enum class SettingsPage : uint8_t { kGraphics, kControls, kCrosshair, kSound, kAccessibility, kCount };
+enum class SettingsPage : uint8_t { kGraphics, kControls, kCrosshair, kSound, kAccessibility, kCredits, kCount };
 
 class Interface {
 public:
@@ -30,16 +34,22 @@ public:
 
     Settings settings;
     Profile profile;
+    std::vector<Credit> credits;                  // For the page in Settings. Fill this in once, at the start.
 
     void handle(const InputEvent& e);
     void update(float seconds, float2 pixels, const MenuState& menu, const HudState& hud);
     const Painter& painter() const { return ui_.paint; }
     std::vector<Request> take_requests();
     Cue take_cue() { return ui_.take_cue(); }     // What the player did that has a sound. Once per frame.
+    // What a voice should say now, when the player wants menus read aloud. Once per frame. See read_aloud.cpp.
+    std::vector<SpokenLine> take_lines();
 
     Screen screen() const { return screen_; }
     void show(Screen screen);                     // Goes there without a way back.
     void show_settings(SettingsPage page);
+    void show_gloves(bool own, bool in_hands);    // Loadout and Skins open at the gloves the next time.
+    void show_skins(int weapon) { skin_filter_ = weapon + 1; }  // Skins opens at this weapon the next time. -1 is all of them.
+    bool skins_at_gloves() const;
     bool dialog_open() const { return dialog_ != Dialog::kNone; }
     void close_dialog() { open(Dialog::kNone); }
     void open_friends(bool join, std::string_view code = {});
@@ -48,9 +58,18 @@ public:
     bool wants_text() const { return dialog_ == Dialog::kFriends && joining_ && !in_lobby_; }
     // True while the pointer is needed. The match gets the mouse and keys otherwise.
     bool wants_pointer() const;
-    // True when the world behind should be the menu scene and not the player's own view.
-    bool wants_menu_scene() const { return !in_match_; }
-    CameraPose menu_camera() const;
+    // What to show behind the interface instead of the match, and which part of it. No picture while in a match.
+    struct Behind {
+        PictureId picture = kNoPicture;
+        float4 part;
+    };
+    Behind behind() const;
+    // True while the pointer is needed for the table of scores, but the match goes on: you keep walking.
+    bool borrows_pointer() const { return borrows_ && scores_ && !wants_pointer(); }
+    // Whether the match must not get this event, because it was meant for a menu or the table of scores.
+    bool keeps(const InputEvent& e) const;
+    // The key for talking to your team is down, in a match or its lobby.
+    bool talks() const { return talks_ && (in_match_ || in_lobby_); }
     void notify(std::string message);             // A short message at the bottom of the screen.
     void set_pad_brand(PadBrand brand) { ui_.brand = brand; }
     // Takes this state as it is, without moving to the screen that would normally follow it, and
@@ -61,6 +80,24 @@ public:
     }
     void hold_scores(bool on) { scores_ = on; }
 
+    // --- What the menus draw live ---
+    std::vector<HunterKind> hunter_kinds;         // In the order to show them. Fill this in once, at the start.
+    int hunter_pictures = 0;                      // How many of them kHunterFaces and kHunterGloves show. Any after that use the same again.
+    // What to draw in kHunterOnShow: a Hunter with their weapon, or a weapon alone. Nothing while both are -1.
+    struct OnShow {
+        int hunter = -1, weapon = -1;
+        SkinChoice finish = {};
+        float turned = 0, tilted = 0;             // Degrees, from how they are at first.
+        float light = 0;                          // Degrees that the light has gone round a weapon.
+        float near = 0;                           // 0 for all of it, up to 1 for a Hunter's face and chest or the middle of a weapon.
+        Rect screen = {};                         // All that the picture has to fill, in points of the menu block.
+        Rect room = {};                           // Where a weapon has to fit before it is turned.
+        bool anything() const { return hunter >= 0 || weapon >= 0; }
+    };
+    OnShow on_show() const;
+    float hunter_shown = 0;                       // How far that picture has faded in, from 0 to 1, or -1 when it cannot be drawn.
+    bool hunter_waits = false;                    // What on_show() asks for is not there yet.
+
 private:
     // --- Getting around ---
     void go(Screen screen);                       // Remembers where it came from.
@@ -69,7 +106,15 @@ private:
     void open(Dialog dialog);
     void draw(Screen screen);
     void backdrop(Screen screen, float weight);
+    float4 settings_view(Rect window) const;
     Rect whole() const;                           // The full screen, in points of the menu block.
+
+    // A picture, or a piece of one.
+    struct Look {
+        PictureId picture = kNoPicture;
+        float4 part = {0, 0, 1, 1};
+        Look(PictureId p, float4 of = {0, 0, 1, 1}) : picture(p), part(of) {}
+    };
 
     // --- menus.cpp ---
     bool header(std::string_view title);          // True when Back was pressed.
@@ -84,7 +129,33 @@ private:
     void pause();
     void loadout();
     void skins();
-    void showcase(PictureId picture, float2 centre, float width, float tilt, float shade_y, float shade_width);
+    void open_skins();                            // At what the player has on.
+    void gloves_to_carry();                       // What Loadout shows for them.
+    void glove_skins();                           // And Skins.
+    void wear_gloves(int pair, float wear);
+    // A place in glove_table(), or -1 for what the chosen Hunter brought along.
+    struct Pair {
+        std::string name, cut, sort, about;
+        Colour tray;
+        Look look;                                // On their own.
+        PictureId in_hand;                        // Around a weapon. There may be none.
+    };
+    Pair gloves(int pair) const;
+    void look_at_worn_gloves();
+    void condition_list(float y, bool gloves);
+    bool skin_card(WidgetId id, Rect r, bool chosen, bool worn, Colour tray, const Look& look, std::string_view name, std::string_view sort);
+    void showcase(const Look& look, Rect room, float shade_y, float shade_width);
+    void live_weapon(int weapon, int finish, float wear, Rect room, float shade_y, float shade_width);
+    void turn_weapon();
+
+    // --- hunter_picker.cpp ---
+    void open_picker();
+    void look_at(int hunter);
+    void hunter_picker();
+    void hunter_list();
+    void hunter_card(int hunter, Rect r, const Press& press, float picture);
+    void hunter_details(const HunterKind& h);
+    void hunter_place();                          // Everything behind the panels, with the Hunter.
 
     // --- dialogs.cpp ---
     void draw_dialog();
@@ -100,13 +171,15 @@ private:
     void crosshair_page();
     void sound_page();
     void accessibility_page();
+    void credits_page();                          // In credits_page.cpp.
+    void licence(const Credit& c, Rect r, bool turn_page);
     void row(float x, float y, float width, std::string_view label, std::string_view note, bool line = true, float height = 78);
     void toggle_row(float x, float y, float width, std::string_view label, std::string_view note, bool& value, bool line = true);
     void slider_row(float x, float y, float width, std::string_view label, std::string_view note, float& value, float low, float high, float step, float track, const char* format, float shown = 1,
                     bool line = true, float height = 78);
     int choice_row(float x, float y, float width, std::string_view label, std::string_view note, const std::vector<std::string_view>& options, int value, bool line = true, float text = 15,
                    float height = 78);
-    void list_button(WidgetId id, Rect r, const std::vector<std::string>& options, int& value);
+    void list_button(WidgetId id, Rect r, std::string_view label, const std::vector<std::string>& options, int& value);
     void key_row(float y, std::string_view label, std::initializer_list<Action> actions, std::string_view keyboard = {}, std::string_view pad = {}, bool line = true);
 
     // --- hud.cpp ---
@@ -133,9 +206,33 @@ private:
     void round_over(const HudState& hud);
     void match_over(const HudState& hud);
     void score_table(Rect r, const HudState& hud, Team team, bool whole_match, Colour fill, std::string_view title);
+    struct Honour {
+        const char* what;
+        const HudPlayer* player = nullptr;        // Nobody, if nobody did it.
+        std::string did;
+    };
+    static std::array<Honour, 3> honours(const HudState& hud);  // Three small ones, for either team.
     void win_boxes(float x, float y, int wins, int needed, bool from_right);
 
     const theme::TeamColours& team_colours(bool hunters) const { return theme::kTeamColours[settings.team_colours == 2 ? 2 : settings.team_colours == 1 ? 1 : 0][hunters ? 0 : 1]; }
+
+    // --- read_aloud.cpp ---
+    struct Place {                                // What is open. Whenever this changes, the player hears where they are.
+        Screen screen = Screen::kCount;
+        Dialog dialog = Dialog::kNone;
+        int part[4] = {};                         // Such as the round and the stage in a match.
+        bool operator==(const Place&) const = default;
+    };
+    void speak(std::string words, bool at_once = false);
+    void read_aloud();
+    void read_place(const Place& before);         // Whatever is open now, from its title on.
+    std::string words_for_place() const;
+    std::string words_for_lobby() const;
+    std::string words_for_stage(const HudState& hud) const;
+    void read_menu_news();
+    void read_match_news(const HudState& hud);
+    void read_scores(const HudState& hud, bool whole_match);
+    std::string words_about_weapon(int weapon) const;  // In menus.cpp, beside the panel that shows the same.
 
     // --- Groups that keep their place on any screen shape ---
     // Points inside are measured on the 1440 x 900 reference. `side` says which part of the real screen
@@ -165,10 +262,34 @@ private:
     // What each menu remembers.
     bool friends_only_ = false;
     int slot_ = 0;
-    int skin_filter_ = 0, skin_ = 0, condition_ = 0;
-    float2 turned_;                               // How far the weapon in Skins was dragged round, in degrees.
+    int skin_filter_ = 0, skin_ = 0, condition_ = 0;  // The filter is 0 for all, or 1 more than a weapon. Or kGloveSkins.
+    float skin_list_ = -1, skin_list_to_ = 0;     // How far their row is scrolled, in points, and will be. Negative before the first frame.
+    int pair_ = 0;                                // The gloves on show there. -1 is the Hunter's own.
+    bool in_hands_ = false;                       // Shown around a weapon.
+    // The weapon that is drawn live, and how the player turned it, in degrees.
+    OnShow on_bench_;
+    struct Bench {
+        float turned = 0, tilted = 0, light = 0;
+        float spin = 0, light_spin = 0;           // Degrees in a second.
+        float near = 0, near_to = 0;
+        float waited = 0;                         // Seconds.
+    } bench_;
+    struct Picker {
+        int hunter = 0;                           // The one on show, a place in `hunter_kinds`.
+        float turned = 0, spin = 0;               // Degrees, and degrees in a second.
+        float near = 0, near_to = 0;
+        float list = 0, list_to = 0;              // How far the list is scrolled, in points.
+        float waited = 0;                         // Seconds since this one was asked for. Negative before the first frame.
+    } picker_;
     SettingsPage page_ = SettingsPage::kGraphics;
     int controls_tab_ = 0;
+    struct Reading {
+        int credit = 0;
+        const void* laid_out = nullptr;           // The credit the lines are of.
+        float size = 0, height = 0;               // Of the letters, and of all lines together.
+        std::vector<std::pair<float, std::string_view>> lines;  // With the height each stands at.
+        float at = 0, to = 0;                     // How far it is scrolled, in points, and will be.
+    } reading_;
     Action waiting_ = Action::kCount;             // The action whose key is being chosen.
     bool waiting_second_ = false;
     struct OpenList {
@@ -181,8 +302,29 @@ private:
     std::string note_;
     float note_age_ = 100;
 
+    // Reading aloud. Mostly what was said last, to notice what is new.
+    struct Aloud {
+        bool on = false, started = false;
+        Place place;
+        float open = 0;                           // Seconds since it opened.
+        bool hints = false, page = false;         // Its keys are still to be named, or its other page.
+        int party = 0, ready = 0;
+        float ready_steady = 0;
+        int countdown = -1;                       // Whole seconds.
+        Team team = Team::kNone;
+        // In a match.
+        int form = -1, health = 0, health_said = 0, changes = 0, decoys = 0, flashes = 0, held = 0, seconds = 0;
+        float health_steady = 0, scores_open = 0;
+        bool locked = false, denied = false, whistle_soon = false, low = false, inspecting = false, reconnecting = false, scores = false;
+        int dazzled = 0;
+        std::string watching;
+        std::vector<HudFeedRow> feed;
+    } aloud_;
+    std::vector<SpokenLine> lines_;
+
     // Match.
-    bool scores_ = false;
+    bool scores_ = false, talks_ = false;
+    bool borrows_ = false;                        // There is somebody in the table of scores to mute.
     bool covered_ = false;                        // Hunters wait, so nothing on screen may show the map.
     int last_form_ = -1;
     float form_age_ = 10;

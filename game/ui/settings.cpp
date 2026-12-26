@@ -39,7 +39,7 @@ void each_value(Settings& s, Profile& p, Use use) {
     use("volume-weapons", s.weapons, 0, 1);
     use("volume-music", s.music, 0, 1);
     use("volume-voices", s.voices, 0, 1);
-    use("team-voice", s.team_voice, 0, 2);
+    use("voice-chat", s.team_voice, 0, 2);
     use("speakers", s.speakers, 0, 1);
     use("spatial-sound", s.spatial, 0, 1);
     use("text-size", s.text_size, 0, 2);
@@ -86,6 +86,10 @@ std::string to_text(const Settings& settings, const Profile& profile) {
             std::snprintf(line, sizeof line, "finish %s %s %g\n", weapons[w].id, finish_table()[size_t(p.finish[w])].id, double(p.wear[w]));
             out += line;
         }
+    if (p.gloves >= 0) {
+        std::snprintf(line, sizeof line, "gloves %s %g\n", glove_table()[size_t(p.gloves)].id, double(p.glove_wear));
+        out += line;
+    }
     return out;
 }
 
@@ -107,9 +111,11 @@ void read_text(std::string_view text, Settings& s, Profile& p) {
             if (w >= 0) p.loadout.weapon[size_t(weapon_table()[size_t(w)].slot)] = uint8_t(w);
         } else if (name == "finish") {
             const int w = find_weapon(std::string(next(line, ' ')).c_str()), f = find_finish(next(line, ' '));
-            if (w < 0 || w >= int(std::size(p.finish)) || f < 0 || find_weapon(finish_table()[size_t(f)].weapon) != w) continue;
+            if (w < 0 || w >= int(std::size(p.finish)) || f < 0) continue;
             p.finish[w] = f;
             p.wear[w] = clamp(float(std::atof(std::string(line).c_str())), 0, 1);
+        } else if (name == "gloves") {
+            if (const int g = find_glove(next(line, ' ')); g >= 0) p.gloves = g, p.glove_wear = clamp(float(std::atof(std::string(line).c_str())), 0, 1);
         } else {
             const double number = std::atof(std::string(line).c_str());
             each_value(s, p, [&](const char* known, auto& value, float low, float high) {

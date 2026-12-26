@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Walker } from './walk.js';
+import { Cloth } from './cloth.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view'), stage = $('stage');
@@ -12,7 +13,7 @@ const orbit = new OrbitControls(camera, canvas);
 Object.assign(orbit, { enabled: false, enableDamping: true, maxPolarAngle: 1.45, minDistance: 8, maxDistance: 120 });
 const scene = new THREE.Scene();
 const look = { yaw: 0, pitch: 0 }, keys = new Set(), stick = { x: 0, y: 0 };
-let map, walker, above = false, dirty = true, tiny = false, jump = false;
+let map, walker, cloth, wheels, above = false, dirty = true, tiny = false, jump = false, shown = true;
 const rooms = { value: [] }, lamps = [];
 
 // Without WebGL there is no walk, but the pictures are still worth seeing.
@@ -48,6 +49,8 @@ function dimmed(material) {
         iblIrradiance *= open; radiance *= open;
         #endif
         #include <lights_fragment_end>`);
+    // A blade of grass is lit from above, whichever side of it is seen, as in the game.
+    if (material.name === 'Grass') s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal *= faceDirection;');
   };
   return material;
 }
@@ -101,12 +104,21 @@ async function build() {
     if (still && /^(sea|far)/.test(m.name)) o.castShadow = false;
     if (/^(glow|flame|ember|fall)/.test(m.name)) o.castShadow = false;
     if (/^(pane|glow)$/.test(m.name)) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -8; }  // Window glass lies right on its wall.
-    if (m.name === 'puddle') { m.transparent = true; m.opacity = 0.62; m.envMapIntensity = 3; m.depthWrite = false; }
+    if (m.name === 'puddle') m.depthWrite = false;
     dimmed(m);
   });
-  for (const part of [model.near, model.far]) {
-    const root = (await loader.parseAsync(await unpack(part), '')).scene;
+  cloth = new Cloth(model.cloth);
+  cloth.uniforms.shadowsMove.value = matchMedia('(pointer: coarse)').matches ? 0 : 1;  // Phones have enough to do without drawing every shadow again.
+  for (const part of ['near', 'far', 'loose', 'wheel']) {
+    if (!model[part]) continue;
+    const { scene: root, animations } = await loader.parseAsync(await unpack(model[part]), '');
     finish(root, true);
+    if (part === 'loose') cloth.hang(root);
+    if (part === 'wheel') {
+      wheels = new THREE.AnimationMixer(root);
+      for (const turn of animations) wheels.clipAction(turn).play();
+      if (!cloth.uniforms.shadowsMove.value) root.traverse((o) => { o.castShadow = false; });  // They would turn in their own still shadow.
+    }
     scene.add(root);
   }
 
@@ -192,11 +204,21 @@ function light(now) {
   });
 }
 
+// The wheels turn, the wind blows, and whoever walks brushes the cloth they pass.
+function blow(dt) {
+  if (!above) cloth.pass(walker.at, Math.hypot(walker.speed.x, walker.speed.z), walker.tall, tiny ? 0.5 : 1);
+  cloth.step(dt);
+  wheels?.update(dt);
+  if (cloth.uniforms.shadowsMove.value) renderer.shadowMap.needsUpdate = true;
+  dirty = true;
+}
+
 let last = 0;
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000 || 0);
   last = now;
   if (above) { if (orbit.update()) dirty = true; } else move(dt);
+  if (shown) blow(dt);
   if (dirty) { dirty = false; light(now); renderer.render(scene, camera); }
 }
 
@@ -212,6 +234,8 @@ function wire() {
   $('tiny').onclick = () => { tiny = !tiny; tiny ? walker.small() : walker.big(); $('tiny').setAttribute('aria-pressed', tiny); if (above) fly(false); dirty = true; canvas.focus({ preventScroll: true }); };
   $('above').onclick = () => { fly(!above); if (!above) stand(0); };
   $('jump').onpointerdown = () => { jump = true; };
+  $('wind').onclick = () => { $('wind').setAttribute('aria-pressed', cloth.wind()); canvas.focus({ preventScroll: true }); };
+  new IntersectionObserver(([e]) => { shown = e.isIntersecting; }).observe(canvas);
   $('above').hidden = map.roofed ?? false;  // From above, a house is only its roof.
   const touch = matchMedia('(pointer: coarse)').matches;
   $('stick').hidden = $('jump').hidden = !touch;
@@ -247,6 +271,9 @@ function wire() {
   pad.addEventListener('pointermove', (e) => { if (pad.hasPointerCapture(e.pointerId)) steer(e); });
   for (const t of ['pointerup', 'pointercancel']) pad.addEventListener(t, () => { stick.x = stick.y = 0; knob.style.transform = ''; });
   new ResizeObserver(size).observe(canvas);
+  // The buttons may take two rows. What the caption says has to stay above them.
+  const bar = stage.querySelector('.bar');
+  new ResizeObserver(() => stage.style.setProperty('--bar', `${bar.offsetHeight}px`)).observe(bar);
 }
 
 try {
@@ -260,7 +287,7 @@ try {
   size();
   renderer.shadowMap.needsUpdate = true;
   $('wait').hidden = true;
-  if (new URLSearchParams(location.search).has('still')) window.page = { THREE, map, scene, camera, renderer, walker, stand, fly, look, frame, light, dirty: () => { dirty = true; } };
+  if (new URLSearchParams(location.search).has('still')) window.page = { THREE, map, scene, camera, renderer, walker, stand, fly, look, frame, light, cloth, wheels, blow, dirty: () => { dirty = true; } };
   else renderer.setAnimationLoop(frame);
 } catch (e) {
   document.querySelector('.bar').style.display = 'none';

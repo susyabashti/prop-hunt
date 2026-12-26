@@ -3,9 +3,12 @@
 #include <cstring>
 
 #include "check.h"
+#include "play/cloth_brushes.h"
 #include "play/effects.h"
 #include "render/billow.h"
+#include "render/cloth.h"
 #include "render/reach.h"
+#include "render/shading.h"
 #include "render/view.h"
 #include "sim/forms.h"
 #include "sim/solids.h"
@@ -41,10 +44,10 @@ void every_sprite_is_drawn_well() {
                         GpuSprite s = {{0, 0, 0, 0.2f}, {0, 1, 0, 0.4f}, {0.9f, 0.8f, 0.7f, 1}, {8, 5, 2, 0.2f}, {float(kind), float(wear) / 10, float(seed) / 5, 0}};
                         if (kind == PH_SPRITE_FLARE) s.colour.x = 5;
                         if (kind == PH_SPRITE_FIRE || kind == PH_SPRITE_TONGUE) s.colour.x = 1;
-                        if (kind == PH_SPRITE_MARK) s.glow = {1, 1, 0, 0};
+                        if (kind == PH_SPRITE_MARK) s.glow = {1, seed % 2 ? PH_MARK_CHIP : 0.3f, 0.2f, 0};
                         const float2 p(float(x) / 20, float(y) / 20);
                         const float4 billow(ph::sin(float(x + seed)), ph::cos(float(y)), 0.5f + 0.5f * ph::sin(float(x * y)), 0.5f + 0.5f * ph::cos(float(x - y)));
-                        const float4 c = shade_sprite(p, billow, s, light);
+                        const float4 c = shade_sprite(p, billow, s, 0.01f, light);
                         if (strength_of(c) > 0) CHECK(length(p) <= sprite_reach(kind, s.glow.w, s.look.y) + 1e-4f || sprite_follows(kind), "kind %d shows something at %g, which is not drawn", kind, length(p));
                         CHECK(finite(c) && c.x >= 0 && c.y >= 0 && c.z >= 0 && c.w >= 0 && c.w <= 1.0001f, "kind %d at %g %g: %g %g %g %g", kind, p.x, p.y, c.x, c.y, c.z, c.w);
                         const float strength = strength_of(c);
@@ -216,7 +219,7 @@ void every_effect_ends() {
     };
     for (int m = int(Material::kStone); m <= int(Material::kFlesh); ++m) {
         all.push_back({"landing", [m](Effects& e) { e.land({0, 0, 0}, 0.4f, 1, Material(m)); }, 8, 0});
-        all.push_back({"impact", [m](Effects& e) { e.impact({0, 1, 0}, {0, 0, 1}, Material(m), false); }, 6, 0});
+        all.push_back({"impact", [m](Effects& e) { e.impact({0, 1, 0}, {0, 0, 1}, Material(m), 0, false); }, 6, 0});
     }
     for (int w = 0; w < int(weapon_table().size()); ++w) {
         if (weapon_table()[size_t(w)].slot == WeaponSlot::kMelee) continue;
@@ -262,7 +265,7 @@ void a_wild_fight_stays_within_limits() {
     for (int f = 0; f < 600; ++f) {
         for (int who = 0; who < 6; ++who) {
             s.effects->hold(who, {float(who), 1.4f, 0}, {0, 0, 1}, 1.f / 120);
-            if (f % 12 == who) s.effects->fire(who, {float(who), 1.4f, 0}, {0, 0, 1}, 1 + who % 3), s.effects->eject({float(who), 1.4f, 0}, {2, 1, 0}, 1 + who % 3, 0), s.effects->impact({float(who), 1, 10}, {0, 0, -1}, Material::kStone, true);
+            if (f % 12 == who) s.effects->fire(who, {float(who), 1.4f, 0}, {0, 0, 1}, 1 + who % 3), s.effects->eject({float(who), 1.4f, 0}, {2, 1, 0}, 1 + who % 3, 0), s.effects->impact({float(who), 1, 10}, {0, 0, -1}, Material::kStone, 1 + who % 3, true);
         }
         if (f % 60 == 0) s.effects->pop({0, 0.5f, 5}, f / 60, {0, 0, 1}, 0), s.effects->pop_decoy({2, 0.5f, 5}, f / 60, 0), s.effects->bang({4, 0.4f, 5}, 0);
         s.run(1.f / 120 + 1e-4f, "a wild fight");
@@ -298,8 +301,10 @@ void the_strongest_lights_reach_the_frame() {
     s.effects->bang({0, 0.5f, 3}, 0);
     s.effects->update(s.scene, 0.004f);
     for (int i = 0; i < 40; ++i) s.scene.pushes.push_back({float(i), 0, 0, 0.5f});
+    for (int i = 0; i < 40; ++i) s.scene.brushes.push_back({{float(40 - i), 0, 0, 0.1f}, {1, 1, 1, 1.8f}});
     CameraPose camera;
     const GpuFrame f = make_frame(s.scene, s.scene.daylight.look(), camera, 1600, 900, 0, 0, nullptr);
+    CHECK(f.brushes[0].x == 1 && f.brushes[1].x == 1 && f.brushes[PH_MAX_BRUSHES * 2 - 2].x == PH_MAX_BRUSHES && f.brushes[1].w == 1.8f, "the nearest swings of cloth are not in the frame");
     CHECK(f.time_frame.w == PH_MAX_FLASHES && f.flashes[0].position_radius.w > 10, "the bang is not the first of %g lights", f.time_frame.w);
     // Shots side by side light the scene as one, as brightly as they would one by one.
     Stage row;
@@ -357,6 +362,171 @@ void flashes_stop_at_walls() {
         if (f.position_radius.z > -8.01f && f.position_radius.z < -7.9f) CHECK(f.position_radius.x < 1 && gets(f, {-2, 1, -8}) > 0.9f, "a muzzle in the wall shines from %g", f.position_radius.x);
 }
 
+// How wide the hole and the broken surface of a mark are drawn, in millimetres.
+float2 widths_of(int weapon, Material m) {
+    Stage s;
+    s.effects->impact({0, 1, 0}, {0, 0, 1}, m, weapon, true);
+    s.effects->update(s.scene, 0.004f);
+    for (const GpuSprite& mark : s.scene.sprites) {
+        if (int(mark.look.x) != PH_SPRITE_MARK) continue;
+        const float4 billow(0, 0, 0.5f, 0.5f);  // Without the ragged edge.
+        const auto at = [&](int i) {
+            const float2 between(0.94f, 0.341f);  // Of length 1. No crack runs here.
+            return shade_mark(between * (float(i) / 1000), billow, {1, 1, 1, 1}, 1, mark.glow.y, mark.glow.z, 0.5f, 0, 0.001f, daylight());
+        };
+        float brightest = 0;
+        for (int i = 1; i < 1000; ++i) brightest = max(brightest, at(i).y);
+        int hole = 0, chip = 0;
+        while (hole < 999 && at(hole + 1).y < 0.5f * brightest) ++hole;
+        for (int i = 1; i < 1000; ++i)
+            if (at(i).w > 0.5f) chip = i;
+        return float2(float(hole), float(chip)) * (mark.at_size.w * 2);
+    }
+    return {};
+}
+
+void marks_are_as_large_as_real_ones() {
+    const std::pair<const char*, float> bullets[] = {{"mp5", 9.0f}, {"m4a1-s", 5.7f}, {"ak-47", 7.9f}, {"remington-870", 8.4f}, {"desert-eagle", 12.7f}};
+    for (const auto& [gun, bullet] : bullets)
+        for (const Material m : {Material::kStone, Material::kWood, Material::kMetal, Material::kCeramic, Material::kGlass, Material::kPlaster}) {
+            const float2 wide = widths_of(find_weapon(gun), m);
+            CHECK(wide.x > 0.7f * bullet && wide.x < 1.8f * bullet, "the %s leaves a hole of %g mm in material %d", gun, wide.x, int(m));
+            CHECK(wide.y > wide.x && wide.y < (m == Material::kStone ? 74 : 48), "the %s breaks away %g mm of material %d", gun, wide.y, int(m));
+        }
+    const float rifle = widths_of(find_weapon("ak-47"), Material::kStone).y, small = widths_of(find_weapon("mp5"), Material::kStone).y;
+    CHECK(rifle > 34 && small < rifle * 0.8f, "a rifle leaves a crater of %g mm in stone, a compact gun %g", rifle, small);
+    for (const char* tool : {"karambit", "mallet"}) CHECK(widths_of(find_weapon(tool), Material::kPlaster).x < 0.5f, "the %s shoots a hole", tool);
+}
+
+void fire_does_not_glare_in_the_dark() {
+    std::vector<GpuSprite> all;
+    for (int kind = PH_SPRITE_PUFF; kind <= PH_SPRITE_SPOT; ++kind) all.push_back({{0, 0, 0, 1}, {0, 1, 0, 1}, {1, 1, 1, 1}, {8, 4, 2, 0.5f}, {float(kind), 0, 0, 0}});
+    const std::vector<GpuSprite> before = all;
+    keep_from_glaring(all.data(), int(all.size()), 1);
+    for (const GpuSprite& s : all) CHECK(s.glow.x == 8, "kind %g changed in the open", s.look.x);
+    keep_from_glaring(all.data(), int(all.size()), 4);
+    for (const GpuSprite& s : all) {
+        const int kind = int(s.look.x);
+        const bool light = kind == PH_SPRITE_FIRE || kind == PH_SPRITE_FLARE || kind == PH_SPRITE_GLOW || kind == PH_SPRITE_STREAK || kind == PH_SPRITE_GLINT || kind == PH_SPRITE_TONGUE || kind == PH_SPRITE_SHOCK;
+        CHECK(s.glow.x == (light ? 2 : 8) && s.glow.w == 0.5f, "kind %d glows with %g", kind, s.glow.x);
+    }
+    // What a flash gives a surface levels off. Further away it stays as it was approved.
+    for (float light = 0.1f; light < 1000; light *= 1.3f) {
+        const float kept = light * held_back(light, 5.6f), more = light * 1.3f * held_back(light * 1.3f, 5.6f);
+        CHECK(kept <= 5.601f && more >= kept * 0.999f && (light > 2.8f || kept > 0.98f * light), "%g of a light of %g", kept, light);
+    }
+    Stage s;
+    for (int i = 0; i < 3; ++i) s.effects->fire(i, {float(i) * 0.4f, 1, 0}, {0, 0, 1}, find_weapon("ak-47"));
+    s.effects->update(s.scene, 0.004f);
+    const float shots = s.scene.flashes.at(0).colour.w;
+    s.effects->clear();
+    s.effects->bang({0, 0.4f, 0}, 0);
+    s.effects->update(s.scene, 0.004f);
+    CHECK(shots == 1 && s.scene.flashes.at(0).colour.w > 3, "three shots may light a wall by %g, and a bang by %g", shots, s.scene.flashes.at(0).colour.w);
+    // With "Soften flashes", a bang lights walls no more than a shot, and does not fill the view with white.
+    const auto whitest = [&] {
+        float most = 0;
+        for (const GpuSprite& m : s.scene.sprites)
+            if (m.at_size.w > 0.4f && sprite_shines(int(m.look.x)) && int(m.look.x) != PH_SPRITE_SHOCK) most = max(most, m.glow.x);
+        return most;
+    };
+    const float full = whitest();
+    s.effects->clear();
+    s.effects->bang({0, 0.4f, 0}, 0, true);
+    s.effects->update(s.scene, 0.004f);
+    CHECK(s.scene.flashes.at(0).colour.w == shots && full > 30 && whitest() < 8, "a softened bang may light a wall by %g and glows with %g, not %g", s.scene.flashes.at(0).colour.w, whitest(), full);
+}
+
+}  // namespace
+
+namespace {
+
+// Where a point of a cloth hangs that is tied to a pole at height 2, and which way it faces. As surface.metal does it.
+struct Hung {
+    float3 at, normal;
+};
+Hung hang(float3 at, float3 normal, float slack, float seconds, const std::vector<ClothBrush>& brushes) {
+    const auto lean = [&](float3 p) {
+        float3 wind = cloth_breeze(p, seconds);
+        for (const ClothBrush& b : brushes) wind += cloth_brush(p, b.place, b.push);
+        return cloth_lean(normal, slack, wind);
+    };
+    const float3 along = cloth_along(normal), across = cross(normal, along);
+    const float here = lean(at);
+    return {at + cloth_moved(normal, slack, here), cloth_normal(normal, along, across, slack, here, lean(at + along * PH_CLOTH_STEP), lean(at + across * PH_CLOTH_STEP))};
+}
+
+void cloth_hangs_from_where_it_is_tied() {
+    float least = 1, most = -1, fastest = 0, worst = 1, into_wall = 0;
+    ClothBrush brush = {{0.4f, 0, 0.3f, 0}, {0.5f, 0.35f, -0.3f, 1.8f}};
+    float before[5] = {};
+    for (int t = 0; t < 1200; ++t) {
+        const float seconds = 100 + float(t) / 120;
+        brush.place.w = float(t) / 120 - 2;  // The swing begins after two seconds and is over long before the end.
+        const std::vector<ClothBrush> brushes = {brush.place.w > 0 && brush.place.w < PH_BRUSH_LASTS ? brush : ClothBrush{}};
+        const float3 out = normalize(float3(0.3f, 0.05f, 1));
+        for (int i = 0; i < 5; ++i) {
+            const float slack = float(i) * 0.25f;
+            const float3 at(0.2f, 2 - slack, 0);
+            const Hung front = hang(at, out, slack, seconds, brushes), back = hang(at, -out, slack, seconds, brushes), wall = hang(at, out, -slack, seconds, brushes);
+            CHECK(finite(front.at) && finite(front.normal), "cloth is nowhere");
+            if (i == 0) CHECK(length(front.at - at) == 0, "cloth comes off where it is tied");
+            CHECK(length(front.at - back.at) < 1e-5f && dot(front.normal, back.normal) < -0.98f, "the two sides of a cloth come apart");
+            CHECK(length(front.at - at) <= slack * PH_CLOTH_MOST + 1e-5f, "cloth goes further than its bounds");
+            const float moved = dot(front.at - at, out);
+            into_wall = min(into_wall, dot(wall.at - at, out));
+            if (i == 4) least = min(least, moved), most = max(most, moved);
+            if (t) fastest = max(fastest, abs(moved - before[i]));
+            before[i] = moved;
+            // It faces the way its shape does.
+            const float3 side = cloth_along(out);
+            const float e = 0.01f;
+            const Hung right = hang(at + side * e, out, slack, seconds, brushes), left = hang(at - side * e, out, slack, seconds, brushes);
+            const Hung above = hang(at + float3(0, e, 0), out, max(slack - e, 0.f), seconds, brushes), below = hang(at - float3(0, e, 0), out, slack + e, seconds, brushes);
+            if (i) worst = min(worst, dot(normalize(cross(right.at - left.at, above.at - below.at)), front.normal));
+        }
+    }
+    CHECK(into_wall == 0, "cloth goes %g m into its wall", -into_wall);
+    CHECK(most - least > 0.15f, "a metre of loose cloth moves only %g m", most - least);
+    CHECK(fastest < 0.03f, "cloth jumps %g m in a frame", fastest);
+    CHECK(worst > 0.96f, "cloth is lit as if it hung differently: %g", worst);
+}
+
+void only_what_goes_past_moves_cloth() {
+    Scene scene;
+    scene.cloth = {{0, 1.5f, 0}, {0.5f, 1.5f, 0}, {0, 2, 0}};
+    // How many swings there are after someone goes from `from` for two seconds.
+    const auto swings = [&](float3 from, float3 speed, float weight, float* strongest = nullptr) {
+        ClothBrushes brushes;
+        ClothBrushes::Trail trail;
+        for (int i = 0; i < 240; ++i) {
+            brushes.go(scene, trail, from + speed * (float(i) / 120), 1.8f, weight, 1.f / 120);
+            brushes.update(scene, 1.f / 120);
+        }
+        if (strongest) *strongest = 0;
+        for (const ClothBrush& b : scene.brushes)
+            if (strongest) *strongest = max(*strongest, length(b.push.xyz()));
+        const int n = int(scene.brushes.size());
+        for (int i = 0; i < 360; ++i) brushes.update(scene, 1.f / 120);
+        CHECK(scene.brushes.empty(), "%zu swings never end", scene.brushes.size());
+        return n;
+    };
+    float hunter, duck;
+    CHECK(swings({-4, 0, 0.5f}, {4.6f, 0, 0}, 1, &hunter) >= 3, "running past cloth does not move it");
+    CHECK(swings({-4, 0, 0.5f}, {4.6f, 0, 0}, 0.2f, &duck) >= 3 && duck < hunter * 0.3f, "something small pushes with %g, and a Hunter with %g", duck, hunter);
+    CHECK(swings({0, 0, 0.3f}, {0, 0, 0}, 1) == 0, "standing still moves cloth");
+    CHECK(swings({-0.4f, 0, 0.3f}, {0.4f, 0, 0}, 1) == 0, "creeping moves cloth");
+    CHECK(swings({-4, 0, 6}, {4.6f, 0, 0}, 1) == 0, "cloth moves for someone far away");
+    CHECK(swings({-4, 3.7f, 0.5f}, {4.6f, 0, 0}, 1) == 0, "cloth moves for someone on the floor above");
+    // Being put somewhere else is not going there.
+    ClothBrushes brushes;
+    ClothBrushes::Trail trail;
+    brushes.go(scene, trail, {-9, 0, 0}, 1.8f, 1, 1.f / 120);
+    brushes.go(scene, trail, {0, 0, 0}, 1.8f, 1, 1.f / 120);
+    brushes.update(scene, 1.f / 120);
+    CHECK(scene.brushes.empty(), "a jump to another place moves cloth");
+}
+
 }  // namespace
 
 int main() {
@@ -371,5 +541,9 @@ int main() {
     the_frame_rate_does_not_matter();
     the_strongest_lights_reach_the_frame();
     flashes_stop_at_walls();
+    cloth_hangs_from_where_it_is_tied();
+    only_what_goes_past_moves_cloth();
+    marks_are_as_large_as_real_ones();
+    fire_does_not_glare_in_the_dark();
     return report();
 }
