@@ -138,6 +138,7 @@ void dress(Model& model, std::shared_ptr<const Painting> painting, const std::st
 // mirrors so much of an open sky that it needs a deeper blue to stay as dark as it is in the menus.
 void hold(Looks::Plan& plan, const SkinChoice& finish) {
     if (int(plan.shift[0].w) == PH_SHIFT_PEARL) plan.shift[0].w = PH_SHIFT_PEARL_HELD;
+    if (int(plan.shift[0].w) == PH_SHIFT_CHROME) plan.shift[0].w = PH_SHIFT_CHROME_HELD;
     if (finish.id == "sapphire") plan.shift[1].w = 0.5f;
 }
 

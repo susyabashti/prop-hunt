@@ -94,6 +94,8 @@ private:
     const Clip* reload_clip(std::string_view which = "") const;
     // What the events of a clip say about the magazines.
     void see(const ClipEvent& event);
+    // From when on in the running clip the left hand holds this part, if it takes it at `from`.
+    float in_hand_from(std::string_view part, float from) const;
     void join(const Clip& clip, float done, float fade);
 
     const Model* model_;
@@ -109,6 +111,7 @@ private:
     bool ready_ = true;
     bool without_ = false, dropped_ = false;  // The old magazine is gone, and it went in the last update.
     bool spare_ = false;                      // The new magazine is on show beside the old one.
+    float held_from_ = 0;                     // From here in the clip the hand has the new one. Before that it is not on show.
     bool rounds_left_ = false;
     int style_ = 0;                           // Of the last reload, see Actor::reload_style.
     float since_shot_ = 100;

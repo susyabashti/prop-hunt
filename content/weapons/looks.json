@@ -137,6 +137,8 @@
     "y": 42,
     "h": 75
    },
+   "upper": 43,
+   "rear": -268,
    "hasMuzzle": true,
    "middle": [
     0.0,
@@ -849,6 +851,44 @@
     "#f2b3c8",
     "#9fd4ee",
     "#b6f0d0"
+   ]
+  },
+  {
+   "id": "amethyst",
+   "name": "Amethyst",
+   "family": "pearl",
+   "about": "Violet mirror chrome with black furniture.",
+   "shownOn": "m4a1-s",
+   "covers": [
+    "body",
+    "grip",
+    "steel",
+    "bright"
+   ],
+   "zones": {
+    "furniture": {
+     "kind": "anodized",
+     "colour": "#20283f"
+    },
+    "magazine": {
+     "kind": "anodized",
+     "colour": "#222a41"
+    },
+    "dark": {
+     "kind": "anodized",
+     "colour": "#1d2439"
+    },
+    "accent": {
+     "kind": "chrome",
+     "colour": "#3a34f0"
+    }
+   },
+   "variant": 1,
+   "colours": [
+    "#300ce0",
+    "#6a1efa",
+    "#a040ff",
+    "#da9cff"
    ]
   },
   {

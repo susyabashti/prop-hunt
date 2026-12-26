@@ -54,7 +54,7 @@ export class Studio {
     const { r, rig, cam, sun, scene } = this; this.paint(L); if (pose.gloves) this.paint(pose.gloves);
     if (w > this.w || h > this.h) { this.w = Math.max(this.w, w); this.h = Math.max(this.h, h); r.setPixelRatio(1); r.setSize(this.w, this.h, false); }
     for (const c of [...rig.children]) rig.remove(c); rig.position.set(0, 0, 0); rig.quaternion.identity(); cam.clearViewOffset(); cam.aspect = w / h; this.flash.intensity = 0;
-    const paint = L.mat.userData.u.uShiftMode; if (paint.value >= 2) paint.value = pose.hands && !pose.around ? 3 : 2;
+    const paint = L.mat.userData.u.uShiftMode; if (paint.value >= 2) paint.value = (paint.value >= 4 ? 4 : 2) + (pose.hands && !pose.around ? 1 : 0);
     const shade = pose.hands ? this.first(L, w, h, pose) : L.cut ? this.pair(L, pose) : this.alone(L, pose);
     const az = rad(pose.sunAz ?? SUN.azimuth) + shade.turn, el = rad(shade.high ?? SUN.elevation);
     sun.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(2).add(shade.mid); sun.target.position.copy(shade.mid); sun.target.updateMatrixWorld(); sun.intensity = SUN.intensity * (pose.sun ?? 1);

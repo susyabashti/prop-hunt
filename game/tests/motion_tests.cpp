@@ -697,12 +697,15 @@ void magazines_leave_the_hand(const Hunter& who) {
             s.f.reloading = true;
             int fell = 0;
             float since = 0, without = 0, off = 0;
+            std::vector<float3> next;  // The new one, seen from the hand, from when it is on show.
             // Seen from the ground, as the weapon turns away under it. Its own movement comes on top, as in HunterFigures.
             float4x4 weapon_before = s.weapon();
             float3 from, speed;
             s.run(style ? (empty ? rules.fast_reload_empty : rules.fast_reload) : empty ? rules.reload_empty : rules.reload, [&] {
                 since += kFrame;
                 if (!s.motion.has_magazine()) without += kFrame;
+                if (const bool spare = s.motion.has_spare(); next.size() < 7 && (spare || !next.empty() || (fell && s.motion.has_magazine())))
+                    next.push_back((inverse(s.bone("hand_l")) * s.weapon() * float4(s.motion.gear()[spare ? 2 : 0].move, 1)).xyz());
                 const float3 at = s.motion.gear()[0].move;
                 if (s.motion.let_go(old)) {
                     ++fell, since = 0;
@@ -716,6 +719,9 @@ void magazines_leave_the_hand(const Hunter& who) {
                 }
                 weapon_before = s.weapon();
             });
+            float leaps = 0;
+            for (size_t i = 1; i < next.size(); ++i) leaps = max(leaps, length(next[i] - next[i - 1]));
+            CHECK(next.size() == 7 && leaps < 0.04f, "%s: a second magazine flashes up in reload %d of the %s and leaps %.0f mm to the hand", who.id.c_str(), kind, weapon, double(leaps * 1000));
             CHECK(fell == 1, "%s: %d magazines fall from the %s", who.id.c_str(), fell, weapon);
             CHECK(off < 0.03f, "%s: the magazine of the %s falls %.0f mm beside the clip", who.id.c_str(), weapon, double(off * 1000));
             CHECK(without > 0.1f && s.motion.has_magazine(), "%s: the %s is without a magazine for %.2f s", who.id.c_str(), weapon, double(without));

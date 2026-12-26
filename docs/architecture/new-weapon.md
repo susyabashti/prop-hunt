@@ -97,7 +97,7 @@ side photograph into millimetres, so read the outlines off it. Every part is add
 - **At most 60,000 triangles**, because gun, gloves and arms share 90,000. A pistol needs 15,000 to 20,000.
 
 Then its row in `WEAPONS` of `page/data.js`: `stock` gives every zone a material and colour, `art` and `focus` say where
-a finish puts its picture. All 20 finishes and the wear work at once; look at one of each family. A new finish is not part of a new gun.
+a finish puts its picture. All finishes and the wear work at once; look at one of each family. A new finish is not part of a new gun.
 
 > **Glock-18.** From `deagle.py`, keeping its slide, trigger and magazine. Zones: slide and barrel `body` and `steel`, the frame
 > `furniture` as polymer, stipple on `grip`. No hammer and no safety lever: a striker inside, a small lever in the trigger, a
