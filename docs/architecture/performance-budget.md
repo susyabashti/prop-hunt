@@ -99,8 +99,9 @@ memory, and 830 MB with the Hunters.
   hit are not in this number. Neither is the CPU's part. Measured in the finished village with the final muzzle flash.
 - **The effects' budget was 0.7 ms until 26 December 2026.** Their slowest frames come when the smoke of the bang has
   thinned out and hides nothing any more, while six guns still fire through it. About a third of the time is the light
-  of the flashes. The rest is thin smoke and sparks, and drawing those coarser would show. That whole frame takes
-  6.7 ms, and over the two seconds of the scene the effects save more time than they take, 0.77 ms a frame.
+  of the flashes, the rest smoke and sparks. Drawing large smoke with fewer points was tried and did not help: 0.76 to
+  0.78 ms. That whole frame takes 6.7 ms, and over the two seconds of the scene the effects save more time than they
+  take, 0.77 ms a frame. So there is room to give them 0.8 ms.
 - **A whole match with effects and HUD on the stand-in village** shows a new frame every 4.2 ms as a Hunter and every
   4.5 ms as a Prop, and every 5.3 ms or less in 99 of 100 frames.
 - **Three parts are over their own budgets**, though the frame as a whole is not. In the heaviest scene the main pass
