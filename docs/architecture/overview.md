@@ -137,6 +137,10 @@ pictures take 40 MB, and those of a weapon 16 to 67 MB.
   The open air keeps the approved look exactly. Two players in the same place see the same brightness, and no corner
   is ever pure black. `game/render/eye.cpp` holds the numbers.
 - **Scenery beyond the map takes its light from the open sky.** Light is only stored where players can go.
+- **Hanging cloth is a still thing that moves.** It leaves its stored light as it was, hanging straight down, but it is
+  drawn with the moving things in every shadow, so that it never dips into the shadow of its own rest shape.
+  `game/render/cloth.h` has the wind and the swing after someone went past, and `game/play/cloth_brushes` decides who
+  brushes it: whatever moves on screen, never something that stands still, or cloth would point at a Prop.
 - **Kept shadows cover a little more than the view.** Each one stays good until the camera has moved
   through that margin, and at most one is redrawn early in a frame, so the work is spread out. A prop that has lain
   still for a quarter of a second is drawn into them too. When something touches it, the maps that show it are

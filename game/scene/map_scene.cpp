@@ -5,7 +5,9 @@
 #include <filesystem>
 #include <future>
 #include <map>
+#include <set>
 
+#include "render/pack.h"
 #include "scene/mesh_builder.h"
 #include "scene/puppet.h"
 
@@ -100,6 +102,19 @@ Aabb box_around(const float4x4& m, const Aabb& box) {
     return out;
 }
 
+// Adds the places where a piece of cloth hangs loose to the scene.
+void mark_cloth(const Model& model, const ModelPart& part, const float4x4& transform, Scene& scene) {
+    constexpr float kApart = 0.5f;
+    std::set<std::array<int, 3>> places;
+    for (uint32_t v = 0; v < part.mesh.vertex_count; ++v) {
+        const GpuVertex& g = model.vertices[part.mesh.base_vertex + v];
+        if (unpack_slack(g.tangent) == 0) continue;
+        const float3 at = (transform * float4(g.px, g.py, g.pz, 1)).xyz() / kApart;
+        places.insert({int(std::lround(at.x)), int(std::lround(at.y)), int(std::lround(at.z))});
+    }
+    for (const auto& p : places) scene.cloth.push_back(float3(float(p[0]), float(p[1]), float(p[2])) * kApart);
+}
+
 // Draws the solids themselves, coloured by what they are made of.
 bool make_plain_scene(const MapFile& map, Scene& scene, std::string& error) {
     static const float3 colours[] = {{0.52f, 0.47f, 0.41f}, {0.42f, 0.24f, 0.12f}, {0.20f, 0.20f, 0.22f}, {0.62f, 0.24f, 0.13f}, {0.45f, 0.62f, 0.62f},
@@ -182,6 +197,8 @@ bool make_map_scene(const MapFile& map, std::shared_ptr<const Model> shapes, Sce
         i.transparent = part.material >= 0 && model.materials[size_t(part.material)].glass;
         i.cutout = part.material >= 0 && model.materials[size_t(part.material)].cutout;
         i.grass = part.material >= 0 && model.materials[size_t(part.material)].name == "Grass";
+        i.cloth = part.cloth;
+        if (part.cloth) mark_cloth(model, part, i.transform, scene);
         if (const Track* turn = turns[size_t(part.node)]) {
             const Node& node = model.nodes[size_t(part.node)];
             scene.wheels.push_back({uint32_t(scene.instances.size()), node.parent < 0 ? float4x4() : places[size_t(node.parent)], node.rest, turn});

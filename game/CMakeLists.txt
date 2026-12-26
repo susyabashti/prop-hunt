@@ -33,6 +33,7 @@ add_library(game STATIC
   play/aim_help.cpp
   play/armory.cpp
   play/carry.cpp
+  play/cloth_brushes.cpp
   play/clutter.cpp
   play/effects.cpp play/effects_stage.cpp
   play/hands.cpp

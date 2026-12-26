@@ -49,6 +49,9 @@ python3 art/maps/review/pack_finished.py village content/maps/village/map.glb bu
 - GitHub refuses files over 50 MB, and `make.py` prints how big the model is.
 - Grass is its own piece for each square, with the piece's origin at the height of its floor, and a material called
   `Grass`. The game sways it and bends it away from whoever walks through.
+- Cloth that hangs free sways, and swings when someone goes past. Give `grid`, `face` or `put` its `slack` (see
+  `Mesh.put`), and enough points to ripple. `make.py` keeps it in pieces of its own, called `... loose`. The page
+  moves it with the game's own `game/render/cloth.h`.
 - What turns, such as a cogwheel, is made inside `Maker.turning`, and gets a node and an animation of its own. `train` in
   `attic.py` sets wheels so that their teeth meet and stay together. Nothing a player can stand on may turn, because it
   would not carry them.

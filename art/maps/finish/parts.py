@@ -298,7 +298,16 @@ def _barrel(segments, r0, r1, length, up, thick=.02):
     return P, N, uv, T
 
 
+def _hollow(tile, segments, thick=.02):
+    """The inside of a tile that is open below. It meets the outside at the long edges."""
+    P, N, uv, T = tile
+    n = 2 * (segments + 1)
+    T = T[(T < n).all(1)]
+    return P[:n] - N[:n] * thick * N[:n, 1:2], -N[:n], uv[:n], T[:, ::-1]
+
+
 UP, DOWN = _barrel(6, .118, .102, .44, True), _barrel(4, .112, .112, .44, False)
+HOLLOW = _hollow(UP, 6)
 
 
 def tiles(k, width, length, narrow=0.0, eave=True, patch=8, lift=.0):
@@ -313,7 +322,7 @@ def tiles(k, width, length, narrow=0.0, eave=True, patch=8, lift=.0):
     sp = width / cols
     for base, up in ((UP, True), (DOWN, False)):
         for first in range(0, cols + 1, patch):
-            places, turns, shift = [], [], []
+            places, turns, shift, hollow = [], [], [], []
             for c in range(first, min(first + patch, cols + (1 if up else 0))):
                 for j in range(rows):
                     x = -width / 2 + sp * (c + (0 if up else .5))
@@ -323,22 +332,30 @@ def tiles(k, width, length, narrow=0.0, eave=True, patch=8, lift=.0):
                     turns.append(rot_y(r.uniform(-2, 2)) @ rot_x(2.2 + r.uniform(-.8, .8)) @ np.diag([sp / .27, 1, pitch / .36]))
                     cell = r.integers(0, 8) if r.random() < .8 else r.integers(0, 2)
                     shift.append(((cell % 4 + .06) / 4, (cell // 4 + .04) / 2))
+                    hollow.append(up and (j == 0 or c in (0, cols)))  # Those that people can look into from below.
             if places:
                 p, n, uv, t = base
                 k.stamp((p, n, uv * (.22, .46), t), "clay", turns, places, shift)
+            if any(hollow):
+                p, n, uv, t = HOLLOW
+                k.stamp((p, n, uv * (.22, .46), t), "clay", *(np.array(each)[hollow] for each in (turns, places, shift)))
     if eave:
         under_roof(k, width, length, lift, .62)
 
 
-def under_roof(k, width, length, lift=0.0, reach=None):
-    """Boards on rafters below the tiles. The rafters are as long as the roof, or only show `reach` of their ends."""
-    y, w, l = -.09 + lift, width / 2 - .02, length - .02
+def under_roof(k, width, length, lift=0.0, reach=None, tiled=True):
+    """Boards on rafters below the tiles. The rafters are as long as the roof, or only show `reach` of their ends.
+
+    Along its sides stand boards. Below tiles they reach up into the outermost ones, so that nobody sees daylight in between.
+    """
+    y, w, l = -.09 + lift, width / 2 + (.06 if tiled else -.02), length - .02
+    low, high = -.08, .19 if tiled else .12
     size = metres("planks")
     for n, c in ((-1, [(-w, y, .02), (w, y, .02), (w, y, l), (-w, y, l)]), (1, [(-w, y + .05, l), (w, y + .05, l), (w, y + .05, .02), (-w, y + .05, .02)])):
         k.mesh.put("planks", c, [(0, n, 0)] * 4, [(x / size, z / size) for x, _, z in c], [[0, 1, 2], [0, 2, 3]])
     for x in (-w, w):
-        k.block((.05, .20, length), (x, y + .02, length / 2), "timber", .010, grain="z")
-    k.block((width, .10, .05), (0, y + .03, .02), "timber", .010, grain="x")
+        k.block((.05, high - low, length), (x, y + (low + high) / 2, length / 2), "timber", .010, grain="z")
+    k.block((2 * w if tiled else width, .10, .05), (0, y + .03, .02), "timber", .010, grain="x")
     n = max(2, round(width / (.55 if reach else .8)))
     long = min(reach or length, length) - .04
     for i in range(n):
@@ -841,6 +858,31 @@ def washing(k, a, b, drop=.18, cloths=5):
             two_sided(k, P, "linen", f(u + .5, v), slack=v * h)
         else:
             _cloth(k, P, ("blue", "red", "yellow", "green")[i % 4], w, h, slack=v * h)
+
+
+def banner(k, high=1.40, wide=.60, cloth="red"):
+    """A tavern's banner on an iron pole that sticks out from the wall: two stripes with a goblet between them, and a notch below. The origin is where the pole meets the wall."""
+    k.lathe([(.06, 0), (.06, .015), (.03, .03), (0, .03)], "iron", (0, 0, 0), 10, rot_x(90))
+    k.tube([(0, 0, 0), (0, 0, wide + .22)], .016, "iron", 7)
+    k.lathe([(0, -.03), (.03, 0), (0, .05)], "brass", (0, 0, wide + .23), 8, rot_x(90))
+    k.tube([(0, .34, .01), (0, .20, wide * .5), (0, .015, wide + .05)], .007, "iron", 5)
+    row = ("red", "green", "yellow", "blue").index(cloth) * .25
+
+    def at(u, v):
+        """Where a place on the cloth hangs: `u` from the wall to the tip, `v` from the pole to the notch."""
+        return np.stack([.028 * np.sin(u * 7 + v * 2.5) * v, -.02 - v * high * (1 - .13 * (1 - np.abs(2 * u - 1)) * v ** 6), .12 + u * wide], -1)
+    u, v = np.meshgrid(np.linspace(0, 1, 13), np.linspace(0, 1, 15))
+    # The sheet has stripes of 20 cm: red, cream and red. It is not as high as the banner, so its picture goes down and up again.
+    two_sided(k, at(u, v), "cloth", np.stack([.15 + u * .30, 1 - row - .02 - .21 * (1 - np.abs(1 - 2 * v))], -1), slack=v * high)
+    y = np.array([0, .03, .06, .10, .30, .34, .40, .50, .62, .76, .90, 1])
+    half = np.array([.62, .60, .32, .16, .15, .24, .55, .80, .92, .90, .84, .80])
+    a, b = np.meshgrid(np.linspace(-1, 1, 7), np.arange(len(y))[::-1])
+    U, V = .5 + a * half[b] * .15, .60 - y[b] * .30
+    for side in (1, -1):
+        k.grid(at(U, V) + (side * .006, 0, 0), "cloth", np.stack([.20 + a * half[b] * .04, 1 - row - .05 - y[b] * .15], -1), flip=side < 0, slack=V * high)
+    for i in range(6):  # The loops it hangs from.
+        t = np.linspace(0, TAU, 9)
+        k.tube(np.stack([np.cos(t) * .024, np.sin(t) * .024 - .004, 0 * t + .12 + (i + .5) / 6 * wide], 1), .006, "linen", 4)
 
 
 # ---------------------------------------------------------------- far away

@@ -570,20 +570,20 @@ private:
     static GpuInstance gpu_instance(const Scene& scene, const Instance& s) {
         const uint32_t struck = uint32_t(clamp(s.struck, 0.f, 1.f) * 255 + 0.5f);
         return {s.transform, s.mesh, s.material, lamps_reaching(scene, s),
-                (s.hunter ? PH_HUNTER : 0u) | (s.in_hand ? PH_IN_HAND : 0u) | (s.grass ? PH_GRASS : 0u) | struck << PH_STRUCK_SHIFT};
+                (s.hunter ? PH_HUNTER : 0u) | (s.in_hand ? PH_IN_HAND : 0u) | (s.grass ? PH_GRASS : 0u) | (s.cloth ? PH_CLOTH : 0u) | struck << PH_STRUCK_SHIFT};
     }
 
     // Objects that share a shape sit together, so they can be drawn in one go.
     void arrange(const Scene& scene) {
         arranged_ = scene.rearranged;
-        order_.clear(), still_order_.clear(), moving_order_.clear();
+        order_.clear(), still_order_.clear(), moving_order_.clear(), cloth_order_.clear();
         for (size_t i = 0; i < scene.instances.size(); ++i)
             if (scene.instances[i].shown) order_.push_back(uint32_t(i));
         std::stable_sort(order_.begin(), order_.end(), [&](uint32_t a, uint32_t b) {
             const Instance &x = scene.instances[a], &y = scene.instances[b];
             return kind_of(x) != kind_of(y) ? kind_of(x) < kind_of(y) : x.mesh < y.mesh;
         });
-        for (uint32_t i : order_) (scene.instances[i].moves ? moving_order_ : still_order_).push_back(i);
+        for (uint32_t i : order_) (scene.instances[i].cloth ? cloth_order_ : scene.instances[i].moves ? moving_order_ : still_order_).push_back(i);
     }
 
     // Things drawn in the same way sit together.
@@ -1007,7 +1007,7 @@ private:
             if (camera) {
                 for (uint32_t i : order_) add(i);
             } else {
-                if (!moving) for (uint32_t i : still_order_) add(i);
+                for (uint32_t i : moving ? cloth_order_ : still_order_) add(i);  // Cloth is never at rest.
                 // A kept map also has everything that is at rest. The rest is added to it each frame.
                 for (uint32_t i : moving_order_)
                     if (resting_.kept(i, cascade) != moving) add(i);
@@ -1166,6 +1166,7 @@ private:
         [enc setDepthClipMode:MTLDepthClipModeClamp];
         bind_geometry(enc, mine);
         [enc setVertexBuffer:mine.frame offset:offsetof(GpuFrame, shadow_matrix) + sizeof(float4x4) * size_t(cascade) atIndex:3];
+        [enc setVertexBuffer:mine.frame offset:0 atIndex:4];
         issue(enc, draws.solid, mine);
         issue_holes(enc, hole_shadow_pipeline_, draws, mine);
         [enc endEncoding];
@@ -1392,7 +1393,7 @@ private:
     PerFrame frames_[kFramesInFlight];
     dispatch_semaphore_t in_flight_;
     std::vector<float4> spheres_;
-    std::vector<uint32_t> order_, still_order_, moving_order_;
+    std::vector<uint32_t> order_, still_order_, moving_order_, cloth_order_;
     StillShadows still_shadows_;
     RestingShadows resting_;
     bool had_moving_[PH_CASCADES] = {};
