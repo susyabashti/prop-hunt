@@ -27,6 +27,14 @@ MOVES = {
         "bolt-home": [(AK + "1", 0.250, 0.355, 0.540), (AK + "1", 0.850, 0.957, 1.140), (AK + "13", 0.130, 0.216, 0.430)],
         "dry": [(AK + "7", 0.325, 0.339, 0.500)],
         "switch": [(AK + "3", 0.355, 0.366, 0.470), (AK + "3", 1.180, 1.189, 1.290)],
+        # The show inspection: the catch of the cover, then cover, recoil spring and bolt carrier out and back in.
+        "catch": [(AK + "8", 0.255, 0.261, 0.360), (AK + "9", 0.345, 0.354, 0.450), (AK + "9", 0.550, 0.557, 0.650)],
+        "cover-off": [(AK + "14", 0.235, 0.374, 0.450), (AK + "2", 0.270, 0.403, 0.475)],
+        "spring-out": [(AK + "14", 0.495, 0.567, 0.660), (AK + "2", 0.480, 0.559, 0.660)],
+        "carrier-out": [(AK + "14", 1.110, 1.305, 1.420), (AK + "2", 1.105, 1.216, 1.380)],
+        "carrier-in": [(AK + "14", 1.440, 1.514, 1.700), (AK + "2", 1.420, 1.492, 1.680)],
+        "spring-in": [(AK + "6", 0.355, 0.365, 0.480), (AK + "5", 0.760, 0.815, 0.920)],
+        "cover-on": [(AK + "7", 0.320, 0.339, 0.520), (AK + "5", 0.095, 0.107, 0.260)],
     },
     "m4a1-s": {
         "magazine-release": [(AR + "3", 1.440, 1.461, 1.545), (AR + "3", 5.705, 5.745, 5.805), (AR + "5", 1.190, 1.232, 1.310)],
@@ -81,14 +89,17 @@ MOVES = {
 # A heavier gun than the one that was recorded sounds a little lower, a lighter one a little higher.
 SIZE = {"mp5": 1.10, "desert-eagle": 0.90}
 # And so does a smaller or a bigger part than the one that was recorded.
-PART = {"pin-out": 1.35, "pin-in": 1.35, "hinge-open": 0.86, "hinge-shut": 0.86}
+PART = {"pin-out": 1.35, "pin-in": 1.35, "hinge-open": 0.86, "hinge-shut": 0.86, "cover-off": 1.15, "spring-out": 1.2, "spring-in": 1.2,
+        "carrier-out": 0.9, "carrier-in": 0.9}
 TITLES = {
     "magazine-release": "magazine catch", "magazine-out": "magazine out", "magazine-hook": "magazine finds its place", "magazine-in": "magazine seats",
     "magazine-tug": "magazine tugged", "bolt-back": "bolt pulled back", "bolt-lock": "bolt locked back", "bolt-slap": "handle slapped down",
     "bolt-release": "bolt catch hit", "bolt-home": "bolt slams home", "slide-back": "slide back", "slide-home": "slide home", "pump-back": "pump back",
     "pump-home": "pump home", "shell-port": "shell at the opening", "shell-in": "shell pushed in", "shell-chamber": "shell dropped into the chamber", "dry": "empty click",
-    "pin-out": "pin drawn out", "pin-in": "pin pushed home", "hinge-open": "swung open", "hinge-shut": "snapped shut"}
-QUIET = {"dry": -23, "magazine-release": -23, "magazine-hook": -23, "magazine-tug": -26, "magazine-out": -21, "shell-port": -25, "shell-in": -21, "shell-chamber": -21}
+    "pin-out": "pin drawn out", "pin-in": "pin pushed home", "hinge-open": "swung open", "hinge-shut": "snapped shut",
+    "catch": "cover catch pushed", "cover-off": "cover torn off", "cover-on": "cover slapped on", "spring-out": "recoil spring pulled out",
+    "spring-in": "recoil spring pushed in", "carrier-out": "bolt carrier torn out", "carrier-in": "bolt carrier rammed home"}
+QUIET = {"dry": -23, "catch": -20, "spring-out": -19, "spring-in": -19, "magazine-release": -23, "magazine-hook": -23, "magazine-tug": -26, "magazine-out": -21, "shell-port": -25, "shell-in": -21, "shell-chamber": -21}
 # The bolt or slide that slams shut ends every reload, so it is the loudest thing in it.
 SHUTS = {("m4a1-s", "bolt-home"), ("m4a1-s", "hinge-shut"), ("mp5", "bolt-home"), ("ak-47", "bolt-home"), ("desert-eagle", "slide-home")}
 OPENS = {("m4a1-s", "bolt-back"), ("mp5", "bolt-back"), ("ak-47", "bolt-back"), ("desert-eagle", "slide-back")}
@@ -101,6 +112,8 @@ RUNS = {
 }
 # In the show inspection nothing is placed either: a hand strikes the pin through, and the rifle is torn open.
 STRUCK = {"pin-out": -16, "pin-in": -16, "hinge-open": -15}
+# Big parts torn out and rammed home: as heavy as a bolt that shuts, and the hand's own blow is a sound of its own.
+TORN = {"cover-off": -16, "cover-on": -15, "carrier-out": -16, "carrier-in": -15}
 RUN = 0.10                                          # From the click to the slam. A real one takes half of that, too short for an ear to follow.
 THRICE = ("pump-back", "pump-home", "shell-in")      # Heard so often that two variants would be noticed.
 
@@ -186,10 +199,10 @@ for _g, _name in (("mp5", "MP5"), ("m4a1-s", "M4A1-S"), ("ak-47", "AK-47"), ("re
     for _m, _takes in MOVES[_g].items():
         if _m == "switch":                       # Only heard as part of other sounds.
             continue
-        _n = max(3 if _m in THRICE or _m in STRUCK or (_g, _m) in SHUTS else 2, len(_takes))
-        _loud = -14 if (_g, _m) in SHUTS else -17 if (_g, _m) in OPENS else {**QUIET, **STRUCK}.get(_m, -19)
+        _n = max(3 if _m in THRICE or _m in STRUCK or _m in TORN or (_g, _m) in SHUTS else 2, len(_takes))
+        _loud = -14 if (_g, _m) in SHUTS else -17 if (_g, _m) in OPENS else {**QUIET, **STRUCK, **TORN}.get(_m, -19)
         sound(f"weapons/{_g}/{_m}", f"{_name}: {TITLES[_m]}", group=_g, variants=_n, bus="weapons", loud=_loud, near=1.2, far=16, pitch=0.015, priority=6,
-              window=0.05, lead=True)(lambda rng, i, g=_g, m=_m: run(g, i, False) if (g, m) == ("mp5", "bolt-home") else (shut if (g, m) in SHUTS else struck if m in STRUCK else moment)(g, m, i))
+              window=0.05, lead=True)(lambda rng, i, g=_g, m=_m: run(g, i, False) if (g, m) == ("mp5", "bolt-home") else (shut if (g, m) in SHUTS or m in TORN else struck if m in STRUCK else moment)(g, m, i))
     if _g in RUNS:
         sound(f"weapons/{_g}/{RUNS[_g][0]}", f"{_name}: {RUNS[_g][1]}", group=_g, variants=3, bus="weapons", loud=-14, near=1.2, far=16, pitch=0.015, priority=6,
               window=0.05, lead=True)(lambda rng, i, g=_g: run(g, i))

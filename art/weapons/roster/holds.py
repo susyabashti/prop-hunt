@@ -172,6 +172,20 @@ HOLDS = {
         "bolt": dict(hand="right", at="charge", goes=(["bolt"], [dict(z=-46), dict(z=-92)]), held=dict(x=-52, y=36, z=-150, yaw=13, pitch=11, roll=27), shift=(-10, 0, 6), rest=(20, -20, 108), palm=(.9, -.25, -.35), fingers=(.25, .1, .96), free=35,
                      goals={"index-middle": dict(to="charge", shift=(-6, 2, 13), within=2, facing=(0, 0, -1))},
                      pose=dict(index=(46, 66, 36), middle=(56, 74, 42), ring=(62, 78, 44), pinky=(64, 76, 42), thumb=(4, -14, 8, 14, 16)), touch={**NOWHERE, "index-middle": 1, "index-tip": .5}),
+        # for the show inspection. The heel of the hand strikes down on the back of the cover
+        "seat": dict(hand="left", at="cover", goes=(["cover", "spring"], [dict(pitch=14, y=18)]), shift=(0, 14, -62), rest=(-4, -22, 40), palm=(0, -1, 0), fingers=(-.85, .1, .5), pose=STRIKE, stiff=(*FOUR, "thumb"), free=30, touch={**NOWHERE, "heel": 1}),
+        # the whole hand over the back of the cover, fingers down its right side and the thumb down its left, to tear it off
+        "cover": dict(hand="left", at="cover", goes=(["cover", "spring"], [dict(pitch=14, y=18)]), shift=(0, 16, -45), rest=(-4, -20, 75), palm=(.1, -1, 0), fingers=(-.95, 0, .3), free=30,
+                      goals=dict(thumb=dict(to="cover", shift=(20, -4, -62), within=8, facing=(-1, 0, 0))), pose=dict(index=(30, 40, 24), middle=(34, 44, 26), ring=(36, 46, 28), pinky=(38, 46, 28), thumb=(10, -20, 14, 14, 18))),
+        # the end of the recoil spring between thumb and first finger
+        "spring": dict(hand="left", at="spring", goes=(["spring", "cover"], [dict(y=30, z=-92)]), shift=(0, 0, -4), rest=(-14, -26, 124), palm=(-.3, -.75, .58), fingers=(-.7, -.1, .7), free=55, off=["cover", "bolt"],
+                       goals=dict(thumb=dict(to="spring", shift=(6, 0, -2), within=2, facing=(-1, 0, 0)), index=dict(to="spring", shift=(-6, 0, -2), within=2, facing=(1, 0, 0))),
+                       pose=dict(index=(42, 40, 22), middle=(58, 62, 36), ring=(64, 68, 40), pinky=(66, 66, 40), thumb=(16, -18, 20, 22, 22)), touch={**NOWHERE, "thumb-tip": 1, "index-tip": 1}),
+        # the back end of the bolt carrier between the thumb on its left and two fingers on its right, from behind, so that the long
+        # piston and the bolt stay in sight
+        "carrier": dict(hand="left", at="carrier", goes=(["bolt"], [dict(z=-156), dict(y=90, z=-156)]), shift=(6, 4, -36), rest=(-14, -26, 124), palm=(-.3, -.6, .74), fingers=(-.75, -.1, .65), free=50, off=["cover", "spring"],
+                        goals=dict(thumb=dict(to="carrier", shift=(13, 0, -30), within=2, facing=(-1, 0, 0)), index=dict(to="carrier", shift=(-13, 2, -28), within=3, facing=(1, 0, 0))),
+                        pose=dict(index=(40, 52, 30), middle=(68, 82, 48), ring=(74, 86, 50), pinky=(74, 86, 50), thumb=(12, -18, 18, 18, 22)), stiff=("middle", "ring", "pinky"), touch={**NOWHERE, "thumb-tip": 1, "thumb-middle": 1, "index-tip": 1, "index-middle": 1}),
     },
     "m4a1-s": {
         "support": under((10, -34, -5), (32, 4, 40)),

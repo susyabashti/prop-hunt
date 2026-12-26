@@ -73,6 +73,7 @@ const Sounding& sounding(int weapon) {
                 rush.loaded = rush.empty = {{"hurry", 0.04f, 0.7f}, {"magazine-release", 0.22f}, {"magazine-out", 0.30f}, {"hurry", 0.35f}, {"pouch", 0.665f, 0.5f}, {"magazine-hook", 0.96f}, {"magazine-in", 1.08f}, {"slap", 1.08f, 0.6f}};
                 add(rush.loaded, {{"grab", 1.32f}, {"shoulder", 1.37f, 0.5f}});
                 add(rush.empty, {{"bolt-back", 1.48f}, {"bolt-home", 1.59f}, {"grab", 1.74f, 0.6f}, {"grab", 1.94f}, {"shoulder", 1.98f, 0.5f}});
+                s.show = {{"hurry", 0.06f}, {"hurry", 1.16f}, {"grab", 1.70f}, {"slap", 1.70f}, {"bolt-back", 1.80f}, {"bolt-home", 2.19f}, {"hurry", 2.32f}, {"hurry", 2.80f}, {"catch", 3.13f}, {"cover-off", 3.34f}, {"grab", 3.34f}, {"grab", 4.08f}, {"spring-out", 4.20f}, {"hurry", 4.82f}, {"grab", 5.02f}, {"slap", 5.02f}, {"carrier-out", 5.14f}, {"hurry", 5.45f}, {"hurry", 6.40f}, {"carrier-in", 6.66f}, {"bolt-home", 6.92f}, {"grab", 7.30f}, {"spring-in", 7.68f}, {"grab", 8.16f}, {"cover-on", 8.56f}, {"slap", 8.56f}, {"grab", 8.92f}, {"grab", 9.20f}, {"bolt-back", 9.32f}, {"bolt-home", 9.50f}, {"grab", 9.86f}, {"hurry", 9.90f}, {"shoulder", 10.10f}};
             } else if (id == "remington-870") {
                 // Shell after shell through the opening below. An empty one gets its first shell through the open side.
                 const float start = w.reload_start;
