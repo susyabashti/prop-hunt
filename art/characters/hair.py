@@ -264,7 +264,8 @@ def beard(H, eyes, n=600, chin=0.070, cheek=0.030, seed=5, width=0.0125, thick=0
     """A full beard: long under the chin, shorter toward the ears, hanging clear of the neck. chin, cheek = lengths in metres.
     area = a function of the head's sheet that says where, to grow the beard in parts."""
     S = skinpaint.Sheet(H.P, H.N, H.mask)
-    u, v = scatter(H, skinpaint.beard_area(S) * (0.60 + 0.40 * skinpaint.step(0.13, 0.20, S.w)) * (area(S) if area else 1), n, seed)
+    grows = skinpaint.beard_area(S, eyes)
+    u, v = scatter(H, grows * (0.60 + 0.40 * skinpaint.step(0.13, 0.20, S.w)) * (area(S) if area else 1), n, seed)
     w = np.abs(v - 0.5)
     rng = np.random.default_rng(seed)
     p, nr, *_ = H.at(u, v)
@@ -273,7 +274,13 @@ def beard(H, eyes, n=600, chin=0.070, cheek=0.030, seed=5, width=0.0125, thick=0
     d = np.stack([0.10 * np.sign(p[:, 0]) * (1 - front) - 1.2 * p[:, 0] * front, -0.18 - 0.85 * under * (0.4 + 0.6 * front), np.full(n, -1.0) + 0.25 * under], 1)
     d /= np.linalg.norm(d, axis=1, keepdims=True)
     L = (cheek + (chin - cheek) * front ** 1.2) * np.interp(u, [0.42, 0.55, 0.64, 0.73], [0.75, 0.95, 1.0, 0.80]) * rng.uniform(0.75, 1.12, n)
-    lay = thick * (0.35 + 0.65 * rng.random(n)) * (0.28 + 0.72 * front)
+    # short and thin where it begins, on the cheek and before the ear
+    y = np.clip(((1 - v) * S.res).astype(int), 0, S.res - 1), np.clip((u * S.res).astype(int), 0, S.res - 1)
+    full = skinpaint.step(0.35, 1.0, skinpaint.blur(grows.astype(np.float32), S.res / 110)[y]) * skinpaint.step(0.010, -0.050, p[:, 2] - eyes[2])
+    full = np.maximum(full, skinpaint.step(0.60, 0.95, front))
+    L = L * (0.40 + 0.60 * full)
+    width = width * (0.55 + 0.45 * full)
+    lay = thick * (0.35 + 0.65 * rng.random(n)) * (0.28 + 0.72 * front) * (0.45 + 0.55 * full)
     C, Nm = grow(H, u, v, d, L, 4, 0.55, 0.45, lay + 0.0015, curl=wave, seed=seed, jitter=0.09, stiff=0.8)
     Nm = Nm + np.array([0, -0.35, 0]) * np.linspace(0, 1, Nm.shape[1])[None, :, None]  # the loose ends face forward
     ok = (skinpaint.from_ear(C, eyes) > 1.10).all(1)

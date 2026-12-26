@@ -60,7 +60,7 @@ def pieces():
             return fit.frac(p, B, "lowerarm_l" if p[0] > 0 else "lowerarm_r") < 0.945
         return p[2] > w - 0.012
     bodyskin = skin.piece(shows, bare.painter(skin, look.SKIN["base"], look.SKIN["like"], **{k: look.SKIN[k] for k in ("red", "sun", "freckles")}, **look.BODY_SKIN,
-                                              marks=[dict(at=("u", 0.40, 82), side=1, size=0.138, picture=ink.barrel()), dict(at=("l", 0.36, 70), side=-1, size=0.092, picture=ink.hooks())],
+                                              marks=[dict(at=("u", 0.40, 82), side=1, size=0.138, picture=ink.barrel()), dict(at=("l", 0.36, 70), side=-1, size=0.092, picture=ink.weight())],
                                               scars=[(1, [("f", 0.30, 0.36), ("f", 0.36, 0.33), ("f", 0.43, 0.32)])]))
 
     o.cap(hat, p_cap)

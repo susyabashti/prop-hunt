@@ -1,6 +1,6 @@
-"""The Strongman's tattoos, drawn here: a barrel with a star, bound with rope, and two crossed hand hooks."""
+"""The Strongman's tattoos, drawn here: a barrel with a star, bound with rope, and an iron weight with a star."""
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageDraw
 
 from tattoo import done, rope, star
 
@@ -37,30 +37,36 @@ def barrel():
     return done(im)
 
 
-def hooks():
+def weight():
+    """An iron ball weight with a star, its handle bound with cord. One closed, round shape: tattoos are seen small, blurred and from
+    every side, so nothing here crosses, and no line ends in a hook."""
     im = Image.new("L", (N, N), 0)
-    for k in (1, -1):
-        one = Image.new("L", (N, N), 0)
-        d = ImageDraw.Draw(one)
-        d.rounded_rectangle((372, 120, 652, 196), 36, fill=90, outline=255, width=13)
-        for x in range(412, 640, 34):
-            d.line([(x, 130), (x - 12, 186)], fill=230, width=6)
-        d.line([(512, 196), (512, 640)], fill=255, width=40)
-        d.line([(506, 210), (506, 630)], fill=60, width=9)
-        t = np.linspace(np.pi, -0.35, 60)
-        P = [(642 + 130 * np.cos(a), 640 + 130 * np.sin(a)) for a in t]
-        for i in range(len(P) - 1):
-            d.line(P[i:i + 2], fill=255, width=int(40 - 26 * i / len(P)))
-        d.ellipse((492, 620, 532, 660), fill=255)
-        one = one.rotate(k * 34, Image.BICUBIC, center=(512, 512))
-        if k < 0:
-            cut = one.filter(ImageFilter.MaxFilter(21)).point(lambda v: 255 if v > 60 else 0)
-            im.paste(0, mask=cut)
-        im = Image.fromarray(np.maximum(np.asarray(im), np.asarray(one)))
-    star(ImageDraw.Draw(im), 512, 900, 62, 255)
+    d = ImageDraw.Draw(im)
+    t = np.linspace(np.radians(118), np.radians(422), 120)  # the ball stands on a flat foot
+    ball = np.stack([512 + 316 * np.cos(t), 612 + 316 * np.sin(t)], 1)
+    foot = 612 + 316 * np.sin(np.radians(62))
+    u = np.linspace(np.pi, 2 * np.pi, 60)  # the handle, one thick bow
+    q = np.sign(np.cos(u)) * np.abs(np.cos(u)) ** 0.62
+    bow = np.stack([512 + 200 * q, 372 + 252 * -np.abs(np.sin(u)) ** 0.62], 1)
+    line = [(312, 470)] + [tuple(k) for k in bow] + [(712, 470)]
+    d.line(line, fill=255, width=104, joint="curve")
+    d.line(line, fill=70, width=76, joint="curve")
+    for k in range(6, 55, 4):  # cord
+        c, e = bow[k], bow[min(k + 2, 59)] - bow[k - 2]
+        e = e / np.linalg.norm(e)
+        n = np.array([-e[1], e[0]])
+        d.line([tuple(c + n * 42 - e * 9), tuple(c - n * 42 + e * 9)], fill=240, width=9)
+    d.polygon([tuple(k) for k in ball], fill=120)
+    for y in np.arange(foot - 14, 330, -17):  # round, by short strokes that get longer toward the edge in the shade
+        w = np.sqrt(max(316 ** 2 - (y - 612) ** 2, 0))
+        d.line([(512 + w, y), (512 + w - 46 - 70 * np.sin((y - 296) / 620 * np.pi), y - 10)], fill=225, width=8)
+        d.line([(512 - w, y), (512 - w + 34, y - 6)], fill=205, width=7)
+    d.line([tuple(k) for k in ball] + [tuple(ball[0])], fill=255, width=22, joint="curve")
+    d.ellipse((512 - 196, 612 - 196, 512 + 196, 612 + 196), fill=0, outline=255, width=14)
+    star(d, 512, 620, 168, 255)
     return done(im)
 
 
 if __name__ == "__main__":
     import sys
-    Image.fromarray((np.hstack([barrel(), hooks()]) * -255 + 255).astype(np.uint8)).save(sys.argv[1])
+    Image.fromarray((np.hstack([barrel(), weight()]) * -255 + 255).astype(np.uint8)).save(sys.argv[1])

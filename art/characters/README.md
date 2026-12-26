@@ -120,8 +120,9 @@ named there gets none. No light goes into the colour, only the slightly darker l
 4. `sheets.py`: `pieces()` turns the cloth into light game meshes with panels, and one `p_…` function per material
    paints it. Keep the sum below 40,000 triangles: about 10,500 for the head, 7,500 for hair, 2,500 for gloves
    and the rest for clothes.
-   A Hunter with a covered face can add three things: `COVER(H, x)` names the points of the head that nobody sees, so
-   they cost no triangles; `CALM(H)` says how much of each expression is left at every point, so a cheek does not
+   Look at every tattoo and emblem at 18 to 60 pixels and turned as well: nothing in it may cross or hook.
+   A Hunter with a covered face can add four things: `COVER(H, x)` names the points of the head that nobody sees, so
+   they cost no triangles; `TUCK(H, x)` presses the skin behind the edge of an opening in; `CALM(H)` says how much of each expression is left at every point, so a cheek does not
    push through a mask; `MOVES` lists the sheets that stretch with the face, such as a balaclava.
 5. `__init__.py`: `NAME`, `STAND`, `GROUND` (how high the soles lift the feet), `WAYS` and `PICKED`.
 6. `build.py <id> --size 1024 --fast`, look from every side and from above, repeat. Look again with a weapon at the

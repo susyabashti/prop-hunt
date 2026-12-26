@@ -28,11 +28,13 @@ def pieces():
     out = []
 
     # ---- neckerchief first: the shirt has to stay under it
-    x, F = scarf["x"], scarf["F"]
-    x, _ = fit.tuck(x, F, vest, 0.0045, 0.05)
+    x, F = seated(scarf, vest, np.array([0, neck[1] - 0.018])), scarf["F"]
+    front = np.abs(scarf["theta"] - np.pi) > np.radians(100)  # the rest already lies as it should
+    x, _ = fit.tuck(x, F, vest, 0.0045, 0.05, front)
     edge = cKDTree(vest["x"][c.border(vest["F"], len(vest["x"])) > 0]).query(x)[0]
     x = c.relax(x, F, 12, 0.5, hold=step(0.010, 0.024, edge))  # no torn step where it slips under the leather
-    x, k = fit.tuck(x, F, vest, 0.0045, 0.05)
+    x, _ = fit.tuck(x, F, vest, 0.0045, 0.05, front)
+    k = fit.tuck(x, F, vest, 0.0045, 0.05)[1]
     F = F[~sew.hidden(F, (k > 0) & (edge > 0.018))]
     tied = c.compact(x, F, scarf["theta"], scarf["q"], scarf["rest"])
 
@@ -114,7 +116,8 @@ def pieces():
     b = c.border(T, len(y)) > 0
     lab = a.tidy(lab, T)
     out.append(a.Piece("vest", y, T, hv, lab, p_vest, 1.15, W=wv))
-    e = sew.rim(y, T, N, 0.0045)
+    N = sew.blend(y, N, 0.012)  # at the sharp corner beside the neck too
+    e = sew.rim(y, T, N / np.linalg.norm(N, axis=1, keepdims=True), 0.0045)
     out.append(a.Piece("vest edge", *e, a.hi(e[0], e[1]), np.zeros(len(a.tris(e[1])), int), lambda t: p_edge(t), 0.7, W=sew.nearest(y, e[0], wv)[0]))
 
     # ---- neckerchief
@@ -225,6 +228,44 @@ def pieces():
     # ---- gloves on their own sheet
     hand = sew.glove(gloves, B, p_glove)
     return H, B, out, [hand]
+
+
+def seated(scarf, vest, centre, deep=0.020):
+    """The neckerchief round the nape and over the shoulders goes on under the leather, so no gap opens between the two."""
+    turn = lambda p: np.arctan2(p[..., 0] - centre[0], p[..., 1] - centre[1])  # 0 at the nape
+    y = scarf["x"].reshape(-1, int((scarf["q"] == 0).sum()), 3).copy()
+    v, F = vest["x"], vest["F"]
+    rim = v[c.border(F, len(v)) > 0]
+    rim = rim[np.hypot(*(rim[:, :2] - centre).T) < 0.150]
+    rim = rim[rim[:, 2] > y[0, :, 2].max() - 0.075]
+    b = np.radians(np.arange(-116, 117, 2.0))
+    near = np.exp(-((turn(rim)[None] - b[:, None]) / 0.06) ** 2) + 1e-9
+    edge = near @ rim / near.sum(1, keepdims=True)
+    tree, N = cKDTree(v), c.normals(v, F)
+    goal = []
+    for p in edge:  # just under the neckline, then a step on under the leather, away from the edge
+        i = tree.query_ball_point(p, 0.030)
+        d = v[i].mean(0) - p
+        d /= np.linalg.norm(d)
+        n = N[i].mean(0)
+        n -= d * (n @ d)
+        n /= np.linalg.norm(n)
+        q = p + d * deep
+        j = tree.query(q, k=4)[1]
+        goal.append((p - n * 0.0065 - d * 0.001, q - n * ((q - v[j].mean(0)) @ n + 0.0065)))
+    goal = np.array(goal)
+    for _ in range(6):
+        goal[1:-1] = (goal[:-2] + 2 * goal[1:-1] + goal[2:]) / 4
+    first = int(len(y) * 0.40)  # the roll above stays as it fell
+    t = turn(y[-1])
+    under, end = (np.stack([np.interp(t, b, goal[:, j, k]) for k in range(3)], 1) for j in (0, 1))
+    s = np.linspace(0, 1, len(y) - first)[:, None, None]
+    way = np.where(s < 0.5, y[first] + (under - y[first]) * 2 * s, under + (end - under) * (2 * s - 1))
+    y[first:] += (way - y[first:]) * step(np.radians(116), np.radians(100), np.abs(t))[None, :, None]
+    y = y.reshape(-1, 3)
+    # where it dives under the leather, on top of the shoulder, it lies smooth
+    calm = np.interp(np.degrees(np.abs(turn(y))), [0, 80, 112, 128], [0.4, 1, 1, 0])
+    return c.relax(y, scarf["F"], 12, 0.5, hold=1 - calm)
 
 
 def under_belt(x, F, belt, start):

@@ -127,16 +127,23 @@ def balaclava(H, weights):
     return out
 
 
+def angles(H, x):
+    """Points of the head as angles, the way the openings are drawn."""
+    d = x - (H.joint("l-eye") + H.joint("r-eye")) / 2 - (0, 0.095, 0.010)
+    return np.stack([np.arctan2(d[:, 0], -d[:, 1]), np.arctan2(d[:, 2], np.hypot(d[:, 0], d[:, 1]))], 1)
+
+
+def away(H, x):
+    """Metres to the nearest edge of an opening."""
+    p = angles(H, x)
+    return np.min([np.linalg.norm(p - q, axis=1) for h in openings(H) for q in h], 0) * K
+
+
 def seen(H, x, more=0.0):
     """Which points of the head show in the openings. more = metres around them that count too."""
-    d = x - (H.joint("l-eye") + H.joint("r-eye")) / 2 - (0, 0.095, 0.010)
-    p = np.stack([np.arctan2(d[:, 0], -d[:, 1]), np.arctan2(d[:, 2], np.hypot(d[:, 0], d[:, 1]))], 1)
-    ok = np.zeros(len(x), bool)
-    for h in openings(H):
-        ok |= shell.inside(p, h)
-        if more > 0:
-            ok |= np.min([np.linalg.norm(p - q, axis=1) for q in h], 0) < more / K
-    return ok
+    p = angles(H, x)
+    ok = np.any([shell.inside(p, h) for h in openings(H)], 0)
+    return ok | (away(H, x) < more) if more > 0 else ok
 
 
 def cover(H, x):
@@ -144,8 +151,21 @@ def cover(H, x):
     eyes = (H.joint("l-eye") + H.joint("r-eye")) / 2
     d = x - eyes - (0, 0.095, 0.010)
     az, el = np.arctan2(d[:, 0], -d[:, 1]), np.degrees(np.arctan2(d[:, 2], np.hypot(d[:, 0], d[:, 1])))
-    under = (np.abs(d[:, 0]) < 0.12) & (x[:, 2] > eyes[2] - np.interp(np.abs(np.degrees(az)), [0, 60, 100, 180], [0.166, 0.130, 0.100, 0.078]))
-    return under & ~seen(H, x, 0.009)
+    under = (np.abs(d[:, 0]) < 0.12) & (x[:, 2] > eyes[2] - np.interp(np.abs(np.degrees(az)), [0, 60, 100, 180], [0.188, 0.142, 0.100, 0.078]))
+    return under & ~seen(H, x, 0.0055)  # any more would come through the wool when his face moves
+
+
+def tuck(H, x):
+    """Press the skin behind the edge of the openings in, away from the wool."""
+    d = x - (H.joint("l-eye") + H.joint("r-eye")) / 2 - (0, 0.095, 0.010)
+    near = step(0.0030, 0.0055, np.where(seen(H, x), 0, away(H, x))) * (np.abs(d[:, 0]) < 0.10) * (d[:, 1] < 0) * (d[:, 2] > -0.155)
+    return x - d / np.linalg.norm(d, axis=1, keepdims=True) * 0.0035 * near[:, None]
+
+
+def calm(H, x=None):
+    """How far each point follows the face. The wool holds the skin at the edge of the openings, or skin comes through when he talks."""
+    x = H.x if x is None else x
+    return 0.25 + 0.75 * step(0.001, 0.010, np.where(seen(H, x), away(H, x), 0))
 
 
 # ---------------------------------------------------------------- the deerstalker

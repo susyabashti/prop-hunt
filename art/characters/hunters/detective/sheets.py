@@ -20,7 +20,7 @@ from skinpaint import step
 
 BLUE, CANVAS, WEB, BRASS, STEEL, DARK = "#5f7f9f", "#5d4a34", "#3f3427", "#b08a48", "#83868a", "#34322f"
 SLEEVE = [(0.002, -0.004), (0.007, 0.0016), (0.004, 0.0060), (-0.010, 0.0074), (-0.030, 0.0072), (-0.044, 0.0056), (-0.0445, 0.0006)]
-COVER, MOVES = headgear.cover, ("balaclava",)  # the skin under the wool, and what moves with his face
+COVER, TUCK, CALM, MOVES = headgear.cover, headgear.tuck, headgear.calm, ("balaclava",)  # the skin under the wool, how it lies and moves there, and what moves with it
 
 
 def pieces():
