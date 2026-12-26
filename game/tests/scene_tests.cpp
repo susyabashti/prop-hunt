@@ -76,6 +76,7 @@ void shows_the_match(Team team, bool finished) {
     const size_t still = scene.still_count();
     for (size_t i = still; i < instances; ++i) CHECK(scene.instances[i].moves && !scene.instances[i].shown, "instance %zu is showing before the match", i);
 
+    CHECK(std::any_of(scene.instances.begin(), scene.instances.end(), [](const Instance& i) { return i.cloth && !i.moves; }) && !scene.cloth.empty(), "the village's awnings hang stiff");
     const Clutter& clutter = show->clutter();
     CHECK(clutter.size() > 100, "%d small things", clutter.size());
     std::vector<Pose> before;
@@ -101,11 +102,13 @@ void shows_the_match(Team team, bool finished) {
     };
     const Painting *first = nullptr, *second = nullptr;
 
-    int frames = 0, pictures = 0, most_hunters = 0, armed = 0;
+    int frames = 0, pictures = 0, most_hunters = 0, armed = 0, swings = 0;
     int waiting = 0, fidgeting = 0;
     float3 muzzle;
     const bool played = rehearse(content.folder, MapId::kVillage, team, scene, *show, [&](const Session& s, const char* picture) {
         ++frames;
+        swings += !scene.brushes.empty();
+        CHECK(scene.brushes.size() < 200, "%zu swings of cloth", scene.brushes.size());
         pictures += picture != nullptr;
         if (finished && s.hud().hunter.waiting_to_start && s.me().team == Team::kHunters)
             for (const Puppet& p : scene.puppets) {
@@ -177,6 +180,7 @@ void shows_the_match(Team team, bool finished) {
     CHECK(scene.instances.size() == instances && scene.meshes.size() == meshes, "the scene grew while playing");
     CHECK(frames > 3000 && pictures > 10, "%d frames, %d pictures", frames, pictures);
     CHECK(most_hunters == (team == Team::kHunters ? 3 : 4), "%d Hunters at most", most_hunters);
+    CHECK(swings > 0, "nobody brushed any cloth");
     CHECK((armed > 20) == (team == Team::kHunters), "armed in %d frames", armed);
 }
 

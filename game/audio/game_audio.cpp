@@ -45,6 +45,12 @@ void GameAudio::set_levels(const Settings& s, float beds, float music) {
     set(Bus::kTalk, all * slider(s.voices, kUsual.voices));
 }
 
+float GameAudio::room_for_words(float seconds) {
+    // Down fast, up slowly, or the music would rise between any two lines.
+    quiet_ += ((reading ? 0.35f : 1.f) - quiet_) * (1 - exp(-seconds * (reading ? 10.f : 1.5f)));
+    return min(hush_, quiet_);
+}
+
 void GameAudio::leave_match() {
     if (playing_) match_.end();
     playing_ = false;
@@ -54,7 +60,7 @@ void GameAudio::in_menus(const Settings& settings, float seconds) {
     leave_match();
     testing_ = max(0, testing_ - seconds);
     // Music makes room for the test whistle.
-    set_levels(settings, 1, min(hush_, testing_ > 0 ? 0.25f : 1));
+    set_levels(settings, 1, min(room_for_words(seconds), testing_ > 0 ? 0.25f : 1));
     voices_.listen(ears_of(settings, {}, 0, 0), nullptr, seconds);
     music_.update(Music::Scene::kMenu, 0);
 }
@@ -85,7 +91,7 @@ void GameAudio::in_match(const Settings& settings, const Session& session, float
     voices_.listen(ears_of(settings, c.at, c.yaw, c.pitch), &session.solids(), seconds);
     match_.soften_flashes = settings.soften_flashes;
     match_.update({session.hud(), session.events(), session.solids(), map_, c.at, c.yaw, c.pitch, session.own_number(), session.me().motion.position, session.frenzy()}, seconds);
-    set_levels(settings, match_.beds(), min(match_.music_level() * hush_, testing_ > 0 ? 0.25f : 1));
+    set_levels(settings, match_.beds(), min(match_.music_level() * room_for_words(seconds), testing_ > 0 ? 0.25f : 1));
 }
 
 void GameAudio::interface(const MenuSounds::Frame& frame, float seconds) {

@@ -56,7 +56,7 @@ void views_are_short_enough(const Map& map, const Solids& solids, const std::vec
         for (int i = 0; i < 48; ++i) {
             const float angle = 2 * kPi * float(i) / 48;
             RayHit hit;
-            far = std::max(far, solids.ray(p + float3(0, 1.62f, 0), {std::cos(angle), 0, std::sin(angle)}, 80, {}, hit) ? hit.distance : 80);
+            far = std::max(far, solids.ray(p + float3(0, 1.62f, 0), {ph::cos(angle), 0, ph::sin(angle)}, 80, {}, hit) ? hit.distance : 80);
         }
         furthest.push_back(far);
     }
@@ -82,7 +82,7 @@ void nobody_gets_stuck_or_out(const Map& map, const Solids& solids, const std::v
             for (int t = 0; t < kStepsPerSecond * 20; ++t) {
                 if (t % 45 == 0) yaw += random.range(-1.6f, 1.6f);
                 turn = turn_in_place(solids, ShapeId(form), turn, blend(turn, turned_by(yaw), 0.2f), {}, m.position);
-                const float3 wanted = float3(-std::sin(yaw), 0, -std::cos(yaw)) * gait.sprint;
+                const float3 wanted = float3(-ph::sin(yaw), 0, -ph::cos(yaw)) * gait.sprint;
                 m = walk(solids, ShapeId(form), turn, {}, m, wanted, random.next() < 0.02f, gait);
                 ++steps;
                 inside_walls += !solids.fits(ShapeId(form), {m.position, turn}, {}, 0.035f);  // Walking lets a ceiling brush 0.03 m of the top.
@@ -130,7 +130,7 @@ void nobody_can_hang_out_of_sight(const Map& map, const Solids& solids, const st
             for (int t = 0; t < kStepsPerSecond * 30; ++t) {
                 if (t % 30 == 0) yaw += random.range(-1.6f, 1.6f);
                 turn = turn_in_place(solids, ShapeId(form), turn, blend(turn, turned_by(yaw), 0.2f), {}, m.position);
-                m = walk(solids, ShapeId(form), turn, {}, m, float3(-std::sin(yaw), 0, -std::cos(yaw)) * gait.sprint, random.next() < 0.06f, gait);
+                m = walk(solids, ShapeId(form), turn, {}, m, float3(-ph::sin(yaw), 0, -ph::cos(yaw)) * gait.sprint, random.next() < 0.06f, gait);
                 if (m.grounded || random.next() > 0.06f) continue;
                 const Pose hold = find_hold(solids, ShapeId(form), {m.position, turn}, {});
                 std::vector<float3> parts;

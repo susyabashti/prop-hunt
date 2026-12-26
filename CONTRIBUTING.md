@@ -50,7 +50,8 @@ nonna --side hunter --map harbor --hunter-is nonna --finish ruby
 caught --moves caught'
 ```
 
-When it is done, fetch them:
+With `--seconds 5` a line films that long instead, 30 pictures for each second, and `--passer` lets a Prop run through.
+A run may take 30 minutes in all. When it is done, fetch them:
 
 ```bash
 gh api repos/susyabashti/prop-hunt/actions/runs/RUN/artifacts --jq '.artifacts[].id'

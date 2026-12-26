@@ -372,12 +372,12 @@ def drawers_in(k, w, h, d):
             knob(k, x, y, d / 2 - .022, .014)
 
 
-def post(k, w, h, d, s=None, body="hewn", ends="oak"):
+def post(k, w, h, d, s, body="hewn", ends="oak"):
     k.block((w, h, d), (0, h / 2, 0), body, .03, skip="-y", grain="y", wonk=.03)
     k.block((w + .07, .16, d + .07), (0, .08, 0), ends, .02, skip="-y", grain="x")
     k.block((w + .10, .09, d + .10), (0, h - .045, 0), ends, .02, grain="x")
-    for yaw in (0, 180):
-        with k.placed(yaw=yaw + 90):
+    for yaw in s["braces"]:
+        with k.placed(yaw=yaw):
             k.beam((0, h - .62, w * .3), (0, h - .06, w * .3 + .50), .11, .13, body, .02)
 
 

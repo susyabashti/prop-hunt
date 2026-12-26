@@ -34,6 +34,17 @@ inline float3 unpack_direction(uint32_t p) {
 inline uint32_t pack_tangent(float3 d, float side) { return (pack_direction(d) & ~1u) | (side < 0 ? 1u : 0u); }
 inline float tangent_side(uint32_t p) { return p & 1 ? -1.f : 1.f; }
 
+// How loose cloth hangs, see render/cloth.h, takes the place of the lowest bits of its tangent, which turn that by less
+// than 0.1 degrees. 8 bits for up to 2 metres, and one that says whether it hangs against a wall.
+inline uint32_t pack_slack(uint32_t tangent, float slack) {
+    const uint32_t s = uint32_t(clamp(abs(slack) * 127.5f, 0, 255) + 0.5f);
+    return (tangent & ~0x001F001Eu) | (s & 15) << 1 | (s >> 4) << 16 | (slack < 0 ? 1u << 20 : 0u);
+}
+inline float unpack_slack(uint32_t tangent) {
+    const float s = float((tangent >> 1 & 15) | (tangent >> 16 & 15) << 4) / 127.5f;
+    return tangent >> 20 & 1 ? -s : s;
+}
+
 // Numbers of 16 bits, as graphics chips store them. For values up to 65,000. Those under 0.00006 become 0.
 inline uint16_t pack_half(float v) {
     uint32_t b;

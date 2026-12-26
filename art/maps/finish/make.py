@@ -6,6 +6,7 @@ piece for each material in a square, so that the game can skip what is out of vi
 import importlib
 import os
 import sys
+import tempfile
 from collections import defaultdict
 
 import numpy as np
@@ -13,6 +14,7 @@ from scipy.spatial.transform import Rotation
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE)]
+import puddles  # noqa: E402
 from glb import Glb  # noqa: E402
 
 FINISH = dict(village="plaza", workshop="attic", harbor="pier")
@@ -35,11 +37,12 @@ TINTS = {"cobbles": (1.10, 1.03, .95), "cobbles:dark": (.80, .76, .74), "planks:
 PLAIN = {  # Colour, roughness, metal, and light given off.
     "glow": ("#ffcf86", .5, 0, ("#ffae4a", 5.0)), "pane": ("#2f4a63", .10, 0, None), "ember": ("#5a1e0c", .9, 0, ("#ff5a14", 3.0)), "flame": ("#ffb04a", .8, 0, ("#ff9430", 7.0)),
     "soot": ("#2b2522", .95, 0, None), "soil": ("#5b3f2c", .95, 0, None), "linen": ("#eee4cf", .9, 0, None), "crust": ("#c98a45", .75, 0, None), "cutwood": ("#d2a873", .85, 0, None),
-    "leafcore": ("#38502a", .9, 0, None), "dial": ("#efe2c4", .35, 0, None), "water": ("#3f8a8e", .04, 0, None), "sea": ("#2f7288", .16, 0, None), "puddle": ("#4a4438", .03, 0, None),"crushed ice": ("#dcebee", .35, 0, None),
+    "leafcore": ("#38502a", .9, 0, None), "dial": ("#efe2c4", .35, 0, None), "water": ("#3f8a8e", .04, 0, None), "sea": ("#2f7288", .16, 0, None), "crushed ice": ("#dcebee", .35, 0, None),
     "far:land": ("#8d8a5e", .95, 0, None), "far:roof": ("#bd7a58", .9, 0, None), "far:hill": ("#8f9a80", 1, 0, None), "far:haze": ("#a3adad", 1, 0, None)}
 
 
-def materials(g, sheets, used):
+def materials(g, sheets, used, wet):
+    """`wet` are the files for the puddles."""
     out = {}
     for name in sorted(used):
         sheet = "foliage" if name == "Grass" else name.split(":")[0]  # The game sways whatever is called Grass.
@@ -47,6 +50,8 @@ def materials(g, sheets, used):
             files = [f"{sheets}/{sheet}-{what}.webp" for what in ("colour", "normal", "orm")]
             more = dict(alphaMode="MASK", alphaCutoff=CUTOUTS[sheet], doubleSided=True) if sheet in CUTOUTS else {}
             out[name] = g.material(name, (*TINTS.get(name, (1, 1, 1)), 1), SHINY.get(name, 1), 1, files, **more)
+        elif name == "puddle":
+            out[name] = g.material(name, (1, 1, 1, puddles.HIDES), 1, 1, wet, alphaMode="BLEND")
         elif name == "fall":
             out[name] = g.material(name, (.80, .93, .92, .45), .05, 0, alphaMode="BLEND")
         elif name == "clear":  # Glass in a window. The sun shines through whatever is see-through.
@@ -93,7 +98,9 @@ def main(name, sheets, out):
             square = (f"at {floor}", *square[1:])
         groups[square, mat, bool(slack.any())].append((p - (0, floor, 0), n, uv, slack, t))
     g = Glb()
-    made = materials(g, sheets, {m for _, m, _ in groups} | {mat for wheel, *_ in f.mesh.wheels for mat in wheel.parts})
+    with tempfile.TemporaryDirectory() as folder:
+        wet = puddles.draw(f.mesh, sheets, f.wet, folder) if f.wet else None
+        made = materials(g, sheets, {m for _, m, _ in groups} | {mat for wheel, *_ in f.mesh.wheels for mat in wheel.parts}, wet)
     count, corners, per = 0, 0, defaultdict(int)
     for (square, mat, loose), pieces in sorted(groups.items(), key=lambda i: (str(i[0][0]), *i[0][1:])):
         p, n, t, uv, slack = joined(pieces)

@@ -31,15 +31,17 @@ The program is inside the app at `Contents/MacOS/A Fistful of Props`.
 | Option | What it does |
 | :--- | :--- |
 | `--screenshot out.png` | Draws one picture without a window. Add `--at 0..1` for the place along the camera tour and `--size 1920x1200` |
+| `--seconds 5` | With `--screenshot film.png`, films that long: 30 pictures for each second, `film-0000.jpg` and on |
+| `--passer wine-barrel --way 0,0,6,4,0,6` | With `--map`, puts a Prop at the first of these points. In a film it runs along the others after a second, and brushes the cloth it passes |
 | `--benchmark` | Times the camera tour without a window, or one turn on the spot with `--from-point`. Add `--report out.json`. `tools/benchmark.sh` wraps this |
 | `--display-test 8` | Runs the tour in a real window for 8 seconds and reports late frames. The window must stay visible |
 | `--input-test` | Sends key, mouse and resize events through the window, walks through the menus and checks the result |
-| `--play-test` | Clicks through the menus into a real match, moves about as a Prop and leaves again, in real time. The sound runs too, but only silence reaches the speakers |
+| `--play-test` | Clicks through the menus into a real match, moves about as a Prop and leaves again, in real time. The sound and the voice that reads the menus run too, but only silence reaches the speakers |
 | `--match-pictures folder --side prop` | Plays a fixed round without a window and saves pictures of it, as a `hunter` or a `prop`. Add `--no-hud` to leave out the interface, `--quick` to skip most of the frames in between, and `--hunter-is nonna`, `--gloves id`, `--finish id` or `--wear 0.4` to dress for it |
 | `--match-film folder --moves caught` | Films how a Hunter finds you, the replay of it and the last catch of the round, without a window: 30 pictures for each second. `--seed` picks another match, and `--map`, `--hunter-is`, `--gloves` and `--finish` work as above |
 | `--match-benchmark --side prop` | Times that round, and each part of it. It lists the frames a player would notice, and which other programs used the graphics chip meanwhile: one long piece of their work holds up a frame of ours, so repeat a run that they were in |
 | `--effects-pictures folder` | Saves a few moments of every effect: smoke, debris, splashes and the rest |
-| `--effects-benchmark` | Times the effects at their busiest, and fails if they are over their budget |
+| `--effects-benchmark` | Times the effects at their busiest, lists the slowest moments, and fails if they are over their budget |
 | `--hunters-check` | Draws the screen for choosing a Hunter with each of them on it, and checks that they are there. Add `--screenshots folder` to keep the pictures |
 | `--skins-check` | The same for Skins, with every weapon in finishes that there is no picture of |
 | `--weapon ak-47 --finish ruby` | Puts a finished weapon in your hands, in the window or with `--screenshot`. `--gloves`, `--wear`, `--pattern` and `--hunter-is` choose the rest |

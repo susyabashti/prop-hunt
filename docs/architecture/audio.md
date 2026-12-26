@@ -90,6 +90,24 @@ several happen in one frame, one is heard. `menu_sounds.cpp` turns that into a s
 around the player: a match is found, a friend comes in, something went wrong. A new button needs nothing. A
 new kind of widget calls `Ui::cue()`.
 
+## Menus read aloud
+
+With this option on, a voice says which screen is open, what has the focus or lies under the pointer, each new value,
+and what happens: in the lobby, during a match, and in the scores while they are held open. `game/ui/read_aloud.cpp`
+puts all of it in order, and `Interface::take_lines()` hands it over as text. The platform only has to speak it. On a
+Mac that is `platforms/macos/audio/system_voice`, with the voice of the system and, when VoiceOver is on, the voice
+and speed chosen there. VoiceOver also turns the option on when the game starts for the first time.
+
+- **Something new needs a name.** Buttons and links take theirs from their label. Everything else calls `Ui::name()`
+  right after it is drawn, and `Ui::value()` if it has one. A test moves through every screen and fails when something
+  stays silent.
+- **The voice says what the screen shows**, never more, so nobody learns more than the others by listening. Living
+  Props' forms are as secret as in the scores.
+- **Results wait for the last catch.** Before it the voice says only the headline, then who was caught, then the rest.
+- **What the player did cuts off what is being said.** Everything else waits its turn. For a Hunter it also waits until
+  a whistle is over, and the music makes room.
+- What changes with every step or shot stays silent: the aim point, hits, and what a Prop could copy.
+
 ## Once a frame
 
     audio.in_match(settings, session, seconds);   // Or in_menus(settings, seconds).

@@ -29,6 +29,7 @@ struct Game {
     float2 pixels = {1440, 900};
     std::vector<Request> asked;
     std::vector<Cue> heard;
+    std::vector<SpokenLine> said;
 
     Game() { ui.hunter_kinds = hunter_kinds; }
     void run(float seconds = 0.5f) {
@@ -37,6 +38,7 @@ struct Game {
             ui.update(kFrame, pixels, match.menu(), match.hud());
             for (const Request& r : ui.take_requests()) asked.push_back(r), match.answer(r, ui);
             if (const Cue c = ui.take_cue(); c != Cue::kNone) heard.push_back(c);
+            for (SpokenLine& l : ui.take_lines()) said.push_back(std::move(l));
         }
     }
     void point(float2 at) {
@@ -789,6 +791,272 @@ void teammates_can_be_muted() {
     CHECK(g.was_asked(Request::What::kMute) && g.match.menu().hunters[1].muted, "Maya's button in the lobby");
 }
 
+// All that was said since it was last asked, in one piece.
+std::string words(Game& g) {
+    std::string all;
+    for (const SpokenLine& l : std::exchange(g.said, {})) all += (all.empty() ? "" : " | ") + l.text;
+    return all;
+}
+
+void signs_become_words() {
+    const std::pair<const char*, const char*> lines[] = {
+        {"6 v 6, first to 4", "6 versus 6, first to 4"}, {"3 – 2", "3 to 2"}, {"85%", "85 percent"}, {"95°", "95 degrees"}, {"Hidden for 9:58", "Hidden for 9 minutes 58 seconds"}, {"in 1:00", "in 1 minute"}, {"“Hello”", "Hello"}, {"MP5: 30 rounds", "MP5: 30 rounds"}};
+    for (const auto& [shown, spoken] : lines) CHECK(for_the_ear(shown) == spoken, "'%s' sounds like '%s'", shown, for_the_ear(shown).c_str());
+    const std::pair<const char*, const char*> keys[] = {{"↑ ↓", "up and down"}, {"1 2 3", "1, 2 and 3"}, {"Esc", "Escape"}, {"Right stick", "Right stick"}, {"pad-cross", "Cross"}, {"/", "slash"}, {"L1 R1", "L1 and R1"}};
+    for (const auto& [shown, spoken] : keys) CHECK(spoken_key(shown) == spoken, "the key '%s' sounds like '%s'", shown, spoken_key(shown).c_str());
+}
+
+// Moving through a screen without seeing it: every single thing that can have the focus says what it is.
+void everything_says_what_it_is() {
+    std::string error;
+    const std::vector<Credit> credits = read_credits(PH_CONTENT, error);
+    int controls = 0;
+    for (const std::string& scene : SampleMatch::scenes()) {
+        Game g;
+        g.ui.credits = credits;
+        g.ui.settings.read_aloud = true;
+        g.open(scene.c_str());
+        const std::string first = words(g);
+        CHECK(first.size() > 8, "%s says only '%s' when it opens", scene.c_str(), first.c_str());
+        // Those of the keyboard and the controller, and with "Private match" and the lists open.
+        for (const Key by : {Key::kTab, Key::kDown, Key::kRight}) {
+            if (!g.ui.wants_pointer() || (by == Key::kTab && g.ui.screen() == Screen::kMatch)) continue;  // There it holds the scores open.
+            std::set<std::string> all;
+            for (int i = 0; i < 60; ++i) {
+                g.press(by);
+                const std::string now = words(g);
+                if (by == Key::kTab && scene != "problem") CHECK(!now.empty(), "%s: something is silent after '%s'", scene.c_str(), all.empty() ? "nothing" : all.rbegin()->c_str());
+                for (const char* bad : {"button", "switch", "slider", "list", ",", "."}) CHECK(!now.starts_with(bad), "%s has something without a name: '%s'", scene.c_str(), now.c_str());
+                CHECK(now.find(", ,") == std::string::npos && now.find("..") == std::string::npos && now.find("  ") == std::string::npos, "%s: '%s'", scene.c_str(), now.c_str());
+                if (by == Key::kTab && !now.empty() && !all.insert(now).second && i > 40) break;
+            }
+            controls += int(all.size());
+        }
+    }
+    CHECK(controls > 150, "only %d controls spoke", controls);
+}
+
+void only_who_wants_it_is_read_to() {
+    for (const std::string& scene : SampleMatch::scenes()) {
+        Game g;
+        g.open(scene.c_str());
+        g.press(Key::kTab), g.press(Key::kReturn), g.press(Key::kEscape);
+        g.ui.notify("Hello");
+        g.run(1);
+        CHECK(g.said.empty(), "%s: '%s'", scene.c_str(), words(g).c_str());
+    }
+}
+
+void menus_are_read_aloud() {
+    Game g;
+    g.ui.settings.read_aloud = true;
+    const auto after = [&g](Key k) { return words(g), g.press(k), words(g); };
+    const auto says = [&g](const std::string& now, const char* wanted) { CHECK(now == wanted, "'%s' instead of '%s'", now.c_str(), wanted); };
+    g.run(0.1f);
+    says(words(g), "A Fistful of Props. Main menu");
+    g.run(1);
+    says(words(g), "up and down: Move. Return: Select. P: Invite friends");
+    says(after(Key::kDown), "Play, button");
+    says(after(Key::kDown), "Loadout, button");
+    CHECK(g.said.empty(), "said twice");
+    g.run(2);
+    says(words(g), "");
+    // What the player does cuts off what is being said. The rest waits for its turn.
+    g.press(Key::kReturn);
+    g.run(1);
+    CHECK(g.said.size() == 3 && g.said[0].at_once && g.said[0].text == "Loadout" && !g.said[1].at_once && !g.said[2].at_once, "a screen, where it starts, and its keys");
+    CHECK(g.said[1].text.starts_with("MP5, chosen. SMG. ") && g.said[2].text.starts_with("1, 2, 3 and 4: Switch slot"), "'%s'", words(g).c_str());
+    CHECK(after(Key::k2).starts_with("Sidearms | Desert Eagle, chosen. Pistol. "), "another slot, and what is carried there");
+    CHECK(after(Key::k4).starts_with("Gloves | Ranch leathers, chosen. The Marshal’s own. "), "the gloves");
+    CHECK(after(Key::kLeft).starts_with("Shard, chosen. "), "another pair");
+    g.press(Key::kEscape);
+    g.ui.notify("Hello");
+    g.run(0.1f);
+    CHECK(words(g).find("Hello") != std::string::npos, "a message");
+
+    g.open("skins-gloves");
+    words(g);
+    says(after(Key::kH), "In your hands");
+    CHECK(after(Key::kLeft).starts_with("Maestro, not worn. "), "the pair on show");
+    says(after(Key::kReturn), "you are wearing these");
+    CHECK(after(Key::kPadL1).starts_with("Skins for Mallet"), "another page");
+
+    // A value that changes is said alone.
+    g.open("settings-graphics");
+    words(g);
+    for (int i = 0; i < 20 && (g.said.empty() || g.said.back().text != "HDR, on, switch. Brighter sun and glints on displays that support it"); ++i) g.press(Key::kTab);
+    says(after(Key::kLeft), "off");
+    says(after(Key::kDown), "Field of view, 95 degrees, slider");
+    says(after(Key::kRight), "97 degrees");
+    for (int i = 0; i < 5; ++i) g.press(Key::kUp);
+    says(after(Key::kLeft), "");  // It is the first already.
+    says(after(Key::kRight), "Balanced, 2 of 4");
+    says(after(Key::kDown), "Frame rate, Match display, 120, list");
+    says(after(Key::kReturn), "4 choices. Move up or down");
+    g.press(Key::kDown);
+    says(after(Key::kDown), "60, 2 of 4");
+    says(after(Key::kReturn), "Frame rate, 60, list");
+    says(after(Key::kE), "Controls, open, 2 of 6");
+
+    // The pointer reads what it rests on, but not everything on its way there.
+    g.point({900, 700}), g.run(1), words(g);
+    for (float y = 130; y < 540; y += 20) g.ui.handle({.what = InputEvent::What::kPointer, .at = {150, y}}), g.run(kFrame);
+    says(words(g), "");
+    g.run(0.5f);
+    says(words(g), "Credits, 6 of 6");
+
+    // Turning it off is the last thing said.
+    g.ui.show_settings(SettingsPage::kAccessibility);
+    g.run(1);
+    g.point({890, 725}), g.run(0.5f);
+    CHECK(words(g).ends_with("Read menus aloud, on, switch"), "its own switch");
+    says(after(Key::kMouseLeft), "Read menus aloud, off");
+    says(after(Key::kE), "");
+    g.point({150, 440}), g.press(Key::kMouseLeft), g.point({890, 725});
+    g.press(Key::kMouseLeft), g.run(0.5f);
+    says(words(g), "Read menus aloud, on, switch");
+}
+
+void typing_a_code_is_read_aloud() {
+    Game g;
+    g.ui.settings.read_aloud = true;
+    g.ui.open_friends(true);
+    g.run(1), words(g);
+    g.ui.enter_text("k"), g.run(0.1f);
+    CHECK(words(g) == "K", "a letter");
+    CHECK((g.press(Key::kDelete), words(g)) == "K, deleted", "and without it");
+    g.ui.enter_text(kCode), g.run(0.2f);
+    const std::string done = words(g);
+    CHECK(done == "The code is complete | Join, button" || done == "The code is complete", "'%s'", done.c_str());
+    g.open("friends-invite");
+    CHECK(words(g).find("K, 7, Q, F, then, 2, M, X, A, then") != std::string::npos, "the code to send");
+}
+
+void hunters_are_read_aloud() {
+    Game g;
+    g.ui.settings.read_aloud = true;
+    g.ui.profile.hunter = hunter_kinds[0].id;
+    g.open("hunters");
+    CHECK(words(g).starts_with("Choose your Hunter. All Hunters play the same."), "the screen");
+    for (size_t i = 1; i < hunter_kinds.size(); ++i) {
+        g.press(Key::kRight);
+        const HunterKind& h = hunter_kinds[i];
+        const std::string now = words(g);
+        CHECK(now.starts_with(h.name + ", " + place_of(int(i), int(hunter_kinds.size()))) && now.find(h.line) != std::string::npos && now.find(h.gloves) != std::string::npos, "'%s'", now.c_str());
+    }
+    g.press(Key::kReturn);
+    CHECK(words(g).starts_with("your Hunter, "), "choosing one");
+}
+
+void matches_are_read_aloud() {
+    const auto hears = [](Game& g, const char* wanted) {
+        const std::string now = words(g);
+        CHECK(now.find(wanted) != std::string::npos, "'%s' without '%s'", now.c_str(), wanted);
+    };
+    Game g;
+    g.ui.settings.read_aloud = true;
+    g.open("prop-hiding");
+    hears(g, "What will you be? 1, Wine barrel, chosen, Large, 180 health, Slow. 2, Amphora");
+    g.open("prop-popped");
+    hears(g, "You got popped. June found you as a cheese wheel.");
+    g.open("round-over");
+    hears(g, "Your team 3, other team 2. Last one standing: Ines, as a hay bale. Found by you. Swap sides. You hide next, in 5 seconds");
+    g.open("match-over");
+    hears(g, "Best hider: Kit. Hidden for 9 minutes 58 seconds");
+
+    // News, one at a time.
+    g.open("prop-hunt"), words(g);
+    HudState hud = g.match.hud();
+    const auto show = [&](float seconds) {
+        for (int i = 0; i < int(std::ceil(seconds / kFrame)); ++i) {
+            g.ui.update(kFrame, g.pixels, g.match.menu(), hud);
+            for (SpokenLine& l : g.ui.take_lines()) g.said.push_back(std::move(l));
+        }
+    };
+    show(1), words(g);
+    hud.prop.locked = true, show(0.1f);
+    CHECK(words(g) == "Locked", "locking");
+    hud.prop.health -= 20, show(0.1f), hud.prop.health -= 25, show(1);
+    CHECK(words(g) == "Hit. 135 health left", "two shots are one line");
+    hud.prop.whistle_in = 5, show(0.1f), hud.prop.whistle_in = 4, show(0.1f);
+    CHECK(words(g) == "You whistle in 5 seconds", "once for each whistle");
+    hud.feed.insert(hud.feed.begin(), {HudFeedRow::What::kPoppedProp, "Maya", "Kit", find_form("amphora"), false, 0}), show(0.5f);
+    CHECK(words(g) == "Maya found Kit, an amphora. 5 hiding", "who was found, once");
+    hud.seconds_left = 60, show(0.1f);
+    CHECK(words(g) == "1 minute left", "the clock");
+    hud.reconnecting = true, show(0.5f);
+    CHECK(words(g) == "Finding the server again", "trouble");
+
+    // Your own replay waits for the end of what is being said, and names its key. What happens meanwhile comes after it.
+    g.open("prop-popped"), words(g);
+    const HudReplay replay = [] {
+        Game other;
+        other.open("prop-replay");
+        return other.match.hud().replay;
+    }();
+    hud = g.match.hud(), show(0.5f), words(g);
+    hud.replay = replay, show(0.5f);
+    hud.feed.insert(hud.feed.begin(), {HudFeedRow::What::kPoppedProp, "Maya", "Kit", find_form("amphora"), false, 0}), show(0.5f);
+    const bool cuts = std::any_of(g.said.begin(), g.said.end(), [](const SpokenLine& l) { return l.at_once; });
+    std::string now = words(g);
+    CHECK(now == "Replay. How June found you as a cheese wheel | Space: Skip" && !cuts, "a replay: '%s'", now.c_str());
+    hud.replay = {}, show(1), now = words(g);
+    CHECK(now.starts_with("Maya found Kit, an amphora.") && now.find("popped") == std::string::npos, "after the replay: '%s'", now.c_str());
+
+    // The last catch comes before the results. Nobody hears them early, or the headline twice.
+    for (const char* scene : {"round-over", "match-over"}) {
+        g.open("prop-popped"), words(g);
+        g.open(scene), words(g);
+        const HudState full = g.match.hud();
+        const std::string wins = "Your team " + std::to_string(full.my_wins);
+        hud = full, hud.stage = Stage::kHunt, show(0.5f), words(g);
+        hud = full, hud.results_age = -1, show(1), now = words(g);
+        CHECK(!now.empty() && now.find("Last one standing") == std::string::npos && now.find("Swap") == std::string::npos && now.find("Play again") == std::string::npos && now.find("Best hider") == std::string::npos, "%s, too early: '%s'", scene, now.c_str());
+        const std::string headline = now.substr(0, now.find_first_of(".!"));
+        hud.replay = replay, hud.replay.last_catch = true, show(1), now = words(g);
+        CHECK(now == "Last catch. June found you as a cheese wheel | Space: Skip", "%s, the last catch: '%s'", scene, now.c_str());
+        hud.replay = {}, hud.results_age = 0, show(1), now = words(g);
+        CHECK(now.find(full.stage == Stage::kRoundOver ? wins : "Best hider") != std::string::npos && now.find(headline) == std::string::npos, "%s, the results: '%s' after '%s'", scene, now.c_str(), headline.c_str());
+    }
+
+    // Holding the scores reads them, and letting go ends it.
+    g.open("hunter-hunt"), words(g);
+    g.ui.handle({.what = InputEvent::What::kPress, .key = Key::kTab}), g.run(0.5f);
+    const std::string table = words(g);
+    for (const HudPlayer& p : g.match.hud().players) CHECK(table.find((p.you ? "You" : p.name) + ", ") != std::string::npos, "%s is not in the scores", p.name.c_str());
+    g.ui.handle({.what = InputEvent::What::kRelease, .key = Key::kTab}), g.run(0.1f);
+    CHECK(g.said.size() == 1 && g.said[0].at_once && g.said[0].text.empty(), "quiet again");
+
+    // A Hunter listens for whistles, so whatever can wait does.
+    g.open("hunter-whistle"), words(g);
+    hud = g.match.hud(), show(0.5f), words(g);
+    g.ui.notify("Hello"), show(0.5f);
+    CHECK(g.said.empty(), "'%s' over a whistle", words(g).c_str());
+    hud.sounds.clear(), show(0.1f);
+    CHECK(words(g).ends_with("Otto shot a decoy | Hello"), "everything after it");
+}
+
+// What a Hunter hears is what a Hunter sees, even if the match were to hand over more by mistake.
+void hunters_never_hear_a_living_props_form() {
+    for (const char* scene : {"hunter-hiding", "hunter-hunt", "hunter-whistle", "hunter-frenzy", "scoreboard"}) {
+        Game g;
+        g.ui.settings.read_aloud = true;
+        g.open(scene), words(g);
+        HudState told = g.match.hud();
+        for (HudPlayer& p : told.players)
+            if (p.team == Team::kProps && p.alive) p.form = find_form("wine-barrel"), p.health = 17;
+        told.sounds.clear();
+        std::string all;
+        for (int i = 0; i < 240; ++i) {
+            if (i == 60) g.ui.handle({.what = InputEvent::What::kPress, .key = Key::kTab});
+            if (i == 120) told.round += 1;  // Everything is read again.
+            g.ui.update(kFrame, g.pixels, g.match.menu(), told);
+            for (const SpokenLine& l : g.ui.take_lines()) all += l.text + " | ";
+        }
+        CHECK(all.size() > 50 && all.find("barrel") == std::string::npos && all.find("17") == std::string::npos, "%s: '%s'", scene, all.c_str());
+    }
+}
+
 // Whatever others made comes with its licence, and all of it can be written on the screen.
 void licences_are_complete() {
     std::string error;
@@ -870,5 +1138,13 @@ int main() {
     licences_are_complete();
     quick_presses_count();
     actions_have_sounds();
+    signs_become_words();
+    everything_says_what_it_is();
+    only_who_wants_it_is_read_to();
+    menus_are_read_aloud();
+    typing_a_code_is_read_aloud();
+    hunters_are_read_aloud();
+    matches_are_read_aloud();
+    hunters_never_hear_a_living_props_form();
     return report();
 }

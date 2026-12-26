@@ -354,9 +354,9 @@
     {"shape": "box", "size": [0.3, 3.2, 1.4], "at": [18.25, 0.0, 0.75], "material": "stone"},
     {"shape": "box", "size": [0.06, 0.95, 5.8822], "at": [16.0, 1.7, 1.48], "turn": [-0.2145, 0.6738, 0.2145, 0.6738], "material": "metal", "seeThrough": true},
     {"shape": "box", "size": [0.2, 2.2, 0.2], "at": [13.0, 0.0, 7.0], "material": "wood"},
-    {"shape": "box", "size": [0.2, 2.2, 0.2], "at": [13.0, 0.0, 10.2], "material": "wood"},
+    {"shape": "box", "size": [0.2, 2.7, 0.2], "at": [13.0, 0.0, 10.2], "material": "wood"},
     {"shape": "box", "size": [0.2, 2.2, 0.2], "at": [17.4, 0.0, 7.0], "material": "wood"},
-    {"shape": "box", "size": [0.2, 2.2, 0.2], "at": [17.4, 0.0, 10.2], "material": "wood"},
+    {"shape": "box", "size": [0.2, 2.7, 0.2], "at": [17.4, 0.0, 10.2], "material": "wood"},
     {"shape": "box", "size": [5.2, 0.2, 4.3566], "at": [15.2, 2.4526, 8.5821], "turn": [-0.0806, 0.0, 0.0, 0.9967], "material": "ceramic"},
     {"shape": "box", "size": [3.6, 0.5, 0.7], "at": [15.2, 0.0, 9.95], "material": "wood"},
     {"shape": "box", "size": [1.4, 0.8, 0.8], "at": [14.9, 0.0, 5.8], "material": "wood"},
@@ -443,6 +443,8 @@
     {"shape": "box", "size": [44.0, 12.4, 0.7], "at": [0.0, -3.0, 19.35], "material": "stone", "seeThrough": true},
     {"shape": "box", "size": [4.0, 3.8, 5.0], "at": [-20.0, 5.6, -17.5], "material": "stone", "seeThrough": true},
     {"shape": "box", "size": [44.0, 11.4, 0.6], "at": [0.0, -2.0, 18.9], "material": "stone", "seeThrough": true},
+    {"shape": "box", "size": [0.5, 9.4, 21.0], "at": [-21.25, 0.0, -4.5], "material": "stone", "seeThrough": true},
+    {"shape": "box", "size": [0.5, 9.4, 10.0], "at": [21.25, 0.0, -5.0], "material": "stone", "seeThrough": true},
     {"shape": "box", "size": [11.5, 0.2, 8.6], "at": [-15.25, 5.9, 1.7], "material": "wood"}
   ],
   "spots": [
@@ -723,6 +725,8 @@
     {"at": [-15.0, -0.8, 1.2], "radius": 6, "colour": "#ffb45e", "strength": 1.0, "flicker": true},
     {"at": [-12.0, -0.8, 8.2], "radius": 6, "colour": "#ffb45e", "strength": 1.0, "flicker": true},
     {"at": [-3.0, -0.8, 4.2], "radius": 6, "colour": "#ffb45e", "strength": 1.0, "flicker": true},
-    {"at": [7.4, -0.8, 4.0], "radius": 6, "colour": "#ffb45e", "strength": 1.0, "flicker": true}
+    {"at": [7.4, -0.8, 4.0], "radius": 6, "colour": "#ffb45e", "strength": 1.0, "flicker": true},
+    {"at": [-16.5, 2.2, -7.8], "radius": 4.5, "colour": "#ffb45e", "strength": 1.0, "flicker": true},
+    {"at": [19.1, 2.0, -18.2], "radius": 4.5, "colour": "#ffb45e", "strength": 1.0, "flicker": true}
   ]
 }

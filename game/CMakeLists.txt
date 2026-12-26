@@ -33,6 +33,7 @@ add_library(game STATIC
   net/view.cpp
   play/aim_help.cpp
   play/armory.cpp
+  play/cloth_brushes.cpp
   play/clutter.cpp
   play/effects.cpp play/effects_stage.cpp
   play/guest_hands.cpp
@@ -90,11 +91,13 @@ add_library(game STATIC
   ui/interface.cpp
   ui/match_flow.cpp
   ui/menus.cpp
+  ui/read_aloud.cpp
   ui/replay.cpp
   ui/results.cpp
   ui/sample_match.cpp
   ui/settings.cpp
   ui/settings_screen.cpp
+  ui/spoken.cpp
   ui/ui.cpp)
 target_include_directories(game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 set_source_files_properties(ui/credits_page.cpp PROPERTIES COMPILE_DEFINITIONS PH_VERSION="${PROJECT_VERSION}")

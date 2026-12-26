@@ -39,6 +39,7 @@ inline float3 unpack_direction(uint p) { return octahedral_decode(unpack_snorm2x
 inline uint pack_direction(float3 d) { return pack_float_to_snorm2x16(octahedral_encode(d)); }
 inline uint pack_tangent(float3 d, uint side_bit) { return (pack_direction(d) & ~1u) | side_bit; }
 inline float tangent_side(uint p) { return p & 1 ? -1.f : 1.f; }
+inline float unpack_slack(uint p) { return float((p >> 1 & 15) | (p >> 16 & 15) << 4) / (p >> 20 & 1 ? -127.5f : 127.5f); }
 
 // A list of pictures that any surface can pick from.
 struct Picture {
