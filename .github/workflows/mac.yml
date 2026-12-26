@@ -27,7 +27,8 @@ jobs:
         # Standard machines, free for public repositories. Labels that end in -large or -xlarge cost money.
         # The game is for Apple silicon, but GitHub is often out of those machines and then cancels the job.
         include:
-          - {name: Apple silicon, machine: macos-26, chip: arm64}
+          - {name: Apple silicon, machine: xcode-27, chip: arm64}
+          - {name: Intel, machine: macos-26-intel, chip: x86_64}
     runs-on: ${{ matrix.machine }}
     timeout-minutes: 30
     steps:
