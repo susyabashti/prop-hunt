@@ -82,7 +82,7 @@ const toBench = change => { show(change); bench.hold(true); bench.onhold(true); 
 }
 
 // ---- weapons
-const HELD_BY = { mp5: 'nonna', 'm4a1-s': 'tinker', 'ak-47': 'harbormaster', 'remington-870': 'marshal', 'desert-eagle': 'detective', karambit: 'lookout', mallet: 'strongman' };
+const HELD_BY = { mp5: 'nonna', 'm4a1-s': 'tinker', 'ak-47': 'harbormaster', 'remington-870': 'marshal', 'desert-eagle': 'detective', 'glock-18': 'gatecrasher', karambit: 'lookout', mallet: 'strongman' };
 WEAPONS.forEach(w => {
   const a = make('a', '', `<img src="${shot('side-' + w.id)}" alt="">${w.name}`); a.href = '#' + w.id; a.style.setProperty('--mm', w.length); $('rack').append(a);
   const el = make('article', 'item'), box = make('div', 'stage'), info = make('div', 'info', `<div><h3>${w.name}</h3></div><p>${w.slot}. ${w.role}</p><dl><div><dt>How it handles</dt><dd>${w.feel}</dd></div><div><dt>Look for</dt><dd>${w.look}</dd></div><div><dt>In your hands</dt><dd>${w.works} Held here by ${hunter(HELD_BY[w.id]).name}.</dd></div></dl>`);

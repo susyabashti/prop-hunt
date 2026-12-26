@@ -1,0 +1,276 @@
+"""Glock 18, third generation, at true size: the selector at the back left of the slide, finger grooves,
+a light rail and a 19 round magazine."""
+import math
+
+import mapbox_earcut as earcut
+import numpy as np
+
+from kit import Part, Weapon, lathe, mirror_z, pin, plate, skin
+from parts import Ref, button, cartridge, limb, side_plate
+
+# The side photograph this was read from has the muzzle on the left: 10.9 pixels a millimetre, the bore on row 200
+# and the back of the grip in column 2245.
+PX = 1 / 10.9
+SLIDE_W = 12.75   # half the slide
+TOP = 10.4        # top of the slide above the bore
+
+
+def end_face(x, outline, way):
+    """A flat face across the gun at x, its (y, z) outline filled in, seen from the front (way 1) or the back (-1)."""
+    flat = np.array(outline, float)
+    tri = earcut.triangulate_float64(flat, np.array([len(flat)], np.uint32)).reshape(-1, 3)
+    faces = []
+    for a, c, d in tri:
+        p, q, r = flat[a], flat[c], flat[d]
+        turn = (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+        faces.append((int(a), int(c), int(d)) if turn * way > 0 else (int(a), int(d), int(c)))
+    part = Part()
+    part.add([(x, y, z) for y, z in outline], [(way, 0, 0)] * len(outline), faces, flat)
+    return part
+
+
+def glock18():
+    w = Weapon("glock-18", "Glock-18")
+    m = Ref(2245, 200, PX, flip=True)
+    X, Y = m.x, m.y
+
+    def pts(*p):
+        """Photo points, each with the radius of its corner in millimetres."""
+        return m(*p)
+
+    def mag_x(y):
+        """The middle of the magazine at a height: it leans 22 degrees."""
+        return 30.7 + (y + 113.8) * .40
+
+    # ---- slide: a box with a bevel along its top, grooves at the back, the port cut out on the right
+    b, W = -11.4, SLIDE_W
+
+    def station(x, groove=0.0, inset=0.0, top=TOP):
+        w_ = SLIDE_W - inset
+        half = [(b, w_ - .6 - groove), (b + .6, w_ - groove), (8.0, w_ - groove), (8.3, w_), (top - 1.0, w_ - .25), (top, w_ - 1.6)]
+        return [(x, y, z) for y, z in half] + [(x, y, -z) for y, z in half[::-1]]
+
+    grooves = [(25.2, 27.6), (30.9, 32.8), (35.2, 37.8), (40.9, 43.0), (45.9, 48.2), (51.2, 53.6)]
+    rear = [station(12.2, inset=.7, top=TOP - .5), station(12.9)]
+    for a, c in grooves:
+        rear += [station(a), station(a + .25, .55), station(c - .25, .55), station(c)]
+    port0, port1 = 88.8, 117.7
+    w.add("body", skin(rear + [station(port0)], 30, caps=(True, False)), group="slide")
+    front = [station(port1), station(125), station(193.5), station(196.4, inset=.2, top=TOP - .8), station(197.7, inset=.6, top=TOP - 2.0), station(198.3, inset=1.1, top=TOP - 3.0)]
+    w.add("body", skin(front, 30, caps=(False, True)), group="slide")
+
+    # Beside the port the slide goes on with the same outline, so it reads as one piece of steel: the low wall on
+    # the right, the whole left side and a strip of the top. The two faces that close the port are cut to match.
+    left = [(TOP, -(W - 1.6)), (TOP - 1.0, -(W - .25)), (8.3, -W), (8.0, -W), (b + .6, -W), (b, -(W - .6))]
+    low = [(b, W - .6), (b + .6, W), (-3.6, W), (-3.0, W - .8), (-3.0, 9.2)]
+    inner = [(-7.2, 9.2), (-7.2, -9.0), (7.2, -9.0), (7.2, -6.4), (TOP, -6.4)]
+    w.add("body", skin([[(x, y, z) for y, z in low + inner + left] for x in (port0, port1)], 30, caps=(False, False)), group="slide")
+    face = [(-3.6, W), (8.0, W), (8.3, W), (TOP - 1.0, W - .25), (TOP, W - 1.6)] + inner[::-1] + [(-3.0, 9.2), (-3.0, W - .8)]
+    for x, way in ((port0, 1), (port1, -1)):
+        w.add("body", end_face(x, face, way), group="slide")
+
+    # the plate that closes the back of the slide, and the striker behind it
+    def block(x0, x1, y0, y1, z0, z1, r=.5):
+        c = [(y0 + r, z0), (y1 - r, z0), (y1, z0 + r), (y1, z1 - r), (y1 - r, z1), (y0 + r, z1), (y0, z1 - r), (y0, z0 + r)]
+        return skin([[(x, y, z) for y, z in c] for x in (x0, x1)], 30)
+
+    w.add("dark", block(11.85, 12.6, -10.2, 3.4, -7.4, 7.4, 1.2), group="slide")
+    w.add("steel", block(11.6, 12.2, -6.4, -.6, -2.6, 2.6, 1.6), group="slide")
+
+    # the extractor: a steel claw lying in a slot cut behind the port, its hook over the rim of the round
+    slot = [(71.0, 1.1, 2.6), (73.0, 4.3, 1.2), (port0, 4.3, .2), (port0, -2.2, .2), (73.0, -2.2, 1.2), (71.0, .9, 2.6)]
+    w.add("dark", side_plate(slot, SLIDE_W, .05, 1, .02, sink=.6), group="slide")
+    claw = [(73.2, .9, 1.0), (74.6, 2.5, .5), (84.6, 2.5, .3), (86.4, 3.6, .3), (port0 + .3, 3.6, .2), (port0 + .3, -.9, .2), (74.6, -.9, .5), (73.2, .2, 1.0)]
+    w.add("steel", side_plate(claw, SLIDE_W, .35, 1, .22, sink=.6), group="slide")
+    w.mark("line", 1, [(78.6, 2.5), (78.6, -.9)], .45, depth=.35)
+
+    # ---- sights: a blade with a white dot in front, a notch with a white outline behind
+    w.add("dark", plate(pts((145, 90, .3), (168, 47, .5), (213, 47, .5), (232, 90, .3)), -1.75, 1.75, .35), group="slide")
+    fx = X(214)
+    w.add("bright", lathe([(fx - .3, 0), (fx - .3, .95, .1), (fx + .12, .95, .1), (fx + .12, 0)], (0, 12.4, 0), "x", seg=20), group="slide")
+    base = pts((1903, 90, .3), (1912, 62, .5), (2016, 62, .8), (2025, 90, .3))
+    w.add("dark", plate(base, -8.6, 8.6, .5), group="slide")
+    post = pts((1922, 66, .3), (1938, 40, .5), (1996, 40, .6), (2010, 66, .3))
+    for a, c in ((-8.2, -1.9), (1.9, 8.2)):
+        w.add("dark", plate(post, a, c, .45), group="slide")
+    nx = min(p[0] for p in post) + 1.0
+    for y0, y1, z0, z1 in ((11.9, 14.0, -3.0, -2.25), (11.9, 14.0, 2.25, 3.0), (11.9, 12.55, -2.25, 2.25)):
+        w.add("bright", block(nx - .35, nx + .25, y0, y1, z0, z1, .12), group="slide")
+
+    # ---- the selector on the back left of the slide, turned up for single shots
+    sx, sy = X(1926), Y(220)
+    boss = pts((1785, 92, 1), (2060, 92, 1), (2060, 310, .6), (1785, 310, .6))
+    w.add("body", side_plate(boss, SLIDE_W - .7, .72, -1, .3, sink=.6), group="slide")
+    disc = [(sx + 6.4 * math.cos(a), sy + 6.4 * math.sin(a), None) for a in np.linspace(0, 2 * math.pi, 40, endpoint=False)]
+    w.add("steel", side_plate(disc, SLIDE_W, .75, -1, .35, sink=1.0), group="selector")
+    lever = pts((1858, 118, .7), (1884, 106, .7), (1944, 208, .5), (1952, 270, .3), (1941, 292, .3), (1925, 270, .5), (1906, 226, .5))
+    w.add("steel", side_plate(lever, SLIDE_W + .6, 1.65, -1, .55, sink=.8), group="selector")
+    for px, py in ((1830, 122), (1766, 290), (1801, 290)):
+        w.add("steel", button(X(px), Y(py), SLIDE_W - .2, 1.15, -1, .55, .45, seg=16), group="slide")
+
+    # ---- markings: a house mark, the number and the calibre
+    w.mark("outline", -1, pts((214, 184, 0), (322, 184, 0), (332, 196, 0), (332, 268, 0), (322, 280, 0), (214, 280, 0), (204, 268, 0), (204, 196, 0)), .45, depth=.2)
+    w.mark("text", -1, "FOP", X(268), Y(232), 4.0, depth=.25)
+    w.mark("text", -1, "18", X(456), Y(232), 4.0, depth=.25)
+    w.mark("text", -1, "PROPVILLE", X(663), Y(232), 3.2, depth=.22)
+    w.mark("text", -1, "9x19", X(1030), Y(232), 3.6, depth=.22)
+    w.mark("text", 1, "FP 18507", X(1530), Y(262), 2.6, depth=.22)
+
+    # ---- barrel: the square hood that fills the port, then round to the muzzle. It tips as it unlocks, so it is its own part
+    w.add("steel", block(port0 + .45, port1 - .45, -7.0, TOP - .25, -8.7, SLIDE_W - 1.5, 1.1), group="barrel")
+    w.add("steel", block(93.0, 109.0, -12.6, -6.8, -4.8, 4.8, 1.6), group="barrel")  # the lug under the chamber
+    w.add("steel", lathe([(116.5, 0), (116.5, 7.1, .3), (176, 7.1, .5), (178.5, 6.15, .5), (199.8, 6.15, .55), (199.8, 4.6, .3), (168, 4.55, .2), (168, 0)], (0, 0, 0), "x", seg=36), group="barrel")
+    w.mark("text", "top", "9x19", 103, -1.5, 4.2, depth=.25, turn=180)
+    # the front of the slide lies over the muzzle, so the dark of the bore is shown just ahead of it
+    w.add("dark", lathe([(198.35, 0), (198.35, 4.5, .05), (198.45, 4.5, .05), (198.45, 0)], (0, 0, 0), "x", seg=28), group="barrel")
+    w.mark("text", 1, "FP 18507", 103, 4.2, 3.0, depth=.22)
+    w.mark("line", "top", [(91, 7.5), (115, 7.5)], .5, depth=.2)
+
+    # ---- recoil spring on its rod, seen when the slide is back
+    ry = -8.0
+    w.add("dark", lathe([(112, 0), (112, 2.0, .3), (198.6, 2.0, .5), (198.6, 0)], (0, ry, 0), "x", seg=14))
+    coil = [(130, 0), (130, 2.6, .2)]
+    for i in range(27):
+        x = 131 + i * 2.45
+        coil += [(x, 2.4, .2), (x + .6, 3.35, .35), (x + 1.2, 3.35, .35), (x + 1.8, 2.4, .2)]
+    coil += [(197.4, 2.4, .2), (197.4, 0)]
+    w.add("steel", lathe(coil, (0, ry, 0), "x", seg=12))
+    ring = [(198.45, 0), (198.45, 3.9, .1), (198.45, 3.9, .1), (198.45, 0)]
+    w.add("dark", lathe([(197.9, 0), (197.9, 3.9, .1), (198.42, 3.9, .1), (198.42, 2.3, .1), (198.42, 0)], (0, ry, 0), "x", seg=24), group="slide")
+
+    # ---- frame: the dust cover with its rail, cut as the real one is
+    def cover(x, low, slot=False, inset=0.0):
+        W = 13.6 - inset
+        groove_in = W - 1.9
+        half = [(-11.4, W - .7), (-12.2, W), (-18.0, W), (-19.0, groove_in), (-21.6, groove_in), (-22.6, W - .5), (max(low + 2.4, -23.2), W - .7), (low, W - 3.2)]
+        if slot:
+            half = half[:5] + [(-22.0, groove_in), (-23.0, groove_in - .3), (-23.4, W - 3.6)]
+        half = [(max(y, low), z) for y, z in half]
+        return [(x, y, z) for y, z in half] + [(x, y, -z) for y, z in half[::-1]]
+
+    cov = [cover(140.5, -27.4), cover(171.4, -27.0), cover(171.5, -27.0, True), cover(175.7, -27.0, True), cover(175.8, -27.0),
+           cover(190.0, -26.4), cover(193.6, -24.8, inset=.3), cover(196.0, -20.6, inset=.8), cover(197.0, -16.5, inset=1.4)]
+    w.add("furniture", skin(cov, 30))
+    upper = pts((715, 327, .6), (2105, 325, 1.2), (2128, 362, 2.4), (2112, 398, 1.2), (2046, 420, 4), (1990, 452, 6), (1965, 505, 6), (1700, 640, 2), (1420, 640, 2),
+                (1330, 540, 1), (1250, 532, 1), (1010, 505, 2), (715, 498, 1))
+    w.add("furniture", plate(upper, -14.95, 14.95, 2.2))
+
+    # trigger guard, square in front with ribs for a finger
+    outer = pts((770, 488, 2), (826, 502, 6), (862, 545, 6), (874, 620, 4), (868, 700, 2), (856, 770, 2), (849, 790, 2.5), (862, 815, 1.5), (1010, 818, 2), (1255, 822, 6), (1345, 800, 8),
+                (1420, 772, 4), (1470, 700, 2), (1440, 560, 2), (1330, 470, 2), (900, 470, 2))
+    hole = pts((930, 590, 6), (948, 540, 6), (1000, 506, 5), (1070, 508, 3), (1262, 530, 2), (1322, 556, 4), (1350, 610, 5), (1348, 690, 6), (1316, 742, 6), (1260, 766, 7),
+               (1030, 762, 6), (962, 735, 8), (932, 670, 8))
+    w.add("furniture", plate(outer, -6.3, 6.3, 2.0, holes=[hole]))
+    for i in range(7):
+        py = 592 + i * 25
+        px = float(np.interp(py, [590, 620, 700, 770], [873, 874, 868, 856]))
+        w.add("furniture", block(X(px) - .5, X(px) + .55, Y(py + 13), Y(py), -4.6, 4.6, .4))
+
+    # the grip: finger grooves in front, the hump of the back strap behind
+    grip = pts((1345, 420, 1), (2000, 400, 3), (1990, 452, 6), (1962, 510, 5), (1951, 560, 8), (1957, 606, 8), (1982, 700, 9), (2014, 800, 9), (2040, 862, 2), (2083, 942, 6), (2122, 1002, 8),
+               (2176, 1102, 9), (2218, 1202, 9), (2242, 1300, 5), (2244, 1345, 3), (2228, 1385, 3), (2186, 1424, 3), (2150, 1432, 1), (1722, 1434, 2), (1688, 1420, 2), (1652, 1380, 3),
+               (1631, 1340, 2), (1635, 1300, 2), (1624, 1262, 3), (1601, 1198, 3), (1562, 1162, 2), (1543, 1138, 2.5), (1550, 1098, 2), (1554, 1078, 2), (1546, 1058, 3), (1516, 1000, 3),
+               (1483, 980, 2), (1472, 952, 2), (1482, 916, 2), (1473, 880, 3), (1463, 840, 1.5), (1447, 818, 2), (1425, 782, 5), (1392, 770, 5), (1352, 700, 2))
+    w.add("furniture", plate(grip, -15.0, 15.0, 6.6, segs=5))
+    # the stippled panel on each side, standing a little proud, with a second one to the back strap
+    panel = pts((1612, 716, 1), (1700, 700, 1), (1858, 690, 2), (1884, 735, 3), (1960, 905, 4), (2048, 1062, 4), (2112, 1190, 3), (2128, 1288, 1), (1800, 1292, 1.5), (1762, 1222, 1),
+                (1702, 1055, 1), (1650, 905, 1), (1614, 760, 1))
+    for s in (1, -1):
+        w.add("grip", side_plate(panel, 15.0, .22, s, .2, sink=1.6))
+        w.mark("stipple", s, panel, .85, depth=.4)
+        w.mark("outline", s, panel, .35, depth=.25)
+        w.mark("outline", s, pts((1876, 1124, 0), (2004, 1124, 0), (2018, 1140, 0), (2018, 1200, 0), (2004, 1214, 0), (1876, 1214, 0), (1862, 1200, 0), (1862, 1140, 0)), .45, depth=.3)
+        w.mark("text", s, "FOP", X(1940), Y(1170), 3.6, depth=.3)
+        for q in (((1463, 843), (1523, 853), (1560, 937), (1487, 923)), ((1533, 1020), (1597, 1030), (1630, 1120), (1560, 1107)),
+                  ((1597, 1193), (1660, 1207), (1700, 1297), (1627, 1283))):
+            a, c, d, e = (np.array(p, float) for p in q)
+
+            def at(u, v):
+                top, low = a + (c - a) * u, e + (d - e) * u
+                return (*(top + (low - top) * v), 0)
+
+            for i in range(3):
+                for j in range(3):
+                    cell = [at((i + du) / 3, (j + dv) / 3) for du, dv in ((.12, .18), (.88, .18), (.88, .82), (.12, .82))]
+                    w.mark("panel", s, pts(*cell), depth=.8, soft=.2)
+        # the thumb's hollow above the panel
+        w.mark("panel", s, pts((1570, 594, 0), (1680, 580, 0), (1795, 592, 0), (1800, 622, 0), (1690, 640, 0), (1575, 624, 0)), depth=.16, soft=3.6)
+    # the back strap's texture coming round onto each side
+    edge_y = [800, 862, 942, 1002, 1102, 1202, 1300, 1345, 1400]
+    edge_x = [2014, 2040, 2083, 2122, 2176, 2218, 2242, 2244, 2215]
+    for py in range(866, 1390, 32):
+        back = float(np.interp(py, edge_y, edge_x))
+        for s in (1, -1):
+            w.mark("line", s, m((back - 66, py + 6), (back - 6, py - 4)), 1.15, depth=.7)
+    # ribs down the back strap
+    back_y, back_x = [800, 862, 942, 1002, 1102, 1202, 1300], [2014, 2040, 2083, 2122, 2176, 2218, 2242]
+    for i in range(12):
+        py = 868 + i * 37
+        px = float(np.interp(py, back_y, back_x))
+        w.add("grip", block(X(px) - .55, X(px) + 1.2, Y(py + 20), Y(py), -8.5, 8.5, .45))
+    w.add("dark", plate(pts((1735, 1420, .5), (2140, 1420, .5), (2140, 1437, .5), (1735, 1437, .5)), -12.6, 12.6, .3))
+
+    for s in (1, -1):
+        # pins through the frame
+        for px, py, r in ((1243, 372, 3.0), (1226, 452, 3.2)):
+            w.add("steel", button(X(px), Y(py), 14.95, r, s, .35, .3, seg=24))
+            w.mark("ring", s, X(px), Y(py), r - 1.0, depth=.25, width=.4)
+        w.add("dark", button(X(1905), Y(627), 14.7, 2.0, s, .4, .3, seg=20))
+        # the raised seat of the takedown tab and the tab with its grooves
+        w.add("furniture", side_plate(pts((836, 336, 1), (962, 336, 2), (1010, 448, 1), (880, 448, 2)), 14.9, .45, s, .3, sink=1.2))
+        w.add("steel", side_plate(pts((884, 338, .7), (920, 336, .7), (936, 396, .7), (900, 404, .7)), 15.2, 1.1, s, .5, sink=1.2))
+        for i in range(3):
+            y0 = 348 + i * 16
+            w.add("steel", side_plate(pts((887 + i * 3, y0, .2), (922 + i * 3, y0 - 2, .2), (924 + i * 3, y0 + 6, .2), (889 + i * 3, y0 + 8, .2)), 16.2, .45, s, .2, sink=.3))
+    w.mark("outline", 1, [(44.2, -15.2), (68.2, -15.2), (68.2, -23.0), (44.2, -23.0)], .45, depth=.3)
+    w.mark("text", 1, "MADE IN FISTFUL", 56, -17.4, 2.3, depth=.2)
+    w.mark("text", 1, "PROP WORKS, VILLAGE", 56, -20.8, 2.3, depth=.2)
+
+    # slide stop on the left, with its ridges and the fence below it
+    stop = pts((1478, 332, 1), (1560, 338, 2), (1590, 356, 2), (1586, 392, 2.5), (1556, 405, 1), (1500, 405, 2.5), (1476, 384, 1.5))
+    w.add("steel", side_plate(stop, 15.0, 1.7, -1, .7, sink=1.2), group="slide-stop")
+    for py in (355, 372, 388):
+        w.add("steel", side_plate(pts((1482, py, .2), (1582, py - 4, .2), (1582, py + 3, .2), (1482, py + 7, .2)), 16.6, .55, -1, .25, sink=.4), group="slide-stop")
+    w.add("furniture", side_plate(pts((1442, 404, 1), (1470, 418, 3), (1520, 424, 3), (1575, 420, 3), (1618, 400, 1), (1612, 446, 2), (1458, 448, 3)), 14.9, 1.3, -1, .8, sink=1.2))
+
+    # magazine catch behind the trigger guard
+    catch = pts((1446, 688, 1), (1512, 676, 1), (1546, 748, 1), (1478, 762, 1))
+    w.add("dark", side_plate(catch, 14.6, 2.2, -1, .7, sink=1.6), group="release")
+    for i in range(4):
+        dx = i * 16
+        w.add("dark", side_plate(pts((1456 + dx, 694 - dx * .18, .2), (1463 + dx, 693 - dx * .18, .2), (1490 + dx, 750 - dx * .2, .2), (1483 + dx, 751 - dx * .2, .2)), 16.4, .55, -1, .2, sink=.4), group="release")
+
+    w.add("dark", side_plate(catch, 14.9, .55, 1, .35, sink=1.4), group="release")
+
+    # ---- trigger, with its safety blade in the middle of its face
+    shoe = pts((1262, 520, 1), (1268, 565, 3), (1283, 615, 4), (1281, 665, 5), (1266, 710, 5), (1244, 742, 2), (1254, 752, 1.5), (1294, 744, 3), (1324, 700, 5), (1343, 645, 4),
+               (1350, 600, 2), (1340, 560, 2), (1326, 520, 1))
+    w.add("furniture", plate(shoe, -4.4, 4.4, 1.6), group="trigger")
+    blade = pts((1262, 590, .4), (1286, 620, 1), (1288, 664, 1), (1270, 712, 2), (1246, 744, .5), (1234, 736, 1), (1251, 700, 3), (1268, 655, 3))
+    w.add("steel", plate(blade, -1.15, 1.15, .5), group="trigger")
+
+    # ---- magazine: the box that leans with the grip, its floor plate with two more rounds, the top two on show
+    levels = []
+    for y in (-112.5, -70.0, -30.0, -14.0):
+        c = mag_x(y)
+        levels.append((c - 15.8, y + 4.0, c + 14.8, y - 4.0, 10.9))
+    w.add("magazine", limb(levels, power=7, seg=36), group="magazine")
+    floor = pts((1716, 1446, 1.5), (1800, 1456, 2), (2102, 1446, .5), (2134, 1456, 2), (2140, 1482, 1), (2136, 1572, 3), (2096, 1592, 3), (1860, 1668, 8), (1800, 1678, 4), (1752, 1662, 4),
+                (1730, 1622, 3), (1732, 1560, 3), (1716, 1500, 1))
+    w.add("magazine", plate(floor, -13.6, 13.6, 3.2), group="magazine")
+    for s in (1, -1):
+        w.mark("line", s, m((1736, 1470), (2130, 1466)), .55, depth=.35)
+        w.mark("dot", s, X(1855), Y(1528), 1.0, depth=.6)
+    for y in (-42.0, -55.0, -68.0, -81.0):  # holes down the back to count the rounds by
+        c = mag_x(y + 4.0)
+        w.add("dark", lathe([(c - 16.2, 0), (c - 16.2, 1.7, .2), (c - 15.0, 1.7, .2), (c - 15.0, 0)], (0, y + 4.0, 0), "x", seg=14), group="magazine")
+    for s in (1, -1):  # the lips that hold the top round
+        w.add("magazine", block(mag_x(-13) - 14.5, mag_x(-13) + 3.0, -15.0, -11.6, *sorted((s * 6.0, s * 10.2)), .7), group="magazine")
+    for i in range(2):
+        br, bl = cartridge(29.6, 19.15, 4.95, 4.82, 4.5, x=mag_x(-12) - 14.6, y=-11.8 - i * 6.6, z=(1.5, -1.5)[i], seg=24)
+        w.add("accent", br, group="rounds")
+        w.add("copper", bl, group="rounds")
+
+    w.sockets = dict(grip=(X(1850), Y(850), 0), support=(X(1830), Y(880), 0), muzzle=(200.0, 0, 0), eject=(103.0, 6.0, 12), magazine=(mag_x(-114), -116.0, 0),
+                     sight=(X(1975), Y(40), 0), trigger=(X(1270), Y(660), 0), slide=(X(1850), Y(120), 0), catch=(X(1530), Y(370), -16), selector=(sx, sy, -15))
+    return w

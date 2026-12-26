@@ -31,6 +31,11 @@ const float2 kAk47Pattern[] = {
     {0.00f, 0.75f}, {0.10f, 0.60f}, {0.10f, 0.35f}, {0.05f, 0.10f}, {-0.05f, -0.15f}, {0.00f, -0.20f},
 };
 // These two come back to rest between shots, or nearly so. Held in the right hand they twist to the right more than to the left.
+const float2 kGlockPattern[] = {
+    {1.20f, 0.10f}, {1.25f, -0.15f}, {1.30f, 0.30f}, {1.25f, 0.20f}, {1.15f, -0.25f}, {1.05f, -0.40f}, {0.95f, 0.05f}, {0.90f, 0.45f},
+    {0.85f, 0.35f}, {0.80f, -0.10f}, {0.75f, -0.50f}, {0.70f, -0.30f}, {0.70f, 0.20f}, {0.65f, 0.45f}, {0.65f, 0.10f}, {0.60f, -0.35f},
+    {0.60f, -0.20f}, {0.60f, 0.25f}, {0.60f, 0.15f},
+};
 const float2 kShotgunPattern[] = {{6.0f, 0.60f}, {5.7f, 0.25f}, {6.3f, 0.95f}, {6.0f, -0.10f}, {5.8f, 0.70f}, {6.2f, 0.35f}};
 const float2 kDesertEaglePattern[] = {{5.2f, 0.40f}, {5.5f, -0.20f}, {4.9f, 0.70f}, {5.7f, 0.10f}, {5.2f, -0.50f}, {4.7f, 0.60f}, {5.4f, -0.10f}};
 
@@ -68,6 +73,11 @@ const Weapon kWeapons[] = {
     {.id = "mallet", .name = "Workshop mallet", .kind = "Inspection tool", .slot = WeaponSlot::kMelee,
      .damage = 70, .far_damage = 70, .shots_per_minute = 75, .automatic = true, .draw = 0.35f, .air_spread = 0,
      .speed = 1.12f, .loudness = 0.25f, .swing_reach = 1.8f, .swing_radius = 0.3f, .swing_hits_after = 0.2f},
+    {.id = "glock-18", .name = "Glock-18", .kind = "Sidearm", .slot = WeaponSlot::kSidearm,
+     .damage = 24, .far_damage = 15, .near = 12, .far = 28, .shots_per_minute = 400, .magazine = 19,
+     .reload = 1.6f, .reload_empty = 2.25f, .fast_reload = 1.1f, .fast_reload_empty = 1.6f, .draw = 0.28f,
+     .hip_spread = 1.0f, .aimed_spread = 0.3f, .moving_spread = 0.8f, .shot_spread = 0.3f, .max_shot_spread = 1.8f,
+     .aim_time = 0.12f, .aimed_view = 0.86f, .kick_up = 1.2f, .pattern = kGlockPattern, .settle = 7, .speed = 1.09f, .aimed_speed = 0.88f, .loudness = 0.85f},
 };
 
 uint32_t scramble(uint32_t v) {

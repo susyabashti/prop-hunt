@@ -22,6 +22,7 @@ A gun loaded shell by shell has reload-start, reload for one shell, and reload-e
 for the first shell alone, which goes straight into the chamber. "ready" is when the player can act again. It has to fall where the
 match rules put it, and clips.py checks that. The clips for running and sliding are in running.py.
 """
+import copy
 import math
 
 from roster import fast
@@ -302,6 +303,44 @@ def deagle():
     return {**both(round_in, empty, .55, slide=home, safety=home, hammer=[(0, dict(pitch=34))]), **fast.deagle(), "fire": once, "fire-last": last, "draw": draw(.28), "inspect": look}
 
 
+def glock():
+    """The same handling as the Desert Eagle, which is how a Glock is really reloaded too, fitted to this pistol: a shorter
+    slide that takes the selector lever with it, a barrel that drops at its back as it unlocks, no hammer, a slide stop
+    that stands up while the slide is held open, and a magazine that leans 22 degrees."""
+    TRAVEL, LEAN, MIDDLE, BORE = .72, .40, (0, 63, -52), (0, 135, 96)
+    clips = {}
+    for name, clip in deagle().items():
+        clip = copy.deepcopy(clip)
+        parts = clip.get("parts", {})
+        parts.pop("hammer", None)
+        parts.pop("safety", None)
+        if "about" in clip:
+            clip["about"] = {k: v for k, v in clip["about"].items() if k not in ("hammer", "safety")}
+            if "trigger" in clip["about"]:
+                clip["about"]["trigger"] = (0, 106, -13)
+        if "magazine" in parts:
+            parts["magazine"] = [(t, dict(d, z=round(d["y"] * LEAN, 1)) if abs(d.get("x", 1)) <= 1 and d.get("y", 0) < 0 else d, *more) for t, d, *more in parts["magazine"]]
+        if "magazine" in clip.get("falls", {}):
+            clip["falls"]["magazine"] = dict(clip["falls"]["magazine"], out=(0, -1, -LEAN), well=96, middle=MIDDLE)
+        if "slide" in parts:
+            slide = [(t, {k: round(v * TRAVEL, 1) for k, v in d.items()}) for t, d, *_ in parts["slide"]]
+            parts["slide"] = parts["selector"] = slide
+            barrel = []
+            for (t, d), (u, e) in zip(slide, [*slide[1:], slide[-1]]):
+                a, b = d.get("z", 0), e.get("z", 0)
+                barrel.append((t, a))
+                barrel += sorted((t + (u - t) * (z - a) / (b - a), z) for z in (-3, -6) if min(a, b) < z < max(a, b))
+            parts["barrel"] = [(t, dict(z=max(z, -3), pitch=round(-2.4 * min(1, -z / 6), 2))) for t, z in barrel]
+            clip["about"] = dict(clip.get("about", {}), barrel=BORE)
+            held, let_go = dict(y=1.6), [t for t, what, *_ in clip.get("events", []) if what in ("slide-release", "slide-back")]
+            if slide[0][1].get("z", 0) < -30 and let_go:
+                parts["slide-stop"] = [(0, held), (let_go[0], held), (let_go[0] + .03, dict(y=0))]
+            elif name == "fire-last":
+                parts["slide-stop"] = [(0, {}), (.055, {}), (.075, held)]
+        clips[name] = clip
+    return clips
+
+
 def karambit():
     """The knife whirls round the index finger on its ring; the other fingers open to let it pass."""
     AWAY = [(0, dict(OFFSCREEN))]
@@ -344,6 +383,6 @@ def mallet():
     return dict(fire=swing, draw=draw_, inspect=look)
 
 
-MOVES = {"mallet": mallet(), "karambit": karambit(), "desert-eagle": deagle(), "remington-870": r870(), "mp5": mp5(), "ak-47": ak47(), "m4a1-s": m4a1s()}
+MOVES = {"mallet": mallet(), "karambit": karambit(), "desert-eagle": deagle(), "glock-18": glock(), "remington-870": r870(), "mp5": mp5(), "ak-47": ak47(), "m4a1-s": m4a1s()}
 for name, moves in MOVES.items():
     moves.update(running(name, "support" if "reload" in moves else None))

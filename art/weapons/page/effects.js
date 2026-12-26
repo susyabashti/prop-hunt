@@ -8,6 +8,7 @@ const SHOTS = {
   'm4a1-s': { flash: 0, smoke: .8, case: { len: .0447, r: .0048, neck: .0032, throw: [1.6, .9, -.4] } },
   'ak-47': { flash: .25, smoke: .5, case: { len: .0387, r: .00567, neck: .0043, throw: [1.7, 1.2, .6] } },
   'remington-870': { flash: .26, smoke: 2, case: { len: .070, r: .0102, shell: true, throw: [1.5, .8, -.1] } },
+  'glock-18': { flash: .15, smoke: .9, case: { len: .0192, r: .005, throw: [1.2, 1.8, -.2] } },
   'desert-eagle': { flash: .24, smoke: 1.5, case: { len: .0326, r: .00695, throw: [1.3, 2.0, -.2] } },
 };
 const LIFE = { flash: .05, smoke: 1.5, case: .9 };

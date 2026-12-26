@@ -131,6 +131,19 @@ HOLDS = {
         "magazine": dict(hand="left", at="magazine", shift=(6, -10, 0), rest=(0, -20, 72), palm=(-.35, .93, -.1), fingers=(-.45, .1, .88), over="safe", free=25, pose=dict(thumb=(0, -10, 10, 14, 18)), touch=dict(web=0)),
         "slide": dict(hand="left", at="slide", goes=(["slide", "safety"], [dict(z=-50), dict(z=-54)]), shift=(4, 14, 2), rest=(-2, -20, 88), palm=(.05, -.98, -.15), fingers=(-.93, -.05, .36), over="safe", free=25, touch=dict(web=0, heel=0, hollow=.3)),
     },
+    # thinner and more upright in the grip than the Desert Eagle, the stop for the slide far back above it
+    "glock-18": {
+        "support": dict(hand="left", at="support", shift=(28, 2, 4), rest=(-6, -20, 70), palm=(-.86, .12, -.5), fingers=(-.42, -.30, .86), over="grip", free=25,
+                        goals=dict(thumb=dict(to="trigger", shift=(18, 12, 0), within=8, facing=(-1, 0, 0), along=(-.1, .1, 1))), pose=dict(thumb=(0, -10, 10, 10, 12))),
+        # the same hand a little higher, the thumb down on the slide stop
+        "catch": dict(hand="left", at="support", shift=(28, 14, 2), rest=(-6, -20, 70), palm=(-.86, .12, -.5), fingers=(-.42, -.30, .86), over="grip", free=35,
+                      goals=dict(thumb=dict(to="catch", shift=(3, 2, 0), within=4, facing=(-1, 0, 0), along=(-.1, .3, 1))), pose=dict(thumb=(0, -10, 10, 10, 12)), touch=dict(web=0, heel=.3)),
+        "grip": trigger_hand((0, 29, -13), (16, 4, 30), (17, -15, 44), ring=(16, -16, 28), pinky=(16, -34, 22)),
+        "safe": beside(24, 24),
+        "pull": pull(),
+        "magazine": dict(hand="left", at="magazine", shift=(6, -10, 0), rest=(0, -20, 72), palm=(-.35, .93, -.1), fingers=(-.45, .1, .88), over="safe", free=25, pose=dict(thumb=(0, -10, 10, 14, 18)), touch=dict(web=0)),
+        "slide": dict(hand="left", at="slide", goes=(["slide", "selector"], [dict(z=-36), dict(z=-40)]), shift=(4, 13, 2), rest=(-2, -20, 88), palm=(.05, -.98, -.15), fingers=(-.93, -.05, .36), over="safe", free=25, touch=dict(web=0, heel=0, hollow=.3)),
+    },
     "karambit": {
         # reverse grip: the index finger goes through the ring and the blade comes out by the little finger
         "grip": dict(hand="right", at="ring", rest=(-24, -30, 106), palm=(0, -.61, .79), fingers=(.88, -.38, -.29), free=25,
