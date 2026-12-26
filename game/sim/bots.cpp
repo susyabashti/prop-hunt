@@ -299,7 +299,7 @@ void Bot::hunt(const Match& match, const Actor& me, Input& in) {
             if (score > best && distance < 24) best = score, target_ = id;
         }
         if (target_) {
-            next_check_ = match.now() + Tick(ticks((5.f + random() * 10) * (1.5f - skill_)));
+            next_check_ = match.now() + Tick(ticks((6.f + random() * 12) * (1.5f - skill_)));
             target_since_ = facing_since_ = match.now();
             shots_at_target_ = 0;
             kneels_ = random() < 0.5f;
