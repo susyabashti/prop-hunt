@@ -38,6 +38,8 @@ void look_through(const Actor& me, const std::array<HudWeapon, kWeaponSlots>& sk
     h.reload_done = reload_done(me);
     h.aim = me.aim;
     h.spread_degrees = spread_now(me);
+    h.selector = me.weapon().full_auto > 0;
+    h.full_auto = h.selector && fires_on(me);
     h.inspecting = me.inspect_for > 0;
     // Fully white at first, then clearing.
     h.blinded = me.blind > 0 ? saturate(me.blind / max(0.6f * me.blind_from, 0.01f)) : 0;

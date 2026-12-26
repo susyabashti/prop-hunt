@@ -63,6 +63,7 @@ struct HudHunter {
     float reload_done = 0;           // 0 to 1.
     float aim = 0;                   // 0 from the hip to 1 fully aimed.
     float spread_degrees = 0;        // Half angle, for a crosshair that opens and closes.
+    bool selector = false, full_auto = false;  // Whether the weapon in the hands has one, and where it stands.
     bool inspecting = false;         // The interface fades out while this is set.
     bool waiting_to_start = false;   // Hiding stage: cover the view.
     float blinded = 0;               // 0 to 1, from a flash.

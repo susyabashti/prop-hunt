@@ -18,6 +18,7 @@
 #include "render/pack.h"
 #include "render/shading.h"
 #include "scene/puppet.h"
+#include "sim/actor.h"
 #include "sim/weapons.h"
 #include "slow_paint.h"
 
@@ -383,8 +384,9 @@ void reloads_flow() {
         const struct {
             const char* clip;
             float ready;
-        } reloads[] = {{"reload", rules.reload}, {"reload-empty", rules.reload_empty}, {"reload-fast", rules.fast_reload}, {"reload-fast-empty", rules.fast_reload_empty}, {"reload-rush", rules.fast_reload}, {"reload-rush-empty", rules.fast_reload_empty}};
+        } reloads[] = {{"reload", rules.reload}, {"reload-empty", rules.reload_empty}, {"reload-fast", rules.fast_reload}, {"reload-fast-empty", rules.fast_reload_empty}, {"reload-rush", rules.fast_reload}, {"reload-rush-empty", rules.fast_reload_empty}, {"reload-race", rules.fast_reload}, {"reload-race-empty", rules.fast_reload_empty}};
         for (const auto& r : reloads) {
+            if (rules.fast_reloads < 3 && std::string_view(r.clip).starts_with("reload-race")) continue;
             const Clip* clip = m->find_clip(r.clip);
             CHECK(clip, "%s has no clip %s", rules.id, r.clip);
             if (!clip) continue;
@@ -438,7 +440,8 @@ void two_reloads() {
             const auto e = std::find_if(clip.events.begin(), clip.events.end(), [&](const ClipEvent& moment) { return moment.name == name; });
             return e == clip.events.end() ? -1 : e->time;
         };
-        for (const std::string style : {"reload", "reload-fast", "reload-rush"}) {
+        for (int i = 0; i <= rules.fast_reloads; ++i) {
+            const std::string style = kReloadClips[i];
             const Clip *round_in = m->find_clip(style), *empty = m->find_clip(style + "-empty");
             CHECK(round_in && empty && bolt >= 0, "%s lacks a %s", rules.id, style.c_str());
             if (!round_in || !empty || bolt < 0) continue;
@@ -456,6 +459,82 @@ void two_reloads() {
 
 // A shot pushes the weapon back and its muzzle up, and it comes to rest where it was. A burst builds up, but it stays in
 // the hands, and how often the picture is drawn makes no difference.
+// The thumb turns the selector, and it stays where it was put until the thumb turns it back.
+void selectors_stay_where_they_are_put() {
+    const auto check = [](const char* id, std::shared_ptr<const Model> m, Actor me) {
+        const int lever = m->find_node("selector");
+        const Clip *there = m->find_clip("to-auto"), *back = m->find_clip("to-single");
+        CHECK(lever >= 0 && there && back, "%s needs a node `selector` and the clips `to-auto` and `to-single`", id);
+        if (lever < 0 || !there || !back) return;
+        for (const Clip* c : {there, back}) CHECK(std::fabs(c->length - kModeTime) < 0.03f, "%s: %s takes %.2f s", id, c->name.c_str(), double(c->length));
+        Scene scene;
+        Hands hands(scene, add_model(scene, m));
+        const auto turned = [&] {
+            const float4 at = scene.puppets[hands.puppet()].pose.joints[size_t(lever)].turn, rest = m->nodes[size_t(lever)].rest.turn;
+            return 2 * std::acos(min(1.f, std::fabs(dot(at, rest)))) * 180 / kPi;
+        };
+        const auto run = [&](float seconds) {
+            for (float t = 0; t < seconds; t += 1 / 60.f) {
+                if (me.weapon().full_auto > 0) hands.agree(me);
+                hands.update(scene, {}, 1 / 60.f);
+            }
+        };
+        const auto say = [&](What what, int amount) { hands.act({.what = what, .amount = int16_t(amount)}, me); };
+        run(0.2f);
+        CHECK(turned() < 0.5f, "%s begins at %.1f degrees", id, double(turned()));
+        me.full_auto = 0xff;
+        say(What::kFireMode, 1), run(0.03f);
+        CHECK(hands.clip() == there && turned() < 5, "%s jumps to %.1f degrees", id, double(turned()));
+        run(0.4f);
+        const float on = turned();
+        CHECK(on > 10, "%s turns by %.1f degrees", id, double(on));
+        say(What::kShot, 0);
+        const Clip* quick = m->find_clip("fire-auto");
+        CHECK(hands.clip() == (quick ? quick : m->find_clip("fire")), "%s: the wrong clip for a shot on full auto", id);
+        CHECK(!quick || quick->length < 0.2f, "%s: `fire-auto` takes %.2f s", id, double(quick ? quick->length : 0));
+        for (int i = 0; i < 30; ++i) {
+            run(1 / 60.f);
+            CHECK(std::fabs(turned() - on) < 0.5f, "%s: a shot moves the selector to %.1f degrees", id, double(turned()));
+        }
+        say(What::kReload, 0);
+        for (int i = 0; i < 120; ++i) {
+            run(1 / 60.f);
+            CHECK(std::fabs(turned() - on) < 0.5f, "%s: a reload moves the selector to %.1f degrees", id, double(turned()));
+        }
+        me.full_auto = 0;
+        say(What::kFireMode, 0), run(0.03f);
+        CHECK(turned() > on - 5, "%s jumps back to %.1f degrees", id, double(turned()));
+        run(0.4f);
+        CHECK(turned() < 0.5f, "%s stays at %.1f degrees", id, double(turned()));
+        say(What::kShot, 0);
+        CHECK(hands.clip() == m->find_clip("fire"), "%s: the wrong clip for a single shot", id);
+    };
+    for (size_t w = 0; w < weapon_table().size(); ++w) {
+        Actor me;
+        const Weapon& rules = weapon_table()[w];
+        me.slot = uint8_t(rules.slot);
+        me.loadout.weapon[me.slot] = uint8_t(w), me.loaded[me.slot] = 5;
+        if (rules.full_auto > 0) check(rules.id, held(int(w)), me);
+    }
+    // A made-up lever on a weapon without one, so that this is tried whatever the table holds.
+    const size_t pistol = size_t(find_weapon("desert-eagle"));
+    auto m = std::make_shared<Model>(*held(int(pistol)));
+    const int lever = int(m->nodes.size());
+    m->nodes.push_back({"selector", m->find_node("weapon"), {}, 0});
+    const float s = ph::sin(kPi / 4), c = ph::cos(kPi / 4);
+    const auto turn = [&](const char* name, std::vector<float> values) {
+        Clip clip{name, kModeTime, {}, {}};
+        clip.tracks.push_back({lever, Track::Part::kTurn, Track::Between::kLinear, 4, {0.08f, 0.12f}, std::move(values)});
+        m->clips.push_back(std::move(clip));
+    };
+    turn("to-auto", {0, 0, 0, 1, s, 0, 0, c});
+    turn("to-single", {s, 0, 0, c, 0, 0, 0, 1});
+    Actor me;
+    me.slot = uint8_t(WeaponSlot::kSidearm);
+    me.loadout.weapon[me.slot] = uint8_t(pistol), me.loaded[me.slot] = 5;
+    check("a made-up selector", m, me);
+}
+
 void recoil_springs_back() {
     for (size_t w = 0; w < weapon_table().size(); ++w) {
         const Weapon& rules = weapon_table()[w];
@@ -553,7 +632,7 @@ void reloads_stay_outside() {
         // A slim hand and the broadest one, with its thick sleeve, on every other weapon.
         const char* const hunter = w % 2 ? "tinker" : "harbormaster";
         const auto m = held(int(w), {}, {}, hunter);
-        for (const std::string name : {"reload-start", "reload", "reload-end", "reload-empty", "reload-fast-start", "reload-fast", "reload-fast-end", "reload-fast-empty", "reload-rush-start", "reload-rush", "reload-rush-end", "reload-rush-empty"}) {
+        for (const std::string name : {"reload-start", "reload", "reload-end", "reload-empty", "reload-fast-start", "reload-fast", "reload-fast-end", "reload-fast-empty", "reload-rush-start", "reload-rush", "reload-rush-end", "reload-rush-empty", "reload-race", "reload-race-empty"}) {
             const Clip* clip = m->find_clip(name);
             if (!clip || (!weapon_table()[w].one_at_a_time && name.ends_with("-empty"))) continue;  // With a magazine it is the same movement.
             const auto when = [&](std::string_view event) {
@@ -872,7 +951,7 @@ int main(int argc, char** argv) {
     const std::string part = argc > 1 ? argv[1] : "";
     if (part.empty() || part == "models") every_set_fits_together(), weapons_have_no_holes(), arms_stay_in_the_gloves(), gloves_fit_the_hunter(), carried_weapons_are_light(), choices_from_elsewhere_are_safe(), equal_choices_share_one_painting();
     if (part.empty() || part == "hands") hands_hold_the_weapon();
-    if (part.empty() || part == "handling") reloads_flow(), two_reloads(), recoil_springs_back();
+    if (part.empty() || part == "handling") reloads_flow(), two_reloads(), selectors_stay_where_they_are_put(), recoil_springs_back();
     if (part.empty() || part == "reloads") reloads_stay_outside();
     if (part.empty() || part == "running") weapons_are_carried_on_the_run();
     if (part.empty() || part == "guests") guests_hold_the_weapon_as_their_own();

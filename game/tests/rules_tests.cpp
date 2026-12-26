@@ -206,20 +206,75 @@ Duel armed_with(const char* id) {
     return d;
 }
 
+// Everything about a selector, for every weapon that has one.
+void a_selector_turns_single_shots_into_full_auto() {
+    for (const Weapon& w : weapon_table()) {
+        if (w.full_auto <= 0) continue;
+        CHECK(!w.automatic && w.full_auto > w.shots_per_minute && w.magazine > 0, "%s has a selector that makes no sense", w.id);
+        Duel d = armed_with(w.id);
+        CHECK(!fires_on(d.h()), "%s comes on full auto", w.id);
+        d.heard.clear();
+        d.in[0].buttons = kFire;
+        d.step(60);
+        CHECK(d.count(What::kShot) == 1, "%s fired %d times on single shots", w.id, d.count(What::kShot));
+        // The key while the trigger is down: it waits for the thumb, then goes on by itself.
+        d.heard.clear();
+        d.in[0].buttons = kFire | kFireMode;
+        d.step();
+        CHECK(fires_on(d.h()) && d.count(What::kFireMode) == 1 && d.heard.back().amount == 1 && d.heard.back().detail == find_weapon(w.id), "%s did not change over", w.id);
+        int waited = 0;
+        while (d.count(What::kShot) == 0 && waited < 60) d.step(), ++waited;
+        CHECK(std::abs(waited - ticks(kModeTime)) <= 1, "%s fired %d steps after changing over", w.id, waited);
+        CHECK(d.count(What::kFireMode) == 1, "holding the key goes on changing over");
+        int took = 0;
+        while (d.count(What::kShot) < 10 && took < 600) d.step(), ++took;
+        const float rate = 9 * 3600.f / float(took);
+        CHECK(std::abs(rate - w.full_auto) < w.full_auto * 0.06f, "%s fires %.0f times a minute on full auto", w.id, rate);
+        // Not in the middle of a reload.
+        while (d.h().reload_left <= 0) d.step();
+        d.in[0].buttons = 0;
+        d.step();
+        d.press(0, kFireMode);
+        CHECK(fires_on(d.h()), "%s changed over while it was being loaded", w.id);
+        while (d.h().reload_left > 0) d.step();
+        // Another weapon keeps its own.
+        d.in[0].choice = 3;
+        d.step(40);
+        d.heard.clear();
+        d.press(0, kFireMode);
+        CHECK(d.count(What::kFireMode) == 0, "a knife has no selector");
+        d.in[0].choice = uint8_t(int(w.slot) + 1);
+        d.step(60);
+        d.in[0].choice = 0;
+        CHECK(fires_on(d.h()), "%s forgot where its selector stood", w.id);
+        d.heard.clear();
+        d.press(0, kFireMode);
+        CHECK(!fires_on(d.h()) && d.count(What::kFireMode) == 1 && d.heard[0].amount == 0, "%s does not go back to single shots", w.id);
+        give_weapons(d.h(), d.match.players()[0].loadout);
+        CHECK(d.h().full_auto == 0, "a new round begins with single shots");
+    }
+    // Where there is none, the key does nothing.
+    Duel d = armed_with("mp5");
+    d.heard.clear();
+    d.press(0, kFireMode);
+    CHECK(d.count(What::kFireMode) == 0 && fires_on(d.h()) && d.h().mode_left == 0, "the MP5 has no selector");
+}
+
 void every_weapon_climbs_in_its_own_way() {
     struct Climb {
         float first = 0, ten = 0, highest = 0, left = 0, right = 0, rest = 0;
     };
-    const auto climb_of = [](const char* id, bool aimed) {
+    const auto climb_of = [](const char* id, bool aimed, bool full_auto = false) {
         Duel d = armed_with(id);
         const Weapon& w = d.h().weapon();
         const uint16_t held = aimed ? kAim : 0;
+        if (full_auto) d.press(0, kFireMode);
         d.in[0].buttons = held;
         d.step(30);
         d.heard.clear();
         Climb c;
         for (int t = 0; t < 60 * 6 && d.count(What::kShot) < w.magazine; ++t) {
-            d.in[0].buttons = uint16_t(held | (w.automatic || t % 2 == 0 ? kFire : 0));
+            d.in[0].buttons = uint16_t(held | (fires_on(d.h()) || t % 2 == 0 ? kFire : 0));
             d.step();
             const float2 k = d.h().kicked + d.h().kicking;
             if (d.count(What::kShot) == 1) c.first = max(c.first, k.x);
@@ -229,7 +284,7 @@ void every_weapon_climbs_in_its_own_way() {
         d.in[0].buttons = held;
         const float2 last = d.h().kicked + d.h().kicking;
         while (d.h().kicked.x + d.h().kicking.x > 0.1f * last.x && c.rest < 5) d.step(), c.rest += 1 / 60.f;
-        printf("%-14s %s: %.1f degrees for one shot, %.1f after ten, %.1f at most, %.1f to the left and %.1f to the right. Back within %.2f s.\n", id, aimed ? "aimed" : "hip  ", c.first, c.ten, c.highest, -c.left, c.right, c.rest);
+        printf("%-14s %s: %.1f degrees for one shot, %.1f after ten, %.1f at most, %.1f to the left and %.1f to the right. Back within %.2f s.\n", id, full_auto ? "auto " : aimed ? "aimed" : "hip  ", c.first, c.ten, c.highest, -c.left, c.right, c.rest);
         return c;
     };
     const Climb mp5 = climb_of("mp5", false), m4 = climb_of("m4a1-s", false), ak = climb_of("ak-47", false), aimed = climb_of("ak-47", true), shotgun = climb_of("remington-870", false), pistol = climb_of("desert-eagle", false);
@@ -238,6 +293,11 @@ void every_weapon_climbs_in_its_own_way() {
     CHECK(pistol.first > 4 && shotgun.first > pistol.first, "one shot lifts the pistol by %.1f and the shotgun by %.1f degrees", pistol.first, shotgun.first);
     CHECK(aimed.highest < ak.highest * 0.8f && aimed.highest > ak.highest * 0.7f, "aimed it still climbs %.1f of %.1f degrees", aimed.highest, ak.highest);
     CHECK(-ak.left > 2 && ak.right > 1.5f, "it wanders %.1f degrees to the left and %.1f to the right", -ak.left, ak.right);
+    for (const Weapon& w : weapon_table()) {
+        if (w.full_auto <= 0) continue;
+        const Climb single = climb_of(w.id, false), full = climb_of(w.id, false, true);
+        CHECK(full.ten > single.ten * 1.2f && full.highest < 18, "%s climbs %.1f degrees in ten shots on full auto and %.1f with single ones", w.id, full.ten, single.ten);
+    }
     for (const Climb& c : {mp5, m4, ak, shotgun, pistol}) CHECK(c.rest > 0.2f && c.rest < 0.8f, "back at rest after %.2f s", c.rest);
 }
 
@@ -351,23 +411,35 @@ void a_fight_makes_hands_quick() {
     CHECK(!in_a_fight(frenzy.h()), "there was no fight");
     const float quick_hands = reload(frenzy), wanted = frenzy.h().weapon().fast_reload / soon.frenzy_reload;
     CHECK(frenzy.h().reload_style != 0 && abs(quick_hands - wanted) < 0.04f, "in the frenzy it took %.2f s and not %.2f", quick_hands, wanted);
-    // Both fast ones turn up, and never the same one three times in a row.
+    // Every fast one turns up. Of two, never the same one three times in a row, and of three never twice.
     Rules rules = quick();
-    rules.hunt_seconds = 300;
-    Duel d(rules);
-    primary(d, "m4a1-s");
-    int last = 0, same = 0, seen[3] = {};
-    for (int i = 0; i < 40; ++i) {
-        const bool empty = i % 2 == 0;
-        d.h().fight = 1, d.h().loaded[0] = int16_t(empty ? 0 : 1), ++d.h().shots;
-        const float t = reload(d), wanted = empty ? d.h().weapon().fast_reload_empty : d.h().weapon().fast_reload;
-        const int style = d.h().reload_style;
-        CHECK(style != 0 && abs(t - wanted) < 0.04f, "%s it took %.2f s", empty ? "empty" : "with a round in the chamber", t);
-        same = style == last ? same + 1 : 1, last = style;
-        ++seen[style];
-        CHECK(same < 3, "the same one %d times", same);
+    rules.hunt_seconds = 600;
+    for (const Weapon& w : weapon_table()) {
+        if (!w.magazine || w.one_at_a_time) continue;
+        CHECK(w.fast_reloads == 2 || w.fast_reloads == 3, "%s has %d fast reloads", w.id, w.fast_reloads);
+        Duel d(rules);
+        const int slot = int(w.slot);
+        d.match.players()[0].loadout.weapon[slot] = uint8_t(find_weapon(w.id));
+        give_weapons(d.h(), d.match.players()[0].loadout);
+        d.in[0].set_look(kPi, 0);
+        d.in[0].choice = uint8_t(slot + 1);
+        d.step(40);
+        d.in[0].choice = 0;
+        d.heard.clear();
+        int last = 0, same = 0, seen[kReloadStyles] = {};
+        for (int i = 0; i < 40; ++i) {
+            const bool empty = i % 2 == 0;
+            d.h().fight = 1, d.h().loaded[slot] = int16_t(empty ? 0 : 1), ++d.h().shots;
+            const float t = reload(d), wanted = empty ? w.fast_reload_empty : w.fast_reload;
+            const int style = d.h().reload_style;
+            CHECK(style != 0 && style <= w.fast_reloads && abs(t - wanted) < 0.04f, "%s: %s it took %.2f s", w.id, empty ? "empty" : "with a round in the chamber", t);
+            same = style == last ? same + 1 : 1, last = style;
+            ++seen[style];
+            CHECK(same < (w.fast_reloads > 2 ? 2 : 3), "%s: the same one %d times", w.id, same);
+        }
+        for (int i = 1; i <= w.fast_reloads; ++i) CHECK(seen[i] >= 7, "%s: %s came %d times in 40", w.id, kReloadClips[i], seen[i]);
     }
-    CHECK(seen[1] > 10 && seen[2] > 10, "%d of one and %d of the other", seen[1], seen[2]);
+    Duel d(rules);
     // Shell by shell, they stay as quick as they began.
     primary(d, "remington-870");
     d.h().loaded[0] = 0, d.h().fight = 1;
@@ -956,6 +1028,7 @@ int main() {
     the_same_match_twice_is_the_same();
     whistles_keep_time();
     guns_keep_time_and_never_run_out();
+    a_selector_turns_single_shots_into_full_auto();
     every_weapon_climbs_in_its_own_way();
     what_a_shooter_pulls_back_stays();
     a_fight_makes_hands_quick();

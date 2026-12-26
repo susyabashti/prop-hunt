@@ -84,6 +84,14 @@ Asked for by Eran on 2026-12-26: several reloads for every weapon, a routine one
 * **Two modes each:** with a round in the chamber only the magazine changes. An empty gun is made ready to fire as well: on the M4A1-S, the Radian Model 1 and the Desert Eagle the hand strikes the catch, and the bolt or slide is seen and heard running home. The AK-47 and the MP5 are cocked by their handle.
 * **Seconds, calm and fast:** with a round in the chamber MP5 2.15 and 1.5, M4A1-S 2.0 and 1.4, AK-47 2.12 and 1.5, Desert Eagle 1.6 and 1.1, Radian Model 1 2.0 and 1.4. Empty MP5 3.1 and 2.2, M4A1-S 2.7 and 1.9, AK-47 2.9 and 2.1, Desert Eagle 2.25 and 1.6, Radian Model 1 2.7 and 1.9. Remington 870, for each shell, 0.55 and 0.4.
 
+### A4. Single Shots and Full Auto
+Asked for by Eran on 2026-12-26 for the Glock-18 and the Radian Model 1.
+* **Key:** `B`, or `L1` on a controller, turns the selector of a weapon that has one. It takes 0.3 seconds, in which the weapon cannot fire, and it does not work during a reload.
+* **Start:** every round begins with single shots. Each weapon remembers its own selector until the round ends.
+* **Single shots:** one for each press, as fast as the finger is, up to the weapon's limit. They stay easy to hold.
+* **Full auto:** the same rounds much faster, so the view climbs and the shots spread. It is for what is close.
+* **On screen:** one bullet beside the ammunition for single shots, three for full auto. After every change the words and the key show for a moment.
+
 ### B. *CS2*-Level Gunplay & Viewmodel Polish
 * **Dedicated First-Person Inspect (`F` / D-Pad):** Every weapon and melee tool features bespoke, fluid **inspect animations**—tilting the receiver into the sunlight, spinning the blade/hammer, pulling back slightly on the bolt/slide, and letting **light roll dynamically across metallic engravings and painted art**.
 * **Dynamic Lighting on Viewmodels:** First-person weapons react seamlessly to world lighting—stepping from a shaded alley into golden-hour sunlight flashes crisp specular highlights across the barrel, polymer grain, and painted decals.

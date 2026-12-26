@@ -30,6 +30,7 @@ enum Button : uint16_t {
     kTurnRight = 1 << 12,
     kSlide = 1 << 13,                // Out of a run. Otherwise it crouches.
     kTakenOver = 1 << 14,            // Not a key. The view that comes with it holds what the player pulled back. See take_over().
+    kFireMode = 1 << 15,             // Single shots or full auto.
 };
 
 // What a player asked for during one step. Stored exactly as it is sent, so both ends agree.
@@ -64,9 +65,11 @@ struct Actor {
     uint8_t slot = 0;
     int16_t loaded[kWeaponSlots] = {};
     float fire_wait = 0;             // Seconds until the next shot.
+    uint8_t full_auto = 0;           // One bit for each slot whose selector stands there.
+    float mode_left = 0;             // Seconds until the thumb is done with it.
     float reload_left = 0, draw_left = 0;
-    uint8_t reload_style = 0;        // Of the last reload: 0 calm, 1 or 2 fast. Those two only look different.
-    uint8_t fast_reloads = 2;        // Which of the two it was the last times, one bit each, the newest lowest.
+    uint8_t reload_style = 0;        // Of the last reload: 0 calm, 1 to 3 fast. Those only look different. See Weapon::fast_reloads.
+    uint8_t fast_reloads = 9;        // Which of those it was the last four times, two bits each, the newest lowest.
     float fight = 0;                 // How much of one they are in: 1 once they hit somebody, 0 when all is quiet.
     float swing_left = 0;            // Seconds until a swing lands. 0 when not swinging.
     float inspect_for = 0;
@@ -119,6 +122,7 @@ enum class What : uint8_t {
     kReloaded,
     kDraw,          // detail: weapon.
     kInspect,       // detail: weapon.
+    kFireMode,      // The selector goes over. detail: weapon. amount: 1 for full auto, 0 for single shots.
     kBlow,          // A swing lands. Only inside the match.
     // Anyone.
     kJump,
@@ -193,10 +197,15 @@ uint16_t take_over(const Actor& actor, float& yaw, float& pitch);
 // The form under a Prop's aim point that it may copy, or -1.
 int form_in_sight(const Actor& actor, const StepAround& around);
 
+constexpr float kModeTime = 0.3f;    // Seconds from pressing the key until the weapon can fire again.
+bool fires_on(const Actor& actor);   // For as long as the trigger is down.
+float shots_per_minute(const Actor& actor);
 // How far along the reload is, from 0 to 1. When loading shell by shell, how far along this shell is.
 float reload_done(const Actor& actor);
 // Whether they would reload fast now.
 bool in_a_fight(const Actor& actor);
+// Which fast reload would come next: any of two, but not three times the same, or any of three, but not twice.
+int next_fast_reload(const Actor& actor);
 float spread_now(const Actor& actor);
 float steadiness(const Actor& actor);  // Kicks are multiplied by this.
 // The direction of one pellet of a shot.

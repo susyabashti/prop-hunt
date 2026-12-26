@@ -356,6 +356,34 @@ void Interface::blinding(const HudHunter& h) {
     if (h.blinded > 0) ui_.paint.fill(whole(), (settings.soften_flashes ? rgb(0x8b8782) : rgb(0xfffdf6)).with(saturate(h.blinded)));
 }
 
+// One round upright for single shots, three for full auto. The others stay faint, so that the place of the mark is known.
+void Interface::mode_mark(const Rect& r, bool full_auto) {
+    const float wide = 5, gap = (r.w - 3 * wide) / 2, tip = r.h * 0.4f;
+    for (int i = 0; i < 3; ++i) {
+        const float x = r.x + (wide + gap) * float(i);
+        const Colour c = kPaper.with(full_auto || i == 0 ? 1.f : 0.28f);
+        ui_.paint.box({x, r.y, wide, tip}, {.fill = c, .corners = float4(wide / 2, wide / 2, 0, 0)});
+        ui_.paint.fill({x, r.y + tip + 1.5f, wide, r.h - tip - 1.5f}, c, 1);
+    }
+}
+
+// A few words above the ammunition, with the key for `action` if there is one.
+void Interface::prompt(Action action, const char* words) {
+    Painter& p = ui_.paint;
+    const bool controller = ui_.device() == Device::kController;
+    const KeyPair keys = action == Action::kCount ? KeyPair() : settings.bindings[size_t(action)];
+    const Key key = controller ? keys.pad : keys.keyboard;
+    const char* label = label_of(key, ui_.brand);
+    const TextStyle t = body(15, kPaper);
+    const float chip_w = key == Key::kNone ? 0 : ui_.key_chip_width(label) + 9, all = 10 + chip_w + p.measure(words, t) + 12;
+    const Rect r{720 - all * 0.5f, 746, all, 42};
+    ui_.smoke(r, 16, 0.55f);
+    float x = r.x + 10;
+    if (key != Key::kNone) ui_.key_chip(x, 753, label, controller), x += 9;
+    else x += 1;
+    p.text(words, x, 756.9f, t);
+}
+
 void Interface::hunter_hud(const HudState& hud) {
     Painter& p = ui_.paint;
     const HudHunter& h = hud.hunter;
@@ -402,21 +430,13 @@ void Interface::hunter_hud(const HudState& hud) {
         const float w = p.digits(text, 518, 817, display(40, h.reloading ? c.with(0.5f) : c).at(Align::kLeft));
         std::snprintf(text, sizeof text, "/ %d", held.magazine);
         p.text(text, 518 + w + 7, 836, display(19, kPaper));
-        // What to press when it runs low.
-        if (h.reloading || (low && held.loaded < held.magazine)) {
-            const Key key = settings.bindings[size_t(Action::kReload)].keyboard, pad = settings.bindings[size_t(Action::kReload)].pad;
-            const bool controller = ui_.device() == Device::kController;
-            const char* label = label_of(controller ? pad : key, ui_.brand);
-            const char* words = h.reloading ? "Reloading" : "Reload";
-            const TextStyle t = body(15, kPaper);
-            const float chip_w = h.reloading ? 0 : ui_.key_chip_width(label) + 9, all = 10 + chip_w + p.measure(words, t) + 12;
-            const Rect r{720 - all * 0.5f, 746, all, 42};
-            ui_.smoke(r, 16, 0.55f);
-            float x = r.x + 10;
-            if (!h.reloading) ui_.key_chip(x, 753, label, controller), x += 9;
-            else x += 1;
-            p.text(words, x, 756.9f, t);
-        }
+        if (h.selector) mode_mark({629, 832, 23, 17}, h.full_auto);
+        // What to press when it runs low, and for a moment what the trigger does, when that is new.
+        if (h.selector != mode_.selector || h.full_auto != mode_.full_auto || held.weapon != mode_.weapon) mode_ = {h.selector, h.full_auto, held.weapon, ui_.now()};
+        const float told = h.selector && !h.reloading ? saturate(float(kModeShown - (ui_.now() - mode_.since)) / 0.25f) : 0;
+        if (told > 0) p.push_opacity(told), prompt(Action::kFireMode, h.full_auto ? "Full auto" : "Single shots"), p.pop();
+        else if (h.reloading) prompt(Action::kCount, "Reloading");
+        else if (low && held.loaded < held.magazine) prompt(Action::kReload, "Reload");
     } else if (held.weapon >= 0) {
         ui_.text_within(weapons[size_t(held.weapon)].name, 518, 820, 136, display(24, kPaper));
     }

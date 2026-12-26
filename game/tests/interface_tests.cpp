@@ -149,6 +149,24 @@ void every_screen_draws() {
             }
 }
 
+// The mark beside the ammunition is there for as long as such a weapon is in the hands. The words with the key go again.
+void a_selector_shows_where_it_stands() {
+    Game g;
+    g.open("hunter-hunt");
+    HudState hud = g.match.hud();
+    hud.hunter.reloading = false, hud.hunter.slots[size_t(hud.hunter.held)].loaded = hud.hunter.slots[size_t(hud.hunter.held)].magazine;
+    const auto shapes = [&](float seconds) {
+        for (int i = 0; i < int(std::ceil(seconds / kFrame)); ++i) g.ui.update(kFrame, g.pixels, g.match.menu(), hud);
+        return g.ui.painter().shapes().size();
+    };
+    const size_t without = shapes(3);
+    hud.hunter.selector = true;
+    const size_t named = shapes(0.5f), mark = shapes(3);
+    CHECK(mark == without + 6 && named > mark + 5, "%zu shapes without a selector, %zu with its words and %zu with the mark alone", without, named, mark);
+    hud.hunter.full_auto = true;
+    CHECK(shapes(0.5f) > mark + 5 && shapes(3) == mark, "the words come back with every change");
+}
+
 // Even if the match were to hand over a living Prop's form by mistake, a Hunter must not see it.
 void hunters_never_see_a_living_props_form() {
     for (const char* scene : {"hunter-hiding", "hunter-hunt", "hunter-whistle", "hunter-frenzy", "scoreboard"}) {
@@ -1036,6 +1054,13 @@ void matches_are_read_aloud() {
     hud.reconnecting = true, show(0.5f);
     CHECK(words(g) == "Finding the server again", "trouble");
 
+    g.open("hunter-hunt"), words(g);
+    hud = g.match.hud(), hud.hunter.selector = true, show(0.5f), words(g);
+    hud.hunter.full_auto = true, show(0.1f);
+    CHECK(words(g) == "Full auto", "what the trigger does");
+    hud.hunter.full_auto = false, show(0.1f);
+    CHECK(words(g) == "Single shots", "and back");
+
     // Your own replay waits for the end of what is being said, and names its key. What happens meanwhile comes after it.
     g.open("prop-popped"), words(g);
     const HudReplay replay = [] {
@@ -1162,6 +1187,7 @@ int main() {
     pictures_have_the_size_the_catalogue_gives();
     gloves_keep_their_ids();
     every_screen_draws();
+    a_selector_shows_where_it_stands();
     hunters_never_see_a_living_props_form();
     nothing_covers_your_prop();
     waiting_hunters_see_no_map();
