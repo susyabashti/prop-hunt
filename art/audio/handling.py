@@ -3,7 +3,8 @@
 Every one is cut from a recording of a real weapon in somebody's hands, made with the microphone right next to it.
 Most are the very same weapon: a real AK-47, an AR-15, which has the bolt, magazine and catches of the M4A1-S, and a copy
 of the Remington 870. The MP5's come from another 9 mm submachine gun, the Desert Eagle's from a .45 pistol,
-and the Glock-18's from a Walther PPQ, which is built much like it.
+and the Glock-18's from a Walther PPQ, which is built much like it. The lever for single shots or full auto is a Bersa's
+safety for the Glock-18, which also sits on the slide of a small pistol, and a real AR-15's for the Radian Model 1.
 
 Each move has one moment that matters: the magazine catches, the bolt hits home. It is written down here for every
 recording, and `lead` tells the game how long after the start it comes. So the click falls exactly where the hand is.
@@ -16,6 +17,7 @@ from kit.dsp import db, fade, peak, place, seconds
 from kit.sources import foley, take
 
 AK, AR, SWEDISH, DALY, COLT, WALTHER, NOVA = "AK-47/C_", "AR-15/D_", "Carl Gustav M45:Swedish K/G_", "Charles Daly/H_", "1911/A_", "Walther PPQ/X_", "Nova/O_"
+BERSA = "Bersa/F_"
 
 # Which recording, then in seconds: where the move begins, where it lands, and where it is over.
 MOVES = {
@@ -82,6 +84,10 @@ MOVES = {
         "slide-home": [(WALTHER + "15", 0.655, 0.682, 0.800), (WALTHER + "16", 0.897, 0.922, 1.040), (WALTHER + "17", 1.145, 1.175, 1.290)],
         "dry": [(WALTHER + "18", 0.560, 0.592, 0.700), (WALTHER + "19", 0.822, 0.835, 0.940)],
         "switch": [(WALTHER + "16", 0.896, 0.904, 0.914), (WALTHER + "15", 0.654, 0.661, 0.673)],                               # The catch that lets the slide go.
+        "selector": [(BERSA + "22", 0.800, 0.833, 0.950)],
+    },
+    "radian-model-1": {
+        "selector": [(AR + "19", 0.306, 0.328, 0.440), (AR + "20", 0.350, 0.370, 0.480), (AR + "19", 1.078, 1.097, 1.210)],
     },
 }
 # A heavier gun than the one that was recorded sounds a little lower, a lighter one a little higher.
@@ -90,8 +96,9 @@ TITLES = {
     "magazine-release": "magazine catch", "magazine-out": "magazine out", "magazine-hook": "magazine finds its place", "magazine-in": "magazine seats",
     "magazine-tug": "magazine tugged", "bolt-back": "bolt pulled back", "bolt-lock": "bolt locked back", "bolt-slap": "handle slapped down",
     "bolt-release": "bolt catch hit", "bolt-home": "bolt slams home", "slide-back": "slide back", "slide-home": "slide home", "pump-back": "pump back",
-    "pump-home": "pump home", "shell-port": "shell at the opening", "shell-in": "shell pushed in", "shell-chamber": "shell dropped into the chamber", "dry": "empty click"}
-QUIET = {"dry": -23, "magazine-release": -23, "magazine-hook": -23, "magazine-tug": -26, "magazine-out": -21, "shell-port": -25, "shell-in": -21, "shell-chamber": -21}
+    "pump-home": "pump home", "shell-port": "shell at the opening", "shell-in": "shell pushed in", "shell-chamber": "shell dropped into the chamber", "dry": "empty click",
+    "selector": "lever for single shots or full auto"}
+QUIET = {"dry": -23, "magazine-release": -23, "magazine-hook": -23, "magazine-tug": -26, "magazine-out": -21, "shell-port": -25, "shell-in": -21, "shell-chamber": -21, "selector": -21}
 # The bolt or slide that slams shut ends every reload, so it is the loudest thing in it.
 SHUTS = {("m4a1-s", "bolt-home"), ("mp5", "bolt-home"), ("ak-47", "bolt-home"), ("desert-eagle", "slide-home"), ("glock-18", "slide-home")}
 OPENS = {("m4a1-s", "bolt-back"), ("mp5", "bolt-back"), ("ak-47", "bolt-back"), ("desert-eagle", "slide-back"), ("glock-18", "slide-back")}
@@ -180,7 +187,7 @@ def drawn(g, i):
 
 for _g, _name in (("mp5", "MP5"), ("m4a1-s", "M4A1-S"), ("ak-47", "AK-47"), ("remington-870", "Remington 870"), ("desert-eagle", "Desert Eagle"), ("glock-18", "Glock-18")):
     for _m, _takes in MOVES[_g].items():
-        if _m == "switch":                       # Only heard as part of other sounds.
+        if _m in ("switch", "selector"):         # The first is only heard as part of other sounds, the second follows below.
             continue
         _n = max(3 if _m in THRICE or (_g, _m) in SHUTS else 2, len(_takes))
         _loud = -14 if (_g, _m) in SHUTS else -17 if (_g, _m) in OPENS else QUIET.get(_m, -19)
@@ -190,6 +197,10 @@ for _g, _name in (("mp5", "MP5"), ("m4a1-s", "M4A1-S"), ("ak-47", "AK-47"), ("re
         sound(f"weapons/{_g}/{RUNS[_g][0]}", f"{_name}: {RUNS[_g][1]}", group=_g, variants=3, bus="weapons", loud=-14, near=1.2, far=16, pitch=0.015, priority=6,
               window=0.05, lead=True)(lambda rng, i, g=_g: run(g, i))
     sound(f"weapons/{_g}/draw", f"{_name}: drawn", group=_g, variants=2, bus="weapons", loud=-23, near=1.2, far=16, pitch=0.02, priority=6, window=0.05)(lambda rng, i, g=_g: drawn(g, i))
+
+for _g, _name in (("glock-18", "Glock-18"), ("radian-model-1", "Radian Model 1")):
+    sound(f"weapons/{_g}/selector", f"{_name}: {TITLES['selector']}", group=_g, variants=3, bus="weapons", loud=QUIET["selector"], near=1.2, far=16, pitch=0.015, priority=6,
+          window=0.05, lead=True)(lambda rng, i, g=_g: moment(g, "selector", i))
 
 
 # The hands themselves, the same for every weapon.

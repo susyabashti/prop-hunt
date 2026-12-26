@@ -85,6 +85,8 @@
 {"id": "weapons/glock-18/dry", "files": ["weapons/glock-18/dry-1", "weapons/glock-18/dry-2"], "bus": "weapons", "near": 1.2, "far": 16, "pitch": 0.015, "priority": 6, "lead": 0.032},
 {"id": "weapons/glock-18/slide-run", "files": ["weapons/glock-18/slide-run-1", "weapons/glock-18/slide-run-2", "weapons/glock-18/slide-run-3"], "bus": "weapons", "near": 1.2, "far": 16, "pitch": 0.015, "priority": 6, "lead": 0.034},
 {"id": "weapons/glock-18/draw", "files": ["weapons/glock-18/draw-1", "weapons/glock-18/draw-2"], "bus": "weapons", "near": 1.2, "far": 16, "pitch": 0.02, "priority": 6},
+{"id": "weapons/glock-18/selector", "files": ["weapons/glock-18/selector-1", "weapons/glock-18/selector-2", "weapons/glock-18/selector-3"], "bus": "weapons", "near": 1.2, "far": 16, "pitch": 0.015, "priority": 6, "lead": 0.034},
+{"id": "weapons/radian-model-1/selector", "files": ["weapons/radian-model-1/selector-1", "weapons/radian-model-1/selector-2", "weapons/radian-model-1/selector-3"], "bus": "weapons", "near": 1.2, "far": 16, "pitch": 0.015, "priority": 6, "lead": 0.022},
 {"id": "weapons/pouch", "files": ["weapons/pouch-1", "weapons/pouch-2", "weapons/pouch-3"], "bus": "weapons", "near": 1, "far": 9, "pitch": 0.03, "priority": 4},
 {"id": "weapons/grab", "files": ["weapons/grab-1", "weapons/grab-2", "weapons/grab-3"], "bus": "weapons", "near": 1, "far": 9, "pitch": 0.03, "priority": 4, "lead": 0.022},
 {"id": "weapons/shoulder", "files": ["weapons/shoulder-1", "weapons/shoulder-2", "weapons/shoulder-3"], "bus": "weapons", "near": 1, "far": 9, "pitch": 0.03, "priority": 4},
