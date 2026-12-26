@@ -112,6 +112,31 @@ void standing_is_alive(const Hunter& who) {
     }
 }
 
+// Out of breath the chest heaves, and calms down with rest.
+void breathing_shows(const Hunter& who) {
+    for (const char* weapon : {"ak-47", "desert-eagle", "karambit"}) {
+        Stage s(who, weapon);
+        const auto heaves = [&](bool aiming) {
+            s.f.aiming = aiming;
+            s.run(3);
+            float before = 10, tilted = 0;
+            s.run(3, [&] {
+                const float lean = ph::asin(clamp((inverse(s.place) * float4(s.bone("spine_03").c[2].xyz(), 0)).y, -1, 1));
+                if (before < 10) tilted += abs(lean - before);
+                before = lean;
+            });
+            return tilted / 3;
+        };
+        const float rested = heaves(false);
+        s.f.winded = true, s.f.breath = 0;
+        const float spent = heaves(false), aimed = heaves(weapon_table()[s.f.weapon].slot != WeaponSlot::kMelee);
+        s.f.winded = false, s.f.breath = 1;
+        const float again = heaves(false);
+        CHECK(spent > radians(4) && spent < radians(12) && spent > 2 * rested, "%s with the %s: the chest heaves %.1f degrees each second out of breath and %.1f rested", who.id.c_str(), weapon, double(spent * 180 / kPi), double(rested * 180 / kPi));
+        CHECK(aimed <= spent && again < spent, "%s with the %s: %.1f degrees aiming, %.1f later", who.id.c_str(), weapon, double(aimed * 180 / kPi), double(again * 180 / kPi));
+    }
+}
+
 // With a weapon up the feet are wide apart and one ahead. After a while with nothing to do they come together, and part again.
 void feet_know_the_stance(const Hunter& who) {
     Stage s(who, "ak-47");
@@ -131,10 +156,12 @@ void feet_hold_the_ground(const Hunter& who) {
     Stage still(who, "ak-47");
     still.run(0.5f);
     const float down = still.at("ball_l").y + 0.003f;  // The ball of a foot that stands.
-    for (float speed : {1.8f, 2.6f, 3.0f, 4.32f, 4.6f, 6.2f})
+    for (float how : {-1.2f, -2.f, -2.5f, 1.8f, 2.6f, 3.0f, 4.32f, 4.6f, 6.2f})  // The first ones crouched.
         for (float left : {0.f, 20.f, 45.f, 90.f, 135.f, 180.f, -45.f, -90.f, -135.f}) {
+            const float speed = abs(how);
             if (speed > 5 && abs(left) > 45) continue;
             Stage s(who, "ak-47");
+            s.f.crouching = how < 0;
             s.go(speed, left);
             s.run(1.5f);
             float lowest = 1, slid = 0;
@@ -298,6 +325,104 @@ void nothing_jumps(const Hunter& who) {
     }
 }
 
+// The lowest that anything goes, counted from the ground. Joints, not skin.
+float deepest_of(const Stage& s) {
+    float y = 1;
+    for (const char* name : {"pelvis", "head", "hand_l", "hand_r", "calf_l", "calf_r", "foot_l", "foot_r", "ball_l", "ball_r"}) y = min(y, s.at(name).y);
+    return y;
+}
+
+// Down on one knee with the foot ahead where it was, and up again into the same stance.
+void crouches_like_a_person(const Hunter& who) {
+    for (const char* weapon : kIds) {
+        Stage s(who, weapon);
+        Smoothness smooth;
+        s.run(1);
+        const float tall = s.at("head").y, size = tall / 1.56f;
+        const float3 left = s.at("foot_l"), right = s.at("foot_r");
+        float slid = 0, deepest = 1, down_after = 0, up_after = 0, time = 0;
+        const auto watch = [&] {
+            time += kFrame, smooth.look(s, "crouching");
+            const float3 at = s.at("foot_l");
+            slid = max(slid, length(at - left)), deepest = min(deepest, deepest_of(s));
+        };
+        s.f.crouching = true;
+        s.run(0.6f, [&] {
+            watch();
+            if (!down_after && s.at("head").y < 0.71f * tall) down_after = time;
+        });
+        CHECK(down_after > 0.15f && down_after < 0.36f, "%s with the %s is down on one knee after %.2f s", who.id.c_str(), weapon, double(down_after));
+        const float knee = s.at("calf_r").y;
+        CHECK(knee < 0.105f * size, "%s with the %s: the knee is %.0f mm above the ground", who.id.c_str(), weapon, double(knee * 1000));
+        s.run(4, watch);
+        CHECK(s.at("head").y < 0.71f * tall, "%s with the %s comes up by themselves", who.id.c_str(), weapon);
+        s.f.crouching = false, time = 0;
+        s.run(0.8f, [&] {
+            watch();
+            if (!up_after && s.at("head").y > 0.97f * tall) up_after = time;
+        });
+        CHECK(up_after > 0.18f && up_after < 0.48f, "%s with the %s is up again after %.2f s", who.id.c_str(), weapon, double(up_after));
+        CHECK(slid < 0.006f, "%s with the %s: the foot ahead slid %.0f mm", who.id.c_str(), weapon, double(slid * 1000));
+        CHECK(length(s.at("foot_r") - right) < 0.05f, "%s with the %s: the foot behind ends %.0f mm from its place", who.id.c_str(), weapon, double(length(s.at("foot_r") - right) * 1000));
+        CHECK(deepest > -0.012f, "%s with the %s: something goes %.0f mm into the ground", who.id.c_str(), weapon, double(-deepest * 1000));
+        CHECK(smooth.fastest < 7, "%s with the %s: %s at %.1f m/s", who.id.c_str(), weapon, smooth.where.c_str(), double(smooth.fastest));
+    }
+}
+
+// Whatever they do in a crouch and however it ends, nothing jumps, the feet are on the ground and the weapon is out of it.
+void crouches_go_with_everything(const Hunter& who) {
+    for (const char* weapon : kIds) {
+        const Weapon& w = weapon_table()[size_t(find_weapon(weapon))];
+        for (int what = 0; what < 9; ++what) {
+            const char* const names[] = {"a change of mind", "crouching on the run", "crouched steps", "aiming crouched", "reloading crouched", "turning crouched", "a sprint out of the crouch", "a fall out of the crouch", "swinging crouched"};
+            if ((what == 3 || what == 4) && !w.magazine) continue;
+            if (what == 8 && w.magazine) continue;
+            Stage s(who, weapon);
+            Smoothness smooth;
+            float deepest = 1, muzzle = 1;
+            const auto go = [&](float seconds) {
+                s.run(seconds, [&] {
+                    smooth.look(s, what == 8 ? "swinging" : names[what]);
+                    if (s.f.grounded) deepest = min(deepest, deepest_of(s) - s.f.position.y);
+                    if (w.magazine) muzzle = min(muzzle, (s.weapon() * float4(0, 0, w.slot == WeaponSlot::kPrimary ? 0.5f : 0.15f, 1)).y - s.f.position.y);
+                });
+            };
+            go(0.8f);
+            if (what == 0)
+                for (float t : {0.1f, 0.1f, 0.2f, 0.15f, 0.05f, 0.3f}) s.f.crouching = !s.f.crouching, go(t);
+            if (what == 1)
+                for (float left : {0.f, 90.f, 180.f, -45.f}) s.go(4.4f, left), go(0.7f), s.f.crouching = true, s.go(2.4f, left), go(0.7f), s.f.crouching = false;
+            if (what > 1) s.f.crouching = true, go(0.5f);
+            if (what == 2)
+                for (float left : {0.f, 60.f, 120.f, 180.f, -120.f, -60.f}) s.go(2.4f, left), go(0.8f), s.go(0, 0), go(0.5f);
+            if (what == 3) {
+                s.f.aiming = true, go(0.4f);
+                for (int i = 0; i < 4; ++i) s.act(What::kShot), go(60 / w.shots_per_minute);
+                s.go(1.7f, 0), go(1);
+                for (int i = 0; i < 60; ++i) s.f.pitch += radians(i < 20 ? -1.75f : 1.75f), go(kFrame);
+                s.f.aiming = false, go(0.4f), s.f.pitch = 0;
+            }
+            if (what == 4)
+                for (float speed : {0.f, 2.4f}) s.go(speed, 0), s.f.reloading = true, s.act(What::kReload), go(w.reload + 0.3f), s.act(What::kReloaded), s.f.reloading = false, go(0.7f);
+            if (what == 5)
+                for (int i = 0; i < 90; ++i) s.f.yaw += radians(i < 60 ? 2.5f : -4.f), go(kFrame);
+            if (what == 6) s.go(2.4f, 0), go(0.8f), s.f.crouching = false, s.go(6.2f, 0), go(1);
+            if (what == 7) {
+                s.f.grounded = false;
+                while (s.f.position.y > -1) s.f.velocity.y -= 19 * kFrame, go(kFrame);
+                s.f.position.y = -1, s.f.velocity.y = 0, s.f.grounded = true, go(0.6f);
+            }
+            if (what == 8)
+                for (int i = 0; i < 3; ++i) s.act(What::kSwing), go(60 / w.shots_per_minute);
+            s.f.crouching = false, go(1);
+            CHECK((what == 8 ? smooth.fastest_blow : smooth.fastest) < (what == 8 ? 20 : 12), "%s with the %s: %s at %.1f m/s", who.id.c_str(), weapon, (what == 8 ? smooth.where_blow : smooth.where).c_str(), double(what == 8 ? smooth.fastest_blow : smooth.fastest));
+            CHECK(deepest > -0.02f, "%s with the %s, %s: something goes %.0f mm into the ground", who.id.c_str(), weapon, names[what], double(-deepest * 1000));
+            CHECK(muzzle > 0.08f, "%s with the %s, %s: the barrel comes down to %.0f mm", who.id.c_str(), weapon, names[what], double(muzzle * 1000));
+            CHECK(s.at("head").y - s.f.position.y > 1.2f, "%s with the %s does not get up after %s", who.id.c_str(), weapon, names[what]);
+        }
+    }
+}
+
 // Slides out of a sprint until the rules end it, frame by frame, and runs on. Gives how long the slide was.
 template <typename Each>
 float slide(Stage& s, Each each) {
@@ -352,6 +477,42 @@ void slides_like_a_person(const Hunter& who) {
             CHECK(s.at("head").y > 0.88f * tall, "%s with the %s is not up again", who.id.c_str(), weapon);
             CHECK(smooth.fastest < 14, "%s with the %s: %s at %.1f m/s", who.id.c_str(), weapon, smooth.where.c_str(), double(smooth.fastest));
         }
+}
+
+// The end of a slide can be a crouch: they roll up over the folded leg, with the foot ahead where it is on the ground, and walk on or stay.
+void slides_into_the_crouch(const Hunter& who) {
+    for (const char* weapon : kIds)
+        for (int then = 0; then < 3; ++then)
+            for (float later : {0.f, 0.16f, 0.32f, 0.48f}) {
+                const char* const names[] = {"walking on", "staying", "standing up at once"};
+                Stage s(who, weapon);
+                Smoothness smooth;
+                s.go(6.2f, 0), s.run(1.5f + later);
+                const float tall = s.at("head").y;
+                slide(s, [&] { smooth.look(s, "sliding"); });
+                s.f.crouching = true;
+                const float3 way = normalize(s.f.velocity);
+                float deepest = 1, highest = 0, slipped = 0, went = 0, time = 0;
+                float3 before = s.at("foot_r");
+                const auto go = [&](float seconds) {
+                    s.run(seconds, [&] {
+                        time += kFrame, smooth.look(s, names[then]);
+                        const float speed = length(s.f.velocity);  // It slows down no faster than a foot can hold them.
+                        s.f.velocity = s.wanted = way * (then == 0 ? max(2.4f, speed - 9 * kFrame) : max(0.f, speed - (time < 0.25f ? 4 : 14) * kFrame));
+                        deepest = min(deepest, deepest_of(s)), highest = max(highest, s.at("head").y);
+                        const float3 at = s.at("foot_r");
+                        if (time < 0.25f && at.y < 0.115f) slipped += length(float2(at.x - before.x, at.z - before.z)), went += speed * kFrame;
+                        before = at;
+                    });
+                };
+                if (then == 2) go(0.1f), s.f.crouching = false;
+                go(1.2f);
+                CHECK(deepest > -0.015f, "%s with the %s, %s: something goes %.0f mm into the ground", who.id.c_str(), weapon, names[then], double(-deepest * 1000));
+                CHECK(went > 0.3f && slipped < 0.2f * went, "%s with the %s, %s: the foot slips %.2f m of %.2f m", who.id.c_str(), weapon, names[then], double(slipped), double(went));
+                if (then < 2) CHECK(highest < 0.80f * tall, "%s with the %s, %s: the head goes up to %.2f m", who.id.c_str(), weapon, names[then], double(highest));
+                else CHECK(s.at("head").y > 0.88f * tall, "%s with the %s is not up again", who.id.c_str(), weapon);
+                CHECK(smooth.fastest < 14, "%s with the %s: %s at %.1f m/s", who.id.c_str(), weapon, smooth.where.c_str(), double(smooth.fastest));
+            }
 }
 
 // Whatever else they do in a slide, and however it ends, nothing jumps.
@@ -504,6 +665,7 @@ int main(int argc, char** argv) {
         if (!who.moves) continue;
         ++checked;
         standing_is_alive(who);
+        breathing_shows(who);
         feet_know_the_stance(who);
         feet_hold_the_ground(who);
         turning_takes_steps(who);
@@ -512,6 +674,9 @@ int main(int argc, char** argv) {
         nothing_jumps(who);
         slides_like_a_person(who);
         slides_end_well(who);
+        crouches_like_a_person(who);
+        crouches_go_with_everything(who);
+        slides_into_the_crouch(who);
         sprints_both_ways(who);
         slides_follow_the_ground(who);
         feet_find_the_stairs(who);

@@ -173,6 +173,7 @@ void HudKeeper::fill(const HudInput& in, HudState& hud) {
 
     if (me.team == Team::kHunters && me.alive) {
         look_through(me, in.skins, marks_, hud.hunter);
+        hud.hunter.breath = {me.breath, me.winded};
         hud.hunter.waiting_to_start = hud.stage == Stage::kHiding;
     }
     if (me.team == Team::kProps && me.form >= 0) {
@@ -200,6 +201,7 @@ void HudKeeper::fill(const HudInput& in, HudState& hud) {
             p.whistle_every = float(r.whistle_at - r.whistle_from) / kStepsPerSecond;
         }
         p.whistling = whistle_age_ < 0.8f;
+        p.breath = {me.breath, me.winded};
         if (!me.alive && r.popped_at) {
             hud.popped.by = name_of(c, r.popped_by);
             hud.popped.form = r.popped_form;

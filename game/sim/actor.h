@@ -7,6 +7,7 @@
 #include "sim/match_words.h"
 #include "sim/rules.h"
 #include "sim/slide.h"
+#include "sim/stance.h"
 #include "sim/weapons.h"
 
 namespace ph {
@@ -27,7 +28,7 @@ enum Button : uint16_t {
     kFlash = 1 << 10,
     kTurnLeft = 1 << 11,
     kTurnRight = 1 << 12,
-    kSlide = 1 << 13,
+    kSlide = 1 << 13,                // Out of a run. Otherwise it crouches.
     kTakenOver = 1 << 14,            // Not a key. The view that comes with it holds what the player pulled back. See take_over().
 };
 
@@ -55,6 +56,8 @@ struct Actor {
     float yaw = 0, pitch = 0;        // Where the player looks.
     uint16_t held = 0;               // Buttons down last step, to notice new presses.
     float stride = 0;                // Metres since the last footstep.
+    float breath = 1;                // Left for running: 1 rested to 0 out of breath.
+    bool winded = false;             // Ran until nothing was left, and has not got enough of it back yet.
 
     // Hunters.
     Loadout loadout;
@@ -78,6 +81,9 @@ struct Actor {
     float low = 0;                   // The eye: 0 standing to 1 down in a slide.
     float slide_asked = 0;           // Seconds left for a slide that was asked for to begin.
     float slide_wait = 0;            // Seconds on the ground until the next one.
+    bool crouched = false;
+    float crouch = 0;                // The eye: 0 standing to 1 crouched.
+    float crouch_held = 0;           // Seconds the key has been down.
 
     // Props.
     int16_t form = -1;
@@ -116,6 +122,7 @@ enum class What : uint8_t {
     kLand,          // amount: speed in cm/s.
     kFootstep,      // detail: size tier, or 0 for a Hunter.
     kSlide,         // A Hunter goes down. amount: speed in cm/s.
+    kWinded,        // Ran until out of breath.
     // Props.
     kLocked,
     kUnlocked,
@@ -151,6 +158,7 @@ struct Event {
 // Shapes used by a match: every form by its index, then these two.
 std::vector<SolidShape> match_shapes();
 ShapeId hunter_shape();
+ShapeId low_hunter_shape();  // Crouched or sliding.
 ShapeId probe_shape();          // A small ball that keeps cameras out of walls.
 constexpr float kHunterEye = 1.62f;  // Standing. hunter_eye() knows about slides.
 

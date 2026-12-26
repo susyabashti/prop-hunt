@@ -220,6 +220,7 @@ ControlState InterfaceHost::update(float seconds, float2 pixels) {
     StickHelp help;
     if (match && !menus && ui.settings.aim_help && controls_.last_device() == Device::kController) help = aim_help_.update(*match, seconds);
     else aim_help_.forget();
+    controls_.crouches(match && match->me().crouched);
     ControlState controls = controls_.take(seconds, game ? game->controls_a_prop() : hud().team == Team::kProps, hud().hunter.aim > 0.5f, help);
     if (menus) controls = {};
 

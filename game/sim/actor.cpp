@@ -21,6 +21,7 @@ struct Step {
 
     bool down(Button b) const { return in.buttons & b; }
     bool pressed(Button b) const { return (in.buttons & b) && !(a.held & b); }
+    bool stood_up = false;  // With the jump key, which then does not jump as well.
 
     Event& say(What what, int detail = 0) {
         Event e;
@@ -40,13 +41,13 @@ struct Step {
     }
 
     // Without a `stride_length` no feet are heard.
-    void move(ShapeId shape, Quat turn, float3 want, const Gait& gait, int foot_kind, float stride_length) {
+    void move(ShapeId shape, Quat turn, float3 want, const Gait& gait, int foot_kind, float stride_length, int loud = 60) {
         MotionEvents happened;
         Skip skip;
         skip.self = around.self;
         skip.living = a.team == Team::kProps;
         const float3 before = a.motion.position;
-        a.motion = walk(around.solids, shape, turn, skip, a.motion, want, pressed(kJump), gait, &happened);
+        a.motion = walk(around.solids, shape, turn, skip, a.motion, want, pressed(kJump) && !stood_up, gait, &happened);
         if (happened.jumped) say(What::kJump, foot_kind);
         if (happened.landed > 1.5f) say(What::kLand, foot_kind).amount = int16_t(min(happened.landed * 100, 32000));
         if (a.motion.grounded && stride_length > 0) {
@@ -54,34 +55,99 @@ struct Step {
             a.stride += length(float2(moved.x, moved.z));
             if (a.stride > stride_length) {
                 a.stride = 0;
-                say(What::kFootstep, foot_kind).amount = down(kSprint) ? 100 : 60;
+                say(What::kFootstep, foot_kind).amount = int16_t(loud);
             }
         }
     }
 
+    // Whoever asks to run gets to do so while there is breath left. `rests` is false where no breath comes back either.
+    bool runs(bool wants, bool rests = true) {
+        const Breath b;
+        if (a.winded && a.breath >= b.enough) a.winded = false;
+        const bool now = wants && !a.winded;
+        if (now || rests) a.breath = clamp(a.breath + (now ? -kDt / b.lasts : kDt / b.back), 0, 1);
+        if (now && a.breath <= 0) a.winded = true, say(What::kWinded);
+        return now;
+    }
+
     // --- Hunters ---
 
-    void stop_sliding() {
-        a.slide_for = a.slide_asked = 0;
+    // Low enough to fit under things.
+    bool is_low() const { return (a.crouched || a.slide_for > 0) && max(a.crouch, a.low) > 0.6f; }
+    ShapeId body() const { return is_low() ? low_hunter_shape() : hunter_shape(); }
+
+    void crouch() {
+        a.slide_asked = 0;
+        a.crouched = true;
+    }
+
+    // Stays down where there is no room above.
+    void stand() {
+        if (is_low()) {
+            const Pose here{a.motion.position, {}};
+            Skip skip;
+            skip.self = around.self;
+            skip = skip_overlapping(around.solids, low_hunter_shape(), here, skip);
+            if (!around.solids.fits(hunter_shape(), {here.position + float3(0, 0.02f, 0), {}}, skip, 0.02f)) return crouch();
+        }
+        a.crouched = false;
+    }
+
+    void stop_sliding(bool stays_down) {
+        const bool low = is_low();
+        a.slide_asked = 0;
         a.slide_wait = Slide().rest;
         a.stride = 0;
+        if (!stays_down) stand();
+        else crouch();
+        a.slide_for = 0;
+        // From the slide the eye comes up only as far as it has to.
+        if (a.crouched && low) a.crouch = 1;
+    }
+
+    // Keys that change between standing and crouching. A press while standing may turn into a slide, see there.
+    void change_stance() {
+        if (down(kSlide)) {
+            a.crouch_held = pressed(kSlide) ? kDt : min(1.f, a.crouch_held + kDt);
+        } else {
+            if (a.crouched && a.crouch_held > Crouch().held) stand();
+            a.crouch_held = 0;
+        }
+        if (!a.crouched) return;
+        if (pressed(kSprint)) {
+            stand();
+        } else if (pressed(kJump) && a.motion.grounded) {
+            stand();
+            stood_up = true;
+        }
     }
 
     // `walking` is how fast this Hunter walks right now. Returns true if it slid, and so has moved already.
     bool slide(float walking) {
         const Slide s;
+        const bool ahead = down(kSprint) && in.forward > 40;  // Wants to run.
         if (a.motion.grounded) cool(a.slide_wait);
-        if (a.slide_asked > 0) {
-            // Asked for in the air it begins on landing, for as long as the key is down.
-            if (a.motion.grounded || !down(kSlide)) cool(a.slide_asked);
-        }
+        bool asked = a.slide_asked > 0;
+        // Asked for in the air it begins on landing, for as long as the key is down.
+        if (a.motion.grounded || !down(kSlide)) cool(a.slide_asked);
         if (pressed(kSlide)) {
-            if (a.slide_for > s.shortest) stop_sliding();
-            else if (a.slide_for == 0) a.slide_asked = s.asked;
+            if (a.slide_for > s.shortest) {
+                stop_sliding(true);
+            } else if (a.crouched) {
+                stand();
+            } else if (a.slide_for == 0) {
+                a.slide_asked = s.asked;
+                asked = true;
+            }
         }
         const float2 pace(a.motion.velocity.x, a.motion.velocity.z);
         if (a.slide_for == 0) {
-            if (a.slide_asked <= 0 || a.slide_wait > 0 || a.slowed > 0 || !a.motion.grounded || length(pace) < s.needs * walking) return false;
+            if (!asked) return false;
+            if (a.slide_wait > 0 || a.slowed > 0 || !a.motion.grounded || length(pace) < s.needs * walking) {
+                // Without a run it is a crouch. Whoever is about to get up speed or to land gets a moment.
+                if (a.slide_asked <= 0 || (a.motion.grounded && !ahead)) crouch();
+                return false;
+            }
             a.slide_asked = a.inspect_for = 0;
             say(What::kSlide).amount = int16_t(length(pace) * 100);
         }
@@ -90,17 +156,18 @@ struct Step {
         Gait along;
         along.ground_response = 1000;  // Nothing but the slide itself decides about its speed.
         a.motion.velocity = steered(s, {pace.x, 0, pace.y}, wanted(1));
-        move(hunter_shape(), {}, a.motion.velocity, along, 0, 0);
+        move(body(), {}, a.motion.velocity, along, 0, 0);
         // Off an edge or up with a jump: the speed stays, the slide is over.
         if (!a.motion.grounded) {
-            stop_sliding();
+            stop_sliding(false);
             return true;
         }
         const float3 went = a.motion.position - before, left(a.motion.velocity.x, 0, a.motion.velocity.z);
         const float speed = length(left);  // Less than before if there was a wall.
         const float now = slid(s, speed, walking, a.slide_for, length(float2(went.x, went.z)), went.y);
         if (speed > 0.01f) a.motion.velocity = left * (now / speed);
-        if (now < s.ends || in.forward < -60) stop_sliding();
+        // It ends on one knee, unless they mean to run on.
+        if (now < s.ends || in.forward < -60) stop_sliding(!ahead || down(kSlide));
         return true;
     }
 
@@ -180,18 +247,22 @@ struct Step {
 
         // Moving.
         Gait gait;
-        const bool sprinting = down(kSprint) && in.forward > 40 && a.aim <= 0 && !down(kFire);
         const float pace = w.speed * (frenzy ? around.rules.frenzy_speed : 1.f);
-        if (!frozen && !slide(gait.walk * pace)) {
-            float speed = (sprinting ? gait.sprint : gait.walk) * pace * mix(1.f, w.aimed_speed, a.aim);
+        if (!frozen) change_stance();
+        if (!frozen && slide(gait.walk * pace)) {
+            runs(false, false);
+        } else if (!frozen) {
+            const bool sprinting = runs(down(kSprint) && in.forward > 40 && a.aim <= 0 && !down(kFire) && !a.crouched);
+            float speed = (sprinting ? gait.sprint : a.crouched ? gait.walk * Crouch().speed : gait.walk) * pace * mix(1.f, w.aimed_speed, a.aim);
             if (a.slowed > 0) speed *= around.rules.slow_speed;
             const float3 way = wanted(speed);
             // Getting up from a slide they are back at speed no faster than one leg can push them.
             if (a.low > 0) gait.ground_response = min(gait.ground_response, Slide().regain / max(0.1f, length(way - float3(a.motion.velocity.x, 0, a.motion.velocity.z))));
-            move(hunter_shape(), {}, way, gait, 0, sprinting ? 2.0f : 1.6f);
+            move(body(), {}, way, gait, 0, sprinting ? 2.0f : a.crouched ? Crouch().step : 1.6f, sprinting ? 100 : a.crouched ? 25 : 60);
         }
-        if (frozen) a.slide_for = a.slide_asked = 0;
+        if (frozen) a.slide_for = a.slide_asked = 0, a.crouched = false, a.breath = 1;
         a.low = clamp(a.low + (a.slide_for > 0 ? kDt / Slide().down : -kDt / Slide().up), 0, 1);
+        a.crouch = clamp(a.crouch + (a.crouched ? kDt / Crouch().down : -kDt / Crouch().up), 0, 1);
 
         a.fire_wait -= kDt;
         a.since_shot = min(10.f, a.since_shot + kDt);
@@ -398,17 +469,19 @@ struct Step {
             }
             a.motion.velocity = {};
             a.motion.grounded = !a.hung;
+            runs(false);
             return;
         }
 
         const Gait gait = prop_gait(tier);
-        const float3 want = wanted(down(kSprint) ? gait.sprint : gait.walk);
+        const bool running = runs(down(kSprint) && in.move().x * in.move().x + in.move().y * in.move().y > 0.1f);
+        const float3 want = wanted(running ? gait.sprint : gait.walk);
         // The body turns with the camera. Models face +Z, so looking along -Z shows their back.
         Skip skip;
         skip.self = around.self;
         skip.living = true;
         a.turn = turn_in_place(around.solids, ShapeId(a.form), a.turn, blend(a.turn, turned_by(a.yaw + kPi), 1 - exp(-16 * kDt)), skip, a.motion.position);
-        move(ShapeId(a.form), a.turn, want, gait, tier, tier == 1 ? 1.2f : tier == 2 ? 0.8f : 0.45f);
+        move(ShapeId(a.form), a.turn, want, gait, tier, tier == 1 ? 1.2f : tier == 2 ? 0.8f : 0.45f, running ? 100 : 60);
         if (a.motion.grounded) a.hung = false;
     }
 };
@@ -430,10 +503,12 @@ std::vector<SolidShape> match_shapes() {
     for (const Form& f : form_table()) shapes.push_back(f.shape());
     shapes.push_back({SolidShape::Kind::kCylinder, {0.6f, 1.75f, 0.6f}});
     shapes.push_back({SolidShape::Kind::kBox, {0.24f, 0.24f, 0.24f}});
+    shapes.push_back({SolidShape::Kind::kCylinder, {0.6f, Crouch().tall, 0.6f}});
     return shapes;
 }
 ShapeId hunter_shape() { return ShapeId(form_table().size()); }
 ShapeId probe_shape() { return ShapeId(form_table().size() + 1); }
+ShapeId low_hunter_shape() { return ShapeId(form_table().size() + 2); }
 
 void step_actor(Actor& actor, const Input& input, const StepAround& around, std::vector<Event>& events) {
     if (!actor.alive) return;
@@ -457,7 +532,8 @@ float3 look_towards(float yaw, float pitch) { return {-sin(yaw) * cos(pitch), si
 
 Eye hunter_eye(const Actor& a) {
     Eye eye;
-    eye.at = a.motion.position + float3(0, mix(kHunterEye, Slide().eye, smoothstep(0, 1, a.low)), 0);
+    const float up = mix(kHunterEye, Crouch().eye, smoothstep(0, 1, a.crouch));
+    eye.at = a.motion.position + float3(0, mix(up, Slide().eye, smoothstep(0, 1, a.low)), 0);
     eye.yaw = a.yaw - radians(a.kicked.y);
     eye.pitch = clamp(a.pitch + radians(a.kicked.x), -kPi / 2, kPi / 2);
     eye.direction = look_towards(eye.yaw, eye.pitch);
@@ -551,10 +627,10 @@ float spread_now(const Actor& a) {
     const Weapon& w = a.weapon();
     if (!w.magazine) return 0;
     const float pace = saturate(length(float2(a.motion.velocity.x, a.motion.velocity.z)) / 4.6f);
-    return mix(w.hip_spread, w.aimed_spread, a.aim) + w.moving_spread * pace * mix(1.f, 0.4f, a.aim) + (a.motion.grounded ? 0.f : w.air_spread) + a.shot_heat;
+    return (mix(w.hip_spread, w.aimed_spread, a.aim) + w.moving_spread * pace * mix(1.f, 0.4f, a.aim)) * mix(1.f, Crouch().spread, a.crouch) + (a.motion.grounded ? 0.f : w.air_spread) + a.shot_heat;
 }
 
-float steadiness(const Actor& a) { return mix(1.f, 0.75f, a.aim); }
+float steadiness(const Actor& a) { return mix(1.f, 0.75f, a.aim) * mix(1.f, Crouch().kick, a.crouch); }
 
 float3 pellet_direction(float3 direction, float spread_degrees, uint32_t seed, int pellet) {
     const float2 off = scatter(spread_degrees, seed, pellet);
@@ -567,7 +643,8 @@ void give_weapons(Actor& a, const Loadout& loadout) {
     a.slot = 0;
     for (int i = 0; i < kWeaponSlots; ++i) a.loaded[i] = int16_t(weapon_table()[a.loadout.weapon[i]].magazine);
     a.fire_wait = a.reload_left = a.swing_left = a.inspect_for = a.aim = a.shot_heat = 0;
-    a.slide_for = a.low = a.slide_asked = a.slide_wait = 0;
+    a.slide_for = a.low = a.slide_asked = a.slide_wait = a.crouch = a.crouch_held = 0;
+    a.crouched = false;
     a.kicked = a.kicking = a.countered = {};
     a.burst = 0;
     a.since_shot = 10;

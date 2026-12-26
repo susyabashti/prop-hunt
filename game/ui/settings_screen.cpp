@@ -166,7 +166,7 @@ void Interface::controls_page() {
         next("Primary, sidearm, melee", {A::kPrimary, A::kSidearm, A::kMelee});
         next("Next weapon", {A::kNextWeapon});
         next("Jump", {A::kJump});
-        next("Run, and slide out of it", {A::kSprint, A::kSlide});
+        next("Run, crouch and slide", {A::kSprint, A::kSlide});
         next("Talk to your team", {A::kTalk}, {}, {}, false);
     } else {
         next("Walk", {A::kForward, A::kLeft, A::kBack, A::kRight}, {}, "Left stick");
@@ -178,7 +178,7 @@ void Interface::controls_page() {
         next("Switch page", {}, "Q E", ui_.brand == PadBrand::kLetters ? "LB RB" : "L1 R1", false);
     }
     p.icon("keyboard", {326, 734, 22, 22}, kMute);
-    p.text(waiting_ != Action::kCount ? "Press the new key now, or Esc to keep the old one." : "Click any key to change it. Two actions can never share one.", 358, 734.9f, body(15, kMute));
+    p.text(waiting_ != Action::kCount ? "Press the new key now, or Esc to keep the old one." : controls_tab_ == 1 ? "Click any key to change it. Press Run twice to keep running." : "Click any key to change it. Two actions can never share one.", 358, 734.9f, body(15, kMute));
 
     ui_.paper({980, 128, 420, 660});
     p.text("Aim", 1008, 163.9f, display(22));

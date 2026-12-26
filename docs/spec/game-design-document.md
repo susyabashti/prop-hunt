@@ -119,11 +119,24 @@ Asked for by Eran on 2026-12-25: Hunters slide as in *Call of Duty*, and both th
 * **In and out:** Only out of a run (`C`, or the right face button on a controller). It ends by itself once it is slower than a fast walk, or sooner with a second press, by pulling back or by jumping out of it. Asked for in the air, it begins on landing.
 * **Speed:** The body goes down and gains a little speed, from 6.6 to 7.1 m/s with a primary weapon, then clothes and boots rub it away: about 4.9 metres in 0.87 seconds on flat ground. Downhill goes further and faster, uphill less far. The edges of stairs give nothing back.
 * **Control:** It goes where the body was going. The player looks around freely, steers only a little (40° in a second), and may shoot, aim and reload.
-* **Fairness:** One slide after another is slower than running. The eye comes down from 1.62 to 0.80 metres in a quarter of a second, the body that bumps into things stays as tall as it is, so nobody slips under anything.
+* **Fairness:** One slide after another is slower than running. The eye comes down from 1.62 to 0.80 metres in a quarter of a second, and the body that bumps into things to 1.25, so a Hunter can slide under a table. Whoever ends up under something low stays crouched there.
 * **Where:** Every number is in `game/sim/slide.h`, and `game/tests/slide_tests.cpp` holds the rules to them.
 
 ### A3. Two Ways to Sprint
 Asked for by Eran on 2026-12-25: with a long weapon Hunters sprint in one of two ways, so that not everyone runs alike. Either the weapon stays low across the body in both hands, or it stands upright beside the head in the right hand while the left arm swings, as tactical training teaches it. The game chooses anew each time a Hunter sets off, never the same way three times in a row, and it changes nothing about speed or aim.
+
+### A4. Crouch
+Asked for by Eran on 2026-12-25: Hunters crouch, and it flows with the slide as in *Call of Duty*. Props cannot crouch.
+* **One button:** `C`, or the right face button on a controller. In a run it starts a slide, otherwise the Hunter crouches. Pressed again, the Hunter stands up. Held for longer, the crouch lasts as long as the button is down.
+* **Out of a slide:** A slide that runs out ends on one knee, or in the run if the player keeps running. Running and jumping stand the Hunter up.
+* **What it is for:** The eye comes down from 1.62 to 1.10 metres, the body to 1.25, so a crouched Hunter fits under tables and stays down while there is something overhead. Walking is about half as fast and much quieter, and the weapon is steadier.
+
+### A5. Running and Stamina
+Asked for by Eran on 2026-12-25: nobody runs forever, and nobody has to hold a key for it.
+* **Two ways to run:** Hold `Shift`, or press it twice quickly and keep running until the next press. On a controller one press is enough until the stick is let go.
+* **Stamina:** Six seconds of running use it up. Whoever runs out is winded and walks until half of it is back, 2.5 seconds later. Five seconds of rest bring back all of it. It is the same for Hunters and Props.
+* **Sign:** A thin line under the player's panel shows it, and fades when there is nothing to tell.
+* **Where:** The numbers for both are in `game/sim/stance.h`, and `game/tests/slide_tests.cpp` holds them.
 
 ### B. Hitboxes, Hurtboxes & Fairness Rules
 * **Strict Visual-to-Hitbox Parity:** Living Props share the **exact simplified bounding capsule/box** derived from their current prop mesh—no hidden oversized invisible walls and no impossibly un-hittable paper-thin gaps.

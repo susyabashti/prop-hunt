@@ -22,13 +22,17 @@ struct SeenHunter {
     uint16_t yaw = 0;
     int16_t pitch = 0;
     uint8_t weapon = 0;
-    bool aiming = false, grounded = true, reloading = false, dazzled = false, sliding = false;
+    bool aiming = false, grounded = true, reloading = false, dazzled = false, sliding = false, crouching = false, winded = false;
+    uint8_t breath = 15;   // How much is left for running, from 0 to 15.
     bool operator==(const SeenHunter&) const = default;
 
     float3 position() const { return float3(float(x), float(y), float(z)) / kGridPerMetre; }
     float yaw_radians() const { return float(yaw) * (2 * kPi / 65536.f); }
     float pitch_radians() const { return float(pitch) * (kPi / 2 / 32767.f); }
 };
+
+// What everyone can see of a Hunter.
+SeenHunter from_outside(int player, const Actor& hunter);
 
 // A living Prop on your own team.
 struct SeenMate {

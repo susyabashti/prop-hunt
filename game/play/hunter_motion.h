@@ -64,6 +64,7 @@ private:
         Quat slip_turn;
         float stepping = -1;       // Seconds into a step, or negative while it stands.
         float lift = 0;            // Of the ground under it, above where the Hunter is.
+        bool led = false;          // It goes where the clip takes it, down to one knee or up again.
     };
     enum class Doing : uint8_t { kNothing, kDraw, kSwing, kReload, kShellsStart, kShell, kShellsEnd };
     struct State {
@@ -98,11 +99,20 @@ private:
         float both_hands = 0;      // How far they need both hands for a reload, or to draw.
         float slide_way = 0;       // Where the hips point, to the left of where they look.
         float slope = 0;           // Of the ground they slide on, along the way. Up is positive.
+        bool to_a_knee = false;    // Out of this slide they come up only as far as the crouch.
+
+        float crouch = 0;          // How far they are down, from standing to one knee,
+        float crouch_speed = 0;    // and how fast that changes.
+        int knee = 0;              // The side of the foot ahead while they kneel. The other knee is on the ground.
+        float other_way = 0;       // After kneeling with the right foot ahead: how much of them still stands like that.
+        float shuffle = 0;         // The knee is off the ground, for as long as the feet need to turn.
 
         float air = 0, air_for = 0, landed_for = 10, landed_hard = 0, falling = 0;
         bool jumped = false;
         bool standing = false;     // The feet are planted.
         std::array<Foot, 2> feet;
+
+        float tired = 0, panting = 0;  // Out of breath, and how many breaths they took like that.
 
         float aim = 0, dazzled = 0, dazzled_for = 0;
         std::array<float, 3> shots = {10, 10, 10};  // Seconds since the last ones, newest first.
@@ -123,7 +133,9 @@ private:
     void follow(const Client::Figure& f, float seconds);
     HunterPose legs_and_body(const Client::Figure& f, float seconds);
     void slide(const Client::Figure& f, float seconds);
+    void crouch(const Client::Figure& f, float seconds);
     void lie_down(HunterPose& body) const;
+    void kneel(HunterPose& body) const;
     HunterPose hold(const Client::Figure& f, const HunterPose& body, float seconds);
     void put_together(const Client::Figure& f, HunterPose body, const HunterPose& arms, float seconds, const Ground& ground);
     void face(float seconds);

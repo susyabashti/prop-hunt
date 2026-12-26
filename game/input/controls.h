@@ -113,13 +113,20 @@ public:
     // Everything since the last call. `seconds` is the time that passed, for the sticks.
     ControlState take(float seconds, bool as_prop, bool aiming = false, const StickHelp& help = {});
     void let_go();                   // Drops everything held, for example when a menu opens.
+    void crouches(bool now);         // Whether you are crouched. Going down ends a run that goes on by itself.
     Device last_device() const { return device_; }
     void set_last_device(Device d) { device_ = d; }
 
 private:
     bool down(Action a) const;
     std::bitset<kKeyCount> down_, fresh_;
+    bool runs(bool pressed, bool by_pad, bool standing);
     std::bitset<kActionCount> latched_;
+    float since_sprint_ = 10;        // Seconds since Sprint was pressed.
+    bool runs_on_ = false;           // Pressed twice, so it goes on by itself,
+    bool until_still_ = false;       // on a controller only until the stick is let go.
+    bool stopped_ = false;           // The press that ended it is still down.
+    bool crouched_ = false;
     float2 look_, left_, right_;
     Device device_ = Device::kKeyboard;
 };

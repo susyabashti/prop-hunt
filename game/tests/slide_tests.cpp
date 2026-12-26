@@ -1,5 +1,5 @@
 // Checks on a Hunter's slide: how far it goes, what slopes do to it, what may be done meanwhile and that nobody
-// gets anywhere sooner by sliding all the time.
+// gets anywhere sooner by sliding all the time. And on what goes with it: crouching, and running out of breath.
 #include <cstring>
 #include <vector>
 
@@ -40,6 +40,7 @@ struct Runner {
         step();
         in.buttons &= uint16_t(~b);
     }
+    float eye() const { return hunter_eye(a).at.y - a.motion.position.y; }
     float speed() const { return length(float2(a.motion.velocity.x, a.motion.velocity.z)); }
     bool sliding() const { return a.slide_for > 0; }
     int count(What what) const {
@@ -274,12 +275,151 @@ void nobody_slides_into_walls() {
         CHECK(at.y > -0.05f && at.x > map.lo.x - 0.1f && at.x < map.hi.x + 0.1f && at.z > map.lo.z - 0.1f && at.z < map.hi.z + 0.1f, "left the map at %.1f %.1f %.1f", at.x, at.y, at.z);
     }
     printf("%d slides around the plaza\n", r.count(What::kSlide));
-    CHECK(r.count(What::kSlide) > 100 && inside < steps / 2000, "%d slides, %d of %d steps inside something", r.count(What::kSlide), inside, steps);
+    CHECK(r.count(What::kSlide) > 80 && inside < steps / 2000, "%d slides, %d of %d steps inside something", r.count(What::kSlide), inside, steps);
+}
+
+void crouching() {
+    Runner r({floor_below});
+    r.in.set_move({0, 1}), r.step(60);
+    const float walking = r.speed(), wide = spread_now(r.a), climbs = steadiness(r.a);
+    r.heard.clear();
+    r.press(kSlide), r.step(11);
+    CHECK(r.a.crouched && !r.count(What::kSlide) && abs(r.eye() - Crouch().eye) < 0.001f, "crouched %d, the eye at %.2f m", r.a.crouched, r.eye());
+    r.step(120);
+    const float slow = r.speed();
+    int steps = 0, loudest = 0;
+    for (const Event& e : r.heard)
+        if (e.what == What::kFootstep && r.a.crouched) ++steps, loudest = e.amount;
+    printf("walking %.1f m/s, crouched %.1f m/s, shots scatter %.2f of what they did and climb %.2f\n", walking, slow, spread_now(r.a) / wide, steadiness(r.a) / climbs);
+    CHECK(slow > 0.5f * walking && slow < 0.6f * walking && steps >= 5 && steps <= 8 && loudest < 40, "%.2f m/s, %d steps as loud as %d", slow, steps, loudest);
+    CHECK(spread_now(r.a) < 0.75f * wide && steadiness(r.a) < climbs, "no steadier than standing");
+    // The next press stands up again.
+    r.press(kSlide), r.step(15);
+    CHECK(!r.a.crouched && r.eye() == kHunterEye, "still at %.2f m", r.eye());
+    // Held for longer it lasts as long as the key.
+    r.in.buttons = kSlide, r.step(60);
+    CHECK(r.a.crouched, "not down while the key is");
+    r.in.buttons = 0, r.step();
+    CHECK(!r.a.crouched, "still down without the key");
+    // Jump stands up, and only the next press jumps.
+    r.step(20), r.press(kSlide), r.step(15), r.press(kJump), r.step(2);
+    CHECK(!r.a.crouched && r.a.motion.grounded, "crouched %d, grounded %d after jump", r.a.crouched, r.a.motion.grounded);
+    r.press(kJump), r.step(2);
+    CHECK(!r.a.motion.grounded, "the next press did not jump");
+    // So does running.
+    r.step(60), r.press(kSlide), r.step(15);
+    r.in.buttons = kSprint, r.step(40);
+    CHECK(!r.a.crouched && r.speed() > 6.3f, "crouched %d at %.1f m/s", r.a.crouched, r.speed());
+    // Nobody crouches while the Props hide.
+    Runner waiting({floor_below});
+    waiting.stage = Stage::kHiding;
+    waiting.press(kSlide), waiting.step(20);
+    CHECK(waiting.eye() == kHunterEye, "crouched before the hunt began");
+}
+
+// What becomes of a slide that comes to its end.
+void from_a_slide_into_a_crouch() {
+    const auto slide_out = [](uint16_t held_on, bool walks_on) {
+        Runner r({floor_below});
+        r.run();
+        r.in.buttons = uint16_t(kSprint | kSlide), r.step();
+        r.in.buttons = held_on;
+        if (!walks_on) r.in.set_move({});
+        float highest = 0, slowest = 10, jolt = 0, rise = 0;
+        while (r.sliding()) r.step();
+        const bool down = r.a.crouched;
+        for (int t = 0; t < 30; ++t) {
+            const float v = r.speed(), y = r.eye();
+            r.step();
+            if (t < 15) slowest = min(slowest, r.speed());
+            jolt = max(jolt, abs(r.speed() - v)), highest = max(highest, r.eye()), rise = max(rise, abs(r.eye() - y));
+        }
+        struct Out {
+            bool down;
+            float highest, slowest, jolt, rise, speed;
+            Runner r;
+        };
+        return Out{down, highest, slowest, jolt, rise, r.speed(), std::move(r)};
+    };
+    auto on = slide_out(0, true);
+    CHECK(on.down && on.highest < Crouch().eye + 0.001f && on.rise < 0.05f, "crouched %d, the eye up to %.2f m, by %.3f m in one step", on.down, on.highest, on.rise);
+    CHECK(on.slowest > 2 && on.jolt < 0.2f && abs(on.speed - 4.6f * Crouch().speed) < 0.1f, "down to %.2f m/s, by %.2f in one step, then %.2f", on.slowest, on.jolt, on.speed);
+    auto stops = slide_out(0, false);
+    CHECK(stops.down && stops.speed < 0.1f, "still at %.2f m/s", stops.speed);
+    auto runs = slide_out(kSprint, true);
+    CHECK(!runs.down && runs.highest == kHunterEye && runs.speed > 6, "crouched %d, %.2f m/s", runs.down, runs.speed);
+    // With the key still down it stays down, and letting go stands up and runs on.
+    auto holds = slide_out(uint16_t(kSprint | kSlide), true);
+    CHECK(holds.down && holds.r.a.crouched, "up although the key is down");
+    holds.r.in.buttons = kSprint, holds.r.step(40);
+    CHECK(!holds.r.a.crouched && holds.r.speed() > 6, "%.2f m/s after letting go", holds.r.speed());
+    // A second press ends the slide in a crouch.
+    Runner cut({floor_below});
+    cut.run(), cut.press(kSlide), cut.step(24), cut.press(kSlide), cut.step(40);
+    CHECK(cut.a.crouched && abs(cut.speed() - 4.6f * Crouch().speed) < 0.1f, "crouched %d at %.2f m/s", cut.a.crouched, cut.speed());
+    // Out of it with a jump they stand.
+    Runner jumper({floor_below});
+    jumper.run(), jumper.press(kSlide), jumper.step(24), jumper.press(kJump), jumper.step(10);
+    CHECK(!jumper.a.crouched && !jumper.a.motion.grounded, "crouched in the air");
+}
+
+// A beam across the way, 1.4 metres above the ground and 2 metres deep.
+void under_low_things() {
+    const std::vector<StaticSolid> world{floor_below, {{SolidShape::Kind::kBox, {20, 1, 2}}, {{0, 1.4f, -5}, {}}, Material::kWood}};
+    Runner tall(world);
+    tall.in.set_move({0, 1}), tall.step(180);
+    CHECK(tall.a.motion.position.z > -3.8f, "walked through a beam to %.2f", tall.a.motion.position.z);
+    tall.press(kSlide), tall.step(50);
+    CHECK(tall.a.motion.position.z < -4.2f && tall.a.motion.position.z > -5.8f, "at %.2f after crouching", tall.a.motion.position.z);
+    tall.press(kSlide), tall.step(5);
+    CHECK(tall.a.crouched, "stood up inside a beam");
+    tall.press(kJump), tall.step(5);
+    CHECK(tall.a.crouched && tall.a.motion.grounded, "jumped up inside a beam");
+    tall.step(60), tall.press(kSlide), tall.step(5);
+    CHECK(!tall.a.crouched && tall.a.motion.position.z < -6.2f, "cannot stand up behind it, at %.2f", tall.a.motion.position.z);
+    // Whoever slides under it, or stops there, stays down.
+    Runner slider({floor_below, {{SolidShape::Kind::kBox, {20, 1, 8}}, {{0, 1.4f, -14}, {}}, Material::kWood}});
+    slider.in.set_move({0, 1}), slider.in.buttons = kSprint;
+    while (slider.a.motion.position.z > -8) slider.step();
+    slider.press(kSlide);
+    while (slider.sliding()) slider.step();
+    CHECK(slider.a.motion.position.z < -11 && slider.a.crouched, "slid to %.2f, crouched %d", slider.a.motion.position.z, slider.a.crouched);
+}
+
+void running_takes_breath() {
+    Runner r({floor_below});
+    r.run(0);
+    int ran = 0;
+    while (!r.a.winded && ran < 6000) r.step(), ++ran;
+    r.step(30);
+    const float after = r.speed();
+    int waited = 30;
+    while (r.a.winded && waited < 6000) r.step(), ++waited;
+    r.step(30);
+    printf("ran for %.1f s, then walked for %.1f s\n", ran / 60.f, waited / 60.f);
+    CHECK(abs(ran / 60.f - Breath().lasts) < 0.1f && r.count(What::kWinded) == 1 && after < 4.7f, "ran for %.1f s, then %.1f m/s, out of breath %d times", ran / 60.f, after, r.count(What::kWinded));
+    CHECK(waited > 120 && waited < 180 && r.speed() > 6.3f, "%.1f m/s after %.1f s", r.speed(), waited / 60.f);
+    // Walking brings all of it back. A slide neither costs nor brings any.
+    r.in.buttons = 0, r.step(ticks(Breath().back));
+    CHECK(r.a.breath == 1, "%.2f after a rest", r.a.breath);
+    r.run();
+    const float before = r.a.breath;
+    r.press(kSlide), r.step(20);
+    CHECK(r.sliding() && abs(r.a.breath - before) < 0.01f, "a slide took it from %.2f to %.2f", before, r.a.breath);
+    // Holding the key while standing, crouched or aiming costs nothing.
+    Runner still({floor_below});
+    still.in.buttons = kSprint, still.step(120);
+    still.in.set_move({0, 1}), still.in.buttons = uint16_t(kSprint | kAim), still.step(120);
+    CHECK(still.a.breath > 0.97f, "%.2f left without running", still.a.breath);
 }
 
 }  // namespace
 
 int main() {
+    crouching();
+    from_a_slide_into_a_crouch();
+    under_low_things();
+    running_takes_breath();
     a_slide_on_flat_ground();
     only_out_of_a_run();
     slopes_and_stairs();

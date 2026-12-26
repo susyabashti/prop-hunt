@@ -298,7 +298,8 @@ void hunters_have_their_own_models() {
 
 // Films of a Hunter keep it in the middle of the picture, and it does what was asked.
 void films_follow_the_star() {
-    for (const auto& [moves, from] : {std::pair("slide", "side"), {"slide", "eyes"}, {"run", "front"}, {"slide-jump", "still"}, {"slide-shoot", "behind"}}) {
+    for (const auto& [moves, from] : {std::pair("slide", "side"), {"slide", "eyes"}, {"run", "front"}, {"slide-jump", "still"}, {"slide-shoot", "behind"},
+                                     {"slide-crouch", "side"}, {"slide-kneel", "eyes"}, {"crouch", "front"}, {"crouch-walk", "side"}}) {
         Scene scene;
         std::string error;
         const std::unique_ptr<MatchScene> show = MatchScene::create(PH_CONTENT, MapId::kVillage, nullptr, scene, error);
@@ -306,27 +307,30 @@ void films_follow_the_star() {
         if (!show) return;
         Film film;
         film.moves = moves, film.from = from;
-        const bool own = film.from == "eyes", runs = film.moves == "run", jumps = film.moves == "slide-jump";
-        int frames = 0, slides = 0, off = 0, flies = 0;
+        const bool own = film.from == "eyes", low = film.moves.find("crouch") != std::string::npos || film.moves == "slide-kneel", runs = film.moves == "run" || film.moves.starts_with("crouch"), jumps = film.moves == "slide-jump";
+        int frames = 0, slides = 0, crouches = 0, off = 0, flies = 0;
         float went = 0;
         float3 last;
         const bool shot = shoot_film(PH_CONTENT, film, scene, *show, [&](const Session& s, const char* name) {
             if (!name) return;
             float3 at = s.me().motion.position;
-            bool sliding = s.me().slide_for > 0, grounded = s.me().motion.grounded;
+            bool sliding = s.me().slide_for > 0, crouching = s.me().crouched, grounded = s.me().motion.grounded;
             float nearest = 1e9f;
             for (const Client::Figure& f : s.hunters()) {
                 const float3 way = f.position + float3(0, 0.85f, 0) - show->camera().position;
                 if (own || length(way) > nearest) continue;
-                nearest = length(way), at = f.position, sliding = f.sliding, grounded = f.grounded;
+                nearest = length(way), at = f.position, sliding = f.sliding, crouching = f.crouching, grounded = f.grounded;
                 off += dot(normalize(way), look_direction(show->camera())) < 0.95f;
             }
             if (frames) went += length(at - last);
             last = at;
-            ++frames, slides += sliding, flies += !grounded;
+            ++frames, slides += sliding, crouches += crouching, flies += !grounded;
         }, error);
         CHECK(shot, "%s", error.c_str());
-        CHECK(frames == 99 && went > 14 && went < 20 && off == 0, "%s from %s: %d frames, %.1f m, out of the picture in %d", moves, from, frames, double(went), off);
+        CHECK(off == 0, "%s from %s: out of the picture in %d", moves, from, off);
+        CHECK(low ? crouches > 30 : crouches == 0, "%s from %s: crouched in %d frames", moves, from, crouches);
+        if (!low) CHECK(frames == 99 && went > 14 && went < 20, "%s from %s: %d frames, %.1f m", moves, from, frames, double(went));
+        else CHECK(film.moves == "crouch" ? went < 0.3f : went > 12 && went < 20, "%s from %s: %.1f m", moves, from, double(went));
         CHECK(runs ? slides == 0 : slides > (jumps ? 9 : 20) && slides < 30, "%s from %s: slides in %d frames", moves, from, slides);
         CHECK((flies > 8) == jumps, "%s from %s: in the air in %d frames", moves, from, flies);
     }

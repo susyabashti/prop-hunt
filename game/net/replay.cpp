@@ -10,24 +10,6 @@ namespace {
 constexpr int kMostViews = 1000;
 constexpr Tick kKept = Tick((kReplayBefore + 1) * kStepsPerSecond);  // A little longer than shown, because a Hunter sees everything late.
 
-SeenHunter from_outside(int player, const Actor& a) {
-    SeenHunter h;
-    h.player = uint8_t(player);
-    h.x = int32_t(std::lround(a.motion.position.x * kGridPerMetre));
-    h.y = int32_t(std::lround(a.motion.position.y * kGridPerMetre));
-    h.z = int32_t(std::lround(a.motion.position.z * kGridPerMetre));
-    Input way;
-    way.set_look(a.yaw, a.pitch);
-    h.yaw = way.yaw;
-    h.pitch = way.pitch;
-    h.weapon = a.loadout.weapon[a.slot];
-    h.aiming = a.aim > 0.5f;
-    h.grounded = a.motion.grounded;
-    h.reloading = a.reload_left > 0;
-    h.dazzled = a.blind > 0;
-    return h;
-}
-
 bool hunts(const Actor& a) { return a.alive && a.team == Team::kHunters; }
 
 void write_part(BitWriter& out, const std::vector<View>& views, const View& base, const std::vector<std::pair<Tick, Event>>& events, Tick from) {

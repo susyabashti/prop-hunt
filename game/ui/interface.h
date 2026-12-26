@@ -185,6 +185,7 @@ private:
 
     // --- hud.cpp ---
     void match(const HudState& hud);
+    void breath_line(const Rect& panel, const HudBreath& breath);
     void clock(const HudState& hud);
     void feed(const HudState& hud);
     void team_list(const HudState& hud, bool above_health = false);
