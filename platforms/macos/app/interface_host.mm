@@ -188,6 +188,7 @@ void InterfaceHost::show(float seconds, float2 pixels, const MenuState& menus, c
     interface_->update(seconds, pixels, menus, match);
     hunter_show_->update(*interface_, seconds);
     load_pictures_of(interface_->profile.hunter);
+    load_pictures_of(menus.map);
     pixels_ = pixels;
     drawing_->set_shapes(interface_->painter());
     build_seconds_ = CACurrentMediaTime() - began;
@@ -197,6 +198,13 @@ void InterfaceHost::load_pictures_of(const std::string& hunter) {
     if (hunter == pictured_hunter_) return;
     pictured_hunter_ = hunter;
     for (const PictureFile& p : pictures_of_hunter(hunter))
+        if (!drawing_->load_picture(p.slot, picture_file(p))) NSLog(@"The picture %s is missing", p.file.c_str());
+}
+
+void InterfaceHost::load_pictures_of(MapId map) {
+    if (map == pictured_map_) return;
+    pictured_map_ = map;
+    for (const PictureFile& p : pictures_of_map(map))
         if (!drawing_->load_picture(p.slot, picture_file(p))) NSLog(@"The picture %s is missing", p.file.c_str());
 }
 

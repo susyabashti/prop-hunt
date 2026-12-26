@@ -8,7 +8,7 @@ import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-MAPS = ["village", "workshop", "harbor"]
+MAPS = ["village", "workshop", "harbor", "kitchen"]
 
 
 def main() -> None:

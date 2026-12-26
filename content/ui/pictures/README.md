@@ -19,7 +19,7 @@ those of the chosen Hunter. For any other Hunter, the menus show a smaller pictu
 Every finish is shown on one weapon, for the cards in Skins and wherever a weapon is small. The large weapon in Skins is
 drawn live, so any weapon can be seen in any finish. Its still picture only shows until the live one is there.
 
-Pictures of the 57 Props are not kept here. The build draws them from the finished models in
+Pictures of the Props are not kept here. The build draws them from the finished models in
 `content/props`, so they always match what players see in a match. `platforms/macos/form_pictures`
 does this. The portraits and gloves of the Hunters are drawn in the same way, by the app itself.
 

@@ -92,8 +92,12 @@ void every_prop_has_a_picture() {
     for (int form = 0; form < int(form_table().size()); ++form) {
         const std::string file = "form-" + std::string(form_table()[size_t(form)].id) + ".png";
         bool found = false;
-        for (const PictureFile& p : picture_files()) found |= p.slot == form_picture(form) && p.file == file;
+        for (const PictureFile& p : pictures_of_map(form_table()[size_t(form)].map)) found |= p.slot == form_picture(form) && p.file == file;
         CHECK(found, "%s", file.c_str());
+    }
+    for (int m = 0; m < kMapCount; ++m) {  // The maps take turns in the same slots, but share them with nothing else.
+        std::set<PictureId> taken = slots;
+        for (const PictureFile& p : pictures_of_map(MapId(m))) CHECK(taken.insert(p.slot).second, "%s shares its slot", p.file.c_str());
     }
 }
 
@@ -677,6 +681,11 @@ void settings_survive_saving() {
     read_text(to_text(s, p) + "gloves a-pair-from-a-later-version 0.3\n", back, bare);
     CHECK(bare.gloves == -1, "unknown gloves are left off");
     // A damaged file never breaks the game.
+    for (const auto& [saved, wanted] : {std::pair("maps 7\n", 15), std::pair("maps 5\n", 5), std::pair("maps 7\nmaps-known 4\n", 7), std::pair("maps 15\nmaps-known 4\n", 15)}) {
+        Profile chosen;
+        read_text(saved, back, chosen);
+        CHECK(chosen.maps == wanted, "%s was read as %d", saved, int(chosen.maps));
+    }
     const std::string whole = to_text(s, p);
     for (size_t cut = 0; cut < whole.size(); cut += 7) read_text(whole.substr(cut), back, p_back);
     read_text("field_of_view 9999\nteam_size -4\nnonsense\n\xFF\xFE", back, p_back);

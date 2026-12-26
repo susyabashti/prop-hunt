@@ -13,7 +13,8 @@ namespace {
 using enum PieceShape;
 
 // Colours were read from the finished models' own pictures.
-constexpr uint32_t kWine = 0x8A1538, kWater = 0x9ED4DC, kOil = 0xD9961E, kPaint = 0x2F58B2, kInk = 0x101E78, kBrushWater = 0x1C8A7E, kRum = 0xA8581C, kGrog = 0x9A5A20;
+constexpr uint32_t kWine = 0x8A1538, kWater = 0x9ED4DC, kOil = 0xD9961E, kPaint = 0x2F58B2, kInk = 0x101E78, kBrushWater = 0x1C8A7E, kRum = 0xA8581C, kGrog = 0x9A5A20,
+                   kSoup = 0xC23A1E, kMilk = 0xF4F1EA, kTea = 0x8A4A1C, kYolk = 0xF2A81E, kSuds = 0xD8ECF0;
 const Matter kMatter[] = {
     // Village plaza
     {"market-cart", {{kPlank, 0xC1965A}, {kSplinter, 0x93633A}, {kPlate, 0x4D464A, true}}},
@@ -75,6 +76,26 @@ const Matter kMatter[] = {
     {"sailors-cap", {{kScrap, 0xE6DECD}, {kScrap, 0x293B65}, {kScrap, 0xE6DECD}}},
     {"glass-float", {{kGlass, 0x5FC0AE}, {kStraw, 0xBB9A6A}, {kGlass, 0x2B8F82}}},
     {"ship-in-a-bottle", {{kGlass, 0xE0F6FF}, {kSplinter, 0x8A4F36}, {kPaper, 0xE9DFC4}}, 0x2F7898},
+    // Rats' kitchen
+    {"soup-tin", {{kPlate, 0xB9BABF, true}, {kScrap, 0xB92D22}, {kPlate, 0xB9BABF, true}}, kSoup},
+    {"milk-carton", {{kPaper, 0xF4F1E8}, {kPaper, 0x24549B}, {kPaper, 0xF4F1E8}}, kMilk},
+    {"teapot", {{kShard, 0x24549B}, {kShard, 0xF1E8D2}, {kShard, 0x24549B}}, kTea},
+    {"biscuit-tin", {{kPlate, 0xB92D22}, {kLump, 0xD9A55A}, {kPlate, 0xDFA63A, true}}},
+    {"egg-box", {{kPaper, 0xA59C8C}, {kShard, 0xD9A67E}, {kPaper, 0xA59C8C}}, kYolk},
+    {"tea-caddy", {{kPlate, 0x1F6145}, {kLeaf, 0x4A3A22}, {kPlate, 0xDFA63A, true}}},
+    {"mug", {{kShard, 0xF1E8D2}, {kShard, 0x2F58B2}, {kShard, 0xF1E8D2}}, kTea},
+    {"jam-jar", {{kGlass, 0xE0F0F0}, {kLump, 0xB01E2C}, {kScrap, 0xD04A40}}, 0xA81626},
+    {"salt-shaker", {{kShard, 0xF1EEE6}, {kLump, 0xFFFFFF}, {kPlate, 0xB9BABF, true}}},
+    {"drink-can", {{kPlate, 0xE27A1E}, {kPlate, 0xB9BABF, true}, {kPlate, 0xE27A1E}}, 0xF08A24},
+    {"yoghurt-pot", {{kScrap, 0xF4F1F0}, {kScrap, 0xE0708C}, {kPlate, 0xB9BABF, true}}, 0xF0B8C4},
+    {"dish-sponge", {{kLump, 0xF0C83C}, {kFluff, 0x2F7A3F}, {kLump, 0xF0C83C}}, kSuds},
+    {"wine-cork", {{kLump, 0xC09468}, {kLump, 0xA87C50}, {kLump, 0xC09468}}},
+    {"sugar-lump", {{kLump, 0xFAF8F2}, {kLump, 0xEFEAE0}, {kLump, 0xFFFFFF}}},
+    {"bottle-caps", {{kPlate, 0xB92D22, true}, {kPlate, 0x24549B, true}, {kPlate, 0xDFA63A, true}}},
+    {"matchbox", {{kPaper, 0xE0A63A}, {kSplinter, 0xDDBE8C}, {kPaper, 0xB92D22}}},
+    {"egg", {{kShard, 0xD9A67E}, {kShard, 0xE6BC98}, {kShard, 0xD9A67E}}, kYolk},
+    {"cheese-wedge", {{kLump, 0xF0C04A}, {kLump, 0xE0A834}, {kLump, 0xF0C04A}}},
+    {"walnut", {{kShard, 0xA5743F}, {kShard, 0x8A5C30}, {kLump, 0xD9B482}}},
 };
 const Matter kUnknown = {"", {{kLump, 0xB5AA9A}, {kLump, 0xB5AA9A}, {kSplinter, 0xB5713A}}};
 
