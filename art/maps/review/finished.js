@@ -153,12 +153,13 @@ function stand(i) {
 function fly(on) {
   above = orbit.enabled = on;
   camera.fov = on ? 38 : 68;
+  renderer.clippingPlanes = on && map.above ? [new THREE.Plane(new THREE.Vector3(0, -1, 0), map.above.lid)] : [];  // A map that is one room opens like a box.
   stage.classList.toggle('in', !on && stage.classList.contains('in'));
   $('above').setAttribute('aria-pressed', on);
   if (on) {
     orbit.target.set(0, -1, 0);
     const far = Math.max(1, 1.5 / (canvas.clientWidth / canvas.clientHeight));
-    camera.position.set(22 * far, 30 * far, 42 * far);
+    camera.position.set(...(map.above?.from ?? [22, 30, 42]).map((v) => v * far));
     [...$('spots').children].forEach((b) => b.setAttribute('aria-pressed', false));
   }
   size();

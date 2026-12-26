@@ -192,7 +192,10 @@ bool find_material(std::string_view name, Material& out) {
     return false;
 }
 
-const char* map_folder(MapId id) { return id == MapId::kVillage ? "village" : id == MapId::kWorkshop ? "workshop" : "harbor"; }
+const char* map_folder(MapId id) {
+    static const char* const folders[kMapCount] = {"village", "workshop", "harbor", "kitchen"};
+    return folders[int(id)];
+}
 
 bool load_map(const std::string& content, MapId id, MapFile& out, std::string& error) {
     const std::string path = content + "/maps/" + map_folder(id) + "/map.json";

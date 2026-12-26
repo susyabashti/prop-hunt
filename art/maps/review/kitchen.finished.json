@@ -1,0 +1,52 @@
+{
+ "page": {
+   "title": "Finished rats' kitchen",
+   "about": "A giant kitchen in which players are the size of rats, with an icy fridge, cupboards, an oven and a larder to walk into, a rats' nest and passages inside the walls",
+   "place": "the rats' kitchen",
+   "heading": "The Rats' Kitchen",
+   "intro": "Map 4 in its finished look, a tribute to de_rats. Walk into the fridge, the oven and the walls.",
+   "gameLead": "Drawn by the real game.",
+   "shotsLead": "Every model, package, note and poster was drawn by us.",
+   "lookAlt": "The early picture of the kitchen that you approved: checkered floor, open icy fridge, sink under the window with blue curtains, cooker and a December calendar",
+   "lookLead": "This is the early picture you approved. The landmarks and every way through the room are exactly where they were. New are the surfaces, the wear, the packages, the frost and crumbs, and 19 finished objects to hide as."
+ },
+ "exposure": 1.15,
+ "lampLight": 0.4,
+ "above": {"from": [6, 62, 34], "lid": 21},
+ "rooms": [
+  [-20, -18, -11.8, -9.4, 1.2, 17, 0.55],
+  [-11.4, -18, 9.6, -11.6, 0, 8.6, 0.4],
+  [11.6, -18, 20, -6, 3, 9.2, 0.4],
+  [8.8, 6.8, 20, 18, 0, 18, 0.6],
+  [-24.4, -21.4, -20.2, 18.6, 0, 24, 0.35],
+  [20.2, -21.4, 23.4, 18.6, 0, 24, 0.35],
+  [-24.4, -21.4, 23.4, -18.4, 0, 11, 0.35],
+  [-20, -18, 20, 18, 0, 24, 0.55]
+ ],
+ "stands": [
+  {"name": "Kitchen floor", "at": [-3.0, 0.0, 8.6], "yaw": 0.19, "pitch": 0.13},
+  {"name": "Fridge", "at": [-15.0, 1.4, -9.9], "yaw": 0.22, "pitch": 0.19},
+  {"name": "Freezer", "at": [-13.2, 12.8, -10.2], "yaw": 0.6, "pitch": -0.08},
+  {"name": "Worktop", "at": [5.8, 9.0, -12.4], "yaw": 1.33, "pitch": -0.0},
+  {"name": "Oven", "at": [15.7, 3.4, -6.6], "yaw": 0.03, "pitch": -0.0},
+  {"name": "Table", "at": [8.0, 7.6, 10.8], "yaw": 1.89, "pitch": -0.03},
+  {"name": "Larder", "at": [13.0, 0.4, 7.6], "yaw": -2.94, "pitch": 0.04},
+  {"name": "Rats' nest", "at": [21.3, 0.0, 11.8], "yaw": -2.93, "pitch": -0.0}
+ ],
+ "shots": [
+  ["room", "The whole kitchen", "Checkered floor, open fridge, sink under the window, cooker and table"],
+  ["floor", "From the floor", "What a Hunter sees among cups and tins"],
+  ["south", "The other side", "The long shelf, the table, the larder and the calendar"],
+  ["fridge-front", "The fridge", "Its door stands open, with bottles on the shelves"],
+  ["fridge", "Inside the fridge", "Turquoise walls with frost and wire shelves with icicles"],
+  ["freezer", "The freezer", "Ice and frozen packages"],
+  ["worktop", "The worktop", "Steel in the evening sun"],
+  ["window", "The window", "Blue curtains over the sink"],
+  ["cooker", "The cooker", "The oven stands open, with a baking tray as a ramp"],
+  ["oven", "Inside the oven", "Racks and burnt crumbs"],
+  ["nest", "The rats' nest", "A home made of found things"],
+  ["larder", "The larder", "Jars and packages on tall shelves"],
+  ["table", "On the table", "Soap powder, sweets and pineapples"],
+  ["calendar", "The calendar", "December, on the larder's side"]
+ ]
+}

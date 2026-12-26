@@ -194,7 +194,8 @@ bool pack_light(const std::string& content, NSURL* shaders, NSURL* packed) {
     if (![files createDirectoryAtURL:packed withIntermediateDirectories:YES attributes:nil error:&e]) return fprintf(stderr, "%s\n", e.localizedDescription.UTF8String), false;
     NSMutableSet<NSString*>* used = [NSMutableSet set];
     int fresh = 0;
-    for (MapId id : {MapId::kVillage, MapId::kWorkshop, MapId::kHarbor}) {
+    for (int i = 0; i < kMapCount; ++i) {
+        const MapId id = MapId(i);
         if (![files fileExistsAtPath:@((content + "/maps/" + map_folder(id) + "/map.json").c_str())]) continue;
         @autoreleasepool {
             MapFile map;

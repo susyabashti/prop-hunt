@@ -34,6 +34,7 @@ Hands::Hands(Scene& scene, uint32_t model, const BendRoom* room)
         end.mix_in(*over, over->length, 1, model_->nodes);
         on_single_ = lever->rest, on_auto_ = end.joints[size_t(selector_)];
     }
+    head_ = model_->find_node("head");
     // A skeleton on its own has its fingers spread. The first moment of `inspect` is where every other clip begins and ends.
     auto still = std::make_shared<Clip>();
     if (const Clip* look = model_->find_clip("inspect")) {
@@ -66,6 +67,7 @@ bool Hands::start(std::string_view name, float fade, bool can_cut_short, float f
     open_ = empty_;
     player_.play(*clip, false, fade, from);
     without_ = spare_ = false;
+    held_from_ = 0;
     shells_ = last_shell_in_ = false;
     ready_ = can_cut_short;
     return true;
@@ -118,7 +120,7 @@ void Hands::act(const Event& e, const Actor& me) {
     const bool out = me.weapon().magazine > 0 && me.loaded[me.slot] == 0;
     switch (e.what) {
         case What::kDraw: empty_ = out, start("draw", 0, false); break;
-        case What::kInspect: start("inspect", 0.2f, true); break;
+        case What::kInspect: (e.amount && start("show", 0.2f, true)) || start("inspect", 0.2f, true); break;
         case What::kFireMode: auto_ = e.amount, start(auto_ ? "to-auto" : "to-single", 0.06f, false); break;
         case What::kShot: shoot(out); break;
         case What::kSwing: shoot(false); break;
@@ -194,9 +196,24 @@ void Hands::put_selector(Stance& pose) const {
 
 void Hands::see(const ClipEvent& e) {
     if (e.name == "magazine-drop") without_ = true;
-    if (e.name == "pouch") without_ = false;
-    if (e.name == "spare") spare_ = true;
+    if (e.name == "pouch" && without_) without_ = false, held_from_ = in_hand_from("magazine", e.time);
+    if (e.name == "spare") spare_ = true, held_from_ = in_hand_from("spare", e.time);
     if (e.name == "swap") without_ = spare_ = false;
+}
+
+float Hands::in_hand_from(std::string_view part, float from) const {
+    const int held = model_->find_node(part), hand = model_->find_node("left-wrist");
+    if (held < 0 || hand < 0) return from;
+    return held_from(from, 1.f / 120, [&](float time) {
+        Stance now = rest_;
+        now.mix_in(*clip(), time, 1, model_->nodes);
+        const auto place = [&](int n) {
+            float4x4 at;
+            for (; n >= 0; n = model_->nodes[size_t(n)].parent) at = now.joints[size_t(n)].matrix() * at;
+            return at;
+        };
+        return (inverse(place(hand)) * place(held)).c[3].xyz();
+    });
 }
 
 bool Hands::show(std::string_view clip, float seconds) {
@@ -234,12 +251,17 @@ const std::vector<const ClipEvent*>& Hands::update(Scene& scene, const CameraPos
     Puppet& a = scene.puppets[puppet_];
     player_.pose(open_ ? open_nodes_ : model_->nodes, a.pose);
     if (selector_ >= 0) put_selector(a.pose);
+    if (head_ >= 0) {
+        const float4 q = a.pose.joints[size_t(head_)].turn;
+        nod_ = {q.x, q.y, q.z, q.w};
+    }
     carry_.put_on(a.pose);
     recoil_.update(seconds);
     recoil_.put_on(a.pose, aim_);
     moved_ = moved;
     a.place = inverse(seen_from(camera)) * moved;
-    const auto shows = [&](const ModelPart& p) { return !(bare && is_hand(p)) && !(without_ && is_magazine(p)) && (spare_ || !is_spare(p)); };
+    const bool late = player_.time() < held_from_;
+    const auto shows = [&](const ModelPart& p) { return !(bare && is_hand(p)) && !((without_ || (late && !spare_)) && is_magazine(p)) && ((spare_ && !late) || !is_spare(p)); };
     show_parts(scene, puppet_, shows);
     update_puppet(scene, puppet_);
     return events_;
@@ -247,14 +269,17 @@ const std::vector<const ClipEvent*>& Hands::update(Scene& scene, const CameraPos
 
 void Hands::go(const Going& now, float seconds) {
     aim_ = now.aim;
+    if (!now.shows && clip()->name == "show") rest(0.25f);  // Cut short: the hands put it back together.
     if (now.runs || now.slide_for > 0) look_up();
     carry_.update(now, now.aim > 0 || !player_.finished() || since_shot_ < 0.35f, seconds);
 }
 
-void Hands::put_away(Scene& scene) { show_puppet(scene, puppet_, false); }
+Quat Hands::head() const { return nod_; }
+
+void Hands::put_away(Scene& scene) { show_puppet(scene, puppet_, false), nod_ = {}; }
 
 void Hands::look_up() {
-    if (clip()->name == "inspect") rest(0.15f);
+    if (clip()->name == "inspect" || clip()->name == "show") rest(0.15f);
 }
 
 bool Hands::rests_at(std::string_view node, float4x4& at) const {

@@ -7,9 +7,8 @@
 #include "sim/slide.h"
 
 namespace ph {
-namespace {
 
-// When each part of a weapon lands while it reloads, in seconds from the start, the same as in the weapon's
+// When each part of a weapon lands while it reloads or opens up, in seconds from the start, the same as in the weapon's
 // animations (art/weapons).
 struct Handling {
     const char* part;                // Of this weapon. The parts in kHands sound the same for every weapon.
@@ -23,8 +22,12 @@ struct Reloading {
 struct Sounding {
     const char* folder;
     Reloading reload[3];             // Calm, and the two fast ones: Actor::reload_style.
+    std::vector<Handling> show = {}; // While it opens up for a look inside.
     bool pump = false, hull = false, melee = false;
 };
+
+namespace {
+
 constexpr std::string_view kHands[] = {"pouch", "grab", "shoulder", "slap", "hurry"};
 constexpr float kHurried = 2;        // Decibels. In a fight everything is done harder.
 
@@ -58,6 +61,7 @@ const Sounding& sounding(int weapon) {
                     add(quick->loaded, {{"grab", 1.22f}, {"shoulder", 1.27f, 0.5f}});
                     add(quick->empty, {{"bolt-run", 1.26f}, {"grab", 1.72f}, {"shoulder", 1.76f, 0.5f}});
                 }
+                s.show = {{"hurry", 0.06f}, {"hurry", 1.42f}, {"grab", 1.79f}, {"slap", 1.79f, 0.6f}, {"bolt-back", 2.00f}, {"bolt-home", 2.75f}, {"grab", 3.04f}, {"slap", 3.04f, 0.6f}, {"slap", 3.24f}, {"hurry", 3.44f, 0.7f}, {"pin-out", 3.92f}, {"grab", 4.28f, 0.8f}, {"hurry", 4.50f}, {"hinge-open", 4.60f}, {"hurry", 5.46f, 0.8f}, {"hurry", 6.36f, 0.8f}, {"grab", 6.87f}, {"slap", 6.87f, 0.6f}, {"bolt-back", 7.10f}, {"bolt-home", 7.80f}, {"grab", 8.18f, 0.8f}, {"hurry", 8.24f}, {"hinge-shut", 8.38f}, {"slap", 8.38f, 0.8f}, {"pin-in", 8.80f}, {"grab", 9.11f}, {"grab", 9.38f}, {"slap", 9.38f, 0.6f}, {"hurry", 9.34f, 0.8f}, {"shoulder", 9.54f}};
             } else if (id == "ak-47") {
                 calm.loaded = calm.empty = {{"magazine-release", 0.34f}, {"magazine-out", 0.44f}, {"pouch", 0.90f, 0.5f}, {"magazine-hook", 1.40f}, {"magazine-in", 1.58f}};
                 add(calm.loaded, {{"grab", 1.94f}, {"shoulder", 1.99f, 0.5f}});
@@ -187,7 +191,7 @@ void MatchSounds::shot(const MatchMoment& now, const Event& e) {
     const std::string echo = folder + (inside ? "/tail-inside" : "/tail-open");
     const float distance = length(e.at - now.eye);
 
-    voices_.call_off(1 + int(e.player));  // Whatever the hands were doing.
+    hands_stop(e.player);
 
     // A burst has one echo. Each shot takes it over from the one before.
     Shooter& s = shooters_[std::min<size_t>(e.player, std::size(shooters_) - 1)];
@@ -227,19 +231,48 @@ void MatchSounds::shot(const MatchMoment& now, const Event& e) {
 void MatchSounds::reload(const MatchMoment& now, const Event& e) {
     if (e.what == What::kReloaded) return;
     const Sounding& w = sounding(e.detail);
-    const int owner = 1 + int(e.player);
-    // In the frenzy hands are quicker.
-    const float pace = now.frenzy ? 1 / Rules{}.frenzy_reload : 1;
-    voices_.call_off(owner);
-    Event hands = e;
-    hands.at.y += 1.3f;
+    hands_stop(e.player);
     const uint32_t style = min(e.seed, 2u);
     const Reloading& moves = w.reload[style];
-    for (const Handling& h : e.amount == 2 ? moves.next : e.amount == 1 ? moves.empty : moves.loaded) {
+    // In the frenzy hands are quicker.
+    handle(now, e, w, e.amount == 2 ? moves.next : e.amount == 1 ? moves.empty : moves.loaded, style ? kHurried : 0, now.frenzy ? 1 / Rules{}.frenzy_reload : 1);
+}
+
+// Whatever they were doing with a weapon is not heard any further.
+void MatchSounds::hands_stop(int player) {
+    shows_[std::min<size_t>(size_t(player), std::size(shows_) - 1)] = 0;
+    voices_.call_off(1 + player);
+}
+
+// What the hands do with a weapon, one thing after the other. pace: how much longer it all takes than usual.
+void MatchSounds::handle(const MatchMoment& now, const Event& e, const Sounding& w, std::span<const Handling> moves, float louder, float pace) {
+    Event hands = e;
+    hands.at.y += 1.3f;
+    for (const Handling& h : moves) {
         const bool any = std::ranges::find(kHands, h.part) != std::end(kHands);
         const float side = std::string_view(h.part).starts_with("magazine") ? -0.12f : 0.08f;
-        own_or_at(now, hands, any ? std::string("weapons/") + h.part : std::string("weapons/") + w.folder + "/" + h.part, {.db = to_db(h.strength) + (style ? kHurried : 0), .after = h.at * pace, .owner = owner, .side = side});
+        own_or_at(now, hands, any ? std::string("weapons/") + h.part : std::string("weapons/") + w.folder + "/" + h.part, {.db = to_db(h.strength) + louder, .after = h.at * pace, .owner = 1 + int(e.player), .side = side});
     }
+}
+
+void MatchSounds::inspect(const MatchMoment& now, const Event& e) {
+    const Sounding& w = sounding(e.detail);
+    const int owner = 1 + int(e.player);
+    hands_stop(e.player);
+    if (e.amount && !w.show.empty()) {
+        shows_[std::min<size_t>(e.player, std::size(shows_) - 1)] = w.show.back().at;
+        return handle(now, e, w, w.show, 0, 1);
+    }
+    if (w.melee) return own_or_at(now, e, std::string("weapons/") + w.folder + "/spin", {.after = 0.25f, .owner = owner});
+    own_or_at(now, e, "weapons/turn-over", {.after = 0.3f, .owner = owner});
+    own_or_at(now, e, "weapons/turn-over", {.after = 1.7f, .owner = owner});
+}
+
+// Whoever takes a step has given up looking inside their weapon.
+void MatchSounds::cut_short(const MatchMoment& now, float seconds) {
+    for (float& left : shows_) left = max(left - seconds, 0.f);
+    for (const OnFoot& h : now.hunters)
+        if (h.player >= 0 && h.player < int(std::size(shows_)) && h.speed > 0.4f && shows_[h.player] > 0) hands_stop(h.player);
 }
 
 void MatchSounds::impact(const MatchMoment& now, const Event& e) {
@@ -339,13 +372,12 @@ void MatchSounds::hear_event(const MatchMoment& now, const Event& e) {
         case What::kSwing: return own_or_at(now, e, std::string("weapons/") + sounding(e.detail).folder + "/swing");
         case What::kDryFire: return own_or_at(now, e, std::string("weapons/") + sounding(e.detail).folder + "/dry");
         case What::kDraw:
-            voices_.call_off(owner);     // Whatever the hands were doing.
+            hands_stop(e.player);
             return own_or_at(now, e, std::string("weapons/") + sounding(e.detail).folder + "/draw");
-        case What::kFireMode: return own_or_at(now, e, std::string("weapons/") + sounding(e.detail).folder + "/selector", {.after = 0.12f, .owner = owner});
-        case What::kInspect:
-            if (sounding(e.detail).melee) return own_or_at(now, e, std::string("weapons/") + sounding(e.detail).folder + "/spin", {.after = 0.25f, .owner = owner});
-            own_or_at(now, e, "weapons/turn-over", {.after = 0.3f, .owner = owner});
-            return own_or_at(now, e, "weapons/turn-over", {.after = 1.7f, .owner = owner});
+        case What::kFireMode:
+            hands_stop(e.player);
+            return own_or_at(now, e, std::string("weapons/") + sounding(e.detail).folder + "/selector", {.after = 0.12f, .owner = owner});
+        case What::kInspect: return inspect(now, e);
         case What::kWinded: return;  // Breathing follows the breath that is left, not this moment.
         case What::kLocked: return own_or_at(now, e, "moments/lock");
         case What::kUnlocked: return own_or_at(now, e, "moments/unlock");
@@ -471,7 +503,7 @@ void MatchSounds::update(const MatchMoment& now, float seconds) {
     if (now.hud.stage != stage_) {
         // A new round begins in silence, and nothing half done goes on.
         if (now.hud.stage == Stage::kHiding)
-            for (int p = 0; p < 33; ++p) voices_.call_off(1 + p);
+            for (int p = 0; p < 33; ++p) hands_stop(p);
         if (now.hud.stage != Stage::kFrenzy && now.hud.stage != Stage::kHunt) hush_ = 0;
     }
     for (Shooter& s : shooters_) s.since += seconds;
@@ -491,6 +523,7 @@ void MatchSounds::update(const MatchMoment& now, float seconds) {
     pick_music(now);                 // First, so that a hit in the same frame can start the chase.
     for (const Event& e : now.events) hear_event(now, e);
     slides(now, seconds);
+    cut_short(now, seconds);
     whistles();
     if (best_hit_ >= 0) {
         // The answer to my own shots: one for each frame, the best there was.

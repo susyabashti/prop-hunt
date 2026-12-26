@@ -8,7 +8,7 @@ the game. Those marked CC BY ask for their makers to be named, here and on the g
 The licences: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 
 - **The Free Firearm Sound Library** by Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney. CC0 1.0. 14 recordings used. <https://opengameart.org/content/the-free-firearm-sound-library>
-- **The Free Firearm Sound Effects Library, master tracks** by Still North Media. CC0 1.0. 82 recordings used. <https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media>
+- **The Free Firearm Sound Effects Library, master tracks** by Still North Media. CC0 1.0. 84 recordings used. <https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media>
 - **Certus Caliber Classification Gunshot Dataset (C3GD)** by Sinclair Gurny and Ryan Quinn. CC BY 4.0. Cut, filtered and mixed with other recordings here. 76 recordings used. <https://doi.org/10.5281/zenodo.22286299>
 - **VSCO 2 Community Edition** by Versilian Studios (Sam Gossner and Simon Dalzell). CC0 1.0. 239 recordings used. <https://versilian-studios.com/vsco-community/>
 - **Versilian Community Sample Library** by Versilian Studios and contributors. CC0 1.0. 98 recordings used. <https://github.com/sgossner/VCSL>
@@ -73,6 +73,10 @@ Sounds that are not listed are made by code alone.
 - `weapons/m4a1-s/bolt-release`: impact-sounds/impactPunch_medium_000.mp3 (foley), impact-sounds/impactPunch_medium_001.mp3 (foley), AR-15/D_12.wav (masters), AR-15/D_13.wav (masters)
 - `weapons/m4a1-s/bolt-home`: AR-15/D_11.wav (masters), AR-15/D_12.wav (masters), AR-15/D_13.wav (masters)
 - `weapons/m4a1-s/dry`: AR-15/D_16.wav (masters)
+- `weapons/m4a1-s/pin-out`: impact-sounds/impactPunch_medium_000.mp3 (foley), impact-sounds/impactPunch_medium_001.mp3 (foley), impact-sounds/impactPunch_medium_002.mp3 (foley), AR-15/D_17.wav (masters), AR-15/D_18.wav (masters)
+- `weapons/m4a1-s/pin-in`: impact-sounds/impactPunch_medium_000.mp3 (foley), impact-sounds/impactPunch_medium_001.mp3 (foley), impact-sounds/impactPunch_medium_002.mp3 (foley), AR-15/D_17.wav (masters), AR-15/D_18.wav (masters)
+- `weapons/m4a1-s/hinge-open`: AR-15/D_17.wav (masters), AR-15/D_18.wav (masters)
+- `weapons/m4a1-s/hinge-shut`: AR-15/D_17.wav (masters)
 - `weapons/m4a1-s/bolt-run`: impact-sounds/impactPunch_medium_000.mp3 (foley), impact-sounds/impactPunch_medium_001.mp3 (foley), impact-sounds/impactPunch_medium_002.mp3 (foley), AR-15/D_10.wav (masters), AR-15/D_11.wav (masters), AR-15/D_12.wav (masters), AR-15/D_13.wav (masters)
 - `weapons/m4a1-s/draw`: rpg-audio/beltHandle1.mp3 (foley), rpg-audio/beltHandle2.mp3 (foley), rpg-audio/cloth1.mp3 (foley), rpg-audio/cloth2.mp3 (foley), rpg-audio/cloth3.mp3 (foley), AR-15/D_19.wav (masters), AR-15/D_2.wav (masters)
 - `weapons/ak-47/magazine-release`: AK-47/C_11.wav (masters)

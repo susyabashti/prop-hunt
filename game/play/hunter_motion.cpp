@@ -282,6 +282,7 @@ std::shared_ptr<const HunterMoves> read_hunter_moves(const Model& model, const M
         }
         for (int i = 0; i < kBones; ++i)
             if (turns[i]) t.parts.push_back(uint8_t(i));
+        std::vector<float3> held;  // Where the next magazine is, seen from the left hand.
         const bool trunk = turns[kChestBone] != nullptr;
         const bool hands = turns[arm(0)] && turns[arm(1)] && turns[kWeaponBone];
         if (trunk) t.parts.push_back(kChest), t.parts.push_back(kHead);
@@ -301,8 +302,9 @@ std::shared_ptr<const HunterMoves> read_hunter_moves(const Model& model, const M
                 p.turn[kChest] = chest * inverse(m.spine[kChestBone]);
                 p.turn[kHead] = chest * p.turn[kNeck] * p.turn[kHeadBone] * inverse(m.spine[kHeadBone]);
             }
+            Place left;
             if (hands) {
-                const Place left = seen_from(hand_of(m, p, 1) * Place{p.turn[kWeaponBone], p.weapon}, hand_of(m, p, 0));
+                left = seen_from(hand_of(m, p, 1) * Place{p.turn[kWeaponBone], p.weapon}, hand_of(m, p, 0));
                 p.turn[kLeftHand] = left.turn;
                 t.left_hand.push_back(left.at);
             }
@@ -315,8 +317,12 @@ std::shared_ptr<const HunterMoves> read_hunter_moves(const Model& model, const M
                 gear_turns[i]->sample(time, v), g.turn = unit(Quat{v[0], v[1], v[2], v[3]});
                 gear_moves[i]->sample(time, v), g.at = {v[0], v[1], v[2]};
                 t.gear[i].push_back(g);
+                if (hands && i == (t.spare < 0 ? 0 : 2)) held.push_back(seen_from(left, g).at);
             }
         }
+        // The next magazine is not on show before it is in the hand.
+        float& shows = t.spare < 0 ? t.back : t.spare;
+        if (t.drop >= 0 && !held.empty()) shows = held_from(shows, t.length / float(t.steps), [&](float time) { return held[size_t(clamp(time / t.length, 0, 1) * float(t.steps))]; });
         return t;
     };
 

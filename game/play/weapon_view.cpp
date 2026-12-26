@@ -126,6 +126,11 @@ void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float
     sway_ = sway_ * exp(-11 * seconds);
     sway_ = {clamp(sway_.x, -0.35f, 0.35f), clamp(sway_.y, -0.25f, 0.25f)};
     last_yaw_ = camera.yaw, last_pitch_ = camera.pitch;
+    if (hands) {
+        // Never more than a few degrees, for which half the angle is as good as its sine.
+        const Quat nod = hands->head();
+        camera.yaw += 2 * nod.y * nods, camera.pitch += 2 * nod.x * nods, camera.roll += 2 * nod.z * nods;
+    }
 
     const float3 v = me->motion.velocity;
     const float speed = me->motion.grounded ? length(float2(v.x, v.z)) : 0.f;
@@ -169,7 +174,7 @@ void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float
         if (bored_ > 0 && !wait) hands->look_up();
         bored_ = wait ? bored_ + seconds : 0;
         if (bored_ > kPatience && hands->inspect()) bored_ = 0.01f;
-        hands->go({.runs = run, .raised = raised, .stride = going_, .slide_for = me->slide_for, .aim = smoothstep(0, 1, me->aim)}, seconds);
+        hands->go({.runs = run, .raised = raised, .stride = going_, .slide_for = me->slide_for, .shows = me->showing, .aim = smoothstep(0, 1, me->aim)}, seconds);
         carry(scene, *hands, *me, camera, seconds);
     } else {
         lets_go_ = false;
