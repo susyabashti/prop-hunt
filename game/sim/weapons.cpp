@@ -24,6 +24,13 @@ const float2 kM4Pattern[] = {
     {0.04f, 0.14f}, {0.02f, -0.07f}, {0.02f, -0.28f}, {0.02f, -0.35f}, {0.00f, -0.28f}, {0.00f, -0.14f}, {0.02f, 0.07f}, {0.00f, 0.21f},
     {0.00f, 0.21f},
 };
+// A rifle without a suppressor: it kicks harder than the M4A1-S, and has a step for every round of the magazine.
+const float2 kRadianPattern[] = {
+    {0.55f, 0.05f}, {0.64f, -0.08f}, {0.76f, 0.10f}, {0.84f, 0.16f}, {0.86f, -0.12f}, {0.80f, 0.22f}, {0.74f, 0.30f}, {0.66f, -0.20f},
+    {0.60f, 0.38f}, {0.50f, 0.42f}, {0.34f, 0.30f}, {0.24f, 0.06f}, {0.18f, -0.22f}, {0.14f, -0.44f}, {0.12f, -0.60f}, {0.10f, -0.66f},
+    {0.08f, -0.58f}, {0.08f, -0.40f}, {0.06f, -0.16f}, {0.05f, 0.12f}, {0.04f, 0.36f}, {0.04f, 0.52f}, {0.03f, 0.56f}, {0.03f, 0.44f},
+    {0.02f, 0.22f}, {0.02f, -0.04f}, {0.02f, -0.28f}, {0.00f, -0.40f}, {0.02f, -0.36f}, {0.00f, -0.18f},
+};
 const float2 kAk47Pattern[] = {
     {0.75f, 0.05f}, {0.95f, -0.10f}, {1.15f, 0.10f}, {1.25f, 0.15f}, {1.20f, -0.05f}, {1.05f, 0.25f}, {0.95f, 0.40f}, {0.80f, 0.50f},
     {0.65f, 0.50f}, {0.50f, 0.40f}, {0.35f, 0.25f}, {0.30f, 0.00f}, {0.20f, -0.35f}, {0.15f, -0.65f}, {0.10f, -0.85f}, {0.05f, -0.95f},
@@ -74,7 +81,7 @@ const Weapon kWeapons[] = {
      .damage = 34, .far_damage = 30, .near = 25, .far = 50, .shots_per_minute = 420, .full_auto = 800, .magazine = 30,
      .reload = 2.0f, .reload_empty = 2.7f, .fast_reload = 1.4f, .fast_reload_empty = 1.9f, .draw = 0.45f,
      .hip_spread = 1.8f, .aimed_spread = 0.08f, .moving_spread = 1.6f, .shot_spread = 0.2f, .max_shot_spread = 1.6f,
-     .aim_time = 0.18f, .aimed_view = 0.72f, .kick_up = 0.6f, .pattern = kM4Pattern, .settle = 7.5f, .speed = 0.95f, .aimed_speed = 0.69f, .loudness = 1.05f},
+     .aim_time = 0.18f, .aimed_view = 0.72f, .kick_up = 0.72f, .pattern = kRadianPattern, .settle = 7.5f, .speed = 0.95f, .aimed_speed = 0.69f, .loudness = 1.05f},
 };
 
 uint32_t scramble(uint32_t v) {

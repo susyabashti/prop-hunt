@@ -71,7 +71,7 @@ Rather than bloating the arsenal with dozens of redundant firearms, the game lau
 
 ### A2. Recoil
 Asked for by Eran on 2026-12-25: recoil is realistic for each weapon, and no gift to Hunters.
-* **Climb:** Every weapon climbs in its own way, worked out from the weight of the weapon and what it fires. Ten shots lift the view by about 4° with the MP5, 6° with the M4A1-S and the Radian Model 1, and 9° with the AK-47. One shell lifts the Remington 870 by 6°, one round the Desert Eagle by 5°.
+* **Climb:** Every weapon climbs in its own way, worked out from the weight of the weapon and what it fires. Ten shots lift the view by about 4° with the MP5, 6° with the M4A1-S, 7° with the Radian Model 1 and 9° with the AK-47. One shell lifts the Remington 870 by 6°, one round the Desert Eagle by 5°.
 * **Pattern:** After the first shots an automatic weapon drifts sideways, the same way every time, so that it can be learned. The patterns are our own.
 * **Control:** Aiming takes a quarter off. What the player pulls back stays pulled back: the view only comes down as far as nobody has brought it down yet, within half a second after the last shot.
 * **Where:** The numbers are in `game/sim/weapons.cpp`, and `game/tests/rules_tests.cpp` holds them.
