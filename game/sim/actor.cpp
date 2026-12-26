@@ -9,6 +9,7 @@ constexpr float kDt = kStepSeconds;
 
 constexpr float kKickSpeed = 45;    // A kick arrives at this share of what is left in a second, so nearly all of it within 0.05 s.
 constexpr float kBackToRest = 0.11f;  // Seconds after a shot until the weapon starts to come down. Automatic fire never gets there.
+constexpr int kFirstShots = 8;
 constexpr float kCalmsDown = 7;     // Seconds until nothing is left of a fight. After a hit they reload fast for the first four.
 constexpr float kHoverAbove = 0.25f;  // Metres. A Prop that locks lower than this over a floor stands on the floor.
 
@@ -196,7 +197,8 @@ struct Step {
         e.direction = eye.direction;
         e.seed = a.shots;
         e.amount = int16_t(spread_now(a) * 1000);
-        a.kicking = a.kicking + kick(w, fires_on(a) ? a.burst : a.shots) * steadiness(a);
+        // Each single shot leaves a gun that is held firmly again, so a gun with a selector then kicks as at the start of a burst.
+        a.kicking = a.kicking + kick(w, fires_on(a) ? a.burst : w.full_auto > 0 ? a.shots % kFirstShots : a.shots) * steadiness(a);
         a.shot_heat = min(w.max_shot_spread, a.shot_heat + w.shot_spread);
         ++a.shots;
         ++a.burst;
