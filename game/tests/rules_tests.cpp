@@ -411,23 +411,35 @@ void a_fight_makes_hands_quick() {
     CHECK(!in_a_fight(frenzy.h()), "there was no fight");
     const float quick_hands = reload(frenzy), wanted = frenzy.h().weapon().fast_reload / soon.frenzy_reload;
     CHECK(frenzy.h().reload_style != 0 && abs(quick_hands - wanted) < 0.04f, "in the frenzy it took %.2f s and not %.2f", quick_hands, wanted);
-    // Both fast ones turn up, and never the same one three times in a row.
+    // Every fast one turns up. Of two, never the same one three times in a row, and of three never twice.
     Rules rules = quick();
-    rules.hunt_seconds = 300;
-    Duel d(rules);
-    primary(d, "m4a1-s");
-    int last = 0, same = 0, seen[3] = {};
-    for (int i = 0; i < 40; ++i) {
-        const bool empty = i % 2 == 0;
-        d.h().fight = 1, d.h().loaded[0] = int16_t(empty ? 0 : 1), ++d.h().shots;
-        const float t = reload(d), wanted = empty ? d.h().weapon().fast_reload_empty : d.h().weapon().fast_reload;
-        const int style = d.h().reload_style;
-        CHECK(style != 0 && abs(t - wanted) < 0.04f, "%s it took %.2f s", empty ? "empty" : "with a round in the chamber", t);
-        same = style == last ? same + 1 : 1, last = style;
-        ++seen[style];
-        CHECK(same < 3, "the same one %d times", same);
+    rules.hunt_seconds = 600;
+    for (const Weapon& w : weapon_table()) {
+        if (!w.magazine || w.one_at_a_time) continue;
+        CHECK(w.fast_reloads == 2 || w.fast_reloads == 3, "%s has %d fast reloads", w.id, w.fast_reloads);
+        Duel d(rules);
+        const int slot = int(w.slot);
+        d.match.players()[0].loadout.weapon[slot] = uint8_t(find_weapon(w.id));
+        give_weapons(d.h(), d.match.players()[0].loadout);
+        d.in[0].set_look(kPi, 0);
+        d.in[0].choice = uint8_t(slot + 1);
+        d.step(40);
+        d.in[0].choice = 0;
+        d.heard.clear();
+        int last = 0, same = 0, seen[kReloadStyles] = {};
+        for (int i = 0; i < 40; ++i) {
+            const bool empty = i % 2 == 0;
+            d.h().fight = 1, d.h().loaded[slot] = int16_t(empty ? 0 : 1), ++d.h().shots;
+            const float t = reload(d), wanted = empty ? w.fast_reload_empty : w.fast_reload;
+            const int style = d.h().reload_style;
+            CHECK(style != 0 && style <= w.fast_reloads && abs(t - wanted) < 0.04f, "%s: %s it took %.2f s", w.id, empty ? "empty" : "with a round in the chamber", t);
+            same = style == last ? same + 1 : 1, last = style;
+            ++seen[style];
+            CHECK(same < (w.fast_reloads > 2 ? 2 : 3), "%s: the same one %d times", w.id, same);
+        }
+        for (int i = 1; i <= w.fast_reloads; ++i) CHECK(seen[i] >= 7, "%s: %s came %d times in 40", w.id, kReloadClips[i], seen[i]);
     }
-    CHECK(seen[1] > 10 && seen[2] > 10, "%d of one and %d of the other", seen[1], seen[2]);
+    Duel d(rules);
     // Shell by shell, they stay as quick as they began.
     primary(d, "remington-870");
     d.h().loaded[0] = 0, d.h().fight = 1;

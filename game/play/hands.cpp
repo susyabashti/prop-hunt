@@ -83,14 +83,13 @@ bool Hands::shoot(bool last) {
 }
 
 const Clip* Hands::reload_clip(std::string_view which) const {
-    static const char* const names[] = {"reload", "reload-fast", "reload-rush"};
     for (int style : {style_, 0})
-        if (const Clip* clip = model_->find_clip(names[style] + std::string(which))) return clip;
+        if (const Clip* clip = model_->find_clip(kReloadClips[style] + std::string(which))) return clip;
     return nullptr;
 }
 
 bool Hands::load(Load how, int style) {
-    style_ = style >= 0 && style <= 2 ? style : 0;
+    style_ = style >= 0 && style < kReloadStyles ? style : 0;
     rounds_left_ = how != Load::kEmpty;
     const Clip *shell = reload_clip(), *first = reload_clip("-start"), *empty = reload_clip("-empty");
     if (how == Load::kEmpty && empty) return start(empty->name, 0.12f, false);
@@ -169,7 +168,7 @@ void Hands::join(const Clip& clip, float done, float fade) {
 }
 
 void Hands::join_reload(const Actor& me) {
-    style_ = min(int(me.reload_style), 2);
+    style_ = min(int(me.reload_style), kReloadStyles - 1);
     const Clip* clip = me.loaded[me.slot] == 0 ? reload_clip("-empty") : nullptr;
     clip = clip ? clip : reload_clip();
     join_in(clip ? clip->name : std::string_view(), reload_done(me));
@@ -179,7 +178,7 @@ void Hands::agree(const Actor& me) {
     auto_ = fires_on(me);
     // Shell by shell the next one is right again.
     if (me.reload_left <= 0 || me.reload_style == style_ || shells_ || ready_ || !clip()->name.starts_with("reload")) return;
-    style_ = min(int(me.reload_style), 2);
+    style_ = min(int(me.reload_style), kReloadStyles - 1);
     const Clip* right = reload_clip(clip()->name.ends_with("-empty") ? "-empty" : "");
     if (right && right != clip()) join(*right, reload_done(me), 0.1f);
 }

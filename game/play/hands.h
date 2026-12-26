@@ -24,7 +24,7 @@ public:
     // `model` is a place in Scene::models. Its clips are named `draw`, `fire`, `reload` and `inspect`, and may also be
     // `reload-empty` and `fire-last`. A gun that loads shell by shell has `reload-start`, `reload` for one shell and
     // `reload-end`, and its `reload-empty` is for the first shell, which goes straight into the chamber. In a fight the same clips are called
-    // `reload-fast` and `reload-rush`, as in `reload-rush-empty`. A gun with a selector has `to-auto` and `to-single`, which turn the node
+    // `reload-fast`, `reload-rush` and `reload-race`, as in `reload-rush-empty`. A gun with a selector has `to-auto` and `to-single`, which turn the node
     // `selector` from single shots to full auto and back, and `fire-auto`, a shorter `fire`. `room` is shared with other weapons that are never on show together with this.
     Hands(Scene& scene, uint32_t model, const BendRoom* room = nullptr);
 

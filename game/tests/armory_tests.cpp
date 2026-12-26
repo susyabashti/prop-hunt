@@ -384,8 +384,9 @@ void reloads_flow() {
         const struct {
             const char* clip;
             float ready;
-        } reloads[] = {{"reload", rules.reload}, {"reload-empty", rules.reload_empty}, {"reload-fast", rules.fast_reload}, {"reload-fast-empty", rules.fast_reload_empty}, {"reload-rush", rules.fast_reload}, {"reload-rush-empty", rules.fast_reload_empty}};
+        } reloads[] = {{"reload", rules.reload}, {"reload-empty", rules.reload_empty}, {"reload-fast", rules.fast_reload}, {"reload-fast-empty", rules.fast_reload_empty}, {"reload-rush", rules.fast_reload}, {"reload-rush-empty", rules.fast_reload_empty}, {"reload-race", rules.fast_reload}, {"reload-race-empty", rules.fast_reload_empty}};
         for (const auto& r : reloads) {
+            if (rules.fast_reloads < 3 && std::string_view(r.clip).starts_with("reload-race")) continue;
             const Clip* clip = m->find_clip(r.clip);
             CHECK(clip, "%s has no clip %s", rules.id, r.clip);
             if (!clip) continue;
@@ -439,7 +440,8 @@ void two_reloads() {
             const auto e = std::find_if(clip.events.begin(), clip.events.end(), [&](const ClipEvent& moment) { return moment.name == name; });
             return e == clip.events.end() ? -1 : e->time;
         };
-        for (const std::string style : {"reload", "reload-fast", "reload-rush"}) {
+        for (int i = 0; i <= rules.fast_reloads; ++i) {
+            const std::string style = kReloadClips[i];
             const Clip *round_in = m->find_clip(style), *empty = m->find_clip(style + "-empty");
             CHECK(round_in && empty && bolt >= 0, "%s lacks a %s", rules.id, style.c_str());
             if (!round_in || !empty || bolt < 0) continue;
@@ -630,7 +632,7 @@ void reloads_stay_outside() {
         // A slim hand and the broadest one, with its thick sleeve, on every other weapon.
         const char* const hunter = w % 2 ? "tinker" : "harbormaster";
         const auto m = held(int(w), {}, {}, hunter);
-        for (const std::string name : {"reload-start", "reload", "reload-end", "reload-empty", "reload-fast-start", "reload-fast", "reload-fast-end", "reload-fast-empty", "reload-rush-start", "reload-rush", "reload-rush-end", "reload-rush-empty"}) {
+        for (const std::string name : {"reload-start", "reload", "reload-end", "reload-empty", "reload-fast-start", "reload-fast", "reload-fast-end", "reload-fast-empty", "reload-rush-start", "reload-rush", "reload-rush-end", "reload-rush-empty", "reload-race", "reload-race-empty"}) {
             const Clip* clip = m->find_clip(name);
             if (!clip || (!weapon_table()[w].one_at_a_time && name.ends_with("-empty"))) continue;  // With a magazine it is the same movement.
             const auto when = [&](std::string_view event) {

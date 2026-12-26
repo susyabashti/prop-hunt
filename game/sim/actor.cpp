@@ -206,12 +206,10 @@ struct Step {
         a.inspect_for = 0;
     }
 
-    // One of the two at random, but never the same one three times in a row.
     uint8_t fast_style() {
-        const int last = a.fast_reloads & 3;
-        const bool second = last == 0 || (last != 3 && ((a.shots * 0x9E3779B9u + a.fast_reloads * 0x85EBCA6Bu) >> 16 & 1));
-        a.fast_reloads = uint8_t(a.fast_reloads << 1 | int(second));
-        return second ? 2 : 1;
+        const int next = next_fast_reload(a);
+        a.fast_reloads = uint8_t(a.fast_reloads << 2 | next);
+        return uint8_t(next);
     }
 
     void reload(const Weapon& w, bool next_shell = false) {
@@ -649,6 +647,13 @@ int form_in_sight(const Actor& a, const StepAround& around) {
 }
 
 bool in_a_fight(const Actor& a) { return a.fight >= 0.4f; }
+
+int next_fast_reload(const Actor& a) {
+    const uint32_t many = uint32_t(a.weapon().fast_reloads), last = a.fast_reloads & 3, chance = (a.shots * 0x9E3779B9u + a.fast_reloads * 0x85EBCA6Bu) >> 16;
+    if (many < 2) return 1;
+    const bool another = last >= 1 && last <= many && (many > 2 || last == (a.fast_reloads >> 2 & 3));
+    return int(another ? 1 + (last + chance % (many - 1)) % many : 1 + chance % many);
+}
 
 bool fires_on(const Actor& a) { return a.weapon().automatic || (a.weapon().full_auto > 0 && a.full_auto >> a.slot & 1); }
 float shots_per_minute(const Actor& a) { return a.weapon().full_auto > 0 && fires_on(a) ? a.weapon().full_auto : a.weapon().shots_per_minute; }

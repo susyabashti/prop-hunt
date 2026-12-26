@@ -68,8 +68,8 @@ struct Actor {
     uint8_t full_auto = 0;           // One bit for each slot whose selector stands there.
     float mode_left = 0;             // Seconds until the thumb is done with it.
     float reload_left = 0, draw_left = 0;
-    uint8_t reload_style = 0;        // Of the last reload: 0 calm, 1 or 2 fast. Those two only look different.
-    uint8_t fast_reloads = 2;        // Which of the two it was the last times, one bit each, the newest lowest.
+    uint8_t reload_style = 0;        // Of the last reload: 0 calm, 1 to 3 fast. Those only look different. See Weapon::fast_reloads.
+    uint8_t fast_reloads = 9;        // Which of those it was the last four times, two bits each, the newest lowest.
     float fight = 0;                 // How much of one they are in: 1 once they hit somebody, 0 when all is quiet.
     float swing_left = 0;            // Seconds until a swing lands. 0 when not swinging.
     float inspect_for = 0;
@@ -204,6 +204,8 @@ float shots_per_minute(const Actor& actor);
 float reload_done(const Actor& actor);
 // Whether they would reload fast now.
 bool in_a_fight(const Actor& actor);
+// Which fast reload would come next: any of two, but not three times the same, or any of three, but not twice.
+int next_fast_reload(const Actor& actor);
 float spread_now(const Actor& actor);
 float steadiness(const Actor& actor);  // Kicks are multiplied by this.
 // The direction of one pellet of a shot.

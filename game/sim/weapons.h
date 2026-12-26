@@ -35,6 +35,7 @@ struct Weapon {
     float reload_start = 0;         // Then added once, for bringing up the first shell for the tube.
     // The same three for somebody in a fight. See Actor::fight.
     float fast_reload = 0, fast_reload_empty = 0, fast_reload_start = 0;
+    int fast_reloads = 2;           // How many of them it has. They only look and sound different. See Actor::reload_style.
     float draw = 0.4f;              // Seconds before it can be used after switching to it.
 
     float hip_spread = 0;           // Half angle in degrees, standing still.
@@ -76,5 +77,9 @@ struct Loadout {
     bool operator==(const Loadout&) const = default;
 };
 bool allowed(const Loadout& loadout);
+
+// What the clips are called, by Actor::reload_style: a calm one, and up to three for a fight.
+constexpr const char* kReloadClips[] = {"reload", "reload-fast", "reload-rush", "reload-race"};
+constexpr int kReloadStyles = 4;
 
 }  // namespace ph

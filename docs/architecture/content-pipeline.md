@@ -112,8 +112,8 @@ on any weapon, and one set of clips moves them all. `game/play/armory.h` does th
   the nodes `magazine` and `rounds` until the event `pouch`, when the next one is in the hand. So the clip has to carry
   the beginning of the fall, for at least 0.1 seconds and without a jump. `rounds` is what can be seen in a magazine that
   is not empty. The reload clips in `<id>-moves.glb`, for everyone who looks on, say the same about the node `feed`.
-- A gun may have two faster reloads for a fight, `reload-fast` and `reload-rush`, with the same endings as `reload`. The
-  rules choose among the three (`Actor::reload_style`). A gun without them plays the calm one.
+- A gun may have faster reloads for a fight, `reload-fast`, `reload-rush` and `reload-race`, with the same endings as
+  `reload`. The rules choose among them (`Actor::reload_style`), and `Weapon::fast_reloads` says how many there are. A gun without them plays the calm one.
 - A second magazine, `spare` with `spare-rounds`, is seen only from the event `spare` until `swap`. At `swap` it has to
   be exactly where `magazine` is, which takes its place.
 - In a match, `Hands::act()` turns what the rules decided into clips. Reload clips play 1.2 times as fast in the
