@@ -16,7 +16,7 @@ import joints
 import show
 import slide
 import stand
-from body import FINGERS, Body
+from body import FINGERS, Body, to_quat
 from hands import Hold
 from where import hunter
 
@@ -42,13 +42,26 @@ def main(model, weapons, out, *only):
     nodes.append(dict(name="weapon"))
     node["weapon"] = len(nodes) - 1
     nodes[node["hand_r"]].setdefault("children", []).append(node["weapon"])
+    nodes[node["weapon"]]["children"] = [len(nodes), len(nodes) + 1]
+    for part in ("feed", "action"):  # Of the weapon: art/weapons/carried.py.
+        node[part] = len(nodes)
+        nodes.append(dict(name=part))
     root = new[b.g["scenes"][0]["nodes"][0]]
     w = gltf.Writer(nodes, [root], nodes[root]["name"] + "-moves")
 
-    def add(name, poses, info, bones, moves=False):
-        if only and not any(name.startswith(o) for o in only):
+    wanted = lambda name: not only or any(name.startswith(o) for o in only)
+
+    def add(name, poses, info, bones, moves=False, gear=None):
+        """gear: turns and places of the weapon's own parts, one for each pose."""
+        if not wanted(name):
             return
-        w.clip(name, {(node[n], p): v for (n, p), v in b.tracks(poses, bones, info["length"], moves).items()}, info)
+        tracks = b.tracks(poses, bones, info["length"], moves)
+        for part, seen in (gear or {}).items():
+            q, v = np.array([to_quat(R) for R, _ in seen]), np.array([p for _, p in seen])
+            if np.abs(v).max() > 1e-4 or np.abs(q[:, :3]).max() > 1e-4:
+                t = np.linspace(0, info["length"], len(poses))
+                tracks[part, "rotation"], tracks[part, "translation"] = (t, q), (t, v)
+        w.clip(name, {(node[n], p): v for (n, p), v in tracks.items()}, info)
 
     who = nodes[root]["name"]
     if only and only[0] == "show":
@@ -79,7 +92,8 @@ def main(model, weapons, out, *only):
     both = TRUNK + ARM["l"] + ARM["r"]
     right = ["hand_r", *ARM["r"][4:]]
     still = lambda p: [p, p]
-    over = lambda f, seconds, fps=30: [f(t) for t in np.linspace(0, seconds, max(2, round(seconds * fps) + 1))]
+    times = lambda seconds, fps=30: np.linspace(0, seconds, max(2, round(seconds * fps) + 1))
+    over = lambda f, seconds, fps=30: [f(t) for t in times(seconds, fps)]
     calm = {arms: stand.stance(b, arms=arms) for arms in (False, True)}
     quiet = lambda arms=False: copy.deepcopy(calm[arms])
     n = 1.6
@@ -110,14 +124,18 @@ def main(model, weapons, out, *only):
             add(f"grip-{gun}", still(g.in_hand(quiet(True))), dict(length=1.0), right)
         for p in (-80, -40, 0, 40, 80):
             add(f"aim-{gun}" + (f"{'-up' if p > 0 else '-down'}-{abs(p)}" if p else ""), still(g.aim(p)), dict(length=1.0, pitch=p), both)
-        add(f"fire-{gun}", over(g.fire, blow["length"], 60), dict(length=blow["length"], events=blow["events"]), both)
+        if wanted(f"fire-{gun}"):
+            poses, gear = g.mended("fire", times(blow["length"], 60), over(g.fire, blow["length"], 60), shoulder=True)
+            add(f"fire-{gun}", poses, dict(length=blow["length"], events=blow["events"]), both, gear=gear)
         ready = next(e["time"] for e in g.h.clips["draw"][1]["events"] if e["name"] == "ready")
-        add(f"draw-{gun}", over(lambda t: g.draw(t, ready), ready), dict(length=ready), both)
+        if wanted(f"draw-{gun}"):
+            add(f"draw-{gun}", g.mended("draw", times(ready), over(lambda t: g.draw(t, ready), ready))[0], dict(length=ready), both)
         for clip, (_, x) in g.h.clips.items():
-            if clip.startswith("reload"):
+            if clip.startswith("reload") and wanted(f"{clip}-{gun}"):
                 shells = "reload-start" in g.h.clips
-                parts = dict(begins=not shells or clip == "reload-start", ends=not shells or clip.startswith("reload-end"))
-                add(f"{clip}-{gun}", over(lambda t: g.reload(clip, t, **parts), x["length"]), dict(length=x["length"], events=x["events"]), both)
+                parts = dict(begins=not shells or clip in ("reload-start", "reload-empty"), ends=not shells or clip.startswith("reload-end"))
+                poses, gear = g.mended(clip, times(x["length"], 60), over(lambda t: g.reload(clip, t, **parts), x["length"], 60), reload=True)
+                add(f"{clip}-{gun}", poses, dict(length=x["length"], events=x["events"]), both, gear=gear)
     w.save(out)
 
 

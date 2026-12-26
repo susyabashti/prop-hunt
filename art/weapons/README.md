@@ -25,9 +25,10 @@ six glove skins, the Hunters' arms, and four wear tiers.
 | `build.py` | Makes the weapon `.glb` files and bakes their masks |
 | `grasp.py`, `grips.py` | Fit the hands to each weapon. Results: `roster/grips.json` |
 | `clips.py` | Bakes the animations |
+| `clear.py` | Keeps the left hand out of the weapon during a reload, and measures it |
 | `bundle.py` | Joins weapon, hands and clips into one file, to try in the game |
 | `export.py` | Writes everything the game loads to `content/weapons/` |
-| `carried.py` | Makes the light shapes of weapons that other players hold |
+| `carried.py` | Makes the light shapes of weapons that other players hold, with the two parts that move |
 | `patterns.py` | Draws the finish artwork as vector art |
 | `plaza.py` | Renders the sunlit plaza used for reflections and the backdrop |
 | `page/data.js` | The roster, materials, finishes, gloves and wear tiers, as plain data |
@@ -123,9 +124,9 @@ was made for. Each clip's `extras` give its `length` and its `events`: `shot`, `
 | :--- | :--- |
 | `draw`, `fire`, `inspect` | Every weapon |
 | `reload` | A round is still in the gun. On the shotgun: one shell |
-| `reload-empty` | The bolt, handle or slide has to be worked too |
+| `reload-empty` | The bolt, handle or slide has to be worked too. On the shotgun: the first shell, straight into the open chamber |
 | `fire-last` | The shot that empties the M4A1-S or Desert Eagle and leaves it open |
-| `reload-start`, `reload-end`, `reload-end-empty` | The shotgun, before the first shell and after the last. The empty one pumps |
+| `reload-start`, `reload-end` | The shotgun, before the first shell for the tube and after the last |
 | `sprint`, `slide-down`, `slide`, `slide-up` | Running and sliding, every weapon. `sprint` and `slide` go round and round |
 | `sprint-raised` | The second way to run with a long gun, with the muzzle up. Round and round too |
 
@@ -134,6 +135,20 @@ do not: the game lays them under whatever else the hands do. `roster/running.py`
 stride and of the slide, which are those of the Hunters seen from outside. The match rules
 decide how long a reload, a draw or a blow takes. `clips.py` compares each clip with them and prints
 what does not fit.
+
+A reload follows how each weapon is really handled, and its times come from film of people doing it: `swings`
+lets the weapon lag behind the hand like a weight, every event makes it give a little, `falls` drops or throws
+the old magazine with gravity, and `empty` hides the rounds in it. Weapons with a magazine are cocked in every
+reload, so `reload` and `reload-empty` are the same movement (`both()`), only that an empty one starts with its
+bolt or slide open. At the event `magazine-drop` the old magazine is free: from there the game lets a real object
+fall, with the place, speed and spin the clip has at that moment, and hides the one in the clip until `pouch`.
+
+No hand may go into a weapon. A key says where the hand goes, `near()` is the open hand beside a hold, and
+`clear.py` moves hand, fingers and forearm round whatever is still in the way. `python clear.py` measures every
+frame, and the test `armory-reloads` does the same with the finished models.
+
+The kick of a shot is not in a clip. `roster/recoil.py` has the numbers, the clip file carries them in
+`scenes[0].extras.recoil`, and `game/play/recoil.h` and `page/recoil.js` play them with springs. Change those two together.
 
 ## Build it
 

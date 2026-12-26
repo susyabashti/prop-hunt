@@ -7,33 +7,49 @@
 namespace ph {
 namespace {
 
-// When each part of a weapon is heard while it reloads, in seconds from the start, the same as in the
-// weapon's animations. With a round still in the gun the hands do less.
-constexpr float kNever = -1;
+// When each part of a weapon lands while it reloads, in seconds from the start, the same as in the weapon's
+// animations (art/weapons).
 struct Handling {
-    const char* part;
-    float loaded, empty;
+    const char* part;                // Of this weapon. The parts in kHands sound the same for every weapon.
+    float at;
+    float strength = 1;
 };
 struct Sounding {
     const char* folder;
-    std::vector<Handling> reload;
-    float start = 0;                 // Before the first shell.
+    std::vector<Handling> loaded, empty;
+    std::vector<Handling> next = {}; // Each shell after the first.
     bool pump = false, hull = false, melee = false;
 };
+constexpr std::string_view kHands[] = {"pouch", "grab", "shoulder"};
 
 const Sounding& sounding(int weapon) {
     static const std::vector<Sounding> all = [] {
         std::vector<Sounding> v;
         for (const Weapon& w : weapon_table()) {
             const std::string_view id = w.id;
-            Sounding s{w.id, {}};
-            // The MP5's handle is locked back before the magazine goes, and slapped home after.
-            if (id == "mp5") s.reload = {{"bolt-back", kNever, 0.42f}, {"magazine-release", 0.32f, 0.75f}, {"magazine-out", 0.46f, 0.89f}, {"magazine-in", 1.36f, 1.79f}, {"bolt-home", kNever, 2.22f}};
-            if (id == "m4a1-s") s.reload = {{"magazine-release", 0.40f, 0.40f}, {"magazine-out", 0.56f, 0.56f}, {"magazine-in", 1.52f, 1.52f}, {"bolt-home", kNever, 2.095f}};
-            if (id == "ak-47") s.reload = {{"magazine-release", 0.40f, 0.40f}, {"magazine-out", 0.60f, 0.60f}, {"magazine-hook", 1.44f, 1.44f}, {"magazine-in", 1.60f, 1.60f}, {"bolt-back", kNever, 2.27f}, {"bolt-home", kNever, 2.34f}};
-            if (id == "remington-870") s.reload = {{"shell-in", 0.30f, 0.30f}}, s.pump = s.hull = true;  // Each shell.
-            if (id == "desert-eagle") s.reload = {{"magazine-release", 0.20f, 0.20f}, {"magazine-out", 0.28f, 0.28f}, {"magazine-in", 1.14f, 1.14f}, {"slide-home", kNever, 1.625f}};
-            s.start = w.reload_start;
+            Sounding s{w.id, {}, {}};
+            if (id == "mp5") {
+                // The handle is locked back before the magazine goes, and slapped down after.
+                s.loaded = {{"bolt-back", 0.44f}, {"bolt-lock", 0.52f}, {"magazine-release", 0.96f}, {"magazine-out", 1.08f}, {"pouch", 1.40f, 0.5f}, {"magazine-hook", 1.86f, 0.6f}, {"magazine-in", 1.98f},
+                            {"magazine-tug", 2.10f}, {"bolt-slap", 2.51f}, {"bolt-home", 2.565f}, {"grab", 2.94f}, {"shoulder", 3.00f, 0.5f}};
+            } else if (id == "m4a1-s") {
+                s.loaded = {{"magazine-release", 0.235f}, {"magazine-out", 0.33f}, {"pouch", 0.76f, 0.5f}, {"magazine-hook", 1.24f, 0.6f}, {"magazine-in", 1.36f}, {"magazine-tug", 1.49f},
+                            {"bolt-back", 2.09f}, {"bolt-home", 2.145f}, {"grab", 2.58f}, {"shoulder", 2.64f, 0.5f}};
+            } else if (id == "ak-47") {
+                s.loaded = {{"magazine-release", 0.34f}, {"magazine-out", 0.44f}, {"pouch", 0.90f, 0.5f}, {"magazine-hook", 1.40f}, {"magazine-in", 1.58f}, {"bolt-back", 2.21f}, {"bolt-home", 2.265f}, {"grab", 2.76f}, {"shoulder", 2.82f, 0.5f}};
+            } else if (id == "remington-870") {
+                // Shell after shell through the opening below. An empty one gets its first shell through the open side.
+                const float start = w.reload_start;
+                s.next = {{"shell-port", 0.24f}, {"shell-in", 0.37f}};
+                s.loaded = {{"pouch", 0.33f, 0.5f}, {"shell-port", start + 0.24f}, {"shell-in", start + 0.37f}};
+                s.empty = {{"pump-back", 0.17f}, {"pouch", 0.46f, 0.5f}, {"shell-chamber", 0.82f}, {"pump-home", 1.08f}};
+                s.pump = s.hull = true;
+            } else if (id == "desert-eagle") {
+                s.loaded = {{"magazine-release", 0.20f}, {"magazine-out", 0.29f}, {"pouch", 0.56f, 0.5f}, {"magazine-hook", 0.94f, 0.6f}, {"magazine-in", 1.05f}, {"slide-back", 1.65f}, {"slide-home", 1.70f}, {"grab", 2.08f}};
+                s.empty = s.loaded;  // The slide stands open already, so it only comes back a little.
+                std::ranges::find(s.empty, std::string_view("slide-back"), &Handling::part)->strength = 0.5f;
+            }
+            if (s.empty.empty()) s.empty = s.loaded;  // The weapon is cocked every time.
             s.melee = w.slot == WeaponSlot::kMelee;
             v.push_back(std::move(s));
         }
@@ -163,24 +179,19 @@ void MatchSounds::shot(const MatchMoment& now, const Event& e) {
 }
 
 void MatchSounds::reload(const MatchMoment& now, const Event& e) {
+    if (e.what == What::kReloaded) return;
     const Sounding& w = sounding(e.detail);
     const int owner = 1 + int(e.player);
     // In the frenzy hands are quicker.
     const float pace = now.frenzy ? 1 / Rules{}.frenzy_reload : 1;
-    const auto move = [&](std::string_view part, float at) {
-        own_or_at(now, e, std::string("weapons/").append(w.folder).append("/").append(part), {.after = at * pace, .owner = owner, .side = part.starts_with("magazine") ? -0.12f : 0.08f});
-    };
-    bool& began_empty = shooters_[std::min<size_t>(e.player, std::size(shooters_) - 1)].began_empty;
-    if (e.what == What::kReloaded) {
-        // An empty shotgun gets its first shell into the barrel at the end. The next shell calls this off again.
-        if (w.pump && began_empty) move("pump-back", 0.28f), move("pump-home", 0.55f);
-        return;
-    }
     voices_.call_off(owner);
-    if (e.amount != 2) began_empty = e.amount == 1;
-    const float lead = e.amount == 2 ? 0 : w.start;
-    for (const Handling& h : w.reload)
-        if (const float at = began_empty ? h.empty : h.loaded; at >= 0) move(h.part, at + lead);
+    Event hands = e;
+    hands.at.y += 1.3f;
+    for (const Handling& h : e.amount == 2 ? w.next : e.amount == 1 ? w.empty : w.loaded) {
+        const bool any = std::ranges::find(kHands, h.part) != std::end(kHands);
+        const float side = std::string_view(h.part).starts_with("magazine") ? -0.12f : 0.08f;
+        own_or_at(now, hands, any ? std::string("weapons/") + h.part : std::string("weapons/") + w.folder + "/" + h.part, {.db = to_db(h.strength), .after = h.at * pace, .owner = owner, .side = side});
+    }
 }
 
 void MatchSounds::impact(const MatchMoment& now, const Event& e) {

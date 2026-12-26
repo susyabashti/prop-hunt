@@ -27,15 +27,24 @@ std::vector<std::string> bone_names() {
     return names;
 }
 
+struct Place {
+    Quat turn;
+    float3 at;
+};
+Place operator*(const Place& a, const Place& b) { return {a.turn * b.turn, a.at + rotate(a.turn, b.at)}; }
+Place seen_from(const Place& a, const Place& b) { return {inverse(a.turn) * b.turn, rotate(inverse(a.turn), b.at - a.at)}; }
+
 // One clip, with a pose at even steps in time. Reading it is a blend of two neighbours.
 struct Take {
     float length = 1;
     float ready = 1;              // When the weapon can be used again.
+    float drop = -1, pouch = -1;  // When they let go of the old magazine, and when they have the next one. Negative if they never do.
     int steps = 1;                // There is one pose more than this.
     std::vector<uint8_t> parts;   // Which parts of the pose it moves.
     std::vector<Quat> turns;      // One for each of those, pose after pose.
     std::vector<float3> hips, weapon, left_hand;  // One for each pose, or empty.
     float both = 0;
+    std::vector<Place> gear[2];   // Where the weapon's own moving parts are, seen from the weapon. One for each pose, or empty.
 
     bool moves(int part) const { return std::find(parts.begin(), parts.end(), uint8_t(part)) != parts.end(); }
 };
@@ -47,16 +56,9 @@ struct WeaponMoves {
     const Take* grip = nullptr;   // In one hand, whatever the arm does.
     const Take* aim[5] = {};      // Looking from 80 degrees down to 80 up.
     const Take *fire = nullptr, *draw = nullptr, *reload = nullptr, *reload_empty = nullptr;
-    const Take *shells_start = nullptr, *shells_end = nullptr, *shells_end_empty = nullptr;
+    const Take *shells_start = nullptr, *shells_end = nullptr;
     const Take* swing[2] = {};
 };
-
-struct Place {
-    Quat turn;
-    float3 at;
-};
-Place operator*(const Place& a, const Place& b) { return {a.turn * b.turn, a.at + rotate(a.turn, b.at)}; }
-Place seen_from(const Place& a, const Place& b) { return {inverse(a.turn) * b.turn, rotate(inverse(a.turn), b.at - a.at)}; }
 
 // Which way they go, in eighths of a turn to the left. Walking backwards the legs work the other way round, so
 // a Hunter goes from one half of these to the other in a moment, never slowly.
@@ -148,6 +150,19 @@ void mix_in(HunterPose& p, const HunterPose& q, float amount) {
     p.both = mix(p.both, q.both, amount);
 }
 
+// One moving part of the weapon in this clip. The next magazine starts in the hand while the last one still falls: nothing goes from one to the other.
+Joint gear_at(const Take& t, size_t part, float time) {
+    const std::vector<Place>& all = t.gear[part];
+    if (all.empty()) return {};
+    const float at = clamp(time / t.length, 0, 1) * float(t.steps);
+    const int i = std::min(int(at), t.steps - 1);
+    const Place &a = all[size_t(i)], &b = all[size_t(i) + 1];
+    float k = at - float(i);
+    if (length(b.at - a.at) > 0.15f) k = k < 0.5f ? 0.f : 1.f;
+    const Quat q = blend(a.turn, b.turn, k);
+    return {mix(a.at, b.at, k), {q.x, q.y, q.z, q.w}};
+}
+
 float round_and_round(float time, float length) { return time - length * floor(time / length); }
 float towards(float value, float goal, float step) { return value < goal ? min(value + step, goal) : max(value - step, goal); }
 float ease(float t) { return smoothstep(0, 1, t); }
@@ -237,17 +252,24 @@ std::shared_ptr<const HunterMoves> read_hunter_moves(const Model& model, const M
         }
     }
 
+    const int gear[2] = {moves.find_node("feed"), moves.find_node("action")};
+
     // Reads one clip at even steps. Bones it does not move are left out.
     const auto read = [&](const Clip& clip) {
         Take t;
         t.length = t.ready = max(clip.length, 0.001f);
-        for (const ClipEvent& e : clip.events)
+        for (const ClipEvent& e : clip.events) {
             if (e.name == "ready") t.ready = e.time;
+            if (e.name == "magazine-drop") t.drop = e.time;
+            if (e.name == "pouch") t.pouch = e.time;
+        }
         size_t keys = 1;
         for (const Track& track : clip.tracks) keys = std::max(keys, track.times.size());
         t.steps = keys <= 1 ? 1 : std::max(1, int(t.length * (t.length > 3 ? 30.f : 60.f) + 0.5f));
-        const Track *turns[kBones] = {}, *moved[kBones] = {};
+        const Track *turns[kBones] = {}, *moved[kBones] = {}, *gear_turns[2] = {}, *gear_moves[2] = {};
         for (const Track& track : clip.tracks) {
+            for (int i = 0; i < 2; ++i)
+                if (track.node == gear[i]) (track.part == Track::Part::kTurn ? gear_turns : gear_moves)[i] = &track;
             const int part = part_of_node[size_t(track.node)];
             if (part < 0) continue;
             if (track.part == Track::Part::kTurn) turns[part] = &track;
@@ -282,6 +304,13 @@ std::shared_ptr<const HunterMoves> read_hunter_moves(const Model& model, const M
             if (moved[kPelvis]) t.hips.push_back(p.hips);
             if (moved[kWeaponBone]) t.weapon.push_back(p.weapon);
             for (uint8_t part : t.parts) t.turns.push_back(p.turn[part]);
+            for (int i = 0; i < 2; ++i) {
+                if (!gear_turns[i] || !gear_moves[i]) continue;
+                Place g;
+                gear_turns[i]->sample(time, v), g.turn = unit(Quat{v[0], v[1], v[2], v[3]});
+                gear_moves[i]->sample(time, v), g.at = {v[0], v[1], v[2]};
+                t.gear[i].push_back(g);
+            }
         }
         return t;
     };
@@ -331,7 +360,7 @@ std::shared_ptr<const HunterMoves> read_hunter_moves(const Model& model, const M
             const char* const steps[5] = {"-down-80", "-down-40", "", "-up-40", "-up-80"};
             for (int i = 0; i < 5; ++i) w.aim[i] = find("aim" + id + steps[i]);
             if (weapon.one_at_a_time)
-                w.shells_start = find("reload-start" + id), w.shells_end = find("reload-end" + id), w.shells_end_empty = find("reload-end-empty" + id);
+                w.shells_start = find("reload-start" + id), w.shells_end = find("reload-end" + id), w.reload_empty = find("reload-empty" + id, false);
             else w.reload_empty = find("reload-empty" + id);
         }
         m.weapons.push_back(w);
@@ -362,9 +391,15 @@ HunterMotion::HunterMotion(std::shared_ptr<const HunterMoves> moves) : moves_(st
 void HunterMotion::start(Doing what, float blend_seconds, float from) {
     now_.doing = what;
     now_.doing_for = from;
+    now_.dropped = false;
     now_.arms_before = now_.arms;
     now_.change = 0;
     now_.change_takes = now_.fresh ? 0 : blend_seconds;
+}
+
+bool HunterMotion::let_go(LetGo& magazine) const {
+    if (lets_go_) magazine = magazine_;
+    return lets_go_;
 }
 
 void HunterMotion::act(const Event& e) {
@@ -389,7 +424,7 @@ void HunterMotion::act(const Event& e) {
             s.emptied = e.amount == 1;
             if (reloading && s.doing_for < 0.4f) break;  // It had already shown in the figure.
             s.shells_waiting = 0, s.last_shell_in = false;
-            start(shells ? Doing::kShellsStart : Doing::kReload, s.slide_arms > 0 ? 0.2f : 0.12f);  // From the ground the hand has further to go.
+            start(shells && !(s.emptied && moves_->weapons[s.weapon].reload_empty) ? Doing::kShellsStart : Doing::kReload, s.slide_arms > 0 ? 0.2f : 0.12f);  // From the ground the hand has further to go.
             break;
         case What::kReloaded: s.last_shell_in = true; break;
         case What::kJump: s.jumped = true; break;
@@ -690,7 +725,7 @@ HunterPose HunterMotion::hold(const Client::Figure& f, const HunterPose& body, f
             case Doing::kReload: return s.emptied && w.reload_empty ? w.reload_empty : w.reload;
             case Doing::kShellsStart: return w.shells_start;
             case Doing::kShell: return w.reload;
-            case Doing::kShellsEnd: return s.emptied ? w.shells_end_empty : w.shells_end;
+            case Doing::kShellsEnd: return w.shells_end;
             default: return nullptr;
         }
     };
@@ -706,7 +741,7 @@ HunterPose HunterMotion::hold(const Client::Figure& f, const HunterPose& body, f
                 if (s.doing == Doing::kShellsStart) start(Doing::kShell, 0, over);
                 else if (s.shells_waiting > 0) --s.shells_waiting, start(Doing::kShell, 0, min(over, 0.05f));
                 else if (s.last_shell_in) start(Doing::kShellsEnd, 0, min(over, 0.05f));
-                else if (over > 0.25f) start(Doing::kShell, 0.05f);  // The news of the next one got lost.
+                else if (over > 0.35f) start(Doing::kShell, 0.05f);  // The news of the next one got lost.
             }
         } else if (over >= 0) start(Doing::kNothing, 0.18f);
         doing = take_of(s.doing);
@@ -776,6 +811,21 @@ HunterPose HunterMotion::hold(const Client::Figure& f, const HunterPose& body, f
         if (s.doing == Doing::kReload || s.doing == Doing::kShellsEnd) away *= smoothstep(0.05f, 0.45f, left);
         if (s.doing == Doing::kDraw) away = smoothstep(0, doing->length, left);
         mix_in(arms, *doing, s.doing_for, w.kneel ? mix(1, away, s.crouch) : 1);
+    }
+    const Take* working = doing ? doing : w.fire && s.shots[0] < w.fire->length ? w.fire : nullptr;
+    for (size_t i = 0; i < gear_.size(); ++i) gear_[i] = working ? gear_at(*working, i, doing ? s.doing_for : s.shots[0]) : Joint{};
+    // Whoever comes into sight later than that has none in the hand, and nobody saw it fall.
+    without_ = doing && doing->drop >= 0 && s.doing_for >= doing->drop && s.doing_for < doing->pouch;
+    lets_go_ = without_ && !s.dropped && s.doing_for - doing->drop < 0.1f;
+    s.dropped = s.dropped || without_;
+    if (lets_go_) {
+        // The clip already carries the beginning of the fall.
+        constexpr float kSoon = 0.03f;
+        const Joint soon = gear_at(*doing, 0, s.doing_for + kSoon);
+        magazine_.at = gear_[0].matrix();
+        magazine_.velocity = (soon.move - gear_[0].move) / kSoon;
+        magazine_.spin = way_round(turn_of(magazine_.at), turn_of(soon.matrix())) / kSoon;
+        magazine_.rounds = !s.emptied;
     }
     s.both_hands = towards(s.both_hands, doing && s.doing != Doing::kSwing ? 1.f : 0.f, seconds / 0.15f);
 

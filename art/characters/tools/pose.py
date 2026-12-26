@@ -75,9 +75,12 @@ with tempfile.TemporaryDirectory() as tmp:
             for m in {m for o in carried if o.type == "MESH" for m in o.data.materials if m and m.name.startswith("finish")}:
                 # The game paints it. Here it only has to be dark.
                 next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (0.03, 0.03, 0.033, 1)
-            for o in carried:
-                if o.parent is None:
-                    o.matrix_world = Matrix((UPRIGHT @ at["weapon"] @ UPRIGHT.T).tolist()) @ o.matrix_world
+            bpy.context.view_layer.update()
+            rest = {o: o.matrix_world.copy() for o in carried}
+            for o in sorted(carried, key=lambda o: o.parent is not None):  # Magazine and bolt hang on the weapon, and move on it.
+                if o.parent is None or (o.name in ("feed", "action") and o.name in at):
+                    o.matrix_world = Matrix((UPRIGHT @ at[o.name if o.parent and o.name in at else "weapon"] @ UPRIGHT.T).tolist()) @ rest[o]
+                    bpy.context.view_layer.update()
         for o in bpy.data.objects:  # the importer's own shapes for bones
             o.hide_render = o.name.startswith("Icosphere")
         build.stage(sc)

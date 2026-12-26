@@ -2,16 +2,17 @@
 // Everything lives in view space, with the eye at the origin looking along -z.
 import * as THREE from 'three';
 import { GLTFLoader } from './lib/GLTFLoader.js';
+import { Recoil } from './recoil.js';
 
 const gltf = new GLTFLoader(), BASE = new URL('./assets/', import.meta.url).href, files = new Map(), rad = THREE.MathUtils.degToRad;
 export const IDLE = ['inspect', 0];   // every clip starts and ends in this pose
 
-// { fov, clips: { name: { length, events: [{ time, name }], tracks: [{ node, slot, read }] } } }
+// { fov, recoil, clips: { name: { length, events: [{ time, name }], tracks: [{ node, slot, read }] } } }
 export function loadClips(id) {
   if (!files.has(id)) files.set(id, (async () => {
-    const { glb, fov, clips } = await (await fetch(`${BASE}${id}-clips.json`)).json(), g = await gltf.parseAsync(Uint8Array.from(atob(glb), c => c.charCodeAt(0)).buffer, '');
+    const { glb, fov, recoil, clips } = await (await fetch(`${BASE}${id}-clips.json`)).json(), g = await gltf.parseAsync(Uint8Array.from(atob(glb), c => c.charCodeAt(0)).buffer, '');
     for (const a of g.animations) clips[a.name].tracks = a.tracks.map(t => { const dot = t.name.lastIndexOf('.'), read = t.createInterpolant(); return { node: t.name.slice(0, dot), slot: t.name.endsWith('quaternion') ? 3 : 0, size: t.getValueSize(), read: time => read.evaluate(time) }; });
-    return { fov, clips };
+    return { fov, recoil, clips };
   })());
   return files.get(id);
 }
@@ -27,7 +28,7 @@ export class FirstPerson {
   // takes them back before every picture.
   wear(weapon, set, cut) {
     const parts = [weapon.root, cut.sides.left.root, cut.sides.right.root]; for (const p of parts) if (p.parent !== this.hub) this.hub.add(p);
-    const key = weapon.def.id + '/' + cut.id; if (this.key === key) return; this.key = key; this.set = set; this.weapon = weapon; this.from = null; this.now.clear(); this.hub.children = parts;
+    const key = weapon.def.id + '/' + cut.id; if (this.key === key) return; this.key = key; this.set = set; this.weapon = weapon; this.recoil = new Recoil(set.recoil); this.from = null; this.now.clear(); this.hub.children = parts;
     this.rest = new Map([['weapon', { node: this.hub, at: [0, 0, 0, 0, 0, 0, 1] }]]);
     for (const m of weapon.meshes) this.rest.set(m.name, { node: m, at: [0, 0, 0, 0, 0, 0, 1] });
     for (const [name, side] of Object.entries(cut.sides)) { this.rest.set(name, { node: side.root, at: [0, 0, 0, 0, 0, 0, 1] }); for (const [n, o] of Object.entries(side.bones)) this.rest.set(o.name, { node: o, at: [...side.seat[n].toArray(), ...side.rest[n].toArray()] }); }
@@ -43,6 +44,7 @@ export class FirstPerson {
     const on = this.now.get('weapon'), wrist = this.now.get('left-wrist'), was = mix < 1 && this.from, hand = was && apart && partWay(placed(was.get('weapon'), was.get('left-wrist')), placed(on, wrist), mix);
     if (was) for (const [k, v] of this.now) if (was.has(k)) partWay(was.get(k), v, mix);
     if (hand) seenFrom(on, hand).forEach((x, i) => { wrist[i] = x; });
+    this.recoil.putOn(this.now);
     this.weapon.root.position.set(0, 0, 0); this.weapon.root.quaternion.identity();
     for (const [k, r] of this.rest) { const v = this.now.get(k); r.node.position.fromArray(v); r.node.quaternion.fromArray(v, 3); }
     this.root.position.set(x, y, z); this.root.quaternion.setFromEuler(turn.set(rad(pitch), rad(yaw), 0, 'YXZ')); this.root.updateMatrixWorld(true);

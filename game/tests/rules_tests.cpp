@@ -280,14 +280,28 @@ void shotgun_loads_shell_by_shell() {
     give_weapons(d.h(), d.match.players()[0].loadout);
     d.h().loaded[0] = 2;
     d.step(40);
-    // The first takes 0.35 s longer, because the hand has to leave the pump. Then one lands every 0.48 s.
+    // The first takes 0.35 s longer, because the hand has to leave the pump. Then one lands every 0.55 s.
     const auto shells_after = [&](int steps) { return d.step(steps), int(d.h().loaded[0]); };
     d.press(0, kReload);
-    CHECK(shells_after(46) == 2 && shells_after(4) == 3, "the first shell came at the wrong time");
-    CHECK(shells_after(24) == 3 && shells_after(6) == 4, "the second shell came at the wrong time");
+    CHECK(shells_after(50) == 2 && shells_after(4) == 3, "the first shell came at the wrong time");
+    CHECK(shells_after(28) == 3 && shells_after(6) == 4, "the second shell came at the wrong time");
     d.heard.clear();
     d.press(0, kFire);
     CHECK(d.count(What::kShot) == 1 && d.h().reload_left <= 0, "a reload could not be cut short: %d shots", d.count(What::kShot));
+
+    // Empty, the first goes straight into the chamber, and the gun can fire at once. The tube comes after it.
+    d.step(120);
+    d.h().loaded[0] = 0;
+    d.press(0, kReload);
+    CHECK(shells_after(62) == 0 && shells_after(5) == 1, "the shell for the chamber came at the wrong time");
+    CHECK(shells_after(50) == 1 && shells_after(5) == 2 && shells_after(33) == 3, "the shells for the tube came at the wrong time");
+    d.step(200);
+    d.h().loaded[0] = 0;
+    d.press(0, kReload);
+    d.step(68);
+    d.heard.clear();
+    d.press(0, kFire);
+    CHECK(d.count(What::kShot) == 1 && d.h().loaded[0] == 0, "the shell in the chamber could not be fired");
 }
 
 // A gun with a slide that every named clip leaves where it was, except those that say otherwise.
@@ -342,7 +356,7 @@ void play(Duel& d, Trial& t, int steps) {
 
 void hands_load_shell_by_shell() {
     const auto shotgun = [] {
-        return Trial({{"draw", 0.8f, 0.5f, 0, 0}, {"fire", 0.88f, 0.72f, 0, 0}, {"reload-start", 0.35f, 0, 0, 0}, {"reload", 0.48f, 0.48f, 0, 0}, {"reload-end", 0.6f, 0, 0, 0}, {"reload-end-empty", 0.9f, 0, 0, 0}});
+        return Trial({{"draw", 0.8f, 0.5f, 0, 0}, {"fire", 0.88f, 0.72f, 0, 0}, {"reload-start", 0.35f, 0, 0, 0}, {"reload", 0.55f, 0.55f, 0, 0}, {"reload-end", 0.6f, 0, 0, 0}, {"reload-empty", 1.5f, 1.1f, 0, 0}});
     };
     const auto start = [](Duel& d, int shells) {
         d.match.players()[0].loadout.weapon[0] = uint8_t(find_weapon("remington-870"));
@@ -367,8 +381,8 @@ void hands_load_shell_by_shell() {
         start(d, 0);
         play(d, t, 2);
         d.in[0].buttons = 0;
-        play(d, t, 300);
-        CHECK(t.list() == "reload-start reload reload reload reload reload reload reload-end-empty", "an empty gun played: %s", t.list().c_str());
+        play(d, t, 320);
+        CHECK(t.list() == "reload-empty reload-start reload reload reload reload reload reload-end", "an empty gun played: %s", t.list().c_str());
     }
     {
         // A shot cuts in, and nothing is left over from the reload.
@@ -407,7 +421,7 @@ void hands_load_shell_by_shell() {
         while (!t.hands->ready()) t.update(0.007f);
         t.played.clear();
         CHECK(t.hands->reload(), "a used gun does not reload");
-        t.update(0.35f + 0.48f + 0.01f);
+        t.update(0.35f + 0.55f + 0.01f);
         CHECK(t.list() == "reload-start reload" && t.hands->clip()->name == "reload", "one long frame played: %s", t.list().c_str());
         for (int i = 0; i < 300; ++i) t.update(0.013f);
         CHECK(t.list() == "reload-start reload reload reload-end" && !t.hands->reload(), "two shells played: %s", t.list().c_str());

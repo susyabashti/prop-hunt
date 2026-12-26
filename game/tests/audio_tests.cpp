@@ -611,17 +611,17 @@ void test_match_sounds() {
             play(What::kReload, gun, empty);
             s.frame();
             const int moves = voices.waiting();
-            for (int i = 1; i < int(((empty ? w.reload_empty : w.reload) + w.reload_start) * 60); ++i) s.frame();
-            CHECK(moves >= (w.one_at_a_time ? 1 : empty ? 4 : 3) && voices.waiting() == 0, "%s, %s: %d sounds, %d of them late", w.id, empty ? "empty" : "not empty", moves, voices.waiting());
+            for (int i = 1; i < int((empty ? w.reload_empty : w.reload + w.reload_start) * 60); ++i) s.frame();
+            CHECK(moves >= (w.one_at_a_time ? (empty ? 3 : 1) : empty ? 4 : 3) && voices.waiting() == 0, "%s, %s: %d sounds, %d of them late", w.id, empty ? "empty" : "not empty", moves, voices.waiting());
             if (!w.one_at_a_time) continue;
-            // Then shell after shell, and the pump only once the last one is in, if there was none at first.
+            // Then shell after shell: the port, then past the spring.
             play(What::kReloaded, gun, 0), play(What::kReload, gun, 2);
             s.frame();
-            CHECK(voices.waiting() == 1, "%d sounds for the second shell", voices.waiting());
+            CHECK(voices.waiting() == 2, "%d sounds for the second shell", voices.waiting());
             for (int i = 1; i < int(w.reload * 60); ++i) s.frame();
             play(What::kReloaded, gun, 0);
             s.frame();
-            CHECK(voices.waiting() == (empty ? 2 : 0), "%d sounds after the last shell", voices.waiting());
+            CHECK(voices.waiting() == 0, "%d sounds after the last shell", voices.waiting());
             for (int i = 0; i < 40; ++i) s.frame();
         }
 

@@ -24,7 +24,7 @@ def differences(name, clips, rule):
     between, single = 60 / rule["shots_per_minute"], "reload-start" in clips
 
     def at(clip, event):
-        return next(t for t, e in clips[clip]["events"] if e == event)
+        return next(e[0] for e in clips[clip]["events"] if e[1] == event)
 
     want = [("draw", "ready", at("draw", "ready"), rule["draw"])]
     if "reload" in clips:
@@ -36,7 +36,7 @@ def differences(name, clips, rule):
     if "swing_hits_after" in rule:
         want.append(("fire", "hit", at("fire", "hit"), rule["swing_hits_after"]))
     out = [f"{name} {clip}: {what} at {t:.3f} s, the rules say {r:.3f}" for clip, what, t, r in want if abs(t - r) > SLACK]
-    done = max([t for t, e in clips["fire"]["events"] if e == "ready"] + [keys[-1][0] for part, keys in clips["fire"].get("parts", {}).items() if part in ("bolt", "slide", "pump")], default=0)
+    done = max([e[0] for e in clips["fire"]["events"] if e[1] == "ready"] + [keys[-1][0] for part, keys in clips["fire"].get("parts", {}).items() if part in ("bolt", "slide", "pump")], default=0)
     if done > between + SLACK:
         out.append(f"{name} fire: still moving at {done:.3f} s, the next shot can come at {between:.3f}")
     return out

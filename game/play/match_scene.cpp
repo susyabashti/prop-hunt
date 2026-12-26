@@ -427,6 +427,7 @@ void MatchScene::show_clutter(Scene& scene, const Session& session, float second
         magazine.material = weapon_->model(scene, magazine.weapon)->first_material;
         magazines_->let_go(*clutter_, magazine);
     }
+    for (const Magazines::Falling& theirs : figures_->let_go()) magazines_->let_go(*clutter_, theirs);
     clutter_->update(seconds, movers_);
     magazines_->show(scene, *clutter_, session.camera().at);
     for (const Clutter::Knock& k : clutter_->knocks())

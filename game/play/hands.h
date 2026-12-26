@@ -9,6 +9,7 @@
 #include "anim/clip.h"
 #include "play/carry.h"
 #include "play/let_go.h"
+#include "play/recoil.h"
 #include "render/view.h"
 #include "scene/puppet.h"
 
@@ -21,8 +22,8 @@ struct Weapon;
 class Hands {
 public:
     // `model` is a place in Scene::models. Its clips are named `draw`, `fire`, `reload` and `inspect`, and may also be
-    // `reload-empty` and `fire-last`. A gun that loads shell by shell has `reload-start`, `reload` for one shell,
-    // `reload-end` and `reload-end-empty`. `room` is shared with other weapons that are never on show together with this.
+    // `reload-empty` and `fire-last`. A gun that loads shell by shell has `reload-start`, `reload` for one shell and
+    // `reload-end`, and its `reload-empty` is for the first shell, which goes straight into the chamber. `room` is shared with other weapons that are never on show together with this.
     Hands(Scene& scene, uint32_t model, const BendRoom* room = nullptr);
 
     // In a match: something the player holding this did. The rules have already decided, so nothing is refused.
@@ -91,6 +92,8 @@ private:
     float4x4 moved_;
     ClipPlayer player_;
     Carry carry_;
+    Recoil recoil_;
+    float aim_ = 0;
     std::vector<const ClipEvent*> events_;
     bool ready_ = true;
     bool without_ = false, dropped_ = false;  // The old magazine is gone, and it went in the last update.
@@ -102,7 +105,7 @@ private:
     bool empty_ = false, open_ = false;
 
     // Loading shell by shell.
-    bool shells_ = false, last_shell_in_ = false, began_empty_ = false;
+    bool shells_ = false, last_shell_in_ = false;
     float waited_ = 0;
 
     const Weapon* weapon_ = nullptr;

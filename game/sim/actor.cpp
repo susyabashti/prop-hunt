@@ -202,7 +202,8 @@ struct Step {
     void reload(const Weapon& w, bool next_shell = false) {
         if (w.magazine == 0 || a.loaded[a.slot] >= w.magazine || a.reload_left > 0 || a.draw_left > 0) return;
         const bool empty = a.loaded[a.slot] == 0;
-        a.reload_left = (empty ? w.reload_empty : w.reload) + (next_shell ? 0.f : w.reload_start);
+        if (a.loaded[a.slot] == 1) next_shell = false;  // That one went into the chamber. The hand is on the pump and has to leave it.
+        a.reload_left = empty ? w.reload_empty : w.reload + (next_shell ? 0.f : w.reload_start);
         a.inspect_for = 0;
         say(What::kReload, a.loadout.weapon[a.slot]).amount = next_shell ? 2 : empty;
     }

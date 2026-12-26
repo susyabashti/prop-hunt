@@ -13,6 +13,7 @@
 #include "assets/model.h"
 #include "core/quat.h"
 #include "net/client.h"
+#include "play/let_go.h"
 #include "play/sprints.h"
 
 namespace ph {
@@ -55,6 +56,13 @@ public:
     float4x4 place() const { return to_matrix(turned_by(now_.facing), now_.at); }
     // Where the weapon goes, seen from the model. It is for the origin and axes of the weapon's own file.
     const float4x4& weapon() const { return weapon_place_; }
+    // The parts of it that move, seen from there: `feed`, the magazine or shell, and `action`, what goes back and forth.
+    const std::array<Joint, 2>& gear() const { return gear_; }
+    // Whether they let go of the old magazine in the last update. A clip says so with `magazine-drop`. Its place is seen from
+    // the weapon, and its speed is what the hands do. That of the weapon itself comes on top.
+    bool let_go(LetGo& magazine) const;
+    // Between that and `pouch`, when the next one is in the hand, there is none to be seen.
+    bool has_magazine() const { return !without_; }
 
 private:
     struct Foot {
@@ -120,6 +128,7 @@ private:
         Doing doing = Doing::kNothing;
         float doing_for = 0;
         bool emptied = false, other_swing = false, last_shell_in = false;
+        bool dropped = false;      // The old magazine, in this reload.
         int shells_waiting = 0;
 
         HunterPose arms, arms_before;  // What the upper body did last, and what it blends out of.
@@ -146,6 +155,9 @@ private:
     State now_;
     Stance stance_;
     float4x4 weapon_place_;
+    std::array<Joint, 2> gear_;
+    bool without_ = false, lets_go_ = false;
+    LetGo magazine_;
 };
 
 }  // namespace ph

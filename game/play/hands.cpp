@@ -13,7 +13,7 @@ bool is_magazine(const ModelPart& p) { return p.name == "magazine" || p.name == 
 }  // namespace
 
 Hands::Hands(Scene& scene, uint32_t model, const BendRoom* room)
-    : model_(scene.models[model].model.get()), puppet_(add_puppet(scene, model, float4x4(), PuppetKind::kInHand, room)), carry_(*model_, Stance::rest(model_->nodes)), open_nodes_(model_->nodes) {
+    : model_(scene.models[model].model.get()), puppet_(add_puppet(scene, model, float4x4(), PuppetKind::kInHand, room)), carry_(*model_, Stance::rest(model_->nodes)), recoil_(*model_), open_nodes_(model_->nodes) {
     if (const Clip* last = model_->find_clip("fire-last")) {
         Stance end = Stance::rest(model_->nodes);
         end.mix_in(*last, last->length, 1, model_->nodes);
@@ -62,13 +62,15 @@ bool Hands::shoot(bool last) {
     const bool shown = (last && start("fire-last", 0.03f, !worked)) || start("fire", 0.03f, !worked);
     empty_ = last;
     since_shot_ = 0;
+    recoil_.shot();
     return shown;
 }
 
 bool Hands::load(Load how) {
     rounds_left_ = how != Load::kEmpty;
     const Clip *shell = model_->find_clip("reload");
-    if (!shell || !model_->find_clip("reload-start")) return (how == Load::kEmpty && start("reload-empty", 0.12f, false)) || start("reload", 0.12f, false);
+    if (how == Load::kEmpty && start("reload-empty", 0.12f, false)) return true;
+    if (!shell || !model_->find_clip("reload-start")) return start("reload", 0.12f, false);
     if (shells_) {
         last_shell_in_ = false;
         player_.then(*shell);
@@ -79,7 +81,6 @@ bool Hands::load(Load how) {
     } else {
         start("reload-start", 0.12f, false);
         player_.then(*shell);
-        began_empty_ = how == Load::kEmpty;
     }
     return shells_ = true;
 }
@@ -153,9 +154,7 @@ const std::vector<const ClipEvent*>& Hands::update(Scene& scene, const CameraPos
     // The rules say when another shell follows. If they say nothing at all, the loading was called off.
     waited_ = shells_ && player_.finished() ? waited_ + seconds : 0;
     if (last_shell_in_ || waited_ > 0.1f) {
-        const Clip* end = began_empty_ ? model_->find_clip("reload-end-empty") : nullptr;
-        if (!end) end = model_->find_clip("reload-end");
-        if (end) player_.then(*end);
+        if (const Clip* end = model_->find_clip("reload-end")) player_.then(*end);
         shells_ = last_shell_in_ = false;
     }
     const bool reloading = clip() && clip()->name.starts_with("reload");
@@ -169,12 +168,14 @@ const std::vector<const ClipEvent*>& Hands::update(Scene& scene, const CameraPos
         if (!weapon_ || !reloading) continue;
         rounds_ = weapon_->one_at_a_time ? rounds_ + 1 : weapon_->magazine;
         loaded();
-        if (shells_ && rounds_ < weapon_->magazine) load(Load::kNextShell);
+        if (weapon_->one_at_a_time && rounds_ < weapon_->magazine) load(shells_ ? Load::kNextShell : Load::kRoundLeft);
     }
     ready_ = ready_ || player_.finished();
     Puppet& a = scene.puppets[puppet_];
     player_.pose(open_ ? open_nodes_ : model_->nodes, a.pose);
     carry_.put_on(a.pose);
+    recoil_.update(seconds);
+    recoil_.put_on(a.pose, aim_);
     moved_ = moved;
     a.place = inverse(seen_from(camera)) * moved;
     const auto shows = [&](const ModelPart& p) { return !(bare && is_hand(p)) && !(without_ && is_magazine(p)); };
@@ -184,6 +185,7 @@ const std::vector<const ClipEvent*>& Hands::update(Scene& scene, const CameraPos
 }
 
 void Hands::go(const Going& now, float seconds) {
+    aim_ = now.aim;
     if (now.runs || now.slide_for > 0) look_up();
     carry_.update(now, now.aim > 0 || !player_.finished() || since_shot_ < 0.35f, seconds);
 }

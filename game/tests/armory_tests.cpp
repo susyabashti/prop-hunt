@@ -14,6 +14,7 @@
 #include "play/carry.h"
 #include "play/guest_hands.h"
 #include "play/hands.h"
+#include "play/recoil.h"
 #include "render/pack.h"
 #include "render/shading.h"
 #include "scene/puppet.h"
@@ -370,6 +371,185 @@ private:
     std::vector<float3> corners_;
 };
 
+// A reload is over when the match says so, and on the way nothing leaps: neither the weapon, nor a hand that is on show.
+// A magazine that is out stays out until the new one is pushed in.
+void reloads_flow() {
+    constexpr float kStep = 1 / 240.f;
+    for (size_t w = 0; w < weapon_table().size(); ++w) {
+        const Weapon& rules = weapon_table()[w];
+        if (!rules.magazine) continue;
+        const auto m = held(int(w));
+        const int weapon = m->find_node("weapon"), wrists[] = {m->find_node("left-wrist"), m->find_node("right-wrist")}, magazine = m->find_node("magazine");
+        const struct {
+            const char* clip;
+            float ready;
+        } reloads[] = {{"reload", rules.reload}, {"reload-empty", rules.reload_empty}};
+        for (const auto& r : reloads) {
+            const Clip* clip = m->find_clip(r.clip);
+            CHECK(clip, "%s has no clip %s", rules.id, r.clip);
+            if (!clip) continue;
+            const auto ready = std::find_if(clip->events.begin(), clip->events.end(), [](const ClipEvent& e) { return e.name == "ready"; });
+            CHECK(ready != clip->events.end() && std::fabs(ready->time - r.ready) < 0.02f, "%s: %s is not ready after %.2f s", rules.id, r.clip, double(r.ready));
+            const auto in = std::find_if(clip->events.begin(), clip->events.end(), [](const ClipEvent& e) { return e.name == "magazine-in"; });
+            CHECK(magazine < 0 || in != clip->events.end(), "%s: in %s no magazine goes in", rules.id, r.clip);
+            float gun = 0, hand = 0, back_in = -1;
+            bool out = false;
+            float3 home;
+            std::vector<float4x4> last, now;
+            for (float t = 0; t <= clip->length; t += kStep, last = now) {
+                Stance pose = Stance::rest(m->nodes);
+                pose.mix_in(*clip, t, 1, m->nodes);
+                pose.place(m->nodes, now);
+                if (magazine >= 0 && in != clip->events.end()) {
+                    // Where it is as the weapon sees it.
+                    const float4x4& g = now[size_t(weapon)];
+                    const float3 d = now[size_t(magazine)].c[3].xyz() - g.c[3].xyz(), at(dot(d, g.c[0].xyz()), dot(d, g.c[1].xyz()), dot(d, g.c[2].xyz()));
+                    if (last.empty()) home = at;
+                    out |= length(at - home) > 0.06f;
+                    if (out && back_in < 0 && length(at - home) < 0.03f) back_in = t;
+                }
+                if (last.empty()) continue;
+                const auto speed = [&](int node) { return length(now[size_t(node)].c[3].xyz() - last[size_t(node)].c[3].xyz()) / kStep; };
+                gun = max(gun, speed(weapon));
+                for (int wrist : wrists) hand = max(hand, speed(wrist));
+            }
+            CHECK(gun < 2.5f && hand < 6, "%s: in %s the weapon moves at up to %.1f m/s and a hand at %.1f", rules.id, r.clip, double(gun), double(hand));
+            CHECK(magazine < 0 || (out && back_in > in->time - 0.08f), "%s: in %s the magazine is back in after %.3f s, and should be after %.3f s", rules.id, r.clip, double(back_in), double(in != clip->events.end() ? in->time : 0));
+        }
+    }
+}
+
+// A shot pushes the weapon back and its muzzle up, and it comes to rest where it was. A burst builds up, but it stays in
+// the hands, and how often the picture is drawn makes no difference.
+void recoil_springs_back() {
+    for (size_t w = 0; w < weapon_table().size(); ++w) {
+        const Weapon& rules = weapon_table()[w];
+        const auto m = held(int(w));
+        const Clip* still = m->find_clip("inspect");
+        const int weapon = m->find_node("weapon"), muzzle = m->find_node("socket-muzzle"), hand = m->find_node("left-wrist");
+        if (!rules.magazine) {
+            CHECK(m->kickback.back.push == 0, "%s has a recoil", rules.id);
+            continue;
+        }
+        CHECK(m->kickback.back.push > 0 && still && weapon >= 0 && muzzle >= 0 && hand >= 0, "%s has no recoil", rules.id);
+        if (!still) continue;
+        Stance rest = Stance::rest(m->nodes);
+        rest.mix_in(*still, 0, 1, m->nodes);
+        const auto places = [&](const Recoil& recoil, float aim) {
+            Stance pose = rest;
+            recoil.put_on(pose, aim);
+            std::vector<float4x4> at;
+            pose.place(m->nodes, at);
+            return at;
+        };
+        const std::vector<float4x4> quiet = places(Recoil(*m), 0);
+        const auto moved = [&](const std::vector<float4x4>& at, int node) { return at[size_t(node)].c[3].xyz() - quiet[size_t(node)].c[3].xyz(); };
+
+        // Shots at the weapon's own rate, at so many frames a second.
+        struct Seen { float back = 0, up = 0, aimed = 0, end = 0, at_half = 0, slips = 0; };
+        const auto fire = [&](int shots, int rate) {
+            Recoil recoil(*m);
+            Seen seen;
+            int fired = 0;
+            const float gap = 60 / rules.shots_per_minute, whole = gap * float(shots - 1) + 2;
+            for (int i = 0; i <= int(whole * float(rate)); ++i) {
+                const float t = float(i) / float(rate);
+                for (; fired < shots && t >= gap * float(fired) - 1e-4f; ++fired) recoil.shot();
+                const auto at = places(recoil, 0);
+                seen.back = max(seen.back, moved(at, weapon).z), seen.up = max(seen.up, moved(at, muzzle).y);
+                seen.aimed = max(seen.aimed, length(moved(places(recoil, 1), muzzle)));
+                // The hand stays where it holds the weapon.
+                const float4 held = inverse(quiet[size_t(weapon)]) * quiet[size_t(hand)].c[3], holds = inverse(at[size_t(weapon)]) * at[size_t(hand)].c[3];
+                seen.slips = max(seen.slips, length(held.xyz() - holds.xyz()));
+                if (i == rate / 10) seen.at_half = moved(at, muzzle).y;
+                seen.end = length(moved(at, muzzle));
+                recoil.update(1 / float(rate));
+            }
+            return seen;
+        };
+        const Seen once = fire(1, 120), burst = fire(min(rules.magazine, 10), 120), slow = fire(1, 30);
+        CHECK(once.back > 0.004f && once.up > 0.002f, "%s: a shot moves it back %.1f mm and the muzzle up %.1f", rules.id, double(once.back * 1000), double(once.up * 1000));
+        CHECK(once.end < 0.0005f && burst.end < 0.0005f, "%s stays %.1f mm away after a shot, %.1f after a burst", rules.id, double(once.end * 1000), double(burst.end * 1000));
+        CHECK(burst.back < 0.09f && burst.up < 0.22f, "%s: a burst pushes it back %.0f mm and the muzzle up %.0f", rules.id, double(burst.back * 1000), double(burst.up * 1000));
+        CHECK(once.aimed < 0.8f * length(float3(0, once.up, once.back)) + 0.002f, "%s jumps as far when it is aimed", rules.id);
+        CHECK(once.slips < 0.0005f, "%s slips through the hand by %.1f mm", rules.id, double(once.slips * 1000));
+        CHECK(std::fabs(once.at_half - slow.at_half) < 0.003f, "%s: at 30 frames a second the muzzle is %.1f mm elsewhere", rules.id, double(std::fabs(once.at_half - slow.at_half) * 1000));
+    }
+}
+
+// Where every corner of a model is in one pose, as the weapon sees it.
+std::vector<float3> corners(const Model& m, const std::vector<float4x4>& at) {
+    const float4x4 to_weapon = inverse(at[size_t(m.find_node("weapon"))]);
+    std::vector<float3> points(m.vertices.size());
+    for (const ModelPart& p : m.parts)
+        for (uint32_t i = 0; i < p.mesh.vertex_count; ++i) {
+            const size_t v = p.mesh.base_vertex + i;
+            const float4 rest(m.vertices[v].px, m.vertices[v].py, m.vertices[v].pz, 1);
+            float3 q(0.f);
+            if (p.skin < 0) {
+                q = (to_weapon * at[size_t(p.node)] * rest).xyz();
+            } else {
+                const ModelSkin& s = m.skins[size_t(p.skin)];
+                for (int k = 0; k < 4; ++k) {
+                    const uint32_t share = m.influences[v].weights >> (8 * k) & 255, bone = m.influences[v].bones >> (8 * k) & 255;
+                    if (share) q += (to_weapon * at[size_t(s.bones[bone])] * s.to_bone[bone] * rest).xyz() * (float(share) / 255);
+                }
+            }
+            points[v] = q;
+        }
+    return points;
+}
+
+// The room some parts of a model take up.
+template <typename Which>
+Aabb bounds(const Model& m, const std::vector<float3>& points, Which which) {
+    Aabb room{float3(1e9f), float3(-1e9f)};
+    for (const ModelPart& p : m.parts)
+        for (uint32_t i = 0; which(p) && i < p.mesh.vertex_count; ++i) room = {min(room.lo, points[p.mesh.base_vertex + i]), max(room.hi, points[p.mesh.base_vertex + i])};
+    return room;
+}
+
+// All through a reload the left hand and its arm go round the weapon and never into it, whatever it is that moves.
+void reloads_stay_outside() {
+    constexpr float kStep = 1 / 60.f, kGives = 0.005f;  // Leather and skin give way a little.
+    for (size_t w = 0; w < weapon_table().size(); ++w) {
+        if (!weapon_table()[w].magazine) continue;
+        const char* const id = weapon_table()[w].id;
+        // A slim hand and the broadest one, with its thick sleeve, on every other weapon.
+        const char* const hunter = w % 2 ? "tinker" : "harbormaster";
+        const auto m = held(int(w), {}, {}, hunter);
+        for (const char* name : {"reload-start", "reload", "reload-end", "reload-empty"}) {
+            const Clip* clip = m->find_clip(name);
+            if (!clip || (!weapon_table()[w].one_at_a_time && !std::strcmp(name, "reload-empty"))) continue;  // With a magazine it is the same movement.
+            for (float t = 0; t < clip->length; t += kStep) {
+                Stance pose = Stance::rest(m->nodes);
+                pose.mix_in(*clip, t, 1, m->nodes);
+                std::vector<float4x4> at;
+                pose.place(m->nodes, at);
+                const std::vector<float3> points = corners(*m, at);
+                const auto arm = [](const ModelPart& p) { return p.skin >= 0 && p.name.starts_with("left"); };
+                const Aabb reach = bounds(*m, points, arm);
+                Solid weapon(reach.lo, reach.hi);
+                for (const ModelPart& p : m->parts) {
+                    // What waits out of sight is not in the way: the next shell, and the next magazine until the hand has it.
+                    if (p.skin >= 0 || p.name == "shell" || at[size_t(p.node)].c[3].y < -0.25f) continue;
+                    for (uint32_t i = 0; i < p.mesh.index_count; i += 3) {
+                        const uint32_t* corner = &m->indices[p.mesh.first_index + i];
+                        const float3 &a = points[p.mesh.base_vertex + corner[0]], &b = points[p.mesh.base_vertex + corner[1]], &c = points[p.mesh.base_vertex + corner[2]];
+                        const float3 lo = min(a, min(b, c)), hi = max(a, max(b, c));
+                        if (hi.y > reach.lo.y && lo.y < reach.hi.y && hi.z > reach.lo.z && lo.z < reach.hi.z) weapon.add(a, b, c);
+                    }
+                }
+                for (const ModelPart& p : m->parts) {
+                    float deepest = 0;
+                    for (uint32_t i = 0; arm(p) && i < p.mesh.vertex_count; ++i) deepest = max(deepest, weapon.depth(points[p.mesh.base_vertex + i]));
+                    CHECK(deepest < kGives, "%s of the %s is %.1f mm inside %s, %.2f s into %s", p.name.c_str(), hunter, double(deepest * 1000), id, double(t), name);
+                }
+            }
+        }
+    }
+}
+
 // The hands hold every weapon the way people do: around it and not inside it, with the first finger on the trigger.
 void hands_hold_the_weapon() {
     struct Moment { const char* clip; float at; };
@@ -387,26 +567,8 @@ void hands_hold_the_weapon() {
                 pose.mix_in(*clip, moment.at, 1, m->nodes);
                 std::vector<float4x4> at;
                 pose.place(m->nodes, at);
-                const float4x4 to_weapon = inverse(at[size_t(m->find_node("weapon"))]);
-                std::vector<float3> points(m->vertices.size());
-                Aabb room{float3(1e9f), float3(-1e9f)};
-                for (const ModelPart& p : m->parts)
-                    for (uint32_t i = 0; i < p.mesh.vertex_count; ++i) {
-                        const size_t v = p.mesh.base_vertex + i;
-                        const float4 rest(m->vertices[v].px, m->vertices[v].py, m->vertices[v].pz, 1);
-                        float3 q(0.f);
-                        if (p.skin < 0) {
-                            q = (to_weapon * at[size_t(p.node)] * rest).xyz();
-                            room = {min(room.lo, q), max(room.hi, q)};
-                        } else {
-                            const ModelSkin& s = m->skins[size_t(p.skin)];
-                            for (int k = 0; k < 4; ++k) {
-                                const uint32_t share = m->influences[v].weights >> (8 * k) & 255, bone = m->influences[v].bones >> (8 * k) & 255;
-                                if (share) q += (to_weapon * at[size_t(s.bones[bone])] * s.to_bone[bone] * rest).xyz() * (float(share) / 255);
-                            }
-                        }
-                        points[v] = q;
-                    }
+                const std::vector<float3> points = corners(*m, at);
+                const Aabb room = bounds(*m, points, [](const ModelPart& p) { return p.skin < 0; });
                 Solid weapon(room.lo, room.hi), trigger(room.lo, room.hi);
                 for (const ModelPart& p : m->parts) {
                     if (p.skin >= 0 || p.name == "shell") continue;  // The next shell waits inside the shotgun.
@@ -470,6 +632,8 @@ void carried_weapons_are_light() {
             const int same = m->find_node(n.name);
             CHECK(same >= 0 && length(m->nodes[size_t(same)].rest.move - n.rest.move) < 1e-4f, "carried %s has no %s, or in another place", weapons[w].id, n.name.c_str());
         }
+        for (const char* part : {"feed", "action"})
+            CHECK((m->find_node(part) >= 0) == (weapons[w].slot != WeaponSlot::kMelee), "carried %s: is there a part called %s that can move?", weapons[w].id, part);
         CHECK(painting_of(*m, weapons[w].id) && painting_of(*m, weapons[w].id)->size == 1024, "carried %s is not painted", weapons[w].id);
     }
 }
@@ -663,6 +827,8 @@ int main(int argc, char** argv) {
     const std::string part = argc > 1 ? argv[1] : "";
     if (part.empty() || part == "models") every_set_fits_together(), weapons_have_no_holes(), arms_stay_in_the_gloves(), gloves_fit_the_hunter(), carried_weapons_are_light(), choices_from_elsewhere_are_safe(), equal_choices_share_one_painting();
     if (part.empty() || part == "hands") hands_hold_the_weapon();
+    if (part.empty() || part == "handling") reloads_flow(), recoil_springs_back();
+    if (part.empty() || part == "reloads") reloads_stay_outside();
     if (part.empty() || part == "running") weapons_are_carried_on_the_run();
     if (part.empty() || part == "guests") guests_hold_the_weapon_as_their_own();
     if (part.empty() || part == "paint") every_finish_paints_and_wears(), the_approved_look_stays(), colours_shift_with_the_angle();

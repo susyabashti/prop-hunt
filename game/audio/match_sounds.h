@@ -71,7 +71,6 @@ private:
     struct Shooter {
         uint32_t echo = 0;           // Of the last shot.
         float since = 10;
-        bool began_empty = false;    // The last reload.
     } shooters_[33];
     int best_hit_ = -1;              // The best answer to my shots in this frame.
     float3 best_at_;

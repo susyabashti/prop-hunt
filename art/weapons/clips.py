@@ -20,11 +20,13 @@ from scipy.interpolate import PchipInterpolator
 from scipy.spatial.transform import Rotation, Slerp
 
 import grips
+from clear import Surroundings, make_room
 from grasp import frame
 from gltf import Glb
 from hands import base
 from roster.holds import FREE
 from roster.moves import MOVES, VIEW
+from roster.recoil import RECOIL
 from roster.rules import differences, read as read_rules
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -71,10 +73,56 @@ def ease(u, kind="both"):
     return u * u * u * (u * (u * 6 - 15) + 10)
 
 
+def bend(u, a, b, start, end):
+    """From a to b, leaving and arriving with these speeds."""
+    v = 1 - u
+    return a * (1 + 2 * u) * v * v + b * (3 - 2 * u) * u * u + start * u * v * v - end * v * u * u
+
+
+def passing(key):
+    """Whether a hand only comes through here: open beside a hold, or out of the picture."""
+    return isinstance(key, dict) and (key.get("fingers_like") == "open" or "at" in key)
+
+
+GRAVITY = 9810  # mm/s²
+SUNK = 30  # mm
+ROUNDS = ("mp5", "m4a1-s", "ak-47", "desert-eagle")  # these have rounds on show in the magazine
+# How a weapon answers what is done to it while one hand holds it: how far it gives, in mm and degrees, for
+# every action at full strength. Then it swings back like the weight on a wrist that it is.
+GIVES = {
+    "magazine-release": dict(pitch=.5, roll=.6), "magazine-out": dict(y=3.5, pitch=1.3, roll=.8), "magazine-hook": dict(y=2.5, z=1, pitch=.5), "magazine-in": dict(y=8, z=2, pitch=2.0, roll=1.4),
+    "magazine-tap": dict(y=6, pitch=1.6, roll=.8), "magazine-tug": dict(y=-3.5, pitch=-1.0, roll=-.6), "bolt-back": dict(z=5, pitch=.7), "bolt-home": dict(z=-6, pitch=-1.3, roll=-.5), "bolt-lock": dict(z=2, roll=.6),
+    "bolt-release": dict(x=3, yaw=-.7, roll=-.8), "bolt-slap": dict(y=-6, pitch=-1.6, roll=1.8), "slide-back": dict(z=5, pitch=1.0), "slide-home": dict(z=-7, pitch=-2.4), "slide-lock": dict(z=2, pitch=.6),
+    "pump-back": dict(z=5, pitch=.6), "pump-home": dict(z=-6, pitch=-.8), "shell-in": dict(z=-2.5, y=2, pitch=.6), "shell-port": dict(y=-1.5, roll=.4), "shoulder": dict(z=2.5, pitch=-.3), "grab": dict(y=1.5, z=-1.5, pitch=.35),
+}
+
+
+def give(move, name):
+    """What the weapon does at every moment on top of its keys: it gives at each action, sinks a little and
+    wanders while only one hand has it. swings: how fast it swings back, in turns a second."""
+    acts = [(e[0], GIVES[e[1]], e[2] if len(e) > 2 else 1) for e in move.get("events", []) if e[1] in GIVES]
+    if "reload" not in name:
+        return lambda t: np.zeros(6)
+    swings, calm = 2 * math.pi * move.get("swings", 5.0), .42
+    ring = swings * math.sqrt(1 - calm * calm)
+    top = math.exp(-calm / math.sqrt(1 - calm * calm) * math.acos(calm)) * math.sqrt(1 - calm * calm)  # so that it gives as far as GIVES says
+
+    def at(t):
+        out = np.zeros(6)
+        for when, how, much in acts:
+            if (u := t - when) > 0:
+                out += np.array([how.get(c, 0) for c in CHANNELS]) * much * math.exp(-calm * swings * u) * math.sin(ring * u) / top
+        # one hand's worth of unrest, that begins and ends with nothing
+        free = ease(t / .4) * ease((move["length"] - t) / .4)
+        slow = [math.sin(2 * math.pi * f * t + p) for f, p in ((.9, .4), (1.3, 2.1), (.7, 4.0), (1.1, 1.2), (.8, 3.1), (1.7, 5.2))]
+        return out + free * np.array([1.6, 1.8, 1.2, .35, .4, .55]) * slow
+    return at
+
+
 class Rig:
     """One weapon in the hands: turns moves into transforms at any moment."""
     def __init__(self, name):
-        self.name = name
+        self.name, self.around = name, None
         view = VIEW[name]
         eye = mat(euler(*view["turn"]), np.array(view["eye"], float))
         self.base = np.linalg.inv(eye)
@@ -95,6 +143,10 @@ class Rig:
 
     def weapon(self, move, t):
         d = move["_weapon"](t)
+        if "falls" in move or "swings" in move:  # nothing heavy stops everywhere at once: it leans in a moment early and points a moment late
+            a, b = min(1, t / .1), min(1, max(0, move["length"] - t) / .2)
+            d = np.concatenate([d[:3], move["_weapon"](t - .03 * b)[3:5], move["_weapon"](t + .025 * a)[5:]])
+        d = d + move["_gives"](t)
         p = np.array(move.get("pivot", self.pivot), float)
         return mat(np.eye(3), p + d[:3]) @ mat(euler(*d[3:]), np.zeros(3)) @ mat(np.eye(3), -p) @ self.base
 
@@ -106,10 +158,45 @@ class Rig:
         return mat(np.eye(3), p + d[:3]) @ mat(euler(*d[3:]), np.zeros(3)) @ mat(np.eye(3), -p)
 
     def part(self, move, name, t):
-        """Movement of a part in the weapon's space, turning about its socket."""
+        """Movement of a part in the weapon's space, turning about its socket. The rounds on top of a magazine go
+        where it goes, and are down inside it until `empty` (s)."""
+        if name == "rounds":
+            return self.part(move, "magazine", t) @ mat(np.eye(3), np.array([0, -SUNK if t < move.get("empty", 0) else 0, 0.0]))
+        fall = move.get("falls", {}).get(name)
+        if fall and fall["at"] <= t < fall["until"]:
+            return self.fall(move, name, fall, t)
+        if fall and t >= fall["until"]:  # the next one is already in its first place, not on its way there out of the weapon
+            t = max(t, min((k[0] for k in move["parts"][name] if k[0] > fall["until"]), default=t))
+        return self.moved(move, name, t)
+
+    def moved(self, move, name, t):
+        """The same by its keys alone."""
         d = move["_parts"][name](t) if name in move["_parts"] else np.zeros(6)
         p = np.array(move.get("about", {}).get(name, self.sockets.get(name, np.zeros(3))), float)
         return mat(np.eye(3), p + d[:3]) @ mat(euler(*d[3:]), np.zeros(3)) @ mat(np.eye(3), -p)
+
+    def fall(self, move, name, how, t):
+        """A magazine that is let go of, or thrown. Dropped, it first slides out along the well, then it falls
+        through the air on its own. Thrown, it leaves the hand from where it is.
+        out: the way out in the weapon's space. well: how far it is guided (mm). push: how fast it starts (mm/s).
+        thrown: how fast it leaves the hand, and spin: how it turns in the air, in degrees a second, both in
+        view space."""
+        start, out, u = self.moved(move, name, how["at"]), np.zeros(3), t - how["at"]
+        W0, speed, slid = self.weapon(move, how["at"]), np.array(how.get("thrown", (0, 0, 0)), float), 0
+        if "well" in how:
+            out = np.array(how["out"], float) / np.linalg.norm(how["out"])
+            v, slid = how.get("push", 150), how["well"]
+            a = GRAVITY * max(.25, -(W0[:3, :3] @ out)[1])
+            free = (-v + math.sqrt(v * v + 2 * a * slid)) / a  # seconds until it has left the well
+            if u <= free:
+                return mat(np.eye(3), out * (v * u + a * u * u / 2)) @ start
+            W0, u = self.weapon(move, how["at"] + free), u - free
+            speed = speed + W0[:3, :3] @ out * (v + a * free)
+        middle = np.append(how["middle"], 1)
+        from_ = W0 @ mat(np.eye(3), out * slid) @ start
+        place = (from_ @ middle)[:3] + speed * u + np.array([0, -GRAVITY / 2, 0]) * u * u
+        turned = Rotation.from_rotvec(np.array(how["spin"], float) * u, degrees=True).as_matrix() @ from_[:3, :3]
+        return np.linalg.inv(self.weapon(move, t)) @ mat(turned, place) @ mat(np.eye(3), -middle[:3])
 
     def reach(self, move, side, spec, t, W):
         """Where a hand is for one key of its track: (matrix in weapon space, finger angles)."""
@@ -141,9 +228,19 @@ class Rig:
         opts = keys[i + 1][2] if len(keys[i + 1]) > 2 else {}
         B = self.reach(move, side, keys[i + 1][1], t, W)
         u = (t - t0) / (t1 - t0)
+        opens, closes = (move["_flows"] and passing(k[1]) for k in (keys[i + 1], keys[i]))
+        if opens != closes:  # fingers let go before the hand moves off, and close once it is there
+            opts = {**(dict(ease="in", grip="out") if opens else dict(ease="out", grip="in")), **opts}
         e = ease(u, opts.get("ease", "both"))
-        R = Slerp([0, 1], Rotation.from_matrix([A[0][:3, :3], B[0][:3, :3]]))(e)
         p = A[0][:3, 3] * (1 - e) + B[0][:3, 3] * e
+        if opens or closes:  # it does not stop at a place it only passes
+            e = bend(u, 0, 1, float(closes), float(opens))
+            ends = []
+            for k, stops in ((i, not closes), (i + 1, not opens)):
+                before, after = keys[max(0, k - 1)], keys[min(len(keys) - 1, k + 1)]
+                ends.append(np.zeros(3) if stops else (self.reach(move, side, after[1], t, W)[0] - self.reach(move, side, before[1], t, W)[0])[:3, 3] * (t1 - t0) / (after[0] - before[0]))
+            p = bend(u, A[0][:3, 3], B[0][:3, 3], *ends)
+        R = Slerp([0, 1], Rotation.from_matrix([A[0][:3, :3], B[0][:3, :3]]))(e)
         if "arc" in opts:  # swing wide on the way, in view space
             p = p + W[:3, :3].T @ np.array(opts["arc"], float) * math.sin(math.pi * e)
         loose = 1 - opts.get("loose", 0) * math.sin(math.pi * u)
@@ -178,46 +275,83 @@ class Rig:
             return Rotation.identity()
         return Rotation.from_rotvec(ax / np.linalg.norm(ax) * min(ang, FLEX), degrees=True)
 
-    def sample(self, move):
+    def sample(self, move, name=""):
         """All node transforms over time: {node: (positions in metres, quaternions)}."""
         length = move["length"]
+        move["_gives"], move["_flows"] = give(move, name), "reload" in name
         move["_weapon"] = track(move.get("weapon", []), length)
         if "spin" in move:
             move["_spin"] = track(move["spin"]["turns"], length)
         move["_elbows"] = {k: track(v, length) for k, v in move.get("elbows", {}).items()}
         move["_parts"] = {k: track(v, length) for k, v in move.get("parts", {}).items()}
+        if "magazine" in move["_parts"] and self.name in ROUNDS:
+            move["_parts"]["rounds"] = None
         n = int(round(length * FPS)) + 1
         times = np.arange(n) / FPS
-        out = {}
+        out, rest, frames = {}, {}, []
 
         def put(node, M):
             out.setdefault(node, []).append((M[:3, 3] * .001, Rotation.from_matrix(M[:3, :3]).as_quat()))
-        rest = {}
-        for i, t in enumerate(times):
+        for t in times:
             W = self.weapon(move, t)
-            S = self.spin(move, t)
-            back = np.linalg.inv(S)
-            put("weapon", W @ S)
-            for p in move["_parts"]:
-                put(p, self.part(move, p, t))
+            f = dict(W=W, S=self.spin(move, t), parts={p: self.part(move, p, t) for p in move["_parts"] if p[0] != "_"})
             for side in move["hands"]:
                 H, angles = self.hand(move, side, t, W)
                 v = (W @ H)[:3, 3]
                 rest.setdefault(side, (self.base @ self.reach(move, side, self.idle(side), 0, W)[0])[:3, 3] if self.idle(side) else v)
-                put(f"{side}-wrist", back @ H)
                 pull = (v - rest[side]) * move.get("follow", .45)
                 if side in move["_elbows"]:
                     pull = pull + move["_elbows"][side](t)[:3]
-                fore = self.forearm(side, H, W, pull)
-                turned = {k: (a[0], a[1] * (1 if side == "left" else -1), a[2] * (1 if side == "left" else -1)) for k, a in angles.items()}
+                f[side] = dict(H=H, angles=angles, fore=self.forearm(side, H, W, pull).as_matrix())
+            frames.append(f)
+        if "reload" in name:
+            self.frames = [dict(f["left"], right=f["right"], parts=f["parts"], safe=self.at_ease(move, t), gone=self.gone(move, t)) for f, t in zip(frames, times)]
+            self.around = self.around or Surroundings(self)
+            moved = make_room(self.around, self.frames, self.held(move))
+            print(f"{self.name} {name}: the hand goes up to {moved[0]:.0f} mm out of its way, the forearm turns up to {moved[1]:.0f} degrees", flush=True)
+            for f, k in zip(frames, self.frames):
+                f["left"] = k
+        for f in frames:
+            put("weapon", f["W"] @ f["S"])
+            back = np.linalg.inv(f["S"])
+            for p, M in f["parts"].items():
+                put(p, M)
+            for side in move["hands"]:
+                put(f"{side}-wrist", back @ f[side]["H"])
+                turned = {k: (a[0], a[1] * (1 if side == "left" else -1), a[2] * (1 if side == "left" else -1)) for k, a in f[side]["angles"].items()}
                 by = {j.name: j for j in self.joints[side]}
                 for j in self.joints[side]:
                     if j.parent is None:
                         continue
                     p = by[j.parent]
-                    R = fore if j.name == "forearm" else Rotation.from_euler("YXZ", [turned.get(j.name, (0, 0, 0))[k] for k in (1, 0, 2)], degrees=True)
-                    put(f"{side}-{j.name}", mat(p.frame.T @ j.frame @ R.as_matrix(), p.frame.T @ (j.pos - p.pos)))
+                    R = f[side]["fore"] if j.name == "forearm" else Rotation.from_euler("YXZ", [turned.get(j.name, (0, 0, 0))[k] for k in (1, 0, 2)], degrees=True).as_matrix()
+                    put(f"{side}-{j.name}", mat(p.frame.T @ j.frame @ R, p.frame.T @ (j.pos - p.pos)))
         return times, {k: (np.array([a for a, _ in v]), np.array([b for _, b in v])) for k, v in out.items()}
+
+    @staticmethod
+    def at_ease(move, t):
+        """Whether the right hand is in its hold with the finger off the trigger, all the way."""
+        on = [k[0] for k in move["hands"]["right"] if k[1] == "safe"]
+        return bool(on) and on[0] <= t <= on[-1]
+
+    @staticmethod
+    def gone(move, t):
+        """The parts that nobody sees at this moment: the old one has fallen, the new one is not in the hand yet."""
+        takes = lambda p, end: min((k[0] for k in move["hands"]["left"] if k[0] >= end and isinstance(k[1], dict) and k[1].get("on") == p), default=end)
+        return {p for p, fall in move.get("falls", {}).items() if fall["until"] - .02 <= t < takes(p, fall["until"])}
+
+    @staticmethod
+    def held(move):
+        """The frames in which the left hand really has hold of something: from one key to the next with the same hold."""
+        real = lambda q: isinstance(q, str) or ("hold" in q and "off" not in q and "fingers_like" not in q)
+        same = lambda q: q if isinstance(q, str) else (q["hold"], q.get("on"))
+        keys, out = [k for k in move["hands"]["left"]], set()
+        for a, b in zip(keys, keys[1:] + [None]):
+            if real(a[1]):
+                out.add(round(a[0] * FPS))
+                if b and real(b[1]) and same(a[1]) == same(b[1]):
+                    out.update(range(round(a[0] * FPS), round(b[0] * FPS) + 1))
+        return out
 
     def idle(self, side):
         return {"left": "support", "right": "grip"}[side] if {"left": "support", "right": "grip"}[side] in self.holds else None
@@ -255,7 +389,7 @@ def bake(name):
     """Returns the clips of a weapon: {clip: (length, events, [(node, path, times, values)])}."""
     rig, clips = Rig(name), {}
     for clip, move in MOVES[name].items():
-        times, nodes = rig.sample(move)
+        times, nodes = rig.sample(move, clip)
         tracks = []
         for node, (p, q) in nodes.items():
             fixed = node not in ("weapon", "left-wrist", "right-wrist") and node.split("-")[0] in ("left", "right")
@@ -269,7 +403,7 @@ def bake(name):
 def add_clips(glb, clips, index):
     for clip, (length, events, tracks) in clips.items():
         glb.clip(clip, [(index[n], w, t, v) for n, w, t, v in tracks if n in index],
-                 dict(length=length, events=[dict(time=t, name=e) for t, e in events]))
+                 dict(length=length, events=[dict(time=e[0], name=e[1]) for e in events]))
 
 
 def main():
@@ -295,7 +429,7 @@ def main():
                                    rotation=Rotation.from_matrix(root[:3, :3]).as_quat().tolist())
         add_clips(glb, clips, index)
         path = os.path.join(OUT, name + ".glb")
-        glb.save(path, [index["weapon"]], extras=dict(fov=VIEW[name]["fov"]))
+        glb.save(path, [index["weapon"]], extras=dict(fov=VIEW[name]["fov"], **({"recoil": RECOIL[name]} if name in RECOIL else {})))
         print(name, {k: (v[0], sum(len(t[2]) for t in v[2])) for k, v in clips.items()}, os.path.getsize(path) // 1024, "KB", flush=True)
 
 

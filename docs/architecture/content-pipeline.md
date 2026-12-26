@@ -82,7 +82,7 @@ on any weapon, and one set of clips moves them all. `game/play/armory.h` does th
 | `<weapon>.glb` | The weapon, its clips, and the bones of both hands with nothing on them |
 | `gloves/<gloves>.glb` | A pair of gloves on the same bones |
 | `arms/<hunter>.glb` | A Hunter's forearms and sleeves on the same bones, with finished pictures inside |
-| `carried/<weapon>.glb` | The weapon other players see: one light shape with the same sockets, at most 5,000 triangles |
+| `carried/<weapon>.glb` | The weapon other players see: light, with the same sockets, at most 5,000 triangles. Two parts of a gun are shapes of their own: `feed`, the magazine or shell, and `action`, the bolt, slide, pump or handle. The Hunters' clips move them |
 | `<weapon>-marks.jpg`, `-detail.png` | What the game paints the weapon from. Gloves have the same two. See [Painted surfaces](#painted-surfaces) |
 | `patterns/<artwork>.png` | Artwork that finishes put on |
 | `looks.json` | Every material, finish, pair of gloves and wear tier |
@@ -111,7 +111,7 @@ on any weapon, and one set of clips moves them all. `game/play/armory.h` does th
   a real one fall, with the speed and spin that the node `magazine` has in the next 0.03 seconds of the clip, and hides
   the nodes `magazine` and `rounds` until the event `pouch`, when the next one is in the hand. So the clip has to carry
   the beginning of the fall, for at least 0.1 seconds and without a jump. `rounds` is what can be seen in a magazine that
-  is not empty.
+  is not empty. The reload clips in `<id>-moves.glb`, for everyone who looks on, say the same about the node `feed`.
 - In a match, `Hands::act()` turns what the rules decided into clips. Reload clips play 1.2 times as fast in the
   Final Frenzy.
 

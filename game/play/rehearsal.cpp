@@ -218,6 +218,9 @@ float length_of(const std::string& moves) {
     if (moves == "crouch-walk") return 6.6f;
     if (moves == "slide-crouch") return 4.4f;
     if (moves == "slide-kneel") return 5.4f;
+    if (moves == "reload") return 4.9f;
+    if (moves == "reload-empty") return 5.8f;
+    if (moves == "reload-look") return 6.8f;
     return 3.3f;
 }
 
@@ -226,6 +229,7 @@ struct Cue {
     uint16_t held = 0;
     float2 move;         // To their right, and ahead.
     float turned = 0;    // Where they look, to the left of the way.
+    float down = 0;      // And towards the ground. Only for your own eyes.
 };
 
 // This long after the beginning.
@@ -247,6 +251,12 @@ Cue cue(const std::string& moves, float seconds) {
         c.turned = 0.5f * kPi * (smoothstep(1.9f, 2.2f, seconds) + smoothstep(3.4f, 3.7f, seconds) + smoothstep(4.9f, 5.2f, seconds));
         if (during(0.5f, 6.2f)) c.move = {ph::sin(c.turned), ph::cos(c.turned)};
         if (during(2.4f, 3.3f)) c.held |= kAim;
+        return c;
+    }
+    if (moves.starts_with("reload")) {  // Two shots, and then a new magazine, or shells.
+        if (during(0.1f, 1.6f)) c.held |= kAim;
+        tap(0.4f, kFire), tap(1.3f, kFire), tap(2.2f, kReload);
+        if (moves == "reload-look") c.down = radians(80) * smoothstep(1.5f, 2.1f, seconds) + radians(3) * smoothstep(5.2f, 5.6f, seconds);  // At the old magazine.
         return c;
     }
     const float whole = length_of(moves);
@@ -416,6 +426,7 @@ bool shoot_film(const std::string& content, const Film& film, Scene& scene, Matc
     Actor& hunter = player.actor;
     player.loadout.weapon[slot] = uint8_t(film.weapon);
     give_weapons(hunter, player.loadout);
+    if (film.moves == "reload-empty") hunter.loaded[slot] = 2;
     hunter.motion = {};
     hunter.motion.position = lane.from + float3(0, 0.03f, 0);
     hunter.yaw = lane.yaw;
@@ -429,7 +440,7 @@ bool shoot_film(const std::string& content, const Film& film, Scene& scene, Matc
             const Cue now = filmed >= 0 ? cue(film.moves, filmed) : Cue();
             p.input.held = now.held;
             p.input.move = now.move;
-            p.input.turn = float2(wrap_angle(lane.yaw + now.turned - session->camera().yaw), filmed < 0 ? -session->camera().pitch : 0.f);
+            p.input.turn = float2(wrap_angle(lane.yaw + now.turned - session->camera().yaw), filmed < 0 || film.moves == "reload-look" ? -now.down - session->camera().pitch : 0.f);
             if (filmed < 0 && session->me().slot != slot) p.input.choose = slot + 1;
         } else {
             place();

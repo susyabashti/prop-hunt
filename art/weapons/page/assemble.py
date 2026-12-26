@@ -119,7 +119,7 @@ def main():
         as_text(os.path.join(folder, name + ".glb"), name + ".json")
         clips = os.path.join(BUILD, "clips", name + ".glb")
         doc = header(clips)
-        as_text(clips, name + "-clips.json", fov=doc["scenes"][0]["extras"]["fov"], clips={a["name"]: a["extras"] for a in doc["animations"]})
+        as_text(clips, name + "-clips.json", **doc["scenes"][0]["extras"], clips={a["name"]: a["extras"] for a in doc["animations"]})
 
     for path in glob.glob(os.path.join(BUILD, "hands/*.glb")):
         cut = os.path.splitext(os.path.basename(path))[0]

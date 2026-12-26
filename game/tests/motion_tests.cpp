@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "check.h"
+#include "letting_go.h"
 #include "play/hunter_motion.h"
 #include "sim/player.h"
 #include "sim/slide.h"
@@ -600,6 +601,88 @@ void reloads_follow_the_figure(const Hunter& who) {
     CHECK(length(left_hand(s) - held) < 0.02f, "%s: the left hand is still %.0f mm away after the reload was called off", who.id.c_str(), double(length(left_hand(s) - held) * 1000));
 }
 
+// Others see the magazine or shell leave the weapon and come back in the hand, and the action work, too.
+void weapons_work_visibly(const Hunter& who) {
+    for (const char* weapon : {"mp5", "m4a1-s", "ak-47", "remington-870", "desert-eagle"}) {
+        const Weapon& rules = weapon_table()[size_t(find_weapon(weapon))];
+        const auto out = [](const Stage& s, size_t part) { return length(s.motion.gear()[part].move); };
+        for (const bool empty : {false, true}) {
+            Stage s(who, weapon);
+            s.run(1);
+            CHECK(out(s, 0) == 0 && out(s, 1) == 0, "%s: the %s is open before anything happens", who.id.c_str(), weapon);
+            const bool shells = rules.one_at_a_time && !empty;
+            s.act(What::kReload, empty);
+            if (shells) s.act(What::kReload, 2);
+            s.f.reloading = true;
+            float furthest = 0, last_out = 0, in_hand = 10, time = 0;
+            const float takes = shells ? rules.reload_start + rules.reload : empty ? rules.reload_empty : rules.reload;
+            s.run(takes, [&] {
+                time += kFrame;
+                const float now = out(s, 0);
+                furthest = max(furthest, now);
+                if (now < 0.05f) return;
+                last_out = time;
+                const Joint& j = s.motion.gear()[0];
+                in_hand = length((s.weapon() * float4(j.move, 1)).xyz() - s.at("hand_l"));
+            });
+            CHECK(furthest > 0.15f, "%s: a new %s for the %s only moves %.0f mm", who.id.c_str(), shells ? "shell" : "magazine", weapon, double(furthest * 1000));
+            CHECK(in_hand < 0.2f, "%s: what goes into the %s is %.0f mm from the hand", who.id.c_str(), weapon, double(in_hand * 1000));
+            CHECK(last_out < takes, "%s: the %s can be used again before it is loaded", who.id.c_str(), weapon);
+            s.f.reloading = false, s.act(What::kReloaded);
+            s.run(1);
+            CHECK(out(s, 0) == 0 && out(s, 1) == 0, "%s: the %s is still open after the reload", who.id.c_str(), weapon);
+        }
+        Stage s(who, weapon);
+        s.f.aiming = true;
+        s.run(1);
+        s.act(What::kShot);
+        float back = 0;
+        s.run(1, [&] { back = max(back, out(s, 1)); });
+        // The handle of an MP5 stays where it is.
+        CHECK(std::string(weapon) == "mp5" ? back == 0 : back > 0.03f, "%s: the action of the %s moves %.0f mm with a shot", who.id.c_str(), weapon, double(back * 1000));
+        CHECK(out(s, 1) == 0, "%s: the %s stays open after a shot", who.id.c_str(), weapon);
+    }
+}
+
+// The old magazine leaves the hand once, as fast as the hand moved it, and none is seen until they have the next one.
+void magazines_leave_the_hand(const Hunter& who) {
+    for (const char* weapon : {"mp5", "m4a1-s", "ak-47", "desert-eagle"}) {
+        const Weapon& rules = weapon_table()[size_t(find_weapon(weapon))];
+        for (const bool empty : {false, true}) {
+            Stage s(who, weapon);
+            LetGo old;
+            s.run(1, [&] { CHECK(!s.motion.let_go(old) && s.motion.has_magazine(), "%s: the %s loses its magazine before anything happens", who.id.c_str(), weapon); });
+            s.act(What::kReload, empty);
+            s.f.reloading = true;
+            int fell = 0;
+            float since = 0, without = 0, off = 0;
+            s.run(empty ? rules.reload_empty : rules.reload, [&] {
+                since += kFrame;
+                if (!s.motion.has_magazine()) without += kFrame;
+                const float3 at = s.motion.gear()[0].move;
+                if (s.motion.let_go(old)) {
+                    ++fell, since = 0;
+                    CHECK(!s.motion.has_magazine() && old.rounds == !empty, "%s: the magazine of the %s falls and is still there", who.id.c_str(), weapon);
+                    CHECK(length(old.at.c[3].xyz() - at) < 1e-4f, "%s: the magazine of the %s jumps as it falls", who.id.c_str(), weapon);
+                } else if (fell && since < 0.055f) {
+                    off = max(off, length(old.at.c[3].xyz() + old.velocity * since - at));
+                }
+            });
+            CHECK(fell == 1, "%s: %d magazines fall from the %s", who.id.c_str(), fell, weapon);
+            CHECK(off < 0.03f, "%s: the magazine of the %s falls %.0f mm beside the clip", who.id.c_str(), weapon, double(off * 1000));
+            CHECK(without > 0.1f && s.motion.has_magazine(), "%s: the %s is without a magazine for %.2f s", who.id.c_str(), weapon, double(without));
+        }
+        // A shot before that ends the reload, and the magazine stays.
+        Stage s(who, weapon);
+        s.run(1);
+        s.act(What::kReload), s.f.reloading = true;
+        s.run(0.1f);
+        s.act(What::kShot), s.f.reloading = false;
+        LetGo old;
+        s.run(1.5f, [&] { CHECK(!s.motion.let_go(old) && s.motion.has_magazine(), "%s: the %s loses its magazine without a reload", who.id.c_str(), weapon); });
+    }
+}
+
 // There is nothing to aim with a knife or a mallet, but a figure may still say so from the very first frame.
 void blades_cannot_aim(const Hunter& who) {
     for (const char* id : {"karambit", "mallet"}) {
@@ -660,7 +743,7 @@ int main(int argc, char** argv) {
         who.model = load_model(PH_CONTENT "/characters/" + who.id + ".glb", error);
         CHECK(who.model, "%s", error.c_str());
         if (!who.model) continue;
-        who.moves = read_hunter_moves(*who.model, *moves, error);
+        who.moves = read_hunter_moves(*who.model, letting_go(*moves), error);
         CHECK(who.moves, "%s: %s", id, error.c_str());
         if (!who.moves) continue;
         ++checked;
@@ -681,6 +764,8 @@ int main(int argc, char** argv) {
         slides_follow_the_ground(who);
         feet_find_the_stairs(who);
         reloads_follow_the_figure(who);
+        weapons_work_visibly(who);
+        magazines_leave_the_hand(who);
         blades_cannot_aim(who);
         joints_keep_their_shape(who);
     }

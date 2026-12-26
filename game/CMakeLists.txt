@@ -52,6 +52,7 @@ add_library(game STATIC
   play/on_stage.cpp
   play/pieces.cpp
   play/playback.cpp
+  play/recoil.cpp
   play/rehearsal.cpp
   play/session.cpp
   play/stand_ins.cpp
@@ -179,7 +180,7 @@ add_test(NAME magazines COMMAND magazine_tests)
 add_executable(armory_tests tests/armory_tests.cpp)
 target_compile_definitions(armory_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
 target_link_libraries(armory_tests PRIVATE game)
-foreach(part models hands guests running paint)
+foreach(part models hands guests handling reloads running paint)
   add_test(NAME armory-${part} COMMAND armory_tests ${part})
 endforeach()
 

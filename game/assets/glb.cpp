@@ -42,7 +42,7 @@ public:
     std::string problem;
 
     bool read() {
-        return chunks() && extensions() && nodes() && materials() && meshes() && skins() && clips() && held_view() && check_limits();
+        return chunks() && extensions() && nodes() && materials() && meshes() && skins() && clips() && held_view() && kickback() && check_limits();
     }
 
 private:
@@ -661,6 +661,26 @@ private:
         if (!fov) return true;
         out_.held_view = fov.as_float(0);
         return (out_.held_view >= 10 && out_.held_view <= 120) || fail("The scene's fov must be from 10 to 120 degrees");
+    }
+
+    bool kickback() {
+        const Json& file = root_["scenes"][size_t(root_["scene"].as_index(0))]["extras"]["recoil"];
+        if (!file) return true;
+        Kickback& k = out_.kickback;
+        const Json& about = file["about"];
+        k.about = {about[0].as_float(0), about[1].as_float(0), about[2].as_float(0)};
+        bool fine = length(k.about) < 2;
+        const auto spring = [&](const char* name, Kickback::Spring& s, float unit) {
+            const Json& from = file[name];
+            s = {from[0].as_float(0) * unit, from[1].as_float(0), from[2].as_float(0)};
+            // Anything stiffer would fly apart in the steps it is moved on in.
+            fine = fine && abs(s.push) <= 100 && s.stiff > 0 && s.stiff <= 40000 && s.damping > 0 && s.damping <= 400;
+        };
+        spring("back", k.back, 1), spring("up", k.up, kPi / 180), spring("side", k.side, kPi / 180), spring("roll", k.roll, kPi / 180);
+        k.loose = clamp(file["loose"].as_float(0), 0, 1), k.braced = clamp(file["braced"].as_float(1), 0, 1);
+        for (const Json& knock : file["knocks"].items) k.knocks.push_back({max(knock[0].as_float(0), 0), knock[1].as_float(0), knock[2].as_float(0)});
+        std::stable_sort(k.knocks.begin(), k.knocks.end(), [](const Kickback::Knock& a, const Kickback::Knock& b) { return a.after < b.after; });
+        return fine || fail("The scene's recoil has numbers that no weapon can have");
     }
 
     bool check_limits() {
