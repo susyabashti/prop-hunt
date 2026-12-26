@@ -7,8 +7,10 @@
 #include <memory>
 #include <unordered_map>
 
+#include "play/cloth_brushes.h"
 #include "play/clutter.h"
 #include "play/effects.h"
+#include "play/guest_hands.h"
 #include "play/hunter_figures.h"
 #include "play/hunters.h"
 #include "play/jolts.h"
@@ -45,8 +47,10 @@ public:
     std::vector<Clutter::Knock> take_knocks() { return clutter_->take_knocks(); }
     const Clutter& clutter() const { return *clutter_; }
 
-    float field_of_view = 80;  // From the settings, in degrees from left to right.
-    float shake = 0;           // Also from there: how hard the camera shakes, 0 to 1.
+    // From the settings.
+    float field_of_view = 80;      // In degrees from left to right.
+    float shake = 0;               // How hard the camera shakes, 0 to 1.
+    bool soften_flashes = false;
 
 private:
     // How something meets the ground, judged only from where it is on screen.
@@ -66,6 +70,7 @@ private:
         float struck = 0;                      // Glows from 1 down to 0 after a hit.
         float there = 1;                       // Below 1 it is see-through, and at 0 it is gone.
         Footing footing;
+        ClothBrushes::Trail trail;
     };
 
     explicit MatchScene(MapFile map) : map_(std::move(map)) {}
@@ -75,7 +80,8 @@ private:
     void touch_ground(const Session& session, Footing& f, float3 foot, float radius, float weight, float seconds);
     void act_out(const Session& session);
     void shot(const Session& session, const Event& e);
-    void dress(Scene& scene, const Session& session);
+    void dress(Scene& scene, const Session& session, const ShownInFull& in_full);
+    void start_afresh(Scene& scene);
     void show_clutter(Scene& scene, const Session& session, float seconds);
 
     MapFile map_;
@@ -88,6 +94,7 @@ private:
     std::vector<HunterKind> hunters_;
     std::unique_ptr<HunterFigures> figures_;
     std::unique_ptr<WeaponView> weapon_;
+    std::unique_ptr<GuestHands> guest_;        // For replays. Null without finished weapons.
     std::unique_ptr<Effects> effects_;
     std::unique_ptr<Clutter> clutter_;
     ThingsOnShow clutter_on_show_;
@@ -97,9 +104,11 @@ private:
     CameraShake shaking_;
     std::unordered_map<uint16_t, Body> bodies_;
     std::array<Footing, kMaxPlayers> feet_;  // The Hunters'.
+    std::array<ClothBrushes::Trail, kMaxPlayers> trails_;  // Theirs too.
+    ClothBrushes brushes_;
     std::vector<int> free_;
     double clock_ = 0;
-    int round_ = -1;
+    int round_ = -1, cuts_ = 0;
     bool lit_ = false;
 };
 

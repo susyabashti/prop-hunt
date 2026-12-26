@@ -18,7 +18,59 @@ void grow_old(std::vector<T>& list, float seconds, float longest) {
     std::erase_if(list, [&](const T& t) { return t.age > longest; });
 }
 
+void add_mark(std::vector<HudHitMark>& marks, const Event& e) {
+    if (e.hit == HitKind::kScenery) return;
+    marks.push_back({e.hit, e.amount, 0});
+    if (marks.size() > 12) marks.erase(marks.begin());
+}
+
+void look_through(const Actor& me, const std::array<HudWeapon, kWeaponSlots>& skins, const std::vector<HudHitMark>& marks, HudHunter& h) {
+    for (int i = 0; i < kWeaponSlots; ++i) {
+        const uint8_t weapon = me.loadout.weapon[i];
+        const Weapon& w = weapon_table()[weapon];
+        // A skin chosen for a weapon that comes with the next round does not go on this one.
+        const HudWeapon& skin = skins[size_t(i)];
+        const bool mine = skin.weapon < 0 || skin.weapon == weapon;
+        h.slots[size_t(i)] = {weapon, w.magazine ? me.loaded[i] : 0, w.magazine, mine ? skin.finish : "", mine ? skin.wear : 0};
+    }
+    h.held = me.slot;
+    h.reloading = me.reload_left > 0;
+    h.reload_done = reload_done(me);
+    h.aim = me.aim;
+    h.spread_degrees = spread_now(me);
+    h.inspecting = me.inspect_for > 0;
+    // Fully white at first, then clearing.
+    h.blinded = me.blind > 0 ? saturate(me.blind / max(0.6f * me.blind_from, 0.01f)) : 0;
+    h.hit_marks = marks;
+}
+
 }  // namespace
+
+void HudKeeper::watch(const HudInput& in, HudReplay& out) {
+    if (!in.playback) return void(watched_ = nullptr);
+    const Playback& p = *in.playback;
+    const Replay& r = p.replay();
+    if (watched_ != &r) watched_ = &r, their_marks_.clear();
+    grow_old(their_marks_, float(in.seconds) * p.pace(), 1);
+    for (const Event& e : p.events())
+        if (e.what == What::kImpact && e.player == r.hunter) add_mark(their_marks_, e);
+    out.on = true;
+    out.last_catch = p.last_catch();
+    out.hunter = name_of(in.client, r.hunter);
+    out.prop = name_of(in.client, r.prop);
+    out.hunter_colour = in.client.roster()[r.hunter].colour;
+    out.form = r.form;
+    std::array<HudWeapon, kWeaponSlots> skins;
+    for (size_t i = 0; i < skins.size(); ++i) {
+        const uint8_t weapon = p.me().loadout.weapon[i];
+        const SkinChoice& skin = in.client.kit(r.hunter).outfit.weapons[weapon % kMostWeapons];
+        skins[i] = {.weapon = weapon, .finish = skin.id, .wear = skin.wear};
+    }
+    look_through(p.me(), skins, their_marks_, out.eyes);
+    out.age = p.age(), out.left = p.left();
+    out.shown = p.shown(), out.caught_at = p.caught_at();
+    out.caught = p.caught();
+}
 
 void HudKeeper::hear(const HudInput& in, const Event& e) {
     const Client& c = in.client;
@@ -37,10 +89,7 @@ void HudKeeper::hear(const HudInput& in, const Event& e) {
     };
     switch (e.what) {
         case What::kImpact:
-            if (mine && e.hit != HitKind::kScenery) {
-                marks_.push_back({e.hit, e.amount, 0});
-                if (marks_.size() > 12) marks_.erase(marks_.begin());
-            }
+            if (mine) add_mark(marks_, e);
             break;
         case What::kPropHurt: {
             // A burst makes one row, not ten.
@@ -123,25 +172,8 @@ void HudKeeper::fill(const HudInput& in, HudState& hud) {
     hud.sounds = sounds_;
 
     if (me.team == Team::kHunters && me.alive) {
-        HudHunter& h = hud.hunter;
-        for (int i = 0; i < kWeaponSlots; ++i) {
-            const uint8_t weapon = me.loadout.weapon[i];
-            const Weapon& w = weapon_table()[weapon];
-            // A skin chosen for a weapon that comes with the next round does not go on this one.
-            const HudWeapon& skin = in.skins[size_t(i)];
-            const bool mine = skin.weapon < 0 || skin.weapon == weapon;
-            h.slots[size_t(i)] = {weapon, w.magazine ? me.loaded[i] : 0, w.magazine, mine ? skin.finish : "", mine ? skin.wear : 0};
-        }
-        h.held = me.slot;
-        h.reloading = me.reload_left > 0;
-        h.reload_done = reload_done(me);
-        h.aim = me.aim;
-        h.spread_degrees = spread_now(me);
-        h.inspecting = me.inspect_for > 0;
-        h.waiting_to_start = hud.stage == Stage::kHiding;
-        // Fully white at first, then clearing.
-        h.blinded = me.blind > 0 ? saturate(me.blind / max(0.6f * me.blind_from, 0.01f)) : 0;
-        h.hit_marks = marks_;
+        look_through(me, in.skins, marks_, hud.hunter);
+        hud.hunter.waiting_to_start = hud.stage == Stage::kHiding;
     }
     if (me.team == Team::kProps && me.form >= 0) {
         HudProp& p = hud.prop;
@@ -230,7 +262,10 @@ void HudKeeper::fill(const HudInput& in, HudState& hud) {
         if (e.winner == Team::kProps) e.found_by.clear();
         e.seconds_to_spare = float(r.ticks_to_spare) / kStepsPerSecond;
         hud.won_match = hud.stage == Stage::kMatchOver && r.match_winner == side;
+        hud.results_age = in.results_age;
     }
+    watch(in, hud.replay);
+    hud.dark = in.dark;
 }
 
 }  // namespace ph

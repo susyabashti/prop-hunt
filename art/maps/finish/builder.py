@@ -6,8 +6,10 @@ one map has lives in that map's own file, such as plaza.py.
 import math
 
 import numpy as np
+from scipy.spatial.transform import Rotation
 
 import parts as P
+import puddles
 from mesh import Maker, Mesh, rot_x, rot_y
 from surfaces import Surfaces, bounds, picture_shift
 
@@ -21,6 +23,7 @@ class Finish:
         """`rooms` are (x0, z0, x1, z1, floor height, ceiling height, look of the floor). `paint` names each area's painted wood."""
         self.layout, self.rooms, self.paint = layout, rooms, paint
         self.mesh = Mesh()
+        self.wet = []  # The middle and the size of each puddle.
         self.solids = [s for s in layout.solids if s["look"] != "unseen"]
         self.boxes = [(bounds(s), s) for s in self.solids if bounds(s) and not s.get("seeThrough")]
 
@@ -42,6 +45,20 @@ class Finish:
         """How far the ceiling is above a point."""
         above = [lo[1] - p[1] for (lo, hi), _ in self.boxes if lo[0] < p[0] < hi[0] and lo[2] < p[2] < hi[2] and lo[1] > p[1]]
         return min(above, default=None)
+
+    def braces(self, post):
+        """The ways, as turns about Y, in which something lies on a post for half a metre, so that a brace has something to hold up."""
+        ways = []
+        for yaw in (0, 90, 180, 270):
+            p = np.array(post["at"]) + rot_y(yaw) @ (0, post["size"][1], .5)
+            for s in self.solids:
+                turn = Rotation.from_quat(s["turn"]).as_matrix()
+                half = np.abs(turn) @ np.array(s["size"]) / 2
+                mid = np.array(s["at"]) + turn[:, 1] * s["size"][1] / 2
+                if s.get("part") != "post" and (np.abs(p - mid)[[0, 2]] < half[[0, 2]]).all() and mid[1] - half[1] - .5 < p[1] < mid[1] + half[1]:
+                    ways.append(yaw)
+                    break
+        return ways
 
     # ---------------------------------------------------------------- walls and floors
 
@@ -93,8 +110,18 @@ class Finish:
                 with k.placed(at, 0 if way == 0 else 90):
                     P.coping(k, b - a, c1 - c0, mat)
 
-    def puddles(self, part, mat="puddle"):
-        """Shallow water on the ground, a little smaller than the solid that makes it splash."""
+    def puddles(self, part):
+        """Water on the ground. Its picture, which says where it stands and where stone is only damp, is drawn by puddles.py."""
+        for i, s in enumerate(s for s in self.solids if s.get("part") == part):
+            w, h, d = s["size"]
+            left, top, wide = puddles.cell(i)
+            t = np.array([[0, 1], [0, 1]]), np.array([[0, 0], [1, 1]])
+            p = np.stack([(t[0] - .5) * w * puddles.WIDER, 0 * t[0] + h, (t[1] - .5) * d * puddles.WIDER], -1) + s["at"]
+            self.maker(f"puddle{i}").grid(p, "puddle", np.stack([left + t[0] * wide, top + t[1] * wide], -1), flip=True)
+            self.wet.append((s["at"], (w, d)))
+
+    def shallows(self, part, mat):
+        """Wet ground, a little smaller than the solid that makes it splash."""
         for i, s in enumerate(s for s in self.solids if s.get("part") == part):
             k = self.maker(f"puddle{i}")
             w, h, d = s["size"]

@@ -2,6 +2,7 @@
 #include <algorithm>
 
 #include "ui/interface.h"
+#include "ui/spoken.h"
 
 namespace ph {
 
@@ -68,8 +69,10 @@ void Interface::enter_text(std::string_view text) {
     if (found.empty()) return;
     if (found.size() >= kCodeLetters) code_.clear();  // A whole code replaces what was there.
     joining_ = true;
+    const size_t before = code_.size();
     code_ = (code_ + found).substr(0, kCodeLetters);
-    if (code_.size() == kCodeLetters) ui_.set_focus(Ui::id("join"));
+    if (code_.size() - before <= kInGroup) speak(spelled(std::string_view(code_).substr(before)), true);
+    if (code_.size() == kCodeLetters) ui_.set_focus(Ui::id("join")), speak("The code is complete");
 }
 
 void Interface::draw_dialog() {
@@ -125,11 +128,12 @@ bool Interface::friends() {
     ui_.press(Ui::id("friends-panel"), r, false);  // Clicks between the buttons stay here.
     ui_.paper(r);
     p.text(lobby ? "Invite friends" : "Play with friends", r.x + 36, r.y + 28, display(38));
-    const bool close = ui_.icon_button(Ui::id("friends-close"), {r.right() - 36 - 48, r.y + 28, 48, 48}, "close");
+    const bool close = ui_.icon_button(Ui::id("friends-close"), {r.right() - 36 - 48, r.y + 28, 48, 48}, "close", "Close");
     const float left = r.x + 36, width = r.w - 72, bottom = r.bottom() - 36 - 64;
     float y = r.y + 100;
     if (!lobby) {
         joining_ = ui_.choice(Ui::id("friends-tab"), left, y, 50, {"Invite", "Join with a code"}, joining_ ? 1 : 0, 17) == 1;
+        ui_.name(Ui::id("friends-tab"), "Play with friends");
         y += 72;
     }
     const TextStyle says = body(17), small = body(15, kMute, Font::kBody);
@@ -144,7 +148,7 @@ bool Interface::friends() {
         ui_.focus_first(Ui::id("join"));
         ui_.main_action(Ui::id("join"));
         if (ui_.button(Ui::id("paste"), {r.right() - 36 - join_w - 16 - paste_w, bottom, paste_w, 64}, "Paste")) ask(Request::What::kPaste);
-        if (!code_.empty() && ui_.link(Ui::id("clear"), {left - 14, bottom + 10, 92, 44}, "Clear", "", kInk, false)) code_.clear();
+        if (!code_.empty() && ui_.link(Ui::id("clear"), {left - 14, bottom + 10, 92, 44}, "Clear", "", kInk, false)) code_.clear(), speak("The code is empty", true);
         if (ui_.button(Ui::id("join"), {r.right() - 36 - join_w, bottom, join_w, 64}, "Join", {.kind = ButtonKind::kMain, .text = 28, .enabled = whole_code}) && whole_code) {
             ask(Request::What::kJoinMatch, 0, code_with_dashes(code_));
             return true;
@@ -165,7 +169,9 @@ bool Interface::friends() {
         if (ui_.button(Ui::id("copy-code"), {r.right() - 36 - w, bottom, w, 64}, label, {.kind = ButtonKind::kMain, .icon = copied ? "check" : "copy", .text = 28})) {
             ask(Request::What::kCopyInvite, 0, menu_.invite_code);
             copied_age_ = 0;
+            speak("Copied", true);
         }
+        ui_.name(Ui::id("copy-code"), "Copy code");
         return close;
     }
     if (lobby) {

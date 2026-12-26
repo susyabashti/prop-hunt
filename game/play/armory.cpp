@@ -134,6 +134,13 @@ void dress(Model& model, std::shared_ptr<const Painting> painting, const std::st
     }
 }
 
+// What looks different on a weapon in the player's own hands. Pearl paint is seen from another side there, and Sapphire
+// mirrors so much of an open sky that it needs a deeper blue to stay as dark as it is in the menus.
+void hold(Looks::Plan& plan, const SkinChoice& finish) {
+    if (int(plan.shift[0].w) == PH_SHIFT_PEARL) plan.shift[0].w = PH_SHIFT_PEARL_HELD;
+    if (finish.id == "sapphire") plan.shift[1].w = 0.5f;
+}
+
 const char* weapon_id(int weapon) {
     const auto table = weapon_table();
     return weapon >= 0 && size_t(weapon) < table.size() ? table[size_t(weapon)].id : "";
@@ -148,6 +155,7 @@ std::shared_ptr<const Model> first_person_weapon(const std::string& content, int
     if (!looks) return nullptr;
     Looks::Plan plan;
     if (!looks->weapon(id, finish, plan)) return error = "There is no finished model of weapon " + std::to_string(weapon), nullptr;
+    hold(plan, finish);
     const Looks::Plan pair = looks->gloves(gloves, hunter);
     const std::string glove = "gloves/" + pair.gloves;
 
@@ -171,9 +179,41 @@ Paint weapon_paint(const std::string& content, int weapon, const SkinChoice& fin
     if (!looks) return {};
     Looks::Plan plan;
     if (!looks->weapon(id, finish, plan)) return error = "There is no finished model of weapon " + std::to_string(weapon), Paint();
+    if (from == SeenFrom::kInHand) hold(plan, finish);
     Paint out;
     out.painting = painting(folder, id, plan, from == SeenFrom::kInHand ? kInHand : kCarried, error);
     std::copy(std::begin(plan.shift), std::end(plan.shift), out.shift.begin());
+    return out;
+}
+
+bool load_hand_shapes(const std::string& content, HandShapes& out, std::string& error) {
+    const std::string folder = content + "/weapons/";
+    error.clear();
+    out = {};
+    const auto looks = looks_in(folder, error);
+    if (!looks) return false;
+    for (const std::string& id : looks->hunters()) out.arms.push_back({id, load_model(folder + "arms/" + id + ".glb", error)});
+    for (const std::string& id : looks->kinds_of_gloves()) {
+        const auto shape = load_model(folder + "gloves/" + id + ".glb", error);
+        if (!shape) return false;
+        auto bare = std::make_shared<Model>(*shape);
+        dress(*bare, nullptr, id, {});
+        bare->images.clear();
+        for (ModelMaterial& m : bare->materials) m.values.colour_image = m.values.surface_image = m.values.normal_image = 0;
+        out.gloves.push_back({id, std::move(bare)});
+    }
+    return std::all_of(out.arms.begin(), out.arms.end(), [](const auto& a) { return a.second != nullptr; });
+}
+
+GuestLook look_of_hands(const std::string& content, const SkinChoice& gloves, std::string_view hunter, std::string& error) {
+    const std::string folder = content + "/weapons/";
+    error.clear();
+    const auto looks = looks_in(folder, error);
+    if (!looks) return {};
+    const Looks::Plan pair = looks->gloves(gloves, hunter);
+    GuestLook out{looks->hunter(hunter), pair.gloves, looks->breadth(hunter), {}};
+    out.paint.painting = painting(folder, "gloves/" + pair.gloves, pair, kInHand, error);
+    std::copy(std::begin(pair.shift), std::end(pair.shift), out.paint.shift.begin());
     return out;
 }
 

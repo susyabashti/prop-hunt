@@ -23,6 +23,7 @@ struct GpuStage {
     float4 around[9];                    // rgb the light from all around, as spherical harmonics. For matt surfaces.
     float4 feet[2];                      // xyz the middle of each sole, on the ground
     float4 facing;                       // xz the way the Hunter faces
+    float4 across;                       // xz to the right of the camera, which looks level
 };
 
 // Light arriving from all around at a surface that faces `n`, divided by pi.

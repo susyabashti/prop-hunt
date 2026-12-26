@@ -309,6 +309,7 @@ void add_simpler_shapes(Model& model) {
     size_t triangles = 0;
     const auto holes = [&](const ModelPart& p) { return p.material >= 0 && model.materials[size_t(p.material)].cutout; };  // They are in the picture.
     for (size_t i = 0; i < model.parts.size(); ++i) {
+        if (model.parts[i].cloth) continue;  // Flat cloth would lose the points it ripples with.
         if (!first.try_emplace(model.parts[i].mesh.first_index, i).second) continue;
         triangles += model.parts[i].mesh.index_count / 3;
         jobs.push_back({i, false, {}});
@@ -350,6 +351,7 @@ void add_simpler_shapes(Model& model) {
         }
     }
     for (ModelPart& part : model.parts) {
+        if (part.cloth) continue;
         const ModelPart& same = model.parts[first[part.mesh.first_index]];
         if (&same != &part) part.simpler = same.simpler, part.shadow = same.shadow;
         if (holes(part)) part.shadow = part.simpler;

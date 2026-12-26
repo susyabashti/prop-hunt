@@ -71,10 +71,10 @@ def paint(x, y, z):
 
 def build(layout):
     f = Finish(layout, ROOMS, {})
-    f.surfaces(look, covers=lambda s: s.get("part") not in DRAWN)
+    f.surfaces(look, covers=lambda s: "loosely" if s.get("part") == "step" else s.get("part") not in DRAWN)
     f.along_walls(lambda p: not f.room_at(p) and p[1] < 8)
     f.copings(lambda s: s["look"] == "stone" and s.get("part") is None and s["at"][1] == 0)
-    f.puddles("shallows", "sand:wet")
+    f.shallows("shallows", "sand:wet")
     panelling(f, paint, (0, UP), indoors)
     f.steps(lambda s: ("honey", "hewn") if f.room_at((s["at"][0], s["at"][1] + s["size"][1] + .05, s["at"][2])) else ("grey", "tar"))
     ramps(f)
@@ -325,7 +325,7 @@ def shingled(f, piece, wall):
                             k.quad((-long / 2, .055, a), (-long / 2, .02, b), (long / 2, .02, b), (long / 2, .055, a), "grey")
                     else:
                         shakes(k, long, slope)
-                    P.under_roof(k, long, slope, .03, .62)
+                    P.under_roof(k, long, slope, .03, .62, tiled=False)
         t = np.linspace(-long / 2, long / 2, max(2, round(long / 1.5)))
         k.tube(np.stack([t, 0 * t + rise + .10, 0 * t], 1), .085, "rope", 9, caps=True)
         size = metres(wall)
@@ -458,7 +458,7 @@ def furniture(f):
         a, b = (w, d) if yaw in (0, 180) else (d, w)
         k = f.maker(f"{part}{done}")
         with k.placed(s["at"], yaw):
-            make(k, a, h, b, s)
+            make(k, a, h, b, {**s, "braces": f.braces(s)} if part == "post" else s)
 
 
 def sail(k, w, h, d, s):
@@ -485,13 +485,13 @@ def sail(k, w, h, d, s):
                 q, r = np.meshgrid(np.linspace(0, 1, part.shape[1]), np.linspace(0, 1, m + 1))
                 k.grid(part, "paper", f(r, q), flip=z > 0, slack=slack[:, a:a + 10])
                 if a:
-                    k.tube(part[:, 0] + (0, 0, z * .002), .006, "rope", 4)
+                    k.tube(part[:, 0] + (0, 0, z * .005), .006, "rope", 4)
                     on_cloth()
             for y0, step in ((h * .72, .34), (h * .36, .34)):       # Rows of short ropes to tie it up with, on a band of stronger cloth.
                 j = round((1 - y0 / h) * m)
                 k.grid(np.stack([p[j] + (0, .05, z * .006), p[j] - (0, .05, -z * .006)]), "paper", k._on_strip("paper", w, .1)(*np.meshgrid(np.linspace(0, 1, n + 1), [1, 0])), flip=z > 0, slack=np.stack([slack[j]] * 2))
                 for q in np.arange(3, n - 2, round(step / .07)):
-                    k.tube([p[j, q] + (0, 0, z * .012), p[j, q] + (0, -.02, z * .030), p[j, q] + (.01, -.20, z * .022), p[j, q] + (-.01, -.30, z * .026)], .009, "rope", 5, caps=True)
+                    k.tube([p[j, q] + (0, 0, z * .014), p[j, q] + (0, -.02, z * .034), p[j, q] + (.01, -.20, z * .032), p[j, q] + (-.01, -.30, z * .036)], .009, "rope", 5, caps=True)
                     on_cloth()
         else:
             row = ("red", "green", "yellow", "blue").index(colour)
@@ -723,7 +723,7 @@ MAKERS = {"sail": sail, "pile": pile, "stacked timber": lambda k, w, h, d, s: st
           "workbench": lambda k, w, h, d, s: workbench(k, w, h, d, body="grey", top="driftwood"), "counter": lambda k, w, h, d, s: P.counter(k, w, h, d, "blue", "honey"),
           "cupboard": lambda k, w, h, d, s: P.cupboard(k, w, h, d, "driftwood", paint(*s["at"]) if s["at"][1] >= 0 else "teal"), "rack": lambda k, w, h, d, s: P.rack(k, w, h, d, "tar"),
           "table": lambda k, w, h, d, s: P.draped_table(k, w, h, d, "blue" if s["at"][0] < -7 else "red"), "panel": lambda k, w, h, d, s: P.panel(k, w, h, d, "driftwood"),
-          "post": lambda k, w, h, d, s: post(k, w, h, d, None, "driftwood", "grey"), "net chest": lambda k, w, h, d, s: P.counter(k, w, h, d, "teal", "driftwood"),
+          "post": lambda k, w, h, d, s: post(k, w, h, d, s, "driftwood", "grey"), "net chest": lambda k, w, h, d, s: P.counter(k, w, h, d, "teal", "driftwood"),
           "flag chest": lambda k, w, h, d, s: P.counter(k, w, h, d, "red", "driftwood")}
 
 

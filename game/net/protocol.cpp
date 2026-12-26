@@ -65,7 +65,7 @@ uint64_t read_u64(BitReader& in) {
     return low | uint64_t(in.u32()) << 32;
 }
 
-constexpr int kButtonBits = 13;
+constexpr int kButtonBits = 15;
 
 // `later` is the input for the step after this one. Inputs change little from one to the next.
 void write_input(BitWriter& out, const Input& in, const Input& later) {
@@ -293,56 +293,79 @@ bool read_kit(BitReader& in, int& player, Kit& kit) {
     return in.ok() && player < kMaxPlayers && allowed(kit.loadout);
 }
 
+void write_event(BitWriter& out, const Event& e) {
+    out.bits(uint32_t(e.what), 5);
+    const auto who = [&](uint8_t p) { out.bits(p < kMaxPlayers ? p : 15u, 4); };
+    who(e.player);
+    who(e.other);
+    out.bits(uint32_t(e.hit), 2);
+    out.bits(uint32_t(e.material), 4);
+    const bool placed = length(e.at) > 0, aimed = length(e.direction) > 0;
+    out.flag(e.detail != 0), out.flag(e.amount != 0), out.flag(e.seed != 0), out.flag(e.object != 0), out.flag(placed), out.flag(aimed);
+    if (e.detail) out.bits(uint16_t(e.detail), 16);
+    if (e.amount) out.bits(uint16_t(e.amount), 16);
+    if (e.seed) out.number(e.seed);
+    if (e.object) out.bits(e.object, 10);
+    if (placed) write_place(out, e.at);
+    if (aimed) write_direction(out, e.direction);
+}
+bool read_event(BitReader& in, Event& e) {
+    const int forms = int(form_table().size()), weapons = int(weapon_table().size());
+    e.what = What(in.bits(5));
+    const auto who = [&] {
+        const uint32_t p = in.bits(4);
+        return uint8_t(p < kMaxPlayers ? p : kNobody);
+    };
+    e.player = who();
+    e.other = who();
+    e.hit = HitKind(in.bits(2));
+    e.material = Material(in.bits(4));
+    const bool detail = in.flag(), amount = in.flag(), seed = in.flag(), object = in.flag(), placed = in.flag(), aimed = in.flag();
+    if (detail) e.detail = int16_t(in.bits(16));
+    if (amount) e.amount = int16_t(in.bits(16));
+    if (seed) e.seed = in.number();
+    if (object) e.object = uint16_t(in.bits(10));
+    if (placed) e.at = read_place(in);
+    if (aimed) e.direction = read_direction(in);
+    if (uint8_t(e.what) > uint8_t(What::kStageBegan) || uint8_t(e.material) > uint8_t(Material::kFlesh) || e.detail < -1) return false;
+    const bool of_weapon = e.what <= What::kBlow || e.what == What::kImpact;
+    return in.ok() && e.detail < (of_weapon ? weapons : forms);
+}
+
 Bytes write_events(Tick tick, const std::vector<Event>& events) {
     BitWriter out = begin(FromServer::kEvents);
     out.u32(tick);
     out.number(uint32_t(events.size()));
-    for (const Event& e : events) {
-        out.bits(uint32_t(e.what), 5);
-        const auto who = [&](uint8_t p) { out.bits(p < kMaxPlayers ? p : 15u, 4); };
-        who(e.player);
-        who(e.other);
-        out.bits(uint32_t(e.hit), 2);
-        out.bits(uint32_t(e.material), 4);
-        const bool placed = length(e.at) > 0, aimed = length(e.direction) > 0;
-        out.flag(e.detail != 0), out.flag(e.amount != 0), out.flag(e.seed != 0), out.flag(e.object != 0), out.flag(placed), out.flag(aimed);
-        if (e.detail) out.bits(uint16_t(e.detail), 16);
-        if (e.amount) out.bits(uint16_t(e.amount), 16);
-        if (e.seed) out.number(e.seed);
-        if (e.object) out.bits(e.object, 10);
-        if (placed) write_place(out, e.at);
-        if (aimed) write_direction(out, e.direction);
-    }
+    for (const Event& e : events) write_event(out, e);
     return out.bytes();
 }
 bool read_events(BitReader& in, Tick& tick, std::vector<Event>& events) {
     tick = in.u32();
     const uint32_t count = in.number();
     if (count > 512) return false;
-    const int forms = int(form_table().size()), weapons = int(weapon_table().size());
     for (uint32_t i = 0; i < count && in.ok(); ++i) {
         Event e;
-        e.what = What(in.bits(5));
-        const auto who = [&] {
-            const uint32_t p = in.bits(4);
-            return uint8_t(p < kMaxPlayers ? p : kNobody);
-        };
-        e.player = who();
-        e.other = who();
-        e.hit = HitKind(in.bits(2));
-        e.material = Material(in.bits(4));
-        const bool detail = in.flag(), amount = in.flag(), seed = in.flag(), object = in.flag(), placed = in.flag(), aimed = in.flag();
-        if (detail) e.detail = int16_t(in.bits(16));
-        if (amount) e.amount = int16_t(in.bits(16));
-        if (seed) e.seed = in.number();
-        if (object) e.object = uint16_t(in.bits(10));
-        if (placed) e.at = read_place(in);
-        if (aimed) e.direction = read_direction(in);
-        if (uint8_t(e.what) > uint8_t(What::kStageBegan) || uint8_t(e.material) > uint8_t(Material::kFlesh) || e.detail < -1) return false;
-        const bool of_weapon = e.what <= What::kBlow || e.what == What::kImpact;
-        if (e.detail >= (of_weapon ? weapons : forms)) return false;
+        if (!read_event(in, e)) return false;
         events.push_back(e);
     }
+    return in.ok();
+}
+
+Bytes write_replay_piece(const ReplayPieces::Piece& p) {
+    BitWriter out = begin(FromServer::kReplay);
+    out.bits(p.number, 8);
+    out.bits(p.part, 1);
+    out.flag(p.last_catch), out.flag(p.ends);
+    out.bits(uint32_t(p.bytes.size()), 10);
+    for (uint8_t b : p.bytes) out.bits(b, 8);
+    return out.bytes();
+}
+bool read_replay_piece(BitReader& in, ReplayPieces::Piece& p) {
+    p.number = uint8_t(in.bits(8));
+    p.part = uint8_t(in.bits(1));
+    p.last_catch = in.flag(), p.ends = in.flag();
+    p.bytes.resize(in.bits(10));
+    for (uint8_t& b : p.bytes) b = uint8_t(in.bits(8));
     return in.ok();
 }
 

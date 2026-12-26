@@ -56,7 +56,7 @@ void views_are_short_enough(const Map& map, const Solids& solids, const std::vec
         for (int i = 0; i < 48; ++i) {
             const float angle = 2 * kPi * float(i) / 48;
             RayHit hit;
-            far = std::max(far, solids.ray(p + float3(0, 1.62f, 0), {std::cos(angle), 0, std::sin(angle)}, 80, {}, hit) ? hit.distance : 80);
+            far = std::max(far, solids.ray(p + float3(0, 1.62f, 0), {ph::cos(angle), 0, ph::sin(angle)}, 80, {}, hit) ? hit.distance : 80);
         }
         furthest.push_back(far);
     }
@@ -82,7 +82,7 @@ void nobody_gets_stuck_or_out(const Map& map, const Solids& solids, const std::v
             for (int t = 0; t < kStepsPerSecond * 20; ++t) {
                 if (t % 45 == 0) yaw += random.range(-1.6f, 1.6f);
                 turn = turn_in_place(solids, ShapeId(form), turn, blend(turn, turned_by(yaw), 0.2f), {}, m.position);
-                const float3 wanted = float3(-std::sin(yaw), 0, -std::cos(yaw)) * gait.sprint;
+                const float3 wanted = float3(-ph::sin(yaw), 0, -ph::cos(yaw)) * gait.sprint;
                 m = walk(solids, ShapeId(form), turn, {}, m, wanted, random.next() < 0.02f, gait);
                 ++steps;
                 inside_walls += !solids.fits(ShapeId(form), {m.position, turn}, {}, 0.035f);  // Walking lets a ceiling brush 0.03 m of the top.
@@ -102,9 +102,73 @@ void nobody_gets_stuck_or_out(const Map& map, const Solids& solids, const std::v
     CHECK(still <= rests / 50, "%zu of %zu times a Prop was stuck", still, rests);
 }
 
+// Props may freeze in the middle of a jump. Wherever they get to like that, a Hunter must be able to see and shoot some of
+// them from a place to stand, or at least in a jump.
+void nobody_can_hang_out_of_sight(const Map& map, const Solids& solids, const std::vector<float3>& floor) {
+    Random random;
+    int tried = 0, in_a_jump = 0, hidden = 0;
+    const auto shot_from = [&](const std::vector<float3>& spots, float eye, const std::vector<float3>& parts) {
+        for (const float3& at : spots)
+            for (const float3& part : parts) {
+                const float3 from = at + float3(0, eye, 0), way = part - from;
+                const float far = length(way);
+                if (far < 0.05f || solids.clear(from, way / far, far - 0.02f, {})) return true;
+            }
+        return false;
+    };
+    for (int form : forms_of(map.id)) {
+        const float3 size = form_table()[size_t(form)].size;
+        Motion m;
+        for (int from = 0; from < 12; ++from) {
+            m = {};
+            m.position = floor[size_t(random.next() * float(floor.size() - 1))] + float3(0, 0.05f, 0);
+            float yaw = random.range(0, 2 * kPi);
+            Quat turn = turned_by(yaw);
+            if (!make_room(solids, ShapeId(form), turn, {}, m.position, 1.5f)) continue;
+            Gait gait;
+            gait.sprint = 7.6f;
+            for (int t = 0; t < kStepsPerSecond * 30; ++t) {
+                if (t % 30 == 0) yaw += random.range(-1.6f, 1.6f);
+                turn = turn_in_place(solids, ShapeId(form), turn, blend(turn, turned_by(yaw), 0.2f), {}, m.position);
+                m = walk(solids, ShapeId(form), turn, {}, m, float3(-ph::sin(yaw), 0, -ph::cos(yaw)) * gait.sprint, random.next() < 0.06f, gait);
+                if (m.grounded || random.next() > 0.06f) continue;
+                const Pose hold = find_hold(solids, ShapeId(form), {m.position, turn}, {});
+                std::vector<float3> parts;
+                for (const float3 part : {float3(0, 0.5f, 0), float3(0, 0.95f, 0), float3(0, 0.05f, 0), float3(-0.45f, 0.5f, 0), float3(0.45f, 0.5f, 0), float3(0, 0.5f, -0.45f), float3(0, 0.5f, 0.45f)})
+                    parts.push_back(hold.position + rotate(hold.turn, part * size));
+                std::vector<float3> near;
+                for (const float3& p : floor)
+                    if (length(p - hold.position) < 18) near.push_back(p);
+                // Any order but one place after the next, because its neighbours most likely see no more than it does.
+                for (size_t i = near.size(); i > 1; --i) std::swap(near[i - 1], near[size_t(random.next() * float(i - 1))]);
+                ++tried;
+                if (shot_from(near, kHunterEye, parts)) continue;
+                if (shot_from(near, kHunterEye + 1, parts)) {
+                    ++in_a_jump;
+                    continue;
+                }
+                ++hidden;
+                if (hidden <= 12) printf("  a %s can hang out of sight at %.2f %.2f %.2f\n", form_table()[size_t(form)].id, double(hold.position.x), double(hold.position.y), double(hold.position.z));
+            }
+        }
+    }
+    printf("Of %d places to hang in the air, Hunters see %d only in a jump and %d not at all\n", tried, in_a_jump, hidden);
+    CHECK(tried > 2000 && hidden == 0, "%d of %d places to hang in the air are out of sight", hidden, tried);
+}
+
+// Loose objects leave room around every starting place, or whoever starts beside a wall cannot walk away.
+void nobody_is_boxed_in_by(const Object& o, const Map& map) {
+    const float3 size = form_table()[o.form].size, at = o.pose.position;
+    for (const std::vector<Spawn>* side : {&map.hunter_spawns, &map.prop_spawns})
+        for (const Spawn& s : *side) {
+            const float gap = length(float2(at.x - s.at.x, at.z - s.at.z)) - 0.5f * length(float2(size.x, size.z));
+            CHECK(std::fabs(at.y - s.at.y) >= 2 || gap >= kClearOfStarts, "%s stands %.2f m from the start at %.1f %.1f %.1f", form_table()[o.form].id, gap, s.at.x, s.at.y, s.at.z);
+        }
+}
+
 void rounds_have_enough_to_hide_among(const Map& map) {
     int most = 0, sum = 0, tiers[4] = {};
-    constexpr int kRounds = 6;
+    constexpr int kRounds = 30;
     for (int round = 0; round < kRounds; ++round) {
         Match match(map, {}, uint32_t(round) * 77 + 1);
         match.start_early = true;
@@ -112,7 +176,7 @@ void rounds_have_enough_to_hide_among(const Map& map) {
         for (int t = 0; t < kStepsPerSecond * 20 && match.objects().empty(); ++t) match.step({});
         int count = 0;
         for (const Object& o : match.objects())
-            if (o.kind == Object::Kind::kLoose) ++count, ++tiers[form_table()[o.form].tier];
+            if (o.kind == Object::Kind::kLoose) ++count, ++tiers[form_table()[o.form].tier], nobody_is_boxed_in_by(o, map);
         most = std::max(most, count);
         sum += count;
     }
@@ -148,6 +212,7 @@ int main(int argc, char** argv) {
     every_place_can_be_reached(map, floor);
     views_are_short_enough(map, solids, floor);
     nobody_gets_stuck_or_out(map, solids, floor);
+    nobody_can_hang_out_of_sight(map, solids, floor);
     rounds_have_enough_to_hide_among(map);
     return report();
 }

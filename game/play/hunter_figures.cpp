@@ -101,6 +101,11 @@ void HunterFigures::keep_pictures(Scene& scene, const std::vector<Client::Figure
     painted_.want(scene, wanted_, in_full);
 }
 
+void HunterFigures::start_afresh(Scene& scene) {
+    for (Motion& m : motion_)
+        if (m.showing) leave(scene, m);
+}
+
 void HunterFigures::act(const Event& e) {
     if (e.player >= kMaxPlayers) return;
     if (motion_[e.player].own) motion_[e.player].own->act(e);

@@ -3,6 +3,7 @@
 #include <cstdio>
 
 #include "ui/interface.h"
+#include "ui/spoken.h"
 
 namespace ph {
 
@@ -16,7 +17,6 @@ TextStyle headline(float size, Colour c, float outline, float drop) {
     t.drop = drop;
     return t;
 }
-std::string count_of(int n, const char* one, const char* many) { return std::to_string(n) + " " + (n == 1 ? one : many); }
 
 }  // namespace
 
@@ -44,6 +44,7 @@ void Interface::score_table(Rect r, const HudState& hud, Team team, bool whole_m
         if (m.can_mute && !whole_match) {
             const Rect button{r.right() - 308, y + 7, 38, 34};
             if (ui_.mute_button(Ui::id("mute", m.number), button, {66, 52}, 20, m.muted)) ask(Request::What::kMute, m.number);
+            ui_.name(Ui::id("mute", m.number), m.name);
             const float marks = (m.alive ? 0.f : 26.f) + (m.muted ? p.measure("Muted", body(14)) + 12 : m.talking ? 28.f : 0.f);
             w = ui_.text_within(name, r.x + 84, y + 13, button.x - 24 - marks - r.x - 84, letters);
         } else {
@@ -116,6 +117,8 @@ void Interface::round_over(const HudState& hud) {
     const std::string how = hunters ? "Every Prop found with " + clock_text(end.seconds_to_spare) + " left"
                             : hud.props_hiding == 1 ? "One Prop was never found" : count_of(hud.props_hiding, "Prop was", "Props were") + " never found";
     p.text(how, 720, 314, Ui::on_scene(26, kPaper, Font::kDisplay).at(Align::kCentre));
+    if (hud.results_age < 0) return p.pop();  // The last catch comes first.
+    p.push_opacity(ease_out(hud.results_age / 0.4f));
 
     // Where the match stands.
     const std::string score = std::to_string(hud.my_wins) + " – " + std::to_string(hud.their_wins);
@@ -128,8 +131,8 @@ void Interface::round_over(const HudState& hud) {
     p.text(score, 720, 426.1f, display(54, kPaper).at(Align::kCentre));
 
     // The last one standing, and what comes next.
-    const float up = ui_.calm ? 0 : 40 * (1 - spring_out((hud.stage_age - 0.3f) / 0.4f));
-    p.push_opacity(saturate((hud.stage_age - 0.3f) / 0.2f));
+    const float up = ui_.calm ? 0 : 40 * (1 - spring_out((hud.results_age - 0.3f) / 0.4f));
+    p.push_opacity(saturate((hud.results_age - 0.3f) / 0.2f));
     p.push({0, up}, 1);
     const bool last = !end.last_prop.empty();
     const float left = last ? 239 : 485;
@@ -156,11 +159,27 @@ void Interface::round_over(const HudState& hud) {
     p.pop();
     p.pop();
     p.pop();
+    p.pop();
+}
+
+std::array<Interface::Honour, 3> Interface::honours(const HudState& hud) {
+    const auto most = [&](int HudPlayer::*value) {
+        const HudPlayer* best = nullptr;
+        for (const HudPlayer& m : hud.players)
+            if (m.*value > 0 && (!best || m.*value > best->*value)) best = &m;
+        return best;
+    };
+    const HudPlayer *const finder = most(&HudPlayer::pops), *const hider = most(&HudPlayer::seconds_survived), *const fooled = most(&HudPlayer::decoys_popped);
+    return {{{"Sharpest eyes", finder, "Found " + count_of(finder ? finder->pops : 0, "Prop", "Props")},
+             {"Best hider", hider, "Hidden for " + clock_text(hider ? float(hider->seconds_survived) : 0)},
+             {"Most fooled", fooled, "Shot " + count_of(fooled ? fooled->decoys_popped : 0, "decoy", "decoys")}}};
 }
 
 void Interface::match_over(const HudState& hud) {
     Painter& p = ui_.paint;
-    p.veil(kInk.with(0.2f), 7, 1.08f);
+    const bool wait = hud.results_age < 0;  // For the last catch. Until then there is only the headline.
+    if (!wait) p.veil(kInk.with(0.2f), 7, 1.08f);
+    else p.box({whole().x, whole().y, whole().w, whole().h * 0.4f}, {.fill = kInk.with(0.5f), .fill_low = kInk.with(0), .smooth = true});
     const float land = ui_.calm ? 1 : mix(1.3f, 1.f, spring_out(hud.stage_age / 0.5f));
     p.push_turn({250, 100}, 0, land);
     p.text(hud.won_match ? "You win!" : "Good game", 60, 40, headline(104, hud.won_match ? kSun : kPaper, 7.5f, 8));
@@ -173,19 +192,12 @@ void Interface::match_over(const HudState& hud) {
     win_boxes(x, 73, hud.my_wins, hud.wins_needed, false);
     p.text(score, x + boxes + 22 + score_w * 0.5f, 58, t);
     win_boxes(1380, 73, hud.their_wins, hud.wins_needed, true);
+    if (wait) return;
 
-    // Three small honours, for either team.
-    struct Honour {
-        const char* what;
-        int HudPlayer::*value;
-    };
-    static const Honour honours[] = {{"Sharpest eyes", &HudPlayer::pops}, {"Best hider", &HudPlayer::seconds_survived}, {"Most fooled", &HudPlayer::decoys_popped}};
-    for (int i = 0; i < 3; ++i) {
-        const Honour& h = honours[i];
-        const HudPlayer* best = nullptr;
-        for (const HudPlayer& m : hud.players)
-            if (m.*h.value > 0 && (!best || m.*h.value > best->*h.value)) best = &m;
-        const float late = saturate((hud.stage_age - 0.35f - 0.12f * float(i)) / 0.35f);
+    int i = 0;
+    for (const Honour& h : honours(hud)) {
+        const HudPlayer* const best = h.player;
+        const float late = saturate((hud.results_age - 0.35f - 0.12f * float(i)) / 0.35f);
         const Rect r{60 + 446.67f * float(i), 194 + (ui_.calm ? 0 : 30 * (1 - spring_out(late))), 426.67f, 104};
         p.push_opacity(ease_out(late));
         ui_.paper(r, 26);
@@ -193,9 +205,9 @@ void Interface::match_over(const HudState& hud) {
         else p.fill({r.x + 14, r.y + 18, 68, 68}, kWell, 20);
         p.text(h.what, r.x + 96, r.y + 18.2f, body(15, kMute));
         p.text(!best ? "Nobody" : best->you ? "You" : best->name, r.x + 96, r.y + 38.4f, display(24));
-        const int v = best ? best->*h.value : 0;
-        p.text(i == 0 ? "Found " + count_of(v, "Prop", "Props") : i == 1 ? "Hidden for " + clock_text(float(v)) : "Shot " + count_of(v, "decoy", "decoys"), r.x + 96, r.y + 65.6f, body(15, kInk, Font::kBody));
+        p.text(h.did, r.x + 96, r.y + 65.6f, body(15, kInk, Font::kBody));
         p.pop();
+        ++i;
     }
     const Team mine = hud.team, other = mine == Team::kHunters ? Team::kProps : Team::kHunters;
     score_table({60, 326, 650, 410}, hud, mine, true, kInk.with(0.88f), "Your team");
@@ -208,7 +220,9 @@ void Interface::match_over(const HudState& hud) {
     ui_.main_action(Ui::id("again"));
     if (ui_.button(Ui::id("to-main"), {358.9f, 787, 194.9f, 70}, "Main menu", {.text = 26})) ask(Request::What::kLeaveMatch);
     if (ui_.button(Ui::id("again"), {573.8f, 784, 275.6f, 76}, me ? "Waiting" : "Play again", {.kind = me ? ButtonKind::kSecond : ButtonKind::kMain, .icon = me ? "check" : "play", .text = 34, .icon_size = 36})) ask(Request::What::kPlayAgain, me ? 0 : 1);
-    p.text(std::to_string(want) + " of " + std::to_string(hud.players.size()) + " want to play again", 869.4f, 809.5f, Ui::on_scene(17));
+    const std::string wanted = std::to_string(want) + " of " + std::to_string(hud.players.size()) + " want to play again";
+    p.text(wanted, 869.4f, 809.5f, Ui::on_scene(17));
+    ui_.name(Ui::id("again"), me ? "You want to play again. Waiting for the others" : "Play again", wanted);
 }
 
 }  // namespace ph

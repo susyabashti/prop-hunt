@@ -26,6 +26,7 @@ void Interface::show(Screen screen) {
     waiting_ = Action::kCount;
     ui_.forget_focus();
     if (screen == Screen::kHunters) open_picker();
+    if (screen == Screen::kSkins) open_skins();
 }
 
 void Interface::show_settings(SettingsPage page) {
@@ -51,12 +52,13 @@ void Interface::back() {
     trail_ = trail;
 }
 
-bool Interface::wants_pointer() const { return dialog_ != Dialog::kNone || screen_ != Screen::kMatch || stage_ == Stage::kMatchOver || hunters_wait(); }
+bool Interface::wants_pointer() const { return dialog_ != Dialog::kNone || screen_ != Screen::kMatch || results_ || hunters_wait(); }
 
 void Interface::notify(std::string message) {
     note_ = std::move(message);
     ui_.cue(Cue::kMessage);
     note_age_ = 0;
+    speak(note_);
 }
 
 Interface::Behind Interface::behind() const {
@@ -97,10 +99,11 @@ void Interface::handle(const InputEvent& e) {
     }
     if (e.what == InputEvent::What::kLoseFocus) {
         scores_ = talks_ = false;
-        if (screen_ == Screen::kMatch && stage_ != Stage::kMatchOver) show(Screen::kPause);
+        speak("", true);  // Another app is in front now.
+        if (screen_ == Screen::kMatch && !results_) show(Screen::kPause);
     }
     if (press && wants_text()) {
-        if (e.key == Key::kDelete && !code_.empty()) code_.pop_back();
+        if (e.key == Key::kDelete && !code_.empty()) speak(spelled(code_.substr(code_.size() - 1)) + ", deleted", true), code_.pop_back();
         if (e.key == Key::kSpace) return;  // Part of the text, not a press of the button in focus.
     }
     ui_.handle(e);
@@ -137,6 +140,7 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
     ui_.solid = settings.solid_panels;
     ui_.rows_only = screen_ == Screen::kMatch && (scores_ || !wants_pointer());
     borrows_ = std::any_of(hud.players.begin(), hud.players.end(), [](const HudPlayer& p) { return p.can_mute; });
+    ui_.reads = settings.read_aloud;
     ui_.begin(seconds, pixels);
     ui_.paint.set_small_text(screen_ == Screen::kMatch ? 1 : settings.text_scale());
 
@@ -149,8 +153,9 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
         show(menu.in_lobby ? Screen::kLobby : Screen::kMain);
     }
     in_lobby_ = menu.in_lobby;
-    if (hud.stage == Stage::kMatchOver && stage_ != Stage::kMatchOver && in_match_) show(Screen::kMatch);  // The result replaces whatever is open.
+    if (up(hud) && !results_ && in_match_) show(Screen::kMatch);  // The result replaces whatever is open.
     stage_ = hud.stage;
+    results_ = up(hud);
     if (menu.problem != problem_) {
         if (!menu.problem.empty()) {
             open(Dialog::kProblem);
@@ -170,6 +175,7 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
     const float2 origin = (pixels - float2(kWidth, kHeight) * s) * 0.5f;
     const float gone = leaving_ == screen_ ? 1 : saturate(leaving_age_ / kPanelOut), here = saturate(age_ / kPanelIn);
 
+    on_bench_ = {};
     ui_.paint.push(origin, s);
     // While Props hide, a Hunter sees only bright mist. It lies under every screen, so opening a menu shows no more.
     covered_ = hunters_wait();
@@ -224,6 +230,7 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
     }
     ui_.paint.pop();
     ui_.end();
+    read_aloud();
 }
 
 void Interface::draw(Screen screen) {
@@ -237,7 +244,9 @@ void Interface::draw(Screen screen) {
         case Screen::kSettings: settings_screen(); break;
         case Screen::kPause: pause(); break;
         case Screen::kMatch:
-            if (hud_) match(*hud_);
+            if (!hud_) break;
+            match(*hud_);
+            if (hud_->dark > 0) ui_.paint.fill(whole(), kInk.with(hud_->dark));
             break;
         case Screen::kCount: break;
     }

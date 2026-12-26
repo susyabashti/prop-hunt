@@ -26,7 +26,7 @@ Intel Mac and once on Apple silicon. It takes about 10 minutes.
   processor. On a real Mac, `finish_painter_test SHADERS CONTENT --match` also says how long the paintings of a match
   take and how much memory they use.
 - The Intel machine only compiles the Mac app and runs the shared tests. It leaves out `mac_input`, `mac_play`,
-  `mac_light`, `mac_plaza`, `mac_shaders`, `mac_finishes` and `mac_hunters`.
+  `mac_light`, `mac_plaza`, `mac_settings`, `mac_shaders`, `mac_finishes`, `mac_hunters` and `mac_skins`.
 - **"Cancelled" on Apple silicon is not a failure of your code.** GitHub is short of those machines and drops
   a job that found none within 15 minutes. Re-run it if you changed how the Mac app draws or behaves. Otherwise a
   pass on Intel is enough.
@@ -39,16 +39,19 @@ Every run keeps pictures of the maps, the screens, the effects and a round from 
 `pictures` under Artifacts on the page of the run. To see your own work instead, start a run on your branch and
 say what to draw. Each line is a name and options for `--screenshot`, which `platforms/macos/README.md` lists.
 Options that start with `--side hunter` or `--side prop` are for `--match-pictures` and give a folder with a whole
-round:
+round. Options that start with `--moves` are for `--match-film` and give the pictures of a short film, which
+`ffmpeg -framerate 30 -pattern_type glob -i '*.jpg' -pix_fmt yuv420p film.mp4` puts together:
 
 ```bash
 gh api -X POST repos/susyabashti/prop-hunt/actions/workflows/mac.yml/dispatches -f ref=BRANCH \
   -f 'inputs[pictures]=stall --map village --phase hiding --from-point 5,1.7,11,-2,1.4,-6
 ak --hands content/weapons/ak-47.glb --clip reload --clip-time 1
-nonna --side hunter --map harbor --hunter-is nonna --finish ruby'
+nonna --side hunter --map harbor --hunter-is nonna --finish ruby
+caught --moves caught'
 ```
 
-When it is done, fetch them:
+With `--seconds 5` a line films that long instead, 30 pictures for each second, and `--passer` lets a Prop run through.
+A run may take 30 minutes in all. When it is done, fetch them:
 
 ```bash
 gh api repos/susyabashti/prop-hunt/actions/runs/RUN/artifacts --jq '.artifacts[].id'

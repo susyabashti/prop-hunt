@@ -124,6 +124,22 @@ void practice(Team side) {
             p.frame(10);
             CHECK(hud.hunter.reloading && hud.hunter.reload_done < 0.5f, "not reloading");
             CHECK(p.wait(5, [&] { return !hud.hunter.reloading; }) && hud.hunter.slots[0].loaded == hud.hunter.slots[0].magazine, "the reload did not finish");
+            // Holding the view down against it, and then letting go of everything: the picture never jumps, and stays there.
+            p.frame(30);
+            const float level = p.session->camera().pitch;
+            const auto step = [&](uint16_t held, float pull) {
+                const float was = p.session->camera().pitch;
+                p.in.held = held;
+                p.in.turn = {0, pull};
+                p.frame();
+                return p.session->camera().pitch - was - pull;
+            };
+            for (int i = 0; i < 100; ++i) step(kFire, (level - p.session->camera().pitch) * 0.12f);
+            const float held_at = p.session->camera().pitch;
+            CHECK(p.session->me().countered.x > 1, "only %.2f degrees were pulled back", double(p.session->me().countered.x));
+            float jump = 0, sunk = 0;
+            for (int i = 0; i < 120; ++i) jump = max(jump, abs(step(0, 0))), sunk = max(sunk, held_at - p.session->camera().pitch);
+            CHECK(jump < radians(0.25f) && sunk < radians(1.5f), "after letting go the view jumped by %.2f degrees and sank by %.2f", double(degrees(jump)), double(degrees(sunk)));
             p.in.next_weapon = 1;
             p.frame(5);
             CHECK(hud.hunter.held == 1, "slot %d in hand", hud.hunter.held);
@@ -136,6 +152,104 @@ void practice(Team side) {
         CHECK(p.session->client()->health().jumps == 0, "the clock jumped");
     }
     CHECK(played, "never got to play that side");
+}
+
+// You are caught and see how, through the Hunter's eyes. Then the round ends and everyone sees the last catch.
+void replays() {
+    int own = 0, skipped = 0, last = 0, without = 0;
+    for (uint64_t seed = 1; seed < 40 && (own < 2 || skipped < 1 || last < 2); ++seed) {
+        MatchSetup s = setup(seed);
+        s.bot_skill = 1;
+        Play p(Session::practice({}, s));
+        const Session& me = *p.session;
+        const HudState& hud = me.hud();
+        p.wait(3, [&] { return me.state() == Session::State::kPlaying && hud.players.size() == 8; });
+        p.session->take_side(int(seed & 1));
+        CHECK(p.wait(8, [&] { return hud.stage == Stage::kHiding; }), "the first round never began");
+        p.frame(30);
+        const bool prop = hud.team == Team::kProps;
+        if (prop) p.in.choose = 1;
+        p.wait(40, [&] { return hud.stage == Stage::kHunt; });
+        const auto over = [&] { return hud.stage == Stage::kRoundOver; };
+        // Standing about in the open, somebody finds you.
+        p.wait(230, [&] { return over() || (prop && !hud.alive); });
+        if (prop && !over()) {
+            const int cuts = me.cuts(), form = hud.popped.form;
+            const std::string by = hud.popped.by;
+            CHECK(!me.replaying() && me.eyes() == kNobody, "it should wait for the pop");
+            float waited = 0, seen = 0, darkest = 0;
+            for (; waited < 3 && !me.replaying() && !over(); waited += 1.f / 120) p.frame();
+            if (me.replaying()) {
+                CHECK(waited > 1 && waited < 2, "it came after %.2f seconds", double(waited));
+                CHECK(me.cuts() == cuts + 1 && me.camera().first_person, "the picture did not change");
+                CHECK(me.me().team == Team::kHunters && me.me().alive && me.own_number() == me.eyes() && me.eyes() != me.my_number() && me.my_number() != kNobody, "whose eyes are these?");
+                CHECK(hud.replay.on && !hud.replay.last_catch && hud.replay.hunter == by && hud.replay.prop == "Player" && hud.replay.form == form && !hud.alive, "%s's catch is shown as %s's", by.c_str(), hud.replay.hunter.c_str());
+                const bool skip = own >= 2;
+                // Shorter only for somebody who was caught right after the hunt began.
+                const float before = float(me.replay()->popped - me.replay()->from) / kStepsPerSecond;
+                CHECK(before > kReplayBefore - 0.1f || hud.popped.seconds_hidden < kReplayBefore + 0.1f, "it begins only %.2f seconds before", double(before));
+                int shots = 0, pops = 0;
+                float nearest = 10;
+                p.in.pressed = kFire;  // Too soon to mean anything.
+                while (me.replaying() && seen < 10) {
+                    p.in.turn = {0.02f, 0};
+                    p.in.held = kFire;
+                    p.in.move = {0, 1};
+                    if (skip && seen > 1) p.in.pressed = kFire;
+                    if (!hud.replay.caught) {
+                        // The Hunter comes to look at what you were.
+                        for (const Client::Thing& t : me.things())
+                            if (int(t.form) == form) nearest = min(nearest, length(cross(look_towards(me.camera().yaw, me.camera().pitch), t.pose.position + float3(0, form_table()[t.form].size.y * 0.5f, 0) - me.camera().at)));
+                    }
+                    p.frame();
+                    seen += 1.f / 120;
+                    darkest = max(darkest, hud.dark);
+                    if (!me.replaying()) break;
+                    for (const Event& e : me.events()) shots += e.what == What::kShot && e.player == me.eyes(), pops += e.what == What::kPropPopped && e.player == me.my_number();  // Others may be caught in the same seconds.
+                    for (const Client::Figure& f : me.hunters()) CHECK(f.player != me.eyes(), "the Hunter sees themself");
+                    CHECK(me.pace() == 1, "your own is not slowed down");
+                }
+                p.in = {};
+                if (over()) continue;
+                CHECK(me.cuts() == cuts + 2 && !me.camera().first_person && me.eyes() == kNobody && me.own_number() == me.my_number(), "it did not go back to the others");
+                if (skip) {
+                    CHECK(seen > 1 && seen < 1.2f, "skipped after %.2f seconds", double(seen));
+                    ++skipped;
+                } else {
+                    CHECK(abs(seen - before - kReplayAfter) < 0.2f, "it took %.2f seconds", double(seen));
+                    CHECK(shots > 0 && pops == 1 && nearest < 0.6f && darkest > 0.9f, "%d shots, %d pops, %.2f metres off the crosshair at best, %.2f dark", shots, pops, double(nearest), double(darkest));
+                    ++own;
+                }
+                p.wait(2, [&] { return over() || me.replaying(); });
+                CHECK(!me.replaying() || over(), "the same one is shown twice");
+            }
+            p.wait(230, over);
+        }
+        if (!over()) continue;
+        // Everybody, whichever side they are on.
+        CHECK(hud.stage_age < 0.2f && hud.results_age <= 0, "the results are there at once");
+        if (hud.round_end.found_by.empty()) {
+            p.frame(60);
+            CHECK(!me.replaying() && hud.results_age > 0.4f && hud.seconds_left < 8, "nobody was caught, but something waits");
+            ++without;
+            continue;
+        }
+        float waited = 0, seen = 0, slowest = 1;
+        for (; waited < 5 && !me.replaying() && hud.results_age < 0; waited += 1.f / 120) p.frame();
+        CHECK(me.replaying() && waited > 1.8f && waited < 2.6f, "the last catch came after %.2f seconds", double(waited));
+        if (!me.replaying()) continue;
+        CHECK(hud.replay.last_catch && hud.replay.hunter == hud.round_end.found_by && hud.replay.prop == hud.round_end.last_prop, "it shows %s and %s", hud.replay.hunter.c_str(), hud.replay.prop.c_str());
+        for (; me.replaying() && seen < 15; seen += 1.f / 120) {
+            CHECK(hud.results_age < 0, "the results cover it");
+            slowest = min(slowest, me.pace());
+            p.frame();
+        }
+        CHECK(slowest < 0.5f && seen > kReplayBefore + kReplayAfter + 0.4f && seen < 8.5f, "%.2f seconds, at %.2f of the speed", double(seen), double(slowest));
+        CHECK(over() && hud.seconds_left > 4 && hud.results_age >= 0 && hud.results_age < 0.1f, "%.1f seconds left for the results", double(hud.seconds_left));
+        ++last;
+    }
+    printf("Replays: %d of your own, %d skipped, %d of a round's last catch, %d rounds without one\n", own, skipped, last, without);
+    CHECK(own >= 2 && skipped >= 1 && last >= 2, "too few to say anything");
 }
 
 // The real thing, with the server on its own thread and the clock on the wall. Plays the first 2 seconds of a round,
@@ -183,11 +297,12 @@ void nobody_there() {
 
 }  // namespace
 
-// Parts can run at the same time: hunter, prop, rest. Without a name, all of them.
+// Parts can run at the same time: hunter, prop, replays, rest. Without a name, all of them.
 int main(int argc, char** argv) {
     const std::string part = argc > 1 ? argv[1] : "";
     if (part.empty() || part == "hunter") practice(Team::kHunters);
     if (part.empty() || part == "prop") practice(Team::kProps);
+    if (part.empty() || part == "replays") replays();
     if (part.empty() || part == "rest") {
         nobody_there();
         on_its_own_thread();

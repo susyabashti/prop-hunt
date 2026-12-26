@@ -35,6 +35,7 @@ struct Instance {
     bool cutout = false;       // Has holes, such as hair, so it is drawn from both sides.
     bool in_hand = false;      // The player's own weapon and hands, drawn over the world.
     bool grass = false;        // Sways, and bends away from whatever stands in it.
+    bool cloth = false;        // Hangs loose and moves with the wind, though it is one of the still things.
     bool shown = true;
     float struck = 0;          // 1 at the moment a shot hits it, then down to 0. It glows warmly at its edges.
 };
@@ -53,6 +54,11 @@ struct ImageFile {
     // In a scene: how many of the models that may be on show use it. At 0 a small version is enough. With neither a file
     // nor a painting, nothing shows it yet.
     int users = 1;
+};
+
+// The swing of cloth after something went past it. What the numbers mean is at cloth_brush() in render/cloth.h.
+struct ClothBrush {
+    float4 place, push;
 };
 
 // A model whose shapes and materials are in the scene's lists, ready to be placed any number of times.
@@ -89,6 +95,8 @@ struct Scene {
     std::vector<GpuSprite> sprites;   // Smoke, sparkles, splashes and so on. Filled anew every frame, in any order.
     std::vector<GpuFlash> flashes;    // Short lights such as muzzle flashes, at most PH_MAX_FLASHES. Also anew every frame.
     std::vector<float4> pushes;       // Everything that parts grass, near or far: the middle of its foot and how wide it is.
+    std::vector<ClothBrush> brushes;  // Every swing of cloth that has not died away yet, near or far.
+    std::vector<float3> cloth;        // Where loose cloth hangs, as points half a metre apart.
     std::vector<Aabb> solids;         // What players bump into.
     std::vector<ImageFile> images;
     // Goes up when the game gave images another painting. To show another finish, change `painting` in all images that

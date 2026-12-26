@@ -35,10 +35,11 @@ std::unique_ptr<InterfaceHost> InterfaceHost::create(id<MTLDevice> device, MTLPi
     if (h->drawing_->load_picture(kHunterFaces, [made URLByAppendingPathComponent:@"faces.png"]) && h->drawing_->load_picture(kHunterGloves, [made URLByAppendingPathComponent:@"gloves.png"]))
         h->interface_->hunter_pictures = int(h->interface_->hunter_kinds.size());
     if (!h->hunter_renderer_.start(device, shaders, [bundle.resourceURL URLByAppendingPathComponent:@"packed-pictures"], error)) return nullptr;
-    h->hunter_show_ = std::make_unique<HunterShow>(content, [r = &h->hunter_renderer_](const HunterStage& stage, const std::atomic<bool>& stop, std::string& e) { return r->prepare(stage, stop, e); });
+    h->hunter_show_ = std::make_unique<HunterShow>(content, [r = &h->hunter_renderer_](const OnStage& stage, const std::atomic<bool>& stop, std::string& e) { return r->prepare(stage, stop, e); });
     h->drawing_->draw_pictures = [host = h.get()](id<MTLCommandBuffer> commands, uint32_t slot) { host->draw_hunter(commands, slot); };
     h->computer_ = [device.name stringByReplacingOccurrencesOfString:@"Apple " withString:@""].UTF8String;
-    h->displays_hz_ = int(NSScreen.mainScreen.maximumFramesPerSecond);
+    h->set_display(int(NSScreen.mainScreen.maximumFramesPerSecond), NSScreen.mainScreen.maximumPotentialExtendedDynamicRangeColorComponentValue > 1);
+    h->can_make_frames_ = Renderer::can_make_frames_between(device);
     return h;
 }
 
@@ -105,6 +106,15 @@ void InterfaceHost::play_sounds(const std::vector<Request>& asked, float seconds
     audio_->interface({interface_->take_cue(), asked, menu(), match != nullptr}, seconds);
 }
 
+void InterfaceHost::read_aloud() {
+    const std::vector<SpokenLine> lines = interface_->take_lines();
+    if (!audio_) return;
+    if (!voice_ && !lines.empty()) voice_ = std::make_unique<SystemVoice>(aloud_);
+    const float volume = slider(interface_->settings.volume, Settings().volume);
+    for (const SpokenLine& l : lines) voice_->say(l, volume);
+    audio_->reading = voice_ && voice_->speaking();
+}
+
 // The system asks the player as soon as they turn team voice on, and not in the middle of their first match.
 void InterfaceHost::use_microphone() {
     if (interface_->settings.team_voice == 0) {
@@ -147,7 +157,7 @@ void InterfaceHost::vibrate(const Session* match, float seconds) {
         rumble_.stop();
     }
     was_in_match_ = match != nullptr;
-    if (match && controls_.last_device() == Device::kController)
+    if (match && !match->replaying() && controls_.last_device() == Device::kController)
         for (const Event& e : match->events()) rumble_.feel(jolt_of(e, match->my_number(), match->me()));
     pad_rumble_.run(rumble_.update(seconds, strength));
 }
@@ -158,6 +168,7 @@ void InterfaceHost::load_settings() {
     NSWorkspace* system = NSWorkspace.sharedWorkspace;
     s.reduce_motion = system.accessibilityDisplayShouldReduceMotion;
     s.solid_panels = system.accessibilityDisplayShouldReduceTransparency;
+    s.read_aloud = system.voiceOverEnabled;
     if (NSString* saved = [NSUserDefaults.standardUserDefaults stringForKey:kSavedSettings]) read_text(saved.UTF8String, s, interface_->profile);
     sample_->answer({Request::What::kLoadoutChanged}, *interface_);
 }
@@ -214,11 +225,14 @@ ControlState InterfaceHost::update(float seconds, float2 pixels) {
 
     own_menu().computer = computer_;
     own_menu().displays_hz = displays_hz_;
+    own_menu().display_is_bright = display_is_bright_;
+    own_menu().can_make_frames = can_make_frames_;
     if (game) game->update(seconds, controls, ui.profile);
     else sample_->update(seconds, controls);
     vibrate(menus || !game ? nullptr : game->session(), seconds);
     show(seconds, pixels, menu(), hud());
     const std::vector<Request> asked = ui.take_requests();
+    read_aloud();
     play_sounds(asked, seconds);  // Before the answers, which may end the match.
     for (const Request& r : asked) {
         if (r.what == Request::What::kSettingsChanged || r.what == Request::What::kLoadoutChanged) save_settings();

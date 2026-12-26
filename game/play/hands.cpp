@@ -5,6 +5,12 @@
 #include "sim/actor.h"
 
 namespace ph {
+namespace {
+
+bool is_hand(const ModelPart& p) { return p.name.ends_with("-arm") || p.name.ends_with("-glove"); }
+bool is_weapon(const ModelPart& p) { return !is_hand(p); }
+
+}  // namespace
 
 Hands::Hands(Scene& scene, uint32_t model, const BendRoom* room)
     : model_(scene.models[model].model.get()), puppet_(add_puppet(scene, model, float4x4(), PuppetKind::kInHand, room)), open_nodes_(model_->nodes) {
@@ -117,6 +123,18 @@ bool Hands::reload() {
 }
 bool Hands::inspect() { return ready_ && !shells_ && start("inspect", 0.2f, true); }
 
+void Hands::join_in(std::string_view name, float done) {
+    player_ = ClipPlayer();
+    empty_ = open_ = shells_ = last_shell_in_ = false;
+    ready_ = true;
+    since_shot_ = 100;
+    const Clip* clip = name.empty() ? nullptr : model_->find_clip(name);
+    if (!clip && name == "reload-empty") clip = model_->find_clip("reload");
+    if (!clip) return rest();
+    start(clip->name, 0, false);
+    player_.advance(clip->length * saturate(done));
+}
+
 bool Hands::show(std::string_view clip, float seconds) {
     player_ = ClipPlayer();
     if (!start(clip, 0, true)) return false;
@@ -150,7 +168,8 @@ const std::vector<const ClipEvent*>& Hands::update(Scene& scene, const CameraPos
     player_.pose(open_ ? open_nodes_ : model_->nodes, a.pose);
     moved_ = moved;
     a.place = inverse(look_along(camera.position, look_direction(camera), {0, 1, 0})) * moved;
-    show_puppet(scene, puppet_, true);
+    show_puppet(scene, puppet_, true, bare ? is_weapon : nullptr);
+    if (bare) show_puppet(scene, puppet_, false, is_hand);
     update_puppet(scene, puppet_);
     return events_;
 }

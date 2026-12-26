@@ -108,6 +108,16 @@ on any weapon, and one set of clips moves them all. `game/play/armory.h` does th
 - In a match, `Hands::act()` turns what the rules decided into clips. Reload clips play 1.2 times as fast in the
   Final Frenzy.
 
+### Weapons in the menus
+
+- Skins draws the weapon live in the finish and condition the player looks at, with `game/play/weapon_stage`. The
+  Loadout does the same when there is no still picture of the weapon in its finish. A new weapon or finish needs
+  nothing for this.
+- The sun, the lens and the light around are those of the weapons page, so a still picture can turn into the live one.
+  The light around is `content/ui/light/plaza-day.hdr`: the page's `plaza-light.webp`, made by `art/weapons/plaza.py`,
+  averaged down to 128 x 64.
+- The cards in Skins need a still picture, `content/ui/pictures/finish-<finish>.webp`, of the finish on one weapon.
+
 ### Simpler versions
 
 Export only the full shape. As a model loads, the game makes up to three lighter versions of each part for far
@@ -159,13 +169,16 @@ decoy or loose object ever gets one.
 
 A map is a folder in `content/maps/`: `village`, `workshop` or `harbor`.
 
-- **`map.glb`** holds everything players cannot move, in pieces of 8 metres or less, so the game can skip what is out
-  of view. Pieces that look the same should share one mesh. It has no bones, no expressions and no collision
+- **`map.glb`** holds everything players cannot move, in pieces of 8 metres or less, so the game can skip what is
+  out of view. Pieces that look the same should share one mesh. It has no bones, no expressions and no collision
   shapes. Until it exists, the game draws the solids from `map.json` in plain colours, so a layout can be walked
   before its art is made. Grass uses a material named `Grass`. Its pieces have their origin at the height of the
-  ground, because the game bends each blade by how far above that it is. A cogwheel has a node of its own at its axle,
-  and an animation that turns that node once round. The game plays it for ever. Nothing a player can stand on may turn,
-  because it would not carry them.
+  ground, because the game bends each blade by how far above that it is. Cloth that hangs loose is in pieces of its
+  own with a vertex attribute `_SLACK`: how many metres of it hang free of what holds it at each point, up to 2, and
+  0 where it is tied. The game moves it along its normals. Below 0 is cloth against a wall, whose normals point away
+  from that wall and which never moves the other way. Cloth has no simpler versions, so keep it light. A cogwheel
+  has a node of its own at its axle, and an animation that turns that node once round. The game plays it for ever.
+  Nothing a player can stand on may turn, because it would not carry them.
 - **`map.json`** holds everything else, and is all the match server reads. Distances are in metres, angles in
   degrees, north is -Z, and `turn` is a rotation as x, y, z, w.
 

@@ -74,12 +74,13 @@ public:
     // --- Input ---
     Device device() const { return device_; }
     bool pressed(Key k) const;                        // Went down since the last frame.
+    bool held(Key k) const;                           // Is down.
     bool back() const { return pressed(Key::kEscape) || pressed(Key::kPadRight); }
     float2 pointer() const { return pointer_; }       // In pixels.
     bool pointer_in(Rect r) const;                    // Of the current points.
     float2 drag(WidgetId w, Rect r);                  // Movement while a drag that began in `r` lasts, plus the right stick.
     bool dragging(WidgetId w) const { return dragging_ == w; }
-    float wheel(Rect r);                              // Scrolling while the pointer is in `r`, in points.
+    float wheel(Rect r, bool sideways = false);       // Scrolling while the pointer is in `r`, in points. A list that runs sideways takes both directions.
     std::vector<Key> take_presses();                  // Every key pressed since the last frame, for choosing a new key.
 
     // --- Focus ---
@@ -96,6 +97,26 @@ public:
     void cue(Cue c) { cue_ = std::max(cue_, c); }
     Cue take_cue() { return std::exchange(cue_, Cue::kNone); }  // Since it was last asked.
 
+    // --- Reading aloud ---
+    // Each widget says what it is called and how it is set, for the one that has the focus or the pointer on it. Most
+    // know enough by themselves. The others get their words from the screen, right after they are drawn.
+    struct Words {
+        std::string name;         // "Field of view"
+        std::string value;        // "90°". Said alone when only this has changed.
+        std::string_view kind;    // "slider"
+        std::string more;         // Said last: the small text below the name, or what a card shows.
+    };
+    bool reads = false;                               // Somebody listens.
+    bool wants_words(WidgetId w) const;               // Whether this one's words will be heard. Ask before making long ones.
+    void name(WidgetId w, std::string_view name, std::string_view more = {});
+    void value(WidgetId w, std::string_view value, std::string_view more = {});
+    void kind(WidgetId w, std::string_view kind);
+    std::string take_words();                         // What there is to say now, once. Empty if nothing changed.
+    bool by_hand() const { return by_hand_; }         // The player moved or pressed something since a screen opened or the last words were taken.
+    void forget_words() { words_ = seen_ = said_ = {}, words_of_ = seen_of_ = said_of_ = 0, by_hand_ = false; }  // Another screen opens.
+    bool wants_hints = false;                         // Have hints() also write them down here, for one frame.
+    std::string hint_words;
+
     // --- Building blocks ---
     Press press(WidgetId w, Rect r, bool stop = true, bool enabled = true, bool steps = false);
     float glide(WidgetId w, float target, float up, float down = -1, bool spring = false);  // Follows `target` over so many seconds.
@@ -109,7 +130,7 @@ public:
     // --- Widgets ---
     bool button(WidgetId w, Rect r, std::string_view label, const ButtonStyle& style = {});
     void button_face(Rect r, const Press& p, const ButtonStyle& style);   // Only the shape. Contents go at p.raise.
-    bool icon_button(WidgetId w, Rect r, std::string_view icon);
+    bool icon_button(WidgetId w, Rect r, std::string_view icon, std::string_view name);
     bool link(WidgetId w, Rect r, std::string_view label, std::string_view icon, Colour c, bool shade);  // Text without a box.
     // A row of choices in a tray. Returns the chosen one.
     int choice(WidgetId w, float x, float y, float height, const std::vector<std::string_view>& labels, int chosen, float text = 15, Align align = Align::kLeft);
@@ -157,13 +178,18 @@ private:
     std::vector<Stop> stops_, building_;
     std::vector<WidgetId> clicked_;
     std::vector<std::pair<WidgetId, int>> stepped_;
-    std::vector<Key> keys_;
+    std::vector<Key> keys_, down_;
     std::unordered_map<WidgetId, double> tapped_;  // Used with the keyboard, so it dips for a moment.
     WidgetId held_ = 0, focus_ = 0, first_ = 0, main_ = 0, dragging_ = 0;
     WidgetId over_ = 0, was_over_ = 0;             // Below the pointer in this frame and the last.
+    Words words_, seen_, said_;                    // Of this frame, of the last one, and what was said last.
+    WidgetId words_of_ = 0, seen_of_ = 0, said_of_ = 0;
+    float steady_ = 0;                             // How long the words have stayed the same.
+    bool by_hand_ = false;
     Cue cue_ = Cue::kNone;
     float2 pointer_ = {-1, -1}, drag_from_, dragged_, stick_, right_stick_;
-    float wheel_ = 0, stick_wait_ = 0;
+    float2 wheel_;
+    float stick_wait_ = 0;
     bool pointer_moved_ = false;
     bool pointer_down_ = false, show_focus_ = false, shift_ = false, sideways_ = false;
     Device device_ = Device::kKeyboard;

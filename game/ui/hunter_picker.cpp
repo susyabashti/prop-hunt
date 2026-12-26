@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "ui/interface.h"
+#include "ui/spoken.h"
 
 namespace ph {
 
@@ -75,8 +76,9 @@ void Interface::look_at(int hunter) {
 
 Interface::OnShow Interface::on_show() const {
     const bool leaving = leaving_ == Screen::kHunters && leaving_age_ < kPanelOut;
-    if (hunter_kinds.empty() || (screen_ != Screen::kHunters && !leaving)) return {};
-    return {picker_.hunter, picker_.turned, picker_.near, whole()};
+    if (hunter_kinds.empty() || (screen_ != Screen::kHunters && !leaving)) return on_bench_;
+    const int weapon = profile.loadout.weapon[0];
+    return {.hunter = picker_.hunter, .weapon = weapon, .finish = skin_choice(profile.finish[weapon], profile.wear[weapon]), .turned = picker_.turned, .near = picker_.near, .screen = whole()};
 }
 
 void Interface::hunter_place() {
@@ -163,6 +165,13 @@ void Interface::hunter_list() {
         const WidgetId id = Ui::id("hunter", i);
         const Press press = ui_.press(id, r, true, true, true);
         if (r.bottom() > window.y - kRoom && r.y < window.bottom() + kRoom) hunter_card(i, r.moved(0, ui_.calm ? 0 : press.raise * 0.6f), press, cards.picture);
+        if (ui_.wants_words(id)) {
+            const HunterKind& h = hunter_kinds[size_t(i)];
+            std::string more = h.line;
+            add_words(more, h.about), add_words(more, h.says);
+            if (!h.gloves.empty()) add_words(more, "Own gloves: " + h.gloves);
+            ui_.name(id, h.name, more), ui_.value(id, (h.id == profile.hunter ? "your Hunter, " : "") + place_of(i, count));
+        }
         if (press.step) look = (at.hunter + press.step + count) % count;
         else if (press.clicked || (ui_.focus() == id && i != at.hunter)) look = i;
     }
@@ -245,7 +254,7 @@ void Interface::hunter_details(const HunterKind& h) {
         if (hunter_pictures > 0) p.picture(kHunterGloves, shown, 1, 0, hunter_piece(picker_.hunter, hunter_pictures, kHunterGloveSize, {shown.w, shown.h}));
     }
     const int held = profile.loadout.weapon[0];
-    const PictureId picture = profile.finish[held] >= 0 ? finish_picture(profile.finish[held]) : weapon_picture(held);
+    const PictureId picture = weapon_picture(held, profile.finish[held]);
     thing("In hand", weapon_table()[size_t(held)].name, "Your primary, from Loadout");
     p.picture(picture, fit(picture, {shown.x, y - 88, shown.w, shown.h}));
     ui_.rule(x, y, w), y += 18;
@@ -266,7 +275,9 @@ void Interface::hunter_details(const HunterKind& h) {
         profile.hunter = h.id;
         ui_.set_focus(Ui::id("hunter", picker_.hunter));
         ask(Request::What::kLoadoutChanged, 4);
+        if (!ui_.focus()) speak(h.name + " is your Hunter now", true);
     }
+    if (ui_.wants_words(choose)) ui_.name(choose, "Choose " + h.name);
 }
 
 }  // namespace ph

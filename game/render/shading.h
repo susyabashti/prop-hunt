@@ -26,6 +26,11 @@ struct Surface {
 PH_FN float sq(float x) { return x * x; }
 PH_FN float fifth_power(float x) { return sq(sq(x)) * x; }
 PH_FN float luminance(float3 c) { return dot(c, float3(0.2126f, 0.7152f, 0.0722f)); }
+// What part of a light to keep so that it never gets above `most`. Up to half of that it changes next to nothing.
+PH_FN float held_back(float light, float most) {
+    float over = sq(light / max(most, 1e-4f));
+    return 1.f / sqrt(sqrt(1.f + sq(over)));
+}
 
 // GGX highlight shape.
 PH_FN float ggx_distribution(float n_h, float a) {
@@ -170,6 +175,11 @@ PH_FN float3 open_light(float3 n, float3 sun_direction, float3 zenith, float3 mi
 // How much more of its bounced light a room shows than it really would, as a painter lights a room, so that a corner is
 // moody but never too dark to play in. `around` is how bright it is there and `open` how bright it is out in a street.
 PH_FN float room_lift(float around, float open) { return clamp(sqrt(0.45f * open / max(around, 1e-4f)), 1.f, 4.f); }
+
+// What the weapon in your own hands mirrors at least, in parts of the light out of doors: a wide soft light above, and
+// little from below. Without it black steel would be a hole in the picture wherever it is dim. `up` is how far the
+// mirrored direction points upwards.
+PH_FN float light_on_weapon(float up) { return 0.6f + 3.2f * smoothstep(-0.1f, 0.9f, up); }
 
 PH_FN float3 open_average(float3 sun_direction, float3 zenith, float3 middle, float3 horizon, float3 ground, float3 glow) {
     return (zenith + ground + 4 * fill_light(float3(1, 0, 0), sun_direction, zenith, middle, horizon, ground, float3(0.f))) / 6.f + glow * 0.055f;

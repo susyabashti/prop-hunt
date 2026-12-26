@@ -11,6 +11,7 @@
 #import "app/pad_rumble.h"
 #import "audio/microphone.h"
 #import "audio/sound_output.h"
+#import "audio/system_voice.h"
 #import "metal/hunter_renderer.h"
 #import "metal/ui_renderer.h"
 #include "audio/game_audio.h"
@@ -42,6 +43,7 @@ public:
     float loudest_sound() { return loudest_.exchange(0); }  // Without `aloud`: since the last time, 0 to 1.
     bool can_be_heard() const { return output_ != nullptr; }
     GameAudio* audio() { return audio_.get(); }
+    int lines_read() const { return voice_ ? voice_->begun() : 0; }  // How much was read aloud.
 
     void load_settings();            // From the last time, or suited to the system's accessibility settings.
     void save_settings() const;
@@ -60,6 +62,7 @@ public:
     const MenuState& menu() const { return flow() ? flow_->menu() : sample_->menu(); }
     const HudState& hud() const { return flow() ? flow_->hud() : sample_->hud(); }
     void set_frame_rate(int frames_a_second);
+    void set_display(int hz, bool bright) { displays_hz_ = hz, display_is_bright_ = bright; }  // How often it refreshes, and whether it can show more than white.
     double seconds_to_build() const { return build_seconds_; }  // Main thread time for the last frame.
 
     std::function<void()> quit;      // Called when the player chooses Quit.
@@ -69,6 +72,7 @@ private:
     void draw_hunter(id<MTLCommandBuffer> commands, uint32_t slot);
     void open_output();
     void play_sounds(const std::vector<Request>& asked, float seconds);
+    void read_aloud();
     void use_microphone();
     void vibrate(const Session* match, float seconds);
     void turn_off_voice(std::string why);
@@ -87,6 +91,7 @@ private:
     std::unique_ptr<MatchFlow> flow_;
     std::string computer_;
     int displays_hz_ = 60;
+    bool display_is_bright_ = false, can_make_frames_ = false;
     ControlReader controls_;
     AimHelp aim_help_;
     Rumble rumble_;
@@ -99,6 +104,7 @@ private:
     bool aloud_ = false;
     std::string no_output_;                    // Why nothing can be heard.
     std::unique_ptr<GameAudio> audio_;
+    std::unique_ptr<SystemVoice> voice_;       // Once there is something to read aloud.
     std::unique_ptr<Microphone> microphone_;   // Once somebody talks.
     bool asking_ = false, may_listen_ = false;
     std::shared_ptr<bool> here_ = std::make_shared<bool>(true);  // For answers that come later than the end of this.

@@ -49,7 +49,7 @@ shared.
 | `platforms/server` | `prop-server`, a match server without a screen | First version |
 | `platforms/macos/app` | Window, menus, keyboard, mouse and controller input | First version |
 | `platforms/macos/metal` | Metal renderer and shaders | First version |
-| `platforms/macos/audio` | Hands the mixed sound to the Mac | First version |
+| `platforms/macos/audio` | Hands the mixed sound to the Mac, listens to the microphone, and reads the menus aloud | First version |
 
 ## Two clocks
 
@@ -71,6 +71,8 @@ between bots, which has to be the same everywhere.
 | :--- | :--- |
 | `game/ui/match_flow` | Answers what the player asks for in the menus, runs the session, and fills in the two states the interface shows |
 | `game/play/session` | One player's side of a match. The app hands it what the player did and reads back what to draw |
+| `game/play/playback` | Shows a replay of a catch, a moment at a time. The session then answers for that Hunter instead of for you, so the scene and the sounds go on as usual |
+| `game/play/guest_hands` | That Hunter's arms and gloves, put on the bones of your own hands |
 | `game/play/match_scene` | Keeps a scene in step with the session: objects, Hunters, the weapon in hand, effects and light |
 | `game/play/hunter_figures` | The Hunters in sight: who has which model, which weapon is in their hands, and where its shots leave |
 | `game/play/painted_weapons` | The finishes on the weapons they carry, painted before anyone comes into sight |
@@ -108,8 +110,10 @@ pictures take 40 MB, and those of a weapon 16 to 67 MB.
 | 5 | Sunlit air | God rays and depth haze, worked out on a coarse 3D grid | Settings |
 | 6 | Smoke | Smoke and wide soft light, into a smaller picture. Left out when there is none | `game/render/sprites.h` |
 | 7 | Main pass | Smoke that hides everything, then all surfaces, lit in one go with 4x anti-aliasing, then thinner smoke, sparks and splashes over them | Shared material maths, `game/render/sprites.h` |
-| 8 | Bloom | Soft glow on bright glints and lamps | Settings |
-| 9 | Tone mapping | ACES filmic curve, then the display | Shared maths |
+| 8 | Motion | How far everything moved since the last picture. Only for motion blur, which follows here, and frames in between | `game/render/motion.h` |
+| 9 | Bloom | Soft glow on bright glints and lamps | Settings |
+| 10 | Tone mapping | ACES filmic curve, then the display | Shared maths, `game/render/display.h` |
+| 11 | Enlarging, frames in between | Only when the player's settings, or a slow moment, ask for them. The interface goes on top afterwards, at full size | `game/render/detail.h` |
 
 ### Choices behind this order
 
@@ -135,6 +139,10 @@ pictures take 40 MB, and those of a weapon 16 to 67 MB.
   The open air keeps the approved look exactly. Two players in the same place see the same brightness, and no corner
   is ever pure black. `game/render/eye.cpp` holds the numbers.
 - **Scenery beyond the map takes its light from the open sky.** Light is only stored where players can go.
+- **Hanging cloth is a still thing that moves.** It leaves its stored light as it was, hanging straight down, but it is
+  drawn with the moving things in every shadow, so that it never dips into the shadow of its own rest shape.
+  `game/render/cloth.h` has the wind and the swing after someone went past, and `game/play/cloth_brushes` decides who
+  brushes it: whatever moves on screen, never something that stands still, or cloth would point at a Prop.
 - **Kept shadows cover a little more than the view.** Each one stays good until the camera has moved
   through that margin, and at most one is redrawn early in a frame, so the work is spread out. A prop that has lain
   still for a quarter of a second is drawn into them too. When something touches it, the maps that show it are
@@ -169,6 +177,19 @@ pictures take 40 MB, and those of a weapon 16 to 67 MB.
   The match casts 289 rays when one goes off, and the shaders look up which surfaces stop the light on its way to
   each place (`game/render/reach.h`). The edges of those shadows are soft, because there are so few rays. Objects,
   decoys and Props cast no shadows from them.
+- **A shot looks the same in a dark room as in the open.** Where the picture brightens for a dim room, the fire, its
+  sparks and its light on the walls are made darker by as much. A wall right in front of the muzzle gets no more light
+  than the sun would give it. Otherwise each shot indoors would be a white screen. A bang may give six times as much,
+  but no more than a shot for players who chose "Soften flashes".
+- **Bullet marks are as large as real ones.** `game/play/effects.cpp` knows how wide each gun's bullet is, and how far
+  each material breaks away around it. Blades and the mallet leave no hole.
+- **The graphics settings start from the approved look.** Quality High, all pixels and no motion blur give exactly the
+  picture that was approved. With HDR on a display that can go brighter, only light more than about four times as
+  strong as white gets brighter, such as the sun, lamps and sparks.
+- **Slow moments cost sharpness, not smoothness.** `SteadyPicture` watches how long the graphics chip takes. When too
+  many frames are late it draws fewer pixels, in small steps, and goes back when there is room again.
+- **With frames in between, the game draws one picture ahead.** So each picture has two frames' time, and is ready when
+  it has to be shown. The interface is drawn on every frame, and is never a mix of two.
 - **Lamps are few and local.** At most 32. Each object carries a note of which lamps reach it, so a
   surface only pays for those. Lamps do not cast shadows yet.
 

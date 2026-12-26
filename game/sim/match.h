@@ -12,6 +12,7 @@
 namespace ph {
 
 constexpr int kMaxPlayers = 12;
+constexpr float kClearOfStarts = 1.2f;  // Metres around every starting place where no loose object stands.
 
 struct Score {
     int pops = 0, prop_hits = 0, decoys_popped = 0;                      // As a Hunter.
@@ -50,6 +51,7 @@ struct Object {
     uint8_t owner = kNobody;
     int16_t health = 0;             // Decoys only. A Prop's health belongs to its player.
     bool sways = false;             // An unlocked Prop is never quite still.
+    bool hangs = false;             // In mid-air, where no loose object ever is.
 };
 
 // Where everyone sees an object. An unlocked Prop never stands quite still.

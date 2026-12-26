@@ -10,6 +10,7 @@ PH_SHARED_BEGIN
 #define PH_MAX_FLASHES 4   // Muzzle flashes and bangs that light the scene at once.
 #define PH_REACH_SIDE 17   // Rays across and down, for how far a flash shines. See render/reach.h.
 #define PH_MAX_PUSHES 16   // Things close enough to part the grass.
+#define PH_MAX_BRUSHES 16  // Swings of cloth that someone brushed.
 
 // Placeholder surface detail, drawn by the shader until real textures arrive.
 #define PH_PATTERN_NONE 0
@@ -73,6 +74,7 @@ struct GpuInstance {
 #define PH_HUNTER 1   // Gets the edge light. Never set it on a Prop.
 #define PH_IN_HAND 2  // The player's own weapon and hands, drawn over the world.
 #define PH_GRASS 4    // Sways, and bends away from whatever stands in it.
+#define PH_CLOTH 8    // Hangs loose. The tangents of its vertices say how loose, see render/pack.h.
 #define PH_STRUCK_SHIFT 8  // The eight bits from here say how strongly it glows from a hit.
 
 struct GpuMaterial {
@@ -87,7 +89,8 @@ struct GpuMaterial {
     uint32_t colour_image, surface_image, normal_image, glow_image;  // One more than the place in Scene::images, or 0 for none.
     // Painted surfaces only, see render/paint.h. Their pictures hold the clear coat in the alpha of `surface`, its
     // roughness in that of `normal`, and in that of `colour` how much shifted_colour() changes it.
-    float4 shift[4];        // rgb the finish's colours. The first also holds the kind, PH_SHIFT_CANDY or PH_SHIFT_PEARL.
+    float4 shift[4];        // rgb the finish's colours. The first also holds the kind, one of PH_SHIFT_ in paint.h.
+                            // The second also holds how much darker its colour is under an open sky, 0 to 1.
 };
 
 struct GpuLight {
@@ -98,7 +101,7 @@ struct GpuLight {
 // A muzzle flash or a bang.
 struct GpuFlash {
     float4 position_radius;
-    float4 colour;           // rgb, a the most it lights a surface that is right in front of it
+    float4 colour;           // rgb, a the most it lights a surface right in front of it. In a scene 1 stands for a little less than the sun gives.
     packed_half4x16 reach[(PH_REACH_SIDE * PH_REACH_SIDE + 1) / 2 * 2];  // What each ray met, see reach.h.
 };
 
@@ -126,7 +129,7 @@ struct GpuFrame {
     float4 sky_haze;
     float4 lamp_power[PH_MAX_LIGHTS / 4];  // How bright each lamp is just now, four to a row.
     float4 rim_direction;      // Edge light on Hunters, always from behind them.
-    float4 rim_colour;
+    float4 rim_colour;         // w how much weaker a light has to be to look as in the open, now that the eye has adjusted
     float4 gi_origin_spacing;  // xyz corner of the light grid, w spacing in metres
     float4 gi_size;            // xyz number of points
     float4 reflection_centre;  // xyz, w average brightness at that point
@@ -138,6 +141,7 @@ struct GpuFrame {
     float4 time_frame;         // seconds, frame number, light count, how many flashes
     GpuFlash flashes[PH_MAX_FLASHES];  // Short lights. They stop at walls, but objects cast no shadows in them.
     float4 pushes[PH_MAX_PUSHES];      // Things that part the grass: xyz the middle of its foot, w how wide it is, or 0 for none.
+    float4 brushes[PH_MAX_BRUSHES * 2];  // What makes cloth swing: the place and the push of cloth_brush() in cloth.h.
 };
 
 PH_SHARED_END

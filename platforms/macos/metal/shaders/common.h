@@ -39,6 +39,7 @@ inline float3 unpack_direction(uint p) { return octahedral_decode(unpack_snorm2x
 inline uint pack_direction(float3 d) { return pack_float_to_snorm2x16(octahedral_encode(d)); }
 inline uint pack_tangent(float3 d, uint side_bit) { return (pack_direction(d) & ~1u) | side_bit; }
 inline float tangent_side(uint p) { return p & 1 ? -1.f : 1.f; }
+inline float unpack_slack(uint p) { return float((p >> 1 & 15) | (p >> 16 & 15) << 4) / (p >> 20 & 1 ? -127.5f : 127.5f); }
 
 // A list of pictures that any surface can pick from.
 struct Picture {
@@ -117,7 +118,7 @@ inline float sun_visible_in(int c, float3 p, float3 n, float2x2 turn, depth2d_ar
     float4x4 m = f.shadow_matrix[c];
     float3 q = (m * float4(lifted, 1)).xyz;
     float2 uv = float2(q.x, -q.y) * 0.5f + 0.5f;
-    float to_uv = 1.f / (texel * 2048.f);
+    float to_uv = 1.f / (texel * float(map.get_width()));
     float range = 1.f / length(float3(m[0][2], m[1][2], m[2][2]));
     float bias = texel * 0.6f / range;
 

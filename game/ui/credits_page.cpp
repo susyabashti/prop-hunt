@@ -3,6 +3,7 @@
 #include <cmath>
 
 #include "ui/interface.h"
+#include "ui/spoken.h"
 
 namespace ph {
 
@@ -23,6 +24,7 @@ void Interface::credits_page() {
 
     const int group = int(std::find(groups.begin(), groups.end(), credits[size_t(now)].group) - groups.begin());
     int wanted = ui_.choice(Ui::id("credits-group"), 326, 155, 50, groups, group, 16);
+    ui_.name(Ui::id("credits-group"), "Group");
     bool stepped = false, turn_page = false;
     float y = 224;
     for (int i = 0; i < int(credits.size()); ++i) {
@@ -45,6 +47,11 @@ void Interface::credits_page() {
         const float w = p.text(c.in_short, r.right() - 21, y + 27 + move, kind);
         ui_.text_within(c.name, r.x + 21, y + 14 + move, r.w - 58 - w, display(21));
         ui_.text_within(c.use, r.x + 21, y + 39 + move, r.w - 58 - w, body(15, kMute, Font::kBody));
+        if (ui_.wants_words(Ui::id("credit", i))) {
+            std::string more = c.use + ". By " + c.by;
+            add_words(more, c.licence);
+            ui_.name(Ui::id("credit", i), c.name, more);
+        }
         y += 86;
     }
     ui_.rule(326, 730, 540);
@@ -92,13 +99,18 @@ void Interface::licence(const Credit& c, Rect r, bool turn_page) {
 
     const float most = max(t.height - page.h, 0.f);
     const Rect bar{r.right() - 18, page.y + 14, 8, page.h - 28};
-    const float turned = ui_.wheel(r);
+    const float turned = ui_.wheel(r), was = t.to;
     t.to -= turned;
     // Dragging the bar covers all of the text. The stick moves the text itself.
     const float moved = ui_.drag(Ui::id("licence-bar"), {bar.x - 8, page.y, 26, page.h}).y;
     t.to += moved * (ui_.device() == Device::kController ? 1 : t.height / page.h);
     if (turn_page) t.to = t.to >= most - 1 ? 0 : t.to + page.h - 3 * step;  // From the top again after the last one.
     t.to = clamp(t.to, 0.f, most);
+    if (turn_page) {  // The first press also reads it aloud, from the top. The next one ends that.
+        speak("", true);
+        if (was == 0)
+            for (const std::string& paragraph : c.text) speak(paragraph);
+    }
     if (ui_.calm || turned != 0 || moved != 0) t.at = t.to;
     else t.at += (t.to - t.at) * (1 - ph::exp(-18 * ui_.seconds()));
 

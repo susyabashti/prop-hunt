@@ -130,6 +130,20 @@ const Json& Looks::owner(std::string_view hunter) const {
     return listed ? listed : root_["hunters"][size_t(0)];
 }
 
+std::vector<std::string> Looks::hunters() const {
+    std::vector<std::string> all;
+    for (const Json& h : root_["hunters"].items) all.push_back(h["id"].text);
+    return all;
+}
+
+std::vector<std::string> Looks::kinds_of_gloves() const {
+    std::vector<std::string> all;
+    for (const Json& g : root_["gloves"].items) all.push_back(g["id"].text);
+    for (const Json& h : root_["hunters"].items)
+        if (const std::string& own = h["gloves"]["model"].text; std::find(all.begin(), all.end(), own) == all.end()) all.push_back(own);
+    return all;
+}
+
 Looks::Plan Looks::gloves(const SkinChoice& skin, std::string_view hunter) const {
     const Json &finish = named(root_["gloveSkins"], skin.id), &owner = this->owner(hunter);
     Plan out;
