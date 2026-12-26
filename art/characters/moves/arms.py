@@ -155,12 +155,12 @@ MOVING = {
 FAST = ("reload-fast", "reload-rush", "reload-race")  # The reloads for a fight. Not every weapon has all of them.
 BEHIND = turn(UP, 180)
 # Pistols that rest high, ready in front of the chest, and are reloaded in front of the face. rest: turn, place of the grip from the neck and chest.
-# rolled: a reload in which the pistol lies on its side, how many degrees less it does so than in the first-person view, and `off` for that one. All the way over
-# the left wrist would have to bend by a right angle.
+# tilt: how many degrees it is rolled over while the magazine goes in, so that the well looks at the hand that comes from the waist, as on film. `rolled` is for
+# a reload that the first-person view shows from further round, with an `off` of its own.
 # belt: where the left wrist is at the side of the waist, from the hips, where the fingers point there, the way from the first to the last, and the elbow.
 # off: how much lower and closer than in the first-person view they are reloaded, in metres: at the height of the chin others still see the face.
 HIGH = {"glock-18": dict(rest=((-4, 6, 0), (-0.030, -0.200, 0.430), (-8, -8)), off=(-0.100, -0.020), elbows=((0.35, -1, 0), (-0.35, -1, 0)), belt=((0.235, 0.150, -0.040), (-0.20, -0.95, 0.10), (0.15, -0.1, -1), (1.0, 0.1, -0.4)),
-                       rolled=("reload-rush", 30, (-0.160, 0)))}
+                       tilt=50, rolled=("reload-rush", (-0.160, 0)))}
 ASIDE = (-9, -18)  # The chest at the low ready.
 # Crouched, the stock stays at the shoulder, and the muzzle a little below where they look and over the knee ahead. The legs bow the chest, on one knee and
 # more on the move, so seen from there it points up. Turn of a long weapon, how far the elbows are off the body, and turn and place of a pistol.
@@ -186,7 +186,7 @@ class Weapon:
         self.drawn = {s: grasp(body, s, hold.hand(s)) for s in "lr"}
         self.size = body.hip / 0.987
         self.gun, self.blade, self.reach, self.slip = kind == "long", -36, 16, 0.0
-        self.id, self.fetched, self.meeting = os.path.basename(path or "")[:-4], {}, {}
+        self.id, self.fetched, self.meeting, self.brought = os.path.basename(path or "")[:-4], {}, {}, {}
         if kind in ("long", "pistol"):
             self.skin, self.solids = clasp.Hand(body, "l"), clear.pieces(path)
         if self.gun:  # The middle of the end of its stock.
@@ -293,7 +293,28 @@ class Weapon:
         (wrist0, D0), (wrist1, D1) = self.first, self.hands["l"]
         off = {n: np.degrees(np.linalg.norm(spin(D[n] @ D0[n].T))) for n in D}
         k = np.exp(-(off["hand_l"] / 18) ** 2 - (np.mean([a for n, a in off.items() if n != "hand_l"]) / 25) ** 2)
-        return wrist + k * (wrist1 - wrist0), {n: part_way(np.eye(3), D1[n] @ D0[n].T, k) @ d for n, d in D.items()}
+        wrist, D = wrist + k * (wrist1 - wrist0), {n: part_way(np.eye(3), D1[n] @ D0[n].T, k) @ d for n, d in D.items()}
+        return self.gripping(clip, t, wrist, D) if self.high else (wrist, D)
+
+    def gripping(self, clip, t, wrist, D):
+        """The hand of a clip that brings a new magazine: as long as it grips that as it did when it took it, it is this Hunter's own hand that is closed on it."""
+        fine, _, held, seen = self.fetches(clip)
+        if clip not in self.brought:
+            away = np.array([np.linalg.norm(p) for _, p in seen])
+            far = np.flatnonzero(held & (away > 0.13))
+            self.brought[clip] = None
+            if len(far):
+                j = far[len(far) // 3]
+                (R, p), (w0, d0) = seen[j], grasp(self.b, "l", self.h.hand("l", clip, fine[j]))
+                start = R.T @ (w0 - p), {n: R.T @ d for n, d in d0.items()}
+                self.brought[clip] = start, clasp.around(self.skin, self.solids["feed"], start)
+        j = int(np.argmin(np.abs(fine - t)))
+        if not self.brought[clip] or not held[j]:
+            return wrist, D
+        (R, p), ((w0, d0), (w1, d1)) = self.h.world(self.h.at[MOVING[self.id]["feed"]], clip, t), self.brought[clip]
+        off = {n: np.degrees(np.linalg.norm(spin(R.T @ D[n] @ d0[n].T))) for n in D}
+        k = np.exp(-(off["hand_l"] / 18) ** 2 - (np.mean([a for n, a in off.items() if n != "hand_l"]) / 25) ** 2 - (np.linalg.norm(R.T @ (wrist - p) - w0) / 0.03) ** 2)
+        return wrist + k * R @ (w1 - w0), {n: R @ part_way(np.eye(3), d1[n] @ d0[n].T, k) @ R.T @ d for n, d in D.items()}
 
     # Two hands.
 
@@ -694,13 +715,14 @@ class Weapon:
         shoulders(P, C, (10 + 4 * w - 16 * down, 2 + 5 * w + 9 * down), (5 + 5 * w, 2 + 6 * w))
         grip = h.socket("grip")
         V, v = h.weapon(clip, t)
-        clips, less, lower = self.high["rolled"]
-        off = np.array(self.high["off"], float)
+        off, (clips, lower) = np.array(self.high["off"], float), self.high["rolled"]
+        much = near(at["magazine-drop"], at["magazine-in"] + 0.03)
         if clip.startswith(clips):
-            much = near(at["magazine-drop"], at["magazine-in"] + 0.03)
             off += much * (np.array(lower) - off)
-            G = turn(V @ FRONT, -less * much)
-            V, v = G @ V, v + V @ grip - G @ V @ grip
+        ahead = V @ FRONT
+        level = unit(UP - ahead * (ahead @ UP))
+        G = turn(ahead, (self.high["tilt"] - np.degrees(np.arctan2(V @ UP @ np.cross(ahead, level), V @ UP @ level))) * much)
+        V, v = G @ V, v + V @ grip - G @ V @ grip
         R0, o0 = C @ look(*turned), b.place(P, "neck_01") + C @ np.asarray(place, float) * self.size
         R1, o1 = BEHIND @ V, eye + BEHIND @ (V @ grip + v) * self.size + UP * (off[0] + 0.010 * jolt) + FRONT * off[1]
         R = part_way(R0, R1, w)
@@ -724,7 +746,7 @@ class Weapon:
     def reaching(self, clip, t, soft=0.0):
         """How far the left hand is at the side of the waist. It is there well before the clip's `pouch`, while the old magazine falls, and leaves with the new one."""
         at = {e["name"]: e["time"] for e in self.h.clips[clip][1]["events"]}
-        off = min(at["pouch"] + 0.02, at["magazine-hook"] - 0.14)
+        off = min(at["pouch"] + 0.02, at["magazine-hook"] - 0.118)
         come = off - 0.08 - soft
         return ease(max(come - 0.22, 0.02), come, t) * (1 - ease(off, at["magazine-hook"] + 0.02 + soft, t))
 

@@ -26,7 +26,7 @@ import copy
 import math
 
 from roster import fast
-from roster.keys import OFFSCREEN, REST, VIEW, both, chambered, cocked, fetch, go_on, jump, let_go, near, on, runs, seen, settled
+from roster.keys import OFFSCREEN, REST, VIEW, both, chambered, cocked, fetch, go_on, gripped, jump, let_go, near, on, runs, seen, settled
 from roster.running import running
 
 
@@ -311,7 +311,7 @@ def glock():
     clips = {}
     source = {**deagle(), **fast.glock()}  # it has fast reloads of its own, three of them
     for name, clip in source.items():
-        clip = copy.deepcopy(clip)
+        clip = gripped(copy.deepcopy(clip))
         parts = clip.get("parts", {})
         parts.pop("hammer", None)
         parts.pop("safety", None)

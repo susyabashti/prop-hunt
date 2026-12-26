@@ -370,3 +370,17 @@ def closed(body, path, hold, start, kind, arms, cache=os.path.join(HERE, "build"
         out[s] = fits[s].solve()
     np.savez(kept, **{s: np.stack(list(out[s][1].values())) for s in sides}, **{s + "-wrist": out[s][0] for s in sides})
     return (out, fits) if tell else out
+
+
+def around(hand, solid, start, cache=os.path.join(HERE, "build", "holds")):
+    """The same for one hand round one loose thing, such as a magazine on its way to the weapon."""
+    key = hashlib.sha1(open(__file__, "rb").read())
+    for a in (solid.d, solid.at, hand.v, hand.w, start[0], *start[1].values()):
+        key.update(np.round(np.asarray(a, float), 4).tobytes())
+    kept = os.path.join(cache, f"around-{key.hexdigest()[:20]}.npz")
+    if not os.path.exists(kept):
+        os.makedirs(cache, exist_ok=True)
+        wrist, D = Fit(hand, [solid], start).solve()
+        np.savez(kept, wrist=wrist, D=np.stack([D[n] for n in hand.bones]))
+    q = np.load(kept)
+    return q["wrist"], dict(zip(hand.bones, q["D"]))
