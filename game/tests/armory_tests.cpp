@@ -69,6 +69,8 @@ void every_set_fits_together() {
                 CHECK(std::any_of(m->parts.begin(), m->parts.end(), [&](const ModelPart& p) { return p.name == name; }), "%s with %s has no %s", id, hunter, name);
             for (const char* clip : {"draw", "fire", "inspect"}) CHECK(m->find_clip(clip), "%s has no clip %s", id, clip);
             if (weapons[w].magazine > 0) CHECK(m->find_clip("reload"), "%s cannot be reloaded", id);
+            const Clip* show = m->find_clip("show");
+            CHECK(weapons[w].show > 0 ? show && abs(show->length - weapons[w].show) < 0.02f : !show, "%s opens up for %.2f s, its clip lasts %.2f", id, double(weapons[w].show), double(show ? show->length : 0));
             const bool gun = weapons[w].magazine > 0;
             for (const char* socket : {"socket-grip", "socket-muzzle", "socket-eject"}) CHECK((!gun && std::strcmp(socket, "socket-grip")) || m->find_node(socket) >= 0, "%s has no %s", id, socket);
 
@@ -89,13 +91,29 @@ void every_set_fits_together() {
 // looks at the weapon through the player's eye, at every moment of every clip, and counts the points that show one.
 void weapons_have_no_holes() {
     constexpr int kWide = 800, kHigh = 450;
+    constexpr float kFront = -0.02f;
+    std::vector<float> near(kWide * kHigh);
+    std::vector<uint8_t> hole(near.size());
+    const auto fill = [&](float3 a, float3 b, float3 c) {
+        const float area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+        if (abs(area) < 1e-6f) return;
+        const int x0 = int(max(0.f, min(a.x, min(b.x, c.x)))), x1 = int(min(float(kWide - 1), max(a.x, max(b.x, c.x))));
+        const int y0 = int(max(0.f, min(a.y, min(b.y, c.y)))), y1 = int(min(float(kHigh - 1), max(a.y, max(b.y, c.y))));
+        for (int y = y0; y <= y1; ++y)
+            for (int x = x0; x <= x1; ++x) {
+                const float px = float(x) + 0.5f - a.x, py = float(y) + 0.5f - a.y;
+                const float kb = (px * (c.y - a.y) - (c.x - a.x) * py) / area, kc = ((b.x - a.x) * py - px * (b.y - a.y)) / area;
+                if (kb < 0 || kc < 0 || kb + kc > 1) continue;
+                const float close = a.z + (b.z - a.z) * kb + (c.z - a.z) * kc;
+                const size_t k = size_t(y * kWide + x);
+                if (close > near[k]) near[k] = close, hole[k] = area > 0;
+            }
+    };
+    std::vector<float4x4> at;
+    std::vector<float3> points, cut;
     for (size_t w = 0; w < weapon_table().size(); ++w) {
         const auto m = held(int(w));
         const float zoom = float(kHigh) / 2 / std::tan(m->held_view * kPi / 360);
-        std::vector<float> near(kWide * kHigh);
-        std::vector<uint8_t> hole(near.size());
-        std::vector<float4x4> at;
-        std::vector<float3> seen;  // Where a point is on the screen, and how near.
         for (const Clip& clip : m->clips)
             for (float t = 0; t <= clip.length; t += 0.2f) {
                 Stance pose = Stance::rest(m->nodes);
@@ -105,29 +123,22 @@ void weapons_have_no_holes() {
                 std::fill(hole.begin(), hole.end(), uint8_t(0));
                 for (const ModelPart& p : m->parts) {
                     if (p.skin >= 0) continue;  // Gloves and sleeves bend.
-                    seen.clear();
+                    points.clear();
                     for (uint32_t i = 0; i < p.mesh.vertex_count; ++i) {
                         const GpuVertex& v = m->vertices[p.mesh.base_vertex + i];
-                        const float3 q = (at[size_t(p.node)] * float4(v.px, v.py, v.pz, 1)).xyz();
-                        const float close = q.z < -0.02f ? -1 / q.z : 0;
-                        seen.push_back({float(kWide) / 2 + q.x * close * zoom, float(kHigh) / 2 - q.y * close * zoom, close});
+                        points.push_back((at[size_t(p.node)] * float4(v.px, v.py, v.pz, 1)).xyz());
                     }
                     for (uint32_t i = 0; i < p.mesh.index_count; i += 3) {
-                        const uint32_t* corner = &m->indices[p.mesh.first_index + i];
-                        const float3 a = seen[corner[0]], b = seen[corner[1]], c = seen[corner[2]];
-                        const float area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
-                        if (a.z == 0 || b.z == 0 || c.z == 0 || abs(area) < 1e-6f) continue;
-                        const int x0 = std::max(0, int(min(a.x, min(b.x, c.x)))), x1 = std::min(kWide - 1, int(max(a.x, max(b.x, c.x))));
-                        const int y0 = std::max(0, int(min(a.y, min(b.y, c.y)))), y1 = std::min(kHigh - 1, int(max(a.y, max(b.y, c.y))));
-                        for (int y = y0; y <= y1; ++y)
-                            for (int x = x0; x <= x1; ++x) {
-                                const float px = float(x) + 0.5f - a.x, py = float(y) + 0.5f - a.y;
-                                const float kb = (px * (c.y - a.y) - (c.x - a.x) * py) / area, kc = ((b.x - a.x) * py - px * (b.y - a.y)) / area;
-                                if (kb < 0 || kc < 0 || kb + kc > 1) continue;
-                                const float close = a.z + (b.z - a.z) * kb + (c.z - a.z) * kc;
-                                const size_t k = size_t(y * kWide + x);
-                                if (close > near[k]) near[k] = close, hole[k] = area > 0;
-                            }
+                        // What is nearer to the eye than the picture begins is cut off, which leaves up to four corners.
+                        cut.clear();
+                        for (uint32_t k = 0; k < 3; ++k) {
+                            const uint32_t* corner = &m->indices[p.mesh.first_index + i];
+                            const float3 q = points[corner[k]], next = points[corner[(k + 1) % 3]];
+                            if (q.z < kFront) cut.push_back(q);
+                            if ((q.z < kFront) != (next.z < kFront)) cut.push_back(q + (next - q) * ((kFront - q.z) / (next.z - q.z)));
+                        }
+                        for (float3& q : cut) q = {float(kWide) / 2 - q.x / q.z * zoom, float(kHigh) / 2 + q.y / q.z * zoom, -1 / q.z};  // Where it is on the screen, and how near.
+                        for (size_t k = 2; k < cut.size(); ++k) fill(cut[0], cut[k - 1], cut[k]);
                     }
                 }
                 const auto holes = std::count(hole.begin(), hole.end(), uint8_t(1));

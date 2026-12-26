@@ -111,7 +111,7 @@ void Hands::act(const Event& e, const Actor& me) {
     const bool out = me.weapon().magazine > 0 && me.loaded[me.slot] == 0;
     switch (e.what) {
         case What::kDraw: empty_ = out, start("draw", 0, false); break;
-        case What::kInspect: start("inspect", 0.2f, true); break;
+        case What::kInspect: (e.amount && start("show", 0.2f, true)) || start("inspect", 0.2f, true); break;
         case What::kShot: shoot(out); break;
         case What::kSwing: shoot(false); break;
         case What::kReload: load(e.amount == 2 ? Load::kNextShell : e.amount == 1 ? Load::kEmpty : Load::kRoundLeft, int(e.seed)); break;
@@ -228,6 +228,7 @@ const std::vector<const ClipEvent*>& Hands::update(Scene& scene, const CameraPos
 
 void Hands::go(const Going& now, float seconds) {
     aim_ = now.aim;
+    if (!now.shows && clip()->name == "show") rest(0.25f);  // Cut short: the hands put it back together.
     if (now.runs || now.slide_for > 0) look_up();
     carry_.update(now, now.aim > 0 || !player_.finished() || since_shot_ < 0.35f, seconds);
 }
@@ -235,7 +236,7 @@ void Hands::go(const Going& now, float seconds) {
 void Hands::put_away(Scene& scene) { show_puppet(scene, puppet_, false); }
 
 void Hands::look_up() {
-    if (clip()->name == "inspect") rest(0.15f);
+    if (clip()->name == "inspect" || clip()->name == "show") rest(0.15f);
 }
 
 bool Hands::rests_at(std::string_view node, float4x4& at) const {

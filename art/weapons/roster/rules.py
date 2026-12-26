@@ -35,6 +35,8 @@ def differences(name, clips, rule):
             want += [(style, "end", clips[style]["length"], rule[field]), (style + "-start", "end", clips[style + "-start"]["length"], rule.get(field + "_start", 0))]
         if style + "-empty" in clips:
             want.append((style + "-empty", "ready", at(style + "-empty", "ready"), rule[field + "_empty"]))
+    if "show" in clips or rule.get("show"):
+        want.append(("show", "end", clips["show"]["length"] if "show" in clips else 0, rule.get("show", 0)))
     if "swing_hits_after" in rule:
         want.append(("fire", "hit", at("fire", "hit"), rule["swing_hits_after"]))
     out = [f"{name} {clip}: {what} at {t:.3f} s, the rules say {r:.3f}" for clip, what, t, r in want if abs(t - r) > SLACK]

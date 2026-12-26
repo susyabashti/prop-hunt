@@ -70,12 +70,12 @@ Making another weapon? Follow [Adding a weapon](../../docs/architecture/new-weap
   lie on something may stay open behind. Where one reaches past what it lies on, give it `back=True`. The game's
   `armory-models` test looks for such places in every clip.
 - Weapon, gloves and arms stay under 90,000 triangles together, the most the game allows in first
-  person. The M4A1-S in the Tinker's hands comes to 89,930, so nothing here can grow much.
+  person. The M4A1-S in the Tinker's hands comes to 89,150, so nothing here can grow much.
 
 | Weapon | Length | Triangles |
 | :--- | ---: | ---: |
 | MP5 | 699 mm | 32,176 |
-| M4A1-S | 909 mm | 62,836 |
+| M4A1-S | 909 mm | 62,056 |
 | AK-47 | 891 mm | 49,250 |
 | Remington 870 | 978 mm | 26,901 |
 | Desert Eagle | 272 mm | 16,562 |
@@ -133,6 +133,7 @@ was made for. Each clip's `extras` give its `length` and its `events`: `shot`, `
 | `fire-last` | The shot that empties the M4A1-S or Desert Eagle and leaves it open |
 | `reload-start`, `reload-end` | The shotgun, before the first shell for the tube and after the last |
 | `reload-fast`, `reload-rush` | Two faster ways to reload in a fight, equally long, each with the same endings as `reload` |
+| `show` | The M4A1-S so far: it opens up for a look inside, in `roster/show.py` |
 | `sprint`, `slide-down`, `slide`, `slide-up` | Running and sliding, every weapon. `sprint` and `slide` go round and round |
 | `sprint-raised` | The second way to run with a long gun, with the muzzle up. Round and round too |
 

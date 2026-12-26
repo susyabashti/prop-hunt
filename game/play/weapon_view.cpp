@@ -169,7 +169,7 @@ void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float
         if (bored_ > 0 && !wait) hands->look_up();
         bored_ = wait ? bored_ + seconds : 0;
         if (bored_ > kPatience && hands->inspect()) bored_ = 0.01f;
-        hands->go({.runs = run, .raised = raised, .stride = going_, .slide_for = me->slide_for, .aim = smoothstep(0, 1, me->aim)}, seconds);
+        hands->go({.runs = run, .raised = raised, .stride = going_, .slide_for = me->slide_for, .shows = me->showing, .aim = smoothstep(0, 1, me->aim)}, seconds);
         carry(scene, *hands, *me, camera, seconds);
     } else {
         lets_go_ = false;

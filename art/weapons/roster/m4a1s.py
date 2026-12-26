@@ -24,10 +24,11 @@ def m4a1s():
     a = [r * math.sin(t) for t in np.radians(np.linspace(-62, 44, 13)) if r * math.sin(t) < -3]
     edge = lambda y: (math.sqrt(r * r - y * y), y)
     lo = -2.6
+    flank = lambda y: (max(edge(y)[0], 10.8), y)   # The tube narrows again towards the seam: no further than its wall is thick.
 
     def side(x, hi=9.0):
         """One side of the outline, from below up to the port and from there to the top."""
-        return ([(11.3, seam(x)), (11.3, -15.6), *map(edge, a), edge(lo)],
+        return ([(11.3, seam(x)), (11.3, -15.6), *map(flank, a), edge(lo)],
                 [edge(hi), edge(min(r * .69, max(hi + .1, r * .62))), (10.7, 11.6), (10.7, top)])
 
     def upper(x, gap, port=None):
@@ -53,7 +54,7 @@ def m4a1s():
     w.add("body", *picatinny(X(955), X(1752), 31.0), group="upper")
     # raised frame around the port and the seam between the receivers
     for s in (1, -1):
-        w.add("body", side_plate(m((868, 446, .4), (1758, 446, .4), (1758, 456, .4), (868, 456, .4)), 11.3, .5, s, .3, sink=1), group="upper")
+        w.add("body", side_plate(m((868, 446, .4), (1758, 446, .4), (1758, 456, .4), (868, 456, .4)), 11.3, .5, s, .3, sink=1, back=True), group="upper")
     # forward assist: housing that grows out of the receiver, and its ribbed button
     ay, az = Y(384, 1000), 19.4
     def outside(part):
@@ -95,12 +96,12 @@ def m4a1s():
 
     # ---- lower receiver
     H = 11.4
-    low = m((900, 455, 1), (1760, 455, 2), (1764, 494, 5), (1716, 510, 5), (1712, 684, 1), (1402, 758, 1), (1400, 640, 1), (1395, 612, 1), (964, 612, 1), (960, 588, 10), (922, 548, 10), (862, 543, 4), (862, 470, 2))
+    low = m((900, 455, 1), (1760, 455, 2), (1764, 494, 5), (1716, 510, 5), (1712, 684, 1), (1392, 758, 1), (1390, 640, 1), (1388, 612, 1), (964, 612, 1), (960, 588, 10), (922, 548, 10), (862, 543, 4), (862, 470, 2))
     # Two walls, and between them the floors under three pockets: for the lock and the rear lug, for the magazine, for the front lug.
     under, y0 = PIN[1] - 7.6, PIVOT[1] - 6.4
     lock, lug0, lug1, well_back = -41.0, PIN[0] - 11, PIN[0] + 12, X(1398) - 4.6
     w.add("body", *(wall(low, 10.0, H, s) for s in (1, -1)), inside=ar15.facing_in)
-    w.add("body", block([(X(872), Y(456, 872)), (X(862), Y(470, 862), 2), (X(862), Y(543, 862), 4), (X(922), Y(548, 922), 10), (X(960), Y(588, 960), 10), (X(964), Y(612, 964), 1), (X(1395), Y(612, 1395), 1), (X(1400), Y(640, 1400), 1), (X(1402), Y(758, 1402), 1),
+    w.add("body", block([(X(900), Y(455, 900)), (X(862), Y(470, 862), 2), (X(862), Y(543, 862), 4), (X(922), Y(548, 922), 10), (X(960), Y(588, 960), 10), (X(964), Y(612, 964), 1), (X(1388), Y(612, 1388), 1), (X(1390), Y(640, 1390), 1), (X(1392), Y(758, 1392), 1),
                          (X(1712), Y(684, 1712), 1), (X(1716), Y(510, 1716), 5), (X(1763), y0 - .4, 1), (X(1763), y0), (PIVOT[0] - 5.9, y0), (PIVOT[0] - 5.9, seam(PIVOT[0]) - .4), (PIVOT[0] - 7.6, seam(PIVOT[0]) - .4), (PIVOT[0] - 7.6, -60), (X(1398) - 1, -60), (X(1398) - 1, seam(well_back) - .6),
                          (well_back, seam(well_back) - .6), (well_back, lock), (lug1, lock), (lug1, under), (lug0, under), (lug0, seam(lug0))], -10.0, 10.0, ends=(False, False)), inside=True)
     for s in (1, -1):
@@ -121,7 +122,7 @@ def m4a1s():
     for s in (1, -1):
         # reinforcing step at the back of the well
         w.add("body", side_plate(m((1406, 500, 2), (1462, 500, 4), (1452, 610, 3), (1440, 652, 5), (1428, 610, 3), (1406, 594, 3)), H, 2.4, s, 1.6))
-        w.add("body", side_plate(m((1716, 458, 2), (1758, 458, 3), (1758, 494, 5), (1716, 500, 3)), H, 1.2, s, .8))
+        w.add("body", side_plate(m((1716, 458, 2), (1758, 458, 3), (1758, 494, 5), (1716, 500, 3)), H, 1.2, s, .8, back=True))
         w.add("steel", rivet(X(1742), Y(476, 1742), H + 1, 5.0, s, 1.6))
         w.mark("ring", s, X(1190), Y(560, 1190), 2.0, depth=.25, width=.35)
     # right side: magazine button inside its fence, rear pin, selector end, pins
