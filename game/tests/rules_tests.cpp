@@ -646,6 +646,63 @@ void an_empty_gun_stays_open() {
     }
 }
 
+// Pressed once, a weapon is turned over. Pressed twice, it opens up, until a shot or a step puts an end to it.
+void a_weapon_opens_up_for_a_look() {
+    const auto start = [](Duel& d, const char* id) {
+        d.match.players()[0].loadout.weapon[0] = uint8_t(find_weapon(id));
+        give_weapons(d.h(), d.match.players()[0].loadout);
+        d.step(60);
+    };
+    const auto trial = [] { return Trial({{"draw", 0.4f, 0.3f, 0, 0}, {"inspect", 5, 4.7f, 0, 0}, {"show", 10.24f, 9.99f, 0, 0}, {"fire", 0.2f, 0, 0, 0}, {"reload", 2, 1.8f, 0, 0}}); };
+    const auto press = [](Duel& d, Trial& t, uint16_t button, int steps) {
+        d.in[0].buttons = button;
+        play(d, t, 1);
+        d.in[0].buttons = 0;
+        play(d, t, steps);
+    };
+    {
+        Duel d;
+        Trial t = trial();
+        start(d, "m4a1-s");
+        press(d, t, kInspect, 12);
+        CHECK(t.played.back() == "inspect" && !d.h().showing, "one press played: %s", t.list().c_str());
+        press(d, t, kInspect, 60);
+        CHECK(t.played.back() == "show" && d.h().showing, "two presses played: %s", t.list().c_str());
+        press(d, t, kInspect, 540);
+        CHECK(t.list().ends_with("inspect show") && d.h().showing && t.hands->clip()->name == "show", "a third press or ten seconds changed it: %s", t.list().c_str());
+        play(d, t, 60);
+        CHECK(!d.h().showing && d.h().inspect_for <= 0, "it never ends");
+        press(d, t, kInspect, 60);
+        press(d, t, kInspect, 60);
+        CHECK(t.list().ends_with("show inspect inspect"), "two slow presses played: %s", t.list().c_str());
+    }
+    for (const uint16_t button : {uint16_t(0), uint16_t(kJump), uint16_t(kFire), uint16_t(kReload)}) {
+        Duel d;
+        Trial t = trial();
+        start(d, "m4a1-s");
+        press(d, t, kFire, 30);
+        press(d, t, kInspect, 6);
+        press(d, t, kInspect, 90);
+        CHECK(d.h().showing, "it did not open up");
+        if (!button) d.in[0].set_move({0, 1});
+        d.in[0].buttons = button;
+        play(d, t, 2);
+        CHECK(!d.h().showing && d.h().inspect_for <= 0, "button %d does not cut it short", button);
+        if (button == kFire || button == kReload) CHECK(t.played.back() == (button == kFire ? "fire" : "reload"), "button %d played: %s", button, t.list().c_str());
+    }
+    // An empty weapon, and one that has nothing to show yet, are only turned over.
+    for (const char* id : {"m4a1-s", "remington-870"}) {
+        Duel d;
+        Trial t = trial();
+        start(d, id);
+        if (find_weapon(id) == find_weapon("m4a1-s")) d.h().loaded[0] = 0;
+        d.heard.clear();
+        press(d, t, kInspect, 6);
+        press(d, t, kInspect, 30);
+        CHECK(!d.h().showing && t.played.back() == "inspect", "%s played: %s", id, t.list().c_str());
+    }
+}
+
 void shots_hit_props_and_tell_them_apart() {
     Duel d;
     d.become("wine-barrel");
@@ -1036,6 +1093,7 @@ int main() {
     shotgun_loads_shell_by_shell();
     hands_load_shell_by_shell();
     an_empty_gun_stays_open();
+    a_weapon_opens_up_for_a_look();
     shots_hit_props_and_tell_them_apart();
     shots_look_back_in_time();
     form_changes_cost_charges_and_keep_damage();

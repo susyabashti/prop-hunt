@@ -16,6 +16,7 @@ const NamedPicture kPictures[] = {           // The first is in slot 1. The maps
     {"map-village-plaza.jpg", 1600, 1000},
     {"map-toy-workshop.jpg", 1600, 1000},
     {"map-harbor-tavern.jpg", 1600, 1000},
+    {"map-rats-kitchen.jpg", 1600, 1000},
     {"menu-plaza.jpg", 3840, 2400},
     {"weapon-mp5.webp", 1761, 699},
     {"weapon-m4a1-s.webp", 1768, 538},
@@ -53,14 +54,22 @@ const NamedPicture kPictures[] = {           // The first is in slot 1. The maps
     {"pair-maestro-gloves.webp", 1512, 1111},
     {"pair-shard-gloves.webp", 1498, 1104},
 };
-constexpr PictureId kFirstForm = 1 + PictureId(std::size(kPictures));  // The Props follow, in the order of form_table().
+constexpr PictureId kFirstForm = 1 + PictureId(std::size(kPictures));  // The Props of one map follow, in the order of form_table().
 
 // The Hunters with pictures of their gloves, which all have the same two sizes. See pictures_of_hunter.
 const char* const kPicturedHunters[] = {"marshal", "nonna", "tinker", "harbormaster", "strongman", "lookout", "gatecrasher", "detective"};
 const float2 kOwnPairSize = {1400, 1120}, kInHandSize = {1848, 1002};
 bool has_pictures(std::string_view hunter) { return std::find(std::begin(kPicturedHunters), std::end(kPicturedHunters), hunter) != std::end(kPicturedHunters); }
 // After the last Prop: the own pair, then every pair in hand, beginning with the own one again.
-PictureId own_pair() { return PictureId(kFirstForm + form_table().size()); }
+int most_forms() {
+    static const int most = [] {
+        int out = 0;
+        for (int m = 0; m < kMapCount; ++m) out = max(out, int(forms_of(MapId(m)).size()));
+        return out;
+    }();
+    return most;
+}
+PictureId own_pair() { return PictureId(kFirstForm + most_forms()); }
 PictureId in_hand(int glove) { return PictureId(own_pair() + 2 + glove); }
 
 // "weapon-" and "mp5" find "weapon-mp5.webp".
@@ -132,6 +141,25 @@ const Words kFormWords[] = {
     {"sailors-cap", "Sailor’s cap", "a sailor’s cap"},
     {"glass-float", "Glass float", "a glass float"},
     {"ship-in-a-bottle", "Ship in a bottle", "a ship in a bottle"},
+    {"soup-tin", "Tomato soup", "a tin of tomato soup"},
+    {"milk-carton", "Milk carton", "a carton of milk"},
+    {"teapot", "Teapot", "a teapot"},
+    {"biscuit-tin", "Biscuit tin", "a biscuit tin"},
+    {"egg-box", "Egg box", "a box of eggs"},
+    {"tea-caddy", "Tea caddy", "a tea caddy"},
+    {"mug", "Striped mug", "a striped mug"},
+    {"jam-jar", "Jam jar", "a jar of jam"},
+    {"salt-shaker", "Salt shaker", "a salt shaker"},
+    {"drink-can", "Orange pop", "a can of orange pop"},
+    {"yoghurt-pot", "Yoghurt pot", "a pot of yoghurt"},
+    {"dish-sponge", "Dish sponge", "a dish sponge"},
+    {"wine-cork", "Wine cork", "a wine cork"},
+    {"sugar-lump", "Sugar lump", "a sugar lump"},
+    {"bottle-caps", "Bottle caps", "a stack of bottle caps"},
+    {"matchbox", "Matchbox", "a matchbox"},
+    {"egg", "Egg", "an egg"},
+    {"cheese-wedge", "Cheese", "a wedge of cheese"},
+    {"walnut", "Walnut", "a walnut"},
 };
 
 struct FormInfo {
@@ -141,8 +169,9 @@ struct FormInfo {
 const std::vector<FormInfo>& form_infos() {
     static const std::vector<FormInfo> all = [] {
         std::vector<FormInfo> out;
+        int on_map[kMapCount] = {};
         for (const Form& f : form_table()) {
-            FormInfo i{PictureId(kFirstForm + out.size()), f.name, f.name};
+            FormInfo i{PictureId(kFirstForm + on_map[int(f.map)]++), f.name, f.name};
             for (const Words& w : kFormWords)
                 if (!std::strcmp(w.id, f.id)) i.name = w.name, i.sentence = w.sentence;
             out.push_back(i);
@@ -216,7 +245,6 @@ std::span<const PictureFile> picture_files() {
     static const std::vector<PictureFile> all = [] {
         std::vector<PictureFile> out = {{kHunterPlace, "hunter-place.jpg", 1800, 1125}, {kHunterPlaceSoft, "hunter-place-soft.jpg", 720, 450}};
         for (size_t i = 0; i < std::size(kPictures); ++i) out.push_back({PictureId(1 + i), kPictures[i].file, kPictures[i].width, kPictures[i].height});
-        for (size_t i = 0; i < form_table().size(); ++i) out.push_back({PictureId(kFirstForm + i), "form-" + std::string(form_table()[i].id) + ".png", 1, 1});
         return out;
     }();
     return all;
@@ -226,6 +254,11 @@ std::vector<PictureFile> pictures_of_hunter(std::string_view hunter) {
     const std::string id(hunter);
     std::vector<PictureFile> out = {{own_pair(), "pair-own-" + id + ".webp", kOwnPairSize.x, kOwnPairSize.y}};
     for (int g = -1; g < int(std::size(kGloves)); ++g) out.push_back({in_hand(g), "hands-" + id + "-" + (g < 0 ? "own" : kGloves[g].id) + ".webp", kInHandSize.x, kInHandSize.y});
+    return out;
+}
+std::vector<PictureFile> pictures_of_map(MapId map) {
+    std::vector<PictureFile> out;
+    for (int f : forms_of(map)) out.push_back({form_picture(f), "form-" + std::string(form_table()[size_t(f)].id) + ".png", 1, 1});
     return out;
 }
 PictureId map_picture(MapId map) { return PictureId(1 + int(map)); }
@@ -292,7 +325,8 @@ float4 fill_part(PictureId picture, float2 room) {
 const char* form_name(int form) { return form >= 0 && form < int(form_infos().size()) ? form_infos()[size_t(form)].name : "Prop"; }
 const char* form_with_article(int form) { return form >= 0 && form < int(form_infos().size()) ? form_infos()[size_t(form)].sentence : "a Prop"; }
 const char* map_about(MapId map) {
-    return map == MapId::kVillage ? "Rooftops, awnings and a fountain to circle" : map == MapId::kWorkshop ? "A sunlit attic full of gears and toys" : "Creaky piers over open water";
+    static const char* const words[kMapCount] = {"Rooftops, awnings and a fountain to circle", "A sunlit attic full of gears and toys", "Creaky piers over open water", "A kitchen as large as a town, for the very small"};
+    return words[int(map)];
 }
 
 const WeaponCard& weapon_card(int weapon) {

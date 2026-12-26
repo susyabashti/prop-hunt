@@ -49,7 +49,7 @@ void each_value(Settings& s, Profile& p, Use use) {
     use("reduce-motion", s.reduce_motion, 0, 1);
     use("solid-panels", s.solid_panels, 0, 1);
     use("read-aloud", s.read_aloud, 0, 1);
-    use("maps", p.maps, 1, 7);
+    use("maps", p.maps, 1, (1 << kMapCount) - 1);
     use("team-size", p.team_size, 4, 6);
 }
 
@@ -71,6 +71,7 @@ std::string to_text(const Settings& settings, const Profile& profile) {
         std::snprintf(line, sizeof line, "%s %g\n", name, double(value));
         out += line;
     });
+    out += "maps-known " + std::to_string(kMapCount) + "\n";
     const Bindings standard = standard_bindings();
     for (size_t a = 0; a < kActionCount; ++a) {
         const KeyPair &k = s.bindings[a], &was = standard[a];
@@ -94,6 +95,8 @@ std::string to_text(const Settings& settings, const Profile& profile) {
 }
 
 void read_text(std::string_view text, Settings& s, Profile& p) {
+    int known_maps = 3;  // How many maps the game had that wrote this. Before there was a fourth, it did not say.
+    bool saved_maps = false;
     while (!text.empty()) {
         std::string_view line = next(text, '\n');
         const std::string_view name = next(line, ' ');
@@ -104,6 +107,8 @@ void read_text(std::string_view text, Settings& s, Profile& p) {
             bool good = a >= 0 && a < int(kActionCount);
             for (int k : keys) good = good && k >= 0 && k < int(kKeyCount);
             if (good && !fixed(Action(a))) s.bindings[size_t(a)] = {Key(keys[0]), Key(keys[1]), Key(keys[2])};
+        } else if (name == "maps-known") {
+            known_maps = clamp(std::atoi(std::string(line).c_str()), 1, kMapCount);
         } else if (name == "hunter") {
             if (!line.empty() && line.size() <= 32) p.hunter = line;
         } else if (name == "carry") {
@@ -121,8 +126,11 @@ void read_text(std::string_view text, Settings& s, Profile& p) {
             each_value(s, p, [&](const char* known, auto& value, float low, float high) {
                 if (name == known) value = std::remove_reference_t<decltype(value)>(clamp(float(number), low, high));
             });
+            saved_maps |= name == "maps";
         }
     }
+    // Who wanted every map there was also wants the ones that came later.
+    if (const int all = (1 << known_maps) - 1; saved_maps && (p.maps & all) == all) p.maps |= uint8_t(((1 << kMapCount) - 1) & ~all);
 }
 
 }  // namespace ph

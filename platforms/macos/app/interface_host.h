@@ -6,6 +6,7 @@
 #include <atomic>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 
 #import "app/pad_rumble.h"
@@ -69,6 +70,7 @@ public:
 
 private:
     void load_pictures_of(const std::string& hunter);
+    void load_pictures_of(MapId map);
     void draw_hunter(id<MTLCommandBuffer> commands, uint32_t slot);
     void open_output();
     void play_sounds(const std::vector<Request>& asked, float seconds);
@@ -86,6 +88,7 @@ private:
     std::unique_ptr<HunterShow> hunter_show_;  // After the renderer, which it uses until it is gone.
     id<MTLTexture> hunter_picture_;
     std::string pictured_hunter_;              // Whose gloves and arms are loaded.
+    std::optional<MapId> pictured_map_;     // And whose Props.
     float2 pixels_;
     std::unique_ptr<SampleMatch> sample_;
     std::unique_ptr<MatchFlow> flow_;

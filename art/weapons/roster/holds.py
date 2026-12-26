@@ -32,6 +32,14 @@ FREE = {
     "open": {"thumb-metacarpal": (2, -6, 4), "thumb-phalanx-proximal": (6, 0, 0), "thumb-phalanx-distal": (10, 0, 0), "index-finger-phalanx-proximal": (14, -4, 0), "index-finger-phalanx-intermediate": (18, 0, 0), "middle-finger-phalanx-proximal": (18, 0, 0),
              "middle-finger-phalanx-intermediate": (22, 0, 0), "ring-finger-phalanx-proximal": (22, 2, 0), "ring-finger-phalanx-intermediate": (26, 0, 0), "pinky-finger-phalanx-proximal": (24, 6, 0),
              "pinky-finger-phalanx-intermediate": (28, 0, 0), "index-finger-phalanx-distal": (10, 0, 0), "middle-finger-phalanx-distal": (12, 0, 0), "ring-finger-phalanx-distal": (14, 0, 0), "pinky-finger-phalanx-distal": (14, 0, 0)},
+    "claw": {"thumb-metacarpal": (6, -12, 8), "thumb-phalanx-proximal": (12, 0, 0), "thumb-phalanx-distal": (18, 0, 0), "index-finger-phalanx-proximal": (26, -4, 0), "index-finger-phalanx-intermediate": (42, 0, 0),
+             "middle-finger-phalanx-proximal": (30, 0, 0), "middle-finger-phalanx-intermediate": (46, 0, 0), "ring-finger-phalanx-proximal": (34, 0, 0), "ring-finger-phalanx-intermediate": (48, 0, 0),
+             "pinky-finger-phalanx-proximal": (36, 5, 0), "pinky-finger-phalanx-intermediate": (48, 0, 0), "index-finger-phalanx-distal": (24, 0, 0), "middle-finger-phalanx-distal": (26, 0, 0),
+             "ring-finger-phalanx-distal": (26, 0, 0), "pinky-finger-phalanx-distal": (26, 0, 0)},
+    "hook": {"thumb-metacarpal": (10, -14, 10), "thumb-phalanx-proximal": (18, 0, 0), "thumb-phalanx-distal": (26, 0, 0), "index-finger-phalanx-proximal": (36, -3, 0), "index-finger-phalanx-intermediate": (56, 0, 0),
+             "middle-finger-phalanx-proximal": (42, 0, 0), "middle-finger-phalanx-intermediate": (60, 0, 0), "ring-finger-phalanx-proximal": (46, 0, 0), "ring-finger-phalanx-intermediate": (62, 0, 0),
+             "pinky-finger-phalanx-proximal": (48, 4, 0), "pinky-finger-phalanx-intermediate": (62, 0, 0), "index-finger-phalanx-distal": (30, 0, 0), "middle-finger-phalanx-distal": (32, 0, 0),
+             "ring-finger-phalanx-distal": (32, 0, 0), "pinky-finger-phalanx-distal": (32, 0, 0)},
     "curled": {"thumb-metacarpal": (12, -16, 12), "thumb-phalanx-proximal": (18, 0, 0), "thumb-phalanx-distal": (24, 0, 0), "index-finger-phalanx-proximal": (38, -2, 0), "index-finger-phalanx-intermediate": (52, 0, 0),
                "middle-finger-phalanx-proximal": (46, 0, 0), "middle-finger-phalanx-intermediate": (58, 0, 0), "ring-finger-phalanx-proximal": (52, 0, 0), "ring-finger-phalanx-intermediate": (60, 0, 0),
                "pinky-finger-phalanx-proximal": (54, 4, 0), "pinky-finger-phalanx-intermediate": (60, 0, 0), "index-finger-phalanx-distal": (28, 0, 0), "middle-finger-phalanx-distal": (30, 0, 0),
@@ -100,6 +108,8 @@ def seat(base=(0, -18, 0), lean=0.0, **k):
 
 # an open hand, for a slap
 FLAT = dict(index=(8, 10, 8), middle=(10, 12, 8), ring=(12, 14, 10), pinky=(14, 16, 12), thumb=(-6, 0, 0, 6, 8))
+# the same a little drawn in, for a blow with the heel of the hand
+STRIKE = dict(index=(14, 26, 16), middle=(16, 28, 18), ring=(20, 30, 20), pinky=(22, 30, 20), thumb=(0, -6, 6, 12, 14))
 FOUR = ("index", "middle", "ring", "pinky")
 NOWHERE = dict.fromkeys(("heel", "hollow", "knuckles", "web", *(f"{f}-{k}" for f in ("thumb", *FOUR) for k in ("root", "middle", "tip"))), 0)
 
@@ -215,6 +225,23 @@ HOLDS = {
                    "goals": dict(index=dict(to="magazine", shift=(3, -2, 44), within=4, facing=(0, -.1, -1), along=(-.1, .95, .2)), thumb=dict(to="magazine", shift=(12, -34, -26), within=8, facing=(-1, 0, 0), along=(0, .9, -.2)))},
         # the palm on the bolt catch, the fingers up along the receiver
         "slap": dict(hand="left", at="catch", shift=(4, 4, 0), rest=(-6, -18, 66), palm=(-1, .02, -.06), fingers=(-.05, .72, .69), pose=FLAT, stiff=FOUR, free=30, goals=dict(thumb=dict(to="catch", shift=(20, 24, -52), within=6, facing=(-1, 0, 0))), touch={**NOWHERE, "hollow": 1, "knuckles": .6, "heel": .6}),
+        # for a rifle that swings open: the palm on the left of the handguard, the fingers up over its top, the thumb towards the receiver
+        "swing": dict(hand="left", at="support", goes=(["upper", "handle", "suppressor", "front-sight", "assist", "cover", "charge", "bolt", "chambered"], [dict(pitch=35), dict(pitch=68)], (0, 173.4, -56.7)), shift=(31, 2, 8), rest=(0, -20, 78), palm=(-1, 0, 0), fingers=(-.2, .95, .1), free=25,
+                      goals=dict(thumb=dict(to="support", shift=(30, 6, -48), within=10, facing=(-1, 0, 0), along=(0, .25, -1))), pose=dict(thumb=(0, -10, 10, 8, 10)), touch=dict(web=0, heel=.2)),
+        # the right hand takes the head of the rear pin between its thumb and first finger
+        "pin": dict(hand="right", at="takedown", goes=(["takedown"], [dict(x=-10), dict(x=-20)]), held=dict(x=-90, y=60, z=-120, yaw=-20, pitch=12, roll=30), shift=(0, 0, 0), rest=(-14, -26, 124), palm=(.3, -.55, .75), fingers=(.8, .5, .3), free=40,
+                    goals=dict(thumb=dict(to="takedown", shift=(0, -4.6, -2.5), within=1.5, facing=(0, .9, .3)), index=dict(to="takedown", shift=(0, 4.8, 2), within=1.5, facing=(0, -.9, -.3))),
+                    pose=dict(index=(42, 40, 22), middle=(58, 62, 36), ring=(64, 68, 40), pinky=(66, 66, 40), thumb=(16, -18, 20, 22, 22)), touch={**NOWHERE, "thumb-tip": 1, "index-tip": 1}),
+        # the heel of a hand slams the rear pin out from the left, and in again from the right
+        "ram": dict(hand="left", at="takedown", shift=(25, 0, 0), rest=(-4, -22, 40), palm=(-1, 0, 0), fingers=(0, .55, .83), pose=STRIKE, stiff=(*FOUR, "thumb"), free=25, off=["handle"], touch={**NOWHERE, "heel": 1}),
+        "slam": dict(hand="right", at="takedown", goes=(["takedown"], [dict(x=-10), dict(x=-20)]), shift=(-20, 0, 0), rest=(-4, -22, 40), palm=(1, 0, 0), fingers=(0, .2, .98), pose=STRIKE, stiff=(*FOUR, "thumb"), free=25, touch={**NOWHERE, "heel": 1}),
+        # and hits the forward assist
+        "assist": dict(hand="right", at="takedown", goes=(["assist"], [dict(z=3)]), shift=(-9, 23, -33), rest=(-4, -22, 40), palm=(.15, 0, .99), fingers=(-.45, .88, -.1), pose=STRIKE, stiff=(*FOUR, "thumb"), free=30, touch={**NOWHERE, "heel": 1}),
+        # a whole fist round the handle, to tear it back
+        "yank": dict(hand="left", at="charge", goes=(["charge"], [dict(z=-45), dict(z=-88)]), held=dict(x=-78, y=36, z=-245, yaw=17, pitch=11, roll=-16, elbow=(-150, 60, -60)),
+                     shift=(12, 0, 6), rest=(-22, -13, 104), palm=(-.35, -.35, -.87), fingers=(-.75, .62, .1), free=35,
+                     goals={"index-middle": dict(to="charge", shift=(16, 2, 20), within=3, facing=(0, 0, -1)), "thumb": dict(to="charge", shift=(4, 2, -14), within=8, facing=(0, 0, 1))},
+                     pose=dict(index=(52, 74, 42), middle=(68, 92, 54), ring=(74, 96, 56), pinky=(74, 94, 54), thumb=(16, -18, 20, 26, 30)), stiff=("middle", "ring", "pinky"), touch={**NOWHERE, "index-middle": 1, "index-tip": .5, "thumb-tip": 1}),
         # the first finger round the front of the handle's left wing, where the latch is, the thumb behind it
         "charge": dict(hand="left", at="charge", goes=(["charge"], [dict(z=-45), dict(z=-88)]), held=dict(x=-78, y=36, z=-245, yaw=17, pitch=11, roll=-16, elbow=(-150, 60, -60)),
                        shift=(20, 0, 8), rest=(-24, -13, 112), palm=(-.25, -.1, -.95), fingers=(-.6, .75, .1), free=30,

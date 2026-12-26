@@ -1,6 +1,6 @@
 """Make the finished model of a map: python art/maps/finish/make.py village SHEETS [OUT]
 
-SHEETS is the folder that sheets.py filled. Everything is sorted into squares of 8 metres on each storey, with one
+SHEETS is the folder that sheets.py filled. Everything is sorted into squares on each storey, with one
 piece for each material in a square, so that the game can skip what is out of view. Wheels that turn are apart.
 """
 import importlib
@@ -17,12 +17,13 @@ sys.path[:0] = [HERE, os.path.dirname(HERE)]
 import puddles  # noqa: E402
 from glb import Glb  # noqa: E402
 
-FINISH = dict(village="plaza", workshop="attic", harbor="pier")
-STOREYS = dict(village=(-.36, 3.04), workshop=(-.36, 3.04), harbor=(-.36, 3.04))
-SQUARE = 8.0
+FINISH = dict(village="plaza", workshop="attic", harbor="pier", kitchen="scullery")
+STOREYS = dict(village=(-.36, 3.04), workshop=(-.36, 3.04), harbor=(-.36, 3.04), kitchen=(4.9, 12.7))
+SQUARE = dict(kitchen=14.0)  # Metres, 8 where nothing is said. The kitchen is one large room, seen as a whole.
 SHINY = {"plaster:ice": .22, "sand:wet": .09}  # How rough these are, as a part of what their sheet says.
 CUTOUTS = dict(foliage=.45, net=.3)  # Sheets with holes, and how solid a dot must be to be drawn.
-SHEETS = ("cobbles", "flags", "masonry", "brick", "planks", "boards", "paving", "plaster", "details", "toys", "metal", "fabric", "stone", "clay", "cloth", "foliage", "siding", "pier", "sand", "wharf", "net")
+SHEETS = ("cobbles", "flags", "masonry", "brick", "planks", "boards", "paving", "plaster", "details", "toys", "metal", "fabric", "stone", "clay", "cloth", "foliage", "siding", "pier", "sand", "wharf", "net",
+          "linodark", "linolight", "inox", "frost", "oakwood", "cherrywood", "paint", "wallpaper", "enamel", "cardboard", "corkboard", "weave", "prints")
 
 
 def linear(c):
@@ -34,11 +35,27 @@ PLASTER = linear("#efe3cc")
 WALLS = dict(cream="#ead9b8", rose="#dfae96", ochre="#dfae74", apricot="#e8c294", tan="#dcc49c", sage="#b9c0a0", blue="#a9bcc0")
 TINTS = {"cobbles": (1.10, 1.03, .95), "cobbles:dark": (.80, .76, .74), "planks:dark": (.62, .52, .46), "planks:warm": (.95, .84, .74),
          "paving:warm": (1.04, .98, .90), "pier:warm": (1.10, 1.0, .88), "plaster:ice": (.62, .98, 1.16), "sand:wet": (.42, .45, .46), **{"plaster:" + k: linear(c) / PLASTER for k, c in WALLS.items()}}
+WHITES = {  # The kitchen's paint, enamel and cloth are drawn white and coloured here.
+    "enamel": dict(red="#c22d22", chilli="#a83a24", sun="#eeb530", sky="#5aa6c9", leaf="#2f7a3f", blue="#1f4f9e", cream="#f4eedd", sage="#a9bd9c", ice="#dff1f4", grey="#7c8285", night="#23262b", iron="#1c1b1b", clay="#c26a42", ember="#a85a1e"),
+    "paint": dict(sun="#eec03c"),
+    "weave": dict(blue="#2f58b4", red="#b8322a", sun="#e2a93b", sage="#9fb294", cream="#f1e8d2", velvet="#8e1c28", oxblood="#8f2a22", navy="#2f4f7a", rust="#a83a24", moss="#3f6b45", brick="#b3452c")}
+TINTS |= {f"{sheet}:{name}": linear(c) / .82 for sheet, row in WHITES.items() for name, c in row.items()}
+TINTS |= {"plaster:" + k: linear(c) / PLASTER for k, c in dict(mint="#b3c49a", white="#efeade", dusty="#a89f8f", mortar="#8d8577", brick="#9c4f38").items()}
+TINTS |= {"plaster:brick dark": linear("#7c3d2d") / PLASTER, "plaster:brick pale": linear("#b0664a") / PLASTER,
+          "oakwood:raw": (.84, 1.04, 2.9), "oakwood:board": (.98, .96, 1.25), "oakwood:match": (1.18, 1.22, 2.0), "oakwood:pink": (.98, .62, .95), "oakwood:inside": (.80, .80, 1.05), "oakwood:seam": (.34, .29, .24),
+          "cherrywood:seam": (.36, .30, .28), "cherrywood:inside": (.70, .68, .66), "inox:brass": (1.35, .92, .36), "inox:copper": (1.30, .58, .36), "inox:dark": (.30, .30, .32), "inox:seam": (.25, .25, .27),
+          "frost:snow": (3.2, 1.45, 1.35), "cardboard:white": (1.55, 1.85, 2.5), "cardboard:edge": (.78, .74, .70)}
+SHINY |= {"frost:snow": 1.4, "oakwood:raw": 1.7, "plaster:brick": 1.0}
 PLAIN = {  # Colour, roughness, metal, and light given off.
     "glow": ("#ffcf86", .5, 0, ("#ffae4a", 5.0)), "pane": ("#2f4a63", .10, 0, None), "ember": ("#5a1e0c", .9, 0, ("#ff5a14", 3.0)), "flame": ("#ffb04a", .8, 0, ("#ff9430", 7.0)),
     "soot": ("#2b2522", .95, 0, None), "soil": ("#5b3f2c", .95, 0, None), "linen": ("#eee4cf", .9, 0, None), "crust": ("#c98a45", .75, 0, None), "cutwood": ("#d2a873", .85, 0, None),
     "leafcore": ("#38502a", .9, 0, None), "dial": ("#efe2c4", .35, 0, None), "water": ("#3f8a8e", .04, 0, None), "sea": ("#2f7288", .16, 0, None), "crushed ice": ("#dcebee", .35, 0, None),
-    "far:land": ("#8d8a5e", .95, 0, None), "far:roof": ("#bd7a58", .9, 0, None), "far:hill": ("#8f9a80", 1, 0, None), "far:haze": ("#a3adad", 1, 0, None)}
+    "far:land": ("#8d8a5e", .95, 0, None), "far:roof": ("#bd7a58", .9, 0, None), "far:hill": ("#8f9a80", 1, 0, None), "far:haze": ("#a3adad", 1, 0, None),
+    "glow:cold": ("#e8fbff", .4, 0, ("#a9e6ff", 5.0)), "glow:red": ("#ff6a50", .4, 0, ("#ff3a22", 4.0)), "glow:green": ("#8cff9a", .4, 0, ("#3adf5a", 3.0)), "glow:blue": ("#8fc0ff", .4, 0, ("#3f86ff", 4.0)),
+    "daylight": ("#fff6e4", .5, 0, ("#fff1d6", 5.0)), "hot": ("#7a2412", .8, 0, ("#ff4a10", 3.5)), "hotter": ("#3a1a14", .7, 0, ("#ff3a0c", .55)), "ice": ("#d9f3f8", .12, 0, None), "foam": ("#f4fafa", .35, 0, None),
+    "sauce": ("#a3271a", .25, 0, None), "butter": ("#f2d06a", .45, 0, None), "lentils": ("#c9702e", .7, 0, None), "newsprint": ("#cfc8b5", .95, 0, None), "tape": ("#c99a52", .25, 0, None), "straw": ("#d9b56a", .85, 0, None), "basil": ("#4e8a34", .5, 0, None),
+    "far:sand": ("#d59a66", 1, 0, None), "far:stone": ("#cdb396", .9, 0, None), "far:mesa": ("#a9482e", 1, 0, None), "far:mesa light": ("#c4633f", 1, 0, None), "far:fence": ("#e3d3b8", .9, 0, None),
+    "far:cactus": ("#5f8248", .9, 0, None), "far:brush": ("#8a8a4c", 1, 0, None)}
 
 
 def materials(g, sheets, used, wet):
@@ -87,11 +104,12 @@ def all_the_way_round(turn, back):
 def main(name, sheets, out):
     f = importlib.import_module(FINISH[name]).build(importlib.import_module(name).build())
     low, up = STOREYS[name]
+    side = SQUARE.get(name, 8.0)
     groups = defaultdict(list)
     for (mat, p, n, uv, t), slack in zip(f.mesh.pieces(), f.mesh.slacks()):
         mid = (p.min(0) + p.max(0)) / 2
         far = abs(mid[0]) > 27 or mid[2] > 21 or mid[2] < -24
-        square = ("far", 0, 0) if far else (int(mid[1] > low) + int(mid[1] > up), int((mid[0] + 60) // SQUARE), int((mid[2] + 60) // SQUARE))
+        square = ("far", 0, 0) if far else (int(mid[1] > low) + int(mid[1] > up), int((mid[0] + 60) // side), int((mid[2] + 60) // side))
         floor = 0.0
         if mat == "Grass":  # The game bends grass by its height above the ground, so its own zero lies on its floor.
             floor = round(float(p[:, 1].min()) + .004, 2)

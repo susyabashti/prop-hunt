@@ -667,6 +667,32 @@ void test_match_sounds() {
             for (int i = 0; i < 40; ++i) s.frame();
         }
 
+    // A weapon that opens up is heard to the end, unless whoever holds it goes away.
+    for (int gun = 0; gun < int(weapon_table().size()); ++gun)
+        for (const bool goes : {false, true}) {
+            const Weapon& w = weapon_table()[size_t(gun)];
+            if (w.show <= 0) continue;
+            style = 0;
+            play(What::kInspect, gun, 1);
+            s.frame();
+            const int moves = voices.waiting();
+            for (int i = 1; i < int(w.show * (goes ? 20 : 60)); ++i) s.frame();
+            CHECK(moves > 8 && (voices.waiting() == 0) != goes, "%s opens up with %d sounds, %d of them late", w.id, moves, voices.waiting());
+            if (!goes) continue;
+            s.hunters = {{.player = 5, .at = {2, 0, 0}, .speed = 2}};
+            s.frame();
+            CHECK(voices.waiting() == 0, "%s goes on for %d sounds on the way", w.id, voices.waiting());
+            // What the hands do after that is heard on the way too.
+            s.hunters[0].speed = 0;
+            play(What::kInspect, gun, 1), play(What::kShot, gun, 0), play(What::kReload, gun, 0);
+            s.frame();
+            s.hunters[0].speed = 2;
+            s.frame();
+            CHECK(voices.waiting() > 1, "%s is reloaded on the way with %d sounds", w.id, voices.waiting());
+            for (int i = 0; i < int(w.reload * 60); ++i) s.frame();
+            s.hunters = {};
+        }
+
     for (int i = 0; i < 60; ++i) s.frame();  // Until the last reload has rung out.
     CHECK(voices.in_the_world() == 0, "%d sounds a second after the last reload", voices.in_the_world());
 

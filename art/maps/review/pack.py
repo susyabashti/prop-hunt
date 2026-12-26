@@ -107,6 +107,18 @@ def filled(words):
       </article>"""
     say = {k: html.escape(v) for k, v in words["page"].items() if k != "questions"}
     say["questions"] = "\n".join(f"        <li>{html.escape(q)}</li>" for q in words["page"]["questions"])
+    say.setdefault("lookHeading", "The look you approved goes on top")
+    shots = "\n".join(f'      <figure><img src="img/{s["img"]}.webp" alt="{html.escape(s["alt"])}" width="1600" height="900" loading="lazy"><figcaption>{html.escape(s["says"])}</figcaption></figure>' for s in words.get("gallery", []))
+    say["gallery"] = f"""<section>
+  <div class="wrap">
+    <h2>{say.get("galleryHeading", "")}</h2>
+    <p class="lead">{say.get("galleryLead", "")}</p>
+    <div class="shots">
+{shots}
+    </div>
+  </div>
+</section>
+""" if shots else ""
     say["levels"] = "\n".join(level.format(**{k: html.escape(v) for k, v in l.items()}) for l in words["levels"])
     return re.sub(r"\{\{(\w+)\}\}", lambda m: say[m[1]], open(os.path.join(HERE, "index.html")).read())
 

@@ -16,6 +16,7 @@ struct Going {
     bool raised = false;  // This run is the one with the muzzle up. Changes between runs or in a slide, not on the way.
     float stride = 0;     // How much of a stride has gone by since the left foot met the ground, from 0 to 1.
     float slide_for = 0;  // Seconds since a slide began. 0 when there is none.
+    bool shows = false;   // The weapon is opened up for a look inside.
     float aim = 0;        // 1 looks down the sights, and then the weapon is where the sights want it.
 };
 

@@ -140,6 +140,33 @@ takes the short way through the gun.
 > **Glock-18.** `deagle()` in both files without `hammer` and `safety`; `recoil` about the wrists as there, with a
 > push of 3.6 m/s instead of 5.6. The slide goes back about 40 mm: measure it on the film.
 
+### The show inspection
+
+Pressing inspect twice plays the clip `show`: the gun is opened up the way the real one comes apart. It is an extra. `inspect`,
+on one press, stays as it is. The M4A1-S in `roster/show.py` is the one the owner approved, after turning down a careful
+version of the same moves. Start from it, and make it like this:
+
+1. **Look up how the real gun comes apart**, from its manual and from film, and write down each step and which hand does it.
+   Never carry a step over from another gun: a Glock's slide comes off forward, a Desert Eagle loses its barrel first.
+   What does not open, such as the karambit, is spun and tossed instead.
+2. **Give the model its inside**: what is seen once it is open, with `inside=True`, and the open places in `w.opened`, or they are
+   baked black. Walls need a thickness everywhere. `armory-models` counts every hole. `roster/ar15.py` has the parts of an AR-15.
+3. **Handle it like a soldier who has done it a thousand times.** Never like someone presenting it:
+   - A throw from one pose to the next takes 0.2 to 0.35 s: a short swing back, too far, and back (`thrown()`). Then 0.5 to
+     0.9 s of rest in which there is something to see. Then the next.
+   - In those rests the gun is steep, rolled over and large in the picture, never level and small in the middle.
+   - The next hand sets off before the last one is done. No hand waits in the air, and the gun never holds still for one.
+   - The whole hand grabs, the heel of the hand strikes. No fingertips. On their way hands are half closed (`claw`, `hook`), never
+     spread. New holds go into `holds.py`: see `ram`, `slam`, `assist` and `yank`.
+   - A round is seen at least once.
+   - `hard=2.2` makes every event a blow, and adds the node `head`, with which the camera jolts.
+4. **The hand that strikes hides the gun** if it comes from the player's side. Move the gun aside for that moment.
+5. `clear.py <gun>:show`, a sheet of frames every 0.05 s wherever a hand moves, then the film.
+6. Put its length into `.show` in `game/sim/weapons.cpp`, and its events into `s.show` in `match_sounds.cpp`. Pins and
+   catches sound as heavy as the bolt: `STRUCK` in `art/audio/handling.py`.
+
+Eight to eleven seconds in all. The owner sees a film with sound before it is merged.
+
 ## 6. The game's own lists
 
 | File | What to add | Glock-18 |
@@ -222,6 +249,7 @@ names stay is settled before the game is sold, so keep the name in `kWeapons` an
 | Holes showed where a plate reached past what it lay on | `back=True` |
 | A hold was solved again and approved fingers moved | Name the gun or `gun:hold` for `grips.py` |
 | Two copies of the sources, one old | One worktree. Clips are baked from what is committed |
+| The first show inspection was handled with care, like something in a shop window | Rough, fast, with the whole hand: see "The show inspection" |
 | Questions about a look without a picture | A film or picture with every question |
 
 If the same check fails three times in a row, stop turning numbers. Look at the picture, go back to the reference, or ask.

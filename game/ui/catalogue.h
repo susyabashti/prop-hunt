@@ -22,8 +22,10 @@ std::span<const PictureFile> picture_files();
 // The pictures of gloves that show one Hunter: their own pair, and every pair around a weapon with their arms. Only the
 // chosen Hunter's are ever on show, so they take the slots of the one before. Empty for a Hunter without any.
 std::vector<PictureFile> pictures_of_hunter(std::string_view hunter);
+// The Props of one map. Every map puts its own in the same slots, so those of the map being played have to be loaded.
+std::vector<PictureFile> pictures_of_map(MapId map);
 constexpr PictureId kNoPicture = 0;
-constexpr PictureId kMenuPicture = 4;  // The village plaza behind the menus.
+constexpr PictureId kMenuPicture = 1 + kMapCount;  // The village plaza behind the menus.
 // For choosing a Hunter. These count back from the last slot.
 constexpr PictureId kHunterOnShow = PH_UI_PICTURE_SLOTS - 1;    // As large as the screen, and drawn anew for every frame. See play/hunter_stage.h.
 constexpr PictureId kHunterFaces = PH_UI_PICTURE_SLOTS - 2, kHunterGloves = PH_UI_PICTURE_SLOTS - 3;  // One of each Hunter, all in one picture.

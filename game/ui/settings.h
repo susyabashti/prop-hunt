@@ -59,7 +59,7 @@ struct Profile {
     int gloves = -1;                 // -1 is the Hunter's own pair.
     float glove_wear = 0;
     std::string hunter = "marshal";  // Who you are when you hunt: an id from content/characters/hunters.json.
-    uint8_t maps = 0b111;            // Wanted maps, one bit each.
+    uint8_t maps = 0b1111;           // Wanted maps, one bit each.
     int team_size = 6;
 };
 

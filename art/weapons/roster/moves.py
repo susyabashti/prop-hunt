@@ -25,7 +25,7 @@ match rules put it, and clips.py checks that. The clips for running and sliding 
 import copy
 import math
 
-from roster import fast
+from roster import fast, show
 from roster.keys import OFFSCREEN, REST, VIEW, both, chambered, cocked, fetch, go_on, gripped, jump, let_go, near, on, runs, seen, settled
 from roster.running import running
 
@@ -143,7 +143,7 @@ def m4a1s():
     shot, last = (fire(dict(bolt=[(0, {}), (.008, {}), (.038, OPEN), *home], trigger=trigger, **more), dict(trigger=(0, 146, -170)), length=.24)
                   for home, more in (([(.047, OPEN), (.082, dict(z=0))], {}), ([(.24, OPEN)], {"bolt-catch": [(0, {}), (.036, {}), (.050, dict(x=1.4))]})))
     last["events"].append((.05, "bolt-lock"))
-    return {**reloads, **fast.m4a1s(), "fire": shot, "fire-last": last, "draw": draw(.45), "inspect": inspect(far=-170)}
+    return {**reloads, **fast.m4a1s(), "fire": shot, "fire-last": last, "draw": draw(.45), "inspect": inspect(far=-170), "show": show.rifle("m4a1-s", grip=(0, 91.1, -238.5), pin=(-13.4, 174.3, -231.5), pivot=(0, 173.4, -56.7))}
 
 
 def mp5():

@@ -12,6 +12,9 @@
 
 namespace ph {
 
+struct Handling;
+struct Sounding;
+
 // How a Hunter gets along.
 struct OnFoot {
     int player = 0;
@@ -61,6 +64,10 @@ private:
     void go_down(const MatchMoment& now, const Event& e, const std::string& ground);
     void slides(const MatchMoment& now, float seconds);
     void reload(const MatchMoment& now, const Event& e);
+    void inspect(const MatchMoment& now, const Event& e);
+    void hands_stop(int player);
+    void cut_short(const MatchMoment& now, float seconds);
+    void handle(const MatchMoment& now, const Event& e, const Sounding& w, std::span<const Handling> moves, float louder, float pace);
     void own_or_at(const MatchMoment& now, const Event& e, const std::string& id, How how = {});
     void whistles();
     void clocks(const MatchMoment& now);
@@ -90,6 +97,7 @@ private:
         float since = -1;            // Seconds, or -1 when not sliding.
         bool goes_on = false;        // In this frame.
     } sliders_[33];
+    float shows_[33] = {};           // Seconds left of what each one's weapon will be heard doing while it is opened up.
     int best_hit_ = -1;              // The best answer to my shots in this frame.
     float3 best_at_;
     int impacts_ = 0;                // In this frame.
