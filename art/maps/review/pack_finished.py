@@ -72,16 +72,29 @@ def apart(path, prefix, folder, most):
     return base64.b64encode(gzip.compress(whole, 9)).decode()
 
 
-def only(path, to, far):
-    """The same model with nothing but its far pieces, or without them."""
+def only(path, to, kind):
+    """The same model with nothing but its "far" pieces, its "loose" cloth, its "wheel"s, or its "near" rest."""
     raw = open(path, "rb").read()
     length = struct.unpack_from("<I", raw, 12)[0]
     doc = json.loads(raw[20:20 + length])
-    doc["scenes"][0]["nodes"] = [i for i in doc["scenes"][0]["nodes"] if (" far" in doc["nodes"][i]["name"]) == far]
+    nodes = [i for i, n in enumerate(doc["nodes"]) if next((k for k in ("far", "loose", "wheel") if k in n["name"].split()), "near") == kind]
+    if not nodes:
+        return False
+    # gltfpack packs every shape in the file, also those that nothing uses.
+    shapes = sorted({doc["nodes"][i]["mesh"] for i in nodes})
+    doc["nodes"] = [{**doc["nodes"][i], "mesh": shapes.index(doc["nodes"][i]["mesh"])} for i in nodes]
+    doc["meshes"] = [doc["meshes"][i] for i in shapes]
+    doc["scenes"][0]["nodes"] = list(range(len(nodes)))
+    turns = [t for t in doc.pop("animations", []) if t["channels"][0]["target"]["node"] in nodes]
+    for t in turns:
+        t["channels"][0]["target"]["node"] = nodes.index(t["channels"][0]["target"]["node"])
+    if turns:
+        doc["animations"] = turns
     text = json.dumps(doc, separators=(",", ":")).encode()
     text += b" " * (-len(text) % 4)
     with open(to, "wb") as f:
         f.write(struct.pack("<4sII", b"glTF", 2, 20 + len(text) + len(raw) - 20 - length) + struct.pack("<I4s", len(text), b"JSON") + text + raw[20 + length:])
+    return True
 
 
 def light_prop(job):
@@ -115,18 +128,22 @@ def main(name, model, build, out):
     with tempfile.TemporaryDirectory() as tmp:
         # What is far away is packed on its own, so that its size does not cost what is near its precision.
         parts = {}
-        for part, far in (("near", False), ("far", True)):
+        for part in ("near", "far", "loose", "wheel"):
             half, packed = os.path.join(tmp, part + ".glb"), os.path.join(tmp, part + "-packed.glb")
-            only(model, half, far)
-            subprocess.run(["gltfpack", "-i", half, "-o", packed, "-km", "-vp", "16", "-vt", "14"], check=True, stdout=subprocess.DEVNULL)
+            if not only(model, half, part):
+                continue
+            # gltfpack drops what it does not know, such as how loose each corner of a cloth hangs, and rounds turning off.
+            squeeze = ["gltf-transform", "prune", half, packed, "--keep-attributes", "true"] if part in ("loose", "wheel") else ["gltfpack", "-i", half, "-o", packed, "-km", "-vp", "16", "-vt", "14"]
+            subprocess.run(squeeze, check=True, stdout=subprocess.DEVNULL)
             parts[part] = apart(packed, f"{name}-{part}", out, 1024)
+        parts["cloth"] = "".join(line for line in open(os.path.join(ROOT, "game", "render", "cloth.h")) if not line.startswith(("#pragma", "#include", "PH_SHARED")))
         json.dump(parts, open(os.path.join(out, name + "-model.json"), "w"))
         folder = os.path.join(ROOT, "content", "props", name)
         props = json.load(open(os.path.join(folder, "props.json")))["props"]
         with ThreadPoolExecutor(3) as pool:
             small = list(pool.map(light_prop, [(os.path.join(folder, p["model"]), os.path.join(tmp, p["id"] + ".glb")) for p in props]))
         json.dump({p["id"]: apart(s, p["id"], out, 512) for p, s in zip(props, small)}, open(os.path.join(out, name + "-things.json"), "w"))
-    for file in ("styles.css", "finished.js", "walk.js"):
+    for file in ("styles.css", "finished.js", "walk.js", "cloth.js"):
         shutil.copy(os.path.join(HERE, file), out)
     pack.pack_three(os.path.join(out, "lib"))
     total = sum(os.path.getsize(os.path.join(b, f)) for b, _, fs in os.walk(out) for f in fs)

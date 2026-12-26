@@ -4,7 +4,7 @@
   "about": "A sunny Mediterranean village square with plastered houses, tiled roofs, painted shutters, a stone fountain, market stalls, a tavern, a wine cellar and a lane by the sea",
   "place": "the village",
   "heading": "The village plaza",
-  "intro": "Map 1 in its finished look, on the layout you approved.",
+  "intro": "Map 1 in its finished look. New: the cloth moves. Awnings, stall roofs and washing sway in the wind, and the tavern has two banners.",
   "gameLead": "Taken from the real game. This map is fast enough there for 120 frames a second. Indoors, the picture brightens to suit the room you are in.",
   "shotsLead": "These pictures use the light of the art book you approved, so you can see every room.",
   "lookAlt": "The approved village: plastered houses with tiled roofs, painted shutters and a stone fountain on round cobbles",
@@ -20,6 +20,7 @@
   [3.5, 3.0, 11.5, 10.6, -3.0, -0.35]
  ],
  "stands": [
+  {"name": "Banners", "at": [-7.4, 0, 4.4], "yaw": 0.49, "pitch": 0.6},
   {"name": "Square", "at": [8.8, 0, 1.6], "yaw": 1.07},
   {"name": "Tavern", "at": [-11.2, 0, 4.4], "yaw": 1.15},
   {"name": "Rooftops", "at": [-11.0, 3.4, -12.4], "yaw": -1.75, "pitch": -0.06},

@@ -27,24 +27,26 @@ class Surfaces:
         """`look(solid, axis, sign, middle)` names the material of a piece of a face, or None to leave it out.
 
         `cuts` are places on X and Z where the look of a floor may change. What stands against a solid is left out if
-        the solid `covers` it, which furniture does not: it never quite fills its box.
+        the solid `covers` it, which furniture does not: it never quite fills its box. Steps cover "loosely": thin lines
+        stay free beside the treads, so what stands against them is drawn, but nothing is put along it.
         """
         self.boxes = [(bounds(s), s) for s in solids if bounds(s) and not s.get("seeThrough")]
-        self.covering = [b for b, s in self.boxes if covers(s)]
+        self.covering = [(*b, covers(s) == "loosely") for b, s in self.boxes if covers(s)]
         self.planes = defaultdict(list)
         for (lo, hi), s in self.boxes:
             for axis in range(3):
                 self.planes[axis, 1, round(float(hi[axis]), 3)].append((lo, hi, s))
                 self.planes[axis, -1, round(float(lo[axis]), 3)].append((lo, hi, s))
         self.cells = []  # axis, sign, plane, a0, a1, b0, b1, material, solid
+        self.behind = []  # The same, for what is loosely covered.
         for (axis, sign, at), faces in self.planes.items():
             self._plane(axis, sign, at, faces, look, cuts)
 
     def _plane(self, axis, sign, at, faces, look, cuts):
         a, b = [i for i in range(3) if i != axis]
-        near = [(lo, hi) for lo, hi in self.covering if (lo[axis] < at + EPS < hi[axis] if sign > 0 else lo[axis] < at - EPS < hi[axis])]
+        near = [(lo, hi, loose) for lo, hi, loose in self.covering if (lo[axis] < at + EPS < hi[axis] if sign > 0 else lo[axis] < at - EPS < hi[axis])]
         us, vs = {v for lo, hi, _ in faces for v in (lo[a], hi[a])}, {v for lo, hi, _ in faces for v in (lo[b], hi[b])}
-        for lo, hi in near:
+        for lo, hi, _ in near:
             us |= {lo[a], hi[a]}
             vs |= {lo[b], hi[b]}
         extra = {0: CUTS, 1: [], 2: CUTS}
@@ -55,19 +57,24 @@ class Surfaces:
         owner = np.full((len(mu), len(mv)), -1)
         for i, (lo, hi, _) in enumerate(faces):
             owner[np.ix_((mu > lo[a]) & (mu < hi[a]), (mv > lo[b]) & (mv < hi[b]))] = i
-        for lo, hi in near:
-            owner[np.ix_((mu > lo[a]) & (mu < hi[a]), (mv > lo[b]) & (mv < hi[b]))] = -1
+        loosely = np.zeros(owner.shape, bool)
+        for lo, hi, loose in near:
+            there = np.ix_((mu > lo[a]) & (mu < hi[a]), (mv > lo[b]) & (mv < hi[b]))
+            if loose:
+                loosely[there] = True
+            else:
+                owner[there] = -1
         for i, j in np.argwhere(owner >= 0):
             s = faces[owner[i, j]][2]
             mid = np.zeros(3)
             mid[axis], mid[a], mid[b] = at + sign * .05, mu[i], mv[j]
             mat = look(s, axis, sign, mid)
-            if mat:
-                self.cells.append((axis, sign, at, us[i], us[i + 1], vs[j], vs[j + 1], mat, s))
+            if mat and not (loosely[i, j] and s.get("part") == "step"):
+                (self.behind if loosely[i, j] else self.cells).append((axis, sign, at, us[i], us[i + 1], vs[j], vs[j + 1], mat, s))
 
     def draw(self, mesh, finest=2.0):
         """Put every visible piece into a mesh, with pictures that run on from one to the next."""
-        for axis, sign, at, a0, a1, b0, b1, mat, _ in self.cells:
+        for axis, sign, at, a0, a1, b0, b1, mat, _ in self.cells + self.behind:
             size = metres(mat)
             slide = picture_shift(axis, sign, at, mat)
             n = np.zeros(3)
