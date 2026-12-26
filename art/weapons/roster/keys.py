@@ -21,6 +21,11 @@ def on(hold, part, **k):
     return dict(hold=hold, on=part, **k)
 
 
+# the fingers as they come off a magazine: loosened, not fanned out
+LOOSENED = {f"{f}-finger-phalanx-{p}": (a, 0, 0) for f, bends in dict(index=(14, 22, 8), middle=(14, 34, 14), ring=(12, 38, 16), pinky=(20, 42, 20)).items()
+            for p, a in zip(("proximal", "intermediate", "distal"), bends)}
+
+
 def near(hold, part, *off, **k):
     """The open hand beside a hold (off: mm in the weapon's space), about to close or just let go."""
     return on(hold, part, off=off, fingers_like="open", **k)

@@ -87,6 +87,17 @@ def round_magazine(shift, thumb):
                 goals=dict(thumb=dict(to="magazine", shift=thumb, within=8)), pose=dict(thumb=(10, -30, 20, 20, 24)), touch=dict(web=.3, heel=.2))
 
 
+def grip_magazine(base, index, thumb, middle, lean=0.0):
+    """The left hand closed round the lower half of a rifle magazine: the first finger straight up its front, the thumb on its
+    left side, the other fingers round the front onto its right. Places are from the socket of the magazine, lean is how far
+    its front goes ahead for every mm it goes up."""
+    up, back = (0, 1, lean), (0, lean, -1)
+    return dict(hand="left", at="magazine", on=["magazine", "rounds"], shift=base, rest=(0, -20, 78), palm=(-1, 0, .1), fingers=(-.1, .35, .93), free=30,
+                goals=dict(index=dict(to="magazine", shift=index, within=3, facing=back, along=up), thumb=dict(to="magazine", shift=thumb, within=5, facing=(-1, 0, 0), along=up),
+                           middle=dict(to="magazine", shift=middle, within=6, facing=(1, 0, 0))),
+                pose=dict(thumb=(10, -30, 20, 20, 24), index=(8, 14, 8), middle=(50, 65, 40), ring=(55, 70, 40), pinky=(55, 70, 40)), touch=dict(web=0, heel=.6, hollow=1))
+
+
 # an open hand, for a slap
 FLAT = dict(index=(8, 10, 8), middle=(10, 12, 8), ring=(12, 14, 10), pinky=(14, 16, 12), thumb=(-6, 0, 0, 6, 8))
 # the same a little drawn in, for a blow with the heel of the hand
@@ -218,10 +229,9 @@ HOLDS = {
         "grip": trigger_hand((0, 40, -15), (17, 10, 24)),
         "safe": beside(24, 40),
         "pull": pull(),
-        "magazine": round_magazine((14, -54, -2), (6, -30, -30)),
-        # how a new one goes in: low on it, the first finger along its front to find the opening
-        "insert": {**round_magazine((13, -72, 6), None), "fingers": (-.05, .5, .86), "free": 30,
-                   "goals": dict(index=dict(to="magazine", shift=(3, -2, 44), within=4, facing=(0, -.1, -1), along=(-.1, .95, .2)), thumb=dict(to="magazine", shift=(12, -34, -26), within=8, facing=(-1, 0, 0), along=(0, .9, -.2)))},
+        # a magazine is gripped, never carried on the palm: the old one to rip it out, a new one from the belt until it is home
+        "magazine": grip_magazine((14, -70, 10), (2, -18, 34), (12, -30, -18), (-12, -44, 34), -.38),
+        "insert": grip_magazine((14, -70, 10), (2, -18, 34), (12, -30, -18), (-12, -44, 34), -.38),
         # the palm on the bolt catch, the fingers up along the receiver
         "slap": dict(hand="left", at="catch", shift=(4, 4, 0), rest=(-6, -18, 66), palm=(-1, .02, -.06), fingers=(-.05, .72, .69), pose=FLAT, stiff=FOUR, free=30, goals=dict(thumb=dict(to="catch", shift=(20, 24, -52), within=6, facing=(-1, 0, 0))), touch={**NOWHERE, "hollow": 1, "knuckles": .6, "heel": .6}),
         # the first finger round the front of the handle's left wing, where the latch is, the thumb behind it

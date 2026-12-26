@@ -25,7 +25,7 @@ match rules put it, and clips.py checks that. The clips for running and sliding 
 import math
 
 from roster import fast, show
-from roster.keys import OFFSCREEN, REST, VIEW, both, chambered, cocked, fetch, go_on, jump, let_go, near, on, runs, seen, settled
+from roster.keys import LOOSENED, OFFSCREEN, REST, VIEW, both, chambered, cocked, fetch, go_on, jump, let_go, near, on, runs, seen, settled
 from roster.running import running
 
 
@@ -113,6 +113,9 @@ def m4a1s(name="m4a1-s", middle=(0, 90, -95), pivot=(0, 146, -170)):
     finger along its front, gets a push and a tug. An empty rifle has its bolt locked back. The player first glances at the open
     port, and at the end the palm strikes the bolt catch from the other side and the bolt runs home."""
     M, OPEN = "magazine", dict(z=-88)
+    # how the hand comes off a seated magazine; the Radian's stays in the shape it gripped with, it does not fan out
+    leave = lambda *off: on("insert", M, off=off, angles=LOOSENED) if name == "radian-model-1" else near("insert", M, *off)
+    unclench = lambda t: [(t, on("insert", M, angles=LOOSENED))] if name == "radian-model-1" else []
     WORK = dict(yaw=16, pitch=26, roll=-46)
     BELT = lambda *at: seen(name, WORK, *at)
     wide = dict(x=-130, y=40, z=-40)
@@ -126,7 +129,7 @@ def m4a1s(name="m4a1-s", middle=(0, 90, -95), pivot=(0, 146, -170)):
         elbows=dict(left=[(0, {}), (.50, wide)]),
         hands=dict(left=[(0, "support"), (.04, "support"), (.12, near("support", None, 24, -44, -10)), (.42, dict(OFFSCREEN)), *fetch(.82, "insert", M), (1.54, on("insert", M))], right=[(0, "grip"), (.13, "safe")]),
         events=[(.235, "magazine-release"), (.33, "magazine-out", .5), (.33, "magazine-drop"), (.76, "pouch", .5), (1.24, "magazine-hook", .6), (1.36, "magazine-in"), (1.49, "magazine-tug")])
-    round_in = chambered(change, 1.54, [(1.68, dict(x=-20, y=34, z=-58, yaw=9, pitch=16, roll=-26))], [(1.60, near("insert", M, 42, 2, 0)), (1.70, near("support", None, 34, -58, -6)), (1.82, "support")], 1.82)
+    round_in = chambered(change, 1.54, [(1.68, dict(x=-20, y=34, z=-58, yaw=9, pitch=16, roll=-26))], [*unclench(1.575), (1.62, leave(36, -22, 34)), (1.70, near("support", None, 34, -58, -6)), (1.82, "support")], 1.82)
 
     PORT = dict(x=-64, y=62, z=-66, yaw=-17, pitch=37, roll=52)  # the open port looks at the player
     lean = lambda **k: {c: PORT[c] + k.get(c, 0) for c in PORT}
@@ -135,7 +138,7 @@ def m4a1s(name="m4a1-s", middle=(0, 90, -95), pivot=(0, 146, -170)):
     glance = dict(late, weapon=[(0, {}), (.20, lean(x=6, y=-8, roll=-4)), (.27, lean()), (.38, lean(x=-2, y=2, roll=1)), *late["weapon"][1:]], hands=dict(late["hands"], left=[(0, "support"), (.36, "support"), (.45, near("support", None, 24, -44, -10)), (.70, dict(OFFSCREEN)), *late["hands"]["left"][2:]]))
     empty = go_on(glance, 1.54 + LATER, 2.98,
                   [(t - .10, lean(x=4, y=-6, roll=-6)), (t - .005, lean(x=-5, y=2, roll=2)), (t + .05, lean(x=9, y=4, z=-5, yaw=3, roll=-4)), (t + .12, lean(x=3, y=-4, z=8, pitch=2, roll=1)), (t + .24, lean(x=8, y=-10, z=-2, pitch=-3, roll=-6)), *settled(2.56)[:2], (2.98, REST)],
-                  [(1.88, near("insert", M, 46, 4, -2)), (t - .12, on("slap", None, off=(76, 6, -6))), (t, "slap", dict(ease="in")), (t + .10, "slap"), (t + .20, on("slap", None, off=(52, -28, 36))), (2.44, near("support", None, 34, -56, 0)), (2.56, "support"), (2.98, "support")],
+                  [*unclench(1.855), (1.90, leave(36, -20, 32)), (t - .12, on("slap", None, off=(76, 6, -6))), (t, "slap", dict(ease="in")), (t + .10, "slap"), (t + .20, on("slap", None, off=(52, -28, 36))), (2.44, near("support", None, 34, -56, 0)), (2.56, "support"), (2.98, "support")],
                   [(2.30, wide), (2.54, dict(x=0, y=0, z=0))], [(2.54, "safe"), (2.70, "grip")], events=[(t, "bolt-release"), (t + .10, "bolt-home"), (2.56, "grab"), (2.62, "shoulder", .6), (2.70, "ready")])
     reloads = both(round_in, empty, .80 + LATER, bolt=[(0, OPEN), *runs(t, OPEN)], **{"bolt-catch": [(0, dict(x=1.4)), (t - .015, dict(x=1.4)), (t, dict(x=-1)), (t + .06, dict(x=0))]})
     trigger = held(600)

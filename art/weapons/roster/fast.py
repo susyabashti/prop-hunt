@@ -9,7 +9,7 @@ the match rules. The keys are those of moves.py, and two things come on top:
                 `spare` it comes into the picture, at `swap` it is home and `magazine` stands in for it again
   magazine-drop as always: the old one is on its own from here
 """
-from roster.keys import OFFSCREEN, REST, both, chambered, cocked, fetch, go_on, jump, let_go, near, on, retimed, runs, seen, settled
+from roster.keys import LOOSENED, OFFSCREEN, REST, both, chambered, cocked, fetch, go_on, jump, let_go, near, on, retimed, runs, seen, settled
 
 HOME = dict(x=0, y=0, z=0, yaw=0, pitch=0, roll=0)
 NOWHERE = dict(x=0, y=0, z=0)
@@ -106,7 +106,7 @@ def m4a1s(name="m4a1-s", middle=(0, 90, -95)):
                    catch=[(0, {}), (.16, {}), (.19, dict(x=2.4)), (.32, dict(x=2.4)), (.36, dict(x=0))]),
         falls=dict(magazine=dict(at=.34, until=.62, middle=middle, thrown=(-1500, 60, -300), spin=(60, 120, 480))),
         elbows=dict(left=[(0, {}), (.20, wide)]),
-        hands=dict(left=[(0, "support"), (.02, "support"), (.07, near("support", None, 24, -44, -10)), (.13, near(M, M, 44, -8, 0)), (.19, HOLD), (.34, HOLD), (.41, near(M, M, 96, -6, -16, when=.34)), (.54, dict(OFFSCREEN)), *fetch(.62, "insert", M), (1.04, on("insert", M))],
+        hands=dict(left=[(0, "support"), (.02, "support"), (.07, near("support", None, 24, -44, -10)), (.13, near(M, M, 40, -22, 28)), (.19, HOLD), (.34, HOLD), (.41, near(M, M, 96, -6, -16, when=.34)), (.54, dict(OFFSCREEN)), *fetch(.62, "insert", M), (1.04, on("insert", M))],
                    right=[(0, "grip"), (.10, "safe")]),
         events=[(.19, "magazine-release"), (.27, "magazine-out"), (.34, "magazine-drop"), (.625, "pouch", .5), (.90, "magazine-hook", .6), (.97, "magazine-in")])
     way = lambda t: (t, dict(x=-14, y=24, z=-52, yaw=8, pitch=13, roll=-20))
@@ -142,7 +142,7 @@ def radian(name="radian-model-1", middle=(0, 90, -95)):
     new = lambda t, work: [(t - .33, dict(BELT(work, -190, -330, 50), pitch=-20, roll=-6)), (t - .17, dict(BELT(work, -104, -112, 10), pitch=-10, roll=-4)), (t - .065, dict(y=-74, z=-12, x=1, pitch=-2, roll=0)),
                            (t - .03, dict(y=-34, z=-5, x=0, pitch=0)), (t, dict(y=1.5, z=0)), (t + .04, dict(y=0))]
     way = lambda t: (t, dict(x=-22, y=34, z=-44, yaw=6, pitch=14, roll=-18))
-    round_in = lambda clip, t: chambered(clip, t, [way(t + .12)], [(t + .05, near("insert", M, 46, 2, 0)), (t + .15, near("support", None, 34, -58, -6)), (1.22, "support")], 1.22, 1.6)
+    round_in = lambda clip, t: chambered(clip, t, [way(t + .12)], [(t + .03, on("insert", M, angles=LOOSENED)), (t + .08, on("insert", M, off=(36, -22, 34), angles=LOOSENED)), (t + .15, near("support", None, 34, -58, -6)), (1.22, "support")], 1.22, 1.6)
     catch_out = lambda t: [(0, {}), (t - .02, {}), (t, dict(x=2.4)), (t + .15, dict(x=2.4)), (t + .19, dict(x=0))]
     home = lambda t: {"bolt": [(0, OPEN), *runs(t, OPEN)], "bolt-catch": [(0, dict(x=1.4)), (t - .015, dict(x=1.4)), (t, dict(x=-1)), (t + .06, dict(x=0))]}
 
@@ -169,7 +169,7 @@ def radian(name="radian-model-1", middle=(0, 90, -95)):
                    catch=catch_out(.19)),
         falls=dict(magazine=dict(at=.34, until=.62, middle=middle, thrown=(-1700, 250, -300), spin=(60, 130, 560))),
         elbows=dict(left=[(0, {}), (.20, wide)]),
-        hands=dict(left=[(0, "support"), (.02, "support"), (.07, near("support", None, 24, -44, -10)), (.13, near(M, M, 44, -8, 0)), (.19, on(M, M)), (.34, on(M, M)), (.41, near(M, M, 96, -6, -16, when=.34)), (.53, dict(OFFSCREEN)),
+        hands=dict(left=[(0, "support"), (.02, "support"), (.07, near("support", None, 24, -44, -10)), (.13, near(M, M, 40, -22, 28)), (.19, on(M, M)), (.34, on(M, M)), (.375, on(M, M, off=(20, -30, 34), when=.34)), (.43, on(M, M, off=(60, -120, 0), angles=LOOSENED, when=.34)), (.53, dict(OFFSCREEN)),
                          *fetch(.62, "insert", M), (1.04, on("insert", M))],
                    right=[(0, "grip"), (.09, "safe")]),
         events=[(.19, "magazine-release"), (.27, "magazine-out"), (.34, "magazine-drop"), (.625, "pouch", .5), (.90, "magazine-hook", .6), (.97, "magazine-in")])
@@ -182,7 +182,7 @@ def radian(name="radian-model-1", middle=(0, 90, -95)):
     fast_empty = go_on(glance, .97, 2.12,
                        [(1.12, dict(x=-66, y=92, z=-74, yaw=20, pitch=38, roll=22)), (t - .05, show(roll=6, yaw=3)), (t + .04, show(z=8, yaw=-4, pitch=-6, roll=-5)),
                         (t + .13, show(pitch=2, roll=1)), (t + .23, dict(x=-44, y=54, z=-50, yaw=10, pitch=18, roll=26)), *settled(1.70, 1.6)[:2], (2.12, REST)],
-                       [(1.04, near("insert", M, 46, 2, 0)), (1.20, near("support", None, 34, -58, -6)), (1.38, "support"), (2.12, "support")],
+                       [(1.00, on("insert", M, angles=LOOSENED)), (1.05, on("insert", M, off=(36, -22, 34), angles=LOOSENED)), (1.20, near("support", None, 34, -58, -6)), (1.38, "support"), (2.12, "support")],
                        right=[(1.02, "safe"), (1.16, near("paddle", None, -16, -6, 0)), (t, "paddle", dict(ease="in")), (t + .08, "paddle"), (t + .22, "safe"), (1.72, "safe"), (1.90, "grip")],
                        events=[(t, "bolt-release"), (t + .10, "bolt-home"), (1.70, "grab"), (1.76, "shoulder"), (1.90, "ready")])
     # Empty, the rush: rifle out in front, the handle torn back and let fly.
@@ -191,7 +191,7 @@ def radian(name="radian-model-1", middle=(0, 90, -95)):
     lean = lambda **k: {c: RACK[c] + k.get(c, 0) for c in RACK}
     rush_empty = go_on(rush, 1.04, 2.12,
                        [(1.22, lean(z=6, roll=-6)), (t - .12, lean()), (t - .02, lean(z=16, pitch=4, roll=5)), (t + .06, lean(z=-22, pitch=-5, roll=-6)), (t + .18, dict(x=-40, y=40, z=-100, yaw=18, pitch=9, roll=2)), *settled(1.70, 1.4)[:2], (2.12, REST)],
-                       [(1.08, near("insert", M, 46, 4, 0)), (1.17, near("charge", None, 60, -14, 10)), (t - .13, on("charge", "charge"), dict(ease="out", grip="out")), *let_go(t, "charge", "charge"), (1.52, near("charge", None, 90, -30, -130), dict(ease="both", grip="in")),
+                       [(1.07, on("insert", M, angles=LOOSENED)), (1.11, on("insert", M, off=(36, -20, 34), angles=LOOSENED)), (1.17, near("charge", None, 60, -14, 10)), (t - .13, on("charge", "charge"), dict(ease="out", grip="out")), *let_go(t, "charge", "charge"), (1.52, near("charge", None, 90, -30, -130), dict(ease="both", grip="in")),
                         (1.68, near("support", None, 40, -56, -20)), (1.78, "support"), (2.12, "support")],
                        right=[(1.72, "safe"), (1.90, "grip")],
                        parts={"charge": [(t - .12, {}), (t - .03, dict(z=-88)), *runs(t, dict(z=-88))]},
