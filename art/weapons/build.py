@@ -13,6 +13,7 @@ import sys
 
 import bpy
 import numpy as np
+from scipy import ndimage
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import detail  # noqa: E402
@@ -25,6 +26,7 @@ OUT = os.environ.get("WEAPONS_OUT", os.path.join(HERE, "build/models"))
 LIGHT = 1024   # baked occlusion
 MASK = 2048    # wear masks
 DETAIL = 4096  # stamped and machined surface detail
+CLEAR = .75    # how much of the light in an opened weapon counts
 LOOSE = "magazine", "rounds", "shell"  # parts that players also see outside the weapon
 
 
@@ -45,9 +47,10 @@ def write_glb(path, d, origin, sockets, title):
     glb.save(path, [glb.node(title, children=children)])
 
 
-def bake_masks(path, d):
+def bake_masks(path, d, opened):
     """Bake occlusion and creases on the assembled weapon, and find the edges hands would rub. What comes out of it is baked
-    beside it, or the part that sits inside would stay dark in the hand and on the ground."""
+    beside it, or the part that sits inside would stay dark in the hand and on the ground. What is seen only in an opened weapon
+    is baked a second time with its groups apart (opened: how far each is moved), and most of that light counts."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
@@ -99,6 +102,13 @@ def bake_masks(path, d):
     from PIL import Image
     grow = lambda a: np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).resize((MASK, MASK), Image.BICUBIC))
     occ, crease = run(whole, 70, 14), run(whole, 9, 12)
+    if d["inside"].any():
+        apart = np.array([opened.get(g, (0, 0, 0)) for g in d["groups"]], float)[d["group"]]
+        shown, hit = detail.raster(d["uv"], d["f"], d["inside"][:, None].astype(np.float32), LIGHT)
+        shown = ndimage.maximum_filter(np.where(hit, shown[..., 0], 0), 5)[::-1] * CLEAR
+        bpy.data.objects.remove(whole)
+        whole = obj("opened", d["v"] + loose[:, None] * [0, 0, 1000] + apart, d["f"])
+        occ, crease = (a * (1 - shown) + b * shown for a, b in ((occ, run(whole, 70, 14)), (crease, run(whole, 9, 12))))
     edge = (np.clip(detail.edges(d, MASK)[::-1], 0, 1) * 255 + .5).astype(np.uint8)
     Image.fromarray(np.stack([grow(occ), edge, grow(crease)], -1)).save(path)
 
@@ -115,7 +125,7 @@ def main():
         os.makedirs(out, exist_ok=True)
         write_glb(os.path.join(out, name + ".glb"), d, origin, w.sockets, w.title)
         if "--no-bake" not in sys.argv:
-            bake_masks(os.path.join(out, name + "-masks.png"), d)
+            bake_masks(os.path.join(out, name + "-masks.png"), d, w.opened)
             from PIL import Image
             Image.fromarray(detail.bake(w, d, DETAIL)[::-1]).save(os.path.join(out, name + "-detail.png"))
         meta = {"title": w.title, "triangles": len(d["f"]), "sizeMetres": np.round((hi - lo) * 0.001, 4).tolist(),
