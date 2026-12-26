@@ -150,7 +150,9 @@ CARRY = dict(
 MOVING = {
     "mp5": dict(feed="magazine", action="charge"), "m4a1-s": dict(feed="magazine", action="bolt"), "ak-47": dict(feed="magazine", action="bolt"),
     "remington-870": dict(feed="shell", action="pump"), "desert-eagle": dict(feed="magazine", action="slide"),
+    "glock-18": dict(feed="magazine", action="slide"),
 }
+FAST = ("reload-fast", "reload-rush", "reload-race")  # The reloads for a fight. Not every weapon has all of them.
 BEHIND = turn(UP, 180)
 ASIDE = (-9, -18)  # The chest at the low ready.
 # Crouched, the stock stays at the shoulder, and the muzzle a little below where they look and over the knee ahead. The legs bow the chest, on one knee and
@@ -622,7 +624,7 @@ class Weapon:
         jolt = sum((1.0 if e["name"].endswith(("in", "home", "slap")) else -0.7) * np.exp(-(t - e["time"]) / 0.06) * np.sin(min((t - e["time"]) / 0.05, 1) * np.pi / 2)
                    for e in extras.get("events", []) if t >= e["time"] and e["name"] not in ("ready", "grab", "shot", "spare", "swap"))
         # In a fight the weapon stays high and the eyes on whoever is ahead.
-        hurry = clip.startswith(("reload-fast", "reload-rush"))
+        hurry = clip.startswith(FAST)
         high = 0.055 if hurry else 0
         place = mix(at, (-0.10, -0.25 + high, 0.245) if self.gun else (-0.07, -0.20 + high, 0.31))
         P = self.stand()
@@ -664,7 +666,7 @@ class Weapon:
 
     def beginning(self, clip):
         """The clip that this one goes on from. Shell by shell only the first begins with the hand on the weapon."""
-        start = "-".join([*clip.split("-")[:2 if clip.startswith(("reload-fast", "reload-rush")) else 1], "start"])
+        start = "-".join([*clip.split("-")[:2 if clip.startswith(FAST) else 1], "start"])
         return start if start in self.h.clips else clip
 
     def spare(self, clip):
@@ -836,4 +838,4 @@ def dazzled(body, stand, t, seconds):
     return P
 
 
-KINDS = {"mp5": "long", "m4a1-s": "long", "ak-47": "long", "remington-870": "long", "desert-eagle": "pistol", "karambit": "knife", "mallet": "mallet"}
+KINDS = {"mp5": "long", "m4a1-s": "long", "ak-47": "long", "remington-870": "long", "desert-eagle": "pistol", "glock-18": "pistol", "karambit": "knife", "mallet": "mallet"}

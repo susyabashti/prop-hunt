@@ -145,7 +145,7 @@ def main(model, weapons, out, *only):
                 poses, gear = g.mended(clip, times(x["length"], 60), over(lambda t: g.reload(clip, t, **parts), x["length"], 60), reload=True)
                 info = dict(length=x["length"], events=x["events"])
                 made[clip] = tracks_of(poses, info, both, gear=gear), info
-        for one in ("reload", "reload-fast", "reload-rush"):
+        for one in ("reload", *arms.FAST):
             three = [f"{one}{part}" for part in ("-start", "", "-end")]
             if shells and all(clip in made for clip in three):
                 together = joins.joined(*(made[clip][0] for clip in three), [made[clip][1]["length"] for clip in three])
