@@ -102,6 +102,18 @@
    "text": "licences/cc-by-4.0.txt"
   },
   {
+   "id": "gunshots-range",
+   "group": "Sounds",
+   "name": "A Multi-Firearm, Multi-Orientation Audio Dataset of Gunshots",
+   "by": "Ruksana Kabealo, Steven Wyatt, Akshay Aravamudan, Xi Zhang, David N. Acaron, Mawaba Pascal Dao, David Elliott, Anthony O. Smith, Carlos E. Otero, Luis D. Otero, Adrian M. Peter, Wesley Jones and Eric Lam",
+   "use": "Recordings in the shots of the Glock-18",
+   "licence": "Creative Commons Attribution 4.0",
+   "short": "CC BY 4.0",
+   "url": "https://doi.org/10.5281/zenodo.7004819",
+   "about": "Free to use, change and sell for anybody who names its makers. We cut and filtered the recordings and mixed them with others.",
+   "text": "licences/cc-by-4.0.txt"
+  },
+  {
    "id": "bullets-dropping",
    "group": "Sounds",
    "name": "Bullets dropping to floor 3",

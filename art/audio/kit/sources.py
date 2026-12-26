@@ -40,6 +40,10 @@ LIBRARIES = {
         title="Certus Caliber Classification Gunshot Dataset (C3GD)", by="Sinclair Gurny and Ryan Quinn",
         page="https://doi.org/10.5281/zenodo.22286299", licence="CC BY 4.0. Cut, filtered and mixed with other recordings here.", named=True,
         zip="https://zenodo.org/records/22286299/files/C3GD.zip", root="C3GD/data"),
+    "range": dict(
+        title="A Multi-Firearm, Multi-Orientation Audio Dataset of Gunshots", by="Ruksana Kabealo, Steven Wyatt, Akshay Aravamudan, Xi Zhang, David N. Acaron, Mawaba Pascal Dao, David Elliott, Anthony O. Smith, Carlos E. Otero, Luis D. Otero, Adrian M. Peter, Wesley Jones and Eric Lam",
+        page="https://doi.org/10.5281/zenodo.7004819", licence="CC BY 4.0. Cut, filtered and mixed with other recordings here.", named=True,
+        zip="https://zenodo.org/records/7004819/files/edge-collected-gunshot-audio.zip", root="edge-collected-gunshot-audio"),
     "orchestra": dict(
         title="VSCO 2 Community Edition", by="Versilian Studios (Sam Gossner and Simon Dalzell)",
         page="https://versilian-studios.com/vsco-community/", licence="CC0 1.0.",
