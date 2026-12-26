@@ -38,13 +38,14 @@ Place seen_from(const Place& a, const Place& b) { return {inverse(a.turn) * b.tu
 struct Take {
     float length = 1;
     float ready = 1;              // When the weapon can be used again.
-    float drop = -1, pouch = -1;  // When they let go of the old magazine, and when they have the next one. Negative if they never do.
+    float drop = -1, back = -1;   // When they let go of the old magazine, and when there is one again. Negative if they never do.
+    float spare = -1;             // From here until `back` the next one is on show beside the old one. Negative if it never is.
     int steps = 1;                // There is one pose more than this.
     std::vector<uint8_t> parts;   // Which parts of the pose it moves.
     std::vector<Quat> turns;      // One for each of those, pose after pose.
     std::vector<float3> hips, weapon, left_hand;  // One for each pose, or empty.
     float both = 0;
-    std::vector<Place> gear[2];   // Where the weapon's own moving parts are, seen from the weapon. One for each pose, or empty.
+    std::vector<Place> gear[3];   // Where the weapon's own moving parts are, seen from the weapon. One for each pose, or empty.
 
     bool moves(int part) const { return std::find(parts.begin(), parts.end(), uint8_t(part)) != parts.end(); }
 };
@@ -55,8 +56,11 @@ struct WeaponMoves {
     const Take* low = nullptr;    // Hanging from both hands while nothing happens.
     const Take* grip = nullptr;   // In one hand, whatever the arm does.
     const Take* aim[5] = {};      // Looking from 80 degrees down to 80 up.
-    const Take *fire = nullptr, *draw = nullptr, *reload = nullptr, *reload_empty = nullptr;
-    const Take *shells_start = nullptr, *shells_end = nullptr;
+    const Take *fire = nullptr, *draw = nullptr;
+    // Calm, and the two fast ones, as Actor::reload_style. `start` and `end` only for shell after shell.
+    struct Reload {
+        const Take *one = nullptr, *empty = nullptr, *start = nullptr, *end = nullptr;
+    } reload[3];
     const Take* swing[2] = {};
 };
 
@@ -252,7 +256,7 @@ std::shared_ptr<const HunterMoves> read_hunter_moves(const Model& model, const M
         }
     }
 
-    const int gear[2] = {moves.find_node("feed"), moves.find_node("action")};
+    const int gear[3] = {moves.find_node("feed"), moves.find_node("action"), moves.find_node("spare")};
 
     // Reads one clip at even steps. Bones it does not move are left out.
     const auto read = [&](const Clip& clip) {
@@ -261,14 +265,15 @@ std::shared_ptr<const HunterMoves> read_hunter_moves(const Model& model, const M
         for (const ClipEvent& e : clip.events) {
             if (e.name == "ready") t.ready = e.time;
             if (e.name == "magazine-drop") t.drop = e.time;
-            if (e.name == "pouch") t.pouch = e.time;
+            if (e.name == "spare") t.spare = e.time;
+            if (e.name == "swap" || (e.name == "pouch" && t.back < 0)) t.back = e.time;
         }
         size_t keys = 1;
         for (const Track& track : clip.tracks) keys = std::max(keys, track.times.size());
         t.steps = keys <= 1 ? 1 : std::max(1, int(t.length * (t.length > 3 ? 30.f : 60.f) + 0.5f));
-        const Track *turns[kBones] = {}, *moved[kBones] = {}, *gear_turns[2] = {}, *gear_moves[2] = {};
+        const Track *turns[kBones] = {}, *moved[kBones] = {}, *gear_turns[3] = {}, *gear_moves[3] = {};
         for (const Track& track : clip.tracks) {
-            for (int i = 0; i < 2; ++i)
+            for (int i = 0; i < 3; ++i)
                 if (track.node == gear[i]) (track.part == Track::Part::kTurn ? gear_turns : gear_moves)[i] = &track;
             const int part = part_of_node[size_t(track.node)];
             if (part < 0) continue;
@@ -304,7 +309,7 @@ std::shared_ptr<const HunterMoves> read_hunter_moves(const Model& model, const M
             if (moved[kPelvis]) t.hips.push_back(p.hips);
             if (moved[kWeaponBone]) t.weapon.push_back(p.weapon);
             for (uint8_t part : t.parts) t.turns.push_back(p.turn[part]);
-            for (int i = 0; i < 2; ++i) {
+            for (int i = 0; i < 3; ++i) {
                 if (!gear_turns[i] || !gear_moves[i]) continue;
                 Place g;
                 gear_turns[i]->sample(time, v), g.turn = unit(Quat{v[0], v[1], v[2], v[3]});
@@ -356,12 +361,16 @@ std::shared_ptr<const HunterMoves> read_hunter_moves(const Model& model, const M
             if (!w.swing[1]) w.swing[1] = w.swing[0];
         } else {
             w.kneel = find("kneel" + id), w.creep = find("creep" + id);
-            w.carry = find("carry" + id), w.slide = find("slide" + id), w.fire = find("fire" + id), w.draw = find("draw" + id), w.reload = find("reload" + id);
+            w.carry = find("carry" + id), w.slide = find("slide" + id), w.fire = find("fire" + id), w.draw = find("draw" + id);
             const char* const steps[5] = {"-down-80", "-down-40", "", "-up-40", "-up-80"};
             for (int i = 0; i < 5; ++i) w.aim[i] = find("aim" + id + steps[i]);
-            if (weapon.one_at_a_time)
-                w.shells_start = find("reload-start" + id), w.shells_end = find("reload-end" + id), w.reload_empty = find("reload-empty" + id, false);
-            else w.reload_empty = find("reload-empty" + id);
+            const char* const styles[3] = {"reload", "reload-fast", "reload-rush"};
+            for (int i = 0; i < 3; ++i) {
+                const std::string name = styles[i];
+                WeaponMoves::Reload& r = w.reload[i];
+                r.one = find(name + id), r.empty = find(name + "-empty" + id, !weapon.one_at_a_time);
+                if (weapon.one_at_a_time) r.start = find(name + "-start" + id), r.end = find(name + "-end" + id);
+            }
         }
         m.weapons.push_back(w);
     }
@@ -404,7 +413,7 @@ bool HunterMotion::let_go(LetGo& magazine) const {
 
 void HunterMotion::act(const Event& e) {
     State& s = now_;
-    const bool shells = moves_->weapons[s.weapon].shells_start != nullptr;
+    const bool shells = moves_->weapons[s.weapon].reload[0].start != nullptr;
     const bool reloading = s.doing >= Doing::kReload;
     switch (e.what) {
         case What::kShot:
@@ -415,17 +424,23 @@ void HunterMotion::act(const Event& e) {
             s.other_swing = s.doing == Doing::kSwing && !s.other_swing;
             start(Doing::kSwing, 0.06f);
             break;
-        case What::kReload:
+        case What::kReload: {
+            const int style = std::min(int(e.seed), 2);
             if (e.amount == 2 && shells) {
-                if (reloading) ++s.shells_waiting;
+                const Take* empty = moves_->weapons[s.weapon].reload[s.style].empty;
+                const bool loaded = s.doing == Doing::kReload && empty && s.doing_for > empty->ready - 0.15f;  // One is in, and the next follows at once.
+                s.style = style;
+                if (reloading && !loaded) ++s.shells_waiting;
                 else start(Doing::kShell, 0.15f);
                 break;
             }
             s.emptied = e.amount == 1;
-            if (reloading && s.doing_for < 0.4f) break;  // It had already shown in the figure.
+            if (reloading && s.doing_for < 0.4f && s.style == style) break;  // It had already shown in the figure.
+            s.style = style;
             s.shells_waiting = 0, s.last_shell_in = false;
-            start(shells && !(s.emptied && moves_->weapons[s.weapon].reload_empty) ? Doing::kShellsStart : Doing::kReload, s.slide_arms > 0 ? 0.2f : 0.12f);  // From the ground the hand has further to go.
+            start(shells && !(s.emptied && moves_->weapons[s.weapon].reload[style].empty) ? Doing::kShellsStart : Doing::kReload, s.slide_arms > 0 ? 0.2f : 0.12f);  // From the ground the hand has further to go.
             break;
+        }
         case What::kReloaded: s.last_shell_in = true; break;
         case What::kJump: s.jumped = true; break;
         default: break;
@@ -713,19 +728,23 @@ HunterPose HunterMotion::hold(const Client::Figure& f, const HunterPose& body, f
     const Weapon& rules = weapon_table()[s.weapon];
 
     // What the figure says counts. The events only set the timing.
-    if (f.reloading && s.doing < Doing::kReload && s.doing != Doing::kDraw && s.shots[0] > 0.1f && w.reload) {
-        s.shells_waiting = 0, s.last_shell_in = s.emptied = false;
-        const float missed = s.fresh ? 0.35f * w.reload->ready : 0.f;
-        start(w.shells_start ? Doing::kShellsStart : Doing::kReload, s.slide_arms > 0 ? 0.2f : 0.12f, w.shells_start ? 0 : missed);
+    if (f.reloading && s.doing < Doing::kReload && s.doing != Doing::kDraw && s.shots[0] > 0.1f && w.reload[0].one) {
+        s.shells_waiting = 0, s.last_shell_in = false;
+        s.style = 0, s.emptied = f.empty;
+        const Take& take = f.empty && w.reload[0].empty ? *w.reload[0].empty : *w.reload[0].one;
+        const float missed = s.fresh ? 0.35f * take.ready : 0.f;
+        const bool shells = w.reload[0].start && &take == w.reload[0].one;
+        start(shells ? Doing::kShellsStart : Doing::kReload, s.slide_arms > 0 ? 0.2f : 0.12f, shells ? 0 : missed);
     }
     const auto take_of = [&](Doing what) -> const Take* {
+        const WeaponMoves::Reload& r = w.reload[s.style];
         switch (what) {
             case Doing::kDraw: return w.draw;
             case Doing::kSwing: return w.swing[s.other_swing ? 1 : 0];
-            case Doing::kReload: return s.emptied && w.reload_empty ? w.reload_empty : w.reload;
-            case Doing::kShellsStart: return w.shells_start;
-            case Doing::kShell: return w.reload;
-            case Doing::kShellsEnd: return w.shells_end;
+            case Doing::kReload: return s.emptied && r.empty ? r.empty : r.one;
+            case Doing::kShellsStart: return r.start;
+            case Doing::kShell: return r.one;
+            case Doing::kShellsEnd: return r.end;
             default: return nullptr;
         }
     };
@@ -814,17 +833,30 @@ HunterPose HunterMotion::hold(const Client::Figure& f, const HunterPose& body, f
     }
     const Take* working = doing ? doing : w.fire && s.shots[0] < w.fire->length ? w.fire : nullptr;
     for (size_t i = 0; i < gear_.size(); ++i) gear_[i] = working ? gear_at(*working, i, doing ? s.doing_for : s.shots[0]) : Joint{};
+    // Shot empty, some weapons stand open until they are loaded: those whose reload begins like that.
+    if (f.empty && w.reload[0].empty && s.doing < Doing::kReload)
+        if (const Joint open = gear_at(*w.reload[0].empty, 1, 0); length(open.move) > 0.01f) gear_[1] = open;
     // Whoever comes into sight later than that has none in the hand, and nobody saw it fall.
-    without_ = doing && doing->drop >= 0 && s.doing_for >= doing->drop && s.doing_for < doing->pouch;
+    without_ = doing && doing->drop >= 0 && s.doing_for >= doing->drop && s.doing_for < doing->back;
+    spare_ = doing && doing->spare >= 0 && s.doing_for >= doing->spare && s.doing_for < doing->back;
     lets_go_ = without_ && !s.dropped && s.doing_for - doing->drop < 0.1f;
     s.dropped = s.dropped || without_;
     if (lets_go_) {
-        // The clip already carries the beginning of the fall.
-        constexpr float kSoon = 0.03f;
-        const Joint soon = gear_at(*doing, 0, s.doing_for + kSoon);
+        // The clip already carries the beginning of the fall, but there the weapon turns away under it, and a quick reload
+        // flicks it just then. So it is measured beside the chest, less what the weapon did last, which comes on top.
+        constexpr float kSoon = 0.03f, kAgo = 1.f / 60;
+        const auto weapon = [&](float time) {
+            HunterPose p = arms;
+            mix_in(p, *doing, time, 1);
+            return hand_of(m, p, 1) * Place{p.turn[kWeaponBone], p.weapon};
+        };
+        const auto place = [](const Joint& j) { return Place{{j.turn.x, j.turn.y, j.turn.z, j.turn.w}, j.move}; };
+        const Place now = weapon(s.doing_for), at = place(gear_[0]);
+        const Place soon = seen_from(now, weapon(s.doing_for + kSoon) * place(gear_at(*doing, 0, s.doing_for + kSoon)));
+        const Place ago = seen_from(now, weapon(max(s.doing_for - kAgo, 0)) * at);
         magazine_.at = gear_[0].matrix();
-        magazine_.velocity = (soon.move - gear_[0].move) / kSoon;
-        magazine_.spin = way_round(turn_of(magazine_.at), turn_of(soon.matrix())) / kSoon;
+        magazine_.velocity = (soon.at - at.at) / kSoon - (at.at - ago.at) / kAgo;
+        magazine_.spin = way_round(at.turn, soon.turn) / kSoon - way_round(ago.turn, at.turn) / kAgo;
         magazine_.rounds = !s.emptied;
     }
     s.both_hands = towards(s.both_hands, doing && s.doing != Doing::kSwing ? 1.f : 0.f, seconds / 0.15f);

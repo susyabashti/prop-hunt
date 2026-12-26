@@ -212,16 +212,24 @@ bool find_lane(const Solids& solids, const Map& map, float long_enough, Lane& be
 // Metres of open ground that a film takes.
 float lane_for(const std::string& moves) { return moves == "slide-crouch" ? 20 : moves == "slide-kneel" ? 17.5f : 16.5f; }
 
+constexpr float kReloads = 2.2f;  // Seconds into a film about that.
+
 // Seconds that it lasts.
 float length_of(const std::string& moves) {
     if (moves == "crouch") return 8.4f;
     if (moves == "crouch-walk") return 6.6f;
     if (moves == "slide-crouch") return 4.4f;
     if (moves == "slide-kneel") return 5.4f;
-    if (moves == "reload") return 4.9f;
-    if (moves == "reload-empty") return 5.8f;
     if (moves == "reload-look") return 6.8f;
     return 3.3f;
+}
+float length_of(const Film& film) {
+    if (!film.moves.starts_with("reload") || film.moves == "reload-look") return length_of(film.moves);
+    const Weapon& w = weapon_table()[size_t(film.weapon)];
+    const bool fast = film.moves.starts_with("reload-fast") || film.moves.starts_with("reload-rush"), empty = film.moves.ends_with("-empty");
+    float takes = empty ? (fast ? w.fast_reload_empty : w.reload_empty) : fast ? w.fast_reload : w.reload;
+    if (w.one_at_a_time) takes += (fast ? w.fast_reload_start : w.reload_start) + float(empty ? w.magazine - 1 : 1) * (fast ? w.fast_reload : w.reload);
+    return kReloads + takes + 1.1f;
 }
 
 // What the Hunter does at one moment.
@@ -255,7 +263,7 @@ Cue cue(const std::string& moves, float seconds) {
     }
     if (moves.starts_with("reload")) {  // Two shots, and then a new magazine, or shells.
         if (during(0.1f, 1.6f)) c.held |= kAim;
-        tap(0.4f, kFire), tap(1.3f, kFire), tap(2.2f, kReload);
+        tap(0.4f, kFire), tap(1.3f, kFire), tap(kReloads, kReload);
         if (moves == "reload-look") c.down = radians(80) * smoothstep(1.5f, 2.1f, seconds) + radians(3) * smoothstep(5.2f, 5.6f, seconds);  // At the old magazine.
         return c;
     }
@@ -426,7 +434,7 @@ bool shoot_film(const std::string& content, const Film& film, Scene& scene, Matc
     Actor& hunter = player.actor;
     player.loadout.weapon[slot] = uint8_t(film.weapon);
     give_weapons(hunter, player.loadout);
-    if (film.moves == "reload-empty") hunter.loaded[slot] = 2;
+    if (film.moves.starts_with("reload") && film.moves.ends_with("-empty")) hunter.loaded[slot] = 2;
     hunter.motion = {};
     hunter.motion.position = lane.from + float3(0, 0.03f, 0);
     hunter.yaw = lane.yaw;
@@ -435,7 +443,10 @@ bool shoot_film(const std::string& content, const Film& film, Scene& scene, Matc
         for (const Client::Figure& f : session->hunters())
             if (int(f.player) == star) show.look_from = filmed_from(film.from, lane, metres, f.position);
     };
+    const bool fast = film.moves.starts_with("reload-fast"), rush = film.moves.starts_with("reload-rush");
     const auto frame = [&](const char* name) {
+        // In a fight or not, and which of the two fast reloads comes next.
+        hunter.fight = fast || rush, hunter.fast_reloads = fast ? 3 : 0;
         if (own_eyes) {
             const Cue now = filmed >= 0 ? cue(film.moves, filmed) : Cue();
             p.input.held = now.held;
@@ -448,7 +459,7 @@ bool shoot_film(const std::string& content, const Film& film, Scene& scene, Matc
         p.frame(name);
     };
     for (int i = 0; i < 240; ++i) frame(nullptr);  // The weapon comes up, and the dust settles.
-    const int frames = int(length_of(film.moves) / float(kFrame));
+    const int frames = int(length_of(film) / float(kFrame));
     for (int i = 0; i < frames; ++i) {
         filmed = float(double(i) * kFrame);
         frame(i % film.every == 0 ? "film" : nullptr);

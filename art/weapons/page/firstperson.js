@@ -30,7 +30,9 @@ export class FirstPerson {
     const parts = [weapon.root, cut.sides.left.root, cut.sides.right.root]; for (const p of parts) if (p.parent !== this.hub) this.hub.add(p);
     const key = weapon.def.id + '/' + cut.id; if (this.key === key) return; this.key = key; this.set = set; this.weapon = weapon; this.recoil = new Recoil(set.recoil); this.from = null; this.now.clear(); this.hub.children = parts;
     this.rest = new Map([['weapon', { node: this.hub, at: [0, 0, 0, 0, 0, 0, 1] }]]);
-    for (const m of weapon.meshes) this.rest.set(m.name, { node: m, at: [0, 0, 0, 0, 0, 0, 1] });
+    // A second magazine, for clips in which the hand brings the new one while the old one is still in the weapon.
+    if (!weapon.spare) weapon.spare = Object.values(set.clips).some(c => c.events.some(e => e.name === 'spare')) ? weapon.meshes.filter(m => m.name === 'magazine' || m.name === 'rounds').map(m => { const s = m.clone(); s.name = m.name.replace('magazine', 'spare').replace('rounds', 'spare-rounds'); s.visible = false; s.like = m; m.parent.add(s); return s; }) : [];
+    for (const m of [...weapon.meshes, ...weapon.spare]) this.rest.set(m.name, { node: m, at: [0, 0, 0, 0, 0, 0, 1] });
     for (const [name, side] of Object.entries(cut.sides)) { this.rest.set(name, { node: side.root, at: [0, 0, 0, 0, 0, 0, 1] }); for (const [n, o] of Object.entries(side.bones)) this.rest.set(o.name, { node: o, at: [...side.seat[n].toArray(), ...side.rest[n].toArray()] }); }
   }
   // Remember the pose on screen, so the next clip can ease in from it.
@@ -41,6 +43,7 @@ export class FirstPerson {
     const clip = this.set.clips[name]; t = Math.min(t, clip.length);
     for (const [k, r] of this.rest) { let v = this.now.get(k); if (!v) this.now.set(k, v = [...r.at]); else for (let i = 0; i < 7; i++) v[i] = r.at[i]; }
     for (const c of clip.tracks) { const v = this.now.get(c.node); if (!v) continue; const s = c.read(t); for (let i = 0; i < c.size; i++) v[c.slot + i] = s[i]; }
+    const when = name => clip.events.find(e => e.name === name)?.time ?? Infinity; for (const s of this.weapon.spare) s.material = s.like.material, s.visible = t >= when('spare') && t < when('swap');
     const on = this.now.get('weapon'), wrist = this.now.get('left-wrist'), was = mix < 1 && this.from, hand = was && apart && partWay(placed(was.get('weapon'), was.get('left-wrist')), placed(on, wrist), mix);
     if (was) for (const [k, v] of this.now) if (was.has(k)) partWay(was.get(k), v, mix);
     if (hand) seenFrom(on, hand).forEach((x, i) => { wrist[i] = x; });

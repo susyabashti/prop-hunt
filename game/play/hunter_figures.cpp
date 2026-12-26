@@ -62,7 +62,7 @@ HunterFigures::HunterFigures(Scene& scene, const StandIns& shapes, int most, con
     for (size_t i = 0; i < std::min(carried.size(), weapons_.size()); ++i) {
         if (!carried[i]) continue;
         finished_[i].grip = measure(*carried[i], weapons_[i]);
-        finished_[i].gear = {carried[i]->find_node("feed"), carried[i]->find_node("action")};
+        finished_[i].gear = {carried[i]->find_node("feed"), carried[i]->find_node("action"), carried[i]->find_node("spare")};
         models[i] = fill(carried[i], weapon_room, finished_[i].puppets);
     }
     if (mix) painted_ = PaintedWeapons(scene, std::move(models), most * kWeaponSlots, std::move(mix));
@@ -191,8 +191,8 @@ void HunterFigures::hold(Scene& scene, const Client::Figure& f, Motion& m, float
     for (size_t i = 0; m.own && i < model.gear.size(); ++i)
         if (model.gear[i] >= 0) scene.puppets[m.held].pose.joints[size_t(model.gear[i])] = m.own->gear()[i];
     if (m.own && model.gear[0] >= 0) {
-        const bool all = m.own->has_magazine();
-        show_parts(scene, m.held, [&](const ModelPart& part) { return all || part.node != model.gear[0]; });
+        const bool magazine = m.own->has_magazine(), spare = m.own->has_spare();
+        show_parts(scene, m.held, [&](const ModelPart& part) { return part.node == model.gear[0] ? magazine : part.node != model.gear[2] || spare; });
         drop_magazine(scene, f, m, seconds, scene.puppets[m.held].place);
     }
     update_puppet(scene, m.held);

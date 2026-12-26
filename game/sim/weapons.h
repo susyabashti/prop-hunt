@@ -30,6 +30,8 @@ struct Weapon {
     // chamber and the pump closes on it: that takes `reload_empty`. The others go into the tube below.
     bool one_at_a_time = false;
     float reload_start = 0;         // Then added once, for bringing up the first shell for the tube.
+    // The same three for somebody in a fight. See Actor::fight.
+    float fast_reload = 0, fast_reload_empty = 0, fast_reload_start = 0;
     float draw = 0.4f;              // Seconds before it can be used after switching to it.
 
     float hip_spread = 0;           // Half angle in degrees, standing still.

@@ -299,7 +299,7 @@ void hunters_have_their_own_models() {
 // Films of a Hunter keep it in the middle of the picture, and it does what was asked.
 void films_follow_the_star() {
     for (const auto& [moves, from] : {std::pair("slide", "side"), {"slide", "eyes"}, {"run", "front"}, {"slide-jump", "still"}, {"slide-shoot", "behind"},
-                                     {"slide-crouch", "side"}, {"slide-kneel", "eyes"}, {"crouch", "front"}, {"crouch-walk", "side"}, {"reload", "side"}, {"reload-empty", "eyes"}, {"reload-look", "eyes"}}) {
+                                     {"slide-crouch", "side"}, {"slide-kneel", "eyes"}, {"crouch", "front"}, {"crouch-walk", "side"}, {"reload", "side"}, {"reload-empty", "eyes"}, {"reload-look", "eyes"}, {"reload-fast", "eyes"}, {"reload-rush-empty", "eyes"}}) {
         Scene scene;
         std::string error;
         const std::unique_ptr<MatchScene> show = MatchScene::create(PH_CONTENT, MapId::kVillage, nullptr, scene, error);
@@ -308,7 +308,7 @@ void films_follow_the_star() {
         Film film;
         film.moves = moves, film.from = from;
         const bool own = film.from == "eyes", still = film.moves.starts_with("reload"), low = film.moves.find("crouch") != std::string::npos || film.moves == "slide-kneel", runs = still || film.moves == "run" || film.moves.starts_with("crouch"), jumps = film.moves == "slide-jump";
-        int frames = 0, slides = 0, crouches = 0, off = 0, flies = 0, reloads = 0;
+        int frames = 0, slides = 0, crouches = 0, off = 0, flies = 0, reloads = 0, fast = 0;
         float went = 0;
         float3 last;
         const bool shot = shoot_film(PH_CONTENT, film, scene, *show, [&](const Session& s, const char* name) {
@@ -325,11 +325,12 @@ void films_follow_the_star() {
             if (frames) went += length(at - last);
             last = at;
             ++frames, slides += sliding, crouches += crouching, flies += !grounded, reloads += reloading;
+            if (own && reloading) fast = s.me().reload_style;
         }, error);
         CHECK(shot, "%s", error.c_str());
         CHECK(off == 0, "%s from %s: out of the picture in %d", moves, from, off);
         CHECK(low ? crouches > 30 : crouches == 0, "%s from %s: crouched in %d frames", moves, from, crouches);
-        if (still) CHECK(went < 0.3f && reloads > 50 && reloads < 110, "%s from %s: %.1f m, reloads in %d frames", moves, from, double(went), reloads);
+        if (still) CHECK(went < 0.3f && reloads > 40 && reloads < 110 && fast == (film.moves.starts_with("reload-fast") ? 1 : film.moves.starts_with("reload-rush") ? 2 : 0), "%s from %s: %.1f m, reloads in %d frames", moves, from, double(went), reloads);
         else if (!low) CHECK(frames == 99 && went > 14 && went < 20, "%s from %s: %d frames, %.1f m", moves, from, frames, double(went));
         else CHECK(film.moves == "crouch" ? went < 0.3f : went > 12 && went < 20, "%s from %s: %.1f m", moves, from, double(went));
         CHECK(runs ? slides == 0 : slides > (jumps ? 9 : 20) && slides < 30, "%s from %s: slides in %d frames", moves, from, slides);
@@ -443,7 +444,7 @@ void replays_show_the_other_hunter() {
             s->advance(1.0 / 30, in);
             in = {};
             if (!s->has_picture()) return;
-            if (!show) show = MatchScene::create(content, s->map().id, &you, scene, error);
+            if (!show && error.empty()) show = MatchScene::create(content, s->map().id, &you, scene, error);
             if (!show || s->hud().stage == Stage::kWaiting) return;
             show->update(scene, *s, 1.f / 30);
             // The Hunter's gloves are painted in the background before the replay begins. A match here goes by many times

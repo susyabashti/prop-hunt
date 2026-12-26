@@ -76,11 +76,65 @@ def walk(kind, ground, count, gap, level):
     return scene(count * gap + 0.5, *[(k * gap + (0.012 if k % 3 == 1 else 0), f"{kind}/{ground}", (k * 2 + k // 3) % takes, level - (1.2 if k % 2 else 0), -0.12 if k % 2 else 0.12) for k in range(count)])
 
 
+def breath_demos():
+    """Running until nothing is left, walking, and calming down, with the same rules as in game/audio/breathing.cpp."""
+    for who in ("man", "woman"):
+        parts, t, k = [], 0.0, 0
+        while t < 12:
+            running = t < 6
+            level = -7 if running else -13
+            parts.append((t, "steps/stone", (k * 2 + k // 3) % 6, level - (1.2 if k % 2 else 0), -0.12 if k % 2 else 0.12))
+            t, k = t + (0.29 if running else 0.52), k + 1
+        effort, following, out, k = 0.0, 0.0, False, 0
+        for frame in range(14 * 60):
+            t = frame / 60
+            left = max(0, 1 - t / 6) if t < 6 else min(1, max(0, t - 6) / 5)
+            needs = 1 if 6 <= t < 8.5 else np.clip((0.6 - left) / 0.6, 0, 1)
+            effort = max(needs, needs + (effort - needs) * np.exp(-1 / 60 / 1.6))
+            following -= 1 / 60
+            if following > 0 or effort < 0.06:
+                continue
+            following = 0.92 + (0.50 - 0.92) * effort
+            parts.append((t, f"breath/{who}-{'out' if out else 'in'}", k // 2, -13 * (1 - effort), 0))
+            out, k = not out, k + 1
+        yield who, f"A {who} runs, then walks", [scene(14.5, *parts) * dsp.db(7)]
+    yield "crouched", "Walking, then crouched", [scene(6.5, *[(0.52 * i, "steps/stone", (i * 2 + i // 3) % 6, 0, (-1) ** i * 0.12) for i in range(5)],
+                                                      *[(2.7 + 0.72 * i, "steps/stone", (i * 2 + 1) % 6, -12, (-1) ** i * 0.12) for i in range(5)])]
+
+
 def step_demos():
     for id, name in GROUND:
         walking, running = walk("steps", id, 4, 0.50, 5), walk("steps", id, 7, 0.31, 8)
         yield id, name, [dsp.place(5.2, (0, walking, 1), (2.1, running, 1))]
     yield "jump", "Jump and land", [scene(1.6, (0, "steps/jump", i, 9, 0), (0.55, f"steps/land-{g}", i, 4, 0)) for i, g in enumerate(("stone", "wood", "soft"))]
+
+
+def sliding(ground, k, lasts=0.87, before=6, level=6.0, slope=0.0):
+    """A run, a slide and a few steps on. The scrape gets quieter and lower with the speed, as in the game."""
+    from slides import HIP
+    gap, down = 0.29, before * 0.29
+    n = dsp.seconds(lasts)
+    speed = np.interp(np.arange(n) / n, [0, 0.16, 1], [6.5, 7.1, 3.2 + slope])
+    on = get(f"steps/slide-{ground}-on", k)
+    at = np.cumsum(0.72 + 0.28 * speed / 7.1) % (len(on) - 1)
+    scrape = np.interp(at, np.arange(len(on)), on) * speed / 7.1
+    scrape[:dsp.seconds(HIP)] = 0
+    scrape = np.concatenate([scrape, np.zeros(dsp.seconds(0.02))])
+    a, b = dsp.seconds(HIP), dsp.seconds(0.1)
+    scrape[a:a + b] *= np.linspace(0, 1, b)
+    scrape[n - b:n] *= np.linspace(1, 0, b)
+    steps = [(i * gap, f"steps/{ground}", (i * 2 + i // 3) % 6, -1.2 if i % 2 else 0, -0.12 if i % 2 else 0.12) for i in range(before)]
+    up = down + lasts - 0.04
+    steps += [(up + 0.42 + i * gap, f"steps/{ground}", (i * 2 + 1) % 6, -1.2 if i % 2 else 0, 0.12 if i % 2 else -0.12) for i in range(3)]
+    x = scene(up + 1.7, (down, f"steps/slide-{ground}", k, 0, 0), (up, f"steps/slide-{ground}-up", k, 0, 0), *steps)
+    return dsp.limit(dsp.place(len(x) / dsp.SR, (0, x, 1), (down, pan(scrape, 0), 1)) * dsp.db(level), -1)
+
+
+def slide_demos():
+    for id, name in GROUND:
+        yield id, name, [sliding(id, k) for k in range(2)]
+    yield "downhill", "Down a slope, on stone", [sliding("stone", 0, lasts=2.2, before=4, slope=3.4)]
+    yield "alone", "Only the scrape, on stone", one("steps/slide-stone-on", 4)
 
 
 def prop_demos():

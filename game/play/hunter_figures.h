@@ -77,7 +77,7 @@ private:
     std::vector<StandInWeapon> weapons_;       // The sizes are those of the finished model where there is one.
     struct Finished {
         float3 grip;                           // Where it is held.
-        std::array<int, 2> gear = {-1, -1};    // Its nodes that move: `feed` and `action`.
+        std::array<int, 3> gear = {-1, -1, -1};  // Its nodes that move: `feed`, `action` and, for two magazines at once, `spare`.
         std::vector<uint32_t> puppets;         // One for each seat. Empty without a model.
     };
     std::vector<Finished> finished_;

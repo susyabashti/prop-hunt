@@ -1,4 +1,5 @@
 """Hold, aim, fire, reload and swing. Clips made here move the body from the spine up; the legs come from gait.py and stand.py."""
+import copy
 import os
 from types import SimpleNamespace
 
@@ -163,6 +164,9 @@ def beside(left, right):
     return (np.sin(a), -np.cos(a), -0.25), (-np.sin(b), -np.cos(b), -0.25)
 
 
+HOME = np.eye(3), np.zeros(3)  # A part of the weapon where it belongs.
+
+
 class Weapon:
     """One weapon in the hands of one Hunter. Places are in metres for a person of the Marshal's size and grow with the person."""
 
@@ -173,7 +177,7 @@ class Weapon:
         self.drawn = {s: grasp(body, s, hold.hand(s)) for s in "lr"}
         self.size = body.hip / 0.987
         self.gun, self.blade, self.reach, self.slip = kind == "long", -36, 16, 0.0
-        self.id, self.fetched = os.path.basename(path or "")[:-4], {}
+        self.id, self.fetched, self.meeting = os.path.basename(path or "")[:-4], {}, {}
         if kind in ("long", "pistol"):
             self.skin, self.solids = clasp.Hand(body, "l"), clear.pieces(path)
         if self.gun:  # The middle of the end of its stock.
@@ -502,10 +506,17 @@ class Weapon:
         shoulder: the weapon stays where it is."""
         b, gear = self.b, lambda: self.gear(clip, times, poses if reload else None)
         parts = gear()
+        solids = {n: s for n, s in self.solids.items() if n != "spare" or n in parts}
         near = np.round(np.linspace(0, len(times) - 1, max(round((times[-1] - times[0]) * clear.RATE), 1) + 1)).astype(int)
+        # Shell after shell: the clips before and after come over to the pose in which a shell begins, and that one has to be made first.
+        shells, kind = "reload-start" in self.h.clips, clip.rpartition("-")[2]
+        meets = self.meeting.get(clip.rpartition("-")[0]) if shells and kind in ("start", "end") else None
+        if meets:
+            self.met(poses, meets, [1 - ease(0, min(0.25, times[-1]), t if kind == "end" else times[-1] - t) for t in times])
 
         def right():
-            swings = clear.elbows(b, self.solids, [poses[i] for i in near], {n: [v[i] for i in near] for n, v in parts.items()})
+            swings = clear.elbows(b, solids, [poses[i] for i in near], {n: [v[i] for i in near] for n, v in parts.items()},
+                                  chest=bool(meets), still=None if not meets else 0 if kind == "end" else -1)
             for i, P in enumerate(poses):
                 top = b.place(P, "upperarm_r")
                 T = turn(unit(b.place(P, "hand_r") - top), np.interp(i, near, swings))
@@ -513,7 +524,7 @@ class Weapon:
                     P.D[n] = T @ P.D[n]
 
         def left():
-            way = clear.elbow_way(b, self.solids, [poses[i] for i in near], {n: [v[i] for i in near] for n, v in parts.items()})
+            way = clear.elbow_way(b, solids, [poses[i] for i in near], {n: [v[i] for i in near] for n, v in parts.items()})
             for i, P in enumerate(poses):
                 top, joint, hand = (b.place(P, n + "_l") for n in ("upperarm", "lowerarm", "hand"))
                 line = unit(hand - top)
@@ -529,33 +540,58 @@ class Weapon:
                 if not held[np.argmin(np.abs(fine - t))]:  # Empty and away from the weapon it may go any way.
                     D, at = b.solve(P)
                     q = clear.Skin.on(b).points(D, at)["hand_l"][::3]
-                    away = -max(clear.deep(s, (q - o) @ R).max() for R, o, s in clear.stands(P, self.solids, parts, i))
+                    away = -max(clear.deep(s, (q - o) @ R).max() for R, o, s in clear.stands(P, solids, parts, i))
                     free[i] = ease(0.01, 0.05, away)
                 free[i] = max(free[i], P.fetch)
-            for P, (off, aside, arm) in zip(poses, clear.room(b, self.solids, poses, parts, self.h.socket("grip"), self.ready(), free=free)):
+            for P, (off, aside, arm) in zip(poses, clear.room(b, solids, poses, parts, self.h.socket("grip"), self.ready(), free=free)):
                 if arm:
                     self.shifted(P, off, aside)
                     P.D.update(arm)
             # Then the left hand and its forearm out of the body, on its way to the belt or from the hip. The wide have their belt further out.
-            off, swing = clear.beside(b, self.solids, [poses[i] for i in near], {n: [v[i] for i in near] for n, v in parts.items()}, free[near], self.ready())
+            off, swing = clear.beside(b, solids, [poses[i] for i in near], {n: [v[i] for i in near] for n, v in parts.items()}, free[near], self.ready())
             for i, P in enumerate(poses):
                 o, a = np.array([np.interp(i, near, off[:, k]) for k in range(3)]), np.interp(i, near, swing)
                 if abs(a) > 0.01 or np.linalg.norm(o) > 1e-5:
                     self.aside(P, o, a)
             if reload:
-                for P, (off, *_) in zip(poses, clear.room(b, self.solids, poses, gear(), self.h.socket("grip"), self.ready(), True)):
+                for P, (off, *_) in zip(poses, clear.room(b, solids, poses, gear(), self.h.socket("grip"), self.ready(), True)):
                     if P.led and np.linalg.norm(off) > 1e-4:
                         self.aside(P, off, 0)
             parts = gear()
         seen = lambda P: (P.D["weapon"].T @ (b.place(P, "hand_l") - P.weapon), {n: P.D["weapon"].T @ b.turned(P, n) for n in self.skin.bones})
-        way = clear.Way(self.skin, self.solids, [seen(poses[i]) for i in near], {n: [v[i] for i in near] for n, v in parts.items()})
+        way = clear.Way(self.skin, solids, [seen(poses[i]) for i in near], {n: [v[i] for i in near] for n, v in parts.items()})
         x = way.solve()
         if np.abs(x).max() > 1e-3:
             for i, P in enumerate(poses):
                 D, wrist = clear.Way(self.skin, {}, [seen(P)], {}).pose(0, np.array([np.interp(i, near, x[:, k]) for k in range(27)]))
                 self.shifted(P, left=(wrist, dict(zip(self.skin.bones, D))))
         left()
+        if shells and kind not in ("start", "end", "empty"):
+            self.meeting[clip] = copy.deepcopy(poses[0])
         return poses, parts
+
+    def met(self, poses, goal, much):
+        """Bring the weapon and both arms part of the way to where they are in another pose of the same body. much: how far, for each pose."""
+        b, grip = self.b, self.h.socket("grip")
+        at = lambda Q: Q.weapon + Q.D["weapon"] @ grip
+        for P, k in zip(poses, much):
+            if k > 0:
+                self.shifted(P, (at(goal) - at(P)) * k, part_way(np.eye(3), goal.D["weapon"] @ P.D["weapon"].T, k))
+                self.aside(P, (b.place(goal, "hand_l") - b.place(P, "hand_l")) * k, 0)
+        for s, out in ("l", LEFT), ("r", -LEFT):
+            wanted, angles, lines, sides = b.place(goal, f"lowerarm_{s}") - b.place(goal, f"upperarm_{s}"), [], [], []
+            for P in poses:
+                top, joint, hand = (b.place(P, f"{n}_{s}") for n in ("upperarm", "lowerarm", "hand"))
+                line = unit(hand - top)
+                was, now = (unit(v - line * (line @ v)) for v in (joint - top, wanted))
+                angles.append(np.arctan2(line @ np.cross(was, now), was @ now)), lines.append(line), sides.append(was)
+            # One way round for all of them, with the elbow outside and not through the body.
+            angles, i = np.degrees(np.unwrap(angles)), int(np.argmax(much))
+            ways = [angles + 360 * n for n in (-1, 0, 1) if abs(angles[i] + 360 * n) < 300]
+            angles = min(ways, key=lambda a: abs(a[i]) / 90 - 1.5 * (turn(lines[i], a[i] / 2) @ sides[i]) @ (out - 0.5 * UP))
+            for P, k, line, a in zip(poses, much, lines, angles):
+                for n in ("upperarm", "lowerarm") if k > 0 else ():
+                    P.D[f"{n}_{s}"] = turn(line, k * a) @ P.D[f"{n}_{s}"]
 
     def aside(self, P, off, swing):
         """Move the left hand by `off` in the game's space, with the magazine or shell that it holds, and swing the elbow, in degrees."""
@@ -580,22 +616,26 @@ class Weapon:
     def reload(self, clip, t, begins=True, ends=True):
         """The weapon turns and the left hand does what it does in the first-person clip. Off that screen it fetches from the belt."""
         n, extras = self.h.length(clip), self.h.clips[clip][1]
-        w = (ease(0, 0.28, t) if begins else 1) * (1 - ease(n - 0.45, n - 0.05, t) if ends else 1)
+        w = (ease(0, min(0.28, n), t) if begins else 1) * (1 - ease(n - 0.45, n - 0.05, t) if ends else 1)
         mix = lambda a, b: tuple(np.asarray(a, float) * (1 - w) + np.asarray(b, float) * w)
         turned, at, chest = self.rest
         jolt = sum((1.0 if e["name"].endswith(("in", "home", "slap")) else -0.7) * np.exp(-(t - e["time"]) / 0.06) * np.sin(min((t - e["time"]) / 0.05, 1) * np.pi / 2)
-                   for e in extras.get("events", []) if t >= e["time"] and e["name"] not in ("ready", "grab", "shot"))
-        place = mix(at, (-0.10, -0.25, 0.245) if self.gun else (-0.07, -0.20, 0.31))
+                   for e in extras.get("events", []) if t >= e["time"] and e["name"] not in ("ready", "grab", "shot", "spare", "swap"))
+        # In a fight the weapon stays high and the eyes on whoever is ahead.
+        hurry = clip.startswith(("reload-fast", "reload-rush"))
+        high = 0.055 if hurry else 0
+        place = mix(at, (-0.10, -0.25 + high, 0.245) if self.gun else (-0.07, -0.20 + high, 0.31))
         P = self.stand()
         # First the weapon and the right hand, to know where the belt is from there.
-        first = self.h.weapon("reload-start" if "reload-start" in self.h.clips else clip, 0)[0]
+        first = self.h.weapon(self.beginning(clip), 0)[0]
         # On its screen the muzzle also goes far to the left, to show the weapon. Here that would lay the stock into the forearm.
         v = spin(first.T @ self.h.weapon(clip, t)[0]) * [1, 0.2, 1]
-        args = dict(turned=turned, more=turn(v, np.degrees(np.linalg.norm(v))) if np.linalg.norm(v) > 1e-6 else np.eye(3), at=(place[0], place[1] + 0.008 * jolt, place[2]), chest=mix(chest, (-6, -8)),
-                    head=(-2 - 17 * w, 7 * w))
+        args = dict(turned=turned, more=turn(v, np.degrees(np.linalg.norm(v))) if np.linalg.norm(v) > 1e-6 else np.eye(3), at=(place[0], place[1] + 0.008 * jolt, place[2]), chest=mix(chest, (-13, -12) if hurry else (-6, -8)),
+                    head=(-2 - (5 if hurry else 17) * w, (3 if hurry else 7) * w))
         self.carried(**args, only="r", P=P)
         R, o = P.D["weapon"], P.weapon
         wrist, D = self.left(clip, t)
+        P.hurry = hurry
         P.fetch = k = np.interp(t, *self.fetches(clip)[:2])
         if k > 0:
             belt = self.b.place(P, "pelvis") + self.b.turned(P, "pelvis") @ np.array([0.185, 0.085, 0.105]) * self.size
@@ -606,50 +646,77 @@ class Weapon:
             there = wrist * (1 - k) + R.T @ (belt + UP * 0.07 - o) * k
             P.led = q, there - q @ wrist
             wrist = there
+        if hurry:  # The quickest way to the belt leads through the body. Round its front instead.
+            seen = (R @ wrist + o - self.b.place(P, "pelvis")) / self.size
+            short = 0.105 + 0.18 * (1 - ease(0.05, 0.19, seen @ LEFT)) - seen @ FRONT
+            push = R.T @ FRONT * 0.02 * np.logaddexp(0, short / 0.02) * self.size
+            if np.linalg.norm(push) > 1e-4:
+                q, d = P.led or HOME
+                P.led, wrist = (q, d + push), wrist + push
         # With the hand across the chest the elbow comes out ahead of it, where there is room.
         left, right = self.held["ready"][2] if self.gun else ((0.55, -1, -0.1), (-0.8, -1, -0.25))
         over = (self.b.place(P, "upperarm_l") - R @ wrist - o) @ LEFT / self.b.length("upperarm_l", "lowerarm_l")
         # And with the hand close below the shoulder it stays out at the side, or it would swing behind the back and forth again.
         b, arm = self.b, ("upperarm_l", "lowerarm_l", "hand_l")
         close = 1 - ease(0.45, 0.80, np.linalg.norm(b.place(P, "upperarm_l") - R @ wrist - o) / (b.length(*arm[:2]) + b.length(*arm[1:])))
-        left = np.add(left, FRONT * 1.6 * ease(0.35, 1.0, over) + LEFT * 1.4 * close)
+        left = np.add(left, FRONT * 1.6 * ease(0.35, 1.0, over) + LEFT * 1.4 * close - FRONT * 1.6 * (k if hurry else 0))
         return self.carried(**args, hands=dict(self.hands, l=(wrist, D)), P=P, elbows=(left, right))
+
+    def beginning(self, clip):
+        """The clip that this one goes on from. Shell by shell only the first begins with the hand on the weapon."""
+        start = "-".join([*clip.split("-")[:2 if clip.startswith(("reload-fast", "reload-rush")) else 1], "start"])
+        return start if start in self.h.clips else clip
+
+    def spare(self, clip):
+        """From when to when a clip shows the next magazine beside the old one, if it does."""
+        at = {e["name"]: e["time"] for e in self.h.clips[clip][1].get("events", [])}
+        return (at["spare"], at["swap"]) if "spare" in at else None
 
     def fetches(self, clip):
         """At which times, how far the left hand is led to the belt, whether it holds the magazine or shell, and where that is in the first-person view."""
         if clip not in self.fetched:
             h, n = self.h, round(self.h.length(clip) * 120) + 1
             times = np.linspace(0, h.length(clip), n)
-            seen = [h.world(h.at[MOVING[self.id]["feed"]], clip, t) for t in times]
+            seen = [h.world(h.at["spare" if self.spare(clip) else MOVING[self.id]["feed"]], clip, t) for t in times]
             hand = [h.world(h.at["left-wrist"], clip, t) for t in times]
             out = np.array([np.linalg.norm(p) for _, p in seen])
             inside = [(H.T @ R, H.T @ (p - o)) for (R, p), (H, o) in zip(seen, hand)]
-            near = np.array([np.linalg.norm(p) < 0.2 for _, p in inside])
+            near = np.array([np.linalg.norm(p) < 0.3 for _, p in inside])
             still = np.array([np.linalg.norm(a[1] - b[1]) < 0.003 and np.linalg.norm(a[0] - b[0]) < 0.02 for a, b in zip(inside, inside[1:])])
             held = near & (out > 0.001) & (np.append(still, False) | np.append(False, still))
             for j in np.flatnonzero([np.linalg.norm(b[1] - a[1]) > 0.1 for a, b in zip(seen, seen[1:])]) + 1:
                 held[j:j + 4] |= near[j:j + 4] & held[j:j + 4].any()  # The next one starts in the hand.
-            first = "reload-start" if "reload-start" in h.clips else clip  # Loading shell by shell, later clips begin with the hand away.
+            first = self.beginning(clip)
             low = h.hand("l", first, 0)["wrist"][1] - np.array([o[1] for _, o in hand])
             start = max(0.16, *low[held & (out < 0.03)] + 0.02) if "reload-start" not in h.clips else 0.16  # Below where it pushes a magazine home.
             k = ease(start, start + 0.26, low)
+            # Some leave the screen sideways and not downwards. The clip says when they are at the pouch.
+            for e in h.clips[clip][1].get("events", []):
+                if e["name"] == "pouch" and k[np.argmin(np.abs(times - e["time"]))] < 0.5:
+                    k = np.maximum(k, ease(e["time"] - 0.15, e["time"], times) * (1 - ease(e["time"], e["time"] + 0.18, times)))
             k[held] = np.minimum(k, ease(0.10, 0.30, out))[held]  # A magazine leaves its well straight and enters it straight.
             self.fetched[clip] = times, gaussian_filter1d(k, 3, mode="nearest"), held, seen
         return self.fetched[clip]
 
     def gear(self, clip, times, poses=None):
-        """What `feed` and `action` of the carried weapon do in a clip, seen from the weapon: per part the turns and the places.
+        """What `feed`, `action` and `spare` of the carried weapon do in a clip, seen from the weapon: per part the turns and the places.
         poses: those of a reload."""
         parts = MOVING[self.id]
         out = {name: [self.h.world(self.h.at[part], clip, t) for t in times] for name, part in parts.items()}
         if poses:
-            out["feed"] = self.fed(clip, times, poses)
+            if self.spare(clip):
+                fine, _, held, seen = self.fetches(clip)
+                first = self.spare(clip)[0]
+                out["spare"] = [at if t >= first else HOME for t, at in zip(times, self.followed(clip, times, poses, fine, held, seen))]
+                # Nobody takes the old one out, it is knocked out or falls.
+                out["feed"] = self.followed(clip, times, poses, fine, np.zeros(len(fine), bool), [self.h.world(self.h.at[parts["feed"]], clip, t) for t in fine])
+            else:
+                fine, _, held, seen = self.fetches(clip)
+                out["feed"] = self.followed(clip, times, poses, fine, held, seen)
         return out
 
-    def fed(self, clip, times, poses):
-        """The magazine or shell in a reload. In the hand it goes where the hand goes, and let go of it falls straight down. A shell is not seen before it is in the hand."""
-        fine, _, held, seen = self.fetches(clip)
-        home = np.eye(3), np.zeros(3)
+    def followed(self, clip, times, poses, fine, held, seen):
+        """A magazine or shell in a reload, which is `seen` in the first-person view at the times `fine`. In the hand it goes where the hand goes, and let go of it falls straight down. A shell is not seen before it is in the hand."""
         # Both views agree on where down is, and the first-person one looks along -Z.
         view = lambda j: (lambda V, at: (V @ seen[j][0], V @ seen[j][1] + at))(*self.h.weapon(clip, fine[j]))
         out, last = [], None
@@ -657,10 +724,10 @@ class Weapon:
             j, W, o = int(np.argmin(np.abs(fine - t))), P.D["weapon"], P.weapon
             R, p = seen[j]
             if held[j]:
-                q, d = P.led or home
+                q, d = P.led or HOME
                 R, p = q @ R, q @ p + d
             elif "shell" in self.h.at:
-                R, p = seen[j] if held[:j].any() else home
+                R, p = seen[j] if held[:j].any() else HOME
             elif np.linalg.norm(p) > 0.10:  # Until then it slides down its well.
                 (R0, p0), (R1, p1), (Rl, pl) = view(last), view(j), before
                 R, p = W.T @ BEHIND @ R1 @ R0.T @ BEHIND.T @ Rl, W.T @ (pl + BEHIND @ (p1 - p0) - o)

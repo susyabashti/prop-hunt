@@ -24,6 +24,7 @@ struct SeenHunter {
     uint8_t weapon = 0;
     bool aiming = false, grounded = true, reloading = false, dazzled = false, sliding = false, crouching = false, winded = false;
     uint8_t breath = 15;   // How much is left for running, from 0 to 15.
+    bool empty = false;    // The weapon is shot empty. Some then stand open.
     bool operator==(const SeenHunter&) const = default;
 
     float3 position() const { return float3(float(x), float(y), float(z)) / kGridPerMetre; }

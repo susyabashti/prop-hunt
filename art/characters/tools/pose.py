@@ -17,7 +17,7 @@ from mathutils import Matrix
 from PIL import Image
 
 from kit import build
-from posing import bindings, places, with_helpers
+from posing import bindings, gltf, places, with_helpers
 
 p = argparse.ArgumentParser()
 p.add_argument("out")
@@ -57,6 +57,15 @@ def hold(rig, model, at):
             bpy.context.view_layer.update()
 
 
+
+
+def gone(path, name, t):
+    """Which magazines nobody sees at that moment of a clip, as the game has it."""
+    at = {e["name"]: e["time"] for e in gltf.clip(*gltf.read(path), name)[1].get("events", [])}
+    back = at.get("swap", at.get("pouch", 0))
+    return dict(feed=at.get("magazine-drop", 99) <= t < back, spare=not at.get("spare", 99) <= t < back)
+
+
 size = tuple(int(q) for q in a.size.split(","))
 models, yaws, clips = a.models.split(","), [float(q) for q in a.yaw.split(",")], a.clip.split(",")
 moves = a.moves.split(",") if a.moves else [None] * len(models)
@@ -78,9 +87,11 @@ with tempfile.TemporaryDirectory() as tmp:
             bpy.context.view_layer.update()
             rest = {o: o.matrix_world.copy() for o in carried}
             for o in sorted(carried, key=lambda o: o.parent is not None):  # Magazine and bolt hang on the weapon, and move on it.
-                if o.parent is None or (o.name in ("feed", "action") and o.name in at):
+                if o.parent is None or (o.name in ("feed", "action", "spare") and o.name in at):
                     o.matrix_world = Matrix((UPRIGHT @ at[o.name if o.parent and o.name in at else "weapon"] @ UPRIGHT.T).tolist()) @ rest[o]
                     bpy.context.view_layer.update()
+                if o.name in ("feed", "spare"):
+                    o.hide_render = gone(moves[i] or path, clips[i % len(clips)].split("+")[-1], a.seconds)[o.name]
         for o in bpy.data.objects:  # the importer's own shapes for bones
             o.hide_render = o.name.startswith("Icosphere")
         build.stage(sc)

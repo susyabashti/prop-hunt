@@ -274,6 +274,110 @@ void what_a_shooter_pulls_back_stays() {
     }
 }
 
+// Calm when all is quiet, fast in a fight.
+void a_fight_makes_hands_quick() {
+    const auto primary = [](Duel& d, const char* id) {
+        d.match.players()[0].loadout.weapon[0] = uint8_t(find_weapon(id));
+        give_weapons(d.h(), d.match.players()[0].loadout);
+        d.in[0].set_look(kPi, 0);  // Away from the Prop.
+        d.step(40);
+        d.heard.clear();
+    };
+    // Presses the key and gives back the seconds until the gun is loaded. The event has to say the same as the state.
+    const auto reload = [](Duel& d) {
+        d.press(0, kReload);
+        CHECK(d.h().reload_left > 0 && d.count(What::kReload) == 1, "no reload began");
+        for (const Event& e : d.heard)
+            if (e.what == What::kReload) CHECK(e.seed == d.h().reload_style, "it says %u and does %d", e.seed, d.h().reload_style);
+        int steps = 2;
+        for (; d.h().reload_left > 0 && steps < 600; ++steps) d.step();
+        d.heard.clear();
+        return float(steps) * kStepSeconds;
+    };
+    const auto shoots = [](Duel& d, int shots) {
+        d.in[0].buttons = kFire;
+        while (d.count(What::kShot) < shots) d.step();
+        d.in[0].buttons = 0;
+        d.heard.clear();
+    };
+    for (const char* id : {"mp5", "m4a1-s", "ak-47"}) {
+        const Weapon& w = weapon_table()[size_t(find_weapon(id))];
+        const auto takes = [&](float seconds, float wanted) { return abs(seconds - wanted) < 0.04f; };
+        Duel d;
+        primary(d, id);
+        // A few shots to see whether something is alive.
+        for (int i = 0; i < 4; ++i) shoots(d, 4), d.step(60);
+        float t = reload(d);
+        CHECK(d.h().reload_style == 0 && takes(t, w.reload), "%s: after a few tests it took %.2f s", id, t);
+        // Most of a magazine in one go, but not when that is long ago.
+        shoots(d, w.magazine * 3 / 4);
+        CHECK(in_a_fight(d.h()), "%s: they fire without an end and are calm", id);
+        t = reload(d);
+        CHECK(d.h().reload_style != 0 && takes(t, w.fast_reload), "%s: in a fight it took %.2f s", id, t);
+        shoots(d, w.magazine * 3 / 4), d.step(60 * 5);
+        t = reload(d);
+        CHECK(d.h().reload_style == 0 && takes(t, w.reload), "%s: long after a fight it took %.2f s", id, t);
+    }
+    // One hit is enough, for a decoy as for a Prop.
+    for (const bool decoy : {false, true}) {
+        Duel d;
+        primary(d, "mp5");
+        d.become("wine-barrel");
+        if (decoy) d.press(1, kDecoy), d.h().fight = 0;
+        d.step(30);
+        float3 target = d.prop_middle();
+        if (decoy) {
+            bool found = false;
+            for (const Object& o : d.match.objects())
+                if (o.kind == Object::Kind::kDecoy) target = o.pose.position + float3(0, 0.4f, 0), found = true;
+            CHECK(found, "there is no decoy");
+        }
+        d.aim_at(target);
+        d.step();
+        d.press(0, kFire);
+        CHECK(d.h().fight > 0.9f, "a hit on a %s leaves them calm", decoy ? "decoy" : "Prop");
+        d.step(60 * 3);
+        CHECK(in_a_fight(d.h()), "after three seconds they have forgotten it");
+        d.step(60 * 3);
+        CHECK(!in_a_fight(d.h()), "after six seconds they still think of it");
+    }
+    // In the Final Frenzy always, and there everything is quicker anyway.
+    Rules soon = quick();
+    soon.hunt_seconds = 14;
+    Duel frenzy(soon);
+    primary(frenzy, "ak-47");
+    while (frenzy.match.round().stage == Stage::kHunt) frenzy.step();
+    frenzy.h().loaded[0] = 5;
+    CHECK(!in_a_fight(frenzy.h()), "there was no fight");
+    const float quick_hands = reload(frenzy), wanted = frenzy.h().weapon().fast_reload / soon.frenzy_reload;
+    CHECK(frenzy.h().reload_style != 0 && abs(quick_hands - wanted) < 0.04f, "in the frenzy it took %.2f s and not %.2f", quick_hands, wanted);
+    // Both fast ones turn up, and never the same one three times in a row.
+    Rules rules = quick();
+    rules.hunt_seconds = 300;
+    Duel d(rules);
+    primary(d, "m4a1-s");
+    int last = 0, same = 0, seen[3] = {};
+    for (int i = 0; i < 40; ++i) {
+        const bool empty = i % 2 == 0;
+        d.h().fight = 1, d.h().loaded[0] = int16_t(empty ? 0 : 1), ++d.h().shots;
+        const float t = reload(d), wanted = empty ? d.h().weapon().fast_reload_empty : d.h().weapon().fast_reload;
+        const int style = d.h().reload_style;
+        CHECK(style != 0 && abs(t - wanted) < 0.04f, "%s it took %.2f s", empty ? "empty" : "with a round in the chamber", t);
+        same = style == last ? same + 1 : 1, last = style;
+        ++seen[style];
+        CHECK(same < 3, "the same one %d times", same);
+    }
+    CHECK(seen[1] > 10 && seen[2] > 10, "%d of one and %d of the other", seen[1], seen[2]);
+    // Shell by shell, they stay as quick as they began.
+    primary(d, "remington-870");
+    d.h().loaded[0] = 0, d.h().fight = 1;
+    d.press(0, kReload);
+    d.step(60 * 4);
+    CHECK(d.h().loaded[0] == 6 && d.count(What::kReload) == 6, "%d shells are in after four seconds", d.h().loaded[0]);
+    for (const Event& e : d.heard)
+        if (e.what == What::kReload) CHECK(e.seed == d.h().reload_style && e.seed != 0, "one shell was loaded in another way");
+}
+
 void shotgun_loads_shell_by_shell() {
     Duel d;
     d.match.players()[0].loadout.weapon[0] = uint8_t(find_weapon("remington-870"));
@@ -854,6 +958,7 @@ int main() {
     guns_keep_time_and_never_run_out();
     every_weapon_climbs_in_its_own_way();
     what_a_shooter_pulls_back_stays();
+    a_fight_makes_hands_quick();
     shotgun_loads_shell_by_shell();
     hands_load_shell_by_shell();
     an_empty_gun_stays_open();

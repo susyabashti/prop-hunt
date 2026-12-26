@@ -91,8 +91,8 @@ ROUNDS = ("mp5", "m4a1-s", "ak-47", "desert-eagle")  # these have rounds on show
 # every action at full strength. Then it swings back like the weight on a wrist that it is.
 GIVES = {
     "magazine-release": dict(pitch=.5, roll=.6), "magazine-out": dict(y=3.5, pitch=1.3, roll=.8), "magazine-hook": dict(y=2.5, z=1, pitch=.5), "magazine-in": dict(y=8, z=2, pitch=2.0, roll=1.4),
-    "magazine-tap": dict(y=6, pitch=1.6, roll=.8), "magazine-tug": dict(y=-3.5, pitch=-1.0, roll=-.6), "bolt-back": dict(z=5, pitch=.7), "bolt-home": dict(z=-6, pitch=-1.3, roll=-.5), "bolt-lock": dict(z=2, roll=.6),
-    "bolt-release": dict(x=3, yaw=-.7, roll=-.8), "bolt-slap": dict(y=-6, pitch=-1.6, roll=1.8), "slide-back": dict(z=5, pitch=1.0), "slide-home": dict(z=-7, pitch=-2.4), "slide-lock": dict(z=2, pitch=.6),
+    "magazine-knock": dict(y=2, z=-6, pitch=1.5, roll=1.5), "magazine-tap": dict(y=6, pitch=1.6, roll=.8), "magazine-tug": dict(y=-3.5, pitch=-1.0, roll=-.6), "bolt-back": dict(z=5, pitch=.7), "bolt-home": dict(z=-6, pitch=-1.3, roll=-.5), "bolt-lock": dict(z=2, roll=.6),
+    "bolt-release": dict(x=3, yaw=-.7, roll=-.8), "bolt-slap": dict(y=-6, pitch=-1.6, roll=1.8), "slide-back": dict(z=5, pitch=1.0), "slide-home": dict(z=-7, pitch=-2.4), "slide-lock": dict(z=2, pitch=.6), "slide-release": dict(x=1.5, y=-1, roll=.4),
     "pump-back": dict(z=5, pitch=.6), "pump-home": dict(z=-6, pitch=-.8), "shell-in": dict(z=-2.5, y=2, pitch=.6), "shell-port": dict(y=-1.5, roll=.4), "shoulder": dict(z=2.5, pitch=-.3), "grab": dict(y=1.5, z=-1.5, pitch=.35),
 }
 
@@ -160,6 +160,8 @@ class Rig:
     def part(self, move, name, t):
         """Movement of a part in the weapon's space, turning about its socket. The rounds on top of a magazine go
         where it goes, and are down inside it until `empty` (s)."""
+        if name == "spare-rounds":
+            return self.part(move, "spare", t)
         if name == "rounds":
             return self.part(move, "magazine", t) @ mat(np.eye(3), np.array([0, -SUNK if t < move.get("empty", 0) else 0, 0.0]))
         fall = move.get("falls", {}).get(name)
@@ -286,6 +288,8 @@ class Rig:
         move["_parts"] = {k: track(v, length) for k, v in move.get("parts", {}).items()}
         if "magazine" in move["_parts"] and self.name in ROUNDS:
             move["_parts"]["rounds"] = None
+        if "spare" in move["_parts"]:
+            move["_parts"]["spare-rounds"] = None
         n = int(round(length * FPS)) + 1
         times = np.arange(n) / FPS
         out, rest, frames = {}, {}, []
@@ -331,14 +335,19 @@ class Rig:
     @staticmethod
     def at_ease(move, t):
         """Whether the right hand is in its hold with the finger off the trigger, all the way."""
-        on = [k[0] for k in move["hands"]["right"] if k[1] == "safe"]
-        return bool(on) and on[0] <= t <= on[-1]
+        keys = move["hands"]["right"]
+        return any(a[1] == b[1] == "safe" and a[0] <= t <= b[0] for a, b in zip(keys, keys[1:]))
 
     @staticmethod
     def gone(move, t):
         """The parts that nobody sees at this moment: the old one has fallen, the new one is not in the hand yet."""
         takes = lambda p, end: min((k[0] for k in move["hands"]["left"] if k[0] >= end and isinstance(k[1], dict) and k[1].get("on") == p), default=end)
-        return {p for p, fall in move.get("falls", {}).items() if fall["until"] - .02 <= t < takes(p, fall["until"])}
+        out = {p for p, fall in move.get("falls", {}).items() if fall["until"] - .02 <= t < takes(p, fall["until"])}
+        if "spare" in move:  # the hand brings the new one while the old one is still in the weapon
+            start, end = move["spare"]
+            out = {"magazine"} if move["falls"]["magazine"]["until"] - .02 <= t < end else set()
+            out |= set() if start <= t < end else {"spare"}
+        return out
 
     @staticmethod
     def held(move):
@@ -372,7 +381,7 @@ def thin(times, v, tol, turn=False):
         u = ((times[a + 1:b] - times[a]) / (times[b] - times[a]))[:, None]
         line = v[a] * (1 - u) + v[b] * u
         if turn:
-            line /= np.linalg.norm(line, axis=1, keepdims=True)
+            line /= np.maximum(np.linalg.norm(line, axis=1, keepdims=True), 1e-9)  # half way round there is no line between two turns
         e = np.linalg.norm(v[a + 1:b] - line, axis=1)
         k = int(e.argmax())
         if e[k] > tol:

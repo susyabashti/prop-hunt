@@ -13,6 +13,8 @@ six glove skins, the Hunters' arms, and four wear tiers.
 | `roster/<weapon>.py` | One weapon each, built part by part the way the real one is |
 | `roster/holds.py` | What each hold is for: where the palm goes and what the fingers have to reach |
 | `roster/moves.py` | What happens and when in every clip, and where the camera is |
+| `roster/fast.py` | The two fast reloads of every weapon |
+| `roster/keys.py` | What both are written with: a hand on a hold, beside it, or fetching something |
 | `roster/running.py` | The same for sprinting and sliding |
 | `roster/rules.py` | Reads the match rules' times from `game/sim/weapons.cpp` and says which clips differ |
 | `kit.py`, `parts.py` | The shapes they are built from: pressed sheets, turned parts, tubes, pins, screws |
@@ -123,10 +125,11 @@ was made for. Each clip's `extras` give its `length` and its `events`: `shot`, `
 | Clip | |
 | :--- | :--- |
 | `draw`, `fire`, `inspect` | Every weapon |
-| `reload` | A round is still in the gun. On the shotgun: one shell |
+| `reload` | A round is still in the chamber, so only the magazine changes. On the shotgun: one shell |
 | `reload-empty` | The bolt, handle or slide has to be worked too. On the shotgun: the first shell, straight into the open chamber |
 | `fire-last` | The shot that empties the M4A1-S or Desert Eagle and leaves it open |
 | `reload-start`, `reload-end` | The shotgun, before the first shell for the tube and after the last |
+| `reload-fast`, `reload-rush` | Two faster ways to reload in a fight, equally long, each with the same endings as `reload` |
 | `sprint`, `slide-down`, `slide`, `slide-up` | Running and sliding, every weapon. `sprint` and `slide` go round and round |
 | `sprint-raised` | The second way to run with a long gun, with the muzzle up. Round and round too |
 
@@ -138,10 +141,18 @@ what does not fit.
 
 A reload follows how each weapon is really handled, and its times come from film of people doing it: `swings`
 lets the weapon lag behind the hand like a weight, every event makes it give a little, `falls` drops or throws
-the old magazine with gravity, and `empty` hides the rounds in it. Weapons with a magazine are cocked in every
-reload, so `reload` and `reload-empty` are the same movement (`both()`), only that an empty one starts with its
-bolt or slide open. At the event `magazine-drop` the old magazine is free: from there the game lets a real object
+the old magazine with gravity, and `empty` hides the rounds in it.
+
+There are two of each (`both()`). With a round in the chamber only the magazine changes (`chambered()`). An empty weapon
+has to be made ready to fire. The M4A1-S and the Desert Eagle stand open after their last shot: the hand strikes the
+catch, and the bolt or slide runs home in 0.10 s (`runs()`), slow enough for an eye and an ear to follow. The AK-47 and
+the MP5 do not lock open in real life, so they are cocked by their handle.
+
+At the event `magazine-drop` the old magazine is free: from there the game lets a real object
 fall, with the place, speed and spin the clip has at that moment, and hides the one in the clip until `pouch`.
+
+In some fast reloads the hand brings the new magazine while the old one is still in the gun. The new one is the node
+`spare`, with `spare-rounds`, between the events `spare` and `swap`. `bundle.py` adds both to the weapon.
 
 No hand may go into a weapon. A key says where the hand goes, `near()` is the open hand beside a hold, and
 `clear.py` moves hand, fingers and forearm round whatever is still in the way. `python clear.py` measures every

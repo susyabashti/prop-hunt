@@ -337,20 +337,21 @@ void replays() {
         CHECK(r.views.front().tick <= r.from + 1 && r.popped - r.from <= Tick(ticks(kReplayBefore)), "it begins at the wrong time");
         bool pops_in_it = false, seen = false;
         for (const View& v : r.views) {
+            if (v.tick >= r.popped) CHECK(!v.object(pop.event.object), "the Prop is still there after it popped");
+            else seen = seen || v.object(pop.event.object);
             const auto then = truth.find(v.tick);
-            if (then == truth.end()) continue;
+            if (then == truth.end()) continue;  // A last catch can be long ago when the round ends.
             furthest = max(furthest, length(v.me.motion.position - then->second.all[r.hunter].motion.position));
             CHECK(v.mates.empty() && v.my_object == 0 && v.round == RoundFacts(), "it tells more than it shows");
             // The others as they were when this Hunter saw them, with what they did.
+            const bool remembered = truth.begin()->first + 60 <= v.tick;  // Of a catch long ago the time before is forgotten first.
             for (const SeenHunter& h : v.hunters) {
-                bool so = false;
+                bool so = !remembered;
                 for (Tick back = 0; back < 60 && !so && back <= v.tick; ++back)
                     if (const auto when = truth.find(v.tick - back); when != truth.end()) so = from_outside(h.player, when->second.all[h.player]) == h;
                 other_than_it_was += !so;
                 on_the_run += h.sliding || h.breath < 15;
             }
-            if (v.tick >= r.popped) CHECK(!v.object(pop.event.object), "the Prop is still there after it popped");
-            else seen = seen || v.object(pop.event.object);
         }
         for (const auto& [tick, e] : r.events) {
             pops_in_it = pops_in_it || (e.what == What::kPropPopped && e.player == r.prop && tick == r.popped);

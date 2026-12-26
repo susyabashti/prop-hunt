@@ -4,6 +4,8 @@
 #include <cstring>
 #include <iterator>
 
+#include "sim/slide.h"
+
 namespace ph {
 namespace {
 
@@ -14,42 +16,85 @@ struct Handling {
     float at;
     float strength = 1;
 };
-struct Sounding {
-    const char* folder;
+struct Reloading {
     std::vector<Handling> loaded, empty;
     std::vector<Handling> next = {}; // Each shell after the first.
+};
+struct Sounding {
+    const char* folder;
+    Reloading reload[3];             // Calm, and the two fast ones: Actor::reload_style.
     bool pump = false, hull = false, melee = false;
 };
-constexpr std::string_view kHands[] = {"pouch", "grab", "shoulder"};
+constexpr std::string_view kHands[] = {"pouch", "grab", "shoulder", "slap", "hurry"};
+constexpr float kHurried = 2;        // Decibels. In a fight everything is done harder.
 
 const Sounding& sounding(int weapon) {
     static const std::vector<Sounding> all = [] {
         std::vector<Sounding> v;
+        const auto add = [](std::vector<Handling>& to, std::initializer_list<Handling> more) { to.insert(to.end(), more); };
         for (const Weapon& w : weapon_table()) {
             const std::string_view id = w.id;
-            Sounding s{w.id, {}, {}};
+            Sounding s{w.id};
+            Reloading &calm = s.reload[0], &fast = s.reload[1], &rush = s.reload[2];
             if (id == "mp5") {
+                calm.loaded = {{"magazine-release", 0.42f}, {"magazine-out", 0.54f}, {"pouch", 0.86f, 0.5f}, {"magazine-hook", 1.32f, 0.6f}, {"magazine-in", 1.44f}, {"magazine-tug", 1.56f}, {"grab", 1.97f}, {"shoulder", 2.02f, 0.5f}};
                 // The handle is locked back before the magazine goes, and slapped down after.
-                s.loaded = {{"bolt-back", 0.44f}, {"bolt-lock", 0.52f}, {"magazine-release", 0.96f}, {"magazine-out", 1.08f}, {"pouch", 1.40f, 0.5f}, {"magazine-hook", 1.86f, 0.6f}, {"magazine-in", 1.98f},
-                            {"magazine-tug", 2.10f}, {"bolt-slap", 2.51f}, {"bolt-home", 2.565f}, {"grab", 2.94f}, {"shoulder", 3.00f, 0.5f}};
+                calm.empty = {{"bolt-back", 0.44f}, {"bolt-lock", 0.52f}, {"magazine-release", 0.96f}, {"magazine-out", 1.08f}, {"pouch", 1.40f, 0.5f}, {"magazine-hook", 1.86f, 0.6f}, {"magazine-in", 1.98f},
+                              {"magazine-tug", 2.10f}, {"bolt-run", 2.525f}, {"grab", 2.94f}, {"shoulder", 3.00f, 0.5f}};
+                // The new magazine strikes the paddle and the old one drops.
+                fast.loaded = {{"hurry", 0.02f, 0.7f}, {"pouch", 0.29f, 0.5f}, {"magazine-knock", 0.485f}, {"magazine-hook", 0.74f, 0.6f}, {"magazine-in", 0.84f}, {"slap", 0.84f, 0.6f}, {"grab", 1.32f}, {"shoulder", 1.37f, 0.5f}};
+                fast.empty = {{"hurry", 0.02f, 0.7f}, {"bolt-back", 0.29f}, {"bolt-lock", 0.35f}, {"pouch", 0.59f, 0.5f}, {"magazine-knock", 0.785f}, {"magazine-hook", 1.04f, 0.6f}, {"magazine-in", 1.14f}, {"slap", 1.14f, 0.6f},
+                              {"bolt-run", 1.59f}, {"grab", 1.98f}, {"shoulder", 2.03f, 0.5f}};
+                rush.loaded = rush.empty = {{"hurry", 0.02f, 0.7f}, {"magazine-release", 0.19f}, {"magazine-out", 0.26f}, {"hurry", 0.32f}, {"pouch", 0.61f, 0.5f}, {"magazine-hook", 0.94f, 0.6f}, {"magazine-in", 1.03f}, {"slap", 1.03f}};
+                add(rush.loaded, {{"grab", 1.32f}, {"shoulder", 1.37f, 0.5f}});
+                add(rush.empty, {{"bolt-back", 1.54f}, {"bolt-home", 1.65f}, {"grab", 1.98f}, {"shoulder", 2.03f, 0.5f}});
             } else if (id == "m4a1-s") {
-                s.loaded = {{"magazine-release", 0.235f}, {"magazine-out", 0.33f}, {"pouch", 0.76f, 0.5f}, {"magazine-hook", 1.24f, 0.6f}, {"magazine-in", 1.36f}, {"magazine-tug", 1.49f},
-                            {"bolt-back", 2.09f}, {"bolt-home", 2.145f}, {"grab", 2.58f}, {"shoulder", 2.64f, 0.5f}};
+                calm.loaded = {{"magazine-release", 0.235f}, {"magazine-out", 0.33f}, {"pouch", 0.76f, 0.5f}, {"magazine-hook", 1.24f, 0.6f}, {"magazine-in", 1.36f}, {"magazine-tug", 1.49f}, {"grab", 1.82f}, {"shoulder", 1.87f, 0.5f}};
+                // The bolt stands open. The palm strikes the catch and it runs home.
+                calm.empty = {{"magazine-release", 0.515f}, {"magazine-out", 0.61f}, {"pouch", 1.04f, 0.5f}, {"magazine-hook", 1.52f, 0.6f}, {"magazine-in", 1.64f}, {"magazine-tug", 1.77f}, {"bolt-run", 2.18f}, {"grab", 2.56f}, {"shoulder", 2.62f, 0.5f}};
+                fast.loaded = fast.empty = {{"hurry", 0.06f}, {"magazine-release", 0.15f}, {"magazine-out", 0.22f}, {"pouch", 0.555f, 0.5f}, {"magazine-hook", 0.83f, 0.6f}, {"magazine-in", 0.90f}, {"slap", 0.90f}};
+                rush.loaded = rush.empty = {{"hurry", 0.02f, 0.7f}, {"magazine-release", 0.19f}, {"magazine-out", 0.27f}, {"hurry", 0.33f}, {"pouch", 0.625f, 0.5f}, {"magazine-hook", 0.90f, 0.6f}, {"magazine-in", 0.97f}, {"slap", 0.97f}};
+                for (Reloading* quick : {&fast, &rush}) {
+                    add(quick->loaded, {{"grab", 1.22f}, {"shoulder", 1.27f, 0.5f}});
+                    add(quick->empty, {{"bolt-run", 1.26f}, {"grab", 1.72f}, {"shoulder", 1.76f, 0.5f}});
+                }
             } else if (id == "ak-47") {
-                s.loaded = {{"magazine-release", 0.34f}, {"magazine-out", 0.44f}, {"pouch", 0.90f, 0.5f}, {"magazine-hook", 1.40f}, {"magazine-in", 1.58f}, {"bolt-back", 2.21f}, {"bolt-home", 2.265f}, {"grab", 2.76f}, {"shoulder", 2.82f, 0.5f}};
+                calm.loaded = calm.empty = {{"magazine-release", 0.34f}, {"magazine-out", 0.44f}, {"pouch", 0.90f, 0.5f}, {"magazine-hook", 1.40f}, {"magazine-in", 1.58f}};
+                add(calm.loaded, {{"grab", 1.94f}, {"shoulder", 1.99f, 0.5f}});
+                add(calm.empty, {{"bolt-back", 2.21f}, {"bolt-home", 2.325f}, {"grab", 2.76f}, {"shoulder", 2.82f, 0.5f}});
+                // The new magazine knocks the old one out.
+                fast.loaded = fast.empty = {{"hurry", 0.04f, 0.7f}, {"pouch", 0.38f, 0.5f}, {"magazine-knock", 0.625f}, {"magazine-hook", 0.86f}, {"magazine-in", 1.01f}, {"slap", 1.01f, 0.6f}};
+                add(fast.loaded, {{"grab", 1.32f}, {"shoulder", 1.37f, 0.5f}});
+                add(fast.empty, {{"hurry", 1.12f}, {"bolt-back", 1.48f}, {"bolt-home", 1.59f}, {"grab", 1.92f}, {"shoulder", 1.98f, 0.5f}});
+                rush.loaded = rush.empty = {{"hurry", 0.04f, 0.7f}, {"magazine-release", 0.22f}, {"magazine-out", 0.30f}, {"hurry", 0.35f}, {"pouch", 0.665f, 0.5f}, {"magazine-hook", 0.96f}, {"magazine-in", 1.08f}, {"slap", 1.08f, 0.6f}};
+                add(rush.loaded, {{"grab", 1.32f}, {"shoulder", 1.37f, 0.5f}});
+                add(rush.empty, {{"bolt-back", 1.48f}, {"bolt-home", 1.59f}, {"grab", 1.74f, 0.6f}, {"grab", 1.94f}, {"shoulder", 1.98f, 0.5f}});
             } else if (id == "remington-870") {
                 // Shell after shell through the opening below. An empty one gets its first shell through the open side.
                 const float start = w.reload_start;
-                s.next = {{"shell-port", 0.24f}, {"shell-in", 0.37f}};
-                s.loaded = {{"pouch", 0.33f, 0.5f}, {"shell-port", start + 0.24f}, {"shell-in", start + 0.37f}};
-                s.empty = {{"pump-back", 0.17f}, {"pouch", 0.46f, 0.5f}, {"shell-chamber", 0.82f}, {"pump-home", 1.08f}};
+                calm.next = {{"shell-port", 0.24f}, {"shell-in", 0.37f}};
+                calm.loaded = {{"pouch", 0.33f, 0.5f}, {"shell-port", start + 0.24f}, {"shell-in", start + 0.37f}};
+                calm.empty = {{"pump-back", 0.17f}, {"pouch", 0.46f, 0.5f}, {"shell-chamber", 0.82f}, {"pump-home", 1.08f}};
+                const float soon = w.fast_reload_start;
+                fast.next = {{"shell-port", 0.175f}, {"shell-in", 0.269f}};
+                fast.loaded = {{"hurry", 0.02f, 0.7f}, {"pouch", 0.236f, 0.5f}, {"shell-port", soon + 0.175f}, {"shell-in", soon + 0.269f}};
+                rush.next = fast.next, rush.loaded = fast.loaded;
+                fast.empty = {{"pump-back", 0.12f}, {"hurry", 0.14f}, {"pouch", 0.27f, 0.5f}, {"shell-chamber", 0.565f}, {"pump-home", 0.84f}};
+                rush.empty = {{"pump-back", 0.131f}, {"hurry", 0.15f}, {"pouch", 0.355f, 0.5f}, {"shell-chamber", 0.634f}, {"pump-home", 0.835f}};
                 s.pump = s.hull = true;
             } else if (id == "desert-eagle") {
-                s.loaded = {{"magazine-release", 0.20f}, {"magazine-out", 0.29f}, {"pouch", 0.56f, 0.5f}, {"magazine-hook", 0.94f, 0.6f}, {"magazine-in", 1.05f}, {"slide-back", 1.65f}, {"slide-home", 1.70f}, {"grab", 2.08f}};
-                s.empty = s.loaded;  // The slide stands open already, so it only comes back a little.
-                std::ranges::find(s.empty, std::string_view("slide-back"), &Handling::part)->strength = 0.5f;
+                calm.loaded = calm.empty = {{"magazine-release", 0.20f}, {"magazine-out", 0.29f}, {"pouch", 0.56f, 0.5f}, {"magazine-hook", 0.94f, 0.6f}, {"magazine-in", 1.05f}};
+                add(calm.loaded, {{"grab", 1.42f}});
+                // The slide stands open. The thumb presses the catch and it runs home.
+                add(calm.empty, {{"grab", 1.54f}, {"slide-run", 1.72f}});
+                fast.loaded = {{"hurry", 0.04f}, {"magazine-release", 0.08f}, {"magazine-out", 0.14f}, {"pouch", 0.395f, 0.4f}, {"magazine-hook", 0.595f, 0.5f}, {"magazine-in", 0.675f}, {"slap", 0.675f}};
+                fast.empty = rush.empty = fast.loaded;
+                add(fast.loaded, {{"grab", 0.92f}});
+                rush.loaded = fast.loaded;
+                add(fast.empty, {{"grab", 1.00f}, {"slide-run", 1.12f}});
+                // The other fast one takes the open slide over the top, so it only comes back a little.
+                add(rush.empty, {{"slide-back", 1.08f, 0.5f}, {"slide-home", 1.125f}, {"grab", 1.44f}});
             }
-            if (s.empty.empty()) s.empty = s.loaded;  // The weapon is cocked every time.
             s.melee = w.slot == WeaponSlot::kMelee;
             v.push_back(std::move(s));
         }
@@ -125,6 +170,7 @@ void MatchSounds::end() {
     last_whistle_in_ = -1;
     whistles_.clear();
     for (Shooter& s : shooters_) s = {};
+    for (Slider& s : sliders_) s = {};
 }
 
 // Mine in my own head, someone else's where it happened.
@@ -187,10 +233,12 @@ void MatchSounds::reload(const MatchMoment& now, const Event& e) {
     voices_.call_off(owner);
     Event hands = e;
     hands.at.y += 1.3f;
-    for (const Handling& h : e.amount == 2 ? w.next : e.amount == 1 ? w.empty : w.loaded) {
+    const uint32_t style = min(e.seed, 2u);
+    const Reloading& moves = w.reload[style];
+    for (const Handling& h : e.amount == 2 ? moves.next : e.amount == 1 ? moves.empty : moves.loaded) {
         const bool any = std::ranges::find(kHands, h.part) != std::end(kHands);
         const float side = std::string_view(h.part).starts_with("magazine") ? -0.12f : 0.08f;
-        own_or_at(now, hands, any ? std::string("weapons/") + h.part : std::string("weapons/") + w.folder + "/" + h.part, {.db = to_db(h.strength), .after = h.at * pace, .owner = owner, .side = side});
+        own_or_at(now, hands, any ? std::string("weapons/") + h.part : std::string("weapons/") + w.folder + "/" + h.part, {.db = to_db(h.strength) + (style ? kHurried : 0), .after = h.at * pace, .owner = owner, .side = side});
     }
 }
 
@@ -229,10 +277,10 @@ void MatchSounds::step(const MatchMoment& now, const Event& e) {
     const std::string body = std::string("props/") + size_name(e.detail) + "/";
     How how;
     if (e.what == What::kFootstep) {
-        how.db = to_db(clamp(float(e.amount) / 100, 0.4f, 1));
+        how.db = to_db(clamp(float(e.amount) / 100, 0.2f, 1));
         own_or_at(now, e, hunter ? "steps/" + ground : body + ground, how);
     } else if (e.what == What::kSlide) {
-        own_or_at(now, e, "steps/slide-" + ground, how);
+        go_down(now, e, ground);
     } else if (e.what == What::kLand) {
         how.db = -9 * saturate((700 - float(e.amount)) / 500);
         own_or_at(now, e, hunter ? "steps/land-" + ground : body + "land", how);
@@ -240,6 +288,39 @@ void MatchSounds::step(const MatchMoment& now, const Event& e) {
         how.db = hunter ? 0 : -2;
         how.pitch = hunter ? 1 : 1.12f;
         own_or_at(now, e, hunter ? "steps/jump" : body + ground, how);
+    }
+}
+
+void MatchSounds::go_down(const MatchMoment& now, const Event& e, const std::string& ground) {
+    Slider& s = sliders_[std::min<size_t>(e.player, std::size(sliders_) - 1)];
+    s.start = int(e.player) == now.me ? voices_.play("steps/slide-" + ground) : voices_.play_at("steps/slide-" + ground, e.at);
+}
+
+// The scrape goes on for as long as the slide does, and gets quieter and lower with the speed.
+void MatchSounds::slides(const MatchMoment& now, float seconds) {
+    constexpr float kFull = 7.1f;        // Metres per second at the start of a slide, where it sounds as recorded.
+    for (const OnFoot& h : now.hunters) {
+        if (h.player < 0 || h.player >= int(std::size(sliders_))) continue;
+        Slider& s = sliders_[size_t(h.player)];
+        s.goes_on = h.sliding;
+        if ((!h.sliding && s.since < 0) || !h.grounded) continue;
+        const bool mine = h.player == now.me;
+        const std::string id = std::string("steps/slide-") + ground_name(ground_under(now.solids, h.at));
+        if (!h.sliding) {
+            if (mine) voices_.play(id + "-up");
+            else voices_.play_at(id + "-up", h.at);
+        } else if (s.since >= Slide().hip) {
+            const float share = clamp(h.speed / kFull, 0.3f, 1.25f);
+            voices_.go_on(h.player, id + "-on", h.at, mine, {.db = to_db(share), .pitch = 0.72f + 0.28f * share});
+        }
+    }
+    for (Slider& s : sliders_) {
+        if (s.goes_on) s.since = max(s.since, 0) + seconds;
+        else if (s.since >= 0) {         // Cut short by a jump, say. Then a hip still in the air must not be heard to land.
+            voices_.stop(s.start, s.since < Slide().hip ? 0.03f : 0.15f);
+            s = {};
+        }
+        s.goes_on = false;
     }
 }
 
@@ -264,7 +345,7 @@ void MatchSounds::hear_event(const MatchMoment& now, const Event& e) {
             if (sounding(e.detail).melee) return own_or_at(now, e, std::string("weapons/") + sounding(e.detail).folder + "/spin", {.after = 0.25f, .owner = owner});
             own_or_at(now, e, "weapons/turn-over", {.after = 0.3f, .owner = owner});
             return own_or_at(now, e, "weapons/turn-over", {.after = 1.7f, .owner = owner});
-        case What::kWinded: return;  // Seen on the line for stamina, not heard.
+        case What::kWinded: return;  // Breathing follows the breath that is left, not this moment.
         case What::kLocked: return own_or_at(now, e, "moments/lock");
         case What::kUnlocked: return own_or_at(now, e, "moments/unlock");
         case What::kFormChange: return own_or_at(now, e, "moments/change");
@@ -347,7 +428,7 @@ void MatchSounds::place(const MatchMoment& now, float seconds) {
     if (!mixer_.playing(bed_)) bed_ = voices_.play(room_->bed);
 
     // Now and then something creaks, drips or calls, somewhere around.
-    if ((until_ambient_ -= seconds) > 0) return;
+    if (still || (until_ambient_ -= seconds) > 0) return;
     struct Around {
         const char* room;
         const char* id;
@@ -408,6 +489,7 @@ void MatchSounds::update(const MatchMoment& now, float seconds) {
     landed_.clear();
     pick_music(now);                 // First, so that a hit in the same frame can start the chase.
     for (const Event& e : now.events) hear_event(now, e);
+    slides(now, seconds);
     whistles();
     if (best_hit_ >= 0) {
         // The answer to my own shots: one for each frame, the best there was.

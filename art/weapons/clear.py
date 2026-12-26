@@ -96,6 +96,8 @@ class Surroundings:
             g = np.where(g == part, other, g)
         moving = {p for clip, m in MOVES[rig.name].items() if "reload" in clip for p in m.get("parts", {})}
         self.parts = {p: Room(v[f[g == p]]) for p in sorted(moving) if (g == p).any()}
+        if "spare" in moving:
+            self.parts["spare"] = self.parts["magazine"]
         self.parts["weapon"] = Room(v[f[~np.isin(g, list(moving))]])
         joints = base.load(0)[1]
         self.hands = {s: Hand(s, joints, glove(gloves), points) for s in ("left", "right")}
@@ -118,7 +120,7 @@ class Surroundings:
 
     def around(self, frame, right):
         """[(name, thing, its matrix)] at one moment."""
-        out = [(k, r, frame["parts"].get(k, np.eye(4))) for k, r in self.parts.items() if k not in frame["gone"] and (k != "right hand" or frame["safe"])]
+        out = [(k, r, frame["parts"].get(k, np.eye(4))) for k, r in self.parts.items() if k not in frame["gone"] and (k != "spare" or k in frame["parts"]) and (k != "right hand" or frame["safe"])]
         return out + [("right arm", Tube(right), np.eye(4))]
 
     def side(self, skin):

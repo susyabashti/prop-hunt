@@ -88,6 +88,7 @@ class Pose:
         self.D = {}
         self.led = None  # In a reload: how far the left hand is led away from where the first-person view has it, seen from the weapon.
         self.fetch = 0  # And how far that is on the way to the belt, up to 1.
+        self.hurry = False  # In a fight: bent forward, and quick.
 
 
 class Body:

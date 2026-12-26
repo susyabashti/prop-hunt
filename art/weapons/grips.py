@@ -102,7 +102,7 @@ class Holder:
         skin = self.v[self.f[parts]]
         if "goes" in want:                             # the held part takes the hand along: stay clear of the rest all the way
             part, places, *about = want["goes"]
-            rest, about = self.v[self.f[parts & ~np.isin(self.g, part)]], np.array(about[0], float) if about else self.sockets[want["at"]]
+            rest, about = self.v[self.f[~np.isin(self.g, [*part, *want.get("off", [])])]], np.array(about[0], float) if about else self.sockets[want["at"]]
             for d in places:
                 back = Rotation.from_euler("YXZ", [d.get(k, 0) for k in ("yaw", "pitch", "roll")], degrees=True).inv()
                 skin = np.concatenate([skin, back.apply((rest - about - [d.get(k, 0) for k in "xyz"]).reshape(-1, 3)).reshape(-1, 3, 3) + about])

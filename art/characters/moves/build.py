@@ -12,6 +12,7 @@ import arms
 import crouch
 import gait
 import gltf
+import joins
 import joints
 import show
 import slide
@@ -42,8 +43,8 @@ def main(model, weapons, out, *only):
     nodes.append(dict(name="weapon"))
     node["weapon"] = len(nodes) - 1
     nodes[node["hand_r"]].setdefault("children", []).append(node["weapon"])
-    nodes[node["weapon"]]["children"] = [len(nodes), len(nodes) + 1]
-    for part in ("feed", "action"):  # Of the weapon: art/weapons/carried.py.
+    nodes[node["weapon"]]["children"] = [len(nodes) + i for i in range(3)]
+    for part in ("feed", "action", "spare"):  # Of the weapon: art/weapons/carried.py.
         node[part] = len(nodes)
         nodes.append(dict(name=part))
     root = new[b.g["scenes"][0]["nodes"][0]]
@@ -55,12 +56,18 @@ def main(model, weapons, out, *only):
         """gear: turns and places of the weapon's own parts, one for each pose."""
         if not wanted(name):
             return
+        put(name, tracks_of(poses, info, bones, moves, gear), info)
+
+    def tracks_of(poses, info, bones, moves=False, gear=None):
         tracks = b.tracks(poses, bones, info["length"], moves)
         for part, seen in (gear or {}).items():
             q, v = np.array([to_quat(R) for R, _ in seen]), np.array([p for _, p in seen])
             if np.abs(v).max() > 1e-4 or np.abs(q[:, :3]).max() > 1e-4:
                 t = np.linspace(0, info["length"], len(poses))
                 tracks[part, "rotation"], tracks[part, "translation"] = (t, q), (t, v)
+        return tracks
+
+    def put(name, tracks, info):
         w.clip(name, {(node[n], p): v for (n, p), v in tracks.items()}, info)
 
     who = nodes[root]["name"]
@@ -130,12 +137,21 @@ def main(model, weapons, out, *only):
         ready = next(e["time"] for e in g.h.clips["draw"][1]["events"] if e["name"] == "ready")
         if wanted(f"draw-{gun}"):
             add(f"draw-{gun}", g.mended("draw", times(ready), over(lambda t: g.draw(t, ready), ready))[0], dict(length=ready), both)
-        for clip, (_, x) in g.h.clips.items():
+        shells = "reload-start" in g.h.clips
+        made = {}
+        for clip, (_, x) in sorted(g.h.clips.items(), key=lambda c: c[0].endswith(("-start", "-end"))):  # Those go on from the others.
             if clip.startswith("reload") and wanted(f"{clip}-{gun}"):
-                shells = "reload-start" in g.h.clips
-                parts = dict(begins=not shells or clip in ("reload-start", "reload-empty"), ends=not shells or clip.startswith("reload-end"))
+                parts = dict(begins=not shells or clip.endswith(("-start", "-empty")), ends=not shells or clip.endswith("-end"))
                 poses, gear = g.mended(clip, times(x["length"], 60), over(lambda t: g.reload(clip, t, **parts), x["length"], 60), reload=True)
-                add(f"{clip}-{gun}", poses, dict(length=x["length"], events=x["events"]), both, gear=gear)
+                info = dict(length=x["length"], events=x["events"])
+                made[clip] = tracks_of(poses, info, both, gear=gear), info
+        for one in ("reload", "reload-fast", "reload-rush"):
+            three = [f"{one}{part}" for part in ("-start", "", "-end")]
+            if shells and all(clip in made for clip in three):
+                together = joins.joined(*(made[clip][0] for clip in three), [made[clip][1]["length"] for clip in three])
+                made.update({clip: (tracks, made[clip][1]) for clip, tracks in zip(three, together)})
+        for clip, (tracks, info) in made.items():
+            put(f"{clip}-{gun}", tracks, info)
     w.save(out)
 
 

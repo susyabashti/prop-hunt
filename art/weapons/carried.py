@@ -119,6 +119,8 @@ def light(name, path, source=None):
         shape = lighter(part, p, uv, f, ratio)
         nodes.append(glb.node(part, mesh=glb.mesh(part, *shape)))
         count += len(shape[3])
+    if any(n["name"] == "spare" for n in doc["nodes"]):  # Two magazines at once, in a fast reload.
+        nodes.append(glb.node("spare", mesh=glb.nodes[nodes[list(shapes).index("feed")]]["mesh"]))
     nodes += [glb.node(n["name"], translation=n["translation"]) for n in doc["nodes"] if n["name"].startswith("socket-")]
     glb.save(path, [glb.node("weapon", children=nodes)])
     return count

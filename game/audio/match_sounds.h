@@ -1,6 +1,7 @@
 // Turns what happens in a match into sound. It only knows what the player's own machine was told, so it
 // cannot give away more than the rules allow.
 #pragma once
+#include <span>
 #include <vector>
 
 #include "audio/music.h"
@@ -10,6 +11,14 @@
 #include "sim/map_file.h"
 
 namespace ph {
+
+// How a Hunter gets along.
+struct OnFoot {
+    int player = 0;
+    float3 at;
+    float speed = 0;                 // Metres per second.
+    bool sliding = false, grounded = true;
+};
 
 // One frame of a match, as the player has it.
 struct MatchMoment {
@@ -22,6 +31,7 @@ struct MatchMoment {
     int me = -1;                     // My player number.
     float3 feet;                     // Where my own body is.
     bool frenzy = false;             // Hunters are quicker now.
+    std::span<const OnFoot> hunters = {};  // Those I can see, and me.
 };
 
 class MatchSounds {
@@ -37,6 +47,7 @@ public:
     void magazine_lands(float3 at, float speed, float grams);
 
     bool soften_flashes = false;
+    bool still = false;              // Nothing creaks or calls of its own accord. Tests set it, to hear only what they ask for.
     // How much the beds of the places, and the music, step back right now. 1 is not at all.
     float beds() const { return beds_; }
     float music_level() const { return music_level_; }
@@ -47,6 +58,8 @@ private:
     void shot(const MatchMoment& now, const Event& e);
     void impact(const MatchMoment& now, const Event& e);
     void step(const MatchMoment& now, const Event& e);
+    void go_down(const MatchMoment& now, const Event& e, const std::string& ground);
+    void slides(const MatchMoment& now, float seconds);
     void reload(const MatchMoment& now, const Event& e);
     void own_or_at(const MatchMoment& now, const Event& e, const std::string& id, How how = {});
     void whistles();
@@ -72,6 +85,11 @@ private:
         uint32_t echo = 0;           // Of the last shot.
         float since = 10;
     } shooters_[33];
+    struct Slider {
+        uint32_t start = 0;          // Boot, shin and hip coming down.
+        float since = -1;            // Seconds, or -1 when not sliding.
+        bool goes_on = false;        // In this frame.
+    } sliders_[33];
     int best_hit_ = -1;              // The best answer to my shots in this frame.
     float3 best_at_;
     int impacts_ = 0;                // In this frame.

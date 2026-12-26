@@ -383,7 +383,7 @@ void reloads_flow() {
         const struct {
             const char* clip;
             float ready;
-        } reloads[] = {{"reload", rules.reload}, {"reload-empty", rules.reload_empty}};
+        } reloads[] = {{"reload", rules.reload}, {"reload-empty", rules.reload_empty}, {"reload-fast", rules.fast_reload}, {"reload-fast-empty", rules.fast_reload_empty}, {"reload-rush", rules.fast_reload}, {"reload-rush-empty", rules.fast_reload_empty}};
         for (const auto& r : reloads) {
             const Clip* clip = m->find_clip(r.clip);
             CHECK(clip, "%s has no clip %s", rules.id, r.clip);
@@ -413,8 +413,43 @@ void reloads_flow() {
                 gun = max(gun, speed(weapon));
                 for (int wrist : wrists) hand = max(hand, speed(wrist));
             }
-            CHECK(gun < 2.5f && hand < 6, "%s: in %s the weapon moves at up to %.1f m/s and a hand at %.1f", rules.id, r.clip, double(gun), double(hand));
+            const bool fast = std::strlen(r.clip) > 7 && std::strcmp(r.clip, "reload-empty");
+            CHECK(gun < (fast ? 3.5f : 2.5f) && hand < (fast ? 7 : 6), "%s: in %s the weapon moves at up to %.1f m/s and a hand at %.1f", rules.id, r.clip, double(gun), double(hand));
             CHECK(magazine < 0 || (out && back_in > in->time - 0.08f), "%s: in %s the magazine is back in after %.3f s, and should be after %.3f s", rules.id, r.clip, double(back_in), double(in != clip->events.end() ? in->time : 0));
+        }
+    }
+}
+
+// With a round in the chamber only the magazine changes. An empty gun is made ready to fire: one whose bolt or slide locks
+// back stands open until its catch is struck, the others are cocked, and in the end every one is closed.
+void two_reloads() {
+    for (size_t w = 0; w < weapon_table().size(); ++w) {
+        const Weapon& rules = weapon_table()[w];
+        if (!rules.magazine || rules.one_at_a_time) continue;
+        const auto m = held(int(w));
+        const int bolt = max(m->find_node("bolt"), m->find_node("slide"));
+        const bool locks = m->find_clip("fire-last") != nullptr;
+        const auto open = [&](const Clip& clip, float t) {  // How far from where it rests, in metres.
+            Stance pose = Stance::rest(m->nodes);
+            pose.mix_in(clip, t, 1, m->nodes);
+            return length(pose.joints[size_t(bolt)].move - m->nodes[size_t(bolt)].rest.move);
+        };
+        const auto at = [](const Clip& clip, std::string_view name) {
+            const auto e = std::find_if(clip.events.begin(), clip.events.end(), [&](const ClipEvent& moment) { return moment.name == name; });
+            return e == clip.events.end() ? -1 : e->time;
+        };
+        for (const std::string style : {"reload", "reload-fast", "reload-rush"}) {
+            const Clip *round_in = m->find_clip(style), *empty = m->find_clip(style + "-empty");
+            CHECK(round_in && empty && bolt >= 0, "%s lacks a %s", rules.id, style.c_str());
+            if (!round_in || !empty || bolt < 0) continue;
+            float moved = 0, opened = 0;
+            for (float t = 0; t <= round_in->length; t += 0.01f) moved = max(moved, open(*round_in, t));
+            for (float t = 0; t <= empty->length; t += 0.01f) opened = max(opened, open(*empty, t));
+            const float home = max(at(*empty, "bolt-home"), at(*empty, "slide-home"));
+            CHECK(moved < 1e-4f && at(*round_in, "bolt-home") < 0 && at(*round_in, "slide-home") < 0, "%s: %s works the action by %.0f mm with a round in the chamber", rules.id, style.c_str(), double(moved * 1000));
+            CHECK(opened > 0.045f && home > at(*empty, "magazine-in"), "%s: %s-empty does not load a round", rules.id, style.c_str());
+            CHECK((open(*empty, 0) > 0.045f) == locks && open(*empty, home + 0.01f) < 1e-3f, "%s: %s-empty begins %.0f mm open and is %.1f mm open at the slam", rules.id, style.c_str(), double(open(*empty, 0) * 1000),
+                  double(open(*empty, home + 0.01f) * 1000));
         }
     }
 }
@@ -518,9 +553,14 @@ void reloads_stay_outside() {
         // A slim hand and the broadest one, with its thick sleeve, on every other weapon.
         const char* const hunter = w % 2 ? "tinker" : "harbormaster";
         const auto m = held(int(w), {}, {}, hunter);
-        for (const char* name : {"reload-start", "reload", "reload-end", "reload-empty"}) {
+        for (const std::string name : {"reload-start", "reload", "reload-end", "reload-empty", "reload-fast-start", "reload-fast", "reload-fast-end", "reload-fast-empty", "reload-rush-start", "reload-rush", "reload-rush-end", "reload-rush-empty"}) {
             const Clip* clip = m->find_clip(name);
-            if (!clip || (!weapon_table()[w].one_at_a_time && !std::strcmp(name, "reload-empty"))) continue;  // With a magazine it is the same movement.
+            if (!clip || (!weapon_table()[w].one_at_a_time && name.ends_with("-empty"))) continue;  // With a magazine it is the same movement.
+            const auto when = [&](std::string_view event) {
+                const auto e = std::find_if(clip->events.begin(), clip->events.end(), [&](const ClipEvent& c) { return c.name == event; });
+                return e == clip->events.end() ? 1e9f : e->time;
+            };
+            const float comes = when("spare"), swaps = when("swap");  // The new magazine is on show beside the old one.
             for (float t = 0; t < clip->length; t += kStep) {
                 Stance pose = Stance::rest(m->nodes);
                 pose.mix_in(*clip, t, 1, m->nodes);
@@ -532,6 +572,7 @@ void reloads_stay_outside() {
                 Solid weapon(reach.lo, reach.hi);
                 for (const ModelPart& p : m->parts) {
                     // What waits out of sight is not in the way: the next shell, and the next magazine until the hand has it.
+                    if (p.name.starts_with("spare") && (t < comes || t >= swaps)) continue;
                     if (p.skin >= 0 || p.name == "shell" || at[size_t(p.node)].c[3].y < -0.25f) continue;
                     for (uint32_t i = 0; i < p.mesh.index_count; i += 3) {
                         const uint32_t* corner = &m->indices[p.mesh.first_index + i];
@@ -543,7 +584,7 @@ void reloads_stay_outside() {
                 for (const ModelPart& p : m->parts) {
                     float deepest = 0;
                     for (uint32_t i = 0; arm(p) && i < p.mesh.vertex_count; ++i) deepest = max(deepest, weapon.depth(points[p.mesh.base_vertex + i]));
-                    CHECK(deepest < kGives, "%s of the %s is %.1f mm inside %s, %.2f s into %s", p.name.c_str(), hunter, double(deepest * 1000), id, double(t), name);
+                    CHECK(deepest < kGives, "%s of the %s is %.1f mm inside %s, %.2f s into %s", p.name.c_str(), hunter, double(deepest * 1000), id, double(t), name.c_str());
                 }
             }
         }
@@ -625,7 +666,10 @@ void carried_weapons_are_light() {
     const auto weapons = weapon_table();
     for (size_t w = 0; w < weapons.size(); ++w) {
         const auto m = carried(int(w), {"krakens-toll", 0.3f});
-        CHECK(triangles(*m) <= 5000, "carried %s has %zu triangles", weapons[w].id, triangles(*m));
+        // A second magazine is only on show for half a second of a fast reload.
+        size_t drawn = triangles(*m);
+        for (const ModelPart& p : m->parts) drawn -= m->nodes[size_t(p.node)].name == "spare" ? p.mesh.index_count / 3 : 0;
+        CHECK(drawn <= 5000, "carried %s has %zu triangles", weapons[w].id, drawn);
         const auto full = held(int(w));
         for (const Node& n : full->nodes) {
             if (n.name.rfind("socket-", 0) != 0) continue;
@@ -634,6 +678,7 @@ void carried_weapons_are_light() {
         }
         for (const char* part : {"feed", "action"})
             CHECK((m->find_node(part) >= 0) == (weapons[w].slot != WeaponSlot::kMelee), "carried %s: is there a part called %s that can move?", weapons[w].id, part);
+        CHECK((m->find_node("spare") >= 0) == (full->find_node("spare") >= 0), "carried %s: a second magazine is missing, or nobody needs it", weapons[w].id);
         CHECK(painting_of(*m, weapons[w].id) && painting_of(*m, weapons[w].id)->size == 1024, "carried %s is not painted", weapons[w].id);
     }
 }
@@ -827,7 +872,7 @@ int main(int argc, char** argv) {
     const std::string part = argc > 1 ? argv[1] : "";
     if (part.empty() || part == "models") every_set_fits_together(), weapons_have_no_holes(), arms_stay_in_the_gloves(), gloves_fit_the_hunter(), carried_weapons_are_light(), choices_from_elsewhere_are_safe(), equal_choices_share_one_painting();
     if (part.empty() || part == "hands") hands_hold_the_weapon();
-    if (part.empty() || part == "handling") reloads_flow(), recoil_springs_back();
+    if (part.empty() || part == "handling") reloads_flow(), two_reloads(), recoil_springs_back();
     if (part.empty() || part == "reloads") reloads_stay_outside();
     if (part.empty() || part == "running") weapons_are_carried_on_the_run();
     if (part.empty() || part == "guests") guests_hold_the_weapon_as_their_own();

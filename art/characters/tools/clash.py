@@ -62,8 +62,9 @@ def main():
         gun = next((k for k in sorted(arms.KINDS, key=len, reverse=True) if c.endswith(k)), None)
         if not gun or arms.KINDS[gun] not in ("long", "pistol") or not any(c.startswith(o) for o in a.only.split(",")):
             continue
-        solids = clear.pieces(f"{a.weapons}/carried/{gun}.glb")
-        seconds = max(k[q][0][-1] for k in gltf.clip(g, blob, c)[0].values() for q in k)
+        tracks = gltf.clip(g, blob, c)[0]
+        solids = {n: s for n, s in clear.pieces(f"{a.weapons}/carried/{gun}.glb").items() if n != "spare" or n in tracks}
+        seconds = max(k[q][0][-1] for k in tracks.values() for q in k)
         T = np.linspace(0, seconds, max(round(seconds * a.rate), 1) + 1)
         found = {}
         for t in T:
@@ -87,7 +88,7 @@ def main():
             if len(rows):
                 when = np.split(rows, np.nonzero(np.diff(rows[:, 0]) > 1.5 * T[1])[0] + 1)
                 worst = max(worst, rows[:, 1].max())
-                print(f"{who:13}{c:32}{limb:11} in {name if name in ('feed', 'action', 'body') else 'weapon':7}{rows[:, 1].max():5.1f} mm, {int(rows[:, 2].max()):4} points: " +
+                print(f"{who:13}{c:32}{limb:11} in {name if name in ('feed', 'action', 'spare', 'body') else 'weapon':7}{rows[:, 1].max():5.1f} mm, {int(rows[:, 2].max()):4} points: " +
                       ", ".join(f"{w[0, 0]:.2f}-{w[-1, 0]:.2f} ({w[:, 1].max():.0f})" for w in when))
     print(f"{who}: {worst:.1f} mm at most")
 

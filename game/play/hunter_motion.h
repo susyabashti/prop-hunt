@@ -57,12 +57,14 @@ public:
     // Where the weapon goes, seen from the model. It is for the origin and axes of the weapon's own file.
     const float4x4& weapon() const { return weapon_place_; }
     // The parts of it that move, seen from there: `feed`, the magazine or shell, and `action`, what goes back and forth.
-    const std::array<Joint, 2>& gear() const { return gear_; }
+    const std::array<Joint, 3>& gear() const { return gear_; }
     // Whether they let go of the old magazine in the last update. A clip says so with `magazine-drop`. Its place is seen from
     // the weapon, and its speed is what the hands do. That of the weapon itself comes on top.
     bool let_go(LetGo& magazine) const;
-    // Between that and `pouch`, when the next one is in the hand, there is none to be seen.
+    // Between that and `pouch` or `swap`, when the next one is in the hand or in the weapon, there is none to be seen.
     bool has_magazine() const { return !without_; }
+    // In a fast reload the next one can be in the hand while the old one is still in the weapon. Until `swap` that is `spare`.
+    bool has_spare() const { return spare_; }
 
 private:
     struct Foot {
@@ -130,6 +132,7 @@ private:
         bool emptied = false, other_swing = false, last_shell_in = false;
         bool dropped = false;      // The old magazine, in this reload.
         int shells_waiting = 0;
+        int style = 0;             // How they reload, as Actor::reload_style.
 
         HunterPose arms, arms_before;  // What the upper body did last, and what it blends out of.
         float change = 0, change_takes = 0;
@@ -155,8 +158,8 @@ private:
     State now_;
     Stance stance_;
     float4x4 weapon_place_;
-    std::array<Joint, 2> gear_;
-    bool without_ = false, lets_go_ = false;
+    std::array<Joint, 3> gear_;
+    bool without_ = false, spare_ = false, lets_go_ = false;
     LetGo magazine_;
 };
 

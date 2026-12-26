@@ -67,7 +67,7 @@ int main(int argc, char** argv) {
     uint8_t chosen = 0;
     int next_lock = 0;
     const char* const stages[] = {"waiting", "hiding", "hunt", "frenzy", "round over", "match over"};
-    static const char* const happened[] = {"shot", "swing", "dry fire", "reload", "reloaded", "draw", "inspect", "blow", "jump", "land", "step", "locked", "unlocked", "no room", "form change",
+    static const char* const happened[] = {"shot", "swing", "dry fire", "reload", "reloaded", "draw", "inspect", "blow", "jump", "land", "step", "slide", "locked", "unlocked", "no room", "form change",
                                            "decoy", "flash", "WHISTLE", "impact", "HURT", "PROP POPPED", "decoy popped", "blinded", "stage"};
     Stage last = Stage::kWaiting;
     for (int f = 0; f < int(seconds * 60); ++f) {

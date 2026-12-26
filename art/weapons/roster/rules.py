@@ -27,12 +27,14 @@ def differences(name, clips, rule):
         return next(e[0] for e in clips[clip]["events"] if e[1] == event)
 
     want = [("draw", "ready", at("draw", "ready"), rule["draw"])]
-    if "reload" in clips:
-        want.append(("reload", "ready", at("reload", "ready"), rule["reload"]))
-    if single:
-        want += [("reload", "end", clips["reload"]["length"], rule["reload"]), ("reload-start", "end", clips["reload-start"]["length"], rule.get("reload_start", 0))]
-    elif "reload-empty" in clips:
-        want.append(("reload-empty", "ready", at("reload-empty", "ready"), rule["reload_empty"]))
+    for style, field in (("reload", "reload"), ("reload-fast", "fast_reload"), ("reload-rush", "fast_reload")):
+        if style not in clips:
+            continue
+        want.append((style, "ready", at(style, "ready"), rule[field]))
+        if single:
+            want += [(style, "end", clips[style]["length"], rule[field]), (style + "-start", "end", clips[style + "-start"]["length"], rule.get(field + "_start", 0))]
+        if style + "-empty" in clips:
+            want.append((style + "-empty", "ready", at(style + "-empty", "ready"), rule[field + "_empty"]))
     if "swing_hits_after" in rule:
         want.append(("fire", "hit", at("fire", "hit"), rule["swing_hits_after"]))
     out = [f"{name} {clip}: {what} at {t:.3f} s, the rules say {r:.3f}" for clip, what, t, r in want if abs(t - r) > SLACK]

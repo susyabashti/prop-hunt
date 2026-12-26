@@ -666,6 +666,7 @@ void Match::resolve_shot(int player, const Input& input, const Event& shot) {
         if (t.prop >= 0 && players_[size_t(t.prop)].actor.alive) t.impact.hit = damage_prop(t.prop, player, damage, shot.at);
         else if (t.impact.hit == HitKind::kDecoy) t.impact.hit = damage_decoy(t.object, player, damage, shot.at);
         t.impact.amount = int16_t(t.impact.hit == HitKind::kScenery ? 0 : damage);
+        if (t.impact.hit != HitKind::kScenery) players_[size_t(player)].actor.fight = 1;  // Shooting at a decoy they believe in one.
         say(t.impact);
     }
 }
@@ -696,6 +697,7 @@ void Match::resolve_blow(int player, const Input& input, const Event& blow) {
     if (best.prop >= 0) impact.hit = damage_prop(best.prop, player, damage, blow.at);
     else if (best.kind == HitKind::kDecoy) impact.hit = damage_decoy(best.object, player, damage, blow.at);
     impact.amount = int16_t(impact.hit == HitKind::kScenery ? 0 : damage);
+    if (impact.hit != HitKind::kScenery) players_[size_t(player)].actor.fight = 1;
     say(impact);
 }
 
@@ -716,6 +718,7 @@ void Match::resolve_flash(int player, const Event& flash) {
         const float strength = max(0.3f, facing) * mix(1.f, 0.6f, distance / rules_.flash_radius);
         p.actor.blind = max(p.actor.blind, rules_.blind_seconds * strength);
         p.actor.blind_from = max(p.actor.blind, 0.01f);
+        p.actor.fight = 1;
         p.actor.slowed = max(p.actor.slowed, rules_.slow_seconds * strength);
         Event e;
         e.what = What::kBlinded;

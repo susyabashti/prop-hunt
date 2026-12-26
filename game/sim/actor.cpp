@@ -9,7 +9,13 @@ constexpr float kDt = kStepSeconds;
 
 constexpr float kKickSpeed = 45;    // A kick arrives at this share of what is left in a second, so nearly all of it within 0.05 s.
 constexpr float kBackToRest = 0.11f;  // Seconds after a shot until the weapon starts to come down. Automatic fire never gets there.
+constexpr float kCalmsDown = 7;     // Seconds until nothing is left of a fight. After a hit they reload fast for the first four.
 constexpr float kHoverAbove = 0.25f;  // Metres. A Prop that locks lower than this over a floor stands on the floor.
+
+float time_to_reload(const Weapon& w, bool empty, int style) {
+    if (style) return empty ? w.fast_reload_empty : w.fast_reload;
+    return empty ? w.reload_empty : w.reload;
+}
 
 void cool(float& seconds) { seconds = max(0.f, seconds - kDt); }
 
@@ -195,17 +201,30 @@ struct Step {
         ++a.shots;
         ++a.burst;
         a.since_shot = 0;
+        a.fight = min(1.f, a.fight + 1.f / float(w.magazine));
         --a.loaded[a.slot];
         a.inspect_for = 0;
     }
 
+    // One of the two at random, but never the same one three times in a row.
+    uint8_t fast_style() {
+        const int last = a.fast_reloads & 3;
+        const bool second = last == 0 || (last != 3 && ((a.shots * 0x9E3779B9u + a.fast_reloads * 0x85EBCA6Bu) >> 16 & 1));
+        a.fast_reloads = uint8_t(a.fast_reloads << 1 | int(second));
+        return second ? 2 : 1;
+    }
+
     void reload(const Weapon& w, bool next_shell = false) {
         if (w.magazine == 0 || a.loaded[a.slot] >= w.magazine || a.reload_left > 0 || a.draw_left > 0) return;
-        const bool empty = a.loaded[a.slot] == 0;
+        const bool empty = a.loaded[a.slot] == 0, goes_on = next_shell;
         if (a.loaded[a.slot] == 1) next_shell = false;  // That one went into the chamber. The hand is on the pump and has to leave it.
-        a.reload_left = empty ? w.reload_empty : w.reload + (next_shell ? 0.f : w.reload_start);
+        if (!goes_on) a.reload_style = around.stage == Stage::kFrenzy || in_a_fight(a) ? fast_style() : 0;
+        a.reload_left = time_to_reload(w, empty, a.reload_style);
+        if (!empty && !next_shell) a.reload_left += a.reload_style ? w.fast_reload_start : w.reload_start;
         a.inspect_for = 0;
-        say(What::kReload, a.loadout.weapon[a.slot]).amount = next_shell ? 2 : empty;
+        Event& e = say(What::kReload, a.loadout.weapon[a.slot]);
+        e.amount = next_shell ? 2 : empty;
+        e.seed = a.reload_style;
     }
 
     // The view turned by this much, in degrees up and to the right. Whatever goes against a kick stays when the kick settles,
@@ -268,6 +287,8 @@ struct Step {
         a.fire_wait -= kDt;
         a.since_shot = min(10.f, a.since_shot + kDt);
         recoil(w);
+        // It passes once the gun is at rest and they can see again.
+        if (a.blind <= 0 && (!w.magazine || a.since_shot > 60.f / w.shots_per_minute + 0.06f)) a.fight = max(0.f, a.fight - kDt / kCalmsDown);
 
         if (frozen) {
             a.fire_wait = max(a.fire_wait, 0.f);
@@ -618,9 +639,10 @@ int form_in_sight(const Actor& a, const StepAround& around) {
     return -1;
 }
 
+bool in_a_fight(const Actor& a) { return a.fight >= 0.4f; }
+
 float reload_done(const Actor& a) {
-    const Weapon& w = a.weapon();
-    const float whole = a.loaded[a.slot] == 0 ? w.reload_empty : w.reload;
+    const float whole = time_to_reload(a.weapon(), a.loaded[a.slot] == 0, a.reload_style);
     return a.reload_left > 0 && whole > 0 ? saturate(1 - a.reload_left / whole) : 0;
 }
 
@@ -646,6 +668,8 @@ void give_weapons(Actor& a, const Loadout& loadout) {
     a.fire_wait = a.reload_left = a.swing_left = a.inspect_for = a.aim = a.shot_heat = 0;
     a.slide_for = a.low = a.slide_asked = a.slide_wait = a.crouch = a.crouch_held = 0;
     a.crouched = false;
+    a.fight = 0;
+    a.reload_style = 0;
     a.kicked = a.kicking = a.countered = {};
     a.burst = 0;
     a.since_shot = 10;

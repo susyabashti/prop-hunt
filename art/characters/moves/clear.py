@@ -164,7 +164,7 @@ def room(body, solids, poses, gear, grip, calm, fetched=False, free=None):
     """How the weapon has to move in each pose so that it does not go into the chest or the right arm: metres in the game's space, a turn about the grip, and
     how far the right elbow swings, in degrees. calm: the hold that a clip begins or ends with. It stays as it is. fetched: how far the magazine or shell has to that is on its way from the belt, whatever the arm does.
     free: from 0 to 1 for each pose, whether the left hand may go elsewhere. If not, it goes with the weapon and needs its place before the body as the right one does."""
-    solids = {n: s for n, s in solids.items() if n != "action" and (n == "feed" or not fetched)}
+    solids = {n: s for n, s in solids.items() if n != "action" and (n == ("spare" if "spare" in gear else "feed") or not fetched)}
     poses, gear = [*poses, calm], {n: [*v, (np.eye(3), np.zeros(3))] for n, v in gear.items()}
     held, free = [], [*(np.ones(len(poses) - 1) if free is None else free), 1]
     x, near, arms = np.zeros((len(poses), 6)), [], [Arm(body, P, "r") for P in poses]
@@ -172,7 +172,9 @@ def room(body, solids, poses, gear, grip, calm, fetched=False, free=None):
         D, at = body.solve(P)
         q = Skin.on(body).points(D, at)
         if not fetched:
-            held.append((Trunk(q["trunk"], at), np.concatenate([q["hand_r"][::4], q["hand_l"][::4] if free[i] < 0.5 else np.zeros((0, 3))])))
+            up = q["upper_r"][::4]
+            held.append((Trunk(q["trunk"], at), np.concatenate([q["hand_r"][::4], q["hand_l"][::4] if free[i] < 0.5 else np.zeros((0, 3))]),
+                         up[np.linalg.norm(up - at["upperarm_r"], axis=1) > ARMPIT], q["lower_r"][::4]))
         q = [q["trunk"], *(np.zeros((0, 3)) if fetched else q[n] for n in ("upper_r", "lower_r"))]
         found = []
         for R, o, s in (q for q in stands(P, solids, gear, i) if (np.linalg.norm(q[1] - P.weapon) < 0.1) != fetched):
@@ -184,7 +186,7 @@ def room(body, solids, poses, gear, grip, calm, fetched=False, free=None):
     aside = lambda x: turn(UP, np.degrees(x[3] / 20)) @ turn(LEFT, np.degrees(x[4] / 20)) if x[3:5].any() else np.eye(3)
     moved = lambda i, x, T: T @ (arms[i].hand - pivot[i]) + pivot[i] + x[:3] * 0.01
 
-    give = [CLOTH, 0.003, BESIDE]
+    give = [CLOTH, 0.003, BESIDE, BESIDE, BESIDE]
 
     def into(i, x):
         T, a = aside(x), arms[i]
@@ -194,19 +196,23 @@ def room(body, solids, poses, gear, grip, calm, fetched=False, free=None):
             for q, soft in ((chest, give[0]), ((up - a.top) @ A.T + a.top, give[1]), ((low - a.joint) @ B.T + joint, give[1])):
                 d.append(deep(s, ((q - pivot[i] - x[:3] * 0.01) @ T + pivot[i] - o) @ R) - soft)
         if held:
-            d.append(held[i][0].deep((held[i][1] - pivot[i]) @ T.T + pivot[i] + x[:3] * 0.01) - give[2])
-        return np.concatenate(d), abs(np.degrees(joints.twist((B @ a.D[1]).T @ T @ a.D[2], a.axis)))
+            trunk, hands, up, low = held[i]
+            d += [trunk.deep((hands - pivot[i]) @ T.T + pivot[i] + x[:3] * 0.01) - give[2], trunk.deep((up - a.top) @ A.T + a.top) - give[3],
+                  trunk.deep((low - a.joint) @ B.T + joint) - give[4]]
+        high = max((joint - a.top)[1] + 0.4 * a.long[0], 0)  # Beside the head or before the chest an elbow is out of the way as well, but nobody holds it there.
+        return np.concatenate(d), abs(np.degrees(joints.twist((B @ a.D[1]).T @ T @ a.D[2], a.axis))), high + max((joint - a.top)[0], 0)
 
     # What the calm hold does already, a clip may do as well.
     for chest, up, low, R, o, s in near.pop():
         for k, q in enumerate((chest, np.concatenate([up, low]))):
             give[k] = max(give[k], 0.001 + deep(s, (q - o) @ R).max(initial=0))
     if held:
-        trunk, hands = held.pop()
-        give[2] = max(give[2], 0.001 + trunk.deep(hands).max())
+        trunk, *parts = held.pop()
+        for k, q in enumerate(parts, 2):
+            give[k] = max(give[k], 0.001 + trunk.deep(q).max(initial=0))
     poses.pop(), arms.pop()
     x = x[:-1]
-    far = np.array([14, 14, 14, *([0.01] * 3 if fetched else [9, 9, 12])])
+    far = np.array([14, 14, 14, *([0.01] * 3 if fetched else [9, 9, 20])])
     for back in (False, True, False, True):
         soft = gaussian_filter1d(x, 2.5, axis=0, mode="nearest")
         for i in range(len(poses))[::-1] if back else range(len(poses)):
@@ -216,10 +222,10 @@ def room(body, solids, poses, gear, grip, calm, fetched=False, free=None):
                 continue
 
             def cost(v):
-                d, twist = into(i, v)
+                d, twist, wrong = into(i, v)
                 d = np.sort(d)[-60:] if len(d) > 60 else np.pad(d, (60 - len(d), 0), constant_values=-1)
-                return np.concatenate([np.maximum(d, 0) * 1000, [max(twist - 85, 0) / 3], (v - before) * 0.9, v * LOOSE])
-            starts = [soft[i], before] + ([] if fetched else [before + [0, 0, 0, 0, 0, a] for a in (-5, 5)])
+                return np.concatenate([np.maximum(d, 0) * 1000, [max(twist - 85, 0) / 3, 0 if fetched else wrong / 0.01], (v - before) * 0.9, v * LOOSE])
+            starts = [soft[i], before] + ([] if fetched else [before + [0, 0, 0, 0, 0, a] for a in (-10, -5, 5, 10)])
             x[i] = min((least_squares(cost, np.clip(v, -0.99 * far, 0.99 * far), diff_step=0.02, bounds=(-far, far), max_nfev=6) for v in starts), key=lambda r: r.cost).x
     x = gaussian_filter1d(x, 0.8, axis=0, mode="nearest")
     out = []
@@ -271,14 +277,20 @@ def beside(body, solids, poses, gear, free, calm):
     return x[:, :3] * 0.01, np.degrees(x[:, 3] / 10)
 
 
-def elbows(body, solids, poses, gear, s="r"):
-    """How far one elbow swings round the line from shoulder to hand in each pose, in degrees, to keep the arm out of the weapon."""
-    ways = np.arange(-60, 61, 6)
+def elbows(body, solids, poses, gear, s="r", chest=False, still=None):
+    """How far one elbow swings round the line from shoulder to hand in each pose, in degrees, to keep the arm out of the weapon.
+    chest: also out of the body, however far it has to swing. For clips that begin or end in the middle of a reload: each has to find the same way.
+    still: the pose where it stays, as another clip goes on from there."""
+    ways = np.arange(-126, 127, 6) if chest else np.arange(-60, 61, 6)
     price = np.zeros((len(poses), len(ways)))
     for i, P in enumerate(poses):
         D, at = body.solve(P)
         top, hand = at["upperarm_" + s], at["hand_" + s]
         q = Skin.on(body).points(D, at)
+        if chest:
+            up = q[f"upper_{s}"][::4]
+            limb, trunk = np.concatenate([up[np.linalg.norm(up - top, axis=1) > ARMPIT], q[f"lower_{s}"][::4]]), Trunk(q["trunk"], at)
+            joint, reach = at["lowerarm_" + s] - top, np.linalg.norm(at["lowerarm_" + s] - top)
         q = np.concatenate([q[f"upper_{s}"], q[f"lower_{s}"]])
         q = q[np.linalg.norm(q - hand, axis=1) > 0.05]  # That close to the hand it is the hand that decides.
         at = stands(P, solids, gear, i)
@@ -287,6 +299,12 @@ def elbows(body, solids, poses, gear, s="r"):
             p = top + (q - top) @ T.T
             much = max(1000 * max(deep(d, (p - o) @ R).max() for R, o, d in at) - 3, 0)
             price[i, k] = (much / 3) ** 2 + (a / 30) ** 2 + (max(abs(body.twisted(swung(P, s, T), s)) - 85, 0) / 6) ** 2
+            if chest:
+                J = T @ joint  # Below the shoulder, out at the side, and not before the chest.
+                price[i, k] += (max(1000 * trunk.deep(top + (limb - top) @ T.T).max() - 12, 0) / 6) ** 2 + (max(J[1] + 0.4 * reach, 0) / 0.02) ** 2
+                price[i, k] += (max((-J if s == "l" else J) @ LEFT + 0.2 * reach, 0) / 0.02) ** 2 + (max(J @ FRONT - 0.5 * reach, 0) / 0.02) ** 2
+    if still is not None:
+        price[still] = (ways / 3) ** 2
     # The cheapest way through all of them that does not jump.
     step = 0.6 * np.subtract.outer(ways, ways) ** 2 / 36
     total, back = price[0], []
@@ -314,11 +332,12 @@ def elbow_way(body, solids, poses, gear):
         touch = q[np.linalg.norm(q - hand, axis=1) > 0.05][::2]  # That close to the hand it is the hand that decides.
         low, trunk = np.concatenate([points["lower_l"][::3], points["upper_l"][np.linalg.norm(points["upper_l"] - top, axis=1) > ARMPIT][::3]]), Trunk(points["trunk"], at)
         weapon, reach = stands(P, solids, gear, i), np.linalg.norm(joint - top)
+        behind = 0.08 + (0.16 * P.fetch if P.hurry else 0)  # Bent forward, the belt is so near that the elbow has to go back.
         for k, a in enumerate(ways):
             T = turn(unit(hand - top), a)
             at_[i, k] = J = top + T @ (joint - top)
             t = body.twisted(swung(P, "l", T), "l")
-            price[i, k] = (max(J[1] - top[1] + 0.75 * reach, 0) / 0.07) ** 2 + (max(top[0] - J[0], 0) / 0.10) ** 2 + (max(top[2] - 0.08 - J[2], 0) / 0.06) ** 2 + (max(-t - 82, t - 68, 0) / 9) ** 2 + (a / 60) ** 2
+            price[i, k] = (max(J[1] - top[1] + 0.75 * reach, 0) / 0.07) ** 2 + (max(top[0] - J[0], 0) / 0.10) ** 2 + (max(top[2] - behind - J[2], 0) / 0.06) ** 2 + (max(-t - 82, t - 68, 0) / 9) ** 2 + (a / 60) ** 2
             if i in (0, len(poses) - 1):
                 price[i, k] += (a / 8) ** 2
         for k in np.flatnonzero(price[i] < price[i].min() + 40):
