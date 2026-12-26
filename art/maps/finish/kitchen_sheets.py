@@ -133,30 +133,27 @@ def inox(s):
     drops = s.cells(260)[0]
     spot = ease(.055, .048, drops) * ease(.030, .046, drops) * ease(.5, .7, s.noise(1.5))
     c = mix("#97989a", "#c9c9c7", .25 + .5 * fine + .25 * long_)
-    c = mix(c, "#a39a8c", ease(.55, .8, smear) * .35)
+    c = mix(c, "#aaa69e", ease(.5, .95, smear) * .22)
     c = mix(c, "#e9e9e6", np.clip(cut, 0, 1) * .5)
     c = mix(c, "#cfcac0", spot * .35)
-    high = (fine - .5) * .0009 - np.clip(cut, 0, 1) * .0012 + (s.noise(1.3, 2.6) - .5) * .020
-    rough = .27 + .20 * (fine - .5) + .20 * ease(.45, .8, smear) + .12 * np.clip(cut, 0, 1) + spot * .15
-    return c, high, rough, .96 - .35 * ease(.62, .85, smear) * .5
+    high = (fine - .5) * .0009 - np.clip(cut, 0, 1) * .0012 + (s.noise(1.3, 2.6) - .5) * .008
+    rough = .27 + .20 * (fine - .5) + .09 * ease(.4, 1.0, smear) + .12 * np.clip(cut, 0, 1) + spot * .15
+    return c, high, rough, .96
 
 
 def frost(s):
-    """The inside of the fridge: ribbed plastic, half hidden under frost that has grown in feathers."""
-    rib = np.abs((s.x / .5) % 1 - .5) * 2                     # 1 in the groove between two ribs.
-    groove = ease(.88, .98, rib)
+    """The inside of the fridge: smooth plastic, half hidden under frost that has grown in feathers."""
     big, mid = s.noise(1.6, 1.6), s.noise(.35, 1.4)
     f1, f2, one = s.cells(300, [(mid - .5) * .22, (s.noise(.35, 1.4) - .5) * .22])
     feather = np.abs(((s.x * np.cos(one * 6.28) + s.y * np.sin(one * 6.28)) * 16 + (mid - .5) * 6) % 1 - .5) * 2
-    ice = ease(.42, .66, big * .75 + mid * .25 + groove * .10)
+    ice = ease(.42, .66, big * .75 + mid * .25)
     crystal = ice * (.62 + .38 * feather) * (.80 + .20 * ease(0, .05, f2 - f1))
     c = mix("#4fa9b3", "#79cdd2", ease(.3, .7, mid) * .6)
-    c = mix(c, "#2f7f8d", groove * .75)
     c = mix(c, "#e4f6f7", np.clip(crystal * .95 + ice * .15, 0, 1))
     drip = ease(.72, .86, s.noise(.35, 1.2, (3.5, .22)))
-    c = mix(c, "#a9dde2", drip * .35)
-    high = -groove * .030 + (1 - rib ** 6) * .006 + ice * (.012 + .006 * feather + .004 * ease(0, .07, f2 - f1)) + (mid - .5) * .006 * ice
-    return c, high, .24 + .42 * crystal + .10 * ice - .10 * drip, 0.0, 1 - .35 * groove
+    c = mix(c, "#a9dde2", drip * .22)
+    high = ice * (.012 + .006 * feather + .004 * ease(0, .07, f2 - f1)) + (mid - .5) * .006 * ice
+    return c, high, .24 + .42 * crystal + .10 * ice - .10 * drip, 0.0
 
 
 def wood(s, dark, colours, lines, pores):

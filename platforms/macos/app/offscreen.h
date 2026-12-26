@@ -29,7 +29,7 @@ std::string content_folder(const std::vector<std::string>& arguments);
 bool phase_option(const std::vector<std::string>& arguments, const std::string& which, Phase& phase);
 
 // The scene the command line asks for. Without any of these it is the greybox plaza.
-//   --map NAME        village, workshop or harbor
+//   --map NAME        village, workshop, harbor or kitchen
 //   --content FOLDER  where to find maps and props, instead of the app's own
 //   --load budget     the greybox plaza, as dense as final art may be
 //   --full-shapes     never use the simpler versions of far-away things

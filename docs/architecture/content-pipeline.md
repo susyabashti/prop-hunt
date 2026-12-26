@@ -178,7 +178,7 @@ decoy or loose object ever gets one.
 
 ## Maps
 
-A map is a folder in `content/maps/`: `village`, `workshop` or `harbor`.
+A map is a folder in `content/maps/`: `village`, `workshop`, `harbor` or `kitchen`.
 
 - **`map.glb`** holds everything players cannot move, in pieces of 8 metres or less, so the game can skip what is
   out of view. Pieces that look the same should share one mesh. It has no bones, no expressions and no collision

@@ -60,11 +60,22 @@ python3 art/maps/review/pack_finished.py village content/maps/village/map.glb bu
 
 ## The kitchen
 
-`kitchen.py` is the layout of a fourth map, which waits for approval. The game does not know it yet: it has no `map.json`,
-no objects of its own and no finished art. Everything in it is ten times life size, so sizes come from real kitchens.
-Its landmarks stand where de_rats by Chris Spain has them, as a tribute. Every model, picture and package is our own, and
-nothing may be taken from the Counter-Strike map or carry a real brand.
+Everything in `kitchen.py` is ten times life size, so sizes come from real kitchens and a Hunter is 18 cm tall there.
+Its art therefore has surfaces of its own, on which single threads and pores can be seen:
 
+```sh
+python3 art/maps/finish/kitchen_sheets.py SHEETS                  # steel, frost, wood, enamel, cloth: a minute, without Blender
+python3 art/maps/finish/kitchen_prints.py SHEETS                  # everything printed or written, after the fonts and drawings of art/props/labels.py
+```
+
+| File in `finish/` | Holds |
+| --- | --- |
+| `scullery.py` | The room, what is inside its walls, the window, the slopes and the lamps |
+| `scullery_fittings.py` | The fridge, the cupboards and the sink, the cooker and the larder |
+| `scullery_things.py` | What stands about. Each thing fills the solid with its `part` name, and none looks like an object of the round |
+| `scullery_kit.py` | What these share: prints, panelled fronts, mouldings, crumbs, ice, cloth |
+
+Whites, such as enamel, paint and cloth, are drawn once and coloured in `WHITES` in `make.py`.
 ## Rules for a layout
 
 - Metres, +Y up, north is -Z, and the middle of the map at ground level is the origin.

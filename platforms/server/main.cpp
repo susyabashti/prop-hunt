@@ -42,7 +42,7 @@ int main(int argc, char** argv) {
         else if (arg == "--team" && value && std::atoi(value) >= 1 && std::atoi(value) <= 6) options.rules.team_size = std::atoi(value), ++i;
         else if (arg == "--code" && value && read_invite(value)) invite = *read_invite(value), ++i;
         else {
-            std::fprintf(stderr, "Usage: prop-server [--content FOLDER] [--map village|workshop|harbor] [--address a.b.c.d] [--port n] [--team 1..6] [--no-bots] [--code CODE]\n");
+            std::fprintf(stderr, "Usage: prop-server [--content FOLDER] [--map village|workshop|harbor|kitchen] [--address a.b.c.d] [--port n] [--team 1..6] [--no-bots] [--code CODE]\n");
             return 2;
         }
     }

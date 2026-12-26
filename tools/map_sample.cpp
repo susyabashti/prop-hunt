@@ -1,5 +1,5 @@
 // Prints what a map holds in one round, and ways to walk through it. The layout pages are made from this.
-// Usage: map_sample village|workshop|harbor [content folder] < routes
+// Usage: map_sample village|workshop|harbor|kitchen [content folder] < routes
 // Each line of `routes` is a start and a goal, as six numbers. Prints one line for each object, then one for each route.
 #include <cstdio>
 
@@ -13,7 +13,7 @@ int main(int argc, char** argv) {
     int id = 0;
     while (id < kMapCount && (argc < 2 || std::string(argv[1]) != map_folder(MapId(id)))) ++id;
     MapFile map;
-    std::string error = "Usage: map_sample village|workshop|harbor [content folder] < routes";
+    std::string error = "Usage: map_sample village|workshop|harbor|kitchen [content folder] < routes";
     if (id == kMapCount || !load_map(argc > 2 ? argv[2] : "content", MapId(id), map, error)) return fprintf(stderr, "%s\n", error.c_str()), 1;
 
     Match match(map.rules, {}, 78);
