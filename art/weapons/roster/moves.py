@@ -308,7 +308,6 @@ def glock():
     slide that takes the selector lever with it, a barrel that drops at its back as it unlocks, no hammer, a slide stop
     that stands up while the slide is held open, and a magazine that leans 22 degrees."""
     TRAVEL, LEAN, MIDDLE, BORE = .72, .40, (0, 63, -52), (0, 135, 96)
-    OVER, LATE = (-90, 90, 20), 0
     clips = {}
     for name, clip in deagle().items():
         clip = copy.deepcopy(clip)
@@ -338,9 +337,6 @@ def glock():
                 parts["slide-stop"] = [(0, held), (let_go[0], held), (let_go[0] + .03, dict(y=0))]
             elif name == "fire-last":
                 parts["slide-stop"] = [(0, {}), (.055, {}), (.075, held)]
-        if name == "reload-rush-empty":  # the hand comes down on top of this shorter slide from higher up
-            left = clip["hands"]["left"]
-            clip["hands"]["left"] = [(t + LATE, spec, dict(how[0], arc=OVER)) if how and isinstance(spec, dict) and spec.get("hold") == "slide" else (t, spec, *how) for t, spec, *how in left]
         clips[name] = clip
     return clips
 

@@ -222,7 +222,7 @@ def glock18():
         for i in range(3):
             y0 = 348 + i * 16
             w.add("steel", side_plate(pts((887 + i * 3, y0, .2), (922 + i * 3, y0 - 2, .2), (924 + i * 3, y0 + 6, .2), (889 + i * 3, y0 + 8, .2)), 16.2, .45, s, .2, sink=.3))
-    w.mark("outline", 1, [(44.2, -15.2), (68.2, -15.2), (68.2, -23.0), (44.2, -23.0)], .45, depth=.3)
+    w.mark("outline", 1, [(41.8, -15.2), (70.2, -15.2), (70.2, -23.0), (41.8, -23.0)], .45, depth=.3)
     w.mark("text", 1, "MADE IN FISTFUL", 56, -17.4, 2.3, depth=.2)
     w.mark("text", 1, "PROP WORKS, VILLAGE", 56, -20.8, 2.3, depth=.2)
 

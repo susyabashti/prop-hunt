@@ -214,6 +214,8 @@ names stay is settled before the game is sold, so keep the name in `kWeapons` an
 | Every reload cocked the gun, even with a round in the chamber | Two modes, always |
 | The bolt closed out of sight and without a sound | Turn the gun, 0.10 s run, slam as the loudest sound of the reload |
 | Numbers were fine, but a forearm went through the chest | Look at pictures of every gun **and** measure. Neither is enough |
+| `clear.py` was fine, but the hand held the wrong place | Look at each hold from both sides at its moment of work |
+| A slanted magazine showed a bullet poking out of its front | Rounds sink along the lean of the magazine (`LEANS` in `clips.py`) |
 | Recoil was one clip that jumped the same way each time | `recoil.py`. Never put a kick into a clip |
 | Recoil was kind to the player | Work it out from the real masses |
 | A dotted line shimmered along the AK-47's cover | Plates inside stay 1 mm clear of the surface above them |
