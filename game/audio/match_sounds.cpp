@@ -289,7 +289,7 @@ void MatchSounds::hear_event(const MatchMoment& now, const Event& e) {
             if (sounding(e.detail).melee) return own_or_at(now, e, std::string("weapons/") + sounding(e.detail).folder + "/spin", {.after = 0.25f, .owner = owner});
             own_or_at(now, e, "weapons/turn-over", {.after = 0.3f, .owner = owner});
             return own_or_at(now, e, "weapons/turn-over", {.after = 1.7f, .owner = owner});
-        case What::kWinded: return;  // Seen on the line for stamina, not heard.
+        case What::kWinded: return;  // Breathing follows the breath that is left, not this moment.
         case What::kLocked: return own_or_at(now, e, "moments/lock");
         case What::kUnlocked: return own_or_at(now, e, "moments/unlock");
         case What::kFormChange: return own_or_at(now, e, "moments/change");
