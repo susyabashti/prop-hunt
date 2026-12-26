@@ -22,7 +22,7 @@ struct Reloading {
 };
 struct Sounding {
     const char* folder;
-    Reloading reload[kReloadStyles]; // Calm, and the fast ones: Actor::reload_style.
+    Reloading reload[3];             // Calm, and the two fast ones: Actor::reload_style.
     bool pump = false, hull = false, melee = false;
 };
 constexpr std::string_view kHands[] = {"pouch", "grab", "shoulder", "slap", "hurry"};
@@ -233,7 +233,7 @@ void MatchSounds::reload(const MatchMoment& now, const Event& e) {
     voices_.call_off(owner);
     Event hands = e;
     hands.at.y += 1.3f;
-    const uint32_t style = min(e.seed, uint32_t(kReloadStyles - 1));
+    const uint32_t style = min(e.seed, 2u);
     const Reloading& moves = w.reload[style];
     for (const Handling& h : e.amount == 2 ? moves.next : e.amount == 1 ? moves.empty : moves.loaded) {
         const bool any = std::ranges::find(kHands, h.part) != std::end(kHands);
