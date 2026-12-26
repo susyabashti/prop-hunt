@@ -192,7 +192,7 @@ GpuFrame make_frame(const Scene& scene, const Look& look, const CameraPose& pose
     const float3 back = normalize(float3(-sin(pose.yaw), 0, -cos(pose.yaw))), right(-back.z, 0, back.x);
     const float rim_up = radians(30), rim_side = radians(25);
     f.rim_direction = float4(back * (cos(rim_side) * cos(rim_up)) + right * (sin(rim_side) * cos(rim_up)) + float3(0, sin(rim_up), 0), 0);
-    f.rim_colour = float4(look.rim_colour, 0);
+    f.rim_colour = float4(look.rim_colour, 1);
     float3 extent = scene.bounds.hi - scene.bounds.lo;
     f.gi_origin_spacing = float4(scene.bounds.lo, scene.light_spacing);
     f.gi_size = {floor(extent.x / scene.light_spacing) + 1, floor(extent.y / scene.light_spacing) + 1,

@@ -31,13 +31,13 @@ The program is inside the app at `Contents/MacOS/A Fistful of Props`.
 | Option | What it does |
 | :--- | :--- |
 | `--screenshot out.png` | Draws one picture without a window. Add `--at 0..1` for the place along the camera tour and `--size 1920x1200` |
-| `--benchmark` | Times the camera tour without a window. Add `--report out.json`. `tools/benchmark.sh` wraps this |
+| `--benchmark` | Times the camera tour without a window, or one turn on the spot with `--from-point`. Add `--report out.json`. `tools/benchmark.sh` wraps this |
 | `--display-test 8` | Runs the tour in a real window for 8 seconds and reports late frames. The window must stay visible |
 | `--input-test` | Sends key, mouse and resize events through the window, walks through the menus and checks the result |
 | `--play-test` | Clicks through the menus into a real match, moves about as a Prop and leaves again, in real time. The sound runs too, but only silence reaches the speakers |
 | `--match-pictures folder --side prop` | Plays a fixed round without a window and saves pictures of it, as a `hunter` or a `prop`. Add `--no-hud` to leave out the interface, `--quick` to skip most of the frames in between, and `--hunter-is nonna`, `--gloves id`, `--finish id` or `--wear 0.4` to dress for it |
 | `--match-film folder --moves slide` | Films one Hunter who runs and slides, without a window: 30 pictures for each second. `--moves` can also be `run`, `slide-shoot` or `slide-jump`, and `--from` where it is filmed from: `side`, `front`, `behind`, `still` or the Hunter's own `eyes`. `--sprint low` or `raised` keeps to one of the two ways to run with a long weapon. Choose with `--map`, `--weapon ak-47`, `--hunter-is`, `--gloves` and `--finish` |
-| `--match-benchmark --side prop` | Times that round |
+| `--match-benchmark --side prop` | Times that round, and each part of it. It lists the frames a player would notice, and which other programs used the graphics chip meanwhile: one long piece of their work holds up a frame of ours, so repeat a run that they were in |
 | `--effects-pictures folder` | Saves a few moments of every effect: smoke, debris, splashes and the rest |
 | `--effects-benchmark` | Times the effects at their busiest, and fails if they are over their budget |
 | `--hunters-check` | Draws the screen for choosing a Hunter with each of them on it, and checks that they are there. Add `--screenshots folder` to keep the pictures |
