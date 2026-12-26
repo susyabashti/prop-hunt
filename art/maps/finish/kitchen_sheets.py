@@ -142,18 +142,20 @@ def inox(s):
 
 
 def frost(s):
-    """The inside of the fridge: smooth plastic, half hidden under frost that has grown in feathers."""
-    big, mid = s.noise(1.6, 1.6), s.noise(.35, 1.4)
-    f1, f2, one = s.cells(300, [(mid - .5) * .22, (s.noise(.35, 1.4) - .5) * .22])
-    feather = np.abs(((s.x * np.cos(one * 6.28) + s.y * np.sin(one * 6.28)) * 16 + (mid - .5) * 6) % 1 - .5) * 2
-    ice = ease(.42, .66, big * .75 + mid * .25)
-    crystal = ice * (.62 + .38 * feather) * (.80 + .20 * ease(0, .05, f2 - f1))
-    c = mix("#4fa9b3", "#79cdd2", ease(.3, .7, mid) * .6)
-    c = mix(c, "#e4f6f7", np.clip(crystal * .95 + ice * .15, 0, 1))
-    drip = ease(.72, .86, s.noise(.35, 1.2, (3.5, .22)))
-    c = mix(c, "#a9dde2", drip * .22)
-    high = ice * (.012 + .006 * feather + .004 * ease(0, .07, f2 - f1)) + (mid - .5) * .006 * ice
-    return c, high, .24 + .42 * crystal + .10 * ice - .10 * drip, 0.0
+    """The inside of the fridge: smooth turquoise plastic under a breath of frost, thicker here and there, with fine needles."""
+    big, mid, fine = s.noise(1.9, 2.2), s.noise(.35, 1.4), s.noise(.05, 1.2)
+    bend = [(mid - .5) * .10, (s.noise(.35, 1.4) - .5) * .10]
+    f1, f2, one = s.cells(1500, bend)
+    feather = np.abs(((s.x * np.cos(one * 6.28) + s.y * np.sin(one * 6.28)) * 34 + (mid - .5) * 5) % 1 - .5) * 2
+    thick = ease(.22, .92, big * .90 + mid * .10)                         # No shores: it fades from a breath to a crust.
+    grown = ease(.95 - thick * .95, 1.35 - thick * .85, one * .45 + feather * .22 + fine * .33)
+    ice = np.clip(thick * .42 + grown * (.18 + .40 * thick), 0, 1)
+    c = mix("#58b3bd", "#7fd0d5", ease(.25, .75, mid) * .35)
+    c = mix(c, "#e6f6f7", ice * .92)
+    drip = ease(.74, .88, s.noise(.35, 1.2, (3.5, .22))) * (1 - thick)
+    c = mix(c, "#49a3ae", drip * .25)
+    high = thick * .008 + grown * thick * (.006 + .004 * feather) + (fine - .5) * .003 * thick
+    return c, high, .24 + .42 * ice + .08 * grown - .10 * drip, 0.0
 
 
 def wood(s, dark, colours, lines, pores):
