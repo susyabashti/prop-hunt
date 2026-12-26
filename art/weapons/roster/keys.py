@@ -32,6 +32,21 @@ def fetch(t, hold, part):
     return [(t, on(hold, part, when=t)), (t + .004, on(hold, part))]
 
 
+def gripped(clip, part="magazine"):
+    """A reload in which the left hand brings the new magazine in its fist, not on its palm. Wherever its keys say "magazine", the hold for one that sits
+    in the weapon, it takes the hold "bring" from the belt to the well, the first finger along the front. That finger gives way as the magazine goes in, then the
+    others, and the palm drives it home in the hold "seat"."""
+    left, home = clip["hands"]["left"], next((e[0] for e in clip.get("events", []) if e[1] == "magazine-in"), None)
+    ours = lambda key: isinstance(key[1], dict) and key[1].get("hold") == part
+    if home is None or not any(map(ours, left)):
+        return clip
+    pick = next(k[0] for k in left if ours(k))
+    lifted = {"index-finger-phalanx-proximal": (-10, -8, 0), "index-finger-phalanx-intermediate": (8, 0, 0)}
+    way = [*fetch(pick, "bring", part), (home - .115, on("bring", part)), (home - .080, on("bring", part, angles=lifted)), (home - .030, on("seat", part)), (home + .035, on("seat", part))]
+    after = [(k[0], dict(k[1], hold="seat"), *k[2:]) if ours(k) else k for k in left if k[0] > home + .036]
+    return dict(clip, hands=dict(clip["hands"], left=[*(k for k in left if k[0] < pick), *way, *after]))
+
+
 def both(loaded, emptied, old_gone, name="reload", **parts):
     """The two reloads of a weapon. With a round in the chamber only the magazine changes. An empty weapon has to be made
     ready to fire as well: its old magazine shows no rounds until it is gone, and some parts start somewhere else."""
