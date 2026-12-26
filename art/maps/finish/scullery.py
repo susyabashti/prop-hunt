@@ -664,7 +664,7 @@ def lamps(f):
     """A small bulb wherever the map has a lamp. The tubes under the ceiling are part of the ceiling's light."""
     for i, l in enumerate(f.layout.lamps):
         x, y, z = l["at"]
-        if y > 20:
+        if l["strength"] > 50:
             continue
         k = f.maker(f"lamp{i}")
         up = f.height_above(np.array(l["at"])) or .4

@@ -108,7 +108,7 @@ def main(name, model, out, wanted):
     setting.light(s, azimuth=180 - layout.sun_heading, clouds=(.35, .2, 0))
     for l in layout.lamps:
         data = bpy.data.lights.new("lamp", "POINT")
-        data.energy, data.shadow_soft_size = 26 * l["strength"] * (l["radius"] / 5) ** 2, .06
+        data.energy, data.shadow_soft_size = 26 * min(l["strength"], 17) * (l["radius"] / 5) ** 2, .06
         data.color = [((int(l["colour"][i:i + 2], 16) / 255 + .055) / 1.055) ** 2.4 for i in (1, 3, 5)]
         ob = bpy.data.objects.new("lamp", data)
         ob.location = turned(l["at"])
