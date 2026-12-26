@@ -50,7 +50,7 @@ def write_glb(path, d, origin, sockets, title):
     glb.save(path, [glb.node(title, children=children)])
 
 
-def bake_masks(path, d):
+def bake_masks(path, d, samples=0, seams=(), scale=1.0):
     """Bake occlusion and creases on the assembled weapon, and find the edges hands would rub. What comes out of it is baked
     beside it, or the part that sits inside would stay dark in the hand and on the ground."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -103,7 +103,17 @@ def bake_masks(path, d):
 
     from PIL import Image
     grow = lambda a: np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).resize((MASK, MASK), Image.BICUBIC))
-    occ, crease = run(whole, 70, 14), run(whole, 9, 12)
+    occ, crease = run(whole, 70, max(14, samples)), run(whole, 9, max(12, samples))
+    if seams:
+        # Where two solids of one moulding run into each other, the surface inside bakes black and would bleed out as
+        # a dark hairline: carry the light of the surface outside over it.
+        from scipy.ndimage import maximum_filter
+        P, hit = detail.raster(d["uv"], d["f"], (d["v"] / scale).astype(np.float32), LIGHT)
+        band = np.zeros_like(hit)
+        for x0, x1 in seams:
+            band |= hit & (P[..., 0] > x0) & (P[..., 0] < x1)
+        band = band[::-1]
+        occ, crease = (np.where(band, maximum_filter(a, 11), a) for a in (occ, crease))
     edge = (np.clip(detail.edges(d, MASK)[::-1], 0, 1) * 255 + .5).astype(np.uint8)
     Image.fromarray(np.stack([grow(occ), edge, grow(crease)], -1)).save(path)
 
@@ -120,7 +130,8 @@ def main():
         os.makedirs(out, exist_ok=True)
         write_glb(os.path.join(out, name + ".glb"), d, origin, w.sockets, w.title)
         if "--no-bake" not in sys.argv:
-            bake_masks(os.path.join(out, name + "-masks.png"), d)
+            bake_masks(os.path.join(out, name + "-masks.png"), d, getattr(w, "ao_samples", 0),
+                       getattr(w, "seams", ()), w.scale)
             from PIL import Image
             Image.fromarray(detail.bake(w, d, DETAIL)[::-1]).save(os.path.join(out, name + "-detail.png"))
         meta = {"title": w.title, "triangles": len(d["f"]), "sizeMetres": np.round((hi - lo) * 0.001, 4).tolist(),

@@ -142,17 +142,36 @@ def glock18():
 
     # ---- frame: the dust cover with its rail, cut as the real one is
     def cover(x, low, slot=False, inset=0.0):
-        W = 13.6 - inset
+        W = 13.8 - inset
         groove_in = W - 1.9
         half = [(-11.4, W - .7), (-12.2, W), (-18.0, W), (-19.0, groove_in), (-21.6, groove_in), (-22.6, W - .5), (max(low + 2.4, -23.2), W - .7), (low, W - 3.2)]
         if slot:
             half = half[:5] + [(-22.0, groove_in), (-23.0, groove_in - .3), (-23.4, W - 3.6)]
         half = [(max(y, low), z) for y, z in half]
+        # half-way points at top and bottom, to meet the side plate's rounding facet for facet
+        mid = lambda i: tuple((a + b) / 2 for a, b in zip(half[i], half[i + 1]))
+        half = [half[0], mid(0), half[1], mid(1), *half[2:6], mid(5), half[6], mid(6), half[7]]
         return [(x, y, z) for y, z in half] + [(x, y, -z) for y, z in half[::-1]]
 
-    cov = [cover(140.4, -27.4, inset=-1.3), cover(143.0, -27.4, inset=-1.0), cover(149.0, -27.4), cover(171.4, -27.0), cover(171.5, -27.0, True), cover(175.7, -27.0, True), cover(175.8, -27.0),
-           cover(190.0, -26.4), cover(193.6, -24.8, inset=.3), cover(196.0, -20.6, inset=.8), cover(197.0, -16.5, inset=1.4)]
-    w.add("furniture", skin(cov, 30))
+    # The frame is one moulded piece: going back, the dust cover swells into the side of the frame, its outline and
+    # its rail groove running out in a soft sloping step, and carries on under the side plate with the same section.
+    # the side plate's own cross-section (rim rounded at 5 mm), a hair proud of it, so no edge of the plate shows
+    arc = [(5.17 * math.cos(math.radians(a)), 10.0 + 5.17 * math.sin(math.radians(a))) for a in range(0, 91, 18)]
+
+    def swell(x, t):
+        fall = max(0.0, 135.4 - x) * .028  # the frame's underside falls a little going back
+        flush = [(-16.65 + y, z) for y, z in arc] + [(-22.36 - fall - y, z) for y, z in arc[::-1]]
+        front = cover(x, -27.4)
+        half = [((1 - t) * y + t * v, (1 - t) * z + t * u) for (_, y, z), (v, u) in zip(front, flush)]
+        return [(x, y, z) for y, z in half] + [(x, y, -z) for y, z in half[::-1]]
+
+    ease = lambda t: t * t * (3 - 2 * t)
+    # its last ring dives just under the plate, so the two run into each other
+    under = [(x, -19.5 + (y + 19.5) * .97, z * .97) for x, y, z in swell(125.0, 1)]
+    cov = [under, swell(128.0, 1), swell(134.0, 1), swell(141.0, 1)] + [swell(x, ease((152.0 - x) / 11.0)) for x in (142.5, 144.0, 145.5, 147.0, 148.5, 150.0, 151.0, 152.0)]
+    cov += [cover(171.4, -27.0), cover(171.5, -27.0, True), cover(175.7, -27.0, True), cover(175.8, -27.0),
+            cover(190.0, -26.4), cover(193.6, -24.8, inset=.3), cover(196.0, -20.6, inset=.8), cover(197.0, -16.5, inset=1.4)]
+    w.add("furniture", skin(cov, 40))
     # trigger guard, square in front with ribs for a finger
     outer = pts((770, 488, 2), (826, 502, 6), (862, 545, 6), (874, 620, 4), (868, 700, 2), (856, 770, 2), (849, 790, 2.5), (862, 815, 1.5), (1010, 818, 2), (1255, 822, 6), (1345, 800, 8),
                 (1420, 772, 4), (1470, 700, 2), (1440, 560, 2), (1330, 470, 2), (900, 470, 2))
@@ -165,14 +184,14 @@ def glock18():
         w.add("furniture", block(X(px) - .5, X(px) + .55, Y(py + 13), Y(py), -4.6, 4.6, .4))
 
     # the grip: finger grooves in front, the hump of the back strap behind
-    grip = pts((715, 327, .6), (2105, 325, 1.2), (2128, 362, 2.4), (2112, 398, 1.2), (2046, 420, 4), (1990, 452, 6), (1962, 510, 5), (1951, 560, 8), (1957, 606, 8), (1982, 700, 9), (2014, 800, 9), (2040, 862, 2), (2083, 942, 6), (2122, 1002, 8),
+    grip = pts((769, 327, 6), (2105, 325, 1.2), (2128, 362, 2.4), (2112, 398, 1.2), (2046, 420, 4), (1990, 452, 6), (1962, 510, 5), (1951, 560, 8), (1957, 606, 8), (1982, 700, 9), (2014, 800, 9), (2040, 862, 2), (2083, 942, 6), (2122, 1002, 8),
                (2176, 1102, 9), (2218, 1202, 9), (2242, 1300, 5), (2244, 1345, 3), (2228, 1385, 3), (2186, 1424, 3),
                (2150, 1432, 1), (1722, 1434, 2),
                *[(x, y, 1.4) for x, y in ((1698, 1432), (1681, 1415), (1661, 1391), (1645, 1368), (1634, 1346), (1631, 1328), (1634, 1308), (1635, 1292), (1629, 1272),
                                          (1622, 1248), (1612, 1222), (1601, 1198), (1586, 1173), (1562, 1159), (1547, 1146), (1544, 1128), (1548, 1112), (1551, 1094),
                                          (1552, 1074), (1545, 1056), (1535, 1034), (1522, 1008), (1506, 993), (1484, 981), (1475, 966), (1477, 948), (1481, 932),
                                          (1483, 912), (1478, 892), (1470, 872), (1461, 848), (1450, 826), (1438, 802))],
-               (1425, 782, 5), (1392, 770, 5), (1352, 700, 2), (1330, 540, 1), (1250, 532, 1), (1010, 505, 2), (715, 498, 1))
+               (1425, 782, 5), (1392, 770, 5), (1352, 700, 2), (1330, 540, 1), (1250, 532, 1), (1010, 505, 2), (769, 498, 6))
     w.add("furniture", plate(grip, -15.0, 15.0, 5.0, segs=5))
     # the stippled panel on each side, standing a little proud, with a second one to the back strap
     panel = pts((1560, 728, 2), (1620, 714, 2), (1700, 704, 1), (1868, 696, 2), (1905, 735, 3), (1960, 860, 4), (2000, 955, 4), (2068, 1098, 4), (2132, 1210, 3),
@@ -196,13 +215,15 @@ def glock18():
                 for j in range(4):
                     cell = [at((j + du) / 4, (i + dv) / 3) for du, dv in ((.14, .2), (.86, .2), (.86, .8), (.14, .8))]
                     w.mark("panel", s, pts(*cell), depth=-.45, soft=.12, dirt=False)
-    # the back strap's texture coming round onto each side
+    # the back strap's squares coming round onto each side
     edge_y = [800, 862, 942, 1002, 1102, 1202, 1300, 1345, 1400]
     edge_x = [2014, 2040, 2083, 2122, 2176, 2218, 2242, 2244, 2215]
-    for py in range(866, 1390, 32):
-        back = float(np.interp(py, edge_y, edge_x))
-        for s in (1, -1):
-            w.mark("line", s, m((back - 66, py + 6), (back - 6, py - 4)), 1.15, depth=.7)
+    for row in range(866, 1390, 20):
+        for k in range(3):
+            left, right = (float(np.interp(y, edge_y, edge_x)) - 20 - 20 * k for y in (row, row + 13))
+            square = pts((left, row), (left + 13, row), (right + 13, row + 13), (right, row + 13))
+            for s in (1, -1):
+                w.mark("panel", s, square, depth=.7, soft=.07, dirt=False)
     # ribs down the back strap
     back_y, back_x = [800, 862, 942, 1002, 1102, 1202, 1300], [2014, 2040, 2083, 2122, 2176, 2218, 2242]
     for i in range(12):
@@ -281,6 +302,8 @@ def glock18():
         return np.where((np.abs(N[..., 2]) > .45) & (np.abs(P[..., 2]) > 13.0), -3.0 * dish, 0)
 
     w.relief, w.relief_dirt = hollows, .07
+    w.ao_samples = 192  # long flat faces under the slide show the grain of a coarse shadow bake
+    w.seams = [(121.0, 131.0)]  # where the dust cover runs into the side of the frame
 
     w.sockets = dict(grip=(X(1850), Y(850), 0), support=(X(1830), Y(880), 0), muzzle=(200.0, 0, 0), eject=(103.0, 6.0, 12), magazine=(mag_x(-114), -116.0, 0),
                      sight=(X(1975), Y(40), 0), trigger=(X(1270), Y(660), 0), slide=(X(1850), Y(120), 0), catch=(X(1530), Y(370), -16), selector=(sx, sy, -15))
