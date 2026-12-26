@@ -157,8 +157,9 @@ BEHIND = turn(UP, 180)
 # Pistols that rest high, ready in front of the chest, and are reloaded in front of the face. rest: turn, place of the grip from the neck and chest.
 # rolled: a reload in which the pistol lies on its side, how many degrees less it does so than in the first-person view, and `off` for that one. All the way over
 # the left wrist would have to bend by a right angle.
+# belt: where the left wrist is at the side of the waist, from the hips, where the fingers point there, the way from the first to the last, and the elbow.
 # off: how much lower and closer than in the first-person view they are reloaded, in metres: at the height of the chin others still see the face.
-HIGH = {"glock-18": dict(rest=((-4, 6, 0), (-0.030, -0.200, 0.430), (-8, -8)), off=(-0.100, -0.020), elbows=((0.35, -1, 0), (-0.35, -1, 0)), belt=((-0.4, -0.7, 0.5), (0.1, -0.15, -1), (1.2, 0, -0.4)),
+HIGH = {"glock-18": dict(rest=((-4, 6, 0), (-0.030, -0.200, 0.430), (-8, -8)), off=(-0.100, -0.020), elbows=((0.35, -1, 0), (-0.35, -1, 0)), belt=((0.235, 0.150, -0.040), (-0.20, -0.95, 0.10), (0.15, -0.1, -1), (1.0, 0.1, -0.4)),
                        rolled=("reload-rush", 30, (-0.160, 0)))}
 ASIDE = (-9, -18)  # The chest at the low ready.
 # Crouched, the stock stays at the shoulder, and the muzzle a little below where they look and over the knee ahead. The legs bow the chest, on one knee and
@@ -681,16 +682,16 @@ class Weapon:
         b, h = self.b, self.h
         at = {e["name"]: e["time"] for e in h.clips[clip][1]["events"]}
         near = lambda a, c, soft=0.12: ease(a - soft, a, t) * (1 - ease(c, c + soft, t))
-        down = near(at["pouch"] - 0.06, at["pouch"] + 0.03, 0.14)  # The left hand is at the belt: that shoulder goes back and down with it.
+        down = self.reaching(clip, t, 0.03)  # The left hand is at the belt: that shoulder goes back and down with it.
         watch = near(at["pouch"] + 0.08, at["magazine-in"], 0.10)  # A glance at the well.
-        chest = np.array([-10 - 4.0 * down + 2.6 * jolt, -9 + 19 * down - 4 * watch, -7.0 * down])
+        chest = np.array([-10 - 4.0 * down + 2.6 * jolt, -9 + 16 * down - 4 * watch, 8.0 * down])
         turned, place, still = self.rest
         chest = tuple(np.array([*still, 0]) * (1 - w) + chest * w)
         P, C = self.stand(), look(*chest)
         trunk(b, P, C, look(-3 * w - 2 * (1 - w)))
         eye = 0.5 * (b.place(P, "eye_r") + b.place(P, "eye_l"))  # Before the head turns to the well: the hands do not follow a glance.
         trunk(b, P, C, look(-3 * w - 2 * (1 - w) - 13 * watch * w + 1.5 * jolt, -4 * watch * w, 3 * w))
-        shoulders(P, C, (10 + 4 * w - 13 * down, 2 + 5 * w - 6 * down), (5 + 5 * w, 2 + 6 * w))
+        shoulders(P, C, (10 + 4 * w - 16 * down, 2 + 5 * w + 9 * down), (5 + 5 * w, 2 + 6 * w))
         grip = h.socket("grip")
         V, v = h.weapon(clip, t)
         clips, less, lower = self.high["rolled"]
@@ -706,18 +707,26 @@ class Weapon:
         o = o0 * (1 - w) + o1 * w - R @ grip
         wrist, D = self.left(clip, t)
         P.hurry = clip.startswith(FAST)
-        P.fetch = k = np.interp(t, *self.fetches(clip)[:2])
+        P.fetch = k = self.reaching(clip, t)
+        place, points, across, elbow = self.high["belt"]
         if k > 0:
-            belt = b.place(P, "pelvis") + b.turned(P, "pelvis") @ np.array([0.205, 0.085, 0.135]) * self.size
-            H = carry(b.P0["middle_01_l"] - b.P0["hand_l"], b.P0["pinky_01_l"] - b.P0["index_01_l"], *self.high["belt"][:2])
+            waist = b.place(P, "pelvis") + b.turned(P, "pelvis") @ np.array(place) * self.size
+            H = carry(b.P0["middle_01_l"] - b.P0["hand_l"], b.P0["pinky_01_l"] - b.P0["index_01_l"], points, across)
             q = part_way(D["hand_l"], R.T @ H, k) @ D["hand_l"].T
             D = {m: q @ d for m, d in D.items()}
-            there = wrist * (1 - k) + R.T @ (belt + UP * 0.07 - o) * k
+            there = wrist * (1 - k) + R.T @ (waist - o) * k
             P.led = q, there - q @ wrist
             wrist = there
         left, right = self.high["elbows"]
-        left = np.array(left) * (1 - k) + np.array(self.high["belt"][2]) * k
+        left = np.array(left) * (1 - k) + np.array(elbow) * k
         return self.both(P, (R, o), C, left, right, hands=dict(self.hands, l=(wrist, D)))
+
+    def reaching(self, clip, t, soft=0.0):
+        """How far the left hand is at the side of the waist. It is there well before the clip's `pouch`, while the old magazine falls, and leaves with the new one."""
+        at = {e["name"]: e["time"] for e in self.h.clips[clip][1]["events"]}
+        off = min(at["pouch"] + 0.02, at["magazine-hook"] - 0.14)
+        come = off - 0.08 - soft
+        return ease(max(come - 0.22, 0.02), come, t) * (1 - ease(off, at["magazine-hook"] + 0.02 + soft, t))
 
     def beginning(self, clip):
         """The clip that this one goes on from. Shell by shell only the first begins with the hand on the weapon."""
