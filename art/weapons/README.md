@@ -1,7 +1,7 @@
 # Weapons, gloves and finishes
 
 Sources for section 3 of the [game spec](../../docs/spec/game-design-document.md): seven weapons at
-real size, gloved hands that hold them, every first-person animation, 20 finishes in six families,
+real size, gloved hands that hold them, every first-person animation, 21 finishes in six families,
 six glove skins, the Hunters' arms, and four wear tiers.
 
 **Status:** approved on 25 December 2026, on the
