@@ -14,7 +14,7 @@ def m4a1s():
     X, Y = m.x, m.y
 
     # What swings up when the rear pin is out: everything in the group "upper", and with it these.
-    w.rides = {"upper": ("handle", "suppressor", "front-sight", "assist", "cover", "charge", "bolt", "chambered")}
+    w.rides = {"upper": ar15.UPPER}
     PIVOT, PIN = (X(1742), Y(476, 1742)), (X(990), Y(482, 990))
     seam = lambda x: Y(455.6, 30 + x / m.mm)
 

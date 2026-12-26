@@ -12,6 +12,7 @@ from parts import block, turned
 
 CARRIER, BORE = 12.7, 12.95   # radius
 SLOT, ROOF = 6.7, 20.9        # the channel above the bore for the charging handle: half its width, and its top
+UPPER = ("handle", "suppressor", "front-sight", "assist", "cover", "charge", "bolt", "chambered")  # what the upper receiver takes along when it swings open
 LUG = 6.3                     # half the width of the two lugs under the upper receiver
 
 

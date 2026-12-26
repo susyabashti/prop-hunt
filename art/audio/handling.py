@@ -39,6 +39,11 @@ MOVES = {
         "bolt-home": [(AR + "12", 0.306, 0.330, 0.470), (AR + "13", 0.356, 0.389, 0.520), (AR + "11", 0.400, 0.432, 0.560)],
         "dry": [(AR + "16", 0.365, 0.379, 0.470)],
         "switch": [(AR + "19", 0.315, 0.330, 0.420)],
+        # The show inspection. Pins and hinges are heard as another part of the same rifle that slides in aluminium and clicks: its stock.
+        "pin-out": [(AR + "18", 3.270, 3.507, 3.640), (AR + "17", 0.420, 0.648, 0.800)],
+        "pin-in": [(AR + "18", 0.360, 0.503, 0.660), (AR + "17", 10.560, 10.655, 10.800)],
+        "hinge-open": [(AR + "17", 2.020, 2.285, 2.460), (AR + "18", 1.560, 1.852, 2.020)],
+        "hinge-shut": [(AR + "17", 12.640, 12.775, 12.960), (AR + "17", 11.640, 11.765, 11.950)],
     },
     "mp5": {
         "magazine-release": [(SWEDISH + "9", 0.440, 0.468, 0.495)],
@@ -75,14 +80,17 @@ MOVES = {
 }
 # A heavier gun than the one that was recorded sounds a little lower, a lighter one a little higher.
 SIZE = {"mp5": 1.10, "desert-eagle": 0.90}
+# And so does a smaller or a bigger part than the one that was recorded.
+PART = {"pin-out": 1.35, "pin-in": 1.35, "hinge-open": 0.86, "hinge-shut": 0.86}
 TITLES = {
     "magazine-release": "magazine catch", "magazine-out": "magazine out", "magazine-hook": "magazine finds its place", "magazine-in": "magazine seats",
     "magazine-tug": "magazine tugged", "bolt-back": "bolt pulled back", "bolt-lock": "bolt locked back", "bolt-slap": "handle slapped down",
     "bolt-release": "bolt catch hit", "bolt-home": "bolt slams home", "slide-back": "slide back", "slide-home": "slide home", "pump-back": "pump back",
-    "pump-home": "pump home", "shell-port": "shell at the opening", "shell-in": "shell pushed in", "shell-chamber": "shell dropped into the chamber", "dry": "empty click"}
-QUIET = {"dry": -23, "magazine-release": -23, "magazine-hook": -23, "magazine-tug": -26, "magazine-out": -21, "shell-port": -25, "shell-in": -21, "shell-chamber": -21}
+    "pump-home": "pump home", "shell-port": "shell at the opening", "shell-in": "shell pushed in", "shell-chamber": "shell dropped into the chamber", "dry": "empty click",
+    "pin-out": "pin drawn out", "pin-in": "pin pushed home", "hinge-open": "swung open", "hinge-shut": "snapped shut"}
+QUIET = {"dry": -23, "magazine-release": -23, "magazine-hook": -23, "magazine-tug": -26, "magazine-out": -21, "shell-port": -25, "shell-in": -21, "shell-chamber": -21, "pin-out": -22, "pin-in": -20, "hinge-open": -19}
 # The bolt or slide that slams shut ends every reload, so it is the loudest thing in it.
-SHUTS = {("m4a1-s", "bolt-home"), ("mp5", "bolt-home"), ("ak-47", "bolt-home"), ("desert-eagle", "slide-home")}
+SHUTS = {("m4a1-s", "bolt-home"), ("m4a1-s", "hinge-shut"), ("mp5", "bolt-home"), ("ak-47", "bolt-home"), ("desert-eagle", "slide-home")}
 OPENS = {("m4a1-s", "bolt-back"), ("mp5", "bolt-back"), ("ak-47", "bolt-back"), ("desert-eagle", "slide-back")}
 # Let go from locked back, the bolt or slide runs home on its rails. For every variant: a recording of that steel sliding,
 # where it begins, how fast it is played, and which hand lets it go.
@@ -99,7 +107,7 @@ def moment(g, move, i):
     """One move, and when it lands. What was recorded only once is played a touch slower or faster the second time."""
     takes = MOVES[g][move]
     name, begin, lands, end = takes[i % len(takes)]
-    speed = SIZE.get(g, 1) * (1, 0.96, 1.05)[i // len(takes) % 3]
+    speed = SIZE.get(g, 1) * PART.get(move, 1) * (1, 0.96, 1.05)[i // len(takes) % 3]
     x = dsp.highpass(take("masters", f"{name}.wav"), 70)
     x = dsp.varispeed(fade(x[seconds(begin):seconds(end)], 0.004, min(0.05, (end - lands) / 2)), speed)
     # The scrape before the click and the ring after it are far quieter than the click itself, so they are brought up.
@@ -115,7 +123,7 @@ def shut(g, move, i):
     the shoulder a slam: so the same recording lies below it, slower and dark, and the ring of the spring after it stays."""
     takes = MOVES[g][move]
     name, begin, lands, end = takes[i % len(takes)]
-    speed = SIZE.get(g, 1) * (1, 0.96, 1.05)[i // len(takes) % 3]
+    speed = SIZE.get(g, 1) * PART.get(move, 1) * (1, 0.96, 1.05)[i // len(takes) % 3]
     whole = dsp.highpass(take("masters", f"{name}.wav"), 70)
     x = dsp.varispeed(fade(whole[seconds(begin):seconds(end + 0.20)], 0.004, 0.15), speed)
     x, at = x / peak(x), (lands - begin) / speed

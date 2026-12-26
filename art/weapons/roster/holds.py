@@ -174,6 +174,13 @@ HOLDS = {
                    "goals": dict(index=dict(to="magazine", shift=(3, -2, 44), within=4, facing=(0, -.1, -1), along=(-.1, .95, .2)), thumb=dict(to="magazine", shift=(12, -34, -26), within=8, facing=(-1, 0, 0), along=(0, .9, -.2)))},
         # the palm on the bolt catch, the fingers up along the receiver
         "slap": dict(hand="left", at="catch", shift=(4, 4, 0), rest=(-6, -18, 66), palm=(-1, .02, -.06), fingers=(-.05, .72, .69), pose=FLAT, stiff=FOUR, free=30, goals=dict(thumb=dict(to="catch", shift=(20, 24, -52), within=6, facing=(-1, 0, 0))), touch={**NOWHERE, "hollow": 1, "knuckles": .6, "heel": .6}),
+        # for a rifle that swings open: the palm on the left of the handguard, the fingers up over its top, the thumb towards the receiver
+        "swing": dict(hand="left", at="support", goes=(["upper", "handle", "suppressor", "front-sight", "assist", "cover", "charge", "bolt", "chambered"], [dict(pitch=35), dict(pitch=68)], (0, 173.4, -56.7)), shift=(31, 2, 8), rest=(0, -20, 78), palm=(-1, 0, 0), fingers=(-.2, .95, .1), free=25,
+                      goals=dict(thumb=dict(to="support", shift=(30, 6, -48), within=10, facing=(-1, 0, 0), along=(0, .25, -1))), pose=dict(thumb=(0, -10, 10, 8, 10)), touch=dict(web=0, heel=.2)),
+        # the right hand takes the head of the rear pin between its thumb and first finger
+        "pin": dict(hand="right", at="takedown", goes=(["takedown"], [dict(x=-10), dict(x=-20)]), held=dict(x=-90, y=60, z=-120, yaw=-20, pitch=12, roll=30), shift=(0, 0, 0), rest=(-14, -26, 124), palm=(.3, -.55, .75), fingers=(.8, .5, .3), free=40,
+                    goals=dict(thumb=dict(to="takedown", shift=(0, -4.6, -2.5), within=1.5, facing=(0, .9, .3)), index=dict(to="takedown", shift=(0, 4.8, 2), within=1.5, facing=(0, -.9, -.3))),
+                    pose=dict(index=(42, 40, 22), middle=(58, 62, 36), ring=(64, 68, 40), pinky=(66, 66, 40), thumb=(16, -18, 20, 22, 22)), touch={**NOWHERE, "thumb-tip": 1, "index-tip": 1}),
         # the first finger round the front of the handle's left wing, where the latch is, the thumb behind it
         "charge": dict(hand="left", at="charge", goes=(["charge"], [dict(z=-45), dict(z=-88)]), held=dict(x=-78, y=36, z=-245, yaw=17, pitch=11, roll=-16, elbow=(-150, 60, -60)),
                        shift=(20, 0, 8), rest=(-24, -13, 112), palm=(-.25, -.1, -.95), fingers=(-.6, .75, .1), free=30,

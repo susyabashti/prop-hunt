@@ -20,7 +20,7 @@ from scipy.interpolate import PchipInterpolator
 from scipy.spatial.transform import Rotation, Slerp
 
 import grips
-from clear import Surroundings, make_room
+from clear import OTHER, Surroundings, make_room, worked
 from grasp import frame
 from gltf import Glb
 from hands import base
@@ -94,6 +94,7 @@ GIVES = {
     "magazine-knock": dict(y=2, z=-6, pitch=1.5, roll=1.5), "magazine-tap": dict(y=6, pitch=1.6, roll=.8), "magazine-tug": dict(y=-3.5, pitch=-1.0, roll=-.6), "bolt-back": dict(z=5, pitch=.7), "bolt-home": dict(z=-6, pitch=-1.3, roll=-.5), "bolt-lock": dict(z=2, roll=.6),
     "bolt-release": dict(x=3, yaw=-.7, roll=-.8), "bolt-slap": dict(y=-6, pitch=-1.6, roll=1.8), "slide-back": dict(z=5, pitch=1.0), "slide-home": dict(z=-7, pitch=-2.4), "slide-lock": dict(z=2, pitch=.6), "slide-release": dict(x=1.5, y=-1, roll=.4),
     "pump-back": dict(z=5, pitch=.6), "pump-home": dict(z=-6, pitch=-.8), "shell-in": dict(z=-2.5, y=2, pitch=.6), "shell-port": dict(y=-1.5, roll=.4), "shoulder": dict(z=2.5, pitch=-.3), "grab": dict(y=1.5, z=-1.5, pitch=.35),
+    "pin-out": dict(x=2, yaw=-.6, roll=.5), "pin-in": dict(x=-3.5, yaw=1.2, roll=-.8), "hinge-open": dict(y=-7, pitch=-2.2, roll=.8), "hinge-shut": dict(y=-6, z=2, pitch=-2.4, roll=-1.2),
 }
 
 
@@ -101,7 +102,7 @@ def give(move, name):
     """What the weapon does at every moment on top of its keys: it gives at each action, sinks a little and
     wanders while only one hand has it. swings: how fast it swings back, in turns a second."""
     acts = [(e[0], GIVES[e[1]], e[2] if len(e) > 2 else 1) for e in move.get("events", []) if e[1] in GIVES]
-    if "reload" not in name:
+    if not worked(name):
         return lambda t: np.zeros(6)
     swings, calm = 2 * math.pi * move.get("swings", 5.0), .42
     ring = swings * math.sqrt(1 - calm * calm)
@@ -122,7 +123,7 @@ def give(move, name):
 class Rig:
     """One weapon in the hands: turns moves into transforms at any moment."""
     def __init__(self, name):
-        self.name, self.around = name, None
+        self.name, self.around = name, {}
         view = VIEW[name]
         eye = mat(euler(*view["turn"]), np.array(view["eye"], float))
         self.base = np.linalg.inv(eye)
@@ -159,7 +160,10 @@ class Rig:
 
     def part(self, move, name, t):
         """Movement of a part in the weapon's space, turning about its socket. The rounds on top of a magazine go
-        where it goes, and are down inside it until `empty` (s)."""
+        where it goes, and are down inside it until `empty` (s). What rides on another part does its own movement there."""
+        for carrier, riders in move.get("rides", {}).items():
+            if name in riders:
+                return self.part(move, carrier, t) @ self.moved(move, name, t)
         if name == "spare-rounds":
             return self.part(move, "spare", t)
         if name == "rounds":
@@ -174,7 +178,8 @@ class Rig:
     def moved(self, move, name, t):
         """The same by its keys alone."""
         d = move["_parts"][name](t) if name in move["_parts"] else np.zeros(6)
-        p = np.array(move.get("about", {}).get(name, self.sockets.get(name, np.zeros(3))), float)
+        p = move.get("about", {}).get(name, name)
+        p = np.array(self.sockets.get(p, np.zeros(3)) if isinstance(p, str) else p, float)
         return mat(np.eye(3), p + d[:3]) @ mat(euler(*d[3:]), np.zeros(3)) @ mat(np.eye(3), -p)
 
     def fall(self, move, name, how, t):
@@ -280,12 +285,15 @@ class Rig:
     def sample(self, move, name=""):
         """All node transforms over time: {node: (positions in metres, quaternions)}."""
         length = move["length"]
-        move["_gives"], move["_flows"] = give(move, name), "reload" in name
+        move["_gives"], move["_flows"] = give(move, name), worked(name)
         move["_weapon"] = track(move.get("weapon", []), length)
         if "spin" in move:
             move["_spin"] = track(move["spin"]["turns"], length)
         move["_elbows"] = {k: track(v, length) for k, v in move.get("elbows", {}).items()}
         move["_parts"] = {k: track(v, length) for k, v in move.get("parts", {}).items()}
+        for riders in move.get("rides", {}).values():
+            for p in riders:
+                move["_parts"].setdefault(p, track([], length))
         if "magazine" in move["_parts"] and self.name in ROUNDS:
             move["_parts"]["rounds"] = None
         if "spare" in move["_parts"]:
@@ -308,13 +316,16 @@ class Rig:
                     pull = pull + move["_elbows"][side](t)[:3]
                 f[side] = dict(H=H, angles=angles, fore=self.forearm(side, H, W, pull).as_matrix())
             frames.append(f)
-        if "reload" in name:
-            self.frames = [dict(f["left"], right=f["right"], parts=f["parts"], safe=self.at_ease(move, t), gone=self.gone(move, t)) for f, t in zip(frames, times)]
-            self.around = self.around or Surroundings(self)
-            moved = make_room(self.around, self.frames, self.held(move))
-            print(f"{self.name} {name}: the hand goes up to {moved[0]:.0f} mm out of its way, the forearm turns up to {moved[1]:.0f} degrees", flush=True)
-            for f, k in zip(frames, self.frames):
-                f["left"] = k
+        if worked(name):
+            if (kind := "reload" in name) not in self.around:
+                self.around[kind] = Surroundings(self, clips=kind or name)
+            self.frames = {}
+            for side, other in OTHER.items() if any("on" in k[1] for k in move["hands"]["right"]) else [("left", "right")]:  # a right hand that stays on its grip needs no room
+                now = self.frames[side] = [dict(f[side], other=f[other], parts=f["parts"], safe=side == "left" and self.at_ease(move, t), gone=self.gone(move, t)) for f, t in zip(frames, times)]
+                moved = make_room(self.around[kind], now, self.held(move, side), side)
+                print(f"{self.name} {name}: the {side} hand goes up to {moved[0]:.0f} mm out of its way, the forearm turns up to {moved[1]:.0f} degrees", flush=True)
+                for f, k in zip(frames, now):
+                    f[side] = k
         for f in frames:
             put("weapon", f["W"] @ f["S"])
             back = np.linalg.inv(f["S"])
@@ -350,11 +361,11 @@ class Rig:
         return out
 
     @staticmethod
-    def held(move):
-        """The frames in which the left hand really has hold of something: from one key to the next with the same hold."""
+    def held(move, side="left"):
+        """The frames in which a hand really has hold of something: from one key to the next with the same hold."""
         real = lambda q: isinstance(q, str) or ("hold" in q and "off" not in q and "fingers_like" not in q)
         same = lambda q: q if isinstance(q, str) else (q["hold"], q.get("on"))
-        keys, out = [k for k in move["hands"]["left"]], set()
+        keys, out = [k for k in move["hands"][side]], set()
         for a, b in zip(keys, keys[1:] + [None]):
             if real(a[1]):
                 out.add(round(a[0] * FPS))
