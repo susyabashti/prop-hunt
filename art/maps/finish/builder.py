@@ -9,6 +9,7 @@ import numpy as np
 from scipy.spatial.transform import Rotation
 
 import parts as P
+import puddles
 from mesh import Maker, Mesh, rot_x, rot_y
 from surfaces import Surfaces, bounds, picture_shift
 
@@ -22,6 +23,7 @@ class Finish:
         """`rooms` are (x0, z0, x1, z1, floor height, ceiling height, look of the floor). `paint` names each area's painted wood."""
         self.layout, self.rooms, self.paint = layout, rooms, paint
         self.mesh = Mesh()
+        self.wet = []  # The middle and the size of each puddle.
         self.solids = [s for s in layout.solids if s["look"] != "unseen"]
         self.boxes = [(bounds(s), s) for s in self.solids if bounds(s) and not s.get("seeThrough")]
 
@@ -108,8 +110,18 @@ class Finish:
                 with k.placed(at, 0 if way == 0 else 90):
                     P.coping(k, b - a, c1 - c0, mat)
 
-    def puddles(self, part, mat="puddle"):
-        """Shallow water on the ground, a little smaller than the solid that makes it splash."""
+    def puddles(self, part):
+        """Water on the ground. Its picture, which says where it stands and where stone is only damp, is drawn by puddles.py."""
+        for i, s in enumerate(s for s in self.solids if s.get("part") == part):
+            w, h, d = s["size"]
+            left, top, wide = puddles.cell(i)
+            t = np.array([[0, 1], [0, 1]]), np.array([[0, 0], [1, 1]])
+            p = np.stack([(t[0] - .5) * w * puddles.WIDER, 0 * t[0] + h, (t[1] - .5) * d * puddles.WIDER], -1) + s["at"]
+            self.maker(f"puddle{i}").grid(p, "puddle", np.stack([left + t[0] * wide, top + t[1] * wide], -1), flip=True)
+            self.wet.append((s["at"], (w, d)))
+
+    def shallows(self, part, mat):
+        """Wet ground, a little smaller than the solid that makes it splash."""
         for i, s in enumerate(s for s in self.solids if s.get("part") == part):
             k = self.maker(f"puddle{i}")
             w, h, d = s["size"]

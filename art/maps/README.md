@@ -55,7 +55,8 @@ python3 art/maps/review/pack_finished.py village content/maps/village/map.glb bu
 - What turns, such as a cogwheel, is made inside `Maker.turning`, and gets a node and an animation of its own. `train` in
   `attic.py` sets wheels so that their teeth meet and stay together. Nothing a player can stand on may turn, because it
   would not carry them.
-- Water, down to the smallest puddle, is a solid made of `water` in the layout, so that steps and shots splash.
+- Water, down to the smallest puddle, is a solid made of `water` in the layout, so that steps and shots splash. What a
+  puddle looks like is drawn by `finish/puddles.py`: water fills the joints of the very stones that lie under it.
 
 ## Rules for a layout
 
