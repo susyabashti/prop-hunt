@@ -499,7 +499,7 @@ struct Clutter::World : JPH::ContactListener {
         if (speed < 0.8f) return;
         const JPH::BodyID which = may_move(a.GetObjectLayer()) ? a.GetID() : b.GetID();
         const size_t i = size_t(std::find(loose.begin(), loose.end(), which) - loose.begin());
-        if (i < loose.size() && !kind(i).flutters) knocks.push_back({from_jolt(JPH::Vec3(at)), kind(i).material, speed, kind(i).grams});
+        if (i < loose.size() && !kind(i).flutters) knocks.push_back({from_jolt(JPH::Vec3(at)), kind(i).material, speed, kind(i).grams, was_dropped(i)});
     }
 };
 

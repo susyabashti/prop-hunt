@@ -205,7 +205,7 @@ void shots_and_bangs() {
     settle(c, {});
     const std::vector<Clutter::Knock> knocks = c.take_knocks();
     CHECK(!knocks.empty(), "what fell from the table was not heard");
-    for (const Clutter::Knock& k : knocks) CHECK(k.speed >= 0.8f && k.speed < 20 && k.grams > 0, "a knock at %g m/s, %g g", k.speed, k.grams);
+    for (const Clutter::Knock& k : knocks) CHECK(k.speed >= 0.8f && k.speed < 20 && k.grams > 0 && !k.magazine, "a knock at %g m/s, %g g", k.speed, k.grams);
 
     c.reset();
     c.update(0, {});
@@ -265,7 +265,7 @@ void what_is_let_go_of_falls() {
         // Fallen from a hand, that takes half a second.
         CHECK(landed > 0.3f && landed < 0.75f, "it landed after %g s", landed);
         const std::vector<Clutter::Knock> knocks = c.take_knocks();
-        CHECK(!knocks.empty() && knocks[0].speed > 2 && knocks[0].material == Material::kMetal, "nobody hears it land");
+        CHECK(!knocks.empty() && knocks[0].speed > 2 && knocks[0].material == Material::kMetal && knocks[0].magazine, "nobody hears it land");
         const Pose rest = *c.dropped(0);
         const float lies = middle(rest).y;
         CHECK(well(rest) && lies > 0.012f && lies < 0.1f, "it lies at %g m", lies);
@@ -330,7 +330,7 @@ void what_was_let_go_of_stays_out_of_the_way() {
     const float t = settle(wet, {});
     const auto knocks = wet.take_knocks();
     CHECK(middle(*wet.dropped(0)).y < 0.1f && t < 5, "it lies on the water, at %g", wet.dropped(0)->position.y);
-    CHECK(!knocks.empty() && knocks[0].material == Material::kWater && std::abs(knocks[0].at.y - 0.5f) < 0.01f, "no splash");
+    CHECK(!knocks.empty() && knocks[0].material == Material::kWater && !knocks[0].magazine && std::abs(knocks[0].at.y - 0.5f) < 0.01f, "no splash");
 }
 
 void a_busy_match_is_cheap() {

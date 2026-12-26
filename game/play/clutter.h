@@ -50,6 +50,7 @@ public:
         float3 at;
         Material material = Material::kWood;  // Of the thing. Or water, when that is what it fell into.
         float speed = 0, grams = 0;
+        bool magazine = false;                // An old one that somebody let go of, unless it fell into water.
     };
     // Something let go of in the middle of a match.
     struct Drop {
