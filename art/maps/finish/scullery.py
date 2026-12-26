@@ -508,7 +508,7 @@ def curtain(k, x, y0, z, w, h, side):
     wide = np.where(t > tie, 1.0 - .1 * (1 - t), 1.0 + .10 * (tie - t) / tie)
     lean = side * .55 * np.exp(-((t - tie) / .16) ** 2)
     phase = s * folds * math.pi + .5 * np.sin(t * 4)
-    deep = .27 * (.75 + .25 * np.sin(s * 5 + 1)) * (1 - .35 * np.exp(-((t - tie) / .08) ** 2))
+    z, deep = z + .12, .19 * (.75 + .25 * np.sin(s * 5 + 1)) * (1 - .35 * np.exp(-((t - tie) / .08) ** 2))
     P = np.stack([x + lean + s * w / 2 * narrow * wide, y0 + t * h + .05 * np.cos(phase) * (t < .02), z + deep * np.sin(phase)], -1)
     slack = .20 * np.clip(1 - t / .30, 0, 1) ** 1.3 + .10 * np.clip((t - .45) * 4, 0, 1) * np.clip((.97 - t) * 5, 0, 1)
     along = np.broadcast_to(s * w * 1.1, s.shape)
