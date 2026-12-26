@@ -124,7 +124,7 @@ def radian():
     for piece in (port_top, port_low):
         w.add("body", skin([ring(uxp0, piece), ring(uxp1, piece)], 30), group="upper")
     w.add("body", *picatinny(297.0, 430.0, 31.1), group="upper")
-    w.add("body", plate([(252, 25.0, 1.5), (297, 25.0, .5), (297, 33.9, .8), (256, 33.9, 2.5)], -10.4, 10.4, 1.0), group="upper")
+    w.add("body", plate([(252, 25.0, 1.5), (297, 25.0, .5), (297, 31.2, .6), (256, 31.2, 2.0)], -10.4, 10.4, 1.0), group="upper")
     # the rail's foot, which closes the gap between shell and rail
     w.add("body", plate([(238, 22.5, .5), (431, 22.5, .5), (431, 26.4, .5), (238, 26.4, .5)], -9.4, 9.4, .6), group="upper")
 
