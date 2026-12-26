@@ -11,7 +11,7 @@ from scipy.interpolate import PchipInterpolator
 from scipy.spatial.transform import Rotation, Slerp
 
 from roster import ar15
-from roster.keys import OFFSCREEN, REST, VIEW, cocked, let_go, near, on
+from roster.keys import OFFSCREEN, REST, VIEW, cocked, fetch, let_go, near, on
 
 
 def swung(spot, about, pitch):
@@ -182,10 +182,10 @@ class Carried:
 
 
 def ak(name, sockets, chamber=46):
-    """An AK-47 cleared and stripped by someone who has done it a thousand times. The handle is pulled for a look at the brass, the
-    catch is struck and the cover torn off, the spring pulled out, and the carrier ripped back and up with its long piston. That
-    is held up to the light, rammed home again, spring and cover follow, the cover is slapped down and the right hand racks it.
-    The magazine stays in, so its top round shows in the open rifle."""
+    """An AK-47 cleared and stripped by someone who has done it a thousand times. The magazine is torn out, the handle pulled and
+    the round in the chamber flies out. The catch is struck and the cover torn off, the spring pulled out, and the carrier ripped
+    back and up with its long piston. That is held up to the light and rammed home, spring and cover follow, the cover is slapped
+    down, the magazine slammed back in and the right hand racks it."""
     grip = sockets["grip"]
     half = math.tan(math.radians(VIEW[name]["fov"] / 2))
     view = lambda x, y, away: (x * half * away, y * half * away, -away)  # as in aim
@@ -196,25 +196,34 @@ def ak(name, sockets, chamber=46):
     open_ = see(at(330, 25), -.02, -.14, 315, (-.60, .50, -.62), (.10, .76, .64), left)
     held, over = cocked(name)
     clear = lean(held, x=-22, y=4, z=66, yaw=12, pitch=15, roll=-10)  # as in the reload, but near and steep
-    breech = see(at(400, 10), -.34, -.50, 300, (-.46, .46, -.76), (.14, .80, .58), open_)
-    close = see(at(300, 25), .04, -.12, 330, (-.70, .40, -.59), (-.08, .80, .60), open_)
+    breech = see(at(400, 10), -.30, -.40, 265, (-.38, .64, -.67), (.12, .72, .68), open_)  # steep and large
+    close = see(at(300, 25), .02, -.08, 290, (-.58, .60, -.55), (-.08, .72, .69), open_)
+    feed = see(at(360, 0), .04, -.02, 330, (-.46, .72, -.52), (.66, .66, .36), close)  # the well looks down to the left hand
     rack = see(at(350, 10), .02, -.06, 300, (-.42, .38, -.82), (-.76, .58, .30), close)
 
-    BRASS, SEEN, CATCH, OFF, AWAY, SPRING, OUT, CARRIER, RIP, SHOW = 1.72, 2.12, 3.10, 3.34, 3.66, 4.10, 4.44, 4.92, 5.04, 5.55
-    BACK, IN, HOME, BACKSPRING, SEAT, COVER, DOWN, RACK, FREE_, END = 6.40, 6.66, 6.92, 7.46, 7.68, 8.28, 8.56, 9.22, 9.40, 10.10
+    MAG, BRASS, SEEN, CATCH, OFF, AWAY, SPRING, OUT, CARRIER, RIP, SHOW = .34, 1.40, 1.78, 2.62, 2.84, 3.10, 3.42, 3.74, 4.10, 4.22, 4.74
+    BACK, IN, HOME, BACKSPRING, SEAT, COVER, DOWN, LOAD, RACK, FREE_, END = 5.66, 5.92, 6.18, 6.66, 6.88, 7.34, 7.62, 8.28, 8.86, 9.04, 9.74
 
-    weapon = [*thrown(0, .36, REST, left), (1.02, lean(left, yaw=4, roll=6, y=5)),
-              *thrown(1.10, 1.46, lean(left, yaw=5, roll=7, y=6), clear)[:-1], (BRASS - .05, clear), (BRASS + .08, lean(clear, z=18, pitch=4, roll=5)), (BRASS + .24, lean(clear, z=6, y=4)), (SEEN - .02, lean(clear, y=4, roll=-6)), (SEEN + .09, lean(clear, z=-16, y=-8, pitch=-4, roll=-3)), (SEEN + .22, clear),
-              *thrown(CATCH - .50, CATCH - .15, clear, open_)[:-1], (CATCH - .03, lean(open_, x=-36, z=-50, roll=30)), (CATCH + .06, lean(open_, x=-40, y=-18, z=-50, pitch=-5, roll=34)), (OFF + .10, lean(open_, y=14, pitch=6, roll=4)), (AWAY + .1, lean(open_, yaw=3)),
+    weapon = [*thrown(0, .30, REST, left)[:-2], (MAG + .08, lean(left, yaw=3, roll=-5)), (MAG + .18, lean(left, y=-7, pitch=-4, roll=4)), (MAG + .34, lean(left, y=5)),
+              *thrown(.82, 1.14, lean(left, yaw=4, roll=6, y=4), clear)[:-1], (BRASS - .05, clear), (BRASS + .08, lean(clear, z=18, pitch=4, roll=5)), (BRASS + .24, lean(clear, z=6, y=4)), (SEEN - .02, lean(clear, y=4, roll=-6)), (SEEN + .09, lean(clear, z=-16, y=-8, pitch=-4, roll=-3)), (SEEN + .22, clear),
+              *thrown(CATCH - .50, CATCH - .15, clear, open_)[:-1], (CATCH - .04, lean(open_, x=46, z=-20, roll=-6)), (CATCH + .06, lean(open_, x=50, y=-18, z=-20, pitch=-5, roll=-8)), (OFF + .10, lean(open_, x=8, y=14, pitch=6, roll=4)), (AWAY + .1, lean(open_, yaw=3)),
               (SPRING, lean(open_, roll=-5)), (OUT - .02, lean(open_, roll=-6)), (OUT + .14, lean(open_, y=-8, z=16, pitch=-3)), (CARRIER - .1, lean(open_, yaw=-4, roll=4)),
-              (RIP, lean(open_, y=4)), (RIP + .12, lean(open_, z=22, y=-10, pitch=-6, roll=8)), *thrown(RIP + .2, SHOW, lean(open_, z=16, y=-6), breech), (BACK - .06, lean(breech, yaw=5, roll=-6, x=6)),
-              *thrown(BACK, IN - .02, lean(breech, yaw=5, roll=-6), close, over=.04)[:-1], (HOME, lean(close, y=-5)), (HOME + .08, lean(close, z=-18, y=-4, pitch=-3)), (HOME + .2, close),
+              (RIP, lean(open_, y=4)), (RIP + .12, lean(open_, z=26, y=-14, pitch=-8, roll=10)), *thrown(RIP + .18, SHOW, lean(open_, z=18, y=-8), breech, over=.1), (BACK - .06, lean(breech, yaw=5, roll=-6, x=6)),
+              *thrown(BACK, IN - .02, lean(breech, yaw=5, roll=-6), close, over=.1)[:-1], (HOME, lean(close, y=-5)), (HOME + .08, lean(close, z=-24, y=-8, pitch=-5, roll=4)), (HOME + .2, close),
               (BACKSPRING, lean(close, roll=5)), (SEAT, lean(close, y=-4, z=-12)), (SEAT + .16, lean(close, y=3, z=2)), (COVER - .1, lean(close, yaw=-3, roll=-4, pitch=3)),
-              (DOWN - .08, lean(close, x=-30, y=8, z=-40, pitch=4, roll=28)), (DOWN + .07, lean(close, x=-34, y=-24, z=-40, pitch=-7, roll=32)), (DOWN + .18, lean(close, y=8, pitch=3, roll=8)), (DOWN + .28, close),
-              *thrown(DOWN + .32, RACK - .12, close, rack)[:-2], (RACK - .01, rack), (RACK + .07, lean(rack, z=26, y=4, pitch=3, roll=-5)), (FREE_ - .02, lean(rack, z=18, roll=-3)), (FREE_ + .11, lean(rack, z=-16, y=-7, pitch=-4, roll=3)), (FREE_ + .22, rack),
+              (DOWN - .08, lean(close, x=48, y=8, z=-20, pitch=4, roll=-6)), (DOWN + .07, lean(close, x=54, y=-24, z=-20, pitch=-7, roll=-8)), (DOWN + .18, lean(close, y=8, pitch=3, roll=6)), (DOWN + .28, close),
+              *thrown(DOWN + .30, LOAD - .20, close, feed)[:-2], (LOAD - .05, feed), (LOAD + .06, lean(feed, y=16, z=6, pitch=5, roll=-6)), (LOAD + .17, lean(feed, y=-3)),
+              *thrown(LOAD + .20, RACK - .10, feed, rack)[:-2], (RACK - .01, rack), (RACK + .07, lean(rack, z=26, y=4, pitch=3, roll=-5)), (FREE_ - .02, lean(rack, z=18, roll=-3)), (FREE_ + .11, lean(rack, z=-16, y=-7, pitch=-4, roll=3)), (FREE_ + .22, rack),
               *thrown(FREE_ + .24, END, rack, REST, over=.05)[:-1], (END + .2, REST), (END + .5, REST)]
     length = END + .5
     carried = Carried(name, grip, weapon, length)
+
+    # the magazine: rocked out on its front lip, carried off, and slammed back in the same way
+    well = (0, 172, 2)
+    stowed = (view(-1.25, -2.40, 330), (-.50, .10, -.86), (.10, .99, .10))
+    magazine = carried.path(well, [(0, {}), (MAG + .08, {}), (MAG + .14, dict(pitch=-14)), (MAG + .22, dict(pitch=-47)), (MAG + .28, dict(pitch=-54, x=10, y=-30, z=16)), (MAG + .52, stowed, "in"),
+                                   (LOAD - .50, stowed), (LOAD - .14, dict(pitch=-52, x=6, y=-60, z=-6), "out"), (LOAD - .06, dict(pitch=-49, x=3, y=-7, z=1)), (LOAD, dict(pitch=-47)), (LOAD + .07, dict(pitch=-24)), (LOAD + .13, {}, "in"), (length, {})])
+    release = [(0, {}), (MAG, {}), (MAG + .06, dict(pitch=14)), (MAG + .22, dict(pitch=14)), (MAG + .30, {}), (LOAD, {}), (LOAD + .04, dict(pitch=12)), (LOAD + .12, {}), (length, {})]
 
     # the cover: the catch is struck, its back jumps up, and it is torn off; later it comes back and is slapped down
     hinge = np.array((0, 8, 112))  # its front end, from its middle
@@ -230,50 +239,55 @@ def ak(name, sockets, chamber=46):
     seat = sockets["spring"]
     spring = carried.path(seat, [(0, {}), (CATCH + .02, {}), (CATCH + .05, dict(z=4)), (CATCH + .2, {}), (SPRING, {}), (SPRING + .08, dict(z=9)), (SPRING + .15, dict(y=16, z=4), "out"), (OUT, dict(y=30, z=-92), "in"),
                                  (OUT + .22, (view(-.62, -.10, 300), (-.80, .35, -.48), (.20, .92, .33)), "out"), (CARRIER - .1, away, "in"),
-                                 (HOME + .3, away), (BACKSPRING - .14, (view(-.50, .02, 290), (-.75, .30, -.59), (.20, .93, .3)), "out"), (BACKSPRING, dict(y=30, z=-92)), (SEAT - .08, dict(y=16, z=4)), (SEAT, {}, "in"), (length, {})])
+                                 (HOME + .2, away), (BACKSPRING - .14, (view(-.50, .02, 290), (-.75, .30, -.59), (.20, .93, .3)), "out"), (BACKSPRING, dict(y=30, z=-92)), (SEAT - .08, dict(y=16, z=4)), (SEAT, {}, "in"), (length, {})])
 
     # the carrier: back to the end of the receiver, up out of it, held up and turned, and back the same way
     bolt = carried.path(sockets["carrier"], [(0, {}), (BRASS, {}), (BRASS + .09, dict(z=-92), "in"), (SEEN, dict(z=-92)), (SEEN + .07, {}, "in"),
                                              (RIP, {}), (RIP + .11, dict(z=-156), "in"), (RIP + .2, dict(y=44, z=-156), "out"),
-                                             (SHOW - .08, (view(.16, .06, 330), (-.90, .36, -.24), (.12, .42, .90)), "out"), (SHOW + .28, (view(.14, .08, 325), (-.88, .40, -.26), (.06, .50, .86))),
-                                             (SHOW + .50, (view(.14, .08, 320), (-.80, .44, -.42), (.30, .93, -.22))), (BACK - .06, (view(.12, .10, 320), (-.78, .46, -.44), (.34, .90, -.28))),
+                                             (SHOW - .08, (view(.24, .17, 325), (-.90, .36, -.24), (.12, .42, .90)), "out"), (SHOW + .28, (view(.21, .19, 320), (-.88, .40, -.26), (.06, .50, .86))),
+                                             (SHOW + .50, (view(.20, .19, 315), (-.80, .44, -.42), (.30, .93, -.22))), (BACK - .06, (view(.18, .20, 315), (-.78, .46, -.44), (.34, .90, -.28))),
                                              (IN - .08, dict(y=46, z=-150), "out"), (IN, dict(z=-156), "in"), (HOME - .12, dict(z=-140)), (HOME, {}, "in"),
                                              (RACK, {}), (RACK + .1, dict(z=-92), "in"), (FREE_, dict(z=-92)), (FREE_ + .1, {}, "in"), (length, {})])
     # the round that was in the chamber comes back with the bolt, is thrown out spinning, and the next one is out of sight
     ridden = [(t, dict(z=(k["z"] if t >= BRASS else 0) - chamber)) for t, k in bolt if t <= BRASS + .09]
     at_port = dict(z=-92 - chamber)
     fly = carried.path((0, 200.8, 88), [(0, dict(z=-chamber)), (BRASS + .09, at_port), (BRASS + .2, (view(.10, .34, 270), (.2, .7, -.7), (.9, -.3, -.3)), "out"),
-                                         (BRASS + .3, (view(.62, .52, 262), (.8, -.5, -.3), (.2, .2, .96))), (BRASS + .5, (view(1.5, -.2, 250), (-.3, -.9, .3), (.9, -.3, .1)), "in"), (BRASS + .52, dict(z=-chamber)), (length, dict(z=-chamber))])
+                                         (BRASS + .3, (view(.62, .52, 262), (.8, -.5, -.3), (.2, .2, .96))), (BRASS + .5, (view(1.5, -.2, 250), (-.3, -.9, .3), (.9, -.3, .1)), "in"), (BRASS + .52, {}), (length, {})])
     chambered = [(t, ridden[i][1] if i < len(ridden) else k) for i, (t, k) in enumerate(fly)]
     blind = [(0, {}), (CATCH + .04, {}), (CATCH + .05, dict(y=-4000)), (DOWN - .02, dict(y=-4000)), (DOWN - .01, dict(y=0)), (length, {})]
 
-    off = lambda hold, part, *by: on(hold, part, off=by)
     claw = lambda hold, part, *by, **k: dict(hold=hold, on=part, off=by, fingers_like="claw", **k)
     hook = lambda hold, part, *by: dict(hold=hold, on=part, off=by, fingers_like="hook")
     HIT, QUICK = dict(ease="in"), dict(ease="out")
     FREED = dict(claw("safe", None, -16, 2, -52), angles={"thumb-metacarpal": (-14, 0, -6)})
-    left_hand = [(0, "support"), (.05, "support"), (.13, claw("support", None, 10, -56, -4)), (.30, dict(OFFSCREEN)), (.86, dict(OFFSCREEN)), (1.16, dict(OFFSCREEN, at=(-330, -40, -300))),
-                 (1.36, claw("charge", "bolt", -60, 60, -10)), (BRASS - .08, claw("charge", "bolt", -8, 22, -4)), (BRASS, on("charge", "bolt")), (SEEN - .04, on("charge", "bolt")), *let_go(SEEN, "charge", "bolt"),
-                 (SEEN + .1, hook("charge", None, -46, 30, -60)), (CATCH - .16, claw("seat", "cover", 20, 28, -26)), (CATCH + .03, on("seat", "cover"), HIT), (CATCH + .09, on("seat", "cover")),
-                 (CATCH + .17, claw("cover", "cover", 0, 34, -30)), (OFF - .02, on("cover", "cover")), (AWAY, on("cover", "cover")),
-                 (AWAY + .18, dict(OFFSCREEN)), (SPRING - .18, claw("spring", "spring", 40, 36, -50)), (SPRING, on("spring", "spring")), (OUT + .22, on("spring", "spring")), (CARRIER - .1, on("spring", "spring")),
-                 (CARRIER + .02, claw("carrier", "bolt", 30, 60, -20)), (RIP - .02, on("carrier", "bolt"), HIT), (HOME + .02, on("carrier", "bolt")),
-                 (HOME + .12, claw("carrier", None, 30, 60, -40)), (HOME + .3, on("spring", "spring")),
-                 (BACKSPRING - .14, on("spring", "spring")), (SEAT + .02, on("spring", "spring")),
-                 (SEAT + .14, hook("spring", None, 30, 40, -60)), (SEAT + .32, on("cover", "cover")), (DOWN - .14, on("cover", "cover")),
-                 (DOWN - .09, claw("seat", "cover", 10, 60, 0)), (DOWN, on("seat", "cover"), HIT), (DOWN + .07, on("seat", "cover")),
-                 (DOWN + .17, claw("seat", "cover", 20, 64, 30)), (DOWN + .27, claw("support", None, 60, -10, -10)), (DOWN + .4, "support"), (length, "support")]
+    M = "magazine"
+    left_hand = [(0, "support"), (.04, "support"), (.12, near("support", None, 24, -44, -10)), (.23, near("strip", M, 46, -12, 0), dict(arc=(-20, 0, 0))), (MAG, on("strip", M), HIT), (MAG + .52, on("strip", M)),
+                 *let_go(MAG + .54, "strip", M), (MAG + .66, near("strip", M, 90, 0, 10, when=MAG + .54)),
+                 (BRASS - .34, near("haul", "bolt", 100, 50, 50)), (BRASS - .22, near("haul", "bolt", -40, 40, 40)), (BRASS - .15, claw("haul", "bolt", -50, 40, -10)), (BRASS - .08, claw("haul", "bolt", -8, 22, -4)), (BRASS, on("haul", "bolt")), (SEEN - .04, on("haul", "bolt")), *let_go(SEEN, "haul", "bolt"),
+                 (SEEN + .1, hook("haul", None, -46, 30, -60)), (CATCH - .27, claw("seat", "cover", 170, -90, -10)), (CATCH - .09, claw("seat", "cover", 80, 0, -20)), (CATCH + .03, on("seat", "cover"), dict(ease="in", arc=(30, 0, 0))), (CATCH + .06, on("seat", "cover")),
+                 (CATCH + .12, claw("seat", "cover", 60, -6, -20), QUICK), (CATCH + .19, claw("cover", "cover", 0, 34, -30)), (OFF - .01, on("cover", "cover")), (AWAY, on("cover", "cover")),
+                 (AWAY + .12, claw("cover", "cover", 0, 34, -30)), (SPRING - .14, claw("spring", "spring", 40, 36, -50)), (SPRING, on("spring", "spring")), (SPRING + .12, on("spring", "spring")), (SPRING + .24, on("rod", "spring")), (OUT + .22, on("rod", "spring")), (CARRIER - .1, on("rod", "spring")),
+                 (CARRIER + .02, claw("carrier", "bolt", 30, 60, -20)), (RIP - .02, on("carrier", "bolt"), HIT), (RIP + .18, on("carrier", "bolt")), (RIP + .26, near("fist", "bolt", 24, 46, -30)), (RIP + .40, on("fist", "bolt")), (HOME - .30, on("fist", "bolt")), (HOME - .21, near("carrier", "bolt", 24, 46, -30)), (HOME - .10, on("carrier", "bolt")), (HOME + .02, on("carrier", "bolt")),
+                 (HOME + .09, claw("carrier", None, 30, 60, -40)), (HOME + .22, on("rod", "spring")),
+                 (BACKSPRING - .14, on("rod", "spring")), (SEAT - .16, on("rod", "spring")), (SEAT - .06, on("spring", "spring")), (SEAT + .02, on("spring", "spring")),
+                 (SEAT + .12, hook("spring", None, 30, 40, -60)), (SEAT + .28, on("cover", "cover")), (DOWN - .14, on("cover", "cover")),
+                 (DOWN - .09, claw("seat", "cover", 75, 10, -25)), (DOWN, on("seat", "cover"), dict(ease="in", arc=(30, 0, 0))), (DOWN + .03, on("seat", "cover")),
+                 (DOWN + .10, claw("seat", "cover", 70, -10, -10), QUICK), (LOAD - .56, near("strip", M, 90, -10, 0, when=LOAD - .56)), *fetch(LOAD - .48, "strip", M), (LOAD + .15, on("strip", M)),
+                 (LOAD + .23, near("strip", M, 60, 10, 0)), (LOAD + .36, near("support", None, 34, -64, 0)), (LOAD + .48, "support"), (length, "support")]
     right_hand = [(0, "grip"), (.10, "safe"), (RACK - .46, "safe"), (RACK - .36, FREED, dict(arc=(-40, 0, -10))), (RACK - .2, claw("bolt", "bolt", -50, 10, -50)), (RACK - .01, on("bolt", "bolt")), (FREE_ - .04, on("bolt", "bolt")), *let_go(FREE_, "bolt", "bolt"),
                   (FREE_ + .12, hook("bolt", None, -50, 20, -130)), (FREE_ + .34, FREED), (FREE_ + .46, "safe"), (END - .1, "safe"), (END + .1, "grip"), (length, "grip")]
     # the right elbow drops while its hand is at the handle, or the forearm would lie across what there is to see
     low = dict(x=50, y=-170, z=-40)
     elbow = [(0, {}), (RACK - .42, {}), (RACK - .05, low), (FREE_ + .08, low), (FREE_ + .55, dict(x=0, y=0, z=0)), (length, {})]
-    high = [(0, {}), (1.2, {}), (BRASS - .1, over), (SEEN + .05, over), (CATCH - .2, dict(x=0, y=0, z=0)), (RIP - .1, {}), (SHOW - .2, dict(x=260, y=130, z=-20)), (BACK + .1, dict(x=260, y=130, z=-20)), (HOME + .2, dict(x=0, y=0)), (length, {})]  # the left one comes over the top, as in the reload, and from the right with the carrier
-    events = [(.06, "hurry", 1), (1.16, "hurry", 1), (BRASS - .02, "grab", 1), (BRASS - .02, "slap", .6), (BRASS + .08, "bolt-back", 1), (SEEN + .07, "bolt-home", 1), (SEEN + .2, "hurry", .6), (CATCH - .3, "hurry", .7),
-              (CATCH + .03, "catch", 1), (OFF, "cover-off", 1), (OFF, "grab", .6), (SPRING - .02, "grab", .8), (SPRING + .1, "spring-out", 1), (CARRIER - .1, "hurry", .8), (RIP - .02, "grab", 1), (RIP - .02, "slap", .6), (RIP + .1, "carrier-out", 1),
+    wide = dict(x=-160, y=60, z=-60)  # for the magazine, so that the arm comes in from the side
+    high = [(0, {}), (MAG - .04, wide), (MAG + .50, wide), (BRASS - .1, over), (SEEN + .05, over), (CATCH - .3, wide), (CATCH + .06, wide), (OFF, dict(x=0, y=0, z=0)), (RIP - .1, {}), (SHOW - .2, dict(x=260, y=130, z=-20)), (BACK + .1, dict(x=260, y=130, z=-20)), (HOME + .2, dict(x=0, y=0, z=0)), (LOAD - .5, {}), (LOAD - .1, wide), (LOAD + .2, wide), (LOAD + .5, dict(x=0, y=0, z=0)), (length, {})]  # the left one comes over the top, as in the reload, and from the right with the carrier
+    events = [(.06, "hurry", 1), (MAG, "grab", 1), (MAG + .06, "magazine-release", 1), (MAG + .16, "magazine-out", 1), (MAG + .50, "pouch", .5),
+              (.90, "hurry", 1), (BRASS - .02, "grab", 1), (BRASS - .02, "slap", .6), (BRASS + .08, "bolt-back", 1), (SEEN + .07, "bolt-home", 1), (SEEN + .2, "hurry", .6), (CATCH - .3, "hurry", .7),
+              (CATCH + .03, "catch", 1), (CATCH + .03, "slap", .8), (OFF, "cover-off", 1), (OFF, "grab", .6), (SPRING - .02, "grab", .8), (SPRING + .1, "spring-out", 1), (CARRIER - .1, "hurry", .8), (RIP - .02, "grab", 1), (RIP - .02, "slap", .6), (RIP + .1, "carrier-out", 1),
               (SHOW - .1, "hurry", .8), (BACK, "hurry", 1), (IN, "carrier-in", 1), (HOME, "bolt-home", .8), (BACKSPRING - .16, "grab", .8), (SEAT, "spring-in", 1), (COVER - .12, "grab", .8), (DOWN, "cover-on", 1), (DOWN, "slap", 1),
-              (DOWN + .36, "grab", .8), (RACK - .02, "grab", 1), (RACK + .1, "bolt-back", 1), (FREE_ + .1, "bolt-home", 1), (FREE_ + .46, "grab", .8), (END - .2, "hurry", .8), (END, "shoulder", 1), (END + .3, "ready")]
+              (DOWN + .34, "hurry", .8), (LOAD - .46, "pouch", .5), (LOAD, "magazine-hook", 1), (LOAD + .13, "magazine-in", 1), (LOAD + .13, "slap", 1),
+              (RACK - .02, "grab", 1), (RACK + .1, "bolt-back", 1), (FREE_ + .1, "bolt-home", 1), (FREE_ + .46, "grab", .8), (END - .2, "hurry", .8), (END, "shoulder", 1), (END + .3, "ready")]
     return dict(length=length, swings=5.2, hard=2.2, weapon=weapon, elbows=dict(left=high, right=elbow),
-                about=dict(bolt="carrier", cover="cover", spring="spring", chambered=(0, 200.8, 88)),
-                parts=dict(bolt=bolt, chambered=chambered, cover=cover, spring=spring, blind=blind),
+                about=dict(bolt="carrier", cover="cover", spring="spring", chambered=(0, 200.8, 88), magazine=well),
+                parts=dict(bolt=bolt, chambered=chambered, cover=cover, spring=spring, blind=blind, magazine=magazine, release=release),
                 hands=dict(left=left_hand, right=right_hand), events=sorted(events, key=lambda e: e[0]))
