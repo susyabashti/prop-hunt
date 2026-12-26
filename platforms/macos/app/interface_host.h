@@ -60,6 +60,7 @@ public:
     const MenuState& menu() const { return flow() ? flow_->menu() : sample_->menu(); }
     const HudState& hud() const { return flow() ? flow_->hud() : sample_->hud(); }
     void set_frame_rate(int frames_a_second);
+    void set_display(int hz, bool bright) { displays_hz_ = hz, display_is_bright_ = bright; }  // How often it refreshes, and whether it can show more than white.
     double seconds_to_build() const { return build_seconds_; }  // Main thread time for the last frame.
 
     std::function<void()> quit;      // Called when the player chooses Quit.
@@ -87,6 +88,7 @@ private:
     std::unique_ptr<MatchFlow> flow_;
     std::string computer_;
     int displays_hz_ = 60;
+    bool display_is_bright_ = false, can_make_frames_ = false;
     ControlReader controls_;
     AimHelp aim_help_;
     Rumble rumble_;

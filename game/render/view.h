@@ -1,5 +1,6 @@
 // Works out what the camera sees and fills in the per-frame numbers the shaders need.
 #pragma once
+#include "render/detail.h"
 #include "scene/scene.h"
 
 namespace ph {
@@ -16,26 +17,27 @@ struct CameraPose {
 float3 look_direction(const CameraPose& pose);
 float4x4 seen_from(const CameraPose& pose);  // From the world to the camera's own space.
 
-constexpr int kShadowSize = 2048;
 constexpr float kShadowMargin = 0.08f;   // Each shadow map covers this much more than the view needs.
 constexpr float kShadowReach = 40.f;     // Metres towards the sun that shadows can fall from.
 constexpr float kNearPlane = 0.05f;
 constexpr float kHandNearPlane = 0.02f;
 
-// `previous` is the last frame's view-projection matrix, or null on the first frame.
+// `previous` is the last frame's view-projection matrix, or null on the first frame. `shadow_points` is Detail's.
 GpuFrame make_frame(const Scene& scene, const Look& look, const CameraPose& pose, float width, float height, float seconds,
-                    uint32_t frame_number, const float4x4* previous);
+                    uint32_t frame_number, const float4x4* previous, int shadow_points = Detail().shadow_points);
 
 // Sun shadows of things that never move are drawn once and kept. Because each map covers a little more
 // than the view needs, it stays good until the camera has moved through that margin.
 class StillShadows {
 public:
+    explicit StillShadows(int points = Detail().shadow_points) : points_(points) {}
     // Puts the matrices to use into `f`. Bit i of the result says cascade i must be drawn again.
     // `wrong` has a bit for each map with a shadow that should no longer be there, and `missing` for each one that
     // could take over an object at rest. Those wait for a frame with nothing more pressing to draw.
     uint32_t update(GpuFrame& f, uint32_t frame_number, uint32_t wrong = 0, uint32_t missing = 0);
 
 private:
+    int points_;  // Across each map.
     float4x4 kept_[PH_CASCADES];
     uint32_t drawn_at_[PH_CASCADES] = {};
     bool have_ = false;

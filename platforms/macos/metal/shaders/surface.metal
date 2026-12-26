@@ -194,6 +194,7 @@ struct SurfaceTextures {
     texture3d<float> bounce_green [[texture(4)]];
     texture3d<float> bounce_blue [[texture(5)]];
     texturecube<float> reflection [[texture(6)]];
+    sampler pictures [[sampler(0)]];  // As finely as the settings ask for.
 };
 
 // The occlusion image is half size. Take the neighbours that lie on the same surface.
@@ -245,25 +246,25 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     const bool painted = m.image_use.w > 0;
     float coat = m.rough_coat.y, coat_roughness = m.rough_coat.z;
     if (m.colour_image) {
-        float4 c = pictures[m.colour_image - 1].image.sample(kPictureSampler, in.uv);
+        float4 c = pictures[m.colour_image - 1].image.sample(t.pictures, in.uv);
         look.base *= painted && m.shift[0].w > 0 ? colour_from_here(c, m, in.world, smooth_normal, to_eye / eye_distance, f) : c.xyz;
     }
     if (m.surface_image) {
-        float4 s = pictures[m.surface_image - 1].image.sample(kPictureSampler, in.uv);
+        float4 s = pictures[m.surface_image - 1].image.sample(t.pictures, in.uv);
         if (painted) coat *= s.w;
         crevice = mix(1.f, s.x, m.image_use.y);
         look.roughness *= s.y;
         metallic *= s.z;
     }
     if (m.normal_image) {
-        float4 picture = pictures[m.normal_image - 1].image.sample(kPictureSampler, in.uv);
+        float4 picture = pictures[m.normal_image - 1].image.sample(t.pictures, in.uv);
         if (painted) coat_roughness *= picture.w;
         float3 q = picture.xyz * 2 - 1;
         // Exactly how baking tools expect it to be undone: neither direction is made unit length first.
         float3 up = cross(in.normal, in.tangent.xyz) * in.tangent.w;
         n = unit_or(in.tangent.xyz * (q.x * m.image_use.x) + up * (q.y * m.image_use.x) + in.normal * q.z, smooth_normal);
     }
-    if (m.glow_image) glow *= pictures[m.glow_image - 1].image.sample(kPictureSampler, in.uv).xyz;
+    if (m.glow_image) glow *= pictures[m.glow_image - 1].image.sample(t.pictures, in.uv).xyz;
 
     Surface s;
     s.position = in.world;
@@ -353,6 +354,11 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     // Whatever was just hit glows at its edges for a moment: a living Prop, a decoy and an ordinary object alike.
     if (uint struck = in.flags >> PH_STRUCK_SHIFT & 255) colour += hit_glow(n_v, float(struck) / 255);
     float3 mirrored = reflection_from(in.world, r, s.roughness, local_light, t, f) * lift;
+    if (in.flags & PH_IN_HAND) {
+        const float3 room = local_light / max(luminance(local_light), 1e-4f);  // The colour of the light here.
+        const float3 soft = mix(float3(1), room, 0.5f) * (f.open_average.w * light_on_weapon(r.y) * f.rim_colour.w);
+        mirrored += soft * saturate(1 - luminance(mirrored) / luminance(soft));
+    }
     ambient += mirrored * (float3(s.f0) * response.x + response.y) * reflect_ao;
     float sheen_amount = max(s.sheen.x, max(s.sheen.y, s.sheen.z));
     if (sheen_amount > 0) ambient += float3(s.sheen) * around * (sheen_response(s.sheen_roughness, n_v) * ao);

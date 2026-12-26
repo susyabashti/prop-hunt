@@ -6,6 +6,7 @@
 #include <string_view>
 #include <vector>
 
+#include "assets/skin.h"
 #include "sim/forms.h"
 #include "sim/weapons.h"
 #include "ui/draw.h"
@@ -32,7 +33,9 @@ inline const float2 kHunterFaceSize = {384, 346}, kHunterGloveSize = {252, 204};
 PictureId map_picture(MapId map);
 PictureId form_picture(int form);
 PictureId weapon_picture(int weapon);
-PictureId finish_picture(int finish);
+SkinChoice skin_choice(int finish, float wear);  // For the armory. -1 is a plain weapon.
+PictureId finish_picture(int finish);     // On the weapon that Finish names.
+PictureId weapon_picture(int weapon, int finish);  // With that finish, or plain when there is no picture of the two together.
 // -1 is this Hunter's own pair. See pictures_of_hunter: not every Hunter has a picture of it, or of any pair in their hands.
 PictureId glove_picture(int glove, std::string_view hunter);
 PictureId glove_picture_in_hand(int glove, std::string_view hunter);  // The same pair around a weapon, cut off at the right and at the bottom.
@@ -55,11 +58,11 @@ struct WeaponCard {
 const WeaponCard& weapon_card(int weapon);
 const std::vector<int>& weapons_for(WeaponSlot slot);  // Indexes into weapon_table(), in the order to show them.
 
-// Painted and treated looks for one weapon.
+// Painted and treated looks. Any weapon can have any of them.
 struct Finish {
     const char* id;
     const char* name;
-    const char* weapon;
+    const char* weapon;                  // The one in its picture, by id.
     const char* sort;                    // "hand-painted mural"
     const char* about;
     Colour tray;                         // Behind its picture.

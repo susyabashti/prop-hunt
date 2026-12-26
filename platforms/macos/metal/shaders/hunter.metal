@@ -63,8 +63,9 @@ inline float3 stage_mirrored(float3 direction, float roughness, texture2d_array<
 
 // What the camera sees at one point, as a display shows it.
 inline float3 stage_seen(StageVertex in, bool front, constant GpuMaterial& m, constant GpuStage& g, StageTextures t) {
-    // Everything is drawn from both sides, because clothes show their inside.
-    if (!front) in.normal = -in.normal;
+    // Everything is drawn from both sides, because clothes show their inside. Hair keeps its direction, or strands seen
+    // from behind would be dark.
+    if (!front && m.image_use.z <= 0) in.normal = -in.normal;
     const float3 view = normalize(g.eye.xyz - in.world), smooth_normal = unit_or(in.normal, view);
     float3 n = smooth_normal, base = m.base_metallic.xyz, glow = m.emissive_alpha.xyz;
     float metallic = m.base_metallic.w, roughness = m.rough_coat.x, crevice = 1, coat = m.rough_coat.y, coat_roughness = m.rough_coat.z;
@@ -72,8 +73,9 @@ inline float3 stage_seen(StageVertex in, bool front, constant GpuMaterial& m, co
     const bool painted = m.image_use.w > 0;
     if (m.colour_image) {
         const float4 c = t.colour.sample(kPictureSampler, in.uv);
+        const float2 seen = in.world.xz - g.eye.xz, right = g.across.xz;
         base *= painted && m.shift[0].w > 0 ? shifted_colour(c.xyz, int(m.shift[0].w), m.shift[0].xyz, m.shift[1].xyz, m.shift[2].xyz, m.shift[3].xyz, c.w,
-                                                             saturate(dot(smooth_normal, view)), smooth_normal.y, in.world.x / (g.eye.z - in.world.z))
+                                                             saturate(dot(smooth_normal, view)), smooth_normal.y, dot(seen, right) / dot(seen, float2(right.y, -right.x)))
                                             : c.xyz;
     }
     if (m.surface_image) {
@@ -100,9 +102,11 @@ inline float3 stage_seen(StageVertex in, bool front, constant GpuMaterial& m, co
     s.diffuse = mediump3(base * (1 - metallic));
     s.f0 = mediump3(mix(float3(0.04f), base, metallic));
     // As light_surface() in surface.metal: tight bevels hold many angles in one pixel, so the highlight gets wider.
-    const float3 dx = dfdx(smooth_normal), dy = dfdy(smooth_normal);
+    const float3 dx = dfdx(smooth_normal), dy = dfdy(smooth_normal), bump_dx = dfdx(n), bump_dy = dfdy(n);
     const float spread = min(0.5f * (dot(dx, dx) + dot(dy, dy)), 0.18f);
-    s.roughness = sqrt(sqrt(saturate(sq(sq(max(roughness, 0.045f))) + spread)));
+    // The fine grooves of a weapon would glitter as it turns.
+    const float bumps = painted ? min(0.5f * (dot(bump_dx, bump_dx) + dot(bump_dy, bump_dy)), 0.18f) : 0;
+    s.roughness = sqrt(sqrt(saturate(sq(sq(max(roughness, 0.045f))) + max(spread, bumps))));
     s.anisotropy = m.rough_coat.w;
     s.coat = coat;
     s.coat_roughness = sqrt(sqrt(saturate(sq(sq(max(coat_roughness, 0.045f))) + spread)));
@@ -128,7 +132,7 @@ fragment float4 stage_hole_fragment(StageVertex in [[stage_in]], bool front [[fr
                                     StageTextures t) {
     const float opacity = stage_opacity(in.uv, m, t.colour);
     const float covered = saturate((opacity - m.image_use.z) / max(fwidth(opacity), 1e-4f) + 0.5f);
-    if (covered <= 0) discard_fragment();
+    if (covered <= 0 || (!front && m.pattern.w > 0)) discard_fragment();  // As in a match: some hair is only there from its front.
     return float4(stage_seen(in, front, m, g, t), covered);
 }
 

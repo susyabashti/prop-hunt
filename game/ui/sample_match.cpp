@@ -392,7 +392,10 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
     }
     if (is("play")) return open(Screen::kPlay);
     if (is("loadout")) return open(Screen::kLoadout);
-    if (is("skins")) return open(Screen::kSkins);
+    if (is("skins")) {
+        if (ui.skins_at_gloves()) ui.show_skins(-1);
+        return open(Screen::kSkins);
+    }
     if (is("loadout-gloves") || is("skins-gloves") || is("skins-own-gloves") || is("skins-gloves-in-hand")) {
         ui.show_gloves(is("skins-own-gloves"), is("skins-gloves-in-hand"));
         return open(is("loadout-gloves") ? Screen::kLoadout : Screen::kSkins);
