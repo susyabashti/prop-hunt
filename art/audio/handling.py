@@ -2,7 +2,8 @@
 
 Every one is cut from a recording of a real weapon in somebody's hands, made with the microphone right next to it.
 Most are the very same weapon: a real AK-47, an AR-15, which has the bolt, magazine and catches of the M4A1-S, and a copy
-of the Remington 870. The MP5's come from another 9 mm submachine gun, and the Desert Eagle's from a .45 pistol.
+of the Remington 870. The MP5's come from another 9 mm submachine gun, the Desert Eagle's from a .45 pistol,
+and the Glock-18's from a Walther PPQ, which is built much like it.
 
 Each move has one moment that matters: the magazine catches, the bolt hits home. It is written down here for every
 recording, and `lead` tells the game how long after the start it comes. So the click falls exactly where the hand is.
@@ -72,6 +73,16 @@ MOVES = {
         "dry": [(COLT + "19", 0.692, 0.701, 0.840)],
         "switch": [(COLT + "30", 0.640, 0.671, 0.780)],
     },
+    "glock-18": {
+        "magazine-release": [(WALTHER + "3", 0.770, 0.823, 0.880), (WALTHER + "5", 1.335, 1.368, 1.400)],
+        "magazine-out": [(WALTHER + "3", 0.950, 1.062, 1.110), (WALTHER + "5", 1.470, 1.585, 1.640)],
+        "magazine-hook": [(WALTHER + "2", 0.640, 0.729, 0.750), (WALTHER + "4", 0.845, 0.897, 0.918)],
+        "magazine-in": [(WALTHER + "2", 0.750, 0.763, 0.890), (WALTHER + "4", 0.918, 0.957, 1.015)],
+        "slide-back": [(WALTHER + "6", 0.770, 0.897, 1.000), (WALTHER + "7", 1.062, 1.158, 1.270), (WALTHER + "8", 0.845, 0.942, 1.030)],
+        "slide-home": [(WALTHER + "15", 0.655, 0.682, 0.800), (WALTHER + "16", 0.897, 0.922, 1.040), (WALTHER + "17", 1.145, 1.175, 1.290)],
+        "dry": [(WALTHER + "18", 0.560, 0.592, 0.700), (WALTHER + "19", 0.822, 0.835, 0.940)],
+        "switch": [(WALTHER + "16", 0.896, 0.904, 0.914), (WALTHER + "15", 0.654, 0.661, 0.673)],                               # The catch that lets the slide go.
+    },
 }
 # A heavier gun than the one that was recorded sounds a little lower, a lighter one a little higher.
 SIZE = {"mp5": 1.10, "desert-eagle": 0.90}
@@ -82,14 +93,15 @@ TITLES = {
     "pump-home": "pump home", "shell-port": "shell at the opening", "shell-in": "shell pushed in", "shell-chamber": "shell dropped into the chamber", "dry": "empty click"}
 QUIET = {"dry": -23, "magazine-release": -23, "magazine-hook": -23, "magazine-tug": -26, "magazine-out": -21, "shell-port": -25, "shell-in": -21, "shell-chamber": -21}
 # The bolt or slide that slams shut ends every reload, so it is the loudest thing in it.
-SHUTS = {("m4a1-s", "bolt-home"), ("mp5", "bolt-home"), ("ak-47", "bolt-home"), ("desert-eagle", "slide-home")}
-OPENS = {("m4a1-s", "bolt-back"), ("mp5", "bolt-back"), ("ak-47", "bolt-back"), ("desert-eagle", "slide-back")}
+SHUTS = {("m4a1-s", "bolt-home"), ("mp5", "bolt-home"), ("ak-47", "bolt-home"), ("desert-eagle", "slide-home"), ("glock-18", "slide-home")}
+OPENS = {("m4a1-s", "bolt-back"), ("mp5", "bolt-back"), ("ak-47", "bolt-back"), ("desert-eagle", "slide-back"), ("glock-18", "slide-back")}
 # Let go from locked back, the bolt or slide runs home on its rails. For every variant: a recording of that steel sliding,
 # where it begins, how fast it is played, and which hand lets it go.
 RUNS = {
     "m4a1-s": ("bolt-run", "bolt catch hit, the bolt runs home", "bolt-release", "bolt-home", [(AR + "10", 0.232, 1.0), (AR + "10", 0.203, 1.07), (AR + "10", 0.216, 0.94)]),
     "mp5": ("bolt-run", "handle slapped down, the bolt runs home", "bolt-slap", "bolt-home", [(SWEDISH + "2", 0.625, 1.05), (SWEDISH + "2", 0.610, 1.12), (SWEDISH + "2", 0.632, 1.0)]),
     "desert-eagle": ("slide-run", "slide catch pressed, the slide runs home", None, "slide-home", [(COLT + "7", 0.196, 0.90), (COLT + "8", 0.396, 0.90), (COLT + "7", 1.042, 0.86)]),
+    "glock-18": ("slide-run", "slide catch pressed, the slide runs home", None, "slide-home", [(WALTHER + "21", 0.728, 0.90), (WALTHER + "21", 2.655, 0.90), (WALTHER + "23", 0.855, 0.85)]),
 }
 RUN = 0.10                                          # From the click to the slam. A real one takes half of that, too short for an ear to follow.
 THRICE = ("pump-back", "pump-home", "shell-in")      # Heard so often that two variants would be noticed.
@@ -135,7 +147,7 @@ def run(g, i, caught=True):
     scrape = dsp.varispeed(scrape, speed)
     scrape = scrape / np.maximum(dsp.follow(scrape, 0.0005, 0.006), 1e-5) ** 0.9          # As loud all the way, before it gathers speed.
     scrape = fade(scrape, 0.006, 0.003) * db(np.linspace(-13, 0, len(scrape)))
-    scrape = dsp.limit(scrape / np.sqrt(np.mean(scrape ** 2)) * db(-18 if g == "desert-eagle" else -20), -4, 0.0004, 0.01)
+    scrape = dsp.limit(scrape / np.sqrt(np.mean(scrape ** 2)) * db(-18 if home == "slide-home" else -20), -4, 0.0004, 0.01)
     slam, lands = shut(g, home, i)
     if not caught:
         return place(RUN + len(slam) / dsp.SR, (0, scrape, 1), (RUN - lands, slam, 1)), RUN
@@ -166,7 +178,7 @@ def drawn(g, i):
                  (0.34, cloth(i + 1, 0.25), 0.25), (0.42 - at, x, 0.50))
 
 
-for _g, _name in (("mp5", "MP5"), ("m4a1-s", "M4A1-S"), ("ak-47", "AK-47"), ("remington-870", "Remington 870"), ("desert-eagle", "Desert Eagle")):
+for _g, _name in (("mp5", "MP5"), ("m4a1-s", "M4A1-S"), ("ak-47", "AK-47"), ("remington-870", "Remington 870"), ("desert-eagle", "Desert Eagle"), ("glock-18", "Glock-18")):
     for _m, _takes in MOVES[_g].items():
         if _m == "switch":                       # Only heard as part of other sounds.
             continue

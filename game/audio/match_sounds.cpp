@@ -82,7 +82,7 @@ const Sounding& sounding(int weapon) {
                 fast.empty = {{"pump-back", 0.12f}, {"hurry", 0.14f}, {"pouch", 0.27f, 0.5f}, {"shell-chamber", 0.565f}, {"pump-home", 0.84f}};
                 rush.empty = {{"pump-back", 0.131f}, {"hurry", 0.15f}, {"pouch", 0.355f, 0.5f}, {"shell-chamber", 0.634f}, {"pump-home", 0.835f}};
                 s.pump = s.hull = true;
-            } else if (id == "desert-eagle") {
+            } else if (id == "desert-eagle" || id == "glock-18") {     // Two pistols, handled alike.
                 calm.loaded = calm.empty = {{"magazine-release", 0.20f}, {"magazine-out", 0.29f}, {"pouch", 0.56f, 0.5f}, {"magazine-hook", 0.94f, 0.6f}, {"magazine-in", 1.05f}};
                 add(calm.loaded, {{"grab", 1.42f}});
                 // The slide stands open. The thumb presses the catch and it runs home.
