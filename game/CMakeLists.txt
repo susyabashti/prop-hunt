@@ -216,7 +216,7 @@ add_executable(map_check ${PROJECT_SOURCE_DIR}/tools/map_check.cpp)
 target_link_libraries(map_check PRIVATE game)
 add_executable(map_sample ${PROJECT_SOURCE_DIR}/tools/map_sample.cpp)
 target_link_libraries(map_sample PRIVATE game)
-foreach(map village workshop harbor)
+foreach(map village workshop harbor kitchen)
   add_test(NAME map-${map} COMMAND map_check ${map} ${PROJECT_SOURCE_DIR}/content)
 endforeach()
 

@@ -6,7 +6,7 @@ finished art is then generated from the same layout, so what is drawn and what i
 | File | Holds |
 | :--- | :--- |
 | `<map>.py` | One map's layout: rooms, stairs, spots for objects, starting places, lamps, sounds and place names |
-| `layout.py` | The parts every layout is made of, such as walls with openings, floors with holes, stairs and railings |
+| `layout.py` | The parts every layout is made of, such as walls with openings, floors with holes, stairs and railings. `carve` cuts rooms and passages out of a solid block |
 | `build.py` | Writes `content/maps/<map>/map.json`, the file the match rules read. Refuses a stair where a Hunter would hit their head |
 | `finish/` | Makes `content/maps/<map>/map.glb`, the finished art, from the layout |
 | `review/` | The pages that show a map: `pack.py` for a layout, with its texts in `<map>.words.json`, and `pack_finished.py` for the finished art, with its texts, views and pictures in `<map>.finished.json` |
@@ -58,6 +58,24 @@ python3 art/maps/review/pack_finished.py village content/maps/village/map.glb bu
 - Water, down to the smallest puddle, is a solid made of `water` in the layout, so that steps and shots splash. What a
   puddle looks like is drawn by `finish/puddles.py`: water fills the joints of the very stones that lie under it.
 
+## The kitchen
+
+Everything in `kitchen.py` is ten times life size, so sizes come from real kitchens and a Hunter is 18 cm tall there.
+Its art therefore has surfaces of its own, on which single threads and pores can be seen:
+
+```sh
+python3 art/maps/finish/kitchen_sheets.py SHEETS                  # steel, frost, wood, enamel, cloth: a minute, without Blender
+python3 art/maps/finish/kitchen_prints.py SHEETS                  # everything printed or written, after the fonts and drawings of art/props/labels.py
+```
+
+| File in `finish/` | Holds |
+| --- | --- |
+| `scullery.py` | The room, what is inside its walls, the window, the slopes and the lamps |
+| `scullery_fittings.py` | The fridge, the cupboards and the sink, the cooker and the larder |
+| `scullery_things.py` | What stands about. Each thing fills the solid with its `part` name, and none looks like an object of the round |
+| `scullery_kit.py` | What these share: prints, panelled fronts, mouldings, crumbs, ice, cloth |
+
+Whites, such as enamel, paint and cloth, are drawn once and coloured in `WHITES` in `make.py`.
 ## Rules for a layout
 
 - Metres, +Y up, north is -Z, and the middle of the map at ground level is the origin.

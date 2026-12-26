@@ -6,7 +6,7 @@ every platform.
 | Folder | Holds |
 | :--- | :--- |
 | `characters/` | Hunters: models, textures, animations |
-| `props/<map>/` | Props by map: `village`, `workshop`, `harbor` |
+| `props/<map>/` | Props by map: `village`, `workshop`, `harbor`, `kitchen` |
 | `weapons/` | Weapons with their animations, gloves, Hunters' arms, and `looks.json` with every finish |
 | `materials/` | The shared material library used by all of the above |
 | `maps/` | Map layouts, lighting and sound zones |

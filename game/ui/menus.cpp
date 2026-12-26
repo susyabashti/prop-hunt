@@ -170,10 +170,11 @@ void Interface::play() {
     p.text(friends_only_ ? "You choose the map, your friends join your lobby." : "Choose one or more. You join the first match that opens.", 40 + w + 14, 123.8f, body(16, kPaper, Font::kBody));
 
     ui_.focus_first(Ui::id("map"));
+    constexpr float kStep = 1376.f / kMapCount;
     for (int m = 0; m < kMapCount; ++m) {
         const bool chosen = profile.maps >> m & 1;
         const WidgetId id = Ui::id("map", m);
-        const Rect home{46 + 458.67f * float(m), 173.3f, 430.66f, 456};
+        const Rect home{46 + kStep * float(m), 173.3f, kStep - 28, 456};
         const Press press = ui_.press(id, home);
         const float up = ui_.glide(id ^ 3u, chosen ? 1 : 0, 0.22f, 0.16f, true), on = saturate(up);
         const float lift = ui_.calm ? 0 : -8 * up - 3 * press.hover + 5 * max(press.down, 0.f);
@@ -187,11 +188,11 @@ void Interface::play() {
         const Rect inner = r.grown(-4);
         const float part = inner.w / inner.h * 1000 / 1600;
         p.picture(map_picture(MapId(m)), inner, 1, 24, {0.5f - part * 0.5f, 0, 0.5f + part * 0.5f, 1});
-        const float shade = 170;
+        const float shade = 190;
         p.box({inner.x, inner.bottom() - shade, inner.w, shade - 34}, {.fill = kInk.with(0), .fill_low = kInk.with(0.88f), .smooth = true});
         p.box({inner.x, inner.bottom() - 34, inner.w, 34}, {.fill = kInk.with(0.88f), .corners = {0, 0, 24, 24}, .smooth = true});
-        p.text(map_name(MapId(m)), r.x + 26, r.y + 375.6f, display(28, kPaper));
-        p.text(map_about(MapId(m)), r.x + 26, r.y + 412, body(15, kPaper, Font::kBody));
+        p.text(map_name(MapId(m)), r.x + 26, r.y + 353.6f, display(28, kPaper));
+        ui_.two_lines(map_about(MapId(m)), r.x + 26, r.y + 390, r.w - 48, 20, body(15, kPaper, Font::kBody));
         if (on > 0.02f) {
             const float size = 44 * (ui_.calm ? 1 : up);
             const Rect badge = around({r.right() - 42, r.y + 42}, size, size);

@@ -162,6 +162,13 @@ class Graph:
         self.t.links.new(n.outputs["Color"], s.inputs[0])
         return s.outputs[0]
 
+    def image(self, path, u, v):
+        """A picture from a file. u and v run from 0 to 1, from its lower left corner."""
+        n = self.node("TexImage", interpolation="Cubic", extension="EXTEND")
+        n.image = bpy.data.images.load(path, check_existing=True)
+        self.t.links.new(self.vec(u, v, 0.0), n.inputs[0])
+        return n.outputs["Color"], n.outputs["Alpha"]
+
     # -- masks that depend on the shape
     def ao(self, dist=None):
         """1 in the open, 0 deep in a crease. One shared lookup per material, because it is slow."""

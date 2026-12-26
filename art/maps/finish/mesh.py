@@ -9,7 +9,8 @@ from contextlib import contextmanager
 import numpy as np
 
 # Where each strip lies on its sheet: sheet, bottom and height as parts of the sheet's height, and the sheet's width in metres.
-SHEET_METRES = dict(cobbles=4, flags=2.4, masonry=4, brick=2, planks=2.4, boards=4, paving=4, plaster=4, details=2, toys=2, metal=2, fabric=2, stone=2, clay=1, cloth=2, foliage=2, siding=4, pier=4, sand=4, wharf=2, net=1)
+SHEET_METRES = dict(cobbles=4, flags=2.4, masonry=4, brick=2, planks=2.4, boards=4, paving=4, plaster=4, details=2, toys=2, metal=2, fabric=2, stone=2, clay=1, cloth=2, foliage=2, siding=4, pier=4, sand=4, wharf=2, net=1,
+                    linodark=4, linolight=4, inox=4, frost=4, oakwood=4, cherrywood=4, paint=4, wallpaper=4, enamel=2, cardboard=2, corkboard=2, weave=1, prints=8)
 ROWS = dict(  # The names and heights of the rows on each sheet of strips, from the bottom up.
     details=(("teal", .24), ("olive", .24), ("blue", .24), ("red", .24), ("timber", .24), ("oak", .24), ("trim", .30), ("iron", .05), ("brass", .04)),
     toys=(("sage", .24), ("cherry", .24), ("sun", .24), ("cobalt", .24), ("leaf", .24), ("hewn", .34), ("honey", .24)),

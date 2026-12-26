@@ -1,12 +1,13 @@
 # Props
 
-All 57 props from section 5 of the [game design document](../../docs/spec/game-design-document.md), and the
+All 57 props from section 5 of the [game design document](../../docs/spec/game-design-document.md), 19 more for the kitchen, and the
 setting of each map. Everything is written as code and built with Blender's Python module, so a prop
 can be changed, rebuilt and compared like any other source file.
 
 | Path | Holds |
 | :--- | :--- |
-| `village.py`, `workshop.py`, `harbor.py` | 19 props each, with their HP, hit shape, sound and description |
+| `village.py`, `workshop.py`, `harbor.py`, `kitchen.py` | 19 props each, with their HP, hit shape, sound and description |
+| `labels.py` | Everything printed on the kitchen's packages, drawn with our own names and pictures |
 | `clutter.py` | 17 small loose things that only scatter, such as apples, coins and leaves |
 | `clutter_places.py` | Where those lie on each map, and the check that they keep away from the props |
 | `settings/` | The plaza, the attic and the pier that the props stand in, and `loose.py`, which draws the small things in the finished maps |

@@ -21,8 +21,9 @@ let jump = false;
 
 function framed() {
   const narrow = Math.max(1, 1.6 / (canvas.clientWidth / canvas.clientHeight));
-  const at = { all: [0, -3.4, 0], upper: [0, 0, -1], ground: [0, -1, 1], lower: [0, -3, 5] }[view];
-  const from = { all: [27, 38, 57], upper: [12, 50, 42], ground: [9, 56, 38], lower: [8, 44, 38] }[view];
+  const own = map.open.cameras?.[view];                                      // Where a map is looked at from, if not as usual.
+  const at = own?.at || { all: [0, -3.4, 0], upper: [0, 0, -1], ground: [0, -1, 1], lower: [0, -3, 5] }[view];
+  const from = own?.from || { all: [27, 38, 57], upper: [12, 50, 42], ground: [9, 56, 38], lower: [8, 44, 38] }[view];
   orbit.target.set(...at);
   camera.position.set(at[0] + from[0] * narrow, at[1] + from[1] * narrow, at[2] + from[2] * narrow);
   orbit.update();
@@ -32,7 +33,7 @@ function show(next, move = true) {
   view = next;
   const top = { all: 3, upper: 2, ground: 1, lower: 0 }[view];
   FLOORS.forEach((f, i) => { world.floors[f].visible = i <= top; });
-  renderer.toneMappingExposure = walking ? map.open.walkLight : 1;
+  renderer.toneMappingExposure = walking ? map.open.walkLight : map.open.light || 1;
   world.floors.around.visible = walking;                                      // The houses across the street would hide the model.
   for (const b of $('floors').children) b.setAttribute('aria-pressed', b.dataset.v === view);
   if (move) framed();
