@@ -51,6 +51,23 @@ inline float4x4 to_matrix(Quat q, float3 at) {
     return m;
 }
 
+// Which way a place is turned. It must not be stretched.
+inline Quat turn_of(const float4x4& m) {
+    const float x = m.c[0].x, y = m.c[1].y, z = m.c[2].z;
+    if (x + y + z > 0) return unit(Quat{m.c[1].z - m.c[2].y, m.c[2].x - m.c[0].z, m.c[0].y - m.c[1].x, 1 + x + y + z});
+    if (x > y && x > z) return unit(Quat{1 + x - y - z, m.c[1].x + m.c[0].y, m.c[2].x + m.c[0].z, m.c[1].z - m.c[2].y});
+    if (y > z) return unit(Quat{m.c[1].x + m.c[0].y, 1 + y - x - z, m.c[2].y + m.c[1].z, m.c[2].x - m.c[0].z});
+    return unit(Quat{m.c[2].x + m.c[0].z, m.c[2].y + m.c[1].z, 1 + z - x - y, m.c[0].y - m.c[1].x});
+}
+// The axis of the short way round from one turn to another. It is as long as the angle.
+inline float3 way_round(Quat from, Quat to) {
+    Quat q = to * inverse(from);
+    if (q.w < 0) q = {-q.x, -q.y, -q.z, -q.w};
+    const float3 axis(q.x, q.y, q.z);
+    const float s = length(axis);
+    return s > 1e-6f ? axis * (2 * atan2(s, q.w) / s) : axis * 2;
+}
+
 // Where something is and which way it is turned. The position is the centre of its base.
 struct Pose {
     float3 position;
