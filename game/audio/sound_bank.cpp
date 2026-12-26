@@ -54,6 +54,7 @@ bool SoundBank::open(const std::string& folder, std::string& error) {
         s.reach.walls = std::clamp(j["walls"].as_float(1), 0.f, 1.f);
         s.pitch = std::clamp(j["pitch"].as_float(0), 0.f, 0.5f);
         s.priority = int(j["priority"].as_float(5));
+        s.lead = std::clamp(j["lead"].as_float(0), 0.f, 1.f);
         s.loop = j["loop"].as_bool(false);
         s.placed = j["placed"].as_bool(true);
         first_file_.push_back(int(files_.size()));

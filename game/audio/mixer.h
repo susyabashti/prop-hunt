@@ -62,6 +62,7 @@ public:
     bool playing(uint32_t voice) const;
     void place(uint32_t voice, const Placement& placement);
     void set_gain(uint32_t voice, float gain, float seconds);
+    void set_rate(uint32_t voice, float rate);       // Glides there in a few hundredths of a second.
     void stop(uint32_t voice, float seconds = 0.02f);
     void set_bus(Bus bus, float gain, float seconds = 0.05f);
     // 0 to 1: everything but the interface sounds far away, as after a loud bang.
@@ -76,7 +77,7 @@ public:
 
 private:
     struct Order {
-        enum class What : uint8_t { kStart, kPlace, kGain, kStop, kBus, kMuffle, kRoom };
+        enum class What : uint8_t { kStart, kPlace, kGain, kRate, kStop, kBus, kMuffle, kRoom };
         What what = What::kStart;
         uint8_t slot = 0;
         uint32_t voice = 0;
@@ -91,7 +92,7 @@ private:
         uint32_t id = 0;
         const SoundClip* clip = nullptr;
         double at = 0;
-        float rate = 1;
+        float rate = 1, rate_to = 1;
         uint64_t when = 0;
         bool loop = false, placed = false, ending = false, fresh = true;
         Bus bus = Bus::kWorld;

@@ -30,46 +30,6 @@ def scene(length, *parts):
     return dsp.place(length, *[(at, pan(get(id, take), side), dsp.db(level)) for at, id, take, level, side in parts])
 
 
-GUNS = {
-    # Shots a minute, shots in the demo burst, and the moments of reloading an empty gun, in seconds. These are the
-    # times in the weapon animations. game/audio/match_sounds.cpp has the same ones.
-    "mp5": dict(rate=780, burst=12, reload=[(0.42, "bolt-back"), (0.75, "magazine-release"), (0.89, "magazine-out"), (1.79, "magazine-in"), (2.22, "bolt-home")]),
-    "m4a1-s": dict(rate=600, burst=9, reload=[(0.40, "magazine-release"), (0.56, "magazine-out"), (1.52, "magazine-in"), (2.095, "bolt-home")]),
-    "ak-47": dict(rate=600, burst=9, reload=[(0.40, "magazine-release"), (0.60, "magazine-out"), (1.44, "magazine-hook"), (1.60, "magazine-in"), (2.27, "bolt-back"), (2.34, "bolt-home")]),
-    "remington-870": dict(rate=68, burst=3, reload=[(0.65 + 0.48 * k, "shell-in") for k in range(4)] + [(2.55, "pump-back"), (2.82, "pump-forward")]),
-    "desert-eagle": dict(rate=230, burst=5, reload=[(0.20, "magazine-release"), (0.28, "magazine-out"), (1.14, "magazine-in"), (1.625, "slide-home")]),
-}
-
-
-def shots(g, count, start=0.0, tail="tail-open", tail_level=-1.0, cases="stone"):
-    d, out, gap = GUNS[g], [], 60 / GUNS[g]["rate"]
-    pump = g == "remington-870"
-    for k in range(count):
-        at = start + k * gap
-        out.append((at, f"weapons/{g}/fire", k, 0, 0))
-        if tail:
-            out.append((at + 0.012, f"weapons/{g}/{tail}", k, tail_level - (4 if gap < 0.15 and k < count - 1 else 0), 0))
-        if pump:
-            out += [(at + 0.24, f"weapons/{g}/pump-back", k, 0, 0.05), (at + 0.53, f"weapons/{g}/pump-forward", k, 0, 0.05)]
-        lands = at + (0.36 if pump else 0) + 0.55 + 0.05 * (k % 3)
-        out.append((lands, f"weapons/cases/{'hull' if pump else 'brass'}-{cases}", k, 0 if k > count - 5 else -4, 0.35 + 0.3 * (k % 3) / 2))
-    return out
-
-
-def weapon_demos(g):
-    d = GUNS[g]
-    gap = 60 / d["rate"]
-    n = d["burst"]
-    lead = min(t for t, _ in d["reload"]) - 0.05
-    reload_end = max(t for t, _ in d["reload"]) - lead + 0.5
-    yield "shot", "One shot", [scene(2.2, *[(at, id, take + k, level, side) for at, id, take, level, side in shots(g, 1)]) for k in range(3)]
-    yield "burst", "A few shots" if g in ("remington-870", "desert-eagle") else "Burst", [scene(n * gap + 2.0, *shots(g, n))]
-    yield "reload", "Reload", [scene(reload_end + 0.2, *[(t - lead, f"weapons/{g}/{m}", k, 0, -0.12 if "magazine" in m else 0.08) for k, (t, m) in enumerate(d["reload"])])]
-    yield "inside", "Indoors", [scene(3 * max(gap, 0.12) + 1.6, *shots(g, 3 if gap < 0.5 else 2, tail="tail-inside", tail_level=0, cases="wood"))]
-    far = 5 if gap < 0.3 else 2
-    yield "distant", "Across the map", [scene(far * gap + 1.7, *[(k * gap, f"weapons/{g}/distant", k, -10, 0.45) for k in range(far)])]
-
-
 def melee_demos():
     k, m = "weapons/karambit/", "weapons/mallet/"
     yield "karambit", "Karambit", [("draw", "Draw", [scene(0.9, (0, k + "draw", i, 0, 0)) for i in range(3)]),

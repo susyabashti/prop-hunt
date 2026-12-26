@@ -35,6 +35,7 @@ class Sound:
     stereo: bool = False       # Not placed in the world: music, menus and your own weapon.
     raw: bool = False          # Already mixed. Only the peaks are checked.
     window: float = 0.1
+    lead: bool = False         # `make` returns the samples and when they land. Every variant then lands equally long after its start.
     made_from: list = field(default_factory=list)
 
     def files(self):
@@ -44,12 +45,19 @@ class Sound:
         rng = np.random.default_rng(zlib.crc32(f"{self.id}#{i}".encode()))
         sources.used.clear()
         x = self.make(rng, i)
+        if self.lead:
+            x, lands = x
+            x = np.concatenate([np.zeros(dsp.seconds(self.lands() - lands)), x])
         self.made_from = sorted(sources.used)
         if self.raw or self.loop:
             level = dsp.loudness_overall(x) if self.loud is not None else 0
             x = dsp.limit(x * dsp.db(self.loud - level), self.ceiling) if not self.raw else dsp.limit(x, self.ceiling)
             return x
-        return dsp.finish(x, self.loud, self.window, self.ceiling)
+        return dsp.finish(x, self.loud, self.window, self.ceiling, front=not self.lead)
+
+    def lands(self):
+        """Seconds from the start of the file to the moment that matters: the latest of all variants."""
+        return max(self.make(np.random.default_rng(0), i)[1] for i in range(self.variants)) if self.lead else 0.0
 
 
 SOUNDS = {}

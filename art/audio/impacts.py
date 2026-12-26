@@ -10,7 +10,6 @@ from kit import dsp, modal
 from kit.bank import sound
 from kit.dsp import clock, curve, decay, fade, noise, place, seconds, tone
 from kit.sources import foley, take
-from weapons import onset
 
 XYLOPHONE = "Idiophones/Struck Idiophones/Xylophone/Hard Mallets/"
 
@@ -18,7 +17,7 @@ XYLOPHONE = "Idiophones/Struck Idiophones/Xylophone/Hard Mallets/"
 def real(name, speed=1.0, low=0, high=0):
     """A recorded knock, trimmed to its start and at full level."""
     x = foley(name)
-    x = dsp.varispeed(x[max(onset(x, 0.12) - 40, 0):], speed)
+    x = dsp.varispeed(x[max(dsp.onset(x, 0.12) - 40, 0):], speed)
     x = dsp.highpass(x, low) if low else x
     x = dsp.lowpass(x, high) if high else x
     return x / dsp.peak(x)
@@ -191,7 +190,7 @@ for _m, _n in MATERIALS.items():
 
 def xylophone(note, shift=0, longest=0.5):
     x = take("percussion", XYLOPHONE + note)
-    x = dsp.semitones(x[max(onset(x, 0.1) - 30, 0):], shift)[:seconds(longest)]
+    x = dsp.semitones(x[max(dsp.onset(x, 0.1) - 30, 0):], shift)[:seconds(longest)]
     return fade(unit(x), 0, 0.06)
 
 

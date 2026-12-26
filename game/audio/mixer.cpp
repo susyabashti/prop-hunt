@@ -92,6 +92,16 @@ void Mixer::set_gain(uint32_t voice, float gain, float seconds) {
     send(o, true);
 }
 
+void Mixer::set_rate(uint32_t voice, float rate) {
+    if (!playing(voice)) return;
+    Order o;
+    o.what = Order::What::kRate;
+    o.slot = uint8_t(voice % kVoices);
+    o.voice = voice;
+    o.value = rate;
+    send(o, false);
+}
+
 void Mixer::stop(uint32_t voice, float seconds) {
     if (!playing(voice)) return;
     Order o;
@@ -145,7 +155,7 @@ void Mixer::obey(const Order& o) {
             v.clip = s.clip;
             v.at = double(s.from) * kSampleRate;
             if (s.loop) v.at = std::fmod(v.at, double(s.clip->frames));
-            v.rate = std::clamp(s.rate, 0.1f, 4.f);
+            v.rate = v.rate_to = std::clamp(s.rate, 0.1f, 4.f);
             v.when = s.when;
             v.loop = s.loop;
             v.placed = s.placed;
@@ -158,6 +168,9 @@ void Mixer::obey(const Order& o) {
         }
         case Order::What::kPlace:
             if (v.id == o.voice) v.to = o.start.placement;
+            return;
+        case Order::What::kRate:
+            if (v.id == o.voice) v.rate_to = std::clamp(o.value, 0.1f, 4.f);
             return;
         case Order::What::kGain:
         case Order::What::kStop: {
@@ -191,6 +204,7 @@ int Mixer::read(Voice& v, float* left, float* right) {
     const int frames = c.frames, channels = c.channels;
     const int16_t* s = c.samples.data();
     constexpr float kScale = 1.f / 32768;
+    v.rate += (v.rate_to - v.rate) * 0.1f;
     int n = 0;
     for (; n < kChunk; ++n) {
         if (v.at >= frames) {

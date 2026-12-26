@@ -617,7 +617,10 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
         world->show->soften_flashes = settings.soften_flashes;
         world->show->update(scene, *session, behind, [&](const Scene& s, uint32_t image) { return world->renderer->in_full(s, image); });
         if (GameAudio* const audio = _interface->audio())
-            for (const Clutter::Knock& k : world->show->take_knocks()) audio->match().knock(k.at, k.material, k.speed, k.grams);
+            for (const Clutter::Knock& k : world->show->take_knocks()) {
+                if (k.magazine) audio->match().magazine_lands(k.at, k.speed, k.grams);
+                else audio->match().knock(k.at, k.material, k.speed, k.grams);
+            }
         _camera = world->show->camera();
     } else {
         animate(scene, seconds);

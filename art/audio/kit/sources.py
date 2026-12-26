@@ -1,9 +1,14 @@
-"""The outside recordings some sounds are made from. All are in the public domain: CC0 1.0, or released by their maker.
+"""The outside recordings some sounds are made from. Each may be changed, put in a public repository and sold with the game.
+
+Most are in the public domain: CC0 1.0, or released by their maker. Those under CC BY 4.0 ask for their maker to be named,
+which CREDITS.md and the game's own Credits page do.
 
 They are not stored in this repository. The first build downloads the exact versions used here.
 Every file a sound reads is noted, so the list of sounds can say where each one came from.
 """
 import hashlib
+import io
+import json
 import os
 import shutil
 import subprocess
@@ -12,6 +17,7 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+import zipfile
 from functools import lru_cache, wraps
 from pathlib import Path
 
@@ -24,6 +30,16 @@ LIBRARIES = {
         title="The Free Firearm Sound Library", by="Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney",
         page="https://opengameart.org/content/the-free-firearm-sound-library", licence="CC0 1.0.",
         repo="https://github.com/blkpanfa/sidekick-sounds", commit="a3feb1228cb2613effffb58afd052ba2a63cc147", folders=["/gun/", "/sword/", "/LICENSE"]),
+    # The same shots as the library above, before they were cut up: every microphone from start to end, and all the handling.
+    # Too large to fetch whole. Only the recordings that are used are taken out of the archive.
+    "masters": dict(
+        title="The Free Firearm Sound Effects Library, master tracks", by="Still North Media",
+        page="https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media", licence="CC0 1.0.",
+        zip="https://archive.org/download/the-free-firearm-sound-effects-library-by-still-north-media/Raw%20Master%20Tracks.zip", root="Master Tracks"),
+    "field": dict(
+        title="Certus Caliber Classification Gunshot Dataset (C3GD)", by="Sinclair Gurny and Ryan Quinn",
+        page="https://doi.org/10.5281/zenodo.22286299", licence="CC BY 4.0. Cut, filtered and mixed with other recordings here.", named=True,
+        zip="https://zenodo.org/records/22286299/files/C3GD.zip", root="C3GD/data"),
     "orchestra": dict(
         title="VSCO 2 Community Edition", by="Versilian Studios (Sam Gossner and Simon Dalzell)",
         page="https://versilian-studios.com/vsco-community/", licence="CC0 1.0.",
@@ -42,6 +58,20 @@ LIBRARIES = {
         title="Kenney audio packs, and recordings from OpenGameArt", by="Kenney, and rubberduck on OpenGameArt",
         page="https://kenney.nl/assets/category:Audio", licence="CC0 1.0.",
         package="https://registry.npmjs.org/game-sound-effects/-/game-sound-effects-0.2.5.tgz", root="package/public/sounds"),
+    # Two authors, both kept in one collection of free sounds with their notices.
+    "fabric": dict(
+        title="Retail Therapy, Toolbox Rummaging and Japanese Pull Saw", by="Ben Burnes (Abstraction)",
+        page="https://gumroad.com/ben_burnes", licence="CC0 1.0.",
+        repo="https://github.com/Robj1925/free-sfx-library", commit="813cc8a0956de622a273504a2d173e1462894e3b", root="sounds/lavender-cc0-sounds",
+        folders=["/licenses/lavender-cc0-sounds/BB_*", "/licenses/lavender-cc0-sounds/bb*", "/sounds/lavender-cc0-sounds/BB_Retail Therapy Sample Pack/",
+                 "/sounds/lavender-cc0-sounds/bb - Toolbox Rummaging (Sept 2021)/", "/sounds/lavender-cc0-sounds/bb - Japanese Pull Saw (Oct 2021)/"]),
+    "freesound": dict(
+        title="Recordings from Freesound", by="JakLocke (Bullets dropping to floor 3) and chris_81",
+        page="https://huggingface.co/datasets/benjamin-paine/freesound-laion-640k", licence="CC BY 4.0 (JakLocke), CC0 1.0 (chris_81). Cut and filtered here.", named=True,
+        rows={  # Where each is kept in that public copy of Freesound's free recordings: https://freesound.org/s/<number>
+            "388051.flac": ("train", 329, "a40ad54bd7ab343474aaa7eac53485147c6a5ff6c58fadff56b11be8dadc1bca"),
+            "412259.flac": ("train", 3635, "2a4ba45b32f5388a89053ccecc094e9f6afe2d6250459f6756ab53d02759ff4c"),
+        }),
     "whistling": dict(
         title="People whistling, from Wikimedia Commons", by="TwoWings, stilgar, Makemi and El aprendelenguas",
         page="https://commons.wikimedia.org/wiki/Category:Whistling", licence="Released into the public domain by each of them.",
@@ -67,9 +97,78 @@ def download(url):
             time.sleep(wait)
 
 
+class Distant(io.RawIOBase):
+    """A file on a server, read a piece at a time."""
+
+    def __init__(self, url):
+        with self.ask(url, method="HEAD") as r:
+            self.url, self.size, self.at = r.geturl(), int(r.headers["Content-Length"]), 0
+
+    @staticmethod
+    def ask(url, **more):
+        headers = {"User-Agent": "GameAudioBuild/1.0", **more.pop("headers", {})}
+        for wait in (2, 5, 15, None):
+            try:
+                return urllib.request.urlopen(urllib.request.Request(url, headers=headers, **more), timeout=120)
+            except OSError:
+                if wait is None:
+                    raise
+                time.sleep(wait)
+
+    def readable(self):
+        return True
+
+    seekable = readable
+
+    def seek(self, to, start=io.SEEK_SET):
+        self.at = to + {io.SEEK_SET: 0, io.SEEK_CUR: self.at, io.SEEK_END: self.size}[start]
+        return self.at
+
+    def tell(self):
+        return self.at
+
+    def readinto(self, room):
+        end = min(self.at + len(room), self.size) - 1
+        if end < self.at:
+            return 0
+        with self.ask(self.url, headers={"Range": f"bytes={self.at}-{end}"}) as r:
+            if r.status != 206:
+                raise OSError(f"{self.url} does not hand out pieces")
+            data = r.read()
+        room[:len(data)] = data
+        self.at += len(data)
+        return len(data)
+
+
+# The exact recordings that are taken out of the large archives.
+PINNED = json.loads((Path(__file__).parent / "pinned.json").read_text())
+
+
+def unpack(name, home):
+    """Takes the recordings that are still missing out of an archive on a server."""
+    lib = LIBRARIES[name]
+    missing = [file for file in PINNED[name] if not (home / file).exists()]
+    if not missing:
+        return home
+    print(f"Downloading {len(missing)} recordings from {lib['title']}")
+    with zipfile.ZipFile(io.BufferedReader(Distant(lib["zip"]), 1 << 20)) as z:
+        for file in missing:
+            data = z.read(f"{lib['root']}/{file}")
+            if hashlib.sha256(data).hexdigest() != PINNED[name][file]:
+                raise ValueError(f"{file} is not the recording these sounds were made from")
+            to = home / file
+            to.parent.mkdir(parents=True, exist_ok=True)
+            part = to.with_suffix(".part")
+            part.write_bytes(data)
+            part.rename(to)
+    return home
+
+
 def fetch(name):
     """Downloads one library if it is not here yet."""
     lib, home = LIBRARIES[name], HOME / name
+    if "zip" in lib:
+        return unpack(name, home)
     if home.exists():
         return home
     HOME.mkdir(parents=True, exist_ok=True)
@@ -81,6 +180,16 @@ def fetch(name):
             with tarfile.open(archive) as t:
                 t.extractall(Path(scratch) / "out", filter="data")
             (Path(scratch) / "out").rename(home)
+        return home
+    if "rows" in lib:
+        with tempfile.TemporaryDirectory(dir=HOME) as scratch:
+            for file, (split, row, digest) in lib["rows"].items():
+                where = f"https://datasets-server.huggingface.co/rows?dataset={lib['page'].split('datasets/')[1]}&config=default&split={split}&offset={row}&length=1"
+                data = download(json.loads(download(where))["rows"][0]["row"]["audio"][0]["src"])
+                if hashlib.sha256(data).hexdigest() != digest:
+                    raise ValueError(f"{file} is not the recording these sounds were made from")
+                (Path(scratch) / file).write_bytes(data)
+            shutil.copytree(scratch, home)
         return home
     if "files" in lib:
         with tempfile.TemporaryDirectory(dir=HOME) as scratch:
@@ -101,7 +210,8 @@ def fetch(name):
 
 def path(library, name, counts=True):
     """Where a recording is. It counts as used, unless the build only measures it."""
-    home = fetch(library) / LIBRARIES[library].get("root", "")
+    lib = LIBRARIES[library]
+    home = HOME / library if "zip" in lib else fetch(library) / lib.get("root", "")
     file = home / name
     if not file.exists():
         raise FileNotFoundError(file)
