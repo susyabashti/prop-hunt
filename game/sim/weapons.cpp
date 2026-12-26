@@ -78,9 +78,9 @@ const Weapon kWeapons[] = {
     // Added after the first seven, so that the numbers of those stay. The same action as the M4A1-S with a 14.5 inch barrel
     // and no suppressor: louder and livelier, and the more precise one on single shots. A key turns its lever to full auto.
     {.id = "radian-model-1", .name = "Radian Model 1", .kind = "Tactical rifle", .slot = WeaponSlot::kPrimary,
-     .damage = 34, .far_damage = 30, .near = 25, .far = 50, .shots_per_minute = 420, .full_auto = 800, .magazine = 30,
+     .damage = 32, .far_damage = 29, .near = 25, .far = 50, .shots_per_minute = 450, .full_auto = 700, .magazine = 30,
      .reload = 2.0f, .reload_empty = 2.7f, .fast_reload = 1.4f, .fast_reload_empty = 1.9f, .draw = 0.45f,
-     .hip_spread = 1.8f, .aimed_spread = 0.08f, .moving_spread = 1.6f, .shot_spread = 0.2f, .max_shot_spread = 1.6f,
+     .hip_spread = 1.8f, .aimed_spread = 0.08f, .moving_spread = 1.6f, .shot_spread = 0.4f, .max_shot_spread = 3.2f,
      .aim_time = 0.18f, .aimed_view = 0.72f, .kick_up = 0.72f, .pattern = kRadianPattern, .settle = 7.5f, .speed = 0.95f, .aimed_speed = 0.69f, .loudness = 1.05f},
 };
 
