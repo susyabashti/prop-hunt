@@ -1,9 +1,10 @@
 """Small parts that several weapons share: screws, rivets, rails, cartridges, triggers."""
 import math
 
+import mapbox_earcut as earcut
 import numpy as np
 
-from kit import band, lathe, mirror_z, pin, plate, skin, spl
+from kit import Part, _strip, area, band, fillet, lathe, mirror_z, pin, plate, skin, spl, thin
 
 
 class Ref:
@@ -78,6 +79,35 @@ def side_plate(outline, z, t, side, bevel=.8, r=1.0, holes=(), sink=2.0, segs=No
     """A raised panel on one side. z is the surface it sits on, t how far it stands proud. Give it a back where it
     reaches past what it sits on, or its hollow inside shows."""
     p = plate(outline, z - sink, z + t, bevel, r, holes, back="flat" if back else False, segs=segs)
+    return p if side > 0 else mirror_z(p)
+
+
+def block(outline, z0, z1, holes=(), ends=(True, True)):
+    """A closed shape with sharp rims from z0 to z1: walls, floors and lugs inside a weapon. ends: which faces it has."""
+    loops, part = [], Part()
+    for k, loop in enumerate([outline, *holes]):
+        pts = list(loop)
+        loops.append(thin(*fillet(pts if (area([q[:2] for q in pts]) > 0) == (k == 0) else pts[::-1], 0)))
+    P = np.concatenate([p for p, _, _ in loops])
+    tri = earcut.triangulate_float64(P.astype(np.float64), np.cumsum([len(p) for p, _, _ in loops]).astype(np.uint32)).reshape(-1, 3)
+    for on, z, s in ((ends[0], z0, -1), (ends[1], z1, 1)):
+        if on:
+            turn = lambda a, b, c: (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+            faces = [(int(a), int(b), int(c)) if (turn(P[a], P[b], P[c]) > 0) == (s > 0) else (int(a), int(c), int(b)) for a, b, c in tri]
+            part.add([(x, y, z) for x, y in P], [(0, 0, s)] * len(P), faces, [(x * s, y) for x, y in P])
+    for p, n, _ in loops:
+        _strip(part, [(p[i], n[i]) for i in range(len(p))] + [(p[0], n[0])], z0, z1)
+    return part
+
+
+def wall(outline, z0, z1, side, bevel=1.3):
+    """One side of a hollow body: like a plate outside, with its bevel, and flat inside at z0."""
+    deep = z1 - 2 * bevel - 1
+    p = plate(outline, deep, z1, bevel, back=False)
+    p.v = [(x, y, z0 if abs(z - deep) < 1e-6 else z) for x, y, z in p.v]
+    inner = block(outline, z0, z1, ends=(True, False))
+    count = inner.isl.count(0)
+    p.add(inner.v[:count], inner.n[:count], [t for t in inner.f if max(t) < count], inner.uv[:count])
     return p if side > 0 else mirror_z(p)
 
 

@@ -37,6 +37,7 @@ struct Weapon {
     float fast_reload = 0, fast_reload_empty = 0, fast_reload_start = 0;
     int fast_reloads = 2;           // How many of them it has. They only look and sound different. See Actor::reload_style.
     float draw = 0.4f;              // Seconds before it can be used after switching to it.
+    float show = 0;                 // Seconds of the inspection in which it opens up. 0 if it has none.
 
     float hip_spread = 0;           // Half angle in degrees, standing still.
     float aimed_spread = 0;

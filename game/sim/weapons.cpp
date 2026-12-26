@@ -44,7 +44,7 @@ const Weapon kWeapons[] = {
      .aim_time = 0.13f, .aimed_view = 0.86f, .kick_up = 0.38f, .pattern = kMp5Pattern, .settle = 9, .speed = 1.0f, .aimed_speed = 0.85f},
     {.id = "m4a1-s", .name = "M4A1-S", .kind = "Tactical carbine", .slot = WeaponSlot::kPrimary,
      .damage = 32, .far_damage = 27, .near = 25, .far = 50, .shots_per_minute = 600, .automatic = true, .magazine = 25,
-     .reload = 2.0f, .reload_empty = 2.7f, .fast_reload = 1.4f, .fast_reload_empty = 1.9f, .draw = 0.45f,
+     .reload = 2.0f, .reload_empty = 2.7f, .fast_reload = 1.4f, .fast_reload_empty = 1.9f, .draw = 0.45f, .show = 10.24f,
      .hip_spread = 1.8f, .aimed_spread = 0.12f, .moving_spread = 1.6f, .shot_spread = 0.16f, .max_shot_spread = 1.3f,
      .aim_time = 0.18f, .aimed_view = 0.72f, .kick_up = 0.56f, .pattern = kM4Pattern, .settle = 7.5f, .speed = 0.96f, .aimed_speed = 0.7f, .loudness = 0.55f},
     {.id = "ak-47", .name = "AK-47", .kind = "Tactical rifle", .slot = WeaponSlot::kPrimary,

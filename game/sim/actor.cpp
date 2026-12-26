@@ -11,6 +11,8 @@ constexpr float kKickSpeed = 45;    // A kick arrives at this share of what is l
 constexpr float kBackToRest = 0.11f;  // Seconds after a shot until the weapon starts to come down. Automatic fire never gets there.
 constexpr int kFirstShots = 8;
 constexpr float kCalmsDown = 7;     // Seconds until nothing is left of a fight. After a hit they reload fast for the first four.
+constexpr float kInspects = 4;       // Seconds to turn a weapon over.
+constexpr float kAgain = 0.45f;      // Seconds in which the second press of two has to come.
 constexpr float kHoverAbove = 0.25f;  // Metres. A Prop that locks lower than this over a floor stands on the floor.
 
 float time_to_reload(const Weapon& w, bool empty, int style) {
@@ -227,6 +229,18 @@ struct Step {
         e.seed = a.reload_style;
     }
 
+    // Pressed once, the weapon is turned over. Pressed again right after, it opens up, if it can and is loaded. That takes both
+    // hands and all their attention, so a step puts an end to it, like a shot does.
+    void inspect(const Weapon& w) {
+        const float2 m = in.move();
+        if (a.showing && (m.x * m.x + m.y * m.y > 0.01f || down(kJump) || down(kSlide))) a.inspect_for = 0;
+        if (a.inspect_for <= 0) a.showing = false;
+        if (!pressed(kInspect) || a.showing || a.reload_left > 0 || a.draw_left > 0 || a.aim > 0) return;
+        a.showing = a.inspect_for > kInspects - kAgain && w.show > 0 && a.loaded[a.slot] > 0;
+        a.inspect_for = a.showing ? w.show : kInspects;
+        say(What::kInspect, a.loadout.weapon[a.slot]).amount = a.showing;
+    }
+
     // The view turned by this much, in degrees up and to the right. Whatever goes against a kick stays when the kick settles,
     // or the view would sink below what the player has just held it on.
     void counter(float2 turned) {
@@ -311,10 +325,7 @@ struct Step {
             }
         }
         if (pressed(kReload)) reload(w);
-        if (pressed(kInspect) && a.reload_left <= 0 && a.draw_left <= 0 && a.aim <= 0) {
-            a.inspect_for = 4;
-            say(What::kInspect, a.loadout.weapon[a.slot]);
-        }
+        inspect(w);
 
         if (pressed(kFireMode) && w.full_auto > 0 && a.reload_left <= 0 && a.draw_left <= 0 && a.mode_left <= 0) {
             a.full_auto ^= uint8_t(1 << a.slot);
