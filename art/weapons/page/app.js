@@ -77,7 +77,7 @@ const toBench = change => { show(change); bench.hold(true); bench.onhold(true); 
   const s = new Stage(box, { weapon: w, finish: finish('shard'), hunter: h, gloves: h.own }, { still: shot('hands-m4a1-s'), held: true }), over = make('div', 'over'), row = make('div', 'chips');
   const slow = button('Slow motion', b => { s.rate = s.rate < 1 ? 1 : .3; b.setAttribute('aria-pressed', s.rate < 1); }, false); s.high = true;
   const up = button('Muzzle up', b => { s.high = !s.high; b.setAttribute('aria-pressed', s.high); s.play('sprint'); }, true); over.append(...moves(s).filter(b => ['sprint', 'slide'].includes(b.move)), up, slow); box.append(over);
-  const picks = WEAPONS.map((x, k) => button(x.name, async () => { press(picks, k); up.hidden = melee(x) || x.id === 'desert-eagle'; await s.set({ weapon: x, finish: FINISHES.find(f => f.on === x.id) || null }); s.play('slide'); }, x === w)); row.append(...picks);
+  const picks = WEAPONS.map((x, k) => button(x.name, async () => { press(picks, k); up.hidden = melee(x) || x.slot === 'Sidearm'; await s.set({ weapon: x, finish: FINISHES.find(f => f.on === x.id) || null }); s.play('slide'); }, x === w)); row.append(...picks);
   info.append(review('running', 'Running and sliding', 'What should change? Name the weapon if it is just one.')); const left = make('div', 'picks'); left.append(box, row); el.append(left, info); $('running-items').append(el);
 }
 

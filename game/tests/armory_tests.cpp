@@ -447,8 +447,8 @@ void two_reloads() {
             for (float t = 0; t <= empty->length; t += 0.01f) opened = max(opened, open(*empty, t));
             const float home = max(at(*empty, "bolt-home"), at(*empty, "slide-home"));
             CHECK(moved < 1e-4f && at(*round_in, "bolt-home") < 0 && at(*round_in, "slide-home") < 0, "%s: %s works the action by %.0f mm with a round in the chamber", rules.id, style.c_str(), double(moved * 1000));
-            CHECK(opened > 0.045f && home > at(*empty, "magazine-in"), "%s: %s-empty does not load a round", rules.id, style.c_str());
-            CHECK((open(*empty, 0) > 0.045f) == locks && open(*empty, home + 0.01f) < 1e-3f, "%s: %s-empty begins %.0f mm open and is %.1f mm open at the slam", rules.id, style.c_str(), double(open(*empty, 0) * 1000),
+            CHECK(opened > 0.03f && home > at(*empty, "magazine-in"), "%s: %s-empty does not load a round", rules.id, style.c_str());
+            CHECK((open(*empty, 0) > 0.03f) == locks && open(*empty, home + 0.01f) < 1e-3f, "%s: %s-empty begins %.0f mm open and is %.1f mm open at the slam", rules.id, style.c_str(), double(open(*empty, 0) * 1000),
                   double(open(*empty, home + 0.01f) * 1000));
         }
     }

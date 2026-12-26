@@ -24,6 +24,7 @@ const NamedPicture kPictures[] = {           // The first is in slot 1. The maps
     {"weapon-desert-eagle.webp", 1633, 924},
     {"weapon-karambit.webp", 1391, 953},
     {"weapon-mallet.webp", 420, 928},
+    {"weapon-glock-18.webp", 1247, 940},
     {"finish-krakens-toll.webp", 1758, 495},
     {"finish-lantern-dragon.webp", 1785, 316},
     {"finish-sapphire.webp", 1633, 924},
@@ -160,6 +161,7 @@ const WeaponWords kWeaponWords[] = {  // In the order the menus show them.
     {"m4a1-s", {"Rifle", "Quiet and precise. Hard for Props to tell where you are.", 0.71f, 0.8f, 0.62f, 0.62f, 0.6f}},
     {"remington-870", {"Shotgun", "Clears a corner in one shot. Loads shell by shell.", 1.0f, 0.24f, 0.16f, 0.4f, 0.58f}},
     {"desert-eagle", {"Pistol", "Seven heavy rounds. Take your time with each one.", 0.95f, 0.55f, 0.3f, 0.34f, 0.84f}},
+    {"glock-18", {"Pistol", "Light and quick, with nineteen rounds in the grip.", 0.45f, 0.4f, 0.55f, 0.66f, 0.92f}},
     {"karambit", {"Knife", "Light and quiet. Run faster while you hold it.", 0.72f, 0.08f, 0.52f, 1.0f, 1.0f}},
     {"mallet", {"Tool", "Made for tapping things that might not be things.", 1.0f, 0.09f, 0.3f, 1.0f, 0.95f}},
 };

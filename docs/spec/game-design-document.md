@@ -71,7 +71,7 @@ Rather than bloating the arsenal with dozens of redundant firearms, the game lau
 
 ### A2. Recoil
 Asked for by Eran on 2026-12-25: recoil is realistic for each weapon, and no gift to Hunters.
-* **Climb:** Every weapon climbs in its own way, worked out from the weight of the weapon and what it fires. Ten shots lift the view by about 4° with the MP5, 6° with the M4A1-S and 9° with the AK-47. One shell lifts the Remington 870 by 6°, one round the Desert Eagle by 5°.
+* **Climb:** Every weapon climbs in its own way, worked out from the weight of the weapon and what it fires. Ten shots lift the view by about 4° with the MP5, 6° with the M4A1-S and 9° with the AK-47. One shell lifts the Remington 870 by 6°, one round the Desert Eagle by 5° and one round the Glock-18 by about 1°.
 * **Pattern:** After the first shots an automatic weapon drifts sideways, the same way every time, so that it can be learned. The patterns are our own.
 * **Control:** Aiming takes a quarter off. What the player pulls back stays pulled back: the view only comes down as far as nobody has brought it down yet, within half a second after the last shot.
 * **Where:** The numbers are in `game/sim/weapons.cpp`, and `game/tests/rules_tests.cpp` holds them.
@@ -81,8 +81,8 @@ Asked for by Eran on 2026-12-26: several reloads for every weapon, a routine one
 * **Three each:** a calm one, and two fast ones that take turns and are equally long. The same fast one never comes three times in a row, and everybody sees and hears the same.
 * **When:** the game chooses, as soldiers are taught to: calm in a lull, fast in a fight. A Hunter is in one for 4 seconds after they hit a Prop or a decoy, while a flash blinds them and 4 seconds longer, for a moment after they fired half a magazine or more in one go, and all through the Final Frenzy. A few test shots at something suspicious are no fight.
 * **No help for Hunters:** it never depends on a Prop that only the game knows about, because a fast reload would give it away.
-* **Two modes each:** with a round in the chamber only the magazine changes. An empty gun is made ready to fire as well: on the M4A1-S and the Desert Eagle the hand strikes the catch, and the bolt or slide is seen and heard running home. The AK-47 and the MP5 are cocked by their handle.
-* **Seconds, calm and fast:** with a round in the chamber MP5 2.15 and 1.5, M4A1-S 2.0 and 1.4, AK-47 2.12 and 1.5, Desert Eagle 1.6 and 1.1. Empty MP5 3.1 and 2.2, M4A1-S 2.7 and 1.9, AK-47 2.9 and 2.1, Desert Eagle 2.25 and 1.6. Remington 870, for each shell, 0.55 and 0.4.
+* **Two modes each:** with a round in the chamber only the magazine changes. An empty gun is made ready to fire as well: on the M4A1-S, the Desert Eagle and the Glock-18 the hand strikes the catch, and the bolt or slide is seen and heard running home. The AK-47 and the MP5 are cocked by their handle.
+* **Seconds, calm and fast:** with a round in the chamber MP5 2.15 and 1.5, M4A1-S 2.0 and 1.4, AK-47 2.12 and 1.5, Desert Eagle 1.6 and 1.1, Glock-18 1.6 and 1.1. Empty MP5 3.1 and 2.2, M4A1-S 2.7 and 1.9, AK-47 2.9 and 2.1, Desert Eagle 2.25 and 1.6, Glock-18 2.25 and 1.6. Remington 870, for each shell, 0.55 and 0.4.
 
 ### B. *CS2*-Level Gunplay & Viewmodel Polish
 * **Dedicated First-Person Inspect (`F` / D-Pad):** Every weapon and melee tool features bespoke, fluid **inspect animations**—tilting the receiver into the sunlight, spinning the blade/hammer, pulling back slightly on the bolt/slide, and letting **light roll dynamically across metallic engravings and painted art**.

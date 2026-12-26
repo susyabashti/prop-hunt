@@ -41,6 +41,7 @@ const Muzzle kMuzzles[] = {
     {"ak-47", 0.074f, 5, 0.165f, 0.88f, 1.0f, 11.f, 0.70f, 5, PieceShape::kRifleCase, 0.0079f, 0.055f},
     {"remington-870", 0.105f, 9, 0.400f, 0.85f, 1.0f, 15.f, 1.70f, 14, PieceShape::kShotshell, 0.0084f, 0.026f},
     {"desert-eagle", 0.100f, 6, 0.230f, 0.80f, 0.9f, 13.f, 1.10f, 6, PieceShape::kPistolCase, 0.0127f, 0.050f},
+    {"glock-18", 0.045f, 3, 0.070f, 0.70f, 0.6f, 5.5f, 0.45f, 2, PieceShape::kSmallCase, 0.0090f, 0.034f},
 };
 const Muzzle* muzzle_of(int weapon) {
     if (weapon < 0 || size_t(weapon) >= weapon_table().size()) return nullptr;

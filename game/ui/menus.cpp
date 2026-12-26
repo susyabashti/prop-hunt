@@ -644,7 +644,7 @@ void Interface::skins() {
     std::vector<std::string_view> tabs = {"All"};
     for (const Weapon& w : weapons) tabs.push_back(!std::strcmp(w.id, "mallet") ? "Mallet" : w.name);
     // The order players look for them in: rifles first.
-    static const char* const order[] = {"ak-47", "m4a1-s", "mp5", "remington-870", "desert-eagle", "karambit", "mallet"};
+    static const char* const order[] = {"ak-47", "m4a1-s", "mp5", "remington-870", "desert-eagle", "glock-18", "karambit", "mallet"};
     std::vector<std::string_view> shown = {"All"};
     std::vector<int> filter = {0};
     for (const char* id : order)

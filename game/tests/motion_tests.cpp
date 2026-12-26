@@ -85,7 +85,7 @@ struct Smoothness {
     }
 };
 
-const char* const kIds[] = {"mp5", "m4a1-s", "ak-47", "remington-870", "desert-eagle", "karambit", "mallet"};
+const char* const kIds[] = {"mp5", "m4a1-s", "ak-47", "remington-870", "desert-eagle", "glock-18", "karambit", "mallet"};
 
 // Whoever stands still moves all the same, but the feet stay where they are.
 void standing_is_alive(const Hunter& who) {
@@ -207,7 +207,7 @@ void turning_takes_steps(const Hunter& who) {
 
 // Aiming, the barrel points where the Hunter looks, and the eye is behind it.
 void aim_follows_the_look(const Hunter& who) {
-    for (const char* weapon : {"mp5", "m4a1-s", "ak-47", "remington-870", "desert-eagle"})
+    for (const char* weapon : {"mp5", "m4a1-s", "ak-47", "remington-870", "desert-eagle", "glock-18"})
         for (float pitch : {-80.f, -55.f, -20.f, 0.f, 30.f, 60.f, 80.f})
             for (float speed : {0.f, 3.f}) {
                 Stage s(who, weapon);
@@ -606,7 +606,7 @@ void reloads_follow_the_figure(const Hunter& who) {
 
 // Others see the magazine or shell leave the weapon and come back in the hand, and the action work, too.
 void weapons_work_visibly(const Hunter& who) {
-    for (const char* weapon : {"mp5", "m4a1-s", "ak-47", "remington-870", "desert-eagle"}) {
+    for (const char* weapon : {"mp5", "m4a1-s", "ak-47", "remington-870", "desert-eagle", "glock-18"}) {
         const Weapon& rules = weapon_table()[size_t(find_weapon(weapon))];
         const auto out = [](const Stage& s, size_t part) { return length(s.motion.gear()[part].move); };
         for (int kind = 0; kind < 6; ++kind) {
@@ -654,7 +654,7 @@ void weapons_work_visibly(const Hunter& who) {
         CHECK(std::string(weapon) == "mp5" ? back == 0 : back > 0.03f, "%s: the action of the %s moves %.0f mm with a shot", who.id.c_str(), weapon, double(back * 1000));
         CHECK(out(s, 1) == 0, "%s: the %s stays open after a shot", who.id.c_str(), weapon);
         // The last one leaves the bolt or slide of these open, until the reload closes it.
-        const bool opens = std::string(weapon) == "m4a1-s" || std::string(weapon) == "desert-eagle";
+        const bool opens = std::string(weapon) == "m4a1-s" || std::string(weapon) == "desert-eagle" || std::string(weapon) == "glock-18";
         s.act(What::kShot), s.f.empty = true, s.f.aiming = false;
         s.run(1);
         CHECK((out(s, 1) > 0.02f) == opens, "%s: the %s stands %.0f mm open when it is empty", who.id.c_str(), weapon, double(out(s, 1) * 1000));
@@ -685,7 +685,7 @@ void shells_follow_the_first(const Hunter& who) {
 
 // The old magazine leaves the hand once, as fast as the hand moved it, and none is seen until they have the next one.
 void magazines_leave_the_hand(const Hunter& who) {
-    for (const char* weapon : {"mp5", "m4a1-s", "ak-47", "desert-eagle"}) {
+    for (const char* weapon : {"mp5", "m4a1-s", "ak-47", "desert-eagle", "glock-18"}) {
         const Weapon& rules = weapon_table()[size_t(find_weapon(weapon))];
         for (int kind = 0; kind < 6; ++kind) {
             const bool empty = kind % 2 == 1;
