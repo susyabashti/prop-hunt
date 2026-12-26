@@ -1,7 +1,7 @@
 """What hands do with a weapon: magazines, bolts, slides, pumps and triggers.
 
 Every one is cut from a recording of a real weapon in somebody's hands, made with the microphone right next to it.
-Most are the very same weapon: a real AK-47, an AR-15, which has the bolt, magazine and catches of the M4A1-S, and a copy
+Most are the very same weapon: a real AK-47, an AR-15, which is what the M4A1-S and the Radian Model 1 are, and a copy
 of the Remington 870. The MP5's come from another 9 mm submachine gun, and the Desert Eagle's from a .45 pistol.
 
 Each move has one moment that matters: the magazine catches, the bolt hits home. It is written down here for every
@@ -73,17 +73,26 @@ MOVES = {
         "switch": [(COLT + "30", 0.640, 0.671, 0.780)],
     },
 }
+# The same rifle in other clothes, so the same AR-15, but with its bolt let go in other recordings of it.
+MOVES["radian-model-1"] = {
+    **MOVES["m4a1-s"],
+    "bolt-back": [(AR + "14", 0.440, 0.561, 0.680), (AR + "15", 0.235, 0.321, 0.420)],
+    "bolt-home": [(AR + "7", 0.362, 0.383, 0.520), (AR + "13", 1.215, 1.244, 1.380), (AR + "15", 0.498, 0.521, 0.660)],
+    "switch": [(AR + "20", 0.350, 0.370, 0.480)],
+    "selector": [(AR + "19", 0.306, 0.328, 0.440), (AR + "20", 0.350, 0.370, 0.480), (AR + "19", 1.078, 1.097, 1.210)],
+}
 # A heavier gun than the one that was recorded sounds a little lower, a lighter one a little higher.
-SIZE = {"mp5": 1.10, "desert-eagle": 0.90}
+SIZE = {"mp5": 1.10, "desert-eagle": 0.90, "radian-model-1": 1.04}
 TITLES = {
     "magazine-release": "magazine catch", "magazine-out": "magazine out", "magazine-hook": "magazine finds its place", "magazine-in": "magazine seats",
     "magazine-tug": "magazine tugged", "bolt-back": "bolt pulled back", "bolt-lock": "bolt locked back", "bolt-slap": "handle slapped down",
     "bolt-release": "bolt catch hit", "bolt-home": "bolt slams home", "slide-back": "slide back", "slide-home": "slide home", "pump-back": "pump back",
-    "pump-home": "pump home", "shell-port": "shell at the opening", "shell-in": "shell pushed in", "shell-chamber": "shell dropped into the chamber", "dry": "empty click"}
-QUIET = {"dry": -23, "magazine-release": -23, "magazine-hook": -23, "magazine-tug": -26, "magazine-out": -21, "shell-port": -25, "shell-in": -21, "shell-chamber": -21}
+    "pump-home": "pump home", "shell-port": "shell at the opening", "shell-in": "shell pushed in", "shell-chamber": "shell dropped into the chamber", "dry": "empty click",
+    "selector": "lever for single shots or full auto"}
+QUIET = {"dry": -23, "magazine-release": -23, "magazine-hook": -23, "magazine-tug": -26, "magazine-out": -21, "shell-port": -25, "shell-in": -21, "shell-chamber": -21, "selector": -21}
 # The bolt or slide that slams shut ends every reload, so it is the loudest thing in it.
-SHUTS = {("m4a1-s", "bolt-home"), ("mp5", "bolt-home"), ("ak-47", "bolt-home"), ("desert-eagle", "slide-home")}
-OPENS = {("m4a1-s", "bolt-back"), ("mp5", "bolt-back"), ("ak-47", "bolt-back"), ("desert-eagle", "slide-back")}
+SHUTS = {("m4a1-s", "bolt-home"), ("radian-model-1", "bolt-home"), ("mp5", "bolt-home"), ("ak-47", "bolt-home"), ("desert-eagle", "slide-home")}
+OPENS = {("m4a1-s", "bolt-back"), ("radian-model-1", "bolt-back"), ("mp5", "bolt-back"), ("ak-47", "bolt-back"), ("desert-eagle", "slide-back")}
 # Let go from locked back, the bolt or slide runs home on its rails. For every variant: a recording of that steel sliding,
 # where it begins, how fast it is played, and which hand lets it go.
 RUNS = {
@@ -91,6 +100,7 @@ RUNS = {
     "mp5": ("bolt-run", "handle slapped down, the bolt runs home", "bolt-slap", "bolt-home", [(SWEDISH + "2", 0.625, 1.05), (SWEDISH + "2", 0.610, 1.12), (SWEDISH + "2", 0.632, 1.0)]),
     "desert-eagle": ("slide-run", "slide catch pressed, the slide runs home", None, "slide-home", [(COLT + "7", 0.196, 0.90), (COLT + "8", 0.396, 0.90), (COLT + "7", 1.042, 0.86)]),
 }
+RUNS["radian-model-1"] = RUNS["m4a1-s"]
 RUN = 0.10                                          # From the click to the slam. A real one takes half of that, too short for an ear to follow.
 THRICE = ("pump-back", "pump-home", "shell-in")      # Heard so often that two variants would be noticed.
 
@@ -166,7 +176,7 @@ def drawn(g, i):
                  (0.34, cloth(i + 1, 0.25), 0.25), (0.42 - at, x, 0.50))
 
 
-for _g, _name in (("mp5", "MP5"), ("m4a1-s", "M4A1-S"), ("ak-47", "AK-47"), ("remington-870", "Remington 870"), ("desert-eagle", "Desert Eagle")):
+for _g, _name in (("mp5", "MP5"), ("m4a1-s", "M4A1-S"), ("ak-47", "AK-47"), ("remington-870", "Remington 870"), ("desert-eagle", "Desert Eagle"), ("radian-model-1", "Radian Model 1")):
     for _m, _takes in MOVES[_g].items():
         if _m == "switch":                       # Only heard as part of other sounds.
             continue

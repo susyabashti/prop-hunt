@@ -14,6 +14,7 @@ The AK-47 is a real AK-47, with an SKS, which fires the same cartridge, in the f
 and the bolt of an AR-15. The Remington 870 is a copy of it close by, and a real 870 and another 12 gauge further off.
 Nobody has published free recordings of an MP5 or a Desert Eagle. The MP5 is a submachine gun and an H&K pistol, both
 for the same 9 mm cartridge. The Desert Eagle is a .45 pistol close by, with a .45-70 rifle for its size.
+The Radian Model 1 is an AR-15 in every sense: a real one close by, and another with a 16 inch barrel in the field.
 """
 import numpy as np
 from scipy import ndimage
@@ -57,6 +58,10 @@ GUNS = {
         name="Desert Eagle", loud=-6.5, far=105,
         close=[(("1911/A_35", "1911/A_37", None), 2), (("1911/A_36", "1911/A_38", "1911/A_42"), 2)],
         open=field("11-oh_farm-marlin_1895", "1HZ5gY2x9qyy", "b8pfDHtboKB8", (2, 0, 1, 8)), speed=1.04),
+    "radian-model-1": dict(
+        name="Radian Model 1", loud=-7.0, far=110,
+        close=[(("AR-15/D_27", "AR-15/D_28", "AR-15/D_31"), 3), (("AR-15/D_29", "AR-15/D_30", "AR-15/D_32"), 2)],
+        open=field("12-oh_farm-spike_m4_556", "TcUw0m_Y2pBD", "_D30t3lA_dYO", (10, 14, 17, 12, 2, 1)), speed=1.0),
 }
 
 

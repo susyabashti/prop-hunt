@@ -48,7 +48,7 @@ const Sounding& sounding(int weapon) {
                 rush.loaded = rush.empty = {{"hurry", 0.02f, 0.7f}, {"magazine-release", 0.19f}, {"magazine-out", 0.26f}, {"hurry", 0.32f}, {"pouch", 0.61f, 0.5f}, {"magazine-hook", 0.94f, 0.6f}, {"magazine-in", 1.03f}, {"slap", 1.03f}};
                 add(rush.loaded, {{"grab", 1.32f}, {"shoulder", 1.37f, 0.5f}});
                 add(rush.empty, {{"bolt-back", 1.54f}, {"bolt-home", 1.65f}, {"grab", 1.98f}, {"shoulder", 2.03f, 0.5f}});
-            } else if (id == "m4a1-s") {
+            } else if (id == "m4a1-s" || id == "radian-model-1") {     // The same rifle in other clothes.
                 calm.loaded = {{"magazine-release", 0.235f}, {"magazine-out", 0.33f}, {"pouch", 0.76f, 0.5f}, {"magazine-hook", 1.24f, 0.6f}, {"magazine-in", 1.36f}, {"magazine-tug", 1.49f}, {"grab", 1.82f}, {"shoulder", 1.87f, 0.5f}};
                 // The bolt stands open. The palm strikes the catch and it runs home.
                 calm.empty = {{"magazine-release", 0.515f}, {"magazine-out", 0.61f}, {"pouch", 1.04f, 0.5f}, {"magazine-hook", 1.52f, 0.6f}, {"magazine-in", 1.64f}, {"magazine-tug", 1.77f}, {"bolt-run", 2.18f}, {"grab", 2.56f}, {"shoulder", 2.62f, 0.5f}};

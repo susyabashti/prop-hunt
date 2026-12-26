@@ -58,6 +58,8 @@ GUNS = {
                       "Real recordings: a Remington 870 fired two metres away, a copy of it close up, another 12 gauge across a field, and the copy's own pump and shells."),
     "desert-eagle": ("Desert Eagle", "Far bigger than a pistol should be, with a heavy slide.",
                      "Real recordings: a .45 pistol close up, a big .45-70 rifle across a field for its size, and the pistol's own slide and magazine. Nobody I found has published a free recording of a Desert Eagle."),
+    "radian-model-1": ("Radian Model 1", "The M4A1-S without its silencer: a dry, hard crack that rolls away over the fields.",
+                       "Real recordings: two AR-15 rifles, which is what this one is. One close up with its bolt, magazine and lever, one with a 16 inch barrel in an open field."),
 }
 # What was recorded on the range in the game.
 SCENES = [("one-outside", "One shot, outside"), ("burst-outside", "Several shots, outside"), ("one-inside", "One shot, in a room"), ("burst-inside", "Several shots, in a room"),
