@@ -15,7 +15,7 @@ const slider = (name, max, step, value, run) => {
 };
 const WEAR_TRACK = 'linear-gradient(90deg,#ffe9b8 0 7%,#eec98a 7% 15%,#c08e5c 15% 45%,#7c5540 45%)';
 
-const MOVES = [['fire', 'Fire'], ['reload', 'Reload'], ['empty', 'Empty reload'], ['inspect', 'Inspect'], ['draw', 'Draw']], KEYS = { r: 'reload', e: 'empty', f: 'inspect', q: 'draw' };
+const MOVES = [['fire', 'Fire'], ['reload', 'Reload'], ['empty', 'Empty reload'], ['inspect', 'Inspect'], ['draw', 'Draw'], ['sprint', 'Sprint'], ['slide', 'Slide']], KEYS = { r: 'reload', e: 'empty', f: 'inspect', q: 'draw', s: 'sprint', c: 'slide' };
 const hunter = id => HUNTERS.find(h => h.id === id), glove = id => GLOVES.find(g => g.id === id) || GLOVE_CUTS.find(c => c.id === id), melee = w => w.slot === 'Melee';
 const LOADS = ['reload', 'empty'];
 // Buttons for the moves. Holding Fire keeps an automatic weapon firing.
@@ -70,6 +70,16 @@ function show(change) {
   three.append(wear, light, sun); $('panel').append(one, two, three); show({});
 }
 const toBench = change => { show(change); bench.hold(true); bench.onhold(true); $('bench').scrollIntoView(); };
+
+// ---- running and sliding
+{
+  const w = weapon('m4a1-s'), h = hunter('gatecrasher'), el = make('article', 'item'), box = make('div', 'stage plaza held'), info = make('div', 'info', `<div><h3>What you see yourself</h3></div><p>Press Sprint or Slide, and pick any weapon. Slow motion shows each part of it.</p><dl><div><dt>Muzzle up</dt><dd>New: the second way to run with a long gun. It stands upright in the right hand beside the head, with the first finger off the trigger, and the left arm swings.</dd></div><div><dt>Muzzle down</dt><dd>The first way, across the chest in both hands. In a match each sprint picks one of the two, never the same one three times in a row.</dd></div><div><dt>Small weapons</dt><dd>With the pistol, the knife and the mallet both arms swing.</dd></div><div><dt>Slide</dt><dd>The weapon floats up while you fall and sinks as the hip lands. The left hand goes to the ground. Out of the run with the muzzle up, the weapon comes straight down into the slide and straight up again.</dd></div><div><dt>In the game</dt><dd>Aiming, shooting or reloading in a slide brings the left hand back to the weapon within a fifth of a second.</dd></div></dl>`);
+  const s = new Stage(box, { weapon: w, finish: finish('shard'), hunter: h, gloves: h.own }, { still: shot('hands-m4a1-s'), held: true }), over = make('div', 'over'), row = make('div', 'chips');
+  const slow = button('Slow motion', b => { s.rate = s.rate < 1 ? 1 : .3; b.setAttribute('aria-pressed', s.rate < 1); }, false); s.high = true;
+  const up = button('Muzzle up', b => { s.high = !s.high; b.setAttribute('aria-pressed', s.high); s.play('sprint'); }, true); over.append(...moves(s).filter(b => ['sprint', 'slide'].includes(b.move)), up, slow); box.append(over);
+  const picks = WEAPONS.map((x, k) => button(x.name, async () => { press(picks, k); up.hidden = melee(x) || x.id === 'desert-eagle'; await s.set({ weapon: x, finish: FINISHES.find(f => f.on === x.id) || null }); s.play('slide'); }, x === w)); row.append(...picks);
+  info.append(review('running', 'Running and sliding', 'What should change? Name the weapon if it is just one.')); const left = make('div', 'picks'); left.append(box, row); el.append(left, info); $('running-items').append(el);
+}
 
 // ---- weapons
 const HELD_BY = { mp5: 'nonna', 'm4a1-s': 'tinker', 'ak-47': 'harbormaster', 'remington-870': 'marshal', 'desert-eagle': 'detective', karambit: 'lookout', mallet: 'strongman' };

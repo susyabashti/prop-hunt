@@ -13,6 +13,7 @@
 #include "assets/model.h"
 #include "core/quat.h"
 #include "net/client.h"
+#include "play/sprints.h"
 
 namespace ph {
 
@@ -42,6 +43,8 @@ public:
 
     // Something this Hunter did. Call it before the update of the frame that shows it.
     void act(const Event& event);
+    // Always sprint in this way with a long weapon.
+    void sprint_like(Sprint way) { sprints_.like = way; }
     // Once a frame while they can be seen.
     void update(const Client::Figure& figure, float seconds, const Ground& ground = {});
     // They went out of sight. The next update shows them as they are by then, without blending.
@@ -78,7 +81,23 @@ private:
         bool backwards = false;
         float back = 0;
         float moving = 0, sprinting = 0;
+        float raised = 0;          // How far the weapon is up beside the head.
+        bool raise = false;        // That is where it goes in this sprint.
+        bool reaching = false;     // The left hand is on its way to the weapon or from it,
+        std::array<Quat, 3> left_arm;  // and this is how the arm was bent a frame ago.
         float swinging = 0;        // How far the arms have given up the stance for the stride.
+
+        bool sliding = false;
+        float slide = 0;           // How much of them is in the slide,
+        float slide_arms = 0;      // and of their arms, which are slower.
+        float slide_for = 0;       // Seconds since they went down.
+        float slid = 0;            // Metres on the ground so far.
+        float risen = -1;          // Metres since they began to get up, or negative,
+        float rising_for = 0;      // and seconds.
+        int pushed = 0;            // The side of the foot that pushed off.
+        float both_hands = 0;      // How far they need both hands for a reload, or to draw.
+        float slide_way = 0;       // Where the hips point, to the left of where they look.
+        float slope = 0;           // Of the ground they slide on, along the way. Up is positive.
 
         float air = 0, air_for = 0, landed_for = 10, landed_hard = 0, falling = 0;
         bool jumped = false;
@@ -103,12 +122,15 @@ private:
     void start(Doing what, float blend_seconds, float from = 0);
     void follow(const Client::Figure& f, float seconds);
     HunterPose legs_and_body(const Client::Figure& f, float seconds);
+    void slide(const Client::Figure& f, float seconds);
+    void lie_down(HunterPose& body) const;
     HunterPose hold(const Client::Figure& f, const HunterPose& body, float seconds);
     void put_together(const Client::Figure& f, HunterPose body, const HunterPose& arms, float seconds, const Ground& ground);
     void face(float seconds);
     float roll();
 
     std::shared_ptr<const HunterMoves> moves_;
+    Sprints sprints_;
     State now_;
     Stance stance_;
     float4x4 weapon_place_;

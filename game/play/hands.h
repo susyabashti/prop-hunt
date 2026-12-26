@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "anim/clip.h"
+#include "play/carry.h"
 #include "play/let_go.h"
 #include "render/view.h"
 #include "scene/puppet.h"
@@ -43,6 +44,10 @@ public:
     // as `magazine-out`, for sounds and effects. `moved` carries the hands off the place they are posed for, in the
     // camera's own space.
     const std::vector<const ClipEvent*>& update(Scene& scene, const CameraPose& camera, float seconds, const float4x4& moved = float4x4());
+
+    // Running and sliding, before update(). Weapons without clips for it stay where they are.
+    void go(const Going& now, float seconds);
+    bool carried() const { return carry_.any(); }
 
     // Whether the last update let go of the old magazine. A clip says so with `magazine-drop`, and until `pouch`, when the
     // next one is in the hand, it is no longer to be seen here. Its place is seen from the camera.
@@ -85,6 +90,7 @@ private:
     uint32_t puppet_;
     float4x4 moved_;
     ClipPlayer player_;
+    Carry carry_;
     std::vector<const ClipEvent*> events_;
     bool ready_ = true;
     bool without_ = false, dropped_ = false;  // The old magazine is gone, and it went in the last update.

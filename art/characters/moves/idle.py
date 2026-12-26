@@ -1,9 +1,12 @@
 """Give a finished model the way that Hunter stands, with blinks, in place of the clips it has: python moves/idle.py <model.glb>"""
 import json
 import struct
+import os
 import sys
 
 import numpy as np
+
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import gltf
 import stand

@@ -64,7 +64,7 @@ def shirt(H, B, body, bodies):
     arm = W[:, [n[k] for k in ("upperarm_l", "upperarm_r", "lowerarm_l", "lowerarm_r")]].sum(1)
     low = step(w[2] + 0.12, w[2] + 0.02, x[:, 2]) * (1 - arm)
     flat = c.relax(x, F, 45, 0.6)
-    ease = 0.010 + 0.014 * arm + 0.016 * (1 - arm) * step(neck[2] - 0.05, neck[2] - 0.22, x[:, 2]) * (1 - low)
+    ease = 0.010 + 0.018 * arm + 0.016 * (1 - arm) * step(neck[2] - 0.05, neck[2] - 0.22, x[:, 2]) * (1 - low)
     a_ = c.relax(flat + c.normals(flat, F) * ease[:, None], F, 25, 0.6)
     y, F2 = c.even(c.clear(a_, body, 0.005), F, 7600, "shirt")
     x, W, arm = c.carry(a_, y, x, W, arm)
@@ -99,7 +99,7 @@ def trousers(H, B, body, bodies):
     x = c.hem(x, F)
     flat = c.relax(x, F, 60, 0.6)
     z_ = x[:, 2]
-    ease = 0.007 + 0.013 * step(w[2] - 0.08, w[2] - 0.28, z_) + 0.006 * step(knee + 0.05, 0.30, z_)
+    ease = 0.008 + 0.017 * step(w[2] - 0.08, w[2] - 0.28, z_) + 0.010 * step(knee + 0.20, knee, z_)
     y = c.clear(c.relax(flat + c.normals(flat, F) * ease[:, None], F, 30, 0.6), body, 0.004)
     z, F2 = c.even(y, F, 6800, "trousers")
     x, W = c.carry(y, z, x, W)

@@ -103,6 +103,7 @@ void Server::keep_bots() {
 Input Server::input_for(int player) {
     const Player& p = match_.players()[size_t(player)];
     if (!p.present) return {};
+    if (Input told; p.bot && director_ && director_(match_, player, told)) return told;
     if (p.bot) return bots_[size_t(player)] ? bots_[size_t(player)]->think(match_, player) : Input{};
     Seat& s = seats_[size_t(player)];
     if (!s.here) {

@@ -5,6 +5,7 @@
 #include <array>
 #include <future>
 #include <memory>
+#include <optional>
 #include <unordered_map>
 
 #include "play/cloth_brushes.h"
@@ -48,10 +49,13 @@ public:
     std::vector<Clutter::Knock> take_knocks() { return clutter_->take_knocks(); }
     const Clutter& clutter() const { return *clutter_; }
 
+    std::optional<CameraPose> look_from;  // For films: the picture is taken from here, whoever you are.
+    void sprint_like(Sprint way);  // Also for films: how everyone runs with a long weapon.
     // From the settings.
     float field_of_view = 80;      // In degrees from left to right.
     float shake = 0;               // How hard the camera shakes, 0 to 1.
     bool soften_flashes = false;
+    bool reduce_motion = false;    // The view does not tip over in a slide.
 
 private:
     // How something meets the ground, judged only from where it is on screen.
@@ -78,7 +82,7 @@ private:
     void show_objects(Scene& scene, const Session& session, float seconds);
     void show(Scene& scene, const Session& session, uint16_t id, int form, const Pose& pose, float seconds);
     void show_barrels(const Session& session, float seconds);
-    void touch_ground(const Session& session, Footing& f, float3 foot, float radius, float weight, float seconds);
+    void touch_ground(const Session& session, Footing& f, float3 foot, float radius, float weight, float seconds, bool slides = false);
     void act_out(const Session& session);
     void shot(const Session& session, const Event& e);
     void dress(Scene& scene, const Session& session, const ShownInFull& in_full);

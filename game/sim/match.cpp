@@ -133,6 +133,15 @@ void Match::remove_object(uint16_t id) {
     objects_.erase(std::remove_if(objects_.begin(), objects_.end(), [&](const Object& o) { return o.id == id; }), objects_.end());
 }
 
+void Match::clear_path(float3 from, float3 to, float wide) {
+    const float3 way = to - from;
+    std::erase_if(objects_, [&](const Object& o) {
+        const float along = saturate(dot(o.pose.position - from, way) / dot(way, way));
+        const float3 size = form_table()[o.form].size, off = o.pose.position - from - way * along;
+        return o.kind == Object::Kind::kLoose && length(float2(off.x, off.z)) < wide + 0.5f * max(size.x, size.z);
+    });
+}
+
 // Moves living Props' objects to where their players are, and tells the solids about everything.
 void Match::copy_bodies() {
     for (Object& o : objects_)

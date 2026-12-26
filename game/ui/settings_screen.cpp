@@ -166,7 +166,7 @@ void Interface::controls_page() {
         next("Primary, sidearm, melee", {A::kPrimary, A::kSidearm, A::kMelee});
         next("Next weapon", {A::kNextWeapon});
         next("Jump", {A::kJump});
-        next("Run", {A::kSprint});
+        next("Run, and slide out of it", {A::kSprint, A::kSlide});
         next("Talk to your team", {A::kTalk}, {}, {}, false);
     } else {
         next("Walk", {A::kForward, A::kLeft, A::kBack, A::kRight}, {}, "Left stick");

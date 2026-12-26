@@ -63,12 +63,15 @@ def image(name, a, srgb=False):
     return im
 
 
-def head(H, res=2048, B=None, arms=(0.23, 1.02), **look):
-    o, used, P, N, mask = headmesh.maps(H, res, B, arms)
+def head(H, res=2048, B=None, arms=(0.23, 1.02), body=None, **look):
+    """body: the bare skin of the body (bare.Skin), when no collar hides where the head ends."""
+    o, used, P, N, mask = headmesh.maps(H, res, B, arms, body)
     s = skinpaint.paint(P, N, mask, eyes=(H.joint("l-eye") + H.joint("r-eye")) / 2, balls=[H.joint(f"{s}-eye") for s in "lr"], **look)
     n = N - tex.gradient(P, s["height"], mask)
     n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-6)
-    x, nr = limit(o)
+    limit(o)
+    if body is not None:
+        body.fit(o, used)
     Nl, Tl, sg, m2 = frame_maps(o, res)
     t = skinpaint.tangents(Nl, Tl, sg, n)
     t /= np.maximum(np.linalg.norm(t, axis=-1, keepdims=True), 1e-6)

@@ -21,15 +21,20 @@ def pieces():
     n = {k: i for i, k in enumerate(names)}
     waist, neck = B["pelvis"][1], B["neck_01"][1]
     shirt, jeans, vest, scarf, hat, boots, gloves, belt = (where.load("marshal", k) for k in ("shirt", "jeans", "vest", "scarf", "hat", "boots", "gloves", "belt"))
-    vest = {**vest, "W": sew.stiff(vest["W"], names)}
+    # the belt is rigid, so what it holds goes with the hips
+    held = lambda q, W, off, on: W + step(waist[2] + off, waist[2] + on, q["x"][:, 2:]) * (np.eye(len(names))[n["pelvis"]] - W)
+    vest = {**vest, "x": under_belt(vest["x"], vest["F"], belt, waist[2] + 0.10)}
+    vest = {**vest, "W": held(vest, sew.stiff(vest["W"], names), 0.14, 0.05)}
     out = []
 
     # ---- neckerchief first: the shirt has to stay under it
-    x, F = scarf["x"], scarf["F"]
-    x, _ = fit.tuck(x, F, vest, 0.0045, 0.05)
+    x, F = seated(scarf, vest, np.array([0, neck[1] - 0.018])), scarf["F"]
+    front = np.abs(scarf["theta"] - np.pi) > np.radians(100)  # the rest already lies as it should
+    x, _ = fit.tuck(x, F, vest, 0.0045, 0.05, front)
     edge = cKDTree(vest["x"][c.border(vest["F"], len(vest["x"])) > 0]).query(x)[0]
     x = c.relax(x, F, 12, 0.5, hold=step(0.010, 0.024, edge))  # no torn step where it slips under the leather
-    x, k = fit.tuck(x, F, vest, 0.0045, 0.05)
+    x, _ = fit.tuck(x, F, vest, 0.0045, 0.05, front)
+    k = fit.tuck(x, F, vest, 0.0045, 0.05)[1]
     F = F[~sew.hidden(F, (k > 0) & (edge > 0.018))]
     tied = c.compact(x, F, scarf["theta"], scarf["q"], scarf["rest"])
 
@@ -86,9 +91,9 @@ def pieces():
     bb = dict(x=boots["x"], F=boots["F"][up[boots["F"]].all(1)])
     x, k = fit.tuck(x, F, bb, 0.0045, 0.05)
     top = 0.335
-    hide = (x[:, 2] < top - 0.030) | (x[:, 2] > waist[2] + 0.022)
+    hide = (x[:, 2] < top - 0.030) | (x[:, 2] > waist[2] + 0.010)
     G = F[~sew.hidden(F, hide)]
-    x, G, W, rest = c.compact(x, G, jeans["W"], jeans["rest"])
+    x, G, W, rest = c.compact(x, G, held(jeans, jeans["W"], -0.085, -0.028), jeans["rest"])
     hj = a.hi(x, G, rest=rest, ridge=sew.ridges(x, G))
     y, T = a.lighter(x, G, 3400)
     m = y[T].mean(1)
@@ -111,7 +116,8 @@ def pieces():
     b = c.border(T, len(y)) > 0
     lab = a.tidy(lab, T)
     out.append(a.Piece("vest", y, T, hv, lab, p_vest, 1.15, W=wv))
-    e = sew.rim(y, T, N, 0.0045)
+    N = sew.blend(y, N, 0.012)  # at the sharp corner beside the neck too
+    e = sew.rim(y, T, N / np.linalg.norm(N, axis=1, keepdims=True), 0.0045)
     out.append(a.Piece("vest edge", *e, a.hi(e[0], e[1]), np.zeros(len(a.tris(e[1])), int), lambda t: p_edge(t), 0.7, W=sew.nearest(y, e[0], wv)[0]))
 
     # ---- neckerchief
@@ -224,6 +230,61 @@ def pieces():
     return H, B, out, [hand]
 
 
+def seated(scarf, vest, centre, deep=0.020):
+    """The neckerchief round the nape and over the shoulders goes on under the leather, so no gap opens between the two."""
+    turn = lambda p: np.arctan2(p[..., 0] - centre[0], p[..., 1] - centre[1])  # 0 at the nape
+    y = scarf["x"].reshape(-1, int((scarf["q"] == 0).sum()), 3).copy()
+    v, F = vest["x"], vest["F"]
+    rim = v[c.border(F, len(v)) > 0]
+    rim = rim[np.hypot(*(rim[:, :2] - centre).T) < 0.150]
+    rim = rim[rim[:, 2] > y[0, :, 2].max() - 0.075]
+    b = np.radians(np.arange(-116, 117, 2.0))
+    near = np.exp(-((turn(rim)[None] - b[:, None]) / 0.06) ** 2) + 1e-9
+    edge = near @ rim / near.sum(1, keepdims=True)
+    tree, N = cKDTree(v), c.normals(v, F)
+    goal = []
+    for p in edge:  # just under the neckline, then a step on under the leather, away from the edge
+        i = tree.query_ball_point(p, 0.030)
+        d = v[i].mean(0) - p
+        d /= np.linalg.norm(d)
+        n = N[i].mean(0)
+        n -= d * (n @ d)
+        n /= np.linalg.norm(n)
+        q = p + d * deep
+        j = tree.query(q, k=4)[1]
+        goal.append((p - n * 0.0065 - d * 0.001, q - n * ((q - v[j].mean(0)) @ n + 0.0065)))
+    goal = np.array(goal)
+    for _ in range(6):
+        goal[1:-1] = (goal[:-2] + 2 * goal[1:-1] + goal[2:]) / 4
+    first = int(len(y) * 0.40)  # the roll above stays as it fell
+    t = turn(y[-1])
+    under, end = (np.stack([np.interp(t, b, goal[:, j, k]) for k in range(3)], 1) for j in (0, 1))
+    s = np.linspace(0, 1, len(y) - first)[:, None, None]
+    way = np.where(s < 0.5, y[first] + (under - y[first]) * 2 * s, under + (end - under) * (2 * s - 1))
+    y[first:] += (way - y[first:]) * step(np.radians(116), np.radians(100), np.abs(t))[None, :, None]
+    y = y.reshape(-1, 3)
+    # where it dives under the leather, on top of the shoulder, it lies smooth
+    calm = np.interp(np.degrees(np.abs(turn(y))), [0, 80, 112, 128], [0.4, 1, 1, 0])
+    return c.relax(y, scarf["F"], 12, 0.5, hold=1 - calm)
+
+
+def under_belt(x, F, belt, start):
+    """The gun belt goes over the vest: from the height `start` down, bring the hem to the middle of the belt and hold it in."""
+    C, z = belt["C"], float(belt["z"])
+    turn = lambda p: np.mod(np.arctan2(p[:, 0] - C[0], -(p[:, 1] - C[1])), 2 * np.pi)
+    b = x[(c.border(F, len(x)) > 0) & (x[:, 2] < start)]
+    k = np.argsort(turn(b))
+    hem = np.interp(turn(x), turn(b)[k], b[k, 2], period=2 * np.pi)
+    low = np.clip((start - x[:, 2]) / (start - hem), 0, 1.2)
+    y = x.copy()
+    y[:, 2] = np.where(low > 0, start - low * (start - z), x[:, 2])
+    r = np.hypot(x[:, 0] - C[0], x[:, 1] - C[1])
+    most = np.interp(turn(x), belt["th"], belt["r"], period=2 * np.pi) - 0.002
+    held = r + step(z + 0.060, z + 0.024, y[:, 2]) * np.minimum(most - r, 0)
+    y[:, :2] = C + (x[:, :2] - C) * (held / r)[:, None]
+    return y
+
+
 def cartridge():
     v, f = sew.lathe([(0.0004, -0.0215), (0.0062, -0.0212), (0.0062, -0.0198), (0.0056, -0.0190), (0.0056, 0.0110), (0.0052, 0.0118), (0.0049, 0.0160), (0.0030, 0.0205), (0.0004, 0.0215)], 10)
     return v, f
@@ -269,7 +330,7 @@ def p_shirt(t):
 
 def p_jeans(t):
     Q = t.Q
-    t.seam = np.minimum(across(t, LEG_SIDE), np.where(t.P[:, 2] > 0.80, np.abs(t.P[:, 0]), 9))
+    t.seam = np.minimum(across(t, LEG_SIDE), np.where(t.P[:, 2] > 0.80, np.abs(t.P[:, 0]) / np.sqrt(np.clip(1 - t.N[:, 0] ** 2, 0.02, 1)), 9))
     x, y, z = Q.T
     rd = t.get("ridge")
     w = mc.stand_z
@@ -301,7 +362,7 @@ def p_jeans(t):
     d1 = np.where(fr, d1, 9)
     fly = st.smooth([(-0.040, top - 0.005), (-0.040, top - 0.095), (-0.028, top - 0.130), (-0.002, top - 0.142)])
     d2, s2 = st.line(np.stack([x, z], 1), fly)
-    d2 = np.where(fr, d2, 9)
+    d2 = np.where(t.N[:, 1] < -0.45, d2, 9)  # not on the inside of the thighs
     pk = [(0.040, top - 0.075), (0.128, top - 0.070), (0.124, top - 0.165), (0.082, top - 0.198), (0.044, top - 0.170), (0.040, top - 0.075)]
     d3, s3 = st.line(np.stack([ax, z], 1), pk)
     inside = (ax > 0.040) & (ax < 0.128) & (z < top - 0.072) & (z > top - 0.198 + 0.55 * np.abs(ax - 0.084))
@@ -367,7 +428,7 @@ def p_vest(t):
 def across(t, side):
     """Distance along the cloth to the line where front and back are sewn together."""
     d = t.P[:, 1] - np.interp(t.P[:, 2], *side)
-    return np.abs(d) / np.sqrt(np.clip(1 - t.N[:, 1] ** 2, 0.08, 1))
+    return np.abs(d) / np.sqrt(np.clip(1 - t.N[:, 1] ** 2, 0.02, 1))
 
 
 def p_edge(t, col="#5a3a26"):

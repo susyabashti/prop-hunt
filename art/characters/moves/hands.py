@@ -43,6 +43,15 @@ class Hold:
     def socket(self, name):
         return np.array(self.g["nodes"][self.at["socket-" + name]]["translation"], float)
 
+    def trigger(self):
+        """Where a finger lies on the trigger: on its front, a little below the middle."""
+        i = self.at["trigger"]
+        R, P = self.world(i, None, 0)
+        v = np.concatenate([gltf.numbers(self.g, self.blob, p["attributes"]["POSITION"]) for p in self.g["meshes"][self.g["nodes"][i]["mesh"]]["primitives"]]) @ R.T + P
+        v = v[np.abs(v[:, 0]) < 0.005]
+        y = v[:, 1].min() * 0.58 + v[:, 1].max() * 0.42
+        return np.array([0, y, v[np.abs(v[:, 1] - y) < 0.0025, 2].max()])
+
     def length(self, clip):
         return self.clips[clip][1]["length"]
 

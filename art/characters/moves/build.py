@@ -1,26 +1,33 @@
 """Make every movement of a Hunter: python moves/build.py <model.glb> <folder with the weapons> <moves.glb>"""
 import copy
+import os
 import sys
 
 import numpy as np
+
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import air
 import arms
 import gait
 import gltf
+import joints
 import show
+import slide
 import stand
 from body import FINGERS, Body
 from hands import Hold
+from where import hunter
 
 TRUNK = ["spine_01", "spine_02", "spine_03", "neck_01", "head"]
 ARM = {s: [f"{n}_{s}" for n in ("clavicle", "upperarm", "lowerarm", "hand", *(f"{f}_0{i}" for f in (*FINGERS, "thumb") for i in (1, 2, 3)))] for s in "lr"}
 LEGS = ["pelvis"] + [f"{n}_{s}" for s in "lr" for n in ("thigh", "calf", "foot", "ball")]
+HELPERS = joints.NAMES
 WHOLE = LEGS + TRUNK + [n for s in "lr" for n in ARM[s][:4]]
 
 
 def main(model, weapons, out, *only):
-    """only: clips to make, all if there are none. "show" makes the clips of show.py instead."""
+    """only: clips to make, all if there are none. "show" makes the clips of show.py instead, for all weapons or for those named after it."""
     b = Body(model)
     nodes = [{k: v for k, v in n.items() if k in ("name", "translation", "rotation", "children")} for n in b.g["nodes"] if "mesh" not in n]
     # Meshes stay in the model's own file.
@@ -43,38 +50,43 @@ def main(model, weapons, out, *only):
         w.clip(name, {(node[n], p): v for (n, p), v in b.tracks(poses, bones, info["length"], moves).items()}, info)
 
     who = nodes[root]["name"]
-    if only == ("show",):
-        only = ()
-        add("idle", *stand.idle(b, who), WHOLE + ["eye_l", "eye_r"] + ARM["l"][4:] + ARM["r"][4:], True)
-        for gun, kind in arms.KINDS.items():
-            g = arms.Weapon(b, Hold(f"{weapons}/{gun}.glb"), kind, lambda arms=False: stand.stand(b, arms=arms))
+    if only and only[0] == "show":
+        guns, only = only[1:] or tuple(arms.KINDS), ()
+        add("idle", *stand.idle(b, who), WHOLE + ["eye_l", "eye_r"] + ARM["l"][4:] + ARM["r"][4:] + HELPERS, True)
+        for gun in guns:
+            kind = arms.KINDS[gun]
+            g = arms.Weapon(b, Hold(f"{weapons}/{gun}.glb"), kind, lambda arms=False: stand.stand(b, arms=arms), f"{weapons}/carried/{gun}.glb")
             poses, info = stand.idle(b, who)
-            bones = WHOLE + ["eye_l", "eye_r"] + ARM["l"][4:] + ARM["r"][4:]
-            poses = show.together(b, poses, g.idle(stand.WAYS[who], stand.SECONDS)[0]) if kind == "long" else [g.in_hand(P) for P in poses]
+            bones = WHOLE + ["eye_l", "eye_r"] + ARM["l"][4:] + ARM["r"][4:] + HELPERS
+            poses = show.together(b, poses, g.idle(hunter(who).WAYS, stand.SECONDS, g.across)[0]) if kind == "long" else [g.in_hand(P) for P in poses]
             add(f"idle-{gun}", poses, info, bones, True)
             first = poses[0]
             add(f"picked-{gun}", *show.picked(b, who, lambda: copy.deepcopy(first)), bones, True)
         return w.save(out)
     everything = WHOLE + ["eye_l", "eye_r"] + ARM["l"][4:] + ARM["r"][4:]
     add("idle", *stand.idle(b, who), everything, True)
-    add("stand", [stand.stand(b, drop=0.022)] * 2, dict(length=1.0), everything, True)
+    n = stand.READY_SECONDS
+    add("stand", [stand.stance(b, arms=True, t=t) for t in np.linspace(0, n, 57)], dict(length=n), everything, True)
     for style in gait.STYLES:
         for way in gait.WAYS if style != "sprint" else ["forward"]:
             poses, info = gait.stride(b, style, way)
-            add(style if style == "sprint" else f"{style}-{way}", poses, info, WHOLE, True)
+            add(style if style == "sprint" else f"{style}-{way}", poses, info, WHOLE + ARM["l"][4:] + ARM["r"][4:], True)
     for name in ("jump", "reach", "fall", "land"):
         add(name, *getattr(air, name)(b), WHOLE + ARM["l"][4:] + ARM["r"][4:], True)
+    for name, poses, info in slide.clips(b):
+        add(name, poses, info, WHOLE + ARM["l"][4:] + ARM["r"][4:], True)
     both = TRUNK + ARM["l"] + ARM["r"]
     right = ["hand_r", *ARM["r"][4:]]
     still = lambda p: [p, p]
     over = lambda f, seconds, fps=30: [f(t) for t in np.linspace(0, seconds, max(2, round(seconds * fps) + 1))]
-    quiet = lambda arms=False: stand.stand(b, arms=arms, drop=0.022)
+    calm = {arms: stand.stance(b, arms=arms) for arms in (False, True)}
+    quiet = lambda arms=False: copy.deepcopy(calm[arms])
     n = 1.6
     add("dazzled", over(lambda t: arms.dazzled(b, quiet, t, n), n, 15), dict(length=n), TRUNK + ARM["l"])
     for gun, kind in arms.KINDS.items():
         if only and not any(gun in o for o in only):
             continue
-        g = arms.Weapon(b, Hold(f"{weapons}/{gun}.glb"), kind, quiet)
+        g = arms.Weapon(b, Hold(f"{weapons}/{gun}.glb"), kind, quiet, f"{weapons}/carried/{gun}.glb")
         blow = g.h.clips["fire"][1]
         if kind in ("knife", "mallet"):
             add(f"ready-{gun}", still(g.melee()), dict(length=1.0), both)
@@ -85,10 +97,12 @@ def main(model, weapons, out, *only):
             continue
         print(gun, "chest", g.blade, "hand back", round(g.slip, 3))
         add(f"ready-{gun}", still(g.ready()), dict(length=1.0), both)
-        add(f"carry-{gun}", [g.carry(p) for p in np.linspace(0, 1, 17)], dict(length=1.0), both)
+        add(f"carry-{gun}", [g.carry(p) for p in np.linspace(0, 1, 21)], dict(length=1.0), both)
+        add(f"slide-{gun}", over(g.slide, slide.DOWN, 60), dict(length=slide.DOWN), ARM["r"])
         if kind == "long":
-            add(f"low-{gun}", *g.idle(stand.WAYS[who], stand.SECONDS), ARM["l"] + ARM["r"])
-            add(f"sprint-{gun}", [g.sprint(p) for p in np.linspace(0, 1, 17)], dict(length=1.0), both)
+            add(f"low-{gun}", *g.idle(hunter(who).WAYS, stand.SECONDS), ARM["l"] + ARM["r"])
+            add(f"sprint-{gun}", [g.sprint(p) for p in np.linspace(0, 1, 21)], dict(length=1.0), both)
+            add(f"raised-{gun}", [g.raised(p) for p in np.linspace(0, 1, 21)], dict(length=1.0), both)
         else:
             add(f"grip-{gun}", still(g.in_hand(quiet(True))), dict(length=1.0), right)
         for p in (-80, -40, 0, 40, 80):

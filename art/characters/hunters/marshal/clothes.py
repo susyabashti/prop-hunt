@@ -47,7 +47,7 @@ def shirt(H, B, body, bodies):
     low = step(waist[2] + 0.10, waist[2] - 0.02, x[:, 2]) * (1 - arm)
     flat = c.relax(x, F, 40, 0.6)
     N = c.normals(flat, F)
-    ease = 0.010 + 0.012 * arm + 0.018 * (1 - arm) * step(neck[2] - 0.05, neck[2] - 0.22, x[:, 2]) * (1 - low)
+    ease = 0.010 + 0.017 * arm + 0.018 * (1 - arm) * step(neck[2] - 0.05, neck[2] - 0.22, x[:, 2]) * (1 - low)
     y = c.relax(flat + N * ease[:, None], F, 25, 0.6)
     y = c.clear(y, body, 0.005)
     y, F2 = c.even(y, F, 9000, "shirt")
@@ -64,7 +64,7 @@ def shirt(H, B, body, bodies):
     def longer(m, d):  # extra length down the body and along the sleeves makes the folds
         a = step(0.17, 0.22, np.abs(m[:, 0]))
         along = np.where(a > 0.5, np.abs(d[:, 0] * 0.55) + np.abs(d[:, 2] * 0.83), np.abs(d[:, 2])) ** 2
-        return 1 + (0.040 + 0.075 * a) * along + fit.lived(m, 0.07, 0.030, 1)
+        return 1 + (0.040 + 0.095 * a) * along + fit.lived(m, 0.07, 0.030, 1)
     z = pbd.drape(y, F, y, pin, bodies, scale=longer, steps=120, name="shirt", bend=0.10)
     if True:
         A, F = c.catmull(np.concatenate([z, y, pin[:, None], arm[:, None], W], 1), F)
@@ -85,17 +85,20 @@ def jeans(H, B, body, bodies):
     x, F, W = c.surface(H, 1, keep)
     x, F, W = c.compact(x, c.largest(F, len(x)), W)
     x = c.hem(x, F)
-    flat = c.relax(x, F, 60, 0.6)
+    flat = c.relax(x, F, 40, 0.6)
     N = c.normals(flat, F)
     knee = B["calf_l"][1][2]
-    ease = 0.006 + 0.010 * step(waist[2] - 0.10, waist[2] - 0.30, x[:, 2]) + 0.010 * step(knee + 0.05, 0.40, x[:, 2]) * step(0.30, 0.36, x[:, 2]) - 0.006 * step(0.34, 0.28, x[:, 2])
+    # a straight cut: close at the hips, a hand's width of room at the knee, full down to the boots, less where the legs meet
+    leg = step(waist[2] - 0.08, waist[2] - 0.24, x[:, 2])
+    inner = np.clip(-N[:, 0] * np.sign(x[:, 0]), 0, 1) * step(knee, waist[2] - 0.20, x[:, 2])
+    ease = 0.007 + (0.011 * leg + 0.010 * step(knee + 0.22, knee + 0.02, x[:, 2])) * (1 - 0.6 * inner) - 0.026 * step(0.40, 0.325, x[:, 2])
     y = c.relax(flat + N * ease[:, None], F, 30, 0.6)
     y = c.clear(y, body, 0.004)
     z, F2 = c.even(y, F, 6500, "jeans")
     x, W = c.carry(y, z, x, W)
     y, F = z, F2
-    pin = np.maximum(step(waist[2] + 0.005, waist[2] + 0.025, x[:, 2]), step(0.300, 0.270, x[:, 2]))  # held by the belt and inside the boots
-    longer = lambda m, d: 1 + (0.040 + 0.045 * step(waist[2] - 0.15, knee, m[:, 2]) + 0.070 * np.exp(-((m[:, 2] - 0.41) / 0.07) ** 2)) * d[:, 2] ** 2 + fit.lived(m, 0.075, 0.055, 2)
+    pin = np.maximum(step(waist[2] + 0.005, waist[2] + 0.025, x[:, 2]), step(0.335, 0.300, x[:, 2]))  # held by the belt and inside the boots
+    longer = lambda m, d: 1 + (0.045 + 0.050 * step(waist[2] - 0.15, knee, m[:, 2]) + 0.110 * np.exp(-((m[:, 2] - 0.41) / 0.07) ** 2)) * d[:, 2] ** 2 + fit.lived(m, 0.075, 0.055, 2)
     z = pbd.drape(y, F, y, pin, bodies, scale=longer, steps=120, name="jeans", bend=0.10)
     if True:
         A, F = c.catmull(np.concatenate([z, y, pin[:, None], W], 1), F)
@@ -143,7 +146,8 @@ def vest(H, B, body, bodies):
     nape = ~front & (m[:, 2] > n[2] + 0.004)
     hemz = np.where(front, w[2] + 0.066 - 0.026 * np.exp(-((ax - 0.050) / 0.035) ** 2), w[2] + 0.048)
     sh = B["upperarm_l"][1]
-    hole = (ax > 0.125) & (((m[:, 1] - sh[1] - 0.004) / 0.078) ** 2 + ((m[:, 2] - sh[2] + 0.050) / 0.128) ** 2 < 1)
+    thick = body_.SIZE["upper arm"] / 200 / np.pi
+    hole = (ax > 0.070 + thick) & (((m[:, 1] - sh[1] - 0.004) / (thick + 0.032)) ** 2 + ((m[:, 2] - sh[2] + 0.050) / (thick + 0.083)) ** 2 < 1)
     cut = (a > 0.55) | hole | (ax > 0.168) & (m[:, 2] > sh[2] - 0.05) | vneck | nape | (ax < 0.078) & (m[:, 2] > n[2] + 0.012) | (m[:, 2] < hemz)
     y, F, W = c.compact(y, c.largest(F[~cut], len(y)), W)
     for _ in range(2):
@@ -184,7 +188,7 @@ def belt(H, B, body, bodies):
         out = np.array([r[np.abs((a - t + np.pi) % (2 * np.pi) - np.pi) < 0.07].max() for t in th])
         for _ in range(4):
             out = (np.roll(out, 1) + 2 * out + np.roll(out, -1)) / 4
-        return C, out + 0.0015
+        return C, out + 0.0025
     x, F, th = shapes.belt(rad, z)
     return dict(x=x, F=F, rest=x, C=C, z=z, th=th, r=rad(th)[1])
 

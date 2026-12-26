@@ -1,9 +1,12 @@
 """Nonna: a grandmother of about seventy-two."""
 import numpy as np
 
-from human import Human
+from girth import sized
 
-BODY = dict(tall=1.60, gender=0.0, age=0.92, muscle=0.50, weight=0.76, ideal=0.40, height=0.42, race={"caucasian": 1.0})
+BODY = dict(tall=1.60, gender=0.0, age=0.92, muscle=0.62, weight=0.84, ideal=0.45, height=0.42, race={"caucasian": 1.0})
+# round each part in centimetres, relaxed (girth.py shows them next to people of the real world)
+SIZE = {"neck": 36.5, "shoulders": 46, "chest": 107, "waist": 96, "hips": 112, "upper arm": 35.5, "forearm": 29, "wrist": 18, "palm": 8.6, "hand": 18,
+        "thigh": 64, "knee": 42, "calf": 41, "ankle": 25.5}
 SHAPE = {
     "head/head-round": 0.40, "head/head-fat": 0.15, "head/head-scale-vert": -0.15, "head/head-scale-horiz": -0.15,
     "forehead/forehead-scale-vert": -0.20,
@@ -19,7 +22,7 @@ SHAPE = {
 
 
 def person():
-    return Human(shape={k: v for k, v in SHAPE.items() if v}, **BODY)
+    return sized({k: v for k, v in SHAPE.items() if v}, BODY, SIZE)
 
 
 # where the hair is gathered, from the middle between the eyes

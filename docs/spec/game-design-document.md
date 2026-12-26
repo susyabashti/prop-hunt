@@ -114,6 +114,17 @@ Physics must balance **playful toy-like responsiveness** with **predictable, fai
 * **Freezing in Mid-Air:** Asked for by Eran on 2026-12-25: as in *Call of Duty*, a Prop may lock wherever it is, also in the middle of a jump. It hangs there until it lets go, and then falls. It can do so once in each jump, and only where Hunters can see and shoot it, which `tools/map_check` proves for every spot of every map.
 * **Bouncy Jump Feel:** Jumping applies crisp upward impulse paired with visual **squash-and-stretch deformation** (`Y-axis` stretch on launch, brief horizontal squash on landing) decoupled from the underlying collision hull so physics remain rock-solid.
 
+### A2. Hunter Slide
+Asked for by Eran on 2026-12-25: Hunters slide as in *Call of Duty*, and both the animation and the physics look realistic. Props cannot slide.
+* **In and out:** Only out of a run (`C`, or the right face button on a controller). It ends by itself once it is slower than a fast walk, or sooner with a second press, by pulling back or by jumping out of it. Asked for in the air, it begins on landing.
+* **Speed:** The body goes down and gains a little speed, from 6.6 to 7.1 m/s with a primary weapon, then clothes and boots rub it away: about 4.9 metres in 0.87 seconds on flat ground. Downhill goes further and faster, uphill less far. The edges of stairs give nothing back.
+* **Control:** It goes where the body was going. The player looks around freely, steers only a little (40° in a second), and may shoot, aim and reload.
+* **Fairness:** One slide after another is slower than running. The eye comes down from 1.62 to 0.80 metres in a quarter of a second, the body that bumps into things stays as tall as it is, so nobody slips under anything.
+* **Where:** Every number is in `game/sim/slide.h`, and `game/tests/slide_tests.cpp` holds the rules to them.
+
+### A3. Two Ways to Sprint
+Asked for by Eran on 2026-12-25: with a long weapon Hunters sprint in one of two ways, so that not everyone runs alike. Either the weapon stays low across the body in both hands, or it stands upright beside the head in the right hand while the left arm swings, as tactical training teaches it. The game chooses anew each time a Hunter sets off, never the same way three times in a row, and it changes nothing about speed or aim.
+
 ### B. Hitboxes, Hurtboxes & Fairness Rules
 * **Strict Visual-to-Hitbox Parity:** Living Props share the **exact simplified bounding capsule/box** derived from their current prop mesh—no hidden oversized invisible walls and no impossibly un-hittable paper-thin gaps.
 * **Anti-Clipping Clearance Check:** Morphing into a larger Tier 1 prop near a wall automatically runs a **soft push-out resolution** so the Prop shifts cleanly into available space rather than getting wedged inside static geometry or peeking illegally through thin walls.

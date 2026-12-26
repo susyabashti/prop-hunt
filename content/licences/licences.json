@@ -189,6 +189,17 @@
    "short": "CC0",
    "url": "https://static.makehumancommunity.org",
    "about": "Given to everyone by its makers. Anybody may use, change and sell it, and nobody has to be named."
+  },
+  {
+   "id": "cmu-mocap",
+   "group": "Hunters",
+   "name": "CMU Motion Capture Database",
+   "by": "Carnegie Mellon University Graphics Lab",
+   "use": "Recordings of real runners that our running was measured on",
+   "licence": "Free to use in products, not to be resold as data",
+   "short": "Free to use",
+   "url": "http://mocap.cs.cmu.edu",
+   "text": "licences/cmu-mocap.txt"
   }
  ]
 }

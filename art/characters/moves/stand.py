@@ -5,24 +5,22 @@ import numpy as np
 from arms import ease, look, trunk
 from body import FINGERS, FRONT, LEFT, SIDES, UP, Pose, carry, turn, unit
 from gait import foot_at
+from where import hunter
 
 FEET = dict(l=(0.120, 0.045, 11), r=(0.130, -0.055, -20))  # To the side, ahead, and which way the toes point.
 SECONDS = 14.0
+# With a weapon up they stand like someone who expects a push: feet apart, the left one ahead, knees soft, hips turned away and a little forward.
+READY = dict(l=(0.160, 0.190, -3), r=(0.200, -0.175, -46))
+READY_SECONDS = 5.6
 
-# How each Hunter stands around. first: the leg that carries them at the start. looks: when they turn to look at something, how far to the left and up in degrees.
+# How a Hunter stands around is in WAYS in hunters/<id>/__init__.py. first: the leg that carries them at the start. looks: when they turn to look at something, how far to the left and up in degrees.
 # wide: how far their arms are away from the body. hands: when a hand moves its fingers. shrug: when they roll their shoulders. sway: how much they move.
-WAYS = dict(
-    marshal=dict(first="r", shifts=(5.6, 11.4), looks=((1.3, 34, 1), (3.9, 4, -2), (6.9, -40, 2), (9.6, -14, -8), (11.0, 2, 0)), wide=11, hands=(("r", 4.6), ("l", 9.0)), shrug=8.4, sway=1.0),
-    nonna=dict(first="l", shifts=(4.8, 10.2), looks=((0.9, -30, -6), (3.0, 26, 4), (5.6, 30, -12), (7.6, -4, 2), (10.6, -36, 0), (12.6, 0, 0)), wide=12, hands=(("l", 3.4), ("r", 7.9)), shrug=11.6, sway=0.8),
-    tinker=dict(first="l", shifts=(4.0, 8.2), looks=((0.8, 24, 14), (2.4, -28, 6), (4.6, -36, -10), (6.7, 10, 0), (8.9, 40, 3), (11.7, 0, -1)), wide=10, hands=(("r", 2.6), ("l", 6.6), ("r", 10.8)), shrug=5.4, sway=1.25),
-    harbormaster=dict(first="r", shifts=(6.4, 12.2), looks=((1.8, -34, 5), (5.0, -8, 0), (7.4, 38, 6), (10.8, 0, -4)), wide=13, hands=(("l", 5.2), ("r", 10.0)), shrug=9.2, sway=0.85),
-)
 
 
-def feet(body, P):
+def feet(body, P, places=FEET):
     """Both feet in their places. Returns how far the longer leg is stretched."""
     size, far = body.hip / 0.987, []
-    for s, (x, z, way) in FEET.items():
+    for s, (x, z, way) in places.items():
         ball = np.array([SIDES[s] * x, 0, z]) * size + turn(UP, way) @ (body.P0["ball_" + s] - body.P0["foot_" + s]) * [1, 0, 1]
         a, P.D["foot_" + s] = foot_at(body, s, 0.0, way, ball)
         far.append(body.bend(P, "thigh_" + s, "calf_" + s, "foot_" + s, a, turn(UP, way * 0.8 + SIDES[s] * 3) @ FRONT))
@@ -44,23 +42,19 @@ def hang(body, P, s, C, wide=11, forward=1.0, elbow=17, inward=26, curl=0.0):
     P.D["hand_" + s] = turn(ax, x * inward) @ L
     body.relax(P, s)
     if curl:
-        kn = P.D["hand_" + s] @ (body.P0["pinky_01_" + s] - body.P0["index_01_" + s])
-        for i, f in enumerate(FINGERS):
-            for j in (1, 2, 3):
-                n = f"{f}_0{j}_{s}"
-                P.D[n] = turn(kn, x * curl * j * (0.7 + 0.12 * i)) @ P.D[n]
+        body.curl(P, s, curl)
 
 
-def hips(body, P, x, z, drop):
+def hips(body, P, x, z, drop, places=FEET):
     """Stand as tall as the feet and the turned hips allow, then `drop` lower."""
     size, low, high = body.hip / 0.987, -0.12, 0.04
     P.at = body.P0["pelvis"] + np.array([x, 0, z]) * size
     for _ in range(18):
         y = (low + high) / 2
         P.at[1] = body.P0["pelvis"][1] + y
-        low, high = (y, high) if feet(body, P) < 0.9965 else (low, y)
+        low, high = (y, high) if feet(body, P, places) < 0.9965 else (low, y)
     P.at[1] = body.P0["pelvis"][1] + low - drop * size
-    feet(body, P)
+    feet(body, P, places)
 
 
 def stand(body, arms=True, weight=0.0, breath=0.0, drop=0.0, chest=(0, 0, 0), head=(0, 0, 0), eyes=(0, 0), drift=(0, 0), shrug=0.0, wide=11, curl=None, forward=0.0):
@@ -81,6 +75,22 @@ def stand(body, arms=True, weight=0.0, breath=0.0, drop=0.0, chest=(0, 0, 0), he
     return P
 
 
+def stance(body, arms=False, t=0.0, drop=0.0, chest=(0, 0, 0), head=(0, 0, 0), wide=16, forward=3.0):
+    """Ready for anything. The weapon turns the chest, so here it looks straight ahead. t: a moment in the small movements of someone who stands like this."""
+    a = 2 * np.pi * t / READY_SECONDS
+    breath, slow = -np.cos(2 * a) + 1, np.sin(a)
+    P = Pose(body.P0["pelvis"])
+    P.D["pelvis"] = turn(UP, -27 + 1.2 * slow) @ turn(LEFT, 6 + 0.4 * slow) @ turn(FRONT, 0.5 * slow)
+    hips(body, P, -0.012 + 0.008 * slow, 0.022 + 0.004 * np.sin(2 * a), 0.026 + drop - 0.0015 * breath, READY)
+    C = look(-1.0 - chest[0] + 0.5 * breath, chest[1], chest[2])
+    trunk(body, P, C, look(*head))
+    if arms:
+        for s, x in SIDES.items():
+            P.D["clavicle_" + s] = C @ turn(FRONT, x * 0.4)
+            hang(body, P, s, C, wide=wide, forward=forward, elbow=24)
+    return P
+
+
 def round_and_round(t, seed, seconds):
     """A slow drift that comes back to where it began. From about -1 to 1."""
     r = np.random.default_rng(seed)
@@ -89,7 +99,7 @@ def round_and_round(t, seed, seconds):
 
 def idle(body, who, fps=30):
     """The living loop."""
-    w, T = WAYS[who], SECONDS
+    w, T = hunter(who).WAYS, SECONDS
     a, b = w["shifts"]
     side = 1 if w["first"] == "l" else -1
     looks = w["looks"]

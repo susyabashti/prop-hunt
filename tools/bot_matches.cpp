@@ -26,7 +26,7 @@ int main(int argc, char** argv) {
     }
     const uint32_t seed = argc > 6 ? uint32_t(std::atoi(argv[6])) : 0;
     const auto paths = std::make_shared<const Paths>(map.rules);
-    int rounds = 0, hunters = 0, pops = 0, popped_tier[4] = {}, decoys = 0, changes = 0, dropped = 0, flashes = 0, shots = 0, on_target = 0;
+    int rounds = 0, hunters = 0, pops = 0, popped_tier[4] = {}, decoys = 0, changes = 0, dropped = 0, flashes = 0, shots = 0, on_target = 0, slides = 0;
     double hunt_seconds = 0, life = 0, worst_ms = 0, total_ms = 0;
     long steps = 0, walking = 0, stuck = 0, in_the_air = 0;
     for (int m = 0; m < matches; ++m) {
@@ -59,6 +59,7 @@ int main(int argc, char** argv) {
                 changes += e.what == What::kFormChange;
                 dropped += e.what == What::kDecoyDropped;
                 flashes += e.what == What::kFlashUsed;
+                slides += e.what == What::kSlide;
                 shots += e.what == What::kShot;
                 on_target += e.what == What::kImpact && (e.hit == HitKind::kProp || e.hit == HitKind::kPop);
             }
@@ -68,6 +69,6 @@ int main(int argc, char** argv) {
     printf("%d matches, %d rounds. Hunters won %.0f%%. A hunt lasted %.0f s, a popped Prop %.0f s.\n", matches, rounds, 100 * hunters / r, hunt_seconds / r, life / std::max(pops, 1));
     printf("Each round: %.1f of %d Props popped (large %.1f, medium %.1f, tiny %.1f), %.0f shots, %.0f hits, %.1f decoys dropped, %.1f popped, %.1f form changes, %.1f flashes.\n", pops / r,
            rules.team_size, popped_tier[1] / r, popped_tier[2] / r, popped_tier[3] / r, shots / r, on_target / r, dropped / r, decoys / r, changes / r, flashes / r);
-    printf("While going somewhere, Hunters were stuck %.1f%% of the time and in the air %.1f%%.\n", 100 * double(stuck) / double(std::max(walking, 1l)), 100 * double(in_the_air) / double(std::max(walking, 1l)));
+    printf("While going somewhere, Hunters were stuck %.1f%% of the time and in the air %.1f%%. They slid %.1f times a round.\n", 100 * double(stuck) / double(std::max(walking, 1l)), 100 * double(in_the_air) / double(std::max(walking, 1l)), slides / r);
     printf("One step took %.3f ms on average and %.2f ms at worst, bots included.\n", total_ms / double(steps), worst_ms);
 }

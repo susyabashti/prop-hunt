@@ -1,6 +1,7 @@
 // Runs one match for people who play over a link. The same code runs on a machine of its own, inside
 // the app of someone who hosts, and behind practice against bots.
 #pragma once
+#include <functional>
 #include <memory>
 #include <optional>
 
@@ -34,7 +35,10 @@ public:
     int people() const;            // Connected right now.
     bool person(int player) const { return seats_[size_t(player)].person; }
 
-    // For films and tests: how a player who is run by the computer looks.
+    // For films and tests: decides for the players run by the computer. Returns false to leave one to its Bot.
+    using Director = std::function<bool(const Match& match, int player, Input& input)>;
+    void direct(Director director) { director_ = std::move(director); }
+    // And how such a player looks.
     void dress(int player, const Outfit& outfit) { outfits_[size_t(player)] = outfit; }
 
 private:
@@ -93,6 +97,7 @@ private:
     std::vector<ServerLink::Happening> happenings_;
     uint64_t random_state_;
     int bots_made_ = 0;
+    Director director_;
 };
 
 }  // namespace ph

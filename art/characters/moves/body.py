@@ -2,9 +2,14 @@
 
 A pose says how far each bone is turned away from the way the model was built, seen from outside, not from its parent.
 Bones it does not name go along with their parent."""
+import os
+import sys
+
 import numpy as np
 
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import gltf
+import joints
 
 UP, FRONT, LEFT = np.eye(3)[1], np.eye(3)[2], np.eye(3)[0]
 SIDES = dict(l=1, r=-1)
@@ -59,11 +64,17 @@ def to_quat(R):
     return (q if q[3] >= 0 else -q) / np.linalg.norm(q)
 
 
+def cross(a, b):
+    """np.cross for two directions, many times quicker."""
+    (x, y, z), (u, v, w) = a.tolist(), b.tolist()
+    return np.array([y * w - z * v, z * u - x * w, x * v - y * u])
+
+
 def frame(a, b):
     """Three axes from a main direction and a second one."""
     a = unit(a)
     b = unit(b - a * (b @ a))
-    return np.stack([a, b, np.cross(a, b)], 1)
+    return np.stack([a, b, cross(a, b)], 1)
 
 
 def carry(a0, b0, a1, b1):
@@ -130,6 +141,39 @@ class Body:
             out[f"{f}_03_{s}"] = turn(np.cross(along, palm), 12) @ out[f"{f}_02_{s}"]
         return out
 
+    def clear(self, points):
+        """How far the nearest of these points is in front of chest and belly, with all they wear. Seen from the bone `spine_03`, in metres."""
+        fine, corner, size = 0.01, np.array([-0.35, 0.70]), (70, 100)
+        if not hasattr(self, "front"):
+            self.front = np.full(size, -9.0)
+            names = [self.g["nodes"][j]["name"] for j in self.g["skins"][0]["joints"]]
+            arm = np.array([n.endswith(("_l", "_r")) and not n.startswith(("clavicle", "shoulder", "thigh", "hip", "calf", "knee")) for n in names])
+            for p in (p for m in self.g["meshes"] for p in m["primitives"]):
+                v, j, w, f = (gltf.numbers(self.g, self.blob, k) for k in (*(p["attributes"][k] for k in ("POSITION", "JOINTS_0", "WEIGHTS_0")), p["indices"]))
+                f = f.astype(int).reshape(-1, 3)
+                f = f[((arm[j] * w).sum(1) < 0.25)[f].all(1)]
+                a, b, c = (v[f[:, k]] for k in range(3))
+                q = np.concatenate([a, b, c, (a + b) / 2, (b + c) / 2, (a + c) / 2, (a + b + c) / 3])
+                at = np.floor((q[:, :2] - corner) / fine).astype(int)
+                on = ((at >= 0) & (at < size)).all(1)
+                np.maximum.at(self.front, tuple(at[on].T), q[on, 2])
+        q = points + self.P0["spine_03"]
+        at = np.clip(np.floor((q[:, :2] - corner) / fine).astype(int), 0, np.array(size) - 1)
+        return np.sort(q[:, 2] - self.front[tuple(at.T)])[:4].mean()
+
+    def surface(self, *bones):
+        """Points about a centimetre apart on all that hangs from these bones, clothes included, seen from the first of them."""
+        out, names = [], [self.g["nodes"][j]["name"] for j in self.g["skins"][0]["joints"]]
+        ours = np.array([n in bones for n in names])
+        for p in (p for m in self.g["meshes"] for p in m["primitives"]):
+            v, j, w, f = (gltf.numbers(self.g, self.blob, k) for k in (*(p["attributes"][k] for k in ("POSITION", "JOINTS_0", "WEIGHTS_0")), p["indices"]))
+            f = f.astype(int).reshape(-1, 3)
+            f = f[((ours[j] * w).sum(1) > 0.6)[f].all(1)]
+            a, b, c = (v[f[:, k]] for k in range(3))
+            out += [a, b, c, (a + b) / 2, (b + c) / 2, (a + c) / 2, (a + b + c) / 3]
+        q = np.concatenate(out)
+        return q[np.unique(np.floor(q / 0.01).astype(int), axis=0, return_index=True)[1]] - self.P0[bones[0]]
+
     def solve(self, pose):
         """Every bone's turn and place."""
         D, P = {}, {}
@@ -137,6 +181,8 @@ class Body:
             p = self.parent[n]
             D[n] = pose.D.get(n, D[p] if p else np.eye(3))
             P[n] = pose.at if n == "pelvis" else self.P0[n] if not p else P[p] + D[p] @ self.offset(p, n)
+        if joints.NAMES[0] in self.P0:
+            D.update(joints.turns(D, self.P0))
         return D, P
 
     def place(self, pose, bone):
@@ -167,6 +213,14 @@ class Body:
                 pose.D[n] = hand @ D
         return pose
 
+    def curl(self, pose, s, much):
+        """Close the fingers further, by about `much` degrees at the knuckles, twice that at the next joint and three times at the last."""
+        knuckles = self.turned(pose, "hand_" + s) @ (self.P0["pinky_01_" + s] - self.P0["index_01_" + s])
+        for i, f in enumerate(FINGERS):
+            for j in (1, 2, 3):
+                n = f"{f}_0{j}_{s}"
+                pose.D[n] = turn(knuckles, SIDES[s] * much * j * (0.7 + 0.12 * i)) @ pose.D[n]
+
     def bend(self, pose, upper, lower, end, target, towards):
         """Turn two bones so that `end` lands on target, with the joint between them pointing `towards`. Returns how far it had to stretch, 1 is straight."""
         a, c = self.length(upper, lower), self.length(lower, end)
@@ -183,11 +237,16 @@ class Body:
         E = S + d * n
         u0, l0 = self.offset(upper, lower), self.offset(lower, end)
         # The hinge, as the model was built. A leg is almost straight there, so its own bend says little.
-        h0 = np.cross(FRONT, u0 + l0) if upper.startswith("thigh") else np.cross(u0, l0)
-        h = np.cross(side, d)
+        h0 = cross(FRONT, u0 + l0) if upper.startswith("thigh") else cross(u0, l0)
+        h = cross(side, d)
         pose.D[upper] = carry(u0, h0, J - S, h)
         pose.D[lower] = carry(l0, h0, E - J, h)
         return far
+
+    def twisted(self, pose, s):
+        """How far a hand is turned about its forearm, in degrees from the thumb pointing up: palm down is positive, palm up negative."""
+        axis = unit(self.offset("lowerarm_" + s, "hand_" + s))
+        return SIDES[s] * np.degrees(joints.twist(pose.D["lowerarm_" + s].T @ pose.D["hand_" + s], axis))
 
     def tracks(self, poses, bones, seconds, moves=False):
         """The turns of these bones as the file stores them. poses: one per key, evenly over the clip."""

@@ -36,6 +36,10 @@ FREE = {
                "middle-finger-phalanx-proximal": (46, 0, 0), "middle-finger-phalanx-intermediate": (58, 0, 0), "ring-finger-phalanx-proximal": (52, 0, 0), "ring-finger-phalanx-intermediate": (60, 0, 0),
                "pinky-finger-phalanx-proximal": (54, 4, 0), "pinky-finger-phalanx-intermediate": (60, 0, 0), "index-finger-phalanx-distal": (28, 0, 0), "middle-finger-phalanx-distal": (30, 0, 0),
                "ring-finger-phalanx-distal": (30, 0, 0), "pinky-finger-phalanx-distal": (30, 0, 0)},
+    "fist": {"thumb-metacarpal": (22, -14, 26), "thumb-phalanx-proximal": (32, 0, 0), "thumb-phalanx-distal": (38, 0, 0), "index-finger-phalanx-proximal": (56, -2, 0), "index-finger-phalanx-intermediate": (78, 0, 0),
+             "middle-finger-phalanx-proximal": (64, 0, 0), "middle-finger-phalanx-intermediate": (82, 0, 0), "ring-finger-phalanx-proximal": (68, 0, 0), "ring-finger-phalanx-intermediate": (82, 0, 0),
+             "pinky-finger-phalanx-proximal": (70, 3, 0), "pinky-finger-phalanx-intermediate": (80, 0, 0), "index-finger-phalanx-distal": (44, 0, 0), "middle-finger-phalanx-distal": (46, 0, 0),
+             "ring-finger-phalanx-distal": (46, 0, 0), "pinky-finger-phalanx-distal": (44, 0, 0)},
 }
 
 def trigger_hand(web, middle=None, thumb=(18, -16, 44), ring=None, pinky=None, close=8, press=0, **more):

@@ -220,6 +220,8 @@ void MatchSounds::step(const MatchMoment& now, const Event& e) {
     if (e.what == What::kFootstep) {
         how.db = to_db(clamp(float(e.amount) / 100, 0.4f, 1));
         own_or_at(now, e, hunter ? "steps/" + ground : body + ground, how);
+    } else if (e.what == What::kSlide) {
+        own_or_at(now, e, "steps/slide-" + ground, how);
     } else if (e.what == What::kLand) {
         how.db = -9 * saturate((700 - float(e.amount)) / 500);
         own_or_at(now, e, hunter ? "steps/land-" + ground : body + "land", how);
@@ -240,6 +242,7 @@ void MatchSounds::hear_event(const MatchMoment& now, const Event& e) {
         case What::kReloaded: return reload(now, e);
         case What::kFootstep:
         case What::kLand:
+        case What::kSlide:
         case What::kJump: return step(now, e);
         case What::kSwing: return own_or_at(now, e, std::string("weapons/") + sounding(e.detail).folder + "/swing");
         case What::kDryFire: return own_or_at(now, e, std::string("weapons/") + sounding(e.detail).folder + "/dry");

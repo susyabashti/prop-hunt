@@ -47,6 +47,7 @@ gh api -X POST repos/susyabashti/prop-hunt/actions/workflows/mac.yml/dispatches 
   -f 'inputs[pictures]=stall --map village --phase hiding --from-point 5,1.7,11,-2,1.4,-6
 ak --hands content/weapons/ak-47.glb --clip reload --clip-time 1
 nonna --side hunter --map harbor --hunter-is nonna --finish ruby
+slide --moves slide --from side --hunter-is marshal
 caught --moves caught'
 ```
 

@@ -13,7 +13,7 @@ bool is_magazine(const ModelPart& p) { return p.name == "magazine" || p.name == 
 }  // namespace
 
 Hands::Hands(Scene& scene, uint32_t model, const BendRoom* room)
-    : model_(scene.models[model].model.get()), puppet_(add_puppet(scene, model, float4x4(), PuppetKind::kInHand, room)), open_nodes_(model_->nodes) {
+    : model_(scene.models[model].model.get()), puppet_(add_puppet(scene, model, float4x4(), PuppetKind::kInHand, room)), carry_(*model_, Stance::rest(model_->nodes)), open_nodes_(model_->nodes) {
     if (const Clip* last = model_->find_clip("fire-last")) {
         Stance end = Stance::rest(model_->nodes);
         end.mix_in(*last, last->length, 1, model_->nodes);
@@ -34,6 +34,7 @@ Hands::Hands(Scene& scene, uint32_t model, const BendRoom* room)
     resting_ = std::move(still);
     rest_ = Stance::rest(model_->nodes);
     rest_.mix_in(*resting_, 0, 1, model_->nodes);
+    carry_ = Carry(*model_, rest_);
     rest();
 }
 
@@ -173,12 +174,18 @@ const std::vector<const ClipEvent*>& Hands::update(Scene& scene, const CameraPos
     ready_ = ready_ || player_.finished();
     Puppet& a = scene.puppets[puppet_];
     player_.pose(open_ ? open_nodes_ : model_->nodes, a.pose);
+    carry_.put_on(a.pose);
     moved_ = moved;
-    a.place = inverse(look_along(camera.position, look_direction(camera), {0, 1, 0})) * moved;
+    a.place = inverse(seen_from(camera)) * moved;
     const auto shows = [&](const ModelPart& p) { return !(bare && is_hand(p)) && !(without_ && is_magazine(p)); };
     show_parts(scene, puppet_, shows);
     update_puppet(scene, puppet_);
     return events_;
+}
+
+void Hands::go(const Going& now, float seconds) {
+    if (now.runs || now.slide_for > 0) look_up();
+    carry_.update(now, now.aim > 0 || !player_.finished() || since_shot_ < 0.35f, seconds);
 }
 
 void Hands::put_away(Scene& scene) { show_puppet(scene, puppet_, false); }

@@ -8,6 +8,7 @@
 #include "play/armory.h"
 #include "play/hands.h"
 #include "play/magazines.h"
+#include "play/sprints.h"
 #include "play/stand_ins.h"
 #include "render/view.h"
 #include "sim/actor.h"
@@ -37,7 +38,10 @@ public:
     void act(const Event& event, const Actor& me);
     // Each frame. `me` is null when there is nothing to hold. Changes the camera's view of the hands to the one that
     // the weapon is posed for. While you `wait` for the hunt with nothing to do, you look your weapon over now and then.
-    void update(Scene& scene, const Actor* me, CameraPose& camera, float seconds, bool frenzy = false, bool wait = false);
+    // `player` is your number in the match, so that you run the way others see you run.
+    void update(Scene& scene, const Actor* me, CameraPose& camera, float seconds, bool frenzy = false, bool wait = false, int player = 0);
+    // For films: always sprint in this way with a long weapon.
+    void sprint_like(Sprint way) { sprints_.like = way; }
     // Where your shots seem to leave from, as a place in the world. The weapon is drawn with its own
     // field of view, so this is not where its shape is.
     float3 muzzle() const { return muzzle_; }
@@ -56,7 +60,7 @@ private:
         float3 at;
         float yaw = 0, up = 0, roll = 0;
     };
-    Lean lean(float aim, float kick) const;
+    Lean lean(float aim, float kick, bool by_clip = false) const;  // A weapon with clips for running and sliding needs less of it.
     void carry(Scene& scene, Hands& hands, const Actor& me, const CameraPose& camera, float seconds);
     void catch_up(const Actor& me);
     void draw_stand_in(Scene& scene, const Actor& me, const CameraPose& camera);
@@ -67,10 +71,15 @@ private:
     std::vector<uint32_t> models_;               // Theirs, in Scene::models.
     Hands* in_use_ = nullptr;
 
+    Sprints sprints_;
     bool holding_ = false, begins_ = false;
     float last_yaw_ = 0, last_pitch_ = 0, last_fall_ = 0;
     float2 sway_;                      // Lags behind the view.
     float stride_ = 0, moving_ = 0, running_ = 0, inspect_ = 0, reload_ = 0;
+    float sliding_ = 0, scraped_ = 0;  // Metres on the hip so far.
+    bool slid_ = false, left_ = false;
+    float since_slide_ = 10;           // Seconds.
+    float going_ = 0, last_step_ = 0;  // Where in a stride the feet are, from 0 to 1, and metres since the last step.
     float back_ = 0, back_speed_ = 0;  // The kick, as a spring.
     float dip_ = 0, dip_speed_ = 0;    // Landing.
     float since_shot_ = 10, since_swing_ = 10;

@@ -29,6 +29,7 @@ void print_times(const char* what, std::vector<double>& ms) {
 
 bool run_match(const std::vector<std::string>& args, int& code) {
     const bool filming = has_option(args, "--match-film"), pictures = filming || has_option(args, "--match-pictures"), bench = has_option(args, "--match-benchmark");
+    const bool caught = filming && option(args, "--moves", "slide") == "caught";  // The other films are of one Hunter.
     if (!pictures && !bench) return false;
     code = 1;
     unsigned w = 0, h = 0;
@@ -47,6 +48,12 @@ bool run_match(const std::vector<std::string>& args, int& code) {
     you.outfit.hunter = option(args, "--hunter-is", "marshal");
     you.outfit.gloves.id = option(args, "--gloves", "");
     for (SkinChoice& s : you.outfit.weapons) s.id = option(args, "--finish", ""), s.wear = float(std::atof(option(args, "--wear", "0").c_str()));
+
+    Film film{.map = map, .moves = option(args, "--moves", "slide"), .from = option(args, "--from", "side"), .outfit = you.outfit};
+    const std::string way = option(args, "--sprint", "");
+    film.sprint = way == "raised" ? Sprint::kRaised : way == "low" ? Sprint::kLow : Sprint::kEither;
+    film.weapon = std::max(0, find_weapon(option(args, "--weapon", "ak-47").c_str()));
+    you.loadout.weapon[size_t(weapon_table()[size_t(film.weapon)].slot)] = uint8_t(film.weapon);
 
     const auto began = std::chrono::steady_clock::now();
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();
@@ -68,7 +75,7 @@ bool run_match(const std::vector<std::string>& args, int& code) {
     renderer->set_options(options);
     renderer->resize(w, h);
     std::unique_ptr<InterfaceHost> hud;
-    if (!has_option(args, "--no-hud")) {
+    if ((caught || !filming) && !has_option(args, "--no-hud")) {
         if (!(hud = InterfaceHost::create(device, MTLPixelFormatBGRA8Unorm, content, error))) {
             fprintf(stderr, "%s\n", error.c_str());
             return true;
@@ -127,8 +134,9 @@ bool run_match(const std::vector<std::string>& args, int& code) {
             });
             if (picture && pictures && i + 1 == times) {
                 renderer->wait_until_idle();
-                NSString* path = filming ? [NSString stringWithFormat:@"%s/%04d-%s.jpg", option(args, "--match-film", ".").c_str(), saved, picture]
-                                         : [NSString stringWithFormat:@"%s/%s-%02d-%s.png", option(args, "--match-pictures", ".").c_str(), team == Team::kProps ? "prop" : "hunter", saved, picture];
+                NSString* path = caught    ? [NSString stringWithFormat:@"%s/%04d-%s.jpg", option(args, "--match-film", ".").c_str(), saved, picture]
+                                 : filming ? [NSString stringWithFormat:@"%s/%04d.jpg", option(args, "--match-film", ".").c_str(), saved]
+                                           : [NSString stringWithFormat:@"%s/%s-%02d-%s.png", option(args, "--match-pictures", ".").c_str(), team == Team::kProps ? "prop" : "hunter", saved, picture];
                 if (save_png(device, target, path)) ++saved;
                 else fprintf(stderr, "Could not write %s\n", path.UTF8String);
             }
@@ -138,8 +146,10 @@ bool run_match(const std::vector<std::string>& args, int& code) {
         shown = std::chrono::steady_clock::now();
     };
     const ShownInFull in_full = [&](const Scene& s, uint32_t image) { return renderer->in_full(s, image); };
-    const CatchFilm film{.map = map, .seed = uint32_t(std::atoi(option(args, "--seed", "0").c_str())), .outfit = you.outfit};
-    const bool played = filming ? film_catches(content, film, scene, *show, on_frame, error, in_full) : rehearse(content, map, team, scene, *show, on_frame, error, in_full);
+    const CatchFilm last{.map = map, .seed = uint32_t(std::atoi(option(args, "--seed", "0").c_str())), .outfit = you.outfit};
+    const bool played = caught    ? film_catches(content, last, scene, *show, on_frame, error, in_full)
+                        : filming ? shoot_film(content, film, scene, *show, on_frame, error, in_full)
+                                  : rehearse(content, map, team, scene, *show, on_frame, error, in_full);
     renderer->wait_until_idle();
     if (!played) {
         fprintf(stderr, "%s\n", error.c_str());

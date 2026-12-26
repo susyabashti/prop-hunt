@@ -112,6 +112,19 @@ float Bot::way_round(const Match& match, const Actor& me, float3 way, float left
     return best;
 }
 
+float Bot::straight_ahead(const Actor& me) const {
+    const float3 from = me.motion.position;
+    const float3 way = normalize(float3(me.motion.velocity.x, 0, me.motion.velocity.z));
+    float far = 0;
+    for (size_t i = step_; i < path_.size(); ++i) {
+        const float3 to = path_[i] - from, flat(to.x, 0, to.z);
+        const float along = dot(flat, way);
+        if (abs(to.y) > 0.3f || length(flat - way * along) > 0.4f) break;
+        far = along;
+    }
+    return far;
+}
+
 bool Bot::follow(const Match& match, const Actor& me, Input& in, bool sprint) {
     const float3 at = me.motion.position;
     while (step_ < path_.size()) {
@@ -163,6 +176,12 @@ bool Bot::follow(const Match& match, const Actor& me, Input& in, bool sprint) {
     if (stuck_ > 2.5f) return blocked();
     in.set_move(stick);
     if (sprint && stick.y > 0.5f) in.buttons |= kSprint;
+    // Hunters slide now and then, where there is room for it and nothing to keep an eye on.
+    if (sprint && me.team == Team::kHunters && !target_ && match.now() >= next_slide_ && steer_ == 0 && stick.y > 0.95f && length(me.motion.velocity) > 5.5f) {
+        const bool room = straight_ahead(me) > 6.5f;
+        if (room) in.buttons |= kSlide;
+        next_slide_ = match.now() + Tick(ticks(room ? 15 + 30 * random() : 0.5f));
+    }
     return false;
 }
 

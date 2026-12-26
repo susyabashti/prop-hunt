@@ -21,6 +21,7 @@ import head as game
 import pbd
 import rig
 import skel
+import skinpaint
 import where
 
 T0 = time.time()
@@ -76,23 +77,34 @@ def build(who, size=2048, fast=False):
     say("clothes painted")
     ao = rig.skeleton(who, B, {s: H.joint(f"{s}-eye") for s in "lr"})
     D = {k: face.moves(H, v) for k, v in face.EXPRESSIONS.items()}
+    if hasattr(sheets_, "CALM"):  # under a mask only a part of the face moves
+        D = {k: d * sheets_.CALM(H)[:, None] for k, d in D.items()}
 
-    wear = []
+    wear, masks = [], []
     for k, (o, ps, m) in sheets.items():
         o.name = o.data.name = f"{who}-{k}"
-        o.data.materials.append(rig.material(f"{who}-{k}", m["color"], m["normal"], m["rough"], m["metal"]))
+        o.data.materials.append(rig.material(f"{who}-{k}", m["color"], m["normal"], m["rough"], None if k == "skin" else m["metal"], skin=k == "skin"))
         rig.weigh(o, ao, rig.piece_weights(ps, names), names)
-        wear.append(o)
+        (masks if k in getattr(sheets_, "MOVES", ()) else wear).append(o)
 
     # head with bare forearms, eyes, teeth and tongue
-    o, use, m, _ = game.head(H, size, B, lash=hair.lashes(H)[0], **look.SKIN)
+    body = getattr(H, "bare", None)  # the skin of a bare chest, which goes on under the neck
+    o, use, m, _ = game.head(H, size, B, body=body, lash=hair.lashes(H)[0], **look.SKIN)
     o.data.materials.append(rig.material(f"{who}-head", m["color"], m["normal"], m["rough"], skin=True))
     hat = where.load(who, "hat")
     if hat:
         use = use[under_hat(o, hat, me.HAT_ROW)]
+    if hasattr(sheets_, "COVER"):  # nobody sees what a mask hides
+        use = use[rig.remove(o, np.nonzero(sheets_.COVER(H, rig.points(o)))[0].tolist())]
+    if hasattr(sheets_, "TUCK"):
+        o.data.vertices.foreach_set("co", sheets_.TUCK(H, rig.points(o)).astype(np.float32).ravel())
     rig.weigh(o, ao, W[use], names)
-    eye = face.sheet(game.eye_texture(**look.EYES), **getattr(look, "TEETH", {}))
-    wet = rig.material(f"{who}-eyes", eye, rough=np.where(np.arange(eye.shape[1])[None] * 2 < eye.shape[1], 0.25, 0.45).repeat(eye.shape[0], 0).astype(np.float32), coat=1.0)
+    if body:  # the edge of the head stays on the body, whatever the face does
+        still = skinpaint.step(0.004, 0.040, body.line.query(rig.points(o))[0])[:, None]
+        for d in D.values():
+            d[use] *= still
+    eye, relief = face.sheet(game.eye_texture(**look.EYES), **getattr(look, "TEETH", {}))
+    wet = rig.material(f"{who}-eyes", eye, relief, rough=np.where(np.arange(eye.shape[1])[None] * 2 < eye.shape[1], 0.25, 0.45).repeat(eye.shape[0], 0).astype(np.float32), coat=1.0)
     parts, move = [o], [{k: d[use] for k, d in D.items()}]
     for s in "lr":
         e = game.eyeball(H, s)
@@ -106,6 +118,9 @@ def build(who, size=2048, fast=False):
     rig.fixed(t, ao, "head")
     parts.append(t)
     move.append({k: d[tu] for k, d in D.items()})
+    for q in masks:  # cloth on the face moves with the skin under it
+        parts.append(q)
+        move.append({k: face.carried(H, d, rig.points(q)) for k, d in D.items()})
     head = rig.join(f"{who}-head", parts)
     rig.expressions(head, {k: np.concatenate([q[k] for q in move]) for k in D})
 
@@ -131,7 +146,8 @@ def build(who, size=2048, fast=False):
     count = {q.name: sum(len(p.vertices) - 2 for p in q.data.polygons) for q in every}
     say("triangles", sum(count.values()), count)
     if not fast:
-        for n, a in {**rig.occlusion([head], reach=0.10, floor=0.42), **rig.occlusion(wear, both=True)}.items():
+        flesh, cloth_ = [head, *(q for q in wear if q.name.endswith("-skin"))], [q for q in wear if not q.name.endswith("-skin")]
+        for n, a in {**rig.occlusion(flesh, reach=0.10, floor=0.42), **rig.occlusion(cloth_, both=True)}.items():
             if n.endswith("-eyes"):  # teeth are only seen in an open mouth, and the bake sees it closed
                 n2 = a.shape[1] // 2
                 a[:, n2:] = np.where(np.arange(a.shape[0])[:, None] < 0.24 * a.shape[0], 0.40, 0.70)
@@ -145,7 +161,8 @@ def build(who, size=2048, fast=False):
     f = where.out(who + ".glb")
     rig.export(f, [ao, *every])
     rig.pack(f)
-    subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "moves/idle.py"), f], check=True)
+    for step in ("joints.py", "moves/idle.py", "folds.py"):
+        subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), step), f], check=True)
     say("finished", f, f"{os.path.getsize(f) / 1e6:.1f} MB")
 
 
