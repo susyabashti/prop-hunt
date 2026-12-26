@@ -96,8 +96,8 @@ memory, and 830 MB with the Hunters.
   6.8 ms. Standing behind or in the smoke of a bang adds nothing: thick smoke goes in first, and what it hides is
   never drawn. `--effects-benchmark` measures all three. It compares frames with and without smoke, sparks and the
   light of flashes, so the pieces that fly around, bending grass and the glow of a hit are not in this number. Neither
-  is the CPU's part. Measured in the finished village with the final muzzle flash. Since then smoke that covers much of
-  the screen is drawn with fewer points, which has not been measured yet.
+  is the CPU's part. Measured in the finished village with the final muzzle flash. Drawing
+  the smoke with fewer points did not help (0.76 to 0.78 ms), so it stays as fine as it was approved.
 - **A whole match with effects and HUD on the stand-in village** shows a new frame every 4.2 ms as a Hunter and every
   4.5 ms as a Prop, and every 5.3 ms or less in 99 of 100 frames.
 - **Three parts are over their own budgets**, though the frame as a whole is not. In the heaviest scene the main pass

@@ -13,7 +13,7 @@ struct Detail {
     int shadow_points = 2048;    // Across each shadow map.
     int occlusion_slices = 2, occlusion_steps = 4;  // How far around each point the dark of corners is looked for.
     float unseen = 0.6f;         // Pixels. A simpler shape is used once its surface is off by less than this.
-    float most_smoke = 0.4f;     // How much smoke one frame may draw before it gets coarser, in whole screens.
+    float most_smoke = 0.5f;     // How much smoke one frame may draw before it gets coarser, in whole screens.
     int slanted = 8;             // How many looks a picture gets on a surface that is seen at a slant.
 
     bool operator==(const Detail&) const = default;

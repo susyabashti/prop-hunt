@@ -38,7 +38,7 @@ The program is inside the app at `Contents/MacOS/A Fistful of Props`.
 | `--match-pictures folder --side prop` | Plays a fixed round without a window and saves pictures of it, as a `hunter` or a `prop`. Add `--no-hud` to leave out the interface, `--quick` to skip most of the frames in between, and `--hunter-is nonna`, `--gloves id`, `--finish id` or `--wear 0.4` to dress for it |
 | `--match-benchmark --side prop` | Times that round, and each part of it. It lists the frames a player would notice, and which other programs used the graphics chip meanwhile: one long piece of their work holds up a frame of ours, so repeat a run that they were in |
 | `--effects-pictures folder` | Saves a few moments of every effect: smoke, debris, splashes and the rest |
-| `--effects-benchmark` | Times the effects at their busiest, and fails if they are over their budget |
+| `--effects-benchmark` | Times the effects at their busiest, lists the slowest moments, and fails if they are over their budget |
 | `--hunters-check` | Draws the screen for choosing a Hunter with each of them on it, and checks that they are there. Add `--screenshots folder` to keep the pictures |
 | `--skins-check` | The same for Skins, with every weapon in finishes that there is no picture of |
 | `--weapon ak-47 --finish ruby` | Puts a finished weapon in your hands, in the window or with `--screenshot`. `--gloves`, `--wear`, `--pattern` and `--hunter-is` choose the rest |

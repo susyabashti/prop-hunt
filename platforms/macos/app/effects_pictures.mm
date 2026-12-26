@@ -19,6 +19,14 @@ double middle(std::vector<double> v) {
     return v[v.size() / 2];
 }
 
+// What the effects add to one frame, in milliseconds.
+struct Cost {
+    float at;       // Seconds since the scene began.
+    double all;
+    double light;   // The part that is the light of flashes on everything around.
+    size_t sprites, flashes;
+};
+
 }  // namespace
 
 bool run_effects(const std::vector<std::string>& args, int& code) {
@@ -70,9 +78,10 @@ bool run_effects(const std::vector<std::string>& args, int& code) {
         return true;
     }
 
-    // Every frame is drawn with its effects and then without them, a few times over and one at a time. The
-    // difference is what they cost, however fast the chip is running just then.
-    std::vector<double> cost, frames;
+    // Every frame is drawn with its effects, without the light of flashes, and without any, a few times over and one at
+    // a time. The differences are what they cost, however fast the chip is running just then.
+    std::vector<Cost> cost;
+    std::vector<double> frames;
     size_t most = 0;
     const auto time = [&](const CameraPose& camera, float seconds) {
         double ms = 0;
@@ -83,31 +92,40 @@ bool run_effects(const std::vector<std::string>& args, int& code) {
         return ms;
     };
     double worst = 0;
+    float began = -1;
     printf("%s, %ux%u, budget %.1f ms\n", device.name.UTF8String, w, h, kBudget);
     stage->play_busiest(scene, [&](const CameraPose& camera, float seconds, const char* finished) {
         const std::vector<GpuSprite> sprites = scene.sprites;
         const std::vector<GpuFlash> flashes = scene.flashes;
         most = std::max(most, sprites.size());
-        std::vector<double> differences, whole;
+        if (began < 0) began = seconds;
+        std::vector<double> differences, lights, whole;
         for (int i = 0; i < 5; ++i) {
             scene.sprites = sprites, scene.flashes = flashes;
             const double with = time(camera, seconds);
-            scene.sprites.clear(), scene.flashes.clear();
+            scene.flashes.clear();
+            const double unlit = time(camera, seconds);
+            scene.sprites.clear();
             differences.push_back(with - time(camera, seconds));
+            lights.push_back(with - unlit);
             whole.push_back(with);
         }
-        cost.push_back(middle(differences));
+        cost.push_back({seconds - began, middle(differences), middle(lights), sprites.size(), flashes.size()});
         frames.push_back(middle(whole));
         if (!finished) return;
-        std::sort(cost.begin(), cost.end());
+        std::sort(cost.begin(), cost.end(), [](const Cost& a, const Cost& b) { return a.all < b.all; });
         std::sort(frames.begin(), frames.end());
         double sum = 0;
-        for (double c : cost) sum += c;
-        const double high = cost[cost.size() * 95 / 100];
+        for (const Cost& c : cost) sum += c.all;
+        const double high = cost[cost.size() * 95 / 100].all;
         printf("%-16s %.2f ms average, %.2f at the 95th percentile, %.2f worst, up to %zu sprites. The whole frame takes %.2f ms at the 95th percentile, %.2f worst\n",
-               finished, sum / double(cost.size()), high, cost.back(), most, frames[frames.size() * 95 / 100], frames.back());
+               finished, sum / double(cost.size()), high, cost.back().all, most, frames[frames.size() * 95 / 100], frames.back());
+        for (size_t i = 0; i < 8 && i < cost.size(); ++i) {
+            const Cost& c = cost[cost.size() - 1 - i];
+            printf("    %.2f ms at %.2f s, %.2f of it the light of %zu flashes, with %zu sprites\n", c.all, c.at, c.light, c.flashes, c.sprites);
+        }
         worst = std::max(worst, high);
-        cost.clear(), frames.clear(), most = 0;
+        cost.clear(), frames.clear(), most = 0, began = -1;
     });
     code = worst <= kBudget ? 0 : 1;
     return true;
