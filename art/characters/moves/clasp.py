@@ -187,9 +187,11 @@ class Hand:
 class Fit:
     """One hand on one weapon. `solids` is all it must stay out of."""
 
-    def __init__(self, hand, solids, start, trigger=None, arms=(), easy=False):
-        """arms: how the forearm is turned when the weapon is held in different ways, seen from the weapon. easy: the fingers of `start` do not count, it begins with EASY."""
+    def __init__(self, hand, solids, start, trigger=None, arms=(), easy=False, clear=None):
+        """arms: how the forearm is turned when the weapon is held in different ways, seen from the weapon. easy: the fingers of `start` do not count, it begins with EASY.
+        clear: the hand stays in front of this place along the weapon, where parts of it move."""
         self.h, self.solids, self.trigger, self.arms = hand, solids, trigger, np.reshape(arms, (-1, 3, 3))
+        self.clear = clear
         self.wrist0 = np.asarray(start[0], float)
         self.D0 = np.stack([start[1][n] for n in hand.bones])
         rng = np.random.default_rng(1)
@@ -276,6 +278,8 @@ class Fit:
         tips = [p[self.pads[f, 2]].mean(0) for f in FINGERS][self.h.s == "r":]
         flex += [0.5 * max(1000 * np.linalg.norm(b - a) - 38, 0) for a, b in zip(tips, tips[1:])]  # And they end beside each other.
         r.append(flex)
+        if self.clear is not None:
+            r.append([1.0 * max(self.clear - p[self.pads[f, i], 2].min(), 0) * 1000 for f in ("thumb", "index") for i in (1, 2)])
         return np.concatenate([np.ravel(q) for q in r])
 
     def wrists(self, H):
@@ -336,8 +340,8 @@ class Fit:
         return deep, touch, off
 
 
-def closed(body, path, hold, start, kind, arms, cache=os.path.join(HERE, "build", "holds"), tell=False, trigger=True):
-    """Both hands of a Hunter on a weapon. start: the holds as grasp() gives them. arms: see Fit, for each side. trigger: whether the first finger is on it.
+def closed(body, path, hold, start, kind, arms, cache=os.path.join(HERE, "build", "holds"), tell=False, trigger=True, clear=None):
+    """Both hands of a Hunter on a weapon. start: the holds as grasp() gives them. arms: see Fit, for each side. trigger: whether the first finger is on it. clear: see Fit, for the left hand.
     Kept in `cache`, as it takes a while."""
     v, f = mesh(path)
     gun = os.path.basename(path)[:-4]
@@ -346,6 +350,7 @@ def closed(body, path, hold, start, kind, arms, cache=os.path.join(HERE, "build"
     key = hashlib.sha1(open(__file__, "rb").read())
     for a in (v, *(q for s in sides for q in (hands[s].v, hands[s].w, start[s][0], *start[s][1].values(), arms[s]))):
         key.update(np.round(np.asarray(a, float), 5).tobytes())
+    key.update(str(clear).encode())
     kept = os.path.join(cache, f"hands-{key.hexdigest()[:20]}.npz")
     if os.path.exists(kept) and not tell:
         q = np.load(kept)
@@ -359,7 +364,7 @@ def closed(body, path, hold, start, kind, arms, cache=os.path.join(HERE, "build"
             D = np.stack([out["r"][1][n] for n in hands["r"].bones])
             solids.append(Solid(hands["r"].shape(D, out["r"][0]), hands["r"].f, fine=0.004, clean=True))
         press = hold.trigger() if trigger and s == "r" and kind in ("long", "pistol") else None
-        fits[s] = Fit(hand, solids, start[s], press, arms[s], easy=s == "l" and kind == "long")
+        fits[s] = Fit(hand, solids, start[s], press, arms[s], easy=s == "l" and kind == "long", clear=clear if s == "l" else None)
         out[s] = fits[s].solve()
     np.savez(kept, **{s: np.stack(list(out[s][1].values())) for s in sides}, **{s + "-wrist": out[s][0] for s in sides})
     return (out, fits) if tell else out
