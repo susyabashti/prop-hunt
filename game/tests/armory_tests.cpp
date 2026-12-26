@@ -5,11 +5,15 @@
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <string>
+#include <thread>
 
 #include "check.h"
 #include "play/armory.h"
 #include "play/carry.h"
+#include "play/guest_hands.h"
+#include "play/hands.h"
 #include "render/pack.h"
 #include "render/shading.h"
 #include "scene/puppet.h"
@@ -594,11 +598,73 @@ void colours_shift_with_the_angle() {
 
 }  // namespace
 
+// In a replay another Hunter's arms and gloves go on the weapon that you have in the scene. They have to be where they
+// are on a weapon that was put together for that Hunter.
+void guests_hold_the_weapon_as_their_own() {
+    HandShapes shapes;
+    std::string error;
+    CHECK(load_hand_shapes(content, shapes, error) && shapes.arms.size() == std::size(kHunters) && shapes.gloves.size() == 8, "%s, %zu arms and %zu gloves", error.c_str(), shapes.arms.size(), shapes.gloves.size());
+    const GuestHands::Guest guests[] = {{"nonna", {"kraken-gloves"}}, {"harbormaster", {}}, {"tinker", {"quench-gloves"}}};
+    for (const int w : {0, find_weapon("remington-870"), find_weapon("karambit")}) {
+        Scene scene;
+        Hands mine(scene, add_model(scene, held(w)));
+        GuestHands other(scene, shapes, content);
+        std::vector<Hands> theirs;
+        for (const auto& g : guests) theirs.emplace_back(scene, add_model(scene, held(w, {}, g.gloves, g.hunter.c_str())));
+        const size_t images = scene.images.size(), instances = scene.instances.size();
+        const auto painted = [&] { return std::count_if(scene.images.begin(), scene.images.end(), [](const ImageFile& i) { return i.name == "gloves of a guest" && i.painting; }); };
+        for (size_t g = 0; g < std::size(guests); ++g) {
+            bool full = false;
+            for (int i = 0; i < 3000 && !other.ready(); ++i) {
+                other.expect(scene, &guests[g], [&](const Scene&, uint32_t) { return full; });
+                if (full) continue;
+                CHECK(!other.ready(), "they are shown before their pictures are there");
+                full = painted() == 3;
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            }
+            CHECK(other.ready() && painted() == 3, "%s never came", guests[g].hunter.c_str());
+            const CameraPose camera{.position = {3, 1.6f, -2}, .yaw = 0.7f, .pitch = -0.2f};
+            for (Hands* h : {&mine, &theirs[g]}) CHECK(h->show("reload", 0.6f) || h->show("inspect", 0.6f), "nothing to do");
+            mine.bare = true;
+            mine.update(scene, camera, 0), theirs[g].update(scene, camera, 0);
+            other.hold(scene, mine.puppet());
+            // Every bone of theirs, by the name of the part and the bone.
+            const auto bones = [&](const Puppet& p, bool only_hands) {
+                std::map<std::string, float4x4> all;
+                const Model& m = *scene.models[p.model].model;
+                std::vector<float4x4> places;
+                p.pose.place(m.nodes, places);
+                for (size_t i = 0; i < m.parts.size(); ++i) {
+                    const ModelPart& part = m.parts[i];
+                    if (!scene.instances[p.first_instance + i].shown || (only_hands && part.skin < 0)) continue;
+                    if (part.skin < 0) all[part.name] = p.place * places[size_t(part.node)];
+                    else for (int b : m.skins[size_t(part.skin)].bones) all[part.name + " " + m.nodes[size_t(b)].name] = p.place * places[size_t(b)];
+                }
+                return all;
+            };
+            std::map<std::string, float4x4> seen, right = bones(scene.puppets[theirs[g].puppet()], false);
+            for (const Puppet& p : scene.puppets)
+                if (&p != &scene.puppets[theirs[g].puppet()] && std::none_of(theirs.begin(), theirs.end(), [&](const Hands& h) { return &p == &scene.puppets[h.puppet()]; }))
+                    for (const auto& [name, at] : bones(p, false)) CHECK(seen.emplace(name, at).second, "%s is there twice", name.c_str());
+            CHECK(seen.size() == right.size() && right.size() > 40, "%zu of %zu bones and pieces", seen.size(), right.size());
+            float off = 0;
+            for (const auto& [name, at] : right)
+                for (int c = 0; c < 4; ++c) off = max(off, length(at.c[c].xyz() - seen[name].c[c].xyz()));
+            CHECK(off < 1e-4f, "%s's hands are off by %.2f mm on weapon %d", guests[g].hunter.c_str(), double(off * 1000), w);
+            theirs[g].put_away(scene);
+        }
+        for (int i = 0; i < 100 && painted(); ++i) other.expect(scene, nullptr, {});
+        CHECK(!painted() && !other.ready(), "their pictures stay");
+        CHECK(scene.images.size() == images && scene.instances.size() == instances, "the scene grew");
+    }
+}
+
 int main(int argc, char** argv) {
     const std::string part = argc > 1 ? argv[1] : "";
     if (part.empty() || part == "models") every_set_fits_together(), weapons_have_no_holes(), arms_stay_in_the_gloves(), gloves_fit_the_hunter(), carried_weapons_are_light(), choices_from_elsewhere_are_safe(), equal_choices_share_one_painting();
     if (part.empty() || part == "hands") hands_hold_the_weapon();
     if (part.empty() || part == "running") weapons_are_carried_on_the_run();
+    if (part.empty() || part == "guests") guests_hold_the_weapon_as_their_own();
     if (part.empty() || part == "paint") every_finish_paints_and_wears(), the_approved_look_stays(), colours_shift_with_the_angle();
     return report();
 }

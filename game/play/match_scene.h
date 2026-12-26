@@ -11,6 +11,7 @@
 #include "play/cloth_brushes.h"
 #include "play/clutter.h"
 #include "play/effects.h"
+#include "play/guest_hands.h"
 #include "play/hunter_figures.h"
 #include "play/hunters.h"
 #include "play/jolts.h"
@@ -83,7 +84,8 @@ private:
     void touch_ground(const Session& session, Footing& f, float3 foot, float radius, float weight, float seconds, bool slides = false);
     void act_out(const Session& session);
     void shot(const Session& session, const Event& e);
-    void dress(Scene& scene, const Session& session);
+    void dress(Scene& scene, const Session& session, const ShownInFull& in_full);
+    void start_afresh(Scene& scene);
     void show_clutter(Scene& scene, const Session& session, float seconds);
 
     MapFile map_;
@@ -96,6 +98,7 @@ private:
     std::vector<HunterKind> hunters_;
     std::unique_ptr<HunterFigures> figures_;
     std::unique_ptr<WeaponView> weapon_;
+    std::unique_ptr<GuestHands> guest_;        // For replays. Null without finished weapons.
     std::unique_ptr<Effects> effects_;
     std::unique_ptr<Clutter> clutter_;
     ThingsOnShow clutter_on_show_;
@@ -109,7 +112,7 @@ private:
     ClothBrushes brushes_;
     std::vector<int> free_;
     double clock_ = 0;
-    int round_ = -1;
+    int round_ = -1, cuts_ = 0;
     bool lit_ = false;
 };
 

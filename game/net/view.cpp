@@ -31,7 +31,7 @@ void fields_of(A& a, F&& f) {
 template <class R, class F>
 void fields_of_rules(R& r, F&& f) {
     f(r.team_size), f(r.wins_needed), f(r.waiting_seconds), f(r.hiding_seconds), f(r.hunt_seconds), f(r.frenzy_seconds);
-    f(r.round_over_seconds), f(r.match_over_seconds), f(r.whistle_every_min), f(r.whistle_every_max);
+    f(r.round_over_seconds), f(r.match_over_seconds), f(r.last_catch_seconds), f(r.whistle_every_min), f(r.whistle_every_max);
     f(r.form_changes), f(r.decoys), f(r.flashes), f(r.decoy_health), f(r.copy_reach), f(r.action_pause);
     f(r.flash_radius), f(r.blind_seconds), f(r.slow_seconds), f(r.slow_speed), f(r.frenzy_speed), f(r.frenzy_reload);
     f(r.furthest_rewind), f(r.loose_fill), f(r.companions);

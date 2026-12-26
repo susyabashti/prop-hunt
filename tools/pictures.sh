@@ -8,8 +8,9 @@
 #                                 such as:  stall --map village --phase hiding --from-point 5,1.7,11,-2,1.4,-6
 #                                 Options that start with --side draw a whole round into a folder of that name:
 #                                 nonna --side hunter --map harbor --hunter-is nonna --finish ruby
-#                                 Options that start with --moves film a Hunter, 30 pictures for each second:
+#                                 Options that start with --moves make a film, 30 pictures for each second:
 #                                 slide --moves slide --from side --hunter-is marshal --weapon ak-47
+#                                 caught --moves caught
 #                                 With - for LIST it reads the lines from the standard input.
 #
 # Build the game first. platforms/macos/README.md lists the options.

@@ -31,6 +31,7 @@ const char* page_name(SettingsPage p) {
     static const char* const names[] = {"Graphics", "Controls", "Crosshair", "Sound", "Accessibility", "Credits", ""};
     return names[size_t(p)];
 }
+constexpr int kHeadline = 2;  // The part of a place that is open while the results wait for the last catch.
 bool in_play(Stage s) { return s == Stage::kHiding || s == Stage::kHunt || s == Stage::kFrenzy; }
 
 }  // namespace
@@ -69,7 +70,11 @@ void Interface::read_aloud() {
     if (dialog_ == Dialog::kFriends) place.part[0] = in_lobby_ ? 2 + !menu_.invite_code.empty() : joining_;
     else if (screen_ == Screen::kMain) place.part[0] = menu_.finding + menu_.joining;
     else if (screen_ == Screen::kPlay) place.part[0] = friends_only_;
-    else if (screen_ == Screen::kMatch && hud_) place = {screen_, dialog_, {hud_->round, int(hud_->stage), int(hud_->team), hud_->alive || !in_play(hud_->stage)}};
+    else if (screen_ == Screen::kMatch && hud_) {
+        // The results can come after their headline. While a replay is on, whatever else happens has to wait for its end.
+        if (hud_->replay.on && a.place.screen == screen_ && a.place.dialog == dialog_) place = a.place;
+        else place = {screen_, dialog_, {hud_->round, int(hud_->stage), int(hud_->team), in_play(hud_->stage) ? hud_->alive : hud_->results_age < 0 ? kHeadline : 1}};
+    }
     if (place != a.place) {
         const Place before = std::exchange(a.place, place);
         a.open = 0;
@@ -102,11 +107,12 @@ void Interface::read_place(const Place& before) {
     a.hints = !turned && !again && dialog_ == Dialog::kNone;
     a.page = turned;
     if (turned) return;
+    a.headline = same && screen_ == Screen::kMatch && before.part[3] == kHeadline && before.part[0] == a.place.part[0] && before.part[1] == a.place.part[1];
     ui_.forget_words();
     std::string words = again ? screen_name(screen_) : words_for_place();
     if (before.screen == Screen::kCount && screen_ == Screen::kMain) words = "A Fistful of Props. " + words;  // The game starts.
     speak(std::move(words), true);
-    if (hud_ && screen_ == Screen::kMatch && dialog_ == Dialog::kNone && hud_->stage == Stage::kMatchOver) read_scores(*hud_, true);
+    if (hud_ && screen_ == Screen::kMatch && dialog_ == Dialog::kNone && up(*hud_)) read_scores(*hud_, true);
 }
 
 // The title of what is open, and the text on it that belongs to no control.
@@ -167,7 +173,15 @@ std::string Interface::words_for_lobby() const {
     return out;
 }
 
+std::string Interface::words_for_replay(const HudState& hud) const {
+    const HudReplay& r = hud.replay;
+    bool hunter_you = false, prop_you = false;
+    const std::string hunter = player_name(hud, r.hunter, hunter_you), prop = player_name(hud, r.prop, prop_you);
+    return (r.last_catch ? "Last catch. " + hunter + " found " + (prop_you ? "you" : prop) : "Replay. How " + hunter + " found you") + " as " + form_with_article(r.form);
+}
+
 std::string Interface::words_for_stage(const HudState& hud) const {
+    if (hud.replay.on) return words_for_replay(hud);
     const bool hunters = hud.team == Team::kHunters;
     const std::string left = spoken_time(hud.seconds_left);
     const std::string wins = "Your team " + std::to_string(hud.my_wins) + ", other team " + std::to_string(hud.their_wins);
@@ -204,7 +218,8 @@ std::string Interface::words_for_stage(const HudState& hud) const {
         case Stage::kRoundOver: {
             const HudRoundEnd& end = hud.round_end;
             const bool found = end.winner == Team::kHunters;
-            out = found ? "Hunters win. Every Prop found with " + spoken_time(end.seconds_to_spare) + " left" : "Props win. " + count_of(hud.props_hiding, "Prop was", "Props were") + " never found";
+            if (!aloud_.headline) out = found ? "Hunters win. Every Prop found with " + spoken_time(end.seconds_to_spare) + " left" : "Props win. " + count_of(hud.props_hiding, "Prop was", "Props were") + " never found";
+            if (hud.results_age < 0) break;
             add_words(out, wins);
             if (!end.last_prop.empty()) {
                 const std::string prop = player_name(hud, end.last_prop, you);
@@ -216,8 +231,8 @@ std::string Interface::words_for_stage(const HudState& hud) const {
             break;
         }
         case Stage::kMatchOver:
-            out = hud.won_match ? "You win!" : "Good game";
-            add_words(out, wins + ". Play again, or go to the main menu");
+            if (!aloud_.headline) out = hud.won_match ? "You win!" : "Good game", add_words(out, wins);
+            if (hud.results_age >= 0) add_words(out, "Play again, or go to the main menu");
             break;
     }
     return out;
@@ -258,6 +273,14 @@ void Interface::read_match_news(const HudState& hud) {
     const HudHunter& h = hud.hunter;
     const bool fresh = a.open == 0, prop = hud.team == Team::kProps && hud.alive;
     const float dt = ui_.seconds();
+
+    // How somebody was caught. It has the screen for itself, and one key.
+    if (hud.replay.on) {
+        if (!a.replay && !fresh) speak(words_for_replay(hud));
+        if (!a.replay) a.replay = a.hints = true;
+        return;
+    }
+    a.replay = false;
 
     // Holding the scores open reads them. Letting go stops it.
     a.scores_open = scores_ && in_play(hud.stage) ? a.scores_open + dt : 0;

@@ -190,6 +190,15 @@ void Match::scatter_objects() {
     for (size_t i = ids_.size() - 1; i > 0; --i) std::swap(ids_[i], ids_[random_bits() % (i + 1)]);
     next_id_ = 0;
     solids_.bodies().clear();
+    // Whoever starts a round between a wall and a few crates has to be able to walk away.
+    const auto in_the_way = [&](int form, float3 at) {
+        const float3 size = form_table()[size_t(form)].size;
+        const float reach = 0.5f * length(float2(size.x, size.z)) + kClearOfStarts;
+        for (const std::vector<Spawn>* side : {&map_.hunter_spawns, &map_.prop_spawns})
+            for (const Spawn& start : *side)
+                if (abs(start.at.y - at.y) < 2 && length(float2(start.at.x - at.x, start.at.z - at.z)) < reach) return true;
+        return false;
+    };
     auto place = [&](float3 at, int tier, float yaw_degrees) {
         const int form = random_form(-1, tier);
         const float off = (random() - 0.5f) * 50, about = random() < 0.3f ? 180.f : 0.f;
@@ -208,6 +217,7 @@ void Match::scatter_objects() {
         const float before = at.y;
         if (!let_down() || abs(at.y - before) > 0.3f || !solids_.fits(ShapeId(form), {at, turn}, {})) return;
         if (!find_rest(solids_, ShapeId(form), {at, turn}, {}, rest) || !stands_firmly(solids_, ShapeId(form), rest, map_only)) return;
+        if (in_the_way(form, rest.position)) return;
         const Object& o = add_object(form, rest, Object::Kind::kLoose, kNobody);
         solids_.bodies().push_back({o.id, o.form, o.pose, false});
     };
@@ -318,12 +328,13 @@ void Match::end_round(Team winner) {
         round_.last_form = p.actor.form;
     }
     const int side = winner == Team::kHunters ? round_.hunting_side : round_.hunting_side ^ 1;
+    const float replay = round_.found_by != kNobody ? rules_.last_catch_seconds : 0;
     if (++round_.wins[size_t(side)] >= rules_.wins_needed) {
         round_.match_winner = int8_t(side);
-        begin(Stage::kMatchOver, rules_.match_over_seconds);
+        begin(Stage::kMatchOver, rules_.match_over_seconds + replay);
         for (Player& p : players_) p.wants_rematch = p.bot;
     } else {
-        begin(Stage::kRoundOver, rules_.round_over_seconds);
+        begin(Stage::kRoundOver, rules_.round_over_seconds + replay);
     }
 }
 

@@ -27,6 +27,7 @@ add_library(game STATIC
   net/knowledge.cpp
   net/local_link.cpp
   net/protocol.cpp
+  net/replay.cpp
   net/server.cpp
   net/steady.cpp
   net/view.cpp
@@ -36,6 +37,7 @@ add_library(game STATIC
   play/cloth_brushes.cpp
   play/clutter.cpp
   play/effects.cpp play/effects_stage.cpp
+  play/guest_hands.cpp
   play/hands.cpp
   play/hosted_match.cpp
   play/hud.cpp
@@ -48,6 +50,7 @@ add_library(game STATIC
   play/match_scene.cpp
   play/on_stage.cpp
   play/pieces.cpp
+  play/playback.cpp
   play/rehearsal.cpp
   play/session.cpp
   play/stand_ins.cpp
@@ -91,6 +94,7 @@ add_library(game STATIC
   ui/match_flow.cpp
   ui/menus.cpp
   ui/read_aloud.cpp
+  ui/replay.cpp
   ui/results.cpp
   ui/sample_match.cpp
   ui/settings.cpp
@@ -120,13 +124,13 @@ add_test(NAME rules COMMAND rules_tests)
 
 add_executable(online_tests tests/online_tests.cpp)
 target_link_libraries(online_tests PRIVATE game)
-foreach(part near middling far secrets rest)
+foreach(part near middling far secrets replays rest)
   add_test(NAME online-${part} COMMAND online_tests ${part})
 endforeach()
 
 add_executable(session_tests tests/session_tests.cpp)
 target_link_libraries(session_tests PRIVATE game)
-foreach(part hunter prop rest)
+foreach(part hunter prop replays rest)
   add_test(NAME session-${part} COMMAND session_tests ${part})
 endforeach()
 
@@ -146,7 +150,7 @@ add_test(NAME hunters COMMAND hunter_tests)
 add_executable(scene_tests tests/scene_tests.cpp)
 target_compile_definitions(scene_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
 target_link_libraries(scene_tests PRIVATE game)
-foreach(part hunter prop films)
+foreach(part hunter prop films replay)
   add_test(NAME scene-${part} COMMAND scene_tests ${part})
 endforeach()
 
@@ -169,7 +173,7 @@ add_test(NAME clutter COMMAND clutter_tests)
 add_executable(armory_tests tests/armory_tests.cpp)
 target_compile_definitions(armory_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
 target_link_libraries(armory_tests PRIVATE game)
-foreach(part models hands running paint)
+foreach(part models hands guests running paint)
   add_test(NAME armory-${part} COMMAND armory_tests ${part})
 endforeach()
 

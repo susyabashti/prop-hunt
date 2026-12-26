@@ -103,6 +103,7 @@ and speed chosen there. VoiceOver also turns the option on when the game starts 
   stays silent.
 - **The voice says what the screen shows**, never more, so nobody learns more than the others by listening. Living
   Props' forms are as secret as in the scores.
+- **Results wait for the last catch.** Before it the voice says only the headline, then who was caught, then the rest.
 - **What the player did cuts off what is being said.** Everything else waits its turn. For a Hunter it also waits until
   a whistle is over, and the music makes room.
 - What changes with every step or shot stays silent: the aim point, hits, and what a Prop could copy.

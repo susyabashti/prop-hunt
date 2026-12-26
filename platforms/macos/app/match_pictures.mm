@@ -29,6 +29,7 @@ void print_times(const char* what, std::vector<double>& ms) {
 
 bool run_match(const std::vector<std::string>& args, int& code) {
     const bool filming = has_option(args, "--match-film"), pictures = filming || has_option(args, "--match-pictures"), bench = has_option(args, "--match-benchmark");
+    const bool caught = filming && option(args, "--moves", "slide") == "caught";  // The other films are of one Hunter.
     if (!pictures && !bench) return false;
     code = 1;
     unsigned w = 0, h = 0;
@@ -74,7 +75,7 @@ bool run_match(const std::vector<std::string>& args, int& code) {
     renderer->set_options(options);
     renderer->resize(w, h);
     std::unique_ptr<InterfaceHost> hud;
-    if (!filming && !has_option(args, "--no-hud")) {
+    if ((caught || !filming) && !has_option(args, "--no-hud")) {
         if (!(hud = InterfaceHost::create(device, MTLPixelFormatBGRA8Unorm, content, error))) {
             fprintf(stderr, "%s\n", error.c_str());
             return true;
@@ -133,8 +134,9 @@ bool run_match(const std::vector<std::string>& args, int& code) {
             });
             if (picture && pictures && i + 1 == times) {
                 renderer->wait_until_idle();
-                NSString* path = filming ? [NSString stringWithFormat:@"%s/%04d.jpg", option(args, "--match-film", ".").c_str(), saved]
-                                         : [NSString stringWithFormat:@"%s/%s-%02d-%s.png", option(args, "--match-pictures", ".").c_str(), team == Team::kProps ? "prop" : "hunter", saved, picture];
+                NSString* path = caught    ? [NSString stringWithFormat:@"%s/%04d-%s.jpg", option(args, "--match-film", ".").c_str(), saved, picture]
+                                 : filming ? [NSString stringWithFormat:@"%s/%04d.jpg", option(args, "--match-film", ".").c_str(), saved]
+                                           : [NSString stringWithFormat:@"%s/%s-%02d-%s.png", option(args, "--match-pictures", ".").c_str(), team == Team::kProps ? "prop" : "hunter", saved, picture];
                 if (save_png(device, target, path)) ++saved;
                 else fprintf(stderr, "Could not write %s\n", path.UTF8String);
             }
@@ -144,7 +146,10 @@ bool run_match(const std::vector<std::string>& args, int& code) {
         shown = std::chrono::steady_clock::now();
     };
     const ShownInFull in_full = [&](const Scene& s, uint32_t image) { return renderer->in_full(s, image); };
-    const bool played = filming ? shoot_film(content, film, scene, *show, on_frame, error, in_full) : rehearse(content, map, team, scene, *show, on_frame, error, in_full);
+    const CatchFilm last{.map = map, .seed = uint32_t(std::atoi(option(args, "--seed", "0").c_str())), .outfit = you.outfit};
+    const bool played = caught    ? film_catches(content, last, scene, *show, on_frame, error, in_full)
+                        : filming ? shoot_film(content, film, scene, *show, on_frame, error, in_full)
+                                  : rehearse(content, map, team, scene, *show, on_frame, error, in_full);
     renderer->wait_until_idle();
     if (!played) {
         fprintf(stderr, "%s\n", error.c_str());

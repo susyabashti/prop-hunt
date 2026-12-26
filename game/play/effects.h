@@ -63,6 +63,8 @@ public:
     void scrape(float3 at, float3 velocity, Material ground);
 
     void clear();
+    // The picture jumps to another time. Only the marks on the map stay.
+    void clear_air();
     void update(Scene& scene, float seconds, const Ground& ground = {}, const Walls& walls = {});
 
     int sprites() const { return int(motes_.size()); }

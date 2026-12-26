@@ -893,16 +893,16 @@ void HunterMotion::put_together(const Client::Figure& f, HunterPose body, const 
         if (side == 0) {
             // A hand that lets go of the weapon or comes back to it does so no faster than an arm can turn.
             s.reaching = !s.fresh && (s.reaching || (arms.both > 0.001f && arms.both < 0.999f));
-            Quat bent[3];
-            for (int i = 0; i < 3; ++i) bent[i] = inverse(turn[a + i]) * turn[a + 1 + i];
+            Quat joint[3];
+            for (int i = 0; i < 3; ++i) joint[i] = inverse(turn[a + i]) * turn[a + 1 + i];
             bool there = true;
             for (int i = 0; i < 3 && s.reaching; ++i) {
-                const float off = angle_of(inverse(s.left_arm[size_t(i)]) * bent[i]), most = kReach * seconds;
-                if (off > most) bent[i] = blend(s.left_arm[size_t(i)], bent[i], most / off), there = false;
+                const float off = angle_of(inverse(s.left_arm[size_t(i)]) * joint[i]), most = kReach * seconds;
+                if (off > most) joint[i] = blend(s.left_arm[size_t(i)], joint[i], most / off), there = false;
             }
             for (int i = 0; i < 3; ++i) {
-                if (s.reaching) hang(a + 1 + i, bent[i]);
-                s.left_arm[size_t(i)] = bent[i];
+                if (s.reaching) hang(a + 1 + i, joint[i]);
+                s.left_arm[size_t(i)] = joint[i];
             }
             if (there) s.reaching = false;
         }
@@ -924,8 +924,8 @@ void HunterMotion::put_together(const Client::Figure& f, HunterPose body, const 
     for (int side = 0; side < 2; ++side) {
         const Quat q = inverse(since(arm(side) + 2)) * since(arm(side) + 3);
         const float3 axis = m.forearm[side];
-        const float along = q.x * axis.x + q.y * axis.y + q.z * axis.z;
-        twist[side] = along * along + q.w * q.w < 1e-8f ? Quat{} : unit({axis.x * along, axis.y * along, axis.z * along, q.w});
+        const float part = q.x * axis.x + q.y * axis.y + q.z * axis.z;
+        twist[side] = part * part + q.w * q.w < 1e-8f ? Quat{} : unit({axis.x * part, axis.y * part, axis.z * part, q.w});
     }
     for (const Helper& h : m.helpers) {
         const int side = h.parent == arm(1) + 2 ? 1 : 0;

@@ -44,8 +44,8 @@ uint32_t add_puppet(Scene& scene, uint32_t model, const float4x4& place, PuppetK
 // Moves every part of the puppet to match its place and pose. Call after changing either.
 void update_puppet(Scene& scene, uint32_t puppet);
 
-// Takes every part of the puppet out of the picture, or puts it back.
-void show_puppet(Scene& scene, uint32_t puppet, bool shown);
+// Takes every part of the puppet out of the picture, or puts it back. Or only those that `which` picks.
+void show_puppet(Scene& scene, uint32_t puppet, bool shown, bool (*which)(const ModelPart& part) = nullptr);
 
 // How much of the puppet there is to see, as for Instance::fade.
 void fade_puppet(Scene& scene, uint32_t puppet, float there);

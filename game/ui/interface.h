@@ -75,7 +75,7 @@ public:
     // Takes this state as it is, without moving to the screen that would normally follow it, and
     // finishes every movement that has started. For going straight to one screen.
     void settle(const MenuState& menu, const HudState& hud) {
-        in_match_ = hud.in_match, in_lobby_ = menu.in_lobby, stage_ = hud.stage;
+        in_match_ = hud.in_match, in_lobby_ = menu.in_lobby, stage_ = hud.stage, results_ = up(hud);
         age_ = dialog_age_ = 10, leaving_ = screen_, closing_ = Dialog::kNone;
     }
     void hold_scores(bool on) { scores_ = on; }
@@ -107,6 +107,7 @@ private:
     void draw(Screen screen);
     void backdrop(Screen screen, float weight);
     float4 settings_view(Rect window) const;
+    static bool up(const HudState& hud) { return hud.stage == Stage::kMatchOver && !hud.replay.on && hud.results_age >= 0; }
     Rect whole() const;                           // The full screen, in points of the menu block.
 
     // A picture, or a piece of one.
@@ -192,6 +193,8 @@ private:
     void prop_choosing(const HudState& hud);
     void prop_hud(const HudState& hud);
     void prop_popped(const HudState& hud);
+    void aiming(const HudHunter& h, bool frenzy);
+    void blinding(const HudHunter& h);
     void aim_point(float2 centre, bool open, float spread_points, bool frenzy);
     void hit_mark(float2 centre, const HudHitMark& mark);
     void sound_marks(const HudState& hud, float2 centre);
@@ -200,6 +203,9 @@ private:
     bool hunters_wait() const;
     std::string player_name(const HudState& hud, const std::string& name, bool& you) const;
     float chip(float x, float y, std::string_view text, std::string_view icon, Colour fill, Colour label, Align align = Align::kCentre, float height = 46);
+
+    // --- replay.cpp ---
+    void replay(const HudState& hud);
 
     // --- results.cpp ---
     void scores(const HudState& hud);
@@ -225,6 +231,7 @@ private:
     };
     void speak(std::string words, bool at_once = false);
     void read_aloud();
+    std::string words_for_replay(const HudState& hud) const;
     void read_place(const Place& before);         // Whatever is open now, from its title on.
     std::string words_for_place() const;
     std::string words_for_lobby() const;
@@ -249,6 +256,7 @@ private:
     float2 pixels_ = {1440, 900};
     bool in_match_ = false, in_lobby_ = false;
     Stage stage_ = Stage::kWaiting;
+    bool results_ = false;                        // The match is over and its results are up.
     MenuState menu_;
     const HudState* hud_ = nullptr;
 
@@ -308,6 +316,7 @@ private:
         Place place;
         float open = 0;                           // Seconds since it opened.
         bool hints = false, page = false;         // Its keys are still to be named, or its other page.
+        bool replay = false, headline = false;    // A replay is on. The headline of these results was read before it.
         int party = 0, ready = 0;
         float ready_steady = 0;
         int countdown = -1;                       // Whole seconds.

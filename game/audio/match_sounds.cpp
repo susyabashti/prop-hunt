@@ -164,7 +164,7 @@ void MatchSounds::reload(const MatchMoment& now, const Event& e) {
     const Sounding& w = sounding(e.detail);
     const int owner = 1 + int(e.player);
     // In the frenzy hands are quicker.
-    const float pace = now.hud.stage == Stage::kFrenzy ? 1 / Rules{}.frenzy_reload : 1;
+    const float pace = now.frenzy ? 1 / Rules{}.frenzy_reload : 1;
     const auto move = [&](std::string_view part, float at) {
         own_or_at(now, e, std::string("weapons/").append(w.folder).append("/").append(part), {.after = at * pace, .owner = owner, .side = part.starts_with("magazine") ? -0.12f : 0.08f});
     };

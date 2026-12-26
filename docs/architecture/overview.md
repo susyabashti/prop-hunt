@@ -71,6 +71,8 @@ between bots, which has to be the same everywhere.
 | :--- | :--- |
 | `game/ui/match_flow` | Answers what the player asks for in the menus, runs the session, and fills in the two states the interface shows |
 | `game/play/session` | One player's side of a match. The app hands it what the player did and reads back what to draw |
+| `game/play/playback` | Shows a replay of a catch, a moment at a time. The session then answers for that Hunter instead of for you, so the scene and the sounds go on as usual |
+| `game/play/guest_hands` | That Hunter's arms and gloves, put on the bones of your own hands |
 | `game/play/match_scene` | Keeps a scene in step with the session: objects, Hunters, the weapon in hand, effects and light |
 | `game/play/hunter_figures` | The Hunters in sight: who has which model, which weapon is in their hands, and where its shots leave |
 | `game/play/painted_weapons` | The finishes on the weapons they carry, painted before anyone comes into sight |

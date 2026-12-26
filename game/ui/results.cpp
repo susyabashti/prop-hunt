@@ -117,6 +117,8 @@ void Interface::round_over(const HudState& hud) {
     const std::string how = hunters ? "Every Prop found with " + clock_text(end.seconds_to_spare) + " left"
                             : hud.props_hiding == 1 ? "One Prop was never found" : count_of(hud.props_hiding, "Prop was", "Props were") + " never found";
     p.text(how, 720, 314, Ui::on_scene(26, kPaper, Font::kDisplay).at(Align::kCentre));
+    if (hud.results_age < 0) return p.pop();  // The last catch comes first.
+    p.push_opacity(ease_out(hud.results_age / 0.4f));
 
     // Where the match stands.
     const std::string score = std::to_string(hud.my_wins) + " – " + std::to_string(hud.their_wins);
@@ -129,8 +131,8 @@ void Interface::round_over(const HudState& hud) {
     p.text(score, 720, 426.1f, display(54, kPaper).at(Align::kCentre));
 
     // The last one standing, and what comes next.
-    const float up = ui_.calm ? 0 : 40 * (1 - spring_out((hud.stage_age - 0.3f) / 0.4f));
-    p.push_opacity(saturate((hud.stage_age - 0.3f) / 0.2f));
+    const float up = ui_.calm ? 0 : 40 * (1 - spring_out((hud.results_age - 0.3f) / 0.4f));
+    p.push_opacity(saturate((hud.results_age - 0.3f) / 0.2f));
     p.push({0, up}, 1);
     const bool last = !end.last_prop.empty();
     const float left = last ? 239 : 485;
@@ -157,6 +159,7 @@ void Interface::round_over(const HudState& hud) {
     p.pop();
     p.pop();
     p.pop();
+    p.pop();
 }
 
 std::array<Interface::Honour, 3> Interface::honours(const HudState& hud) {
@@ -174,7 +177,9 @@ std::array<Interface::Honour, 3> Interface::honours(const HudState& hud) {
 
 void Interface::match_over(const HudState& hud) {
     Painter& p = ui_.paint;
-    p.veil(kInk.with(0.2f), 7, 1.08f);
+    const bool wait = hud.results_age < 0;  // For the last catch. Until then there is only the headline.
+    if (!wait) p.veil(kInk.with(0.2f), 7, 1.08f);
+    else p.box({whole().x, whole().y, whole().w, whole().h * 0.4f}, {.fill = kInk.with(0.5f), .fill_low = kInk.with(0), .smooth = true});
     const float land = ui_.calm ? 1 : mix(1.3f, 1.f, spring_out(hud.stage_age / 0.5f));
     p.push_turn({250, 100}, 0, land);
     p.text(hud.won_match ? "You win!" : "Good game", 60, 40, headline(104, hud.won_match ? kSun : kPaper, 7.5f, 8));
@@ -187,11 +192,12 @@ void Interface::match_over(const HudState& hud) {
     win_boxes(x, 73, hud.my_wins, hud.wins_needed, false);
     p.text(score, x + boxes + 22 + score_w * 0.5f, 58, t);
     win_boxes(1380, 73, hud.their_wins, hud.wins_needed, true);
+    if (wait) return;
 
     int i = 0;
     for (const Honour& h : honours(hud)) {
         const HudPlayer* const best = h.player;
-        const float late = saturate((hud.stage_age - 0.35f - 0.12f * float(i)) / 0.35f);
+        const float late = saturate((hud.results_age - 0.35f - 0.12f * float(i)) / 0.35f);
         const Rect r{60 + 446.67f * float(i), 194 + (ui_.calm ? 0 : 30 * (1 - spring_out(late))), 426.67f, 104};
         p.push_opacity(ease_out(late));
         ui_.paper(r, 26);

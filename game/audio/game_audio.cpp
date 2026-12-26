@@ -90,7 +90,7 @@ void GameAudio::in_match(const Settings& settings, const Session& session, float
     const Session::Camera& c = session.camera();
     voices_.listen(ears_of(settings, c.at, c.yaw, c.pitch), &session.solids(), seconds);
     match_.soften_flashes = settings.soften_flashes;
-    match_.update({session.hud(), session.events(), session.solids(), map_, c.at, c.yaw, c.pitch, session.my_number(), session.me().motion.position}, seconds);
+    match_.update({session.hud(), session.events(), session.solids(), map_, c.at, c.yaw, c.pitch, session.own_number(), session.me().motion.position, session.frenzy()}, seconds);
     set_levels(settings, match_.beds(), min(match_.music_level() * room_for_words(seconds), testing_ > 0 ? 0.25f : 1));
 }
 
