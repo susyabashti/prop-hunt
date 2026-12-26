@@ -96,13 +96,15 @@ def build(who, size=2048, fast=False):
         use = use[under_hat(o, hat, me.HAT_ROW)]
     if hasattr(sheets_, "COVER"):  # nobody sees what a mask hides
         use = use[rig.remove(o, np.nonzero(sheets_.COVER(H, rig.points(o)))[0].tolist())]
+    if hasattr(sheets_, "TUCK"):
+        o.data.vertices.foreach_set("co", sheets_.TUCK(H, rig.points(o)).astype(np.float32).ravel())
     rig.weigh(o, ao, W[use], names)
     if body:  # the edge of the head stays on the body, whatever the face does
         still = skinpaint.step(0.004, 0.040, body.line.query(rig.points(o))[0])[:, None]
         for d in D.values():
             d[use] *= still
-    eye = face.sheet(game.eye_texture(**look.EYES), **getattr(look, "TEETH", {}))
-    wet = rig.material(f"{who}-eyes", eye, rough=np.where(np.arange(eye.shape[1])[None] * 2 < eye.shape[1], 0.25, 0.45).repeat(eye.shape[0], 0).astype(np.float32), coat=1.0)
+    eye, relief = face.sheet(game.eye_texture(**look.EYES), **getattr(look, "TEETH", {}))
+    wet = rig.material(f"{who}-eyes", eye, relief, rough=np.where(np.arange(eye.shape[1])[None] * 2 < eye.shape[1], 0.25, 0.45).repeat(eye.shape[0], 0).astype(np.float32), coat=1.0)
     parts, move = [o], [{k: d[use] for k, d in D.items()}]
     for s in "lr":
         e = game.eyeball(H, s)

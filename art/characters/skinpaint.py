@@ -267,8 +267,8 @@ def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base
     # lips
     tint(lips, 0.80 * lip * (0.85 + 0.15 * cr))
     tint("#7a3a38", 0.65 * lip * np.exp(-((u - LIP_U) / 0.007) ** 2))
-    if white:  # the skin under a white beard is hardly seen
-        thick = blur(beard_area(S).astype(np.float32), 4) * step(0.9, 1.3, from_ear(P, eyes))
+    if white:  # the skin under a full beard is hardly seen
+        thick = blur(beard_area(S, eyes).astype(np.float32), 3) * step(0.9, 1.15, from_ear(P, eyes))
         tint(white, 0.72 * thick * (0.85 + 0.15 * mott))
         for sd, (col, n, k) in enumerate(scalp_hair, 51):
             t = strands(S, thick, n, 0.014, sd, (0, -0.1, -1))
@@ -309,12 +309,22 @@ def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base
 
 
 
-def beard_area(S):
-    """Where a full beard grows (1), without the moustache."""
+def beard_area(S, eyes=None):
+    """Where a full beard grows (1), without the moustache. With the middle point between the eyes, whiskers join it to the hair in front of the ears."""
     u, w = S.u, S.w
     b = step(0.440, 0.520, u + 0.45 * np.clip(w - 0.085, 0, 1)) * step(0.735, 0.690, u) * step(0.255, 0.225, w)
-    side = step(0.268, 0.252, w) * step(0.180, 0.212, w) * step(0.20, 0.26, u) * step(0.62, 0.55, u)
     mouth = step(0.085, 0.066, w) * step(0.575, 0.545, u)
+    if eyes is None:
+        side = step(0.268, 0.252, w) * step(0.180, 0.212, w) * step(0.20, 0.26, u) * step(0.62, 0.55, u)
+    else:
+        P = S.P
+        back, up = P[..., 1] - eyes[1], P[..., 2] - eyes[2]
+        ragged = noise(P, 190, 78, 2) * 0.0045
+        # the front edge comes down before the ear and swings forward over the cheek to the corner of the mouth
+        front = np.interp(up, [-0.085, -0.072, -0.060, -0.048, -0.034, -0.015, 0.030], [-0.010, 0.002, 0.018, 0.033, 0.0435, 0.0475, 0.0465])
+        side = step(-0.005, 0.007, back - front + ragged) * step(0.082, 0.076, back) * step(-0.105, -0.095, up) * step(0.035, 0.028, up) * (np.abs(S.N[..., 0]) > 0.35)
+        cheek = step(0.030, 0.044, np.abs(P[..., 0] - eyes[0])) * step(-0.088, -0.074, up)  # the chin stays full
+        b = b * (1 - cheek * step(0.010, -0.004, back - front + ragged + 0.004))
     return np.maximum(b, side) * (1 - mouth) * (1 - 0.8 * S.spot(0.572, 0.028, 0.012, 0.014)) * S.mask
 
 

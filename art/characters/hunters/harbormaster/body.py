@@ -37,7 +37,7 @@ def hair(H, P, N, mask, hat=None):
     eyes = (H.joint("l-eye") + H.joint("r-eye")) / 2
     return [h.ribbons("brows", *h.brows(S, n=100, length=0.0145), h.BROW, seed=1, twist=0.6),
             h.ribbons("beard", *h.beard(S, eyes, n=370, area=lambda s: step(0.185, 0.150, s.w)), h.DENSE + h.THIN[:3], seed=5, twist=0.35, puff=0.5),
-            h.ribbons("sideburns", *h.beard(S, eyes, n=300, cheek=0.026, width=0.0078, thick=0.005, seed=6, area=lambda s: step(0.140, 0.180, s.w) * step(0.36, 0.50, s.u)), h.DENSE + h.THIN[:4], seed=6, twist=0.25, puff=0.3),
+            h.ribbons("sideburns", *h.beard(S, eyes, n=310, cheek=0.030, width=0.0088, thick=0.004, seed=6, area=lambda s: step(0.140, 0.180, s.w)), h.THIN, seed=6, twist=0.12, puff=0.6),
             h.ribbons("moustache", *h.moustache(S, n=215, length=0.034, half=0.070, width=0.0074, thick=0.012), h.DENSE + h.THIN, seed=2, twist=0.45),
             h.ribbons("hair", *h.sides(S, eyes, n=170, width=0.0125, length=0.030, gap=0.0050, below=eyes[2] + 0.030, hat=hat), h.DENSE + h.THIN, seed=3, twist=0.07),
             h.ribbons("lashes", *h.lashes(H), h.LASH, seed=4, twist=0.1, taper=0.2, puff=0.2)]

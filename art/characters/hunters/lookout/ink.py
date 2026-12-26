@@ -1,4 +1,4 @@
-"""The Lookout's tattoos, drawn here: a band of rope, waves and eyes round the arm, and a compass star."""
+"""The Lookout's tattoos, drawn here: a band of rope, waves and eyes round the arm, and a pocket compass."""
 import numpy as np
 from PIL import Image, ImageDraw
 
@@ -36,26 +36,30 @@ def band():
 
 
 def compass():
+    """A pocket compass with one needle. Not a compass rose: seen small, its four long points in a ring turn into a cross."""
     N = 1024
     im = Image.new("L", (N, N), 0)
     d = ImageDraw.Draw(im)
-    for r, w in ((420, 14), (380, 7), (214, 9)):
-        d.ellipse((512 - r, 512 - r, 512 + r, 512 + r), outline=255, width=w)
-    for k in range(72):
-        a = np.radians(k * 5)
-        r = 352 if k % 6 else 330
-        d.line([(512 + r * np.cos(a), 512 + r * np.sin(a)), (512 + 380 * np.cos(a), 512 + 380 * np.sin(a))], fill=235, width=5 if k % 6 else 10)
-    for big, (r, base, off) in enumerate(((300, 66, 45), (470, 92, 0))):
-        for k in range(4):
-            a = np.radians(off + 90 * k)
-            u, v = np.array([np.cos(a), np.sin(a)]), np.array([-np.sin(a), np.cos(a)])
-            o = np.array([512.0, 512])
-            tip = o + u * r
-            s, q = o + (u + v) / np.sqrt(2) * base, o + (u - v) / np.sqrt(2) * base
-            d.polygon([tuple(tip), tuple(s), tuple(o)], fill=255)
-            d.polygon([tuple(tip), tuple(q), tuple(o)], fill=45)
-            d.line([tuple(tip), tuple(q), tuple(o), tuple(tip), tuple(s)], fill=255, width=9, joint="curve")
-    d.ellipse((488, 488, 536, 536), fill=0, outline=255, width=9)
+    x, y = 512, 590
+    d.ellipse((x - 92, 26, x + 92, 210), outline=255, width=26)  # the ring it hangs on
+    d.rectangle((x - 46, 176, x + 46, 236), fill=120, outline=255, width=13)
+    d.ellipse((x - 392, y - 392, x + 392, y + 392), fill=105, outline=255, width=20)
+    d.ellipse((x - 318, y - 318, x + 318, y + 318), fill=0, outline=255, width=12)
+    for k in range(48):  # the milled edge
+        a = np.radians(k * 7.5)
+        d.line([(x + 334 * np.cos(a), y + 334 * np.sin(a)), (x + 374 * np.cos(a), y + 374 * np.sin(a))], fill=225, width=8)
+    for k in range(36):
+        a = np.radians(k * 10)
+        r = 284 if k % 3 else 266
+        d.line([(x + r * np.cos(a), y + r * np.sin(a)), (x + 306 * np.cos(a), y + 306 * np.sin(a))], fill=235, width=6 if k % 3 else 11)
+    a = np.radians(-62)
+    u, v = np.array([np.cos(a), np.sin(a)]), np.array([-np.sin(a), np.cos(a)])
+    o = np.array([x, y], float)
+    tip, end, s, q = o + u * 252, o - u * 252, o + v * 62, o - v * 62
+    d.polygon([tuple(tip), tuple(s), tuple(q)], fill=255)
+    d.polygon([tuple(end), tuple(s), tuple(q)], fill=50)
+    d.line([tuple(end), tuple(s), tuple(q), tuple(end), tuple(s)], fill=255, width=11, joint="curve")
+    d.ellipse((x - 26, y - 26, x + 26, y + 26), fill=0, outline=255, width=9)
     return done(im)
 
 
