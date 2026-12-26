@@ -20,7 +20,7 @@ export const WEAPONS = [
     feel: 'Accurate first shot, punchy kick that settles fast, soft suppressed crack.',
     look: 'Carry handle with its sight wheels, ribbed handguard, open dust cover with the bolt behind it, long suppressor.',
     works: 'The old magazine falls out by itself. The new one gets a push and a tug. When it is empty, the bolt stands open until the palm strikes the catch. No flash, only smoke.',
-    stock: { body: ['anodized', '#55575c'], furniture: ['polymer', '#303134'], magazine: ['anodized', '#7a7e84'], grip: ['polymer', '#2d2d30'], steel: ['phosphate', '#4d4e53'], dark: DARK, accent: ['brass', '#c98a3a'] }, focus: { x: -177, y: 42, h: 75 }, art: { w: 820, x: 30, y: 30 } },
+    stock: { body: ['anodized', '#55575c'], furniture: ['polymer', '#303134'], magazine: ['anodized', '#7a7e84'], grip: ['polymer', '#2d2d30'], steel: ['phosphate', '#4d4e53'], dark: DARK, accent: ['brass', '#c98a3a'] }, focus: { x: -177, y: 42, h: 75 }, art: { w: 820, x: 30, y: 30 }, upper: 43, rear: -268 },
   { id: 'ak-47', length: 891, beat: .1, name: 'AK-47', slot: 'Tactical rifle', use: 'Loud and heavy', role: 'The same job as the M4A1-S for players who want more punch.',
     feel: 'Strong upward kick, slower rhythm, big satisfying single taps.',
     look: 'Rivets and pressed dimples in the stamped steel, laminated wood, chequered grip, long safety lever.',
@@ -79,6 +79,8 @@ export const FINISHES = [
   { id: 'nautilus', on: 'mp5', name: 'Nautilus', family: 'pearl', colors: ['#d62fa0', '#7b3ff0', '#12b5d8', '#5ff0e0'], cover: ['body', 'furniture', 'magazine'], zones: { steel: CHROME, grip: BLACK }, note: 'Magenta to cyan.' },
   { id: 'scarab', on: 'ak-47', name: 'Scarab', family: 'pearl', colors: ['#f0a51c', '#a8b81c', '#0f9d58', '#0a6a78'], cover: ['body', 'furniture', 'magazine'], zones: { steel: CHROME, grip: BLACK }, note: 'Gold to emerald, like a beetle shell.' },
   { id: 'opal', on: 'm4a1-s', name: 'Sea Opal', family: 'pearl', colors: ['#f4e9e4', '#f2b3c8', '#9fd4ee', '#b6f0d0'], cover: ['body', 'furniture', 'magazine'], zones: { steel: ['brass', '#e2a93b'], grip: ['leather', '#8a4b2a'] }, note: 'Milky white with a pastel glow.' },
+  // Coloured chrome: the whole metal mirrors, violet that runs to blue and to magenta.
+  { id: 'amethyst', on: 'm4a1-s', name: 'Amethyst', family: 'pearl', variant: 1, colors: ['#300ce0', '#6a1efa', '#a040ff', '#da9cff'], cover: ['body', 'grip', 'steel', 'bright'], zones: { furniture: ['anodized', '#20283f'], magazine: ['anodized', '#222a41'], dark: ['anodized', '#1d2439'], accent: ['chrome', '#3a34f0'] }, note: 'Violet mirror chrome with black furniture.' },
   { id: 'quench', on: 'karambit', name: 'Quench Blue', family: 'patina', variant: 0, seeded: true, cover: ['body', 'magazine'], zones: { steel: STEEL, accent: BRASS }, note: 'Case-hardened steel. Blue, violet, bronze and straw.' },
   { id: 'harbor', on: 'desert-eagle', name: 'Harbor Copper', family: 'patina', variant: 1, seeded: true, cover: ['body', 'magazine'], zones: { steel: ['steel', '#8e9096'], accent: ['brass', '#d0703f'] }, note: 'Hammered copper gone green in the sea air.' },
   { id: 'ripple', on: 'karambit', name: 'Ripple Steel', family: 'patina', variant: 2, seeded: true, cover: ['body', 'magazine'], zones: { steel: ['steel', '#6d6f78'], accent: BRASS }, note: 'Folded steel, etched so the layers show.' },
