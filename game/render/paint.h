@@ -681,6 +681,7 @@ PH_FN float3 paint_normal(PH_IN PaintRules& rules, PaintSpot spot, PaintArt art,
 #define PH_SHIFT_NONE 0
 #define PH_SHIFT_CANDY 1
 #define PH_SHIFT_PEARL 2
+#define PH_SHIFT_PEARL_HELD 3  // On the player's own weapon.
 
 // The colour a painted surface has from here. `amount` is the alpha of its colour picture. `facing` is how squarely the
 // smooth surface faces the camera, 0 to 1. `up` is how far its normal points up on screen, and `across` how far right
@@ -690,8 +691,12 @@ PH_FN float3 shifted_colour(float3 colour, int shift, float3 c0, float3 c1, floa
         float k = mix(0.60f, 2.3f, pow(1.f - facing, 1.4f));
         return mix(colour, float3(pow(max(colour.x, 1e-4f), k), pow(max(colour.y, 1e-4f), k), pow(max(colour.z, 1e-4f), k)), amount);
     }
-    if (shift == PH_SHIFT_PEARL) {
-        float t = saturate(pow(1.f - facing, 0.72f) * 1.45f + 0.12f * up + 1.5f * across + 0.16f) * 3.f;
+    if (shift == PH_SHIFT_PEARL || shift == PH_SHIFT_PEARL_HELD) {
+        // A weapon in the player's hands is always far to the right and seen along its length. It is measured from there,
+        // or all of it would have the last colour.
+        float grazing = pow(1.f - facing, 0.72f);
+        float t = shift == PH_SHIFT_PEARL ? grazing * 1.45f + 1.5f * across + 0.16f : grazing * 0.6f + 1.2f * (across - 0.45f) + 0.15f;
+        t = saturate(t + 0.12f * up) * 3.f;
         return mix(colour, t < 1.f ? mix(c0, c1, t) : t < 2.f ? mix(c1, c2, t - 1.f) : mix(c2, c3, t - 2.f), amount);
     }
     return colour;

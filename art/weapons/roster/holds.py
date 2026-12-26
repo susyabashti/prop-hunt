@@ -42,13 +42,14 @@ FREE = {
              "ring-finger-phalanx-distal": (46, 0, 0), "pinky-finger-phalanx-distal": (44, 0, 0)},
 }
 
-def trigger_hand(web, middle=None, thumb=(18, -16, 44), **more):
+def trigger_hand(web, middle=None, thumb=(18, -16, 44), ring=None, pinky=None, close=8, press=0, **more):
     """The right hand high up behind the grip: the web of the thumb at its back, the thumb forward along
-    the left side, three fingers round the front and the index finger on the trigger."""
-    goals = dict(web=dict(to="grip", shift=web, within=4), index=dict(to="front", within=.5, facing=(0, 0, -1)),
+    the left side, three fingers round the front and the index finger on the trigger. The tips of the three
+    lie on the left side of the grip, side by side; close says how near they must come to their spots.
+    press: how many mm the index finger sinks in at the trigger, so that thin gloves reach it as well."""
+    goals = dict(web=dict(to="grip", shift=web, within=4), index=dict(to="front", shift=(0, 0, -press), within=.5, facing=(0, 0, -1)),
                  thumb=dict(to="grip", shift=tuple(a + b for a, b in zip(web, thumb)), within=7, along=(-.45, -.35, .82)))
-    if middle:
-        goals["middle"] = dict(to="grip", shift=middle, within=8, facing=(-1, 0, -.3))
+    goals.update({f: dict(to="grip", shift=spot, within=close, facing=(-1, 0, -.3)) for f, spot in dict(middle=middle, ring=ring, pinky=pinky).items() if spot})
     return {**dict(hand="right", at="grip", shift=web, rest=(-42, -19, 75), palm=(.93, -.25, .27), fingers=(-.22, .2, .95), goals=goals, free=14,
                    pose=dict(thumb=(20, -20, 34, 28, 34), index=(12, 30, 30), middle=(48, 65, 42), ring=(52, 66, 44), pinky=(55, 50, 40)),
                    touch={"index-tip": 0, "index-middle": 0, "index-root": .2, "web": 1}), **more}
@@ -60,7 +61,9 @@ def beside(up, ahead):
                 pose=dict(index=(8, 12, 8)), touch={"index-tip": 1.5, "index-middle": 1})
 
 
-PULL = dict(like="grip", only="index", goals=dict(index=dict(to="pulled", within=.5, facing=(0, 0, -1))), touch={"index-tip": 0, "index-middle": 0, "index-root": 0})
+def pull(press=0):
+    """The index finger with the trigger pulled. press: as in trigger_hand."""
+    return dict(like="grip", only="index", goals=dict(index=dict(to="pulled", shift=(0, 0, -press), within=.5, facing=(0, 0, -1))), touch={"index-tip": 0, "index-middle": 0, "index-root": 0})
 
 
 def under(shift, thumb=(26, 4, 30), at="support"):
@@ -84,9 +87,9 @@ NOWHERE = dict.fromkeys(("heel", "hollow", "knuckles", "web", *(f"{f}-{k}" for f
 HOLDS = {
     "mp5": {
         "support": under((10, -34, -28), (24, 2, 20)),
-        "grip": trigger_hand((0, 31, -7), (16, -14, 14)),
+        "grip": trigger_hand((0, 43, -11), (13, -4, 18), (18, -18, 44), ring=(14, -18, 12), pinky=(15, -32, 6), close=3, press=1, palm=(.97, -.15, .2), fingers=(-.1, .42, .9)),
         "safe": beside(24, 40),
-        "pull": PULL,
+        "pull": pull(),
         "magazine": round_magazine((12, -78, 14), (4, -46, -28)),
         # the first finger round the front of the handle, the thumb behind it
         "charge": dict(hand="left", at="charge", goes=(["charge"], [dict(z=-45), dict(z=-86), dict(z=-86, roll=-34)]), shift=(6, 0, 4), rest=(-24, -13, 112), palm=(-.25, -.1, -.95), fingers=(-.55, .83, .05), free=30,
@@ -98,10 +101,10 @@ HOLDS = {
     "remington-870": {
         "support": {**under((8, -26, -5), at="pump"), "off": ["shell"]},
         # a straight stock: the hand lies over its wrist, thumb across the top
-        "grip": trigger_hand((0, 7, -24), None, (20, -14, 36), palm=(.97, -.24, -.08), fingers=(-.04, -.46, .89), off=["shell"],
+        "grip": trigger_hand((0, 10, -24), None, (20, -14, 36), ring=(18, -30, -46), pinky=(17, -33, -62), close=3, palm=(.97, -.24, -.08), fingers=(.02, -.36, .93), off=["shell"],
                              pose=dict(thumb=(7, -14, 34, 24, 28), index=(6, 16, 39), middle=(60, 58, 36), ring=(50, 58, 34), pinky=(44, 62, 34))),
         "safe": {**beside(32, 36), "off": ["shell"]},
-        "pull": {**PULL, "off": ["shell"]},
+        "pull": {**pull(), "off": ["shell"]},
         # a shell between thumb and two fingers
         "load": dict(hand="left", at="shell", shift=(0, 0, -4), rest=(-10, -29, 126), palm=(-.25, .96, .1), fingers=(-.42, -.18, .89), on=["shell"], free=30,
                      goals=dict(thumb=dict(to="shell", shift=(9, 2, -14), within=2, facing=(-1, 0, 0)), index=dict(to="shell", shift=(-9, -2, 8), within=2, facing=(1, .3, 0)),
@@ -114,7 +117,7 @@ HOLDS = {
                         goals=dict(thumb=dict(to="trigger", shift=(20, 12, 0), within=8, facing=(-1, 0, 0), along=(-.1, .1, 1))), pose=dict(thumb=(0, -10, 10, 10, 12))),
         "grip": trigger_hand((0, 36, -22), (18, 4, 32)),
         "safe": beside(22, 22),
-        "pull": PULL,
+        "pull": pull(),
         "magazine": dict(hand="left", at="magazine", shift=(6, -10, 0), rest=(0, -20, 72), palm=(-.35, .93, -.1), fingers=(-.45, .1, .88), over="safe", free=25, pose=dict(thumb=(0, -10, 10, 14, 18)), touch=dict(web=0)),
         "slide": dict(hand="left", at="slide", goes=(["slide", "safety"], [dict(z=-50), dict(z=-54)]), shift=(4, 14, 2), rest=(-2, -20, 88), palm=(.05, -.98, -.15), fingers=(-.93, -.05, .36), over="safe", free=25, touch=dict(web=0, heel=0, hollow=.3)),
     },
@@ -133,9 +136,9 @@ HOLDS = {
     },
     "ak-47": {
         "support": under((10, -30, -22)),
-        "grip": trigger_hand((0, 13, -17), (16, -9, 8)),
+        "grip": trigger_hand((0, 29, -21), (13, -1, 10), ring=(14, -16, 0), pinky=(15, -29, -8), close=2, press=1.6, palm=(.97, -.1, .2), fingers=(-.1, .2, .95)),
         "safe": beside(24, 40),
-        "pull": PULL,
+        "pull": pull(1.6),
         "magazine": {**round_magazine((14, -88, 26), (10, -66, -30)), "fingers": (-.05, .55, .83)},
         # over the top of the rifle, two fingers in front of the handle
         "charge": dict(hand="left", at="charge", goes=(["bolt"], [dict(z=-46), dict(z=-92)]), shift=(4, 2, 6), rest=(-14, -13, 124), palm=(0, -.45, -.9), fingers=(-1, -.18, 0), free=25,
@@ -146,7 +149,7 @@ HOLDS = {
         "support": under((10, -34, -5), (32, 4, 40)),
         "grip": trigger_hand((0, 42, -6), (17, 12, 20)),
         "safe": beside(24, 40),
-        "pull": PULL,
+        "pull": pull(),
         "magazine": round_magazine((14, -58, -2), (4, -26, -38)),
         "slap": dict(hand="left", at="catch", shift=(2, 4, 0), rest=(-8, -18, 62), palm=(-1, .05, 0), fingers=(-.12, .62, .78), pose=FLAT, stiff=(*FOUR, "thumb"),
                      touch={**NOWHERE, "hollow": .7, "knuckles": 1}),
