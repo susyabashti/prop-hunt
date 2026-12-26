@@ -114,6 +114,54 @@
    "text": "licences/cc-by-4.0.txt"
   },
   {
+   "id": "ricochets",
+   "group": "Sounds",
+   "name": "Incoming Ricochets",
+   "by": "rakurka, on Freesound",
+   "use": "Bullets that glance off",
+   "licence": "Creative Commons Attribution 3.0",
+   "short": "CC BY 3.0",
+   "url": "https://freesound.org/s/109958/",
+   "about": "Free to use, change and sell for anybody who names its maker. We cut the recording into single hits, changed their pitch and mixed them with others.",
+   "text": "licences/cc-by-3.0.txt"
+  },
+  {
+   "id": "glass-ornament",
+   "group": "Sounds",
+   "name": "los33",
+   "by": "lsprice, on Freesound",
+   "use": "Glass that is hit",
+   "licence": "Creative Commons Attribution 3.0",
+   "short": "CC BY 3.0",
+   "url": "https://freesound.org/s/88948/",
+   "about": "Free to use, change and sell for anybody who names its maker. We cut the recording into single hits, changed their pitch and mixed them with others.",
+   "text": "licences/cc-by-3.0.txt"
+  },
+  {
+   "id": "glass-shard",
+   "group": "Sounds",
+   "name": "Dropping glass shard 4",
+   "by": "jorickhoofd, on Freesound",
+   "use": "Pieces of glass that land",
+   "licence": "Creative Commons Attribution 4.0",
+   "short": "CC BY 4.0",
+   "url": "https://freesound.org/s/179258/",
+   "about": "Free to use, change and sell for anybody who names its maker. We cut the recording into single hits, changed their pitch and mixed them with others.",
+   "text": "licences/cc-by-4.0.txt"
+  },
+  {
+   "id": "glass-jars",
+   "group": "Sounds",
+   "name": "glass fall break",
+   "by": "Troutpack, on Freesound",
+   "use": "Glass that breaks",
+   "licence": "Creative Commons Attribution 4.0",
+   "short": "CC BY 4.0",
+   "url": "https://freesound.org/s/590126/",
+   "about": "Free to use, change and sell for anybody who names its maker. We cut the recording into single hits, changed their pitch and mixed them with others.",
+   "text": "licences/cc-by-4.0.txt"
+  },
+  {
    "id": "gunshot-indoors",
    "group": "Sounds",
    "name": "gunshot indoors",

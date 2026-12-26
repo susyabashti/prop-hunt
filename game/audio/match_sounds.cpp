@@ -218,7 +218,7 @@ void MatchSounds::step(const MatchMoment& now, const Event& e) {
     const std::string body = std::string("props/") + size_name(e.detail) + "/";
     How how;
     if (e.what == What::kFootstep) {
-        how.db = to_db(clamp(float(e.amount) / 100, 0.4f, 1));
+        how.db = to_db(clamp(float(e.amount) / 100, 0.2f, 1));
         own_or_at(now, e, hunter ? "steps/" + ground : body + ground, how);
     } else if (e.what == What::kLand) {
         how.db = -9 * saturate((700 - float(e.amount)) / 500);
