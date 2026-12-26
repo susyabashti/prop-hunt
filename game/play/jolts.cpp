@@ -37,6 +37,7 @@ Jolt jolt_of(const Event& e, int me, const Actor& you) {
             return {.heavy = 0.6f, .light = 0.5f, .lasts = 0.12f, .tip = 0.7f};
         case What::kDryFire: return {.light = 0.3f, .lasts = 0.04f};
         case What::kReloaded: return {.heavy = 0.2f, .light = 0.35f, .lasts = 0.06f};
+        case What::kFireMode: return {.light = 0.3f, .lasts = 0.04f};
         case What::kDraw: return {.light = 0.2f, .lasts = 0.05f};
         case What::kLand: {
             const float speed = float(e.amount) / 100, hard = saturate((speed - 2.5f) / 7);
