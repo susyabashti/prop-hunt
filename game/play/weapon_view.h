@@ -29,6 +29,8 @@ public:
     // Somebody else's hands from now on, or your own at another time. They go on with whatever `me` is in the middle of.
     void start_afresh() { holding_ = false, begins_ = true; }
 
+    // How far the camera goes along when a clip turns the head, such as with the blows of a show inspection. 1 is as it was made.
+    float nods = 1;
     // Hides the arms and gloves, because a guest's are there.
     bool bare = false;
     // The hands with the weapon that is on show, or null.

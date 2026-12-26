@@ -126,6 +126,9 @@ def animated(name, hands):
             b.doc["meshes"].append({**b.doc["meshes"][b.doc["nodes"][like]["mesh"]], "name": spare})
             b.doc["nodes"].append({**b.doc["nodes"][like], "name": spare, "mesh": len(b.doc["meshes"]) - 1})
             next(n for n in b.doc["nodes"] if like in n.get("children", ()))["children"].append(len(b.doc["nodes"]) - 1)
+    if any(n["name"] == "head" for n in clip["nodes"]):  # the turn of the player's head in a clip, which has no shape
+        b.doc["nodes"].append({"name": "head"})
+        parts = [*parts, len(b.doc["nodes"]) - 1]
     b.doc["nodes"].append({"name": "weapon", "translation": hub["translation"], "rotation": hub["rotation"], "children": parts})
     b.add(path, bones=[n["name"] for n in clip["nodes"]])
     return b, clip["scenes"][0]["extras"]

@@ -12,6 +12,7 @@ namespace {
 constexpr uint16_t kMyself = 0xFFFF;  // Real objects have smaller numbers.
 constexpr uint32_t kFirstHunter = 0x10000;
 const SolidShape kHunterFeet{SolidShape::Kind::kCylinder, {0.56f, 1.7f, 0.56f}};  // As wide as a stride, and not as the shape that bumps into walls.
+constexpr float kUsualShake = 0.6f;  // What the setting is to begin with, for which the clips that turn the head are made.
 constexpr float kSeeThrough = 0.2f;  // What is left of an object that is in the way.
 
 // A model that is being made on a thread of its own, or why it could not be.
@@ -218,6 +219,7 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds, con
         RayHit hit;
         return ground_below(session, at + float3(0, 0.5f, 0), 1, hit) ? hit.point.y : at.y;
     }, in_full, view.at);
+    weapon_->nods = shake / kUsualShake;
     weapon_->bare = session.replaying() && guest_ && guest_->ready();
     weapon_->update(scene, view.first_person && me.alive ? &me : nullptr, camera_, seconds, session.frenzy(), hud.hunter.waiting_to_start && me.team == Team::kHunters, session.own_number());
     if (weapon_->bare && weapon_->in_use()) guest_->hold(scene, weapon_->in_use()->puppet());

@@ -72,7 +72,8 @@ struct Actor {
     uint8_t fast_reloads = 9;        // Which of those it was the last four times, two bits each, the newest lowest.
     float fight = 0;                 // How much of one they are in: 1 once they hit somebody, 0 when all is quiet.
     float swing_left = 0;            // Seconds until a swing lands. 0 when not swinging.
-    float inspect_for = 0;
+    float inspect_for = 0;           // Seconds left of looking the weapon over.
+    bool showing = false;            // The long way, in which the weapon opens up.
     float aim = 0;                   // 0 hip to 1 aimed.
     float2 kicked;                   // How far recoil has moved the view, in degrees: up, right.
     float2 kicking;                  // What is still to come of the last shots. A kick takes a few steps.
@@ -121,7 +122,7 @@ enum class What : uint8_t {
     kReload,        // detail: weapon. amount: 1 if it was empty, 2 for every shell after the first. seed: Actor::reload_style.
     kReloaded,
     kDraw,          // detail: weapon.
-    kInspect,       // detail: weapon.
+    kInspect,       // detail: weapon. amount: 1 if it opens up, see Weapon::show.
     kFireMode,      // The selector goes over. detail: weapon. amount: 1 for full auto, 0 for single shots.
     kBlow,          // A swing lands. Only inside the match.
     // Anyone.

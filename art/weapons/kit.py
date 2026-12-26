@@ -26,6 +26,7 @@ class Part:
     uv: list = field(default_factory=list)
     isl: list = field(default_factory=list)  # island index per vertex
     islands: int = 0
+    inside: object = False  # what is seen only when the weapon is opened, see build.py: all of it, or f(points, normals)
 
     def add(self, v, n, f, uv):
         base = len(self.v)
@@ -81,11 +82,12 @@ def area(p):
     return 0.5 * float(np.sum(p[:, 0] * q[:, 1] - q[:, 0] * p[:, 1]))
 
 
-def fillet(pts, r=2.0, closed=True):
+def fillet(pts, r=2.0, closed=True, most=99):
     """Round the corners of a polyline. Returns points, unit normals and the local radius.
 
     Normals point to the right of travel, which is outward for a counter-clockwise loop.
-    The local radius is positive where the corner is convex, and infinite elsewhere.
+    The local radius is positive where the corner is convex, and infinite elsewhere. most: into how many pieces a
+    corner may be cut.
     """
     n = len(pts)
     P = [np.array(p[:2], float) for p in pts]
@@ -116,7 +118,7 @@ def fillet(pts, r=2.0, closed=True):
         s = 1 if turn > 0 else -1
         start = p - d0 * t
         c = start - right(d0) * rr * s
-        k = max(1, int(math.ceil(abs(turn) / arc_step(rr))))
+        k = min(most, max(1, int(math.ceil(abs(turn) / arc_step(rr)))))
         a0 = math.atan2(*(start - c)[::-1])
         for j in range(k + 1):
             ang = a0 + turn * j / k
@@ -310,9 +312,10 @@ def _revolve_map(axis, origin):
     return (lambda a, u, w: (ox + a * c - u * s, oy + a * s + u * c, oz + w))
 
 
-def lathe(profile, origin=(0, 0, 0), axis="x", r=1.2, seg=None, scallop=0, scallop_depth=0.0):
-    """Spin a profile of (distance along axis, radius[, corner radius]) around an axis."""
-    P, N, _ = fillet([(p[0], p[1], *(p[2:] or (r,))) for p in profile], r, closed=False)
+def lathe(profile, origin=(0, 0, 0), axis="x", r=1.2, seg=None, scallop=0, scallop_depth=0.0, corners=99):
+    """Spin a profile of (distance along axis, radius[, corner radius]) around an axis. corners=1 cuts every corner off
+    in one piece, which is enough for small or half hidden parts."""
+    P, N, _ = fillet([(p[0], p[1], *(p[2:] or (r,))) for p in profile], r, closed=False, most=corners)
     # travel is +axis, so the outward normal is to the left
     N = -N
     to = _revolve_map(axis, origin)
@@ -629,10 +632,13 @@ class Weapon:
         self.parts = []      # (zone, group, Part)
         self.sockets = {}    # named points, mm
         self.marks = []      # shallow surface detail, see detail.py
+        self.rides = {}      # groups that go along with another one when it moves
+        self.opened = {}     # how far each group is moved away to see what is inside (mm)
 
-    def add(self, zone, *parts, group="base"):
+    def add(self, zone, *parts, group="base", inside=False):
         assert zone in ZONES, zone
         for p in parts:
+            p.inside = inside
             self.parts.append((zone, group, p))
 
     def mark(self, kind, side, *args, **opts):
@@ -645,7 +651,7 @@ class Weapon:
 
     def mesh(self):
         """Merge to arrays, with islands packed into the unit square."""
-        V, N, F, U, I, Z, G, P = [], [], [], [], [], [], [], []
+        V, N, F, U, I, Z, G, P, D = [], [], [], [], [], [], [], [], []
         isl = 0
         groups = []
         for zone, group, p in self.parts:
@@ -655,13 +661,13 @@ class Weapon:
             V.append(np.array(p.v)); N.append(np.array(p.n)); U.append(np.array(p.uv, float))
             F.append(np.array(p.f) + base); I.append(np.array(p.isl) + isl)
             Z.append(np.full(len(p.v), ZONES.index(zone))); G.append(np.full(len(p.v), groups.index(group)))
-            P.append(np.full(len(p.v), len(P)))
+            P.append(np.full(len(p.v), len(P))); D.append(p.inside(V[-1], N[-1]) if callable(p.inside) else np.full(len(p.v), p.inside))
             isl += p.islands
-        V, N, F, U, I, Z, G, P = map(np.concatenate, (V, N, F, U, I, Z, G, P))
+        V, N, F, U, I, Z, G, P, D = map(np.concatenate, (V, N, F, U, I, Z, G, P, D))
         n = np.linalg.norm(N, axis=1)[:, None]
         N = N / np.maximum(n, 1e-9)
         U, texel = pack(U, I)
-        return dict(texel=texel, v=V * self.scale, n=N, f=F, uv=U, zone=Z, group=G, groups=groups, part=P)
+        return dict(texel=texel, v=V * self.scale, n=N, f=F, uv=U, zone=Z, group=G, groups=groups, part=P, inside=D)
 
 
 def pack(U, I, size=2048, pad=5):

@@ -7,7 +7,7 @@
 
 namespace ph {
 
-constexpr uint32_t kProtocol = 10;      // Raise whenever a message changes.
+constexpr uint32_t kProtocol = 11;      // Raise whenever a message changes.
 constexpr int kInputsPerMessage = 6;    // Each is sent this often, so a few lost messages do no harm.
 constexpr int kViewsKept = 64;
 constexpr size_t kLargestTalk = 200;    // Bytes of sound in one message. Usually about 60.
