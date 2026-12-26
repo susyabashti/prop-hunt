@@ -349,6 +349,8 @@ void Interface::read_match_news(const HudState& hud) {
             const int finish = find_finish(held.finish);
             speak(finish >= 0 ? finish_table()[size_t(finish)].name + std::string(", ") + weapon + ", " + condition_name(held.wear) : weapon, true);
         }
+        if (!fresh && h.held == a.held && h.full_auto != a.full_auto) speak(h.full_auto ? "Full auto" : "Single shots", true);
+        a.full_auto = h.full_auto;
         a.held = h.held, a.low = low, a.inspecting = h.inspecting;
     }
 }

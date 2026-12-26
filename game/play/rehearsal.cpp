@@ -223,10 +223,16 @@ float length_of(const std::string& moves) {
     if (moves == "reload-look") return 6.8f;
     return 3.3f;
 }
+// As Actor::reload_style.
+int reload_of(const std::string& moves) {
+    for (int style = 1; style < kReloadStyles; ++style)
+        if (moves.starts_with(kReloadClips[style])) return style;
+    return 0;
+}
 float length_of(const Film& film) {
     if (!film.moves.starts_with("reload") || film.moves == "reload-look") return length_of(film.moves);
     const Weapon& w = weapon_table()[size_t(film.weapon)];
-    const bool fast = film.moves.starts_with("reload-fast") || film.moves.starts_with("reload-rush"), empty = film.moves.ends_with("-empty");
+    const bool fast = reload_of(film.moves) > 0, empty = film.moves.ends_with("-empty");
     float takes = empty ? (fast ? w.fast_reload_empty : w.reload_empty) : fast ? w.fast_reload : w.reload;
     if (w.one_at_a_time) takes += (fast ? w.fast_reload_start : w.reload_start) + float(empty ? w.magazine - 1 : 1) * (fast ? w.fast_reload : w.reload);
     return kReloads + takes + 1.1f;
@@ -443,10 +449,11 @@ bool shoot_film(const std::string& content, const Film& film, Scene& scene, Matc
         for (const Client::Figure& f : session->hunters())
             if (int(f.player) == star) show.look_from = filmed_from(film.from, lane, metres, f.position);
     };
-    const bool fast = film.moves.starts_with("reload-fast"), rush = film.moves.starts_with("reload-rush");
+    const int style = reload_of(film.moves);
     const auto frame = [&](const char* name) {
-        // In a fight or not, and which of the two fast reloads comes next.
-        hunter.fight = fast || rush, hunter.fast_reloads = fast ? 3 : 0;
+        // In a fight or not, and with such reloads behind them that the right one comes next.
+        hunter.fight = style > 0;
+        for (int before = 0; style > 0 && before < 256 && next_fast_reload(hunter) != style; ++before) hunter.fast_reloads = uint8_t(before);
         if (own_eyes) {
             const Cue now = filmed >= 0 ? cue(film.moves, filmed) : Cue();
             p.input.held = now.held;
