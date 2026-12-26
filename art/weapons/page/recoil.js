@@ -2,7 +2,7 @@
 // Every shot pushes it and springs bring it back, so a burst adds up. The elbows stay nearly where they are.
 import * as THREE from 'three';
 
-const STEP = .002, BURST = .25, FOREARM = .25, ELBOW = .35, RAD = Math.PI / 180;
+const STEP = .002, BURST = .25, HAMMER = .07, HELD_DOWN = .35, FOREARM = .25, ELBOW = .35, RAD = Math.PI / 180;
 const Q = (v, at = 3) => new THREE.Quaternion().fromArray(v, at), V = v => new THREE.Vector3(v[0], v[1], v[2]), turn = (x, y, z, by) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(x, y, z), by);
 // From -1 to 1, the same for the same shot.
 function chance(shot, what) {
@@ -17,7 +17,7 @@ export class Recoil {
   shot() {
     const n = this.n; if (!n) return;
     this.burst = this.since < BURST ? this.burst + 1 : 1; this.shots++;
-    const firm = this.burst > 2 ? n.braced : 1; this.push = firm * (1 + .4 * n.loose * chance(this.shots, 1));
+    const firm = (this.burst > 2 ? n.braced : 1) * (this.since < HAMMER ? HELD_DOWN : 1); this.push = firm * (1 + .4 * n.loose * chance(this.shots, 1));
     this.back[1] += n.back[0] * this.push; this.up[1] += n.up[0] * firm * (1 + n.loose * chance(this.shots, 2));
     this.side[1] -= n.side[0] * firm * (.25 + chance(this.shots, 3)); this.roll[1] += n.roll[0] * firm * (.35 + chance(this.shots, 4));
     this.since = this.knock = 0;

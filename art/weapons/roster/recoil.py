@@ -51,7 +51,8 @@ def recoil(about, back, up, side, roll, loose, braced, knocks):
     back in metres, up, side and roll in degrees: how each is pushed. The muzzle goes up, and to either side.
     loose: how much one shot differs from the next. braced: how much is left of it from the third shot of a
     burst on, once the body leans into it.
-    knocks: (seconds after the shot, part of the push back, part of the push up)"""
+    knocks: (seconds after the shot, part of the push back, part of the push up)
+    Shots less than .07 s apart (a machine pistol) push with about a third: the game and the page both see to that."""
     return dict(about=[v / 1000 for v in about], back=back, up=up, side=side, roll=roll, loose=loose, braced=braced, knocks=[list(k) for k in knocks])
 
 
