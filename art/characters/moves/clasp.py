@@ -11,12 +11,13 @@ from scipy.ndimage import distance_transform_edt, label, map_coordinates, maximu
 from scipy.optimize import least_squares
 
 import gltf
-from body import FINGERS, spin, turn, unit
+from body import FINGERS, SIDES, joints, spin, turn, unit
 
 HERE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 SOFT = 0.0012  # Skin and leather give this much.
 ALL = (*FINGERS, "thumb")
 APART = 14, 12, 12, 24  # Two fingers side by side bend about as much: how many degrees more or less, at each of their joints and in all.
+WRIST = 0.3  # What a degree costs that a wrist bends too far. Too little, and the palm turns the hand off the arm to lie better on the weapon.
 EASY = (18, 34, 14), (26, 38, 17), (34, 41, 19), (42, 42, 20)  # A hand that closes round a handguard by itself: degrees at the joints of each finger.
 
 
@@ -109,8 +110,8 @@ class Hand:
         self.b, self.s = body, s
         self.bones = ["hand_" + s] + [f"{f}_0{i}_{s}" for f in ALL for i in (1, 2, 3)]
         g, blob = body.g, body.blob
-        joints = [g["nodes"][j]["name"] for j in g["skins"][0]["joints"]]
-        mine = np.array([self.bones.index(n) if n in self.bones else -1 for n in joints])
+        names = [g["nodes"][j]["name"] for j in g["skins"][0]["joints"]]
+        mine = np.array([self.bones.index(n) if n in self.bones else -1 for n in names])
         V, W, F, m = [], [], [], 0
         for q in g["meshes"]:
             for p in q["primitives"]:
@@ -139,6 +140,8 @@ class Hand:
         along = unit(P["middle_01_" + s] - P["hand_" + s])
         palm = unit(np.cross(across, along)) * (1 if s == "l" else -1)  # Where the palm looks.
         self.across, self.along, self.palm = across, along, palm
+        self.fore = unit(P["hand_" + s] - P["lowerarm_" + s])
+        self.nail = unit(body.R0["thumb_03_" + s][:, 1])  # Where the end of the thumb points.
         # Points under the skin of the palm side, per piece of each finger, and of the palm itself.
         top, r = self.w.argmax(1), self.v - self.rest[self.w.argmax(1)]
         self.pads = {}
@@ -187,8 +190,8 @@ class Fit:
     """One hand on one weapon. `solids` is all it must stay out of."""
 
     def __init__(self, hand, solids, start, trigger=None, arms=(), easy=False):
-        """arms: where the forearm points when the weapon is held in different ways, seen from the weapon. easy: the fingers of `start` do not count, it begins with EASY."""
-        self.h, self.solids, self.trigger, self.arms = hand, solids, trigger, np.reshape(arms, (-1, 3))
+        """arms: how the forearm is turned when the weapon is held in different ways, seen from the weapon. easy: the fingers of `start` do not count, it begins with EASY."""
+        self.h, self.solids, self.trigger, self.arms = hand, solids, trigger, np.reshape(arms, (-1, 3, 3))
         self.wrist0 = np.asarray(start[0], float)
         self.D0 = np.stack([start[1][n] for n in hand.bones])
         rng = np.random.default_rng(1)
@@ -246,22 +249,29 @@ class Fit:
             for i, much in enumerate((0.25, 0.6, 0.8)):
                 if self.trigger is not None and f == "index":
                     continue
-                r.append([rest(self.pads[f, i], much * (0.7 if f == "thumb" else 1), 14)])
+                r.append([rest(self.pads[f, i], *((0.7 * much, 35) if f == "thumb" else (much, 14)))])
         r.append([rest(self.pads["palm"], 1.5, 20)])
         if self.trigger is not None:
             r.append((p[self.pad].mean(0) - self.trigger) * 1000 * np.array([0.5, 0.7, 1.4]))
         calm = np.concatenate([np.full(3, 1.2), np.full(3, 0.7), np.tile([0.25, 1.1, 0.25, 0.35], 4), [0.5, 0.5, 0.5, 0.35, 0.35]])
         if self.trigger is not None:
             calm[6:10] = 0.12, 0.5, 0.12, 0.2
+        elif self.h.s == "r":  # The first finger stays straight above the trigger, and the hand where the grip is.
+            calm[:3], calm[6:10] = 2.4, (0.8, 1.5, 0.9, 0.9)
         r.append(x * calm)
         # A joint does not bend backwards, nor further than it can.
         flex = []
-        for along, aside in self.wrists(D[0]):
-            flex += [0.13 * max(along - 50, 0), 0.13 * max(abs(aside) - 25, 0)]
+        for along, aside, round_ in self.wrists(D[0]):
+            flex += [WRIST * max(along - 40, 0), WRIST * max(abs(aside) - 20, 0), WRIST * max(abs(round_) - 60, 0)]
+        # A thumb lies beside the hand or closes against the fingers. Further off it stands up in the air like a broken one.
+        ahead = D[0] @ self.h.along
+        for u, most in ((D[14] @ unit(self.h.rest[15] - self.h.rest[14]), 42), (D[15] @ self.h.nail, 36)):
+            flex.append(0.4 * max(np.degrees(np.arccos(np.clip(u @ ahead, -1, 1))) - most, 0))
         bent = self.h.bends(D)
         for mcp, pip, dip in bent:
             flex += [0.3 * (max(a - most, 0) + max(-4 - a, 0)) for a, most in ((pip, 112), (dip, 78))]
             flex.append(0.15 * max(dip - 0.8 * pip - 14, 0))  # The last joint follows the one before it.
+            flex.append(0.25 * max(-20 - mcp, 0))  # Nor does a knuckle bend far towards the back of the hand.
         # Fingers share their tendons: one alone does not fold away beside its neighbours. The first one of the right hand goes its own way, to the trigger.
         for a, b in zip(bent, bent[1:]) if self.h.s == "l" else zip(bent[1:], bent[2:]):
             flex += [0.35 * max(abs(d) - most, 0) for d, most in zip((*(b - a), (b - a).sum()), APART)]
@@ -271,10 +281,15 @@ class Fit:
         return np.concatenate([np.ravel(q) for q in r])
 
     def wrists(self, H):
-        """How far the wrist is bent in all, and how far of that to the side, for every way to hold the weapon."""
-        a = self.arms @ H
+        """How far the wrist is bent in all, how far of that to the side, and how far the hand is turned about the forearm (see Body.twisted), for every way to hold
+        the weapon."""
+        if not len(self.arms):
+            return np.zeros((0, 3))
+        axis = self.h.fore
+        a = (self.arms @ axis) @ H
         side = unit(self.h.across - self.h.along * (self.h.across @ self.h.along))
-        return np.degrees(np.stack([np.arccos(np.clip(a @ self.h.along, -1, 1)), np.arcsin(np.clip(a @ side, -1, 1))], 1))
+        return np.degrees(np.stack([np.arccos(np.clip(a @ self.h.along, -1, 1)), np.arcsin(np.clip(a @ side, -1, 1)),
+                                    [SIDES[self.h.s] * joints.twist(F.T @ H, axis) for F in self.arms]], 1))
 
     def touching(self):
         """How far the hand has to go back, in cm, until its palm rests on the weapon."""

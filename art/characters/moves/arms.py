@@ -124,16 +124,16 @@ def weight(p, style, seconds, more):
 HELD = {
     "mp5": dict(ready=((-18, 45, 15), (-0.013, -0.035, 0.040), (-8, 55)), lower=((-12, 4, 0), (18, -11)), aim=-15,
                 across=((-58, 75, -16), (-0.013, -0.002, 0.039), (23, 62), (-14, -20)),
-                under=(-15, 0.013, 14), over=(212, -0.050, -50)),
+                under=(-15, 0.013, 14), over=(210, -0.050, -57)),
     "m4a1-s": dict(ready=((-18, 45, 8), (-0.015, -0.046, 0.011), (-8, 55)), lower=((-12, 4, 0), (14, -16)), aim=-15,
                    across=((-56, 76, -27), (-0.005, -0.010, 0.046), (24, 68), (-27, -20)),
-                   under=(12, 0.016, 27), over=(216, -0.040, -45)),
+                   under=(12, 0.016, 27), over=(215, -0.040, -62)),
     "ak-47": dict(ready=((-18, 45, 7), (-0.007, -0.024, 0.030), (-8, 55)), lower=((-12, 4, 0), (14, -13)), aim=-15,
                   across=((-57, 76, -15), (-0.017, 0.003, 0.039), (26, 66), (-12, -20)),
-                  under=(3, -0.013, 24), over=(204, -0.030, -50)),
+                  under=(3, -0.013, 24), over=(203, -0.030, -67)),
     "remington-870": dict(ready=((-18, 45, 15), (-0.003, -0.045, -0.008), (-8, 59)), lower=((-12, 4, 0), (11, -17)), aim=-15,
-                          across=((-48, 79, 8), (-0.030, 0.017, 0.041), (26, 70), (9, -20)),
-                          under=(-9, -0.022, 26), over=(188, -0.015, -50)),
+                          across=((-51, 81, 2), (-0.036, 0.020, 0.046), (27, 56), (5, -32)),
+                          under=(-9, -0.022, 26), over=(193, 0.028, -66)),
 }
 # Where they are while running fast, and other things a kind of weapon needs. sprint: turn, place of the grip from the neck, where the left and the right elbow point.
 CARRY = dict(
@@ -204,8 +204,8 @@ class Weapon:
             self.calm = clasp.closed(body, path, hold, dict(r=self.finger_off()), "one hand", dict(r=()), trigger=False)
 
     def forearms(self, held):
-        """Where the forearms point in these poses, seen from the weapon."""
-        return {s: [P.D["weapon"].T @ unit(P.D["lowerarm_" + s] @ self.b.offset("lowerarm_" + s, "hand_" + s)) for P in held] for s in "lr"}
+        """How the forearms are turned in these poses, seen from the weapon."""
+        return {s: [P.D["weapon"].T @ P.D["lowerarm_" + s] for P in held] for s in "lr"}
 
     def hold(self):
         """Turn, place of the grip from the neck and elbows for the holds in HELD, a finger's breadth clear of what this Hunter wears on the chest."""

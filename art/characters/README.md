@@ -140,8 +140,9 @@ the hands take the grips and reloads of the first-person clips in [`content/weap
 both views agree. The hands of the first-person view are a little different in size, so `moves/clasp.py` closes each
 Hunter's own fingers on the weapon until they touch it, with the first finger on the trigger. Fingers side by side
 bend about as much (`APART`), or one of them slips into a gap of the weapon and looks deformed. `tools/holds.py`
-prints how deep any finger is in the metal, how far the trigger is, how far the wrists are bent and how much
-neighbouring fingers differ. `HELD` in `moves/arms.py` says how soldiers hold a long weapon when they do not aim: the
+prints how deep any finger is in the metal, how far the trigger is, how far the wrists are bent, how much
+neighbouring fingers differ and how far the thumb stands off the hand. A hand that only looks for contact with the metal
+turns away from its arm, so `Fit.cost` also knows how far a wrist, a forearm, a knuckle and a thumb go. `HELD` in `moves/arms.py` says how soldiers hold a long weapon when they do not aim: the
 stock stays high at the shoulder, the muzzle points down, the left hand is under the handguard, and the first finger
 lies straight above the trigger. In the menus the weapon hangs further across the body, with the left hand over the
 handguard from the outside: from below, that hold asks a forearm for twice the turn it has. For the same reason
