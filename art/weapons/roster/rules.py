@@ -27,7 +27,7 @@ def differences(name, clips, rule):
         return next(e[0] for e in clips[clip]["events"] if e[1] == event)
 
     want = [("draw", "ready", at("draw", "ready"), rule["draw"])]
-    for style, field in (("reload", "reload"), ("reload-fast", "fast_reload"), ("reload-rush", "fast_reload")):
+    for style, field in (("reload", "reload"), ("reload-fast", "fast_reload"), ("reload-rush", "fast_reload"), ("reload-race", "fast_reload")):
         if style not in clips:
             continue
         want.append((style, "ready", at(style, "ready"), rule[field]))

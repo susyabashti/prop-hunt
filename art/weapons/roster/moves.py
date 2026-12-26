@@ -309,7 +309,8 @@ def glock():
     that stands up while the slide is held open, and a magazine that leans 22 degrees."""
     TRAVEL, LEAN, MIDDLE, BORE = .72, .40, (0, 63, -52), (0, 135, 96)
     clips = {}
-    for name, clip in deagle().items():
+    source = {**deagle(), **fast.glock()}  # it has fast reloads of its own, three of them
+    for name, clip in source.items():
         clip = copy.deepcopy(clip)
         parts = clip.get("parts", {})
         parts.pop("hammer", None)
@@ -324,7 +325,7 @@ def glock():
             clip["falls"]["magazine"] = dict(clip["falls"]["magazine"], out=(0, -1, -LEAN), well=96, middle=MIDDLE)
         if "slide" in parts:
             slide = [(t, {k: round(v * TRAVEL, 1) for k, v in d.items()}) for t, d, *_ in parts["slide"]]
-            parts["slide"] = parts["selector"] = slide
+            parts["slide"] = slide  # the selector lever rides on it
             barrel = []
             for (t, d), (u, e) in zip(slide, [*slide[1:], slide[-1]]):
                 a, b = d.get("z", 0), e.get("z", 0)
@@ -338,6 +339,19 @@ def glock():
             elif name == "fire-last":
                 parts["slide-stop"] = [(0, {}), (.055, {}), (.075, held)]
         clips[name] = clip
+
+    # Full auto. Down is auto: the right thumb turns the lever on the back of the slide while the pistol rolls to show it.
+    AUTO, shown = dict(pitch=70), dict(x=-14, y=22, z=8, yaw=8, pitch=6, roll=-34)
+    for name, turned, begins, ends, thumb in (("to-auto", AUTO, {}, AUTO, ("lever", "lever-down")), ("to-single", {}, AUTO, {}, ("lever-down", "lever"))):
+        clips[name] = dict(length=.30, weapon=[(0, {}), (.085, shown), (.20, shown), (.30, REST)], about={}, parts=dict(selector=[(0, begins), (.105, begins), (.135, ends)]),
+                           hands=dict(left=[(0, "support"), (.30, "support")], right=[(0, "grip"), (.085, thumb[0]), (.105, thumb[0]), (.135, thumb[1]), (.19, thumb[1]), (.29, "grip")]),
+                           events=[(.12, "selector"), (.30, "ready")])
+    # At 1,200 a minute a shot has a twentieth of a second: the same shot, much quicker, with the trigger held back.
+    held = [(0, dict(pitch=13))]
+    once, k = clips["fire"], .38
+    quick = {name: [(round(key[0] * k, 4), *key[1:]) for key in rows] for name, rows in once["parts"].items()}
+    clips["fire-auto"] = dict(once, length=round(once["length"] * k, 4), parts=dict(quick, trigger=held), hands=dict(left=[(0, "support")], right=follow(held)),
+                              events=[(round(e[0] * k, 4), *e[1:]) for e in once["events"]])
     return clips
 
 

@@ -40,6 +40,11 @@ def write_glb(path, d, origin, sockets, title):
     for gi, g in enumerate(d["groups"]):
         mesh = glb.mesh(g, pos, nor, d["uv"], d["f"][d["group"][d["f"][:, 0]] == gi], zone=d["zone"])
         children.append(glb.node(g, mesh=mesh))
+    # A lever on a slide rides with it, so that only a clip that turns the lever has to speak of it.
+    if "selector" in d["groups"] and "slide" in d["groups"]:
+        lever = children[d["groups"].index("selector")]
+        glb.nodes[children[d["groups"].index("slide")]].setdefault("children", []).append(lever)
+    children = [c for c in children if not any(c in n.get("children", []) for n in glb.nodes)]
     for k, s in sockets.items():
         children.append(glb.node("socket-" + k, translation=(to_gltf(np.array([s], float) - origin)[0] * 0.001).tolist()))
     glb.save(path, [glb.node(title, children=children)])

@@ -230,6 +230,111 @@ def deagle():
     return {**both(round_in(fast), thumb, .39, "reload-fast", slide=home, safety=home, hammer=[(0, dict(pitch=34))]), **both(round_in(rush), rush, .39, "reload-rush", **empty)}
 
 
+def glock():
+    """Three tactical reloads of the Glock, told apart at a glance. In the Desert Eagle's measures, like the rest of its
+    moves: moves.glock() fits them to the shorter slide and the leaning magazine.
+    Fast: as in the John Wick films. The pistol snaps up beside the face with its muzzle high, a flick of the wrist throws
+    the magazine out to the right, the next one is driven up from below, and it is punched out again. Empty, the right
+    thumb lets the slide run on the way out.
+    Rush: as soldiers do it. Up to the eyes and rolled so that the well looks at the other hand, the magazine falls free,
+    the new one is seated with the heel of the hand. Empty, the hand comes over the top and rips the slide back.
+    Race: as in competition. The pistol hardly leaves the line of sight and nothing swings. Empty, the thumb of the other
+    hand takes the catch as it closes round the grip."""
+    M, OPEN = "magazine", dict(z=-50)
+    HAND = on("slide", "slide")
+    wide, about = dict(x=-110, y=40, z=-40), dict(hammer=(0, 110, -104), safety=(0, 0, 0))
+    press = lambda t: [(0, {}), (t - .03, {}), (t, dict(x=-1.6)), (t + .12, dict(x=-1.6)), (t + .16, dict(x=0))]
+
+    def reload(length, work, drop, weapon, belt, comes, home, hands, events, right=((0, "grip"), (.06, "safe")), slide=((0, {}),), elbow=()):
+        BELT = lambda *at: seen("desert-eagle", work, *at)
+        under, far = belt
+        magazine = [(0, {}), (drop["until"] - .02, {}), (drop["until"], dict(BELT(*far), pitch=-22, roll=-10)), (comes, dict(BELT(*under), pitch=-10, roll=-5)),
+                    (home - .075, dict(x=1, y=-72, z=-20, pitch=-2, roll=0)), (home - .045, dict(x=0, y=-42, z=-12, pitch=0)), (home, dict(y=1, z=0)), (home + .035, dict(y=0))]
+        return dict(length=length, about=about, swings=7, falls=dict(magazine=dict(drop, middle=(0, 62, -71))), weapon=[(0, {}), *weapon],
+                    parts=dict(slide=list(slide), safety=list(slide), release=press(drop["at"] - .02), magazine=magazine),
+                    elbows=dict(left=[(0, {}), (.18, wide), (home, wide), *elbow]), hands=dict(left=hands, right=list(right)), events=events)
+
+    def pair(name, change, chambered_end, emptied):
+        """change: the magazine change up to the moment it is home. The two ends go on from there."""
+        return both(chambered_end(change), emptied(change), .34, name, **emptied(change)["parts"])
+
+    # --- Fast: the flick ---
+    work = dict(yaw=18, pitch=50, roll=-42)
+    wick = reload(
+        1.0, work, dict(at=.19, until=.34, push=2400, thrown=(900, 600, -300), spin=(40, -120, -700)),
+        [(.045, dict(x=2, y=-6, z=10, pitch=-3, roll=-6)), (.11, dict(x=-72, y=70, z=74, yaw=8, pitch=58, roll=-12)), (.165, dict(x=-80, y=70, z=72, yaw=14, pitch=66, roll=-34)),
+         (.215, dict(x=-10, y=66, z=50, yaw=-24, pitch=30, roll=58)), (.30, dict(x=-72, y=80, z=76, yaw=18, pitch=48, roll=-48)), (.40, dict(x=-80, y=84, z=82, **work)),
+         (.50, dict(x=-79, y=78, z=82, yaw=18, pitch=48, roll=-41)), (.56, dict(x=-77, y=100, z=78, yaw=17, pitch=58, roll=-35))],
+        ((-60, -120, 30), (-170, -330, 80)), .41, .54,
+        [(0, "support"), (.03, "support"), (.19, dict(OFFSCREEN), dict(arc=(-60, 0, 10), loose=.7)), *fetch(.34, M, M), (.57, on(M, M))],
+        [(.17, "magazine-release"), (.19, "magazine-out", .5), (.19, "magazine-drop"), (.345, "pouch", .4), (.465, "magazine-hook", .5), (.54, "magazine-in")])
+    # --- Rush: the soldier's ---
+    work = dict(yaw=16, pitch=12, roll=-80)
+    soldier = reload(
+        1.0, work, dict(at=.13, out=(0, -1, -.26), well=88, push=1600, spin=(-60, 30, 40), until=.29),
+        [(.05, dict(x=-20, y=22, z=2, yaw=3, pitch=8, roll=-26)), (.13, dict(x=-92, y=92, z=-30, yaw=14, pitch=14, roll=-84)), (.22, dict(x=-98, y=98, z=-34, **work)),
+         (.44, dict(x=-99, y=96, z=-33, yaw=17, pitch=11, roll=-82)), (.53, dict(x=-96, y=92, z=-32, **work)), (.585, dict(x=-72, y=106, z=-30, yaw=19, pitch=16, roll=-72))],
+        ((-120, -60, 10), (-300, -240, 60)), .43, .57,
+        [(0, "support"), (.03, "support"), (.20, dict(OFFSCREEN), dict(arc=(-170, 40, 10), loose=.7)), (.33, on(M, M, when=.33), dict(arc=(-120, -90, 40))), (.334, on(M, M)), (.62, on(M, M))],
+        [(.11, "magazine-release"), (.17, "magazine-out", .5), (.17, "magazine-drop"), (.34, "pouch", .4), (.495, "magazine-hook", .5), (.57, "magazine-in")])
+    # --- Race: the competitor's ---
+    work = dict(yaw=10, pitch=14, roll=-28)
+    race = reload(
+        .95, work, dict(at=.11, out=(0, -1, -.26), well=88, push=1900, spin=(-30, 20, 30), until=.28),
+        [(.05, dict(x=-30, y=34, z=0, yaw=4, pitch=6, roll=-14)), (.12, dict(x=-84, y=86, z=-6, yaw=9, pitch=14, roll=-28)), (.20, dict(x=-88, y=90, z=-8, **work)),
+         (.42, dict(x=-88, y=90, z=-8, **work)), (.50, dict(x=-86, y=101, z=-8, yaw=10, pitch=18, roll=-26))],
+        ((-55, -105, 20), (-190, -260, 50)), .37, .48,
+        [(0, "support"), (.02, "support"), (.17, dict(OFFSCREEN), dict(arc=(-170, 40, 10), loose=.6)), (.28, on(M, M, when=.28), dict(arc=(-120, -90, 40))), (.284, on(M, M)), (.52, on(M, M))],
+        [(.09, "magazine-release"), (.14, "magazine-out", .5), (.14, "magazine-drop"), (.29, "pouch", .4), (.405, "magazine-hook", .5), (.48, "magazine-in")])
+
+    # A round is in the chamber: straight back into the hold and out to the line of sight.
+    def punch(t, far):
+        """The last keys: thrust out a little past where it rests, and back."""
+        return [(t, far), (t + .09, dict(x=3, y=-5, z=-22, yaw=-1, pitch=-4, roll=4)), (t + .19, dict(x=-1, y=2, z=4, yaw=.3, pitch=1, roll=-1)), (t + .34, REST)]
+
+    def ends(change, keys, left, ready, grab, right):
+        out = dict(change, length=ready + .16, weapon=[*change["weapon"], *keys], hands=dict(left=[*change["hands"]["left"], *left], right=right))
+        out["elbows"] = dict(left=[*change["elbows"]["left"], (ready - .12, dict(x=0, y=0, z=0))])
+        return dict(out, events=[*change["events"], (grab, "grab"), (ready, "ready")])
+
+    RIGHT = lambda back: [(0, "grip"), (.06, "safe"), (back - .12, "safe"), (back, "grip")]
+    wick_in = lambda c: ends(c, [(.76, dict(x=-98, y=96, z=-56, yaw=6, pitch=4, roll=34)), (.86, dict(x=-108, y=100, z=-106, yaw=4, pitch=0, roll=42)), (.93, dict(x=-104, y=98, z=-96, yaw=4, pitch=1, roll=40)), (1.04, dict(x=-10, y=6, z=-12, pitch=-2, roll=4)), (1.16, REST)],
+                             [(.60, on(M, M)), (.76, "support", dict(arc=(-40, -10, 10), loose=.7)), (1.16, "support")], 1.0, .76, RIGHT(.90))
+    soldier_in = lambda c: ends(c, [(.68, dict(x=-70, y=86, z=-34, yaw=12, pitch=14, roll=-40)), *punch(.82, dict(x=-6, y=6, z=-34, yaw=1, pitch=-3, roll=4))],
+                                [(.66, on(M, M)), (.80, "support", dict(arc=(-40, -20, 10), loose=.7)), (1.16, "support")], 1.0, .80, RIGHT(.90))
+    race_in = lambda c: ends(c, [(.62, dict(x=-70, y=66, z=-40, yaw=6, pitch=4, roll=-8)), (.72, dict(x=-8, y=6, z=-46, pitch=-2, roll=2)), (.82, dict(x=-1, y=1, z=3, pitch=.6)), (.95, REST)],
+                             [(.55, on(M, M)), (.70, "support", dict(arc=(-30, -16, 8), loose=.6)), (1.16, "support")], 1.0, .70, RIGHT(.80))
+
+    home = lambda t: [(0, OPEN), *runs(t, OPEN)]
+    # Empty, after the flick: the right thumb drops the catch as the pistol starts forward, and the slide slams on the way out.
+    def wick_empty(c):
+        out = ends(c, [(.66, dict(x=-80, y=82, z=44, yaw=12, pitch=32, roll=-4)), (.80, dict(x=-94, y=94, z=-30, yaw=8, pitch=10, roll=24)), (.92, dict(x=-108, y=100, z=-106, yaw=4, pitch=0, roll=42)),
+                       (1.08, dict(x=-100, y=96, z=-92, yaw=4, pitch=1, roll=38)), (1.24, dict(x=-6, y=4, z=-10, pitch=-1, roll=2)), (1.45, REST)],
+                   [(.60, on(M, M)), (.90, "support", dict(arc=(-60, -20, 20), loose=.8)), (1.46, "support")], 1.3, .90, RIGHT(1.20))
+        t = .80
+        return dict(out, parts=dict(out["parts"], slide=home(t), safety=home(t), hammer=[(0, dict(pitch=34))]), events=sorted(out["events"] + [(t, "slide-release"), (t + .10, "slide-home")], key=lambda e: e[0]))
+
+    # Empty, the soldier's: over the top, back hard and let fly.
+    rack = dict(x=-70, y=76, z=-86, yaw=10, pitch=12, roll=10)
+    lean = lambda **k: {c: rack[c] + k.get(c, 0) for c in rack}
+    def soldier_empty(c):
+        back = [(0, OPEN), (.90, OPEN), (.96, dict(z=-58)), (.975, dict(z=-58)), (1.015, dict(z=0))]
+        out = ends(c, [(.72, lean(roll=-6)), (.88, lean()), (.96, lean(z=14, pitch=4, roll=4)), (1.02, lean(z=-20, pitch=-5, roll=-4)), (1.14, dict(x=-20, y=22, z=-40, yaw=4, pitch=0, roll=2)), (1.26, dict(x=1, y=-2, z=4, pitch=.8)), (1.45, REST)],
+                   [(.62, on(M, M)), (.67, near(M, M, -30, -40, 0)), (.87, HAND, dict(arc=(-100, 30, 2), loose=.4)), *let_go(.975, "slide", "slide"), (1.08, near("slide", None, 34, 40, -96)), (1.26, "support", dict(arc=(-60, 0, 20), loose=.8)), (1.46, "support")], 1.3, 1.26, RIGHT(1.22))
+        out["elbows"] = dict(left=[*c["elbows"]["left"], (.80, dict(x=-150, y=90, z=-90)), (1.04, dict(x=-150, y=90, z=-90)), (1.26, dict(x=0, y=0, z=0))])
+        return dict(out, parts=dict(out["parts"], slide=back, safety=back, hammer=[(0, dict(pitch=34))]), events=sorted(out["events"] + [(.96, "slide-back"), (1.015, "slide-home")], key=lambda e: e[0]))
+
+    # Empty, the competitor's: the thumb of the hand that comes back rides the catch down.
+    def race_empty(c):
+        t = .74
+        out = ends(c, [(.62, dict(x=-80, y=80, z=-26, yaw=8, pitch=10, roll=-16)), (t + .10, dict(x=-64, y=64, z=-52, yaw=6, pitch=6, roll=-8)), (t + .15, dict(x=-62, y=62, z=-46, yaw=6, pitch=1, roll=-6)), (.98, dict(x=-6, y=4, z=-36, pitch=-2, roll=2)),
+                       (1.10, dict(x=-1, y=1, z=3, pitch=.6)), (1.28, REST)],
+                   [(.55, on(M, M)), (t - .04, on("catch", None, off=(9, 9, -2)), dict(arc=(-30, -16, 8), loose=.7)), (t, "catch"), (t + .12, "catch"), (1.00, "support"), (1.46, "support")], 1.3, .70, RIGHT(1.10))
+        return dict(out, parts=dict(out["parts"], slide=home(t), safety=home(t), hammer=[(0, dict(pitch=34))]), events=sorted(out["events"] + [(t, "slide-release"), (t + .10, "slide-home")], key=lambda e: e[0]))
+
+    return {**pair("reload-fast", wick, wick_in, wick_empty), **pair("reload-rush", soldier, soldier_in, soldier_empty), **pair("reload-race", race, race_in, race_empty)}
+
+
 def r870(shells, first):
     """Shells ram in one after another. shells(pose, comes) makes the clips for the tube with the gun held like this, and first is the
     calm first shell of an empty gun.

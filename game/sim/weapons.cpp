@@ -75,7 +75,7 @@ const Weapon kWeapons[] = {
      .speed = 1.12f, .loudness = 0.25f, .swing_reach = 1.8f, .swing_radius = 0.3f, .swing_hits_after = 0.2f},
     {.id = "glock-18", .name = "Glock-18", .kind = "Sidearm", .slot = WeaponSlot::kSidearm,
      .damage = 24, .far_damage = 15, .near = 12, .far = 28, .shots_per_minute = 400, .magazine = 19,
-     .reload = 1.6f, .reload_empty = 2.25f, .fast_reload = 1.1f, .fast_reload_empty = 1.6f, .draw = 0.28f,
+     .reload = 1.6f, .reload_empty = 2.25f, .fast_reload = 1.0f, .fast_reload_empty = 1.3f, .draw = 0.28f,
      .hip_spread = 1.0f, .aimed_spread = 0.3f, .moving_spread = 0.8f, .shot_spread = 0.3f, .max_shot_spread = 1.8f,
      .aim_time = 0.12f, .aimed_view = 0.86f, .kick_up = 1.2f, .pattern = kGlockPattern, .settle = 7, .speed = 1.09f, .aimed_speed = 0.88f, .loudness = 0.85f},
 };
