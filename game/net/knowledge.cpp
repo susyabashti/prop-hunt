@@ -206,22 +206,7 @@ void Knowledge::look(const Match& match, int viewer, const View& base, int most,
         if (i == viewer || !p.present || !p.actor.alive) continue;
         const Actor& a = p.actor;
         if (a.team == Team::kHunters) {
-            SeenHunter h;
-            h.player = uint8_t(i);
-            h.x = int32_t(std::lround(a.motion.position.x * kGridPerMetre));
-            h.y = int32_t(std::lround(a.motion.position.y * kGridPerMetre));
-            h.z = int32_t(std::lround(a.motion.position.z * kGridPerMetre));
-            Input way;
-            way.set_look(a.yaw, a.pitch);
-            h.yaw = way.yaw;
-            h.pitch = way.pitch;
-            h.weapon = a.loadout.weapon[a.slot];
-            h.aiming = a.aim > 0.5f;
-            h.grounded = a.motion.grounded;
-            h.reloading = a.reload_left > 0;
-            h.dazzled = a.blind > 0;
-            h.sliding = a.slide_for > 0;
-            out.hunters.push_back(h);
+            out.hunters.push_back(from_outside(i, a));
         } else if (a.team == Team::kProps && me.actor.team == Team::kProps) {
             out.mates.push_back({uint8_t(i), p.object, a.health});
         }
@@ -253,8 +238,8 @@ void Knowledge::look_as_hunter(const Match& match, int viewer, const View& base,
     }
     // Everywhere the eye may get to before the next few messages arrive, in steps of a quarter metre.
     const float3 eye = hunter_eye(me).at, soon = eye + me.motion.velocity * 0.25f;
-    // A slide takes the eye down and up again faster than messages travel.
-    const float lowest = me.low > 0 ? me.motion.position.y + Slide().eye : eye.y, highest = me.motion.position.y + kHunterEye;
+    // Crouching and sliding take the eye down and up again faster than messages travel.
+    const float lowest = min(eye.y, me.motion.position.y + (me.low > 0 ? Slide().eye : Crouch().eye)), highest = me.motion.position.y + kHunterEye;
     const float3 margin(0.6f, 0.4f, 0.6f);
     const auto down = [](float v) { return std::floor(v * 4) / 4; };
     const auto up = [](float v) { return std::ceil(v * 4) / 4; };
@@ -382,7 +367,7 @@ void Knowledge::listen(const Match& match, int viewer, std::vector<Event>& out) 
         }
 
         if (!from_prop) {
-            const bool quiet = e.what == What::kFootstep || e.what == What::kSlide || e.what == What::kJump || e.what == What::kLand || e.what == What::kDryFire;
+            const bool quiet = e.what == What::kFootstep || e.what == What::kSlide || e.what == What::kWinded || e.what == What::kJump || e.what == What::kLand || e.what == What::kDryFire;
             if (!quiet || near(e, 30)) out.push_back(e);
             continue;
         }

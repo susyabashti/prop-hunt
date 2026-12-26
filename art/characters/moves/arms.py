@@ -144,6 +144,9 @@ CARRY = dict(
               aim=(-0.40, -1.0, -0.2), back=(-0.045, 0.016), **{"raise": 36}),
 )
 ASIDE = (-9, -18)  # The chest at the low ready.
+# Crouched, the stock stays at the shoulder, and the muzzle a little below where they look and over the knee ahead. The legs bow the chest, on one knee and
+# more on the move, so seen from there it points up. Turn of a long weapon, how far the elbows are off the body, and turn and place of a pistol.
+CROUCHED = dict(kneel=((9, 32, 6), (4, 46), ((8, 6, 0), (-0.015, -0.25, 0.40))), creep=((24, 27, 6), (6, 42), ((24, 5, 0), (-0.015, -0.21, 0.40))))
 
 
 def beside(left, right):
@@ -218,7 +221,8 @@ class Weapon:
         hollow = joint + (neck - joint) * [0.36, 0, 0.36] + np.array([0, 0.004, 0.088]) * self.size
         v = np.unique(np.round(self.shape, 2), axis=0)
         self.held = {}
-        for n, (turned, at, elbows) in (("ready", how["ready"]), ("low", (np.add(how["ready"][0], how["lower"][0]), *how["ready"][1:])), ("across", how["across"][:3])):
+        crouched = [(n, (turned, how["ready"][1], elbows)) for n, (turned, elbows, _) in CROUCHED.items()]
+        for n, (turned, at, elbows) in (("ready", how["ready"]), ("low", (np.add(how["ready"][0], how["lower"][0]), *how["ready"][1:])), ("across", how["across"][:3]), *crouched):
             turned, reach = np.array(turned, float), 0.972
             for _ in range(12 if n != "across" else 1):
                 R = look(*turned)
@@ -386,6 +390,15 @@ class Weapon:
         (up, side, roll), (x, y, z), (_, aside) = self.rest
         w = weight(p, "run", 0.69, more=2 if self.gun else 0)
         return self.carried((up + w.dip, side + w.twist, roll + w.list), (x + w.aside, y + w.up, z), (0, aside + w.chest[0], w.chest[1]))  # The legs bring the lean.
+
+    def crouched(self, p=None):
+        """On one knee, or at p of a crouched stride."""
+        way = "kneel" if p is None else "creep"
+        (up, side, roll), (x, y, z) = self.held[way][:2] if self.gun else CROUCHED[way][2]
+        w = weight(0 if p is None else p, "crouch", 0.81, more=2 if self.gun else 0)
+        if p is None:
+            w = SimpleNamespace(chest=(0, 0), twist=0, list=0, up=0, dip=0, aside=0)
+        return self.carried((up + w.dip, side + w.twist, roll + w.list), (x + w.aside, y + w.up, z), (0, -14 + w.chest[0], w.chest[1]), elbows=self.held[way][2] if self.gun else None)
 
     def sprint(self, p):
         """Low across the body with the muzzle down to the left. The arms cannot swing, so the shoulders do."""

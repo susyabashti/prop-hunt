@@ -133,7 +133,7 @@ void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float
     ease(moving_, slides ? 0.f : saturate(speed / 5), 10, seconds);
     // Getting up from a slide it takes a moment to be fast again.
     since_slide_ = slides ? 0 : since_slide_ + seconds;
-    const bool run = (me->held & kSprint) && !slides && speed > (since_slide_ < 0.4f ? 2.5f : 5.f) && me->aim <= 0 && me->reload_left <= 0 && since_shot_ > 0.35f && since_swing_ > 0.5f;
+    const bool run = (me->held & kSprint) && !me->winded && !slides && speed > (since_slide_ < 0.4f ? 2.5f : 5.f) && me->aim <= 0 && me->reload_left <= 0 && since_shot_ > 0.35f && since_swing_ > 0.5f;
     // A slide that is still fast belongs to the run it came from.
     const bool raised = sprints_.raised(run || (slides && speed > 5), player);
     ease(running_, run ? 1.f : 0.f, 9, seconds);

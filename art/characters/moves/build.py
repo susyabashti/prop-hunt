@@ -9,6 +9,7 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import air
 import arms
+import crouch
 import gait
 import gltf
 import joints
@@ -73,7 +74,7 @@ def main(model, weapons, out, *only):
             add(style if style == "sprint" else f"{style}-{way}", poses, info, WHOLE + ARM["l"][4:] + ARM["r"][4:], True)
     for name in ("jump", "reach", "fall", "land"):
         add(name, *getattr(air, name)(b), WHOLE + ARM["l"][4:] + ARM["r"][4:], True)
-    for name, poses, info in slide.clips(b):
+    for name, poses, info in (*crouch.clips(b), *slide.clips(b)):
         add(name, poses, info, WHOLE + ARM["l"][4:] + ARM["r"][4:], True)
     both = TRUNK + ARM["l"] + ARM["r"]
     right = ["hand_r", *ARM["r"][4:]]
@@ -98,6 +99,8 @@ def main(model, weapons, out, *only):
         print(gun, "chest", g.blade, "hand back", round(g.slip, 3))
         add(f"ready-{gun}", still(g.ready()), dict(length=1.0), both)
         add(f"carry-{gun}", [g.carry(p) for p in np.linspace(0, 1, 21)], dict(length=1.0), both)
+        add(f"kneel-{gun}", still(g.crouched()), dict(length=1.0), both)
+        add(f"creep-{gun}", [g.crouched(p) for p in np.linspace(0, 1, 21)], dict(length=1.0), both)
         add(f"slide-{gun}", over(g.slide, slide.DOWN, 60), dict(length=slide.DOWN), ARM["r"])
         if kind == "long":
             add(f"low-{gun}", *g.idle(hunter(who).WAYS, stand.SECONDS), ARM["l"] + ARM["r"])

@@ -63,6 +63,23 @@ float Interface::chip(float x, float y, std::string_view text, std::string_view 
 
 // --- Shared by both teams ---
 
+// A line below your panel while you are not rested. It empties as you run, and turns yellow and beats until you have
+// caught your breath.
+void Interface::breath_line(const Rect& panel, const HudBreath& breath) {
+    Painter& p = ui_.paint;
+    const float shown = ui_.glide(Ui::id("breath"), breath.left < 0.999f || breath.winded ? 1 : 0, 0.15f, 0.5f);
+    if (shown < 0.01f) return;
+    p.push_opacity(shown);
+    const Rect line{panel.x + 26, panel.y + panel.h + 7, panel.w - 34, 8};
+    ui_.smoke({panel.x, line.y - 5, panel.w, 18}, 9, 0.55f);
+    const float beat = breath.winded && !ui_.calm ? 0.65f + 0.35f * std::cos(float(std::fmod(ui_.now(), 0.8)) / 0.8f * 2 * kPi) : 1;
+    const Colour c = breath.winded ? kSun.with(beat) : kPaper;
+    p.icon("sprint", {panel.x + 7, line.y - 3, 14, 14}, c);
+    p.fill(line, kPaper.with(0.22f), 4);
+    if (breath.left > 0) p.fill({line.x, line.y, max(line.w * breath.left, 8.f), line.h}, c, 4);
+    p.pop();
+}
+
 void Interface::clock(const HudState& hud) {
     Painter& p = ui_.paint;
     anchor(0, -1, 500);
@@ -370,6 +387,7 @@ void Interface::hunter_hud(const HudState& hud) {
 
     anchor(0, 1, 460);
     ui_.smoke({500, 800, 440, 68}, 22, 0.62f);
+    breath_line({500, 800, 440, 68}, h.breath);
     if (held.magazine > 0) {
         const bool low = held.loaded * 10 <= held.magazine * 3;
         const Colour c = low ? kSun : kPaper;
@@ -525,6 +543,7 @@ void Interface::prop_hud(const HudState& hud) {
     form_age_ += ui_.seconds();
     const Rect panel{32, 778, 326, 92};
     ui_.smoke(panel, 26, 0.62f);
+    breath_line(panel, me.breath);
     const float change = form_age_ / kChangeForm;
     const float grow = ui_.calm || change >= 1 ? 1 : change < 0.55f ? mix(0.85f, 1.12f, ease_out(change / 0.55f)) : mix(1.12f, 1.f, ease_out((change - 0.55f) / 0.45f));
     const Rect portrait = around({79, 824}, 74 * grow, 74 * grow);

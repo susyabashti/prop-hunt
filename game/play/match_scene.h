@@ -49,13 +49,14 @@ public:
     std::vector<Clutter::Knock> take_knocks() { return clutter_->take_knocks(); }
     const Clutter& clutter() const { return *clutter_; }
 
-    std::optional<CameraPose> look_from;  // For films: the picture is taken from here, whoever you are.
-    void sprint_like(Sprint way);  // Also for films: how everyone runs with a long weapon.
     // From the settings.
     float field_of_view = 80;      // In degrees from left to right.
     float shake = 0;               // How hard the camera shakes, 0 to 1.
     bool soften_flashes = false;
     bool reduce_motion = false;    // The view does not tip over in a slide.
+    // For films.
+    std::optional<CameraPose> look_from;  // The picture is taken from here, whoever you are.
+    void sprint_like(Sprint way);  // How everyone runs with a long weapon.
 
 private:
     // How something meets the ground, judged only from where it is on screen.

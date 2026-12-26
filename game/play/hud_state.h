@@ -50,6 +50,12 @@ struct HudHitMark {
     float age = 0;
 };
 
+// What is left for running.
+struct HudBreath {
+    float left = 1;                  // 1 rested to 0 out of breath.
+    bool winded = false;             // Has to walk until there is enough of it again.
+};
+
 struct HudHunter {
     std::array<HudWeapon, 3> slots;  // Primary, sidearm, melee.
     int held = 0;
@@ -60,6 +66,7 @@ struct HudHunter {
     bool inspecting = false;         // The interface fades out while this is set.
     bool waiting_to_start = false;   // Hiding stage: cover the view.
     float blinded = 0;               // 0 to 1, from a flash.
+    HudBreath breath;
     std::vector<HudHitMark> hit_marks;  // Newest last.
 };
 
@@ -81,6 +88,7 @@ struct HudProp {
     float whistle_in = -1;           // Seconds. Below 0 means no whistle is due.
     float whistle_every = 0;         // The full length of the current countdown.
     bool whistling = false;
+    HudBreath breath;
 };
 
 // Shown after you pop, until the round ends.

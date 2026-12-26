@@ -695,6 +695,55 @@ void quick_presses_count() {
     CHECK(r.take(kFrame, false).move.y == 0, "stops when another app comes to the front");
 }
 
+// Sprint runs while it is held. Pressed twice in a row it goes on by itself until the next press.
+void pressing_run_twice_keeps_running() {
+    ControlReader r;
+    const Key run = r.bindings[size_t(Action::kSprint)].keyboard, pad = r.bindings[size_t(Action::kSprint)].pad, ahead = r.bindings[size_t(Action::kForward)].keyboard;
+    const auto down = [&](Key k) { r.handle({.what = InputEvent::What::kPress, .key = k}); };
+    const auto up = [&](Key k) { r.handle({.what = InputEvent::What::kRelease, .key = k}); };
+    const auto runs = [&](int frames = 1) {
+        bool all = true;
+        for (int i = 0; i < frames; ++i) all = r.take(kFrame, false).is_held(Action::kSprint) && all;
+        return all;
+    };
+    const int soon = int(0.1f / kFrame), later = int(1 / kFrame);
+    down(ahead);
+    down(run);
+    CHECK(runs(later), "runs while it is held");
+    up(run);
+    CHECK(!runs(), "and stops with the key");
+    r.take(1, false);
+    down(run), runs(soon), up(run), runs(soon), down(run);
+    CHECK(runs(soon), "runs from the second press on");
+    up(run);
+    CHECK(runs(later), "and goes on without the key");
+    up(ahead), runs(later), down(ahead);
+    CHECK(runs(later), "also after standing still");
+    down(run);
+    CHECK(!runs(later), "stops with the next press, even if that is held");
+    up(run), r.take(1, false);
+    down(run), runs(soon), up(run), runs(later), down(run), runs(soon), up(run);
+    CHECK(!runs(), "two slow presses are only two presses");
+    r.take(1, false);
+    for (int i = 0; i < 2; ++i) down(run), runs(soon), up(run), runs(soon);
+    CHECK(runs(), "running on again");
+    r.crouches(true);
+    CHECK(!runs(), "crouching ends it");
+    for (int i = 0; i < 2; ++i) down(run), runs(soon), up(run), runs(soon);
+    CHECK(runs(), "but does not keep it from starting again");
+    r.let_go();
+    CHECK(!runs(), "a menu ends it");
+    // On a controller one press is enough, and it ends when the stick is let go.
+    up(ahead), r.take(1, false);
+    r.handle({.what = InputEvent::What::kSticks, .at = {0, 1}});
+    down(pad), runs(), up(pad);
+    CHECK(runs(later), "one press of the stick runs on");
+    r.handle({.what = InputEvent::What::kSticks});
+    runs(2);
+    r.handle({.what = InputEvent::What::kSticks, .at = {0, 1}});
+    CHECK(!runs(), "it does not end with the stick");
+}
+
 // What the player does in the menus has one sound each, and what they did not do has none.
 void actions_have_sounds() {
     using Cues = std::vector<Cue>;
@@ -1137,6 +1186,7 @@ int main() {
     keys_never_clash();
     licences_are_complete();
     quick_presses_count();
+    pressing_run_twice_keeps_running();
     actions_have_sounds();
     signs_become_words();
     everything_says_what_it_is();
