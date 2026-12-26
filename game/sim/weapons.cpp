@@ -49,7 +49,7 @@ const Weapon kWeapons[] = {
      .aim_time = 0.18f, .aimed_view = 0.72f, .kick_up = 0.56f, .pattern = kM4Pattern, .settle = 7.5f, .speed = 0.96f, .aimed_speed = 0.7f, .loudness = 0.55f},
     {.id = "ak-47", .name = "AK-47", .kind = "Tactical rifle", .slot = WeaponSlot::kPrimary,
      .damage = 38, .far_damage = 32, .near = 25, .far = 50, .shots_per_minute = 600, .automatic = true, .magazine = 30,
-     .reload = 2.12f, .reload_empty = 2.9f, .fast_reload = 1.5f, .fast_reload_empty = 2.1f, .draw = 0.5f,
+     .reload = 2.12f, .reload_empty = 2.9f, .fast_reload = 1.5f, .fast_reload_empty = 2.1f, .draw = 0.5f, .show = 10.32f,
      .hip_spread = 2.0f, .aimed_spread = 0.16f, .moving_spread = 1.9f, .shot_spread = 0.2f, .max_shot_spread = 1.7f,
      .aim_time = 0.2f, .aimed_view = 0.75f, .kick_up = 0.93f, .pattern = kAk47Pattern, .settle = 6.5f, .speed = 0.94f, .aimed_speed = 0.68f, .loudness = 1.2f},
     {.id = "remington-870", .name = "Remington 870", .kind = "Pump shotgun", .slot = WeaponSlot::kPrimary,

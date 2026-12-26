@@ -4,7 +4,8 @@ import math
 import numpy as np
 
 from kit import Weapon, band, lathe, loft, pin, plate, rect, rod, skin
-from parts import Ref, button, cartridge, rivet, screw, side_plate, steel_ribs, trigger
+from parts import Ref, button, cartridge, rivet, screw, side_plate, steel_ribs, trigger, wall
+from roster import ak47_inside as ak47_in
 
 
 def ak47():
@@ -15,8 +16,14 @@ def ak47():
     # ---- stamped receiver: a bent sheet box, slightly shallower at the front
     W = 15.9
     out = m((1242, 350, 2), (2360, 336, 1), (2372, 284, 2), (2447, 290, 2), (2447, 490, 2), (1242, 528, 2))
-    w.add("body", plate(out, -W, W, 1.6))
-    w.add("body", plate(m((1262, 512), (2430, 478), (2430, 498), (1262, 540)), -W + 2.4, W - 2.4, 1.0))
+    # the right wall dips where the cases are thrown out, so a round in the chamber can be seen
+    port = m((1242, 350, 2), (1985, 341, 3), (2010, 376, 4), (2225, 374, 4), (2250, 339, 3), (2360, 336, 1), (2372, 284, 2), (2447, 290, 2), (2447, 490, 2), (1242, 528, 2))
+    for side, outline in ((-1, out), (1, port)):
+        part = wall(outline, W - ak47_in.WALL, W, side, 1.0)
+        w.add("body", part, inside=ak47_in.facing_in)
+        part.tucked = True
+    ak47_in.floor(w, m, W - ak47_in.WALL + .15)
+    w.stands += [("base", plate(out, -W, W, 1.6)), ("base", plate(m((1262, 512), (2430, 478), (2430, 498), (1262, 540)), -W + 2.4, W - 2.4, 1.0))]
     for s in (1, -1):
         # pressed dimple over the magazine that keeps it from rocking
         w.add("body", side_plate([(X(2070) + 11 * math.cos(a) * (1.0) + (6 if math.cos(a) > 0 else -6), Y(442) + 4.6 * math.sin(a), None) for a in np.linspace(0, 2 * math.pi, 28, endpoint=False)], W, -.2, s, 1.8, sink=1.6), group="base")
@@ -84,23 +91,27 @@ def ak47():
         xs += [c - 3.4, c - 2.5, c - 1.9, c - 1.2, c, c + 1.2, c + 1.9, c + 2.5, c + 3.4]
     xs += [X(1965), X(1972), X(1979), X(1985), X(1995), X(2005), X(2020), X(2036), X(2120), x_front]
     xs = sorted(xs)
-    w.add("body", skin([cover_ring(x) for x in xs], 46, caps=(True, False), closed=False), group="cover")
-    # underside of the roof, so the open port never looks straight through
-    w.add("dark", skin([[(x, max(y - .9, 7.4), z * .94) for x, y, z in cover_ring(q, port=False) if z <= 9.5][::-1] for q in (X(1700), X(1985), X(2036), x_front - .5)], 60, caps=(False, False), closed=False, inward=True), group="cover")
+    sheet = skin([cover_ring(x) for x in xs], 46, caps=(True, False), closed=False)
+    w.add("body", sheet, group="cover")
+    ak47_in.lining(w, cover_ring, xs, sheet, keep=[X(q) for q in (1300, 1965, 1972, 1979, 1985, 1995, 2005, 2020, 2036)])  # its inside, seen through the port and once it is off
+    # underside of the roof over the port, so it never looks straight through
+    roof_below = skin([[(x, max(y - .9, 7.4), z * .94) for x, y, z in cover_ring(q, port=False) if z <= 9.5][::-1] for q in (X(1700), X(1985), X(2036), x_front - .5)], 60, caps=(False, False), closed=False, inward=True)
+    w.add("dark", roof_below, group="cover")
     # rails inside, across the seam between cover and receiver, or a look from the side goes in at one seam and out at the other
     for z, end in ((-14.1, 2340), (13.1, 1650)):
-        w.add("dark", plate(m((1300, 326, .1), (end, 326, .1), (end, 366, .1), (1300, 366, .1)), z, z + 1, .1, segs=1), group="cover")
+        w.add("dark", plate(m((1300, 326, .1), (end, 326, .1), (end, 366, .1), (1300, 366, .1)), z, z + 1, .1, segs=1))
     w.add("body", side_plate(m((1345, 334, 1.2), (1592, 334, 1.2), (1592, 316, 1.2), (1345, 316, 1.2)), 15.6, 1.2, 1, .8, sink=1, back=True), group="cover")
     for s in (1, -1):
         w.add("body", side_plate(m((1390, 337, 1.8), (2330, 337, 1.8), (2330, 319, 1.8), (1390, 319, 1.8)) if s < 0 else m((1600, 296, .6), (1960, 296, .6), (1960, 290, .6), (1600, 290, .6)), 15.6, .9, s, .7, sink=1, back=True), group="cover")
     # recoil spring guide poking through the back of the cover: the catch you press to open it
-    w.add("steel", plate([(x_rear - 4.4, 8.2, .8), (x_rear + 6, 8.2, .5), (x_rear + 6, 17.6, .5), (x_rear - 2.6, 17.6, 1.2)], -5.4, 5.4, .9), group="cover")
+    w.add("steel", plate([(x_rear - 4.4, 8.2, .8), (x_rear + 6, 8.2, .5), (x_rear + 6, 17.6, .5), (x_rear - 2.6, 17.6, 1.2)], -5.4, 5.4, .9), group="spring")
     for i in range(5):
         y = 9.4 + i * 1.7
-        w.add("steel", plate([(x_rear - 5.2 + i * .34, y, .3), (x_rear - 3, y, .1), (x_rear - 3, y + .9, .1), (x_rear - 5.2 + i * .34, y + .9, .3)], -4.8, 4.8, .35), group="cover")
+        w.add("steel", plate([(x_rear - 5.2 + i * .34, y, .3), (x_rear - 3, y, .1), (x_rear - 3, y + .9, .1), (x_rear - 5.2 + i * .34, y + .9, .3)], -4.8, 4.8, .35), group="spring")
+    ak47_in.spring(w, x_rear, X(1968))
 
     # ---- bolt carrier with its curved handle
-    w.add("dark", plate(m((1980, 340), (2360, 336), (2360, 246), (1980, 246)), -11.0, 6.5, .3))
+    w.add("dark", plate(m((1980, 340), (2360, 336), (2360, 246), (1980, 246)), -11.0, 6.5, .3), group="blind")
     bolt = []
     for x, hy, hz, yc in ((X(1968), 9.2, 12.2, 20), (X(2336), 9.2, 12.2, 20), (X(2352), 8, 11, 20)):
         bolt.append((x, yc, hy, hz, 8, 4))
@@ -110,6 +121,9 @@ def ak47():
     hx, hy = X(2334), Y(281)
     ring = lambda z, r, dx, k: [(hx + dx + r * math.cos(a) * .88, hy + r * math.sin(a) * k, z) for a in np.linspace(0, 2 * math.pi, 18, endpoint=False)]
     w.add("steel", skin([ring(*q) for q in ((14, 5.6, 0, 1.25), (16.5, 4.5, 0, 1.2), (20, 3.9, -.3, 1.2), (25, 3.8, -1.2, 1.25), (30, 4.2, -2.6, 1.3), (34, 4.7, -3.6, 1.3), (36.4, 4.3, -4.1, 1.3), (37.6, 2.9, -4.3, 1.3), (37.9, 1.2, -4.3, 1.3))], 60), group="bolt")
+
+    ak47_in.carrier(w, X(1968), X(2352), X(2290), X(3000))
+    ak47_in.inside(w, m, X(2290), X(2358), W - ak47_in.WALL)
 
     # ---- rear sight block, leaf and slider
     blk = m((2358, 238, 1.5), (2374, 206, 1.5), (2392, 200, 1.5), (2560, 196, 2), (2640, 200, 3), (2647, 214, 2), (2647, 312, 1.5), (2446, 312, 1), (2446, 296, 1), (2358, 282, 1.5))
@@ -295,5 +309,8 @@ def ak47():
     w.mark("star", -1, X(2398), Y(470), 2.4, depth=.25)
 
     w.sockets = dict(grip=(X(1400), Y(720), 0), support=(X(2830), Y(420), 0), muzzle=(X(4222), 0, 0), eject=(X(2160), Y(280), 14),
-                     magazine=((tx0 + tx1) / 2, Y(505), 0), sight=(X(2318), Y(150), 0), charge=(hx - 3, hy, 32), trigger=(X(1652), Y(590), 0))
+                     magazine=((tx0 + tx1) / 2, Y(505), 0), sight=(X(2318), Y(150), 0), charge=(hx - 3, hy, 32), trigger=(X(1652), Y(590), 0),
+                     cover=((x_rear + x_front) / 2, 26, 0), spring=(x_rear, 14, 0), carrier=((X(1968) + X(2352)) / 2, 20, 0))
+    ak47_in.chambered(w, X(2290))
+    w.opened = dict(cover=(0, 500, 0), spring=(0, 1000, 0), bolt=(0, 1500, 0), chambered=(0, 2000, 0), blind=(0, -500, 0))
     return w

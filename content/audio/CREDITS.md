@@ -8,7 +8,7 @@ the game. Those marked CC BY ask for their makers to be named, here and on the g
 The licences: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 
 - **The Free Firearm Sound Library** by Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney. CC0 1.0. 14 recordings used. <https://opengameart.org/content/the-free-firearm-sound-library>
-- **The Free Firearm Sound Effects Library, master tracks** by Still North Media. CC0 1.0. 74 recordings used. <https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media>
+- **The Free Firearm Sound Effects Library, master tracks** by Still North Media. CC0 1.0. 80 recordings used. <https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media>
 - **Certus Caliber Classification Gunshot Dataset (C3GD)** by Sinclair Gurny and Ryan Quinn. CC BY 4.0. Cut, filtered and mixed with other recordings here. 64 recordings used. <https://doi.org/10.5281/zenodo.22286299>
 - **VSCO 2 Community Edition** by Versilian Studios (Sam Gossner and Simon Dalzell). CC0 1.0. 239 recordings used. <https://versilian-studios.com/vsco-community/>
 - **Versilian Community Sample Library** by Versilian Studios and contributors. CC0 1.0. 98 recordings used. <https://github.com/sgossner/VCSL>
@@ -82,6 +82,13 @@ Sounds that are not listed are made by code alone.
 - `weapons/ak-47/bolt-back`: AK-47/C_0.wav (masters), AK-47/C_12.wav (masters)
 - `weapons/ak-47/bolt-home`: AK-47/C_1.wav (masters), AK-47/C_13.wav (masters)
 - `weapons/ak-47/dry`: AK-47/C_7.wav (masters)
+- `weapons/ak-47/catch`: AK-47/C_8.wav (masters), AK-47/C_9.wav (masters)
+- `weapons/ak-47/cover-off`: AK-47/C_14.wav (masters), AK-47/C_2.wav (masters)
+- `weapons/ak-47/spring-out`: AK-47/C_14.wav (masters), AK-47/C_2.wav (masters)
+- `weapons/ak-47/carrier-out`: AK-47/C_14.wav (masters), AK-47/C_2.wav (masters)
+- `weapons/ak-47/carrier-in`: AK-47/C_14.wav (masters), AK-47/C_2.wav (masters)
+- `weapons/ak-47/spring-in`: AK-47/C_5.wav (masters), AK-47/C_6.wav (masters)
+- `weapons/ak-47/cover-on`: AK-47/C_5.wav (masters), AK-47/C_7.wav (masters)
 - `weapons/ak-47/draw`: rpg-audio/beltHandle1.mp3 (foley), rpg-audio/beltHandle2.mp3 (foley), rpg-audio/cloth1.mp3 (foley), rpg-audio/cloth2.mp3 (foley), rpg-audio/cloth3.mp3 (foley), AK-47/C_10.wav (masters), AK-47/C_3.wav (masters)
 - `weapons/remington-870/pump-back`: Charles Daly/H_0.wav (masters), Charles Daly/H_2.wav (masters), Charles Daly/H_6.wav (masters)
 - `weapons/remington-870/pump-home`: Charles Daly/H_1.wav (masters), Charles Daly/H_2.wav (masters), Charles Daly/H_5.wav (masters), Charles Daly/H_6.wav (masters)

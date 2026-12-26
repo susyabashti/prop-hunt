@@ -105,7 +105,8 @@ def ak47():
     shot = fire(dict(bolt=[(0, {}), (.008, {}), (.040, dict(z=-96)), (.050, dict(z=-96)), (.088, dict(z=0))], trigger=held(600)), dict(trigger=(0, 172, -112)))
     round_in = chambered(reload, 1.63, [(1.70, dict(x=-7, y=30, z=-128, yaw=16, pitch=23, roll=-38)), (1.80, dict(x=-2, y=16, z=-70, yaw=7, pitch=11, roll=-19))],
                          [(1.70, near("strip", M, 52, -4, 0)), (1.81, near("support", None, 38, -58, -10)), (1.94, "support")], 1.94)
-    return {**both(round_in, reload, .90), **fast.ak47(), "fire": shot, "draw": draw(.50), "inspect": inspect()}
+    return {**both(round_in, reload, .90), **fast.ak47(), "fire": shot, "draw": draw(.50), "inspect": inspect(),
+            "show": show.ak("ak-47", sockets=dict(grip=(0, 127.4, -173.4), cover=(0, 226.8, -85.5), spring=(0, 214.8, -201.8), carrier=(0, 220.8, -10.4)))}
 
 
 def m4a1s():
