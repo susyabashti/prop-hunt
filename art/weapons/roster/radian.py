@@ -153,15 +153,17 @@ def radian():
     # up from the knob to the port, and a deep hollow cut into its front half
     mass = r((588, 254, 1.0), (640, 246, 6), (692, 228, 8), (736, 204, 8), (770, 176, 6), (802, 154, 3), (832, 146, 4), (958, 143, 1.0),
              (958, 356, 1.0), (800, 358, 6), (590, 346, 1.2))
-    hollow = r((806, 172, 1.6), (940, 164, 1.6), (940, 292, 2.0), (880, 298, 5), (818, 286, 2.0), (804, 262, 2.0))
-    w.add("body", side_plate(mass, 17.2, 2.2, 1, 1.35, holes=[hollow], sink=3.4, segs=1), group="upper")
+    hollow = r((824, 160, 2.4), (946, 150, 1.0), (946, 304, 1.0), (890, 296, 8), (836, 274, 4), (822, 248, 2.4))
+    w.add("body", side_plate(mass, 17.2, 2.2, 1, 1.35, holes=[hollow], sink=3.8, segs=1), group="upper")
+    # the rib that stands at the front wall of the hollow
+    w.add("body", side_plate(r((809, 158, 1.6), (826, 160, 1.6), (828, 258, 1.6), (812, 262, 1.6)), 19.3, 1.1, 1, .9, sink=1.4, segs=1), group="upper")
     # the lip along the sweeping top edge, and the slanted face of the deflector beside the hollow
     sweep = r((580, 236), (640, 238), (692, 219), (736, 196), (770, 168), (802, 146), (836, 138), (962, 134))
     w.add("body", side_plate(band(sweep, 2.0, .6), 18.2, 2.0, 1, .7, sink=4.0, segs=1), group="upper")
-    w.add("body", side_plate(r((764, 204, .6), (800, 170, .6), (804, 288, .6), (772, 312, .6)), 19.3, .9, 1, .85, sink=1.0, segs=1), group="upper")
+    w.add("body", side_plate(r((758, 210, .6), (786, 182, .6), (790, 290, .6), (758, 308, .6)), 19.3, .9, 1, .85, sink=1.0, segs=1), group="upper")
     # the round collar at the rear, which ends in a quarter circle, and the upright band on it
     w.add("body", side_plate(r((196, 176, 4), (292, 176, 6), (296, 312, 24), (312, 358, 24), (346, 392, 24), (404, 414, 4), (404, 428, 3), (196, 428, 4)), 15.4, 1.7, 1, 1.0, sink=1.2), group="upper")
-    w.add("body", side_plate(r((206, 184, 1.5), (254, 184, 1.5), (254, 424, 1.5), (206, 424, 1.5)), 16.6, .8, 1, .7, sink=.6), group="upper")
+    w.add("body", side_plate(band(r((282, 184), (286, 306), (302, 356), (340, 394), (402, 416)), 1.9, .6), 17.2, .9, 1, .8, sink=1.0, segs=1), group="upper")
     w.add("body", side_plate(r((196, 176, 4), (296, 176, 6), (312, 250, 20), (340, 316, 30), (404, 404, 4), (196, 404, 4)), 15.4, 1.5, -1, 1.3, sink=1.2), group="upper")
     w.mark("line", -1, r((250, 180), (252, 232), (268, 262), (340, 340), (372, 356), (540, 358)), 1.3, depth=.5, soft=.45, reach=3)
     for s in (1, -1):
@@ -171,7 +173,7 @@ def radian():
         w.add("body", side_plate(r((1560, 190, 3), (1648, 190, 3), (1648, 300, 2), (1560, 340, 4)), 15.6, .7, s, .6, sink=1), group="upper")
         if s > 0:
             # the flat that runs back from the forward assist to the collar, and the thin ledge under the bar
-            ridge((318, 300, 286, .2), (352, 330, 260, 1.3), (578, 332, 258, 1.3), (590, 320, 270, .3), across=crisp)
+            ridge((292, 326, 262, .7), (352, 330, 260, 1.3), (578, 332, 258, 1.3), (590, 320, 270, .3), across=crisp)
             w.add("body", side_plate(r((533, 364, 2), (842, 362, 2), (948, 372, 1), (948, 384, 1), (536, 384, 2)), 15.6, .9, s, .7, sink=1), group="upper")
         w.add("body", side_plate(r((1556, 405, 3), (1648, 405, 3), (1648, 430, 2), (1600, 432, 2)), 12.8, 1.8, s, 1.0, back=True), group="upper")
     # forward assist: a thick crowned head on a plunger, angled back and out, with a cut face
