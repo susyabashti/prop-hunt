@@ -98,7 +98,7 @@ struct Range {
     // Where on the screen a place is, and how large something of one metre looks there.
     float3 on_screen(float3 at, float field_of_view) const {
         const float3 p = (look_along(camera.position, look_direction(camera), {0, 1, 0}) * float4(at, 1)).xyz();
-        const float wide = -p.z * tan(radians(field_of_view) / 2);
+        const float wide = -p.z * ph::tan(radians(field_of_view) / 2);
         return {p.x / wide, p.y / wide, 1 / wide};
     }
 };
