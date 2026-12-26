@@ -82,6 +82,7 @@ private:
     int shots_at_target_ = 0;
     bool sure_ = false;            // The target has squeaked.
     float2 wobble_;
+    bool kneels_ = false;          // Shoots at this target from one knee.
     bool resting_ = false;         // Lets the weapon come down before it goes on shooting.
     Tick glance_ = 0;              // When it next looks up at the ceilings and roofs, or since when it has.
     float3 last_known_;

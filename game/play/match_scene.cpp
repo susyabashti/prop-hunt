@@ -361,16 +361,16 @@ void MatchScene::show_objects(Scene& scene, const Session& session, float second
         b = bodies_.erase(b);
     }
     std::array<bool, kMaxPlayers> here = {};
-    const auto walks = [&](int player, float3 foot, bool slides) {
+    const auto walks = [&](int player, float3 foot, bool slides, bool crouches) {
         here[size_t(player)] = true;
         scene.pushes.push_back(float4(foot, 0.30f));
         touch_ground(session, feet_[size_t(player)], foot, 0.26f, 0.8f, seconds, slides);
-        brushes_.go(scene, trails_[size_t(player)], foot, (slides ? Slide{}.eye : kHunterEye) + 0.15f, 1, seconds);
+        brushes_.go(scene, trails_[size_t(player)], foot, (slides ? Slide{}.eye : crouches ? Crouch{}.eye : kHunterEye) + 0.15f, 1, seconds);
         movers_.push_back({kFirstHunter + uint32_t(player), kHunterFeet, {foot, {}}, true});
     };
     for (const Client::Figure& f : session.hunters())
-        if (f.player < kMaxPlayers) walks(f.player, f.position, f.sliding);
-    if (me.alive && me.team == Team::kHunters) walks(session.own_number(), me.motion.position, me.slide_for > 0);
+        if (f.player < kMaxPlayers) walks(f.player, f.position, f.sliding, f.crouching);
+    if (me.alive && me.team == Team::kHunters) walks(session.own_number(), me.motion.position, me.slide_for > 0, me.crouched);
     for (size_t i = 0; i < here.size(); ++i)
         if (!here[i]) feet_[i] = {}, trails_[i] = {};
     brushes_.update(scene, seconds);

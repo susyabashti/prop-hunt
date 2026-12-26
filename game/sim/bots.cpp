@@ -302,6 +302,7 @@ void Bot::hunt(const Match& match, const Actor& me, Input& in) {
             next_check_ = match.now() + Tick(ticks((5.f + random() * 10) * (1.5f - skill_)));
             target_since_ = facing_since_ = match.now();
             shots_at_target_ = 0;
+            kneels_ = random() < 0.5f;
             target = match.object(target_);
         }
     }
@@ -359,6 +360,9 @@ void Bot::hunt(const Match& match, const Actor& me, Input& in) {
         }
         if (follow(match, me, in, !visible)) path_.clear();
     }
+    // Down on one knee it shoots better at what is further away. Not on the run, where the same key slides.
+    const bool low = target && visible && kneels_ && length(last_known_ - eye.at) > 6 && !(in.buttons & kSprint) && length(me.motion.velocity) < 3;
+    if (low != me.crouched && !(me.held & kSlide) && me.slide_for == 0) in.buttons |= kSlide;
     const Weapon& w = me.weapon();
     if (w.magazine && me.loaded[me.slot] < w.magazine / 3 && !(in.buttons & kFire)) in.buttons |= kReload;
     if (w.magazine && me.loaded[me.slot] == 0 && sure_ && visible && me.slot == 0 && me.reload_left > 0.8f) in.choice = 2;

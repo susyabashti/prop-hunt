@@ -463,6 +463,7 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
         stage(Stage::kHunt, 112, 98), pop({"Lou", "Tess"});
         feed(F::kPoppedProp, "Maya", "Lou", "hay-bale"), feed(F::kPoppedDecoy, "Otto", "", "amphora"), feed(F::kPoppedProp, "You", "Tess", "cheese-wheel");
         h.slots[0].loaded = 11;
+        h.breath.left = 0.55f;
         h.hit_marks = {{HitKind::kProp, 24, 0.13f}};
         ui.settings.show_sounds = ui.settings.show_sounds || hold;
         hud_.sounds = {{HudSound::What::kWhistle, 0.7f, 1, 0.5f}, {HudSound::What::kWhistle, -1.9f, 0.2f, 0.5f}};
@@ -498,6 +499,7 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
             me.locked = true, me.whistle_in = -0.6f, me.whistling = true, me.form_changes = me.decoys = 1, as("rubber-duck");
         }
         if (is("prop-hit")) {
+            me.breath = {0.2f, true};
             stage(Stage::kFrenzy, 24, 6), as("cheese-wheel"), pop({"Tess", "Bo", "Kit"});
             hud_.feed.clear(), feed(F::kPoppedDecoy, "Maya", "", "amphora"), feed(F::kPoppedProp, "June", "Bo", "amphora");
             me.max_health = 60, me.health = 21, me.hurt_age = 0.15f, me.hurt_amount = 24, me.hurt_from = -1.2f, me.hunters_dazzled = 2;

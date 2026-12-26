@@ -3,7 +3,8 @@
 It is the slide with one leg folded, the "figure four" that baseball players learn and that Call of Duty's soldiers do. The left leg folds under,
 with its shin flat on the ground below the other knee. The right leg goes ahead, almost straight, heel low and toes up. They sit on the left hip and
 lean back about as far as the ground pulls at them. The free left hand steadies them on the ground behind, and the weapon stays up in the right one.
-To get up, the heel ahead digs in, the body rolls up over that foot, and the folded leg comes through as the next step."""
+To get up, the heel ahead digs in, the body rolls up over that foot, and the folded leg comes through as the next step. crouch.py has the way
+up that ends on one knee."""
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 
@@ -36,7 +37,11 @@ def lean(a):
 def at_the(body, style, p):
     """What a moment of a stride looks like, in the words of FAST."""
     poses, _ = gait.stride(body, style, "forward")
-    P = poses[round(p * (len(poses) - 1))]
+    return in_words(body, poses[round(p * (len(poses) - 1))])
+
+
+def in_words(body, P):
+    """A pose in the words of FAST."""
     D, at = body.solve(P)
     size = body.hip / 0.987
 

@@ -7,6 +7,7 @@ constexpr float kMouseTurn = 0.0022f;     // Radians for one point of mouse trav
 constexpr float kStandardMouse = 4.6f, kStandardStick = 5.0f;
 constexpr float kStickTurn = 3.2f;        // Radians a second at the standard speed, stick fully over.
 constexpr float kStickRest = 0.12f;       // Sticks rarely return to exactly the middle.
+constexpr float kTwice = 0.35f;           // Seconds between two presses that count as one after the other.
 
 struct ActionInfo {
     const char* name;
@@ -47,7 +48,7 @@ const ActionInfo kActions[kActionCount] = {
     {"Third prop", ActionGroup::kProp, true, {Key::k3, Key::kNone, Key::kNone}},
     {"Fourth prop", ActionGroup::kProp, true, {Key::k4, Key::kNone, Key::kNone}},
 
-    {"Slide", ActionGroup::kHunter, false, {Key::kC, Key::kNone, Key::kPadRight}},
+    {"Crouch and slide", ActionGroup::kHunter, false, {Key::kC, Key::kNone, Key::kPadRight}},
 };
 const ActionInfo& info(Action a) { return kActions[size_t(a) < kActionCount ? size_t(a) : 0]; }
 
@@ -180,8 +181,36 @@ bool ControlReader::down(Action a) const {
     return is(k.keyboard) || is(k.second) || is(k.pad);
 }
 
+// Held down, Sprint lasts as long as the key is down. Pressed twice in a row it goes on until the next press. On a
+// controller one press is enough, and letting go of the stick ends it too, because nobody can hold a stick down for long.
+bool ControlReader::runs(bool pressed, bool by_pad, bool standing) {
+    if (pressed && runs_on_) {
+        runs_on_ = false;
+        stopped_ = true;
+        since_sprint_ = 10;
+    } else if (pressed && (by_pad || since_sprint_ < kTwice)) {
+        runs_on_ = true;
+        until_still_ = by_pad;
+        since_sprint_ = 10;
+    } else if (pressed) {
+        since_sprint_ = 0;
+    }
+    if (!down(Action::kSprint)) stopped_ = false;
+    if (until_still_ && standing && !pressed) runs_on_ = until_still_ = false;
+    return runs_on_ || (down(Action::kSprint) && !stopped_);
+}
+
+void ControlReader::crouches(bool now) {
+    if (now && !crouched_) {
+        runs_on_ = until_still_ = false;
+        latched_.reset(size_t(Action::kSprint));
+    }
+    crouched_ = now;
+}
+
 ControlState ControlReader::take(float seconds, bool as_prop, bool aiming, const StickHelp& help) {
     ControlState s;
+    since_sprint_ = min(10.f, since_sprint_ + seconds);
     for (size_t i = 0; i < kActionCount; ++i) {
         const Action a = Action(i);
         if (group_of(a) == (as_prop ? ActionGroup::kHunter : ActionGroup::kProp)) {
@@ -200,7 +229,14 @@ ControlState ControlReader::take(float seconds, bool as_prop, bool aiming, const
     auto pair = [&](Action a) { return s.is_held(a) ? 1.f : 0.f; };
     s.move = float2(pair(Action::kRight) - pair(Action::kLeft), pair(Action::kForward) - pair(Action::kBack)) + left_;
     if (length(s.move) > 1) s.move = s.move / length(s.move);
-    if (tuning.press_once && length(s.move) < 0.1f) latched_.reset(size_t(Action::kSprint));  // Standing still ends a sprint.
+    const bool standing = length(s.move) < 0.1f;
+    if (tuning.press_once) {
+        if (standing) latched_.reset(size_t(Action::kSprint));  // Standing still ends a sprint.
+        runs_on_ = stopped_ = false;
+    } else {
+        const Key pad_key = bindings[size_t(Action::kSprint)].pad;
+        s.held.set(size_t(Action::kSprint), runs(s.is_pressed(Action::kSprint), pad_key != Key::kNone && fresh_[size_t(pad_key)], standing));
+    }
 
     const float slow = aiming ? tuning.aim_speed : 1.f, mouse = kMouseTurn * tuning.mouse_speed / kStandardMouse;
     const float l = length(right_);  // Gentle near the middle, for fine aim.
@@ -218,6 +254,8 @@ void ControlReader::let_go() {
     down_.reset();
     fresh_.reset();
     latched_.reset();
+    runs_on_ = until_still_ = stopped_ = false;
+    since_sprint_ = 10;
     look_ = left_ = right_ = {};
 }
 

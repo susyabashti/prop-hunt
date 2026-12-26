@@ -172,6 +172,12 @@ Running (`moves/gait.py`) is measured on real runners, and `moves/slide.py` make
 of either foot, along the ground, and up again over the foot ahead. The game plays `slide-up` by the way they make, not
 by the clock, so that foot stands still.
 
+Crouching (`moves/crouch.py`) is one knee on the ground while they stay in place, with either foot ahead, and a low walk
+in all directions (`sneak` and `crouch` in `moves/gait.py`). `kneel-left` and `kneel-right` hold the way down, from
+standing at the start to kneeling at the end, and the game plays them by how low the Hunter is. `slide-low` leads from
+the slide onto one knee. `kneel-<weapon>` and `creep-<weapon>` are the arms for both. Measured on recordings of people
+walking crouched and checked against film of Call of Duty and of people with rifles.
+
 ## Rules each Hunter keeps
 
 - At most 40,000 triangles, 128 bones, four bones for each point, and 2048 px textures.

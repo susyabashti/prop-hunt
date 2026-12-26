@@ -329,7 +329,7 @@ void replays() {
         int left;
     };
     std::vector<Pop> pops;
-    int own_seen = 0, shared = 0, no_catch = 0, shots = 0, marked = 0;
+    int own_seen = 0, shared = 0, no_catch = 0, shots = 0, marked = 0, other_than_it_was = 0, on_the_run = 0;
     float slowest = 0, furthest = 0;
     int round = 0;
     const auto check = [&](const Replay& r, const Pop& pop) {
@@ -341,6 +341,14 @@ void replays() {
             if (then == truth.end()) continue;
             furthest = max(furthest, length(v.me.motion.position - then->second.all[r.hunter].motion.position));
             CHECK(v.mates.empty() && v.my_object == 0 && v.round == RoundFacts(), "it tells more than it shows");
+            // The others as they were when this Hunter saw them, with what they did.
+            for (const SeenHunter& h : v.hunters) {
+                bool so = false;
+                for (Tick back = 0; back < 60 && !so && back <= v.tick; ++back)
+                    if (const auto when = truth.find(v.tick - back); when != truth.end()) so = from_outside(h.player, when->second.all[h.player]) == h;
+                other_than_it_was += !so;
+                on_the_run += h.sliding || h.breath < 15;
+            }
             if (v.tick >= r.popped) CHECK(!v.object(pop.event.object), "the Prop is still there after it popped");
             else seen = seen || v.object(pop.event.object);
         }
@@ -409,6 +417,7 @@ void replays() {
     CHECK(told_early == 0, "%d pieces of a replay went to somebody who may not know", told_early);
     CHECK(marked == 0, "%d events give a living Prop away", marked);
     CHECK(shots > 0, "nobody shoots in the replays");
+    CHECK(other_than_it_was == 0 && on_the_run > 0, "%d times another Hunter looks different from then, %d are running or sliding", other_than_it_was, on_the_run);
     CHECK(furthest < 0.001f, "the Hunter is %.2f m off", double(furthest));
     CHECK(slowest < kReplayAfter + 1.5f, "a replay took %.1f seconds", double(slowest));
 }
