@@ -17,7 +17,7 @@ void fields_of(A& a, F&& f) {
     for (auto& w : a.loadout.weapon) f(w);
     f(a.slot);
     for (auto& n : a.loaded) f(n);
-    f(a.fire_wait), f(a.reload_left), f(a.draw_left), f(a.swing_left), f(a.inspect_for), f(a.aim);
+    f(a.fire_wait), f(a.reload_left), f(a.reload_style), f(a.fast_reloads), f(a.fight), f(a.draw_left), f(a.swing_left), f(a.inspect_for), f(a.aim);
     f(a.kicked.x), f(a.kicked.y), f(a.kicking.x), f(a.kicking.y), f(a.countered.x), f(a.countered.y), f(a.shot_heat), f(a.burst), f(a.since_shot), f(a.shots);
     f(a.blind), f(a.slowed), f(a.blind_from);
     f(a.slide_for), f(a.low), f(a.slide_asked), f(a.slide_wait), f(a.crouched), f(a.crouch), f(a.crouch_held);
@@ -202,6 +202,7 @@ SeenHunter from_outside(int player, const Actor& a) {
     h.crouching = a.crouched;
     h.winded = a.winded;
     h.breath = uint8_t(std::lround(a.breath * 15));
+    h.empty = a.weapon().magazine > 0 && a.loaded[a.slot] == 0;
     return h;
 }
 
@@ -211,7 +212,7 @@ const SeenObject* View::object(uint16_t id) const {
 }
 
 bool same(const Actor& a, const Actor& b) {
-    uint32_t values[80];
+    uint32_t values[96];
     int n = 0;
     bool equal = true;
     fields_of(a, [&](const auto& v) { values[n++] = raw(v); });
@@ -246,9 +247,9 @@ void write_view(BitWriter& out, const View& view, const View& base) {
         out.flag(h.yaw != b.yaw || h.pitch != b.pitch);
         if (h.yaw != b.yaw || h.pitch != b.pitch) out.bits(h.yaw, 16), out.bits(uint16_t(h.pitch), 16);
         const bool rest = h.weapon != b.weapon || h.aiming != b.aiming || h.grounded != b.grounded || h.reloading != b.reloading || h.dazzled != b.dazzled || h.sliding != b.sliding ||
-                          h.crouching != b.crouching || h.winded != b.winded || h.breath != b.breath;
+                          h.crouching != b.crouching || h.winded != b.winded || h.breath != b.breath || h.empty != b.empty;
         out.flag(rest);
-        if (rest) out.bits(h.weapon, 5), out.flag(h.aiming), out.flag(h.grounded), out.flag(h.reloading), out.flag(h.dazzled), out.flag(h.sliding), out.flag(h.crouching), out.flag(h.winded), out.bits(h.breath, 4);
+        if (rest) out.bits(h.weapon, 5), out.flag(h.aiming), out.flag(h.grounded), out.flag(h.reloading), out.flag(h.dazzled), out.flag(h.sliding), out.flag(h.crouching), out.flag(h.winded), out.bits(h.breath, 4), out.flag(h.empty);
     });
     write_list(out, view.mates, base.mates, 4, [](const SeenMate& m) { return uint32_t(m.player); }, [&](const SeenMate& m, const SeenMate&) {
         out.bits(m.object, 10);
@@ -276,7 +277,7 @@ bool read_view(BitReader& in, View& view, const View& base) {
         h.y = read_near(in, h.y);
         h.z = read_near(in, h.z);
         if (in.flag()) h.yaw = uint16_t(in.bits(16)), h.pitch = int16_t(in.bits(16));
-        if (in.flag()) h.weapon = uint8_t(in.bits(5)), h.aiming = in.flag(), h.grounded = in.flag(), h.reloading = in.flag(), h.dazzled = in.flag(), h.sliding = in.flag(), h.crouching = in.flag(), h.winded = in.flag(), h.breath = uint8_t(in.bits(4));
+        if (in.flag()) h.weapon = uint8_t(in.bits(5)), h.aiming = in.flag(), h.grounded = in.flag(), h.reloading = in.flag(), h.dazzled = in.flag(), h.sliding = in.flag(), h.crouching = in.flag(), h.winded = in.flag(), h.breath = uint8_t(in.bits(4)), h.empty = in.flag();
         return h.weapon < weapons && h.player < kMaxPlayers;
     });
     ok = ok && read_list(in, view.mates, 4, kMaxPlayers, [](const SeenMate& m) { return uint32_t(m.player); }, [](SeenMate& m, uint32_t k) { m.player = uint8_t(k); }, [&](SeenMate& m) {

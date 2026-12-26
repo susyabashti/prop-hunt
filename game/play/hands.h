@@ -9,6 +9,7 @@
 #include "anim/clip.h"
 #include "play/carry.h"
 #include "play/let_go.h"
+#include "play/recoil.h"
 #include "render/view.h"
 #include "scene/puppet.h"
 
@@ -21,8 +22,9 @@ struct Weapon;
 class Hands {
 public:
     // `model` is a place in Scene::models. Its clips are named `draw`, `fire`, `reload` and `inspect`, and may also be
-    // `reload-empty` and `fire-last`. A gun that loads shell by shell has `reload-start`, `reload` for one shell,
-    // `reload-end` and `reload-end-empty`. `room` is shared with other weapons that are never on show together with this.
+    // `reload-empty` and `fire-last`. A gun that loads shell by shell has `reload-start`, `reload` for one shell and
+    // `reload-end`, and its `reload-empty` is for the first shell, which goes straight into the chamber. In a fight the same clips are called
+    // `reload-fast` and `reload-rush`, as in `reload-rush-empty`. `room` is shared with other weapons that are never on show together with this.
     Hands(Scene& scene, uint32_t model, const BendRoom* room = nullptr);
 
     // In a match: something the player holding this did. The rules have already decided, so nothing is refused.
@@ -33,10 +35,15 @@ public:
     void use(const Weapon& weapon);
     bool draw();
     bool fire();  // Starts the clip again on every shot, because automatic weapons fire faster than it lasts.
-    bool reload();
+    bool reload(int style = 0);  // As Actor::reload_style.
     bool inspect();
-    // Begins somewhere in the middle of a clip, 0 to 1, and forgets everything before that. Without a name the hands rest.
+    // Begins somewhere in the middle of a clip and forgets everything before that. done: 0 to 1, where 1 is the moment the
+    // weapon can be used again. Without a name the hands rest.
     void join_in(std::string_view clip, float done);
+    // The same for a reload that is going on.
+    void join_reload(const Actor& me);
+    // Reloads the way the rules say, if an event that came early said otherwise.
+    void agree(const Actor& me);
     // Shows one moment of a clip, for pictures.
     bool show(std::string_view clip, float seconds);
 
@@ -48,7 +55,6 @@ public:
     // Running and sliding, before update(). Weapons without clips for it stay where they are.
     void go(const Going& now, float seconds);
     bool carried() const { return carry_.any(); }
-
     // Whether the last update let go of the old magazine. A clip says so with `magazine-drop`, and until `pouch`, when the
     // next one is in the hand, it is no longer to be seen here. Its place is seen from the camera.
     bool let_go(const Scene& scene, LetGo& magazine) const;
@@ -79,10 +85,15 @@ private:
     enum class Load { kRoundLeft, kEmpty, kNextShell };
 
     void rest(float fade = 0);
-    bool start(std::string_view name, float fade, bool can_cut_short);
+    bool start(std::string_view name, float fade, bool can_cut_short, float from = 0);
     bool shoot(bool last);
-    bool load(Load how);
+    bool load(Load how, int style = 0);
     void loaded();
+    // The clip for reloading in the style of now, such as `-empty`, or the calm one if there is no other.
+    const Clip* reload_clip(std::string_view which = "") const;
+    // What the events of a clip say about the magazines.
+    void see(const ClipEvent& event);
+    void join(const Clip& clip, float done, float fade);
 
     const Model* model_;
     std::shared_ptr<const Clip> resting_;  // Holding the weapon and doing nothing, which is how every look at it begins.
@@ -91,10 +102,14 @@ private:
     float4x4 moved_;
     ClipPlayer player_;
     Carry carry_;
+    Recoil recoil_;
+    float aim_ = 0;
     std::vector<const ClipEvent*> events_;
     bool ready_ = true;
     bool without_ = false, dropped_ = false;  // The old magazine is gone, and it went in the last update.
+    bool spare_ = false;                      // The new magazine is on show beside the old one.
     bool rounds_left_ = false;
+    int style_ = 0;                           // Of the last reload, see Actor::reload_style.
     float since_shot_ = 100;
 
     // The last shot leaves some guns open. They stay open, whatever the hands do, until the gun is loaded again.
@@ -102,7 +117,7 @@ private:
     bool empty_ = false, open_ = false;
 
     // Loading shell by shell.
-    bool shells_ = false, last_shell_in_ = false, began_empty_ = false;
+    bool shells_ = false, last_shell_in_ = false;
     float waited_ = 0;
 
     const Weapon* weapon_ = nullptr;

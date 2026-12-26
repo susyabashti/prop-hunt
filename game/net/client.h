@@ -66,6 +66,7 @@ public:
         uint8_t weapon = 0;
         bool aiming = false, grounded = true, reloading = false, dazzled = false, sliding = false, crouching = false, winded = false;
         float breath = 1;                        // Left for running, from 1 to 0.
+        bool empty = false;                      // Shot empty. Some weapons then stand open.
     };
     const std::vector<Thing>& things() const { return things_; }
     const std::vector<Figure>& hunters() const { return figures_; }

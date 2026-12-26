@@ -119,6 +119,13 @@ def animated(name, hands):
     hub = next(n for n in clip["nodes"] if n["name"] == "weapon")
     b = Bundle()
     parts = b.add(os.path.join(BUILD, "models", name, name + ".glb")) + hands(b)
+    # a new magazine that comes on show beside the old one is the same shape once more
+    for spare, part in (("spare", "magazine"), ("spare-rounds", "rounds")):
+        if any(n["name"] == spare for n in clip["nodes"]):
+            like = b.named(part)
+            b.doc["meshes"].append({**b.doc["meshes"][b.doc["nodes"][like]["mesh"]], "name": spare})
+            b.doc["nodes"].append({**b.doc["nodes"][like], "name": spare, "mesh": len(b.doc["meshes"]) - 1})
+            next(n for n in b.doc["nodes"] if like in n.get("children", ()))["children"].append(len(b.doc["nodes"]) - 1)
     b.doc["nodes"].append({"name": "weapon", "translation": hub["translation"], "rotation": hub["rotation"], "children": parts})
     b.add(path, bones=[n["name"] for n in clip["nodes"]])
     return b, clip["scenes"][0]["extras"]

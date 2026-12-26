@@ -140,7 +140,7 @@ def deagle():
     w.mark("dot", -1, X(328), Y(660), 1.9, depth=.7)
     for i in range(2):
         br, bl = cartridge(40.0, 32.6, 6.9, 6.7, 6.35, x=X(tilt(206) - 170), y=Y(206) - 1.0 - i * 9.5, z=(1.6, -1.6)[i], seg=26)
-        w.add("accent", br, group="magazine"); w.add("copper", bl, group="magazine")
+        w.add("accent", br, group="rounds"); w.add("copper", bl, group="rounds")
 
     w.sockets = dict(grip=(X(268), Y(420), 0), support=(X(300), Y(430), 0), muzzle=(X(1146), 0, 0), eject=(X(470), Y(75), 10), magazine=(X(282), Y(645), 0), sight=(X(268), Y(56), 0),
                      trigger=(X(494), Y(312), 0), slide=(X(330), Y(110), 0), hammer=(X(176), Y(186), 0))

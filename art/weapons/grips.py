@@ -61,11 +61,16 @@ def trigger_fronts(name, v, f, g):
     return out
 
 
-def elbow(name, side):
-    """Where the elbow is in the weapon's own axes while the weapon rests in view."""
-    view = VIEW[name]
-    yaw, pitch, roll = view["turn"]
-    return Rotation.from_euler("YXZ", [yaw, pitch, roll], degrees=True).apply(view["elbows"][side]) + view["eye"]
+def elbow(name, side, sockets, held=None):
+    """Where the elbow is in the weapon's own axes while the weapon rests in view. held: the pose the weapon is in
+    during this hold, written like the keys of a clip, and shifts of the elbow itself under "elbow"."""
+    view, held = VIEW[name], held or {}
+    eye = Rotation.from_euler("YXZ", view["turn"], degrees=True)
+    at = np.array(view["elbows"][side], float) + held.get("elbow", (0, 0, 0))
+    turn = Rotation.from_euler("YXZ", [held.get(k, 0) for k in ("yaw", "pitch", "roll")], degrees=True)
+    pivot = eye.inv().apply(sockets["grip"] - view["eye"])
+    at = turn.inv().apply(at - pivot - [held.get(k, 0) for k in "xyz"]) + pivot
+    return eye.apply(at) + view["eye"]
 
 
 class Holder:
@@ -96,8 +101,8 @@ class Holder:
         parts = np.isin(self.g, want["on"]) if "on" in want else ~np.isin(self.g, want.get("off", []))
         skin = self.v[self.f[parts]]
         if "goes" in want:                             # the held part takes the hand along: stay clear of the rest all the way
-            part, places = want["goes"]
-            rest, about = self.v[self.f[parts & ~np.isin(self.g, part)]], self.sockets[want["at"]]
+            part, places, *about = want["goes"]
+            rest, about = self.v[self.f[~np.isin(self.g, [*part, *want.get("off", [])])]], np.array(about[0], float) if about else self.sockets[want["at"]]
             for d in places:
                 back = Rotation.from_euler("YXZ", [d.get(k, 0) for k in ("yaw", "pitch", "roll")], degrees=True).inv()
                 skin = np.concatenate([skin, back.apply((rest - about - [d.get(k, 0) for k in "xyz"]).reshape(-1, 3)).reshape(-1, 3, 3) + about])
@@ -108,7 +113,7 @@ class Holder:
             middle = np.array(before["position"]) * 1000 + Rotation.from_quat(before["rotation"]).apply([0, 0, 80])
         else:
             middle = self.sockets[want["at"]] + np.array(want.get("shift", (0, 0, 0)), float)
-        grasp = Grasp(hand, Field(skin, middle), want, self.sockets, elbow(self.name, side))
+        grasp = Grasp(hand, Field(skin, middle), want, self.sockets, elbow(self.name, side, self.sockets, want.get("held")))
         if before:
             turn, place, bend = grasp.read(before)
             left, x, turn = grasp.start(turn, place + np.array(want.get("away", (0, 0, 0)), float), np.where(grasp.move[6:], grasp.like, bend), (0, .15, 1))
