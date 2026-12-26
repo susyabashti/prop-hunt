@@ -35,9 +35,12 @@ six glove skins, the Hunters' arms, and four wear tiers.
 | `plaza.py` | Renders the sunlit plaza used for reflections and the backdrop |
 | `page/data.js` | The roster, materials, finishes, gloves and wear tiers, as plain data |
 | `page/finish.js` | The finish painter: base material, then finish, then wear, in one shader pass. The game's copy of its rules is `game/render/paint.h`: change both together |
+| `page/frames.mjs` | Many moments of a weapon's clips in one picture, to look a movement over |
 | `page/looks.mjs` | Turns `data.js` into the game's `looks.json` |
 | `page/effects.js` | Muzzle flash, smoke and flying cases |
 | `page/` | The approval page |
+
+Making another weapon? Follow [Adding a weapon](../../docs/architecture/new-weapon.md).
 
 ## Rules
 
@@ -179,7 +182,7 @@ python plaza.py backdrop build/plaza.png
 python page/assemble.py --stills      # the finished page is in build/page
 ```
 
-When everything above is made, `python export.py` writes the game's files, in about two minutes. Then run
+When everything above is made, `python export.py` writes the game's files, in about two minutes. `python export.py ak-47` writes only that weapon and `looks.json`, in seconds. Then run
 the game's `armory-models`, `armory-hands` and `armory-paint` tests. The last compares average colours with approved
 ones in `game/tests/approved_looks.inc`, so it fails when a finish no longer looks the way it did.
 
