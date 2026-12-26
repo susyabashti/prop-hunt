@@ -304,7 +304,7 @@ bool light_matches(Renderer& renderer, Scene& scene, id<MTLDevice> device, id<MT
 
 CameraPose looking(float3 from, float3 at, float degrees) {
     const float3 ahead = normalize(at - from);
-    return {from, std::atan2(-ahead.x, -ahead.z), std::asin(ahead.y), degrees};
+    return {.position = from, .yaw = std::atan2(-ahead.x, -ahead.z), .pitch = std::asin(ahead.y), .field_of_view = degrees};
 }
 
 // Looks around the plaza for black patches. One bad number in one pixel can spread into a large one.
