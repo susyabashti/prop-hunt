@@ -191,7 +191,7 @@ void MatchSounds::shot(const MatchMoment& now, const Event& e) {
     const std::string echo = folder + (inside ? "/tail-inside" : "/tail-open");
     const float distance = length(e.at - now.eye);
 
-    voices_.call_off(1 + int(e.player));  // Whatever the hands were doing.
+    hands_stop(e.player);
 
     // A burst has one echo. Each shot takes it over from the one before.
     Shooter& s = shooters_[std::min<size_t>(e.player, std::size(shooters_) - 1)];
@@ -231,11 +231,17 @@ void MatchSounds::shot(const MatchMoment& now, const Event& e) {
 void MatchSounds::reload(const MatchMoment& now, const Event& e) {
     if (e.what == What::kReloaded) return;
     const Sounding& w = sounding(e.detail);
-    voices_.call_off(1 + int(e.player));
+    hands_stop(e.player);
     const uint32_t style = min(e.seed, 2u);
     const Reloading& moves = w.reload[style];
     // In the frenzy hands are quicker.
     handle(now, e, w, e.amount == 2 ? moves.next : e.amount == 1 ? moves.empty : moves.loaded, style ? kHurried : 0, now.frenzy ? 1 / Rules{}.frenzy_reload : 1);
+}
+
+// Whatever they were doing with a weapon is not heard any further.
+void MatchSounds::hands_stop(int player) {
+    shows_[std::min<size_t>(size_t(player), std::size(shows_) - 1)] = 0;
+    voices_.call_off(1 + player);
 }
 
 // What the hands do with a weapon, one thing after the other. pace: how much longer it all takes than usual.
@@ -252,7 +258,7 @@ void MatchSounds::handle(const MatchMoment& now, const Event& e, const Sounding&
 void MatchSounds::inspect(const MatchMoment& now, const Event& e) {
     const Sounding& w = sounding(e.detail);
     const int owner = 1 + int(e.player);
-    voices_.call_off(owner);
+    hands_stop(e.player);
     if (e.amount && !w.show.empty()) {
         shows_[std::min<size_t>(e.player, std::size(shows_) - 1)] = w.show.back().at;
         return handle(now, e, w, w.show, 0, 1);
@@ -266,7 +272,7 @@ void MatchSounds::inspect(const MatchMoment& now, const Event& e) {
 void MatchSounds::cut_short(const MatchMoment& now, float seconds) {
     for (float& left : shows_) left = max(left - seconds, 0.f);
     for (const OnFoot& h : now.hunters)
-        if (h.player >= 0 && h.player < int(std::size(shows_)) && h.speed > 0.4f && shows_[h.player] > 0) shows_[h.player] = 0, voices_.call_off(1 + h.player);
+        if (h.player >= 0 && h.player < int(std::size(shows_)) && h.speed > 0.4f && shows_[h.player] > 0) hands_stop(h.player);
 }
 
 void MatchSounds::impact(const MatchMoment& now, const Event& e) {
@@ -366,8 +372,11 @@ void MatchSounds::hear_event(const MatchMoment& now, const Event& e) {
         case What::kSwing: return own_or_at(now, e, std::string("weapons/") + sounding(e.detail).folder + "/swing");
         case What::kDryFire: return own_or_at(now, e, std::string("weapons/") + sounding(e.detail).folder + "/dry");
         case What::kDraw:
-            voices_.call_off(owner);     // Whatever the hands were doing.
+            hands_stop(e.player);
             return own_or_at(now, e, std::string("weapons/") + sounding(e.detail).folder + "/draw");
+        case What::kFireMode:
+            hands_stop(e.player);
+            return own_or_at(now, e, std::string("weapons/") + sounding(e.detail).folder + "/selector", {.after = 0.12f, .owner = owner});
         case What::kInspect: return inspect(now, e);
         case What::kWinded: return;  // Breathing follows the breath that is left, not this moment.
         case What::kLocked: return own_or_at(now, e, "moments/lock");
@@ -494,7 +503,7 @@ void MatchSounds::update(const MatchMoment& now, float seconds) {
     if (now.hud.stage != stage_) {
         // A new round begins in silence, and nothing half done goes on.
         if (now.hud.stage == Stage::kHiding)
-            for (int p = 0; p < 33; ++p) voices_.call_off(1 + p);
+            for (int p = 0; p < 33; ++p) hands_stop(p);
         if (now.hud.stage != Stage::kFrenzy && now.hud.stage != Stage::kHunt) hush_ = 0;
     }
     for (Shooter& s : shooters_) s.since += seconds;

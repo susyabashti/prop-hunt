@@ -187,7 +187,7 @@ struct Step {
         a.burst = 0;
         a.shot_heat = 0;
         a.draw_left = a.weapon().draw;
-        a.fire_wait = 0;
+        a.fire_wait = a.mode_left = 0;
         say(What::kDraw, a.loadout.weapon[a.slot]);
     }
 
@@ -198,7 +198,7 @@ struct Step {
         e.direction = eye.direction;
         e.seed = a.shots;
         e.amount = int16_t(spread_now(a) * 1000);
-        a.kicking = a.kicking + kick(w, w.automatic ? a.burst : a.shots) * steadiness(a);
+        a.kicking = a.kicking + kick(w, fires_on(a) ? a.burst : a.shots) * steadiness(a);
         a.shot_heat = min(w.max_shot_spread, a.shot_heat + w.shot_spread);
         ++a.shots;
         ++a.burst;
@@ -208,12 +208,10 @@ struct Step {
         a.inspect_for = 0;
     }
 
-    // One of the two at random, but never the same one three times in a row.
     uint8_t fast_style() {
-        const int last = a.fast_reloads & 3;
-        const bool second = last == 0 || (last != 3 && ((a.shots * 0x9E3779B9u + a.fast_reloads * 0x85EBCA6Bu) >> 16 & 1));
-        a.fast_reloads = uint8_t(a.fast_reloads << 1 | int(second));
-        return second ? 2 : 1;
+        const int next = next_fast_reload(a);
+        a.fast_reloads = uint8_t(a.fast_reloads << 2 | next);
+        return uint8_t(next);
     }
 
     void reload(const Weapon& w, bool next_shell = false) {
@@ -261,7 +259,7 @@ struct Step {
         if (a.since_shot < kBackToRest) return;
         const float2 left = (a.kicked - a.countered) * exp(-w.settle * kDt);
         a.kicked = a.countered + (length(left) < 0.001f ? float2() : left);
-        if (a.since_shot < 60.f / w.shots_per_minute + 0.06f) return;  // As fast as it can, it is still the same burst.
+        if (a.since_shot < 60.f / shots_per_minute(a) + 0.06f) return;  // As fast as it can, it is still the same burst.
         a.shot_heat *= exp(-7.f * kDt);
         if (a.burst) --a.burst;
     }
@@ -302,7 +300,7 @@ struct Step {
         a.since_shot = min(10.f, a.since_shot + kDt);
         recoil(w);
         // It passes once the gun is at rest and they can see again.
-        if (a.blind <= 0 && (!w.magazine || a.since_shot > 60.f / w.shots_per_minute + 0.06f)) a.fight = max(0.f, a.fight - kDt / kCalmsDown);
+        if (a.blind <= 0 && (!w.magazine || a.since_shot > 60.f / shots_per_minute(a) + 0.06f)) a.fight = max(0.f, a.fight - kDt / kCalmsDown);
 
         if (frozen) {
             a.fire_wait = max(a.fire_wait, 0.f);
@@ -312,6 +310,7 @@ struct Step {
         // Drawing, reloading, inspecting.
         cool(a.draw_left);
         cool(a.inspect_for);
+        cool(a.mode_left);
         if (a.reload_left > 0) {
             a.reload_left -= kDt * (frenzy ? around.rules.frenzy_reload : 1.f);
             if (a.reload_left <= 0) {
@@ -326,6 +325,14 @@ struct Step {
         if (pressed(kReload)) reload(w);
         inspect(w);
 
+        if (pressed(kFireMode) && w.full_auto > 0 && a.reload_left <= 0 && a.draw_left <= 0 && a.mode_left <= 0) {
+            a.full_auto ^= uint8_t(1 << a.slot);
+            a.mode_left = kModeTime;
+            a.burst = 0;
+            a.inspect_for = 0;
+            say(What::kFireMode, a.loadout.weapon[a.slot]).amount = fires_on(a);
+        }
+
         // Swinging.
         if (a.swing_left > 0) {
             a.swing_left -= kDt;
@@ -339,8 +346,8 @@ struct Step {
         }
 
         // Shooting.
-        const bool trigger = w.automatic ? down(kFire) : pressed(kFire);
-        const bool ready = a.fire_wait <= 0 && a.draw_left <= 0 && a.reload_left <= 0;
+        const bool trigger = fires_on(a) ? down(kFire) : pressed(kFire);
+        const bool ready = a.fire_wait <= 0 && a.draw_left <= 0 && a.reload_left <= 0 && a.mode_left <= 0;
         if (!trigger || !ready) {
             a.fire_wait = max(a.fire_wait, -kDt);
             return;
@@ -351,7 +358,7 @@ struct Step {
             a.fire_wait = max(a.fire_wait, -kDt);
             return;
         }
-        a.fire_wait = max(a.fire_wait, -kDt) + 60.f / w.shots_per_minute;
+        a.fire_wait = max(a.fire_wait, -kDt) + 60.f / shots_per_minute(a);
         if (w.magazine > 0) {
             shoot(w);
         } else {
@@ -652,6 +659,16 @@ int form_in_sight(const Actor& a, const StepAround& around) {
 
 bool in_a_fight(const Actor& a) { return a.fight >= 0.4f; }
 
+int next_fast_reload(const Actor& a) {
+    const uint32_t many = uint32_t(a.weapon().fast_reloads), last = a.fast_reloads & 3, chance = (a.shots * 0x9E3779B9u + a.fast_reloads * 0x85EBCA6Bu) >> 16;
+    if (many < 2) return 1;
+    const bool another = last >= 1 && last <= many && (many > 2 || last == (a.fast_reloads >> 2 & 3));
+    return int(another ? 1 + (last + chance % (many - 1)) % many : 1 + chance % many);
+}
+
+bool fires_on(const Actor& a) { return a.weapon().automatic || (a.weapon().full_auto > 0 && a.full_auto >> a.slot & 1); }
+float shots_per_minute(const Actor& a) { return a.weapon().full_auto > 0 && fires_on(a) ? a.weapon().full_auto : a.weapon().shots_per_minute; }
+
 float reload_done(const Actor& a) {
     const float whole = time_to_reload(a.weapon(), a.loaded[a.slot] == 0, a.reload_style);
     return a.reload_left > 0 && whole > 0 ? saturate(1 - a.reload_left / whole) : 0;
@@ -679,8 +696,8 @@ void give_weapons(Actor& a, const Loadout& loadout) {
     a.fire_wait = a.reload_left = a.swing_left = a.inspect_for = a.aim = a.shot_heat = 0;
     a.slide_for = a.low = a.slide_asked = a.slide_wait = a.crouch = a.crouch_held = 0;
     a.crouched = false;
-    a.fight = 0;
-    a.reload_style = 0;
+    a.fight = a.mode_left = 0;
+    a.reload_style = a.full_auto = 0;
     a.kicked = a.kicking = a.countered = {};
     a.burst = 0;
     a.since_shot = 10;

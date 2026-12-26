@@ -159,7 +159,7 @@ void Interface::controls_page() {
         next("Turn on the spot", {A::kTurnLeft, A::kTurnRight});
         next("Talk to your team", {A::kTalk}, {}, {}, false);
     } else if (controls_tab_ == 1) {
-        next("Fire", {A::kFire});
+        next("Fire, single or full auto", {A::kFire, A::kFireMode});
         next("Aim", {A::kAim});
         next("Reload", {A::kReload});
         next("Look at your weapon", {A::kInspect});

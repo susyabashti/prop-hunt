@@ -65,6 +65,7 @@ private:
     void slides(const MatchMoment& now, float seconds);
     void reload(const MatchMoment& now, const Event& e);
     void inspect(const MatchMoment& now, const Event& e);
+    void hands_stop(int player);
     void cut_short(const MatchMoment& now, float seconds);
     void handle(const MatchMoment& now, const Event& e, const Sounding& w, std::span<const Handling> moves, float louder, float pace);
     void own_or_at(const MatchMoment& now, const Event& e, const std::string& id, How how = {});

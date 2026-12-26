@@ -27,6 +27,13 @@ Hands::Hands(Scene& scene, uint32_t model, const BendRoom* room)
         end.mix_in(*last, last->length, 1, model_->nodes);
         for (size_t n = 0; n < open_nodes_.size(); ++n) open_nodes_[n].rest = end.joints[n];
     }
+    const auto lever = std::find_if(model_->nodes.begin(), model_->nodes.end(), [](const Node& n) { return n.name == "selector"; });
+    if (const Clip* over = model_->find_clip("to-auto"); over && lever != model_->nodes.end()) {
+        selector_ = int(lever - model_->nodes.begin());
+        Stance end = Stance::rest(model_->nodes);
+        end.mix_in(*over, over->length, 1, model_->nodes);
+        on_single_ = lever->rest, on_auto_ = end.joints[size_t(selector_)];
+    }
     // A skeleton on its own has its fingers spread. The first moment of `inspect` is where every other clip begins and ends.
     auto still = std::make_shared<Clip>();
     if (const Clip* look = model_->find_clip("inspect")) {
@@ -65,9 +72,10 @@ bool Hands::start(std::string_view name, float fade, bool can_cut_short, float f
 }
 
 bool Hands::shoot(bool last) {
-    const Clip* clip = model_->find_clip("fire");
+    const char* const name = auto_ && !last && model_->find_clip("fire-auto") ? "fire-auto" : "fire";
+    const Clip* clip = model_->find_clip(name);
     const bool worked = clip && std::any_of(clip->events.begin(), clip->events.end(), [](const ClipEvent& e) { return e.name == "ready"; });
-    const bool shown = (last && start("fire-last", 0.03f, !worked)) || start("fire", 0.03f, !worked);
+    const bool shown = (last && start("fire-last", 0.03f, !worked)) || start(name, 0.03f, !worked);
     empty_ = last;
     since_shot_ = 0;
     recoil_.shot();
@@ -75,14 +83,13 @@ bool Hands::shoot(bool last) {
 }
 
 const Clip* Hands::reload_clip(std::string_view which) const {
-    static const char* const names[] = {"reload", "reload-fast", "reload-rush"};
     for (int style : {style_, 0})
-        if (const Clip* clip = model_->find_clip(names[style] + std::string(which))) return clip;
+        if (const Clip* clip = model_->find_clip(kReloadClips[style] + std::string(which))) return clip;
     return nullptr;
 }
 
 bool Hands::load(Load how, int style) {
-    style_ = style >= 0 && style <= 2 ? style : 0;
+    style_ = style >= 0 && style < kReloadStyles ? style : 0;
     rounds_left_ = how != Load::kEmpty;
     const Clip *shell = reload_clip(), *first = reload_clip("-start"), *empty = reload_clip("-empty");
     if (how == Load::kEmpty && empty) return start(empty->name, 0.12f, false);
@@ -112,6 +119,7 @@ void Hands::act(const Event& e, const Actor& me) {
     switch (e.what) {
         case What::kDraw: empty_ = out, start("draw", 0, false); break;
         case What::kInspect: (e.amount && start("show", 0.2f, true)) || start("inspect", 0.2f, true); break;
+        case What::kFireMode: auto_ = e.amount, start(auto_ ? "to-auto" : "to-single", 0.06f, false); break;
         case What::kShot: shoot(out); break;
         case What::kSwing: shoot(false); break;
         case What::kReload: load(e.amount == 2 ? Load::kNextShell : e.amount == 1 ? Load::kEmpty : Load::kRoundLeft, int(e.seed)); break;
@@ -160,18 +168,28 @@ void Hands::join(const Clip& clip, float done, float fade) {
 }
 
 void Hands::join_reload(const Actor& me) {
-    style_ = min(int(me.reload_style), 2);
+    style_ = min(int(me.reload_style), kReloadStyles - 1);
     const Clip* clip = me.loaded[me.slot] == 0 ? reload_clip("-empty") : nullptr;
     clip = clip ? clip : reload_clip();
     join_in(clip ? clip->name : std::string_view(), reload_done(me));
 }
 
 void Hands::agree(const Actor& me) {
+    auto_ = fires_on(me);
     // Shell by shell the next one is right again.
     if (me.reload_left <= 0 || me.reload_style == style_ || shells_ || ready_ || !clip()->name.starts_with("reload")) return;
-    style_ = min(int(me.reload_style), 2);
+    style_ = min(int(me.reload_style), kReloadStyles - 1);
     const Clip* right = reload_clip(clip()->name.ends_with("-empty") ? "-empty" : "");
     if (right && right != clip()) join(*right, reload_done(me), 0.1f);
+}
+
+void Hands::put_selector(Stance& pose) const {
+    Joint& lever = pose.joints[size_t(selector_)];
+    lever = auto_ ? on_auto_ : on_single_;
+    if (!clip() || !clip()->name.starts_with("to-") || player_.finished()) return;
+    Stance now = rest_;
+    now.mix_in(*clip(), player_.time(), 1, model_->nodes);
+    lever = now.joints[size_t(selector_)];
 }
 
 void Hands::see(const ClipEvent& e) {
@@ -215,6 +233,7 @@ const std::vector<const ClipEvent*>& Hands::update(Scene& scene, const CameraPos
     ready_ = ready_ || player_.finished();
     Puppet& a = scene.puppets[puppet_];
     player_.pose(open_ ? open_nodes_ : model_->nodes, a.pose);
+    if (selector_ >= 0) put_selector(a.pose);
     carry_.put_on(a.pose);
     recoil_.update(seconds);
     recoil_.put_on(a.pose, aim_);

@@ -57,10 +57,10 @@ struct WeaponMoves {
     const Take* grip = nullptr;   // In one hand, whatever the arm does.
     const Take* aim[5] = {};      // Looking from 80 degrees down to 80 up.
     const Take *fire = nullptr, *draw = nullptr;
-    // Calm, and the two fast ones, as Actor::reload_style. `start` and `end` only for shell after shell.
+    // Calm, and the fast ones, as Actor::reload_style. `start` and `end` only for shell after shell.
     struct Reload {
         const Take *one = nullptr, *empty = nullptr, *start = nullptr, *end = nullptr;
-    } reload[3];
+    } reload[kReloadStyles];
     const Take* swing[2] = {};
 };
 
@@ -364,9 +364,8 @@ std::shared_ptr<const HunterMoves> read_hunter_moves(const Model& model, const M
             w.carry = find("carry" + id), w.slide = find("slide" + id), w.fire = find("fire" + id), w.draw = find("draw" + id);
             const char* const steps[5] = {"-down-80", "-down-40", "", "-up-40", "-up-80"};
             for (int i = 0; i < 5; ++i) w.aim[i] = find("aim" + id + steps[i]);
-            const char* const styles[3] = {"reload", "reload-fast", "reload-rush"};
-            for (int i = 0; i < 3; ++i) {
-                const std::string name = styles[i];
+            for (int i = 0; i <= weapon.fast_reloads; ++i) {
+                const std::string name = kReloadClips[i];
                 WeaponMoves::Reload& r = w.reload[i];
                 r.one = find(name + id), r.empty = find(name + "-empty" + id, !weapon.one_at_a_time);
                 if (weapon.one_at_a_time) r.start = find(name + "-start" + id), r.end = find(name + "-end" + id);
@@ -425,7 +424,7 @@ void HunterMotion::act(const Event& e) {
             start(Doing::kSwing, 0.06f);
             break;
         case What::kReload: {
-            const int style = std::min(int(e.seed), 2);
+            const int style = std::min(int(e.seed), weapon_table()[s.weapon].fast_reloads);
             if (e.amount == 2 && shells) {
                 const Take* empty = moves_->weapons[s.weapon].reload[s.style].empty;
                 const bool loaded = s.doing == Doing::kReload && empty && s.doing_for > empty->ready - 0.15f;  // One is in, and the next follows at once.

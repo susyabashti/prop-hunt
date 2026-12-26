@@ -119,7 +119,7 @@ void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float
         sway_ = {}, back_ = back_speed_ = dip_ = dip_speed_ = 0, since_shot_ = since_swing_ = 10;
     }
     if (std::exchange(begins_, false)) catch_up(*me);
-    else if (hands) hands->agree(*me);
+    if (hands) hands->agree(*me);
 
     // The weapon follows the view a moment late.
     sway_ = sway_ + float2(wrap_angle(camera.yaw - last_yaw_), camera.pitch - last_pitch_);

@@ -682,6 +682,14 @@ void test_match_sounds() {
             s.hunters = {{.player = 5, .at = {2, 0, 0}, .speed = 2}};
             s.frame();
             CHECK(voices.waiting() == 0, "%s goes on for %d sounds on the way", w.id, voices.waiting());
+            // What the hands do after that is heard on the way too.
+            s.hunters[0].speed = 0;
+            play(What::kInspect, gun, 1), play(What::kShot, gun, 0), play(What::kReload, gun, 0);
+            s.frame();
+            s.hunters[0].speed = 2;
+            s.frame();
+            CHECK(voices.waiting() > 1, "%s is reloaded on the way with %d sounds", w.id, voices.waiting());
+            for (int i = 0; i < int(w.reload * 60); ++i) s.frame();
             s.hunters = {};
         }
 
