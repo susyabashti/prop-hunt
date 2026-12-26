@@ -114,6 +114,9 @@ on any weapon, and one set of clips moves them all. `game/play/armory.h` does th
   is not empty. The reload clips in `<id>-moves.glb`, for everyone who looks on, say the same about the node `feed`.
 - A gun may have faster reloads for a fight, `reload-fast`, `reload-rush` and `reload-race`, with the same endings as
   `reload`. The rules choose among them (`Actor::reload_style`), and `Weapon::fast_reloads` says how many there are. A gun without them plays the calm one.
+- A gun with a selector (`Weapon::full_auto`) has the node `selector`, at rest on single shots, and the clips `to-auto`
+  and `to-single`, 0.3 seconds long. The lever snaps over at 0.12 seconds, together with the sound `selector` in the
+  gun's folder. No other clip moves it: the game holds it where it was put. `fire-auto` is an optional shorter `fire`.
 - A second magazine, `spare` with `spare-rounds`, is seen only from the event `spare` until `swap`. At `swap` it has to
   be exactly where `magazine` is, which takes its place.
 - In a match, `Hands::act()` turns what the rules decided into clips. Reload clips play 1.2 times as fast in the
