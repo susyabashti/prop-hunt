@@ -32,6 +32,8 @@ public:
     void end();
     // One of the small loose things hit something. Between two updates, only the first few are heard.
     void knock(float3 at, Material material, float speed, float grams);
+    // The same for an old magazine that a Hunter let go of. Whatever it is made of, the ground decides how it sounds.
+    void magazine_lands(float3 at, float speed, float grams);
 
     bool soften_flashes = false;
     // How much the beds of the places, and the music, step back right now. 1 is not at all.
@@ -75,6 +77,11 @@ private:
     int impacts_ = 0;                // In this frame.
     int knocks_ = 0;                 // Since the last one.
     float until_knock_ = 0;
+    struct Landed {
+        float3 at;
+        float speed = 0, grams = 0;
+    };
+    std::vector<Landed> landed_;     // Magazines since the last update, which knows the ground.
     std::vector<Event> whistles_;
     uint32_t random_ = 0x9E3779B9;
 };

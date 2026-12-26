@@ -1,6 +1,7 @@
 #include "audio/match_sounds.h"
 
 #include <algorithm>
+#include <cstring>
 #include <iterator>
 
 namespace ph {
@@ -103,6 +104,7 @@ void MatchSounds::end() {
     beds_ = music_level_ = 1;
     hush_ = muffled_ = until_knock_ = 0;
     knocks_ = 0;
+    landed_.clear();
     stage_ = Stage::kWaiting;
     last_whistle_in_ = -1;
     whistles_.clear();
@@ -204,6 +206,10 @@ void MatchSounds::knock(float3 at, Material material, float speed, float grams) 
     ++knocks_;
     const float light = saturate(std::log2(3000 / max(grams, 5.f)) / 9);
     voices_.play_at(std::string("impacts/") + material_name(material) + "/blow", at, {.db = -9 - 9 * light - 10 * (1 - saturate(speed / 5)), .pitch = mix(1, 1.9f, light)});
+}
+
+void MatchSounds::magazine_lands(float3 at, float speed, float grams) {
+    if (landed_.size() < size_t(kKnocksAFrame)) landed_.push_back({at, speed, grams});
 }
 
 void MatchSounds::step(const MatchMoment& now, const Event& e) {
@@ -377,6 +383,14 @@ void MatchSounds::update(const MatchMoment& now, float seconds) {
     // A heap of apples is a rumble, and not a drum roll of 60 a second.
     until_knock_ = knocks_ > 0 ? 0.045f : max(0, until_knock_ - seconds);
     knocks_ = 0;
+    for (const Landed& l : landed_) {
+        const char* ground = ground_name(ground_under(now.solids, l.at));
+        const bool soft = !std::strcmp(ground, "soft") || !std::strcmp(ground, "water");
+        // One with rounds in it is heavier: louder and lower. The small bounces at the end are hardly there.
+        const float full = saturate((l.grams - 150) / 350);
+        voices_.play_at(soft ? "weapons/magazine-lands-soft" : "weapons/magazine-lands-hard", l.at, {.db = -20 * (1 - saturate(l.speed / 4)) + 2 * full, .pitch = mix(1.06f, 0.9f, full)});
+    }
+    landed_.clear();
     pick_music(now);                 // First, so that a hit in the same frame can start the chase.
     for (const Event& e : now.events) hear_event(now, e);
     whistles();

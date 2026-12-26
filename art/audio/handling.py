@@ -152,21 +152,19 @@ def _(rng, i):
 BOX = [("Metal Thunk 1", "Plastic Clatter 1"), ("Metal Thunk 2", "Plastic Clatter 2"), ("Metal Thunk 3", "Plastic Clatter 4")]
 
 
-def fallen(rng, i, soft):
-    box, parts = [take("fabric", f"BB_Retail Therapy Sample Pack/{name}.wav") for name in BOX[i]], []
+def landed(rng, i, soft):
+    """One touch of an old magazine with the ground. It is a real object in the game, so its bounces come one by one."""
+    box = [take("fabric", f"BB_Retail Therapy Sample Pack/{name}.wav") for name in BOX[i]]
     box = [dsp.highpass(x[max(dsp.onset(x, 0.2) - 60, 0):], 180) for x in box]
-    metal, body = (fade(x[:seconds(0.22)] / peak(x), 0.0004, 0.1) for x in box)
-    for at, level in ((0, 1), (0.085 * rng.uniform(0.85, 1.2), 0.5), (0.19 * rng.uniform(0.9, 1.1), 0.22)):
-        speed = rng.uniform(1.15, 1.35)
-        parts += [(at, dsp.varispeed(metal, speed), 0.7 * level), (at, dsp.varispeed(body, speed), 0.6 * level)]
-    x = place(0.5, *parts)
+    metal, body = (dsp.varispeed(fade(x[:seconds(0.22)] / peak(x), 0.0004, 0.1), rng.uniform(1.15, 1.35)) for x in box)
+    x = place(0.26, (0, metal, 0.7), (0, body, 0.6))
     thud = dsp.lowpass(foley(f"impact-sounds/impactSoft_medium_00{i}"), 1500)
-    return x if not soft else place(0.5, (0, dsp.lowpass(x, 1800, 1), 0.4), (0, thud / peak(thud), 0.7))
+    return x if not soft else place(0.3, (0, dsp.lowpass(x, 1800, 1), 0.4), (0, thud / peak(thud), 0.7))
 
 
 for _s, _on in (("hard", "a hard floor"), ("soft", "a rug")):
-    sound(f"weapons/magazine-falls-{_s}", f"An empty magazine falls on {_on}", group="shared", variants=3, bus="weapons", loud=-23 if _s == "hard" else -28, near=1.2, far=14, pitch=0.05,
-          priority=4, window=0.05)(lambda rng, i, s=_s: fallen(rng, i, s == "soft"))
+    sound(f"weapons/magazine-lands-{_s}", f"An old magazine lands on {_on}", group="shared", variants=3, bus="weapons", loud=-23 if _s == "hard" else -28, near=1.2, far=14, pitch=0.05,
+          priority=4, window=0.05)(lambda rng, i, s=_s: landed(rng, i, s == "soft"))
 
 
 @sound("weapons/turn-over", "Turning a weapon in the light", group="shared", variants=3, bus="weapons", loud=-28, near=1, far=8, pitch=0.04)

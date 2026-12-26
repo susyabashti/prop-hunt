@@ -673,6 +673,29 @@ void test_match_sounds() {
     CHECK(heard > 10 && heard < 60, "%d knocks in a second", heard);
     for (int i = 0; i < 90; ++i) s.frame();
 
+    // An old magazine that falls: a clack, and fainter ones as it comes to rest.
+    const auto land = [&](float speed) {
+        if (speed > 0) s.audio.match().magazine_lands({1, 0, -2}, speed, 400);
+        Sound2 heard = s.frame();
+        for (int i = 0; i < 20; ++i) {
+            const Sound2 more = s.frame();
+            heard.insert(heard.end(), more.begin(), more.end());
+        }
+        return both(heard);
+    };
+    const auto all_but_weapons = [&](float level) {
+        for (const Bus bus : {Bus::kMusic, Bus::kPlaces, Bus::kWorld}) s.audio.mixer().set_bus(bus, level);
+    };
+    all_but_weapons(0);
+    for (int i = 0; i < 30; ++i) s.frame();
+    const int others = voices.in_the_world();
+    const float hard = land(4), faint = land(0.8f), without = land(0);
+    CHECK(hard > -60 && hard > without + 15 && hard > faint + 8, "a magazine lands at %.1f dB and settles at %.1f dB, over %.1f dB", hard, faint, without);
+    s.audio.match().magazine_lands({1, 0, -2}, 4, 400), s.frame();
+    CHECK(voices.in_the_world() == others + 1, "%d sounds for a magazine", voices.in_the_world() - others);
+    all_but_weapons(1);
+    for (int i = 0; i < 60; ++i) s.frame();
+
     // Any event, with anything in it, is survived.
     uint32_t r = 7;
     const auto random = [&] { return r = r * 1664525u + 1013904223u, r >> 8; };
