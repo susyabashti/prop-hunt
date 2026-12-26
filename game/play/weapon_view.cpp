@@ -95,9 +95,8 @@ void WeaponView::catch_up(const Actor& me) {
     Hands* const hands = hands_[me.loadout.weapon[me.slot]].get();
     if (!hands) return;
     const Weapon& w = me.weapon();
-    const bool empty = w.magazine > 0 && me.loaded[me.slot] == 0;
     bored_ = 0;
-    if (me.reload_left > 0) hands->join_in(empty ? "reload-empty" : "reload", reload_done(me));
+    if (me.reload_left > 0) hands->join_reload(me);
     else if (me.draw_left > 0 && w.draw > 0) hands->join_in("draw", 1 - me.draw_left / w.draw);
     else hands->join_in({}, 0);
     inspect_ = reload_ = 0;
@@ -120,6 +119,7 @@ void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float
         sway_ = {}, back_ = back_speed_ = dip_ = dip_speed_ = 0, since_shot_ = since_swing_ = 10;
     }
     if (std::exchange(begins_, false)) catch_up(*me);
+    else if (hands) hands->agree(*me);
 
     // The weapon follows the view a moment late.
     sway_ = sway_ + float2(wrap_angle(camera.yaw - last_yaw_), camera.pitch - last_pitch_);

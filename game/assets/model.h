@@ -55,6 +55,25 @@ struct ModelSkin {
     std::vector<float4x4> to_bone;  // From the model's rest shape into each bone's own space.
 };
 
+// How a shot pushes a first-person weapon about in the hands, and the springs that bring it back. Each weapon's numbers come
+// from art/weapons/roster/recoil.py, and play/recoil.h plays them.
+struct Kickback {
+    struct Spring {
+        float push = 0;  // The speed a shot gives it, in metres or radians a second.
+        float stiff = 0, damping = 0;
+    };
+    // The bolt hits its stop, and closes again.
+    struct Knock {
+        float after = 0;         // Seconds since the shot.
+        float back = 0, up = 0;  // Parts of the shot's own push.
+    };
+    float3 about;                 // What the weapon turns about, in its own space: the butt in the shoulder, or the wrists.
+    Spring back, up, side, roll;
+    float loose = 0;              // How much one shot differs from the next.
+    float braced = 1;             // How much is left of the push once the body leans into a burst.
+    std::vector<Knock> knocks;    // In order of time.
+};
+
 struct Model {
     std::vector<GpuVertex> vertices;
     std::vector<uint32_t> indices;
@@ -70,6 +89,7 @@ struct Model {
     std::vector<Clip> clips;
     std::vector<float3> collision;  // Corners of the simple shape used for bumping and hits.
     float held_view = 0;            // For a first-person weapon: the view it is posed for, in degrees from top to bottom. 0 if the file does not say.
+    Kickback kickback;              // For the same. Nothing moves if the file does not say.
 
     int find_node(std::string_view name) const;          // -1 when there is none.
     const Clip* find_clip(std::string_view name) const;  // Null when there is none.

@@ -1,6 +1,7 @@
-"""Write the game's files to content/weapons/: python export.py
+"""Write the game's files to content/weapons/: python export.py [weapon ...]
 
-Run it after everything in build/ is made (see the README). For each weapon:
+Run it after everything in build/ is made (see the README). With names it writes only these weapons and looks.json, and
+only they and the gloves have to be in build/. For each weapon:
 
   <weapon>.glb            its parts, sockets, both hands' bones and every clip. No hands: the game adds gloves and arms
   <weapon>-marks.jpg      red occlusion, green edges, blue crevices
@@ -17,6 +18,7 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 
 from PIL import Image, ImageFilter
 
@@ -70,8 +72,14 @@ def arms(path):
 def looks():
     """Finishes and materials, with where the middle of each weapon is and how large it is, in millimetres."""
     out = json.loads(subprocess.run(["node", os.path.join(HERE, "page/looks.mjs")], check=True, capture_output=True, text=True).stdout)
+    with open(os.path.join(OUT, "looks.json")) as fh:
+        before = {item["id"]: item for item in json.load(fh)["weapons"]}
     for item in out["weapons"]:
-        doc, _ = read(os.path.join(BUILD, "models", item["id"], item["id"] + ".glb"))
+        model = os.path.join(BUILD, "models", item["id"], item["id"] + ".glb")
+        if not os.path.exists(model):
+            item.update({k: before[item["id"]][k] for k in ("middle", "size")})
+            continue
+        doc, _ = read(model)
         boxes = [doc["accessors"][p["attributes"]["POSITION"]] for m in doc["meshes"] for p in m["primitives"]]
         low, high = ([pick(b[key][k] for b in boxes) * 1000 for k in range(3)] for pick, key in ((min, "min"), (max, "max")))
         item["middle"] = [round((low[k] + high[k]) / 2, 2) for k in range(3)]
@@ -85,6 +93,10 @@ def main():
     for folder in ("carried", "gloves", "arms", "patterns"):
         os.makedirs(os.path.join(OUT, folder), exist_ok=True)
     looks()
+    for name in sys.argv[1:]:
+        weapon(name)
+    if sys.argv[1:]:
+        return
     for path in sorted(glob.glob(os.path.join(BUILD, "clips/*.glb"))):
         weapon(name_of(path))
     for path in sorted(glob.glob(os.path.join(BUILD, "hands/*.glb"))):

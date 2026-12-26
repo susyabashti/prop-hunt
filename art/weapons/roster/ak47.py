@@ -238,8 +238,8 @@ def ak47():
         w.add("magazine", side_plate([(tx0 + 1, Y(494), .8), (tx1 - 9, Y(494), .8), (tx1 - 13, Y(456), 2), (tx0 + 1, Y(452), 1)], 9.6, 1.8, s, .7, sink=1.2, back=True), group="magazine")
     w.add("steel", plate([(tx0 - 3.4, Y(500), 1), (tx0 + 3, Y(500), 1), (tx0 + 3, Y(478), 1), (tx0 - 3.4, Y(482), 1.6)], -5, 5, .8), plate([(tx1 - 3, Y(500), .6), (tx1 + 2.6, Y(500), .8), (tx1 + 2.6, Y(482), 1.6), (tx1 - 3, Y(480), .6)], -5, 5, .8), group="magazine")
     brass, tip = cartridge(tx1 - tx0 - 5, (tx1 - tx0 - 5) * .69, 5.5, 4.3, 3.95, tx0 + 2.4, Y(470), 0)
-    w.add("accent", brass, group="magazine")
-    w.add("accent", tip, group="magazine")
+    w.add("accent", brass, group="rounds")
+    w.add("accent", tip, group="rounds")
 
     # ---- trigger group
     guard = m.curve((1590, 512), (1580, 590), (1592, 640), (1630, 680), (1700, 688), (1780, 686), (1816, 672), (1826, 640), n=6)

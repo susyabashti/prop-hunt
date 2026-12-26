@@ -1,33 +1,17 @@
 // Render the page's still pictures with the page's own code:
 // node stills.mjs <page folder> <output folder> [only names that match this]
-import { createRequire } from 'module';
 import fs from 'fs';
-import http from 'http';
 import path from 'path';
 import { dashed } from './names.mjs';
+import { viewer } from './viewer.mjs';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
 const [root, out] = process.argv.slice(2, 4).map(p => path.resolve(p)), only = process.argv[4];
-const TYPES = { '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.jpg': 'image/jpeg' };
-const EMPTY = '<script type="importmap">{"imports":{"three":"/lib/three.module.js"}}</script><body>';
 const SAND = '#dcc4a0', REST = { yaw: -14, pitch: 8 };
 // Turned to look at its left side, which shows the backs of both hands. The piece of the view goes from the muzzle, or
 // from the broadest sleeve, to the lower right corner.
 const LOOKED_AT = { time: 1.7, part: { x: .2833, y: .3093, w: .7167, h: .6907 } };
 
-const server = http.createServer((request, response) => {
-  if (request.url === '/') { response.setHeader('content-type', 'text/html'); return response.end(EMPTY); }
-  fs.readFile(path.join(root, path.normalize(decodeURIComponent(request.url))), (error, data) => {
-    if (error) { response.statusCode = 404; return response.end(); }
-    response.setHeader('content-type', TYPES[path.extname(request.url)] || 'application/octet-stream'); response.end(data);
-  });
-}).listen(0, '127.0.0.1');
-await new Promise(done => server.once('listening', done));
-
-const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = await browser.newPage();
-page.on('pageerror', error => { console.error(error); process.exitCode = 1; });
-await page.goto(`http://127.0.0.1:${server.address().port}/`);
+const page = await viewer(root);
 const { weapons, finishes, gloves, pairs, hunters, wear } = await page.evaluate(async () => {
   const [{ Studio }, data, first] = await Promise.all([import('/studio.js'), import('/data.js'), import('/firstperson.js')]);
   Object.assign(window, { data, first, studio: new Studio() }); await studio.init();
@@ -69,5 +53,5 @@ for (const [name, ...job] of jobs) {
   }, job);
   fs.writeFileSync(path.join(out, `${name}.png`), Buffer.from(url.split(',')[1], 'base64'));
 }
-await browser.close(); server.close();
+await page.finish();
 console.log(`${jobs.length} stills`);

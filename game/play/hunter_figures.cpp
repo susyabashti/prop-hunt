@@ -62,6 +62,7 @@ HunterFigures::HunterFigures(Scene& scene, const StandIns& shapes, int most, con
     for (size_t i = 0; i < std::min(carried.size(), weapons_.size()); ++i) {
         if (!carried[i]) continue;
         finished_[i].grip = measure(*carried[i], weapons_[i]);
+        finished_[i].gear = {carried[i]->find_node("feed"), carried[i]->find_node("action"), carried[i]->find_node("spare")};
         models[i] = fill(carried[i], weapon_room, finished_[i].puppets);
     }
     if (mix) painted_ = PaintedWeapons(scene, std::move(models), most * kWeaponSlots, std::move(mix));
@@ -131,6 +132,7 @@ bool HunterFigures::port(int player, float3& at, float3& velocity) const {
 
 void HunterFigures::update(Scene& scene, const std::vector<Client::Figure>& figures, float seconds, const HunterMotion::Ground& ground, const ShownInFull& in_full, float3 eye) {
     keep_pictures(scene, figures, in_full);
+    let_go_.clear();
     // Whoever is gone first, so that their place is free for someone new.
     for (size_t i = 0; i < motion_.size(); ++i)
         if (motion_[i].showing && std::none_of(figures.begin(), figures.end(), [&](const Client::Figure& f) { return f.player == i; })) leave(scene, motion_[i]);
@@ -145,6 +147,7 @@ void HunterFigures::update(Scene& scene, const std::vector<Client::Figure>& figu
             m.seat = size_t(free - taken_.begin());
         }
         m.weapon = uint8_t(std::min(size_t(f.weapon), weapons_.size() - 1));
+        m.gun_before = m.gun;
         const size_t look = guises_[f.player].look;
         if (look < bodies_.size() && bodies_[look].moves) {
             if (!m.own || m.look != look) m.own = std::make_unique<HunterMotion>(bodies_[look].moves);
@@ -156,7 +159,7 @@ void HunterFigures::update(Scene& scene, const std::vector<Client::Figure>& figu
             swap(scene, m.body, kNone);
             move_stand_in(scene, f, m, seconds);
         }
-        hold(scene, m, guises_[f.player].kit.outfit.weapons[m.weapon % kMostWeapons]);
+        hold(scene, f, m, seconds, guises_[f.player].kit.outfit.weapons[m.weapon % kMostWeapons]);
         const float there = share_beside(eye, f.position);
         for (uint32_t puppet : {m.body, m.held})
             if (puppet != kNone) fade_puppet(scene, puppet, there);
@@ -178,14 +181,38 @@ void HunterFigures::leave(Scene& scene, Motion& m) {
     m = Motion();
 }
 
-void HunterFigures::hold(Scene& scene, Motion& m, const SkinChoice& finish) {
+void HunterFigures::hold(Scene& scene, const Client::Figure& f, Motion& m, float seconds, const SkinChoice& finish) {
     const Finished& model = finished_[m.weapon];
     swap(scene, m.held, model.puppets.empty() ? kNone : model.puppets[m.seat]);
     slots_.add(scene, weapons_[m.weapon].pieces, m.gun);
     if (m.held == kNone) return;
     if (painted_) dress_puppet(scene, m.held, painted_.materials(scene, m.weapon, finish));
     scene.puppets[m.held].place = m.gun * translation(-model.grip);
+    for (size_t i = 0; m.own && i < model.gear.size(); ++i)
+        if (model.gear[i] >= 0) scene.puppets[m.held].pose.joints[size_t(model.gear[i])] = m.own->gear()[i];
+    if (m.own && model.gear[0] >= 0) {
+        const bool magazine = m.own->has_magazine(), spare = m.own->has_spare();
+        show_parts(scene, m.held, [&](const ModelPart& part) { return part.node == model.gear[0] ? magazine : part.node != model.gear[2] || spare; });
+        drop_magazine(scene, f, m, seconds, scene.puppets[m.held].place);
+    }
     update_puppet(scene, m.held);
+}
+
+void HunterFigures::drop_magazine(const Scene& scene, const Client::Figure& f, const Motion& m, float seconds, const float4x4& at) {
+    LetGo old;
+    if (!m.own->let_go(old)) return;
+    Magazines::Falling fall;
+    fall.weapon = m.weapon, fall.rounds = old.rounds;
+    fall.at = at * old.at;
+    fall.velocity = f.velocity + (at * float4(old.velocity, 0)).xyz();
+    fall.spin = (at * float4(old.spin, 0)).xyz();
+    // The weapon moves too, but no hand is faster than this. Anything more is a jump of the whole figure.
+    const float4x4 before = m.gun_before * inverse(m.gun) * fall.at;
+    const float3 swing = seconds > 0 ? (fall.at.c[3].xyz() - before.c[3].xyz()) / seconds - f.velocity : float3();
+    if (length(swing) < 4) fall.velocity += swing, fall.spin += way_round(turn_of(before), turn_of(fall.at)) / seconds;
+    fall.from = {f.position.x, max(fall.at.c[3].y, f.position.y + 0.3f), f.position.z};
+    fall.material = scene.instances[scene.puppets[m.held].first_instance].material;
+    let_go_.push_back(fall);
 }
 
 void HunterFigures::move_model(Scene& scene, const Client::Figure& f, Motion& m, float seconds, const HunterMotion::Ground& ground) {

@@ -270,8 +270,8 @@ def m4a1s():
     for s in (1, -1):
         w.add("magazine", side_plate([(tx0 + 1, Y(480, 1400), .8), (tx1 - 14, Y(480, 1400), .8), (tx1 - 17, Y(452, 1400), 2), (tx0 + 1, Y(448, 1400), 1)], 8.4, 1.4, s, .6, sink=1.0, back=True), group="magazine")
     brass, tip = cartridge(tx1 - tx0 - 7, (tx1 - tx0 - 7) * .78, 4.8, 3.2, 2.85, tx0 + 3, Y(458, 1500), 2.2)
-    w.add("accent", brass, group="magazine")
-    w.add("copper", tip, group="magazine")
+    w.add("accent", brass, group="rounds")
+    w.add("copper", tip, group="rounds")
 
     # ---- buffer tube, castle nut and sliding stock
     w.add("body", lathe([(X(700), 0), (X(700), 14.8), (X(860), 14.8), (X(860), 0)], (0, 0, 0)))

@@ -25,9 +25,13 @@ struct Weapon {
     bool automatic = false;
     int magazine = 0;
     float reload = 0;               // Seconds. For one shell when `one_at_a_time`.
-    float reload_empty = 0;         // Longer, because the bolt has to be worked too.
-    bool one_at_a_time = false;     // Loads shell by shell and can stop early to shoot.
-    float reload_start = 0;         // Then added once, for bringing up the first shell.
+    float reload_empty = 0;         // The same with a magazine, because the weapon is cocked every time.
+    // Loads shell by shell and can stop early to shoot. When empty, the first shell goes straight into the open
+    // chamber and the pump closes on it: that takes `reload_empty`. The others go into the tube below.
+    bool one_at_a_time = false;
+    float reload_start = 0;         // Then added once, for bringing up the first shell for the tube.
+    // The same three for somebody in a fight. See Actor::fight.
+    float fast_reload = 0, fast_reload_empty = 0, fast_reload_start = 0;
     float draw = 0.4f;              // Seconds before it can be used after switching to it.
 
     float hip_spread = 0;           // Half angle in degrees, standing still.

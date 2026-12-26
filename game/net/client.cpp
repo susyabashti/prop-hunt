@@ -315,7 +315,7 @@ void show_between(const View& a, const View& b, double at, const std::function<b
         things.push_back(thing);
     }
     for (const SeenHunter& h : a.hunters) {
-        Client::Figure f{h.player, h.position(), {}, h.yaw_radians(), h.pitch_radians(), h.weapon, h.aiming, h.grounded, h.reloading, h.dazzled, h.sliding, h.crouching, h.winded, float(h.breath) / 15};
+        Client::Figure f{h.player, h.position(), {}, h.yaw_radians(), h.pitch_radians(), h.weapon, h.aiming, h.grounded, h.reloading, h.dazzled, h.sliding, h.crouching, h.winded, float(h.breath) / 15, h.empty};
         for (const SeenHunter& next : b.hunters) {
             if (next.player != h.player || &a == &b) continue;
             const float3 way = next.position() - f.position;

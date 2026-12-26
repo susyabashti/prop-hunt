@@ -7,6 +7,8 @@ of the Remington 870. The MP5's come from another 9 mm submachine gun, and the D
 Each move has one moment that matters: the magazine catches, the bolt hits home. It is written down here for every
 recording, and `lead` tells the game how long after the start it comes. So the click falls exactly where the hand is.
 """
+import numpy as np
+
 from kit import dsp
 from kit.bank import sound
 from kit.dsp import db, fade, peak, place, seconds
@@ -79,6 +81,17 @@ TITLES = {
     "bolt-release": "bolt catch hit", "bolt-home": "bolt slams home", "slide-back": "slide back", "slide-home": "slide home", "pump-back": "pump back",
     "pump-home": "pump home", "shell-port": "shell at the opening", "shell-in": "shell pushed in", "shell-chamber": "shell dropped into the chamber", "dry": "empty click"}
 QUIET = {"dry": -23, "magazine-release": -23, "magazine-hook": -23, "magazine-tug": -26, "magazine-out": -21, "shell-port": -25, "shell-in": -21, "shell-chamber": -21}
+# The bolt or slide that slams shut ends every reload, so it is the loudest thing in it.
+SHUTS = {("m4a1-s", "bolt-home"), ("mp5", "bolt-home"), ("ak-47", "bolt-home"), ("desert-eagle", "slide-home")}
+OPENS = {("m4a1-s", "bolt-back"), ("mp5", "bolt-back"), ("ak-47", "bolt-back"), ("desert-eagle", "slide-back")}
+# Let go from locked back, the bolt or slide runs home on its rails. For every variant: a recording of that steel sliding,
+# where it begins, how fast it is played, and which hand lets it go.
+RUNS = {
+    "m4a1-s": ("bolt-run", "bolt catch hit, the bolt runs home", "bolt-release", "bolt-home", [(AR + "10", 0.232, 1.0), (AR + "10", 0.203, 1.07), (AR + "10", 0.216, 0.94)]),
+    "mp5": ("bolt-run", "handle slapped down, the bolt runs home", "bolt-slap", "bolt-home", [(SWEDISH + "2", 0.625, 1.05), (SWEDISH + "2", 0.610, 1.12), (SWEDISH + "2", 0.632, 1.0)]),
+    "desert-eagle": ("slide-run", "slide catch pressed, the slide runs home", None, "slide-home", [(COLT + "7", 0.196, 0.90), (COLT + "8", 0.396, 0.90), (COLT + "7", 1.042, 0.86)]),
+}
+RUN = 0.10                                          # From the click to the slam. A real one takes half of that, too short for an ear to follow.
 THRICE = ("pump-back", "pump-home", "shell-in")      # Heard so often that two variants would be noticed.
 
 
@@ -95,6 +108,40 @@ def moment(g, move, i):
     if move in ("bolt-slap", "bolt-release"):                     # The hand that hits it.
         x = place(0.12, (0, x, 0.8), (lands - 0.004, palm(i), 0.8))
     return x, lands
+
+
+def shut(g, move, i):
+    """Half a kilo of steel driven home by its spring. A microphone this close hears a click, and somebody with the weapon at
+    the shoulder a slam: so the same recording lies below it, slower and dark, and the ring of the spring after it stays."""
+    takes = MOVES[g][move]
+    name, begin, lands, end = takes[i % len(takes)]
+    speed = SIZE.get(g, 1) * (1, 0.96, 1.05)[i // len(takes) % 3]
+    whole = dsp.highpass(take("masters", f"{name}.wav"), 70)
+    x = dsp.varispeed(fade(whole[seconds(begin):seconds(end + 0.20)], 0.004, 0.15), speed)
+    x, at = x / peak(x), (lands - begin) / speed
+    x = dsp.lift(x, -46, 0.34, 0.03)
+    slow = 0.62 * speed
+    weight = dsp.lowpass(dsp.varispeed(fade(whole[seconds(lands - 0.006):seconds(lands + 0.11)], 0.002, 0.06), slow), 750)
+    x = place(len(x) / dsp.SR + 0.02, (0, x / peak(x), 1), (at - 0.006 / slow, weight / peak(weight), 0.85))
+    return dsp.drive(dsp.limit(x / peak(x) * db(10), 0, 0.0004, 0.02), db(4)), at
+
+
+def run(g, i, caught=True):
+    """The catch gives, the steel scrapes forward faster and faster, and slams shut. Lands on the catch, or, when a hand lets
+    go of the handle and nothing clicks, on the slam."""
+    _, _, catch, home, slides = RUNS[g]
+    name, begin, speed = slides[i % len(slides)]
+    scrape = dsp.highpass(take("masters", f"{name}.wav"), 150)[seconds(begin):seconds(begin + RUN * speed)]
+    scrape = dsp.varispeed(scrape, speed)
+    scrape = scrape / np.maximum(dsp.follow(scrape, 0.0005, 0.006), 1e-5) ** 0.9          # As loud all the way, before it gathers speed.
+    scrape = fade(scrape, 0.006, 0.003) * db(np.linspace(-13, 0, len(scrape)))
+    scrape = dsp.limit(scrape / np.sqrt(np.mean(scrape ** 2)) * db(-18 if g == "desert-eagle" else -20), -4, 0.0004, 0.01)
+    slam, lands = shut(g, home, i)
+    if not caught:
+        return place(RUN + len(slam) / dsp.SR, (0, scrape, 1), (RUN - lands, slam, 1)), RUN
+    click, gives = moment(g, catch, i) if catch else (dsp.varispeed(moment(g, "switch", i)[0], 1.1), moment(g, "switch", i)[1] / 1.1)
+    at = 0.034
+    return place(at + RUN + len(slam) / dsp.SR, (at - gives, click, 0.42), (at, scrape, 1), (at + RUN - lands, slam, 1)), at
 
 
 def palm(i):
@@ -123,9 +170,13 @@ for _g, _name in (("mp5", "MP5"), ("m4a1-s", "M4A1-S"), ("ak-47", "AK-47"), ("re
     for _m, _takes in MOVES[_g].items():
         if _m == "switch":                       # Only heard as part of other sounds.
             continue
-        _n = max(3 if _m in THRICE else 2, len(_takes))
-        sound(f"weapons/{_g}/{_m}", f"{_name}: {TITLES[_m]}", group=_g, variants=_n, bus="weapons", loud=QUIET.get(_m, -19), near=1.2, far=16, pitch=0.015, priority=6,
-              window=0.05, lead=True)(lambda rng, i, g=_g, m=_m: moment(g, m, i))
+        _n = max(3 if _m in THRICE or (_g, _m) in SHUTS else 2, len(_takes))
+        _loud = -14 if (_g, _m) in SHUTS else -17 if (_g, _m) in OPENS else QUIET.get(_m, -19)
+        sound(f"weapons/{_g}/{_m}", f"{_name}: {TITLES[_m]}", group=_g, variants=_n, bus="weapons", loud=_loud, near=1.2, far=16, pitch=0.015, priority=6,
+              window=0.05, lead=True)(lambda rng, i, g=_g, m=_m: run(g, i, False) if (g, m) == ("mp5", "bolt-home") else (shut if (g, m) in SHUTS else moment)(g, m, i))
+    if _g in RUNS:
+        sound(f"weapons/{_g}/{RUNS[_g][0]}", f"{_name}: {RUNS[_g][1]}", group=_g, variants=3, bus="weapons", loud=-14, near=1.2, far=16, pitch=0.015, priority=6,
+              window=0.05, lead=True)(lambda rng, i, g=_g: run(g, i))
     sound(f"weapons/{_g}/draw", f"{_name}: drawn", group=_g, variants=2, bus="weapons", loud=-23, near=1.2, far=16, pitch=0.02, priority=6, window=0.05)(lambda rng, i, g=_g: drawn(g, i))
 
 
@@ -146,6 +197,39 @@ def _(rng, i):
 def _(rng, i):
     pad = dsp.lowpass(foley(f"rpg-audio/{('dropLeather', 'handleSmallLeather2', 'dropLeather')[i]}"), 1800)
     return place(0.4, (0, cloth(i, 0.3), 0.5), (0.05, pad / peak(pad), 0.6))
+
+
+# --- In a hurry. Under fire nothing is placed any more: it is struck, and everything somebody wears moves with it. ---
+
+def box(name, speed, lasts=0.12):
+    """Two hollow metal things that meet."""
+    x = take("fabric", f"BB_Retail Therapy Sample Pack/{name}.wav")
+    x = dsp.highpass(x[max(dsp.onset(x, 0.2) - 60, 0):], 180)
+    return dsp.varispeed(fade(x[:seconds(lasts * speed)] / peak(x), 0.0004, 0.05), speed)
+
+
+@sound("weapons/ak-47/magazine-knock", "AK-47: a full magazine knocks the empty one out", group="ak-47", variants=3, bus="weapons", loud=-18, near=1.2, far=16, pitch=0.015, priority=6,
+       window=0.05, lead=True)
+def _(rng, i):
+    """The full one strikes the catch and the back of the empty one. The catch gives, and the empty one is torn off its hook."""
+    strike, lands = moment("ak-47", "magazine-in", i)
+    catch, gives = moment("ak-47", "magazine-release", i)
+    out, comes = moment("ak-47", "magazine-out", i)
+    at = max(lands, gives, 0.03)
+    return place(0.34, (at - lands, strike, 0.9), (at, box(f"Metal Thunk {1 + i}", rng.uniform(1.25, 1.4)), 0.55), (at + 0.012 - gives, catch, 0.5), (at + 0.050 - comes, out, 0.55)), at
+
+
+@sound("weapons/slap", "A palm drives a magazine home", group="shared", variants=4, bus="weapons", loud=-22, near=1, far=12, pitch=0.03, priority=5, lead=True)
+def _(rng, i):
+    return place(0.16, (0.004, palm(i), 1), (0.004, box(f"Good Thunk {1 + i % 3}", rng.uniform(1.1, 1.3), 0.08), 0.35)), 0.005
+
+
+@sound("weapons/hurry", "Sleeves and gear in a quick movement", group="shared", variants=4, bus="weapons", loud=-25, near=1, far=9, pitch=0.04, priority=4)
+def _(rng, i):
+    sleeve = dsp.highpass(take("fabric", f"BB_Retail Therapy Sample Pack/Course Fabric {1 + i}.wav"), 200)
+    sleeve = sleeve[max(dsp.onset(sleeve, 0.2) - 200, 0):][:seconds(0.34)]
+    gear = dsp.highpass(foley(f"rpg-audio/beltHandle{1 + i % 2}"), 300)[:seconds(0.3)]
+    return place(0.36, (0, fade(sleeve / peak(sleeve), 0.015, 0.16), 0.8), (0.03, fade(gear / peak(gear), 0.004, 0.15), 0.4))
 
 
 # An empty magazine on the ground: a thin steel box that lands on a corner, tips over and lies still.

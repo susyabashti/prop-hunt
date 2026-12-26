@@ -78,8 +78,8 @@ struct Stance {
 // Plays clips on one model. A new clip fades in over the old one.
 class ClipPlayer {
 public:
-    // Starts `clip` from the beginning. The clip must outlive the player.
-    void play(const Clip& clip, bool loop, float fade_seconds = 0.12f);
+    // Starts `clip` from the beginning, or `from` seconds into it without the events before that. The clip must outlive the player.
+    void play(const Clip& clip, bool loop, float fade_seconds = 0.12f, float from = 0);
     // Starts `clip` the moment the newest one ends, with no gap and no blend. Several follow each other in order.
     // play() forgets the ones that have not started.
     void then(const Clip& clip) { next_.push_back(&clip); }

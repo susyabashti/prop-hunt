@@ -10,11 +10,11 @@ const boot = () => booting ??= (async () => { const s = new Studio(); await s.in
 const wake = () => { raf ||= requestAnimationFrame(frame); };
 // Which clips make up a move. A clip can be a name, or [name, from, to, ease] in seconds, where ease is how long it takes to
 // get there from what is on show. An empty reload starts with the shot that emptied the gun, and the shotgun loads shell by
-// shell. A slide begins and ends in the middle of a stride. high: with the muzzle up, in the times of game/play/carry.cpp.
+// shell, the first of an empty one through the port at its side. A slide begins and ends in the middle of a stride. high: with the muzzle up, in the times of game/play/carry.cpp.
 function parts(move, clips, high) {
   const shells = n => ['reload-start', ...Array(n).fill('reload')], single = 'reload-start' in clips;
   if (move === 'reload' && single) return [...shells(2), 'reload-end'];
-  if (move === 'empty') return [clips['fire-last'] ? 'fire-last' : 'fire', ...(single ? [...shells(6), 'reload-end-empty'] : ['reload-empty'])];
+  if (move === 'empty') return [clips['fire-last'] ? 'fire-last' : 'fire', ...(single ? [['reload-empty', 0, 1.1], ['reload-start', 0, clips['reload-start'].length, .12], ...shells(5).slice(1), 'reload-end'] : ['reload-empty'])];
   const stride = clips.sprint.length, up = 'sprint-raised', rise = [up, 0, stride, .32];
   if (move === 'sprint') return high ? [rise, up, up, up] : Array(4).fill('sprint');
   if (move === 'slide' && high) return [rise, up, [up, 0, .15 * stride], ['slide-down', 0, clips['slide-down'].length, .26], ['slide', 0, .33], [up, .25 * stride, stride, .3], up];
@@ -81,6 +81,7 @@ export class Stage {
   // from: when the first of these clips would have been at its start.
   begin([first, ...next], now, ease) {
     const [name, start = 0, end = this.clips.clips[name].length, slow] = [first].flat(); if (slow) { this.hands.hold(); this.mixFrom = now; }
+    if (name.startsWith('fire')) this.hands.recoil?.shot();
     this.clip = { name, next, from: now - start, until: now + end - start, seen: -1, ease: slow || ease };
   }
   // Holding the trigger keeps an automatic going, at the rate the match rules give it.
@@ -99,19 +100,20 @@ export class Stage {
   step(dt) {
     const held = this.held && this.clips && this.pair && this.state.weapon, idle = !calm.matches && lag < 60; this.time += dt * this.rate;
     if (held && this.firing && !(this.clip?.name === 'fire' && this.time - this.clip.from < this.state.weapon.beat)) this.play('fire');
-    const back = held && !this.around && !this.isDown() && Math.abs(this.yaw) + Math.abs(this.pitch) > .05, moving = this.clip || this.effects?.busy || back || Math.abs(this.close - this.closeTo) > .002 || this.time - this.mixFrom < .3 || held && this.way?.far > .001;
+    const back = held && !this.around && !this.isDown() && Math.abs(this.yaw) + Math.abs(this.pitch) > .05, moving = this.clip || held && this.hands.recoil?.busy || this.effects?.busy || back || Math.abs(this.close - this.closeTo) > .002 || this.time - this.mixFrom < .3 || held && this.way?.far > .001;
     if (!idle && !moving && !this.dirty) return false; this.dirty = false;
     this.close += (this.closeTo - this.close) * (calm.matches ? 1 : 1 - Math.exp(-dt * 8)); if (back) { const k = Math.exp(-dt * 7); this.yaw *= k; this.pitch *= k; }
     if (idle) this.clock += dt * this.rate; const sway = idle ? Math.sin(this.clock * .6) : 0, drift = idle && this.sweep && !held ? 34 * Math.sin(this.clock * .5) : 0;
     const r = Math.min(devicePixelRatio || 1, 2), w = Math.round(this.el.clientWidth * r), h = Math.round(this.el.clientHeight * r); if (!w || !h) return false;
     const pose = { sun: this.light, sky: .4 + .6 * this.light, sunAz: this.sunAz + drift };
-    if (held) { this.hand(pose, idle); this.world(dt * this.rate); } else Object.assign(pose, { yaw: (this.state.weapon ? -14 : 0) + this.yaw + sway * 6, pitch: (this.state.weapon ? 8 : 0) + this.pitch, zoom: 1 + this.close * 1.35, at: this.close, foot: (1 - this.close) * 64 / this.el.clientHeight, sleeves: this.state.sleeves });
+    if (held) { this.hand(pose, idle, dt * this.rate); this.world(dt * this.rate); } else Object.assign(pose, { yaw: (this.state.weapon ? -14 : 0) + this.yaw + sway * 6, pitch: (this.state.weapon ? 8 : 0) + this.pitch, zoom: 1 + this.close * 1.35, at: this.close, foot: (1 - this.close) * 64 / this.el.clientHeight, sleeves: this.state.sleeves });
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
     studio.draw(this.look, w, h, pose); if (held) this.answer(); studio.blit(this.ctx, w, h); if (!this.posed) this.posed = true; this.el.classList.add('live');
     return idle || moving;
   }
   // Which clip, at what time, and how the view leans.
-  hand(pose, idle) {
+  hand(pose, idle, dt) {
+    this.hands.recoil?.update(dt);
     let c = this.clip; const done = () => c && this.time >= c.until;
     while (done() && c.next.length) { this.begin(c.next, c.until, 0); c = this.clip; }
     if (done()) { this.hands.hold(); this.settle = c.name.startsWith('sprint') ? .26 : .14; this.clip = c = null; this.mixFrom = this.time; this.rested = true; }

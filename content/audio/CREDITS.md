@@ -8,12 +8,12 @@ the game. Those marked CC BY ask for their makers to be named, here and on the g
 The licences: [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 
 - **The Free Firearm Sound Library** by Ben Jaszczak, Brian Nelson, Kevin Heras and Matthew Nanney. CC0 1.0. 14 recordings used. <https://opengameart.org/content/the-free-firearm-sound-library>
-- **The Free Firearm Sound Effects Library, master tracks** by Still North Media. CC0 1.0. 70 recordings used. <https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media>
+- **The Free Firearm Sound Effects Library, master tracks** by Still North Media. CC0 1.0. 72 recordings used. <https://archive.org/details/the-free-firearm-sound-effects-library-by-still-north-media>
 - **Certus Caliber Classification Gunshot Dataset (C3GD)** by Sinclair Gurny and Ryan Quinn. CC BY 4.0. Cut, filtered and mixed with other recordings here. 64 recordings used. <https://doi.org/10.5281/zenodo.22286299>
 - **VSCO 2 Community Edition** by Versilian Studios (Sam Gossner and Simon Dalzell). CC0 1.0. 239 recordings used. <https://versilian-studios.com/vsco-community/>
 - **Versilian Community Sample Library** by Versilian Studios and contributors. CC0 1.0. 98 recordings used. <https://github.com/sgossner/VCSL>
 - **Kenney audio packs, and recordings from OpenGameArt** by Kenney, and rubberduck on OpenGameArt. CC0 1.0. 121 recordings used. <https://kenney.nl/assets/category:Audio>
-- **Retail Therapy, Toolbox Rummaging and Japanese Pull Saw** by Ben Burnes (Abstraction). CC0 1.0. 29 recordings used. <https://gumroad.com/ben_burnes>
+- **Retail Therapy, Toolbox Rummaging and Japanese Pull Saw** by Ben Burnes (Abstraction). CC0 1.0. 35 recordings used. <https://gumroad.com/ben_burnes>
 - **Stones, mud and water, from OpenGameArt** by rubberduck. CC0 1.0. 10 recordings used. <https://opengameart.org/content/cc0-audio-uploader-rubberduck>
 - **Recordings from Freesound** by JakLocke (Bullets dropping to floor 3), rakurka (Incoming Ricochets), lsprice (los33), jorickhoofd (Dropping glass shard 4), Troutpack (glass fall break), chris_81, wavecal22, LampEight, gevaroy, Pablobd, craigsmith, mickyman5000, nellylongarms, Sheyvan, martian, simon.danielsson, nicktermer and vero.marengere. CC BY 4.0 (JakLocke, jorickhoofd, Troutpack), CC BY 3.0 (rakurka, lsprice), CC0 1.0 (the others). Cut and filtered here. 21 recordings used. <https://huggingface.co/datasets/benjamin-paine/freesound-laion-640k>
 - **People whistling, from Wikimedia Commons** by TwoWings, stilgar, Makemi and El aprendelenguas. Released into the public domain by each of them. 4 recordings used. <https://commons.wikimedia.org/wiki/Category:Whistling>
@@ -56,8 +56,9 @@ Sounds that are not listed are made by code alone.
 - `weapons/mp5/bolt-back`: Carl Gustav M45:Swedish K/G_2.wav (masters)
 - `weapons/mp5/bolt-lock`: Carl Gustav M45:Swedish K/G_2.wav (masters)
 - `weapons/mp5/bolt-slap`: impact-sounds/impactPunch_medium_000.mp3 (foley), impact-sounds/impactPunch_medium_001.mp3 (foley), Carl Gustav M45:Swedish K/G_4.wav (masters), Carl Gustav M45:Swedish K/G_5.wav (masters)
-- `weapons/mp5/bolt-home`: Carl Gustav M45:Swedish K/G_3.wav (masters)
+- `weapons/mp5/bolt-home`: Carl Gustav M45:Swedish K/G_2.wav (masters), Carl Gustav M45:Swedish K/G_3.wav (masters)
 - `weapons/mp5/dry`: Walther PPQ/X_18.wav (masters)
+- `weapons/mp5/bolt-run`: impact-sounds/impactPunch_medium_000.mp3 (foley), impact-sounds/impactPunch_medium_001.mp3 (foley), impact-sounds/impactPunch_medium_002.mp3 (foley), Carl Gustav M45:Swedish K/G_2.wav (masters), Carl Gustav M45:Swedish K/G_3.wav (masters), Carl Gustav M45:Swedish K/G_4.wav (masters), Carl Gustav M45:Swedish K/G_5.wav (masters)
 - `weapons/mp5/draw`: rpg-audio/beltHandle1.mp3 (foley), rpg-audio/beltHandle2.mp3 (foley), rpg-audio/cloth1.mp3 (foley), rpg-audio/cloth2.mp3 (foley), rpg-audio/cloth3.mp3 (foley), Carl Gustav M45:Swedish K/G_4.wav (masters), Carl Gustav M45:Swedish K/G_8.wav (masters)
 - `weapons/m4a1-s/magazine-release`: AR-15/D_3.wav (masters), AR-15/D_5.wav (masters)
 - `weapons/m4a1-s/magazine-out`: AR-15/D_3.wav (masters)
@@ -68,6 +69,7 @@ Sounds that are not listed are made by code alone.
 - `weapons/m4a1-s/bolt-release`: impact-sounds/impactPunch_medium_000.mp3 (foley), impact-sounds/impactPunch_medium_001.mp3 (foley), AR-15/D_12.wav (masters), AR-15/D_13.wav (masters)
 - `weapons/m4a1-s/bolt-home`: AR-15/D_11.wav (masters), AR-15/D_12.wav (masters), AR-15/D_13.wav (masters)
 - `weapons/m4a1-s/dry`: AR-15/D_16.wav (masters)
+- `weapons/m4a1-s/bolt-run`: impact-sounds/impactPunch_medium_000.mp3 (foley), impact-sounds/impactPunch_medium_001.mp3 (foley), impact-sounds/impactPunch_medium_002.mp3 (foley), AR-15/D_10.wav (masters), AR-15/D_11.wav (masters), AR-15/D_12.wav (masters), AR-15/D_13.wav (masters)
 - `weapons/m4a1-s/draw`: rpg-audio/beltHandle1.mp3 (foley), rpg-audio/beltHandle2.mp3 (foley), rpg-audio/cloth1.mp3 (foley), rpg-audio/cloth2.mp3 (foley), rpg-audio/cloth3.mp3 (foley), AR-15/D_19.wav (masters), AR-15/D_2.wav (masters)
 - `weapons/ak-47/magazine-release`: AK-47/C_11.wav (masters)
 - `weapons/ak-47/magazine-out`: AK-47/C_11.wav (masters)
@@ -91,10 +93,14 @@ Sounds that are not listed are made by code alone.
 - `weapons/desert-eagle/slide-back`: 1911/A_6.wav (masters), 1911/A_8.wav (masters)
 - `weapons/desert-eagle/slide-home`: 1911/A_15.wav (masters), 1911/A_17.wav (masters), 1911/A_18.wav (masters)
 - `weapons/desert-eagle/dry`: 1911/A_19.wav (masters)
+- `weapons/desert-eagle/slide-run`: 1911/A_15.wav (masters), 1911/A_17.wav (masters), 1911/A_18.wav (masters), 1911/A_30.wav (masters), 1911/A_7.wav (masters), 1911/A_8.wav (masters)
 - `weapons/desert-eagle/draw`: rpg-audio/beltHandle1.mp3 (foley), rpg-audio/beltHandle2.mp3 (foley), rpg-audio/cloth1.mp3 (foley), rpg-audio/cloth2.mp3 (foley), rpg-audio/cloth3.mp3 (foley), 1911/A_30.wav (masters), 1911/A_4.wav (masters)
 - `weapons/pouch`: rpg-audio/cloth1.mp3 (foley), rpg-audio/cloth3.mp3 (foley), rpg-audio/cloth4.mp3 (foley), rpg-audio/clothBelt.mp3 (foley), rpg-audio/clothBelt2.mp3 (foley), rpg-audio/handleSmallLeather.mp3 (foley)
 - `weapons/grab`: impact-sounds/impactPunch_medium_001.mp3 (foley), impact-sounds/impactPunch_medium_002.mp3 (foley), impact-sounds/impactPunch_medium_003.mp3 (foley), rpg-audio/cloth2.mp3 (foley), rpg-audio/cloth3.mp3 (foley), rpg-audio/cloth4.mp3 (foley), rpg-audio/handleSmallLeather.mp3 (foley), rpg-audio/handleSmallLeather2.mp3 (foley)
 - `weapons/shoulder`: rpg-audio/cloth1.mp3 (foley), rpg-audio/cloth2.mp3 (foley), rpg-audio/cloth3.mp3 (foley), rpg-audio/dropLeather.mp3 (foley), rpg-audio/handleSmallLeather2.mp3 (foley)
+- `weapons/ak-47/magazine-knock`: BB_Retail Therapy Sample Pack/Metal Thunk 1.wav (fabric), BB_Retail Therapy Sample Pack/Metal Thunk 2.wav (fabric), BB_Retail Therapy Sample Pack/Metal Thunk 3.wav (fabric), AK-47/C_10.wav (masters), AK-47/C_11.wav (masters)
+- `weapons/slap`: BB_Retail Therapy Sample Pack/Good Thunk 1.wav (fabric), BB_Retail Therapy Sample Pack/Good Thunk 2.wav (fabric), BB_Retail Therapy Sample Pack/Good Thunk 3.wav (fabric), impact-sounds/impactPunch_medium_000.mp3 (foley), impact-sounds/impactPunch_medium_001.mp3 (foley), impact-sounds/impactPunch_medium_002.mp3 (foley), impact-sounds/impactPunch_medium_003.mp3 (foley)
+- `weapons/hurry`: BB_Retail Therapy Sample Pack/Course Fabric 1.wav (fabric), BB_Retail Therapy Sample Pack/Course Fabric 2.wav (fabric), BB_Retail Therapy Sample Pack/Course Fabric 3.wav (fabric), BB_Retail Therapy Sample Pack/Course Fabric 4.wav (fabric), rpg-audio/beltHandle1.mp3 (foley), rpg-audio/beltHandle2.mp3 (foley)
 - `weapons/magazine-lands-hard`: BB_Retail Therapy Sample Pack/Metal Thunk 1.wav (fabric), BB_Retail Therapy Sample Pack/Metal Thunk 2.wav (fabric), BB_Retail Therapy Sample Pack/Metal Thunk 3.wav (fabric), BB_Retail Therapy Sample Pack/Plastic Clatter 1.wav (fabric), BB_Retail Therapy Sample Pack/Plastic Clatter 2.wav (fabric), BB_Retail Therapy Sample Pack/Plastic Clatter 4.wav (fabric), impact-sounds/impactSoft_medium_000.mp3 (foley), impact-sounds/impactSoft_medium_001.mp3 (foley), impact-sounds/impactSoft_medium_002.mp3 (foley)
 - `weapons/magazine-lands-soft`: BB_Retail Therapy Sample Pack/Metal Thunk 1.wav (fabric), BB_Retail Therapy Sample Pack/Metal Thunk 2.wav (fabric), BB_Retail Therapy Sample Pack/Metal Thunk 3.wav (fabric), BB_Retail Therapy Sample Pack/Plastic Clatter 1.wav (fabric), BB_Retail Therapy Sample Pack/Plastic Clatter 2.wav (fabric), BB_Retail Therapy Sample Pack/Plastic Clatter 4.wav (fabric), impact-sounds/impactSoft_medium_000.mp3 (foley), impact-sounds/impactSoft_medium_001.mp3 (foley), impact-sounds/impactSoft_medium_002.mp3 (foley)
 - `weapons/turn-over`: rpg-audio/cloth1.mp3 (foley), rpg-audio/cloth2.mp3 (foley), rpg-audio/cloth3.mp3 (foley), rpg-audio/handleSmallLeather.mp3 (foley), rpg-audio/handleSmallLeather2.mp3 (foley), Charles Daly/H_3.wav (masters)

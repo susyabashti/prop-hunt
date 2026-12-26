@@ -25,6 +25,7 @@ OUT = os.environ.get("WEAPONS_OUT", os.path.join(HERE, "build/models"))
 LIGHT = 1024   # baked occlusion
 MASK = 2048    # wear masks
 DETAIL = 4096  # stamped and machined surface detail
+LOOSE = "magazine", "rounds", "shell"  # parts that players also see outside the weapon
 
 
 def to_gltf(v):
@@ -45,7 +46,8 @@ def write_glb(path, d, origin, sockets, title):
 
 
 def bake_masks(path, d):
-    """Bake occlusion and creases on the assembled weapon, and find the edges hands would rub."""
+    """Bake occlusion and creases on the assembled weapon, and find the edges hands would rub. What comes out of it is baked
+    beside it, or the part that sits inside would stay dark in the hand and on the ground."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
@@ -54,18 +56,21 @@ def bake_masks(path, d):
     sc.render.bake.margin = 14
     sc.render.bake.use_clear = True
 
-    def obj(name, v):
+    def obj(name, v, f):
         me = bpy.data.meshes.new(name)
-        me.from_pydata((v * 0.001)[:, [0, 2, 1]] * [1, -1, 1], [], d["f"].tolist())
+        me.from_pydata((v * 0.001)[:, [0, 2, 1]] * [1, -1, 1], [], f.tolist())
         me.shade_smooth()
         me.normals_split_custom_set_from_vertices((d["n"][:, [0, 2, 1]] * [1, -1, 1]).tolist())
         uv = me.uv_layers.new(name="uv")
-        uv.data.foreach_set("uv", d["uv"][d["f"].reshape(-1)].astype(np.float32).reshape(-1))
+        uv.data.foreach_set("uv", d["uv"][f.reshape(-1)].astype(np.float32).reshape(-1))
         ob = bpy.data.objects.new(name, me)
         sc.collection.objects.link(ob)
         return ob
 
-    whole = obj("whole", d["v"])
+    loose = np.isin(d["group"], [i for i, g in enumerate(d["groups"]) if g in LOOSE])
+    whole = obj("whole", d["v"] + loose[:, None] * [0, 0, 1000], d["f"])
+    if loose.any():
+        obj("in place", d["v"], d["f"][loose[d["f"][:, 0]]])  # Not baked, but the well around it stays as dark.
 
     def run(ob, dist, samples):
         mt = bpy.data.materials.new("m")

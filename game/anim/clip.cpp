@@ -99,10 +99,10 @@ void Stance::place(const std::vector<Node>& nodes, std::vector<float4x4>& out) c
     }
 }
 
-void ClipPlayer::play(const Clip& clip, bool loop, float fade_seconds) {
+void ClipPlayer::play(const Clip& clip, bool loop, float fade_seconds, float from) {
     next_.clear();
     if (playing_.size() == 4) playing_.erase(playing_.begin());  // Enough for clips started in quick succession.
-    playing_.push_back({&clip, 0, playing_.empty() ? 0 : fade_seconds, 0, loop});
+    playing_.push_back({&clip, min(from, clip.length), playing_.empty() ? 0 : fade_seconds, 0, loop});
 }
 
 void ClipPlayer::advance(float seconds, std::vector<const ClipEvent*>* events) {
