@@ -61,6 +61,8 @@ public:
     void splash(float3 at, float radius, float strength, float room = 10);
 
     void clear();
+    // The picture jumps to another time. Only the marks on the map stay.
+    void clear_air();
     void update(Scene& scene, float seconds, const Ground& ground = {}, const Walls& walls = {});
 
     int sprites() const { return int(motes_.size()); }

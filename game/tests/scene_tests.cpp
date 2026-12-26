@@ -5,6 +5,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <set>
 #include <string>
 #include <thread>
@@ -376,6 +377,92 @@ void weapons_get_their_finishes() {
     CHECK(scene.images.size() == images && scene.materials.size() == materials, "the scene grew");
 }
 
+// You are caught, and the picture goes to the Hunter who did it, with their arms, their gloves and their finish, and back.
+void replays_show_the_other_hunter() {
+    const std::string content = PH_CONTENT;
+    int shown = 0, others = 0;
+    for (uint64_t seed = 1; seed < 20 && shown < 2; ++seed) {
+        Scene scene;
+        std::string error;
+        PlayerCard card;
+        card.outfit.hunter = "nonna";
+        card.outfit.gloves.id = "quench-gloves";
+        const Kit you{card.outfit, card.loadout};
+        MatchSetup setup;
+        setup.content = content;
+        setup.seed = seed;
+        setup.bot_skill = 1;
+        const std::unique_ptr<Session> s = Session::practice(card, setup);
+        s->hosted()->stop_clock();
+        std::unique_ptr<MatchScene> show;
+        FrameInput in;
+        const auto frame = [&] {
+            for (int i = 0; i < 2; ++i) s->hosted()->step();
+            s->advance(1.0 / 30, in);
+            in = {};
+            if (!s->has_picture()) return;
+            if (!show) show = MatchScene::create(content, s->map().id, &you, scene, error);
+            if (!show || s->hud().stage == Stage::kWaiting) return;
+            show->update(scene, *s, 1.f / 30);
+            // The Hunter's gloves are painted in the background before the replay begins. A match here goes by many times
+            // faster than a real one and would not leave the time for it.
+            const auto painted = [&] { return std::any_of(scene.images.begin(), scene.images.end(), [](const ImageFile& i) { return i.name == "gloves of a guest" && i.painting; }); };
+            for (int i = 0; i < 20000 && s->replay() && !s->replaying() && !painted(); ++i) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                show->update(scene, *s, 0);
+            }
+        };
+        const auto wait = [&](int seconds, auto until) {
+            for (int i = 0; i < seconds * 30 && !until(); ++i) frame();
+            return until();
+        };
+        const HudState& hud = s->hud();
+        wait(3, [&] { return s->state() == Session::State::kPlaying; });
+        s->take_side(int(seed & 1));
+        wait(20, [&] { return hud.stage == Stage::kHiding && hud.team != Team::kNone; });
+        CHECK(show, "%s", error.c_str());
+        if (!show || hud.team != Team::kProps) continue;
+        in.choose = 1;
+        if (!wait(260, [&] { return s->replaying() || hud.stage == Stage::kRoundOver; }) || !s->replaying()) continue;
+        ++shown;
+        const int hunter = s->replay()->hunter;
+        const size_t meshes = scene.meshes.size(), images = scene.images.size();
+        const auto in_hand = [&] {
+            std::map<std::string, const Model*> all;  // The model that every piece in hand is of.
+            for (const Puppet& p : scene.puppets)
+                for (size_t i = 0; i < scene.models[p.model].model->parts.size(); ++i) {
+                    const Instance& at = scene.instances[p.first_instance + i];
+                    if (!at.in_hand || !at.shown) continue;
+                    const std::string& name = scene.models[p.model].model->parts[i].name;
+                    CHECK(finite(at.transform) && all.emplace(name, scene.models[p.model].model.get()).second, "two of %s", name.c_str());
+                }
+            return all;
+        };
+        frame(), frame();
+        // The gloves and arms are not part of the weapon's own model now, because yours are.
+        const auto theirs = in_hand();
+        CHECK(theirs.count("left-glove") && theirs.count("right-arm") && theirs.size() > 5, "%zu pieces in hand", theirs.size());
+        others += theirs.count("left-glove") && theirs.at("left-glove") != theirs.at("left-arm");
+        CHECK(length(show->camera().position - s->camera().at) < 0.2f && s->eyes() == hunter, "the camera is not in the Hunter's head");
+        float most = 0;
+        float3 last = show->camera().position;
+        while (s->replaying() && hud.stage != Stage::kRoundOver) {
+            frame();
+            if (s->replaying()) most = max(most, length(show->camera().position - last));
+            last = show->camera().position;
+            for (const Client::Figure& f : s->hunters()) CHECK(!s->replaying() || f.player != hunter, "the Hunter stands in the way");
+        }
+        CHECK(most < 0.35f, "the camera jumps by %.2f metres", double(most));
+        if (hud.stage == Stage::kRoundOver) continue;
+        frame();
+        CHECK(in_hand().empty(), "the hands stay");
+        CHECK(wait(5, [&] { return std::none_of(scene.images.begin(), scene.images.end(), [](const ImageFile& i) { return i.name == "gloves of a guest" && i.painting; }); }), "the pictures of the gloves stay");
+        CHECK(scene.meshes.size() == meshes && scene.images.size() == images, "the scene grew");
+    }
+    printf("%d replays, %d with other hands\n", shown, others);
+    CHECK(shown > 0 && others == shown, "%d of %d replays show the Hunter's own hands", others, shown);
+}
+
 int main(int argc, char** argv) {
     const std::string part = argc > 1 ? argv[1] : "";
     if (part.empty() || part == "hunter") {
@@ -386,6 +473,7 @@ int main(int argc, char** argv) {
         shows_the_match(Team::kHunters, true);
         shows_the_match(Team::kHunters, false);
     }
+    if (part.empty() || part == "replay") replays_show_the_other_hunter();
     if (part.empty() || part == "prop") shows_the_match(Team::kProps, true);
     return report();
 }

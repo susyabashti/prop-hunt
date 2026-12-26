@@ -157,7 +157,7 @@ void InterfaceHost::vibrate(const Session* match, float seconds) {
         rumble_.stop();
     }
     was_in_match_ = match != nullptr;
-    if (match && controls_.last_device() == Device::kController)
+    if (match && !match->replaying() && controls_.last_device() == Device::kController)
         for (const Event& e : match->events()) rumble_.feel(jolt_of(e, match->my_number(), match->me()));
     pad_rumble_.run(rumble_.update(seconds, strength));
 }

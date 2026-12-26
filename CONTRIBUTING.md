@@ -39,13 +39,15 @@ Every run keeps pictures of the maps, the screens, the effects and a round from 
 `pictures` under Artifacts on the page of the run. To see your own work instead, start a run on your branch and
 say what to draw. Each line is a name and options for `--screenshot`, which `platforms/macos/README.md` lists.
 Options that start with `--side hunter` or `--side prop` are for `--match-pictures` and give a folder with a whole
-round:
+round. Options that start with `--moves` are for `--match-film` and give the pictures of a short film, which
+`ffmpeg -framerate 30 -pattern_type glob -i '*.jpg' -pix_fmt yuv420p film.mp4` puts together:
 
 ```bash
 gh api -X POST repos/susyabashti/prop-hunt/actions/workflows/mac.yml/dispatches -f ref=BRANCH \
   -f 'inputs[pictures]=stall --map village --phase hiding --from-point 5,1.7,11,-2,1.4,-6
 ak --hands content/weapons/ak-47.glb --clip reload --clip-time 1
-nonna --side hunter --map harbor --hunter-is nonna --finish ruby'
+nonna --side hunter --map harbor --hunter-is nonna --finish ruby
+caught --moves caught'
 ```
 
 With `--seconds 5` a line films that long instead, 30 pictures for each second, and `--passer` lets a Prop run through.

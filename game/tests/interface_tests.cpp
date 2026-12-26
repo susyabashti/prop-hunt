@@ -400,6 +400,34 @@ void talking_has_to_be_turned_on() {
     CHECK(s.team_voice == 0, "old settings turn the microphone on");
 }
 
+// The last catch comes before the results of a match. Until those are up, nothing needs the pointer and Escape pauses.
+void results_wait_for_the_last_catch() {
+    Game g;
+    g.open("last-catch");
+    HudState hud = g.match.hud();
+    hud.stage = Stage::kMatchOver;
+    const auto run = [&] {
+        for (int i = 0; i < 40; ++i) g.ui.update(kFrame, g.pixels, g.match.menu(), hud);
+    };
+    run();
+    CHECK(g.ui.screen() == Screen::kMatch && !g.ui.wants_pointer(), "a replay needs no pointer");
+    const size_t during = g.ui.painter().shapes().size();
+    CHECK(shows(g.ui.painter().shapes(), form_picture(hud.replay.form)), "it does not show what they were");
+    hud.dark = 1;
+    run();
+    CHECK(g.ui.painter().shapes().size() == during + 1, "the picture does not go dark");
+    hud.dark = 0;
+    hud.replay = {};
+    run();  // The headline.
+    CHECK(!g.ui.wants_pointer(), "a headline needs no pointer");
+    g.ui.handle({.what = InputEvent::What::kPress, .key = Key::kEscape});
+    run();
+    CHECK(g.ui.screen() == Screen::kPause && g.ui.wants_pointer(), "Escape does not pause");
+    hud.results_age = 0.5f;
+    run();
+    CHECK(g.ui.screen() == Screen::kMatch && g.ui.wants_pointer(), "the results do not come up");
+}
+
 void losing_focus_pauses() {
     Game g;
     g.open("hunter-hunt");
@@ -959,6 +987,38 @@ void matches_are_read_aloud() {
     hud.reconnecting = true, show(0.5f);
     CHECK(words(g) == "Finding the server again", "trouble");
 
+    // Your own replay waits for the end of what is being said, and names its key. What happens meanwhile comes after it.
+    g.open("prop-popped"), words(g);
+    const HudReplay replay = [] {
+        Game other;
+        other.open("prop-replay");
+        return other.match.hud().replay;
+    }();
+    hud = g.match.hud(), show(0.5f), words(g);
+    hud.replay = replay, show(0.5f);
+    hud.feed.insert(hud.feed.begin(), {HudFeedRow::What::kPoppedProp, "Maya", "Kit", find_form("amphora"), false, 0}), show(0.5f);
+    const bool cuts = std::any_of(g.said.begin(), g.said.end(), [](const SpokenLine& l) { return l.at_once; });
+    std::string now = words(g);
+    CHECK(now == "Replay. How June found you as a cheese wheel | Space: Skip" && !cuts, "a replay: '%s'", now.c_str());
+    hud.replay = {}, show(1), now = words(g);
+    CHECK(now.starts_with("Maya found Kit, an amphora.") && now.find("popped") == std::string::npos, "after the replay: '%s'", now.c_str());
+
+    // The last catch comes before the results. Nobody hears them early, or the headline twice.
+    for (const char* scene : {"round-over", "match-over"}) {
+        g.open("prop-popped"), words(g);
+        g.open(scene), words(g);
+        const HudState full = g.match.hud();
+        const std::string wins = "Your team " + std::to_string(full.my_wins);
+        hud = full, hud.stage = Stage::kHunt, show(0.5f), words(g);
+        hud = full, hud.results_age = -1, show(1), now = words(g);
+        CHECK(!now.empty() && now.find("Last one standing") == std::string::npos && now.find("Swap") == std::string::npos && now.find("Play again") == std::string::npos && now.find("Best hider") == std::string::npos, "%s, too early: '%s'", scene, now.c_str());
+        const std::string headline = now.substr(0, now.find_first_of(".!"));
+        hud.replay = replay, hud.replay.last_catch = true, show(1), now = words(g);
+        CHECK(now == "Last catch. June found you as a cheese wheel | Space: Skip", "%s, the last catch: '%s'", scene, now.c_str());
+        hud.replay = {}, hud.results_age = 0, show(1), now = words(g);
+        CHECK(now.find(full.stage == Stage::kRoundOver ? wins : "Best hider") != std::string::npos && now.find(headline) == std::string::npos, "%s, the results: '%s' after '%s'", scene, now.c_str(), headline.c_str());
+    }
+
     // Holding the scores reads them, and letting go ends it.
     g.open("hunter-hunt"), words(g);
     g.ui.handle({.what = InputEvent::What::kPress, .key = Key::kTab}), g.run(0.5f);
@@ -1064,6 +1124,7 @@ int main() {
     any_weapon_takes_any_finish();
     menus_have_a_picture_behind();
     losing_focus_pauses();
+    results_wait_for_the_last_catch();
     teammates_can_be_muted();
     talking_has_to_be_turned_on();
     codes_can_be_entered();

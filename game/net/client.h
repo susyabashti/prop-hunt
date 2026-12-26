@@ -72,6 +72,10 @@ public:
 
     // What happened since the last call, in time with what is on screen.
     std::vector<Event> take_events();
+    // How you were caught in this round, and the last catch of a round that is over, as far as they have arrived. Null if
+    // there is none.
+    std::shared_ptr<const Replay> own_catch() const { return own_catch_.replay(); }
+    std::shared_ptr<const Replay> last_catch() const { return last_catch_.replay(); }
     // What your team said since the last call. In no particular order, and some of it may be missing.
     std::vector<Talk> take_talk() { return std::exchange(talk_, {}); }
 
@@ -142,7 +146,11 @@ private:
     std::vector<std::pair<Tick, Event>> to_come_;
     std::vector<Event> fresh_;
     std::vector<Talk> talk_;
+    ReplayPieces own_catch_, last_catch_;
     Health health_;
 };
+
+// Everyone and everything else between two views, at a moment in steps of the server's clock. `without` can leave objects out.
+void show_between(const View& a, const View& b, double at, const std::function<bool(uint16_t object)>& without, std::vector<Client::Thing>& things, std::vector<Client::Figure>& hunters);
 
 }  // namespace ph

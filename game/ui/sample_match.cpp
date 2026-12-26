@@ -65,7 +65,7 @@ void SampleMatch::take_weapons(const Profile& profile) {
 void SampleMatch::begin(Stage stage, float seconds) {
     hud_.stage = stage;
     hud_.seconds_left = seconds;
-    hud_.stage_age = 0;
+    hud_.stage_age = hud_.results_age = 0;
     next_event_ = 4;
 }
 
@@ -256,6 +256,7 @@ void SampleMatch::update(float seconds, const ControlState& c) {
 
     hud_.seconds_left -= seconds;
     hud_.stage_age += seconds;
+    if (hud_.results_age >= 0) hud_.results_age = hud_.stage_age;
     for (HudFeedRow& f : hud_.feed) f.age += seconds;
     for (HudSound& s : hud_.sounds) s.age += seconds;
     std::erase_if(hud_.sounds, [](const HudSound& s) { return s.age > 2.4f; });
@@ -356,7 +357,7 @@ const std::vector<std::string>& SampleMatch::scenes() {
     static const std::vector<std::string> all = {
         "main", "finding", "friends", "friends-join", "friends-invite", "problem", "play", "lobby", "loadout", "loadout-gloves", "skins", "skins-gloves", "skins-own-gloves", "skins-gloves-in-hand", "hunters", "hunters-many", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits", "pause",
         "hunter-hiding", "hunter-hunt", "hunter-whistle", "hunter-frenzy", "hunter-inspect", "scoreboard",
-        "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "round-over", "match-over"};
+        "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "prop-replay", "round-headline", "last-catch", "round-over", "match-over"};
     return all;
 }
 
@@ -444,7 +445,7 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
             if (HudPlayer* p = find(n)) p->alive = false;
         count_props();
     };
-    auto stage = [&](Stage s, float left, float age) { hud_.stage = s, hud_.seconds_left = left, hud_.stage_age = age, hud_.hunter.waiting_to_start = hud_.prop.choosing = false; };
+    auto stage = [&](Stage s, float left, float age) { hud_.stage = s, hud_.seconds_left = left, hud_.stage_age = hud_.results_age = age, hud_.hunter.waiting_to_start = hud_.prop.choosing = false; };
     using F = HudFeedRow::What;
     auto feed = [&](F what, const char* hunter, const char* who, const char* id) {
         say(what, hunter, who, form(id));
@@ -502,17 +503,29 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
             me.max_health = 60, me.health = 21, me.hurt_age = 0.15f, me.hurt_amount = 24, me.hurt_from = -1.2f, me.hunters_dazzled = 2;
             me.whistle_in = 9, me.decoys = 1, me.form_changes = 0, me.flashes = 0;
         }
-        if (is("prop-popped")) {
+        if (is("prop-popped") || is("prop-replay")) {
             stage(Stage::kFrenzy, 11, 19), pop({"Tess", "Bo", "Kit", "You"});
             hud_.feed.clear(), feed(F::kPoppedProp, "June", "You", "cheese-wheel");
             hud_.alive = false, hud_.watching = "Ines";
             hud_.popped = {"June", form("cheese-wheel"), 182, 2, 41};
         }
     }
-    if (is("round-over")) {
+    if (is("round-over") || is("round-headline") || is("last-catch")) {
         stage(Stage::kRoundOver, 5, 3), pop({"Tess", "Bo", "Ines", "Kit", "Lou", "Zeke"});
         hud_.my_wins = 3;
         hud_.round_end = {Team::kHunters, true, "Ines", form("hay-bale"), "You", 8};
+    }
+    if (is("round-headline") || is("last-catch")) hud_.seconds_left = 14, hud_.stage_age = 1.5f, hud_.results_age = -1;
+    if (is("prop-replay") || is("last-catch")) {
+        const bool last = is("last-catch");
+        HudReplay& r = hud_.replay;
+        r = {.on = true, .last_catch = last, .hunter = last ? "You" : "June", .prop = last ? "Ines" : "You", .form = form(last ? "hay-bale" : "cheese-wheel")};
+        if (const HudPlayer* by = find(r.hunter)) r.hunter_colour = by->colour;
+        r.eyes.slots = h.slots;
+        r.eyes.spread_degrees = 1.6f;
+        r.age = last ? 5.1f : 3, r.left = last ? 2 : 3.2f, r.shown = last ? 0.84f : 0.48f, r.caught_at = 0.81f, r.caught = last;
+        if (last) r.eyes.hit_marks = {{HitKind::kPop, 24, 0.13f}};
+        else r.eyes.slots[0] = {find_weapon("ak-47"), 21, 30, "krakens-toll", 0.03f};
     }
     if (over) {
         stage(Stage::kMatchOver, 20, 4);

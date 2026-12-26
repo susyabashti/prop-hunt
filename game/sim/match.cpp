@@ -309,12 +309,13 @@ void Match::end_round(Team winner) {
         round_.last_form = p.actor.form;
     }
     const int side = winner == Team::kHunters ? round_.hunting_side : round_.hunting_side ^ 1;
+    const float replay = round_.found_by != kNobody ? rules_.last_catch_seconds : 0;
     if (++round_.wins[size_t(side)] >= rules_.wins_needed) {
         round_.match_winner = int8_t(side);
-        begin(Stage::kMatchOver, rules_.match_over_seconds);
+        begin(Stage::kMatchOver, rules_.match_over_seconds + replay);
         for (Player& p : players_) p.wants_rematch = p.bot;
     } else {
-        begin(Stage::kRoundOver, rules_.round_over_seconds);
+        begin(Stage::kRoundOver, rules_.round_over_seconds + replay);
     }
 }
 

@@ -24,6 +24,14 @@ public:
     // Puts another finish on one of them. The old one stays on screen until the renderer has the new one.
     void repaint(Scene& scene, int weapon, const Paint& paint);
 
+    // Somebody else's hands from now on, or your own at another time. They go on with whatever `me` is in the middle of.
+    void start_afresh() { holding_ = false, begins_ = true; }
+
+    // Hides the arms and gloves, because a guest's are there.
+    bool bare = false;
+    // The hands with the weapon that is on show, or null.
+    const Hands* in_use() const { return in_use_; }
+
     // Something you did.
     void act(const Event& event, const Actor& me);
     // Each frame. `me` is null when there is nothing to hold. Changes the camera's view of the hands to the one that
@@ -44,6 +52,7 @@ private:
     };
     Lean lean(float aim, float kick) const;
     void carry(Scene& scene, Hands& hands, const Actor& me, const CameraPose& camera, float seconds);
+    void catch_up(const Actor& me);
     void draw_stand_in(Scene& scene, const Actor& me, const CameraPose& camera);
 
     const StandIns& shapes_;
@@ -52,7 +61,7 @@ private:
     std::vector<uint32_t> models_;               // Theirs, in Scene::models.
     Hands* in_use_ = nullptr;
 
-    bool holding_ = false;
+    bool holding_ = false, begins_ = false;
     float last_yaw_ = 0, last_pitch_ = 0, last_fall_ = 0;
     float2 sway_;                      // Lags behind the view.
     float stride_ = 0, moving_ = 0, running_ = 0, inspect_ = 0, reload_ = 0;

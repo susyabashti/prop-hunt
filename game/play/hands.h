@@ -33,6 +33,8 @@ public:
     bool fire();  // Starts the clip again on every shot, because automatic weapons fire faster than it lasts.
     bool reload();
     bool inspect();
+    // Begins somewhere in the middle of a clip, 0 to 1, and forgets everything before that. Without a name the hands rest.
+    void join_in(std::string_view clip, float done);
     // Shows one moment of a clip, for pictures.
     bool show(std::string_view clip, float seconds);
 
@@ -52,6 +54,8 @@ public:
 
     float between_shots = 0.1f;  // Seconds.
     float reload_speed = 1;      // The Final Frenzy makes reloads faster.
+    bool bare = false;           // Only the weapon. Somebody else's arms and gloves hold it, see play/guest_hands.h.
+    uint32_t puppet() const { return puppet_; }
 
     // The view this weapon is posed for, for CameraPose::hand_field_of_view. In any other it sits in the wrong place.
     float field_of_view() const;

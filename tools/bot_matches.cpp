@@ -13,6 +13,7 @@ using namespace ph;
 int main(int argc, char** argv) {
     const int matches = argc > 1 ? std::atoi(argv[1]) : 4;
     Rules rules;
+    rules.last_catch_seconds = 0;  // Nobody is watching.
     rules.team_size = argc > 2 ? std::atoi(argv[2]) : 4;
     const float skill = argc > 3 ? float(std::atof(argv[3])) : 0.5f;
     MapFile map;

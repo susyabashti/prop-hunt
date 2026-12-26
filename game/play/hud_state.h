@@ -102,6 +102,19 @@ struct HudRoundEnd {
     float seconds_to_spare = 0;      // Left on the clock when it ended.
 };
 
+// A replay on show: how a Prop was caught, through the Hunter's eyes.
+struct HudReplay {
+    bool on = false;
+    bool last_catch = false;         // The last one of the round, for everybody. Otherwise it is how you were caught.
+    std::string hunter, prop;        // Player names.
+    int hunter_colour = 0;
+    int form = -1;                   // What the Prop looked like.
+    HudHunter eyes;                  // That Hunter's weapons, aim and hit marks.
+    float age = 0, left = 0;         // Seconds.
+    float shown = 0, caught_at = 1;  // How far along it is, and where in it the catch comes, 0 to 1.
+    bool caught = false;             // It has come to that.
+};
+
 // For the option that shows sounds on screen.
 struct HudSound {
     enum class What : uint8_t { kWhistle, kSteps, kShot };
@@ -131,6 +144,10 @@ struct HudState {
     std::vector<HudPlayer> players;  // Everyone, your team first.
     std::vector<HudSound> sounds;
     HudRoundEnd round_end;           // Read in kRoundOver and kMatchOver.
+    float results_age = 0;           // Seconds since all the results came up. Below 0 while only the headline shows, because the
+                                     // last catch comes first.
+    HudReplay replay;
+    float dark = 0;                  // 0 to 1: how far the picture is faded out, just before and after it jumps to a replay and back.
     bool won_match = false;
     int ping_ms = 0;
     bool reconnecting = false;       // Nothing has arrived from the server for a while.

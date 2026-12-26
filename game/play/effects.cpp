@@ -874,6 +874,14 @@ void Effects::clear() {
     barrels_.clear();
 }
 
+void Effects::clear_air() {
+    std::erase_if(motes_, [](const Mote& m) { return m.kind != PH_SPRITE_MARK; });
+    born_.clear();
+    bits_.clear();
+    lights_.clear();
+    barrels_.clear();
+}
+
 void Effects::move(Mote& m, float seconds) {
     if (m.curl > 0) {
         // Slow eddies, the same for everything in one place, so that neighbours drift together.

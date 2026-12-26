@@ -26,6 +26,7 @@ Rules quick() {
     r.round_over_seconds = 1;
     r.whistle_every_min = 6;
     r.whistle_every_max = 8;
+    r.last_catch_seconds = 0;
     return r;
 }
 
@@ -269,6 +270,147 @@ void secrets() {
     CHECK(in_sight > 500 && unseen == 0, "Hunters cannot see %ld of %ld Props in plain view", unseen, in_sight);
     CHECK(hidden > 100, "only %ld of %ld are kept back", hidden, covered);
     CHECK(whistles > 50 && exact * 20 < whistles, "whistles give the exact place away");
+}
+
+// Notes every piece of a replay that comes past, as a cheat would.
+struct Overheard : ClientLink {
+    std::unique_ptr<ClientLink> link;
+    std::function<void(const ReplayPieces::Piece&)> hear;
+    Overheard(std::unique_ptr<ClientLink> l, std::function<void(const ReplayPieces::Piece&)> h) : link(std::move(l)), hear(std::move(h)) {}
+    State state() const override { return link->state(); }
+    void receive(std::vector<Bytes>& out) override {
+        const size_t before = out.size();
+        link->receive(out);
+        for (size_t i = before; i < out.size(); ++i) {
+            BitReader in(out[i]);
+            ReplayPieces::Piece piece;
+            if (kind_from_server(in) == FromServer::kReplay && read_replay_piece(in, piece)) hear(piece);
+        }
+    }
+    void send(const Bytes& bytes, Delivery delivery) override { link->send(bytes, delivery); }
+    void flush() override { link->flush(); }
+    int ping_ms() const override { return link->ping_ms(); }
+};
+
+// A caught Prop sees how it was found, everyone sees the last catch of a round once it is over, and until then no
+// Hunter is sent any of it.
+void replays() {
+    Rules rules = quick();
+    rules.last_catch_seconds = 4;
+    Party party({0.035f, 0.01f, 0.01f}, 0, rules);
+    size_t bytes = 0, largest = 0;
+    int told_early = 0;
+    std::array<size_t, kMaxPlayers> own = {};
+    const Match& match = party.server.match();
+    const auto paths = std::make_shared<const Paths>(make_plaza());
+    for (int i = 0; i < 12; ++i) {
+        Hello hello;
+        hello.name = "Player " + std::to_string(i + 1);
+        party.clients.push_back(std::make_unique<Client>(std::make_unique<Overheard>(party.network.join(), [&, i](const ReplayPieces::Piece& p) {
+            const Stage stage = match.round().stage;
+            const Actor& a = match.players()[size_t(party.clients[size_t(i)]->player())].actor;
+            const bool over = stage == Stage::kRoundOver || stage == Stage::kMatchOver;
+            told_early += !over && (p.last_catch || a.team != Team::kProps || a.alive);
+            own[size_t(i)] += p.last_catch ? 0 : p.bytes.size();
+        }), hello));
+        party.brains.emplace_back(paths, uint32_t(i) * 77 + 3);
+    }
+    party.everyone_ready();
+
+    // The truth, to compare with.
+    struct Step {
+        std::array<Actor, kMaxPlayers> all;
+        std::vector<Object> objects;
+    };
+    std::map<Tick, Step> truth;
+    struct Pop {
+        Event event;
+        double at;
+        int left;
+    };
+    std::vector<Pop> pops;
+    int own_seen = 0, shared = 0, no_catch = 0, shots = 0, marked = 0;
+    float slowest = 0, furthest = 0;
+    int round = 0;
+    const auto check = [&](const Replay& r, const Pop& pop) {
+        CHECK(r.hunter == pop.event.other && r.prop == pop.event.player && r.form == pop.event.detail, "the replay is of another catch");
+        CHECK(r.views.front().tick <= r.from + 1 && r.popped - r.from <= Tick(ticks(kReplayBefore)), "it begins at the wrong time");
+        bool pops_in_it = false, seen = false;
+        for (const View& v : r.views) {
+            const auto then = truth.find(v.tick);
+            if (then == truth.end()) continue;
+            furthest = max(furthest, length(v.me.motion.position - then->second.all[r.hunter].motion.position));
+            CHECK(v.mates.empty() && v.my_object == 0 && v.round == RoundFacts(), "it tells more than it shows");
+            if (v.tick >= r.popped) CHECK(!v.object(pop.event.object), "the Prop is still there after it popped");
+            else seen = seen || v.object(pop.event.object);
+        }
+        for (const auto& [tick, e] : r.events) {
+            pops_in_it = pops_in_it || (e.what == What::kPropPopped && e.player == r.prop && tick == r.popped);
+            shots += e.player == r.hunter && (e.what == What::kShot || e.what == What::kSwing);
+            const auto then = truth.find(tick);
+            // A Prop that is still hiding must not be named.
+            if (e.player < kMaxPlayers && e.player != r.prop && e.what != What::kPropPopped && then != truth.end()) marked += then->second.all[e.player].team == Team::kProps;
+            marked += e.object != 0;
+        }
+        CHECK(pops_in_it, "it does not show the catch");
+        CHECK(seen, "the Prop was never there");
+    };
+    std::vector<bool> shown(12);
+    for (int t = 0; t < 60 * 240 && shared < 3; ++t) {
+        party.step();
+        Step now;
+        for (size_t i = 0; i < now.all.size(); ++i) now.all[i] = match.players()[i].actor;
+        now.objects = match.objects();
+        truth[match.now()] = std::move(now);
+        if (truth.size() > 1200) truth.erase(truth.begin());
+        if (match.round().round != round) {
+            round = match.round().round;
+            pops.clear();
+            shown.assign(12, false);
+        }
+        for (const Event& e : match.events())
+            if (e.what == What::kPropPopped) pops.push_back({e, party.seconds, match.living_props()});
+        for (auto& c : party.clients) {
+            const auto r = c->own_catch();
+            const Pop* pop = nullptr;
+            for (const Pop& p : pops)
+                if (p.event.player == c->player()) pop = &p;
+            if (r && c->round().round == round) CHECK(pop, "somebody who was not caught has a replay of it");
+            if (!r || !pop || shown[size_t(c->player())]) continue;
+            slowest = max(slowest, float(party.seconds - pop->at));
+            if (!r->whole) continue;
+            shown[size_t(c->player())] = true;
+            ++own_seen;
+            check(*r, *pop);
+        }
+        const Stage stage = match.round().stage;
+        if (stage != Stage::kRoundOver && stage != Stage::kMatchOver) {
+            for (auto& c : party.clients) CHECK(!c->last_catch() || Stage(c->round().stage) != Stage::kHunt, "the last catch is out before the round is over");
+            continue;
+        }
+        if (match.now() != match.round().stage_ends - 30) continue;
+        for (auto& c : party.clients) {
+            const auto r = c->last_catch();
+            if (pops.empty()) {
+                CHECK(!r, "a replay of nothing");
+                continue;
+            }
+            CHECK(r && r->whole, "player %d did not get the last catch", c->player());
+            if (!r) continue;
+            CHECK(r->hunter == match.round().found_by, "the last catch was somebody else's");
+            check(*r, pops.back());
+        }
+        if (pops.empty()) ++no_catch;
+        else ++shared;
+    }
+    for (size_t b : own) bytes += b, largest = std::max(largest, b);
+    printf("Replays: %d of your own, %.1f KB each and there after %.1f s at the latest. %d shared by all, %d rounds without. Shots in them: %d. Off by %.0f mm.\n", own_seen, double(bytes) / 1000 / std::max(own_seen, 1), double(slowest), shared, no_catch, shots, double(furthest) * 1000);
+    CHECK(shared >= 2 && own_seen >= 4, "only %d and %d replays", shared, own_seen);
+    CHECK(told_early == 0, "%d pieces of a replay went to somebody who may not know", told_early);
+    CHECK(marked == 0, "%d events give a living Prop away", marked);
+    CHECK(shots > 0, "nobody shoots in the replays");
+    CHECK(furthest < 0.001f, "the Hunter is %.2f m off", double(furthest));
+    CHECK(slowest < kReplayAfter + 1.5f, "a replay took %.1f seconds", double(slowest));
 }
 
 // Whoever is behind a big wall is not in what a Hunter is sent, however they move about there.
@@ -581,6 +723,13 @@ void nonsense() {
         Roster roster;
         BitReader in3(junk);
         read_roster(in3, roster);
+        // Damaged replays.
+        ReplayPieces pieces;
+        for (int part = 0; part < 2; ++part) {
+            Bytes any(random() % 900);
+            for (uint8_t& b : any) b = uint8_t(random());
+            pieces.add({uint8_t(t), uint8_t(part), false, random() % 3 == 0, any});
+        }
         Kit kit;
         int who = 0;
         BitReader in4(junk);
@@ -599,7 +748,7 @@ void nonsense() {
 
 }  // namespace
 
-// Usage: online_tests [near | middling | far | secrets | rest]
+// Usage: online_tests [near | middling | far | secrets | replays | rest]
 int main(int argc, char** argv) {
     const std::string part = argc > 1 ? argv[1] : "";
     if (part.empty() || part == "near") connection("Same room", {0.002f, 0.001f, 0}, 40, 30, 10);
@@ -617,5 +766,6 @@ int main(int argc, char** argv) {
         nonsense();
     }
     if (part.empty() || part == "secrets") secrets(), behind_a_wall();
+    if (part.empty() || part == "replays") replays();
     return report();
 }
