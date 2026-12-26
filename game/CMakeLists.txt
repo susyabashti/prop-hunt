@@ -42,6 +42,7 @@ add_library(game STATIC
   play/hosted_match.cpp
   play/hud.cpp
   play/hunter_figures.cpp
+  play/magazines.cpp
   play/painted_weapons.cpp
   play/hunter_motion.cpp
   play/hunter_stage.cpp
@@ -165,6 +166,11 @@ add_test(NAME feel COMMAND feel_tests)
 add_executable(clutter_tests tests/clutter_tests.cpp)
 target_link_libraries(clutter_tests PRIVATE game)
 add_test(NAME clutter COMMAND clutter_tests)
+
+add_executable(magazine_tests tests/magazine_tests.cpp)
+target_compile_definitions(magazine_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
+target_link_libraries(magazine_tests PRIVATE game)
+add_test(NAME magazines COMMAND magazine_tests)
 
 add_executable(armory_tests tests/armory_tests.cpp)
 target_compile_definitions(armory_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")

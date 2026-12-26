@@ -205,7 +205,7 @@ void shots_and_bangs() {
     settle(c, {});
     const std::vector<Clutter::Knock> knocks = c.take_knocks();
     CHECK(!knocks.empty(), "what fell from the table was not heard");
-    for (const Clutter::Knock& k : knocks) CHECK(k.speed >= 0.8f && k.speed < 20 && k.grams > 0, "a knock at %g m/s, %g g", k.speed, k.grams);
+    for (const Clutter::Knock& k : knocks) CHECK(k.speed >= 0.8f && k.speed < 20 && k.grams > 0 && !k.magazine, "a knock at %g m/s, %g g", k.speed, k.grams);
 
     c.reset();
     c.update(0, {});
@@ -219,11 +219,126 @@ void shots_and_bangs() {
     nothing_fell_through(c, "after a bang");
 }
 
+// The magazine of an AK-47: 19 cm long and curved. Empty, and with 20 rounds.
+ClutterPlan magazines(int room) {
+    ClutterPlan p = carpet();
+    p.room = room;
+    ClutterKind m{"magazine", "", ClutterKind::Shape::kHull, {0.028f, 0.185f, 0.145f}, 330, Material::kMetal, false};
+    for (int i = 0; i < 7; ++i) {
+        const float up = float(i) / 6, bow = 0.075f * up * up;
+        for (float x : {-0.014f, 0.014f})
+            for (float z : {-0.0725f, -0.0025f}) m.corners.push_back({x, 0.185f * up, z + bow});
+    }
+    p.kinds.push_back(m);
+    m.grams = 660;
+    p.kinds.push_back(m);
+    return p;
+}
+constexpr int kEmptyOne = 6, kFullOne = 7;
+float3 middle(const Pose& p) { return p.position + rotate(p.turn, {0, 0.0925f, 0}); }
+
+void what_is_let_go_of_falls() {
+    uint32_t dice = 77;
+    const auto roll = [&] { return dice = dice * 1664525 + 1013904223, float(dice >> 8) / 8388608 - 1; };
+    const float3 place(-2, 0, 5);
+    float longest = 0, lowest = 9, highest = 0, widest = 0;
+    int upright = 0;
+    for (int n = 0; n < 200; ++n) {
+        Clutter c(room(), magazines(4));
+        const Clutter::Mover me{1, kHunter, {place, {}}, true};
+        for (int i = 0; i < 20; ++i) c.update(1.f / 60, {&me, 1});
+        CHECK(c.stirring() == 0 && !c.dropped(0), "something fell before anything was let go of");
+        const float3 hand = place + float3(0, 1.4f, 0.3f);
+        Clutter::Drop d{n % 2 ? kFullOne : kEmptyOne, {hand, unit(Quat{roll(), roll(), roll(), roll()})}, {roll() * 0.8f, roll() * 0.8f, 0.5f + roll() * 0.8f}, {roll() * 8, roll() * 8, roll() * 8}, place + float3(0, 1.6f, 0)};
+        const float up = d.velocity.y, high = hand.y + rotate(d.pose.turn, {0, 0.0925f, 0}).y;
+        CHECK(c.drop(d) == 0 && c.dropped(0) && same(*c.dropped(0), d.pose), "it does not begin where it was let go of");
+        float t = 0, landed = 0, hop = 0;
+        while (t < 6) {
+            c.update(1.f / 60, {&me, 1}), t += 1.f / 60;
+            const float y = middle(*c.dropped(0)).y;
+            if (!landed && !c.knocks().empty()) landed = t;
+            // It turns about the centre of its weight, which is a little beside its middle.
+            if (!landed) CHECK(std::abs(y - (high + up * t - 4.9f * t * t)) < 0.05f + 0.25f * t, "after %g s it is %g m high and not in free fall", t, y);
+            else hop = max(hop, y);
+            if (landed && c.stirring() == 0) break;
+        }
+        // Fallen from a hand, that takes half a second.
+        CHECK(landed > 0.3f && landed < 0.75f, "it landed after %g s", landed);
+        const std::vector<Clutter::Knock> knocks = c.take_knocks();
+        CHECK(!knocks.empty() && knocks[0].speed > 2 && knocks[0].material == Material::kMetal && knocks[0].magazine, "nobody hears it land");
+        const Pose rest = *c.dropped(0);
+        const float lies = middle(rest).y;
+        CHECK(well(rest) && lies > 0.012f && lies < 0.1f, "it lies at %g m", lies);
+        upright += lies > 0.05f;
+        longest = max(longest, t), lowest = min(lowest, hop), highest = max(highest, hop), widest = max(widest, length(float2(rest.position.x - hand.x, rest.position.z - hand.z)));
+        // It stays, whoever stands beside it.
+        for (int i = 0; i < 600; ++i) c.update(1.f / 60, {&me, 1});
+        CHECK(same(*c.dropped(0), rest), "it moved while it lay there");
+    }
+    printf("  let go of 200 times: at rest after %.1f s at most, up to %.2f m high again, up to %.1f m away, %d stand on an end\n", double(longest), double(highest), double(widest), upright);
+    CHECK(longest < 4 && highest > 0.08f && highest < 0.6f && widest < 2.5f && upright < 20, "that is not how steel falls");
+}
+
+void what_was_let_go_of_stays_out_of_the_way() {
+    const auto at = [](float3 p) { return Clutter::Drop{kEmptyOne, {p, {}}, {}, {0, 0, 3}, p}; };
+    Clutter c(room(), magazines(3));
+    for (int n = 0; n < 5; ++n) {
+        CHECK(c.drop(at({-6 + float(n), 1, 6})) == n % 3, "it took the wrong place");
+        settle(c, {});
+    }
+    for (int n = 0; n < 3; ++n) CHECK(c.dropped(n) && std::abs(c.dropped(n)->position.x - (n < 2 ? -3 + float(n) : -4.f)) < 0.6f, "not the oldest made room");
+    // Running over them moves some a little. Walking players and Props are not stopped by anything here, because it only reads where they are.
+    float most = 0;
+    int caught = 0;
+    for (int n = 0; n < 40; ++n) {
+        Clutter::Mover runner{1, kHunter, {{-8, 0, 6 - 0.4f + 0.02f * float(n)}, {}}, true};
+        std::vector<Pose> before;
+        for (int i = 0; i < 3; ++i) before.push_back(*c.dropped(i));
+        for (int i = 0; i < 100; ++i) runner.pose.position.x += 6.5f / 60, c.update(1.f / 60, {&runner, 1});
+        settle(c, {});
+        for (int i = 0; i < 3; ++i) {
+            const float far = length(c.dropped(i)->position - before[size_t(i)].position);
+            most = max(most, far), caught += far > 0.05f;
+        }
+    }
+    printf("  40 runs over them moved one %d times, by %.1f m at most\n", caught, double(most));
+    CHECK(caught > 0 && most < 5, "feet caught one %d times and sent it %g m", caught, most);
+
+    // Not through a wall, however close someone stands to it.
+    c.reset();
+    for (int n = 0; n < 3; ++n) CHECK(!c.dropped(n), "one is left from the last round");
+    c.drop({kFullOne, {{0, 1.3f, 11.95f}, {}}, {0, 0, 5}, {}, {0, 1.6f, 11.4f}});
+    settle(c, {});
+    CHECK(c.dropped(0)->position.z < 11.8f && c.dropped(0)->position.y > -0.05f, "it fell through the wall, to %g", c.dropped(0)->position.z);
+
+    // The same beside a Prop and the object that it copies, and whoever appears there finds it beside them.
+    Clutter a(room(), magazines(3)), b(room(), magazines(3));
+    const Clutter::Mover one{7, kBarrel, {{-2.5f, 0, 6}, {}}}, other{65001, kBarrel, {{-2.5f, 0, 6}, {}}};
+    for (int i = 0; i < 30; ++i) a.update(1.f / 60, {&one, 1}), b.update(1.f / 60, {&other, 1});
+    a.drop(at({-2.45f, 1.2f, 6.1f})), b.drop(at({-2.45f, 1.2f, 6.1f}));
+    settle(a, {&one, 1}), settle(b, {&other, 1});
+    CHECK(same(*a.dropped(0), *b.dropped(0)), "it tells two movers apart");
+    a.update(1.f / 60, {});
+    settle(a, {});
+    CHECK(a.dropped(0)->position.y < 0.1f, "it still hangs in the air where the barrel was");
+
+    // It sinks. An apple does not.
+    std::vector<StaticSolid> pond = room();
+    pond.push_back({{SolidShape::Kind::kCylinder, {3, 0.5f, 3}}, {{-6, 0, -6}, {}}, Material::kWater});
+    Clutter wet(pond, magazines(1));
+    wet.drop(at({-6, 1.2f, -6}));
+    const float t = settle(wet, {});
+    const auto knocks = wet.take_knocks();
+    CHECK(middle(*wet.dropped(0)).y < 0.1f && t < 5, "it lies on the water, at %g", wet.dropped(0)->position.y);
+    CHECK(!knocks.empty() && knocks[0].material == Material::kWater && !knocks[0].magazine && std::abs(knocks[0].at.y - 0.5f) < 0.01f, "no splash");
+}
+
 void a_busy_match_is_cheap() {
-    ClutterPlan plan;
-    plan.kinds = some_kinds();
+    ClutterPlan plan = magazines(48);
+    plan.things.clear();
     for (int i = 0; i < 200; ++i) plan.things.push_back({i % 6, {{-9 + float(i % 20) * 0.9f, 0, -8 + float(i / 20) * 1.7f}, turned_by(float(i))}});
     Clutter c(room(), plan);
+    for (int i = 0; i < 40; ++i) c.drop({kEmptyOne, {{-9 + float(i % 10) * 2, 1, -9 + float(i / 10) * 4}, {}}, {}, {2, 0, 3}, {-9 + float(i % 10) * 2, 1, -9 + float(i / 10) * 4}});
     std::vector<Clutter::Mover> movers;
     for (uint32_t i = 0; i < 260; ++i) movers.push_back({i + 1, i < 8 ? kHunter : kBarrel, {{-10 + float(i % 20) * 1.05f, 0, -10 + float(i / 20) * 1.6f}, {}}, i < 8});
     double total = 0, worst = 0;
@@ -232,6 +347,7 @@ void a_busy_match_is_cheap() {
             const float along = float(n) / 60 * (0.4f + 0.05f * float(i)), wide = 3 + 0.5f * float(i);
             movers[i].pose.position = {wide * ph::sin(along + float(i)), 0, wide * ph::cos(along + float(i))};
         }
+        if (n % 60 == 0) c.drop({kFullOne, {movers[0].pose.position + float3(0, 1.3f, 0.3f), {}}, {}, {2, 0, 3}, movers[0].pose.position + float3(0, 1.6f, 0)});
         const auto start = std::chrono::steady_clock::now();
         c.update(1.f / 60, movers);
         const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
@@ -292,6 +408,8 @@ int main() {
     newcomers_make_no_stir();
     a_prop_that_moves_shoves_them();
     shots_and_bangs();
+    what_is_let_go_of_falls();
+    what_was_let_go_of_stays_out_of_the_way();
     a_busy_match_is_cheap();
     the_files_are_checked();
     return report();

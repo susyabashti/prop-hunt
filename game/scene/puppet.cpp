@@ -139,6 +139,13 @@ BendRoom add_bend_room(Scene& scene, uint32_t size) {
     return {scene.bent_vertices - size, size};
 }
 
+uint32_t add_meshes(Scene& scene, const SceneModel& model, const ModelPart& part) {
+    Mesh mesh;
+    mesh.gpu = {model.first_index + part.mesh.first_index, part.mesh.index_count, model.first_vertex + part.mesh.base_vertex, part.mesh.vertex_count};
+    set_bounds(mesh, part.bounds);
+    return add_meshes(scene, model, part, mesh);
+}
+
 uint32_t add_puppet(Scene& scene, uint32_t model, const float4x4& place, PuppetKind kind, const BendRoom* room) {
     const SceneModel& s = scene.models[model];
     const Model& m = *s.model;
@@ -228,12 +235,17 @@ void update_puppet(Scene& scene, uint32_t puppet) {
     }
 }
 
-void show_puppet(Scene& scene, uint32_t puppet, bool shown, bool (*which)(const ModelPart& part)) {
+void show_puppet(Scene& scene, uint32_t puppet, bool shown) {
+    show_parts(scene, puppet, [shown](const ModelPart&) { return shown; });
+}
+
+void show_parts(Scene& scene, uint32_t puppet, const std::function<bool(const ModelPart& part)>& which) {
     const Puppet& a = scene.puppets[puppet];
     const std::vector<ModelPart>& parts = scene.models[a.model].model->parts;
     for (size_t p = 0; p < parts.size(); ++p) {
         Instance& i = scene.instances[a.first_instance + p];
-        if (i.shown == shown || (which && !which(parts[p]))) continue;
+        const bool shown = which(parts[p]);
+        if (i.shown == shown) continue;
         i.shown = shown;
         ++scene.rearranged;
     }

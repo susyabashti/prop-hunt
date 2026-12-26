@@ -12,7 +12,7 @@ Slots::Slots(Scene& scene, int most, PuppetKind kind, bool shadows) : first_(sce
     scene.instances.resize(first_ + size_t(most), empty);
 }
 
-void Slots::add(Scene& scene, uint32_t mesh, uint32_t material, const float4x4& place) {
+void Slots::add(Scene& scene, uint32_t mesh, uint32_t material, const float4x4& place, float there) {
     if (next_ == most_) return;
     Instance& i = scene.instances[first_ + size_t(next_++)];
     if (!i.shown || i.mesh != mesh || i.material != material) {
@@ -23,6 +23,7 @@ void Slots::add(Scene& scene, uint32_t mesh, uint32_t material, const float4x4& 
         changed_ = true;
     }
     i.transform = place;
+    i.fade = there;
 }
 
 void Slots::finish(Scene& scene) {
