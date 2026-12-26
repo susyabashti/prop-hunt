@@ -94,7 +94,7 @@ Asked for by Eran on 2026-12-26 for the Glock-18 and the Radian Model 1.
 
 ### B. *CS2*-Level Gunplay & Viewmodel Polish
 * **Dedicated First-Person Inspect (`F` / D-Pad):** Every weapon and melee tool features bespoke, fluid **inspect animations**—tilting the receiver into the sunlight, spinning the blade/hammer, pulling back slightly on the bolt/slide, and letting **light roll dynamically across metallic engravings and painted art**.
-* **Show inspection:** Pressing inspect twice opens the weapon up the way the real one comes apart: the M4A1-S swings open at its front pin, shows its inside, and has its bolt drawn and let home. A shot, a reload or a step cuts it short. An empty weapon is only turned over.
+* **Show inspection:** An extra beside the usual inspection. Pressing inspect twice opens the weapon up the way the real one comes apart, handled rough and fast, like a soldier does: the M4A1-S is broken open at its front pin, shows its inside, and has its bolt yanked back and slammed home. A shot, a reload or a step cuts it short. An empty weapon is only turned over.
 * **Dynamic Lighting on Viewmodels:** First-person weapons react seamlessly to world lighting—stepping from a shaded alley into golden-hour sunlight flashes crisp specular highlights across the barrel, polymer grain, and painted decals.
 * **Tactile Feedback Loop:**
   * **Muzzle Flash & Smoke:** Brief, punchy stylized muzzle bloom paired with curling wisps of translucent gunsmoke rising from the barrel after sustained bursts.
