@@ -63,8 +63,9 @@ inline float3 stage_mirrored(float3 direction, float roughness, texture2d_array<
 
 // What the camera sees at one point, as a display shows it.
 inline float3 stage_seen(StageVertex in, bool front, constant GpuMaterial& m, constant GpuStage& g, StageTextures t) {
-    // Everything is drawn from both sides, because clothes show their inside.
-    if (!front) in.normal = -in.normal;
+    // Everything is drawn from both sides, because clothes show their inside. Hair keeps its direction, or strands seen
+    // from behind would be dark.
+    if (!front && m.image_use.z <= 0) in.normal = -in.normal;
     const float3 view = normalize(g.eye.xyz - in.world), smooth_normal = unit_or(in.normal, view);
     float3 n = smooth_normal, base = m.base_metallic.xyz, glow = m.emissive_alpha.xyz;
     float metallic = m.base_metallic.w, roughness = m.rough_coat.x, crevice = 1, coat = m.rough_coat.y, coat_roughness = m.rough_coat.z;
@@ -131,7 +132,7 @@ fragment float4 stage_hole_fragment(StageVertex in [[stage_in]], bool front [[fr
                                     StageTextures t) {
     const float opacity = stage_opacity(in.uv, m, t.colour);
     const float covered = saturate((opacity - m.image_use.z) / max(fwidth(opacity), 1e-4f) + 0.5f);
-    if (covered <= 0) discard_fragment();
+    if (covered <= 0 || (!front && m.pattern.w > 0)) discard_fragment();  // As in a match: some hair is only there from its front.
     return float4(stage_seen(in, front, m, g, t), covered);
 }
 
