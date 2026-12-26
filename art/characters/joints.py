@@ -616,7 +616,10 @@ def rework(path, out=None):
         parts.append((v, n, W, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), "targets" not in p, g["materials"][p["material"]]["name"].endswith(("-head", "-skin"))))
     tidy = tucked(parts, names, P0, how.get("tuck", 0.004))
     hidden = unseen([(*q, *r[4:]) for q, r in zip(tidy, parts)], P0)
-    for p, F, (gone, _) in zip(some, [q[3] for q in parts], hidden):
+    low = np.array([n.endswith(("_l", "_r")) and n.startswith(("lowerarm", "forearm", "wrist", "hand")) for n in names + NAMES])
+    for p, F, q, (gone, _) in zip(some, [q[3] for q in parts], parts, hidden):
+        if how.get("wrapped") and q[5]:  # Gloves reach into long sleeves, so no skin of the forearm is ever seen. In a sharp fold it would be.
+            gone = gone | (q[2][:, low].sum(1) > 0.5)[F].any(1)
         if gone.any():
             p["indices"] = put(F[~gone].astype(np.uint32 if F.max() > 65535 else np.uint16).ravel(), "SCALAR", 34963)
     for p, (_, _, W, _), (_, v) in zip(some, tidy, hidden):
