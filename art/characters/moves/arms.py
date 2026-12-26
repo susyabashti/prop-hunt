@@ -294,7 +294,7 @@ class Weapon:
         off = {n: np.degrees(np.linalg.norm(spin(D[n] @ D0[n].T))) for n in D}
         k = np.exp(-(off["hand_l"] / 18) ** 2 - (np.mean([a for n, a in off.items() if n != "hand_l"]) / 25) ** 2)
         wrist, D = wrist + k * (wrist1 - wrist0), {n: part_way(np.eye(3), D1[n] @ D0[n].T, k) @ d for n, d in D.items()}
-        return self.gripping(clip, t, wrist, D) if self.high else (wrist, D)
+        return self.gripping(clip, t, wrist, D) if self.high and clip.startswith("reload") else (wrist, D)
 
     def gripping(self, clip, t, wrist, D):
         """The hand of a clip that brings a new magazine: as long as it grips that as it did when it took it, it is this Hunter's own hand that is closed on it."""
@@ -807,23 +807,48 @@ class Weapon:
         """A magazine or shell in a reload, which is `seen` in the first-person view at the times `fine`. In the hand it goes where the hand goes, and let go of it falls straight down. A shell is not seen before it is in the hand."""
         # Both views agree on where down is, and the first-person one looks along -Z.
         view = lambda j: (lambda V, at: (V @ seen[j][0], V @ seen[j][1] + at))(*self.h.weapon(clip, fine[j]))
-        out, last = [], None
-        for t, P in zip(times, poses):
+        drop = next((e["time"] for e in self.h.clips[clip][1].get("events", []) if e["name"] == "magazine-drop"), None) if self.high else None
+        out, last, flight = [], None, None
+        for i, (t, P) in enumerate(zip(times, poses)):
             j, W, o = int(np.argmin(np.abs(fine - t))), P.D["weapon"], P.weapon
             R, p = seen[j]
             if held[j]:
                 q, d = P.led or HOME
                 R, p = q @ R, q @ p + d
+                flight, drop = None, drop if drop is None or t < drop else np.inf  # The next one is in the hand.
             elif "shell" in self.h.at:
                 R, p = seen[j] if held[:j].any() else HOME
-            elif np.linalg.norm(p) > 0.10:  # Until then it slides down its well.
+            elif flight:
+                R, p = flight(t, j)
+                R, p = W.T @ R, W.T @ (p - o)
+            elif np.linalg.norm(p) > 0.10 and drop is None:  # Until then it slides down its well.
                 (R0, p0), (R1, p1), (Rl, pl) = view(last), view(j), before
                 R, p = W.T @ BEHIND @ R1 @ R0.T @ BEHIND.T @ Rl, W.T @ (pl + BEHIND @ (p1 - p0) - o)
                 out.append((R, p))
                 continue
+            elif drop is not None and t >= drop - 1e-6 and i and not flight:
+                flight = self.flight(clip, fine, seen, view, j, t, (W, o, R, p), (poses[i - 1].D["weapon"], poses[i - 1].weapon, times[i - 1]))
             last, before = j, (W @ R, W @ p + o)
             out.append((R, p))
         return out
+
+    def flight(self, clip, fine, seen, view, j, t0, now, then):
+        """Turn and place of an old magazine at a time after t0, when nothing holds it any more. It keeps the speed it had with this weapon, which moves and is tilted
+        in its own way here, and takes along what the first-person view gives it on top: the push out of the well, or the flick."""
+        (W, o, R, p), (W0, o0, t), G = now, then, UP * 9.81
+        V, v = self.h.weapon(clip, fine[j])
+        Q, step = W @ (BEHIND @ V).T, 2
+        V0, v0 = self.h.weapon(clip, fine[j - step])
+        dt = fine[j] - fine[j - step]
+        after = (view(j + step)[1] - view(j)[1]) / (fine[j + step] - fine[j]) + G * (fine[j + step] - fine[j]) / 2
+        push = BEHIND @ (after - ((V - V0) @ seen[j][1] + v - v0) / dt)
+        speed = ((W - W0) @ p + o - o0) / (t0 - t) + Q @ push
+        Rj = view(j)[0]
+
+        def at(t, k):
+            s = t - t0
+            return Q @ BEHIND @ view(k)[0] @ Rj.T @ BEHIND.T @ Q.T @ W @ R, W @ p + o + speed * s - G * s * s / 2
+        return at
 
     def draw(self, t, seconds):
         """Up from the hip, ready after `seconds`."""
