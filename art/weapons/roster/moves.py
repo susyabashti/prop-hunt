@@ -383,6 +383,7 @@ def wider(clips, **more):
 
 MOVES = {"mallet": mallet(), "karambit": karambit(), "desert-eagle": deagle(), "remington-870": r870(), "mp5": mp5(), "ak-47": ak47(), "m4a1-s": m4a1s(),
          # the same rifle underneath, so the same handling: its own magazine and trigger
-         "radian-model-1": {**wider(m4a1s("radian-model-1", (0, 90, -42), (0, 138, -105)), support=(6, -20, -20), magazine=(20, -4, 6)), **fire_modes()}}
+         "radian-model-1": {**wider(m4a1s("radian-model-1", (0, 90, -42), (0, 138, -105)), support=(6, -20, -20), magazine=(20, -4, 6)),
+                            **wider(fast.radian("radian-model-1", (0, 90, -42)), support=(6, -20, -20), magazine=(20, -4, 6)), **fire_modes()}}
 for name, moves in MOVES.items():
     moves.update(running(name, "support" if "reload" in moves else None))

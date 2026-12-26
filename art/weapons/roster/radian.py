@@ -504,6 +504,8 @@ def radian():
     w.sockets = dict(grip=(g.x(345), g.y(610), 0), support=(575.0, 0, 0), muzzle=(852.6, 0, 0), eject=(378.0, 5.0, 15), magazine=(384.0, -100.0, 0),
                      sight=(330.0, 42.0, 0), charge=(248.0, 23.0, 0), trigger=(r.x(792), r.y(800), 0), catch=(l.x(502), l.y(112), -15), pivot=(fx, fy, 0),
                      # the lever's axle, and where the right thumb finds the left paddle on single and on automatic
-                     selector=(ax_, ay_, 0))
+                     selector=(ax_, ay_, 0),
+                     # the bolt release on the right, over the magazine button, where the trigger finger reaches it
+                     paddle=(r.x(890), r.y(466), 15.5))
     w.sockets.update({"lever": (ax_, ay_ - 15.0, -16.5), "lever-auto": (ax_ + 8.0, ay_ - 11.0, -16.5)})
     return w
