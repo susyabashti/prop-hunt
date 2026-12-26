@@ -161,19 +161,19 @@
     },
     "furniture": {
      "kind": "polymer",
-     "colour": "#172630"
+     "colour": "#3b434b"
     },
     "magazine": {
      "kind": "polymer",
-     "colour": "#172630"
+     "colour": "#373f47"
     },
     "grip": {
      "kind": "polymer",
-     "colour": "#172630"
+     "colour": "#39414a"
     },
     "steel": {
-     "kind": "phosphate",
-     "colour": "#232b35"
+     "kind": "anodized",
+     "colour": "#3a3b3e"
     },
     "dark": {
      "kind": "dark",
@@ -189,7 +189,7 @@
     },
     "copper": {
      "kind": "anodized",
-     "colour": "#a2abb8"
+     "colour": "#737d8a"
     }
    },
    "art": {
@@ -206,12 +206,12 @@
    "rear": -240,
    "hasMuzzle": true,
    "middle": [
-    -0.88,
+    0.0,
     107.94,
     0.0
    ],
    "size": [
-    58.42,
+    61.4,
     215.88,
     852.02
    ]
