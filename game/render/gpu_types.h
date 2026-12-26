@@ -128,7 +128,7 @@ struct GpuFrame {
     float4 sky_haze;
     float4 lamp_power[PH_MAX_LIGHTS / 4];  // How bright each lamp is just now, four to a row.
     float4 rim_direction;      // Edge light on Hunters, always from behind them.
-    float4 rim_colour;
+    float4 rim_colour;         // w how much weaker a light has to be to look as in the open, now that the eye has adjusted
     float4 gi_origin_spacing;  // xyz corner of the light grid, w spacing in metres
     float4 gi_size;            // xyz number of points
     float4 reflection_centre;  // xyz, w average brightness at that point

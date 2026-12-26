@@ -45,10 +45,12 @@ add_library(game STATIC
   play/hunters.cpp
   play/jolts.cpp
   play/match_scene.cpp
+  play/on_stage.cpp
   play/pieces.cpp
   play/rehearsal.cpp
   play/session.cpp
   play/stand_ins.cpp
+  play/weapon_stage.cpp
   play/weapon_view.cpp
   render/billow.cpp
   render/detail.cpp

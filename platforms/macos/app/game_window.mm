@@ -128,8 +128,8 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
 - (void)otherMouseDragged:(NSEvent*)event { [self travel:event]; }
 - (void)scrollWheel:(NSEvent*)event {
     if (!_tell) return;
-    const float y = float(event.scrollingDeltaY) * (event.hasPreciseScrollingDeltas ? 1.f : 12.f);
-    if (_menus) return _tell({.what = InputEvent::What::kScroll, .by = {float(event.scrollingDeltaX), y}});
+    const float step = event.hasPreciseScrollingDeltas ? 1.f : 12.f, y = float(event.scrollingDeltaY) * step;
+    if (_menus) return _tell({.what = InputEvent::What::kScroll, .by = {float(event.scrollingDeltaX) * step, y}});
     if (event.momentumPhase != NSEventPhaseNone) return;  // Coasting on a trackpad would keep switching weapons.
     if (event.phase == NSEventPhaseBegan) _wheel = 0;
     _wheel += y;

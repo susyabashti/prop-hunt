@@ -26,7 +26,7 @@ Intel Mac and once on Apple silicon. It takes about 10 minutes.
   processor. On a real Mac, `finish_painter_test SHADERS CONTENT --match` also says how long the paintings of a match
   take and how much memory they use.
 - The Intel machine only compiles the Mac app and runs the shared tests. It leaves out `mac_input`, `mac_play`,
-  `mac_light`, `mac_plaza`, `mac_settings`, `mac_shaders`, `mac_finishes` and `mac_hunters`.
+  `mac_light`, `mac_plaza`, `mac_settings`, `mac_shaders`, `mac_finishes`, `mac_hunters` and `mac_skins`.
 - **"Cancelled" on Apple silicon is not a failure of your code.** GitHub is short of those machines and drops
   a job that found none within 15 minutes. Re-run it if you changed how the Mac app draws or behaves. Otherwise a
   pass on Intel is enough.

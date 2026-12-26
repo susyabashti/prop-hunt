@@ -35,7 +35,7 @@ std::unique_ptr<InterfaceHost> InterfaceHost::create(id<MTLDevice> device, MTLPi
     if (h->drawing_->load_picture(kHunterFaces, [made URLByAppendingPathComponent:@"faces.png"]) && h->drawing_->load_picture(kHunterGloves, [made URLByAppendingPathComponent:@"gloves.png"]))
         h->interface_->hunter_pictures = int(h->interface_->hunter_kinds.size());
     if (!h->hunter_renderer_.start(device, shaders, [bundle.resourceURL URLByAppendingPathComponent:@"packed-pictures"], error)) return nullptr;
-    h->hunter_show_ = std::make_unique<HunterShow>(content, [r = &h->hunter_renderer_](const HunterStage& stage, const std::atomic<bool>& stop, std::string& e) { return r->prepare(stage, stop, e); });
+    h->hunter_show_ = std::make_unique<HunterShow>(content, [r = &h->hunter_renderer_](const OnStage& stage, const std::atomic<bool>& stop, std::string& e) { return r->prepare(stage, stop, e); });
     h->drawing_->draw_pictures = [host = h.get()](id<MTLCommandBuffer> commands, uint32_t slot) { host->draw_hunter(commands, slot); };
     h->computer_ = [device.name stringByReplacingOccurrencesOfString:@"Apple " withString:@""].UTF8String;
     h->set_display(int(NSScreen.mainScreen.maximumFramesPerSecond), NSScreen.mainScreen.maximumPotentialExtendedDynamicRangeColorComponentValue > 1);

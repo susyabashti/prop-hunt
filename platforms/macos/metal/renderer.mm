@@ -200,6 +200,7 @@ public:
             if (const float share = scene.daylight.weight(Phase(i))) around += share * stored_[i].map.at(pose.position);
         const float eye = eye_.adjust(around, f.open_average.w, pose.position, passed);
         f.post.x *= eye;
+        f.rim_colour.w = 1 / eye;
         // A flash is as bright on the screen in a dark room as in the open, and a shot right at a wall lights it no more
         // than the sun would. Otherwise each shot indoors would fill the screen with white.
         for (GpuFlash& flash : f.flashes) flash.colour = float4(flash.colour.xyz(), flash.colour.w * 0.6f * luminance(f.sun_colour.xyz())) / eye;

@@ -21,6 +21,15 @@ StageView picker_view(const Interface::OnShow& on_show, float head) {
     return v;
 }
 
+WeaponStageView weapon_view(const Interface::OnShow& on_show, float3 size) {
+    constexpr float kCloser = 1.35f;
+    const Rect &all = on_show.screen, &room = on_show.room;
+    const float points = min(room.w / size.z, room.h / size.y) * (1 + kCloser * on_show.near);  // For each metre.
+    const float2 middle = room.centre();
+    return {on_show.turned, on_show.tilted, on_show.light, (all.x - middle.x) / points, (all.right() - middle.x) / points,
+            (middle.y - all.bottom()) / points, (middle.y - all.y) / points};
+}
+
 StageView portrait_view(float head) {
     constexpr float kWide = 374;
     StageView v = picker_view({.hunter = 0, .turned = -9, .near = 0.74f, .screen = {510, 70, kWide, kWide * kHunterFaceSize.y / kHunterFaceSize.x}}, head);
@@ -31,8 +40,9 @@ StageView portrait_view(float head) {
 void HunterShow::load(const Interface& ui, const Wanted& what) {
     loading_ = std::make_unique<Loading>();
     loading_->what = what;
-    loading_->thread = std::thread([this, l = loading_.get(), kind = ui.hunter_kinds[size_t(what.hunter)]] {
-        l->stage = HunterStage::load(content_, kind, l->what.weapon, l->what.finish, l->error);
+    loading_->thread = std::thread([this, l = loading_.get(), kind = what.hunter < 0 ? HunterKind() : ui.hunter_kinds[size_t(what.hunter)]] {
+        if (l->what.hunter < 0) l->stage = WeaponStage::load(content_, l->what.weapon, l->what.finish, l->error);
+        else l->stage = HunterStage::load(content_, kind, l->what.weapon, l->what.finish, l->error);
         if (l->stage && !l->stop) l->prepared = prepare_(*l->stage, l->stop, l->error);
         l->done = true;
     });
@@ -53,27 +63,27 @@ void HunterShow::let_go() {
 
 void HunterShow::update(Interface& ui, float seconds) {
     Interface::OnShow on_show = ui.on_show();
-    if (on_show.hunter < 0) {
+    if (!on_show.anything()) {
         // Whatever is still loading is told to stop at once, and left to do so in its own time.
         if (loading_) loading_->stop = true;
         if (!loading_ || loading_->done) let_go();
         now_ = {};
-        ui.hunter_shown = 0;
+        ui.hunter_shown = 0, ui.hunter_waits = false;
         return;
     }
-    const int weapon = ui.profile.loadout.weapon[0], finish = ui.profile.finish[weapon];
-    Wanted wanted{on_show.hunter, weapon, {}};
-    if (finish >= 0) wanted.finish = {.id = finish_table()[size_t(finish)].id, .wear = ui.profile.wear[weapon]};
+    const Wanted wanted{on_show.hunter, on_show.weapon, on_show.finish};
 
     if (loading_ && !(loading_->what == wanted)) loading_->stop = true;
-    if (loading_ && loading_->done && (loading_->stop || !stage_ || fade_ == 0)) {
+    // The same weapon stays while its next finish is painted, and then simply has it.
+    const bool repainted = stage_ && shown_.hunter < 0 && wanted.hunter < 0 && shown_.weapon == wanted.weapon;
+    if (loading_ && loading_->done && (loading_->stop || !stage_ || fade_ == 0 || repainted)) {
         loading_->thread.join();
         const std::unique_ptr<Loading> ready = std::move(loading_);
         if (ready->stop) {
             // Someone else is wanted by now.
         } else if (!ready->prepared) {
             failed_ = wanted;
-            ui.notify(ready->error.empty() ? "This Hunter could not be shown" : ready->error);
+            ui.notify(!ready->error.empty() ? ready->error : wanted.hunter < 0 ? "This weapon could not be shown" : "This Hunter could not be shown");
         } else {
             now_ = {ready->stage.get(), ready->prepared, {}};
             stage_ = std::move(ready->stage);
@@ -86,17 +96,25 @@ void HunterShow::update(Interface& ui, float seconds) {
     if (!loading_ && !(shown_ == wanted) && !(failed_ == wanted)) load(ui, wanted);
 
     if (stage_) {
-        fade_ = shown_ == wanted ? min(1.f, fade_ + seconds / kFadeIn) : max(0.f, fade_ - seconds / kFadeOut);
+        const bool stays = shown_ == wanted || (repainted && !(failed_ == wanted));
+        fade_ = stays ? min(1.f, fade_ + seconds / kFadeIn) : max(0.f, fade_ - seconds / kFadeOut);
         stage_->advance(seconds);
-        if (shown_ == wanted) turned_ = on_show.turned;
-        on_show.turned = turned_;  // Those who leave do not turn back first.
-        now_.light = stage_->show(picker_view(on_show, stage_->head()));
+        if (stays) view_ = on_show;  // What leaves does not turn back first.
+        view_.screen = on_show.screen;
+        if (shown_.hunter < 0) {
+            auto& weapon = static_cast<WeaponStage&>(*stage_);
+            now_.light = weapon.show(weapon_view(view_, weapon.size()));
+        } else {
+            auto& hunter = static_cast<HunterStage&>(*stage_);
+            now_.light = hunter.show(picker_view(view_, hunter.head()));
+        }
     }
     ui.hunter_shown = failed_ == wanted ? -1 : fade_;
+    ui.hunter_waits = !(shown_ == wanted) && !(failed_ == wanted);
 }
 
 void HunterShow::settle(Interface& ui) {
-    for (update(ui, 0); ui.on_show().hunter >= 0 && (loading_ || (ui.hunter_shown >= 0 && ui.hunter_shown < 1)); update(ui, kFadeIn))
+    for (update(ui, 0); ui.on_show().anything() && (loading_ || (ui.hunter_shown >= 0 && ui.hunter_shown < 1)); update(ui, kFadeIn))
         while (loading_ && !loading_->done) std::this_thread::sleep_for(std::chrono::milliseconds(2));
 }
 
