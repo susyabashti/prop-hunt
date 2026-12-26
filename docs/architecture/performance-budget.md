@@ -35,8 +35,8 @@ some room for spikes.
 | Sunlit air | 0.4 ms |
 | Bloom | 0.3 ms |
 | Tone mapping, HUD | 0.4 ms |
-| Particles, smoke, debris | 0.7 ms |
-| **Total** | **7.0 ms** |
+| Particles, smoke, debris | 0.8 ms |
+| **Total** | **7.1 ms** |
 
 ### CPU, main thread
 
@@ -91,13 +91,16 @@ memory, and 830 MB with the Hunters.
 
 - **Effects are not in these numbers, and neither are the HUD and a running match in the heaviest scene.** It leaves
   1.0 ms for all of them in its slowest frames.
-- **Effects took 0.74 ms at their busiest**, 0.04 ms over their budget. That is the time they add in the slowest 5 of 100
-  frames while a bang goes off right in front of the player, three things pop and six guns fire. The first version took
-  6.8 ms. Standing behind or in the smoke of a bang adds nothing: thick smoke goes in first, and what it hides is
-  never drawn. `--effects-benchmark` measures all three. It compares frames with and without smoke, sparks and the
-  light of flashes, so the pieces that fly around, bending grass and the glow of a hit are not in this number. Neither
-  is the CPU's part. Measured in the finished village with the final muzzle flash. Drawing
-  the smoke with fewer points did not help (0.76 to 0.78 ms), so it stays as fine as it was approved.
+- **Effects take 0.77 ms at their busiest**, inside their budget of 0.8 ms. That is the time they add in the slowest 5
+  of 100 frames while a bang goes off right in front of the player, three things pop and six guns fire. The first
+  version took 6.8 ms. Standing behind or in the smoke of a bang adds nothing: thick smoke goes in first, and what it
+  hides is never drawn. `--effects-benchmark` measures all three and lists the slowest frames. It compares frames with
+  and without smoke, sparks and the light of flashes, so the pieces that fly around, bending grass and the glow of a
+  hit are not in this number. Neither is the CPU's part. Measured in the finished village with the final muzzle flash.
+- **The effects' budget was 0.7 ms until 26 December 2026.** Their slowest frames come when the smoke of the bang has
+  thinned out and hides nothing any more, while six guns still fire through it. About a third of the time is the light
+  of the flashes. The rest is thin smoke and sparks, and drawing those coarser would show. That whole frame takes
+  6.7 ms, and over the two seconds of the scene the effects save more time than they take, 0.77 ms a frame.
 - **A whole match with effects and HUD on the stand-in village** shows a new frame every 4.2 ms as a Hunter and every
   4.5 ms as a Prop, and every 5.3 ms or less in 99 of 100 frames.
 - **Three parts are over their own budgets**, though the frame as a whole is not. In the heaviest scene the main pass

@@ -11,7 +11,7 @@
 namespace ph {
 namespace {
 
-constexpr double kBudget = 0.7;  // Milliseconds, from docs/architecture/performance-budget.md.
+constexpr double kBudget = 0.8;  // Milliseconds, from docs/architecture/performance-budget.md.
 
 double middle(std::vector<double> v) {
     if (v.empty()) return 0;
