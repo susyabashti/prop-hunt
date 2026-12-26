@@ -64,7 +64,10 @@ std::vector<Credit> read_credits(const std::string& content, std::string& error)
     if (file.empty() || !Json::parse(file, list, error)) return credits;
     for (const Json& e : list["entries"].items) {
         Credit c{e["group"].text, e["name"].text, e["by"].text, e["use"].text, e["licence"].text, e["short"].text, e["url"].text, {}};
-        if (e["text"]) c.text = paragraphs(read(e["text"].text));
+        if (e["text"]) {
+            c.text = paragraphs(read(e["text"].text));
+            if (e["about"]) c.text.insert(c.text.begin(), e["about"].text);  // What we made of it, which some licences want to be told.
+        }
         else c.text = {e["about"].text, "We name them because they earned it."};
         credits.push_back(std::move(c));
     }

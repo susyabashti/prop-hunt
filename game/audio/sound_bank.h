@@ -24,6 +24,7 @@ struct Sound {
     float gain = 1;
     Reach reach;
     float pitch = 0;                 // Each time a little different: 0.04 is up to 4% higher or lower.
+    float lead = 0;                  // Seconds from its start to the moment that matters: the magazine that clicks into place.
     int priority = 5;                // 0 to 10. When too much plays at once, the lowest goes first.
     bool loop = false;
     bool placed = true;              // False for music, menus and what happens to you.

@@ -105,6 +105,13 @@ Sound2 hear_at(const SoundClip& clip, float3 at, float blocked = 0, bool speaker
     return render(m, clip.seconds());
 }
 
+// How often it crosses the middle in a second, which rises with the pitch.
+float crossings(const Sound2& s) {
+    int n = 0;
+    for (size_t i = 2; i < s.size(); i += 2) n += (s[i] > 0) != (s[i - 2] > 0);
+    return float(n) * kSampleRate / float(s.size() / 2);
+}
+
 // ------------------------------------------------------------ The mixer
 
 void test_mixer() {
@@ -439,6 +446,43 @@ void test_maps() {
     CHECK(maps > 0 && kept > 0, "%d maps with %d sounds", maps, kept);
 }
 
+// Something that moves, sounds on until it is over, and turns into another sound on the way.
+void test_lasting() {
+    GameAudio audio;
+    fill(audio);
+    const float frame = 1.f / 60;
+    Voices& voices = audio.voices();
+    const auto moving = [&](const char* id, float3 from, float3 step, int frames, bool own, How how) {
+        Sound2 heard;
+        for (int i = 0; i < frames; ++i) {
+            voices.listen({{}, 0, 0}, nullptr, frame);
+            if (id) voices.go_on(3, id, from + step * float(i), own, how);
+            const Sound2 now = render(audio.mixer(), frame);
+            heard.insert(heard.end(), now.begin(), now.end());
+        }
+        return heard;
+    };
+    // Past the listener, from the left to the right.
+    const Sound2 past = moving("places/gears", {-6, 0, -2}, {12.f / 90, 0, 0}, 90, false, {});
+    CHECK(voices.in_the_world() == 1, "%d voices for one sound", voices.in_the_world());
+    CHECK(level(past, 0, 0.2f, 0.5f) > level(past, 1, 0.2f, 0.5f) + 3 && level(past, 1, 1.2f, 1.5f) > level(past, 0, 1.2f, 1.5f) + 3, "it stays where it began: left %.1f and %.1f, right %.1f and %.1f dB",
+          level(past, 0, 0.2f, 0.5f), level(past, 0, 1.2f, 1.5f), level(past, 1, 0.2f, 0.5f), level(past, 1, 1.2f, 1.5f));
+    // Into another one without a gap.
+    const Sound2 wood = moving("places/fountain", {6, 0, -2}, {}, 40, false, {});
+    CHECK(both(wood, 0.03f, 0.10f) > both(wood, 0.3f, 0.6f) - 9, "a gap between two sounds: %.1f after %.1f dB", both(wood, 0.03f, 0.10f), both(wood, 0.3f, 0.6f));
+    CHECK(voices.in_the_world() == 1, "%d voices after the change", voices.in_the_world());
+    // Nobody says that it is over. It just is.
+    const Sound2 after = moving(nullptr, {}, {}, 30, false, {});
+    CHECK(both(after, 0.16f, 0.2f) < both(after, 0, 0.02f) - 18 && both(after, 0.4f) < -90 && voices.in_the_world() == 0, "it goes on for %d voices at %.1f dB, and then %.1f", voices.in_the_world(), both(after, 0.16f, 0.2f), both(after, 0.4f));
+
+    // Your own: slower is quieter and lower.
+    const Sound2 fast = moving("places/gears", {}, {}, 60, true, {}), slow = moving("places/gears", {}, {}, 60, true, {.db = -8, .pitch = 0.7f});
+    CHECK(both(fast, 0.3f) > -40 && both(slow, 0.3f) < both(fast, 0.3f) - 5, "fast %.1f dB, slow %.1f dB", both(fast, 0.3f), both(slow, 0.3f));
+    CHECK(crossings(slow) < 0.88f * crossings(fast), "it does not get lower: %.0f and %.0f", crossings(fast), crossings(slow));
+    voices.silence(0.1f);
+    CHECK(both(moving(nullptr, {}, {}, 30, true, {}), 0.4f) < -90, "it goes on after the match");
+}
+
 // The game never waits for the sounds, and still has to notice that some are missing.
 void test_missing() {
     const std::filesystem::path folder = std::filesystem::temp_directory_path() / "prop-hunt-no-sounds";
@@ -592,6 +636,30 @@ void test_match_sounds() {
     }
     CHECK(heard > 10 && heard < 60, "%d knocks in a second", heard);
     for (int i = 0; i < 90; ++i) s.frame();
+
+    // An old magazine that falls: a clack, and fainter ones as it comes to rest.
+    const auto land = [&](float speed) {
+        if (speed > 0) s.audio.match().magazine_lands({1, 0, -2}, speed, 400);
+        Sound2 clack = s.frame();
+        for (int i = 0; i < 20; ++i) {
+            const Sound2 more = s.frame();
+            clack.insert(clack.end(), more.begin(), more.end());
+        }
+        return both(clack);
+    };
+    const auto all_but_weapons = [&](float level) {
+        for (const Bus bus : {Bus::kMusic, Bus::kPlaces, Bus::kWorld}) s.audio.mixer().set_bus(bus, level);
+    };
+    all_but_weapons(0);
+    for (int i = 0; i < 30; ++i) s.frame();
+    const float hard = land(4), faint = land(0.8f), without = land(0);
+    CHECK(hard > -60 && hard > without + 15 && hard > faint + 8, "a magazine lands at %.1f dB and settles at %.1f dB, over %.1f dB", hard, faint, without);
+    for (int i = 0; i < 60; ++i) s.frame();
+    const int others = voices.in_the_world();
+    s.audio.match().magazine_lands({1, 0, -2}, 4, 400), s.frame();
+    CHECK(voices.in_the_world() == others + 1, "%d sounds for a magazine", voices.in_the_world() - others);
+    all_but_weapons(1);
+    for (int i = 0; i < 60; ++i) s.frame();
 
     // Any event, with anything in it, is survived.
     uint32_t r = 7;
@@ -748,7 +816,7 @@ int main(int argc, char** argv) {
     const std::string part = argc > 1 ? argv[1] : "";
     if (argc > 2) content = argv[2];
     if (part.empty() || part == "mixer") test_mixer(), test_threads(), test_directions(), test_walls(), test_rooms();
-    if (part.empty() || part == "sounds") test_list(), test_maps(), test_missing(), test_music(), test_settings(), test_menus();
+    if (part.empty() || part == "sounds") test_list(), test_maps(), test_lasting(), test_missing(), test_music(), test_settings(), test_menus();
     if (part.empty() || part == "match") test_match_sounds(), test_practice();
     return report();
 }

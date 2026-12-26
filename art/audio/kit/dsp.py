@@ -205,6 +205,11 @@ def drive(x, amount):
     return np.tanh(x * amount) / np.tanh(amount)
 
 
+def onset(x, share=0.25):
+    """Where a sound begins."""
+    return int(np.argmax(np.abs(x) > peak(x) * share))
+
+
 def follow(x, attack, release):
     """How loud the signal is from moment to moment."""
     m = np.abs(x) if x.ndim == 1 else np.abs(x).max(1)
@@ -285,11 +290,11 @@ def loudness_overall(x):
     return float(-0.691 + 10 * np.log10(p[-0.691 + 10 * np.log10(p) > gate].mean()))
 
 
-def finish(x, target, window=0.1, ceiling_db=-1.0, tail_db=-66, end=0.012):
+def finish(x, target, window=0.1, ceiling_db=-1.0, tail_db=-66, end=0.012, front=True):
     """Trims, sets the loudness, holds the peaks and fades out. The last step for every short sound."""
     level = np.abs(x) if x.ndim == 1 else np.abs(x).max(1)
     loud = np.where(level > level.max() * db(tail_db))[0]
-    x = x[max(loud[0] - 24, 0):loud[-1] + 1]
+    x = x[max(loud[0] - 24, 0) if front else 0:loud[-1] + 1]
     x = fade(x, 0.0004, min(end, len(x) / SR / 4))
     for _ in range(3):  # The limiter lowers loudness a little, so ask again.
         x = limit(x * db(target - loudness(x, window)), ceiling_db)

@@ -201,6 +201,10 @@ add_executable(match_sound ${PROJECT_SOURCE_DIR}/tools/match_sound.cpp)
 target_compile_definitions(match_sound PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
 target_link_libraries(match_sound PRIVATE game)
 
+add_executable(shooting_range ${PROJECT_SOURCE_DIR}/tools/shooting_range.cpp)
+target_compile_definitions(shooting_range PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
+target_link_libraries(shooting_range PRIVATE game)
+
 add_executable(map_check ${PROJECT_SOURCE_DIR}/tools/map_check.cpp)
 target_link_libraries(map_check PRIVATE game)
 add_executable(map_sample ${PROJECT_SOURCE_DIR}/tools/map_sample.cpp)

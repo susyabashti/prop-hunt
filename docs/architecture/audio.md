@@ -49,6 +49,13 @@ A zone in `map.json` names one of these in `sound`:
 An unknown name sounds like `plaza`. Lamps that flicker also burn audibly from close by. A map can put a
 `fountain`, `gears` or a `lantern` anywhere with its `sounds` list.
 
+## Sounds that last
+
+A place has loops that never stop, and `Voices::keep()` starts them once. What somebody does for a while,
+such as sliding, is a loop too, but nobody knows beforehand how long it takes. Call `Voices::go_on()` every
+frame with where they are and how fast. The loop begins with the first call, follows them, gets lower and
+quieter as asked, turns into another sound when the name changes, and fades out when the calls stop.
+
 ## Whistles
 
 All Props whistle at the same moment. The game spreads them a third of a second apart, in a random order,
@@ -128,9 +135,16 @@ ends 7 seconds after the last hit.
 (`near`, `far`, `falls`, `walls`), how much its pitch may change each time, and what gives way when more than
 64 play at once. The scripts that make the sounds write it. A sound whose file is missing is simply not heard.
 
+`lead` is how long after its start a sound lands: a magazine scrapes before it clicks. `Voices::play_or_wait` starts it
+that much earlier, so the times in `match_sounds.cpp` are the moments when things touch, as in the animations.
+
 ## Checking it without ears
 
 `audio_tests` measures levels, sides, walls, echoes and beats. `match_sound` plays a practice match and
 writes what the player would have heard to a `.wav` file:
 
     build/game/match_sound heard.wav hunter 120
+
+`shooting_range` fires every weapon outside, in a room and at a distance, and writes a `.wav` file for each:
+
+    build/game/shooting_range FOLDER content
