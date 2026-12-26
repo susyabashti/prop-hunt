@@ -121,6 +121,7 @@ def weight(p, style, seconds, more):
 # degrees round the weapon, metres along it and degrees across it; for `over` after it was turned to point back. right: how the right hand turns on the grip,
 # degrees round it and up. Found by a search over all Hunters for wrists and forearms that turn no further than real ones, elbows near a right angle and nothing
 # inside the chest.
+# clear: where the wood begins. Behind it the charging handle flies back with every shot, so the left hand stays in front, even with a straighter arm.
 HELD = {
     "mp5": dict(ready=((-18, 45, 15), (-0.013, -0.035, 0.040), (-8, 55)), lower=((-12, 4, 0), (18, -11)), aim=-15,
                 across=((-58, 75, -16), (-0.013, -0.002, 0.039), (23, 62), (-14, -20)),
@@ -130,7 +131,7 @@ HELD = {
                    under=(12, 0.016, 27), over=(215, -0.040, -62)),
     "ak-47": dict(ready=((-18, 45, 7), (-0.007, -0.024, 0.030), (-8, 55)), lower=((-12, 4, 0), (14, -13)), aim=-15,
                   across=((-57, 76, -15), (-0.017, 0.003, 0.039), (26, 66), (-12, -20)),
-                  under=(3, -0.013, 24), over=(203, -0.030, -67)),
+                  under=(3, -0.013, 24), over=(203, 0.0, -67), clear=0.045),
     "remington-870": dict(ready=((-18, 45, 15), (-0.003, -0.045, -0.008), (-8, 59)), lower=((-12, 4, 0), (11, -17)), aim=-15,
                           across=((-51, 81, 2), (-0.036, 0.020, 0.046), (27, 56), (5, -32)),
                           under=(-9, -0.022, 26), over=(193, 0.028, -66)),
@@ -192,9 +193,9 @@ class Weapon:
             for back in np.arange(0, 0.07, 0.01):  # Short arms take it further back.
                 loose = dict(l=self.moved(around, along - back, across, back=True), r=self.finger_off(*self.other["across"][3]))
                 P = self.across(hands=loose)
-                if np.linalg.norm(body.place(P, "hand_l") - body.place(P, "upperarm_l")) < 0.80 * sum(body.arm["l"]):
+                if np.linalg.norm(body.place(P, "hand_l") - body.place(P, "upperarm_l")) < (0.92 if "clear" in self.other else 0.80) * sum(body.arm["l"]):
                     break
-            self.over = clasp.closed(body, path, hold, loose, kind, self.forearms([self.across(hands=loose)]), trigger=False)
+            self.over = clasp.closed(body, path, hold, loose, kind, self.forearms([self.across(hands=loose)]), trigger=False, clear=self.other.get("clear"))
             loose = dict(l=self.drawn["l"], r=self.finger_off(*self.other["lower"][1]))
             self.calm = {**clasp.closed(body, path, hold, loose, kind, self.forearms([self.lowered(hands=loose)]), trigger=False), "l": self.hands["l"]}
             (at, D), off = self.hands["r"], self.calm["r"][1]
