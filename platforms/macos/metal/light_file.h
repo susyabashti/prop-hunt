@@ -15,7 +15,10 @@ namespace ph {
 
 constexpr int kReflectionLevels = 7;
 constexpr NSUInteger kReflectionSize = 256;
-constexpr uint32_t kBakeBounces = 4, kBakeBatches = PH_RAYS_BY_HAND ? 2 : 6, kBakeRays = 64;  // By hand it takes longer.
+constexpr uint32_t kBakeBounces = 4, kBakeRays = 64;
+// How many batches of rays each bounce gets. The last one is what the game shows, so it gets the most: the bounces
+// before it are averaged over once more, which evens them out. By hand it takes longer.
+constexpr uint32_t kEarlyBatches = PH_RAYS_BY_HAND ? 1 : 4, kLastBatches = PH_RAYS_BY_HAND ? 5 : 12;
 
 // Everything stored about the light around the scene at one time of day.
 struct StoredLight {

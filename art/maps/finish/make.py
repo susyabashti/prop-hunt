@@ -36,7 +36,7 @@ WALLS = dict(cream="#ead9b8", rose="#dfae96", ochre="#dfae74", apricot="#e8c294"
 TINTS = {"cobbles": (1.10, 1.03, .95), "cobbles:dark": (.80, .76, .74), "planks:dark": (.62, .52, .46), "planks:warm": (.95, .84, .74),
          "paving:warm": (1.04, .98, .90), "pier:warm": (1.10, 1.0, .88), "plaster:ice": (.62, .98, 1.16), "sand:wet": (.42, .45, .46), **{"plaster:" + k: linear(c) / PLASTER for k, c in WALLS.items()}}
 WHITES = {  # The kitchen's paint, enamel and cloth are drawn white and coloured here.
-    "enamel": dict(red="#c22d22", chilli="#a83a24", sun="#eeb530", sky="#5aa6c9", leaf="#2f7a3f", blue="#1f4f9e", cream="#f4eedd", sage="#a9bd9c", ice="#dff1f4", grey="#7c8285", night="#23262b", iron="#1c1b1b", clay="#c26a42", ember="#a85a1e"),
+    "enamel": dict(red="#c22d22", chilli="#a83a24", sun="#eeb530", sky="#5aa6c9", leaf="#2f7a3f", blue="#1f4f9e", cream="#f4eedd", sage="#a9bd9c", ice="#dff1f4", grey="#7c8285", night="#23262b", oven="#53616e", iron="#1c1b1b", clay="#c26a42", ember="#a85a1e"),
     "paint": dict(sun="#eec03c"),
     "weave": dict(blue="#2f58b4", red="#b8322a", sun="#e2a93b", sage="#9fb294", cream="#f1e8d2", velvet="#8e1c28", oxblood="#8f2a22", navy="#2f4f7a", rust="#a83a24", moss="#3f6b45", brick="#b3452c")}
 TINTS |= {f"{sheet}:{name}": linear(c) / .82 for sheet, row in WHITES.items() for name, c in row.items()}
@@ -46,6 +46,9 @@ TINTS |= {"plaster:brick dark": linear("#7c3d2d") / PLASTER, "plaster:brick pale
           "cherrywood:seam": (.36, .30, .28), "cherrywood:inside": (.70, .68, .66), "inox:brass": (1.35, .92, .36), "inox:copper": (1.30, .58, .36), "inox:dark": (.30, .30, .32), "inox:seam": (.25, .25, .27),
           "frost:snow": (3.2, 1.45, 1.35), "cardboard:white": (1.55, 1.85, 2.5), "cardboard:edge": (.78, .74, .70)}
 SHINY |= {"frost:snow": 1.4, "oakwood:raw": 1.7, "plaster:brick": 1.0}
+# How much of a metal these are. Pure metal shows only what it mirrors, and indoors the game's one picture for that is too
+# dark: whole walls of steel turn black. Half of it is lit like paint.
+METAL = {"inox": .5, "inox:dark": .5, "inox:seam": .5, "inox:brass": .8, "inox:copper": .8}
 PLAIN = {  # Colour, roughness, metal, and light given off.
     "glow": ("#ffcf86", .5, 0, ("#ffae4a", 5.0)), "pane": ("#2f4a63", .10, 0, None), "ember": ("#5a1e0c", .9, 0, ("#ff5a14", 3.0)), "flame": ("#ffb04a", .8, 0, ("#ff9430", 7.0)),
     "soot": ("#2b2522", .95, 0, None), "soil": ("#5b3f2c", .95, 0, None), "linen": ("#eee4cf", .9, 0, None), "crust": ("#c98a45", .75, 0, None), "cutwood": ("#d2a873", .85, 0, None),
@@ -66,7 +69,7 @@ def materials(g, sheets, used, wet):
         if sheet in SHEETS:
             files = [f"{sheets}/{sheet}-{what}.webp" for what in ("colour", "normal", "orm")]
             more = dict(alphaMode="MASK", alphaCutoff=CUTOUTS[sheet], doubleSided=True) if sheet in CUTOUTS else {}
-            out[name] = g.material(name, (*TINTS.get(name, (1, 1, 1)), 1), SHINY.get(name, 1), 1, files, **more)
+            out[name] = g.material(name, (*TINTS.get(name, (1, 1, 1)), 1), SHINY.get(name, 1), METAL.get(name, 1), files, **more)
         elif name == "puddle":
             out[name] = g.material(name, (1, 1, 1, puddles.HIDES), 1, 1, wet, alphaMode="BLEND")
         elif name == "fall":
