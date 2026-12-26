@@ -75,14 +75,15 @@ if(NOT can_draw)
   set(form_pictures)
 endif()
 
-add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/effects_pictures.mm app/game_window.mm app/hunter_pictures.mm app/input.mm app/interface_host.mm app/match_pictures.mm app/match_world.mm
-  app/offscreen.mm app/pad_rumble.mm app/settings_check.mm audio/microphone.mm audio/sound_output.mm audio/system_voice.mm metal/effects_renderer.mm metal/finish_painter.mm metal/hunter_renderer.mm metal/light_file.mm metal/motion.mm metal/pictures.mm metal/renderer.mm metal/scene_images.mm
+add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/chip_watch.mm app/effects_pictures.mm app/game_window.mm app/hunter_pictures.mm app/input.mm app/interface_host.mm app/match_pictures.mm app/match_world.mm
+  app/offscreen.mm app/pad_rumble.mm app/settings_check.mm audio/microphone.mm audio/sound_output.mm metal/effects_renderer.mm metal/finish_painter.mm metal/hunter_renderer.mm metal/light_file.mm metal/motion.mm metal/pictures.mm metal/renderer.mm metal/scene_images.mm
   metal/ui_renderer.mm metal/upscaling.mm ${metallib} ${UI_ATLAS} ${ui_pictures} ${form_pictures})
 target_sources(FistfulOfProps PRIVATE ${hand_library})  # Empty where the chip can trace rays.
+target_sources(FistfulOfProps PRIVATE audio/system_voice.mm)
 add_dependencies(FistfulOfProps ui_atlas_file)
 target_include_directories(FistfulOfProps PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(FistfulOfProps PRIVATE -fobjc-arc)
-target_link_libraries(FistfulOfProps PRIVATE game network "-framework AppKit" "-framework Metal" "-framework MetalFX" "-framework QuartzCore"
+target_link_libraries(FistfulOfProps PRIVATE game network "-framework AppKit" "-framework IOKit" "-framework Metal" "-framework MetalFX" "-framework QuartzCore"
   ate "-framework GameController" "-framework CoreHaptics" "-framework ImageIO" "-framework MetalKit" "-framework UniformTypeIdentifiers" "-framework AVFoundation" "-framework AVFAudio" "-framework AudioToolbox" "-framework CoreAudio")
 set_target_properties(FistfulOfProps PROPERTIES
   OUTPUT_NAME "A Fistful of Props"
