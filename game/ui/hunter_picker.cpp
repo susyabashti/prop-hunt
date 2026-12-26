@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "ui/interface.h"
+#include "ui/spoken.h"
 
 namespace ph {
 
@@ -164,6 +165,13 @@ void Interface::hunter_list() {
         const WidgetId id = Ui::id("hunter", i);
         const Press press = ui_.press(id, r, true, true, true);
         if (r.bottom() > window.y - kRoom && r.y < window.bottom() + kRoom) hunter_card(i, r.moved(0, ui_.calm ? 0 : press.raise * 0.6f), press, cards.picture);
+        if (ui_.wants_words(id)) {
+            const HunterKind& h = hunter_kinds[size_t(i)];
+            std::string more = h.line;
+            add_words(more, h.about), add_words(more, h.says);
+            if (!h.gloves.empty()) add_words(more, "Own gloves: " + h.gloves);
+            ui_.name(id, h.name, more), ui_.value(id, (h.id == profile.hunter ? "your Hunter, " : "") + place_of(i, count));
+        }
         if (press.step) look = (at.hunter + press.step + count) % count;
         else if (press.clicked || (ui_.focus() == id && i != at.hunter)) look = i;
     }
@@ -267,7 +275,9 @@ void Interface::hunter_details(const HunterKind& h) {
         profile.hunter = h.id;
         ui_.set_focus(Ui::id("hunter", picker_.hunter));
         ask(Request::What::kLoadoutChanged, 4);
+        if (!ui_.focus()) speak(h.name + " is your Hunter now", true);
     }
+    if (ui_.wants_words(choose)) ui_.name(choose, "Choose " + h.name);
 }
 
 }  // namespace ph

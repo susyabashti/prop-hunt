@@ -376,6 +376,7 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     MatchFlow& flow = *_interface->flow();
     Interface& ui = _interface->interface();
     ui.profile.maps = 1 << int(MapId::kVillage);
+    ui.settings.read_aloud = true;
     auto wait = [](float seconds, auto done) {
         const CFTimeInterval end = CACurrentMediaTime() + seconds;
         while (!done() && CACurrentMediaTime() < end) [NSRunLoop.mainRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.005]];
@@ -426,6 +427,8 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
         [self clickAt:{720, 592}];
         if (!wait(1, [&] { return ui.screen() == Screen::kMain && !flow.running(); })) return "leaving the match";
         rest(0.5f);
+        printf("%d lines were read aloud\n", self->_interface->lines_read());
+        if (SystemVoice::available() && self->_interface->lines_read() < 5) return "reading the menus aloud";
         return nullptr;
     };
     const char* stuck = play();

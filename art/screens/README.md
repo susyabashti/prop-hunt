@@ -184,7 +184,8 @@ long as the licence files beside them ship too.
 Text size, sounds shown on screen, three team colour sets, softer flashes, reduced motion, solid
 panels instead of smoke, hold or press once, and menus read aloud. Reduced motion removes springs,
 spreading rings and screen shake, and keeps fades. Take the starting values from the system's own
-accessibility settings where it has them.
+accessibility settings where it has them. What a voice says is described in
+[Sound](../../docs/architecture/audio.md#menus-read-aloud).
 
 ## Sample content
 

@@ -74,7 +74,7 @@ def build(layout):
     f.surfaces(look, covers=lambda s: "loosely" if s.get("part") == "step" else s.get("part") not in DRAWN)
     f.along_walls(lambda p: not f.room_at(p) and p[1] < 8)
     f.copings(lambda s: s["look"] == "stone" and s.get("part") is None and s["at"][1] == 0)
-    f.puddles("shallows", "sand:wet")
+    f.shallows("shallows", "sand:wet")
     panelling(f, paint, (0, UP), indoors)
     f.steps(lambda s: ("honey", "hewn") if f.room_at((s["at"][0], s["at"][1] + s["size"][1] + .05, s["at"][2])) else ("grey", "tar"))
     ramps(f)
