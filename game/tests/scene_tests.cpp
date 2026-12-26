@@ -398,7 +398,15 @@ void replays_show_the_other_hunter() {
             in = {};
             if (!s->has_picture()) return;
             if (!show) show = MatchScene::create(content, s->map().id, &you, scene, error);
-            if (show && s->hud().stage != Stage::kWaiting) show->update(scene, *s, 1.f / 30);
+            if (!show || s->hud().stage == Stage::kWaiting) return;
+            show->update(scene, *s, 1.f / 30);
+            // The Hunter's gloves are painted in the background before the replay begins. A match here goes by many times
+            // faster than a real one and would not leave the time for it.
+            const auto painted = [&] { return std::any_of(scene.images.begin(), scene.images.end(), [](const ImageFile& i) { return i.name == "gloves of a guest" && i.painting; }); };
+            for (int i = 0; i < 20000 && s->replay() && !s->replaying() && !painted(); ++i) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                show->update(scene, *s, 0);
+            }
         };
         const auto wait = [&](int seconds, auto until) {
             for (int i = 0; i < seconds * 30 && !until(); ++i) frame();
@@ -448,7 +456,7 @@ void replays_show_the_other_hunter() {
         CHECK(scene.meshes.size() == meshes && scene.images.size() == images, "the scene grew");
     }
     printf("%d replays, %d with other hands\n", shown, others);
-    CHECK(shown > 0 && others > 0, "nobody was caught");
+    CHECK(shown > 0 && others == shown, "%d of %d replays show the Hunter's own hands", others, shown);
 }
 
 int main(int argc, char** argv) {
