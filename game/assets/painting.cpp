@@ -38,7 +38,7 @@ float4 colour(const std::string& hex) {
 }
 
 struct Subject {
-    const Json &zones, &art, &focus, &flies;
+    const Json &zones, &art, &focus;
     float low = 0, high = 0;  // Where it begins and ends along x.
     float upper = 1e4f, rear = -1e4f;  // Coloured chrome's two lines, see PaintRules::shape. Gloves have neither.
 };
@@ -89,12 +89,6 @@ void place_finish(const Json& finish, const Json& names, const Subject& subject,
     if (paint_is_chrome(rules)) {
         rules.shape.z = subject.upper;
         rules.shape.w = subject.rear;
-        for (size_t i = 0; i < std::min<size_t>(subject.flies.size(), PH_FLIES); ++i) {
-            const Json& f = subject.flies[i];
-            rules.flies[i] = {f[size_t(0)].as_float(0), f[1].as_float(0), f[2].as_float(0), f[3].as_float(0)};
-        }
-        // How wide the whole picture lies on the largest copy, which says which of its smaller versions to read.
-        rules.art = {max(2.f * 1.1636f * rules.flies[0].z, 1.f), 0, 0, 0};
     }
     const int shift = rules.finish == PH_FINISH_CANDY ? PH_SHIFT_CANDY : paint_is_chrome(rules) ? PH_SHIFT_CHROME : rules.finish == PH_FINISH_PEARL ? PH_SHIFT_PEARL : PH_SHIFT_NONE;
     if (shift != PH_SHIFT_NONE) {
@@ -127,7 +121,7 @@ bool Looks::weapon(std::string_view id, const SkinChoice& skin, Plan& out) const
     rules.axis[0] = {0, 0, 1000, -middle[2].as_float(0)};
     rules.axis[1] = {0, 1000, 0, -middle[1].as_float(0)};
     rules.axis[2] = {-1000, 0, 0, 0};
-    const Subject subject{weapon["zones"], weapon["art"], weapon["focus"], weapon["flies"], -0.5f * size[2].as_float(1), 0.5f * size[2].as_float(1),
+    const Subject subject{weapon["zones"], weapon["art"], weapon["focus"], -0.5f * size[2].as_float(1), 0.5f * size[2].as_float(1),
                           weapon["upper"].as_float(1e4f), weapon["rear"].as_float(-1e4f)};
     rules.shape = {subject.high, size[size_t(0)].as_float(1) * 0.5f * 0.72f, 0, 0};
     rules.soot = weapon["hasMuzzle"].as_bool(false);
@@ -173,7 +167,7 @@ Looks::Plan Looks::gloves(const SkinChoice& skin, std::string_view hunter) const
     rules.axis[1] = {1000, 0, 0, 0};
     rules.axis[2] = {0, 1000, 0, 0};
     rules.glove = 1;
-    const Subject subject{plain, art, art, art, -100, 100};
+    const Subject subject{plain, art, art, -100, 100};
     rules.shape = {subject.high, 12, 0, 0};
     place_zones(root_["gloveZones"], {&finish["zones"], &plain, &owner["zones"]}, rules);
     place_finish(finish, root_["gloveZones"], subject, false, out);

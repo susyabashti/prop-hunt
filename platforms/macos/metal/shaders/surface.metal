@@ -278,17 +278,16 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     float3 n = normalize(smooth_normal - (look.bump - smooth_normal * dot(look.bump, smooth_normal)) * saturate(1.4f - eye_distance * 0.05f));
     float metallic = m.base_metallic.w, crevice = 1;
     float3 glow = m.emissive_alpha.xyz;
-    float3 own = 0;  // The light of lit artwork, which does not go with the lanterns.
+    float3 own = 0;  // What a mirror throws back, which does not go with the lanterns.
     // The pictures of a painted weapon or glove hold more than others do. See Painted in render/paint.h.
     const bool painted = m.image_use.w > 0;
     float coat = m.rough_coat.y, coat_roughness = m.rough_coat.z;
     if (m.colour_image) {
         float4 c = pictures[m.colour_image - 1].image.sample(t.pictures, in.uv);
         look.base *= painted && m.shift[0].w > 0 ? colour_from_here(c, m, in.world, smooth_normal, to_eye / eye_distance, f) : c.xyz;
-        if (painted) own = c.xyz * shifted_glow(int(m.shift[0].w), c.w);
         if (painted && int(m.shift[0].w) >= PH_SHIFT_CHROME) {  // A mirror shows less where there is less to mirror.
             const float here = luminance(bounce_average({t.bounce_red, t.bounce_green, t.bounce_blue}, in.world, f));
-            own += sheen_from_here(c.w, m, in.world, smooth_normal, to_eye / eye_distance, f) * (0.3f + 0.7f * saturate(here / f.open_average.w));
+            own = sheen_from_here(c.w, m, in.world, smooth_normal, to_eye / eye_distance, f) * (0.3f + 0.7f * saturate(here / f.open_average.w));
         }
         if (painted && m.shift[1].w > 0) {
             const float here = luminance(bounce_average({t.bounce_red, t.bounce_green, t.bounce_blue}, in.world, f));

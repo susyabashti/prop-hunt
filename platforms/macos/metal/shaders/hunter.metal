@@ -78,7 +78,6 @@ inline float3 stage_seen(StageVertex in, bool front, constant GpuMaterial& m, co
                                                              saturate(dot(smooth_normal, view)), smooth_normal.y, dot(seen, right) / dot(seen, float2(right.y, -right.x)))
                                             : c.xyz;
         if (painted) {
-            glow += c.xyz * shifted_glow(int(m.shift[0].w), c.w);
             const float ahead = dot(seen, float2(right.y, -right.x));
             glow += shifted_sheen(int(m.shift[0].w), c.w, saturate(dot(smooth_normal, view)), smooth_normal.y, dot(seen, right) / ahead,
                                   (in.world.y - g.eye.y) / ahead);

@@ -74,26 +74,6 @@
     "y": 70,
     "h": 60
    },
-   "flies": [
-    [
-     129,
-     80,
-     30,
-     -18
-    ],
-    [
-     -95,
-     69.5,
-     20,
-     22
-    ],
-    [
-     95,
-     41,
-     15,
-     -32
-    ]
-   ],
    "hasMuzzle": true,
    "middle": [
     4.75,
@@ -157,26 +137,6 @@
     "y": 42,
     "h": 75
    },
-   "flies": [
-    [
-     -108,
-     4,
-     28,
-     -18
-    ],
-    [
-     -171,
-     28,
-     21,
-     22
-    ],
-    [
-     -197,
-     13,
-     15,
-     -32
-    ]
-   ],
    "upper": 43,
    "rear": -268,
    "hasMuzzle": true,
@@ -242,26 +202,6 @@
     "y": 84,
     "h": 72
    },
-   "flies": [
-    [
-     -44,
-     65.5,
-     33,
-     -18
-    ],
-    [
-     -84,
-     61,
-     21,
-     22
-    ],
-    [
-     -8,
-     71.5,
-     15,
-     -32
-    ]
-   ],
    "hasMuzzle": true,
    "middle": [
     -7.75,
@@ -325,26 +265,6 @@
     "y": 50,
     "h": 62
    },
-   "flies": [
-    [
-     -82,
-     55.5,
-     31,
-     -18
-    ],
-    [
-     -122,
-     51,
-     20,
-     22
-    ],
-    [
-     -46,
-     49.5,
-     14,
-     -32
-    ]
-   ],
    "hasMuzzle": true,
    "middle": [
     0.0,
@@ -408,26 +328,6 @@
     "y": 42,
     "h": 74
    },
-   "flies": [
-    [
-     -45,
-     58,
-     25,
-     -18
-    ],
-    [
-     -103,
-     34,
-     19,
-     22
-    ],
-    [
-     25,
-     35.5,
-     14,
-     -32
-    ]
-   ],
    "hasMuzzle": true,
    "middle": [
     0.0,
@@ -491,26 +391,6 @@
     "y": 34,
     "h": 48
    },
-   "flies": [
-    [
-     0,
-     42.5,
-     16,
-     -18
-    ],
-    [
-     22,
-     53,
-     13,
-     22
-    ],
-    [
-     44,
-     56,
-     11,
-     -32
-    ]
-   ],
    "middle": [
     0.0,
     62.96,
@@ -573,14 +453,6 @@
     "y": 120,
     "h": 80
    },
-   "flies": [
-    [
-     64,
-     118,
-     9,
-     -32
-    ]
-   ],
    "paintsFurniture": true,
    "middle": [
     0.0,
@@ -919,10 +791,10 @@
    ]
   },
   {
-   "id": "amethyst-wings",
-   "name": "Amethyst Wings",
+   "id": "amethyst",
+   "name": "Amethyst",
    "family": "pearl",
-   "about": "Violet mirror chrome, black furniture and pink butterflies.",
+   "about": "Violet mirror chrome with black furniture.",
    "shownOn": "m4a1-s",
    "covers": [
     "body",
@@ -954,10 +826,7 @@
     "#6a1efa",
     "#a040ff",
     "#da9cff"
-   ],
-   "art": {
-    "picture": "butterflies"
-   }
+   ]
   },
   {
    "id": "quench-blue",

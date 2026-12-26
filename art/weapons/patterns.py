@@ -437,32 +437,6 @@ def alleytag():
 
 
 # -------------------------------------------------------------------------------- Scrollwork
-# ------------------------------------------------------------------------------------ Butterflies
-def butterflies():
-    """One lit butterfly seen from above, 880 pixels across: pink wings with fine veins, a thin pale rim and a soft
-    halo. The finish puts copies of it on flat places of each weapon. Black is bare."""
-    fore = [(4, -6), (22, -48), (58, -76), (92, -78), (100, -60), (86, -30), (62, -8), (30, 2)]
-    hind = [(5, 2), (40, 6), (66, 24), (68, 50), (52, 66), (32, 60), (16, 40), (6, 18)]
-    shapes = [smooth([(side * x, y) for x, y in w], True) for side in (1, -1) for w in (fore, hind)]
-    halo = "".join(el(d, "#ff38b0", "#ff38b0", 14, 'filter="url(#soft)" opacity=".30"') for d in shapes)
-    out = "".join(el(d, "#ffc9f4", "#ffc9f4", 7) for d in shapes)       # the rim
-    out += "".join(el(d, "#d8249c", "#8d0f74", 1.6) for d in shapes)    # the wing
-    for side in (1, -1):
-        out += "".join(el(smooth([(side * x, y) for x, y in w], True), "#f03cae", extra=f'transform="translate({side * ox} {oy}) scale(.72)"')
-                       for w, ox, oy in ((fore, 10, -8), (hind, 8, 10)))
-        for (x, y), bend in (((86, -68), -8), ((90, -46), -4), ((66, -18), 2), ((40, -58), -10), ((58, 48), 6), ((38, 56), 8), ((58, 26), 2)):
-            start = (5, -4) if y < 0 else (5, 8)
-            mid = ((start[0] + x) / 2, (start[1] + y) / 2 + bend)
-            out += el(smooth([(side * start[0], start[1]), (side * mid[0], mid[1]), (side * x, y)]), stroke="#ffb3ea", sw=1.7)
-    out += el(smooth([(0, -20), (6, -4), (3.5, 32), (0, 44), (-3.5, 32), (-6, -4)], True), "#ffd9f7", "#7a0c66", 1.5)
-    for side in (1, -1):
-        out += el(smooth([(side * 3, -20), (side * 14, -40), (side * 30, -52)]), stroke="#ffc9f4", sw=2.4)
-        out += circ(side * 31, -53, 2.6, "#ffc9f4")
-    blur = '<filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="7"/></filter>'
-    return (f'<defs>{blur}</defs><rect width="{W}" height="{H}" fill="#000000"/>'
-            f'<g transform="translate({W / 2} {H / 2 + 26}) scale({880 / 200})">{halo}{out}</g>')
-
-
 def scroll():
     """Black and white: white is cut into the metal and filled with gold."""
     s = f'<rect width="{W}" height="{H}" fill="#000"/>'
@@ -505,7 +479,7 @@ def scroll():
 
 
 PATTERNS = dict(kraken=kraken, tile=tile, clockmaker=clockmaker, dragon=dragon, bonehead=bonehead, shard=shard,
-                halftone=halftone, alleytag=alleytag, scroll=scroll, butterflies=butterflies)
+                halftone=halftone, alleytag=alleytag, scroll=scroll)
 
 if __name__ == "__main__":
     import resvg_py
