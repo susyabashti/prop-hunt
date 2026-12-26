@@ -559,13 +559,13 @@ void recoil_springs_back() {
         const std::vector<float4x4> quiet = places(Recoil(*m), 0);
         const auto moved = [&](const std::vector<float4x4>& at, int node) { return at[size_t(node)].c[3].xyz() - quiet[size_t(node)].c[3].xyz(); };
 
-        // Shots at the weapon's own rate, at so many frames a second.
+        // Shots at one of the weapon's own rates, at so many frames a second.
         struct Seen { float back = 0, up = 0, aimed = 0, end = 0, at_half = 0, slips = 0; };
-        const auto fire = [&](int shots, int rate) {
+        const auto fire = [&](int shots, int rate, float per_minute) {
             Recoil recoil(*m);
             Seen seen;
             int fired = 0;
-            const float gap = 60 / rules.shots_per_minute, whole = gap * float(shots - 1) + 2;
+            const float gap = 60 / per_minute, whole = gap * float(shots - 1) + 2;
             for (int i = 0; i <= int(whole * float(rate)); ++i) {
                 const float t = float(i) / float(rate);
                 for (; fired < shots && t >= gap * float(fired) - 1e-4f; ++fired) recoil.shot();
@@ -581,7 +581,12 @@ void recoil_springs_back() {
             }
             return seen;
         };
-        const Seen once = fire(1, 120), burst = fire(min(rules.magazine, 10), 120), slow = fire(1, 30);
+        const float single = rules.shots_per_minute;
+        const Seen once = fire(1, 120, single), burst = fire(min(rules.magazine, 10), 120, single), slow = fire(1, 30, single);
+        if (rules.full_auto > 0) {  // A machine pistol is held down: a whole magazine climbs little further than a few shots.
+            const Seen held_down = fire(rules.magazine, 120, rules.full_auto);
+            CHECK(held_down.up < 1.6f * once.up && held_down.end < 0.0005f, "%s on full auto climbs %.0f mm, %.0f at one shot", rules.id, double(held_down.up * 1000), double(once.up * 1000));
+        }
         CHECK(once.back > 0.004f && once.up > 0.002f, "%s: a shot moves it back %.1f mm and the muzzle up %.1f", rules.id, double(once.back * 1000), double(once.up * 1000));
         CHECK(once.end < 0.0005f && burst.end < 0.0005f, "%s stays %.1f mm away after a shot, %.1f after a burst", rules.id, double(once.end * 1000), double(burst.end * 1000));
         CHECK(burst.back < 0.09f && burst.up < 0.22f, "%s: a burst pushes it back %.0f mm and the muzzle up %.0f", rules.id, double(burst.back * 1000), double(burst.up * 1000));
