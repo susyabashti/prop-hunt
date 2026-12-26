@@ -112,7 +112,7 @@ NSURL* light_file(NSURL* folder, const Scene& scene, const std::array<GpuFrame, 
     };
     Hash all;
     all.add(kMark);
-    for (uint32_t number : {kBakeBounces, kBakeBatches, kBakeRays, uint32_t(kReflectionLevels), uint32_t(kReflectionSize)}) all.add(number);
+    for (uint32_t number : {kBakeBounces, kEarlyBatches, kLastBatches, kBakeRays, uint32_t(kReflectionLevels), uint32_t(kReflectionSize)}) all.add(number);
     all.add(frames);
     all.add(scene.bounds);
     all.add(scene.light_spacing);
