@@ -184,7 +184,7 @@ HOLDS = {
         # the right thumb on the left paddle of the safety lever, to turn it between single and automatic
         "lever": dict(like="grip", only="thumb", goals=dict(thumb=dict(to="lever", within=4, facing=(-1, 0, 0))), touch={"thumb-tip": 1}),
         "lever-auto": dict(like="grip", only="thumb", goals=dict(thumb=dict(to="lever-auto", within=4, facing=(-1, 0, 0))), touch={"thumb-tip": 1}),
-        "support": under((10, -22, -5), (24, 8, 36)),
+        "support": {**under((22, -16, -5), (24, 8, 36)), "palm": (-.8, .6, .05), "fingers": (-.5, -.3, .81)},
         # the grip is deeper at the back than the M4A1-S's, under its long tang
         "grip": trigger_hand((0, 40, -15), (17, 10, 24)),
         "safe": beside(24, 40),

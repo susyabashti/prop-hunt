@@ -25,7 +25,7 @@ export const WEAPONS = [
     feel: 'Flat, sharp kick. One key swaps single shots and full auto.',
     look: 'Billet receivers and long skeleton handguard in matte Radian Brown, black polymer stock, grip and windowed magazine, two-prong flash hider.',
     works: 'The old magazine falls out by itself. The new one gets a push and a tug. When it is empty, the bolt stands open until the thumb strikes the catch.',
-    stock: { body: ['anodized', '#5e5b54'], furniture: ['polymer', '#1a2026'], magazine: ['polymer', '#1e242b'], grip: ['polymer', '#1a2026'], steel: ['phosphate', '#2a2d31'], dark: DARK, accent: ['brass', '#efd795'], bright: ['steel', '#d5dbe0'], copper: COPPER }, focus: { x: -55, y: 165, h: 62 }, art: { w: 800, x: 10, y: 130 } },
+    stock: { body: ['anodized', '#5b5d58'], furniture: ['polymer', '#272c34'], magazine: ['polymer', '#272c34'], grip: ['polymer', '#272c34'], steel: ['phosphate', '#2a2d31'], dark: DARK, accent: ['brass', '#efd795'], bright: ['phosphate', '#c4cbd4'], copper: ['anodized', '#a2abb8'] }, focus: { x: -55, y: 165, h: 62 }, art: { w: 800, x: 10, y: 130 } },
   { id: 'ak-47', length: 891, beat: .1, name: 'AK-47', slot: 'Tactical rifle', use: 'Loud and heavy', role: 'The same job as the M4A1-S for players who want more punch.',
     feel: 'Strong upward kick, slower rhythm, big satisfying single taps.',
     look: 'Rivets and pressed dimples in the stamped steel, laminated wood, chequered grip, long safety lever.',

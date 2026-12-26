@@ -150,7 +150,7 @@ def fire_modes():
     AUTO, BACK = dict(pitch=-90), dict(pitch=0)
 
     def turn(from_, to, grips):
-        return dict(length=.30, weapon=[(0, {}), (.09, dict(x=-3, y=2, roll=4, yaw=-1.5)), (.19, dict(x=-3, y=1, roll=3, yaw=-1)), (.30, REST)],
+        return dict(length=.30, weapon=[(0, {}), (.08, dict(x=-52, y=44, z=-60, yaw=9, pitch=10, roll=-32)), (.20, dict(x=-52, y=44, z=-60, yaw=9, pitch=10, roll=-32)), (.30, REST)],
                     parts=dict(selector=[(0, from_), (.05, from_), (.12, to), (.30, to)]),
                     hands=dict(left=[(0, "support")], right=[(0, "grip"), (.05, grips[0]), (.12, grips[1]), (.19, grips[1]), (.30, "grip")]),
                     events=[(.12, "selector"), (.28, "ready")])
@@ -364,11 +364,25 @@ def wider(clips, **more):
         if isinstance(to, dict) and to.get("hold") in more and "off" in to:
             to = dict(to, off=tuple(a + b for a, b in zip(to["off"], more[to["hold"]])))
         return (t, to, *rest)
-    return {name: dict(c, hands={side: [key(r) for r in rows] for side, rows in c["hands"].items()}) if "hands" in c else c for name, c in clips.items()}
+    CLEAR = dict(support=(12, -30, -6))
+
+    def eased(rows):
+        """Next to the handguard the fingers open first and close last, or the first of them cuts its corner."""
+        named = lambda to: to if isinstance(to, str) else to.get("hold") if "off" not in to else None
+        out = []
+        for row in rows:
+            for a, b, part in ((out[-1], row, .3), (row, out[-1], .7)) if out else ():
+                hold = named(a[1])
+                if hold in CLEAR and isinstance(b[1], dict) and b[1].get("hold") == hold and "off" in b[1]:
+                    out.append((round(out[-1][0] + (row[0] - out[-1][0]) * part, 3), dict(b[1], off=CLEAR[hold])))
+                    break
+            out.append(row)
+        return out
+    return {name: dict(c, hands={side: eased([key(r) for r in rows]) for side, rows in c["hands"].items()}) if "hands" in c else c for name, c in clips.items()}
 
 
 MOVES = {"mallet": mallet(), "karambit": karambit(), "desert-eagle": deagle(), "remington-870": r870(), "mp5": mp5(), "ak-47": ak47(), "m4a1-s": m4a1s(),
          # the same rifle underneath, so the same handling: its own magazine and trigger
-         "radian-model-1": {**wider(m4a1s("radian-model-1", (0, 90, -42), (0, 138, -105)), support=(0, -8, -20), magazine=(8, -4, -14)), **fire_modes()}}
+         "radian-model-1": {**wider(m4a1s("radian-model-1", (0, 90, -42), (0, 138, -105)), support=(6, -20, -20), magazine=(20, -4, 6)), **fire_modes()}}
 for name, moves in MOVES.items():
     moves.update(running(name, "support" if "reload" in moves else None))
