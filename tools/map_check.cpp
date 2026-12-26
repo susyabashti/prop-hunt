@@ -156,9 +156,19 @@ void nobody_can_hang_out_of_sight(const Map& map, const Solids& solids, const st
     CHECK(tried > 2000 && hidden == 0, "%d of %d places to hang in the air are out of sight", hidden, tried);
 }
 
+// Loose objects leave room around every starting place, or whoever starts beside a wall cannot walk away.
+void nobody_is_boxed_in_by(const Object& o, const Map& map) {
+    const float3 size = form_table()[o.form].size, at = o.pose.position;
+    for (const std::vector<Spawn>* side : {&map.hunter_spawns, &map.prop_spawns})
+        for (const Spawn& s : *side) {
+            const float gap = length(float2(at.x - s.at.x, at.z - s.at.z)) - 0.5f * length(float2(size.x, size.z));
+            CHECK(std::fabs(at.y - s.at.y) >= 2 || gap >= kClearOfStarts, "%s stands %.2f m from the start at %.1f %.1f %.1f", form_table()[o.form].id, gap, s.at.x, s.at.y, s.at.z);
+        }
+}
+
 void rounds_have_enough_to_hide_among(const Map& map) {
     int most = 0, sum = 0, tiers[4] = {};
-    constexpr int kRounds = 6;
+    constexpr int kRounds = 30;
     for (int round = 0; round < kRounds; ++round) {
         Match match(map, {}, uint32_t(round) * 77 + 1);
         match.start_early = true;
@@ -166,7 +176,7 @@ void rounds_have_enough_to_hide_among(const Map& map) {
         for (int t = 0; t < kStepsPerSecond * 20 && match.objects().empty(); ++t) match.step({});
         int count = 0;
         for (const Object& o : match.objects())
-            if (o.kind == Object::Kind::kLoose) ++count, ++tiers[form_table()[o.form].tier];
+            if (o.kind == Object::Kind::kLoose) ++count, ++tiers[form_table()[o.form].tier], nobody_is_boxed_in_by(o, map);
         most = std::max(most, count);
         sum += count;
     }
