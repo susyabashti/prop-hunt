@@ -40,7 +40,7 @@ export const WEAPONS = [
     feel: 'Very quick to draw, single shots or a fast spray, 19 rounds.',
     look: 'Flat black slide on a black polymer frame with finger grooves, a light rail, and the selector at the back of the slide.',
     works: 'The thumb drops the magazine. After the last round the slide stays open until the thumb presses the slide stop. The selector switches between single shots and full auto.',
-    stock: { body: ['phosphate', '#454b59'], furniture: ['polymer', '#2a2f39'], magazine: ['polymer', '#2d323c'], grip: ['polymer', '#252a34'], steel: ['phosphate', '#3a404c'], dark: ['polymer', '#07080a'], accent: ['brass', '#c99a45'], bright: ['polymer', '#e9e7df'] }, focus: { x: 40, y: 8, h: 40 }, art: { w: 330, x: 30, y: 20 } },
+    stock: { body: ['anodized', '#2e333b'], furniture: ['polymer', '#282e36'], magazine: ['polymer', '#262b33'], grip: ['polymer', '#232830'], steel: ['anodized', '#454c57'], dark: ['polymer', '#04050a'], accent: ['brass', '#c99a45'], bright: ['polymer', '#e9e7df'] }, focus: { x: 40, y: 8, h: 40 }, art: { w: 330, x: 30, y: 20 } },
   { id: 'karambit', length: 184, beat: .48, name: 'Karambit', slot: 'Melee', use: 'Knife', role: 'Top sprint speed between rooms, and the best thing to show off.',
     feel: 'Quick, light slashes. Swinging never slows you down.',
     look: 'Hollow-ground claw blade, full steel tang, milled scales with pins, thumb notches, finger ring.',

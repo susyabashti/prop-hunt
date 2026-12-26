@@ -221,7 +221,7 @@ def bake(w, d, size):
     if hasattr(w, "relief"):
         r = np.where(hit, w.relief(P, N, img[..., 6]), 0).astype(np.float32)
         H += r
-        grime -= np.minimum(r, 0)
+        grime -= np.minimum(r, 0) * getattr(w, "relief_dirt", 1.0)  # a broad hollow holds less dirt than a scratch
     step = d["texel"] / (size / 2048)  # texels per millimetre at this size
     gx = np.zeros_like(H); gy = np.zeros_like(H)
     gx[:, 1:-1] = (H[:, 2:] - H[:, :-2]) / 2 * step

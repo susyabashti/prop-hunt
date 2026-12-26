@@ -343,28 +343,28 @@
    "name": "Glock-18",
    "zones": {
     "body": {
-     "kind": "phosphate",
-     "colour": "#454b59"
+     "kind": "anodized",
+     "colour": "#2e333b"
     },
     "furniture": {
      "kind": "polymer",
-     "colour": "#2a2f39"
+     "colour": "#282e36"
     },
     "magazine": {
      "kind": "polymer",
-     "colour": "#2d323c"
+     "colour": "#262b33"
     },
     "grip": {
      "kind": "polymer",
-     "colour": "#252a34"
+     "colour": "#232830"
     },
     "steel": {
-     "kind": "phosphate",
-     "colour": "#3a404c"
+     "kind": "anodized",
+     "colour": "#454c57"
     },
     "dark": {
      "kind": "polymer",
-     "colour": "#07080a"
+     "colour": "#04050a"
     },
     "accent": {
      "kind": "brass",

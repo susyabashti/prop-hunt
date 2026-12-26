@@ -329,7 +329,7 @@ def glock():
         t = .74
         out = ends(c, [(.62, dict(x=-80, y=80, z=-26, yaw=8, pitch=10, roll=-16)), (t + .10, dict(x=-64, y=64, z=-52, yaw=6, pitch=6, roll=-8)), (t + .15, dict(x=-62, y=62, z=-46, yaw=6, pitch=1, roll=-6)), (.98, dict(x=-6, y=4, z=-36, pitch=-2, roll=2)),
                        (1.10, dict(x=-1, y=1, z=3, pitch=.6)), (1.28, REST)],
-                   [(.55, on(M, M)), (t - .04, on("catch", None, off=(9, 9, -2)), dict(arc=(-30, -16, 8), loose=.7)), (t, "catch"), (t + .12, "catch"), (1.00, "support"), (1.46, "support")], 1.3, .70, RIGHT(1.10))
+                   [(.55, on(M, M)), (t - .04, on("catch", None, off=(9, 6, -2)), dict(arc=(-30, -16, 8), loose=.7)), (t, "catch"), (t + .12, "catch"), (1.00, "support"), (1.46, "support")], 1.3, .70, RIGHT(1.10))
         return dict(out, parts=dict(out["parts"], slide=home(t), safety=home(t), hammer=[(0, dict(pitch=34))]), events=sorted(out["events"] + [(t, "slide-release"), (t + .10, "slide-home")], key=lambda e: e[0]))
 
     return {**pair("reload-fast", wick, wick_in, wick_empty), **pair("reload-rush", soldier, soldier_in, soldier_empty), **pair("reload-race", race, race_in, race_empty)}
