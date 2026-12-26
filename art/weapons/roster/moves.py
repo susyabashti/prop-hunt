@@ -343,8 +343,8 @@ def glock():
     # Full auto. Down is auto: the right thumb turns the lever on the back of the slide while the pistol rolls to show it.
     AUTO, shown = dict(pitch=70), dict(x=-14, y=22, z=8, yaw=8, pitch=6, roll=-34)
     for name, turned, begins, ends, thumb in (("to-auto", AUTO, {}, AUTO, ("lever", "lever-down")), ("to-single", {}, AUTO, {}, ("lever-down", "lever"))):
-        clips[name] = dict(length=.30, weapon=[(0, {}), (.085, shown), (.20, shown), (.30, REST)], about={}, parts=dict(selector=[(0, begins), (.105, begins), (.135, ends)]),
-                           hands=dict(left=[(0, "support"), (.30, "support")], right=[(0, "grip"), (.085, thumb[0]), (.105, thumb[0]), (.135, thumb[1]), (.19, thumb[1]), (.29, "grip")]),
+        clips[name] = dict(length=.30, weapon=[(0, {}), (.075, shown), (.215, shown), (.30, REST)], about={}, parts=dict(selector=[(0, begins), (.105, begins), (.135, ends)]),
+                           hands=dict(left=[(0, "support"), (.30, "support")], right=[(0, "grip"), (.075, thumb[0]), (.105, thumb[0]), (.135, thumb[1]), (.145, thumb[1]), (.215, "grip"), (.30, "grip")]),
                            events=[(.12, "selector"), (.30, "ready")])
     # At 1,200 a minute a shot has a twentieth of a second: the same shot, much quicker, with the trigger held back.
     held = [(0, dict(pitch=13))]

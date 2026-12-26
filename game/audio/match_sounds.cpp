@@ -89,12 +89,12 @@ const Sounding& sounding(int weapon) {
                 add(calm.empty, {{"grab", 1.54f}, {"slide-run", 1.72f}});
                 if (id == "glock-18") {
                     // Up beside the face, and a flick of the wrist throws the magazine out. Then it is punched forward again.
-                    fast.loaded = {{"hurry", 0.02f}, {"magazine-release", 0.17f, 0.6f}, {"hurry", 0.17f, 1.3f}, {"magazine-out", 0.19f}, {"pouch", 0.345f, 0.5f}, {"magazine-hook", 0.465f, 0.5f}, {"magazine-slam", 0.54f}};
+                    fast.loaded = {{"hurry", 0.02f}, {"magazine-release", 0.165f, 0.6f}, {"hurry", 0.17f, 1.3f}, {"magazine-out", 0.185f}, {"pouch", 0.35f, 0.5f}, {"magazine-hook", 0.465f, 0.5f}, {"magazine-slam", 0.54f}};
                     fast.empty = fast.loaded;
                     add(fast.loaded, {{"grab", 0.76f}, {"hurry", 0.80f}});
-                    add(fast.empty, {{"slide-run", 0.80f}, {"hurry", 0.82f}, {"grab", 0.90f}});
+                    add(fast.empty, {{"slide-run", 0.62f}, {"hurry", 0.78f}, {"grab", 0.90f}});
                     // The soldier's: the heel of the hand drives it in, and an open slide is ripped back over the top.
-                    rush.loaded = {{"hurry", 0.03f}, {"magazine-release", 0.11f, 0.6f}, {"magazine-out", 0.17f}, {"pouch", 0.34f, 0.5f}, {"magazine-hook", 0.495f, 0.5f}, {"magazine-slam", 0.57f}, {"slap", 0.57f}};
+                    rush.loaded = {{"hurry", 0.03f}, {"magazine-release", 0.11f, 0.6f}, {"magazine-out", 0.17f}, {"pouch", 0.30f, 0.5f}, {"magazine-hook", 0.495f, 0.5f}, {"magazine-slam", 0.57f}, {"slap", 0.57f}};
                     rush.empty = rush.loaded;
                     add(rush.loaded, {{"grab", 0.80f}});
                     add(rush.empty, {{"hurry", 0.70f}, {"slap", 0.87f, 0.7f}, {"slide-back", 0.96f, 0.8f}, {"slide-home", 1.015f}, {"grab", 1.26f}});

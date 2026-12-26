@@ -3815,99 +3815,99 @@
  "glock-18": {
   "support": {
    "position": [
-    0.07767,
-    0.0347,
-    -0.10381
+    0.07925,
+    0.02786,
+    -0.09822
    ],
    "rotation": [
-    -0.27016,
-    -0.01635,
-    0.83119,
-    -0.48566
+    -0.23981,
+    0.05663,
+    0.84043,
+    -0.48266
    ],
    "angles": {
     "thumb-metacarpal": [
-     -10.3,
-     -6.4,
-     -10.8
+     0.3,
+     -2.1,
+     -15.1
     ],
     "thumb-phalanx-proximal": [
-     12.8,
+     5.8,
      0,
      0
     ],
     "thumb-phalanx-distal": [
-     8.6,
+     8.4,
      0,
      0
     ],
     "index-finger-phalanx-proximal": [
-     57.1,
-     -1.7,
+     55.8,
+     2.4,
      0
     ],
     "index-finger-phalanx-intermediate": [
-     16.5,
+     5.9,
      0,
      0
     ],
     "index-finger-phalanx-distal": [
-     19.0,
+     19.3,
      0,
      0
     ],
     "middle-finger-phalanx-proximal": [
-     50.3,
-     0.6,
+     49.6,
+     3.6,
      0
     ],
     "middle-finger-phalanx-intermediate": [
-     42.1,
+     36.0,
      0,
      0
     ],
     "middle-finger-phalanx-distal": [
-     23.5,
+     28.2,
      0,
      0
     ],
     "ring-finger-phalanx-proximal": [
-     57.4,
-     2.3,
+     42.0,
+     0.8,
      0
     ],
     "ring-finger-phalanx-intermediate": [
-     20.7,
+     40.3,
      0,
      0
     ],
     "ring-finger-phalanx-distal": [
-     14.7,
+     24.9,
      0,
      0
     ],
     "pinky-finger-phalanx-proximal": [
-     46.8,
-     5.1,
+     39.6,
+     1.5,
      0
     ],
     "pinky-finger-phalanx-intermediate": [
-     49.4,
+     69.6,
      0,
      0
     ],
     "pinky-finger-phalanx-distal": [
-     11.2,
+     45.6,
      0,
      0
     ],
     "ring-finger-metacarpal": [
-     -0.1,
+     2.4,
      0,
      0
     ],
     "pinky-finger-metacarpal": [
-     -0.2,
+     -0.1,
      0,
      0
     ]
@@ -4231,17 +4231,17 @@
    ],
    "angles": {
     "thumb-metacarpal": [
-     -20.9,
-     -19.3,
-     40.6
+     -21.0,
+     -21.2,
+     40.5
     ],
     "thumb-phalanx-proximal": [
-     30.8,
+     32.9,
      0,
      0
     ],
     "thumb-phalanx-distal": [
-     44.6,
+     61.6,
      0,
      0
     ],
@@ -4332,17 +4332,17 @@
    ],
    "angles": {
     "thumb-metacarpal": [
-     -20.0,
-     -24.0,
-     40.2
+     -20.3,
+     -26.6,
+     40.1
     ],
     "thumb-phalanx-proximal": [
-     41.5,
+     45.2,
      0,
      0
     ],
     "thumb-phalanx-distal": [
-     50.6,
+     66.6,
      0,
      0
     ],
@@ -4358,6 +4358,107 @@
     ],
     "index-finger-phalanx-distal": [
      50.6,
+     0,
+     0
+    ],
+    "middle-finger-phalanx-proximal": [
+     37.7,
+     9.6,
+     0
+    ],
+    "middle-finger-phalanx-intermediate": [
+     60.3,
+     0,
+     0
+    ],
+    "middle-finger-phalanx-distal": [
+     32.7,
+     0,
+     0
+    ],
+    "ring-finger-phalanx-proximal": [
+     38.6,
+     -1.8,
+     0
+    ],
+    "ring-finger-phalanx-intermediate": [
+     56.0,
+     0,
+     0
+    ],
+    "ring-finger-phalanx-distal": [
+     42.6,
+     0,
+     0
+    ],
+    "pinky-finger-phalanx-proximal": [
+     36.4,
+     -4.0,
+     0
+    ],
+    "pinky-finger-phalanx-intermediate": [
+     46.9,
+     0,
+     0
+    ],
+    "pinky-finger-phalanx-distal": [
+     32.5,
+     0,
+     0
+    ],
+    "ring-finger-metacarpal": [
+     1.5,
+     0,
+     0
+    ],
+    "pinky-finger-metacarpal": [
+     0.8,
+     0,
+     0
+    ]
+   },
+   "hand": "right"
+  },
+  "stop": {
+   "position": [
+    -0.03154,
+    0.05964,
+    -0.14714
+   ],
+   "rotation": [
+    -0.13676,
+    0.01578,
+    0.63077,
+    0.76366
+   ],
+   "angles": {
+    "thumb-metacarpal": [
+     6.8,
+     -26.1,
+     40.3
+    ],
+    "thumb-phalanx-proximal": [
+     38.7,
+     0,
+     0
+    ],
+    "thumb-phalanx-distal": [
+     36.2,
+     0,
+     0
+    ],
+    "index-finger-phalanx-proximal": [
+     12.3,
+     -4.0,
+     0
+    ],
+    "index-finger-phalanx-intermediate": [
+     -0.1,
+     0,
+     0
+    ],
+    "index-finger-phalanx-distal": [
+     -1.1,
      0,
      0
     ],

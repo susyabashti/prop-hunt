@@ -234,8 +234,8 @@ def glock():
     """Three tactical reloads of the Glock, told apart at a glance. In the Desert Eagle's measures, like the rest of its
     moves: moves.glock() fits them to the shorter slide and the leaning magazine.
     Fast: as in the John Wick films. The pistol snaps up beside the face with its muzzle high, a flick of the wrist throws
-    the magazine out to the right, the next one is driven up from below, and it is punched out again. Empty, the right
-    thumb lets the slide run on the way out.
+    the magazine out to the left, across the picture, the next one is driven up from below, and it is punched out again. Empty, the right
+    thumb lets the slide run while its left side still faces the eyes.
     Rush: as soldiers do it. Up to the eyes and rolled so that the well looks at the other hand, the magazine falls free,
     the new one is seated with the heel of the hand. Empty, the hand comes over the top and rips the slide back.
     Race: as in competition. The pistol hardly leaves the line of sight and nothing swings. Empty, the thumb of the other
@@ -248,7 +248,7 @@ def glock():
     def reload(length, work, drop, weapon, belt, comes, home, hands, events, right=((0, "grip"), (.06, "safe")), slide=((0, {}),), elbow=()):
         BELT = lambda *at: seen("desert-eagle", work, *at)
         under, far = belt
-        magazine = [(0, {}), (drop["until"] - .02, {}), (drop["until"], dict(BELT(*far), pitch=-22, roll=-10)), (comes, dict(BELT(*under), pitch=-10, roll=-5)),
+        magazine = [(0, {}), (drop["until"] - .02, {}), (drop["until"] + .006, dict(BELT(*far), pitch=-22, roll=-10)), (comes, dict(BELT(*under), pitch=-10, roll=-5)),
                     (home - .075, dict(x=1, y=-72, z=-20, pitch=-2, roll=0)), (home - .045, dict(x=0, y=-42, z=-12, pitch=0)), (home, dict(y=1, z=0)), (home + .035, dict(y=0))]
         return dict(length=length, about=about, swings=7, falls=dict(magazine=dict(drop, middle=(0, 62, -71))), weapon=[(0, {}), *weapon],
                     parts=dict(slide=list(slide), safety=list(slide), release=press(drop["at"] - .02), magazine=magazine),
@@ -256,35 +256,35 @@ def glock():
 
     def pair(name, change, chambered_end, emptied):
         """change: the magazine change up to the moment it is home. The two ends go on from there."""
-        return both(chambered_end(change), emptied(change), .34, name, **emptied(change)["parts"])
+        return both(chambered_end(change), emptied(change), change["falls"]["magazine"]["until"], name, **emptied(change)["parts"])
 
     # --- Fast: the flick ---
     work = dict(yaw=18, pitch=50, roll=-42)
     wick = reload(
-        1.0, work, dict(at=.19, until=.34, push=2400, thrown=(900, 600, -300), spin=(40, -120, -700)),
-        [(.045, dict(x=2, y=-6, z=10, pitch=-3, roll=-6)), (.11, dict(x=-72, y=70, z=74, yaw=8, pitch=58, roll=-12)), (.165, dict(x=-80, y=70, z=72, yaw=14, pitch=66, roll=-34)),
-         (.224, dict(x=-18, y=68, z=54, yaw=-22, pitch=32, roll=54)), (.30, dict(x=-72, y=80, z=76, yaw=18, pitch=48, roll=-48)), (.40, dict(x=-80, y=84, z=82, **work)),
+        1.0, work, dict(at=.185, until=.34, push=1500, thrown=(-900, 900, -200), spin=(40, 120, 620)),
+        [(.045, dict(x=2, y=-6, z=10, pitch=-3, roll=-6)), (.11, dict(x=-60, y=66, z=66, yaw=6, pitch=56, roll=-4)), (.155, dict(x=-62, y=72, z=66, yaw=4, pitch=60, roll=14)),
+         (.215, dict(x=-88, y=84, z=62, yaw=22, pitch=38, roll=-78)), (.30, dict(x=-78, y=82, z=78, yaw=18, pitch=48, roll=-46)), (.40, dict(x=-80, y=84, z=82, **work)),
          (.50, dict(x=-79, y=78, z=82, yaw=18, pitch=48, roll=-41)), (.56, dict(x=-77, y=100, z=78, yaw=17, pitch=58, roll=-35))],
         ((-60, -120, 30), (-170, -330, 80)), .41, .54,
-        [(0, "support"), (.03, "support"), (.19, dict(OFFSCREEN), dict(arc=(-60, 0, 10), loose=.7)), *fetch(.34, M, M), (.57, on(M, M))],
-        [(.17, "magazine-release"), (.19, "magazine-out", .5), (.19, "magazine-drop"), (.345, "pouch", .4), (.465, "magazine-hook", .5), (.54, "magazine-in")])
+        [(0, "support"), (.03, "support"), (.19, dict(OFFSCREEN), dict(arc=(-60, 0, 10), loose=.7)), *fetch(.346, M, M), (.57, on(M, M))],
+        [(.165, "magazine-release"), (.185, "magazine-out", .5), (.185, "magazine-drop"), (.35, "pouch", .4), (.465, "magazine-hook", .5), (.54, "magazine-in")])
     # --- Rush: the soldier's ---
     work = dict(yaw=16, pitch=12, roll=-80)
     soldier = reload(
         1.0, work, dict(at=.13, out=(0, -1, -.26), well=88, push=1600, spin=(-60, 30, 40), until=.29),
         [(.05, dict(x=-20, y=22, z=2, yaw=3, pitch=8, roll=-26)), (.13, dict(x=-92, y=92, z=-30, yaw=14, pitch=14, roll=-84)), (.22, dict(x=-98, y=98, z=-34, **work)),
          (.44, dict(x=-99, y=96, z=-33, yaw=17, pitch=11, roll=-82)), (.53, dict(x=-96, y=92, z=-32, **work)), (.585, dict(x=-72, y=106, z=-30, yaw=19, pitch=16, roll=-72))],
-        ((-120, -60, 10), (-300, -240, 60)), .43, .57,
-        [(0, "support"), (.03, "support"), (.20, dict(OFFSCREEN), dict(arc=(-170, 40, 10), loose=.7)), (.33, on(M, M, when=.33), dict(arc=(-120, -90, 40))), (.334, on(M, M)), (.62, on(M, M))],
-        [(.11, "magazine-release"), (.17, "magazine-out", .5), (.17, "magazine-drop"), (.34, "pouch", .4), (.495, "magazine-hook", .5), (.57, "magazine-in")])
+        ((-120, -60, 10), (-330, -260, 60)), .43, .57,
+        [(0, "support"), (.03, "support"), (.20, dict(OFFSCREEN), dict(arc=(-170, 40, 10), loose=.7)), *fetch(.296, M, M), (.62, on(M, M))],
+        [(.11, "magazine-release"), (.17, "magazine-out", .5), (.17, "magazine-drop"), (.30, "pouch", .4), (.495, "magazine-hook", .5), (.57, "magazine-in")])
     # --- Race: the competitor's ---
     work = dict(yaw=10, pitch=14, roll=-28)
     race = reload(
         .95, work, dict(at=.11, out=(0, -1, -.26), well=88, push=1900, spin=(-30, 20, 30), until=.28),
         [(.05, dict(x=-30, y=34, z=0, yaw=4, pitch=6, roll=-14)), (.12, dict(x=-84, y=86, z=-6, yaw=9, pitch=14, roll=-28)), (.20, dict(x=-88, y=90, z=-8, **work)),
          (.42, dict(x=-88, y=90, z=-8, **work)), (.50, dict(x=-86, y=101, z=-8, yaw=10, pitch=18, roll=-26))],
-        ((-55, -105, 20), (-190, -260, 50)), .37, .48,
-        [(0, "support"), (.02, "support"), (.17, dict(OFFSCREEN), dict(arc=(-170, 40, 10), loose=.6)), (.28, on(M, M, when=.28), dict(arc=(-120, -90, 40))), (.284, on(M, M)), (.52, on(M, M))],
+        ((-55, -105, 20), (-190, -300, 50)), .37, .48,
+        [(0, "support"), (.02, "support"), (.17, dict(OFFSCREEN), dict(arc=(-170, 40, 10), loose=.6)), *fetch(.286, M, M), (.52, on(M, M))],
         [(.09, "magazine-release"), (.14, "magazine-out", .5), (.14, "magazine-drop"), (.29, "pouch", .4), (.405, "magazine-hook", .5), (.48, "magazine-in")])
 
     # A round is in the chamber: straight back into the hold and out to the line of sight.
@@ -306,12 +306,12 @@ def glock():
                              [(.55, on(M, M)), (.70, "support", dict(arc=(-30, -16, 8), loose=.6)), (1.16, "support")], 1.0, .70, RIGHT(.80))
 
     home = lambda t: [(0, OPEN), *runs(t, OPEN)]
-    # Empty, after the flick: the right thumb drops the catch as the pistol starts forward, and the slide slams on the way out.
+    # Empty, after the flick: the right thumb drops the catch while the left side can be seen, and the pistol goes forward with its slide home.
     def wick_empty(c):
-        out = ends(c, [(.66, dict(x=-80, y=82, z=44, yaw=12, pitch=32, roll=-4)), (.80, dict(x=-94, y=94, z=-30, yaw=8, pitch=10, roll=24)), (.92, dict(x=-108, y=100, z=-106, yaw=4, pitch=0, roll=42)),
+        out = ends(c, [(.63, dict(x=-80, y=86, z=66, yaw=15, pitch=46, roll=-38)), (.72, dict(x=-80, y=84, z=62, yaw=14, pitch=43, roll=-36)), (.76, dict(x=-80, y=82, z=54, yaw=13, pitch=36, roll=-30)), (.93, dict(x=-108, y=100, z=-106, yaw=4, pitch=0, roll=42)),
                        (1.08, dict(x=-100, y=96, z=-92, yaw=4, pitch=1, roll=38)), (1.24, dict(x=-6, y=4, z=-10, pitch=-1, roll=2)), (1.45, REST)],
-                   [(.60, on(M, M)), (.90, "support", dict(arc=(-60, -20, 20), loose=.8)), (1.46, "support")], 1.3, .90, RIGHT(1.20))
-        t = .80
+                   [(.60, on(M, M)), (.90, "support", dict(arc=(-60, -20, 20), loose=.8)), (1.46, "support")], 1.3, .90, [(0, "grip"), (.06, "safe"), (.55, "safe"), (.60, "stop"), (.68, "stop"), (.80, "safe"), (1.08, "safe"), (1.20, "grip")])
+        t = .62
         return dict(out, parts=dict(out["parts"], slide=home(t), safety=home(t), hammer=[(0, dict(pitch=34))]), events=sorted(out["events"] + [(t, "slide-release"), (t + .10, "slide-home")], key=lambda e: e[0]))
 
     # Empty, the soldier's: over the top, back hard and let fly.
@@ -329,7 +329,7 @@ def glock():
         t = .74
         out = ends(c, [(.62, dict(x=-80, y=80, z=-26, yaw=8, pitch=10, roll=-16)), (t + .10, dict(x=-64, y=64, z=-52, yaw=6, pitch=6, roll=-8)), (t + .15, dict(x=-62, y=62, z=-46, yaw=6, pitch=1, roll=-6)), (.98, dict(x=-6, y=4, z=-36, pitch=-2, roll=2)),
                        (1.10, dict(x=-1, y=1, z=3, pitch=.6)), (1.28, REST)],
-                   [(.55, on(M, M)), (t - .04, on("catch", None, off=(9, 6, -2)), dict(arc=(-30, -16, 8), loose=.7)), (t, "catch"), (t + .12, "catch"), (1.00, "support"), (1.46, "support")], 1.3, .70, RIGHT(1.10))
+                   [(.55, on(M, M)), (t - .04, on("catch", None, off=(11, 6, -2)), dict(arc=(-30, -16, 8), loose=.7)), (t, "catch"), (t + .12, "catch"), (1.00, "support"), (1.46, "support")], 1.3, .70, RIGHT(1.10))
         return dict(out, parts=dict(out["parts"], slide=home(t), safety=home(t), hammer=[(0, dict(pitch=34))]), events=sorted(out["events"] + [(t, "slide-release"), (t + .10, "slide-home")], key=lambda e: e[0]))
 
     return {**pair("reload-fast", wick, wick_in, wick_empty), **pair("reload-rush", soldier, soldier_in, soldier_empty), **pair("reload-race", race, race_in, race_empty)}

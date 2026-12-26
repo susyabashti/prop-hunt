@@ -133,7 +133,7 @@ HOLDS = {
     },
     # thinner and more upright in the grip than the Desert Eagle, the stop for the slide far back above it
     "glock-18": {
-        "support": dict(hand="left", at="support", shift=(28, 2, 4), rest=(-6, -20, 70), palm=(-.86, .12, -.5), fingers=(-.42, -.30, .86), over="grip", free=25,
+        "support": dict(hand="left", at="support", shift=(24, 8, 12), rest=(-6, -20, 70), palm=(-.72, .1, -.69), fingers=(-.69, -.1, .72), over="grip", free=14,
                         goals=dict(thumb=dict(to="trigger", shift=(18, 12, 0), within=8, facing=(-1, 0, 0), along=(-.1, .1, 1))), pose=dict(thumb=(0, -10, 10, 10, 12))),
         # the same hand a little higher, the thumb down on the slide stop
         "catch": dict(hand="left", at="support", shift=(28, 8, 2), rest=(-6, -20, 70), palm=(-.86, .12, -.5), fingers=(-.42, -.30, .86), over="grip", free=35,
@@ -141,10 +141,12 @@ HOLDS = {
         "grip": trigger_hand((0, 29, -13), (16, 4, 30), (17, -15, 44), ring=(16, -16, 28), pinky=(16, -34, 22), press=1.4),
         "safe": beside(24, 24),
         # the right thumb on the selector lever, the rest of the hand as it is: above it, and where it has pushed it to
-        "lever": dict(like="grip", only="thumb", goals=dict(thumb=dict(to="selector", shift=(3, 4, 4), within=4, facing=(-1, 0, 0), along=(-.2, .2, 1))),
+        "lever": dict(like="grip", only="thumb", goals=dict(thumb=dict(to="selector", shift=(3, -3, -8), within=3, facing=(-1, 0, 0), along=(-.25, .45, .85))),
                       pose=dict(thumb=(10, -20, 20, 20, 20)), touch={}),
-        "lever-down": dict(like="grip", only="thumb", goals=dict(thumb=dict(to="selector", shift=(3, -7, 4), within=4, facing=(-1, 0, 0), along=(-.2, -.1, 1))),
+        "lever-down": dict(like="grip", only="thumb", goals=dict(thumb=dict(to="selector", shift=(3, -11, -6), within=3, facing=(-1, 0, 0), along=(-.25, .1, 1))),
                            pose=dict(thumb=(10, -20, 20, 20, 20)), touch={}),
+        # the right thumb on the slide stop
+        "stop": dict(like="safe", only="thumb", goals=dict(thumb=dict(to="catch", shift=(3, -2, -14), within=4, facing=(-1, 0, 0), along=(-.2, .1, 1))), pose=dict(thumb=(10, -20, 20, 20, 20)), touch={}),
         "pull": pull(1.4),
         "magazine": dict(hand="left", at="magazine", shift=(6, -10, 0), rest=(0, -20, 72), palm=(-.2, .96, -.1), fingers=(-.36, .1, .93), over="safe", free=12, pose=dict(thumb=(0, -10, 10, 14, 18)), touch=dict(web=0)),
         "slide": dict(hand="left", at="slide", goes=(["slide", "selector"], [dict(z=-36), dict(z=-40)]), shift=(4, 14, -20), rest=(-2, -20, 88), palm=(-.5, -.85, .1), fingers=(-.85, .5, -.1), over="safe", free=14, touch=dict(web=0, heel=0, hollow=.3)),
