@@ -117,6 +117,8 @@ void they_go_from_the_hand_to_the_ground() {
             for (int i = 0; i < 30; ++i) r.frame();
             r.reload(style);
             bool gone = false, back = false;
+            float3 last;  // The new magazine in the frame before, seen from the eye,
+            int seen = 0;  // and for how many frames it has been on show.
             const size_t before = r.lying().size();
             for (int i = 0; i < int(4 / kFrame); ++i) {
                 const Instance* const own = r.in_hand("magazine");
@@ -145,6 +147,11 @@ void they_go_from_the_hand_to_the_ground() {
                 if (now_beside || (gone && own->shown)) back = true;
                 if (back) CHECK(own->shown || now_beside, "%s: the new magazine went away again", rules.id);
                 CHECK(!beside || now_beside || length(spare->transform.c[3].xyz() - own->transform.c[3].xyz()) < 0.002f, "%s: the new magazine leaps into its place", rules.id);
+                if (back && own) {
+                    const float3 next = (now_beside ? spare : own)->transform.c[3].xyz() - r.camera.position;
+                    CHECK(!seen || seen > 6 || length(next - last) < 0.09f, "%s: a second magazine flashes up in reload %d and leaps %.0f mm", rules.id, way, double(length(next - last) * 1000));
+                    last = next, ++seen;
+                }
                 CHECK(!now_beside || style == 1, "%s: a second magazine in reload %d", rules.id, style);
             }
             if (!r.in_hand("magazine")) continue;
