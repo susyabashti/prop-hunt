@@ -150,10 +150,10 @@ def frost(s):
     thick = ease(.22, .92, big * .90 + mid * .10)                         # No shores: it fades from a breath to a crust.
     grown = ease(.95 - thick * .95, 1.35 - thick * .85, one * .45 + feather * .22 + fine * .33)
     ice = np.clip(thick * .42 + grown * (.18 + .40 * thick), 0, 1)
-    c = mix("#58b3bd", "#7fd0d5", ease(.25, .75, mid) * .35)
-    c = mix(c, "#e6f6f7", ice * .92)
+    c = mix("#1fa8b0", "#4fcfd0", ease(.25, .75, mid) * .35)
+    c = mix(c, "#d6f5f3", ice * .85)
     drip = ease(.74, .88, s.noise(.35, 1.2, (3.5, .22))) * (1 - thick)
-    c = mix(c, "#49a3ae", drip * .25)
+    c = mix(c, "#128a94", drip * .3)
     high = thick * .008 + grown * thick * (.006 + .004 * feather) + (fine - .5) * .003 * thick
     return c, high, .24 + .42 * ice + .08 * grown - .10 * drip, 0.0
 

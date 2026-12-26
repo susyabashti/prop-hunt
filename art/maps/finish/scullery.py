@@ -664,11 +664,11 @@ def lamps(f):
     """A small bulb wherever the map has a lamp. The tubes under the ceiling are part of the ceiling's light."""
     for i, l in enumerate(f.layout.lamps):
         x, y, z = l["at"]
-        if l["strength"] > 50:
+        if l["strength"] > 30 or tuple(l["at"]) == (-15.4, 5.4, -9.8):  # Those, and the glow that falls out of the fridge, have no bulb of their own.
             continue
         k = f.maker(f"lamp{i}")
         up = f.height_above(np.array(l["at"])) or .4
-        if l["colour"] == "#9fe4ff":     # The lamp of the fridge: a frosted glass on its back wall.
+        if l["colour"] == "#5fe0ea":     # The lamp of the fridge: a frosted glass on its back wall.
             with k.placed((x, y, -17.4)):
                 k.block((1.5, .7, .10), (0, 0, .05), "enamel:cream", .04, skip="-z")
                 k.block((1.25, .5, .3), (0, 0, .2), "glow:cold", .1, skip="-z")

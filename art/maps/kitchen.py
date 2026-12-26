@@ -340,12 +340,12 @@ def starts(m):
     for lo, hi in (((FAR_W, 0, FAR_N), (W, 24, 18.6)), ((E, 0, FAR_N), (FAR_E, 24, 18.6)), ((FAR_W, 0, FAR_N), (FAR_E, 11.2, N))):
         m.zone("Inside the walls", "attic", lo, hi)
     m.zone("Kitchen", "interior", m.lo, m.hi)
-    cold, warm = "#9fe4ff", "#ffb45e"
+    cold, warm = "#5fe0ea", "#ffb45e"
     # The ceiling light: spread out and turned to the ceiling, so that the room gets soft light from above that stops at cupboards and the table.
     for x in (-9.5, -3.2, 3.2, 9):
         for z in (-7, 5):
-            m.lamp((x, 18.8, z), 11, "#fff1d6", 110)
-    for at, r, c, s in (((-15.7, 4.6, -16.6), 8, cold, 3), ((-15.7, 8.4, -16.6), 8, cold, 2.6), ((-15.7, 11.8, -16.8), 8, cold, 2.6), ((-15.7, 16.0, -16.6), 8, cold, 3), ((15.7, 7.8, -16.2), 9, "#ff9a3d", 3.5),
+            m.lamp((x, 18.8, z), 11, "#ffe2b4", 40)
+    for at, r, c, s in (((-15.7, 4.6, -16.6), 8, cold, 5), ((-15.7, 8.4, -16.6), 8, cold, 4.5), ((-15.7, 11.8, -16.8), 8, cold, 4.5), ((-15.7, 16.0, -16.6), 8, cold, 5), ((-15.4, 5.4, -9.8), 10, cold, 7), ((15.7, 7.8, -16.2), 9, "#ff9a3d", 3.5),
                         ((-7.7, 5.6, -16.6), 7, warm, 2), ((2.4, 4.4, -13.4), 7, warm, 2), ((3.6, 8.2, -15.0), 8, warm, 2), ((14, 6.8, 12.6), 11, warm, 4), ((14, 13.2, 12.0), 11, warm, 4), ((14, 17.6, 12.0), 11, warm, 2.5),
                         ((21.7, 3.0, 14.8), 7, warm, 2), ((21.7, 3.4, 3), 7, warm, 1.6), ((21.7, 6.2, -12), 8, warm, 1.6), ((17, 11.6, -19.7), 7, warm, 1.6), ((7.5, 6, -19.7), 7, warm, 1.6), ((-2.0, 10.6, -19.7), 7, warm, 1.6),
                         ((-22.2, 4.4, 14.8), 7, warm, 1.6), ((-22.2, 9.6, 5), 7, warm, 1.6), ((-22.2, 16.4, 16), 7, warm, 1.6)):

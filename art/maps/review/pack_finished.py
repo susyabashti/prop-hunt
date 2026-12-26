@@ -123,7 +123,7 @@ def main(name, model, build, out):
     objects = pack.sample(name, build, "")[0]
     d = layout.everything()
     page = dict(id=d["id"], sunHeading=layout.sun_heading, solids=[pack.drawn(s) for s in d["solids"] if s["look"] != "unseen"],
-                unseen=[dict(shape="box", size=s["size"], at=s["at"]) for s in d["solids"] if s["look"] == "unseen"], lamps=[l for l in d["lamps"] if l["strength"] < 50], objects=objects, **words)
+                unseen=[dict(shape="box", size=s["size"], at=s["at"]) for s in d["solids"] if s["look"] == "unseen"], lamps=[l for l in d["lamps"] if l["strength"] < 30], objects=objects, **words)
     json.dump(page, open(os.path.join(out, "map.json"), "w"), separators=(",", ":"), ensure_ascii=False)
     with tempfile.TemporaryDirectory() as tmp:
         # What is far away is packed on its own, so that its size does not cost what is near its precision.

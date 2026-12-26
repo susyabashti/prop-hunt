@@ -40,7 +40,7 @@ WHITES = {  # The kitchen's paint, enamel and cloth are drawn white and coloured
     "paint": dict(sun="#eec03c"),
     "weave": dict(blue="#2f58b4", red="#b8322a", sun="#e2a93b", sage="#9fb294", cream="#f1e8d2", velvet="#8e1c28", oxblood="#8f2a22", navy="#2f4f7a", rust="#a83a24", moss="#3f6b45", brick="#b3452c")}
 TINTS |= {f"{sheet}:{name}": linear(c) / .82 for sheet, row in WHITES.items() for name, c in row.items()}
-TINTS |= {"plaster:" + k: linear(c) / PLASTER for k, c in dict(mint="#c3cdb0", white="#efeade", dusty="#a89f8f", mortar="#8d8577", brick="#9c4f38").items()}
+TINTS |= {"plaster:" + k: linear(c) / PLASTER for k, c in dict(mint="#b3c49a", white="#efeade", dusty="#a89f8f", mortar="#8d8577", brick="#9c4f38").items()}
 TINTS |= {"plaster:brick dark": linear("#7c3d2d") / PLASTER, "plaster:brick pale": linear("#b0664a") / PLASTER,
           "oakwood:raw": (.84, 1.04, 2.9), "oakwood:board": (.98, .96, 1.25), "oakwood:match": (1.18, 1.22, 2.0), "oakwood:pink": (.98, .62, .95), "oakwood:inside": (.80, .80, 1.05), "oakwood:seam": (.34, .29, .24),
           "cherrywood:seam": (.36, .30, .28), "cherrywood:inside": (.70, .68, .66), "inox:brass": (1.35, .92, .36), "inox:copper": (1.30, .58, .36), "inox:dark": (.30, .30, .32), "inox:seam": (.25, .25, .27),
