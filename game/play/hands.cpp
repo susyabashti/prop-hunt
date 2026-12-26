@@ -66,6 +66,7 @@ bool Hands::start(std::string_view name, float fade, bool can_cut_short, float f
     open_ = empty_;
     player_.play(*clip, false, fade, from);
     without_ = spare_ = false;
+    held_from_ = 0;
     shells_ = last_shell_in_ = false;
     ready_ = can_cut_short;
     return true;
@@ -194,9 +195,24 @@ void Hands::put_selector(Stance& pose) const {
 
 void Hands::see(const ClipEvent& e) {
     if (e.name == "magazine-drop") without_ = true;
-    if (e.name == "pouch") without_ = false;
-    if (e.name == "spare") spare_ = true;
+    if (e.name == "pouch" && without_) without_ = false, held_from_ = in_hand_from("magazine", e.time);
+    if (e.name == "spare") spare_ = true, held_from_ = in_hand_from("spare", e.time);
     if (e.name == "swap") without_ = spare_ = false;
+}
+
+float Hands::in_hand_from(std::string_view part, float from) const {
+    const int held = model_->find_node(part), hand = model_->find_node("left-wrist");
+    if (held < 0 || hand < 0) return from;
+    return held_from(from, 1.f / 120, [&](float time) {
+        Stance now = rest_;
+        now.mix_in(*clip(), time, 1, model_->nodes);
+        const auto place = [&](int n) {
+            float4x4 at;
+            for (; n >= 0; n = model_->nodes[size_t(n)].parent) at = now.joints[size_t(n)].matrix() * at;
+            return at;
+        };
+        return (inverse(place(hand)) * place(held)).c[3].xyz();
+    });
 }
 
 bool Hands::show(std::string_view clip, float seconds) {
@@ -239,7 +255,8 @@ const std::vector<const ClipEvent*>& Hands::update(Scene& scene, const CameraPos
     recoil_.put_on(a.pose, aim_);
     moved_ = moved;
     a.place = inverse(seen_from(camera)) * moved;
-    const auto shows = [&](const ModelPart& p) { return !(bare && is_hand(p)) && !(without_ && is_magazine(p)) && (spare_ || !is_spare(p)); };
+    const bool late = player_.time() < held_from_;
+    const auto shows = [&](const ModelPart& p) { return !(bare && is_hand(p)) && !((without_ || (late && !spare_)) && is_magazine(p)) && ((spare_ && !late) || !is_spare(p)); };
     show_parts(scene, puppet_, shows);
     update_puppet(scene, puppet_);
     return events_;
