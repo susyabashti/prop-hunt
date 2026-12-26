@@ -77,7 +77,7 @@ MOVES = {
     },
     "glock-18": {
         "magazine-release": [(WALTHER + "3", 0.770, 0.823, 0.880), (WALTHER + "5", 1.335, 1.368, 1.400)],
-        "magazine-out": [(WALTHER + "3", 0.950, 1.062, 1.110), (WALTHER + "5", 1.470, 1.585, 1.640)],
+        "magazine-out": [(WALTHER + "3", 0.950, 1.062, 1.110), (WALTHER + "5", 1.488, 1.585, 1.640)],
         "magazine-hook": [(WALTHER + "2", 0.640, 0.729, 0.750), (WALTHER + "4", 0.845, 0.897, 0.918)],
         "magazine-in": [(WALTHER + "2", 0.750, 0.763, 0.890), (WALTHER + "4", 0.918, 0.957, 1.015)],
         "slide-back": [(WALTHER + "6", 0.770, 0.897, 1.000), (WALTHER + "7", 1.062, 1.158, 1.270), (WALTHER + "8", 0.845, 0.942, 1.030)],
@@ -240,6 +240,15 @@ def _(rng, i):
     out, comes = moment("ak-47", "magazine-out", i)
     at = max(lands, gives, 0.03)
     return place(0.34, (at - lands, strike, 0.9), (at, box(f"Metal Thunk {1 + i}", rng.uniform(1.25, 1.4)), 0.55), (at + 0.012 - gives, catch, 0.5), (at + 0.050 - comes, out, 0.55)), at
+
+
+@sound("weapons/glock-18/magazine-slam", "Glock-18: magazine slammed home", group="glock-18", variants=3, bus="weapons", loud=-17, near=1.2, far=16, pitch=0.015, priority=6,
+       window=0.05, lead=True)
+def _(rng, i):
+    """Driven in with the heel of the hand: the same click as the calm one, with the weight of the whole pistol behind it."""
+    slam, lands = shut("glock-18", "magazine-in", i)
+    slam, lands = fade(slam[seconds(lands - 0.013):], 0.005, 0.01), 0.013                 # Its way in is heard before, in magazine-hook.
+    return place(len(slam) / dsp.SR + 0.02, (0, slam, 1), (lands - 0.004, palm(i + 1), 0.5)), lands
 
 
 @sound("weapons/slap", "A palm drives a magazine home", group="shared", variants=4, bus="weapons", loud=-22, near=1, far=12, pitch=0.03, priority=5, lead=True)

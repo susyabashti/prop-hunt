@@ -34,7 +34,7 @@ struct Scene {
     float away;                      // Metres to the one who shoots. 0 is the player.
     int shots;
     bool reload = false;
-    int style = 0;                   // Of the reload: calm, or one of the two for a fight.
+    int style = 0;                   // Of the reload: calm, or one of those for a fight.
     bool empty = true;               // Reloaded after the last round, or with one still in the chamber.
 };
 
@@ -91,7 +91,9 @@ int main(int argc, char** argv) {
     const Scene scenes[] = {
         {"one-outside", "plaza", 0, 1}, {"one-inside", "interior", 0, 1}, {"one-cellar", "stone", 0, 1}, {"burst-outside", "plaza", 0, 8}, {"burst-inside", "interior", 0, 8},
         {"near", "plaza", 8, 3}, {"away", "plaza", 25, 3}, {"far", "plaza", 50, 3}, {"reload", "plaza", 0, 0, true}, {"reload-fast", "plaza", 0, 0, true, 1}, {"reload-rush", "plaza", 0, 0, true, 2},
+        {"reload-race", "plaza", 0, 0, true, 3},
         {"reload-loaded", "plaza", 0, 0, true, 0, false}, {"reload-loaded-fast", "plaza", 0, 0, true, 1, false}, {"reload-loaded-rush", "plaza", 0, 0, true, 2, false},
+        {"reload-loaded-race", "plaza", 0, 0, true, 3, false},
     };
     for (int w = 0; w < int(weapon_table().size()); ++w) {
         if (weapon_table()[size_t(w)].slot == WeaponSlot::kMelee) continue;
