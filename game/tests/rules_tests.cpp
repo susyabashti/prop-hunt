@@ -211,6 +211,7 @@ void a_selector_turns_single_shots_into_full_auto() {
     for (const Weapon& w : weapon_table()) {
         if (w.full_auto <= 0) continue;
         CHECK(!w.automatic && w.full_auto > w.shots_per_minute && w.magazine > 0, "%s has a selector that makes no sense", w.id);
+        CHECK(int(w.pattern.size()) >= w.magazine, "%s has a pattern of %zu shots for a magazine of %d", w.id, w.pattern.size(), w.magazine);
         Duel d = armed_with(w.id);
         CHECK(!fires_on(d.h()), "%s comes on full auto", w.id);
         d.heard.clear();
