@@ -9,11 +9,11 @@
    "gloves": "Ranch leathers",
    "model": "marshal.glb",
    "sizeMetres": {
-    "width": 0.836,
-    "depth": 0.528,
+    "width": 0.855,
+    "depth": 0.536,
     "height": 1.879
    },
-   "triangles": 39305,
+   "triangles": 39626,
    "textureSize": 2048,
    "expressions": [
     "blink",
@@ -37,11 +37,11 @@
    "gloves": "Washing-up gloves",
    "model": "nonna.glb",
    "sizeMetres": {
-    "width": 0.741,
-    "depth": 0.587,
-    "height": 1.637
+    "width": 0.749,
+    "depth": 0.602,
+    "height": 1.638
    },
-   "triangles": 39878,
+   "triangles": 39679,
    "textureSize": 2048,
    "expressions": [
     "blink",
@@ -65,11 +65,11 @@
    "gloves": "Workbench leathers",
    "model": "tinker.glb",
    "sizeMetres": {
-    "width": 0.771,
-    "depth": 0.457,
+    "width": 0.777,
+    "depth": 0.47,
     "height": 1.857
    },
-   "triangles": 39052,
+   "triangles": 39124,
    "textureSize": 2048,
    "expressions": [
     "blink",
@@ -93,11 +93,11 @@
    "gloves": "Rope leathers",
    "model": "harbormaster.glb",
    "sizeMetres": {
-    "width": 0.824,
-    "depth": 0.533,
+    "width": 0.898,
+    "depth": 0.557,
     "height": 1.909
    },
-   "triangles": 39159,
+   "triangles": 39390,
    "textureSize": 2048,
    "expressions": [
     "blink",
@@ -125,7 +125,7 @@
     "depth": 0.544,
     "height": 1.879
    },
-   "triangles": 38496,
+   "triangles": 39225,
    "textureSize": 2048,
    "expressions": [
     "blink",
@@ -150,10 +150,66 @@
    "model": "detective.glb",
    "sizeMetres": {
     "width": 0.861,
-    "depth": 0.528,
+    "depth": 0.534,
     "height": 1.888
    },
-   "triangles": 33867,
+   "triangles": 34552,
+   "textureSize": 2048,
+   "expressions": [
+    "blink",
+    "happy",
+    "angry",
+    "surprised",
+    "suspicious",
+    "laugh",
+    "talk"
+   ],
+   "clips": [
+    "idle"
+   ]
+  },
+  {
+   "id": "strongman",
+   "name": "The Strongman",
+   "line": "Heavy lifter",
+   "about": "Left the circus because nothing there was heavy enough. He lifts every barrel once, just to be sure it is one.",
+   "says": "Barrels do not flinch when I pick them up.",
+   "gloves": "Cropped leather gloves",
+   "model": "strongman.glb",
+   "sizeMetres": {
+    "width": 0.879,
+    "depth": 0.592,
+    "height": 1.9
+   },
+   "triangles": 39874,
+   "textureSize": 2048,
+   "expressions": [
+    "blink",
+    "happy",
+    "angry",
+    "surprised",
+    "suspicious",
+    "laugh",
+    "talk"
+   ],
+   "clips": [
+    "idle"
+   ]
+  },
+  {
+   "id": "lookout",
+   "name": "The Lookout",
+   "line": "Eyes on the horizon",
+   "about": "Sees everything a mile away and nothing up close. That is what the binoculars are for.",
+   "says": "I saw that crate walk from across the harbor.",
+   "gloves": "Brown studded gloves",
+   "model": "lookout.glb",
+   "sizeMetres": {
+    "width": 0.856,
+    "depth": 0.589,
+    "height": 1.856
+   },
+   "triangles": 39420,
    "textureSize": 2048,
    "expressions": [
     "blink",
