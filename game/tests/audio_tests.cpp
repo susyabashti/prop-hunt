@@ -571,6 +571,7 @@ struct Stand {
     GameAudio audio;
     HudState hud;
     std::vector<Event> events;
+    std::vector<OnFoot> hunters;
     Solids solids;
     MapFile map;
     float3 eye{0, 1.6f, 0};
@@ -592,7 +593,7 @@ struct Stand {
     }
     Sound2 frame() {
         audio.voices().listen({eye, 0, 0}, &solids, 1.f / 60);
-        audio.match().update({hud, events, solids, map, eye, 0, 0, 3, {eye.x, 0, eye.z}}, 1.f / 60);
+        audio.match().update({hud, events, solids, map, eye, 0, 0, 3, {eye.x, 0, eye.z}, false, hunters}, 1.f / 60);
         events.clear();
         return render(audio.mixer(), 1.f / 60);
     }
@@ -660,6 +661,34 @@ void test_match_sounds() {
             CHECK(voices.waiting() == (empty ? 2 : 0), "%d sounds after the last shell", voices.waiting());
             for (int i = 0; i < 40; ++i) s.frame();
         }
+
+    // A Hunter slides: down, the scrape for as long as it lasts, and up. A jump cuts it short, without getting up.
+    for (bool jumps : {false, true}) {
+        s.say(What::kSlide, 5, {2, 0, -2});
+        s.hunters = {{.player = 5, .at = {2, 0, -2}, .speed = 7, .sliding = true}};
+        int most = 0;
+        for (int i = 0; i < 48; ++i) {
+            s.hunters[0].at.x += 0.08f, s.hunters[0].speed -= 0.07f;
+            s.frame();
+            most = std::max(most, voices.in_the_world());
+            if (i == 15) CHECK(most == 1, "the scrape begins before the hip is on the ground");
+        }
+        CHECK(most == 2, "%d sounds in a slide, not the start and the scrape", most);
+        s.hunters[0].sliding = false, s.hunters[0].grounded = !jumps;
+        s.frame();
+        for (int i = 0; i < 12; ++i) s.frame();
+        CHECK(voices.in_the_world() == (jumps ? 0 : 1), "%d sounds after a slide that ends %s", voices.in_the_world(), jumps ? "in the air" : "on foot");
+        for (int i = 0; i < 40; ++i) s.frame();
+        CHECK(voices.in_the_world() == 0, "the slide goes on: %d sounds", voices.in_the_world());
+    }
+    // A jump before the hip is down: nothing lands on the ground any more.
+    s.say(What::kSlide, 5, {2, 0, -2});
+    s.hunters = {{.player = 5, .at = {2, 0, -2}, .speed = 7, .sliding = true}};
+    for (int i = 0; i < 15; ++i) s.frame();
+    s.hunters[0].sliding = s.hunters[0].grounded = false;
+    for (int i = 0; i < 4; ++i) s.frame();
+    CHECK(voices.in_the_world() == 0, "a hip lands in the air: %d sounds", voices.in_the_world());
+    s.hunters.clear();
 
     // A heap of things that tumble down is heard, but not all of it at once, and not from far away.
     int heard = 0;

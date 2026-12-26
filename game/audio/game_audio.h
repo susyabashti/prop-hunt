@@ -65,6 +65,7 @@ private:
     Voices voices_;
     Music music_;
     MatchSounds match_;
+    std::vector<OnFoot> hunters_;
     MenuSounds menus_;
     std::string content_;
     MapFile map_;
