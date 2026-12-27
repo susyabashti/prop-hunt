@@ -186,6 +186,8 @@ Sounds that are not listed are made by code alone.
 - `weapons/karambit/draw`: rpg-audio/cloth1.mp3 (foley), rpg-audio/cloth2.mp3 (foley), rpg-audio/cloth3.mp3 (foley), sword/shing/dagger-draw-fast-1.flac (guns), sword/shing/dagger-draw-fast-2.flac (guns), sword/shing/dagger-draw-fast-3.flac (guns)
 - `weapons/karambit/swing`: sword/chop/dagger-swing-1.flac (guns), sword/chop/dagger-swing-2.flac (guns), sword/chop/dagger-swing-3.flac (guns), sword/chop/dagger-swing-4.flac (guns)
 - `weapons/karambit/spin`: rpg-audio/cloth1.mp3 (foley), rpg-audio/cloth2.mp3 (foley), rpg-audio/cloth3.mp3 (foley)
+- `weapons/karambit/catch`: rpg-audio/cloth1.mp3 (foley), rpg-audio/cloth2.mp3 (foley), rpg-audio/cloth3.mp3 (foley), rpg-audio/handleSmallLeather.mp3 (foley)
+- `weapons/karambit/wipe`: rpg-audio/cloth2.mp3 (foley), rpg-audio/cloth3.mp3 (foley)
 - `weapons/mallet/swing`: sword/chop/axe-swing-1.flac (guns), sword/chop/axe-swing-2.flac (guns), sword/chop/axe-swing-3.flac (guns), sword/chop/axe-swing-4.flac (guns)
 - `weapons/mallet/draw`: rpg-audio/cloth1.mp3 (foley), rpg-audio/cloth2.mp3 (foley), rpg-audio/handleSmallLeather.mp3 (foley)
 - `weapons/mallet/spin`: rpg-audio/cloth1.mp3 (foley), rpg-audio/cloth2.mp3 (foley), sword/chop/axe-swing-1.flac (guns), sword/chop/axe-swing-2.flac (guns), sword/chop/axe-swing-3.flac (guns), sword/chop/axe-swing-4.flac (guns)

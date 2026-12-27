@@ -151,6 +151,22 @@ def _(rng, i):
     return place(0.72, (0, air / dsp.peak(air) * np.sin(np.pi * t / s) ** 0.5, 0.6), *ticks, (0.60, catch, 0.7), (0.60, cloth(rng, i)[:seconds(0.1)], 0.3))
 
 
+@sound("weapons/karambit/catch", "Karambit, caught in the glove", group="melee", variants=3, bus="weapons", loud=-23, near=1, far=9, pitch=0.04)
+def _(rng, i):
+    hand = real("rpg-audio/handleSmallLeather")[:seconds(0.14)]
+    return place(0.3, (0.004, metal(rng, 2700 + 220 * i, 0.12, 0.05, 0.5), 0.75), (0, cloth(rng, i)[:seconds(0.09)], 0.55), (0.012, hand, 0.45))
+
+
+@sound("weapons/karambit/wipe", "Karambit, the blade drawn between two fingers", group="melee", variants=2, bus="weapons", loud=-29, near=0.8, far=6, pitch=0.04)
+def _(rng, i):
+    s = 0.36
+    t = clock(s)
+    drag = dsp.sweep_band(noise(s, rng), curve([(0, 2400), (0.22, 4200), (s, 6400)], s), 0.6) * curve([(0, 0), (0.06, 0.7), (0.26, 1), (0.32, 0.25), (s, 0)], s)
+    leather = cloth(rng, i + 1)[:len(t)]
+    edge = modal.ring([3900, 6250, 8800], [1, 0.6, 0.4], [0.3, 0.22, 0.18], 0.3, rng, 0.01)
+    return place(0.62, (0, drag / dsp.peak(drag), 0.8), (0.02, leather, 0.45), (0.29, edge, 0.05))
+
+
 @sound("weapons/mallet/swing", "Mallet, swing", group="melee", variants=4, bus="weapons", loud=-22, near=1.5, far=14, pitch=0.05)
 def _(rng, i):
     return dsp.shelf(swing(f"chop/axe-swing-{1 + i}", 0.80, 4500, lands=0.20), 300, 4)

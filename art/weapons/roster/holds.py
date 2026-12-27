@@ -260,6 +260,13 @@ HOLDS = {
         "open": dict(hand="right", at="ring", rest=(-23, -9, 127), palm=(0, -.61, .79), fingers=(1, 0, 0), free=6, stiff=(*FOUR, "thumb"),
                      goals={"index-middle": dict(to="ring", within=1.5, along=(1, 0, 0))}, pose=dict(index=(4, 10, 8), middle=(70, 92, 50), ring=(74, 92, 50), pinky=(76, 90, 50), thumb=(26, -24, 20, 30, 34)),
                      touch=NOWHERE),
+        # the other way round: a full fist on the handle, the blade out by the thumb and first finger
+        "forward": dict(hand="right", at="grip", rest=(-30, 4, 100), palm=(0, -.61, .79), fingers=(-.88, .38, .29), free=40,
+                        pose=dict(index=(62, 72, 42), middle=(66, 78, 44), ring=(68, 78, 44), pinky=(66, 74, 42))),
+        # the other hand takes the blade by its flats, thumb and first finger, to wipe it off
+        "pinch": dict(hand="left", at="grip", shift=(0, 47, 79), rest=(-10, -24, 90), palm=(-.51, .07, -.85), fingers=(.81, -.28, -.51), free=80,
+                      goals={"thumb-tip": dict(to="grip", shift=(-6, 47, 79), within=3, facing=(1, 0, 0)), "index-tip": dict(to="grip", shift=(6, 47, 79), within=3, facing=(-1, 0, 0))},
+                      pose=dict(index=(46, 40, 24), middle=(66, 84, 50), ring=(72, 88, 52), pinky=(76, 88, 52), thumb=(18, -22, 22, 22, 24)), stiff=("middle", "ring", "pinky"), touch={**NOWHERE, "thumb-tip": 1, "index-tip": 1}),
     },
     "mallet": {
         "grip": dict(hand="right", at="grip", rest=(4, -20, 82), palm=(1, 0, 0), fingers=(0, .12, 1), free=25, pose=dict(thumb=(16, -30, 24, 24, 30), index=(60, 66, 38), middle=(62, 68, 40), ring=(62, 68, 40), pinky=(60, 64, 38))),

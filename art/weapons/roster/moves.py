@@ -27,7 +27,7 @@ import copy
 import math
 
 import numpy as np
-from scipy.spatial.transform import Rotation
+from scipy.spatial.transform import Rotation, Slerp
 
 from roster import fast, show
 from roster.show import aim, lean, thrown
@@ -409,7 +409,61 @@ def karambit():
         weapon=[(0, {}), (.45, dict(x=-70, y=52, z=-20, yaw=18, pitch=14, roll=22)), (1.10, dict(x=-76, y=58, z=-26, yaw=30, pitch=20, roll=30)), (1.55, dict(x=-60, y=60, z=-20, yaw=-30, pitch=8, roll=-24)), (2.15, dict(x=-56, y=62, z=-26, yaw=-38, pitch=4, roll=-30)),
                 (2.45, dict(x=-60, y=50, z=-10, yaw=6, pitch=10, roll=6)), (3.25, dict(x=-62, y=54, z=-14, yaw=10, pitch=12, roll=10)), (3.45, dict(x=-54, y=40, z=-4, yaw=4, pitch=6, roll=2)), (4.1, dict(x=2, y=-5, z=3, yaw=-1, pitch=-2, roll=-2)), (4.6, REST)],
         hands=dict(left=AWAY, right=[(0, "grip"), (2.15, "grip"), (2.40, "open", HOOKED), (3.22, "open"), (3.38, "grip", HOOKED), (4.6, "grip")]), events=[(2.40, "whirl"), (3.38, "catch"), (4.1, "ready")])
-    return dict(fire=slash, draw=draw_, inspect=look)
+    return dict(fire=slash, draw=draw_, inspect=look, show=karambit_show())
+
+
+def karambit_show():
+    """A soldier looks the knife over: both sides close to the face, the blade wiped between thumb and finger, a whirl, a toss
+    into the other grip for two cuts and a toss back onto the ring."""
+    GRIP, RING = np.array((0, 70.4, -39.0)), np.array((0, 18.6, -73.4))  # the sockets, as exported
+    claw = lambda hold, part, *by: dict(hold=hold, on=part, off=by, fingers_like="claw")
+    pose = lambda x, y, away, **turn: aim("karambit", GRIP, GRIP, x, y, away, **turn)
+    A = pose(.14, .02, 255, yaw=-21, pitch=-29, roll=32)      # the flat of the blade to the eye
+    B = pose(.14, -.06, 270, yaw=-40, pitch=6, roll=-34)       # turned over, along the edge
+    C = pose(.20, -.20, 300, yaw=8, pitch=4, roll=0)           # offered to the other hand
+    D = pose(.34, -.50, 320, yaw=8, pitch=10, roll=8)          # to whirl it
+    F = pose(.30, -.34, 300, yaw=-125, pitch=34, roll=-111)    # the fist the other way round, the blade up
+    E = pose(.14, -.22, 268, yaw=35, pitch=6, roll=-105)       # and its flat to the eye
+    between = lambda a, b, u: {**{c: a[c] + (b[c] - a[c]) * u for c in "xyz"},
+                               **dict(zip(("yaw", "pitch", "roll"), Slerp([0, 1], Rotation.from_euler("YXZ", [[k[c] for c in ("yaw", "pitch", "roll")] for k in (a, b)], degrees=True))(u).as_euler("YXZ", degrees=True).tolist()))}
+
+    def flight(t0, t1, high, turns, start, up):
+        """The knife leaves the hand: up and down again, turning about its middle. up: which way that is, in the knife's axes."""
+        keys = []
+        for u in np.linspace(0, 1, 13):
+            deg = start + turns * 360 * u
+            d = (np.eye(3) - Rotation.from_euler("X", deg, degrees=True).as_matrix()) @ (GRIP - RING) + np.array(up) * high * 4 * u * (1 - u)
+            keys.append((round(t0 + (t1 - t0) * u, 4), dict(x=float(d[0]), y=float(d[1]), z=float(d[2]), pitch=float(deg))))
+        return keys
+
+    def overhead(a):
+        """Up, in the knife's own axes, while the weapon is in the pose a."""
+        eye = Rotation.from_euler("YXZ", VIEW["karambit"]["turn"], degrees=True)
+        return (Rotation.from_euler("YXZ", [a[c] for c in ("yaw", "pitch", "roll")], degrees=True) * eye.inv()).inv().apply((0, 1, 0))
+
+    weapon = [*thrown(.05, .32, REST, A), (.66, lean(A, x=-6, y=4, yaw=9, roll=4)), *thrown(.86, 1.08, lean(A, x=-8, y=4, yaw=11, roll=5), B)[0:], (1.50, lean(B, yaw=-8, pitch=3)),
+              *thrown(1.56, 1.84, lean(B, yaw=-9, pitch=3), C), (2.62, lean(C, x=-5, y=-3, roll=-3)), *thrown(2.66, 2.88, lean(C, x=-5, y=-3, roll=-3), D),
+              (3.50, lean(D, y=3)), (3.60, lean(D, y=-13, pitch=-5)), (3.72, lean(D, y=-24, pitch=-7)), (3.88, lean(D, y=26, pitch=6)),
+              (4.08, between(D, F, .42)), (4.30, between(D, F, .92)), (4.42, lean(F, y=-16, pitch=-3)), (4.56, lean(F, y=4)), (4.66, F), (4.78, lean(E, x=4, roll=-5)), (4.86, E), (5.14, lean(E, x=-4, y=4, yaw=4)), (5.26, F),
+              (5.36, lean(F, x=80, y=54, z=10, yaw=-20, roll=-26)), (5.46, lean(F, x=-170, y=-10, z=-100, yaw=32, roll=30)), (5.54, lean(F, x=-214, y=-44, z=-66, yaw=42, roll=40)),
+              (5.70, lean(F, x=-176, y=34, z=-30, yaw=34, roll=48)), (5.82, lean(F, x=20, y=4, z=-110, yaw=-22, roll=-22)), (5.90, lean(F, x=78, y=-26, z=-66, yaw=-34, roll=-36)),
+              (6.12, F), (6.20, lean(F, y=-28, pitch=-5)), (6.32, lean(F, y=22, pitch=5)), (6.46, between(F, D, .45)), (6.64, between(F, D, .95)),
+              (6.74, lean(D, y=-18, pitch=-5)), (6.90, lean(D, y=3)), (7.34, D), (7.44, lean(D, y=-12, pitch=-4)), (7.62, dict(x=4, y=-7, z=4, yaw=-2, pitch=-3, roll=-3)), (7.96, REST)]
+    spin = [(0, {}), (2.78, {}), (2.90, dict(pitch=-35)), (3.20, dict(pitch=560)), (3.46, dict(pitch=1090)), (3.56, dict(pitch=1080)),
+            (3.855, dict(x=0, y=0, z=0, pitch=1080)), *flight(3.86, 4.40, 110, 1, 1080, overhead(between(D, F, .42))), (4.41, dict(x=0, y=0, z=0, pitch=1440)),
+            (6.255, dict(x=0, y=0, z=0, pitch=1440)), *flight(6.26, 6.70, 90, -1, 1440, overhead(between(F, D, .45))), (6.71, dict(x=0, y=0, z=0, pitch=1080)),
+            (6.80, dict(pitch=1080)), (7.26, dict(pitch=1820)), (7.36, dict(pitch=1800)), (7.96, dict(pitch=1800))]
+    # The right hand's keys name no part ("on"), so that clips.py leaves its way alone: it makes no room here, the knife is in it.
+    low = lambda hold, a, mm: dict(hold=hold, off=(-overhead(a) * mm).round(1).tolist(), fingers_like="claw")  # the open hand under where the knife comes down
+    HOOKED = dict(keep="index-finger-phalanx-intermediate", loose=.5)
+    right = [(0, "grip"), (2.62, "grip"), (2.80, "open", HOOKED), (3.45, "open"), (3.54, "grip", HOOKED), (3.72, "grip"), (3.86, "open"),
+             (4.10, low("forward", between(D, F, .42), 55)), (4.34, low("forward", F, 14)), (4.40, "forward"), (6.20, "forward"),
+             (6.29, low("forward", F, 10)), (6.50, low("open", between(F, D, .45), 40)), (6.70, "open"), (7.26, "open"), (7.38, "grip", HOOKED), (7.96, "grip")]
+    left = [(0, dict(OFFSCREEN)), (1.45, dict(OFFSCREEN)), (1.74, claw("pinch", None, -30, -40, -10)), (1.90, on("pinch", None)), (2.06, on("pinch", None)),
+            (2.34, on("pinch", None, off=(0, -5, 20)), dict(ease="in")), (2.46, on("pinch", None, off=(0, -15, 46))), (2.58, claw("pinch", None, -20, -30, 60)), (2.90, dict(OFFSCREEN))]
+    events = [(.06, "hurry"), (.34, "grab"), (.90, "hurry"), (1.10, "grab"), (1.60, "hurry"), (1.92, "grab"), (2.10, "wipe"), (2.80, "whirl"), (3.54, "catch"), (3.56, "grab"),
+              (3.86, "toss"), (4.40, "catch"), (4.41, "grab"), (4.80, "hurry"), (5.42, "swing"), (5.78, "swing"), (6.26, "toss"), (6.70, "catch"), (6.72, "grab"), (6.82, "whirl"), (7.38, "catch"), (7.40, "grab"), (7.66, "ready")]
+    return dict(length=7.96, hard=1.6, nods=.72, spin=dict(about="ring", turns=spin), weapon=weapon, hands=dict(left=left, right=right), events=events)
 
 
 def mallet():
