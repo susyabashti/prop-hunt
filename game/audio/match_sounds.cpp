@@ -133,9 +133,9 @@ const Sounding& sounding(int weapon) {
                           {"creak", 2.51f}, {"creak", 2.69f}, {"hurry", 2.98f}, {"spin", 3.60f}, {"catch", 4.18f}, {"swing", 4.58f}, {"grab", 4.80f, 0.7f},
                           {"swing", 5.07f}, {"grab", 5.29f, 0.7f}, {"shoulder", 6.00f, 0.3f}};
             } else if (id == "karambit") {
-                s.show = {{"hurry", 0.06f}, {"grab", 0.34f}, {"hurry", 0.90f}, {"grab", 1.10f}, {"hurry", 1.60f}, {"grab", 1.92f}, {"wipe", 2.06f}, {"spin", 2.82f}, {"catch", 3.54f},
-                          {"swing", 3.90f, 0.6f}, {"catch", 4.40f}, {"hurry", 4.80f}, {"swing", 5.40f}, {"swing", 5.76f}, {"swing", 6.28f, 0.6f}, {"catch", 6.70f}, {"spin", 6.82f},
-                          {"catch", 7.38f}, {"shoulder", 7.66f, 0.3f}};
+                s.show = {{"hurry", 0.06f}, {"grab", 0.34f}, {"hurry", 0.82f}, {"grab", 1.16f}, {"wipe", 1.28f}, {"hurry", 1.82f}, {"spin", 2.04f}, {"catch", 2.66f},
+                          {"swing", 3.02f, 0.6f}, {"catch", 3.52f}, {"hurry", 3.92f}, {"swing", 4.56f}, {"grab", 4.66f, 0.7f}, {"swing", 5.02f}, {"grab", 5.12f, 0.7f}, {"swing", 5.40f, 0.6f},
+                          {"catch", 5.90f}, {"spin", 6.02f}, {"catch", 6.58f}, {"shoulder", 6.82f, 0.3f}};
             }
             s.melee = w.slot == WeaponSlot::kMelee;
             v.push_back(std::move(s));
