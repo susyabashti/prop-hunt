@@ -48,10 +48,9 @@ def offset(poly, d):
     return p + d * (n + m) / np.maximum(1 + (n * m).sum(1), .5)[:, None]
 
 
-def mound(poly, h, slope, sink=.6):
-    """A raised flat with flanks that run down into the face it stands on. poly is the flat on top, (x, u)."""
-    rings = [[(x, u, z) for x, u in offset(poly, d)] for d, z in ((slope, -sink), (slope, 0.0), (slope * .5, h * .55), (slope * .16, h * .9), (0.0, h))]
-    return skin(rings, 50, caps=(False, True))
+def ease(e):
+    e = min(1.0, max(0.0, e))
+    return e * e * (3 - 2 * e)
 
 
 def face(w, p0, p1, x0, x1, holes=(), notch=(), thick=1.8, zone="body", group="upper", bevel=.45):
@@ -113,9 +112,11 @@ def radian():
     def ring(x, z_y):
         return [(x, y, z) for z, y in z_y]
 
-    closed = right_out + left_out[::-1] + inner[::-1][1:-1]
-    for a, b in ((ux0, uxp0), (uxp1, ux1)):
-        w.add("body", skin([ring(a, closed), ring(b, closed)], 30), group="upper")
+    # behind the port the right wall is cut back under the rail, comes out to a ridge at the height of the bore and goes in again
+    right_rear = [(9.0, -15.2), (13.5, -15.2), (13.7, -14.4), (16.5, -2.9), (13.8, 6.2), (13.3, 13.0), (13.0, 18.4), (12.4, 23.5), (10.4, TOP)]
+    for a, b, side in ((ux0, uxp0, right_rear), (uxp1, ux1, right_out)):
+        whole = side + left_out[::-1] + inner[::-1][1:-1]
+        w.add("body", skin([ring(a, whole), ring(b, whole)], 24), group="upper")
     # beside the ejection port the wall is in two pieces: over it, round the left side and the floor; and under it
     lo, hi = -1.5, 11.5
     port_top = [(16.9, hi), (16.9, 14.0), (13.2, 18.4), (12.4, 23.5), (10.4, TOP)] + left_out[::-1] + \
@@ -123,8 +124,10 @@ def radian():
     port_low = [(9.0, -15.2), (14.2, -15.2), (15.8, -11.0), (15.8, lo), (math.sqrt(BORE ** 2 - lo ** 2), lo), (BORE * math.cos(math.radians(-90 + low)), BORE * math.sin(math.radians(-90 + low)))]
     for piece in (port_top, port_low):
         w.add("body", skin([ring(uxp0, piece), ring(uxp1, piece)], 30), group="upper")
-    w.add("body", *picatinny(297.0, 430.0, 31.1), group="upper")
-    w.add("body", plate([(252, 25.0, 1.5), (297, 25.0, .5), (297, 31.2, .6), (256, 31.2, 2.0)], -10.4, 10.4, 1.0), group="upper")
+    w.add("body", *picatinny(301.6, 430.0, 31.1), group="upper")
+    w.add("body", plate([(252, 25.0, 1.5), (280, 25.0, .5), (280, 31.2, 1.2), (256, 31.2, 2.0)], -10.5, 10.5, 1.0), group="upper")
+    w.add("body", plate([(279, 25.0, .5), (296.6, 25.0, .5), (296.6, 31.1, .3), (279, 31.1, .3)], -9.6, 9.6, .5, segs=1), group="upper")
+    w.add("body", block([(296, 25.0, 0), (302, 25.0, 0), (302, 28.0, 0), (296, 28.0, 0)], -8.2, 8.2), group="upper")
     # the rail's foot, which closes the gap between shell and rail
     w.add("body", plate([(238, 22.5, .5), (431, 22.5, .5), (431, 26.4, .5), (238, 26.4, .5)], -9.4, 9.4, .6), group="upper")
 
@@ -133,7 +136,8 @@ def radian():
     w.add("body", side_plate(r((950, 186, 6), (1556, 186, 8), (1556, 322, 3), (950, 322, 3)), 15.7, 1.6, 1, .8, holes=[r((964, 214, 8), (1540, 214, 10), (1540, 302, 2), (964, 302, 2))], sink=1.2), group="upper")
 
     def wall(y):
-        return float(np.interp(y, [-11.0, 6.5, 10.0, 14.0, 18.4, 23.5], [15.8, 15.8, 16.9, 16.9, 13.2, 12.4]))
+        """How far out the right wall stands behind the port."""
+        return float(np.interp(y, [-14.4, -2.9, 6.2, 13.0, 18.4, 23.5], [13.7, 16.5, 13.8, 13.3, 13.0, 12.4]))
 
     across = ((0, 0), (.1, .62), (.24, 1), (.5, 1.04), (.76, 1), (.9, .62), (1, 0))
 
@@ -147,54 +151,58 @@ def radian():
         w.add("body", skin(rings, 30), group="upper")
 
     # the band under the rail, which dips behind the lettering and rises again over the hollow
-    ridge((398, 148, 122, .2), (430, 174, 108, 2.0), (700, 174, 108, 2.2), (770, 168, 108, 3.2), (830, 140, 108, 3.6), (962, 134, 108, 3.0),
+    ridge((300, 158, 108, 2.4), (400, 163, 108, 2.6), (440, 170, 108, 2.8), (480, 173, 108, 2.8), (735, 174, 108, 2.8), (762, 168, 108, 2.9), (790, 152, 108, 3.1), (815, 141, 108, 3.3), (840, 138, 108, 3.4), (962, 137, 108, 3.4),
           across=((0, 0), (.08, .95), (.3, 1.05), (.6, 1), (.86, .95), (.95, .7), (1, 0)))
-    crisp = ((0, 0), (.14, 1), (.86, 1), (1, 0))
+    # The housing of the forward assist: a box that leans out to the rear, square to its plunger, and runs in towards the
+    # wall. Then the deflector stands out of it as a wedge: a steep face to the rear, a rounded ridge, and a hollow front
+    # that falls away to the port. Under both runs the bar of the housing.
+    # Station: column; lower edge, top of the bar, foot and head of the outer face, root under the rail; height of bar and of face
+    rings = []
+    for u, vb, vm, vl, vt, vr, zb, zf, soft_ in (
+            (581, 346, 316, 296, 254, 238, 28, 28.5, 0), (606, 347, 316, 296, 247, 231, 26.4, 26.9, 0), (640, 349, 315, 295, 237, 222, 24.5, 25, 0), (680, 351, 314, 294, 220, 206, 22.5, 23, 0),
+            (715, 353, 312, 293, 198, 188, 21.1, 21.5, 0), (738, 354, 311, 292, 183, 172, 20.4, 20.8, 0), (752, 355, 310, 291, 173, 162, 20.1, 20.9, 0.1), (762, 356, 309, 289, 167, 156, 19.9, 21.7, 0.2), (786, 357, 309, 280, 160, 150, 19.8, 26.5, 0.7),
+            (797, 358, 308, 268, 157, 148, 19.8, 28.8, 0.9), (806, 359, 308, 259, 157, 147, 19.7, 30.3, 1), (813, 359, 308, 254, 157, 146, 19.7, 31.1, 1), (821, 360, 308, 252, 157, 146, 19.6, 31, 1), (829, 360, 308, 253, 157, 146, 19.5, 30.1, 1),
+            (842, 360, 308, 257, 157, 146, 19.5, 28, 1), (862, 361, 308, 265, 157, 146, 19.4, 25.2, 1), (885, 363, 308, 275, 157, 145, 19.2, 22.5, 1), (912, 364, 308, 287, 157, 144, 19, 20.4, 0.8), (936, 366, 308, 297, 157, 143, 18.8, 19.2, 0.4), (958, 367, 308, 301, 157, 142, 18.6, 18.5, 0)):
+        lean_ = min(1.0, max(0.0, (640 - u) / 59.0)) * 49 / 12.5       # how far the end face leans, in columns per millimetre
+        root, k = wall(r.y(vr)), soft_
+        ring = [(vb + 1, 13.6), (vb, zb - 1.3), (vb - 3, zb - .4), (vb - 8, zb), (vm, zb), (vl + 4 * k, zf - .4 - 2.2 * k), (vl - 1 * k, zf - .15 - .75 * k), (vl - 7 - 4 * k, zf),
+                ((vl + vt) / 2, zf), (vt + 6 + 6 * k, zf), (vt + 2, zf - .3 - .7 * k), (vt - 3, zf - 1.3 - 1.3 * k), (vr, root + .2), (vr - 2, root - 2)]
+        rings.append([(r.x(u - lean_ * (zf - z)), r.y(v), z) for v, z in ring])
+    w.add("body", skin(rings, 44), group="upper")
+    # the thin ledge under it, with its pin hole
+    w.add("body", side_plate(r((534, 377, .5), (846, 377, .5), (846, 384, .5), (534, 384, .5)), 14.4, 1.2, 1, .3, sink=.6, segs=1), group="upper")
+    w.add("dark", button(r.x(671), r.y(369), 14.9, .4, 1, .15, .1, seg=10), group="upper")
+    # The round collar at the rear: a barrel shape whose front edge falls to the wall in a band that bends forward and runs out
+    # over the pin. Its lower end is part of the lower receiver.
+    def collar(v):
+        return float(np.interp(v, [176, 200, 235, 270, 305, 345, 385, 415, 450, 500, 540], [15.4, 17.2, 18.4, 18.9, 18.7, 17.6, 15.9, 14.8, 13.9, 12.8, 12.0]))
 
-    def swell(*stations, w_=10.0):
-        """A milled rise on the right wall: flat faced, sloped down to the wall at both edges, with a scoop cut into it.
-        Station: column, lower and upper row, height of the face, width of both slopes in rows, depth and rows of the scoop."""
+    def collars(rows, inside, group):
         rings = []
-        for u, bot, top, face_z, sb, st, deep, lo, hi in stations:
-            if not deep:
-                lo, hi = np.linspace(bot - sb, top + st, 6)[[2, 3]]
-                a, b = np.linspace(bot - sb, top + st, 6)[[1, 4]]
-            else:
-                a, b = lo + w_, hi - w_
-            rows = [(bot, None), (bot - sb * .4, face_z - .7), (bot - sb, face_z), (a, face_z), (lo, face_z - deep), (hi, face_z - deep),
-                    (b, face_z), (top + st, face_z), (top + st * .4, face_z - .7), (top, None)]
-            ring = [(r.x(u), r.y(v), wall(r.y(v)) - .6 if z is None else z) for v, z in rows]
-            rings.append(ring + [(r.x(u), r.y(top), wall(r.y(top)) - 2.0), (r.x(u), r.y(bot), wall(r.y(bot)) - 2.0)])
-        w.add("body", skin(rings, 40), group="upper")
+        for v, u0, u1, low_ in rows:
+            z, y = collar(v), r.y(v)
+            rings.append([(r.x(189), y, inside), (r.x(189), y, z - 1.0), (r.x(196), y, z), (r.x(u0), y, z), (r.x(u1), y, low_), (r.x(u1), y, inside)])
+        w.add("body", skin(rings, 22), group=group)
 
-    # the housing of the forward assist swells out of the wall and is highest beside the port, where the deflector is
-    swell((590, 346, 254, 18.0, 22, 16, 0, 0, 0), (640, 349, 241, 18.3, 22, 18, 0, 0, 0), (692, 352, 222, 18.8, 24, 20, 0, 0, 0),
-          (736, 355, 198, 19.2, 24, 20, 0, 0, 0), (770, 357, 170, 19.7, 24, 22, 0, 0, 0), (800, 358, 150, 20.1, 24, 22, 0, 0, 0),
-          (814, 358, 147, 20.2, 24, 20, .01, 262, 196), (832, 358, 145, 20.2, 24, 20, 3.4, 270, 186), (864, 358, 143, 20.2, 24, 20, 3.8, 292, 184),
-          (904, 357, 142, 20.2, 24, 20, 3.8, 302, 184), (958, 356, 141, 20.2, 24, 20, 3.8, 306, 184))
-    # the round collar at the rear, which ends in a quarter circle, and the upright band on it
-    step = [(x, y) for x, y, _ in soft(r((212, 190, .4), (272, 190, .8), (278, 306, 3), (292, 362, 3), (330, 402, 3), (384, 412, .5), (212, 412, .5)), 5)]
-    w.add("body", mound(step, 2.2, 2.4, sink=2.0).moved(lambda v: np.array([v[0], v[1], v[2] + 15.0]), lambda n: n), group="upper")
+    collars([(v, u0, u1, wall(r.y(v)) - .5) for v, u0, u1 in ((172, 282, 315), (200, 282, 315), (235, 282, 315), (270, 282, 315), (285, 282, 316), (303, 283, 323), (325, 289, 340), (345, 299, 354), (365, 313, 369), (385, 332, 384), (400, 355, 393), (412, 390, 399))], 11.5, "upper")
     w.add("body", side_plate(r((196, 176, 4), (296, 176, 6), (312, 250, 20), (340, 316, 30), (404, 404, 4), (196, 404, 4)), 15.4, 1.5, -1, 1.3, sink=1.2), group="upper")
     w.mark("line", -1, r((250, 180), (252, 232), (268, 262), (340, 340), (372, 356), (540, 358)), 1.3, depth=.5, soft=.45, reach=3)
     for s in (1, -1):
         # the long chamfered shelf along both sides, and the step over the front pin
         if s < 0:
             w.add("body", side_plate(r((196, 244, 2), (520, 244, 2), (548, 262, 1), (196, 262, 1)), 15.6, .9, s, .7, sink=1), group="upper")
-        w.add("body", side_plate(r((1560, 190, 3), (1648, 190, 3), (1648, 300, 2), (1560, 340, 4)), 15.6, .7, s, .6, sink=1), group="upper")
-        if s > 0:
-            # the flat that runs back from the forward assist to the collar, and the thin ledge under the bar
-            ridge((300, 326, 262, .6), (352, 330, 260, 1.2), (578, 332, 258, 1.2), (596, 320, 270, .3), across=((0, 0), (.3, 1), (.7, 1), (1, 0)))
+        # the front swells out until it is flush with the handguard
+        back_ = [(13.4, -14.9), (15.7, -11.0), (15.7, 6.5), (16.8, 10.2), (16.8, 14.0), (13.1, 18.4), (12.3, 23.6)]
+        front_ = [(15.8, -14.9), (19.9, -8.6), (19.9, 9.4), (19.9, 9.6), (17.4, 13.6), (14.4, 18.4), (11.2, 23.6)]
+        hidden = [(11.0, 23.6), (12.0, 18.4), (13.6, 12.0), (13.6, -11.0), (13.0, -14.9)]
+        w.add("body", skin([[(x, y, s * z) for z, y in list(q) + hidden] for x, q in ((419.0 if s > 0 else 392.0, back_), (431.2, front_))], 24), group="upper")
         w.add("body", side_plate(r((1556, 405, 3), (1648, 405, 3), (1648, 430, 2), (1600, 432, 2)), 12.8, 1.8, s, 1.0, back=True), group="upper")
     # forward assist: a thick crowned head on a plunger, angled back and out, with a cut face
-    ay, az = r.y(297), 17.8
-    neck = r.x(590)
+    ay, az = r.y(300), 20.6
+    neck = r.x(556)
     knob = lambda zone, part: w.add(zone, turned(part, 24, (neck, ay, az), "y"), group="assist")
-    end = neck - 15.6
-    knob("steel", lathe([(end, 0), (end, 5.2, .5), (end + 1.4, 7.4, 1.3), (end + 6.4, 7.4, .6), (end + 6.8, 5.4, .3), (end + 8.0, 5.4, .2), (end + 8.2, 6.0, .3), (neck - 1.2, 6.0, .3),
-                         (neck - 1.0, 6.9, .3), (neck + 1.5, 6.9, .3), (neck + 1.5, 0)], (0, ay, az), seg=14))
-    bore = lathe([(neck + .2, 7.0), (neck + .2, 8.8, 1.2), (neck + 6.0, 8.8), (neck + 6.0, 7.0), (neck + .2, 7.0)], (0, ay, az), seg=18)
-    w.add("body", turned(bore, 24, (neck, ay, az), "y"), group="upper")
+    end = neck - 11.4
+    knob("steel", lathe([(end, 0), (end, 5.4, .5), (end + 1.4, 7.4, 1.0), (end + 5.0, 7.4, .5), (end + 6.0, 5.3, .3), (neck + 5, 5.3, .3), (neck + 5, 0)], (0, ay, az), seg=18))
     for k in range(3):
         a = math.radians(90 + 120 * k)
         c, s_ = math.cos(a), math.sin(a)
@@ -208,15 +216,23 @@ def radian():
     # dust cover, open and hanging on its hinge rod
     cy_ = r.y(335)
     w.add("steel", rod(r.x(958), r.x(1548), cy_, 1.6, 17.3, .4), group="cover")
-    cov = lambda a, b, c, d, rr: r((a, b, rr), (c, b, rr), (c, d, rr), (a, d, rr))
-    w.add("steel", plate(cov(968, 340, 1540, 448, 4), 16.2, 17.8, .6), group="cover")
-    w.add("steel", side_plate(cov(984, 384, 1528, 430, 6), 17.8, .8, 1, .5, sink=.5), group="cover")
-    w.add("steel", plate(cov(1228, 356, 1284, 440, 2), 17.4, 19.6, .7), rod(r.x(1232), r.x(1280), r.y(358), 2.0, 19.0, .5), group="cover")
-    w.add("dark", button(r.x(1256), r.y(428), 19.6, 1.5, 1, .2, .15), group="cover")
+    # it hangs from its rod and leans out by forty degrees, as it does when nothing pushes it
+    def cov(a, b, c, d, rr):
+        return [(r.x(u), cy_ - (v - 335) * .13343 * 1.28, q) for u, v, q in ((a, b, rr), (c, b, rr), (c, d, rr), (a, d, rr))]
+
+    c_, s_ = math.cos(math.radians(38)), math.sin(math.radians(38))
+    hang = lambda part: part.moved(lambda v: np.array([v[0], cy_ + (v[1] - cy_) * c_ + (v[2] - 17.3) * s_, 17.3 - (v[1] - cy_) * s_ + (v[2] - 17.3) * c_]),
+                                   lambda n: np.array([n[0], n[1] * c_ + n[2] * s_, n[2] * c_ - n[1] * s_]))
+    cover = lambda zone, *parts: w.add(zone, *map(hang, parts), group="cover")
+    cover("steel", plate(cov(968, 338, 1540, 448, 5), 16.6, 17.9, .5))
+    cover("steel", side_plate(cov(984, 374, 1524, 436, 5), 17.8, .9, 1, .6, sink=.5))
+    cover("steel", rod(r.x(972), r.x(1536), cy_ - 3.0, .8, 18.0, .3, seg=8))
+    cover("steel", plate(cov(1228, 352, 1284, 440, 2), 17.6, 19.8, .7), rod(r.x(1232), r.x(1280), cy_ - 1.6, 2.0, 18.6, .5))
+    cover("dark", button(r.x(1256), cy_ - 14.6, 19.8, 1.5, 1, .2, .15))
 
     # ------------------------------------------------------------------ bolt carrier group, at its true length
     # hollow tail with the firing pin in it, the body, then the bolt head with its lugs
-    w.add("bright", lathe([(292, 0), (292, 5.6), (262, 5.6, .3), (262, 9.4, .3), (264, 9.4, .2), (266, 12.6, .6), (312, 12.6, .3), (313, 11.6, .3), (318, 11.6, .3), (319, 12.6, .3), (416, 12.6, .5), (418, 10.2, .4), (418, 0)], (0, 0, 0), seg=24), group="bolt")
+    w.add("bright", lathe([(292, 0), (292, 5.6), (262, 5.6, .3), (262, 9.4, .3), (264, 9.4, .2), (266, 12.6, .6), (312, 12.6, .3), (313, 11.6, .3), (318, 11.6, .3), (319, 12.6, .3), (416, 12.6, .5), (418, 10.2, .4), (418, 0)], (0, 0, 0), seg=18), group="bolt")
     w.add("steel", rod(264, 286, 0, 2.2, 0, .4, seg=10), lathe([(262.6, 0), (262.6, 3.6, .3), (265, 3.6, .3), (265, 0)], (0, 0, 0), seg=14), group="bolt")
     w.add("bright", lathe([(417, 0), (417, 9.6), (426, 9.6, .3), (427, 8.0, .2), (427, 0)], (0, 0, 0), seg=28), group="bolt")
     for k in range(7):
@@ -259,17 +275,20 @@ def radian():
     w.add("steel", lying(plate(t, 20.6, 26.2, 1.6)), group="charge")
 
     for k in (1, -1):
-        latch = side_plate(r((216, 96, 3), (302, 92, 4), (304, 160, 3), (216, 162, 4)), 24.0, 6.0, k, 1.0, sink=2.5, back=True)
-        w.add("steel", latch, group="charge")
-        w.add("steel", side_plate(r((308, 96, 4), (378, 104, 8), (378, 150, 8), (308, 160, 4)), 21.0, 4.0, k, 1.4, sink=1.5, back=True), group="charge")
+        w.add("steel", side_plate(r((212, 86, 1.5), (262, 86, 1), (262, 160, 1), (212, 160, 1.5)), 24.0, 5.4, k, .6, sink=2.5, back=True, segs=1), group="charge")
+        w.add("dark", side_plate(r((258, 92, 1), (306, 92, 1), (306, 154, 1), (258, 154, 1)), 24.0, 3.6, k, .4, sink=2.5, back=True, segs=1), group="charge")
+        w.add("steel", side_plate(r((302, 86, 1.5), (374, 86, 1.5), (374, 158, 1.5), (302, 158, 1.5)), 22.0, 6.2, k, .9, sink=2.5, back=True, segs=2), group="charge")
+        w.add("copper", side_plate(r((311, 94, 1), (366, 94, 1), (366, 150, 1), (311, 150, 1)), 28.0, .35, k, .2, sink=.4, segs=1), group="charge")
+        w.add("steel", side_plate(r((370, 104, 2), (404, 102, 2), (416, 116, 2), (416, 140, 2), (404, 152, 2), (370, 150, 2)), 19.0, 5.6, k, 1.0, sink=1.5, back=True, segs=1), group="charge")
         for i in range(5):
-            w.add("steel", side_plate(r((222 + i * 11, 98, .5), (228 + i * 11, 98, .5), (228 + i * 11, 156, .5), (222 + i * 11, 156, .5)), 30.0, .7, k, .25, sink=.3, segs=1), group="charge")
+            w.add("steel", side_plate(r((215 + i * 9.4, 88, .4), (219.6 + i * 9.4, 88, .4), (219.6 + i * 9.4, 158, .4), (215 + i * 9.4, 158, .4)), 29.3, .8, k, .2, sink=.3, segs=1), group="charge")
 
     # ------------------------------------------------------------------ handguard: eight flat sides with real windows
     HX0, HX1 = 431.0, 785.0
     pts = dict(top_r=(10.6, 24.5), up_r=(20.0, 9.5), low_r=(20.0, -8.5), bot_r=(12.0, -21.0))
     mirror = lambda p: (-p[0], p[1])
-    sides = [(491, 501), (506, 538.5), (546, 578.5), (586, 618.5), (626, 658), (665.5, 698), (705.5, 737.5), (745.5, 776)]
+    JOINT = 491.2                                   # where the milled rear of the handguard goes over into its windows
+    sides = [(491.6, 501), (506, 538.5), (546, 578.5), (586, 618.5), (626, 658), (665.5, 698), (705.5, 737.5), (745.5, 776)]
     for s in (1, -1):
         def side_of(a, b):
             return (a, b) if s > 0 else (mirror(b), mirror(a))
@@ -281,47 +300,69 @@ def radian():
                 notch = [(x, length - u) for x, u in notch][::-1]
             face(w, *side_of(a, b), HX0, HX1, holes, notch)
 
-        def raised(a, b, outline, t, zone="body", slope=1.5):
+        def f_front(a, b, holes, notch):
             length = math.dist(a, b)
-            part = mound([(x, u if s > 0 else length - u) for x, u in outline], t * .72, slope * 1.5)
-            part = part.moved(lambda v, length=length: np.array([max(v[0], HX0 + .2), min(max(v[1], 0.0), length), v[2]]), lambda n: n)
-            w.add(zone, part.moved(*onto(*side_of(a, b))), group="upper")
-
-        def screw(a, b, x, u, t):
-            length = math.dist(a, b)
-            at = (x, u if s > 0 else length - u)
-            w.add("dark", button(*at, t - 1.0, 2.5, 1, .5, .2, seg=8).moved(*onto(*side_of(a, b))), group="upper")
-            ring = lathe([(0, 2.5), (0, 3.7, .5), (t, 3.7, .5), (t, 2.5), (0, 2.5)], (at[0], at[1], 0), "z", seg=8)
-            w.add("body", ring.moved(*onto(*side_of(a, b))), group="upper")
+            if s < 0:
+                holes = [[(x, length - u, rr) for x, u, rr in h] for h in holes]
+                notch = [(x, length - u) for x, u in notch][::-1]
+            face(w, *side_of(a, b), JOINT - .9, HX1, holes, notch)
 
         # side: the M-LOK slots
         f(pts["low_r"], pts["up_r"], [slot(a, b, 5.4, 12.7) for a, b in sides])
         # upper slant: windows that lean forward at the top, the last cut open to the front. t runs from the side face upwards
-        f(pts["up_r"], pts["top_r"], [lean(492.4 + k * 21.8, .9, 12.6, 0, 3.4) for k in range(13)],
+        f_front(pts["up_r"], pts["top_r"], [lean(492.6 + k * 21.8, 1.4, 13.4, 0, 3.4) for k in range(13)],
           notch=[(785.0, 1.4), (779.0, 3.4), (777.0, 6.8), (779.4, 10.6), (785.0, 12.6)])
         # lower slant: windows that lean the other way. t runs from the bottom face upwards
-        f(pts["bot_r"], pts["low_r"], [lean(492.4 + k * 21.8, 3.4, 13.4, 1.9, 0) for k in range(13)],
+        f_front(pts["bot_r"], pts["low_r"], [lean(492.6 + k * 21.8, 3.4, 13.4, 1.9, 0) for k in range(13)],
           notch=[(785.0, 3.0), (779.4, 4.8), (777.0, 8.6), (779.0, 12.0), (785.0, 13.6)])
-        # the sculpted rear: the ribs that carry the clamp screws, flared where they grow out of the side face
-        low = math.dist(pts["bot_r"], pts["low_r"])
-        for x in (449.8, 471.2):
-            raised(pts["up_r"], pts["top_r"], [(x - 6.4, -.4), (x + 6.4, -.4), (x + 3.3, 3.4), (x + 3.3, 12.6), (x - 3.3, 12.6), (x - 3.3, 3.4)], 2.1)
-            screw(pts["up_r"], pts["top_r"], x, 13.6, 1.2)
-            raised(pts["bot_r"], pts["low_r"], [(x - 6.4, low + .4), (x - 3.3, low - 3.4), (x - 3.3, 3.0), (x + 3.3, 3.0), (x + 3.3, low - 3.4), (x + 6.4, low + .4)], 2.1)
-            screw(pts["bot_r"], pts["low_r"], x, 2.2, 1.2)
-        # the ridges along the edges of the side face, out of which all of them grow
-        raised(pts["up_r"], pts["top_r"], [(432.0, -.2), (489.0, -.2), (485.0, 1.7), (432.0, 1.7)], 1.0, slope=1.4)
-        raised(pts["bot_r"], pts["low_r"], [(432.0, low - 1.7), (485.0, low - 1.7), (489.0, low + .2), (432.0, low + .2)], 1.0, slope=1.4)
-        # the long land behind them, the block between them and the ramp that runs down to the windows
-        raised(pts["up_r"], pts["top_r"], [(431.6, .2), (442.6, .2), (445.6, 3.0), (445.6, 12.0), (431.6, 12.0)], 1.3, slope=2.0)
-        raised(pts["up_r"], pts["top_r"], [(455.6, 1.6), (465.4, 1.6), (465.4, 11.0), (455.6, 11.0)], 1.1, slope=1.8)
-        raised(pts["up_r"], pts["top_r"], [(477.0, .2), (492.0, .2), (480.0, 12.4), (477.0, 12.4)], 1.2, slope=1.9)
-        raised(pts["bot_r"], pts["low_r"], [(431.6, 2.8), (445.6, 2.8), (445.6, low - 3.0), (442.6, low - .2), (431.6, low - .2)], 1.3, slope=2.0)
-        raised(pts["bot_r"], pts["low_r"], [(455.6, 3.8), (465.4, 3.8), (465.4, low - 1.6), (455.6, low - 1.6)], 1.1, slope=1.8)
-        raised(pts["bot_r"], pts["low_r"], [(477.0, 2.4), (480.0, 2.4), (492.0, low - .2), (477.0, low - .2)], 1.2, slope=1.9)
+        # The milled rear. On both slants a deep hollow is cut round the ribs that carry the clamp bolts, and between the ribs a
+        # low block is left standing. Seen from the outside: (x, distance from the lower edge of the slant, depth).
+        for a, b, lower in ((pts["up_r"], pts["top_r"], False), (pts["bot_r"], pts["low_r"], True)):
+            length, deep = math.dist(a, b), 3.3
+            lo_, hi_ = (-9.0, length - 1.5) if lower else (1.5, 14.4)
+            slant = lambda t: min(1.0, max(0.0, (t - 1.5) / 12.0)) if not lower else 1 - min(1.0, max(0.0, (t - 1.5) / 12.0))
+
+            def depth(x, t):
+                crest = 484.6 + 5.8 * slant(t)
+                hollow = min(ease((x - 444.6) / 1.9), ease((crest - x) / 3.8), ease((t - lo_) / 1.7), ease((hi_ - t) / 1.7))
+                ribs_ = max(ease(1 - (abs(x - c) - 2.95) / 2.1) for c in (451.0, 472.4))
+                mid = min(ease(1 - (abs(x - 461.9) - 2.5) / 2.4), ease(1 - (abs(t - (8.2 if lower else 9.2)) - (2.2 if lower else 2.8)) / 2.3)) * .82
+                return -deep * hollow * (1 - max(ribs_, mid))
+
+            def start(x):
+                """The lower edge, which lies higher over the bolts than under the windows."""
+                return 3.4 * ease((JOINT - x) / 15.0) if lower else 0.0
+
+            xs = [HX0 + .1, 444.6, 445.5, 446.5, 447.3, 448.05, 453.95, 455.2, 456.8, 458.2, 459.4, 464.4, 465.6, 467.0, 468.2, 469.45, 475.35, 476.8, 478.4]
+            ts = [.7, 1.4, 4.2, 5.0, 5.9, 8.2, 10.4, 11.4, 12.4, 13.2, 14.0] if lower else [1.5, 2.3, 3.2, 4.2, 5.4, 6.4, 9.2, 12.0, 12.8, 13.6, 14.4]
+            rings = []
+            for i in range(len(xs) + 4):
+                ring = []
+                for t in [None, *ts, length]:
+                    if i < len(xs):
+                        x = xs[i]
+                    else:
+                        crest = 484.6 + 5.8 * slant(t if t is not None else 0.0)
+                        x = [crest - 3.8, crest - 1.9, crest, JOINT][i - len(xs)]
+                    first = start(x)
+                    q = first if t is None else first + (t - 0.0) * (length - first) / length
+                    ring.append((x, q, depth(x, q) + .04))
+                rings.append(ring + [(ring[-1][0], length, -5.4), (ring[0][0], ring[0][1], -5.4)])
+            part = skin(rings, 40).moved(*onto(a, b))
+            w.add("body", part if s > 0 else mirror_z(part), group="upper")
+            # the bolts' holes in the upper and lower end of the ribs
+            for c in (451.0, 472.4):
+                t = 5.2 if lower else 14.0
+                hole = plate([(c + 3.3 * math.cos(q), t + 1.7 * math.sin(q), None) for q in np.linspace(0, 2 * math.pi, 14, endpoint=False)], -1.0, .12, .1, segs=1, back=False).moved(*onto(a, b))
+                w.add("dark", hole if s > 0 else mirror_z(hole), group="upper")
     face(w, pts["top_r"], mirror(pts["top_r"]), HX0, HX1)
-    face(w, mirror(pts["bot_r"]), pts["bot_r"], HX0, HX1, [slot(a, b, 8.4, 15.6) for a, b in sides[1:]])
-    w.add("body", *picatinny(431.0, 782.0, 31.1), group="upper")
+    under = lambda x: 3.4 * ease((JOINT - x) / 15.0)
+    slope_ = (np.array(pts["low_r"]) - np.array(pts["bot_r"])) / math.dist(pts["bot_r"], pts["low_r"])
+    w.add("body", skin([[(x, pts["bot_r"][1] + under(x) * slope_[1], z) for z in (k, -k)] + [(x, pts["bot_r"][1] + under(x) * slope_[1] + 1.6, z) for z in (-k, k)]
+                        for x in (HX0 + .1, 476.2, 480.0, 484.0, 488.0, JOINT) for k in (pts["bot_r"][0] + under(x) * slope_[0],)], 40), group="upper")
+    face(w, mirror(pts["bot_r"]), pts["bot_r"], JOINT, HX1, [slot(a, b, 8.4, 15.6) for a, b in sides[1:]])
+    w.add("body", block([(429.8, 22.0, 0), (431.8, 22.0, 0), (431.8, 28.0, 0), (429.8, 28.0, 0)], -8.0, 8.0), group="upper")
+    w.add("body", *picatinny(431.6, 782.0, 31.1), group="upper")
     w.add("body", plate([(431, 22.0, .5), (783, 22.0, .5), (783, 25.6, .5), (431, 25.6, .5)], -9.6, 9.6, .5), group="upper")
     for s in (1, -1):
         # end of the rail, the lines along the side face, and the bosses of the four clamp bolts
@@ -340,11 +381,11 @@ def radian():
 
     # ------------------------------------------------------------------ muzzle device: flash hider with three prongs
     m_ = muz
-    prof = [(785.0, 0), (785.0, 10.2, .4), (m_.x(1462), 10.2, .4), (m_.x(1462), 13.0, 1.0), (m_.x(1500), 13.0, .6), (m_.x(1510), 10.6, .4), (m_.x(1534), 10.6, .3), (m_.x(1534), 9.2, .3),
-            (m_.x(1578), 9.2, .3), (m_.x(1580), 12.0, .8), (m_.x(1640), 12.0, .8), (m_.x(1650), 9.8, .5), (m_.x(1705), 9.4, .3), (m_.x(1705), 4.6, .2), (m_.x(1640), 4.4), (m_.x(1640), 0)]
+    prof = [(785.0, 0), (785.0, 10.2, .4), (789.5, 10.2, .4), (789.6, 9.4), (790.0, 12.0, .3), (791.0, 12.9, .3), (793.3, 13.2, .3), (795.7, 11.6, .3), (795.9, 9.3, .2), (800.2, 9.3, .2), (800.4, 11.7, .4),
+            (808.0, 11.7, .4), (815.0, 10.2, .4), (815.2, 9.4, .2), (823.0, 9.4, .3), (823.0, 4.6, .2), (814.4, 4.4), (814.4, 0)]
     w.add("steel", lathe(prof, (0, 0, 0), seg=16), group="upper")
     # the taper pin and its tongue, which lie along the lower flank of the muzzle device
-    w.add("steel", block(m_((1512, 373, 0), (1596, 372, 0), (1612, 364, 0), (1628, 376, 0), (1612, 388, 0), (1596, 381, 0), (1512, 382, 0)), 9.0, 13.0), group="upper")
+    w.add("steel", block(m_((1470, 373, 0), (1596, 372, 0), (1612, 364, 0), (1628, 376, 0), (1612, 388, 0), (1596, 381, 0), (1470, 382, 0)), 8.0, 11.9), group="upper")
     for mid in (90, 270):                           # two prongs, so that daylight shows through the slot from the side
         a = np.radians(np.linspace(mid - 70, mid + 70, 9))
         prong = [(9.3 * math.cos(q), 9.3 * math.sin(q)) for q in a] + [(5.4 * math.cos(q), 5.4 * math.sin(q)) for q in a[::-1]]
@@ -353,47 +394,66 @@ def radian():
         w.add("dark", button(m_.x(1610), -7.4, 10.8, 2.0, s, .4, .3, seg=4), group="upper")
 
     # ------------------------------------------------------------------ lower receiver: walls round an open top
-    wall = r((192, 415, 1), (1040, 415, 0), (1040, 665, 0), (625, 665, 2), (600, 652, 3), (420, 658, 4), (396, 652, 6), (367, 583, 8), (318, 541, 6), (196, 535, 6))
-    for s in (1, -1):
-        w.add("body", side_plate(wall, 9.4, 2.4, s, 1.0, sink=0, back=True))
-    well = r((1040, 415, 0), (1600, 415, 1), (1648, 432, 2), (1622, 500, 6), (1590, 512, 2), (1590, 640, 3), (1574, 780, 2), (1596, 792, 2), (1590, 808, 2), (1040, 904, 2))
-    # the well in three levels, as the light falls on it: the floor of the pockets and of the J-shaped channel, the upper
-    # the raised frame with its five pockets; left of the hooked groove the face stays flush with the receiver
-    raised_frame = r((1236, 462, 2.0), (1564, 462, .8), (1572, 503, .8), (1574, 575, 1.2), (1566, 776, .8), (1586, 790, .5), (1052, 872, .8),
-                     (1042, 692, 1.4), (1046, 676, .8), (1140, 676, 1.2), (1176, 700, 2.4), (1178, 760, 3.6), (1205, 782, 4.0), (1236, 762, 3.6))
+    # The right and the left wall end where the pocket of bolt release and magazine release begins.
+    A = lambda *pts: l_((*[(.72 * p[0] - 106, .72 * p[1] + 5, *p[2:]) for p in pts],))      # a crop of the photograph of the left side
+    l_ = lambda pts: lft(*pts)
+    rear = r((625, 665, 2), (600, 652, 3), (420, 658, 4), (396, 652, 6), (367, 583, 8), (318, 541, 6), (196, 535, 6), (192, 415, 1))
+    wall_r = r((822, 415, 0), (822, 494, 5), (858, 510, 4), (872, 540, 4), (936, 548, 4), (950, 562, 2), (952, 604, 3), (930, 612, 3), (930, 665, 0))
+    wall_l = [*A((925, 238, 0), (925, 465, 1)), (r.x(930), A((925, 465))[0][1], 0), (r.x(930), r.y(665), 0)]
+    PANEL = 14.7                                    # how far the raised part over the magazine stands out
+    for s, edge in ((1, wall_r), (-1, wall_l)):
+        w.add("body", side_plate(edge + rear, 9.4, 2.4, s, .8, sink=0, back=True))
+        w.add("body", side_plate(r((800, 415, 0), (1130, 415, 0), (1130, 668, 0), (800, 668, 0)), 8.6, 1.2, s, .1, sink=0, back=True, segs=1))
+    collars([(v, u0, u1, 11.3) for v, u0, u1 in ((416, 270, 392), (440, 268, 385), (470, 262, 372), (500, 250, 352), (534, 240, 330))], 10.5, "base")
+    well = r((1040, 415, 0), (1600, 415, 1), (1600, 500, 2), (1590, 512, 2), (1590, 640, 3), (1574, 780, 2), (1590, 808, 2), (1040, 904, 2))
+    # The well in three levels: the pockets, the ribs between them, and over both the raised part that comes down from the
+    # receiver and ends in a tongue
+    ribs = r((1251, 516, 2.2), (1262, 506, .5), (1584, 506, .8), (1586, 575, 1.2), (1580, 762, .8), (1046, 852, .8), (1042, 686, .5), (1156, 686, 3.0), (1166, 700, 3.0), (1166, 768, 4.0), (1190, 796, 4.0), (1226, 796, 4.0), (1251, 768, 4.0))
     pockets = [r((1270, 512, 2.6), (1462, 512, 2.6), (1460, 614, 2.6), (1270, 630, 2.6)), r((1497, 512, 2.0), (1552, 512, 1.2), (1550, 608, 1.2), (1497, 606, 2.0)),
-               r((1270, 672, 2.6), (1462, 656, 2.6), (1460, 778, 2.2), (1270, 804, 2.2)), r((1497, 652, 2.0), (1550, 649, 1.2), (1548, 760, 1.2), (1497, 768, 2.0)),
-               r((1060, 690, 2.0), (1137, 690, 2.2), (1139, 826, 1.6), (1060, 842, 1.6))]
+               r((1270, 672, 2.6), (1462, 656, 2.6), (1460, 772, 2.2), (1270, 800, 2.2)), r((1497, 652, 2.0), (1550, 649, 1.2), (1548, 754, 1.2), (1497, 762, 2.0)),
+               r((1060, 696, 2.0), (1132, 696, 2.2), (1134, 820, 1.6), (1060, 834, 1.6))]
     for s in (1, -1):
         w.add("body", side_plate(well, 11.7, 0.1, s, .1, sink=2.0, back=True, segs=1))
-        w.add("body", side_plate(raised_frame, 12.0, 1.7, s, 1.15, holes=pockets, sink=.8, segs=1))
-    # the broad slope that runs down onto the flared lip
+        w.add("body", side_plate(ribs, 12.0, .95, s, .7, holes=pockets, sink=.8, segs=1))
+    tongue = r((1238, 520, 2.2), (1238, 762, 3.2), (1222, 784, 3.4), (1194, 784, 3.4), (1178, 762, 3.2), (1178, 706, 4.0), (1160, 676, 4.0), (930, 676, .5))
+    raised_r = r((1085, 415, .6), (1596, 415, .6), (1646, 430, 2), (1628, 494, 4), (1590, 504, 1), (1252, 504, 2.2)) + tongue + \
+        r((930, 640, 1), (948, 620, 2), (956, 634, 1), (1085, 634, 3), (1085, 498, .6), (1196, 498, 2.4), (1204, 473, 2.4), (1196, 446, 2.4), (1085, 446, .6))
+    w.add("body", side_plate(raised_r, 12.0, PANEL - 12.0, 1, 1.0, sink=2.0, back=True))
+    top_l = [(r.x(1646), r.y(430), 2), (r.x(1596), r.y(415), .6)] + A((925, 238, .6), (925, 292, 1), (795, 292, 2.4), (775, 312, 2.4), (775, 358, .6), (606, 358, .6), (606, 338, 2.0), (590, 316, 2.0)) + [(r.x(1590), r.y(504), 1), (r.x(1628), r.y(494), 4)]
+    low_l = A((607, 452, .6), (775, 452, .6), (792, 467, 2), (928, 467, .6)) + tongue[:0:-1]
+    for part in (top_l, low_l):
+        w.add("body", side_plate(part, 12.0, PANEL - 12.0, -1, 1.0, sink=2.0, back=True))
     for s in (1, -1):
-        slope = mound([(r.x(u), r.y(v)) for u, v in ((1056, 874), (1556, 791), (1558, 798), (1058, 882))], 1.7, 3.0, sink=1.0)
-        slope = slope.moved(lambda v: np.array([v[0], v[1], v[2] + 12.0]), lambda n: n)
-        w.add("body", slope if s > 0 else mirror_z(slope))
-    # flared mouth of the well
-    lip = r((1022, 878, 1.5), (1592, 782, 1.5), (1604, 806, 2), (1030, 908, 2))
-    for s in (1, -1):
-        w.add("body", side_plate(lip, 12.6, 1.6, s, 1.2, sink=1.4, back=True))
+        # where the raised part runs out on the receiver, over the trigger
+        flare = [[(r.x(u), r.y(v), s * z) for v, z in ((v0, 11.0), (v0, h - .5), (v0 + 4, h), (662, h), (668, h - .8), (668, 11.0))] for u, v0, h in ((786, 652, 11.7), (840, 640, 12.5), (900, 632, 13.7), (938, 630, PANEL))]
+        w.add("body", skin(flare, 40))
+        # the broad slope that runs down onto the flared mouth
+        mouth = []
+        for u, k in ((1030, .6), (1046, 1.0), (1588, 1.0), (1602, 1.0)):
+            d = -(u - 1052) * .171
+            mouth.append([(r.x(u), r.y(v + d), s * (11.6 + (z - 11.6) * k)) for v, z in ((840, 10.0), (840, 11.9), (866, 12.0), (875, 12.7), (880, 13.9), (882, 15.0), (902, 15.0), (907, 14.3), (907, 10.0))])
+        w.add("body", skin(mouth, 28))
+    w.add("body", plate(r((1589, 789, .6), (1603, 787, 1.2), (1604, 808, 1.2), (1589, 812, .6)), -14.8, 14.8, .7, segs=1))
     # the front face of the well, a solid wall with shallow ridges
-    w.add("body", block(r((1540, 500, 0), (1584, 500, 0), (1584, 782, 0), (1540, 789, 0)), -10.5, 10.5))
+    w.add("body", block(r((1540, 500, 0), (1590, 500, 0), (1590, 792, 0), (1540, 797, 0)), -11.9, 11.9))
     for i in range(7):
-        w.add("body", block(r((1580, 505 + i * 40, 0), (1591, 511 + i * 40, 0), (1591, 523 + i * 40, 0), (1580, 527 + i * 40, 0)), -9.0, 9.0))
+        w.add("body", block(r((1588, 507 + i * 39, 0), (1597, 512 + i * 39, 0), (1597, 523 + i * 39, 0), (1588, 531 + i * 39, 0)), -9.6, 9.6))
     # bosses of the front pin, the pin and the rear pin
     fx, fy = FRONT_PIN
+    def mint(s, x, y, z, rr, group="base"):
+        """The flat head of a take-down pin: a dark ring round a grey face with a star on it."""
+        w.add("dark", button(x, y, z - .7, rr + .55, s, .7, .3, seg=16), group=group)
+        w.add("copper", button(x, y, z - .6, rr, s, .8, .5, seg=16), group=group)
+        star = [(x + rr * (.55 if i % 2 == 0 else .23) * math.sin(i * math.pi / 5), y + rr * (.55 if i % 2 == 0 else .23) * math.cos(i * math.pi / 5)) for i in range(11)]
+        w.mark("line", s, star, .4, depth=.25)
+
     for s in (1, -1):
-        boss = rounded(fx, fy, 7.4, 7.4, 24)
-        w.add("body", side_plate(boss, 6.0, 7.6, s, 1.4, sink=0, back=True))
-        w.add("steel", button(fx, fy, 13.6, 5.4, s, .7, .5, seg=24))
-        w.add("copper", button(fx, fy, 14.3, 3.6, s, .5, .4, seg=20))
-        w.add("dark", button(fx, fy, 14.8, 1.3, s, .1, .08, seg=8))
+        w.add("body", side_plate(rounded(fx, fy, 6.6, 6.6, 20), 6.0, 7.6, s, 1.4, sink=0, back=True))
+        mint(s, fx, fy, PANEL + .1, 5.4)
     w.add("steel", lathe([(-12, 0), (-12, 3.2, .4), (12, 3.2, .4), (12, 0)], (fx, fy, 0), "z", seg=14))
     rx_, ry_ = REAR_PIN
     for s in (1, -1):
-        w.add("steel", button(rx_, ry_, 11.8, 5.0, s, .9, .5, seg=24), group="takedown")
-        w.add("copper", button(rx_, ry_, 12.7, 3.6, s, .5, .4, seg=20), group="takedown")
-        w.add("dark", button(rx_, ry_, 13.2, 1.2, s, .1, .08, seg=8), group="takedown")
+        mint(s, rx_, ry_, 12.6, 4.4, "takedown")
     w.add("steel", lathe([(-10, 0), (-10, 3.0, .4), (10, 3.0, .4), (10, 0)], (rx_, ry_, 0), "z", seg=14), group="takedown")
     # trigger guard, built into the lower, and the flat skeleton trigger
     guard = r((622, 655, 1), (1042, 655, 1), (1042, 872, 2), (996, 916, 4), (828, 948, 6), (790, 930, 4), (696, 892, 6), (592, 912, 2), (622, 800, 6))
@@ -432,8 +492,7 @@ def radian():
     for i in range(5):
         w.add("steel", plate(r((852, 438 + i * 12.5, .3), (952, 438 + i * 12.5, .3), (952, 445 + i * 12.5, .3), (852, 445 + i * 12.5, .3)), 14.0, 14.9, .3, segs=1), group="bolt-catch")
     w.add("steel", button(r.x(920), r.y(534), 11.8, 2.4, 1, .9, .4, seg=14), group="bolt-catch")
-    # magazine release: a ridged button in its fence
-    w.add("body", side_plate(r((962, 505, 1.5), (1085, 505, 1.5), (1085, 632, 3), (962, 632, 3)), 11.4, 2.0, 1, 1.0, holes=[r((988, 510, 3), (1062, 510, 3), (1062, 624, 3), (988, 624, 3))]))
+    # magazine release: a ridged button in the pocket
     w.add("steel", side_plate(r((996, 516, 9), (1056, 516, 9), (1056, 618, 9), (996, 618, 9)), 11.6, 2.6, 1, .9, sink=1.4), group="catch")
     for i in range(6):
         w.add("steel", plate(r((1004, 524 + i * 15, .3), (1048, 524 + i * 15, .3), (1048, 531 + i * 15, .3), (1004, 531 + i * 15, .3)), 13.8, 14.8, .3, segs=1), group="catch")
@@ -463,10 +522,10 @@ def radian():
         w.add("steel", button(l.x(u), l.y(v), 11.8, 2.3, -1, .35, .2, seg=14))
 
     # ------------------------------------------------------------------ markings, made up, and the two safety pictures
-    w.mark("text", 1, "FISTFUL  MODEL 1", r.x(595), r.y(140), 4.0, depth=.2)
-    w.mark("text", 1, "AMBI", r.x(1160), r.y(570), 4.4, depth=.2)
-    w.mark("text", -1, "FISTFUL", l.x(680), l.y(178), 5.0, depth=.25)
-    w.mark("text", -1, "OF PROPS  .223 WYLDE", l.x(680), l.y(208), 2.4, depth=.18)
+    w.mark("text", 1, "FISTFUL  MODEL 1", r.x(595), r.y(140), 3.9, depth=.32)
+    w.mark("text", 1, "AMBI", r.x(1160), r.y(566), 4.2, depth=.32)
+    w.mark("text", -1, "FISTFUL", l.x(680), l.y(184), 5.0, depth=.25)
+    w.mark("text", -1, "OF PROPS  .223 WYLDE", l.x(680), l.y(213), 2.4, depth=.18)
     for s, ref, safe, fire in ((1, r, (585, 478), (640, 550)), (-1, l, (864, 192), (815, 252))):
         for (u, v), crossed in ((safe, False), (fire, True)):
             x, y = ref.x(u), ref.y(v)
@@ -483,11 +542,9 @@ def radian():
             ((206, 932), (556, 952), 15.0), ((176, 1010), (524, 1040), 15.2), ((142, 1100), (498, 1124), 15.4), ((116, 1184), (478, 1204), 15.6),
             ((96, 1240), (456, 1288), 15.8), ((76, 1300), (437, 1356), 16.0), ((58, 1354), (432, 1396), 16.0), ((62, 1362), (452, 1434), 16.4), ((76, 1368), (432, 1456), 15.4)]
     # the grip itself, level by level down to the heel
-    top = [((206, 540), (316, 537), 9.6), ((196, 556), (348, 556), 11.8), ((200, 590), (380, 596), 12.4), ((214, 636), (500, 642), 12.6)]
+    top = [((206, 541), (300, 539), 10.2), ((194, 552), (330, 552), 11.8), ((191, 590), (364, 594), 12.6), ((197, 630), (386, 634), 12.6), ((206, 644), (394, 647), 12.6), ((214, 652), (590, 653), 12.4), ((222, 660), (606, 660), 12.6)]
     levels = top + cuts[1:]
     w.add("grip", limb([(r.x(bu), r.y(bv), r.x(fu), r.y(fv), wd) for (bu, bv), (fu, fv), wd in levels], power=3.0, seg=24))
-    # the shelf of the grip behind the trigger guard, under the receiver
-    w.add("grip", plate(r((430, 642, 1), (600, 648, .5), (614, 690, 2.0), (430, 694, 1)), -12.2, 12.2, 3.0))
     for k, out in ((0, -1), (1, 1)):          # the sharp teeth of the back strap and of the front one
         us, vs = zip(*[c[k] for c in cuts[3:-2]])
         for v in range(int(vs[0]) + 10, int(vs[-1]) - 20, 24):
@@ -496,9 +553,9 @@ def radian():
     w.add("dark", plate(g((206, 926, 1), (340, 961, 1), (337, 976, 1), (203, 941, 1)), -6.0, 6.0, .5))
     pan = g((300, 405), (525, 445), (392, 905), (128, 868))
     for s in (1, -1):
-        w.mark("checker", s, pan, 1.35, depth=.42, soft=2.2, cross=90, reach=3)
+        w.mark("checker", s, pan, 1.5, depth=.3, soft=5.0, cross=90, reach=3)
         # the line where the palm swell meets the textured sides
-        w.mark("line", s, r((262, 846), (340, 868), (460, 880), (560, 866), (612, 848)), 1.6, depth=.35, soft=.8, reach=4)
+        w.mark("line", s, r((262, 846), (340, 868), (460, 880), (560, 866), (612, 848)), 3.0, depth=.25, soft=2.4, reach=4)
     fronts, backs = [p[1] for p in cuts[9:17]], [p[0] for p in cuts[9:17]]
     for i in range(27):
         # ridges down the front and back straps, pressed into the sides beside them
@@ -515,21 +572,18 @@ def radian():
     rear = [(150, -140), (178, 520), (228, 800), (278, 1050), (330, 1300), (366, 1452)]
     body = [(*front[0], 1), *[(u, v) for u, v in front[1:]], (996, 1415, 2), (382, 1542, 2), *[(u, v) for u, v in rear[::-1][:-1]], (*rear[0], 1)]
     hole = mag((368, 560, 3), (390, 542, 3), (426, 548, 3), (512, 1184, 3), (494, 1214, 3), (466, 1208, 3))
-    w.add("magazine", plate(mag(*[(p[0], p[1], p[2] if len(p) > 2 else 6) for p in body]), -10.8, 10.8, 1.3, holes=[hole]), group="magazine")
+    w.add("magazine", plate(mag(*[(p[0], p[1], p[2] if len(p) > 2 else 6) for p in body]), -10.3, 10.3, 1.3, holes=[hole]), group="magazine")
     w.add("dark", plate(mag((330, 520, 1), (480, 520, 1), (560, 1240, 1), (430, 1240, 1)), -5.0, 5.0, .4), group="magazine")
-    floor = mag((362, 1456, 3), (996, 1346, 3), (1008, 1418, 6), (390, 1582, 6))
-    w.add("magazine", plate(floor, -12.8, 12.8, 2.0), group="magazine")
+    floor = mag((362, 1456, 1.5), (996, 1346, 1.5), (1010, 1424, 2.5), (384, 1580, 2.5))
+    w.add("magazine", plate(floor, -12.8, 12.8, 1.2), group="magazine")
     w.add("magazine", plate(mag((370, 1438, 1), (988, 1330, 1), (990, 1352, 1), (372, 1462, 1)), -11.8, 11.8, .6), group="magazine")
     for s in (1, -1):
-        for q in (((466, 532), (744, 512), (772, 708), (494, 732)), ((500, 788), (776, 766), (804, 952), (532, 975)), ((540, 1028), (804, 1000), (828, 1190), (584, 1218)),
-                  ((236, 540), (330, 536), (342, 750), (262, 758)), ((268, 800), (356, 792), (380, 1000), (306, 1012)), ((318, 1060), (412, 1048), (436, 1226), (362, 1240)),
-                  ((772, 500), (814, 497), (834, 690), (794, 696))):
-            w.add("magazine", side_plate(mag(*[(u, v, 2.2) for u, v in q]), 10.7, .8, s, .6, sink=.6, segs=1), group="magazine")
-        for rib in (((790, 440), (818, 700), (852, 930), (888, 1100), (924, 1210), (940, 1320)), ((196, 470), (234, 700), (276, 920), (320, 1130), (364, 1360))):
-            w.add("magazine", side_plate(band(mag(*[(u, v, 1) for u, v in rib]), 2.2, .6), 10.7, .7, s, .5, sink=.6, segs=1, back=True), group="magazine")
-        # the window with its frame; the rounds show through it
-        frame = mag((346, 552, 22), (382, 522, 22), (440, 530, 16), (532, 1192, 16), (500, 1236, 20), (452, 1228, 20))
-        w.add("magazine", side_plate(frame, 10.7, .9, s, .6, holes=[hole], sink=.5), group="magazine")
+        # the ribs that stand round the sunk panels and the window
+        panels = [mag(*[(u, v, 2.2) for u, v in q]) for q in (
+            ((476, 532), (744, 512), (772, 708), (504, 732)), ((510, 788), (776, 766), (804, 952), (540, 975)), ((548, 1028), (804, 1000), (828, 1190), (584, 1218)),
+            ((226, 540), (326, 536), (346, 750), (256, 758)), ((264, 800), (352, 792), (378, 1000), (302, 1012)), ((314, 1060), (400, 1048), (426, 1226), (358, 1240)))]
+        net = mag((172, 460, 2), (802, 440, 2), (812, 500, 1), (838, 690, 1), (868, 920, 1), (902, 1100, 1), (944, 1210, 1), (962, 1336, 1), (362, 1442, 1), (312, 1290, 1), (258, 1050, 1), (208, 800, 1))
+        w.add("magazine", side_plate(net, 10.2, 1.3, s, .6, holes=[*panels, hole], sink=.5, segs=1), group="magazine")
         # the near row of rounds lying behind the window, and the follower under them
         for i in range(6):
             v = 600 + i * 100
@@ -541,7 +595,12 @@ def radian():
             for i in range(3):
                 for j in range(5):
                     u, v = 452 + bx * 86 + i * 20 + j * 3.4, 1345 - bx * 16 + j * 20 - i * 3.6
-                    w.mark("panel", s, mag((u, v), (u + 12, v - 2), (u + 14, v + 12), (u + 2, v + 14)), depth=.5, reach=2)
+                    w.mark("panel", s, mag((u, v), (u + 13, v - 2), (u + 15, v + 13), (u + 2, v + 15)), depth=.8, reach=2)
+    # the steps down the front and the back of its shell
+    for line, way, rows in ((front, 1, (735, 975, 1205)), (rear, -1, (770, 1025, 1255))):
+        along = lambda v: float(np.interp(v, [q[1] for q in line], [q[0] for q in line]))
+        for v in rows:
+            w.add("magazine", block(mag((along(v) - way * 12, v - 2, 0), (along(v) + way * 9, v, 0), (along(v + 90) + way * 5, v + 90, 0), (along(v + 190), v + 190, 0), (along(v + 190) - way * 12, v + 190, 0)), -9.6, 9.6), group="magazine")
     # the lips and the top round, seen in the open lower
     tx0, tx1 = 352.5, 416.0
     for s in (1, -1):
@@ -552,9 +611,10 @@ def radian():
 
     # ------------------------------------------------------------------ buffer tube, castle nut and end plate
     w.add("steel", lathe([(178, 0), (178, 14.4), (236, 14.4), (236, 0)], (0, 0, 0), seg=30))
-    w.add("steel", lathe([(184, 14.2), (184, 15.0, .3), (232, 15.0, .3), (232, 14.2)], (0, 0, 0), seg=30, scallop=6, scallop_depth=1.1))
+    w.add("steel", lathe([(181, 13.8), (181, 15.6, .4), (200.6, 15.6, .8), (200.6, 13.8), (181, 13.8)], (0, 0, 0), seg=40, scallop=10, scallop_depth=1.7))
+    w.add("steel", lathe([(212.6, 14.2), (212.6, 14.9, .2), (213.4, 14.9, .2), (213.4, 14.2), (212.6, 14.2)], (0, 0, 0), seg=24))
     w.add("steel", lathe([(sto.x(1640), 0), (sto.x(1640), 16.4, .6), (sto.x(1712), 16.4, .6), (sto.x(1712), 0)], (0, 0, 0), seg=40, scallop=8, scallop_depth=1.0))
-    w.add("steel", plate(sto((1690, 140, 3), (1752, 140, 4), (1752, 470, 8), (1728, 494, 4), (1690, 480, 3)), -13.4, 13.4, 1.2))
+    w.add("steel", plate([(q[0] if q[0] < 233 else 237.4, *q[1:]) for q in sto((1690, 140, 3), (1752, 140, 1.5), (1752, 486, 1.5), (1728, 494, 2), (1690, 480, 3))], -13.4, 13.4, 1.2))
     for s in (1, -1):
         w.add("dark", button(sto.x(1716), sto.y(440), 13.4, 3.2, s, .3, .2, seg=14))
 
@@ -576,7 +636,18 @@ def radian():
         s_((462, 852, 8), (648, 716, 8), (672, 744, 8), (486, 878, 8)),
         s_((236, 1002, 8), (306, 1000, 8), (306, 1040, 8), (236, 1042, 8)),
         rounded(s_.x(345), s_.y(490), 4.6, 4.6, 16)]), group="stock")
-    w.add("furniture", plate(s_((300, 440, 8), (395, 440, 8), (400, 540, 8), (300, 545, 4)), -11.0, 11.0, 1.4, holes=[rounded(s_.x(345), s_.y(490), 5.2, 5.2, 16)]), group="stock")
+    w.add("furniture", plate(s_((300, 440, 8), (395, 440, 8), (400, 540, 8), (300, 545, 4)), -10.4, 10.4, 1.4, holes=[rounded(s_.x(345), s_.y(490), 5.2, 5.2, 16)]),
+          lathe([(-11.8, 4.9), (-11.8, 7.6, .6), (11.8, 7.6, .6), (11.8, 4.9), (-11.8, 4.9)], (s_.x(345), s_.y(490), 0), "z", seg=16), group="stock")
+    # the rims round the big opening and round the slot of the strut, between which the strut is sunk
+    for hole_, wide in ((s_((306, 560, 5), (356, 520, 5), (402, 488, 4), (470, 420, 6), (828, 418, 6), (864, 470, 6), (850, 540, 8), (400, 866, 10), (320, 870, 8), (298, 810, 8)), 2.4), (s_((232, 548, 4), (272, 548, 4), (280, 790, 4), (240, 790, 4)), 1.4)):
+        rim, hole_ = ([(*q, h[2]) for q, h in zip(offset(hole_, d), hole_)] for d in (wide, -.35))
+        w.add("furniture", plate(rim, -9.5, 9.5, .6, holes=[hole_], segs=1), group="stock")
+    # the fine ribs of the butt pad
+    for i in range(58):
+        v = 210 + i * 14.6
+        u = float(np.interp(v, [140, 520, 1100], [128, 152, 170]))
+        for s in (1, -1):
+            w.mark("line", s, s_((u - 7, v), (u + 7, v)), .8, depth=.4, reach=3)
     # its thicker edges
     for path, wd in (([(230, 1096), (400, 1018), (940, 650), (1095, 530), (1200, 490), (1340, 478)], 4.6), ([(200, 560), (214, 900), (232, 1080)], 3.6)):
         w.add("furniture", plate(band(s_.curve(*path, n=3), wd, 1.4), -10.4, 10.4, 1.4), group="stock")
@@ -585,10 +656,10 @@ def radian():
     w.add("furniture", plate(s_((508, 470, 4), (600, 430, 3), (750, 402, 3), (752, 376, 3), (950, 372, 3), (952, 412, 3), (866, 428, 2), (860, 478, 3), (828, 470, 2), (640, 512, 4), (526, 548, 4)), -10.6, 10.6, 1.6), group="stock")
     for i in range(7):
         u = 540 + i * 15
-        w.add("furniture", plate(s_((u, 480 - i * 3, .5), (u + 8, 478 - i * 3, .5), (u + 14, 530 - i * 3, .5), (u + 6, 532 - i * 3, .5)), -11.4, 11.4, .4, segs=1), group="stock")
+        w.add("furniture", block(s_((u, 480 - i * 3, 0), (u + 8, 478 - i * 3, 0), (u + 14, 530 - i * 3, 0), (u + 6, 532 - i * 3, 0)), -11.3, 11.3), group="stock")
     for i in range(9):
         u, v = 935 + i * 16, 652 - i * 11
-        w.add("furniture", plate(s_((u, v, .5), (u + 9, v - 6, .5), (u + 21, v + 9, .5), (u + 12, v + 15, .5)), -8.8, 8.8, .5, segs=1), group="stock")
+        w.add("furniture", block(s_((u, v, 0), (u + 9, v - 6, 0), (u + 21, v + 9, 0), (u + 12, v + 15, 0)), -8.8, 8.8), group="stock")
     w.add("steel", button(s_.x(788), s_.y(410), 10.6, 3.4, 1, .6, .4, seg=16), button(s_.x(788), s_.y(410), 10.6, 3.4, -1, .6, .4, seg=16), group="stock")
     for s in (1, -1):
         for u0, v0, u1, v1 in ((932, 278, 1148, 320),):
