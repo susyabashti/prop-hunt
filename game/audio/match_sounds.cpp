@@ -39,41 +39,48 @@ const Sounding& sounding(int weapon) {
             const std::string_view id = w.id;
             Sounding s{w.id};
             Reloading &calm = s.reload[0], &fast = s.reload[1], &rush = s.reload[2];
+            // These two open up alike: the same rifle in other clothes.
+            if (id == "m4a1-s" || id == "radian-model-1") {
+                s.show = {{"hurry", 0.06f}, {"hurry", 1.42f}, {"grab", 1.79f}, {"slap", 1.79f, 0.6f}, {"bolt-back", 2.00f}, {"bolt-home", 2.75f}, {"grab", 3.04f}, {"slap", 3.04f, 0.6f}, {"slap", 3.24f}, {"hurry", 3.44f, 0.7f}, {"pin-out", 3.92f}, {"grab", 4.28f, 0.8f}, {"hurry", 4.50f}, {"hinge-open", 4.60f}, {"hurry", 5.46f, 0.8f}, {"hurry", 6.36f, 0.8f}, {"grab", 6.87f}, {"slap", 6.87f, 0.6f}, {"bolt-back", 7.10f}, {"bolt-home", 7.80f}, {"grab", 8.18f, 0.8f}, {"hurry", 8.24f}, {"hinge-shut", 8.38f}, {"slap", 8.38f, 0.8f}, {"pin-in", 8.80f}, {"grab", 9.11f}, {"grab", 9.38f}, {"slap", 9.38f, 0.6f}, {"hurry", 9.34f, 0.8f}, {"shoulder", 9.54f}};
+            }
             if (id == "mp5") {
-                calm.loaded = {{"magazine-release", 0.42f}, {"magazine-out", 0.54f}, {"pouch", 0.86f, 0.5f}, {"magazine-hook", 1.32f, 0.6f}, {"magazine-in", 1.44f}, {"magazine-tug", 1.56f}, {"grab", 1.97f}, {"shoulder", 2.02f, 0.5f}};
+                calm.loaded = {{"magazine-release", 0.46f}, {"magazine-out", 0.595f}, {"pouch", 0.875f, 0.5f}, {"magazine-hook", 1.24f, 0.6f}, {"magazine-in", 1.37f}, {"magazine-tug", 1.50f}, {"grab", 1.95f}, {"shoulder", 2.005f, 0.5f}};
                 // The handle is locked back before the magazine goes, and slapped down after.
-                calm.empty = {{"bolt-back", 0.44f}, {"bolt-lock", 0.52f}, {"magazine-release", 0.96f}, {"magazine-out", 1.08f}, {"pouch", 1.40f, 0.5f}, {"magazine-hook", 1.86f, 0.6f}, {"magazine-in", 1.98f},
-                              {"magazine-tug", 2.10f}, {"bolt-run", 2.525f}, {"grab", 2.94f}, {"shoulder", 3.00f, 0.5f}};
+                calm.empty = {{"bolt-back", 0.47f}, {"bolt-lock", 0.555f}, {"magazine-release", 1.025f}, {"magazine-out", 1.15f}, {"pouch", 1.43f, 0.5f}, {"magazine-hook", 1.785f, 0.6f}, {"magazine-in", 1.91f}, {"magazine-tug", 2.04f}, {"bolt-run", 2.495f}, {"grab", 2.93f}, {"shoulder", 2.995f, 0.5f}};
                 // The new magazine strikes the paddle and the old one drops.
                 fast.loaded = {{"hurry", 0.02f, 0.7f}, {"pouch", 0.29f, 0.5f}, {"magazine-knock", 0.485f}, {"magazine-hook", 0.74f, 0.6f}, {"magazine-in", 0.84f}, {"slap", 0.84f, 0.6f}, {"grab", 1.32f}, {"shoulder", 1.37f, 0.5f}};
                 fast.empty = {{"hurry", 0.02f, 0.7f}, {"bolt-back", 0.29f}, {"bolt-lock", 0.35f}, {"pouch", 0.59f, 0.5f}, {"magazine-knock", 0.785f}, {"magazine-hook", 1.04f, 0.6f}, {"magazine-in", 1.14f}, {"slap", 1.14f, 0.6f},
                               {"bolt-run", 1.59f}, {"grab", 1.98f}, {"shoulder", 2.03f, 0.5f}};
-                rush.loaded = rush.empty = {{"hurry", 0.02f, 0.7f}, {"magazine-release", 0.19f}, {"magazine-out", 0.26f}, {"hurry", 0.32f}, {"pouch", 0.61f, 0.5f}, {"magazine-hook", 0.94f, 0.6f}, {"magazine-in", 1.03f}, {"slap", 1.03f}};
-                add(rush.loaded, {{"grab", 1.32f}, {"shoulder", 1.37f, 0.5f}});
-                add(rush.empty, {{"bolt-back", 1.54f}, {"bolt-home", 1.65f}, {"grab", 1.98f}, {"shoulder", 2.03f, 0.5f}});
+                rush.loaded = {{"hurry", 0.025f, 0.7f}, {"magazine-release", 0.215f}, {"magazine-out", 0.295f}, {"hurry", 0.365f}, {"pouch", 0.59f, 0.5f}, {"magazine-hook", 0.865f, 0.6f}, {"magazine-in", 0.965f}, {"slap", 0.965f}, {"grab", 1.295f}, {"shoulder", 1.35f, 0.5f}};
+                rush.empty = {{"hurry", 0.02f, 0.7f}, {"magazine-release", 0.205f}, {"magazine-out", 0.285f}, {"hurry", 0.35f}, {"pouch", 0.57f, 0.5f}, {"magazine-hook", 0.84f, 0.6f}, {"magazine-in", 0.935f}, {"slap", 0.935f}, {"bolt-back", 1.49f}, {"bolt-home", 1.60f}, {"grab", 1.96f}, {"shoulder", 2.015f, 0.5f}};
                 s.show = {{"hurry", 0.06f}, {"grab", 0.34f}, {"magazine-release", 0.40f}, {"magazine-out", 0.48f}, {"pouch", 0.84f}, {"grab", 1.18f}, {"bolt-back", 1.30f}, {"bolt-home", 1.48f}, {"grab", 1.92f}, {"pin-out", 2.01f}, {"grab", 2.36f}, {"stock-off", 2.45f}, {"slap", 2.45f}, {"hurry", 2.96f}, {"grab", 3.37f}, {"bolt-back", 3.50f}, {"carrier-out", 3.70f}, {"grab", 3.84f}, {"spring-out", 3.98f}, {"hurry", 4.42f}, {"hurry", 4.84f}, {"carrier-in", 5.28f}, {"slap", 5.88f}, {"bolt-home", 5.98f}, {"hurry", 6.10f}, {"stock-on", 6.66f}, {"slap", 6.66f}, {"pin-in", 6.76f}, {"pouch", 7.10f}, {"magazine-hook", 7.56f}, {"magazine-in", 7.68f}, {"magazine-tug", 7.80f}, {"grab", 8.08f}, {"bolt-back", 8.18f}, {"bolt-lock", 8.28f}, {"bolt-slap", 8.64f}, {"slap", 8.64f}, {"bolt-home", 8.74f}, {"hurry", 9.16f}, {"shoulder", 9.36f}};
-            } else if (id == "m4a1-s" || id == "radian-model-1") {     // The same rifle in other clothes.
-                calm.loaded = {{"magazine-release", 0.235f}, {"magazine-out", 0.33f}, {"pouch", 0.76f, 0.5f}, {"magazine-hook", 1.24f, 0.6f}, {"magazine-in", 1.36f}, {"magazine-tug", 1.49f}, {"grab", 1.82f}, {"shoulder", 1.87f, 0.5f}};
+            } else if (id == "m4a1-s") {
+                calm.loaded = {{"magazine-release", 0.305f}, {"magazine-out", 0.425f}, {"pouch", 0.63f, 0.5f}, {"magazine-hook", 1.02f, 0.6f}, {"magazine-in", 1.175f}, {"magazine-tug", 1.34f}, {"grab", 1.765f}, {"shoulder", 1.83f, 0.5f}};
                 // The bolt stands open. The palm strikes the catch and it runs home.
-                calm.empty = {{"magazine-release", 0.515f}, {"magazine-out", 0.61f}, {"pouch", 1.04f, 0.5f}, {"magazine-hook", 1.52f, 0.6f}, {"magazine-in", 1.64f}, {"magazine-tug", 1.77f}, {"bolt-run", 2.18f}, {"grab", 2.56f}, {"shoulder", 2.62f, 0.5f}};
+                calm.empty = {{"magazine-release", 0.62f}, {"magazine-out", 0.73f}, {"pouch", 0.935f, 0.5f}, {"magazine-hook", 1.305f, 0.6f}, {"magazine-in", 1.45f}, {"magazine-tug", 1.605f}, {"bolt-run", 2.095f}, {"grab", 2.53f}, {"shoulder", 2.605f, 0.5f}};
+                fast.loaded = {{"hurry", 0.075f}, {"magazine-release", 0.185f}, {"magazine-out", 0.27f}, {"pouch", 0.475f, 0.5f}, {"magazine-hook", 0.705f, 0.6f}, {"magazine-in", 0.79f}, {"slap", 0.79f}, {"grab", 1.18f}, {"shoulder", 1.24f, 0.5f}};
+                fast.empty = {{"hurry", 0.07f}, {"magazine-release", 0.175f}, {"magazine-out", 0.255f}, {"pouch", 0.46f, 0.5f}, {"magazine-hook", 0.685f, 0.6f}, {"magazine-in", 0.765f}, {"slap", 0.765f}, {"bolt-run", 1.18f}, {"grab", 1.695f}, {"shoulder", 1.74f, 0.5f}};
+                rush.loaded = {{"hurry", 0.025f, 0.7f}, {"magazine-release", 0.22f}, {"magazine-out", 0.315f}, {"hurry", 0.385f}, {"pouch", 0.60f, 0.5f}, {"magazine-hook", 0.82f, 0.6f}, {"magazine-in", 0.90f}, {"slap", 0.90f}, {"grab", 1.19f}, {"shoulder", 1.25f, 0.5f}};
+                rush.empty = {{"hurry", 0.02f, 0.7f}, {"magazine-release", 0.21f}, {"magazine-out", 0.30f}, {"hurry", 0.37f}, {"pouch", 0.58f, 0.5f}, {"magazine-hook", 0.795f, 0.6f}, {"magazine-in", 0.875f}, {"slap", 0.875f}, {"bolt-run", 1.20f}, {"grab", 1.70f}, {"shoulder", 1.745f, 0.5f}};
+            } else if (id == "radian-model-1") {
+                calm.loaded = {{"magazine-release", 0.305f}, {"magazine-out", 0.425f}, {"pouch", 0.63f, 0.5f}, {"magazine-hook", 1.02f, 0.6f}, {"magazine-in", 1.175f}, {"magazine-tug", 1.34f}, {"grab", 1.765f}, {"shoulder", 1.83f, 0.5f}};
+                // The bolt stands open. The palm strikes the catch and it runs home.
+                calm.empty = {{"magazine-release", 0.62f}, {"magazine-out", 0.73f}, {"pouch", 0.935f, 0.5f}, {"magazine-hook", 1.305f, 0.6f}, {"magazine-in", 1.45f}, {"magazine-tug", 1.605f}, {"bolt-run", 2.095f}, {"grab", 2.53f}, {"shoulder", 2.605f, 0.5f}};
                 fast.loaded = fast.empty = {{"hurry", 0.06f}, {"magazine-release", 0.15f}, {"magazine-out", 0.22f}, {"pouch", 0.555f, 0.5f}, {"magazine-hook", 0.83f, 0.6f}, {"magazine-in", 0.90f}, {"slap", 0.90f}};
                 rush.loaded = rush.empty = {{"hurry", 0.02f, 0.7f}, {"magazine-release", 0.19f}, {"magazine-out", 0.27f}, {"hurry", 0.33f}, {"pouch", 0.625f, 0.5f}, {"magazine-hook", 0.90f, 0.6f}, {"magazine-in", 0.97f}, {"slap", 0.97f}};
                 for (Reloading* quick : {&fast, &rush}) {
                     add(quick->loaded, {{"grab", 1.22f}, {"shoulder", 1.27f, 0.5f}});
                     add(quick->empty, {{"bolt-run", 1.26f}, {"grab", 1.72f}, {"shoulder", 1.76f, 0.5f}});
                 }
-                s.show = {{"hurry", 0.06f}, {"hurry", 1.42f}, {"grab", 1.79f}, {"slap", 1.79f, 0.6f}, {"bolt-back", 2.00f}, {"bolt-home", 2.75f}, {"grab", 3.04f}, {"slap", 3.04f, 0.6f}, {"slap", 3.24f}, {"hurry", 3.44f, 0.7f}, {"pin-out", 3.92f}, {"grab", 4.28f, 0.8f}, {"hurry", 4.50f}, {"hinge-open", 4.60f}, {"hurry", 5.46f, 0.8f}, {"hurry", 6.36f, 0.8f}, {"grab", 6.87f}, {"slap", 6.87f, 0.6f}, {"bolt-back", 7.10f}, {"bolt-home", 7.80f}, {"grab", 8.18f, 0.8f}, {"hurry", 8.24f}, {"hinge-shut", 8.38f}, {"slap", 8.38f, 0.8f}, {"pin-in", 8.80f}, {"grab", 9.11f}, {"grab", 9.38f}, {"slap", 9.38f, 0.6f}, {"hurry", 9.34f, 0.8f}, {"shoulder", 9.54f}};
             } else if (id == "ak-47") {
-                calm.loaded = calm.empty = {{"magazine-release", 0.34f}, {"magazine-out", 0.44f}, {"pouch", 0.90f, 0.5f}, {"magazine-hook", 1.40f}, {"magazine-in", 1.58f}};
-                add(calm.loaded, {{"grab", 1.94f}, {"shoulder", 1.99f, 0.5f}});
-                add(calm.empty, {{"bolt-back", 2.21f}, {"bolt-home", 2.325f}, {"grab", 2.76f}, {"shoulder", 2.82f, 0.5f}});
+                calm.loaded = {{"magazine-release", 0.405f}, {"magazine-out", 0.525f}, {"pouch", 0.90f, 0.5f}, {"magazine-hook", 1.26f}, {"magazine-in", 1.475f}, {"grab", 1.905f}, {"shoulder", 1.965f, 0.5f}};
+                calm.empty = {{"magazine-release", 0.385f}, {"magazine-out", 0.50f}, {"pouch", 0.86f, 0.5f}, {"magazine-hook", 1.215f}, {"magazine-in", 1.415f}, {"bolt-back", 2.13f}, {"bolt-home", 2.25f}, {"grab", 2.74f}, {"shoulder", 2.81f, 0.5f}};
                 // The new magazine knocks the old one out.
                 fast.loaded = fast.empty = {{"hurry", 0.04f, 0.7f}, {"pouch", 0.38f, 0.5f}, {"magazine-knock", 0.625f}, {"magazine-hook", 0.86f}, {"magazine-in", 1.01f}, {"slap", 1.01f, 0.6f}};
                 add(fast.loaded, {{"grab", 1.32f}, {"shoulder", 1.37f, 0.5f}});
                 add(fast.empty, {{"hurry", 1.12f}, {"bolt-back", 1.48f}, {"bolt-home", 1.59f}, {"grab", 1.92f}, {"shoulder", 1.98f, 0.5f}});
-                rush.loaded = rush.empty = {{"hurry", 0.04f, 0.7f}, {"magazine-release", 0.22f}, {"magazine-out", 0.30f}, {"hurry", 0.35f}, {"pouch", 0.665f, 0.5f}, {"magazine-hook", 0.96f}, {"magazine-in", 1.08f}, {"slap", 1.08f, 0.6f}};
-                add(rush.loaded, {{"grab", 1.32f}, {"shoulder", 1.37f, 0.5f}});
-                add(rush.empty, {{"bolt-back", 1.48f}, {"bolt-home", 1.59f}, {"grab", 1.74f, 0.6f}, {"grab", 1.94f}, {"shoulder", 1.98f, 0.5f}});
+                rush.loaded = {{"hurry", 0.05f, 0.7f}, {"magazine-release", 0.265f}, {"magazine-out", 0.36f}, {"hurry", 0.42f}, {"pouch", 0.645f, 0.5f}, {"magazine-hook", 0.855f}, {"magazine-in", 1.00f}, {"slap", 1.00f, 0.6f}, {"grab", 1.285f}, {"shoulder", 1.345f, 0.5f}};
+                rush.empty = {{"hurry", 0.045f, 0.7f}, {"magazine-release", 0.25f}, {"magazine-out", 0.34f}, {"hurry", 0.395f}, {"pouch", 0.62f, 0.5f}, {"magazine-hook", 0.825f}, {"magazine-in", 0.96f}, {"slap", 0.96f, 0.6f}, {"bolt-back", 1.41f}, {"bolt-home", 1.525f}, {"grab", 1.695f, 0.6f}, {"grab", 1.92f}, {"shoulder", 1.965f, 0.5f}};
                 s.show = {{"hurry", 0.06f}, {"grab", 0.34f}, {"magazine-release", 0.40f}, {"magazine-out", 0.50f}, {"pouch", 0.84f}, {"hurry", 0.90f}, {"grab", 1.38f}, {"slap", 1.38f}, {"bolt-back", 1.48f}, {"bolt-home", 1.85f}, {"hurry", 1.98f}, {"hurry", 2.32f}, {"catch", 2.65f}, {"slap", 2.65f}, {"cover-off", 2.84f}, {"grab", 2.84f}, {"grab", 3.40f}, {"spring-out", 3.52f}, {"hurry", 4.00f}, {"grab", 4.20f}, {"slap", 4.20f}, {"carrier-out", 4.32f}, {"hurry", 4.64f}, {"hurry", 5.66f}, {"carrier-in", 5.92f}, {"bolt-home", 6.18f}, {"grab", 6.50f}, {"spring-in", 6.88f}, {"grab", 7.22f}, {"cover-on", 7.62f}, {"slap", 7.62f}, {"pouch", 7.82f}, {"hurry", 7.96f}, {"magazine-hook", 8.28f}, {"magazine-in", 8.41f}, {"slap", 8.41f}, {"grab", 8.94f}, {"bolt-back", 9.06f}, {"bolt-home", 9.24f}, {"grab", 9.60f}, {"hurry", 9.62f}, {"shoulder", 9.82f}};
             } else if (id == "remington-870") {
                 // Shell after shell through the opening below. An empty one gets its first shell through the open side.
@@ -89,37 +96,34 @@ const Sounding& sounding(int weapon) {
                 rush.empty = {{"pump-back", 0.131f}, {"hurry", 0.15f}, {"pouch", 0.355f, 0.5f}, {"shell-chamber", 0.634f}, {"pump-home", 0.835f}};
                 s.show = {{"hurry", 0.06f}, {"pump-back", 0.67f}, {"shell-port", 0.72f}, {"hurry", 1.16f}, {"grab", 1.64f}, {"cap-off", 1.68f}, {"pouch", 2.32f}, {"grab", 2.74f}, {"barrel-off", 2.88f}, {"hurry", 3.18f}, {"hurry", 3.64f}, {"hurry", 3.94f}, {"hurry", 4.30f}, {"latch", 4.66f}, {"grab", 4.70f}, {"action-off", 4.92f}, {"hurry", 5.44f}, {"hurry", 5.74f}, {"action-on", 6.70f}, {"pump-back", 6.96f}, {"grab", 7.26f}, {"barrel-on", 7.72f}, {"pouch", 7.88f}, {"cap-on", 8.18f}, {"pouch", 8.94f}, {"shell-chamber", 9.72f}, {"pump-home", 10.22f}, {"slap", 10.22f}, {"shoulder", 10.70f}};
                 s.pump = s.hull = true;
-            } else if (id == "desert-eagle" || id == "glock-18") {     // Two pistols, handled alike.
-                calm.loaded = calm.empty = {{"magazine-release", 0.20f}, {"magazine-out", 0.29f}, {"pouch", 0.56f, 0.5f}, {"magazine-hook", 0.94f, 0.6f}, {"magazine-in", 1.05f}};
-                add(calm.loaded, {{"grab", 1.42f}});
+            } else if (id == "glock-18") {
+                calm.loaded = {{"magazine-release", 0.235f}, {"magazine-out", 0.345f}, {"pouch", 0.51f, 0.5f}, {"magazine-hook", 0.82f, 0.6f}, {"magazine-in", 0.95f}, {"grab", 1.385f}};
                 // The slide stands open. The thumb presses the catch and it runs home.
-                add(calm.empty, {{"grab", 1.54f}, {"slide-run", 1.72f}});
-                if (id == "glock-18") {
-                    // Up beside the face, and a flick of the wrist throws the magazine out. Then it is punched forward again.
-                    fast.loaded = {{"hurry", 0.02f}, {"magazine-release", 0.165f, 0.6f}, {"hurry", 0.17f, 1.3f}, {"magazine-out", 0.185f}, {"pouch", 0.35f, 0.5f}, {"magazine-hook", 0.465f, 0.5f}, {"magazine-slam", 0.54f}};
-                    fast.empty = fast.loaded;
-                    add(fast.loaded, {{"grab", 0.76f}, {"hurry", 0.80f}});
-                    add(fast.empty, {{"slide-run", 0.62f}, {"hurry", 0.78f}, {"grab", 0.90f}});
-                    // The soldier's: the heel of the hand drives it in, and an open slide is ripped back over the top.
-                    rush.loaded = {{"hurry", 0.03f}, {"magazine-release", 0.11f, 0.6f}, {"magazine-out", 0.17f}, {"pouch", 0.30f, 0.5f}, {"magazine-hook", 0.495f, 0.5f}, {"magazine-slam", 0.57f}, {"slap", 0.57f}};
-                    rush.empty = rush.loaded;
-                    add(rush.loaded, {{"grab", 0.80f}});
-                    add(rush.empty, {{"hurry", 0.70f}, {"slap", 0.87f, 0.7f}, {"slide-back", 0.96f, 0.8f}, {"slide-home", 1.015f}, {"grab", 1.26f}});
-                    // The competitor's: nothing swings, one thing right after the other.
-                    Reloading& race = s.reload[3];
-                    race.loaded = {{"magazine-release", 0.09f, 0.6f}, {"magazine-out", 0.14f}, {"hurry", 0.16f, 0.7f}, {"pouch", 0.29f, 0.5f}, {"magazine-hook", 0.405f, 0.5f}, {"magazine-slam", 0.48f}, {"grab", 0.70f}};
-                    race.empty = race.loaded;
-                    add(race.empty, {{"slide-run", 0.74f}});
-                } else {
-                    s.show = {{"hurry", 0.06f}, {"magazine-release", 0.29f}, {"magazine-out", 0.46f}, {"grab", 0.51f}, {"pouch", 0.84f}, {"grab", 1.08f}, {"slide-back", 1.20f}, {"slide-home", 1.43f}, {"grab", 1.82f}, {"lock-turn", 1.98f}, {"grab", 2.44f}, {"barrel-off", 2.66f}, {"hurry", 3.08f}, {"hurry", 3.56f}, {"hurry", 3.84f}, {"grab", 4.14f}, {"slide-off", 4.30f}, {"hurry", 4.94f}, {"hurry", 5.26f}, {"slide-on", 6.09f}, {"grab", 6.40f}, {"barrel-on", 6.80f}, {"slap", 6.82f}, {"grab", 7.34f}, {"lock-turn", 7.48f}, {"slap", 7.56f}, {"pouch", 7.70f}, {"magazine-hook", 8.16f}, {"magazine-in", 8.28f}, {"grab", 8.62f}, {"slide-back", 8.76f}, {"slide-home", 8.91f}, {"hurry", 9.16f}, {"shoulder", 9.36f}};
-                    fast.loaded = {{"hurry", 0.04f}, {"magazine-release", 0.08f}, {"magazine-out", 0.14f}, {"pouch", 0.395f, 0.4f}, {"magazine-hook", 0.595f, 0.5f}, {"magazine-in", 0.675f}, {"slap", 0.675f}};
-                    fast.empty = rush.empty = fast.loaded;
-                    add(fast.loaded, {{"grab", 0.92f}});
-                    rush.loaded = fast.loaded;
-                    add(fast.empty, {{"grab", 1.00f}, {"slide-run", 1.12f}});
-                    // The other fast one takes the open slide over the top, so it only comes back a little.
-                    add(rush.empty, {{"slide-back", 1.08f, 0.5f}, {"slide-home", 1.125f}, {"grab", 1.44f}});
-                }
+                calm.empty = {{"magazine-release", 0.225f}, {"magazine-out", 0.325f}, {"pouch", 0.49f, 0.5f}, {"magazine-hook", 0.795f, 0.6f}, {"magazine-in", 0.915f}, {"grab", 1.465f}, {"slide-run", 1.67f}};
+                // Up beside the face, and a flick of the wrist throws the magazine out. Then it is punched forward again.
+                fast.loaded = {{"hurry", 0.02f}, {"magazine-release", 0.165f, 0.6f}, {"hurry", 0.17f, 1.3f}, {"magazine-out", 0.185f}, {"pouch", 0.35f, 0.5f}, {"magazine-hook", 0.465f, 0.5f}, {"magazine-slam", 0.54f}};
+                fast.empty = fast.loaded;
+                add(fast.loaded, {{"grab", 0.76f}, {"hurry", 0.80f}});
+                add(fast.empty, {{"slide-run", 0.62f}, {"hurry", 0.78f}, {"grab", 0.90f}});
+                // The soldier's: the heel of the hand drives it in, and an open slide is ripped back over the top.
+                rush.loaded = {{"hurry", 0.03f}, {"magazine-release", 0.11f, 0.6f}, {"magazine-out", 0.17f}, {"pouch", 0.30f, 0.5f}, {"magazine-hook", 0.495f, 0.5f}, {"magazine-slam", 0.57f}, {"slap", 0.57f}};
+                rush.empty = rush.loaded;
+                add(rush.loaded, {{"grab", 0.80f}});
+                add(rush.empty, {{"hurry", 0.70f}, {"slap", 0.87f, 0.7f}, {"slide-back", 0.96f, 0.8f}, {"slide-home", 1.015f}, {"grab", 1.26f}});
+                // The competitor's: nothing swings, one thing right after the other.
+                Reloading& race = s.reload[3];
+                race.loaded = {{"magazine-release", 0.09f, 0.6f}, {"magazine-out", 0.14f}, {"hurry", 0.16f, 0.7f}, {"pouch", 0.29f, 0.5f}, {"magazine-hook", 0.405f, 0.5f}, {"magazine-slam", 0.48f}, {"grab", 0.70f}};
+                race.empty = race.loaded;
+                add(race.empty, {{"slide-run", 0.74f}});
+            } else if (id == "desert-eagle") {
+                calm.loaded = {{"magazine-release", 0.235f}, {"magazine-out", 0.345f}, {"pouch", 0.51f, 0.5f}, {"magazine-hook", 0.82f, 0.6f}, {"magazine-in", 0.95f}, {"grab", 1.385f}};
+                // The slide stands open. The thumb presses the catch and it runs home.
+                calm.empty = {{"magazine-release", 0.225f}, {"magazine-out", 0.325f}, {"pouch", 0.49f, 0.5f}, {"magazine-hook", 0.795f, 0.6f}, {"magazine-in", 0.915f}, {"grab", 1.465f}, {"slide-run", 1.67f}};
+                fast.loaded = rush.loaded = {{"hurry", 0.045f}, {"magazine-release", 0.09f}, {"magazine-out", 0.16f}, {"pouch", 0.345f, 0.4f}, {"magazine-hook", 0.52f, 0.5f}, {"magazine-in", 0.615f}, {"slap", 0.615f}, {"grab", 0.895f}};
+                fast.empty = {{"hurry", 0.045f}, {"magazine-release", 0.09f}, {"magazine-out", 0.155f}, {"pouch", 0.335f, 0.4f}, {"magazine-hook", 0.51f, 0.5f}, {"magazine-in", 0.595f}, {"slap", 0.595f}, {"grab", 0.95f}, {"slide-run", 1.085f}};
+                // The other fast one takes the open slide over the top, so it only comes back a little.
+                rush.empty = {{"hurry", 0.045f}, {"magazine-release", 0.09f}, {"magazine-out", 0.155f}, {"pouch", 0.335f, 0.4f}, {"magazine-hook", 0.51f, 0.5f}, {"magazine-in", 0.595f}, {"slap", 0.595f}, {"slide-back", 1.035f, 0.5f}, {"slide-home", 1.08f}, {"grab", 1.425f}};
+                s.show = {{"hurry", 0.06f}, {"magazine-release", 0.29f}, {"magazine-out", 0.46f}, {"grab", 0.51f}, {"pouch", 0.84f}, {"grab", 1.08f}, {"slide-back", 1.20f}, {"slide-home", 1.43f}, {"grab", 1.82f}, {"lock-turn", 1.98f}, {"grab", 2.44f}, {"barrel-off", 2.66f}, {"hurry", 3.08f}, {"hurry", 3.56f}, {"hurry", 3.84f}, {"grab", 4.14f}, {"slide-off", 4.30f}, {"hurry", 4.94f}, {"hurry", 5.26f}, {"slide-on", 6.09f}, {"grab", 6.40f}, {"barrel-on", 6.80f}, {"slap", 6.82f}, {"grab", 7.34f}, {"lock-turn", 7.48f}, {"slap", 7.56f}, {"pouch", 7.70f}, {"magazine-hook", 8.16f}, {"magazine-in", 8.28f}, {"grab", 8.62f}, {"slide-back", 8.76f}, {"slide-home", 8.91f}, {"hurry", 9.16f}, {"shoulder", 9.36f}};
             }
             s.melee = w.slot == WeaponSlot::kMelee;
             v.push_back(std::move(s));

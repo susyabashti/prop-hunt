@@ -26,7 +26,7 @@ import copy
 import math
 
 from roster import fast, show
-from roster.keys import LOOSENED, OFFSCREEN, REST, VIEW, both, chambered, cocked, fetch, go_on, gripped, jump, let_go, near, on, runs, seen, settled
+from roster.keys import LOOSENED, OFFSCREEN, REST, VIEW, both, brisk, chambered, cocked, fetch, go_on, gripped, jump, let_go, near, on, runs, seen, settled
 from roster.running import running
 
 
@@ -93,19 +93,19 @@ def ak47():
     new = [(.92, dict(BELT(-150, -330, 60), pitch=-30, roll=-10)), (1.17, dict(BELT(-90, -120, 10), pitch=-52, roll=-8)), (1.34, dict(pitch=-49, x=3, y=-7, z=1, roll=0)), (1.40, dict(LEVEL, x=0, y=0, z=0)), (1.48, dict(pitch=-30)), (1.58, dict(pitch=0))]
     bolt = [(0, {}), (2.09, {}), (2.21, dict(z=-92)), *runs(2.225, dict(z=-92))]
     reload = dict(
-        length=3.15, about=dict(magazine=(8, -4, -14)), swings=4.6,
+        length=3.15, about=dict(magazine=(0, 172, 2)), swings=4.6,
         parts=dict(magazine=[(0, {}), (.34, {}), (.40, dict(pitch=-14)), (.48, LEVEL), (.52, dict(pitch=-50, x=2, y=-16, z=8)), (.56, dict(pitch=-55, x=14, y=-32, z=18)), *new], bolt=bolt,
                    release=[(0, {}), (.30, {}), (.34, dict(pitch=14)), (.44, dict(pitch=14)), (.50, dict(pitch=0)), (1.52, {}), (1.56, dict(pitch=12)), (1.59, dict(pitch=0))]),
         falls=dict(magazine=dict(at=.545, until=.90, middle=(0, 90, 20), thrown=(-420, 60, -420), spin=(60, 110, 240))), weapon=weapon,
         elbows=dict(left=[(0, {}), (.30, wide), (1.62, wide), (1.98, over), (2.30, over), (2.76, dict(x=0, y=0, z=0))]),
-        hands=dict(left=[(0, "support"), (.04, "support"), (.12, near("support", None, 24, -44, -10)), (.23, near("strip", M, 46, -12, 0), dict(arc=(-20, 0, 0))), (.31, HOLD), (.545, HOLD), (.61, near("strip", M, 90, -10, 0, when=.545)), (.82, dict(OFFSCREEN, at=(-360, -300, -300))), *fetch(.92, "strip", M), (1.63, HOLD),
-                         (1.70, near("strip", M, 60, 10, 0)), (1.81, near("charge", None, 90, 40, 60)), (1.93, near("charge", None, -40, 10, 60)), (2.05, on("charge", "bolt")), *let_go(2.215, "charge", "bolt"),
+        hands=dict(left=[(0, "support"), (.04, "support"), (.12, near("support", None, 24, -44, -10)), (.23, near("strip", M, 46, -12, 0), dict(arc=(-20, 0, 0))), (.31, HOLD), (.545, HOLD), (.61, near("strip", M, 90, -10, 0, when=.545)), (.82, dict(OFFSCREEN, at=(-310, -300, -420))), *fetch(.92, "insert", M), (1.63, on("insert", M)),
+                         (1.70, on("insert", M, off=(60, 10, 0), angles=LOOSENED)), (1.81, near("charge", None, 150, 20, 40)), (1.93, near("charge", None, -40, 10, 60)), (2.05, on("charge", "bolt")), *let_go(2.215, "charge", "bolt"),
                          (2.32, near("charge", None, -46, 30, -170)), (2.48, near("support", None, 150, 40, -60)), (2.64, near("support", None, 34, -64, 0)), (2.76, "support"), (3.15, "support")],
                    right=[(0, "grip"), (.14, "safe"), (2.74, "safe"), (2.92, "grip")]),
         events=[(.34, "magazine-release"), (.44, "magazine-out"), (.55, "magazine-drop"), (.90, "pouch", .5), (1.40, "magazine-hook"), (1.58, "magazine-in"), (2.21, "bolt-back"), (2.325, "bolt-home"), (2.76, "grab"), (2.82, "shoulder", .6), (2.90, "ready")])
     shot = fire(dict(bolt=[(0, {}), (.008, {}), (.040, dict(z=-96)), (.050, dict(z=-96)), (.088, dict(z=0))], trigger=held(600)), dict(trigger=(0, 172, -112)))
     round_in = chambered(reload, 1.63, [(1.70, dict(x=-7, y=30, z=-128, yaw=16, pitch=23, roll=-38)), (1.80, dict(x=-2, y=16, z=-70, yaw=7, pitch=11, roll=-19))],
-                         [(1.70, near("strip", M, 52, -4, 0)), (1.81, near("support", None, 38, -58, -10)), (1.94, "support")], 1.94)
+                         [(1.66, on("insert", M, angles=LOOSENED)), (1.70, on("insert", M, off=(52, -4, 0), angles=LOOSENED)), (1.81, near("support", None, 38, -58, -10)), (1.94, "support")], 1.94)
     return {**both(round_in, reload, .90), **fast.ak47(), "fire": shot, "draw": draw(.50), "inspect": inspect(),
             "show": show.ak("ak-47", sockets=dict(grip=(0, 127.4, -173.4), cover=(0, 226.8, -85.5), spring=(0, 214.8, -201.8), carrier=(0, 220.8, -10.4)))}
 
@@ -115,9 +115,9 @@ def m4a1s(name="m4a1-s", middle=(0, 90, -95), pivot=(0, 146, -170)):
     finger along its front, gets a push and a tug. An empty rifle has its bolt locked back. The player first glances at the open
     port, and at the end the palm strikes the bolt catch from the other side and the bolt runs home."""
     M, OPEN = "magazine", dict(z=-88)
-    # how the hand comes off a seated magazine; the Radian's stays in the shape it gripped with, it does not fan out
-    leave = lambda *off: on("insert", M, off=off, angles=LOOSENED) if name == "radian-model-1" else near("insert", M, *off)
-    unclench = lambda t: [(t, on("insert", M, angles=LOOSENED))] if name == "radian-model-1" else []
+    # how the hand comes off a seated magazine: it stays in the shape it gripped with, it does not fan out
+    leave = lambda *off: on("insert", M, off=off, angles=LOOSENED)
+    unclench = lambda t: [(t, on("insert", M, angles=LOOSENED))]
     WORK = dict(yaw=16, pitch=26, roll=-46)
     BELT = lambda *at: seen(name, WORK, *at)
     wide = dict(x=-130, y=40, z=-40)
@@ -185,10 +185,10 @@ def mp5():
                      magazine=[(0, {}), (t + .01, {}), (t + .13, dict(y=-70, z=-8, pitch=3)), (t + .21, dict(BELT(-84, -76, 4), pitch=-4)), (t + .48, dict(BELT(-190, -340, 50), pitch=-20, roll=-6)),
                                (u - .40, dict(BELT(-190, -340, 50), pitch=-20, roll=-6)), (u - .17, dict(BELT(-100, -112, 10), pitch=-9, roll=-4)), (u, dict(y=-72, z=-9, x=1, pitch=3, roll=0)), (u + .055, dict(y=-34, z=-3, x=0, pitch=1)), (u + .12, dict(y=1.5, z=0, pitch=0)), (u + .16, dict(y=0))])
         kept = [(t + .20, on(M, M)), (t + .42, dict(OFFSCREEN, at=(-250, -390, -430)), dict(arc=(-150, 60, 0), loose=.95))]
-        left = [(t - .05, on(M, M), dict(arc=(-52, -30, 13), loose=.7)), *kept, *fetch(u - .40, "insert", M), (u + .29, on("insert", M))]
+        left = [(t - .05, on(M, M), dict(arc=(-52, -30, 13), loose=.7)), *kept, *fetch(u - .40, "insert", M), (u + .29, on("insert", M)), (u + .33, on("insert", M, angles=LOOSENED))]
         return weapon, parts, left, [(t, "magazine-release"), (t + .12, "magazine-out"), (u - .46, "pouch", .5), (u, "magazine-hook", .6), (u + .12, "magazine-in"), (u + .24, "magazine-tug")]
 
-    about = dict(charge=(0, 252.3, 212), release=(0, 146.6, 64.8), magazine=(8, -4, -14))
+    about = dict(charge=(0, 252.3, 212), release=(0, 146.6, 64.8), magazine=(0, 156, 95))
     weapon, parts, left, events = swap(.96, 1.86)
     reload = dict(
         length=3.40, about=about, swings=5.4,
@@ -212,7 +212,7 @@ def mp5():
         dict(reload, weapon=[(0, {}), (.14, dict(x=-24, y=32, z=-34, yaw=4, pitch=9, roll=-16)), *weapon], parts=parts, falls=dict(magazine=fall), elbows=dict(left=[(0, {}), (.32, wide)]),
              hands=dict(left=[(0, "support"), (.03, "support"), (.12, near("support", None, 34, -44, -16)), (.26, near(M, M, 50, -8, 0)), *left], right=[(0, "grip"), (.16, "safe")]), events=[*events[:2], (.62, "magazine-drop"), *events[2:]]),
         1.61, [(1.70, dict(x=-54, y=66, z=-52, yaw=10, pitch=18, roll=-32)), (1.84, dict(x=-22, y=26, z=-28, yaw=4, pitch=9, roll=-13))],
-        [(1.68, near("insert", M, 44, 4, 0)), (1.84, near("support", None, 38, -54, -16)), (1.97, "support")], 1.97)
+        [(1.68, on("insert", M, off=(44, 4, 0), angles=LOOSENED)), (1.84, near("support", None, 38, -54, -16)), (1.97, "support")], 1.97)
     return {**both(round_in, reload, 1.44), **fast.mp5(), "fire": shot, "draw": draw(.35), "inspect": inspect(far=-150, left=72, right=-130),
             "show": show.mp5("mp5", sockets=dict(grip=(0, 105.9, -56.4), magazine=(0, 156.8, 95.8), carrier=(0, 229.7, 17.7), stock=(0, 189.8, -107.3)))}
 
@@ -258,7 +258,8 @@ def r870():
             length=.55, about=about, weapon=[(0, TILT), (.17, lean(y=-1, pitch=-.5, roll=-1)), (.26, lean(x=1, y=3, z=-1, pitch=1, roll=2)), (.37, lean(x=-1, y=7, z=-7, yaw=.6, pitch=2.6, roll=2)), (.45, lean(x=-1, y=1, pitch=.5, roll=-1)), (.55, TILT)],
             parts=dict(shell=[(0, AWAY), (.13, dict(seen("remington-870", TILT, *comes), pitch=-14)), (.21, dict(x=3, y=-32, z=-108, pitch=-11)), (.26, dict(x=0, y=-18, z=-94, pitch=-8)), (.335, dict(x=0, y=-2, z=-58, pitch=0)), (.385, HOME)], _belt=[(0, AWAY)], lifter=[(0, LIFTED)]),
             elbows=dict(left=[(0, wide)]),
-            hands=dict(left=[(0, HELD), (.24, HELD), (.345, IN(-26, -72), dict(arc=(-10, 4, 7), loose=.4)), (.395, IN(-30, -66), dict(loose=.4)), (.55, FETCH, dict(arc=(-24, 0, 0), loose=.5))], right=[(0, "safe")]),
+            hands=dict(left=[(0, HELD), (.20, HELD), (.28, on("load", "shell", off=(0, -4, 0))), (.31, on("load", "shell", off=(0, -10, -4))),  # the thumb follows the shell in
+                             (.345, IN(-30, -52), dict(arc=(-10, 4, 7), loose=.4)), (.395, IN(-36, -44), dict(loose=.4)), (.55, FETCH, dict(arc=(-24, 0, 0), loose=.5))], right=[(0, "safe")]),
             events=[(.24, "shell-port"), (.37, "shell-in"), (.55, "ready")])
         done = dict(
             length=.65, about=about, swings=5, weapon=[(0, TILT), (.34, dict(x=4, y=-7, z=-4, yaw=-1, pitch=-1.6, roll=-3)), (.48, dict(x=-1, y=1.8, z=4, yaw=.2, pitch=.4, roll=.7)), (.65, REST)],
@@ -271,7 +272,7 @@ def r870():
     PORT, BACK, DOWN = dict(x=-96, y=62, z=-112, yaw=0, pitch=28, roll=33), dict(z=-86), dict(y=-9, z=-50)
     BESIDE, IN_PORT = dict(x=-27, y=29.4, z=-88, pitch=0, roll=0), dict(x=0, y=29.4, z=-88, pitch=0, roll=0)
     BELT = dict(seen("remington-870", PORT, -150, -340, 60), pitch=-10, roll=10)
-    LAID, ROLLED = on("support", "shell", off=(27, -29.4, -100)), lambda x, y, z: on("support", None, off=(x, y, z - 188), turn=(0, 0, 0))
+    LAID, ROLLED = on("cradle", "shell"), lambda x, y, z: on("support", None, off=(x, y, z - 188), turn=(0, 0, 0))
     first = dict(
         length=1.50, about=about, swings=5,
         weapon=[(0, {}), (.08, dict(x=-4, y=4, z=-10, yaw=1, pitch=2, roll=5)), (.18, dict(x=-18, y=12, z=-4, yaw=1, pitch=6.5, roll=12)), (.28, dict(x=-46, y=32, z=-50, yaw=1, pitch=14, roll=20)), (.43, dict(PORT, y=66, pitch=30, roll=36)), (.60, PORT), (.76, dict(y=66, pitch=29.5, roll=31)), (.83, dict(y=59, pitch=27, roll=35)), (.90, dict(y=60, pitch=27, roll=32)),
@@ -335,7 +336,8 @@ def glock():
     that stands up while the slide is held open, and a magazine that leans 22 degrees."""
     TRAVEL, LEAN, MIDDLE, BORE = .72, .40, (0, 63, -52), (0, 135, 96)
     clips = {}
-    source = {**deagle(), **fast.glock()}  # it has fast reloads of its own, three of them
+    # it has fast reloads of its own, three of them. A look inside goes by its own parts, so the Desert Eagle's is left out
+    source = {**{name: clip for name, clip in deagle().items() if name != "show"}, **fast.glock()}
     for name, clip in source.items():
         clip = gripped(copy.deepcopy(clip))
         parts = clip.get("parts", {})
@@ -447,9 +449,22 @@ def wider(clips, **more):
     return {name: dict(c, hands={side: eased([key(r) for r in rows]) for side, rows in c["hands"].items()}) if "hands" in c else c for name, c in clips.items()}
 
 
-MOVES = {"mallet": mallet(), "karambit": karambit(), "desert-eagle": deagle(), "glock-18": glock(), "remington-870": r870(), "mp5": mp5(), "ak-47": ak47(), "m4a1-s": m4a1s(),
+MOVES = {"mallet": mallet(), "karambit": karambit(), "desert-eagle": {name: gripped(clip) if "reload" in name else clip for name, clip in deagle().items()}, "glock-18": glock(), "remington-870": r870(), "mp5": mp5(), "ak-47": ak47(), "m4a1-s": m4a1s(),
          # the same rifle underneath, so the same handling: its own magazine and trigger
          "radian-model-1": {**wider(m4a1s("radian-model-1", (0, 90, -42), (0, 138, -105)), support=(6, -20, -20), magazine=(20, -4, 6)),
                             **wider(fast.radian("radian-model-1", (0, 90, -42)), support=(6, -20, -20), magazine=(20, -4, 6)), **fire_modes()}}
+# The way to the belt, where nobody sees the hand: from when until when it is written above, with a round in the chamber and empty,
+# and how long it takes. A new magazine is home 0.5 (in a fight) to 0.8 s after the old one dropped, or the reload seems to wait.
+TRIPS = {
+    "m4a1-s": {"reload": ((.34, 1.04), (.62, 1.32), .32), "reload-fast": ((.24, .72), (.24, .72), .28), "reload-rush": ((.40, .80), (.40, .80), .24)},
+    "ak-47": {"reload": ((.60, 1.30), (.60, 1.30), .42), "reload-rush": ((.42, .90), (.42, .90), .28)},
+    "mp5": {"reload": ((.72, 1.15), (1.26, 1.69), .26), "reload-rush": ((.41, .80), (.41, .80), .24)},
+    "desert-eagle": {"reload": ((.30, .80), (.30, .80), .30), "reload-fast": ((.16, .51), (.16, .51), .24), "reload-rush": ((.16, .51), (.16, .51), .24)},
+    "radian-model-1": {"reload": ((.34, 1.04), (.62, 1.32), .32)},
+    "glock-18": {"reload": ((.30, .80), (.30, .80), .30)},
+}
+for name, trips in TRIPS.items():
+    for clip, (loaded, emptied, trip) in trips.items():
+        MOVES[name].update({clip: brisk(MOVES[name][clip], *loaded, trip), clip + "-empty": brisk(MOVES[name][clip + "-empty"], *emptied, trip)})
 for name, moves in MOVES.items():
     moves.update(running(name, "support" if "reload" in moves else None))

@@ -145,8 +145,7 @@ def main(model, weapons, out, *only):
         made = {}
         for clip, (_, x) in sorted(g.h.clips.items(), key=lambda c: c[0].endswith(("-start", "-end"))):  # Those go on from the others.
             if clip.startswith("reload") and wanted(f"{clip}-{gun}"):
-                parts = dict(begins=not shells or clip.endswith(("-start", "-empty")), ends=not shells or clip.endswith("-end"))
-                poses, gear = g.mended(clip, times(x["length"], 60), over(lambda t: g.reload(clip, t, **parts), x["length"], 60), reload=True)
+                poses, gear = g.mended(clip, times(x["length"], 60), over(lambda t: g.reload(clip, t), x["length"], 60), reload=True)
                 info = dict(length=x["length"], events=x["events"])
                 made[clip] = tracks_of(poses, info, both, gear=gear), info
         for one in ("reload", *arms.FAST):

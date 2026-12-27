@@ -411,8 +411,8 @@ def r870(name, sockets):
                  (SEATED + .12, hook("barrel", "barrel", 30, -60, -30, when=SEATED + .06)),
                  (POCKET - .02, claw("cap", "cap", 10, -44, 20)), (POCKET + .06, on("cap", "cap", when=POCKET + .06)), (POCKET + .064, on("cap", "cap")), (CAPPED, on("cap", "cap")),
                  (SCREW - .02, held()), (TIGHT + .02, held()),
-                 (UPSHELL - .02, on("load", "shell", when=UPSHELL)), (UPSHELL, on("load", "shell")), (TOSS - .05, on("load", "shell")), (TOSS - .046, on("load", "shell", when=TOSS - .05)),
-                 (TOSS + .03, on("load", "shell", off=(20, 0, 0), when=TOSS - .05), HIT), (TOSS + .16, claw("load", "shell", -70, -30, -20, when=TOSS - .05)), (SHUT - .2, claw("support", "pump", 14, -46, -10), dict(arc=(-90, -90, -30))), (SHUT - .11, PUMP, HIT), (length, PUMP)]
+                 (UPSHELL - .02, on("toss", "shell", when=UPSHELL)), (UPSHELL, on("toss", "shell")), (TOSS - .05, on("toss", "shell")), (TOSS - .046, on("toss", "shell", when=TOSS - .05)),
+                 (TOSS + .03, on("toss", "shell", off=(20, 0, 0), when=TOSS - .05), HIT), (TOSS + .16, claw("toss", "shell", -70, -30, -20, when=TOSS - .05)), (SHUT - .2, claw("support", "pump", 14, -46, -10), dict(arc=(-90, -90, -30))), (SHUT - .11, PUMP, HIT), (length, PUMP)]
     right_hand = [(0, "grip"), (.10, "safe"), (SHUT + .3, "safe"), (SHUT + .5, "grip"), (length, "grip")]
     far = dict(x=-40, y=-150, z=50)
     elbow = [(0, {}), (CAP - .3, {}), (CAP, far), (GONE + .1, far), (SLIDE, far), (SEATED + .06, far), (SCREW, far), (TIGHT, far), (UPSHELL, far), (TOSS, far), (SHUT - .14, {}), (length, {})]
