@@ -42,12 +42,17 @@ def write_glb(path, d, origin, sockets, title):
     for gi, g in enumerate(d["groups"]):
         mesh = glb.mesh(g, pos, nor, d["uv"], d["f"][d["group"][d["f"][:, 0]] == gi], zone=d["zone"])
         children.append(glb.node(g, mesh=mesh))
+    # A lever on a slide rides with it, so that only a clip that turns the lever has to speak of it.
+    if "selector" in d["groups"] and "slide" in d["groups"]:
+        lever = children[d["groups"].index("selector")]
+        glb.nodes[children[d["groups"].index("slide")]].setdefault("children", []).append(lever)
+    children = [c for c in children if not any(c in n.get("children", []) for n in glb.nodes)]
     for k, s in sockets.items():
         children.append(glb.node("socket-" + k, translation=(to_gltf(np.array([s], float) - origin)[0] * 0.001).tolist()))
     glb.save(path, [glb.node(title, children=children)])
 
 
-def bake_masks(path, d, opened):
+def bake_masks(path, d, opened, samples=0, seams=(), scale=1.0):
     """Bake occlusion and creases on the assembled weapon, and find the edges hands would rub. What comes out of it is baked
     beside it, or the part that sits inside would stay dark in the hand and on the ground. What is seen only in an opened weapon
     is baked a second time with its groups apart (opened: how far each is moved), and most of that light counts."""
@@ -101,14 +106,24 @@ def bake_masks(path, d, opened):
 
     from PIL import Image
     grow = lambda a: np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).resize((MASK, MASK), Image.BICUBIC))
-    occ, crease = run(whole, 70, 14), run(whole, 9, 12)
+    occ, crease = run(whole, 70, max(14, samples)), run(whole, 9, max(12, samples))
     if d["inside"].any():
         apart = np.array([opened.get(g, (0, 0, 0)) for g in d["groups"]], float)[d["group"]]
         shown, hit = detail.raster(d["uv"], d["f"], d["inside"][:, None].astype(np.float32), LIGHT)
         shown = ndimage.maximum_filter(np.where(hit, shown[..., 0], 0), 5)[::-1] * CLEAR
         bpy.data.objects.remove(whole)
         whole = obj("opened", d["v"] + loose[:, None] * [0, 0, 1000] + apart, d["f"])
-        occ, crease = (a * (1 - shown) + b * shown for a, b in ((occ, run(whole, 70, 14)), (crease, run(whole, 9, 12))))
+        occ, crease = (a * (1 - shown) + b * shown for a, b in ((occ, run(whole, 70, max(14, samples))), (crease, run(whole, 9, max(12, samples)))))
+    if seams:
+        # Where two solids of one moulding run into each other, the surface inside bakes black and would bleed out as
+        # a dark hairline: carry the light of the surface outside over it.
+        from scipy.ndimage import maximum_filter
+        P, hit = detail.raster(d["uv"], d["f"], (d["v"] / scale).astype(np.float32), LIGHT)
+        band = np.zeros_like(hit)
+        for x0, x1 in seams:
+            band |= hit & (P[..., 0] > x0) & (P[..., 0] < x1)
+        band = band[::-1]
+        occ, crease = (np.where(band, maximum_filter(a, 11), a) for a in (occ, crease))
     edge = (np.clip(detail.edges(d, MASK)[::-1], 0, 1) * 255 + .5).astype(np.uint8)
     Image.fromarray(np.stack([grow(occ), edge, grow(crease)], -1)).save(path)
 
@@ -125,7 +140,8 @@ def main():
         os.makedirs(out, exist_ok=True)
         write_glb(os.path.join(out, name + ".glb"), d, origin, w.sockets, w.title)
         if "--no-bake" not in sys.argv:
-            bake_masks(os.path.join(out, name + "-masks.png"), d, w.opened)
+            bake_masks(os.path.join(out, name + "-masks.png"), d, w.opened, getattr(w, "ao_samples", 0),
+                       getattr(w, "seams", ()), w.scale)
             from PIL import Image
             Image.fromarray(detail.bake(w, d, DETAIL)[::-1]).save(os.path.join(out, name + "-detail.png"))
         meta = {"title": w.title, "triangles": len(d["f"]), "sizeMetres": np.round((hi - lo) * 0.001, 4).tolist(),

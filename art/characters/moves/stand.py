@@ -14,6 +14,7 @@ READY = dict(l=(0.160, 0.190, -3), r=(0.200, -0.175, -46))
 READY_SECONDS = 5.6
 
 # How a Hunter stands around is in WAYS in hunters/<id>/__init__.py. first: the leg that carries them at the start. looks: when they turn to look at something, how far to the left and up in degrees.
+# beside: how far the arm with a short weapon is off the body and that hand turned out, in degrees, where a wide skirt would swallow it.
 # wide: how far their arms are away from the body. hands: when a hand moves its fingers. shrug: when they roll their shoulders. sway: how much they move.
 
 

@@ -77,12 +77,12 @@ const toBench = change => { show(change); bench.hold(true); bench.onhold(true); 
   const s = new Stage(box, { weapon: w, finish: finish('shard'), hunter: h, gloves: h.own }, { still: shot('hands-m4a1-s'), held: true }), over = make('div', 'over'), row = make('div', 'chips');
   const slow = button('Slow motion', b => { s.rate = s.rate < 1 ? 1 : .3; b.setAttribute('aria-pressed', s.rate < 1); }, false); s.high = true;
   const up = button('Muzzle up', b => { s.high = !s.high; b.setAttribute('aria-pressed', s.high); s.play('sprint'); }, true); over.append(...moves(s).filter(b => ['sprint', 'slide'].includes(b.move)), up, slow); box.append(over);
-  const picks = WEAPONS.map((x, k) => button(x.name, async () => { press(picks, k); up.hidden = melee(x) || x.id === 'desert-eagle'; await s.set({ weapon: x, finish: FINISHES.find(f => f.on === x.id) || null }); s.play('slide'); }, x === w)); row.append(...picks);
+  const picks = WEAPONS.map((x, k) => button(x.name, async () => { press(picks, k); up.hidden = melee(x) || x.slot === 'Sidearm'; await s.set({ weapon: x, finish: FINISHES.find(f => f.on === x.id) || null }); s.play('slide'); }, x === w)); row.append(...picks);
   info.append(review('running', 'Running and sliding', 'What should change? Name the weapon if it is just one.')); const left = make('div', 'picks'); left.append(box, row); el.append(left, info); $('running-items').append(el);
 }
 
 // ---- weapons
-const HELD_BY = { mp5: 'nonna', 'm4a1-s': 'tinker', 'ak-47': 'harbormaster', 'remington-870': 'marshal', 'desert-eagle': 'detective', karambit: 'lookout', mallet: 'strongman' };
+const HELD_BY = { mp5: 'nonna', 'm4a1-s': 'tinker', 'ak-47': 'harbormaster', 'remington-870': 'marshal', 'desert-eagle': 'detective', 'glock-18': 'gatecrasher', karambit: 'lookout', mallet: 'strongman' };
 WEAPONS.forEach(w => {
   const a = make('a', '', `<img src="${shot('side-' + w.id)}" alt="">${w.name}`); a.href = '#' + w.id; a.style.setProperty('--mm', w.length); $('rack').append(a);
   const el = make('article', 'item'), box = make('div', 'stage'), info = make('div', 'info', `<div><h3>${w.name}</h3></div><p>${w.slot}. ${w.role}</p><dl><div><dt>How it handles</dt><dd>${w.feel}</dd></div><div><dt>Look for</dt><dd>${w.look}</dd></div><div><dt>In your hands</dt><dd>${w.works} Held here by ${hunter(HELD_BY[w.id]).name}.</dd></div></dl>`);
