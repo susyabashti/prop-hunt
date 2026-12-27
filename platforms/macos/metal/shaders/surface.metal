@@ -7,7 +7,7 @@
 #include "render/sprites.h"
 
 struct SurfaceVertex {
-    float4 position [[position]];
+    float4 position [[position, invariant]];  // The two steps of something see-through have to agree to the last bit.
     float3 world;
     float3 normal;
     float4 tangent;  // w is the side the third direction is on.
@@ -460,19 +460,24 @@ inline uint fading_samples(float2 pixel, uint flags) {
     uint mask = (1u << min(count, 4u)) - 1;
     return ((mask << turn) | (mask >> (4 - turn))) & 15;
 }
-struct FadingOut {
-    half4 colour [[color(0)]];
+struct FadingSamples {
     uint samples [[sample_mask]];
 };
-// For anything between the camera and what it looks at, on its way out of the picture or back.
-fragment FadingOut fading_fragment(SurfaceVertex in [[stage_in]], bool front [[front_facing]], const device GpuMaterial* materials [[buffer(0)]],
+// For anything between the camera and what it looks at, on its way out of the picture or back. Several such things often
+// stand in front of one another, and each fills most of the picture. So the first step only finds out which is nearest
+// in each sample, and the second lights that one alone.
+fragment FadingSamples fading_first_fragment(SurfaceVertex in [[stage_in]], bool front [[front_facing]], const device GpuMaterial* materials [[buffer(0)]],
+                                             const device Picture* pictures [[buffer(3)]]) {
+    const device GpuMaterial& m = materials[in.material];
+    const uint samples = fading_samples(in.position.xy, in.flags);
+    if (samples == 0 || (m.image_use.z > 0 && opacity_at(in.uv, m, pictures) < m.image_use.z) || (!front && m.pattern.w > 0)) discard_fragment();
+    return {samples};
+}
+fragment ColourOut fading_fragment(SurfaceVertex in [[stage_in]], bool front [[front_facing]], const device GpuMaterial* materials [[buffer(0)]],
                                    const device GpuLight* lamps [[buffer(1)]], constant GpuFrame& f [[buffer(2)]], const device Picture* pictures [[buffer(3)]],
                                    SurfaceTextures t) {
-    const device GpuMaterial& m = materials[in.material];
-    uint samples = fading_samples(in.position.xy, in.flags);
-    if (samples == 0 || (m.image_use.z > 0 && opacity_at(in.uv, m, pictures) < m.image_use.z) || (!front && m.pattern.w > 0)) discard_fragment();
     in.normal = seen_side(in.normal, front, in.flags);
-    return {half4(half3(light_surface(in, m, t, lamps, f, pictures)), 1), samples};
+    return {half4(half3(light_surface(in, materials[in.material], t, lamps, f, pictures)), 1)};
 }
 
 fragment ColourOut glass_fragment(SurfaceVertex in [[stage_in]], const device GpuMaterial* materials [[buffer(0)]],

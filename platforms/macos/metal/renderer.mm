@@ -422,6 +422,7 @@ private:
         d.depthAttachmentPixelFormat = depth;
         d.rasterSampleCount = samples;
         d.alphaToCoverageEnabled = [fragment isEqualToString:@"hole_fragment"];
+        if ([fragment isEqualToString:@"fading_first_fragment"]) d.colorAttachments[0].writeMask = MTLColorWriteMaskNone;
         if (blend) {
             d.colorAttachments[0].blendingEnabled = YES;
             d.colorAttachments[0].sourceRGBBlendFactor = MTLBlendFactorSourceAlpha;
@@ -442,6 +443,7 @@ private:
             !(hole_shadow_pipeline_ = render_pipeline(@"hole_shadow_vertex", @"hole_shadow_fragment", none, d32, 1, false, &e)) ||
             !(hole_depth_pipeline_ = render_pipeline(@"depth_vertex", @"hole_depth_fragment", MTLPixelFormatRG16Snorm, d32, 1, false, &e)) ||
             !(hole_pipeline_ = render_pipeline(@"surface_vertex", @"hole_fragment", hdr, d32, 4, false, &e)) ||
+            !(fading_first_pipeline_ = render_pipeline(@"surface_vertex", @"fading_first_fragment", hdr, d32, 4, false, &e)) ||
             !(fading_pipeline_ = render_pipeline(@"surface_vertex", @"fading_fragment", hdr, d32, 4, false, &e)) ||
             !(sky_pipeline_ = render_pipeline(@"sky_vertex", @"sky_fragment", hdr, d32, 4, false, &e)))
             return fail(error, @"Could not build a drawing pipeline", e);
@@ -497,6 +499,8 @@ private:
         d.depthCompareFunction = MTLCompareFunctionGreaterEqual;
         d.depthWriteEnabled = NO;
         clear_depth_ = [device_ newDepthStencilStateWithDescriptor:d];
+        d.depthCompareFunction = MTLCompareFunctionEqual;
+        same_depth_ = [device_ newDepthStencilStateWithDescriptor:d];
         return true;
     }
 
@@ -1179,17 +1183,30 @@ private:
         if (draws.holes.empty() && draws.fading.empty() && draws.fading_holes.empty()) return;
         [enc setFragmentBuffer:materials_ offset:0 atIndex:0];
         bind_pictures(enc);
-        const bool main = pipeline == hole_pipeline_;
-        if (!draws.fading.empty()) {
-            [enc setRenderPipelineState:main ? fading_pipeline_ : depth_pipeline_];
-            issue(enc, draws.fading, mine);
+        const auto fading = [&](id<MTLRenderPipelineState> solid, id<MTLRenderPipelineState> with_holes) {
+            if (!draws.fading.empty()) {
+                [enc setRenderPipelineState:solid];
+                issue(enc, draws.fading, mine);
+            }
+            if (!draws.fading_holes.empty()) {
+                [enc setCullMode:MTLCullModeNone];
+                [enc setRenderPipelineState:with_holes];
+                issue(enc, draws.fading_holes, mine);
+                [enc setCullMode:MTLCullModeBack];
+            }
+        };
+        if (!draws.holes.empty()) {
+            [enc setCullMode:MTLCullModeNone];
+            [enc setRenderPipelineState:pipeline];
+            issue(enc, draws.holes, mine);
+            [enc setCullMode:MTLCullModeBack];
         }
-        [enc setCullMode:MTLCullModeNone];
-        [enc setRenderPipelineState:pipeline];
-        issue(enc, draws.holes, mine);
-        if (main) [enc setRenderPipelineState:fading_pipeline_];
-        issue(enc, draws.fading_holes, mine);
-        [enc setCullMode:MTLCullModeBack];
+        if (pipeline != hole_pipeline_) return fading(depth_pipeline_, pipeline);
+        if (draws.fading.empty() && draws.fading_holes.empty()) return;
+        fading(fading_first_pipeline_, fading_first_pipeline_);
+        [enc setDepthStencilState:same_depth_];
+        fading(fading_pipeline_, fading_pipeline_);
+        [enc setDepthStencilState:solid_depth_];
     }
 
     void draw_depth(id<MTLCommandBuffer> commands, const ViewDraws& draws, PerFrame& mine) {
@@ -1373,9 +1390,9 @@ private:
     id<MTLCommandQueue> queue_;
     id<MTLLibrary> library_;
     MTLPixelFormat output_ = MTLPixelFormatInvalid;
-    id<MTLRenderPipelineState> shadow_pipeline_, kept_shadow_pipeline_, depth_pipeline_, surface_pipeline_, glass_pipeline_, hand_pipeline_, hole_shadow_pipeline_, hole_depth_pipeline_, hole_pipeline_, fading_pipeline_, sky_pipeline_, resolve_pipeline_;
+    id<MTLRenderPipelineState> shadow_pipeline_, kept_shadow_pipeline_, depth_pipeline_, surface_pipeline_, glass_pipeline_, hand_pipeline_, hole_shadow_pipeline_, hole_depth_pipeline_, hole_pipeline_, fading_first_pipeline_, fading_pipeline_, sky_pipeline_, resolve_pipeline_;
     id<MTLRenderPipelineState> final_pipeline_[2], keep_pipeline_[2], show_pipeline_[2], picture_pipeline_[2];  // For ordinary displays and for brighter ones.
-    id<MTLDepthStencilState> shadow_depth_, any_depth_, solid_depth_, clear_depth_;
+    id<MTLDepthStencilState> shadow_depth_, any_depth_, solid_depth_, clear_depth_, same_depth_;
     std::map<std::string, id<MTLComputePipelineState>> compute_;
     id<MTLBuffer> vertices_, indices_, materials_, lights_, meshes_, influences_, morphs_, pictures_;
     id<MTLTexture> shadow_, kept_shadow_, air_[2], air_total_;

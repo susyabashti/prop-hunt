@@ -73,8 +73,9 @@ over budget quietly.
 
 ## Where we stand
 
-At 3456 x 2234 on the M3 Max, on mains power, 26 December 2026. Everything meets the target, in its slowest frames too.
-The limit is 8.3 ms.
+At 3456 x 2234 on the M3 Max, 26 and 27 December 2026. Everything meets the target, in its slowest frames too. The limit
+is 8.3 ms. The kitchen and the matches were measured on battery, the other places on mains power. Two of those were
+measured again on battery and took the same time.
 
 | Finished maps, with cloth moving in the wind | Typical frame | Slowest 1 in 100 |
 | :--- | ---: | ---: |
@@ -82,27 +83,35 @@ The limit is 8.3 ms.
 | Harbor, quay | 5.0 ms | 6.8 ms |
 | Village, plaza | 5.3 ms | 6.2 ms |
 | Village, plaza, with 12 mixed Hunters | 5.6 ms | 7.6 ms |
+| Kitchen, from the floor in front of the fridge | 4.7 ms | 5.4 ms |
+| Kitchen, from the long shelf | 4.9 ms | 5.6 ms |
 
 Each is one turn on the spot with a prop in every place, without a weapon, effects or HUD. The best of two or three runs.
 Memory on the GPU is 675 to 876 MB. The [older measurement](measurements/2026-12-25-m3-max.md) has the two greybox scenes.
 
 | Whole matches, with effects, HUD and moving cloth | Average frame | Slowest 1 in 100 |
 | :--- | ---: | ---: |
-| Workshop, as a Prop | 6.4 ms | 7.6 ms |
-| Workshop, as a Hunter | 6.4 ms | 7.5 ms |
-| Harbor, as a Prop | 6.0 ms | 7.3 ms |
+| Kitchen, as a Prop | 6.0 ms | 8.0 ms |
+| Kitchen, as a Hunter | 5.7 ms | 6.3 ms |
+| Workshop, as a Prop | 6.6 ms | 7.8 ms |
+| Workshop, as a Hunter | 5.9 ms | 6.7 ms |
+| Harbor, as a Prop | 5.9 ms | 7.2 ms |
 | Harbor, as a Hunter | 6.1 ms | 6.9 ms |
-| Village, as a Prop | 5.3 ms | 6.8 ms |
-| Village, as a Hunter | 5.8 ms | 6.5 ms |
+| Village, as a Prop | 5.5 ms | 7.6 ms |
+| Village, as a Hunter | 6.0 ms | 6.6 ms |
 
+- **See-through things are the slowest moments of a Prop.** When you look around, whatever comes between the camera and
+  you turns see-through, and a barrel or a jar right in front of the camera fills the picture. Often there are several
+  behind one another. Each was lit in full, and the slowest 1 in 100 frames took 9.0 to 9.2 ms in the kitchen and the
+  village. Now a first step finds out which one is nearest and only that one is lit, which looks the same. Fast turns
+  also bring the sun's shadows up to date, which is the rest of these moments: 2 ms instead of 0.6.
 - **Heat does not slow it down.** 40 matches as a Prop, back to back for 30 minutes, ended as fast as they began, and
   macOS reported normal heat all the time. No frame took over 20 ms. A long session on battery is not tested.
-- **The workshop has the least room:** 0.4 to 0.7 ms in its slowest 1 in 100 frames. One run there took 8.2 ms, which
-  is unexplained and did not come back in 22 more.
+- **The kitchen and the workshop have the least room as a Prop:** 0.2 to 0.5 ms in their slowest 1 in 100 frames.
 - **Frames of 60 ms or more came from another program.** Every run with one overlapped with it, and none of the others
   did. `--match-benchmark` lists slow frames and who else used the graphics chip.
 - **Cloth that moves costs 0.1 to 0.2 ms**, because it is drawn into the sun's shadows every frame.
-- **Loading a match takes 1.0 to 1.2 seconds** and 1.4 to 1.6 GB of the GPU's memory.
+- **Loading a match takes 1.0 to 1.7 seconds** and 1.4 to 1.7 GB of the GPU's memory.
 
 - **Effects take 0.77 ms at their busiest**, inside their budget of 0.8 ms. That is the time they add in the slowest 5
   of 100 frames while a bang goes off right in front of the player, three things pop and six guns fire. The first
