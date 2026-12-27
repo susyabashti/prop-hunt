@@ -232,7 +232,7 @@ def ak(name, sockets, chamber=46):
     away = park((-330, -380, -240))
     up = lambda pitch: swung(mid, mid + hinge, pitch) - mid  # as a shift of the middle
     tipped = lambda pitch: dict(zip("xyz", up(pitch).round(1).tolist()), pitch=pitch)
-    cover = carried.path(mid, [(0, {}), (CATCH + .05, {}), (CATCH + .14, tipped(13), "out"), (OFF, tipped(16)), (OFF + .15, (view(-.45, .30, 300), (-.45, .15, -.88), (.30, .92, .24)), "in"), (AWAY, away),
+    cover = carried.path(mid, [(0, {}), (CATCH + .05, {}), (CATCH + .14, tipped(13), "out"), (OFF, tipped(16)), (OFF + .07, {**tipped(16), "y": tipped(16)["y"] + 105, "z": tipped(16)["z"] - 20}, "out"), (OFF + .11, {**tipped(16), "x": 75, "y": tipped(16)["y"] + 115, "z": tipped(16)["z"] - 20}), (OFF + .17, (view(-.45, .30, 300), (-.45, .15, -.88), (.30, .92, .24)), "in"), (AWAY, away),
                                (SEAT + .32, away), (COVER - .02, (view(-.22, .34, 290), (-.60, .42, -.68), (.10, .84, .53)), "out"), (DOWN - .12, tipped(14)), (DOWN - .06, tipped(9)), (DOWN, {}, "in"), (length, {})])
 
     # the recoil spring: in, up out of its slot, and back out of the carrier
@@ -243,15 +243,15 @@ def ak(name, sockets, chamber=46):
 
     # the carrier: back to the end of the receiver, up out of it, held up and turned, and back the same way
     bolt = carried.path(sockets["carrier"], [(0, {}), (BRASS, {}), (BRASS + .09, dict(z=-92), "in"), (SEEN, dict(z=-92)), (SEEN + .07, {}, "in"),
-                                             (RIP, {}), (RIP + .11, dict(z=-156), "in"), (RIP + .2, dict(y=44, z=-156), "out"),
-                                             (SHOW - .08, (view(.24, .17, 325), (-.90, .36, -.24), (.12, .42, .90)), "out"), (SHOW + .28, (view(.21, .19, 320), (-.88, .40, -.26), (.06, .50, .86))),
-                                             (SHOW + .50, (view(.20, .19, 315), (-.86, .40, -.30), (.12, .66, .74))), (BACK - .06, (view(.18, .20, 315), (-.85, .41, -.31), (.14, .68, .72))),
-                                             (IN - .08, dict(y=46, z=-150), "out"), (IN, dict(z=-156), "in"), (HOME - .12, dict(z=-140)), (HOME, {}, "in"),
+                                             (RIP, {}), (RIP + .08, dict(z=-135, y=5), "in"), (RIP + .12, dict(z=-156, y=13)), (RIP + .2, dict(y=44, z=-156), "out"),
+                                             (SHOW - .08, (view(0.24, 0.17, 285), (-0.90, 0.36, 0.01), (.12, .42, .90)), "out"), (SHOW + .28, (view(0.21, 0.19, 280), (-0.88, 0.40, -0.01), (.06, .50, .86))),
+                                             (SHOW + .50, (view(0.20, 0.19, 275), (-0.86, 0.40, -0.05), (.12, .66, .74))), (BACK - .06, (view(0.18, 0.20, 275), (-0.85, 0.41, -0.06), (.14, .68, .72))),
+                                             (IN - .08, dict(y=46, z=-156), "out"), (IN - .01, dict(z=-156, y=13), "in"), (IN + .05, dict(z=-135, y=5)), (HOME - .12, dict(z=-120)), (HOME, {}, "in"),
                                              (RACK, {}), (RACK + .1, dict(z=-92), "in"), (FREE_, dict(z=-92)), (FREE_ + .1, {}, "in"), (length, {})])
     # the round that was in the chamber comes back with the bolt, is thrown out spinning, and the next one is out of sight
     ridden = [(t, dict(z=(k["z"] if t >= BRASS else 0) - chamber)) for t, k in bolt if t <= BRASS + .09]
     at_port = dict(z=-92 - chamber)
-    fly = carried.path((0, 200.8, 88), [(0, dict(z=-chamber)), (BRASS + .09, at_port), (BRASS + .2, (view(.10, .34, 270), (.2, .7, -.7), (.9, -.3, -.3)), "out"),
+    fly = carried.path((0, 200.8, 88), [(0, dict(z=-chamber)), (BRASS + .09, at_port), (BRASS + .11, dict(x=-6, y=9, z=-118)), (BRASS + .13, dict(x=-15, y=18, z=-100)), (BRASS + .16, dict(x=-38, y=28, z=-100)), (BRASS + .2, (view(.10, .34, 270), (.2, .7, -.7), (.9, -.3, -.3)), "out"),
                                          (BRASS + .3, (view(.62, .52, 262), (.8, -.5, -.3), (.2, .2, .96))), (BRASS + .5, (view(1.5, -.2, 250), (-.3, -.9, .3), (.9, -.3, .1)), "in"), (BRASS + .52, {}), (length, {})])
     chambered = [(t, ridden[i][1] if i < len(ridden) else k) for i, (t, k) in enumerate(fly)]
     blind = [(0, {}), (CATCH + .04, {}), (CATCH + .05, dict(y=-4000)), (DOWN - .02, dict(y=-4000)), (DOWN - .01, dict(y=0)), (length, {})]
