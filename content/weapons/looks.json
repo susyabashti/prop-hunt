@@ -157,27 +157,27 @@
    "zones": {
     "body": {
      "kind": "anodized",
-     "colour": "#64635a"
+     "colour": "#67655d"
     },
     "furniture": {
      "kind": "polymer",
-     "colour": "#3b434b"
+     "colour": "#212a31"
     },
     "magazine": {
      "kind": "polymer",
-     "colour": "#373f47"
+     "colour": "#1f282f"
     },
     "grip": {
      "kind": "polymer",
-     "colour": "#39414a"
+     "colour": "#1f282f"
     },
     "steel": {
      "kind": "anodized",
-     "colour": "#3a3b3e"
+     "colour": "#24282c"
     },
     "dark": {
      "kind": "dark",
-     "colour": "#141416"
+     "colour": "#0d0d0e"
     },
     "accent": {
      "kind": "brass",
@@ -185,11 +185,11 @@
     },
     "bright": {
      "kind": "phosphate",
-     "colour": "#969da7"
+     "colour": "#a9b0b9"
     },
     "copper": {
      "kind": "anodized",
-     "colour": "#737d8a"
+     "colour": "#737a84"
     }
    },
    "art": {
@@ -206,13 +206,13 @@
    "rear": -240,
    "hasMuzzle": true,
    "middle": [
-    0.0,
-    107.99,
+    -0.55,
+    108.29,
     0.0
    ],
    "size": [
-    61.4,
-    215.98,
+    61.3,
+    216.58,
     852.02
    ]
   },

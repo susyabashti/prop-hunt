@@ -25,7 +25,7 @@ export const WEAPONS = [
     feel: 'Flat, sharp kick. One key swaps single shots and full auto.',
     look: 'Billet receivers and long skeleton handguard in matte Radian Brown, black polymer stock, grip and windowed magazine, two-prong flash hider.',
     works: 'The old magazine falls out by itself. The new one gets a push and a tug. When it is empty, the bolt stands open until the thumb strikes the catch.',
-    stock: { body: ['anodized', '#6d6d64'], furniture: ['polymer', '#212a31'], magazine: ['polymer', '#1f282f'], grip: ['polymer', '#1f282f'], steel: ['anodized', '#24282c'], dark: ['dark', '#0d0d0e'], accent: ['brass', '#efd795'], bright: ['phosphate', '#a9b0b9'], copper: ['anodized', '#737a84'] }, focus: { x: -55, y: 165, h: 62 }, art: { w: 800, x: 10, y: 130 }, upper: 60, rear: -240 },
+    stock: { body: ['anodized', '#67655d'], furniture: ['polymer', '#212a31'], magazine: ['polymer', '#1f282f'], grip: ['polymer', '#1f282f'], steel: ['anodized', '#24282c'], dark: ['dark', '#0d0d0e'], accent: ['brass', '#efd795'], bright: ['phosphate', '#a9b0b9'], copper: ['anodized', '#737a84'] }, focus: { x: -55, y: 165, h: 62 }, art: { w: 800, x: 10, y: 130 }, upper: 60, rear: -240 },
   { id: 'ak-47', length: 891, beat: .1, name: 'AK-47', slot: 'Tactical rifle', use: 'Loud and heavy', role: 'The same job as the M4A1-S for players who want more punch.',
     feel: 'Strong upward kick, slower rhythm, big satisfying single taps.',
     look: 'Rivets and pressed dimples in the stamped steel, laminated wood, chequered grip, long safety lever.',
