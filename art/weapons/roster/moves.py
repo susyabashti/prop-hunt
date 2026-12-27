@@ -320,7 +320,9 @@ def deagle():
     last = shot([*back, (.075, OPEN)], [], [(.075, "slide-lock")])
     look = inspect(far=-70, left=40, right=-86, drop=-14)
     look["hands"]["left"] = [(0, "support"), (.05, "support"), (.55, dict(OFFSCREEN), dict(arc=(-30, -20, 0), loose=.5)), (4.1, dict(OFFSCREEN)), (4.72, "support", dict(arc=(-40, 0, 0), loose=.8)), (5.0, "support")]
-    return {**both(round_in, empty, .55, slide=home, safety=home, hammer=[(0, dict(pitch=34))]), **fast.deagle(), "fire": once, "fire-last": last, "draw": draw(.28), "inspect": look}
+    return {**both(round_in, empty, .55, slide=home, safety=home, hammer=[(0, dict(pitch=34))]), **fast.deagle(), "fire": once, "fire-last": last, "draw": draw(.28), "inspect": look,
+            "show": show.deagle("desert-eagle", sockets=dict(grip=(0, 65.6, -82.0), barrel=(0, 138.1, 40.2), slide=(0, 142.6, -66.6), magazine=(0, 9.7, -78.5),
+                                                              eject=(-10, 151.3, -31.8), lever=(-15.9, 110.5, 5.2), pin=(15.9, 110.5, 5.2)))}
 
 
 def glock():

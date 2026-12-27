@@ -186,6 +186,14 @@ HOLDS = {
         "pull": pull(),
         "magazine": dict(hand="left", at="magazine", shift=(6, -10, 0), rest=(0, -20, 72), palm=(-.35, .93, -.1), fingers=(-.45, .1, .88), over="safe", free=25, pose=dict(thumb=(0, -10, 10, 14, 18)), touch=dict(web=0)),
         "slide": dict(hand="left", at="slide", goes=(["slide", "safety"], [dict(z=-50), dict(z=-54)]), shift=(4, 14, 2), rest=(-2, -20, 88), palm=(.05, -.98, -.15), fingers=(-.93, -.05, .36), over="safe", free=25, touch=dict(web=0, heel=0, hollow=.3)),
+        # for the show inspection: the pin and the lever pinched across the frame, the barrel and then the slide taken from above
+        "lever": dict(hand="left", at="lever", rest=(-14, -24, 110), shift=(14, 4, 0), palm=(0, .7, .7), fingers=(0, .72, -.69), over="safe", free=40,
+                      goals=dict(thumb=dict(to="lever", shift=(-4.5, 5, -3), within=3, facing=(1, 0, 0)), index=dict(to="pin", shift=(4, 0, 0), within=4, facing=(-1, 0, 0))),
+                      pose=dict(index=(30, 40, 26), middle=(60, 70, 40), ring=(66, 72, 44), pinky=(68, 70, 42), thumb=(10, -10, 18, 20, 20)), touch={**NOWHERE, "thumb-tip": 1, "index-tip": 1}),
+        "barrel": dict(hand="left", at="barrel", goes=(["barrel"], [dict(z=14), dict(y=45, z=18)]), shift=(2, 16, 26), rest=(-6, -22, 86), palm=(0, -1, 0), fingers=(-.98, -.1, .15), over="safe", free=30,
+                       pose=dict(index=(36, 52, 32), middle=(40, 58, 36), ring=(44, 60, 36), pinky=(50, 62, 36), thumb=(10, -20, 16, 20, 22))),
+        "carry": dict(hand="left", at="slide", goes=(["slide", "safety", "recoil"], [dict(z=60), dict(y=50, z=70)]), shift=(2, 16, 14), rest=(-2, -20, 88), palm=(.05, -.98, -.15), fingers=(-.93, -.05, .36), over="safe", free=25,
+                      pose=dict(index=(40, 56, 34), middle=(44, 60, 36), ring=(48, 62, 38), pinky=(52, 64, 38), thumb=(12, -20, 18, 22, 24)), touch=dict(web=0, heel=0, hollow=.3)),
     },
     # thinner and more upright in the grip than the Desert Eagle, the stop for the slide far back above it
     "glock-18": {
