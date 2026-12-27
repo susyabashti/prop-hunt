@@ -152,6 +152,8 @@ version of the same moves. Start from it, and make it like this:
 2. **Give the model its inside**: what is seen once it is open, with `inside=True`, and the open places in `w.opened`, or they are
    baked black. Walls need a thickness everywhere. `armory-models` counts every hole. `roster/ar15.py` has the parts of an AR-15,
    `roster/ak47_inside.py` those of an AK-47, `roster/mp5_inside.py` those of an MP5.
+   Every side that a hand or the opened gun turns towards the player counts, also the outside of what comes out. Film it in the
+   game to see it: `--match-film folder --moves show --from eyes --weapon ak-47`. Whatever is flat black there was forgotten.
    An end that opens (the back of the MP5's receiver) gets its face back as part of what comes off, or `armory-models` finds holes.
    Changing a model moves the hands in every clip that keeps out of its way. So that reloads stay as they were, mark what
    only the show sees as `tucked` and give the plain shapes it replaces in `w.stands`: `clear.py` uses those for all

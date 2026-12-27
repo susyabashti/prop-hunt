@@ -25,6 +25,56 @@ void print_times(const char* what, std::vector<double>& ms) {
     printf("%-16s %6.2f ms average, %6.2f at the 99th percentile, %6.2f worst\n", what, sum / double(ms.size()), ms[size_t(double(ms.size() - 1) * 0.99)], ms.back());
 }
 
+struct TimedFrame {
+    int frame;
+    double apart;  // Milliseconds since the one before.
+    FrameTiming timing;
+};
+
+std::vector<int> numbers(const std::string& list) {
+    std::vector<int> out;
+    for (const char* at = list.c_str(); *at;) {
+        char* end = nullptr;
+        out.push_back(int(std::strtol(at, &end, 10)));
+        if (end == at) return {};
+        at = *end == ',' ? end + 1 : end;
+    }
+    return out;
+}
+
+// Where in the match the slowest 1 in 100 frames are, and what in them took longer than it does otherwise.
+void print_slowest(std::vector<TimedFrame>& all) {
+    if (all.size() < 200) return;
+    std::sort(all.begin(), all.end(), [](const TimedFrame& a, const TimedFrame& b) { return a.apart > b.apart; });
+    const size_t n = all.size() / 100;
+    const auto mean = [&](size_t from, size_t to, auto&& of) {
+        double sum = 0;
+        for (size_t i = from; i < to; ++i) sum += double(of(all[i]));
+        return sum / double(to - from);
+    };
+    printf("The slowest 1 in 100 frames, and all others:\n");
+    // Steps of neighbouring frames overlap on the chip, so these times say what grew and not how the frame adds up.
+    for (int p = 0; p < kPassCount; ++p) {
+        const auto of = [p](const TimedFrame& f) { return f.timing.pass_ms[p]; };
+        const double here = mean(0, n, of), else_ = mean(n, all.size(), of);
+        if (here > else_ + 0.1) printf("  %-24s %6.2f ms, %6.2f\n", kPassNames[p], here, else_);
+    }
+    const auto triangles = [](const TimedFrame& f) { return f.timing.triangles; };
+    const auto shadows = [](const TimedFrame& f) { return f.timing.shadow_triangles; };
+    printf("  thousand triangles       %6.0f,    %6.0f\n", mean(0, n, triangles) / 1e3, mean(n, all.size(), triangles) / 1e3);
+    printf("  the same in shadows      %6.0f,    %6.0f\n", mean(0, n, shadows) / 1e3, mean(n, all.size(), shadows) / 1e3);
+    std::vector<int> where;
+    for (size_t i = 0; i < n; ++i) where.push_back(all[i].frame);
+    std::sort(where.begin(), where.end());
+    printf("  They are frames");
+    for (size_t i = 0, from = 0; i < n; ++i) {
+        if (i + 1 < n && where[i + 1] - where[i] <= 30) continue;
+        printf("%s %d to %d (%zu)", from ? "," : "", where[from], where[i], i + 1 - from);
+        from = i + 1;
+    }
+    printf("\n");
+}
+
 }  // namespace
 
 bool run_match(const std::vector<std::string>& args, int& code) {
@@ -87,11 +137,16 @@ bool run_match(const std::vector<std::string>& args, int& code) {
     d.storageMode = MTLStorageModePrivate;
     id<MTLTexture> target = [device newTextureWithDescriptor:d];
 
+    const std::vector<int> asked = numbers(option(args, "--frames", ""));  // More frames to save a picture of.
+    MenuState menus;
+    menus.map = map;  // The interface shows the Props of this map.
+
     std::mutex lock;
     std::vector<double> gpu, cpu, apart, game;
     std::vector<std::pair<std::string, std::vector<double>>> moments;  // Those of `apart` after each picture that would be taken.
     std::string moment = "start";
     std::vector<std::string> slow;  // Frames that a player would notice.
+    std::vector<TimedFrame> timed;
     int lost = 0;
     std::optional<ChipWatch> watch;
     if (bench) watch.emplace();
@@ -100,8 +155,10 @@ bool run_match(const std::vector<std::string>& args, int& code) {
     uint32_t draws = 0;
     int frames = 0, saved = 0;
     auto shown = std::chrono::steady_clock::now();
-    const OnFrame on_frame = [&](const Session& session, const char* picture) {
-        if (hud) hud->show(1 / 120.f, {float(w), float(h)}, {}, session.hud());
+    const OnFrame on_frame = [&](const Session& session, const char* named) {
+        const std::string number = "frame-" + std::to_string(frames);
+        const char* picture = pictures && !filming && std::find(asked.begin(), asked.end(), frames) != asked.end() ? number.c_str() : named;
+        if (hud) hud->show(1 / 120.f, {float(w), float(h)}, menus, session.hud());
         // What the match itself took since the last frame was handed over.
         if (frames > 240) game.push_back(std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - shown).count());
         // The renderer keeps things from frame to frame, such as shadows. A few frames of the same moment bring it up to date.
@@ -118,6 +175,7 @@ bool run_match(const std::vector<std::string>& args, int& code) {
                     gpu.push_back(t.gpu_ms);
                     cpu.push_back(t.cpu_ms);
                     apart.push_back((t.gpu_end - last_end) * 1000);
+                    if (bench) timed.push_back({frame, apart.back(), t});
                     if (apart.back() > 20 && slow.size() < 20) {
                         char line[160];
                         std::snprintf(line, sizeof line, "%s  %.0f ms, frame %d, %s", clock_at(t.gpu_end).c_str(), apart.back(), frame, now.c_str());
@@ -142,7 +200,7 @@ bool run_match(const std::vector<std::string>& args, int& code) {
             }
         }
         ++frames;
-        if (picture) moment = picture;
+        if (named) moment = named;
         shown = std::chrono::steady_clock::now();
     };
     const ShownInFull in_full = [&](const Scene& s, uint32_t image) { return renderer->in_full(s, image); };
@@ -165,6 +223,7 @@ bool run_match(const std::vector<std::string>& args, int& code) {
         printf("at most %.2f million triangles, %.2f million in shadows, %u draws\n", double(triangles) / 1e6, double(shadow_triangles) / 1e6, draws);
         printf("Between frames, after each moment of the match:\n");
         for (auto& [name, ms] : moments) print_times(("  " + name).c_str(), ms);
+        print_slowest(timed);
         printf("%zu frames took more than 20 ms, and %d were lost\n", slow.size(), lost);
         for (const std::string& s : slow) printf("  %s\n", s.c_str());
         printf("Other programs on the graphics chip meanwhile:%s\n", watch->others().empty() ? " none" : "");
