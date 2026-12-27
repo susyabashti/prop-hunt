@@ -82,6 +82,16 @@ def side_plate(outline, z, t, side, bevel=.8, r=1.0, holes=(), sink=2.0, segs=No
     return p if side > 0 else mirror_z(p)
 
 
+def endwall(x, z_y):
+    """A flat face across the barrel line at x, looking to the back: the cut end of a shell, given as (z, y) round it."""
+    P = np.array(z_y, float)
+    tri = earcut.triangulate_float64(P, np.array([len(P)], np.uint32)).reshape(-1, 3)
+    turn = lambda a, b, c: (P[b, 1] - P[a, 1]) * (P[c, 0] - P[a, 0]) - (P[b, 0] - P[a, 0]) * (P[c, 1] - P[a, 1])  # the normal's x
+    part = Part()
+    part.add([(x, y, z) for z, y in P], [(-1, 0, 0)] * len(P), [(int(a), int(b), int(c)) if turn(a, b, c) < 0 else (int(a), int(c), int(b)) for a, b, c in tri], [(z, y) for z, y in P])
+    return part
+
+
 def block(outline, z0, z1, holes=(), ends=(True, True)):
     """A closed shape with sharp rims from z0 to z1: walls, floors and lugs inside a weapon. ends: which faces it has."""
     loops, part = [], Part()

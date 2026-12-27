@@ -8,7 +8,8 @@ import math
 import numpy as np
 
 from kit import Weapon, band, lathe, loft, mirror_z, pin, plate, rod, skin
-from parts import Ref, block, button, cartridge, limb, lying, picatinny, side_plate, trigger, turned
+from roster import ar15
+from parts import Ref, block, button, cartridge, endwall, limb, lying, picatinny, side_plate, trigger, turned
 
 FRONT_PIN = (427.0, -21.0)
 REAR_PIN = (264.6, -21.0)
@@ -127,6 +128,8 @@ def radian():
     for a, b, side in ((ux0, uxp0, right_rear), (uxp1, ux1, right_out)):
         whole = side + left_out[::-1] + inner[::-1][1:-1]
         w.add("body", shell(a, b, whole, 13), group="upper")
+        if a == ux0:  # its back face, round the carrier and the handle: seen only once the rifle is open
+            w.add("body", endwall(a, whole), group="upper")
     # beside the ejection port the wall is in two pieces: over it, round the left side and the floor; and under it
     lo, hi = -1.5, 11.5
     port_top = [(16.9, hi), (16.9, 14.0), (13.2, 18.4), (12.4, 23.5), (10.4, TOP)] + left_out[::-1] + \
@@ -220,10 +223,8 @@ def radian():
         c, s_ = math.cos(a), math.sin(a)
         q = plate([(end - .25, -.5, .1), (end + .4, -.5, .1), (end + .4, .5, .1), (end - .25, .5, .1)], .6, 4.6, .15, segs=1)
         knob("dark", q.moved(lambda v, c=c, s_=s_: np.array([v[0], ay + v[2] * c + v[1] * s_, az + v[2] * s_ - v[1] * c]), lambda n, c=c, s_=s_: np.array([n[0], n[2] * c + n[1] * s_, n[2] * s_ - n[1] * c])))
-    # the lugs that carry the pins, under the shell
-    for x, y in (FRONT_PIN, REAR_PIN):
-        lug = [(x - 8, -15.0, 1), (x + 8, -15.0, 1), (x + 6, y - 3, 6), (x - 6, y - 3, 6)]
-        w.add("body", plate(lug, -5.0, 5.0, .8, holes=[rounded(x, y, 3.4, 3.4, 12)]), group="upper")
+    # the lugs that carry the pins, under the shell: seen only once the rifle is open
+    ar15.lugs(w, FRONT_PIN, REAR_PIN, "upper")
 
     # dust cover, open and hanging on its hinge rod
     cy_ = r.y(335)
@@ -244,7 +245,7 @@ def radian():
 
     # ------------------------------------------------------------------ bolt carrier group, at its true length
     # hollow tail with the firing pin in it, the body, then the bolt head with its lugs
-    w.add("bright", lathe([(292, 0), (292, 5.6), (262, 5.6, .3), (262, 9.4, .3), (264, 9.4, .2), (266, 12.6, .6), (312, 12.6, .3), (313, 11.6, .3), (318, 11.6, .3), (319, 12.6, .3), (416, 12.6, .5), (418, 10.2, .4), (418, 0)], (0, 0, 0), seg=18), group="bolt")
+    w.add("bright", lathe([(292, 0), (292, 9.4), (240, 9.4, .3), (240, 12.6, .7), (312, 12.6, .3), (313, 11.6, .3), (318, 11.6, .3), (319, 12.6, .3), (416, 12.6, .5), (418, 10.2, .4), (418, 0)], (0, 0, 0), seg=18), group="bolt")
     w.add("steel", rod(264, 286, 0, 2.2, 0, .4, seg=10), lathe([(262.6, 0), (262.6, 3.6, .3), (265, 3.6, .3), (265, 0)], (0, 0, 0), seg=14), group="bolt")
     w.add("bright", lathe([(417, 0), (417, 9.6), (426, 9.6, .3), (427, 8.0, .2), (427, 0)], (0, 0, 0), seg=28), group="bolt")
     for k in range(7):
@@ -487,9 +488,9 @@ def radian():
     for s in (1, -1):
         for i in range(3):
             z = s * (4.8 + i * 1.4)
-            w.add("bright", lathe([(z - .35, 4.2), (z - .35, 4.9, .1), (z + .35, 4.9, .1), (z + .35, 4.2)], (309, -33, 0), "z", seg=6), group="hammer")
+            w.add("bright", lathe([(z - .35, 4.2), (z - .35, 4.9, .1), (z + .35, 4.9, .1), (z + .35, 4.2), (z - .35, 4.2)], (309, -33, 0), "z", seg=6), group="hammer")
     w.add("steel", lathe([(-9.4, 0), (-9.4, 2.4, .3), (9.4, 2.4, .3), (9.4, 0)], (309, -33, 0), "z", seg=10), group="hammer")
-    w.add("bright", lathe([(232, 0), (232, 11.6, .6), (241, 11.6, 1.5), (246, 7.0, 1.5), (246, 0)], (0, 0, 0), seg=24))
+    w.add("bright", lathe([(226, 0), (226, 11.6, .6), (235, 11.6, 1.5), (239.6, 7.0, 1.5), (239.6, 0)], (0, 0, 0), seg=24))
     # the pin of the trigger, which shows on both sides
     for s in (1, -1):
         w.add("steel", button(r.x(766), r.y(592), 11.8, 2.2, s, .35, .2, seg=14))
@@ -508,10 +509,10 @@ def radian():
     face_ = side_plate(r((454, 545, 4), (470, 536, 3), (512, 533, 3), (530, 550, 4), (512, 569, 3), (470, 564, 3)), 16.0, .5, 1, .3, sink=.5)
     w.add("copper", turned(face_, 90, (sx, sy, 0)), group="selector")
     # the right-hand bolt release under the port, a long paddle
-    w.add("steel", side_plate(r((842, 424, 8), (964, 428, 4), (970, 450, 2), (1200, 452, 3), (1200, 490, 3), (968, 494, 2), (962, 508, 4), (842, 505, 10)), 11.8, 2.6, 1, 1.0, sink=1), group="bolt-catch")
+    w.add("steel", side_plate(r((842, 424, 8), (964, 428, 4), (970, 450, 2), (1200, 452, 3), (1200, 490, 3), (968, 494, 2), (962, 508, 4), (842, 505, 10)), 11.8, 2.6, 1, 1.0, back=True, sink=1), group="bolt-catch")
     for i in range(5):
         w.add("steel", plate(r((852, 438 + i * 12.5, .3), (952, 438 + i * 12.5, .3), (952, 445 + i * 12.5, .3), (852, 445 + i * 12.5, .3)), 14.0, 14.9, .3, segs=1), group="bolt-catch")
-    w.add("steel", side_plate(r((891, 518, 10), (947, 518, 11), (947, 547, 11), (891, 547, 10)), 11.4, 2.6, 1, .8, sink=1), group="bolt-catch")
+    w.add("steel", side_plate(r((891, 518, 10), (947, 518, 11), (947, 547, 11), (891, 547, 10)), 11.4, 2.6, 1, .8, back=True, sink=1), group="bolt-catch")
     # magazine release: a ridged button in the pocket
     w.add("steel", side_plate(r((996, 516, 9), (1056, 516, 9), (1056, 618, 9), (996, 618, 9)), 11.6, 2.6, 1, .9, sink=1.4), group="catch")
     for i in range(6):
@@ -522,8 +523,8 @@ def radian():
     # ------------------------------------------------------------------ controls, left side, from the photograph
     l = lft
     # the bolt release: a smooth paddle that lies on the upper receiver, on a stem that runs down over the ledge
-    w.add("steel", side_plate(l((484, 144, 1), (512, 144, 1), (512, 212, 2), (532, 216, 3), (532, 246, 4), (472, 246, 4), (472, 216, 3), (484, 212, 2)), 12.0, 2.4, -1, .7, sink=1), group="bolt-catch")
-    w.add("steel", side_plate(l((467, 90, 3), (482, 72, 3), (546, 73, 4), (583, 108, 4), (580, 138, 3), (566, 150, 3), (472, 150, 3), (467, 140, 2)), 14.6, 3.2, -1, 1.5, sink=2.6), group="bolt-catch")
+    w.add("steel", side_plate(l((484, 144, 1), (512, 144, 1), (512, 212, 2), (532, 216, 3), (532, 246, 4), (472, 246, 4), (472, 216, 3), (484, 212, 2)), 12.0, 2.4, -1, .7, back=True, sink=1), group="bolt-catch")
+    w.add("steel", side_plate(l((467, 90, 3), (482, 72, 3), (546, 73, 4), (583, 108, 4), (580, 138, 3), (566, 150, 3), (472, 150, 3), (467, 140, 2)), 14.6, 3.2, -1, 1.5, back=True, sink=2.6), group="bolt-catch")
     w.mark("line", -1, l((458, 128), (458, 86), (478, 62), (549, 63), (592, 104), (592, 112)), 1.0, depth=.4, soft=.4, reach=3)
     w.add("steel", button(l.x(501), l.y(232), 14.0, 2.4, -1, .9, .4, seg=14), group="bolt-catch")
     w.add("steel", side_plate(l((300, 256, 4), (322, 254, 2), (326, 264, 2), (448, 264, 2), (450, 252, 3), (568, 256, 6), (570, 316, 6), (520, 322, 4), (448, 318, 3), (444, 296, 3), (324, 296, 2), (322, 320, 3), (300, 318, 4)), 11.8, 2.8, -1, 1.0, sink=1), group="catch")
@@ -688,11 +689,22 @@ def radian():
         w.mark("text", s, "FP  CAGE 1X23", s_.x(718), s_.y(303), 2.4, depth=.4, reach=3)
 
     w.sockets = dict(grip=(g.x(345), g.y(610), 0), support=(575.0, 0, 0), muzzle=(852.6, 0, 0), eject=(378.0, 5.0, 15), magazine=(384.0, -100.0, 0),
-                     sight=(330.0, 42.0, 0), charge=(248.0, 23.0, 0), trigger=(r.x(792), r.y(800), 0), catch=(l.x(502), l.y(112), -15), pivot=(fx, fy, 0),
+                     sight=(330.0, 42.0, 0), charge=(248.0, 23.0, 0), trigger=(r.x(792), r.y(800), 0), catch=(l.x(502), l.y(112), -15), pivot=(fx, fy, 0), takedown=(*REAR_PIN, 13.4),
                      # the lever's axle, and where the right thumb finds the left paddle on single and on automatic
                      selector=(ax_, ay_, 0),
                      # the bolt release on the right, over the magazine button, where the trigger finger reaches it
                      paddle=(r.x(890), r.y(466), 15.5))
+    # what only the show inspection sees once the rifle is open: the back of the barrel with its gas tube, and the round in it
+    ar15.chamber(w, 429.4, 392.0, "upper")
+    ar15.chambered(w, 427.8, 46)
+    w.rides = {"upper": tuple(g for g in ar15.UPPER if any(group == g for _, group, _ in w.parts))}
+    for zone, group, part in w.parts:  # what is in the dark until then: the carrier, and the walls round its bore
+        if group == "bolt":
+            part.inside = ar15.off_port
+        elif group == "upper" and zone == "body" and not part.inside and max(v[0] for v in part.v) <= 432:
+            part.inside = ar15.inward
+    w.opened = {**dict.fromkeys(("upper", *w.rides["upper"]), (0, 500, 0)), "charge": (0, 1000, 0), "bolt": (0, 1500, 0), "chambered": (0, 2000, 0)}
+
     w.seams = [(247.0, 266.0), (338.0, 342.0), (388.0, 408.0), (416.5, 421.0), (489.6, 492.4)]  # the rear collar, where the front of the receiver swells out, the joint with the windows
     w.sockets.update({"lever": (ax_, ay_ - 15.0, -16.5), "lever-auto": (ax_ + 8.0, ay_ - 11.0, -16.5)})
     return w

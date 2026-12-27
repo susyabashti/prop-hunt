@@ -147,8 +147,11 @@ def m4a1s(name="m4a1-s", middle=(0, 90, -95), pivot=(0, 146, -170)):
     shot, last = (fire(dict(bolt=[(0, {}), (.008, {}), (.038, OPEN), *home], trigger=trigger, **more), dict(trigger=pivot), length=.24)
                   for home, more in (([(.047, OPEN), (.082, dict(z=0))], {}), ([(.24, OPEN)], {"bolt-catch": [(0, {}), (.036, {}), (.050, dict(x=1.4))]})))
     last["events"].append((.05, "bolt-lock"))
-    # The show inspection is modelled on the M4A1-S itself, so only that rifle has it here.
-    shows = {"show": show.rifle("m4a1-s", grip=(0, 91.1, -238.5), pin=(-13.4, 174.3, -231.5), pivot=(0, 173.4, -56.7))} if name == "m4a1-s" else {}
+    # The show inspection was made on the M4A1-S. The Radian opens the same way, with its own pins, grip and bore.
+    pins = {"m4a1-s": dict(grip=(0, 91.1, -238.5), pin=(-13.4, 174.3, -231.5), pivot=(0, 173.4, -56.7)),
+            "radian-model-1": dict(grip=(0, 84.2, -169.2), pin=(-13.4, 164.4, -162.0), pivot=(0, 164.4, 0.4), bore=185.4, drop=.2,
+                                   riders=("assist", "cover", "charge", "bolt", "chambered"))}  # no carrying handle, can or front sight of its own
+    shows = {"show": show.rifle(name, **pins[name])}
     return {**reloads, **fast.m4a1s(name, middle), "fire": shot, "fire-last": last, "draw": draw(.45), "inspect": inspect(far=-170), **shows}
 
 
