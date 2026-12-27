@@ -767,10 +767,11 @@ private:
             for (NSUInteger i = 0; i < 3; ++i) [enc setTexture:bounce[i] atIndex:i];
         };
         for (uint32_t step = 0; step < kBakeBounces; ++step) {
-            for (uint32_t batch = 0; batch < kBakeBatches; ++batch) {
+            const uint32_t batches = step + 1 < kBakeBounces ? kEarlyBatches : kLastBatches;
+            for (uint32_t batch = 0; batch < batches; ++batch) {
                 commands = [queue_ commandBuffer];
                 id<MTLComputeCommandEncoder> enc = [commands computeCommandEncoder];
-                bind_world(enc, {batch, kBakeRays, step * kBakeBatches + batch, 0});
+                bind_world(enc, {batch, kBakeRays, step * kEarlyBatches + batch, 0});
                 for (NSUInteger i = 0; i < 4; ++i) [enc setTexture:sums[i] atIndex:3 + i];
                 dispatch(enc, "bake_points", MTLSizeMake(w, h, z));
                 [enc endEncoding];
