@@ -59,6 +59,28 @@ class Knife:
             th += STEP * om
         return out
 
+    def flick(self, release, catch, t0, span, before=.14, after=.08):
+        """How the hand must go to throw the knife at t0 so that it comes down span seconds later where the pose `catch` has
+        it: keys of the weapon around t0. At t0 the hand, and the knife in it, move and turn exactly as the knife then flies.
+        release: the pose at t0. before, after: how long the hand takes to get up to that speed, and to stop."""
+        at = lambda pose: self.hand([(0, pose), (1, pose)])(0)
+        start, end = at(release), at(catch)
+        held = np.append(self.middle, 1)
+        a, b = (start @ held)[:3], (end @ held)[:3]
+        speed = (b - a) / span - np.array((0, -GRAVITY, 0)) * span / 2
+        spin = (Rotation.from_matrix(end[:3, :3]) * Rotation.from_matrix(start[:3, :3]).inv()).as_rotvec() / span
+        rest = (self.base @ held)[:3] - self.pivot
+        keys, last = [], np.array([release[c] for c in ("yaw", "pitch", "roll")], float)
+        for tau in np.arange(-round(before * 60), round(after * 60) + 1) / 60:
+            d = before if tau < 0 else after
+            gone = (tau + d / np.pi * np.sin(np.pi * tau / d)) / 2  # fastest at the throw itself
+            turn = Rotation.from_rotvec(spin * gone) * Rotation.from_matrix(start[:3, :3]) * Rotation.from_matrix(self.base[:3, :3]).inv()
+            euler = turn.as_euler("YXZ", degrees=True)
+            last = euler + 360 * np.round((last - euler) / 360)
+            move = a + speed * gone - self.pivot - turn.apply(rest)
+            keys.append((round(float(t0 + tau), 4), dict(zip(CHANNELS, map(float, (*move, *last))))))
+        return keys
+
     def toss(self, weapon, t0, t1, angle, more=0):
         """The knife thrown from the hand at t0 and caught at t1: its middle falls freely in between, and it turns at an even
         speed about one axis, from how it lay in the hand (at this angle round the finger) to how the hand has it at t1.

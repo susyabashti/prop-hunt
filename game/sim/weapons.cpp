@@ -75,7 +75,7 @@ const Weapon kWeapons[] = {
      .hip_spread = 0.9f, .aimed_spread = 0.2f, .moving_spread = 1.0f, .shot_spread = 0.9f, .max_shot_spread = 2.2f,
      .aim_time = 0.13f, .aimed_view = 0.84f, .kick_up = 5.2f, .pattern = kDesertEaglePattern, .settle = 5, .speed = 1.07f, .aimed_speed = 0.85f, .loudness = 1.1f},
     {.id = "karambit", .name = "Karambit", .kind = "Knife", .slot = WeaponSlot::kMelee,
-     .damage = 42, .far_damage = 42, .shots_per_minute = 125, .automatic = true, .draw = 0.25f, .show = 8.40f, .air_spread = 0,
+     .damage = 42, .far_damage = 42, .shots_per_minute = 125, .automatic = true, .draw = 0.25f, .show = 8.18f, .air_spread = 0,
      .speed = 1.14f, .loudness = 0.15f, .swing_reach = 1.7f, .swing_radius = 0.22f, .swing_hits_after = 0.1f},
     {.id = "mallet", .name = "Workshop mallet", .kind = "Inspection tool", .slot = WeaponSlot::kMelee,
      .damage = 70, .far_damage = 70, .shots_per_minute = 75, .automatic = true, .draw = 0.35f, .show = 6.20f, .air_spread = 0,
