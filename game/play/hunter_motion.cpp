@@ -197,6 +197,12 @@ Place hand_of(const HunterMoves& m, const HunterPose& p, int side) {
     return hand;
 }
 
+// Where the arms take the chest, seen from the hips of a Hunter who stands quietly.
+Place chest_of(const HunterMoves& m, const HunterPose& p) {
+    const Quat bent = p.turn[kChest];
+    return {bent * m.spine[kChestBone], rotate(m.spine[0], m.at[kSpine]) + rotate(part_of(bent, 0.30f) * m.spine[1], m.at[2]) + rotate(part_of(bent, 0.62f) * m.spine[2], m.at[kChestBone])};
+}
+
 // Bends an arm until its hand is there.
 void lead_hand(const HunterMoves& m, HunterPose& p, int side, const Place& goal) {
     Place limb[4];
@@ -848,12 +854,12 @@ HunterPose HunterMotion::hold(const Client::Figure& f, const HunterPose& body, f
     s.dropped = s.dropped || without_;
     if (lets_go_) {
         // The clip already carries the beginning of the fall, but there the weapon turns away under it, and a quick reload
-        // flicks it just then. So it is measured beside the chest, less what the weapon did last, which comes on top.
+        // flicks it just then. So it is measured beside the hips, as the chest turns too, less what the weapon did last, which comes on top.
         constexpr float kSoon = 0.03f, kAgo = 1.f / 60;
         const auto weapon = [&](float time) {
             HunterPose p = arms;
             mix_in(p, *doing, time, 1);
-            return hand_of(m, p, 1) * Place{p.turn[kWeaponBone], p.weapon};
+            return chest_of(m, p) * hand_of(m, p, 1) * Place{p.turn[kWeaponBone], p.weapon};
         };
         const auto place = [](const Joint& j) { return Place{{j.turn.x, j.turn.y, j.turn.z, j.turn.w}, j.move}; };
         const Place now = weapon(s.doing_for), at = place(gear_[0]);
