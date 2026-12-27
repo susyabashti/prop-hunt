@@ -136,7 +136,7 @@ def head(frames, move):
         now = now + speed / FPS
         d = move["_gives"](t)
         out.append(now + fade * np.array([d[3], d[4], d[5]]) * .28)
-    return np.array(out)
+    return np.array(out) * move.get("nods", 1)  # nods: how much of that the head takes part in
 
 
 LOOKS, NECK = (.030, .034, -4.0), 2 * math.pi * 1.5  # degrees for every mm that the weapon goes to the side or up, and for the barrel all the way across
@@ -243,6 +243,8 @@ class Rig:
             M = mat(np.eye(3), spec.get("off", (0, 0, 0))) @ M @ mat(euler(*spec.get("turn", (0, 0, 0))), np.zeros(3))
         if spec.get("on"):
             M = self.part(move, spec["on"], spec.get("when", t)) @ M
+        if spec.get("still") is not None:  # it waits in the picture, where the hold is at that second, while the weapon moves
+            M = np.linalg.inv(W) @ self.weapon(move, spec["still"]) @ M
         for k in ([spec["fingers_like"]] if "fingers_like" in spec else []):
             angles = dict(FREE[k])
         angles.update(spec.get("angles", {}))

@@ -124,6 +124,10 @@ const Sounding& sounding(int weapon) {
                 // The other fast one takes the open slide over the top, so it only comes back a little.
                 rush.empty = {{"hurry", 0.045f}, {"magazine-release", 0.09f}, {"magazine-out", 0.155f}, {"pouch", 0.335f, 0.4f}, {"magazine-hook", 0.51f, 0.5f}, {"magazine-in", 0.595f}, {"slap", 0.595f}, {"slide-back", 1.035f, 0.5f}, {"slide-home", 1.08f}, {"grab", 1.425f}};
                 s.show = {{"hurry", 0.06f}, {"magazine-release", 0.29f}, {"magazine-out", 0.46f}, {"grab", 0.51f}, {"pouch", 0.84f}, {"grab", 1.08f}, {"slide-back", 1.20f}, {"slide-home", 1.43f}, {"grab", 1.82f}, {"lock-turn", 1.98f}, {"grab", 2.44f}, {"barrel-off", 2.66f}, {"hurry", 3.08f}, {"hurry", 3.56f}, {"hurry", 3.84f}, {"grab", 4.14f}, {"slide-off", 4.30f}, {"hurry", 4.94f}, {"hurry", 5.26f}, {"slide-on", 6.09f}, {"grab", 6.40f}, {"barrel-on", 6.80f}, {"slap", 6.82f}, {"grab", 7.34f}, {"lock-turn", 7.48f}, {"slap", 7.56f}, {"pouch", 7.70f}, {"magazine-hook", 8.16f}, {"magazine-in", 8.28f}, {"grab", 8.62f}, {"slide-back", 8.76f}, {"slide-home", 8.91f}, {"hurry", 9.16f}, {"shoulder", 9.36f}};
+            } else if (id == "mallet") {
+                s.show = {{"hurry", 0.06f}, {"grab", 0.34f}, {"hurry", 0.88f}, {"grab", 1.08f}, {"hurry", 1.46f}, {"thwack", 1.80f}, {"thwack", 2.19f, 1.0f},
+                          {"creak", 2.66f}, {"creak", 2.94f}, {"hurry", 3.28f}, {"spin", 3.90f}, {"catch", 4.48f}, {"swing", 4.88f}, {"grab", 5.10f, 0.7f},
+                          {"swing", 5.37f}, {"grab", 5.59f, 0.7f}, {"shoulder", 6.30f, 0.3f}};
             }
             s.melee = w.slot == WeaponSlot::kMelee;
             v.push_back(std::move(s));

@@ -8,7 +8,8 @@ A clip has a length and tracks of (time, key):
           around the pistol grip, in view space
   parts   the same for a moving part, in the weapon's space (+x left, +y up, +z to the muzzle)
   hands   a grip by name, or a grip on a moving part, or a free pose in view space. when: hold the
-          part where it is at that second of the clip, instead of following it.
+          part where it is at that second of the clip, instead of following it. still: stay where the
+          grip is at that second, for a hand that waits for the weapon to come to it.
           A third entry shapes the way there: arc swings wide, loose opens the fingers mid-way, and keep
           names a bone that stays where it is while the hand turns round it.
           a part whose name begins with _ is no part of the weapon, only a place for a hand to go to
@@ -422,7 +423,63 @@ def mallet():
         weapon=[(0, {}), (.50, dict(x=-56, y=30, z=-40, yaw=58, pitch=4, roll=10)), (1.15, dict(x=-60, y=36, z=-46, yaw=74, pitch=8, roll=14)), (1.65, dict(x=-60, y=30, z=-40, yaw=-20, pitch=16, roll=6)), (2.25, dict(x=-62, y=32, z=-44, yaw=-34, pitch=22, roll=2)),
                 (2.50, dict(x=-60, y=-24, z=-50, yaw=-4, pitch=4, roll=8)), (2.62, dict(x=-60, y=10, z=-50, yaw=0, pitch=4, roll=8)), (3.10, dict(x=-58, y=0, z=-46, yaw=0, pitch=4, roll=8)), (3.24, dict(x=-50, y=-26, z=-40, yaw=2, pitch=-4, roll=7)), (3.9, dict(x=2, y=-6, z=3, yaw=-1, pitch=-2, roll=-2)), (4.4, REST)],
         hands=dict(left=AWAY, right=[(0, "grip"), (2.42, "grip"), (2.57, "open"), (2.85, on("open", None, off=(-107, -59, -33)), dict(arc=(12, 11, 27))), (3.05, "open", dict(arc=(32, 58, -20))), (3.18, "grip"), (4.4, "grip")]), events=[(2.60, "toss"), (3.18, "catch"), (3.9, "ready")])
-    return dict(fire=swing, draw=draw_, inspect=look)
+    return dict(fire=swing, draw=draw_, inspect=look, show=mallet_show())
+
+
+def mallet_show():
+    """A soldier tries the mallet before he trusts it: both faces to the eye, two hard blows into the other palm, a twist and a
+    pull at the head, a toss end over end and two practice blows."""
+    GRIP, HEAD = np.array((0, 110.6, 0)), np.array((0, 288.6, 0))  # the socket "grip" as exported, and the middle of the head
+    ROUND = np.array((0, 240.0, 0))                                 # what it turns about in the air, near the head where the weight is
+    pose = lambda x, y, away, **turn: aim("mallet", GRIP, HEAD, x, y, away, **turn)
+    A = pose(.02, .04, 400, yaw=148, pitch=4, roll=-41)      # one face
+    B = pose(.10, .06, 400, yaw=-21, pitch=25, roll=0)       # the other
+    P = pose(-.10, -.30, 430, yaw=42, pitch=-25, roll=-4)    # the face down on the other palm
+    T = lean(REST, x=-60, y=-10, z=-10)                      # to throw it from
+    eye = Rotation.from_euler("YXZ", VIEW["mallet"]["turn"], degrees=True)
+
+    def flight(t0, t1, high, turns, up):
+        """End over end: up and down again, turning about a spot near the head. up: which way that is, in the mallet's axes."""
+        keys = []
+        for u in np.linspace(0, 1, 13):
+            deg = turns * 360 * u
+            d = (np.eye(3) - Rotation.from_euler("X", deg, degrees=True).as_matrix()) @ (ROUND - GRIP) + np.array(up) * high * 4 * u * (1 - u)
+            keys.append((round(t0 + (t1 - t0) * u, 4), dict(x=float(d[0]), y=float(d[1]), z=float(d[2]), pitch=float(deg))))
+        return keys
+
+    up = (Rotation.from_euler("YXZ", [T[c] for c in ("yaw", "pitch", "roll")], degrees=True) * eye.inv()).inv().apply((0, 1, 0))
+    wound = dict(x=-6, y=34, z=-20, yaw=-8, pitch=34, roll=-20)
+    blow = dict(x=-78, y=34, z=-105, yaw=16, pitch=-34, roll=16)
+    weapon = [*thrown(.05, .32, REST, A), (.72, lean(A, x=-6, y=4, yaw=8, roll=3)), *thrown(.84, 1.06, lean(A, x=-8, y=4, yaw=9, roll=3), B),
+              (1.34, lean(B, yaw=-7, pitch=2)), (1.62, lean(P, y=92, pitch=16)), (1.72, lean(P, y=100, pitch=18)), (1.80, P), (1.85, lean(P, y=-7, pitch=-2)), (1.94, P),
+              (2.08, lean(P, y=88, pitch=15)), (2.12, lean(P, y=92, pitch=16)), (2.19, P), (2.24, lean(P, y=-7, pitch=-2)), (2.34, P),
+              # the other hand has the head: wrenched one way and the other
+              (2.62, P), (2.72, lean(P, x=-24, y=4, roll=9)), (2.86, lean(P, x=14, y=-2, roll=-9)), (3.00, lean(P, x=-20, y=4, roll=7)), (3.12, P), (3.22, P),
+              *thrown(3.26, 3.54, P, T), (3.82, lean(T, y=-46, pitch=-8)), (3.90, lean(T, y=30, pitch=6)), (4.02, T), (4.46, T), (4.53, lean(T, y=-30, pitch=-7)), (4.66, lean(T, y=4)),
+              # two practice blows at the air
+              (4.90, wound), (4.96, lean(wound, y=5, pitch=4)), (5.06, blow), (5.12, lean(blow, x=-26, y=-58, z=-20, yaw=4, pitch=-14, roll=4)), (5.22, lean(blow, x=-20, y=-50, z=-16, pitch=-10)),
+              (5.40, lean(wound, x=10)), (5.45, lean(wound, x=10, y=5, pitch=4)), (5.55, blow), (5.61, lean(blow, x=-26, y=-58, z=-20, yaw=4, pitch=-14, roll=4)), (5.74, lean(blow, x=-20, y=-50, z=-16, pitch=-10)),
+              (6.20, dict(x=2, y=-8, z=4, yaw=-1, pitch=-3, roll=-2)), (6.50, REST)]
+    spin = [(0, {}), (3.895, dict(x=0, y=0, z=0, pitch=0)), *flight(3.90, 4.40, 170, -1, up), (4.41, dict(x=0, y=0, z=0, pitch=-360)), (6.50, dict(pitch=-360))]
+    # The right hand's keys name no part ("on"), so that clips.py leaves its way alone. aside: the open fist held off to the
+    # side of its palm (+x), clear of the handle that swings past.
+    aside = lambda mm, down=0: dict(hold="grip", off=(np.array((-mm, 0, 0)) - np.array(up) * down).round(1).tolist(), fingers_like="open",
+                                   angles={"thumb-metacarpal": (-14, -18, -6), "thumb-phalanx-proximal": (-4, 0, 0), "thumb-phalanx-distal": (-6, 0, 0)})  # the thumb out of the way
+    right = [(0, "grip"), (3.74, "grip"), (3.84, aside(26)), (3.93, aside(70, 20)), (4.24, aside(70, 30)), (4.40, aside(56)), (4.45, aside(18)), (4.50, "grip"), (6.50, "grip")]
+    # the other palm waits in the picture where the face comes down
+    down = -(Rotation.from_euler("YXZ", [P[c] for c in ("yaw", "pitch", "roll")], degrees=True) * eye.inv()).inv().apply((0, 1, 0))
+    under = dict(hold="palm", still=1.80)
+    below = lambda mm: dict(under, off=(down * mm).round(1).tolist(), fingers_like="open")
+    aside_left = -(Rotation.from_euler("YXZ", [P[c] for c in ("yaw", "pitch", "roll")], degrees=True) * eye.inv()).inv().apply((1, 0, 0))
+    off = lambda mm: (np.array((.5, .72, -.48)) * mm).round(1).tolist()  # out of "head" against the way its palm faces
+    wrap = lambda mm: dict(hold="head", off=off(mm), fingers_like="open", angles={"thumb-metacarpal": (-14, -18, -6), "thumb-phalanx-distal": (-6, 0, 0)})
+    left = [(0, dict(OFFSCREEN)), (1.30, dict(OFFSCREEN)), (1.56, below(50)), (1.70, under), (1.80, under), (1.85, dict(under, off=(down * 16).round(1).tolist())), (1.96, under),
+            (2.19, under), (2.24, dict(under, off=(down * 16).round(1).tolist())), (2.34, under), (2.38, below(60)), (2.48, wrap(85)), (2.56, wrap(45)), (2.64, on("head", None)), (3.06, on("head", None)),
+            (3.14, wrap(45)), (3.24, wrap(85)),
+            (3.36, dict(wrap(85), off=(np.array(off(85)) + aside_left * 110 + down * 30).round(1).tolist())), (3.58, dict(OFFSCREEN))]
+    events = [(.06, "hurry"), (.34, "grab"), (.88, "hurry"), (1.08, "grab"), (1.46, "hurry"), (1.80, "thwack"), (2.19, "thwack"), (2.66, "creak"), (2.94, "creak"),
+              (3.28, "hurry"), (3.90, "toss"), (4.48, "catch"), (4.50, "grab"), (4.98, "swing"), (5.10, "grab"), (5.47, "swing"), (5.59, "grab"), (6.30, "ready")]
+    return dict(length=6.50, hard=1.5, nods=.75, spin=dict(about="grip", turns=spin), weapon=weapon, hands=dict(left=left, right=right), events=events)
 
 
 def wider(clips, **more):

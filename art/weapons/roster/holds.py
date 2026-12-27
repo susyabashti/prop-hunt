@@ -252,6 +252,12 @@ HOLDS = {
     "mallet": {
         "grip": dict(hand="right", at="grip", rest=(4, -20, 82), palm=(1, 0, 0), fingers=(0, .12, 1), free=25, pose=dict(thumb=(16, -30, 24, 24, 30), index=(60, 66, 38), middle=(62, 68, 40), ring=(62, 68, 40), pinky=(60, 64, 38))),
         "open": dict(like="grip", away=(-22, -4, 0), pose=dict(index=(14, 24, 16), middle=(18, 26, 16), ring=(22, 28, 18), pinky=(26, 30, 20), thumb=(-6, -10, 0, 8, 10)), stiff=(*FOUR, "thumb"), touch=NOWHERE),
+        # for the show inspection. The other hand, flat, under the face that strikes into it
+        "palm": dict(hand="left", at="grip", shift=(0, 289, 80), rest=(0, -8, 68), palm=(-.01, 0, -1), fingers=(-.93, .36, -.08), free=25, pose=FLAT, stiff=(*FOUR, "thumb"),
+                     touch={**NOWHERE, "hollow": 1, "heel": 1}),
+        # and closed round the head, to try whether it is still tight
+        "head": dict(hand="left", at="grip", shift=(0, 289, 0), rest=(-20, -20, 80), palm=(-.5, -.72, .48), fingers=(-1, .08, .06), free=40,
+                     pose=dict(index=(34, 44, 26), middle=(36, 48, 28), ring=(38, 50, 30), pinky=(40, 50, 30), thumb=(12, -24, 14, 18, 20))),
     },
     "ak-47": {
         "support": under((10, -30, -22)),
