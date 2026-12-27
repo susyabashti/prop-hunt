@@ -167,3 +167,27 @@ def _(rng, i):
     x = place(0.75, *[(0.16 * k, swing(f"chop/axe-swing-{1 + (i + k) % 5}", 1.0 + 0.06 * k, 3800), 0.6) for k in range(3)])
     slap = modal.struck(260, modal.BAR[:4], 0.12, rng, t60=0.05, hit=0.003, bright=2500)
     return place(0.8, (0, x, 1), (0.62, slap, 0.8), (0.62, cloth(rng, i)[:seconds(0.12)], 0.4))
+
+
+@sound("weapons/mallet/thwack", "Mallet, struck into the glove", group="melee", variants=3, bus="weapons", loud=-19, near=1.2, far=16, pitch=0.04)
+def _(rng, i):
+    palm = real(f"impact-sounds/impactPunch_medium_00{i}")
+    wood = modal.struck(235 + 14 * i, modal.BAR[:5], 0.25, rng, t60=0.07, damping=0.8, hit=0.0015, bright=3200)
+    return place(0.4, (0, palm, 1), (0, wood, 0.6), (0.004, real("rpg-audio/handleSmallLeather")[:seconds(0.16)], 0.4), (0, cloth(rng, i)[:seconds(0.1)], 0.3))
+
+
+@sound("weapons/mallet/creak", "Mallet, the head wrenched on its handle", group="melee", variants=3, bus="weapons", loud=-29, near=0.8, far=7, pitch=0.04)
+def _(rng, i):
+    s = 0.24
+    rate = curve([(0, 40), (s * 0.6, 120 + 12 * i), (s, 55)], s)
+    clicks = np.diff(np.floor(np.cumsum(rate) / dsp.SR), prepend=0) * (0.6 + 0.4 * rng.random(seconds(s)))
+    wood = sum(dsp.resonate(clicks, f * rng.uniform(0.93, 1.07), 14) * g for f, g in ((420, 1), (930, 0.7), (1650, 0.4), (2700, 0.2)))
+    wood = wood * np.sin(np.pi * clock(s) / s) ** 0.6
+    return place(0.32, (0, wood / peak(wood), 0.8), (0, cloth(rng, i + 2)[:seconds(s)], 0.25))
+
+
+@sound("weapons/mallet/catch", "Mallet, caught by the handle", group="melee", variants=3, bus="weapons", loud=-22, near=1, far=10, pitch=0.04)
+def _(rng, i):
+    hand = real(f"impact-sounds/impactSoft_medium_00{i}")
+    wood = modal.struck(190 + 10 * i, modal.BAR[:4], 0.2, rng, t60=0.06, hit=0.002, bright=2600)
+    return place(0.35, (0, hand, 0.9), (0.002, wood, 0.55), (0.008, real("rpg-audio/handleSmallLeather")[:seconds(0.14)], 0.5))

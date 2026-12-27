@@ -688,7 +688,7 @@ void test_match_sounds() {
             s.frame();
             s.hunters[0].speed = 2;
             s.frame();
-            CHECK(voices.waiting() > 1, "%s is reloaded on the way with %d sounds", w.id, voices.waiting());
+            CHECK(voices.waiting() > (w.slot == WeaponSlot::kMelee ? 0 : 1), "%s is reloaded on the way with %d sounds", w.id, voices.waiting());  // A melee weapon is only swung.
             for (int i = 0; i < int(w.reload * 60); ++i) s.frame();
             s.hunters = {};
         }

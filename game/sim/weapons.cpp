@@ -78,7 +78,7 @@ const Weapon kWeapons[] = {
      .damage = 42, .far_damage = 42, .shots_per_minute = 125, .automatic = true, .draw = 0.25f, .air_spread = 0,
      .speed = 1.14f, .loudness = 0.15f, .swing_reach = 1.7f, .swing_radius = 0.22f, .swing_hits_after = 0.1f},
     {.id = "mallet", .name = "Workshop mallet", .kind = "Inspection tool", .slot = WeaponSlot::kMelee,
-     .damage = 70, .far_damage = 70, .shots_per_minute = 75, .automatic = true, .draw = 0.35f, .air_spread = 0,
+     .damage = 70, .far_damage = 70, .shots_per_minute = 75, .automatic = true, .draw = 0.35f, .show = 6.20f, .air_spread = 0,
      .speed = 1.12f, .loudness = 0.25f, .swing_reach = 1.8f, .swing_radius = 0.3f, .swing_hits_after = 0.2f},
     {.id = "glock-18", .name = "Glock-18", .kind = "Sidearm", .slot = WeaponSlot::kSidearm,
      .damage = 22, .far_damage = 14, .near = 12, .far = 28, .shots_per_minute = 400, .full_auto = 1200, .magazine = 19,
