@@ -348,3 +348,12 @@ HOLDS = {
                        pose=dict(index=(45, 60, 34), middle=(56, 70, 40), ring=(60, 74, 40), pinky=(62, 74, 40)), touch={**NOWHERE, "index-middle": 1, "index-tip": .5, "thumb-tip": 1}),
     },
 }
+
+# The show inspection handles the Radian as it does the M4A1-S, about its own pins. Its forward assist sits further
+# ahead of the rear pin.
+for _k in ("yank", "ram", "swing", "assist", "slam"):
+    HOLDS["radian-model-1"][_k] = dict(HOLDS["m4a1-s"][_k])
+HOLDS["radian-model-1"]["swing"]["goes"] = (*HOLDS["m4a1-s"]["swing"]["goes"][:2], (0, 164.4, 0.4))
+HOLDS["radian-model-1"]["assist"]["shift"] = (-12, 23, 11)
+# the Radian's left wing is a broad paddle: the fingers go further out and further ahead to lie on its front, the thumb behind it
+HOLDS["radian-model-1"]["yank"]["goals"] = {"index-middle": dict(to="charge", shift=(23, 2, 29), within=3, facing=(0, 0, -1)), "thumb": dict(to="charge", shift=(8, 2, -16), within=8, facing=(0, 0, 1))}

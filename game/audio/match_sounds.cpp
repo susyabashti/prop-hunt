@@ -39,6 +39,10 @@ const Sounding& sounding(int weapon) {
             const std::string_view id = w.id;
             Sounding s{w.id};
             Reloading &calm = s.reload[0], &fast = s.reload[1], &rush = s.reload[2];
+            // These two open up alike: the same rifle in other clothes.
+            if (id == "m4a1-s" || id == "radian-model-1") {
+                s.show = {{"hurry", 0.06f}, {"hurry", 1.42f}, {"grab", 1.79f}, {"slap", 1.79f, 0.6f}, {"bolt-back", 2.00f}, {"bolt-home", 2.75f}, {"grab", 3.04f}, {"slap", 3.04f, 0.6f}, {"slap", 3.24f}, {"hurry", 3.44f, 0.7f}, {"pin-out", 3.92f}, {"grab", 4.28f, 0.8f}, {"hurry", 4.50f}, {"hinge-open", 4.60f}, {"hurry", 5.46f, 0.8f}, {"hurry", 6.36f, 0.8f}, {"grab", 6.87f}, {"slap", 6.87f, 0.6f}, {"bolt-back", 7.10f}, {"bolt-home", 7.80f}, {"grab", 8.18f, 0.8f}, {"hurry", 8.24f}, {"hinge-shut", 8.38f}, {"slap", 8.38f, 0.8f}, {"pin-in", 8.80f}, {"grab", 9.11f}, {"grab", 9.38f}, {"slap", 9.38f, 0.6f}, {"hurry", 9.34f, 0.8f}, {"shoulder", 9.54f}};
+            }
             if (id == "mp5") {
                 calm.loaded = {{"magazine-release", 0.46f}, {"magazine-out", 0.595f}, {"pouch", 0.875f, 0.5f}, {"magazine-hook", 1.24f, 0.6f}, {"magazine-in", 1.37f}, {"magazine-tug", 1.50f}, {"grab", 1.95f}, {"shoulder", 2.005f, 0.5f}};
                 // The handle is locked back before the magazine goes, and slapped down after.
@@ -58,7 +62,6 @@ const Sounding& sounding(int weapon) {
                 fast.empty = {{"hurry", 0.07f}, {"magazine-release", 0.175f}, {"magazine-out", 0.255f}, {"pouch", 0.46f, 0.5f}, {"magazine-hook", 0.685f, 0.6f}, {"magazine-in", 0.765f}, {"slap", 0.765f}, {"bolt-run", 1.18f}, {"grab", 1.695f}, {"shoulder", 1.74f, 0.5f}};
                 rush.loaded = {{"hurry", 0.025f, 0.7f}, {"magazine-release", 0.22f}, {"magazine-out", 0.315f}, {"hurry", 0.385f}, {"pouch", 0.60f, 0.5f}, {"magazine-hook", 0.82f, 0.6f}, {"magazine-in", 0.90f}, {"slap", 0.90f}, {"grab", 1.19f}, {"shoulder", 1.25f, 0.5f}};
                 rush.empty = {{"hurry", 0.02f, 0.7f}, {"magazine-release", 0.21f}, {"magazine-out", 0.30f}, {"hurry", 0.37f}, {"pouch", 0.58f, 0.5f}, {"magazine-hook", 0.795f, 0.6f}, {"magazine-in", 0.875f}, {"slap", 0.875f}, {"bolt-run", 1.20f}, {"grab", 1.70f}, {"shoulder", 1.745f, 0.5f}};
-                s.show = {{"hurry", 0.06f}, {"hurry", 1.42f}, {"grab", 1.79f}, {"slap", 1.79f, 0.6f}, {"bolt-back", 2.00f}, {"bolt-home", 2.75f}, {"grab", 3.04f}, {"slap", 3.04f, 0.6f}, {"slap", 3.24f}, {"hurry", 3.44f, 0.7f}, {"pin-out", 3.92f}, {"grab", 4.28f, 0.8f}, {"hurry", 4.50f}, {"hinge-open", 4.60f}, {"hurry", 5.46f, 0.8f}, {"hurry", 6.36f, 0.8f}, {"grab", 6.87f}, {"slap", 6.87f, 0.6f}, {"bolt-back", 7.10f}, {"bolt-home", 7.80f}, {"grab", 8.18f, 0.8f}, {"hurry", 8.24f}, {"hinge-shut", 8.38f}, {"slap", 8.38f, 0.8f}, {"pin-in", 8.80f}, {"grab", 9.11f}, {"grab", 9.38f}, {"slap", 9.38f, 0.6f}, {"hurry", 9.34f, 0.8f}, {"shoulder", 9.54f}};
             } else if (id == "radian-model-1") {
                 calm.loaded = {{"magazine-release", 0.305f}, {"magazine-out", 0.425f}, {"pouch", 0.63f, 0.5f}, {"magazine-hook", 1.02f, 0.6f}, {"magazine-in", 1.175f}, {"magazine-tug", 1.34f}, {"grab", 1.765f}, {"shoulder", 1.83f, 0.5f}};
                 // The bolt stands open. The palm strikes the catch and it runs home.

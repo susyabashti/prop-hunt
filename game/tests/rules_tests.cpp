@@ -691,10 +691,9 @@ void a_weapon_opens_up_for_a_look() {
         if (button == kFire || button == kReload) CHECK(t.played.back() == (button == kFire ? "fire" : "reload"), "button %d played: %s", button, t.list().c_str());
     }
     // An empty weapon, and one that has nothing to show yet, are only turned over.
-    for (const char* id : {"m4a1-s", "radian-model-1"}) {
-        Duel d;
+    for (const char* id : {"m4a1-s", "karambit"}) {
+        Duel d = armed_with(id);
         Trial t = trial();
-        start(d, id);
         if (find_weapon(id) == find_weapon("m4a1-s")) d.h().loaded[0] = 0;
         d.heard.clear();
         press(d, t, kInspect, 6);
