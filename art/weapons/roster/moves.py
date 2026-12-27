@@ -26,7 +26,11 @@ match rules put it, and clips.py checks that. The clips for running and sliding 
 import copy
 import math
 
+import numpy as np
+from scipy.spatial.transform import Rotation
+
 from roster import fast, show
+from roster.show import aim, lean, thrown
 from roster.keys import LOOSENED, OFFSCREEN, REST, VIEW, both, brisk, chambered, cocked, fetch, go_on, gripped, jump, let_go, near, on, runs, seen, settled
 from roster.running import running
 
