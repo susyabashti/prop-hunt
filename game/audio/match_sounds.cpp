@@ -134,8 +134,8 @@ const Sounding& sounding(int weapon) {
                           {"swing", 5.07f}, {"grab", 5.29f, 0.7f}, {"shoulder", 6.00f, 0.3f}};
             } else if (id == "karambit") {
                 s.show = {{"hurry", 0.06f}, {"grab", 0.34f}, {"hurry", 0.82f}, {"grab", 1.04f}, {"wipe", 1.30f}, {"hurry", 1.82f}, {"hurry", 2.10f}, {"spin", 2.40f}, {"catch", 2.87f},
-                          {"spin", 3.38f}, {"spin", 3.80f}, {"catch", 4.29f}, {"swing", 4.74f, 0.5f}, {"catch", 5.06f}, {"swing", 5.48f}, {"grab", 5.56f, 0.7f},
-                          {"swing", 5.94f}, {"grab", 6.02f, 0.7f}, {"hurry", 6.46f}, {"grab", 6.72f}, {"catch", 7.54f}, {"shoulder", 7.92f, 0.3f}};
+                          {"spin", 3.38f}, {"spin", 3.80f}, {"catch", 4.29f}, {"swing", 4.74f, 0.5f}, {"catch", 5.02f}, {"swing", 5.48f}, {"grab", 5.56f, 0.7f},
+                          {"swing", 5.94f}, {"grab", 6.02f, 0.7f}, {"hurry", 6.46f}, {"grab", 6.80f}, {"catch", 7.54f}, {"shoulder", 7.92f, 0.3f}};
             }
             s.melee = w.slot == WeaponSlot::kMelee;
             v.push_back(std::move(s));
