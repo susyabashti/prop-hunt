@@ -67,7 +67,7 @@ def retimed(clip, to, keep=lambda t: True):
     """The same clip with every moment t at to(t), without the keys that keep(t) turns down. The first key always stays."""
     def keys(rows):
         rows = [r for i, r in enumerate(rows) if i == 0 or keep(r[0])]
-        return [(to(r[0]), *r[1:-1], dict(r[-1], when=to(r[-1]["when"]))) if isinstance(r[-1], dict) and "when" in r[-1] else (to(r[0]), *r[1:]) for r in rows]
+        return [(to(r[0]), *(dict(x, when=to(x["when"])) if isinstance(x, dict) and "when" in x else x for x in r[1:])) for r in rows]
 
     out = dict(clip, length=to(clip["length"]), weapon=keys(clip["weapon"]), events=[(to(e[0]), *e[1:]) for e in clip["events"] if keep(e[0])])
     out.update({group: {name: keys(rows) for name, rows in clip[group].items()} for group in TIMED if group in clip})
@@ -75,7 +75,33 @@ def retimed(clip, to, keep=lambda t: True):
         out["falls"] = {part: dict(f, at=to(f["at"]), until=to(f["until"])) for part, f in clip["falls"].items()}
     if "spare" in clip:
         out["spare"] = tuple(map(to, clip["spare"]))
+    if "empty" in clip:
+        out["empty"] = to(clip["empty"])
     return out
+
+
+def brisk(clip, a, b, trip):
+    """The same reload with a shorter way to the belt: what happens between a and b, while the old magazine is falling and the hand
+    is out of sight, now takes `trip` seconds. The weapon is ready at the same moment as before, because the rest, which the player
+    sees, takes that much longer. A bolt or a slide still runs home in its own time, which its sound was made for."""
+    when = {e[1]: e[0] for e in clip["events"]}
+    ready, home = when["ready"], when.get("bolt-home", when.get("slide-home"))
+    run = [(home - RUN, home)] if home else []
+    k = (ready - trip - RUN * len(run)) / (ready - (b - a) - RUN * len(run))
+    marks, now = [(0, 0)], 0
+    for start, end, takes in [(a, b, trip), *((*r, RUN) for r in run)]:
+        now += (start - marks[-1][0]) * k
+        marks += [(start, now), (end, now + takes)]
+        now += takes
+    marks.append((ready, ready))
+
+    def to(t):
+        for (t0, n0), (t1, n1) in zip(marks, marks[1:]):
+            if t <= t1:
+                return round(n0 + (t - t0) * (n1 - n0) / (t1 - t0), 4)
+        return t
+
+    return retimed(clip, to)
 
 
 def jump(clip, a, b, by):

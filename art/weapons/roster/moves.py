@@ -26,7 +26,7 @@ import copy
 import math
 
 from roster import fast, show
-from roster.keys import LOOSENED, OFFSCREEN, REST, VIEW, both, chambered, cocked, fetch, go_on, gripped, jump, let_go, near, on, runs, seen, settled
+from roster.keys import LOOSENED, OFFSCREEN, REST, VIEW, both, brisk, chambered, cocked, fetch, go_on, gripped, jump, let_go, near, on, runs, seen, settled
 from roster.running import running
 
 
@@ -98,7 +98,7 @@ def ak47():
                    release=[(0, {}), (.30, {}), (.34, dict(pitch=14)), (.44, dict(pitch=14)), (.50, dict(pitch=0)), (1.52, {}), (1.56, dict(pitch=12)), (1.59, dict(pitch=0))]),
         falls=dict(magazine=dict(at=.545, until=.90, middle=(0, 90, 20), thrown=(-420, 60, -420), spin=(60, 110, 240))), weapon=weapon,
         elbows=dict(left=[(0, {}), (.30, wide), (1.62, wide), (1.98, over), (2.30, over), (2.76, dict(x=0, y=0, z=0))]),
-        hands=dict(left=[(0, "support"), (.04, "support"), (.12, near("support", None, 24, -44, -10)), (.23, near("strip", M, 46, -12, 0), dict(arc=(-20, 0, 0))), (.31, HOLD), (.545, HOLD), (.61, near("strip", M, 90, -10, 0, when=.545)), (.82, dict(OFFSCREEN, at=(-360, -300, -300))), *fetch(.92, "insert", M), (1.63, on("insert", M)),
+        hands=dict(left=[(0, "support"), (.04, "support"), (.12, near("support", None, 24, -44, -10)), (.23, near("strip", M, 46, -12, 0), dict(arc=(-20, 0, 0))), (.31, HOLD), (.545, HOLD), (.61, near("strip", M, 90, -10, 0, when=.545)), (.82, dict(OFFSCREEN, at=(-310, -300, -420))), *fetch(.92, "insert", M), (1.63, on("insert", M)),
                          (1.70, on("insert", M, off=(60, 10, 0), angles=LOOSENED)), (1.81, near("charge", None, 150, 20, 40)), (1.93, near("charge", None, -40, 10, 60)), (2.05, on("charge", "bolt")), *let_go(2.215, "charge", "bolt"),
                          (2.32, near("charge", None, -46, 30, -170)), (2.48, near("support", None, 150, 40, -60)), (2.64, near("support", None, 34, -64, 0)), (2.76, "support"), (3.15, "support")],
                    right=[(0, "grip"), (.14, "safe"), (2.74, "safe"), (2.92, "grip")]),
@@ -445,5 +445,16 @@ MOVES = {"mallet": mallet(), "karambit": karambit(), "desert-eagle": {name: grip
          # the same rifle underneath, so the same handling: its own magazine and trigger
          "radian-model-1": {**wider(m4a1s("radian-model-1", (0, 90, -42), (0, 138, -105)), support=(6, -20, -20), magazine=(20, -4, 6)),
                             **wider(fast.radian("radian-model-1", (0, 90, -42)), support=(6, -20, -20), magazine=(20, -4, 6)), **fire_modes()}}
+# The way to the belt, where nobody sees the hand: from when until when it is written above, with a round in the chamber and empty,
+# and how long it takes. A new magazine is home 0.5 (in a fight) to 0.8 s after the old one dropped, or the reload seems to wait.
+TRIPS = {
+    "m4a1-s": {"reload": ((.34, 1.04), (.62, 1.32), .32), "reload-fast": ((.24, .72), (.24, .72), .28), "reload-rush": ((.40, .80), (.40, .80), .24)},
+    "ak-47": {"reload": ((.60, 1.30), (.60, 1.30), .42), "reload-rush": ((.42, .90), (.42, .90), .28)},
+    "mp5": {"reload": ((.72, 1.15), (1.26, 1.69), .26), "reload-rush": ((.41, .80), (.41, .80), .24)},
+    "desert-eagle": {"reload": ((.30, .80), (.30, .80), .30), "reload-fast": ((.16, .51), (.16, .51), .24), "reload-rush": ((.16, .51), (.16, .51), .24)},
+}
+for name, trips in TRIPS.items():
+    for clip, (loaded, emptied, trip) in trips.items():
+        MOVES[name].update({clip: brisk(MOVES[name][clip], *loaded, trip), clip + "-empty": brisk(MOVES[name][clip + "-empty"], *emptied, trip)})
 for name, moves in MOVES.items():
     moves.update(running(name, "support" if "reload" in moves else None))
