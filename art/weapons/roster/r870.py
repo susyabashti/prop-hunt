@@ -4,7 +4,8 @@ import math
 import numpy as np
 
 from kit import Weapon, lathe, loft, plate, rod, skin
-from parts import Ref, button, limb, rivet, screw, side_plate, trigger
+from parts import Ref, block, button, limb, rivet, screw, side_plate, trigger, turned
+from roster.ak47_inside import hidden
 
 
 def r870():
@@ -58,10 +59,10 @@ def r870():
     w.mark("text", -1, "No. 041718", X(1560), Y(150, 1560), 2.8, depth=.2)
     w.mark("star", -1, X(1760), Y(136, 1760), 3.6, depth=.22)
     # bolt behind the port
-    w.add("bright", lathe([(p0 - 40, 0), (p0 - 40, 10.6, .6), (X(2106), 10.6, .8), (X(2106), 9.0, .4), (X(2118), 9.0, .4), (X(2118), 0)], (0, pc - .4, 0)), group="bolt")
-    w.add("steel", side_plate(m((2046, 52, .6), (2112, 52, .6), (2112, 68, .8), (2050, 68, .6)), 7.6, 2.4, 1, .5, sink=3), group="bolt")
-    w.add("dark", button(X(2100), Y(85, 2100), 9.9, 2.0, 1, .75, .2), group="bolt")
-    w.add("steel", side_plate(m((2098, 82, .3), (2128, 82, .3), (2128, 90, .3), (2098, 90, .3)), 9.4, 1.6, 1, .3), group="bolt")
+    w.add("bright", lathe([(p0 - 40, 0), (p0 - 40, 10.6, .6), (X(2106), 10.6, .8), (X(2106), 9.0, .4), (X(2118), 9.0, .4), (X(2118), 0)], (0, pc - .4, 0)), group="bolt", inside=True)
+    w.add("steel", side_plate(m((2046, 52, .6), (2112, 52, .6), (2112, 68, .8), (2050, 68, .6)), 7.6, 2.4, 1, .5, sink=3), group="bolt", inside=True)
+    w.add("dark", button(X(2100), Y(85, 2100), 9.9, 2.0, 1, .75, .2), group="bolt", inside=True)
+    w.add("steel", side_plate(m((2098, 82, .3), (2128, 82, .3), (2128, 90, .3), (2098, 90, .3)), 9.4, 1.6, 1, .3), group="bolt", inside=True)
     # shell lifter in the loading port
     w.add("dark", plate(m((1836, 236), (2098, 236), (2098, 250), (1836, 250)), -10.4, 10.4, .2))
     w.add("steel", plate(m((1820, 252, 1), (1930, 246, 6), (2000, 247, 3), (2098, 256, 1), (2100, 268, 2), (1990, 268, 6), (1880, 262, 6), (1820, 262, 1)), -9.6, 9.6, .8), group="lifter")
@@ -76,14 +77,15 @@ def r870():
     w.add("steel", trigger(m.curve((1512, 266), (1492, 300), (1486, 330), (1500, 360), n=6), 7.4, 3.2, 3.6, 1.3), group="trigger")
 
     # ---- barrel, bead, magazine tube, clamp and cap
-    w.add("steel", lathe([(X(2150), 0), (X(2150), 11.4, .4), (X(2196), 11.4, .6), (X(2200), 10.5, .4), (X(2700), 10.2), (L - .6, 9.9, .8), (L, 9.3, .3), (L, 9.25), (L, 9.2), (L - 40, 9.2, .2), (L - 40, 0)], (0, 0, 0)))
-    w.add("steel", rod(X(4085), X(4102), 10.1, 1.5, 0, .4))
-    w.add("accent", lathe([(-2.0, 0), (-2.0, .5), (-1.4, 1.5, 1), (0, 2.1, 1), (1.4, 1.5, 1), (2.0, 0)], (X(4094), 12.4, 0), "x", seg=16))
+    w.add("steel", lathe([(X(2150), 0), (X(2150), 11.4, .4), (X(2196), 11.4, .6), (X(2200), 10.5, .4), (X(2700), 10.2), (L - .6, 9.9, .8), (L, 9.3, .3), (L, 9.25), (L, 9.2), (L - 40, 9.2, .2), (L - 40, 0)], (0, 0, 0)), group="barrel")
+    w.add("steel", rod(X(4085), X(4102), 10.1, 1.5, 0, .4), group="barrel")
+    w.add("accent", lathe([(-2.0, 0), (-2.0, .5), (-1.4, 1.5, 1), (0, 2.1, 1), (1.4, 1.5, 1), (2.0, 0)], (X(4094), 12.4, 0), "x", seg=16), group="barrel")
     ty, tr = -29.6, 12.2
     w.add("steel", rod(X(2150), X(3330), ty, tr, 0, .4))
-    w.add("steel", plate(m((3296, 96, 2), (3330, 96, 2), (3330, 190, 1), (3296, 190, 1)), -8.4, 8.4, 2.2))
-    w.add("steel", lathe([(X(3300), 0), (X(3300), 14.2, .8), (X(3330), 14.2, .8), (X(3330), 0)], (0, ty, 0)))
-    w.add("steel", lathe([(X(3332), 0), (X(3332), 13.6, .4), (X(3341), 13.6, .5), (X(3341), 12.8, .2), (X(3345), 12.8, .2), (X(3345), 14.3, .5), (X(3376), 14.3, 1.4), (X(3392), 10.4, 2.5), (X(3394), 0)], (0, ty, 0), scallop=40, scallop_depth=.35, seg=80))
+    w.add("steel", plate(m((3296, 96, 2), (3330, 96, 2), (3330, 154, 1), (3296, 154, 1)), -8.4, 8.4, 2.2), group="barrel")
+    w.add("steel", lathe([(X(3300), 12.3), (X(3300), 14.2, .8), (X(3330), 14.2, .8), (X(3330), 12.3), (X(3300), 12.3)], (0, ty, 0)), group="barrel")
+    w.add("steel", lathe([(X(3332), 0), (X(3332), 13.6, .4), (X(3341), 13.6, .5), (X(3341), 12.8, .2), (X(3345), 12.8, .2), (X(3345), 14.3, .5), (X(3376), 14.3, 1.4), (X(3392), 10.4, 2.5), (X(3394), 0)], (0, ty, 0), scallop=40, scallop_depth=.35, seg=80), group="cap")
+    opened(w, X, pc, ty)
     # ---- fore-end with its action bars; all of it slides
     grooves = [2655 + i * 19.6 for i in range(29)]
 
@@ -133,6 +135,37 @@ def r870():
     w.add("copper", hull, group="shell")
     w.add("accent", base, group="shell")
 
-    w.sockets = dict(grip=(X(1290), Y(240, 1290), 0), support=(X(2930), -28, 0), muzzle=(L, 0, 0), eject=(X(1980), pc, 14), magazine=(X(1960), Y(262, 1960), 0), sight=(X(4094), 14, 0), trigger=(X(1488), Y(322, 1488), 0),
+    w.opened = dict(barrel=(0, 500, 0), cap=(0, 900, 0), bolt=(0, 1300, 0), pump=(0, -900, 0))
+    w.sockets = dict(barrel=(X(3620), 0, 0), cap=(X(3362), ty, 0), grip=(X(1290), Y(240, 1290), 0), support=(X(2930), -28, 0), muzzle=(L, 0, 0), eject=(X(1980), pc, 14), magazine=(X(1960), Y(262, 1960), 0), sight=(X(4094), 14, 0), trigger=(X(1488), Y(322, 1488), 0),
                      shell=(sx + 33, ty, 0), pump=(X(2930), -28, 0))
     return w
+
+
+def opened(w, X, pc, ty):
+    """What one sees once the cap is spun off and the barrel pulled out of the receiver."""
+    # the threads at the end of the magazine tube, with the disc that keeps the spring in
+    ridges = [(X(3330), 0), (X(3330), 11.0)]
+    for i in range(6):
+        x = X(3334) + i * 1.9
+        ridges += [(x, 11.0, .2), (x + .6, 11.8, .3), (x + 1.3, 11.0, .2)]
+    hidden(w, "steel", lathe(ridges + [(X(3384), 10.8, .3), (X(3384), 0)], (0, ty, 0), seg=24, corners=1))
+    hidden(w, "dark", lathe([(X(3384), 0), (X(3384), 7.6, .2), (X(3384) + .5, 7.4, .2), (X(3384) + .5, 0)], (0, ty, 0), seg=20, corners=1))
+    # the hole in the front of the receiver, where the barrel sits
+    hidden(w, "dark", lathe([(X(2182), 0), (X(2182), 11.2), (X(2182) + .25, 11.2), (X(2182) + .25, 0)], (0, 0, 0), seg=28, corners=1))
+    # the barrel's extension, which the bolt locks into: open on the side of the port
+    for a in (-90, -60, -30, 0):  # none on the port side, none where the action bars run
+        stave = block([(X(1975), 10.9), (X(2150), 10.9), (X(2150), 12.6), (X(1975), 12.6)], -3.0, 3.0)
+        hidden(w, "steel", turned(stave, a, (0, 0, 0), "x"), group="barrel")
+    hidden(w, "dark", lathe([(X(2150) - .3, 0), (X(2150) - .3, 10.4), (X(2150), 10.4), (X(2150), 0)], (0, 0, 0), seg=28, corners=1), group="barrel")  # the chamber
+    # the face of the bolt: the hollow for the shell's head, the firing pin and the extractor
+    y, face = pc - .4, X(2118)
+    hidden(w, "dark", lathe([(face, 0), (face, 7.4), (face + .2, 7.4), (face + .2, 0)], (0, y, 0), seg=24, corners=1), group="bolt")
+    hidden(w, "bright", lathe([(face + .2, 0), (face + .2, 1.4), (face + .6, 1.2), (face + .6, 0)], (0, y, 0), seg=10, corners=1), group="bolt")
+    hidden(w, "steel", block([(face - 3, y - 2.0), (face + 2.2, y - 2.0), (face + 2.2, y + 2.0), (face - 3, y + 2.0)], 8.6, 10.6), group="bolt")
+    # the carriage that joins the bolt to the action bars, and the grooves at the bolt's back end
+    hidden(w, "steel", block([(X(1900), y - 12.4), (X(2070), y - 12.4), (X(2070), y - 10.2), (X(1900), y - 10.2)], -12.4, 12.4), group="bolt")
+    for x in (X(1815) - 24, X(1815) - 16):
+        hidden(w, "dark", lathe([(x, 10.3), (x, 10.75, .1), (x + 2.2, 10.75, .1), (x + 2.2, 10.3)], (0, y, 0), seg=28, corners=1), group="bolt")
+    # the holes in the ends of the fore-end, seen once it is off the tube
+    for x in (X(2555) - .2, X(3320)):
+        hidden(w, "dark", lathe([(x, 0), (x, 12.1), (x + .2, 12.1), (x + .2, 0)], (0, -29.6, 0), seg=24, corners=1), group="pump")

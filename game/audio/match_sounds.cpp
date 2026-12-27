@@ -91,6 +91,7 @@ const Sounding& sounding(int weapon) {
                 rush.next = fast.next, rush.loaded = fast.loaded;
                 fast.empty = {{"pump-back", 0.12f}, {"hurry", 0.14f}, {"pouch", 0.27f, 0.5f}, {"shell-chamber", 0.565f}, {"pump-home", 0.84f}};
                 rush.empty = {{"pump-back", 0.131f}, {"hurry", 0.15f}, {"pouch", 0.355f, 0.5f}, {"shell-chamber", 0.634f}, {"pump-home", 0.835f}};
+                s.show = {{"hurry", 0.06f}, {"pump-back", 0.67f}, {"shell-port", 0.72f}, {"hurry", 1.16f}, {"grab", 1.64f}, {"cap-off", 1.68f}, {"pouch", 2.32f}, {"grab", 2.74f}, {"barrel-off", 2.88f}, {"hurry", 3.18f}, {"hurry", 3.64f}, {"hurry", 3.94f}, {"hurry", 4.30f}, {"latch", 4.66f}, {"grab", 4.70f}, {"action-off", 4.92f}, {"hurry", 5.44f}, {"hurry", 5.74f}, {"action-on", 6.70f}, {"pump-back", 6.96f}, {"grab", 7.26f}, {"barrel-on", 7.72f}, {"pouch", 7.88f}, {"cap-on", 8.18f}, {"pouch", 8.94f}, {"shell-chamber", 9.72f}, {"pump-home", 10.22f}, {"slap", 10.22f}, {"shoulder", 10.70f}};
                 s.pump = s.hull = true;
             } else if (id == "glock-18") {
                 calm.loaded = calm.empty = {{"magazine-release", 0.20f}, {"magazine-out", 0.29f}, {"pouch", 0.56f, 0.5f}, {"magazine-hook", 0.94f, 0.6f}, {"magazine-in", 1.05f}};
