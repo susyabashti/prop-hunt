@@ -27,6 +27,7 @@ LIGHT = 1024   # baked occlusion
 MASK = 2048    # wear masks
 DETAIL = 4096  # stamped and machined surface detail
 CLEAR = .75    # how much of the light in an opened weapon counts
+DIM = .08, .22  # baked light under which a surface of a closed weapon is black, and over which it is left as it is
 LOOSE = "magazine", "rounds", "shell"  # parts that players also see outside the weapon
 
 
@@ -107,13 +108,15 @@ def bake_masks(path, d, opened, samples=0, seams=(), scale=1.0):
     from PIL import Image
     grow = lambda a: np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255 + .5).astype(np.uint8)).resize((MASK, MASK), Image.BICUBIC))
     occ, crease = run(whole, 70, max(14, samples)), run(whole, 9, max(12, samples))
-    if d["inside"].any():
+    if opened or d["inside"].any():
         apart = np.array([opened.get(g, (0, 0, 0)) for g in d["groups"]], float)[d["group"]]
         shown, hit = detail.raster(d["uv"], d["f"], d["inside"][:, None].astype(np.float32), LIGHT)
         shown = ndimage.maximum_filter(np.where(hit, shown[..., 0], 0), 5)[::-1] * CLEAR
         bpy.data.objects.remove(whole)
         whole = obj("opened", d["v"] + loose[:, None] * [0, 0, 1000] + apart, d["f"])
-        occ, crease = (a * (1 - shown) + b * shown for a, b in ((occ, run(whole, 70, max(14, samples))), (crease, run(whole, 9, max(12, samples)))))
+        # What the closed weapon leaves black cannot be seen until it is open, marked or not: it gets the open one's light too.
+        lift = lambda a, b: np.maximum(a * (1 - shown) + b * shown, a + np.clip((DIM[1] - a) / (DIM[1] - DIM[0]), 0, 1) * np.maximum(b * CLEAR - a, 0))
+        occ, crease = (lift(a, b) for a, b in ((occ, run(whole, 70, max(14, samples))), (crease, run(whole, 9, max(12, samples)))))
     if seams:
         # Where two solids of one moulding run into each other, the surface inside bakes black and would bleed out as
         # a dark hairline: carry the light of the surface outside over it.

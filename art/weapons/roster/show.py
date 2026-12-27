@@ -56,25 +56,28 @@ def thrown(t0, t1, a, b, wind=.05, over=.07):
     return [(t0, a), (set_off, way(-wind)), (set_off + (t1 - set_off) * .5, way(.58)), (t1, way(1 + over)), (t1 + .09, way(1 - over * .4)), (t1 + .20, b)]
 
 
-def rifle(name, grip, pin, pivot, chamber=46):
+def rifle(name, grip, pin, pivot, chamber=46, bore=197.5, riders=ar15.UPPER, drop=0):
     """A rifle of the AR-15 family, handled the way a soldier does who has done it a thousand times. The handle is torn back for a
     look at the brass, the forward assist is hit, the rear pin is slammed out, and the rifle breaks open at the front pin. The
     bolt is torn out with the round it holds and rammed home, the rifle is thrown shut and the pin slammed in again.
     Every throw is over in a quarter of a second and then there is something to see. No hand waits for the other.
-    grip, pin, pivot: sockets, the last two being the rear and front pin. chamber: how far ahead the round of the chamber rests
+    grip, pin, pivot: sockets, the last two being the rear and front pin. bore: how high the barrel lies. drop: how much lower it is held while the bolt is out, so that the handle stays in the picture. chamber: how far ahead the round of the chamber rests
     in every other clip."""
-    U, BORE = "upper", 197.5
+    # Every place below is measured on the M4A1-S. Another rifle of the family has its receiver where its own rear pin is.
+    off_by = np.subtract(pin, (-13.4, 174.3, -231.5))
+    at = lambda x, y, z: tuple(np.add((x, y, z), off_by))
+    U, BORE = "upper", bore
     tail = lambda pitch: swung((0, BORE, pin[2] - 20), pivot, pitch)
     see = lambda spot, x, y, away, barrel, top, last=None: aim(name, grip, spot, x, y, away, **facing(name, barrel, top, last))
     WIDE, FULL = 44, 70  # how far it swings open, in degrees
-    left = see((0, 168, -140), .04, -.10, 325, (-.42, .80, -.42), (.80, .50, .32))
-    port = see((-8, 205, -175), .10, -.02, 215, (-.36, .36, -.86), (-.78, .55, .30))
-    brass = see((-14, 203, -108), .02, .02, 245, (-.36, .52, -.78), (-.88, -.16, .34), port)
-    side = see((14, 178, -190), .06, -.04, 255, (-.58, .42, -.70), (.70, .66, .26))
+    left = see(at(0, 168, -140), .04, -.10, 325, (-.42, .80, -.42), (.80, .50, .32))
+    port = see(at(-8, 205, -175), .10, -.02, 215, (-.36, .36, -.86), (-.78, .55, .30))
+    brass = see(at(-14, 203, -108), .02, .02, 245, (-.36, .52, -.78), (-.88, -.16, .34), port)
+    side = see(at(14, 178, -190), .06, -.04, 255, (-.58, .42, -.70), (.70, .66, .26))
     look = see(tail(WIDE), -.02, .16, 178, (-.42, .62, -.66), (.16, .80, .58))
-    rounds = see((0, 176, -130), .0, -.06, 170, (-.62, .48, -.62), (.20, .70, .68), look)
-    stand = see(swung((0, BORE, -185), pivot, FULL), .0, .02, 270, (-.36, .34, -.87), (.12, .93, .34), look)
-    barrel_in = see(swung((0, BORE, -175), pivot, FULL), -.02, -.34, 265, (-.30, .28, -.91), (-.16, .93, .34), look)
+    rounds = see(at(0, 176, -130), .0, -.06, 170, (-.62, .48, -.62), (.20, .70, .68), look)
+    stand = see(swung((0, BORE, -185 + off_by[2]), pivot, FULL), .0, .02, 270, (-.36, .34, -.87), (.12, .93, .34), look)
+    barrel_in = see(swung((0, BORE, -175 + off_by[2]), pivot, FULL), -.02, -.34 - drop, 265, (-.30, .28, -.91), (-.16, .93, .34), look)
     shut = lean(port, x=14, y=-6, yaw=-4, roll=6)
 
     CHECK, SEEN, ASSIST, OUT, OPEN, CLOSER, STAND = 1.94, 2.70, 3.24, 3.92, 4.60, 5.56, 6.46
@@ -104,7 +107,7 @@ def rifle(name, grip, pin, pivot, chamber=46):
     right_hand = [(0, "grip"), (.10, "safe"), (SEEN + .28, "safe"), (SEEN + .35, FREED), (SEEN + .43, off("assist", None, -34, -4, -80)), (ASSIST, on("assist", "assist"), HIT), (ASSIST + .05, on("assist", "assist")), (ASSIST + .13, off("assist", None, -30, -6, -60), QUICK), (ASSIST + .21, FREED), (ASSIST + .32, "safe"),
                   (SHUT + .12, "safe"), (SHUT + .19, FREED), (SHUT + .28, off("slam", None, -70, -34, -60)), (IN, on("slam", "takedown"), HIT), (IN + .05, on("slam", "takedown")), (IN + .13, off("slam", None, -46, -34, -40), QUICK), (IN + .23, FREED), (IN + .31, "safe"), (BACK + .3, "safe"), (BACK + .45, "grip"), (BACK + .7, "grip")]
     return dict(
-        length=BACK + .7, swings=5.2, hard=2.2, weapon=weapon, about=dict(upper="pivot"), rides=dict(upper=ar15.UPPER),
+        length=BACK + .7, swings=5.2, hard=2.2, weapon=weapon, about=dict(upper="pivot"), rides=dict(upper=riders),
         parts=dict(upper=[(0, {}), (OPEN - .10, {}), (OPEN, dict(pitch=WIDE + 5)), (OPEN + .09, dict(pitch=WIDE - 6)), (OPEN + .18, dict(pitch=WIDE + 1)), (OPEN + .28, dict(pitch=WIDE)), (CLOSER - .1, dict(pitch=WIDE)), (CLOSER + .14, dict(pitch=FULL + 3)), (CLOSER + .28, dict(pitch=FULL)),
                           (SHUT - .16, dict(pitch=FULL)), (SHUT - .06, dict(pitch=FULL * .55)), (SHUT, dict(pitch=0))],
                    charge=pull(), bolt=pull(), chambered=pull(-chamber), takedown=[(0, {}), (OUT, {}), (OUT + .02, dict(x=-20)), (IN - .01, dict(x=-20)), (IN + .01, dict(x=0))], assist=[(0, {}), (ASSIST - .01, {}), (ASSIST + .01, dict(z=3)), (ASSIST + .08, dict(z=0))]),
