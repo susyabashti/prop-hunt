@@ -215,14 +215,17 @@ close in that moment. If you change a clip afterwards, change its times too.
 ## 8. From outside
 
 Only when the clips are approved, because every change makes this again for all eight Hunters. In `art/characters/moves/arms.py`
-the gun goes into `KINDS` and `MOVING`, and a long gun into `HELD` as well. `moves/build.py` makes the rest from your
+the gun goes into `KINDS` and `MOVING`, a long gun into `HELD` as well, and every gun into `HIGH`, which says how it is reloaded. `moves/build.py` makes the rest from your
 clips: hold, aim, fire, every reload, for a match and for the menus. Eight Hunters take about an hour. `tools/holds.py` and
 `tools/clash.py` measure the result. The files are 30 MB in a public repository, so push them once, when they are finished.
 
-> **Glock-18.** `KINDS` "pistol", `MOVING` `feed="magazine", action="slide"`. No row in `HELD`.
+> **Glock-18.** `KINDS` "pistol", `MOVING` `feed="magazine", action="slide"`. No row in `HELD`. `tilt` in `HIGH` rolls the well towards the hand from the waist.
 >
 > **Radian Model 1.** `KINDS` "long", `MOVING` `feed="magazine", action="bolt"`, `HELD` as the M4A1-S. Its row in `HIGH` limits with `yaw` and `roll` how far
 > the rifle swings: first person turns it to show the port or the handle, and from outside that folds the left wrist. `palm` turns the hand that hits the bolt catch.
+>
+> **AK-47.** `rock` and `cock` in `HIGH`: the muzzle comes down while a magazine is rocked out, and the rifle is lower while its handle is pulled, so that the hand
+> does not hide the face. **Remington 870.** First person pushes shells in from behind the gun, where no arm of the same body reaches. From outside the hand comes from below.
 
 ## 9. Check and merge
 
