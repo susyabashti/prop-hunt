@@ -256,8 +256,8 @@ HOLDS = {
         "palm": dict(hand="left", at="grip", shift=(0, 289, 80), rest=(0, -8, 68), palm=(-.01, 0, -1), fingers=(-.93, .36, -.08), free=25, pose=FLAT, stiff=(*FOUR, "thumb"),
                      touch={**NOWHERE, "hollow": 1, "heel": 1}),
         # and closed round the head, to try whether it is still tight
-        "head": dict(hand="left", at="grip", shift=(0, 289, 0), rest=(-20, -20, 80), palm=(-.5, -.72, .48), fingers=(-1, .08, .06), free=40,
-                     pose=dict(index=(34, 44, 26), middle=(36, 48, 28), ring=(38, 50, 30), pinky=(40, 50, 30), thumb=(12, -24, 14, 18, 20))),
+        "head": dict(hand="left", at="grip", shift=(0, 289, 0), rest=(-20, -20, 80), palm=(0, -1, 0), fingers=(-1, 0, 0), free=40,
+                     pose=dict(index=(52, 64, 40), middle=(56, 68, 42), ring=(58, 70, 42), pinky=(58, 66, 40), thumb=(16, -30, 22, 24, 28))),
     },
     "ak-47": {
         "support": under((10, -30, -22)),
