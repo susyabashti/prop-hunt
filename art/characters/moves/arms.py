@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import numpy as np
 from scipy.interpolate import PchipInterpolator
-from scipy.ndimage import gaussian_filter1d
+from scipy.ndimage import gaussian_filter1d, minimum_filter1d
 from scipy.optimize import least_squares
 from scipy.spatial import cKDTree
 
@@ -93,6 +93,11 @@ def ease(a, b, x):
     return x * x * (3 - 2 * x)
 
 
+def within(x, low, high, much=0.2, soft=4):
+    """x as long as it is between low and high, and only a fifth of what goes beyond."""
+    return x + (1 - much) * soft * (np.logaddexp(0, (low - x) / soft) - np.logaddexp(0, (x - high) / soft))
+
+
 def along_keys(times, values, t):
     return PchipInterpolator(times, np.array(values, float))(np.clip(t, times[0], times[-1]))
 
@@ -132,6 +137,9 @@ HELD = {
     "m4a1-s": dict(ready=((-18, 45, 8), (-0.015, -0.046, 0.011), (-8, 55)), lower=((-12, 4, 0), (14, -16)), aim=-15,
                    across=((-56, 76, -27), (-0.005, -0.010, 0.046), (24, 68), (-27, -20)),
                    under=(12, 0.016, 27), over=(215, -0.040, -62)),
+    "radian-model-1": dict(ready=((-18, 45, 8), (-0.015, -0.046, 0.011), (-8, 55)), lower=((-12, 4, 0), (14, -16)), aim=-15,
+                           across=((-56, 76, -27), (-0.005, -0.010, 0.046), (24, 68), (-27, -20)),
+                           under=(12, 0.016, 27), over=(215, -0.040, -62)),
     "ak-47": dict(ready=((-18, 45, 7), (-0.007, -0.024, 0.030), (-8, 55)), lower=((-12, 4, 0), (14, -13)), aim=-15,
                   across=((-57, 76, -15), (-0.017, 0.003, 0.039), (26, 66), (-12, -20)),
                   under=(3, -0.013, 24), over=(203, 0.0, -67), clear=0.045),
@@ -150,7 +158,7 @@ CARRY = dict(
 MOVING = {
     "mp5": dict(feed="magazine", action="charge"), "m4a1-s": dict(feed="magazine", action="bolt"), "ak-47": dict(feed="magazine", action="bolt"),
     "remington-870": dict(feed="shell", action="pump"), "desert-eagle": dict(feed="magazine", action="slide"),
-    "glock-18": dict(feed="magazine", action="slide"),
+    "glock-18": dict(feed="magazine", action="slide"), "radian-model-1": dict(feed="magazine", action="bolt"),
 }
 FAST = ("reload-fast", "reload-rush", "reload-race")  # The reloads for a fight. Not every weapon has all of them.
 BEHIND = turn(UP, 180)
@@ -158,9 +166,12 @@ BEHIND = turn(UP, 180)
 # tilt: how many degrees it is rolled over while the magazine goes in, so that the well looks at the hand that comes from the waist, as on film. `rolled` is for
 # a reload that the first-person view shows from further round, with an `off` of its own.
 # belt: where the left wrist is at the side of the waist, from the hips, where the fingers point there, the way from the first to the last, and the elbow.
+# yaw, roll: how far a rifle may be swung and rolled to either side, in degrees.
+# palm: the reload in which the palm hits the bolt catch, and how far that hand is turned towards the muzzle, in degrees.
 # off: how much lower and closer than in the first-person view they are reloaded, in metres: at the height of the chin others still see the face.
 HIGH = {"glock-18": dict(rest=((-4, 6, 0), (-0.030, -0.200, 0.430), (-8, -8)), off=(-0.100, -0.020), elbows=((0.35, -1, 0), (-0.35, -1, 0)), belt=((0.235, 0.150, -0.040), (-0.20, -0.95, 0.10), (0.15, -0.1, -1), (1.0, 0.1, -0.4)),
-                       tilt=50, rolled=("reload-rush", (-0.160, 0)))}
+                       tilt=50, rolled=("reload-rush", (-0.160, 0))),
+        "radian-model-1": dict(off=(-0.120, -0.060), yaw=(12, 24), roll=(-12, 55), palm=("reload-empty", 70), elbows=((0.20, -1, 0), (-0.60, -1, -0.1)), belt=((0.235, 0.150, -0.040), (-0.20, -0.95, 0.10), (0.15, -0.1, -1), (1.0, 0.1, -0.4)))}
 ASIDE = (-9, -18)  # The chest at the low ready.
 # Crouched, the stock stays at the shoulder, and the muzzle a little below where they look and over the knee ahead. The legs bow the chest, on one knee and
 # more on the move, so seen from there it points up. Turn of a long weapon, how far the elbows are off the body, and turn and place of a pistol.
@@ -186,7 +197,7 @@ class Weapon:
         self.drawn = {s: grasp(body, s, hold.hand(s)) for s in "lr"}
         self.size = body.hip / 0.987
         self.gun, self.blade, self.reach, self.slip = kind == "long", -36, 16, 0.0
-        self.id, self.fetched, self.meeting, self.brought = os.path.basename(path or "")[:-4], {}, {}, {}
+        self.id, self.fetched, self.meeting, self.brought, self.rests = os.path.basename(path or "")[:-4], {}, {}, {}, None
         if kind in ("long", "pistol"):
             self.skin, self.solids = clasp.Hand(body, "l"), clear.pieces(path)
         if self.gun:  # The middle of the end of its stock.
@@ -388,7 +399,7 @@ class Weapon:
     def carried(self, turned, at, chest, head=(-2, 0), hands=None, elbows=None, only="lr", P=None, more=np.eye(3)):
         """Held in front of the body: how the weapon is turned and where its grip is, seen from the chest. more: a further turn, seen from the weapon."""
         P = P or self.stand()
-        elbows = elbows or (self.high["elbows"] if self.high else self.held["ready"][2] if self.gun else ((0.55, -1, -0.1), (-0.8, -1, -0.25)))
+        elbows = elbows or (self.high["elbows"] if self.high and not self.gun else self.held["ready"][2] if self.gun else ((0.55, -1, -0.1), (-0.8, -1, -0.25)))
         C = look(*chest)
         trunk(self.b, P, C, look(*head))
         shoulders(P, C, (10, 2), (5, 2))
@@ -405,7 +416,7 @@ class Weapon:
     @property
     def rest(self):
         """The resting hold: turn of the weapon, place of its grip, chest."""
-        if self.high:
+        if self.high and not self.gun:
             return self.high["rest"]
         return (*self.held["ready"][:2], ASIDE) if self.gun else ((-32, 8, 0), (-0.015, -0.33, 0.39), (-8, -8))
 
@@ -567,10 +578,11 @@ class Weapon:
                     P.D[n] = T @ P.D[n]
         if not shoulder:
             right(), left()
-            free = np.zeros(len(poses))
+            free, full = np.zeros(len(poses)), np.zeros(len(poses), bool)
             for i, (t, P) in enumerate(zip(times, poses)):
                 fine, _, held, _ = self.fetches(clip) if reload else (times, None, np.zeros(len(times), bool), None)
-                if not held[np.argmin(np.abs(fine - t))]:  # Empty and away from the weapon it may go any way.
+                full[i] = held[np.argmin(np.abs(fine - t))]
+                if not full[i]:  # Empty and away from the weapon it may go any way.
                     D, at = b.solve(P)
                     q = clear.Skin.on(b).points(D, at)["hand_l"][::3]
                     away = -max(clear.deep(s, (q - o) @ R).max() for R, o, s in clear.stands(P, solids, parts, i))
@@ -598,6 +610,15 @@ class Weapon:
             for i, P in enumerate(poses):
                 D, wrist = clear.Way(self.skin, {}, [seen(P)], {}).pose(0, np.array([np.interp(i, near, x[:, k]) for k in range(27)]))
                 self.shifted(P, left=(wrist, dict(zip(self.skin.bones, D))))
+        if not shoulder:
+            # An empty hand on its way goes with its forearm. Only on the weapon or a magazine it has to be turned as the clip has it.
+            loose = gaussian_filter1d(minimum_filter1d(np.where(full, 0, free), 7, mode="nearest"), 1.5, mode="nearest")
+            for P, k in zip(poses, loose):
+                low, hand = (unit(P.D[n + "_l"] @ b.offset(n + "_l", to + "_l")) for n, to in (("lowerarm", "hand"), ("hand", "middle_01")))
+                much = k * max(b.folded(P.D["lowerarm_l"], P.D["hand_l"], "l") - 0.75 * clear.FOLD, 0)
+                if much > 0:
+                    T = turn(unit(np.cross(hand, low)), much)
+                    P.D.update({n: T @ P.D[n] for n in P.D if n.endswith("_l") and n.startswith(("hand", *FINGERS, "thumb"))})
         left()
         if shells and kind not in ("start", "end", "empty"):
             self.meeting[clip] = copy.deepcopy(poses[0])
@@ -706,7 +727,7 @@ class Weapon:
         down = self.reaching(clip, t, 0.03)  # The left hand is at the belt: that shoulder goes back and down with it.
         watch = near(at["pouch"] + 0.08, at["magazine-in"], 0.10)  # A glance at the well.
         chest = np.array([-10 - 4.0 * down + 2.6 * jolt, -9 + 16 * down - 4 * watch, 8.0 * down])
-        turned, place, still = self.rest
+        still = self.rest[2]
         chest = tuple(np.array([*still, 0]) * (1 - w) + chest * w)
         P, C = self.stand(), look(*chest)
         trunk(b, P, C, look(-3 * w - 2 * (1 - w)))
@@ -715,19 +736,32 @@ class Weapon:
         shoulders(P, C, (10 + 4 * w - 16 * down, 2 + 5 * w + 9 * down), (5 + 5 * w, 2 + 6 * w))
         grip = h.socket("grip")
         V, v = h.weapon(clip, t)
-        off, (clips, lower) = np.array(self.high["off"], float), self.high["rolled"]
+        off = np.array(self.high["off"], float)
         much = near(at["magazine-drop"], at["magazine-in"] + 0.03)
-        if clip.startswith(clips):
-            off += much * (np.array(lower) - off)
-        ahead = V @ FRONT
-        level = unit(UP - ahead * (ahead @ UP))
-        G = turn(ahead, (self.high["tilt"] - np.degrees(np.arctan2(V @ UP @ np.cross(ahead, level), V @ UP @ level))) * much)
-        V, v = G @ V, v + V @ grip - G @ V @ grip
-        R0, o0 = C @ look(*turned), b.place(P, "neck_01") + C @ np.asarray(place, float) * self.size
+        if "rolled" in self.high and clip.startswith(self.high["rolled"][0]):
+            off += much * (np.array(self.high["rolled"][1]) - off)
+        if "tilt" in self.high:
+            ahead = V @ FRONT
+            level = unit(UP - ahead * (ahead @ UP))
+            G = turn(ahead, (self.high["tilt"] - np.degrees(np.arctan2(V @ UP @ np.cross(ahead, level), V @ UP @ level))) * much)
+            V, v = G @ V, v + V @ grip - G @ V @ grip
+        if self.gun:
+            # To show its port or its handle to the player, the first-person view swings a rifle across the screen. Others see it stay on its line, stock at the shoulder.
+            S = BEHIND @ V
+            f, u = S @ FRONT, S @ UP
+            level = unit(UP - f * (f @ UP))
+            yaw, roll = np.degrees([np.arctan2(f[0], f[2]), np.arctan2(u @ np.cross(f, level), u @ level)])
+            S = BEHIND @ look(np.degrees(np.arcsin(f[1])), within(yaw, *self.high["yaw"]), within(roll, *self.high["roll"]))
+            V, v = S, v + (V - S) @ grip
+        R0, o0 = self.resting
+        R0, o0 = C @ R0, b.place(P, "neck_01") + C @ o0
         R1, o1 = BEHIND @ V, eye + BEHIND @ (V @ grip + v) * self.size + UP * (off[0] + 0.010 * jolt) + FRONT * off[1]
         R = part_way(R0, R1, w)
         o = o0 * (1 - w) + o1 * w - R @ grip
         wrist, D = self.left(clip, t)
+        if self.gun and clip == self.high["palm"][0]:  # The palm on the bolt catch: with the fingers along the rifle the forearm can come from behind.
+            c, q = h.socket("catch"), turn(LEFT, self.high["palm"][1] * near(at["bolt-release"], at["bolt-home"], 0.3))
+            wrist, D = c + q @ (wrist - c), {n: q @ d for n, d in D.items()}
         P.hurry = clip.startswith(FAST)
         P.fetch = k = self.reaching(clip, t)
         place, points, across, elbow = self.high["belt"]
@@ -740,8 +774,19 @@ class Weapon:
             P.led = q, there - q @ wrist
             wrist = there
         left, right = self.high["elbows"]
+        if self.gun:  # From the resting hold and back into it.
+            left, right = (np.array(a) * (1 - w) + np.array(c) * w for a, c in zip(self.held["ready"][2], (left, right)))
         left = np.array(left) * (1 - k) + np.array(elbow) * k
         return self.both(P, (R, o), C, left, right, hands=dict(self.hands, l=(wrist, D)))
+
+    @property
+    def resting(self):
+        """Turn of the weapon and place of its grip from the neck in the resting hold, seen from the chest."""
+        if not self.rests:
+            P = self.ready()
+            C = P.D["spine_03"].T
+            self.rests = C @ P.D["weapon"], C @ (P.weapon + P.D["weapon"] @ self.h.socket("grip") - self.b.place(P, "neck_01"))
+        return self.rests
 
     def reaching(self, clip, t, soft=0.0):
         """How far the left hand is at the side of the waist. It is there well before the clip's `pouch`, while the old magazine falls, and leaves with the new one."""
@@ -957,4 +1002,4 @@ def dazzled(body, stand, t, seconds):
     return P
 
 
-KINDS = {"mp5": "long", "m4a1-s": "long", "ak-47": "long", "remington-870": "long", "desert-eagle": "pistol", "glock-18": "pistol", "karambit": "knife", "mallet": "mallet"}
+KINDS = {"mp5": "long", "m4a1-s": "long", "ak-47": "long", "remington-870": "long", "desert-eagle": "pistol", "glock-18": "pistol", "karambit": "knife", "mallet": "mallet", "radian-model-1": "long"}

@@ -251,6 +251,10 @@ class Body:
         axis = unit(self.offset("lowerarm_" + s, "hand_" + s))
         return SIDES[s] * np.degrees(joints.twist(pose.D["lowerarm_" + s].T @ pose.D["hand_" + s], axis))
 
+    def folded(self, low, hand, s):
+        """How far a wrist bends, in degrees, up, down or sideways. low, hand: the turns of forearm and hand."""
+        return np.degrees(np.arccos(np.clip(unit(low @ self.offset("lowerarm_" + s, "hand_" + s)) @ unit(hand @ self.offset("hand_" + s, "middle_01_" + s)), -1, 1)))
+
     def tracks(self, poses, bones, seconds, moves=False):
         """The turns of these bones as the file stores them. poses: one per key, evenly over the clip."""
         t = np.linspace(0, seconds, len(poses))

@@ -217,6 +217,9 @@ clips: hold, aim, fire, every reload, for a match and for the menus. Eight Hunte
 `tools/clash.py` measure the result. The files are 30 MB in a public repository, so push them once, when they are finished.
 
 > **Glock-18.** `KINDS` "pistol", `MOVING` `feed="magazine", action="slide"`. No row in `HELD`.
+>
+> **Radian Model 1.** `KINDS` "long", `MOVING` `feed="magazine", action="bolt"`, `HELD` as the M4A1-S. Its row in `HIGH` limits with `yaw` and `roll` how far
+> the rifle swings: first person turns it to show the port or the handle, and from outside that folds the left wrist. `palm` turns the hand that hits the bolt catch.
 
 ## 9. Check and merge
 
