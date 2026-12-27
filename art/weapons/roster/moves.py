@@ -456,6 +456,8 @@ TRIPS = {
     "ak-47": {"reload": ((.60, 1.30), (.60, 1.30), .42), "reload-rush": ((.42, .90), (.42, .90), .28)},
     "mp5": {"reload": ((.72, 1.15), (1.26, 1.69), .26), "reload-rush": ((.41, .80), (.41, .80), .24)},
     "desert-eagle": {"reload": ((.30, .80), (.30, .80), .30), "reload-fast": ((.16, .51), (.16, .51), .24), "reload-rush": ((.16, .51), (.16, .51), .24)},
+    "radian-model-1": {"reload": ((.34, 1.04), (.62, 1.32), .32)},
+    "glock-18": {"reload": ((.30, .80), (.30, .80), .30)},
 }
 for name, trips in TRIPS.items():
     for clip, (loaded, emptied, trip) in trips.items():

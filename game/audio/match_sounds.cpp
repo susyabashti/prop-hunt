@@ -60,9 +60,9 @@ const Sounding& sounding(int weapon) {
                 rush.empty = {{"hurry", 0.02f, 0.7f}, {"magazine-release", 0.21f}, {"magazine-out", 0.30f}, {"hurry", 0.37f}, {"pouch", 0.58f, 0.5f}, {"magazine-hook", 0.795f, 0.6f}, {"magazine-in", 0.875f}, {"slap", 0.875f}, {"bolt-run", 1.20f}, {"grab", 1.70f}, {"shoulder", 1.745f, 0.5f}};
                 s.show = {{"hurry", 0.06f}, {"hurry", 1.42f}, {"grab", 1.79f}, {"slap", 1.79f, 0.6f}, {"bolt-back", 2.00f}, {"bolt-home", 2.75f}, {"grab", 3.04f}, {"slap", 3.04f, 0.6f}, {"slap", 3.24f}, {"hurry", 3.44f, 0.7f}, {"pin-out", 3.92f}, {"grab", 4.28f, 0.8f}, {"hurry", 4.50f}, {"hinge-open", 4.60f}, {"hurry", 5.46f, 0.8f}, {"hurry", 6.36f, 0.8f}, {"grab", 6.87f}, {"slap", 6.87f, 0.6f}, {"bolt-back", 7.10f}, {"bolt-home", 7.80f}, {"grab", 8.18f, 0.8f}, {"hurry", 8.24f}, {"hinge-shut", 8.38f}, {"slap", 8.38f, 0.8f}, {"pin-in", 8.80f}, {"grab", 9.11f}, {"grab", 9.38f}, {"slap", 9.38f, 0.6f}, {"hurry", 9.34f, 0.8f}, {"shoulder", 9.54f}};
             } else if (id == "radian-model-1") {
-                calm.loaded = {{"magazine-release", 0.235f}, {"magazine-out", 0.33f}, {"pouch", 0.76f, 0.5f}, {"magazine-hook", 1.24f, 0.6f}, {"magazine-in", 1.36f}, {"magazine-tug", 1.49f}, {"grab", 1.82f}, {"shoulder", 1.87f, 0.5f}};
+                calm.loaded = {{"magazine-release", 0.305f}, {"magazine-out", 0.425f}, {"pouch", 0.63f, 0.5f}, {"magazine-hook", 1.02f, 0.6f}, {"magazine-in", 1.175f}, {"magazine-tug", 1.34f}, {"grab", 1.765f}, {"shoulder", 1.83f, 0.5f}};
                 // The bolt stands open. The palm strikes the catch and it runs home.
-                calm.empty = {{"magazine-release", 0.515f}, {"magazine-out", 0.61f}, {"pouch", 1.04f, 0.5f}, {"magazine-hook", 1.52f, 0.6f}, {"magazine-in", 1.64f}, {"magazine-tug", 1.77f}, {"bolt-run", 2.18f}, {"grab", 2.56f}, {"shoulder", 2.62f, 0.5f}};
+                calm.empty = {{"magazine-release", 0.62f}, {"magazine-out", 0.73f}, {"pouch", 0.935f, 0.5f}, {"magazine-hook", 1.305f, 0.6f}, {"magazine-in", 1.45f}, {"magazine-tug", 1.605f}, {"bolt-run", 2.095f}, {"grab", 2.53f}, {"shoulder", 2.605f, 0.5f}};
                 fast.loaded = fast.empty = {{"hurry", 0.06f}, {"magazine-release", 0.15f}, {"magazine-out", 0.22f}, {"pouch", 0.555f, 0.5f}, {"magazine-hook", 0.83f, 0.6f}, {"magazine-in", 0.90f}, {"slap", 0.90f}};
                 rush.loaded = rush.empty = {{"hurry", 0.02f, 0.7f}, {"magazine-release", 0.19f}, {"magazine-out", 0.27f}, {"hurry", 0.33f}, {"pouch", 0.625f, 0.5f}, {"magazine-hook", 0.90f, 0.6f}, {"magazine-in", 0.97f}, {"slap", 0.97f}};
                 for (Reloading* quick : {&fast, &rush}) {
@@ -93,10 +93,9 @@ const Sounding& sounding(int weapon) {
                 rush.empty = {{"pump-back", 0.131f}, {"hurry", 0.15f}, {"pouch", 0.355f, 0.5f}, {"shell-chamber", 0.634f}, {"pump-home", 0.835f}};
                 s.pump = s.hull = true;
             } else if (id == "glock-18") {
-                calm.loaded = calm.empty = {{"magazine-release", 0.20f}, {"magazine-out", 0.29f}, {"pouch", 0.56f, 0.5f}, {"magazine-hook", 0.94f, 0.6f}, {"magazine-in", 1.05f}};
-                add(calm.loaded, {{"grab", 1.42f}});
+                calm.loaded = {{"magazine-release", 0.235f}, {"magazine-out", 0.345f}, {"pouch", 0.51f, 0.5f}, {"magazine-hook", 0.82f, 0.6f}, {"magazine-in", 0.95f}, {"grab", 1.385f}};
                 // The slide stands open. The thumb presses the catch and it runs home.
-                add(calm.empty, {{"grab", 1.54f}, {"slide-run", 1.72f}});
+                calm.empty = {{"magazine-release", 0.225f}, {"magazine-out", 0.325f}, {"pouch", 0.49f, 0.5f}, {"magazine-hook", 0.795f, 0.6f}, {"magazine-in", 0.915f}, {"grab", 1.465f}, {"slide-run", 1.67f}};
                 // Up beside the face, and a flick of the wrist throws the magazine out. Then it is punched forward again.
                 fast.loaded = {{"hurry", 0.02f}, {"magazine-release", 0.165f, 0.6f}, {"hurry", 0.17f, 1.3f}, {"magazine-out", 0.185f}, {"pouch", 0.35f, 0.5f}, {"magazine-hook", 0.465f, 0.5f}, {"magazine-slam", 0.54f}};
                 fast.empty = fast.loaded;
