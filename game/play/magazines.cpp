@@ -16,7 +16,7 @@ constexpr int kLeft = 10;             // Rounds in one that is not empty. Nobody
 struct Weight {
     const char* id;
     float empty, round;
-} constexpr kWeights[] = {{"mp5", 170, 12}, {"m4a1-s", 115, 12.3f}, {"ak-47", 330, 16.3f}, {"desert-eagle", 125, 33}};
+} constexpr kWeights[] = {{"mp5", 170, 12}, {"m4a1-s", 115, 12.3f}, {"ak-47", 330, 16.3f}, {"desert-eagle", 125, 33}, {"glock-18", 80, 12}};
 
 // The outermost of the points, looked at from every side.
 std::vector<float3> corners_of(const Model& model, const ModelPart& part, float3 base) {

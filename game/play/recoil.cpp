@@ -7,6 +7,8 @@ namespace {
 
 constexpr float kStep = 0.002f;      // Seconds. The numbers from recoil.py are made for it.
 constexpr float kBurst = 0.25f;      // Seconds. A shot that comes later finds the shoulder at rest again.
+constexpr float kHammer = 0.07f;     // Seconds. Only a machine pistol on full auto is quicker from shot to shot.
+constexpr float kHeldDown = 0.35f;   // What is left of a push then: the fists clamp down, or it would leave the hands.
 constexpr float kForearm = 0.25f;    // Metres.
 constexpr float kElbow = 0.35f;      // How much of the way the elbows go along.
 constexpr float kAimedTurn = 0.45f;  // How much of it is left with the cheek on the stock.
@@ -40,7 +42,7 @@ void Recoil::shot() {
     const Kickback& k = model_->kickback;
     burst_ = since_ < kBurst ? burst_ + 1 : 1;
     ++shots_;
-    const float firm = burst_ > 2 ? k.braced : 1;
+    const float firm = (burst_ > 2 ? k.braced : 1) * (since_ < kHammer ? kHeldDown : 1);
     push_ = firm * (1 + 0.4f * k.loose * chance(shots_, 1));
     back_.speed += k.back.push * push_;
     up_.speed += k.up.push * firm * (1 + k.loose * chance(shots_, 2));

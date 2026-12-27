@@ -2,7 +2,9 @@
 
 Every one is cut from a recording of a real weapon in somebody's hands, made with the microphone right next to it.
 Most are the very same weapon: a real AK-47, an AR-15, which has the bolt, magazine and catches of the M4A1-S, and a copy
-of the Remington 870. The MP5's come from another 9 mm submachine gun, and the Desert Eagle's from a .45 pistol.
+of the Remington 870. The MP5's come from another 9 mm submachine gun, the Desert Eagle's from a .45 pistol,
+and the Glock-18's from a Walther PPQ, which is built much like it. The lever for single shots or full auto is a Bersa's
+safety for the Glock-18, which also sits on the slide of a small pistol, and a real AR-15's for the Radian Model 1.
 
 Each move has one moment that matters: the magazine catches, the bolt hits home. It is written down here for every
 recording, and `lead` tells the game how long after the start it comes. So the click falls exactly where the hand is.
@@ -15,6 +17,7 @@ from kit.dsp import db, fade, peak, place, seconds
 from kit.sources import foley, take
 
 AK, AR, SWEDISH, DALY, COLT, WALTHER, NOVA = "AK-47/C_", "AR-15/D_", "Carl Gustav M45:Swedish K/G_", "Charles Daly/H_", "1911/A_", "Walther PPQ/X_", "Nova/O_"
+BERSA = "Bersa/F_"
 
 # Which recording, then in seconds: where the move begins, where it lands, and where it is over.
 MOVES = {
@@ -85,6 +88,20 @@ MOVES = {
         "dry": [(COLT + "19", 0.692, 0.701, 0.840)],
         "switch": [(COLT + "30", 0.640, 0.671, 0.780)],
     },
+    "glock-18": {
+        "magazine-release": [(WALTHER + "3", 0.770, 0.823, 0.880), (WALTHER + "5", 1.335, 1.368, 1.400)],
+        "magazine-out": [(WALTHER + "3", 0.950, 1.062, 1.110), (WALTHER + "5", 1.488, 1.585, 1.640)],
+        "magazine-hook": [(WALTHER + "2", 0.640, 0.729, 0.750), (WALTHER + "4", 0.845, 0.897, 0.918)],
+        "magazine-in": [(WALTHER + "2", 0.750, 0.763, 0.890), (WALTHER + "4", 0.918, 0.957, 1.015)],
+        "slide-back": [(WALTHER + "6", 0.770, 0.897, 1.000), (WALTHER + "7", 1.062, 1.158, 1.270), (WALTHER + "8", 0.845, 0.942, 1.030)],
+        "slide-home": [(WALTHER + "15", 0.655, 0.682, 0.800), (WALTHER + "16", 0.897, 0.922, 1.040), (WALTHER + "17", 1.145, 1.175, 1.290)],
+        "dry": [(WALTHER + "18", 0.560, 0.592, 0.700), (WALTHER + "19", 0.822, 0.835, 0.940)],
+        "switch": [(WALTHER + "16", 0.896, 0.904, 0.914), (WALTHER + "15", 0.654, 0.661, 0.673)],                               # The catch that lets the slide go.
+        "selector": [(BERSA + "22", 0.800, 0.833, 0.950)],
+    },
+    "radian-model-1": {
+        "selector": [(AR + "19", 0.306, 0.328, 0.440), (AR + "20", 0.350, 0.370, 0.480), (AR + "19", 1.078, 1.097, 1.210)],
+    },
 }
 # A heavier gun than the one that was recorded sounds a little lower, a lighter one a little higher.
 SIZE = {"mp5": 1.10, "desert-eagle": 0.90}
@@ -96,19 +113,21 @@ TITLES = {
     "magazine-tug": "magazine tugged", "bolt-back": "bolt pulled back", "bolt-lock": "bolt locked back", "bolt-slap": "handle slapped down",
     "bolt-release": "bolt catch hit", "bolt-home": "bolt slams home", "slide-back": "slide back", "slide-home": "slide home", "pump-back": "pump back",
     "pump-home": "pump home", "shell-port": "shell at the opening", "shell-in": "shell pushed in", "shell-chamber": "shell dropped into the chamber", "dry": "empty click",
+    "selector": "lever for single shots or full auto",
     "pin-out": "pin drawn out", "pin-in": "pin pushed home", "hinge-open": "swung open", "hinge-shut": "snapped shut",
     "catch": "cover catch pushed", "cover-off": "cover torn off", "cover-on": "cover slapped on", "spring-out": "recoil spring pulled out",
     "spring-in": "recoil spring pushed in", "carrier-out": "bolt carrier torn out", "carrier-in": "bolt carrier rammed home"}
-QUIET = {"dry": -23, "catch": -20, "spring-out": -19, "spring-in": -19, "magazine-release": -23, "magazine-hook": -23, "magazine-tug": -26, "magazine-out": -21, "shell-port": -25, "shell-in": -21, "shell-chamber": -21}
+QUIET = {"dry": -23, "catch": -20, "spring-out": -19, "spring-in": -19, "magazine-release": -23, "magazine-hook": -23, "magazine-tug": -26, "magazine-out": -21, "shell-port": -25, "shell-in": -21, "shell-chamber": -21, "selector": -21}
 # The bolt or slide that slams shut ends every reload, so it is the loudest thing in it.
-SHUTS = {("m4a1-s", "bolt-home"), ("m4a1-s", "hinge-shut"), ("mp5", "bolt-home"), ("ak-47", "bolt-home"), ("desert-eagle", "slide-home")}
-OPENS = {("m4a1-s", "bolt-back"), ("mp5", "bolt-back"), ("ak-47", "bolt-back"), ("desert-eagle", "slide-back")}
+SHUTS = {("m4a1-s", "bolt-home"), ("m4a1-s", "hinge-shut"), ("mp5", "bolt-home"), ("ak-47", "bolt-home"), ("desert-eagle", "slide-home"), ("glock-18", "slide-home")}
+OPENS = {("m4a1-s", "bolt-back"), ("mp5", "bolt-back"), ("ak-47", "bolt-back"), ("desert-eagle", "slide-back"), ("glock-18", "slide-back")}
 # Let go from locked back, the bolt or slide runs home on its rails. For every variant: a recording of that steel sliding,
 # where it begins, how fast it is played, and which hand lets it go.
 RUNS = {
     "m4a1-s": ("bolt-run", "bolt catch hit, the bolt runs home", "bolt-release", "bolt-home", [(AR + "10", 0.232, 1.0), (AR + "10", 0.203, 1.07), (AR + "10", 0.216, 0.94)]),
     "mp5": ("bolt-run", "handle slapped down, the bolt runs home", "bolt-slap", "bolt-home", [(SWEDISH + "2", 0.625, 1.05), (SWEDISH + "2", 0.610, 1.12), (SWEDISH + "2", 0.632, 1.0)]),
     "desert-eagle": ("slide-run", "slide catch pressed, the slide runs home", None, "slide-home", [(COLT + "7", 0.196, 0.90), (COLT + "8", 0.396, 0.90), (COLT + "7", 1.042, 0.86)]),
+    "glock-18": ("slide-run", "slide catch pressed, the slide runs home", None, "slide-home", [(WALTHER + "21", 0.728, 0.90), (WALTHER + "21", 2.655, 0.90), (WALTHER + "23", 0.855, 0.85)]),
 }
 # In the show inspection nothing is placed either: a hand strikes the pin through, and the rifle is torn open.
 STRUCK = {"pin-out": -16, "pin-in": -16, "hinge-open": -15}
@@ -164,7 +183,7 @@ def run(g, i, caught=True):
     scrape = dsp.varispeed(scrape, speed)
     scrape = scrape / np.maximum(dsp.follow(scrape, 0.0005, 0.006), 1e-5) ** 0.9          # As loud all the way, before it gathers speed.
     scrape = fade(scrape, 0.006, 0.003) * db(np.linspace(-13, 0, len(scrape)))
-    scrape = dsp.limit(scrape / np.sqrt(np.mean(scrape ** 2)) * db(-18 if g == "desert-eagle" else -20), -4, 0.0004, 0.01)
+    scrape = dsp.limit(scrape / np.sqrt(np.mean(scrape ** 2)) * db(-18 if home == "slide-home" else -20), -4, 0.0004, 0.01)
     slam, lands = shut(g, home, i)
     if not caught:
         return place(RUN + len(slam) / dsp.SR, (0, scrape, 1), (RUN - lands, slam, 1)), RUN
@@ -195,9 +214,9 @@ def drawn(g, i):
                  (0.34, cloth(i + 1, 0.25), 0.25), (0.42 - at, x, 0.50))
 
 
-for _g, _name in (("mp5", "MP5"), ("m4a1-s", "M4A1-S"), ("ak-47", "AK-47"), ("remington-870", "Remington 870"), ("desert-eagle", "Desert Eagle")):
+for _g, _name in (("mp5", "MP5"), ("m4a1-s", "M4A1-S"), ("ak-47", "AK-47"), ("remington-870", "Remington 870"), ("desert-eagle", "Desert Eagle"), ("glock-18", "Glock-18")):
     for _m, _takes in MOVES[_g].items():
-        if _m == "switch":                       # Only heard as part of other sounds.
+        if _m in ("switch", "selector"):         # The first is only heard as part of other sounds, the second follows below.
             continue
         _n = max(3 if _m in THRICE or _m in STRUCK or _m in TORN or (_g, _m) in SHUTS else 2, len(_takes))
         _loud = -14 if (_g, _m) in SHUTS else -17 if (_g, _m) in OPENS else {**QUIET, **STRUCK, **TORN}.get(_m, -19)
@@ -207,6 +226,10 @@ for _g, _name in (("mp5", "MP5"), ("m4a1-s", "M4A1-S"), ("ak-47", "AK-47"), ("re
         sound(f"weapons/{_g}/{RUNS[_g][0]}", f"{_name}: {RUNS[_g][1]}", group=_g, variants=3, bus="weapons", loud=-14, near=1.2, far=16, pitch=0.015, priority=6,
               window=0.05, lead=True)(lambda rng, i, g=_g: run(g, i))
     sound(f"weapons/{_g}/draw", f"{_name}: drawn", group=_g, variants=2, bus="weapons", loud=-23, near=1.2, far=16, pitch=0.02, priority=6, window=0.05)(lambda rng, i, g=_g: drawn(g, i))
+
+for _g, _name in (("glock-18", "Glock-18"), ("radian-model-1", "Radian Model 1")):
+    sound(f"weapons/{_g}/selector", f"{_name}: {TITLES['selector']}", group=_g, variants=3, bus="weapons", loud=QUIET["selector"], near=1.2, far=16, pitch=0.015, priority=6,
+          window=0.05, lead=True)(lambda rng, i, g=_g: moment(g, "selector", i))
 
 
 # The hands themselves, the same for every weapon.
@@ -246,6 +269,15 @@ def _(rng, i):
     out, comes = moment("ak-47", "magazine-out", i)
     at = max(lands, gives, 0.03)
     return place(0.34, (at - lands, strike, 0.9), (at, box(f"Metal Thunk {1 + i}", rng.uniform(1.25, 1.4)), 0.55), (at + 0.012 - gives, catch, 0.5), (at + 0.050 - comes, out, 0.55)), at
+
+
+@sound("weapons/glock-18/magazine-slam", "Glock-18: magazine slammed home", group="glock-18", variants=3, bus="weapons", loud=-17, near=1.2, far=16, pitch=0.015, priority=6,
+       window=0.05, lead=True)
+def _(rng, i):
+    """Driven in with the heel of the hand: the same click as the calm one, with the weight of the whole pistol behind it."""
+    slam, lands = shut("glock-18", "magazine-in", i)
+    slam, lands = fade(slam[seconds(lands - 0.013):], 0.005, 0.01), 0.013                 # Its way in is heard before, in magazine-hook.
+    return place(len(slam) / dsp.SR + 0.02, (0, slam, 1), (lands - 0.004, palm(i + 1), 0.5)), lands
 
 
 @sound("weapons/slap", "A palm drives a magazine home", group="shared", variants=4, bus="weapons", loud=-22, near=1, far=12, pitch=0.03, priority=5, lead=True)

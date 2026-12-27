@@ -14,6 +14,8 @@ The AK-47 is a real AK-47, with an SKS, which fires the same cartridge, in the f
 and the bolt of an AR-15. The Remington 870 is a copy of it close by, and a real 870 and another 12 gauge further off.
 Nobody has published free recordings of an MP5 or a Desert Eagle. The MP5 is a submachine gun and an H&K pistol, both
 for the same 9 mm cartridge. The Desert Eagle is a .45 pistol close by, with a .45-70 rifle for its size.
+The Glock-18 is a Glock 17 on a shooting range, which is the same pistol without the switch to automatic fire. Close by
+it is a Walther PPQ, for the same cartridge and just as large, also with a striker and a frame of plastic.
 """
 import numpy as np
 from scipy import ndimage
@@ -32,6 +34,11 @@ SAVAGE, SWEDISH, DALY = "Savage 10 .300 Blackout", "Carl Gustav M45:Swedish K", 
 def field(gun, left, right, clips):
     """Both sides of one recorder in the field. The two sides were published as separate files."""
     return [(f"{gun}-ALICE-{left}-{n}.wav", f"{gun}-ALICE-{right}-{n}.wav") for n in clips]
+
+
+def shooting_range(*shots):
+    """Two shots from the same place on a range, one for each side. Each is a recording, and the second where the shot is in it."""
+    return [tuple((f"glock_17_9mm_caliber/{name}.wav", at) for name, at in pair) for pair in shots]
 
 
 GUNS = {
@@ -57,6 +64,21 @@ GUNS = {
         name="Desert Eagle", loud=-6.5, far=105,
         close=[(("1911/A_35", "1911/A_37", None), 2), (("1911/A_36", "1911/A_38", "1911/A_42"), 2)],
         open=field("11-oh_farm-marlin_1895", "1HZ5gY2x9qyy", "b8pfDHtboKB8", (2, 0, 1, 8)), speed=1.04),
+    "glock-18": dict(
+        name="Glock-18", loud=-8.0, far=90, lift=120,
+        close=[(("Walther PPQ/X_38", None, "Walther PPQ/X_39"), 3), (("Walther PPQ/X_40", None, "Walther PPQ/X_41"), 3)],
+        beside=shooting_range(
+              (("634b3867-947e-4884-a063-e903a674e36b_v0", 1.657), ("e31def2b-3a48-4963-9538-b4b0f23f1bf2_v0", 1.75)),
+              (("7299a191-0fe2-4e5f-95a0-9a96a80207b9_v0", 3.637), ("1fbde55f-15ba-4137-9d20-c9ed6cbf0f06_v0", 2.168)),
+              (("38b6848e-00da-4fd3-ac1d-5073cdbe0366_v0", 2.963), ("37dc7a62-1511-4902-a743-4233ddcc92ec_v0", 1.612)),
+              (("63ad0e9a-02d2-4b6c-9921-525767ab502b_v0", 1.727), ("bc2ffbf7-02f2-43de-8d9a-92bcad324f61_v1", 1.75))),
+        open=shooting_range(
+              (("24ed6f76-c141-4366-a98c-f09596a4e5c0_v7", 1.713), ("954f92f3-f301-405f-8ab1-85adeb9df8eb_v0", 1.33)),
+              (("24ed6f76-c141-4366-a98c-f09596a4e5c0_v4", 0.144), ("8b94cbfb-1e86-4adb-a90a-1f485c39df9e_v0", 5.469)),
+              (("24ed6f76-c141-4366-a98c-f09596a4e5c0_v5", 0.462), ("880cac70-86c1-4369-8fce-808a92d86844_v1", 1.714)),
+              (("261df355-2117-47fd-b48d-a2978969b866_v0", 1.713), ("880cac70-86c1-4369-8fce-808a92d86844_v0", 1.664)),
+              (("b5507c10-2cf1-4e65-8696-4ebcbde59485_v0", 1.601), ("3fe57c53-ba00-4e91-b719-8239eebdbebd_v0", 2.517)),
+              (("24ed6f76-c141-4366-a98c-f09596a4e5c0_v3", 0.327), ("ec7abd44-1013-48d0-bc3a-dd8e0a40c49b_v0", 2.022))), speed=1.0),
 }
 
 
@@ -121,8 +143,15 @@ def shots(g):
 @remembered
 def recorder(left, right, speed):
     """One shot in the open. The two sides are laid so that they begin together, as they did."""
-    sides = [take("field", name) for name in (left, right)]
-    begins = [bangs(x)[0] for x in sides]
+    sides, begins = [], []
+    for name in (left, right):
+        if isinstance(name, tuple):          # Several shots are in one recording, so look at this one only.
+            name, at = name
+            x = take("range", name)[max(seconds(at) - 480, 0):seconds(at + LONG + 0.4)]
+            x = x / peak(x)
+        else:
+            x = take("field", name)
+        sides.append(x), begins.append(bangs(x)[0])
     n = min(len(x) - b for x, b in zip(sides, begins))
     x = np.stack([x[max(b - seconds(LEAD * speed), 0):b + n] for x, b in zip(sides, begins)], 1)
     x = dsp.highpass(dsp.varispeed(x, speed), 32)
@@ -150,6 +179,10 @@ def whole(g, i):
     near = push(close(g, i % shots(g)), *((9, 7) if d.get("silenced") else (14, 11)))
     n = len(near)
     x = recorder(*d["open"][i % len(d["open"])], d["speed"])
+    if "lift" in d:
+        # These were made with telephones, which boom and hiss, close to walls that answer at once. So they begin quieter, behind the bang,
+        # and are gone before the hiss is heard.
+        x = dsp.highpass(x, d["lift"]) * (0.35 + 0.65 * (1 - shares(n, 0.02, 0.13))) * shares(n, 0.5, 1.4)
     if d.get("silenced"):
         # The silencer takes the crack away. What is left in the open is soft and dull.
         x = dsp.lowpass(x, 2600, 1) * 0.45

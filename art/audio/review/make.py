@@ -58,6 +58,8 @@ GUNS = {
                       "Real recordings: a Remington 870 fired two metres away, a copy of it close up, another 12 gauge across a field, and the copy's own pump and shells."),
     "desert-eagle": ("Desert Eagle", "Far bigger than a pistol should be, with a heavy slide.",
                      "Real recordings: a .45 pistol close up, a big .45-70 rifle across a field for its size, and the pistol's own slide and magazine. Nobody I found has published a free recording of a Desert Eagle."),
+    "glock-18": ("Glock-18", "A short, sharp crack, light and quick.",
+                 "Real recordings: a Glock 17 on an outdoor range, the same pistol without the switch to automatic fire, and close up a Walther PPQ, a very similar 9 mm pistol, with its own slide and magazine."),
 }
 # What was recorded on the range in the game.
 SCENES = [("one-outside", "One shot, outside"), ("burst-outside", "Several shots, outside"), ("one-inside", "One shot, in a room"), ("burst-inside", "Several shots, in a room"),

@@ -21,7 +21,7 @@ struct Reloading {
 };
 struct Sounding {
     const char* folder;
-    Reloading reload[3];             // Calm, and the two fast ones: Actor::reload_style.
+    Reloading reload[4];             // Calm, and the fast ones: Actor::reload_style. Few weapons have the last one.
     std::vector<Handling> show = {}; // While it opens up for a look inside.
     bool pump = false, hull = false, melee = false;
 };
@@ -87,18 +87,36 @@ const Sounding& sounding(int weapon) {
                 fast.empty = {{"pump-back", 0.12f}, {"hurry", 0.14f}, {"pouch", 0.27f, 0.5f}, {"shell-chamber", 0.565f}, {"pump-home", 0.84f}};
                 rush.empty = {{"pump-back", 0.131f}, {"hurry", 0.15f}, {"pouch", 0.355f, 0.5f}, {"shell-chamber", 0.634f}, {"pump-home", 0.835f}};
                 s.pump = s.hull = true;
-            } else if (id == "desert-eagle") {
+            } else if (id == "desert-eagle" || id == "glock-18") {     // Two pistols, handled alike.
                 calm.loaded = calm.empty = {{"magazine-release", 0.20f}, {"magazine-out", 0.29f}, {"pouch", 0.56f, 0.5f}, {"magazine-hook", 0.94f, 0.6f}, {"magazine-in", 1.05f}};
                 add(calm.loaded, {{"grab", 1.42f}});
                 // The slide stands open. The thumb presses the catch and it runs home.
                 add(calm.empty, {{"grab", 1.54f}, {"slide-run", 1.72f}});
-                fast.loaded = {{"hurry", 0.04f}, {"magazine-release", 0.08f}, {"magazine-out", 0.14f}, {"pouch", 0.395f, 0.4f}, {"magazine-hook", 0.595f, 0.5f}, {"magazine-in", 0.675f}, {"slap", 0.675f}};
-                fast.empty = rush.empty = fast.loaded;
-                add(fast.loaded, {{"grab", 0.92f}});
-                rush.loaded = fast.loaded;
-                add(fast.empty, {{"grab", 1.00f}, {"slide-run", 1.12f}});
-                // The other fast one takes the open slide over the top, so it only comes back a little.
-                add(rush.empty, {{"slide-back", 1.08f, 0.5f}, {"slide-home", 1.125f}, {"grab", 1.44f}});
+                if (id == "glock-18") {
+                    // Up beside the face, and a flick of the wrist throws the magazine out. Then it is punched forward again.
+                    fast.loaded = {{"hurry", 0.02f}, {"magazine-release", 0.165f, 0.6f}, {"hurry", 0.17f, 1.3f}, {"magazine-out", 0.185f}, {"pouch", 0.35f, 0.5f}, {"magazine-hook", 0.465f, 0.5f}, {"magazine-slam", 0.54f}};
+                    fast.empty = fast.loaded;
+                    add(fast.loaded, {{"grab", 0.76f}, {"hurry", 0.80f}});
+                    add(fast.empty, {{"slide-run", 0.62f}, {"hurry", 0.78f}, {"grab", 0.90f}});
+                    // The soldier's: the heel of the hand drives it in, and an open slide is ripped back over the top.
+                    rush.loaded = {{"hurry", 0.03f}, {"magazine-release", 0.11f, 0.6f}, {"magazine-out", 0.17f}, {"pouch", 0.30f, 0.5f}, {"magazine-hook", 0.495f, 0.5f}, {"magazine-slam", 0.57f}, {"slap", 0.57f}};
+                    rush.empty = rush.loaded;
+                    add(rush.loaded, {{"grab", 0.80f}});
+                    add(rush.empty, {{"hurry", 0.70f}, {"slap", 0.87f, 0.7f}, {"slide-back", 0.96f, 0.8f}, {"slide-home", 1.015f}, {"grab", 1.26f}});
+                    // The competitor's: nothing swings, one thing right after the other.
+                    Reloading& race = s.reload[3];
+                    race.loaded = {{"magazine-release", 0.09f, 0.6f}, {"magazine-out", 0.14f}, {"hurry", 0.16f, 0.7f}, {"pouch", 0.29f, 0.5f}, {"magazine-hook", 0.405f, 0.5f}, {"magazine-slam", 0.48f}, {"grab", 0.70f}};
+                    race.empty = race.loaded;
+                    add(race.empty, {{"slide-run", 0.74f}});
+                } else {
+                    fast.loaded = {{"hurry", 0.04f}, {"magazine-release", 0.08f}, {"magazine-out", 0.14f}, {"pouch", 0.395f, 0.4f}, {"magazine-hook", 0.595f, 0.5f}, {"magazine-in", 0.675f}, {"slap", 0.675f}};
+                    fast.empty = rush.empty = fast.loaded;
+                    add(fast.loaded, {{"grab", 0.92f}});
+                    rush.loaded = fast.loaded;
+                    add(fast.empty, {{"grab", 1.00f}, {"slide-run", 1.12f}});
+                    // The other fast one takes the open slide over the top, so it only comes back a little.
+                    add(rush.empty, {{"slide-back", 1.08f, 0.5f}, {"slide-home", 1.125f}, {"grab", 1.44f}});
+                }
             }
             s.melee = w.slot == WeaponSlot::kMelee;
             v.push_back(std::move(s));
@@ -233,7 +251,8 @@ void MatchSounds::reload(const MatchMoment& now, const Event& e) {
     if (e.what == What::kReloaded) return;
     const Sounding& w = sounding(e.detail);
     hands_stop(e.player);
-    const uint32_t style = min(e.seed, 2u);
+    uint32_t style = min(e.seed, 3u);
+    if (w.reload[style].loaded.empty()) style = 1;
     const Reloading& moves = w.reload[style];
     // In the frenzy hands are quicker.
     handle(now, e, w, e.amount == 2 ? moves.next : e.amount == 1 ? moves.empty : moves.loaded, style ? kHurried : 0, now.frenzy ? 1 / Rules{}.frenzy_reload : 1);

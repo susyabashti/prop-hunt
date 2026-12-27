@@ -9,6 +9,7 @@ VIEW = {
     "remington-870": dict(fov=50, eye=(165, 250, -410), turn=(174.0, -5, 2), elbows=dict(left=(-190, -380, -100), right=(400, -150, 60))),
     "mallet": dict(fov=50, eye=(250, 189, -313), turn=(153.1, 17.7, -17.3), elbows=dict(left=(-170, -380, -60), right=(270, -430, -40))),
     "karambit": dict(fov=50, eye=(-199, -123, 122), turn=(-75.8, 33.2, -162.2), elbows=dict(left=(-170, -380, -60), right=(260, -420, -60))),
+    "glock-18": dict(fov=50, eye=(170, 230, -380), turn=(175.2, -4.5, 1), elbows=dict(left=(-170, -380, -60), right=(240, -360, 40))),
     "desert-eagle": dict(fov=50, eye=(170, 235, -400), turn=(175.2, -4.5, 1), elbows=dict(left=(-170, -380, -60), right=(240, -360, 40))),
     "mp5": dict(fov=50, eye=(215, 322, -425), turn=(175.0, -4.5, 6.0), elbows=dict(left=(-100, -400, -100), right=(330, -380, 50))),
     "ak-47": dict(fov=37.8, eye=(130.5, 278.7, -365), turn=(175.53, -6.746, 2.629), elbows=dict(left=(-105, -400, -110), right=(230, -300, 40))),
@@ -29,6 +30,21 @@ def fetch(t, hold, part):
     """The keys with which a hand takes a part up at t. Until then the hand does not care where the part is: the old one may
     still be falling."""
     return [(t, on(hold, part, when=t)), (t + .004, on(hold, part))]
+
+
+def gripped(clip, part="magazine"):
+    """A reload in which the left hand brings the new magazine in its fist, not on its palm. Wherever its keys say "magazine", the hold for one that sits
+    in the weapon, it takes the hold "bring" from the belt to the well, the first finger along the front. That finger gives way as the magazine goes in, then the
+    others, and the palm drives it home in the hold "seat"."""
+    left, home = clip["hands"]["left"], next((e[0] for e in clip.get("events", []) if e[1] == "magazine-in"), None)
+    ours = lambda key: isinstance(key[1], dict) and key[1].get("hold") == part
+    if home is None or not any(map(ours, left)):
+        return clip
+    pick = next(k[0] for k in left if ours(k))
+    lifted = {"index-finger-phalanx-proximal": (-10, -8, 0), "index-finger-phalanx-intermediate": (8, 0, 0)}
+    way = [*fetch(pick, "bring", part), (home - .115, on("bring", part)), (home - .080, on("bring", part, angles=lifted)), (home - .030, on("seat", part)), (home + .035, on("seat", part))]
+    after = [(k[0], dict(k[1], hold="seat"), *k[2:]) if ours(k) else k for k in left if k[0] > home + .036]
+    return dict(clip, hands=dict(clip["hands"], left=[*(k for k in left if k[0] < pick), *way, *after]))
 
 
 def both(loaded, emptied, old_gone, name="reload", **parts):

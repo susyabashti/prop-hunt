@@ -32,6 +32,7 @@ PLACES = {
                 raised=dict(x=92, y=46, z=-150, yaw=-50, pitch=68, roll=2), fist=-350),
     "remington-870": dict(run=dict(x=-14, y=26, z=-70, yaw=47, pitch=-20, roll=14), slide=dict(x=-12, y=18, z=-20, yaw=-3, pitch=0, roll=17),
                           raised=dict(x=101, y=-37, z=-248, yaw=-50, pitch=68, roll=2), fist=-350),
+    "glock-18": dict(pump=True, run=dict(x=-10, y=-44, z=10, yaw=16, pitch=4, roll=16), slide=dict(x=-12, y=13, z=0, yaw=-2, pitch=2, roll=17)),
     "desert-eagle": dict(pump=True, run=dict(x=-10, y=-44, z=10, yaw=16, pitch=4, roll=16), slide=dict(x=-12, y=13, z=0, yaw=-2, pitch=2, roll=17)),
     "karambit": dict(pump=True, run=dict(x=-10, y=-40, z=10, yaw=10, pitch=0, roll=0), slide=dict(x=-10, y=6, z=0, yaw=4, pitch=0, roll=14)),
     "mallet": dict(pump=True, run=dict(x=-10, y=-50, z=10, yaw=10, pitch=0, roll=0), slide=dict(x=-10, y=0, z=0, yaw=4, pitch=0, roll=14)),

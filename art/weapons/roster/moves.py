@@ -22,10 +22,11 @@ A gun loaded shell by shell has reload-start, reload for one shell, and reload-e
 for the first shell alone, which goes straight into the chamber. "ready" is when the player can act again. It has to fall where the
 match rules put it, and clips.py checks that. The clips for running and sliding are in running.py.
 """
+import copy
 import math
 
 from roster import fast, show
-from roster.keys import OFFSCREEN, REST, VIEW, both, chambered, cocked, fetch, go_on, jump, let_go, near, on, runs, seen, settled
+from roster.keys import OFFSCREEN, REST, VIEW, both, chambered, cocked, fetch, go_on, gripped, jump, let_go, near, on, runs, seen, settled
 from roster.running import running
 
 
@@ -303,6 +304,58 @@ def deagle():
     return {**both(round_in, empty, .55, slide=home, safety=home, hammer=[(0, dict(pitch=34))]), **fast.deagle(), "fire": once, "fire-last": last, "draw": draw(.28), "inspect": look}
 
 
+def glock():
+    """The same handling as the Desert Eagle, which is how a Glock is really reloaded too, fitted to this pistol: a shorter
+    slide that takes the selector lever with it, a barrel that drops at its back as it unlocks, no hammer, a slide stop
+    that stands up while the slide is held open, and a magazine that leans 22 degrees."""
+    TRAVEL, LEAN, MIDDLE, BORE = .72, .40, (0, 63, -52), (0, 135, 96)
+    clips = {}
+    source = {**deagle(), **fast.glock()}  # it has fast reloads of its own, three of them
+    for name, clip in source.items():
+        clip = gripped(copy.deepcopy(clip))
+        parts = clip.get("parts", {})
+        parts.pop("hammer", None)
+        parts.pop("safety", None)
+        if "about" in clip:
+            clip["about"] = {k: v for k, v in clip["about"].items() if k not in ("hammer", "safety")}
+            if "trigger" in clip["about"]:
+                clip["about"]["trigger"] = (0, 106, -13)
+        if "magazine" in parts:
+            parts["magazine"] = [(t, dict(d, z=round(d["y"] * LEAN, 1)) if abs(d.get("x", 1)) <= 1 and d.get("y", 0) < 0 else d, *more) for t, d, *more in parts["magazine"]]
+        if "magazine" in clip.get("falls", {}):
+            clip["falls"]["magazine"] = dict(clip["falls"]["magazine"], out=(0, -1, -LEAN), well=96, middle=MIDDLE)
+        if "slide" in parts:
+            slide = [(t, {k: round(v * TRAVEL, 1) for k, v in d.items()}) for t, d, *_ in parts["slide"]]
+            parts["slide"] = slide  # the selector lever rides on it
+            barrel = []
+            for (t, d), (u, e) in zip(slide, [*slide[1:], slide[-1]]):
+                a, b = d.get("z", 0), e.get("z", 0)
+                barrel.append((t, a))
+                barrel += sorted((t + (u - t) * (z - a) / (b - a), z) for z in (-3, -6) if min(a, b) < z < max(a, b))
+            parts["barrel"] = [(t, dict(z=max(z, -3), pitch=round(-2.4 * min(1, -z / 6), 2))) for t, z in barrel]
+            clip["about"] = dict(clip.get("about", {}), barrel=BORE)
+            held, let_go = dict(y=1.6), [t for t, what, *_ in clip.get("events", []) if what in ("slide-release", "slide-back")]
+            if slide[0][1].get("z", 0) < -30 and let_go:
+                parts["slide-stop"] = [(0, held), (let_go[0], held), (let_go[0] + .03, dict(y=0))]
+            elif name == "fire-last":
+                parts["slide-stop"] = [(0, {}), (.055, {}), (.075, held)]
+        clips[name] = clip
+
+    # Full auto. Down is auto: the right thumb turns the lever on the back of the slide while the pistol rolls to show it.
+    AUTO, shown = dict(pitch=70), dict(x=-14, y=22, z=8, yaw=8, pitch=6, roll=-34)
+    for name, turned, begins, ends, thumb in (("to-auto", AUTO, {}, AUTO, ("lever", "lever-down")), ("to-single", {}, AUTO, {}, ("lever-down", "lever"))):
+        clips[name] = dict(length=.30, weapon=[(0, {}), (.075, shown), (.215, shown), (.30, REST)], about={}, parts=dict(selector=[(0, begins), (.105, begins), (.135, ends)]),
+                           hands=dict(left=[(0, "support"), (.30, "support")], right=[(0, "grip"), (.075, thumb[0]), (.105, thumb[0]), (.135, thumb[1]), (.145, thumb[1]), (.215, "grip"), (.30, "grip")]),
+                           events=[(.12, "selector"), (.30, "ready")])
+    # At 1,200 a minute a shot has a twentieth of a second: the same shot, much quicker, with the trigger held back.
+    held = [(0, dict(pitch=13))]
+    once, k = clips["fire"], .38
+    quick = {name: [(round(key[0] * k, 4), *key[1:]) for key in rows] for name, rows in once["parts"].items()}
+    clips["fire-auto"] = dict(once, length=round(once["length"] * k, 4), parts=dict(quick, trigger=held), hands=dict(left=[(0, "support")], right=follow(held)),
+                              events=[(round(e[0] * k, 4), *e[1:]) for e in once["events"]])
+    return clips
+
+
 def karambit():
     """The knife whirls round the index finger on its ring; the other fingers open to let it pass."""
     AWAY = [(0, dict(OFFSCREEN))]
@@ -345,6 +398,6 @@ def mallet():
     return dict(fire=swing, draw=draw_, inspect=look)
 
 
-MOVES = {"mallet": mallet(), "karambit": karambit(), "desert-eagle": deagle(), "remington-870": r870(), "mp5": mp5(), "ak-47": ak47(), "m4a1-s": m4a1s()}
+MOVES = {"mallet": mallet(), "karambit": karambit(), "desert-eagle": deagle(), "glock-18": glock(), "remington-870": r870(), "mp5": mp5(), "ak-47": ak47(), "m4a1-s": m4a1s()}
 for name, moves in MOVES.items():
     moves.update(running(name, "support" if "reload" in moves else None))

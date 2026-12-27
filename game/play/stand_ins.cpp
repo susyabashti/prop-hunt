@@ -105,6 +105,15 @@ StandInWeapon make(Gunsmith& g, const char* which) {
         g.box(w, {0.007f, 0.012f, 0.012f}, {-0.008f, 0.099f, -0.035f}, g.steel, 0, 0.002f);
         g.box(w, {0.007f, 0.012f, 0.012f}, {0.008f, 0.099f, -0.035f}, g.steel, 0, 0.002f);
         w.muzzle = {0, 0.075f, 0.205f}, w.port = {-0.015f, 0.095f, 0.06f}, w.support = {0.018f, -0.035f, 0.01f}, w.sight = 0.107f;
+    } else if (id == "glock-18") {
+        g.box(w, {0.026f, 0.028f, 0.185f}, {0, 0.070f, 0.060f}, g.steel);
+        g.box(w, {0.028f, 0.022f, 0.14f}, {0, 0.045f, 0.060f}, g.polymer);
+        w.magazine = g.box(w, {0.024f, 0.11f, 0.032f}, {0, -0.020f, -0.020f}, g.steel, 22);
+        g.box(w, {0.032f, 0.10f, 0.045f}, {0, -0.012f, -0.016f}, g.polymer, 22, 0.01f);
+        g.box(w, {0.004f, 0.006f, 0.008f}, {0, 0.087f, 0.145f}, g.steel);
+        g.box(w, {0.006f, 0.008f, 0.010f}, {-0.006f, 0.087f, -0.028f}, g.steel, 0, 0.002f);
+        g.box(w, {0.006f, 0.008f, 0.010f}, {0.006f, 0.087f, -0.028f}, g.steel, 0, 0.002f);
+        w.muzzle = {0, 0.070f, 0.155f}, w.port = {-0.014f, 0.078f, 0.04f}, w.support = {0.016f, -0.03f, -0.01f}, w.sight = 0.095f;
     } else if (id == "karambit") {
         g.box(w, {0.020f, 0.035f, 0.10f}, {0, 0, 0}, g.polymer, 0, 0.009f);
         g.box(w, {0.006f, 0.034f, 0.06f}, {0, 0.006f, 0.075f}, g.bright, 18, 0.0025f);
