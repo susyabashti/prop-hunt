@@ -98,7 +98,7 @@ class Surroundings:
     def __init__(self, rig, gloves="work", points=900, clips=True):
         """clips: True for all the reloads together, or the name of one other clip."""
         from grips import weapon_surface
-        v, f, g, _ = weapon_surface(rig.name)
+        v, f, g, _ = weapon_surface(rig.name, closed=clips != "show")
         moves = [m for clip, m in MOVES[rig.name].items() if (clip == clips if isinstance(clips, str) else "reload" in clip)]
         moving = {p for m in moves for p in m.get("parts", {})}
         riding = {p: carrier for m in moves for carrier, riders in m.get("rides", {}).items() for p in riders if p not in moving}

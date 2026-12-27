@@ -634,6 +634,7 @@ class Weapon:
         self.marks = []      # shallow surface detail, see detail.py
         self.rides = {}      # groups that go along with another one when it moves
         self.opened = {}     # how far each group is moved away to see what is inside (mm)
+        self.stands = []     # (group, Part): the plain shapes that stand for what is tucked away, while hands are kept out of a closed weapon
 
     def add(self, zone, *parts, group="base", inside=False):
         assert zone in ZONES, zone

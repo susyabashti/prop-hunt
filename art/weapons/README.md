@@ -133,7 +133,7 @@ was made for. Each clip's `extras` give its `length` and its `events`: `shot`, `
 | `fire-last` | The shot that empties the M4A1-S or Desert Eagle and leaves it open |
 | `reload-start`, `reload-end` | The shotgun, before the first shell for the tube and after the last |
 | `reload-fast`, `reload-rush` | Two faster ways to reload in a fight, equally long, each with the same endings as `reload` |
-| `show` | The M4A1-S so far: it opens up for a look inside, in `roster/show.py` |
+| `show` | The M4A1-S and AK-47 so far: it opens up for a look inside, in `roster/show.py` |
 | `sprint`, `slide-down`, `slide`, `slide-up` | Running and sliding, every weapon. `sprint` and `slide` go round and round |
 | `sprint-raised` | The second way to run with a long gun, with the muzzle up. Round and round too |
 
