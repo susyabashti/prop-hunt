@@ -210,7 +210,8 @@ def mp5():
              hands=dict(left=[(0, "support"), (.03, "support"), (.12, near("support", None, 34, -44, -16)), (.26, near(M, M, 50, -8, 0)), *left], right=[(0, "grip"), (.16, "safe")]), events=[*events[:2], (.62, "magazine-drop"), *events[2:]]),
         1.61, [(1.70, dict(x=-54, y=66, z=-52, yaw=10, pitch=18, roll=-32)), (1.84, dict(x=-22, y=26, z=-28, yaw=4, pitch=9, roll=-13))],
         [(1.68, on("insert", M, off=(44, 4, 0), angles=LOOSENED)), (1.84, near("support", None, 38, -54, -16)), (1.97, "support")], 1.97)
-    return {**both(round_in, reload, 1.44), **fast.mp5(), "fire": shot, "draw": draw(.35), "inspect": inspect(far=-150, left=72, right=-130)}
+    return {**both(round_in, reload, 1.44), **fast.mp5(), "fire": shot, "draw": draw(.35), "inspect": inspect(far=-150, left=72, right=-130),
+            "show": show.mp5("mp5", sockets=dict(grip=(0, 105.9, -56.4), magazine=(0, 156.8, 95.8), carrier=(0, 229.7, 17.7), stock=(0, 189.8, -107.3)))}
 
 
 def r870():
@@ -320,7 +321,9 @@ def deagle():
     last = shot([*back, (.075, OPEN)], [], [(.075, "slide-lock")])
     look = inspect(far=-70, left=40, right=-86, drop=-14)
     look["hands"]["left"] = [(0, "support"), (.05, "support"), (.55, dict(OFFSCREEN), dict(arc=(-30, -20, 0), loose=.5)), (4.1, dict(OFFSCREEN)), (4.72, "support", dict(arc=(-40, 0, 0), loose=.8)), (5.0, "support")]
-    return {**both(round_in, empty, .55, slide=home, safety=home, hammer=[(0, dict(pitch=34))]), **fast.deagle(), "fire": once, "fire-last": last, "draw": draw(.28), "inspect": look}
+    return {**both(round_in, empty, .55, slide=home, safety=home, hammer=[(0, dict(pitch=34))]), **fast.deagle(), "fire": once, "fire-last": last, "draw": draw(.28), "inspect": look,
+            "show": show.deagle("desert-eagle", sockets=dict(grip=(0, 65.6, -82.0), barrel=(0, 138.1, 40.2), slide=(0, 142.6, -66.6), magazine=(0, 9.7, -78.5),
+                                                              eject=(-10, 151.3, -31.8), lever=(-15.9, 110.5, 5.2), pin=(15.9, 110.5, 5.2)))}
 
 
 def glock():
@@ -329,7 +332,8 @@ def glock():
     that stands up while the slide is held open, and a magazine that leans 22 degrees."""
     TRAVEL, LEAN, MIDDLE, BORE = .72, .40, (0, 63, -52), (0, 135, 96)
     clips = {}
-    source = {**deagle(), **fast.glock()}  # it has fast reloads of its own, three of them
+    # it has fast reloads of its own, three of them. A look inside goes by its own parts, so the Desert Eagle's is left out
+    source = {**{name: clip for name, clip in deagle().items() if name != "show"}, **fast.glock()}
     for name, clip in source.items():
         clip = gripped(copy.deepcopy(clip))
         parts = clip.get("parts", {})
@@ -441,7 +445,7 @@ def wider(clips, **more):
     return {name: dict(c, hands={side: eased([key(r) for r in rows]) for side, rows in c["hands"].items()}) if "hands" in c else c for name, c in clips.items()}
 
 
-MOVES = {"mallet": mallet(), "karambit": karambit(), "desert-eagle": {name: gripped(clip) for name, clip in deagle().items()}, "glock-18": glock(), "remington-870": r870(), "mp5": mp5(), "ak-47": ak47(), "m4a1-s": m4a1s(),
+MOVES = {"mallet": mallet(), "karambit": karambit(), "desert-eagle": {name: gripped(clip) if "reload" in name else clip for name, clip in deagle().items()}, "glock-18": glock(), "remington-870": r870(), "mp5": mp5(), "ak-47": ak47(), "m4a1-s": m4a1s(),
          # the same rifle underneath, so the same handling: its own magazine and trigger
          "radian-model-1": {**wider(m4a1s("radian-model-1", (0, 90, -42), (0, 138, -105)), support=(6, -20, -20), magazine=(20, -4, 6)),
                             **wider(fast.radian("radian-model-1", (0, 90, -42)), support=(6, -20, -20), magazine=(20, -4, 6)), **fire_modes()}}
