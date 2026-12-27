@@ -5,6 +5,7 @@ import numpy as np
 
 from kit import Weapon, lathe, mirror_z, pin, plate, skin
 from parts import Ref, button, cartridge, limb, screw, side_plate, trigger, turned
+from roster import deagle_inside as inside
 
 
 def deagle():
@@ -83,21 +84,32 @@ def deagle():
     lerp = lambda a, b, t: [(p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t) for p, q in zip(a, b)]
     ring = lambda x, h, g=0.0: [((x(y) if callable(x) else x), y - g * (1 if y > 0 else -1), max(0.0, z - g)) for z, y in h] + [((x(y) if callable(x) else x), y - g * (1 if y > 0 else -1), -max(0.0, z - g)) for z, y in h[-2:0:-1]]
     nose = lambda y, back=0.0: X(float(np.interp(128 - y / m.mm, [83, 122, 144, 178, 251], [1124, 1143, 1146, 1139, 1119]))) - back
-    rings = [ring(X(408), rnd), ring(X(636), rnd), ring(X(652), lerp(rnd, mid, .3)), ring(X(668), lerp(rnd, mid, .62)), ring(X(686), lerp(rnd, mid, .88)), ring(X(706), mid), ring(X(1043), mid), ring(X(1043) + .02, end),
+    face = X(518) + .05  # the back of the barrel lies against the front of the slide
+    rings = [ring(face, rnd), ring(X(636), rnd), ring(X(652), lerp(rnd, mid, .3)), ring(X(668), lerp(rnd, mid, .62)), ring(X(686), lerp(rnd, mid, .88)), ring(X(706), mid), ring(X(1043), mid), ring(X(1043) + .02, end),
              ring(lambda y: nose(y, .9), end), ring(lambda y: nose(y), end, .9)]
     bore = 6.4
+    behind = np.array([(y, z) for _, y, z in rings[0]])
+    behind = np.unwrap(np.arctan2(behind[:, 0], behind[:, 1]))
+    open_back = lambda r, x: [(x, r * math.sin(a), r * math.cos(a)) for a in behind]
     pts = np.array([(y, z) for _, y, z in ring(0.0, end, .9)])
     around = np.unwrap(np.arctan2(pts[:, 0], pts[:, 1]))
     circle = lambda r, back=None: [((nose(r * math.sin(a)) if back is None else X(1140) - back), r * math.sin(a), r * math.cos(a)) for a in around]
     rings += [circle(bore + .9), circle(bore, 1.2), circle(bore, 34)]
-    w.add("steel", skin(rings, 26))
+    w.add("steel", skin(inside.recess(open_back, face) + rings, 26), group="barrel")
     for i in range(8):  # slots of the sight rail
         w.mark("slot", "top", X(716 + i * 41), 0, 4.2, 9.4, depth=1.3, soft=.12)
     w.mark("line", 1, m((1046, 190), (1132, 190)), .7, depth=.35)
     w.mark("line", -1, m((1046, 190), (1132, 190)), .7, depth=.35)
     for s in (1, -1):
         w.mark("dot", s, X(1096), Y(197), 2.6, depth=.9, soft=.25)
-    w.add("dark", plate(m((1068, 86, .5), (1072, 75, 1), (1086, 73, 1.4), (1099, 84, .6)), -1.7, 1.7, .4))
+    w.add("dark", plate(m((1068, 86, .5), (1072, 75, 1), (1086, 73, 1.4), (1099, 84, .6)), -1.7, 1.7, .4), group="barrel")
+
+    # ---- what is seen once it is apart
+    inside.bolt(w, X(518))
+    inside.chambered(w, X(518))
+    inside.springs(w, X(518) + .5, X(1040))
+    inside.rails(w, X(170), X(1060))
+    inside.underside(w, X(170), X(512))
 
     # ---- frame
     beam = soft((49, 238, 4), (76, 214, 12), (156, 190, 2), (1086, 190, .8), (1070, 251, 3), (742, 258, 26), (672, 280, 26), (650, 300, 6), (610, 268, 8), (580, 254, 10), (512, 254, 14), (478, 286, 14), (466, 330, 4), (300, 330, 4), (222, 330, 6), (199, 302, 14), (166, 285, 12), (64, 283, 4))
@@ -110,12 +122,13 @@ def deagle():
     w.mark("text", 1, "FP 50417", X(374), Y(221), 3.6, depth=.3)
     w.add("dark", plate(m((150, 632, 1), (394, 632, 1), (394, 642, 1), (150, 642, 1)), -10.6, 10.6, .3))
     for s in (1, -1):
-        # barrel lock and magazine button
-        w.add("steel", side_plate(m((558, 198, 2), (628, 196, 2), (639, 206, 2), (639, 216, 2), (566, 216, 2)), W - .6, 3.4, s, .8, sink=1), group="lock")
+        # barrel lock and magazine button: the lever that turns is on the right, the pin that frees it on the left
+        lock = "lever" if s > 0 else "lock"
+        w.add("steel", side_plate(m((558, 198, 2), (628, 196, 2), (639, 206, 2), (639, 216, 2), (566, 216, 2)), W - .6, 3.4, s, .8, sink=1), group=lock)
         for i in range(3):
-            w.add("steel", side_plate(m((562, 200 + i * 5, .2), (632, 200 + i * 5, .2), (632, 202.6 + i * 5, .2), (562, 202.6 + i * 5, .2)), W + 2.6, .5, s, .2, sink=.4), group="lock")
-        w.add("steel", side_plate(soft((604, 214, 3), (650, 214, 6), (656, 226, 6), (636, 248, 9), (610, 250, 9), (600, 232, 6)), W - .6, 1.2, s, .5, sink=1), group="lock")
-        w.add("steel", button(X(619), Y(239), W + .6, 2.4, s, .8, .4), group="lock")
+            w.add("steel", side_plate(m((562, 200 + i * 5, .2), (632, 200 + i * 5, .2), (632, 202.6 + i * 5, .2), (562, 202.6 + i * 5, .2)), W + 2.6, .5, s, .2, sink=.4), group=lock)
+        w.add("steel", side_plate(soft((604, 214, 3), (650, 214, 6), (656, 226, 6), (636, 248, 9), (610, 250, 9), (600, 232, 6)), W - .6, 1.2, s, .5, sink=1), group=lock)
+        w.add("steel", button(X(619), Y(239), W + .6, 2.4, s, .8, .4), group=lock)
         w.add("steel", *screw(X(436), Y(321), W - .8, 2.9, s, 1.5, 0, .9), group="release")
         w.mark("slot", s, X(418), Y(318), 9.0, 3.4, depth=.6, soft=.2)
         w.mark("ring", s, X(480), Y(226), 1.7, depth=.25, width=.5)
@@ -143,5 +156,7 @@ def deagle():
         w.add("accent", br, group="rounds"); w.add("copper", bl, group="rounds")
 
     w.sockets = dict(grip=(X(268), Y(420), 0), support=(X(300), Y(430), 0), muzzle=(X(1146), 0, 0), eject=(X(470), Y(75), 10), magazine=(X(282), Y(645), 0), sight=(X(268), Y(56), 0),
-                     trigger=(X(494), Y(312), 0), slide=(X(330), Y(110), 0), hammer=(X(176), Y(186), 0))
+                     trigger=(X(494), Y(312), 0), slide=(X(330), Y(110), 0), hammer=(X(176), Y(186), 0),
+                     barrel=(X(760), 0, 0), lever=(X(619), Y(239), W), pin=(X(619), Y(239), -W))
+    w.opened = dict(barrel=(0, 500, 0), slide=(0, 900, 0), recoil=(0, 1300, 0), chambered=(0, 1700, 0))
     return w

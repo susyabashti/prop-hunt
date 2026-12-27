@@ -71,7 +71,7 @@ const Weapon kWeapons[] = {
      .aim_time = 0.18f, .aimed_view = 0.88f, .kick_up = 6, .pattern = kShotgunPattern, .settle = 5, .speed = 0.95f, .aimed_speed = 0.75f, .loudness = 1.3f},
     {.id = "desert-eagle", .name = "Desert Eagle", .kind = "Sidearm", .slot = WeaponSlot::kSidearm,
      .damage = 52, .far_damage = 36, .near = 14, .far = 35, .shots_per_minute = 260, .magazine = 7,
-     .reload = 1.6f, .reload_empty = 2.25f, .fast_reload = 1.1f, .fast_reload_empty = 1.6f, .draw = 0.28f,
+     .reload = 1.6f, .reload_empty = 2.25f, .fast_reload = 1.1f, .fast_reload_empty = 1.6f, .draw = 0.28f, .show = 9.86f,
      .hip_spread = 0.9f, .aimed_spread = 0.2f, .moving_spread = 1.0f, .shot_spread = 0.9f, .max_shot_spread = 2.2f,
      .aim_time = 0.13f, .aimed_view = 0.84f, .kick_up = 5.2f, .pattern = kDesertEaglePattern, .settle = 5, .speed = 1.07f, .aimed_speed = 0.85f, .loudness = 1.1f},
     {.id = "karambit", .name = "Karambit", .kind = "Knife", .slot = WeaponSlot::kMelee,

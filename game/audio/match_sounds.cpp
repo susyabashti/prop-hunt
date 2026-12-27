@@ -110,6 +110,7 @@ const Sounding& sounding(int weapon) {
                     race.empty = race.loaded;
                     add(race.empty, {{"slide-run", 0.74f}});
                 } else {
+                    s.show = {{"hurry", 0.06f}, {"magazine-release", 0.29f}, {"magazine-out", 0.46f}, {"grab", 0.51f}, {"pouch", 0.84f}, {"grab", 1.08f}, {"slide-back", 1.20f}, {"slide-home", 1.43f}, {"grab", 1.82f}, {"lock-turn", 1.98f}, {"grab", 2.44f}, {"barrel-off", 2.66f}, {"hurry", 3.08f}, {"hurry", 3.56f}, {"hurry", 3.84f}, {"grab", 4.14f}, {"slide-off", 4.30f}, {"hurry", 4.94f}, {"hurry", 5.26f}, {"slide-on", 6.09f}, {"grab", 6.40f}, {"barrel-on", 6.80f}, {"slap", 6.82f}, {"grab", 7.34f}, {"lock-turn", 7.48f}, {"slap", 7.56f}, {"pouch", 7.70f}, {"magazine-hook", 8.16f}, {"magazine-in", 8.28f}, {"grab", 8.62f}, {"slide-back", 8.76f}, {"slide-home", 8.91f}, {"hurry", 9.16f}, {"shoulder", 9.36f}};
                     fast.loaded = {{"hurry", 0.04f}, {"magazine-release", 0.08f}, {"magazine-out", 0.14f}, {"pouch", 0.395f, 0.4f}, {"magazine-hook", 0.595f, 0.5f}, {"magazine-in", 0.675f}, {"slap", 0.675f}};
                     fast.empty = rush.empty = fast.loaded;
                     add(fast.loaded, {{"grab", 0.92f}});
