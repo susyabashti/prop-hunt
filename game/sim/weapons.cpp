@@ -66,7 +66,7 @@ const Weapon kWeapons[] = {
      .aim_time = 0.2f, .aimed_view = 0.75f, .kick_up = 0.93f, .pattern = kAk47Pattern, .settle = 6.5f, .speed = 0.94f, .aimed_speed = 0.68f, .loudness = 1.2f},
     {.id = "remington-870", .name = "Remington 870", .kind = "Pump shotgun", .slot = WeaponSlot::kPrimary,
      .damage = 14, .far_damage = 4, .near = 7, .far = 20, .range = 40, .pellets = 9, .shots_per_minute = 68, .magazine = 6,
-     .reload = 0.55f, .reload_empty = 1.1f, .one_at_a_time = true, .reload_start = 0.35f, .fast_reload = 0.4f, .fast_reload_empty = 0.85f, .fast_reload_start = 0.25f, .draw = 0.5f,
+     .reload = 0.55f, .reload_empty = 1.1f, .one_at_a_time = true, .reload_start = 0.35f, .fast_reload = 0.4f, .fast_reload_empty = 0.85f, .fast_reload_start = 0.25f, .draw = 0.5f, .show = 11.20f,
      .hip_spread = 3.6f, .aimed_spread = 2.8f, .moving_spread = 0.4f, .air_spread = 1.5f,
      .aim_time = 0.18f, .aimed_view = 0.88f, .kick_up = 6, .pattern = kShotgunPattern, .settle = 5, .speed = 0.95f, .aimed_speed = 0.75f, .loudness = 1.3f},
     {.id = "desert-eagle", .name = "Desert Eagle", .kind = "Sidearm", .slot = WeaponSlot::kSidearm,

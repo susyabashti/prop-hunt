@@ -281,7 +281,8 @@ def r870():
                    right=[(0, "grip"), (.14, "safe"), (1.00, "safe"), (1.10, "grip")]),
         events=[(.17, "pump-back"), (.46, "pouch", .6), (.82, "shell-chamber"), (1.08, "pump-home"), (1.10, "ready"), (1.22, "shoulder", .5)])
     start, one, done = shells(TILT)
-    return {"reload-start": start, "reload": one, "reload-end": done, "reload-empty": first, **fast.r870(shells, first), "fire": shot, "draw": draw(.50), "inspect": inspect(far=-170, left=66, right=-140)}
+    return {"reload-start": start, "reload": one, "reload-end": done, "reload-empty": first, **fast.r870(shells, first), "fire": shot, "draw": draw(.50), "inspect": inspect(far=-170, left=66, right=-140),
+            "show": show.r870("remington-870", sockets=dict(grip=(0, 124.4, -194.1), shell=(0, 129.2, 56.8), barrel=(0, 158.8, 354.6), cap=(0, 129.2, 293.9), pump=(0, 130.8, 192.2)))}
 
 
 def deagle():
