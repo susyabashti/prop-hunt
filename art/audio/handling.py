@@ -68,6 +68,15 @@ MOVES = {
         "bolt-home": [(SWEDISH + "3", 0.690, 0.717, 0.930), (SWEDISH + "3", 2.380, 2.408, 2.610)],
         "dry": [(WALTHER + "18", 0.560, 0.592, 0.700)],
         "switch": [(SWEDISH + "4", 1.070, 1.084, 1.200)],
+        # The show inspection. The pin and the stock are heard as the stock of the recorded AR-15, which slides and clicks;
+        # the bolt group as the bolt of the Swedish K, and its spring as the one of the AK-47.
+        "pin-out": [(AR + "18", 3.420, 3.507, 3.640), (AR + "17", 0.560, 0.648, 0.800)],
+        "pin-in": [(AR + "18", 0.360, 0.503, 0.660), (AR + "17", 10.560, 10.655, 10.800)],
+        "stock-off": [(AR + "17", 2.150, 2.285, 2.460), (AR + "18", 1.710, 1.852, 2.020)],
+        "stock-on": [(AR + "17", 12.640, 12.775, 12.960), (AR + "17", 11.640, 11.765, 11.950)],
+        "carrier-out": [(SWEDISH + "2", 0.660, 0.941, 1.070), (SWEDISH + "2", 4.720, 4.943, 5.110)],
+        "spring-out": [(AK + "14", 0.495, 0.567, 0.660), (AK + "2", 0.480, 0.559, 0.660)],
+        "carrier-in": [(SWEDISH + "3", 0.690, 0.717, 0.930), (SWEDISH + "3", 2.380, 2.408, 2.610)],
     },
     "remington-870": {
         "pump-back": [(DALY + "2", 0.855, 1.012, 1.150), (DALY + "0", 1.300, 1.470, 1.620), (DALY + "6", 1.200, 1.351, 1.470)],
@@ -116,7 +125,8 @@ TITLES = {
     "selector": "lever for single shots or full auto",
     "pin-out": "pin drawn out", "pin-in": "pin pushed home", "hinge-open": "swung open", "hinge-shut": "snapped shut",
     "catch": "cover catch pushed", "cover-off": "cover torn off", "cover-on": "cover slapped on", "spring-out": "recoil spring pulled out",
-    "spring-in": "recoil spring pushed in", "carrier-out": "bolt carrier torn out", "carrier-in": "bolt carrier rammed home"}
+    "spring-in": "recoil spring pushed in", "carrier-out": "bolt carrier torn out", "carrier-in": "bolt carrier rammed home",
+    "stock-off": "stock ripped off", "stock-on": "stock driven home"}
 QUIET = {"dry": -23, "catch": -20, "spring-out": -19, "spring-in": -19, "magazine-release": -23, "magazine-hook": -23, "magazine-tug": -26, "magazine-out": -21, "shell-port": -25, "shell-in": -21, "shell-chamber": -21, "selector": -21}
 # The bolt or slide that slams shut ends every reload, so it is the loudest thing in it.
 SHUTS = {("m4a1-s", "bolt-home"), ("m4a1-s", "hinge-shut"), ("mp5", "bolt-home"), ("ak-47", "bolt-home"), ("desert-eagle", "slide-home"), ("glock-18", "slide-home")}
@@ -132,7 +142,7 @@ RUNS = {
 # In the show inspection nothing is placed either: a hand strikes the pin through, and the rifle is torn open.
 STRUCK = {"pin-out": -16, "pin-in": -16, "hinge-open": -15}
 # Big parts torn out and rammed home: as heavy as a bolt that shuts, and the hand's own blow is a sound of its own.
-TORN = {"cover-off": -16, "cover-on": -15, "carrier-out": -16, "carrier-in": -15}
+TORN = {"cover-off": -16, "cover-on": -15, "carrier-out": -16, "carrier-in": -15, "stock-off": -16, "stock-on": -15}
 RUN = 0.10                                          # From the click to the slam. A real one takes half of that, too short for an ear to follow.
 THRICE = ("pump-back", "pump-home", "shell-in")      # Heard so often that two variants would be noticed.
 

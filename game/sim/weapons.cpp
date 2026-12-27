@@ -44,7 +44,7 @@ const float2 kDesertEaglePattern[] = {{5.2f, 0.40f}, {5.5f, -0.20f}, {4.9f, 0.70
 const Weapon kWeapons[] = {
     {.id = "mp5", .name = "MP5", .kind = "Compact SMG", .slot = WeaponSlot::kPrimary,
      .damage = 19, .far_damage = 12, .near = 12, .far = 30, .shots_per_minute = 780, .automatic = true, .magazine = 30,
-     .reload = 2.15f, .reload_empty = 3.1f, .fast_reload = 1.5f, .fast_reload_empty = 2.2f, .draw = 0.35f,
+     .reload = 2.15f, .reload_empty = 3.1f, .fast_reload = 1.5f, .fast_reload_empty = 2.2f, .draw = 0.35f, .show = 10.10f,
      .hip_spread = 1.3f, .aimed_spread = 0.45f, .moving_spread = 0.8f, .shot_spread = 0.12f, .max_shot_spread = 1.1f,
      .aim_time = 0.13f, .aimed_view = 0.86f, .kick_up = 0.38f, .pattern = kMp5Pattern, .settle = 9, .speed = 1.0f, .aimed_speed = 0.85f},
     {.id = "m4a1-s", .name = "M4A1-S", .kind = "Tactical carbine", .slot = WeaponSlot::kPrimary,

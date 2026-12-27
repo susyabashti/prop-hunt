@@ -192,7 +192,8 @@ def mp5():
              hands=dict(left=[(0, "support"), (.03, "support"), (.12, near("support", None, 34, -44, -16)), (.26, near(M, M, 50, -8, 0)), *left], right=[(0, "grip"), (.16, "safe")]), events=[*events[:2], (.62, "magazine-drop"), *events[2:]]),
         1.61, [(1.70, dict(x=-54, y=66, z=-52, yaw=10, pitch=18, roll=-32)), (1.84, dict(x=-22, y=26, z=-28, yaw=4, pitch=9, roll=-13))],
         [(1.68, near("insert", M, 44, 4, 0)), (1.84, near("support", None, 38, -54, -16)), (1.97, "support")], 1.97)
-    return {**both(round_in, reload, 1.44), **fast.mp5(), "fire": shot, "draw": draw(.35), "inspect": inspect(far=-150, left=72, right=-130)}
+    return {**both(round_in, reload, 1.44), **fast.mp5(), "fire": shot, "draw": draw(.35), "inspect": inspect(far=-150, left=72, right=-130),
+            "show": show.mp5("mp5", sockets=dict(grip=(0, 105.9, -56.4), magazine=(0, 156.8, 95.8), carrier=(0, 229.7, 17.7), stock=(0, 189.8, -107.3)))}
 
 
 def r870():
