@@ -213,6 +213,7 @@ bool find_lane(const Solids& solids, const Map& map, float long_enough, Lane& be
 float lane_for(const std::string& moves) { return moves == "slide-crouch" ? 20 : moves == "slide-kneel" ? 17.5f : 16.5f; }
 
 constexpr float kReloads = 2.2f;  // Seconds into a film about that.
+constexpr float kLooksAtIt = 0.6f;
 
 // Seconds that it lasts.
 float length_of(const std::string& moves) {
@@ -230,6 +231,8 @@ int reload_of(const std::string& moves) {
     return 0;
 }
 float length_of(const Film& film) {
+    if (film.moves == "inspect") return kLooksAtIt + 4.6f;
+    if (film.moves == "show") return kLooksAtIt + weapon_table()[size_t(film.weapon)].show + 0.8f;
     if (!film.moves.starts_with("reload") || film.moves == "reload-look") return length_of(film.moves);
     const Weapon& w = weapon_table()[size_t(film.weapon)];
     const bool fast = reload_of(film.moves) > 0, empty = film.moves.ends_with("-empty");
@@ -271,6 +274,11 @@ Cue cue(const std::string& moves, float seconds) {
         if (during(0.1f, 1.6f)) c.held |= kAim;
         tap(0.4f, kFire), tap(1.3f, kFire), tap(kReloads, kReload);
         if (moves == "reload-look") c.down = radians(80) * smoothstep(1.5f, 2.1f, seconds) + radians(3) * smoothstep(5.2f, 5.6f, seconds);  // At the old magazine.
+        return c;
+    }
+    if (moves == "inspect" || moves == "show") {  // The second press opens the weapon up.
+        tap(kLooksAtIt, kInspect);
+        if (moves == "show") tap(kLooksAtIt + 0.2f, kInspect);
         return c;
     }
     const float whole = length_of(moves);
