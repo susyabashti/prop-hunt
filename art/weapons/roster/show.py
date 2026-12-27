@@ -293,6 +293,139 @@ def ak(name, sockets, chamber=46):
                 hands=dict(left=left_hand, right=right_hand), events=sorted(events, key=lambda e: e[0]))
 
 
+# ---- the Remington 870: the cap spins off, the barrel comes out, and the bare bolt is slammed to and fro
+
+def r870(name, sockets):
+    """An 870 taken down by someone who has done it a thousand times. The pump is ripped back and the shell flies. The cap is
+    spun off the magazine tube, the barrel is pulled out of the receiver and held up to the light. A thumb presses the shell latch
+    and the fore-end rips forward off the tube with its bars and the bolt, to be turned over in the hand. Back on it goes, in goes
+    the barrel, on goes the cap, a shell is thrown into the open port and the gun is shut."""
+    grip = sockets["grip"]
+    half = math.tan(math.radians(VIEW[name]["fov"] / 2))
+    view = lambda x, y, away: (x * half * away, y * half * away, -away)
+    at = lambda x, y, z=0: (-z, y + 158.8, x - 489.6)  # from the millimetres of roster/r870.py
+    see = lambda spot, x, y, away, barrel, top, last=None: aim(name, grip, spot, x, y, away, **facing(name, barrel, top, last))
+
+    def rolled(top, barrel, degrees):
+        """The top of a part once it has rolled about its barrel by so many degrees."""
+        b = np.array(barrel, float) / np.linalg.norm(barrel)
+        return tuple(Rotation.from_rotvec(b * degrees, degrees=True).apply(top))
+
+    # How the gun and the parts are held. Where the left hand holds something up, the way it points is chosen so that the
+    # wrist stays straight: muzzle up for the gun, muzzle to the right for what has come off it.
+    UP, UPTOP = (-.35, .86, -.35), (.34, .47, .82)
+    left = see(at(470, -20), .06, .0, 470, (-.72, .34, -.60), (.40, .91, .12))  # the left flank, muzzle up
+    rack = see(at(470, -10), .12, -.04, 440, (-.78, .22, -.58), (-.42, .80, .42), left)  # rolled over, so that the shell is seen to fly
+    port = see(at(455, 0), .06, -.08, 360, (-.55, .74, -.38), (-.83, -.55, .10), rack)  # the open side towards the eye
+    front = see(at(760, -30), -.10, -.08, 345, (-.62, .40, -.68), (.14, .92, .37), left)  # the far end brought in, for the cap
+    stripped = see(at(520, -20), .32, -.46, 420, (-.22, .50, -.84), (.10, .86, .50), front)  # low and ahead, under the barrel
+    action = see(at(560, -20), .30, -.82, 500, (-.55, .76, -.35), UPTOP, stripped)  # muzzle up: the fore-end leaves upwards
+    level = see(at(640, -10), .02, -.24, 390, (-.80, .12, -.58), (-.20, .90, .45), action)  # laid flat, to run the barrel on
+    slam = see(at(520, -10), .02, -.14, 380, (-.55, .74, -.38), (.17, .55, .82), port)  # to drive the fore-end home
+    PORT = port
+
+    PULL, FLY, TURNED, CAP, SPUN, OFF, AWAY = .62, .70, 1.16, 1.66, 2.14, 2.22, 2.42
+    GRAB, DRAW, OUT, SHOWN, ROLL, ROLL2, GONE = 2.74, 2.82, 2.98, 3.38, 3.74, 4.08, 4.28
+    SLIDE, CLEAR, HELDUP, TWIST, TURNBACK, LINEUP, HOMEA, OPENED = 4.72, 4.98, 5.34, 5.86, 6.36, 6.60, 6.76, 6.98
+    FETCH, LINE, SEATED, POCKET, CAPPED, SCREW, TIGHT = 7.26, 7.54, 7.74, 7.88, 8.12, 8.16, 8.64
+    UPSHELL, PRESENT, TOSS, IN, SHUT, END = 9.00, 9.32, 9.62, 9.74, 10.22, 11.00
+    weapon = [*thrown(0, .30, REST, left)[:-2],
+              *thrown(PULL - .2, PULL - .03, left, rack)[:-2], (PULL, rack), (PULL + .08, lean(rack, z=18, pitch=5, roll=6)), (PULL + .2, lean(rack, z=-6, pitch=-2)),
+              *thrown(FLY + .18, TURNED, rack, port)[:-1], (TURNED + .2, lean(port, roll=7, y=4)),
+              *thrown(TURNED + .22, CAP - .1, port, front)[:-1], (SPUN, lean(front, roll=-3)), (OFF, lean(front, z=-8)),
+              (GRAB - .06, front), (DRAW, lean(front, pitch=2)), (OUT + .03, lean(front, z=-46, pitch=-4, roll=5)),
+              *thrown(OUT + .05, SHOWN - .02, front, stripped)[:-1], (ROLL, lean(stripped, y=8, roll=5)), (ROLL2, lean(stripped, roll=-4)), (GONE, stripped),
+              *thrown(GONE + .06, SLIDE - .04, stripped, action)[:-2], (SLIDE, action), (CLEAR, lean(action, z=-34, pitch=-4, roll=6)), (CLEAR + .16, lean(action, z=6, pitch=2)), (HELDUP, action),
+              (TWIST, lean(action, roll=10, y=8)), (TURNBACK, lean(action, roll=-6)), (LINEUP, lean(action, y=4)), (HOMEA + .02, lean(action, z=-30, y=-10, pitch=-6, roll=5)), (HOMEA + .12, lean(action, z=8, pitch=2)),
+              (OPENED, lean(action, z=16, pitch=5, roll=-5)), (OPENED + .06, action),
+              *thrown(OPENED + .08, FETCH + .04, action, level)[:-2], (LINE, lean(level, y=4)), (SEATED + .02, lean(level, y=-30, pitch=-5, roll=4)), (SEATED + .13, lean(level, y=6, pitch=2)), (SEATED + .2, level),
+              *thrown(SEATED + .22, SCREW - .1, level, front)[:-2], (SCREW, front), (TIGHT, lean(front, roll=4)), (TIGHT + .04, front),
+              *thrown(TIGHT + .06, PRESENT - .06, front, PORT)[:-1], (TOSS, lean(PORT, roll=-4)), (IN + .02, lean(PORT, y=-14, pitch=-4, roll=6)), (IN + .1, lean(PORT, y=4, roll=-3)),
+              *thrown(IN + .12, SHUT - .14, PORT, slam)[:-2], (SHUT - .1, slam), (SHUT + .03, lean(slam, z=-60, y=-30, pitch=-13, roll=11)), (SHUT + .14, lean(slam, z=22, y=10, pitch=6, roll=-6)), (SHUT + .26, slam),
+              *thrown(SHUT + .3, END - .1, slam, REST, over=.05)[:-1], (END + .2, REST)]
+    length = END + .2
+    carried = Carried(name, grip, weapon, length)
+    keys = lambda about, stops: carried.path(about, stops)
+    shown = lambda x, y, away, barrel, top: (view(x, y, away), barrel, top)
+
+    # the pump and the bolt behind it. Ripped open for the shell, then off the front together and back, and open again for the last one.
+    OPEN = dict(z=-86)
+    R, FLAT = (.97, .15, -.15), (.01, -.74, -.67)
+    pump = keys(sockets["pump"], [(0, {}), (PULL - .01, {}), (PULL + .09, OPEN, "in"), (SLIDE, OPEN), (CLEAR, dict(z=322), "in"), (CLEAR + .08, dict(z=350), "out"), (CLEAR + .18, dict(y=44, z=372)),
+                                  (HELDUP, shown(.02, .22, 420, R, FLAT), "out"), (TWIST - .2, shown(.02, .23, 415, R, FLAT)),
+                                  (TWIST, shown(.02, .30, 400, (.93, .36, .06), rolled(FLAT, R, 34))), (TWIST + .14, shown(.02, .29, 402, (.93, .36, .06), rolled(FLAT, R, 34))),
+                                  (TURNBACK, shown(-.02, .18, 440, (.90, .12, -.40), rolled(FLAT, R, -26))), (LINEUP - .09, dict(y=42, z=372)), (LINEUP, dict(z=345), "out"), (HOMEA, {}, "in"),
+                                  (OPENED - .11, {}), (OPENED, OPEN, "in"), (SHUT - .1, OPEN), (SHUT, {}, "in"), (length, {})])
+    LOCKED = dict(y=-9, z=36)  # the bolt drops and stops short of the bars: given as it rides on the pump
+    bolt = [(0, {}), (PULL - .01, {}), (PULL + .09, LOCKED), (SLIDE, LOCKED), (SLIDE + .14, dict(y=0, z=0)), (OPENED - .11, {}), (OPENED, LOCKED), (SHUT - .1, LOCKED), (SHUT, dict(y=0, z=0)), (length, {})]
+    lifter = [(0, {}), (PULL + .03, {}), (PULL + .12, dict(pitch=-9)), (PULL + .26, {}), (length, {})]
+
+    # the shell: from the chamber out of the side; a new one from the belt, held up beside the open port and thrown in
+    CHAMBER = dict(x=0, y=29.6, z=-22.4)
+    BACKED = dict(x=0, y=29.6, z=-68)
+    BESIDE, IN_PORT = dict(x=-29, y=29.4, z=-88), dict(x=0, y=29.4, z=-88)
+    SHOWNUP = dict(x=-150, y=34, z=-92)
+    spent = sockets["shell"]
+    waist = (view(-.9, -2.1, 320), (-.5, .2, -.84), (.1, .98, .1))
+    out = keys(spent, [(0, {}), (.2, {}), (.22, CHAMBER), (PULL - .01, CHAMBER), (FLY, BACKED, "in"), (FLY + .03, dict(x=-24, y=34, z=-70)),
+                       (FLY + .16, (view(.30, .42, 330), (.2, .7, -.7), (.9, -.3, -.3)), "out"), (FLY + .32, (view(.86, .50, 320), (.9, -.3, -.3), (.2, .2, .96))),
+                       (FLY + .55, (view(1.9, -.3, 300), (-.3, -.9, .3), (.9, -.3, .1)), "in"), (FLY + .58, dict(y=-4000)), (UPSHELL - .02, dict(y=-4000)), (UPSHELL, waist),
+                       (PRESENT, SHOWNUP, "out"), (TOSS - .06, dict(SHOWNUP, x=-158)), (TOSS + .06, BESIDE, "in"), (IN, IN_PORT), (IN + .06, IN_PORT), (SHUT - .1, IN_PORT), (SHUT, dict(IN_PORT, z=-20), "in"), (SHUT + .01, {}), (length, {})])
+
+    # the cap: closed in the fist and spun off with three hard turns of the wrist, pocketed; later spun on again
+    cap_at = sockets["cap"]
+    pocket = (view(-1.5, -2.3, 330), (-.3, .2, -.93), (-.1, .97, .1))
+    turns = lambda n, z: dict(x=0, y=0, z=z, yaw=0, pitch=0, roll=n * 360.0)
+    cap = [(0, {}), (CAP, turns(0, 0)), (CAP + .10, turns(1, 4)), (CAP + .16, turns(1, 4)), (CAP + .26, turns(2, 9)), (CAP + .32, turns(2, 9)), (CAP + .42, turns(3, 14)), (SPUN, turns(3, 14))]
+    away = keys(cap_at, [(0, dict(z=14)), (SPUN + .02, dict(z=14)), (OFF, dict(z=30), "in"), (OFF + .07, dict(y=-34, z=50)), (AWAY, pocket, "in"),
+                         (POCKET, pocket), (CAPPED - .08, dict(y=-34, z=52), "out"), (CAPPED, dict(z=18)), (SCREW, dict(z=14)), (length, dict(z=14))])
+    on_again = [(SCREW, turns(3, 14)), (SCREW + .10, turns(2, 9)), (SCREW + .16, turns(2, 9)), (SCREW + .26, turns(1, 4)), (SCREW + .32, turns(1, 4)), (SCREW + .42, turns(0, 0)), (length, turns(0, 0))]
+    cap = cap + [(t, k) for t, k in away if SPUN < t < SCREW] + on_again
+
+    # the barrel: straight out of the receiver, flipped into the light, turned over, taken aside; later dropped on and driven home
+    B, TOP = (.95, .25, -.15), (.10, -.75, -.65)
+    aside = (view(-2.7, -1.7, 420), (.9, .3, -.3), TOP)
+    ready = (view(-2.2, -1.9, 420), (-.80, .12, -.58), (-.20, .90, .45))  # out of view, turned the way it will go on
+    barrel = keys(sockets["barrel"], [(0, {}), (DRAW - .02, {}), (OUT, dict(z=96), "in"), (OUT + .08, dict(y=64, z=135), "out"),
+                                      (SHOWN, shown(.06, .20, 440, B, TOP), "out"), (ROLL - .16, shown(.06, .20, 438, B, TOP)),
+                                      (ROLL, shown(.06, .30, 400, (.86, .50, .08), rolled(TOP, B, 36))), (ROLL + .12, shown(.06, .29, 402, (.86, .50, .08), rolled(TOP, B, 36))),
+                                      (ROLL2, shown(.02, .14, 430, (.95, .02, -.32), rolled(TOP, B, -30))), (GONE - .06, shown(.02, .15, 430, (.95, .06, -.30), rolled(TOP, B, -28))),
+                                      (GONE + .08, shown(-1.1, .20, 430, B, TOP), "in"), (GONE + .24, aside), (FETCH - .22, ready), (FETCH, ready), (LINE - .09, dict(y=60, z=170), "out"), (LINE, dict(y=24, z=128)), (LINE + .1, dict(z=92)), (SEATED, {}, "in"), (length, {})])
+
+    claw = lambda hold, part, *by, **k: dict(hold=hold, on=part, off=by, fingers_like="claw", **k)
+    hook = lambda hold, part, *by, **k: dict(hold=hold, on=part, off=by, fingers_like="hook", **k)
+    PUMP, HIT = on("support", "pump"), dict(ease="in")
+    held = lambda **k: on("cap", "_wrist", off=(0, 0, 10), **k)  # "_wrist" turns about the axis of the cap and takes the hand along
+    flick = lambda t0: [(t0, -55), (t0 + .10, 4), (t0 + .16, -55), (t0 + .26, 4), (t0 + .32, -55), (t0 + .42, 4)]
+    wrist = [(t, dict(roll=r)) for t, r in [(0, 0), (CAP - .08, -55), *flick(CAP)[1:], (SPUN, 0), (SCREW - .1, -55), *flick(SCREW)[1:], (TIGHT + .02, 0), (length, 0)]]
+    left_hand = [(0, PUMP), (FLY + .5, PUMP), (TURNED + .2, PUMP),
+                 (CAP - .18, claw("cap", "cap", 10, -44, 20), dict(arc=(-20, -20, 0))), (CAP - .02, held(), HIT), (SPUN - .01, held()), (SPUN, on("cap", "cap")),
+                 (OFF + .07, on("cap", "cap")), (AWAY, on("cap", "cap")), *let_go(AWAY + .004, "cap", "cap"),
+                 (GRAB - .14, hook("barrel", "barrel", 30, -60, -20, when=GRAB)), (GRAB, on("barrel", "barrel"), dict(ease="out")),
+                 (GONE + .2, on("barrel", "barrel")), *let_go(GONE + .21, "barrel", "barrel"),
+                 (SLIDE - .03, PUMP, HIT), (OPENED + .03, PUMP),
+                 (FETCH - .1, on("barrel", "barrel", when=FETCH - .1), dict(arc=(-40, -90, -20))), (FETCH - .096, on("barrel", "barrel")), (SEATED + .04, on("barrel", "barrel")), *let_go(SEATED + .06, "barrel", "barrel"),
+                 (SEATED + .12, hook("barrel", "barrel", 30, -60, -30, when=SEATED + .06)),
+                 (POCKET - .02, claw("cap", "cap", 10, -44, 20)), (POCKET + .06, on("cap", "cap", when=POCKET + .06)), (POCKET + .064, on("cap", "cap")), (CAPPED, on("cap", "cap")),
+                 (SCREW - .02, held()), (TIGHT + .02, held()),
+                 (UPSHELL - .02, on("load", "shell", when=UPSHELL)), (UPSHELL, on("load", "shell")), (TOSS - .05, on("load", "shell")), (TOSS - .046, on("load", "shell", when=TOSS - .05)),
+                 (TOSS + .03, on("load", "shell", off=(20, 0, 0), when=TOSS - .05), HIT), (TOSS + .16, claw("load", "shell", -70, -30, -20, when=TOSS - .05)), (SHUT - .2, claw("support", "pump", 14, -46, -10), dict(arc=(-90, -90, -30))), (SHUT - .11, PUMP, HIT), (length, PUMP)]
+    right_hand = [(0, "grip"), (.10, "safe"), (SHUT + .3, "safe"), (SHUT + .5, "grip"), (length, "grip")]
+    far = dict(x=-40, y=-150, z=50)
+    elbow = [(0, {}), (CAP - .3, {}), (CAP, far), (GONE + .1, far), (SLIDE, far), (SEATED + .06, far), (SCREW, far), (TIGHT, far), (UPSHELL, far), (TOSS, far), (SHUT - .14, {}), (length, {})]
+    elbow = [(t, {"x": 0, "y": 0, "z": 0, **k}) for t, k in elbow]
+    events = [(.06, "hurry", 1), (PULL + .05, "pump-back", 1), (FLY + .02, "shell-port", .8), (TURNED, "hurry", .7), (CAP - .02, "grab", .8), (CAP + .02, "cap-off", 1), (AWAY - .1, "pouch", .5),
+              (GRAB, "grab", 1), (DRAW + .06, "barrel-off", 1), (SHOWN - .2, "hurry", .7), (ROLL - .1, "hurry", .6), (ROLL2 - .14, "hurry", .6), (GONE + .02, "hurry", 1),
+              (SLIDE - .06, "latch", 1), (SLIDE - .02, "grab", 1), (CLEAR - .06, "action-off", 1), (HELDUP + .1, "hurry", .6), (TWIST - .12, "hurry", .7), (HOMEA - .06, "action-on", 1), (OPENED - .02, "pump-back", .9),
+              (FETCH, "grab", .8), (SEATED - .02, "barrel-on", 1), (POCKET, "pouch", .5), (SCREW + .02, "cap-on", 1), (UPSHELL - .06, "pouch", .6),
+              (IN - .02, "shell-chamber", 1), (SHUT, "pump-home", 1), (SHUT, "slap", .7), (END - .3, "shoulder", 1), (END, "ready")]
+    return dict(length=length, swings=5.2, hard=2.2, weapon=weapon, elbows=dict(left=elbow),
+                about=dict(shell="shell", barrel="barrel", cap="cap", pump="pump", _wrist="cap", lifter=(0, 122, -92)),
+                rides=dict(pump=["bolt"]),
+                parts=dict(pump=pump, bolt=bolt, lifter=lifter, shell=out, cap=cap, barrel=barrel, _wrist=wrist),
+                hands=dict(left=left_hand, right=right_hand), events=sorted(events, key=lambda e: e[0]))
+
+
 def mp5(name, sockets):
     """An MP5 stripped by someone who knows it cold. The magazine is torn out, the handle ripped back so that the round flies,
     and let go. The pin is yanked, the stock ripped off the back. The handle is ripped back once more, the muzzle flicks up and
