@@ -256,5 +256,6 @@ names stay is settled before the game is sold, so keep the name in `kWeapons` an
 | Two copies of the sources, one old | One worktree. Clips are baked from what is committed |
 | The first show inspection was handled with care, like something in a shop window | Rough, fast, with the whole hand: see "The show inspection" |
 | Questions about a look without a picture | A film or picture with every question |
+| A part taken off the gun passed through its wall or through an arm | Measure every loose part against the gun, the other parts and both arms. `clear.py` only looks at hands |
 
 If the same check fails three times in a row, stop turning numbers. Look at the picture, go back to the reference, or ask.
