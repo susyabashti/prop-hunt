@@ -151,7 +151,8 @@ version of the same moves. Start from it, and make it like this:
    What does not open, such as the karambit, is spun and tossed instead.
 2. **Give the model its inside**: what is seen once it is open, with `inside=True`, and the open places in `w.opened`, or they are
    baked black. Walls need a thickness everywhere. `armory-models` counts every hole. `roster/ar15.py` has the parts of an AR-15,
-   `roster/ak47_inside.py` those of an AK-47.
+   `roster/ak47_inside.py` those of an AK-47, `roster/mp5_inside.py` those of an MP5.
+   An end that opens (the back of the MP5's receiver) gets its face back as part of what comes off, or `armory-models` finds holes.
    Changing a model moves the hands in every clip that keeps out of its way. So that reloads stay as they were, mark what
    only the show sees as `tucked` and give the plain shapes it replaces in `w.stands`: `clear.py` uses those for all
    other clips. Watch the triangles: at most 90,000 with gloves and arms (`armory-models`).
@@ -258,5 +259,6 @@ names stay is settled before the game is sold, so keep the name in `kWeapons` an
 | Two copies of the sources, one old | One worktree. Clips are baked from what is committed |
 | The first show inspection was handled with care, like something in a shop window | Rough, fast, with the whole hand: see "The show inspection" |
 | Questions about a look without a picture | A film or picture with every question |
+| A part taken off the gun passed through its wall or through an arm | Measure every loose part against the gun, the other parts and both arms. `clear.py` only looks at hands |
 
 If the same check fails three times in a row, stop turning numbers. Look at the picture, go back to the reference, or ask.

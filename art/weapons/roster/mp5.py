@@ -5,6 +5,8 @@ import numpy as np
 
 from kit import Weapon, band, lathe, plate, rod, skin, tube
 from parts import Ref, across, button, cartridge, column, limb, rivet, screw, side_plate, trigger, turned
+from roster import mp5_inside as inside
+from roster.ak47_inside import hidden
 
 
 def mp5():
@@ -48,7 +50,10 @@ def mp5():
     rings.append(section(p1 + e))
     for x, k in ((1858, 0), (1863, .55), (1872, .9), (1886, 1), (2082, 1), (2092, .98)):
         rings.append(section(X(x), k))
-    w.add("body", skin(rings, 30))
+    w.add("body", skin(rings, 30, caps=(False, True)))
+    inside.lining(w, rings, CY, p0 - 1)
+    # the face of the end cap, the very outline of the receiver: it shuts the tube for as long as the stock is on
+    w.add("body", skin([[(x - .8, y, z) for x, y, z in rings[0]], rings[0]], 30), group="stock")
     w.add("body", rod(X(2084), X(2099), CY + 2.4, 10.2, 0, 1.4))
     # bottom of the sheet, weld line and pressed details
     w.add("body", plate(m((1196, 436, 1), (1880, 436, 1), (1880, 446, 1), (1196, 446, 1)), -14.4, 14.4, .4))
@@ -66,10 +71,14 @@ def mp5():
             w.mark("dot", s, X(x), Y(317), 1.5, depth=.25)
     w.mark("line", "top", [(X(1230), 0), (X(2080), 0)], .5, depth=.14, soft=.4)
     # the bolt head and carrier behind the port, with a case-hardened colour of their own
-    w.add("bright", lathe([(p0 - 60, 0), (p0 - 60, 12.2, .5), (p1 - 13, 12.2, .8), (p1 - 12.6, 9.4, .4), (p1 + 6, 9.4, .4), (p1 + 6, 0)], (0, 22.4, 0)), group="bolt")
+    w.add("bright", lathe([(p0, 0), (p0, 12.2, .5), (p1 - 13, 12.2, .8), (p1 - 12.6, 9.4, .4), (p1 + 6, 9.4, .4), (p1 + 6, 0)], (0, 22.4, 0)), group="bolt")
     w.add("steel", plate([(p1 - 30, 19.6, .5), (p1 + 3, 19.6, .5), (p1 + 3, 23.8, .8), (p1 - 26, 23.8, 1)], 9, 12.7, .4), group="bolt")
     for i in range(3):
         w.add("dark", plate([(p0 + 4 + i * 3.4, 26, .2), (p0 + 5.4 + i * 3.4, 26, .2), (p0 + 5.4 + i * 3.4, 31, .2), (p0 + 4 + i * 3.4, 31, .2)], 6, 11.2, .2), group="bolt")
+
+    inside.bolt(w, p0 - 60, p0, p1)
+    inside.spring(w, X(1192) + 1.5, p1 + 2)
+    inside.chambered(w, p1 + 6, 40)
 
     # ---- rear sight: a drum of four holes on a ramp
     w.add("steel", column([(TOP - 2.5, X(1226), X(1376), 10.4), (TOP + 1.4, X(1226), X(1376), 10.4), (TOP + 2.6, X(1230), X(1372), 9.4)], r=1.4))
@@ -157,7 +166,8 @@ def mp5():
         w.mark("text", s, "1", X(1526), Y(560), 4.2, depth=.3)
         w.mark("text", s, "30", X(1534), Y(518), 4.2, depth=.3)
         # push pins
-        w.add("steel", *screw(X(1765), Y(540), G - .4, 5.4, s, 1.5, 0, 0.01), *screw(X(1768), Y(605), G - .6, 3.6, s, 1.4, 30, .9), *screw(X(1125), Y(483), 13.6, 4.4, s, 2.4, 60, .9))
+        w.add("steel", *screw(X(1765), Y(540), G - .4, 5.4, s, 1.5, 0, 0.01), *screw(X(1768), Y(605), G - .6, 3.6, s, 1.4, 30, .9))
+        w.add("steel", *screw(X(1125), Y(483), 13.6, 4.4, s, 2.4, 60, .9), group="pin")
         w.mark("ring", s, X(1765), Y(540), 6.4, depth=.5, width=.7)
         w.mark("ring", s, X(1768), Y(605), 4.4, depth=.4, width=.6)
         w.mark("line", s, m((1742, 510), (1746, 574), (1776, 584), (1790, 606), (1788, 626)), .8, depth=.5)
@@ -197,32 +207,37 @@ def mp5():
         o = (rear[0][0], rear[0][1], 0)
         w.add("accent", turned(br, tilt, o), group="rounds"); w.add("copper", turned(bl, tilt, o), group="rounds")
 
-    # ---- end cap and sliding stock
-    w.add("body", plate(m((1060, 230, 5), (1192, 230, 1.5), (1192, 352, 1), (996, 352, 1.5), (1006, 330, 2)), -14.8, 14.8, 3.0))
-    w.add("body", plate(m((994, 346, 2), (1200, 346, 2), (1200, 440, 2), (1052, 440, 2), (1000, 432, 3)), -21.6, 21.6, 2.4))
-    w.add("body", plate(m((1034, 432, 2), (1194, 432, 2), (1190, 520, 3), (1046, 520, 3)), -13.6, 13.6, 2.2))
-    w.add("body", plate(m((905, 366, 2), (908, 346, 4), (926, 337, 4), (1010, 334, 2), (1010, 366, 2)), -11.0, 11.0, 2.4))
+    # ---- end cap and sliding stock: one part, held on by one pin
+    stock = lambda zone, *p: w.add(zone, *p, group="stock")
+    stock("body", plate(m((1060, 230, 5), (1192, 230, 1.5), (1192, 352, 1), (996, 352, 1.5), (1006, 330, 2)), -14.8, 14.8, 3.0))
+    stock("body", plate(m((994, 346, 2), (1200, 346, 2), (1200, 440, 2), (1052, 440, 2), (1000, 432, 3)), -21.6, 21.6, 2.4))
+    stock("body", plate(m((1034, 432, 2), (1194, 432, 2), (1190, 520, 3), (1046, 520, 3)), -13.6, 13.6, 2.2))
+    stock("body", plate(m((905, 366, 2), (908, 346, 4), (926, 337, 4), (1010, 334, 2), (1010, 366, 2)), -11.0, 11.0, 2.4))
     for s in (1, -1):
-        w.add("body", side_plate(m((1092, 256, 3), (1162, 256, 3), (1162, 318, 4), (1092, 318, 4)), 14.8, .9, s, 1.0))
+        stock("body", side_plate(m((1092, 256, 3), (1162, 256, 3), (1162, 318, 4), (1092, 318, 4)), 14.8, .9, s, 1.0))
         w.mark("line", s, m((1080, 236), (1080, 344)), .9, depth=.4, soft=.4)
         w.mark("line", s, m((1000, 392), (1194, 392)), .5, depth=.12, soft=.3)
-        w.add("steel", plate(m((262, 372, 2), (1010, 368, 1), (1010, 438, 1), (262, 438, 2)), 16.4, 20.6, 1.1) if s > 0 else plate(m((262, 372, 2), (1010, 368, 1), (1010, 438, 1), (262, 438, 2)), -20.6, -16.4, 1.1))
+        stock("steel", plate(m((262, 372, 2), (1010, 368, 1), (1010, 438, 1), (262, 438, 2)), 16.4, 20.6, 1.1) if s > 0 else plate(m((262, 372, 2), (1010, 368, 1), (1010, 438, 1), (262, 438, 2)), -20.6, -16.4, 1.1))
         w.mark("line", s, m((300, 404), (985, 404)), 4.2, depth=.35, soft=.5)
     # lever that lets the stock slide
-    w.add("steel", plate(m((974, 440, 1), (1008, 440, 1), (1046, 500, 5), (1040, 528, 6), (1022, 543, 6), (986, 540, 6), (972, 520, 5)), -9.6, 9.6, 1.8))
+    stock("steel", plate(m((974, 440, 1), (1008, 440, 1), (1046, 500, 5), (1040, 528, 6), (1022, 543, 6), (986, 540, 6), (972, 520, 5)), -9.6, 9.6, 1.8))
     for i in range(3):
         w.mark("line", 1, m((982, 496 + i * 13), (1024, 496 + i * 13)), .8, depth=.35)
         w.mark("line", -1, m((982, 496 + i * 13), (1024, 496 + i * 13)), .8, depth=.35)
     levels = [(766, 158, 194, 7.4, 3), (756, 146, 208, 9.6, 4), (735, 138, 221, 11.2, 5), (690, 138, 236, 12.4, 5), (620, 152, 246, 13.2, 5), (545, 163, 254, 14.4, 5), (500, 165, 266, 16.4, 5), (468, 165, 292, 19.4, 5), (440, 165, 322, 21.8, 5),
               (404, 163, 338, 22.8, 5), (366, 161, 342, 22.8, 5), (336, 164, 336, 22.2, 5), (318, 172, 318, 20.8, 5), (302, 186, 262, 18.0, 5), (294, 198, 226, 14.0, 4)]
-    w.add("furniture", column([(Y(y), X(a_), X(b_), h, r) for y, a_, b_, h, r in levels], k=4, crease=42))
+    stock("furniture", column([(Y(y), X(a_), X(b_), h, r) for y, a_, b_, h, r in levels], k=4, crease=42))
     for i in range(13):  # grip lines across the butt
         y = 380 + i * 24
         back = float(np.interp(y, [366, 440, 545, 620, 690], [161, 165, 163, 152, 138])); half = float(np.interp(y, [366, 440, 468, 545, 690], [19, 18, 15.5, 11, 9]))
-        w.add("furniture", plate([(X(back) - .7, Y(y) - 1.2, .5), (X(back) + 1.4, Y(y) - 1.2, .1), (X(back) + 1.4, Y(y) + 1.2, .1), (X(back) - .7, Y(y) + 1.2, .5)], -half, half, .6, segs=1))
+        stock("furniture", plate([(X(back) - .7, Y(y) - 1.2, .5), (X(back) + 1.4, Y(y) - 1.2, .1), (X(back) + 1.4, Y(y) + 1.2, .1), (X(back) - .7, Y(y) + 1.2, .5)], -half, half, .6, segs=1))
 
+    # (with a collar under each head, so that the heads are closed seen from behind once the pin is pulled)
+    hidden(w, "steel", lathe([(-12.5, 0), (-12.5, 4.6), (-11.9, 4.6), (-11.9, 2.9), (11.9, 2.9), (11.9, 4.6), (12.5, 4.6), (12.5, 0)], (X(1125), Y(483), 0), "z", seg=14), group="pin")
     w.sockets = dict(grip=(X(1290), Y(800), 0), support=(X(2390), 0, 0), muzzle=(L, 0, 0), eject=(X(1778), 22.5, 14), magazine=(X(1888), Y(600), 0), sight=(X(1334), Y(150), 0),
-                     charge=(hx, ty + 13, -21), trigger=(X(1526), Y(706), 0), release=(X(1766), Y(640), 0))
+                     charge=(hx, ty + 13, -21), trigger=(X(1526), Y(706), 0), release=(X(1766), Y(640), 0),
+                     stock=(X(1090), Y(470), 0), pin=(X(1125), Y(483), -16), carrier=(p0 - 30, 20, 0), spring=(X(1192) + 1.5, inside.TUBE, 0))
+    w.opened = dict(stock=(-300, 0, 0), pin=(0, 0, -200), bolt=(0, 600, 0), spring=(0, 1000, 0), chambered=(0, 1400, 0))
     return w
 
 
