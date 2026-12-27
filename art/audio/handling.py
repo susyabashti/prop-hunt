@@ -123,6 +123,12 @@ MOVES = {
         "dry": [(WALTHER + "18", 0.560, 0.592, 0.700), (WALTHER + "19", 0.822, 0.835, 0.940)],
         "switch": [(WALTHER + "16", 0.896, 0.904, 0.914), (WALTHER + "15", 0.654, 0.661, 0.673)],                               # The catch that lets the slide go.
         "selector": [(BERSA + "22", 0.800, 0.833, 0.950)],
+        # The show inspection. The tabs of the slide lock click like the pins of the recorded AR-15, and the slide comes off
+        # and goes on as the bolt of the Swedish K does.
+        "lock-down": [(AR + "17", 10.560, 10.655, 10.800), (AR + "18", 3.420, 3.507, 3.640)],
+        "lock-up": [(AR + "18", 0.360, 0.503, 0.660), (AR + "17", 10.560, 10.655, 10.800)],
+        "slide-off": [(SWEDISH + "2", 4.720, 4.943, 5.110), (SWEDISH + "2", 0.660, 0.941, 1.070)],
+        "slide-on": [(SWEDISH + "3", 2.380, 2.408, 2.610), (SWEDISH + "3", 0.690, 0.717, 0.930)],
     },
     "radian-model-1": {
         "selector": [(AR + "19", 0.306, 0.328, 0.440), (AR + "20", 0.350, 0.370, 0.480), (AR + "19", 1.078, 1.097, 1.210)],
@@ -140,7 +146,7 @@ MOVES["radian-model-1"] = {
 SIZE = {"mp5": 1.10, "desert-eagle": 0.90, "radian-model-1": 1.04}
 # And so does a smaller or a bigger part than the one that was recorded.
 PART = {"pin-out": 1.35, "pin-in": 1.35, "hinge-open": 0.86, "hinge-shut": 0.86, "cover-off": 1.15, "spring-out": 1.2, "spring-in": 1.2,
-        "carrier-out": 0.9, "carrier-in": 0.9}
+        "carrier-out": 0.9, "carrier-in": 0.9, "lock-down": 1.35, "lock-up": 1.35}
 TITLES = {
     "magazine-release": "magazine catch", "magazine-out": "magazine out", "magazine-hook": "magazine finds its place", "magazine-in": "magazine seats",
     "magazine-tug": "magazine tugged", "bolt-back": "bolt pulled back", "bolt-lock": "bolt locked back", "bolt-slap": "handle slapped down",
@@ -153,7 +159,8 @@ TITLES = {
     "cap-off": "magazine cap spun off", "cap-on": "magazine cap spun on", "barrel-off": "barrel taken off", "barrel-on": "barrel put on",
     "latch": "shell latch pressed", "action-off": "fore-end and bolt ripped off", "action-on": "fore-end and bolt run back on",
     "stock-off": "stock ripped off", "stock-on": "stock driven home",
-    "lock-turn": "barrel lock swung", "slide-off": "slide drawn off", "slide-on": "slide run back on"}
+    "lock-turn": "barrel lock swung", "slide-off": "slide drawn off", "slide-on": "slide run back on",
+    "lock-down": "slide lock pulled down", "lock-up": "slide lock snaps up"}
 QUIET = {"dry": -23, "catch": -20, "spring-out": -19, "spring-in": -19, "magazine-release": -23, "magazine-hook": -23, "magazine-tug": -26, "magazine-out": -21, "shell-port": -25, "shell-in": -21, "shell-chamber": -21, "selector": -21}
 # The bolt or slide that slams shut ends every reload, so it is the loudest thing in it.
 SHUTS = {("m4a1-s", "bolt-home"), ("m4a1-s", "hinge-shut"), ("radian-model-1", "bolt-home"), ("mp5", "bolt-home"), ("ak-47", "bolt-home"), ("desert-eagle", "slide-home"), ("glock-18", "slide-home")}
@@ -168,7 +175,7 @@ RUNS = {
 }
 RUNS["radian-model-1"] = RUNS["m4a1-s"]
 # In the show inspection nothing is placed either: a hand strikes the pin through, and the rifle is torn open.
-STRUCK = {"pin-out": -16, "pin-in": -16, "hinge-open": -15, "latch": -18, "lock-turn": -16}
+STRUCK = {"pin-out": -16, "pin-in": -16, "hinge-open": -15, "latch": -18, "lock-turn": -16, "lock-down": -19, "lock-up": -18}
 # Big parts torn out and rammed home: as heavy as a bolt that shuts, and the hand's own blow is a sound of its own.
 TORN = {"cover-off": -16, "cover-on": -15, "carrier-out": -16, "carrier-in": -15, "stock-off": -16, "stock-on": -15, "barrel-off": -16, "barrel-on": -15,
         "slide-off": -16, "slide-on": -15, "action-off": -16, "action-on": -15}

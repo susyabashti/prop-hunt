@@ -675,3 +675,102 @@ def deagle(name, sockets):
                 rides=dict(slide=["safety", "recoil"]),
                 parts=dict(slide=slide, barrel=barrel, chambered=fly, lever=lever, lock=pin_in, hammer=hammer, magazine=magazine, release=release),
                 hands=dict(left=left_hand, right=right_hand), events=sorted(events, key=lambda e: e[0]))
+
+
+def glock(name, sockets):
+    """A Glock stripped the way its maker tells it, fast. The magazine is torn out and the slide ripped back so that the round
+    flies, the trigger clicks, the two tabs of the slide lock are pinched down and the slide is pushed off the front with the
+    barrel and spring in it. It is turned over and looked into, run back onto the frame, a magazine slammed home and the slide
+    racked."""
+    grip, slide_mid = sockets["grip"], sockets["slide"]
+    half = math.tan(math.radians(VIEW[name]["fov"] / 2))
+    view = lambda x, y, away: (x * half * away, y * half * away, -away)
+    at = lambda x, y, z=0: (-z, y + 135.5, x - 100.0)  # from the millimetres of roster/glock18.py
+    see = lambda spot, x, y, away, barrel, top, last=None: aim(name, grip, spot, x, y, away, **facing(name, barrel, top, last))
+
+    left = see(at(110, 0), .02, .18, 300, (-.55, .55, -.62), (.68, .72, .12))  # the left side, for the magazine and the slide
+    lock = see(at(120, -15), .02, .06, 300, (-.70, .50, -.50), (-.30, .45, .84), left)  # the tabs in the picture
+    off = see(at(100, 0), .18, .02, 370, (-.97, .10, -.20), (-.30, .55, .78), lock)  # lower and to the right, to leave room for what came off
+    drawn = see(at(70, -20), .26, .08, 390, (-.98, .08, -.18), (-.30, .55, .78), off)  # flat and sideways: the slide is seen to leave
+    fit = see(at(110, 0), .12, .0, 290, (-.74, .54, -.40), (.36, .78, .51), drawn)
+    feed = see(at(40, -60), .06, .02, 320, (-.45, .74, -.50), (.66, .62, .42), left)
+    rack = see(at(100, 15), .00, .12, 360, (-.90, .10, -.42), (-.30, .60, .74), feed)  # sideways, so that the round is seen to fly
+
+    MAG, YANK, PULL, LET, CLICK, PINCH, DOWN, TAKE, SFWD, SUP = .34, 1.08, 1.18, 1.34, 1.68, 2.06, 2.16, 2.50, 2.66, 2.80
+    SHOW, TUMBLE, LOOK, BACK, SET, SHUT, LOAD, RACK, BACK2, LET2, END = 3.20, 4.20, 4.80, 5.36, 5.54, 5.66, 6.62, 7.10, 7.22, 7.30, 7.82
+    weapon = [*thrown(0, .30, REST, left)[:-2], (MAG + .10, lean(left, roll=-6, pitch=3)), (MAG + .30, lean(left, y=4)),
+              *thrown(MAG + .40, YANK - .1, left, rack)[:-2], (YANK - .03, rack),
+              (PULL + .03, lean(rack, z=14, pitch=5, roll=4)), (LET + .12, lean(rack, z=-8, pitch=-4, roll=-4)),
+              (CLICK - .04, lean(rack, y=6)), (CLICK + .03, lean(rack, y=4, pitch=-2)),
+              *thrown(CLICK + .06, PINCH - .12, rack, lock)[:-1], (DOWN + .04, lean(lock, roll=5, pitch=2)), (DOWN + .12, lock),
+              *thrown(DOWN + .16, TAKE - .04, lock, off)[:-2], (TAKE, off),
+              *thrown(TAKE + .02, SFWD - .02, off, drawn)[:-2], (SFWD + .04, lean(drawn, z=16, pitch=4)), (SUP + .1, lean(drawn, y=-12)), (SHOW - .1, lean(drawn, y=-62, z=14)),
+              (TUMBLE, lean(drawn, roll=8, y=-66, z=14)), (LOOK, lean(drawn, roll=-4, y=-64, z=10)),
+              *thrown(LOOK + .10, BACK, drawn, fit)[:-1], (SET, lean(fit, y=4)), (SHUT + .02, lean(fit, z=-18, x=4, pitch=-3)), (SHUT + .14, lean(fit, z=6)), (SHUT + .24, fit),
+              *thrown(SHUT + .30, LOAD - .34, fit, feed)[:-2], (LOAD - .06, feed), (LOAD + .06, lean(feed, y=16, z=6, pitch=5, roll=-6)), (LOAD + .17, lean(feed, y=-3)),
+              *thrown(LOAD + .2, RACK - .1, feed, rack)[:-2], (RACK, rack), (BACK2 + .03, lean(rack, z=18, pitch=5, roll=-5)), (LET2 + .12, lean(rack, z=-8, pitch=-4, roll=4)),
+              *thrown(LET2 + .16, END, rack, REST, over=.05)[:-1], (END + .2, REST), (END + .5, REST)]
+    length = END + .5
+    carried = Carried(name, grip, weapon, length)
+    keys = lambda about, stops: carried.path(about, stops)
+
+    # the magazine: let drop by the thumb and torn away by the left hand; the new one comes up from the belt. It leans
+    well, lean22 = sockets["magazine"], .40
+    out = lambda y, **k: dict(y=y, z=round(y * lean22, 1), **k)
+    gone, waist = (view(-1.6, -1.9, 320), (-.3, .2, -.93), (-.1, .97, .1)), (view(-1.3, -2.3, 320), (-.5, .1, -.86), (.1, .99, .1))
+    magazine = keys(well, [(0, {}), (MAG + .06, {}), (MAG + .18, out(-55, pitch=2), "in"), (MAG + .30, out(-112, x=26, pitch=-10, roll=-12), "out"), (MAG + .56, gone, "in"),
+                           (LOAD - .52, waist), (LOAD - .2, out(-150, x=8, pitch=-8, roll=-4), "out"), (LOAD - .08, out(-84, x=1, pitch=1)), (LOAD, out(-84, x=1, pitch=1)),
+                           (LOAD + .055, out(-40)), (LOAD + .12, out(1.5)), (LOAD + .16, {}), (length, {})])
+    release = [(0, {}), (MAG - .1, {}), (MAG - .05, dict(x=-1.6)), (MAG + .16, dict(x=-1.6)), (MAG + .22, {}), (length, {})]
+
+    # the slide: ripped back and let go; drawn back a hair for the lock and pushed off the front, shown, run back on; racked
+    BACKED, HAIR = dict(z=-40), dict(z=-3)
+    rack_keys = lambda t0, t1, t2: [(t0 - .01, {}), (t1, BACKED, "in"), (t2, BACKED), (t2 + .08, {}, "in")]
+    shown = lambda x, y, away, barrel, top: (view(x, y, away), barrel, top)
+    slide = keys(slide_mid, [(0, {}), *rack_keys(YANK, PULL + .02, LET), (PINCH - .02, {}), (DOWN - .02, HAIR), (TAKE, HAIR), (SFWD, dict(z=62), "in"), (SUP, dict(y=50, z=72), "out"),
+                             # turned over: the underside, with the spring and the barrel in it, towards the eye
+                             (SHOW, shown(-.22, .14, 270, (.93, -.20, .30), (-.05, -.55, -.83)), "out"), (SHOW + .25, shown(-.19, .13, 258, (.94, -.17, .31), (.10, -.30, -.95))),
+                             (TUMBLE - .10, shown(-.23, .15, 262, (.95, -.10, .30), (.16, -.08, -.98))), (TUMBLE + .14, shown(-.20, .12, 270, (.92, .32, .22), (-.12, .50, -.86))),
+                             (LOOK, shown(-.24, .16, 268, (.93, .30, .20), (-.08, .55, -.83))),
+                             (BACK - .14, dict(y=60, z=80), "in"), (BACK, dict(z=62), "out"), (SET, dict(z=52)), (SHUT, {}, "in"), (RACK - .02, {}), *rack_keys(RACK, BACK2 + .02, LET2), (length, {})])
+
+    # the round from the chamber goes back with the slide and flies out over the top
+    fly = keys(sockets["eject"], [(0, {}), (YANK - .01, {}), (PULL - .02, dict(z=-30), "in"), (PULL + .03, dict(z=-34, y=16, x=-6)),
+                                  (PULL + .15, (view(.20, .46, 250), (.2, .7, -.7), (.9, -.3, -.3)), "out"), (PULL + .30, (view(.70, .52, 240), (.8, -.5, -.3), (.2, .2, .96))),
+                                  (PULL + .52, (view(1.6, -.2, 230), (-.3, -.9, .3), (.9, -.3, .1)), "in"), (PULL + .54, dict(y=-4000)), (length, dict(y=-4000))])
+    trigger = [(0, {}), (CLICK - .14, {}), (CLICK, dict(pitch=13)), (CLICK + .14, dict(pitch=13)), (CLICK + .22, {}), (length, {})]
+    down = dict(y=-1.8)
+    tabs = [(0, {}), (DOWN - .06, {}), (DOWN, down), (SHUT - .02, down), (SHUT + .03, {}), (length, {})]
+
+    claw = lambda hold, part, *by, **k: dict(hold=hold, on=part, off=by, fingers_like="claw", **k)
+    hook = lambda hold, part, *by, **k: dict(hold=hold, on=part, off=by, fingers_like="hook", **k)
+    M = "magazine"
+    left_hand = [(0, "support"), (.04, "support"), (.20, claw("magazine", M, 50, -40, 0), dict(arc=(-20, 0, 0))), (MAG + .18, on("magazine", M), dict(ease="in")), (MAG + .30, on("magazine", M)),
+                 *let_go(MAG + .32, "magazine", M), (MAG + .46, claw("magazine", M, 90, 20, 30, when=MAG + .32)),
+                 (YANK - .18, hook("slide", "slide", 40, 60, -20)), (YANK - .01, on("slide", "slide"), dict(ease="in")), (LET, on("slide", "slide")),
+                 *let_go(LET + .004, "slide", "slide"), (LET + .14, hook("slide", "slide", 15, -110, -45, when=LET)),
+                 (PINCH - .18, hook("tabs", "takedown", 20, -50, 20)), (PINCH, on("tabs", "takedown"), dict(ease="in")), (DOWN + .08, on("tabs", "takedown")),
+                 *let_go(DOWN + .085, "tabs", "takedown"), (DOWN + .20, hook("tabs", "takedown", 30, -50, 20, when=DOWN + .085)),
+                 (TAKE, on("carry", "slide"), dict(ease="in")), (SHUT + .04, on("carry", "slide")), *let_go(SHUT + .06, "carry", "slide"), (SHUT + .16, hook("carry", "slide", -30, 60, -45, when=SHUT + .06)),
+                 (SHUT + .28, dict(OFFSCREEN)),
+                 *fetch(LOAD - .42, "magazine", M), (LOAD + .16, on("magazine", M)), *let_go(LOAD + .18, "magazine", M),
+                 (RACK - .18, hook("slide", "slide", -15, -80, 5)), (RACK, on("slide", "slide"), dict(ease="in")), (LET2, on("slide", "slide")), *let_go(LET2 + .004, "slide", "slide"),
+                 (LET2 + .18, claw("support", None, 60, -30, -20)), (LET2 + .40, "support", dict(arc=(-20, -20, 0), loose=.35)), (length, "support")]
+    right_hand = [(0, "grip"), (.12, "safe"), (CLICK - .34, "safe"), (CLICK - .18, "grip"), (CLICK - .14, "grip"), (CLICK, "pull"), (CLICK + .14, "pull"), (CLICK + .22, "grip"), (CLICK + .34, "safe"),
+                  (END - .1, "safe"), (END + .1, "grip"), (length, "grip")]
+    wide = dict(x=-200, y=60, z=-40)
+    under = dict(x=0, y=0, z=0)
+    elbow = [(0, {}), (MAG - .06, wide), (MAG + .5, wide), (YANK - .1, {}), (PINCH - .26, under), (DOWN + .06, under), (TAKE, {}), (LOAD - .5, {}), (LOAD - .3, wide), (LOAD + .2, wide), (LOAD + .4, {}), (length, {})]
+    elbow = sorted([(t, {"x": 0, "y": 0, "z": 0, **k}) for t, k in elbow], key=lambda e: e[0])
+    low = dict(x=60, y=-90, z=0)  # the right elbow sinks while the other hand is over the slide, so its thumb passes above
+    lower = [(t, {"x": 0, "y": 0, "z": 0, **k}) for t, k in [(0, {}), (YANK - .2, {}), (YANK - .02, low), (LET + .1, low), (LET + .34, {}), (RACK - .2, {}), (RACK - .02, low), (LET2 + .1, low), (LET2 + .34, {}), (length, {})]]
+    events = [(.06, "hurry", 1), (MAG - .05, "magazine-release", 1), (MAG + .12, "magazine-out", 1), (MAG + .17, "grab", 1), (MAG + .5, "pouch", .5),
+              (YANK - .02, "grab", 1), (PULL, "slide-back", 1), (LET + .07, "slide-home", 1), (CLICK, "dry", 1), (PINCH - .02, "grab", .8), (DOWN, "lock-down", 1),
+              (TAKE - .02, "grab", 1), (SFWD, "slide-off", 1), (SHOW + .1, "hurry", .6), (TUMBLE - .1, "hurry", .7), (LOOK + .1, "hurry", .6), (SHUT - .03, "slide-on", 1), (SHUT + .03, "lock-up", .8),
+              (LOAD - .46, "pouch", .5), (LOAD, "magazine-hook", .8), (LOAD + .12, "magazine-in", 1),
+              (RACK - .02, "grab", .8), (BACK2, "slide-back", 1), (LET2 + .07, "slide-home", 1), (END - .2, "hurry", .8), (END, "shoulder", 1), (END + .3, "ready")]
+    return dict(length=length, swings=5.2, hard=2.2, weapon=weapon, elbows=dict(left=elbow, right=lower),
+                about=dict(slide="slide", barrel="slide", recoil="slide", chambered="eject", takedown="takedown", trigger=(0, 106, -13), magazine=well, release=(0, 90, -40)),
+                rides=dict(slide=["barrel", "recoil"]),
+                parts=dict(slide=slide, chambered=fly, trigger=trigger, takedown=tabs, magazine=magazine, release=release),
+                hands=dict(left=left_hand, right=right_hand), events=sorted(events, key=lambda e: e[0]))

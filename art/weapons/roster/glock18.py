@@ -7,6 +7,7 @@ import numpy as np
 
 from kit import Part, Weapon, lathe, mirror_z, pin, plate, skin
 from parts import Ref, button, cartridge, limb, side_plate
+from roster.ak47_inside import hidden
 
 # The side photograph this was read from has the muzzle on the left: 10.9 pixels a millimetre, the bore on row 200
 # and the back of the grip in column 2245.
@@ -46,18 +47,29 @@ def glock18():
     # ---- slide: a box with a bevel along its top, grooves at the back, the port cut out on the right
     b, W = -11.4, SLIDE_W
 
-    def station(x, groove=0.0, inset=0.0, top=TOP):
+    def station(x, groove=0.0, inset=0.0, top=TOP, channel=None):
+        """channel: (ceiling, left z, right z) of the groove open from below, in which the frame's rails, barrel and spring lie."""
         w_ = SLIDE_W - inset
         half = [(b, w_ - .6 - groove), (b + .6, w_ - groove), (min(8.0, top - 1.3), w_ - groove), (min(8.3, top - 1.1), w_), (top - 1.0, w_ - .25), (top, w_ - 1.6)]
-        return [(x, y, z) for y, z in half] + [(x, y, -z) for y, z in half[::-1]]
+        ring = [(x, y, z) for y, z in half] + [(x, y, -z) for y, z in half[::-1]]
+        if channel:
+            high, left_z, right_z = channel
+            ring += [(x, b, left_z), (x, high, left_z), (x, high, right_z), (x, b, right_z)]
+        return ring
 
     grooves = [(25.2, 27.6), (30.9, 32.8), (35.2, 37.8), (40.9, 43.0), (45.9, 48.2), (51.2, 53.6)]
-    rear = [station(12.2, inset=.7, top=TOP - .5), station(12.9)]
+    REAR, AHEAD, BRIDGE = (-7.2, -9.0, 9.2), (7.6, -9.0, 9.2), 189.0  # the groove underneath, behind the port and ahead of it
+    under = dict(channel=REAR)
+    rear = [station(12.9, **under)]
     for a, c in grooves:
-        rear += [station(a), station(a + .25, .55), station(c - .25, .55), station(c)]
+        rear += [station(a, **under), station(a + .25, .55, **under), station(c - .25, .55, **under), station(c, **under)]
     port0, port1 = 88.8, 117.7
-    w.add("body", skin(rear + [station(port0)], 30, caps=(True, False)), group="slide")
-    front = [station(port1), station(125), station(193.5), station(196.4, inset=.2, top=TOP - .8), station(197.7, inset=.6, top=TOP - 2.0), station(198.3, inset=1.1, top=TOP - 3.0)]
+    w.add("body", skin([station(12.2, inset=.7, top=TOP - .5), station(12.9)], 30, caps=(True, False)), group="slide")
+    w.add("body", skin(rear + [station(port0, **under)], 30, caps=(False, False)), group="slide")
+    w.add("body", end_face(12.9, [(REAR[0], REAR[1]), (b, REAR[1]), (b, REAR[2]), (REAR[0], REAR[2])], 1), group="slide")
+    w.add("body", skin([station(port1, channel=AHEAD), station(125, channel=AHEAD), station(BRIDGE, channel=AHEAD)], 30, caps=(False, False)), group="slide")
+    w.add("body", end_face(BRIDGE, [(b, AHEAD[1]), (AHEAD[0], AHEAD[1]), (AHEAD[0], AHEAD[2]), (b, AHEAD[2])], -1), group="slide")
+    front = [station(BRIDGE), station(193.5), station(196.4, inset=.2, top=TOP - .8), station(197.7, inset=.6, top=TOP - 2.0), station(198.3, inset=1.1, top=TOP - 3.0)]
     w.add("body", skin(front, 30, caps=(False, False)), group="slide")
     mouth = [(6.22 * math.cos(a), 6.22 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 36, endpoint=False)]
     w.add("body", end_face(198.3, [(y, z) for _, y, z in front[-1]], 1, mouth), group="slide")
@@ -67,10 +79,15 @@ def glock18():
     left = [(TOP, -(W - 1.6)), (TOP - 1.0, -(W - .25)), (8.3, -W), (8.0, -W), (b + .6, -W), (b, -(W - .6))]
     low = [(b, W - .6), (b + .6, W), (-3.6, W), (-3.0, W - .8), (-3.0, 9.2)]
     inner = [(-7.2, 9.2), (-7.2, -9.0), (7.2, -9.0), (7.2, -6.4), (TOP, -6.4)]
-    w.add("body", skin([[(x, y, z) for y, z in low + inner + left] for x in (port0, port1)], 30, caps=(False, False)), group="slide")
+    wall = low + [(-3.0, 9.2), (b, 9.2)]                                # the low wall on the right, open underneath
+    rest = [(b, -9.0), (7.2, -9.0), (7.2, -6.4), (TOP, -6.4)] + left       # the left side and the strip of the top
+    for ring in (wall, rest):
+        w.add("body", skin([[(x, y, z) for y, z in ring] for x in (port0, port1)], 30, caps=(False, False)), group="slide")
     face = [(-3.6, W), (8.0, W), (8.3, W), (TOP - 1.0, W - .25), (TOP, W - 1.6)] + inner[::-1] + [(-3.0, 9.2), (-3.0, W - .8)]
     for x, way in ((port0, 1), (port1, -1)):
         w.add("body", end_face(x, face, way), group="slide")
+    # the far end of the port's hollow as the groove ahead of it sees it, once the slide is off
+    w.add("body", end_face(port1 + .05, [(REAR[0], AHEAD[1]), (AHEAD[0], AHEAD[1]), (AHEAD[0], AHEAD[2]), (REAR[0], AHEAD[2])], 1), group="slide")
 
     # the plate that closes the back of the slide, and the striker behind it
     def block(x0, x1, y0, y1, z0, z1, r=.5):
@@ -130,13 +147,13 @@ def glock18():
 
     # ---- recoil spring on its rod, seen when the slide is back
     ry = -8.0
-    w.add("dark", lathe([(112, 0), (112, 2.0, .3), (198.6, 2.0, .5), (198.6, 0)], (0, ry, 0), "x", seg=14))
+    w.add("dark", lathe([(112, 0), (112, 2.0, .3), (198.6, 2.0, .5), (198.6, 0)], (0, ry, 0), "x", seg=14), group="recoil")
     coil = [(130, 0), (130, 2.6, .2)]
     for i in range(27):
         x = 131 + i * 2.45
         coil += [(x, 2.4, .2), (x + .6, 3.35, .35), (x + 1.2, 3.35, .35), (x + 1.8, 2.4, .2)]
     coil += [(197.4, 2.4, .2), (197.4, 0)]
-    w.add("steel", lathe(coil, (0, ry, 0), "x", seg=12))
+    w.add("steel", lathe(coil, (0, ry, 0), "x", seg=12), group="recoil")
     ring = [(198.45, 0), (198.45, 3.9, .1), (198.45, 3.9, .1), (198.45, 0)]
     w.add("dark", lathe([(197.9, 0), (197.9, 3.9, .1), (198.42, 3.9, .1), (198.42, 2.3, .1), (198.42, 0)], (0, ry, 0), "x", seg=24), group="slide")
 
@@ -240,10 +257,10 @@ def glock18():
         w.add("dark", button(X(1905), Y(627), 14.7, 2.0, s, .4, .3, seg=20))
         # the raised seat of the takedown tab and the tab with its grooves
         w.add("furniture", side_plate(pts((836, 336, 1), (962, 336, 2), (1010, 448, 1), (880, 448, 2)), 14.9, .45, s, .3, sink=1.2))
-        w.add("steel", side_plate(pts((884, 338, .7), (920, 336, .7), (936, 396, .7), (900, 404, .7)), 15.2, 1.1, s, .5, sink=1.2))
+        w.add("steel", side_plate(pts((884, 338, .7), (920, 336, .7), (936, 396, .7), (900, 404, .7)), 15.2, 1.1, s, .5, sink=1.2), group="takedown")
         for i in range(3):
             y0 = 348 + i * 16
-            w.add("steel", side_plate(pts((887 + i * 3, y0, .2), (922 + i * 3, y0 - 2, .2), (924 + i * 3, y0 + 6, .2), (889 + i * 3, y0 + 8, .2)), 16.2, .45, s, .2, sink=.3))
+            w.add("steel", side_plate(pts((887 + i * 3, y0, .2), (922 + i * 3, y0 - 2, .2), (924 + i * 3, y0 + 6, .2), (889 + i * 3, y0 + 8, .2)), 16.2, .45, s, .2, sink=.3), group="takedown")
     w.mark("outline", 1, [(41.8, -15.2), (70.2, -15.2), (70.2, -23.0), (41.8, -23.0)], .45, depth=.3)
     w.mark("text", 1, "MADE IN FISTFUL", 56, -17.4, 1.9, depth=.2)
     w.mark("text", 1, "PROP WORKS, VILLAGE", 56, -20.8, 1.9, depth=.2)
@@ -295,6 +312,27 @@ def glock18():
         w.add("accent", br, group="rounds")
         w.add("copper", bl, group="rounds")
 
+    # ---- what is seen once the slide is off: the four rails, the locking block, the ejector and the trigger bar on top of
+    # the frame, and under the slide the breech face's pin and the plunger that holds the striker
+    def low_box(x0, x1, y0, y1, z0, z1, r=.4):
+        return block(x0, x1, y0, y1, z0, z1, r)
+
+    for s in (1, -1):
+        for x0, x1 in ((34.0, 48.0), (121.0, 134.0)):
+            hidden(w, "steel", low_box(x0, x1, -11.9, -9.9, *sorted((s * 5.6, s * 8.6))))
+    hidden(w, "dark", low_box(108.0, 120.0, -11.9, -9.6, -6.4, 6.4, .8))
+    hidden(w, "steel", low_box(110.0, 116.0, -10.0, -8.8, -4.0, 4.0, .5))
+    hidden(w, "steel", low_box(44.0, 49.0, -11.9, -6.0, -6.6, -5.0))
+    hidden(w, "steel", low_box(56.0, 92.0, -11.9, -10.4, 5.4, 7.0))
+    hidden(w, "dark", low_box(20.0, 30.0, -11.7, -10.9, -3.0, 3.0, .2))
+    hidden(w, "steel", lathe([(REAR[0] - 1.6, 0), (REAR[0] - 1.6, 2.6, .4), (REAR[0] + .2, 2.6), (REAR[0] + .2, 0)], (62.0, 0, 1.5), "y", seg=16), group="slide")
+    hidden(w, "dark", low_box(30.0, 56.0, REAR[0] - .5, REAR[0] + .2, -2.2, 2.2, .2), group="slide")
+
+    # the round in the chamber, seen only when the slide throws it out
+    brass, ball = cartridge(29.6, 19.15, 4.95, 4.82, 4.5, x=port0 + 1.0, y=0, z=0, seg=18)
+    hidden(w, "accent", brass, group="chambered")
+    hidden(w, "copper", ball, group="chambered")
+
     def hollows(P, N, zone):
         """The long soft dish on each side above the panel, where a thumb rests."""
         u, v = (P[..., 0] - X(1680)) / 21.0, (P[..., 1] - Y(606)) / 8.5
@@ -305,6 +343,7 @@ def glock18():
     w.ao_samples = 192  # long flat faces under the slide show the grain of a coarse shadow bake
     w.seams = [(121.0, 131.0)]  # where the dust cover runs into the side of the frame
 
-    w.sockets = dict(grip=(X(1850), Y(850), 0), support=(X(1830), Y(880), 0), muzzle=(200.0, 0, 0), eject=(103.0, 6.0, 12), magazine=(mag_x(-114), -116.0, 0),
+    w.opened = dict(slide=(0, 600, 0), barrel=(0, 1100, 0), recoil=(0, 1600, 0), chambered=(0, 2100, 0))
+    w.sockets = dict(takedown=(X(910), Y(370), 0), grip=(X(1850), Y(850), 0), support=(X(1830), Y(880), 0), muzzle=(200.0, 0, 0), eject=(103.0, 6.0, 12), magazine=(mag_x(-114), -116.0, 0),
                      sight=(X(1975), Y(40), 0), trigger=(X(1270), Y(660), 0), slide=(X(1850), Y(120), 0), catch=(X(1530), Y(370), -16), selector=(sx, sy, -15))
     return w

@@ -385,6 +385,8 @@ def glock():
     quick = {name: [(round(key[0] * k, 4), *key[1:]) for key in rows] for name, rows in once["parts"].items()}
     clips["fire-auto"] = dict(once, length=round(once["length"] * k, 4), parts=dict(quick, trigger=held), hands=dict(left=[(0, "support")], right=follow(held)),
                               events=[(round(e[0] * k, 4), *e[1:]) for e in once["events"]])
+    clips["show"] = show.glock("glock-18", sockets=dict(grip=(0, 75.8, -63.7), slide=(0, 142.8, -63.7), magazine=(0, 19.5, -69.3), eject=(-12.0, 141.5, 3.0),
+                                                        takedown=(0, 119.9, 22.5)))
     return clips
 
 
