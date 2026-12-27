@@ -131,6 +131,7 @@ def stands(P, solids, gear, i):
     return [(R @ gear[n][i][0], o + R @ gear[n][i][1], s) if n in gear else (R, o, s) for n, s in solids.items()]
 
 
+FOLD = 60  # A wrist that has to bend further than this, in degrees, looks broken.
 # How much the weapon would rather stay: centimetres, twentieths of a radian to the side and up, and the right elbow where it is, in tenths of a radian.
 LOOSE = np.array([0.35, 0.35, 0.35, 0.5, 0.5, 0.25])
 
@@ -160,6 +161,11 @@ class Arm:
         return frame(joint - self.top, hinge) @ self.was[0].T, frame(hand - joint, hinge) @ self.was[1].T, joint
 
 
+def fresh(v):
+    """A start for the search. It first tries a step as long as the start itself, so from a tiny one it would get nowhere."""
+    return v if np.linalg.norm(v) > 0.5 else np.zeros(len(v))
+
+
 def room(body, solids, poses, gear, grip, calm, fetched=False, free=None):
     """How the weapon has to move in each pose so that it does not go into the chest or the right arm: metres in the game's space, a turn about the grip, and
     how far the right elbow swings, in degrees. calm: the hold that a clip begins or ends with. It stays as it is. fetched: how far the magazine or shell has to that is on its way from the belt, whatever the arm does.
@@ -171,7 +177,9 @@ def room(body, solids, poses, gear, grip, calm, fetched=False, free=None):
     for i, P in enumerate(poses):
         D, at = body.solve(P)
         q = Skin.on(body).points(D, at)
-        if not fetched:
+        if fetched:  # The hand that holds it goes with it, and must not end up in the body either.
+            held.append((Trunk(q["trunk"], at), q["hand_l"][::4], np.zeros((0, 3)), np.zeros((0, 3))))
+        else:
             up = q["upper_r"][::4]
             held.append((Trunk(q["trunk"], at), np.concatenate([q["hand_r"][::4], q["hand_l"][::4] if free[i] < 0.5 else np.zeros((0, 3))]),
                          up[np.linalg.norm(up - at["upperarm_r"], axis=1) > ARMPIT], q["lower_r"][::4]))
@@ -200,7 +208,8 @@ def room(body, solids, poses, gear, grip, calm, fetched=False, free=None):
             d += [trunk.deep((hands - pivot[i]) @ T.T + pivot[i] + x[:3] * 0.01) - give[2], trunk.deep((up - a.top) @ A.T + a.top) - give[3],
                   trunk.deep((low - a.joint) @ B.T + joint) - give[4]]
         high = max((joint - a.top)[1] + 0.4 * a.long[0], 0)  # Beside the head or before the chest an elbow is out of the way as well, but nobody holds it there.
-        return np.concatenate(d), abs(np.degrees(joints.twist((B @ a.D[1]).T @ T @ a.D[2], a.axis))), high + max((joint - a.top)[0], 0)
+        strain = max(abs(np.degrees(joints.twist((B @ a.D[1]).T @ T @ a.D[2], a.axis))) - 85, 0) + (0 if fetched else max(body.folded(B @ a.D[1], T @ a.D[2], "r") - FOLD, 0))
+        return np.concatenate(d), strain, high + max((joint - a.top)[0], 0)
 
     # What the calm hold does already, a clip may do as well.
     for chest, up, low, R, o, s in near.pop():
@@ -222,11 +231,11 @@ def room(body, solids, poses, gear, grip, calm, fetched=False, free=None):
                 continue
 
             def cost(v):
-                d, twist, wrong = into(i, v)
+                d, strain, wrong = into(i, v)
                 d = np.sort(d)[-60:] if len(d) > 60 else np.pad(d, (60 - len(d), 0), constant_values=-1)
-                return np.concatenate([np.maximum(d, 0) * 1000, [max(twist - 85, 0) / 3, 0 if fetched else wrong / 0.01], (v - before) * 0.9, v * LOOSE])
+                return np.concatenate([np.maximum(d, 0) * 1000, [strain / 3, 0 if fetched else wrong / 0.01], (v - before) * 0.9, v * LOOSE])
             starts = [soft[i], before] + ([] if fetched else [before + [0, 0, 0, 0, 0, a] for a in (-10, -5, 5, 10)])
-            x[i] = min((least_squares(cost, np.clip(v, -0.99 * far, 0.99 * far), diff_step=0.02, bounds=(-far, far), max_nfev=6) for v in starts), key=lambda r: r.cost).x
+            x[i] = min((least_squares(cost, fresh(np.clip(v, -0.99 * far, 0.99 * far)), diff_step=0.02, bounds=(-far, far), max_nfev=6) for v in starts), key=lambda r: r.cost).x
     x = gaussian_filter1d(x, 0.8, axis=0, mode="nearest")
     out = []
     for i, v in enumerate(x):
@@ -272,7 +281,9 @@ def beside(body, solids, poses, gear, free, calm):
                 d, twist = into(i, v)
                 metal = np.concatenate([np.maximum(deep(d, (hand + v[:3] * 0.01 - o) @ R) - was, 0) for (R, o, d), was in zip(weapon, already)])
                 return np.concatenate([np.maximum(np.partition(d, -60)[-60:], 0) * 1000, np.partition(metal, -30)[-30:] * 1000, [max(twist - 85, 0) / 3], (v - before) * 0.9, v * [0.35, 0.35, 0.35, 0.25]])
-            x[i] = min((least_squares(cost, v, diff_step=0.02, bounds=(-far, far), max_nfev=8) for v in (start, before)), key=lambda r: r.cost).x
+            out = hand.mean(0) - near[i][3].at  # Deep in the hip, another way out than the nearest can be the better one.
+            starts = [start, before, *(np.clip(before + [*unit(out - UP * out[1]) * k, 0], -0.99 * far, 0.99 * far) for k in (4, 8) if free[i] > 0.5)]
+            x[i] = min((least_squares(cost, fresh(v), diff_step=0.02, bounds=(-far, far), max_nfev=8) for v in starts), key=lambda r: r.cost).x
     x = gaussian_filter1d(x, 1.0, axis=0, mode="nearest")
     return x[:, :3] * 0.01, np.degrees(x[:, 3] / 10)
 
@@ -298,7 +309,8 @@ def elbows(body, solids, poses, gear, s="r", chest=False, still=None):
             T = turn(unit(hand - top), a)
             p = top + (q - top) @ T.T
             much = max(1000 * max(deep(d, (p - o) @ R).max() for R, o, d in at) - 3, 0)
-            price[i, k] = (much / 3) ** 2 + (a / 30) ** 2 + (max(abs(body.twisted(swung(P, s, T), s)) - 85, 0) / 6) ** 2
+            Q = swung(P, s, T)
+            price[i, k] = (much / 3) ** 2 + (a / 30) ** 2 + (max(abs(body.twisted(Q, s)) - 85, 0) / 6) ** 2 + (max(body.folded(Q.D["lowerarm_" + s], Q.D["hand_" + s], s) - FOLD, 0) / 6) ** 2
             if chest:
                 J = T @ joint  # Below the shoulder, out at the side, and not before the chest.
                 price[i, k] += (max(1000 * trunk.deep(top + (limb - top) @ T.T).max() - 12, 0) / 6) ** 2 + (max(J[1] + 0.4 * reach, 0) / 0.02) ** 2
@@ -336,8 +348,9 @@ def elbow_way(body, solids, poses, gear):
         for k, a in enumerate(ways):
             T = turn(unit(hand - top), a)
             at_[i, k] = J = top + T @ (joint - top)
-            t = body.twisted(swung(P, "l", T), "l")
-            price[i, k] = (max(J[1] - top[1] + 0.75 * reach, 0) / 0.07) ** 2 + (max(top[0] - J[0], 0) / 0.10) ** 2 + (max(top[2] - behind - J[2], 0) / 0.06) ** 2 + (max(-t - 82, t - 68, 0) / 9) ** 2 + (a / 60) ** 2
+            Q = swung(P, "l", T)
+            t, fold = body.twisted(Q, "l"), body.folded(Q.D["lowerarm_l"], Q.D["hand_l"], "l")
+            price[i, k] = (max(J[1] - top[1] + 0.75 * reach, 0) / 0.07) ** 2 + (max(top[0] - J[0], 0) / 0.10) ** 2 + (max(top[2] - behind - J[2], 0) / 0.06) ** 2 + (max(-t - 82, t - 68, 0) / 9) ** 2 + (max(fold - FOLD, 0) / 9) ** 2 + (a / 60) ** 2
             if i in (0, len(poses) - 1):
                 price[i, k] += (a / 8) ** 2
         for k in np.flatnonzero(price[i] < price[i].min() + 40):

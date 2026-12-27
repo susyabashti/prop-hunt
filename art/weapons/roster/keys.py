@@ -14,11 +14,17 @@ VIEW = {
     "mp5": dict(fov=50, eye=(215, 322, -425), turn=(175.0, -4.5, 6.0), elbows=dict(left=(-100, -400, -100), right=(330, -380, 50))),
     "ak-47": dict(fov=37.8, eye=(130.5, 278.7, -365), turn=(175.53, -6.746, 2.629), elbows=dict(left=(-105, -400, -110), right=(230, -300, 40))),
     "m4a1-s": dict(fov=50, eye=(158.1, 279.6, -389.5), turn=(171.6, -4.0, .6), elbows=dict(left=(-130, -400, -80), right=(230, -300, 50))),
+    "radian-model-1": dict(fov=50, eye=(158.1, 279.8, -319), turn=(171.6, -4.0, .6), elbows=dict(left=(-130, -400, -80), right=(230, -300, 50))),
 }
 
 
 def on(hold, part, **k):
     return dict(hold=hold, on=part, **k)
+
+
+# the fingers as they come off a magazine: loosened, not fanned out
+LOOSENED = {f"{f}-finger-phalanx-{p}": (a, 0, 0) for f, bends in dict(index=(14, 22, 8), middle=(14, 34, 14), ring=(12, 38, 16), pinky=(20, 42, 20)).items()
+            for p, a in zip(("proximal", "intermediate", "distal"), bends)}
 
 
 def near(hold, part, *off, **k):

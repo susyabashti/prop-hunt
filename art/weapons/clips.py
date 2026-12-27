@@ -86,8 +86,10 @@ def passing(key):
 
 GRAVITY = 9810  # mm/s²
 SUNK = 30  # mm
+# the Radian's magazine has a window, so its spent rounds go up out of sight behind the walls of the well instead
+TUCKED = {"radian-model-1": 70}  # mm
 LEANS = {"glock-18": .40}  # how far a slanted magazine goes ahead for every mm it goes up
-ROUNDS = ("mp5", "m4a1-s", "ak-47", "desert-eagle", "glock-18")  # these have rounds on show in the magazine
+ROUNDS = ("mp5", "m4a1-s", "radian-model-1", "ak-47", "desert-eagle", "glock-18")  # these have rounds on show in the magazine
 # How a weapon answers what is done to it while one hand holds it: how far it gives, in mm and degrees, for
 # every action at full strength. Then it swings back like the weight on a wrist that it is.
 GIVES = {
@@ -187,7 +189,8 @@ class Rig:
         if name == "spare-rounds":
             return self.part(move, "spare", t)
         if name == "rounds":
-            return self.part(move, "magazine", t) @ mat(np.eye(3), np.array([0, -1, -LEANS.get(self.name, 0)]) * (SUNK if t < move.get("empty", 0) else 0))
+            spent = np.array([0, TUCKED[self.name], 0]) if self.name in TUCKED else np.array([0, -1, -LEANS.get(self.name, 0)]) * SUNK
+            return self.part(move, "magazine", t) @ mat(np.eye(3), spent * (1.0 if t < move.get("empty", 0) else 0.0))
         fall = move.get("falls", {}).get(name)
         if fall and fall["at"] <= t < fall["until"]:
             return self.fall(move, name, fall, t)

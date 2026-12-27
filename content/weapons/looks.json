@@ -152,6 +152,71 @@
    ]
   },
   {
+   "id": "radian-model-1",
+   "name": "Radian Model 1",
+   "zones": {
+    "body": {
+     "kind": "anodized",
+     "colour": "#67655d"
+    },
+    "furniture": {
+     "kind": "polymer",
+     "colour": "#212a31"
+    },
+    "magazine": {
+     "kind": "polymer",
+     "colour": "#1f282f"
+    },
+    "grip": {
+     "kind": "polymer",
+     "colour": "#1f282f"
+    },
+    "steel": {
+     "kind": "anodized",
+     "colour": "#24282c"
+    },
+    "dark": {
+     "kind": "dark",
+     "colour": "#0d0d0e"
+    },
+    "accent": {
+     "kind": "brass",
+     "colour": "#efd795"
+    },
+    "bright": {
+     "kind": "phosphate",
+     "colour": "#a9b0b9"
+    },
+    "copper": {
+     "kind": "anodized",
+     "colour": "#737a84"
+    }
+   },
+   "art": {
+    "w": 800,
+    "x": 10,
+    "y": 130
+   },
+   "focus": {
+    "x": -55,
+    "y": 165,
+    "h": 62
+   },
+   "upper": 60,
+   "rear": -240,
+   "hasMuzzle": true,
+   "middle": [
+    -0.55,
+    108.29,
+    0.0
+   ],
+   "size": [
+    61.3,
+    216.58,
+    852.02
+   ]
+  },
+  {
    "id": "ak-47",
    "name": "AK-47",
    "zones": {

@@ -43,7 +43,7 @@ Shaken shake(const Jolt& jolt, int frames_a_second, float strength) {
 }
 
 void test_jolts() {
-    const char* guns[] = {"mp5", "m4a1-s", "ak-47", "desert-eagle", "remington-870"};  // From the gentlest to the hardest.
+    const char* guns[] = {"mp5", "m4a1-s", "radian-model-1", "ak-47", "desert-eagle", "remington-870"};  // From the gentlest to the hardest.
     Jolt before;
     for (const char* gun : guns) {
         const Jolt j = jolt_of(shot_with(gun), 3, hunter(gun));
