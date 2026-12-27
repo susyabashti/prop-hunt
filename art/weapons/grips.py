@@ -31,12 +31,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FILE = os.path.join(HERE, "roster", "grips.json")
 
 
-def weapon_surface(name):
-    """Points, triangles, the part each triangle belongs to, and the sockets."""
+def weapon_surface(name, closed=False):
+    """Points, triangles, the part each triangle belongs to, and the sockets. closed: without what is tucked away inside."""
     w = WEAPONS[name]()
     v, f, g = [], [], []
     n = 0
-    for zone, group, p in w.parts:
+    parts = [(g, p) for _, g, p in w.parts if not (closed and getattr(p, "tucked", False))] + (w.stands if closed else [])
+    for group, p in parts:
         q = np.array(p.v)
         v.append(np.stack([-q[:, 2], q[:, 1], q[:, 0]], 1))
         f.append(np.array(p.f) + n)
