@@ -16,6 +16,7 @@ Nobody has published free recordings of an MP5 or a Desert Eagle. The MP5 is a s
 for the same 9 mm cartridge. The Desert Eagle is a .45 pistol close by, with a .45-70 rifle for its size.
 The Glock-18 is a Glock 17 on a shooting range, which is the same pistol without the switch to automatic fire. Close by
 it is a Walther PPQ, for the same cartridge and just as large, also with a striker and a frame of plastic.
+The Radian Model 1 is an AR-15 in every sense: a real one close by, and another with a 16 inch barrel in the field.
 """
 import numpy as np
 from scipy import ndimage
@@ -79,6 +80,10 @@ GUNS = {
               (("261df355-2117-47fd-b48d-a2978969b866_v0", 1.713), ("880cac70-86c1-4369-8fce-808a92d86844_v0", 1.664)),
               (("b5507c10-2cf1-4e65-8696-4ebcbde59485_v0", 1.601), ("3fe57c53-ba00-4e91-b719-8239eebdbebd_v0", 2.517)),
               (("24ed6f76-c141-4366-a98c-f09596a4e5c0_v3", 0.327), ("ec7abd44-1013-48d0-bc3a-dd8e0a40c49b_v0", 2.022))), speed=1.0),
+    "radian-model-1": dict(
+        name="Radian Model 1", loud=-7.0, far=110,
+        close=[(("AR-15/D_27", "AR-15/D_28", "AR-15/D_31"), 3), (("AR-15/D_29", "AR-15/D_30", "AR-15/D_32"), 2)],
+        open=field("12-oh_farm-spike_m4_556", "TcUw0m_Y2pBD", "_D30t3lA_dYO", (10, 14, 17, 12, 2, 1)), speed=1.0),
 }
 
 

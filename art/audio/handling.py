@@ -1,7 +1,7 @@
 """What hands do with a weapon: magazines, bolts, slides, pumps and triggers.
 
 Every one is cut from a recording of a real weapon in somebody's hands, made with the microphone right next to it.
-Most are the very same weapon: a real AK-47, an AR-15, which has the bolt, magazine and catches of the M4A1-S, and a copy
+Most are the very same weapon: a real AK-47, an AR-15, which is what the M4A1-S and the Radian Model 1 are, and a copy
 of the Remington 870. The MP5's come from another 9 mm submachine gun, the Desert Eagle's from a .45 pistol,
 and the Glock-18's from a Walther PPQ, which is built much like it. The lever for single shots or full auto is a Bersa's
 safety for the Glock-18, which also sits on the slide of a small pistol, and a real AR-15's for the Radian Model 1.
@@ -112,8 +112,16 @@ MOVES = {
         "selector": [(AR + "19", 0.306, 0.328, 0.440), (AR + "20", 0.350, 0.370, 0.480), (AR + "19", 1.078, 1.097, 1.210)],
     },
 }
+# The same rifle in other clothes, so the same AR-15, but with its bolt let go in other recordings of it.
+MOVES["radian-model-1"] = {
+    **MOVES["m4a1-s"],
+    "bolt-back": [(AR + "14", 0.440, 0.561, 0.680), (AR + "15", 0.235, 0.321, 0.420)],
+    "bolt-home": [(AR + "7", 0.362, 0.383, 0.520), (AR + "13", 1.215, 1.244, 1.380), (AR + "15", 0.498, 0.521, 0.660)],
+    "switch": [(AR + "20", 0.350, 0.370, 0.480)],
+    "selector": [(AR + "19", 0.306, 0.328, 0.440), (AR + "20", 0.350, 0.370, 0.480), (AR + "19", 1.078, 1.097, 1.210)],
+}
 # A heavier gun than the one that was recorded sounds a little lower, a lighter one a little higher.
-SIZE = {"mp5": 1.10, "desert-eagle": 0.90}
+SIZE = {"mp5": 1.10, "desert-eagle": 0.90, "radian-model-1": 1.04}
 # And so does a smaller or a bigger part than the one that was recorded.
 PART = {"pin-out": 1.35, "pin-in": 1.35, "hinge-open": 0.86, "hinge-shut": 0.86, "cover-off": 1.15, "spring-out": 1.2, "spring-in": 1.2,
         "carrier-out": 0.9, "carrier-in": 0.9}
@@ -129,8 +137,8 @@ TITLES = {
     "stock-off": "stock ripped off", "stock-on": "stock driven home"}
 QUIET = {"dry": -23, "catch": -20, "spring-out": -19, "spring-in": -19, "magazine-release": -23, "magazine-hook": -23, "magazine-tug": -26, "magazine-out": -21, "shell-port": -25, "shell-in": -21, "shell-chamber": -21, "selector": -21}
 # The bolt or slide that slams shut ends every reload, so it is the loudest thing in it.
-SHUTS = {("m4a1-s", "bolt-home"), ("m4a1-s", "hinge-shut"), ("mp5", "bolt-home"), ("ak-47", "bolt-home"), ("desert-eagle", "slide-home"), ("glock-18", "slide-home")}
-OPENS = {("m4a1-s", "bolt-back"), ("mp5", "bolt-back"), ("ak-47", "bolt-back"), ("desert-eagle", "slide-back"), ("glock-18", "slide-back")}
+SHUTS = {("m4a1-s", "bolt-home"), ("m4a1-s", "hinge-shut"), ("radian-model-1", "bolt-home"), ("mp5", "bolt-home"), ("ak-47", "bolt-home"), ("desert-eagle", "slide-home"), ("glock-18", "slide-home")}
+OPENS = {("m4a1-s", "bolt-back"), ("radian-model-1", "bolt-back"), ("mp5", "bolt-back"), ("ak-47", "bolt-back"), ("desert-eagle", "slide-back"), ("glock-18", "slide-back")}
 # Let go from locked back, the bolt or slide runs home on its rails. For every variant: a recording of that steel sliding,
 # where it begins, how fast it is played, and which hand lets it go.
 RUNS = {
@@ -139,6 +147,7 @@ RUNS = {
     "desert-eagle": ("slide-run", "slide catch pressed, the slide runs home", None, "slide-home", [(COLT + "7", 0.196, 0.90), (COLT + "8", 0.396, 0.90), (COLT + "7", 1.042, 0.86)]),
     "glock-18": ("slide-run", "slide catch pressed, the slide runs home", None, "slide-home", [(WALTHER + "21", 0.728, 0.90), (WALTHER + "21", 2.655, 0.90), (WALTHER + "23", 0.855, 0.85)]),
 }
+RUNS["radian-model-1"] = RUNS["m4a1-s"]
 # In the show inspection nothing is placed either: a hand strikes the pin through, and the rifle is torn open.
 STRUCK = {"pin-out": -16, "pin-in": -16, "hinge-open": -15}
 # Big parts torn out and rammed home: as heavy as a bolt that shuts, and the hand's own blow is a sound of its own.
@@ -224,7 +233,7 @@ def drawn(g, i):
                  (0.34, cloth(i + 1, 0.25), 0.25), (0.42 - at, x, 0.50))
 
 
-for _g, _name in (("mp5", "MP5"), ("m4a1-s", "M4A1-S"), ("ak-47", "AK-47"), ("remington-870", "Remington 870"), ("desert-eagle", "Desert Eagle"), ("glock-18", "Glock-18")):
+for _g, _name in (("mp5", "MP5"), ("m4a1-s", "M4A1-S"), ("ak-47", "AK-47"), ("remington-870", "Remington 870"), ("desert-eagle", "Desert Eagle"), ("glock-18", "Glock-18"), ("radian-model-1", "Radian Model 1")):
     for _m, _takes in MOVES[_g].items():
         if _m in ("switch", "selector"):         # The first is only heard as part of other sounds, the second follows below.
             continue
