@@ -791,7 +791,7 @@
     {"at": [-15.7, 11.8, -16.8], "radius": 8, "colour": "#5fe0ea", "strength": 4.5, "flicker": false},
     {"at": [-15.7, 16.0, -16.6], "radius": 8, "colour": "#5fe0ea", "strength": 5, "flicker": false},
     {"at": [-15.4, 5.4, -9.8], "radius": 10, "colour": "#5fe0ea", "strength": 7, "flicker": false},
-    {"at": [15.7, 7.8, -16.2], "radius": 9, "colour": "#ff9a3d", "strength": 3.5, "flicker": false},
+    {"at": [15.7, 7.8, -16.2], "radius": 9, "colour": "#ff9a3d", "strength": 8, "flicker": false},
     {"at": [-7.7, 5.6, -16.6], "radius": 7, "colour": "#ffb45e", "strength": 2, "flicker": false},
     {"at": [2.4, 4.4, -13.4], "radius": 7, "colour": "#ffb45e", "strength": 2, "flicker": false},
     {"at": [3.6, 8.2, -15.0], "radius": 8, "colour": "#ffb45e", "strength": 2, "flicker": false},
