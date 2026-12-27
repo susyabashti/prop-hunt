@@ -173,6 +173,12 @@ HOLDS = {
         "port": dict(hand="left", at="shell", on=["shell"], goes=(["shell"], [dict(x=-29, y=29.4, z=-88), dict(x=-15, y=29.4, z=-88)]), held=dict(x=-70, y=26, z=-128, yaw=9, pitch=9, roll=27, elbow=(-150, 170, -60)), shift=(0, 6, 0), rest=(0, -34, 112), palm=(.45, -.89, 0), fingers=(-.89, -.45, .10), free=8,
                      goals=dict(index=dict(to="shell", shift=(-10, 4, -20), within=2, facing=(1, .3, 0)), middle=dict(to="shell", shift=(-10, 4, -1), within=2, facing=(1, .3, 0)), ring=dict(to="shell", shift=(-10, 4, 18), within=3, facing=(1, 0, 0))),
                      pose=dict(index=(40, 50, 28), middle=(42, 52, 30), ring=(42, 52, 30), pinky=(44, 52, 32), thumb=(6, -6, 6, 14, 18)), touch={**NOWHERE, "index-tip": 1, "middle-tip": 1, "ring-tip": 1}),
+        # for the show inspection: the cap of the magazine tube spun from below, the barrel taken in the fist from above
+        "cap": {**under((6, -12, -2), (16, 0, 14), at="cap"), "rest": (0, -22, 110), "free": 45, "goes": (["cap"], [dict(z=16), dict(y=-30, z=50)]),
+                "goals": dict(index=dict(to="cap", shift=(-14, 4, 0), within=5, facing=(1, 0, 0)), thumb=dict(to="cap", shift=(12, 8, 0), within=5, facing=(-.7, -.7, 0))),
+                "pose": dict(index=(48, 66, 40), middle=(54, 72, 42), ring=(62, 78, 44), pinky=(66, 80, 46), thumb=(0, -5, 10, 8, 10))},
+        "barrel": {**under((4, -6, 0), (10, 8, 16), at="barrel"), "free": 40, "on": ["barrel"],
+                   "pose": dict(index=(52, 70, 42), middle=(58, 76, 44), ring=(62, 78, 46), pinky=(66, 80, 46), thumb=(16, -16, 26, 28, 32))},
     },
     "desert-eagle": {
         # wrapped over the right hand

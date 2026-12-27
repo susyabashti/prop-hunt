@@ -166,6 +166,8 @@ version of the same moves. Start from it, and make it like this:
    - A round is seen at least once.
    - `hard=2.2` makes every event a blow, and adds the node `head`, with which the camera jolts.
 4. **The hand that strikes hides the gun** if it comes from the player's side. Move the gun aside for that moment.
+   A hand that reaches very high shows where the arm model ends, its sleeve cut off in the air. Lower the gun in that pose,
+   and look for it in spins and tosses.
 5. `clear.py <gun>:show`, a sheet of frames every 0.05 s wherever a hand moves, then the film.
 6. Put its length into `.show` in `game/sim/weapons.cpp`, and its events into `s.show` in `match_sounds.cpp`. Pins and
    catches sound as heavy as the bolt: `STRUCK` in `art/audio/handling.py`.

@@ -86,6 +86,15 @@ MOVES = {
         "shell-chamber": [(DALY + "7", 1.170, 1.290, 1.440), (NOVA + "7", 0.175, 0.222, 0.390)],                                   # Dropped into the open side.
         "dry": [(DALY + "8", 1.005, 1.015, 1.110)],
         "switch": [(DALY + "11", 0.390, 0.402, 0.480), (DALY + "11", 1.635, 1.648, 1.720)],
+        # The show inspection. The cap clicks over its spring like the safety of the recorded gun; the barrel comes out and goes
+        # back as the stock of the AR-15 slides; the fore-end with the bolt is the recorded pump itself.
+        "cap-off": [(DALY + "11", 0.390, 0.402, 0.480), (DALY + "11", 1.635, 1.648, 1.720)],
+        "cap-on": [(DALY + "11", 1.635, 1.648, 1.720), (DALY + "11", 0.390, 0.402, 0.480)],
+        "barrel-off": [(AR + "18", 1.710, 1.852, 2.020), (AR + "17", 2.150, 2.285, 2.460)],
+        "barrel-on": [(AR + "17", 11.640, 11.765, 11.950), (AR + "17", 12.640, 12.775, 12.960)],
+        "latch": [(DALY + "8", 1.005, 1.015, 1.110), (DALY + "11", 0.390, 0.402, 0.480)],
+        "action-off": [(DALY + "0", 1.300, 1.470, 1.620), (DALY + "6", 1.200, 1.351, 1.470)],
+        "action-on": [(DALY + "5", 1.175, 1.286, 1.390), (DALY + "2", 1.153, 1.304, 1.430)],
     },
     "desert-eagle": {
         "magazine-release": [(COLT + "3", 1.145, 1.154, 1.245), (COLT + "5", 0.195, 0.206, 0.300)],
@@ -141,8 +150,10 @@ TITLES = {
     "pin-out": "pin drawn out", "pin-in": "pin pushed home", "hinge-open": "swung open", "hinge-shut": "snapped shut",
     "catch": "cover catch pushed", "cover-off": "cover torn off", "cover-on": "cover slapped on", "spring-out": "recoil spring pulled out",
     "spring-in": "recoil spring pushed in", "carrier-out": "bolt carrier torn out", "carrier-in": "bolt carrier rammed home",
+    "cap-off": "magazine cap spun off", "cap-on": "magazine cap spun on", "barrel-off": "barrel taken off", "barrel-on": "barrel put on",
+    "latch": "shell latch pressed", "action-off": "fore-end and bolt ripped off", "action-on": "fore-end and bolt run back on",
     "stock-off": "stock ripped off", "stock-on": "stock driven home",
-    "lock-turn": "barrel lock swung", "barrel-off": "barrel lifted off", "barrel-on": "barrel dropped on", "slide-off": "slide drawn off", "slide-on": "slide run back on"}
+    "lock-turn": "barrel lock swung", "slide-off": "slide drawn off", "slide-on": "slide run back on"}
 QUIET = {"dry": -23, "catch": -20, "spring-out": -19, "spring-in": -19, "magazine-release": -23, "magazine-hook": -23, "magazine-tug": -26, "magazine-out": -21, "shell-port": -25, "shell-in": -21, "shell-chamber": -21, "selector": -21}
 # The bolt or slide that slams shut ends every reload, so it is the loudest thing in it.
 SHUTS = {("m4a1-s", "bolt-home"), ("m4a1-s", "hinge-shut"), ("radian-model-1", "bolt-home"), ("mp5", "bolt-home"), ("ak-47", "bolt-home"), ("desert-eagle", "slide-home"), ("glock-18", "slide-home")}
@@ -157,9 +168,11 @@ RUNS = {
 }
 RUNS["radian-model-1"] = RUNS["m4a1-s"]
 # In the show inspection nothing is placed either: a hand strikes the pin through, and the rifle is torn open.
-STRUCK = {"pin-out": -16, "pin-in": -16, "hinge-open": -15, "lock-turn": -16}
+STRUCK = {"pin-out": -16, "pin-in": -16, "hinge-open": -15, "latch": -18, "lock-turn": -16}
 # Big parts torn out and rammed home: as heavy as a bolt that shuts, and the hand's own blow is a sound of its own.
-TORN = {"cover-off": -16, "cover-on": -15, "carrier-out": -16, "carrier-in": -15, "stock-off": -16, "stock-on": -15, "barrel-off": -16, "barrel-on": -15, "slide-off": -16, "slide-on": -15}
+TORN = {"cover-off": -16, "cover-on": -15, "carrier-out": -16, "carrier-in": -15, "stock-off": -16, "stock-on": -15, "barrel-off": -16, "barrel-on": -15,
+        "slide-off": -16, "slide-on": -15, "action-off": -16, "action-on": -15}
+SPUN = {"cap-off": -19, "cap-on": -19}           # A cap spun with three flicks of the wrist: a click for each.
 RUN = 0.10                                          # From the click to the slam. A real one takes half of that, too short for an ear to follow.
 THRICE = ("pump-back", "pump-home", "shell-in")      # Heard so often that two variants would be noticed.
 
@@ -199,6 +212,13 @@ def struck(g, move, i):
     """As heavy as a bolt that shuts, and for a pin the hand that rams it is heard with it."""
     x, at = shut(g, move, i)
     return (x if move == "hinge-open" else place(len(x) / dsp.SR + 0.05, (0, x, 0.8), (at - 0.006, palm(i), 1))), at
+
+
+def spun(g, move, i):
+    """Three clicks, one for every flick of the wrist, as long apart as the flicks are."""
+    x, lands = moment(g, move, i)
+    y, again = moment(g, move, i + 1)
+    return place(0.34 + len(x) / dsp.SR + 0.08, (0, x, 0.8), (lands + 0.17 - again, y, 0.9), (0.34, x, 1.0)), lands
 
 
 def run(g, i, caught=True):
@@ -246,9 +266,9 @@ for _g, _name in (("mp5", "MP5"), ("m4a1-s", "M4A1-S"), ("ak-47", "AK-47"), ("re
         if _m in ("switch", "selector"):         # The first is only heard as part of other sounds, the second follows below.
             continue
         _n = max(3 if _m in THRICE or _m in STRUCK or _m in TORN or (_g, _m) in SHUTS else 2, len(_takes))
-        _loud = -14 if (_g, _m) in SHUTS else -17 if (_g, _m) in OPENS else {**QUIET, **STRUCK, **TORN}.get(_m, -19)
+        _loud = -14 if (_g, _m) in SHUTS else -17 if (_g, _m) in OPENS else {**QUIET, **STRUCK, **TORN, **SPUN}.get(_m, -19)
         sound(f"weapons/{_g}/{_m}", f"{_name}: {TITLES[_m]}", group=_g, variants=_n, bus="weapons", loud=_loud, near=1.2, far=16, pitch=0.015, priority=6,
-              window=0.05, lead=True)(lambda rng, i, g=_g, m=_m: run(g, i, False) if (g, m) == ("mp5", "bolt-home") else (shut if (g, m) in SHUTS or m in TORN else struck if m in STRUCK else moment)(g, m, i))
+              window=0.05, lead=True)(lambda rng, i, g=_g, m=_m: run(g, i, False) if (g, m) == ("mp5", "bolt-home") else (spun if m in SPUN else shut if (g, m) in SHUTS or m in TORN else struck if m in STRUCK else moment)(g, m, i))
     if _g in RUNS:
         sound(f"weapons/{_g}/{RUNS[_g][0]}", f"{_name}: {RUNS[_g][1]}", group=_g, variants=3, bus="weapons", loud=-14, near=1.2, far=16, pitch=0.015, priority=6,
               window=0.05, lead=True)(lambda rng, i, g=_g: run(g, i))
