@@ -132,15 +132,17 @@ HOLDS = {
         "slap": dict(hand="left", at="charge", shift=(8, 6, 0), rest=(-4, -18, 72), palm=(-.35, -.93, 0), fingers=(-.55, .2, .81), pose=FLAT, stiff=(*FOUR, "thumb"),
                      touch={**NOWHERE, "hollow": .7, "knuckles": 1}),
         # for the show inspection. Thumb and first finger hook the head of the stock's pin on the left and yank it out
-        "latch": dict(hand="left", at="pin", goes=(["pin"], [dict(x=6), dict(x=12)]), shift=(1, 0, 0), rest=(-14, -26, 124), palm=(-.45, -.5, .74), fingers=(-.8, .45, .4), free=45,
-                      goals=dict(thumb=dict(to="pin", shift=(3, -4.6, 0), within=2, facing=(0, .9, 0)), index=dict(to="pin", shift=(3, 4.8, 0), within=2, facing=(0, -.9, 0))),
+        "latch": dict(hand="left", at="pin", goes=(["pin"], [dict(x=17), dict(x=34)]), shift=(1, 0, 0), rest=(-14, -26, 124), palm=(-.3, .1, .95), fingers=(-.35, .92, .1), free=45,
+                      goals=dict(thumb=dict(to="pin", shift=(3, 0, -4.8), within=2, facing=(0, 0, .9)), index=dict(to="pin", shift=(3, 0, 4.8), within=2, facing=(0, 0, -.9))),
                       pose=dict(index=(44, 44, 24), middle=(62, 68, 40), ring=(68, 72, 44), pinky=(70, 70, 42), thumb=(16, -18, 20, 22, 22)), touch={**NOWHERE, "thumb-tip": 1, "index-tip": 1}),
         # the whole hand under the end cap, fingers up its right side and the thumb up its left, to rip the stock off and drive it back
         "stock": dict(hand="left", at="stock", goes=(["stock", "pin"], [dict(z=-70), dict(z=-150)]), shift=(2, -20, 0), rest=(-4, -20, 75), palm=(.1, 1, 0), fingers=(-.95, 0, .3), free=40,
                       pose=dict(index=(44, 60, 34), middle=(50, 66, 38), ring=(54, 68, 38), pinky=(58, 68, 38), thumb=(10, -20, 16, 20, 22))),
         # a fist from below round the bolt carrier and the spring's tube, as the group slides out of the back
-        "group": dict(hand="left", at="carrier", goes=(["bolt", "spring", "chambered"], [dict(z=-180), dict(z=-200)]), shift=(2, -12, -4), rest=(-10, -24, 90), palm=(-.2, .98, 0), fingers=(-.93, -.3, .2), free=45, off=["stock", "pin"],
-                      pose=dict(index=(62, 82, 48), middle=(68, 86, 50), ring=(70, 88, 52), pinky=(70, 88, 52), thumb=(10, -20, 20, 28, 32)), touch={**NOWHERE, "hollow": .8, "middle-middle": 1}),
+        "group": dict(hand="left", at="carrier", goes=(["bolt", "spring", "chambered"], [dict(z=-180), dict(z=-200)]), shift=(2, -6, -4), rest=(-10, -22, 82), palm=(-.2, .98, 0), fingers=(-.93, -.3, .2), free=30, off=["stock", "pin"], on=["bolt", "spring", "chambered"],
+                      goals=dict(index=dict(to="carrier", shift=(-13, 12, 24), within=4, facing=(1, -.3, 0)), middle=dict(to="carrier", shift=(-13, 12, 3), within=4, facing=(1, -.3, 0)),
+                                 ring=dict(to="carrier", shift=(-13, 10, -18), within=5, facing=(1, -.3, 0)), thumb=dict(to="carrier", shift=(12, 14, 12), within=6, facing=(-.7, -.7, 0)), pinky=dict(to="carrier", shift=(-12, 8, -36), within=7, facing=(1, -.3, 0))),
+                      pose=dict(index=(56, 72, 44), middle=(62, 78, 46), ring=(66, 80, 48), pinky=(68, 82, 48), thumb=(14, -20, 22, 28, 32)), touch={**NOWHERE, "hollow": 1, "middle-middle": 1, "index-middle": 1, "ring-middle": .8}),
         # the heel of the hand against the end of the spring, to slam the whole group home
         "drive": dict(hand="left", at="spring", goes=(["spring", "bolt", "chambered"], [dict(z=-60), dict(z=-130)]), shift=(2, -2, -2), rest=(-4, -22, 40), palm=(0, 0, 1), fingers=(-.75, .66, 0), pose=HALF, stiff=(*FOUR, "thumb"), free=25, off=["stock", "pin"], touch={**NOWHERE, "heel": 1}),
     },

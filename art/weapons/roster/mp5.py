@@ -232,7 +232,8 @@ def mp5():
         back = float(np.interp(y, [366, 440, 545, 620, 690], [161, 165, 163, 152, 138])); half = float(np.interp(y, [366, 440, 468, 545, 690], [19, 18, 15.5, 11, 9]))
         stock("furniture", plate([(X(back) - .7, Y(y) - 1.2, .5), (X(back) + 1.4, Y(y) - 1.2, .1), (X(back) + 1.4, Y(y) + 1.2, .1), (X(back) - .7, Y(y) + 1.2, .5)], -half, half, .6, segs=1))
 
-    hidden(w, "steel", lathe([(-13.8, 0), (-13.8, 2.9), (13.8, 2.9), (13.8, 0)], (X(1125), Y(483), 0), "z", seg=10), group="pin")
+    # (with a collar under each head, so that the heads are closed seen from behind once the pin is pulled)
+    hidden(w, "steel", lathe([(-12.5, 0), (-12.5, 4.6), (-11.9, 4.6), (-11.9, 2.9), (11.9, 2.9), (11.9, 4.6), (12.5, 4.6), (12.5, 0)], (X(1125), Y(483), 0), "z", seg=14), group="pin")
     w.sockets = dict(grip=(X(1290), Y(800), 0), support=(X(2390), 0, 0), muzzle=(L, 0, 0), eject=(X(1778), 22.5, 14), magazine=(X(1888), Y(600), 0), sight=(X(1334), Y(150), 0),
                      charge=(hx, ty + 13, -21), trigger=(X(1526), Y(706), 0), release=(X(1766), Y(640), 0),
                      stock=(X(1090), Y(470), 0), pin=(X(1125), Y(483), -16), carrier=(p0 - 30, 20, 0), spring=(X(1192) + 1.5, inside.TUBE, 0))
