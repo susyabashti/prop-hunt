@@ -26,7 +26,7 @@ const NamedPicture kPictures[] = {           // The first is in slot 1. The maps
     {"weapon-karambit.webp", 1391, 953},
     {"weapon-mallet.webp", 420, 928},
     {"weapon-glock-18.webp", 1248, 940},
-    {"weapon-radian-model-1.webp", 1767, 448},
+    {"weapon-radian-model-1.webp", 1765, 448},
     {"finish-krakens-toll.webp", 1758, 495},
     {"finish-lantern-dragon.webp", 1785, 316},
     {"finish-sapphire.webp", 1633, 924},
