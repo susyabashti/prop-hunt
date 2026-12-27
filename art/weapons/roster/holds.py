@@ -242,7 +242,10 @@ HOLDS = {
         # for the show inspection: both tabs of the slide lock pinched from below, and the slide taken from above
         "tabs": dict(hand="left", at="takedown", rest=(-14, -24, 110), shift=(14, 4, 0), palm=(0, .7, .7), fingers=(0, .72, -.69), over="safe", free=40,
                      goals=dict(thumb=dict(to="takedown", shift=(-16.5, -1, 0), within=3, facing=(1, 0, 0)), index=dict(to="takedown", shift=(16.5, -1, 0), within=4, facing=(-1, 0, 0))),
-                     pose=dict(index=(30, 40, 26), middle=(60, 70, 40), ring=(66, 72, 44), pinky=(68, 70, 42), thumb=(10, -10, 18, 20, 20)), touch={**NOWHERE, "thumb-tip": 1, "index-tip": 1}),
+                     pose=dict(index=(30, 40, 26), middle=(84, 96, 60), ring=(86, 96, 60), pinky=(88, 94, 60), thumb=(10, -10, 18, 20, 20)), touch={**NOWHERE, "thumb-tip": 1, "index-tip": 1}),
+        # the slide turned over in the show: the fist closed round its rear half
+        "flip": dict(hand="left", at="slide", shift=(2, 18, -30), rest=(-2, -20, 88), palm=(.05, -.98, -.15), fingers=(-.93, -.05, .36), over="safe", free=40,
+                     pose=dict(index=(58, 80, 50), middle=(62, 84, 50), ring=(65, 84, 50), pinky=(68, 82, 48), thumb=(20, -18, 30, 34, 36)), stiff=FOUR, touch=dict(web=0, heel=0, hollow=.3)),
         "carry": dict(hand="left", at="slide", goes=(["slide", "selector", "recoil", "barrel"], [dict(z=62), dict(y=50, z=72)]), shift=(2, 14, 4), rest=(-2, -20, 88), palm=(.05, -.98, -.15), fingers=(-.93, -.05, .36), over="safe", free=25,
                       pose=dict(index=(40, 56, 34), middle=(44, 60, 36), ring=(48, 62, 38), pinky=(52, 64, 38), thumb=(12, -20, 18, 22, 24)), touch=dict(web=0, heel=0, hollow=.3)),
     },

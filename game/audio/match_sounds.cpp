@@ -116,9 +116,9 @@ const Sounding& sounding(int weapon) {
                 race.empty = race.loaded;
                 add(race.empty, {{"slide-run", 0.74f}});
                 s.show = {{"hurry", 0.06f}, {"magazine-release", 0.29f}, {"magazine-out", 0.46f}, {"grab", 0.51f}, {"pouch", 0.84f, 0.5f}, {"grab", 1.06f}, {"slide-back", 1.18f},
-                          {"slide-home", 1.41f}, {"dry", 1.68f}, {"grab", 2.04f, 0.8f}, {"lock-down", 2.16f}, {"grab", 2.48f}, {"slide-off", 2.66f}, {"hurry", 3.30f, 0.6f},
-                          {"hurry", 4.10f, 0.7f}, {"hurry", 4.90f, 0.6f}, {"slide-on", 5.63f}, {"lock-up", 5.69f, 0.8f}, {"pouch", 6.16f, 0.5f}, {"magazine-hook", 6.62f, 0.8f},
-                          {"magazine-in", 6.74f}, {"grab", 7.08f, 0.8f}, {"slide-back", 7.22f}, {"slide-home", 7.37f}, {"hurry", 7.62f, 0.8f}, {"shoulder", 7.82f}};
+                          {"slide-home", 1.41f}, {"dry", 1.68f}, {"grab", 1.92f, 0.8f}, {"lock-down", 2.10f}, {"grab", 2.40f}, {"slide-off", 2.58f}, {"hurry", 3.10f, 0.6f},
+                          {"hurry", 3.40f, 0.7f}, {"hurry", 3.92f, 0.6f}, {"slide-on", 4.42f}, {"slide-back", 4.54f}, {"slide-home", 4.68f}, {"pouch", 4.88f, 0.5f}, {"magazine-hook", 5.34f, 0.8f},
+                          {"magazine-in", 5.46f}, {"grab", 5.80f, 0.8f}, {"slide-back", 5.94f}, {"slide-home", 6.09f}, {"hurry", 6.32f, 0.8f}, {"shoulder", 6.52f}};
             } else if (id == "desert-eagle") {
                 calm.loaded = {{"magazine-release", 0.235f}, {"magazine-out", 0.345f}, {"pouch", 0.51f, 0.5f}, {"magazine-hook", 0.82f, 0.6f}, {"magazine-in", 0.95f}, {"grab", 1.385f}};
                 // The slide stands open. The thumb presses the catch and it runs home.
