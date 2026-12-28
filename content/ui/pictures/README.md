@@ -1,14 +1,13 @@
 # Pictures the interface shows
 
-Weapons, weapon finishes, gloves, maps and the plaza behind the menus. They are renders of the project's own
-models and scenes. The maps and the plaza are from the approved
+Weapons, weapon finishes, gloves and maps. They are renders of the project's own
+models and scenes. The maps are from the approved
 [menu and match screens](https://claude.ai/artifact/JuBdiM7xqkWygUjtF5xpF1). `python game_pictures.py` in
 `art/weapons` draws the weapons, finishes and gloves from the finished models. Run it again when one changes, and
 put the sizes it prints into `game/ui/catalogue.cpp`.
 
 | Files | What they show |
 | --- | --- |
-| `menu-plaza.jpg` | The Marshal and the barrel in Village Plaza, behind every menu. It is shown in its own colours, without the light and colour steps the 3D world goes through |
 | `pair-<id>.webp` | A pair of gloves on their own |
 | `pair-own-<hunter>.webp` | The pair a Hunter wears when the player has not picked one |
 | `hands-<hunter>-<id>.webp` | A pair around a weapon, with this Hunter's arms. `own` stands for their own pair. The arms and the stock are cut off at the bottom and right edges |
@@ -22,6 +21,9 @@ drawn live, so any weapon can be seen in any finish. Its still picture only show
 Pictures of the Props are not kept here. The build draws them from the finished models in
 `content/props`, so they always match what players see in a match. `platforms/macos/form_pictures`
 does this. The portraits and gloves of the Hunters are drawn in the same way, by the app itself.
+
+There is no picture of what lies behind the menus: the game draws a corner of the village live, with the chosen Hunter
+in it (`game/play/menu_scene.h`).
 
 `hunter-place.jpg` is the square behind the Hunter who is being chosen, and `hunter-place-soft.jpg` the same place out of
 focus. The light on the Hunter, in `content/ui/light`, belongs to that place.

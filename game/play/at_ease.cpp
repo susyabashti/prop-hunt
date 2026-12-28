@@ -55,6 +55,8 @@ std::unique_ptr<AtEase> AtEase::load(const std::string& content, const HunterKin
     a->idle_ = model->find_clip("idle-" + id);
     a->greets_ = model->find_clip("picked-" + id);
     a->hand_ = a->idle_ ? model->find_node("weapon") : -1;
+    for (const char* habit : {"check-", "loosen-"})
+        if (const Clip* c = model->find_clip(habit + id); c && a->idle_) a->habits_.push_back(c);
     if (!a->idle_) a->idle_ = model->find_clip("idle");
     a->hunter_ = model;
     return a;
@@ -67,14 +69,16 @@ void AtEase::enter(Scene& scene) {
 }
 
 void AtEase::greet() {
-    greeting_ = greets_;
-    if (greeting_) time_ = 0;
+    between_ = greets_;
+    if (between_) time_ = 0;
 }
 
 void AtEase::advance(float seconds) {
     time_ += seconds;
-    if (greeting_ && time_ >= greeting_->length) time_ -= greeting_->length, greeting_ = nullptr;  // It ends where the other one starts.
-    if (const Clip* c = playing(); c && c->length > 0) time_ = std::fmod(time_, c->length);
+    for (const Clip* c = playing(); c && c->length > 0 && time_ >= c->length; c = playing()) {
+        time_ -= c->length;
+        between_ = between_ || habits_.empty() ? nullptr : habits_[next_habit_++ % habits_.size()];
+    }
 }
 
 void AtEase::show(Scene& scene, const float4x4& place, bool with_weapon) {

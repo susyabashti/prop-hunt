@@ -1,5 +1,5 @@
-// A Hunter who stands at ease with a weapon: breathing, shifting their weight, looking around, blinking, and greeting
-// when they are picked. The menus show them like this, on a stage of their own or in the village.
+// A Hunter who stands at ease with a weapon: breathing, shifting their weight, looking around, blinking, now and then
+// checking the weapon or loosening their shoulders, and greeting when they are picked. The menus show them like this, on a stage of their own or in the village.
 #pragma once
 #include <memory>
 #include <string>
@@ -33,12 +33,15 @@ public:
     float3 place_of(std::string_view node, float3 otherwise = {}) const;
 
 private:
-    const Clip* playing() const { return greeting_ ? greeting_ : idle_; }
+    const Clip* playing() const { return between_ ? between_ : idle_; }
 
     std::shared_ptr<const Model> hunter_, held_;
     uint32_t body_ = 0, weapon_ = 0;
     int hand_ = -1;                              // The node that holds the weapon.
-    const Clip *idle_ = nullptr, *greets_ = nullptr, *greeting_ = nullptr;
+    const Clip *idle_ = nullptr, *greets_ = nullptr;
+    std::vector<const Clip*> habits_;            // One of these after every round of the idle, in turn.
+    const Clip* between_ = nullptr;              // A greeting or habit. All of them begin and end where the idle begins.
+    size_t next_habit_ = 0;
     float time_ = 0;
     std::vector<float4x4> places_;
 };

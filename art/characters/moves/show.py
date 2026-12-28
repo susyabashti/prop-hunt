@@ -4,6 +4,7 @@ import numpy as np
 
 from arms import along_keys, ease, look, put_hand, trunk
 from body import FINGERS, FRONT, UP, carry, part_way, turn
+import stand
 from where import hunter
 
 
@@ -24,6 +25,61 @@ def together(body, idle, low):
         P.weapon = body.place(P, "hand_r") + P.D["hand_r"] @ (grip(a) * (1 - k) + grip(b) * k)
         out.append(P)
     return out
+
+
+# What they do now and then while nothing happens. Each begins and ends in the first moment of the idle, so the game can put it between two rounds of it.
+# at: when, in seconds. over: on to the other leg, from 0 to 1. shrug, dip, chest, head, eyes: as in stand.living(). turned, moved: the weapon, from where it rests across the body.
+# up: how far a weapon in one hand is raised to be looked at. blinks: when.
+HABITS = dict(
+    # A look at the weapon: it comes up and rolls over, the eyes go along it, and it sinks back.
+    check=dict(at=(0, 0.55, 1.15, 1.9, 2.9, 3.5, 4.1, 4.75, 5.25), over=(0, 0, 0.1, 0.15, 0.15, 0.1, 0, 0, 0), shrug=(0, 0.15, 0.1, 0, 0, 0.1, 0.25, 0, 0), dip=(0, 0.004, 0, 0, 0, 0, 0.006, 0, 0),
+               chest=((0, 0, 0), (-2, 0, 0), (-3, 3, 0), (-3, 4, 1), (-3, 3, 1), (-2, 0, 0), (1, 0, 0), (0, 0, 0), (0, 0, 0)),
+               head=((0, 0, 0), (-9, 4, 1), (-20, 9, 4), (-23, 12, 6), (-21, 5, 5), (-10, 0, 1), (2, 0, -1), (1, 0, 0), (0, 0, 0)),
+               eyes=((0, 0), (4, -14), (8, -16), (10, -18), (0, -18), (0, -4), (0, 2), (0, 0), (0, 0)),
+               turned=((0, 0, 0), (8, -4, 6), (26, -14, 30), (31, -16, 40), (28, -12, 24), (16, -8, 8), (-3, 1, -2), (1, 0, 1), (0, 0, 0)),
+               moved=((0, 0, 0), (0.005, 0.030, 0.015), (0.020, 0.085, 0.060), (0.025, 0.095, 0.070), (0.020, 0.090, 0.065), (0.010, 0.050, 0.030), (0, -0.008, 0), (0, 0.002, 0), (0, 0, 0)),
+               up=(0, 0.3, 0.95, 1, 1, 0.7, 0.05, 0, 0), blinks=(0.5, 3.0, 4.2)),
+    # Loosening up: over to the other leg, the shoulders roll, the head goes from side to side, and the weapon is hitched up into a better place.
+    loosen=dict(at=(0, 0.6, 1.2, 1.75, 2.3, 2.95, 3.5, 4.2, 4.75, 5.25), over=(0, 0.35, 0.95, 1, 1, 0.95, 0.6, 0.1, 0, 0), shrug=(0, 0.2, 0.9, 1.3, 0.5, 0, 0, 0.2, 0, 0),
+                dip=(0, 0.006, 0.004, 0, 0, 0.002, 0.008, 0.004, 0, 0),
+                chest=((0, 0, 0), (0, -2, 0), (2, -3, 0), (4, -1, 0), (3, 2, 0), (0, 2, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0), (0, 0, 0)),
+                head=((0, 0, 0), (-2, 4, 3), (2, 7, 11), (6, 0, 4), (3, -7, -11), (-1, -9, -5), (-1, -3, 0), (1, 0, 0), (0, 0, 0), (0, 0, 0)),
+                eyes=((0, 0), (0, -2), (-6, 0), (0, -4), (6, 0), (4, 0), (0, 0), (0, 0), (0, 0), (0, 0)),
+                turned=((0, 0, 0), (1, 0, 0), (3, -2, 2), (4, -3, 3), (2, -2, 0), (0, 0, 0), (13, -6, 8), (-4, 2, -3), (1, 0, 0), (0, 0, 0)),
+                moved=((0, 0, 0), (0, 0, 0), (0, 0.010, 0), (0, 0.014, 0.004), (0, 0.004, 0), (0, -0.004, 0), (0.008, 0.062, 0.030), (0, -0.012, 0), (0, 0.003, 0), (0, 0, 0)),
+                up=(0,) * 10, blinks=(1.2, 2.4, 3.5)))
+
+
+# Where a weapon in one hand is looked at, as in arms.Weapon.grip(). A pistol keeps pointing at the ground ahead and never at their own legs.
+RAISED = dict(pistol=((-0.075, -0.270, 0.330), (0.22, -0.50, 0.84), (0.42, -0.80, -0.42)), other=((-0.055, -0.235, 0.330), (0.62, 0.42, 0.66), (0.15, -0.86, 0.48)))
+
+
+def habit(body, who, name, g, fps=30):
+    """g: their weapon, an arms.Weapon."""
+    k, ways = HABITS[name], hunter(who).WAYS
+    n, moment = k["at"][-1], stand.living(body, who)
+    breaths = 2 * np.pi * round(n / (stand.SECONDS / 4)) / n
+    keys = lambda what, t: along_keys(k["at"], k[what], t)
+    raised = g.grip(*RAISED.get(g.kind, RAISED["other"]), (0, 0, 0)) if g.kind != "long" else None
+    poses, arms = [], []
+    for i in range(round(n * fps) + 1):
+        t = i / fps
+        breath = -np.cos(breaths * t)
+        P = moment(0, breath, *(float(keys(m, t)) for m in ("over", "shrug", "dip")), *(keys(m, t) for m in ("chest", "head", "eyes")))
+        if g.kind == "long":
+            arms.append(g.at_rest(ways, stand.SECONDS, 0, g.across, breath, keys("turned", t), keys("moved", t)))
+        else:
+            P = g.beside(P, *ways["beside"]) if "beside" in ways else g.in_hand(P)
+            up = float(keys("up", t))
+            if up > 0:
+                C, C1 = P.D["spine_03"], raised.D["spine_03"]
+                for m in [m for m in P.D if m.endswith("_r") and not m.startswith(("thigh", "calf", "foot", "ball", "eye"))]:
+                    P.D[m] = part_way(P.D[m], C @ C1.T @ raised.D[m], up)
+                g.in_hand(P)
+        poses.append(P)
+    if arms:
+        poses = together(body, poses, arms)
+    return poses, dict(length=n, events=[dict(name="blink", time=t) for t in k["blinks"]])
 
 
 # What the left hand does is in PICKED in hunters/<id>/__init__.py. Seen from the head: where the wrist goes, where the knuckles point, and the way from the first finger to the last.

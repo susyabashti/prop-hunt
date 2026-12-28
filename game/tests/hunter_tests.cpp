@@ -43,6 +43,23 @@ void every_hunter_holds_every_weapon() {
             const Clip *idle = model.find_clip(std::string("idle-") + w.id), *picked = model.find_clip(std::string("picked-") + w.id);
             CHECK(idle && picked, "%s cannot stand with %s", kind.id.c_str(), w.id);
             if (picked) CHECK(picked->length < 3 && !picked->faces.empty(), "%s does not smile with %s", kind.id.c_str(), w.id);
+            // What they do between two rounds of the idle starts and stops where it begins, or they would jump.
+            const auto stands = [&](const Clip& c, float time) {
+                Stance pose = Stance::rest(model.nodes);
+                pose.mix_in(c, time, 1, model.nodes);
+                std::vector<float4x4> places;
+                pose.place(model.nodes, places);
+                return places;
+            };
+            for (const char* habit : {"picked-", "check-", "loosen-"}) {
+                const Clip* c = model.find_clip(std::string(habit) + w.id);
+                CHECK(c, "%s has no %s%s", kind.id.c_str(), habit, w.id);
+                if (!c || !idle) continue;
+                const auto first = stands(*idle, 0), begin = stands(*c, 0), end = stands(*c, c->length);
+                float most = 0;
+                for (size_t n = 0; n < first.size(); ++n) most = max(most, max(length((first[n].c[3] - begin[n].c[3]).xyz()), length((first[n].c[3] - end[n].c[3]).xyz())));
+                CHECK(most < 0.002f, "%s jumps %.0f mm at %s%s", kind.id.c_str(), double(most * 1000), habit, w.id);
+            }
         }
 
         const int weapon = int(k % weapon_table().size());  // Not all of them, which would take long.

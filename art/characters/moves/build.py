@@ -87,6 +87,8 @@ def main(model, weapons, out, *only):
             add(f"idle-{gun}", poses, info, bones, True)
             first = poses[0]
             add(f"picked-{gun}", *show.picked(b, who, lambda: copy.deepcopy(first)), bones, True)
+            for name in show.HABITS:
+                add(f"{name}-{gun}", *show.habit(b, who, name, g), bones, True)
         return w.save(out)
     everything = WHOLE + ["eye_l", "eye_r"] + ARM["l"][4:] + ARM["r"][4:]
     add("idle", *stand.idle(b, who), everything, True)
