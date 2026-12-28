@@ -476,6 +476,8 @@ void blurred_worlds_are_known() {
             return g.ui.painter().least_blur();
         };
         for (const char* scene : {"play", "loadout", "skins", "lobby"}) CHECK(least(scene) >= 2, "%s needs copy %d at %.0f x %.0f", scene, least(scene), double(size.x), double(size.y));
+        // A weapon in the hands has a sharper world behind it. On a large screen that is still blurred enough.
+        for (const char* scene : {"skins-in-hand", "skins-gloves-in-hand"}) CHECK((least(scene) >= 2) == (size.y > 1700), "%s needs copy %d at %.0f x %.0f", scene, least(scene), double(size.x), double(size.y));
         // The world itself shows: everywhere, or through a window.
         for (const char* scene : {"main", "settings-graphics", "hunter-hunt"}) CHECK(least(scene) == 0, "%s hides the world", scene);
     }
