@@ -47,6 +47,7 @@ public:
     int lines_read() const { return voice_ ? voice_->begun() : 0; }  // How much was read aloud.
 
     void load_settings();            // From the last time, or suited to the system's accessibility settings.
+    static Profile saved_profile();  // From the last time. Can be called before there is an interface, on any thread.
     void save_settings() const;
 
     void handle(const InputEvent& e);
@@ -56,7 +57,7 @@ public:
     void show(float seconds, float2 pixels, const MenuState& menus, const HudState& match);
     void finish_loading() { hunter_show_->settle(*interface_); }  // Whatever the screen still waits for. For taking pictures.
     Overlay* overlay() { return drawing_.get(); }
-    // Draws a frame with the picture that is behind the menus. False in a match, where the world is to be drawn.
+    // Draws a frame with the picture that covers all of the world. False when there is none, and the world is to be drawn.
     bool draw_behind(Renderer& renderer, id<MTLTexture> target, id<CAMetalDrawable> drawable, std::function<void(const FrameTiming&)> done);
 
     Interface& interface() { return *interface_; }

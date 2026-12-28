@@ -62,8 +62,9 @@ picture of their gloves from the model.
 | `says` | Something they say, without quotation marks |
 | `gloves` | What their own gloves are called. Without it, the screen shows none |
 
-- **`<id>-show.glb`** is optional and holds only movements for this screen, on the bones of the model: `idle-<weapon>`,
-  a calm stand that loops, and `picked-<weapon>`, a greeting that ends where the idle begins. Without the file they
+- **`<id>-show.glb`** is optional and holds only movements for this screen and for the main menu, on the bones of the
+  model: `idle-<weapon>`, a calm stand that loops, `picked-<weapon>`, a greeting, and `check-<weapon>` and
+  `loosen-<weapon>`, played in turn between two rounds of the idle. All of them end where the idle begins. Without the file they
   stand as `idle` in their model has them. A clip's extras may hold `faces`, a list of `name`, `start` and `end` in
   seconds, for the expressions that go with it.
 - The portrait shows the first moment of `idle-mp5`, cut off at the chest and without the weapon.

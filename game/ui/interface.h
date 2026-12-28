@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "play/hunters.h"
+#include "play/menu_scene.h"
 #include "render/view.h"
 #include "ui/catalogue.h"
 #include "ui/credits.h"
@@ -59,7 +60,11 @@ public:
     bool wants_text() const { return dialog_ == Dialog::kFriends && joining_ && !in_lobby_; }
     // True while the pointer is needed. The match gets the mouse and keys otherwise.
     bool wants_pointer() const;
-    // What to show behind the interface instead of the match, and which part of it. No picture while in a match.
+    bool in_match() const { return in_match_; }   // Or else in the menus, with the place of play/menu_scene.h behind them.
+    // What the camera has to show in that place: your Hunter to the right of the menu, or what a page of Settings is about.
+    MenuShot menu_shot() const;
+    float menu_place_shown = 1;                   // How far that place has come out of the dark, from 0 to 1. The platform sets it.
+    // A picture that covers all of the world, if there is one, so that nobody has to draw what is behind it.
     struct Behind {
         PictureId picture = kNoPicture;
         float4 part;
@@ -113,7 +118,7 @@ private:
     void open(Dialog dialog);
     void draw(Screen screen);
     void backdrop(Screen screen, float weight);
-    float4 settings_view(Rect window) const;
+    Rect settings_window() const;                 // Where the open page of Settings shows the world. Empty when it does not.
     static bool up(const HudState& hud) { return hud.stage == Stage::kMatchOver && !hud.replay.on && hud.results_age >= 0; }
     Rect whole() const;                           // The full screen, in points of the menu block.
 

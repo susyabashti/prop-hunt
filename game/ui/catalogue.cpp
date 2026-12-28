@@ -12,12 +12,11 @@ struct NamedPicture {
     const char* file;
     float width, height;
 };
-const NamedPicture kPictures[] = {           // The first is in slot 1. The maps and the picture behind the menus keep their places.
+const NamedPicture kPictures[] = {           // The first is in slot 1. The maps keep their places.
     {"map-village-plaza.jpg", 1600, 1000},
     {"map-toy-workshop.jpg", 1600, 1000},
     {"map-harbor-tavern.jpg", 1600, 1000},
     {"map-rats-kitchen.jpg", 1600, 1000},
-    {"menu-plaza.jpg", 3840, 2400},
     {"weapon-mp5.webp", 1761, 699},
     {"weapon-m4a1-s.webp", 1768, 538},
     {"weapon-ak-47.webp", 1758, 495},

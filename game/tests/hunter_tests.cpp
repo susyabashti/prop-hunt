@@ -8,6 +8,7 @@
 #include "check.h"
 #include "play/armory.h"
 #include "play/hunter_stage.h"
+#include "play/menu_scene.h"
 #include "play/weapon_view.h"
 #include "render/pack.h"
 #include "render/view.h"
@@ -45,6 +46,36 @@ void every_hunter_holds_every_weapon() {
             const Clip *idle = model.find_clip(std::string("idle-") + w.id), *picked = model.find_clip(std::string("picked-") + w.id);
             CHECK(idle && picked, "%s cannot stand with %s", kind.id.c_str(), w.id);
             if (picked) CHECK(picked->length < 3 && !picked->faces.empty(), "%s does not smile with %s", kind.id.c_str(), w.id);
+            // What they do between two rounds of the idle starts and stops where it begins, or they would jump.
+            const auto stands = [&](const Clip& c, float time) {
+                Stance pose = Stance::rest(model.nodes);
+                pose.mix_in(c, time, 1, model.nodes);
+                std::vector<float4x4> places;
+                pose.place(model.nodes, places);
+                return places;
+            };
+            for (const char* habit : {"picked-", "check-", "loosen-"}) {
+                const Clip* c = model.find_clip(std::string(habit) + w.id);
+                CHECK(c, "%s has no %s%s", kind.id.c_str(), habit, w.id);
+                if (!c || !idle) continue;
+                const auto first = stands(*idle, 0), begin = stands(*c, 0), end = stands(*c, c->length);
+                float most = 0;
+                for (size_t n = 0; n < first.size(); ++n) most = max(most, max(length((first[n].c[3] - begin[n].c[3]).xyz()), length((first[n].c[3] - end[n].c[3]).xyz())));
+                CHECK(most < 0.002f, "%s jumps %.0f mm at %s%s", kind.id.c_str(), double(most * 1000), habit, w.id);
+                // Nor may an elbow snap over to the other side on the way.
+                float worst = 0;
+                for (const char* joint : {"lowerarm_l", "lowerarm_r"}) {
+                    const size_t n = size_t(model.find_node(joint));
+                    float3 before[2];
+                    int seen = 0;
+                    for (float t = 0; t <= c->length; t += 1 / 30.f, ++seen) {
+                        const float3 now = stands(*c, t)[n].c[3].xyz();
+                        if (seen > 1) worst = max(worst, length(now - before[0] * 2 + before[1]));
+                        before[1] = before[0], before[0] = now;
+                    }
+                }
+                CHECK(worst < 0.07f, "an elbow of %s snaps by %.0f mm in %s%s", kind.id.c_str(), double(worst * 1000), habit, w.id);
+            }
         }
 
         const int weapon = int(k % weapon_table().size());  // Not all of them, which would take long.
@@ -481,6 +512,68 @@ void one_that_is_missing_is_said() {
     CHECK(p.ui.hunter_shown == 1 && p.show.now().stage, "but the next one is fine");
 }
 
+// Your Hunter stands in the village behind the main menu, faces you, and is never still.
+void somebody_lives_behind_the_menus() {
+    std::string error;
+    MapFile map;
+    Scene whole;
+    CHECK(load_map(PH_CONTENT, MapId::kVillage, map, error) && load_map_scene(PH_CONTENT, map, whole, error), "%s", error.c_str());
+    const char* const weapons[] = {"mp5", "ak-47"};
+    for (int k = 0; k < 2; ++k) {
+        const int weapon = find_weapon(weapons[k]);
+        Scene scene;
+        const auto show = MenuScene::create(PH_CONTENT, kinds[size_t(k) * 3], weapon, {}, scene, error);
+        CHECK(show != nullptr, "%s", error.c_str());
+        if (!show) return;
+        const size_t still = scene.still_count();
+        CHECK(still > 100 && still < whole.still_count() * 6 / 10, "%zu of %zu pieces of the map are there", still, whole.still_count());
+        CHECK(scene.images.size() < whole.images.size() + 40 && scene.lights.size() < whole.lights.size(), "%zu pictures, %zu lamps", scene.images.size(), scene.lights.size());
+        for (const Instance& i : scene.instances) CHECK(i.material < scene.materials.size() && i.mesh < scene.meshes.size() && scene.materials[i.material].colour_image <= scene.images.size(), "a piece lost its looks");
+
+        const Puppet &body = scene.puppets[0], &held = scene.puppets[1];
+        const Model &hunter = *scene.models[body.model].model, &gun = *scene.models[held.model].model;
+        const auto place = [](const Puppet& p, const Model& m, const char* node) {
+            std::vector<float4x4> places;
+            p.pose.place(m.nodes, places);
+            return p.place * places[size_t(m.find_node(node))];
+        };
+        // On every shape of display they stand to the right of the menu, whole, and below the party.
+        for (float2 size : {float2{1440, 900}, float2{3440, 1440}, float2{1280, 960}}) {
+            Interface ui{atlas};
+            SampleMatch match{ui.profile};
+            CHECK(match.set_scene("main", ui, true), "main");
+            for (int i = 0; i < 40; ++i) ui.update(kFrame, size, match.menu(), match.hud());
+            MenuShot shot = ui.menu_shot();
+            shot.cut = true;
+            show->update(scene, shot, 0);
+            const float across = ph::tan(radians(show->camera().field_of_view * 0.5f)) * 9 / 16, points = min(size.x / 1440, size.y / 900);
+            const auto seen = [&](float3 at) {  // In points of the menus.
+                const float4 p = seen_from(show->camera()) * float4(at, 1);
+                return float2(p.x, -p.y) / (-p.z * across) * (size.y * 0.5f / points) + float2(720, 450);
+            };
+            const float2 head = seen(place(body, hunter, "head").c[3].xyz()), foot = seen(place(body, hunter, "foot_l").c[3].xyz());
+            CHECK(head.x > 930 && head.x < 1070 && head.y > 130 && head.y < 260, "the head is at %.0f %.0f", double(head.x), double(head.y));
+            CHECK(foot.x > 900 && foot.x < 1100 && foot.y > 780 && foot.y < 890, "a foot is at %.0f %.0f", double(foot.x), double(foot.y));
+        }
+        // Facing the camera, with the weapon in hand, and moving all the time.
+        const float3 to_camera = normalize((show->camera().position - body.place.c[3].xyz()) * float3(1, 0, 1));
+        float longest_still = 0, still_for = 0;
+        float3 lo(1e9f), hi(-1e9f), last;
+        for (float t = 0; t < 15; t += kFrame * 4) {
+            show->update(scene, {.cut = true}, kFrame * 4);
+            const float4x4 chest = place(body, hunter, "spine_03"), hand = place(body, hunter, "hand_r");
+            const float3 left = place(body, hunter, "upperarm_l").c[3].xyz(), right = place(body, hunter, "upperarm_r").c[3].xyz();
+            CHECK(dot(normalize(cross(left - right, {0, 1, 0})), to_camera) > 0.75f, "they turn away");
+            CHECK(length(place(held, gun, "socket-grip").c[3].xyz() - hand.c[3].xyz()) < 0.16f, "the weapon is not in their hand");
+            const float3 now = hand.c[3].xyz();
+            still_for = t > 0 && length(now - last) < 0.0002f ? still_for + kFrame * 4 : 0, longest_still = max(longest_still, still_for);
+            last = now, lo = min(lo, chest.c[3].xyz()), hi = max(hi, chest.c[3].xyz());
+        }
+        CHECK(longest_still < 0.5f && length(hi - lo) > 0.04f, "still for %.1f s, and the chest moves %.0f mm", double(longest_still), double(length(hi - lo) * 1000));
+        printf("The place behind the menus: %zu of %zu pieces, %zu of %zu triangles, %zu pictures\n", still, whole.still_count(), scene.indices.size() / 3, whole.indices.size() / 3, scene.images.size());
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -494,6 +587,7 @@ int main() {
     surroundings_give_the_right_light();
     every_hunter_holds_every_weapon();
     they_stand_where_the_layout_wants_them();
+    somebody_lives_behind_the_menus();
     one_follows_the_other();
     one_that_is_missing_is_said();
     weapons_fit_their_room();

@@ -174,6 +174,13 @@ void InterfaceHost::load_settings() {
     sample_->answer({Request::What::kLoadoutChanged}, *interface_);
 }
 
+Profile InterfaceHost::saved_profile() {
+    Settings s;
+    Profile p;
+    if (NSString* saved = [NSUserDefaults.standardUserDefaults stringForKey:kSavedSettings]) read_text(saved.UTF8String, s, p);
+    return p;
+}
+
 void InterfaceHost::save_settings() const {
     if (saves_) [NSUserDefaults.standardUserDefaults setObject:@(to_text(interface_->settings, interface_->profile).c_str()) forKey:kSavedSettings];
 }

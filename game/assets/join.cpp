@@ -1,5 +1,7 @@
 #include "assets/join.h"
 
+#include <map>
+
 #include "render/pack.h"
 
 namespace ph {
@@ -61,6 +63,45 @@ void join(Model& into, const Model& from) {
     }
     if (into.held_view == 0) into.held_view = from.held_view;
     if (into.kickback.back.push == 0) into.kickback = from.kickback;
+}
+
+Model piece_of(const Model& whole, const std::function<bool(const ModelPart& part)>& keeps) {
+    Model piece;
+    piece.nodes = whole.nodes;
+    piece.clips = whole.clips;
+    std::map<uint32_t, GpuMesh> meshes;  // Parts can share a shape. By where it was.
+    const auto moved = [&](GpuMesh mesh) {
+        const auto [known, fresh] = meshes.try_emplace(mesh.first_index, mesh);
+        if (!fresh) return known->second;
+        const auto indices = whole.indices.begin() + mesh.first_index;
+        const auto vertices = whole.vertices.begin() + mesh.base_vertex;
+        known->second.first_index = uint32_t(piece.indices.size()), known->second.base_vertex = uint32_t(piece.vertices.size());
+        piece.indices.insert(piece.indices.end(), indices, indices + mesh.index_count);
+        piece.vertices.insert(piece.vertices.end(), vertices, vertices + mesh.vertex_count);
+        return known->second;
+    };
+    std::map<int, int> materials;
+    std::map<uint32_t, uint32_t> images;  // Both counted from 1, as materials do.
+    for (const ModelPart& part : whole.parts) {
+        if (!keeps(part)) continue;
+        piece.parts.push_back(part);
+        ModelPart& p = piece.parts.back();
+        p.mesh = moved(p.mesh);
+        p.simpler.clear(), p.shadow.clear();  // Those are made again.
+        if (p.material < 0) continue;
+        const auto [known, fresh] = materials.try_emplace(p.material, int(piece.materials.size()));
+        p.material = known->second;
+        if (!fresh) continue;
+        ModelMaterial m = whole.materials[size_t(part.material)];
+        for (uint32_t* used : {&m.values.colour_image, &m.values.surface_image, &m.values.normal_image, &m.values.glow_image}) {
+            if (!*used) continue;
+            const auto [image, first] = images.try_emplace(*used, uint32_t(piece.images.size()) + 1);
+            if (first) piece.images.push_back(whole.images[*used - 1]);
+            *used = image->second;
+        }
+        piece.materials.push_back(std::move(m));
+    }
+    return piece;
 }
 
 void settle(Model& model, std::string_view expression, float amount) {

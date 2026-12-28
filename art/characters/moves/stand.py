@@ -100,6 +100,14 @@ def round_and_round(t, seed, seconds):
 
 def idle(body, who, fps=30):
     """The living loop."""
+    moment = living(body, who)
+    blinks = sorted([at + 0.02 for at, *_ in hunter(who).WAYS["looks"]] + [2.6, 8.0, 13.2])
+    return [moment(i / fps) for i in range(round(SECONDS * fps) + 1)], dict(length=SECONDS, events=[dict(name="blink", time=round(float(q), 3)) for q in blinks])
+
+
+def living(body, who):
+    """moment(t): how they stand at a time of the living loop. More can be added to one moment: breath instead of the loop's own, `over` to the other leg from 0 to 1,
+    shrug, dip in metres, chest and head in degrees as in stand(), eyes in degrees to the left and up."""
     w, T = hunter(who).WAYS, SECONDS
     a, b = w["shifts"]
     side = 1 if w["first"] == "l" else -1
@@ -114,11 +122,8 @@ def idle(body, who, fps=30):
             now = now + (np.array([yaw, pitch], float) - now) * k
         return now
 
-    blinks = sorted([at + 0.02 for at, *_ in looks] + [2.6, 8.0, 13.2])
-    poses = []
-    for i in range(round(T * fps) + 1):
-        t = i / fps
-        breath = -np.cos(2 * np.pi * t * 4 / T)
+    def moment(t, breath=None, over=0.0, shrug=0.0, dip=0.0, chest=(0, 0, 0), head=(0, 0, 0), eyes=(0, 0)):
+        more, breath = (over, shrug, dip, chest, head, eyes), -np.cos(2 * np.pi * t * 4 / T) if breath is None else breath
         # On to the other leg and back. Each shift takes a good second.
         weight = side * (0.92 - 1.84 * ease(a, a + 1.25, t) + 1.84 * ease(b, b + 1.35, t))
         dip = np.exp(-((t - a - 0.6) / 0.35) ** 2) + np.exp(-((t - b - 0.65) / 0.35) ** 2)
@@ -127,8 +132,12 @@ def idle(body, who, fps=30):
         drift = [0.004 * w["sway"] * round_and_round(t, seed + q, T) for q in (0, 1)]
         nod = [0.8 * w["sway"] * round_and_round(t, seed + q, T) for q in (2, 3, 4)]
         shrug = np.exp(-((t - w["shrug"]) / 0.42) ** 2)
+        over, shrugs, lower, leans, nods, sees = more
         curl = {s: 9 * sum(np.exp(-((t - at - 0.5 * q) / 0.22) ** 2) for h, at in w["hands"] if h == s for q in (0, 1)) + 2.0 * round_and_round(t, seed + 7 + (s == "l"), T) for s in "lr"}
-        poses.append(stand(body, weight=weight, breath=breath, drop=0.006 * dip, chest=(0, 0.20 * chest[0], 0), wide=w["wide"], shrug=0.8 * shrug, drift=drift, curl=curl,
-                           head=(-1.5 + turned[1] + nod[0], turned[0] + 1.2 * nod[1], 0.10 * turned[0] * 0.6 - 0.9 * weight + 0.7 * nod[2]),
-                           eyes=tuple(np.clip(full - turned, -24, 24))))
-    return poses, dict(length=T, events=[dict(name="blink", time=round(float(q), 3)) for q in blinks])
+        weight *= 1 - 2 * over
+        return stand(body, weight=weight, breath=breath, drop=0.006 * dip + lower, chest=(leans[0], 0.20 * chest[0] + leans[1], leans[2]), wide=w["wide"], shrug=0.8 * shrug + shrugs,
+                     drift=drift, curl=curl,
+                     head=(-1.5 + turned[1] + nod[0] + nods[0], turned[0] + 1.2 * nod[1] + nods[1], 0.10 * turned[0] * 0.6 - 0.9 * weight + 0.7 * nod[2] + nods[2]),
+                     eyes=tuple(np.clip(full - turned + sees, -24, 24)))
+
+    return moment
