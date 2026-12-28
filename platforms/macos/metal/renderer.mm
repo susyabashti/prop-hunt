@@ -28,6 +28,9 @@ constexpr int kFramesInFlight = 3;
 // shadow cascade, then the camera.
 constexpr int kMovingViews = PH_CASCADES, kCameraView = 2 * PH_CASCADES, kViews = kCameraView + 1;
 constexpr int kBloomLevels = 6;
+// How much less a very bright pixel counts than those around it, when the first blurred copy is made. In a halved picture
+// each pixel covers four, so it takes more to keep a small glint from getting brighter there.
+constexpr float kCalm = 0.25f, kCalmHalved = 1;
 constexpr NSUInteger kSamplesPerPass = 4;
 constexpr NSUInteger kTimedPasses = kCameraView + kPassCount - 1;
 
@@ -388,7 +391,8 @@ private:
 
     Canvas make_canvas(uint32_t width, uint32_t height) {
         const NSUInteger hw = (width + 1) / 2, hh = (height + 1) / 2;
-        Canvas c = {width, height};
+        Canvas c;
+        c.width = width, c.height = height;
         c.colour4 = texture(MTLPixelFormatRG11B10Float, width, height, MTLTextureUsageRenderTarget, 4, MTLStorageModeMemoryless);
         c.depth4 = texture(MTLPixelFormatDepth32Float, width, height, MTLTextureUsageRenderTarget, 4, MTLStorageModeMemoryless);
         c.lit = texture(MTLPixelFormatRG11B10Float, width, height, MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite);
@@ -1346,10 +1350,10 @@ private:
         id<MTLComputeCommandEncoder> enc = compute_pass(commands, mine, kPassBloom);
         const int from = halved_ ? 1 : 0;  // A halved scene is as large as the first copy, which nothing reads then.
         for (int i = from; i < kBloomLevels; ++i) {
-            uint32_t first = i == from;
+            const float calm = i > from ? 0 : halved_ ? kCalmHalved : kCalm;
             [enc setTexture:i == from ? picture : bloom_levels_[i - 1] atIndex:0];
             [enc setTexture:bloom_levels_[i] atIndex:1];
-            [enc setBytes:&first length:4 atIndex:0];
+            [enc setBytes:&calm length:4 atIndex:0];
             dispatch(enc, "bloom_shrink", MTLSizeMake(bloom_levels_[i].width, bloom_levels_[i].height, 1));
         }
         for (int i = kBloomLevels - 1; i > from; --i) {
