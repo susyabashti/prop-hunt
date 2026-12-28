@@ -59,6 +59,19 @@ void every_hunter_holds_every_weapon() {
                 float most = 0;
                 for (size_t n = 0; n < first.size(); ++n) most = max(most, max(length((first[n].c[3] - begin[n].c[3]).xyz()), length((first[n].c[3] - end[n].c[3]).xyz())));
                 CHECK(most < 0.002f, "%s jumps %.0f mm at %s%s", kind.id.c_str(), double(most * 1000), habit, w.id);
+                // Nor may an elbow snap over to the other side on the way.
+                float worst = 0;
+                for (const char* joint : {"lowerarm_l", "lowerarm_r"}) {
+                    const size_t n = size_t(model.find_node(joint));
+                    float3 before[2];
+                    int seen = 0;
+                    for (float t = 0; t <= c->length; t += 1 / 30.f, ++seen) {
+                        const float3 now = stands(*c, t)[n].c[3].xyz();
+                        if (seen > 1) worst = max(worst, length(now - before[0] * 2 + before[1]));
+                        before[1] = before[0], before[0] = now;
+                    }
+                }
+                CHECK(worst < 0.07f, "an elbow of %s snaps by %.0f mm in %s%s", kind.id.c_str(), double(worst * 1000), habit, w.id);
             }
         }
 

@@ -3,7 +3,7 @@ and what each of them does when they are picked. They begin and end in the first
 import numpy as np
 
 from arms import along_keys, ease, look, put_hand, trunk
-from body import FINGERS, FRONT, UP, carry, part_way, turn
+from body import FINGERS, FRONT, UP, carry, part_way, turn, unit
 import stand
 from where import hunter
 
@@ -120,6 +120,9 @@ def picked(body, who, base, fps=30):
             eyes = 0.5 * (body.place(P, "eye_l") + body.place(P, "eye_r"))
             hand = head @ carry(along0, across0, points, across)
             begin, start = body.place(P, "hand_l"), P.D["hand_l"]
+            # The elbow sets off from where it is.
+            joint, elbow = body.place(P, "upperarm_l"), body.place(P, "lowerarm_l")
+            rest = unit((elbow - joint) - unit(begin - joint) * ((elbow - joint) @ unit(begin - joint)))
             # Off the weapon to the outside first, then up.
             goal = begin * (1 - w) + (eyes + head @ (wrist * size)) * w + C @ np.array([0.10, -0.02, 0.05]) * np.sin(np.pi * w) * size
             turned = part_way(start, hand, w)
@@ -131,6 +134,6 @@ def picked(body, who, base, fps=30):
                     q = q @ turn(across0, body.closes * a * (1 if j < 3 else 0.7) * (1 if f != "thumb" or j > 1 else 0))
                     D[m] = turned @ part_way(start.T @ P.D[m], hand.T @ q, w)
             P.D["clavicle_l"] = turn(C @ UP, -6 * w) @ turn(C @ FRONT, 9 * w) @ P.D["clavicle_l"]
-            put_hand(body, P, "l", (np.eye(3), np.zeros(3)), goal, D, C @ (np.array([0.85, -0.75, 0.10]) * (1 - w) + ELBOW * w))
+            put_hand(body, P, "l", (np.eye(3), np.zeros(3)), goal, D, rest * (1 - w) + C @ ELBOW * w)
         poses.append(P)
     return poses, dict(length=n, faces=[dict(name=k["face"], start=round(k["at"][0] - 0.1, 2), end=round(n - 0.35, 2))])
