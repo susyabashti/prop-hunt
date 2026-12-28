@@ -28,7 +28,7 @@ jobs:
         # The game is for Apple silicon, but GitHub is often out of those machines and then cancels the job.
         include:
           - {name: Apple silicon, machine: xcode-27, chip: arm64}
-          - {name: Apple silicon 26, machine: macos-26, chip: arm64}
+          - {name: Intel, machine: macos-26-intel, chip: x86_64}
     runs-on: ${{ matrix.machine }}
     timeout-minutes: 30
     steps:
@@ -59,7 +59,7 @@ jobs:
         if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.chip == 'arm64' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: pictures-${{ matrix.machine }}
+          name: pictures
           path: build/pictures
           retention-days: 14
 
