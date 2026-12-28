@@ -112,7 +112,7 @@ def trimmings(f):
     k = f.maker("corners")
     for name, (rect, up, wall, _, trim) in [*HOUSES.items(), ("Barn", (BARN, True, "barnwood:red", "", "white"))]:
         mine = lambda c, name=name, wall=wall: c[7] == wall and owner(c[8], None) == name and not indoors(c)
-        top = 6.4 if name == "Barn" else TOP if up else UP
+        top = {"Barn": 6.4, "General store": 2.75}.get(name, TOP if up else UP)
         for sx, x in ((-1, rect[0]), (1, rect[2])):
             for sz, z in ((-1, rect[1]), (1, rect[3])):
                 near = [(x - sx * .1, z + sz * .1), (x + sx * .1, z - sz * .1), (x + sx * .1, z + sz * .1)]

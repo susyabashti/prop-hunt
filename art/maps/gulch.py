@@ -602,7 +602,7 @@ def store(m):
     m.box((19.1, FL, -4.2), (19.7, FL + 2.0, -1.8), "wood", part="shelves", face="-x")
     m.lamp((17.2, 2.3, .6), 6)
     m.box((x0, 0, z1), (x1, FL, z1 + 1.4), "planks:walk", part="boardwalk")
-    sign(m, (15.4, 2.1, z1), (19.4, 2.75, z1 + .1), "GENERAL STORE")
+    sign(m, (15.4, 2.1, z1 + .08), (19.4, 2.75, z1 + .18), "GENERAL STORE")
     m.floor, m.area = "upper", "Store roof"
     m.slab(STORE, ceil, eave, look="wood:roof")
     m.place("Store roof", (17.4, ridge, -1), "Steep shingles between the hotel and the water tower.")
