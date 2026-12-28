@@ -584,7 +584,8 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
             choose_looks(args, host->interface());
             if (!(menus = menus_for(args, *host, options, device, target))) return true;
             renderer = nullptr;  // So that the memory in the report is only what the menus take.
-            scene = {};
+            Scene nothing;
+            scene = std::move(nothing);
         }
     }
 
@@ -662,7 +663,7 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
             const auto started = std::chrono::steady_clock::now();
             float progress = solo ? float(i - flowing) / float(alone) : float(std::max(i, 0)) / float(flowing), time = float(i + warm_up) / 120.f;
             Scene& drawn = menus ? menus->scene : scene;
-            Renderer& draws = menus ? *menus->renderer : *renderer;
+            Renderer& drawer = menus ? *menus->renderer : *renderer;
             animate(drawn, time);
             if (host) host->update(1 / 120.f, {float(w), float(h)});
             if (menus) menus->show->update(drawn, host->interface().menu_shot(), 1 / 120.f);
@@ -672,7 +673,7 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
             if (try_out.hands && try_out.hands->ready()) try_out.hands->reload();  // Always busy, so the time includes it.
             const double animated_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
             if (i >= 0) animation.push_back(animated_ms);
-            draws.draw(drawn, camera, time, target, nil, [&, i, solo](const FrameTiming& t) {
+            drawer.draw(drawn, camera, time, target, nil, [&, i, solo](const FrameTiming& t) {
                 std::lock_guard<std::mutex> hold(lock);
                 if (i >= 0) {
                     cpu.push_back(t.cpu_ms);
@@ -687,7 +688,7 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
                 }
                 last_end = t.gpu_end;
             });
-            if (solo) draws.wait_until_idle();
+            if (solo) drawer.wait_until_idle();
         }
     }
     if (menus) renderer = std::move(menus->renderer);

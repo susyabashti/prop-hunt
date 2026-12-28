@@ -341,7 +341,7 @@ void somebody_lives_behind_the_menus() {
             MenuShot shot = ui.menu_shot();
             shot.cut = true;
             show->update(scene, shot, 0);
-            const float across = tan(radians(show->camera().field_of_view * 0.5f)) * 9 / 16, points = min(size.x / 1440, size.y / 900);
+            const float across = ph::tan(radians(show->camera().field_of_view * 0.5f)) * 9 / 16, points = min(size.x / 1440, size.y / 900);
             const auto seen = [&](float3 at) {  // In points of the menus.
                 const float4 p = seen_from(show->camera()) * float4(at, 1);
                 return float2(p.x, -p.y) / (-p.z * across) * (size.y * 0.5f / points) + float2(720, 450);
