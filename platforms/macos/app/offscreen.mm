@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
+#include <map>
 #include <mutex>
 #include <optional>
 #include <random>
@@ -392,6 +393,21 @@ void choose_looks(const std::vector<std::string>& args, Interface& ui) {
     }
 }
 
+// Which keys a player presses in a film, and when: "1:F,1.2:F,4:Right" has the seconds first.
+bool read_keys(const std::string& text, std::vector<std::pair<float, Key>>& out) {
+    static const std::map<std::string, Key> named = {{"Left", Key::kLeft}, {"Right", Key::kRight}, {"Up", Key::kUp}, {"Down", Key::kDown}, {"Return", Key::kReturn}, {"Esc", Key::kEscape}, {"Tab", Key::kTab}};
+    std::stringstream list(text);
+    for (std::string one; std::getline(list, one, ',');) {
+        const size_t colon = one.find(':');
+        if (colon == std::string::npos || colon == 0) return false;
+        const std::string name = one.substr(colon + 1);
+        const auto at = named.find(name);
+        if (at == named.end() && (name.size() != 1 || name[0] < 'A' || name[0] > 'Z')) return false;
+        out.push_back({float(std::atof(one.c_str())), at != named.end() ? at->second : Key(int(Key::kA) + name[0] - 'A')});
+    }
+    return true;
+}
+
 // Pictures of the interface: one screen by name, or "all" into a folder. With --seconds, a film of one.
 int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, const DrawOptions& options, Renderer& renderer, Scene& scene, id<MTLDevice> device, id<MTLTexture> target) {
     const std::string which = option(args, "--screen", "main");
@@ -437,8 +453,16 @@ int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, c
             constexpr int kRate = 30;
             const int count = int(std::stof(option(args, "--seconds", "1")) * kRate);
             NSString* const film = @(option(args, "--screenshot", "film.png").c_str()).stringByDeletingPathExtension;
+            std::vector<std::pair<float, Key>> keys;
+            if (!read_keys(option(args, "--keys", ""), keys)) return fprintf(stderr, "--keys must look like 1:F,1.2:F,4:Right\n"), 1;
+            size_t next = 0;
+            const CFTimeInterval began = CACurrentMediaTime();
             if (menus) menus->show->greet();  // As when the game starts.
             for (int i = 0; i < count; ++i) @autoreleasepool {
+                // What the keys call up takes a moment to load, as it does for a player.
+                if (!keys.empty()) [NSThread sleepForTimeInterval:std::max(0.0, began + double(i) / kRate - CACurrentMediaTime())];
+                for (; next < keys.size() && keys[next].first <= float(i) / kRate; ++next)
+                    for (const auto what : {InputEvent::What::kPress, InputEvent::What::kRelease}) host.interface().handle({.what = what, .key = keys[next].second});
                 host.update(1.f / kRate, pixels);
                 draw(1.f / kRate);
                 (menus ? *menus->renderer : renderer).wait_until_idle();
@@ -585,8 +609,11 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
             choose_looks(args, host->interface());
             if (!(menus = menus_for(args, *host, options, device, target))) return true;
             renderer = nullptr;  // So that the memory in the report is only what the menus take.
+            try_out.hands = nullptr;  // It is in the scene that goes. --weapon is for the menus here.
             Scene nothing;
             scene = std::move(nothing);
+            host->update(1 / 120.f, {float(w), float(h)});
+            host->finish_loading();  // What the screen draws live belongs to its time.
         }
     }
 

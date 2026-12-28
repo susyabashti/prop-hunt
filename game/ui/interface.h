@@ -10,6 +10,7 @@
 // a match each group keeps its distance from its own corner.
 #pragma once
 #include <array>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -49,6 +50,7 @@ public:
     void show(Screen screen);                     // Goes there without a way back.
     void show_settings(SettingsPage page);
     void show_gloves(bool own, bool in_hands);    // Loadout and Skins open at the gloves the next time.
+    void show_in_hands(bool on) { in_hands_ = on; }   // Whether Skins shows weapons in the player's hands.
     void show_skins(int weapon) { skin_filter_ = weapon + 1; }  // Skins opens at this weapon the next time. -1 is all of them.
     bool skins_at_gloves() const;
     bool dialog_open() const { return dialog_ != Dialog::kNone; }
@@ -88,15 +90,21 @@ public:
     // --- What the menus draw live ---
     std::vector<HunterKind> hunter_kinds;         // In the order to show them. Fill this in once, at the start.
     int hunter_pictures = 0;                      // How many of them kHunterFaces and kHunterGloves show. Any after that use the same again.
-    // What to draw in kHunterOnShow: a Hunter with their weapon, or a weapon alone. Nothing while both are -1.
+    // What to draw in kHunterOnShow: a Hunter with their weapon, or a weapon alone or in the player's hands. Nothing
+    // while both are -1.
     struct OnShow {
         int hunter = -1, weapon = -1;
         SkinChoice finish = {};
+        bool in_hands = false;                    // As the player sees it in a match. The next three are for that.
+        std::string arms = {};                    // The id of the Hunter whose they are.
+        SkinChoice gloves = {};
+        int looks = 0;                            // One more each time that the player wants to look it over.
+        bool shows = false;                       // The last time with the show inspection.
         float turned = 0, tilted = 0;             // Degrees, from how they are at first.
         float light = 0;                          // Degrees that the light has gone round a weapon.
         float near = 0;                           // 0 for all of it, up to 1 for a Hunter's face and chest or the middle of a weapon.
         Rect screen = {};                         // All that the picture has to fill, in points of the menu block.
-        Rect room = {};                           // Where a weapon has to fit before it is turned.
+        Rect room = {};                           // Where a weapon has to fit before it is turned, or the window that the hands are in.
         bool anything() const { return hunter >= 0 || weapon >= 0; }
     };
     OnShow on_show() const;
@@ -151,7 +159,12 @@ private:
     void condition_list(float y, bool gloves);
     bool skin_card(WidgetId id, Rect r, bool chosen, bool worn, Colour tray, const Look& look, std::string_view name, std::string_view sort);
     void showcase(const Look& look, Rect room, float shade_y, float shade_width);
-    void live_weapon(int weapon, int finish, float wear, Rect room, float shade_y, float shade_width);
+    void live_weapon(int weapon, int finish, float wear, Rect room, float shade_y, float shade_width, float note_y);
+    void held_weapon(int weapon, int finish, float wear, Rect window);
+    void still_painting(float2 middle);
+    void in_hands_or_not(int weapon);
+    void look_over(int weapon);
+    void move_light();
     void turn_weapon();
 
     // --- hunter_picker.cpp ---
@@ -260,6 +273,7 @@ private:
     std::vector<Request> requests_;
     Screen screen_ = Screen::kMain, leaving_ = Screen::kMain;
     std::vector<Screen> trail_;
+    std::function<void()> then_;                  // How this screen is left, once it is drawn whole. What it draws after leaving would be missing for a frame.
     float age_ = 10, leaving_age_ = 10;           // Seconds since this screen came in and the last one went.
     float2 pixels_ = {1440, 900};
     bool in_match_ = false, in_lobby_ = false;
@@ -281,7 +295,8 @@ private:
     int skin_filter_ = 0, skin_ = 0, condition_ = 0;  // The filter is 0 for all, or 1 more than a weapon. Or kGloveSkins.
     float skin_list_ = -1, skin_list_to_ = 0;     // How far their row is scrolled, in points, and will be. Negative before the first frame.
     int pair_ = 0;                                // The gloves on show there. -1 is the Hunter's own.
-    bool in_hands_ = false;                       // Shown around a weapon.
+    bool in_hands_ = false;                       // Gloves are shown around a weapon, and weapons in the player's hands.
+    int looks_ = 0;                               // How often a weapon was to be looked over there.
     // The weapon that is drawn live, and how the player turned it, in degrees.
     OnShow on_bench_;
     struct Bench {
@@ -289,6 +304,8 @@ private:
         float spin = 0, light_spin = 0;           // Degrees in a second.
         float near = 0, near_to = 0;
         float waited = 0;                         // Seconds.
+        float looked = 100;                       // Seconds since it was last looked over.
+        bool shows = false;                       // That was the show inspection.
     } bench_;
     struct Picker {
         int hunter = 0;                           // The one on show, a place in `hunter_kinds`.

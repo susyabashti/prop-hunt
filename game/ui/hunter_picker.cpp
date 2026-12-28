@@ -99,7 +99,7 @@ void Interface::hunter_place() {
 }
 
 void Interface::hunter_picker() {
-    if (header("Choose your Hunter")) return back();
+    if (header("Choose your Hunter")) then_ = [this] { back(); };
     if (hunter_kinds.empty()) return;
     Picker& at = picker_;
     at.hunter = std::clamp(at.hunter, 0, int(hunter_kinds.size()) - 1);
@@ -108,6 +108,7 @@ void Interface::hunter_picker() {
     // Turning them. Let go while moving, they coast to a stop.
     const WidgetId turning = Ui::id("turn-hunter");
     const float2 moved = ui_.drag(turning, kStage);
+    ui_.name(turning, "Turn the Hunter", "Drag to turn them, scroll to look closer");
     if (ui_.dragging(turning) || moved.x != 0) {
         at.turned += moved.x * kTurn;
         at.spin = ui_.calm || seconds <= 0 ? 0 : moved.x * kTurn / seconds;

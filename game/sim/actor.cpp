@@ -12,7 +12,6 @@ constexpr float kBackToRest = 0.11f;  // Seconds after a shot until the weapon s
 constexpr int kFirstShots = 8;
 constexpr float kCalmsDown = 7;     // Seconds until nothing is left of a fight. After a hit they reload fast for the first four.
 constexpr float kInspects = 4;       // Seconds to turn a weapon over.
-constexpr float kAgain = 0.45f;      // Seconds in which the second press of two has to come.
 constexpr float kHoverAbove = 0.25f;  // Metres. A Prop that locks lower than this over a floor stands on the floor.
 
 float time_to_reload(const Weapon& w, bool empty, int style) {
@@ -236,7 +235,7 @@ struct Step {
         if (a.showing && (m.x * m.x + m.y * m.y > 0.01f || down(kJump) || down(kSlide))) a.inspect_for = 0;
         if (a.inspect_for <= 0) a.showing = false;
         if (!pressed(kInspect) || a.showing || a.reload_left > 0 || a.draw_left > 0 || a.aim > 0) return;
-        a.showing = a.inspect_for > kInspects - kAgain && w.show > 0 && (!w.magazine || a.loaded[a.slot] > 0);
+        a.showing = a.inspect_for > kInspects - kShowWithin && w.show > 0 && (!w.magazine || a.loaded[a.slot] > 0);
         a.inspect_for = a.showing ? w.show : kInspects;
         say(What::kInspect, a.loadout.weapon[a.slot]).amount = a.showing;
     }

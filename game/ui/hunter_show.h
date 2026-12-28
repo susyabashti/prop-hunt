@@ -1,4 +1,5 @@
-// Runs what a menu draws live: the large Hunter on the screen for choosing one, or the weapon in Skins and the Loadout.
+// Runs what a menu draws live: the large Hunter on the screen for choosing one, or the weapon in Skins and the Loadout,
+// on its own or in the player's hands.
 // Loads what the player looks at, fades from one to the next, and keeps it moving. A platform only turns the models into
 // something it can draw, and draws what now() says.
 #pragma once
@@ -8,6 +9,8 @@
 #include <string>
 #include <thread>
 
+#include "play/handled.h"
+#include "play/hands_stage.h"
 #include "play/hunter_stage.h"
 #include "play/weapon_stage.h"
 #include "ui/interface.h"
@@ -32,13 +35,24 @@ public:
         const OnStage* stage = nullptr;      // Null when there is nothing to draw.
         std::shared_ptr<void> prepared;      // What Prepare made of it.
         GpuStage light = {};
+        Rect seen{0, 0, 1, 1};               // The part of the picture that anyone sees, from its top left. The rest can stay empty.
     };
     const Now& now() const { return now_; }  // Good until the next update().
 
+    // What the player's hands did in the last update, and with which weapon. For GameAudio.
+    struct Move {
+        Handled what = Handled::kNothing;
+        int weapon = -1;
+    };
+    const Move& move() const { return move_; }
+
 private:
     struct Wanted {
-        int hunter = -1, weapon = -1;        // Without a Hunter it is the weapon alone.
+        int hunter = -1, weapon = -1;        // Without a Hunter it is the weapon alone, or in the player's hands.
         SkinChoice finish;
+        bool in_hands = false;
+        std::string arms = {};
+        SkinChoice gloves = {};
         bool operator==(const Wanted&) const = default;
     };
     struct Loading {
@@ -60,6 +74,9 @@ private:
     float fade_ = 0;
     Interface::OnShow view_;                 // How what is on show was last looked at.
     bool first_ = true;                      // Nothing has been shown since the screen opened.
+    int looks_ = 0;                          // OnShow::looks that the hands have answered.
+    Move move_;
+    bool heard_ = false;                     // Some of what the hands do may still be heard.
     Now now_;
 };
 
@@ -67,6 +84,8 @@ private:
 StageView picker_view(const Interface::OnShow& on_show, float head);
 // The same for a weapon of this size, as large as fits the room that the layout has for it.
 WeaponStageView weapon_view(const Interface::OnShow& on_show, float3 size);
+// And for one in the player's hands: the window is as wide as what they see in a match. `reach` is that of the HandsStage.
+HandsStageView hands_view(const Interface::OnShow& on_show, float reach);
 // The part for a portrait in the list, of the shape of kHunterFaceSize.
 StageView portrait_view(float head);
 

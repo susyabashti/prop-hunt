@@ -192,6 +192,7 @@ bool Ui::pointer_in(Rect r) const { return !asleep && r.contains(paint.to_points
 float2 Ui::drag(WidgetId w, Rect r) {
     if (asleep) return {};
     if (pointer_down_ && !held_ && !dragging_ && r.contains(paint.to_points(drag_from_))) dragging_ = w;
+    if (!show_focus_ && !held_ && layer_ == top_layer() && r.contains(paint.to_points(pointer_))) area_ = w;
     float2 d = right_stick_ * float2(600.f, -600.f) * seconds_;
     if (dragging_ == w) d = d + dragged_ / paint.scale(), dragged_ = {};
     return d;
@@ -229,8 +230,9 @@ void Ui::end() {
     if (over_ && over_ != was_over_ && pointer_moved_) cue(Cue::kHover);
     was_over_ = std::exchange(over_, 0);
     pointer_moved_ = false;
+    const WidgetId area = std::exchange(area_, 0), pointed = was_over_ ? was_over_ : area;
     // Words are ready once the keys or the pointer have come to rest.
-    if (words_of_ != (show_focus_ ? focus_ : was_over_)) words_ = {}, words_of_ = 0;
+    if (words_of_ != (show_focus_ ? focus_ : pointed)) words_ = {}, words_of_ = 0;
     const bool same = words_of_ == seen_of_ && words_.name == seen_.name && words_.value == seen_.value;
     steady_ = same ? steady_ + seconds_ : 0;
     seen_ = std::exchange(words_, {});
@@ -251,7 +253,7 @@ void Ui::end() {
 
 bool Ui::wants_words(WidgetId w) const {
     if (!reads || asleep) return false;
-    return show_focus_ ? focus_ == w && layer_ == top_layer() : over_ == w;
+    return show_focus_ ? focus_ == w && layer_ == top_layer() : w == (over_ ? over_ : area_);
 }
 
 void Ui::name(WidgetId w, std::string_view name, std::string_view more) {
@@ -414,8 +416,9 @@ float Ui::choice_width(const std::vector<std::string_view>& labels, float text) 
     return w;
 }
 
-int Ui::choice(WidgetId w, float x, float y, float height, const std::vector<std::string_view>& labels, int chosen, float text, Align align) {
-    const float width = choice_width(labels, text);
+int Ui::choice(WidgetId w, float x, float y, float height, const std::vector<std::string_view>& labels, int chosen, float text, Align align, float room) {
+    const float usual = choice_width(labels, text), beside = clamp(20 - (usual - room) / (2 * float(labels.size())), 8, 20);  // Beside each label.
+    const float width = usual - (20 - beside) * 2 * float(labels.size());
     if (align == Align::kRight) x -= width;
     if (align == Align::kCentre) x -= width * 0.5f;
     const Rect tray{x, y, width, height};
@@ -429,7 +432,7 @@ int Ui::choice(WidgetId w, float x, float y, float height, const std::vector<std
     float left = x + 4, marker_x = left, marker_w = 0;
     std::vector<Rect> cells;
     for (int i = 0; i < count; ++i) {
-        const Rect cell{left, y + 4, paint.measure(labels[size_t(i)], body(text)) + 40, height - 8};
+        const Rect cell{left, y + 4, paint.measure(labels[size_t(i)], body(text)) + 2 * beside, height - 8};
         cells.push_back(cell);
         if (i == chosen) marker_x = cell.x - x, marker_w = cell.w;
         left += cell.w + 4;
@@ -445,7 +448,7 @@ int Ui::choice(WidgetId w, float x, float y, float height, const std::vector<std
         if (!show_focus_ && cell.contains(paint.to_points(pointer_))) pointed = i;
         if (i != chosen && p.hover > 0.01f) paint.fill(cell, kPaper.with(0.45f * p.hover), 12);
         const TextStyle t = body(text);
-        paint.text(labels[size_t(i)], cell.x + 20, cell.y + (cell.h - paint.line_height(t)) * 0.5f, t);
+        paint.text(labels[size_t(i)], cell.x + beside, cell.y + (cell.h - paint.line_height(t)) * 0.5f, t);
         if (p.clicked) now = i;
     }
     if (now != chosen) cue(Cue::kTab);

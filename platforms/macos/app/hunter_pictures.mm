@@ -137,7 +137,7 @@ bool make_hunter_pictures(const std::string& content, NSURL* folder) {
             }
             const auto picture = [&](Sheet& sheet, float2 size, const GpuStage& light) {
                 id<MTLCommandBuffer> commands = [queue commandBuffer];
-                sheet.keep(commands, renderer.draw(commands, *stage, prepared.get(), light, NSUInteger(size.x), NSUInteger(size.y), 0), i);
+                sheet.keep(commands, renderer.draw(commands, *stage, prepared.get(), light, NSUInteger(size.x), NSUInteger(size.y), {0, 0, NSUInteger(size.x), NSUInteger(size.y)}, 0), i);
                 [commands commit];
                 [commands waitUntilCompleted];
                 if (commands.error) error = commands.error.localizedDescription.UTF8String;
@@ -273,6 +273,14 @@ int check_skins(const std::vector<std::string>& args) {
         all = check.look_again(std::string(weapons[size_t(w)].id) + "-turned", {{.what = What::kPointer, .at = from}, {.what = What::kPress, .key = Key::kMouseLeft}, {.what = What::kPointer, .at = from + float2(-90, 50)},
                                                                         {.what = What::kRelease, .key = Key::kMouseLeft}, {.what = What::kPress, .key = Key::kL}}, 40) && all;
         check.look_again(std::string(weapons[size_t(w)].id) + "-lit", {{.what = What::kRelease, .key = Key::kL}}, 60);
+        // And in the hands, where every other weapon is held by someone else in other gloves.
+        all = check.look(std::string(weapons[size_t(w)].id) + "-in-hand", "skins-in-hand", [&](Interface& ui) {
+            ui.profile.hunter = ui.hunter_kinds.empty() ? "" : ui.hunter_kinds[size_t(w) % ui.hunter_kinds.size()].id;
+            ui.profile.gloves = w % 2 ? w % int(glove_table().size()) : -1;
+            ui.show_skins(w);
+        }, 1, 40) && all;
+        const InputEvent press{.what = What::kPress, .key = Key::kF}, release{.what = What::kRelease, .key = Key::kF};
+        check.look_again(std::string(weapons[size_t(w)].id) + "-inspected", {press, release}, 70);
     }
     return all ? 0 : 1;
 }

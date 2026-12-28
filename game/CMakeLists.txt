@@ -41,6 +41,7 @@ add_library(game STATIC
   play/effects.cpp play/effects_stage.cpp
   play/guest_hands.cpp
   play/hands.cpp
+  play/hands_stage.cpp
   play/hosted_match.cpp
   play/hud.cpp
   play/hunter_figures.cpp

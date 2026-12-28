@@ -132,8 +132,8 @@ public:
     void button_face(Rect r, const Press& p, const ButtonStyle& style);   // Only the shape. Contents go at p.raise.
     bool icon_button(WidgetId w, Rect r, std::string_view icon, std::string_view name);
     bool link(WidgetId w, Rect r, std::string_view label, std::string_view icon, Colour c, bool shade);  // Text without a box.
-    // A row of choices in a tray. Returns the chosen one.
-    int choice(WidgetId w, float x, float y, float height, const std::vector<std::string_view>& labels, int chosen, float text = 15, Align align = Align::kLeft);
+    // A row of choices in a tray. Returns the chosen one. Many of them move closer together to stay within `room`.
+    int choice(WidgetId w, float x, float y, float height, const std::vector<std::string_view>& labels, int chosen, float text = 15, Align align = Align::kLeft, float room = 1e6f);
     float choice_width(const std::vector<std::string_view>& labels, float text) const;
     bool toggle(WidgetId w, float x, float y, bool on);                   // 72 x 40.
     float slider(WidgetId w, Rect track, float value, float low, float high, float step);
@@ -182,6 +182,7 @@ private:
     std::unordered_map<WidgetId, double> tapped_;  // Used with the keyboard, so it dips for a moment.
     WidgetId held_ = 0, focus_ = 0, first_ = 0, main_ = 0, dragging_ = 0;
     WidgetId over_ = 0, was_over_ = 0;             // Below the pointer in this frame and the last.
+    WidgetId area_ = 0;                            // What a drag from there would move, when nothing else is below it.
     Words words_, seen_, said_;                    // Of this frame, of the last one, and what was said last.
     WidgetId words_of_ = 0, seen_of_ = 0, said_of_ = 0;
     float steady_ = 0;                             // How long the words have stayed the same.

@@ -120,7 +120,7 @@ void Hands::act(const Event& e, const Actor& me) {
     const bool out = me.weapon().magazine > 0 && me.loaded[me.slot] == 0;
     switch (e.what) {
         case What::kDraw: empty_ = out, start("draw", 0, false); break;
-        case What::kInspect: (e.amount && start("show", 0.2f, true)) || start("inspect", 0.2f, true); break;
+        case What::kInspect: look_over(e.amount); break;
         case What::kFireMode: auto_ = e.amount, start(auto_ ? "to-auto" : "to-single", 0.06f, false); break;
         case What::kShot: shoot(out); break;
         case What::kSwing: shoot(false); break;
@@ -152,6 +152,7 @@ bool Hands::reload(int style) {
     return load(weapon_ && rounds_ == 0 ? Load::kEmpty : Load::kRoundLeft, style);
 }
 bool Hands::inspect() { return ready_ && !shells_ && start("inspect", 0.2f, true); }
+void Hands::look_over(bool show) { (show && start("show", 0.2f, true)) || start("inspect", 0.2f, true); }
 
 void Hands::join_in(std::string_view name, float done) {
     player_ = ClipPlayer();
@@ -223,6 +224,11 @@ bool Hands::show(std::string_view clip, float seconds) {
     player_.advance(seconds, &passed);
     for (const ClipEvent* e : passed) see(*e);
     return true;
+}
+
+void Hands::go_on_from(const Hands& other) {
+    if (other.player_.finished() || !show(other.clip()->name, other.player_.time())) rest();
+    carry_.go_on_from(other.carry_);
 }
 
 const std::vector<const ClipEvent*>& Hands::update(Scene& scene, const CameraPose& camera, float seconds, const float4x4& moved) {
