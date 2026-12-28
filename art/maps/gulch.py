@@ -51,7 +51,7 @@ HAY_DROP = (-3.6, -1.6, -1.6, .4)              # Where hay is thrown down from t
 
 
 def build():
-    m = Layout("gulch", "Redrock Gulch", (W - .5, LOW, N - .5), (E + .5, 9.0, S + .5), sun_heading=222)
+    m = Layout("gulch", "Redrock Gulch", (W - .5, LOW, N - .5), (E + .5, 9.0, S + .5), sun_heading=222, hunt_seconds=250)  # Twelve houses take longer to search.
     below(m)
     street(m)
     sheriff(m)
@@ -706,7 +706,7 @@ def starts(m):
 
 
 def objects(m):
-    fill = m.scatter(7, 1.98, under_ramps=True)
+    fill = m.scatter(7, 1.80, under_ramps=True)
     small = (MID, SMALLER, TINY)
     m.floor = "ground"
     fill("Main street", (-14, 5.2, 24.4, 12), 0, 3.4)

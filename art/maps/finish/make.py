@@ -48,7 +48,7 @@ TINTS |= {"plaster:brick dark": linear("#7c3d2d") / PLASTER, "plaster:brick pale
           "frost:snow": (3.2, 1.45, 1.35), "cardboard:white": (1.55, 1.85, 2.5), "cardboard:edge": (.78, .74, .70)}
 CLAP, BARN, DIRT, ROCK, FLOWERS = (linear(c) for c in ("#dcd8cb", "#c3bcae", "#c98f52", "#b75c3a", "#c0ac80"))  # About how light these sheets are.
 TINTS |= {"clapboard:" + k: linear(c) / CLAP for k, c in dict(white="#e4dfd0", cream="#e6cf9c", plum="#7d5663", sage="#8fa283", rose="#cf8e78", sky="#8db0b8", mint="#b9cbb0", ochre="#cf9444").items()}
-TINTS |= {"barnwood:" + k: linear(c) / BARN for k, c in dict(grey="#a39c90", log="#8c5a36", red="#a63a28", honey="#c08a52", fence="#a98055", roof="#8c8378", shingle="#7d5c48", tin="#a9988c").items()}
+TINTS |= {"barnwood:" + k: linear(c) / BARN for k, c in dict(grey="#a39c90", log="#8c5a36", red="#a63a28", honey="#b98d5c", mint="#a9c4ae", cream="#dcc699", fence="#a98055", roof="#8c8378", shingle="#7d5c48", tin="#a9988c").items()}
 TINTS |= {"dirt:mine": linear("#7d4a30") / DIRT, "dirt:straw": linear("#c49a56") / DIRT, "redrock:mine": linear("#8a4a34") / ROCK, "boards:warm": (1.05, .92, .80), "canvas:red": linear("#c2422f") / linear("#ded2b8")}
 TINTS |= {"wallpaper:" + k: linear(c) / FLOWERS for k, c in dict(rose="#c98f78", green="#9fae7c", sky="#9ab4b2", dusk="#8d7a86").items()}
 TINTS |= {"plaster:bone": linear("#efe6d2") / PLASTER}
@@ -65,7 +65,7 @@ PLAIN = {  # Colour, roughness, metal, and light given off.
     "daylight": ("#fff6e4", .5, 0, ("#fff1d6", 5.0)), "hot": ("#7a2412", .8, 0, ("#ff4a10", 3.5)), "hotter": ("#3a1a14", .7, 0, ("#ff3a0c", .55)), "ice": ("#d9f3f8", .12, 0, None), "foam": ("#f4fafa", .35, 0, None),
     "sauce": ("#a3271a", .25, 0, None), "butter": ("#f2d06a", .45, 0, None), "lentils": ("#c9702e", .7, 0, None), "newsprint": ("#cfc8b5", .95, 0, None), "tape": ("#c99a52", .25, 0, None), "straw": ("#d9b56a", .85, 0, None), "basil": ("#4e8a34", .5, 0, None),
     "far:sand": ("#d59a66", 1, 0, None), "far:stone": ("#cdb396", .9, 0, None), "far:mesa": ("#a9482e", 1, 0, None), "far:mesa light": ("#c4633f", 1, 0, None), "far:fence": ("#e3d3b8", .9, 0, None),
-    "mirror": ("#b9c6c8", .06, .9, None), "far:desert": ("#cf8f55", 1, 0, None), "far:cliff": ("#a8583f", 1, 0, None), "far:cliff light": ("#c17a56", 1, 0, None),
+    "mirror": ("#b9c6c8", .06, .9, None), "far:desert": ("#cf8f55", 1, 0, None), "far:cliff": ("#94503f", 1, 0, None), "far:cliff light": ("#b0705a", 1, 0, None),
     "far:cactus": ("#5f8248", .9, 0, None), "far:brush": ("#8a8a4c", 1, 0, None)}
 
 

@@ -30,6 +30,7 @@ public:
         if (rules.name.empty()) return fail("The map has no name");
         if (!box(j["bounds"], "bounds", rules.lo, rules.hi)) return false;
         if (j["sunHeading"] && !number(j["sunHeading"], "sunHeading", -360, 360, out_.sun_heading)) return false;
+        if (j["huntSeconds"] && !number(j["huntSeconds"], "huntSeconds", 60, 600, rules.hunt_seconds)) return false;
         const Json& reflection = j["reflection"];
         out_.reflection_lo = rules.lo, out_.reflection_hi = rules.hi;
         out_.reflection_at = float3((rules.lo.x + rules.hi.x) * 0.5f, clamp(2.2f, rules.lo.y, rules.hi.y), (rules.lo.z + rules.hi.z) * 0.5f);

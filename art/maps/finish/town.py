@@ -10,6 +10,7 @@ from gulch import (ADIT, ASSAY, ASSAY_UP, BANK, BANK_DOWN, BARBER, BARN, CEIL, E
                    STABLE, STABLE_UP, STORE, TOP, TUNNELS, UNDERTAKER, UNDERTAKER_UP, UP, VAULT, W, inner)
 from house import UPWARDS, Corners, board, books_in, post, rug, sides, turned, wall_place, wooden_rail, workbench
 from mesh import metres, rot_x, rot_y, rot_z
+from town_rooms import dress
 from pier import clad, covered_cargo, great_casks, lining, rock, shakes, stack
 
 TAU = 2 * math.pi
@@ -17,9 +18,9 @@ FLAT = np.array([[1, 0, 0], [0, 1, 0]])
 CAVES = [MINE, *TUNNELS]
 CELLARS = [SALOON_CELLAR, VAULT, HOTEL_CELLAR]
 HOUSES = {  # Rooms upstairs or not, what it is painted with outside and inside, and its trimmings.
-    "Sheriff": (SHERIFF, False, "clapboard:plum", "barnwood:honey", "white"), "Saloon": (SALOON, True, "clapboard:cream", "wallpaper:rose", "cherry"), "Barber": (BARBER, False, "clapboard:sky", "clapboard:mint", "white"),
+    "Sheriff": (SHERIFF, False, "clapboard:plum", "barnwood:honey", "white"), "Saloon": (SALOON, True, "clapboard:cream", "wallpaper:rose", "cherry"), "Barber": (BARBER, False, "clapboard:sky", "barnwood:mint", "white"),
     "Undertaker": (UNDERTAKER, True, "clapboard:white", "barnwood:grey", "tar"), "Bank": (BANK, False, "clapboard:sage", "wallpaper:green", "white"), "Assay office": (ASSAY, True, "barnwood:log", "barnwood:honey", "hewn"),
-    "Grocer": (GROCER, True, "clapboard:white", "clapboard:cream", "leaf"), "Stable": (STABLE, True, "barnwood:grey", "barnwood:grey", "white"), "Dark house": (HOUSE, True, "clapboard:plum", "wallpaper:dusk", "olive"),
+    "Grocer": (GROCER, True, "clapboard:white", "barnwood:cream", "leaf"), "Stable": (STABLE, True, "barnwood:grey", "barnwood:grey", "white"), "Dark house": (HOUSE, True, "clapboard:plum", "wallpaper:dusk", "olive"),
     "Hotel": (HOTEL, True, "clapboard:rose", "wallpaper:sky", "teal"), "General store": (STORE, False, "clapboard:ochre", "barnwood:honey", "white")}
 UPSTAIRS = {"Saloon rooms": "Saloon", "Undertaker's rooms": "Undertaker", "Log house": "Assay office", "Grocer's loft": "Grocer", "Hayloft": "Stable", "Shuttered room": "Dark house", "Hotel rooms": "Hotel", "Barber's roof": "Barber", "Sheriff's roof": "Sheriff",
             "Bank roof": "Bank", "Store roof": "General store", "Jail alley": "Sheriff", "Barn loft": "Barn", "Long balcony": "Stable"}
@@ -96,6 +97,7 @@ def build(layout):
     over_the_doors(f)
     rocks(f)
     dressing(f)
+    dress(f)
     f.lamps()
     beyond(f)
     return f

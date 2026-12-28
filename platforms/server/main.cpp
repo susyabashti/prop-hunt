@@ -42,7 +42,7 @@ int main(int argc, char** argv) {
         else if (arg == "--team" && value && std::atoi(value) >= 1 && std::atoi(value) <= 6) options.rules.team_size = std::atoi(value), ++i;
         else if (arg == "--code" && value && read_invite(value)) invite = *read_invite(value), ++i;
         else {
-            std::fprintf(stderr, "Usage: prop-server [--content FOLDER] [--map village|workshop|harbor|kitchen] [--address a.b.c.d] [--port n] [--team 1..6] [--no-bots] [--code CODE]\n");
+            std::fprintf(stderr, "Usage: prop-server [--content FOLDER] [--map village|workshop|harbor|kitchen|gulch] [--address a.b.c.d] [--port n] [--team 1..6] [--no-bots] [--code CODE]\n");
             return 2;
         }
     }
@@ -53,6 +53,7 @@ int main(int argc, char** argv) {
         return 1;
     }
     options.map = std::move(file.rules);
+    if (options.map.hunt_seconds > 0) options.rules.hunt_seconds = options.map.hunt_seconds;
     const std::unique_ptr<SocketServer> link = SocketServer::open(invite, options.rules.team_size * 2);
     if (!link) {
         std::fprintf(stderr, "Could not listen on port %d.\n", invite.port);

@@ -14,7 +14,6 @@ int main(int argc, char** argv) {
     const int matches = argc > 1 ? std::atoi(argv[1]) : 4;
     Rules rules;
     rules.last_catch_seconds = 0;  // Nobody is watching.
-    if (argc > 7) rules.hunt_seconds = float(std::atof(argv[7]));  // To try whether a larger map needs more time.
     rules.team_size = argc > 2 ? std::atoi(argv[2]) : 4;
     const float skill = argc > 3 ? float(std::atof(argv[3])) : 0.5f;
     MapFile map;
@@ -25,6 +24,8 @@ int main(int argc, char** argv) {
         std::string error = "There is no such map";
         if (id == kMapCount || !load_map(argc > 5 ? argv[5] : "content", MapId(id), map, error)) return fprintf(stderr, "%s\n", error.c_str()), 1;
     }
+    if (argc > 7) rules.hunt_seconds = float(std::atof(argv[7]));  // To try how much time a map needs.
+    else if (map.rules.hunt_seconds > 0) rules.hunt_seconds = map.rules.hunt_seconds;
     const uint32_t seed = argc > 6 ? uint32_t(std::atoi(argv[6])) : 0;
     const auto paths = std::make_shared<const Paths>(map.rules);
     int rounds = 0, hunters = 0, pops = 0, popped_tier[4] = {}, decoys = 0, changes = 0, dropped = 0, flashes = 0, shots = 0, on_target = 0, slides = 0, reloads = 0, fast = 0;
