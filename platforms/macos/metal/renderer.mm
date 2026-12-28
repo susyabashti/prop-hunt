@@ -28,9 +28,9 @@ constexpr int kFramesInFlight = 3;
 // shadow cascade, then the camera.
 constexpr int kMovingViews = PH_CASCADES, kCameraView = 2 * PH_CASCADES, kViews = kCameraView + 1;
 constexpr int kBloomLevels = 6;
-// How much less a very bright pixel counts than those around it, when the first blurred copy is made. In a halved picture
-// each pixel covers four, so it takes more to keep a small glint from getting brighter there.
-constexpr float kCalm = 0.25f, kCalmHalved = 1;
+// How much less a very bright pixel counts than those around it, when the first blurred copy is made. A halved picture
+// comes closest to a whole one with the same number: more of it makes lamps and other bright spots too dark there.
+constexpr float kCalm = 0.25f, kCalmHalved = 0.25f;
 constexpr NSUInteger kSamplesPerPass = 4;
 constexpr NSUInteger kTimedPasses = kCameraView + kPassCount - 1;
 
