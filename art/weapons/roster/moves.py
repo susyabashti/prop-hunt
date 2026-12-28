@@ -359,6 +359,7 @@ def glock():
         if "slide" in parts:
             slide = [(t, {k: round(v * TRAVEL, 1) for k, v in d.items()}) for t, d, *_ in parts["slide"]]
             parts["slide"] = slide  # the selector lever rides on it
+            clip["rides"] = dict(slide=["spring"])  # its front end does. Its rod stays with the barrel
             barrel = []
             for (t, d), (u, e) in zip(slide, [*slide[1:], slide[-1]]):
                 a, b = d.get("z", 0), e.get("z", 0)

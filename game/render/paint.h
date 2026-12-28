@@ -16,7 +16,7 @@
 
 PH_SHARED_BEGIN
 
-#define PH_ZONES 9        // A weapon or a pair of gloves has this many areas with a material of their own.
+#define PH_ZONES 10       // A weapon or a pair of gloves has this many areas with a material of their own.
 #define PH_FADE_COLOURS 4
 
 // What an area is made of.
@@ -67,7 +67,7 @@ struct PaintRules {
     float4 choice;                     // Wear from 0 to 1, the pattern, 1 for artwork made of tiles, 1 when it points to the fingertips.
     uint32_t zone_stuff[PH_ZONES];
     uint32_t finish, variant, glove, soot;  // `glove` and `soot` are 0 or 1.
-    uint32_t unused[3];
+    uint32_t unused[2];
 };
 
 struct PaintSpot {

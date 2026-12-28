@@ -9,7 +9,8 @@
   "dark",
   "accent",
   "bright",
-  "copper"
+  "copper",
+  "bare"
  ],
  "gloveZones": [
   "main",
@@ -62,6 +63,10 @@
     "copper": {
      "kind": "brass",
      "colour": "#b8683f"
+    },
+    "bare": {
+     "kind": "steel",
+     "colour": "#a9a7a4"
     }
    },
    "art": {
@@ -125,6 +130,10 @@
     "copper": {
      "kind": "brass",
      "colour": "#b8683f"
+    },
+    "bare": {
+     "kind": "steel",
+     "colour": "#a9a7a4"
     }
    },
    "art": {
@@ -190,6 +199,10 @@
     "copper": {
      "kind": "anodized",
      "colour": "#737a84"
+    },
+    "bare": {
+     "kind": "steel",
+     "colour": "#a9a7a4"
     }
    },
    "art": {
@@ -255,6 +268,10 @@
     "copper": {
      "kind": "brass",
      "colour": "#b8683f"
+    },
+    "bare": {
+     "kind": "steel",
+     "colour": "#a9a7a4"
     }
    },
    "art": {
@@ -318,6 +335,10 @@
     "copper": {
      "kind": "polymer",
      "colour": "#a3231c"
+    },
+    "bare": {
+     "kind": "steel",
+     "colour": "#a9a7a4"
     }
    },
    "art": {
@@ -381,6 +402,10 @@
     "copper": {
      "kind": "brass",
      "colour": "#b8683f"
+    },
+    "bare": {
+     "kind": "steel",
+     "colour": "#a9a7a4"
     }
    },
    "art": {
@@ -444,6 +469,10 @@
     "copper": {
      "kind": "brass",
      "colour": "#b8683f"
+    },
+    "bare": {
+     "kind": "steel",
+     "colour": "#a9a7a4"
     }
    },
    "art": {
@@ -507,6 +536,10 @@
     "copper": {
      "kind": "brass",
      "colour": "#b8683f"
+    },
+    "bare": {
+     "kind": "steel",
+     "colour": "#a9a7a4"
     }
    },
    "art": {
@@ -569,6 +602,10 @@
     "copper": {
      "kind": "brass",
      "colour": "#b8683f"
+    },
+    "bare": {
+     "kind": "steel",
+     "colour": "#a9a7a4"
     }
    },
    "art": {

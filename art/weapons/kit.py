@@ -15,7 +15,7 @@ import mapbox_earcut as earcut
 import numpy as np
 
 # Material zones. Finishes decide what each zone is made of.
-ZONES = ["body", "furniture", "magazine", "grip", "steel", "dark", "accent", "bright", "copper"]
+ZONES = ["body", "furniture", "magazine", "grip", "steel", "dark", "accent", "bright", "copper", "bare"]
 
 
 @dataclass
@@ -633,6 +633,7 @@ class Weapon:
         self.sockets = {}    # named points, mm
         self.marks = []      # shallow surface detail, see detail.py
         self.rides = {}      # groups that go along with another one when it moves
+        self.inner_light = 1.0  # below 1, what is seen only in the opened weapon is lit more evenly, see build.py
         self.opened = {}     # how far each group is moved away to see what is inside (mm)
         self.stands = []     # (group, Part): the plain shapes that stand for what is tucked away, while hands are kept out of a closed weapon
 

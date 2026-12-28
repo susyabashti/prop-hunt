@@ -115,10 +115,10 @@ const Sounding& sounding(int weapon) {
                 race.loaded = {{"magazine-release", 0.09f, 0.6f}, {"magazine-out", 0.14f}, {"hurry", 0.16f, 0.7f}, {"pouch", 0.29f, 0.5f}, {"magazine-hook", 0.405f, 0.5f}, {"magazine-slam", 0.48f}, {"grab", 0.70f}};
                 race.empty = race.loaded;
                 add(race.empty, {{"slide-run", 0.74f}});
-                s.show = {{"hurry", 0.06f}, {"magazine-release", 0.29f}, {"magazine-out", 0.46f}, {"grab", 0.51f}, {"pouch", 0.84f, 0.5f}, {"grab", 1.06f}, {"slide-back", 1.18f},
-                          {"slide-home", 1.41f}, {"dry", 1.68f}, {"grab", 1.92f, 0.8f}, {"lock-down", 2.10f}, {"grab", 2.40f}, {"slide-off", 2.58f}, {"hurry", 3.10f, 0.6f},
-                          {"hurry", 3.40f, 0.7f}, {"hurry", 3.92f, 0.6f}, {"slide-on", 4.42f}, {"slide-back", 4.54f}, {"slide-home", 4.68f}, {"pouch", 4.88f, 0.5f}, {"magazine-hook", 5.34f, 0.8f},
-                          {"magazine-in", 5.46f}, {"grab", 5.80f, 0.8f}, {"slide-back", 5.94f}, {"slide-home", 6.09f}, {"hurry", 6.32f, 0.8f}, {"shoulder", 6.52f}};
+                s.show = {{"hurry", 0.06f}, {"magazine-release", 0.29f}, {"magazine-out", 0.46f}, {"grab", 0.51f}, {"pouch", 0.84f, 0.5f}, {"grab", 1.06f}, {"slide-back", 1.18f}, {"lock-up", 1.37f},
+                          {"hurry", 1.64f, 0.7f}, {"slide-run", 2.50f}, {"hurry", 2.66f, 0.7f}, {"dry", 2.90f}, {"grab", 3.14f, 0.8f}, {"lock-down", 3.32f}, {"grab", 3.62f}, {"slide-off", 3.80f},
+                          {"hurry", 4.32f, 0.6f}, {"hurry", 4.62f, 0.7f}, {"hurry", 5.14f, 0.6f}, {"slide-on", 5.64f}, {"slide-back", 5.76f}, {"slide-home", 5.90f}, {"pouch", 6.10f, 0.5f}, {"magazine-hook", 6.56f, 0.8f},
+                          {"magazine-in", 6.68f}, {"grab", 7.02f, 0.8f}, {"slide-back", 7.16f}, {"slide-home", 7.39f}, {"hurry", 7.64f, 0.8f}, {"shoulder", 7.84f}};
             } else if (id == "desert-eagle") {
                 calm.loaded = {{"magazine-release", 0.235f}, {"magazine-out", 0.345f}, {"pouch", 0.51f, 0.5f}, {"magazine-hook", 0.82f, 0.6f}, {"magazine-in", 0.95f}, {"grab", 1.385f}};
                 // The slide stands open. The thumb presses the catch and it runs home.

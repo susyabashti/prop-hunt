@@ -239,7 +239,10 @@ HOLDS = {
         "seat": seat(lean=.37),
         "magazine": dict(hand="left", at="magazine", shift=(6, -10, 0), rest=(0, -20, 72), palm=(-.2, .96, -.1), fingers=(-.36, .1, .93), over="safe", free=12, pose=dict(thumb=(0, -10, 10, 14, 18)), touch=dict(web=0)),
         "slide": dict(hand="left", at="slide", goes=(["slide", "selector"], [dict(z=-36), dict(z=-40)]), shift=(4, 14, -20), rest=(-2, -20, 88), palm=(-.5, -.85, .1), fingers=(-.85, .5, -.1), over="safe", free=14, touch=dict(web=0, heel=0, hollow=.3)),
-        # for the show inspection: both tabs of the slide lock pinched from below, and the slide taken from above
+        # for the show inspection: the same over the grooves at the very back, so that the port stays in the picture
+        "rack": dict(hand="left", at="slide", goes=(["slide", "selector"], [dict(z=-36), dict(z=-40)]), shift=(4, 15, -32), rest=(-2, -20, 88), palm=(-.45, -.88, .16), fingers=(-.87, .47, .12), over="safe", free=14,
+                     pose=dict(thumb=(24, -4, 44, 40, 40)), stiff=("thumb",), touch=dict(web=0, heel=0, hollow=.3)),
+        # both tabs of the slide lock pinched from below, and the slide taken from above
         "tabs": dict(hand="left", at="takedown", rest=(-14, -24, 110), shift=(14, 4, 0), palm=(0, .7, .7), fingers=(0, .72, -.69), over="safe", free=40,
                      goals=dict(thumb=dict(to="takedown", shift=(-16.5, -1, 0), within=3, facing=(1, 0, 0)), index=dict(to="takedown", shift=(16.5, -1, 0), within=4, facing=(-1, 0, 0))),
                      pose=dict(index=(30, 40, 26), middle=(84, 96, 60), ring=(86, 96, 60), pinky=(88, 94, 60), thumb=(10, -10, 18, 20, 20)), touch={**NOWHERE, "thumb-tip": 1, "index-tip": 1}),
