@@ -53,6 +53,7 @@ bool draw_options(const std::vector<std::string>& args, DrawOptions& options) {
     else if (quality != "high") return false;
     options.scale = std::stof(option(args, "--scale", "1"));
     options.motion_blur = has_option(args, "--motion-blur");
+    options.less_when_blurred = !has_option(args, "--every-pixel");
     return options.scale >= 0.25f && options.scale <= 1;
 }
 
@@ -683,6 +684,12 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     double last_end = 0;
     uint64_t triangles = 0, shadow_triangles = 0;
     uint32_t draws = 0;
+    std::vector<std::pair<float, Key>> keys;
+    if (!read_keys(option(args, "--keys", ""), keys)) {
+        fprintf(stderr, "--keys must look like -1.5:H,0:F,4:F\n");
+        return true;
+    }
+    size_t next = 0;
     std::mutex lock;
     ChipWatch watch;
     for (int i = -warm_up; i < flowing + alone; ++i) {
@@ -693,7 +700,10 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
             Scene& drawn = menus ? menus->scene : scene;
             Renderer& drawer = menus ? *menus->renderer : *renderer;
             animate(drawn, time);
+            for (; host && next < keys.size() && keys[next].first <= float(i) / 120; ++next)
+                for (const auto what : {InputEvent::What::kPress, InputEvent::What::kRelease}) host->interface().handle({.what = what, .key = keys[next].second});
             if (host) host->update(1 / 120.f, {float(w), float(h)});
+            if (host && i < 0) host->finish_loading();  // What the keys call up, too.
             if (menus) menus->show->update(drawn, host->interface().menu_shot(), 1 / 120.f);
             CameraPose camera = menus ? menus->show->camera() : chosen ? *chosen : tour(progress);
             if (chosen) camera.yaw += progress * 2 * kPi;  // Looks all the way round. A still picture costs less than play does.

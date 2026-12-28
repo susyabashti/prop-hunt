@@ -75,10 +75,12 @@ public:
 
     void set_shapes(const Painter& painter) override {
         shapes_ = painter.shapes();
+        least_blur_ = painter.least_blur();
         const float2 p = painter.pixels();
         frame_.screen = {p.x, p.y, 1 / p.x, 1 / p.y};
     }
 
+    int least_blur() const override { return least_blur_; }
     void draw(id<MTLRenderCommandEncoder> enc, id<MTLTexture> blurred, id<MTLBuffer> frame, uint32_t slot, MTLPixelFormat target) override {
         if (shapes_.empty()) return;
         dispatch_group_wait(atlas_loading_, DISPATCH_TIME_FOREVER);
@@ -154,6 +156,7 @@ private:
     id<MTLTexture> atlas_, empty_, pictures_[PH_UI_PICTURE_SLOTS];
     id<MTLBuffer> buffers_[3];
     std::vector<UiShape> shapes_;
+    int least_blur_ = 0;
     UiFrame frame_;
 };
 

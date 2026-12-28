@@ -70,6 +70,9 @@ public:
     void begin(float width, float height);            // In pixels. Clears everything.
     const std::vector<UiShape>& shapes() const { return shapes_; }
     float2 pixels() const { return pixels_; }
+    // The sharpest of the blurred copies of the world that anything shows, where 0 is half as large as the screen and each
+    // one after it half as large as the one before. Also 0 when the world itself shows anywhere.
+    int least_blur() const;
     const Atlas& atlas() const { return atlas_; }
 
     // --- Where things land. Changes last until the matching pop. ---
