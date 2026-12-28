@@ -1072,10 +1072,10 @@ def over_the_doors(f):
     on((E - .32, 3.05, 7.6), "-x", "gulch", 2.6, .45)
     on((-16.0, 4.9, -7.5), "+x", "baths", 1.4, .48)
     on((8.9, 4.0, 3.02), "+z", "rooms", 1.3, .45)
-    on((-20.4, 2.55, -4.17), "+z", "nocredit", 1.2, .41)
+    on((-18.0, 2.75, -4.17), "+z", "nocredit", 1.2, .41)
     for i, (at, face, name) in enumerate((((-16.98, 1.75, 13.1), "+x", "wanted boot"), ((-16.98, 1.70, 13.65), "+x", "wanted cactus"), ((-16.98, 1.75, 16.3), "+x", "wanted hat"), ((-15.98, 1.7, -3.9), "+x", "wanted barrel"), ((-15.98, 1.72, 3.9), "+x", "swing"),
                                           ((-8.7, 1.7, 13.98), "-z", "wanted teapot"), ((3.9, 1.75, 13.98), "-z", "wanted boot"), ((5.8, 1.7, 3.02), "+z", "swing"), ((17.6, 1.7, 2.52), "+z", "wanted cactus"), ((-6.02, 1.8, 2.2), "-x", "wanted hat"),
-                                          ((-6.02, 1.75, -8.3), "-x", "swing"), ((-20.4, 1.9, 12.98), "-z", "wanted barrel"), ((-24.68, 1.9, 16.2), "+x", "wanted teapot"))):
+                                          ((-6.02, 1.75, -8.3), "-x", "swing"), ((-22.6, 1.9, 12.98), "-z", "wanted barrel"), ((-24.68, 1.9, 16.2), "+x", "wanted teapot"))):
         k = f.maker(f"poster{i}")
         l, t, r, b = signs.place(name)
         w, h, z = .44, .60, .012
