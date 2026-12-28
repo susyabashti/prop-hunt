@@ -14,6 +14,7 @@ public:
     bool start(id<MTLDevice> device, id<MTLLibrary> library, id<MTLCommandQueue> queue, MTLPixelFormat colour, MTLPixelFormat depth,
                NSUInteger samples, int slots, NSError** e);
     void resize(uint32_t width, uint32_t height);
+    void use_size(uint32_t width, uint32_t height) { width_ = width, height_ = height, last_ = {}; }  // For a picture no larger than that.
     void set_most_smoke(float screens) { most_smoke_ = screens; }  // See Detail in render/detail.h.
     // Each frame, before anything is drawn.
     // `eye` is how much brighter the picture is than out in the open.

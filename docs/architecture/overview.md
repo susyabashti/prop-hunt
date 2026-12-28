@@ -189,6 +189,9 @@ pictures take 40 MB, and those of a weapon 16 to 67 MB.
   strong as white gets brighter, such as the sun, lamps and sparks.
 - **Slow moments cost sharpness, not smoothness.** `SteadyPicture` watches how long the graphics chip takes. When too
   many frames are late it draws fewer pixels, in small steps, and goes back when there is room again.
+- **The world behind a blurred menu has a quarter of the pixels.** `Painter::least_blur` knows when nothing on the screen
+  shows more than small blurred copies of it. Those are then made from a scene of half the width and height, and look the
+  same. `--settings-check` compares them.
 - **With frames in between, the game draws one picture ahead.** So each picture has two frames' time, and is ready when
   it has to be shown. The interface is drawn on every frame, and is never a mix of two.
 - **Lamps are few and local.** At most 32. Each object carries a note of which lamps reach it, so a

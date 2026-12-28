@@ -466,6 +466,32 @@ void menus_show_the_world_behind() {
     }
 }
 
+// Where only blurred copies of the world show, it can be drawn with fewer pixels.
+void blurred_worlds_are_known() {
+    for (float2 size : {float2{1440, 900}, float2{3456, 2160}, float2{2560, 1080}}) {
+        const auto least = [&](const char* scene) {
+            Game g;
+            g.pixels = size;
+            g.open(scene);
+            return g.ui.painter().least_blur();
+        };
+        for (const char* scene : {"play", "loadout", "skins", "lobby"}) CHECK(least(scene) >= 2, "%s needs copy %d at %.0f x %.0f", scene, least(scene), double(size.x), double(size.y));
+        // The world itself shows: everywhere, or through a window.
+        for (const char* scene : {"main", "settings-graphics", "hunter-hunt"}) CHECK(least(scene) == 0, "%s hides the world", scene);
+    }
+    // Not before a screen covers it, and not once it begins to leave.
+    Game g;
+    g.open("main");
+    g.ui.show(Screen::kLoadout);
+    g.run(kFrame);
+    CHECK(g.ui.painter().least_blur() == 0, "the main menu still shows");
+    g.run();
+    CHECK(g.ui.painter().least_blur() >= 2, "the main menu is gone");
+    g.ui.show(Screen::kMain);
+    g.run(kFrame);
+    CHECK(g.ui.painter().least_blur() == 0, "the main menu is on its way back");
+}
+
 void talking_has_to_be_turned_on() {
     Game g;
     g.open("hunter-hunt");
@@ -1305,6 +1331,7 @@ int main() {
     choices_reach_the_match();
     any_weapon_takes_any_finish();
     menus_show_the_world_behind();
+    blurred_worlds_are_known();
     losing_focus_pauses();
     results_wait_for_the_last_catch();
     teammates_can_be_muted();

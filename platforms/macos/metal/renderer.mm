@@ -117,17 +117,13 @@ public:
 
     // Everything that depends on the size of the picture. The scene can be drawn smaller than it is shown.
     void make_sized_textures() {
-        const uint32_t width = width_ = std::max(16u, uint32_t(std::lround(float(full_width_) * options_.scale)));
-        const uint32_t height = height_ = std::max(16u, uint32_t(std::lround(float(full_height_) * options_.scale)));
+        const uint32_t width = std::max(16u, uint32_t(std::lround(float(full_width_) * options_.scale)));
+        const uint32_t height = std::max(16u, uint32_t(std::lround(float(full_height_) * options_.scale)));
         NSUInteger hw = (width + 1) / 2, hh = (height + 1) / 2;
         effects_.resize(width, height);
-        colour4_ = texture(MTLPixelFormatRG11B10Float, width, height, MTLTextureUsageRenderTarget, 4, MTLStorageModeMemoryless);
-        depth4_ = texture(MTLPixelFormatDepth32Float, width, height, MTLTextureUsageRenderTarget, 4, MTLStorageModeMemoryless);
-        lit_ = texture(MTLPixelFormatRG11B10Float, width, height, MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite);
-        half_depth_ = texture(MTLPixelFormatDepth32Float, hw, hh, MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
-        half_normal_ = texture(MTLPixelFormatRG16Snorm, hw, hh, MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
-        occlusion_raw_ = texture(MTLPixelFormatRG16Float, hw, hh, MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite);
-        occlusion_ = texture(MTLPixelFormatRG16Float, hw, hh, MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite);
+        canvas_ = make_canvas(width, height);
+        other_canvas_ = {};
+        halved_ = false;
         MTLTextureDescriptor* d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA16Float width:hw height:hh mipmapped:YES];
         d.mipmapLevelCount = kBloomLevels;
         d.usage = MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite;
@@ -151,7 +147,7 @@ public:
         between_ = maker_ready_ ? texture(kPictureFormat, full_width_, full_height_, MTLTextureUsageShaderRead | maker_.needs_result()) : nil;
         kept_count_ = 0;
         between_next_ = false;
-        if (options_.motion_blur || maker_ready_) motion_.resize(width, height, options_.motion_blur, lit_.pixelFormat, maker_ready_ ? maker_.needs_depth() : 0, maker_ready_ ? maker_.needs_motion() : 0);
+        if (options_.motion_blur || maker_ready_) motion_.resize(width, height, options_.motion_blur, canvas_.lit.pixelFormat, maker_ready_ ? maker_.needs_depth() : 0, maker_ready_ ? maker_.needs_motion() : 0);
         else motion_.drop();
         blurred_picture_ = nil;
     }
@@ -179,14 +175,15 @@ public:
         const uint32_t slot = slot_;
         slot_ = (slot_ + 1) % kFramesInFlight;
         PerFrame& mine = frames_[slot];
+        draw_halved(options_.less_when_blurred && target && overlay_ && !makes_frames_between() && overlay_->least_blur() >= 2);
         change_pictures(scene);
 
-        GpuFrame f = make_frame(scene, scene.daylight.look(), pose, width_, height_, seconds, frame_number_, have_previous_ ? &previous_ : nullptr, detail_.shadow_points);
+        GpuFrame f = make_frame(scene, scene.daylight.look(), pose, canvas_.width, canvas_.height, seconds, frame_number_, have_previous_ ? &previous_ : nullptr, detail_.shadow_points);
         const float passed = seconds - before_;
         const bool cut = !have_previous_ || passed <= 0 || passed > kPause || length(pose.position - eye_was_) > kJump;
         eye_was_ = pose.position;
-        const bool moves = motion_.depth() != nil;
-        const GpuMotion motion = moves ? motion_since(f, passed, cut) : GpuMotion{};
+        moves_ = motion_.depth() && !halved_;
+        const GpuMotion motion = moves_ ? motion_since(f, passed, cut) : GpuMotion{};
         resting_.watch(scene);
         const uint32_t redraw = still_shadows_.update(f, frame_number_, resting_.wrong(), resting_.missing());
         for (int i = 0; i < PH_CASCADES; ++i)
@@ -210,7 +207,7 @@ public:
         have_previous_ = true;
         memcpy(mine.frame.contents, &f, sizeof f);
         update_moving(scene, mine);
-        if (moves) remember_places(scene, mine, cut);
+        if (moves_) remember_places(scene, mine, cut);
         effects_.update(scene, f, eye, slot);
         ViewDraws views[kViews];
         std::array<bool, kCameraView> drawn = {};
@@ -231,11 +228,11 @@ public:
         run_air(commands, mine);
         effects_.draw_smoke(commands, slot, light_for_effects(mine));
         draw_main(commands, camera, mine, slot);
-        id<MTLTexture> seen = lit_;
-        if (moves) {
+        id<MTLTexture> seen = canvas_.lit;
+        if (moves_) {
             motion_.find_still(commands, motion);
             if (!camera.moving.empty()) draw_moving(commands, camera, mine, slot, motion);
-            if (options_.motion_blur && !cut) seen = motion_.blur(commands, lit_, mine.frame, motion);
+            if (options_.motion_blur && !cut) seen = motion_.blur(commands, canvas_.lit, mine.frame, motion);
         }
         run_bloom(commands, seen, mine);
         blurred_picture_ = nil;
@@ -247,7 +244,7 @@ public:
             keep_picture(commands, seen, mine, kept_bright_, kept_[kept_newest_]);
         } else {
             if (overlay_) overlay_->prepare(commands, slot);
-            if (small_) {
+            if (small_ && !halved_) {
                 keep_picture(commands, seen, mine, target.pixelFormat == kBrightFormat, enlarges_ ? kept_[0] : nil);
                 show_picture(commands, enlarges_ ? kept_[0] : small_, !enlarges_, target, mine, slot);
             } else {
@@ -322,15 +319,16 @@ public:
         id<MTLCommandBuffer> commands = [queue_ commandBuffer];
         commands.label = @"Frame with a picture";
         if (picture != blurred_picture_ || memcmp(&part, &blurred_part_, sizeof part)) {  // It stays the same from frame to frame.
+            draw_halved(false);
             blurred_picture_ = picture;
             blurred_part_ = part;
             id<MTLComputeCommandEncoder> enc = [commands computeCommandEncoder];
             [enc setTexture:picture atIndex:0];
-            [enc setTexture:lit_ atIndex:1];
+            [enc setTexture:canvas_.lit atIndex:1];
             [enc setBytes:&part length:sizeof part atIndex:0];
-            dispatch(enc, "picture_behind", MTLSizeMake(lit_.width, lit_.height, 1));
+            dispatch(enc, "picture_behind", MTLSizeMake(canvas_.lit.width, canvas_.lit.height, 1));
             [enc endEncoding];
-            run_bloom(commands, lit_, mine);
+            run_bloom(commands, canvas_.lit, mine);
         }
         if (overlay_) overlay_->prepare(commands, slot);
         const bool bright = target.pixelFormat == kBrightFormat;
@@ -381,6 +379,34 @@ private:
         uint64_t number = 0;         // and for which picture.
         id<MTLCounterSampleBuffer> samples;
     };
+
+    // What the scene is drawn on, before it becomes the picture on the screen.
+    struct Canvas {
+        uint32_t width = 0, height = 0;
+        id<MTLTexture> colour4, depth4, lit, half_depth, half_normal, occlusion_raw, occlusion;
+    };
+
+    Canvas make_canvas(uint32_t width, uint32_t height) {
+        const NSUInteger hw = (width + 1) / 2, hh = (height + 1) / 2;
+        Canvas c = {width, height};
+        c.colour4 = texture(MTLPixelFormatRG11B10Float, width, height, MTLTextureUsageRenderTarget, 4, MTLStorageModeMemoryless);
+        c.depth4 = texture(MTLPixelFormatDepth32Float, width, height, MTLTextureUsageRenderTarget, 4, MTLStorageModeMemoryless);
+        c.lit = texture(MTLPixelFormatRG11B10Float, width, height, MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite);
+        c.half_depth = texture(MTLPixelFormatDepth32Float, hw, hh, MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
+        c.half_normal = texture(MTLPixelFormatRG16Snorm, hw, hh, MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead);
+        c.occlusion_raw = texture(MTLPixelFormatRG16Float, hw, hh, MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite);
+        c.occlusion = texture(MTLPixelFormatRG16Float, hw, hh, MTLTextureUsageShaderRead | MTLTextureUsageShaderWrite);
+        return c;
+    }
+
+    // Where only blurred copies of the scene show, half the width and the height is enough to make the same ones from.
+    void draw_halved(bool halved) {
+        if (halved == halved_) return;
+        halved_ = halved;
+        std::swap(canvas_, other_canvas_);  // Both stay, so that going from screen to screen costs nothing.
+        if (canvas_.width == 0) canvas_ = make_canvas((other_canvas_.width + 1) / 2, (other_canvas_.height + 1) / 2);
+        effects_.use_size(canvas_.width, canvas_.height);
+    }
 
     static bool fail(std::string& error, NSString* what, NSError* e) {
         error = [NSString stringWithFormat:@"%@%@%@", what, e ? @": " : @"", e ? e.localizedDescription : @""].UTF8String;
@@ -984,7 +1010,7 @@ private:
                     visible[next++] = instance;
                     views[v].triangles += scene.meshes[mesh].gpu.index_count / 3;
                 }
-                if (camera && kind < 3 && motion_.depth()) {
+                if (camera && kind < 3 && moves_) {
                     uint32_t last = PH_NOTHING;
                     for (const auto [mesh, instance] : picked_) {
                         if (!scene.instances[instance].moves) continue;
@@ -1211,10 +1237,10 @@ private:
 
     void draw_depth(id<MTLCommandBuffer> commands, const ViewDraws& draws, PerFrame& mine) {
         MTLRenderPassDescriptor* d = [MTLRenderPassDescriptor renderPassDescriptor];
-        d.colorAttachments[0].texture = half_normal_;
+        d.colorAttachments[0].texture = canvas_.half_normal;
         d.colorAttachments[0].loadAction = MTLLoadActionClear;
         d.colorAttachments[0].storeAction = MTLStoreActionStore;
-        d.depthAttachment.texture = half_depth_;
+        d.depthAttachment.texture = canvas_.half_depth;
         d.depthAttachment.loadAction = MTLLoadActionClear;
         d.depthAttachment.clearDepth = 0;
         d.depthAttachment.storeAction = MTLStoreActionStore;
@@ -1231,14 +1257,14 @@ private:
 
     void run_occlusion(id<MTLCommandBuffer> commands, PerFrame& mine) {
         id<MTLComputeCommandEncoder> enc = compute_pass(commands, mine, kPassOcclusion);
-        MTLSize size = MTLSizeMake(occlusion_.width, occlusion_.height, 1);
+        MTLSize size = MTLSizeMake(canvas_.occlusion.width, canvas_.occlusion.height, 1);
         [enc setBuffer:mine.frame offset:0 atIndex:0];
-        [enc setTexture:half_depth_ atIndex:0];
-        [enc setTexture:half_normal_ atIndex:1];
-        [enc setTexture:occlusion_raw_ atIndex:2];
+        [enc setTexture:canvas_.half_depth atIndex:0];
+        [enc setTexture:canvas_.half_normal atIndex:1];
+        [enc setTexture:canvas_.occlusion_raw atIndex:2];
         dispatch(enc, occlusion_for(options_.quality), size);
-        [enc setTexture:occlusion_raw_ atIndex:0];
-        [enc setTexture:occlusion_ atIndex:1];
+        [enc setTexture:canvas_.occlusion_raw atIndex:0];
+        [enc setTexture:canvas_.occlusion atIndex:1];
         dispatch(enc, "occlusion_smooth", size);
         [enc endEncoding];
     }
@@ -1259,19 +1285,19 @@ private:
     }
 
     EffectsRenderer::Light light_for_effects(const PerFrame& mine) const {
-        return {mine.frame, lights_, shadow_, air_total_, {light_->bounce[0], light_->bounce[1], light_->bounce[2]}, half_depth_};
+        return {mine.frame, lights_, shadow_, air_total_, {light_->bounce[0], light_->bounce[1], light_->bounce[2]}, canvas_.half_depth};
     }
 
     void draw_main(id<MTLCommandBuffer> commands, const ViewDraws& draws, PerFrame& mine, uint32_t slot) {
         MTLRenderPassDescriptor* d = [MTLRenderPassDescriptor renderPassDescriptor];
-        d.colorAttachments[0].texture = colour4_;
+        d.colorAttachments[0].texture = canvas_.colour4;
         d.colorAttachments[0].loadAction = MTLLoadActionClear;
         d.colorAttachments[0].storeAction = MTLStoreActionDontCare;  // The tile resolve has already saved it.
-        d.depthAttachment.texture = depth4_;
+        d.depthAttachment.texture = canvas_.depth4;
         d.depthAttachment.loadAction = MTLLoadActionClear;
         d.depthAttachment.clearDepth = 0;
         d.depthAttachment.storeAction = MTLStoreActionDontCare;
-        if (motion_.depth()) {
+        if (moves_) {
             d.depthAttachment.resolveTexture = motion_.depth();
             d.depthAttachment.depthResolveFilter = MTLMultisampleDepthResolveFilterMax;  // 1 is near.
             d.depthAttachment.storeAction = MTLStoreActionMultisampleResolve;
@@ -1287,7 +1313,7 @@ private:
         [enc setFragmentBuffer:mine.frame offset:0 atIndex:2];
         bind_pictures(enc);
         [enc setFragmentTexture:shadow_ atIndex:0];
-        [enc setFragmentTexture:occlusion_ atIndex:1];
+        [enc setFragmentTexture:canvas_.occlusion atIndex:1];
         [enc setFragmentTexture:air_total_ atIndex:2];
         for (NSUInteger i = 0; i < 3; ++i) [enc setFragmentTexture:light_->bounce[i] atIndex:3 + i];
         [enc setFragmentTexture:light_->reflection atIndex:6];
@@ -1311,21 +1337,22 @@ private:
         }
         effects_.draw(enc, slot, light_for_effects(mine));
         [enc setRenderPipelineState:resolve_pipeline_];
-        [enc setTileTexture:lit_ atIndex:0];
+        [enc setTileTexture:canvas_.lit atIndex:0];
         [enc dispatchThreadsPerTile:MTLSizeMake(enc.tileWidth, enc.tileHeight, 1)];
         [enc endEncoding];
     }
 
     void run_bloom(id<MTLCommandBuffer> commands, id<MTLTexture> picture, PerFrame& mine) {
         id<MTLComputeCommandEncoder> enc = compute_pass(commands, mine, kPassBloom);
-        for (int i = 0; i < kBloomLevels; ++i) {
-            uint32_t first = i == 0;
-            [enc setTexture:i == 0 ? picture : bloom_levels_[i - 1] atIndex:0];
+        const int from = halved_ ? 1 : 0;  // A halved scene is as large as the first copy, which nothing reads then.
+        for (int i = from; i < kBloomLevels; ++i) {
+            uint32_t first = i == from;
+            [enc setTexture:i == from ? picture : bloom_levels_[i - 1] atIndex:0];
             [enc setTexture:bloom_levels_[i] atIndex:1];
             [enc setBytes:&first length:4 atIndex:0];
             dispatch(enc, "bloom_shrink", MTLSizeMake(bloom_levels_[i].width, bloom_levels_[i].height, 1));
         }
-        for (int i = kBloomLevels - 1; i > 0; --i) {
+        for (int i = kBloomLevels - 1; i > from; --i) {
             [enc setTexture:bloom_levels_[i] atIndex:0];
             [enc setTexture:bloom_levels_[i - 1] atIndex:1];
             dispatch(enc, "bloom_grow", MTLSizeMake(bloom_levels_[i - 1].width, bloom_levels_[i - 1].height, 1));
@@ -1349,7 +1376,7 @@ private:
         [enc setRenderPipelineState:pipeline];
         [enc setFragmentBuffer:mine.frame offset:0 atIndex:0];
         [enc setFragmentTexture:seen atIndex:0];
-        [enc setFragmentTexture:bloom_levels_[0] atIndex:1];
+        [enc setFragmentTexture:bloom_levels_[halved_ ? 1 : 0] atIndex:1];
         [enc drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
     }
 
@@ -1396,8 +1423,10 @@ private:
     std::map<std::string, id<MTLComputePipelineState>> compute_;
     id<MTLBuffer> vertices_, indices_, materials_, lights_, meshes_, influences_, morphs_, pictures_;
     id<MTLTexture> shadow_, kept_shadow_, air_[2], air_total_;
-    id<MTLTexture> colour4_, depth4_, lit_, half_depth_, half_normal_, occlusion_raw_, occlusion_, bloom_, bloom_levels_[kBloomLevels];
-    id<MTLTexture> blurred_picture_;   // The finished picture that is in lit_ and bloom_ now, if any.
+    Canvas canvas_, other_canvas_;     // The one in use, and the one of the other size: all of the picture, or halved. That is made once it is needed.
+    bool halved_ = false, moves_ = false;  // Whether this frame is, and whether it works out how things moved.
+    id<MTLTexture> bloom_, bloom_levels_[kBloomLevels];
+    id<MTLTexture> blurred_picture_;   // The finished picture that is in canvas_.lit and bloom_ now, if any.
     float4 blurred_part_ = {};
     StoredLight stored_[kPhaseCount], blended_, *light_ = nullptr;
     EffectsRenderer effects_;
@@ -1423,8 +1452,7 @@ private:
     DrawOptions options_;
     Detail detail_;
     id<MTLSamplerState> sampler_;                     // For the pictures on surfaces.
-    uint32_t full_width_ = 0, full_height_ = 0;       // Of what is shown,
-    uint32_t width_ = 0, height_ = 0;                 // and of what is drawn.
+    uint32_t full_width_ = 0, full_height_ = 0;       // Of what is shown.
     uint32_t slot_ = 0, frame_number_ = 0;
     float4x4 previous_, hand_previous_;
     float3 eye_was_;

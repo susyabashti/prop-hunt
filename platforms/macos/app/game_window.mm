@@ -598,6 +598,7 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     if (playing || _interface->interface().behind().picture == kNoPicture) {  // Else a finished picture covers the world.
         options.scale = _steady.scale();
         options.motion_blur = s.motion_blur;
+        options.less_when_blurred = !playing;
         options.frames_between = s.frames_between && playing;
     }
     renderer.set_options(options);

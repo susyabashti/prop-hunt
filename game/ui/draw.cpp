@@ -1,5 +1,7 @@
 #include "ui/draw.h"
 
+#include <algorithm>
+
 namespace ph {
 
 uint32_t next_character(std::string_view s, size_t& at) {
@@ -16,6 +18,19 @@ void Painter::begin(float width, float height) {
     pixels_ = {width, height};
     now_ = {};
     now_.clip = {0, 0, width, height};
+}
+
+int Painter::least_blur() const {
+    const auto covers = [&](const UiShape& s) {  // A veil whose hole, if any, is off the screen.
+        return s.kind == PH_UI_VEIL && s.turn.w > 0 && s.turn.z >= 1 && (s.rect.x + s.rect.z < -1 || s.rect.y + s.rect.w < -1) &&
+               s.clip.x <= 0 && s.clip.y <= 0 && s.clip.z >= pixels_.x && s.clip.w >= pixels_.y;
+    };
+    const auto last = std::find_if(shapes_.rbegin(), shapes_.rend(), covers);
+    if (last == shapes_.rend()) return 0;
+    float least = last->extra.x;
+    for (auto s = shapes_.rbegin(); s != last; ++s)
+        if (s->turn.w > 0) least = min(least, s->extra.x);
+    return int(least);
 }
 
 float2 Painter::place(float2 p) const {

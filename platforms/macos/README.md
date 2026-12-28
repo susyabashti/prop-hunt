@@ -47,7 +47,8 @@ The program is inside the app at `Contents/MacOS/A Fistful of Props`.
 | `--skins-check` | The same for Skins, with every weapon in finishes that there is no picture of, and in the player's hands |
 | `--weapon ak-47 --finish ruby` | Puts a finished weapon in your hands, in the window or with `--screenshot`. `--gloves`, `--wear`, `--pattern` and `--hunter-is` choose the rest |
 | `--quality ultra`, `--scale 0.67`, `--motion-blur` | With `--screenshot`, `--benchmark`, `--match-pictures` or `--match-benchmark`, draws as those graphics settings do. The quality is `balanced`, `high` or `ultra`, and the scale from 0.25 to 1. The approved look, `high` at full size, is what you get without them |
-| `--settings-check` | Draws the plaza with each of the graphics settings and checks that they do what they say. It names what this graphics chip cannot do. Add `--screenshots folder` to keep the pictures |
+| `--every-pixel` | With `--screen`, draws the place behind the menus in full even where a screen shows it only blurred. The game draws fewer pixels there |
+| `--settings-check` | Draws the plaza with each of the graphics settings and checks that they do what they say, and that the world behind blurred menus looks the same with fewer pixels. It names what this graphics chip cannot do. Add `--screenshots folder` to keep the pictures |
 | `--shader-check` | Builds every shader as the app does when it starts, and draws nothing |
 | `--light-check` | Draws plain shapes at each time of day and compares their colours with the approved art book |
 | `--load budget` | Uses the dense version of the scene with any of the above |

@@ -21,6 +21,7 @@ struct DrawOptions {
     float scale = 1;                   // How much of the width and the height is drawn. MetalFX makes the rest.
     bool motion_blur = false;
     bool frames_between = false;       // Draw only every other picture and have MetalFX make those in between.
+    bool less_when_blurred = false;    // Draw fewer pixels while the overlay shows only blurred copies of the scene.
     float headroom = 1;                // How many times brighter than white the display can go. Only matters with kBrightFormat.
 
     bool operator==(const DrawOptions&) const = default;
@@ -47,6 +48,9 @@ public:
     virtual ~Overlay() = default;
     // Just before that pass, for what it needs drawn first.
     virtual void prepare(id<MTLCommandBuffer>, uint32_t /*slot*/) {}
+    // Which of those copies is the largest one it reads, if it hides everything else of the scene. 0 if it does not, or
+    // does not know.
+    virtual int least_blur() const { return 0; }
     virtual void draw(id<MTLRenderCommandEncoder> pass, id<MTLTexture> blurred, id<MTLBuffer> frame, uint32_t slot, MTLPixelFormat target) = 0;
 };
 

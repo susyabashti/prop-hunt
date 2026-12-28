@@ -4,6 +4,7 @@
 #include <cmath>
 #include <functional>
 
+#import "app/interface_host.h"
 #import "app/offscreen.h"
 #include "render/display.h"
 #include "scene/greybox.h"
@@ -147,6 +148,7 @@ public:
     }
 
     Renderer& renderer() { return *renderer_; }
+    id<MTLDevice> device() const { return device_; }
     bool expect(bool good, const char* what) {
         printf("%s %s\n", good ? "ok    " : "FAILED", what);
         all_ = all_ && good;
@@ -290,6 +292,29 @@ void check_between(Studio& s) {
     s.expect(between(all, after).average < 40 && most > 0.5f && most < 2, "All of them work together");
 }
 
+// Menus that show the world only blurred look the same when it is drawn with fewer pixels. In a picture as small as this
+// they read the sharpest copies that is done for.
+void check_blurred(Studio& s, const std::vector<std::string>& args) {
+    std::string error;
+    const auto host = InterfaceHost::create(s.device(), MTLPixelFormatBGRA8Unorm, content_folder(args), error);
+    if (!host) return void((fprintf(stderr, "%s\n", error.c_str()), s.expect(false, "The menus could be loaded")));
+    for (const char* screen : {"play", "lobby", "loadout", "skins", "main"}) {
+        if (!host->show_sample(screen, true)) return void(s.expect(false, "The screens are there"));
+        for (int i = 0; i < 50; ++i) host->update(kApart, {float(kWide), float(kHigh)});
+        host->finish_loading();
+        host->update(kApart, {float(kWide), float(kHigh)});
+        const bool blurred = host->overlay()->least_blur() >= 2;
+        s.expect(blurred == (std::string(screen) != "main"), "It is known whether a screen shows the world only blurred");
+        s.renderer().set_overlay(host->overlay());
+        const std::string name = std::string("behind-") + screen;
+        const Picture every = s.shoot({}, standing, (name + "-every-pixel").c_str()), fewer = s.shoot({.less_when_blurred = true}, standing, name.c_str());
+        s.renderer().set_overlay(nullptr);
+        const Difference d = between(fewer, every);
+        printf("       the world behind %s with fewer pixels: %.2f from every pixel, %.2f%% visible\n", screen, d.average, d.visible * 100);
+        s.expect(d.average < (blurred ? 1 : 0.05) && d.visible < 0.001, "Nobody sees that the blurred world has fewer pixels");
+    }
+}
+
 }  // namespace
 
 int check_settings(const std::vector<std::string>& args) {
@@ -302,6 +327,7 @@ int check_settings(const std::vector<std::string>& args) {
     check_hdr(s);
     check_motion(s, usual);
     check_between(s);
+    check_blurred(s, args);
     return s.all() ? 0 : 1;
 }
 

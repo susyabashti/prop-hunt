@@ -53,6 +53,7 @@ bool draw_options(const std::vector<std::string>& args, DrawOptions& options) {
     else if (quality != "high") return false;
     options.scale = std::stof(option(args, "--scale", "1"));
     options.motion_blur = has_option(args, "--motion-blur");
+    options.less_when_blurred = !has_option(args, "--every-pixel");
     return options.scale >= 0.25f && options.scale <= 1;
 }
 
