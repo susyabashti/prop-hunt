@@ -76,7 +76,7 @@ MenuShot Interface::menu_shot() const {
     if (const Rect window = settings_window(); screen_ == Screen::kSettings && window.w > 0) {
         at = window.centre();
         tall = kTall * 1.65f;
-        if (page_ == SettingsPage::kGraphics) tall = kTall * 2.4f * tan(radians(settings.field_of_view * 0.5f)) / tan(radians(55.f));  // A narrower view sees less.
+        if (page_ == SettingsPage::kGraphics) tall = kTall * 2.8f * tan(radians(settings.field_of_view * 0.5f)) / tan(radians(55.f));  // A narrower view sees less.
         if (page_ == SettingsPage::kCrosshair) shot.barrel = true, at.y = 432, tall = 0.33f;                                            // The aim point rests on the barrel.
     }
     const float high = whole().h;

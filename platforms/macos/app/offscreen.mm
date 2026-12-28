@@ -437,6 +437,7 @@ int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, c
             constexpr int kRate = 30;
             const int count = int(std::stof(option(args, "--seconds", "1")) * kRate);
             NSString* const film = @(option(args, "--screenshot", "film.png").c_str()).stringByDeletingPathExtension;
+            if (menus) menus->show->greet();  // As when the game starts.
             for (int i = 0; i < count; ++i) @autoreleasepool {
                 host.update(1.f / kRate, pixels);
                 draw(1.f / kRate);

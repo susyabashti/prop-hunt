@@ -11,7 +11,7 @@ const float3 kEye{5.6f, 1.15f, 5.2f}, kHunter{2.55f, 0, 1.7f}, kBarrel{0.75f, 0,
 constexpr float kMiddle = 0.95f, kBarrelMiddle = 0.65f;  // How high up the middle of each is.
 constexpr Phase kTime = Phase::kFinalFrenzy;
 constexpr float kAhead = -50.7f;                         // Which way the camera looks on the main menu, clockwise from north.
-constexpr float kWide = 1, kTall = 0.6f;                 // How far to the sides, up and down any shot sees: tangents.
+constexpr float kWide = 1.2f, kTall = 0.6f;              // How far to the sides, up and down any shot sees: tangents.
 constexpr float kLongestShadow = 24, kNear = 9;          // Metres. Shadows only have to be right near the Hunter.
 
 struct Thing {
@@ -53,7 +53,8 @@ bool load_menu_place(const std::string& content, Scene& scene, std::string& erro
     const float3 sun = to_sun(map);
     const MapPiece piece{[=](const Aabb& box, bool leaves) {
         const bool under_ground = box.hi.y < 0.05f && box.lo.y < -0.5f && length(box.lo - box.hi) < 60;  // Unlike the sea and the hills.
-        return !under_ground && (in_view(box) || (!leaves && shades(box, sun)));  // Leaves behind the camera would only speckle a face.
+        const bool puddle = box.hi.y - box.lo.y < 0.001f && box.lo.y > 0.005f && box.hi.y < 0.02f;  // It mirrors a pink wall, which looks like a stain here.
+        return !under_ground && !puddle && (in_view(box) || (!leaves && shades(box, sun)));  // Leaves behind the camera would only speckle a face.
     }, {{-13, -0.5f, -16}, {9, 6.5f, 9}}};
     if (!load_map_piece(content, map, piece, scene, error)) return false;
     scene.daylight.set(kTime);

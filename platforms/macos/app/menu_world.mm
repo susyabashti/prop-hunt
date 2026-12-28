@@ -38,7 +38,7 @@ struct MenuKeeper::State {
     std::string content;
     Overlay* overlay = nullptr;
     std::unique_ptr<MenuWorld> world;
-    bool making = false, greets = false, arrived = true;
+    bool making = false, greets = true, arrived = true;  // They greet when the game starts, and whoever comes after them does too.
     MenuLook wanted;
     float waited = 0, shown = 0;
     std::optional<MenuLook> hopeless;  // What could not be made.
