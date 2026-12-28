@@ -51,9 +51,9 @@ bool load_menu_place(const std::string& content, Scene& scene, std::string& erro
     MapFile map;
     if (!load_map(content, MapId::kVillage, map, error)) return false;
     const float3 sun = to_sun(map);
-    const MapPiece piece{[=](const Aabb& box) {
+    const MapPiece piece{[=](const Aabb& box, bool leaves) {
         const bool under_ground = box.hi.y < 0.05f && box.lo.y < -0.5f && length(box.lo - box.hi) < 60;  // Unlike the sea and the hills.
-        return !under_ground && (in_view(box) || shades(box, sun));
+        return !under_ground && (in_view(box) || (!leaves && shades(box, sun)));  // Leaves behind the camera would only speckle a face.
     }, {{-13, -0.5f, -16}, {9, 6.5f, 9}}};
     if (!load_map_piece(content, map, piece, scene, error)) return false;
     scene.daylight.set(kTime);

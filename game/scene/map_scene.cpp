@@ -230,7 +230,19 @@ bool load_map_piece(const std::string& content, const MapFile& map, const MapPie
     std::vector<float4x4> places;
     const auto shapes = load_model(content + "/maps/" + map_folder(map.rules.id) + "/map.glb", error, [&](const Model& whole, const ModelPart& part) {
         if (places.empty()) places = resting_places(whole);
-        return piece.keeps(box_around(places[size_t(part.node)], part.bounds));
+        const float4x4& at = places[size_t(part.node)];
+        const bool leaves = part.material >= 0 && whole.materials[size_t(part.material)].cutout;
+        if (!piece.keeps(box_around(at, part.bounds), leaves)) return false;  // The quick look: none of it can be.
+        const GpuMesh& m = part.mesh;
+        for (uint32_t i = 0; i + 2 < m.index_count; i += 3) {
+            float3 corners[3];
+            for (uint32_t c = 0; c < 3; ++c) {
+                const GpuVertex& v = whole.vertices[m.base_vertex + whole.indices[m.first_index + i + c]];
+                corners[c] = (at * float4(v.px, v.py, v.pz, 1)).xyz();
+            }
+            if (piece.keeps({min(min(corners[0], corners[1]), corners[2]), max(max(corners[0], corners[1]), corners[2])}, leaves)) return true;
+        }
+        return false;
     });
     if (!shapes || !make_map_scene(map, shapes, scene, error)) return false;
     scene.bounds = {max(scene.bounds.lo, piece.lit.lo), min(scene.bounds.hi, piece.lit.hi)};

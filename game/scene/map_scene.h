@@ -19,8 +19,10 @@ bool load_map_scene(const std::string& content, const MapFile& map, Scene& scene
 
 // A small part of a map, for a view that never leaves it.
 struct MapPiece {
-    std::function<bool(const Aabb& box)> keeps;  // Whether a shape inside this box belongs to it.
-    Aabb lit;                                    // The part of the world that gets bounce light. Only lamps that reach it are lit.
+    // Whether a triangle inside this box belongs to it. A shape is there with all of its triangles or not at all.
+    // `leaves`: something with holes, such as leaves or a net.
+    std::function<bool(const Aabb& box, bool leaves)> keeps;
+    Aabb lit;  // The part of the world that gets bounce light. Only lamps that reach it are lit.
 };
 bool load_map_piece(const std::string& content, const MapFile& map, const MapPiece& piece, Scene& scene, std::string& error);
 
