@@ -8,6 +8,7 @@
 #include "check.h"
 #include "play/armory.h"
 #include "play/hunter_stage.h"
+#include "play/weapon_view.h"
 #include "render/pack.h"
 #include "render/view.h"
 #include "sim/weapons.h"
@@ -349,6 +350,59 @@ void a_weapon_changes_its_finish_in_place() {
     CHECK(!p.show.now().stage, "the weapon is kept once the screen is closed");
 }
 
+// Every bone and part moves as the match's own WeaponView has it, all through drawing the weapon and both inspections. In the
+// middle of each, another finish takes over.
+void hands_move_as_in_a_match() {
+    std::string error;
+    const auto weapons = weapon_table();
+    for (int w = 0; w < int(weapons.size()); ++w) {
+        const char* const id = weapons[size_t(w)].id;
+        std::vector<std::shared_ptr<const Model>> models(weapons.size());
+        models[size_t(w)] = first_person_weapon(PH_CONTENT, w, {}, {}, "marshal", error);
+        auto stage = HandsStage::load(PH_CONTENT, w, {}, {}, "marshal", error), next = HandsStage::load(PH_CONTENT, w, {.id = finish_table()[0].id}, {}, "marshal", error);
+        CHECK(models[size_t(w)] && stage && next, "%s: %s", id, error.c_str());
+        if (!models[size_t(w)] || !stage || !next) continue;
+        Scene match;
+        const StandIns shapes(match);
+        WeaponView view(match, shapes, models);
+        Actor me;
+        me.team = Team::kHunters, me.alive = true, me.motion.grounded = true;
+        me.slot = uint8_t(weapons[size_t(w)].slot), me.loadout.weapon[me.slot] = uint8_t(w), me.loaded[me.slot] = 5;
+        const auto held = std::find_if(match.puppets.begin(), match.puppets.end(), [&](const Puppet& p) { return match.models[p.model].model == models[size_t(w)]; });
+        CHECK(held != match.puppets.end(), "%s is not in the match", id);
+        if (held == match.puppets.end()) continue;
+        const auto frame = [&] {
+            CameraPose eye;
+            view.update(match, &me, eye, kFrame);
+            stage->advance(kFrame), stage->show({});
+        };
+        for (int i = 0; i < 90; ++i) frame();
+        for (const int what : {0, 1, 2}) {  // Drawn, turned over, opened up.
+            const Event e{.what = what ? What::kInspect : What::kDraw, .detail = int16_t(w), .amount = int16_t(what == 2)};
+            me.showing = what == 2;
+            view.act(e, me);
+            if (what) stage->look_over(what == 2);
+            else stage->greet();
+            const float lasts = what == 0 ? 1.5f : what == 1 ? 5.f : weapons[size_t(w)].show;
+            float most = 0, when = 0;
+            const auto measure = [&](int i) {
+                const Stance &a = held->pose, &b = stage->scene().puppets[0].pose;
+                CHECK(a.joints.size() == b.joints.size(), "%s has other bones", id);
+                for (size_t n = 0; n < min(a.joints.size(), b.joints.size()); ++n) {
+                    const float4x4 there = a.joints[n].matrix(), here = b.joints[n].matrix();
+                    for (int c = 0; c < 4; ++c)
+                        if (const float apart = length((there.c[c] - here.c[c]).xyz()); apart > most) most = apart, when = float(i) * kFrame;
+                }
+            };
+            for (int i = 0; i < int(lasts * 60); ++i) {
+                if (what && i == int(lasts * 30)) next->go_on_from(*stage), std::swap(stage, next);
+                frame(), measure(i);
+            }
+            CHECK(most < 0.002f, "%s, move %d: a bone is off by %.3f after %.1f seconds", id, what, most, when);
+        }
+    }
+}
+
 void a_weapon_is_looked_over_in_the_hands() {
     Picker p(nullptr, "skins");
     p.ui.show_skins(find_weapon("ak-47"));
@@ -445,6 +499,7 @@ int main() {
     weapons_fit_their_room();
     a_weapon_changes_its_finish_in_place();
     weapons_are_held_as_in_a_match();
+    hands_move_as_in_a_match();
     a_weapon_is_looked_over_in_the_hands();
     return report();
 }

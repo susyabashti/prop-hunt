@@ -33,6 +33,7 @@ GpuStage HandsStage::show(const HandsStageView& view) {
     // Instead of the light, the player goes round, the other way. The surroundings stay as they are.
     CameraPose eye;
     eye.yaw = radians(-view.light);
+    hands_->go({.shows = true}, passed_);  // Standing still. This also leaves the arms to the clip that plays.
     hands_->update(scene_, eye, passed_);
     passed_ = 0;
 

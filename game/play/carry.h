@@ -31,6 +31,8 @@ public:
     bool any() const { return sprint_ != nullptr; }
     // Each frame. `busy` hands have something to do that takes both.
     void update(const Going& now, bool busy, float seconds);
+    // Leaves the hands to the other clip as far as those that hold another of the same weapon do. For standing still.
+    void go_on_from(const Carry& other) { free_ = other.free_, both_ = other.both_; }
     // Brings a pose of the hands to where the weapon is carried.
     void put_on(Stance& pose) const;
 

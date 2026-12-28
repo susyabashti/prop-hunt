@@ -228,6 +228,7 @@ bool Hands::show(std::string_view clip, float seconds) {
 
 void Hands::go_on_from(const Hands& other) {
     if (other.player_.finished() || !show(other.clip()->name, other.player_.time())) rest();
+    carry_.go_on_from(other.carry_);
 }
 
 const std::vector<const ClipEvent*>& Hands::update(Scene& scene, const CameraPose& camera, float seconds, const float4x4& moved) {
