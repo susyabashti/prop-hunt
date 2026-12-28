@@ -7,6 +7,7 @@
 #include <vector>
 
 #import "metal/renderer.h"
+#include "play/menu_scene.h"
 #include "scene/map_scene.h"
 
 namespace ph {
@@ -194,14 +195,15 @@ bool pack_light(const std::string& content, NSURL* shaders, NSURL* packed) {
     if (![files createDirectoryAtURL:packed withIntermediateDirectories:YES attributes:nil error:&e]) return fprintf(stderr, "%s\n", e.localizedDescription.UTF8String), false;
     NSMutableSet<NSString*>* used = [NSMutableSet set];
     int fresh = 0;
-    for (int i = 0; i < kMapCount; ++i) {
-        const MapId id = MapId(i);
-        if (![files fileExistsAtPath:@((content + "/maps/" + map_folder(id) + "/map.json").c_str())]) continue;
+    for (int i = 0; i <= kMapCount; ++i) {
+        const bool menus = i == kMapCount;  // The last one is the place behind them.
+        const MapId id = MapId(menus ? 0 : i);
+        if (!menus && ![files fileExistsAtPath:@((content + "/maps/" + map_folder(id) + "/map.json").c_str())]) continue;
         @autoreleasepool {
             MapFile map;
             Scene scene;
             std::string error;
-            bool good = load_map(content, id, map, error) && load_map_scene(content, map, scene, error);
+            bool good = menus ? load_menu_place(content, scene, error) : load_map(content, id, map, error) && load_map_scene(content, map, scene, error);
             if (good) {
                 NSURL* file = light_file(packed, scene, bake_frames(scene));
                 [used addObject:file.lastPathComponent];
@@ -210,12 +212,12 @@ bool pack_light(const std::string& content, NSURL* shaders, NSURL* packed) {
                 good = renderer && renderer->keep_light(file, error);
                 ++fresh;
             }
-            if (!good) return fprintf(stderr, "The light of the %s: %s\n", map_folder(id), error.c_str()), false;
+            if (!good) return fprintf(stderr, "The light of the %s: %s\n", menus ? "menus" : map_folder(id), error.c_str()), false;
         }
     }
     for (NSURL* old in [files contentsOfDirectoryAtURL:packed includingPropertiesForKeys:nil options:0 error:nil])
         if ([old.pathExtension isEqualToString:@"light"] && ![used containsObject:old.lastPathComponent]) [files removeItemAtURL:old error:nil];
-    printf("Worked out the light of %d maps. %d were done before.\n", fresh, int(used.count) - fresh);
+    printf("Worked out the light of %d places. %d were done before.\n", fresh, int(used.count) - fresh);
     return true;
 }
 

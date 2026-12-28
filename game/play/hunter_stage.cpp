@@ -1,21 +1,13 @@
 #include "play/hunter_stage.h"
 
-#include <algorithm>
-#include <filesystem>
-#include <fstream>
-#include <iterator>
-
-#include "assets/join.h"
-#include "play/armory.h"
 #include "render/look.h"
-#include "sim/weapons.h"
+#include "scene/puppet.h"
 
 namespace ph {
 namespace {
 
 constexpr float kAway = 5.6f;           // From the camera to the Hunter.
 constexpr float kAroundBright = 1.25f;  // The evening light in the picture of the surroundings, times this.
-constexpr float kBlink = 0.15f, kFaceIn = 0.2f, kFaceMost = 0.8f;
 
 struct Lamp {
     uint32_t colour;
@@ -26,85 +18,19 @@ const float3 kLampsAim{0, 1, 0};
 // The low sun, which casts the shadows, and two from behind that draw the edges, one warm and one cool.
 const Lamp kLamps[PH_STAGE_LIGHTS] = {{0xFFE6CB, 4.1f, {-3.7f, 3.6f, 2.0f}}, {0xFFB46A, 4.2f, {2.6f, 2.4f, -2.6f}}, {0x8FB4FF, 2.2f, {-2.8f, 2.3f, -2.7f}}};
 
-// Without the lighter versions that load_model() adds. Nothing is far away here, and it is quicker.
-std::shared_ptr<Model> read_model(const std::string& path, std::string& error) {
-    std::ifstream in(path, std::ios::binary);
-    const std::vector<uint8_t> file((std::istreambuf_iterator<char>(in)), {});
-    auto model = std::make_shared<Model>();
-    if (file.empty()) return error = "Could not open " + path, nullptr;
-    if (!load_glb(file, *model, error)) return error = path + ": " + error, nullptr;
-    return model;
-}
-
-// 0 to 1 and back while a clip asks for `name`.
-float face(const Clip& clip, float time, std::string_view name) {
-    float most = 0;
-    for (const ClipEvent& e : clip.events)
-        if (e.name == name && time > e.time && time < e.time + kBlink) most = max(most, sin(kPi * (time - e.time) / kBlink));
-    for (const ClipFace& f : clip.faces)
-        if (f.name == name) most = max(most, kFaceMost * saturate(min(time - f.start, f.end - time) / kFaceIn));
-    return most;
-}
-
 }  // namespace
 
 std::unique_ptr<HunterStage> HunterStage::load(const std::string& content, const HunterKind& hunter, int weapon, const SkinChoice& finish, std::string& error) {
     auto s = std::make_unique<HunterStage>();
-    error.clear();
-    const auto model = read_model(hunter.model, error);
-    if (!model) return nullptr;
-    if (std::filesystem::exists(hunter.show)) {
-        const auto moves = read_model(hunter.show, error);
-        if (!moves) return nullptr;
-        join(*model, *moves);
-    }
-    s->surroundings_ = surroundings_from(content + "/ui/light/plaza-evening.hdr", error);
-    const auto held = weapon_on_show(content, weapon, finish, error);
-    if (!held || !s->surroundings_) return nullptr;
-
-    const std::string id = weapon_table()[size_t(weapon)].id;
-    s->idle_ = model->find_clip("idle-" + id);
-    s->greets_ = model->find_clip("picked-" + id);
-    s->hand_ = s->idle_ ? model->find_node("weapon") : -1;
-    if (!s->idle_) s->idle_ = model->find_clip("idle");
-    s->soles_[0] = model->find_node("foot_l"), s->soles_[1] = model->find_node("foot_r");
-    s->hunter_ = model;
-    s->body_ = add_puppet(s->scene_, add_model(s->scene_, model), {}, PuppetKind::kHunter);
-    s->weapon_ = add_puppet(s->scene_, add_model(s->scene_, held), {}, PuppetKind::kObject);
-    show_puppet(s->scene_, s->weapon_, s->hand_ >= 0);  // Without the movement that holds it, it would float.
-    s->show({});
-    if (model->find_node("head") >= 0) s->head_ = s->place_of("head").y;
+    s->hunter_ = AtEase::load(content, hunter, weapon, finish, error);
+    if (!s->hunter_ || !(s->surroundings_ = surroundings_from(content + "/ui/light/plaza-evening.hdr", error))) return nullptr;
+    s->hunter_->enter(s->scene_);
+    s->head_ = s->hunter_->place_of("head", {0, s->head_, 0}).y;
     return s;
 }
 
-void HunterStage::greet() {
-    greeting_ = greets_;
-    if (greeting_) time_ = 0;
-}
-
-void HunterStage::advance(float seconds) {
-    time_ += seconds;
-    if (greeting_ && time_ >= greeting_->length) time_ -= greeting_->length, greeting_ = nullptr;  // It ends where the other one starts.
-    if (const Clip* c = playing(); c && c->length > 0) time_ = std::fmod(time_, c->length);
-}
-
 GpuStage HunterStage::show(const StageView& view) {
-    const float4x4 turned = rotation({0, 1, 0}, radians(view.turned));
-    Puppet& body = scene_.puppets[body_];
-    body.place = turned;
-    if (const Clip* clip = playing()) {
-        body.pose.mix_in(*clip, time_, 1, hunter_->nodes);
-        for (const ModelPart& part : hunter_->parts)
-            for (size_t i = 0; i < part.expressions.size(); ++i)
-                if (const float shown = face(*clip, time_, part.expressions[i]); shown > 0) body.pose.expressions[size_t(body.pose.first_expression[size_t(part.node)]) + i] = shown;
-    }
-    body.pose.place(hunter_->nodes, places_);
-    update_puppet(scene_, body_);
-    if (hand_ >= 0) {
-        show_puppet(scene_, weapon_, view.weapon);
-        scene_.puppets[weapon_].place = turned * places_[size_t(hand_)];
-        update_puppet(scene_, weapon_);
-    }
+    hunter_->show(scene_, rotation({0, 1, 0}, radians(view.turned)), view.weapon);
     return light(view);
 }
 
@@ -123,7 +49,7 @@ GpuStage HunterStage::light(const StageView& view) const {
     g.facing = {sin(turn), 0, cos(turn), 0};
     g.across = {1, 0, 0, 0};
     for (int i = 0; i < 2; ++i) {
-        float3 sole = soles_[i] < 0 ? float3(i ? -0.12f : 0.12f, 0, 0) : places_[size_t(soles_[i])].c[3].xyz();
+        float3 sole = hunter_->place_of(i ? "foot_r" : "foot_l", {i ? -0.12f : 0.12f, 0, 0});
         sole = {sole.x, 0, sole.z + 0.06f};
         g.feet[i] = rotation({0, 1, 0}, turn) * float4(sole, 1);
     }
@@ -131,22 +57,23 @@ GpuStage HunterStage::light(const StageView& view) const {
 }
 
 bool HunterStage::show_gloves(float aspect, GpuStage& out) {
-    const Puppet& body = scene_.puppets[body_];
-    show_puppet(scene_, weapon_, false);
-    show_puppet(scene_, body_, false);
+    const Model& model = hunter_->hunter();
+    const Puppet& body = scene_.puppets[hunter_->body()];
+    show_puppet(scene_, hunter_->weapon(), false);
+    show_puppet(scene_, hunter_->body(), false);
     Aabb around[2] = {{float3(1e9f), float3(-1e9f)}, {float3(1e9f), float3(-1e9f)}};
     float4x4 upright[2];
     std::vector<std::pair<size_t, int>> turned;  // Which hand each bone belongs to, by its place in Scene::bones.
     size_t first = body.first_bone;
-    for (size_t k = 0; k < hunter_->skins.size(); first += hunter_->skins[k++].bones.size()) {
-        const ModelSkin& skin = hunter_->skins[k];
-        for (size_t p = 0; p < hunter_->parts.size(); ++p) {
-            const ModelPart& part = hunter_->parts[p];
-            if (part.skin != int(k) || part.material < 0 || !hunter_->materials[size_t(part.material)].name.ends_with("-gloves")) continue;
+    for (size_t k = 0; k < model.skins.size(); first += model.skins[k++].bones.size()) {
+        const ModelSkin& skin = model.skins[k];
+        for (size_t p = 0; p < model.parts.size(); ++p) {
+            const ModelPart& part = model.parts[p];
+            if (part.skin != int(k) || part.material < 0 || !model.materials[size_t(part.material)].name.ends_with("-gloves")) continue;
             // The model was made with its hands open. So the gloves keep that shape, and each only turns as a whole.
             const auto made_at = [&](const std::string& name) {
                 for (size_t b = 0; b < skin.bones.size(); ++b)
-                    if (hunter_->nodes[size_t(skin.bones[b])].name == name) return inverse(skin.to_bone[b]).c[3].xyz();
+                    if (model.nodes[size_t(skin.bones[b])].name == name) return inverse(skin.to_bone[b]).c[3].xyz();
                 return float3();
             };
             for (int hand = 0; hand < 2; ++hand) {
@@ -159,13 +86,13 @@ bool HunterStage::show_gloves(float aspect, GpuStage& out) {
                 upright[hand] = rotation({0, 0, 1}, radians(hand ? -7 : 7)) * m * translation(-wrist);
             }
             for (uint32_t i = 0; i < part.mesh.vertex_count; ++i) {
-                const GpuVertex& v = hunter_->vertices[part.mesh.base_vertex + i];
-                const std::string& bone = hunter_->nodes[size_t(skin.bones[hunter_->influences[part.mesh.base_vertex + i].bones & 255])].name;
+                const GpuVertex& v = model.vertices[part.mesh.base_vertex + i];
+                const std::string& bone = model.nodes[size_t(skin.bones[model.influences[part.mesh.base_vertex + i].bones & 255])].name;
                 const int hand = bone.ends_with("_r");
                 const float3 at = (upright[hand] * float4(v.px, v.py, v.pz, 1)).xyz();
                 around[hand] = {min(around[hand].lo, at), max(around[hand].hi, at)};
             }
-            for (size_t b = 0; b < skin.bones.size(); ++b) turned.push_back({first + b, hunter_->nodes[size_t(skin.bones[b])].name.ends_with("_r")});
+            for (size_t b = 0; b < skin.bones.size(); ++b) turned.push_back({first + b, model.nodes[size_t(skin.bones[b])].name.ends_with("_r")});
             Instance& instance = scene_.instances[body.first_instance + p];
             instance.shown = true;
             instance.transform = {};
@@ -183,11 +110,6 @@ bool HunterStage::show_gloves(float aspect, GpuStage& out) {
     out = light({.eye = kHeight, .left = -half * aspect, .right = half * aspect, .bottom = kHeight - half, .top = kHeight + half});
     for (const auto& [bone, hand] : turned) scene_.bones[bone] = places[hand];
     return true;
-}
-
-float3 HunterStage::place_of(std::string_view node) const {
-    const int n = hunter_->find_node(node);
-    return n < 0 ? float3() : places_[size_t(n)].c[3].xyz();
 }
 
 }  // namespace ph

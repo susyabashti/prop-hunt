@@ -379,22 +379,25 @@ void choices_reach_the_match() {
     CHECK(o.hunter == "nonna" && o.gloves.id == "quench-gloves" && o.gloves.wear == 0.3f, "%s wears %s", o.hunter.c_str(), o.gloves.id.c_str());
 }
 
-// The approved picture is behind the menus, and never behind a match.
-void menus_have_a_picture_behind() {
-    for (const char* scene : {"main", "play", "loadout", "skins", "settings-graphics", "lobby"})
-        for (float2 size : {float2{1440, 900}, float2{2560, 1080}, float2{1280, 960}}) {
-            Game g;
-            g.pixels = size;
-            g.open(scene);
-            const Interface::Behind b = g.ui.behind();
-            CHECK(b.picture == kMenuPicture, "%s has no picture", scene);
-            const float wide = (b.part.z - b.part.x) * 1600, tall = (b.part.w - b.part.y) * 1000;
-            CHECK(b.part.x >= 0 && b.part.y >= 0 && b.part.z <= 1.0001f && b.part.w <= 1.0001f && std::fabs(wide / tall - size.x / size.y) < 0.01f, "%s is stretched", scene);
-        }
-    for (const char* scene : {"hunter-hunt", "prop-hunt", "pause"}) {
+// The menus leave the world behind them alone. Only the screen for choosing a Hunter covers all of it, once it is there.
+void menus_show_the_world_behind() {
+    for (const char* scene : {"main", "play", "loadout", "skins", "settings-graphics", "lobby", "hunter-hunt", "pause"}) {
         Game g;
         g.open(scene);
-        CHECK(g.ui.behind().picture == kNoPicture, "%s hides the match", scene);
+        CHECK(g.ui.behind().picture == kNoPicture, "%s hides the world", scene);
+    }
+    for (float2 size : {float2{1440, 900}, float2{2560, 1080}, float2{1280, 960}}) {
+        Game g;
+        g.pixels = size;
+        g.open("main");
+        g.ui.show(Screen::kHunters);
+        g.run(kFrame);
+        CHECK(g.ui.behind().picture == kNoPicture, "the world goes before the screen has come");
+        g.run();
+        const Interface::Behind b = g.ui.behind();
+        CHECK(b.picture == kHunterPlace, "nobody sees the world, but it is drawn");
+        const float wide = (b.part.z - b.part.x) * 1600, tall = (b.part.w - b.part.y) * 1000;
+        CHECK(b.part.x >= 0 && b.part.y >= 0 && b.part.z <= 1.0001f && b.part.w <= 1.0001f && std::fabs(wide / tall - size.x / size.y) < 0.01f, "it is stretched");
     }
 }
 
@@ -1206,7 +1209,7 @@ int main() {
     hunters_take_turns_with_their_pictures();
     choices_reach_the_match();
     any_weapon_takes_any_finish();
-    menus_have_a_picture_behind();
+    menus_show_the_world_behind();
     losing_focus_pauses();
     results_wait_for_the_last_catch();
     teammates_can_be_muted();

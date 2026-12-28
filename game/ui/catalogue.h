@@ -25,7 +25,6 @@ std::vector<PictureFile> pictures_of_hunter(std::string_view hunter);
 // The Props of one map. Every map puts its own in the same slots, so those of the map being played have to be loaded.
 std::vector<PictureFile> pictures_of_map(MapId map);
 constexpr PictureId kNoPicture = 0;
-constexpr PictureId kMenuPicture = 1 + kMapCount;  // The village plaza behind the menus.
 // For choosing a Hunter. These count back from the last slot.
 constexpr PictureId kHunterOnShow = PH_UI_PICTURE_SLOTS - 1;    // As large as the screen, and drawn anew for every frame. See play/hunter_stage.h.
 constexpr PictureId kHunterFaces = PH_UI_PICTURE_SLOTS - 2, kHunterGloves = PH_UI_PICTURE_SLOTS - 3;  // One of each Hunter, all in one picture.

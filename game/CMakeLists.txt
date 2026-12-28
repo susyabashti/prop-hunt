@@ -34,6 +34,7 @@ add_library(game STATIC
   net/view.cpp
   play/aim_help.cpp
   play/armory.cpp
+  play/at_ease.cpp
   play/carry.cpp
   play/cloth_brushes.cpp
   play/clutter.cpp
@@ -50,6 +51,7 @@ add_library(game STATIC
   play/hunters.cpp
   play/jolts.cpp
   play/match_scene.cpp
+  play/menu_scene.cpp
   play/on_stage.cpp
   play/pieces.cpp
   play/playback.cpp

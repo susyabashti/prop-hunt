@@ -1,5 +1,6 @@
 // Turns a finished map into something to draw, and keeps the loose objects in it up to date.
 #pragma once
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -15,6 +16,13 @@ bool make_map_scene(const MapFile& map, std::shared_ptr<const Model> shapes, Sce
 // The same from the content folder. A map without its map.glb yet is drawn as its plain solids, so that it can
 // be walked and tried before its art is ready.
 bool load_map_scene(const std::string& content, const MapFile& map, Scene& scene, std::string& error);
+
+// A small part of a map, for a view that never leaves it.
+struct MapPiece {
+    std::function<bool(const Aabb& box)> keeps;  // Whether a shape inside this box belongs to it.
+    Aabb lit;                                    // The part of the world that gets bounce light. Only lamps that reach it are lit.
+};
+bool load_map_piece(const std::string& content, const MapFile& map, const MapPiece& piece, Scene& scene, std::string& error);
 
 // Everything that looks like a prop: loose objects, decoys and disguised players. They all go through the
 // same few lines, so nothing on screen can give a player away.

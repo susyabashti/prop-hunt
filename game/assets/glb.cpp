@@ -5,6 +5,7 @@
 #include <fstream>
 #include <map>
 
+#include "assets/join.h"
 #include "assets/model.h"
 #include "assets/simplify.h"
 #include "core/json.h"
@@ -719,7 +720,7 @@ bool load_glb(std::span<const uint8_t> file, Model& out, std::string& error) {
     return false;
 }
 
-std::shared_ptr<const Model> load_model(const std::string& path, std::string& error) {
+std::shared_ptr<const Model> load_model(const std::string& path, std::string& error, const std::function<bool(const Model& whole, const ModelPart& part)>& keeps) {
     std::ifstream in(path, std::ios::binary | std::ios::ate);
     const std::streamoff size = in ? std::streamoff(in.tellg()) : -1;
     if (size < 0 || size > std::streamoff(256) << 20) {
@@ -731,6 +732,7 @@ std::shared_ptr<const Model> load_model(const std::string& path, std::string& er
     in.read(reinterpret_cast<char*>(file.data()), size);
     auto model = std::make_shared<Model>();
     if (in.gcount() == size && load_glb(file, *model, error)) {
+        if (keeps) *model = piece_of(*model, [&](const ModelPart& part) { return keeps(*model, part); });
         add_simpler_shapes(*model);
         return model;
     }

@@ -38,7 +38,7 @@ NSURL* light_file(NSURL* folder, const Scene& scene, const std::array<GpuFrame, 
 bool read_light(id<MTLCommandQueue> queue, NSURL* file, const Scene& scene, std::span<StoredLight, kPhaseCount> lights);
 bool write_light(id<MTLCommandQueue> queue, NSURL* file, std::span<const StoredLight, kPhaseCount> lights, std::string& error);
 
-// Works out the light of every map in `content` that `packed` does not hold yet, and removes light that nothing
+// Works out the light of every map in `content`, and of the place behind the menus, that `packed` does not hold yet, and removes light that nothing
 // uses any more. False if one failed.
 bool pack_light(const std::string& content, NSURL* shaders, NSURL* packed);
 

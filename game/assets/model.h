@@ -2,6 +2,7 @@
 // Loaded from one .glb file. docs/architecture/content-pipeline.md has the rules the files follow.
 #pragma once
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <span>
 #include <string>
@@ -97,7 +98,8 @@ struct Model {
 
 // Reads a whole .glb file. On failure returns false, and `error` says what is wrong with the file.
 bool load_glb(std::span<const uint8_t> file, Model& out, std::string& error);
-// The same from disk, with simpler versions of every part added. Null on failure.
-std::shared_ptr<const Model> load_model(const std::string& path, std::string& error);
+// The same from disk, with simpler versions of every part added. Null on failure. With `keeps` it is only those parts:
+// see piece_of() in assets/join.h.
+std::shared_ptr<const Model> load_model(const std::string& path, std::string& error, const std::function<bool(const Model& whole, const ModelPart& part)>& keeps = {});
 
 }  // namespace ph

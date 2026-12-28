@@ -10,6 +10,7 @@
 #import "app/input.h"
 #import "app/interface_host.h"
 #import "app/match_world.h"
+#import "app/menu_world.h"
 #import "app/offscreen.h"
 #import "metal/renderer.h"
 #include "network/services.h"
@@ -168,8 +169,9 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     GameView* _view;
     NSTextField* _loading;
     CAMetalDisplayLink* _link;
-    std::unique_ptr<Scene> _scene;
+    std::unique_ptr<Scene> _scene;          // For testing, measuring and trying things out. Null otherwise.
     std::unique_ptr<Renderer> _renderer;
+    std::unique_ptr<MenuKeeper> _menus;     // The place behind the menus, when there is none of those.
     std::unique_ptr<InterfaceHost> _interface;
     std::unique_ptr<WorldKeeper> _worlds;  // Where matches are played. Null when only testing or measuring.
     BOOL _showedMatch;                     // In the last frame.
@@ -197,6 +199,7 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     double _testSeconds;  // Above 0 in --display-test mode.
     BOOL _inputTest;      // In --input-test mode.
     BOOL _playTest;       // In --play-test mode.
+    BOOL _tryingOut;      // The plaza of plain shapes, or a map or model that was asked for, takes the place of what is behind the menus.
 }
 
 - (instancetype)initWithArguments:(const std::vector<std::string>&)arguments {
@@ -205,6 +208,8 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
         _testSeconds = std::atof(option(arguments, "--display-test", "0").c_str());
         _inputTest = has_option(arguments, "--input-test");
         _playTest = has_option(arguments, "--play-test");
+        _tryingOut = _testSeconds > 0 || _inputTest;
+        for (const char* what : {"--map", "--load", "--hands", "--weapon", "--hunter", "--props", "--passer"}) _tryingOut |= has_option(arguments, what);
     }
     return self;
 }
@@ -250,14 +255,23 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     Phase phase = Phase::kActiveHunt;
     phase_option(_arguments, "--phase", phase);
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-        auto* scene = new Scene;
         std::string error;
+        if (!self->_tryingOut) {
+            const std::string content = content_folder(self->_arguments);
+            const std::vector<HunterKind> kinds = load_hunter_kinds(content, error);
+            MenuWorld* menus = nullptr;
+            if (!kinds.empty()) menus = MenuWorld::make(device, MTLPixelFormatBGR10A2Unorm, content, menu_look(self->_playTest ? Profile() : InterfaceHost::saved_profile(), kinds), error).release();
+            NSString* message = @(error.c_str());
+            dispatch_async(dispatch_get_main_queue(), ^{ [self startWithScene:nullptr renderer:nullptr menus:menus error:message]; });
+            return;
+        }
+        auto* scene = new Scene;
         Renderer* renderer = nullptr;
         const bool made = make_scene(self->_arguments, *scene, error);
         scene->daylight.set(phase);
         if (made && self->_tryOut.load(self->_arguments, *scene, error)) renderer = Renderer::create(device, shaders, *scene, MTLPixelFormatBGR10A2Unorm, error).release();
         NSString* message = @(error.c_str());
-        dispatch_async(dispatch_get_main_queue(), ^{ [self startWithScene:scene renderer:renderer error:message]; });
+        dispatch_async(dispatch_get_main_queue(), ^{ [self startWithScene:scene renderer:renderer menus:nullptr error:message]; });
     });
 }
 
@@ -273,16 +287,23 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     [NSApp terminate:nil];
 }
 
-- (void)startWithScene:(Scene*)scene renderer:(Renderer*)renderer error:(NSString*)error {
+// What is drawn when no match is on.
+- (Scene&)scene { return _menus ? _menus->world().scene : *_scene; }
+- (Renderer&)renderer { return _menus ? *_menus->world().renderer : *_renderer; }
+
+// Either a scene with its renderer, or the place behind the menus.
+- (void)startWithScene:(Scene*)scene renderer:(Renderer*)renderer menus:(MenuWorld*)menus error:(NSString*)error {
     _scene.reset(scene);
     _renderer.reset(renderer);
-    if (!renderer) return [self giveUp:@"The game could not start" because:error];
+    std::unique_ptr<MenuWorld> place(menus);
+    if (!renderer && !place) return [self giveUp:@"The game could not start" because:error];
     std::string missing;
     _interface = InterfaceHost::create(_view.metalLayer.device, MTLPixelFormatBGR10A2Unorm, content_folder(_arguments), missing);
     if (!_interface) return [self giveUp:@"The menus could not be loaded" because:@(missing.c_str())];
     const std::string first = option(_arguments, "--screen", _inputTest ? "hunter-hunt" : "");
     if (_testSeconds <= 0 && !_inputTest && !_playTest) _interface->load_settings();
-    if (_testSeconds <= 0 || !first.empty()) _renderer->set_overlay(_interface->overlay());
+    if (place) _menus = std::make_unique<MenuKeeper>(_view.metalLayer.device, MTLPixelFormatBGR10A2Unorm, content_folder(_arguments), _interface->overlay(), std::move(place));
+    else if (_testSeconds <= 0 || !first.empty()) _renderer->set_overlay(_interface->overlay());
     if (_testSeconds <= 0 && !_inputTest) {
         NSString* name = [NSFullUserName() componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceCharacterSet].firstObject;
         const std::string content = content_folder(_arguments);
@@ -304,10 +325,10 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     _view.menus = YES;
     [_loading removeFromSuperview];
     PlayerState start;
-    start.position = scene->spawn;
+    start.position = [self scene].spawn;
     start.grounded = true;
     _player = std::make_unique<PlayerClock>(start);
-    _camera.yaw = scene->spawn_yaw;
+    _camera.yaw = [self scene].spawn_yaw;
     _began = _previous = CACurrentMediaTime();
     _link = [[CAMetalDisplayLink alloc] initWithMetalLayer:_view.metalLayer];
     _link.delegate = self;
@@ -437,7 +458,7 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     if (stuck && !flow.menu().problem.empty()) printf("The game says: %s\n", flow.menu().problem.c_str());
     fflush(stdout);
     [self stopDrawing];
-    _renderer->wait_until_idle();
+    [self renderer].wait_until_idle();
     if (_worlds->world()) _worlds->world()->renderer->wait_until_idle();
     exit(stuck ? 1 : 0);
 }
@@ -491,7 +512,7 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     // Command-3 in the View menu starts the change to the Final Frenzy light.
     NSEvent* menu = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint modifierFlags:NSEventModifierFlagCommand timestamp:NSProcessInfo.processInfo.systemUptime
                                  windowNumber:_window.windowNumber context:nil characters:@"3" charactersIgnoringModifiers:@"3" isARepeat:NO keyCode:20];
-    const bool light_ok = [NSApp.mainMenu performKeyEquivalent:menu] && _scene->daylight.target() == Phase::kFinalFrenzy;
+    const bool light_ok = [NSApp.mainMenu performKeyEquivalent:menu] && [self scene].daylight.target() == Phase::kFinalFrenzy;
     // macOS keeps a window within the display, and the one of GitHub's Macs is small.
     const NSSize room = [_window contentRectForFrameRect:(_window.screen ?: NSScreen.mainScreen).visibleFrame].size;
     const NSSize asked = NSMakeSize(std::min(1100.0, room.width), std::min(700.0, room.height));
@@ -574,7 +595,7 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     }
     for (const auto& [took, at] : drawn) _steady.drew(took + (between ? 2 * _showing : 0), at);
     DrawOptions options = {.quality = _steady.quality(), .headroom = _headroom};
-    if (playing || _interface->interface().behind().picture == kNoPicture) {  // Else a finished picture is behind the menus.
+    if (playing || _interface->interface().behind().picture == kNoPicture) {  // Else a finished picture covers the world.
         options.scale = _steady.scale();
         options.motion_blur = s.motion_blur;
         options.frames_between = s.frames_between && playing;
@@ -597,8 +618,8 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     }
     MatchWorld* const world = _worlds ? _worlds->world() : nullptr;
     const Session* const session = world && _interface->flow() ? _interface->flow()->session() : nullptr;
-    Scene& scene = session ? world->scene : *_scene;
-    Renderer& renderer = session ? *world->renderer : *_renderer;
+    Scene& scene = session ? world->scene : [self scene];
+    Renderer& renderer = session ? *world->renderer : [self renderer];
     if (_testSeconds <= 0) {  // That test measures the approved look.
         [self matchBrightness:passed];
         [self prepare:renderer inMatch:session != nullptr];
@@ -622,6 +643,9 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
                 else audio->match().knock(k.at, k.material, k.speed, k.grams);
             }
         _camera = world->show->camera();
+    } else if (_menus) {
+        _menus->update(_interface->interface(), seconds, behind);
+        _camera = _menus->world().show->camera();
     } else {
         animate(scene, seconds);
         _tryOut.update(scene, _camera, behind);
@@ -629,7 +653,7 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     if (fresh) scene.daylight.advance(behind);
     if ((session != nullptr) != _showedMatch) {  // Both renderers draw the same menus, so one has to be done before the other begins.
         _showedMatch = !_showedMatch;
-        if (_showedMatch) _renderer->wait_until_idle();
+        if (_showedMatch) [self renderer].wait_until_idle();
         else if (world) world->renderer->wait_until_idle();
     }
 
@@ -644,7 +668,7 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     }
     if (_testSeconds > 0 && seconds > _testSeconds) {
         [self stopDrawing];
-        _renderer->wait_until_idle();
+        [self renderer].wait_until_idle();
         [self finishDisplayTest];
     }
 }
@@ -700,7 +724,8 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
         else if (_window.isKeyWindow) [_view capture];
     }
 
-    if (ui.behind().picture != kNoPicture || _interface->flow()) {  // A match has its own camera.
+    if (_menus && !ui.in_match() && !ui.hunter_kinds.empty()) _menus->want(menu_look(ui.profile, ui.hunter_kinds), passed);
+    if (!ui.in_match() || _menus || _interface->flow()) {  // The place behind the menus and a match have their own cameras.
         _wasInMenus = YES;
         return;
     }
@@ -740,7 +765,7 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     if (_testSeconds > 0 || _shownAt.size() < 2 || _gpu.empty()) return;
     double rate = double(_shownAt.size() - 1) / (_shownAt.back() - _shownAt.front()), gpu = 0;
     for (double g : _gpu) gpu += g / double(_gpu.size());
-    const char* place = _showedMatch ? map_name(_worlds->world()->map) : "Greybox";
+    const char* place = _showedMatch ? map_name(_worlds->world()->map) : _menus ? "Menus" : "Greybox";
     // What Settings, Graphics came to. In full it says nothing.
     NSString* const size = _steady.scale() < 1 ? [NSString stringWithFormat:@" · Drawn at %.0f%%", double(_steady.scale()) * 100] : @"";
     NSString* const quality = _steady.quality() == Quality::kBalanced ? @" · Balanced" : _steady.quality() == Quality::kUltra ? @" · Ultra" : @"";
@@ -793,11 +818,12 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     if (_interface && _interface->flow()) _interface->flow()->answer({Request::What::kLeaveMatch}, _interface->interface().profile);  // Says goodbye to the others.
     [self stopDrawing];
     if (_renderer) _renderer->wait_until_idle();
+    _menus.reset();
     _worlds.reset();
 }
 
 - (void)changeLight:(NSMenuItem*)item {
-    if (_scene) _scene->daylight.change_to(Phase(item.tag));
+    if (_link) [self scene].daylight.change_to(Phase(item.tag));
 }
 // Jumps straight to one of the designed screens, with sample players and the clock stopped.
 - (void)showScreen:(NSMenuItem*)item {
@@ -808,8 +834,8 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
 }
 - (BOOL)validateMenuItem:(NSMenuItem*)item {
     if (item.action != @selector(changeLight:)) return YES;
-    item.state = _scene && _scene->daylight.target() == Phase(item.tag) ? NSControlStateValueOn : NSControlStateValueOff;
-    return _scene != nullptr;
+    item.state = _link && [self scene].daylight.target() == Phase(item.tag) ? NSControlStateValueOn : NSControlStateValueOff;
+    return _link != nil;
 }
 
 - (void)buildMenus {

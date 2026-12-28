@@ -226,6 +226,21 @@ bool load_map_scene(const std::string& content, const MapFile& map, Scene& scene
     return shapes && make_map_scene(map, shapes, scene, error);
 }
 
+bool load_map_piece(const std::string& content, const MapFile& map, const MapPiece& piece, Scene& scene, std::string& error) {
+    std::vector<float4x4> places;
+    const auto shapes = load_model(content + "/maps/" + map_folder(map.rules.id) + "/map.glb", error, [&](const Model& whole, const ModelPart& part) {
+        if (places.empty()) places = resting_places(whole);
+        return piece.keeps(box_around(places[size_t(part.node)], part.bounds));
+    });
+    if (!shapes || !make_map_scene(map, shapes, scene, error)) return false;
+    scene.bounds = {max(scene.bounds.lo, piece.lit.lo), min(scene.bounds.hi, piece.lit.hi)};
+    std::erase_if(scene.lights, [&](const GpuLight& l) {
+        const float3 at = l.position_radius.xyz();
+        return length(at - min(max(at, scene.bounds.lo), scene.bounds.hi)) > l.position_radius.w;
+    });
+    return true;
+}
+
 void PropsOnShow::fade(Scene& scene, int slot, float there) {
     for (size_t p = 0; p < parts_; ++p) scene.instances[first_instance_ + size_t(slot) * parts_ + p].fade = there;
 }
