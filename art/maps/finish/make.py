@@ -24,7 +24,7 @@ SHINY = {"plaster:ice": .22, "sand:wet": .09}  # How rough these are, as a part 
 CUTOUTS = dict(foliage=.45, net=.3)  # Sheets with holes, and how solid a dot must be to be drawn.
 SHEETS = ("cobbles", "flags", "masonry", "brick", "planks", "boards", "paving", "plaster", "details", "toys", "metal", "fabric", "stone", "clay", "cloth", "foliage", "siding", "pier", "sand", "wharf", "net",
           "linodark", "linolight", "inox", "frost", "oakwood", "cherrywood", "paint", "wallpaper", "enamel", "cardboard", "corkboard", "weave", "prints",
-          "clapboard", "barnwood", "dirt", "redrock", "signs", "canvas")
+          "clapboard", "barnwood", "dirt", "redrock", "signs", "canvas", "haystack")
 
 
 def linear(c):
@@ -65,7 +65,7 @@ PLAIN = {  # Colour, roughness, metal, and light given off.
     "daylight": ("#fff6e4", .5, 0, ("#fff1d6", 5.0)), "hot": ("#7a2412", .8, 0, ("#ff4a10", 3.5)), "hotter": ("#3a1a14", .7, 0, ("#ff3a0c", .55)), "ice": ("#d9f3f8", .12, 0, None), "foam": ("#f4fafa", .35, 0, None),
     "sauce": ("#a3271a", .25, 0, None), "butter": ("#f2d06a", .45, 0, None), "lentils": ("#c9702e", .7, 0, None), "newsprint": ("#cfc8b5", .95, 0, None), "tape": ("#c99a52", .25, 0, None), "straw": ("#d9b56a", .85, 0, None), "basil": ("#4e8a34", .5, 0, None),
     "far:sand": ("#d59a66", 1, 0, None), "far:stone": ("#cdb396", .9, 0, None), "far:mesa": ("#a9482e", 1, 0, None), "far:mesa light": ("#c4633f", 1, 0, None), "far:fence": ("#e3d3b8", .9, 0, None),
-    "mirror": ("#b9c6c8", .06, .9, None), "far:desert": ("#cf8f55", 1, 0, None), "far:cliff": ("#94503f", 1, 0, None), "far:cliff light": ("#b0705a", 1, 0, None),
+    "mirror": ("#b4c4c6", .12, .35, None), "far:desert": ("#cf8f55", 1, 0, None), "far:cliff": ("#94503f", 1, 0, None), "far:cliff light": ("#b0705a", 1, 0, None),
     "far:cactus": ("#5f8248", .9, 0, None), "far:brush": ("#8a8a4c", 1, 0, None)}
 
 

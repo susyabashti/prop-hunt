@@ -14,6 +14,7 @@ from layout import ANY, MID, SMALLER, TINY, Layout, Opening as O
 
 LOW, UP, SLAB, FL = -3.0, 3.4, .35, .2
 TOP, CEIL = 5.9, UP - .35           # Where the walls upstairs end, and the ceiling of the ground floor.
+ROOF = .4                           # How thick a roof is. The game keeps its light at points half a metre apart, and one of them has to lie inside.
 T = .3                              # How thick a wall of boards is.
 W, E, N, S = -25.0, 25.0, -23.0, 21.5
 
@@ -164,7 +165,7 @@ def below(m):
             m.box((x - .2, LOW, z - .2), (x + .2, -SLAB, z + .2), "wood:trim", part="pit prop")
     m.box((13.2, LOW, -20.5), (15.6, LOW + 1.1, -19.3), "stone:ore", part="ore heap")
     m.box((18.6, LOW, -14.4), (20.4, LOW + .9, -13.0), "stone:ore", part="ore heap")
-    m.lamp((14.4, LOW + 2.1, -16.8), 8)
+    m.lamp((14.4, LOW + 2.1, -16.8), 8, "#ffd6a0", 3.2)
 
     m.area = "Hotel cellar"
     m.place("Hotel cellar", (9, LOW, -1.6), "Potatoes, preserves and a door that nobody at the hotel talks about.")
@@ -175,8 +176,8 @@ def below(m):
 
     m.area = "Robbers' tunnel"
     m.place("Robbers' tunnel", (2, LOW, 8.9), "Dug from the hotel to the bank, and by the look of it only just in time.", loud=True)
-    m.lamp((1.6, LOW + 2.0, 8.9), 7)
-    m.lamp((-17.0, LOW + 2.0, 15.4), 7)
+    m.lamp((1.6, LOW + 2.0, 8.9), 7, "#ffd6a0", 2.2)
+    m.lamp((-17.0, LOW + 2.0, 15.4), 7, "#ffd6a0", 2.2)
 
     m.area = "Bank vault"
     m.place("Bank vault", (-9, LOW, 17), "Shelves of strongboxes under the bank, with a hole in two of its walls.", loud=True)
@@ -192,7 +193,7 @@ def below(m):
     m.box((-24.6, LOW, -4.1), (-20.8, LOW + 1.7, -2.6), "wood", part="tuns", face="+z")
     m.box((-17.2, LOW, -3.0), (-16.4, LOW + .9, .4), "wood", part="counter", face="-x")
     m.box((-21.4, LOW, -.6), (-19.2, LOW + .85, .6), "wood", part="table")
-    m.lamp((-20.4, LOW + 2.1, 1.4), 8)
+    m.lamp((-20.4, LOW + 2.1, 1.4), 8, strength=1.7)
 
 
 # ---------------------------------------------------------------- the street
@@ -307,8 +308,8 @@ def saloon(m):
     m.lamp((-22.6, UP + 2.0, -.6), 6)
     m.lamp((-18.4, UP + 2.0, -2.2), 5)
     m.floor = "roof"
-    m.slab(SALOON, TOP, TOP + .2, look="wood:roof")
-    m.box((-16.3, TOP + .2, -4.5), (-16.0, TOP + 1.3, 5), look, part="false front")
+    m.slab(SALOON, TOP, TOP + ROOF, look="wood:roof")
+    m.box((-16.3, TOP + ROOF, -4.5), (-16.0, TOP + 1.3, 5), look, part="false front")
 
 
 def barber(m):
@@ -362,8 +363,8 @@ def undertaker(m):
     m.lamp((-20.6, UP + 2.0, -16.0), 6)
     m.box((-23.8, UP - .12, -12.3), (-22.6, UP, -10.5), "planks:walk", part="deck")
     m.floor = "roof"
-    m.slab(UNDERTAKER, TOP, TOP + .2, look="wood:roof")
-    m.gable((W - .3, -18.8, -15.7, -12.0), TOP + .2, 1.7, "x", look="shingle")
+    m.slab(UNDERTAKER, TOP, TOP + ROOF, look="wood:roof")
+    m.gable((W - .3, -18.8, -15.7, -12.0), TOP + ROOF, 1.7, "x", look="shingle")
 
 
 def graveyard(m):
@@ -431,8 +432,8 @@ def assay(m):
     m.rail((x1 - .04, UP, 12.2), (x1 - .04, UP, 14), look="wood")
     m.box((x1, UP - .12, 16.4), (GROCER[0], UP, 17.6), "planks:walk", part="deck")
     m.floor = "roof"
-    m.slab(ASSAY, TOP, TOP + .2, look="wood:roof")
-    m.box((x0, TOP + .2, z0), (x1, TOP + 1.2, z0 + T), look, part="false front")
+    m.slab(ASSAY, TOP, TOP + ROOF, look="wood:roof")
+    m.box((x0, TOP + ROOF, z0), (x1, TOP + 1.2, z0 + T), look, part="false front")
 
 
 def grocer(m):
@@ -462,8 +463,8 @@ def grocer(m):
     m.lamp((9.8, UP + 2.0, 17.0), 6)
     m.lamp((14.4, UP + 2.0, 17.4), 6)
     m.floor = "roof"
-    m.slab(GROCER, TOP, TOP + .2, look="wood:roof")
-    m.gable((x0 - .3, z0 - .3, x1 + .3, z1 + .3), TOP + .2, 2.2, "z", look="shingle")
+    m.slab(GROCER, TOP, TOP + ROOF, look="wood:roof")
+    m.gable((x0 - .3, z0 - .3, x1 + .3, z1 + .3), TOP + ROOF, 2.2, "z", look="shingle")
 
 
 # ---------------------------------------------------------------- inside the bend
@@ -492,7 +493,7 @@ def stable(m):
     m.box((.2, UP, .6), (1.4, UP + .6, 1.8), "hay", part="hay")
     m.lamp((0, UP + 2.0, -1.6), 7)
     m.floor = "roof"
-    m.slab(STABLE, TOP, TOP + .2, look="wood:roof")
+    m.slab(STABLE, TOP, TOP + ROOF, look="wood:roof")
 
     m.floor, m.area = "upper", "Long balcony"
     m.place("Long balcony", (-6.8, UP, -8), "Runs from the hotel's corner round the stable and past the dark house.", loud=True)
@@ -528,8 +529,8 @@ def house(m):
     m.lamp((-2.5, UP + 2.0, -10.8), 6)
     m.box((-3.6, UP - .12, -14.5), (-2.4, UP, -13), "planks:walk", part="deck")
     m.floor = "roof"
-    m.slab(HOUSE, TOP, TOP + .2, look="wood:roof")
-    m.gable((-6.3, -13.3, 1.3, -7.7), TOP + .2, 1.6, "x", look="shingle")
+    m.slab(HOUSE, TOP, TOP + ROOF, look="wood:roof")
+    m.gable((-6.3, -13.3, 1.3, -7.7), TOP + ROOF, 1.6, "x", look="shingle")
 
 
 def barn(m):
@@ -553,8 +554,8 @@ def barn(m):
     m.box((.9, UP, -16.2), (2.7, UP + .95, -14.8), "hay", part="hay")
     m.lamp((-1.6, UP + 2.2, -16.8), 7)
     m.floor = "roof"
-    m.slab(BARN, high, high + .2, look="wood:roof")
-    m.gable((x0 - .4, z0 - .4, x1 + .4, z1 + .4), high + .2, 2.6, "x", look="shingle")
+    m.slab(BARN, high, high + ROOF, look="wood:roof")
+    m.gable((x0 - .4, z0 - .4, x1 + .4, z1 + .4), high + ROOF, 2.6, "x", look="shingle")
 
 
 def hotel(m):
@@ -585,8 +586,8 @@ def hotel(m):
     m.lamp((7.6, UP + 2.0, -4.0), 5)
     m.box((x0 - 1.5, UP - .12, -2.2), (x0, UP, -1.0), "planks:walk", part="deck")
     m.floor = "roof"
-    m.slab(HOTEL, TOP, TOP + .2, look="wood:roof")
-    m.box((x0, TOP + .2, z1 - T), (x1, TOP + 1.5, z1), look, part="false front")
+    m.slab(HOTEL, TOP, TOP + ROOF, look="wood:roof")
+    m.box((x0, TOP + ROOF, z1 - T), (x1, TOP + 1.5, z1), look, part="false front")
 
 
 def store(m):

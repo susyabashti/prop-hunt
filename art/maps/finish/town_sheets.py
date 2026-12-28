@@ -142,6 +142,29 @@ def canvas(s):
     return c, (soft - .5) * .020 + weave * .0006 + line * .003 + (fine - .5) * .0006, .9
 
 
+def haystack(s):
+    """Loose hay from close by: thousands of stalks, the lower ones in the shade of the upper ones."""
+    side, over, r = len(s.x), 2, random.Random(11)
+    top = side * over
+    colour, height = Image.new("RGB", (top, top), "#6e5127"), Image.new("L", (top, top), 0)
+    c, h = ImageDraw.Draw(colour), ImageDraw.Draw(height)
+    tones = [(214, 176, 98), (196, 154, 78), (226, 194, 122), (178, 134, 62), (204, 170, 104), (166, 142, 78)]
+    for i in range(9000):
+        up = i / 9000
+        a, long = r.gauss(0, .75) + (math.pi / 2 if r.random() < .25 else 0), top * r.uniform(.05, .16)
+        x, y, thick = r.uniform(0, top), r.uniform(0, top), r.choice((5, 6, 7, 9))
+        dx, dy, shade = math.cos(a) * long / 2, math.sin(a) * long / 2, .50 + .52 * up
+        tone = tuple(int(min(255, v * shade * r.uniform(.92, 1.06))) for v in r.choice(tones))
+        for ox in (-top, 0, top):                                       # What sticks out on one side comes in on the other.
+            for oy in (-top, 0, top):
+                line = (x + ox - dx, y + oy - dy, x + ox + dx, y + oy + dy)
+                if max(line[0], line[2]) < 0 or min(line[0], line[2]) > top or max(line[1], line[3]) < 0 or min(line[1], line[3]) > top:
+                    continue
+                c.line(line, fill=tone, width=thick), h.line(line, fill=int(40 + 200 * up), width=thick)
+    small = lambda im: np.asarray(im.resize((side, side), Image.BOX), "f4") / 255
+    return small(colour) ** 2.2, small(height) * .012, .92
+
+
 # ---------------------------------------------------------------- signs
 
 SIDE = 4096
@@ -263,7 +286,7 @@ def signs(out):
     Image.fromarray((np.clip(a, 0, 1) * 255).astype("u1")).save(f"{out}/signs-colour.webp", quality=80, method=5)
 
 
-SHEETS = dict(clapboard=(4, clapboard), barnwood=(4, barnwood), dirt=(8, dirt), redrock=(8, redrock), canvas=(2, canvas, 1024))
+SHEETS = dict(clapboard=(4, clapboard), barnwood=(4, barnwood), dirt=(8, dirt), redrock=(8, redrock), canvas=(2, canvas, 1024), haystack=(1.5, haystack, 768))
 
 
 def make(name, out):
@@ -272,7 +295,7 @@ def make(name, out):
     metres, draw, *dots = SHEETS[name]
     s = Sheet(name, metres, *dots)
     s.save(out, name, *draw(s))
-    if name in ("dirt", "redrock"):  # Grains of sand all over: twice the size of other sheets, for nothing anybody would see.
+    if name in ("dirt", "redrock", "haystack"):  # Grains or stalks all over: twice the size of other sheets, for nothing anybody would see.
         bumps = f"{out}/{name}-normal.webp"
         Image.open(bumps).save(bumps, quality=76, method=5)
 

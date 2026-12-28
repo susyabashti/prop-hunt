@@ -630,17 +630,30 @@ def crates(k, w, h, d, s):
 
 def hay(k, w, h, d, s):
     """Loose hay, heaped up against the boards."""
-    n, m = max(6, round(w / .16)), max(6, round(d / .16))
+    n, m = max(8, round(w / .11)), max(8, round(d / .11))
     u, v = np.meshgrid(np.linspace(-1, 1, n + 1), np.linspace(-1, 1, m + 1))
-    edge = np.clip((1 - np.maximum(np.abs(u), np.abs(v))) * 5, 0, 1) ** .45
-    y = h * edge * (.90 + .10 * np.cos(u * 2.4) * np.cos(v * 2)) + (.05 * np.sin(u * 17 + v * 5) * np.sin(v * 13) + k.r.uniform(-.045, .045, u.shape)) * edge
-    k.grid(np.stack([u * w / 2 * (1.02 - .06 * edge), y, v * d / 2 * (1.02 - .06 * edge)], -1), "straw", np.stack([u, v], -1), flip=True)
-    for _ in range(int(110 * w * d) + 70):
+    # Points crowd towards the rim, where the sides are steep.
+    u, v = np.sign(u) * (1 - (1 - np.abs(u)) ** 1.35), np.sign(v) * (1 - (1 - np.abs(v)) ** 1.35)
+
+    def top(u, v):
+        edge = np.clip((1 - np.maximum(np.abs(u), np.abs(v))) * 3.4, 0, 1) ** .55
+        return edge, h * edge * (.86 + .14 * np.cos(u * 2.2) * np.cos(v * 1.9)) + .05 * np.sin(u * 17 + v * 5) * np.sin(v * 13) * edge
+    edge, y = top(u, v)
+    y = np.maximum(y + k.r.uniform(-.05, .05, u.shape) * edge, 0)
+    x, z, rough = u * w / 2 * (1.02 - .06 * edge), v * d / 2 * (1.02 - .06 * edge), (edge > 0) & (edge < 1)
+    x, z = x + k.r.uniform(-.04, .04, u.shape) * rough, z + k.r.uniform(-.04, .04, u.shape) * rough
+    # The picture runs on down the sides instead of being stretched over them.
+    down, side = h - y, np.abs(u) * w > np.abs(v) * d
+    uv = np.stack([x + np.sign(u) * down * side, z + np.sign(v) * down * ~side], -1) / P.metres("haystack")
+    k.grid(np.stack([x, y, z], -1), "haystack", uv, flip=True)
+    for i in range(int(110 * w * d) + 90):
         a, b = k.r.uniform(-.96, .96, 2)
-        e = min(1, (1 - max(abs(a), abs(b))) * 5) ** .45
-        p = np.array([a * w / 2, h * e * .96, b * d / 2])
-        q = k.r.normal(0, .15, 3) * (1, .5, 1)
-        k.tube([p - q, p + q + (0, .02, 0)], .009, ("straw", "sun", "honey", "straw")[k.r.integers(0, 4)], 3)
+        if i % 2:                                                       # Half of the stalks stick out of its sides.
+            rim = k.r.uniform(.74, .99) * k.r.choice((-1, 1))
+            a, b = (rim, b) if k.r.random() < d / (w + d) else (a, rim)
+        p = np.array([a * w / 2, float(top(a, b)[1]) * .98 + .01, b * d / 2])
+        q = k.r.normal(0, .13, 3) * (1, .6, 1)
+        k.tube([p - q, p + q + (0, .02, 0)], .007, ("straw", "sun", "honey", "straw")[k.r.integers(0, 4)], 3)
 
 
 def bath(k, w, h, d, s):
