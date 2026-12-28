@@ -370,16 +370,16 @@ def long_tools(k):
     for i, x in enumerate((-.4, 0, .4)):
         lean = k.r.uniform(-.05, .05)
         foot, top = np.array((x + lean, -1.05, .07)), np.array((x, .62, .05))
-        k.tube([foot, top], .020, ("hewn", "cherry", "hewn")[i], 8, caps=True)
+        k.tube([foot, top], .020, ("hewn", "oak", "hewn")[i], 8, caps=True)
         for s in (-1, 1):
             k.tube([(x + s * .04, .35, .03), (x + s * .04, .35, .085)], .010, "iron", 6, caps=True)
         if i == 0:
             for u in (-.10, 0, .10):
                 k.tube([top + (0, -.02, 0), top + (u, .06, 0), top + (u, .34, .01)], .007, "iron", 5, caps=True)
         elif i == 1:
-            k.block((.42, .035, .03), top, "cherry", .008, grain="x")
+            k.block((.42, .035, .03), top, "hewn", .008, grain="x")
             for u in np.linspace(-.19, .19, 9):
-                k.tube([top + (u, 0, .01), top + (u, .01, .09)], .006, "cherry", 5, caps=True)
+                k.tube([top + (u, 0, .01), top + (u, .01, .09)], .006, "hewn", 5, caps=True)
         else:
             k.lathe([(.016, -.06), (.05, 0), (.10, .26), (.09, .32), (0, .32)], "straw", top, 12)
 
