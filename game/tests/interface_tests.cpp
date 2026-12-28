@@ -262,6 +262,40 @@ void the_keyboard_reaches_everything() {
     CHECK(g.ui.screen() == Screen::kPause || g.ui.screen() == Screen::kMatch, "Escape pauses");
 }
 
+// What is drawn in the frame in which the player leaves a screen is still all of that screen. Anything less is a flicker.
+void screens_leave_whole() {
+    struct Way {
+        const char *scene, *what;
+        Key key;
+        float2 at = {-1, -1};                     // Where the pointer is, for a click.
+    };
+    std::vector<Way> ways = {{"play", "a click on Back", Key::kMouseLeft, {66, 64}}, {"loadout", "a click on Skins", Key::kMouseLeft, {1340, 64}}, {"loadout", "a click on Hunter", Key::kMouseLeft, {1180, 64}},
+                             {"loadout-gloves", "a click on Skins", Key::kMouseLeft, {1340, 64}}, {"pause", "a click on Back to the match", Key::kMouseLeft, {720, 350}}, {"main", "Return", Key::kReturn}};
+    for (const char* scene : {"play", "loadout", "loadout-gloves", "skins", "skins-in-hand", "skins-gloves", "skins-gloves-in-hand", "hunters", "settings-graphics", "settings-controls", "settings-accessibility", "pause"})
+        ways.push_back({scene, "Esc", Key::kEscape}), ways.push_back({scene, "the right button", Key::kPadRight});
+    for (const Way& way : ways) {
+        Game g;
+        g.open(way.scene);
+        // Another key of the same kind first, for the hints and the line around what has the focus.
+        if (way.at.x >= 0) g.point(way.at);
+        else g.press(way.key == Key::kPadRight ? Key::kPadL3 : Key::kZ);
+        g.run();
+        const Screen from = g.ui.screen();
+        const size_t whole = g.ui.painter().shapes().size();
+        const Interface::OnShow live = g.ui.on_show();
+        g.ui.handle({.what = InputEvent::What::kPress, .key = way.key});
+        g.ui.handle({.what = InputEvent::What::kRelease, .key = way.key});
+        for (int frame = 0; frame < 3; ++frame) {
+            g.run(kFrame);
+            const size_t now = g.ui.painter().shapes().size();
+            CHECK(now >= whole, "%s, %s: %zu shapes, and %zu in frame %d after it", way.scene, way.what, whole, now, frame + 1);
+            const bool to_hunter = g.ui.screen() == Screen::kHunters;  // Who then takes the place of the weapon.
+            CHECK(frame || to_hunter || (g.ui.on_show().weapon == live.weapon && g.ui.on_show().hunter == live.hunter), "%s, %s: what is drawn live is gone", way.scene, way.what);
+        }
+        CHECK(g.ui.screen() != from, "%s, %s: leaves", way.scene, way.what);
+    }
+}
+
 void controller_reaches_everything() {
     Game g;
     g.run();
@@ -1327,6 +1361,7 @@ int main() {
     waiting_hunters_see_no_map();
     the_keyboard_reaches_everything();
     controller_reaches_everything();
+    screens_leave_whole();
     gloves_can_be_worn();
     weapons_are_seen_in_the_hands();
     hunters_take_turns_with_their_pictures();

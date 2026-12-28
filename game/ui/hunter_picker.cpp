@@ -99,7 +99,7 @@ void Interface::hunter_place() {
 }
 
 void Interface::hunter_picker() {
-    if (header("Choose your Hunter")) return back();
+    if (header("Choose your Hunter")) then_ = [this] { back(); };
     if (hunter_kinds.empty()) return;
     Picker& at = picker_;
     at.hunter = std::clamp(at.hunter, 0, int(hunter_kinds.size()) - 1);
