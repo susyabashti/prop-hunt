@@ -37,30 +37,6 @@ bool Interface::header(std::string_view title) {
 
 // --- Main menu ---
 
-void Interface::logo() {
-    Painter& p = ui_.paint;
-    p.push_turn({64, 141.4f}, -3);
-    struct Word {
-        const char* text;
-        float x, y, size;
-        Colour colour;
-    };
-    const Word words[] = {{"A Fistful", 64, 55, 62, kPaper}, {"of", 64, 141.3f, 46, kSun}, {"Props", 115.9f, 100.3f, 118, kSun}};
-    auto each = [&](auto style) {
-        for (const Word& w : words) {
-            TextStyle t = display(w.size, w.colour);
-            t.spacing = -0.5f;
-            t.outline = 4.5f;
-            style(t, w);
-        }
-    };
-    // The whole name casts one shadow, so all shadows come before any letter.
-    each([&](TextStyle t, const Word& w) { t.shadow = {7 + 14, 16, kInk.with(0.35f)}, t.colour = t.outline_colour = kInk, p.text(w.text, w.x, w.y, t); });
-    each([&](TextStyle t, const Word& w) { t.colour = t.outline_colour = kInk, p.text(w.text, w.x, w.y + 7, t); });
-    each([&](TextStyle t, const Word& w) { p.text(w.text, w.x, w.y, t); });
-    p.pop();
-}
-
 bool Interface::menu_row(std::string_view icon, std::string_view label, float y) {
     Painter& p = ui_.paint;
     TextStyle t = scene_label(32, 3);
@@ -135,7 +111,7 @@ void Interface::finding() {
 
 void Interface::main_menu() {
     Painter& p = ui_.paint;
-    logo();
+    p.picture(kLogo, fit(kLogo, {41.5f, 31.5f, 529, 220}));  // The picture has room for its shadow, so the barrel starts at 56, 46.
     const float extra = ui_.glide(Ui::id("finding"), menu_.finding ? 74 : 0, kPanelIn, kPanelOut);
     ui_.focus_first(menu_.finding ? Ui::id("cancel") : Ui::id("play"));
     if (menu_.finding) {

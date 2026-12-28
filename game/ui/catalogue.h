@@ -29,6 +29,7 @@ constexpr PictureId kNoPicture = 0;
 constexpr PictureId kHunterOnShow = PH_UI_PICTURE_SLOTS - 1;    // As large as the screen, and drawn anew for every frame. See play/hunter_stage.h.
 constexpr PictureId kHunterFaces = PH_UI_PICTURE_SLOTS - 2, kHunterGloves = PH_UI_PICTURE_SLOTS - 3;  // One of each Hunter, all in one picture.
 constexpr PictureId kHunterPlace = PH_UI_PICTURE_SLOTS - 4, kHunterPlaceSoft = PH_UI_PICTURE_SLOTS - 5;  // Behind them, and the same out of focus.
+constexpr PictureId kLogo = PH_UI_PICTURE_SLOTS - 6;             // The barrel and the game's name, on the main menu. Made by art/logo/make.py.
 constexpr int kHuntersAcross = 8;                                // In those pictures. Then follows the next row.
 inline const float2 kHunterFaceSize = {384, 346}, kHunterGloveSize = {252, 204};  // Of one of them, in pixels.
 PictureId map_picture(MapId map);

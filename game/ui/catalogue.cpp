@@ -244,7 +244,7 @@ int condition_of(float wear) { return wear < 0.07f ? 0 : wear < 0.15f ? 1 : wear
 
 std::span<const PictureFile> picture_files() {
     static const std::vector<PictureFile> all = [] {
-        std::vector<PictureFile> out = {{kHunterPlace, "hunter-place.jpg", 1800, 1125}, {kHunterPlaceSoft, "hunter-place-soft.jpg", 720, 450}};
+        std::vector<PictureFile> out = {{kHunterPlace, "hunter-place.jpg", 1800, 1125}, {kHunterPlaceSoft, "hunter-place-soft.jpg", 720, 450}, {kLogo, "logo.webp", 1746, 725}};
         for (size_t i = 0; i < std::size(kPictures); ++i) out.push_back({PictureId(1 + i), kPictures[i].file, kPictures[i].width, kPictures[i].height});
         return out;
     }();

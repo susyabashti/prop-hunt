@@ -13,6 +13,7 @@ to [`content/`](../content/).
 | `weapons/` | Weapons and finishes |
 | `screens/` | Menu and HUD designs |
 | `effects/` | The page that shows smoke, flashes, debris and splashes for approval |
+| `logo/` | The logo and the app's icon |
 | `audio/` | Sounds and music, as the code that makes them |
 
 Create a folder when its first file lands.

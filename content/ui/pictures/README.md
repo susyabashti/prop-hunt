@@ -25,6 +25,8 @@ does this. The portraits and gloves of the Hunters are drawn in the same way, by
 There is no picture of what lies behind the menus: the game draws a corner of the village live, with the chosen Hunter
 in it (`game/play/menu_scene.h`).
 
+`logo.webp` is the logo on the main menu. `python make.py` in [`art/logo`](../../../art/logo/) makes it.
+
 `hunter-place.jpg` is the square behind the Hunter who is being chosen, and `hunter-place-soft.jpg` the same place out of
 focus. The light on the Hunter, in `content/ui/light`, belongs to that place.
 
