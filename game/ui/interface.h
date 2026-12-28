@@ -10,6 +10,7 @@
 // a match each group keeps its distance from its own corner.
 #pragma once
 #include <array>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -272,6 +273,7 @@ private:
     std::vector<Request> requests_;
     Screen screen_ = Screen::kMain, leaving_ = Screen::kMain;
     std::vector<Screen> trail_;
+    std::function<void()> then_;                  // How this screen is left, once it is drawn whole. What it draws after leaving would be missing for a frame.
     float age_ = 10, leaving_age_ = 10;           // Seconds since this screen came in and the last one went.
     float2 pixels_ = {1440, 900};
     bool in_match_ = false, in_lobby_ = false;

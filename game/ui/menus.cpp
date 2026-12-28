@@ -162,7 +162,7 @@ void Interface::main_menu() {
 
 void Interface::play() {
     Painter& p = ui_.paint;
-    if (header("Play")) return back();
+    if (header("Play")) then_ = [this] { back(); };
     const std::vector<std::string_view> kinds = {"Quick match", "Private match"};
     friends_only_ = ui_.choice(Ui::id("kind"), 1400, 38, 52, kinds, friends_only_ ? 1 : 0, 16, Align::kRight) == 1;
 
@@ -353,7 +353,7 @@ void Interface::pause() {
     p.text("The match keeps going without you.", 556, 261.4f, body(16));
     ui_.focus_first(Ui::id("resume"));
     if (ui_.button(Ui::id("resume"), {506, 316, 428, 72}, "Back to the match", {.kind = ButtonKind::kMain, .icon = "play", .text = 30, .icon_size = 32}) || ui_.back() || ui_.pressed(Key::kPadMenu))
-        return ui_.cue(Cue::kClose), show(Screen::kMatch);
+        then_ = [this] { ui_.cue(Cue::kClose), show(Screen::kMatch); };
     if (ui_.button(Ui::id("pause-loadout"), {506, 408, 428, 60}, "Loadout", {.icon = "loadout"})) go(Screen::kLoadout);
     if (ui_.button(Ui::id("pause-settings"), {506, 488, 428, 60}, "Settings", {.icon = "settings"})) go(Screen::kSettings);
     if (ui_.link(Ui::id("leave"), {626, 570, 188, 44}, "Leave match", "leave", rgb(0xa32318), false)) ask(Request::What::kLeaveMatch);
@@ -455,15 +455,17 @@ void Interface::turn_weapon() {
 void Interface::loadout() {
     Painter& p = ui_.paint;
     const auto weapons = weapon_table();
-    if (header("Loadout")) return back();
+    if (header("Loadout")) then_ = [this] { back(); };
     const float skins_w = p.measure("Skins", display(20)) + 87;
-    if (ui_.button(Ui::id("to-skins"), {1400 - skins_w, 38, skins_w, 52}, "Skins", {.icon = "skins", .text = 20})) {
-        skin_filter_ = slot_ == kGloveSlot ? kGloveSkins : profile.loadout.weapon[slot_] + 1;
-        look_at_worn_gloves();
-        return go(Screen::kSkins);
-    }
+    if (ui_.button(Ui::id("to-skins"), {1400 - skins_w, 38, skins_w, 52}, "Skins", {.icon = "skins", .text = 20}))
+        then_ = [this] {
+            skin_filter_ = slot_ == kGloveSlot ? kGloveSkins : profile.loadout.weapon[slot_] + 1;
+            look_at_worn_gloves();
+            go(Screen::kSkins);
+        };
     const float hunter_w = p.measure("Hunter", display(20)) + 87;
-    if (!hunter_kinds.empty() && ui_.button(Ui::id("to-hunters"), {1400 - skins_w - 16 - hunter_w, 38, hunter_w, 52}, "Hunter", {.icon = "hunter", .text = 20})) return go(Screen::kHunters);
+    if (!hunter_kinds.empty() && ui_.button(Ui::id("to-hunters"), {1400 - skins_w - 16 - hunter_w, 38, hunter_w, 52}, "Hunter", {.icon = "hunter", .text = 20}))
+        then_ = [this] { go(Screen::kHunters); };
 
     static const char* const names[kSlots] = {"Primary", "Sidearm", "Melee", "Gloves"};
     static const char* const titles[kSlots] = {"Primary weapons", "Sidearms", "Melee weapons", "Gloves"};
@@ -673,7 +675,7 @@ void Interface::skins() {
     Painter& p = ui_.paint;
     const auto weapons = weapon_table();
     const auto finishes = finish_table();
-    if (header("Skins")) return back();
+    if (header("Skins")) then_ = [this] { back(); };
 
     std::vector<std::string_view> tabs = {"All"};
     for (const Weapon& w : weapons) tabs.push_back(!std::strcmp(w.id, "mallet") ? "Mallet" : w.name);

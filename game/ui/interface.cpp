@@ -244,6 +244,7 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
         ui_.paint.pop();
         ui_.paint.pop();
     }
+    if (then_) std::exchange(then_, nullptr)();
     ui_.asleep = false;
     draw_dialog();
     if (note_age_ < 3.5f) {
