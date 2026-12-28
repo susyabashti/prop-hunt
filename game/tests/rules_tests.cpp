@@ -690,16 +690,20 @@ void a_weapon_opens_up_for_a_look() {
         CHECK(!d.h().showing && d.h().inspect_for <= 0, "button %d does not cut it short", button);
         if (button == kFire || button == kReload) CHECK(t.played.back() == (button == kFire ? "fire" : "reload"), "button %d played: %s", button, t.list().c_str());
     }
-    // An empty weapon, and one that has nothing to show yet, are only turned over.
-    for (const char* id : {"m4a1-s", "karambit"}) {
+    // Every weapon opens up. An empty one, and one that has nothing to show, are only turned over.
+    const auto twice = [&](const char* id, bool empty) {
         Duel d = armed_with(id);
         Trial t = trial();
-        if (find_weapon(id) == find_weapon("m4a1-s")) d.h().loaded[0] = 0;
+        const bool opens = !empty && weapon_table()[size_t(find_weapon(id))].show > 0;
+        CHECK(empty || opens, "%s has nothing to show", id);
+        if (empty) d.h().loaded[0] = 0;
         d.heard.clear();
         press(d, t, kInspect, 6);
         press(d, t, kInspect, 30);
-        CHECK(!d.h().showing && t.played.back() == "inspect", "%s played: %s", id, t.list().c_str());
-    }
+        CHECK(d.h().showing == opens && t.played.back() == (opens ? "show" : "inspect"), "%s played: %s", id, t.list().c_str());
+    };
+    for (const Weapon& w : weapon_table()) twice(w.id, false);
+    twice("m4a1-s", true);
 }
 
 void shots_hit_props_and_tell_them_apart() {

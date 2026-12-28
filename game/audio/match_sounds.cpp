@@ -115,6 +115,10 @@ const Sounding& sounding(int weapon) {
                 race.loaded = {{"magazine-release", 0.09f, 0.6f}, {"magazine-out", 0.14f}, {"hurry", 0.16f, 0.7f}, {"pouch", 0.29f, 0.5f}, {"magazine-hook", 0.405f, 0.5f}, {"magazine-slam", 0.48f}, {"grab", 0.70f}};
                 race.empty = race.loaded;
                 add(race.empty, {{"slide-run", 0.74f}});
+                s.show = {{"hurry", 0.06f}, {"magazine-release", 0.29f}, {"magazine-out", 0.46f}, {"grab", 0.51f}, {"pouch", 0.84f, 0.5f}, {"grab", 1.06f}, {"slide-back", 1.18f}, {"lock-up", 1.37f},
+                          {"hurry", 1.64f, 0.7f}, {"slide-run", 2.50f}, {"hurry", 2.66f, 0.7f}, {"dry", 2.90f}, {"grab", 3.14f, 0.8f}, {"lock-down", 3.32f}, {"grab", 3.62f}, {"slide-off", 3.80f},
+                          {"hurry", 4.32f, 0.6f}, {"hurry", 4.62f, 0.7f}, {"hurry", 5.14f, 0.6f}, {"slide-on", 5.64f}, {"slide-back", 5.76f}, {"slide-home", 5.90f}, {"pouch", 6.10f, 0.5f}, {"magazine-hook", 6.56f, 0.8f},
+                          {"magazine-in", 6.68f}, {"grab", 7.02f, 0.8f}, {"slide-back", 7.16f}, {"slide-home", 7.39f}, {"hurry", 7.64f, 0.8f}, {"shoulder", 7.84f}};
             } else if (id == "desert-eagle") {
                 calm.loaded = {{"magazine-release", 0.235f}, {"magazine-out", 0.345f}, {"pouch", 0.51f, 0.5f}, {"magazine-hook", 0.82f, 0.6f}, {"magazine-in", 0.95f}, {"grab", 1.385f}};
                 // The slide stands open. The thumb presses the catch and it runs home.
@@ -128,6 +132,10 @@ const Sounding& sounding(int weapon) {
                 s.show = {{"hurry", 0.06f}, {"grab", 0.34f}, {"hurry", 0.76f}, {"grab", 0.94f}, {"hurry", 1.18f}, {"thwack", 1.44f, 0.7f}, {"thwack", 1.85f}, {"grab", 2.34f},
                           {"creak", 2.51f}, {"creak", 2.69f}, {"hurry", 2.98f}, {"spin", 3.60f}, {"catch", 4.18f}, {"swing", 4.58f}, {"grab", 4.80f, 0.7f},
                           {"swing", 5.07f}, {"grab", 5.29f, 0.7f}, {"shoulder", 6.00f, 0.3f}};
+            } else if (id == "karambit") {
+                s.show = {{"hurry", 0.06f}, {"grab", 0.34f}, {"hurry", 0.82f}, {"grab", 1.04f}, {"wipe", 1.30f}, {"hurry", 1.82f}, {"hurry", 2.10f}, {"spin", 2.40f}, {"catch", 2.87f},
+                          {"spin", 3.38f}, {"spin", 3.80f}, {"catch", 4.29f}, {"swing", 4.74f, 0.5f}, {"catch", 5.02f}, {"swing", 5.48f}, {"grab", 5.56f, 0.7f},
+                          {"swing", 5.94f}, {"grab", 6.02f, 0.7f}, {"hurry", 6.46f}, {"grab", 6.80f}, {"catch", 7.54f}, {"shoulder", 7.92f, 0.3f}};
             }
             s.melee = w.slot == WeaponSlot::kMelee;
             v.push_back(std::move(s));

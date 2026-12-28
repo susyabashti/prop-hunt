@@ -395,9 +395,10 @@ class Rig:
         same = lambda q: q if isinstance(q, str) else (q["hold"], q.get("on"))
         keys, out = [k for k in move["hands"][side]], set()
         for a, b in zip(keys, keys[1:] + [None]):
-            if real(a[1]):
+            if real(a[1]) or isinstance(a[1], dict) and a[1].get("keep"):
                 out.add(round(a[0] * FPS))
-                if b and real(b[1]) and same(a[1]) == same(b[1]):
+                kept = b and isinstance(a[1], dict) and a[1].get("keep")  # on the way to the next key it does not open and is not swung aside
+                if kept or b and real(b[1]) and same(a[1]) == same(b[1]):
                     out.update(range(round(a[0] * FPS), round(b[0] * FPS) + 1))
         return out
 

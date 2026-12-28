@@ -239,6 +239,18 @@ HOLDS = {
         "seat": seat(lean=.37),
         "magazine": dict(hand="left", at="magazine", shift=(6, -10, 0), rest=(0, -20, 72), palm=(-.2, .96, -.1), fingers=(-.36, .1, .93), over="safe", free=12, pose=dict(thumb=(0, -10, 10, 14, 18)), touch=dict(web=0)),
         "slide": dict(hand="left", at="slide", goes=(["slide", "selector"], [dict(z=-36), dict(z=-40)]), shift=(4, 14, -20), rest=(-2, -20, 88), palm=(-.5, -.85, .1), fingers=(-.85, .5, -.1), over="safe", free=14, touch=dict(web=0, heel=0, hollow=.3)),
+        # for the show inspection: the same over the grooves at the very back, so that the port stays in the picture
+        "rack": dict(hand="left", at="slide", goes=(["slide", "selector"], [dict(z=-36), dict(z=-40)]), shift=(4, 15, -32), rest=(-2, -20, 88), palm=(-.45, -.88, .16), fingers=(-.87, .47, .12), over="safe", free=14,
+                     pose=dict(thumb=(24, -4, 44, 40, 40)), stiff=("thumb",), touch=dict(web=0, heel=0, hollow=.3)),
+        # both tabs of the slide lock pinched from below, and the slide taken from above
+        "tabs": dict(hand="left", at="takedown", rest=(-14, -24, 110), shift=(14, 4, 0), palm=(0, .7, .7), fingers=(0, .72, -.69), over="safe", free=40,
+                     goals=dict(thumb=dict(to="takedown", shift=(-16.5, -1, 0), within=3, facing=(1, 0, 0)), index=dict(to="takedown", shift=(16.5, -1, 0), within=4, facing=(-1, 0, 0))),
+                     pose=dict(index=(30, 40, 26), middle=(84, 96, 60), ring=(86, 96, 60), pinky=(88, 94, 60), thumb=(10, -10, 18, 20, 20)), touch={**NOWHERE, "thumb-tip": 1, "index-tip": 1}),
+        # the slide turned over in the show: the fist closed round its rear half
+        "flip": dict(hand="left", at="slide", shift=(2, 18, -30), rest=(-2, -20, 88), palm=(.05, -.98, -.15), fingers=(-.93, -.05, .36), over="safe", free=40,
+                     pose=dict(index=(58, 80, 50), middle=(62, 84, 50), ring=(65, 84, 50), pinky=(68, 82, 48), thumb=(20, -18, 30, 34, 36)), stiff=FOUR, touch=dict(web=0, heel=0, hollow=.3)),
+        "carry": dict(hand="left", at="slide", goes=(["slide", "selector", "recoil", "barrel"], [dict(z=62), dict(y=50, z=72)]), shift=(2, 14, 4), rest=(-2, -20, 88), palm=(.05, -.98, -.15), fingers=(-.93, -.05, .36), over="safe", free=25,
+                      pose=dict(index=(40, 56, 34), middle=(44, 60, 36), ring=(48, 62, 38), pinky=(52, 64, 38), thumb=(12, -20, 18, 22, 24)), touch=dict(web=0, heel=0, hollow=.3)),
     },
     "karambit": {
         # reverse grip: the index finger goes through the ring and the blade comes out by the little finger
@@ -248,6 +260,13 @@ HOLDS = {
         "open": dict(hand="right", at="ring", rest=(-23, -9, 127), palm=(0, -.61, .79), fingers=(1, 0, 0), free=6, stiff=(*FOUR, "thumb"),
                      goals={"index-middle": dict(to="ring", within=1.5, along=(1, 0, 0))}, pose=dict(index=(4, 10, 8), middle=(70, 92, 50), ring=(74, 92, 50), pinky=(76, 90, 50), thumb=(26, -24, 20, 30, 34)),
                      touch=NOWHERE),
+        # the other way round: a full fist on the handle, the blade out by the thumb and first finger
+        "forward": dict(hand="right", at="grip", rest=(-30, 4, 100), palm=(0, -.61, .79), fingers=(-.88, .38, .29), free=40,
+                        pose=dict(index=(62, 72, 42), middle=(66, 78, 44), ring=(68, 78, 44), pinky=(66, 74, 42))),
+        # the other hand takes the blade by its flats, thumb and first finger, to wipe it off
+        "pinch": dict(hand="left", at="grip", shift=(0, 47, 79), rest=(-10, -24, 90), palm=(-.51, .07, -.85), fingers=(.81, -.28, -.51), free=80,
+                      goals={"thumb-tip": dict(to="grip", shift=(-6, 47, 79), within=3, facing=(1, 0, 0)), "index-tip": dict(to="grip", shift=(6, 47, 79), within=3, facing=(-1, 0, 0))},
+                      pose=dict(index=(46, 40, 24), middle=(66, 84, 50), ring=(72, 88, 52), pinky=(76, 88, 52), thumb=(18, -22, 22, 22, 24)), stiff=("middle", "ring", "pinky"), touch={**NOWHERE, "thumb-tip": 1, "index-tip": 1}),
     },
     "mallet": {
         "grip": dict(hand="right", at="grip", rest=(4, -20, 82), palm=(1, 0, 0), fingers=(0, .12, 1), free=25, pose=dict(thumb=(16, -30, 24, 24, 30), index=(60, 66, 38), middle=(62, 68, 40), ring=(62, 68, 40), pinky=(60, 64, 38))),
