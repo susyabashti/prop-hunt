@@ -171,7 +171,7 @@ void HunterRenderer::draw_parts(id<MTLRenderCommandEncoder> pass, const Scene& s
     }
 }
 
-id<MTLTexture> HunterRenderer::draw(id<MTLCommandBuffer> commands, const OnStage& stage, void* prepared, const GpuStage& light, NSUInteger width, NSUInteger height, uint32_t slot) {
+id<MTLTexture> HunterRenderer::draw(id<MTLCommandBuffer> commands, const OnStage& stage, void* prepared, const GpuStage& light, NSUInteger width, NSUInteger height, MTLScissorRect seen, uint32_t slot) {
     const Prepared& p = *static_cast<const Prepared*>(prepared);
     const Scene& scene = stage.scene();
     slot %= kSlots;
@@ -220,6 +220,7 @@ id<MTLTexture> HunterRenderer::draw(id<MTLCommandBuffer> commands, const OnStage
     d.depthAttachment.storeAction = MTLStoreActionDontCare;
     pass = [commands renderCommandEncoderWithDescriptor:d];
     pass.label = @"Hunter";
+    [pass setScissorRect:seen];
     [pass setFrontFacingWinding:MTLWindingCounterClockwise];
     [pass setDepthStencilState:solid_depth_];
     [pass setVertexBytes:&light length:sizeof light atIndex:2];

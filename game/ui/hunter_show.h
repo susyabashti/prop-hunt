@@ -35,6 +35,7 @@ public:
         const OnStage* stage = nullptr;      // Null when there is nothing to draw.
         std::shared_ptr<void> prepared;      // What Prepare made of it.
         GpuStage light = {};
+        Rect seen{0, 0, 1, 1};               // The part of the picture that anyone sees, from its top left. The rest can stay empty.
     };
     const Now& now() const { return now_; }  // Good until the next update().
 

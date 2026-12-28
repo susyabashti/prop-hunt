@@ -609,8 +609,11 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
             choose_looks(args, host->interface());
             if (!(menus = menus_for(args, *host, options, device, target))) return true;
             renderer = nullptr;  // So that the memory in the report is only what the menus take.
+            try_out.hands = nullptr;  // It is in the scene that goes. --weapon is for the menus here.
             Scene nothing;
             scene = std::move(nothing);
+            host->update(1 / 120.f, {float(w), float(h)});
+            host->finish_loading();  // What the screen draws live belongs to its time.
         }
     }
 

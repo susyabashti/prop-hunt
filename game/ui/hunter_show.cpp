@@ -131,6 +131,8 @@ void HunterShow::update(Interface& ui, float seconds) {
         if (shown_.in_hands) {
             auto& hands = static_cast<HandsStage&>(*stage_);
             now_.light = hands.show(hands_view(view_, hands.reach()));
+            const Rect &all = view_.screen, &window = view_.room;
+            now_.seen = {(window.x - all.x) / all.w, (window.y - all.y) / all.h, window.w / all.w, window.h / all.h};
         } else if (shown_.hunter < 0) {
             auto& weapon = static_cast<WeaponStage&>(*stage_);
             now_.light = weapon.show(weapon_view(view_, weapon.size()));

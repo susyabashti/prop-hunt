@@ -219,8 +219,14 @@ void InterfaceHost::load_pictures_of(MapId map) {
 void InterfaceHost::draw_hunter(id<MTLCommandBuffer> commands, uint32_t slot) {
     const HunterShow::Now& now = hunter_show_->now();
     id<MTLTexture> picture = nil;
-    if (now.stage && pixels_.x >= 1 && pixels_.y >= 1) picture = hunter_renderer_.draw(commands, *now.stage, now.prepared.get(), now.light, NSUInteger(pixels_.x), NSUInteger(pixels_.y), slot);
-    else hunter_renderer_.forget_picture();
+    if (now.stage && pixels_.x >= 1 && pixels_.y >= 1) {
+        const float left = std::clamp(std::floor(now.seen.x * pixels_.x), 0.f, pixels_.x - 1), top = std::clamp(std::floor(now.seen.y * pixels_.y), 0.f, pixels_.y - 1);
+        const float right = std::clamp(std::ceil(now.seen.right() * pixels_.x), left + 1, pixels_.x), bottom = std::clamp(std::ceil(now.seen.bottom() * pixels_.y), top + 1, pixels_.y);
+        const MTLScissorRect seen = {NSUInteger(left), NSUInteger(top), NSUInteger(right - left), NSUInteger(bottom - top)};
+        picture = hunter_renderer_.draw(commands, *now.stage, now.prepared.get(), now.light, NSUInteger(pixels_.x), NSUInteger(pixels_.y), seen, slot);
+    } else {
+        hunter_renderer_.forget_picture();
+    }
     if (picture != hunter_picture_) drawing_->set_picture(kHunterOnShow, hunter_picture_ = picture);
 }
 

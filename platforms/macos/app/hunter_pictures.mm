@@ -137,7 +137,7 @@ bool make_hunter_pictures(const std::string& content, NSURL* folder) {
             }
             const auto picture = [&](Sheet& sheet, float2 size, const GpuStage& light) {
                 id<MTLCommandBuffer> commands = [queue commandBuffer];
-                sheet.keep(commands, renderer.draw(commands, *stage, prepared.get(), light, NSUInteger(size.x), NSUInteger(size.y), 0), i);
+                sheet.keep(commands, renderer.draw(commands, *stage, prepared.get(), light, NSUInteger(size.x), NSUInteger(size.y), {0, 0, NSUInteger(size.x), NSUInteger(size.y)}, 0), i);
                 [commands commit];
                 [commands waitUntilCompleted];
                 if (commands.error) error = commands.error.localizedDescription.UTF8String;

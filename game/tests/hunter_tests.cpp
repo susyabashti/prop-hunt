@@ -465,9 +465,17 @@ void a_weapon_is_looked_over_in_the_hands() {
         did.clear();
     };
 
+    // Only what the window shows is drawn. On its own, a weapon may be anywhere.
+    const auto drawn = [&](const char* what, bool window) {
+        const Rect seen = p.show.now().seen, all = p.ui.on_show().screen, room = p.ui.on_show().room;
+        const Rect wanted = window ? Rect{(room.x - all.x) / all.w, (room.y - all.y) / all.h, room.w / all.w, room.h / all.h} : Rect{0, 0, 1, 1};
+        CHECK(near(seen.x, wanted.x, 1e-4f) && near(seen.y, wanted.y, 1e-4f) && near(seen.w, wanted.w, 1e-4f) && near(seen.h, wanted.h, 1e-4f), "%s: drawn from %.2f %.2f, %.2f by %.2f", what, seen.x, seen.y, seen.w, seen.h);
+    };
     CHECK(in() == "no hands", "on its own first");
+    drawn("on its own", false);
     key(Key::kH);
     until_there(1);
+    drawn("in the hands", true);
     CHECK(in() == "draw", "it is taken into the hands with %s", in().c_str());
     check_did({Handled::kDrawn}, "drawn");
     run(1);
@@ -493,6 +501,7 @@ void a_weapon_is_looked_over_in_the_hands() {
     check_did({Handled::kPutAway}, "put away");
     until_there(3);
     CHECK(in() == "no hands", "on its own again");
+    drawn("on its own again", false);
 
     // From there, looking it over takes it into the hands. It is not drawn first, and a second press while it loads counts.
     key(Key::kF), run(0.1f), key(Key::kF);

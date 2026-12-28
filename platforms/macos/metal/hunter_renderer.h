@@ -23,8 +23,8 @@ public:
     std::shared_ptr<void> prepare(const OnStage& stage, const std::atomic<bool>& stop, std::string& error) const;
 
     // Draws the stage as it is now. `prepared` comes from prepare(), and `slot` counts the frames in flight, up to three.
-    // The picture is good for as long as nothing else is drawn, and its colours already count its opacity.
-    id<MTLTexture> draw(id<MTLCommandBuffer> commands, const OnStage& stage, void* prepared, const GpuStage& light, NSUInteger width, NSUInteger height, uint32_t slot);
+    // Outside `seen` it may stay empty. It is good for as long as nothing else is drawn, and its colours already count its opacity.
+    id<MTLTexture> draw(id<MTLCommandBuffer> commands, const OnStage& stage, void* prepared, const GpuStage& light, NSUInteger width, NSUInteger height, MTLScissorRect seen, uint32_t slot);
     void forget_picture() { picture_ = colour4_ = depth4_ = nil; }  // It is as large as the screen.
 
 private:
