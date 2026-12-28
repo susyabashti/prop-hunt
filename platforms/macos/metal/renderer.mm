@@ -28,9 +28,6 @@ constexpr int kFramesInFlight = 3;
 // shadow cascade, then the camera.
 constexpr int kMovingViews = PH_CASCADES, kCameraView = 2 * PH_CASCADES, kViews = kCameraView + 1;
 constexpr int kBloomLevels = 6;
-// How much less a very bright pixel counts than those around it, when the first blurred copy is made. A halved picture
-// comes closest to a whole one with the same number: more of it makes lamps and other bright spots too dark there.
-constexpr float kCalm = 0.25f, kCalmHalved = 0.25f;
 constexpr NSUInteger kSamplesPerPass = 4;
 constexpr NSUInteger kTimedPasses = kCameraView + kPassCount - 1;
 
@@ -997,7 +994,9 @@ private:
             const float3 eye = f.camera_near.xyz();
             // Things in the player's hands are drawn with a view of their own. The size of a pixel is that one metre away.
             const float4x4& held = f.hand_view_projection;
-            const float pixel = 2 / (f.projection.c[1].y * f.screen.y), held_pixel = 2 / (length(float3(held.c[0].y, held.c[1].y, held.c[2].y)) * f.screen.y);
+            // Pixels of the whole picture. A halved one keeps its shapes, or the sun would glint on other parts of them.
+            const float rows = f.screen.y * (halved_ ? 2 : 1);
+            const float pixel = 2 / (f.projection.c[1].y * rows), held_pixel = 2 / (length(float3(held.c[0].y, held.c[1].y, held.c[2].y)) * rows);
             const Culler held_culler = Culler::for_camera(held);
             Culler culler = camera ? Culler::for_camera(f.view_projection) : Culler::for_shadow(f.shadow_matrix[cascade]);
             uint32_t shape = 0;
@@ -1350,10 +1349,10 @@ private:
         id<MTLComputeCommandEncoder> enc = compute_pass(commands, mine, kPassBloom);
         const int from = halved_ ? 1 : 0;  // A halved scene is as large as the first copy, which nothing reads then.
         for (int i = from; i < kBloomLevels; ++i) {
-            const float calm = i > from ? 0 : halved_ ? kCalmHalved : kCalm;
+            const uint32_t first = i == from;
             [enc setTexture:i == from ? picture : bloom_levels_[i - 1] atIndex:0];
             [enc setTexture:bloom_levels_[i] atIndex:1];
-            [enc setBytes:&calm length:4 atIndex:0];
+            [enc setBytes:&first length:4 atIndex:0];
             dispatch(enc, "bloom_shrink", MTLSizeMake(bloom_levels_[i].width, bloom_levels_[i].height, 1));
         }
         for (int i = kBloomLevels - 1; i > from; --i) {

@@ -116,7 +116,7 @@ kernel void air_gather(uint2 id [[thread_position_in_grid]], texture3d<float> in
 
 // --- Bloom ---
 kernel void bloom_shrink(uint2 id [[thread_position_in_grid]], texture2d<float> in [[texture(0)]], texture2d<float, access::write> out [[texture(1)]],
-                         constant float& calm [[buffer(0)]]) {
+                         constant uint& first [[buffer(0)]]) {
     constexpr sampler s(filter::linear, address::clamp_to_edge);
     float2 t = 1 / float2(in.get_width(), in.get_height()), uv = (float2(id) + 0.5f) / float2(out.get_width(), out.get_height());
     float3 sum = 0;
@@ -125,7 +125,7 @@ kernel void bloom_shrink(uint2 id [[thread_position_in_grid]], texture2d<float> 
     for (int i = 0; i < 5; ++i) {
         float3 c = in.sample(s, uv + spots[i] * t).xyz;
         float w = i == 0 ? 0.5f : 0.125f;
-        w /= 1 + luminance(c) * calm;  // One very bright pixel should not flash a whole area.
+        if (first) w /= 1 + luminance(c) * 0.25f;  // One very bright pixel should not flash a whole area.
         sum += c * w;
         weights += w;
     }
