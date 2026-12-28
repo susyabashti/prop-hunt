@@ -465,15 +465,15 @@ class Weapon:
 
     def idle(self, who, seconds, hold=None):
         """Calm for as long as nothing happens. hold: lowered or across. Now and then the hands bring the weapon up a little and settle their grip, with the stock where it is."""
-        poses, keys = [], round(seconds * 10)
-        for i in range(keys + 1):
-            t = i / 10
-            breath = -np.cos(2 * np.pi * t * 4 / seconds)
-            lift = sum(np.exp(-((t - at - 0.3) / 0.45) ** 2) for _, at in who["hands"][:2])
-            slow = np.sin(2 * np.pi * t / seconds), np.sin(4 * np.pi * t / seconds + 1)
-            poses.append((hold or self.lowered)((0.8 * breath + 8 * lift + 1.2 * slow[0], 1.5 * slow[1] - 4 * lift, 2 * slow[0]),
-                                      (0.004 * slow[1], 0.004 * breath + 0.074 * lift, 0.004 * breath + 0.034 * lift)))
-        return poses, dict(length=seconds)
+        return [self.at_rest(who, seconds, i / 10, hold) for i in range(round(seconds * 10) + 1)], dict(length=seconds)
+
+    def at_rest(self, who, seconds, t, hold=None, breath=None, turned=(0, 0, 0), at=(0, 0, 0)):
+        """One moment of idle(). breath: instead of its own. turned, at: how much further the weapon is turned and moved."""
+        breath = -np.cos(2 * np.pi * t * 4 / seconds) if breath is None else breath
+        lift = sum(np.exp(-((t - at - 0.3) / 0.45) ** 2) for _, at in who["hands"][:2])
+        slow = np.sin(2 * np.pi * t / seconds), np.sin(4 * np.pi * t / seconds + 1)
+        return (hold or self.lowered)(np.add((0.8 * breath + 8 * lift + 1.2 * slow[0], 1.5 * slow[1] - 4 * lift, 2 * slow[0]), turned),
+                                      np.add((0.004 * slow[1], 0.004 * breath + 0.074 * lift, 0.004 * breath + 0.034 * lift), at))
 
     def carry(self, p):
         """The resting hold on the run, a stride from 0 to 1."""

@@ -15,6 +15,7 @@
 
 #import "app/hunter_pictures.h"
 #import "app/interface_host.h"
+#import "app/menu_world.h"
 #import "app/settings_check.h"
 #include "metal/light_file.h"
 #include "metal/pictures.h"
@@ -363,26 +364,46 @@ Phase light_for(const HudState& hud) {
     return hud.stage == Stage::kHiding ? Phase::kHiding : hud.stage == Stage::kFrenzy ? Phase::kFinalFrenzy : Phase::kActiveHunt;
 }
 
-// Pictures of the interface: one screen by name, or "all" into a folder.
-int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, Renderer& renderer, Scene& scene, id<MTLDevice> device, id<MTLTexture> target) {
+// The place behind the menus, for whoever the interface says stands there. Null on failure, after saying why.
+std::unique_ptr<MenuWorld> menus_for(const std::vector<std::string>& args, InterfaceHost& host, const DrawOptions& options, id<MTLDevice> device, id<MTLTexture> target) {
+    std::string error;
+    auto menus = MenuWorld::make(device, target.pixelFormat, content_folder(args), menu_look(host.interface().profile, host.interface().hunter_kinds), error);
+    if (!menus) return fprintf(stderr, "%s\n", error.c_str()), nullptr;
+    menus->renderer->set_overlay(host.overlay());
+    menus->renderer->set_options(options);
+    menus->renderer->resize(uint32_t(target.width), uint32_t(target.height));
+    menus->renderer->catch_up(menus->scene);
+    printf("The place behind the menus took %.2f s, %.2f of them for its light%s. It has %zu triangles.\n", menus->seconds_to_make, menus->renderer->bake_seconds(),
+           menus->renderer->light_was_stored() ? ", which was stored" : "", menus->scene.indices.size() / 3);
+    return menus;
+}
+
+void choose_looks(const std::vector<std::string>& args, Interface& ui) {
+    std::string& hunter = ui.profile.hunter;
+    hunter = option(args, "--hunter-is", hunter);
+    if (const int w = find_weapon(option(args, "--weapon", "").c_str()); w >= 0) {
+        Profile& p = ui.profile;
+        const auto finishes = finish_table();
+        const auto at = std::find_if(finishes.begin(), finishes.end(), [&](const Finish& f) { return option(args, "--finish", "") == f.id; });
+        p.loadout.weapon[size_t(weapon_table()[size_t(w)].slot)] = uint8_t(w);
+        p.finish[w] = at == finishes.end() ? -1 : int(at - finishes.begin());
+        p.wear[w] = std::stof(option(args, "--wear", "0"));
+        ui.show_skins(w);
+    }
+}
+
+// Pictures of the interface: one screen by name, or "all" into a folder. With --seconds, a film of one.
+int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, const DrawOptions& options, Renderer& renderer, Scene& scene, id<MTLDevice> device, id<MTLTexture> target) {
     const std::string which = option(args, "--screen", "main");
     const bool all = which == "all";
     const std::vector<std::string> names = all ? SampleMatch::scenes() : std::vector<std::string>{which};
     Settings& s = host.interface().settings;
     s.text_size = std::stoi(option(args, "--text-size", "0"));
     s.solid_panels = has_option(args, "--solid");
-    std::string& hunter = host.interface().profile.hunter;
-    hunter = option(args, "--hunter-is", hunter);
-    if (const int w = find_weapon(option(args, "--weapon", "").c_str()); w >= 0) {
-        Profile& p = host.interface().profile;
-        const auto finishes = finish_table();
-        const auto at = std::find_if(finishes.begin(), finishes.end(), [&](const Finish& f) { return option(args, "--finish", "") == f.id; });
-        p.loadout.weapon[size_t(weapon_table()[size_t(w)].slot)] = uint8_t(w);
-        p.finish[w] = at == finishes.end() ? -1 : int(at - finishes.begin());
-        p.wear[w] = std::stof(option(args, "--wear", "0"));
-        host.interface().show_skins(w);
-    }
+    choose_looks(args, host.interface());
+    std::unique_ptr<MenuWorld> menus;
     const float2 pixels(float(target.width), float(target.height));
+    float clock = 0;
     for (const std::string& name : names) {
         if (!host.show_sample(name, true)) {
             fprintf(stderr, "There is no screen called %s. Use one of:", name.c_str());
@@ -395,14 +416,37 @@ int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, R
         if (has_option(args, "--controller")) host.interface().handle({.what = InputEvent::What::kPress, .key = Key::kPadL3});
         const float time = 2;
         animate(scene, time);
+        if (!host.interface().in_match() && !menus && !(menus = menus_for(args, host, options, device, target))) return 1;
+        const auto draw = [&](float seconds) {
+            if (host.interface().in_match()) return renderer.draw(scene, tour(std::stof(option(args, "--at", "0.3"))), time, target, nil, nullptr);
+            clock += seconds;
+            animate(menus->scene, clock);
+            menus->show->update(menus->scene, host.interface().menu_shot(), seconds);
+            if (!host.draw_behind(*menus->renderer, target, nil, nullptr)) menus->renderer->draw(menus->scene, menus->show->camera(), clock, target, nil, nullptr);
+        };
         for (int i = 0; i < 50; ++i)
             @autoreleasepool {
                 host.update(1 / 60.f, pixels);
                 if (i == 37) host.finish_loading();
                 if (i < 38) continue;  // The interface has to settle. The world does not.
-                if (!host.draw_behind(renderer, target, nil, nullptr)) renderer.draw(scene, tour(std::stof(option(args, "--at", "0.3"))), time, target, nil, nullptr);
+                draw(host.interface().in_match() ? 0 : 0.25f);  // The camera has to get to where this screen wants it.
             }
         renderer.wait_until_idle();
+        if (menus) menus->renderer->wait_until_idle();
+        if (has_option(args, "--seconds") && !all) {
+            constexpr int kRate = 30;
+            const int count = int(std::stof(option(args, "--seconds", "1")) * kRate);
+            NSString* const film = @(option(args, "--screenshot", "film.png").c_str()).stringByDeletingPathExtension;
+            if (menus) menus->show->greet();  // As when the game starts.
+            for (int i = 0; i < count; ++i) @autoreleasepool {
+                host.update(1.f / kRate, pixels);
+                draw(1.f / kRate);
+                (menus ? *menus->renderer : renderer).wait_until_idle();
+                if (!save_png(device, target, [NSString stringWithFormat:@"%@-%04d.jpg", film, i])) return fprintf(stderr, "Could not write %s\n", film.UTF8String), 1;
+            }
+            printf("Wrote %d pictures.\n", count);
+            return 0;
+        }
         const std::string to = option(args, "--screenshot", "screenshot.png"), path = all ? to + "/" + name + ".png" : to;
         if (!save_png(device, target, @(path.c_str()))) {
             fprintf(stderr, "Could not write %s\n", path.c_str());
@@ -517,6 +561,7 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     id<MTLTexture> target = [device newTextureWithDescriptor:d];
 
     std::unique_ptr<InterfaceHost> host;
+    std::unique_ptr<MenuWorld> menus;
     if (has_option(args, "--screen")) {
         if (!(host = InterfaceHost::create(device, MTLPixelFormatBGRA8Unorm, content_folder(args), error))) {
             fprintf(stderr, "%s\n", error.c_str());
@@ -529,12 +574,19 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
             return true;
         }
         if (shot) {
-            code = picture_screens(args, *host, *renderer, scene, device, target);
+            code = picture_screens(args, *host, options, *renderer, scene, device, target);
             return true;
         }
         if (!host->show_sample(option(args, "--screen", "hunter-hunt"), true)) {
             fprintf(stderr, "There is no screen with that name\n");
             return true;
+        }
+        if (!host->interface().in_match()) {
+            choose_looks(args, host->interface());
+            if (!(menus = menus_for(args, *host, options, device, target))) return true;
+            renderer = nullptr;  // So that the memory in the report is only what the menus take.
+            Scene nothing;
+            scene = std::move(nothing);
         }
     }
 
@@ -611,15 +663,18 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
             const bool solo = i >= flowing;
             const auto started = std::chrono::steady_clock::now();
             float progress = solo ? float(i - flowing) / float(alone) : float(std::max(i, 0)) / float(flowing), time = float(i + warm_up) / 120.f;
-            animate(scene, time);
+            Scene& drawn = menus ? menus->scene : scene;
+            Renderer& drawer = menus ? *menus->renderer : *renderer;
+            animate(drawn, time);
             if (host) host->update(1 / 120.f, {float(w), float(h)});
-            CameraPose camera = chosen ? *chosen : tour(progress);
+            if (menus) menus->show->update(drawn, host->interface().menu_shot(), 1 / 120.f);
+            CameraPose camera = menus ? menus->show->camera() : chosen ? *chosen : tour(progress);
             if (chosen) camera.yaw += progress * 2 * kPi;  // Looks all the way round. A still picture costs less than play does.
             try_out.update(scene, camera, 1.f / 120);
             if (try_out.hands && try_out.hands->ready()) try_out.hands->reload();  // Always busy, so the time includes it.
             const double animated_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
             if (i >= 0) animation.push_back(animated_ms);
-            renderer->draw(scene, camera, time, target, nil, [&, i, solo](const FrameTiming& t) {
+            drawer.draw(drawn, camera, time, target, nil, [&, i, solo](const FrameTiming& t) {
                 std::lock_guard<std::mutex> hold(lock);
                 if (i >= 0) {
                     cpu.push_back(t.cpu_ms);
@@ -634,9 +689,10 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
                 }
                 last_end = t.gpu_end;
             });
-            if (solo) renderer->wait_until_idle();
+            if (solo) drawer.wait_until_idle();
         }
     }
+    if (menus) renderer = std::move(menus->renderer);
     renderer->wait_until_idle();
     std::lock_guard<std::mutex> hold(lock);
     NSMutableArray* parts = [NSMutableArray array];
@@ -644,9 +700,9 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     NSMutableDictionary* others = [NSMutableDictionary dictionary];  // With much here, the times say little.
     for (const auto& [program, seconds] : watch.others()) others[@(program.c_str())] = @(seconds);
     NSDictionary* report = @{
-        @"device" : device.name, @"width" : @(w), @"height" : @(h), @"frames" : @(flowing), @"solo_frames" : @(alone), @"load" : @(option(args, "--map", budget ? "budget" : "greybox").c_str()),
+        @"device" : device.name, @"width" : @(w), @"height" : @(h), @"frames" : @(flowing), @"solo_frames" : @(alone), @"load" : @(menus ? "menus" : option(args, "--map", budget ? "budget" : "greybox").c_str()),
         @"cpu_ms" : summary(cpu), @"animation_ms" : summary(animation), @"gpu_ms" : summary(gpu), @"frame_apart_ms" : summary(apart), @"passes" : parts,
-        @"most_triangles" : @(triangles), @"most_shadow_triangles" : @(shadow_triangles), @"most_draws" : @(draws), @"lamps" : @(scene.lights.size()),
+        @"most_triangles" : @(triangles), @"most_shadow_triangles" : @(shadow_triangles), @"most_draws" : @(draws), @"lamps" : @((menus ? menus->scene : scene).lights.size()),
         @"others_on_chip_seconds" : others, @"bake_seconds" : @(renderer->bake_seconds()), @"gpu_memory_mb" : @(double(device.currentAllocatedSize) / 1048576.0),
     };
     NSData* json = [NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted | NSJSONWritingSortedKeys error:nil];
