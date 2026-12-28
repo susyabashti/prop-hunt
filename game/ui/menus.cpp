@@ -686,7 +686,8 @@ void Interface::skins() {
     shown.push_back("Gloves"), filter.push_back(kGloveSkins);
     int tab = int(std::find(filter.begin(), filter.end(), skin_filter_) - filter.begin());
     if (tab >= int(filter.size())) tab = 0;
-    tab = ui_.choice(Ui::id("skin-filter"), 1400, 38, 52, shown, tab, 15, Align::kRight);
+    const float title_ends = 112 + p.measure("Skins", Ui::title(44)) + 24;
+    tab = ui_.choice(Ui::id("skin-filter"), 1400, 38, 52, shown, tab, 15, Align::kRight, 1400 - title_ends);
     if (ui_.pressed(Key::kPadR1)) tab = min(tab + 1, int(filter.size()) - 1);
     if (ui_.pressed(Key::kPadL1)) tab = max(tab - 1, 0);
     if (skin_filter_ != filter[size_t(tab)]) {

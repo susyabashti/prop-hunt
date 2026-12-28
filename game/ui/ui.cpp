@@ -416,8 +416,9 @@ float Ui::choice_width(const std::vector<std::string_view>& labels, float text) 
     return w;
 }
 
-int Ui::choice(WidgetId w, float x, float y, float height, const std::vector<std::string_view>& labels, int chosen, float text, Align align) {
-    const float width = choice_width(labels, text);
+int Ui::choice(WidgetId w, float x, float y, float height, const std::vector<std::string_view>& labels, int chosen, float text, Align align, float room) {
+    const float usual = choice_width(labels, text), beside = clamp(20 - (usual - room) / (2 * float(labels.size())), 8, 20);  // Beside each label.
+    const float width = usual - (20 - beside) * 2 * float(labels.size());
     if (align == Align::kRight) x -= width;
     if (align == Align::kCentre) x -= width * 0.5f;
     const Rect tray{x, y, width, height};
@@ -431,7 +432,7 @@ int Ui::choice(WidgetId w, float x, float y, float height, const std::vector<std
     float left = x + 4, marker_x = left, marker_w = 0;
     std::vector<Rect> cells;
     for (int i = 0; i < count; ++i) {
-        const Rect cell{left, y + 4, paint.measure(labels[size_t(i)], body(text)) + 40, height - 8};
+        const Rect cell{left, y + 4, paint.measure(labels[size_t(i)], body(text)) + 2 * beside, height - 8};
         cells.push_back(cell);
         if (i == chosen) marker_x = cell.x - x, marker_w = cell.w;
         left += cell.w + 4;
@@ -447,7 +448,7 @@ int Ui::choice(WidgetId w, float x, float y, float height, const std::vector<std
         if (!show_focus_ && cell.contains(paint.to_points(pointer_))) pointed = i;
         if (i != chosen && p.hover > 0.01f) paint.fill(cell, kPaper.with(0.45f * p.hover), 12);
         const TextStyle t = body(text);
-        paint.text(labels[size_t(i)], cell.x + 20, cell.y + (cell.h - paint.line_height(t)) * 0.5f, t);
+        paint.text(labels[size_t(i)], cell.x + beside, cell.y + (cell.h - paint.line_height(t)) * 0.5f, t);
         if (p.clicked) now = i;
     }
     if (now != chosen) cue(Cue::kTab);

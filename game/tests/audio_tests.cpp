@@ -693,6 +693,22 @@ void test_match_sounds() {
             s.hunters = {};
         }
 
+    // The same in the menus, with the same sounds, until the weapon is put away.
+    for (int gun = 0; gun < int(weapon_table().size()); ++gun) {
+        play(What::kInspect, gun, 1);
+        s.frame();
+        const int moves = voices.waiting();
+        play(What::kShot, gun, 0), s.frame();
+        for (int i = 0; i < 90; ++i) s.frame();
+        const int before = voices.waiting();
+        s.audio.hands(Handled::kShown, gun);
+        CHECK(voices.waiting() == before + moves, "%s opens up with %d sounds in the menus, not %d", weapon_table()[size_t(gun)].id, voices.waiting() - before, moves);
+        s.audio.hands(Handled::kInspected, gun);
+        CHECK(voices.waiting() - before == (weapon_table()[size_t(gun)].slot == WeaponSlot::kMelee ? 1 : 2), "%s is turned over with %d", weapon_table()[size_t(gun)].id, voices.waiting() - before);
+        s.audio.hands(Handled::kPutAway, gun);
+        CHECK(voices.waiting() == before, "%s is still heard", weapon_table()[size_t(gun)].id);
+    }
+
     for (int i = 0; i < 60; ++i) s.frame();  // Until the last reload has rung out.
     CHECK(voices.in_the_world() == 0, "%d sounds a second after the last reload", voices.in_the_world());
 

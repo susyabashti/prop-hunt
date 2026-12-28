@@ -323,6 +323,71 @@ void gloves_can_be_worn() {
     }
 }
 
+// Skins shows a weapon on its own or in the player's hands, and looks it over there with one press or two.
+void weapons_are_seen_in_the_hands() {
+    Game g;
+    g.ui.profile.hunter = "nonna", g.ui.profile.gloves = 2, g.ui.profile.glove_wear = 0.4f;
+    g.open("skins");
+    g.ui.hunter_shown = 1;
+    g.run(0.1f);
+    const auto on = [&g] { return g.ui.on_show(); };
+    CHECK(on().weapon >= 0 && !on().in_hands && on().arms.empty(), "on its own first");
+    for (Key k : {Key::kH, Key::kPadLeft}) {
+        g.press(k);
+        CHECK(on().in_hands && on().arms == "nonna" && on().gloves == glove_choice(2, 0.4f), "in the hands of %s", on().arms.c_str());
+        g.press(k);
+        CHECK(!on().in_hands, "and back");
+    }
+    g.press(Key::kH);
+    // Only the window shows them, and nothing is stretched.
+    for (float2 size : {float2{1440, 900}, float2{2560, 1080}, float2{1280, 960}}) {
+        g.pixels = size;
+        g.run(0.1f);
+        int windows = 0;
+        for (const UiShape& s : g.ui.painter().shapes())
+            if (s.kind == PH_UI_PICTURE && (s.picture & 0x7FFFFFFF) == kHunterOnShow) ++windows;
+        const Rect all = on().screen, room = on().room;
+        CHECK(windows == 1 && room.x > all.x && room.right() < all.right() && room.y > all.y && room.bottom() < all.bottom(), "%d windows", windows);
+    }
+    g.pixels = {1440, 900};
+    g.run(0.1f);
+
+    for (Key k : {Key::kF, Key::kPadR2}) {
+        g.run(12);
+        const int before = on().looks;
+        g.press(k);
+        CHECK(on().looks == before + 1 && !on().shows, "one press turns it over");
+        g.run(1), g.press(k);
+        CHECK(on().looks == before + 2 && !on().shows, "and so does another one later");
+        g.press(k);
+        CHECK(on().looks == before + 3 && on().shows, "two in a row begin the show inspection");
+        g.press(k), g.run(3), g.press(k);
+        CHECK(on().looks == before + 3 && on().shows, "which nothing starts again");
+    }
+    // The button does the same, and the switch can be clicked too.
+    g.run(12);
+    const int before = on().looks;
+    g.point({646, 562}), g.press(Key::kMouseLeft);
+    CHECK(on().looks == before + 1 && !on().shows, "the button looks it over");
+    g.press(Key::kMouseLeft);
+    CHECK(on().looks == before + 2 && on().shows, "twice for the show inspection");
+    g.point({370, 562}), g.press(Key::kMouseLeft);
+    CHECK(!on().in_hands, "the switch puts it away");
+    g.point({646, 562}), g.press(Key::kMouseLeft);
+    CHECK(on().in_hands && on().looks == before + 3 && !on().shows, "from there the button takes it into the hands");
+
+    // Light and finish are the player's to change meanwhile.
+    const float light = on().light;
+    g.ui.handle({.what = InputEvent::What::kPress, .key = Key::kL}), g.run(0.5f), g.ui.handle({.what = InputEvent::What::kRelease, .key = Key::kL}), g.run(0.5f);
+    CHECK(on().light > light + 20, "the light stays");
+    const SkinChoice finish = on().finish;
+    g.press(Key::kRight);
+    CHECK(on().in_hands && !(on().finish == finish), "another finish");
+    g.press(Key::kEscape);
+    g.run();
+    CHECK(!on().anything(), "nothing is drawn elsewhere");
+}
+
 // Only the pictures of one Hunter are loaded, so another's have to fit into the same places.
 void hunters_take_turns_with_their_pictures() {
     const std::vector<PictureFile> first = pictures_of_hunter("marshal"), second = pictures_of_hunter("nonna");
@@ -662,6 +727,20 @@ void many_hunters_fit() {
     }
 }
 
+// Every weapon has a tab in Skins. However many there are, they leave the way back and the title free.
+void many_weapons_fit() {
+    for (int text : {0, 1, 2}) {
+        Game g;
+        g.ui.settings.text_size = text;
+        g.open("skins");
+        float left = 1400;
+        for (const UiShape& s : g.ui.painter().shapes())
+            if (near(s.rect.y, 64, 1) && s.rect.x + s.rect.z > 1390) left = std::min(left, s.rect.x - s.rect.z);
+        const float title = 112 + g.ui.painter().measure("Skins", Ui::title(44));
+        CHECK(left < 1000 && left > title + 12, "the tabs begin at %.0f, the title ends at %.0f", left, title);
+    }
+}
+
 void settings_survive_saving() {
     Settings s, back;
     Profile p, p_back;
@@ -927,7 +1006,7 @@ void menus_are_read_aloud() {
     Game g;
     g.ui.settings.read_aloud = true;
     const auto after = [&g](Key k) { return words(g), g.press(k), words(g); };
-    const auto says = [&g](const std::string& now, const char* wanted) { CHECK(now == wanted, "'%s' instead of '%s'", now.c_str(), wanted); };
+    const auto says = [](const std::string& now, const char* wanted) { CHECK(now == wanted, "'%s' instead of '%s'", now.c_str(), wanted); };
     g.run(0.1f);
     says(words(g), "A Fistful of Props. Main menu");
     g.run(1);
@@ -949,6 +1028,21 @@ void menus_are_read_aloud() {
     g.ui.notify("Hello");
     g.run(0.1f);
     CHECK(words(g).find("Hello") != std::string::npos, "a message");
+
+    g.open("skins");
+    g.point({500, 300}), words(g);
+    g.run(1);
+    says(words(g), "Turn the weapon. Drag to turn it, scroll to look closer");
+    g.point({646, 562}), g.run(1);
+    says(words(g), "Inspect, button. Press it twice to show off");
+    g.point({440, 562}), g.run(1);
+    says(words(g), "Show the weapon, In your hands, 2 of 2");
+    says(after(Key::kH), "In your hands");
+    g.press(Key::kRight);
+    says(after(Key::kH), "On its own");
+    g.open("hunters");
+    g.point({704, 400}), g.run(1);
+    CHECK(words(g).ends_with("Turn the Hunter. Drag to turn them, scroll to look closer"), "the Hunter");
 
     g.open("skins-gloves");
     words(g);
@@ -1203,6 +1297,7 @@ int main() {
     the_keyboard_reaches_everything();
     controller_reaches_everything();
     gloves_can_be_worn();
+    weapons_are_seen_in_the_hands();
     hunters_take_turns_with_their_pictures();
     choices_reach_the_match();
     any_weapon_takes_any_finish();
@@ -1217,6 +1312,7 @@ int main() {
     a_hunter_can_be_chosen();
     a_hunter_turns_and_comes_closer();
     many_hunters_fit();
+    many_weapons_fit();
     settings_survive_saving();
     keys_never_clash();
     licences_are_complete();

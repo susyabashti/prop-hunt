@@ -6,8 +6,10 @@
 #include <thread>
 
 #include "check.h"
+#include "play/armory.h"
 #include "play/hunter_stage.h"
 #include "render/pack.h"
+#include "render/view.h"
 #include "sim/weapons.h"
 #include "ui/hunter_show.h"
 #include "ui/sample_match.h"
@@ -159,6 +161,56 @@ void weapons_fit_their_room() {
     }
 }
 
+// In the menus a weapon is held exactly as in a match: each part is where it would be on a screen as wide as the window.
+void weapons_are_held_as_in_a_match() {
+    std::string error;
+    const auto weapons = weapon_table();
+    const Interface::OnShow on_show{.weapon = 0, .in_hands = true, .screen = {0, 0, 1440, 900}, .room = {60, 116, 900, 408}};
+    for (int w = 0; w < int(weapons.size()); ++w) {
+        const std::string& hunter = kinds[size_t(w) % kinds.size()].id;
+        const SkinChoice finish{.id = finish_table()[size_t(w)].id}, gloves = w % 2 ? glove_choice(0, 0.3f) : SkinChoice();
+        const auto stage = HandsStage::load(PH_CONTENT, w, finish, gloves, hunter, error);
+        const auto model = first_person_weapon(PH_CONTENT, w, finish, gloves, hunter, error);
+        CHECK(stage && model, "%s: %s", weapons[size_t(w)].id, error.c_str());
+        if (!stage || !model) continue;
+        Scene match;
+        Hands hands(match, add_model(match, model));
+        CameraPose eye;
+        eye.hand_field_of_view = hands.field_of_view();
+        const GpuFrame frame = make_frame(match, Look(), eye, 1600, 900, 0, 1, nullptr);
+        for (const float at : {0.f, 1.2f, 3.1f}) {
+            if (at == 0) hands.look_over(true), stage->look_over(true);
+            stage->advance(at);
+            hands.update(match, eye, at);
+            for (const float light : {0.f, 70.f}) {
+                Interface::OnShow lit = on_show;
+                lit.light = light;
+                const GpuStage g = stage->show(hands_view(lit, stage->reach()));
+                const Scene& scene = stage->scene();
+                CHECK(scene.instances.size() == match.instances.size(), "%s has other parts", weapons[size_t(w)].id);
+                int seen = 0;
+                float2 window_top;
+                for (size_t i = 0; i < scene.instances.size(); ++i) {
+                    CHECK(scene.instances[i].shown == match.instances[i].shown, "%s shows other parts", weapons[size_t(w)].id);
+                    const float3 here = scene.instances[i].transform.c[3].xyz(), there = match.instances[i].transform.c[3].xyz();
+                    const float4 p = frame.hand_view_projection * float4(there, 1);
+                    if (!scene.instances[i].shown || p.w < 0.1f) continue;
+                    ++seen;
+                    // The window cuts off some of what is above and below. That is the same for every part.
+                    const float2 s = on_screen(g, here, {1440, 900});
+                    const float2 wanted{60 + (p.x / p.w * 0.5f + 0.5f) * 900, (0.5f - p.y / p.w * 0.5f) * 506.25f};
+                    if (seen == 1) window_top = {0, s.y - wanted.y};
+                    CHECK(near(s.x, wanted.x, 1.5f) && near(s.y - wanted.y, window_top.y, 1.5f), "%s: part %zu is at %.0f %.0f, not %.0f %.0f", weapons[size_t(w)].id, i, s.x, s.y, wanted.x, wanted.y + window_top.y);
+                    if (s.x < 60 || s.x > 960 || s.y < 116 || s.y > 524) continue;  // Such as an empty magazine that has been dropped.
+                    const float3 q = (g.shadow * float4(here, 1)).xyz();
+                    CHECK(q.x > 0 && q.x < 1 && q.y > 0 && q.y < 1 && q.z > 0 && q.z < 1, "the sun does not see part %zu of %s", i, weapons[size_t(w)].id);
+                }
+                CHECK(seen > 0 && window_top.y < 116 && window_top.y > 116 - 98.3f, "%s: %d parts, moved by %.0f", weapons[size_t(w)].id, seen, window_top.y);
+            }
+        }
+    }
+}
+
 std::vector<uint8_t> evenly_lit(const char* size, uint8_t upper, uint8_t lower) {
     const std::string head = std::string("#?RADIANCE\nFORMAT=32-bit_rle_rgbe\n\n") + size + "\n";
     std::vector<uint8_t> file(head.begin(), head.end());
@@ -297,6 +349,75 @@ void a_weapon_changes_its_finish_in_place() {
     CHECK(!p.show.now().stage, "the weapon is kept once the screen is closed");
 }
 
+void a_weapon_is_looked_over_in_the_hands() {
+    Picker p(nullptr, "skins");
+    p.ui.show_skins(find_weapon("ak-47"));
+    CHECK(p.match.set_scene("skins", p.ui, true), "no Skins");
+    p.show.settle(p.ui);
+    std::vector<Handled> did;
+    const auto run = [&](float seconds) {
+        for (float t = 0; t < seconds; t += kFrame) {
+            p.run(kFrame);
+            if (p.show.move().what == Handled::kNothing) continue;
+            did.push_back(p.show.move().what);
+            CHECK(p.show.move().weapon == find_weapon("ak-47"), "the sounds of another weapon");
+        }
+    };
+    const auto key = [&](Key k) {
+        p.ui.handle({.what = InputEvent::What::kPress, .key = k});
+        p.ui.handle({.what = InputEvent::What::kRelease, .key = k});
+        run(kFrame);
+    };
+    const auto until_there = [&](int before) {
+        for (int i = 0; i < 60000 && (p.prepared == before || p.ui.hunter_waits || p.ui.hunter_shown < 1); ++i) run(kFrame), std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    };
+    const auto in = [&]() -> std::string {
+        const auto* hands = dynamic_cast<const HandsStage*>(p.show.now().stage);
+        return hands ? hands->hands().clip()->name : "no hands";
+    };
+    const auto check_did = [&](std::vector<Handled> wanted, const char* what) {
+        CHECK(did == wanted, "%s: %zu things, the last is %d", what, did.size(), did.empty() ? -1 : int(did.back()));
+        did.clear();
+    };
+
+    CHECK(in() == "no hands", "on its own first");
+    key(Key::kH);
+    until_there(1);
+    CHECK(in() == "draw", "it is taken into the hands with %s", in().c_str());
+    check_did({Handled::kDrawn}, "drawn");
+    run(1);
+    key(Key::kF);
+    run(0.8f);
+    CHECK(in() == "inspect", "one press begins %s", in().c_str());
+    key(Key::kF), run(0.2f), key(Key::kF), run(0.2f);
+    CHECK(in() == "show", "two begin %s", in().c_str());
+    key(Key::kF), run(0.1f), key(Key::kF), run(0.1f);
+    check_did({Handled::kInspected, Handled::kInspected, Handled::kShown}, "nothing starts it again before it is over");
+
+    // Another finish does not stop the hands.
+    const OnStage* const first = p.show.now().stage;
+    key(Key::kRight);
+    until_there(2);
+    CHECK(p.show.now().stage != first && in() == "show", "the next finish does %s", in().c_str());
+    check_did({}, "the sounds go on");
+    run(11);
+    CHECK(static_cast<const HandsStage*>(p.show.now().stage)->hands().clip()->name.empty() || in() == "show", "it ends in %s", in().c_str());
+    key(Key::kF), run(0.1f);
+    check_did({Handled::kInspected}, "after the end it can begin again");
+    key(Key::kH), run(0.3f);
+    check_did({Handled::kPutAway}, "put away");
+    until_there(3);
+    CHECK(in() == "no hands", "on its own again");
+
+    // From there, looking it over takes it into the hands. It is not drawn first, and a second press while it loads counts.
+    key(Key::kF), run(0.1f), key(Key::kF);
+    until_there(4);
+    CHECK(in() == "show", "straight into %s", in().c_str());
+    check_did({Handled::kShown}, "only that");
+    key(Key::kEscape), run(0.5f);
+    check_did({Handled::kPutAway}, "leaving stops it");
+}
+
 void one_that_is_missing_is_said() {
     Picker p("nothing.glb");
     p.show.settle(p.ui);
@@ -323,5 +444,7 @@ int main() {
     one_that_is_missing_is_said();
     weapons_fit_their_room();
     a_weapon_changes_its_finish_in_place();
+    weapons_are_held_as_in_a_match();
+    a_weapon_is_looked_over_in_the_hands();
     return report();
 }

@@ -132,8 +132,8 @@ public:
     void button_face(Rect r, const Press& p, const ButtonStyle& style);   // Only the shape. Contents go at p.raise.
     bool icon_button(WidgetId w, Rect r, std::string_view icon, std::string_view name);
     bool link(WidgetId w, Rect r, std::string_view label, std::string_view icon, Colour c, bool shade);  // Text without a box.
-    // A row of choices in a tray. Returns the chosen one.
-    int choice(WidgetId w, float x, float y, float height, const std::vector<std::string_view>& labels, int chosen, float text = 15, Align align = Align::kLeft);
+    // A row of choices in a tray. Returns the chosen one. Many of them move closer together to stay within `room`.
+    int choice(WidgetId w, float x, float y, float height, const std::vector<std::string_view>& labels, int chosen, float text = 15, Align align = Align::kLeft, float room = 1e6f);
     float choice_width(const std::vector<std::string_view>& labels, float text) const;
     bool toggle(WidgetId w, float x, float y, bool on);                   // 72 x 40.
     float slider(WidgetId w, Rect track, float value, float low, float high, float step);

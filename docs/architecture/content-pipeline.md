@@ -130,6 +130,10 @@ on any weapon, and one set of clips moves them all. `game/play/armory.h` does th
 - The sun, the lens and the light around are those of the weapons page, so a still picture can turn into the live one.
   The light around is `content/ui/light/plaza-day.hdr`: the page's `plaza-light.webp`, made by `art/weapons/plaza.py`,
   averaged down to 128 x 64.
+- Skins also shows the weapon in the player's own hands, with `game/play/hands_stage`. It uses the first-person model,
+  arms, gloves and clips of a match, seen as on a screen as wide as the window. A new weapon needs nothing for this either.
+- Inspecting works there by the rules of a match: one press plays `inspect`, a second one within 0.45 seconds `show`. The
+  sounds are those of the match, from `game/audio/match_sounds`.
 - The cards in Skins need a still picture, `content/ui/pictures/finish-<finish>.webp`, of the finish on one weapon.
 
 ### Simpler versions

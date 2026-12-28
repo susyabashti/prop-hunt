@@ -52,7 +52,7 @@ are the palette names from there. `ui.json` repeats the values so it can be used
 | M4 | Lobby: both teams, ready, swap team, invite | H1 or P1 when the countdown ends |
 | M5 | Loadout: primary, sidearm, melee, gloves | M5b, M6, M6b |
 | M5b | Choose a Hunter: a list of portraits, and one large live Hunter to turn and look at. M5c shows it with 24 | M5 |
-| M6 | Skins: finish and condition, turn the weapon, see it in your hands, move the light | M5, M6b |
+| M6 | Skins: finish and condition, turn the weapon, see and inspect it in your hands, move the light | M5, M6b |
 | M6b | Skins, gloves tab: skin and condition, alone or holding your weapon | M5, M6 |
 | M7 to M11 | Settings: graphics, controls, crosshair, sound, accessibility | back to where you came from |
 | M11b | Settings, Credits: whose work is in the game, with each licence | back to where you came from |

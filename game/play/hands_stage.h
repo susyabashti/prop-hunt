@@ -31,6 +31,7 @@ public:
     GpuStage show(const HandsStageView& view);
     // How far up and down the player sees in a match, as the edges of a HandsStageView.
     float reach() const { return reach_; }
+    const Hands& hands() const { return *hands_; }
 
 private:
     std::unique_ptr<Hands> hands_;
