@@ -34,6 +34,7 @@ def _strips():
 
 _strips()
 STRIPS["bark"] = STRIPS["timber"]
+STRIPS["white"] = (*STRIPS["white"][:3], -.03)  # The rope above it hangs over its edge, so edges are taken from the board itself.
 CELLS = {"clay:pot": range(8), "brickred": (0, 2, 4, 6)}  # Things that take their picture from one of the eight tones of fired clay.
 
 def sheet_of(mat):

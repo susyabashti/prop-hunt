@@ -1,5 +1,5 @@
 // Plays many matches between bots and prints how they went, to judge the balance of the rules.
-// Usage: bot_matches [matches] [team size] [skill 0..1] [village|workshop|harbor|kitchen|gulch] [content folder] [seed]
+// Usage: bot_matches [matches] [team size] [skill 0..1] [village|workshop|harbor|kitchen|gulch] [content folder] [seed] [hunt seconds]
 // Without a map it plays in the plaza that needs no files.
 #include <chrono>
 #include <cstdio>
@@ -14,6 +14,7 @@ int main(int argc, char** argv) {
     const int matches = argc > 1 ? std::atoi(argv[1]) : 4;
     Rules rules;
     rules.last_catch_seconds = 0;  // Nobody is watching.
+    if (argc > 7) rules.hunt_seconds = float(std::atof(argv[7]));  // To try whether a larger map needs more time.
     rules.team_size = argc > 2 ? std::atoi(argv[2]) : 4;
     const float skill = argc > 3 ? float(std::atof(argv[3])) : 0.5f;
     MapFile map;

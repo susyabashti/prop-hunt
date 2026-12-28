@@ -162,8 +162,11 @@ def load_prop(path, copies):
     return made
 
 
-def light(scene, sun="#ffe0c5", elevation=34, azimuth=-40, power=3.4, sky=0.9, clouds=(0.3, 0.1, 0.0), warm=False):
-    """Sun and sky from the approved foundations (Active Hunt), with a soft haze on the horizon."""
+def light(scene, sun="#ffe0c5", elevation=34, azimuth=-40, power=3.4, sky=0.9, clouds=(0.3, 0.1, 0.0), warm=False, tones=None):
+    """Sun and sky from the approved foundations (Active Hunt), with a soft haze on the horizon.
+
+    `tones` gives a place its own sky: the stops of its colours from the horizon up, the first and the last one first, and the colour of its clouds.
+    """
     w = bpy.data.worlds.new("sky")
     scene.world = w
     w.use_nodes = True
@@ -184,7 +187,7 @@ def light(scene, sun="#ffe0c5", elevation=34, azimuth=-40, power=3.4, sky=0.9, c
     sep = new("ShaderNodeSeparateXYZ")
     link(co.outputs["Generated"], sep.inputs[0])
     evening = [(0.0, "#ffcf8f", 1.5), (0.9, "#4a6fae", 1.0), (0.07, "#ffc98c", 1.35), (0.18, "#f3c3a0", 1.1), (0.40, "#93a9cc", 1.0)]
-    blue = ramp(sep.outputs[2], evening if warm else [(0.0, "#fbe0b4", 1.15), (0.9, "#3f74c4", 1.0), (0.08, "#f6ddbd", 1.1), (0.22, "#b9d0e4", 1.05), (0.42, "#6f9fdc", 1.0)])
+    blue = ramp(sep.outputs[2], tones[0] if tones else evening if warm else [(0.0, "#fbe0b4", 1.15), (0.9, "#3f74c4", 1.0), (0.08, "#f6ddbd", 1.1), (0.22, "#b9d0e4", 1.05), (0.42, "#6f9fdc", 1.0)])
     # A few soft, flat-bottomed clouds
     flat = new("ShaderNodeMapping")
     flat.inputs["Scale"].default_value = (1.0, 1.0, 2.7)
@@ -206,7 +209,7 @@ def light(scene, sun="#ffe0c5", elevation=34, azimuth=-40, power=3.4, sky=0.9, c
     link(both.outputs[2], bw.inputs[0])
     link(bw.outputs[0], mix.inputs[0])
     link(blue, mix.inputs[6])
-    mix.inputs[7].default_value = (*[x * 1.25 for x in lin("#ffd9b0" if warm else "#fff0dc")], 1)
+    mix.inputs[7].default_value = (*[x * 1.25 for x in lin(tones[1] if tones else "#ffd9b0" if warm else "#fff0dc")], 1)
     link(mix.outputs[2], bg.inputs[0])
     bg.inputs[1].default_value = sky
     L = bpy.data.lights.new("sun", "SUN")

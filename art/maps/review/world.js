@@ -10,11 +10,15 @@ const COLOURS = {
   'paint:red': '#c9483c', 'paint:yellow': '#e0a93a', 'paint:blue': '#3f73b8', 'paint:green': '#5d8a5a', glass: '#cfe3ea',
   sand: '#dcc190', planks: '#a8957c', timber: '#7d634a', hull: '#8d5a3b', shingle: '#8b7763', rope: '#cba56c', ice: '#bfe0ea', 'canvas:cream': '#ead9b5',
   'tile:black': '#2b2523', 'tile:mint': '#cdd6b8', 'plaster:mint': '#c3ccb0', 'plaster:white': '#dcdacd', oak: '#b08d47', cherry: '#9a4d20', 'wood:pink': '#b58670', 'wood:bread': '#c98a44', steel: '#b9c0c2', 'steel:dark': '#4a4846', 'steel:wire': '#a9d5dc',
+  'timber:white': '#e2dccb', 'timber:plum': '#8a6474', 'timber:pale': '#d9c39a', 'timber:log': '#99663c', 'timber:grey': '#a7a196', 'timber:red': '#b04430', 'planks:walk': '#bfae97', 'planks:fence': '#b98d5e', hay: '#d9b04c', bark: '#7a573c',
+  'wood:floor': '#b98a5a', 'wood:roof': '#9c9186', 'wood:trim': '#cbb99c', 'wood:bare': '#c49a66', 'wood:bark': '#7a573c', 'earth:floor': '#c1874f', 'earth:street': '#d39b5e', 'stone:red': '#bd6240', 'stone:ore': '#c98a3c', 'iron:bars': '#55545c', 'steel:tank': '#b3a89c',
+  'paint:sign': '#e9d9ad', 'paint:pole': '#c9483c', 'paint:bone': '#efe6d2',
   card: '#b58a5a', 'card:grove': '#3f7a45', 'card:nib': '#2f9a4a', 'card:wash': '#c3271f', 'card:frost': '#8fd0dc', 'card:match': '#e0a93a', 'enamel:white': '#e9e6db', 'enamel:red': '#b32a20', 'glass:jam': '#8d1526', cork: '#c0935a', paper: '#e6e0d0',
 };
 const FLOORS = ['lower', 'ground', 'upper', 'roof'];     // From the bottom up. What stands around the map is 'around'.
 
 const lin = (hex) => new THREE.Color(hex);
+const screen = (hex) => new THREE.Vector3(...[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255));  // As it stands on the screen.
 
 // Soft corners and a little life in every block: darker towards the foot, and no two quite the same.
 function shade(geometry, piece, colour, under = '#d8bf9c') {
@@ -65,25 +69,26 @@ function merge(list) {
   return out;
 }
 
-// `sea` is the height of the water around the map, or null where there is only a street far below.
-function sky(scene, sea) {
+// `sea` is the height of the water around the map, or null where there is only a street far below. `colours` can give
+// a map its own sky, from the horizon up, and `land` the height and the colour of what lies around it.
+function sky(scene, sea, { colours = ['#e3cca8', '#80a8d6', '#4d7abd'], land: [level, soil] = [-9, '#b9a88e'] } = {}) {
   const dome = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false,
+    side: THREE.BackSide, depthWrite: false, uniforms: { low: { value: screen(colours[0]) }, middle: { value: screen(colours[1]) }, high: { value: screen(colours[2]) } },
     vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec3 d; void main(){ float h = normalize(d).y;
-      vec3 c = mix(vec3(0.89,0.80,0.66), vec3(0.50,0.66,0.84), smoothstep(0.0, 0.35, h)); c = mix(c, vec3(0.30,0.48,0.74), smoothstep(0.3, 1.0, h));
-      gl_FragColor = vec4(h < 0.0 ? vec3(0.89,0.80,0.66) : c, 1.0); }`,
+    fragmentShader: `varying vec3 d; uniform vec3 low, middle, high; void main(){ float h = normalize(d).y;
+      vec3 c = mix(low, middle, smoothstep(0.0, 0.35, h)); c = mix(c, high, smoothstep(0.3, 1.0, h));
+      gl_FragColor = vec4(h < 0.0 ? low : c, 1.0); }`,
   }));
   scene.add(dome);
-  const land = new THREE.Mesh(new THREE.PlaneGeometry(800, 800).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial(sea !== null ? { color: '#7fa3a8', roughness: 0.35 } : { color: '#b9a88e', roughness: 1 }));
-  land.position.set(0, sea ?? -9, 0);
+  const land = new THREE.Mesh(new THREE.PlaneGeometry(800, 800).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial(sea !== null ? { color: '#7fa3a8', roughness: 0.35 } : { color: soil, roughness: 1 }));
+  land.position.set(0, sea ?? level, 0);
   scene.add(land);
 }
 
 export async function build(map, propsUrl, { sea = null } = {}) {
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog('#e3cdac', 120, 420);
-  sky(scene, sea);
+  scene.fog = new THREE.Fog(map.open.colours?.[0] || '#e3cdac', 120, 420);
+  sky(scene, sea, map.open);
   const floors = {};
   for (const f of [...FLOORS, 'around']) scene.add((floors[f] = new THREE.Group()));
 

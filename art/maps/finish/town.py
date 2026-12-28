@@ -5,7 +5,7 @@ import numpy as np
 
 import parts as P
 import town_sheets as signs
-from builder import CORNER, FACE, Finish, _middle, bounds_any, boxed_in, outer_corners
+from builder import CORNER, FACE, Finish, _middle, bounds_any, boxed_in
 from gulch import (ADIT, ASSAY, ASSAY_UP, BANK, BANK_DOWN, BARBER, BARN, CEIL, E, FL, GROCER, GROCER_UP, HATCH, HAY_DROP, HOTEL, HOTEL_CELLAR, HOTEL_DOWN, HOTEL_UP, HOUSE, LOW, MINE, N, S, SALOON, SALOON_CELLAR, SALOON_DOWN, SALOON_UP, SHERIFF, SLAB,
                    STABLE, STABLE_UP, STORE, TOP, TUNNELS, UNDERTAKER, UNDERTAKER_UP, UP, VAULT, W, inner)
 from house import UPWARDS, Corners, board, books_in, post, rug, sides, turned, wall_place, wooden_rail, workbench
@@ -109,11 +109,14 @@ def trimmings(f):
     k = f.maker("corners")
     for name, (rect, up, wall, _, trim) in [*HOUSES.items(), ("Barn", (BARN, True, "barnwood:red", "", "white"))]:
         mine = lambda c, name=name, wall=wall: c[7] == wall and owner(c[8], None) == name and not indoors(c)
-        runs = [r for r in f.surface.runs(mine) if r[4] - r[3] > .1]
-        for x, z, sx, sz, low, high in outer_corners(runs):
-            with k.placed((x, low, z), CORNER[sx, sz]):
-                k.block((.20, high - low, .20), (-.07, (high - low) / 2, -.07), trim, .014, grain="y", skip="-y")
         top = 6.4 if name == "Barn" else TOP if up else UP
+        for sx, x in ((-1, rect[0]), (1, rect[2])):
+            for sz, z in ((-1, rect[1]), (1, rect[3])):
+                near = [(x - sx * .1, z + sz * .1), (x + sx * .1, z - sz * .1), (x + sx * .1, z + sz * .1)]
+                if any(r[0] < a < r[2] and r[1] < b < r[3] for a, b in near for r in [h[0] for h in HOUSES.values()] + [BARN]) or not (W < x + sx * .1 < E and N < z + sz * .1 < S):
+                    continue
+                with k.placed((x, 0, z), CORNER[sx, sz]):
+                    k.block((.20, top, .20), (-.07, top / 2, -.07), trim, .014, grain="y", skip="-y")
         clad(f, f"foot {name}", mine, 0, .22, "tar" if trim != "tar" else "wet", .035)
         clad(f, f"eaves {name}", mine, top - .22, top, trim, .06, over=.05)
         if up and name not in ("Barn", "Stable"):
@@ -1115,10 +1118,10 @@ def beyond(f):
     far, near = 420, 26
     for x0, x1, z0, z1 in ((-far, W - .5, -far, far), (E + .5, far, -far, far), (W - .5, E + .5, -far, N - .5), (W - .5, E + .5, S + .5, far)):
         k.quad((x0, -.02, z1), (x1, -.02, z1), (x1, -.02, z0), (x0, -.02, z0), "far:desert")
-    for i in range(20):                                                  # Mesas all round, larger where the evening sun lies on them.
-        a = TAU * i / 20 + q.uniform(-.08, .08)
-        r, high = q.uniform(150, 300), q.uniform(24, 62) * (1.25 if math.cos(a - 4.4) > .2 else .8)
-        mesa(k, math.cos(a) * r, math.sin(a) * r, q.uniform(24, 60), q.uniform(18, 34), high, i)
+    for i in range(17):                                                  # Mesas all round, some near and some far.
+        a = TAU * i / 17 + q.uniform(-.08, .08)
+        r = q.uniform(170, 330)
+        mesa(k, math.cos(a) * r, math.sin(a) * r, q.uniform(44, 120), q.uniform(36, 60), r * q.uniform(.13, .24), i)
     for i in range(70):
         a, r = q.uniform(0, TAU), q.uniform(38, 130)
         x, z = math.cos(a) * r, math.sin(a) * r
@@ -1143,24 +1146,28 @@ def beyond(f):
 
 
 def mesa(k, x, z, w, d, high, seed):
+    """A table of rock: a skirt of rubble, then steep walls broken by ledges. Every layer has the same outline, a little smaller."""
     r, base = np.random.default_rng(seed + 90), 0
-    n = 26
+    n = 44
     a = np.linspace(0, TAU, n + 1)
     turn = r.uniform(0, math.pi)
-    for i, part in enumerate((.36, .30, .20, .14)):
-        hh, m = high * part, 1.0 - .085 * i
-        foot = 1.65 if i == 0 else 1.10
-        j = r.uniform(.84, 1.08, n)
-        rough = np.append(j, j[0])
-        sq = 1 / np.maximum(np.abs(np.cos(a)), np.abs(np.sin(a))) ** .72
+    outline = 1 + sum(r.uniform(.03, .10) / i ** .5 * np.sin(i * a + r.uniform(0, TAU)) for i in (2, 3, 5, 7, 11))
+    square = 1 / np.maximum(np.abs(np.cos(a)), np.abs(np.sin(a))) ** .6
 
-        def ring(e, y):
-            u, v = w / 2 * e * rough * sq * np.cos(a), -d / 2 * e * rough * sq * np.sin(a)
-            return np.stack([x + u * math.cos(turn) - v * math.sin(turn), 0 * a + y, z + u * math.sin(turn) + v * math.cos(turn)], 1)
-        G = [ring(m * foot, base), ring(m, base + hh), ring(0, base + hh)]
-        for lo, hi in zip(G, G[1:]):
-            k.grid([lo, hi], ("far:mesa", "far:mesa light")[i % 2], np.zeros((2, n + 1, 2)), closed_u=True)
-        base += hh
+    def ring(e, y, rough=0.0):
+        j = r.uniform(-rough, rough, n)
+        q = e * outline * square * (1 + np.append(j, j[0]))
+        u, v = w / 2 * q * np.cos(a), -d / 2 * q * np.sin(a)
+        return np.stack([x + u * math.cos(turn) - v * math.sin(turn), 0 * a + y, z + u * math.sin(turn) + v * math.cos(turn)], 1)
+    layers = [(.34, 1.42, 1.06, "far:cliff light"), (.30, 1.0, .985, "far:cliff"), (.07, .97, .955, "far:cliff light"), (.20, .93, .915, "far:cliff"), (.09, .90, .87, "far:cliff light")]
+    last = None
+    for share, foot, head, mat in layers:
+        lo, hi = ring(foot, base, .02), ring(head, base + high * share, .012)
+        if last is not None:
+            k.grid([last, lo], "far:cliff light", np.zeros((2, n + 1, 2)), closed_u=True)
+        k.grid([lo, hi], mat, np.zeros((2, n + 1, 2)), closed_u=True, sharp=True)
+        base, last = base + high * share, hi
+    k.grid([last, ring(0, base)], "far:cliff light", np.zeros((2, n + 1, 2)), closed_u=True)
 
 
 def cactus(k, x, y, z, h):

@@ -706,7 +706,7 @@ def starts(m):
 
 
 def objects(m):
-    fill = m.scatter(7, 1.42, under_ramps=True)
+    fill = m.scatter(7, 1.98, under_ramps=True)
     small = (MID, SMALLER, TINY)
     m.floor = "ground"
     fill("Main street", (-14, 5.2, 24.4, 12), 0, 3.4)

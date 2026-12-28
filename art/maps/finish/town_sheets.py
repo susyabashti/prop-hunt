@@ -49,8 +49,8 @@ def clapboard(s):
     u = 1 - u                                                            # 0 at the lower edge of a board, 1 where the next lies over it.
     fine, wide, line = grain(s, False)
     old = s.noise(.30, 1.1, (.35, 1))
-    worn = ease(.60, .66, old * .72 + fine * .26 + ease(.16, .0, u) * .12 + ease(.05, .0, end) * .22)
-    rim = ease(.54, .60, old * .72 + fine * .26 + ease(.16, .0, u) * .12 + ease(.05, .0, end) * .22) - worn
+    worn = ease(.65, .71, old * .72 + fine * .26 + ease(.16, .0, u) * .12 + ease(.05, .0, end) * .22)
+    rim = ease(.59, .65, old * .72 + fine * .26 + ease(.16, .0, u) * .12 + ease(.05, .0, end) * .22) - worn
     c = mix("#cfcabd", "#efebdf", .25 + .4 * tone + .3 * fine)
     c = mix(c, "#a99f8c", line * .16)
     c = mix(c, "#fffdf2", rim * .5)

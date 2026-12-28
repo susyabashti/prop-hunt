@@ -1,0 +1,371 @@
+{
+ "page": {
+  "title": "Redrock Gulch layout",
+  "about": "a Wild West town at sundown with a saloon, a bank, a sheriff, flat roofs to run across, cellars and an old mine",
+  "heading": "Redrock Gulch",
+  "intro": "A tribute to de_westwood, in plain blocks to walk through. Early pictures of the look are below.",
+  "galleryHeading": "Early pictures",
+  "galleryLead": "Quick studies to agree on mood and place. The finished map gets more detail and wear. Everything here is drawn and modelled by us.",
+  "routesHeading": "Five ways to get away",
+  "routesLead": "Pick one to see it run through the model. All of them can be walked, so nobody needs a ladder, and Hunters can follow everywhere.",
+  "levelsHeading": "Three levels, joined by stairs and planks",
+  "levelsLead": "The landmarks stand where you remember them from de_westwood: the sheriff on the corner with the gallows in front, the saloon and the white house up one street, the bank and the log house along the other, the long stable balcony inside the bend, and the skull gate at the end.",
+  "lookHeading": "19 new things to hide as",
+  "lookAlt": "The nineteen Wild West objects in rows by size, from hay bale and ore cart to horseshoe and poker chips",
+  "lookLead": "Large: hay bale, ore cart, iron safe, saddle on a stand, dynamite crate, rocking chair. Medium: potted cactus, washtub, milk can, flour sack, cash register, banjo. Tiny: cowboy hat, cowboy boot, brown bottle, coffee pot, horseshoe, gold nugget, poker chips. These are finished and ready for the game.",
+  "questions": [
+   "Is it de_westwood enough at first sight, or is a landmark missing?",
+   "Do you like the pink evening sky? The other maps have the blue one, and this one would be a nod to the original.",
+   "Would you add or drop any of the 19 objects?"
+  ]
+ },
+ "gallery": [
+  {
+   "img": "main-street",
+   "alt": "View from the sheriff's roof: gallows with a flour sack below, the saloon on the left, the stable with its long yellow balcony on the right and red cliffs under a pink sky",
+   "says": "From the sheriff's roof, the view everybody remembers"
+  },
+  {
+   "img": "saloon-front",
+   "alt": "The saloon with red shutters and a gold lettered sign, then the blue barber and the white house",
+   "says": "The saloon, the barber and the white house"
+  },
+  {
+   "img": "hotel",
+   "alt": "The pink hotel with teal trim, the general store, the water tower and the gate with a skull",
+   "says": "Hotel, general store, water tower and skull gate"
+  },
+  {
+   "img": "stable",
+   "alt": "The grey stable with red barn doors and a long yellow balcony, and a covered wagon beside a purple house",
+   "says": "The stable and its long balcony"
+  },
+  {
+   "img": "saloon",
+   "alt": "Inside the saloon: a red bar with bottles and a mirror, card tables with green felt and flowered wallpaper",
+   "says": "Inside the saloon"
+  },
+  {
+   "img": "mine",
+   "alt": "Red rock with a timbered mine entrance and rails coming out of it",
+   "says": "The way into the old mine"
+  }
+ ],
+ "open": {
+  "view": "all",
+  "button": "Whole town",
+  "sea": null,
+  "land": [
+   -3.6,
+   "#a9694a"
+  ],
+  "colours": [
+   "#f6c3a2",
+   "#dd9fb2",
+   "#7f86c6"
+  ],
+  "walkFrom": [
+   -14.6,
+   0,
+   9.0
+  ],
+  "walkYaw": 60,
+  "walkLight": 1.15,
+  "light": 1.1,
+  "under": "#c9a77c",
+  "heights": [
+   -0.6,
+   3.0
+  ],
+  "cameras": {
+   "all": {
+    "at": [
+     -2,
+     -4,
+     5
+    ],
+    "from": [
+     -33,
+     46,
+     52
+    ]
+   },
+   "upper": {
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "from": [
+     -26,
+     50,
+     40
+    ]
+   },
+   "ground": {
+    "at": [
+     0,
+     -1,
+     0
+    ],
+    "from": [
+     -14,
+     58,
+     36
+    ]
+   },
+   "lower": {
+    "at": [
+     0,
+     -3,
+     1
+    ],
+    "from": [
+     0,
+     56,
+     36
+    ]
+   }
+  }
+ },
+ "levels": [
+  {
+   "floor": "upper",
+   "button": "Roofs",
+   "name": "Roofs, lofts and balconies",
+   "says": "Players love the roofs of de_westwood, so you can run across half the town up here. Planks, doors and balconies join the houses, and false fronts hide you from the street."
+  },
+  {
+   "floor": "ground",
+   "button": "Street",
+   "name": "Streets and houses",
+   "says": "One street round a corner, with twelve houses to walk into. Behind them lie a graveyard, a corral, a wagon yard and narrow alleys. Every house has at least two ways out."
+  },
+  {
+   "floor": "lower",
+   "button": "Below",
+   "name": "Cellars and the old mine",
+   "says": "Three cellars and a robbers' tunnel join the sheriff's cell, the bank vault, the saloon, the hotel and the mine."
+  }
+ ],
+ "routes": [
+  {
+   "name": "The jailbreak",
+   "says": "Through the hole in the cell floor, along the robbers' tunnel and up into the bank.",
+   "via": [
+    [
+     -14.4,
+     0,
+     13
+    ],
+    [
+     -19,
+     0.2,
+     12
+    ],
+    [
+     -22.5,
+     -3,
+     15.5
+    ],
+    [
+     -9,
+     -3,
+     16
+    ],
+    [
+     -8,
+     0.2,
+     16.4
+    ],
+    [
+     -9,
+     0,
+     11
+    ]
+   ]
+  },
+  {
+   "name": "Over the roofs",
+   "says": "Up beside the jail, through the saloon's rooms and over the plank to the white house.",
+   "via": [
+    [
+     -14,
+     0,
+     6.2
+    ],
+    [
+     -22.6,
+     3.4,
+     6.2
+    ],
+    [
+     -22.6,
+     3.4,
+     0
+    ],
+    [
+     -20.4,
+     3.4,
+     -7.6
+    ],
+    [
+     -20,
+     3.4,
+     -16.4
+    ],
+    [
+     -19.4,
+     0.2,
+     -16
+    ],
+    [
+     -18.6,
+     0,
+     -20.8
+    ]
+   ]
+  },
+  {
+   "name": "The long balcony",
+   "says": "Up through the hayloft, round the corner and out by the barn.",
+   "via": [
+    [
+     -2,
+     0,
+     6
+    ],
+    [
+     -1,
+     0,
+     -1
+    ],
+    [
+     1,
+     3.4,
+     0
+    ],
+    [
+     -6.8,
+     3.4,
+     1
+    ],
+    [
+     -6.8,
+     3.4,
+     -8
+    ],
+    [
+     -2.4,
+     3.4,
+     -10.6
+    ],
+    [
+     0,
+     3.4,
+     -16.6
+    ],
+    [
+     -1.6,
+     0,
+     -19.6
+    ],
+    [
+     -8,
+     0,
+     -18
+    ]
+   ]
+  },
+  {
+   "name": "Through the old mine",
+   "says": "Down the hotel's cellar, past the ore and out into the daylight behind the hotel.",
+   "via": [
+    [
+     9.2,
+     0,
+     8
+    ],
+    [
+     9,
+     0.2,
+     1
+    ],
+    [
+     9,
+     -3,
+     -1
+    ],
+    [
+     12.4,
+     -3,
+     -16
+    ],
+    [
+     22.2,
+     0,
+     -8.6
+    ],
+    [
+     17,
+     0,
+     -9
+    ]
+   ]
+  },
+  {
+   "name": "Bank to grocer",
+   "says": "From the vault's roof through the log house and over a plank into the loft, all without touching the street.",
+   "via": [
+    [
+     -19,
+     3.4,
+     12
+    ],
+    [
+     -8.6,
+     3.4,
+     18
+    ],
+    [
+     -1,
+     3.4,
+     17
+    ],
+    [
+     12,
+     3.4,
+     17
+    ],
+    [
+     12,
+     0.2,
+     17
+    ],
+    [
+     20,
+     0,
+     16
+    ]
+   ]
+  }
+ ],
+ "facts": [
+  [
+   "12 houses",
+   "Saloon, barber, white house, sheriff, bank, log house, grocer, stable, dark house, barn, hotel and general store."
+  ],
+  [
+   "50 × 45 m",
+   "About eight seconds to sprint from fence to fence. The longest view is 53 metres."
+  ],
+  [
+   "250 objects",
+   "About that many each round, mixed up every time, as on the other maps."
+  ],
+  [
+   "50 minutes",
+   "That long Props ran through it in the game's own check. Nobody fell out, and nobody could hide where a Hunter can't see them."
+  ]
+ ]
+}
