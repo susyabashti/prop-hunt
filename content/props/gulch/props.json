@@ -2,11 +2,11 @@
  "map": "gulch",
  "props": [
   {
-   "id": "hay-bale",
-   "name": "Bale of hay",
+   "id": "straw-bale",
+   "name": "Bale of straw",
    "tier": 1,
    "hp": 165,
-   "model": "hay-bale.glb",
+   "model": "straw-bale.glb",
    "sizeMetres": {
     "width": 1.476,
     "depth": 0.872,

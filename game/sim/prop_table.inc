@@ -76,7 +76,7 @@
 {"egg", "Brown egg", MapId::kKitchen, 3, 50, SolidShape::Kind::kCapsule, {0.580f, 0.403f, 0.413f}, Material::kCeramic},
 {"cheese-wedge", "Wedge of cheese", MapId::kKitchen, 3, 70, SolidShape::Kind::kBox, {0.604f, 0.293f, 0.476f}, Material::kFabric},
 {"walnut", "Walnut", MapId::kKitchen, 3, 60, SolidShape::Kind::kCapsule, {0.428f, 0.325f, 0.321f}, Material::kWood},
-{"hay-bale", "Bale of hay", MapId::kGulch, 1, 165, SolidShape::Kind::kBox, {1.476f, 0.925f, 0.872f}, Material::kFabric},
+{"straw-bale", "Bale of straw", MapId::kGulch, 1, 165, SolidShape::Kind::kBox, {1.476f, 0.925f, 0.872f}, Material::kFabric},
 {"ore-cart", "Ore cart", MapId::kGulch, 1, 185, SolidShape::Kind::kBox, {1.726f, 1.171f, 1.083f}, Material::kMetal},
 {"iron-safe", "Iron safe", MapId::kGulch, 1, 190, SolidShape::Kind::kBox, {0.990f, 1.210f, 0.944f}, Material::kMetal},
 {"saddle-stand", "Saddle on a stand", MapId::kGulch, 1, 160, SolidShape::Kind::kBox, {0.960f, 1.311f, 0.825f}, Material::kFabric},

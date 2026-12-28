@@ -186,7 +186,7 @@ decoy or loose object ever gets one.
 
 ## Maps
 
-A map is a folder in `content/maps/`: `village`, `workshop`, `harbor` or `kitchen`.
+A map is a folder in `content/maps/`: `village`, `workshop`, `harbor`, `kitchen` or `gulch`.
 
 - **`map.glb`** holds everything players cannot move, in pieces of 8 metres or less, so the game can skip what is
   out of view. Pieces that look the same should share one mesh. It has no bones, no expressions and no collision
@@ -208,6 +208,7 @@ A map is a folder in `content/maps/`: `village`, `workshop`, `harbor` or `kitche
 | `bounds` | `lo` and `hi`. Everything happens inside this box |
 | `sunHeading` | Clockwise from north |
 | `huntSeconds` | Optional: how long a hunt lasts here. Without it the rules say, which is 210 |
+| `sky` | Optional: colours of its own for the sky as the screen shows them, `top`, `low` and `haze` (at the horizon). Without it, the blue sky that the maps share |
 | `solids` | What players bump into: `shape` (`box`, `cylinder` or `capsule`), `size`, `at` (the centre of its base), `turn`, `material`, and `seeThrough` for railings, glass and anything not drawn |
 | `lamps` | Up to 32: `at`, `radius`, `colour` such as `#ffb45e`, `strength` (1 is a wall lantern), `flicker` |
 | `spots` | Where loose objects may stand: `at`, `yaw`, and `tiers`, such as `[1, 2]` for large and medium |

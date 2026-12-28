@@ -64,6 +64,7 @@ class Layout:
     places: list = field(default_factory=list)     # Named places, for people and for the bots' report.
     floor: str = "ground"                          # The storey that new pieces belong to.
     area: str = ""
+    sky: dict | None = None                        # Colours of its own for the sky: top, low and haze.
     hunt_seconds: float = 0                        # How long a hunt lasts on a map that needs more time than others.
 
     # ---------------------------------------------------------------- shapes
@@ -312,7 +313,7 @@ class Layout:
     def game(self):
         """What the game loads. Everything about looks is left to the model beside it."""
         keep = ("shape", "size", "at", "turn", "material", "seeThrough")
-        return dict(format=1, id=self.id, name=self.name, bounds=dict(lo=r3(self.lo), hi=r3(self.hi)), sunHeading=self.sun_heading, **(dict(huntSeconds=self.hunt_seconds) if self.hunt_seconds else {}),
+        return dict(format=1, id=self.id, name=self.name, bounds=dict(lo=r3(self.lo), hi=r3(self.hi)), sunHeading=self.sun_heading, **(dict(huntSeconds=self.hunt_seconds) if self.hunt_seconds else {}), **(dict(sky=self.sky) if self.sky else {}),
                     solids=[{k: s[k] for k in keep if k in s and not (k == "turn" and s[k] == [0, 0, 0, 1])} for s in self.solids],
                     spots=[{k: s[k] for k in ("at", "tiers", "yaw")} for s in self.spots],
                     spawns=dict(hunters=self.hunters, props=self.props), zones=self.zones, sounds=self.sounds,

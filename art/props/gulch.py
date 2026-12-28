@@ -47,7 +47,7 @@ def loop(x, y):
 # ================================================================== large
 
 
-@prop(MAP, 1, "hay-bale", "Bale of hay", 165,
+@prop(MAP, 1, "straw-bale", "Bale of straw", 165,
       "Golden straw pressed into a block and tied with two cords, with loose stalks all over.",
       "They stand in every yard. Two side by side look like they belong together.", "box", "fabric", yaw=30, pitch=20)
 def hay_bale():

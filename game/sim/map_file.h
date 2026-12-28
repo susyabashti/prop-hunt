@@ -1,6 +1,7 @@
 // Reads a map's map.json: everything about a place that is not its shapes. The match server reads only
 // this. docs/architecture/content-pipeline.md describes the file.
 #pragma once
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -32,9 +33,15 @@ struct MapSound {
     float3 at;
 };
 
+// The colours of the sky as they reach the screen: overhead, low down, and at the horizon.
+struct MapSky {
+    float3 top, low, haze;
+};
+
 struct MapFile {
     Map rules;
     float sun_heading = 157;         // Degrees, clockwise from north (-Z) seen from above.
+    std::optional<MapSky> sky;       // Without one, the blue sky that the maps share.
     std::vector<MapLamp> lamps;
     float3 reflection_at;            // Where the picture that shiny things reflect is taken. The middle of the map, unless the file says.
     float3 reflection_lo, reflection_hi;  // The open space around it.

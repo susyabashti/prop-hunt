@@ -51,7 +51,7 @@ HAY_DROP = (-3.6, -1.6, -1.6, .4)              # Where hay is thrown down from t
 
 
 def build():
-    m = Layout("gulch", "Redrock Gulch", (W - .5, LOW, N - .5), (E + .5, 9.0, S + .5), sun_heading=222, hunt_seconds=250)  # Twelve houses take longer to search.
+    m = Layout("gulch", "Redrock Gulch", (W - .5, LOW, N - .5), (E + .5, 9.0, S + .5), sun_heading=222, hunt_seconds=250, sky=dict(top="#5a78bd", low="#b08ec0", haze="#ffb3a0"))  # Twelve houses take longer to search.
     below(m)
     street(m)
     sheriff(m)

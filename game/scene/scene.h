@@ -1,6 +1,7 @@
 // What is in the world, in a form any renderer can draw.
 #pragma once
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -115,6 +116,7 @@ struct Scene {
     uint32_t bent_vertices = 0;       // How many vertices all of those make together.
     Daylight daylight;
     float sun_heading = 157.f;        // Degrees, clockwise from north (-Z) seen from above.
+    std::optional<SkyColours> sky;    // Instead of the look's own.
     Aabb bounds;                      // The part of the world that gets bounce light.
     float light_spacing = 0.5f;       // Metres between stored light points.
     float3 reflection_centre;
