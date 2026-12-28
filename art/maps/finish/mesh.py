@@ -122,6 +122,8 @@ def unit(v):
 class Maker:
     """Makes parts of one mesh, with its own repeatable random numbers."""
 
+    fine = 0.0  # Edges rounded by less than this stay sharp, which saves three quarters of a box.
+
     def __init__(self, seed=0):
         self.mesh = Mesh()
         self.r = np.random.default_rng(abs(hash_text(str(seed))) % 2**32)
@@ -181,6 +183,8 @@ class Maker:
         """
         size = np.asarray(size, "f8")
         b = min(bevel, size.min() * .45)
+        sharp = b < self.fine
+        b *= not sharp
         h = size / 2
         grain = int(np.argmax(size)) if grain is None else "xyz".index(grain)
         corner = {}
@@ -223,7 +227,7 @@ class Maker:
                 T += [[count, count + 1, count + 2], [count, count + 2, count + 3]] if np.dot(np.cross(u, v), n) > 0 else [[count, count + 2, count + 1], [count, count + 3, count + 2]]
                 count += 4
         # Rounded edges: a strip between two faces, whose normals turn from one to the other.
-        for along in range(3):
+        for along in range(0 if sharp else 3):
             a, c = [i for i in range(3) if i != along]
             for sa in (-1, 1):
                 for sc in (-1, 1):
@@ -242,7 +246,7 @@ class Maker:
                     out = np.cross(q[1] - q[0], q[3] - q[0])
                     T += [[count, count + 1, count + 2], [count, count + 2, count + 3]] if np.dot(out, na + nc) > 0 else [[count, count + 2, count + 1], [count, count + 3, count + 2]]
                     count += 4
-        for k in corner:
+        for k in () if sharp else corner:
             names = ["-+"[k[i] > 0] + "xyz"[i] for i in range(3)]
             if any(n in skip for n in names):
                 continue

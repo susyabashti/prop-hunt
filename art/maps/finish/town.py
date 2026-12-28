@@ -84,6 +84,7 @@ def indoors(cell):
 
 def build(layout):
     f = Finish(layout, ROOMS, {})
+    f.fine = .0105  # Twelve houses of boards are a great many boxes.
     f.surfaces(look, covers=lambda s: "loosely" if s.get("part") == "step" else s.get("part") not in NOT_WALLS)
     f.steps(lambda s: ("honey", "hewn") if f.room_at((s["at"][0], s["at"][1] + s["size"][1] + .05, s["at"][2])) else ("driftwood", "tar"))
     railings(f)
@@ -632,14 +633,14 @@ def hay(k, w, h, d, s):
     n, m = max(6, round(w / .16)), max(6, round(d / .16))
     u, v = np.meshgrid(np.linspace(-1, 1, n + 1), np.linspace(-1, 1, m + 1))
     edge = np.clip((1 - np.maximum(np.abs(u), np.abs(v))) * 5, 0, 1) ** .45
-    y = h * edge * (.90 + .10 * np.cos(u * 2.4) * np.cos(v * 2)) + .035 * np.sin(u * 17 + v * 5) * np.sin(v * 13) * edge
+    y = h * edge * (.90 + .10 * np.cos(u * 2.4) * np.cos(v * 2)) + (.05 * np.sin(u * 17 + v * 5) * np.sin(v * 13) + k.r.uniform(-.045, .045, u.shape)) * edge
     k.grid(np.stack([u * w / 2 * (1.02 - .06 * edge), y, v * d / 2 * (1.02 - .06 * edge)], -1), "straw", np.stack([u, v], -1), flip=True)
-    for _ in range(int(70 * w * d) + 40):
+    for _ in range(int(110 * w * d) + 70):
         a, b = k.r.uniform(-.96, .96, 2)
         e = min(1, (1 - max(abs(a), abs(b))) * 5) ** .45
         p = np.array([a * w / 2, h * e * .96, b * d / 2])
-        q = k.r.normal(0, .12, 3) * (1, .5, 1)
-        k.tube([p - q, p + q + (0, .02, 0)], .006, "straw", 3)
+        q = k.r.normal(0, .15, 3) * (1, .5, 1)
+        k.tube([p - q, p + q + (0, .02, 0)], .009, ("straw", "sun", "honey", "straw")[k.r.integers(0, 4)], 3)
 
 
 def bath(k, w, h, d, s):

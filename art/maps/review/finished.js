@@ -56,16 +56,18 @@ function dimmed(material) {
 }
 
 function sky() {
+  // The colours of the sky: at the horizon, low down, overhead, and its clouds.
+  const [haze, low, top, cloud] = (map.sky ?? [[0.89, 0.8, 0.66], [0.5, 0.68, 0.88], [0.22, 0.42, 0.76], [1, 0.96, 0.89]]).map((c) => `vec3(${c.map((v) => v.toFixed(3))})`);
   const dome = new THREE.Mesh(new THREE.SphereGeometry(700, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
     vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `varying vec3 d;
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); vec4 h = fract(sin(vec4(dot(i,vec2(127.1,311.7)),dot(i+vec2(1,0),vec2(127.1,311.7)),dot(i+vec2(0,1),vec2(127.1,311.7)),dot(i+vec2(1,1),vec2(127.1,311.7))))*43758.5453); return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y); }
       void main(){ vec3 v = normalize(d); float h = v.y;
-      vec3 c = mix(vec3(0.89,0.80,0.66), vec3(0.50,0.68,0.88), smoothstep(0.0, 0.28, h)); c = mix(c, vec3(0.22,0.42,0.76), smoothstep(0.22, 1.0, h));
+      vec3 c = mix(${haze}, ${low}, smoothstep(0.0, 0.28, h)); c = mix(c, ${top}, smoothstep(0.22, 1.0, h));
       vec2 p = v.xz / max(h + 0.12, 0.05) * 1.3; float k = n(p) * 0.5 + n(p * 2.1) * 0.27 + n(p * 4.3) * 0.15 + n(p * 9.0) * 0.08;
-      c = mix(c, vec3(1.0, 0.96, 0.89), smoothstep(0.52, 0.72, k) * smoothstep(0.03, 0.2, h) * 0.85);
-      gl_FragColor = vec4(h < 0.0 ? vec3(0.89,0.80,0.66) : c, 1.0); }`,
+      c = mix(c, ${cloud}, smoothstep(0.52, 0.72, k) * smoothstep(0.03, 0.2, h) * 0.85);
+      gl_FragColor = vec4(h < 0.0 ? ${haze} : c, 1.0); }`,
   }));
   dome.renderOrder = -1;
   scene.add(dome);
@@ -78,7 +80,7 @@ function sky() {
 
 async function build() {
   renderer.toneMappingExposure = map.exposure ?? 0.95;
-  scene.fog = new THREE.Fog('#dfcdb2', 60, 620);
+  scene.fog = new THREE.Fog(map.fog ?? '#dfcdb2', 60, 620);
   rooms.value = map.rooms.flatMap((r) => [new THREE.Vector4(r[0], r[4], r[1], r[6] ?? 0.22), new THREE.Vector4(r[2], r[5], r[3], 0)]);
   sky();
   const sun = new THREE.DirectionalLight('#ffdcb8', 3.9);

@@ -260,7 +260,7 @@ def signs(out):
     a = a * (1 + (up(fine) - .5) * .16)
     a = a + (np.array([.56, .44, .32]) * (1 + (up(fine) - .5) * .5) - a) * up(worn) * .62
     s.save(out, "signs", np.zeros((2048, 2048, 3)), (fine - .5) * .004 - worn * .003, .55 + .3 * worn)
-    Image.fromarray((np.clip(a, 0, 1) * 255).astype("u1")).save(f"{out}/signs-colour.webp", quality=88, method=5)
+    Image.fromarray((np.clip(a, 0, 1) * 255).astype("u1")).save(f"{out}/signs-colour.webp", quality=80, method=5)
 
 
 SHEETS = dict(clapboard=(4, clapboard), barnwood=(4, barnwood), dirt=(8, dirt), redrock=(8, redrock), canvas=(2, canvas, 1024))
@@ -272,6 +272,9 @@ def make(name, out):
     metres, draw, *dots = SHEETS[name]
     s = Sheet(name, metres, *dots)
     s.save(out, name, *draw(s))
+    if name in ("dirt", "redrock"):  # Grains of sand all over: twice the size of other sheets, for nothing anybody would see.
+        bumps = f"{out}/{name}-normal.webp"
+        Image.open(bumps).save(bumps, quality=76, method=5)
 
 
 if __name__ == "__main__":

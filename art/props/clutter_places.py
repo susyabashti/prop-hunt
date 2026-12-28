@@ -94,6 +94,27 @@ GROUPS = {
         (-9.0, 3.4, -.1, .9, "gull-feather*2"), (8.4, 3.4, -5.8, 1.0, "cork*2"), (-18.4, 3.4, -3.6, .9, "gull-feather*2"),
         (-10.4, 3.4, -7.2, .8, "tin-mug*1 cork*1"),
     ],
+    "gulch": [
+        # the street: the grocer's apples, the farrier's pebbles, wind-blown leaves
+        (6.0, 0, 12.0, 1.2, "apple*4"), (12.0, 0, 11.6, 1.2, "apple*2 lemon*3"), (0, 0, 6.6, 1.3, "pebble*4"), (17.4, 0, 8.6, 1.3, "pebble*3 gold-leaf*2"),
+        (-14.4, 0, 6.4, 1.0, "gold-leaf*2 pebble*2"), (-13.4, 0, -2.2, 1.1, "gold-coin*2 pebble*2"), (-12.6, 0, -9.0, 1.1, "gold-leaf*3"),
+        # the saloon: mugs, corks and lost money
+        (-20.6, .2, .4, 1.2, "tin-mug*2 cork*3"), (-18.4, .2, -2.8, 1.0, "gold-coin*4"), (-18.0, .2, 3.2, 1.0, "tin-mug*1 gold-coin*2"), (-20.0, 3.4, -.4, 1.2, "tin-mug*1 cork*2"),
+        # the barber, the undertaker and the sheriff
+        (-20.0, .2, -7.4, 1.2, "button*3"), (-19.6, .2, -15.6, 1.2, "wood-shaving*6 pencil*1"), (-20.0, 3.4, -15.8, 1.2, "button*2"), (-19.4, .2, 12.0, 1.1, "tin-mug*1 pencil*1"),
+        (-18.6, 0, -20.6, 1.3, "gold-leaf*4 vine-leaf*2"),
+        # the bank, the assay office and the shops: somebody was in a hurry
+        (-7.0, .2, 17.4, 1.2, "gold-coin*6 gold-coin^3"), (.6, .2, 17.0, 1.2, "pebble*3 gold-coin*2 pencil*1"), (12.0, .2, 18.4, 1.4, "apple*3 lemon*2 button*1"), (17.4, .2, -.6, 1.0, "button*3 pencil*2"),
+        (12.4, 3.4, 17.8, 1.4, "apple*2 wood-shaving*2"), (1.0, 3.4, 17.6, 1.2, "tin-mug*1 pebble*2"),
+        # the stable, the barn, the dark house and the hotel
+        (-1.0, 0, -1.6, 1.4, "apple*3 wood-shaving*2"), (-1.0, 3.4, -1.6, 1.4, "apple*2"), (-1.4, 0, -18.0, 1.4, "wood-shaving*3 pebble*2"), (-2.6, .2, -10.4, 1.1, "marble*3 button*2"), (-2.6, 3.4, -10.6, 1.1, "toy-block*3 marble*1"),
+        (9.0, .2, -1.4, 1.2, "gold-coin*2 button*1"), (9.0, 3.4, -.6, 1.2, "pencil*1 button*2"),
+        # the yard and the rock
+        (12.0, 0, -9.4, 1.4, "pebble*4 wood-shaving*2"), (21.6, 0, -4.0, 1.2, "pebble*3"), (4.6, 0, -17.0, 1.0, "gold-leaf*2 pebble*2"),
+        # the cellars, the tunnel and the mine: what the miners dropped
+        (-20.0, -3, 2.0, 1.2, "cork*4 tin-mug*1"), (-18.0, -3, 13.6, 1.4, "gold-coin*2 pebble*2"), (-8.6, -3, 18.0, 1.2, "gold-coin*5 gold-coin^4"), (-2.0, -3, 9.6, 1.2, "pebble*3"),
+        (9.4, -3, -1.6, 1.2, "cork*2 lemon*1"), (14.0, -3, -16.6, 1.6, "pebble*5 tin-mug*1"), (17.8, -3, -18.0, 1.2, "pebble*3 gold-coin*1"),
+    ],
 }
 
 

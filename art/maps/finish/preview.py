@@ -64,6 +64,8 @@ VIEWS = {  # Eye, what it looks at, both in the map's own metres, and the lens i
         "graveyard": ((-13.0, 1.62, -12.0), (-21.0, 1.6, -21.5), 20), "mine": ((18.0, 1.62, -3.6), (22.4, 1.6, -13.0), 20), "in the mine": ((19.4, -1.4, -14.0), (10.0, -2.0, -19.0), 18), "tunnel": ((-14.0, -1.4, 15.4), (-21.6, -1.8, 15.4), 18),
         "saloon cellar": ((-17.2, -1.4, 3.6), (-23.8, -2.0, -3.0), 18), "hotel room": ((12.2, 5.0, 2.2), (6.4, 4.2, -4.6), 18), "roofs": ((-20.0, 5.0, 13.0), (4.0, 4.6, 6.0), 18), "yard": ((16.6, 1.62, -7.0), (6.0, 1.6, -16.0), 20), "post": ((-13.4, 1.62, 1.6), (-14.3, 1.7, 3.4), 40),
         "general store": ((19.2, 1.82, 1.8), (15.4, 1.3, -3.8), 18), "barn": ((2.2, 1.62, -15.2), (-5.4, 2.2, -21.4), 18), "barber": ((-16.8, 1.82, -5.2), (-24.0, 1.4, -9.8), 18), "undertaker": ((-16.8, 1.82, -13.0), (-24.0, 1.4, -17.6), 18),
+        "grocer": ((15.8, 1.82, 20.4), (8.6, 1.4, 16.6), 18), "assay": ((4.2, 1.82, 20.4), (-3.4, 1.4, 15.4), 18), "dark house": ((.2, 1.82, -12.2), (-5.0, 1.4, -8.6), 18), "lobby": ((6.6, 1.82, -5.0), (12.6, 1.4, 1.0), 18),
+        "loft": ((16.0, 5.0, 15.0), (8.0, 4.4, 21.0), 18), "stable loft": ((3.0, 5.0, -5.0), (-5.0, 4.4, 2.0), 18), "in the stable": ((3.0, 1.62, -5.0), (-5.0, 1.8, 2.0), 18), "upstairs": ((-17.0, 5.0, 4.0), (-24.0, 4.4, -3.0), 18),
         "above": ((26, 36, 34), (0, 0, 0), 30)}}
 DIM = {"village": {"taproom": 2.3, "cellar": 2.4, "loft": 1.4, "wash": 1.8, "bakehouse": 2.6, "potter": .5},  # How much longer the picture is lit, where it is dark.
        "workshop": {"hall": 1.8, "clock": 1.8, "castle": 1.8, "pit": 2, "roof": 1.6, "slide": 1.8, "gallery": 1.8, "window": 1, "kites": 2, "theatre": 2, "clockroom": 2.4, "beds": 2, "inventor": 2, "trains": 2,
@@ -72,7 +74,7 @@ DIM = {"village": {"taproom": 2.3, "cellar": 2.4, "loft": 1.4, "wash": 1.8, "bak
                   "office": 1.8, "smoke": 2.0, "bait": 1.6},
        "kitchen": {"room": 0.2, "east": 0.2, "floor": 0.4, "south": 0.6, "worktop": .8, "window": .7, "sink": .8, "fridge": 0.6, "fridge front": 0.2, "shelf in the fridge": 0.6, "freezer": 0.6, "door": 0.4, "cooker": 0.4, "oven": 0.8, "hotplates": 0.0,
                    "under the sink": 1.2, "pans": 1.2, "behind": 1.4, "hollow wall": 1.4, "nest": 1.2, "back stairs": 1.4, "larder": 1.0, "middle shelf": 1.0, "top shelf": 1.0, "table": 0.4, "long shelf": 0.4, "table front": 0.4, "calendar": 0.2, "board": 0.2, "tunnel": 0.4, "slippers": 0.4},
-       "gulch": {"saloon": 2.0, "bank": 2.0, "sheriff": 2.0, "in the mine": 2.8, "tunnel": 2.8, "saloon cellar": 2.6, "hotel room": 1.8, "general store": 2.0, "barn": 1.8, "barber": 1.8, "undertaker": 2.0}}
+       "gulch": {"saloon": 2.0, "bank": 2.0, "sheriff": 2.0, "in the mine": 2.8, "tunnel": 2.8, "saloon cellar": 2.6, "hotel room": 1.8, "general store": 2.0, "barn": 1.8, "barber": 1.8, "undertaker": 2.0, "grocer": 2.0, "assay": 2.0, "dark house": 2.4, "lobby": 2.0, "loft": 2.0, "stable loft": 2.0, "in the stable": 1.8, "upstairs": 1.8}}
 
 SKIES = {"gulch": ([(0, "#ffc79a", 1.25), (.9, "#4668b0", 1), (.07, "#fbb39a", 1.15), (.18, "#e79aa8", 1.05), (.42, "#8f8fcb", 1)], "#ffc9c0")}  # The old town stood under a pink evening.
 

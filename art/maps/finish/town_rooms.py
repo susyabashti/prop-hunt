@@ -108,6 +108,15 @@ def dress(f):
     for (x, y, z, face, i) in ((5.81, UP + 1.6, -4.0, "+x", 2), (5.81, UP + 1.6, 1.0, "+x", 3), (9.69, UP + 1.6, -2.4, "+x", 0), (12.69, UP + 1.6, .6, "-x", 1)):
         on((x, y, z), face, painting, .7, .5, i)
     on((9.29, UP + 1.6, -1.6), "-x", looking_glass, .5, .7)
+    # Shelves with what each house needs.
+    for (x, y, z), face, w, rows, stock in (
+            ((19.69, 1.45, .2), "-x", 3.3, 3, "tins"), ((16.4, 1.45, -4.19), "+z", 2.2, 3, "tins"), ((8.75, 1.45, 21.19), "-z", 2.2, 3, "tins"), ((16.69, 1.45, 15.45), "-x", 1.9, 3, "jars"),
+            ((7.31, 1.45, 20.1), "+x", 1.8, 3, "tins"), ((-3.69, 1.55, 17.6), "+x", 1.7, 2, "ore"), ((-17.7, 1.55, -12.61), "-z", 2.3, 2, "jars"), ((12.69, 1.55, -2.95), "-x", 2.2, 2, "books"),
+            ((-4.0, 1.45, -8.31), "-z", 2.6, 3, "books"), ((-24.69, 1.60, -6.3), "+x", 1.9, 2, "jars"), ((10.2, UP + 1.3, 21.19), "-z", 3.2, 2, "tins"), ((2.6, UP + 1.45, 21.19), "-z", 1.8, 2, "books"),
+            ((-19.6, UP + 1.5, -12.61), "-z", 1.6, 2, "books"), ((-3.9, UP + 1.45, -8.31), "-z", 1.8, 2, "books")):
+        on((x, y, z), face, shelves, w, rows, stock)
+    on((-24.69, 1.75, 11.2), "+x", tally, 23)
+    on((-24.69, 1.70, 15.0), "+x", tally, 11)
     # Below the ground: gold that nobody has found yet, and what the miners left.
     k = f.maker("gold in the rock")
     r = k.r
@@ -191,6 +200,70 @@ def land_map(k, w, h):
         k.face([(x - .04, y, .017), (x + .04, y, .017), (x + .015, y + .05, .017), (x - .015, y + .05, .017)], "red", normal=(0, 0, 1))
     for s in (-1, 1):
         k.beam((w * .22 - .04, h * .1 - .04 * s, .018), (w * .22 + .04, h * .1 + .04 * s, .018), .006, .014, "cherry", .002)
+
+
+def shelves(k, w, rows, stock):
+    """Boards on iron brackets, too narrow to stand on. What is on them is far smaller than an object of the round."""
+    deep, step = .22, .40
+    for j in range(rows):
+        y = j * step
+        k.block((w, .03, deep), (0, y - .015, deep / 2), "honey", .011, grain="x")
+        for x in np.linspace(-w / 2 + .18, w / 2 - .18, max(2, round(w / 1.1))):
+            k.block((.03, .15, .02), (x, y - .10, .012), "iron", 0)
+            k.beam((x, y - .16, .02), (x, y - .035, deep - .04), .02, .02, "iron", 0)
+        x = -w / 2 + .05
+        while x < w / 2 - .12:
+            x += STOCK[stock](k, x, y, deep / 2 + .01, step - .07) + .006
+
+
+def tin(k, x, y, z, most):
+    a = k.r.uniform(.10, .19)
+    if k.r.random() < .12:
+        return a
+    for i in range(k.r.integers(1, 3)):                                  # One or two on top of each other.
+        t = k.r.uniform(.10, .16)
+        if k.r.random() < .5:
+            k.block((a * .94, t, .15), (x + a / 2, y + t / 2, z), PAINTS[k.r.integers(0, 7)], .010, rot_y(k.r.uniform(-7, 7)), skip="-y")
+        else:
+            k.lathe([(a * .42, 0), (a * .42, t), (0, t)], ("copper", "cherry", "sage", "bronze", "red", "sun")[k.r.integers(0, 6)], (x + a / 2, y, z), 12)
+        y += t + .001
+    return a
+
+
+def jar(k, x, y, z, most):
+    a = k.r.uniform(.09, .14)
+    t, r = min(most, k.r.uniform(.12, .22)), a * .44
+    k.lathe([(r, 0), (r, t * .72), (r * .72, t * .82), (r * .72, t * .86)], ("teal", "olive", "copper", "cobalt", "paper", "cherry")[k.r.integers(0, 6)], (x + a / 2, y, z), 12)
+    k.lathe([(r * .80, t * .86), (r * .80, t), (0, t)], "honey", (x + a / 2, y, z), 10)
+    return a
+
+
+def book(k, x, y, z, most):
+    a, t = k.r.uniform(.028, .06), k.r.uniform(.20, .30)
+    if k.r.random() < .07:
+        return .12
+    k.block((a, t, .16), (x + a / 2, y + t / 2, z), ("cherry", "leaf", "cobalt", "hewn", "olive")[k.r.integers(0, 5)], .011, skip="-y-z", grain="y")
+    return a
+
+
+def stone(k, x, y, z, most):
+    a = k.r.uniform(.12, .20)
+    k.block((a * .8, a * .62, a * .7), (x + a / 2, y + a * .29, z), ("redrock", "stone")[k.r.integers(0, 2)], a * .22, rot_y(k.r.uniform(0, 90)), wonk=.12)
+    return a
+
+
+PAINTS = ("red", "sun", "teal", "paper", "leaf", "cobalt", "honey")
+STOCK = dict(tins=tin, jars=jar, books=book, ore=stone)
+
+
+def tally(k, days):
+    """How long somebody has sat here, scratched into the boards."""
+    for i in range(days):
+        row, x = divmod(i, 15)
+        if i % 5 == 4:
+            k.beam((x * .055 - .62, -row * .22 - .02, .006), (x * .055 - .36, -row * .22 + .11, .006), .012, .004, "linen", 0)
+        else:
+            k.block((.011, .13 + k.r.uniform(-.02, .02), .004), (x * .055 - .40, -row * .22 + .045, .005), "linen", 0, rot_z(k.r.uniform(-7, 7)))
 
 
 def horns(k, w):
@@ -293,20 +366,20 @@ def crossed_picks(k):
 
 def long_tools(k):
     """A hay fork, a rake and a broom, on pegs."""
-    k.block((1.15, .09, .03), (0, .35, .015), "driftwood", .008, skip="-z", grain="x")
+    k.block((1.15, .09, .03), (0, .35, .015), "hewn", .011, skip="-z", grain="x")
     for i, x in enumerate((-.4, 0, .4)):
         lean = k.r.uniform(-.05, .05)
         foot, top = np.array((x + lean, -1.05, .07)), np.array((x, .62, .05))
-        k.tube([foot, top], .017, ("honey", "driftwood", "honey")[i], 8, caps=True)
+        k.tube([foot, top], .020, ("hewn", "cherry", "hewn")[i], 8, caps=True)
         for s in (-1, 1):
             k.tube([(x + s * .04, .35, .03), (x + s * .04, .35, .085)], .010, "iron", 6, caps=True)
         if i == 0:
             for u in (-.10, 0, .10):
                 k.tube([top + (0, -.02, 0), top + (u, .06, 0), top + (u, .34, .01)], .007, "iron", 5, caps=True)
         elif i == 1:
-            k.block((.42, .035, .03), top, "honey", .008, grain="x")
+            k.block((.42, .035, .03), top, "cherry", .008, grain="x")
             for u in np.linspace(-.19, .19, 9):
-                k.tube([top + (u, 0, .01), top + (u, .01, .09)], .006, "honey", 5, caps=True)
+                k.tube([top + (u, 0, .01), top + (u, .01, .09)], .006, "cherry", 5, caps=True)
         else:
             k.lathe([(.016, -.06), (.05, 0), (.10, .26), (.09, .32), (0, .32)], "straw", top, 12)
 
@@ -472,8 +545,8 @@ def crow(k):
 
 def tumbleweed(k, at, r):
     with k.placed((at[0], r * .9, at[2])):
-        for i in range(26):
+        for i in range(15):
             a, tilt = k.r.uniform(0, 180), k.r.uniform(0, 180)
-            q = np.linspace(0, TAU * k.r.uniform(.5, .95), 12)
+            q = np.linspace(0, TAU * k.r.uniform(.5, .95), 9)
             ring = np.stack([np.cos(q), np.sin(q), .15 * np.sin(q * 3)], 1) * r * k.r.uniform(.72, 1)
-            k.tube(ring @ (rot_y(a) @ rot_x(tilt)).T, .012, ("straw", "honey", "driftwood")[i % 3], 4)
+            k.tube(ring @ (rot_y(a) @ rot_x(tilt)).T, .012, ("straw", "honey", "driftwood")[i % 3], 3)
