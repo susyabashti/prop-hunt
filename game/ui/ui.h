@@ -182,6 +182,7 @@ private:
     std::unordered_map<WidgetId, double> tapped_;  // Used with the keyboard, so it dips for a moment.
     WidgetId held_ = 0, focus_ = 0, first_ = 0, main_ = 0, dragging_ = 0;
     WidgetId over_ = 0, was_over_ = 0;             // Below the pointer in this frame and the last.
+    WidgetId area_ = 0;                            // What a drag from there would move, when nothing else is below it.
     Words words_, seen_, said_;                    // Of this frame, of the last one, and what was said last.
     WidgetId words_of_ = 0, seen_of_ = 0, said_of_ = 0;
     float steady_ = 0;                             // How long the words have stayed the same.

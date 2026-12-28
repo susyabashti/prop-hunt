@@ -24,6 +24,7 @@ TextStyle scene_text(float size) {
 }
 constexpr int kGloveSlot = kWeaponSlots, kSlots = kWeaponSlots + 1;  // Loadout shows the weapons, then the gloves.
 constexpr int kGloveSkins = 100;                                     // The last filter in Skins.
+constexpr Rect kInHandsWindow{60, 116, 900, 408};                    // As through the Hunter's own eyes.
 constexpr Colour kReady = kPropDeep;
 
 }  // namespace
@@ -380,7 +381,7 @@ std::string Interface::words_about_weapon(int weapon) const {
 }
 
 // The weapon as it really looks, painted and lit while the player watches. Its still picture stands in until it is there.
-void Interface::live_weapon(int weapon, int finish, float wear, Rect room, float shade_y, float shade_width) {
+void Interface::live_weapon(int weapon, int finish, float wear, Rect room, float shade_y, float shade_width, float note_y) {
     Painter& p = ui_.paint;
     p.shadow({room.centre().x - shade_width * 0.5f, shade_y - 5000, shade_width, 46}, 23, {5000, 36, kInk.with(0.45f)});
     on_bench_ = {.weapon = weapon, .finish = skin_choice(finish, wear), .turned = bench_.turned, .tilted = bench_.tilted, .light = bench_.light, .near = bench_.near, .screen = whole(), .room = room};
@@ -388,23 +389,57 @@ void Interface::live_weapon(int weapon, int finish, float wear, Rect room, float
     const PictureId still = broken && finish >= 0 ? finish_picture(finish) : weapon_picture(weapon, finish);
     if (hunter_shown < 0.996f) p.picture(still, fit(still, room), broken ? 1 : 1 - hunter_shown);
     if (hunter_shown > 0.004f) p.picture(kHunterOnShow, whole(), hunter_shown);
-    bench_.waited = hunter_waits ? bench_.waited + ui_.seconds() : 0;
-    if (bench_.waited > 0.6f) {
-        const Rect r{room.centre().x - 83, shade_y + 74, 166, 40};
-        ui_.smoke(r, 14, 0.62f);
-        ui_.spinner({r.x + 26, r.centre().y}, 8, 3, 14);
-        p.text("Painting it", r.x + 46, r.y + 10, Ui::on_scene(15));
-    }
+    still_painting({room.centre().x, note_y});
 }
 
-// Turning it, coming closer, and moving the light. Let go while moving, it coasts to a stop.
+// The same in the player's own hands, through a window onto the plaza: their Hunter's arms, and the gloves they wear.
+void Interface::held_weapon(int weapon, int finish, float wear, Rect window) {
+    Painter& p = ui_.paint;
+    const Rect all = whole();
+    on_bench_ = {.weapon = weapon, .finish = skin_choice(finish, wear), .in_hands = true, .arms = profile.hunter, .gloves = glove_choice(profile.gloves, profile.glove_wear), .looks = looks_, .shows = bench_.shows, .light = bench_.light, .screen = all, .room = window};
+    p.box(window, {.radius = 28, .shadow = {18, 44, kInk.with(0.3f)}, .behind = ui_.solid ? 0.f : 3.f, .behind_colour = 1});
+    if (hunter_shown > 0.004f)
+        p.picture(kHunterOnShow, window, hunter_shown, 28, {(window.x - all.x) / all.w, (window.y - all.y) / all.h, (window.right() - all.x) / all.w, (window.bottom() - all.y) / all.h});
+    p.box(window, {.radius = 28, .line = 4});
+    still_painting({window.centre().x, window.bottom() - 40});
+}
+
+// Says so when the next one takes longer than a moment.
+void Interface::still_painting(float2 middle) {
+    bench_.waited = hunter_waits ? bench_.waited + ui_.seconds() : 0;
+    if (bench_.waited <= 0.6f) return;
+    const Rect r = around(middle, 166, 40);
+    ui_.smoke(r, 14, 0.62f);
+    ui_.spinner({r.x + 26, r.centre().y}, 8, 3, 14);
+    ui_.paint.text("Painting it", r.x + 46, r.y + 10, Ui::on_scene(15));
+}
+
+// As in a match: one press turns the weapon over, and another right after it begins the show inspection, which nothing
+// starts again before it is over.
+void Interface::look_over(int weapon) {
+    const float show = weapon_table()[size_t(weapon)].show;
+    if (in_hands_ && bench_.shows && bench_.looked < show) return;
+    bench_.shows = !bench_.shows && bench_.looked < kShowWithin && show > 0;
+    bench_.looked = 0;
+    in_hands_ = true;
+    ++looks_;
+}
+
+void Interface::move_light() {
+    constexpr float kTurn = 80;                   // Degrees in a second.
+    const float seconds = ui_.seconds();
+    bench_.light_spin += ((ui_.held(Key::kL) || ui_.held(Key::kPadL2) ? kTurn : 0) - bench_.light_spin) * (1 - exp(-12 * seconds));
+    bench_.light += bench_.light_spin * seconds;
+}
+
+// Turning it, and coming closer. Let go while moving, it coasts to a stop.
 void Interface::turn_weapon() {
     constexpr Rect kBench{60, 116, 900, 500};
-    constexpr float kLightTurn = 80;              // Degrees in a second.
     Bench& at = bench_;
     const float seconds = ui_.seconds();
     const WidgetId turning = Ui::id("turn-weapon");
     const float2 moved = ui_.drag(turning, kBench) * float2(0.45f, 0.3f);
+    ui_.name(turning, "Turn the weapon", "Drag to turn it, scroll to look closer");
     if (ui_.dragging(turning) || moved.x != 0) {
         at.turned += moved.x;
         at.spin = ui_.calm || seconds <= 0 ? 0 : moved.x / seconds;
@@ -413,8 +448,6 @@ void Interface::turn_weapon() {
         at.spin *= exp(-4 * seconds);
     }
     at.tilted = clamp(at.tilted + moved.y, -70, 70);
-    at.light_spin += ((ui_.held(Key::kL) || ui_.held(Key::kPadLeft) ? kLightTurn : 0) - at.light_spin) * (1 - exp(-12 * seconds));
-    at.light += at.light_spin * seconds;
     at.near_to = saturate(at.near_to + ui_.wheel(kBench) * 0.0016f);
     at.near += (at.near_to - at.near) * (1 - exp(-9 * seconds));
 }
@@ -479,7 +512,7 @@ void Interface::loadout() {
     const Weapon& w = weapons[size_t(held)];
     const Rect room = around({692, 355}, 620, 384);
     const int finish = profile.finish[held];
-    if (finish >= 0 && find_weapon(finish_table()[size_t(finish)].weapon) != held) bench_ = {.waited = bench_.waited}, live_weapon(held, finish, profile.wear[held], room, 468, 560);
+    if (finish >= 0 && find_weapon(finish_table()[size_t(finish)].weapon) != held) bench_ = {.waited = bench_.waited}, live_weapon(held, finish, profile.wear[held], room, 468, 560, 562);
     else showcase(weapon_picture(held, finish), room, 468, 560);
 
     // What it is like to use.
@@ -686,14 +719,22 @@ void Interface::skins() {
 
     const Finish& f = finishes[size_t(skin_)];
     const int shown_on = find_weapon(f.weapon), weapon = only < 0 ? shown_on : only;
-    turn_weapon();
-    live_weapon(weapon, skin_, kConditions[condition_].wear, around({510, 347}, 830, 456), 478, 720);  // Clear of the tabs and the cards.
-    if (hunter_shown < 0 && shown_on != weapon) {
-        const std::string where = std::string("Shown on the ") + weapons[size_t(shown_on)].name;
-        const float w = p.measure(where, Ui::on_scene(15)) + 36;
-        ui_.smoke({510 - w * 0.5f, 552, w, 40}, 14, 0.62f);
-        p.text(where, 510, 562, Ui::on_scene(15).at(Align::kCentre));
+    const float wear = kConditions[condition_].wear;
+    if (!hunter_waits) bench_.looked += ui_.seconds();
+    move_light();
+    if (in_hands_) {
+        held_weapon(weapon, skin_, wear, kInHandsWindow);
+    } else {
+        turn_weapon();
+        live_weapon(weapon, skin_, wear, around({510, 320}, 830, 396), 470, 720, 492);  // Clear of the tabs, and of what is below it.
+        if (hunter_shown < 0 && shown_on != weapon) {
+            const std::string where = std::string("Shown on the ") + weapons[size_t(shown_on)].name;
+            const float w = p.measure(where, Ui::on_scene(15)) + 36;
+            ui_.smoke(around({510, 492}, w, 40), 14, 0.62f);
+            p.text(where, 510, 482, Ui::on_scene(15).at(Align::kCentre));
+        }
     }
+    in_hands_or_not(weapon);
 
     ui_.paper({1028, 128, 372, 505.4f});
     p.text(f.name, 1054, 152, display(34));
@@ -732,8 +773,27 @@ void Interface::skins() {
         skin_ = look, skin_list_to_ = showing(skin_list_to_);
     }
     skin_list_ = ui_.calm ? skin_list_to_ : skin_list_ + (skin_list_to_ - skin_list_) * (1 - exp(-14 * ui_.seconds()));
-    ui_.hints(40, 842, {{"← →", "← →", "Choose"}, {"Return", "pad-triangle", equipped ? "Take off" : "Equip"}, {"Esc", "pad-circle", "Back"}});
-    ui_.hints(1400, 842, {{"Drag", "Right stick", "Turn the weapon"}, {"Scroll", "", "Look closer"}, {"L", "pad-square", "Move the light"}}, Align::kRight);
+    ui_.hints(40, 842, {{"← →", "← →", "Choose"}, {"H", "pad-square", in_hands_ ? "See it on its own" : "See it in your hands"}, {"Return", "pad-triangle", equipped ? "Take off" : "Equip"}, {"Esc", "pad-circle", "Back"}});
+    if (in_hands_) ui_.hints(1400, 842, {{"F", "R2", "Inspect, twice to show off"}, {"L", "L2", "Move the light"}}, Align::kRight);
+    else ui_.hints(1400, 842, {{"Drag", "Right stick", "Turn it"}, {"Scroll", "", "Look closer"}, {"F", "R2", "Inspect"}, {"L", "L2", "Move the light"}}, Align::kRight);
+}
+
+// Below the weapon: how to see it, and the button that looks it over in the player's hands.
+void Interface::in_hands_or_not(int weapon) {
+    static const std::vector<std::string_view> both = {"On its own", "In your hands"};
+    constexpr float kGap = 14, kButton = 118;
+    const float width = ui_.choice_width(both, 15), left = 510 - (width + kGap + kButton) * 0.5f;
+    const bool was = in_hands_;
+    if (ui_.pressed(Key::kH) || ui_.pressed(Key::kPadLeft)) {
+        in_hands_ = !in_hands_, ui_.cue(Cue::kTab);
+        if (!ui_.wants_words(Ui::id("in-hands"))) speak(in_hands_ ? "In your hands" : "On its own", true);
+    }
+    in_hands_ = ui_.choice(Ui::id("in-hands"), left, 536, 52, both, in_hands_ ? 1 : 0) == 1;
+    ui_.name(Ui::id("in-hands"), "Show the weapon");
+    if (in_hands_ != was) bench_.looked = 100, bench_.shows = false;
+    const bool clicked = ui_.button(Ui::id("inspect"), {left + width + kGap, 536, kButton, 52}, "Inspect", {.text = 20, .radius = 16});
+    ui_.name(Ui::id("inspect"), "Inspect", "Press it twice to show off");
+    if (clicked || ui_.pressed(Key::kF) || ui_.pressed(Key::kPadR2)) look_over(weapon);
 }
 
 // How worn it looks, from the four to choose from.
@@ -794,8 +854,8 @@ void Interface::glove_skins() {
     const Pair g = gloves(pair_);
     const bool can_hold = g.in_hand != kNoPicture, own = pair_ < 0, worn = profile.gloves == pair_ && (own || condition_of(profile.glove_wear) == condition_);
     if (in_hands_ && can_hold) {
-        // As through the Hunter's own eyes: arms and weapon reach in from the edges of a window onto the plaza.
-        const Rect window{60, 116, 900, 408};
+        // Arms and weapon reach in from the edges of a window onto the plaza.
+        const Rect window = kInHandsWindow;
         const Rect hands = fit(g.in_hand, window);
         p.box(window, {.radius = 28, .shadow = {18, 44, kInk.with(0.3f)}, .behind = ui_.solid ? 0.f : 3.f, .behind_colour = 1});
         p.picture(g.in_hand, hands.moved(window.right() - hands.right(), 0), 1, 28);

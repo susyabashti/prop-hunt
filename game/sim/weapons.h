@@ -8,6 +8,7 @@ namespace ph {
 
 enum class WeaponSlot : uint8_t { kPrimary, kSidearm, kMelee };
 constexpr int kWeaponSlots = 3;
+constexpr float kShowWithin = 0.45f;  // Pressing inspect again within so many seconds begins the show inspection.
 
 struct Weapon {
     const char* id;
@@ -37,7 +38,7 @@ struct Weapon {
     float fast_reload = 0, fast_reload_empty = 0, fast_reload_start = 0;
     int fast_reloads = 2;           // How many of them it has. They only look and sound different. See Actor::reload_style.
     float draw = 0.4f;              // Seconds before it can be used after switching to it.
-    float show = 0;                 // Seconds of the inspection in which it opens up. 0 if it has none.
+    float show = 0;                 // Seconds of the inspection in which it opens up. 0 if it has none. See kShowWithin.
 
     float hip_spread = 0;           // Half angle in degrees, standing still.
     float aimed_spread = 0;

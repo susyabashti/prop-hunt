@@ -360,7 +360,7 @@ void SampleMatch::answer(const Request& r, Interface& ui) {
 
 const std::vector<std::string>& SampleMatch::scenes() {
     static const std::vector<std::string> all = {
-        "main", "finding", "friends", "friends-join", "friends-invite", "problem", "play", "lobby", "loadout", "loadout-gloves", "skins", "skins-gloves", "skins-own-gloves", "skins-gloves-in-hand", "hunters", "hunters-many", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits", "pause",
+        "main", "finding", "friends", "friends-join", "friends-invite", "problem", "play", "lobby", "loadout", "loadout-gloves", "skins", "skins-in-hand", "skins-gloves", "skins-own-gloves", "skins-gloves-in-hand", "hunters", "hunters-many", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits", "pause",
         "hunter-hiding", "hunter-hunt", "hunter-whistle", "hunter-frenzy", "hunter-inspect", "scoreboard",
         "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "prop-replay", "round-headline", "last-catch", "round-over", "match-over"};
     return all;
@@ -398,8 +398,9 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
     }
     if (is("play")) return open(Screen::kPlay);
     if (is("loadout")) return open(Screen::kLoadout);
-    if (is("skins")) {
+    if (is("skins") || is("skins-in-hand")) {
         if (ui.skins_at_gloves()) ui.show_skins(-1);
+        ui.show_in_hands(is("skins-in-hand"));
         return open(Screen::kSkins);
     }
     if (is("loadout-gloves") || is("skins-gloves") || is("skins-own-gloves") || is("skins-gloves-in-hand")) {

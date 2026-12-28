@@ -28,6 +28,8 @@ public:
 
     // Then this, in the menus and in a match: buttons, sliders, the lobby and the test whistle.
     void interface(const MenuSounds::Frame& frame, float seconds);
+    // And what HunterShow::move() says.
+    void hands(Handled what, int weapon) { match_.in_menu(what, weapon); }
     // One sound of the interface by its name, such as "press". content/audio/sounds.json has them all.
     void interface(std::string_view name, int take = -1);
     // For the sound settings: whistles from the left, ahead, the right, behind and above.

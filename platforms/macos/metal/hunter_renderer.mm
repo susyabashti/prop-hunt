@@ -22,6 +22,7 @@ struct HunterRenderer::Prepared {
     id<MTLBuffer> vertices, indices, influences, morphs;
     id<MTLBuffer> bones[kSlots], bent;
     std::vector<id<MTLTexture>> images;  // One for each of the scene's. Null where there is none.
+    std::vector<std::shared_ptr<const PaintedSheets>> painted;  // Those of them that were painted.
     id<MTLTexture> around;
 };
 
@@ -89,6 +90,21 @@ id<MTLTexture> HunterRenderer::texture(MTLPixelFormat format, NSUInteger width, 
     return [device_ newTextureWithDescriptor:d];
 }
 
+std::shared_ptr<const PaintedSheets> HunterRenderer::painted(const std::shared_ptr<const Painting>& painting, const std::atomic<bool>& stop, NSError** e) const {
+    {
+        std::lock_guard lock(known_mutex_);
+        for (const Known& k : known_)
+            if (k.painting.lock() == painting)
+                if (auto sheets = k.sheets.lock()) return sheets;
+    }
+    const auto sheets = std::make_shared<const PaintedSheets>(painter_.paint_gently(*painting, *pictures_, stop, e));
+    if (!(*sheets)[0]) return nullptr;
+    std::lock_guard lock(known_mutex_);
+    std::erase_if(known_, [](const Known& k) { return k.painting.expired() || k.sheets.expired(); });
+    known_.push_back({painting, sheets});
+    return sheets;
+}
+
 std::shared_ptr<void> HunterRenderer::prepare(const OnStage& stage, const std::atomic<bool>& stop, std::string& error) const {
     auto p = std::make_shared<Prepared>();
     const Scene& scene = stage.scene();
@@ -119,15 +135,15 @@ std::shared_ptr<void> HunterRenderer::prepare(const OnStage& stage, const std::a
                 if (!stop && !scene.images[i].painting) images[i] = pictures_->load(scene.images[i], nil);
             }
         });
-        // The weapon's pictures are painted here, by its finish.
-        std::map<const Painting*, PaintedSheets> painted;
+        // The pictures of weapons and gloves are painted here, by their finish.
+        std::map<const Painting*, std::shared_ptr<const PaintedSheets>> sheets_of;
         for (size_t i = 0; i < p->images.size(); ++i) {
             const ImageFile& image = scene.images[i];
             if (image.painting) {
-                const auto [sheets, is_new] = painted.try_emplace(image.painting.get());
+                const auto [sheets, is_new] = sheets_of.try_emplace(image.painting.get());
                 NSError* e = nil;
-                if (is_new) sheets->second = painter_.paint_gently(*image.painting, *pictures_, stop, &e);
-                p->images[i] = sheets->second[size_t(image.sheet)];
+                if (is_new) p->painted.push_back(sheets->second = painted(image.painting, stop, &e));
+                p->images[i] = sheets->second ? (*sheets->second)[size_t(image.sheet)] : nil;
                 if (!p->images[i] && !stop) return fail(error, @"Could not paint the weapon", e), nullptr;
             }
             if (stop) return nullptr;

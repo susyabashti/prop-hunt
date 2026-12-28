@@ -108,6 +108,7 @@ void Interface::hunter_picker() {
     // Turning them. Let go while moving, they coast to a stop.
     const WidgetId turning = Ui::id("turn-hunter");
     const float2 moved = ui_.drag(turning, kStage);
+    ui_.name(turning, "Turn the Hunter", "Drag to turn them, scroll to look closer");
     if (ui_.dragging(turning) || moved.x != 0) {
         at.turned += moved.x * kTurn;
         at.spin = ui_.calm || seconds <= 0 ? 0 : moved.x * kTurn / seconds;

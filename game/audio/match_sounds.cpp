@@ -30,6 +30,7 @@ namespace {
 
 constexpr std::string_view kHands[] = {"pouch", "grab", "shoulder", "slap", "hurry"};
 constexpr float kHurried = 2;        // Decibels. In a fight everything is done harder.
+constexpr int kInMenus = 99;         // Who the sounds in the menus belong to, see How::owner. Players have 1 to 33.
 
 const Sounding& sounding(int weapon) {
     static const std::vector<Sounding> all = [] {
@@ -166,6 +167,22 @@ const char* size_name(int tier) { return tier == 1 ? "large" : tier == 2 ? "medi
 
 float to_db(float share) { return 20 * std::log10(max(share, 0.001f)); }
 
+// Calls play(id, how) for each thing that the hands do.
+template <class Play>
+void each_of(const Sounding& w, std::span<const Handling> moves, float louder, float pace, int owner, const Play& play) {
+    for (const Handling& h : moves) {
+        const bool any = std::ranges::find(kHands, h.part) != std::end(kHands);
+        const float side = std::string_view(h.part).starts_with("magazine") ? -0.12f : 0.08f;
+        play(any ? std::string("weapons/") + h.part : std::string("weapons/") + w.folder + "/" + h.part, How{.db = to_db(h.strength) + louder, .after = h.at * pace, .owner = owner, .side = side});
+    }
+}
+// The same for the usual inspection.
+template <class Play>
+void turn_over(const Sounding& w, int owner, const Play& play) {
+    if (w.melee) return play(std::string("weapons/") + w.folder + "/spin", How{.after = 0.25f, .owner = owner});
+    for (const float after : {0.3f, 1.7f}) play("weapons/turn-over", How{.after = after, .owner = owner});
+}
+
 constexpr float kHushFor = 1.6f;     // Seconds after the last whistle begins.
 constexpr float kHush = 0.56f;       // 5 dB. The spec asks for 4 to 6.
 constexpr float kChaseReach = 25;    // Metres.
@@ -287,11 +304,7 @@ void MatchSounds::hands_stop(int player) {
 void MatchSounds::handle(const MatchMoment& now, const Event& e, const Sounding& w, std::span<const Handling> moves, float louder, float pace) {
     Event hands = e;
     hands.at.y += 1.3f;
-    for (const Handling& h : moves) {
-        const bool any = std::ranges::find(kHands, h.part) != std::end(kHands);
-        const float side = std::string_view(h.part).starts_with("magazine") ? -0.12f : 0.08f;
-        own_or_at(now, hands, any ? std::string("weapons/") + h.part : std::string("weapons/") + w.folder + "/" + h.part, {.db = to_db(h.strength) + louder, .after = h.at * pace, .owner = 1 + int(e.player), .side = side});
-    }
+    each_of(w, moves, louder, pace, 1 + int(e.player), [&](const std::string& id, const How& how) { own_or_at(now, hands, id, how); });
 }
 
 void MatchSounds::inspect(const MatchMoment& now, const Event& e) {
@@ -302,9 +315,18 @@ void MatchSounds::inspect(const MatchMoment& now, const Event& e) {
         shows_[std::min<size_t>(e.player, std::size(shows_) - 1)] = w.show.back().at;
         return handle(now, e, w, w.show, 0, 1);
     }
-    if (w.melee) return own_or_at(now, e, std::string("weapons/") + w.folder + "/spin", {.after = 0.25f, .owner = owner});
-    own_or_at(now, e, "weapons/turn-over", {.after = 0.3f, .owner = owner});
-    own_or_at(now, e, "weapons/turn-over", {.after = 1.7f, .owner = owner});
+    turn_over(w, owner, [&](const std::string& id, const How& how) { own_or_at(now, e, id, how); });
+}
+
+void MatchSounds::in_menu(Handled what, int weapon) {
+    if (what == Handled::kNothing) return;
+    voices_.call_off(kInMenus);
+    if (what == Handled::kPutAway) return;
+    const Sounding& w = sounding(weapon);
+    const auto play = [&](const std::string& id, const How& how) { voices_.play(id, how); };
+    if (what == Handled::kDrawn) play(std::string("weapons/") + w.folder + "/draw", {.owner = kInMenus});
+    else if (what == Handled::kShown && !w.show.empty()) each_of(w, w.show, 0, 1, kInMenus, play);
+    else turn_over(w, kInMenus, play);
 }
 
 // Whoever takes a step has given up looking inside their weapon.

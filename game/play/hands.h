@@ -39,6 +39,8 @@ public:
     bool fire();  // Starts the clip again on every shot, because automatic weapons fire faster than it lasts.
     bool reload(int style = 0);  // As Actor::reload_style.
     bool inspect();
+    // Looks the weapon over, whatever the hands were doing: the usual inspection, or the show inspection if it has one.
+    void look_over(bool show);
     // Begins somewhere in the middle of a clip and forgets everything before that. done: 0 to 1, where 1 is the moment the
     // weapon can be used again. Without a name the hands rest.
     void join_in(std::string_view clip, float done);
@@ -48,6 +50,8 @@ public:
     void agree(const Actor& me);
     // Shows one moment of a clip, for pictures.
     bool show(std::string_view clip, float seconds);
+    // Takes over what other hands with the same weapon are in the middle of.
+    void go_on_from(const Hands& other);
 
     // Moves time on and keeps the hands in front of the camera. Returns what happened on the way, such
     // as `magazine-out`, for sounds and effects. `moved` carries the hands off the place they are posed for, in the

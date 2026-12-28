@@ -104,6 +104,7 @@ void InterfaceHost::play_sounds(const std::vector<Request>& asked, float seconds
         else if (bank.sounds().empty() || (bank.loaded() == 1 && !bank.problem().empty())) interface_->notify("The game has no sound yet");
     }
     audio_->interface({interface_->take_cue(), asked, menu(), match != nullptr}, seconds);
+    audio_->hands(hunter_show_->move().what, hunter_show_->move().weapon);
 }
 
 void InterfaceHost::read_aloud() {

@@ -192,6 +192,7 @@ bool Ui::pointer_in(Rect r) const { return !asleep && r.contains(paint.to_points
 float2 Ui::drag(WidgetId w, Rect r) {
     if (asleep) return {};
     if (pointer_down_ && !held_ && !dragging_ && r.contains(paint.to_points(drag_from_))) dragging_ = w;
+    if (!show_focus_ && !held_ && layer_ == top_layer() && r.contains(paint.to_points(pointer_))) area_ = w;
     float2 d = right_stick_ * float2(600.f, -600.f) * seconds_;
     if (dragging_ == w) d = d + dragged_ / paint.scale(), dragged_ = {};
     return d;
@@ -229,8 +230,9 @@ void Ui::end() {
     if (over_ && over_ != was_over_ && pointer_moved_) cue(Cue::kHover);
     was_over_ = std::exchange(over_, 0);
     pointer_moved_ = false;
+    const WidgetId area = std::exchange(area_, 0), pointed = was_over_ ? was_over_ : area;
     // Words are ready once the keys or the pointer have come to rest.
-    if (words_of_ != (show_focus_ ? focus_ : was_over_)) words_ = {}, words_of_ = 0;
+    if (words_of_ != (show_focus_ ? focus_ : pointed)) words_ = {}, words_of_ = 0;
     const bool same = words_of_ == seen_of_ && words_.name == seen_.name && words_.value == seen_.value;
     steady_ = same ? steady_ + seconds_ : 0;
     seen_ = std::exchange(words_, {});
@@ -251,7 +253,7 @@ void Ui::end() {
 
 bool Ui::wants_words(WidgetId w) const {
     if (!reads || asleep) return false;
-    return show_focus_ ? focus_ == w && layer_ == top_layer() : over_ == w;
+    return show_focus_ ? focus_ == w && layer_ == top_layer() : w == (over_ ? over_ : area_);
 }
 
 void Ui::name(WidgetId w, std::string_view name, std::string_view more) {

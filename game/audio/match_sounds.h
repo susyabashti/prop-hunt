@@ -6,6 +6,7 @@
 
 #include "audio/music.h"
 #include "audio/voices.h"
+#include "play/handled.h"
 #include "play/hud_state.h"
 #include "sim/actor.h"
 #include "sim/map_file.h"
@@ -48,6 +49,8 @@ public:
     void knock(float3 at, Material material, float speed, float grams);
     // The same for an old magazine that a Hunter let go of. Whatever it is made of, the ground decides how it sounds.
     void magazine_lands(float3 at, float speed, float grams);
+    // Where there is no match: what the player's hands do with a weapon in the menus. It sounds as it does in one.
+    void in_menu(Handled what, int weapon);
 
     bool soften_flashes = false;
     bool still = false;              // Nothing creaks or calls of its own accord. Tests set it, to hear only what they ask for.

@@ -36,6 +36,7 @@ PictureId map_picture(MapId map);
 PictureId form_picture(int form);
 PictureId weapon_picture(int weapon);
 SkinChoice skin_choice(int finish, float wear);  // For the armory. -1 is a plain weapon.
+SkinChoice glove_choice(int glove, float wear);  // The same. -1 is the Hunter's own pair.
 PictureId finish_picture(int finish);     // On the weapon that Finish names.
 PictureId weapon_picture(int weapon, int finish);  // With that finish, or plain when there is no picture of the two together.
 // -1 is this Hunter's own pair. See pictures_of_hunter: not every Hunter has a picture of it, or of any pair in their hands.

@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <chrono>
 #include <filesystem>
+#include <map>
 #include <mutex>
 #include <optional>
 #include <random>
@@ -363,7 +364,22 @@ Phase light_for(const HudState& hud) {
     return hud.stage == Stage::kHiding ? Phase::kHiding : hud.stage == Stage::kFrenzy ? Phase::kFinalFrenzy : Phase::kActiveHunt;
 }
 
-// Pictures of the interface: one screen by name, or "all" into a folder.
+// Which keys a player presses in a film, and when: "1:F,1.2:F,4:Right" has the seconds first.
+static bool read_keys(const std::string& text, std::vector<std::pair<float, Key>>& out) {
+    static const std::map<std::string, Key> named = {{"Left", Key::kLeft}, {"Right", Key::kRight}, {"Up", Key::kUp}, {"Down", Key::kDown}, {"Return", Key::kReturn}, {"Esc", Key::kEscape}, {"Tab", Key::kTab}};
+    std::stringstream list(text);
+    for (std::string one; std::getline(list, one, ',');) {
+        const size_t colon = one.find(':');
+        if (colon == std::string::npos || colon == 0) return false;
+        const std::string name = one.substr(colon + 1);
+        const auto at = named.find(name);
+        if (at == named.end() && (name.size() != 1 || name[0] < 'A' || name[0] > 'Z')) return false;
+        out.push_back({float(std::atof(one.c_str())), at != named.end() ? at->second : Key(int(Key::kA) + name[0] - 'A')});
+    }
+    return true;
+}
+
+// Pictures of the interface: one screen by name, or "all" into a folder. Or a film of one, 30 pictures for each second.
 int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, Renderer& renderer, Scene& scene, id<MTLDevice> device, id<MTLTexture> target) {
     const std::string which = option(args, "--screen", "main");
     const bool all = which == "all";
@@ -403,6 +419,29 @@ int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, R
                 if (!host.draw_behind(renderer, target, nil, nullptr)) renderer.draw(scene, tour(std::stof(option(args, "--at", "0.3"))), time, target, nil, nullptr);
             }
         renderer.wait_until_idle();
+        if (has_option(args, "--seconds")) {
+            std::vector<std::pair<float, Key>> keys;
+            if (!read_keys(option(args, "--keys", ""), keys)) return fprintf(stderr, "--keys must look like 1:F,1.2:F,4:Right\n"), 1;
+            const int count = int(std::stof(option(args, "--seconds", "1")) * 30);
+            NSString* film = @(option(args, "--screenshot", "film.png").c_str()).stringByDeletingPathExtension;
+            const CFTimeInterval began = CACurrentMediaTime();
+            size_t next = 0;
+            for (int i = 0; i < count; ++i) @autoreleasepool {
+                // Never faster than the clock, because what a screen draws live takes a moment to load.
+                [NSThread sleepForTimeInterval:std::max(0.0, began + i / 30.0 - CACurrentMediaTime())];
+                for (int k = 0; k < 2; ++k) {
+                    for (; next < keys.size() && keys[next].first <= float(i) / 30; ++next)
+                        for (const auto what : {InputEvent::What::kPress, InputEvent::What::kRelease}) host.interface().handle({.what = what, .key = keys[next].second});
+                    host.update(1 / 60.f, pixels);
+                }
+                if (!host.draw_behind(renderer, target, nil, nullptr)) renderer.draw(scene, tour(std::stof(option(args, "--at", "0.3"))), time, target, nil, nullptr);
+                renderer.wait_until_idle();
+                NSString* path = [NSString stringWithFormat:@"%@-%04d.jpg", film, i];
+                if (!save_png(device, target, path)) return fprintf(stderr, "Could not write %s\n", path.UTF8String), 1;
+            }
+            printf("Wrote %d pictures, %s-0000.jpg and on\n", count, film.UTF8String);
+            return 0;
+        }
         const std::string to = option(args, "--screenshot", "screenshot.png"), path = all ? to + "/" + name + ".png" : to;
         if (!save_png(device, target, @(path.c_str()))) {
             fprintf(stderr, "Could not write %s\n", path.c_str());

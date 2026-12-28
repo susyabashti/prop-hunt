@@ -274,6 +274,7 @@ PictureId weapon_picture(int weapon) {
     return weapon >= 0 && weapon < int(all.size()) ? all[size_t(weapon)] : kNoPicture;
 }
 SkinChoice skin_choice(int finish, float wear) { return finish < 0 ? SkinChoice() : SkinChoice{.id = kFinishes[finish].id, .wear = wear}; }
+SkinChoice glove_choice(int glove, float wear) { return glove < 0 ? SkinChoice() : SkinChoice{.id = glove_table()[size_t(glove)].id, .wear = wear}; }
 PictureId weapon_picture(int weapon, int finish) { return finish >= 0 && find_weapon(kFinishes[finish].weapon) == weapon ? finish_picture(finish) : weapon_picture(weapon); }
 PictureId glove_picture(int glove, std::string_view hunter) {
     if (glove < 0) return has_pictures(hunter) ? own_pair() : kNoPicture;
