@@ -236,7 +236,7 @@ struct Step {
         if (a.showing && (m.x * m.x + m.y * m.y > 0.01f || down(kJump) || down(kSlide))) a.inspect_for = 0;
         if (a.inspect_for <= 0) a.showing = false;
         if (!pressed(kInspect) || a.showing || a.reload_left > 0 || a.draw_left > 0 || a.aim > 0) return;
-        a.showing = a.inspect_for > kInspects - kAgain && w.show > 0 && a.loaded[a.slot] > 0;
+        a.showing = a.inspect_for > kInspects - kAgain && w.show > 0 && (!w.magazine || a.loaded[a.slot] > 0);
         a.inspect_for = a.showing ? w.show : kInspects;
         say(What::kInspect, a.loadout.weapon[a.slot]).amount = a.showing;
     }
