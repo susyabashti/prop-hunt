@@ -415,7 +415,8 @@ def recess(k, w, h, d, hole_w, hole_h, sill, deep, wall, stones=True, fire=1.0):
     p = np.stack([np.concatenate([outline, np.full((len(outline), 1), v)], 1) for v in (z, back)])
     s, t = np.meshgrid(np.linspace(0, 2 * half + 2 * hole_h, len(outline)), [0, deep])
     k.grid(p, "soot", np.stack([s, t], -1), flip=True)
-    k.quad((-half, sill, z), (half, sill, z), (half, sill, back), (-half, sill, back), "soot")
+    near = z - .17 if stones else z  # The stone sill lies in front of it, at the same height.
+    k.quad((-half, sill, near), (half, sill, near), (half, sill, back), (-half, sill, back), "soot")
     k.quad((-half, sill, back), (half, sill, back), (half, sill + hole_h, back), (-half, sill + hole_h, back), "soot")
     if stones:
         P.voussoirs(k, hole_w, sill + hole_h - rise, rise, .06, z - .03, broad=.20)

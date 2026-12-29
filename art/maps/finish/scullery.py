@@ -477,7 +477,7 @@ def window(f):
         for a, b, n in ((-19.45, -19.45, 1), (-19.47, -19.47, -1)):
             c = [(lo, y0 + .7, a), (hi, y0 + .7, a), (hi, y1 - .7, a), (lo, y1 - .7, a)]
             k.face(c, "clear", normal=(0, 0, n))
-    k.block((13.2, .30, 3.6), (0, SILL - .15, -18.9), "oakwood:pink", .06, grain="x", skip="-x+x-z")   # The board of the sill, right into the opening.
+    k.block((13.2, .30, 3.6), (0, SILL - .142, -18.9), "oakwood:pink", .06, grain="x", skip="-x+x-z")   # The board of the sill, right into the opening.
     k.block((13.0, .5, .22), (0, SILL - .5, -17.88), "oakwood:pink", .05, grain="x", skip="-z")
     with k.placed((0, 0, N)):            # The casing on the wall.
         for s in (-1, 1):

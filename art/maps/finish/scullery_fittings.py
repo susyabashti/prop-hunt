@@ -115,7 +115,7 @@ def fridge_door(k, w, h, d, tall):
     """A door 86 centimetres wide. Its steel side faces +Z, its hinge is at -X."""
     k.block((w, h, .34), (0, h / 2, d / 2 - .17), "inox", .14, grain="x")
     for s in (-1, 1):
-        k.block((.62, h - .06, d - .26), (s * (w / 2 - .33), h / 2, -.14), "enamel:ice", .08, grain="y", skip="+z")
+        k.block((.62, h - .072, d - .268), (s * (w / 2 - .33), h / 2, -.14), "enamel:ice", .08, grain="y", skip="+z")
         k.block((w - .1, .62, d - .26), (0, h / 2 + s * (h / 2 - .34), -.14), "enamel:ice", .08, grain="x", skip="+z")
     q = .12
     pts = [(-w / 2 + q, q), (w / 2 - q, q), (w / 2 - q, h - q), (-w / 2 + q, h - q)]

@@ -181,7 +181,7 @@ def frame(k, w, h, t, mat, sill=False):
             k.block((w + .36, .17, .055), (0, h + .075, .02), mat, .010, skip="-z", grain="x")
             k.block((w + .46, .055, .11), (0, h + .185, .045), mat, .012, skip="-z", grain="x")
             if sill:
-                k.block((w + .40, .08, .10), (0, -.04, .03), mat, .014, skip="-z", grain="x")
+                k.block((w + .40, .08, .10), (0, -.034, .03), mat, .014, skip="-z", grain="x")
     lining(k, w, h, t, mat)
     if sill:
         k.block((w, .03, t), (0, .005, -t / 2), mat, .004, grain="x")
@@ -364,7 +364,7 @@ def shingled(f, piece, wall, trim):
             c = np.array([(s * e, -.35, s * half), (s * e, -.35, -s * half), (s * e, rise * .32 / (span / 2) - .06, -s * half), (s * e, rise - .06, 0), (s * e, rise * .32 / (span / 2) - .06, s * half)])
             k.face(c, wall, uv=np.stack([-c[:, 2] * s / size, 1 - c[:, 1] / size], 1), normal=(s, 0, 0))
             for q in (-1, 1):
-                k.beam((s * (long / 2 - .02), -.10, q * (span / 2 + .01)), (s * (long / 2 - .02), rise - .06, 0), .05, .20, trim, .012)
+                k.beam((s * (long / 2 - .014), -.10, q * (span / 2 + .01)), (s * (long / 2 - .014), rise - .06, 0), .05, .20, trim, .012)  # A little proud of the roof's own edge.
             if rise > 1.5:                                               # A little round window under the ridge.
                 with k.placed((s * e, rise * .42, 0), 90 * s):
                     k.lathe([(0, 0), (.24, 0)], "pane", (0, 0, .012), 20, rot_x(90))
@@ -495,7 +495,7 @@ def parcels(k, w, h, d):
 def back_bar(k, w, h, d, s):
     """Bottles in front of a mirror, between columns."""
     P.cupboard(k, w, .95, d, "cherry")
-    k.block((w, h - .95, .05), (0, .95 + (h - .95) / 2, -d / 2 + .03), "hewn", .008, grain="x")
+    k.block((w, h - .96, .05), (0, .95 + (h - .96) / 2, -d / 2 + .03), "hewn", .008, grain="x")
     k.quad((-w * .30, 1.12, -d / 2 + .07), (w * .30, 1.12, -d / 2 + .07), (w * .30, h - .22, -d / 2 + .07), (-w * .30, h - .22, -d / 2 + .07), "mirror")
     for y in (1.12, h - .22):
         k.block((w * .62, .05, .04), (0, y, -d / 2 + .08), "gold", .012, grain="x")
@@ -846,7 +846,7 @@ def outhouse(k, w, h, d, s):
 
 
 def hearth(k, w, h, d, s):
-    k.block((w, h, d * .55), (0, h / 2, -d * .22), "masonry", .02, skip="-y", grain="x")
+    k.block((w - .016, h - .008, d * .55), (0, h / 2 - .004, -d * .22), "masonry", .02, skip="-y", grain="x")
     for x in (-1, 1):
         k.block((w * .22, h * .74, d), (x * w * .39, h * .37, 0), "masonry", .03, skip="-y", grain="x")
     k.block((w + .16, .12, d + .10), (0, h * .78, .02), "hewn", .025, grain="x")

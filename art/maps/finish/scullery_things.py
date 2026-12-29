@@ -351,10 +351,12 @@ def letters(k, word, x, y, z, high):
     q = high / 4
     step = 3.9 * q
     for i, c in enumerate(word):
+        proud = .012  # Each stroke lies a little higher than the last, where they cross.
         for line in GLYPHS[c].split(";")[1:]:
             pts = [tuple(float(v) for v in p.split(",")) for p in line.split()]
             for a, b in zip(pts, pts[1:]):
-                p0, p1 = [np.array([x + (i - len(word) / 2) * step + p[0] * q + .4 * q, y + p[1] * q, z + .012]) for p in (a, b)]
+                p0, p1 = [np.array([x + (i - len(word) / 2) * step + p[0] * q + .4 * q, y + p[1] * q, z + proud]) for p in (a, b)]
+                proud += .0015
                 e = (p1 - p0) / np.linalg.norm(p1 - p0) * .055
                 k.beam(p0 - e, p1 + e, .13, .02, "enamel:cream", .008, up=(0, 0, 1))
 
