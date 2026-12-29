@@ -1,8 +1,8 @@
 """Map 6, the Rivals' Baths: one old swimming bath that two clubs have to share, the Blue Herons and the Red Lobsters.
 
 An original map with a floor plan of its own. The west half belongs to the blue club and the east half to the red one.
-Between them lies one crooked pool: a deep blue bay and a shallow red bay that are joined at a corner, let down to the
-ankles for the yearly scrub. Each club has its showers at its own side. The warm pool is north, the long passage south.
+Between them lies one crooked pool: a deep blue bay and a shallow red bay that are joined at a corner, both full of water.
+Hunters can stand in the red bay and have to swim in the blue one. Each club has its showers at its own side. The warm pool is north, the long passage south.
 
     lower   -3.0 m   the deep bay, the boiler room, the laundry, and a corridor with portholes that look into the pool
     ground   0.0 m   the deck, both clubs' rooms, the warm pool and the long passage
@@ -31,7 +31,7 @@ PASSAGE = (-12, 11, 12, S)
 BOILERS = (-21.7, -4.7, -12.6, 5.6)
 LAUNDRY = (12.6, -5, 21.7, 6)
 PORTHOLES = [(-12.6, 3, -3, 5), (-5, 5, -3, 10.2), (-3, 8.2, 14.6, 10.2), (12.6, 6, 14.6, 8.2)]
-POOL_DOOR = (-7.5, 2, -5.9, 3)
+LEVEL = -.24                                   # How high the water stands.
 
 CLUB_DOWN, CLUB_UP = (W + .3, -4.5, -20.4, -.7), (W + .3, .4, -20.4, 3.9)     # Holes over the stairs.
 RED_DOWN, RED_UP = (20.4, -2.7, E - .3, 1.1), (20.4, 5.8, E - .3, 9.3)
@@ -90,10 +90,10 @@ def below(m):
     m.floor, m.area = "lower", "Boiler room"
     m.box((W - .5, LOW - .5, N - .5), (E + .5, LOW, S + .5), "tile:floor")
     whole = lambda r, top=-SLAB, y=LOW: ((r[0], y, r[1]), (r[2], top, r[3]))
-    panes = [((x - .4, LOW + 1.0, 2), (x + .4, LOW + 1.8, 3)) for x in (-8.3, -5.0, -4.0)]          # Into the deep bay,
+    panes = [((x - .4, LOW + 1.0, 2), (x + .4, LOW + 1.8, 3)) for x in (-8.0, -6.0, -4.0)]          # Into the deep bay,
     panes += [((x - .45, SHALLOW + .25, 7), (x + .45, SHALLOW + .95, 8.2)) for x in (0, 3, 6)]       # and into the red one.
     m.carve((W - .5, LOW, N - .5), (E + .5, -SLAB, S + .5),
-            [whole(r) for r in (BOILERS, LAUNDRY, *PORTHOLES, DEEP_BAY)] + [whole(RED_BAY, y=SHALLOW), whole(WARM_POOL, y=WARM), whole(POOL_DOOR, LOW + 2.3)] + panes, look="tile:cellar")
+            [whole(r) for r in (BOILERS, LAUNDRY, *PORTHOLES, DEEP_BAY)] + [whole(RED_BAY, y=SHALLOW), whole(WARM_POOL, y=WARM)] + panes, look="tile:cellar")
     for lo, hi in panes:
         m.box(lo, hi, "glass", see_through=True, part="porthole")
 
@@ -122,17 +122,17 @@ def below(m):
 
 def pool(m):
     m.area = "Deep bay"
-    m.place("Deep bay", (-6.4, LOW, -2.6), "The blue half, three metres down under the diving board. A service door leads into the corridor.", loud=True)
+    m.place("Deep bay", (-6.4, LOW, -2.6), "The blue half, three metres deep under the diving board. Whoever dives can lie on the bottom, unless somebody looks through a porthole.", loud=True)
     a, b = SLOPE
     x0, z0, x1, z1 = DEEP_BAY
     m.ramp((a, LOW, (z0 + z1) / 2), (b, SHALLOW, (z0 + z1) / 2), z1 - z0, thick=.35, look="tile:pool", under=LOW)
     m.box((b, LOW, z0), (x1, SHALLOW, -2), "tile:pool")
     m.box((b, LOW, -2), (RED_BAY[0] + 3, SHALLOW, z1), "tile:pool")
     m.stairs((-4.6, LOW, z0 + .65), "-x", 1.3, -LOW, look="stone", under=LOW)
-    m.box((x0, LOW, z0 + 1.3), (a, LOW + .08, z1), "water", part="pool water")
+    m.water((x0, LOW, z0), (x1, LEVEL, z1))
     m.area = "Red bay"
-    m.place("Red bay", (4.6, SHALLOW, 2), "The shallow half, with broad steps on two sides and the slide coming down into it.", loud=True)
-    m.box((1.5, SHALLOW, -2), (7.2, SHALLOW + .06, 7), "water", part="pool water")
+    m.place("Red bay", (4.6, SHALLOW, 2), "The shallow half, up to the chest, with broad steps on two sides and the slide coming down into it.", loud=True)
+    m.water((RED_BAY[0], LOW, RED_BAY[1]), (RED_BAY[2], LEVEL, RED_BAY[3]))
     m.stairs((7.2, SHALLOW, 5.0), "+x", 3.0, -SHALLOW, look="stone", under=SHALLOW)
     m.stairs((-.4, SHALLOW, 5.2), "+z", 1.8, -SHALLOW, look="stone", under=SHALLOW)
 
@@ -371,7 +371,7 @@ def starts(m):
     m.hunters = [dict(at=[x, 0.0, z], yaw=90) for x in (17.8, 19.2) for z in (12.4, 13.9, 15.4)]
     m.props = [dict(at=[x, y, z], yaw=a) for x, y, z, a in (
         (-17, 0, -9.0, 0), (-14.0, 0, 1.0, 0), (-14.0, 0, 9.2, 0), (14.2, 0, -9.4, 0), (18.8, 0, -5.4, 0), (-10.4, 0, -11.0, 0), (-15, UP, 1.0, 0), (17, UP, -8.8, 0),
-        (-17, LOW, 2.6, 0), (15.2, LOW, 1.4, 0), (-7.0, LOW, -1.6, 0), (4.6, SHALLOW, .0, 0))]
+        (-17, LOW, 2.6, 0), (15.2, LOW, 1.4, 0), (-10.4, 0, 7.8, 0), (7.6, 0, -6.2, 0))]
     for name, rect in ROOMS:
         m.zone(name, "interior", (rect[0], -.1, rect[1]), (rect[2], TOP if name in ("Blue club room", "Ticket hall") else CEIL, rect[3]))
     m.zone("Warm pool", "stone", (WARM_ROOM[0], -.7, WARM_ROOM[1]), (WARM_ROOM[2], CEIL, WARM_ROOM[3]))
@@ -405,8 +405,8 @@ def objects(m):
         fill(name, rect, LOW, 2.6)
     for p in PORTHOLES:
         fill("Porthole corridor", p, LOW, 2.8, (SMALLER, TINY))
-    fill("Deep bay", (-8.8, -5.5, -3.7, 1.8), LOW + .08, 2.6)
-    fill("Red bay", (1.7, -1.8, 7.0, 6.8), SHALLOW + .06, 2.6)
+    fill("Deep bay", (-8.8, -5.5, -3.7, 1.8), LOW, 2.6)
+    fill("Red bay", (1.7, -1.8, 7.0, 6.8), SHALLOW, 2.6)
     for x, y, z in ((-7.4, .5, 4.35), (5.4, .5, -4.25), (3.6, .85, 8.8), (5.0, .85, 8.8), (10.7, 1.1, 8.8), (1.9, 1.05, 11.7), (3.9, 1.05, 11.7), (-17.6, 1.1, -1.2), (-15.8, 1.1, -1.2), (-16.8, .8, 3.0), (15.6, 1.05, 8.45), (17.4, 1.05, 8.45),
                     (15.4, .5, 12.95), (-21.7, .9, -9.0), (13.2, LOW + .95, -3.6), (13.2, LOW + .95, -1.4), (17.0, LOW + .85, -1.0), (-17.8, LOW + 1.0, 4.9), (13.4, UP + .85, 7.0), (-16.8, UP + 1.1, -.95), (-15.0, UP + 1.1, 2.65), (20.8, .9, -14.0), (20.8, .9, -12.2), (-1.8, UP + .8, -11.9)):
         m.spot(x, y, z, TINY)
