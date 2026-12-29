@@ -63,12 +63,13 @@ function enter() {
   $('look').hidden = true; $('walking').hidden = false;
   const touch = matchMedia('(pointer: coarse)').matches;
   $('stick').hidden = $('jump').hidden = !touch;
-  caption(touch ? 'Left circle to walk, drag to look around.' : 'W A S D to walk, Shift to sprint, Space to jump, drag to look around.');
+  caption(touch ? 'Left circle to walk, drag to look around.' : 'W A S D to walk, Shift to sprint, Space to jump, ' + (map.waters?.length ? 'C to dive, ' : '') + 'drag to look around.');
   setTimeout(() => { if (walking) caption(''); }, 6000);
   canvas.focus({ preventScroll: true });
 }
 
 function leave() {
+  world.under(false);
   walking = false; orbit.enabled = true; camera.fov = 36; keys.clear(); stick.x = stick.y = 0;
   stage.classList.remove('in');
   $('look').hidden = false; $('walking').hidden = $('stick').hidden = $('jump').hidden = true;
@@ -107,9 +108,10 @@ function move(dt) {
   if (l > 1) { x /= l; y /= l; }
   const v = on('ShiftLeft', 'ShiftRight') || Math.hypot(stick.x, stick.y) > 0.92 ? 6.6 : 4.6;
   const s = Math.sin(look.yaw), c = Math.cos(look.yaw);
-  walker.step(dt, (x * c - y * s) * v, (-x * s - y * c) * v, jump);
+  walker.step(dt, (x * c - y * s) * v, (-x * s - y * c) * v, jump, on('KeyC', 'ControlLeft'));
   jump = false;
   camera.position.set(walker.at.x, walker.at.y + walker.eye, walker.at.z);
+  world.under(walker.depth(...camera.position.toArray()) > 0);
   camera.rotation.set(look.pitch, look.yaw, 0, 'YXZ');
 }
 
