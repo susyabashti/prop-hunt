@@ -1,5 +1,5 @@
 {
- "page": {
+ "page": {"gameLead": "Drawn by the game itself, with its own light and shadows.", 
   "title": "Finished Wild West town",
   "about": "A Wild West town at sundown with painted wooden houses, a saloon, a bank, a sheriff, flat roofs to run across, cellars and an old mine",
   "place": "the town",
@@ -56,5 +56,15 @@
   ["saloon-cellar", "The saloon's cellar", "Barrels, and a tunnel to the jail"],
   ["in-the-mine", "The mine", "Gold still shows in the rock"],
   ["roofs", "The roofs", "Planks join them, as in the original"]
+ ],
+ "game": [
+  ["game-hunter", "A round as a Hunter", "The hunt has just begun, with 4:10 on the clock"],
+  ["game-main-street", "The main street", "From the sheriff's roof"],
+  ["game-hotel", "The hotel", "The general store, the water tower and the skull gate behind it"],
+  ["game-store", "The general store", "On the way to the old mine"],
+  ["game-saloon", "The saloon", "Card tables, a piano and a mirror behind the bar"],
+  ["game-mine", "The old mine", "Dark enough to hide in, bright enough to search"],
+  ["game-loft", "The hayloft", "Hay, bales and a hole to jump through"],
+  ["game-roofs", "Over the roofs", "The whole town under its pink sky"]
  ]
 }

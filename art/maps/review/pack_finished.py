@@ -107,7 +107,7 @@ def light_prop(job):
 def filled(words):
     """The page itself, with this map's words in it. Pictures from the game come first, once there are any."""
     say = {k: html.escape(v) for k, v in words.pop("page").items()}
-    say["game"] = """    <h2>In the game, on your Mac</h2>
+    say["game"] = """    <h2>In the game</h2>
     <p class="lead">{gameLead}</p>
     <div class="shots" id="game"></div>
 """.format(**say) if "game" in words else ""

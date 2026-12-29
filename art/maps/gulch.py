@@ -165,7 +165,7 @@ def below(m):
             m.box((x - .2, LOW, z - .2), (x + .2, -SLAB, z + .2), "wood:trim", part="pit prop")
     m.box((13.2, LOW, -20.5), (15.6, LOW + 1.1, -19.3), "stone:ore", part="ore heap")
     m.box((18.6, LOW, -14.4), (20.4, LOW + .9, -13.0), "stone:ore", part="ore heap")
-    m.lamp((14.4, LOW + 2.1, -16.8), 8, "#ffd6a0", 3.2)
+    m.lamp((14.4, LOW + 2.1, -16.8), 8, "#ffd6a0", 4.5)
 
     m.area = "Hotel cellar"
     m.place("Hotel cellar", (9, LOW, -1.6), "Potatoes, preserves and a door that nobody at the hotel talks about.")

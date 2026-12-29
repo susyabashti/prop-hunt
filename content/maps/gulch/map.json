@@ -1084,7 +1084,7 @@
   ],
   "sounds": [],
   "lamps": [
-    {"at": [14.4, -0.9, -16.8], "radius": 8, "colour": "#ffd6a0", "strength": 3.2, "flicker": false},
+    {"at": [14.4, -0.9, -16.8], "radius": 8, "colour": "#ffd6a0", "strength": 4.5, "flicker": false},
     {"at": [9.2, -0.9, -1.4], "radius": 7, "colour": "#ffb45e", "strength": 1.0, "flicker": false},
     {"at": [1.6, -1.0, 8.9], "radius": 7, "colour": "#ffd6a0", "strength": 2.2, "flicker": false},
     {"at": [-17.0, -1.0, 15.4], "radius": 7, "colour": "#ffd6a0", "strength": 2.2, "flicker": false},

@@ -25,7 +25,7 @@ HOUSES = {  # Rooms upstairs or not, what it is painted with outside and inside,
 UPSTAIRS = {"Saloon rooms": "Saloon", "Undertaker's rooms": "Undertaker", "Log house": "Assay office", "Grocer's loft": "Grocer", "Hayloft": "Stable", "Shuttered room": "Dark house", "Hotel rooms": "Hotel", "Barber's roof": "Barber", "Sheriff's roof": "Sheriff",
             "Bank roof": "Bank", "Store roof": "General store", "Jail alley": "Sheriff", "Barn loft": "Barn", "Long balcony": "Stable"}
 ROOMS = [(*inner(r), 0 if name == "Stable" else FL, 2.75 if name == "General store" else CEIL, "boards:warm" if name in ("Hotel", "Bank") else "planks:warm") for name, (r, *_) in HOUSES.items() if name != "Stable"]
-ROOMS += [(*inner(STABLE), 0, CEIL, "dirt:straw"), (*inner(BARN), 0, 6.4, "dirt:straw"), (-20.8, -4.6, -16.3, -4.4, FL, CEIL, "planks:warm")]
+ROOMS += [(*inner(STABLE), 0, CEIL, "dirt:straw"), (-5.7, -18.2, 2.7, -14.8, UP, 6.4, "planks:warm"), (-.1, -19.6, 2.7, -18.2, UP, 6.4, "planks:warm"), (*inner(BARN), 0, 6.4, "dirt:straw"), (-20.8, -4.6, -16.3, -4.4, FL, CEIL, "planks:warm")]
 ROOMS += [(*inner(r), UP, TOP, "boards" if name != "Stable" else "planks:warm") for name, (r, up, *_) in HOUSES.items() if up]
 ROOMS += [(*r, LOW, -SLAB, "dirt:mine") for r in CAVES] + [(*r, LOW, -SLAB, "paving:warm") for r in CELLARS]
 NOT_WALLS = {"rail", "post", "boardwalk", "sign", "panel", "shelves", "counter", "vault shelves", "table", "tuns", "stage", "gallows post", "gallows beam", "sack", "wagon", "wagon cover", "cart", "trough", "trough water", "cell bed", "desk", "gun rack",
