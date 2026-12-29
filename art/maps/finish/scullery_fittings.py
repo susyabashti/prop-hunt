@@ -71,7 +71,8 @@ def fridge(f, parts):
                         k.block((w - .22, h - .22, .10), (0, 0, .0), "frost", .045, skip="-z", grain="x")
     for y in (3.3, 5.0, 6.9, WORK - .16, 10.6):
         for x in (a + .06, b - .06):
-            k.block((.16, .14, 7.4), (x, y - .08, -13.6), "enamel:ice", .05, grain="z")
+            z = -15.6 if x == b - .06 and WORK < y < 11.3 else -17.3        # One rib ends before the way out to the worktop.
+            k.block((.16, .14, -9.9 - z), (x, y - .08, (z - 9.9) / 2), "enamel:ice", .05, grain="z")
     for x, z, w, d, y, h in ((a, back, 2.2, 1.6, 1.4, .3), (b - 2.4, back, 2.4, 1.2, 1.4, .24), (a, -11.2, 1.6, 1.6, 1.4, .16), (a, back, 3.0, 1.8, 12.8, .7), (b - 2.2, back, 2.2, 1.5, 12.8, .6), (b - 1.3, -11.6, 1.3, 1.9, 12.8, .4), (-17.4, -10.7, 2.4, 1.1, 12.8, .22)):
         drift(k, x, z, x + w, z + d, y, h, seed=x + z)
     for u, y, w, h, deep, yaw, at in ((0, 0, 3.4, 2.4, .30, 0, (-17.2, 14.2, back)), (0, 0, 2.8, 2.0, .24, 0, (-13.6, 14.6, back)), (0, 0, 3.6, 2.2, .26, 90, (a, 14.3, -13.6)), (0, 0, 2.8, 3.0, .2, 90, (a, 9.6, -16)),
@@ -191,7 +192,8 @@ def cupboards(f, parts):
     for x in (-10.4, 4.4 + 3.4):
         for y in (1.7, 4.2 if x > 0 else 5.4):
             k.block((.34, .5, .10), (x + (-.25 if x < 0 else .25), y, -11.36), "inox:brass", .02)
-    k.block((13.2, .012, 5.5), (2.55, 5.0, -14.8), "weave:sun", .004, skip="-y")
+    k.block((8.39, .012, 5.5), (4.955, 5.0, -14.8), "weave:sun", .004, skip="-y")  # Two sheets, round the opening over the stair.
+    k.block((4.81, .012, 3.79), (-1.645, 5.0, -13.945), "weave:sun", .004, skip="-y")
     k.block((6.4, .012, 5.5), (-7.7, 1.205, -14.8), "weave:sage", .004, skip="-y")
     for x0, x1, y, n in ((-10.9, -4.5, 1.2, 60), (-4.0, 9.1, 1.2, 90), (1.4, 9.1, 5.0, 50)):
         crumbs(k, scattered(k, x0, -17.5, x1, -11.6, y, n), k.r.uniform(.04, .13, n), "crust")
