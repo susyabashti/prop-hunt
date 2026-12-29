@@ -1116,5 +1116,6 @@
     {"at": [7.6, 5.4, -0.4], "radius": 5, "colour": "#ffb45e", "strength": 1.0, "flicker": false},
     {"at": [7.6, 5.4, -4.0], "radius": 5, "colour": "#ffb45e", "strength": 1.0, "flicker": false},
     {"at": [17.2, 2.3, 0.6], "radius": 6, "colour": "#ffb45e", "strength": 1.0, "flicker": false}
-  ]
+  ],
+  "reflection": {"at": [0, 2.2, 8.5], "lo": [-16, 0, 3], "hi": [20, 12, 14]}
 }
