@@ -13,7 +13,7 @@ const COLOURS = {
   'timber:white': '#e2dccb', 'timber:plum': '#8a6474', 'timber:pale': '#d9c39a', 'timber:log': '#99663c', 'timber:grey': '#a7a196', 'timber:red': '#b04430', 'planks:walk': '#bfae97', 'planks:fence': '#b98d5e', hay: '#d9b04c', bark: '#7a573c',
   'wood:floor': '#b98a5a', 'wood:roof': '#9c9186', 'wood:trim': '#cbb99c', 'wood:bare': '#c49a66', 'wood:bark': '#7a573c', 'earth:floor': '#c1874f', 'earth:street': '#d39b5e', 'stone:red': '#bd6240', 'stone:ore': '#c98a3c', 'iron:bars': '#55545c', 'steel:tank': '#b3a89c',
   'paint:sign': '#e9d9ad', 'paint:pole': '#c9483c', 'paint:bone': '#efe6d2',
-  'tile:blue': '#3f79a8', 'tile:red': '#ad4a3c', 'tile:pool': '#cfe6e6', 'tile:cellar': '#c7c1ae', 'tile:floor': '#8f8c84', 'wood:blue': '#2f659a', 'wood:red': '#a83a2e', 'hull:blue': '#2f659a', 'hull:cream': '#e6d6b0',
+  'tile:blue': '#6b9abb', 'tile:red': '#c47d6c', 'tile:pool': '#cfe6e6', 'tile:cellar': '#c7c1ae', 'tile:floor': '#8f8c84', 'wood:blue': '#2f659a', 'wood:red': '#a83a2e', 'hull:blue': '#2f659a', 'hull:cream': '#e6d6b0',
   'plaster:red': '#c98a78', 'paving:roof': '#a59b8c', enamel: '#e9e6db',
   card: '#b58a5a', 'card:grove': '#3f7a45', 'card:nib': '#2f9a4a', 'card:wash': '#c3271f', 'card:frost': '#8fd0dc', 'card:match': '#e0a93a', 'enamel:white': '#e9e6db', 'enamel:red': '#b32a20', 'glass:jam': '#8d1526', cork: '#c0935a', paper: '#e6e0d0',
 };
@@ -129,13 +129,17 @@ export async function build(map, propsUrl, { sea = null } = {}) {
     floors[floor].add(mesh);
   }
 
-  // Water deep enough to swim in, given as boxes. Only its surface shows.
-  for (const { lo, hi } of map.waters || []) {
-    const top = new THREE.Mesh(new THREE.PlaneGeometry(hi[0] - lo[0], hi[2] - lo[2]).rotateX(-Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: '#2f9fb4', roughness: 0.08, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false }));
-    top.position.set((lo[0] + hi[0]) / 2, hi[1], (lo[2] + hi[2]) / 2);
-    floors.ground.add(top);
-  }
+  // Water deep enough to swim in, given as boxes that may overlap. Only its surface shows, each piece of it once.
+  const waters = map.waters || [], edges = (i) => [...new Set(waters.flatMap(({ lo, hi }) => [lo[i], hi[i]]))].sort((a, b) => a - b), xs = edges(0), zs = edges(2);
+  const wetLook = new THREE.MeshStandardMaterial({ color: '#2f9fb4', roughness: 0.08, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false });
+  for (let i = 1; i < xs.length; i++)
+    for (let j = 1; j < zs.length; j++) {
+      const x = (xs[i - 1] + xs[i]) / 2, z = (zs[j - 1] + zs[j]) / 2, w = waters.find(({ lo, hi }) => x > lo[0] && x < hi[0] && z > lo[2] && z < hi[2]);
+      if (!w) continue;
+      const top = new THREE.Mesh(new THREE.PlaneGeometry(xs[i] - xs[i - 1], zs[j] - zs[j - 1]).rotateX(-Math.PI / 2), wetLook);
+      top.position.set(x, w.hi[1], z);
+      floors.ground.add(top);
+    }
 
   // The loose objects of one real round, set down by the game's own rules.
   const gltf = await new GLTFLoader().parseAsync(Uint8Array.from(atob((await (await fetch(propsUrl)).json()).glb), (c) => c.charCodeAt(0)).buffer, '');

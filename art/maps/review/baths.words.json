@@ -75,38 +75,38 @@
   "cameras": {
    "all": {
     "at": [
-     0,
-     -3,
-     2
+     -1,
+     -4,
+     3
     ],
     "from": [
-     -20,
-     38,
-     42
+     -24,
+     42,
+     48
     ]
    },
    "upper": {
     "at": [
+     -1,
      0,
-     0,
-     0
+     1
     ],
     "from": [
-     -18,
-     42,
-     34
+     -21,
+     44,
+     42
     ]
    },
    "ground": {
     "at": [
      0,
-     -1,
-     0
+     -2,
+     1
     ],
     "from": [
      -10,
-     48,
-     30
+     50,
+     36
     ]
    },
    "lower": {
@@ -117,7 +117,7 @@
     ],
     "from": [
      0,
-     46,
+     52,
      30
     ]
    }
@@ -239,7 +239,7 @@
     [
      4,
      -3,
-     9.2
+     8.4
     ],
     [
      17,
@@ -358,20 +358,20 @@
  ],
  "facts": [
   [
-   "2 bays, 3 pools",
-   "A deep blue bay, a shallow red bay and a small warm pool."
+   "2 bays",
+   "A deep blue one to swim and dive in, and a shallow red one up to the chest. A small warm pool lies north."
   ],
   [
    "44 × 34 m",
    "About seven seconds to sprint from wall to wall. The longest view is 54 metres, from corner to corner."
   ],
   [
-   "OBJECTS objects",
+   "300 objects",
    "About that many each round, mixed up every time, as on the other maps."
   ],
   [
-   "HUNT",
-   "CHECKS"
+   "3:55 hunt",
+   "A little longer than the usual 3:30, because there is a lot to search. Bots win about as many rounds as Hunters as they do as Props. In the game's own check nobody got stuck, fell out, or could hide where a Hunter can't see them."
   ]
  ]
 }

@@ -30,7 +30,7 @@ PASSAGE = (-12, 11, 12, S)
 
 BOILERS = (-21.7, -4.7, -12.6, 5.6)
 LAUNDRY = (12.6, -5, 21.7, 6)
-PORTHOLES = [(-12.6, 3, -3, 5), (-5, 5, -3, 10.2), (-3, 8.2, 14.6, 10.2), (12.6, 6, 14.6, 8.2)]
+PORTHOLES = [(-12.6, 2.4, -3, 4.4), (-5, 4.4, -3, 9.4), (-3, 7.4, 14.6, 9.4), (12.6, 6, 14.6, 7.4)]  # Only a thin wall away from the water.
 LEVEL = -.24                                   # How high the water stands.
 
 CLUB_DOWN, CLUB_UP = (W + .3, -4.5, -20.4, -.7), (W + .3, .4, -20.4, 3.9)     # Holes over the stairs.
@@ -39,6 +39,7 @@ RED_DOWN, RED_UP = (20.4, -2.7, E - .3, 1.1), (20.4, 5.8, E - .3, 9.3)
 
 def build():
     m = Layout("baths", "Rivals' Baths", (W - .5, LOW, N - .5), (E + .5, 9.5, S + .5), sun_heading=200)
+    m.hunt_seconds = 235
     m.reflection = dict(at=[4, 2.2, 3], lo=[-12, -1.4, -9.5], hi=[12, 12, 11])
     below(m)
     pool(m)
@@ -90,8 +91,8 @@ def below(m):
     m.floor, m.area = "lower", "Boiler room"
     m.box((W - .5, LOW - .5, N - .5), (E + .5, LOW, S + .5), "tile:floor")
     whole = lambda r, top=-SLAB, y=LOW: ((r[0], y, r[1]), (r[2], top, r[3]))
-    panes = [((x - .4, LOW + 1.0, 2), (x + .4, LOW + 1.8, 3)) for x in (-8.0, -6.0, -4.0)]          # Into the deep bay,
-    panes += [((x - .45, SHALLOW + .25, 7), (x + .45, SHALLOW + .95, 8.2)) for x in (0, 3, 6)]       # and into the red one.
+    panes = [((x - .4, LOW + 1.0, 2), (x + .4, LOW + 1.8, 2.4)) for x in (-8.0, -6.0, -4.0)]          # Into the deep bay,
+    panes += [((x - .45, SHALLOW + .25, 7), (x + .45, SHALLOW + .95, 7.4)) for x in (1.4, 3.7, 6.0)]  # and into the red one.
     m.carve((W - .5, LOW, N - .5), (E + .5, -SLAB, S + .5),
             [whole(r) for r in (BOILERS, LAUNDRY, *PORTHOLES, DEEP_BAY)] + [whole(RED_BAY, y=SHALLOW), whole(WARM_POOL, y=WARM)] + panes, look="tile:cellar")
     for lo, hi in panes:
@@ -106,8 +107,8 @@ def below(m):
     m.lamp((-14.4, LOW + 2.2, 3.4), 7, "#ffe2b0", 2.6)
 
     m.area = "Porthole corridor"
-    m.place("Porthole corridor", (4, LOW, 9.2), "Round windows look into the pool from below. Whoever hides in the water can be seen from here.", loud=True)
-    for x, z in ((-9.5, 4.0), (-4.0, 7.6), (3.0, 9.2), (10.4, 9.2)):
+    m.place("Porthole corridor", (4, LOW, 8.4), "Round windows look into the pool from below. Whoever hides in the water can be seen from here.", loud=True)
+    for x, z in ((-9.5, 3.4), (-4.0, 6.8), (3.0, 8.4), (10.4, 8.4)):
         m.lamp((x, LOW + 2.2, z), 6, "#bfe8ff", 2.6)
 
     m.area = "Laundry"
