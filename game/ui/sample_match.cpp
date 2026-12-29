@@ -512,7 +512,7 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
             me.whistle_in = 9, me.decoys = 1, me.form_changes = 0, me.flashes = 0;
         }
         if (is("prop-popped") || is("prop-replay")) {
-            stage(Stage::kFrenzy, 11, 19), pop({"Tess", "Bo", "Kit", "You"});
+            stage(Stage::kFrenzy, 11, 19), pop({"Tess", "Bo", "You"});
             hud_.feed.clear(), feed(F::kPoppedProp, "June", "You", "cheese-wheel");
             hud_.alive = false, hud_.watching = "Ines";
             hud_.popped = {"June", form("cheese-wheel"), 182, 2, 41};
