@@ -85,7 +85,7 @@ add_custom_command(OUTPUT ${icon_files}
   DEPENDS AppIcon.icon/icon.json AppIcon.icon/Assets/barrel.png VERBATIM)
 set_source_files_properties(${icon_files} PROPERTIES MACOSX_PACKAGE_LOCATION Resources GENERATED TRUE)
 
-add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/chip_watch.mm app/effects_pictures.mm app/game_window.mm app/hunter_pictures.mm app/input.mm app/interface_host.mm app/match_pictures.mm app/match_world.mm app/menu_world.mm app/menus_check.mm
+add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/chip_watch.mm app/effects_pictures.mm app/game_window.mm app/hunter_pictures.mm app/input.mm app/interface_host.mm app/match_pictures.mm app/match_world.mm app/menu_world.mm app/menus_check.mm app/memory_check.mm
   app/offscreen.mm app/pad_rumble.mm app/settings_check.mm audio/microphone.mm audio/sound_output.mm metal/effects_renderer.mm metal/finish_painter.mm metal/hunter_renderer.mm metal/light_file.mm metal/motion.mm metal/pictures.mm metal/renderer.mm metal/scene_images.mm
   metal/ui_renderer.mm metal/upscaling.mm ${metallib} ${UI_ATLAS} ${ui_pictures} ${form_pictures} ${icon_files})
 target_sources(FistfulOfProps PRIVATE ${hand_library})  # Empty where the chip can trace rays.
@@ -111,17 +111,17 @@ add_custom_command(TARGET FistfulOfProps POST_BUILD COMMAND ${CMAKE_COMMAND} -E 
 set(lsregister /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister)
 add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/app-shown.done
   COMMAND ${CMAKE_COMMAND} -E touch "$<TARGET_BUNDLE_DIR:FistfulOfProps>"
-  COMMAND ${lsregister} -f "$<TARGET_BUNDLE_DIR:FistfulOfProps>"
+  COMMAND /bin/sh -c "\"$1\" -f \"$2\" || true" sh ${lsregister} "$<TARGET_BUNDLE_DIR:FistfulOfProps>"  # Only the icon's looks depend on it.
   COMMAND ${CMAKE_COMMAND} -E touch ${CMAKE_CURRENT_BINARY_DIR}/app-shown.done
   DEPENDS FistfulOfProps ${icon_files} Info.plist.in VERBATIM)
 add_custom_target(app_shown ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/app-shown.done)
 
-# Compresses the models' pictures. Only new ones are done, so this is slow the first time only.
+# Compresses the pictures of the models and of the interface. Only new ones are done, so this is slow the first time only.
 file(GLOB_RECURSE models CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/content/*.glb)
 add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/packed-pictures.done
   COMMAND FistfulOfProps --pack-pictures ${PROJECT_SOURCE_DIR}/content ${CMAKE_CURRENT_BINARY_DIR}/packed-pictures
   COMMAND ${CMAKE_COMMAND} -E touch ${CMAKE_CURRENT_BINARY_DIR}/packed-pictures.done
-  DEPENDS ${models} metal/pictures.mm VERBATIM)
+  DEPENDS ${models} ${ui_pictures} ${form_pictures} metal/pictures.mm VERBATIM)
 add_custom_target(packed_pictures ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/packed-pictures.done)
 add_dependencies(packed_pictures FistfulOfProps)
 
@@ -184,10 +184,13 @@ add_test(NAME mac_settings COMMAND FistfulOfProps --settings-check)
 # Chooses other Hunters and weapons in the menus, some of them quickly one after the other, and one that is not there.
 add_test(NAME mac_menus COMMAND FistfulOfProps --menus-check)
 
-set_tests_properties(mac_input mac_play mac_light mac_plaza mac_settings mac_menus PROPERTIES TIMEOUT 300)
+# Goes from the menus into a match and back twice, and fails if the game takes more memory than its budget.
+add_test(NAME mac_memory COMMAND FistfulOfProps --memory-check)
+
+set_tests_properties(mac_input mac_play mac_light mac_plaza mac_settings mac_menus mac_memory PROPERTIES TIMEOUT 300)
 set_tests_properties(mac_input mac_play PROPERTIES RUN_SERIAL TRUE)  # They play in real time.
 if(NOT can_draw)
-  set_tests_properties(mac_input mac_play mac_light mac_plaza mac_settings mac_menus PROPERTIES DISABLED TRUE)  # ctest lists them as not run.
+  set_tests_properties(mac_input mac_play mac_light mac_plaza mac_settings mac_menus mac_memory PROPERTIES DISABLED TRUE)  # ctest lists them as not run.
 endif()
 
 # Opens the sound output for a moment, in silence, and checks its pace.

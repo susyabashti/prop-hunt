@@ -90,7 +90,7 @@ public:
     bool focus_moved_sideways() const { return sideways_ && !asleep; }  // Since the last frame, with keys or a stick.
     void set_focus(WidgetId w) { focus_ = w; }
     void forget_focus() { focus_ = first_ = main_ = 0; }
-    void raise_layer() { ++layer_; }                  // Widgets from here on take all input, as an open list does.
+    void raise_layer() { ++layer_, paint.lie_over(); }  // Widgets from here on take all input, as an open list does.
     void lower_layer() { --layer_; }
     bool asleep = false;                              // Widgets draw but do not react. For a screen that is leaving.
 
@@ -132,9 +132,10 @@ public:
     void button_face(Rect r, const Press& p, const ButtonStyle& style);   // Only the shape. Contents go at p.raise.
     bool icon_button(WidgetId w, Rect r, std::string_view icon, std::string_view name);
     bool link(WidgetId w, Rect r, std::string_view label, std::string_view icon, Colour c, bool shade);  // Text without a box.
-    // A row of choices in a tray. Returns the chosen one. Many of them move closer together to stay within `room`.
+    // A row of choices in a tray. Returns the chosen one. To stay within `room` they move closer together, and then their
+    // letters get smaller.
     int choice(WidgetId w, float x, float y, float height, const std::vector<std::string_view>& labels, int chosen, float text = 15, Align align = Align::kLeft, float room = 1e6f);
-    float choice_width(const std::vector<std::string_view>& labels, float text) const;
+    float choice_width(const std::vector<std::string_view>& labels, float text, float room = 1e6f) const { return tray_for(labels, text, room).width; }
     bool toggle(WidgetId w, float x, float y, bool on);                   // 72 x 40.
     float slider(WidgetId w, Rect track, float value, float low, float high, float step);
     // Whether this player is heard. The button is small, so a press counts anywhere within `reach` around its middle.
@@ -148,8 +149,10 @@ public:
     // --- Text styles ---
     static TextStyle on_scene(float size, Colour c = theme::kPaper, Font f = Font::kBodyBold);  // Small text over the world.
     static TextStyle title(float size, Colour c = theme::kPaper);
-    // Shrinks a line until it fits, then cuts it short. Returns the width.
+    // Shrinks a line until it fits, down to 13 points, then cuts it short. Returns the width.
     float text_within(std::string_view s, float x, float y, float width, TextStyle style);
+    // The same style, as small as it has to be for `s` to fit, but no smaller than `least` points as the player sees it.
+    TextStyle fitted(std::string_view s, float width, TextStyle style, float least = 13) const;
     // Two lines at most. Smaller letters where the largest text size would need a third.
     void two_lines(std::string_view s, float x, float y, float width, float line_step, TextStyle style);
     std::string shortened(std::string_view s, float width, const TextStyle& style) const;  // Ends in … if it had to be cut.
@@ -168,6 +171,10 @@ private:
         bool stop, steps;
         float4 clip;
     };
+    struct Tray {
+        float text, beside, width;                 // The size of the letters, the room on each side of a label, and all of it.
+    };
+    Tray tray_for(const std::vector<std::string_view>& labels, float text, float room) const;
     const Stop* under(float2 p) const;
     void move_focus(int dx, int dy);
     void step_focus(int by);

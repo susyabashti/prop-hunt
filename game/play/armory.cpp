@@ -1,9 +1,7 @@
 #include "play/armory.h"
 
 #include <algorithm>
-#include <fstream>
 #include <functional>
-#include <iterator>
 #include <map>
 #include <mutex>
 
@@ -14,12 +12,6 @@ namespace ph {
 namespace {
 
 constexpr int kInHand = 2048, kCarried = 1024;  // Texels along each side of the painted pictures.
-
-bool read_file(const std::string& path, std::vector<uint8_t>& out) {
-    std::ifstream in(path, std::ios::binary);
-    out.assign(std::istreambuf_iterator<char>(in), {});
-    return in && !out.empty();
-}
 
 // Hands out one copy of each thing for as long as someone uses it, so two weapons that show the same gloves share
 // them, and the renderer paints them once.
@@ -50,9 +42,9 @@ std::shared_ptr<const Looks> looks_in(const std::string& folder, std::string& er
     std::lock_guard lock(mutex);
     if (const auto at = known.find(folder); at != known.end()) return at->second;
     const std::string path = folder + "looks.json";
-    std::vector<uint8_t> file;
+    const SharedBytes file = open_file(path);
     auto looks = std::make_shared<Looks>();
-    if (!read_file(path, file)) return error = "Could not open " + path, nullptr;
+    if (file.empty()) return error = "Could not open " + path, nullptr;
     if (!Looks::read({reinterpret_cast<const char*>(file.data()), file.size()}, *looks, error)) return error = path + ": " + error, nullptr;
     return known[folder] = looks;
 }
@@ -63,9 +55,8 @@ std::shared_ptr<const ImageFile> picture(const std::string& path, bool colour, s
         auto image = std::make_shared<ImageFile>();
         image->name = path.substr(path.rfind('/') + 1);
         image->colour = colour;
-        std::vector<uint8_t> file;
-        if (!read_file(path, file)) return error = "Could not open " + path, nullptr;
-        image->file = std::move(file);
+        image->file = open_file(path);
+        if (image->file.empty()) return error = "Could not open " + path, nullptr;
         return image;
     });
 }
@@ -102,10 +93,10 @@ std::shared_ptr<const Painting> painting(const std::string& folder, const std::s
         out->rules = plan.rules;
         out->size = size;
         out->shape = shapes.get(folder + surface, [&]() -> std::shared_ptr<const PaintShape> {
-            std::vector<uint8_t> file;
             Model model;
             const std::string path = folder + surface + ".glb";
-            if (!read_file(path, file)) return error = "Could not open " + path, nullptr;
+            const SharedBytes file = open_file(path);
+            if (file.empty()) return error = "Could not open " + path, nullptr;
             if (!load_glb(file, model, error)) return error = path + ": " + error, nullptr;
             return shape_of(model, gloves);
         });

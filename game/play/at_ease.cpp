@@ -2,9 +2,7 @@
 
 #include <cmath>
 #include <filesystem>
-#include <fstream>
 #include <future>
-#include <iterator>
 
 #include "assets/join.h"
 #include "play/armory.h"
@@ -18,8 +16,7 @@ constexpr float kBlink = 0.15f, kFaceIn = 0.2f, kFaceMost = 0.8f;
 
 // Without the lighter versions that load_model() adds. Nothing is far away here, and it is quicker.
 std::shared_ptr<Model> read_model(const std::string& path, std::string& error) {
-    std::ifstream in(path, std::ios::binary);
-    const std::vector<uint8_t> file((std::istreambuf_iterator<char>(in)), {});
+    const SharedBytes file = open_file(path);
     auto model = std::make_shared<Model>();
     if (file.empty()) return error = "Could not open " + path, nullptr;
     if (!load_glb(file, *model, error)) return error = path + ": " + error, nullptr;

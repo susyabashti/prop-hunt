@@ -621,6 +621,11 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     const Session* const session = world && _interface->flow() ? _interface->flow()->session() : nullptr;
     Scene& scene = session ? world->scene : [self scene];
     Renderer& renderer = session ? *world->renderer : [self renderer];
+    if ((session != nullptr) != _showedMatch) {  // Both renderers draw the same menus, so one has to be done before the other begins.
+        _showedMatch = !_showedMatch;
+        if (_showedMatch) [self renderer].rest();
+        else if (world) world->renderer->rest();
+    }
     if (_testSeconds <= 0) {  // That test measures the approved look.
         [self matchBrightness:passed];
         [self prepare:renderer inMatch:session != nullptr];
@@ -652,11 +657,6 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
         _tryOut.update(scene, _camera, behind);
     }
     if (fresh) scene.daylight.advance(behind);
-    if ((session != nullptr) != _showedMatch) {  // Both renderers draw the same menus, so one has to be done before the other begins.
-        _showedMatch = !_showedMatch;
-        if (_showedMatch) [self renderer].wait_until_idle();
-        else if (world) world->renderer->wait_until_idle();
-    }
 
     __weak GameAppDelegate* weak = self;
     [drawable addPresentedHandler:^(id<MTLDrawable> d) { [weak shownAt:d.presentedTime]; }];
@@ -770,7 +770,8 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     // What Settings, Graphics came to. In full it says nothing.
     NSString* const size = _steady.scale() < 1 ? [NSString stringWithFormat:@" · Drawn at %.0f%%", double(_steady.scale()) * 100] : @"";
     NSString* const quality = _steady.quality() == Quality::kBalanced ? @" · Balanced" : _steady.quality() == Quality::kUltra ? @" · Ultra" : @"";
-    _window.subtitle = [NSString stringWithFormat:@"%s · %.0f fps · GPU %.1f ms%@%@%@", place, rate, gpu, size, quality, _view.menus || _view.captured ? @"" : @" · Click to look around"];
+    // Not %s, which takes the name for old Mac text and garbles the apostrophe in "Rats’ Kitchen".
+    _window.subtitle = [NSString stringWithFormat:@"%@ · %.0f fps · GPU %.1f ms%@%@%@", @(place), rate, gpu, size, quality, _view.menus || _view.captured ? @"" : @" · Click to look around"];
     _interface->set_frame_rate(int(rate + 0.5));
     _shownAt.erase(_shownAt.begin(), _shownAt.end() - 1);
     _gpu.clear();

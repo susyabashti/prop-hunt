@@ -1,5 +1,6 @@
 // Main menu, Play, Lobby, Loadout, Skins and Pause.
 #include <algorithm>
+#include <bit>
 #include <cstdio>
 #include <cstring>
 
@@ -105,6 +106,10 @@ void Interface::finding() {
             if (profile.maps >> m & 1) wanted += map_name(MapId(m)), wanted += --left ? " or " : "";
     }
     const Rect cancel{365.4f, 436, 96.6f, 44};
+    if (!menu_.joining && p.measure(wanted, body(15)) > cancel.x - 98) {  // Rather their number than half of their names.
+        const int maps = std::popcount(unsigned(profile.maps & ((1 << kMapCount) - 1)));
+        wanted = wanted.substr(0, wanted.find(", ") + 2) + count_of(maps, "map", "maps");
+    }
     ui_.text_within(wanted, 88, 447.9f, cancel.x - 98, body(15));
     if (ui_.button(Ui::id("cancel"), cancel, "Cancel", {.text = 18, .radius = 14, .lip = 4}) || ui_.back()) ask(Request::What::kStopFinding);
 }
@@ -147,7 +152,20 @@ void Interface::play() {
     p.text(friends_only_ ? "You choose the map, your friends join your lobby." : "Choose one or more. You join the first match that opens.", 40 + w + 14, 123.8f, body(16, kPaper, Font::kBody));
 
     ui_.focus_first(Ui::id("map"));
-    constexpr float kStep = 1376.f / kMapCount;
+    constexpr float kStep = 1376.f / kMapCount, kInCard = kStep - 28 - 26 - 18;
+    // All names are equally large, and so are the words below them. Those take a third line where there is no other way.
+    TextStyle name = display(28, kPaper), about = body(15, kPaper, Font::kBody);
+    for (int m = 0; m < kMapCount; ++m) name = ui_.fitted(map_name(MapId(m)), kInCard, name);
+    size_t rows = 0, fewest = 1000;               // Of the longest one, and of all of them together.
+    for (TextStyle t = about; p.text_size(t.size) >= 13 && (t.size >= 13.5f || rows > 3); t.size -= 0.25f) {
+        size_t most = 0, all = 0;
+        for (int m = 0; m < kMapCount; ++m) {
+            const size_t n = p.lines(map_about(MapId(m)), kInCard, t).size();
+            most = std::max(most, n), all += n;
+        }
+        if (all < fewest) fewest = all, rows = most, about = t;
+    }
+    const float higher = rows > 2 ? 16 : 0;
     for (int m = 0; m < kMapCount; ++m) {
         const bool chosen = profile.maps >> m & 1;
         const WidgetId id = Ui::id("map", m);
@@ -168,8 +186,8 @@ void Interface::play() {
         const float shade = 190;
         p.box({inner.x, inner.bottom() - shade, inner.w, shade - 34}, {.fill = kInk.with(0), .fill_low = kInk.with(0.88f), .smooth = true});
         p.box({inner.x, inner.bottom() - 34, inner.w, 34}, {.fill = kInk.with(0.88f), .corners = {0, 0, 24, 24}, .smooth = true});
-        p.text(map_name(MapId(m)), r.x + 26, r.y + 353.6f, display(28, kPaper));
-        ui_.two_lines(map_about(MapId(m)), r.x + 26, r.y + 390, r.w - 48, 20, body(15, kPaper, Font::kBody));
+        p.text(map_name(MapId(m)), r.x + 26, r.y + 386 - p.line_height(name) - higher, name);
+        p.paragraph(map_about(MapId(m)), r.x + 26, r.y + 390 - higher, kInCard, 20, about);
         if (on > 0.02f) {
             const float size = 44 * (ui_.calm ? 1 : up);
             const Rect badge = around({r.right() - 42, r.y + 42}, size, size);
@@ -197,8 +215,9 @@ void Interface::play() {
     const std::string_view label = friends_only_ ? "Open lobby" : "Find match";
     const float width = p.measure(label, display(30)) + 68;
     const Rect button{1372 - width, 724, width, 68};
-    const float badges = button.x - 18 - 48 - 34 * float(max(int(menu_.party.size()) - 1, 0));
-    for (size_t i = 0; i < menu_.party.size(); ++i) ui_.player_badge({badges + 34 * float(i), 734, 48, 48}, player_colour(menu_.party[i].colour), false, 3, 14);
+    constexpr float kApart = 40;                  // They overlap, but every hat stays whole.
+    const float badges = button.x - 18 - 48 - kApart * float(max(int(menu_.party.size()) - 1, 0));
+    for (size_t i = 0; i < menu_.party.size(); ++i) ui_.player_badge({badges + kApart * float(i), 734, 48, 48}, player_colour(menu_.party[i].colour), false, 3, 14);
     ui_.main_action(Ui::id("find"));
     if (ui_.button(Ui::id("find"), button, label, {.kind = ButtonKind::kMain, .text = 30})) {
         ask(friends_only_ ? Request::What::kHostMatch : Request::What::kFindMatch);
@@ -225,7 +244,8 @@ void Interface::lobby_team(Rect r, bool hunters) {
             const MenuPlayer& m = players[size_t(i)];
             p.box(row, {.fill = m.you ? kSun : kPaper, .radius = 20, .line = m.you ? 3.f : 0.f});
             ui_.player_badge({row.x + 12, row.y + 9, 48, 48}, player_colour(m.colour), !hunters, 3, 14);
-            const float name_y = m.note.empty() ? row.y + 20.5f : row.y + 11;
+            std::string note = m.note;
+            const float name_y = note.empty() ? row.y + 20.5f : row.y + 11;
             float x = row.right() - 19;
             if (m.can_mute) {
                 x -= 44;
@@ -237,10 +257,15 @@ void Interface::lobby_team(Rect r, bool hunters) {
             x -= p.text(m.ready ? "Ready" : "Not ready", x, row.y + 22.9f, state);
             if (m.ready) x -= 26, p.icon("check", {x, row.y + 23, 20, 20}, state.colour);
             if (m.talking) x -= 34, p.icon("sound", {x, row.y + 22, 22, 22}, m.you ? kInk : kReady);
-            else if (m.muted) x -= 12, x -= p.text("Muted", x, row.y + 22.9f, body(15, kMute).at(Align::kRight));
-            const float room = min(x - 12 - (row.x + 74), 190.f);
+            else if (m.muted) {
+                const float muted = p.measure("Muted", body(15)) + 12, left = x - 12 - (row.x + 74);
+                const TextStyle small = ui_.fitted(note, left - muted, body(14, kMute, Font::kBody));
+                if (!note.empty() && p.measure(note, small) > left - muted) note = "Muted";  // No room for both.
+                else x -= 12, x -= p.text("Muted", x, row.y + 22.9f, body(15, kMute).at(Align::kRight));
+            }
+            const float room = x - 12 - (row.x + 74);
             ui_.text_within(m.you ? "You" : m.name, row.x + 74, name_y, room, display(21));
-            if (!m.note.empty()) ui_.text_within(m.note, row.x + 74, row.y + 34, room, body(14, m.you ? kInk : kMute, Font::kBody));
+            if (!note.empty()) ui_.text_within(note, row.x + 74, row.y + 34, room, body(14, m.you ? kInk : kMute, Font::kBody));
         } else if (i == int(players.size())) {
             const Press press = ui_.press(Ui::id("lobby-invite", hunters), row);
             ui_.focus_ring(row, 20, press.focus);
@@ -526,12 +551,23 @@ void Interface::loadout() {
     // The choices for this slot.
     p.text(titles[slot_], 372, 655.8f, scene_label(24));
     const std::vector<int>& options = weapons_for(WeaponSlot(slot_));
-    const float width = 245;
+    constexpr float width = 245, kStep = width + 16, kRoom = 1028, kPeek = 56;
+    // The row runs off the screen and scrolls, but not over the slots. A piece of the next card shows that there is more.
+    const Rect window{356, 636, whole().right() - 356, 196};
+    const float most = max(kStep * float(options.size()) - 16 - kRoom, 0.f);
+    const auto showing = [&](int weapon, float from) {  // As little scrolling as shows this card whole.
+        const float left = kStep * float(std::find(options.begin(), options.end(), weapon) - options.begin());
+        return clamp(clamp(from, left + width + kPeek - kRoom, left - kPeek), 0, most);
+    };
+    if (std::exchange(weapon_list_held_, held) != held) weapon_list_ = weapon_list_to_ = showing(held, weapon_list_to_);
+    if (const float wheel = ui_.wheel(window, true); wheel != 0) weapon_list_ = weapon_list_to_ = clamp(weapon_list_ - wheel, 0, most);
+    p.push_clip(window);
     for (size_t i = 0; i < options.size(); ++i) {
         const int o = options[i];
-        const Rect r{372 + 261 * float(i), 694, width, 122};
+        const Rect r{372 + kStep * float(i) - weapon_list_, 694, width, 122};
         const bool on = o == held;
         const Press press = ui_.press(Ui::id("weapon", o), r);
+        if (press.focused && weapon_list_focus_ != o) weapon_list_to_ = showing(o, weapon_list_to_), weapon_list_focus_ = o;
         if (on) ui_.focus_first(Ui::id("weapon", o));
         if (on) ui_.button_face(r, press, {.radius = 22});
         else {
@@ -539,12 +575,14 @@ void Interface::loadout() {
             p.fill(r.moved(0, ui_.calm ? 0 : press.raise * 0.6f), kPaper.with(0.82f + 0.18f * press.hover), 22);
         }
         const float top = r.y + press.raise * (on ? 1.f : 0.6f);
-        const float beside = on ? 38 : p.measure(weapon_card(o).sort, body(14)) + 10;
+        const float sort = p.measure(weapon_card(o).sort, body(14)) + 10;
+        const bool sorted = !on && p.measure(weapons[size_t(o)].name, display(19)) <= width - 38 - sort;  // A long name needs the whole line.
+        const float beside = on ? 38 : sorted ? sort : 0;
         ui_.text_within(weapons[size_t(o)].name, r.x + 19, top + (on ? 17.f : 15.f), width - 38 - beside, display(19));
         if (on) {
             p.box({r.right() - 45, top + 15, 26, 26}, {.fill = kSun, .radius = 9, .line = 2});
             p.icon("check", {r.right() - 39, top + 21, 14, 14}, kInk);
-        } else {
+        } else if (sorted) {
             p.text(weapon_card(o).sort, r.right() - 19, top + 16.5f, body(14, kMute).at(Align::kRight));
         }
         const PictureId picture = weapon_picture(o, profile.finish[o]);
@@ -554,10 +592,14 @@ void Interface::loadout() {
         const bool keyed = ui_.focus() == Ui::id("weapon", o) && !on && ui_.focus_moved_sideways();
         if ((press.clicked || keyed) && !on) {
             profile.loadout.weapon[slot_] = uint8_t(o);
+            weapon_list_to_ = showing(o, weapon_list_to_), weapon_list_held_ = o;
             ask(Request::What::kLoadoutChanged, 1);
         }
     }
-    ui_.hints(40, 842, {{"1 2 3 4", "L1 R1", "Switch slot"}, {"← →", "← →", "Change weapon"}, {"Esc", "pad-circle", "Back"}});
+    p.pop();
+    weapon_list_ = ui_.calm ? weapon_list_to_ : weapon_list_ + (weapon_list_to_ - weapon_list_) * (1 - exp(-14 * ui_.seconds()));
+    if (most > 0) ui_.hints(40, 842, {{"1 2 3 4", "L1 R1", "Switch slot"}, {"← →", "← →", "Change weapon"}, {"Scroll", "", "See more"}, {"Esc", "pad-circle", "Back"}});
+    else ui_.hints(40, 842, {{"1 2 3 4", "L1 R1", "Switch slot"}, {"← →", "← →", "Change weapon"}, {"Esc", "pad-circle", "Back"}});
 }
 
 // The fourth slot. One pair, worn with every weapon.
@@ -739,6 +781,7 @@ void Interface::skins() {
     if (skin_list_ < 0) skin_list_ = skin_list_to_ = showing(0);
     if (const float wheel = ui_.wheel({whole().x, 636, whole().w, 196}, true); wheel != 0) skin_list_ = skin_list_to_ = clamp(skin_list_ - wheel, 0, most);
     int look = skin_;
+    p.push_clip({whole().x, 610, whole().w, 270});  // For the tests: here things may run off the screen.
     for (size_t i = 0; i < cards.size(); ++i) {
         const int c = cards[i], w = only < 0 ? find_weapon(finishes[size_t(c)].weapon) : only;
         const Finish& skin = finishes[size_t(c)];
@@ -747,6 +790,7 @@ void Interface::skins() {
         if (skin_card(id, r, c == skin_, profile.finish[w] == c, skin.tray, finish_picture(c), skin.name, only < 0 ? weapons[size_t(w)].name : skin.sort)) look = c;
         if (ui_.wants_words(id)) ui_.name(id, skin.name, std::string(weapons[size_t(w)].name) + ", " + skin.sort + ". " + skin.about), ui_.value(id, profile.finish[w] == c ? "equipped" : c == skin_ ? "not equipped" : "");
     }
+    p.pop();
     if (look != skin_) {
         if (only < 0 && find_weapon(finishes[size_t(look)].weapon) != weapon) bench_ = {.light = bench_.light};
         skin_ = look, skin_list_to_ = showing(skin_list_to_);
@@ -816,11 +860,13 @@ bool Interface::skin_card(WidgetId id, Rect r, bool chosen, bool worn, Colour tr
     p.silhouette(look.picture, fitted.moved(0, 4), kInk.with(0.16f), look.part);
     p.picture(look.picture, fitted, 1, 0, look.part);
     const float room = r.w - 32, beside = room - (worn ? 36 : 0);
-    const bool above = p.measure(sort, body(14)) > beside;      // The mark moves up when the second line needs the room.
-    ui_.text_within(name, r.x + 17, r.y + 110 + move, beside, display(18));
-    ui_.text_within(sort, r.x + 17, r.y + 132.8f + move, above ? room : beside, body(14, kMute));
+    // The mark moves up when the second line needs the room, and into the corner of the picture when the first does too.
+    const bool corner = worn && p.measure(name, ui_.fitted(name, beside, display(18))) > beside, above = corner || p.measure(sort, body(14)) > beside;
+    const auto line = [&](std::string_view words, float y, float width, const TextStyle& style) { ui_.text_within(words, r.x + 17, y + move, width, ui_.fitted(words, width, style, 11)); };
+    line(name, r.y + 110, corner ? room : beside, display(18));
+    line(sort, r.y + 132.8f, above ? room : beside, body(14, kMute));
     if (worn) {
-        const Rect mark{r.right() - 43, r.y + (above ? 105 : 118) + move, 26, 26};
+        const Rect mark{r.right() - (corner ? 36.f : 43.f), r.y + (corner ? 10.f : above ? 105.f : 118.f) + move, 26, 26};
         p.box(mark, {.fill = kSun, .radius = 9, .line = 2});
         p.icon("check", around(mark.centre(), 14, 14), kInk);
     }

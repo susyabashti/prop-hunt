@@ -11,23 +11,22 @@ using namespace theme;
 
 // --- Rows ---
 
-void Interface::row(float x, float y, float width, std::string_view label, std::string_view note, bool line, float height) {
-    Painter& p = ui_.paint;
-    const float middle = y + (height - 2) * 0.5f;
-    p.text(label, x, middle - (note.empty() ? 12.2f : 22.1f), body(18));
-    if (!note.empty()) p.text(note, x, middle + 2.2f, body(14, kMute, Font::kBody));
+void Interface::row(float x, float y, float width, std::string_view label, std::string_view note, bool line, float height, float beside) {
+    const float middle = y + (height - 2) * 0.5f, room = width - beside;
+    ui_.text_within(label, x, middle - (note.empty() ? 12.2f : 22.1f), room, body(18));
+    if (!note.empty()) ui_.text_within(note, x, middle + 2.2f, room, body(14, kMute, Font::kBody));
     if (line) ui_.rule(x, y + height - 2, width);
 }
 
 void Interface::toggle_row(float x, float y, float width, std::string_view label, std::string_view note, bool& value, bool line) {
-    row(x, y, width, label, note, line);
+    row(x, y, width, label, note, line, 78, 72 + 16);
     value = ui_.toggle(Ui::id(label), x + width - 72, y + 18, value);
     ui_.name(Ui::id(label), label, note);
 }
 
 void Interface::slider_row(float x, float y, float width, std::string_view label, std::string_view note, float& value, float low, float high, float step, float track, const char* format, float shown,
                            bool line, float height) {
-    row(x, y, width, label, note, line, height);
+    row(x, y, width, label, note, line, height, 74 + track + 15 + 4);
     const float middle = y + (height - 2) * 0.5f;
     value = ui_.slider(Ui::id(label), {x + width - 74 - track, middle - 7, track, 14}, value, low, high, step);
     char text[24];
@@ -37,8 +36,11 @@ void Interface::slider_row(float x, float y, float width, std::string_view label
 }
 
 int Interface::choice_row(float x, float y, float width, std::string_view label, std::string_view note, const std::vector<std::string_view>& options, int value, bool line, float text, float height) {
-    row(x, y, width, label, note, line, height);
-    const int now = ui_.choice(Ui::id(label), x + width, y + (height - 2) * 0.5f - 24, 48, options, value, text, Align::kRight);
+    // The words keep their size as long as the choices can move closer together.
+    constexpr float kApart = 16;
+    const float words = max(ui_.paint.measure(label, body(18)), ui_.paint.measure(note, body(14, kMute, Font::kBody))), room = width - words - kApart;
+    row(x, y, width, label, note, line, height, ui_.choice_width(options, text, room) + kApart);
+    const int now = ui_.choice(Ui::id(label), x + width, y + (height - 2) * 0.5f - 24, 48, options, value, text, Align::kRight, room);
     ui_.name(Ui::id(label), label, note);
     return now;
 }
@@ -67,25 +69,41 @@ void Interface::key_row(float y, std::string_view label, std::initializer_list<A
     if (!keyboard.empty()) ui_.key_chip(x, top, keyboard, false, 30, 15);
     float px = 776;
     if (!pad.empty()) ui_.key_chip(px, top, pad, true, 30, 15);
+    constexpr float kGap = 6;
+    const auto says = [&](Action a, bool controller) {
+        const Key key = controller ? settings.bindings[size_t(a)].pad : settings.bindings[size_t(a)].keyboard;
+        return waiting_ == a && waiting_second_ == controller ? "Press a key" : key == Key::kNone ? "Not set" : label_of(key, ui_.brand);
+    };
+    // Several keys with long names get smaller letters, so that they stay in their column.
+    const auto letters = [&](bool controller) {
+        for (float size = 15;; size -= 0.5f) {
+            float all = -kGap;
+            for (Action a : actions) all += ui_.key_chip_width(says(a, controller), 30, size) + kGap;
+            if (all <= (controller ? 150 : 180) || size <= 8) return size;
+        }
+    };
+    const float sizes[2] = {letters(false), letters(true)};
     for (Action a : actions) {
         const KeyPair& k = settings.bindings[size_t(a)];
         for (const bool controller : {false, true}) {
             if (controller && !pad.empty()) continue;  // A stick, which has only this one use.
             const Key key = controller ? k.pad : k.keyboard;
             const bool waiting = waiting_ == a && waiting_second_ == controller;
-            const char* text = waiting ? "Press a key" : key == Key::kNone ? "Not set" : label_of(key, ui_.brand);
+            const char* text = says(a, controller);
+            const float size = sizes[controller];
             float& at = controller ? px : x;
-            const Rect r{at, top, ui_.key_chip_width(text, 30, 15), 30};
+            const Rect r{at, top, ui_.key_chip_width(text, 30, size), 30};
             const WidgetId id = Ui::id(controller ? "pad-key" : "key", int(a));
-            const Press press = fixed(a) ? Press{} : ui_.press(id, {r.x - 4, y + 2, r.w + 8, height - 4});
+            const Press press = fixed(a) ? Press{} : ui_.press(id, {r.x - kGap * 0.5f, y + 2, r.w + kGap, height - 4});
             ui_.focus_ring(r, 8, press.focus);
             if (waiting || key == Key::kNone) {
                 p.box(r, {.fill = waiting ? kSun : kWell, .radius = 8, .line = 2});
-                p.text(text, r.centre().x, top + 5, body(15, kInk, Font::kBodyBlack).at(Align::kCentre));
+                const TextStyle t = body(size, kInk, Font::kBodyBlack).at(Align::kCentre);
+                p.text(text, r.centre().x, top + (30 - p.line_height(t)) * 0.5f, t);
                 at += r.w;
             } else {
                 p.push({0, ui_.calm ? 0 : max(press.raise, 0.f) * 0.4f}, 1);
-                ui_.key_chip(at, top, text, controller, 30, 15);
+                ui_.key_chip(at, top, text, controller, 30, size);
                 p.pop();
                 if (press.hover > 0.01f) p.fill(r, (controller ? kPaper : kSun).with(0.35f * press.hover), 8);
             }
@@ -93,7 +111,7 @@ void Interface::key_row(float y, std::string_view label, std::initializer_list<A
                 ui_.name(id, std::string(actions.size() > 1 ? name_of(a) : label) + (controller ? ", on a controller" : ""));
                 ui_.value(id, waiting ? "Press the new key now, or Escape to keep the old one" : spoken_key(text));
             }
-            at += 6;
+            at += kGap;
             if (press.clicked) waiting_ = a, waiting_second_ = controller;
         }
     }
@@ -127,9 +145,11 @@ void Interface::graphics_page() {
         p.digits(text, 1016, 155, display(22, kPaper).at(Align::kLeft));
         p.text("frames a second", 1016 + digits + 8, 157.6f, body(14, kPaper));
     }
-    ui_.paper({980, 568, 420, 142});
+    constexpr std::string_view tuned = "Automatic holds a steady frame rate first, then adds shadow, shape and texture detail with whatever power is left.";
+    const TextStyle small = body(16, kInk, Font::kBody);
+    ui_.paper({980, 568, 420, 77.2f + 21.6f * float(p.lines(tuned, 368, small).size())});
     p.text("Tuned for your " + menu_.computer, 1006, 589, display(24));
-    p.paragraph("Automatic holds a steady frame rate first, then adds shadow, shape and texture detail with whatever power is left.", 1006, 622.2f, 368, 21.6f, body(16, kInk, Font::kBody));
+    p.paragraph(tuned, 1006, 622.2f, 368, 21.6f, small);
 }
 
 void Interface::controls_page() {
@@ -381,7 +401,9 @@ void Interface::settings_screen() {
         ui_.raise_layer();
         list_.opened += ui_.seconds();
         const float in = ease_out(list_.opened / 0.16f), row_h = 46;
-        const Rect all{list_.at.x, list_.at.bottom() + 8, max(list_.at.w, 170.f), row_h * float(list_.options.size()) + 12};
+        float wide = max(list_.at.w, 170.f);  // With room for the check.
+        for (const std::string& o : list_.options) wide = max(wide, p.measure(o, body(16)) + 6 + 15 + 10 + 29 + 6);
+        const Rect all{list_.at.right() - wide, list_.at.bottom() + 8, wide, row_h * float(list_.options.size()) + 12};
         const bool outside = ui_.press(Ui::id("list-outside"), whole(), false).clicked;
         p.push_opacity(in);
         p.push({0, ui_.calm ? 0 : -8 * (1 - in)}, 1);

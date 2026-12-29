@@ -132,6 +132,23 @@ Memory on the GPU is 675 to 886 MB. The [older measurement](measurements/2026-12
   0.78 ms. That whole frame takes 6.7 ms, and over the two seconds of the scene the effects save more time than they
   take, 0.77 ms a frame. So there is room to give them 0.8 ms.
 
+**The whole game's memory**, with a map loaded and the menus behind it, at 3456 x 2234. `--memory-check` measures it:
+
+| | In a match | At most, while another Hunter loads |
+| :--- | ---: | ---: |
+| Village | 2.1 GB | 2.6 GB |
+| Redrock Gulch | 2.4 GB | 2.9 GB |
+| Rivals' Baths | 2.4 GB | 2.9 GB |
+
+- **It was 3.7 GB in the village.** The menus' own pictures are compressed now, and one that the menus and the map both
+  show is loaded once. Models' files are looked at in place instead of copied, and shapes are let go of once the
+  graphics chip has them. The menus give back all surfaces as large as the screen during a match, and the match does
+  so in the menus. Going in or out still takes 0.03 to 0.05 s until the first picture.
+- **With Ultra, motion blur and frames in between together it is over the budget:** 3.2 GB in Redrock Gulch and
+  Rivals' Baths, and 3.0 GB in the village. Frames in between take 0.6 GB of that, most of it inside MetalFX. They are off
+  unless a player turns them on.
+- **No Mac with 8 GB has been tried.** Its screen has fewer pixels, so it needs a little less.
+
 Older results, on the greybox, a test model of the village and a plain stand-in for it:
 
 - **A whole match with effects and HUD on the stand-in village** shows a new frame every 4.2 ms as a Hunter and every

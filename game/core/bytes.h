@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <initializer_list>
 #include <memory>
+#include <span>
+#include <string>
 #include <vector>
 
 namespace ph {
@@ -11,19 +13,32 @@ namespace ph {
 class SharedBytes {
 public:
     SharedBytes() = default;
-    SharedBytes(std::vector<uint8_t> bytes) : bytes_(std::make_shared<const std::vector<uint8_t>>(std::move(bytes))) {}
+    SharedBytes(std::vector<uint8_t> bytes) {
+        const auto all = std::make_shared<const std::vector<uint8_t>>(std::move(bytes));
+        *this = {all, {all->data(), all->size()}};
+    }
     SharedBytes(std::initializer_list<uint8_t> bytes) : SharedBytes(std::vector<uint8_t>(bytes)) {}
-    SharedBytes(const uint8_t* first, const uint8_t* last) : SharedBytes(std::vector<uint8_t>(first, last)) {}
+    // `owner` keeps the bytes where they are for as long as anyone needs them.
+    SharedBytes(std::shared_ptr<const void> owner, std::span<const uint8_t> bytes) : owner_(std::move(owner)), bytes_(bytes) {}
 
-    const uint8_t* data() const { return bytes_ ? bytes_->data() : nullptr; }
-    size_t size() const { return bytes_ ? bytes_->size() : 0; }
-    bool empty() const { return size() == 0; }
+    const uint8_t* data() const { return bytes_.data(); }
+    size_t size() const { return bytes_.size(); }
+    bool empty() const { return bytes_.empty(); }
     const uint8_t* begin() const { return data(); }
     const uint8_t* end() const { return data() + size(); }
-    bool operator==(const SharedBytes& o) const { return bytes_ == o.bytes_ || std::equal(begin(), end(), o.begin(), o.end()); }
+    operator std::span<const uint8_t>() const { return bytes_; }
+    // Some of them, which have to be inside. Nothing is copied, and the rest stays too.
+    SharedBytes part(std::span<const uint8_t> of) const { return {owner_, of}; }
+    bool operator==(const SharedBytes& o) const { return (data() == o.data() && size() == o.size()) || std::equal(begin(), end(), o.begin(), o.end()); }
 
 private:
-    std::shared_ptr<const std::vector<uint8_t>> bytes_;
+    std::shared_ptr<const void> owner_;
+    std::span<const uint8_t> bytes_;
 };
+
+// A whole file, or nothing if it cannot be read or is empty. It is looked at in place where the system can do that: only
+// what somebody reads takes memory, and the system can have it back at any time. So a file may be replaced by another
+// while it is in use, but not be written over.
+SharedBytes open_file(const std::string& path);
 
 }  // namespace ph

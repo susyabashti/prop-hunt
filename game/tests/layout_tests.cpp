@@ -1,0 +1,416 @@
+// Looks for things that run into each other on every screen: words across the edge of a panel, below a button, beside
+// other words with no room between, cut off, or outside the window. At every text size, in small and large windows, with
+// a keyboard and with a controller. Run with: ctest --test-dir build -R layout
+//
+// A new screen is checked as soon as it is in SampleMatch::scenes(). What it finds is named by its words, as in
+//   settings-accessibility, text size 2, 1440 x 900: "Team colors" is below something at 382, 398
+#include <algorithm>
+#include <cmath>
+#include <fstream>
+#include <functional>
+#include <iterator>
+#include <map>
+#include <set>
+
+#include "check.h"
+#include "ui/credits.h"
+#include "ui/interface.h"
+#include "ui/sample_match.h"
+
+using namespace ph;
+
+namespace {
+
+std::vector<char> atlas_bytes;
+Atlas atlas;
+std::vector<HunterKind> hunter_kinds;
+std::vector<Credit> credits;
+constexpr float kFrame = 1 / 60.f;
+
+struct Game {
+    Interface ui{atlas};
+    SampleMatch match{ui.profile};
+    LayoutNotes notes;
+    float2 pixels = {1440, 900};
+    std::function<void(MenuState&, HudState&)> change;       // Something the pretend match never gets to.
+
+    Game() { ui.hunter_kinds = hunter_kinds, ui.credits = credits, ui.take_notes(&notes); }
+    void run(float seconds = 0.4f) {
+        for (int i = 0; i < int(std::ceil(seconds / kFrame)); ++i) {
+            match.update(kFrame, {});
+            draw();
+            for (const Request& r : ui.take_requests()) match.answer(r, ui);
+        }
+    }
+    void draw() {
+        menu = match.menu(), hud = match.hud();
+        if (change) change(menu, hud);
+        ui.update(kFrame, pixels, menu, hud);
+    }
+    void press(Key k) {
+        ui.handle({.what = InputEvent::What::kPress, .key = k});
+        ui.handle({.what = InputEvent::What::kRelease, .key = k});
+        run();
+    }
+    // A click on something, found by what is written on it.
+    void click(std::string_view words) {
+        run(kFrame);
+        const auto at = std::find_if(notes.words.begin(), notes.words.end(), [&](const LayoutNotes::Words& w) { return !w.icon && w.text == words; });
+        CHECK(at != notes.words.end(), "nothing says %.*s", int(words.size()), words.data());
+        if (at == notes.words.end()) return;
+        ui.handle({.what = InputEvent::What::kPointer, .at = {(at->box.x + at->box.z) * 0.5f, (at->box.y + at->box.w) * 0.5f}});
+        run(kFrame);
+        press(Key::kMouseLeft);
+        ui.handle({.what = InputEvent::What::kPointer, .at = {-5, -5}});
+        run();
+    }
+    MenuState menu;
+    HudState hud;
+};
+
+// --- What counts as running into something ---
+
+// In points of the 1440 x 900 screen.
+constexpr float kSlack = 1;          // Edges that meet are fine, and so is a hair more.
+constexpr float kBeside = 3;         // The least room between words and what stands beside them.
+constexpr float kInside = 3;         // The least room between words and the left and right edge of what they are in.
+constexpr float kAbove = 9;          // And above and below them, in a large panel.
+constexpr float kOfIcon = 0.15f;     // An icon is still whole when less of it than this is covered. Its own shape rarely reaches its corners.
+
+float wide(const float4& b) { return b.z - b.x; }
+float tall(const float4& b) { return b.w - b.y; }
+float4 common(const float4& a, const float4& b) { return {max(a.x, b.x), max(a.y, b.y), min(a.z, b.z), min(a.w, b.w)}; }
+bool any(const float4& b, float least = 0) { return wide(b) > least && tall(b) > least; }
+bool holds(const float4& outer, const float4& b, float slack) { return b.x >= outer.x - slack && b.y >= outer.y - slack && b.z <= outer.z + slack && b.w <= outer.w + slack; }
+
+struct Box {
+    float4 at;
+    size_t shape;
+    bool solid;                      // Can be seen as something to stand on or to hide behind.
+    bool opaque;                     // Nothing shows through.
+    bool panel;                      // Large enough to hold other things.
+};
+
+// Every box and picture somebody can see the edges of. Shade that fades out and what covers the whole screen have none.
+std::vector<Box> boxes_of(const std::vector<UiShape>& shapes, float2 pixels, float point) {
+    std::vector<Box> all;
+    std::vector<float4> fades;
+    for (size_t i = 0; i < shapes.size(); ++i) {
+        const UiShape& s = shapes[i];
+        if (s.kind != PH_UI_BOX && s.kind != PH_UI_PICTURE) continue;
+        const float cosine = std::fabs(s.turn.x), sine = std::fabs(s.turn.y), w = s.rect.z * cosine + s.rect.w * sine, h = s.rect.z * sine + s.rect.w * cosine;
+        const float4 at = common({s.rect.x - w, s.rect.y - h, s.rect.x + w, s.rect.y + h}, s.clip);
+        if (!any(at) || wide(at) * tall(at) > 0.5f * pixels.x * pixels.y || wide(at) > pixels.x - 2) continue;
+        const float fill = float(s.fill >> 24) / 255 * s.turn.z, low = float(s.fill_low >> 24) / 255 * s.turn.z, line = s.edge.x > 0 ? float(s.line >> 24) / 255 * s.turn.z : 0;
+        if (s.kind == PH_UI_BOX && std::fabs(fill - low) > 0.05f) {
+            fades.push_back(at);
+            continue;
+        }
+        // What goes on where shade has faded in belongs to it.
+        if (std::any_of(fades.begin(), fades.end(), [&](const float4& f) { return std::fabs(f.x - at.x) < 1.5f && std::fabs(f.z - at.z) < 1.5f && std::fabs(f.w - at.y) < 1.5f; })) continue;
+        const float seen = s.turn.w > 0 ? s.turn.z : max(fill, line);
+        if (seen < 0.12f) continue;
+        all.push_back({at, i, fill > 0.35f || s.turn.w > 0, s.kind == PH_UI_BOX && fill > 0.55f, s.kind == PH_UI_BOX && wide(at) > 200 * point && tall(at) > 90 * point});
+    }
+    return all;
+}
+
+struct Fault {
+    std::string what;
+    std::string words;               // What it is about, to name it once.
+};
+
+std::vector<Fault> faults_in(const Painter& painter, const LayoutNotes& notes, const std::set<std::string>& names) {
+    std::vector<Fault> found;
+    const float2 pixels = painter.pixels();
+    const float point = min(pixels.x / theme::kWidth, pixels.y / theme::kHeight), slack = kSlack * point;
+    const float2 origin = (pixels - float2(theme::kWidth, theme::kHeight) * point) * 0.5f;
+    const std::vector<Box> boxes = boxes_of(painter.shapes(), pixels, point);
+    const auto say = [&](const LayoutNotes::Words& w, const std::string& what, const float4& at) {
+        char where[64];
+        std::snprintf(where, sizeof where, " at %.0f, %.0f", double((at.x - origin.x) / point), double((at.y - origin.y) / point));
+        found.push_back({(w.icon ? "the icon " + w.text : "\"" + w.text + "\"") + " " + what + where, w.text + "|" + what});
+    };
+    const auto called = [](const LayoutNotes::Words& w) { return w.icon ? "the icon " + w.text : "\"" + w.text + "\""; };
+    // What a dialog covers may be covered.
+    const auto apart = [&](size_t a, size_t b) { return (a < notes.over) != (b < notes.over); };
+    const float4 window{0, 0, pixels.x, pixels.y};
+
+    std::vector<const LayoutNotes::Words*> all;
+    for (const LayoutNotes::Words& w : notes.words)
+        if (w.opacity > 0.3f && any(common(w.box, w.clip), 0.5f)) all.push_back(&w);
+
+    for (const LayoutNotes::Words* w : all) {
+        // Lists that scroll cut their words above and below, but never at the sides.
+        const bool list = w->clip.y > 1 || w->clip.w < pixels.y - 1 || w->clip.x > 1 || w->clip.z < pixels.x - 1;
+        if (!list && !holds(window, w->box, 0)) say(*w, "leaves the window", w->box);
+        if (list && (w->box.x < w->clip.x - slack || w->box.z > w->clip.z + slack) && (w->clip.x > 1 || w->clip.z < pixels.x - 1)) say(*w, "is cut off at the side", w->box);
+        if (!w->icon && w->text.ends_with("…") && std::none_of(names.begin(), names.end(), [&](const std::string& n) { return n.starts_with(w->text.substr(0, w->text.size() - 3)); }))
+            say(*w, "is cut short", w->box);
+
+        const float4 seen = common(w->box, w->clip);
+        // Whatever lies below the last thing that holds all of it cannot be seen there.
+        size_t floor = 0;
+        for (const Box& b : boxes)
+            if (b.opaque && b.shape < w->first && holds(b.at, seen, 0)) floor = b.shape;
+        const auto matters = [&](const float4& part) { return any(part, slack) && (!w->icon || wide(part) * tall(part) > kOfIcon * wide(seen) * tall(seen)); };
+        for (const Box& b : boxes) {
+            if (b.shape < floor || (b.shape >= w->first && b.shape < w->end) || apart(b.shape, w->first)) continue;
+            const float4 shared = common(seen, b.at);
+            const bool over = b.shape > w->first;
+            if (over && b.solid && matters(shared)) say(*w, "is below something", b.at);
+            else if (matters(shared) && !holds(b.at, seen, slack) && (!w->icon || wide(shared) * tall(shared) < (1 - kOfIcon) * wide(seen) * tall(seen))) say(*w, "crosses an edge", b.at);
+            if (w->icon || !b.solid) continue;
+            if (!over && holds(b.at, seen, slack) && ((b.at.x > w->clip.x + 1 && seen.x - b.at.x < kInside * point) || (b.at.z < w->clip.z - 1 && b.at.z - seen.z < kInside * point))) say(*w, "fills all of its box", b.at);
+            const bool scrolls = w->clip.y > 1 || w->clip.w < pixels.y - 1;
+            if (!over && b.panel && !scrolls && holds(b.at, seen, slack) && (seen.y - b.at.y < kAbove * point || b.at.w - seen.w < kAbove * point)) say(*w, "is too close to the top or bottom of its panel", b.at);
+            if (!any(shared) && min(seen.w, b.at.w) - max(seen.y, b.at.y) > 0.5f * tall(seen)) {
+                const float gap = max(b.at.x - seen.z, seen.x - b.at.z);
+                if (gap > -slack && gap < kBeside * point) say(*w, "touches something beside it", b.at);
+            }
+        }
+    }
+    for (size_t i = 0; i < all.size(); ++i)
+        for (size_t j = i + 1; j < all.size(); ++j) {
+            const LayoutNotes::Words &a = *all[i], &b = *all[j];
+            if (apart(a.first, b.first) || (a.icon && b.icon) || (a.text.size() == 1 && b.text.size() == 1)) continue;  // Single letters stand in cells.
+            const float4 one = common(a.box, a.clip), two = common(b.box, b.clip);
+            if (any(common(one, two), slack)) say(a, "runs into " + called(b), two);
+            else if (min(one.w, two.w) - max(one.y, two.y) > 0.5f * min(tall(one), tall(two))) {
+                const float gap = max(two.x - one.z, one.x - two.z);
+                if (gap > -slack && gap < kBeside * point) say(a, "touches " + called(b), two);
+            }
+        }
+
+    // What can be pressed stays in its panel, in the window, and apart from the next.
+    const auto place = [&](const LayoutNotes::Place& p, const std::string& what) {
+        const float4 at{(p.box.x - origin.x) / point, (p.box.y - origin.y) / point, wide(p.box) / point, tall(p.box) / point};
+        char text[120];
+        std::snprintf(text, sizeof text, "the button at %.0f, %.0f, %.0f x %.0f %s", double(at.x), double(at.y), double(at.z), double(at.w), what.c_str());
+        found.push_back({text, text});
+    };
+    for (size_t i = 0; i < notes.places.size(); ++i) {
+        const LayoutNotes::Place& p = notes.places[i];
+        const float4 seen = common(p.box, p.clip);
+        if (!any(seen, 1)) continue;
+        if (!holds(window, p.box, 0) && holds(p.clip, window, 1)) place(p, "leaves the window");
+        for (const Box& b : boxes)
+            if (b.panel && b.shape < p.at && !apart(b.shape, p.at) && any(common(seen, b.at), 6 * point) && !holds(b.at, seen, 6 * point) && !holds(seen, b.at, 6 * point)) place(p, "leaves its panel");
+        for (size_t j = i + 1; j < notes.places.size(); ++j)
+            if (!apart(p.at, notes.places[j].at) && any(common(seen, common(notes.places[j].box, notes.places[j].clip)), slack)) place(p, "lies over another one");
+    }
+    return found;
+}
+
+// --- Everywhere ---
+
+// The loadout is being redesigned with its categories. Take these out when it is there.
+const std::set<std::string> kLater = {"loadout", "loadout-gloves"};
+
+struct Kind {
+    std::string scene;
+    std::string more;                // What was done there.
+    std::function<void(Game&)> then;
+};
+
+// As long as a name may be, see clean_name() in net/protocol.h.
+const char* const kLongNames[] = {"Bartholomew Hastings", "Maximilian Wetherbee", "Wilhelmina Overstrom", "Montgomery Ashworthy", "Gwendolyn Marchwood", "Cornelius Winterbomb",
+                                  "Rosamund Quackenbush", "Thaddeus Hummingbird", "Seraphina Goldhammer", "Evangeline Moonwater", "Archibald Mudwrestle"};
+void long_names(MenuState& menu, HudState& hud) {
+    std::map<std::string, std::string> now;
+    const auto rename = [&](std::string& name) {
+        if (name.empty() || name == "You") return;
+        const auto [at, fresh] = now.try_emplace(name, kLongNames[now.size() % std::size(kLongNames)]);
+        name = at->second;
+    };
+    for (auto* team : {&menu.party, &menu.hunters, &menu.props})
+        for (MenuPlayer& p : *team) rename(p.name);
+    for (HudPlayer& p : hud.players) rename(p.name);
+    for (HudFeedRow& f : hud.feed) rename(f.hunter), rename(f.prop);
+    for (std::string* name : {&hud.watching, &hud.popped.by, &hud.round_end.last_prop, &hud.round_end.found_by, &hud.replay.hunter, &hud.replay.prop}) rename(*name);
+}
+
+// The one that takes the most room on a card, and in a sentence.
+int longest_form() {
+    int best = 0;
+    for (int f = 0; f < int(form_table().size()); ++f)
+        if (std::string_view(form_name(f)).size() + std::string_view(form_with_article(f)).size() > std::string_view(form_name(best)).size() + std::string_view(form_with_article(best)).size()) best = f;
+    return best;
+}
+
+// What is carried when `w` is put in its own slot.
+int primary_with(int w, WeaponSlot slot) { return slot == WeaponSlot::kPrimary ? w : weapons_for(WeaponSlot::kPrimary)[0]; }
+int sidearm_with(int w, WeaponSlot slot) { return slot == WeaponSlot::kPrimary ? weapons_for(WeaponSlot::kSidearm).back() : slot == WeaponSlot::kSidearm ? w : weapons_for(WeaponSlot::kSidearm)[0]; }
+
+// Every screen, and the ways it can look that change how much room its words need.
+std::vector<Kind> everything() {
+    std::vector<Kind> all;
+    for (const std::string& scene : SampleMatch::scenes())
+        if (!kLater.contains(scene)) all.push_back({scene, "", nullptr});
+    const auto add = [&](const char* scene, std::string more, std::function<void(Game&)> then) { all.push_back({scene, " with " + more, std::move(then)}); };
+    const auto told = [&](const char* scene, std::string more, std::function<void(MenuState&, HudState&)> change) { add(scene, std::move(more), [change](Game& g) { g.change = change; }); };
+
+    // Menus.
+    std::string group;
+    for (size_t i = 0; i < credits.size(); ++i) {
+        if (credits[i].group == group) continue;
+        group = credits[i].group;
+        const int count = int(std::count_if(credits.begin(), credits.end(), [&](const Credit& c) { return c.group == group; }));
+        add("settings-credits", group, [group](Game& g) { g.click(group); });
+        for (const int down : {count / 2, count - 1})
+            if (down > 0)
+                add("settings-credits", group + ", " + std::to_string(down) + " down", [group, down, first = credits[i].name](Game& g) {
+                    g.click(group), g.click(first);
+                    for (int n = 0; n < down; ++n) g.press(Key::kDown);
+                });
+    }
+    for (const char* tab : {"As a Hunter", "Menus"}) add("settings-controls", tab, [tab](Game& g) { g.click(tab); });
+    add("settings-controls", "a key being chosen", [](Game& g) { g.click("As a Hunter"), g.click("2"); });
+    add("settings-controls", "keys that have long names", [](Game& g) {
+        for (const Action a : {Action::kLock, Action::kFire, Action::kSprint, Action::kTurnLeft}) g.ui.settings.bindings[size_t(a)].keyboard = Key::kMouseMiddle;
+        for (const Action a : {Action::kFireMode, Action::kSlide, Action::kSidearm, Action::kTurnRight}) g.ui.settings.bindings[size_t(a)].keyboard = Key::kCapsLock;
+        g.click("As a Hunter");
+    });
+    add("settings-graphics", "its list open", [](Game& g) { g.click("Match display, 120"); });
+    add("settings-sound", "its list open", [](Game& g) { g.click("Headphones"); });
+    for (int u = 0; u < 3; ++u)
+        add("settings-graphics", "upscaling " + std::to_string(u) + " on an M5 Ultra", [u](Game& g) {
+            g.ui.settings.upscaling = u;
+            g.change = [u](MenuState& m, HudState&) { m.computer = "M5 Ultra", m.frames_a_second = 120, m.can_make_frames = u > 0, m.display_is_bright = u > 0; };
+        });
+    add("settings-accessibility", "sounds on show", [](Game& g) { g.ui.settings.show_sounds = true; });
+    add("play", "a private match", [](Game& g) { g.click("Private match"); });
+    told("play", "a party of six", [](MenuState& m, HudState&) {
+        while (m.party.size() < 6) m.party.push_back({.name = "Ines", .colour = int(m.party.size())});
+    });
+    for (const int maps : {1, 3, (1 << kMapCount) - 2}) add("finding", "maps " + std::to_string(maps), [maps](Game& g) { g.ui.profile.maps = uint8_t(maps); });
+    told("finding", "a friend", [](MenuState& m, HudState&) { m.joining = true; });
+    told("lobby", "long names", long_names);
+    told("lobby", "computer players", [](MenuState& m, HudState&) {
+        for (auto* team : {&m.hunters, &m.props})
+            for (MenuPlayer& p : *team) p.note = "Computer player", p.muted = p.can_mute, p.talking = !p.muted;
+        m.starts_in = -1;
+    });
+    for (int map = 0; map < kMapCount; ++map) told("lobby", map_name(MapId(map)), [map](MenuState& m, HudState&) { m.map = MapId(map); });
+    for (int w = 0; w < int(weapon_table().size()); ++w) {
+        const WeaponSlot slot = weapon_table()[size_t(w)].slot;
+        const std::string name = weapon_table()[size_t(w)].name;
+        for (const char* scene : {"lobby", "hunter-hunt", "hunter-inspect", "last-catch", "hunters"})
+            add(scene, name, [w, slot](Game& g) {
+                g.ui.profile.loadout.weapon[size_t(slot)] = uint8_t(w);
+                const auto hold = [w, slot](HudHunter& h) { h.held = int(slot), h.slots[size_t(slot)] = {w, 2, weapon_table()[size_t(w)].magazine, "krakens-toll", 0.5f}, h.selector = weapon_table()[size_t(w)].magazine > 0; };
+                g.change = [w, slot, hold](MenuState& m, HudState& h) {
+                    hold(h.hunter), hold(h.replay.eyes);
+                    const std::string note = std::string(weapon_table()[size_t(primary_with(w, slot))].name) + ", " + weapon_table()[size_t(sidearm_with(w, slot))].name;
+                    for (MenuPlayer& p : m.hunters)
+                        if (p.you) p.note = note;
+                };
+            });
+        for (const char* scene : {"skins", "skins-in-hand"}) add(scene, name, [w](Game& g) { g.ui.show(Screen::kMain), g.ui.show_skins(w), g.ui.show(Screen::kSkins); });
+    }
+    for (int f = 0; f < int(finish_table().size()); ++f)
+        add("skins", finish_table()[size_t(f)].name, [f](Game& g) {
+            for (int n = 0; n < f; ++n) g.press(Key::kRight);
+        });
+    for (int f = 0; f < int(finish_table().size()); ++f)
+        told("hunter-inspect", finish_table()[size_t(f)].name, [f](MenuState&, HudState& h) { h.hunter.slots[0].finish = finish_table()[size_t(f)].id, h.hunter.slots[0].wear = 0.7f; });
+    for (int p = 0; p < int(glove_table().size()); ++p)
+        add("skins-gloves", glove_table()[size_t(p)].name, [p](Game& g) {
+            for (int n = 0; n < p; ++n) g.press(Key::kRight);
+        });
+    for (int h = 0; h < int(hunter_kinds.size()); ++h) {
+        add("hunters", hunter_kinds[size_t(h)].name, [h](Game& g) {
+            for (int n = 0; n < h; ++n) g.press(Key::kRight);
+        });
+        for (const char* scene : {"skins-own-gloves", "skins-gloves"})
+            add(scene, hunter_kinds[size_t(h)].name, [h](Game& g) { g.ui.profile.hunter = hunter_kinds[size_t(h)].id; });
+    }
+    for (const char* why : {"Friends cannot reach this computer. Check that it is on a network.", "That is not an invite code. Check it with your friend.", "The host has a different version of the game."})
+        told("problem", why, [why](MenuState& m, HudState&) { m.problem = why; });
+    told("friends-invite", "somebody else as the host", [](MenuState& m, HudState&) { m.invite_code = ""; });
+    add("main", "a long message", [](Game& g) { g.ui.notify("You play with computer players for now. Invite friends for a match with people."); });
+
+    // In a match.
+    for (const char* scene : {"hunter-hunt", "hunter-whistle", "scoreboard", "prop-hiding", "prop-hunt", "prop-hit", "prop-popped", "prop-replay", "last-catch", "round-over", "match-over", "pause"}) told(scene, "long names", long_names);
+    told("scoreboard", "everyone muted, popped and offline", [](MenuState& m, HudState& h) {
+        long_names(m, h);
+        for (HudPlayer& p : h.players) p.muted = p.can_mute, p.talking = !p.muted, p.alive = p.connected = false, p.ping_ms = 999, p.seconds_survived = 1799;
+    });
+    told("prop-popped", "everyone muted, popped and offline", [](MenuState&, HudState& h) {
+        for (HudPlayer& p : h.players) p.muted = !p.you, p.alive = p.connected = false;
+    });
+    for (const char* scene : {"hunter-hunt", "prop-hunt"}) told(scene, "the server gone", [](MenuState&, HudState& h) { h.reconnecting = true; });
+    told("hunter-hunt", "a weapon being loaded", [](MenuState&, HudState& h) { h.hunter.reloading = true, h.hunter.reload_done = 0.4f; });
+    told("hunter-frenzy", "a chip for each thing", [](MenuState&, HudState& h) { h.stage_age = 1.2f; });
+    told("prop-hit", "the frenzy beginning", [](MenuState&, HudState& h) { h.stage_age = 1.2f; });
+    told("prop-hunt", "no room", [](MenuState&, HudState& h) { h.prop.room_denied = true; });
+    told("prop-hunt", "a dazzled Hunter", [](MenuState&, HudState& h) { h.prop.hunters_dazzled = 1; });
+    told("round-over", "the Props as winners", [](MenuState& m, HudState& h) {
+        long_names(m, h);
+        h.round_end.winner = Team::kProps, h.round_end.found_by = "", h.props_hiding = 3, h.round_end.last_form = longest_form();
+    });
+    told("round-over", "nobody last", [](MenuState&, HudState& h) { h.round_end.last_prop = ""; });
+    told("match-over", "a lost match", [](MenuState& m, HudState& h) { long_names(m, h), h.won_match = false, h.my_wins = 3, h.their_wins = 4; });
+    for (const char* scene : {"hunter-hunt", "prop-hunt"})
+        add(scene, "keys that have long names", [](Game& g) {
+            for (KeyPair& k : g.ui.settings.bindings) k.keyboard = Key::kMouseMiddle;
+            g.change = [](MenuState&, HudState& h) { h.prop.pointing_at = longest_form(); };
+        });
+    for (int f = 0; f < int(form_table().size()); ++f) {
+        const std::string name = form_name(f);
+        told("prop-hunt", name, [f](MenuState&, HudState& h) { h.prop.form = f, h.prop.pointing_at = f, h.prop.health = h.prop.max_health = form_table()[size_t(f)].health; });
+        told("prop-hiding", name, [f](MenuState&, HudState& h) { h.prop.form = f, h.prop.offered = {f, f, f, f}; });
+    }
+    for (const char* scene : {"prop-popped", "prop-replay", "last-catch", "round-over"})
+        told(scene, "the longest form", [](MenuState& m, HudState& h) { long_names(m, h), h.popped.form = h.replay.form = h.round_end.last_form = longest_form(); });
+    return all;
+}
+
+void nothing_runs_into_anything(int part, int parts) {
+    const float2 sizes[] = {{1440, 900}, {640, 400}, {1024, 768}, {2560, 1080}, {3456, 2160}};
+    std::map<std::string, std::pair<std::string, int>> found;    // Each once, with the first place it was seen.
+    const std::vector<Kind> kinds = everything();
+    for (size_t k = 0; k < kinds.size(); ++k) {
+        if (int(k) % parts != part) continue;
+        const Kind& kind = kinds[k];
+        for (int text = 0; text < 3; ++text)
+            for (const bool pad : {false, true})
+                for (float2 size : sizes) {
+                    Game g;
+                    g.pixels = size;
+                    g.ui.settings.text_size = text;
+                    CHECK(g.match.set_scene(kind.scene, g.ui, true), "%s", kind.scene.c_str());
+                    if (pad) g.press(Key::kPadL3);
+                    g.run();
+                    if (kind.then) kind.then(g), g.run();
+                    std::set<std::string> names = {"You"};
+                    for (const HudPlayer& p : g.hud.players) names.insert(p.name);
+                    for (const auto* team : {&g.menu.hunters, &g.menu.props, &g.menu.party})
+                        for (const MenuPlayer& p : *team) names.insert(p.name);
+                    for (const Fault& f : faults_in(g.ui.painter(), g.notes, names)) {
+                        char where[160];
+                        std::snprintf(where, sizeof where, "%s%s, text size %d, %.0f x %.0f%s: ", kind.scene.c_str(), kind.more.c_str(), text, double(size.x), double(size.y), pad ? ", controller" : "");
+                        auto [at, fresh] = found.try_emplace(kind.scene + kind.more + f.words, where + f.what, 0);
+                        ++at->second.second;
+                    }
+                }
+    }
+    for (const auto& [key, seen] : found) CHECK(false, "%s (%d times)", seen.first.c_str(), seen.second);
+}
+
+}  // namespace
+
+int main(int count, char** args) {
+    std::ifstream in(PH_UI_ATLAS, std::ios::binary);
+    atlas_bytes.assign(std::istreambuf_iterator<char>(in), {});
+    std::string error;
+    CHECK(atlas.read(reinterpret_cast<const uint8_t*>(atlas_bytes.data()), atlas_bytes.size(), error), "%s", error.c_str());
+    if (failures) return report();
+    hunter_kinds = load_hunter_kinds(PH_CONTENT, error);
+    CHECK(!hunter_kinds.empty(), "%s", error.c_str());
+    credits = read_credits(PH_CONTENT, error);
+    CHECK(!credits.empty(), "%s", error.c_str());
+    const int part = count > 2 ? std::atoi(args[1]) : 0, parts = count > 2 ? std::atoi(args[2]) : 1;
+    nothing_runs_into_anything(part, parts);
+    return report();
+}
