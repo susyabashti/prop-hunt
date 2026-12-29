@@ -118,7 +118,7 @@ def ground(k, land, ceiling, seed, looks=LOOKS):
                 strong = strong * np.clip((.97 - t) / .22, 0, 1)
             if c == "r":                                                                   # Broken ledges, larger on the high walls at the rim.
                 q = P * (1, 1.5, 1)
-                shape = np.abs(lumps(q, 1.9, seed)) * 1.5 - .75 + .45 * lumps(q, .5, seed + 1, 2) + np.clip(P[..., 1] - 4.2, 0, 1.5) * (1.6 * np.abs(lumps(q, 4.2, seed + 5, 2)) - 1.4)
+                shape = np.abs(lumps(q, 1.9, seed)) * 1.5 - .75 + .45 * lumps(q, .5, seed + 1, 2) + np.clip(P[..., 1] - 4.2, 0, 1.5) * (.9 * np.abs(lumps(q, 4.2, seed + 5, 2)) - .35)
             else:                                                                          # Scallops: hollows with sharp rims between them.
                 shape = .5 - np.abs(lumps(P, 1.3, seed + 2, 2)) * 1.1 + .25 * lumps(P, .45, seed + 3, 1)
             P = P + n * (shape * strong * ROUGH[c])[..., None] * (-1 if ceiling else 1)
