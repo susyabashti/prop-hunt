@@ -251,6 +251,7 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
         const float show_note = saturate(note_age_ / 0.2f) * saturate((3.5f - note_age_) / 0.3f);
         const TextStyle t = body(16, kPaper);
         const float w = ui_.paint.measure(note_, t) + 44;
+        ui_.paint.lie_over();
         ui_.paint.push_opacity(show_note);
         ui_.smoke({(kWidth - w) * 0.5f, 776 + (ui_.calm ? 0 : 10 * (1 - ease_out(note_age_ / 0.2f))), w, 46}, 16, 0.78f);
         ui_.paint.text(note_, kWidth * 0.5f, 788, t.at(Align::kCentre));

@@ -38,12 +38,6 @@ struct Cards {
 
 std::string_view without_the(std::string_view name) { return name.starts_with("The ") ? name.substr(4) : name; }
 
-// The same style, smaller if it has to be to fit. A name may not be cut short here, even with the largest text.
-TextStyle fitted(const Painter& p, std::string_view s, float room, TextStyle style) {
-    style.size *= min(room / max(p.measure(s, style), 1.f), 1.f);
-    return style;
-}
-
 // How tall Painter::paragraph() makes this.
 float height_of(const Painter& p, std::string_view s, float width, float line_step, const TextStyle& style) {
     float height = 0;
@@ -212,7 +206,7 @@ void Interface::hunter_card(int hunter, Rect r, const Press& press, float pictur
     if (hunter_pictures > 0) p.picture(kHunterFaces, tray, 1, 0, hunter_piece(hunter, hunter_pictures, kHunterFaceSize, {tray.w, tray.h}));
     else p.icon("hunter", around(tray.centre(), picture * 0.5f, picture * 0.5f), kInk.with(0.35f));
     const std::string_view name = without_the(h.name);
-    const TextStyle t = fitted(p, name, r.w - 2 * kEdge - 8, display(small ? 13.f : 18.f).at(Align::kCentre));
+    const TextStyle t = ui_.fitted(name, r.w - 2 * kEdge - 8, display(small ? 13.f : 18.f).at(Align::kCentre), 6);
     p.text(name, r.centre().x, (tray.bottom() + r.bottom() - kEdge - p.line_height(t)) * 0.5f, t);
     if (h.id == profile.hunter) {                 // The one you play.
         const float size = small ? 21.f : 26.f, in = small ? 4.f : 7.f, tick = small ? 11.f : 15.f;
@@ -235,7 +229,7 @@ void Interface::hunter_details(const HunterKind& h) {
     const float words = (about_h > 0 ? about_h + 16 : 0) + (quote_h > 0 ? quote_h + 16 : 0);
     ui_.paper({1400 - kWide, 128, kWide, 92 + 14 + words + 18 + (h.gloves.empty() ? 0 : 92) + 92 + 18 + same_h + 16 + 62 + 26});
 
-    p.text(h.name, x, 152, fitted(p, h.name, w, display(38)));
+    p.text(h.name, x, 152, ui_.fitted(h.name, w, display(38)));
     p.text(h.line, x, 196.7f, body(16, kMute));
     float y = 234;
     if (about_h > 0) p.paragraph(h.about, x, y, w, 23, about), y += about_h + 16;
@@ -245,8 +239,8 @@ void Interface::hunter_details(const HunterKind& h) {
     const auto thing = [&](std::string_view what, std::string_view name, std::string_view more) {
         p.fill({x, y, 96, 76}, kWell, 16);
         p.text(what, x + 112, y + 8, body(14, kMute));
-        p.text(name, x + 112, y + 28, fitted(p, name, w - 112, display(20)));
-        p.text(more, x + 112, y + 50, fitted(p, more, w - 112, body(14, kMute, Font::kBody)));
+        p.text(name, x + 112, y + 28, ui_.fitted(name, w - 112, display(20), 10));
+        p.text(more, x + 112, y + 50, ui_.fitted(more, w - 112, body(14, kMute, Font::kBody), 10));
         y += 92;
     };
     const Rect shown{x + 6, y + 4, 84, 68};

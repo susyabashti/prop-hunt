@@ -41,6 +41,7 @@ public:
     void handle(const InputEvent& e);
     void update(float seconds, float2 pixels, const MenuState& menu, const HudState& hud);
     const Painter& painter() const { return ui_.paint; }
+    void take_notes(LayoutNotes* notes) { ui_.paint.notes = notes; }  // For the tests that look for overlaps.
     std::vector<Request> take_requests();
     Cue take_cue() { return ui_.take_cue(); }     // What the player did that has a sound. Once per frame.
     // What a voice should say now, when the player wants menus read aloud. Once per frame. See read_aloud.cpp.
@@ -191,7 +192,7 @@ private:
     void accessibility_page();
     void credits_page();                          // In credits_page.cpp.
     void licence(const Credit& c, Rect r, bool turn_page);
-    void row(float x, float y, float width, std::string_view label, std::string_view note, bool line = true, float height = 78);
+    void row(float x, float y, float width, std::string_view label, std::string_view note, bool line = true, float height = 78, float beside = 0);  // `beside` is what the words leave free on the right.
     void toggle_row(float x, float y, float width, std::string_view label, std::string_view note, bool& value, bool line = true);
     void slider_row(float x, float y, float width, std::string_view label, std::string_view note, float& value, float low, float high, float step, float track, const char* format, float shown = 1,
                     bool line = true, float height = 78);
@@ -321,6 +322,7 @@ private:
         float size = 0, height = 0;               // Of the letters, and of all lines together.
         std::vector<std::pair<float, std::string_view>> lines;  // With the height each stands at.
         float at = 0, to = 0;                     // How far it is scrolled, in points, and will be.
+        float list = 0, list_to = 0;              // The same for the list beside it.
     } reading_;
     Action waiting_ = Action::kCount;             // The action whose key is being chosen.
     bool waiting_second_ = false;
