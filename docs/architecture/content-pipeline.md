@@ -214,6 +214,7 @@ A map is a folder in `content/maps/`: `village`, `workshop`, `harbor`, `kitchen`
 | `spots` | Where loose objects may stand: `at`, `yaw`, and `tiers`, such as `[1, 2]` for large and medium |
 | `spawns` | `hunters` and `props`, at least 6 each: `at`, `yaw` |
 | `zones` | Places that sound different: `name`, `sound` ([one of these](audio.md#places)), `lo`, `hi`. The first that fits wins |
+| `water` | Optional. Boxes of water deep enough to swim in: `lo`, `hi`. At most 6 are drawn. They may overlap. The bottom and the sides are solids of their own |
 | `sounds` | Optional. Things that are heard all the time: `sound`, which is `fountain`, `gears` or `lantern`, and `at` |
 | `reflection` | Optional. `at` is where the picture that shiny things reflect is taken, and `lo` and `hi` the open space around it. Without it, the middle of the map |
 
