@@ -26,11 +26,27 @@ void Interface::credits_page() {
     int wanted = ui_.choice(Ui::id("credits-group"), 326, 155, 50, groups, group, 16);
     ui_.name(Ui::id("credits-group"), "Group");
     bool stepped = false, turn_page = false;
-    float y = 224;
+
+    // As many as fit are on show, between the groups and the line at the bottom. The others scroll.
+    constexpr float kRow = 74, kStep = 86, kRoom = 14, kPeek = 34;  // Room for the lines around a row, and for a bit of the next one.
+    const int rows = int(std::count_if(credits.begin(), credits.end(), [&](const Credit& c) { return c.group == groups[size_t(group)]; }));
+    const Rect list{300, 210, 592, 518};
+    const float all = kStep * float(rows) - (kStep - kRow) + 2 * kRoom, most = max(all - list.h, 0.f);
+    const auto showing = [&](int row, float from) {  // As little scrolling as shows this one whole.
+        const float top = kStep * float(row);
+        return clamp(clamp(from, top + kRow + 2 * kRoom + kPeek - list.h, top - kPeek), 0.f, most);
+    };
+    Reading& at = reading_;
+    at.list_to = clamp(at.list_to, 0.f, most), at.list = clamp(at.list, 0.f, most);
+    if (const float wheel = ui_.wheel({296, 128, 600, 660}); wheel != 0) at.list = at.list_to = clamp(at.list - wheel, 0.f, most);
+
+    p.push_clip(list);
+    float y = list.y + kRoom - at.list;
+    int row = 0, now_row = 0;
     for (int i = 0; i < int(credits.size()); ++i) {
         const Credit& c = credits[size_t(i)];
         if (c.group != groups[size_t(group)]) continue;
-        const Rect r{326, y, 540, 74};
+        const Rect r{326, y, 540, kRow};
         const Press press = ui_.press(Ui::id("credit", i), r, true, true, true);
         if (press.clicked) ui_.cue(Cue::kPress);
         if (press.clicked || press.focused) turn_page = press.clicked && press.focused, now = i;
@@ -52,8 +68,24 @@ void Interface::credits_page() {
             add_words(more, c.licence);
             ui_.name(Ui::id("credit", i), c.name, more);
         }
-        y += 86;
+        if (now == i) now_row = row;
+        y += kStep, ++row;
     }
+    p.pop();
+    if (most > 0) {
+        // The last bit fades out while there is more below.
+        const float more = saturate((most - at.list) / 40);
+        p.box({list.x, list.bottom() - 40, list.w - 20, 40}, {.fill = kPaper.with(0), .fill_low = kPaper.with(more), .smooth = true});
+        const Rect bar{878, list.y + kRoom, 8, list.h - 2 * kRoom};
+        const float length = max(bar.h * list.h / all, 28.f), room = bar.h - length;
+        const WidgetId id = Ui::id("credits-bar");
+        const float pulled = ui_.drag(id, {bar.x - 8, bar.y, 26, bar.h}).y;
+        if (ui_.dragging(id)) at.list = at.list_to = clamp(at.list + pulled * most / room, 0.f, most);
+        p.fill(bar, kWell, 4);
+        p.box({bar.x, bar.y + room * at.list / most, bar.w, length}, {.fill = kMute, .radius = 4, .smooth = true});
+    }
+    if (now != before) at.list_to = showing(now_row, at.list_to);
+    at.list = ui_.calm ? at.list_to : at.list + (at.list_to - at.list) * (1 - ph::exp(-16 * ui_.seconds()));
     ui_.rule(326, 730, 540);
     p.text("A Fistful of Props", 326, 749, body(15));
     p.text("Version " PH_VERSION, 866, 749, body(15, kMute).at(Align::kRight));
@@ -63,6 +95,7 @@ void Interface::credits_page() {
     ui_.hints(40, 842, {{"↑ ↓", "↑ ↓", "Move"}, {"← →", "← →", "Next group"}, {ui_.focus() == Ui::id("credit", now) ? "Return" : "Scroll", "Right stick", "Read on"}, {"Q E", "L1 R1", "Switch page"}, {"Esc", "pad-circle", "Go back"}});
 
     if (wanted == group) return;
+    reading_.list = reading_.list_to = 0;
     now = int(std::find_if(credits.begin(), credits.end(), [&](const Credit& c) { return c.group == groups[size_t(wanted)]; }) - credits.begin());
     reading_.at = reading_.to = 0;
     if (stepped) ui_.cue(Cue::kTab), ui_.set_focus(Ui::id("credit", now));

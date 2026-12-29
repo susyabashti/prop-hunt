@@ -14,6 +14,7 @@ namespace {
 const float2 kMiddle{720, 450};
 constexpr Colour kBright = rgb(0xfffaf0);
 constexpr float kFeedStays = 7;
+constexpr float kClockWidth = 500;       // And the clock.
 constexpr float kPropCardsWidth = 1290;  // How much room the cards need with the team list beside them.
 
 const char* stage_name(Stage s) {
@@ -82,7 +83,7 @@ void Interface::breath_line(const Rect& panel, const HudBreath& breath) {
 
 void Interface::clock(const HudState& hud) {
     Painter& p = ui_.paint;
-    anchor(0, -1, 500);
+    anchor(0, -1, kClockWidth);
     const bool frenzy = hud.stage == Stage::kFrenzy;
     const bool hunters = hud.team != Team::kProps;
     const int wins[2] = {hunters ? hud.my_wins : hud.their_wins, hunters ? hud.their_wins : hud.my_wins};
@@ -127,14 +128,22 @@ void Interface::feed(const HudState& hud) {
     anchor(1, -1);
     float y = 24;
     int shown = 0;
+    // Long names stop short of the clock.
+    const float widest = (whole().w * 0.5f - (137 + 21 * float(hud.wins_needed)) * scale_for(kClockWidth)) / scale_for(0) - 32 - 16;
     for (const HudFeedRow& f : hud.feed) {
         if (f.age > kFeedStays || shown == 4) break;
         const bool decoy = f.what == HudFeedRow::What::kPoppedDecoy;
         bool hunter_you = false, prop_you = false;
-        const std::string hunter = player_name(hud, f.hunter, hunter_you), prop = decoy ? "Decoy" : player_name(hud, f.prop, prop_you);
+        std::string hunter = player_name(hud, f.hunter, hunter_you), prop = decoy ? "Decoy" : player_name(hud, f.prop, prop_you);
         const TextStyle a = body(15, hunter_you ? kSun : kPaper), b = body(15, prop_you ? kSun : kPaper);
         const PictureId picture = form_picture(f.form);
-        const float wa = p.measure(hunter, a), wb = p.measure(prop, b), w = 13 + wa + 9 + 19 + 9 + wb + (picture ? 9 + 30 + 6 : 13);
+        const float others = 13 + 9 + 19 + 9 + (picture ? 9 + 30 + 6 : 13), room = widest - others;
+        float wa = p.measure(hunter, a), wb = p.measure(prop, b);
+        if (wa + wb > room) {  // The shorter one keeps all of its letters if it can.
+            hunter = ui_.shortened(hunter, max(room - wb, room * 0.5f), a), wa = p.measure(hunter, a);
+            prop = ui_.shortened(prop, room - wa, b), wb = p.measure(prop, b);
+        }
+        const float w = others + wa + wb;
         const float in = ease_out(f.age / kPanelIn), out = saturate((kFeedStays - f.age) / 0.4f);
         p.push_opacity(in * out * (shown == 2 ? 0.75f : shown == 3 ? 0.5f : 1.f));
         p.push({ui_.calm ? 0 : 24 * (1 - in), 0}, 1);
@@ -272,12 +281,12 @@ void Interface::frenzy_banner(const HudState& hud) {
         p.push_opacity(chips);
         const TextStyle words = display(21);
         const float a = p.measure("You run faster", words) + 74, b = p.measure("You reload faster", words) + 74, x = 720 - (a + 12 + b) * 0.5f;
-        chip(x, 268, "You run faster", "sprint", kPaper, kInk, Align::kLeft);
-        chip(x + a + 12, 268, "You reload faster", "ammo", kPaper, kInk, Align::kLeft);
+        chip(x, 276, "You run faster", "sprint", kPaper, kInk, Align::kLeft);
+        chip(x + a + 12, 276, "You reload faster", "ammo", kPaper, kInk, Align::kLeft);
         p.pop();
     } else if (chips > 0) {
         p.push_opacity(chips);
-        chip(720, 268, "Hunters are faster now", "hunter", kPaper, kInk);
+        chip(720, 276, "Hunters are faster now", "hunter", kPaper, kInk);
         p.pop();
     }
     p.pop();

@@ -23,12 +23,6 @@ constexpr float kAround = 12;                     // That room.
 const Rect kThing = around({590, 372}, 820, 440), kThingClose = around({720, 400}, 1220, 560);
 constexpr Rect kHands{170, 104, 1100, 619};       // As through the Hunter's own eyes.
 
-// The same style, smaller if it has to be to fit.
-TextStyle within(const Painter& p, std::string_view s, float room, TextStyle style) {
-    style.size *= min(room / max(p.measure(s, style), 1.f), 1.f);
-    return style;
-}
-
 // Every skin that the player can put on this weapon. -1 is the plain one. Those made with it in mind come first. Today
 // everybody has all of them. Once skins are earned, this is where the others are left out.
 std::vector<int> skins_for(int weapon) {
@@ -275,7 +269,7 @@ int Interface::loadout_tiles(const std::vector<Tile>& all, Rect window, int acro
         p.box(face, {.fill = mix(kPaper, kPaperHover, press.hover), .radius = 22, .shadow = {8, 18, kInk.with(0.2f + 0.08f * press.hover)}});
         if (t.on) p.box(face.grown(3), {.radius = 25, .line = 6, .line_colour = kSun});
         p.picture(t.look.picture, fit(t.look, picture.moved(face.x, face.y)), 1, 0, t.look.part);
-        const TextStyle name = within(p, t.name, size.x - 20, display(text));
+        const TextStyle name = ui_.fitted(t.name, size.x - 20, display(text));
         const float middle = (picture.bottom() + size.y - 4) * 0.5f;
         p.text(t.name, face.centre().x, face.y + middle - p.line_height(name) * 0.5f, name.at(Align::kCentre));
         if (t.on) {
@@ -326,7 +320,7 @@ void Interface::loadout_weapons() {
 void Interface::loadout_name(std::string_view name, std::string_view skin) {
     Painter& p = ui_.paint;
     constexpr float kRoom = 740;
-    TextStyle large = within(p, name, kRoom, Ui::title(50)), small = Ui::title(23);
+    TextStyle large = ui_.fitted(name, kRoom, Ui::title(50)), small = Ui::title(23);
     p.text(name, kLeft, 712 - p.line_height(large), large);
     ui_.text_within(skin, kLeft, 716, kRoom, small);
 }

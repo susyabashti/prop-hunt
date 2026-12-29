@@ -1,5 +1,6 @@
 // Main menu, Play, Lobby and Pause.
 #include <algorithm>
+#include <bit>
 #include <cstdio>
 
 #include "ui/interface.h"
@@ -101,6 +102,10 @@ void Interface::finding() {
             if (profile.maps >> m & 1) wanted += map_name(MapId(m)), wanted += --left ? " or " : "";
     }
     const Rect cancel{365.4f, 436, 96.6f, 44};
+    if (!menu_.joining && p.measure(wanted, body(15)) > cancel.x - 98) {  // Rather their number than half of their names.
+        const int maps = std::popcount(unsigned(profile.maps & ((1 << kMapCount) - 1)));
+        wanted = wanted.substr(0, wanted.find(", ") + 2) + count_of(maps, "map", "maps");
+    }
     ui_.text_within(wanted, 88, 447.9f, cancel.x - 98, body(15));
     if (ui_.button(Ui::id("cancel"), cancel, "Cancel", {.text = 18, .radius = 14, .lip = 4}) || ui_.back()) ask(Request::What::kStopFinding);
 }
@@ -142,7 +147,20 @@ void Interface::play() {
     p.text(friends_only_ ? "You choose the map, your friends join your lobby." : "Choose one or more. You join the first match that opens.", 40 + w + 14, 123.8f, body(16, kPaper, Font::kBody));
 
     ui_.focus_first(Ui::id("map"));
-    constexpr float kStep = 1376.f / kMapCount;
+    constexpr float kStep = 1376.f / kMapCount, kInCard = kStep - 28 - 26 - 18;
+    // All names are equally large, and so are the words below them. Those take a third line where there is no other way.
+    TextStyle name = display(28, kPaper), about = body(15, kPaper, Font::kBody);
+    for (int m = 0; m < kMapCount; ++m) name = ui_.fitted(map_name(MapId(m)), kInCard, name);
+    size_t rows = 0, fewest = 1000;               // Of the longest one, and of all of them together.
+    for (TextStyle t = about; p.text_size(t.size) >= 13 && (t.size >= 13.5f || rows > 3); t.size -= 0.25f) {
+        size_t most = 0, all = 0;
+        for (int m = 0; m < kMapCount; ++m) {
+            const size_t n = p.lines(map_about(MapId(m)), kInCard, t).size();
+            most = std::max(most, n), all += n;
+        }
+        if (all < fewest) fewest = all, rows = most, about = t;
+    }
+    const float higher = rows > 2 ? 16 : 0;
     for (int m = 0; m < kMapCount; ++m) {
         const bool chosen = profile.maps >> m & 1;
         const WidgetId id = Ui::id("map", m);
@@ -163,8 +181,8 @@ void Interface::play() {
         const float shade = 190;
         p.box({inner.x, inner.bottom() - shade, inner.w, shade - 34}, {.fill = kInk.with(0), .fill_low = kInk.with(0.88f), .smooth = true});
         p.box({inner.x, inner.bottom() - 34, inner.w, 34}, {.fill = kInk.with(0.88f), .corners = {0, 0, 24, 24}, .smooth = true});
-        p.text(map_name(MapId(m)), r.x + 26, r.y + 353.6f, display(28, kPaper));
-        ui_.two_lines(map_about(MapId(m)), r.x + 26, r.y + 390, r.w - 48, 20, body(15, kPaper, Font::kBody));
+        p.text(map_name(MapId(m)), r.x + 26, r.y + 386 - p.line_height(name) - higher, name);
+        p.paragraph(map_about(MapId(m)), r.x + 26, r.y + 390 - higher, kInCard, 20, about);
         if (on > 0.02f) {
             const float size = 44 * (ui_.calm ? 1 : up);
             const Rect badge = around({r.right() - 42, r.y + 42}, size, size);
@@ -192,8 +210,9 @@ void Interface::play() {
     const std::string_view label = friends_only_ ? "Open lobby" : "Find match";
     const float width = p.measure(label, display(30)) + 68;
     const Rect button{1372 - width, 724, width, 68};
-    const float badges = button.x - 18 - 48 - 34 * float(max(int(menu_.party.size()) - 1, 0));
-    for (size_t i = 0; i < menu_.party.size(); ++i) ui_.player_badge({badges + 34 * float(i), 734, 48, 48}, player_colour(menu_.party[i].colour), false, 3, 14);
+    constexpr float kApart = 40;                  // They overlap, but every hat stays whole.
+    const float badges = button.x - 18 - 48 - kApart * float(max(int(menu_.party.size()) - 1, 0));
+    for (size_t i = 0; i < menu_.party.size(); ++i) ui_.player_badge({badges + kApart * float(i), 734, 48, 48}, player_colour(menu_.party[i].colour), false, 3, 14);
     ui_.main_action(Ui::id("find"));
     if (ui_.button(Ui::id("find"), button, label, {.kind = ButtonKind::kMain, .text = 30})) {
         ask(friends_only_ ? Request::What::kHostMatch : Request::What::kFindMatch);
@@ -220,7 +239,8 @@ void Interface::lobby_team(Rect r, bool hunters) {
             const MenuPlayer& m = players[size_t(i)];
             p.box(row, {.fill = m.you ? kSun : kPaper, .radius = 20, .line = m.you ? 3.f : 0.f});
             ui_.player_badge({row.x + 12, row.y + 9, 48, 48}, player_colour(m.colour), !hunters, 3, 14);
-            const float name_y = m.note.empty() ? row.y + 20.5f : row.y + 11;
+            std::string note = m.note;
+            const float name_y = note.empty() ? row.y + 20.5f : row.y + 11;
             float x = row.right() - 19;
             if (m.can_mute) {
                 x -= 44;
@@ -232,10 +252,15 @@ void Interface::lobby_team(Rect r, bool hunters) {
             x -= p.text(m.ready ? "Ready" : "Not ready", x, row.y + 22.9f, state);
             if (m.ready) x -= 26, p.icon("check", {x, row.y + 23, 20, 20}, state.colour);
             if (m.talking) x -= 34, p.icon("sound", {x, row.y + 22, 22, 22}, m.you ? kInk : kReady);
-            else if (m.muted) x -= 12, x -= p.text("Muted", x, row.y + 22.9f, body(15, kMute).at(Align::kRight));
-            const float room = min(x - 12 - (row.x + 74), 190.f);
+            else if (m.muted) {
+                const float muted = p.measure("Muted", body(15)) + 12, left = x - 12 - (row.x + 74);
+                const TextStyle small = ui_.fitted(note, left - muted, body(14, kMute, Font::kBody));
+                if (!note.empty() && p.measure(note, small) > left - muted) note = "Muted";  // No room for both.
+                else x -= 12, x -= p.text("Muted", x, row.y + 22.9f, body(15, kMute).at(Align::kRight));
+            }
+            const float room = x - 12 - (row.x + 74);
             ui_.text_within(m.you ? "You" : m.name, row.x + 74, name_y, room, display(21));
-            if (!m.note.empty()) ui_.text_within(m.note, row.x + 74, row.y + 34, room, body(14, m.you ? kInk : kMute, Font::kBody));
+            if (!note.empty()) ui_.text_within(note, row.x + 74, row.y + 34, room, body(14, m.you ? kInk : kMute, Font::kBody));
         } else if (i == int(players.size())) {
             const Press press = ui_.press(Ui::id("lobby-invite", hunters), row);
             ui_.focus_ring(row, 20, press.focus);
