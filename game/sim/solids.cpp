@@ -296,6 +296,7 @@ bool Solids::sweep(ShapeId id, const Pose& pose, float3 travel, const Skip& skip
     bounds.Encapsulate(cast.mShapeWorldBounds.mMax + to_jolt(travel));
     JPH::ShapeCastSettings settings;
     settings.mReturnDeepestPoint = true;
+    settings.mUseShrunkenShapeAndConvexRadius = true;  // Without it Jolt overlooks a surface close by now and then, and things sink into it.
     const float3 direction = travel / length;
     const Ball ball(shapes_[id], pose);
     SweepCollector collector(direction, [&] {
