@@ -96,7 +96,7 @@ int main(int argc, char** argv) {
         {"reload-loaded-race", "plaza", 0, 0, true, 3, false},
     };
     for (int w = 0; w < int(weapon_table().size()); ++w) {
-        if (weapon_table()[size_t(w)].slot == WeaponSlot::kMelee) continue;
+        if (weapon_table()[size_t(w)].slot() == WeaponSlot::kMelee) continue;
         for (const Scene& s : scenes) {
             const std::vector<int16_t> heard = hear(content, s, w);
             const std::string path = folder + "/" + weapon_table()[size_t(w)].id + "-" + s.name + ".wav";

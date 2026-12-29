@@ -11,6 +11,7 @@
 #include "ui/interface.h"
 #include "ui/match_flow.h"
 #include "ui/sample_match.h"
+#include "ui/shelf.h"
 
 using namespace ph;
 
@@ -321,10 +322,12 @@ void gloves_can_be_worn() {
     CHECK(own == -1, "a new player wears the Hunter's own");
     g.press(Key::k4);
     CHECK(shows(g.ui.painter().shapes(), glove_picture(5, {})), "the fourth slot lists them");
-    g.press(Key::kLeft);
-    CHECK(g.ui.profile.gloves == 5 && changed() == 3, "the keys put on the next pair, not %d", g.ui.profile.gloves);
-    g.press(Key::kRight);
-    CHECK(g.ui.profile.gloves == -1 && changed() == 0, "and take it off");
+    g.press(Key::kDown), g.press(Key::kUp), g.press(Key::kRight);
+    CHECK(g.ui.profile.gloves == -1 && changed() == -1, "looking at a pair does not put it on");
+    g.press(Key::kReturn);
+    CHECK(g.ui.profile.gloves == 0 && changed() == 3, "Return puts on the first pair, not %d", g.ui.profile.gloves);
+    g.press(Key::kLeft), g.press(Key::kReturn);
+    CHECK(g.ui.profile.gloves == -1 && changed() == 0, "and the Hunter's own again");
 
     g.open("skins-gloves");
     changed();
@@ -437,7 +440,7 @@ void any_weapon_takes_any_finish() {
     const int count = int(finish_table().size());
     CHECK(count >= 20, "%d finishes", count);
     for (int weapon = 0; weapon < int(weapon_table().size()); ++weapon) {
-        const WeaponSlot slot = weapon_table()[size_t(weapon)].slot;
+        const WeaponSlot slot = weapon_table()[size_t(weapon)].slot();
         Game g;
         g.ui.profile.loadout.weapon[size_t(slot)] = uint8_t(weapon);
         g.open("loadout");
@@ -806,48 +809,192 @@ void many_weapons_fit() {
     }
 }
 
-// A slot with more weapons than fit side by side scrolls: with the wheel, sideways on a trackpad, and along with the keys.
-void every_weapon_can_be_reached() {
-    const float2 sizes[] = {{1440, 900}, {2560, 1080}, {1280, 960}};
-    const std::vector<int>& weapons = weapons_for(WeaponSlot::kPrimary);
-    const int last = weapons.back();
-    const auto card = [&](const Game& g, int weapon) {   // Its picture in the row, in points of the menu block.
-        const float k = std::min(g.pixels.x / 1440, g.pixels.y / 900);
-        for (const UiShape& s : g.ui.painter().shapes())
-            if (const float y = (s.rect.y - g.pixels.y * 0.5f) / k + 450; s.kind == PH_UI_PICTURE && s.picture == weapon_picture(weapon) && y > 700) return Rect{(s.rect.x - s.rect.z - g.pixels.x * 0.5f) / k + 720, y, 2 * s.rect.z / k, 0};
-        return Rect{};
-    };
-    for (float2 size : sizes)
-        for (int text : {0, 2})
-            for (float2 by : {float2(0, -4000), float2(-4000, 0)}) {
-                Game g;
-                g.pixels = size, g.ui.settings.text_size = text;
-                g.ui.profile.loadout.weapon[0] = uint8_t(weapons.front());
-                g.open("loadout");
-                const float k = std::min(size.x / 1440, size.y / 900);
-                const auto at = [&](float2 p) { return float2((p.x - 720) * k + size.x * 0.5f, (p.y - 450) * k + size.y * 0.5f); };
-                g.point(at({800, 750}));
-                g.ui.handle({.what = InputEvent::What::kScroll, .by = by});
-                g.run();
-                const Rect r = card(g, last);
-                CHECK(r.w > 0 && r.x > 372 && r.right() < 1400, "after scrolling, the last weapon is at %.0f to %.0f", double(r.x), double(r.right()));
-                g.point(at({r.centre().x, 750})), g.press(Key::kMouseLeft);
-                CHECK(g.ui.profile.loadout.weapon[0] == last, "a click on it takes weapon %d", int(g.ui.profile.loadout.weapon[0]));
-                // The first one is below the slots now. A click there is for the slot.
-                g.point(at({330, 750})), g.press(Key::kMouseLeft);
-                CHECK(g.ui.profile.loadout.weapon[0] == last, "a card below the slots took a click");
+// Every weapon is in one category, has words, and is in the list of its slot.
+void every_weapon_is_sorted() {
+    std::vector<int> listed(weapon_table().size());
+    for (int slot = 0; slot < kWeaponSlots; ++slot) {
+        WeaponCategory last = WeaponCategory::kNone;
+        for (int w : weapons_for(WeaponSlot(slot))) {
+            const Weapon& weapon = weapon_table()[size_t(w)];
+            ++listed[size_t(w)];
+            CHECK(weapon.category >= last && int(weapon.slot()) == slot, "%s breaks up a category", weapon.id);
+            CHECK(*category_words(weapon.category).many && *category_words(weapon.category).one && *weapon_card(w).about, "%s has no words", weapon.id);
+            last = weapon.category;
+        }
+    }
+    for (size_t w = 0; w < listed.size(); ++w) CHECK(listed[w] == 1, "%s is listed %d times", weapon_table()[w].id, listed[w]);
+}
+
+// However many there are, no two cards share a place, and each can be brought into the window whole.
+void any_number_fits_on_the_shelf() {
+    for (int count : {1, 3, 4, 31, 200})
+        for (bool headed : {false, true}) {
+            std::vector<int> groups;
+            for (int i = 0; i < count; ++i) groups.push_back(i * i / (count * 12) + 1);  // Large and small ones.
+            const Shelf shelf(groups, headed);
+            CHECK(int(shelf.cards.size()) == count, "%zu cards", shelf.cards.size());
+            constexpr float kWindow = 578, kAbove = 12, kBelow = 22;
+            float at = 0;
+            for (int i = 0; i < count; ++i) {
+                const Rect& r = shelf.cards[size_t(i)];
+                CHECK(r.x >= 0 && r.right() <= 560 && r.bottom() <= shelf.height, "card %d of %d sticks out", i, count);
+                for (int j = 0; j < i; ++j) {
+                    const Rect& o = shelf.cards[size_t(j)];
+                    CHECK(o.right() < r.x || r.right() < o.x || o.bottom() < r.y || r.bottom() < o.y, "cards %d and %d of %d overlap", j, i, count);
+                }
+                at = shelf.showing(i, at, kWindow, kAbove, kBelow);
+                CHECK(kAbove + r.y - at >= 9 && kAbove + r.bottom() - at <= kWindow - 9, "card %d of %d is cut off", i, count);
             }
+            CHECK(headed == !shelf.headings.empty(), "headings");
+        }
+}
+
+// What the Loadout shows, in points of the menu block.
+struct LoadoutView {
+    const Game& g;
+    float k() const { return std::min(g.pixels.x / 1440, g.pixels.y / 900); }
+    float2 pixel(float2 p) const { return {(p.x - 720) * k() + g.pixels.x * 0.5f, (p.y - 450) * k() + g.pixels.y * 0.5f}; }
+    std::vector<std::pair<int, Rect>> pictures() const {
+        std::vector<std::pair<int, Rect>> out;
+        for (const UiShape& s : g.ui.painter().shapes())
+            if (s.kind == PH_UI_PICTURE) out.push_back({int(s.picture & 0x7FFFFFFF), {(s.rect.x - s.rect.z - g.pixels.x * 0.5f) / k() + 720, (s.rect.y - s.rect.w - g.pixels.y * 0.5f) / k() + 450, 2 * s.rect.z / k(), 2 * s.rect.w / k()}});
+        return out;
+    }
+    std::vector<Rect> cards(int weapon) const {   // Those that are whole in the list.
+        std::vector<Rect> out;
+        for (const auto& [picture, r] : pictures())
+            if (picture == weapon_picture(weapon) && r.x > 300 && r.right() < 880 && r.y > 184 && r.bottom() < 816 - 34) out.push_back(r);
+        return out;
+    }
+    int looks_at() const {                        // The large one on the right.
+        for (const auto& [picture, r] : pictures())
+            for (int w = 0; w < int(weapon_table().size()); ++w)
+                if (r.x > 900 && picture == weapon_picture(w)) return w;
+        return -1;
+    }
+};
+
+// Today's weapons and many more, on any screen, with small and large text: the wheel, a trackpad and the keys reach all of them.
+void every_weapon_can_be_reached() {
+    const std::vector<int>& weapons = weapons_for(WeaponSlot::kPrimary);
+    const int first = weapons.front(), last = weapons.back();
+    for (float2 size : {float2{1440, 900}, float2{2560, 1080}, float2{1280, 960}, float2{1024, 640}})
+        for (const char* scene : {"loadout", "loadout-many"})
+            for (int text : {0, 2}) {
+                Game g;
+                const LoadoutView view{g};
+                g.pixels = size, g.ui.settings.text_size = text;
+                g.ui.profile.loadout.weapon[0] = uint8_t(first);
+                g.open(scene);
+                const auto carries = [&] { return int(g.ui.profile.loadout.weapon[0]); };
+                g.point(view.pixel({600, 600}));
+                g.ui.handle({.what = InputEvent::What::kScroll, .by = {0, -90000}});
+                g.run();
+                const std::vector<Rect> at = view.cards(last);
+                CHECK(!at.empty(), "%s at %.0f x %.0f: the last weapon does not scroll into view", scene, double(size.x), double(size.y));
+                if (at.empty()) continue;
+                g.point(view.pixel(at.back().centre())), g.run(0.3f);
+                CHECK(view.looks_at() == last && carries() == first, "pointing at %d looks at %d and carries %d", last, view.looks_at(), carries());
+                g.press(Key::kMouseLeft);
+                CHECK(carries() == last, "a click takes weapon %d", carries());
+                // Cards that have scrolled under the tabs or out of the list take no clicks.
+                g.point(view.pixel({860, 150})), g.press(Key::kMouseLeft);
+                g.point(view.pixel({600, 835})), g.press(Key::kMouseLeft);
+                CHECK(carries() == last, "a card out of sight took a click");
+
+                // The keys, one card after the other.
+                g.ui.profile.loadout.weapon[0] = uint8_t(first);
+                g.ui.show(Screen::kMain), g.open(scene);
+                g.press(Key::k2), g.press(Key::k1), g.press(Key::kRight), g.press(Key::kLeft);  // The keys take over from the pointer.
+                const int copies = scene == std::string("loadout") ? 1 : 6;
+                std::vector<int> met(weapon_table().size());
+                for (int i = 0; i < int(weapons.size()) * copies; ++i) {
+                    if (i) g.press(Key::kRight);
+                    g.run(0.4f);
+                    const int on = view.looks_at();
+                    CHECK(on >= 0 && !view.cards(on).empty(), "card %d of %s is not whole in the list", i, scene);
+                    if (on >= 0) ++met[size_t(on)];
+                }
+                for (int w : weapons) CHECK(met[size_t(w)] == copies, "%s: the keys met %s %d times", scene, weapon_table()[size_t(w)].id, met[size_t(w)]);
+                CHECK(carries() == first, "looking is not choosing");
+                g.press(Key::kRight), g.press(Key::kDown), g.press(Key::kDown), g.press(Key::kReturn);
+                CHECK(carries() == last && g.ui.screen() == Screen::kLoadout, "Return takes the last one, not %d", carries());
+            }
+}
+
+// While Hunters wait, the row at the bottom has all of them too.
+void every_weapon_is_a_last_chance() {
+    const std::vector<int>& weapons = weapons_for(WeaponSlot::kPrimary);
+    for (float2 size : {float2{1440, 900}, float2{1280, 960}})
+        for (int text : {0, 2})
+            for (int copies : {1, 6}) {
+                Game g;
+                g.pixels = size, g.ui.settings.text_size = text, g.ui.weapon_copies = copies;
+                g.ui.profile.loadout.weapon[0] = uint8_t(weapons[0]);
+                g.open("hunter-hiding");
+                g.press(Key::kLeft);
+                for (int i = 0; i < int(weapons.size()) * copies; ++i) {
+                    if (i) g.press(Key::kRight);
+                    g.run(0.5f);
+                    const int want = weapons[size_t(i) % weapons.size()];
+                    CHECK(g.ui.profile.loadout.weapon[0] == want, "weapon %d, not %d", int(g.ui.profile.loadout.weapon[0]), want);
+                    bool whole = false;
+                    for (const UiShape& s : g.ui.painter().shapes()) whole |= s.kind == PH_UI_PICTURE && s.picture == weapon_picture(want) && s.rect.y > size.y * 0.75f && s.rect.x - s.rect.z > max(s.clip.x, 0.f) && s.rect.x + s.rect.z < min(s.clip.z, size.x);
+                    CHECK(whole, "%s is off the screen, %d of %zu", weapon_table()[size_t(want)].id, i, weapons.size() * size_t(copies));
+                }
+            }
+}
+
+void looking_is_not_choosing() {
     Game g;
-    g.ui.profile.loadout.weapon[0] = uint8_t(weapons.front());
+    const LoadoutView view{g};
+    const std::vector<int>& weapons = weapons_for(WeaponSlot::kPrimary);
+    const int mine = weapons[0], other = weapons[1];
+    g.ui.profile.loadout.weapon[0] = uint8_t(mine);
     g.open("loadout");
-    g.press(Key::k1);
-    for (size_t i = 0; i < weapons.size(); ++i) {
-        if (i) g.press(Key::kRight);
-        else g.press(Key::kLeft), g.run();
-        const int on = g.ui.profile.loadout.weapon[0];
-        g.run(0.8f);
-        const Rect r = card(g, on);
-        CHECK(r.w > 0 && r.x > 372 && r.right() < 1400, "%s is chosen, but at %.0f to %.0f", weapon_table()[size_t(on)].id, double(r.x), double(r.right()));
+    CHECK(view.looks_at() == mine, "it opens at what you have");
+    const Rect card = view.cards(other).at(0);
+    g.point(card.centre()), g.run(0.2f);
+    CHECK(view.looks_at() == other && g.ui.profile.loadout.weapon[0] == mine, "pointing looks");
+    g.point({1200, 700}), g.run(0.3f);
+    CHECK(view.looks_at() == mine, "and leaving goes back");
+    // A quick way across the cards changes nothing.
+    g.ui.handle({.what = InputEvent::What::kPointer, .at = card.centre()}), g.run(kFrame);
+    g.ui.handle({.what = InputEvent::What::kPointer, .at = {1200, 700}}), g.run(0.1f);
+    CHECK(view.looks_at() == mine, "crossing a card shows it");
+
+    // The controller does the same.
+    g.press(Key::k2), g.press(Key::k1);
+    g.press(Key::kPadEast);
+    CHECK(view.looks_at() == other && g.ui.profile.loadout.weapon[0] == mine, "the pad looks");
+    g.press(Key::kPadBottom);
+    CHECK(g.ui.profile.loadout.weapon[0] == other, "and chooses");
+    g.press(Key::kPadWest), g.press(Key::kPadWest), g.press(Key::kPadDown), g.press(Key::kPadBottom);
+    CHECK(view.looks_at() == g.ui.profile.loadout.weapon[1], "left of the first card are the slots");
+}
+
+void categories_can_be_opened() {
+    for (const auto& [forth, back] : {std::pair(Key::kE, Key::kQ), std::pair(Key::kPadR2, Key::kPadL2)}) {
+        Game g;
+        const LoadoutView view{g};
+        const std::vector<int>& weapons = weapons_for(WeaponSlot::kPrimary);
+        std::vector<WeaponCategory> categories;
+        for (int w : weapons)
+            if (const WeaponCategory c = weapon_table()[size_t(w)].category; categories.empty() || categories.back() != c) categories.push_back(c);
+        CHECK(categories.size() >= 3, "%zu categories", categories.size());
+        g.ui.profile.loadout.weapon[0] = uint8_t(weapons[0]);
+        g.open("loadout");
+        g.press(Key::k2), g.press(Key::k1), g.press(Key::kRight), g.press(Key::kLeft);  // The keys are on what you have.
+        const auto only = [&](WeaponCategory c) {
+            for (int w : weapons) CHECK(view.cards(w).empty() == (weapon_table()[size_t(w)].category != c), "%s, with only the %s", weapon_table()[size_t(w)].id, category_words(c).many);
+            const int on = view.looks_at();
+            CHECK(on >= 0 && weapon_table()[size_t(on)].category == c, "the keys are left on a card that is gone");
+        };
+        for (WeaponCategory c : categories) g.press(forth), g.run(), only(c);
+        g.press(back), g.run(), only(categories[categories.size() - 2]);
+        g.press(forth), g.press(forth), g.run();
+        for (int w : weapons) CHECK(view.cards(w).size() == 1, "%s is missing from all of them", weapon_table()[size_t(w)].id);
+        CHECK(g.ui.profile.loadout.weapon[0] == weapons[0], "nothing was chosen");
     }
 }
 
@@ -1130,10 +1277,19 @@ void menus_are_read_aloud() {
     g.press(Key::kReturn);
     g.run(1);
     CHECK(g.said.size() == 3 && g.said[0].at_once && g.said[0].text == "Loadout" && !g.said[1].at_once && !g.said[2].at_once, "a screen, where it starts, and its keys");
-    CHECK(g.said[1].text.starts_with("MP5, chosen. SMG. ") && g.said[2].text.starts_with("1, 2, 3 and 4: Switch slot"), "'%s'", words(g).c_str());
-    CHECK(after(Key::k2).starts_with("Sidearms | Desert Eagle, chosen. Pistol. "), "another slot, and what is carried there");
-    CHECK(after(Key::k4).starts_with("Gloves | Ranch leathers, chosen. The Marshal’s own. "), "the gloves");
-    CHECK(after(Key::kLeft).starts_with("Shard, chosen. "), "another pair");
+    CHECK(g.said[1].text.starts_with("MP5, chosen, 1 of 5. SMG. ") && g.said[2].text.starts_with("1, 2, 3 and 4: Switch slot"), "'%s'", words(g).c_str());
+    CHECK(after(Key::k2).starts_with("Sidearms | Desert Eagle, chosen, 1 of 2. Pistol. "), "another slot, and what is carried there");
+    CHECK(after(Key::kRight).starts_with("Glock-18, 2 of 2. Pistol. "), "another weapon");
+    says(after(Key::kReturn), "chosen, 2 of 2");
+    CHECK(after(Key::k1).starts_with("Primary weapons | MP5, chosen, 1 of 5. "), "back at the first slot");
+    CHECK(after(Key::kE).starts_with("SMGs | MP5, chosen, 1 of 1. "), "a category");
+    CHECK(after(Key::kE).starts_with("Rifles | AK-47, 1 of 3. Rifle. "), "the next one");
+    says(after(Key::kUp), "Category, Rifles, 3 of 4");
+    says(after(Key::kRight), "Shotguns, 4 of 4");
+    CHECK(after(Key::k4).starts_with("Gloves | Ranch leathers, chosen, 1 of 7. The Marshal’s own. "), "the gloves");
+    CHECK(after(Key::kRight).starts_with("Kraken’s Reach, 2 of 7. "), "another pair");
+    for (int i = 0; i < 5; ++i) g.press(Key::kRight);
+    says(after(Key::kReturn), "chosen, 7 of 7");
     g.press(Key::kEscape);
     g.ui.notify("Hello");
     g.run(0.1f);
@@ -1425,7 +1581,12 @@ int main() {
     a_hunter_turns_and_comes_closer();
     many_hunters_fit();
     many_weapons_fit();
+    every_weapon_is_sorted();
+    any_number_fits_on_the_shelf();
     every_weapon_can_be_reached();
+    every_weapon_is_a_last_chance();
+    looking_is_not_choosing();
+    categories_can_be_opened();
     settings_survive_saving();
     keys_never_clash();
     licences_are_complete();

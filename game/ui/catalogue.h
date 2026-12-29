@@ -54,12 +54,15 @@ const char* form_with_article(int form); // "a hay bale", for sentences.
 const char* map_about(MapId map);
 
 struct WeaponCard {
-    const char* sort;                    // Rifle, SMG, Shotgun.
     const char* about;
     float damage, range, rate, control, speed;  // Bars, 0 to 1.
 };
 const WeaponCard& weapon_card(int weapon);
-const std::vector<int>& weapons_for(WeaponSlot slot);  // Indexes into weapon_table(), in the order to show them.
+struct CategoryWords {
+    const char *many, *one;              // "Rifles", "Rifle"
+};
+const CategoryWords& category_words(WeaponCategory category);
+const std::vector<int>& weapons_for(WeaponSlot slot);  // Indexes into weapon_table(), in the order to show them: by category.
 
 // Painted and treated looks. Any weapon can have any of them.
 struct Finish {

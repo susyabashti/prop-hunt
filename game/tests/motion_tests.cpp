@@ -105,7 +105,7 @@ void standing_is_alive(const Hunter& who) {
         CHECK(turned > radians(20), "%s with the %s only turned the head by %.0f degrees", who.id.c_str(), weapon, double(turned * 180 / kPi));
         CHECK(moved > 0.05f, "%s with the %s only moved the hand by %.0f mm", who.id.c_str(), weapon, double(moved * 1000));
         // With empty arms the hands hang beside the hips, not in front of them.
-        if (weapon_table()[s.f.weapon].slot != WeaponSlot::kPrimary)
+        if (weapon_table()[s.f.weapon].slot() != WeaponSlot::kPrimary)
             for (const char* name : {"hand_l", "hand_r"}) {
                 const float3 at = (inverse(s.place) * float4(s.at(name), 1)).xyz();
                 CHECK(at.y < 1.06f && abs(at.z) < 0.17f && abs(at.x) > 0.18f, "%s: %s hangs at %.2f %.2f %.2f", who.id.c_str(), name, double(at.x), double(at.y), double(at.z));
@@ -130,7 +130,7 @@ void breathing_shows(const Hunter& who) {
         };
         const float rested = heaves(false);
         s.f.winded = true, s.f.breath = 0;
-        const float spent = heaves(false), aimed = heaves(weapon_table()[s.f.weapon].slot != WeaponSlot::kMelee);
+        const float spent = heaves(false), aimed = heaves(weapon_table()[s.f.weapon].slot() != WeaponSlot::kMelee);
         s.f.winded = false, s.f.breath = 1;
         const float again = heaves(false);
         CHECK(spent > radians(4) && spent < radians(12) && spent > 2 * rested, "%s with the %s: the chest heaves %.1f degrees each second out of breath and %.1f rested", who.id.c_str(), weapon, double(spent * 180 / kPi), double(rested * 180 / kPi));
@@ -360,7 +360,7 @@ void swims_like_a_person(const Hunter& who) {
         const float3 hips = s.at("pelvis"), feet = (s.at("foot_l") + s.at("foot_r")) * 0.5f;
         CHECK(hips.y - feet.y < 0.55f, "%s with the %s: the feet hang %.2f m under the hips on the way", who.id.c_str(), weapon, double(hips.y - feet.y));
         CHECK(s.at("head").y - s.f.position.y > 1.35f, "%s with the %s: the head is at %.2f m", who.id.c_str(), weapon, double(s.at("head").y - s.f.position.y));
-        if (w.slot == WeaponSlot::kPrimary) CHECK(s.weapon().c[3].y - s.f.position.y > kFloats - 0.12f, "%s holds the %s %.2f m under water", who.id.c_str(), weapon, double(kFloats - s.weapon().c[3].y + s.f.position.y));
+        if (w.slot() == WeaponSlot::kPrimary) CHECK(s.weapon().c[3].y - s.f.position.y > kFloats - 0.12f, "%s holds the %s %.2f m under water", who.id.c_str(), weapon, double(kFloats - s.weapon().c[3].y + s.f.position.y));
         swim(0, 0);
         if (w.magazine) s.f.aiming = true, go(0.5f, "aiming in the water"), s.f.aiming = false, go(0.5f, "after that");
         s.f.velocity.y = -2.2f, s.f.wet = 2.6f, go(1, "diving"), s.f.velocity.y = 2.4f, go(1, "coming up");
@@ -429,7 +429,7 @@ void crouches_go_with_everything(const Hunter& who) {
                 s.run(seconds, [&] {
                     smooth.look(s, what == 8 ? "swinging" : names[what]);
                     if (s.f.grounded) deepest = min(deepest, deepest_of(s) - s.f.position.y);
-                    if (w.magazine) muzzle = min(muzzle, (s.weapon() * float4(0, 0, w.slot == WeaponSlot::kPrimary ? 0.5f : 0.15f, 1)).y - s.f.position.y);
+                    if (w.magazine) muzzle = min(muzzle, (s.weapon() * float4(0, 0, w.slot() == WeaponSlot::kPrimary ? 0.5f : 0.15f, 1)).y - s.f.position.y);
                 });
             };
             go(0.8f);

@@ -97,6 +97,7 @@ add_library(game STATIC
   ui/hunter_picker.cpp
   ui/hunter_show.cpp
   ui/interface.cpp
+  ui/loadout.cpp
   ui/match_flow.cpp
   ui/menus.cpp
   ui/read_aloud.cpp
@@ -105,6 +106,7 @@ add_library(game STATIC
   ui/sample_match.cpp
   ui/settings.cpp
   ui/settings_screen.cpp
+  ui/shelf.cpp
   ui/spoken.cpp
   ui/ui.cpp)
 target_include_directories(game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

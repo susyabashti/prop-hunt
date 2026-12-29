@@ -165,7 +165,7 @@ void EffectsStage::play(Scene& scene, const OnFrame& on_frame) {
 
     // One shot from each gun, from the side.
     for (int w = 0; w < int(weapon_table().size()); ++w) {
-        if (weapon_table()[size_t(w)].slot == WeaponSlot::kMelee) continue;
+        if (weapon_table()[size_t(w)].slot() == WeaponSlot::kMelee) continue;
         const std::string name = std::string("shot-") + weapon_table()[size_t(w)].id;
         run(scene, {name.c_str(), looking_at(kStage + float3(0.55f, 1.25f, 0), -24, 8, 1.35f), {0.508f, 0.525f, 0.60f}, [&](float) {
             at(0.5f, [&] { effects_.fire(1, muzzle, {1, 0, 0}, w); });

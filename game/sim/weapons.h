@@ -8,13 +8,19 @@ namespace ph {
 
 enum class WeaponSlot : uint8_t { kPrimary, kSidearm, kMelee };
 constexpr int kWeaponSlots = 3;
+// What sort of weapon it is. The menus list weapons under these, in this order, and the slot follows from it.
+enum class WeaponCategory : uint8_t { kNone, kSmg, kRifle, kShotgun, kSniper, kMachineGun, kPistol, kRevolver, kKnife, kTool, kCount };
+constexpr WeaponSlot slot_of(WeaponCategory c) {
+    return c >= WeaponCategory::kKnife ? WeaponSlot::kMelee : c >= WeaponCategory::kPistol ? WeaponSlot::kSidearm : WeaponSlot::kPrimary;
+}
 constexpr float kShowWithin = 0.45f;  // Pressing inspect again within so many seconds begins the show inspection.
 
 struct Weapon {
     const char* id;
     const char* name;
-    const char* kind;               // For the menus.
-    WeaponSlot slot;
+    const char* kind;               // Below its name in a match.
+    WeaponCategory category = WeaponCategory::kNone;  // Every weapon needs one, or weapons.cpp does not compile.
+    constexpr WeaponSlot slot() const { return slot_of(category); }
 
     float damage = 0;               // Per pellet, up close.
     float far_damage = 0;           // At `far` and beyond.

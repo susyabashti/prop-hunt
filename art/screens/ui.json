@@ -6,6 +6,19 @@
     "paper": "#fff4de",
     "well": "#f4e3c1",
     "line": "#e2cda4",
+    "loadout": {
+      "slots": {"x": 40, "y": 128, "size": [232, 160], "gap": 16, "radius": 24, "name": 24, "picture": [190, 70]},
+      "list": {
+        "x": 288, "y": 128, "width": 604, "maxHeight": 688, "padding": 22,
+        "tabs": {"height": 48, "text": 15},
+        "heading": {"height": 24, "below": 9, "above": 20, "text": 15},
+        "card": {"across": 3, "size": [178, 112], "gap": [12, 12], "radius": 20, "picture": [146, 58], "name": 17, "check": 28},
+        "fadeAtBottom": 32
+      },
+      "view": {"middle": [1154, 284], "size": [488, 270]},
+      "details": {"x": 908, "bottom": 816, "width": 492, "padding": 26, "name": 38, "barStep": 30, "bar": 14, "yours": [8, 22], "number": 26},
+      "lookAfter": 60, "lookBackAfter": 160
+    },
     "mute": "#7a5f4b",
     "sun": "#ffc23c",
     "hunter": "#e4502b",

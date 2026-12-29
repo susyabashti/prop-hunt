@@ -398,7 +398,7 @@ void hands_move_as_in_a_match() {
         WeaponView view(match, shapes, models);
         Actor me;
         me.team = Team::kHunters, me.alive = true, me.motion.grounded = true;
-        me.slot = uint8_t(weapons[size_t(w)].slot), me.loadout.weapon[me.slot] = uint8_t(w), me.loaded[me.slot] = 5;
+        me.slot = uint8_t(weapons[size_t(w)].slot()), me.loadout.weapon[me.slot] = uint8_t(w), me.loaded[me.slot] = 5;
         const auto held = std::find_if(match.puppets.begin(), match.puppets.end(), [&](const Puppet& p) { return match.models[p.model].model == models[size_t(w)]; });
         CHECK(held != match.puppets.end(), "%s is not in the match", id);
         if (held == match.puppets.end()) continue;

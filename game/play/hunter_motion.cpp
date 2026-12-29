@@ -365,7 +365,7 @@ std::shared_ptr<const HunterMoves> read_hunter_moves(const Model& model, const M
     for (const Weapon& weapon : weapon_table()) {
         const std::string id = std::string("-") + weapon.id;
         WeaponMoves w;
-        const bool melee = weapon.slot == WeaponSlot::kMelee, one_hand = weapon.slot != WeaponSlot::kPrimary;
+        const bool melee = weapon.slot() == WeaponSlot::kMelee, one_hand = weapon.slot() != WeaponSlot::kPrimary;
         w.ready = find("ready" + id);
         if (one_hand) w.grip = find("grip" + id);
         else w.low = find("low" + id), w.sprint = find("sprint" + id), w.raised = find("raised" + id);

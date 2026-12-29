@@ -225,16 +225,16 @@ struct WeaponWords {
     const char* id;
     WeaponCard card;
 };
-const WeaponWords kWeaponWords[] = {  // In the order the menus show them.
-    {"mp5", {"SMG", "Quick to raise and easy to hold steady. Best up close.", 0.42f, 0.45f, 0.81f, 0.76f, 0.7f}},
-    {"ak-47", {"Rifle", "Hits hard at long range. Kicks up, settles fast.", 0.84f, 0.78f, 0.62f, 0.48f, 0.55f}},
-    {"m4a1-s", {"Rifle", "Quiet and precise. Hard for Props to tell where you are.", 0.71f, 0.8f, 0.62f, 0.62f, 0.6f}},
-    {"radian-model-1", {"Tactical rifle", "Loud and very precise. Quick back on target.", 0.71f, 0.82f, 0.56f, 0.66f, 0.6f}},
-    {"remington-870", {"Shotgun", "Clears a corner in one shot. Loads shell by shell.", 1.0f, 0.24f, 0.16f, 0.4f, 0.58f}},
-    {"desert-eagle", {"Pistol", "Seven heavy rounds. Take your time with each one.", 0.95f, 0.55f, 0.3f, 0.34f, 0.84f}},
-    {"glock-18", {"Pistol", "Light and quick, with nineteen rounds in the grip.", 0.45f, 0.4f, 0.55f, 0.66f, 0.92f}},
-    {"karambit", {"Knife", "Light and quiet. Run faster while you hold it.", 0.72f, 0.08f, 0.52f, 1.0f, 1.0f}},
-    {"mallet", {"Tool", "Made for tapping things that might not be things.", 1.0f, 0.09f, 0.3f, 1.0f, 0.95f}},
+const WeaponWords kWeaponWords[] = {  // Within a category, the menus show them in this order.
+    {"mp5", {"Quick to raise and easy to hold steady. Best up close.", 0.42f, 0.45f, 0.81f, 0.76f, 0.7f}},
+    {"ak-47", {"Hits hard at long range. Kicks up, settles fast.", 0.84f, 0.78f, 0.62f, 0.48f, 0.55f}},
+    {"m4a1-s", {"Quiet and precise. Hard for Props to tell where you are.", 0.71f, 0.8f, 0.62f, 0.62f, 0.6f}},
+    {"radian-model-1", {"Loud and very precise. Quick back on target.", 0.71f, 0.82f, 0.56f, 0.66f, 0.6f}},
+    {"remington-870", {"Clears a corner in one shot. Loads shell by shell.", 1.0f, 0.24f, 0.16f, 0.4f, 0.58f}},
+    {"desert-eagle", {"Seven heavy rounds. Take your time with each one.", 0.95f, 0.55f, 0.3f, 0.34f, 0.84f}},
+    {"glock-18", {"Light and quick, with nineteen rounds in the grip.", 0.45f, 0.4f, 0.55f, 0.66f, 0.92f}},
+    {"karambit", {"Light and quiet. Run faster while you hold it.", 0.72f, 0.08f, 0.52f, 1.0f, 1.0f}},
+    {"mallet", {"Made for tapping things that might not be things.", 1.0f, 0.09f, 0.3f, 1.0f, 0.95f}},
 };
 
 const Finish kFinishes[] = {
@@ -322,13 +322,22 @@ PictureId glove_picture(int glove, std::string_view hunter) {
 PictureId glove_picture_in_hand(int glove, std::string_view hunter) { return has_pictures(hunter) && glove < int(std::size(kGloves)) ? in_hand(max(glove, -1)) : kNoPicture; }
 PictureId finish_picture(int finish) { return finish >= 0 && finish < int(std::size(kFinishes)) ? find_picture("finish-", kFinishes[finish].id) : kNoPicture; }
 
+const CategoryWords& category_words(WeaponCategory category) {
+    static const CategoryWords words[] = {{"", ""}, {"SMGs", "SMG"}, {"Rifles", "Rifle"}, {"Shotguns", "Shotgun"}, {"Snipers", "Sniper rifle"}, {"Machine guns", "Machine gun"}, {"Pistols", "Pistol"}, {"Revolvers", "Revolver"}, {"Knives", "Knife"}, {"Tools", "Tool"}};
+    static_assert(std::size(words) == size_t(WeaponCategory::kCount), "A category has no name.");
+    return words[size_t(category)];
+}
+
 const std::vector<int>& weapons_for(WeaponSlot slot) {
     static const std::vector<std::vector<int>> all = [] {
-        std::vector<std::vector<int>> out(3);
+        std::vector<std::vector<int>> out(kWeaponSlots);
         const auto table = weapon_table();
-        for (const WeaponWords& w : kWeaponWords)
-            for (size_t i = 0; i < table.size(); ++i)
-                if (!std::strcmp(w.id, table[i].id)) out[size_t(table[i].slot)].push_back(int(i));
+        const auto place = [&](int w) {
+            const WeaponWords* at = std::find_if(std::begin(kWeaponWords), std::end(kWeaponWords), [&](const WeaponWords& words) { return !std::strcmp(words.id, table[size_t(w)].id); });
+            return std::pair(table[size_t(w)].category, at - std::begin(kWeaponWords));
+        };
+        for (size_t i = 0; i < table.size(); ++i) out[size_t(table[i].slot())].push_back(int(i));
+        for (std::vector<int>& weapons : out) std::stable_sort(weapons.begin(), weapons.end(), [&](int a, int b) { return place(a) < place(b); });
         return out;
     }();
     return all[size_t(slot)];
@@ -372,7 +381,7 @@ const char* map_about(MapId map) {
 }
 
 const WeaponCard& weapon_card(int weapon) {
-    static const WeaponCard none{"", "", 0, 0, 0, 0, 0};
+    static const WeaponCard none{"", 0, 0, 0, 0, 0};
     const auto table = weapon_table();
     if (weapon < 0 || weapon >= int(table.size())) return none;
     for (const WeaponWords& w : kWeaponWords)

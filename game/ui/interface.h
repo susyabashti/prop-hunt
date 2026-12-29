@@ -108,6 +108,7 @@ public:
         bool anything() const { return hunter >= 0 || weapon >= 0; }
     };
     OnShow on_show() const;
+    int weapon_copies = 1;                        // The Loadout lists each weapon this often. More than once only to see how it holds many.
     float hunter_shown = 0;                       // How far that picture has faded in, from 0 to 1, or -1 when it cannot be drawn.
     bool hunter_waits = false;                    // What on_show() asks for is not there yet.
 
@@ -140,11 +141,9 @@ private:
     void lobby();
     void lobby_team(Rect r, bool hunters);
     void pause();
-    void loadout();
     void skins();
     void open_skins();                            // At what the player has on.
-    void gloves_to_carry();                       // What Loadout shows for them.
-    void glove_skins();                           // And Skins.
+    void glove_skins();                           // What Skins shows for them.
     void wear_gloves(int pair, float wear);
     // A place in glove_table(), or -1 for what the chosen Hunter brought along.
     struct Pair {
@@ -165,6 +164,27 @@ private:
     void look_over(int weapon);
     void move_light();
     void turn_weapon();
+
+    // --- loadout.cpp ---
+    struct Carried {                              // A thing that can be carried, as a card shows it.
+        WidgetId id;
+        int what;                                 // A weapon, or a pair of gloves, where -1 is the Hunter's own.
+        int group;                                // Its category. From 1.
+        std::string category, sort, name;         // "Pistols", "Pistol", "Glock-18"
+        Look look;
+        bool on;                                  // The player has it.
+    };
+    std::vector<Carried> carried_in(int slot) const;
+    void loadout();
+    void loadout_slots();
+    std::string slot_title() const;
+    void loadout_list(const std::vector<Carried>& all);
+    void loadout_card(const Carried& c, Rect r, const Press& press);
+    float loadout_panel(const Carried& shown, const Carried& held, std::string_view about, float inside);
+    void weapon_details(const Carried& shown, const Carried& held);
+    void glove_details(const Carried& shown, const Carried& held);
+    std::string words_about_weapon(int weapon) const;  // What the panel shows.
+    std::string words_about_gloves(int pair) const;
 
     // --- hunter_picker.cpp ---
     void open_picker();
@@ -259,7 +279,6 @@ private:
     void read_menu_news();
     void read_match_news(const HudState& hud);
     void read_scores(const HudState& hud, bool whole_match);
-    std::string words_about_weapon(int weapon) const;  // In menus.cpp, beside the panel that shows the same.
 
     // --- Groups that keep their place on any screen shape ---
     // Points inside are measured on the 1440 x 900 reference. `side` says which part of the real screen
@@ -267,6 +286,9 @@ private:
     void anchor(int side_x, int side_y, float needs_width = 0);
     float scale_for(float needs_width) const;     // How much larger text makes a group that needs that much room.
     void release() { ui_.paint.pop(); }
+
+    static constexpr int kGloveSlot = kWeaponSlots, kSlots = kWeaponSlots + 1;  // Loadout has the weapons, then the gloves.
+    static constexpr int kGloveSkins = 100;       // The last filter in Skins.
 
     Ui ui_;
     std::vector<Request> requests_;
@@ -291,8 +313,17 @@ private:
     // What each menu remembers.
     bool friends_only_ = false;
     int slot_ = 0;
-    float weapon_list_ = 0, weapon_list_to_ = 0;  // How far the weapons of that slot are scrolled, in points, and will be.
-    int weapon_list_held_ = -1, weapon_list_focus_ = -1;  // The card it was last scrolled to: the chosen one, and the one with the focus.
+    struct Carry {                                // The list of what fits the open slot.
+        int group = 0;                            // The category on show. 0 is all of them.
+        WidgetId look = 0;                        // The card the player looks at, or 0 for what they have.
+        WidgetId focus = 0;                       // The last one it scrolled to with the keys.
+        WidgetId pointed = 0;                     // Below the pointer, and since when.
+        double since = 0;
+        float at = 0, to = 0;                     // How far it is scrolled, in points, and will be.
+        bool open = false;                        // It has scrolled to what the player has.
+    } carry_;
+    float last_chance_ = 0, last_chance_to_ = 0;  // How far the row of weapons is scrolled while Hunters wait, and will be.
+    int last_chance_held_ = -1;                   // The weapon it last scrolled to.
     int skin_filter_ = 0, skin_ = 0, condition_ = 0;  // The filter is 0 for all, or 1 more than a weapon. Or kGloveSkins.
     float skin_list_ = -1, skin_list_to_ = 0;     // How far their row is scrolled, in points, and will be. Negative before the first frame.
     int pair_ = 0;                                // The gloves on show there. -1 is the Hunter's own.

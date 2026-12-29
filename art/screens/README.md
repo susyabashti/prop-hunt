@@ -98,6 +98,23 @@ The numbers are in `hunterPicker` in `ui.json`.
   lights from behind draw the edge of the Hunter. Only their shadow falls on the ground: sharp at the
   soles, soft further away.
 
+## The Loadout
+
+The numbers are in `loadout` in `ui.json`.
+
+- Three parts: a slot for each thing you carry on the left, everything that fits the open slot in the
+  middle, and the one you look at on the right, large, with what it can do.
+- The list is sorted into categories: SMGs, rifles, shotguns, snipers, machine guns, pistols, revolvers,
+  knives and tools. Only those with a weapon in them show. "All" has a heading for each, and a tab shows
+  one alone. A slot with a single category has neither. Gloves are sorted by their cut in the same way.
+- Three cards in a row, and it scrolls down when it is full, so it holds any number. A row that is cut
+  off and fades out at the bottom shows that there is more.
+- Looking at a weapon and choosing one are separate. Pointing at a card or moving to it with the keys
+  looks at it: it gets the ink edge. A click or Return takes it: it gets the yellow edge and the check.
+- While you look at another weapon, a yellow mark on each bar shows where the one you have stands.
+- Q and E, or the lower shoulder buttons, go through the categories. 1 to 4, or the upper ones, go
+  through the slots.
+
 ## Muting a teammate
 
 The numbers are in `mute` in `ui.json`.

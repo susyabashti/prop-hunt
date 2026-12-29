@@ -47,7 +47,7 @@ struct Range {
         return m;
     }
     void hold(int weapon, bool rounds) {
-        me.slot = uint8_t(weapon_table()[size_t(weapon)].slot);
+        me.slot = uint8_t(weapon_table()[size_t(weapon)].slot());
         me.loadout.weapon[me.slot] = uint8_t(weapon);
         me.loaded[me.slot] = rounds ? 5 : 0;
     }

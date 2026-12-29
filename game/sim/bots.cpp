@@ -323,7 +323,7 @@ void Bot::hunt(const Match& match, const Actor& me, Input& in) {
         if (visible) last_known_ = at;
         else at = seen_[target_].at;
         const float distance = length(at - eye.at);
-        const float reach = me.weapon().slot == WeaponSlot::kMelee ? 1.3f : me.weapon().pellets > 1 ? 6.f : 13.f;
+        const float reach = me.weapon().slot() == WeaponSlot::kMelee ? 1.3f : me.weapon().pellets > 1 ? 6.f : 13.f;
         if (match.now() % 20 == 0) wobble_ = float2{random() - 0.5f, random() - 0.5f} * (0.9f * (1.2f - skill_));
         const float3 size = form_table()[target->form].size;
         const float3 side = normalize(cross(at - eye.at, {0, 1, 0}));

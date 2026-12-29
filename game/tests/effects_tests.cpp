@@ -222,7 +222,7 @@ void every_effect_ends() {
         all.push_back({"impact", [m](Effects& e) { e.impact({0, 1, 0}, {0, 0, 1}, Material(m), 0, false); }, 6, 0});
     }
     for (int w = 0; w < int(weapon_table().size()); ++w) {
-        if (weapon_table()[size_t(w)].slot == WeaponSlot::kMelee) continue;
+        if (weapon_table()[size_t(w)].slot() == WeaponSlot::kMelee) continue;
         all.push_back({weapon_table()[size_t(w)].id, [w](Effects& e) { e.fire(1, {0, 1.4f, 0}, {0, 0, 1}, w), e.eject({0, 1.4f, 0}, {2, 1, 0}, w, 0); }, 3, 1});  // The smoke comes a moment later.
     }
     for (int form = 0; form < int(form_table().size()); ++form) {

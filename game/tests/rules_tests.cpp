@@ -196,7 +196,7 @@ void guns_keep_time_and_never_run_out() {
 Duel armed_with(const char* id) {
     Duel d;
     const int weapon = find_weapon(id);
-    const int slot = int(weapon_table()[size_t(weapon)].slot);
+    const int slot = int(weapon_table()[size_t(weapon)].slot());
     d.match.players()[0].loadout.weapon[slot] = uint8_t(weapon);
     give_weapons(d.h(), d.match.players()[0].loadout);
     d.in[0].set_look(kPi, 0);
@@ -244,7 +244,7 @@ void a_selector_turns_single_shots_into_full_auto() {
         d.heard.clear();
         d.press(0, kFireMode);
         CHECK(d.count(What::kFireMode) == 0, "a knife has no selector");
-        d.in[0].choice = uint8_t(int(w.slot) + 1);
+        d.in[0].choice = uint8_t(int(w.slot()) + 1);
         d.step(60);
         d.in[0].choice = 0;
         CHECK(fires_on(d.h()), "%s forgot where its selector stood", w.id);
@@ -419,7 +419,7 @@ void a_fight_makes_hands_quick() {
         if (!w.magazine || w.one_at_a_time) continue;
         CHECK(w.fast_reloads == 2 || w.fast_reloads == 3, "%s has %d fast reloads", w.id, w.fast_reloads);
         Duel d(rules);
-        const int slot = int(w.slot);
+        const int slot = int(w.slot());
         d.match.players()[0].loadout.weapon[slot] = uint8_t(find_weapon(w.id));
         give_weapons(d.h(), d.match.players()[0].loadout);
         d.in[0].set_look(kPi, 0);

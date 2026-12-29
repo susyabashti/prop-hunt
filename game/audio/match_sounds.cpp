@@ -138,7 +138,7 @@ const Sounding& sounding(int weapon) {
                           {"spin", 3.38f}, {"spin", 3.80f}, {"catch", 4.29f}, {"swing", 4.74f, 0.5f}, {"catch", 5.02f}, {"swing", 5.48f}, {"grab", 5.56f, 0.7f},
                           {"swing", 5.94f}, {"grab", 6.02f, 0.7f}, {"hurry", 6.46f}, {"grab", 6.80f}, {"catch", 7.54f}, {"shoulder", 7.92f, 0.3f}};
             }
-            s.melee = w.slot == WeaponSlot::kMelee;
+            s.melee = w.slot() == WeaponSlot::kMelee;
             v.push_back(std::move(s));
         }
         return v;
