@@ -303,7 +303,7 @@ void Interface::hunter_waiting(const HudState& hud) {
     const int count = int(options.size()) * weapon_copies;
     const float label = p.measure("Last chance to switch", body(16)), beside = 24 + label + 22 + 18, all = kStep * float(count) - 10;
     const float room = min(all, 1340 - beside), width = beside + room, most = all - room;
-    anchor(0, 1, width);
+    anchor(0, 1, width + 2 * kMargin);
     const Rect bar{720 - width * 0.5f, 746, width, 110};
     ui_.paper(bar, 26);
     p.text("Last chance to switch", bar.x + 24, 787.2f, body(16));
