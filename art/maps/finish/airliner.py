@@ -527,10 +527,10 @@ def floors(f):
     """What the flat parts on board are covered with. The rest is drawn round, over them."""
     k = f.maker("runner")
     for z0, z1 in ((-10.2, 1.55), (5.4, 11.4)):                                             # A runner along the aisle.
-        with k.placed((0, CABIN + .004, 0)):
+        with k.placed((0, CABIN + .012, 0)):
             k.quad((-.52, 0, z0), (.52, 0, z0), (.52, 0, z1), (-.52, 0, z1), "weave:velvet", normal=(0, 1, 0))
             for x in (-.52, .52):
-                k.quad((x - .025, .002, z0), (x + .025, .002, z0), (x + .025, .002, z1), (x - .025, .002, z1), "weave:sun", normal=(0, 1, 0))
+                k.quad((x - .025, .004, z0), (x + .025, .004, z0), (x + .025, .004, z1), (x - .025, .004, z1), "weave:sun", normal=(0, 1, 0))
 
 
 def ribs(f):
