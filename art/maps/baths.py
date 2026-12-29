@@ -236,16 +236,16 @@ def blue(m):
     m.stairs((-21.05, 0, 4.6), "-z", 1.24, UP, tread=.28, rise=.2125, look="wood")
     m.box((-18.2, 0, -1.6), (-15.2, 1.1, -.8), "wood", part="counter", face="-z")
     m.box((-17.6, 0, 2.4), (-16.0, .8, 3.6), "wood", part="table")
-    m.lamp((-16.4, 2.5, -3.2), 7)
-    m.lamp((-16.4, 2.5, 2.6), 7)
+    m.lamp((-16.4, 2.5, -3.2), 7, "#ffd49a")
+    m.lamp((-16.4, 2.5, 2.6), 7, "#ffd49a")
 
     m.area = "Boat store"
     m.place("Boat store", (-16, 0, 11), "Two rowing boats on stands, oars along the wall. Nobody remembers why a swimming club has them.", loud=True)
     shell(m, BOATS, 0, CEIL, look, east=[door(8.0), door(15.5)], skip="nws")
     m.box((-20.4, 0, 8.4), (-19.2, 1.0, 12.8), "hull:blue", part="rowing boat")
     m.box((-17.0, 0, 10.0), (-15.8, 1.0, 14.4), "hull:cream", part="rowing boat")
-    m.lamp((-17.8, 2.5, 9.2), 7)
-    m.lamp((-17.8, 2.5, 14.6), 7)
+    m.lamp((-17.8, 2.5, 9.2), 7, "#ffd49a")
+    m.lamp((-17.8, 2.5, 14.6), 7, "#ffd49a")
 
     m.floor, m.area = "upper", "Trophy room"
     m.slab(BLUE_CLUB, CEIL, UP, [CLUB_UP], look="wood:floor")
@@ -255,8 +255,8 @@ def blue(m):
     m.box((W, UP, 3.9), (-20.28, UP + .95, 4.02), "wood", part="panel")
     m.box((-17.8, UP, -1.4), (-14.2, UP + 1.1, -.5), "glass", part="trophy case")
     m.box((-17.8, UP, 2.2), (-14.2, UP + 1.1, 3.1), "glass", part="trophy case")
-    m.lamp((-16.4, UP + 2.2, -3.4), 7)
-    m.lamp((-16.4, UP + 2.2, 1.0), 7)
+    m.lamp((-16.4, UP + 2.2, -3.4), 7, "#ffd49a")
+    m.lamp((-16.4, UP + 2.2, 1.0), 7, "#ffd49a")
 
 
 def red(m):
@@ -268,8 +268,8 @@ def red(m):
     m.box((19.6, 0, -15.4), (E, .9, -11.0), "wood", part="sauna bench")
     m.box((18.7, 0, -15.4), (19.6, .45, -11.0), "wood", part="sauna bench")
     m.box((13.4, 0, -13.2), (14.6, 1.0, -12.0), "stone", part="stove")
-    m.lamp((14.4, 2.5, -14.6), 6, "#ffb070", 2.0)
-    m.lamp((18.6, 2.5, -13.0), 7, "#ffb070", 2.2)
+    m.lamp((14.4, 2.5, -14.6), 6, "#ffe6c4", 1.6)
+    m.lamp((18.6, 2.5, -13.0), 7, "#ffe6c4", 1.7)
 
     m.area = "Red showers"
     look = "tile:red"
@@ -289,8 +289,8 @@ def red(m):
     m.box((15.0, 0, 8.0), (18.2, 1.05, 8.9), "wood", part="ticket desk", face="+z")
     m.box((13.8, 0, 12.6), (16.8, .5, 13.3), "wood:red", part="bench")
     m.stairs((21.05, 0, 10.0), "-z", 1.24, UP, tread=.28, rise=.2125, look="wood")
-    m.lamp((16.0, 2.5, 6.2), 7)
-    m.lamp((17.0, 2.5, 13.6), 8)
+    m.lamp((16.0, 2.5, 6.2), 7, "#ffd49a")
+    m.lamp((17.0, 2.5, 13.6), 8, "#ffd49a")
 
     m.floor, m.area = "upper", "Record office"
     m.slab(TICKETS, CEIL, UP, [RED_UP], look="wood:floor")
@@ -300,8 +300,8 @@ def red(m):
     m.box((20.28, UP, 9.3), (E, UP + .95, 9.42), "wood", part="panel")
     m.box((14.2, UP, 10.2), (18.0, UP + 1.4, 10.8), "steel", part="filing cabinets")
     m.box((13.0, UP, 6.4), (13.8, UP + .85, 8.6), "wood", part="desk")
-    m.lamp((16.0, UP + 2.2, 7.4), 7)
-    m.lamp((16.6, UP + 2.2, 13.8), 7)
+    m.lamp((16.0, UP + 2.2, 7.4), 7, "#ffd49a")
+    m.lamp((16.6, UP + 2.2, 13.8), 7, "#ffd49a")
 
 
 def roofs(m):

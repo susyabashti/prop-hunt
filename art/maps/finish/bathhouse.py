@@ -596,7 +596,11 @@ def boiler(k, w, h, d, s):
     """A great riveted boiler lying in brickwork, with fire doors, a gauge and a wheel. Its front is at +Z."""
     c = h * .56
     r = min(w, h * .86) / 2
-    k.block((w, h * .42, d), (0, h * .21, 0), "brick", .02, skip="-y")
+    hb, size = h * .42, P.metres("brick")
+    for yaw, wide, out in ((0, w, d), (90, d, w), (180, w, d), (270, d, w)):  # Courses that lie level on all four sides.
+        with k.placed((0, 0, 0), yaw):
+            k.face([(-wide / 2, 0, out / 2), (wide / 2, 0, out / 2), (wide / 2, hb, out / 2), (-wide / 2, hb, out / 2)], "brick", uv=np.array([(-wide / 2 / size, 1), (wide / 2 / size, 1), (wide / 2 / size, 1 - hb / size), (-wide / 2 / size, 1 - hb / size)]))
+    k.block((w + .06, .07, d + .06), (0, hb - .03, 0), "stone", .015)
     with k.placed((0, c, 0), turn=rot_x(90)):
         k.lathe([(0, -d / 2 + .06), (r * .7, -d / 2 + .06), (r, -d / 2 + .16), (r, d / 2 - .16), (r * .96, d / 2 - .10), (r * .7, d / 2 - .02), (0, d / 2)], "coppery", sides=32)
         for y in (-d / 2 + .22, 0, d / 2 - .22):
