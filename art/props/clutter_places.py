@@ -19,6 +19,7 @@ import struct
 import sys
 
 import numpy as np
+from scipy.spatial import ConvexHull
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "../.."))
@@ -201,6 +202,10 @@ class Solids:
             tall = (q[:, 1] > 0) & (q[:, 1] < size[1])
             if s["shape"] == "box":
                 out |= tall & (abs(q[:, 0]) < size[0] / 2) & (abs(q[:, 2]) < size[2] / 2)
+            elif s["shape"] == "hull":
+                if "sides" not in s:
+                    s["sides"] = ConvexHull(np.array(s["corners"].split(), float).reshape(-1, 3), qhull_options="QJ").equations
+                out |= (q @ s["sides"][:, :3].T + s["sides"][:, 3]).max(1) < 0
             else:
                 out |= tall & ((q[:, 0] / size[0] * 2) ** 2 + (q[:, 2] / size[2] * 2) ** 2 < 1)
         return out

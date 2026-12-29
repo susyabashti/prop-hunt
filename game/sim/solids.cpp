@@ -69,8 +69,7 @@ void Ground::triangles(int x, int z, int (&c)[6]) const {
     if (ceiling) std::swap(c[1], c[2]), std::swap(c[4], c[5]);
 }
 
-JPH::RefConst<JPH::Shape> build_part(const StaticSolid& s, uint64_t user_data) {
-    if (!s.ground) return build_solid(s.shape, user_data);
+static JPH::RefConst<JPH::Shape> build_ground(const StaticSolid& s, uint64_t user_data) {
     const Ground& g = *s.ground;
     const float middle = s.shape.size.y * 0.5f;
     JPH::TriangleList triangles;
@@ -79,6 +78,20 @@ JPH::RefConst<JPH::Shape> build_part(const StaticSolid& s, uint64_t user_data) {
         triangles.push_back(JPH::Triangle(at(c[0]), at(c[1]), at(c[2])));
     });
     JPH::Ref<JPH::Shape> result = JPH::MeshShapeSettings(triangles).Create().Get();
+    result->SetUserData(user_data);
+    return result.GetPtr();
+}
+
+JPH::RefConst<JPH::Shape> build_part(const StaticSolid& s, uint64_t user_data) {
+    if (s.ground) return build_ground(s, user_data);
+    if (!s.corners) return build_solid(s.shape, user_data);
+    JPH::Array<JPH::Vec3> points;
+    for (float3 p : *s.corners) points.push_back({p.x, p.y - s.shape.size.y * 0.5f, p.z});
+    JPH::ConvexHullShapeSettings hull(points, kRounding);
+    hull.mHullTolerance = 0.001f;
+    const JPH::ShapeSettings::ShapeResult made = hull.Create();
+    if (made.HasError()) return build_solid({SolidShape::Kind::kBox, s.shape.size}, user_data);  // Too flat for a hull.
+    JPH::Ref<JPH::Shape> result = made.Get();
     result->SetUserData(user_data);
     return result.GetPtr();
 }
@@ -346,13 +359,38 @@ float Solids::light(float3 from, float3 direction, float length, float3& normal)
     return length;
 }
 
-bool Solids::ray(float3 from, float3 direction, float length, const Skip& skip, RayHit& hit) const {
+namespace {
+// Leaves out the parts of the map that a bullet flies through.
+class SolidOnly : public JPH::ShapeFilter {
+public:
+    SolidOnly(const std::vector<bool>& see_through) : see_through_(see_through) {}
+    bool ShouldCollide(const JPH::Shape* shape, const JPH::SubShapeID&) const override {
+        return shape->GetType() == JPH::EShapeType::Compound || !see_through_[size_t(shape->GetUserData())];
+    }
+
+private:
+    const std::vector<bool>& see_through_;
+};
+}  // namespace
+
+bool Solids::ray(float3 from, float3 direction, float length, const Skip& skip, RayHit& hit) const { return cast(from, direction, length, skip, false, hit); }
+bool Solids::shot(float3 from, float3 direction, float length, const Skip& skip, RayHit& hit) const { return cast(from, direction, length, skip, true, hit); }
+
+bool Solids::cast(float3 from, float3 direction, float length, const Skip& skip, bool through, RayHit& hit) const {
     bool any = false;
     float nearest = length;
     if (geometry_->map) {
         const JPH::RayCast ray{geometry_->map_place.InversedRotationTranslation() * to_jolt(from), to_jolt(direction * length)};
         JPH::RayCastResult found;
-        if (geometry_->map->CastRay(ray, {}, found)) {
+        bool hits;
+        if (through) {
+            JPH::ClosestHitCollisionCollector<JPH::CastRayCollector> nearest_hit;
+            geometry_->map->CastRay(ray, {}, {}, nearest_hit, SolidOnly(geometry_->see_through));
+            if ((hits = nearest_hit.HadHit())) found = nearest_hit.mHit;
+        } else {
+            hits = geometry_->map->CastRay(ray, {}, found);
+        }
+        if (hits) {
             any = true;
             nearest = found.mFraction * length;
             hit.distance = nearest;

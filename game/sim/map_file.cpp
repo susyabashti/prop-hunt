@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <charconv>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -104,7 +105,7 @@ private:
     }
 
     bool solid(const Json& j, const std::string& name) {
-        static const char* const shapes[] = {"box", "cylinder", "capsule"};
+        static const char* const shapes[] = {"box", "cylinder", "capsule", "hull"};
         StaticSolid s;
         int shape;
         if (!one_of(j["shape"].text, shapes, name + ".shape", shape)) return false;
@@ -120,8 +121,31 @@ private:
             if (std::fabs(length - 1) > 0.01f) return fail(name + ".turn is not a rotation");
             s.pose.turn = unit(Quat{q[0], q[1], q[2], q[3]});
         }
+        if (s.shape.kind == SolidShape::Kind::kHull && !corners(j["corners"], name + ".corners", s)) return false;
         s.see_through = j["seeThrough"].as_bool(false);
         out_.rules.solids.push_back(s);
+        return true;
+    }
+    // Three numbers for each, one after the other. They are text, because a list of them takes 44 MB while a map is read.
+    bool corners(const Json& j, const std::string& name, StaticSolid& s) {
+        constexpr size_t kMostCorners = 128;
+        std::vector<float> n;
+        const char *at = j.text.data(), *end = at + j.text.size();
+        for (bool more = true; more;) {
+            while (at < end && *at == ' ') ++at;
+            double v;
+            const auto [stop, e] = std::from_chars(at, end, v);
+            if ((more = e == std::errc() && abs(v) <= kFurthest)) n.push_back(float(v)), at = stop;
+        }
+        if (at != end || n.size() < 12 || n.size() % 3 || n.size() > kMostCorners * 3) return fail(name + " needs three numbers for each of 4 to " + std::to_string(kMostCorners) + " corners, as text");
+        auto all = std::make_shared<std::vector<float3>>();
+        const float3 lo = float3(-s.shape.size.x, 0, -s.shape.size.z) * 0.5f, hi = lo + s.shape.size, slack(0.01f);
+        for (size_t i = 0; i < n.size(); i += 3) {
+            const float3 p(n[i], n[i + 1], n[i + 2]);
+            if (!inside(p, lo - slack, hi + slack)) return fail(name + " do not fit into the size");
+            all->push_back(p);
+        }
+        s.corners = std::move(all);
         return true;
     }
     // One solid for each thing that this ground is made of, all with the same heights.
@@ -289,6 +313,8 @@ uint32_t fingerprint(const Map& map) {
         const Pose& p = s.pose;
         add(uint32_t(s.shape.kind) | uint32_t(s.material) << 8 | uint32_t(s.see_through) << 16);
         add_all({s.shape.size.x, s.shape.size.y, s.shape.size.z, p.position.x, p.position.y, p.position.z, p.turn.x, p.turn.y, p.turn.z, p.turn.w});
+        if (s.corners)
+            for (float3 c : *s.corners) add_all({c.x, c.y, c.z});
         if (!s.ground) continue;
         add(uint32_t(s.ground->across) << 1 | uint32_t(s.ground->ceiling));
         for (float h : s.ground->heights) add(std::bit_cast<uint32_t>(h));

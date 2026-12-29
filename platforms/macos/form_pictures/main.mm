@@ -69,8 +69,8 @@ void flatten(const Model& model, std::vector<ShotCorner>& corners, std::vector<u
     }
 }
 
-std::vector<RayTriangle> triangles_of(const std::vector<ShotCorner>& corners) {
-    std::vector<RayTriangle> all;
+LongList<RayTriangle> triangles_of(const std::vector<ShotCorner>& corners) {
+    LongList<RayTriangle> all;
     const auto at = [&](size_t i) { return float3(corners[i].px, corners[i].py, corners[i].pz); };
     for (size_t i = 0; i < corners.size(); i += 3) all.push_back({at(i), at(i + 1), at(i + 2), 0, uint32_t(i / 3)});
     return all;
@@ -168,8 +168,8 @@ public:
     }
 
 private:
-    template <typename T>
-    id<MTLBuffer> buffer(const std::vector<T>& v) { return [device_ newBufferWithBytes:v.data() length:v.size() * sizeof(T) options:MTLResourceStorageModeShared]; }
+    template <typename List>
+    id<MTLBuffer> buffer(const List& v) { return [device_ newBufferWithBytes:v.data() length:v.size() * sizeof v[0] options:MTLResourceStorageModeShared]; }
 
     id<MTLAccelerationStructure> make_shape(id<MTLBuffer> corners, NSUInteger triangles) {
         MTLAccelerationStructureTriangleGeometryDescriptor* g = [MTLAccelerationStructureTriangleGeometryDescriptor descriptor];

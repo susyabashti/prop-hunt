@@ -4,7 +4,7 @@ import math
 import numpy as np
 
 import parts as P
-from builder import FACE, Finish, bounds_any
+from builder import FACE, Finish, bounds_any, boxed_in
 from house import (PAINTS, UPWARDS, Corners, boat_drawing, books_in, bunting, course, draw, drawers_in, gable_wall, hanging_shade, panelling, post, pots_in, ring_line, rope_rail, rug,
                    side_wall, sides, slope, timber_arch, tools, turned, wall_shade, window, wooden_rail, workbench)
 from mesh import rot_x, rot_y, rot_z
@@ -23,8 +23,8 @@ HALL_RISE, WING_RISE = 4.2, 4.0
 def look(s, axis, sign, p):
     """What a piece of a wall or floor is covered with."""
     part, kind = s.get("part"), s["look"].split(":")[0]
-    if part == "step":                   # The sides of a flight. Its treads are made by `Finish.steps`.
-        return "planks:dark" if axis == (0 if s["down"][1] == "z" else 2) else None
+    if part == "step":                   # The sides and the back of a flight. Its treads are made by `Finish.steps`.
+        return "planks:dark" if boxed_in(s, axis, sign) else None
     if part == "neighbour":
         return None if axis == 1 else s["look"]
     if part:
