@@ -318,6 +318,7 @@ Press Ui::press(WidgetId w, Rect r, bool stop, bool enabled, bool steps) {
     if (enabled) {
         const float2 a = paint.to_pixels({r.x, r.y}), b = paint.to_pixels({r.right(), r.bottom()});
         building_.push_back({w, a, b, layer_, stop, steps, paint.clip()});
+        if (paint.notes && stop) paint.notes->places.push_back({w, {a.x, a.y, b.x, b.y}, paint.clip(), paint.shapes().size()});
     }
     const bool over = enabled && layer_ == top_layer() && !show_focus_ && r.contains(paint.to_points(pointer_)) && (!held_ || held_ == w);
     auto tap = tapped_.find(w);
@@ -410,15 +411,21 @@ bool Ui::link(WidgetId w, Rect r, std::string_view label, std::string_view icon,
     return p.clicked;
 }
 
-float Ui::choice_width(const std::vector<std::string_view>& labels, float text) const {
-    float w = 4;
-    for (std::string_view l : labels) w += paint.measure(l, body(text)) + 40 + 4;
-    return w;
+Ui::Tray Ui::tray_for(const std::vector<std::string_view>& labels, float text, float room) const {
+    constexpr float kBeside = 20, kLeast = 8, kGap = 4;
+    const float count = float(labels.size());
+    for (;; text -= 0.25f) {
+        float words = 0;
+        for (std::string_view l : labels) words += paint.measure(l, body(text));
+        const float gaps = kGap * (count + 1), beside = clamp((room - words - gaps) / (2 * count), kLeast, kBeside);
+        const Tray t{text, beside, words + gaps + 2 * beside * count};
+        if (t.width <= room + 0.01f || paint.text_size(text) <= 13) return t;
+    }
 }
 
 int Ui::choice(WidgetId w, float x, float y, float height, const std::vector<std::string_view>& labels, int chosen, float text, Align align, float room) {
-    const float usual = choice_width(labels, text), beside = clamp(20 - (usual - room) / (2 * float(labels.size())), 8, 20);  // Beside each label.
-    const float width = usual - (20 - beside) * 2 * float(labels.size());
+    const auto [letters, beside, width] = tray_for(labels, text, room);
+    text = letters;
     if (align == Align::kRight) x -= width;
     if (align == Align::kCentre) x -= width * 0.5f;
     const Rect tray{x, y, width, height};
@@ -586,14 +593,23 @@ void Ui::spinner(float2 centre, float radius, float width, float dash) {
 float Ui::text_within(std::string_view s, float x, float y, float width, TextStyle style) {
     const float full = paint.measure(s, style);
     if (full <= width) return paint.text(s, x, y, style);
-    const float height = paint.line_height(style), size = max(style.size * width / full, min(style.size, 13.f));
-    style.size = size;
+    const float height = paint.line_height(style);
+    style = fitted(s, width, style);
     y += (height - paint.line_height(style)) * 0.5f;
     return paint.text(shortened(s, width, style), x, y, style);
 }
 
+TextStyle Ui::fitted(std::string_view s, float width, TextStyle style, float least) const {
+    const float full = paint.measure(s, style);
+    if (full <= width) return style;
+    least = min(style.size, least * least / paint.text_size(least));
+    style.size = max(style.size * width / full, least);
+    while (style.size > least && paint.measure(s, style) > width) style.size = max(style.size - 0.25f, least);  // Larger text grows less than small text does.
+    return style;
+}
+
 void Ui::two_lines(std::string_view s, float x, float y, float width, float line_step, TextStyle style) {
-    while (style.size > 13 && paint.lines(s, width, style).size() > 2) style.size -= 0.5f;
+    while (paint.text_size(style.size) > 13 && paint.lines(s, width, style).size() > 2) style.size -= 0.5f;
     paint.paragraph(s, x, y, width, line_step, style);
 }
 
