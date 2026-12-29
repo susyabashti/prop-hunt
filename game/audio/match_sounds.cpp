@@ -147,7 +147,7 @@ const Sounding& sounding(int weapon) {
 }
 
 const char* material_name(Material m) {
-    static const char* const names[] = {"stone", "wood", "metal", "ceramic", "glass", "fabric", "rubber", "plaster", "water", "flesh"};
+    static const char* const names[] = {"stone", "wood", "metal", "ceramic", "glass", "fabric", "rubber", "plaster", "water", "snow", "ice", "flesh"};
     return names[size_t(m) % std::size(names)];
 }
 

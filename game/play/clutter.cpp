@@ -63,16 +63,16 @@ class LayerAgainstTree : public JPH::ObjectVsBroadPhaseLayerFilter {
 float bounce_of(Material m) {
     switch (m) {
         case Material::kRubber: return 0.6f;
-        case Material::kGlass: case Material::kMetal: return 0.32f;
+        case Material::kGlass: case Material::kMetal: case Material::kIce: return 0.32f;
         case Material::kCeramic: case Material::kStone: return 0.25f;
-        case Material::kFabric: return 0.05f;
+        case Material::kFabric: case Material::kSnow: return 0.05f;
         default: return 0.28f;
     }
 }
 // How much of its bounce steel keeps on such a floor.
 float hardness_of(Material m) {
     switch (m) {
-        case Material::kFabric: case Material::kFlesh: return 0.3f;
+        case Material::kFabric: case Material::kFlesh: case Material::kSnow: return 0.3f;
         case Material::kRubber: return 0.6f;
         case Material::kWood: return 0.8f;
         default: return 1;
@@ -244,7 +244,7 @@ struct Clutter::World : JPH::ContactListener {
         system.SetContactListener(this);
         JPH::BodyInterface& bodies = system.GetBodyInterfaceNoLock();
         for (const StaticSolid& s : map) {
-            JPH::BodyCreationSettings b(build_solid(s.shape, 0), centre(s.pose, s.shape.size.y), to_jolt(s.pose.turn), JPH::EMotionType::Static, s.material == Material::kWater ? kWater : kMap);
+            JPH::BodyCreationSettings b(build_part(s, 0), centre(s.pose, s.shape.size.y), to_jolt(s.pose.turn), JPH::EMotionType::Static, s.material == Material::kWater ? kWater : kMap);
             b.mFriction = 0.7f;
             b.mUserData = JPH::uint64(s.material);
             if (s.material == Material::kWater) waters.push_back(s);

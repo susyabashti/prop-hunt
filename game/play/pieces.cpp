@@ -175,7 +175,7 @@ uint32_t PieceShapes::paint(Substance s, float glow) {
 
 // In the order of the Material list.
 const Substance PieceShapes::chips_[] = {{kLump, 0xB5AA9A}, {kSplinter, 0xB5814F}, {kPlate, 0x8A8780, true}, {kShard, 0xC27A55}, {kGlass, 0xBFE0D4},
-                                        {kStraw, 0xD9C9A0}, {kScrap, 0x3A3836}, {kLump, 0xEADFC8}, {kLump, 0xA8D6DC}, {kScrap, 0xE4502B}};
+                                        {kStraw, 0xD9C9A0}, {kScrap, 0x3A3836}, {kLump, 0xEADFC8}, {kLump, 0xA8D6DC}, {kLump, 0xF1F5FA}, {kShard, 0xCFE7F0}, {kScrap, 0xE4502B}};
 
 // A flat shape cut from a sheet, with bevelled edges. The outline runs anticlockwise round the middle and every
 // point of it can be seen from there. `bend` curls it across its width, by the radius given, and `dome` raises

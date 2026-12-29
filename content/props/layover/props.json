@@ -1,0 +1,290 @@
+{
+ "map": "layover",
+ "props": [
+  {
+   "id": "steamer-trunk",
+   "name": "Steamer trunk",
+   "tier": 1,
+   "hp": 170,
+   "model": "steamer-trunk.glb",
+   "sizeMetres": {
+    "width": 1.08,
+    "depth": 0.65,
+    "height": 1.2
+   },
+   "collision": "box",
+   "sound": "wood",
+   "draft": true
+  },
+  {
+   "id": "drinks-trolley",
+   "name": "Drinks trolley",
+   "tier": 1,
+   "hp": 165,
+   "model": "drinks-trolley.glb",
+   "sizeMetres": {
+    "width": 0.54,
+    "depth": 1.0,
+    "height": 1.32
+   },
+   "collision": "box",
+   "sound": "metal",
+   "draft": true
+  },
+  {
+   "id": "snowman",
+   "name": "Snowman",
+   "tier": 1,
+   "hp": 160,
+   "model": "snowman.glb",
+   "sizeMetres": {
+    "width": 0.891,
+    "depth": 0.9,
+    "height": 1.725
+   },
+   "collision": "cylinder",
+   "sound": "snow",
+   "draft": true
+  },
+  {
+   "id": "rescue-sled",
+   "name": "Rescue sled",
+   "tier": 1,
+   "hp": 165,
+   "model": "rescue-sled.glb",
+   "sizeMetres": {
+    "width": 0.62,
+    "depth": 1.605,
+    "height": 0.78
+   },
+   "collision": "box",
+   "sound": "wood",
+   "draft": true
+  },
+  {
+   "id": "fuel-drum",
+   "name": "Fuel drum",
+   "tier": 1,
+   "hp": 180,
+   "model": "fuel-drum.glb",
+   "sizeMetres": {
+    "width": 0.88,
+    "depth": 0.88,
+    "height": 1.15
+   },
+   "collision": "cylinder",
+   "sound": "metal",
+   "draft": true
+  },
+  {
+   "id": "landing-wheel",
+   "name": "Landing wheel",
+   "tier": 1,
+   "hp": 175,
+   "model": "landing-wheel.glb",
+   "sizeMetres": {
+    "width": 1.24,
+    "depth": 1.24,
+    "height": 0.7
+   },
+   "collision": "cylinder",
+   "sound": "rubber",
+   "draft": true
+  },
+  {
+   "id": "suitcase",
+   "name": "Suitcase",
+   "tier": 2,
+   "hp": 105,
+   "model": "suitcase.glb",
+   "sizeMetres": {
+    "width": 0.8,
+    "depth": 0.26,
+    "height": 0.62
+   },
+   "collision": "box",
+   "sound": "fabric",
+   "draft": true
+  },
+  {
+   "id": "hat-box",
+   "name": "Hat box",
+   "tier": 2,
+   "hp": 95,
+   "model": "hat-box.glb",
+   "sizeMetres": {
+    "width": 0.64,
+    "depth": 0.64,
+    "height": 0.44
+   },
+   "collision": "cylinder",
+   "sound": "fabric",
+   "draft": true
+  },
+  {
+   "id": "jerrycan",
+   "name": "Jerrycan",
+   "tier": 2,
+   "hp": 115,
+   "model": "jerrycan.glb",
+   "sizeMetres": {
+    "width": 0.46,
+    "depth": 0.24,
+    "height": 0.71
+   },
+   "collision": "box",
+   "sound": "metal",
+   "draft": true
+  },
+  {
+   "id": "field-radio",
+   "name": "Field radio",
+   "tier": 2,
+   "hp": 115,
+   "model": "field-radio.glb",
+   "sizeMetres": {
+    "width": 0.56,
+    "depth": 0.375,
+    "height": 1.1
+   },
+   "collision": "box",
+   "sound": "metal",
+   "draft": true
+  },
+  {
+   "id": "parachute-pack",
+   "name": "Parachute pack",
+   "tier": 2,
+   "hp": 100,
+   "model": "parachute-pack.glb",
+   "sizeMetres": {
+    "width": 0.52,
+    "depth": 0.36,
+    "height": 0.66
+   },
+   "collision": "box",
+   "sound": "fabric",
+   "draft": true
+  },
+  {
+   "id": "tea-urn",
+   "name": "Tea urn",
+   "tier": 2,
+   "hp": 110,
+   "model": "tea-urn.glb",
+   "sizeMetres": {
+    "width": 0.48,
+    "depth": 0.58,
+    "height": 0.78
+   },
+   "collision": "cylinder",
+   "sound": "metal",
+   "draft": true
+  },
+  {
+   "id": "pilots-cap",
+   "name": "Pilot's cap",
+   "tier": 3,
+   "hp": 55,
+   "model": "pilots-cap.glb",
+   "sizeMetres": {
+    "width": 0.5,
+    "depth": 0.53,
+    "height": 0.19
+   },
+   "collision": "cylinder",
+   "sound": "fabric",
+   "draft": true
+  },
+  {
+   "id": "thermos-flask",
+   "name": "Thermos flask",
+   "tier": 3,
+   "hp": 60,
+   "model": "thermos-flask.glb",
+   "sizeMetres": {
+    "width": 0.2,
+    "depth": 0.2,
+    "height": 0.48
+   },
+   "collision": "cylinder",
+   "sound": "metal",
+   "draft": true
+  },
+  {
+   "id": "flying-goggles",
+   "name": "Flying goggles",
+   "tier": 3,
+   "hp": 50,
+   "model": "flying-goggles.glb",
+   "sizeMetres": {
+    "width": 0.44,
+    "depth": 0.13,
+    "height": 0.2
+   },
+   "collision": "box",
+   "sound": "glass",
+   "draft": true
+  },
+  {
+   "id": "snow-globe",
+   "name": "Snow globe",
+   "tier": 3,
+   "hp": 50,
+   "model": "snow-globe.glb",
+   "sizeMetres": {
+    "width": 0.277,
+    "depth": 0.28,
+    "height": 0.369
+   },
+   "collision": "cylinder",
+   "sound": "glass",
+   "draft": true
+  },
+  {
+   "id": "brass-compass",
+   "name": "Brass compass",
+   "tier": 3,
+   "hp": 60,
+   "model": "brass-compass.glb",
+   "sizeMetres": {
+    "width": 0.32,
+    "depth": 0.32,
+    "height": 0.12
+   },
+   "collision": "cylinder",
+   "sound": "metal",
+   "draft": true
+  },
+  {
+   "id": "meal-tray",
+   "name": "Dinner on a tray",
+   "tier": 3,
+   "hp": 50,
+   "model": "meal-tray.glb",
+   "sizeMetres": {
+    "width": 0.44,
+    "depth": 0.32,
+    "height": 0.13
+   },
+   "collision": "box",
+   "sound": "ceramic",
+   "draft": true
+  },
+  {
+   "id": "paper-plane",
+   "name": "Paper aeroplane",
+   "tier": 3,
+   "hp": 45,
+   "model": "paper-plane.glb",
+   "sizeMetres": {
+    "width": 0.34,
+    "depth": 0.42,
+    "height": 0.1
+   },
+   "collision": "box",
+   "sound": "fabric",
+   "draft": true
+  }
+ ]
+}
