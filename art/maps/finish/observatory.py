@@ -583,7 +583,9 @@ def slide(f):
             side = np.clip((e - .80) / .20, 0, 1)
             rows.append(np.stack([np.sign(u) * (np.minimum(e, .80) / .80 * (wide - .12) + np.sin(side * math.pi / 2) * .20), high - (1 - np.cos(side * math.pi / 2)) * .62 + .015 * np.sin(u * 7 + v * 9) * (1 - side), np.full(23, v * d / 2 + .08)], 1))
         G = np.array(rows) + (x, y, z)
-        k.grid(G, "snow", G[..., [0, 2]] / metres("snow"), flip=np.cross(G[3, 12] - G[3, 11], G[4, 11] - G[3, 11])[1] < 0)
+        over = np.concatenate([np.zeros((n + 1, 1)), np.cumsum(np.linalg.norm(np.diff(G, axis=1), axis=2), 1)], 1)   # Along the snow, also where it hangs down.
+        uv = np.stack([over - over[:, 11:12], G[..., 2]], -1) / metres("snow")
+        k.grid(G, "snow", uv, flip=np.cross(G[3, 12] - G[3, 11], G[4, 11] - G[3, 11])[1] < 0)
         icicles(k, (x - w / 2 - .08, y - .25, z - 1), (x - w / 2 - .08, y - .25, z + d / 2 - .2), .45, .2)
         icicles(k, (x + w / 2 + .08, y - .25, z - 1), (x + w / 2 + .08, y - .25, z + d / 2 - .2), .45, .2)
 

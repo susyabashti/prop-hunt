@@ -18,22 +18,6 @@
    "textureSize": 2048
   },
   {
-   "id": "flight-compass",
-   "name": "Flight compass",
-   "tier": 3,
-   "hp": 60,
-   "model": "flight-compass.glb",
-   "sizeMetres": {
-    "width": 0.296,
-    "depth": 0.486,
-    "height": 0.345
-   },
-   "collision": "cylinder",
-   "sound": "metal",
-   "triangles": 4924,
-   "textureSize": 1024
-  },
-  {
    "id": "drinks-trolley",
    "name": "Drinks trolley",
    "tier": 1,
@@ -271,6 +255,22 @@
    "collision": "cylinder",
    "sound": "glass",
    "triangles": 4936,
+   "textureSize": 1024
+  },
+  {
+   "id": "flight-compass",
+   "name": "Flight compass",
+   "tier": 3,
+   "hp": 60,
+   "model": "flight-compass.glb",
+   "sizeMetres": {
+    "width": 0.296,
+    "depth": 0.486,
+    "height": 0.345
+   },
+   "collision": "cylinder",
+   "sound": "metal",
+   "triangles": 4924,
    "textureSize": 1024
   },
   {
