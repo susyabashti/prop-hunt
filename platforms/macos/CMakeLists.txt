@@ -106,6 +106,16 @@ add_custom_command(TARGET FistfulOfProps POST_BUILD COMMAND ${CMAKE_COMMAND} -E 
   COMMAND ${CMAKE_COMMAND} -E create_symlink ${CMAKE_CURRENT_BINARY_DIR}/packed-light "$<TARGET_BUNDLE_CONTENT_DIR:FistfulOfProps>/Resources/packed-light"
   COMMAND ${CMAKE_COMMAND} -E create_symlink ${CMAKE_CURRENT_BINARY_DIR}/hunter-pictures "$<TARGET_BUNDLE_CONTENT_DIR:FistfulOfProps>/Resources/hunter-pictures" VERBATIM)
 
+# macOS remembers an app's icon and Info.plist, and only looks again when the app itself has a new date. A build changes
+# files inside the app and leaves that date alone. Xcode ends its builds with the same two steps.
+set(lsregister /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister)
+add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/app-shown.done
+  COMMAND ${CMAKE_COMMAND} -E touch "$<TARGET_BUNDLE_DIR:FistfulOfProps>"
+  COMMAND ${lsregister} -f "$<TARGET_BUNDLE_DIR:FistfulOfProps>"
+  COMMAND ${CMAKE_COMMAND} -E touch ${CMAKE_CURRENT_BINARY_DIR}/app-shown.done
+  DEPENDS FistfulOfProps ${icon_files} Info.plist.in VERBATIM)
+add_custom_target(app_shown ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/app-shown.done)
+
 # Compresses the models' pictures. Only new ones are done, so this is slow the first time only.
 file(GLOB_RECURSE models CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/content/*.glb)
 add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/packed-pictures.done
