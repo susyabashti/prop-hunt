@@ -214,8 +214,8 @@ def arcade(k, w, h, t, front, back, colour):
 def steps(f):
     """Treads: tiled below the water and stone or oak above it, each with a dark edge that can be seen.
 
-    The side of the flight is drawn by itself. So a tread stands a little proud of it and a riser ends just inside:
-    two faces in the very same place would tear one another apart in the game.
+    The side of the flight is drawn by itself. So a tread stands a little proud of it or has no ends of its own, and
+    a riser ends just inside: two faces in the very same place would tear one another apart in the game.
     """
     for i, s in enumerate(s for s in f.solids if s.get("part") == "step"):
         k = f.maker(f"step{i}")
@@ -228,7 +228,7 @@ def steps(f):
                 k.block((wide - .06, .05, deep + .1), (0, -.22, -.02), "oakwood", .010, grain="z")
                 k.block((wide - .30, .006, .05), (0, .002, deep / 2 - .02), "brassy", .002, skip="-y", grain="x")
             elif in_pool((np.asarray(lo) + hi) / 2 + (0, 0, 0)):
-                k.block((wide + .016, .06, deep + .02), (0, -.03, .002), "pooltile:aqua", .010, grain="x")
+                k.block((wide, .06, deep + .02), (0, -.03, .002), "pooltile:aqua", .010, grain="x", skip="-x+x")
                 k.block((wide + .024, .05, .07), (0, -.022, deep / 2 - .016), "pooltile:marine", .008, grain="x", skip="-z")
                 k.block((wide - .02, .20, deep), (0, -.13, -.004), "pooltile:aqua", .003, skip="-y+y", grain="x")
             else:
@@ -321,6 +321,10 @@ def pool(f):
             a, b = b, a
         for part in halves(a, b):
             strip(k, (part[0][0], mid, part[0][1]), (part[1][0], mid, part[1][1]), "frieze blue" if (part[0][0] + part[1][0]) / 2 < 0 else "frieze red", .19)
+    # The floor that climbs from the deep bay to the shallow one.
+    (p, r), m = SLOPE, metres("pooltile")
+    z0, z1, long = DEEP_BAY[1], DEEP_BAY[3], math.hypot(r - p, SHALLOW - LOW)
+    k.face([(p, LOW, z1), (r, SHALLOW, z1), (r, SHALLOW, z0), (p, LOW, z0)], "pooltile:aqua", uv=np.array([(0, z1 / m), (long / m, z1 / m), (long / m, z0 / m), (0, z0 / m)]), normal=(LOW - SHALLOW, r - p, 0))
     # Dark lines on the floor to swim along: down the deep bay, up the slope and through the shallow one.
     k = f.maker("lanes")
     for z in (-5.4, -3.6, -1.8, 0):
@@ -329,7 +333,7 @@ def pool(f):
         if z > RED_BAY[1]:
             lane(k, (SLOPE[1], SHALLOW, z), (RED_BAY[2] - 1.0, SHALLOW, z))
     for z in (1.8, 3.6):
-        lane(k, (1.9, SHALLOW, z), (RED_BAY[2] - 1.0, SHALLOW, z))
+        lane(k, (1.9, SHALLOW, z), (RED_BAY[2] - (1.0 if z < 3 else 2.1), SHALLOW, z))  # The second ends before the steps.
     # The warm pool: a rim of stone, and a star in the middle of its floor.
     x0, z0, x1, z1 = WARM_POOL
     with k.placed(((x0 + x1) / 2, WARM + .012, (z0 + z1) / 2), turn=rot_x(-90)):
