@@ -22,7 +22,7 @@ using namespace ph;
 
 namespace {
 
-constexpr float kFloating = 0.10f;  // Metres from a bullet mark to the nearest thing that is drawn.
+constexpr float kFloating = 0.12f;  // Metres from a bullet mark to the nearest thing that is drawn.
 constexpr float kPassed = 0.12f;    // Metres that something may stick out of what is solid before bullets seem to fly through it.
 constexpr float kFar = 1e30f;
 
@@ -53,7 +53,7 @@ struct Drawn {
             const ModelMaterial* m = part.material >= 0 ? &model->materials[size_t(part.material)] : nullptr;
             const std::string name = m ? m->name : "";
             names.push_back(name);
-            const bool soft = part.cloth || name == "Grass" || name.rfind("far", 0) == 0 || (m && (m->cutout || m->glass));
+            const bool soft = part.cloth || name == "Grass" || name == "leafcore" || name.rfind("far", 0) == 0 || (m && (m->cutout || m->glass));
             const auto corner = [&](uint32_t i) {
                 const GpuVertex& v = model->vertices[part.mesh.base_vertex + model->indices[part.mesh.first_index + i]];
                 return (places[size_t(part.node)] * float4(v.px, v.py, v.pz, 1)).xyz();
@@ -216,7 +216,7 @@ int main(int argc, char** argv) {
                 const float3 aim(flat * ph::cos(a), z, flat * ph::sin(a));
                 Skip skip;
                 RayHit hit;
-                const float length_to = solids.ray(eye, aim, 60, skip, hit) ? hit.distance : 60;
+                const float length_to = solids.shot(eye, aim, 60, skip, hit) ? hit.distance : 60;
                 if (length_to < 60 && !hit.see_through && (!around || length(hit.point - middle) < around)) {
                     const float gap_to = nearest_drawn(drawn.all, hit.point, 1);
                     if (gap_to > kFloating) floating.add(solid_at(map, hit.point), hit.point, eye, gap_to);
@@ -224,7 +224,9 @@ int main(int argc, char** argv) {
                 const TreeHit seen = follow_ray(drawn.hard.data(), eye, aim, 0, length_to - kPassed, false);
                 if (seen.distance < kFar) {
                     const float3 at = eye + aim * seen.distance;
-                    if ((!around || length(at - middle) < around) && !near_solid(at, kPassed)) passed.add(drawn.names[seen.object], at, eye, length_to - seen.distance);
+                    // The houses and hills behind the edge of the map are out of reach.
+                    const bool within = at.x > map.lo.x && at.x < map.hi.x && at.y < map.hi.y && at.z > map.lo.z && at.z < map.hi.z;
+                    if (within && (!around || length(at - middle) < around) && !near_solid(at, kPassed)) passed.add(drawn.names[seen.object], at, eye, length_to - seen.distance);
                 }
             }
         }

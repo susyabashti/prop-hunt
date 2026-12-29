@@ -94,6 +94,8 @@ public:
     bool sweep(ShapeId shape, const Pose& pose, float3 travel, const Skip& skip, SweepHit& hit) const;
 
     bool ray(float3 from, float3 direction, float length, const Skip& skip, RayHit& hit) const;
+    // The same for a bullet, which goes on through railings and glass.
+    bool shot(float3 from, float3 direction, float length, const Skip& skip, RayHit& hit) const;
     // Whether nothing is in the way. Quicker, because it does not matter what that would be.
     bool clear(float3 from, float3 direction, float length, const Skip& skip) const;
     // How far light gets before the map stops it, up to `length`, and which way the map faces there. It passes railings
@@ -103,6 +105,8 @@ public:
     bool ray_at(ShapeId shape, const Pose& pose, float3 from, float3 direction, float length, RayHit& hit) const;
 
 private:
+    bool cast(float3 from, float3 direction, float length, const Skip& skip, bool through, RayHit& hit) const;
+
     struct Geometry;
     std::vector<SolidShape> shapes_;
     std::vector<Body> bodies_;

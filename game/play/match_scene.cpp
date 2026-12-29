@@ -548,7 +548,7 @@ void MatchScene::shot(const Session& session, const Event& e) {
     for (int pellet = 0; pellet < std::min(w.pellets, 5); ++pellet) {
         const float3 way = pellet_direction(e.direction, float(e.amount) / 1000.f, e.seed, pellet);
         RayHit hit;
-        const float far = session.solids().ray(e.at, way, w.range, skip, hit) ? hit.distance : w.range;
+        const float far = session.solids().shot(e.at, way, w.range, skip, hit) ? hit.distance : w.range;
         effects_->tracer(from, e.at + way * far);
         clutter_->shot(e.at, way, far, w.pellets > 1 ? 0.8f : 2.5f);
     }

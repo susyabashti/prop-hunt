@@ -18,7 +18,8 @@ namespace {
 
 const std::string kSmallMap = R"({"format":1,"id":"harbor","name":"Test yard","bounds":{"lo":[-10,-1,-10],"hi":[10,6,10]},"sunHeading":90,"huntSeconds":240,"sky":{"top":"#0000ff","low":"#ff00ff","haze":"#ff0000"},
  "solids":[{"shape":"box","size":[20,1,20],"at":[0,-1,0],"material":"stone"},
-           {"shape":"cylinder","size":[1,2,1],"at":[3,0,0],"turn":[0,0.7071,0,0.7071],"material":"wood","seeThrough":true}],
+           {"shape":"cylinder","size":[1,2,1],"at":[3,0,0],"turn":[0,0.7071,0,0.7071],"material":"wood","seeThrough":true},
+           {"shape":"hull","size":[2,1,2],"at":[-3,0,0],"material":"metal","corners":[-1,0,-1, 1,0,-1, 0,0,1, 0,1,0]}],
  "lamps":[{"at":[0,2,0],"radius":5,"colour":"#ff8000","strength":2,"flicker":true}],
  "spots":[{"at":[1,0,1],"tiers":[1,3],"yaw":45},{"at":[2,0,1]}],
  "spawns":{"hunters":[{"at":[0,0,0],"yaw":90},{"at":[1,0,0]},{"at":[2,0,0]},{"at":[3,0,0]},{"at":[4,0,0]},{"at":[5,0,0]}],
@@ -40,7 +41,13 @@ void a_map_reads_as_it_was_written() {
     if (!error.empty()) return;
     const Map& r = m.rules;
     CHECK(r.id == MapId::kHarbor && r.name == "Test yard" && r.lo.y == -1 && r.hi.x == 10 && m.sun_heading == 90 && r.hunt_seconds == 240 && m.sky && m.sky->top.z == 1 && m.sky->haze.x == 1, "the first lines differ");
-    CHECK(r.solids.size() == 2 && r.solids[0].material == Material::kStone && !r.solids[0].see_through && r.solids[1].see_through && r.solids[1].shape.kind == SolidShape::Kind::kCylinder, "the solids differ");
+    CHECK(r.solids.size() == 3 && r.solids[0].material == Material::kStone && !r.solids[0].see_through && r.solids[1].see_through && r.solids[1].shape.kind == SolidShape::Kind::kCylinder, "the solids differ");
+    CHECK(r.solids[2].shape.kind == SolidShape::Kind::kHull && !r.solids[0].corners && r.solids[2].corners && r.solids[2].corners->size() == 4 && r.solids[2].corners->back().y == 1, "the shape made of corners differs");
+    Map moved = r;
+    auto corners = *r.solids[2].corners;
+    corners[3].y = 0.9f;
+    moved.solids[2].corners = std::make_shared<std::vector<float3>>(corners);
+    CHECK(fingerprint(moved) != fingerprint(r), "nobody notices a moved corner");
     CHECK(length(rotate(r.solids[1].pose.turn, {1, 0, 0}) - float3(0, 0, -1)) < 1e-3f, "a quarter turn went the wrong way");
     CHECK(r.spots.size() == 2 && r.spots[0].tiers == 0b101 && r.spots[0].yaw == 45 && r.spots[1].tiers == 0b111, "the spots differ");
     CHECK(r.hunter_spawns.size() == 6 && r.prop_spawns.size() == 6 && std::fabs(r.hunter_spawns[0].yaw - kPi / 2) < 1e-5f, "the starting places differ");
@@ -65,6 +72,10 @@ void broken_maps_give_a_reason() {
         {"an unknown shape", "\"cylinder\"", "\"cone\"", "cone"},
         {"an unknown material", "\"wood\"", "\"jelly\"", "jelly"},
         {"a turn that also stretches", "0.7071,0,0.7071", "0.9,0,0.9", "not a rotation"},
+        {"a corner that is cut off", "0,1,0]}]", "0,1]}]", "solids[2].corners"},
+        {"too few corners", " 0,0,1, 0,1,0]", " 0,0,1]", "solids[2].corners"},
+        {"a corner outside its size", " 0,1,0]", " 0,3,0]", "solids[2].corners"},
+        {"no corners", "\"corners\"", "\"points\"", "solids[2].corners"},
         {"a colour by name", "\"#ff8000\"", "\"orange\"", "lamps[0].colour"},
         {"a colour with a wrong letter", "\"#ff8000\"", "\"#ff80g0\"", "lamps[0].colour"},
         {"a fourth tier", "\"tiers\":[1,3]", "\"tiers\":[1,4]", "spots[0].tiers"},

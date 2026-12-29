@@ -227,6 +227,7 @@ add_executable(map_sample ${PROJECT_SOURCE_DIR}/tools/map_sample.cpp)
 target_link_libraries(map_sample PRIVATE game)
 foreach(map village workshop harbor kitchen gulch baths)
   add_test(NAME map-${map} COMMAND map_check ${map} ${PROJECT_SOURCE_DIR}/content)
+  add_test(NAME surfaces-${map} COMMAND surface_check ${map} ${PROJECT_SOURCE_DIR}/content)
 endforeach()
 
 add_executable(motion_tests tests/motion_tests.cpp)

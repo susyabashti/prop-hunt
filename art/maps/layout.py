@@ -61,6 +61,7 @@ class Layout:
     waters: list = field(default_factory=list)     # Pools that can be swum in, each filled to the top of its box.
     sounds: list = field(default_factory=list)     # What can be heard all the time, and from where.
     reflection: dict | None = None                 # Where the picture that shiny things reflect is taken, if not in the middle.
+    ways: list = field(default_factory=list)       # Doorways cut out of a block by `carve`, as two corners each.
     flights: list = field(default_factory=list)    # Where the feet are on every stair, to check that nobody hits their head.
     places: list = field(default_factory=list)     # Named places, for people and for the bots' report.
     floor: str = "ground"                          # The storey that new pieces belong to.
@@ -211,6 +212,7 @@ class Layout:
 
         `look` may be a function that says what a piece is made of from its two corners.
         """
+        self.ways += [v for v in voids if min(v[1][0] - v[0][0], v[1][2] - v[0][2]) <= .8 and v[1][1] - v[0][1] > 1.6]
         ys = sorted({lo[1], hi[1], *(min(max(v[i][1], lo[1]), hi[1]) for v in voids for i in (0, 1))})
         layers = []
         for a, b in zip(ys, ys[1:]):
@@ -314,11 +316,11 @@ class Layout:
 
     # ---------------------------------------------------------------- writing it down
 
-    def game(self):
-        """What the game loads. Everything about looks is left to the model beside it."""
+    def game(self, solids=None):
+        """What the game loads. Everything about looks is left to the model beside it. `solids` are used instead of the layout's own."""
         keep = ("shape", "size", "at", "turn", "material", "seeThrough", "corners")
         return dict(format=1, id=self.id, name=self.name, bounds=dict(lo=r3(self.lo), hi=r3(self.hi)), sunHeading=self.sun_heading, **(dict(huntSeconds=self.hunt_seconds) if self.hunt_seconds else {}), **(dict(sky=self.sky) if self.sky else {}),
-                    solids=[{k: s[k] for k in keep if k in s and not (k == "turn" and s[k] == [0, 0, 0, 1])} for s in self.solids], **(dict(water=self.waters) if self.waters else {}),
+                    solids=[{k: s[k] for k in keep if k in s and not (k == "turn" and s[k] == [0, 0, 0, 1])} for s in (self.solids if solids is None else solids)], **(dict(water=self.waters) if self.waters else {}),
                     spots=[{k: s[k] for k in ("at", "tiers", "yaw")} for s in self.spots],
                     spawns=dict(hunters=self.hunters, props=self.props), zones=self.zones, sounds=self.sounds,
                     lamps=[{k: v for k, v in l.items() if k != "area"} for l in self.lamps], **(dict(reflection=self.reflection) if self.reflection else {}))

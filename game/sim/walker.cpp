@@ -6,6 +6,7 @@ namespace {
 constexpr float kGap = 0.002f;          // Kept between a moving body and everything else.
 constexpr float kWalkable = 0.64f;      // Up part of the steepest floor's normal, about 50 degrees.
 constexpr float kAlreadyInside = 0.02f;
+constexpr float kOver = 0.08f;          // How far a step up may reach to get over a rounded edge. No faster than running.
 
 float smallest_half(const SolidShape& s) { return 0.5f * min(s.size.x, s.size.z); }
 
@@ -18,7 +19,7 @@ bool push_out(const Solids& solids, ShapeId shape, Quat turn, const Skip& skip, 
         const Touch* worst = nullptr;
         for (const Touch& t : found) {
             if (t.depth < 1e-4f || (worst && t.depth <= worst->depth)) continue;
-            if (t.normal.y < -0.99f && t.depth < 0.03f) continue;  // Brushing a ceiling is harmless.
+            if (t.normal.y < -0.99f && t.depth < 0.025f) continue;  // Brushing a ceiling is harmless.
             worst = &t;
         }
         if (!worst) return true;
@@ -89,12 +90,20 @@ Motion walk(const Solids& solids, ShapeId shape, Quat turn, const Skip& skip_the
         if (wall && next.grounded) {
             // Try the same move from on top of whatever is in the way.
             SweepHit above;
+            const float3 way = normalize(piece);
             float rise = gait.step_up;
             if (solids.sweep(shape, {start, turn}, {0, rise, 0}, skip, above)) rise = max(0.f, above.distance - kGap);
             float3 high = start + float3(0, rise, 0) + piece, high_velocity = next.velocity;
             bool high_wall = false;
-            const float3 way = normalize(piece);
-            if (push_out(solids, shape, turn, skip, high, &high_velocity, high_wall) && settle(solids, shape, turn, skip, high, rise + kGap * 2) &&
+            const float3 lifted = high;
+            bool up = push_out(solids, shape, turn, skip, high, &high_velocity, high_wall) && settle(solids, shape, turn, skip, high, rise + kGap * 2);
+            if (!up && !high_wall) {
+                // The edge may be round, and its side too steep to stand on. A little further on there may be a floor.
+                high = lifted + way * min(kOver, 0.8f * smallest_half(solids.shape(shape)));
+                high_velocity = next.velocity;
+                up = push_out(solids, shape, turn, skip, high, &high_velocity, high_wall) && !high_wall && settle(solids, shape, turn, skip, high, rise + kGap * 2);
+            }
+            if (up &&
                 dot(high - start, way) > dot(low - start, way) + 1e-4f) {
                 low = high;
                 velocity = high_velocity;

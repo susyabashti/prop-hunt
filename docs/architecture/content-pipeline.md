@@ -209,7 +209,7 @@ A map is a folder in `content/maps/`: `village`, `workshop`, `harbor`, `kitchen`
 | `sunHeading` | Clockwise from north |
 | `huntSeconds` | Optional: how long a hunt lasts here. Without it the rules say, which is 210 |
 | `sky` | Optional: colours of its own for the sky as the screen shows them, `top`, `low` and `haze` (at the horizon). Without it, the blue sky that the maps share |
-| `solids` | What players bump into: `shape` (`box`, `cylinder` or `capsule`), `size`, `at` (the centre of its base), `turn`, `material`, and `seeThrough` for railings, glass and anything not drawn |
+| `solids` | What players bump into: `shape` (`box`, `cylinder`, `capsule` or `hull`), `size`, for a hull its `corners` (x, y, z of each, one after the other, from the middle of its base), `at` (the centre of its base), `turn`, `material`, and `seeThrough` for railings, glass and anything not drawn, which bullets pass. `art/maps/build.py` makes them follow the finished art |
 | `lamps` | Up to 32: `at`, `radius`, `colour` such as `#ffb45e`, `strength` (1 is a wall lantern), `flicker` |
 | `spots` | Where loose objects may stand: `at`, `yaw`, and `tiers`, such as `[1, 2]` for large and medium |
 | `spawns` | `hunters` and `props`, at least 6 each: `at`, `yaw` |

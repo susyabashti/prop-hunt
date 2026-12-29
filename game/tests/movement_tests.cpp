@@ -228,6 +228,21 @@ void rays_hit_what_they_should() {
     CHECK(solids.ray({9, 2, 9}, {0, -1, 0}, 5, {}, hit) && hit.body == 0 && hit.material == Material::kWood && abs(hit.distance - 2) < 1e-3f, "floor at %.3f", hit.distance);
 }
 
+// A pyramid 2 m wide and 2 m high, turned a quarter and standing at (5, 0, 0), with a railing in front of it.
+void shapes_made_of_corners_are_solid_where_they_are_drawn() {
+    StaticSolid pyramid{{SolidShape::Kind::kHull, {2, 2, 2}}, {{5, 0, 0}, turned_by(kPi / 2)}, Material::kMetal};
+    pyramid.corners = std::make_shared<std::vector<float3>>(std::vector<float3>{{-1, 0, -1}, {1, 0, -1}, {1, 0, 1}, {-1, 0, 1}, {0, 2, 0}});
+    StaticSolid railing{{SolidShape::Kind::kBox, {0.1f, 1, 4}}, {{2, 0, 0}, {}}, Material::kWood, true};
+    const Solids solids({pyramid, railing}, all_shapes());
+    RayHit hit;
+    CHECK(solids.ray({3, 1, 0}, {1, 0, 0}, 10, {}, hit) && abs(hit.distance - 1.5f) < 0.01f && hit.material == Material::kMetal, "the slope was hit after %.3f m", hit.distance);
+    CHECK(abs(hit.normal.x + 0.8944f) < 0.01f && abs(hit.normal.y - 0.4472f) < 0.01f, "the slope faces %.2f %.2f %.2f", hit.normal.x, hit.normal.y, hit.normal.z);
+    CHECK(!solids.ray({3, 1.6f, 0.5f}, {1, 0, 0}, 10, {}, hit), "the air beside the tip is solid");
+    CHECK(solids.ray({0, 0.5f, 0}, {1, 0, 0}, 10, {}, hit) && hit.see_through && abs(hit.distance - 1.95f) < 0.01f, "the railing was not there");
+    CHECK(solids.shot({0, 0.5f, 0}, {1, 0, 0}, 10, {}, hit) && !hit.see_through && abs(hit.distance - 4.25f) < 0.01f, "a shot through the railing ended after %.3f m", hit.distance);
+    CHECK(!solids.shot({0, 0.5f, 1.5f}, {1, 0, 0}, 10, {}, hit), "a railing stopped a shot");
+}
+
 void weapons_make_sense() {
     for (const Weapon& w : weapon_table()) {
         CHECK(w.shots_per_minute > 0 && w.damage >= w.far_damage, "%s", w.id);
@@ -251,6 +266,7 @@ int main() {
     locked_props_sit_flush();
     growing_makes_room_but_not_through_walls();
     rays_hit_what_they_should();
+    shapes_made_of_corners_are_solid_where_they_are_drawn();
     weapons_make_sense();
     return report();
 }

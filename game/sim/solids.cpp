@@ -241,7 +241,7 @@ bool Solids::sweep(ShapeId id, const Pose& pose, float3 travel, const Skip& skip
     const Ball ball(shapes_[id], pose);
     SweepCollector collector(direction, [&] {
         std::vector<Touch> touching;
-        touches(id, pose, 0.001f, skip, touching);
+        touches(id, pose, 0.0025f, skip, touching);  // A little more than the gap that a walk keeps.
         return std::any_of(touching.begin(), touching.end(), [&](const Touch& t) { return dot(t.normal, direction) < -0.03f; });
     });
     if (geometry_->map) JPH::CollisionDispatch::sCastShapeVsShapeWorldSpace(cast, settings, geometry_->map, one, {}, geometry_->map_place, {}, {}, collector);
@@ -307,13 +307,38 @@ float Solids::light(float3 from, float3 direction, float length, float3& normal)
     return length;
 }
 
-bool Solids::ray(float3 from, float3 direction, float length, const Skip& skip, RayHit& hit) const {
+namespace {
+// Leaves out the parts of the map that a bullet flies through.
+class SolidOnly : public JPH::ShapeFilter {
+public:
+    SolidOnly(const std::vector<bool>& see_through) : see_through_(see_through) {}
+    bool ShouldCollide(const JPH::Shape* shape, const JPH::SubShapeID&) const override {
+        return shape->GetType() == JPH::EShapeType::Compound || !see_through_[size_t(shape->GetUserData())];
+    }
+
+private:
+    const std::vector<bool>& see_through_;
+};
+}  // namespace
+
+bool Solids::ray(float3 from, float3 direction, float length, const Skip& skip, RayHit& hit) const { return cast(from, direction, length, skip, false, hit); }
+bool Solids::shot(float3 from, float3 direction, float length, const Skip& skip, RayHit& hit) const { return cast(from, direction, length, skip, true, hit); }
+
+bool Solids::cast(float3 from, float3 direction, float length, const Skip& skip, bool through, RayHit& hit) const {
     bool any = false;
     float nearest = length;
     if (geometry_->map) {
         const JPH::RayCast ray{geometry_->map_place.InversedRotationTranslation() * to_jolt(from), to_jolt(direction * length)};
         JPH::RayCastResult found;
-        if (geometry_->map->CastRay(ray, {}, found)) {
+        bool hits;
+        if (through) {
+            JPH::ClosestHitCollisionCollector<JPH::CastRayCollector> nearest_hit;
+            geometry_->map->CastRay(ray, {}, {}, nearest_hit, SolidOnly(geometry_->see_through));
+            if ((hits = nearest_hit.HadHit())) found = nearest_hit.mHit;
+        } else {
+            hits = geometry_->map->CastRay(ray, {}, found);
+        }
+        if (hits) {
             any = true;
             nearest = found.mFraction * length;
             hit.distance = nearest;

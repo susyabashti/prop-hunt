@@ -116,6 +116,21 @@ void nobody_can_hang_out_of_sight(const Map& map, const Solids& solids, const st
             }
         return false;
     };
+    // The places on the floor are half a metre apart, and some corners lie between them. So walk up to those.
+    const auto shot_on_the_way = [&](const std::vector<float3>& spots, float3 goal, const std::vector<float3>& parts) {
+        for (const float3& at : spots) {
+            if (length(at - goal) > 5) continue;
+            Motion m;
+            m.position = at + float3(0, 0.02f, 0);
+            for (int t = 0; t < kStepsPerSecond * 2; ++t) {
+                const float3 way(goal.x - m.position.x, 0, goal.z - m.position.z);
+                if (length(way) < 0.1f) break;
+                m = walk(solids, hunter_shape(), {}, {}, m, normalize(way) * Gait().walk, false, Gait());
+                if (t % 6 == 0 && shot_from({m.position}, kHunterEye, parts)) return true;
+            }
+        }
+        return false;
+    };
     for (int form : forms_of(map.id)) {
         const float3 size = form_table()[size_t(form)].size;
         Motion m;
@@ -142,7 +157,7 @@ void nobody_can_hang_out_of_sight(const Map& map, const Solids& solids, const st
                 // Any order but one place after the next, because its neighbours most likely see no more than it does.
                 for (size_t i = near.size(); i > 1; --i) std::swap(near[i - 1], near[size_t(random.next() * float(i - 1))]);
                 ++tried;
-                if (shot_from(near, kHunterEye, parts)) continue;
+                if (shot_from(near, kHunterEye, parts) || shot_on_the_way(near, hold.position, parts)) continue;
                 if (shot_from(near, kHunterEye + 1, parts)) {
                     ++in_a_jump;
                     continue;

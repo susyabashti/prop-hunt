@@ -28,6 +28,7 @@ STEP = .05        # Between the points that stand for a surface.
 THIN = .07        # Whatever is thinner than this in two directions is left to be shot through, such as wires and twigs.
 VERBOSE, BEGAN = 'FIT_VERBOSE' in os.environ, time.time()
 LARGE = 12.0      # Solids longer than this are walls and floors, which are drawn as they are.
+HEADROOM = 1.9    # Above a ramp.
 SMALL = .28       # And so is whatever is shorter than this, such as crumbs.
 SOFT = ("Grass", "foliage", "leafcore", "net", "clear", "water", "Water", "sea", "fall", "puddle", "foam", "far", "haystraw", "flame", "daylight", "skyglass")
 MADE_OF = dict(wood="wood", metal="metal", stone="stone", plaster="plaster", fabric="fabric", ceramic="ceramic", glass="glass", rubber="rubber")
@@ -135,6 +136,32 @@ class Drawn:
                 self.box.append((c.min((0, 1)), c.max((0, 1))))
         self.lo, self.hi = np.array([b[0] for b in self.box]), np.array([b[1] for b in self.box])
 
+    def linings(self):
+        """For pieces such as the outside of a bowl, those that are the inside. Alone, the outside would look like something solid that was drawn without its top."""
+        found = defaultdict(list)
+        self.lines = set()
+        size = np.prod(self.hi - self.lo + .01, axis=1)
+        for i, t in enumerate(self.points):
+            if np.linalg.norm(self.hi[i] - self.lo[i]) < SMALL:
+                continue
+            c = t - t.mean((0, 1))
+            if np.einsum("ij,ij->i", c[:, 0], np.cross(c[:, 1], c[:, 2])).sum() > -.02 * 6 * size[i]:  # The volume within it, below 0 for something seen from the inside.
+                continue
+            around = np.flatnonzero(((self.lo < self.lo[i] + .08) & (self.hi > self.hi[i] - .08)).all(1) & (size < 5 * size[i]) & (size >= size[i] * .9))
+            around = [j for j in around if j != i and j not in self.lines]
+            if around:  # Rather one of the same material than the label on it.
+                found[min(around, key=lambda j: (self.material[j] != self.material[i], size[j]))].append(i)
+                self.lines.add(i)
+        return found
+
+    def whole(self, pieces):
+        """Each piece with its lining, as lists."""
+        if not hasattr(self, "lining"):
+            self.lining = self.linings()
+        some = set(pieces)
+        outer = {i: j for j, inner in self.lining.items() if j in some for i in inner}
+        return [[j, *self.lining.get(j, ())] for j in pieces if j not in outer]
+
     def cloud(self, some):
         """Points all over some pieces, each with the way it faces, and the distance from one to the next. Large things need fewer."""
         step = float(np.clip((self.hi[some].max(0) - self.lo[some].min(0)).max() / 40, .03, .10))
@@ -200,6 +227,9 @@ class Hull:
         self.corners = q[hull.vertices]
         self.planes = hull.equations
         self.faces = q[hull.simplices]
+        around = np.einsum("ij,ij->i", np.cross(self.faces[:, 1] - self.faces[:, 0], self.faces[:, 2] - self.faces[:, 0]), self.planes[:, :3]) < 0
+        self.faces[around] = self.faces[around][:, ::-1]  # Now all are seen from outside.
+        self.cuts = ()
         self.lo, self.hi = self.corners.min(0), self.corners.max(0)
 
     def depth(self, p):
@@ -210,37 +240,54 @@ class Hull:
         return self.depth(p).clip(0)
 
 
-def dents(skin, cloud, tree, step, solids):
-    """Whether some of these points on a hull hang in the air, too far in front of what is drawn for a mark on them to look right.
+def dents(hull, step, cloud, tree, gap, solids):
+    """Whether some points on a hull, `step` apart, hang in the air, too far in front of what is drawn for a mark on them to look right.
 
-    What only faces away from a point does not count. That is the inside of a thing, or the back that it was drawn without."""
-    far, which = tree.query(skin, k=min(12, len(cloud)))
-    some = far[:, 0] - step / 2 > CLOSE
+    Things are often drawn without the side that nobody sees, such as the back of a board. That is not a dent."""
+    skin = spread(hull.faces, step, True) if step else np.concatenate([hull.faces.mean(1), hull.planes[:, :3]], 1)
+    for axis, at in hull.cuts:  # What was cut goes on behind the cut.
+        skin = skin[(abs(skin[:, axis] - at) > gap) | (abs(skin[:, 3 + axis]) < .95)]
+    if not len(skin):
+        return False
+    far, which = tree.query(skin[:, :3], k=min(12, len(cloud)))
+    some = far[:, 0] - gap / 2 > CLOSE
     if not some.any():
         return False
     skin, far, which = skin[some], far[some], which[some]
-    way = skin[:, None] - cloud[which, :3]
-    skin = skin[(((way * cloud[which, 3:]).sum(2) > .2 * far) & (far < far[:, :1] + .01)).any(1)]
+    way = skin[:, None, :3] - cloud[which, :3]
+    front = (((way * cloud[which, 3:]).sum(2) > .2 * far) & (far < far[:, :1] + .01)).any(1)
     # Dents only count where somebody can get to them.
-    return len(skin) > 0 and bool((outside(solids, skin, HIDDEN + .02) > HIDDEN).any())
+    free = outside(solids, skin[:, :3], HIDDEN + .02) > HIDDEN
+    if (free & front).any():
+        return True
+    # The nearest thing faces away. Then this is a missing side if there is something behind it, and a hole if not.
+    rest = skin[free & ~front]
+    for q in rest[:: math.ceil(len(rest) / 24)] if len(rest) else ():
+        way = cloud[:, :3] - q[:3]
+        deep = way @ q[3:]
+        if not ((deep < .02) & ((way * way).sum(1) - deep * deep < (gap + .02) ** 2)).any():
+            return True
+    return False
 
 
-def shapes(cloud, step, solids, depth=0):
+def shapes(cloud, step, solids, cuts=()):
     """Hulls that together follow a cloud of points."""
     if len(cloud) < 4:
         return []
     lo, hi = cloud[:, :3].min(0), cloud[:, :3].max(0)
     size = hi - lo
     solids = close_to(solids, lo, hi, .1)
-    if np.linalg.norm(size) < SMALL:
+    smallest = .1 if cuts else SMALL
+    if np.linalg.norm(size) < smallest:
         return []
     try:
         hull = Hull(cloud[:, :3])
     except (QhullError, ValueError):
         return []
-    if hull.extent[0] < SMALL or hull.extent[1] < THIN:
+    if hull.extent[0] < smallest or hull.extent[1] < THIN:
         return []
-    if depth > 9 or not dents(spread(hull.faces, max(.05, size.max() / 25)), cloud, cKDTree(cloud[:, :3]), step, solids):
+    hull.cuts = cuts
+    if len(cuts) > 9 or not dents(hull, max(.05, size.max() / 25), cloud, cKDTree(cloud[:, :3]), step, solids):
         return [hull]
     axis = int(np.argmax(size))
     if size[axis] < .2:
@@ -255,8 +302,8 @@ def shapes(cloud, step, solids, depth=0):
             halves = cloud[cloud[:, i] <= at + step / 2], cloud[cloud[:, i] >= at - step / 2]
             volume = sum(np.prod(np.ptp(h[:, :3], axis=0) + .02) for h in halves if len(h))
             if best is None or volume < best[0] * .97:
-                best = volume, halves
-    return [s for h in best[1] for s in shapes(h, step, solids, depth + 1)]
+                best = volume, halves, (i, at)
+    return [s for h in best[1] for s in shapes(h, step, solids, (*cuts, best[2]))]
 
 
 def joined(hulls, cloud, step, solids):
@@ -283,8 +330,9 @@ def joined(hulls, cloud, step, solids):
                 both = Hull(np.concatenate([hulls[a].corners, hulls[b].corners]))
             except (QhullError, ValueError):
                 continue
+            both.cuts = tuple({c for c in hulls[a].cuts + hulls[b].cuts if both.lo[c[0]] > c[1] - step or both.hi[c[0]] < c[1] + step})
             # A rough look first, because most pairs do not fit together.
-            if dents(both.faces.mean(1), cloud, tree, step, solids) or dents(spread(both.faces, max(.05, np.ptp(both.corners, axis=0).max() / 25)), cloud, tree, step, solids):
+            if dents(both, 0, cloud, tree, step, solids) or dents(both, max(.05, np.ptp(both.corners, axis=0).max() / 25), cloud, tree, step, solids):
                 continue
             del hulls[a], hulls[b]
             hulls[max(max(ids), max(hulls, default=0)) + 1] = both
@@ -350,15 +398,15 @@ def fit(f, keep=(), quiet=False):
     solids = [Solid(s) for s in layout.solids]
 
     # Solids with air in them.
-    out, given_up, taken = [], [], set()
+    out = []
 
     def airy(i):
         """How much of a solid's surface has nothing drawn at it, and the pieces that are drawn for it."""
         s = solids[i]
         name = s.s.get("part")
-        if s.s.get("seeThrough") or s.s["look"] in ("unseen", "water") or s.s["material"] == "water" or name in keep or name in ("ramp", "step", "under ramp"):
+        if s.s.get("seeThrough") or s.s["look"] in ("unseen", "water") or s.s["material"] == "water" or name in keep or name in ("ramp", "step"):
             return None
-        if s.half.max() > LARGE / 2:
+        if s.half.max() > LARGE / 2 or not name:  # Those without a part name are walls and floors, drawn as plain blocks.
             return None
         p, n = s.surface()
         inside = (p > lo + .9).all(1) & (p < hi - .9).all(1)
@@ -382,14 +430,19 @@ def fit(f, keep=(), quiet=False):
     for s, share, own in given_up:
         tell("  ", s.s.get("part"), s.s["look"], [round(float(v), 1) for v in s.s["size"]], round(share, 2), len(own))
     left = [s for s in solids if id(s) not in gone]
-    done = iter(all_shapes(drawn, [[i] for _, _, own in given_up for i in own], left))
+    done, taken = [], set()  # Something drawn within several solids, such as all that is under one stair, is made once.
     for s, share, own in given_up:
-        made = [(h, drawn.material[i]) for i in own for h in next(done)]
-        made = _without_hidden([h for h, _ in made], dict((id(h), m) for h, m in made))
-        if not made:
-            out.append(("nothing drawn in it", s, share, 0))
-            continue
+        done.append((s, share, drawn.whole([i for i in own if i not in taken])))
         taken.update(own)
+    given_up = done
+    done = iter(all_shapes(drawn, [group for _, _, own in given_up for group in own], left))
+    for s, share, own in given_up:
+        made = [(h, drawn.material[group[0]]) for group in own for h in next(done)]
+        made = _without_hidden([h for h, _ in made], dict((id(h), m) for h, m in made))
+        if not made:  # Then the next step finds what is there instead.
+            out.append(("nothing drawn in it", s, share, 0))
+            s.new = []
+            continue
         new = [solid(h, kind_of(m, s.s["material"]), s.s.get("part") or "") for h, m in made]
         core = _core(s, [h for h, _ in made])
         out.append(("follows its drawing", s, share, len(new)))
@@ -413,18 +466,25 @@ def fit(f, keep=(), quiet=False):
     sticks = maybe[worst > OUT]
     tell(len(sticks), "pieces stick out")
     crowds = defaultdict(list)
-    for i in sticks:
+    for i, *lining in drawn.whole(list(sticks)):
         if order[i, 2] < 1.0:  # Small ones that lie together, such as roof tiles, may make one shape.
             mid = (drawn.lo[i] + drawn.hi[i]) / 2
-            crowds[drawn.material[i], *(int(v) for v in mid // 1.6)].append(i)
+            crowds[drawn.material[i], *(int(v) for v in mid // 1.6)] += [i, *lining]
         else:
-            crowds[drawn.material[i], i].append(i)
+            crowds[drawn.material[i], i] += [i, *lining]
     extra = [(h, mat) for (mat, *_), hulls in zip(crowds, all_shapes(drawn, list(crowds.values()), everything)) for h in hulls]
     tell(len(extra), "shapes for them in", len(crowds), "groups")
     needed = at_once(lambda i: (outside(everything, spread(extra[i][0].faces, .25), OUT + .05) > OUT * .8).any(), len(extra), 32)
     extra = [e for e, yes in zip(extra, needed) if yes]
     extra = _without_hidden([h for h, _ in extra], dict((id(h), m) for h, m in extra))
     tell(len(extra), "of them needed")
+    # Nothing new may hang over a stair or across a doorway and catch somebody's head. Whoever looks at that place finds a drawing to put right.
+    stairs, doors = [s for s in solids if s.s.get("part") == "ramp"], _doorways(layout)
+    blocks = [any(_hangs_over(h, s) for s in close_to(stairs, h.lo - (0, HEADROOM, 0), h.hi, 0)) or any(_crosses(h, *d) for d in doors) for h, _ in extra]
+    for (h, m), yes in zip(extra, blocks):
+        if yes and not quiet and np.ptp(h.corners, axis=0).max() > .5:
+            print(f"  {m} is in the way of a stair or a door at {[round(float(v), 1) for v in (h.lo + h.hi) / 2]} and stays as air")
+    extra = [e for e, yes in zip(extra, blocks) if not yes]
     found = []
     for s in solids:
         found += getattr(s, "new", [s.s])
@@ -447,6 +507,38 @@ class _Fitted(Solid):
             self.out = lambda p: (p @ self.planes[:, :3].T + self.planes[:, 3]).max(1).clip(0)
 
 
+def _hangs_over(hull, way):
+    """Whether a hull is in the way of somebody who walks on a ramp. What lies on it is not, such as treads."""
+    p = (spread(hull.faces, .15) - way.mid) @ way.turn  # The ramp is flat there, and up is nearly up.
+    p = p[(abs(p[:, 0]) < min(way.half[0] - .1, .6)) & (abs(p[:, 2]) < way.half[2])]
+    return bool(((p[:, 1] > way.half[1] + .35) & (p[:, 1] < way.half[1] + HEADROOM)).any())
+
+
+def _doorways(layout):
+    """The part of every doorway that has to stay free, as two corners."""
+    found = [(np.array(a, float), np.array(b, float)) for a, b in layout.ways]
+    for o in layout.openings:
+        if o["head"] - o["sill"] > 1.6:
+            a, b = np.array((o["along"] - o["width"] / 2, o["sill"], o["across"] - o["thick"] / 2)), np.array((o["along"] + o["width"] / 2, o["head"], o["across"] + o["thick"] / 2))
+            found.append((a, b) if o["axis"] == "x" else (a[::-1], b[::-1]))
+    free = []
+    for a, b in found:
+        side = 0 if b[0] - a[0] > b[2] - a[2] else 2
+        a, b = a.copy(), b.copy()
+        a[side] += .3
+        b[side] -= .3
+        a[1], b[1] = a[1] + .35, min(b[1] - .1, a[1] + 1.8)
+        free.append((a, b))
+    return free
+
+
+def _crosses(hull, lo, hi):
+    if (hull.hi < lo).any() or (hull.lo > hi).any():
+        return False
+    p = spread(hull.faces, .15)
+    return bool(((p > lo) & (p < hi)).all(1).any())
+
+
 def _without_hidden(hulls, material):
     """Leaves out hulls that lie within another one."""
     if not hulls:
@@ -466,13 +558,18 @@ def _core(s, hulls):
     hulls = Crowd(hulls)
     lo, hi = -s.half + .05, s.half - .05
 
-    def covered(axis, at):
-        """Whether one side of the box lies in the new shapes."""
+    def covered(axis, at, way):
+        """Whether one side of the box lies in the new shapes, or behind them."""
         a, b = [k for k in range(3) if k != axis]
         u, v = (g.ravel() for g in np.meshgrid(*(np.linspace(lo[k], hi[k], max(3, math.ceil((hi[k] - lo[k]) / .15))) for k in (a, b))))
         q = np.zeros((len(u), 3))
         q[:, a], q[:, b], q[:, axis] = u, v, at
-        return (outside(hulls, q @ s.turn.T + s.mid, .05) > .02).mean() < .01
+        open_ones = q
+        for out in np.arange(0, s.half[axis] + .1 - way * at, .04):
+            open_ones = open_ones[outside(hulls, (open_ones + np.eye(3)[axis] * out * way) @ s.turn.T + s.mid, .05) > .02]
+            if len(open_ones) < .01 * len(q):
+                return True
+        return False
     for _ in range(3):  # Each side goes inwards until it is covered. That may help the others, which are shorter then.
         before = lo.copy(), hi.copy()
         for axis in range(3):
@@ -480,13 +577,13 @@ def _core(s, hulls):
                 start, way = side[axis], 1 if side is lo else -1
                 for step in np.arange(0, hi[axis] - lo[axis], .04):
                     side[axis] = start + way * step
-                    if covered(axis, side[axis]):
+                    if covered(axis, side[axis], -way):
                         break
                 else:
                     side[axis] = start
         if (before[0] == lo).all() and (before[1] == hi).all():
             break
-    if (hi - lo).min() < .06 or not all(covered(axis, side[axis]) for axis in range(3) for side in (lo, hi)):
+    if (hi - lo).min() < .06 or not all(covered(axis, side[axis], way) for axis in range(3) for side, way in ((lo, -1), (hi, 1))):
         return None
     base = s.mid + s.turn @ np.array([(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2])
     return {**s.s, "size": [round(float(v), 4) for v in hi - lo], "at": [round(float(v), 4) for v in base]}
