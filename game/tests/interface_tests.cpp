@@ -806,6 +806,51 @@ void many_weapons_fit() {
     }
 }
 
+// A slot with more weapons than fit side by side scrolls: with the wheel, sideways on a trackpad, and along with the keys.
+void every_weapon_can_be_reached() {
+    const float2 sizes[] = {{1440, 900}, {2560, 1080}, {1280, 960}};
+    const std::vector<int>& weapons = weapons_for(WeaponSlot::kPrimary);
+    const int last = weapons.back();
+    const auto card = [&](const Game& g, int weapon) {   // Its picture in the row, in points of the menu block.
+        const float k = std::min(g.pixels.x / 1440, g.pixels.y / 900);
+        for (const UiShape& s : g.ui.painter().shapes())
+            if (const float y = (s.rect.y - g.pixels.y * 0.5f) / k + 450; s.kind == PH_UI_PICTURE && s.picture == weapon_picture(weapon) && y > 700) return Rect{(s.rect.x - s.rect.z - g.pixels.x * 0.5f) / k + 720, y, 2 * s.rect.z / k, 0};
+        return Rect{};
+    };
+    for (float2 size : sizes)
+        for (int text : {0, 2})
+            for (float2 by : {float2(0, -4000), float2(-4000, 0)}) {
+                Game g;
+                g.pixels = size, g.ui.settings.text_size = text;
+                g.ui.profile.loadout.weapon[0] = uint8_t(weapons.front());
+                g.open("loadout");
+                const float k = std::min(size.x / 1440, size.y / 900);
+                const auto at = [&](float2 p) { return float2((p.x - 720) * k + size.x * 0.5f, (p.y - 450) * k + size.y * 0.5f); };
+                g.point(at({800, 750}));
+                g.ui.handle({.what = InputEvent::What::kScroll, .by = by});
+                g.run();
+                const Rect r = card(g, last);
+                CHECK(r.w > 0 && r.x > 372 && r.right() < 1400, "after scrolling, the last weapon is at %.0f to %.0f", double(r.x), double(r.right()));
+                g.point(at({r.centre().x, 750})), g.press(Key::kMouseLeft);
+                CHECK(g.ui.profile.loadout.weapon[0] == last, "a click on it takes weapon %d", int(g.ui.profile.loadout.weapon[0]));
+                // The first one is below the slots now. A click there is for the slot.
+                g.point(at({330, 750})), g.press(Key::kMouseLeft);
+                CHECK(g.ui.profile.loadout.weapon[0] == last, "a card below the slots took a click");
+            }
+    Game g;
+    g.ui.profile.loadout.weapon[0] = uint8_t(weapons.front());
+    g.open("loadout");
+    g.press(Key::k1);
+    for (size_t i = 0; i < weapons.size(); ++i) {
+        if (i) g.press(Key::kRight);
+        else g.press(Key::kLeft), g.run();
+        const int on = g.ui.profile.loadout.weapon[0];
+        g.run(0.8f);
+        const Rect r = card(g, on);
+        CHECK(r.w > 0 && r.x > 372 && r.right() < 1400, "%s is chosen, but at %.0f to %.0f", weapon_table()[size_t(on)].id, double(r.x), double(r.right()));
+    }
+}
+
 void settings_survive_saving() {
     Settings s, back;
     Profile p, p_back;
@@ -1380,6 +1425,7 @@ int main() {
     a_hunter_turns_and_comes_closer();
     many_hunters_fit();
     many_weapons_fit();
+    every_weapon_can_be_reached();
     settings_survive_saving();
     keys_never_clash();
     licences_are_complete();
