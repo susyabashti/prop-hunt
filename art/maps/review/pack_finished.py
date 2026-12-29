@@ -144,7 +144,7 @@ def main(name, model, build, out):
         with ThreadPoolExecutor(3) as pool:
             small = list(pool.map(light_prop, [(os.path.join(folder, p["model"]), os.path.join(tmp, p["id"] + ".glb")) for p in props]))
         json.dump({p["id"]: apart(s, p["id"], out, 512) for p, s in zip(props, small)}, open(os.path.join(out, name + "-things.json"), "w"))
-    for file in ("styles.css", "finished.js", "walk.js", "cloth.js"):
+    for file in ("styles.css", "finished.js", "walk.js", "world.js", "cloth.js"):
         shutil.copy(os.path.join(HERE, file), out)
     pack.pack_three(os.path.join(out, "lib"))
     total = sum(os.path.getsize(os.path.join(b, f)) for b, _, fs in os.walk(out) for f in fs)

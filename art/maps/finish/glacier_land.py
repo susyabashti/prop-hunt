@@ -8,6 +8,8 @@ from types import SimpleNamespace
 
 import numpy as np
 from scipy.ndimage import binary_dilation, gaussian_filter, label, map_coordinates
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
 
 from mesh import metres, rot_x, rot_y, rot_z
 from parts import SPRIGS, unit_rows
@@ -150,9 +152,27 @@ def ground(k, land, ceiling, seed, looks=LOOKS):
         plaster += np.clip(flat[:, 1] - 3.5, 0, 2.5) * .10 * (1 + np.clip(lumps(flat * (1, 2.2, 1), 5.5, seed + 43, 3), -1, 1))  # More of it high up.
         lying = N[:, 1] + .09 * lumps(flat, .7, seed + 40, 3) + plaster - .70
         S, B = letters.index("s"), letters.index("r")
+        for _ in range(4):                                                                 # Not each bump by itself, or the snow gets a ragged edge.
+            mean, times = np.zeros(len(flat)), np.full(len(flat), 1e-9)
+            for c in range(3):
+                np.add.at(mean, tri[:, c], lying[tri].mean(1))
+                np.add.at(times, tri[:, c], 1)
+            lying = np.where(times > .5, mean / times, lying)
         lying += np.clip(.5 - w[..., B].reshape(-1), 0, .5) * 2.4                          # Snow wins where the layout has little or no rock.
         both = np.maximum(score[:, S], score[:, B])
         score[:, S], score[:, B] = both + np.minimum(lying, 0) * 4, both - np.maximum(lying, 0) * 4
+        # Small patches look like scraps of paper on a wall, so each of them goes to what is around it.
+        for mine, other, least in ((S, B, 3.0), (B, S, .5)):
+            on = score.argmax(1) == mine
+            inner = tri[on[tri].all(1)]
+            _, patch = connected_components(coo_matrix((np.ones(len(inner) * 2), (inner[:, :2].T.ravel(), inner[:, 1:].T.ravel())), (len(flat),) * 2), False)
+            area = np.zeros(patch.max() + 1)
+            np.add.at(area, patch[inner[:, 0]], np.linalg.norm(np.cross(flat[inner[:, 1]] - flat[inner[:, 0]], flat[inner[:, 2]] - flat[inner[:, 0]]), axis=1) / 2)
+            small = on & (area[patch] < least) & (w[..., B].reshape(-1) > 0)
+            score[small, mine] = score[small, other] - .05
+        # On a wall it has some thickness.
+        thick = np.clip((score[:, S] - score[:, B]) * .12, 0, .07) * np.clip((.62 - N[:, 1]) / .2, 0, 1) * hold.reshape(-1)
+        flat = flat + N * thick[:, None]
     flat, N, tri, which = split(flat, N, tri, score)
     if ceiling:
         N, tri = -N, tri[:, ::-1]
