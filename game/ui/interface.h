@@ -133,7 +133,6 @@ private:
     // --- menus.cpp ---
     bool header(std::string_view title);          // True when Back was pressed.
     void main_menu();
-    void logo();
     void party();
     bool menu_row(std::string_view icon, std::string_view label, float y);
     void finding();

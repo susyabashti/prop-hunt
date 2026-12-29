@@ -88,7 +88,7 @@ void every_prop_has_a_picture() {
         CHECK(p.slot != kNoPicture && p.slot < PH_UI_PICTURE_SLOTS, "%s is in slot %d", p.file.c_str(), int(p.slot));
         CHECK(slots.insert(p.slot).second, "%s shares its slot", p.file.c_str());
     }
-    for (const PictureFile& p : pictures_of_hunter("marshal")) CHECK(p.slot < kHunterPlaceSoft && slots.insert(p.slot).second, "%s shares its slot or has none", p.file.c_str());
+    for (const PictureFile& p : pictures_of_hunter("marshal")) CHECK(p.slot < kLogo && slots.insert(p.slot).second, "%s shares its slot or has none", p.file.c_str());
     for (int form = 0; form < int(form_table().size()); ++form) {
         const std::string file = "form-" + std::string(form_table()[size_t(form)].id) + ".png";
         bool found = false;

@@ -75,9 +75,19 @@ if(NOT can_draw)
   set(form_pictures)
 endif()
 
+# The icon in the Dock and Finder. art/logo/make.py makes its picture.
+set(icon_files ${CMAKE_CURRENT_BINARY_DIR}/icon/Assets.car ${CMAKE_CURRENT_BINARY_DIR}/icon/AppIcon.icns)
+add_custom_command(OUTPUT ${icon_files}
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/icon
+  COMMAND xcrun actool ${CMAKE_CURRENT_SOURCE_DIR}/AppIcon.icon --compile ${CMAKE_CURRENT_BINARY_DIR}/icon --app-icon AppIcon --platform macosx
+          --minimum-deployment-target ${CMAKE_OSX_DEPLOYMENT_TARGET} --output-partial-info-plist ${CMAKE_CURRENT_BINARY_DIR}/icon/icon.plist
+          --output-format human-readable-text --warnings --errors
+  DEPENDS AppIcon.icon/icon.json AppIcon.icon/Assets/barrel.png VERBATIM)
+set_source_files_properties(${icon_files} PROPERTIES MACOSX_PACKAGE_LOCATION Resources GENERATED TRUE)
+
 add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/chip_watch.mm app/effects_pictures.mm app/game_window.mm app/hunter_pictures.mm app/input.mm app/interface_host.mm app/match_pictures.mm app/match_world.mm app/menu_world.mm
   app/offscreen.mm app/pad_rumble.mm app/settings_check.mm audio/microphone.mm audio/sound_output.mm metal/effects_renderer.mm metal/finish_painter.mm metal/hunter_renderer.mm metal/light_file.mm metal/motion.mm metal/pictures.mm metal/renderer.mm metal/scene_images.mm
-  metal/ui_renderer.mm metal/upscaling.mm ${metallib} ${UI_ATLAS} ${ui_pictures} ${form_pictures})
+  metal/ui_renderer.mm metal/upscaling.mm ${metallib} ${UI_ATLAS} ${ui_pictures} ${form_pictures} ${icon_files})
 target_sources(FistfulOfProps PRIVATE ${hand_library})  # Empty where the chip can trace rays.
 target_sources(FistfulOfProps PRIVATE audio/system_voice.mm)
 add_dependencies(FistfulOfProps ui_atlas_file)
