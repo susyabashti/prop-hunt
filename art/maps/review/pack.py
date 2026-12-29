@@ -149,6 +149,12 @@ def main(name, build, out):
                 drawn=[drawn(s) for s in d["drawn"]], places=[{k: p[k] for k in ("name", "at", "says", "floor", "loud") if k in p} for p in d["places"]],
                 hunters=d["hunters"], props=d["props"], lamps=[l["at"] for l in d["lamps"]], loops=routes, objects=objects, facts=words["facts"],
                 levels=words["levels"], open=words["open"])
+    if d.get("grounds"):
+        # Caves go with the level they are on, and a cave's ceiling comes off with the level above it.
+        over = dict(lower="ground", ground="upper", upper="roof")
+        caves = words.get("caves", {})
+        page["grounds"] = [dict({k: g[k] for k in ("at", "cell", "heights", "cover", "materials", "ceiling") if k in g},
+                                **({"floor": over[caves[g["name"].rsplit(" ", 1)[0]]] if g.get("ceiling") else caves[g["name"].rsplit(" ", 1)[0]]} if g["name"].rsplit(" ", 1)[0] in caves else {})) for g in d["grounds"]]
 
     os.makedirs(os.path.join(out, "lib"), exist_ok=True)
     json.dump(page, open(os.path.join(out, name + ".json"), "w"), separators=(",", ":"), ensure_ascii=False)

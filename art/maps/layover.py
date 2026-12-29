@@ -185,7 +185,7 @@ def shelter(m, land):
     cave(land, m, "shelter", [[(13.6, 14.6, level, 1.25, 2.35), (16.4, 15.6, level, 1.25, 2.35), (18.0, 16.2, level, 2.3, 2.6), (19.2, 16.6, level, 2.3, 2.6)],
                               [(18.6, 16.4, level, 2.0, 2.5), (18.8, 13.4, level, 1.25, 2.35), (19.0, 11.0, level, 1.25, 2.35)]],
          floor_cover="g", wall_cover="s", lintel="snow:block", seed=12, rough=.03)
-    m.place("Snow shelter", (18.4, level, 16.2), "Dug and built by the passengers on the first night. Two ways in, and warmer than it looks.", loud=True)
+    m.place("Snow shelter", (18.4, level, 16.2), "Dug and built by the passengers on the first night. Two ways in, and warmer than it looks.")
     m.lamp((18.6, level + 1.9, 16.4), 5, "#ffbe78", 1.6)
 
 
@@ -193,12 +193,21 @@ def shelter(m, land):
 
 def hull(m, a, b, openings=(), roof=True):
     """Both sides of the cabin from a to b along Z, and the roof that everybody can run along."""
-    y0, wall_top = CABIN - .25, 3.0
+    eaves, top = 3.0, 3.55
     for s in (-1, 1):
         x0, x1 = sorted((s * (SIDE - SKIN), s * SIDE))
-        m.wall_z(a, b, x0, x1, CABIN, wall_top, [o for side, o in openings if side == s], "skin", part="hull")
-        # The shoulder between wall and roof leans in.
-        m.add("box", (.98, .2, b - a), (s * 2.22, 3.17, (a + b) / 2), "skin", "metal", q=turn((0, 0, 1), -s * 45), part="shoulder")
+        mine = [o for side, o in openings if side == s]
+        # Where people go in and out the side stands straight up to the roof. Everywhere else its shoulder leans in.
+        doors = sorted((o for o in mine if not o.sill), key=lambda o: o.at)
+        at = a
+        for o in doors + [None]:
+            end = o.at - o.width / 2 - .2 if o else b
+            m.wall_z(at, end, x0, x1, CABIN, eaves, [q for q in mine if q.sill and at < q.at < end], "skin", part="hull")
+            m.add("box", (.98, .2, end - at), (s * 2.22, 3.17, (at + end) / 2), "skin", "metal", q=turn((0, 0, 1), -s * 45), part="shoulder")
+            if o:
+                at = o.at + o.width / 2 + .2
+                m.wall_z(end, at, x0, x1, CABIN, top, [o], "skin", part="door frame")
+                m.box((min(s * 1.95, s * SIDE), top, end), (max(s * 1.95, s * SIDE), ROOF, at), "skin", part="door frame")
     if roof:
         m.box((-1.95, 3.55, a), (1.95, ROOF, b), "skin", part="hull roof")
 
@@ -209,8 +218,8 @@ def pane(at, width=.9):
 
 def plane(m):
     m.floor, m.area = "lower", "Hold"
-    m.place("Hold bar", (.6, HOLD, 7.6), "The bar below deck. The stools are bolted down, the glasses were not.", loud=True)
-    m.place("Luggage hold", (0, HOLD, -6.4), "Suitcases behind nets. The cargo door hangs down to the river like a ramp.", loud=True)
+    m.place("Hold bar", (.6, HOLD, 7.6), "The bar below deck. The stools are bolted down, the glasses were not.")
+    m.place("Luggage hold", (0, HOLD, -6.4), "Suitcases behind nets. The cargo door hangs down to the river like a ramp.")
     m.slab((-1.95, HOLD_N, 1.95, HOLD_S), HOLD - .2, HOLD, [HATCH], look="alloy:floor")
     ends = [O(-5.0, 2.1, 0, 2.2)]
     m.wall_z(HOLD_N, HOLD_S, -2.3, -1.75, HOLD, CABIN - .25, ends, "alloy", part="hold wall")
@@ -233,7 +242,7 @@ def plane(m):
     m.place("Tail lounge", (0, CABIN, 13.0), "A horseshoe of soft seats at the very back.")
     m.slab((-SIDE, NOSE + .6, SIDE, 15.0), CABIN - .25, CABIN, [STAIR_HOLE], look="velvet:aisle")
     windows = [(s, pane(z)) for s in (-1, 1) for z in (-6.2, -4.7, 1.6, 6.9, 10.6)] + [(-1, pane(z)) for z in (-3.2, -1.7, -.2)] + [(1, pane(12.6)), (-1, pane(8.4)), (-1, pane(12.6)), (1, pane(-9.3))]
-    ways = [(-1, O(-8.4, 1.3, 0, 1.75)), (1, O(9.0, 1.3, 0, 1.75)), (-1, O(4.5, 1.2, 0, 1.75)), (1, O(4.5, 1.2, 0, 1.75)), (1, O(-1.4, 3.0, 0, 1.75, "gap"))]
+    ways = [(-1, O(-8.4, 1.3, 0, 2.2)), (1, O(9.0, 1.3, 0, 2.2)), (-1, O(4.5, 1.2, 0, 2.2)), (1, O(4.5, 1.2, 0, 2.2)), (1, O(-1.4, 3.0, 0, 2.2, "gap"))]
     hull(m, -10.4, 15.0, windows + ways)
     for s, w in windows:
         x0, x1 = sorted((s * (SIDE - .15), s * (SIDE - .1)))
@@ -270,7 +279,7 @@ def plane(m):
 
     m.floor, m.area = "upper", "Plane roof"
     m.place("Plane roof", (0, ROOF, 2.0), "From the ledge in the north to the tail in the south, high over the river. Fast, and in plain sight.", loud=True)
-    m.box((-1.7, 3.55, -14.6), (1.7, ROOF, -10.4), "snow", part="snow slide")                            # Snow from the ledge lies on the nose.
+    m.box((-2.3, 3.55, -14.6), (2.3, ROOF, -10.4), "snow", part="snow slide")                            # Snow from the ledge lies on the nose.
 
 
 def wings(m):
@@ -287,6 +296,9 @@ def wings(m):
                 m.box((-x - .6, y - .35, .7), (-x + .6, y + .85, 3.2), "skin:cowling", part="engine", face="-z")
             else:
                 m.box((x - .6, y - .3, .9), (x + .6, y + .85, 3.2), "skin:cowling", part="engine", face="-z")
+            for a in ((20, 140, 260) if s < 0 else (75, 195)):                       # One blade is gone.
+                c, d = math.cos(math.radians(a)), math.sin(math.radians(a))
+                m.add("box", (.22, 1.25, .07), (s * x - .1 * d, y + .25 + .1 * c, .6 if s < 0 else .8), "iron", "metal", q=turn((0, 0, 1), a), solid=False, part="propeller blade")
     m.place("West wing", (-9.5, wing_top(-9.5), 4.5), "Leans on the station's deck. Out of the emergency exit and straight up.", loud=True)
     m.place("Broken wing", (10.5, wing_top(10.5), 4.5), "It snapped, and now it is a slide from the cabin down to the river.", loud=True)
 
@@ -301,6 +313,13 @@ def tail(m):
     m.place("Three fins", (3.2, ROOF, 15.4), "Red fins that can be seen from everywhere. Good cover at the end of the roof.", loud=True)
 
 
+def covers(m, part):
+    """What lies over a passage comes off with the level above it."""
+    for s in m.solids:
+        if s.get("part") == part and s["at"][1] > CELLAR + .5:
+            s["floor"] = "ground"
+
+
 def tunnel(m, land):
     """Dug by the crew from the hold to the station's cellar."""
     m.floor, m.area = "lower", "Snow tunnel"
@@ -312,7 +331,8 @@ def tunnel(m, land):
     for x0, x1 in ((-1.4, -.95), (.95, 1.4)):
         m.box((x0, .1, 11.25), (x1, .35, 12.6), look, part="tunnel")
     m.box((-1.4, -.1, 12.4), (1.4, .35, 12.6), look, part="tunnel")
-    m.place("Snow tunnel", (-7, low, 14.3), "Dug by the crew, so that nobody has to go outside for tea.", loud=True)
+    covers(m, "tunnel")
+    m.place("Snow tunnel", (-7, low, 14.3), "Dug by the crew, so that nobody has to go outside for tea.")
     m.lamp((-6.4, -.75, 14.3), 7, "#cfe6ff", 2.4)
 
 
@@ -326,6 +346,7 @@ def station(m):
     x0, z0, x1, z1 = STATION
     m.floor, m.area = "lower", "Station cellar"
     m.carve((x0, CELLAR - .3, z0 + 2), (x1, -SLAB + .2, z1), [((x0 + .4, CELLAR, 12.0), (x1 - .3, -.35, z1 - .3)), ((x1 - .4, CELLAR, 13.3), (x1 + .1, -.35, 15.3)), ((CELLAR_DOWN[0], CELLAR, CELLAR_DOWN[1]), (CELLAR_DOWN[2], .2, CELLAR_DOWN[3]))], "stone:rock", part="cellar rock")
+    covers(m, "cellar rock")
     m.place("Station cellar", (-19, CELLAR, 14.6), "Coal, potatoes and forty years of paper rolls.")
     m.stairs((-17.5, CELLAR, 17.55), "-x", 1.2, FL - CELLAR, look="wood", under=CELLAR)
     m.box((x0 + .4, CELLAR, 12.0), (x0 + 1.2, CELLAR + 1.9, 15.6), "wood", part="shelves", face="+x")
@@ -348,7 +369,6 @@ def station(m):
     m.box((-19.6, FL, 11.4), (-18.0, FL + .85, 12.6), "wood", part="map table")
     m.box((-14.9, FL, 9.4), (-13.8, FL + 1.3, 10.6), "iron:stove", part="stove", face="-x")
     m.box((-22.0, FL, 16.78), (-17.9, FL + .95, 16.9), "wood", part="panel")
-    m.box((-23.6, FL, 15.0), (-22.9, FL + 1.9, 16.6), "wood", part="shelves", face="+x")
     flight(m, (-16.3, 17.55), "-x")
     m.lamp((-19.0, 2.6, 11.8), 7)
     m.lamp((-20.6, 2.6, 16.0), 6)

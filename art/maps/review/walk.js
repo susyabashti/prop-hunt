@@ -1,5 +1,6 @@
 // Walking through the block model: the same step, jump and speed numbers as the game, on simpler shapes.
 import * as THREE from 'three';
+import { corners } from './world.js';
 
 const STEP = 0.34, GRAVITY = 19, JUMP = 6.2;
 
@@ -11,6 +12,7 @@ export class Walker {
       return { s, q, back: q.clone().invert(), leaning, yaw: 2 * Math.atan2(q.y, q.w), x: s.at[0], y: s.at[1], z: s.at[2], w: s.size[0] / 2, h: s.size[1], d: s.size[2] / 2,
         round: s.shape !== 'box', top: s.at[1] + s.size[1], far: Math.hypot(...s.size) };
     });
+    this.grounds = map.grounds || [];
     this.at = new THREE.Vector3();
     this.speed = new THREE.Vector3();
     this.grounded = true;
@@ -18,6 +20,31 @@ export class Walker {
   }
   big() { this.r = 0.3; this.tall = 1.75; this.eye = 1.62; }
   small() { this.r = 0.2; this.tall = 0.3; this.eye = 0.3; }
+
+  // How high uneven ground is at a point and how much its surface faces up, or null where it has a hole.
+  land(g, x, z) {
+    const i = Math.floor((x - g.at[0]) / g.cell), j = Math.floor((z - g.at[2]) / g.cell);
+    if (!g.cover[j]?.[i] || g.cover[j][i] === ' ') return null;
+    for (const [a, b, c] of corners(g, i, j)) {
+      const d = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
+      const u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / d, v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / d;
+      if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue;
+      const n = new THREE.Vector3(...b).sub(new THREE.Vector3(...a)).cross(new THREE.Vector3(...c).sub(new THREE.Vector3(...a))).normalize();
+      return { y: u * a[1] + v * b[1] + (1 - u - v) * c[1], n };
+    }
+    return null;
+  }
+  // A slope that is too steep, or a wall of snow.
+  blocked() {
+    for (const g of this.grounds) {
+      if (g.ceiling) continue;
+      const here = this.land(g, this.at.x, this.at.z);
+      if (!here || here.y <= this.at.y + 0.02 || here.y > this.at.y + this.tall) continue;
+      if (here.n.y > 0.64 && here.y < this.at.y + STEP) continue;
+      return here.n;
+    }
+    return null;
+  }
 
   // How high the surface of a leaning board is under a point, or null.
   surface(b, x, z) {
@@ -34,6 +61,10 @@ export class Walker {
   }
   floor(x, z, below) {
     let best = -50;
+    for (const g of this.grounds) {
+      const here = g.ceiling ? null : this.land(g, x, z);
+      if (here && here.y <= below && here.y > best) best = here.y;
+    }
     for (const b of this.boxes) {
       if (Math.abs(x - b.x) > b.far || Math.abs(z - b.z) > b.far) continue;
       if (b.leaning) {
@@ -50,6 +81,10 @@ export class Walker {
   }
   ceiling(x, z) {
     let best = 1e9;
+    for (const g of this.grounds) {
+      const here = g.ceiling ? this.land(g, x, z) : null;
+      if (here && here.y > this.at.y + this.tall * 0.6 && here.y < best) best = here.y;
+    }
     for (const b of this.boxes) {
       if (b.leaning || b.y < this.at.y + this.tall * 0.6 || b.y >= best) continue;
       const [lx, lz] = this.local(b, x, z);
@@ -92,6 +127,12 @@ export class Walker {
       this.at.x += this.speed.x * h;
       this.at.z += this.speed.z * h;
       this.push();
+      const steep = this.grounds.length && this.blocked();
+      if (steep) {
+        const flat = new THREE.Vector3(steep.x, 0, steep.z).normalize(), into = this.speed.x * flat.x + this.speed.z * flat.z;
+        if (into < 0) { this.speed.x -= into * flat.x; this.speed.z -= into * flat.z; }
+        this.at.copy(before);
+      }
       const ground = this.floor(this.at.x, this.at.z, this.at.y + (this.grounded ? STEP : 0.12));
       if (ground < -40) { this.at.copy(before); continue; }
       if (!this.grounded) this.speed.y -= GRAVITY * h;
