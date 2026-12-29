@@ -137,8 +137,8 @@ const Matter kMatter[] = {
     {"bathing-cap", {{kScrap, 0x1F5F94}, {kScrap, 0x86B6D2}, {kScrap, 0x1F5F94}}},
     {"scent-bottle", {{kGlass, 0xD6ECEC}, {kLump, 0xA78BC4}, {kPaper, 0xF0E4C8}}},
     // Frozen Layover
-    {"steamer-trunk", {{kPlank, 0x1F7F86}, {kPlate, 0xC8963E, true}, {kScrap, 0x7A3F20}}},
-    {"brass-compass", {{kGear, 0xC8963E, true}, {kGlass, 0xE0F0F2}, {kPaper, 0xF4EAD0}}},
+    {"cabin-trunk", {{kPlank, 0x1F7F86}, {kPlate, 0xC8963E, true}, {kScrap, 0x7A3F20}}},
+    {"flight-compass", {{kGear, 0xC8963E, true}, {kGlass, 0xE0F0F2}, {kPaper, 0xF4EAD0}}},
     {"drinks-trolley", {{kPlate, 0xC8402F}, {kGlass, 0x2F7A4A}, {kPlate, 0xB9BABF, true}}, kRum},
     {"snowman", {{kLump, 0xF2F7FC}, {kFluff, 0xFBFDFF}, {kScrap, 0xC8402F}}},
     {"rescue-sled", {{kSplinter, 0xC98D4E}, {kScrap, 0xE57A2C}, {kPlank, 0xC49A63}}},

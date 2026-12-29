@@ -55,7 +55,7 @@ def buckle(loc, mat, s=.05, rot=FRONT):
 # ================================================================== large
 
 
-@prop(MAP, 1, "steamer-trunk", "Steamer trunk", 170,
+@prop(MAP, 1, "cabin-trunk", "Cabin trunk", 170,
       "A tall teal wardrobe trunk with oak ribs, brass corners and stickers from places nobody can find.",
       "The hold is full of them. Stand on end, the way they were loaded.", "box", "wood", yaw=28, pitch=12)
 def steamer_trunk():
@@ -719,7 +719,7 @@ def snow_globe():
             ball(.0021, M.smooth("#ffffff", .6), (r * math.cos(a), r * math.sin(a), z), sub=1)
 
 
-@prop(MAP, 3, "brass-compass", "Brass compass", 60,
+@prop(MAP, 3, "flight-compass", "Flight compass", 60,
       "A ship-sized pocket compass with its lid up, a painted rose and a needle that points at the exit.",
       "Lies open on maps and crates. Hunters like to look at it. That is the danger.", "cylinder", "metal", yaw=24, pitch=30)
 def brass_compass():

@@ -201,7 +201,7 @@ const Words kFormWords[] = {
     {"bath-sponge", "Sponge", "a sponge"},
     {"bathing-cap", "Bathing cap", "a bathing cap"},
     {"scent-bottle", "Bath salts", "a bottle of bath salts"},
-    {"steamer-trunk", "Steamer trunk", "a steamer trunk"},
+    {"cabin-trunk", "Cabin trunk", "a cabin trunk"},
     {"drinks-trolley", "Drinks trolley", "a drinks trolley"},
     {"snowman", "Snowman", "a snowman"},
     {"rescue-sled", "Rescue sled", "a rescue sled"},
@@ -217,7 +217,7 @@ const Words kFormWords[] = {
     {"thermos-flask", "Thermos flask", "a thermos flask"},
     {"flying-goggles", "Flying goggles", "a pair of flying goggles"},
     {"snow-globe", "Snow globe", "a snow globe"},
-    {"brass-compass", "Compass", "a brass compass"},
+    {"flight-compass", "Flight compass", "a flight compass"},
     {"meal-tray", "Meal tray", "an airline meal"},
     {"paper-plane", "Paper plane", "a paper plane"},
 };

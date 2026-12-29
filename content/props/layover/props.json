@@ -2,11 +2,11 @@
  "map": "layover",
  "props": [
   {
-   "id": "steamer-trunk",
-   "name": "Steamer trunk",
+   "id": "cabin-trunk",
+   "name": "Cabin trunk",
    "tier": 1,
    "hp": 170,
-   "model": "steamer-trunk.glb",
+   "model": "cabin-trunk.glb",
    "sizeMetres": {
     "width": 1.182,
     "depth": 0.682,
@@ -18,11 +18,11 @@
    "textureSize": 2048
   },
   {
-   "id": "brass-compass",
-   "name": "Brass compass",
+   "id": "flight-compass",
+   "name": "Flight compass",
    "tier": 3,
    "hp": 60,
-   "model": "brass-compass.glb",
+   "model": "flight-compass.glb",
    "sizeMetres": {
     "width": 0.296,
     "depth": 0.486,
