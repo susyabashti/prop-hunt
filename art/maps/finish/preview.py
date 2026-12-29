@@ -66,7 +66,15 @@ VIEWS = {  # Eye, what it looks at, both in the map's own metres, and the lens i
         "general store": ((19.2, 1.82, 1.8), (15.4, 1.3, -3.8), 18), "barn": ((2.2, 1.62, -15.2), (-5.4, 2.2, -21.4), 18), "barber": ((-16.8, 1.82, -5.2), (-24.0, 1.4, -9.8), 18), "undertaker": ((-16.8, 1.82, -13.0), (-24.0, 1.4, -17.6), 18),
         "grocer": ((15.8, 1.82, 20.4), (8.6, 1.4, 16.6), 18), "assay": ((4.2, 1.82, 20.4), (-3.4, 1.4, 15.4), 18), "dark house": ((.2, 1.82, -12.2), (-5.0, 1.4, -8.6), 18), "lobby": ((6.6, 1.82, -5.0), (12.6, 1.4, 1.0), 18),
         "loft": ((16.0, 5.0, 15.0), (8.0, 4.4, 21.0), 18), "stable loft": ((3.0, 5.0, -5.0), (-5.0, 4.4, 2.0), 18), "in the stable": ((3.0, 1.62, -5.0), (-5.0, 1.8, 2.0), 18), "upstairs": ((-17.0, 5.0, 4.0), (-24.0, 4.4, -3.0), 18),
-        "above": ((26, 36, 34), (0, 0, 0), 30)}}
+        "above": ((26, 36, 34), (0, 0, 0), 30)},
+    "layover": {
+        "above": ((30, 26, 30), (0, 0, 0), 30), "river": ((-11.0, -2.5, -7.4), (6.0, 0, 0), 18), "south bank": ((13.0, 2.6, 13.0), (-1.0, 2.0, 1.0), 20), "camp": ((3.6, 2.4, 9.6), (11.5, 1.4, 16.0), 20),
+        "station": ((-6.8, 2.2, 6.6), (-17.0, 2.6, 11.0), 20), "roof": ((.4, 5.45, -8.0), (0, 4.4, 14.0), 20), "ledge": ((-12.0, 5.4, -18.4), (4.0, 1.0, 4.0), 20), "waterfall": ((12.0, -2.5, 1.0), (24.0, -.6, 6.0), 20),
+        "ice cave": ((-14.6, -2.6, -9.6), (-21.0, -1.8, -13.6), 18), "passage": ((-16.6, -1.6, -17.4), (-10.0, .6, -17.8), 18), "grotto": ((21.4, -2.6, 4.0), (23.4, -2.0, -2.0), 18), "shelter": ((17.4, 2.0, 16.0), (19.8, 1.2, 15.4), 16),
+        "cabin": ((.2, 2.82, 10.4), (0, 2.0, -8.0), 18), "torn side": ((-1.6, 2.82, 1.0), (3.0, 1.6, -2.4), 18), "cockpit": ((.3, 2.82, -9.9), (0, 2.2, -13.0), 16), "lounge": ((.6, 2.82, 11.8), (-1.2, 1.8, 15.0), 16), "galley": ((-1.4, 2.82, -7.6), (2.2, 2.0, -9.6), 18),
+        "hold bar": ((-1.0, .1, 1.2), (1.2, -.6, 9.0), 18), "luggage": ((.6, .1, .2), (-.6, -.7, -8.4), 18), "tunnel": ((-2.0, -1.2, 14.3), (-12.0, -1.8, 14.3), 20), "station cellar": ((-14.2, -1.2, 13.6), (-22.0, -2.0, 14.6), 18),
+        "station room": ((-14.6, 1.82, 13.6), (-23.0, 1.2, 10.6), 18), "back room": ((-14.8, 1.82, 14.9), (-22.6, 1.4, 17.0), 18), "loft": ((-15.0, 5.0, 16.2), (-21.0, 4.4, 10.0), 18), "deck": ((-13.4, 5.0, 8.6), (-2.0, 2.2, 3.6), 20),
+        "west wing": ((-16.6, 5.0, 6.4), (-3.0, 1.8, 3.6), 20), "broken wing": ((16.0, -2.4, 1.6), (4.0, 1.4, 5.0), 20), "north bank": ((13.0, 2.4, -9.6), (1.0, 1.8, -6.0), 20), "tail": ((6.6, 2.0, 21.0), (0, 3.6, 12.0), 22), "engine": ((-4.4, 1.62, -1.6), (-6.0, 1.0, 2.4), 28)}}
 DIM = {"village": {"taproom": 2.3, "cellar": 2.4, "loft": 1.4, "wash": 1.8, "bakehouse": 2.6, "potter": .5},  # How much longer the picture is lit, where it is dark.
        "workshop": {"hall": 1.8, "clock": 1.8, "castle": 1.8, "pit": 2, "roof": 1.6, "slide": 1.8, "gallery": 1.8, "window": 1, "kites": 2, "theatre": 2, "clockroom": 2.4, "beds": 2, "inventor": 2, "trains": 2,
                     "paint": 2.2, "sewing": 2.2, "brushes": 2.4, "behind": 2.6, "office": 2.4, "library": 2.4, "shop": 2.2, "engine": 2.8, "store": 2.8, "boiler": 2.6, "packing": 2.8},
@@ -74,7 +82,8 @@ DIM = {"village": {"taproom": 2.3, "cellar": 2.4, "loft": 1.4, "wash": 1.8, "bak
                   "office": 1.8, "smoke": 2.0, "bait": 1.6},
        "kitchen": {"room": 0.2, "east": 0.2, "floor": 0.4, "south": 0.6, "worktop": .8, "window": .7, "sink": .8, "fridge": 0.6, "fridge front": 0.2, "shelf in the fridge": 0.6, "freezer": 0.6, "door": 0.4, "cooker": 0.4, "oven": 0.8, "hotplates": 0.0,
                    "under the sink": 1.2, "pans": 1.2, "behind": 1.4, "hollow wall": 1.4, "nest": 1.2, "back stairs": 1.4, "larder": 1.0, "middle shelf": 1.0, "top shelf": 1.0, "table": 0.4, "long shelf": 0.4, "table front": 0.4, "calendar": 0.2, "board": 0.2, "tunnel": 0.4, "slippers": 0.4},
-       "gulch": {"saloon": 2.0, "bank": 2.0, "sheriff": 2.0, "in the mine": 2.8, "tunnel": 2.8, "saloon cellar": 2.6, "hotel room": 1.8, "general store": 2.0, "barn": 1.8, "barber": 1.8, "undertaker": 2.0, "grocer": 2.0, "assay": 2.0, "dark house": 2.4, "lobby": 2.0, "loft": 2.0, "stable loft": 2.0, "in the stable": 1.8, "upstairs": 1.8}}
+       "gulch": {"saloon": 2.0, "bank": 2.0, "sheriff": 2.0, "in the mine": 2.8, "tunnel": 2.8, "saloon cellar": 2.6, "hotel room": 1.8, "general store": 2.0, "barn": 1.8, "barber": 1.8, "undertaker": 2.0, "grocer": 2.0, "assay": 2.0, "dark house": 2.4, "lobby": 2.0, "loft": 2.0, "stable loft": 2.0, "in the stable": 1.8, "upstairs": 1.8},
+       "layover": {"ice cave": .8, "passage": 2.0, "grotto": 2.2, "shelter": 2.4, "cabin": 1.6, "torn side": 1.0, "cockpit": 1.4, "lounge": 1.8, "galley": 1.8, "hold bar": 2.4, "luggage": 2.0, "tunnel": 2.4, "station cellar": 2.6, "station room": 2.0, "back room": 2.0, "loft": 1.8}}
 
 SKIES = {"gulch": ([(0, "#ffc79a", 1.25), (.9, "#4668b0", 1), (.07, "#fbb39a", 1.15), (.18, "#e79aa8", 1.05), (.42, "#8f8fcb", 1)], "#ffc9c0")}  # The old town stood under a pink evening.
 

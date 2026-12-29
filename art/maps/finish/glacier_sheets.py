@@ -119,9 +119,9 @@ def blueice(s):
     wander = push[0] / s.m * 4 + (s.noise(3.0, 2.2) - .5) * 1.6
     layer = ease(.16, .0, np.abs((s.y / s.m * 4 + wander) % 1 - .5)) * ease(.30, .75, s.noise(.9, 1.4)) * (.6 + .4 * band)
     deep, grain = s.noise(2.2, 1.7), s.noise(.03, .5)
-    c = mix("#0f5f9a", "#4fb4dd", .10 + .55 * deep + .25 * bowl + .15 * (one - .5))
-    c = mix(c, "#9fdcf0", np.clip(rim * .70 + inner * .18, 0, .8))
-    c = mix(c, "#d6f0f7", layer * .55)
+    c = mix("#125a8c", "#6bb9d8", .06 + .62 * deep + .22 * bowl + .10 * (one - .5))
+    c = mix(c, "#9fdcf0", np.clip(rim * .24 + inner * .05, 0, .8))
+    c = mix(c, "#d6f0f7", layer * .40)
     d, _, kind = s.cells(2400)
     c = mix(c, "#e4f6fb", ease(.010, .005, d) * (kind > .5) * ease(.45, .65, s.noise(.8, 1.4)) * .55)
     dirt = ease(.05, .0, np.abs((s.y / s.m * 4 + wander) % 1 - .22)) * ease(.5, .7, grain * .4 + s.noise(.3, 1.2) * .6)
