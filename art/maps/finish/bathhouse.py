@@ -946,6 +946,54 @@ def towels(k, w, h, d, s):
         P.two_sided(k, P_, kinds[i % 3], uv, slack=(1 - v) * h * .5 if y > 0 else None)
 
 
+def medal(k, cloth, i):
+    """A struck medal on its ribbon, with a star raised on it."""
+    k.block((.052, .15, .006), (0, .085, .004), cloth, .001)
+    k.block((.012, .15, .003), (0, .085, .008), "weave:cream", .001)
+    k.block((.074, .016, .010), (0, .165, .006), "brassy", .003)
+    m = ("brassy", "silvery", "coppery")[i % 3]
+    k.lathe([(.066, 0), (.068, .008), (.064, .013), (.056, .009), (0, .009)], m, (0, -.06, 0), 28, rot_x(90))
+    k.lathe([(0, .0), (.0, .0), (.034, .010), (0, .017)][2:], m, (0, -.06, 0), 5, rot_x(90))
+    for a in np.linspace(0, TAU, 24, endpoint=False):
+        k.lathe([(.0035, .009), (0, .013)], m, (math.cos(a) * .049, -.06 + math.sin(a) * .049, 0), 5, rot_x(90))
+
+
+def rosette(k, cloth, i):
+    """A winner's rosette: two pleated rings, a button and two tails."""
+    for x, a in ((-.028, 10), (.028, -10)):
+        with k.placed((x, -.10, .003), turn=rot_z(-a)):
+            k.block((.042, .17, .004), (0, 0, 0), cloth, .001)
+    for r, z, mat in ((.092, .006, cloth), (.062, .016, "weave:cream")):
+        n = 26
+        for j in range(n):
+            t = [TAU * (j + e) / n for e in (0, .5, 1)]
+            p = [(math.cos(u) * r, .03 + math.sin(u) * r, z + (.012 if e == 1 else 0)) for e, u in enumerate(t)]
+            c = (0, .03, z + .006)
+            k.quad(c, p[0], p[1], c, mat, normal=(0, 0, 1))
+            k.quad(c, p[1], p[2], c, mat, normal=(0, 0, 1))
+    k.lathe([(.034, .018), (.034, .026), (.028, .032), (0, .034)], "brassy", (0, .03, 0), 22, rot_x(90))
+
+
+def salver(k, cloth, i):
+    """An engraved silver salver with a beaded rim, and its brass label."""
+    k.lathe([(.118, .012), (.126, .016), (.122, .021), (.108, .017), (.088, .008), (0, .008)], "silvery", (0, .03, 0), 40, rot_x(90))
+    for r in (.052, .074):
+        t = np.linspace(0, TAU, 37)
+        k.tube(np.stack([np.cos(t) * r, .03 + np.sin(t) * r, np.full(37, .009)], 1), .0016, "brassy", 5)
+    for a in np.linspace(0, TAU, 30, endpoint=False):
+        k.lathe([(.007, .016), (.005, .022), (0, .024)], "silvery", (math.cos(a) * .121, .03 + math.sin(a) * .121, 0), 6, rot_x(90))
+    k.block((.13, .032, .006), (0, -.145, .003), "brassy", .002)
+    for y in (-.139, -.151):
+        k.block((.09, .003, .002), (0, y, .007), "enamel:iron", .0005)
+
+
+def photograph(k, cloth, i):
+    """A small framed print of a great day at the baths."""
+    k.block((.25, .33, .014), (0, 0, .006), "cherrywood", .004)
+    k.quad((-.108, -.148, .0135), (.108, -.148, .0135), (.108, .148, .0135), (-.108, .148, .0135), "enamel:cream")
+    flat_picture(k, ("race", "ball", "lessons")[i % 3], .18, .25, .0145)
+
+
 def trophy_case(k, w, h, d, s):
     """Ribbons, medals and silver plates under glass. No cups: those walk about by themselves."""
     k.block((w, h * .50, d), (0, h * .25, 0), "cherrywood", .015, skip="-y", grain="x")
@@ -953,15 +1001,16 @@ def trophy_case(k, w, h, d, s):
         for x in np.linspace(-w / 2 + .45, w / 2 - .45, 4):
             k.block((.72, h * .32, .02), (x, h * .26, z * (d / 2 + .002)), "oakwood", .010, grain="x")
     k.quad((-w / 2 + .04, h * .505, d / 2 - .04), (w / 2 - .04, h * .505, d / 2 - .04), (w / 2 - .04, h * .505, -d / 2 + .04), (-w / 2 + .04, h * .505, -d / 2 + .04), "velvet")
-    for i in range(6):
-        x = -w / 2 + w / 6 * (i + .5)
-        with k.placed((x, h * .51, 0), turn=rot_x(-62)):
-            if i % 2:
-                k.lathe([(.10, .0), (.17, .03), (.16, .035), (.10, .02), (0, .02)], "silvery", (0, .16, 0), 24, rot_x(90))
-            else:
-                k.lathe([(.075, 0), (.075, .01), (.07, .02), (0, .02)], "brassy", (0, .10, .01), 20, rot_x(90))
-                k.block((.05, .20, .008), (0, .24, .01), "weave:navy", .002)
-    k.block((w, .05, d), (0, h - .025, 0), "cherrywood", .012, grain="x")
+    for z in (0, 180):                                                  # Two slopes of velvet back to back, so there is something to see from both sides.
+        with k.placed((0, h * .51, 0), turn=rot_y(z)), k.placed((0, .012, d / 2 - .06), turn=rot_x(-56)):
+            k.block((w - .12, .46, .02), (0, .23, -.012), "weave:navy", .004)
+            for i in range(9):
+                with k.placed(((i - 4) * (w - .3) / 9, .235, 0), scale=1.25):
+                    (medal, rosette, salver, photograph)[(i * 3 + z // 90) % 4](k, ("weave:red", "weave:blue")[(i // 2 + z // 180) % 2], i)
+    for z in (-1, 1):                                                   # A glass top in a wooden rim, so that light falls in and the medals show from above.
+        k.block((w, .05, .07), (0, h - .025, z * (d / 2 - .035)), "cherrywood", .010, grain="x")
+        k.block((.07, .05, d - .14), (z * (w / 2 - .035), h - .025, 0), "cherrywood", .010, grain="z")
+    k.quad((-w / 2 + .07, h - .004, d / 2 - .07), (w / 2 - .07, h - .004, d / 2 - .07), (w / 2 - .07, h - .004, -d / 2 + .07), (-w / 2 + .07, h - .004, -d / 2 + .07), "clear")
     for x in np.linspace(-w / 2 + .025, w / 2 - .025, 4):
         for z in (-1, 1):
             k.block((.04, h * .48, .04), (x, h * .73, z * (d / 2 - .02)), "brassy", .008, skip="-y+y", grain="y")
