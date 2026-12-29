@@ -4,12 +4,14 @@ The ground is the very surface that people walk on. Only where nobody can walk, 
 rough shape of its own. Where two materials meet, the border wanders instead of following the squares of the layout.
 """
 import math
+from types import SimpleNamespace
 
 import numpy as np
-from scipy.ndimage import gaussian_filter, map_coordinates
+from scipy.ndimage import binary_dilation, gaussian_filter, label, map_coordinates
 
 from mesh import metres, rot_x, rot_y, rot_z
 from parts import SPRIGS, unit_rows
+from terrain import hollow
 
 TAU = 2 * math.pi
 FINE = 5                       # Parts that a side of a square is cut into, where the surface is rough or changes.
@@ -88,11 +90,20 @@ def ground(k, land, ceiling, seed, looks=LOOKS):
     rough_corner = sum((share[..., i] > 0) for i, c in enumerate(letters) if c in ROUGH) > 0 if any(c in ROUGH for c in letters) else np.zeros_like(many)
     corner = many | rough_corner
     fine = there & (corner[:-1, :-1] | corner[:-1, 1:] | corner[1:, :-1] | corner[1:, 1:])
+    if getattr(land, "spines", None):
+        fine = there                                                                       # All of it bends, and large squares beside small ones would leave cracks.
 
     y, diagonal = heights(land.y)
     step = land.cell / FINE
     x, z = np.meshgrid(land.lo[0] + np.arange(y.shape[1]) * step, land.lo[1] + np.arange(y.shape[0]) * step)
-    gz, gx = np.gradient(spread(land.y), step)
+    shape = spread(land.y)
+    if getattr(land, "spines", None):                                                      # A cave is round, not a row of squares.
+        t, *exact = hollow(SimpleNamespace(x=x, z=z), land.spines)
+        more = exact[ceiling] - heights(hollow(land, land.spines)[1 + ceiling])[0]
+        if not ceiling:
+            more *= np.clip((t - .7) / .15, 0, 1)                                          # People walk on the middle of it.
+        y, shape = y + more, shape + more
+    gz, gx = np.gradient(shape, step)
     n = unit_rows(np.stack([-gx, np.ones_like(gx), -gz], -1).reshape(-1, 3)).reshape(*gx.shape, 3)
     P = np.stack([x, y, z], -1)
     # Rough shapes, which fade out before whatever people walk on, and at the rims of holes.
@@ -139,9 +150,8 @@ def ground(k, land, ceiling, seed, looks=LOOKS):
         plaster += np.clip(flat[:, 1] - 3.5, 0, 2.5) * .10 * (1 + np.clip(lumps(flat * (1, 2.2, 1), 5.5, seed + 43, 3), -1, 1))  # More of it high up.
         lying = N[:, 1] + .09 * lumps(flat, .7, seed + 40, 3) + plaster - .70
         S, B = letters.index("s"), letters.index("r")
-        rocky = w[..., B].reshape(-1) > 0                                                  # Only where the layout has rock at all.
-        both = np.where(rocky, np.maximum(score[:, S], score[:, B]), score[:, S])
-        lying = np.where(rocky, lying, 1)
+        lying += np.clip(.5 - w[..., B].reshape(-1), 0, .5) * 2.4                          # Snow wins where the layout has little or no rock.
+        both = np.maximum(score[:, S], score[:, B])
         score[:, S], score[:, B] = both + np.minimum(lying, 0) * 4, both - np.maximum(lying, 0) * 4
     flat, N, tri, which = split(flat, N, tri, score)
     if ceiling:
@@ -265,21 +275,106 @@ def snow_heap(k, w, h, d, mat="snow"):
 # ---------------------------------------------------------------- caves
 
 
+def net(d, lo, step):
+    """The surface where a field of numbers on a grid goes through 0, above 0 inside, as points and triangles (a surface net)."""
+    solid = d > 0
+    c = [solid[i:solid.shape[0] - 1 + i, j:solid.shape[1] - 1 + j, m:solid.shape[2] - 1 + m] for i in (0, 1) for j in (0, 1) for m in (0, 1)]
+    n = sum(q.astype(int) for q in c)
+    cells = np.argwhere((n > 0) & (n < 8))
+    number = np.full(n.shape, -1)
+    number[tuple(cells.T)] = np.arange(len(cells))
+    total, count = np.zeros((len(cells), 3)), np.zeros(len(cells))
+    corner = np.array([(i, j, m) for i in (0, 1) for j in (0, 1) for m in (0, 1)])
+    for p in range(8):
+        for ax in range(3):
+            if corner[p][ax]:
+                continue
+            q = corner[p] + np.eye(3, dtype=int)[ax]
+            u, v = d[tuple((cells + corner[p]).T)], d[tuple((cells + q).T)]
+            on = (u > 0) != (v > 0)
+            total[on] += corner[p] + np.eye(3)[ax] * (u / np.where(on, u - v, 1))[:, None][on]
+            count[on] += 1
+    points = lo + (cells + total / count[:, None]) * step
+    tri = []
+    for ax in range(3):
+        o1, o2 = (ax + 1) % 3, (ax + 2) % 3
+        e1, e2 = np.eye(3, dtype=int)[o1], np.eye(3, dtype=int)[o2]
+        a, b = np.moveaxis(solid, ax, 0)[:-1], np.moveaxis(solid, ax, 0)[1:]
+        edge = np.moveaxis(a != b, 0, ax)
+        at = np.argwhere(edge)
+        at = at[(at[:, o1] > 0) & (at[:, o2] > 0) & (at[:, o1] < n.shape[o1]) & (at[:, o2] < n.shape[o2])]
+        quad = np.stack([number[tuple((at - x).T)] for x in (e1 + e2, e2, 0 * e1, e1)], 1)
+        out = solid[tuple(at.T)]                                                          # Its inside is on the lower side, so it faces up the axis.
+        quad = np.where(out[:, None], quad, quad[:, ::-1])
+        tri += [quad[:, [0, 1, 2]], quad[:, [0, 2, 3]]]
+    return points, np.concatenate(tri)
+
+
 def lintels(f):
-    """What fills the slope above the mouth of a cave: broken rock, ice or cut snow, with icicles or a rim of snow."""
-    k = f.maker("lintels")
-    for i, s in enumerate(s for s in f.solids if s.get("part") == "lintel"):
-        w, h, d = s["size"]
-        mat = dict(stone="gneiss", frozen="blueice", snow="snowblock")[s["look"].split(":")[0]]
-        x, y, z = s["at"]
-        if mat == "snowblock":
-            lump(k, (x, y + h / 2, z), (w / 2 + .10, h / 2 + .10, d / 2 + .10), "snow", i, 12, 9, .07, .42)
-        else:
-            if mat == "blueice" and y > 0:                                              # Up on the bank the ice lies under snow.
-                mat = "snow"
-            lump(k, (x, y + h / 2, z), (w / 2 + .11, h / 2 + .10, d / 2 + .11), mat, i, 12, 9, .16, .5)
-        if mat != "snowblock" and i % 2 == 0:
-            icicles(k, (x - w / 2, y + .02, z), (x + w / 2, y + .02, z), .42 if mat != "gneiss" else .30, .17)
+    """The rock, ice or snow around the mouth of each cave: whatever lies below the land and is not the passage, as one rounded piece."""
+    land, step = f.layout.land, .15
+    boxes = [s for s in f.solids if s.get("part") == "lintel"]
+    done = 0
+    for name, floor, ceiling in f.layout.grounds:
+        if ceiling or name == "land":
+            continue
+        mouth = (land.cover == " ") & (floor.cover != " ")
+        spots, n = label(binary_dilation(mouth, iterations=1), np.ones((3, 3)))
+        for i in range(1, n + 1):
+            js, is_ = np.where((spots == i) & mouth)
+            if not len(js):
+                continue
+            done += 1
+            k = f.maker(f"mouth{done}")
+            near = binary_dilation((spots == i) & mouth, np.ones((3, 3)))
+            x0, z0 = land.lo[0] + (is_.min() - 1.6) * land.cell, land.lo[1] + (js.min() - 1.6) * land.cell
+            x1, z1 = land.lo[0] + (is_.max() + 2.6) * land.cell, land.lo[1] + (js.max() + 2.6) * land.cell
+            here = [s for s in boxes if x0 < s["at"][0] < x1 and z0 < s["at"][2] < z1]
+            xs, zs = np.arange(x0, x1, step), np.arange(z0, z1, step)
+            X, Z = np.meshgrid(xs, zs, indexing="ij")
+            t, low, top, _ = hollow(SimpleNamespace(x=X, z=Z), floor.spines)
+            top = np.where(t < 1, top, low)
+            surface = map_coordinates(land.y, [(Z - land.lo[1]) / land.cell, (X - land.lo[0]) / land.cell], order=1, mode="nearest")
+            y0 = low.min() - .6
+            y1 = max([s["at"][1] + s["size"][1] for s in here] + [surface.min() + 1]) + .5
+            ys = np.arange(y0, y1, step)
+            X, Y, Z = np.meshgrid(xs, ys, zs, indexing="ij")
+            up = lambda a: a[:, None, :]
+            solid = np.minimum(up(surface) - .05 - Y, .4)
+            for s in here:
+                (w, h, d), (x, y, z) = s["size"], s["at"]
+                solid = np.maximum(solid, np.minimum.reduce([w / 2 + .06 - np.abs(X - x), d / 2 + .06 - np.abs(Z - z), h / 2 + .10 - np.abs(Y - y - h / 2)]))
+            open_ = np.minimum.reduce([up(1 - t) * 1.4 + .02 + 0 * Y, up(top) + .05 - Y, Y - up(low) + .06])
+            field = gaussian_filter(np.minimum(solid, -open_), 1.0)
+            P, tri = net(field, np.array([x0, y0, z0]), step)
+            mid = P[tri].mean(1)
+            c = np.stack([(mid[:, 2] - land.lo[1]) / land.cell, (mid[:, 0] - land.lo[0]) / land.cell]).astype(int)
+            tri = tri[near[np.clip(c[0], 0, near.shape[0] - 1), np.clip(c[1], 0, near.shape[1] - 1)]]
+            kind = here[0]["look"].split(":")[0] if here else "stone"
+            mat = "gneiss" if kind == "stone" else "blueice" if kind == "frozen" and low.min() < -1.5 else "snow"         # Up on the bank the ice lies under snow.
+            N = np.zeros_like(P)
+            for q in range(3):
+                np.add.at(N, tri[:, q], np.cross(P[tri[:, 1]] - P[tri[:, 0]], P[tri[:, 2]] - P[tri[:, 0]]))
+            N = unit_rows(N + 1e-12)
+            P = P + N * (lumps(P, 1.0, 60, 3) * (.03 if mat == "snow" else .07))[:, None]
+            facing = N[tri].mean(1)
+            white = facing[:, 1] > .62
+            axis = np.where(np.abs(facing[:, 1]) > .62, 1, np.where(np.abs(facing[:, 0]) > np.abs(facing[:, 2]), 0, 2))
+            for m in {mat, "snow"}:
+                for ax in range(3):
+                    mine = tri[((white | (mat == "snow")) == (m == "snow")) & (axis == ax)]
+                    if len(mine):
+                        ids, back = np.unique(mine, return_inverse=True)
+                        p = P[ids]
+                        u, v = (p[:, 0], p[:, 2]) if ax == 1 else (p[:, 2], -p[:, 1]) if ax == 0 else (p[:, 0], -p[:, 1])
+                        k.mesh.put(m, p, N[ids], np.stack([u, v], 1) / metres(m), back.reshape(-1, 3))
+            under = np.argwhere(facing[:, 1] < -.55)[:, 0]
+            if kind != "snow" and len(under):
+                for q in k.r.choice(under, min(16, len(under)), replace=False):
+                    at = P[tri[q]].mean(0) + (0, .03, 0)
+                    h = .42 * k.r.uniform(.2, 1) ** 1.6 + .06
+                    r = .012 + h * .034
+                    k.lathe([(0, -h), (r * .30, -h * .72), (r * .62, -h * .40), (r, -h * .08), (r * 1.25, .02)], "blueice", at, 6)
 
 
 def shaft(f, x, z, low, high, r=1.15):
@@ -404,7 +499,7 @@ def ridge(x, z, seed):
 def mountains(f, lo, hi):
     """From the rim of the map outwards: slopes of snow, then peaks with bare rock, all round."""
     k, land = f.maker("mountains"), f.layout.land
-    n = 320
+    n = 256
     # The rim, along the sides of the map, at the height of the ground there.
     x0, z0, x1, z1 = lo[0], lo[1], hi[0], hi[1]
     around = 2 * (x1 - x0 + z1 - z0)
@@ -419,7 +514,7 @@ def mountains(f, lo, hi):
             d -= long
     rim = np.array(rim)
     base = np.array([land.at(min(max(x, x0 + .02), x1 - .02), min(max(z, z0 + .02), z1 - .02)) for x, z in rim])
-    out = np.concatenate([[0, .012, .03, .06, .10], np.geomspace(.15, 7.0, 84)])
+    out = np.concatenate([[0, .012, .03, .06, .10], np.geomspace(.15, 7.0, 66)])
     rows = []
     for e in out:
         far = 1 + e

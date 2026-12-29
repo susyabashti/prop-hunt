@@ -93,8 +93,8 @@ def tube(land, spine):
     return best, floor, high
 
 
-def cave(land, m, name, spines, floor_cover="s", wall_cover="r", materials=None, lintel="stone:rock", rough=.12, seed=1, mouths=True):
-    """Cuts a cave with one or more passages into the land, and adds its floor and its ceiling to the layout."""
+def hollow(land, spines):
+    """The passages at each corner of a grid, how near the middle of one it is, and how low and high it is there."""
     parts = [tube(land, s) for s in spines]
     t = np.minimum.reduce([p[0] for p in parts])
     # Where passages meet, the lowest floor and the highest ceiling win, faded in from the sides.
@@ -109,8 +109,14 @@ def cave(land, m, name, spines, floor_cover="s", wall_cover="r", materials=None,
     outside = low > 1e8
     nearest = np.argmin(np.stack([p[0] for p in parts]), 0)
     seam = np.take_along_axis(np.stack([p[1] for p in parts]), nearest[None], 0)[0] + SEAM
+    return t, np.where(outside, seam, low), np.where(outside, seam, top), outside
+
+
+def cave(land, m, name, spines, floor_cover="s", wall_cover="r", materials=None, lintel="stone:rock", rough=.12, seed=1, mouths=True):
+    """Cuts a cave with one or more passages into the land, and adds its floor and its ceiling to the layout."""
+    t, low, top, outside = hollow(land, spines)
     bumps = dunes(land.x, land.z, seed, 3.2) * rough * np.clip(1.4 - 1.4 * t, 0, 1)
-    low, top = np.where(outside, seam, low + bumps * .6), np.where(outside, seam, top + bumps)
+    low, top = np.where(outside, low, low + bumps * .6), np.where(outside, top, top + bumps)
     some = (land.corners(t) < 1).any(0)
 
     # Where the land already lies below the ceiling, the passage is out in the open, and is dug into the slope down to its floor.
@@ -126,6 +132,7 @@ def cave(land, m, name, spines, floor_cover="s", wall_cover="r", materials=None,
     F, C = Terrain(land.lo, (land.lo[0] + (land.across - 1) * land.cell, land.lo[1] + (land.deep - 1) * land.cell), land.cell), None
     C = Terrain(F.lo, (F.lo[0] + (F.across - 1) * F.cell, F.lo[1] + (F.deep - 1) * F.cell), F.cell)
     F.y, C.y = low, top
+    F.spines = C.spines = spines
     F.cover[:], C.cover[:] = " ", " "
     steep = F.steep()
     F.cover[keep] = np.where(steep[keep] > 52, wall_cover, floor_cover)
