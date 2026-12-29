@@ -14,7 +14,8 @@ from kit.dsp import curve, place, seconds
 from kit.sources import foley, take
 from movement import SURFACES, heel
 from places import at, seamless, slow
-from struck import RUBBLE, cut
+from snow import DRAGGED, RUBBED
+from struck import CLODS, ICE_CHIPS, RUBBLE, SPRAY, TREADS, cut
 
 # Seconds from the last stride until boot, shin and hip are on the ground, as in the Hunters' animations.
 # The hip's is in game/sim/slide.h too.
@@ -27,6 +28,8 @@ STROKES = {
     "coarse": [(SHOP + "Course Fabric 5", 0.06, 1.12), (SHOP + "Scratchy Fabric 2", 0.07, 0.54), (SHOP + "Course Fabric 3", 1.12, 1.52)],
     "hard": [(SHOP + "Smooth Texture 6", 0.44, 0.80), (SHOP + "Smooth Texture 7", 1.12, 1.50), (SHOP + "Smooth Texture 9", 0.27, 1.38)],
     "blade": [(SAW + "Scrape 01", 0.15, 1.30), (SAW + "Scrape 02", 0.25, 0.75)],
+    "snow": [("94366.flac", a, b) for a, b in RUBBED],
+    "ice": [("420634.flac", a, b) for a, b in DRAGGED],
 }
 STONES = ["75-cc0-breaking-falling-hit-sfx/bfh1_rock_falling_03", "75-cc0-breaking-falling-hit-sfx/bfh1_rock_falling_09", "80-CC0-RPG-SFX/stones_02", "80-CC0-RPG-SFX/stones_03"]
 SPLASHES = [f"40-cc0-water-splash-slime-sfx/splash_{n:02d}" for n in (1, 5, 15)] + [f"100-cc0-sfx-2/sfx100v2_footstep_wet_{n:02d}" for n in (1, 2, 3)]
@@ -35,7 +38,7 @@ SPLASHES = [f"40-cc0-water-splash-slime-sfx/splash_{n:02d}" for n in (1, 5, 15)]
 def stroke(kind, i):
     """One stroke without the hum of the room, and nearly as loud at its end as at its beginning."""
     name, a, b = STROKES[kind][i % len(STROKES[kind])]
-    x = dsp.highpass(take("fabric", name + ".wav"), 180, 4)[seconds(a):seconds(b)]
+    x = dsp.highpass(take("freesound", name) if name.endswith(".flac") else take("fabric", name + ".wav"), 180, 4)[seconds(a):seconds(b)]
     level = dsp.follow(x, 0.02, 0.09)
     return at(0, x / (level + level.max() * 0.05) ** 0.75)
 
@@ -97,9 +100,13 @@ def recorded(names):
     return [dsp.highpass(take("ground", n + ".ogg"), 150) for n in names]
 
 
+def boot_in(i):
+    return cut(TREADS, i, low=250)
+
+
 def scrape(rng, surface, s):
     """Cloth, leather and gear on the ground at full speed."""
-    skips = judder(rng, s, *{"stone": (17, 9), "wood": (21, 8), "soft": (9, 6), "metal": (19, 8), "water": (12, 6)}[surface])
+    skips = judder(rng, s, *{"stone": (17, 9), "wood": (21, 8), "soft": (9, 6), "metal": (19, 8), "water": (12, 6), "snow": (8, 5), "ice": (15, 5)}[surface])
     cloth, coarse = drag(rng, s, "cloth", 1.12) * skips ** 0.5, drag(rng, s, "coarse", 1.05) * skips ** 0.5
     hard = drag(rng, s, "hard", 1.0) * skips
     if surface == "stone":
@@ -115,6 +122,11 @@ def scrape(rng, surface, s):
         sheet = box(hard, [233, 412, 655, 1040, 1710, 2630], 9)
         rattle = crumbs(rng, s, [foley(f"impact-sounds/impactTin_medium_{k:03d}") for k in range(5)], 9, 0.09, 0.8)
         parts = [(-7, dsp.highpass(cloth, 600)), (-5, sheet), (-6, hard), (-14, dsp.lowpass(drag(rng, s, "blade", 0.8), 6500) * skips), (-13, rattle), (-10, weight(rng, s, 80, 300, 15))]
+    elif surface == "snow":  # Snow is pushed ahead and packed underneath. It hisses, crunches and never rings.
+        crunch = crumbs(rng, s, [boot_in(i) for i in range(5)], 26, 0.09, 0.95)
+        parts = [(-3, drag(rng, s, "snow", 1.05) * skips ** 0.5), (-9, dsp.lowpass(drag(rng, s, "snow", 0.7), 1400)), (-7, crunch), (-15, dsp.lowpass(cloth, 5000)), (-9, weight(rng, s, 60, 200, 7))]
+    elif surface == "ice":   # Fast, thin and nearly even, with chips flying.
+        parts = [(-4, dsp.highpass(drag(rng, s, "ice", 1.15), 350) * skips ** 0.5), (-9, dsp.highpass(cloth, 900)), (-11, hard), (-13, crumbs(rng, s, [cut(ICE_CHIPS, i, low=700) for i in range(5)], 14, 0.06, 1.15)), (-11, weight(rng, s, 80, 260, 14))]
     else:
         spray = crumbs(rng, s, recorded(SPLASHES), 42, 0.13, 1.1)
         sheet = crumbs(rng, s, recorded(SPLASHES), 30, 0.30, 0.9)
@@ -135,7 +147,7 @@ def going_down(rng, surface, i):
     boot = dsp.highpass(scrape(rng, surface, 0.45), 450)  # Only a sole, so without the weight of the body.
     boot = boot / np.sqrt(np.mean(boot ** 2)) * 0.13 * curve([(0, 0), (0.03, 0.26), (SHIN - BOOT, 0.34), (HIP - BOOT, 0.50), (0.45, 0)], 0.45)
     drop = dsp.lowpass(cut([("185536", 0.165, 0.45)], 0, 0.8), 900)
-    hip = {"soft": 0.75, "water": 0.7}.get(surface, 1.0)
+    hip = {"soft": 0.75, "water": 0.7, "snow": 0.6}.get(surface, 1.0)
     parts = [(0, heel(rng, surface, i), 0.42), (0, push, 1), (BOOT, boot, 1), (0.03, unit(foley(f"rpg-audio/cloth{1 + i % 4}")), 0.18),
              (BOOT, heel(rng, surface, i + 1), 0.22), (SHIN, unit(kenney("impactSoft_medium", i, rng, 1.05)), 0.20),
              (HIP, unit(dsp.lowpass(kenney("impactPunch_heavy", i, rng, 0.9), 1500)), 0.62 * hip), (HIP, unit(kenney("impactSoft_heavy", i, rng, 0.95)), 0.40), (HIP, drop, 0.62 * hip),
@@ -144,6 +156,10 @@ def going_down(rng, surface, i):
         parts += [(HIP + 0.02, cut(RUBBLE, i, 1.05, low=600), 0.13)]
     if surface == "water":
         parts += [(HIP - 0.01, real("opengameart/splash-5", rng.uniform(0.85, 1.0)), 0.75), (HIP + 0.05, real("opengameart/splash-2", rng.uniform(0.95, 1.1)), 0.45)]
+    if surface == "snow":
+        parts += [(HIP - 0.01, cut(CLODS, i, 0.78, hard=4), 0.85), (HIP + 0.10, cut(SPRAY, i, 1.0, low=400), 0.22)]
+    if surface == "ice":
+        parts += [(HIP, cut([("406079", 0.0, 0.3)], 0, 0.85, high=5000), 0.30), (HIP + 0.05, cut(ICE_CHIPS, i, 1.1, low=700), 0.16)]
     if surface == "wood":
         parts += [(HIP, kenney("impactPlank_medium", i, rng, 0.75), 0.34)]
     if surface == "metal":

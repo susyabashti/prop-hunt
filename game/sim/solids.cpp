@@ -9,6 +9,7 @@
 #include <Jolt/Physics/Collision/RayCast.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
 #include <Jolt/Physics/Collision/Shape/ConvexHullShape.h>
+#include <Jolt/Physics/Collision/Shape/MeshShape.h>
 #include <Jolt/Physics/Collision/Shape/StaticCompoundShape.h>
 #include <Jolt/Physics/Collision/ShapeCast.h>
 
@@ -56,6 +57,28 @@ JPH::RefConst<JPH::Shape> build_solid(const SolidShape& s, uint64_t user_data) {
         hull.mHullTolerance = 0.001f;
         result = hull.Create().Get();
     }
+    result->SetUserData(user_data);
+    return result.GetPtr();
+}
+
+void Ground::triangles(int x, int z, int (&c)[6]) const {
+    const int a = z * across + x, b = a + 1, d = a + across, e = d + 1;
+    const float falling = abs(heights[size_t(a)] - heights[size_t(e)]), rising = abs(heights[size_t(b)] - heights[size_t(d)]);
+    if (falling <= rising) c[0] = a, c[1] = d, c[2] = e, c[3] = a, c[4] = e, c[5] = b;
+    else c[0] = a, c[1] = d, c[2] = b, c[3] = b, c[4] = d, c[5] = e;
+    if (ceiling) std::swap(c[1], c[2]), std::swap(c[4], c[5]);
+}
+
+JPH::RefConst<JPH::Shape> build_part(const StaticSolid& s, uint64_t user_data) {
+    if (!s.ground) return build_solid(s.shape, user_data);
+    const Ground& g = *s.ground;
+    const float middle = s.shape.size.y * 0.5f;
+    JPH::TriangleList triangles;
+    g.each_triangle([&](const int* c) {
+        const auto at = [&](int i) { const float3 p = g.corner(i); return JPH::Float3(p.x, p.y - middle, p.z); };
+        triangles.push_back(JPH::Triangle(at(c[0]), at(c[1]), at(c[2])));
+    });
+    JPH::Ref<JPH::Shape> result = JPH::MeshShapeSettings(triangles).Create().Get();
     result->SetUserData(user_data);
     return result.GetPtr();
 }
@@ -128,6 +151,7 @@ struct Solids::Geometry {
     std::vector<Material> materials;
     std::vector<bool> see_through;
     JPH::Mat44 map_place = JPH::Mat44::sIdentity();
+    std::vector<std::pair<float3, std::shared_ptr<const Ground>>> grounds;  // Where each begins. Also part of `map`.
 };
 
 bool Skip::skips(const Body& b) const {
@@ -148,7 +172,8 @@ Solids::Solids(const std::vector<StaticSolid>& map, const std::vector<SolidShape
     }
     JPH::StaticCompoundShapeSettings all;
     for (const StaticSolid& s : map) {
-        JPH::RefConst<JPH::Shape> shape = build_solid(s.shape, geometry_->materials.size());
+        if (s.ground) geometry_->grounds.push_back({s.pose.position, s.ground});
+        JPH::RefConst<JPH::Shape> shape = build_part(s, geometry_->materials.size());
         geometry_->materials.push_back(s.material);
         geometry_->see_through.push_back(s.see_through);
         const JPH::Quat turn = to_jolt(s.pose.turn);
@@ -182,6 +207,30 @@ struct Ball {
         return dot(gap, gap) > near * near;
     }
 };
+
+// Ground is only a surface, and Jolt overlooks it from behind. So a low shape that moves into a slope can get its middle
+// below it in one step, and would be free to fall out of the map. This brings the middle back.
+bool sunk_into(const Ground& g, float3 at, Touch& out) {
+    constexpr float kFurthest = 0.2f;  // More than one step gets, and less than there is between a cave and the land above.
+    const float u = at.x / g.cell + 0.5f * float(g.across - 1), v = at.z / g.cell + 0.5f * float(g.deep - 1);
+    if (!(u >= 0 && v >= 0 && u < float(g.across - 1) && v < float(g.deep - 1))) return false;
+    const int x = int(u), z = int(v);
+    if (!g.filled[size_t(z * (g.across - 1) + x)]) return false;
+    int c[6];
+    g.triangles(x, z, c);
+    for (int k = 0; k < 6; k += 3) {
+        const float3 a = g.corner(c[k]), b = g.corner(c[k + 1]), d = g.corner(c[k + 2]);
+        const auto left = [&](float3 p, float3 q) { return ((q.x - p.x) * (at.z - p.z) - (q.z - p.z) * (at.x - p.x)) * (g.ceiling ? -1.f : 1.f); };
+        if (left(a, b) > 0 || left(b, d) > 0 || left(d, a) > 0) continue;
+        const float3 normal = normalize(cross(b - a, d - a));
+        const float above = dot(at - a, normal);
+        if (above >= 0 || above < -kFurthest) return false;
+        out = {normal, kFurthest * 0.05f - above, 0};
+        return true;
+    }
+    return false;
+}
+
 }  // namespace
 
 void Solids::touches(ShapeId id, const Pose& pose, float reach, const Skip& skip, std::vector<Touch>& out) const {
@@ -194,6 +243,9 @@ void Solids::touches(ShapeId id, const Pose& pose, float reach, const Skip& skip
     const JPH::Vec3 one = JPH::Vec3::sReplicate(1);
     const Ball ball(shapes_[id], pose);
     if (geometry_->map) JPH::CollisionDispatch::sCollideShapeVsShape(&shape, geometry_->map, one, one, at, geometry_->map_place, {}, {}, settings, collector);
+    Touch sunk;
+    for (const auto& [from, ground] : geometry_->grounds)
+        if (sunk_into(*ground, ball.middle - from, sunk)) out.push_back(sunk);
     for (const Body& b : bodies_) {
         if (skip.skips(b) || ball.misses({shapes_[b.shape], b.pose}, reach + 0.05f)) continue;
         const JPH::Shape& other = *geometry_->shapes[b.shape];
@@ -228,7 +280,7 @@ bool Solids::sweep(ShapeId id, const Pose& pose, float3 travel, const Skip& skip
     const Ball ball(shapes_[id], pose);
     SweepCollector collector(direction, [&] {
         std::vector<Touch> touching;
-        touches(id, pose, 0.001f, skip, touching);
+        touches(id, pose, 0.0025f, skip, touching);  // A little more than the gap that a walk keeps.
         return std::any_of(touching.begin(), touching.end(), [&](const Touch& t) { return dot(t.normal, direction) < -0.03f; });
     });
     if (geometry_->map) JPH::CollisionDispatch::sCastShapeVsShapeWorldSpace(cast, settings, geometry_->map, one, {}, geometry_->map_place, {}, {}, collector);

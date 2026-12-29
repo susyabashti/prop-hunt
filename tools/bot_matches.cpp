@@ -1,5 +1,5 @@
 // Plays many matches between bots and prints how they went, to judge the balance of the rules.
-// Usage: bot_matches [matches] [team size] [skill 0..1] [village|workshop|harbor|kitchen|gulch|baths] [content folder] [seed] [hunt seconds]
+// Usage: bot_matches [matches] [team size] [skill 0..1] [village|workshop|harbor|kitchen|gulch|baths|layover] [content folder] [seed] [hunt seconds]
 // Without a map it plays in the plaza that needs no files.
 #include <chrono>
 #include <cstdio>

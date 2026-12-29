@@ -20,9 +20,11 @@ add_library(game STATIC
   audio/speech_codec.cpp
   audio/talk.cpp
   audio/voices.cpp
+  core/bytes.cpp
   core/grid.cpp
   core/json.cpp
   core/math.cpp
+  core/pages.cpp
   input/controls.cpp
   net/client.cpp
   net/knowledge.cpp
@@ -151,6 +153,15 @@ target_link_libraries(interface_tests PRIVATE game)
 add_dependencies(interface_tests ui_atlas_file)
 add_test(NAME interface COMMAND interface_tests)
 
+# Looks for words and buttons that run into each other. In parts, because it draws every screen in many ways.
+add_executable(layout_tests tests/layout_tests.cpp)
+target_compile_definitions(layout_tests PRIVATE PH_UI_ATLAS="${PROJECT_BINARY_DIR}/tools/ui_atlas/ui.atlas" PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
+target_link_libraries(layout_tests PRIVATE game)
+add_dependencies(layout_tests ui_atlas_file)
+foreach(part 0 1 2 3)
+  add_test(NAME layout-${part} COMMAND layout_tests ${part} 4)
+endforeach()
+
 add_executable(hunter_tests tests/hunter_tests.cpp)
 target_compile_definitions(hunter_tests PRIVATE PH_UI_ATLAS="${PROJECT_BINARY_DIR}/tools/ui_atlas/ui.atlas" PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
 target_link_libraries(hunter_tests PRIVATE game)
@@ -219,11 +230,15 @@ add_executable(shooting_range ${PROJECT_SOURCE_DIR}/tools/shooting_range.cpp)
 target_compile_definitions(shooting_range PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
 target_link_libraries(shooting_range PRIVATE game)
 
+add_executable(ground_walk ${PROJECT_SOURCE_DIR}/tools/ground_walk.cpp)
+target_compile_definitions(ground_walk PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
+target_link_libraries(ground_walk PRIVATE game)
+
 add_executable(map_check ${PROJECT_SOURCE_DIR}/tools/map_check.cpp)
 target_link_libraries(map_check PRIVATE game)
 add_executable(map_sample ${PROJECT_SOURCE_DIR}/tools/map_sample.cpp)
 target_link_libraries(map_sample PRIVATE game)
-foreach(map village workshop harbor kitchen gulch baths)
+foreach(map village workshop harbor kitchen gulch baths layover)
   add_test(NAME map-${map} COMMAND map_check ${map} ${PROJECT_SOURCE_DIR}/content)
 endforeach()
 

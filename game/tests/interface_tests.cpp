@@ -90,6 +90,7 @@ void every_prop_has_a_picture() {
     }
     for (const PictureFile& p : pictures_of_hunter("marshal")) CHECK(p.slot < kLogo && slots.insert(p.slot).second, "%s shares its slot or has none", p.file.c_str());
     for (int form = 0; form < int(form_table().size()); ++form) {
+        for (int other = 0; other < form; ++other) CHECK(std::string(form_table()[size_t(form)].id) != form_table()[size_t(other)].id, "two objects are called %s", form_table()[size_t(form)].id);
         const std::string file = "form-" + std::string(form_table()[size_t(form)].id) + ".png";
         bool found = false;
         for (const PictureFile& p : pictures_of_map(form_table()[size_t(form)].map)) found |= p.slot == form_picture(form) && p.file == file;
@@ -806,6 +807,51 @@ void many_weapons_fit() {
     }
 }
 
+// A slot with more weapons than fit side by side scrolls: with the wheel, sideways on a trackpad, and along with the keys.
+void every_weapon_can_be_reached() {
+    const float2 sizes[] = {{1440, 900}, {2560, 1080}, {1280, 960}};
+    const std::vector<int>& weapons = weapons_for(WeaponSlot::kPrimary);
+    const int last = weapons.back();
+    const auto card = [&](const Game& g, int weapon) {   // Its picture in the row, in points of the menu block.
+        const float k = std::min(g.pixels.x / 1440, g.pixels.y / 900);
+        for (const UiShape& s : g.ui.painter().shapes())
+            if (const float y = (s.rect.y - g.pixels.y * 0.5f) / k + 450; s.kind == PH_UI_PICTURE && s.picture == weapon_picture(weapon) && y > 700) return Rect{(s.rect.x - s.rect.z - g.pixels.x * 0.5f) / k + 720, y, 2 * s.rect.z / k, 0};
+        return Rect{};
+    };
+    for (float2 size : sizes)
+        for (int text : {0, 2})
+            for (float2 by : {float2(0, -4000), float2(-4000, 0)}) {
+                Game g;
+                g.pixels = size, g.ui.settings.text_size = text;
+                g.ui.profile.loadout.weapon[0] = uint8_t(weapons.front());
+                g.open("loadout");
+                const float k = std::min(size.x / 1440, size.y / 900);
+                const auto at = [&](float2 p) { return float2((p.x - 720) * k + size.x * 0.5f, (p.y - 450) * k + size.y * 0.5f); };
+                g.point(at({800, 750}));
+                g.ui.handle({.what = InputEvent::What::kScroll, .by = by});
+                g.run();
+                const Rect r = card(g, last);
+                CHECK(r.w > 0 && r.x > 372 && r.right() < 1400, "after scrolling, the last weapon is at %.0f to %.0f", double(r.x), double(r.right()));
+                g.point(at({r.centre().x, 750})), g.press(Key::kMouseLeft);
+                CHECK(g.ui.profile.loadout.weapon[0] == last, "a click on it takes weapon %d", int(g.ui.profile.loadout.weapon[0]));
+                // The first one is below the slots now. A click there is for the slot.
+                g.point(at({330, 750})), g.press(Key::kMouseLeft);
+                CHECK(g.ui.profile.loadout.weapon[0] == last, "a card below the slots took a click");
+            }
+    Game g;
+    g.ui.profile.loadout.weapon[0] = uint8_t(weapons.front());
+    g.open("loadout");
+    g.press(Key::k1);
+    for (size_t i = 0; i < weapons.size(); ++i) {
+        if (i) g.press(Key::kRight);
+        else g.press(Key::kLeft), g.run();
+        const int on = g.ui.profile.loadout.weapon[0];
+        g.run(0.8f);
+        const Rect r = card(g, on);
+        CHECK(r.w > 0 && r.x > 372 && r.right() < 1400, "%s is chosen, but at %.0f to %.0f", weapon_table()[size_t(on)].id, double(r.x), double(r.right()));
+    }
+}
+
 void settings_survive_saving() {
     Settings s, back;
     Profile p, p_back;
@@ -825,7 +871,7 @@ void settings_survive_saving() {
     read_text(to_text(s, p) + "gloves a-pair-from-a-later-version 0.3\n", back, bare);
     CHECK(bare.gloves == -1, "unknown gloves are left off");
     // A damaged file never breaks the game.
-    for (const auto& [saved, wanted] : {std::pair("maps 7\n", 63), std::pair("maps 5\n", 5), std::pair("maps 7\nmaps-known 4\n", 7), std::pair("maps 15\nmaps-known 4\n", 63), std::pair("maps 15\nmaps-known 5\n", 15), std::pair("maps 31\nmaps-known 5\n", 63)}) {
+    for (const auto& [saved, wanted] : {std::pair("maps 7\n", 127), std::pair("maps 5\n", 5), std::pair("maps 7\nmaps-known 4\n", 7), std::pair("maps 15\nmaps-known 4\n", 127), std::pair("maps 15\nmaps-known 5\n", 15), std::pair("maps 31\nmaps-known 5\n", 127)}) {
         Profile chosen;
         read_text(saved, back, chosen);
         CHECK(chosen.maps == wanted, "%s was read as %d", saved, int(chosen.maps));
@@ -1193,7 +1239,9 @@ void matches_are_read_aloud() {
     g.open("prop-hiding");
     hears(g, "What will you be? 1, Wine barrel, chosen, Large, 180 health, Slow. 2, Amphora");
     g.open("prop-popped");
-    hears(g, "You got popped. June found you as a cheese wheel.");
+    g.run(0.5f);
+    const std::string popped = words(g);
+    CHECK(popped.find("You got popped. June found you as a cheese wheel.") != std::string::npos && popped.find("Right click: Previous. Click: Next") != std::string::npos, "popped: '%s'", popped.c_str());
     g.open("round-over");
     hears(g, "Your team 3, other team 2. Last one standing: Ines, as a hay bale. Found by you. Swap sides. You hide next, in 5 seconds");
     g.open("match-over");
@@ -1380,6 +1428,7 @@ int main() {
     a_hunter_turns_and_comes_closer();
     many_hunters_fit();
     many_weapons_fit();
+    every_weapon_can_be_reached();
     settings_survive_saving();
     keys_never_clash();
     licences_are_complete();

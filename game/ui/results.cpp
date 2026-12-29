@@ -40,21 +40,26 @@ void Interface::score_table(Rect r, const HudState& hud, Team team, bool whole_m
         ui_.player_badge({r.x + 36, y + 6, 36, 36}, player_colour(m.colour), !hunters && !whole_match, 2, 11);
         const std::string name = m.you ? "You" : m.name;
         const TextStyle letters = display(19, c.with(dim));
+        // Between the name and the first number, or the button for muting.
+        const bool mutes = m.can_mute && !whole_match, crossed = !whole_match && !m.alive;
+        const float ends = mutes ? r.right() - 308 - 24 : column(0) - 39, cross = crossed ? 26.f : 0.f;
+        const TextStyle small = body(14, c, Font::kBody);
+        std::string_view lost = m.connected ? "" : "Lost connection";
+        if (!m.connected && r.x + 84 + p.measure(name, letters) + 12 + cross + p.measure(lost, small) > ends) lost = "Offline";
+        const bool says_muted = !whole_match && m.muted && m.connected;  // The button says so too.
         float w = 0;
-        if (m.can_mute && !whole_match) {
+        if (mutes) {
             const Rect button{r.right() - 308, y + 7, 38, 34};
             if (ui_.mute_button(Ui::id("mute", m.number), button, {66, 52}, 20, m.muted)) ask(Request::What::kMute, m.number);
             ui_.name(Ui::id("mute", m.number), m.name);
-            const float marks = (m.alive ? 0.f : 26.f) + (m.muted ? p.measure("Muted", body(14)) + 12 : m.talking ? 28.f : 0.f);
-            w = ui_.text_within(name, r.x + 84, y + 13, button.x - 24 - marks - r.x - 84, letters);
-        } else {
-            w = p.text(name, r.x + 84, y + 13, letters);
         }
+        const float marks = cross + (!m.connected ? p.measure(lost, small) + 12 : says_muted ? p.measure("Muted", body(14)) + 12 : !whole_match && m.talking ? 28.f : 0.f);
+        w = ui_.text_within(name, r.x + 84, y + 13, ends - marks - r.x - 84, letters);
         float after = r.x + 84 + w + 12;
-        if (!whole_match && !m.alive) p.icon("close", {after, y + 16, 16, 16}, c.with(0.8f)), after += 26;
-        if (!whole_match && m.talking) p.icon("sound", {after, y + 15, 18, 18}, c), after += 28;
-        if (!whole_match && m.muted) after += p.text("Muted", after, y + 14.5f, body(14, c)) + 12;
-        if (!m.connected) p.text("Lost connection", after, y + 14.5f, body(14, c, Font::kBody));
+        if (crossed) p.icon("close", {after, y + 16, 16, 16}, c.with(0.8f)), after += 26;
+        if (!whole_match && m.talking && m.connected) p.icon("sound", {after, y + 15, 18, 18}, c), after += 28;
+        if (says_muted) after += p.text("Muted", after, y + 14.5f, body(14, c)) + 12;
+        if (!m.connected) p.text(lost, after, y + 14.5f, small);
         const std::string hid = clock_text(float(m.seconds_survived)), ping = m.bot ? "Bot" : std::to_string(m.ping_ms);
         const std::string cells[3] = {whole_match || hunters ? std::to_string(m.pops) : hid, whole_match ? hid : std::to_string(hunters ? m.decoys_popped : m.shots_baited), whole_match ? std::to_string(m.decoys_popped) : ping};
         for (int i = 0; i < 3; ++i) p.text(cells[i], column(i), y + 12.5f, body(17, c).at(Align::kCentre));

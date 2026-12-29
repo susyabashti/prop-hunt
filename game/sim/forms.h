@@ -7,8 +7,8 @@
 
 namespace ph {
 
-enum class MapId : uint8_t { kVillage, kWorkshop, kHarbor, kKitchen, kGulch, kBaths };
-constexpr int kMapCount = 6;
+enum class MapId : uint8_t { kVillage, kWorkshop, kHarbor, kKitchen, kGulch, kBaths, kLayover };
+constexpr int kMapCount = 7;
 
 struct Form {
     const char* id;

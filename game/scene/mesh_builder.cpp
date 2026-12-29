@@ -33,6 +33,23 @@ uint32_t MeshBuilder::sheet(const std::function<float3(float, float)>& shape, in
     return with_simpler([&] { return sheet_once(shape, across, along); });
 }
 
+uint32_t MeshBuilder::ground(const Ground& g) {
+    const uint32_t v0 = uint32_t(scene_.vertices.size()), i0 = uint32_t(scene_.indices.size());
+    std::vector<float3> normals(g.heights.size());
+    g.each_triangle([&](const int* c) {
+        const float3 a = g.corner(c[0]), n = cross(g.corner(c[1]) - a, g.corner(c[2]) - a);
+        for (int k = 0; k < 3; ++k) {
+            normals[size_t(c[k])] += n;
+            scene_.indices.push_back(uint32_t(c[k]));
+        }
+    });
+    for (size_t i = 0; i < g.heights.size(); ++i) {
+        const float3 n = length(normals[i]) > 1e-9f ? normalize(normals[i]) : float3(0, 1, 0);
+        vertex(g.corner(int(i)), n, normalize(cross(n, abs(n.z) < 0.9f ? float3(0, 0, 1) : float3(1, 0, 0))));
+    }
+    return finish(v0, i0);
+}
+
 uint32_t MeshBuilder::finish(uint32_t first_vertex, uint32_t first_index) {
     Mesh mesh;
     mesh.gpu = {first_index, uint32_t(scene_.indices.size()) - first_index, first_vertex,

@@ -14,6 +14,7 @@ namespace {
 const float2 kMiddle{720, 450};
 constexpr Colour kBright = rgb(0xfffaf0);
 constexpr float kFeedStays = 7;
+constexpr float kClockWidth = 500;       // And the clock.
 constexpr float kPropCardsWidth = 1290;  // How much room the cards need with the team list beside them.
 
 const char* stage_name(Stage s) {
@@ -82,7 +83,7 @@ void Interface::breath_line(const Rect& panel, const HudBreath& breath) {
 
 void Interface::clock(const HudState& hud) {
     Painter& p = ui_.paint;
-    anchor(0, -1, 500);
+    anchor(0, -1, kClockWidth);
     const bool frenzy = hud.stage == Stage::kFrenzy;
     const bool hunters = hud.team != Team::kProps;
     const int wins[2] = {hunters ? hud.my_wins : hud.their_wins, hunters ? hud.their_wins : hud.my_wins};
@@ -127,14 +128,22 @@ void Interface::feed(const HudState& hud) {
     anchor(1, -1);
     float y = 24;
     int shown = 0;
+    // Long names stop short of the clock.
+    const float widest = (whole().w * 0.5f - (137 + 21 * float(hud.wins_needed)) * scale_for(kClockWidth)) / scale_for(0) - 32 - 16;
     for (const HudFeedRow& f : hud.feed) {
         if (f.age > kFeedStays || shown == 4) break;
         const bool decoy = f.what == HudFeedRow::What::kPoppedDecoy;
         bool hunter_you = false, prop_you = false;
-        const std::string hunter = player_name(hud, f.hunter, hunter_you), prop = decoy ? "Decoy" : player_name(hud, f.prop, prop_you);
+        std::string hunter = player_name(hud, f.hunter, hunter_you), prop = decoy ? "Decoy" : player_name(hud, f.prop, prop_you);
         const TextStyle a = body(15, hunter_you ? kSun : kPaper), b = body(15, prop_you ? kSun : kPaper);
         const PictureId picture = form_picture(f.form);
-        const float wa = p.measure(hunter, a), wb = p.measure(prop, b), w = 13 + wa + 9 + 19 + 9 + wb + (picture ? 9 + 30 + 6 : 13);
+        const float others = 13 + 9 + 19 + 9 + (picture ? 9 + 30 + 6 : 13), room = widest - others;
+        float wa = p.measure(hunter, a), wb = p.measure(prop, b);
+        if (wa + wb > room) {  // The shorter one keeps all of its letters if it can.
+            hunter = ui_.shortened(hunter, max(room - wb, room * 0.5f), a), wa = p.measure(hunter, a);
+            prop = ui_.shortened(prop, room - wa, b), wb = p.measure(prop, b);
+        }
+        const float w = others + wa + wb;
         const float in = ease_out(f.age / kPanelIn), out = saturate((kFeedStays - f.age) / 0.4f);
         p.push_opacity(in * out * (shown == 2 ? 0.75f : shown == 3 ? 0.5f : 1.f));
         p.push({ui_.calm ? 0 : 24 * (1 - in), 0}, 1);
@@ -272,12 +281,12 @@ void Interface::frenzy_banner(const HudState& hud) {
         p.push_opacity(chips);
         const TextStyle words = display(21);
         const float a = p.measure("You run faster", words) + 74, b = p.measure("You reload faster", words) + 74, x = 720 - (a + 12 + b) * 0.5f;
-        chip(x, 268, "You run faster", "sprint", kPaper, kInk, Align::kLeft);
-        chip(x + a + 12, 268, "You reload faster", "ammo", kPaper, kInk, Align::kLeft);
+        chip(x, 276, "You run faster", "sprint", kPaper, kInk, Align::kLeft);
+        chip(x + a + 12, 276, "You reload faster", "ammo", kPaper, kInk, Align::kLeft);
         p.pop();
     } else if (chips > 0) {
         p.push_opacity(chips);
-        chip(720, 268, "Hunters are faster now", "hunter", kPaper, kInk);
+        chip(720, 276, "Hunters are faster now", "hunter", kPaper, kInk);
         p.pop();
     }
     p.pop();
@@ -661,12 +670,17 @@ void Interface::prop_hud(const HudState& hud) {
         if (me.pointing_at >= 0 && me.form_changes > 0) hint(Action::kCopy, copy);
         hint(Action::kLock, "Lock in place");
     }
-    const TextStyle t = Ui::on_scene(15);
-    float width = 24 - 26;
-    for (const Hint& h : keys) width += ui_.key_chip_width(pad ? h.pad : h.keys) + 9 + p.measure(h.does, t) + 26;
-    ui_.smoke({1408 - width, 678, width, 44}, 16, 0.5f);
-    ui_.hints(1396, 686, keys, Align::kRight);
+    key_strip(678, keys);
     release();
+}
+
+// Keys in the lower right corner, on a strip of their own.
+void Interface::key_strip(float y, const std::vector<Hint>& keys) {
+    const bool pad = ui_.device() == Device::kController;
+    float width = 24 - 26;
+    for (const Hint& h : keys) width += ui_.key_chip_width(pad ? h.pad : h.keys) + 9 + ui_.paint.measure(h.does, Ui::on_scene(15)) + 26;
+    ui_.smoke({1408 - width, y, width, 44}, 16, 0.5f);
+    ui_.hints(1396, y + 8, keys, Align::kRight);
 }
 
 void Interface::prop_popped(const HudState& hud) {
@@ -703,26 +717,30 @@ void Interface::prop_popped(const HudState& hud) {
     release();
 
     const HudPlayer* watched = nullptr;
-    for (const HudPlayer& m : hud.players)
+    int hiding = 0;
+    for (const HudPlayer& m : hud.players) {
         if (m.name == hud.watching && !m.you) watched = &m;
+        hiding += m.team == Team::kProps && m.alive && !m.you;
+    }
     if (!watched) return;
     anchor(1, 1);  // In the corner, because the Prop being watched stands in the middle.
     const float name_w = max(p.measure(watched->name, display(24)), p.measure("Watching", body(14)));
     const PictureId picture = form_picture(watched->form);
-    const float bar_w = 18 + 34 + 18 + 52 + 18 + name_w + (picture ? 18 + 58 : 0) + 18 + 34 + 18;
+    const float bar_w = 18 + 52 + 18 + name_w + (picture ? 18 + 58 : 0) + 18;
     const Rect bar{1408 - bar_w, 792, bar_w, 78};
     ui_.smoke(bar, 26, 0.62f);
-    const bool pad = ui_.device() == Device::kController;
     x = bar.x + 18;
-    ui_.key_chip(x, 814, "←", pad, 34, 17);
-    x += 18;
     ui_.player_badge({x, 805, 52, 52}, player_colour(watched->colour), true, 3, 16);
     x += 70;
     p.text("Watching", x, 808, body(14, kPaper));
     p.text(watched->name, x, 826.8f, display(24, kPaper));
     x += name_w + 18;
-    if (picture) p.picture(picture, {x, 802, 58, 58}), x += 76;
-    ui_.key_chip(x, 814, "→", pad, 34, 17);
+    if (picture) p.picture(picture, {x, 802, 58, 58});
+    // Session listens to the same two while you follow a teammate. With one left there is nobody to go to.
+    if (hiding > 1) {
+        const KeyPair &back = settings.bindings[size_t(Action::kAim)], &on = settings.bindings[size_t(Action::kFire)];
+        key_strip(738, {{label_of(back.keyboard), label_of(back.pad, ui_.brand), "Previous"}, {label_of(on.keyboard), label_of(on.pad, ui_.brand), "Next"}});
+    }
     release();
 }
 

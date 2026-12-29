@@ -124,3 +124,21 @@ python3 art/maps/finish/baths_sheets.py SHEETS                    # glazed brick
 | `baths_sheets.py` | The surfaces, and every sign, poster and tiled picture. The words are ours, the fonts are in `art/maps/fonts` |
 
 Bands of brick are cut in whole courses of `ROW` (4/54 m). Keep heights at multiples of it.
+
+## Frozen Layover
+
+`layover.py` is an original map: an airliner that lies across a frozen river. New in it is uneven ground (`terrain.py`), with
+caves below it that have a ground and a ceiling of their own.
+
+```sh
+python3 art/maps/finish/glacier_sheets.py SHEETS                   # snow, ice, rock, the plane's metal, seats: about a minute, without Blender
+python3 art/maps/finish/glacier_prints.py SHEETS                   # everything the airline and the station have printed: seconds
+```
+
+| File in `finish/` | Holds |
+| --- | --- |
+| `glacier.py` | Puts the parts together and names what covers each surface |
+| `glacier_land.py` | Snow, rock and ice over the uneven ground, caves, the waterfall, firs and the mountains. The model follows the ground people walk on, and gets rough only where nobody can stand |
+| `airliner.py` | The plane inside and out: round skin over the flat solids, engines, wings, seats, cockpit, bar |
+| `observatory.py` | The weather station, its cellar, the snow tunnel, the camp and the radio mast |
+| `glacier_sheets.py`, `glacier_prints.py` | The surfaces, and the pictures of Halfway Airways. Name, emblem and words are ours |

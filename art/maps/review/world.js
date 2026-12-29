@@ -15,6 +15,9 @@ const COLOURS = {
   'paint:sign': '#e9d9ad', 'paint:pole': '#c9483c', 'paint:bone': '#efe6d2',
   'tile:blue': '#6b9abb', 'tile:red': '#c47d6c', 'tile:pool': '#cfe6e6', 'tile:cellar': '#c7c1ae', 'tile:floor': '#8f8c84', 'wood:blue': '#2f659a', 'wood:red': '#a83a2e', 'hull:blue': '#2f659a', 'hull:cream': '#e6d6b0',
   'plaster:red': '#c98a78', 'paving:roof': '#a59b8c', enamel: '#e9e6db',
+  snow: '#eef4fa', 'snow:path': '#dfe7ef', 'snow:block': '#e2edf6', 'snow:tunnel': '#d3e4f2', frozen: '#a9d6e8', 'frozen:blue': '#79bfe0', 'stone:rock': '#7f8791', 'stone:coal': '#33343a',
+  skin: '#c9d0d4', 'skin:wing': '#d6dbdd', 'skin:cowling': '#8f999f', 'skin:fin': '#c8392e', alloy: '#9aa7ae', 'alloy:floor': '#7f8a90', 'alloy:cream': '#e6dcc2', 'alloy:dark': '#3b4046', seat: '#2f7f86', 'seat:leather': '#7a4a2c', 'velvet:aisle': '#9c3b38',
+  'timber:tar': '#5b3f2e', 'canvas:orange': '#ef7f2d', 'canvas:net': '#a08a5a', 'wood:bar': '#7d4526', 'wood:crate': '#c49358', 'leaf:fir': '#2f6a4d', 'iron:stove': '#2e2d30', 'iron:box': '#c79a2f',
   card: '#b58a5a', 'card:grove': '#3f7a45', 'card:nib': '#2f9a4a', 'card:wash': '#c3271f', 'card:frost': '#8fd0dc', 'card:match': '#e0a93a', 'enamel:white': '#e9e6db', 'enamel:red': '#b32a20', 'glass:jam': '#8d1526', cork: '#c0935a', paper: '#e6e0d0',
 };
 const FLOORS = ['lower', 'ground', 'upper', 'roof'];     // From the bottom up. What stands around the map is 'around'.
@@ -87,6 +90,34 @@ function sky(scene, sea, { colours = ['#e3cca8', '#80a8d6', '#4d7abd'], land: [l
   scene.add(land);
 }
 
+// Uneven ground: a grid of heights. Triangles are cut the same way as in the game.
+export function corners(g, i, j) {
+  const [a, b, d, e] = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([u, v]) => [g.at[0] + (i + u) * g.cell, g.at[1] + g.heights[j + v][i + u], g.at[2] + (j + v) * g.cell]);
+  return Math.abs(a[1] - e[1]) <= Math.abs(b[1] - d[1]) ? [[a, d, e], [a, e, b]] : [[a, d, b], [b, d, e]];
+}
+
+function terrain(g, [low, high], add) {
+  const looks = Object.fromEntries(g.materials.map((m) => [m.letter, lin(COLOURS[m.look] || COLOURS[m.look.split(':')[0]] || '#cccccc')]));
+  const parts = {};
+  g.cover.forEach((row, j) => [...row].forEach((letter, i) => {
+    if (letter === ' ') return;
+    const square = corners(g, i, j), y = Math.min(...square.flat().map((p) => p[1]));      // A wall goes with the level at its foot.
+    for (const t of square) {
+      const floor = g.floor || (y < low ? 'lower' : y < high ? 'ground' : 'upper'), c = looks[letter];
+      const part = (parts[floor] ||= { position: [], color: [] });
+      for (const k of g.ceiling ? [0, 2, 1] : [0, 1, 2]) { part.position.push(...t[k]); part.color.push(c.r, c.g, c.b); }
+    }
+  }));
+  for (const [floor, part] of Object.entries(parts)) {
+    const geometry = new THREE.BufferGeometry();
+    for (const k in part) geometry.setAttribute(k, new THREE.Float32BufferAttribute(part[k], 3));
+    geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.FrontSide, shadowSide: THREE.DoubleSide }));
+    mesh.castShadow = mesh.receiveShadow = true;
+    add(floor, mesh);
+  }
+}
+
 export async function build(map, propsUrl, { sea = null } = {}) {
   const scene = new THREE.Scene();
   const air = scene.fog = new THREE.Fog(map.open.colours?.[0] || '#e3cdac', 120, 420), wet = new THREE.Fog('#3f9fb0', 0, 16);
@@ -95,7 +126,7 @@ export async function build(map, propsUrl, { sea = null } = {}) {
   const floors = {};
   for (const f of [...FLOORS, 'around']) scene.add((floors[f] = new THREE.Group()));
 
-  const sun = new THREE.DirectionalLight('#ffe0c5', 3.6);
+  const sun = new THREE.DirectionalLight(map.open.sun || '#ffe0c5', 3.6);
   const heading = THREE.MathUtils.degToRad(map.sunHeading), high = THREE.MathUtils.degToRad(36);
   const from = new THREE.Vector3(Math.sin(heading) * Math.cos(high), Math.sin(high), -Math.cos(heading) * Math.cos(high));
   sun.position.copy(from).multiplyScalar(70);
@@ -105,7 +136,7 @@ export async function build(map, propsUrl, { sea = null } = {}) {
   sun.shadow.normalBias = 0.03;
   const reach = 33;
   Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 5, far: 150 });
-  scene.add(sun, new THREE.HemisphereLight('#a9bbe0', '#c9a27c', 1.55));
+  scene.add(sun, new THREE.HemisphereLight('#a9bbe0', map.open.bounce || '#c9a27c', map.open.fill || 1.55));
 
   const piles = new Map();
   for (const p of [...map.solids, ...map.drawn]) {
@@ -140,6 +171,7 @@ export async function build(map, propsUrl, { sea = null } = {}) {
       top.position.set(x, w.hi[1], z);
       floors.ground.add(top);
     }
+  for (const g of map.grounds || []) terrain(g, map.open.heights || [-1.6, 3], (floor, mesh) => floors[floor].add(mesh));
 
   // The loose objects of one real round, set down by the game's own rules.
   const gltf = await new GLTFLoader().parseAsync(Uint8Array.from(atob((await (await fetch(propsUrl)).json()).glb), (c) => c.charCodeAt(0)).buffer, '');

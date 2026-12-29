@@ -61,6 +61,26 @@ struct TextStyle {
 inline TextStyle display(float size, Colour c = theme::kInk) { return {.font = Font::kDisplay, .size = size, .colour = c}; }
 inline TextStyle body(float size, Colour c = theme::kInk, Font f = Font::kBodyBold) { return {.font = f, .size = size, .colour = c}; }
 
+// What was drawn where, in words. Only the tests ask for it: they look for things that run into each other.
+struct LayoutNotes {
+    struct Words {
+        std::string text;                 // Or the name of an icon.
+        bool icon;
+        float4 box, clip;                 // Left, top, right and bottom of the ink, and of where it may be drawn. In pixels.
+        float opacity;
+        size_t first, end;                // Its place among the shapes.
+    };
+    struct Place {                        // Can be pressed.
+        uint32_t id;
+        float4 box, clip;
+        size_t at;
+    };
+    std::vector<Words> words;
+    std::vector<Place> places;
+    size_t over = 0;                      // From this shape on, things lie on top of the others on purpose, as a dialog does.
+    void clear() { words.clear(), places.clear(), over = 0; }
+};
+
 using PictureId = uint8_t;                // A slot, see ui/pictures.h.
 
 class Painter {
@@ -74,6 +94,9 @@ public:
     // one after it half as large as the one before. Also 0 when the world itself shows anywhere.
     int least_blur() const;
     const Atlas& atlas() const { return atlas_; }
+
+    LayoutNotes* notes = nullptr;                     // Filled in when set. Cleared with every begin().
+    void lie_over() { if (notes) notes->over = shapes_.size(); }  // What comes next may cover what is there.
 
     // --- Where things land. Changes last until the matching pop. ---
     void push(float2 origin, float scale);            // `origin` is where 0, 0 goes, in the current points.
@@ -131,6 +154,7 @@ private:
     float lay_out(std::string_view s, const TextStyle& style, std::vector<Letter>& out) const;
     UiShape& add(uint32_t kind, Rect r, bool snap);
     float2 place(float2 p) const;
+    void note(std::string_view text, bool icon, float2 lo, float2 hi, size_t first);
 
     const Atlas& atlas_;
     std::vector<UiShape> shapes_;

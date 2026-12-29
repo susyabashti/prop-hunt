@@ -1,0 +1,135 @@
+{
+ "page": {
+  "title": "Finished Frozen Layover",
+  "about": "A snowy mountain map with an old silver airliner lying across a frozen river, ice caves, a frozen waterfall, a wooden weather station and a camp",
+  "place": "the glacier",
+  "heading": "Frozen Layover",
+  "intro": "Map 7 in its finished look, our own snow map. An airliner of Halfway Airways came down across a frozen river, and nobody was hurt. Walk through the plane, over its roof, and into the caves below.",
+  "gameLead": "Drawn by the real game, with its own light and shadows.",
+  "shotsLead": "Every room once, also from the real game. We drew every sign, poster and label ourselves.",
+  "lookAlt": "The approved floor plan in plain blocks, seen from above: the plane across the river, the station, the camp and the caves",
+  "lookLead": "Ground, walls, caves and hiding places are where they were in the plain blocks that you approved. New are real snow, ice and rock, the plane inside and out, the station's rooms, firs and the mountains around."
+ },
+ "exposure": 1.0,
+ "lampLight": 0.85,
+ "lampMost": 2.6,
+ "fog": "#dfeaf2",
+ "sky": [
+  [0.875, 0.918, 0.949],
+  [0.663, 0.788, 0.886],
+  [0.29, 0.498, 0.722],
+  [1, 0.98, 0.96]
+ ],
+ "rooms": [
+  [-27, -22, -12.6, -7.5, -4.7, 2.4, 0.6],
+  [19.8, -10, 27, 3, -4.7, 2.2, 0.6],
+  [-2.3, -9, 2.3, 11, -1.7, 1.05, 0.45],
+  [-2.6, -13, 2.6, 15, 1.1, 3.6, 0.5],
+  [-13.5, 11, 1.4, 15.8, -3, 0.1, 0.5],
+  [-24, 9, -13.5, 18.5, -3, -0.2, 0.42],
+  [-24, 9, -13.5, 18.5, 0, 3.1, 0.45],
+  [-24, 9, -13.5, 18.5, 3.4, 6.2, 0.45],
+  [16.2, 14.2, 21, 18.6, 0, 3.2, 0.5]
+ ],
+ "stands": [
+  {
+   "name": "Camp",
+   "at": [3.6, 0.7, 9.6],
+   "yaw": -2.25,
+   "pitch": -0.1
+  },
+  {
+   "name": "Plane's roof",
+   "at": [0.4, 3.75, -8.0],
+   "yaw": 3.12,
+   "pitch": -0.05
+  },
+  {
+   "name": "Frozen river",
+   "at": [-11.0, -4.2, -7.4],
+   "yaw": -1.98,
+   "pitch": 0.13
+  },
+  {
+   "name": "Cabin",
+   "at": [0.2, 1.12, 10.4],
+   "yaw": 0.01,
+   "pitch": -0.04
+  },
+  {
+   "name": "Cockpit",
+   "at": [0.3, 1.12, -9.9],
+   "yaw": 0.1,
+   "pitch": -0.2
+  },
+  {
+   "name": "Bar in the hold",
+   "at": [-1.4, -1.6, 5.4],
+   "yaw": -2.65,
+   "pitch": -0.09
+  },
+  {
+   "name": "Ice cave",
+   "at": [-14.6, -4.3, -9.6],
+   "yaw": 1.01,
+   "pitch": 0.11
+  },
+  {
+   "name": "Waterfall",
+   "at": [12.0, -4.2, 1.0],
+   "yaw": -1.97,
+   "pitch": 0.15
+  },
+  {
+   "name": "Weather station",
+   "at": [-14.6, 0.12, 13.6],
+   "yaw": 1.23,
+   "pitch": -0.07
+  },
+  {
+   "name": "Snow tunnel",
+   "at": [-2.0, -2.9, 14.3],
+   "yaw": 1.57,
+   "pitch": -0.06
+  },
+  {
+   "name": "Station's deck",
+   "at": [-13.4, 3.3, 8.6],
+   "yaw": -1.16,
+   "pitch": -0.22
+  }
+ ],
+ "game": [
+  ["camp", "From the camp", "The fire, the tent and the snow shelter, with the plane's tail above"],
+  ["river", "Under the plane", "The plane is a bridge over the frozen river, and its loading ramp leads up into the hold"],
+  ["roof", "Along the roof", "You can run over the snowy roof from one bank to the other"],
+  ["cabin", "The cabin", "Green seats, brass luggage nets and a red carpet"],
+  ["ice-cave", "The ice cave", "Blue ice, with a hole in the roof to drop through"],
+  ["waterfall", "The frozen waterfall", "As tall as a house, with the way into the grotto beside it"]
+ ],
+ "shots": [
+  ["south-bank", "The south bank", "The plane from the snow beside the camp"],
+  ["north-bank", "The north bank", "The torn side of the plane, seen from the snow"],
+  ["tail", "The tail", "Three red fins of Halfway Airways"],
+  ["engine", "An engine", "It came to rest on a rock by the station"],
+  ["west-wing", "The western wing", "It leans on the station's deck, so you can run across"],
+  ["broken-wing", "The broken wing", "A slope from the river up to the plane's doors"],
+  ["torn-side", "The torn side", "Where the cabin opens to the snow"],
+  ["cockpit", "The cockpit", "Every dial and lever"],
+  ["lounge", "The lounge", "A corner sofa under the airline's map, at the back of the plane"],
+  ["galley", "The galley", "The plane's small kitchen, beside the cockpit"],
+  ["hold-bar", "The bar in the hold", "Below the cabin"],
+  ["luggage", "The luggage hold", "In front of the bar, with the big door above the ramp"],
+  ["tunnel", "The snow tunnel", "From the plane's hold to the station's cellar"],
+  ["station", "The weather station", "Red doors, and stairs up to the loft"],
+  ["station-room", "The station's main room", "The weather map, a cloud chart and the counter"],
+  ["back-room", "The back room", "With the stairs up to the loft"],
+  ["loft", "The loft", "Under the roof, beside the deck"],
+  ["station-cellar", "The station's cellar", "Shelves, coal and the way into the tunnel"],
+  ["deck", "The station's deck", "The wing and the plane from above"],
+  ["ledge", "The ledge", "The whole plane from the high rock in the north"],
+  ["passage", "The meltwater passage", "A way out of the ice cave"],
+  ["grotto", "The grotto", "Behind the frozen waterfall"],
+  ["shelter", "The snow shelter", "A warm hollow beside the camp, with two ways in"]
+ ]
+}

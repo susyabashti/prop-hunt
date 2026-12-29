@@ -59,6 +59,7 @@ void GameAudio::leave_match() {
 }
 
 void GameAudio::breathe(const Session& session, float seconds) {
+    if (!kBreathingIsHeard) return;
     const auto woman = [&](int player) { return !kinds_.empty() && has_womans_voice(kinds_[hunter_of(kinds_, session.kit(player).outfit.hunter, player)].id); };
     runners_.clear();
     const Actor& me = session.me();
