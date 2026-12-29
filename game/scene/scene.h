@@ -99,6 +99,7 @@ struct Scene {
     std::vector<ClothBrush> brushes;  // Every swing of cloth that has not died away yet, near or far.
     std::vector<float3> cloth;        // Where loose cloth hangs, as points half a metre apart.
     std::vector<Aabb> solids;         // What players bump into.
+    std::vector<Aabb> waters;         // Water to swim in. None of the boxes is inside another. At most PH_MAX_WATERS are drawn.
     std::vector<ImageFile> images;
     // Goes up when the game gave images another painting. To show another finish, change `painting` in all images that
     // hold the old one, and `shift` in the materials that use them, and raise this once. The old finish stays on screen,

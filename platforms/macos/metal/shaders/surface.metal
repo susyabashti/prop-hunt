@@ -5,6 +5,7 @@
 #include "render/paint.h"
 #include "render/reach.h"
 #include "render/sprites.h"
+#include "render/water.h"
 
 struct SurfaceVertex {
     float4 position [[position, invariant]];  // The two steps of something see-through have to agree to the last bit.
@@ -207,7 +208,7 @@ inline SurfaceLook apply_pattern(const device GpuMaterial& m, SurfaceVertex in, 
             s.roughness = mix(s.roughness, 0.07f, pool);
             s.bump *= 1 - 0.93f * pool;
         }
-    } else if (kind == PH_PATTERN_WATER) {
+    } else if (kind == PH_PATTERN_WATER) {  // A basin too small to see into. Pools are drawn by water_surface().
         float t = f.time_frame.x;
         float4 a = noise_and_slope(float3(in.world.x * 5 + t * 0.6f, t * 0.9f, in.world.z * 5));
         float4 b = noise_and_slope(float3(in.world.x * 11, t * 1.6f, in.world.z * 11 - t * 0.8f));
@@ -252,6 +253,24 @@ inline float3 reflection_from(float3 p, float3 r, float roughness, float3 local_
     // The image was taken in the open plaza. Dim it to match the light found here.
     float here = luminance(local_light), there = f.reflection_centre.w;
     return c * clamp(here / max(there, 1e-4f), 0.02f, 1.3f);
+}
+
+// How far below the surface of a pool a place is, or 0 outside. The walls of a pool count as inside.
+inline float depth_in_water(float3 p, constant GpuFrame& f) {
+    for (int i = 0; i < int(f.waters[0].w); ++i) {
+        const float3 lo = f.waters[i * 2].xyz - float3(0.04f, 0.04f, 0.04f), hi = f.waters[i * 2 + 1].xyz + float3(0.04f, 0, 0.04f);
+        if (all(p > lo) && all(p < hi)) return hi.y - p.y;
+    }
+    return 0;
+}
+
+// What is left of a colour once it has come from `at` to the camera, if some of the way is through water. The water
+// itself is lit too, by the light at that place, so that far things turn into blue and not into black.
+inline float3 through_water(float3 colour, float3 at, float3 light, constant GpuFrame& f) {
+    float metres = 0;
+    for (int i = 0; i < int(f.waters[0].w); ++i) metres += water_between(f.camera_near.xyz, at, f.waters[i * 2].xyz, f.waters[i * 2 + 1].xyz);
+    if (metres <= 0) return colour;
+    return colour * water_leaves(metres) + light * float3(0.02f, 0.30f, 0.40f) * (1 - exp(-0.13f * metres));
 }
 
 // Candy and pearl paint, whose colour depends on where it is seen from.
@@ -338,11 +357,19 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
     float2 uv = in.position.xy * f.screen.zw;
     float3 colour = glow * f.sun_colour.w + own;
 
+    // Under water the sun is drawn into a net, and everything gets bluer and darker further down.
+    const float deep = depth_in_water(in.world, f);
+    float3 sun = f.sun_colour.xyz;
     // Sun.
     float facing = dot(smooth_normal, f.sun_direction.xyz);
     bool faces_sun = facing > -0.6f * s.subsurface_strength;
     float visible = sun_visible(faces_sun, in.world, smooth_normal, view_depth, in.position.xy, t.shadow, f);
-    if (faces_sun && visible > 0) colour += shade_light(s, f.sun_direction.xyz, f.sun_colour.xyz, visible);
+    if (faces_sun && visible > 0) {
+        if (deep > 0) {
+            sun *= water_leaves(deep) * water_net(in.world.xz + f.sun_direction.xz * (0.75f * deep / max(f.sun_direction.y, 0.4f)), f.time_frame.x, deep);
+        }
+        colour += shade_light(s, f.sun_direction.xyz, sun, visible);
+    }
     // Lamps.
     for (uint left = in.lamps; left != 0; left &= left - 1) {
         uint i = ctz(left);
@@ -413,7 +440,9 @@ inline float3 light_surface(SurfaceVertex in, const device GpuMaterial& m, Surfa
         float cf = (0.04f + 0.96f * fifth_power(1 - max(dot(s.coat_normal, s.view), 1e-3f))) * s.coat;
         ambient = ambient * (1 - cf) + reflection_from(in.world, reflect(-s.view, s.coat_normal), s.coat_roughness, local_light, t, f) * (cf * reflect_ao * lift);
     }
+    if (deep > 0) ambient *= water_leaves(deep);
     colour += ambient;
+    if (f.waters[0].w > 0) colour = through_water(colour, in.world, around, f);
     // The picture is kept at half precision, which cannot hold a glint thousands of times brighter than the sky.
     return through_air(min(colour, 4000.f), uv, view_depth, t.air, f);
 }
@@ -480,10 +509,46 @@ fragment ColourOut fading_fragment(SurfaceVertex in [[stage_in]], bool front [[f
     return {half4(half3(light_surface(in, materials[in.material], t, lamps, f, pictures)), 1)};
 }
 
+// The surface of a pool, from above or from below. What lies behind it is already in the picture, coloured by the water
+// on the way. Here only what the surface mirrors is laid over it: little from above, everything from below at a slant.
+inline ColourOut water_surface(SurfaceVertex in, SurfaceTextures t, constant GpuFrame& f) {
+    const float3 to_eye = f.camera_near.xyz - in.world;
+    const float eye_distance = length(to_eye), view_depth = 1 / in.position.w, seconds = f.time_frame.x;
+    const float3 view = to_eye / eye_distance;
+    const bool below = in.normal.y < 0;
+    float twist;
+    float2 lean = water_shape(in.world.xz, seconds, twist).xy * 0.42f;
+    const float near = saturate(1.6f - eye_distance / 9);
+    if (near > 0) {  // Small ripples, which would only sparkle further away.
+        const float4 fine = noise_and_slope(float3(in.world.x * 5.5f + seconds * 0.5f, seconds * 1.1f, in.world.z * 5.5f - seconds * 0.4f));
+        lean += fine.yw * (0.020f * near);
+    }
+    lean /= 1 + eye_distance * 0.03f;  // From far away many waves fall into one pixel, and what is left of them is flatter.
+    const float3 n = normalize(float3(-lean.x, 1, -lean.y)) * (below ? -1.f : 1.f);
+    const float straight = max(dot(n, view), 0.02f);
+    float mirrors = water_mirrors(straight, below);
+    float3 r = reflect(-view, n);
+    r.y = below ? min(r.y, -0.02f) : max(r.y, 0.02f);
+    BounceLight bounce = {t.bounce_red, t.bounce_green, t.bounce_blue};
+    const float3 local_light = bounce_average(bounce, in.world + float3(0, below ? -0.3f : 0.3f, 0), f);
+    const float lift = room_lift(luminance(local_light), f.open_average.w);
+    float3 colour = reflection_from(in.world, r, 0.12f, local_light, t, f) * lift;
+    if (below) {
+        // The mirrored floor is as far below as the pool is deep, seen through all that water.
+        colour = colour * water_leaves(4) + local_light * lift * float3(0.02f, 0.30f, 0.40f) * 0.45f;
+        colour = through_water(colour, in.world, local_light * lift, f);
+    } else {
+        const float glint = pow(saturate(dot(r, f.sun_direction.xyz)), 1400);
+        if (glint > 0.001f) colour += f.sun_colour.xyz * (glint * 90 * sun_visible(true, in.world, float3(0, 1, 0), view_depth, in.position.xy, t.shadow, f));
+    }
+    return {half4(half3(through_air(min(colour, 4000.f), in.position.xy * f.screen.zw, view_depth, t.air, f)), half(mirrors))};
+}
+
 fragment ColourOut glass_fragment(SurfaceVertex in [[stage_in]], const device GpuMaterial* materials [[buffer(0)]],
                                   const device GpuLight* lamps [[buffer(1)]], constant GpuFrame& f [[buffer(2)]], const device Picture* pictures [[buffer(3)]],
                                   SurfaceTextures t) {
     const device GpuMaterial& m = materials[in.material];
+    if (int(m.pattern.x) == PH_PATTERN_WATER) return water_surface(in, t, f);
     float3 colour = light_surface(in, m, t, lamps, f, pictures);
     float edge = pow(1 - saturate(abs(dot(unit_or(in.normal, float3(0)), normalize(f.camera_near.xyz - in.world)))), 2.5f);
     // Where its picture has nothing, there is nothing to reflect either, as past the rim of a puddle.
@@ -505,6 +570,7 @@ fragment ColourOut sky_fragment(SkyVertex in [[stage_in]], constant GpuFrame& f 
     float3 d = normalize(far_point.xyz / far_point.w - f.camera_near.xyz);
     float3 c = sky(d, f);
     c += f.sun_colour.xyz * 14 * smoothstep(0.99985f, 0.99996f, dot(d, f.sun_direction.xyz));
+    if (f.waters[0].w > 0) c = through_water(c, f.camera_near.xyz + d * 200, f.open_average.xyz * 0.5f, f);
     return {half4(half3(through_air(c, in.position.xy * f.screen.zw, f.air.w, air, f)), 1)};
 }
 
