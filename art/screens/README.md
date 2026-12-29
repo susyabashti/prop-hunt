@@ -187,6 +187,10 @@ spreading rings and screen shake, and keeps fades. Take the starting values from
 accessibility settings where it has them. What a voice says is described in
 [Sound](../../docs/architecture/audio.md#menus-read-aloud).
 
+The test `layout` draws every screen at all three text sizes and in small and large windows, and fails when words or
+buttons run into each other or leave their panel. A new screen is checked once it is in `SampleMatch::scenes()`.
+Words of any length, such as names, go through `Ui::fitted()` or `Ui::text_within()`.
+
 ## Sample content
 
 Player names, times, pings, scores and the weapon bars in M5 are samples. Weapon numbers come from
