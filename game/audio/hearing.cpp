@@ -103,6 +103,7 @@ float blocked_between(const Solids& solids, float3 ear, float3 source) {
 }
 
 Material ground_under(const Solids& solids, float3 at) {
+    if (solids.water_above(at) > 0.03f) return Material::kWater;
     Skip skip;
     RayHit hit;
     skip.all_bodies = true;

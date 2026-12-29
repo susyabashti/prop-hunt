@@ -95,8 +95,14 @@ struct Step {
         }
         const uint16_t held = a.held;
         a.held |= kJump;  // The key has done its work here.
-        move(shape, turn, way * (fast ? s.fast : s.speed), gait, 0, 0);
+        const float3 before = a.motion.position;
+        const int kind = a.team == Team::kHunters ? 0 : form_table()[size_t(a.form)].tier;
+        move(shape, turn, way * (fast ? s.fast : s.speed), gait, kind, 0);
         a.held = held;
+        // Strokes are heard like steps, but not from somebody who dives.
+        a.stride += length(float2(a.motion.position.x - before.x, a.motion.position.z - before.z));
+        if (deep > s.hushed) a.stride = 0;
+        if (a.stride > s.stroke) a.stride = 0, say(What::kFootstep, kind).amount = int16_t(fast ? 80 : 45);
     }
 
     // Without a `stride_length` no feet are heard.
@@ -106,9 +112,12 @@ struct Step {
         skip.self = around.self;
         skip.living = a.team == Team::kProps;
         const float3 before = a.motion.position;
+        const float falls = -a.motion.velocity.y, dry = around.solids.water_above(before);
         a.motion = walk(around.solids, shape, turn, skip, a.motion, want, pressed(kJump) && !stood_up, gait, &happened);
         if (happened.jumped) say(What::kJump, foot_kind);
-        if (happened.landed > 1.5f) say(What::kLand, foot_kind).amount = int16_t(min(happened.landed * 100, 32000));
+        const float wet = around.solids.water_above(a.motion.position);
+        if (dry <= 0 && wet > 0 && falls > 1.5f) say(What::kLand, foot_kind).amount = int16_t(min(falls * 100, 32000));  // On the water.
+        else if (happened.landed > 1.5f && wet < 0.5f) say(What::kLand, foot_kind).amount = int16_t(min(happened.landed * 100, 32000));
         if (a.motion.grounded && stride_length > 0) {
             const float3 moved = a.motion.position - before;
             a.stride += length(float2(moved.x, moved.z));

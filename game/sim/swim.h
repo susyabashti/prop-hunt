@@ -15,6 +15,14 @@ struct Swim {
     float foothold = 0.21f;             // Metres below where it floats at which the feet still find the floor.
     float lip = 0.5f;                   // Metres above the water that it gets out over.
     float leaves = 2.8f;                // Metres a second upwards. Faster than that it is on its way out.
+    float stroke = 1.3f;                // Metres from one stroke that can be heard to the next.
+    float hushed = 0.5f;                // Metres deeper than where it floats, nobody hears them.
+
+    // For whoever only sees them: whether the water carries a body this tall that stands `above` metres deep in it.
+    bool carries(float above, float tall, float share, bool grounded, float upwards) const {
+        const float deep = above - tall * share;
+        return deep > (grounded ? foothold + 0.02f : -0.12f) && upwards < leaves;
+    }
 };
 
 }  // namespace ph

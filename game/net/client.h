@@ -67,6 +67,7 @@ public:
         bool aiming = false, grounded = true, reloading = false, dazzled = false, sliding = false, crouching = false, winded = false;
         float breath = 1;                        // Left for running, from 1 to 0.
         bool empty = false;                      // Shot empty. Some weapons then stand open.
+        float wet = 0;                           // Metres of water above the feet. Whoever draws them fills it in.
     };
     const std::vector<Thing>& things() const { return things_; }
     const std::vector<Figure>& hunters() const { return figures_; }

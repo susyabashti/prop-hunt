@@ -65,6 +65,7 @@ private:
         float falling = 0;                     // Metres per second. Remembered until it lands.
         float next_ring = 0;                   // Seconds until the next splash while it moves through water.
         bool known = false;
+        bool under = false;                    // All of it is under water.
     };
     // One object on show, with the little motions that are only for the eye.
     struct Body {
@@ -83,7 +84,8 @@ private:
     void show_objects(Scene& scene, const Session& session, float seconds);
     void show(Scene& scene, const Session& session, uint16_t id, int form, const Pose& pose, float seconds);
     void show_barrels(const Session& session, float seconds);
-    void touch_ground(const Session& session, Footing& f, float3 foot, float radius, float weight, float seconds, bool slides = false);
+    bool touch_water(const Session& session, Footing& f, float3 foot, float3 before, float radius, float weight, float tall, float seconds);
+    void touch_ground(const Session& session, Footing& f, float3 foot, float radius, float weight, float tall, float seconds, bool slides = false);
     void act_out(const Session& session);
     void shot(const Session& session, const Event& e);
     void dress(Scene& scene, const Session& session, const ShownInFull& in_full);

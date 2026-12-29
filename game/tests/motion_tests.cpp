@@ -329,6 +329,47 @@ void nothing_jumps(const Hunter& who) {
     }
 }
 
+// Into the water with a jump, about in it and out again. The weapon stays dry, and the legs never stop.
+void swims_like_a_person(const Hunter& who) {
+    constexpr float kFloats = 1.75f * 0.74f;
+    for (const char* weapon : kIds) {
+        const Weapon& w = weapon_table()[size_t(find_weapon(weapon))];
+        Stage s(who, weapon);
+        Smoothness smooth;
+        const auto go = [&](float seconds, const char* moment) {
+            s.run(seconds, [&] { smooth.look(s, moment); });
+        };
+        const auto swim = [&](float speed, float left) {
+            const float a = s.f.yaw + kPi + radians(left);
+            s.f.velocity = float3(ph::sin(a), 0, ph::cos(a)) * speed;
+        };
+        go(0.5f, "standing");
+        s.act(What::kJump), s.f.grounded = false, s.f.velocity = {0, 5, 0};
+        while (s.f.position.y > -kFloats) {
+            s.f.velocity.y -= 19 * kFrame, s.f.wet = max(0.f, -s.f.position.y), go(kFrame, "jumping in");
+        }
+        s.f.velocity = {}, s.f.wet = kFloats, go(1, "treading water");
+        float most = 0, least = 10;
+        s.run(2, [&] {
+            const float knee = (inverse(s.place) * float4(s.at("calf_l"), 1)).z;
+            most = max(most, knee), least = min(least, knee);
+            smooth.look(s, "treading water");
+        });
+        CHECK(most - least > 0.10f, "%s with the %s: a knee moves %.2f m while they tread water", who.id.c_str(), weapon, double(most - least));
+        for (const auto& [speed, left] : {std::pair{2.7f, 0.f}, {2.7f, 90.f}, {2.7f, 180.f}, {2.7f, -90.f}, {3.6f, 0.f}}) swim(speed, left), go(1.2f, "swimming");
+        const float3 hips = s.at("pelvis"), feet = (s.at("foot_l") + s.at("foot_r")) * 0.5f;
+        CHECK(hips.y - feet.y < 0.55f, "%s with the %s: the feet hang %.2f m under the hips on the way", who.id.c_str(), weapon, double(hips.y - feet.y));
+        CHECK(s.at("head").y - s.f.position.y > 1.35f, "%s with the %s: the head is at %.2f m", who.id.c_str(), weapon, double(s.at("head").y - s.f.position.y));
+        if (w.slot == WeaponSlot::kPrimary) CHECK(s.weapon().c[3].y - s.f.position.y > kFloats - 0.12f, "%s holds the %s %.2f m under water", who.id.c_str(), weapon, double(kFloats - s.weapon().c[3].y + s.f.position.y));
+        swim(0, 0);
+        if (w.magazine) s.f.aiming = true, go(0.5f, "aiming in the water"), s.f.aiming = false, go(0.5f, "after that");
+        s.f.velocity.y = -2.2f, s.f.wet = 2.6f, go(1, "diving"), s.f.velocity.y = 2.4f, go(1, "coming up");
+        s.f.velocity.y = 3.5f, s.f.wet = 0.8f, go(0.2f, "climbing out");
+        s.f.velocity = {}, s.f.wet = 0, s.f.grounded = true, go(0.8f, "on the edge");
+        CHECK(smooth.fastest < 12, "%s with the %s: %s at %.1f m/s", who.id.c_str(), weapon, smooth.where.c_str(), double(smooth.fastest));
+    }
+}
+
 // The lowest that anything goes, counted from the ground. Joints, not skin.
 float deepest_of(const Stage& s) {
     float y = 1;
@@ -809,6 +850,7 @@ int main(int argc, char** argv) {
         aim_follows_the_look(who);
         both_hands_hold_on(who);
         nothing_jumps(who);
+        swims_like_a_person(who);
         slides_like_a_person(who);
         slides_end_well(who);
         crouches_like_a_person(who);

@@ -92,7 +92,24 @@ void a_fall_is_caught() {
     float lowest = 0;
     for (int i = 0; i < 300; ++i) s.step(1.f / 60), lowest = min(lowest, s.y());
     CHECK(lowest < -1.8f && lowest > -2.99f, "from the board it goes down to %.2f", double(lowest));
-    CHECK(s.count(What::kLand) == 0, "it lands on the floor");
+    CHECK(s.count(What::kLand) == 1 && s.heard.front().at.y > kLevel - 0.5f, "it is heard to land %d times, first at %.2f", s.count(What::kLand), double(s.heard.empty() ? 0 : s.heard.front().at.y));
+}
+
+void strokes_are_heard() {
+    Swimmer s(-1, {0, -1, -9});
+    s.step(2);
+    s.heard.clear();
+    s.in.set_move({0, -1});
+    s.step(2);
+    const int strokes = s.count(What::kFootstep);
+    CHECK(strokes >= 2 && strokes <= 5, "%d strokes in two seconds", strokes);
+    s.in.buttons = kSlide;
+    s.in.set_move({0, 0});
+    s.step(1);
+    s.heard.clear();
+    s.in.set_move({0, 1});
+    s.step(2);
+    CHECK(s.count(What::kFootstep) == 0, "a diver is heard %d times", s.count(What::kFootstep));
 }
 
 void props_hide_in_it() {
@@ -163,6 +180,7 @@ int main() {
     hunters_float_and_dive();
     everybody_gets_out();
     a_fall_is_caught();
+    strokes_are_heard();
     props_hide_in_it();
     shallow_water_is_waded_through();
     return report();
