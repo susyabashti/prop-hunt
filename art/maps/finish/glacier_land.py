@@ -114,6 +114,8 @@ def ground(k, land, ceiling, seed, looks=LOOKS):
     for i, c in enumerate(letters):
         if c in ROUGH:
             strong = np.clip((w[..., i] - .55) / .4, 0, 1) * hold * np.clip((.80 - n[..., 1] * (not ceiling)) / .2, 0, 1)
+            if getattr(land, "spines", None):                                              # Where ceiling and floor meet neither may break through the other.
+                strong = strong * np.clip((.97 - t) / .22, 0, 1)
             if c == "r":                                                                   # Broken ledges, larger on the high walls at the rim.
                 q = P * (1, 1.5, 1)
                 shape = np.abs(lumps(q, 1.9, seed)) * 1.5 - .75 + .45 * lumps(q, .5, seed + 1, 2) + np.clip(P[..., 1] - 4.2, 0, 1.5) * (1.6 * np.abs(lumps(q, 4.2, seed + 5, 2)) - 1.4)
@@ -146,6 +148,8 @@ def ground(k, land, ceiling, seed, looks=LOOKS):
         np.add.at(N, tri[:, c], cross)
     N = unit_rows(np.where(np.linalg.norm(N, axis=1, keepdims=True) > 1e-12, N, (0, 1, 0)))
     score = score.reshape(-1, len(letters)).copy()
+    if not ceiling and "g" in letters:                                                         # Nobody leaves footprints on a wall.
+        score[:, letters.index("g")] -= np.clip(.93 - N[:, 1], 0, .5) * 9
     # Snow lies where it is flat enough, and the wind has plastered it onto parts of the rock. Elsewhere the rock is bare.
     if not ceiling and "s" in letters and "r" in letters:
         plaster = np.clip(lumps(flat * (1, 1.5, 1), 3.4, seed + 41, 3) - .30, 0, .5) * 1.3
@@ -162,7 +166,7 @@ def ground(k, land, ceiling, seed, looks=LOOKS):
         both = np.maximum(score[:, S], score[:, B])
         score[:, S], score[:, B] = both + np.minimum(lying, 0) * 4, both - np.maximum(lying, 0) * 4
         # Small patches look like scraps of paper on a wall, so each of them goes to what is around it.
-        for mine, other, least in ((S, B, 3.0), (B, S, .5)):
+        for mine, other, least in ((S, B, 3.0), (B, S, 4.0 if getattr(land, "spines", None) else .5)):
             on = score.argmax(1) == mine
             inner = tri[on[tri].all(1)]
             _, patch = connected_components(coo_matrix((np.ones(len(inner) * 2), (inner[:, :2].T.ravel(), inner[:, 1:].T.ravel())), (len(flat),) * 2), False)
@@ -202,8 +206,7 @@ def ground(k, land, ceiling, seed, looks=LOOKS):
 def lands(f):
     k = f.maker("land")
     for i, (name, land, ceiling) in enumerate(f.layout.grounds):
-        looks = {**LOOKS, "s": "snowblock:tunnel"} if ceiling and name.startswith("shelter") else LOOKS       # Built of blocks.
-        ground(k, land, ceiling, 11 + i * 50, looks)
+        ground(k, land, ceiling, 11 + i * 50)
 
 
 # ---------------------------------------------------------------- pieces of ice, rock and snow
@@ -333,7 +336,7 @@ def net(d, lo, step):
 def lintels(f):
     """The rock, ice or snow around the mouth of each cave: whatever lies below the land and is not the passage, as one rounded piece."""
     land, step = f.layout.land, .15
-    boxes = [s for s in f.solids if s.get("part") == "lintel"]
+    boxes = [s for s in f.solids if s.get("part") == "lintel" and min(s["size"][0], s["size"][2]) > .2]       # The narrow ones only close gaps that nobody sees.
     done = 0
     for name, floor, ceiling in f.layout.grounds:
         if ceiling or name == "land":
@@ -370,6 +373,9 @@ def lintels(f):
             mid = P[tri].mean(1)
             c = np.stack([(mid[:, 2] - land.lo[1]) / land.cell, (mid[:, 0] - land.lo[0]) / land.cell]).astype(int)
             tri = tri[near[np.clip(c[0], 0, near.shape[0] - 1), np.clip(c[1], 0, near.shape[1] - 1)]]
+            _, piece = connected_components(coo_matrix((np.ones(len(tri) * 2), (tri[:, :2].T.ravel(), tri[:, 1:].T.ravel())), (len(P),) * 2), False)
+            area = np.bincount(piece[tri[:, 0]], np.linalg.norm(np.cross(P[tri[:, 1]] - P[tri[:, 0]], P[tri[:, 2]] - P[tri[:, 0]]), axis=1) / 2)
+            tri = tri[area[piece[tri[:, 0]]] > 1.5]                                            # Crumbs would hang in the air.
             kind = here[0]["look"].split(":")[0] if here else "stone"
             mat = "gneiss" if kind == "stone" else "blueice" if kind == "frozen" and low.min() < -1.5 else "snow"         # Up on the bank the ice lies under snow.
             N = np.zeros_like(P)
@@ -561,6 +567,9 @@ def mountains(f, lo, hi):
     for q in range(3):
         np.add.at(N, tri[:, q], cross)
     N = unit_rows(N)
+    # The very crest looks half away from the map, and would be as dark as the back of it.
+    here = unit_rows(-flat * (1, 0, 1))
+    N = unit_rows(N + here * np.clip(.25 - (N * here).sum(1), 0, 2)[:, None])
     rocky = .64 - N[:, 1] + .16 * lumps(flat, 17, 3, 4)
     corners = flat
     flat, N, tri, which = split(flat, N, tri, np.stack([-rocky, rocky], 1))

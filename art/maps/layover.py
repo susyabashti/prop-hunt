@@ -33,6 +33,7 @@ CELLAR_DOWN = (-22.0, 16.9, -17.6, 18.2)
 STATION_UP = (-20.8, 16.9, -17.0, 18.2)
 
 GROUND = dict(s=("snow", "snow"), r=("stone", "stone:rock"), i=("ice", "frozen"), b=("ice", "frozen:blue"), g=("snow", "snow:path"))
+STATION_LIGHT = "#ffe9cf"     # The usual warm white turns the wood orange in the game.
 
 
 def river(x):
@@ -160,7 +161,7 @@ def ice_cave(m, land):
     shaft(land, C, m, -20.6, -13.4, 1.15)
     m.place("Ice cave", (-18.6, ICE, -11.6), "Blue ice carved by meltwater, where the river comes from. Light falls in through a hole in the roof, and so can you.", loud=True)
     m.place("Meltwater passage", (-12.6, -1.4, -17.9), "The way the water used to take. It climbs from the cave to the north bank.")
-    m.lamp((-19.6, ICE + 2.6, -11.0), 9, "#8fd4f4", 3.2)
+    m.lamp((-19.6, ICE + 2.6, -11.0), 12, "#b4e2f8", 10.0)
     m.lamp((-13.8, -.6, -17.9), 6, "#9fd8f2", 2.4)
     m.box((-23.2, ICE, -16.2), (-21.6, ICE + 1.0, -14.9), "frozen:blue", part="ice block")
     m.box((-24.0, ICE, -11.4), (-22.8, ICE + 1.5, -10.4), "frozen:blue", part="ice block")
@@ -172,8 +173,8 @@ def grotto(m, land):
         [(20.6, river(20.6) - 1.2, ICE, 1.9, 2.9), (23.2, 1.4, ICE, 2.2, 3.4), (23.4, -2.2, -3.0, 1.8, 3.0), (22.6, -6.4, -.7, 1.7, 2.8), (19.0, -8.8, .4, 1.7, 2.7), (16.6, -8.8, .4, 1.7, 2.7)]],
         floor_cover="s", wall_cover="r", seed=9)
     m.place("Grotto", (23.2, ICE, 1.0), "Behind the frozen waterfall. It winds up through the rock and comes out on the north bank.", loud=True)
-    m.lamp((23.0, ICE + 2.3, .6), 7, "#9fd8f2", 2.6)
-    m.lamp((22.4, 1.2, -6.6), 6, "#ffd6a0", 2.0)
+    m.lamp((23.0, ICE + 2.3, .6), 9, "#c4e6f6", 4.5)
+    m.lamp((22.4, 1.2, -6.6), 8, "#ffd6a0", 4.0)
 
 
 def shelter(m, land):
@@ -351,7 +352,7 @@ def station(m):
     m.stairs((-17.5, CELLAR, 17.55), "-x", 1.2, FL - CELLAR, look="wood", under=CELLAR)
     m.box((x0 + .4, CELLAR, 12.0), (x0 + 1.2, CELLAR + 1.9, 15.6), "wood", part="shelves", face="+x")
     m.box((-20.6, CELLAR, 12.0), (-18.4, CELLAR + 1.1, 13.1), "stone:coal", part="coal")
-    m.lamp((-18.6, -.8, 14.8), 8, "#ffd6a0", 2.8)
+    m.lamp((-18.6, -.8, 14.8), 8, "#ffe6c8", 2.8)
 
     m.floor, m.area = "ground", "Weather station"
     look = "timber:tar"
@@ -370,9 +371,9 @@ def station(m):
     m.box((-14.9, FL, 9.4), (-13.8, FL + 1.3, 10.6), "iron:stove", part="stove", face="-x")
     m.box((-22.0, FL, 16.78), (-17.9, FL + .95, 16.9), "wood", part="panel")
     flight(m, (-16.3, 17.55), "-x")
-    m.lamp((-19.0, 2.6, 11.8), 7)
-    m.lamp((-20.6, 2.6, 16.0), 6)
-    m.lamp((-15.6, 2.6, 14.6), 5)
+    m.lamp((-19.0, 2.6, 11.8), 8, STATION_LIGHT, 1.6)
+    m.lamp((-20.6, 2.6, 16.0), 7, STATION_LIGHT, 1.5)
+    m.lamp((-15.6, 2.6, 14.6), 6, STATION_LIGHT, 1.5)
 
     m.floor, m.area = "upper", "Observer's loft"
     m.slab((x0, z0, x1, z1), UP - SLAB, UP, [STATION_UP], look="wood:floor")
@@ -386,8 +387,8 @@ def station(m):
     m.box((-15.4, UP, 11.4), (-13.9, UP + .85, 12.5), "wood", part="desk", face="-x")
     m.box((-20.8, UP, 16.78), (-17.0, UP + .95, 16.9), "wood", part="panel")
     m.box((-17.0, UP, 16.78), (-16.88, UP + .95, 18.2), "wood", part="panel")
-    m.lamp((-16.4, UP + 2.0, 13.2), 7)
-    m.lamp((-21.4, UP + 2.0, 13.0), 6)
+    m.lamp((-16.4, UP + 2.0, 13.2), 7, STATION_LIGHT, 1.2)
+    m.lamp((-21.4, UP + 2.0, 13.0), 6, STATION_LIGHT, 1.2)
     m.floor = "roof"
     m.slab((x0, z0, x1, z1), TOP, TOP + .4, look="snow")
     m.gable((x0 - .4, z0 - .4, x1 + .4, z1 + .4), TOP + .4, 2.3, "x", look="snow")

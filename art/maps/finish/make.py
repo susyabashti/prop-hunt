@@ -62,7 +62,7 @@ TINTS |= {"barnwood:pine": linear("#d8b78a") / BARN, "planks:pine": (1.0, 1.02, 
 TINTS |= {"paving:wet": (.62, .62, .64), "paving:roof": (1.02, .97, .92), "enamel:navy": linear("#24456f") / .82, "enamel:oxblood": linear("#7f2720") / .82}
 SHINY |= {"paving:wet": .55}
 TINTS |= {"foliage:fir": (.62, .86, .92), "alclad:white": (1.25, 1.27, 1.30), "alclad:dark": (.42, .45, .50), "alclad:cream": (1.30, 1.18, .92), "alclad:red": (1.05, .17, .11), "alclad:teal": (.10, .42, .46), "alclad:floor": (.62, .64, .66), "alclad:green": (.46, .60, .52),
-          "barnwood:tar": linear("#574a40") / BARN, "barnwood:pale": linear("#cdb48c") / BARN, "barnwood:floor": linear("#9c7a55") / BARN, "canvas:silk": linear("#e8772e") / linear("#ded2b8"), "seatcloth:leather": (.55, .36, .30), "gneiss:coal": (.16, .16, .17),
+          "barnwood:tar": linear("#574a40") / BARN, "barnwood:pale": linear("#d6c8aa") / BARN, "barnwood:floor": linear("#98826a") / BARN, "canvas:silk": linear("#e8772e") / linear("#ded2b8"), "seatcloth:leather": (.55, .36, .30), "gneiss:coal": (.16, .16, .17),
           "gneiss:cellar": (1.25, 1.18, 1.10), "snowblock:tunnel": (.96, 1.0, 1.04), "trodden:tunnel": (.94, .98, 1.03)}
 SHINY |= {"frost:snow": 1.4, "oakwood:raw": 1.7, "plaster:brick": 1.0}
 # How much of a metal these are. Pure metal shows only what it mirrors, and indoors the game's one picture for that is too
