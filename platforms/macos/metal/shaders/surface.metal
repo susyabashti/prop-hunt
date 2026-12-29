@@ -538,7 +538,14 @@ inline ColourOut water_surface(SurfaceVertex in, SurfaceTextures t, constant Gpu
         colour = colour * water_leaves(4) + local_light * lift * float3(0.02f, 0.30f, 0.40f) * 0.45f;
         colour = through_water(colour, in.world, local_light * lift, f);
     } else {
-        const float glint = pow(saturate(dot(r, f.sun_direction.xyz)), 1400);
+        // The sun in the water is broken into small sparkles by ripples too fine to see otherwise. Without them it would lie
+        // there in large white patches.
+        const float2 at = float2(0.8f * in.world.x - 0.6f * in.world.z, 0.6f * in.world.x + 0.8f * in.world.z) * 16;
+        const float2 finer = float2(0.6f * in.world.x + 0.8f * in.world.z, 0.6f * in.world.z - 0.8f * in.world.x) * 39;
+        const float2 rough = noise_and_slope(float3(at.x + seconds * 1.3f, seconds * 2.1f, at.y - seconds * 1.1f)).yw * 0.050f +
+                             noise_and_slope(float3(finer.x - seconds * 1.7f, seconds * 3.3f, finer.y + seconds * 1.9f)).yw * 0.040f;
+        const float2 broken = lean + rough * near;
+        const float glint = pow(saturate(dot(reflect(-view, normalize(float3(-broken.x, 1, -broken.y))), f.sun_direction.xyz)), mix(1400.f, 2600.f, near));
         if (glint > 0.001f) colour += f.sun_colour.xyz * (glint * 90 * sun_visible(true, in.world, float3(0, 1, 0), view_depth, in.position.xy, t.shadow, f));
     }
     return {half4(half3(through_air(min(colour, 4000.f), in.position.xy * f.screen.zw, view_depth, t.air, f)), half(mirrors))};

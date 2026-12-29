@@ -363,5 +363,61 @@
    "Benches for race day"
   ]
  ],
- "game": []
+ "game": [
+  [
+   "game-pool",
+   "The pool hall",
+   "Blue Herons on the left, Red Lobsters on the right"
+  ],
+  [
+   "game-hunter",
+   "A round as a Hunter",
+   "A teammate swims below while you watch the edge"
+  ],
+  [
+   "game-under",
+   "Under water",
+   "Light plays on the tiles, and the hall ripples overhead"
+  ],
+  [
+   "game-swim",
+   "A Hunter diving",
+   "Hunters swim and dive, but nobody can shoot with their head under water"
+  ],
+  [
+   "game-surface",
+   "At the surface",
+   "Half in and half out of the water"
+  ],
+  [
+   "game-eyes",
+   "Through a swimmer's eyes",
+   "Swim slowly and quietly up to the edge"
+  ],
+  [
+   "game-high",
+   "The red side",
+   "The slide ends in the shallow half"
+  ],
+  [
+   "game-board",
+   "From the diving platform",
+   "The highest jump into the deep half"
+  ],
+  [
+   "game-sun-deck",
+   "The red sun deck",
+   "Roofs run all the way round the pool"
+  ],
+  [
+   "game-frenzy",
+   "The Final Frenzy",
+   "Evening light in the last 30 seconds"
+  ],
+  [
+   "game-prop",
+   "A round as a Prop",
+   "Hiding in the sauna as a copper boiler"
+  ]
+ ]
 }
