@@ -20,9 +20,11 @@ add_library(game STATIC
   audio/speech_codec.cpp
   audio/talk.cpp
   audio/voices.cpp
+  core/bytes.cpp
   core/grid.cpp
   core/json.cpp
   core/math.cpp
+  core/pages.cpp
   input/controls.cpp
   net/client.cpp
   net/knowledge.cpp

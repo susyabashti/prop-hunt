@@ -101,6 +101,23 @@ public:
         frame_number_ = 0;
     }
 
+    void rest() override {
+        wait_until_idle();
+        full_width_ = full_height_ = 0;
+        canvas_ = other_canvas_ = {};
+        halved_ = false;
+        bloom_ = nil;
+        for (auto& level : bloom_levels_) level = nil;
+        effects_.let_go();
+        shadow_ = kept_shadow_ = nil;
+        small_ = kept_[0] = kept_[1] = between_ = blurred_picture_ = nil;
+        kept_count_ = 0;
+        between_next_ = enlarges_ = maker_ready_ = false;
+        maker_.forget();
+        motion_.drop();
+        have_previous_ = false;
+    }
+
     void set_options(const DrawOptions& options) override {
         const DrawOptions was = options_;
         options_ = options;
@@ -121,6 +138,7 @@ public:
         const uint32_t height = std::max(16u, uint32_t(std::lround(float(full_height_) * options_.scale)));
         NSUInteger hw = (width + 1) / 2, hh = (height + 1) / 2;
         effects_.resize(width, height);
+        if (!shadow_) make_shadow_maps();
         canvas_ = make_canvas(width, height);
         other_canvas_ = {};
         halved_ = false;
@@ -561,10 +579,10 @@ private:
         for (int i = 0; i < PH_CASCADES; ++i) had_moving_[i] = false, had_area_[i] = {};
     }
 
-    template <typename T>
-    id<MTLBuffer> buffer_of(const std::vector<T>& v) {
+    template <typename List>
+    id<MTLBuffer> buffer_of(const List& v) {
         if (v.empty()) return [device_ newBufferWithLength:16 options:MTLResourceStorageModeShared];
-        return [device_ newBufferWithBytes:v.data() length:v.size() * sizeof(T) options:MTLResourceStorageModeShared];
+        return [device_ newBufferWithBytes:v.data() length:v.size() * sizeof v[0] options:MTLResourceStorageModeShared];
     }
 
     void make_buffers(const Scene& scene) {

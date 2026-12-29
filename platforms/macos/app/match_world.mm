@@ -15,6 +15,7 @@ std::unique_ptr<MatchWorld> MatchWorld::make(id<MTLDevice> device, MTLPixelForma
     if (!w->show) return nullptr;
     w->renderer = Renderer::create(device, [NSBundle.mainBundle URLForResource:@"shaders" withExtension:@"metallib"], w->scene, output, error);
     if (!w->renderer) return nullptr;
+    w->scene.let_go_of_shapes();
     w->seconds_to_make = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
     return w;
 }
