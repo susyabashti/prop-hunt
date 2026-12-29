@@ -26,7 +26,8 @@ class Surfaces:
     def __init__(self, solids, look, cuts=(), covers=lambda s: True):
         """`look(solid, axis, sign, middle)` names the material of a piece of a face, or None to leave it out.
 
-        `cuts` are places on X and Z where the look of a floor may change. What stands against a solid is left out if
+        `cuts` are places on X and Z where the look of a floor may change, as (axis, place). With a third value, such as
+        (1, 1.2, "walls"), the look of walls may change there too, which bands of tiles need. What stands against a solid is left out if
         the solid `covers` it, which furniture does not: it never quite fills its box. Steps cover "loosely": thin lines
         stay free beside the treads, so what stands against them is drawn, but nothing is put along it.
         """
@@ -50,7 +51,7 @@ class Surfaces:
             us |= {lo[a], hi[a]}
             vs |= {lo[b], hi[b]}
         extra = {0: CUTS, 1: [], 2: CUTS}
-        tidy = lambda values, i: _merge(sorted([*values, *extra[i], *([c for k, c in cuts if k == i] if axis == 1 else [])]),
+        tidy = lambda values, i: _merge(sorted([*values, *extra[i], *[c[1] for c in cuts if c[0] == i and (axis == 1 or len(c) > 2)]]),
                                         min(lo[i] for lo, _, _ in faces), max(hi[i] for _, hi, _ in faces))
         us, vs = tidy(us, a), tidy(vs, b)
         mu, mv = (us[:-1] + us[1:]) / 2, (vs[:-1] + vs[1:]) / 2
