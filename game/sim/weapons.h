@@ -9,9 +9,9 @@ namespace ph {
 enum class WeaponSlot : uint8_t { kPrimary, kSidearm, kMelee };
 constexpr int kWeaponSlots = 3;
 // What sort of weapon it is. The menus list weapons under these, in this order, and the slot follows from it.
-enum class WeaponCategory : uint8_t { kNone, kSmg, kRifle, kShotgun, kSniper, kMachineGun, kPistol, kRevolver, kKnife, kTool, kCount };
+enum class WeaponCategory : uint8_t { kNone, kSmg, kRifle, kShotgun, kSniper, kMachineGun, kPistol, kMelee, kCount };
 constexpr WeaponSlot slot_of(WeaponCategory c) {
-    return c >= WeaponCategory::kKnife ? WeaponSlot::kMelee : c >= WeaponCategory::kPistol ? WeaponSlot::kSidearm : WeaponSlot::kPrimary;
+    return c >= WeaponCategory::kMelee ? WeaponSlot::kMelee : c >= WeaponCategory::kPistol ? WeaponSlot::kSidearm : WeaponSlot::kPrimary;
 }
 constexpr float kShowWithin = 0.45f;  // Pressing inspect again within so many seconds begins the show inspection.
 

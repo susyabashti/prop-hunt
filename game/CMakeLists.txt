@@ -106,7 +106,6 @@ add_library(game STATIC
   ui/sample_match.cpp
   ui/settings.cpp
   ui/settings_screen.cpp
-  ui/shelf.cpp
   ui/spoken.cpp
   ui/ui.cpp)
 target_include_directories(game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
@@ -157,7 +156,9 @@ add_executable(hunter_tests tests/hunter_tests.cpp)
 target_compile_definitions(hunter_tests PRIVATE PH_UI_ATLAS="${PROJECT_BINARY_DIR}/tools/ui_atlas/ui.atlas" PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
 target_link_libraries(hunter_tests PRIVATE game)
 add_dependencies(hunter_tests ui_atlas_file)
-add_test(NAME hunters COMMAND hunter_tests)
+foreach(part hunters weapons hands)
+  add_test(NAME hunters-${part} COMMAND hunter_tests ${part})
+endforeach()
 
 add_executable(scene_tests tests/scene_tests.cpp)
 target_compile_definitions(scene_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")

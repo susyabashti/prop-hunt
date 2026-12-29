@@ -391,7 +391,7 @@ void choose_looks(const std::vector<std::string>& args, Interface& ui) {
         p.loadout.weapon[size_t(weapon_table()[size_t(w)].slot())] = uint8_t(w);
         p.finish[w] = at == finishes.end() ? -1 : int(at - finishes.begin());
         p.wear[w] = std::stof(option(args, "--wear", "0"));
-        ui.show_skins(w);
+        ui.carry(w);
     }
 }
 

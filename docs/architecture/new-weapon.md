@@ -70,7 +70,7 @@ Add a row to `kWeapons` in `game/sim/weapons.cpp`, **at the end**. The place in 
 matches and the default loadout use (`{0, 4, 5}` in `weapons.h`), so a row in the middle changes everybody's guns. The table holds up to 16
 (`kMostWeapons`). Raise `kProtocol` in `game/net/protocol.h`, because an older game does not know the new number.
 
-- `.category` says what sort of weapon it is, such as `WeaponCategory::kPistol`. The Loadout lists it under that heading, and
+- `.category` says what sort of weapon it is, such as `WeaponCategory::kPistol`. The Loadout shows it in that category, and
   the slot it is carried in follows from it. Without one, the game does not compile. A sort that is not there yet is a new
   line in `WeaponCategory` (`weapons.h`) and its name in `category_words()` (`game/ui/catalogue.cpp`), nothing else.
 - Climb follows the free recoil of the real gun: momentum of bullet and powder, squared, over twice its weight. The
@@ -190,7 +190,6 @@ Eight to eleven seconds in all. The owner sees a film with sound before it is me
 | `game/play/stand_ins.cpp` * | A few boxes, shown if the model is missing | As the Desert Eagle, shorter |
 | `game/ui/catalogue.cpp`, `kWeaponWords` | One line, five bars. Its place here is its place within its category | After the Desert Eagle |
 | `game/ui/catalogue.cpp`, `kPictures` * | `weapon-<gun>.webp` and its size, after the mallet's | |
-| `game/ui/menus.cpp`, `order` in `skins()` | Its place in the tabs | After the Desert Eagle |
 | Lists of guns in `motion_tests`, `magazine_tests`, `feel_tests`, `effects_tests` * | Its id, wherever guns like it stand | |
 | `docs/spec/game-design-document.md` A2, A3 | Climb and seconds | |
 
@@ -199,6 +198,8 @@ Eight to eleven seconds in all. The owner sees a film with sound before it is me
 Then `python export.py glock-18`, which writes the gun, its light copy and `looks.json`. For the menus
 `python game_pictures.py weapon-glock` draws the picture into `build/game-pictures`. It only replaces pictures that are already in
 `content/ui/pictures`, so copy a new one there yourself, and put the printed size into `kPictures`.
+`python game_pictures.py look-glock-18` draws it in every finish, as a new last row of `weapon-skins.webp`. Its size
+follows from the tables. The test `interface` compares it, so it fails until the picture has the row.
 
 ## 7. Sounds
 

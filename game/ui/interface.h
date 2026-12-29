@@ -12,6 +12,7 @@
 #include <array>
 #include <functional>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "play/hunters.h"
@@ -26,7 +27,7 @@
 
 namespace ph {
 
-enum class Screen : uint8_t { kMain, kPlay, kLobby, kLoadout, kSkins, kHunters, kSettings, kPause, kMatch, kCount };
+enum class Screen : uint8_t { kMain, kPlay, kLobby, kLoadout, kHunters, kSettings, kPause, kMatch, kCount };
 enum class Dialog : uint8_t { kNone, kFriends, kProblem };  // Opens over a screen.
 enum class SettingsPage : uint8_t { kGraphics, kControls, kCrosshair, kSound, kAccessibility, kCredits, kCount };
 
@@ -49,10 +50,15 @@ public:
     Screen screen() const { return screen_; }
     void show(Screen screen);                     // Goes there without a way back.
     void show_settings(SettingsPage page);
-    void show_gloves(bool own, bool in_hands);    // Loadout and Skins open at the gloves the next time.
-    void show_in_hands(bool on) { in_hands_ = on; }   // Whether Skins shows weapons in the player's hands.
-    void show_skins(int weapon) { skin_filter_ = weapon + 1; }  // Skins opens at this weapon the next time. -1 is all of them.
-    bool skins_at_gloves() const;
+    struct LoadoutPlace {
+        int slot = 0;                             // Of what it shows large.
+        WeaponCategory category = WeaponCategory::kNone;  // Or else all weapons of this one.
+        bool close = false, in_hands = false;     // A closer look, and in the player's hands.
+    };
+    static constexpr int kGloveSlot = kWeaponSlots, kSlots = kWeaponSlots + 1;  // The Loadout has the weapons, then the gloves.
+    void show_loadout(const LoadoutPlace& at);    // Goes to one place in it, without a way back.
+    int loadout_slot() const { return slot_; }
+    void carry(int weapon);                       // Takes it along. The Loadout is at its slot.
     bool dialog_open() const { return dialog_ != Dialog::kNone; }
     void close_dialog() { open(Dialog::kNone); }
     void open_friends(bool join, std::string_view code = {});
@@ -110,6 +116,7 @@ public:
     OnShow on_show() const;
     int weapon_copies = 1;                        // The Loadout lists each weapon this often. More than once only to see how it holds many.
     float hunter_shown = 0;                       // How far that picture has faded in, from 0 to 1, or -1 when it cannot be drawn.
+    bool still_pictures = true;                   // Of a weapon, until the live one is there. Off only to see what is drawn live.
     bool hunter_waits = false;                    // What on_show() asks for is not there yet.
 
 private:
@@ -124,13 +131,6 @@ private:
     static bool up(const HudState& hud) { return hud.stage == Stage::kMatchOver && !hud.replay.on && hud.results_age >= 0; }
     Rect whole() const;                           // The full screen, in points of the menu block.
 
-    // A picture, or a piece of one.
-    struct Look {
-        PictureId picture = kNoPicture;
-        float4 part = {0, 0, 1, 1};
-        Look(PictureId p, float4 of = {0, 0, 1, 1}) : picture(p), part(of) {}
-    };
-
     // --- menus.cpp ---
     bool header(std::string_view title);          // True when Back was pressed.
     void main_menu();
@@ -141,49 +141,44 @@ private:
     void lobby();
     void lobby_team(Rect r, bool hunters);
     void pause();
-    void skins();
-    void open_skins();                            // At what the player has on.
-    void glove_skins();                           // What Skins shows for them.
-    void wear_gloves(int pair, float wear);
+
+    // --- loadout.cpp ---
+    void open_loadout(const LoadoutPlace& at);
+    void to_bench(int slot);
+    void to_category(WeaponCategory category);    // kNone is for the gloves.
+    void loadout();
+    void loadout_chips();
+    void loadout_categories();
+    void loadout_hints(float shown);
+    struct Tile {
+        WidgetId id;
+        Cutout look;
+        std::string name;
+        bool on;                                  // The player has it.
+    };
+    int loadout_tiles(const std::vector<Tile>& all, Rect window, int across, float2 size, float gap, Rect picture, float text);
+    void loadout_weapons();
+    void loadout_name(std::string_view name, std::string_view skin);
+    void weapon_bench();
+    void glove_bench();
+    void weapon_up_close();
+    void gloves_up_close();
     // A place in glove_table(), or -1 for what the chosen Hunter brought along.
     struct Pair {
         std::string name, cut, sort, about;
-        Colour tray;
-        Look look;                                // On their own.
+        Cutout look;                                // On their own.
         PictureId in_hand;                        // Around a weapon. There may be none.
     };
     Pair gloves(int pair) const;
-    void look_at_worn_gloves();
-    void condition_list(float y, bool gloves);
-    bool skin_card(WidgetId id, Rect r, bool chosen, bool worn, Colour tray, const Look& look, std::string_view name, std::string_view sort);
-    void showcase(const Look& look, Rect room, float shade_y, float shade_width);
+    void showcase(const Cutout& look, Rect room, float shade_y, float shade_width);
     void live_weapon(int weapon, int finish, float wear, Rect room, float shade_y, float shade_width, float note_y);
     void held_weapon(int weapon, int finish, float wear, Rect window);
     void still_painting(float2 middle);
-    void in_hands_or_not(int weapon);
     void look_over(int weapon);
     void move_light();
-    void turn_weapon();
-
-    // --- loadout.cpp ---
-    struct Carried {                              // A thing that can be carried, as a card shows it.
-        WidgetId id;
-        int what;                                 // A weapon, or a pair of gloves, where -1 is the Hunter's own.
-        int group;                                // Its category. From 1.
-        std::string category, sort, name;         // "Pistols", "Pistol", "Glock-18"
-        Look look;
-        bool on;                                  // The player has it.
-    };
-    std::vector<Carried> carried_in(int slot) const;
-    void loadout();
-    void loadout_slots();
-    std::string slot_title() const;
-    void loadout_list(const std::vector<Carried>& all);
-    void loadout_card(const Carried& c, Rect r, const Press& press);
-    float loadout_panel(const Carried& shown, const Carried& held, std::string_view about, float inside);
-    void weapon_details(const Carried& shown, const Carried& held);
-    void glove_details(const Carried& shown, const Carried& held);
-    std::string words_about_weapon(int weapon) const;  // What the panel shows.
+    void turn_weapon(Rect room);                  // Dragging in this room does.
+    std::string words_about_weapon(int weapon) const;
+    std::string words_for_loadout() const;
     std::string words_about_gloves(int pair) const;
 
     // --- hunter_picker.cpp ---
@@ -287,9 +282,6 @@ private:
     float scale_for(float needs_width) const;     // How much larger text makes a group that needs that much room.
     void release() { ui_.paint.pop(); }
 
-    static constexpr int kGloveSlot = kWeaponSlots, kSlots = kWeaponSlots + 1;  // Loadout has the weapons, then the gloves.
-    static constexpr int kGloveSkins = 100;       // The last filter in Skins.
-
     Ui ui_;
     std::vector<Request> requests_;
     Screen screen_ = Screen::kMain, leaving_ = Screen::kMain;
@@ -313,21 +305,21 @@ private:
     // What each menu remembers.
     bool friends_only_ = false;
     int slot_ = 0;
-    struct Carry {                                // The list of what fits the open slot.
-        int group = 0;                            // The category on show. 0 is all of them.
-        WidgetId look = 0;                        // The card the player looks at, or 0 for what they have.
-        WidgetId focus = 0;                       // The last one it scrolled to with the keys.
-        WidgetId pointed = 0;                     // Below the pointer, and since when.
-        double since = 0;
-        float at = 0, to = 0;                     // How far it is scrolled, in points, and will be.
-        bool open = false;                        // It has scrolled to what the player has.
+    struct Carry {                                // The rest of the Loadout.
+        WeaponCategory category = WeaponCategory::kNone;  // Its weapons are on show, as tiles.
+        bool close = false;                       // Nothing but the thing itself is.
+        WidgetId focus = 0;                       // The last tile it scrolled to with the keys.
+        float at = 0, to = 0;                     // How far the tiles are scrolled, in points, and will be.
+        bool open = false;                        // They have scrolled to what the player has.
     } carry_;
+    struct Hop {
+        uint32_t shows = 0;
+        float age = 1;                            // Seconds since it began to show that.
+    };
+    std::unordered_map<WidgetId, Hop> hops_;      // Of the things on the left.
     float last_chance_ = 0, last_chance_to_ = 0;  // How far the row of weapons is scrolled while Hunters wait, and will be.
     int last_chance_held_ = -1;                   // The weapon it last scrolled to.
-    int skin_filter_ = 0, skin_ = 0, condition_ = 0;  // The filter is 0 for all, or 1 more than a weapon. Or kGloveSkins.
-    float skin_list_ = -1, skin_list_to_ = 0;     // How far their row is scrolled, in points, and will be. Negative before the first frame.
-    int pair_ = 0;                                // The gloves on show there. -1 is the Hunter's own.
-    bool in_hands_ = false;                       // Gloves are shown around a weapon, and weapons in the player's hands.
+    bool in_hands_ = false;                       // A closer look shows it in the player's hands.
     int looks_ = 0;                               // How often a weapon was to be looked over there.
     // The weapon that is drawn live, and how the player turned it, in degrees.
     OnShow on_bench_;

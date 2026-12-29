@@ -50,10 +50,10 @@ are the palette names from there. `ui.json` repeats the values so it can be used
 | M2 | Play: maps, team size, quick or private | M3 |
 | M3 | Finding a match. The menu stays usable | M4 when found, M1 on cancel |
 | M4 | Lobby: both teams, ready, swap team, invite | H1 or P1 when the countdown ends |
-| M5 | Loadout: primary, sidearm, melee, gloves | M5b, M6, M6b |
+| M5 | Loadout: what you carry, large, with its skins. A category along the top opens its weapons as tiles | M5b, M6, M6b |
 | M5b | Choose a Hunter: a list of portraits, and one large live Hunter to turn and look at. M5c shows it with 24 | M5 |
-| M6 | Skins: finish and condition, turn the weapon, see and inspect it in your hands, move the light | M5, M6b |
-| M6b | Skins, gloves tab: skin and condition, alone or holding your weapon | M5, M6 |
+| M6 | A closer look: turn the weapon, see and inspect it in your hands, move the light | M5 |
+| M6b | A closer look at the gloves, alone or holding your weapon | M5 |
 | M7 to M11 | Settings: graphics, controls, crosshair, sound, accessibility | back to where you came from |
 | M11b | Settings, Credits: whose work is in the game, with each licence | back to where you came from |
 | M12 | Pause. The match keeps running behind it | the match, M5, M7, M1 |
@@ -74,9 +74,9 @@ are the palette names from there. `ui.json` repeats the values so it can be used
 
 ## Hunters and gloves
 
-- Every Hunter comes with their own gloves. Until the player equips a pair, the glove slot in M5 shows
+- Every Hunter comes with their own gloves. Until the player equips a pair, the gloves in M5 are
   those, by name, and they are what first person shows.
-- M6b lists the glove skins and ends with one more tile, the Hunter's own gloves, to go back to them.
+- The first tile of the gloves in M5 is the Hunter's own pair, to go back to it.
 - First person (H2 to H5) shows the arms of the Hunter the player chose, with the gloves they wear.
 - All Hunters play the same, and teammates may choose the same one. The panel in M5b says so.
 
@@ -100,20 +100,28 @@ The numbers are in `hunterPicker` in `ui.json`.
 
 ## The Loadout
 
-The numbers are in `loadout` in `ui.json`.
+The numbers are in `loadout` in `ui.json`. The owner chose this version from
+[two to click through](https://claude.ai/artifact/CnLhmfKejUyPPEJu93bUre), where every part has its reason, from the
+[Laws of UX](https://lawsofux.com). Weapon and skins are one flow, not two screens.
 
-- Three parts: a slot for each thing you carry on the left, everything that fits the open slot in the
-  middle, and the one you look at on the right, large, with what it can do.
-- The list is sorted into categories: SMGs, rifles, shotguns, snipers, machine guns, pistols, revolvers,
-  knives and tools. Only those with a weapon in them show. "All" has a heading for each, and a tab shows
-  one alone. A slot with a single category has neither. Gloves are sorted by their cut in the same way.
-- Three cards in a row, and it scrolls down when it is full, so it holds any number. A row that is cut
-  off and fades out at the bottom shows that there is more.
-- Looking at a weapon and choosing one are separate. Pointing at a card or moving to it with the keys
-  looks at it: it gets the ink edge. A click or Return takes it: it gets the yellow edge and the check.
-- While you look at another weapon, a yellow mark on each bar shows where the one you have stands.
-- Q and E, or the lower shoulder buttons, go through the categories. 1 to 4, or the upper ones, go
-  through the slots.
+- It opens on the weapon you carry, large, with its skins beside it. That is what most people come for, so it takes no
+  click (Pareto Principle), and what you look at is the largest thing there (Von Restorff Effect).
+- On the left is all you carry: the Hunter, three weapons, gloves. Pictures only, as each is known by its shape. Yellow is
+  the open one (Selective Attention).
+- Along the top are the categories, in words: SMGs, rifles, shotguns, snipers, machine guns, pistols, melee and gloves.
+  Only those with something in them show. One category at a time keeps the choice small, however many weapons come (Hick's Law).
+- A category opens its weapons as large tiles, three in a row, a name and a picture each, in the skin the player has on
+  them. They scroll, and a cut-off row at the bottom shows that there is more.
+- Choosing a weapon also takes it along and returns to the large view. Choosing a skin puts it on. Nothing asks for a
+  confirmation, and the weapon on the left hops when it changes (Doherty Threshold, Peak-End Rule).
+- Skins are always Factory New for now. Once players earn skins, a condition belongs to each one they own.
+- The eye opens a closer look. All else goes away: turn it, move the light, see it in your hands, inspect it.
+- What the keys do shows only to those who use them, and always in the closer look (Tesler's Law).
+- Q and E, or the lower shoulder buttons, go through the categories. 1 to 4, or the upper ones, go through what you
+  carry. F or a press on the right stick looks closer. Esc goes back one step at a time.
+
+Players will earn skins later, and also parts such as sights. Until then, no empty places and no locks show. The one list
+of skins that a player can put on is `skins_for()` in `game/ui/loadout.cpp`.
 
 ## Muting a teammate
 
@@ -188,8 +196,8 @@ The design uses only things a game renderer can draw directly:
   mapping and the interface in the [performance budget](../../docs/architecture/performance-budget.md).
 - **Text and icons:** distance-field atlases, so one set stays sharp at every size. Build them from
   `content/ui/fonts/` and `icons/` when the game is built. Do not commit them.
-- **Menu backgrounds:** the live map or attic scene, blurred. Weapons in Loadout and Skins are the
-  real models.
+- **Menu backgrounds:** the live map or attic scene, blurred. The large weapon in the Loadout is
+  the real model.
 - **Digits:** Lilita One's numbers are not all the same width. Place each digit of a clock or
   counter in a cell 0.56 of the text size, centred, so the numbers do not jitter.
 

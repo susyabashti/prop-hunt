@@ -15,7 +15,7 @@ bool make_hunter_pictures(const std::string& content, NSURL* folder);
 //   --screenshots FOLDER  keeps the pictures, one for each Hunter
 //   --size 1440x900
 int check_hunters(const std::vector<std::string>& arguments);
-// The same for Skins, with every weapon in finishes that there is no picture of.
+// The same for the closer look in the Loadout, with every weapon in three finishes.
 int check_skins(const std::vector<std::string>& arguments);
 
 }  // namespace ph

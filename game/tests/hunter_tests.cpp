@@ -1,4 +1,4 @@
-// Checks on what the menus draw live: the large Hunter, and the weapon in Skins. Run with: ctest --test-dir build -R hunters
+// Checks on what the menus draw live: the large Hunter, and the weapon in the Loadout. Run with: ctest --test-dir build -R hunters
 #include <chrono>
 #include <cmath>
 #include <fstream>
@@ -339,8 +339,8 @@ void one_follows_the_other() {
 }
 
 void a_weapon_changes_its_finish_in_place() {
-    Picker p(nullptr, "skins");
-    CHECK(p.ui.on_show().weapon >= 0 && p.ui.on_show().hunter < 0, "Skins shows no weapon");
+    Picker p(nullptr, "loadout");
+    CHECK(p.ui.on_show().weapon >= 0 && p.ui.on_show().hunter < 0, "the Loadout shows no weapon");
     p.show.settle(p.ui);
     CHECK(p.ui.hunter_shown == 1 && p.show.now().stage && !p.ui.hunter_waits, "the weapon is not there");
     // Dragging turns it, and it coasts on.
@@ -364,11 +364,11 @@ void a_weapon_changes_its_finish_in_place() {
     p.run(1);
     CHECK(light > 20 && light < 60 && near(p.ui.on_show().light, light, 0.1f), "the light is at %.1f and then %.1f", light, p.ui.on_show().light);
 
-    // Another condition of the same weapon takes the place of this one without a gap, and stays as it was turned.
+    // Another skin takes the place of this one without a gap, and stays as it was turned.
     const int before = p.prepared;
     const OnStage* const first = p.show.now().stage;
     const float kept = p.ui.on_show().turned;
-    p.ui.handle({.what = InputEvent::What::kPointer, .at = {1200, 506}});
+    p.ui.handle({.what = InputEvent::What::kPointer, .at = {1306, 325}});
     p.press(Key::kMouseLeft);
     p.run(kFrame);
     CHECK(p.ui.hunter_waits, "nothing new is asked for");
@@ -435,9 +435,10 @@ void hands_move_as_in_a_match() {
 }
 
 void a_weapon_is_looked_over_in_the_hands() {
-    Picker p(nullptr, "skins");
-    p.ui.show_skins(find_weapon("ak-47"));
-    CHECK(p.match.set_scene("skins", p.ui, true), "no Skins");
+    Picker p(nullptr, "loadout");
+    p.ui.carry(find_weapon("ak-47"));
+    p.ui.profile.finish[find_weapon("ak-47")] = -1;
+    CHECK(p.match.set_scene("loadout-close", p.ui, true), "no closer look");
     p.show.settle(p.ui);
     std::vector<Handled> did;
     const auto run = [&](float seconds) {
@@ -489,7 +490,7 @@ void a_weapon_is_looked_over_in_the_hands() {
 
     // Another finish does not stop the hands.
     const OnStage* const first = p.show.now().stage;
-    key(Key::kRight);
+    p.ui.profile.finish[find_weapon("ak-47")] = 0;
     until_there(2);
     CHECK(p.show.now().stage != first && in() == "show", "the next finish does %s", in().c_str());
     check_did({}, "the sounds go on");
@@ -585,7 +586,10 @@ void somebody_lives_behind_the_menus() {
 
 }  // namespace
 
-int main() {
+// Loading the models takes a while, so that parts can run side by side: "hunters", "weapons" and "hands". Without a name,
+// all of them.
+int main(int argc, char** argv) {
+    const auto part = [&](const char* name) { return argc < 2 || std::string_view(argv[1]) == name; };
     std::ifstream file(PH_UI_ATLAS, std::ios::binary);
     static const std::vector<char> bytes((std::istreambuf_iterator<char>(file)), {});
     std::string error;
@@ -593,16 +597,22 @@ int main() {
     kinds = load_hunter_kinds(PH_CONTENT, error);
     CHECK(!kinds.empty(), "%s", error.c_str());
     if (failures) return report();
-    surroundings_give_the_right_light();
-    every_hunter_holds_every_weapon();
-    they_stand_where_the_layout_wants_them();
-    somebody_lives_behind_the_menus();
-    one_follows_the_other();
-    one_that_is_missing_is_said();
-    weapons_fit_their_room();
-    a_weapon_changes_its_finish_in_place();
-    weapons_are_held_as_in_a_match();
-    hands_move_as_in_a_match();
-    a_weapon_is_looked_over_in_the_hands();
+    if (part("hunters")) {
+        surroundings_give_the_right_light();
+        every_hunter_holds_every_weapon();
+        they_stand_where_the_layout_wants_them();
+        somebody_lives_behind_the_menus();
+        one_follows_the_other();
+        one_that_is_missing_is_said();
+    }
+    if (part("weapons")) {
+        weapons_fit_their_room();
+        a_weapon_changes_its_finish_in_place();
+        weapons_are_held_as_in_a_match();
+    }
+    if (part("hands")) {
+        hands_move_as_in_a_match();
+        a_weapon_is_looked_over_in_the_hands();
+    }
     return report();
 }

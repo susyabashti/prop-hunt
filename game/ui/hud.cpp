@@ -329,8 +329,8 @@ void Interface::hunter_waiting(const HudState& hud) {
             ui_.focus_ring(r, 17, press.focus);
             p.fill(r, mix(kWell, kPaperHover, press.hover), 17);
         }
-        const PictureId picture = weapon_picture(o, profile.finish[o]);
-        p.picture(picture, fit(picture, around({r.centre().x, 788 + move}, 108, 34)));
+        const Cutout look = weapon_look(o, profile.finish[o]);
+        p.picture(look.picture, fit(look, around({r.centre().x, 788 + move}, 108, 34)), 1, 0, look.part);
         p.text(weapons[size_t(o)].name, r.centre().x, 808 + move, body(14).at(Align::kCentre));
         ui_.name(id, weapons[size_t(o)].name, category_words(weapons[size_t(o)].category).one), ui_.value(id, on ? "chosen" : "");
         if ((press.clicked || keyed) && !on) {

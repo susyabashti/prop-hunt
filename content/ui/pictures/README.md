@@ -15,8 +15,10 @@ put the sizes it prints into `game/ui/catalogue.cpp`.
 The last two kinds exist for every Hunter named in `kPicturedHunters` in `game/ui/catalogue.cpp`, and the game only loads
 those of the chosen Hunter. For any other Hunter, the menus show a smaller picture of the own pair that the build draws.
 
-Every finish is shown on one weapon, for the cards in Skins and wherever a weapon is small. The large weapon in Skins is
-drawn live, so any weapon can be seen in any finish. Its still picture only shows until the live one is there.
+`weapon-skins.webp` has every weapon in every finish, a row for each weapon and a column for each finish, plain first, in the
+order of the game's own tables. It is for tiles, and wherever a weapon is small. The large weapon in the Loadout is drawn live.
+Its still picture only shows until the live one is there. New weapons and finishes go at the end of their table, so that the
+pictures that are there keep their places.
 
 Pictures of the Props are not kept here. The build draws them from the finished models in
 `content/props`, so they always match what players see in a match. `platforms/macos/form_pictures`
