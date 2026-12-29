@@ -454,9 +454,10 @@ void a_weapon_is_looked_over_in_the_hands() {
         p.ui.handle({.what = InputEvent::What::kRelease, .key = k});
         run(kFrame);
     };
-    // At the pace of a real game. Faster than that, a move is over before a busy computer has loaded the next weapon.
+    // It gets ready in the background. Time must not pass faster than it does in the game meanwhile, or what the hands do is
+    // over before a slow machine is ready.
     const auto until_there = [&](int before) {
-        for (int i = 0; i < 60000 && (p.prepared == before || p.ui.hunter_waits || p.ui.hunter_shown < 1); ++i) run(kFrame), std::this_thread::sleep_for(std::chrono::milliseconds(16));
+        for (int i = 0; i < 60000 && (p.prepared == before || p.ui.hunter_waits || p.ui.hunter_shown < 1); ++i) run(kFrame), std::this_thread::sleep_for(std::chrono::milliseconds(p.prepared == before ? 16 : 1));
     };
     const auto in = [&]() -> std::string {
         const auto* hands = dynamic_cast<const HandsStage*>(p.show.now().stage);

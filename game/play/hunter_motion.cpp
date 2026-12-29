@@ -36,6 +36,16 @@ struct Place {
 Place operator*(const Place& a, const Place& b) { return {a.turn * b.turn, a.at + rotate(a.turn, b.at)}; }
 Place seen_from(const Place& a, const Place& b) { return {inverse(a.turn) * b.turn, rotate(inverse(a.turn), b.at - a.at)}; }
 
+// A turn in half the memory: there are millions. It is off by less than 0.004 degrees, and no bone ends up a millimetre away.
+struct SmallTurn {
+    int16_t x = 0, y = 0, z = 0, w = 32767;
+    SmallTurn(Quat q) : x(small(q.x)), y(small(q.y)), z(small(q.z)), w(small(q.w)) {}
+    operator Quat() const { return {float(x) / 32767, float(y) / 32767, float(z) / 32767, float(w) / 32767}; }  // blend() makes its length 1 again.
+
+private:
+    static int16_t small(float v) { return int16_t(floor(clamp(v, -1, 1) * 32767 + 0.5f)); }
+};
+
 // One clip, with a pose at even steps in time. Reading it is a blend of two neighbours.
 struct Take {
     float length = 1;
@@ -44,7 +54,7 @@ struct Take {
     float spare = -1;             // From here until `back` the next one is on show beside the old one. Negative if it never is.
     int steps = 1;                // There is one pose more than this.
     std::vector<uint8_t> parts;   // Which parts of the pose it moves.
-    std::vector<Quat> turns;      // One for each of those, pose after pose.
+    std::vector<SmallTurn> turns;  // One for each of those, pose after pose.
     std::vector<float3> hips, weapon, left_hand;  // One for each pose, or empty.
     float both = 0;
     std::vector<Place> gear[3];   // Where the weapon's own moving parts are, seen from the weapon. One for each pose, or empty.
@@ -128,7 +138,7 @@ void mix_in(HunterPose& p, const Take& t, float time, float amount, float turned
     const int i = std::min(int(at), t.steps - 1);
     const float k = at - float(i);
     const size_t n = t.parts.size();
-    const Quat *a = &t.turns[size_t(i) * n], *b = a + n;
+    const SmallTurn *a = &t.turns[size_t(i) * n], *b = a + n;
     const Quat all = turned_by(turned);
     for (size_t j = 0; j < n; ++j) {
         Quat q = blend(a[j], b[j], k);
@@ -295,6 +305,7 @@ std::shared_ptr<const HunterMoves> read_hunter_moves(const Model& model, const M
         const bool hands = turns[arm(0)] && turns[arm(1)] && turns[kWeaponBone];
         if (trunk) t.parts.push_back(kChest), t.parts.push_back(kHead);
         if (hands) t.parts.push_back(kLeftHand);
+        t.turns.reserve(size_t(t.steps + 1) * t.parts.size());  // No more than that, because it stays.
         for (int s = 0; s <= t.steps; ++s) {
             const float time = t.length * float(s) / float(t.steps);
             HunterPose p = m.quiet;

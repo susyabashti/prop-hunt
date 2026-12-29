@@ -16,6 +16,7 @@
 #include "play/hunters.h"
 #include "play/jolts.h"
 #include "play/magazines.h"
+#include "play/seen_surface.h"
 #include "play/session.h"
 #include "play/stand_ins.h"
 #include "play/weapon_view.h"
@@ -108,6 +109,9 @@ private:
     ThingsOnShow clutter_on_show_;
     std::unique_ptr<Magazines> magazines_;
     std::vector<Clutter::Mover> movers_;       // Everything on show that can shove it aside.
+
+    std::shared_ptr<const SeenSurface> surface_;  // Of the map.
+    std::array<float3, kMaxPlayers> shot_from_;  // Where everyone's last shot or blow began.
 
     CameraPose camera_;
     CameraShake shaking_;

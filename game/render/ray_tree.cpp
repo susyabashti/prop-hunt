@@ -29,7 +29,7 @@ float along(float3 v, int axis) { return axis == 0 ? v.x : axis == 1 ? v.y : v.z
 
 class Builder {
 public:
-    explicit Builder(const std::vector<RayTriangle>& triangles) : triangles_(triangles) {
+    explicit Builder(const LongList<RayTriangle>& triangles) : triangles_(triangles) {
         items_.reserve(triangles.size());
         for (uint32_t i = 0; i < triangles.size(); ++i) {
             const RayTriangle& t = triangles[i];
@@ -38,7 +38,7 @@ public:
         }
     }
 
-    std::vector<RayEntry> build() {
+    LongList<RayEntry> build() {
         out_.resize(2);
         fill(0, 0, items_.size(), 0);
         return std::move(out_);
@@ -106,20 +106,20 @@ private:
         return half;
     }
 
-    const std::vector<RayTriangle>& triangles_;
-    std::vector<Item> items_;
-    std::vector<RayEntry> out_;
+    const LongList<RayTriangle>& triangles_;
+    LongList<Item> items_;
+    LongList<RayEntry> out_;
 };
 
 }  // namespace
 
-std::vector<RayEntry> make_ray_tree(std::vector<RayTriangle> triangles) {
+LongList<RayEntry> make_ray_tree(LongList<RayTriangle> triangles) {
     if (triangles.empty()) triangles.push_back({});  // One without a size, which no ray meets.
     return Builder(triangles).build();
 }
 
-std::vector<RayTriangle> still_triangles(const Scene& scene) {
-    std::vector<RayTriangle> all;
+LongList<RayTriangle> still_triangles(const Scene& scene) {
+    LongList<RayTriangle> all;
     const size_t still = scene.still_count();
     for (size_t i = 0; i < still; ++i) {
         const Instance& s = scene.instances[i];

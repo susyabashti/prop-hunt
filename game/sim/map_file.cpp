@@ -1,6 +1,8 @@
 #include "sim/map_file.h"
 
+#include <algorithm>
 #include <bit>
+#include <charconv>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -12,6 +14,7 @@
 namespace ph {
 namespace {
 
+constexpr int kMostCorners = 512;
 constexpr float kFurthest = 500;  // Metres from the middle. Anything beyond is a mistake.
 
 bool inside(float3 p, float3 lo, float3 hi) { return p.x >= lo.x && p.y >= lo.y && p.z >= lo.z && p.x <= hi.x && p.y <= hi.y && p.z <= hi.z; }
@@ -47,6 +50,7 @@ public:
                    rules.waters.push_back(water);
                    return true;
                }) &&
+               each(j["grounds"], "grounds", 0, [&](const Json& g, const std::string& at) { return ground(g, at); }) &&
                each(j["lamps"], "lamps", 0, [&](const Json& l, const std::string& at) { return lamp(l, at); }) &&
                each(j["spots"], "spots", 0, [&](const Json& s, const std::string& at) { return spot(s, at); }) &&
                each(j["spawns"]["hunters"], "spawns.hunters", kPlayersPerSide, [&](const Json& s, const std::string& at) { return spawn(s, at, rules.hunter_spawns); }) &&
@@ -101,7 +105,7 @@ private:
     }
 
     bool solid(const Json& j, const std::string& name) {
-        static const char* const shapes[] = {"box", "cylinder", "capsule"};
+        static const char* const shapes[] = {"box", "cylinder", "capsule", "hull"};
         StaticSolid s;
         int shape;
         if (!one_of(j["shape"].text, shapes, name + ".shape", shape)) return false;
@@ -117,9 +121,72 @@ private:
             if (std::fabs(length - 1) > 0.01f) return fail(name + ".turn is not a rotation");
             s.pose.turn = unit(Quat{q[0], q[1], q[2], q[3]});
         }
+        if (s.shape.kind == SolidShape::Kind::kHull && !corners(j["corners"], name + ".corners", s)) return false;
         s.see_through = j["seeThrough"].as_bool(false);
         out_.rules.solids.push_back(s);
         return true;
+    }
+    // Three numbers for each, one after the other. They are text, because a list of them takes 44 MB while a map is read.
+    bool corners(const Json& j, const std::string& name, StaticSolid& s) {
+        constexpr size_t kMostCorners = 128;
+        std::vector<float> n;
+        const char *at = j.text.data(), *end = at + j.text.size();
+        for (bool more = true; more;) {
+            while (at < end && *at == ' ') ++at;
+            double v;
+            const auto [stop, e] = std::from_chars(at, end, v);
+            if ((more = e == std::errc() && abs(v) <= kFurthest)) n.push_back(float(v)), at = stop;
+        }
+        if (at != end || n.size() < 12 || n.size() % 3 || n.size() > kMostCorners * 3) return fail(name + " needs three numbers for each of 4 to " + std::to_string(kMostCorners) + " corners, as text");
+        auto all = std::make_shared<std::vector<float3>>();
+        const float3 lo = float3(-s.shape.size.x, 0, -s.shape.size.z) * 0.5f, hi = lo + s.shape.size, slack(0.01f);
+        for (size_t i = 0; i < n.size(); i += 3) {
+            const float3 p(n[i], n[i + 1], n[i + 2]);
+            if (!inside(p, lo - slack, hi + slack)) return fail(name + " do not fit into the size");
+            all->push_back(p);
+        }
+        s.corners = std::move(all);
+        return true;
+    }
+    // One solid for each thing that this ground is made of, all with the same heights.
+    bool ground(const Json& j, const std::string& name) {
+        Ground g;
+        StaticSolid s;
+        float3 lowest;
+        if (!point(j["at"], name + ".at", lowest) || !number(j["cell"], name + ".cell", 0.1f, 10, g.cell)) return false;
+        const Json &rows = j["heights"], &cover = j["cover"];
+        g.deep = int(rows.size()), g.across = int(rows[size_t(0)].size());
+        if (g.across < 2 || g.deep < 2 || g.across > kMostCorners || g.deep > kMostCorners) return fail(name + ".heights needs 2 to " + std::to_string(kMostCorners) + " rows and columns");
+        if (cover.size() + 1 != rows.size()) return fail(name + ".cover needs one row less than heights");
+        g.ceiling = j["ceiling"].as_bool(false);
+        float top = 0;
+        for (const Json& row : rows.items) {
+            if (int(row.size()) != g.across) return fail(name + ".heights has rows of different lengths");
+            for (const Json& h : row.items) {
+                float height;
+                if (!number(h, name + ".heights", 0, kFurthest, height)) return false;
+                g.heights.push_back(height);
+                top = max(top, height);
+            }
+        }
+        std::string all;
+        for (const Json& row : cover.items) {
+            if (int(row.text.size()) + 1 != g.across) return fail(name + ".cover needs one letter less than heights in every row");
+            all += row.text;
+        }
+        s.shape = {SolidShape::Kind::kGround, {g.cell * float(g.across - 1), max(top, 0.01f), g.cell * float(g.deep - 1)}};
+        s.pose.position = lowest + float3(s.shape.size.x * 0.5f, 0, s.shape.size.z * 0.5f);
+        size_t used = 0;
+        for (const Json& made : j["materials"].items) {
+            const std::string letter = made["letter"].text;
+            if (letter.size() != 1 || letter == " " || !find_material(made["material"].text, s.material)) return fail(name + ".materials needs a letter and a material that the game knows");
+            auto part = std::make_shared<Ground>(g);
+            for (char c : all) part->filled.push_back(c == letter[0]), used += c == letter[0];
+            if (std::find(part->filled.begin(), part->filled.end(), 1) == part->filled.end()) continue;
+            s.ground = std::move(part);
+            out_.rules.solids.push_back(s);
+        }
+        return used + size_t(std::count(all.begin(), all.end(), ' ')) == all.size() || fail(name + ".cover has a letter that is not in its materials");
     }
     template <size_t N>
     bool one_of(const std::string& word, const char* const (&words)[N], const std::string& name, int& out) {
@@ -197,14 +264,14 @@ bool read_map(std::string_view text, MapId id, MapFile& out, std::string& error)
 }
 
 bool find_material(std::string_view name, Material& out) {
-    static const char* const names[] = {"stone", "wood", "metal", "ceramic", "glass", "fabric", "rubber", "plaster", "water", "flesh"};
+    static const char* const names[] = {"stone", "wood", "metal", "ceramic", "glass", "fabric", "rubber", "plaster", "water", "snow", "ice", "flesh"};
     for (int i = 0; i < int(std::size(names)); ++i)
         if (name == names[i]) return out = Material(i), true;
     return false;
 }
 
 const char* map_folder(MapId id) {
-    static const char* const folders[kMapCount] = {"village", "workshop", "harbor", "kitchen", "gulch", "baths"};
+    static const char* const folders[kMapCount] = {"village", "workshop", "harbor", "kitchen", "gulch", "baths", "layover"};
     return folders[int(id)];
 }
 
@@ -246,6 +313,12 @@ uint32_t fingerprint(const Map& map) {
         const Pose& p = s.pose;
         add(uint32_t(s.shape.kind) | uint32_t(s.material) << 8 | uint32_t(s.see_through) << 16);
         add_all({s.shape.size.x, s.shape.size.y, s.shape.size.z, p.position.x, p.position.y, p.position.z, p.turn.x, p.turn.y, p.turn.z, p.turn.w});
+        if (s.corners)
+            for (float3 c : *s.corners) add_all({c.x, c.y, c.z});
+        if (!s.ground) continue;
+        add(uint32_t(s.ground->across) << 1 | uint32_t(s.ground->ceiling));
+        for (float h : s.ground->heights) add(std::bit_cast<uint32_t>(h));
+        for (uint8_t f : s.ground->filled) add(f);
     }
     for (const Water& w : map.waters) add_all({w.lo.x, w.lo.y, w.lo.z, w.hi.x, w.hi.y, w.hi.z});
     return print;

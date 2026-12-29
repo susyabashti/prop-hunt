@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "check.h"
+#include "play/seen_surface.h"
 #include "render/eye.h"
 #include "render/pack.h"
 #include "render/ray_tree.h"
@@ -407,8 +408,8 @@ static void things_at_rest_keep_their_shadows() {
 // Where a graphics chip cannot trace rays, the light of a map comes from this.
 static void rays_find_what_is_there() {
     const Scene scene = make_greybox(GreyboxLoad::kNormal);
-    const std::vector<RayTriangle> triangles = still_triangles(scene);
-    const std::vector<RayEntry> tree = make_ray_tree(triangles);
+    const LongList<RayTriangle> triangles = still_triangles(scene);
+    const LongList<RayEntry> tree = make_ray_tree(triangles);
     uint32_t state = 7;
     const auto random = [&] { return float((state = state * 747796405u + 2891336453u) >> 8) / 16777216.f; };
     int met = 0, wrong = 0;
@@ -444,8 +445,26 @@ static void rays_find_what_is_there() {
     CHECK(follow_ray(make_ray_tree({}).data(), {0, 1, 0}, {0, -1, 0}, 0.001f, 200, false).distance == PH_RAY_MISSED, "a ray met something in an empty scene");
 }
 
+// A wall that is drawn at z 0 and seen from +z, with a solid behind or in front of it.
+void marks_lie_on_what_is_drawn() {
+    const SeenSurface wall({{{-1, 0, 0}, {1, 0, 0}, {1, 2, 0}, 0, 0}, {{-1, 0, 0}, {1, 2, 0}, {-1, 2, 0}, 0, 1}});
+    wall.wait();
+    const float3 slanting = normalize(float3(0.3f, 0, -1));
+    for (const float solid : {-0.05f, 0.f, 0.03f, 0.4f}) {
+        float3 at(0.1f, 1, solid), normal(0, 0, 1);
+        CHECK(wall.meet(slanting, at, normal) && abs(at.z) < 1e-4f && normal.z > 0.999f, "a mark at %.2f went to %.2f", solid, at.z);
+        CHECK(abs(at.x - 0.1f - 0.3f * solid) < 1e-3f, "it is not where the shot went");
+    }
+    float3 at(0, 1, 0.05f), normal(0, 1, 0);
+    CHECK(wall.meet(float3(1, 0, 0), at, normal) == false && at.z == 0.05f && normal.y == 1, "a shot along the wall met it");
+    at = {0, 1, -0.05f}, normal = {0, 0, -1};
+    CHECK(!wall.meet(float3(0, 0, 1), at, normal), "a mark lies on the back of a wall");
+    CHECK(!SeenSurface().meet(float3(0, 0, -1), at, normal), "a mark lies on nothing");
+}
+
 int main() {
     maths_is_right();
+    marks_lie_on_what_is_drawn();
     materials_do_not_create_light();
     tone_curve_is_well_behaved();
     matrices_agree();

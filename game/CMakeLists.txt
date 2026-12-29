@@ -54,6 +54,7 @@ add_library(game STATIC
   play/hunters.cpp
   play/jolts.cpp
   play/match_scene.cpp
+  play/seen_surface.cpp
   play/menu_scene.cpp
   play/on_stage.cpp
   play/pieces.cpp
@@ -233,12 +234,19 @@ add_executable(shooting_range ${PROJECT_SOURCE_DIR}/tools/shooting_range.cpp)
 target_compile_definitions(shooting_range PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
 target_link_libraries(shooting_range PRIVATE game)
 
+add_executable(ground_walk ${PROJECT_SOURCE_DIR}/tools/ground_walk.cpp)
+target_compile_definitions(ground_walk PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
+target_link_libraries(ground_walk PRIVATE game)
+
 add_executable(map_check ${PROJECT_SOURCE_DIR}/tools/map_check.cpp)
 target_link_libraries(map_check PRIVATE game)
+add_executable(surface_check ${PROJECT_SOURCE_DIR}/tools/surface_check.cpp)
+target_link_libraries(surface_check PRIVATE game)
 add_executable(map_sample ${PROJECT_SOURCE_DIR}/tools/map_sample.cpp)
 target_link_libraries(map_sample PRIVATE game)
-foreach(map village workshop harbor kitchen gulch baths)
+foreach(map village workshop harbor kitchen gulch baths layover)
   add_test(NAME map-${map} COMMAND map_check ${map} ${PROJECT_SOURCE_DIR}/content)
+  add_test(NAME surfaces-${map} COMMAND surface_check ${map} ${PROJECT_SOURCE_DIR}/content)
 endforeach()
 
 add_executable(motion_tests tests/motion_tests.cpp)

@@ -7,13 +7,14 @@ finished art is then generated from the same layout, so what is drawn and what i
 | :--- | :--- |
 | `<map>.py` | One map's layout: rooms, stairs, spots for objects, starting places, lamps, sounds and place names |
 | `layout.py` | The parts every layout is made of, such as walls with openings, floors with holes, stairs and railings. `carve` cuts rooms and passages out of a solid block |
-| `build.py` | Writes `content/maps/<map>/map.json`, the file the match rules read. Refuses a stair where a Hunter would hit their head |
+| `build.py` | Writes `content/maps/<map>/map.json`, the file the match rules read, with solids that follow the finished art. Refuses a stair where a Hunter would hit their head |
 | `finish/` | Makes `content/maps/<map>/map.glb`, the finished art, from the layout |
 | `review/` | The pages that show a map: `pack.py` for a layout, with its texts in `<map>.words.json`, and `pack_finished.py` for the finished art, with its texts, views and pictures in `<map>.finished.json` |
 
 ```bash
-python3 art/maps/build.py village                               # after every change to the layout
+python3 art/maps/build.py village                               # after every change to the layout or the finished art: a minute or two
 build/game/map_check village content                            # can anyone get stuck, get out, or see too far?
+build/game/surface_check village content --list                 # do bullets and players meet what is drawn?
 build/game/bot_matches 6 4 0.5 village content                  # who wins?
 python3 art/maps/review/pack.py village build /tmp/village-page # the page
 ```
@@ -24,6 +25,7 @@ python3 art/maps/review/pack.py village build /tmp/village-page # the page
 python3 art/maps/finish/sheets.py SHEETS                          # the surfaces, once: slow, and needs Blender's bpy
 python3 art/maps/finish/make.py village SHEETS                    # the model, after every change to the layout: seconds
 python3 art/maps/finish/holes.py village                          # is everything drawn that a player can look at?
+python3 art/maps/finish/doubles.py content/maps/village/map.glb   # do two surfaces lie in the same place? They tear one another apart
 python3 art/maps/finish/preview.py village content/maps/village/map.glb OUT square tavern   # pictures, with bpy
 python3 art/maps/review/pack_finished.py village content/maps/village/map.glb build OUT     # the page to walk through
 ```
@@ -34,11 +36,13 @@ python3 art/maps/review/pack_finished.py village content/maps/village/map.glb bu
 | `mesh.py`, `surfaces.py` | Making shapes that are laid out on those sheets, and the walls and floors, without the parts nobody can see |
 | `parts.py` | What is built more than once: windows, doors, shutters, awnings, roofs, railings, furniture, plants |
 | `builder.py` | The steps that are the same for every map |
+| `fit.py` | Makes what is solid follow what is drawn, for `build.py` |
 | `house.py` | What the workshop and the harbor share: panelled rooms, timber and rope railings, workbenches, rugs, lampshades |
 | `plaza.py`, `attic.py`, `pier.py` | What only the village, the workshop and the harbor have: their colours, their own pieces, and what stands around them |
 
 - A solid in the layout has a `part` name when `finish/` draws something other than a plain block for it. Whatever is
   drawn fills its solid: tables are draped and counters are closed, because the server hides what is behind a solid.
+- What is solid follows the art by itself, see [below](#what-is-solid). Nothing has to be done for it in the layout.
 - Furniture never quite fills its box, so walls and floors carry on behind and under it.
 - Decoration never looks like an object of the round. No loose pots, crates or chairs that are only for show.
 - The game leaves out the side of a face that nobody looks at, and for shadows it looks from the sun. A wall or roof that
@@ -57,6 +61,25 @@ python3 art/maps/review/pack_finished.py village content/maps/village/map.glb bu
   would not carry them.
 - Water, down to the smallest puddle, is a solid made of `water` in the layout, so that steps and shots splash. What a
   puddle looks like is drawn by `finish/puddles.py`: water fills the joints of the very stones that lie under it.
+
+## What is solid
+
+A layout says that a kettle is a box. If that box stayed in the game, bullets would leave their marks in the air around
+the kettle, and a board that only the finished art has would let players jump into it. So `build.py` compares the layout
+with the finished art and writes other solids (`finish/fit.py`):
+
+- A solid with a `part` name that has air in it gives way to `hull` solids of the shape that is drawn. A hull is given by
+  its corners and has no dents, so a cup becomes several of them. A box stays inside where one fits, because only boxes
+  hide what is behind them on the server.
+- Whatever sticks out of all solids by more than 7 cm gets hulls of its own.
+- Left as they are: walls and floors without a `part` name, ramps and steps, and everything `seeThrough`. Cloth that
+  sways, plants, glass, and things shorter than 28 cm or thinner than 7 cm can be shot and walked through.
+
+`surface_check` then plays a Hunter who runs, jumps, crouches and shoots everywhere, and lists where a bullet stops in the
+air, where one flies through something, and where the eyes get into something. It fails if that happens too often, and runs
+with the other tests for every map in the list in `game/CMakeLists.txt`. `--near x,y,z,metres` looks at one place closely.
+
+For a layout without finished art `build.py` keeps the plain blocks. `--plain` does that for any map.
 
 ## The kitchen
 
@@ -123,3 +146,21 @@ python3 art/maps/finish/baths_sheets.py SHEETS                    # glazed brick
 | `baths_sheets.py` | The surfaces, and every sign, poster and tiled picture. The words are ours, the fonts are in `art/maps/fonts` |
 
 Bands of brick are cut in whole courses of `ROW` (4/54 m). Keep heights at multiples of it.
+
+## Frozen Layover
+
+`layover.py` is an original map: an airliner that lies across a frozen river. New in it is uneven ground (`terrain.py`), with
+caves below it that have a ground and a ceiling of their own.
+
+```sh
+python3 art/maps/finish/glacier_sheets.py SHEETS                   # snow, ice, rock, the plane's metal, seats: about a minute, without Blender
+python3 art/maps/finish/glacier_prints.py SHEETS                   # everything the airline and the station have printed: seconds
+```
+
+| File in `finish/` | Holds |
+| --- | --- |
+| `glacier.py` | Puts the parts together and names what covers each surface |
+| `glacier_land.py` | Snow, rock and ice over the uneven ground, caves, the waterfall, firs and the mountains. The model follows the ground people walk on, and gets rough only where nobody can stand |
+| `airliner.py` | The plane inside and out: round skin over the flat solids, engines, wings, seats, cockpit, bar |
+| `observatory.py` | The weather station, its cellar, the snow tunnel, the camp and the radio mast |
+| `glacier_sheets.py`, `glacier_prints.py` | The surfaces, and the pictures of Halfway Airways. Name, emblem and words are ours |

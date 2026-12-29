@@ -8,13 +8,42 @@
 
 namespace ph {
 
-enum class Material : uint8_t { kStone, kWood, kMetal, kCeramic, kGlass, kFabric, kRubber, kPlaster, kWater, kFlesh };
+enum class Material : uint8_t { kStone, kWood, kMetal, kCeramic, kGlass, kFabric, kRubber, kPlaster, kWater, kSnow, kIce, kFlesh };
 
 // Stands upright with its origin at the centre of its base, like every model.
 struct SolidShape {
-    enum class Kind : uint8_t { kBox, kCylinder, kCapsule };
+    enum class Kind : uint8_t { kBox, kCylinder, kCapsule, kHull, kGround };
     Kind kind = Kind::kBox;
     float3 size;  // Full width, height and depth. Width and depth may differ for every kind.
+};
+
+// Uneven ground, such as snow, rock and the roof of a cave: heights at the corners of a grid. Only the surface is solid,
+// and only from the side that faces the air.
+struct Ground {
+    float cell = 0.5f;           // Metres from one corner to the next.
+    int across = 0, deep = 0;    // Corners along X and Z.
+    std::vector<float> heights;  // Row after row along X, above the lowest one.
+    std::vector<uint8_t> filled; // One for each square between the corners. 0 is a hole.
+    bool ceiling = false;        // Faces down.
+
+    float height(int x, int z) const { return heights[size_t(z * across + x)]; }
+    // The corners of both triangles of a square, seen from the side that faces the air. A square bends along its flatter diagonal.
+    void triangles(int x, int z, int (&corners)[6]) const;
+    // Calls use(three corners) for each triangle. The middle of the grid is the origin.
+    template <typename Use> void each_triangle(Use use) const {
+        for (int z = 0; z + 1 < deep; ++z)
+            for (int x = 0; x + 1 < across; ++x) {
+                if (!filled[size_t(z * (across - 1) + x)]) continue;
+                int c[6];
+                triangles(x, z, c);
+                use(c);
+                use(c + 3);
+            }
+    }
+    float3 corner(int index) const {
+        const int x = index % across, z = index / across;
+        return {(float(x) - 0.5f * float(across - 1)) * cell, heights[size_t(index)], (float(z) - 0.5f * float(deep - 1)) * cell};
+    }
 };
 
 // Part of the map. Never moves.
@@ -23,6 +52,8 @@ struct StaticSolid {
     Pose pose;
     Material material = Material::kStone;
     bool see_through = false;  // Railings, glass, and anything that is not drawn.
+    std::shared_ptr<const std::vector<float3>> corners;  // For Kind::kHull, from the middle of its base. The size is that of the box around it.
+    std::shared_ptr<const Ground> ground;  // For Kind::kGround. The size is that of the box around it.
 };
 
 // A pool, filled to the top of the box. Bodies move through it.
@@ -93,6 +124,8 @@ public:
     bool sweep(ShapeId shape, const Pose& pose, float3 travel, const Skip& skip, SweepHit& hit) const;
 
     bool ray(float3 from, float3 direction, float length, const Skip& skip, RayHit& hit) const;
+    // The same for a bullet, which goes on through railings and glass.
+    bool shot(float3 from, float3 direction, float length, const Skip& skip, RayHit& hit) const;
     // Whether nothing is in the way. Quicker, because it does not matter what that would be.
     bool clear(float3 from, float3 direction, float length, const Skip& skip) const;
     // How far light gets before the map stops it, up to `length`, and which way the map faces there. It passes railings
@@ -102,6 +135,8 @@ public:
     bool ray_at(ShapeId shape, const Pose& pose, float3 from, float3 direction, float length, RayHit& hit) const;
 
 private:
+    bool cast(float3 from, float3 direction, float length, const Skip& skip, bool through, RayHit& hit) const;
+
     struct Geometry;
     std::vector<SolidShape> shapes_;
     std::vector<Body> bodies_;

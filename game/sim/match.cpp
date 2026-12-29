@@ -512,7 +512,7 @@ Match::Struck Match::strike(float3 from, float3 direction, float range, float se
     Struck s;
     Skip living;
     living.living = true;
-    s.any = solids_.ray(from, direction, range, living, s.hit);
+    s.any = solids_.shot(from, direction, range, living, s.hit);
     float nearest = s.any ? s.hit.distance : range;
     if (s.any && s.hit.body) {
         s.object = uint16_t(s.hit.body);

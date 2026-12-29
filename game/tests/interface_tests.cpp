@@ -92,6 +92,7 @@ void every_prop_has_a_picture() {
     }
     for (const PictureFile& p : pictures_of_hunter("marshal")) CHECK(p.slot < kLogo && slots.insert(p.slot).second, "%s shares its slot or has none", p.file.c_str());
     for (int form = 0; form < int(form_table().size()); ++form) {
+        for (int other = 0; other < form; ++other) CHECK(std::string(form_table()[size_t(form)].id) != form_table()[size_t(other)].id, "two objects are called %s", form_table()[size_t(form)].id);
         const std::string file = "form-" + std::string(form_table()[size_t(form)].id) + ".png";
         bool found = false;
         for (const PictureFile& p : pictures_of_map(form_table()[size_t(form)].map)) found |= p.slot == form_picture(form) && p.file == file;
@@ -1017,7 +1018,7 @@ void settings_survive_saving() {
     read_text(to_text(s, p) + "gloves a-pair-from-a-later-version 0.3\n", back, bare);
     CHECK(bare.gloves == -1, "unknown gloves are left off");
     // A damaged file never breaks the game.
-    for (const auto& [saved, wanted] : {std::pair("maps 7\n", 63), std::pair("maps 5\n", 5), std::pair("maps 7\nmaps-known 4\n", 7), std::pair("maps 15\nmaps-known 4\n", 63), std::pair("maps 15\nmaps-known 5\n", 15), std::pair("maps 31\nmaps-known 5\n", 63)}) {
+    for (const auto& [saved, wanted] : {std::pair("maps 7\n", 127), std::pair("maps 5\n", 5), std::pair("maps 7\nmaps-known 4\n", 7), std::pair("maps 15\nmaps-known 4\n", 127), std::pair("maps 15\nmaps-known 5\n", 15), std::pair("maps 31\nmaps-known 5\n", 127)}) {
         Profile chosen;
         read_text(saved, back, chosen);
         CHECK(chosen.maps == wanted, "%s was read as %d", saved, int(chosen.maps));
@@ -1397,7 +1398,9 @@ void matches_are_read_aloud() {
     g.open("prop-hiding");
     hears(g, "What will you be? 1, Wine barrel, chosen, Large, 180 health, Slow. 2, Amphora");
     g.open("prop-popped");
-    hears(g, "You got popped. June found you as a cheese wheel.");
+    g.run(0.5f);
+    const std::string popped = words(g);
+    CHECK(popped.find("You got popped. June found you as a cheese wheel.") != std::string::npos && popped.find("Right click: Previous. Click: Next") != std::string::npos, "popped: '%s'", popped.c_str());
     g.open("round-over");
     hears(g, "Your team 3, other team 2. Last one standing: Ines, as a hay bale. Found by you. Swap sides. You hide next, in 5 seconds");
     g.open("match-over");

@@ -4,7 +4,7 @@ import math
 import numpy as np
 
 import parts as P
-from builder import FACE, Finish, bounds_any
+from builder import FACE, Finish, bounds_any, boxed_in
 from mesh import Maker, rot_x, rot_y, rot_z
 
 TAU = 2 * math.pi
@@ -27,7 +27,7 @@ def look(s, axis, sign, p):
     if part in CUSTOM or s["look"] == "unseen":
         return None
     if part == "step":
-        if s["look"] == "wood" and s["closed"] and axis == (0 if s["down"][1] == "z" else 2):
+        if s["look"] == "wood" and s["closed"] and axis != 1 and boxed_in(s, axis, sign):
             return "planks"
         if axis == 1:
             return None if sign > 0 else "stone" if s["look"] != "wood" else None

@@ -186,7 +186,7 @@ decoy or loose object ever gets one.
 
 ## Maps
 
-A map is a folder in `content/maps/`: `village`, `workshop`, `harbor`, `kitchen`, `gulch` or `baths`.
+A map is a folder in `content/maps/`: `village`, `workshop`, `harbor`, `kitchen`, `gulch`, `baths` or `layover`.
 
 - **`map.glb`** holds everything players cannot move, in pieces of 8 metres or less, so the game can skip what is
   out of view. Pieces that look the same should share one mesh. It has no bones, no expressions and no collision
@@ -209,7 +209,8 @@ A map is a folder in `content/maps/`: `village`, `workshop`, `harbor`, `kitchen`
 | `sunHeading` | Clockwise from north |
 | `huntSeconds` | Optional: how long a hunt lasts here. Without it the rules say, which is 210 |
 | `sky` | Optional: colours of its own for the sky as the screen shows them, `top`, `low` and `haze` (at the horizon). Without it, the blue sky that the maps share |
-| `solids` | What players bump into: `shape` (`box`, `cylinder` or `capsule`), `size`, `at` (the centre of its base), `turn`, `material`, and `seeThrough` for railings, glass and anything not drawn |
+| `solids` | What players bump into: `shape` (`box`, `cylinder`, `capsule` or `hull`), `size`, for a hull its `corners` (x, y, z of each, one after the other, from the middle of its base), `at` (the centre of its base), `turn`, `material`, and `seeThrough` for railings, glass and anything not drawn, which bullets pass. `art/maps/build.py` makes them follow the finished art |
+| `grounds` | Optional. Uneven ground: heights on a grid of squares, what each square is made of (a space is a hole), and `ceiling` for one that is seen from below. It holds from one side only, so a cave can have its own ground and ceiling below the land. Made by `art/maps/terrain.py` |
 | `lamps` | Up to 32: `at`, `radius`, `colour` such as `#ffb45e`, `strength` (1 is a wall lantern), `flicker` |
 | `spots` | Where loose objects may stand: `at`, `yaw`, and `tiers`, such as `[1, 2]` for large and medium |
 | `spawns` | `hunters` and `props`, at least 6 each: `at`, `yaw` |
@@ -218,7 +219,7 @@ A map is a folder in `content/maps/`: `village`, `workshop`, `harbor`, `kitchen`
 | `sounds` | Optional. Things that are heard all the time: `sound`, which is `fountain`, `gears` or `lantern`, and `at` |
 | `reflection` | Optional. `at` is where the picture that shiny things reflect is taken, and `lo` and `hi` the open space around it. Without it, the middle of the map |
 
-Materials are `stone`, `wood`, `metal`, `ceramic`, `glass`, `fabric`, `rubber`, `plaster`, `water` and `flesh`. They
+Materials are `stone`, `wood`, `metal`, `ceramic`, `glass`, `fabric`, `rubber`, `plaster`, `water`, `flesh`, `snow` and `ice`. They
 decide how a bullet hit looks and what a landing raises. A puddle is a very thin `water` solid, and whatever lands or
 moves in it splashes.
 

@@ -364,7 +364,11 @@ void test_rooms() {
     CHECK(tail_after("interior", 0.0f, 0.05f) > tail_after("plaza", 0.0f, 0.05f) + 10, "the tavern should answer at once");
     const float stone = tail_after("stone", 0.5f, 0.7f);
     for (const char* other : {"plaza", "interior", "attic", "harbor"}) CHECK(stone > tail_after(other, 0.5f, 0.7f) + 6, "%s rings as long as stone", other);
-    for (const char* name : {"plaza", "interior", "stone", "attic", "harbor"}) CHECK(tail_after(name, 2.5f, 3) < -100, "%s never falls silent", name);
+    for (const char* name : {"plaza", "interior", "stone", "attic", "harbor", "glacier", "ice-cave", "cabin"}) CHECK(tail_after(name, 2.5f, 3) < -100, "%s never falls silent", name);
+    // Snow swallows sound: less comes back than from the square, and only late. An ice cave rings.
+    CHECK(tail_after("glacier", 0.0f, 0.12f) < tail_after("plaza", 0.0f, 0.12f) - 3, "open snow should be dry");
+    CHECK(tail_after("glacier", 0.15f, 0.26f) > tail_after("glacier", 0.0f, 0.12f) + 3, "the ice cliffs should answer late");
+    CHECK(tail_after("ice-cave", 0.4f, 0.6f) > tail_after("glacier", 0.4f, 0.6f) + 12, "an ice cave should ring");
     CHECK(&room_sound("no such place") == &room_sound("plaza"), "an unknown place is outdoors");
 
     // Walking from one place to another, the old one rings out, and nothing clicks or grows.
@@ -783,7 +787,7 @@ void test_match_sounds() {
         Event& e = s.say(What(random() % 26), int(random() % 13), {float(random() % 60) - 30, float(random() % 3), float(random() % 60) - 30});
         if (random() % 5 == 0) e.player = kNobody;
         e.detail = int16_t(random() % 9 ? int(random() % 7) : int(random() % 200) - 50);
-        e.material = Material(random() % 10), e.hit = HitKind(random() % 4), e.amount = int16_t(random() % 900), e.seed = random();
+        e.material = Material(random() % 12), e.hit = HitKind(random() % 4), e.amount = int16_t(random() % 900), e.seed = random();
         if (i % 4 == 0) {
             const Sound2 out = s.frame();
             CHECK(sane(out) && peak(out) < 0.9f, "it broke at %d", i);

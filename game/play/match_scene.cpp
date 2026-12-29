@@ -69,6 +69,17 @@ std::pair<HunterLook, std::string> load_look(const HunterKind& kind) {
     return {look, look.moves ? "" : why};
 }
 
+// The scene on show and the next one are on the same map most of the time, and then they share it.
+std::shared_ptr<const SeenSurface> seen_surface(MapId map, const Scene& scene) {
+    static std::mutex mutex;
+    static std::array<std::weak_ptr<const SeenSurface>, kMapCount> all;
+    std::lock_guard lock(mutex);
+    auto& known = all[size_t(map)];
+    auto surface = known.lock();
+    if (!surface) known = surface = std::make_shared<const SeenSurface>(still_triangles(scene));
+    return surface;
+}
+
 // From whole steps to the moment on screen.
 Pose swaying(const Pose& rest, double steps, int player) {
     // The same slow sway that everyone else sees on an unlocked Prop, so that you know about it.
@@ -141,6 +152,7 @@ std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId
     s->content_ = content;
     if (you) s->you_ = *you, s->painted_ = you->outfit.weapons;
     if (!load_map_scene(content, s->map_, scene, error)) return nullptr;
+    s->surface_ = seen_surface(map, scene);
     // Still things come first in a scene, and everything from here on moves.
     const Rules rules;
     const int loose = int(s->map_.rules.spots.size()) * (1 + rules.companions);
@@ -509,6 +521,7 @@ void MatchScene::show_clutter(Scene& scene, const Session& session, float second
 
 void MatchScene::act_out(const Session& session) {
     for (const Event& e : session.events()) {
+        if ((e.what == What::kShot || e.what == What::kSwing) && e.player < kMaxPlayers) shot_from_[e.player] = e.at;
         switch (e.what) {
             case What::kShot:
                 shot(session, e);
@@ -534,7 +547,11 @@ void MatchScene::act_out(const Session& session) {
                 skip.all_bodies = true;
                 RayHit wall;
                 const bool still = session.solids().ray(e.at + e.direction * 0.04f, -e.direction, 0.08f, skip, wall);
-                if (!still || !wall.see_through) effects_->impact(e.at, e.direction, e.material, e.detail, still);
+                if (still && wall.see_through) break;
+                float3 at = e.at, facing = e.direction;
+                const float3 way = e.player < kMaxPlayers ? e.at - shot_from_[e.player] : -e.direction;
+                if (still) surface_->meet(dot(way, e.direction) < 0 ? normalize(way) : -e.direction, at, facing);
+                effects_->impact(at, facing, e.material, e.detail, still);
                 break;
             }
             case What::kPropPopped:
@@ -569,7 +586,7 @@ void MatchScene::shot(const Session& session, const Event& e) {
     for (int pellet = 0; pellet < std::min(w.pellets, 5); ++pellet) {
         const float3 way = pellet_direction(e.direction, float(e.amount) / 1000.f, e.seed, pellet);
         RayHit hit;
-        const float far = session.solids().ray(e.at, way, w.range, skip, hit) ? hit.distance : w.range;
+        const float far = session.solids().shot(e.at, way, w.range, skip, hit) ? hit.distance : w.range;
         effects_->tracer(from, e.at + way * far);
         clutter_->shot(e.at, way, far, w.pellets > 1 ? 0.8f : 2.5f);
     }
