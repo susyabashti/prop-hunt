@@ -2,7 +2,6 @@
 // message and never a crash.
 #include <algorithm>
 #include <cstring>
-#include <fstream>
 #include <map>
 
 #include "assets/join.h"
@@ -39,7 +38,7 @@ Joint joint_from(const float4x4& m) {
 
 class GlbReader {
 public:
-    GlbReader(std::span<const uint8_t> file, Model& out) : file_(file), out_(out) {}
+    GlbReader(const SharedBytes& file, Model& out) : whole_(file), file_(file), out_(out) {}
     std::string problem;
 
     bool read() {
@@ -272,7 +271,7 @@ private:
         const int64_t length = view["byteLength"].as_index();
         if (length <= 0 || !rows(j["bufferView"], Json(), 1, size_t(length), p, stride)) return fail("Image " + quoted(j["name"].text) + " points outside the file");
         used_images_.push_back(which);
-        out_.images.push_back({j["name"].text, {p, p + length}, colour});
+        out_.images.push_back({j["name"].text, whole_.part({p, size_t(length)}), colour});
         out = uint32_t(out_.images.size());
         return true;
     }
@@ -690,6 +689,7 @@ private:
         return true;
     }
 
+    const SharedBytes& whole_;
     std::span<const uint8_t> file_, bytes_;
     Model& out_;
     Json root_;
@@ -711,7 +711,7 @@ const Clip* Model::find_clip(std::string_view name) const {
     return nullptr;
 }
 
-bool load_glb(std::span<const uint8_t> file, Model& out, std::string& error) {
+bool load_glb(const SharedBytes& file, Model& out, std::string& error) {
     out = Model();
     GlbReader reader(file, out);
     if (reader.read()) return true;
@@ -721,22 +721,15 @@ bool load_glb(std::span<const uint8_t> file, Model& out, std::string& error) {
 }
 
 std::shared_ptr<const Model> load_model(const std::string& path, std::string& error, const std::function<bool(const Model& whole, const ModelPart& part)>& keeps) {
-    std::ifstream in(path, std::ios::binary | std::ios::ate);
-    const std::streamoff size = in ? std::streamoff(in.tellg()) : -1;
-    if (size < 0 || size > std::streamoff(256) << 20) {
-        error = "Could not open " + path;
-        return nullptr;
-    }
-    std::vector<uint8_t> file(static_cast<size_t>(size));
-    in.seekg(0);
-    in.read(reinterpret_cast<char*>(file.data()), size);
+    const SharedBytes file = open_file(path);
+    if (file.empty()) return error = "Could not open " + path, nullptr;
     auto model = std::make_shared<Model>();
-    if (in.gcount() == size && load_glb(file, *model, error)) {
+    if (load_glb(file, *model, error)) {
         if (keeps) *model = piece_of(*model, [&](const ModelPart& part) { return keeps(*model, part); });
         add_simpler_shapes(*model);
         return model;
     }
-    error = path + ": " + (error.empty() ? "could not be read" : error);
+    error = path + ": " + error;
     return nullptr;
 }
 

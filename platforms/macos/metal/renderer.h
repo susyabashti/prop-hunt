@@ -63,6 +63,9 @@ public:
     static bool shaders_fit(id<MTLDevice> device, NSURL* shaders, MTLPixelFormat output, std::string& error);
     virtual ~Renderer() = default;
     virtual void resize(uint32_t width, uint32_t height) = 0;
+    // For when nobody sees this scene for a while: waits, and lets go of all that is as large as the picture, and of the
+    // shadows. resize() has to be called before the next draw(), and makes them anew.
+    virtual void rest() = 0;
     // For the next frame and those after it. The same options again cost nothing, and `headroom` never costs anything.
     virtual void set_options(const DrawOptions& options) = 0;
     // Whether the next draw() looks at the scene. With frames in between only every other one does, so the scene can

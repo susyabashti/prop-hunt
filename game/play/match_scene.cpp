@@ -3,6 +3,8 @@
 #include <chrono>
 #include <filesystem>
 #include <future>
+#include <map>
+#include <mutex>
 
 #include "play/armory.h"
 #include "sim/swim.h"
@@ -42,9 +44,28 @@ std::pair<HunterLook, std::string> load_look(const HunterKind& kind) {
     HunterLook look;
     std::string why;
     if (!std::filesystem::exists(kind.moves)) return {look, why};
+    // While a scene is on show, the next one is made for a player who changed their looks. Both have the same Hunters.
+    struct Known {
+        std::weak_ptr<const Model> model;
+        std::weak_ptr<const HunterMoves> moves;
+    };
+    static std::mutex mutex;
+    static std::map<std::string, Known> all;
+    const std::string name = kind.model + " " + kind.moves;
+    {
+        std::lock_guard lock(mutex);
+        const Known& known = all[name];
+        look.model = known.model.lock(), look.moves = known.moves.lock();
+        if (look.model && look.moves) return {look, why};
+        look = {};
+    }
     const std::shared_ptr<const Model> moves = load_model(kind.moves, why);
     if (moves) look.model = load_model(kind.model, why);
     if (look.model) look.moves = read_hunter_moves(*look.model, *moves, why);
+    if (look.moves) {
+        std::lock_guard lock(mutex);
+        all[name] = {look.model, look.moves};
+    }
     return {look, look.moves ? "" : why};
 }
 

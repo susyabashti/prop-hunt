@@ -17,6 +17,7 @@
 #import "app/hunter_pictures.h"
 #import "app/interface_host.h"
 #import "app/menu_world.h"
+#import "app/memory_check.h"
 #import "app/menus_check.h"
 #import "app/settings_check.h"
 #include "metal/light_file.h"
@@ -376,8 +377,8 @@ std::unique_ptr<MenuWorld> menus_for(const std::vector<std::string>& args, Inter
     menus->renderer->set_options(options);
     menus->renderer->resize(uint32_t(target.width), uint32_t(target.height));
     menus->renderer->catch_up(menus->scene);
-    printf("The place behind the menus took %.2f s, %.2f of them for its light%s. It has %zu triangles.\n", menus->seconds_to_make, menus->renderer->bake_seconds(),
-           menus->renderer->light_was_stored() ? ", which was stored" : "", menus->scene.indices.size() / 3);
+    printf("The place behind the menus took %.2f s, %.2f of them for its light%s.\n", menus->seconds_to_make, menus->renderer->bake_seconds(),
+           menus->renderer->light_was_stored() ? ", which was stored" : "");
     return menus;
 }
 
@@ -508,7 +509,7 @@ int check_shaders() {
 
 bool run_offscreen(const std::vector<std::string>& args, int& code) {
     if (args.size() == 3 && args[0] == "--pack-pictures") {  // From one folder to another. The build does this.
-        code = pack_pictures([NSURL fileURLWithPath:@(args[1].c_str())], [NSURL fileURLWithPath:@(args[2].c_str())]) ? 0 : 1;
+        code = pack_pictures([NSURL fileURLWithPath:@(args[1].c_str())], [NSBundle.mainBundle.resourceURL URLByAppendingPathComponent:@"pictures"], [NSURL fileURLWithPath:@(args[2].c_str())]) ? 0 : 1;
         return true;
     }
     if (args.size() == 3 && args[0] == "--pack-light") {  // The same, for the bounced light of the maps.
@@ -525,6 +526,10 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     }
     if (has_option(args, "--skins-check")) {
         code = check_skins(args);
+        return true;
+    }
+    if (has_option(args, "--memory-check")) {
+        code = check_memory(args);
         return true;
     }
     if (has_option(args, "--menus-check")) {
