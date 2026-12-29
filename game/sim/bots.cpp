@@ -34,7 +34,15 @@ Input Bot::think(const Match& match, int player) {
         round_ = match.round().round;
         start_round(match, me);
     }
-    if (me.motion.grounded) stood_ = me.motion.position;
+    if (me.motion.grounded) {
+        stood_ = me.motion.position;
+    } else if (match.solids().water_above(me.motion.position) > 0) {
+        // The ways lead over the floor of the pool. Whoever swims follows them from above.
+        Skip map_only;
+        map_only.all_bodies = true;
+        RayHit floor;
+        if (match.solids().ray(me.motion.position + float3(0, 0.05f, 0), {0, -1, 0}, 10, map_only, floor)) stood_ = floor.point;
+    }
     if (me.team == Team::kHunters) hunt(match, me, in);
     else hide(match, p, in);
     in.buttons |= take_over(me, yaw_, pitch_);
@@ -460,6 +468,7 @@ void Bot::hide(const Match& match, const Player& player, Input& in) {
                 break;
             }
             if (!me.locked) {
+                if (!me.motion.grounded && match.solids().water_above(me.motion.position) > 0) in.buttons |= kSlide;  // Down to the floor of the pool.
                 if (airy_ && !me.hung && waited < 3) {
                     // Up, and freeze near the top.
                     if (me.motion.grounded) press(kJump);

@@ -25,6 +25,7 @@ struct Map {
     std::string name;
     std::vector<StaticSolid> solids;
     std::vector<int> undrawn;  // Solids the greybox scene does not already show, by index.
+    std::vector<Water> waters;
     std::vector<LooseSpot> spots;
     std::vector<Spawn> hunter_spawns, prop_spawns;
     float3 lo, hi;             // Everything happens inside this box.

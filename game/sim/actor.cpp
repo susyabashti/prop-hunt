@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "sim/swim.h"
+
 namespace ph {
 namespace {
 
@@ -48,6 +50,61 @@ struct Step {
         return (right * m.x + forward * m.y) * speed;
     }
 
+    float floating() const { return a.team == Team::kHunters ? around.solids.shape(hunter_shape()).size.y * Swim().hunter : form_table()[size_t(a.form)].size.y * Swim().prop; }
+
+    // Whether the water carries them. Where the feet reach the floor they walk, unless they dive.
+    bool swims(ShapeId shape, Quat turn) const {
+        const float deep = around.solids.water_above(a.motion.position) - floating();
+        if (deep < -0.12f || a.motion.velocity.y > Swim().leaves) return false;
+        if (down(kSlide) && deep > -0.05f) return true;
+        if (deep > Swim().foothold + 0.02f) return true;
+        if (a.motion.grounded) return false;
+        Skip skip;
+        skip.self = around.self;
+        skip.living = a.team == Team::kProps;
+        SweepHit floor;
+        return a.motion.velocity.y > 0.5f || !around.solids.sweep(shape, {a.motion.position, turn}, {0, -Swim().foothold, 0}, skip, floor) || floor.normal.y < 0.64f;
+    }
+
+    void swim(ShapeId shape, Quat turn, bool fast) {
+        const Swim s;
+        const float above = around.solids.water_above(a.motion.position), deep = above - floating();
+        const float3 way = wanted(1);
+        Gait gait;
+        gait.ground_response = gait.air_response = s.response;
+        const float ground_gravity = gait.gravity;
+        gait.gravity = 0;
+        float up = clamp(deep * s.lift, -1, s.rise * 0.7f);
+        if (down(kSlide)) up = -s.dive;
+        else if (down(kJump) && deep > 0.1f) up = s.rise;
+        a.motion.velocity.y = mix(a.motion.velocity.y, up, 1 - exp(-(s.lift + s.brake * max(0.f, -a.motion.velocity.y - s.dive)) * kDt));
+        if (!down(kSlide)) a.motion.grounded = false;
+        // Hands on the edge, and out.
+        if (down(kJump) && !down(kSlide) && deep < 0.15f && length(way) > 0.1f) {
+            Skip skip;
+            skip.self = around.self;
+            skip.living = true;
+            std::vector<Touch> near;
+            around.solids.touches(shape, {a.motion.position, turn}, 0.12f, skip, near);
+            for (const Touch& t : near) {
+                if (abs(t.normal.y) > 0.3f || dot(t.normal, way) > -0.3f) continue;
+                a.motion.velocity.y = std::sqrt(2 * ground_gravity * (above + s.lip));
+                say(What::kJump, a.team == Team::kHunters ? 0 : form_table()[size_t(a.form)].tier);
+                break;
+            }
+        }
+        const uint16_t held = a.held;
+        a.held |= kJump;  // The key has done its work here.
+        const float3 before = a.motion.position;
+        const int kind = a.team == Team::kHunters ? 0 : form_table()[size_t(a.form)].tier;
+        move(shape, turn, way * (fast ? s.fast : s.speed), gait, kind, 0);
+        a.held = held;
+        // Strokes are heard like steps, but not from somebody who dives.
+        a.stride += length(float2(a.motion.position.x - before.x, a.motion.position.z - before.z));
+        if (deep > s.hushed) a.stride = 0;
+        if (a.stride > s.stroke) a.stride = 0, say(What::kFootstep, kind).amount = int16_t(fast ? 80 : 45);
+    }
+
     // Without a `stride_length` no feet are heard.
     void move(ShapeId shape, Quat turn, float3 want, const Gait& gait, int foot_kind, float stride_length, int loud = 60) {
         MotionEvents happened;
@@ -55,9 +112,12 @@ struct Step {
         skip.self = around.self;
         skip.living = a.team == Team::kProps;
         const float3 before = a.motion.position;
+        const float falls = -a.motion.velocity.y, dry = around.solids.water_above(before);
         a.motion = walk(around.solids, shape, turn, skip, a.motion, want, pressed(kJump) && !stood_up, gait, &happened);
         if (happened.jumped) say(What::kJump, foot_kind);
-        if (happened.landed > 1.5f) say(What::kLand, foot_kind).amount = int16_t(min(happened.landed * 100, 32000));
+        const float wet = around.solids.water_above(a.motion.position);
+        if (dry <= 0 && wet > 0 && falls > 1.5f) say(What::kLand, foot_kind).amount = int16_t(min(falls * 100, 32000));  // On the water.
+        else if (happened.landed > 1.5f && wet < 0.5f) say(What::kLand, foot_kind).amount = int16_t(min(happened.landed * 100, 32000));
         if (a.motion.grounded && stride_length > 0) {
             const float3 moved = a.motion.position - before;
             a.stride += length(float2(moved.x, moved.z));
@@ -281,8 +341,12 @@ struct Step {
         // Moving.
         Gait gait;
         const float pace = w.speed * (frenzy ? around.rules.frenzy_speed : 1.f);
-        if (!frozen) change_stance();
-        if (!frozen && slide(gait.walk * pace)) {
+        const bool afloat = !frozen && swims(hunter_shape(), {});
+        if (afloat) a.crouched = false, a.slide_for = a.slide_asked = 0, a.crouch_held = 1;
+        else if (!frozen) change_stance();
+        if (afloat) {
+            swim(hunter_shape(), {}, runs(down(kSprint) && in.forward > 40 && a.aim <= 0));
+        } else if (!frozen && slide(gait.walk * pace)) {
             runs(false, false);
         } else if (!frozen) {
             const bool sprinting = runs(down(kSprint) && in.forward > 40 && a.aim <= 0 && !down(kFire) && !a.crouched);
@@ -347,7 +411,8 @@ struct Step {
         }
 
         // Shooting.
-        const bool trigger = fires_on(a) ? down(kFire) : pressed(kFire);
+        const bool dry = around.solids.water_above(hunter_eye(a).at) <= 0;  // Nothing fires with the head under water.
+        const bool trigger = dry && (fires_on(a) ? down(kFire) : pressed(kFire));
         const bool ready = a.fire_wait <= 0 && a.draw_left <= 0 && a.reload_left <= 0 && a.mode_left <= 0;
         if (!trigger || !ready) {
             a.fire_wait = max(a.fire_wait, -kDt);
@@ -522,6 +587,11 @@ struct Step {
         skip.self = around.self;
         skip.living = true;
         a.turn = turn_in_place(around.solids, ShapeId(a.form), a.turn, blend(a.turn, turned_by(a.yaw + kPi), 1 - exp(-16 * kDt)), skip, a.motion.position);
+        if (swims(ShapeId(a.form), a.turn)) {
+            swim(ShapeId(a.form), a.turn, running);
+            a.hung = false;
+            return;
+        }
         move(ShapeId(a.form), a.turn, want, gait, tier, tier == 1 ? 1.2f : tier == 2 ? 0.8f : 0.45f, running ? 100 : 60);
         if (a.motion.grounded) a.hung = false;
     }

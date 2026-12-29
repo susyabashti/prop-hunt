@@ -235,6 +235,9 @@ GpuFrame make_frame(const Scene& scene, const Look& look, const CameraPose& pose
         f.brushes[i * 2] = b.place;
         f.brushes[i * 2 + 1] = float4(b.push.xyz() * saturate(brushing.back().first - brushing[i].first), b.push.w);
     }
+    const size_t waters = std::min<size_t>(scene.waters.size(), PH_MAX_WATERS);
+    for (size_t i = 0; i < waters; ++i) f.waters[i * 2] = float4(scene.waters[i].lo, 0), f.waters[i * 2 + 1] = float4(scene.waters[i].hi, 0);
+    f.waters[0].w = float(waters);
     return f;
 }
 

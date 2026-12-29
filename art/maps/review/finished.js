@@ -124,6 +124,7 @@ async function build() {
     scene.add(root);
   }
 
+  if (map.waters?.length) fill();
   const kinds = new Map();
   for (const [id, x, y, z, a, b, c, d] of map.objects) {
     if (!kinds.has(id)) kinds.set(id, []);
@@ -141,6 +142,40 @@ async function build() {
       scene.add(many);
     });
   }));
+}
+
+// Water that can be swum in: its surface, each piece of it once, with small waves. The game does much more.
+const wet = { time: { value: 0 } };
+function fill() {
+  const edges = (i) => [...new Set(map.waters.flatMap(({ lo, hi }) => [lo[i], hi[i]]))].sort((a, b) => a - b), xs = edges(0), zs = edges(2);
+  const material = new THREE.MeshStandardMaterial({ color: '#1f8ba6', roughness: 0.06, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.6 });
+  material.onBeforeCompile = (s) => {
+    s.uniforms.time = wet.time;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vWave;').replace('#include <project_vertex>', '#include <project_vertex>\nvWave = (modelMatrix * vec4(transformed, 1.0)).xz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vWave;\nuniform float time;').replace('#include <normal_fragment_maps>', `
+      vec2 slope = vec2(0.0);
+      for (int i = 0; i < 6; i++) { float a = float(i) * 2.4, k = 2.1 + float(i) * 1.7; vec2 d = vec2(cos(a), sin(a)); slope += d * cos(dot(d, vWave) * k + time * sqrt(9.8 * k) * 0.5 + a) * 0.030; }
+      normal = normalize(normal + (viewMatrix * vec4(slope.x, 0.0, slope.y, 0.0)).xyz);`);
+  };
+  for (let i = 1; i < xs.length; i++)
+    for (let j = 1; j < zs.length; j++) {
+      const x = (xs[i - 1] + xs[i]) / 2, z = (zs[j - 1] + zs[j]) / 2, w = map.waters.find(({ lo, hi }) => x > lo[0] && x < hi[0] && z > lo[2] && z < hi[2]);
+      if (!w) continue;
+      const top = new THREE.Mesh(new THREE.PlaneGeometry(xs[i] - xs[i - 1], zs[j] - zs[j - 1]).rotateX(-Math.PI / 2), material);
+      top.position.set(x, w.hi[1], z);
+      scene.add(top);
+    }
+}
+
+// With the eye under water nothing is seen far away.
+let under = null;
+function soak() {
+  const now = !above && walker.depth(camera.position.x, camera.position.y, camera.position.z) > 0;
+  if (now === under) return;
+  under = now;
+  scene.fog.color.set(now ? '#2a8fa8' : map.fog ?? '#dfcdb2');
+  scene.fog.near = now ? 0.5 : 60;
+  scene.fog.far = now ? 17 : 620;
 }
 
 function stand(i) {
@@ -188,7 +223,7 @@ function move(dt) {
   if (l > 0.1) { stage.classList.add('in'); caption(''); }
   const v = on('ShiftLeft', 'ShiftRight') || Math.hypot(stick.x, stick.y) > 0.92 ? 6.6 : 4.6;
   const s = Math.sin(look.yaw), c = Math.cos(look.yaw);
-  walker.step(dt, (x * c - y * s) * v, (-x * s - y * c) * v, jump);
+  walker.step(dt, (x * c - y * s) * v, (-x * s - y * c) * v, jump, on('KeyC', 'ControlLeft'));
   jump = false;
   const eye = walker.at.y + walker.eye;
   if (Math.abs(camera.position.x - walker.at.x) + Math.abs(camera.position.y - eye) + Math.abs(camera.position.z - walker.at.z) > 1e-4) dirty = true;
@@ -212,6 +247,7 @@ function blow(dt) {
   if (!above) cloth.pass(walker.at, Math.hypot(walker.speed.x, walker.speed.z), walker.tall, tiny ? 0.5 : 1);
   cloth.step(dt);
   wheels?.update(dt);
+  wet.time.value += dt;
   if (cloth.uniforms.shadowsMove.value) renderer.shadowMap.needsUpdate = true;
   dirty = true;
 }
@@ -222,7 +258,7 @@ function frame(now) {
   last = now;
   if (above) { if (orbit.update()) dirty = true; } else move(dt);
   if (shown) blow(dt);
-  if (dirty) { dirty = false; light(now); renderer.render(scene, camera); }
+  if (dirty) { dirty = false; light(now); soak(); renderer.render(scene, camera); }
 }
 
 function pictures() {
@@ -242,7 +278,7 @@ function wire() {
   $('above').hidden = map.roofed ?? false;  // From above, a house is only its roof.
   const touch = matchMedia('(pointer: coarse)').matches;
   $('stick').hidden = $('jump').hidden = !touch;
-  caption(touch ? 'Left circle to walk, drag to look around.' : 'Click the picture, then W A S D to walk, Shift to sprint, Space to jump, drag to look around.');
+  caption(touch ? 'Left circle to walk, drag to look around.' : 'Click the picture, then W A S D to walk, Shift to sprint, Space to jump, ' + (map.waters?.length ? 'C to dive, ' : '') + 'drag to look around.');
   canvas.addEventListener('keydown', (e) => {
     if (above) return;
     if (e.code === 'Space') { if (!e.repeat) jump = true; e.preventDefault(); return; }

@@ -17,14 +17,15 @@ sys.path[:0] = [HERE, os.path.dirname(HERE)]
 import puddles  # noqa: E402
 from glb import Glb  # noqa: E402
 
-FINISH = dict(village="plaza", workshop="attic", harbor="pier", kitchen="scullery", gulch="town")
-STOREYS = dict(village=(-.36, 3.04), workshop=(-.36, 3.04), harbor=(-.36, 3.04), kitchen=(4.9, 12.7), gulch=(-.36, 3.04))
+FINISH = dict(village="plaza", workshop="attic", harbor="pier", kitchen="scullery", gulch="town", baths="bathhouse")
+STOREYS = dict(village=(-.36, 3.04), workshop=(-.36, 3.04), harbor=(-.36, 3.04), kitchen=(4.9, 12.7), gulch=(-.36, 3.04), baths=(-.36, 3.04))
 SQUARE = dict(kitchen=14.0)  # Metres, 8 where nothing is said. The kitchen is one large room, seen as a whole.
 SHINY = {"plaster:ice": .22, "sand:wet": .09}  # How rough these are, as a part of what their sheet says.
 CUTOUTS = dict(foliage=.45, net=.3)  # Sheets with holes, and how solid a dot must be to be drawn.
 SHEETS = ("cobbles", "flags", "masonry", "brick", "planks", "boards", "paving", "plaster", "details", "toys", "metal", "fabric", "stone", "clay", "cloth", "foliage", "siding", "pier", "sand", "wharf", "net",
           "linodark", "linolight", "inox", "frost", "oakwood", "cherrywood", "paint", "wallpaper", "enamel", "cardboard", "corkboard", "weave", "prints",
-          "clapboard", "barnwood", "dirt", "redrock", "signs", "canvas", "haystack")
+          "clapboard", "barnwood", "dirt", "redrock", "signs", "canvas", "haystack",
+          "glaze", "pooltile", "deckblue", "deckred", "bathprints", "stonework", "clubpaper")
 
 
 def linear(c):
@@ -52,6 +53,13 @@ TINTS |= {"barnwood:" + k: linear(c) / BARN for k, c in dict(grey="#a39c90", log
 TINTS |= {"dirt:mine": linear("#7d4a30") / DIRT, "dirt:straw": linear("#c49a56") / DIRT, "redrock:mine": linear("#8a4a34") / ROCK, "boards:warm": (1.05, .92, .80), "canvas:red": linear("#c2422f") / linear("#ded2b8")}
 TINTS |= {"wallpaper:" + k: linear(c) / FLOWERS for k, c in dict(rose="#c98f78", green="#9fae7c", sky="#9ab4b2", dusk="#8d7a86").items()}
 TINTS |= {"plaster:bone": linear("#efe6d2") / PLASTER}
+WHITE_TILE = linear("#e8e4da")
+TINTS |= {"glaze:" + k: linear(c) / WHITE_TILE for k, c in dict(cream="#efe6cf", blue="#1b4468", red="#74231c", ochre="#c28a34", ink="#2a2f36", sea="#3f7f83").items()}
+TINTS |= {"pooltile:" + k: linear(c) / WHITE_TILE for k, c in dict(aqua="#a9d8d6", marine="#1c3a63").items()}
+TINTS |= {"clubpaper:" + k: linear(c) / linear("#e4dfd2") for k, c in dict(blue="#6f93ab", red="#b4685a").items()}
+TINTS |= {"barnwood:pine": linear("#d8b78a") / BARN, "planks:pine": (1.0, 1.02, .98), "cherrywood:panel": (.92, .88, .86)}
+TINTS |= {"paving:wet": (.62, .62, .64), "paving:roof": (1.02, .97, .92), "enamel:navy": linear("#24456f") / .82, "enamel:oxblood": linear("#7f2720") / .82}
+SHINY |= {"paving:wet": .55}
 SHINY |= {"frost:snow": 1.4, "oakwood:raw": 1.7, "plaster:brick": 1.0}
 # How much of a metal these are. Pure metal shows only what it mirrors, and indoors the game's one picture for that is too
 # dark: whole walls of steel turn black. Half of it is lit like paint.
@@ -66,6 +74,9 @@ PLAIN = {  # Colour, roughness, metal, and light given off.
     "sauce": ("#a3271a", .25, 0, None), "butter": ("#f2d06a", .45, 0, None), "lentils": ("#c9702e", .7, 0, None), "newsprint": ("#cfc8b5", .95, 0, None), "tape": ("#c99a52", .25, 0, None), "straw": ("#d9b56a", .85, 0, None), "basil": ("#4e8a34", .5, 0, None),
     "far:sand": ("#d59a66", 1, 0, None), "far:stone": ("#cdb396", .9, 0, None), "far:mesa": ("#a9482e", 1, 0, None), "far:mesa light": ("#c4633f", 1, 0, None), "far:fence": ("#e3d3b8", .9, 0, None),
     "mirror": ("#b4c4c6", .12, .35, None), "far:desert": ("#cf8f55", 1, 0, None), "far:cliff": ("#94503f", 1, 0, None), "far:cliff light": ("#b0705a", 1, 0, None),
+    "brassy": ("#c9983f", .30, .75, None), "coppery": ("#b8622f", .30, .75, None), "silvery": ("#a7b0b5", .20, .8, None), "beam": ("#e6dcc4", .45, 0, None), "far:leaves dark": ("#476b3c", 1, 0, None), "far:leaves light": ("#7a9a55", 1, 0, None),
+    "opal": ("#fff4de", .25, 0, ("#ffe2b0", 3.2)), "frosted": ("#cfdcdc", .35, 0, None), "skyglass": ("#9fb9bd", .08, 0, None),
+    "far:grass": ("#7f9a5c", 1, 0, None), "far:leaves": ("#5f8248", 1, 0, None), "far:slate": ("#5b6570", .9, 0, None), "far:white": ("#e9e4d8", .8, 0, None), "far:iron": ("#4d5a60", .9, 0, None), "far:deckwood": ("#a08a6c", .9, 0, None), "far:dome": ("#7fa39a", .7, 0, None),
     "far:cactus": ("#5f8248", .9, 0, None), "far:brush": ("#8a8a4c", 1, 0, None)}
 
 
@@ -82,6 +93,8 @@ def materials(g, sheets, used, wet):
             out[name] = g.material(name, (1, 1, 1, puddles.HIDES), 1, 1, wet, alphaMode="BLEND")
         elif name == "fall":
             out[name] = g.material(name, (.80, .93, .92, .45), .05, 0, alphaMode="BLEND")
+        elif name == "Water":  # The game draws its own water here.
+            out[name] = g.material(name, (.35, .70, .72, .6), .05, 0, alphaMode="BLEND")
         elif name == "clear":  # Glass in a window. The sun shines through whatever is see-through.
             out[name] = g.material(name, (.86, .93, .92, .10), .04, 0, alphaMode="BLEND")
         else:

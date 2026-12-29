@@ -71,7 +71,7 @@ void Client::read(const Bytes& bytes) {
                 return;
             }
             map_ = std::make_unique<Map>(std::move(map.rules));
-            solids_ = std::make_unique<Solids>(map_->solids, match_shapes());
+            solids_ = std::make_unique<Solids>(map_->solids, match_shapes(), map_->waters);
             state_ = State::kPlaying;
             break;
         }

@@ -117,6 +117,13 @@ private:
         float other_way = 0;       // After kneeling with the right foot ahead: how much of them still stands like that.
         float shuffle = 0;         // The knee is off the ground, for as long as the feet need to turn.
 
+        float swim = 0;            // How much of them the water carries.
+        float kick = 0;            // Where in the kick of the legs they are, from 0 to 1,
+        float stroke = 0;          // and in that of the free arm.
+        float2 lean;               // How far they lie on the water, in radians: to the left and ahead.
+        float flat = 0;            // How far the legs kick behind them and no longer tread water.
+        float free_arm = 0;        // How far the left hand has let go of the weapon to swim.
+
         float air = 0, air_for = 0, landed_for = 10, landed_hard = 0, falling = 0;
         bool jumped = false;
         bool standing = false;     // The feet are planted.
@@ -147,6 +154,8 @@ private:
     void slide(const Client::Figure& f, float seconds);
     void crouch(const Client::Figure& f, float seconds);
     void lie_down(HunterPose& body) const;
+    void swim(HunterPose& body, const Client::Figure& f, float seconds);
+    void stroke(HunterPose& arms, float seconds, bool busy);
     void kneel(HunterPose& body) const;
     HunterPose hold(const Client::Figure& f, const HunterPose& body, float seconds);
     void put_together(const Client::Figure& f, HunterPose body, const HunterPose& arms, float seconds, const Ground& ground);

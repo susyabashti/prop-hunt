@@ -41,6 +41,12 @@ public:
         if (reflection && (!box(reflection, "reflection", out_.reflection_lo, out_.reflection_hi) || !point(reflection["at"], "reflection.at", out_.reflection_at))) return false;
         if (!inside(out_.reflection_at, out_.reflection_lo, out_.reflection_hi)) return fail("reflection.at is outside its own box");
         return each(j["solids"], "solids", 1, [&](const Json& s, const std::string& at) { return solid(s, at); }) &&
+               each(j["water"], "water", 0, [&](const Json& w, const std::string& at) {
+                   Water water;
+                   if (!box(w, at, water.lo, water.hi)) return false;
+                   rules.waters.push_back(water);
+                   return true;
+               }) &&
                each(j["lamps"], "lamps", 0, [&](const Json& l, const std::string& at) { return lamp(l, at); }) &&
                each(j["spots"], "spots", 0, [&](const Json& s, const std::string& at) { return spot(s, at); }) &&
                each(j["spawns"]["hunters"], "spawns.hunters", kPlayersPerSide, [&](const Json& s, const std::string& at) { return spawn(s, at, rules.hunter_spawns); }) &&
@@ -198,7 +204,7 @@ bool find_material(std::string_view name, Material& out) {
 }
 
 const char* map_folder(MapId id) {
-    static const char* const folders[kMapCount] = {"village", "workshop", "harbor", "kitchen", "gulch"};
+    static const char* const folders[kMapCount] = {"village", "workshop", "harbor", "kitchen", "gulch", "baths"};
     return folders[int(id)];
 }
 
@@ -241,6 +247,7 @@ uint32_t fingerprint(const Map& map) {
         add(uint32_t(s.shape.kind) | uint32_t(s.material) << 8 | uint32_t(s.see_through) << 16);
         add_all({s.shape.size.x, s.shape.size.y, s.shape.size.z, p.position.x, p.position.y, p.position.z, p.turn.x, p.turn.y, p.turn.z, p.turn.w});
     }
+    for (const Water& w : map.waters) add_all({w.lo.x, w.lo.y, w.lo.z, w.hi.x, w.hi.y, w.hi.z});
     return print;
 }
 

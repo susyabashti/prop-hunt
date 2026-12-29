@@ -5,6 +5,7 @@
 #include <future>
 
 #include "play/armory.h"
+#include "sim/swim.h"
 
 namespace ph {
 namespace {
@@ -215,11 +216,15 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds, con
         else figures_->act(e);
     }
     if (!hunters_.empty()) dress(scene, session, in_full);
-    figures_->update(scene, session.hunters(), seconds, [&](float3 at) {
+    std::vector<Client::Figure> seen = session.hunters();
+    for (Client::Figure& f : seen) f.wet = session.solids().water_above(f.position);
+    figures_->update(scene, seen, seconds, [&](float3 at) {
         RayHit hit;
         return ground_below(session, at + float3(0, 0.5f, 0), 1, hit) ? hit.point.y : at.y;
     }, in_full, view.at);
     weapon_->nods = shake / kUsualShake;
+    weapon_->afloat = Swim().carries(session.solids().water_above(me.motion.position), kHunterEye + 0.15f, Swim().hunter, me.motion.grounded, me.motion.velocity.y);
+    weapon_->under = session.solids().water_above(view.at) > 0;
     weapon_->bare = session.replaying() && guest_ && guest_->ready();
     weapon_->update(scene, view.first_person && me.alive ? &me : nullptr, camera_, seconds, session.frenzy(), hud.hunter.waiting_to_start && me.team == Team::kHunters, session.own_number());
     if (weapon_->bare && weapon_->in_use()) guest_->hold(scene, weapon_->in_use()->puppet());
@@ -301,9 +306,42 @@ float floor_below(const Session& session, float3 at) {
 
 }  // namespace
 
+// The same in water that is deep enough to swim in. Says whether there is any. Below the surface nothing is seen of it.
+bool MatchScene::touch_water(const Session& session, Footing& f, float3 foot, float3 before, float radius, float weight, float tall, float seconds) {
+    const Solids& solids = session.solids();
+    const float deep = solids.water_above(foot);
+    // Whoever comes out of it leaves the water where they were.
+    const float was = deep > 0 ? 0 : solids.water_above(before);
+    if (deep <= 0 && was <= 0) return false;
+    const float3 at = deep > 0 ? foot + float3(0, deep, 0) : before + float3(0, was, 0);
+    const float down = (before.y - foot.y) / seconds, along = length(float2(foot.x - before.x, foot.z - before.z)) / seconds;
+    const auto room = [&] {
+        float far = 3;
+        for (int i = 0; i < 8; ++i)
+            for (float r = 0.2f; r < far; r *= 1.35f)
+                if (solids.water_above(at + float3(r * sin(kPi / 4 * float(i)), -0.05f, r * cos(kPi / 4 * float(i)))) <= 0) far = r / 1.17f;
+        return far;
+    };
+    f.next_ring -= seconds;
+    const bool out = deep > tall && !f.under;  // Gone below.
+    if (solids.water_above(before) <= 0 && down > 1.2f) {
+        effects_->splash(at, radius * (1 + 0.10f * min(down, 9.f)), saturate(down / 8) * weight, room());
+        f.next_ring = 0.25f;
+    } else if (deep <= 0 ? down < -1 : out || (f.under && deep < tall)) {  // Jumped out, dived or came up again.
+        effects_->splash(at, radius, 0.35f * weight, room());
+        f.next_ring = 0.2f;
+    } else if (f.next_ring <= 0 && deep < tall && (along > 0.4f || abs(down) > 0.4f)) {
+        f.next_ring = along > 3 ? 0.13f : 0.20f;
+        effects_->splash(at, radius * 0.8f, (0.06f + 0.28f * saturate(along / 5)) * weight, room());
+    }
+    f.under = deep > tall;
+    f.falling = 0;
+    return true;
+}
+
 // Dust or a splash where something comes down, and rings behind whatever moves through water. A Hunter must
 // not learn anything here that their eyes don't show them, so only what is on screen counts.
-void MatchScene::touch_ground(const Session& session, Footing& f, float3 foot, float radius, float weight, float seconds, bool slides) {
+void MatchScene::touch_ground(const Session& session, Footing& f, float3 foot, float radius, float weight, float tall, float seconds, bool slides) {
     const float3 moved = foot - f.last;
     f.last = foot;
     if (!f.known || seconds <= 0 || length(moved) > 30 * seconds + 0.5f) {
@@ -311,6 +349,7 @@ void MatchScene::touch_ground(const Session& session, Footing& f, float3 foot, f
         return;
     }
     const float down = -moved.y / seconds, along = length(float2(moved.x, moved.z)) / seconds;
+    if (touch_water(session, f, foot, foot - moved, radius, weight, tall, seconds)) return;
     f.falling = max(f.falling, down);
     f.next_ring -= seconds;
     const bool lands = f.falling > 1.8f && down < 0.3f * f.falling, wades = along > 0.8f && f.next_ring <= 0;
@@ -366,7 +405,10 @@ void MatchScene::show_objects(Scene& scene, const Session& session, float second
     const auto walks = [&](int player, float3 foot, bool slides, bool crouches) {
         here[size_t(player)] = true;
         scene.pushes.push_back(float4(foot, 0.30f));
-        touch_ground(session, feet_[size_t(player)], foot, 0.26f, 0.8f, seconds, slides);
+        touch_ground(session, feet_[size_t(player)], foot, 0.26f, 0.8f, kHunterEye, seconds, slides);
+        // Treading water makes small rings.
+        Footing& f = feet_[size_t(player)];
+        if (const float deep = session.solids().water_above(foot); f.next_ring < -0.9f && deep > 1 && deep < kHunterEye) f.next_ring = 0, effects_->splash(foot + float3(0, deep, 0), 0.2f, 0.02f);
         brushes_.go(scene, trails_[size_t(player)], foot, (slides ? Slide{}.eye : crouches ? Crouch{}.eye : kHunterEye) + 0.15f, 1, seconds);
         movers_.push_back({kFirstHunter + uint32_t(player), kHunterFeet, {foot, {}}, true});
     };
@@ -403,7 +445,7 @@ void MatchScene::show(Scene& scene, const Session& session, uint16_t id, int for
     const float wide = max(size.x, size.z) * 0.5f;
     scene.pushes.push_back(float4(pose.position, wide));
     movers_.push_back({id, form_table()[size_t(form)].shape(), pose});
-    touch_ground(session, b.footing, pose.position, wide, clamp(0.45f + size.x * size.y * size.z * 2, 0.45f, 1.f), seconds);
+    touch_ground(session, b.footing, pose.position, wide, clamp(0.45f + size.x * size.y * size.z * 2, 0.45f, 1.f), size.y, seconds);
     brushes_.go(scene, b.trail, pose.position, size.y, ClothBrushes::weight(size), seconds);
     if (seconds > 0) b.bounce.update((pose.position.y - b.last.y) / seconds, seconds);
     b.last = pose.position;

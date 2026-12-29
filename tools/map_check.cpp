@@ -1,5 +1,5 @@
 // Walks through a finished map and prints what it found. Fails if a player could get stuck in it or out of it.
-// Usage: map_check village|workshop|harbor|kitchen|gulch [content folder]
+// Usage: map_check village|workshop|harbor|kitchen|gulch|baths [content folder]
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -189,7 +189,7 @@ void rounds_have_enough_to_hide_among(const Map& map) {
 int main(int argc, char** argv) {
     int id = 0;
     while (id < kMapCount && (argc < 2 || std::string(argv[1]) != map_folder(MapId(id)))) ++id;
-    if (id == kMapCount) return fprintf(stderr, "Usage: map_check village|workshop|harbor|kitchen|gulch [content folder]\n"), 1;
+    if (id == kMapCount) return fprintf(stderr, "Usage: map_check village|workshop|harbor|kitchen|gulch|baths [content folder]\n"), 1;
     MapFile file;
     std::string error;
     if (!load_map(argc > 2 ? argv[2] : "content", MapId(id), file, error)) return fprintf(stderr, "%s\n", error.c_str()), 1;
@@ -208,7 +208,7 @@ int main(int argc, char** argv) {
 
     std::vector<SolidShape> shapes;
     for (const Form& f : form_table()) shapes.push_back(f.shape());
-    const Solids solids(map.solids, shapes);
+    const Solids solids(map.solids, shapes, map.waters);
     every_place_can_be_reached(map, floor);
     views_are_short_enough(map, solids, floor);
     nobody_gets_stuck_or_out(map, solids, floor);

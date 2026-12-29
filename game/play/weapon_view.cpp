@@ -150,6 +150,9 @@ void WeaponView::update(Scene& scene, const Actor* me, CameraPose& camera, float
     slid_ = slides;
     scraped_ = rubs ? scraped_ + max(speed * seconds, 1e-4f) : 0;
     ease(sliding_, slides ? 1.f : 0.f, slides ? 10.f : 8.f, seconds);
+    ease(afloat_, afloat ? 1.f : 0.f, 6, seconds);
+    ease(under_, under ? 1.f : 0.f, 7, seconds);
+    wave_ = std::fmod(wave_ + seconds * (1.6f + 0.9f * saturate(length(float2(v.x, v.z)) / 3)), 2 * kPi);
     ease(inspect_, me->inspect_for > 0 ? 1.f : 0.f, 6, seconds);
     ease(reload_, me->reload_left > 0 ? 1.f : 0.f, 11, seconds);
     stride_ = std::fmod(stride_ + seconds * speed * 1.75f, 2 * kPi);
@@ -216,6 +219,14 @@ WeaponView::Lean WeaponView::lean(float aim, float kick, bool by_clip) const {
     l.roll += 0.34f * tipped;
     l.yaw -= 0.03f * tipped;
     l.up -= 0.02f * tipped;
+    // In the water everything rocks. With the head under it, the weapon hangs lower and points down.
+    const float rocks = afloat_ * loose;
+    l.at = l.at + float3(0.006f * sin(wave_), 0.010f * sin(2 * wave_ + 0.6f), 0) * rocks;
+    l.up += radians(1.1f) * sin(2 * wave_) * rocks;
+    l.roll += radians(2.2f) * sin(wave_ + 0.4f) * rocks;
+    l.at = l.at + float3(-0.01f, -0.045f, 0.02f) * under_;
+    l.up -= 0.34f * under_;
+    l.roll += 0.12f * under_;
     return l;
 }
 

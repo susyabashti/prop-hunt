@@ -58,6 +58,7 @@ class Layout:
     props: list = field(default_factory=list)
     zones: list = field(default_factory=list)
     lamps: list = field(default_factory=list)
+    waters: list = field(default_factory=list)     # Pools that can be swum in, each filled to the top of its box.
     sounds: list = field(default_factory=list)     # What can be heard all the time, and from where.
     reflection: dict | None = None                 # Where the picture that shiny things reflect is taken, if not in the middle.
     flights: list = field(default_factory=list)    # Where the feet are on every stair, to check that nobody hits their head.
@@ -296,6 +297,9 @@ class Layout:
                 kept.append(s)
         self.spots = [s for s in self.spots if s in kept]
 
+    def water(self, lo, hi):
+        self.waters.append(dict(lo=r3(lo), hi=r3(hi)))
+
     def zone(self, name, sound, lo, hi):
         self.zones.append(dict(name=name, sound=sound, lo=r3(lo), hi=r3(hi)))
 
@@ -314,13 +318,13 @@ class Layout:
         """What the game loads. Everything about looks is left to the model beside it."""
         keep = ("shape", "size", "at", "turn", "material", "seeThrough")
         return dict(format=1, id=self.id, name=self.name, bounds=dict(lo=r3(self.lo), hi=r3(self.hi)), sunHeading=self.sun_heading, **(dict(huntSeconds=self.hunt_seconds) if self.hunt_seconds else {}), **(dict(sky=self.sky) if self.sky else {}),
-                    solids=[{k: s[k] for k in keep if k in s and not (k == "turn" and s[k] == [0, 0, 0, 1])} for s in self.solids],
+                    solids=[{k: s[k] for k in keep if k in s and not (k == "turn" and s[k] == [0, 0, 0, 1])} for s in self.solids], **(dict(water=self.waters) if self.waters else {}),
                     spots=[{k: s[k] for k in ("at", "tiers", "yaw")} for s in self.spots],
                     spawns=dict(hunters=self.hunters, props=self.props), zones=self.zones, sounds=self.sounds,
                     lamps=[{k: v for k, v in l.items() if k != "area"} for l in self.lamps], **(dict(reflection=self.reflection) if self.reflection else {}))
 
     def everything(self):
-        return dict(id=self.id, name=self.name, lo=self.lo, hi=self.hi, solids=self.solids, drawn=self.drawn, openings=self.openings, spots=self.spots,
+        return dict(id=self.id, name=self.name, lo=self.lo, hi=self.hi, solids=self.solids, drawn=self.drawn, waters=self.waters, openings=self.openings, spots=self.spots,
                     hunters=self.hunters, props=self.props, zones=self.zones, lamps=self.lamps, places=self.places)
 
 

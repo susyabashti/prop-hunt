@@ -13,7 +13,7 @@ Pose as_seen(const Object& o, Tick now) {
 }
 
 Match::Match(Map map, const Rules& rules, uint32_t seed)
-    : map_(std::move(map)), rules_(rules), solids_(map_.solids, match_shapes()), random_state_(seed ? seed : 1) {
+    : map_(std::move(map)), rules_(rules), solids_(map_.solids, match_shapes(), map_.waters), random_state_(seed ? seed : 1) {
     for (int i = 0; i < kMaxPlayers; ++i) players_[size_t(i)].colour = uint8_t(i);
     begin(Stage::kWaiting, 0);
 }
