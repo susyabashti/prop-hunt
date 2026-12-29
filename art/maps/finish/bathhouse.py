@@ -145,10 +145,10 @@ def frame(k, w, h, t, mat, sill=False):
             if sill:
                 k.block((w + .36, .07, .10), (0, -.035, .035), mat, .014, skip="-z", grain="x")
     for x in (-1, 1):
-        k.block((.03, h, t), (x * (w / 2 - .010), h / 2, -t / 2), mat, .003, grain="y")
-    k.block((w, .03, t), (0, h - .010, -t / 2), mat, .003, grain="x")
+        k.block((.03, h, t - .006), (x * (w / 2 - .010), h / 2, -t / 2), mat, .003, grain="y")
+    k.block((w, .03, t - .006), (0, h - .010, -t / 2), mat, .003, grain="x")
     if sill:
-        k.block((w, .03, t), (0, .005, -t / 2), mat, .003, grain="x")
+        k.block((w, .03, t - .006), (0, .005, -t / 2), mat, .003, grain="x")
 
 
 def leaf(k, w, h, paint):
@@ -212,23 +212,27 @@ def arcade(k, w, h, t, front, back, colour):
 
 
 def steps(f):
-    """Treads: tiled below the water and stone or oak above it, each with a dark edge that can be seen."""
+    """Treads: tiled below the water and stone or oak above it, each with a dark edge that can be seen.
+
+    The side of the flight is drawn by itself. So a tread stands a little proud of it or has no ends of its own, and
+    a riser ends just inside: two faces in the very same place would tear one another apart in the game.
+    """
     for i, s in enumerate(s for s in f.solids if s.get("part") == "step"):
         k = f.maker(f"step{i}")
         (lo, hi), down = bounds_any(s), s["down"]
         wide, deep = (hi[0] - lo[0], hi[2] - lo[2]) if down[1] == "z" else (hi[2] - lo[2], hi[0] - lo[0])
         with k.placed(((lo[0] + hi[0]) / 2, hi[1], (lo[2] + hi[2]) / 2), FACE[down]):
             if s["look"] == "wood":
-                k.block((wide, .045, deep + .047), (0, -.0225, .0115), "cherrywood", .012, grain="x")
+                k.block((wide + .012, .045, deep + .047), (0, -.0225, .0115), "cherrywood", .012, grain="x")
                 k.block((wide - .01, .185, .03), (0, -.135, deep / 2 - .014), "oakwood", .004, skip="-z", grain="x")
                 k.block((wide - .06, .05, deep + .1), (0, -.22, -.02), "oakwood", .010, grain="z")
                 k.block((wide - .30, .006, .05), (0, .002, deep / 2 - .02), "brassy", .002, skip="-y", grain="x")
             elif in_pool((np.asarray(lo) + hi) / 2 + (0, 0, 0)):
-                k.block((wide, .06, deep + .02), (0, -.03, .002), "pooltile:aqua", .010, grain="x")
-                k.block((wide, .05, .07), (0, -.022, deep / 2 - .016), "pooltile:marine", .008, grain="x", skip="-z")
-                k.block((wide, .20, deep), (0, -.13, -.004), "pooltile:aqua", .003, skip="-y+y", grain="x")
+                k.block((wide, .06, deep + .02), (0, -.03, .002), "pooltile:aqua", .010, grain="x", skip="-x+x")
+                k.block((wide + .024, .05, .07), (0, -.022, deep / 2 - .016), "pooltile:marine", .008, grain="x", skip="-z")
+                k.block((wide - .02, .20, deep), (0, -.13, -.004), "pooltile:aqua", .003, skip="-y+y", grain="x")
             else:
-                k.block((wide, .06, deep + .05), (0, -.03, .008), "stonework", .014, grain="x")
+                k.block((wide + .024, .06, deep + .05), (0, -.03, .008), "stonework", .014, grain="x")
                 k.block((wide - .01, .18, .03), (0, -.14, deep / 2 - .016), "glaze:" + side(lo[0]), .004, skip="-z", grain="x")
                 k.block((wide - .04, .16, deep), (0, -.13, -.01), "stonework", .003, skip="+y", grain="x")
 
@@ -310,16 +314,17 @@ def pool(f):
         for j in range(n):                                              # Rounded stones that lean out over the water a little.
             m = np.array([x0, z0]) + d * L * (j + .5) / n + out * .17
             along = d[0] != 0
-            k.block((L / n - .006, .07, .40) if along else (.40, .07, L / n - .006), (m[0], -.013, m[1]), "stonework", .020, grain="x" if along else "z", skip="-y")
-        corner = np.array([x0, z0]) + out * .17
+            k.block((L / n - .006, .07, .40) if along else (.40, .07, L / n - .006), (m[0], -.013 if along else -.017, m[1]), "stonework", .020, grain="x" if along else "z", skip="-y")
         a, b = (np.array([x0, z0]) - out * .004, np.array([x1, z1]) - out * .004)
         mid = -.045 - .10
         if d[0] * -out[1] - d[1] * -out[0] < 0:        # So that the picture faces the water.
             a, b = b, a
         for part in halves(a, b):
             strip(k, (part[0][0], mid, part[0][1]), (part[1][0], mid, part[1][1]), "frieze blue" if (part[0][0] + part[1][0]) / 2 < 0 else "frieze red", .19)
-        for j in range(max(1, round(L / 1.1))):                         # Under the frieze, blocks of dark tile that say where the wall is.
-            pass
+    # The floor that climbs from the deep bay to the shallow one.
+    (p, r), m = SLOPE, metres("pooltile")
+    z0, z1, long = DEEP_BAY[1], DEEP_BAY[3], math.hypot(r - p, SHALLOW - LOW)
+    k.face([(p, LOW, z1), (r, SHALLOW, z1), (r, SHALLOW, z0), (p, LOW, z0)], "pooltile:aqua", uv=np.array([(0, z1 / m), (long / m, z1 / m), (long / m, z0 / m), (0, z0 / m)]), normal=(LOW - SHALLOW, r - p, 0))
     # Dark lines on the floor to swim along: down the deep bay, up the slope and through the shallow one.
     k = f.maker("lanes")
     for z in (-5.4, -3.6, -1.8, 0):
@@ -328,7 +333,7 @@ def pool(f):
         if z > RED_BAY[1]:
             lane(k, (SLOPE[1], SHALLOW, z), (RED_BAY[2] - 1.0, SHALLOW, z))
     for z in (1.8, 3.6):
-        lane(k, (1.9, SHALLOW, z), (RED_BAY[2] - 1.0, SHALLOW, z))
+        lane(k, (1.9, SHALLOW, z), (RED_BAY[2] - (1.0 if z < 3 else 2.1), SHALLOW, z))  # The second ends before the steps.
     # The warm pool: a rim of stone, and a star in the middle of its floor.
     x0, z0, x1, z1 = WARM_POOL
     with k.placed(((x0 + x1) / 2, WARM + .012, (z0 + z1) / 2), turn=rot_x(-90)):
@@ -712,7 +717,7 @@ def lockers(k, w, h, d, s):
 
 
 def filing(k, w, h, d, s):
-    k.block((w, h, d - .03), (0, h / 2, -.01), "oakwood", .012, skip="-y", grain="y")
+    k.block((w, h - .01, d - .03), (0, h / 2 - .005, -.01), "oakwood", .012, skip="-y", grain="y")
     n, m = round(w / .5), 4
     for yaw in (0, 180):
         with k.placed(yaw=yaw):
@@ -811,7 +816,7 @@ def sauna_bench(k, w, h, d, s):
 
 def score_board(k, w, h, d, s):
     """A closed cupboard with a slate on both sides, where the season is kept in chalk."""
-    k.block((w, h, d - .10), (0, h / 2, 0), "enamel:navy", .020, skip="-y", grain="y")
+    k.block((w, h - .02, d - .10), (0, h / 2 - .01, 0), "enamel:navy", .020, skip="-y", grain="y")
     for yaw in (0, 180):
         with k.placed((0, 0, 0), yaw):
             with k.placed((0, h * .54, d / 2 - .045)):
@@ -926,7 +931,7 @@ def towel_stand(k, w, h, d, s):
         for x in (-1, 1):
             k.block((w * .44, h - .46, .02), (x * w * .24, (h - .30) / 2 + .02, z * (d / 2 - .015)), pale, .010, grain="y")
     k.block((w + .02, .05, d), (0, h - .28, 0), "oakwood", .012, grain="x")
-    k.block((w - .02, .26, d - .08), (0, h - .14, 0), "weave:cream", .04, grain="x")
+    k.block((w - .02, .24, d - .08), (0, h - .15, 0), "weave:cream", .04, grain="x")
     for i, c in enumerate(("weave:oxblood", "weave:cream", "weave:navy")):
         k.block((w / 3 - .03, .30, d - .02), (-w / 3 + i * w / 3, h - .16, 0), c, .03, grain="z")
 
