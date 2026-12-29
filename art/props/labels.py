@@ -529,6 +529,144 @@ def caps(p, q):
             star_(p, x + i * 34, 182, 12, ring_)
 
 
+# ---------------------------------------------------------------- Halfway Airways (Frozen Layover)
+
+TEAL, NIGHT, SKY = "#1f7f86", "#22355c", "#8fc7d6"
+
+
+def halfway(p, x, y, r, words=True):
+    """The airline's emblem: a sun and a moon that share one face, because the flight is always half done."""
+    p.oval(x, y, r, r, CREAM), p.oval(x, y, r * .95, r * .95, TEAL)
+    k = r * (.60 if words else .84)
+    p.oval(x, y, k * 1.06, k * 1.06, CREAM)
+    left = Image.new("RGBA", p.im.size)
+    t = Pen(left)
+    t.oval(x, y, k, k, "#f0b23a")
+    for i in range(24):
+        a = math.tau * i / 24
+        c, s, w = math.cos(a), math.sin(a), .10
+        t.poly([(x + math.cos(a - w) * k * .60, y + math.sin(a - w) * k * .60), (x + c * k * .94, y + s * k * .94), (x + math.cos(a + w) * k * .60, y + math.sin(a + w) * k * .60)], "#c8402f")
+    t.oval(x, y, k * .56, k * .56, "#f9d873")
+    right = Image.new("RGBA", p.im.size)
+    t = Pen(right)
+    t.oval(x, y, k, k, NIGHT)
+    t.oval(x, y, k * .56, k * .56, "#f3ead0")
+    for a, d, z in ((-60, .78, .07), (-25, .74, .05), (8, .82, .08), (38, .75, .05), (66, .80, .06)):
+        star_(t, x + math.cos(math.radians(a)) * d * k, y + math.sin(math.radians(a)) * d * k, z * k, "#f9e7a8", 4, .35)
+    for dx, dy, z in ((.22, -.22, .09), (.36, .12, .07), (.16, .30, .06)):
+        t.oval(x + dx * k, y + dy * k, z * k, z * k, "#d8cba6")
+    mask = Image.new("L", p.im.size)
+    ImageDraw.Draw(mask).rectangle((0, 0, int(x * 2), p.im.height), fill=255)
+    p.im.alpha_composite(Image.composite(left, right, mask))
+    p.line([(x, y - k), (x, y + k)], CREAM, r * .025)
+    p.oval(x - k * .20, y - k * .06, k * .045, k * .07, INK)
+    p.line([(x + k * .13, y - k * .05), (x + k * .20, y - k * .01), (x + k * .27, y - k * .05)], INK, k * .035)
+    p.line([(x + math.cos(math.radians(a)) * k * .24, y + k * .08 + math.sin(math.radians(a)) * k * .16) for a in range(20, 161, 10)], INK, k * .035)
+    if words:
+        p.arc_text(x, y, r * .785, "HALFWAY", r * .24, CREAM)
+        p.arc_text(x, y, r * .785, "AIRWAYS", r * .24, CREAM, middle=90, inward=True)
+
+
+@label(512, 512)
+def halfway_emblem(p, q):
+    halfway(p, 256, 256, 250)
+
+
+@label(1024, 1024)
+def trunk_stickers(p, q):
+    halfway(p, 250, 250, 190)
+    p.rect(560, 90, 950, 350, "#f1e3bd", 14), p.rect(576, 106, 934, 334, "#d9694a", 6)
+    p.poly([(576, 334), (680, 170), (745, 250), (815, 140), (934, 334)], "#f6f3ea")
+    p.poly([(745, 250), (815, 140), (934, 334), (790, 334)], "#b9d3dc")
+    p.text(755, 306, "MOUNT NEARLY", 40, NIGHT)
+    p.oval(280, 730, 185, 120, "#f1e3bd"), p.oval(280, 730, 172, 108, NIGHT)
+    p.text(280, 690, "GRAND HOTEL", 40, "#f0cf7a"), p.text(280, 740, "ELSEWHERE", 52, CREAM), star_(p, 280, 795, 20, "#f0cf7a")
+    p.poly([(590, 560), (960, 560), (915, 700), (960, 840), (590, 840), (635, 700)], "#1f6145")
+    p.text(775, 660, "PORT MAYBE", 52, CREAM), p.text(775, 730, "BY SEA OR SO", 30, "#f0cf7a", "sans")
+    p.lines(700, 770, 150, 2, "#a8c7b2", q)
+
+
+@label(1024, 768)
+def fuel_marks(p, q):
+    p.text(512, 170, "HALFWAY FIELD", 104, INK, "sans", spread=2)
+    p.rect(90, 262, 934, 278, INK)
+    p.text(512, 410, "AVIATION SPIRIT", 92, INK, "sans"), p.text(512, 560, "100", 200, "#a5281d", "sans")
+    p.text(512, 705, "KEEP WARM  -  KEEP FLAMES AWAY", 42, INK, "sans")
+
+
+@label(1024, 512)
+def radio_dial(p, q):
+    p.fill("#17201c"), p.rect(14, 14, 1010, 498, None, 20, "#c9b98a", 5)
+    p.rect(60, 70, 964, 330, "#f2dc9a", 16)
+    for i in range(41):
+        x = 100 + i * 20.6
+        p.line([(x, 170), (x, 230 if i % 5 else 262)], INK, 4 if i % 5 else 6)
+        if i % 5 == 0:
+            p.text(x, 124, str(30 + i // 5 * 10), 40, INK, "sans")
+    p.line([(100, 170), (924, 170)], INK, 4)
+    p.line([(612, 84), (612, 316)], "#c8301f", 8)
+    p.text(512, 298, "MEGACYCLES", 30, "#7a5a2a", "sans", spread=5)
+    p.text(512, 420, "CAN ANYBODY HEAR US?", 50, "#e9d9a8", "sans")
+
+
+@label(1024, 1024)
+def compass_card(p, q):
+    c = 512
+    p.fill("#1c222b"), p.oval(c, c, 505, 505, "#f4ead0"), p.oval(c, c, 470, 470, None, INK, 5), p.oval(c, c, 392, 392, None, INK, 4)
+    for i in range(72):
+        a = math.tau * i / 72
+        r0 = 392 if i % 2 == 0 else 430
+        p.line([(c + r0 * math.sin(a), c - r0 * math.cos(a)), (c + 470 * math.sin(a), c - 470 * math.cos(a))], INK, 7 if i % 6 == 0 else 3)
+    for k, (n, col) in enumerate((("NE", NIGHT), ("SE", NIGHT), ("SW", NIGHT), ("NW", NIGHT))):
+        a = math.radians(45 + 90 * k)
+        for s, cc in ((1, NIGHT), (-1, SKY)):
+            p.poly([(c, c), (c + 250 * math.sin(a), c - 250 * math.cos(a)), (c + 95 * math.sin(a + s * .785), c - 95 * math.cos(a + s * .785))], cc)
+    for k in range(4):
+        a = math.radians(90 * k)
+        for s, cc in ((1, "#a5281d"), (-1, "#e8826a")):
+            p.poly([(c, c), (c + 320 * math.sin(a), c - 320 * math.cos(a)), (c + 90 * math.sin(a + s * .785), c - 90 * math.cos(a + s * .785))], cc)
+        p.text(c + 356 * math.sin(a), c - 356 * math.cos(a), "NESW"[k], 74, INK, edge=5, edge_c="#f4ead0")
+
+
+@label(2048, 512)
+def hat_side(p, q):
+    p.fill("#d7788c")
+    for i in range(32):
+        p.rect(i * 64, 0, i * 64 + 32, 512, "#f6e6d2")
+    for x in (512, 1536):
+        p.oval(x + 512 - 512, 270, 330, 165, "#f6e6d2", "#a9324c", 8), p.oval(x, 270, 306, 141, None, "#a9324c", 3)
+        p.text(x, 240, "MOONLIGHT", 94, "#a9324c"), p.text(x, 330, "HATS FOR LONG FLIGHTS", 38, NIGHT, "sans")
+
+
+@label(512, 256)
+def rip_tag(p, q):
+    p.fill("#f1e3bd"), p.rect(8, 8, 504, 248, None, 6, "#a5281d", 6)
+    p.text(256, 78, "PULL ONCE", 70, "#a5281d", "sans"), p.text(256, 140, "PACKED ON A MONDAY", 32, INK, "sans")
+    p.lines(70, 180, 370, 2, "#7a6a50", q, 24, 6)
+
+
+@label(1024, 256)
+def globe_plate(p, q):
+    p.fill("#d9a441"), p.rect(14, 14, 1010, 242, None, 20, INK, 6)
+    p.text(512, 95, "GREETINGS FROM", 66, INK, "sans"), p.text(512, 178, "THE ICE CAVE", 88, INK)
+
+
+@label(1024, 1024)
+def flight_plan(p, q):
+    """A flight map: the paper aeroplane is folded from it."""
+    p.fill("#fbf6e6")
+    for i in range(1, 16):
+        p.line([(i * 64, 0), (i * 64, 1024)], "#c9dde2", 2), p.line([(0, i * 64), (1024, i * 64)], "#c9dde2", 2)
+    for y, h, col in ((250, 70, "#bcd6b0"), (640, 100, "#bcd6b0"), (880, 60, "#bcd6b0")):
+        p.poly([(x, y + h * math.sin(x * .011 + y) + 22 * math.sin(x * .043)) for x in range(0, 1025, 32)] + [(x, y + 150 + h * .6 * math.sin(x * .013 + y * 2)) for x in range(1024, -1, -32)], col)
+    pts = [(90 + i * 21, 900 - i * 19 + 90 * math.sin(i * .16)) for i in range(41)]
+    for a, b in list(zip(pts, pts[1:]))[::2]:
+        p.line([a, b], "#c8301f", 12)
+    x, y = pts[20]
+    p.line([(x - 34, y - 34), (x + 34, y + 34)], "#c8301f", 14), p.line([(x - 34, y + 34), (x + 34, y - 34)], "#c8301f", 14)
+    p.text(x + 60, y + 70, "WE ARE HERE", 54, "#24549b", "pen", anchor="lm")
+
+
 if __name__ == "__main__":
     os.makedirs(sys.argv[1], exist_ok=True)
     for n in LABELS:

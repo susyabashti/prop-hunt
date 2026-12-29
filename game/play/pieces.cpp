@@ -136,6 +136,26 @@ const Matter kMatter[] = {
     {"bath-sponge", {{kLump, 0xE0AE55}, {kFluff, 0xF0C873}, {kLump, 0xE0AE55}}},
     {"bathing-cap", {{kScrap, 0x1F5F94}, {kScrap, 0x86B6D2}, {kScrap, 0x1F5F94}}},
     {"scent-bottle", {{kGlass, 0xD6ECEC}, {kLump, 0xA78BC4}, {kPaper, 0xF0E4C8}}},
+    // Frozen Layover
+    {"cabin-trunk", {{kPlank, 0x1F7F86}, {kPlate, 0xC8963E, true}, {kScrap, 0x7A3F20}}},
+    {"flight-compass", {{kGear, 0xC8963E, true}, {kGlass, 0xE0F0F2}, {kPaper, 0xF4EAD0}}},
+    {"drinks-trolley", {{kPlate, 0xC8402F}, {kGlass, 0x2F7A4A}, {kPlate, 0xB9BABF, true}}, kRum},
+    {"snowman", {{kLump, 0xF2F7FC}, {kFluff, 0xFBFDFF}, {kScrap, 0xC8402F}}},
+    {"rescue-sled", {{kSplinter, 0xC98D4E}, {kScrap, 0xE57A2C}, {kPlank, 0xC49A63}}},
+    {"fuel-drum", {{kPlate, 0xE2A92C}, {kPlate, 0x4A4440, true}, {kPlate, 0xE2A92C}}, kOil},
+    {"landing-wheel", {{kLump, 0x26272B}, {kPlate, 0xC9CCD0, true}, {kLump, 0x26272B}}},
+    {"suitcase", {{kScrap, 0xB5652F}, {kPaper, 0xF3E7CB}, {kScrap, 0x5F97C9}}},
+    {"hat-box", {{kPaper, 0xD7788C}, {kPaper, 0xF6E6D2}, {kScrap, 0x25407A}}},
+    {"jerrycan", {{kPlate, 0x5C6B42}, {kPlate, 0x8A8C88, true}, {kPlate, 0x5C6B42}}, kOil},
+    {"field-radio", {{kPlate, 0x66774A}, {kGear, 0xA8ACB0, true}, {kGlass, 0x2A3A34}}},
+    {"parachute-pack", {{kScrap, 0xE57A2C}, {kFluff, 0xF7F3E8}, {kScrap, 0xF0E3C4}}},
+    {"tea-urn", {{kPlate, 0xE2844C, true}, {kPlate, 0xC8963E, true}, {kPlate, 0xE2844C, true}}, kTea},
+    {"pilots-cap", {{kScrap, 0x25407A}, {kPlate, 0xD9A441, true}, {kScrap, 0x15171C}}},
+    {"thermos-flask", {{kPlate, 0x1F8A90}, {kGlass, 0xDDE4E6}, {kPlate, 0xB9BABF, true}}, kTea},
+    {"flying-goggles", {{kGlass, 0xF2B04A}, {kScrap, 0x7A4322}, {kPlate, 0xC8963E, true}}},
+    {"snow-globe", {{kGlass, 0xEAF7FB}, {kFluff, 0xFBFDFF}, {kSplinter, 0x7D4023}}, kWater},
+    {"meal-tray", {{kShard, 0xF6EFDF}, {kPlate, 0x1F8A90}, {kLump, 0xF4DFA0}}, 0x6B3317},
+    {"paper-plane", {{kPaper, 0xF6F0E2}, {kPaper, 0xFBF8F0}, {kPaper, 0xF6F0E2}}},
 };
 const Matter kUnknown = {"", {{kLump, 0xB5AA9A}, {kLump, 0xB5AA9A}, {kSplinter, 0xB5713A}}};
 
@@ -195,7 +215,7 @@ uint32_t PieceShapes::paint(Substance s, float glow) {
 
 // In the order of the Material list.
 const Substance PieceShapes::chips_[] = {{kLump, 0xB5AA9A}, {kSplinter, 0xB5814F}, {kPlate, 0x8A8780, true}, {kShard, 0xC27A55}, {kGlass, 0xBFE0D4},
-                                        {kStraw, 0xD9C9A0}, {kScrap, 0x3A3836}, {kLump, 0xEADFC8}, {kLump, 0xA8D6DC}, {kScrap, 0xE4502B}};
+                                        {kStraw, 0xD9C9A0}, {kScrap, 0x3A3836}, {kLump, 0xEADFC8}, {kLump, 0xA8D6DC}, {kLump, 0xF1F5FA}, {kShard, 0xCFE7F0}, {kScrap, 0xE4502B}};
 
 // A flat shape cut from a sheet, with bevelled edges. The outline runs anticlockwise round the middle and every
 // point of it can be seen from there. `bend` curls it across its width, by the radius given, and `dome` raises

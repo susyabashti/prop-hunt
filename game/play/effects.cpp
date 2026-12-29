@@ -61,6 +61,8 @@ float3 dust_of(Material m) {
         case Material::kFabric: return hex(0xE3D3AC);
         case Material::kPlaster: return hex(0xF0E4CE);
         case Material::kWater: return hex(0xE8F4F4);
+        case Material::kSnow: return hex(0xF1F5FA);
+        case Material::kIce: return hex(0xD6EAF2);
         case Material::kRubber: return hex(0x8A8580);
         default: return hex(0xD2C5AF);
     }
@@ -424,7 +426,7 @@ Mark mark_of(int weapon, Material m) {
     const Muzzle* gun = muzzle_of(weapon);
     if (!gun) {  // Blades only nick a wall, and the mallet dents it.
         const bool blade = weapon < 0 || size_t(weapon) >= weapon_table().size() || !std::strcmp(weapon_table()[size_t(weapon)].id, "karambit");
-        const bool brittle = m == Material::kGlass || m == Material::kCeramic;
+        const bool brittle = m == Material::kGlass || m == Material::kCeramic || m == Material::kIce;
         return blade ? Mark{0.012f, 0} : Mark{0.034f, 0, brittle ? 0.11f : 0.f};
     }
     const float b = gun->bullet, c = gun->crater;
@@ -435,6 +437,8 @@ Mark mark_of(int weapon, Material m) {
         case Material::kMetal: return {b * 2.3f, b * 1.1f};  // Bare metal, where the paint came off.
         case Material::kGlass:
         case Material::kCeramic: return {b * 3.0f, b * 1.4f, c * 2.4f};
+        case Material::kIce: return {b * 3.4f, b * 1.3f, c * 2.8f, 0.5f};
+        case Material::kSnow: return {b * 2.6f, b * 1.8f, 0, 0.35f};  // It falls back into the hole.
         case Material::kRubber: return {b * 1.1f, b * 0.5f};
         default: return {b * 1.5f, b * 0.9f};
     }

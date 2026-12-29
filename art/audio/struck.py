@@ -25,6 +25,11 @@ BOWLS = [("438328", 1.22, 0.90), ("438328", 3.16, 1.05)]
 RUBBLE = [("569738", t, s) for t, s in ((0.14, 0.38), (0.36, 0.42), (0.78, 0.36), (1.13, 0.40), (1.33, 0.36), (1.91, 0.45))]
 GLANCES = [("109958", t, s) for t, s in ((0.128, 0.19), (0.478, 0.20), (1.318, 0.16), (2.565, 0.28), (3.340, 0.20), (4.060, 0.20))]   # From the moment it passes.
 SPLASHES = [("524524", t, 0.55) for t in (0.55, 4.33, 7.88, 10.73, 12.15)]
+CLODS = [("94368", t, 0.42) for t in (0.0, 0.74, 1.46, 2.18, 2.88, 3.66)]                          # Snowballs that land in snow.
+SPRAY = [("94368", t, s) for t, s in ((0.86, 0.36), (2.30, 0.34), (3.06, 0.50), (4.30, 0.55), (1.56, 0.38))]    # And what they throw up, coming down.
+TREADS = [("378056", t, 0.40) for t in (13.02, 9.33, 97.48, 102.36, 105.52)]                          # Snow that is packed together.
+ICE = [("406079", 0.0, 0.35), ("608685", 0.0, 0.55)]                                              # Ice struck and dropped until it cracks.
+ICE_CHIPS = [("199440", t, 0.16) for t in (1.05, 1.27, 1.39, 1.61, 0.93)]                           # Small pieces of it.
 
 
 def unit(x):
@@ -82,6 +87,12 @@ def shot(m, rng, i):
                      (0.008, cut(RUBBLE, i + 1, 0.92, high=6500, hard=3), 0.45), (rng.uniform(0.14, 0.2), cut(RUBBLE, i + 4, 1.0, high=6000), 0.14))
     if m == "water":
         return place(0.75, (0, cut(SPLASHES, i, 1.2, hard=6), 1), (0, unit(foley(f"opengameart/splash-{2 if i % 2 else 5}")), 0.55))
+    if m == "snow":  # It swallows the bullet: a dull thump, then the spray comes down. Nothing rings and nothing glances off.
+        return place(0.75, (0, cut(CHOPS, i, 1.3, high=1800, lasts=0.04, hard=6), 0.55), (0, cut(CLODS, i, fast, lasts=0.20, hard=9), 1), (0, kenney("impactSoft_medium", i, 1.05, high=1400), 0.6),
+                     (rng.uniform(0.05, 0.08), cut(SPRAY, i, 1.05, low=500), 0.34), (rng.uniform(0.20, 0.28), cut(SPRAY, i + 2, 1.2, low=900), 0.15))
+    if m == "ice":   # A crack with splinters. Ice is hard enough for a bullet to glance off now and then.
+        return place(0.95, (0, cut(CHOPS, i, 1.6, low=900, lasts=0.04, hard=8), 0.75), (0, cut(ICE, i, rng.uniform(1.0, 1.16), hard=6), 1), (0, kenney("impactGlass_heavy", i, 0.9), 0.28),
+                     *[(rng.uniform(0.06, 0.42), cut(ICE_CHIPS, i + n, rng.uniform(1.0, 1.5), low=900), rng.uniform(0.10, 0.28)) for n in range(5)], *(glance(0.45) if i % 5 in (1, 4) else []))
     if m == "flesh":
         return place(0.35, (0, kenney("impactPunch_heavy", i, 1.25), 1), (0, cut([("185536", 0.165, 0.30)], 0, fast), 0.6))
     raise KeyError(m)
@@ -108,6 +119,10 @@ def blow(m, rng, i):
         return place(0.5, (0, k("impactSoft_heavy", 1.2), 0.9), (0, k("impactGeneric_light", 0.85), 0.6), (0.01, cut(RUBBLE, i + 1, 0.95, high=5000), 0.18))
     if m == "water":
         return place(0.65, (0, unit(foley(f"opengameart/splash-{5 if i % 2 else 2}")), 1), (0, cut(SPLASHES, i, 0.9), 0.5))
+    if m == "snow":
+        return place(0.55, (0, cut(CLODS, i, rng.uniform(0.85, 0.95), hard=4), 1), (0, k("impactSoft_heavy", 0.95, high=1200), 0.7), (0.012, cut(TREADS, i, 0.85), 0.5))
+    if m == "ice":
+        return place(0.65, (0, k("impactMining", 1.25, high=6000), 0.6), (0, cut(ICE, i, 0.86, lasts=0.30), 0.9), (rng.uniform(0.05, 0.09), cut(ICE_CHIPS, i, 1.05), 0.25))
     if m == "flesh":
         return place(0.4, (0, k("impactPunch_heavy"), 1), (0, k("impactSoft_medium"), 0.6))
     raise KeyError(m)
@@ -129,6 +144,12 @@ def broken(m, rng, i):
         return place(1.8, (0, cut([("460697", 0.0, 1.5)], 0, (1.0, 1.12, 0.9)[i % 3], hard=5), 0.8), (0, cut(TIN, i, 0.85, hard=6), 0.8), (0.05, unit(foley(f"rpg-audio/metalPot{1 + i % 3}")), 0.45), *falls)
     if m == "fabric":
         return place(0.9, (0, kenney("impactPunch_heavy", i, 0.95), 1), (0, cut([("185536", 0.165, 0.80)], 0, 0.8), 0.8), (0.02, kenney("impactSoft_heavy", i, 0.9), 0.6), (0.04, unit(foley(f"rpg-audio/cloth{1 + i % 4}")), 0.45))
+    if m == "snow":  # A snowman that comes apart: it bursts, slumps, and lumps go on falling.
+        lumps = [(rng.uniform(0.16, 0.70), cut(CLODS, i + n, rng.uniform(0.8, 1.2)), rng.uniform(0.18, 0.45)) for n in range(6)]
+        return place(1.3, (0, cut(CLODS, i, 0.80, hard=8), 1), (0, kenney("impactSoft_heavy", i, 0.85, high=1000), 0.9), (0.02, cut(TREADS, i, 0.75, hard=5), 0.8), (0.06, cut([("94366", 27.15, 0.7)], 0, 0.95, low=200), 0.5), *lumps)
+    if m == "ice":
+        bits = [(rng.uniform(0.12, 0.85), cut(ICE_CHIPS, i + n, rng.uniform(0.9, 1.5), low=700), rng.uniform(0.12, 0.35)) for n in range(9)]
+        return place(1.6, (0, cut([("608685", 0.0, 1.2)], 0, (0.9, 1.0, 1.1)[i % 3], hard=6), 1), (0, cut(ICE, i, 0.8, hard=6), 0.8), (0.03, cut([("168575", 0.0, 1.3)], 0, 0.95, high=4500), 0.5), *bits)
     if m == "rubber":
         s = 0.42
         f = curve([(0, 900), (0.06, 1250), (0.2, 760), (s, 420)], s, "exp") * (1 + 0.06 * np.sin(2 * np.pi * 22 * clock(s)))

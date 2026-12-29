@@ -22,6 +22,12 @@ const RoomSound kRooms[] = {
     // Under the rafters: bigger than the tavern, still wood.
     {"attic", "places/attic", 0.70f, 0.62f, 0.80f, 3400, 120, 0.70f, {{9.1f, 0.34f, 0.7f}, {15.7f, 0.33f, -0.7f}, {24.1f, 0.28f, 0.2f}, {36.7f, 0.2f, -0.5f}, {}, {}}},
     {"harbor", "places/harbor", 0.42f, 0.50f, 1.6f, 4600, 280, 0.16f, {{74, 0.26f, 0.6f}, {131, 0.2f, -0.6f}, {203, 0.1f, 0.3f}, {}, {}, {}}},
+    // Snow swallows sound, so there is almost no tail and little treble comes back. Only the ice cliffs answer, late and from far off.
+    {"glacier", "places/glacier", 0.44f, 0.32f, 1.6f, 2600, 300, 0.06f, {{171, 0.27f, -0.8f}, {236, 0.20f, 0.7f}, {}, {}, {}, {}}},
+    // Hard, wet walls close by: bright, and it rings on.
+    {"ice-cave", "places/ice-cave", 0.95f, 1.7f, 0.85f, 8800, 170, 0.85f, {{8.7f, 0.42f, 0.9f}, {15.1f, 0.40f, -0.9f}, {24.7f, 0.33f, 0.6f}, {41.3f, 0.27f, -0.6f}, {63.9f, 0.2f, 0.4f}, {88.0f, 0.14f, -0.3f}}},
+    // A long tube of thin metal with torn cloth and seats in it.
+    {"cabin", "places/tavern", 0.72f, 0.38f, 0.55f, 3600, 140, 0.60f, {{5.3f, 0.45f, -0.7f}, {10.9f, 0.38f, 0.7f}, {23.6f, 0.26f, 0.1f}, {47.2f, 0.16f, -0.1f}, {}, {}}},
 };
 
 float one_pole(float hz) { return 1 - std::exp(-2 * 3.14159265f * hz / kSampleRate); }

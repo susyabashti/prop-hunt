@@ -174,6 +174,42 @@
    "text": "licences/cc-by-4.0.txt"
   },
   {
+   "id": "ice-block",
+   "group": "Sounds",
+   "name": "Ice Block - Sliding, Crunching, Scraping",
+   "by": "Percy Duke, on Freesound",
+   "use": "Boots and slides on ice",
+   "licence": "Creative Commons Attribution 3.0",
+   "short": "CC BY 3.0",
+   "url": "https://freesound.org/s/420634/",
+   "about": "Free to use, change and sell for anybody who names its maker. We cut the recording into short pieces, changed their pitch and mixed them with others.",
+   "text": "licences/cc-by-3.0.txt"
+  },
+  {
+   "id": "windscape",
+   "group": "Sounds",
+   "name": "windscape",
+   "by": "Benboncan, on Freesound",
+   "use": "Wind on the glacier",
+   "licence": "Creative Commons Attribution 4.0",
+   "short": "CC BY 4.0",
+   "url": "https://freesound.org/s/78430/",
+   "about": "Free to use, change and sell for anybody who names its maker. We cut the recording into short pieces, changed their pitch and mixed them with others.",
+   "text": "licences/cc-by-4.0.txt"
+  },
+  {
+   "id": "ice-cavern",
+   "group": "Sounds",
+   "name": "Ice Cavern",
+   "by": "OGsoundFX, on Freesound",
+   "use": "The air in the ice caves, and icicles",
+   "licence": "Creative Commons Attribution 4.0",
+   "short": "CC BY 4.0",
+   "url": "https://freesound.org/s/423145/",
+   "about": "Free to use, change and sell for anybody who names its maker. We cut the recording into short pieces, changed their pitch and mixed them with others.",
+   "text": "licences/cc-by-4.0.txt"
+  },
+  {
    "id": "gunshot-indoors",
    "group": "Sounds",
    "name": "gunshot indoors",

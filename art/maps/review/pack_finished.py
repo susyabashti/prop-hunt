@@ -123,7 +123,8 @@ def main(name, model, build, out):
     objects = pack.sample(name, build, "")[0]
     d = layout.everything()
     page = dict(id=d["id"], sunHeading=layout.sun_heading, solids=[pack.drawn(s) for s in d["solids"] if s["look"] != "unseen"],
-                unseen=[dict(shape="box", size=s["size"], at=s["at"]) for s in d["solids"] if s["look"] == "unseen"], lamps=[{**l, "strength": l["strength"] * words.get("lampLight", 1)} for l in d["lamps"] if l["strength"] < 30], objects=objects, waters=d["waters"], **words)
+                unseen=[dict(shape="box", size=s["size"], at=s["at"]) for s in d["solids"] if s["look"] == "unseen"], lamps=[{**l, "strength": min(l["strength"], words.get("lampMost", 30)) * words.get("lampLight", 1)} for l in d["lamps"] if l["strength"] < 30], objects=objects, waters=d["waters"],
+                grounds=[{k: g[k] for k in ("at", "cell", "heights", "cover", "materials", "ceiling") if k in g} for g in d["grounds"]], **words)
     json.dump(page, open(os.path.join(out, "map.json"), "w"), separators=(",", ":"), ensure_ascii=False)
     with tempfile.TemporaryDirectory() as tmp:
         # What is far away is packed on its own, so that its size does not cost what is near its precision.
@@ -143,7 +144,7 @@ def main(name, model, build, out):
         with ThreadPoolExecutor(3) as pool:
             small = list(pool.map(light_prop, [(os.path.join(folder, p["model"]), os.path.join(tmp, p["id"] + ".glb")) for p in props]))
         json.dump({p["id"]: apart(s, p["id"], out, 512) for p, s in zip(props, small)}, open(os.path.join(out, name + "-things.json"), "w"))
-    for file in ("styles.css", "finished.js", "walk.js", "cloth.js"):
+    for file in ("styles.css", "finished.js", "walk.js", "world.js", "cloth.js"):
         shutil.copy(os.path.join(HERE, file), out)
     pack.pack_three(os.path.join(out, "lib"))
     total = sum(os.path.getsize(os.path.join(b, f)) for b, _, fs in os.walk(out) for f in fs)

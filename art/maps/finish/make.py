@@ -10,6 +10,7 @@ import tempfile
 from collections import defaultdict
 
 import numpy as np
+from PIL import Image
 from scipy.spatial.transform import Rotation
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -17,15 +18,16 @@ sys.path[:0] = [HERE, os.path.dirname(HERE)]
 import puddles  # noqa: E402
 from glb import Glb  # noqa: E402
 
-FINISH = dict(village="plaza", workshop="attic", harbor="pier", kitchen="scullery", gulch="town", baths="bathhouse")
-STOREYS = dict(village=(-.36, 3.04), workshop=(-.36, 3.04), harbor=(-.36, 3.04), kitchen=(4.9, 12.7), gulch=(-.36, 3.04), baths=(-.36, 3.04))
+FINISH = dict(village="plaza", workshop="attic", harbor="pier", kitchen="scullery", gulch="town", baths="bathhouse", layover="glacier")
+STOREYS = dict(village=(-.36, 3.04), workshop=(-.36, 3.04), harbor=(-.36, 3.04), kitchen=(4.9, 12.7), gulch=(-.36, 3.04), baths=(-.36, 3.04), layover=(-.36, 3.04))
 SQUARE = dict(kitchen=14.0)  # Metres, 8 where nothing is said. The kitchen is one large room, seen as a whole.
 SHINY = {"plaster:ice": .22, "sand:wet": .09}  # How rough these are, as a part of what their sheet says.
-CUTOUTS = dict(foliage=.45, net=.3)  # Sheets with holes, and how solid a dot must be to be drawn.
+CUTOUTS = dict(foliage=.45, net=.3, airline=.5)  # Sheets with holes, and how solid a dot must be to be drawn.
 SHEETS = ("cobbles", "flags", "masonry", "brick", "planks", "boards", "paving", "plaster", "details", "toys", "metal", "fabric", "stone", "clay", "cloth", "foliage", "siding", "pier", "sand", "wharf", "net",
           "linodark", "linolight", "inox", "frost", "oakwood", "cherrywood", "paint", "wallpaper", "enamel", "cardboard", "corkboard", "weave", "prints",
           "clapboard", "barnwood", "dirt", "redrock", "signs", "canvas", "haystack",
-          "glaze", "pooltile", "deckblue", "deckred", "bathprints", "stonework", "clubpaper")
+          "glaze", "pooltile", "deckblue", "deckred", "bathprints", "stonework", "clubpaper",
+          "snow", "trodden", "snowblock", "riverice", "blueice", "alclad", "gneiss", "seatcloth", "airline")
 
 
 def linear(c):
@@ -40,7 +42,7 @@ TINTS = {"cobbles": (1.10, 1.03, .95), "cobbles:dark": (.80, .76, .74), "planks:
 WHITES = {  # The kitchen's paint, enamel and cloth are drawn white and coloured here.
     "enamel": dict(red="#c22d22", chilli="#a83a24", sun="#eeb530", sky="#5aa6c9", leaf="#2f7a3f", blue="#1f4f9e", cream="#f4eedd", sage="#a9bd9c", ice="#dff1f4", grey="#7c8285", night="#23262b", oven="#53616e", iron="#1c1b1b", clay="#c26a42", ember="#a85a1e"),
     "paint": dict(sun="#eec03c"),
-    "weave": dict(blue="#2f58b4", red="#b8322a", sun="#e2a93b", sage="#9fb294", cream="#f1e8d2", velvet="#8e1c28", oxblood="#8f2a22", navy="#2f4f7a", rust="#a83a24", moss="#3f6b45", brick="#b3452c")}
+    "weave": dict(blue="#2f58b4", red="#b8322a", sun="#e2a93b", sage="#9fb294", cream="#f1e8d2", teal="#1f7f86", velvet="#8e1c28", oxblood="#8f2a22", navy="#2f4f7a", rust="#a83a24", moss="#3f6b45", brick="#b3452c")}
 TINTS |= {f"{sheet}:{name}": linear(c) / .82 for sheet, row in WHITES.items() for name, c in row.items()}
 TINTS |= {"plaster:" + k: linear(c) / PLASTER for k, c in dict(mint="#b3c49a", white="#efeade", dusty="#a89f8f", mortar="#8d8577", brick="#9c4f38").items()}
 TINTS |= {"plaster:brick dark": linear("#7c3d2d") / PLASTER, "plaster:brick pale": linear("#b0664a") / PLASTER,
@@ -60,10 +62,13 @@ TINTS |= {"clubpaper:" + k: linear(c) / linear("#e4dfd2") for k, c in dict(blue=
 TINTS |= {"barnwood:pine": linear("#d8b78a") / BARN, "planks:pine": (1.0, 1.02, .98), "cherrywood:panel": (.92, .88, .86)}
 TINTS |= {"paving:wet": (.62, .62, .64), "paving:roof": (1.02, .97, .92), "enamel:navy": linear("#24456f") / .82, "enamel:oxblood": linear("#7f2720") / .82}
 SHINY |= {"paving:wet": .55}
+TINTS |= {"foliage:fir": (.62, .86, .92), "alclad:white": (1.25, 1.27, 1.30), "alclad:dark": (.42, .45, .50), "alclad:cream": (1.30, 1.18, .92), "alclad:red": (1.05, .17, .11), "alclad:teal": (.10, .42, .46), "alclad:floor": (.62, .64, .66), "alclad:green": (.46, .60, .52),
+          "barnwood:tar": linear("#574a40") / BARN, "barnwood:pale": linear("#d6c8aa") / BARN, "barnwood:floor": linear("#98826a") / BARN, "canvas:silk": linear("#e8772e") / linear("#ded2b8"), "seatcloth:leather": (.55, .36, .30), "gneiss:coal": (.16, .16, .17),
+          "gneiss:cellar": (1.25, 1.18, 1.10), "snowblock:tunnel": (.96, 1.0, 1.04), "trodden:tunnel": (.94, .98, 1.03)}
 SHINY |= {"frost:snow": 1.4, "oakwood:raw": 1.7, "plaster:brick": 1.0}
 # How much of a metal these are. Pure metal shows only what it mirrors, and indoors the game's one picture for that is too
 # dark: whole walls of steel turn black. Half of it is lit like paint.
-METAL = {"inox": .5, "inox:dark": .5, "inox:seam": .5, "inox:brass": .8, "inox:copper": .8}
+METAL = {"inox": .5, "inox:dark": .5, "inox:seam": .5, "inox:brass": .8, "inox:copper": .8, "alclad": .5, "alclad:dark": .3, "alclad:white": 0, "alclad:cream": 0, "alclad:red": 0, "alclad:teal": 0, "alclad:green": 0, "alclad:floor": .4}
 PLAIN = {  # Colour, roughness, metal, and light given off.
     "glow": ("#ffcf86", .5, 0, ("#ffae4a", 5.0)), "pane": ("#2f4a63", .10, 0, None), "ember": ("#5a1e0c", .9, 0, ("#ff5a14", 3.0)), "flame": ("#ffb04a", .8, 0, ("#ff9430", 7.0)),
     "soot": ("#2b2522", .95, 0, None), "soil": ("#5b3f2c", .95, 0, None), "linen": ("#eee4cf", .9, 0, None), "crust": ("#c98a45", .75, 0, None), "cutwood": ("#d2a873", .85, 0, None),
@@ -77,16 +82,27 @@ PLAIN = {  # Colour, roughness, metal, and light given off.
     "brassy": ("#c9983f", .30, .75, None), "coppery": ("#b8622f", .30, .75, None), "silvery": ("#a7b0b5", .20, .8, None), "beam": ("#e6dcc4", .45, 0, None), "far:leaves dark": ("#476b3c", 1, 0, None), "far:leaves light": ("#7a9a55", 1, 0, None),
     "opal": ("#fff4de", .25, 0, ("#ffe2b0", 3.2)), "frosted": ("#cfdcdc", .35, 0, None), "skyglass": ("#9fb9bd", .08, 0, None),
     "far:grass": ("#7f9a5c", 1, 0, None), "far:leaves": ("#5f8248", 1, 0, None), "far:slate": ("#5b6570", .9, 0, None), "far:white": ("#e9e4d8", .8, 0, None), "far:iron": ("#4d5a60", .9, 0, None), "far:deckwood": ("#a08a6c", .9, 0, None), "far:dome": ("#7fa39a", .7, 0, None),
-    "far:cactus": ("#5f8248", .9, 0, None), "far:brush": ("#8a8a4c", 1, 0, None)}
+    "far:cactus": ("#5f8248", .9, 0, None), "far:brush": ("#8a8a4c", 1, 0, None),
+    "far:snow": ("#d8e6f4", .9, 0, None), "far:rock": ("#8592a3", 1, 0, None)}
 
 
-def materials(g, sheets, used, wet):
-    """`wet` are the files for the puddles."""
+# Sheets that cover little of a map need half as many points along each side. It saves the game 4 MB of memory for each picture.
+HALF = {"layover": ("fabric", "enamel", "stone", "metal")}
+
+
+def materials(g, sheets, used, wet, half=(), folder=""):
+    """`wet` are the files for the puddles. The sheets in `half` go into `folder` first, at half their size."""
     out = {}
     for name in sorted(used):
         sheet = "foliage" if name == "Grass" else name.split(":")[0]  # The game sways whatever is called Grass.
         if sheet in SHEETS:
             files = [f"{sheets}/{sheet}-{what}.webp" for what in ("colour", "normal", "orm")]
+            if sheet in half:
+                small = [os.path.join(folder, os.path.basename(file)) for file in files]
+                for file, to in zip(files, small):
+                    im = Image.open(file)
+                    im.resize((im.width // 2, im.height // 2), Image.LANCZOS).save(to, quality=92, method=5)
+                files = small
             more = dict(alphaMode="MASK", alphaCutoff=CUTOUTS[sheet], doubleSided=True) if sheet in CUTOUTS else {}
             out[name] = g.material(name, (*TINTS.get(name, (1, 1, 1)), 1), SHINY.get(name, 1), METAL.get(name, 1), files, **more)
         elif name == "puddle":
@@ -142,7 +158,7 @@ def main(name, sheets, out):
     g = Glb()
     with tempfile.TemporaryDirectory() as folder:
         wet = puddles.draw(f.mesh, sheets, f.wet, folder) if f.wet else None
-        made = materials(g, sheets, {m for _, m, _ in groups} | {mat for wheel, *_ in f.mesh.wheels for mat in wheel.parts}, wet)
+        made = materials(g, sheets, {m for _, m, _ in groups} | {mat for wheel, *_ in f.mesh.wheels for mat in wheel.parts}, wet, HALF.get(name, ()), folder)
     count, corners, per = 0, 0, defaultdict(int)
     for (square, mat, loose), pieces in sorted(groups.items(), key=lambda i: (str(i[0][0]), *i[0][1:])):
         p, n, t, uv, slack = joined(pieces)
