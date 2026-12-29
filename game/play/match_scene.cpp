@@ -69,6 +69,17 @@ std::pair<HunterLook, std::string> load_look(const HunterKind& kind) {
     return {look, look.moves ? "" : why};
 }
 
+// The scene on show and the next one are on the same map most of the time, and then they share it.
+std::shared_ptr<const SeenSurface> seen_surface(MapId map, const Scene& scene) {
+    static std::mutex mutex;
+    static std::array<std::weak_ptr<const SeenSurface>, kMapCount> all;
+    std::lock_guard lock(mutex);
+    auto& known = all[size_t(map)];
+    auto surface = known.lock();
+    if (!surface) known = surface = std::make_shared<const SeenSurface>(still_triangles(scene));
+    return surface;
+}
+
 // From whole steps to the moment on screen.
 Pose swaying(const Pose& rest, double steps, int player) {
     // The same slow sway that everyone else sees on an unlocked Prop, so that you know about it.
@@ -141,7 +152,7 @@ std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId
     s->content_ = content;
     if (you) s->you_ = *you, s->painted_ = you->outfit.weapons;
     if (!load_map_scene(content, s->map_, scene, error)) return nullptr;
-    s->surface_ = SeenSurface(still_triangles(scene));
+    s->surface_ = seen_surface(map, scene);
     // Still things come first in a scene, and everything from here on moves.
     const Rules rules;
     const int loose = int(s->map_.rules.spots.size()) * (1 + rules.companions);
@@ -539,7 +550,7 @@ void MatchScene::act_out(const Session& session) {
                 if (still && wall.see_through) break;
                 float3 at = e.at, facing = e.direction;
                 const float3 way = e.player < kMaxPlayers ? e.at - shot_from_[e.player] : -e.direction;
-                if (still) surface_.meet(dot(way, e.direction) < 0 ? normalize(way) : -e.direction, at, facing);
+                if (still) surface_->meet(dot(way, e.direction) < 0 ? normalize(way) : -e.direction, at, facing);
                 effects_->impact(at, facing, e.material, e.detail, still);
                 break;
             }

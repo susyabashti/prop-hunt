@@ -3,7 +3,6 @@
 // decided by the solids alone.
 #pragma once
 #include <future>
-#include <vector>
 
 #include "render/ray_tree.h"
 
@@ -13,7 +12,7 @@ class SeenSurface {
 public:
     SeenSurface() = default;
     // Gets ready in the background, in a fraction of a second. Until then nothing is met.
-    explicit SeenSurface(std::vector<RayTriangle> triangles);
+    explicit SeenSurface(LongList<RayTriangle> triangles);
 
     // Whoever shoots in the direction of `way` hit something solid at `at`. If they see a surface about there, `at` and
     // `normal` become the place on it.
@@ -25,7 +24,7 @@ public:
 
 private:
     bool along(float3 way, float3& at, float3& normal) const;
-    std::shared_future<std::vector<RayEntry>> tree_;
+    std::shared_future<LongList<RayEntry>> tree_;
 };
 
 }  // namespace ph

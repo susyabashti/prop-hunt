@@ -6,7 +6,7 @@
 
 namespace ph {
 
-SeenSurface::SeenSurface(std::vector<RayTriangle> triangles) {
+SeenSurface::SeenSurface(LongList<RayTriangle> triangles) {
     tree_ = std::async(std::launch::async, [triangles = std::move(triangles)]() mutable {
         // Nobody asks which object it was, so the way that a triangle faces takes the place of its number.
         for (RayTriangle& t : triangles) {
@@ -28,7 +28,7 @@ bool SeenSurface::meet(float3 way, float3& at, float3& normal) const {
 }
 
 bool SeenSurface::along(float3 way, float3& at, float3& normal) const {
-    const std::vector<RayEntry>& tree = tree_.get();
+    const LongList<RayEntry>& tree = tree_.get();
     const float3 from = at - way * kBefore;
     float begin = 0;
     // The backs of things are not drawn, so the search goes on behind them.

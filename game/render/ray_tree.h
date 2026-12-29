@@ -7,7 +7,7 @@
 #define PH_IN_TREE const device
 #else
 #define PH_IN_TREE const
-#include <vector>
+#include "core/pages.h"
 #endif
 
 PH_SHARED_BEGIN
@@ -97,9 +97,9 @@ struct RayTriangle {
     uint32_t object, triangle;
 };
 
-std::vector<RayEntry> make_ray_tree(std::vector<RayTriangle> triangles);
+LongList<RayEntry> make_ray_tree(LongList<RayTriangle> triangles);
 // Everything in the scene that never moves and is not see-through.
-std::vector<RayTriangle> still_triangles(const Scene& scene);
+LongList<RayTriangle> still_triangles(const Scene& scene);
 
 }  // namespace ph
 #endif
