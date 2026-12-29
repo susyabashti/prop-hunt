@@ -18,6 +18,12 @@ void Painter::begin(float width, float height) {
     pixels_ = {width, height};
     now_ = {};
     now_.clip = {0, 0, width, height};
+    if (notes) notes->clear();
+}
+
+void Painter::note(std::string_view text, bool icon, float2 lo, float2 hi, size_t first) {
+    const float2 a = place(lo), b = place(hi);
+    notes->words.push_back({std::string(text), icon, {min(a.x, b.x), min(a.y, b.y), max(a.x, b.x), max(a.y, b.y)}, now_.clip, now_.opacity, first, shapes_.size()});
 }
 
 int Painter::least_blur() const {
@@ -171,6 +177,7 @@ void Painter::icon(std::string_view name, Rect r, Colour c, float grow) {
     s.edge.x = grow * now_.scale;
     s.extra.x = 2 * kAtlasReach * r.w * now_.scale;
     s.fill = c.packed();
+    if (notes && c.a > 0) note(name, true, {r.x + (i.lo.x + kAtlasReach) * r.w, r.y + (i.lo.y + kAtlasReach) * r.h}, {r.x + (i.hi.x - kAtlasReach) * r.w, r.y + (i.hi.y - kAtlasReach) * r.h}, shapes_.size() - 1);
 }
 
 void Painter::picture(PictureId id, Rect r, float opacity, float radius, float4 part) {
@@ -210,6 +217,7 @@ float Painter::line_height(const TextStyle& style) const { return std::round(atl
 
 float Painter::text(std::string_view text, float x, float y, const TextStyle& style) {
     const float width = lay_out(text, style, letters_);
+    const size_t first = shapes_.size();
     if (style.align != Align::kLeft) x -= style.align == Align::kCentre ? width * 0.5f : width;
     const float size = text_size(style.size);
     float base = y + std::round(atlas_.ascent(style.font) * style.size);
@@ -238,6 +246,17 @@ float Painter::text(std::string_view text, float x, float y, const TextStyle& st
     // Light letters look thinner than dark ones when they are only a few pixels high.
     const bool light = style.colour.g > 0.6f;
     pass(0, style.colour, light && style.outline == 0 ? 0.16f * saturate((28 - size * now_.scale) / 10) / now_.scale : 0, 0);
+    if (notes && style.colour.a > 0) {
+        float2 lo(1e6f, 1e6f), hi(-1e6f, -1e6f);
+        for (const Letter& l : letters_) {
+            const AtlasGlyph& g = *l.glyph;
+            if (g.uv_hi.x <= g.uv_lo.x) continue;
+            lo = {min(lo.x, x + l.x + (g.lo.x + kAtlasReach) * size), min(lo.y, base + (g.lo.y + kAtlasReach) * size)};
+            hi = {max(hi.x, x + l.x + (g.hi.x - kAtlasReach) * size), max(hi.y, base + (g.hi.y - kAtlasReach) * size)};
+        }
+        const float edge = style.outline;
+        if (lo.x < hi.x) note(text, false, {lo.x - edge, lo.y - edge}, {hi.x + edge, hi.y + edge + style.drop}, first);
+    }
     return width;
 }
 
@@ -249,10 +268,20 @@ float Painter::digits_width(std::string_view s, float size) {
 float Painter::digits(std::string_view s, float x, float y, const TextStyle& style) {
     const float width = digits_width(s, style.size);
     float at = style.align == Align::kLeft ? x : style.align == Align::kRight ? x - width : x - width * 0.5f;
+    const size_t before = notes ? notes->words.size() : 0;
     for (char c : s) {
         const float cell = (c >= '0' && c <= '9' ? 0.56f : 0.28f) * style.size;
         text({&c, 1}, at + cell * 0.5f, y, style.at(Align::kCentre));
         at += cell;
+    }
+    if (notes && notes->words.size() > before) {  // One word, not one for each digit.
+        LayoutNotes::Words& all = notes->words[before];
+        for (size_t i = before + 1; i < notes->words.size(); ++i) {
+            const LayoutNotes::Words& w = notes->words[i];
+            all.text += w.text, all.end = w.end;
+            all.box = {min(all.box.x, w.box.x), min(all.box.y, w.box.y), max(all.box.z, w.box.z), max(all.box.w, w.box.w)};
+        }
+        notes->words.erase(notes->words.begin() + long(before) + 1, notes->words.end());
     }
     return width;
 }
