@@ -11,6 +11,7 @@ PH_SHARED_BEGIN
 #define PH_REACH_SIDE 17   // Rays across and down, for how far a flash shines. See render/reach.h.
 #define PH_MAX_PUSHES 16   // Things close enough to part the grass.
 #define PH_MAX_BRUSHES 16  // Swings of cloth that someone brushed.
+#define PH_MAX_WATERS 6    // Boxes of water, none inside another.
 
 // Placeholder surface detail, drawn by the shader until real textures arrive.
 #define PH_PATTERN_NONE 0
@@ -142,6 +143,7 @@ struct GpuFrame {
     GpuFlash flashes[PH_MAX_FLASHES];  // Short lights. They stop at walls, but objects cast no shadows in them.
     float4 pushes[PH_MAX_PUSHES];      // Things that part the grass: xyz the middle of its foot, w how wide it is, or 0 for none.
     float4 brushes[PH_MAX_BRUSHES * 2];  // What makes cloth swing: the place and the push of cloth_brush() in cloth.h.
+    float4 waters[PH_MAX_WATERS * 2];  // The lowest corner of a box of water and then its highest. w of the very first is how many there are.
 };
 
 PH_SHARED_END

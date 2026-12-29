@@ -825,7 +825,7 @@ void settings_survive_saving() {
     read_text(to_text(s, p) + "gloves a-pair-from-a-later-version 0.3\n", back, bare);
     CHECK(bare.gloves == -1, "unknown gloves are left off");
     // A damaged file never breaks the game.
-    for (const auto& [saved, wanted] : {std::pair("maps 7\n", 63), std::pair("maps 5\n", 5), std::pair("maps 7\nmaps-known 4\n", 7), std::pair("maps 15\nmaps-known 4\n", 63), std::pair("maps 15\nmaps-known 5\n", 15), std::pair("maps 31\nmaps-known 5\n", 63)}) {
+    for (const auto& [saved, wanted] : {std::pair("maps 7\n", 127), std::pair("maps 5\n", 5), std::pair("maps 7\nmaps-known 4\n", 7), std::pair("maps 15\nmaps-known 4\n", 127), std::pair("maps 15\nmaps-known 5\n", 15), std::pair("maps 31\nmaps-known 5\n", 127)}) {
         Profile chosen;
         read_text(saved, back, chosen);
         CHECK(chosen.maps == wanted, "%s was read as %d", saved, int(chosen.maps));

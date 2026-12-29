@@ -64,8 +64,9 @@ class Finish:
 
     # ---------------------------------------------------------------- walls and floors
 
-    def surfaces(self, look, more=(), covers=lambda s: True):
-        cuts = [(i, v) for r in self.rooms for i, v in ((0, r[0]), (0, r[2]), (2, r[1]), (2, r[3]))]
+    def surfaces(self, look, more=(), covers=lambda s: True, bands=()):
+        """`bands` are cuts through the walls, see `Surfaces`."""
+        cuts = [*bands, *[(i, v) for r in self.rooms for i, v in ((0, r[0]), (0, r[2]), (2, r[1]), (2, r[3]))]]
         self.surface = Surfaces([*self.solids, *more], look, cuts, covers)
         self.surface.draw(self.mesh)
 

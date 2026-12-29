@@ -18,6 +18,7 @@ const NamedPicture kPictures[] = {           // The first is in slot 1. The maps
     {"map-harbor-tavern.jpg", 1600, 1000},
     {"map-rats-kitchen.jpg", 1600, 1000},
     {"map-redrock-gulch.jpg", 1600, 1000},
+    {"map-rivals-baths.jpg", 1600, 1000},
     {"map-frozen-layover.jpg", 1600, 1000},
     {"weapon-mp5.webp", 1761, 699},
     {"weapon-m4a1-s.webp", 1768, 538},
@@ -181,6 +182,25 @@ const Words kFormWords[] = {
     {"horseshoe", "Horseshoe", "a horseshoe"},
     {"gold-nugget", "Gold nugget", "a gold nugget"},
     {"poker-chips", "Poker chips", "a stack of poker chips"},
+    {"deck-chair", "Deck chair", "a deck chair"},
+    {"towel-trolley", "Towel trolley", "a towel trolley"},
+    {"weighing-chair", "Weighing chair", "a weighing chair"},
+    {"lobster-float", "Inflatable lobster", "an inflatable lobster"},
+    {"bath-boiler", "Copper boiler", "a copper boiler"},
+    {"race-clock", "Race clock", "a race clock"},
+    {"beach-ball", "Beach ball", "a beach ball"},
+    {"mop-bucket", "Mop and bucket", "a mop and bucket"},
+    {"bath-stool", "Bath stool", "a bath stool"},
+    {"club-trophy", "Trophy", "a trophy"},
+    {"float-stack", "Swim floats", "a stack of swim floats"},
+    {"parlour-fern", "Fern", "a fern in a pot"},
+    {"soap-dish", "Soap dish", "a soap dish"},
+    {"race-stopwatch", "Stopwatch", "a stopwatch"},
+    {"swim-goggles", "Swim goggles", "a pair of swim goggles"},
+    {"rolled-towel", "Rolled towel", "a rolled towel"},
+    {"bath-sponge", "Sponge", "a sponge"},
+    {"bathing-cap", "Bathing cap", "a bathing cap"},
+    {"scent-bottle", "Bath salts", "a bottle of bath salts"},
     {"steamer-trunk", "Steamer trunk", "a steamer trunk"},
     {"drinks-trolley", "Drinks trolley", "a drinks trolley"},
     {"snowman", "Snowman", "a snowman"},
@@ -367,7 +387,7 @@ float4 fill_part(PictureId picture, float2 room) {
 const char* form_name(int form) { return form >= 0 && form < int(form_infos().size()) ? form_infos()[size_t(form)].name : "Prop"; }
 const char* form_with_article(int form) { return form >= 0 && form < int(form_infos().size()) ? form_infos()[size_t(form)].sentence : "a Prop"; }
 const char* map_about(MapId map) {
-    static const char* const words[kMapCount] = {"Rooftops, awnings and a fountain to circle", "A sunlit attic full of gears and toys", "Creaky piers over open water", "A kitchen as large as a town, for the very small", "A gold rush town with cellars, roofs and a mine", "A crashed airliner across a frozen river, with ice caves below"};
+    static const char* const words[kMapCount] = {"Rooftops, awnings and a fountain to circle", "A sunlit attic full of gears and toys", "Creaky piers over open water", "A kitchen as large as a town, for the very small", "A gold rush town with cellars, roofs and a mine", "Two rival clubs, one deep pool and a slide to get away", "A crashed airliner across a frozen river, with ice caves below"};
     return words[int(map)];
 }
 

@@ -161,7 +161,8 @@ bool Skip::skips(const Body& b) const {
     return false;
 }
 
-Solids::Solids(const std::vector<StaticSolid>& map, const std::vector<SolidShape>& shapes) : shapes_(shapes), geometry_(std::make_unique<Geometry>()) {
+Solids::Solids(const std::vector<StaticSolid>& map, const std::vector<SolidShape>& shapes, std::vector<Water> waters)
+    : shapes_(shapes), waters_(std::move(waters)), geometry_(std::make_unique<Geometry>()) {
     start_jolt();
     for (const SolidShape& s : shapes) {
         geometry_->shapes.push_back(build_solid(s, 0));
@@ -186,6 +187,13 @@ Solids::Solids(const std::vector<StaticSolid>& map, const std::vector<SolidShape
 Solids::~Solids() = default;
 Solids::Solids(Solids&&) noexcept = default;
 Solids& Solids::operator=(Solids&&) noexcept = default;
+
+float Solids::water_above(float3 at) const {
+    float above = 0;
+    for (const Water& w : waters_)
+        if (at.x >= w.lo.x && at.x <= w.hi.x && at.z >= w.lo.z && at.z <= w.hi.z && at.y >= w.lo.y - 0.1f) above = max(above, w.hi.y - at.y);
+    return above;
+}
 
 namespace {
 // A ball around a shape, to leave out most of the others without looking closely.

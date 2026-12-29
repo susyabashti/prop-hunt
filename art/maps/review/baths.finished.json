@@ -1,0 +1,423 @@
+{
+ "page": {
+  "title": "Finished Rivals' Baths",
+  "about": "An old swimming bath shared by a blue club and a red one, with real water, a diving board, a slide and a corridor of portholes under the pool",
+  "place": "the baths",
+  "heading": "The Rivals' Baths",
+  "intro": "Map 6 in its finished look, our own pool map. Half of it belongs to the Blue Herons and half to the Red Lobsters. The pool is full of real water.",
+  "gameLead": "Drawn by the real game, with its own light, shadows and water.",
+  "shotsLead": "Every room once, also from the real game. We drew every sign, poster and tiled picture ourselves.",
+  "lookAlt": "The big pool under an iron roof, blue brick on the left, red brick and the slide on the right",
+  "lookLead": "Walls, stairs and hiding places are where they were in the plain blocks that you approved. New are glazed brick in both clubs' colours, tiled floors, the iron roof with flags, all furniture, and a seaside town around it."
+ },
+ "exposure": 1.0,
+ "lampLight": 0.85,
+ "fog": "#cfe0e6",
+ "rooms": [
+  [
+   -22.0,
+   -17.0,
+   -12,
+   -6.5,
+   0,
+   3.05,
+   0.42
+  ],
+  [
+   -22.0,
+   -6.5,
+   -12,
+   6,
+   0,
+   3.05,
+   0.42
+  ],
+  [
+   -22.0,
+   6,
+   -12,
+   17.0,
+   0,
+   3.05,
+   0.42
+  ],
+  [
+   12,
+   -17.0,
+   22.0,
+   -8,
+   0,
+   3.05,
+   0.42
+  ],
+  [
+   12,
+   -8,
+   22.0,
+   4,
+   0,
+   3.05,
+   0.42
+  ],
+  [
+   12,
+   4,
+   22.0,
+   17.0,
+   0,
+   3.05,
+   0.42
+  ],
+  [
+   -12,
+   -17.0,
+   12,
+   -9.5,
+   -0.6,
+   3.05,
+   0.42
+  ],
+  [
+   -12,
+   11,
+   12,
+   17.0,
+   0,
+   3.05,
+   0.42
+  ],
+  [
+   -22.0,
+   -6.5,
+   -12,
+   6,
+   3.4,
+   6.2,
+   0.42
+  ],
+  [
+   12,
+   4,
+   22.0,
+   17.0,
+   3.4,
+   6.2,
+   0.42
+  ],
+  [
+   -21.7,
+   -4.7,
+   -12.6,
+   5.6,
+   -3,
+   -0.35,
+   0.42
+  ],
+  [
+   12.6,
+   -5,
+   21.7,
+   6,
+   -3,
+   -0.35,
+   0.42
+  ],
+  [
+   -12.6,
+   2.4,
+   -3,
+   4.4,
+   -3,
+   -0.35,
+   0.42
+  ],
+  [
+   -5,
+   4.4,
+   -3,
+   9.4,
+   -3,
+   -0.35,
+   0.42
+  ],
+  [
+   -3,
+   7.4,
+   14.6,
+   9.4,
+   -3,
+   -0.35,
+   0.42
+  ],
+  [
+   12.6,
+   6,
+   14.6,
+   7.4,
+   -3,
+   -0.35,
+   0.42
+  ]
+ ],
+ "stands": [
+  {
+   "name": "Pool",
+   "at": [
+    10.7,
+    0,
+    9.3
+   ],
+   "yaw": 0.82,
+   "pitch": -0.12
+  },
+  {
+   "name": "Blue deck",
+   "at": [
+    10.4,
+    0,
+    -7.4
+   ],
+   "yaw": 2.0,
+   "pitch": -0.0
+  },
+  {
+   "name": "Red deck",
+   "at": [
+    -10.6,
+    0,
+    8.8
+   ],
+   "yaw": -1.09,
+   "pitch": -0.01
+  },
+  {
+   "name": "Warm pool",
+   "at": [
+    6.3,
+    0,
+    -10.4
+   ],
+   "yaw": 1.15,
+   "pitch": -0.16
+  },
+  {
+   "name": "Blue showers",
+   "at": [
+    -12.9,
+    0,
+    -7.3
+   ],
+   "yaw": 0.81,
+   "pitch": -0.07
+  },
+  {
+   "name": "Red showers",
+   "at": [
+    19.8,
+    0,
+    -7.3
+   ],
+   "yaw": 2.35,
+   "pitch": -0.08
+  },
+  {
+   "name": "Club room",
+   "at": [
+    -12.8,
+    0,
+    5.2
+   ],
+   "yaw": 0.69,
+   "pitch": -0.04
+  },
+  {
+   "name": "Ticket hall",
+   "at": [
+    12.8,
+    0,
+    15.8
+   ],
+   "yaw": -0.59,
+   "pitch": -0.06
+  },
+  {
+   "name": "Portholes",
+   "at": [
+    -4.7,
+    -3,
+    4.2
+   ],
+   "yaw": 0.76,
+   "pitch": -0.06
+  },
+  {
+   "name": "Trophies",
+   "at": [
+    -12.8,
+    3.4,
+    5.2
+   ],
+   "yaw": 0.69,
+   "pitch": -0.06
+  },
+  {
+   "name": "Terrace",
+   "at": [
+    -11.2,
+    3.4,
+    -16.0
+   ],
+   "yaw": -1.85,
+   "pitch": -0.06
+  }
+ ],
+ "shots": [
+  [
+   "deep",
+   "The deep bay",
+   "Three metres of water for the blue side, with tiled lanes up to the shallow half"
+  ],
+  [
+   "red-deck",
+   "The red deck",
+   "The slide comes down from the red sun deck"
+  ],
+  [
+   "warm-pool",
+   "The warm pool",
+   "Both clubs claim it, so it is half blue and half red"
+  ],
+  [
+   "blue-showers",
+   "The blue showers",
+   "Five stalls and a row of basins"
+  ],
+  [
+   "red-showers",
+   "The red showers",
+   "Lockers down the middle"
+  ],
+  [
+   "club-room",
+   "The blue club room",
+   "Leather chairs, a bar and stairs both ways"
+  ],
+  [
+   "boats",
+   "The boat store",
+   "Two rowing boats on their trestles"
+  ],
+  [
+   "sauna",
+   "The sauna",
+   "Pine from floor to ceiling"
+  ],
+  [
+   "tickets",
+   "The ticket hall",
+   "The way in, on the red side"
+  ],
+  [
+   "kiosk",
+   "The snack kiosk",
+   "A hatch to the pool and a back door"
+  ],
+  [
+   "passage",
+   "The long passage",
+   "From the boats to the tickets, out of sight of the pool"
+  ],
+  [
+   "boilers",
+   "The boiler room",
+   "Two copper boilers keep the small pool warm"
+  ],
+  [
+   "portholes",
+   "The porthole corridor",
+   "Round windows into the water"
+  ],
+  [
+   "laundry",
+   "The laundry",
+   "Red towels and blue towels, never washed together"
+  ],
+  [
+   "trophies",
+   "The trophy room",
+   "Medals, rosettes and silver plates of the Blue Herons"
+  ],
+  [
+   "medals",
+   "In the trophy cases",
+   "Learn to swim with Miss Pike, bring your own towel"
+  ],
+  [
+   "office",
+   "The record office",
+   "Sixty years of disputed times"
+  ],
+  [
+   "terrace",
+   "The north terrace",
+   "Sun beds above the warm pool"
+  ],
+  [
+   "stand",
+   "The stand",
+   "Benches for race day"
+  ]
+ ],
+ "game": [
+  [
+   "game-pool",
+   "The pool hall",
+   "Blue Herons on the left, Red Lobsters on the right"
+  ],
+  [
+   "game-hunter",
+   "A round as a Hunter",
+   "A teammate swims below while you watch the edge"
+  ],
+  [
+   "game-under",
+   "Under water",
+   "Light plays on the tiles, and the hall ripples overhead"
+  ],
+  [
+   "game-swim",
+   "A Hunter diving",
+   "Hunters swim and dive, but nobody can shoot with their head under water"
+  ],
+  [
+   "game-surface",
+   "At the surface",
+   "The sun breaks into sparkles around a Hunter who treads water"
+  ],
+  [
+   "game-eyes",
+   "Through a swimmer's eyes",
+   "Swim slowly and quietly up to the edge"
+  ],
+  [
+   "game-high",
+   "The red side",
+   "The slide ends in the shallow half"
+  ],
+  [
+   "game-board",
+   "From the diving platform",
+   "The highest jump into the deep half"
+  ],
+  [
+   "game-sun-deck",
+   "The red sun deck",
+   "Roofs run all the way round the pool"
+  ],
+  [
+   "game-frenzy",
+   "The Final Frenzy",
+   "Evening light in the last 30 seconds"
+  ]
+ ]
+}

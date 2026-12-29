@@ -116,6 +116,49 @@ void mark_cloth(const Model& model, const ModelPart& part, const float4x4& trans
     for (const auto& p : places) scene.cloth.push_back(float3(float(p[0]), float(p[1]), float(p[2])) * kApart);
 }
 
+// Pools. The boxes of a map may lie half inside each other. What is drawn must not, or water would count twice there.
+void add_waters(const Map& map, Scene& scene) {
+    if (map.waters.empty()) return;
+    for (const Water& w : map.waters) {
+        std::vector<Aabb> left = {{w.lo, w.hi}};
+        for (const Water& other : map.waters) {
+            if (&other == &w) break;
+            std::vector<Aabb> outside;
+            for (Aabb box : left) {
+                const float3 lo = max(box.lo, other.lo), hi = min(box.hi, other.hi);
+                if (!(lo.x < hi.x && lo.y < hi.y && lo.z < hi.z)) {
+                    outside.push_back(box);
+                    continue;
+                }
+                for (float float3::*axis : {&float3::x, &float3::z, &float3::y}) {  // Cuts off what sticks out on either side.
+                    Aabb below = box, above = box;
+                    below.hi.*axis = box.lo.*axis = lo.*axis;
+                    above.lo.*axis = box.hi.*axis = hi.*axis;
+                    for (const Aabb& piece : {below, above})
+                        if (piece.lo.*axis < piece.hi.*axis) outside.push_back(piece);
+                }
+            }
+            left = std::move(outside);
+        }
+        scene.waters.insert(scene.waters.end(), left.begin(), left.end());
+    }
+    GpuMaterial water = {};
+    water.base_metallic = {0.03f, 0.30f, 0.38f, 0};
+    water.rough_coat = {0.05f, 0, 0, 0};
+    water.emissive_alpha = {0, 0, 0, 1};
+    water.pattern = {PH_PATTERN_WATER, 1, 1, 0};
+    scene.materials.push_back(water);
+    MeshBuilder build(scene, 1);
+    for (const Aabb& box : scene.waters) {
+        Instance i;
+        i.material = uint32_t(scene.materials.size() - 1);
+        i.mesh = build.sheet([&](float u, float v) { return float3(mix(box.lo.x, box.hi.x, u), box.hi.y, mix(box.lo.z, box.hi.z, v)); }, 1, 1);
+        i.transparent = true;
+        i.casts_shadow = false;
+        scene.instances.push_back(i);
+    }
+}
+
 // Draws the solids themselves, coloured by what they are made of.
 bool make_plain_scene(const MapFile& map, Scene& scene, std::string& error) {
     static const float3 colours[] = {{0.52f, 0.47f, 0.41f}, {0.42f, 0.24f, 0.12f}, {0.20f, 0.20f, 0.22f}, {0.62f, 0.24f, 0.13f}, {0.45f, 0.62f, 0.62f},
@@ -129,6 +172,7 @@ bool make_plain_scene(const MapFile& map, Scene& scene, std::string& error) {
         g.emissive_alpha = {0, 0, 0, 1};
         scene.materials.push_back(g);
     }
+    add_waters(map.rules, scene);
     MeshBuilder build(scene, 1);
     Aabb all = {float3(1e9f), float3(-1e9f)};
     for (const StaticSolid& s : map.rules.solids) {
@@ -180,6 +224,7 @@ bool make_map_scene(const MapFile& map, std::shared_ptr<const Model> shapes, Sce
     if (!solid_only(*shapes, error)) return false;
     const Model& model = *shapes;
     const SceneModel placed = scene.models[add_model(scene, shapes)];
+    add_waters(map.rules, scene);
     SharedMeshes meshes(scene, placed);
     const std::vector<float4x4> places = resting_places(model);
     // Whatever an animation turns is a wheel. It moves, so it comes after everything that is still.

@@ -1,0 +1,377 @@
+{
+ "page": {
+  "title": "Rivals' Baths layout",
+  "about": "an old swimming bath shared by a blue club and a red one, with real water to swim in, a diving board, a slide and a corridor of portholes under the pool",
+  "heading": "Rivals' Baths",
+  "intro": "Our own pool map, in plain blocks to walk through. The pool is full, and you can swim and dive in it. Early pictures of the look are below.",
+  "galleryHeading": "Early pictures",
+  "galleryLead": "Quick studies to agree on mood and place. The finished map gets more detail and wear. Everything here is drawn and modelled by us.",
+  "routesHeading": "Five ways to get away",
+  "routesLead": "Pick one to see it run through the model. Hunters can follow everywhere, also into the water.",
+  "levelsHeading": "Three levels round one pool",
+  "levelsLead": "Blue belongs to the Herons in the west, red to the Lobsters in the east, and the big pool lies between them. This is not fy_pool_day's floor plan, and players will not recognize it as that map. What it has from your list: a blue and a red side, a big pool in the middle, bathrooms on both sides, a small pool on one side and a passage on the other.",
+  "lookHeading": "19 new things to hide as",
+  "lookAlt": "The nineteen swimming bath objects in rows by size, from deck chair and copper boiler to sponge and bathing cap",
+  "lookLead": "Large: striped deck chair, towel trolley, weighing chair, inflatable lobster, copper boiler, race clock. Medium: beach ball, mop and bucket, bath stool, trophy, swim floats, fern in a pot. Tiny: soap in a dish, stopwatch, swim goggles, rolled towel, sea sponge, bathing cap, bottle of bath salts. These are finished and ready for the game.",
+  "questions": [
+   "Is there enough water, or should the pool take up more of the map?",
+   "Hunters cannot shoot while their head is under water. Is that right for you?",
+   "Would you add or drop any of the 19 objects?"
+  ]
+ },
+ "gallery": [
+  {
+   "img": "pool",
+   "alt": "The big pool seen along the water, blue tiles on the left and red tiles on the right, with a diving board and a slide",
+   "says": "The big pool, blue on one side and red on the other"
+  },
+  {
+   "img": "under-water",
+   "alt": "Under water in the deep bay: light patterns on the tiles, a porthole and the slope up to the shallow bay",
+   "says": "Under water in the deep bay"
+  },
+  {
+   "img": "warm-pool",
+   "alt": "The small warm pool behind three arches, tiled half blue and half red",
+   "says": "The small warm pool behind its arches"
+  },
+  {
+   "img": "blue-showers",
+   "alt": "The blue showers with glazed blue brick, stalls and a row of basins",
+   "says": "The blue showers"
+  },
+  {
+   "img": "red-showers",
+   "alt": "The red showers with glazed red brick, lockers and stalls",
+   "says": "The red showers"
+  },
+  {
+   "img": "portholes",
+   "alt": "A low corridor with round windows through which the pool shines",
+   "says": "The corridor below, with windows into the pool"
+  }
+ ],
+ "open": {
+  "view": "all",
+  "button": "Whole bath",
+  "sea": null,
+  "land": [
+   -3.6,
+   "#a89a84"
+  ],
+  "walkFrom": [
+   10.4,
+   0,
+   9.6
+  ],
+  "walkYaw": 300,
+  "walkLight": 1.15,
+  "light": 1.1,
+  "under": "#c9bfa8",
+  "heights": [
+   -0.8,
+   3.0
+  ],
+  "cameras": {
+   "all": {
+    "at": [
+     -1,
+     -4,
+     3
+    ],
+    "from": [
+     -24,
+     42,
+     48
+    ]
+   },
+   "upper": {
+    "at": [
+     -1,
+     0,
+     1
+    ],
+    "from": [
+     -21,
+     44,
+     42
+    ]
+   },
+   "ground": {
+    "at": [
+     0,
+     -2,
+     1
+    ],
+    "from": [
+     -10,
+     50,
+     36
+    ]
+   },
+   "lower": {
+    "at": [
+     0,
+     -3,
+     1
+    ],
+    "from": [
+     0,
+     52,
+     30
+    ]
+   }
+  }
+ },
+ "levels": [
+  {
+   "floor": "upper",
+   "button": "Roofs",
+   "name": "Roofs, terraces and club rooms",
+   "says": "A ring that goes all the way round the pool. Run it from the trophy room to the red sun deck, then leave by the diving board or the slide."
+  },
+  {
+   "floor": "ground",
+   "button": "Pool",
+   "name": "The pool and both clubs",
+   "says": "The blue bay is three metres deep and the red one comes up to the chest. The blue showers, club room and boat store are in the west. The red showers, the sauna and the ticket hall are in the east."
+  },
+  {
+   "floor": "lower",
+   "button": "Below",
+   "name": "Under the pool",
+   "says": "The boiler room and the laundry, joined by a corridor with round windows into the water. Whoever hides on the bottom of the pool can be seen from here."
+  }
+ ],
+ "routes": [
+  {
+   "name": "The high dive",
+   "says": "Up the deck stairs, off the diving board, across the deep bay and out by its steps.",
+   "via": [
+    [
+     2.6,
+     0,
+     -8.6
+    ],
+    [
+     8.8,
+     3.4,
+     -8.9
+    ],
+    [
+     -5,
+     3.4,
+     -10.6
+    ],
+    [
+     -5,
+     3.4,
+     -5.6
+    ],
+    [
+     -5,
+     -3,
+     -3.4,
+     "jump"
+    ],
+    [
+     -7.6,
+     -3,
+     -1
+    ],
+    [
+     -9.8,
+     0,
+     -6.3
+    ]
+   ]
+  },
+  {
+   "name": "Down the slide",
+   "says": "Through the record office, over the sun deck, down into the red bay and out on the other side.",
+   "via": [
+    [
+     17,
+     0,
+     10
+    ],
+    [
+     16,
+     3.4,
+     8
+    ],
+    [
+     13.4,
+     3.4,
+     1
+    ],
+    [
+     11.8,
+     3.4,
+     1
+    ],
+    [
+     5.2,
+     -1.4,
+     1
+    ],
+    [
+     0.6,
+     0,
+     8.0
+    ]
+   ]
+  },
+  {
+   "name": "Under the pool",
+   "says": "From the blue club down past the boilers, along the portholes and up into the red showers.",
+   "via": [
+    [
+     -14,
+     0,
+     1
+    ],
+    [
+     -17,
+     -3,
+     1.6
+    ],
+    [
+     4,
+     -3,
+     8.4
+    ],
+    [
+     17,
+     -3,
+     1
+    ],
+    [
+     18.8,
+     0,
+     1.9
+    ]
+   ]
+  },
+  {
+   "name": "Once round the roofs",
+   "says": "From the trophy room over the blue roof, the north terrace, the sun deck and the stand, back to where it began.",
+   "via": [
+    [
+     -15,
+     3.4,
+     1
+    ],
+    [
+     -15,
+     3.4,
+     -9
+    ],
+    [
+     0,
+     3.4,
+     -10.6
+    ],
+    [
+     13.6,
+     3.4,
+     -9
+    ],
+    [
+     15.6,
+     3.4,
+     2
+    ],
+    [
+     14.6,
+     3.4,
+     7.8
+    ],
+    [
+     8,
+     3.4,
+     12.4
+    ],
+    [
+     -14.4,
+     3.4,
+     9
+    ],
+    [
+     -15,
+     3.4,
+     4.6
+    ]
+   ]
+  },
+  {
+   "name": "The quiet way",
+   "says": "From the blue showers behind the warm pool, through the sauna and out by the ticket hall, without once being seen from the water.",
+   "via": [
+    [
+     -14,
+     0,
+     -9
+    ],
+    [
+     -10.4,
+     0,
+     -14.4
+    ],
+    [
+     10.4,
+     0,
+     -14.4
+    ],
+    [
+     14.4,
+     0,
+     -10.4
+    ],
+    [
+     14.4,
+     0,
+     -6
+    ],
+    [
+     15.6,
+     0,
+     2.6
+    ],
+    [
+     14,
+     0,
+     11
+    ],
+    [
+     0,
+     0,
+     15.2
+    ],
+    [
+     -14.4,
+     0,
+     15.4
+    ]
+   ]
+  }
+ ],
+ "facts": [
+  [
+   "2 bays",
+   "A deep blue one to swim and dive in, and a shallow red one up to the chest. A small warm pool lies north."
+  ],
+  [
+   "44 × 34 m",
+   "About seven seconds to sprint from wall to wall. The longest view is 54 metres, from corner to corner."
+  ],
+  [
+   "300 objects",
+   "About that many each round, mixed up every time, as on the other maps."
+  ],
+  [
+   "3:45 hunt",
+   "A little longer than the usual 3:30, because there is a lot to search. Bots win about as many rounds as Hunters as they do as Props. In the game's own check nobody got stuck, fell out, or could hide where a Hunter can't see them."
+  ]
+ ]
+}

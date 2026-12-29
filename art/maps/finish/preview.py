@@ -67,6 +67,13 @@ VIEWS = {  # Eye, what it looks at, both in the map's own metres, and the lens i
         "grocer": ((15.8, 1.82, 20.4), (8.6, 1.4, 16.6), 18), "assay": ((4.2, 1.82, 20.4), (-3.4, 1.4, 15.4), 18), "dark house": ((.2, 1.82, -12.2), (-5.0, 1.4, -8.6), 18), "lobby": ((6.6, 1.82, -5.0), (12.6, 1.4, 1.0), 18),
         "loft": ((16.0, 5.0, 15.0), (8.0, 4.4, 21.0), 18), "stable loft": ((3.0, 5.0, -5.0), (-5.0, 4.4, 2.0), 18), "in the stable": ((3.0, 1.62, -5.0), (-5.0, 1.8, 2.0), 18), "upstairs": ((-17.0, 5.0, 4.0), (-24.0, 4.4, -3.0), 18),
         "above": ((26, 36, 34), (0, 0, 0), 30)},
+    "baths": {
+        "pool": ((10.7, 2.1, 9.3), (-3.0, -.2, -3.4), 19), "blue deck": ((10.4, 1.7, -7.4), (-10.0, 1.6, 2.0), 20), "red deck": ((-10.6, 1.7, 8.8), (10.0, 1.4, -2.0), 20), "deep": ((-8.3, -1.6, 1.2), (-2.0, -2.4, -4.6), 18), "warm pool": ((6.3, 1.8, -10.4), (-3.6, 0, -14.8), 18),
+        "blue showers": ((-12.9, 1.7, -7.3), (-20.2, 1.0, -14.2), 18), "red showers": ((19.8, 1.75, -7.3), (13.4, 1.0, -1.0), 18), "club room": ((-12.8, 1.7, 5.2), (-20.0, 1.2, -3.6), 18), "boats": ((-12.8, 1.7, 7.0), (-20.6, .9, 15.0), 18),
+        "sauna": ((18.0, 1.7, -8.6), (20.6, .8, -15.4), 18), "tickets": ((12.8, 1.7, 15.8), (19.0, 1.0, 6.6), 18), "passage": ((-11.4, 1.7, 15.8), (4.0, 1.2, 14.8), 20), "kiosk": ((5.0, 1.7, 13.4), (1.0, 1.2, 10.0), 18),
+        "boilers": ((-13.2, -1.35, 4.8), (-18.2, -2.0, -3.6), 18), "portholes": ((-4.7, -1.35, 4.2), (-6.5, -1.52, 2.3), 17), "corridor": ((-3.6, -1.35, 8.8), (9.0, -1.8, 8.2), 20), "laundry": ((13.2, -1.35, 5.2), (18.6, -2.0, -3.4), 18),
+        "medals": ((-15.3, 4.95, .55), (-15.9, 4.05, -.6), 20), "trophies": ((-12.8, 5.1, 5.2), (-20.0, 4.4, -3.6), 18), "office": ((12.8, 5.1, 15.8), (19.0, 4.3, 6.6), 18), "terrace": ((-11.2, 5.1, -16.0), (6.0, 4.0, -11.0), 20), "sun deck": ((20.6, 5.1, 3.2), (13.0, 4.0, -12.0), 20), "stand": ((11.0, 5.1, 11.6), (-8.0, 4.2, 15.6), 20),
+        "blue roof": ((-12.6, 5.1, -16.2), (-20.0, 4.2, -8.0), 20), "board": ((-5.0, 5.1, -9.0), (2.0, -.5, 4.0), 18), "above": ((24, 34, 32), (0, 0, 0), 30)},
     "layover": {
         "above": ((30, 26, 30), (0, 0, 0), 30), "river": ((-11.0, -2.5, -7.4), (6.0, 0, 0), 18), "south bank": ((13.0, 2.6, 13.0), (-1.0, 2.0, 1.0), 20), "camp": ((3.6, 2.4, 9.6), (11.5, 1.4, 16.0), 20),
         "station": ((-6.8, 2.2, 6.6), (-17.0, 2.6, 11.0), 20), "roof": ((.4, 5.45, -8.0), (0, 4.4, 14.0), 20), "ledge": ((-12.0, 5.4, -18.4), (4.0, 1.0, 4.0), 20), "waterfall": ((12.0, -2.5, 1.0), (24.0, -.6, 6.0), 20),
@@ -84,6 +91,7 @@ DIM = {"village": {"taproom": 2.3, "cellar": 2.4, "loft": 1.4, "wash": 1.8, "bak
        "kitchen": {"room": 0.2, "east": 0.2, "floor": 0.4, "south": 0.6, "worktop": .8, "window": .7, "sink": .8, "fridge": 0.6, "fridge front": 0.2, "shelf in the fridge": 0.6, "freezer": 0.6, "door": 0.4, "cooker": 0.4, "oven": 0.8, "hotplates": 0.0,
                    "under the sink": 1.2, "pans": 1.2, "behind": 1.4, "hollow wall": 1.4, "nest": 1.2, "back stairs": 1.4, "larder": 1.0, "middle shelf": 1.0, "top shelf": 1.0, "table": 0.4, "long shelf": 0.4, "table front": 0.4, "calendar": 0.2, "board": 0.2, "tunnel": 0.4, "slippers": 0.4},
        "gulch": {"saloon": 2.0, "bank": 2.0, "sheriff": 2.0, "in the mine": 2.8, "tunnel": 2.8, "saloon cellar": 2.6, "hotel room": 1.8, "general store": 2.0, "barn": 1.8, "barber": 1.8, "undertaker": 2.0, "grocer": 2.0, "assay": 2.0, "dark house": 2.4, "lobby": 2.0, "loft": 2.0, "stable loft": 2.0, "in the stable": 1.8, "upstairs": 1.8},
+       "baths": {"warm pool": 1.4, "blue showers": 1.8, "red showers": 1.8, "club room": 2.0, "boats": 2.0, "sauna": 2.0, "tickets": 2.0, "passage": 2.0, "kiosk": 2.0, "boilers": 2.4, "portholes": 2.0, "corridor": 2.4, "laundry": 2.4, "trophies": 1.8, "office": 1.8},
        "layover": {"ice cave": .8, "passage": 2.0, "grotto": 2.2, "shelter": 1.0, "cabin": 1.6, "torn side": 1.0, "cockpit": 1.4, "lounge": 1.8, "galley": 1.8, "hold bar": 2.4, "luggage": 2.0, "tunnel": 1.6, "station cellar": 2.2, "station room": 2.0, "back room": 2.0, "loft": 1.8}}
 
 SKIES = {"gulch": ([(0, "#ffc79a", 1.25), (.9, "#4668b0", 1), (.07, "#fbb39a", 1.15), (.18, "#e79aa8", 1.05), (.42, "#8f8fcb", 1)], "#ffc9c0")}  # The old town stood under a pink evening.

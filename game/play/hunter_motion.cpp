@@ -2,6 +2,8 @@
 
 #include <map>
 
+#include "sim/actor.h"
+#include "sim/swim.h"
 #include "sim/weapons.h"
 
 namespace ph {
@@ -462,6 +464,9 @@ void HunterMotion::update(const Client::Figure& figure, float seconds, const Gro
     seconds = clamp(seconds, 0, 0.1f);
     Client::Figure f = figure;
     f.weapon = uint8_t(std::min(size_t(f.weapon), moves_->weapons.size() - 1));
+    const bool afloat = Swim().carries(f.wet, 1.75f, Swim().hunter, f.grounded, f.velocity.y);
+    now_.swim = now_.fresh ? (afloat ? 1.f : 0.f) : towards(now_.swim, afloat ? 1.f : 0.f, seconds / (afloat ? 0.35f : 0.22f));
+    if (afloat) f.crouching = f.sliding = false;
     follow(f, seconds);
     slide(f, seconds);
     crouch(f, seconds);
@@ -502,12 +507,12 @@ void HunterMotion::follow(const Client::Figure& f, float seconds) {
         s.air_for += seconds;
         s.falling = max(-f.velocity.y, 0);
     } else {
-        if (s.air > 0.3f && s.air_for > 0) s.landed_for = 0, s.landed_hard = saturate(s.falling / 7);
+        if (s.air > 0.3f && s.air_for > 0 && s.swim <= 0) s.landed_for = 0, s.landed_hard = saturate(s.falling / 7);
         s.air_for = 0;
         if (s.air == 0) s.jumped = false;
     }
     // Down a flight of stairs they leave the ground again and again, for a moment only.
-    const bool flying = !f.grounded && (s.jumped || s.air_for > 0.14f);
+    const bool flying = !f.grounded && s.swim <= 0 && (s.jumped || s.air_for > 0.14f);
     s.air = towards(s.air, flying ? 1.f : 0.f, seconds / (flying ? (s.jumped ? 0.07f : 0.20f) : 0.10f));
     s.landed_for += seconds;
 
@@ -634,7 +639,7 @@ HunterPose HunterMotion::legs_and_body(const Client::Figure& f, float seconds) {
     mix_in(body, *m.idle, round_and_round(s.clock, m.idle->length), ease(s.relaxed));
     kneel(body);
 
-    const float speed = length(s.going);
+    const float speed = length(s.going) * (1 - s.swim);  // In the water they don't walk.
     const float before = s.moving;
     // Slower than a walk, the steps get smaller.
     const float moving = speed < 0.12f ? 0 : sqrt(saturate(speed / mix(kStyleSpeed[0], kCrouchSpeed[0], s.crouch)));
@@ -719,7 +724,105 @@ HunterPose HunterMotion::legs_and_body(const Client::Figure& f, float seconds) {
     if (s.landed_for < m.land->length)
         mix_in(body, *m.land, s.landed_for, s.landed_hard * (1 - s.moving) * (1 - ease(s.air)) * (1 - smoothstep(m.land->length - 0.15f, m.land->length, s.landed_for)));
     lie_down(body);
+    swim(body, f, seconds);
     return body;
+}
+
+// The water carries them. On the spot the legs tread it like the blades of an egg beater. On the way they lie on it and
+// kick, the flatter the faster, with the chest and the head up so that they can see and shoot.
+void HunterMotion::swim(HunterPose& body, const Client::Figure& f, float seconds) {
+    const HunterMoves& m = *moves_;
+    State& s = now_;
+    if (s.swim <= 0) {
+        s.lean = {}, s.flat = 0;
+        return;
+    }
+    const float3 way = rotate(inverse(turned_by(s.facing)), s.going);
+    const float speed = length(way), go = smoothstep(0.3f, 2.4f, speed), dives = smoothstep(0.6f, 1.8f, -f.velocity.y);
+    // Backwards and to the side they stay more upright.
+    const float2 lies = float2(way.x * radians(26), way.z * (way.z > 0 ? radians(58) : radians(18))) * (go / max(speed, 0.01f)) + float2(0, radians(22) * dives);
+    s.lean = s.fresh ? lies : s.lean + (lies - s.lean) * (1 - exp(-5 * seconds));
+    s.flat = s.fresh ? max(go, dives) : mix(s.flat, max(go, dives), 1 - exp(-6 * seconds));
+    s.kick = round_and_round(s.kick + seconds * mix(0.85f, mix(1.7f, 2.3f, smoothstep(2.6f, 3.5f, speed)), max(go, 0.6f * dives)), 1);
+    const float angle = length(s.lean);
+    const Quat tilt = angle > 1e-4f ? around({s.lean.y / angle, 0, -s.lean.x / angle}, angle) : Quat{};
+
+    HunterPose wet = m.quiet;
+    wet.turn[kPelvis] = tilt * m.quiet.turn[kPelvis];
+    // The chest stays where it is, and the hips come up behind it.
+    const float3 to_chest = rotate(m.spine[0], m.at[kSpine]) + rotate(m.spine[1], m.at[2]) + rotate(m.spine[2], m.at[kChestBone]);
+    wet.hips = m.quiet.hips + to_chest - rotate(tilt, to_chest) + float3(0, 0.012f * sin(4 * kPi * s.kick) * (1 - go), 0);
+    wet.turn[kChest] = part_of(tilt, 0.42f), wet.turn[kHead] = part_of(tilt, 0.12f);
+    // Short ones float higher, or they would see and breathe nothing but water.
+    wet.hips.y += clamp(1.25f - m.quiet.hips.y - to_chest.y, 0, 0.3f);
+    const float flat = s.flat;
+    for (int side = 0; side < 2; ++side) {
+        const float out = side ? -1.f : 1.f, t = 2 * kPi * (s.kick + 0.5f * float(side));
+        // Angles from straight down: thigh, shin and foot. Behind them is positive, and so is a foot that points down.
+        const float thigh = mix(radians(-46) + radians(13) * sin(t), radians(17) * sin(t), flat);
+        const float shin = mix(radians(30) + radians(30) * sin(t + 1.9f), thigh + radians(13) + radians(13) * sin(t - 1.1f), flat);
+        const float foot = shin + mix(radians(12) + radians(22) * sin(t + 2.6f), radians(48) + radians(10) * sin(t - 1.6f), flat);
+        const float wide = mix(radians(24) + radians(7) * cos(t), radians(3), flat), turned = mix(radians(16) * cos(t + 1.9f), 0, flat);
+        const auto swung = [&](float bent, float aside) { return tilt * around({0, 0, 1}, out * aside) * around({1, 0, 0}, bent); };
+        Quat was = m.quiet.turn[kPelvis], now = wet.turn[kPelvis];
+        const Quat goal[3] = {swung(thigh, wide), swung(shin, wide - turned), swung(foot, wide - turned)};
+        for (int i = 0; i < 3; ++i) {
+            const size_t part = size_t(leg(side) + i);
+            was = was * m.quiet.turn[part];
+            // How a leg stands in the stance is taken out, all but how the foot points outwards.
+            const float3 along = i < 2 ? normalize(rotate(was, m.at[leg(side) + i + 1])) : float3(0, -1, 0);
+            const Quat next = goal[i] * between(along, {0, -1, 0}) * was;
+            wet.turn[part] = inverse(now) * next;
+            now = next;
+        }
+    }
+    const HunterPose before = body;  // The arms have their own way with the water.
+    mix_in(body, wet, ease(s.swim));
+    for (int i = kArms; i < kWeaponBone + 1; ++i) body.turn[size_t(i)] = before.turn[size_t(i)];
+    body.weapon = before.weapon, body.left_hand = before.left_hand, body.both = before.both;
+}
+
+// The weapon is in the right hand, above the water, and the left one pulls: out ahead, round to the side and back in.
+void HunterMotion::stroke(HunterPose& arms, float seconds, bool busy) {
+    const HunterMoves& m = *moves_;
+    State& s = now_;
+    const float free = s.swim > 0.5f && !busy ? 1.f : 0.f;
+    s.free_arm = s.fresh ? free : towards(s.free_arm, free, seconds / (free > 0 ? 0.35f : 0.18f));
+    if (s.free_arm <= 0) return;
+    const float speed = length(s.going), go = smoothstep(0.3f, 2.2f, speed);
+    s.stroke = round_and_round(s.stroke + seconds * mix(0.55f, mix(0.80f, 1.15f, smoothstep(2.6f, 3.5f, speed)), go), 1);
+    // The pull takes longer than the way back.
+    const float t = s.stroke + 0.08f * sin(2 * kPi * s.stroke), a = 2 * kPi * t, big = m.leg_length[0] / 0.9f;
+    const float3 pulls(0.33f - 0.20f * cos(a), 0.02f - 0.16f * sin(a), 0.38f + 0.26f * cos(a + 0.4f));
+    const float3 sculls(0.36f + 0.12f * cos(a), -0.20f + 0.03f * sin(2 * a), 0.26f + 0.05f * sin(a));
+    const float3 at = mix(sculls, pulls, go) * big;
+    // Fingers ahead, and the palm the way it pushes.
+    const Quat chest = m.spine[kChestBone];
+    Place hand = hand_of(m, m.quiet, 0);
+    const float3 fingers = normalize(mix(float3(0.45f, -0.25f, 0.9f), float3(0.1f + 0.35f * sin(a), -0.30f, 0.9f), go));
+    const float3 palm = normalize(mix(float3(-0.25f * cos(a), -1, 0), float3(0.55f, -0.75f, -0.35f), go * saturate(0.5f + 0.5f * sin(a))));
+    // How that hand lies in the stance: along the middle finger, and out of the palm.
+    const float3 along = normalize(m.at[arm(0) + 4 + 3]), across = normalize(m.at[arm(0) + 4] - m.at[arm(0) + 4 + 9]), down = normalize(cross(along, across));
+    const auto frame = [](float3 x, float3 y) {  // Of these two directions.
+        x = normalize(x);
+        const float3 z = normalize(cross(x, y));
+        const Quat first = between({1, 0, 0}, x);
+        const float3 now = rotate(first, {0, 0, 1});
+        return around(x, atan2(dot(cross(now, z), x), dot(now, z))) * first;
+    };
+    // The chest leans over the water, and the arms reach along it.
+    const Quat level = looking_up(0.42f * s.lean.y);
+    hand.turn = inverse(chest) * level * frame(fingers, palm) * inverse(frame(along, down));
+    hand.at = rotate(inverse(chest), rotate(level, at));
+    HunterPose swims = arms;
+    // The right one keeps the muzzle out of it.
+    const Quat up = inverse(chest) * looking_up(0.42f * s.lean.y + radians(26) + radians(3) * sin(a)) * chest;
+    const float3 shoulder = m.at[arm(1)] + rotate(arms.turn[size_t(arm(1))], m.at[arm(1) + 1]);
+    const Place held = hand_of(m, arms, 1);
+    lead_hand(m, swims, 1, {up * held.turn, shoulder + rotate(up, held.at - shoulder) + rotate(inverse(chest), float3(0, 0.05f, 0.02f) * big)});
+    lead_hand(m, swims, 0, hand);
+    swims.both = 0;
+    mix_in(arms, swims, ease(s.free_arm));
 }
 
 // What the arms do with the weapon, and how that turns the chest and the head.
@@ -825,6 +928,7 @@ HunterPose HunterMotion::hold(const Client::Figure& f, const HunterPose& body, f
             lead_hand(m, arms, 1, {blend(there.turn, here.turn, amount), mix(there.at, here.at, amount)});
         }
     }
+    stroke(arms, seconds, aiming || shooting || doing || f.dazzled);
     if (s.aim > 0) {
         const float up = clamp(f.pitch * 180 / kPi / kAimSteps, -2, 2) + 2;
         const int i = std::min(int(up), 3);
@@ -914,13 +1018,13 @@ HunterPose HunterMotion::hold(const Client::Figure& f, const HunterPose& body, f
 void HunterMotion::put_together(const Client::Figure& f, HunterPose body, const HunterPose& arms, float seconds, const Ground& ground) {
     const HunterMoves& m = *moves_;
     State& s = now_;
-    const float busy = max(max(max(s.moving, s.air), max(s.slide, s.crouch)), s.landed_for < m.land->length ? 1.f : 0.f), relaxed = ease(s.relaxed), aim = ease(s.aim);
+    const float busy = max(max(max(s.moving, max(s.air, s.swim)), max(s.slide, s.crouch)), s.landed_for < m.land->length ? 1.f : 0.f), relaxed = ease(s.relaxed), aim = ease(s.aim);
     Quat turn[kBones];
     float3 at[kBones];
 
     // Standing, the feet stay where they are while the Hunter looks around. When they have turned far enough, or stay
     // turned, the hips come after and the feet follow step by step.
-    const bool standing = f.grounded && s.air < 0.5f && s.slide < 0.5f && length(s.going) < 0.45f;
+    const bool standing = f.grounded && s.swim <= 0 && s.air < 0.5f && s.slide < 0.5f && length(s.going) < 0.45f;
     if (standing) {
         if (abs(s.hips_behind) > radians(42) || (abs(s.hips_behind) > radians(9) && s.still_facing > 0.4f)) s.turning = true;
         if (abs(s.hips_behind) < radians(1.5f)) s.turning = false;

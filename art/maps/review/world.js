@@ -13,6 +13,8 @@ const COLOURS = {
   'timber:white': '#e2dccb', 'timber:plum': '#8a6474', 'timber:pale': '#d9c39a', 'timber:log': '#99663c', 'timber:grey': '#a7a196', 'timber:red': '#b04430', 'planks:walk': '#bfae97', 'planks:fence': '#b98d5e', hay: '#d9b04c', bark: '#7a573c',
   'wood:floor': '#b98a5a', 'wood:roof': '#9c9186', 'wood:trim': '#cbb99c', 'wood:bare': '#c49a66', 'wood:bark': '#7a573c', 'earth:floor': '#c1874f', 'earth:street': '#d39b5e', 'stone:red': '#bd6240', 'stone:ore': '#c98a3c', 'iron:bars': '#55545c', 'steel:tank': '#b3a89c',
   'paint:sign': '#e9d9ad', 'paint:pole': '#c9483c', 'paint:bone': '#efe6d2',
+  'tile:blue': '#6b9abb', 'tile:red': '#c47d6c', 'tile:pool': '#cfe6e6', 'tile:cellar': '#c7c1ae', 'tile:floor': '#8f8c84', 'wood:blue': '#2f659a', 'wood:red': '#a83a2e', 'hull:blue': '#2f659a', 'hull:cream': '#e6d6b0',
+  'plaster:red': '#c98a78', 'paving:roof': '#a59b8c', enamel: '#e9e6db',
   snow: '#eef4fa', 'snow:path': '#dfe7ef', 'snow:block': '#e2edf6', 'snow:tunnel': '#d3e4f2', frozen: '#a9d6e8', 'frozen:blue': '#79bfe0', 'stone:rock': '#7f8791', 'stone:coal': '#33343a',
   skin: '#c9d0d4', 'skin:wing': '#d6dbdd', 'skin:cowling': '#8f999f', 'skin:fin': '#c8392e', alloy: '#9aa7ae', 'alloy:floor': '#7f8a90', 'alloy:cream': '#e6dcc2', 'alloy:dark': '#3b4046', seat: '#2f7f86', 'seat:leather': '#7a4a2c', 'velvet:aisle': '#9c3b38',
   'timber:tar': '#5b3f2e', 'canvas:orange': '#ef7f2d', 'canvas:net': '#a08a5a', 'wood:bar': '#7d4526', 'wood:crate': '#c49358', 'leaf:fir': '#2f6a4d', 'iron:stove': '#2e2d30', 'iron:box': '#c79a2f',
@@ -118,7 +120,8 @@ function terrain(g, [low, high], add) {
 
 export async function build(map, propsUrl, { sea = null } = {}) {
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(map.open.colours?.[0] || '#e3cdac', 120, 420);
+  const air = scene.fog = new THREE.Fog(map.open.colours?.[0] || '#e3cdac', 120, 420), wet = new THREE.Fog('#3f9fb0', 0, 16);
+  const under = (is) => { scene.fog = is ? wet : air; };
   sky(scene, sea, map.open);
   const floors = {};
   for (const f of [...FLOORS, 'around']) scene.add((floors[f] = new THREE.Group()));
@@ -157,6 +160,17 @@ export async function build(map, propsUrl, { sea = null } = {}) {
     floors[floor].add(mesh);
   }
 
+  // Water deep enough to swim in, given as boxes that may overlap. Only its surface shows, each piece of it once.
+  const waters = map.waters || [], edges = (i) => [...new Set(waters.flatMap(({ lo, hi }) => [lo[i], hi[i]]))].sort((a, b) => a - b), xs = edges(0), zs = edges(2);
+  const wetLook = new THREE.MeshStandardMaterial({ color: '#2f9fb4', roughness: 0.08, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false });
+  for (let i = 1; i < xs.length; i++)
+    for (let j = 1; j < zs.length; j++) {
+      const x = (xs[i - 1] + xs[i]) / 2, z = (zs[j - 1] + zs[j]) / 2, w = waters.find(({ lo, hi }) => x > lo[0] && x < hi[0] && z > lo[2] && z < hi[2]);
+      if (!w) continue;
+      const top = new THREE.Mesh(new THREE.PlaneGeometry(xs[i] - xs[i - 1], zs[j] - zs[j - 1]).rotateX(-Math.PI / 2), wetLook);
+      top.position.set(x, w.hi[1], z);
+      floors.ground.add(top);
+    }
   for (const g of map.grounds || []) terrain(g, map.open.heights || [-1.6, 3], (floor, mesh) => floors[floor].add(mesh));
 
   // The loose objects of one real round, set down by the game's own rules.
@@ -183,7 +197,7 @@ export async function build(map, propsUrl, { sea = null } = {}) {
 
   const route = new THREE.Group();
   scene.add(route);
-  return { scene, floors, sun, route };
+  return { scene, floors, sun, route, under };
 }
 
 export function drawRoute(world, path) {

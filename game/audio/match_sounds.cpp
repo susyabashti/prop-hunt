@@ -374,6 +374,22 @@ void MatchSounds::step(const MatchMoment& now, const Event& e) {
     const bool hunter = e.detail == 0;
     const std::string body = std::string("props/") + size_name(e.detail) + "/";
     How how;
+    if (const float deep = now.solids.water_above(e.at); deep > 0.03f && e.what != What::kSlide) {
+        // In a pool everybody splashes. The larger they are, the lower it sounds.
+        how.pitch = (hunter ? 0.92f : 1.32f - 0.14f * float(4 - min(int(e.detail), 3))) * (deep > 0.6f ? 0.9f : 1.f);
+        if (e.what == What::kLand) {
+            const float hard = saturate((float(e.amount) - 150) / 750);
+            how.db = mix(hunter ? -8.f : -12.f, hunter ? 4.f : 1.f, hard);
+            how.pitch *= mix(1.1f, 0.8f, hard);
+            own_or_at(now, e, "steps/land-water", how);
+            // From high up the water closes over them.
+            if (hard > 0.5f) own_or_at(now, e, "steps/slide-water-up", {.db = how.db - 3, .pitch = 0.7f * how.pitch, .after = 0.12f});
+        } else {
+            how.db = e.what == What::kJump ? -2 : to_db(clamp(float(e.amount) / 100, 0.2f, 1)) - (hunter ? 1.f : 5.f);
+            own_or_at(now, e, "steps/water", how);
+        }
+        return;
+    }
     if (e.what == What::kFootstep) {
         how.db = to_db(clamp(float(e.amount) / 100, 0.2f, 1));
         own_or_at(now, e, hunter ? "steps/" + ground : body + ground, how);
@@ -611,7 +627,8 @@ void MatchSounds::update(const MatchMoment& now, float seconds) {
     beds_ += (bed_to - beds_) * (1 - exp(-seconds / (bed_to < beds_ ? 0.04f : 0.35f)));
 
     const float blind = now.hud.team == Team::kHunters ? saturate(now.hud.hunter.blinded) : 0;
-    const float muffle = pow(blind, 0.7f) * (soften_flashes ? 0.5f : 1);
+    const bool under = now.solids.water_above(now.eye) > 0;
+    const float muffle = max(pow(blind, 0.7f) * (soften_flashes ? 0.5f : 1), under ? 0.55f : 0.f);
     if (abs(muffle - muffled_) > 0.01f || (muffle == 0 && muffled_ != 0)) mixer_.set_muffle(muffled_ = muffle);
 }
 

@@ -165,6 +165,7 @@ void hide(Performer& p) {
 
 constexpr float kRunUp = 1.1f;                   // Seconds until the slide.
 constexpr float kAside = 3.5f;                   // From the Hunter to the camera.
+constexpr float kRunsIn = 3.5f;                  // Metres to the edge of a pool.
 
 struct Lane {
     float3 from, way, side;       // Along the ground, and towards the camera.
@@ -209,6 +210,36 @@ bool find_lane(const Solids& solids, const Map& map, float long_enough, Lane& be
     return most >= 0;
 }
 
+// From a deck into the deepest pool, along the longest way over it, with the camera above the water.
+bool find_pool(const Solids& solids, const Map& map, Lane& best) {
+    float most = 0;
+    Skip skip;
+    skip.all_bodies = true;
+    for (const Water& w : map.waters) {
+        const float3 size = w.hi - w.lo;
+        for (int k = 0; k < 4 && size.y > 2; ++k) {
+            Lane t;
+            t.yaw = float(k) * kPi / 2;
+            t.way = look_towards(t.yaw, 0);
+            const bool across = abs(t.way.x) > 0.5f;
+            const float far = across ? size.x : size.z, wide = across ? size.z : size.x;
+            if (far * min(wide, 8.f) <= most) continue;
+            const float3 middle((w.lo.x + w.hi.x) / 2, w.hi.y, (w.lo.z + w.hi.z) / 2);
+            t.side = float3(-t.way.z, 0, t.way.x);
+            t.from = middle - t.way * (far / 2 + kRunsIn);
+            bool good = true;
+            for (float m = 0; m < kRunsIn && good; m += 0.5f) {
+                RayHit hit;
+                const float3 at = t.from + t.way * m + float3(0, 2, 0);
+                good = solids.ray(at, {0, -1, 0}, 3, skip, hit) && hit.point.y > w.hi.y && hit.point.y < w.hi.y + 0.6f && solids.clear(at, t.side, kAside, skip);
+                if (m == 0) t.from.y = hit.point.y;
+            }
+            if (good) best = t, most = far * min(wide, 8.f);
+        }
+    }
+    return most > 0;
+}
+
 // Metres of open ground that a film takes.
 float lane_for(const std::string& moves) { return moves == "slide-crouch" ? 20 : moves == "slide-kneel" ? 17.5f : 16.5f; }
 
@@ -220,6 +251,7 @@ float length_of(const std::string& moves) {
     if (moves == "crouch") return 8.4f;
     if (moves == "crouch-walk") return 6.6f;
     if (moves == "slide-crouch") return 4.4f;
+    if (moves == "swim") return 8.6f;
     if (moves == "slide-kneel") return 5.4f;
     if (moves == "reload-look") return 6.8f;
     return 3.3f;
@@ -268,6 +300,15 @@ Cue cue(const std::string& moves, float seconds) {
         c.turned = 0.5f * kPi * (smoothstep(1.9f, 2.2f, seconds) + smoothstep(3.4f, 3.7f, seconds) + smoothstep(4.9f, 5.2f, seconds));
         if (during(0.5f, 6.2f)) c.move = {ph::sin(c.turned), ph::cos(c.turned)};
         if (during(2.4f, 3.3f)) c.held |= kAim;
+        return c;
+    }
+    if (moves == "swim") {  // Jumps in, swims on, treads water and shoots, dives, comes up and climbs out.
+        run(0.1f, 1.1f), tap(0.62f, kJump);
+        if (during(1.1f, 2.1f) || during(4.4f, 5.6f) || during(6.2f, 8.4f)) c.move = {0, 1};
+        if (during(2.9f, 4.0f)) c.held |= kAim;
+        if (during(3.3f, 3.6f)) c.held |= kFire;
+        if (during(4.3f, 5.6f)) c.held |= kSlide;
+        if (during(6.8f, 8.4f)) c.held |= kJump;
         return c;
     }
     if (moves.starts_with("reload")) {  // Two shots, and then a new magazine, or shells.
@@ -438,7 +479,9 @@ bool shoot_film(const std::string& content, const Film& film, Scene& scene, Matc
     });
     if (!p.until(45, [&] { return session->hud().stage == Stage::kHunt; })) return error = "The hunt never began", false;
     const float metres = lane_for(film.moves);
-    if (!find_lane(match.solids(), match.map(), metres, lane)) return error = "There is no room to run on this map", false;
+    if (film.moves == "swim") {
+        if (!find_pool(match.solids(), match.map(), lane)) return error = "There is no pool on this map", false;
+    } else if (!find_lane(match.solids(), match.map(), metres, lane)) return error = "There is no room to run on this map", false;
     for (int i = 0; i < kMaxPlayers && star < 0; ++i)
         if (match.players()[size_t(i)].present && match.players()[size_t(i)].actor.team == Team::kHunters && match.players()[size_t(i)].bot != own_eyes) star = i;
     if (star < 0) return error = "There is no Hunter", false;

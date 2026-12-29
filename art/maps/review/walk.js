@@ -1,8 +1,9 @@
-// Walking through the block model: the same step, jump and speed numbers as the game, on simpler shapes.
+// Walking through the block model: the same step, jump, swim and speed numbers as the game, on simpler shapes.
 import * as THREE from 'three';
 import { corners } from './world.js';
 
 const STEP = 0.34, GRAVITY = 19, JUMP = 6.2;
+const SWIM = 2.7, DIVE = 2.2, RISE = 2.4, OUT = 8;
 
 export class Walker {
   constructor(map) {
@@ -12,14 +13,21 @@ export class Walker {
       return { s, q, back: q.clone().invert(), leaning, yaw: 2 * Math.atan2(q.y, q.w), x: s.at[0], y: s.at[1], z: s.at[2], w: s.size[0] / 2, h: s.size[1], d: s.size[2] / 2,
         round: s.shape !== 'box', top: s.at[1] + s.size[1], far: Math.hypot(...s.size) };
     });
+    this.waters = map.waters || [];
     this.grounds = map.grounds || [];
     this.at = new THREE.Vector3();
     this.speed = new THREE.Vector3();
     this.grounded = true;
     this.big();
   }
-  big() { this.r = 0.3; this.tall = 1.75; this.eye = 1.62; }
-  small() { this.r = 0.2; this.tall = 0.3; this.eye = 0.3; }
+  big() { this.r = 0.3; this.tall = 1.75; this.eye = 1.62; this.sunk = 1.3; }
+  small() { this.r = 0.2; this.tall = 0.3; this.eye = 0.3; this.sunk = 0.18; }
+
+  // How deep a point is under water, or 0.
+  depth(x, y, z) {
+    const w = this.waters.find(({ lo, hi }) => x > lo[0] && x < hi[0] && z > lo[2] && z < hi[2] && y > lo[1] - 0.1 && y < hi[1]);
+    return w ? w.hi[1] - y : 0;
+  }
 
   // How high uneven ground is at a point and how much its surface faces up, or null where it has a hole.
   land(g, x, z) {
@@ -116,9 +124,16 @@ export class Walker {
         this.at.z += -mx * s + mz * c;
       }
   }
-  step(dt, wishX, wishZ, jump) {
+  step(dt, wishX, wishZ, jump, dive = false) {
     const n = Math.max(1, Math.ceil(dt / 0.012)), h = dt / n;
     for (let i = 0; i < n; i++) {
+      const deep = this.depth(this.at.x, this.at.y, this.at.z), swims = deep > this.sunk - 0.02;
+      if (swims) {
+        const l = Math.hypot(wishX, wishZ);
+        if (l > SWIM) { wishX *= SWIM / l; wishZ *= SWIM / l; }
+        this.grounded = false;
+        if (jump && deep < this.sunk + 0.25) { this.speed.y = OUT; jump = false; }
+      }
       const k = 1 - Math.exp(-(this.grounded ? 14 : 3) * h);
       this.speed.x += (wishX - this.speed.x) * k;
       this.speed.z += (wishZ - this.speed.z) * k;
@@ -135,7 +150,10 @@ export class Walker {
       }
       const ground = this.floor(this.at.x, this.at.z, this.at.y + (this.grounded ? STEP : 0.12));
       if (ground < -40) { this.at.copy(before); continue; }
-      if (!this.grounded) this.speed.y -= GRAVITY * h;
+      if (swims && this.speed.y < RISE + 0.1) {
+        const want = dive ? -DIVE : Math.min(RISE, (deep - this.sunk) * 4);
+        this.speed.y += (want - this.speed.y) * (1 - Math.exp(-6 * h));
+      } else if (!this.grounded) this.speed.y -= GRAVITY * h;
       let y = this.at.y + this.speed.y * h;
       if (this.speed.y > 0 && y + this.tall > this.ceiling(this.at.x, this.at.z)) { this.speed.y = 0; y = this.at.y; }
       if (this.grounded ? this.at.y - ground <= STEP : y <= ground) { this.at.y = ground; this.speed.y = 0; this.grounded = true; }

@@ -148,7 +148,7 @@ def main(name, build, out):
                 unseen=[dict(shape="box", size=s["size"], at=s["at"]) for s in d["solids"] if s["look"] == "unseen"],
                 drawn=[drawn(s) for s in d["drawn"]], places=[{k: p[k] for k in ("name", "at", "says", "floor", "loud") if k in p} for p in d["places"]],
                 hunters=d["hunters"], props=d["props"], lamps=[l["at"] for l in d["lamps"]], loops=routes, objects=objects, facts=words["facts"],
-                levels=words["levels"], open=words["open"])
+                levels=words["levels"], open=words["open"], waters=d["waters"])
     if d.get("grounds"):
         # Caves go with the level they are on, and a cave's ceiling comes off with the level above it.
         over = dict(lower="ground", ground="upper", upper="roof")

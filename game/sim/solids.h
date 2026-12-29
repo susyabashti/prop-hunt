@@ -55,6 +55,11 @@ struct StaticSolid {
     std::shared_ptr<const Ground> ground;  // For Kind::kGround. The size is that of the box around it.
 };
 
+// A pool, filled to the top of the box. Bodies move through it.
+struct Water {
+    float3 lo, hi;
+};
+
 using ShapeId = uint16_t;
 
 // Something that can come, go or move: a loose object, a decoy or a living Prop.
@@ -97,12 +102,14 @@ struct RayHit {
 class Solids {
 public:
     // `shapes` are the shapes bodies and questions can use, by index.
-    Solids(const std::vector<StaticSolid>& map, const std::vector<SolidShape>& shapes);
+    Solids(const std::vector<StaticSolid>& map, const std::vector<SolidShape>& shapes, std::vector<Water> waters = {});
     ~Solids();
     Solids(Solids&&) noexcept;
     Solids& operator=(Solids&&) noexcept;
 
     const SolidShape& shape(ShapeId id) const { return shapes_[id]; }
+    // Metres of water above this point, or 0.
+    float water_above(float3 at) const;
 
     std::vector<Body>& bodies() { return bodies_; }
     const std::vector<Body>& bodies() const { return bodies_; }
@@ -128,6 +135,7 @@ private:
     struct Geometry;
     std::vector<SolidShape> shapes_;
     std::vector<Body> bodies_;
+    std::vector<Water> waters_;
     std::unique_ptr<Geometry> geometry_;
 };
 

@@ -31,6 +31,8 @@ public:
 
     // How far the camera goes along when a clip turns the head, such as with the blows of a show inspection. 1 is as it was made.
     float nods = 1;
+    // The water carries you, and your eyes are under it as well, so that the weapon is of no use.
+    bool afloat = false, under = false;
     // Hides the arms and gloves, because a guest's are there.
     bool bare = false;
     // The hands with the weapon that is on show, or null.
@@ -78,6 +80,7 @@ private:
     float last_yaw_ = 0, last_pitch_ = 0, last_fall_ = 0;
     float2 sway_;                      // Lags behind the view.
     float stride_ = 0, moving_ = 0, running_ = 0, inspect_ = 0, reload_ = 0;
+    float afloat_ = 0, under_ = 0, wave_ = 0;
     float sliding_ = 0, scraped_ = 0;  // Metres on the hip so far.
     bool slid_ = false, left_ = false;
     float since_slide_ = 10;           // Seconds.

@@ -94,6 +94,24 @@ GROUPS = {
         (-9.0, 3.4, -.1, .9, "gull-feather*2"), (8.4, 3.4, -5.8, 1.0, "cork*2"), (-18.4, 3.4, -3.6, .9, "gull-feather*2"),
         (-10.4, 3.4, -7.2, .8, "tin-mug*1 cork*1"),
     ],
+    "baths": [
+        # the decks: what the sea and the swimmers bring in
+        (-10.6, 0, -1.6, .9, "seashell*2 pebble*2"), (-10.8, 0, 5.4, .9, "seashell*1 button*2"), (-4.6, 0, 5.8, 1.0, "gold-coin*2 seashell*2"), (4.4, 0, 9.2, 1.0, "apple*3 cork*1"),
+        (10.8, 0, -6.4, .9, "seashell*3"), (10.6, 0, 4.6, .9, "gold-coin*2 pebble*1"), (5.6, 0, -5.0, 1.0, "lemon*2 gull-feather*1"), (-3.2, 0, -8.4, .8, "button*2 seashell*1"),
+        # the bottom of the pool, for whoever dives: coins thrown in for luck
+        (-6.8, -3, -4.6, 1.2, "gold-coin*4"), (-4.6, -3, .2, 1.0, "gold-coin*3 marble*2"), (-7.6, -3, -.6, .8, "gold-coin^3 seashell*1"), (5.6, -1.4, 4.4, 1.2, "gold-coin*3 marble*1"), (4.0, -1.4, -.4, 1.0, "gold-coin*2 seashell*1"),
+        # bathrooms and the sauna
+        (-15.6, 0, -9.4, 1.0, "button*3"), (-19.2, 0, -9.0, 1.0, "button*1 seashell*2"), (16.8, 0, -1.4, 1.0, "button*3 gold-coin*1"), (20.2, 0, -5.4, .9, "marble*3"), (14.8, 0, -12.0, .8, "wood-shaving*2"), (18.4, 0, -10.0, .8, "tin-mug*1 cork*1"),
+        # the club room, the boats and the ticket hall
+        (-14.6, 0, 3.2, 1.0, "cork*3"), (-18.6, 0, 3.0, 1.0, "gold-coin*2 cork*1"), (-16.2, 0, 13.0, 1.0, "wood-shaving*4"), (-19.4, 0, 9.0, 1.0, "cork*2 pebble*2"), (14.6, 0, 12.8, 1.0, "gold-coin*3"), (18.8, 0, 15.0, 1.0, "gold-coin*1 pencil*1"),
+        # the kiosk, the store and the long passage
+        (5.6, 0, 12.8, .7, "apple*2 lemon*1"), (1.2, 0, 13.0, .7, "apple*1 pencil*1"), (-7.4, 0, 12.8, .8, "cork*3"), (-4.4, 0, 15.8, 1.0, "seashell*2 button*1"), (8.6, 0, 15.8, 1.0, "gold-coin*2 pebble*1"),
+        # below
+        (-15.4, -3, 2.4, 1.0, "pebble*3"), (-19.4, -3, -2.6, 1.0, "small-cog*2"), (2.0, -3, 8.4, 1.0, "marble*2 seashell*1"), (-4.4, -3, 5.4, .9, "seashell*2"), (15.4, -3, 2.6, 1.0, "button*4"), (19.2, -3, -1.6, 1.0, "button*2"),
+        # upstairs and on the roofs
+        (-15.4, 3.4, 2.6, 1.0, "gold-coin*2"), (15.6, 3.4, 12.4, 1.0, "pencil*3"), (-15.2, 3.4, -12.0, 1.1, "gull-feather*2 seashell*1"), (2.6, 3.4, -12.6, 1.1, "gull-feather*1 seashell*2"), (17.8, 3.4, -8.6, 1.1, "gull-feather*2"),
+        (15.0, 3.4, .4, 1.0, "lemon*2 tin-mug*1"), (-16.4, 3.4, 10.6, 1.1, "gull-feather*2"), (4.8, 3.4, 12.6, 1.0, "apple*1 button*2"), (-6.6, 3.4, 12.6, 1.0, "gull-feather*1 pebble*2"),
+    ],
     "gulch": [
         # the street: the grocer's apples, the farrier's pebbles, wind-blown leaves
         (6.0, 0, 12.0, 1.2, "apple*4"), (12.0, 0, 11.6, 1.2, "apple*2 lemon*3"), (0, 0, 6.6, 1.3, "pebble*4"), (17.4, 0, 8.6, 1.3, "pebble*3 gold-leaf*2"),
