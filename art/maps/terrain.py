@@ -152,6 +152,28 @@ def cave(land, m, name, spines, floor_cover="s", wall_cover="r", materials=None,
             if b - a > .1:
                 x0, z0 = land.lo[0] + i * land.cell, land.lo[1] + j * land.cell
                 m.box((x0, a, z0), (x0 + land.cell, b, z0 + land.cell), lintel, part="lintel")
+        # Where the land beside a mouth is lower than the seam, the floor comes down to it, or one could slip in below the floor.
+        for j, i in zip(*np.where(mouth)):
+            for dj, di, ends in ((0, 1, ((0, 1), (1, 1))), (0, -1, ((0, 0), (1, 0))), (1, 0, ((1, 0), (1, 1))), (-1, 0, ((0, 0), (0, 1)))):
+                if land.cover[j + dj, i + di] != " ":
+                    for a, b in ends:
+                        q = (j + a, i + b)
+                        F.y[q] = min(F.y[q], land.y[q])
+        # Where it is higher, narrow blocks close the step below its edge.
+        for j, i in zip(*np.where(mouth)):
+            roof = tops[:, j, i].min() - .10
+            for dj, di, ends in ((0, 1, ((0, 1), (1, 1))), (0, -1, ((0, 0), (1, 0))), (1, 0, ((1, 0), (1, 1))), (-1, 0, ((0, 0), (0, 1)))):
+                if land.cover[j + dj, i + di] == " " or F.cover[j + dj, i + di] != " ":
+                    continue
+                a, b = [(j + e[0], i + e[1]) for e in ends]
+                for k in range(5):
+                    lo, hi = [pick(g[a] * (1 - s) + g[b] * s for s in (k / 5, (k + 1) / 5)) for g, pick in ((F.y, min), (land.y, max))]
+                    step = max((land.y[a] - F.y[a]) * (1 - s) + (land.y[b] - F.y[b]) * s for s in (k / 5, (k + 1) / 5))
+                    if step > .03 and min(hi, roof) - lo > .03:
+                        x, z = [g[a] * (1 - k / 5) + g[b] * k / 5 for g in (land.x, land.z)]
+                        size = (land.cell / 5 if dj else .08), (land.cell / 5 if di else .08)
+                        x, z = x - (.08 if di < 0 else 0), z - (.08 if dj < 0 else 0)
+                        m.box((x, lo - .1, z), (x + size[0], min(hi, roof), z + size[1]), lintel, part="lintel")
     m.grounds.append((name + " floor", F, False))
     m.grounds.append((name + " ceiling", C, True))
     return F, C, t
@@ -171,3 +193,57 @@ def shaft(land, C, m, x, z, r, look="ice:blue"):
             a, b = C.corners()[:, q[0], q[1]].min() - .1, land.corners()[:, q[0], q[1]].min() - .02
             if b > a:
                 m.box((x0, a, z0), (x0 + land.cell, b, z0 + land.cell), look, part="shaft")
+            # A narrow rim, as the land may slope along the edge.
+            ends = ((j + max(dj, 0), i + max(di, 0)), (j + (1 if dj >= 0 else 0), i + (1 if di >= 0 else 0)))
+            top = max(land.y[e] for e in ends) - .02
+            if top > max(a, b) + .03:
+                ex, ez = land.x[ends[0]], land.z[ends[0]]
+                lo, hi = (min(ex, ex + di * .06), min(ez, ez + dj * .06)), (max(ex, ex + di * .06), max(ez, ez + dj * .06))
+                hi = (hi[0] if di else ex + land.cell, hi[1] if dj else ez + land.cell)
+                m.box((lo[0], max(a, b - .1), lo[1]), (hi[0], top, hi[1]), look, part="shaft")
+
+
+def gaps(m):
+    """Where somebody could get below the ground: beside a step between two squares that nothing covers.
+
+    A square is open from its floor up to its ceiling. Whoever crosses to the next square has to find it open there too, or
+    a solid in the way. Looks only at the edges of caves. A hole for a cellar has floors and walls of its own.
+    """
+    grounds = {name: g for name, g, _ in m.grounds}
+    land = next(g for name, g in grounds.items() if name + " floor" not in grounds and not name.endswith((" floor", " ceiling")))
+    caves = [(g, grounds[name[:-6] + " ceiling"]) for name, g in grounds.items() if name.endswith(" floor")]
+    boxes = [(np.array(s["at"]) - [s["size"][0] / 2, 0, s["size"][2] / 2], np.array(s["at"]) + [s["size"][0] / 2, s["size"][1], s["size"][2] / 2])
+             for s in m.solids if s["shape"] == "box" and abs(s.get("turn", (0, 0, 0, 1))[3]) > .9999]
+    found, c = [], land.cell
+    heights = np.arange(land.y.min() - .5, land.y.max() + .5, .02)
+
+    def air(j, i, corners, k):
+        """Which heights are open in a square, at a share k of the way between two of its corners."""
+        y = lambda g: g.y[corners[0]] * (1 - k) + g.y[corners[1]] * k
+        free = (heights > y(land)) if land.cover[j, i] != " " else np.zeros(len(heights), bool)
+        for F, C in caves:
+            if F.cover[j, i] != " ":
+                free = free | ((heights > y(F)) & (heights < y(C) if C.cover[j, i] != " " else True))
+        return free
+
+    for dj, di in ((0, 1), (1, 0)):
+        for j in range(land.deep - 1 - dj):
+            for i in range(land.across - 1 - di):
+                ends = ((j, i + 1), (j + 1, i + 1)) if di else ((j + 1, i), (j + 1, i + 1))
+                if all(F.cover[j, i] == " " and F.cover[j + dj, i + di] == " " for F, _ in caves):
+                    continue
+                for k in (.1, .5, .9):
+                    a, b = air(j, i, ends, k), air(j + dj, i + di, ends, k)
+                    x = land.x[ends[0]] * (1 - k) + land.x[ends[1]] * k
+                    z = land.z[ends[0]] * (1 - k) + land.z[ends[1]] * k
+                    for open_here, side in ((a & ~b, 1), (b & ~a, -1)):  # On the far side there is only the back of a surface.
+                        px, pz = x + di * side * .03, z + dj * side * .03
+                        for lo, hi in boxes:
+                            if lo[0] <= px <= hi[0] and lo[2] <= pz <= hi[2]:
+                                open_here = open_here & ~((heights >= lo[1] - .02) & (heights <= hi[1] + .02))
+                            if lo[0] <= x - di * side * .03 <= hi[0] and lo[2] <= z - dj * side * .03 <= hi[2]:
+                                open_here = open_here & ~((heights >= lo[1] - .02) & (heights <= hi[1] + .02))
+                        if open_here.sum() > 2:
+                            y = heights[open_here]
+                            found.append((round(float(x), 2), round(float(z), 2), round(float(y.min()), 2), round(float(y.max()), 2)))
+    return found
