@@ -436,8 +436,8 @@ def ceilings(f):
     for r, y, way, every, holes in ((BLUE_SHOWERS, CEIL, "z", 2.0, ()), (BLUE_CLUB, CEIL, "z", 2.1, (CLUB_UP,)), (BOATS, CEIL, "z", 2.2, ()), (RED_SHOWERS, CEIL, "z", 2.0, ()), (TICKETS, CEIL, "z", 2.1, (RED_UP,)),
                                     ((WARM_ROOM[0], N, WARM_ROOM[2], -9.8), CEIL, "x", 2.4, ()), ((PASSAGE[0], 14.1, PASSAGE[2], S), CEIL, "x", 2.4, ()), (BLUE_CLUB, TOP, "z", 2.1, ()), (TICKETS, TOP, "z", 2.1, ())):
         q = (W if r[0] <= W else r[0] + .3, N if r[1] <= N else r[1] + .3, E if r[2] >= E else r[2] - .3, S if r[3] >= S else r[3] - .3) if r[0] in (W, 12) else r
-        f.beams(q, y, "x" if way == "z" else "z", every, (.06, .15), "enamel:cream", holes)
-        f.beams(q, y - .15, "x" if way == "z" else "z", every, (.14, .018), "enamel:cream", holes)
+        f.beams(q, y, "x" if way == "z" else "z", every, (.06, .15), "beam", holes)
+        f.beams(q, y - .15, "x" if way == "z" else "z", every, (.14, .018), "beam", holes)
     f.beams(BOILERS, -SLAB, "x", 1.7, (.08, .18), "enamel:iron", (CLUB_DOWN,))
     f.beams(LAUNDRY, -SLAB, "x", 1.7, (.08, .18), "enamel:iron", (RED_DOWN,))
 
@@ -596,7 +596,7 @@ def boiler(k, w, h, d, s):
     """A great riveted boiler lying in brickwork, with fire doors, a gauge and a wheel. Its front is at +Z."""
     c = h * .56
     r = min(w, h * .86) / 2
-    k.block((w, h * .42, d), (0, h * .21, 0), "brick", .02, skip="-y", grain="x")
+    k.block((w, h * .42, d), (0, h * .21, 0), "brick", .02, skip="-y")
     with k.placed((0, c, 0), turn=rot_x(90)):
         k.lathe([(0, -d / 2 + .06), (r * .7, -d / 2 + .06), (r, -d / 2 + .16), (r, d / 2 - .16), (r * .96, d / 2 - .10), (r * .7, d / 2 - .02), (0, d / 2)], "coppery", sides=32)
         for y in (-d / 2 + .22, 0, d / 2 - .22):
@@ -994,14 +994,9 @@ def chimney(k, w, h, d, s):
         k.lathe([(.19, h), (.17, h + .10), (.15, h + .50), (.18, h + .55), (.18, h + .62), (.13, h + .62), (.12, h + .30)], "clay:pot", (x * w * .24, 0, 0), 16)
 
 
-def water(k, w, h, d, s):
-    """The warm pool is ankle deep, so its water needs no swimming."""
-    k.quad((-w / 2, h, d / 2), (w / 2, h, d / 2), (w / 2, h, -d / 2), (-w / 2, h, -d / 2), "Water")
-
-
 MAKERS = {"basins": basins, "bench": bench, "boiler": boiler, "chimney": chimney, "counter": counter, "desk": desk, "filing cabinets": filing, "lockers": lockers, "panel": panel, "pillar": pillar, "planter": planter, "post": post, "pump": pump,
           "rowing boat": rowing_boat, "sauna bench": sauna_bench, "score board": score_board, "shelves": rope_shelves, "skylight": skylight, "stand": stand, "stove": stove, "sun bed": sun_bed, "table": table, "tank": tank, "ticket desk": ticket_desk,
-          "towel stand": towel_stand, "towels": towels, "trophy case": trophy_case, "wash tubs": wash_tubs, "pool water": water}
+          "towel stand": towel_stand, "towels": towels, "trophy case": trophy_case, "wash tubs": wash_tubs}
 
 
 # ---------------------------------------------------------------- signs, pictures and what hangs on the walls
@@ -1174,16 +1169,16 @@ def beyond(f):
             w = q.uniform(6.5, 9.0)
             terrace(f, (x, 0, z + w / 2), yaw, w, 8.5, q.uniform(6.5, 9.5), walls[n % 6], n)
             z, n = z + w + (0 if n % 3 else 2.6), n + 1
-    for i in range(26):                                                 # Trees of the park, between the baths and the sea.
+    for i in range(20):                                                 # Trees of the park, between the baths and the sea.
         x, z = q.uniform(-44, 44), q.uniform(24, 52)
         h = q.uniform(4.5, 8.5)
         t = f.maker(f"park{i}")
         with t.placed((x, 0, z)):
             t.tube([(0, 0, 0), (0, h * .5, 0)], .22, "bark", 8)
-            for j in range(11):                                         # Many small heaps of leaves look like a tree, one large one does not.
+            for j in range(26):                                         # Many small heaps of leaves look like a tree, one large one does not.
                 u, v = q.uniform(0, TAU), q.uniform(0, 1)
-                r = h * q.uniform(.11, .17)
-                p = (math.cos(u) * h * .20 * math.sqrt(1 - (v * 1.6 - .6) ** 2 * .8), h * (.48 + .42 * v), math.sin(u) * h * .20)
+                r = h * q.uniform(.07, .125)
+                p = (math.cos(u) * h * .23 * math.sqrt(1 - (v * 1.6 - .6) ** 2 * .85), h * (.46 + .46 * v), math.sin(u) * h * .23 * math.sqrt(1 - (v * 1.6 - .6) ** 2 * .85))
                 t.lathe([(0, -r * .7), (r * .75, -r * .5), (r, 0), (r * .78, r * .5), (r * .3, r * .8), (0, r * .85)], ("far:leaves", "far:leaves dark", "far:leaves light")[j % 3], p, 8, wobble=.14)
     for i in range(5):
         a = math.pi * (1.08 + .84 * i / 4)

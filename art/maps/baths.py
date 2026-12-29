@@ -184,7 +184,7 @@ def warm(m):
     m.wall_x(-12, 12, -9.8, -9.5, 0, CEIL, [O(-9.6, 2.0, 0, 2.5, "arch"), O(-2.4, 2.2, 0, 2.5, "arch"), O(2.0, 2.2, 0, 2.5, "arch"), O(10.8, 1.5, 0, 2.5, "arch")], "plaster:cream")
     for x0, z0, x1, z1 in ((-5, -15.6, 5, -15), (-5, -12.2, 5, -11.6), (-5, -15, -4.4, -12.2), (4.4, -15, 5, -12.2)):
         m.box((x0, -SLAB, z0), (x1, -.3, z1), "tile:pool")
-    m.box((WARM_POOL[0], WARM, WARM_POOL[1]), (WARM_POOL[2], WARM + .06, WARM_POOL[3]), "water", part="pool water")
+    m.water((WARM_POOL[0], WARM, WARM_POOL[1]), (WARM_POOL[2], -.14, WARM_POOL[3]))
     for x in (-7.2, 7.2):
         m.box((x - .3, 0, -13.7), (x + .3, CEIL, -13.1), "stone", part="pillar")
     m.box((-9.8, 0, -16.8), (-7.0, .5, -16.1), "wood:blue", part="bench")
@@ -393,7 +393,7 @@ def objects(m):
     fill("Red deck", (-1.6, 7.2, 9.0, 10.8), 0, 2.8)
     fill("Warm pool", (-11.8, -16.8, -5.2, -10), 0, 2.6)
     fill("Warm pool", (5.2, -16.8, 11.8, -10), 0, 2.6)
-    fill("Warm pool", (-4.2, -14.8, 4.2, -12.4), WARM + .06, 2.4, small)
+    fill("Warm pool", (-4.2, -14.8, 4.2, -12.4), WARM, 2.4, small)
     fill("Long passage", (-11.8, 14.2, 11.8, 16.9), 0, 2.6)
     for a, b in ((-11.8, -5.3), (-4.9, 5.3), (5.7, 11.8)):
         fill("Long passage", (a, 11.4, b, 13.8), 0, 2.4)
