@@ -60,7 +60,7 @@ def buckle(loc, mat, s=.05, rot=FRONT):
       "The hold is full of them. Stand on end, the way they were loaded.", "box", "wood", yaw=28, pitch=12)
 def steamer_trunk():
     X, Y, H = 1.04, .60, 1.19
-    shell = M.painted("#1f7f86", under="#a5794c", lines=0, chips=.38, rough=.55, pattern=flat(label("trunk_stickers"), .54, .54, (-.085, -.005)))
+    shell = M.painted("#1f7f86", under="#a5794c", lines=0, chips=.38, rough=.55, pattern=flat(label("trunk_stickers"), .54, .54, (-.085, -.005), both=True))
     br, edge, rib = brass(tarnish=.55), leather("#7a3f20", rough=.5), oak("#b0733c", rough=.5)
     box(X, Y, H - .04, shell, (0, 0, H / 2 + .015), bevel=.02, raw=True, grain="z")
     z0, z1 = .035, H - .005
@@ -108,7 +108,7 @@ def steamer_trunk():
       "It rolled down the aisle and stopped. Hunters will push past it.", "box", "metal", yaw=32, pitch=14)
 def drinks_trolley():
     X, Y, H = .48, .92, .92  # the narrow side with the door is the front
-    body = M.enamel(CREAM, rough=.30, chips=.18, under="steel", pattern=flat(label("halfway_emblem"), .27, .27, (0, .115)))
+    body = M.enamel(CREAM, rough=.30, chips=.18, under="steel", pattern=flat(label("halfway_emblem"), .27, .27, (0, .115), both=True))
     red, st, dark = M.enamel(RED, rough=.28, chips=.2, under="steel"), steel(rough=.30, tarnish=.3), M.smooth("#26282d", .75)
     z0 = .125
     box(X, Y, H - .06, body, (0, 0, z0 + H / 2 - .03), bevel=.025, seg=3, raw=True, grain="z")
@@ -307,7 +307,7 @@ def rescue_sled():
       "Fuel stands in groups. A single drum by a wall is a bold choice.", "cylinder", "metal", yaw=22, pitch=20)
 def fuel_drum():
     R, H = .405, 1.14
-    paint = M.enamel("#e2a92c", rough=.42, chips=.42, under="iron", pattern=flat(label("fuel_marks"), .44, .31, (0, .575)))
+    paint = M.enamel("#e2a92c", rough=.42, chips=.42, under="iron", pattern=flat(label("fuel_marks"), .44, .31, (0, .575), both=True))
     cap = steel("#c5c2b8", rough=.36, tarnish=.6)
 
     def dent(v):
@@ -548,7 +548,7 @@ def parachute_pack():
     red = M.enamel(RED, chips=.15, under="steel")
     tube([(.100 + px, y - .066, z + .120 + pz) for px, pz in frame(.048, .038, .018)], .0085, red, closed=True, seg=8)
     tube([(.100, y - .064, z + .082), (.085, y - .064, z + .05), (.03, y - .066, z + .02), (0, y - .062, z - .01)], .0045, st, smooth=4, seg=6)
-    tag = M.paper("#f1e3bd", pattern=flat(label("rip_tag"), .150, .075))
+    tag = M.paper("#f1e3bd", pattern=flat(label("rip_tag"), .150, .075, both=True))
     box(.150, .005, .075, tag, (-.045, y - .056, z - .140), bevel=.0008, raw=True, grain="z")
     # Harness: straps round the pack, shoulder straps, chest buckle
     for q in (.115, H - .095):
