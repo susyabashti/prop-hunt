@@ -14,6 +14,7 @@ finished art is then generated from the same layout, so what is drawn and what i
 ```bash
 python3 art/maps/build.py village                               # after every change to the layout or the finished art: a minute or two
 build/game/map_check village content                            # can anyone get stuck, get out, or see too far?
+build/game/map_check village content --walks 20                 # the same, with more ways to look for places out of sight
 build/game/surface_check village content --list                 # do bullets and players meet what is drawn?
 build/game/bot_matches 6 4 0.5 village content                  # who wins?
 python3 art/maps/review/pack.py village build /tmp/village-page # the page

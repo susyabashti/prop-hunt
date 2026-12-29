@@ -246,6 +246,20 @@ void shapes_made_of_corners_are_solid_where_they_are_drawn() {
     CHECK(!solids.shot({0, 0.5f, 1.5f}, {1, 0, 0}, 10, {}, hit), "a railing stopped a shot");
 }
 
+// Poker chips right above a leaning board, in a place where the physics library once overlooked it and they sank in.
+void small_things_stay_on_a_slope() {
+    const Solids solids({{{SolidShape::Kind::kBox, {2.4f, 0.16f, 7.6158f}}, {{22.2f, -1.6471f, -13.437f}, {-0.2011f, 0, 0, 0.9796f}}, Material::kStone}}, all_shapes());
+    ShapeId chips = 0;
+    while (std::string(form_table()[chips].id) != "poker-chips") ++chips;
+    int through = 0;
+    for (int i = 0; i < 80; ++i) {
+        const Pose from{{21.1751518f, -0.1934f + float(i) * 0.0001f, -10.6350269f}, {0, -0.980512619f, 0, -0.19645609f}};
+        SweepHit hit;
+        through += !solids.sweep(chips, from, {0, -0.322f, 0}, {}, hit) || hit.distance > 0.01f;
+    }
+    CHECK(through == 0, "poker chips sank through the board %d times", through);
+}
+
 void weapons_make_sense() {
     for (const Weapon& w : weapon_table()) {
         CHECK(w.shots_per_minute > 0 && w.damage >= w.far_damage, "%s", w.id);
@@ -270,6 +284,7 @@ int main() {
     growing_makes_room_but_not_through_walls();
     rays_hit_what_they_should();
     shapes_made_of_corners_are_solid_where_they_are_drawn();
+    small_things_stay_on_a_slope();
     weapons_make_sense();
     return report();
 }
