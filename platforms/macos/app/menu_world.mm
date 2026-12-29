@@ -66,18 +66,20 @@ void MenuKeeper::want(const MenuLook& look, float seconds) {
     state_->wanted = look;
     if (state_->making || state_->waited < kWaits || look == state_->world->look || state_->hopeless == look) return;
     state_->making = true;
-    const std::shared_ptr<State> state = state_;  // The blocks keep a copy, so the keeper may go while they work.
+    // The blocks keep a copy of both, so the keeper may go while they work, and so may the caller's `look`: a block only keeps the address of a reference.
+    const std::shared_ptr<State> state = state_;
+    const MenuLook wanted = look;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         std::string error;
         MenuWorld* made = nullptr;
-        @autoreleasepool { made = MenuWorld::make(state->device, state->output, state->content, look, error).release(); }
+        @autoreleasepool { made = MenuWorld::make(state->device, state->output, state->content, wanted, error).release(); }
         dispatch_async(dispatch_get_main_queue(), ^{
             std::unique_ptr<MenuWorld> world(made);
             state->making = false;
             if (!state->world) return;  // The keeper is gone.
             if (!world) {  // The menus go on with the one before.
                 fprintf(stderr, "%s\n", error.c_str());
-                state->hopeless = look;
+                state->hopeless = wanted;
                 return;
             }
             world->renderer->set_overlay(state->overlay);

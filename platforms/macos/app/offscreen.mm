@@ -17,6 +17,7 @@
 #import "app/hunter_pictures.h"
 #import "app/interface_host.h"
 #import "app/menu_world.h"
+#import "app/menus_check.h"
 #import "app/settings_check.h"
 #include "metal/light_file.h"
 #include "metal/pictures.h"
@@ -524,6 +525,10 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     }
     if (has_option(args, "--skins-check")) {
         code = check_skins(args);
+        return true;
+    }
+    if (has_option(args, "--menus-check")) {
+        code = check_menus(args);
         return true;
     }
     if (has_option(args, "--settings-check")) {

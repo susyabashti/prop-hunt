@@ -85,7 +85,7 @@ add_custom_command(OUTPUT ${icon_files}
   DEPENDS AppIcon.icon/icon.json AppIcon.icon/Assets/barrel.png VERBATIM)
 set_source_files_properties(${icon_files} PROPERTIES MACOSX_PACKAGE_LOCATION Resources GENERATED TRUE)
 
-add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/chip_watch.mm app/effects_pictures.mm app/game_window.mm app/hunter_pictures.mm app/input.mm app/interface_host.mm app/match_pictures.mm app/match_world.mm app/menu_world.mm
+add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/chip_watch.mm app/effects_pictures.mm app/game_window.mm app/hunter_pictures.mm app/input.mm app/interface_host.mm app/match_pictures.mm app/match_world.mm app/menu_world.mm app/menus_check.mm
   app/offscreen.mm app/pad_rumble.mm app/settings_check.mm audio/microphone.mm audio/sound_output.mm metal/effects_renderer.mm metal/finish_painter.mm metal/hunter_renderer.mm metal/light_file.mm metal/motion.mm metal/pictures.mm metal/renderer.mm metal/scene_images.mm
   metal/ui_renderer.mm metal/upscaling.mm ${metallib} ${UI_ATLAS} ${ui_pictures} ${form_pictures} ${icon_files})
 target_sources(FistfulOfProps PRIVATE ${hand_library})  # Empty where the chip can trace rays.
@@ -181,10 +181,13 @@ add_test(NAME mac_plaza COMMAND FistfulOfProps --plaza-check)
 # Draws the plaza with each of the graphics settings, to see that they do what they say.
 add_test(NAME mac_settings COMMAND FistfulOfProps --settings-check)
 
-set_tests_properties(mac_input mac_play mac_light mac_plaza mac_settings PROPERTIES TIMEOUT 300)
+# Chooses other Hunters and weapons in the menus, some of them quickly one after the other, and one that is not there.
+add_test(NAME mac_menus COMMAND FistfulOfProps --menus-check)
+
+set_tests_properties(mac_input mac_play mac_light mac_plaza mac_settings mac_menus PROPERTIES TIMEOUT 300)
 set_tests_properties(mac_input mac_play PROPERTIES RUN_SERIAL TRUE)  # They play in real time.
 if(NOT can_draw)
-  set_tests_properties(mac_input mac_play mac_light mac_plaza mac_settings PROPERTIES DISABLED TRUE)  # ctest lists them as not run.
+  set_tests_properties(mac_input mac_play mac_light mac_plaza mac_settings mac_menus PROPERTIES DISABLED TRUE)  # ctest lists them as not run.
 endif()
 
 # Opens the sound output for a moment, in silence, and checks its pace.
