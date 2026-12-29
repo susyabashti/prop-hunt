@@ -116,6 +116,26 @@ const Matter kMatter[] = {
     {"horseshoe", {{kPlate, 0x6A6E74, true}, {kSplinter, 0xA8703E}, {kPlate, 0x6A6E74, true}}},
     {"gold-nugget", {{kLump, 0xE4AE34, true}, {kLump, 0xF2EEE8}, {kCoin, 0xE4AE34, true}}},
     {"poker-chips", {{kCoin, 0xC0342A}, {kCoin, 0x2F5FA8}, {kPaper, 0xF6F0E2}}},
+    // The Rivals' Baths
+    {"deck-chair", {{kSplinter, 0xA9682F}, {kScrap, 0x1F5F94}, {kScrap, 0xF0E4C8}}},
+    {"towel-trolley", {{kPlank, 0xA8322A}, {kScrap, 0x1F5F94}, {kScrap, 0xF0E4C8}}},
+    {"weighing-chair", {{kPlate, 0xC98F35, true}, {kGear, 0xC98F35, true}, {kScrap, 0xA8322A}}},
+    {"lobster-float", {{kScrap, 0xC93A2A}, {kScrap, 0x8E2219}, {kScrap, 0xC93A2A}}},
+    {"bath-boiler", {{kPlate, 0xC2693E, true}, {kPlate, 0xD8A23C, true}, {kGear, 0xD8A23C, true}}, kWater},
+    {"race-clock", {{kPlate, 0x1F5F94}, {kGear, 0xD8A23C, true}, {kShard, 0xF7F2E4}}},
+    {"beach-ball", {{kScrap, 0x1F5F94}, {kScrap, 0xF0E4C8}, {kScrap, 0xD99A2B}}},
+    {"mop-bucket", {{kPlate, 0xA9B0B2, true}, {kSplinter, 0xB98348}, {kFluff, 0xD9D2BD}}, kSuds},
+    {"bath-stool", {{kSplinter, 0xC79A62}, {kPlank, 0xC79A62}, {kSplinter, 0xA9824F}}},
+    {"club-trophy", {{kPlate, 0xCFD2D0, true}, {kScrap, 0x1F5F94}, {kScrap, 0xA8322A}}},
+    {"float-stack", {{kLump, 0x1F5F94}, {kLump, 0xD99A2B}, {kLump, 0xA8322A}}},
+    {"parlour-fern", {{kLeaf, 0x4F8A3A}, {kShard, 0x1C5688}, {kLeaf, 0x3C7433}}},
+    {"soap-dish", {{kShard, 0xEEF0EA}, {kLump, 0x8FB98A}, {kShard, 0xEEF0EA}}, kSuds},
+    {"race-stopwatch", {{kGear, 0xC7C5BD, true}, {kPlate, 0xC7C5BD, true}, {kGlass, 0xF6F1E2}}},
+    {"swim-goggles", {{kGlass, 0x3FA39A}, {kScrap, 0x7A4424}, {kPlate, 0xD8A23C, true}}},
+    {"rolled-towel", {{kScrap, 0xA8322A}, {kScrap, 0xF0E4C8}, {kFluff, 0xF0E4C8}}},
+    {"bath-sponge", {{kLump, 0xE0AE55}, {kFluff, 0xF0C873}, {kLump, 0xE0AE55}}},
+    {"bathing-cap", {{kScrap, 0x1F5F94}, {kScrap, 0x86B6D2}, {kScrap, 0x1F5F94}}},
+    {"scent-bottle", {{kGlass, 0xD6ECEC}, {kLump, 0xA78BC4}, {kPaper, 0xF0E4C8}}},
 };
 const Matter kUnknown = {"", {{kLump, 0xB5AA9A}, {kLump, 0xB5AA9A}, {kSplinter, 0xB5713A}}};
 
