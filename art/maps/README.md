@@ -105,3 +105,21 @@ python3 art/maps/finish/town_sheets.py SHEETS                     # painted boar
 | `town.py` | The colours of every house, doors, boardwalks, roofs, furniture, rocks, and the desert around the town |
 | `town_rooms.py` | What hangs on walls and beams, the shelves, the telegraph line and the birds |
 | `town_sheets.py` | The surfaces, and every sign and poster. The words are ours, the fonts are in `art/maps/fonts` |
+
+## The Rivals' Baths
+
+`baths.py` is our own swimming bath of two clubs, half blue and half red. It is the map with real water. `m.water(lo, hi)`
+in a layout fills a box of the map: everybody floats, swims and dives in it (`game/sim/swim.h`), and the game draws it by
+itself (`game/render/water.h`), so the finished model has none. Boxes may lie half inside each other. Leave the bottom and
+the sides as solids. Water no deeper than a hand is a thin solid of `water`, as in the fountain of the village.
+
+```sh
+python3 art/maps/finish/baths_sheets.py SHEETS                    # glazed brick, pool tiles, floors, wallpaper, tiled pictures, signs: seconds, without Blender
+```
+
+| File in `finish/` | Holds |
+| --- | --- |
+| `bathhouse.py` | The bands of coloured brick, doors, arches, the pool, the slide, the iron roof, all furniture, signs, and the town around the baths |
+| `baths_sheets.py` | The surfaces, and every sign, poster and tiled picture. The words are ours, the fonts are in `art/maps/fonts` |
+
+Bands of brick are cut in whole courses of `ROW` (4/54 m). Keep heights at multiples of it.
