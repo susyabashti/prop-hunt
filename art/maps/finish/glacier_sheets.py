@@ -174,10 +174,10 @@ def alclad(s):
 
 def gneiss(s):
     """Rock of the high Alps: grey bands folded by the weight of mountains, split by frost, with snow left on every ledge."""
-    push = [(s.noise(4.0, 2.4) - .5) * 1.5, (s.noise(2.4, 1.8) - .5) * 1.4]
-    fold = s.y + push[0] + (s.noise(.7, 1.5) - .5) * .16
+    push = [(s.noise(4.0, 2.4) - .5) * 1.1, (s.noise(2.4, 1.8) - .5) * 1.4]
+    fold = s.y + push[0] + (s.noise(1.3, 1.5) - .5) * .5 + (s.noise(.5, 1.4) - .5) * .22
     turn = 2 * np.pi * fold / s.m
-    layer = .5 + .22 * np.sin(6 * turn) + .16 * np.sin(17 * turn + 1.4) + .10 * np.sin(41 * turn + 2.0)
+    layer = .5 + .15 * np.sin(5 * turn) + .08 * np.sin(14 * turn + 1.4) + .05 * np.sin(37 * turn + 2.0) + (s.noise(1.0, 1.5) - .5) * .5
     grain, rough = s.noise(.030, .5), s.noise(.40, 1.3)
     c = mix("#4c5056", "#8f9296", layer * .8 + .2 * rough)
     c = mix(c, "#b9b7b0", ease(.72, .84, layer) * .55)
@@ -190,8 +190,8 @@ def gneiss(s):
     c = mix(c, "#9a9a4c", lichen * .45)
     high = ease(.35, .65, layer) * .050 + (rough - .5) * .060 + (one - .5) * .10 - crack * .06 + (grain - .5) * .004
     ledge = (np.roll(high, 24, 0) - high) + (rough - .5) * .03             # Snow lies where rock sticks out below it.
-    white = ease(.030, .062, ledge + (grain - .5) * .02)
-    c = mix(c, "#e9f1f9", white * .92)
+    white = ease(.044, .078, ledge + (grain - .5) * .02)
+    c = mix(c, "#e9f1f9", white * .85)
     return c, high + white * .010, .88 - .1 * white, 0.0, .62 + .38 * ease(.3, .7, rough) - .3 * crack
 
 

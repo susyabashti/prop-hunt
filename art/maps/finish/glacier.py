@@ -5,11 +5,12 @@ import numpy as np
 
 import airliner
 import glacier_land as G
+import observatory
 from builder import FACE, Finish
 from layover import CELLAR, E, FL, HOLD, ICE, N, S, STATION, TOP, UP, W
 
-ROOMS = []
-LOOSE = {*airliner.NOT_WALLS, "boulder", "ice block", "fir trunk", "lintel", "shaft"} - {"hull", "nose", "tail bulkhead"}
+ROOMS = observatory.ROOMS
+LOOSE = {*airliner.NOT_WALLS, *observatory.NOT_WALLS, "boulder", "ice block", "fir trunk", "lintel", "shaft"} - {"hull", "nose", "tail bulkhead"}
 
 
 def look(s, axis, sign, p):
@@ -18,7 +19,7 @@ def look(s, axis, sign, p):
         return None
     if s["look"].split(":")[0] in ("alloy", "velvet", "skin"):
         return airliner.look(s, axis, sign, p)
-    return None
+    return observatory.look(s, axis, sign, p)
 
 
 def build(layout):
@@ -31,6 +32,7 @@ def build(layout):
     G.mountains(f, (W, N), (E, S))
     f.surfaces(look, covers=lambda s: "loosely" if s.get("part") == "step" else s.get("part") not in LOOSE)
     airliner.build(f)
+    observatory.build(f)
     things(f)
     return f
 
@@ -43,7 +45,7 @@ def trunk(k, w, h, d, s):
     k.lathe([(w * .62, 0), (w * .5, .35), (w * .42, h)], "bark", sides=10, wobble=.05)
 
 
-MAKERS = {**airliner.MAKERS, "boulder": G.boulder, "ice block": G.ice_block, "fir": fir, "fir trunk": trunk}
+MAKERS = {**airliner.MAKERS, **observatory.MAKERS, "boulder": G.boulder, "ice block": G.ice_block, "fir": fir, "fir trunk": trunk}
 
 
 def things(f):
@@ -58,4 +60,4 @@ def things(f):
         a, b = (w, d) if yaw in (0, 180) else (d, w)
         k = f.maker(f"{s['part']}{done}")
         with k.placed(s["at"], yaw):
-            make(k, a, h, b, s)
+            make(k, a, h, b, {**s, "braces": f.braces(s)} if s["part"] == "post" else s)

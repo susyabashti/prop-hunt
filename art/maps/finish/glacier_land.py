@@ -6,12 +6,13 @@ rough shape of its own. Where two materials meet, the border wanders instead of 
 import math
 
 import numpy as np
+from scipy.ndimage import gaussian_filter, map_coordinates
 
 from mesh import metres, rot_x, rot_y, rot_z
 from parts import SPRIGS, unit_rows
 
 TAU = 2 * math.pi
-FINE = 6                       # Parts that a side of a square is cut into, where the surface is rough or changes.
+FINE = 5                       # Parts that a side of a square is cut into, where the surface is rough or changes.
 LOOKS = dict(s="snow", r="gneiss", i="riverice", b="blueice", g="trodden")
 ROUGH = dict(r=.17, b=.10)     # How far steep rock and carved ice stand out or in, in metres.
 
@@ -137,12 +138,20 @@ def ground(k, land, ceiling, seed):
         plaster = np.clip(lumps(flat * (1, 1.5, 1), 3.4, seed + 41, 3) - .30, 0, .5) * 1.3
         lying = N[:, 1] + .09 * lumps(flat, .7, seed + 40, 3) + plaster - .70
         S, B = letters.index("s"), letters.index("r")
-        both = np.maximum(score[:, S], score[:, B])
+        rocky = w[..., B].reshape(-1) > 0                                                  # Only where the layout has rock at all.
+        both = np.where(rocky, np.maximum(score[:, S], score[:, B]), score[:, S])
+        lying = np.where(rocky, lying, 1)
         score[:, S], score[:, B] = both + np.minimum(lying, 0) * 4, both - np.maximum(lying, 0) * 4
     flat, N, tri, which = split(flat, N, tri, score)
     if ceiling:
         N, tri = -N, tri[:, ::-1]
-    facing = np.abs(N[tri].mean(1))
+    # The picture lies on along the way the whole slope faces, not each bump of it. So it breaks in few places.
+    soft = gaussian_filter(land.y, 2.2 if not ceiling else 1.2, mode="nearest")
+    dz, dx = np.gradient(soft, land.cell)
+    mid = flat[tri].mean(1)
+    at = [(mid[:, 2] - land.lo[1]) / land.cell, (mid[:, 0] - land.lo[0]) / land.cell]
+    slope = np.stack([map_coordinates(dx, at, order=1, mode="nearest"), map_coordinates(dz, at, order=1, mode="nearest")], 1)
+    facing = np.abs(np.stack([slope[:, 0], N[tri].mean(1)[:, 1], slope[:, 1]], 1))
     axis = np.where(facing[:, 1] > .62, 1, np.where(facing[:, 0] > facing[:, 2], 0, 2))
     square = np.stack([np.floor((flat[tri].mean(1)[:, c] + 60) / 8) for c in (0, 2)], -1).astype(int)
     group = which * 1000000 + axis * 100000 + square[:, 0] * 100 + square[:, 1]
@@ -258,11 +267,13 @@ def lintels(f):
         mat = dict(stone="gneiss", frozen="blueice", snow="snowblock")[s["look"].split(":")[0]]
         x, y, z = s["at"]
         if mat == "snowblock":
-            k.block((w + .06, h + .06, d + .06), (x, y + h / 2, z), mat, .07, wonk=.035)
+            lump(k, (x, y + h / 2, z), (w / 2 + .10, h / 2 + .10, d / 2 + .10), "snow", i, 12, 9, .07, .42)
         else:
+            if mat == "blueice" and y > 0:                                              # Up on the bank the ice lies under snow.
+                mat = "snow"
             lump(k, (x, y + h / 2, z), (w / 2 + .11, h / 2 + .10, d / 2 + .11), mat, i, 12, 9, .16, .5)
         if mat != "snowblock" and i % 2 == 0:
-            icicles(k, (x - w / 2, y + .02, z), (x + w / 2, y + .02, z), .42 if mat == "blueice" else .30, .17)
+            icicles(k, (x - w / 2, y + .02, z), (x + w / 2, y + .02, z), .42 if mat != "gneiss" else .30, .17)
 
 
 def shaft(f, x, z, low, high, r=1.15):
@@ -334,9 +345,12 @@ def fir(k, w, h, d, s=None, far=False):
     """A fir under snow: rings of branches that hang, each with its load. The origin is where the needles begin."""
     q = k.r
     rings = max(6, round(h / (.52 if not far else .8)))
-    t = np.linspace(0, .97, 26)
     prof = lambda t: w / 2 * (1 - t) ** .9
-    k.lathe(np.stack([prof(t) * .60, t * h * 1.02], 1), "leafcore", sides=11)
+    skirts = []                                                                            # Inside, each ring of branches hangs over the next.
+    for r in range(rings):
+        u = (r + .35) / rings
+        skirts += [(prof(u) * .46, u * h * 1.02 - .16 * prof(u) - .10), (prof(u) * .84, u * h * 1.02 - .20 * prof(u) - .06), (prof(u) * .40, u * h * 1.02 + .20)]
+    k.lathe(skirts + [(.0, h * 1.02)], "leafcore", sides=11)
     stems, ups, outs, sizes = [], [], [], []
     for r in range(rings):
         u = (r + .35) / rings
