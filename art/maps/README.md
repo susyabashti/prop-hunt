@@ -25,6 +25,7 @@ python3 art/maps/review/pack.py village build /tmp/village-page # the page
 python3 art/maps/finish/sheets.py SHEETS                          # the surfaces, once: slow, and needs Blender's bpy
 python3 art/maps/finish/make.py village SHEETS                    # the model, after every change to the layout: seconds
 python3 art/maps/finish/holes.py village                          # is everything drawn that a player can look at?
+python3 art/maps/finish/doubles.py content/maps/village/map.glb   # do two surfaces lie in the same place? They tear one another apart
 python3 art/maps/finish/preview.py village content/maps/village/map.glb OUT square tavern   # pictures, with bpy
 python3 art/maps/review/pack_finished.py village content/maps/village/map.glb build OUT     # the page to walk through
 ```
