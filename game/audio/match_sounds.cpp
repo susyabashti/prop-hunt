@@ -246,9 +246,8 @@ void MatchSounds::shot(const MatchMoment& now, const Event& e) {
     const bool mine = int(e.player) == now.me;
     const std::string& zone = zone_sound(now.map, e.at);
     const bool snow = zone == "glacier", inside = !snow && zone != "plaza" && zone != "harbor";
-    // Snow swallows the roll over the ground. What is left is the bang, and the ice cliffs that throw it back once.
-    const float roll = snow ? -7.f : 0.f;
-    const std::string echo = folder + (inside ? "/tail-inside" : "/tail-open");
+    // Over snow the roll is a recording of open country, with the cliffs in it. The room's own echoes would only repeat the bang.
+    const std::string echo = folder + (inside ? "/tail-inside" : snow ? "/tail-snow" : "/tail-open");
     const float distance = length(e.at - now.eye);
 
     hands_stop(e.player);
@@ -258,14 +257,14 @@ void MatchSounds::shot(const MatchMoment& now, const Event& e) {
     if (s.since < 0.35f) voices_.stop(s.echo, 0.18f);
     s.since = 0;
     if (mine) {
-        voices_.play(folder + "/fire", {.db = -3, .room = snow ? 0.85f : 0.3f});
-        s.echo = voices_.play(echo, {.db = -5 + roll, .room = 0});
+        voices_.play(folder + "/fire", {.db = -3, .room = snow ? 0 : 0.3f});
+        s.echo = voices_.play(echo, {.db = -5, .room = 0});
     } else {
-        // Far away the crack is gone and the rumble is left.
-        const float away = smoothstep(12, 42, distance);
-        voices_.play_at(folder + "/fire", e.at, {.db = to_db(1 - 0.7f * away), .room = snow ? 0.9f : 0.5f});
-        s.echo = voices_.play_at(echo, e.at, {.db = -2 + roll, .room = 0.2f});
-        if (away > 0.05f) voices_.play_at(folder + "/distant", e.at, {.db = -8 + to_db(away), .room = 0.2f});
+        // Far away the crack is gone and the rumble is left. Snow takes it sooner.
+        const float away = snow ? smoothstep(7, 30, distance) : smoothstep(12, 42, distance);
+        voices_.play_at(folder + "/fire", e.at, {.db = to_db(1 - (snow ? 0.86f : 0.7f) * away), .room = snow ? 0 : 0.5f});
+        s.echo = voices_.play_at(echo, e.at, {.db = -2, .room = snow ? 0 : 0.2f});
+        if (away > 0.05f) voices_.play_at(folder + "/distant", e.at, {.db = (snow ? -4.f : -8.f) + to_db(away), .room = snow ? 0 : 0.2f});
         // One that passes close by is heard passing.
         const float along = dot(now.eye - e.at, e.direction);
         const float3 closest = e.at + e.direction * along;

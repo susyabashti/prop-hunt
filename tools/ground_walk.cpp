@@ -102,6 +102,13 @@ int main(int argc, char** argv) {
         }},
         {"props", 8.2f, [](const Now& n) { n.steps(0.2f, 9, 0.17f, 3, 100), n.steps(2.6f, 6, 0.30f, 2, 100), n.steps(5.4f, 4, 0.52f, 1, 100); }},
         {"rifle", 6.5f, [&](const Now& n) { shots(n, "ak-47", 0.3f, 1, 1, 9), shots(n, "ak-47", 2.0f, 1, 1, 9), shots(n, "ak-47", 3.6f, 7, 0.1f, 8); }},
+        {"rifle-far", 6.5f, [&](const Now& n) {   // Somebody else shoots, 40 metres away.
+            for (float t : {0.3f, 2.0f, 3.6f, 3.7f, 3.8f, 3.9f, 4.0f, 4.1f, 4.2f}) {
+                if (!n.at(t)) continue;
+                Event& shot = n.say(What::kShot, weapon("ak-47"));
+                shot.player = kMe + 1, shot.at = {18, 1.62f, -36}, shot.direction = {1, 0, 0};
+            }
+        }},
         {"shots-only", 3.4f, [&](const Now& n) {
             for (int i = 0; i < 5; ++i)
                 if (n.at(0.2f + 0.55f * float(i))) {

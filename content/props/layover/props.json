@@ -8,13 +8,30 @@
    "hp": 170,
    "model": "steamer-trunk.glb",
    "sizeMetres": {
-    "width": 1.08,
-    "depth": 0.65,
-    "height": 1.2
+    "width": 1.182,
+    "depth": 0.682,
+    "height": 1.307
    },
    "collision": "box",
    "sound": "wood",
-   "draft": true
+   "triangles": 10312,
+   "textureSize": 2048
+  },
+  {
+   "id": "brass-compass",
+   "name": "Brass compass",
+   "tier": 3,
+   "hp": 60,
+   "model": "brass-compass.glb",
+   "sizeMetres": {
+    "width": 0.296,
+    "depth": 0.486,
+    "height": 0.345
+   },
+   "collision": "cylinder",
+   "sound": "metal",
+   "triangles": 4924,
+   "textureSize": 1024
   },
   {
    "id": "drinks-trolley",
@@ -23,13 +40,14 @@
    "hp": 165,
    "model": "drinks-trolley.glb",
    "sizeMetres": {
-    "width": 0.54,
-    "depth": 1.0,
-    "height": 1.32
+    "width": 0.53,
+    "depth": 1.052,
+    "height": 1.313
    },
    "collision": "box",
    "sound": "metal",
-   "draft": true
+   "triangles": 11836,
+   "textureSize": 2048
   },
   {
    "id": "snowman",
@@ -38,13 +56,14 @@
    "hp": 160,
    "model": "snowman.glb",
    "sizeMetres": {
-    "width": 0.891,
-    "depth": 0.9,
-    "height": 1.725
+    "width": 1.036,
+    "depth": 0.955,
+    "height": 1.565
    },
    "collision": "cylinder",
    "sound": "snow",
-   "draft": true
+   "triangles": 11820,
+   "textureSize": 2048
   },
   {
    "id": "rescue-sled",
@@ -53,13 +72,14 @@
    "hp": 165,
    "model": "rescue-sled.glb",
    "sizeMetres": {
-    "width": 0.62,
-    "depth": 1.605,
-    "height": 0.78
+    "width": 0.607,
+    "depth": 1.597,
+    "height": 0.774
    },
    "collision": "box",
    "sound": "wood",
-   "draft": true
+   "triangles": 11818,
+   "textureSize": 2048
   },
   {
    "id": "fuel-drum",
@@ -68,13 +88,14 @@
    "hp": 180,
    "model": "fuel-drum.glb",
    "sizeMetres": {
-    "width": 0.88,
-    "depth": 0.88,
-    "height": 1.15
+    "width": 0.854,
+    "depth": 0.854,
+    "height": 1.152
    },
    "collision": "cylinder",
    "sound": "metal",
-   "draft": true
+   "triangles": 9712,
+   "textureSize": 2048
   },
   {
    "id": "landing-wheel",
@@ -83,13 +104,14 @@
    "hp": 175,
    "model": "landing-wheel.glb",
    "sizeMetres": {
-    "width": 1.24,
-    "depth": 1.24,
-    "height": 0.7
+    "width": 1.238,
+    "depth": 1.238,
+    "height": 0.472
    },
    "collision": "cylinder",
    "sound": "rubber",
-   "draft": true
+   "triangles": 11820,
+   "textureSize": 2048
   },
   {
    "id": "suitcase",
@@ -98,13 +120,14 @@
    "hp": 105,
    "model": "suitcase.glb",
    "sizeMetres": {
-    "width": 0.8,
-    "depth": 0.26,
-    "height": 0.62
+    "width": 0.82,
+    "depth": 0.307,
+    "height": 0.61
    },
    "collision": "box",
    "sound": "fabric",
-   "draft": true
+   "triangles": 7880,
+   "textureSize": 1024
   },
   {
    "id": "hat-box",
@@ -113,13 +136,14 @@
    "hp": 100,
    "model": "hat-box.glb",
    "sizeMetres": {
-    "width": 0.64,
-    "depth": 0.64,
-    "height": 0.44
+    "width": 0.699,
+    "depth": 0.637,
+    "height": 0.466
    },
    "collision": "cylinder",
    "sound": "fabric",
-   "draft": true
+   "triangles": 6804,
+   "textureSize": 1024
   },
   {
    "id": "jerrycan",
@@ -128,13 +152,14 @@
    "hp": 115,
    "model": "jerrycan.glb",
    "sizeMetres": {
-    "width": 0.46,
-    "depth": 0.24,
-    "height": 0.71
+    "width": 0.465,
+    "depth": 0.234,
+    "height": 0.651
    },
    "collision": "box",
    "sound": "metal",
-   "draft": true
+   "triangles": 5724,
+   "textureSize": 1024
   },
   {
    "id": "field-radio",
@@ -143,13 +168,14 @@
    "hp": 115,
    "model": "field-radio.glb",
    "sizeMetres": {
-    "width": 0.56,
-    "depth": 0.375,
-    "height": 1.1
+    "width": 0.572,
+    "depth": 0.34,
+    "height": 0.861
    },
    "collision": "box",
    "sound": "metal",
-   "draft": true
+   "triangles": 7882,
+   "textureSize": 1024
   },
   {
    "id": "parachute-pack",
@@ -158,13 +184,14 @@
    "hp": 100,
    "model": "parachute-pack.glb",
    "sizeMetres": {
-    "width": 0.52,
-    "depth": 0.36,
-    "height": 0.66
+    "width": 0.538,
+    "depth": 0.455,
+    "height": 0.73
    },
    "collision": "box",
    "sound": "fabric",
-   "draft": true
+   "triangles": 7880,
+   "textureSize": 1024
   },
   {
    "id": "tea-urn",
@@ -173,13 +200,14 @@
    "hp": 110,
    "model": "tea-urn.glb",
    "sizeMetres": {
-    "width": 0.48,
-    "depth": 0.58,
-    "height": 0.78
+    "width": 0.557,
+    "depth": 0.555,
+    "height": 0.73
    },
    "collision": "cylinder",
    "sound": "metal",
-   "draft": true
+   "triangles": 7880,
+   "textureSize": 1024
   },
   {
    "id": "pilots-cap",
@@ -188,13 +216,14 @@
    "hp": 55,
    "model": "pilots-cap.glb",
    "sizeMetres": {
-    "width": 0.5,
-    "depth": 0.53,
-    "height": 0.19
+    "width": 0.435,
+    "depth": 0.471,
+    "height": 0.184
    },
    "collision": "cylinder",
    "sound": "fabric",
-   "draft": true
+   "triangles": 4924,
+   "textureSize": 1024
   },
   {
    "id": "thermos-flask",
@@ -203,13 +232,14 @@
    "hp": 60,
    "model": "thermos-flask.glb",
    "sizeMetres": {
-    "width": 0.2,
-    "depth": 0.2,
-    "height": 0.48
+    "width": 0.248,
+    "depth": 0.186,
+    "height": 0.479
    },
    "collision": "cylinder",
    "sound": "metal",
-   "draft": true
+   "triangles": 4924,
+   "textureSize": 1024
   },
   {
    "id": "flying-goggles",
@@ -219,12 +249,13 @@
    "model": "flying-goggles.glb",
    "sizeMetres": {
     "width": 0.44,
-    "depth": 0.13,
-    "height": 0.2
+    "depth": 0.292,
+    "height": 0.206
    },
    "collision": "box",
    "sound": "glass",
-   "draft": true
+   "triangles": 4934,
+   "textureSize": 1024
   },
   {
    "id": "snow-globe",
@@ -233,28 +264,14 @@
    "hp": 50,
    "model": "snow-globe.glb",
    "sizeMetres": {
-    "width": 0.277,
-    "depth": 0.28,
-    "height": 0.369
+    "width": 0.264,
+    "depth": 0.264,
+    "height": 0.337
    },
    "collision": "cylinder",
    "sound": "glass",
-   "draft": true
-  },
-  {
-   "id": "brass-compass",
-   "name": "Brass compass",
-   "tier": 3,
-   "hp": 60,
-   "model": "brass-compass.glb",
-   "sizeMetres": {
-    "width": 0.32,
-    "depth": 0.32,
-    "height": 0.12
-   },
-   "collision": "cylinder",
-   "sound": "metal",
-   "draft": true
+   "triangles": 4936,
+   "textureSize": 1024
   },
   {
    "id": "meal-tray",
@@ -263,13 +280,14 @@
    "hp": 50,
    "model": "meal-tray.glb",
    "sizeMetres": {
-    "width": 0.44,
-    "depth": 0.32,
-    "height": 0.13
+    "width": 0.47,
+    "depth": 0.34,
+    "height": 0.084
    },
    "collision": "box",
    "sound": "ceramic",
-   "draft": true
+   "triangles": 4924,
+   "textureSize": 1024
   },
   {
    "id": "paper-plane",
@@ -278,13 +296,14 @@
    "hp": 50,
    "model": "paper-plane.glb",
    "sizeMetres": {
-    "width": 0.34,
+    "width": 0.362,
     "depth": 0.42,
-    "height": 0.1
+    "height": 0.157
    },
    "collision": "box",
    "sound": "fabric",
-   "draft": true
+   "triangles": 88,
+   "textureSize": 1024
   }
  ]
 }

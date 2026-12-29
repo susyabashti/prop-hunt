@@ -7,7 +7,7 @@ put together from two recordings of the same kind of gun:
 - close: two or three microphones around the shooter at once, for the snap of the powder and the working parts;
 - open: one recorder 15 metres away in a field, where the shot opens up and rolls out.
 
-A shot is then cut in two. `fire` is the bang. What follows is `tail-open` or `tail-inside`, depending on where it goes off.
+A shot is then cut in two. `fire` is the bang. What follows is `tail-open`, `tail-snow` or `tail-inside`, depending on where it goes off.
 Indoors that is a real room: the answer that a shot in a room got, from a recording made there.
 
 The AK-47 is a real AK-47, with an SKS, which fires the same cartridge, in the field. The M4A1-S is a rifle with a silencer
@@ -222,6 +222,41 @@ def tail_open(g, i):
     return out
 
 
+ROLLS = (0.625, 6.873, 10.748, 15.320)      # Where the shots begin in the recording of open country below.
+
+
+@remembered
+def country(k):
+    """How open country answers a shot: no wall anywhere near, only woods and hills far away, for two seconds. The bang itself is left out.
+
+    It was a pistol, so it is played slower, as deep as a rifle. The treble is gone first, as it is over snow."""
+    x = take("freesound", "377789.flac", mono=False)[seconds(ROLLS[k % len(ROLLS)]):][:seconds(3.1)]
+    x = dsp.highpass(dsp.varispeed(x / peak(x), 0.80), 55)
+    t = np.arange(len(x)) / SR
+    return x * (np.clip((t - 0.05) / 0.12, 0, 1) * np.clip((3.6 - t) / 1.8, 0, 1) ** 1.5)[:, None]
+
+
+def tail_snow(g, i):
+    """The rest of the same shot over a snowfield. Snow takes the treble away and there is no wall close by. What rolls on is the land around.
+
+    The first try had this roll cut down to almost nothing, and the shot sounded like a cap going off. A snowfield between mountains
+    is not silent: the slopes and the ice cliffs give the bang back, softly and spread out, never as a second bang."""
+    x = whole(g, i)
+    roll = country(i)
+    n, m = len(x), len(roll)
+    soft = GUNS[g].get("silenced")
+    out = np.zeros((m, 2))
+    out[:min(n, m)] = (dsp.shelf(x, 3200, -4, high=True) * (1 - shares(n, *BANG)) * shares(n, 0.35, 1.3))[:m]
+    level = db(-13 if soft else 0) * GUNS[g].get("roll", 1.0)
+    out += roll * 0.42 * level
+    for side, (at, share) in enumerate(((0.33, 0.30), (0.52, 0.24))):       # The cliffs, first on one side and then on the other.
+        a = seconds(at + 0.05 * (i % 3))
+        late = dsp.lowpass(country(i + 1 + side), 1900, 1)[:m - a, side] * share * level
+        out[a:, side] += late
+        out[a:, 1 - side] += late * 0.45
+    return dsp.lowpass(out, 5000, 1) if soft else out
+
+
 @remembered
 def answer():
     """What a room does to a sound. A shot is so short that a recording of one in a room is that room's echo.
@@ -263,5 +298,6 @@ for _g, _d in GUNS.items():
     _is = dict(group=_g, bus="weapons")
     sound(f"weapons/{_g}/fire", f"{_d['name']}, shot", variants=6, loud=_d["loud"], near=4, far=_d["far"], pitch=0.015, priority=9, **_is)(lambda rng, i, g=_g: fire(g, i))
     sound(f"weapons/{_g}/tail-open", f"{_d['name']}, outdoor echo", variants=4, loud=_d["loud"] - 5, near=6, far=_d["far"], pitch=0.02, priority=6, **_is)(lambda rng, i, g=_g: tail_open(g, i))
+    sound(f"weapons/{_g}/tail-snow", f"{_d['name']}, echo over a snowfield", variants=4, loud=_d["loud"] - 5, near=6, far=_d["far"] * 1.2, pitch=0.02, priority=6, **_is)(lambda rng, i, g=_g: tail_snow(g, i))
     sound(f"weapons/{_g}/tail-inside", f"{_d['name']}, indoor echo", variants=4, loud=_d["loud"] - 4, near=5, far=_d["far"] * 0.7, pitch=0.02, priority=6, **_is)(lambda rng, i, g=_g: tail_inside(g, i))
     sound(f"weapons/{_g}/distant", f"{_d['name']}, from across the map", variants=4, loud=_d["loud"] - 5, near=20, far=_d["far"] * 1.3, pitch=0.02, priority=7, **_is)(lambda rng, i, g=_g: distant(g, i))
