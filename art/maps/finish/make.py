@@ -10,6 +10,7 @@ import tempfile
 from collections import defaultdict
 
 import numpy as np
+from PIL import Image
 from scipy.spatial.transform import Rotation
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -85,13 +86,23 @@ PLAIN = {  # Colour, roughness, metal, and light given off.
     "far:snow": ("#d8e6f4", .9, 0, None), "far:rock": ("#8592a3", 1, 0, None)}
 
 
-def materials(g, sheets, used, wet):
-    """`wet` are the files for the puddles."""
+# Sheets that cover little of a map need half as many points along each side. It saves the game 4 MB of memory for each picture.
+HALF = {"layover": ("fabric", "enamel", "stone", "metal")}
+
+
+def materials(g, sheets, used, wet, half=(), folder=""):
+    """`wet` are the files for the puddles. The sheets in `half` go into `folder` first, at half their size."""
     out = {}
     for name in sorted(used):
         sheet = "foliage" if name == "Grass" else name.split(":")[0]  # The game sways whatever is called Grass.
         if sheet in SHEETS:
             files = [f"{sheets}/{sheet}-{what}.webp" for what in ("colour", "normal", "orm")]
+            if sheet in half:
+                small = [os.path.join(folder, os.path.basename(file)) for file in files]
+                for file, to in zip(files, small):
+                    im = Image.open(file)
+                    im.resize((im.width // 2, im.height // 2), Image.LANCZOS).save(to, quality=92, method=5)
+                files = small
             more = dict(alphaMode="MASK", alphaCutoff=CUTOUTS[sheet], doubleSided=True) if sheet in CUTOUTS else {}
             out[name] = g.material(name, (*TINTS.get(name, (1, 1, 1)), 1), SHINY.get(name, 1), METAL.get(name, 1), files, **more)
         elif name == "puddle":
@@ -147,7 +158,7 @@ def main(name, sheets, out):
     g = Glb()
     with tempfile.TemporaryDirectory() as folder:
         wet = puddles.draw(f.mesh, sheets, f.wet, folder) if f.wet else None
-        made = materials(g, sheets, {m for _, m, _ in groups} | {mat for wheel, *_ in f.mesh.wheels for mat in wheel.parts}, wet)
+        made = materials(g, sheets, {m for _, m, _ in groups} | {mat for wheel, *_ in f.mesh.wheels for mat in wheel.parts}, wet, HALF.get(name, ()), folder)
     count, corners, per = 0, 0, defaultdict(int)
     for (square, mat, loose), pieces in sorted(groups.items(), key=lambda i: (str(i[0][0]), *i[0][1:])):
         p, n, t, uv, slack = joined(pieces)

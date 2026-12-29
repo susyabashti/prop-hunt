@@ -191,7 +191,27 @@ def ground(k, land, ceiling, seed, looks=LOOKS):
     slope = unit_rows(np.stack([map_coordinates(field[..., c], at, order=1, mode="nearest") for c in range(3)], 1) + 1e-12)
     facing = np.abs(slope)
     facing[:, 1] = facing[:, 1] * .7 + np.abs(N[tri].mean(1)[:, 1]) * .3
-    axis = np.where(facing[:, 1] > .62, 1, np.where(facing[:, 0] > facing[:, 2], 0, 2))
+    ways = np.array([(1, 0, 0), (0, 1, 0), (0, 0, 1), (.7071, 0, .7071), (.7071, 0, -.7071)])       # Along x, y and z, and between x and z.
+    flatly = np.abs(slope @ ways.T)
+    flatly[:, 1] = -1
+    axis = np.where(facing[:, 1] > .62, 1, flatly.argmax(1))
+    # Where that would smear it into streaks, as round a corner or in a narrow gorge, the ground close by decides.
+    crossed = np.cross(flat[tri[:, 1]] - flat[tri[:, 0]], flat[tri[:, 2]] - flat[tri[:, 0]])
+    true = np.abs(unit_rows(crossed + 1e-15) @ ways.T)                                     # 1 where a triangle faces that way, 0 where it would be smeared.
+    size = np.linalg.norm(crossed, axis=1)
+    near = crossed
+    for _ in range(4):
+        mean = np.zeros_like(flat)
+        for c in range(3):
+            np.add.at(mean, tri[:, c], near)
+        near = unit_rows(mean[tri].mean(1) + 1e-15) * size[:, None]
+    near = np.abs(unit_rows(near + 1e-15) @ ways.T)
+    axis = np.where(near[np.arange(len(tri)), axis] < .70, near.argmax(1), axis)
+    for _ in range(6):                                                                     # Neighbours agree, or the borders would be ragged.
+        votes = np.zeros((len(flat), len(ways)))
+        for c in range(3):
+            np.add.at(votes, (tri[:, c], axis), size)
+        axis = (votes[tri].sum(1) * (.25 + np.clip(true - .35, 0, .5))).argmax(1)
     square = np.stack([np.floor((flat[tri].mean(1)[:, c] + 60) / 8) for c in (0, 2)], -1).astype(int)
     group = which * 1000000 + axis * 100000 + square[:, 0] * 100 + square[:, 1]
     for g in np.unique(group):
@@ -199,7 +219,7 @@ def ground(k, land, ceiling, seed, looks=LOOKS):
         ids, back = np.unique(mine, return_inverse=True)
         p, ax, mat = flat[ids], g % 1000000 // 100000, looks[letters[g // 1000000]]
         size = metres(mat)
-        u, v = (p[:, 0], p[:, 2]) if ax == 1 else (p[:, 2], -p[:, 1]) if ax == 0 else (p[:, 0], -p[:, 1])
+        u, v = (p[:, 0], p[:, 2]) if ax == 1 else (p @ np.cross(ways[ax], (0, 1, 0)), -p[:, 1])
         k.mesh.put(mat, p, N[ids], np.stack([u, v], 1) / size, back.reshape(-1, 3))
 
 
