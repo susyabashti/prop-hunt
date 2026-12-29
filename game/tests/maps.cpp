@@ -19,7 +19,7 @@ namespace {
 const std::string kSmallMap = R"({"format":1,"id":"harbor","name":"Test yard","bounds":{"lo":[-10,-1,-10],"hi":[10,6,10]},"sunHeading":90,"huntSeconds":240,"sky":{"top":"#0000ff","low":"#ff00ff","haze":"#ff0000"},
  "solids":[{"shape":"box","size":[20,1,20],"at":[0,-1,0],"material":"stone"},
            {"shape":"cylinder","size":[1,2,1],"at":[3,0,0],"turn":[0,0.7071,0,0.7071],"material":"wood","seeThrough":true},
-           {"shape":"hull","size":[2,1,2],"at":[-3,0,0],"material":"metal","corners":[-1,0,-1, 1,0,-1, 0,0,1, 0,1,0]}],
+           {"shape":"hull","size":[2,1,2],"at":[-3,0,0],"material":"metal","corners":"-1 0 -1  1 0 -1  0 0 1  0 1 0"}],
  "lamps":[{"at":[0,2,0],"radius":5,"colour":"#ff8000","strength":2,"flicker":true}],
  "spots":[{"at":[1,0,1],"tiers":[1,3],"yaw":45},{"at":[2,0,1]}],
  "spawns":{"hunters":[{"at":[0,0,0],"yaw":90},{"at":[1,0,0]},{"at":[2,0,0]},{"at":[3,0,0]},{"at":[4,0,0]},{"at":[5,0,0]}],
@@ -72,9 +72,10 @@ void broken_maps_give_a_reason() {
         {"an unknown shape", "\"cylinder\"", "\"cone\"", "cone"},
         {"an unknown material", "\"wood\"", "\"jelly\"", "jelly"},
         {"a turn that also stretches", "0.7071,0,0.7071", "0.9,0,0.9", "not a rotation"},
-        {"a corner that is cut off", "0,1,0]}]", "0,1]}]", "solids[2].corners"},
-        {"too few corners", " 0,0,1, 0,1,0]", " 0,0,1]", "solids[2].corners"},
-        {"a corner outside its size", " 0,1,0]", " 0,3,0]", "solids[2].corners"},
+        {"a corner that is cut off", "  0 1 0\"}]", "  0 1\"}]", "solids[2].corners"},
+        {"too few corners", "  0 0 1  0 1 0\"", "  0 0 1\"", "solids[2].corners"},
+        {"a corner that is no number", "  0 1 0\"", "  0 x 0\"", "solids[2].corners"},
+        {"a corner outside its size", "  0 1 0\"", "  0 3 0\"", "solids[2].corners"},
         {"no corners", "\"corners\"", "\"points\"", "solids[2].corners"},
         {"a colour by name", "\"#ff8000\"", "\"orange\"", "lamps[0].colour"},
         {"a colour with a wrong letter", "\"#ff8000\"", "\"#ff80g0\"", "lamps[0].colour"},
@@ -151,7 +152,7 @@ void the_sun_stays_outside() {
             CHECK(false, "%s", error.c_str());
             continue;
         }
-        const std::vector<RayEntry> tree = make_ray_tree(still_triangles(scene));
+        const LongList<RayEntry> tree = make_ray_tree(still_triangles(scene));
         const auto facing = [&](const TreeHit& hit) {
             const Instance& object = scene.instances[hit.object];
             const GpuMesh& mesh = scene.meshes[object.mesh].gpu;

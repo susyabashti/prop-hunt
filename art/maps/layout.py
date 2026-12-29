@@ -325,7 +325,7 @@ class Layout:
         """What the game loads. Everything about looks is left to the model beside it. `solids` are used instead of the layout's own."""
         keep = ("shape", "size", "at", "turn", "material", "seeThrough", "corners")
         return dict(format=1, id=self.id, name=self.name, bounds=dict(lo=r3(self.lo), hi=r3(self.hi)), sunHeading=self.sun_heading, **(dict(huntSeconds=self.hunt_seconds) if self.hunt_seconds else {}), **(dict(sky=self.sky) if self.sky else {}),
-                    solids=[{k: s[k] for k in keep if k in s and not (k == "turn" and s[k] == [0, 0, 0, 1])} for s in (self.solids if solids is None else solids)],
+                    solids=[{k: s[k] if k != "corners" else " ".join(map(str, s[k])) for k in keep if k in s and not (k == "turn" and s[k] == [0, 0, 0, 1])} for s in (self.solids if solids is None else solids)],
                     **(dict(grounds=[{**{k: v for k, v in g.items() if k != "name"}, "materials": [{k: v for k, v in mm.items() if k != "look"} for mm in g["materials"]]} for g in self.uneven()]) if self.grounds else {}), **(dict(water=self.waters) if self.waters else {}),
                     spots=[{k: s[k] for k in ("at", "tiers", "yaw")} for s in self.spots],
                     spawns=dict(hunters=self.hunters, props=self.props), zones=self.zones, sounds=self.sounds,

@@ -41,7 +41,7 @@ struct Random {
 // The triangles of the finished model. Leaves, nets, loose cloth, glass and what lies outside the map are apart, because
 // nobody expects them to stop a bullet or a body.
 struct Drawn {
-    std::vector<RayEntry> hard, all;
+    LongList<RayEntry> hard, all;
     std::vector<std::string> names;  // The material of each object number.
     SeenSurface surface;             // Where the game puts bullet marks.
 
@@ -50,7 +50,7 @@ struct Drawn {
         if (!model) return false;
         std::vector<float4x4> places;
         Stance::rest(model->nodes).place(model->nodes, places);
-        std::vector<RayTriangle> stiff, both, opaque;
+        LongList<RayTriangle> stiff, both, opaque;
         for (const ModelPart& part : model->parts) {
             const ModelMaterial* m = part.material >= 0 ? &model->materials[size_t(part.material)] : nullptr;
             const std::string name = m ? m->name : "";
@@ -93,7 +93,7 @@ float to_triangle(const RayEntry* t, float3 p) {
 }
 
 // How far the nearest triangle is, or `reach` if there is none that close.
-float nearest_drawn(const std::vector<RayEntry>& tree, float3 p, float reach, uint32_t box = 0) {
+float nearest_drawn(const LongList<RayEntry>& tree, float3 p, float reach, uint32_t box = 0) {
     if (to_box(&tree[box], p) >= reach) return reach;
     const uint32_t first = tree[box].n, triangles = tree[box + 1].n;
     if (!triangles) {

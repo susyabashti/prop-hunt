@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <charconv>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -125,15 +126,22 @@ private:
         out_.rules.solids.push_back(s);
         return true;
     }
-    // Three numbers for each, one after the other.
+    // Three numbers for each, one after the other. They are text, because a list of them takes 44 MB while a map is read.
     bool corners(const Json& j, const std::string& name, StaticSolid& s) {
         constexpr size_t kMostCorners = 128;
-        if (j.size() < 12 || j.size() % 3 || j.size() > kMostCorners * 3) return fail(name + " needs three numbers for each of 4 to " + std::to_string(kMostCorners) + " corners");
+        std::vector<float> n;
+        const char *at = j.text.data(), *end = at + j.text.size();
+        for (bool more = true; more;) {
+            while (at < end && *at == ' ') ++at;
+            double v;
+            const auto [stop, e] = std::from_chars(at, end, v);
+            if ((more = e == std::errc() && abs(v) <= kFurthest)) n.push_back(float(v)), at = stop;
+        }
+        if (at != end || n.size() < 12 || n.size() % 3 || n.size() > kMostCorners * 3) return fail(name + " needs three numbers for each of 4 to " + std::to_string(kMostCorners) + " corners, as text");
         auto all = std::make_shared<std::vector<float3>>();
         const float3 lo = float3(-s.shape.size.x, 0, -s.shape.size.z) * 0.5f, hi = lo + s.shape.size, slack(0.01f);
-        for (size_t i = 0; i < j.size(); i += 3) {
-            float3 p;
-            if (!number(j[i], name, -kFurthest, kFurthest, p.x) || !number(j[i + 1], name, -kFurthest, kFurthest, p.y) || !number(j[i + 2], name, -kFurthest, kFurthest, p.z)) return false;
+        for (size_t i = 0; i < n.size(); i += 3) {
+            const float3 p(n[i], n[i + 1], n[i + 2]);
             if (!inside(p, lo - slack, hi + slack)) return fail(name + " do not fit into the size");
             all->push_back(p);
         }

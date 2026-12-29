@@ -408,8 +408,8 @@ static void things_at_rest_keep_their_shadows() {
 // Where a graphics chip cannot trace rays, the light of a map comes from this.
 static void rays_find_what_is_there() {
     const Scene scene = make_greybox(GreyboxLoad::kNormal);
-    const std::vector<RayTriangle> triangles = still_triangles(scene);
-    const std::vector<RayEntry> tree = make_ray_tree(triangles);
+    const LongList<RayTriangle> triangles = still_triangles(scene);
+    const LongList<RayEntry> tree = make_ray_tree(triangles);
     uint32_t state = 7;
     const auto random = [&] { return float((state = state * 747796405u + 2891336453u) >> 8) / 16777216.f; };
     int met = 0, wrong = 0;
