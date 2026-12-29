@@ -83,7 +83,7 @@ DIM = {"village": {"taproom": 2.3, "cellar": 2.4, "loft": 1.4, "wash": 1.8, "bak
        "kitchen": {"room": 0.2, "east": 0.2, "floor": 0.4, "south": 0.6, "worktop": .8, "window": .7, "sink": .8, "fridge": 0.6, "fridge front": 0.2, "shelf in the fridge": 0.6, "freezer": 0.6, "door": 0.4, "cooker": 0.4, "oven": 0.8, "hotplates": 0.0,
                    "under the sink": 1.2, "pans": 1.2, "behind": 1.4, "hollow wall": 1.4, "nest": 1.2, "back stairs": 1.4, "larder": 1.0, "middle shelf": 1.0, "top shelf": 1.0, "table": 0.4, "long shelf": 0.4, "table front": 0.4, "calendar": 0.2, "board": 0.2, "tunnel": 0.4, "slippers": 0.4},
        "gulch": {"saloon": 2.0, "bank": 2.0, "sheriff": 2.0, "in the mine": 2.8, "tunnel": 2.8, "saloon cellar": 2.6, "hotel room": 1.8, "general store": 2.0, "barn": 1.8, "barber": 1.8, "undertaker": 2.0, "grocer": 2.0, "assay": 2.0, "dark house": 2.4, "lobby": 2.0, "loft": 2.0, "stable loft": 2.0, "in the stable": 1.8, "upstairs": 1.8},
-       "layover": {"ice cave": .8, "passage": 2.0, "grotto": 2.2, "shelter": 2.4, "cabin": 1.6, "torn side": 1.0, "cockpit": 1.4, "lounge": 1.8, "galley": 1.8, "hold bar": 2.4, "luggage": 2.0, "tunnel": 2.4, "station cellar": 2.6, "station room": 2.0, "back room": 2.0, "loft": 1.8}}
+       "layover": {"ice cave": .8, "passage": 2.0, "grotto": 2.2, "shelter": 1.0, "cabin": 1.6, "torn side": 1.0, "cockpit": 1.4, "lounge": 1.8, "galley": 1.8, "hold bar": 2.4, "luggage": 2.0, "tunnel": 1.6, "station cellar": 2.2, "station room": 2.0, "back room": 2.0, "loft": 1.8}}
 
 SKIES = {"gulch": ([(0, "#ffc79a", 1.25), (.9, "#4668b0", 1), (.07, "#fbb39a", 1.15), (.18, "#e79aa8", 1.05), (.42, "#8f8fcb", 1)], "#ffc9c0")}  # The old town stood under a pink evening.
 

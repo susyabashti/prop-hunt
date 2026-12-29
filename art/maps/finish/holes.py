@@ -60,7 +60,7 @@ def holes(layout, mesh):
             d.polygon([dot(x, z) for x, _, z in tri], fill=1)
         return np.array(im)
     for y, rects in sorted(floors.items()):
-        solid = picture([(lo, hi) for (lo, hi), s in boxes if lo[1] <= y + .02 and hi[1] > y + .02 and s.get("part") in (None, "step", "tower", "dovecote", "buttress", "fence", "false front", "cell wall", "landing")])
+        solid = picture([(lo, hi) for (lo, hi), s in boxes if lo[1] <= y + .02 and hi[1] > y + .02 and s.get("part") in (None, "step", "tower", "dovecote", "buttress", "fence", "false front", "cell wall", "landing", "hull", "door frame", "bulkhead", "nose side")])
         there = picture(triangles=corners[(high > y - BELOW) & (low < y + ABOVE)])
         gone = ndimage.binary_opening(picture(rects) & ~solid & ~there, iterations=1)
         # Only what can be seen from where players and objects are.
@@ -113,6 +113,9 @@ def unseen_sides(layout, mesh, seed=1):
                 eye = stand + (rng.uniform(-2, 2), height, rng.uniform(-2, 2))
                 if ((lo < eye + .08) & (hi > eye - .08)).all(1).any() or crossed(stand, eye - stand + 1e-9).min() < 1:
                     continue  # Inside something, or behind a wall.
+                off = Vector(eye - stand)
+                if layout.grounds and drawn.ray_cast(Vector(stand), off.normalized(), off.length + .08)[0] is not None:
+                    continue  # Below uneven ground, which is no solid.
                 for _ in range(LINES):
                     turn, down = rng.uniform(0, 2 * math.pi), rng.uniform(-1, -.1)
                     flat = math.sqrt(1 - down * down)

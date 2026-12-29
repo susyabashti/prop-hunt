@@ -74,7 +74,7 @@ def split(flat, N, tri, score):
     return flat, N, tri, which
 
 
-def ground(k, land, ceiling, seed):
+def ground(k, land, ceiling, seed, looks=LOOKS):
     cover = land.cover
     letters = [c for c in LOOKS if (cover == c).any()]
     there = cover != " "
@@ -136,6 +136,7 @@ def ground(k, land, ceiling, seed):
     # Snow lies where it is flat enough, and the wind has plastered it onto parts of the rock. Elsewhere the rock is bare.
     if not ceiling and "s" in letters and "r" in letters:
         plaster = np.clip(lumps(flat * (1, 1.5, 1), 3.4, seed + 41, 3) - .30, 0, .5) * 1.3
+        plaster += np.clip(flat[:, 1] - 3.5, 0, 2.5) * .10 * (1 + np.clip(lumps(flat * (1, 2.2, 1), 5.5, seed + 43, 3), -1, 1))  # More of it high up.
         lying = N[:, 1] + .09 * lumps(flat, .7, seed + 40, 3) + plaster - .70
         S, B = letters.index("s"), letters.index("r")
         rocky = w[..., B].reshape(-1) > 0                                                  # Only where the layout has rock at all.
@@ -146,19 +147,23 @@ def ground(k, land, ceiling, seed):
     if ceiling:
         N, tri = -N, tri[:, ::-1]
     # The picture lies on along the way the whole slope faces, not each bump of it. So it breaks in few places.
-    soft = gaussian_filter(land.y, 2.2 if not ceiling else 1.2, mode="nearest")
-    dz, dx = np.gradient(soft, land.cell)
-    mid = flat[tri].mean(1)
-    at = [(mid[:, 2] - land.lo[1]) / land.cell, (mid[:, 0] - land.lo[0]) / land.cell]
-    slope = np.stack([map_coordinates(dx, at, order=1, mode="nearest"), map_coordinates(dz, at, order=1, mode="nearest")], 1)
-    facing = np.abs(np.stack([slope[:, 0], N[tri].mean(1)[:, 1], slope[:, 1]], 1))
+    mid, wide = flat[tri].mean(1), .75
+    low = mid.min(0) - 3 * wide
+    cell = np.floor((mid - low) / wide).astype(int)
+    field = np.zeros((*(cell.max(0) + 4), 3))
+    np.add.at(field, tuple(cell.T), np.cross(flat[tri[:, 1]] - flat[tri[:, 0]], flat[tri[:, 2]] - flat[tri[:, 0]]))
+    field = np.stack([gaussian_filter(field[..., c], 1.7) for c in range(3)], -1)
+    at = ((mid - low) / wide - .5).T
+    slope = unit_rows(np.stack([map_coordinates(field[..., c], at, order=1, mode="nearest") for c in range(3)], 1) + 1e-12)
+    facing = np.abs(slope)
+    facing[:, 1] = facing[:, 1] * .7 + np.abs(N[tri].mean(1)[:, 1]) * .3
     axis = np.where(facing[:, 1] > .62, 1, np.where(facing[:, 0] > facing[:, 2], 0, 2))
     square = np.stack([np.floor((flat[tri].mean(1)[:, c] + 60) / 8) for c in (0, 2)], -1).astype(int)
     group = which * 1000000 + axis * 100000 + square[:, 0] * 100 + square[:, 1]
     for g in np.unique(group):
         mine = tri[group == g]
         ids, back = np.unique(mine, return_inverse=True)
-        p, ax, mat = flat[ids], g % 1000000 // 100000, LOOKS[letters[g // 1000000]]
+        p, ax, mat = flat[ids], g % 1000000 // 100000, looks[letters[g // 1000000]]
         size = metres(mat)
         u, v = (p[:, 0], p[:, 2]) if ax == 1 else (p[:, 2], -p[:, 1]) if ax == 0 else (p[:, 0], -p[:, 1])
         k.mesh.put(mat, p, N[ids], np.stack([u, v], 1) / size, back.reshape(-1, 3))
@@ -167,7 +172,8 @@ def ground(k, land, ceiling, seed):
 def lands(f):
     k = f.maker("land")
     for i, (name, land, ceiling) in enumerate(f.layout.grounds):
-        ground(k, land, ceiling, 11 + i * 50)
+        looks = {**LOOKS, "s": "snowblock:tunnel"} if ceiling and name.startswith("shelter") else LOOKS       # Built of blocks.
+        ground(k, land, ceiling, 11 + i * 50, looks)
 
 
 # ---------------------------------------------------------------- pieces of ice, rock and snow

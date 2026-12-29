@@ -376,7 +376,7 @@ def station(m):
 
     m.floor, m.area = "upper", "Observer's loft"
     m.slab((x0, z0, x1, z1), UP - SLAB, UP, [STATION_UP], look="wood:floor")
-    m.place("Observer's loft", (-18, UP, 13.0), "Bunks, a telescope and the door to the deck.", loud=True)
+    m.place("Observer's loft", (-18, UP, 13.0), "A box bed, a desk full of weather and the door to the deck.", loud=True)
     m.wall_x(x0, x1, z0, z0 + T, UP, TOP, [O(-16.2, 1.4, 0, 2.1), O(-20.6, 1.4, .85, 2.0, "window")], look)
     m.wall_x(x0, x1, z1 - T, z1, UP, TOP, [O(-16.0, 1.2, .85, 2.0, "window")], look)
     m.wall_z(z0 + T, z1 - T, x0, x0 + T, UP, TOP, [O(12.6, 1.4, .85, 2.0, "window")], look)

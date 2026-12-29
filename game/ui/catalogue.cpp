@@ -18,6 +18,7 @@ const NamedPicture kPictures[] = {           // The first is in slot 1. The maps
     {"map-harbor-tavern.jpg", 1600, 1000},
     {"map-rats-kitchen.jpg", 1600, 1000},
     {"map-redrock-gulch.jpg", 1600, 1000},
+    {"map-frozen-layover.jpg", 1600, 1000},
     {"weapon-mp5.webp", 1761, 699},
     {"weapon-m4a1-s.webp", 1768, 538},
     {"weapon-ak-47.webp", 1758, 495},

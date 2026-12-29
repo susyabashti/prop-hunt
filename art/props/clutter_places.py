@@ -115,6 +115,15 @@ GROUPS = {
         (-20.0, -3, 2.0, 1.2, "cork*4 tin-mug*1"), (-18.0, -3, 13.6, 1.4, "gold-coin*2 pebble*2"), (-8.6, -3, 18.0, 1.2, "gold-coin*5 gold-coin^4"), (-2.0, -3, 9.6, 1.2, "pebble*3"),
         (9.4, -3, -1.6, 1.2, "cork*2 lemon*1"), (14.0, -3, -16.6, 1.6, "pebble*5 tin-mug*1"), (17.8, -3, -18.0, 1.2, "pebble*3 gold-coin*1"),
     ],
+    "layover": [
+        # the cabin and the lounge: what rolled out of pockets on the way down
+        (.7, 1.2, -5.0, 1.0, "button*2 pencil*1"), (0, 1.2, -9.2, .9, "tin-mug*1 gold-coin*2"), (.6, 1.2, .8, 1.0, "marble*3 pencil*1"), (0, 1.2, 7.6, 1.0, "gold-coin*2 button*2"), (0, 1.2, 13.0, 1.1, "tin-mug*2 toy-block*2"),
+        # the bar and the luggage below
+        (0, -1.5, 8.6, 1.1, "cork*5 clay-cup*2"), (.4, -1.5, 6.6, .9, "cork*2 gold-coin*2"), (0, -1.5, -6.4, 1.2, "button*3 marble*2 pencil*1"), (.2, -1.5, -.6, .9, "toy-block*2 button*1"),
+        # the station: pencils everywhere, and tea
+        (-17.0, .2, 11.2, 1.1, "pencil*3 tin-mug*1"), (-19.0, .2, 15.8, 1.0, "tin-mug*2 lemon*1"), (-15.0, .2, 14.8, 1.0, "wood-shaving*4 pencil*1"), (-21.4, 3.4, 13.4, 1.1, "button*3 tin-mug*1"), (-15.6, 3.4, 10.4, 1.0, "pencil*3 gold-coin*1"),
+        (-16.2, -2.8, 14.2, 1.3, "apple*3 pebble*4"), (-20.8, -2.8, 14.4, 1.2, "pebble*5 wood-shaving*2"),
+    ],
 }
 
 

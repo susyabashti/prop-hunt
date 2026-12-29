@@ -12,7 +12,7 @@ import town
 from airliner import framed, printed, seat
 from builder import CORNER, FACE, _middle, bounds_any, boxed_in
 from glacier_land import cap, icicles, lumps, snow_heap, snow_strip
-from house import Corners, bunting, hanging_shade, post, turned, wall_shade, wooden_rail
+from house import Corners, bunting, hanging_shade, post, rug, turned, wall_shade, wooden_rail
 from layover import CELLAR, CELLAR_DOWN, FL, HOLD, SLAB, STATION, STATION_UP, TOP, UP, T, river
 from mesh import metres, rot_x, rot_y, rot_z
 from pier import clad
@@ -23,7 +23,7 @@ INSIDE = (X0 + T, Z0 + T, X1 - T, Z1 - T)
 CEILING = UP - SLAB
 CELLAR_ROOM = (X0 + .4, 12.0, X1 - .3, Z1 - .3)
 TRIM, SHUTTER = "white", "cherry"
-ROOMS = [(*INSIDE, FL, CEILING, "barnwood:floor"), (*INSIDE, UP, TOP, "barnwood:floor"), (*CELLAR_ROOM, CELLAR, -SLAB, "gneiss:cellar"), (-13.9, 13.3, -13.4, 15.3, CELLAR, -SLAB, "gneiss:cellar"),
+ROOMS = [(*INSIDE, FL, CEILING, "barnwood:floor"), (*INSIDE, UP, TOP, "barnwood:floor"), (*CELLAR_ROOM, CELLAR, -SLAB, "barnwood:floor"), (-13.9, 13.3, -13.4, 15.3, CELLAR, -SLAB, "barnwood:floor"),
          (-13.4, 13.3, .95, 15.3, CELLAR, -SLAB, "trodden:tunnel"), (-.95, 12.4, .95, 14.0, CELLAR, -.1, "trodden:tunnel"), (-.95, 11.2, .95, 12.4, CELLAR, .35, "trodden:tunnel")]
 WELL = (*CELLAR_DOWN, CELLAR, FL, "")                                       # The stairs down, through the floor.
 NOT_WALLS = {"deck", "rail", "post", "canopy", "tent wall", "fire", "snow wall", "mast", "generator", "shelves", "coal", "instrument bench", "map table", "stove", "panel", "bunks", "desk", "instrument screen"}
@@ -40,12 +40,14 @@ def look(s, axis, sign, p):
     if part == "under ramp":
         return "snowblock:tunnel" if axis != 1 else None
     if part == "cellar rock":
-        return "gneiss:cellar" if room else None
+        return ("barnwood:floor" if sign > 0 else "barnwood:tar") if room and axis == 1 else "masonry" if room else None
     if part == "tunnel":
         return ("trodden:tunnel" if axis == 1 and sign > 0 else "snowblock:tunnel") if room else None
     if axis == 1:
         if sign > 0:
-            return "barnwood:floor" if room else None
+            if room or X0 < p[0] < X1 and Z0 < p[2] < Z1 and abs(p[1] - UP) < .15:                # Also in the doorways.
+                return "barnwood:floor"
+            return None
         return "barnwood:pale" if room else "barnwood:tar"
     if kind == "timber:pale":
         return "barnwood:pale"
@@ -153,7 +155,7 @@ def roof(f):
                 for q in (-1, 1):
                     k.beam((s * (e - .03), -.10, q * (half + .08)), (s * (e - .03), rise - .02, 0), .05, .22, TRIM, .012)
                 with k.placed((g, rise * .40, 0), 90 * s):
-                    k.lathe([(0, 0), (.30, 0)], "pane", (0, 0, .012), 20, rot_x(90))
+                    k.lathe([(.30, 0), (0, 0)], "pane", (0, 0, .012), 20, rot_x(90))
                     a = np.linspace(0, TAU, 21)
                     k.tube(np.stack([np.cos(a) * .32, np.sin(a) * .32, 0 * a + .02], 1), .04, TRIM, 6)
                     k.beam((-.3, 0, .02), (.3, 0, .02), .03, .03, TRIM, .005)
@@ -161,7 +163,7 @@ def roof(f):
     k = f.maker("on the roof")
     with k.placed((-14.4, TOP, 11.2)):                                                  # The stove's pipe, with a hat.
         k.lathe([(.13, 0), (.13, 3.5), (.15, 3.52), (.15, 3.58), (.13, 3.6), (.13, 3.72)], "iron", sides=14)
-        k.lathe([(0, 3.98), (.26, 3.84), (.27, 3.80), (0, 3.86)], "iron", sides=14)
+        k.lathe([(0, 3.86), (.27, 3.80), (.26, 3.84), (0, 3.98)], "iron", sides=14)
         for a in (0, 120, 240):
             k.beam((math.cos(math.radians(a)) * .12, 3.66, math.sin(math.radians(a)) * .12), (math.cos(math.radians(a)) * .16, 3.86, math.sin(math.radians(a)) * .16), .02, .02, "iron", .003)
         cap(k, .44, .44, 3.86, .12)
@@ -172,14 +174,14 @@ def roof(f):
             for a in range(4):
                 with k.placed((0, 0, 0), a * 90):
                     k.tube([(0, 0, 0), (.30, 0, 0)], .010, "iron", 5)
-                    k.lathe([(0, .07), (.05, .055), (.075, 0), (.068, 0), (.045, .045), (0, .058)], "cherry", (.33, 0, 0), 12, rot_x(90))
+                    k.lathe([(0, .058), (.045, .045), (.068, 0), (.075, 0), (.05, .055), (0, .07)], "cherry", (.33, 0, 0), 12, rot_x(90))
     with k.placed((-18.6, top - .1, 13.75)):
         k.tube([(0, -.2, 0), (0, 1.3, 0)], .024, "iron", 8, caps=True)
         with k.placed((0, 1.15, 0), 35):
             k.tube([(-.45, 0, 0), (.48, 0, 0)], .014, "iron", 6)
             k.face([(-.45, .02, 0), (-.72, .17, 0), (-.66, 0, 0), (-.72, -.17, 0), (-.45, -.02, 0)], "sun")
             k.face([(-.45, -.02, 0), (-.72, -.17, 0), (-.66, 0, 0), (-.72, .17, 0), (-.45, .02, 0)], "sun")
-            k.lathe([(0, .13), (.045, 0), (0, -.01)], "sun", (.46, 0, 0), 8, rot_z(-90))
+            k.lathe([(0, -.01), (.045, 0), (0, .13)], "sun", (.46, 0, 0), 8, rot_z(-90))
 
 
 def timbers(f):
@@ -277,7 +279,7 @@ def rolls(k, w, h, d):
         for x in np.arange(-w / 2 + r + .02, w / 2 - r, r * 2.06):
             if k.r.random() < .9:
                 long = d * k.r.uniform(.78, .95)
-                k.lathe([(0, long), (.018, long), (.02, long - .01), (r * .9, long - .004), (r * .96, long - .02), (r * .96, 0)], ("linen", "paper", "linen", "dial")[k.r.integers(0, 4)], (x, y - .006, -d / 2), 9, rot_x(90))
+                k.lathe([(r * .96, 0), (r * .96, long - .02), (r * .9, long - .004), (.02, long - .01), (.018, long), (0, long)], ("linen", "paper", "linen", "dial")[k.r.integers(0, 4)], (x, y - .006, -d / 2), 9, rot_x(90))
         y += r * 1.95
 
 
@@ -403,7 +405,7 @@ def desk(k, w, h, d, s):
     with k.placed((w * .30, h, -.20)):                                                  # A lamp to read by, and pens.
         k.lathe([(0, 0), (.075, 0), (.07, .015), (.012, .025), (.012, .26)], "brass", sides=14)
         k.lathe([(.13, .24), (.055, .36), (.02, .37)], "enamel:leaf", sides=16)
-        k.lathe([(0, .25), (.10, .25)], "glow", sides=14, turn=np.diag([1, 1, -1.]))
+        k.lathe([(0, .25), (.10, .25)], "glow", sides=14)
 
 
 def panel(k, w, h, d, s):
@@ -476,8 +478,8 @@ def fire(k, w, h, d, s):
     for i in range(11):
         a = TAU * i / 11
         lump(k, (math.cos(a) * (r - .12), h - .36, math.sin(a) * (r - .12)), (.19, .30 + k.r.uniform(-.03, .06), .17), "gneiss", i, 9, 6, .16, .6)
-    k.lathe([(0, .02), (r - .15, .0), (r - .12, -.08)], "soot", (0, h - .20, 0), 18)
-    k.lathe([(0, .055), (r * .45, .02), (r * .55, -.02)], "ember", (0, h - .20, 0), 14, wobble=.2)
+    k.lathe([(r - .12, -.08), (r - .15, .0), (0, .02)], "soot", (0, h - .20, 0), 18)
+    k.lathe([(r * .55, -.02), (r * .45, .02), (0, .055)], "ember", (0, h - .20, 0), 14, wobble=.2)
     for i in range(6):
         a = TAU * i / 6 + .3
         k.beam((math.cos(a) * r * .72, h - .14, math.sin(a) * r * .72), (math.cos(a) * .05, h + .26, math.sin(a) * .05), .09, .09, "soot" if i % 2 else "bark", .03)
@@ -519,7 +521,7 @@ def generator(k, w, h, d, s):
             with k.placed((a * .28, h * .48, b / 2 - .05)):
                 k.block((.30, .40, .03), (0, 0, .006), "black", .010, skip="-z")
                 for q in (-.09, .09):
-                    k.lathe([(0, 0), (.058, 0)], "dial", (0, q, .024), 16, rot_x(90))
+                    k.lathe([(.058, 0), (0, 0)], "dial", (0, q, .024), 16, rot_x(90))
                     k.lathe([(.058, 0), (.07, .004), (.07, .014), (.06, .016)], "brass", (0, q, .018), 16, rot_x(90))
                     k.beam((0, q, .026), (.03, q + .03, .026), .006, .003, "red", .001)
     k.lathe([(0, -w * .36), (.13, -w * .35), (.15, -w * .32), (.15, w * .32), (.13, w * .35), (0, w * .36)], "enamel:sun", (0, h - .14, -.08), 18, rot_z(90) @ np.diag([1, 1, 1.]))
@@ -550,7 +552,7 @@ def mast(f):
     k.tube([top - (0, .3, 0), top + (0, 2.2, 0)], .035, "white", 8, caps=True)
     for y in (.5, 1.1, 1.7):
         k.tube([top + (-.55 + y * .15, y, 0), top + (.55 - y * .15, y, 0)], .014, "iron", 6, caps=True)
-    k.lathe([(0, .26), (.07, .24), (.095, .16), (.095, .03), (.06, 0), (0, 0)], "glow:red", top + (0, 2.2, 0), 14)
+    k.lathe([(0, 0), (.06, 0), (.095, .03), (.095, .16), (.07, .24), (0, .26)], "glow:red", top + (0, 2.2, 0), 14)
     k.lathe([(.11, 0), (.12, .02), (.11, .04), (0, .04)], "iron", top + (0, 2.17, 0), 12)
     ground = f.layout.land.at
     for a in (100, 215, 335):
@@ -607,6 +609,8 @@ def dressing(f):
         framed(k, "route", 1.5, .65, "hewn")
     with at(-13.81, UP + 1.55, 12.0, 270):
         framed(k, "roll", 1.3, .28, "hewn")
+    rug(f.maker("rug"), (-16.6, UP, 13.9), 2.6, 1.9, "cherry")
+    rug(f.maker("rug below"), (-21.4, FL, 11.3), 1.9, 2.3, "teal")
     k = f.maker("drifts")
     # Snow the wind has pushed against the walls, but not in front of a door.
     for a, b in (((X0 - .02, 0, Z0 - .06), (-17.0, 0, Z0 - .06)), ((-15.0, 0, Z0 - .06), (X1, 0, Z0 - .06)), ((X0 - .06, 0, Z0), (X0 - .06, 0, Z1)), ((-22.2, 0, Z1 + .06), (X1, 0, Z1 + .06)), ((X1 + .06, 0, 16.1), (X1 + .06, 0, Z1))):

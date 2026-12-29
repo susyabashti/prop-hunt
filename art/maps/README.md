@@ -105,3 +105,21 @@ python3 art/maps/finish/town_sheets.py SHEETS                     # painted boar
 | `town.py` | The colours of every house, doors, boardwalks, roofs, furniture, rocks, and the desert around the town |
 | `town_rooms.py` | What hangs on walls and beams, the shelves, the telegraph line and the birds |
 | `town_sheets.py` | The surfaces, and every sign and poster. The words are ours, the fonts are in `art/maps/fonts` |
+
+## Frozen Layover
+
+`layover.py` is an original map: an airliner that lies across a frozen river. New in it is uneven ground (`terrain.py`), with
+caves below it that have a ground and a ceiling of their own.
+
+```sh
+python3 art/maps/finish/glacier_sheets.py SHEETS                   # snow, ice, rock, the plane's metal, seats: about a minute, without Blender
+python3 art/maps/finish/glacier_prints.py SHEETS                   # everything the airline and the station have printed: seconds
+```
+
+| File in `finish/` | Holds |
+| --- | --- |
+| `glacier.py` | Puts the parts together and names what covers each surface |
+| `glacier_land.py` | Snow, rock and ice over the uneven ground, caves, the waterfall, firs and the mountains. The model follows the ground people walk on, and gets rough only where nobody can stand |
+| `airliner.py` | The plane inside and out: round skin over the flat solids, engines, wings, seats, cockpit, bar |
+| `observatory.py` | The weather station, its cellar, the snow tunnel, the camp and the radio mast |
+| `glacier_sheets.py`, `glacier_prints.py` | The surfaces, and the pictures of Halfway Airways. Name, emblem and words are ours |
