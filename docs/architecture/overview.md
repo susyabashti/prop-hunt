@@ -184,6 +184,9 @@ pictures take 40 MB, and those of a weapon 16 to 67 MB.
   but no more than a shot for players who chose "Soften flashes".
 - **Bullet marks are as large as real ones.** `game/play/effects.cpp` knows how wide each gun's bullet is, and how far
   each material breaks away around it. Blades and the mallet leave no hole.
+- **Bullet marks lie on what is drawn.** What is solid follows the art within a few centimetres, and a mark behind the
+  surface could not be seen. So `game/play/seen_surface.h` keeps the map's triangles, about 50 MB, and moves each mark
+  along the shot to the surface that the shooter sees. Who hits what is still decided by the solids alone.
 - **The graphics settings start from the approved look.** Quality High, all pixels and no motion blur give exactly the
   picture that was approved. With HDR on a display that can go brighter, only light more than about four times as
   strong as white gets brighter, such as the sun, lamps and sparks.
