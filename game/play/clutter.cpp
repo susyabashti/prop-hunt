@@ -243,8 +243,9 @@ struct Clutter::World : JPH::ContactListener {
         system.SetGravity({0, -9.8f, 0});
         system.SetContactListener(this);
         JPH::BodyInterface& bodies = system.GetBodyInterfaceNoLock();
+        uint64_t number = 0;  // As in Solids, which has the same shapes.
         for (const StaticSolid& s : map) {
-            JPH::BodyCreationSettings b(build_part(s, 0), centre(s.pose, s.shape.size.y), to_jolt(s.pose.turn), JPH::EMotionType::Static, s.material == Material::kWater ? kWater : kMap);
+            JPH::BodyCreationSettings b(build_part(s, number++), centre(s.pose, s.shape.size.y), to_jolt(s.pose.turn), JPH::EMotionType::Static, s.material == Material::kWater ? kWater : kMap);
             b.mFriction = 0.7f;
             b.mUserData = JPH::uint64(s.material);
             if (s.material == Material::kWater) waters.push_back(s);

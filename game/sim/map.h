@@ -1,5 +1,6 @@
 // What the rules need to know about a map. Nothing here is about looks.
 #pragma once
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -30,6 +31,7 @@ struct Map {
     std::vector<Spawn> hunter_spawns, prop_spawns;
     float3 lo, hi;             // Everything happens inside this box.
     float hunt_seconds = 0;    // For a map that needs more time than others. 0 leaves it to the rules.
+    std::shared_ptr<const void> original;  // What load_map() read. While somebody has it, all who load this map share its hulls.
 };
 
 // Solids that hide whatever is behind them, by index: big boxes that cannot be seen through.

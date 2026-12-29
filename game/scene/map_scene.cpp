@@ -66,7 +66,7 @@ Instance empty_place() {
 void add_plain_solids(const Map& map, Scene& scene) {
     for (const StaticSolid& s : map.solids) {
         const float3 up = rotate(s.pose.turn, {0, 1, 0});
-        if (up.y < 0.999f || s.corners || s.ground) continue;
+        if (up.y < 0.999f || s.hull || s.ground) continue;
         const float3 x = rotate(s.pose.turn, {s.shape.size.x * 0.5f, 0, 0}), z = rotate(s.pose.turn, {0, 0, s.shape.size.z * 0.5f});
         const float3 half(std::fabs(x.x) + std::fabs(z.x), 0, std::fabs(x.z) + std::fabs(z.z));
         scene.solids.push_back({s.pose.position - half, s.pose.position + half + float3(0, s.shape.size.y, 0)});
@@ -181,7 +181,7 @@ bool make_plain_scene(const MapFile& map, Scene& scene, std::string& error) {
         Instance i;
         i.material = first + uint32_t(s.material);
         i.transform = to_matrix(s.pose.turn, s.pose.position);
-        if (s.shape.kind == SolidShape::Kind::kBox || s.corners) {
+        if (s.shape.kind == SolidShape::Kind::kBox || s.hull) {
             i.mesh = build.rounded_box(size, min(0.04f, min(size.x, min(size.y, size.z)) * 0.3f), 2);
             i.transform = i.transform * translation({0, size.y * 0.5f, 0});
         } else if (s.ground) {
@@ -199,8 +199,8 @@ bool make_plain_scene(const MapFile& map, Scene& scene, std::string& error) {
 }
 
 // Reads them all at the same time.
-bool load_all(const std::vector<std::string>& files, std::vector<std::shared_ptr<const Model>>& models, std::string& error) {
-    using Loaded = std::pair<std::shared_ptr<const Model>, std::string>;
+bool load_all(const std::vector<std::string>& files, std::vector<std::shared_ptr<Model>>& models, std::string& error) {
+    using Loaded = std::pair<std::shared_ptr<Model>, std::string>;
     std::vector<std::future<Loaded>> all;
     for (const std::string& path : files)
         all.push_back(std::async(std::launch::async, [&path] {
@@ -270,8 +270,10 @@ void turn_wheels(Scene& scene, double seconds) {
 bool load_map_scene(const std::string& content, const MapFile& map, Scene& scene, std::string& error) {
     const std::string path = content + "/maps/" + map_folder(map.rules.id) + "/map.glb";
     if (!std::filesystem::exists(path)) return make_plain_scene(map, scene, error);
-    auto shapes = load_model(path, error);
-    return shapes && make_map_scene(map, shapes, scene, error);
+    const auto shapes = load_model(path, error);
+    if (!shapes || !make_map_scene(map, shapes, scene, error)) return false;
+    shapes->forget_triangles();
+    return true;
 }
 
 bool load_map_piece(const std::string& content, const MapFile& map, const MapPiece& piece, Scene& scene, std::string& error) {
@@ -293,6 +295,7 @@ bool load_map_piece(const std::string& content, const MapFile& map, const MapPie
         return false;
     });
     if (!shapes || !make_map_scene(map, shapes, scene, error)) return false;
+    shapes->forget_triangles();
     scene.bounds = {max(scene.bounds.lo, piece.lit.lo), min(scene.bounds.hi, piece.lit.hi)};
     std::erase_if(scene.lights, [&](const GpuLight& l) {
         const float3 at = l.position_radius.xyz();
@@ -310,7 +313,7 @@ bool PropsOnShow::load(const std::string& content, MapId map, int most, Scene& s
     parts_ = 0;
     std::vector<std::string> files;
     for (int form : forms_of(map)) files.push_back(content + "/props/" + map_folder(map) + "/" + form_table()[size_t(form)].id + ".glb");
-    std::vector<std::shared_ptr<const Model>> models;
+    std::vector<std::shared_ptr<Model>> models;
     if (!load_all(files, models, error)) return false;
     size_t next = 0;
     for (int form : forms_of(map)) {
@@ -323,6 +326,7 @@ bool PropsOnShow::load(const std::string& content, MapId map, int most, Scene& s
             forms_[size_t(form)].push_back({meshes.of(part), meshes.material_of(part), m && m->glass, m && m->cutout, places[size_t(part.node)]});
         }
         parts_ = std::max(parts_, model->parts.size());
+        model->forget_triangles();
     }
     first_instance_ = scene.instances.size();
     shown_.assign(size_t(most), -1);
@@ -356,7 +360,7 @@ void PropsOnShow::show(Scene& scene, int slot, int form, const Pose& pose, float
 bool ThingsOnShow::load(const std::vector<std::string>& files, const std::vector<int>& which, Scene& scene, std::string& error) {
     things_.clear();
     if (which.empty()) return true;
-    std::vector<std::shared_ptr<const Model>> models;
+    std::vector<std::shared_ptr<Model>> models;
     if (!load_all(files, models, error)) return false;
     // Kind by kind, so that the same shapes follow each other. Those are drawn together.
     things_.resize(which.size());
@@ -380,6 +384,7 @@ bool ThingsOnShow::load(const std::vector<std::string>& files, const std::vector
                 things_[t].parts.push_back(places[size_t(part.node)]);
             }
         }
+        models[kind]->forget_triangles();
     }
     return true;
 }

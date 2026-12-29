@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "anim/clip.h"
+#include "core/pages.h"
 #include "render/gpu_types.h"
 #include "scene/scene.h"
 
@@ -76,8 +77,8 @@ struct Kickback {
 };
 
 struct Model {
-    std::vector<GpuVertex> vertices;
-    std::vector<uint32_t> indices;
+    LongList<GpuVertex> vertices;
+    LongList<uint32_t> indices;
     std::vector<GpuInfluence> influences;  // One for each vertex, or empty when no part has a skeleton.
     std::vector<GpuMorph> morphs;
     std::vector<uint8_t> zones;            // For weapons: which area of the paint rules each vertex is in. Empty when the file does not say.
@@ -94,6 +95,7 @@ struct Model {
 
     int find_node(std::string_view name) const;          // -1 when there is none.
     const Clip* find_clip(std::string_view name) const;  // Null when there is none.
+    void forget_triangles();                             // Once a scene has them, and nobody will look at them here again.
 };
 
 // Reads a whole .glb file. Its pictures stay where they are in `file`. On failure returns false, and `error` says what is
@@ -101,6 +103,6 @@ struct Model {
 bool load_glb(const SharedBytes& file, Model& out, std::string& error);
 // The same from disk, with simpler versions of every part added. Null on failure. With `keeps` it is only those parts:
 // see piece_of() in assets/join.h.
-std::shared_ptr<const Model> load_model(const std::string& path, std::string& error, const std::function<bool(const Model& whole, const ModelPart& part)>& keeps = {});
+std::shared_ptr<Model> load_model(const std::string& path, std::string& error, const std::function<bool(const Model& whole, const ModelPart& part)>& keeps = {});
 
 }  // namespace ph

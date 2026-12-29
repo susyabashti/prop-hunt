@@ -42,11 +42,11 @@ void a_map_reads_as_it_was_written() {
     const Map& r = m.rules;
     CHECK(r.id == MapId::kHarbor && r.name == "Test yard" && r.lo.y == -1 && r.hi.x == 10 && m.sun_heading == 90 && r.hunt_seconds == 240 && m.sky && m.sky->top.z == 1 && m.sky->haze.x == 1, "the first lines differ");
     CHECK(r.solids.size() == 3 && r.solids[0].material == Material::kStone && !r.solids[0].see_through && r.solids[1].see_through && r.solids[1].shape.kind == SolidShape::Kind::kCylinder, "the solids differ");
-    CHECK(r.solids[2].shape.kind == SolidShape::Kind::kHull && !r.solids[0].corners && r.solids[2].corners && r.solids[2].corners->size() == 4 && r.solids[2].corners->back().y == 1, "the shape made of corners differs");
+    CHECK(r.solids[2].shape.kind == SolidShape::Kind::kHull && !r.solids[0].hull && r.solids[2].hull && r.solids[2].hull->corners.size() == 4 && r.solids[2].hull->corners.back().y == 1, "the shape made of corners differs");
     Map moved = r;
-    auto corners = *r.solids[2].corners;
+    auto corners = r.solids[2].hull->corners;
     corners[3].y = 0.9f;
-    moved.solids[2].corners = std::make_shared<std::vector<float3>>(corners);
+    moved.solids[2].hull = std::make_shared<const Hull>(corners);
     CHECK(fingerprint(moved) != fingerprint(r), "nobody notices a moved corner");
     CHECK(length(rotate(r.solids[1].pose.turn, {1, 0, 0}) - float3(0, 0, -1)) < 1e-3f, "a quarter turn went the wrong way");
     CHECK(r.spots.size() == 2 && r.spots[0].tiers == 0b101 && r.spots[0].yaw == 45 && r.spots[1].tiers == 0b111, "the spots differ");
@@ -99,6 +99,18 @@ void broken_maps_give_a_reason() {
         std::string error;
         CHECK(!read_map(std::string_view(kSmallMap).substr(0, cut), MapId::kHarbor, m, error) && !error.empty(), "a file cut off after %zu letters was accepted", cut);
     }
+}
+
+// The match, its picture and its sound each load the map. The hulls take 8 to 11 MB, so they share them.
+void all_who_load_a_map_share_its_hulls() {
+    std::string error;
+    MapFile a, b;
+    CHECK(load_map(PH_CONTENT, MapId::kGulch, a, error) && load_map(PH_CONTENT, MapId::kGulch, b, error), "%s", error.c_str());
+    CHECK(a.rules.solids.size() == b.rules.solids.size() && fingerprint(a.rules) == fingerprint(b.rules), "the second one to load a map gets another");
+    size_t hulls = 0, apart = 0;
+    for (size_t i = 0; i < min(a.rules.solids.size(), b.rules.solids.size()); ++i)
+        if (a.rules.solids[i].hull) ++hulls, apart += a.rules.solids[i].hull != b.rules.solids[i].hull;
+    CHECK(hulls > 0 && apart == 0, "%zu of %zu hulls are there twice", apart, hulls);
 }
 
 void finished_maps_keep_the_rules() {
@@ -249,6 +261,7 @@ void props_change_places_without_a_trace() {
 void check_maps() {
     a_map_reads_as_it_was_written();
     broken_maps_give_a_reason();
+    all_who_load_a_map_share_its_hulls();
     finished_maps_keep_the_rules();
     wheels_go_round_their_axles();
     the_sun_stays_outside();

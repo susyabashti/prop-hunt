@@ -136,14 +136,22 @@ Memory on the GPU is 675 to 886 MB. The [older measurement](measurements/2026-12
 
 | | In a match | At most, while another Hunter loads |
 | :--- | ---: | ---: |
-| Village | 2.1 GB | 2.6 GB |
-| Redrock Gulch | 2.4 GB | 2.9 GB |
-| Rivals' Baths | 2.4 GB | 2.9 GB |
+| Village | 2.2 GB | 2.7 GB |
+| Redrock Gulch | 2.5 GB | 3.0 GB |
+| Rivals' Baths | 2.5 GB | 2.9 GB |
+| Frozen Layover | 2.5 GB | 2.9 GB |
+| Rats' Kitchen | 2.4 GB | 2.9 GB |
+| Toy Workshop | 2.3 GB | 2.8 GB |
+| Harbor Tavern | 2.4 GB | 2.8 GB |
 
 - **It was 3.7 GB in the village.** The menus' own pictures are compressed now, and one that the menus and the map both
   show is loaded once. Models' files are looked at in place instead of copied, and shapes are let go of once the
   graphics chip has them. The Hunters' movements take half the room, and no bone is a millimetre from where it was. The menus give back all surfaces as large as the screen during a match, and the match does
   so in the menus. Going in or out still takes 0.03 to 0.05 s until the first picture.
+- **Solid shapes that match what is drawn** first added 0.28 GB in Redrock Gulch, and now add 0.08. The match,
+  its sound and its loose things share one set of them, two copies of a map share one tree for bullet marks, and a map's
+  own model lets go of its triangles once they are in the scene. Redrock Gulch is still the closest to the budget, with
+  47 MB to spare.
 - **With Ultra, motion blur and frames in between together it is over the budget:** 3.2 GB in Redrock Gulch and
   Rivals' Baths, and 3.0 GB in the village. Frames in between take 0.6 GB of that, most of it inside MetalFX. They are off
   unless a player turns them on.

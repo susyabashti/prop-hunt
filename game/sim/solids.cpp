@@ -82,11 +82,9 @@ static JPH::RefConst<JPH::Shape> build_ground(const StaticSolid& s, uint64_t use
     return result.GetPtr();
 }
 
-JPH::RefConst<JPH::Shape> build_part(const StaticSolid& s, uint64_t user_data) {
-    if (s.ground) return build_ground(s, user_data);
-    if (!s.corners) return build_solid(s.shape, user_data);
+static JPH::RefConst<JPH::Shape> build_hull(const StaticSolid& s, uint64_t user_data) {
     JPH::Array<JPH::Vec3> points;
-    for (float3 p : *s.corners) points.push_back({p.x, p.y - s.shape.size.y * 0.5f, p.z});
+    for (float3 p : s.hull->corners) points.push_back({p.x, p.y - s.shape.size.y * 0.5f, p.z});
     JPH::ConvexHullShapeSettings hull(points, kRounding);
     hull.mHullTolerance = 0.001f;
     const JPH::ShapeSettings::ShapeResult made = hull.Create();
@@ -94,6 +92,15 @@ JPH::RefConst<JPH::Shape> build_part(const StaticSolid& s, uint64_t user_data) {
     JPH::Ref<JPH::Shape> result = made.Get();
     result->SetUserData(user_data);
     return result.GetPtr();
+}
+
+JPH::RefConst<JPH::Shape> build_part(const StaticSolid& s, uint64_t user_data) {
+    if (s.ground) return build_ground(s, user_data);
+    if (!s.hull) return build_solid(s.shape, user_data);
+    using Kept = JPH::RefConst<JPH::Shape>;
+    const Hull& h = *s.hull;
+    std::call_once(h.once, [&] { h.shape = std::make_shared<const Kept>(build_hull(s, user_data)), h.number = user_data; });
+    return h.number == user_data ? *static_cast<const Kept*>(h.shape.get()) : build_hull(s, user_data);
 }
 
 namespace {
