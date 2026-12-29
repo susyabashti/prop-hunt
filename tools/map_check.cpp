@@ -221,9 +221,7 @@ int main(int argc, char** argv) {
     for (const auto& [height, places] : storeys)
         if (places > 100) printf("  %4d m2 at about %d m\n", places / 4, height);
 
-    std::vector<SolidShape> shapes;
-    for (const Form& f : form_table()) shapes.push_back(f.shape());
-    const Solids solids(map.solids, shapes, map.waters);
+    const Solids solids(map.solids, match_shapes(), map.waters);
     every_place_can_be_reached(map, floor);
     views_are_short_enough(map, solids, floor);
     nobody_gets_stuck_or_out(map, solids, floor);

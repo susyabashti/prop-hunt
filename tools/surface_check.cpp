@@ -236,5 +236,16 @@ int main(int argc, char** argv) {
     passed.print("Bullets that fly through something", most);
     eyes.print("Eyes that get into something", most);
     close.print("Eyes too close to something", most);
+    // Before the solids followed the drawing, each of these was 5 to 50 times as many. A few always remain, such as shingles.
+    if (!around) {
+        const auto few = [&](const char* what, const Faults& f, size_t of, float most_share) {
+            const float share = float(f.count) / float(std::max<size_t>(of, 1));
+            CHECK(share <= most_share, "%s: %.3f%% of them, at most %.3f%% are fine. Try --list, and see \"What is solid\" in art/maps/README.md", what, double(share * 100), double(most_share * 100));
+        };
+        few("bullets stop in the air", floating, shots, 0.004f);
+        few("bullets fly through something", passed, shots, 0.005f);
+        few("eyes get into something", eyes, steps, 0.0003f);
+        few("eyes are too close to something", close, steps, 0.001f);
+    }
     return report();
 }
