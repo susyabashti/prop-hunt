@@ -248,10 +248,11 @@ def tail_snow(g, i):
     out = np.zeros((m, 2))
     out[:min(n, m)] = (dsp.shelf(x, 3200, -4, high=True) * (1 - shares(n, *BANG)) * shares(n, 0.35, 1.3))[:m]
     level = db(-13 if soft else 0) * GUNS[g].get("roll", 1.0)
-    out += roll * 0.42 * level
+    out += roll * 0.36 * level
     for side, (at, share) in enumerate(((0.33, 0.30), (0.52, 0.24))):       # The cliffs, first on one side and then on the other.
         a = seconds(at + 0.05 * (i % 3))
-        late = dsp.lowpass(country(i + 1 + side), 1900, 1)[:m - a, side] * share * level
+        swell = np.clip((np.arange(m - a) / SR - 0.08) / 0.30, 0, 1)      # Many faces of ice at many distances: it swells, it doesn't knock.
+        late = dsp.lowpass(country(i + 1 + side), 1900, 1)[:m - a, side] * swell * share * level * 1.2
         out[a:, side] += late
         out[a:, 1 - side] += late * 0.45
     return dsp.lowpass(out, 5000, 1) if soft else out

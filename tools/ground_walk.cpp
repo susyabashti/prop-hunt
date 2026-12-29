@@ -79,6 +79,7 @@ int main(int argc, char** argv) {
             if (!n.at(from + float(i) * gap)) continue;
             Event& shot = n.say(What::kShot, weapon(id));
             shot.at = {0, 1.62f, 0}, shot.direction = {0, 0, -1};
+            if (away <= 0) continue;
             Event& hit = n.say(What::kImpact, weapon(id));
             hit.at = {0.3f * float(i % 3 - 1), 0.02f, -away - 0.4f * float(i)}, hit.material = Material(material), hit.hit = HitKind::kScenery;
         }
@@ -102,6 +103,7 @@ int main(int argc, char** argv) {
         }},
         {"props", 8.2f, [](const Now& n) { n.steps(0.2f, 9, 0.17f, 3, 100), n.steps(2.6f, 6, 0.30f, 2, 100), n.steps(5.4f, 4, 0.52f, 1, 100); }},
         {"rifle", 6.5f, [&](const Now& n) { shots(n, "ak-47", 0.3f, 1, 1, 9), shots(n, "ak-47", 2.0f, 1, 1, 9), shots(n, "ak-47", 3.6f, 7, 0.1f, 8); }},
+        {"rifle-alone", 6.5f, [&](const Now& n) { shots(n, "ak-47", 0.3f, 1, 1, 0), shots(n, "ak-47", 2.0f, 1, 1, 0), shots(n, "ak-47", 3.6f, 7, 0.1f, 0); }},
         {"rifle-far", 6.5f, [&](const Now& n) {   // Somebody else shoots, 40 metres away.
             for (float t : {0.3f, 2.0f, 3.6f, 3.7f, 3.8f, 3.9f, 4.0f, 4.1f, 4.2f}) {
                 if (!n.at(t)) continue;
