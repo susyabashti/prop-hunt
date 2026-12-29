@@ -17,6 +17,7 @@ const NamedPicture kPictures[] = {           // The first is in slot 1. The maps
     {"map-toy-workshop.jpg", 1600, 1000},
     {"map-harbor-tavern.jpg", 1600, 1000},
     {"map-rats-kitchen.jpg", 1600, 1000},
+    {"map-redrock-gulch.jpg", 1600, 1000},
     {"weapon-mp5.webp", 1761, 699},
     {"weapon-m4a1-s.webp", 1768, 538},
     {"weapon-ak-47.webp", 1758, 495},
@@ -160,6 +161,25 @@ const Words kFormWords[] = {
     {"egg", "Egg", "an egg"},
     {"cheese-wedge", "Cheese", "a wedge of cheese"},
     {"walnut", "Walnut", "a walnut"},
+    {"straw-bale", "Straw bale", "a bale of straw"},
+    {"ore-cart", "Ore cart", "an ore cart"},
+    {"iron-safe", "Iron safe", "an iron safe"},
+    {"saddle-stand", "Saddle", "a saddle on a stand"},
+    {"dynamite-crate", "Dynamite crate", "a crate of dynamite"},
+    {"rocking-chair", "Rocking chair", "a rocking chair"},
+    {"potted-cactus", "Potted cactus", "a potted cactus"},
+    {"washtub", "Washtub", "a washtub"},
+    {"milk-can", "Milk can", "a milk can"},
+    {"flour-sack", "Flour sack", "a sack of flour"},
+    {"cash-register", "Cash register", "a cash register"},
+    {"banjo", "Banjo", "a banjo"},
+    {"cowboy-hat", "Cowboy hat", "a cowboy hat"},
+    {"cowboy-boot", "Cowboy boot", "a cowboy boot"},
+    {"whiskey-bottle", "Brown bottle", "a brown bottle"},
+    {"coffee-pot", "Coffee pot", "a coffee pot"},
+    {"horseshoe", "Horseshoe", "a horseshoe"},
+    {"gold-nugget", "Gold nugget", "a gold nugget"},
+    {"poker-chips", "Poker chips", "a stack of poker chips"},
 };
 
 struct FormInfo {
@@ -327,7 +347,7 @@ float4 fill_part(PictureId picture, float2 room) {
 const char* form_name(int form) { return form >= 0 && form < int(form_infos().size()) ? form_infos()[size_t(form)].name : "Prop"; }
 const char* form_with_article(int form) { return form >= 0 && form < int(form_infos().size()) ? form_infos()[size_t(form)].sentence : "a Prop"; }
 const char* map_about(MapId map) {
-    static const char* const words[kMapCount] = {"Rooftops, awnings and a fountain to circle", "A sunlit attic full of gears and toys", "Creaky piers over open water", "A kitchen as large as a town, for the very small"};
+    static const char* const words[kMapCount] = {"Rooftops, awnings and a fountain to circle", "A sunlit attic full of gears and toys", "Creaky piers over open water", "A kitchen as large as a town, for the very small", "A gold rush town with cellars, roofs and a mine"};
     return words[int(map)];
 }
 

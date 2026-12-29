@@ -7,6 +7,7 @@ Metres, +Y up, north is -Z, east is +X. The origin is at the height of the main 
 """
 import json
 import math
+import random
 from dataclasses import dataclass, field
 
 BIG, MID, TINY = [1], [2], [3]
@@ -63,6 +64,8 @@ class Layout:
     places: list = field(default_factory=list)     # Named places, for people and for the bots' report.
     floor: str = "ground"                          # The storey that new pieces belong to.
     area: str = ""
+    sky: dict | None = None                        # Colours of its own for the sky: top, low and haze.
+    hunt_seconds: float = 0                        # How long a hunt lasts on a map that needs more time than others.
 
     # ---------------------------------------------------------------- shapes
 
@@ -226,6 +229,61 @@ class Layout:
     def spot(self, x, y, z, tiers=ANY, yaw=0):
         self.spots.append(dict(at=r3((x, y + 0.35, z)), tiers=list(tiers), yaw=yaw, area=self.area))
 
+    def scatter(self, seed, apart=1.0, under_ramps=False):
+        """Gives a function that spreads spots evenly over a level, clear of whatever stands there and of where rounds begin.
+
+        It takes the name of the place, its rectangle, its height, the metres between spots and, if not all sizes are
+        wanted, which. `apart` stretches every one of those gaps: fewer objects help the Hunters. Things keep away from
+        whatever is above and below a ramp, unless `under_ramps` lets them stand under roofs and landings that lean.
+        """
+        rng = random.Random(seed)
+        flats = [s for s in self.solids if s["turn"] == [0, 0, 0, 1]]
+
+        def reach(s):
+            """The size and the foot of a solid, with a leaning one taken a little too large."""
+            (w, h, d), (a, b, c) = s["size"], s["at"]
+            if s["turn"] == [0, 0, 0, 1]:
+                return w, h, d, a, b, c
+            if s.get("part") != "ramp":
+                w = d = math.hypot(w, d) * .75
+                return w, h, d, a, b, c
+            x, y, z, q = s["turn"]
+            along_x = abs(y) > .3 and abs(abs(y) - .7) < .2
+            high = d / 2 * abs(2 * (y * z - x * q)) if under_ramps else 2.5
+            return (d, h + 2 * high, w, a, b - high, c) if along_x else (w, h + 2 * high, d, a, b - high, c)
+
+        around = [reach(s) for s in self.solids]
+
+        def free(x, y, z, r, tall):
+            return not any(b < y + tall and b + h > y + .12 and abs(x - a) < w / 2 + r and abs(z - c) < d / 2 + r for w, h, d, a, b, c in around)
+
+        def held(x, y, z, r):
+            return all(any(abs(s["at"][1] + s["size"][1] - y) < .12 and abs(x + i * r - s["at"][0]) <= s["size"][0] / 2 and abs(z + j * r - s["at"][2]) <= s["size"][2] / 2 for s in flats)
+                       for i in (-1, 1) for j in (-1, 1))
+
+        starts = [s["at"] for s in self.hunters + self.props]
+        kinds = [(BIG, 1.15, 2.0), (LARGER, 1.1, 2.0), (ANY, 1.0, 1.7), (MID, .75, 1.5), (SMALLER, .7, 1.4), (TINY, .42, .8)]
+
+        def fill(area, rect, y, gap, only=None):
+            self.area = area
+            x0, z0, x1, z1 = rect
+            gap *= apart
+            nx, nz = max(1, round((x1 - x0) / gap)), max(1, round((z1 - z0) / gap))
+            for i in range(nx):
+                for j in range(nz):
+                    order = [k for k in kinds if only is None or k[0] in only]
+                    first = rng.choice((0, 0, rng.randrange(len(order))))   # Large things are what is hard to place.
+                    for tiers, r, tall in order[first:] + [k for k in order if k[1] < order[first][1]]:
+                        for _ in range(4):
+                            x, z = x0 + (i + rng.uniform(.18, .82)) * (x1 - x0) / nx, z0 + (j + rng.uniform(.18, .82)) * (z1 - z0) / nz
+                            if free(x, y, z, r, tall) and held(x, y, z, min(r, .5)) and all(math.dist((x, z), (s[0], s[2])) > r + 1.5 or abs(s[1] - y) > 2 for s in starts):
+                                self.spot(x, y, z, tiers, rng.choice((0, 0, 90, 20, -25)))
+                                break
+                        else:
+                            continue
+                        break
+        return fill
+
     def thin(self, apart):
         """Leave out spots that crowd another one, since each gathers up to three smaller things around it.
 
@@ -255,7 +313,7 @@ class Layout:
     def game(self):
         """What the game loads. Everything about looks is left to the model beside it."""
         keep = ("shape", "size", "at", "turn", "material", "seeThrough")
-        return dict(format=1, id=self.id, name=self.name, bounds=dict(lo=r3(self.lo), hi=r3(self.hi)), sunHeading=self.sun_heading,
+        return dict(format=1, id=self.id, name=self.name, bounds=dict(lo=r3(self.lo), hi=r3(self.hi)), sunHeading=self.sun_heading, **(dict(huntSeconds=self.hunt_seconds) if self.hunt_seconds else {}), **(dict(sky=self.sky) if self.sky else {}),
                     solids=[{k: s[k] for k in keep if k in s and not (k == "turn" and s[k] == [0, 0, 0, 1])} for s in self.solids],
                     spots=[{k: s[k] for k in ("at", "tiers", "yaw")} for s in self.spots],
                     spawns=dict(hunters=self.hunters, props=self.props), zones=self.zones, sounds=self.sounds,

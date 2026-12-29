@@ -96,6 +96,26 @@ const Matter kMatter[] = {
     {"egg", {{kShard, 0xD9A67E}, {kShard, 0xE6BC98}, {kShard, 0xD9A67E}}, kYolk},
     {"cheese-wedge", {{kLump, 0xF0C04A}, {kLump, 0xE0A834}, {kLump, 0xF0C04A}}},
     {"walnut", {{kShard, 0xA5743F}, {kShard, 0x8A5C30}, {kLump, 0xD9B482}}},
+    // Redrock Gulch
+    {"straw-bale", {{kStraw, 0xE0B24A}, {kStraw, 0xC4923A}, {kFluff, 0xEBCB7C}}},
+    {"ore-cart", {{kPlate, 0x5A4A42, true}, {kLump, 0xA8553A}, {kCoin, 0xE0A92E, true}}},
+    {"iron-safe", {{kPlate, 0x2E5A4A, true}, {kGear, 0xD8A23C, true}, {kPlate, 0x2E5A4A, true}}},
+    {"saddle-stand", {{kScrap, 0x8A4A26}, {kSplinter, 0x9A6A3C}, {kScrap, 0xB3392E}}},
+    {"dynamite-crate", {{kPlank, 0xC79A5E}, {kStave, 0xC0342A}, {kStraw, 0xE0B96A}}},
+    {"rocking-chair", {{kSplinter, 0x8E5630}, {kStave, 0x9C6238}, {kStraw, 0xD2A866}}},
+    {"potted-cactus", {{kLump, 0x4F8A4A}, {kShard, 0xC4643C}, {kFluff, 0xE8668E}}, 0x8FBF7A},
+    {"washtub", {{kPlate, 0xA9B0B4, true}, {kFluff, 0xF2F6F8}, {kSplinter, 0xB08050}}, kSuds},
+    {"milk-can", {{kPlate, 0xB4B6B4, true}, {kPlate, 0x8E6A4C, true}, {kPlate, 0xB4B6B4, true}}, kMilk},
+    {"flour-sack", {{kScrap, 0xE9DDC2}, {kFluff, 0xFBF8F0}, {kFluff, 0xFBF8F0}}},
+    {"cash-register", {{kPlate, 0xD0983A, true}, {kGear, 0xB07A2C, true}, {kCoin, 0xE8C25A, true}}},
+    {"banjo", {{kSplinter, 0x7A4424}, {kScrap, 0xF0E4CC}, {kPlate, 0xD8A23C, true}}},
+    {"cowboy-hat", {{kScrap, 0xCDA468}, {kScrap, 0x7A4424}, {kScrap, 0xCDA468}}},
+    {"cowboy-boot", {{kScrap, 0x8A4A26}, {kScrap, 0xD9A55A}, {kGear, 0xC8CACC, true}}},
+    {"whiskey-bottle", {{kGlass, 0x7A4420}, {kPaper, 0xEADCB8}, {kGlass, 0x7A4420}}, kRum},
+    {"coffee-pot", {{kPlate, 0x2F5F9A}, {kShard, 0x2F5F9A}, {kPlate, 0x2A2A2E, true}}, 0x4A2A16},
+    {"horseshoe", {{kPlate, 0x6A6E74, true}, {kSplinter, 0xA8703E}, {kPlate, 0x6A6E74, true}}},
+    {"gold-nugget", {{kLump, 0xE4AE34, true}, {kLump, 0xF2EEE8}, {kCoin, 0xE4AE34, true}}},
+    {"poker-chips", {{kCoin, 0xC0342A}, {kCoin, 0x2F5FA8}, {kPaper, 0xF6F0E2}}},
 };
 const Matter kUnknown = {"", {{kLump, 0xB5AA9A}, {kLump, 0xB5AA9A}, {kSplinter, 0xB5713A}}};
 

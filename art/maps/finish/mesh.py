@@ -10,7 +10,8 @@ import numpy as np
 
 # Where each strip lies on its sheet: sheet, bottom and height as parts of the sheet's height, and the sheet's width in metres.
 SHEET_METRES = dict(cobbles=4, flags=2.4, masonry=4, brick=2, planks=2.4, boards=4, paving=4, plaster=4, details=2, toys=2, metal=2, fabric=2, stone=2, clay=1, cloth=2, foliage=2, siding=4, pier=4, sand=4, wharf=2, net=1,
-                    linodark=4, linolight=4, inox=4, frost=4, oakwood=4, cherrywood=4, paint=4, wallpaper=4, enamel=2, cardboard=2, corkboard=2, weave=1, prints=8)
+                    linodark=4, linolight=4, inox=4, frost=4, oakwood=4, cherrywood=4, paint=4, wallpaper=4, enamel=2, cardboard=2, corkboard=2, weave=1, prints=8,
+                    clapboard=4, barnwood=4, dirt=8, redrock=8, signs=8, canvas=2, haystack=1.5)
 ROWS = dict(  # The names and heights of the rows on each sheet of strips, from the bottom up.
     details=(("teal", .24), ("olive", .24), ("blue", .24), ("red", .24), ("timber", .24), ("oak", .24), ("trim", .30), ("iron", .05), ("brass", .04)),
     toys=(("sage", .24), ("cherry", .24), ("sun", .24), ("cobalt", .24), ("leaf", .24), ("hewn", .34), ("honey", .24)),
@@ -33,6 +34,7 @@ def _strips():
 
 _strips()
 STRIPS["bark"] = STRIPS["timber"]
+STRIPS["white"] = (*STRIPS["white"][:3], -.03)  # The rope above it hangs over its edge, so edges are taken from the board itself.
 CELLS = {"clay:pot": range(8), "brickred": (0, 2, 4, 6)}  # Things that take their picture from one of the eight tones of fired clay.
 
 def sheet_of(mat):
@@ -120,6 +122,8 @@ def unit(v):
 class Maker:
     """Makes parts of one mesh, with its own repeatable random numbers."""
 
+    fine = 0.0  # Edges rounded by less than this stay sharp, which saves three quarters of a box.
+
     def __init__(self, seed=0):
         self.mesh = Mesh()
         self.r = np.random.default_rng(abs(hash_text(str(seed))) % 2**32)
@@ -179,6 +183,8 @@ class Maker:
         """
         size = np.asarray(size, "f8")
         b = min(bevel, size.min() * .45)
+        sharp = b < self.fine
+        b *= not sharp
         h = size / 2
         grain = int(np.argmax(size)) if grain is None else "xyz".index(grain)
         corner = {}
@@ -221,7 +227,7 @@ class Maker:
                 T += [[count, count + 1, count + 2], [count, count + 2, count + 3]] if np.dot(np.cross(u, v), n) > 0 else [[count, count + 2, count + 1], [count, count + 3, count + 2]]
                 count += 4
         # Rounded edges: a strip between two faces, whose normals turn from one to the other.
-        for along in range(3):
+        for along in range(0 if sharp else 3):
             a, c = [i for i in range(3) if i != along]
             for sa in (-1, 1):
                 for sc in (-1, 1):
@@ -240,7 +246,7 @@ class Maker:
                     out = np.cross(q[1] - q[0], q[3] - q[0])
                     T += [[count, count + 1, count + 2], [count, count + 2, count + 3]] if np.dot(out, na + nc) > 0 else [[count, count + 2, count + 1], [count, count + 3, count + 2]]
                     count += 4
-        for k in corner:
+        for k in () if sharp else corner:
             names = ["-+"[k[i] > 0] + "xyz"[i] for i in range(3)]
             if any(n in skip for n in names):
                 continue

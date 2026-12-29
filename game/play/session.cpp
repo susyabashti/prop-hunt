@@ -20,6 +20,7 @@ constexpr float kNoSkip = 0.5f;         // Whoever is still firing does not mean
 ServerOptions options_for(const MatchSetup& setup, Map map) {
     ServerOptions o;
     o.map = std::move(map);
+    if (o.map.hunt_seconds > 0) o.rules.hunt_seconds = o.map.hunt_seconds;
     o.rules.team_size = std::clamp(setup.team_size, 1, kMaxPlayers / 2);
     o.seed = setup.seed;
     o.bot_skill = setup.bot_skill;

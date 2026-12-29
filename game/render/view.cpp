@@ -200,9 +200,10 @@ GpuFrame make_frame(const Scene& scene, const Look& look, const CameraPose& pose
     f.fill_glow = float4(look.fill_glow, 0);
     const float3 open = open_average(sun, look.fill_zenith, look.fill_middle, look.fill_horizon, look.fill_ground, look.fill_glow);
     f.open_average = float4(open, kOutOfDoors * luminance(open));
-    f.sky_top = float4(light_for_screen_colour(look.sky_top, look.exposure), 0);
-    f.sky_low = float4(light_for_screen_colour(look.sky_low, look.exposure), 0);
-    f.sky_haze = float4(light_for_screen_colour(look.sky_haze, look.exposure), 0);
+    const SkyColours sky = scene.sky.value_or(SkyColours{look.sky_top, look.sky_low, look.sky_haze});
+    f.sky_top = float4(light_for_screen_colour(sky.top, look.exposure), 0);
+    f.sky_low = float4(light_for_screen_colour(sky.low, look.exposure), 0);
+    f.sky_haze = float4(light_for_screen_colour(sky.haze, look.exposure), 0);
     // 30 degrees up, behind whatever the camera faces and off to the right, as in the art book.
     const float3 back = normalize(float3(-sin(pose.yaw), 0, -cos(pose.yaw))), right(-back.z, 0, back.x);
     const float rim_up = radians(30), rim_side = radians(25);

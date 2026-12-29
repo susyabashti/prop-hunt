@@ -11,9 +11,8 @@ Ten metres here are one metre in a real kitchen, so whoever stands in it is 18 c
     heights   12.8 m  freezer; 14 m shelf over the table and top of the cupboard
 """
 import math
-import random
 
-from layout import ANY, BIG, LARGER, MID, SMALLER, TINY, Layout, turn
+from layout import MID, SMALLER, TINY, Layout, turn
 
 W, E, N, S = -20.0, 20.0, -18.0, 18.0       # The room.
 TOP = 24.0                                  # Its ceiling.
@@ -353,51 +352,8 @@ def starts(m):
 
 
 def objects(m):
-    """Spots for loose objects, scattered evenly over every level, clear of whatever stands there."""
-    rng = random.Random(4)
-    flats = [s for s in m.solids if s["turn"] == [0, 0, 0, 1]]
-    ramps = [s for s in m.solids if s.get("part") == "ramp"]
-
-    def free(x, y, z, r, tall):
-        for s in m.solids:
-            (w, h, d), (a, b, c) = s["size"], s["at"]
-            if s["turn"] != [0, 0, 0, 1]:
-                w = d = math.hypot(w, d) * (.75 if s.get("part") != "ramp" else .72)
-                if s.get("part") == "ramp":
-                    lean = s["size"][2] * .5
-                    along_x = abs(s["turn"][1]) > .3 and abs(abs(s["turn"][1]) - .7) < .2
-                    w, d = (2 * lean, s["size"][0]) if along_x else (s["size"][0], 2 * lean)
-                h += 5 if s.get("part") == "ramp" else 0
-                b -= 2.5 if s.get("part") == "ramp" else 0
-            if b < y + tall and b + h > y + .12 and abs(x - a) < w / 2 + r and abs(z - c) < d / 2 + r:
-                return False
-        return True
-
-    def held(x, y, z, r):
-        return all(any(abs(s["at"][1] + s["size"][1] - y) < .12 and abs(x + i * r - s["at"][0]) <= s["size"][0] / 2 and abs(z + j * r - s["at"][2]) <= s["size"][2] / 2 for s in flats) for i in (-1, 1) for j in (-1, 1))
-
-    starts = [s["at"] for s in m.hunters + m.props]
-    kinds = [(BIG, 1.15, 2.0), (LARGER, 1.1, 2.0), (ANY, 1.0, 1.7), (MID, .75, 1.5), (SMALLER, .7, 1.4), (TINY, .42, .8)]
-
-    def fill(area, rect, y, gap, only=None):
-        m.area = area
-        x0, z0, x1, z1 = rect
-        gap *= 1.14                                                 # So that Hunters win half of the rounds between bots.
-        nx, nz = max(1, round((x1 - x0) / gap)), max(1, round((z1 - z0) / gap))
-        for i in range(nx):
-            for j in range(nz):
-                order = [k for k in kinds if only is None or k[0] in only]
-                first = rng.choice((0, 0, rng.randrange(len(order))))   # Large things are what is hard to place.
-                for tiers, r, tall in order[first:] + [k for k in order if k[1] < order[first][1]]:
-                    for _ in range(4):
-                        x, z = x0 + (i + rng.uniform(.18, .82)) * (x1 - x0) / nx, z0 + (j + rng.uniform(.18, .82)) * (z1 - z0) / nz
-                        if free(x, y, z, r, tall) and held(x, y, z, min(r, .5)) and all(math.dist((x, z), (s[0], s[2])) > r + 1.5 or abs(s[1] - y) > 2 for s in starts):
-                            m.spot(x, y, z, tiers, rng.choice((0, 0, 90, 20, -25)))
-                            break
-                    else:
-                        continue
-                    break
-
+    """Spots for loose objects on every level."""
+    fill = m.scatter(4, 1.14)                                       # So that Hunters win half of the rounds between bots.
     small = (MID, SMALLER, TINY)
     fill("Kitchen floor", (-19.4, -9.0, 19.4, 9.6), 0, 3.3)
     fill("Under the table", (-9, 9.8, 8.4, 17.8), 0, 3.2)

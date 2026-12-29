@@ -89,3 +89,19 @@ Whites, such as enamel, paint and cloth, are drawn once and coloured in `WHITES`
 - Every shop and yard has at least two ways out.
 - Aim for 300 to 380 objects in a round. More objects help the Props, and more than 400 has not been measured.
 - Hunters should win 45 to 55 of 100 rounds between bots of skill 0.5.
+
+## The Wild West town
+
+`gulch.py` is a tribute to de_westwood. Three things in it are not in the other maps: a hunt that lasts longer
+(`hunt_seconds`), a sky of its own (`sky`), and houses of thin boards, whose finest edges stay sharp to save triangles
+(`fine` in `finish/builder.py`).
+
+```sh
+python3 art/maps/finish/town_sheets.py SHEETS                     # painted boards, barn wood, dirt, red rock, canvas, signs: seconds, without Blender
+```
+
+| File in `finish/` | Holds |
+| --- | --- |
+| `town.py` | The colours of every house, doors, boardwalks, roofs, furniture, rocks, and the desert around the town |
+| `town_rooms.py` | What hangs on walls and beams, the shelves, the telegraph line and the birds |
+| `town_sheets.py` | The surfaces, and every sign and poster. The words are ours, the fonts are in `art/maps/fonts` |

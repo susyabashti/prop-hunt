@@ -56,14 +56,27 @@ VIEWS = {  # Eye, what it looks at, both in the map's own metres, and the lens i
         "cooker": ((8.0, 3.4, -3.2), (16.4, 5.0, -11.0), 20), "oven": ((15.7, 5.02, -6.6), (15.4, 5.0, -16.0), 18), "hotplates": ((12.0, 11.02, -10.6), (18.0, 10.6, -17.0), 20), "under the sink": ((-8.4, 2.82, -11.7), (-6.4, 3.0, -17.4), 18),
         "pans": ((8.4, 2.82, -12.4), (-1.0, 2.8, -16.8), 18), "behind": ((9.4, 1.9, -19.4), (.4, 6.8, -20.0), 18), "hollow wall": ((21.4, 1.62, -.8), (21.9, 2.2, 10.0), 18), "nest": ((21.3, 1.62, 11.8), (22.4, 1.6, 17.0), 18), "back stairs": ((-22.0, 1.62, 16.8), (-22.0, 4.6, 8.0), 18),
         "larder": ((13.0, 2.02, 7.6), (15.0, 2.4, 17.4), 18), "middle shelf": ((18.6, 9.22, 13.8), (9.6, 9.0, 9.0), 18), "top shelf": ((10.0, 15.62, 15.0), (17.2, 15.4, 8.6), 18), "table": ((8.0, 9.22, 10.8), (-6.0, 8.8, 15.4), 20), "long shelf": ((7.6, 15.62, 15.8), (-14.0, 15.0, 17.0), 20),
-        "table front": ((-2.0, 3.0, 2.8), (-2.0, 9.0, 16.0), 18), "calendar": ((-1.5, 9.4, 12.0), (8.6, 14.2, 9.2), 22), "board": ((9.0, 12.0, -3.0), (20.0, 15.6, -1.6), 20), "tunnel": ((3.8, 1.62, -1.2), (-3.0, 1.0, .2), 20), "slippers": ((-5.4, 2.2, 7.8), (-10.6, .4, 3.8), 24)}}
+        "table front": ((-2.0, 3.0, 2.8), (-2.0, 9.0, 16.0), 18), "calendar": ((-1.5, 9.4, 12.0), (8.6, 14.2, 9.2), 22), "board": ((9.0, 12.0, -3.0), (20.0, 15.6, -1.6), 20), "tunnel": ((3.8, 1.62, -1.2), (-3.0, 1.0, .2), 20), "slippers": ((-5.4, 2.2, 7.8), (-10.6, .4, 3.8), 24)},
+    "gulch": {
+        "main street": ((-15.0, 5.2, 13.4), (-8.0, 1.2, -6.0), 18), "north": ((-10.6, 1.62, 11.6), (-13.5, 2.6, -12.0), 20), "east": ((-13.6, 1.62, 8.4), (12.0, 2.2, 8.8), 20), "gallows": ((-7.4, 1.62, 5.4), (-17.0, 2.6, 13.6), 20),
+        "stable": ((-14.4, 1.62, 3.6), (-5.0, 2.4, -5.0), 20), "saloon front": ((-7.2, 1.62, 3.4), (-16.0, 2.6, -1.0), 20), "saloon": ((-17.0, 1.82, 3.0), (-24.0, 1.3, -2.6), 18), "store front": ((20.8, 1.7, 7.6), (18.6, 2.3, 1.0), 22), "gate": ((14.0, 1.62, 11.8), (25.0, 2.6, 5.6), 20),
+        "hotel": ((3.2, 1.62, 12.4), (12.0, 2.6, 2.0), 20), "bank front": ((4.6, 1.62, 5.4), (-6.0, 2.6, 14.5), 20), "bank": ((-5.0, 1.82, 15.4), (-12.0, 1.4, 19.6), 18), "sheriff": ((-17.8, 1.82, 9.8), (-24.0, 1.4, 16.0), 18),
+        "graveyard": ((-13.0, 1.62, -12.0), (-21.0, 1.6, -21.5), 20), "mine": ((18.0, 1.62, -3.6), (22.4, 1.6, -13.0), 20), "in the mine": ((19.4, -1.4, -14.0), (10.0, -2.0, -19.0), 18), "tunnel": ((-14.0, -1.4, 15.4), (-21.6, -1.8, 15.4), 18),
+        "saloon cellar": ((-17.2, -1.4, 3.6), (-23.8, -2.0, -3.0), 18), "hotel room": ((12.2, 5.0, 2.2), (6.4, 4.2, -4.6), 18), "roofs": ((-20.0, 5.0, 13.0), (4.0, 4.6, 6.0), 18), "yard": ((16.6, 1.62, -7.0), (6.0, 1.6, -16.0), 20), "post": ((-13.4, 1.62, 1.6), (-14.3, 1.7, 3.4), 40),
+        "general store": ((19.2, 1.82, 1.8), (15.4, 1.3, -3.8), 18), "barn": ((2.2, 1.62, -15.2), (-5.4, 2.2, -21.4), 18), "barber": ((-16.8, 1.82, -5.2), (-24.0, 1.4, -9.8), 18), "undertaker": ((-16.8, 1.82, -13.0), (-24.0, 1.4, -17.6), 18),
+        "grocer": ((15.8, 1.82, 20.4), (8.6, 1.4, 16.6), 18), "assay": ((4.2, 1.82, 20.4), (-3.4, 1.4, 15.4), 18), "dark house": ((.2, 1.82, -12.2), (-5.0, 1.4, -8.6), 18), "lobby": ((6.6, 1.82, -5.0), (12.6, 1.4, 1.0), 18),
+        "loft": ((16.0, 5.0, 15.0), (8.0, 4.4, 21.0), 18), "stable loft": ((3.0, 5.0, -5.0), (-5.0, 4.4, 2.0), 18), "in the stable": ((3.0, 1.62, -5.0), (-5.0, 1.8, 2.0), 18), "upstairs": ((-17.0, 5.0, 4.0), (-24.0, 4.4, -3.0), 18),
+        "above": ((26, 36, 34), (0, 0, 0), 30)}}
 DIM = {"village": {"taproom": 2.3, "cellar": 2.4, "loft": 1.4, "wash": 1.8, "bakehouse": 2.6, "potter": .5},  # How much longer the picture is lit, where it is dark.
        "workshop": {"hall": 1.8, "clock": 1.8, "castle": 1.8, "pit": 2, "roof": 1.6, "slide": 1.8, "gallery": 1.8, "window": 1, "kites": 2, "theatre": 2, "clockroom": 2.4, "beds": 2, "inventor": 2, "trains": 2,
                     "paint": 2.2, "sewing": 2.2, "brushes": 2.4, "behind": 2.6, "office": 2.4, "library": 2.4, "shop": 2.2, "engine": 2.8, "store": 2.8, "boiler": 2.6, "packing": 2.8},
        "harbor": {"stalls": 1.4, "tavern": 2.0, "kitchen": 2.2, "rum": 2.6, "tunnel": 2.6, "ice": 2.4, "under": .8, "sands": .5, "hold": 2.4, "cabin": 2.0, "bunks": 2.2, "best": 2.2, "loft": 1.9, "shed": 1.6, "slip": .6,
                   "office": 1.8, "smoke": 2.0, "bait": 1.6},
        "kitchen": {"room": 0.2, "east": 0.2, "floor": 0.4, "south": 0.6, "worktop": .8, "window": .7, "sink": .8, "fridge": 0.6, "fridge front": 0.2, "shelf in the fridge": 0.6, "freezer": 0.6, "door": 0.4, "cooker": 0.4, "oven": 0.8, "hotplates": 0.0,
-                   "under the sink": 1.2, "pans": 1.2, "behind": 1.4, "hollow wall": 1.4, "nest": 1.2, "back stairs": 1.4, "larder": 1.0, "middle shelf": 1.0, "top shelf": 1.0, "table": 0.4, "long shelf": 0.4, "table front": 0.4, "calendar": 0.2, "board": 0.2, "tunnel": 0.4, "slippers": 0.4}}
+                   "under the sink": 1.2, "pans": 1.2, "behind": 1.4, "hollow wall": 1.4, "nest": 1.2, "back stairs": 1.4, "larder": 1.0, "middle shelf": 1.0, "top shelf": 1.0, "table": 0.4, "long shelf": 0.4, "table front": 0.4, "calendar": 0.2, "board": 0.2, "tunnel": 0.4, "slippers": 0.4},
+       "gulch": {"saloon": 2.0, "bank": 2.0, "sheriff": 2.0, "in the mine": 2.8, "tunnel": 2.8, "saloon cellar": 2.6, "hotel room": 1.8, "general store": 2.0, "barn": 1.8, "barber": 1.8, "undertaker": 2.0, "grocer": 2.0, "assay": 2.0, "dark house": 2.4, "lobby": 2.0, "loft": 2.0, "stable loft": 2.0, "in the stable": 1.8, "upstairs": 1.8}}
+
+SKIES = {"gulch": ([(0, "#ffc79a", 1.25), (.9, "#4668b0", 1), (.07, "#fbb39a", 1.15), (.18, "#e79aa8", 1.05), (.42, "#8f8fcb", 1)], "#ffc9c0")}  # The old town stood under a pink evening.
 
 
 def turned(p):
@@ -94,7 +107,7 @@ def main(name, model, out, wanted):
     q = random.Random(4)
     props = json.load(open(os.path.join(folder, "props.json")))["props"]
     places = {}
-    for spot in layout.spots:
+    for spot in layout.spots if not os.environ.get("BARE") else ():
         fits = [p for p in props if p["tier"] in spot["tiers"]]
         p = q.choice(fits)
         x, y, z = spot["at"]
@@ -105,7 +118,7 @@ def main(name, model, out, wanted):
     if not os.environ.get("BARE"):
         for slug, where in places.items():
             setting.load_prop(os.path.join(folder, slug + ".glb"), where)
-    setting.light(s, azimuth=180 - layout.sun_heading, clouds=(.35, .2, 0))
+    setting.light(s, azimuth=180 - layout.sun_heading, clouds=(.35, .2, 0), tones=SKIES.get(name))
     for l in layout.lamps:
         data = bpy.data.lights.new("lamp", "POINT")
         data.energy, data.shadow_soft_size = 26 * (l["strength"] if l["strength"] < 30 else l["strength"] * .15) * (l["radius"] / 5) ** 2, .06

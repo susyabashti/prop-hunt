@@ -10,6 +10,11 @@ namespace ph {
 enum class Phase { kHiding, kActiveHunt, kFinalFrenzy };
 constexpr int kPhaseCount = 3;
 
+// The sky the player sees, given as the exact colours that should reach the screen.
+struct SkyColours {
+    float3 top, low, haze;
+};
+
 struct Look {
     // The sun. Its heading belongs to the map, so it is not here.
     float3 sun_colour;

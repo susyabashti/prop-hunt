@@ -19,6 +19,8 @@ CORNER = {(1, 1): 0, (1, -1): 90, (-1, -1): 180, (-1, 1): 270}   # How to turn w
 
 
 class Finish:
+    fine = 0.0  # See `Maker.fine`.
+
     def __init__(self, layout, rooms, paint):
         """`rooms` are (x0, z0, x1, z1, floor height, ceiling height, look of the floor). `paint` names each area's painted wood."""
         self.layout, self.rooms, self.paint = layout, rooms, paint
@@ -29,7 +31,7 @@ class Finish:
 
     def maker(self, seed):
         k = Maker(seed)
-        k.mesh = self.mesh
+        k.mesh, k.fine = self.mesh, self.fine
         return k
 
     def room_at(self, p):

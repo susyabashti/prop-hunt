@@ -16,7 +16,7 @@ using namespace ph;
 
 namespace {
 
-const std::string kSmallMap = R"({"format":1,"id":"harbor","name":"Test yard","bounds":{"lo":[-10,-1,-10],"hi":[10,6,10]},"sunHeading":90,
+const std::string kSmallMap = R"({"format":1,"id":"harbor","name":"Test yard","bounds":{"lo":[-10,-1,-10],"hi":[10,6,10]},"sunHeading":90,"huntSeconds":240,"sky":{"top":"#0000ff","low":"#ff00ff","haze":"#ff0000"},
  "solids":[{"shape":"box","size":[20,1,20],"at":[0,-1,0],"material":"stone"},
            {"shape":"cylinder","size":[1,2,1],"at":[3,0,0],"turn":[0,0.7071,0,0.7071],"material":"wood","seeThrough":true}],
  "lamps":[{"at":[0,2,0],"radius":5,"colour":"#ff8000","strength":2,"flicker":true}],
@@ -39,7 +39,7 @@ void a_map_reads_as_it_was_written() {
     CHECK(read_map(kSmallMap, MapId::kHarbor, m, error), "%s", error.c_str());
     if (!error.empty()) return;
     const Map& r = m.rules;
-    CHECK(r.id == MapId::kHarbor && r.name == "Test yard" && r.lo.y == -1 && r.hi.x == 10 && m.sun_heading == 90, "the first lines differ");
+    CHECK(r.id == MapId::kHarbor && r.name == "Test yard" && r.lo.y == -1 && r.hi.x == 10 && m.sun_heading == 90 && r.hunt_seconds == 240 && m.sky && m.sky->top.z == 1 && m.sky->haze.x == 1, "the first lines differ");
     CHECK(r.solids.size() == 2 && r.solids[0].material == Material::kStone && !r.solids[0].see_through && r.solids[1].see_through && r.solids[1].shape.kind == SolidShape::Kind::kCylinder, "the solids differ");
     CHECK(length(rotate(r.solids[1].pose.turn, {1, 0, 0}) - float3(0, 0, -1)) < 1e-3f, "a quarter turn went the wrong way");
     CHECK(r.spots.size() == 2 && r.spots[0].tiers == 0b101 && r.spots[0].yaw == 45 && r.spots[1].tiers == 0b111, "the spots differ");

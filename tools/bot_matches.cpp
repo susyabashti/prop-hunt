@@ -1,5 +1,5 @@
 // Plays many matches between bots and prints how they went, to judge the balance of the rules.
-// Usage: bot_matches [matches] [team size] [skill 0..1] [village|workshop|harbor|kitchen] [content folder] [seed]
+// Usage: bot_matches [matches] [team size] [skill 0..1] [village|workshop|harbor|kitchen|gulch] [content folder] [seed] [hunt seconds]
 // Without a map it plays in the plaza that needs no files.
 #include <chrono>
 #include <cstdio>
@@ -24,6 +24,8 @@ int main(int argc, char** argv) {
         std::string error = "There is no such map";
         if (id == kMapCount || !load_map(argc > 5 ? argv[5] : "content", MapId(id), map, error)) return fprintf(stderr, "%s\n", error.c_str()), 1;
     }
+    if (argc > 7) rules.hunt_seconds = float(std::atof(argv[7]));  // To try how much time a map needs.
+    else if (map.rules.hunt_seconds > 0) rules.hunt_seconds = map.rules.hunt_seconds;
     const uint32_t seed = argc > 6 ? uint32_t(std::atoi(argv[6])) : 0;
     const auto paths = std::make_shared<const Paths>(map.rules);
     int rounds = 0, hunters = 0, pops = 0, popped_tier[4] = {}, decoys = 0, changes = 0, dropped = 0, flashes = 0, shots = 0, on_target = 0, slides = 0, reloads = 0, fast = 0;

@@ -28,6 +28,7 @@ struct Map {
     std::vector<LooseSpot> spots;
     std::vector<Spawn> hunter_spawns, prop_spawns;
     float3 lo, hi;             // Everything happens inside this box.
+    float hunt_seconds = 0;    // For a map that needs more time than others. 0 leaves it to the rules.
 };
 
 // Solids that hide whatever is behind them, by index: big boxes that cannot be seen through.

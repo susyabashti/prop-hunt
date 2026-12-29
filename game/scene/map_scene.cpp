@@ -77,6 +77,7 @@ void add_plain_solids(const Map& map, Scene& scene) {
 bool set_the_scene(const MapFile& map, const Aabb& shapes, Scene& scene, std::string& error) {
     for (const MapLamp& l : map.lamps) scene.lights.push_back({float4(l.at, l.radius), float4(l.colour * (l.strength * kLantern), l.flicker ? 1.f : 0.f)});
     scene.sun_heading = map.sun_heading;
+    if (map.sky) scene.sky = SkyColours{map.sky->top, map.sky->low, map.sky->haze};
     // Light is stored for where players can be, but not for empty air above the highest roof.
     const float3 margin(0.75f, 0.25f, 0.75f);
     scene.bounds = {max(map.rules.lo - margin, shapes.lo - margin), min(map.rules.hi + margin, shapes.hi + float3(1.f))};

@@ -7,6 +7,7 @@ MAPS = {
     "workshop": "Clockwork toy workshop",
     "harbor": "Golden-hour harbor tavern and pier",
     "kitchen": "The rats' kitchen",
+    "gulch": "Redrock Gulch, a Wild West town",
 }
 TIERS = {1: ("Large", 150, 200), 2: ("Medium", 100, 125), 3: ("Tiny", 50, 75)}
 

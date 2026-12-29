@@ -1,0 +1,309 @@
+{
+ "map": "gulch",
+ "props": [
+  {
+   "id": "straw-bale",
+   "name": "Bale of straw",
+   "tier": 1,
+   "hp": 165,
+   "model": "straw-bale.glb",
+   "sizeMetres": {
+    "width": 1.476,
+    "depth": 0.872,
+    "height": 0.925
+   },
+   "collision": "box",
+   "sound": "fabric",
+   "triangles": 11820,
+   "textureSize": 2048
+  },
+  {
+   "id": "ore-cart",
+   "name": "Ore cart",
+   "tier": 1,
+   "hp": 185,
+   "model": "ore-cart.glb",
+   "sizeMetres": {
+    "width": 1.726,
+    "depth": 1.083,
+    "height": 1.171
+   },
+   "collision": "box",
+   "sound": "metal",
+   "triangles": 11820,
+   "textureSize": 2048
+  },
+  {
+   "id": "iron-safe",
+   "name": "Iron safe",
+   "tier": 1,
+   "hp": 190,
+   "model": "iron-safe.glb",
+   "sizeMetres": {
+    "width": 0.99,
+    "depth": 0.944,
+    "height": 1.21
+   },
+   "collision": "box",
+   "sound": "metal",
+   "triangles": 11820,
+   "textureSize": 2048
+  },
+  {
+   "id": "saddle-stand",
+   "name": "Saddle on a stand",
+   "tier": 1,
+   "hp": 160,
+   "model": "saddle-stand.glb",
+   "sizeMetres": {
+    "width": 0.96,
+    "depth": 0.825,
+    "height": 1.311
+   },
+   "collision": "box",
+   "sound": "fabric",
+   "triangles": 11820,
+   "textureSize": 2048
+  },
+  {
+   "id": "dynamite-crate",
+   "name": "Crate of dynamite",
+   "tier": 1,
+   "hp": 165,
+   "model": "dynamite-crate.glb",
+   "sizeMetres": {
+    "width": 1.256,
+    "depth": 0.846,
+    "height": 0.864
+   },
+   "collision": "box",
+   "sound": "wood",
+   "triangles": 11820,
+   "textureSize": 2048
+  },
+  {
+   "id": "rocking-chair",
+   "name": "Rocking chair",
+   "tier": 1,
+   "hp": 155,
+   "model": "rocking-chair.glb",
+   "sizeMetres": {
+    "width": 0.683,
+    "depth": 1.18,
+    "height": 1.326
+   },
+   "collision": "box",
+   "sound": "wood",
+   "triangles": 11820,
+   "textureSize": 2048
+  },
+  {
+   "id": "potted-cactus",
+   "name": "Potted cactus",
+   "tier": 2,
+   "hp": 100,
+   "model": "potted-cactus.glb",
+   "sizeMetres": {
+    "width": 0.676,
+    "depth": 0.517,
+    "height": 1.112
+   },
+   "collision": "cylinder",
+   "sound": "ceramic",
+   "triangles": 7880,
+   "textureSize": 1024
+  },
+  {
+   "id": "washtub",
+   "name": "Washtub and board",
+   "tier": 2,
+   "hp": 110,
+   "model": "washtub.glb",
+   "sizeMetres": {
+    "width": 0.981,
+    "depth": 0.924,
+    "height": 0.838
+   },
+   "collision": "cylinder",
+   "sound": "metal",
+   "triangles": 7880,
+   "textureSize": 1024
+  },
+  {
+   "id": "milk-can",
+   "name": "Milk can",
+   "tier": 2,
+   "hp": 110,
+   "model": "milk-can.glb",
+   "sizeMetres": {
+    "width": 0.623,
+    "depth": 0.504,
+    "height": 0.988
+   },
+   "collision": "cylinder",
+   "sound": "metal",
+   "triangles": 7878,
+   "textureSize": 1024
+  },
+  {
+   "id": "flour-sack",
+   "name": "Sack of flour",
+   "tier": 2,
+   "hp": 105,
+   "model": "flour-sack.glb",
+   "sizeMetres": {
+    "width": 0.613,
+    "depth": 0.446,
+    "height": 0.84
+   },
+   "collision": "box",
+   "sound": "fabric",
+   "triangles": 7116,
+   "textureSize": 1024
+  },
+  {
+   "id": "cash-register",
+   "name": "Cash register",
+   "tier": 2,
+   "hp": 115,
+   "model": "cash-register.glb",
+   "sizeMetres": {
+    "width": 0.804,
+    "depth": 0.607,
+    "height": 0.84
+   },
+   "collision": "box",
+   "sound": "metal",
+   "triangles": 7880,
+   "textureSize": 1024
+  },
+  {
+   "id": "banjo",
+   "name": "Banjo on a stand",
+   "tier": 2,
+   "hp": 100,
+   "model": "banjo.glb",
+   "sizeMetres": {
+    "width": 0.46,
+    "depth": 0.456,
+    "height": 1.273
+   },
+   "collision": "box",
+   "sound": "wood",
+   "triangles": 7880,
+   "textureSize": 1024
+  },
+  {
+   "id": "cowboy-hat",
+   "name": "Cowboy hat",
+   "tier": 3,
+   "hp": 55,
+   "model": "cowboy-hat.glb",
+   "sizeMetres": {
+    "width": 0.608,
+    "depth": 0.431,
+    "height": 0.234
+   },
+   "collision": "cylinder",
+   "sound": "fabric",
+   "triangles": 4924,
+   "textureSize": 1024
+  },
+  {
+   "id": "cowboy-boot",
+   "name": "Cowboy boot",
+   "tier": 3,
+   "hp": 65,
+   "model": "cowboy-boot.glb",
+   "sizeMetres": {
+    "width": 0.497,
+    "depth": 0.215,
+    "height": 0.509
+   },
+   "collision": "box",
+   "sound": "fabric",
+   "triangles": 4924,
+   "textureSize": 1024
+  },
+  {
+   "id": "whiskey-bottle",
+   "name": "Brown bottle",
+   "tier": 3,
+   "hp": 50,
+   "model": "whiskey-bottle.glb",
+   "sizeMetres": {
+    "width": 0.2,
+    "depth": 0.2,
+    "height": 0.513
+   },
+   "collision": "cylinder",
+   "sound": "glass",
+   "triangles": 3586,
+   "textureSize": 1024
+  },
+  {
+   "id": "coffee-pot",
+   "name": "Enamel coffee pot",
+   "tier": 3,
+   "hp": 65,
+   "model": "coffee-pot.glb",
+   "sizeMetres": {
+    "width": 0.487,
+    "depth": 0.312,
+    "height": 0.417
+   },
+   "collision": "cylinder",
+   "sound": "metal",
+   "triangles": 4924,
+   "textureSize": 1024
+  },
+  {
+   "id": "horseshoe",
+   "name": "Lucky horseshoe",
+   "tier": 3,
+   "hp": 60,
+   "model": "horseshoe.glb",
+   "sizeMetres": {
+    "width": 0.348,
+    "depth": 0.171,
+    "height": 0.394
+   },
+   "collision": "box",
+   "sound": "metal",
+   "triangles": 2996,
+   "textureSize": 1024
+  },
+  {
+   "id": "gold-nugget",
+   "name": "Gold nugget",
+   "tier": 3,
+   "hp": 65,
+   "model": "gold-nugget.glb",
+   "sizeMetres": {
+    "width": 0.404,
+    "depth": 0.33,
+    "height": 0.277
+   },
+   "collision": "capsule",
+   "sound": "metal",
+   "triangles": 4924,
+   "textureSize": 1024
+  },
+  {
+   "id": "poker-chips",
+   "name": "Stacks of poker chips",
+   "tier": 3,
+   "hp": 55,
+   "model": "poker-chips.glb",
+   "sizeMetres": {
+    "width": 0.337,
+    "depth": 0.383,
+    "height": 0.195
+   },
+   "collision": "cylinder",
+   "sound": "ceramic",
+   "triangles": 4924,
+   "textureSize": 1024
+  }
+ ]
+}

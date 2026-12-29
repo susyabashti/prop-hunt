@@ -72,7 +72,7 @@ bool make_scene(const std::vector<std::string>& args, Scene& scene, std::string&
     if (!has_option(args, "--map")) {
         scene = make_greybox(option(args, "--load", "greybox") == "budget" ? GreyboxLoad::kFinalArtBudget : GreyboxLoad::kNormal);
     } else if (!map_option(args, id)) {
-        error = "--map must be village, workshop, harbor or kitchen";
+        error = "--map must be village, workshop, harbor, kitchen or gulch";
         return false;
     } else if (!load_map(content_folder(args), id, map, error) || !load_map_scene(content_folder(args), map, scene, error)) {
         return false;
