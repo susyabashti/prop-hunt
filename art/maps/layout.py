@@ -59,6 +59,8 @@ class Layout:
     zones: list = field(default_factory=list)
     lamps: list = field(default_factory=list)
     waters: list = field(default_factory=list)     # Pools that can be swum in, each filled to the top of its box.
+    grounds: list = field(default_factory=list)    # Uneven ground: a name, a Terrain and whether it is a ceiling. See terrain.py.
+    ground_materials: dict = field(default_factory=dict)   # What each letter of a Terrain's cover is: a material and a look.
     sounds: list = field(default_factory=list)     # What can be heard all the time, and from where.
     reflection: dict | None = None                 # Where the picture that shiny things reflect is taken, if not in the middle.
     ways: list = field(default_factory=list)       # Doorways cut out of a block by `carve`, as two corners each.
@@ -316,17 +318,21 @@ class Layout:
 
     # ---------------------------------------------------------------- writing it down
 
+    def uneven(self):
+        return [t.piece(name, self.ground_materials, ceiling) for name, t, ceiling in self.grounds]
+
     def game(self, solids=None):
         """What the game loads. Everything about looks is left to the model beside it. `solids` are used instead of the layout's own."""
         keep = ("shape", "size", "at", "turn", "material", "seeThrough", "corners")
         return dict(format=1, id=self.id, name=self.name, bounds=dict(lo=r3(self.lo), hi=r3(self.hi)), sunHeading=self.sun_heading, **(dict(huntSeconds=self.hunt_seconds) if self.hunt_seconds else {}), **(dict(sky=self.sky) if self.sky else {}),
-                    solids=[{k: s[k] for k in keep if k in s and not (k == "turn" and s[k] == [0, 0, 0, 1])} for s in (self.solids if solids is None else solids)], **(dict(water=self.waters) if self.waters else {}),
+                    solids=[{k: s[k] for k in keep if k in s and not (k == "turn" and s[k] == [0, 0, 0, 1])} for s in (self.solids if solids is None else solids)],
+                    **(dict(grounds=[{**{k: v for k, v in g.items() if k != "name"}, "materials": [{k: v for k, v in mm.items() if k != "look"} for mm in g["materials"]]} for g in self.uneven()]) if self.grounds else {}), **(dict(water=self.waters) if self.waters else {}),
                     spots=[{k: s[k] for k in ("at", "tiers", "yaw")} for s in self.spots],
                     spawns=dict(hunters=self.hunters, props=self.props), zones=self.zones, sounds=self.sounds,
                     lamps=[{k: v for k, v in l.items() if k != "area"} for l in self.lamps], **(dict(reflection=self.reflection) if self.reflection else {}))
 
     def everything(self):
-        return dict(id=self.id, name=self.name, lo=self.lo, hi=self.hi, solids=self.solids, drawn=self.drawn, waters=self.waters, openings=self.openings, spots=self.spots,
+        return dict(id=self.id, name=self.name, lo=self.lo, hi=self.hi, solids=self.solids, grounds=self.uneven(), drawn=self.drawn, waters=self.waters, openings=self.openings, spots=self.spots,
                     hunters=self.hunters, props=self.props, zones=self.zones, lamps=self.lamps, places=self.places)
 
 
@@ -335,7 +341,7 @@ MATERIAL = dict(paving="stone", stone="stone", trim="stone", earth="stone", plas
                 wood="wood", dark="wood", canvas="fabric", hay="fabric", iron="metal", copper="metal", leaf="fabric", water="water", unseen="stone",
                 paint="wood", velvet="fabric", brass="metal", glass="glass", sand="stone", planks="wood", timber="wood", hull="wood",
                 shingle="wood", rope="fabric", ice="glass", steel="metal", cork="wood", card="wood", paper="fabric", enamel="ceramic", foam="rubber", oak="wood",
-                cherry="wood")
+                cherry="wood", snow="snow", skin="metal", alloy="metal", seat="fabric", frozen="ice")
 
 
 def minus(rect, holes):

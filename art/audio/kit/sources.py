@@ -76,8 +76,8 @@ LIBRARIES = {
         folders=["/licenses/lavender-cc0-sounds/LICENSE"] + [f"/sounds/lavender-cc0-sounds/{pack}/" for pack in (
             "25-CC0-mud-sfx", "40-cc0-water-splash-slime-sfx", "75-cc0-breaking-falling-hit-sfx", "80-CC0-RPG-SFX", "100-cc0-sfx-2", "100-CC0-wood-metal-SFX")]),
     "freesound": dict(
-        title="Recordings from Freesound", by="JakLocke (Bullets dropping to floor 3), rakurka (Incoming Ricochets), lsprice (los33), jorickhoofd (Dropping glass shard 4), Troutpack (glass fall break), chris_81, wavecal22, LampEight, gevaroy, Pablobd, craigsmith, mickyman5000, nellylongarms, Sheyvan, martian, simon.danielsson, nicktermer and vero.marengere",
-        page="https://huggingface.co/datasets/benjamin-paine/freesound-laion-640k", licence="CC BY 4.0 (JakLocke, jorickhoofd, Troutpack), CC BY 3.0 (rakurka, lsprice), CC0 1.0 (the others). Cut and filtered here.", named=True,
+        title="Recordings from Freesound", by="JakLocke (Bullets dropping to floor 3), rakurka (Incoming Ricochets), lsprice (los33), jorickhoofd (Dropping glass shard 4), Troutpack (glass fall break), Percy Duke (Ice Block - Sliding, Crunching, Scraping), Benboncan (windscape), OGsoundFX (Ice Cavern), bajko, Ryding, kyles, psychentist, Anthousai, eben-frostey, martinimeniscus, chris_81, wavecal22, LampEight, gevaroy, Pablobd, craigsmith, mickyman5000, nellylongarms, Sheyvan, martian, simon.danielsson, nicktermer, johanwestling and vero.marengere",
+        page="https://huggingface.co/datasets/benjamin-paine/freesound-laion-640k", licence="CC BY 4.0 (JakLocke, jorickhoofd, Troutpack, Benboncan, OGsoundFX), CC BY 3.0 (rakurka, lsprice, Percy Duke), CC0 1.0 (the others). Cut and filtered here.", named=True,
         rows={  # Where each is kept in that public copy of Freesound's free recordings: https://freesound.org/s/<number>
             "388051.flac": ("train", 329, "a40ad54bd7ab343474aaa7eac53485147c6a5ff6c58fadff56b11be8dadc1bca"),
             "412259.flac": ("train", 3635, "2a4ba45b32f5388a89053ccecc094e9f6afe2d6250459f6756ab53d02759ff4c"),
@@ -100,6 +100,18 @@ LIBRARIES = {
             "590126.flac": ("train", 3211, "bb28586e29e55ed4b14d511f44b62d385c9caffc388adcfbb93ceecd95355944"),  # glass fall break, by Troutpack, CC BY 4.0
             "320258.flac": ("train", 1118, "29e982d40f26b9b6c579940b8689ee85dab353e14ae0774f899e12fd2c74c3e7"),  # Rough Breathing, by nicktermer, CC0
             "513407.flac": ("train", 381, "5cad7bb6d5b95c80542444abb090357de5e8f690cedde65151305c8fdca334d5"),  # Woman Breathing ASMR 01, by vero.marengere, CC0
+            "378056.flac": ("test", 2747, "4efac7a397370507dbf7ed578717070e29f20b4e25865d66236686a88ac2740a"),  # sfx snow footstep-01, by bajko, CC0
+            "377789.flac": ("train", 3602, "30865bae568fb72c9a88db227f3e7129bf407d1f9ca5ae2b9c8ebad60e723d7e"),  # gun 9mm 15m in front m10, by johanwestling, CC0
+            "94368.flac": ("train", 663, "60525c846af77e740fce6da55960ea700db6ff4658f64a7241adbf74c2cf26ac"),  # Throwing some snowclods, by Ryding, CC0
+            "94366.flac": ("test", 1113, "d9a19ea3a8e0e4baa20167c99360ffbf88d1b2b3b690e049e9926f396d266168"),  # Wrestling in snow, by Ryding, CC0
+            "450862.flac": ("test", 3453, "82152548c03aa3bb22085678a98795966d6c87654352f9a7d9eee6ed5def6146"),  # A squeaky block of snow for an igloo, by kyles, CC0
+            "420634.flac": ("test", 1500, "ce4e61824b2ea621dec0c628ffc5054cfe8c5dcf4bde293e1337d06fc4ae1114"),  # Ice Block - Sliding, Crunching, Scraping, by Percy Duke, CC BY 3.0
+            "168575.flac": ("train", 3609, "95387b90116cf29a08e3d4de0e56cad58f4b64a0808f5b50cc0bd5416505849e"),  # IceCrash, by psychentist, CC0
+            "406079.flac": ("train", 2276, "f957c0753d60142370a4870ef0b2156fe4b3f9ff72ccb94922b3b1b91d5af00d"),  # dropping a chunk of ice into cooler 09, by Anthousai, CC0
+            "608685.flac": ("train", 1773, "89dfcd01e8085b8b46c40890effb02e69d96d46f969c93b46be24086903c34fc"),  # Wham n Shatter, by eben-frostey, CC0
+            "199440.flac": ("test", 2953, "c52e5dd5ee8c9ebfe301895b79d8326e58405559ac2ecfbef1a11cd076b2c6ff"),  # A scoop in ice, by martinimeniscus, CC0
+            "78430.flac": ("train", 1509, "1a87b5645328d53b5faabdb1968a7e8e087b6233ed3e58c774243fc38edb159a"),  # Windscape, by Benboncan, CC BY 4.0
+            "423145.flac": ("test", 3342, "3263c9327c9adcd90f60c1856d329569459dcf8f289876d4d0207a1a93b0fc8a"),  # Ice Cavern, by OGsoundFX, CC BY 4.0
         }),
     "whistling": dict(
         title="People whistling, from Wikimedia Commons", by="TwoWings, stilgar, Makemi and El aprendelenguas",
@@ -198,7 +210,8 @@ def fetch(name):
     lib, home = LIBRARIES[name], HOME / name
     if "zip" in lib:
         return unpack(name, home)
-    if home.exists():
+    missing = {file: row for file, row in lib.get("rows", {}).items() if not (home / file).exists()}
+    if home.exists() and not missing:
         return home
     HOME.mkdir(parents=True, exist_ok=True)
     print(f"Downloading {lib['title']}")
@@ -211,14 +224,15 @@ def fetch(name):
             (Path(scratch) / "out").rename(home)
         return home
     if "rows" in lib:
-        with tempfile.TemporaryDirectory(dir=HOME) as scratch:
-            for file, (split, row, digest) in lib["rows"].items():
-                where = f"https://datasets-server.huggingface.co/rows?dataset={lib['page'].split('datasets/')[1]}&config=default&split={split}&offset={row}&length=1"
-                data = download(json.loads(download(where))["rows"][0]["row"]["audio"][0]["src"])
-                if hashlib.sha256(data).hexdigest() != digest:
-                    raise ValueError(f"{file} is not the recording these sounds were made from")
-                (Path(scratch) / file).write_bytes(data)
-            shutil.copytree(scratch, home)
+        home.mkdir(exist_ok=True)
+        for file, (split, row, digest) in missing.items():
+            where = f"https://datasets-server.huggingface.co/rows?dataset={lib['page'].split('datasets/')[1]}&config=default&split={split}&offset={row}&length=1"
+            data = download(json.loads(download(where))["rows"][0]["row"]["audio"][0]["src"])
+            if hashlib.sha256(data).hexdigest() != digest:
+                raise ValueError(f"{file} is not the recording these sounds were made from")
+            part = (home / file).with_suffix(".part")
+            part.write_bytes(data)
+            part.rename(home / file)
         return home
     if "files" in lib:
         with tempfile.TemporaryDirectory(dir=HOME) as scratch:

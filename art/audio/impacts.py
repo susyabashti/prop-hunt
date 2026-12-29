@@ -67,12 +67,12 @@ def straw(rng, s=0.4):
     return unit(modal.grit(s, rng, 900, 10000, 2600, 0.0012, np.sin(np.pi * np.clip(clock(s) / s, 0, 1)) ** 0.7 * np.exp(-clock(s) / (s * 0.45))))
 
 
-MATERIALS = {"wood": "Wood", "metal": "Metal and brass", "ceramic": "Ceramic", "glass": "Glass", "fabric": "Cloth and hay", "rubber": "Rubber", "stone": "Stone", "plaster": "Plaster wall", "water": "Water", "flesh": "A Hunter"}
-BREAKS = ("wood", "metal", "ceramic", "glass", "fabric", "rubber")
+MATERIALS = {"wood": "Wood", "metal": "Metal and brass", "ceramic": "Ceramic", "glass": "Glass", "fabric": "Cloth and hay", "rubber": "Rubber", "stone": "Stone", "plaster": "Plaster wall", "water": "Water", "snow": "Snow", "ice": "Ice", "flesh": "A Hunter"}
+BREAKS = ("wood", "metal", "ceramic", "glass", "fabric", "rubber", "snow", "ice")
 
 for _m, _n in MATERIALS.items():
-    sound(f"impacts/{_m}/shot", f"{_n}: hit by a bullet", group=_m, variants=5 if _m != "flesh" else 3, bus="impacts", loud=-15 if _m not in ("fabric", "plaster") else -16, near=2.5, far=45, pitch=0.05, priority=5)(lambda rng, i, m=_m: shot(m, rng, i))
-    sound(f"impacts/{_m}/blow", f"{_n}: hit by the knife or mallet", group=_m, variants=3, bus="impacts", loud=-16, near=2, far=28, pitch=0.05, priority=5)(lambda rng, i, m=_m: blow(m, rng, i))
+    sound(f"impacts/{_m}/shot", f"{_n}: hit by a bullet", group=_m, variants=5 if _m != "flesh" else 3, bus="impacts", loud=-15 if _m not in ("fabric", "plaster", "snow") else (-17 if _m == "snow" else -16), near=2.5, far=45, pitch=0.05, priority=5)(lambda rng, i, m=_m: shot(m, rng, i))
+    sound(f"impacts/{_m}/blow", f"{_n}: hit by the knife or mallet", group=_m, variants=3, bus="impacts", loud=-16 if _m != "snow" else -19, near=2, far=28, pitch=0.05, priority=5)(lambda rng, i, m=_m: blow(m, rng, i))
     if _m in BREAKS:
         sound(f"impacts/{_m}/break", f"{_n}: coming apart", group=_m, variants=3, bus="impacts", loud=-13, near=3, far=50, pitch=0.04, priority=6)(lambda rng, i, m=_m: broken(m, rng, i))
 

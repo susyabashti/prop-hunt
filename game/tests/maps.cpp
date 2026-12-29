@@ -114,7 +114,7 @@ void finished_maps_keep_the_rules() {
         CHECK(load_map_scene(PH_CONTENT, m, scene, error), "%s: %s", map_folder(id), error.c_str());
         CHECK(!scene.instances.empty() && scene.lights.size() == m.lamps.size(), "%s draws nothing", map_folder(id));
         CHECK(scene.still_count() + scene.wheels.size() == scene.instances.size(), "%s has still things after its wheels", map_folder(id));
-        CHECK(!scene.wheels.empty() == (id == MapId::kWorkshop), "%s has %zu wheels", map_folder(id), scene.wheels.size());
+        CHECK(!scene.wheels.empty() == (id == MapId::kWorkshop || id == MapId::kLayover), "%s has %zu wheels", map_folder(id), scene.wheels.size());
     }
 }
 

@@ -66,7 +66,7 @@ Instance empty_place() {
 void add_plain_solids(const Map& map, Scene& scene) {
     for (const StaticSolid& s : map.solids) {
         const float3 up = rotate(s.pose.turn, {0, 1, 0});
-        if (up.y < 0.999f || s.corners) continue;
+        if (up.y < 0.999f || s.corners || s.ground) continue;
         const float3 x = rotate(s.pose.turn, {s.shape.size.x * 0.5f, 0, 0}), z = rotate(s.pose.turn, {0, 0, s.shape.size.z * 0.5f});
         const float3 half(std::fabs(x.x) + std::fabs(z.x), 0, std::fabs(x.z) + std::fabs(z.z));
         scene.solids.push_back({s.pose.position - half, s.pose.position + half + float3(0, s.shape.size.y, 0)});
@@ -162,13 +162,13 @@ void add_waters(const Map& map, Scene& scene) {
 // Draws the solids themselves, coloured by what they are made of.
 bool make_plain_scene(const MapFile& map, Scene& scene, std::string& error) {
     static const float3 colours[] = {{0.52f, 0.47f, 0.41f}, {0.42f, 0.24f, 0.12f}, {0.20f, 0.20f, 0.22f}, {0.62f, 0.24f, 0.13f}, {0.45f, 0.62f, 0.62f},
-                                     {0.55f, 0.16f, 0.12f}, {0.06f, 0.06f, 0.06f}, {0.78f, 0.70f, 0.58f}, {0.05f, 0.22f, 0.25f}, {0.70f, 0.45f, 0.34f}};
+                                     {0.55f, 0.16f, 0.12f}, {0.06f, 0.06f, 0.06f}, {0.78f, 0.70f, 0.58f}, {0.05f, 0.22f, 0.25f}, {0.80f, 0.85f, 0.92f}, {0.42f, 0.62f, 0.70f}, {0.70f, 0.45f, 0.34f}};
     const uint32_t first = uint32_t(scene.materials.size());
     for (size_t i = 0; i < std::size(colours); ++i) {
         const Material kind = Material(i);
         GpuMaterial g = {};
         g.base_metallic = float4(colours[i], kind == Material::kMetal ? 1.f : 0.f);
-        g.rough_coat = {kind == Material::kWater || kind == Material::kGlass ? 0.08f : kind == Material::kMetal ? 0.4f : 0.8f, 0, 0, 0};
+        g.rough_coat = {kind == Material::kWater || kind == Material::kGlass || kind == Material::kIce ? 0.08f : kind == Material::kMetal ? 0.4f : 0.8f, 0, 0, 0};
         g.emissive_alpha = {0, 0, 0, 1};
         scene.materials.push_back(g);
     }
@@ -184,6 +184,8 @@ bool make_plain_scene(const MapFile& map, Scene& scene, std::string& error) {
         if (s.shape.kind == SolidShape::Kind::kBox || s.corners) {
             i.mesh = build.rounded_box(size, min(0.04f, min(size.x, min(size.y, size.z)) * 0.3f), 2);
             i.transform = i.transform * translation({0, size.y * 0.5f, 0});
+        } else if (s.ground) {
+            i.mesh = build.ground(*s.ground);
         } else {
             const float round = s.shape.kind == SolidShape::Kind::kCapsule ? size.x * 0.49f : min(0.04f, min(size.x * 0.3f, size.y * 0.3f));
             i.mesh = build.turned({{0, 0, 0}, {0.5f * size.x, 0, round}, {0.5f * size.x, size.y, round}, {0, size.y, 0}});

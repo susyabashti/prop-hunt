@@ -1,6 +1,6 @@
 // Compares what is drawn of a finished map with what is solid in it. Fails if bullets stop in the air or fly through
 // something, or if a Hunter can get their eyes into a wall or a pot.
-// Usage: surface_check village|workshop|harbor|kitchen|gulch|baths [content folder] [--list] [--near x,y,z,metres]
+// Usage: surface_check village|workshop|harbor|kitchen|gulch|baths|layover [content folder] [--list] [--near x,y,z,metres]
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -152,7 +152,7 @@ std::string solid_at(const Map& map, float3 p) {
 int main(int argc, char** argv) {
     int id = 0;
     while (id < kMapCount && (argc < 2 || std::string(argv[1]) != map_folder(MapId(id)))) ++id;
-    if (id == kMapCount) return fprintf(stderr, "Usage: surface_check village|workshop|harbor|kitchen|gulch|baths [content folder] [--list] [--near x,y,z,metres]\n"), 1;
+    if (id == kMapCount) return fprintf(stderr, "Usage: surface_check village|workshop|harbor|kitchen|gulch|baths|layover [content folder] [--list] [--near x,y,z,metres]\n"), 1;
     std::string content = "content", error;
     size_t most = 8;
     float3 middle;
@@ -250,11 +250,13 @@ int main(int argc, char** argv) {
             const float share = float(f.count) / float(std::max<size_t>(of, 1));
             CHECK(share <= most_share, "%s: %.3f%% of them, at most %.3f%% are fine. Try --list, and see \"What is solid\" in art/maps/README.md", what, double(share * 100), double(most_share * 100));
         };
-        few("bullets stop in the air", floating, shots, 0.004f);
-        few("bullets leave their mark on nothing", unmarked, shots, 0.005f);
-        few("bullets fly through something", passed, shots, 0.005f);
+        // Rocks and drifts are drawn finer than the squares of uneven ground.
+        const bool uneven = std::any_of(map.solids.begin(), map.solids.end(), [](const StaticSolid& s) { return s.ground != nullptr; });
+        few("bullets stop in the air", floating, shots, uneven ? 0.02f : 0.004f);
+        few("bullets leave their mark on nothing", unmarked, shots, uneven ? 0.015f : 0.005f);
+        few("bullets fly through something", passed, shots, uneven ? 0.008f : 0.005f);
         few("eyes get into something", eyes, steps, 0.0003f);
-        few("eyes are too close to something", close, steps, 0.001f);
+        few("eyes are too close to something", close, steps, uneven ? 0.002f : 0.001f);
     }
     return report();
 }

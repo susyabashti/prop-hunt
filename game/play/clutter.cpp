@@ -63,16 +63,16 @@ class LayerAgainstTree : public JPH::ObjectVsBroadPhaseLayerFilter {
 float bounce_of(Material m) {
     switch (m) {
         case Material::kRubber: return 0.6f;
-        case Material::kGlass: case Material::kMetal: return 0.32f;
+        case Material::kGlass: case Material::kMetal: case Material::kIce: return 0.32f;
         case Material::kCeramic: case Material::kStone: return 0.25f;
-        case Material::kFabric: return 0.05f;
+        case Material::kFabric: case Material::kSnow: return 0.05f;
         default: return 0.28f;
     }
 }
 // How much of its bounce steel keeps on such a floor.
 float hardness_of(Material m) {
     switch (m) {
-        case Material::kFabric: case Material::kFlesh: return 0.3f;
+        case Material::kFabric: case Material::kFlesh: case Material::kSnow: return 0.3f;
         case Material::kRubber: return 0.6f;
         case Material::kWood: return 0.8f;
         default: return 1;

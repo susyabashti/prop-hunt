@@ -1,6 +1,7 @@
 // Plays a practice match and writes down what the player would have heard, as a .wav file.
-//     match_sound OUT.wav [hunter|prop] [seconds] [seed] [content folder] [all|cues|weapons|music]
+//     match_sound OUT.wav [hunter|prop] [seconds] [seed] [content folder] [all|cues|weapons|music] [map number]
 // Without a Mac this is the way to listen to the game, or to measure it.
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -28,12 +29,14 @@ void write_wav(FILE* f, const std::vector<int16_t>& samples) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    if (argc < 2) return std::fprintf(stderr, "match_sound OUT.wav [hunter|prop] [seconds] [seed] [content folder] [all|cues|weapons|music]\n"), 2;
+    if (argc < 2) return std::fprintf(stderr, "match_sound OUT.wav [hunter|prop] [seconds] [seed] [content folder] [all|cues|weapons|music] [map number]\n"), 2;
     const Team side = argc > 2 && std::string(argv[2]) == "prop" ? Team::kProps : Team::kHunters;
     const float seconds = argc > 3 ? float(std::atof(argv[3])) : 120;
     MatchSetup setup;
     setup.seed = argc > 4 ? uint64_t(std::atoll(argv[4])) : 1;
     setup.content = argc > 5 ? argv[5] : PH_CONTENT;
+
+    if (argc > 7) setup.map = MapId(std::clamp(std::atoi(argv[7]), 0, kMapCount - 1));
 
     GameAudio audio;
     std::string error;

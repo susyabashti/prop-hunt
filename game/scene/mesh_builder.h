@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "scene/scene.h"
+#include "sim/solids.h"
 
 namespace ph {
 
@@ -23,6 +24,8 @@ public:
     // A shape turned around the vertical axis, like pottery on a wheel.
     uint32_t turned(const std::vector<OutlinePoint>& outline, int sides = 32);
     uint32_t sphere(float radius, int sides = 32);
+    // Uneven ground as it is walked on.
+    uint32_t ground(const Ground& g);
     // A two-sided sheet. `shape` maps (0..1, 0..1) to a position.
     uint32_t sheet(const std::function<float3(float, float)>& shape, int across, int along);
 

@@ -1,0 +1,371 @@
+{
+ "page": {
+  "title": "Frozen Layover layout",
+  "about": "a snowy mountain map where an old propeller airliner has come down across a frozen river, with ice caves, a wooden weather station and a camp",
+  "heading": "Frozen Layover",
+  "intro": "An airliner has come down in deep snow, right across a frozen river, and now it is the bridge. In plain blocks, to walk through.",
+  "galleryHeading": "What it is like to stand in it",
+  "galleryLead": "Pictures of the block model at eye level. Colours only say what is what: white is snow, blue is ice, grey is rock, silver is the plane. Real snow, light and detail come in the next step.",
+  "routesHeading": "Five ways to get away",
+  "routesLead": "Pick one to see it run through the model. Nobody needs a ladder, and Hunters can follow everywhere.",
+  "levelsHeading": "Three levels, and the plane joins them all",
+  "levelsLead": "This is our own map with its own floor plan. What it takes from de_survivor is the idea and the mood: a plane crash in deep snow, cold blue light, a frozen stream, rock and caves.",
+  "lookHeading": "19 new things to hide as",
+  "lookAlt": "Simple stand-ins for the nineteen objects in rows by size, from steamer trunk and snowman to compass and paper aeroplane",
+  "lookLead": "Large: steamer trunk, drinks trolley, snowman, rescue sled, fuel drum, landing wheel. Medium: suitcase, hat box, jerrycan, field radio, parachute pack, tea urn. Tiny: pilot's cap, thermos flask, flying goggles, snow globe, brass compass, dinner on a tray, paper aeroplane. These are simple stand-ins to show size. The real ones are made after you approve the layout.",
+  "questions": [
+   "Is the plane as a bridge the right heart for this map, or do you want more open snow?",
+   "Are there enough caves and tunnels?",
+   "Would you add or drop any of the 19 objects?"
+  ]
+ },
+ "gallery": [
+  {
+   "img": "camp",
+   "alt": "The plane seen from the camp, with its open cabin doors, the broken wing running down to the river and rock behind it",
+   "says": "From the camp: the plane is the bridge, and the broken wing is the way down"
+  },
+  {
+   "img": "roof",
+   "alt": "View along the plane's roof from the ledge to the red tail fins, with the wooden weather station on the right and the camp on the left",
+   "says": "Along the plane's roof, high over the river"
+  },
+  {
+   "img": "river",
+   "alt": "On the frozen river, with the plane overhead and its cargo door hanging down like a ramp",
+   "says": "On the river, with the cargo door as a ramp into the hold"
+  },
+  {
+   "img": "cave",
+   "alt": "Inside the blue ice cave, looking out along the river to the plane",
+   "says": "In the ice cave, looking out at the plane"
+  },
+  {
+   "img": "cabin",
+   "alt": "Inside the cabin: teal seats on both sides of a red carpet, with doors open to the snow",
+   "says": "In the cabin, with doors on both sides"
+  },
+  {
+   "img": "fall",
+   "alt": "The frozen waterfall at the end of the river, with a dark way in on its left",
+   "says": "The frozen waterfall. The grotto starts on its left"
+  }
+ ],
+ "caves": {
+  "ice cave": "lower",
+  "grotto": "lower",
+  "shelter": "ground"
+ },
+ "open": {
+  "view": "all",
+  "button": "Whole map",
+  "sea": null,
+  "land": [
+   -6,
+   "#dbe7f1"
+  ],
+  "colours": [
+   "#dfeaf2",
+   "#a9c9e2",
+   "#4a7fb8"
+  ],
+  "sun": "#fff0dc",
+  "bounce": "#dbe6f2",
+  "walkFrom": [
+   7.5,
+   0.13,
+   11.4
+  ],
+  "walkYaw": 315,
+  "walkLight": 0.72,
+  "light": 0.72,
+  "under": "#8fa3b5",
+  "heights": [
+   -1.2,
+   2.75
+  ],
+  "cameras": {
+   "all": {
+    "at": [
+     1,
+     -4,
+     2
+    ],
+    "from": [
+     27,
+     40,
+     48
+    ]
+   },
+   "upper": {
+    "at": [
+     0,
+     0,
+     0
+    ],
+    "from": [
+     14,
+     54,
+     38
+    ]
+   },
+   "ground": {
+    "at": [
+     0,
+     -1,
+     2
+    ],
+    "from": [
+     14,
+     64,
+     40
+    ]
+   },
+   "lower": {
+    "at": [
+     -1,
+     -4,
+     -1
+    ],
+    "from": [
+     8,
+     46,
+     32
+    ]
+   }
+  },
+  "fill": 3.4
+ },
+ "levels": [
+  {
+   "floor": "upper",
+   "button": "High up",
+   "name": "Ledge, plane roof and loft",
+   "says": "A rock ledge runs along the north and a ridge down the east. From the ledge you step onto the plane's roof and run over the river to its three red tail fins. One wing leans on the weather station's deck."
+  },
+  {
+   "floor": "ground",
+   "button": "Snow",
+   "name": "Snow, cabin and weather station",
+   "says": "Two banks of deep snow with a camp, a radio mast and firs. The cabin runs straight across from one bank to the other, with five ways in and out of it."
+  },
+  {
+   "floor": "lower",
+   "button": "Below",
+   "name": "River, hold and caves",
+   "says": "The frozen river goes from an ice cave to a frozen waterfall with a grotto behind it. The plane's hold has a bar, and a tunnel through the snow leads from it to the station's cellar."
+  }
+ ],
+ "routes": [
+  {
+   "name": "Down the hole",
+   "says": "Off the ledge, through a hole in the ice, and out by the meltwater passage.",
+   "via": [
+    [
+     -9,
+     3.57,
+     -18.4
+    ],
+    [
+     -17.8,
+     3.54,
+     -16.4
+    ],
+    [
+     -20.6,
+     -4.15,
+     -13.4,
+     "jump"
+    ],
+    [
+     -12.6,
+     -1.5,
+     -17.9
+    ],
+    [
+     -7,
+     0.27,
+     -11.8
+    ]
+   ]
+  },
+  {
+   "name": "Wing, deck, cellar",
+   "says": "Out of the emergency exit, up the wing, down through the station and back into the plane underground.",
+   "via": [
+    [
+     0,
+     1.2,
+     8
+    ],
+    [
+     0,
+     1.2,
+     4.6
+    ],
+    [
+     -9.5,
+     2.51,
+     4.5
+    ],
+    [
+     -16,
+     3.4,
+     6.8
+    ],
+    [
+     -17,
+     3.4,
+     13
+    ],
+    [
+     -15.5,
+     0.2,
+     16
+    ],
+    [
+     -19,
+     -2.8,
+     14.4
+    ],
+    [
+     -7,
+     -2.8,
+     14.3
+    ],
+    [
+     0,
+     -1.5,
+     9
+    ]
+   ]
+  },
+  {
+   "name": "Over the roof",
+   "says": "From the rock ledge to the tail, high over the river, and a jump into the snow.",
+   "via": [
+    [
+     -3,
+     3.54,
+     -18
+    ],
+    [
+     0,
+     3.8,
+     -9
+    ],
+    [
+     0,
+     3.8,
+     8
+    ],
+    [
+     3.6,
+     3.8,
+     15.4
+    ],
+    [
+     4.4,
+     0.45,
+     18.4,
+     "jump"
+    ]
+   ]
+  },
+  {
+   "name": "The river run",
+   "says": "From the ice cave under the plane, then up the broken wing into the cabin and out on the north bank.",
+   "via": [
+    [
+     -18,
+     -4.15,
+     -11
+    ],
+    [
+     -6,
+     -4.2,
+     -6.42
+    ],
+    [
+     3,
+     -4.2,
+     -1.2
+    ],
+    [
+     14.8,
+     -4.0,
+     4.5
+    ],
+    [
+     5,
+     0.3,
+     4.5
+    ],
+    [
+     0,
+     1.2,
+     2
+    ],
+    [
+     0,
+     1.2,
+     -8.4
+    ],
+    [
+     -6,
+     0.36,
+     -12
+    ]
+   ]
+  },
+  {
+   "name": "Behind the waterfall",
+   "says": "Into the grotto, round and up through the rock, and out on the north bank.",
+   "via": [
+    [
+     21.5,
+     -0.39,
+     13
+    ],
+    [
+     19,
+     -4.2,
+     3.8
+    ],
+    [
+     23.2,
+     -4.1,
+     1.2
+    ],
+    [
+     22.6,
+     -0.7,
+     -6.4
+    ],
+    [
+     14.5,
+     0.29,
+     -9
+    ]
+   ]
+  }
+ ],
+ "facts": [
+  [
+   "54 × 44 m",
+   "About as big as the Wild West town. Eight seconds to sprint from side to side."
+  ],
+  [
+   "290 objects",
+   "About that many each round, mixed up every time, as on the other maps."
+  ],
+  [
+   "3:50 hunt",
+   "A first guess. Matches between bots settle it after the layout is agreed."
+  ],
+  [
+   "50 minutes",
+   "That long Props ran through it in the game's own check. Nobody fell out, got stuck for good, or could hide where a Hunter can't see them."
+  ]
+ ]
+}

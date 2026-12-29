@@ -31,12 +31,16 @@ LARGE = 12.0      # Solids longer than this are walls and floors, which are draw
 HEADROOM = 1.9    # Above a ramp.
 SMALL = .28       # And so is whatever is shorter than this, such as crumbs.
 SOFT = ("Grass", "foliage", "leafcore", "net", "clear", "water", "Water", "sea", "fall", "puddle", "foam", "far", "haystraw", "flame", "daylight", "skyglass")
+GROUND = ("snow", "trodden", "riverice", "gneiss")  # What uneven ground is drawn with. Large pieces that follow it are the land itself.
 MADE_OF = dict(wood="wood", metal="metal", stone="stone", plaster="plaster", fabric="fabric", ceramic="ceramic", glass="glass", rubber="rubber")
 KINDS = dict(  # What the sheets and plain colours of `make.py` are made of, for sounds and marks.
     stone="cobbles flags masonry paving stone sand dirt redrock stonework soil", ceramic="brick clay enamel glaze pooltile dial opal", plaster="plaster",
     metal="metal inox brassy coppery silvery hot hotter mirror", fabric="fabric cloth weave linen canvas haystack straw", glass="ice frost pane frosted")
 MATERIAL = {name: kind for kind, names in KINDS.items() for name in names.split()}
 STRIP_KIND = dict(iron="metal", brass="metal", trim="stone")
+
+
+UNDER_LAND = ("lintel", "shaft")  # What terrain.py puts between the land and its caves. Without it small Props would fall in between. Where the ice drawn there is thinner, bullets pass it.
 
 
 def _directions():
@@ -95,6 +99,30 @@ class Crowd(list):
     def __init__(self, solids):
         super().__init__(solids)
         self.lo, self.hi = (np.array([getattr(s, k) for s in solids]).reshape(-1, 3) for k in ("lo", "hi"))
+
+
+class Land:
+    """Uneven ground, solid from one side only. The art of its rocks and drifts may stand out a little, and stays as it is."""
+    LOOSELY, DEEP = .20, .80
+
+    def __init__(self, terrain, ceiling):
+        self.t, self.way = terrain, -1 if ceiling else 1
+        rows, cols = np.where(terrain.cover != " ")
+        self.lo = np.array([terrain.lo[0] + cols.min() * terrain.cell, terrain.y.min() - self.DEEP, terrain.lo[1] + rows.min() * terrain.cell])
+        self.hi = np.array([terrain.lo[0] + (cols.max() + 1) * terrain.cell, terrain.y.max() + self.DEEP, terrain.lo[1] + (rows.max() + 1) * terrain.cell])
+        self.flat = np.cos(np.radians(terrain.steep()))
+
+    def out(self, p):
+        t = self.t
+        x, z = (p[:, 0] - t.lo[0]) / t.cell, (p[:, 2] - t.lo[1]) / t.cell
+        i, j = np.clip(x.astype(int), 0, t.across - 2), np.clip(z.astype(int), 0, t.deep - 2)
+        u, v = np.clip(x - i, 0, 1), np.clip(z - j, 0, 1)
+        a, b, d, e = t.y[j, i], t.y[j, i + 1], t.y[j + 1, i], t.y[j + 1, i + 1]
+        falling = np.where(v >= u, a + (d - a) * v + (e - d) * u, a + (b - a) * u + (e - b) * v)
+        rising = np.where(u + v <= 1, a + (b - a) * u + (d - a) * v, e + (d - e) * (1 - u) + (b - e) * (1 - v))
+        off = (p[:, 1] - np.where(abs(a - e) <= abs(b - d), falling, rising)) * self.way
+        here = (t.cover[j, i] != " ") & (off > -self.DEEP) & (x > -.5) & (x < t.across - .5) & (z > -.5) & (z < t.deep - .5)
+        return np.where(here, np.maximum(off * self.flat[j, i] - self.LOOSELY, 0), 9.)
 
 
 def close_to(solids, lo, hi, reach):
@@ -396,6 +424,7 @@ def fit(f, keep=(), quiet=False):
     lo, hi = np.array(layout.lo, float) - 1, np.array(layout.hi, float) + 1
     drawn = Drawn(f.mesh, lo, hi)
     solids = [Solid(s) for s in layout.solids]
+    land = [Land(t, ceiling) for _, t, ceiling in getattr(layout, "grounds", ())]
 
     # Solids with air in them.
     out = []
@@ -411,7 +440,7 @@ def fit(f, keep=(), quiet=False):
         p, n = s.surface()
         inside = (p > lo + .9).all(1) & (p < hi - .9).all(1)
         p, n = p[inside], n[inside]
-        others = [o for o in solids if o is not s and (o.lo < s.hi + .1).all() and (o.hi > s.lo - .1).all()]
+        others = [o for o in solids + land if o is not s and (o.lo < s.hi + .1).all() and (o.hi > s.lo - .1).all()]
         if len(p):
             p = p[outside(others, p + n * .03, .05) > .001]
         if not len(p):
@@ -429,7 +458,7 @@ def fit(f, keep=(), quiet=False):
     tell(len(drawn.points), "pieces.", len(given_up), "solids do not match,", sum(len(o) for *_, o in given_up), "pieces in them")
     for s, share, own in given_up:
         tell("  ", s.s.get("part"), s.s["look"], [round(float(v), 1) for v in s.s["size"]], round(share, 2), len(own))
-    left = [s for s in solids if id(s) not in gone]
+    left = [s for s in solids if id(s) not in gone] + land
     done, taken = [], set()  # Something drawn within several solids, such as all that is under one stair, is made once.
     for s, share, own in given_up:
         done.append((s, share, drawn.whole([i for i in own if i not in taken])))
@@ -439,6 +468,10 @@ def fit(f, keep=(), quiet=False):
     for s, share, own in given_up:
         made = [(h, drawn.material[group[0]]) for group in own for h in next(done)]
         made = _without_hidden([h for h, _ in made], dict((id(h), m) for h, m in made))
+        if land and s.s.get("part") in UNDER_LAND:
+            s.new = [solid(h, kind_of(m, s.s["material"]), s.s["part"]) for h, m in made]
+            s.stays = [{**s.s, "seeThrough": True}]
+            continue
         if not made:  # Then the next step finds what is there instead.
             out.append(("nothing drawn in it", s, share, 0))
             s.new = []
@@ -450,7 +483,7 @@ def fit(f, keep=(), quiet=False):
         s.new = new + ([core] if core else [])
 
     # Drawn things that stick out.
-    everything = Crowd([s for s in solids if id(s) not in gone] + [_Fitted(e) for s, _, _ in given_up for e in getattr(s, "new", [s.s])])
+    everything = Crowd([s for s in solids if id(s) not in gone] + [_Fitted(e) for s, _, _ in given_up for e in getattr(s, "new", [s.s])] + land)
     sizes = drawn.hi - drawn.lo
     order = np.sort(sizes, axis=1)
     maybe = np.flatnonzero(order[:, 2] > .05)
@@ -464,6 +497,10 @@ def fit(f, keep=(), quiet=False):
     for k, w in enumerate(at_once(sticks_out, min(200, len(maybe)))):
         worst[k::200] = w
     sticks = maybe[worst > OUT]
+    if land:
+        def is_land(i):  # Or the hills far around it.
+            return order[i, 2] > 40 or order[i, 2] >= 2 and drawn.material[i].split(":")[0] in GROUND and np.median(outside(land, spread(drawn.points[i], .3), 1.)) < .5
+        sticks = sticks[[not is_land(i) for i in sticks]]
     tell(len(sticks), "pieces stick out")
     crowds = defaultdict(list)
     for i, *lining in drawn.whole(list(sticks)):
@@ -487,7 +524,7 @@ def fit(f, keep=(), quiet=False):
     extra = [e for e, yes in zip(extra, blocks) if not yes]
     found = []
     for s in solids:
-        found += getattr(s, "new", [s.s])
+        found += getattr(s, "new", [s.s]) + getattr(s, "stays", [])
     found += [solid(h, kind_of(m, None), "drawn " + m) for h, m in extra]
     if not quiet:
         print(f"{layout.id}: {len(solids)} solids in the layout, {len(given_up)} of them did not match what is drawn. {len(extra)} new ones for what sticks out. {len(found)} in all, "

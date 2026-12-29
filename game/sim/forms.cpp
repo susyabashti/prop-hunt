@@ -27,7 +27,7 @@ std::vector<int> forms_of(MapId map) {
 const char* tier_name(int tier) { return tier == 1 ? "Large" : tier == 2 ? "Medium" : "Tiny"; }
 const char* tier_speed_name(int tier) { return tier == 1 ? "Slow" : tier == 2 ? "Steady" : "Fast"; }
 const char* map_name(MapId map) {
-    static const char* const names[kMapCount] = {"Village Plaza", "Toy Workshop", "Harbor Tavern", "Rats’ Kitchen", "Redrock Gulch", "Rivals’ Baths"};
+    static const char* const names[kMapCount] = {"Village Plaza", "Toy Workshop", "Harbor Tavern", "Rats’ Kitchen", "Redrock Gulch", "Rivals’ Baths", "Frozen Layover"};
     return names[int(map)];
 }
 
