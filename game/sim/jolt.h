@@ -28,5 +28,7 @@ inline void start_jolt() {
 
 // Centred on the origin, while a SolidShape stands on it.
 JPH::RefConst<JPH::Shape> build_solid(const SolidShape& s, uint64_t user_data);
+// The same for a part of the map, which may have a shape of its own.
+JPH::RefConst<JPH::Shape> build_part(const StaticSolid& s, uint64_t user_data);
 
 }  // namespace ph

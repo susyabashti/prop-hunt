@@ -60,6 +60,19 @@ JPH::RefConst<JPH::Shape> build_solid(const SolidShape& s, uint64_t user_data) {
     return result.GetPtr();
 }
 
+JPH::RefConst<JPH::Shape> build_part(const StaticSolid& s, uint64_t user_data) {
+    if (!s.corners) return build_solid(s.shape, user_data);
+    JPH::Array<JPH::Vec3> points;
+    for (float3 p : *s.corners) points.push_back({p.x, p.y - s.shape.size.y * 0.5f, p.z});
+    JPH::ConvexHullShapeSettings hull(points, kRounding);
+    hull.mHullTolerance = 0.001f;
+    const JPH::ShapeSettings::ShapeResult made = hull.Create();
+    if (made.HasError()) return build_solid({SolidShape::Kind::kBox, s.shape.size}, user_data);  // Too flat for a hull.
+    JPH::Ref<JPH::Shape> result = made.Get();
+    result->SetUserData(user_data);
+    return result.GetPtr();
+}
+
 namespace {
 
 // Our poses are at the centre of the base. Jolt's are at the centre of mass.
@@ -148,7 +161,7 @@ Solids::Solids(const std::vector<StaticSolid>& map, const std::vector<SolidShape
     }
     JPH::StaticCompoundShapeSettings all;
     for (const StaticSolid& s : map) {
-        JPH::RefConst<JPH::Shape> shape = build_solid(s.shape, geometry_->materials.size());
+        JPH::RefConst<JPH::Shape> shape = build_part(s, geometry_->materials.size());
         geometry_->materials.push_back(s.material);
         geometry_->see_through.push_back(s.see_through);
         const JPH::Quat turn = to_jolt(s.pose.turn);

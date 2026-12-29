@@ -101,7 +101,7 @@ private:
     }
 
     bool solid(const Json& j, const std::string& name) {
-        static const char* const shapes[] = {"box", "cylinder", "capsule"};
+        static const char* const shapes[] = {"box", "cylinder", "capsule", "hull"};
         StaticSolid s;
         int shape;
         if (!one_of(j["shape"].text, shapes, name + ".shape", shape)) return false;
@@ -117,8 +117,24 @@ private:
             if (std::fabs(length - 1) > 0.01f) return fail(name + ".turn is not a rotation");
             s.pose.turn = unit(Quat{q[0], q[1], q[2], q[3]});
         }
+        if (s.shape.kind == SolidShape::Kind::kHull && !corners(j["corners"], name + ".corners", s)) return false;
         s.see_through = j["seeThrough"].as_bool(false);
         out_.rules.solids.push_back(s);
+        return true;
+    }
+    // Three numbers for each, one after the other.
+    bool corners(const Json& j, const std::string& name, StaticSolid& s) {
+        constexpr size_t kMostCorners = 128;
+        if (j.size() < 12 || j.size() % 3 || j.size() > kMostCorners * 3) return fail(name + " needs three numbers for each of 4 to " + std::to_string(kMostCorners) + " corners");
+        auto all = std::make_shared<std::vector<float3>>();
+        const float3 lo = float3(-s.shape.size.x, 0, -s.shape.size.z) * 0.5f, hi = lo + s.shape.size, slack(0.01f);
+        for (size_t i = 0; i < j.size(); i += 3) {
+            float3 p;
+            if (!number(j[i], name, -kFurthest, kFurthest, p.x) || !number(j[i + 1], name, -kFurthest, kFurthest, p.y) || !number(j[i + 2], name, -kFurthest, kFurthest, p.z)) return false;
+            if (!inside(p, lo - slack, hi + slack)) return fail(name + " do not fit into the size");
+            all->push_back(p);
+        }
+        s.corners = std::move(all);
         return true;
     }
     template <size_t N>
@@ -246,6 +262,8 @@ uint32_t fingerprint(const Map& map) {
         const Pose& p = s.pose;
         add(uint32_t(s.shape.kind) | uint32_t(s.material) << 8 | uint32_t(s.see_through) << 16);
         add_all({s.shape.size.x, s.shape.size.y, s.shape.size.z, p.position.x, p.position.y, p.position.z, p.turn.x, p.turn.y, p.turn.z, p.turn.w});
+        if (!s.corners) continue;
+        for (float3 c : *s.corners) add_all({c.x, c.y, c.z});
     }
     for (const Water& w : map.waters) add_all({w.lo.x, w.lo.y, w.lo.z, w.hi.x, w.hi.y, w.hi.z});
     return print;

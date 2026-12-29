@@ -221,6 +221,8 @@ target_link_libraries(shooting_range PRIVATE game)
 
 add_executable(map_check ${PROJECT_SOURCE_DIR}/tools/map_check.cpp)
 target_link_libraries(map_check PRIVATE game)
+add_executable(surface_check ${PROJECT_SOURCE_DIR}/tools/surface_check.cpp)
+target_link_libraries(surface_check PRIVATE game)
 add_executable(map_sample ${PROJECT_SOURCE_DIR}/tools/map_sample.cpp)
 target_link_libraries(map_sample PRIVATE game)
 foreach(map village workshop harbor kitchen gulch baths)

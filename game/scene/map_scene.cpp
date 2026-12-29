@@ -66,7 +66,7 @@ Instance empty_place() {
 void add_plain_solids(const Map& map, Scene& scene) {
     for (const StaticSolid& s : map.solids) {
         const float3 up = rotate(s.pose.turn, {0, 1, 0});
-        if (up.y < 0.999f) continue;
+        if (up.y < 0.999f || s.corners) continue;
         const float3 x = rotate(s.pose.turn, {s.shape.size.x * 0.5f, 0, 0}), z = rotate(s.pose.turn, {0, 0, s.shape.size.z * 0.5f});
         const float3 half(std::fabs(x.x) + std::fabs(z.x), 0, std::fabs(x.z) + std::fabs(z.z));
         scene.solids.push_back({s.pose.position - half, s.pose.position + half + float3(0, s.shape.size.y, 0)});
@@ -181,7 +181,7 @@ bool make_plain_scene(const MapFile& map, Scene& scene, std::string& error) {
         Instance i;
         i.material = first + uint32_t(s.material);
         i.transform = to_matrix(s.pose.turn, s.pose.position);
-        if (s.shape.kind == SolidShape::Kind::kBox) {
+        if (s.shape.kind == SolidShape::Kind::kBox || s.corners) {
             i.mesh = build.rounded_box(size, min(0.04f, min(size.x, min(size.y, size.z)) * 0.3f), 2);
             i.transform = i.transform * translation({0, size.y * 0.5f, 0});
         } else {

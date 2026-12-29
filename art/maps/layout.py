@@ -316,7 +316,7 @@ class Layout:
 
     def game(self):
         """What the game loads. Everything about looks is left to the model beside it."""
-        keep = ("shape", "size", "at", "turn", "material", "seeThrough")
+        keep = ("shape", "size", "at", "turn", "material", "seeThrough", "corners")
         return dict(format=1, id=self.id, name=self.name, bounds=dict(lo=r3(self.lo), hi=r3(self.hi)), sunHeading=self.sun_heading, **(dict(huntSeconds=self.hunt_seconds) if self.hunt_seconds else {}), **(dict(sky=self.sky) if self.sky else {}),
                     solids=[{k: s[k] for k in keep if k in s and not (k == "turn" and s[k] == [0, 0, 0, 1])} for s in self.solids], **(dict(water=self.waters) if self.waters else {}),
                     spots=[{k: s[k] for k in ("at", "tiers", "yaw")} for s in self.spots],

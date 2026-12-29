@@ -12,7 +12,7 @@ enum class Material : uint8_t { kStone, kWood, kMetal, kCeramic, kGlass, kFabric
 
 // Stands upright with its origin at the centre of its base, like every model.
 struct SolidShape {
-    enum class Kind : uint8_t { kBox, kCylinder, kCapsule };
+    enum class Kind : uint8_t { kBox, kCylinder, kCapsule, kHull };
     Kind kind = Kind::kBox;
     float3 size;  // Full width, height and depth. Width and depth may differ for every kind.
 };
@@ -23,6 +23,7 @@ struct StaticSolid {
     Pose pose;
     Material material = Material::kStone;
     bool see_through = false;  // Railings, glass, and anything that is not drawn.
+    std::shared_ptr<const std::vector<float3>> corners;  // For Kind::kHull, from the middle of its base. The size is that of the box around it.
 };
 
 // A pool, filled to the top of the box. Bodies move through it.
