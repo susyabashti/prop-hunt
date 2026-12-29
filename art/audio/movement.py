@@ -1,7 +1,8 @@
 """Steps, landings and the small noises of props on the move.
 
 Hunters wear boots and sound like real people. Props sound like what they weigh: tiny ones patter, large ones thud and
-rumble. Everything is made per surface: stone, wood, soft (rugs, grass and hay), metal and water.
+rumble. Everything is made per surface: stone, wood, soft (rugs, grass and hay), metal, water,
+snow and ice. The last two are in `snow.py`.
 """
 import numpy as np
 
@@ -10,8 +11,10 @@ from kit import dsp, modal
 from kit.bank import sound
 from kit.dsp import clock, curve, decay, noise, place, tone
 from kit.sources import foley
+from snow import ice_step, knock_in_snow, knock_on_ice, snow_step
+from struck import CLODS, cut
 
-SURFACES = {"stone": "stone", "wood": "wood", "soft": "a rug or grass", "metal": "metal", "water": "a puddle"}
+SURFACES = {"stone": "stone", "wood": "wood", "soft": "a rug or grass", "metal": "metal", "water": "a puddle", "snow": "snow", "ice": "ice"}
 
 
 def leather(rng, i, level=1.0):
@@ -32,6 +35,8 @@ def heel(rng, surface, i):
         return place(0.34, (0, kenney("footstep_carpet", i, rng), 1), (roll, kenney("footstep_carpet", i + 1, rng, 1.1), 0.4), (0.004, straw(rng, 0.18), 0.05))
     if surface == "metal":
         return place(0.55, (0, kenney("footstep_concrete", i, rng), 0.7), (0, brass(rng, rng.uniform(300, 420), 0.35, 0.001), 0.45), (roll, brass(rng, rng.uniform(430, 560), 0.22, 0.001), 0.16))
+    if surface in ("snow", "ice"):
+        return snow_step(rng, i) if surface == "snow" else ice_step(rng, i)
     s = 0.10
     drop = tone(curve([(0, 380), (0.02, 340), (s, 1050 * rng.uniform(0.85, 1.2))], s, "exp")) * decay(s, 0.09, 0.004)
     return place(0.45, (0, real(f"opengameart/splash-{2 if i % 2 else 5}", rng.uniform(1.25, 1.6)), 0.7), (0, kenney("footstep_concrete", i, rng, 0.95), 0.5), (rng.uniform(0.07, 0.13), drop, 0.22), (rng.uniform(0.16, 0.22), drop, 0.10))
@@ -45,6 +50,8 @@ for _s, _on in SURFACES.items():
     @sound(f"steps/land-{_s}", f"A Hunter lands on {_on}", group="steps", variants=3, bus="steps", loud=-18, near=2.2, far=32, pitch=0.04, priority=5)
     def _(rng, i, s=_s):
         weight = tone(curve([(0, 130), (0.12, 55)], 0.16, "exp")) * decay(0.16, 0.14, 0.002)
+        if s == "snow":  # Both boots go in deep, and what they throw up comes down again.
+            return place(0.85, (0, heel(rng, s, i), 1), (0.03, heel(rng, s, i + 3), 0.9), (0, cut(CLODS, i, 0.8), 0.75), (0, weight, 0.45), (0.16, cut(CLODS, i + 2, 1.2, low=700), 0.12), (0.03, leather(rng, i), 0.12))
         return place(0.75, (0, heel(rng, s, i), 1), (0.022, heel(rng, s, i + 3), 0.8), (0, weight, 0.7), (0.03, leather(rng, i), 0.18), (0.10, leather(rng, i + 1), 0.10))
 
 
@@ -66,6 +73,10 @@ def knock_on(rng, surface, pitch, i, low):
         parts = [(0, kenney("footstep_carpet", i, rng, 1.2), 0.9), (0, dsp.lowpass(wood(rng, pitch * 0.8, 0.03), 900), 0.4)]
     elif surface == "metal":
         parts = [(0, wood(rng, pitch, 0.05), 0.6), (0, brass(rng, pitch * 1.4, 0.25, 0.0008), 0.45)]
+    elif surface == "snow":
+        return place(0.5, *knock_in_snow(rng, pitch, i, low))
+    elif surface == "ice":
+        return place(0.5, *knock_on_ice(rng, pitch, i, low))
     else:
         parts = [(0, real(f"opengameart/splash-{2 if i % 2 else 5}", rng.uniform(1.5, 1.9) - low * 0.6), 0.7), (0, wood(rng, pitch, 0.04), 0.45)]
     if low:
@@ -87,6 +98,10 @@ def shuffle(rng, s, i):
 def rumble(rng, s, i):
     """A large prop: a heavy thud and the ground complaining about it."""
     n = 0.46
+    if s == "snow":  # It ploughs through instead of knocking on something.
+        from slides import drag
+        plough = unit(drag(rng, n, "snow", 0.85)) * np.sin(np.pi * clock(n) / n) ** 0.8
+        return place(0.8, (0, knock_on(rng, s, 210, i, 0.5), 1), (0.02, plough, 0.5), (rng.uniform(0.14, 0.19), knock_on(rng, s, 300, i + 1, 0.12), 0.6), (rng.uniform(0.28, 0.34), knock_on(rng, s, 380, i + 2, 0), 0.3))
     turns = 0.45 + 0.55 * np.abs(tone(rng.uniform(13, 18), n))
     shape = np.sin(np.pi * clock(n) / n) ** 0.8 * turns
     low = unit(dsp.bandpass(noise(n, rng, -4), 45, {"wood": 420, "metal": 700}.get(s, 260)) * shape)
@@ -106,3 +121,8 @@ for _t, (_n, _make, _loud, _far) in SIZES.items():
     def _(rng, i, t=_t):
         pitch, low = {"tiny": (820, 0.1), "medium": (340, 0.4), "large": (160, 1.1)}[t]
         return place(0.7, (0, knock_on(rng, "wood", pitch, i, low), 1), (rng.uniform(0.10, 0.13), knock_on(rng, "wood", pitch * 1.25, i + 1, 0), 0.32), (rng.uniform(0.19, 0.23), knock_on(rng, "wood", pitch * 1.35, i + 2, 0), 0.12))
+
+    @sound(f"props/{_t}/land-snow", f"{_n.split(' ')[0]} {_t} Prop lands in snow", group=_t, variants=3, bus="steps", loud=_loud + 4, near=2, far=_far + 4, pitch=0.05, priority=5)
+    def _(rng, i, t=_t):
+        pitch, low, deep = {"tiny": (820, 0.1, 1.45), "medium": (420, 0.4, 1.05), "large": (260, 0.9, 0.75)}[t]
+        return place(0.8, (0, knock_on(rng, "snow", pitch, i, low), 1), (0, cut(CLODS, i, deep), 0.8), (rng.uniform(0.12, 0.16), knock_on(rng, "snow", pitch * 1.4, i + 2, 0), 0.25))

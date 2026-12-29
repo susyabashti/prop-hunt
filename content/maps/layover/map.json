@@ -720,14 +720,14 @@
     ]
   },
   "zones": [
-    {"name": "Ice cave", "sound": "stone", "lo": [-27.0, -4.7, -22.0], "hi": [-12.6, 3.0, -7.5]},
-    {"name": "Grotto", "sound": "stone", "lo": [19.8, -4.7, -10.0], "hi": [27.0, 2.8, 3.0]},
-    {"name": "Hold", "sound": "interior", "lo": [-2.3, -1.7, -9.0], "hi": [2.3, 1.1, 11.0]},
-    {"name": "Cabin", "sound": "interior", "lo": [-2.6, 1.1, -13.0], "hi": [2.6, 3.6, 15.0]},
-    {"name": "Snow tunnel", "sound": "stone", "lo": [-13.5, -3.0, 11.0], "hi": [1.4, 0.3, 15.8]},
+    {"name": "Ice cave", "sound": "ice-cave", "lo": [-27.0, -4.7, -22.0], "hi": [-12.6, 3.0, -7.5]},
+    {"name": "Grotto", "sound": "ice-cave", "lo": [19.8, -4.7, -10.0], "hi": [27.0, 2.8, 3.0]},
+    {"name": "Hold", "sound": "cabin", "lo": [-2.3, -1.7, -9.0], "hi": [2.3, 1.1, 11.0]},
+    {"name": "Cabin", "sound": "cabin", "lo": [-2.6, 1.1, -13.0], "hi": [2.6, 3.6, 15.0]},
+    {"name": "Snow tunnel", "sound": "ice-cave", "lo": [-13.5, -3.0, 11.0], "hi": [1.4, 0.3, 15.8]},
     {"name": "Weather station", "sound": "interior", "lo": [-24.0, -3.0, 9.0], "hi": [-13.5, 6.2, 18.5]},
     {"name": "Snow shelter", "sound": "interior", "lo": [16.2, 0.0, 14.2], "hi": [21.0, 3.2, 18.6]},
-    {"name": "Glacier", "sound": "plaza", "lo": [-27.0, -4.8, -22.0], "hi": [27.0, 10.5, 22.0]}
+    {"name": "Glacier", "sound": "glacier", "lo": [-27.0, -4.8, -22.0], "hi": [27.0, 10.5, 22.0]}
   ],
   "sounds": [],
   "lamps": [

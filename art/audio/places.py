@@ -10,7 +10,7 @@ from impacts import brass, china, real, unit, wood
 from kit import dsp, modal
 from kit.bank import sound
 from kit.dsp import SR, clock, curve, decay, noise, place, seconds, tone
-from kit.sources import foley
+from kit.sources import foley, take
 
 LONG = 32.0
 
@@ -142,6 +142,50 @@ def _(rng, i):
     return seamless(at(-30, lapping(rng, s)) + at(-35, breeze(rng, s, 220, 640)))
 
 
+# Real wind on open ground, without the parts where something hums along. Real ice caves have hardly any wind and a few drops.
+WIND = [(0.2, 4.6), (10.3, 13.2), (27.4, 29.9), (18.6, 20.4)]
+
+
+def recorded_wind(rng, s, speeds=(0.72, 0.95), low=70, high=5200):
+    """Pieces of one recording that melt into each other, different ones in each ear."""
+    wind = dsp.highpass(take("freesound", "78430.flac"), low)
+    out = np.zeros((seconds(s), 2))
+    for ear in range(2):
+        t = -seconds(rng.uniform(0, 2))
+        while t < len(out):
+            a, b = WIND[rng.integers(len(WIND))]
+            x = dsp.varispeed(wind[seconds(a):seconds(b)], rng.uniform(*speeds))
+            x = x / (np.sqrt(np.mean(x ** 2)) + 1e-9) * np.sin(np.pi * (np.arange(len(x)) + 0.5) / len(x))
+            i, j = max(t, 0), min(t + len(x), len(out))
+            out[i:j, ear] += x[i - t:j - t]
+            t += len(x) // 2
+    return dsp.lowpass(out.T, high).T if high else out
+
+
+@bed("glacier", "Open snow", "Steady cold wind over open snow, with grains of snow driven along. Snow swallows everything else.", loud=-38)
+def _(rng, i):
+    s = LONG + 2
+    wind = recorded_wind(rng, s) * slow(rng, s, 6.0, 0.35, 1.0)[:, None]
+    grains = np.stack([dsp.bandpass(noise(s, rng), 4200, 11000) * slow(rng, s, 3.5) ** 2 * slow(rng, s, 0.12, 0.4, 1) for _ in range(2)], 1)
+    return seamless(at(-30, wind) + at(-45, grains))
+
+
+@bed("ice-cave", "Inside the ice", "Still air in a hard blue tunnel. The wind stays outside, a long way off.", loud=-42)
+def _(rng, i):
+    s = LONG + 2
+    cave = dsp.highpass(take("freesound", "423145.flac"), 60)[seconds(0.8):seconds(11.6)]
+    out = np.zeros((seconds(s), 2))
+    for ear in range(2):
+        t = -seconds(3 + 2 * ear)
+        while t < len(out):
+            x = dsp.varispeed(cave, rng.uniform(0.86, 1.0))
+            x = x * np.sin(np.pi * (np.arange(len(x)) + 0.5) / len(x))
+            a, b = max(t, 0), min(t + len(x), len(out))
+            out[a:b, ear] += x[a - t:b - t]
+            t += len(x) // 2
+    return seamless(at(-30, dsp.lowpass(out.T, 6000).T) + at(-38, dsp.lowpass(recorded_wind(rng, s).T, 420).T))
+
+
 # --- Things that make noise where they stand ---
 
 def spot(id, title, say, loud, near, far):
@@ -251,3 +295,24 @@ def _(rng, i):
     n = 14
     gaps = np.cumsum(0.045 * 1.11 ** np.arange(n))
     return afar(place(gaps[-1] + 0.3, *[(t, unit(modal.struck(1900 * rng.uniform(0.98, 1.02), modal.BAR[:4], 0.06, rng, t60=0.03)), 0.5 + 0.5 * rng.random()) for t in gaps]), rng, 0.4, 3200, 1.0)
+
+
+@once("gust", "A gust round the wreck", "Wind that finds a hole in the metal and moans, low and far off.", 3, -35, 80, 10)
+def _(rng, i):
+    a, b = ((5.6, 9.9), (15.9, 18.3), (22.8, 26.0))[i]
+    x = dsp.bandpass(take("freesound", "78430.flac")[seconds(a):seconds(b)], 110, 1500)
+    x = dsp.varispeed(x, 0.62)  # Well below any whistle of a Prop.
+    return afar(x * np.sin(np.pi * (np.arange(len(x)) + 0.5) / len(x)) ** 0.7, rng, 1.2, 1800, 0.9)
+
+
+@once("ice-groan", "The ice moves", "A deep crack somewhere inside the glacier.", 3, -34, 90, 12)
+def _(rng, i):
+    file, a, b = (("168575", 0.0, 1.6), ("406079", 0.0, 1.0), ("608685", 0.0, 1.1))[i]
+    x = dsp.varispeed(dsp.highpass(take("freesound", f"{file}.flac")[seconds(a):seconds(b)], 60), 0.34)
+    return afar(dsp.lowpass(x, 900) * np.exp(-clock(len(x) / SR)[:len(x)] / 0.9), rng, 2.0, 1800, 0.7)
+
+
+@once("icicle", "Icicles", "A few splinters of ice come loose and tinkle down.", 3, -36, 30, 3)
+def _(rng, i):
+    x = dsp.highpass(take("freesound", "423145.flac"), 1200)[seconds((12.05, 12.35, 12.05)[i]):seconds(12.75)]
+    return afar(dsp.varispeed(x, (0.85, 1.0, 1.12)[i]) * np.linspace(1, 0.2, len(dsp.varispeed(x, (0.85, 1.0, 1.12)[i]))), rng, 1.3, 6500, 1.0)

@@ -15,6 +15,7 @@ from kit import dsp
 from kit.bank import sound
 from kit.dsp import db, fade, peak, place, seconds
 from kit.sources import foley, take
+from struck import CLODS, TREADS, cut
 
 AK, AR, SWEDISH, DALY, COLT, WALTHER, NOVA = "AK-47/C_", "AR-15/D_", "Carl Gustav M45:Swedish K/G_", "Charles Daly/H_", "1911/A_", "Walther PPQ/X_", "Nova/O_"
 BERSA = "Bersa/F_"
@@ -361,9 +362,16 @@ def landed(rng, i, soft):
     return x if not soft else place(0.3, (0, dsp.lowpass(x, 1800, 1), 0.4), (0, thud / peak(thud), 0.7))
 
 
-for _s, _on in (("hard", "a hard floor"), ("soft", "a rug")):
-    sound(f"weapons/magazine-lands-{_s}", f"An old magazine lands on {_on}", group="shared", variants=3, bus="weapons", loud=-23 if _s == "hard" else -28, near=1.2, far=14, pitch=0.05,
-          priority=4, window=0.05)(lambda rng, i, s=_s: landed(rng, i, s == "soft"))
+def sunk(rng, i):
+    """A magazine that drops into snow stays where it lands: one soft crunch, and a little steel under it."""
+    steel = dsp.highpass(take("fabric", f"BB_Retail Therapy Sample Pack/{BOX[i][0]}.wav"), 180)
+    steel = dsp.lowpass(steel[max(dsp.onset(steel, 0.2) - 60, 0):][:seconds(0.09)], 2600)
+    return place(0.35, (0, cut(CLODS, i + 1, 1.15), 1), (0, cut(TREADS, i, 1.25, lasts=0.16), 0.5), (0.002, fade(steel / peak(steel), 0.0004, 0.05), 0.22))
+
+
+for _s, _on in (("hard", "a hard floor"), ("soft", "a rug"), ("snow", "snow")):
+    sound(f"weapons/magazine-lands-{_s}", f"An old magazine lands on {_on}", group="shared", variants=3, bus="weapons", loud={"hard": -23, "snow": -27}.get(_s, -28), near=1.2, far=14, pitch=0.05,
+          priority=4, window=0.05)(lambda rng, i, s=_s: landed(rng, i, s == "soft") if s != "snow" else sunk(rng, i))
 
 
 @sound("weapons/turn-over", "Turning a weapon in the light", group="shared", variants=3, bus="weapons", loud=-28, near=1, far=8, pitch=0.04)

@@ -151,7 +151,7 @@ const char* material_name(Material m) {
     return names[size_t(m) % std::size(names)];
 }
 
-// Five kinds of ground are enough for steps.
+// Seven kinds of ground are enough for steps.
 const char* ground_name(Material m) {
     switch (m) {
         case Material::kWood: return "wood";
@@ -159,6 +159,8 @@ const char* ground_name(Material m) {
         case Material::kFabric:
         case Material::kRubber: return "soft";
         case Material::kWater: return "water";
+        case Material::kSnow: return "snow";
+        case Material::kIce: return "ice";
         default: return "stone";
     }
 }
@@ -242,7 +244,10 @@ void MatchSounds::shot(const MatchMoment& now, const Event& e) {
     const Sounding& w = sounding(e.detail);
     const std::string folder = std::string("weapons/") + w.folder;
     const bool mine = int(e.player) == now.me;
-    const bool inside = zone_sound(now.map, e.at) != "plaza" && zone_sound(now.map, e.at) != "harbor";
+    const std::string& zone = zone_sound(now.map, e.at);
+    const bool snow = zone == "glacier", inside = !snow && zone != "plaza" && zone != "harbor";
+    // Snow swallows the roll over the ground. What is left is the bang, and the ice cliffs that throw it back once.
+    const float roll = snow ? -7.f : 0.f;
     const std::string echo = folder + (inside ? "/tail-inside" : "/tail-open");
     const float distance = length(e.at - now.eye);
 
@@ -253,13 +258,13 @@ void MatchSounds::shot(const MatchMoment& now, const Event& e) {
     if (s.since < 0.35f) voices_.stop(s.echo, 0.18f);
     s.since = 0;
     if (mine) {
-        voices_.play(folder + "/fire", {.db = -3, .room = 0.3f});
-        s.echo = voices_.play(echo, {.db = -5, .room = 0});
+        voices_.play(folder + "/fire", {.db = -3, .room = snow ? 0.85f : 0.3f});
+        s.echo = voices_.play(echo, {.db = -5 + roll, .room = 0});
     } else {
         // Far away the crack is gone and the rumble is left.
         const float away = smoothstep(12, 42, distance);
-        voices_.play_at(folder + "/fire", e.at, {.db = to_db(1 - 0.7f * away), .room = 0.5f});
-        s.echo = voices_.play_at(echo, e.at, {.db = -2, .room = 0.2f});
+        voices_.play_at(folder + "/fire", e.at, {.db = to_db(1 - 0.7f * away), .room = snow ? 0.9f : 0.5f});
+        s.echo = voices_.play_at(echo, e.at, {.db = -2 + roll, .room = 0.2f});
         if (away > 0.05f) voices_.play_at(folder + "/distant", e.at, {.db = -8 + to_db(away), .room = 0.2f});
         // One that passes close by is heard passing.
         const float along = dot(now.eye - e.at, e.direction);
@@ -278,7 +283,7 @@ void MatchSounds::shot(const MatchMoment& now, const Event& e) {
     if (distance < 9) {
         const float3 lands = e.at + right * (0.9f + 0.5f * random()) - float3(0, kHunterEye - 0.05f, 0);
         const Material ground = ground_under(now.solids, lands);
-        const char* on = ground == Material::kWater ? "soft" : ground_name(ground);
+        const char* on = ground == Material::kWater ? "soft" : ground == Material::kIce ? "stone" : ground_name(ground);
         voices_.play_at(std::string("weapons/cases/") + (w.hull ? "hull-" : "brass-") + on, lands, {.after = falls});
     }
 }
@@ -377,7 +382,7 @@ void MatchSounds::step(const MatchMoment& now, const Event& e) {
         go_down(now, e, ground);
     } else if (e.what == What::kLand) {
         how.db = -9 * saturate((700 - float(e.amount)) / 500);
-        own_or_at(now, e, hunter ? "steps/land-" + ground : body + "land", how);
+        own_or_at(now, e, hunter ? "steps/land-" + ground : body + (ground == "snow" ? "land-snow" : "land"), how);
     } else {
         how.db = hunter ? 0 : -2;
         how.pitch = hunter ? 1 : 1.12f;
@@ -532,7 +537,10 @@ void MatchSounds::place(const MatchMoment& now, float seconds) {
         {"plaza", "places/bell", 0.3f, 30, 45, 12, 16}, {"plaza", "places/creak", 1, 8, 16, 2, 12},
         {"interior", "places/creak", 1, 3, 9, 2, 9}, {"stone", "places/drip", 1, 3, 10, 1, 3},
         {"attic", "places/creak", 0.65f, 4, 12, 2, 7}, {"attic", "places/spring-toy", 1, 5, 14, 0, 12},
-        {"harbor", "places/gull", 0.5f, 18, 40, 12, 9}, {"harbor", "places/rigging", 0.8f, 8, 20, 5, 8}, {"harbor", "places/creak", 1, 5, 14, 0, 8}};
+        {"harbor", "places/gull", 0.5f, 18, 40, 12, 9}, {"harbor", "places/rigging", 0.8f, 8, 20, 5, 8}, {"harbor", "places/creak", 1, 5, 14, 0, 8},
+        {"glacier", "places/ice-groan", 0.35f, 30, 55, 0, 16}, {"glacier", "places/gust", 1, 14, 34, 5, 13},
+        {"ice-cave", "places/ice-groan", 0.25f, 14, 30, 2, 12}, {"ice-cave", "places/icicle", 0.55f, 5, 14, 3, 9}, {"ice-cave", "places/drip", 1, 3, 11, 1, 4},
+        {"cabin", "places/gust", 0.45f, 8, 16, 3, 11}, {"cabin", "places/creak", 1, 3, 9, 2, 8}};
     float roll = random();
     for (const Around& a : things) {
         if (std::string_view(a.room) != room_->name) continue;
@@ -578,7 +586,7 @@ void MatchSounds::update(const MatchMoment& now, float seconds) {
         const bool soft = !std::strcmp(ground, "soft") || !std::strcmp(ground, "water");
         // One with rounds in it is heavier: louder and lower. The small bounces at the end are hardly there.
         const float full = saturate((l.grams - 150) / 350);
-        voices_.play_at(soft ? "weapons/magazine-lands-soft" : "weapons/magazine-lands-hard", l.at, {.db = -20 * (1 - saturate(l.speed / 4)) + 2 * full, .pitch = mix(1.06f, 0.9f, full)});
+        voices_.play_at(!std::strcmp(ground, "snow") ? "weapons/magazine-lands-snow" : soft ? "weapons/magazine-lands-soft" : "weapons/magazine-lands-hard", l.at, {.db = -20 * (1 - saturate(l.speed / 4)) + 2 * full, .pitch = mix(1.06f, 0.9f, full)});
     }
     landed_.clear();
     pick_music(now);                 // First, so that a hit in the same frame can start the chase.

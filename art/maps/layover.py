@@ -498,14 +498,14 @@ def starts(m):
 
 
 def zones(m):
-    m.zone("Ice cave", "stone", (W, ICE - .5, N), (-12.6, LEDGE - .6, -7.5))
-    m.zone("Grotto", "stone", (19.8, ICE - .5, -10), (E, LEDGE - .8, 3.0))
-    m.zone("Hold", "interior", (-2.3, HOLD - .2, HOLD_N), (2.3, CABIN - .1, HOLD_S))
-    m.zone("Cabin", "interior", (-SIDE, CABIN - .1, NOSE), (SIDE, 3.6, 15))
-    m.zone("Snow tunnel", "stone", (-13.5, CELLAR - .2, 11), (1.4, .3, 15.8))
+    m.zone("Ice cave", "ice-cave", (W, ICE - .5, N), (-12.6, LEDGE - .6, -7.5))
+    m.zone("Grotto", "ice-cave", (19.8, ICE - .5, -10), (E, LEDGE - .8, 3.0))
+    m.zone("Hold", "cabin", (-2.3, HOLD - .2, HOLD_N), (2.3, CABIN - .1, HOLD_S))
+    m.zone("Cabin", "cabin", (-SIDE, CABIN - .1, NOSE), (SIDE, 3.6, 15))
+    m.zone("Snow tunnel", "ice-cave", (-13.5, CELLAR - .2, 11), (1.4, .3, 15.8))
     m.zone("Weather station", "interior", (STATION[0], CELLAR - .2, STATION[1]), (STATION[2], TOP + .3, STATION[3]))
     m.zone("Snow shelter", "interior", (16.2, 0, 14.2), (21, 3.2, 18.6))
-    m.zone("Glacier", "plaza", m.lo, m.hi)
+    m.zone("Glacier", "glacier", m.lo, m.hi)
 
 
 def objects(m):

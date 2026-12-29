@@ -9,6 +9,7 @@ from kit import dsp, modal
 from kit.bank import sound
 from kit.dsp import clock, curve, fade, noise, peak, place, seconds
 from kit.sources import blade, foley, remembered, take
+from struck import CLODS, TREADS, cut
 
 
 # --- A shot that just missed ---
@@ -89,10 +90,16 @@ def hull(rng, on):
     return place(1.2, *parts)
 
 
+def into_snow(rng, i, heavy):
+    """A hot case drops into snow and is gone: one small crunch, without a single hop."""
+    x = cut(TREADS, i, 1.55 if heavy else 1.85, low=300, lasts=0.12)
+    return place(0.3, (0, x, 1), (0, cut(CLODS, i, 1.5 if heavy else 1.7, low=250, lasts=0.07), 0.6))
+
+
 for _kind, _make, _title in (("brass", brass, "Brass case"), ("hull", hull, "Shotgun shell")):
-    for _s, _on in (("stone", "stone"), ("wood", "wood"), ("metal", "metal"), ("soft", "a rug")):
-        sound(f"weapons/cases/{_kind}-{_s}", f"{_title} on {_on}", group="shared", variants=5, bus="weapons", loud=-26 if _s != "soft" else -31, near=1.0, far=12, pitch=0.05,
-              priority=2, window=0.05)(lambda rng, i, make=_make, s=_s: make(rng, s))
+    for _s, _on in (("stone", "stone"), ("wood", "wood"), ("metal", "metal"), ("soft", "a rug"), ("snow", "snow")):
+        sound(f"weapons/cases/{_kind}-{_s}", f"{_title} on {_on}", group="shared", variants=5, bus="weapons", loud={"soft": -31, "snow": -33}.get(_s, -26), near=1.0, far=12, pitch=0.05,
+              priority=2, window=0.05)(lambda rng, i, make=_make, s=_s: make(rng, s) if s != "snow" else into_snow(rng, i, make is hull))
 
 
 # --- The karambit and the mallet ---
