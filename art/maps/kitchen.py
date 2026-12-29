@@ -160,6 +160,7 @@ def cupboards(m):
     m.box((-10.8, 1.2, -17.4), (-9.3, 4.4, -16.0), "paint:yellow", part="cleaner")
     m.cylinder((3.2, 1.2, -16.2), 2.6, 1.9, "copper", part="pot")
     m.cylinder((7.7, 5, -16.2), 2.4, 1.6, "enamel:red", part="pot")
+    m.box((6.8, 5, -17.6), (8.9, 5.95, -17.0), "unseen", see_through=True)  # Behind it, below its rim, nobody would find a cork.
     m.box((-3.9, 5, -13.3), (-2.4, 6.3, -12.2), "enamel:white", part="bowls")
     for hinge, angle, wide, y0, y1 in ((-10.4, 96, 3.4, 1.25, 5.9), (7.8, -104, 3.4, 1.25, 4.55)):      # The leaves of the open doors.
         t = math.radians(angle)

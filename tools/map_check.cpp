@@ -1,7 +1,9 @@
 // Walks through a finished map and prints what it found. Fails if a player could get stuck in it or out of it.
-// Usage: map_check village|workshop|harbor|kitchen|gulch|baths|layover [content folder]
+// Usage: map_check village|workshop|harbor|kitchen|gulch|baths|layover [content folder] [--walks 20]
+// Props wander at random to find places out of sight. `--walks` tries more ways than the test does, about 10 seconds each.
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <map>
 
 #include "sim/map_file.h"
@@ -70,7 +72,7 @@ void nobody_gets_stuck_or_out(const Map& map, const Solids& solids, const std::v
     Random random;
     size_t steps = 0, inside_walls = 0, rests = 0, still = 0;
     for (int form : forms_of(map.id)) {
-        for (int from = 0; from < 8; ++from) {
+        for (int from = 0; from < 24; ++from) {
             Motion m;
             m.position = floor[size_t(random.next() * float(floor.size() - 1))] + float3(0, 0.05f, 0);
             float yaw = random.range(0, 2 * kPi);
@@ -104,8 +106,9 @@ void nobody_gets_stuck_or_out(const Map& map, const Solids& solids, const std::v
 
 // Props may freeze in the middle of a jump. Wherever they get to like that, a Hunter must be able to see and shoot some of
 // them from a place to stand, or at least in a jump.
-void nobody_can_hang_out_of_sight(const Map& map, const Solids& solids, const std::vector<float3>& floor) {
+void nobody_can_hang_out_of_sight(const Map& map, const Solids& solids, const std::vector<float3>& floor, int which) {
     Random random;
+    for (int i = 0; i < which; ++i) random.next();
     int tried = 0, in_a_jump = 0, hidden = 0;
     const auto shot_from = [&](const std::vector<float3>& spots, float eye, const std::vector<float3>& parts) {
         for (const float3& at : spots)
@@ -116,19 +119,20 @@ void nobody_can_hang_out_of_sight(const Map& map, const Solids& solids, const st
             }
         return false;
     };
-    // The places on the floor are half a metre apart, and some corners lie between them. So walk up to those.
+    // The places on the floor are half a metre apart, and some corners lie between them. So walk up to those, straight or in a bend.
     const auto shot_on_the_way = [&](const std::vector<float3>& spots, float3 goal, const std::vector<float3>& parts) {
-        for (const float3& at : spots) {
-            if (length(at - goal) > 5) continue;
-            Motion m;
-            m.position = at + float3(0, 0.02f, 0);
-            for (int t = 0; t < kStepsPerSecond * 2; ++t) {
-                const float3 way(goal.x - m.position.x, 0, goal.z - m.position.z);
-                if (length(way) < 0.1f) break;
-                m = walk(solids, hunter_shape(), {}, {}, m, normalize(way) * Gait().walk, false, Gait());
-                if (t % 6 == 0 && shot_from({m.position}, kHunterEye, parts)) return true;
+        for (const float aside : {0.f, -0.4f, 0.4f})
+            for (const float3& at : spots) {
+                if (length(at - goal) > 5) continue;
+                Motion m;
+                m.position = at + float3(0, 0.02f, 0);
+                for (int t = 0; t < kStepsPerSecond * 2; ++t) {
+                    const float3 way(goal.x - m.position.x, 0, goal.z - m.position.z);
+                    if (length(way) < 0.1f) break;
+                    m = walk(solids, hunter_shape(), {}, {}, m, rotate(turned_by(aside), normalize(way)) * Gait().walk, false, Gait());
+                    if (t % 6 == 0 && shot_from({m.position}, kHunterEye, parts)) return true;
+                }
             }
-        }
         return false;
     };
     for (int form : forms_of(map.id)) {
@@ -204,7 +208,7 @@ void rounds_have_enough_to_hide_among(const Map& map) {
 int main(int argc, char** argv) {
     int id = 0;
     while (id < kMapCount && (argc < 2 || std::string(argv[1]) != map_folder(MapId(id)))) ++id;
-    if (id == kMapCount) return fprintf(stderr, "Usage: map_check village|workshop|harbor|kitchen|gulch|baths|layover [content folder]\n"), 1;
+    if (id == kMapCount) return fprintf(stderr, "Usage: map_check village|workshop|harbor|kitchen|gulch|baths|layover [content folder] [--walks 20]\n"), 1;
     MapFile file;
     std::string error;
     if (!load_map(argc > 2 ? argv[2] : "content", MapId(id), file, error)) return fprintf(stderr, "%s\n", error.c_str()), 1;
@@ -225,7 +229,8 @@ int main(int argc, char** argv) {
     every_place_can_be_reached(map, floor);
     views_are_short_enough(map, solids, floor);
     nobody_gets_stuck_or_out(map, solids, floor);
-    nobody_can_hang_out_of_sight(map, solids, floor);
+    const int walks = argc > 4 && std::string(argv[3]) == "--walks" ? std::atoi(argv[4]) : 1;
+    for (int walk = 0; walk < walks; ++walk) nobody_can_hang_out_of_sight(map, solids, floor, walk);
     rounds_have_enough_to_hide_among(map);
     return report();
 }
