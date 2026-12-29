@@ -123,7 +123,7 @@ def main(name, model, build, out):
     objects = pack.sample(name, build, "")[0]
     d = layout.everything()
     page = dict(id=d["id"], sunHeading=layout.sun_heading, solids=[pack.drawn(s) for s in d["solids"] if s["look"] != "unseen"],
-                unseen=[dict(shape="box", size=s["size"], at=s["at"]) for s in d["solids"] if s["look"] == "unseen"], lamps=[{**l, "strength": l["strength"] * words.get("lampLight", 1)} for l in d["lamps"] if l["strength"] < 30], objects=objects, waters=d["waters"],
+                unseen=[dict(shape="box", size=s["size"], at=s["at"]) for s in d["solids"] if s["look"] == "unseen"], lamps=[{**l, "strength": min(l["strength"], words.get("lampMost", 30)) * words.get("lampLight", 1)} for l in d["lamps"] if l["strength"] < 30], objects=objects, waters=d["waters"],
                 grounds=[{k: g[k] for k in ("at", "cell", "heights", "cover", "materials", "ceiling") if k in g} for g in d["grounds"]], **words)
     json.dump(page, open(os.path.join(out, "map.json"), "w"), separators=(",", ":"), ensure_ascii=False)
     with tempfile.TemporaryDirectory() as tmp:
