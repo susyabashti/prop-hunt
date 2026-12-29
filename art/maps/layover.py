@@ -161,7 +161,8 @@ def ice_cave(m, land):
     shaft(land, C, m, -20.6, -13.4, 1.15)
     m.place("Ice cave", (-18.6, ICE, -11.6), "Blue ice carved by meltwater, where the river comes from. Light falls in through a hole in the roof, and so can you.", loud=True)
     m.place("Meltwater passage", (-12.6, -1.4, -17.9), "The way the water used to take. It climbs from the cave to the north bank.")
-    m.lamp((-19.6, ICE + 2.6, -11.0), 12, "#b4e2f8", 10.0)
+    m.lamp((-19.0, ICE + 2.6, -10.6), 13, "#e2f3fb", 17.0)
+    m.lamp((-20.8, ICE + 3.0, -14.0), 11, "#e2f3fb", 11.0)
     m.lamp((-13.8, -.6, -17.9), 6, "#9fd8f2", 2.4)
     m.box((-23.2, ICE, -16.2), (-21.6, ICE + 1.0, -14.9), "frozen:blue", part="ice block")
     m.box((-24.0, ICE, -11.4), (-22.8, ICE + 1.5, -10.4), "frozen:blue", part="ice block")
@@ -187,7 +188,7 @@ def shelter(m, land):
                               [(18.6, 16.4, level, 2.0, 2.5), (18.8, 13.4, level, 1.25, 2.35), (19.0, 11.0, level, 1.25, 2.35)]],
          floor_cover="g", wall_cover="s", lintel="snow:block", seed=12, rough=.03)
     m.place("Snow shelter", (18.4, level, 16.2), "Dug and built by the passengers on the first night. Two ways in, and warmer than it looks.")
-    m.lamp((18.6, level + 1.9, 16.4), 5, "#ffbe78", 1.6)
+    m.lamp((18.6, level + 1.9, 16.4), 5, "#ffd6a0", 1.6)
 
 
 # ---------------------------------------------------------------- the plane
