@@ -154,7 +154,7 @@ private:
     uint16_t pressed_ = 0;          // Not yet used by a step.
     int choose_ = 0;
     int watching_ = -1;             // The teammate you follow after popping.
-    bool fire_was_down_ = false;
+    int browse_ = 0;                // 1 to follow the next one in this frame, -1 for the one before.
 
     std::unique_ptr<Playback> playback_;           // Null while the picture is live.
     std::shared_ptr<const Replay> next_, had_;  // The one that is about to begin, and the last one that did.

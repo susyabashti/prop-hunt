@@ -252,6 +252,40 @@ void replays() {
     CHECK(own >= 2 && skipped >= 1 && last >= 2, "too few to say anything");
 }
 
+// Popped, you follow your teammates: Fire goes to the next one, Aim to the one before, round and round.
+void following() {
+    bool followed = false;
+    for (uint64_t seed = 1; seed < 12 && !followed; ++seed) {
+        Play p(Session::practice({}, setup(seed)));
+        const Session& me = *p.session;
+        const HudState& hud = me.hud();
+        p.wait(3, [&] { return me.state() == Session::State::kPlaying && hud.players.size() == 8; });
+        p.session->take_side(int(seed & 1));
+        CHECK(p.wait(8, [&] { return hud.stage == Stage::kHiding; }), "the first round never began");
+        p.frame(30);
+        if (hud.team != Team::kProps) continue;
+        followed = true;
+        CHECK(p.wait(40, [&] { return hud.stage == Stage::kHunt; }), "the hunt never began");
+        p.match().players()[size_t(me.my_number())].actor.alive = false;
+        CHECK(p.wait(1, [&] { return !hud.alive && !hud.watching.empty(); }), "nobody to follow");
+        const auto press = [&](uint16_t button) {
+            p.in.pressed = p.in.held = button;
+            p.frame(4);  // Holding it does not go on and on.
+            p.in.held = 0;
+            p.frame(4);
+            return hud.watching;
+        };
+        const std::string first = hud.watching, second = press(kFire), third = press(kFire);
+        CHECK(first != second && second != third && third != first, "Fire goes from %s to %s and %s", first.c_str(), second.c_str(), third.c_str());
+        CHECK(press(kFire) == first, "after the last one comes %s", hud.watching.c_str());
+        CHECK(press(kAim) == third, "before the first one comes %s", hud.watching.c_str());
+        CHECK(press(kAim) == second, "Aim goes from %s to %s", third.c_str(), hud.watching.c_str());
+        CHECK(press(kAim) == first && press(kFire | kAim) == first, "Aim goes to %s", hud.watching.c_str());
+        CHECK(me.camera().behind && me.camera().object, "the camera is not on them");
+    }
+    CHECK(followed, "never got to be a Prop");
+}
+
 // The real thing, with the server on its own thread and the clock on the wall. Plays the first 2 seconds of a round,
 // which begins 5 seconds after the map is loaded. A slow machine may take longer over that, but not for ever.
 void on_its_own_thread() {
@@ -305,6 +339,7 @@ int main(int argc, char** argv) {
     if (part.empty() || part == "replays") replays();
     if (part.empty() || part == "rest") {
         nobody_there();
+        following();
         on_its_own_thread();
     }
     return report();

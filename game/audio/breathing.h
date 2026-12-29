@@ -8,6 +8,10 @@
 
 namespace ph {
 
+// Off since 2026-12-29: it was too loud in play, and everyone heard it. With `true` it is back, for yourself and
+// for others. Running out of breath itself, the line on screen and the heaving chest do not depend on it.
+constexpr bool kBreathingIsHeard = false;
+
 // A Hunter in this frame.
 struct Runner {
     int player = 0;

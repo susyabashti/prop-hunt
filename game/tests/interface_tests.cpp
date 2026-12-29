@@ -1239,7 +1239,9 @@ void matches_are_read_aloud() {
     g.open("prop-hiding");
     hears(g, "What will you be? 1, Wine barrel, chosen, Large, 180 health, Slow. 2, Amphora");
     g.open("prop-popped");
-    hears(g, "You got popped. June found you as a cheese wheel.");
+    g.run(0.5f);
+    const std::string popped = words(g);
+    CHECK(popped.find("You got popped. June found you as a cheese wheel.") != std::string::npos && popped.find("Right click: Previous. Click: Next") != std::string::npos, "popped: '%s'", popped.c_str());
     g.open("round-over");
     hears(g, "Your team 3, other team 2. Last one standing: Ines, as a hay bale. Found by you. Swap sides. You hide next, in 5 seconds");
     g.open("match-over");

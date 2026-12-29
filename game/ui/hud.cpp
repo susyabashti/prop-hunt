@@ -670,12 +670,17 @@ void Interface::prop_hud(const HudState& hud) {
         if (me.pointing_at >= 0 && me.form_changes > 0) hint(Action::kCopy, copy);
         hint(Action::kLock, "Lock in place");
     }
-    const TextStyle t = Ui::on_scene(15);
-    float width = 24 - 26;
-    for (const Hint& h : keys) width += ui_.key_chip_width(pad ? h.pad : h.keys) + 9 + p.measure(h.does, t) + 26;
-    ui_.smoke({1408 - width, 678, width, 44}, 16, 0.5f);
-    ui_.hints(1396, 686, keys, Align::kRight);
+    key_strip(678, keys);
     release();
+}
+
+// Keys in the lower right corner, on a strip of their own.
+void Interface::key_strip(float y, const std::vector<Hint>& keys) {
+    const bool pad = ui_.device() == Device::kController;
+    float width = 24 - 26;
+    for (const Hint& h : keys) width += ui_.key_chip_width(pad ? h.pad : h.keys) + 9 + ui_.paint.measure(h.does, Ui::on_scene(15)) + 26;
+    ui_.smoke({1408 - width, y, width, 44}, 16, 0.5f);
+    ui_.hints(1396, y + 8, keys, Align::kRight);
 }
 
 void Interface::prop_popped(const HudState& hud) {
@@ -712,26 +717,30 @@ void Interface::prop_popped(const HudState& hud) {
     release();
 
     const HudPlayer* watched = nullptr;
-    for (const HudPlayer& m : hud.players)
+    int hiding = 0;
+    for (const HudPlayer& m : hud.players) {
         if (m.name == hud.watching && !m.you) watched = &m;
+        hiding += m.team == Team::kProps && m.alive && !m.you;
+    }
     if (!watched) return;
     anchor(1, 1);  // In the corner, because the Prop being watched stands in the middle.
     const float name_w = max(p.measure(watched->name, display(24)), p.measure("Watching", body(14)));
     const PictureId picture = form_picture(watched->form);
-    const float bar_w = 18 + 34 + 18 + 52 + 18 + name_w + (picture ? 18 + 58 : 0) + 18 + 34 + 18;
+    const float bar_w = 18 + 52 + 18 + name_w + (picture ? 18 + 58 : 0) + 18;
     const Rect bar{1408 - bar_w, 792, bar_w, 78};
     ui_.smoke(bar, 26, 0.62f);
-    const bool pad = ui_.device() == Device::kController;
     x = bar.x + 18;
-    ui_.key_chip(x, 814, "←", pad, 34, 17);
-    x += 18;
     ui_.player_badge({x, 805, 52, 52}, player_colour(watched->colour), true, 3, 16);
     x += 70;
     p.text("Watching", x, 808, body(14, kPaper));
     p.text(watched->name, x, 826.8f, display(24, kPaper));
     x += name_w + 18;
-    if (picture) p.picture(picture, {x, 802, 58, 58}), x += 76;
-    ui_.key_chip(x, 814, "→", pad, 34, 17);
+    if (picture) p.picture(picture, {x, 802, 58, 58});
+    // Session listens to the same two while you follow a teammate. With one left there is nobody to go to.
+    if (hiding > 1) {
+        const KeyPair &back = settings.bindings[size_t(Action::kAim)], &on = settings.bindings[size_t(Action::kFire)];
+        key_strip(738, {{label_of(back.keyboard), label_of(back.pad, ui_.brand), "Previous"}, {label_of(on.keyboard), label_of(on.pad, ui_.brand), "Next"}});
+    }
     release();
 }
 

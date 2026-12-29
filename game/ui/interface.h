@@ -204,6 +204,7 @@ private:
     // --- hud.cpp ---
     void match(const HudState& hud);
     void breath_line(const Rect& panel, const HudBreath& breath);
+    void key_strip(float y, const std::vector<Hint>& keys);
     void mode_mark(const Rect& r, bool full_auto);
     void prompt(Action action, const char* words);
     void clock(const HudState& hud);

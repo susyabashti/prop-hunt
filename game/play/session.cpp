@@ -216,12 +216,12 @@ void Session::choose_picture(float seconds) {
     const auto cut = [&] { ++cuts_, since_cut_ = 0; };
     since_cut_ += seconds;
     next_ = nullptr;
+    browse_ = playback_ ? 0 : int((now_.pressed & kFire) != 0) - int((now_.pressed & kAim) != 0);  // A press that skips a replay is not for anything else.
 
     if (playback_) {
         playback_->advance(seconds);
         const bool skipped = (now_.pressed & (kFire | kJump)) && playback_->age() > kNoSkip;
         if (skipped || playback_->over() || !(playback_->last_catch() ? over : caught)) playback_.reset(), cut();
-        fire_was_down_ = true;  // The same press is not for anything else.
     }
     if (!over) had_last_catch_ = client_->rules().last_catch_seconds <= 0, results_age_ = 0;
     float wait = 0;
@@ -283,9 +283,6 @@ void Session::place_camera(float seconds) {
         camera_.first_person = true;
         return;
     }
-    const bool fire = now_.held & kFire;
-    const bool fire_pressed = fire && !fire_was_down_;
-    fire_was_down_ = fire;
     if (me_.alive) {
         if (me_.team == Team::kHunters) {
             const Eye eye = hunter_eye(me_);
@@ -300,12 +297,15 @@ void Session::place_camera(float seconds) {
         }
         return;
     }
-    // Popped: follow a teammate who is still hiding. Fire moves on to the next one.
+    // Popped: follow a teammate who is still hiding. Fire moves on to the next one, and Aim back to the one before.
     const std::vector<SeenMate>& mates = client_->mates();
     const SeenMate* follow = nullptr;
     for (const SeenMate& m : mates)
         if (m.player == watching_) follow = &m;
-    if (!mates.empty() && (!follow || fire_pressed)) {
+    if (!mates.empty() && browse_ < 0) {
+        const auto before = std::find_if(mates.rbegin(), mates.rend(), [&](const SeenMate& m) { return int(m.player) < watching_; });
+        follow = before != mates.rend() ? &*before : &mates.back();
+    } else if (!mates.empty() && (!follow || browse_ > 0)) {
         const auto next = std::find_if(mates.begin(), mates.end(), [&](const SeenMate& m) { return int(m.player) > watching_; });
         follow = next != mates.end() ? &*next : &mates.front();
     }
