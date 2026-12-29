@@ -180,6 +180,25 @@ const Words kFormWords[] = {
     {"horseshoe", "Horseshoe", "a horseshoe"},
     {"gold-nugget", "Gold nugget", "a gold nugget"},
     {"poker-chips", "Poker chips", "a stack of poker chips"},
+    {"steamer-trunk", "Steamer trunk", "a steamer trunk"},
+    {"drinks-trolley", "Drinks trolley", "a drinks trolley"},
+    {"snowman", "Snowman", "a snowman"},
+    {"rescue-sled", "Rescue sled", "a rescue sled"},
+    {"fuel-drum", "Fuel drum", "a fuel drum"},
+    {"landing-wheel", "Landing wheel", "a landing wheel"},
+    {"suitcase", "Suitcase", "a suitcase"},
+    {"hat-box", "Hat box", "a hat box"},
+    {"jerrycan", "Jerrycan", "a jerrycan"},
+    {"field-radio", "Field radio", "a field radio"},
+    {"parachute-pack", "Parachute pack", "a parachute pack"},
+    {"tea-urn", "Tea urn", "a tea urn"},
+    {"pilots-cap", "Pilot's cap", "a pilot's cap"},
+    {"thermos-flask", "Thermos flask", "a thermos flask"},
+    {"flying-goggles", "Flying goggles", "a pair of flying goggles"},
+    {"snow-globe", "Snow globe", "a snow globe"},
+    {"brass-compass", "Compass", "a brass compass"},
+    {"meal-tray", "Meal tray", "an airline meal"},
+    {"paper-plane", "Paper plane", "a paper plane"},
 };
 
 struct FormInfo {
@@ -347,7 +366,7 @@ float4 fill_part(PictureId picture, float2 room) {
 const char* form_name(int form) { return form >= 0 && form < int(form_infos().size()) ? form_infos()[size_t(form)].name : "Prop"; }
 const char* form_with_article(int form) { return form >= 0 && form < int(form_infos().size()) ? form_infos()[size_t(form)].sentence : "a Prop"; }
 const char* map_about(MapId map) {
-    static const char* const words[kMapCount] = {"Rooftops, awnings and a fountain to circle", "A sunlit attic full of gears and toys", "Creaky piers over open water", "A kitchen as large as a town, for the very small", "A gold rush town with cellars, roofs and a mine"};
+    static const char* const words[kMapCount] = {"Rooftops, awnings and a fountain to circle", "A sunlit attic full of gears and toys", "Creaky piers over open water", "A kitchen as large as a town, for the very small", "A gold rush town with cellars, roofs and a mine", "A crashed airliner across a frozen river, with ice caves below"};
     return words[int(map)];
 }
 

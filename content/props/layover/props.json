@@ -110,7 +110,7 @@
    "id": "hat-box",
    "name": "Hat box",
    "tier": 2,
-   "hp": 95,
+   "hp": 100,
    "model": "hat-box.glb",
    "sizeMetres": {
     "width": 0.64,
@@ -275,7 +275,7 @@
    "id": "paper-plane",
    "name": "Paper aeroplane",
    "tier": 3,
-   "hp": 45,
+   "hp": 50,
    "model": "paper-plane.glb",
    "sizeMetres": {
     "width": 0.34,
