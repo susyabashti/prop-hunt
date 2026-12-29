@@ -251,7 +251,7 @@ void pictures_rest(const std::shared_ptr<FinishPainter>& painter, const std::str
     NSURL *models = [folder URLByAppendingPathComponent:@"models"], *packed = [folder URLByAppendingPathComponent:@"packed"];
     [files createDirectoryAtURL:models withIntermediateDirectories:YES attributes:nil error:nil];
     [files copyItemAtURL:[NSURL fileURLWithPath:@((content + "/props/village/hand-bell.glb").c_str())] toURL:[models URLByAppendingPathComponent:@"bell.glb"] error:nil];
-    CHECK(pack_pictures(models, packed), "the pictures were not compressed");
+    CHECK(pack_pictures(models, nil, packed), "the pictures were not compressed");
     const PictureLoader pictures(painter->device(), packed);
     std::string error;
     const std::shared_ptr<const Model> bell = load_model(content + "/props/village/hand-bell.glb", error), knife = carried_weapon(content, 5, {}, error);

@@ -96,6 +96,10 @@ void EffectsRenderer::resize(uint32_t width, uint32_t height) {
     last_ = {};
 }
 
+void EffectsRenderer::let_go() {
+    for (auto& picture : smoke_pictures_) picture = nil;
+}
+
 void EffectsRenderer::update(const Scene& scene, const GpuFrame& frame, float eye, uint32_t slot) {
     layers_[slot] = {};
     if (!scene.sprites.empty()) {

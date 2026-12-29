@@ -1,9 +1,9 @@
 #import "metal/ui_renderer.h"
 
-#import <CoreGraphics/CoreGraphics.h>
-#import <ImageIO/ImageIO.h>
-
+#include <memory>
 #include <mutex>
+
+#import "metal/pictures.h"
 
 namespace ph {
 namespace {
@@ -18,6 +18,7 @@ public:
     bool start(id<MTLDevice> device, NSURL* shaders, const Atlas& atlas, MTLPixelFormat output, std::string& error) {
         device_ = device;
         queue_ = [device newCommandQueue];
+        packed_ = [shaders.URLByDeletingLastPathComponent URLByAppendingPathComponent:@"packed-pictures"];
         NSError* e = nil;
         id<MTLLibrary> library = [device newLibraryWithURL:shaders error:&e];
         MTLRenderPipelineDescriptor* d = [MTLRenderPipelineDescriptor new];
@@ -40,7 +41,7 @@ public:
         t.mipmapLevelCount = 4;  // Smaller copies would mix neighbouring letters.
         atlas_ = [device newTextureWithDescriptor:t];
         [atlas_ replaceRegion:MTLRegionMake2D(0, 0, atlas.width(), atlas.height()) mipmapLevel:0 withBytes:atlas.pixels() bytesPerRow:atlas.width() * 2];
-        make_smaller_copies(atlas_, atlas_loading_);
+        make_smaller_copies(atlas_, queue_, atlas_loading_);
 
         t = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:1 height:1 mipmapped:NO];
         empty_ = [device newTextureWithDescriptor:t];
@@ -51,14 +52,13 @@ public:
     }
 
     bool load_picture(PictureId slot, NSURL* file) override {
-        CGImageSourceRef source = CGImageSourceCreateWithURL((__bridge CFURLRef)file, nullptr);
-        if (!source) return false;
-        if (CGImageSourceGetStatus(source) != kCGImageStatusComplete) return CFRelease(source), false;
-        // Unpacking is the slow part. Every core helps with it, and the first frame that needs a picture waits.
+        const auto picture = std::make_shared<const InterfacePicture>(file);
+        if (!picture->readable()) return false;
+        // Every core helps with loading them, and the first frame that needs a picture waits.
         dispatch_group_t before = loading_[slot], loading = loading_[slot] = dispatch_group_create();
         dispatch_group_async(loading, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
             if (before) dispatch_group_wait(before, DISPATCH_TIME_FOREVER);  // Or an older picture could take the newer one's place.
-            unpack(slot, source, loading);
+            @autoreleasepool { keep(slot, picture->load(device_, packed_, queue_, loading)); }
         });
         return true;
     }
@@ -116,41 +116,11 @@ private:
         pictures_[slot] = texture ?: empty_;
     }
 
-    void unpack(PictureId slot, CGImageSourceRef source, dispatch_group_t loading) {
-        CGImageRef image = CGImageSourceCreateImageAtIndex(source, 0, nullptr);
-        CFRelease(source);
-        if (!image) return;
-        const size_t w = CGImageGetWidth(image), h = CGImageGetHeight(image);
-        std::vector<uint8_t> pixels(w * h * 4);
-        CGColorSpaceRef space = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
-        CGContextRef context = CGBitmapContextCreate(pixels.data(), w, h, 8, w * 4, space, uint32_t(kCGImageAlphaPremultipliedLast));
-        CGContextDrawImage(context, CGRectMake(0, 0, double(w), double(h)), image);
-        CGContextRelease(context);
-        CGColorSpaceRelease(space);
-        CGImageRelease(image);
-        MTLTextureDescriptor* t = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:w height:h mipmapped:YES];
-        t.usage = MTLTextureUsageShaderRead;
-        id<MTLTexture> texture = [device_ newTextureWithDescriptor:t];
-        [texture replaceRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:0 withBytes:pixels.data() bytesPerRow:w * 4];
-        make_smaller_copies(texture, loading);
-        keep(slot, texture);
-    }
-
-    void make_smaller_copies(id<MTLTexture> texture, dispatch_group_t loading) {
-        id<MTLCommandBuffer> commands = [queue_ commandBuffer];
-        id<MTLBlitCommandEncoder> blit = [commands blitCommandEncoder];
-        [blit generateMipmapsForTexture:texture];
-        [blit endEncoding];
-        // The frame is drawn from another queue, which would not wait for this one.
-        dispatch_group_enter(loading);
-        [commands addCompletedHandler:^(id<MTLCommandBuffer>) { dispatch_group_leave(loading); }];
-        [commands commit];
-    }
-
     dispatch_group_t atlas_loading_ = dispatch_group_create(), loading_[PH_UI_PICTURE_SLOTS] = {};
     std::mutex lock_;  // For pictures_, which are put in place in the background.
     id<MTLDevice> device_;
     id<MTLCommandQueue> queue_;
+    NSURL* packed_;
     MTLPixelFormat output_ = MTLPixelFormatInvalid;
     id<MTLRenderPipelineState> pipeline_[2];  // For that format, and for kBrightFormat. Its colours look the same on both.
     id<MTLTexture> atlas_, empty_, pictures_[PH_UI_PICTURE_SLOTS];
