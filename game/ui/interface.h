@@ -291,6 +291,8 @@ private:
     // What each menu remembers.
     bool friends_only_ = false;
     int slot_ = 0;
+    float weapon_list_ = 0, weapon_list_to_ = 0;  // How far the weapons of that slot are scrolled, in points, and will be.
+    int weapon_list_held_ = -1, weapon_list_focus_ = -1;  // The card it was last scrolled to: the chosen one, and the one with the focus.
     int skin_filter_ = 0, skin_ = 0, condition_ = 0;  // The filter is 0 for all, or 1 more than a weapon. Or kGloveSkins.
     float skin_list_ = -1, skin_list_to_ = 0;     // How far their row is scrolled, in points, and will be. Negative before the first frame.
     int pair_ = 0;                                // The gloves on show there. -1 is the Hunter's own.

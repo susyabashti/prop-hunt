@@ -526,12 +526,23 @@ void Interface::loadout() {
     // The choices for this slot.
     p.text(titles[slot_], 372, 655.8f, scene_label(24));
     const std::vector<int>& options = weapons_for(WeaponSlot(slot_));
-    const float width = 245;
+    constexpr float width = 245, kStep = width + 16, kRoom = 1028, kPeek = 56;
+    // The row runs off the screen and scrolls, but not over the slots. A piece of the next card shows that there is more.
+    const Rect window{356, 636, whole().right() - 356, 196};
+    const float most = max(kStep * float(options.size()) - 16 - kRoom, 0.f);
+    const auto showing = [&](int weapon, float from) {  // As little scrolling as shows this card whole.
+        const float left = kStep * float(std::find(options.begin(), options.end(), weapon) - options.begin());
+        return clamp(clamp(from, left + width + kPeek - kRoom, left - kPeek), 0, most);
+    };
+    if (std::exchange(weapon_list_held_, held) != held) weapon_list_ = weapon_list_to_ = showing(held, weapon_list_to_);
+    if (const float wheel = ui_.wheel(window, true); wheel != 0) weapon_list_ = weapon_list_to_ = clamp(weapon_list_ - wheel, 0, most);
+    p.push_clip(window);
     for (size_t i = 0; i < options.size(); ++i) {
         const int o = options[i];
-        const Rect r{372 + 261 * float(i), 694, width, 122};
+        const Rect r{372 + kStep * float(i) - weapon_list_, 694, width, 122};
         const bool on = o == held;
         const Press press = ui_.press(Ui::id("weapon", o), r);
+        if (press.focused && weapon_list_focus_ != o) weapon_list_to_ = showing(o, weapon_list_to_), weapon_list_focus_ = o;
         if (on) ui_.focus_first(Ui::id("weapon", o));
         if (on) ui_.button_face(r, press, {.radius = 22});
         else {
@@ -539,12 +550,14 @@ void Interface::loadout() {
             p.fill(r.moved(0, ui_.calm ? 0 : press.raise * 0.6f), kPaper.with(0.82f + 0.18f * press.hover), 22);
         }
         const float top = r.y + press.raise * (on ? 1.f : 0.6f);
-        const float beside = on ? 38 : p.measure(weapon_card(o).sort, body(14)) + 10;
+        const float sort = p.measure(weapon_card(o).sort, body(14)) + 10;
+        const bool sorted = !on && p.measure(weapons[size_t(o)].name, display(19)) <= width - 38 - sort;  // A long name needs the whole line.
+        const float beside = on ? 38 : sorted ? sort : 0;
         ui_.text_within(weapons[size_t(o)].name, r.x + 19, top + (on ? 17.f : 15.f), width - 38 - beside, display(19));
         if (on) {
             p.box({r.right() - 45, top + 15, 26, 26}, {.fill = kSun, .radius = 9, .line = 2});
             p.icon("check", {r.right() - 39, top + 21, 14, 14}, kInk);
-        } else {
+        } else if (sorted) {
             p.text(weapon_card(o).sort, r.right() - 19, top + 16.5f, body(14, kMute).at(Align::kRight));
         }
         const PictureId picture = weapon_picture(o, profile.finish[o]);
@@ -554,10 +567,14 @@ void Interface::loadout() {
         const bool keyed = ui_.focus() == Ui::id("weapon", o) && !on && ui_.focus_moved_sideways();
         if ((press.clicked || keyed) && !on) {
             profile.loadout.weapon[slot_] = uint8_t(o);
+            weapon_list_to_ = showing(o, weapon_list_to_), weapon_list_held_ = o;
             ask(Request::What::kLoadoutChanged, 1);
         }
     }
-    ui_.hints(40, 842, {{"1 2 3 4", "L1 R1", "Switch slot"}, {"← →", "← →", "Change weapon"}, {"Esc", "pad-circle", "Back"}});
+    p.pop();
+    weapon_list_ = ui_.calm ? weapon_list_to_ : weapon_list_ + (weapon_list_to_ - weapon_list_) * (1 - exp(-14 * ui_.seconds()));
+    if (most > 0) ui_.hints(40, 842, {{"1 2 3 4", "L1 R1", "Switch slot"}, {"← →", "← →", "Change weapon"}, {"Scroll", "", "See more"}, {"Esc", "pad-circle", "Back"}});
+    else ui_.hints(40, 842, {{"1 2 3 4", "L1 R1", "Switch slot"}, {"← →", "← →", "Change weapon"}, {"Esc", "pad-circle", "Back"}});
 }
 
 // The fourth slot. One pair, worn with every weapon.
