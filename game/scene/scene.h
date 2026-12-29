@@ -7,6 +7,7 @@
 
 #include "anim/clip.h"
 #include "core/bytes.h"
+#include "core/pages.h"
 #include "render/gpu_types.h"
 #include "render/look.h"
 #include "render/sprites.h"
@@ -87,8 +88,8 @@ struct Wheel {
 };
 
 struct Scene {
-    std::vector<GpuVertex> vertices;
-    std::vector<uint32_t> indices;
+    LongList<GpuVertex> vertices;
+    LongList<uint32_t> indices;
     std::vector<Mesh> meshes;
     std::vector<GpuMaterial> materials;
     std::vector<Instance> instances;  // Still objects first, then moving ones.
@@ -110,8 +111,8 @@ struct Scene {
     std::vector<SceneModel> models;
     std::vector<Puppet> puppets;
     std::vector<Wheel> wheels;
-    std::vector<GpuInfluence> influences;
-    std::vector<GpuMorph> morphs;
+    LongList<GpuInfluence> influences;
+    LongList<GpuMorph> morphs;
     std::vector<GpuBend> bends;       // One for each part of a puppet whose shape changes.
     std::vector<float4x4> bones;
     uint32_t bent_vertices = 0;       // How many vertices all of those make together.
@@ -137,6 +138,12 @@ struct Scene {
         return n;
     }
     size_t triangles_of(const Instance& i) const { return meshes[i.mesh].gpu.index_count / 3; }
+    // The renderer has a copy of all shapes of its own, and nothing else looks at them. So whoever keeps a scene for long
+    // calls this once the renderer is there.
+    void let_go_of_shapes() {
+        const auto let_go = [](auto& list) { std::remove_reference_t<decltype(list)>().swap(list); };  // clear() would keep the memory.
+        let_go(vertices), let_go(indices), let_go(influences), let_go(morphs);
+    }
 };
 
 // Moves the animated placeholders and the wheels to where they are at `seconds`.

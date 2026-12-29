@@ -186,6 +186,19 @@ void check_quality(Studio& s, const Picture& usual) {
     s.expect(u.average < 4 && b.average < 4, "and still look like the same place");
 }
 
+// The menus rest during a match, and the match in the menus.
+void check_rest(Studio& s, const Picture& usual) {
+    const DrawOptions all = {.quality = Quality::kUltra, .scale = 0.67f, .motion_blur = true, .frames_between = true};
+    const Picture before = s.shoot(all, turning, nullptr);
+    s.renderer().rest();
+    s.renderer().rest();  // Once more changes nothing.
+    const Picture after = s.shoot(all, turning, "rested-everything-on");
+    s.renderer().rest();
+    const Difference a = between(after, before), b = between(s.shoot({}, at_rest, "rested"), usual);
+    printf("       after a rest: %.2f (%.1f%% visible) with everything on, %.2f (%.1f%%) as usual\n", a.average, a.visible * 100, b.average, b.visible * 100);
+    s.expect(a.average < 0.5 && a.visible < 0.005 && b.average < 0.5 && b.visible < 0.005, "The picture looks the same after a rest");
+}
+
 void check_upscaling(Studio& s, const Picture& usual) {
     for (const float scale : {0.87f, 0.67f, 0.5f}) {
         char name[32], what[64];
@@ -323,6 +336,7 @@ int check_settings(const std::vector<std::string>& args) {
     s.shoot({}, at_rest, nullptr);  // The first pictures of all are not quite like those after them.
     const Picture usual = s.shoot({}, at_rest, "as-approved");
     check_quality(s, usual);
+    check_rest(s, usual);
     check_upscaling(s, usual);
     check_hdr(s);
     check_motion(s, usual);

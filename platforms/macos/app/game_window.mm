@@ -621,6 +621,11 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     const Session* const session = world && _interface->flow() ? _interface->flow()->session() : nullptr;
     Scene& scene = session ? world->scene : [self scene];
     Renderer& renderer = session ? *world->renderer : [self renderer];
+    if ((session != nullptr) != _showedMatch) {  // Both renderers draw the same menus, so one has to be done before the other begins.
+        _showedMatch = !_showedMatch;
+        if (_showedMatch) [self renderer].rest();
+        else if (world) world->renderer->rest();
+    }
     if (_testSeconds <= 0) {  // That test measures the approved look.
         [self matchBrightness:passed];
         [self prepare:renderer inMatch:session != nullptr];
@@ -652,11 +657,6 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
         _tryOut.update(scene, _camera, behind);
     }
     if (fresh) scene.daylight.advance(behind);
-    if ((session != nullptr) != _showedMatch) {  // Both renderers draw the same menus, so one has to be done before the other begins.
-        _showedMatch = !_showedMatch;
-        if (_showedMatch) [self renderer].wait_until_idle();
-        else if (world) world->renderer->wait_until_idle();
-    }
 
     __weak GameAppDelegate* weak = self;
     [drawable addPresentedHandler:^(id<MTLDrawable> d) { [weak shownAt:d.presentedTime]; }];

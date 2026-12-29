@@ -96,8 +96,9 @@ struct Model {
     const Clip* find_clip(std::string_view name) const;  // Null when there is none.
 };
 
-// Reads a whole .glb file. On failure returns false, and `error` says what is wrong with the file.
-bool load_glb(std::span<const uint8_t> file, Model& out, std::string& error);
+// Reads a whole .glb file. Its pictures stay where they are in `file`. On failure returns false, and `error` says what is
+// wrong with the file.
+bool load_glb(const SharedBytes& file, Model& out, std::string& error);
 // The same from disk, with simpler versions of every part added. Null on failure. With `keeps` it is only those parts:
 // see piece_of() in assets/join.h.
 std::shared_ptr<const Model> load_model(const std::string& path, std::string& error, const std::function<bool(const Model& whole, const ModelPart& part)>& keeps = {});
