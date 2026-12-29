@@ -296,6 +296,37 @@ void hunters_have_their_own_models() {
     CHECK(!figures.muzzle(4, at, along), "a muzzle of someone out of sight");
 }
 
+// One film shows everything there is to do in a pool, and none of it happens on a map without one.
+void films_a_swimmer() {
+    Scene scene;
+    std::string error;
+    std::unique_ptr<MatchScene> show = MatchScene::create(PH_CONTENT, MapId::kBaths, nullptr, scene, error);
+    CHECK(show, "%s", error.c_str());
+    if (!show) return;
+    Film film;
+    film.moves = "swim", film.map = MapId::kBaths;
+    int frames = 0, afloat = 0, dives = 0, shoots = 0, off = 0;
+    float ends = -9;
+    const bool shot = shoot_film(PH_CONTENT, film, scene, *show, [&](const Session& s, const char* name) {
+        for (const Event& e : s.events()) shoots += e.what == What::kShot;
+        if (!name) return;
+        ++frames;
+        float nearest = 1e9f;
+        const Client::Figure* star = nullptr;
+        for (const Client::Figure& f : s.hunters())
+            if (const float far = length(f.position - show->camera().position); far < nearest) nearest = far, star = &f;
+        if (!star) return void(++off);
+        const float wet = s.solids().water_above(star->position);
+        afloat += wet > 1.1f && wet < 1.6f, dives += wet > 2, ends = star->position.y;
+    }, error);
+    CHECK(shot, "%s", error.c_str());
+    CHECK(off == 0, "nobody to be seen in %d frames", off);
+    CHECK(afloat > 60 && dives > 15 && shoots > 1 && ends > -0.1f, "afloat in %d frames of %d, below in %d, %d shots, ends at %.2f", afloat, frames, dives, shoots, double(ends));
+    film.map = MapId::kVillage;
+    show = MatchScene::create(PH_CONTENT, MapId::kVillage, nullptr, scene = Scene(), error);
+    CHECK(show && !shoot_film(PH_CONTENT, film, scene, *show, [](const Session&, const char*) {}, error), "somebody swims in the village");
+}
+
 // Films of a Hunter keep it in the middle of the picture, and it does what was asked.
 void films_follow_the_star() {
     for (const auto& [moves, from] : {std::pair("slide", "side"), {"slide", "eyes"}, {"run", "front"}, {"slide-jump", "still"}, {"slide-shoot", "behind"},
@@ -520,6 +551,7 @@ int main(int argc, char** argv) {
     }
     if (part.empty() || part == "replay") replays_show_the_other_hunter();
     if (part.empty() || part == "prop") shows_the_match(Team::kProps, true);
-    if (part.empty() || part == "films") films_follow_the_star();
+    if (part == "swim") return films_a_swimmer(), report();
+    if (part.empty() || part == "films") films_follow_the_star(), films_a_swimmer();
     return report();
 }

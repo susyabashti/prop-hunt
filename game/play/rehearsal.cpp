@@ -304,7 +304,7 @@ Cue cue(const std::string& moves, float seconds) {
     }
     if (moves == "swim") {  // Jumps in, swims on, treads water and shoots, dives, comes up and climbs out.
         run(0.1f, 1.1f), tap(0.62f, kJump);
-        if (during(1.1f, 2.6f) || during(4.4f, 5.6f) || during(6.2f, 8.4f)) c.move = {0, 1};
+        if (during(1.1f, 2.1f) || during(4.4f, 5.6f) || during(6.2f, 8.4f)) c.move = {0, 1};
         if (during(2.9f, 4.0f)) c.held |= kAim;
         if (during(3.3f, 3.6f)) c.held |= kFire;
         if (during(4.3f, 5.6f)) c.held |= kSlide;
