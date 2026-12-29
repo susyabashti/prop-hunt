@@ -54,6 +54,7 @@ add_library(game STATIC
   play/hunters.cpp
   play/jolts.cpp
   play/match_scene.cpp
+  play/seen_surface.cpp
   play/menu_scene.cpp
   play/on_stage.cpp
   play/pieces.cpp

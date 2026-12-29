@@ -9,6 +9,7 @@
 
 #include "anim/clip.h"
 #include "assets/model.h"
+#include "play/seen_surface.h"
 #include "render/ray_tree.h"
 #include "render/view.h"
 #include "sim/actor.h"
@@ -42,13 +43,14 @@ struct Random {
 struct Drawn {
     std::vector<RayEntry> hard, all;
     std::vector<std::string> names;  // The material of each object number.
+    SeenSurface surface;             // Where the game puts bullet marks.
 
     bool load(const std::string& path, std::string& error) {
         const std::shared_ptr<const Model> model = load_model(path, error);
         if (!model) return false;
         std::vector<float4x4> places;
         Stance::rest(model->nodes).place(model->nodes, places);
-        std::vector<RayTriangle> stiff, both;
+        std::vector<RayTriangle> stiff, both, opaque;
         for (const ModelPart& part : model->parts) {
             const ModelMaterial* m = part.material >= 0 ? &model->materials[size_t(part.material)] : nullptr;
             const std::string name = m ? m->name : "";
@@ -62,10 +64,13 @@ struct Drawn {
                 const RayTriangle triangle = {corner(t * 3), corner(t * 3 + 1), corner(t * 3 + 2), uint32_t(names.size() - 1), t};
                 both.push_back(triangle);
                 if (!soft) stiff.push_back(triangle);
+                if (!m || !m->glass) opaque.push_back(triangle);
             }
         }
         hard = make_ray_tree(std::move(stiff));
         all = make_ray_tree(std::move(both));
+        surface = SeenSurface(std::move(opaque));
+        surface.wait();
         return true;
     }
 };
@@ -176,7 +181,7 @@ int main(int argc, char** argv) {
     // A Hunter runs, jumps, crouches and climbs everywhere, and shoots in all directions.
     const Paths paths(map);
     Random random;
-    Faults floating, passed, eyes, close;
+    Faults floating, unmarked, passed, eyes, close;
     size_t shots = 0, steps = 0;
     std::vector<float3> starts;
     for (uint32_t i = 0; i < paths.size(); ++i)
@@ -220,6 +225,8 @@ int main(int argc, char** argv) {
                 if (length_to < 60 && !hit.see_through && (!around || length(hit.point - middle) < around)) {
                     const float gap_to = nearest_drawn(drawn.all, hit.point, 1);
                     if (gap_to > kFloating) floating.add(solid_at(map, hit.point), hit.point, eye, gap_to);
+                    float3 mark = hit.point, facing = hit.normal;
+                    if (!drawn.surface.meet(aim, mark, facing)) unmarked.add(solid_at(map, hit.point), hit.point, eye, gap_to);
                 }
                 const TreeHit seen = follow_ray(drawn.hard.data(), eye, aim, 0, length_to - kPassed, false);
                 if (seen.distance < kFar) {
@@ -233,6 +240,7 @@ int main(int argc, char** argv) {
     }
     printf("%s: %zu shots, %zu minutes of walking\n", map.name.c_str(), shots, steps / kStepsPerSecond / 60);
     floating.print("Bullets that stop in the air", most);
+    unmarked.print("Bullets that leave their mark on nothing", most);
     passed.print("Bullets that fly through something", most);
     eyes.print("Eyes that get into something", most);
     close.print("Eyes too close to something", most);
@@ -243,6 +251,7 @@ int main(int argc, char** argv) {
             CHECK(share <= most_share, "%s: %.3f%% of them, at most %.3f%% are fine. Try --list, and see \"What is solid\" in art/maps/README.md", what, double(share * 100), double(most_share * 100));
         };
         few("bullets stop in the air", floating, shots, 0.004f);
+        few("bullets leave their mark on nothing", unmarked, shots, 0.005f);
         few("bullets fly through something", passed, shots, 0.005f);
         few("eyes get into something", eyes, steps, 0.0003f);
         few("eyes are too close to something", close, steps, 0.001f);

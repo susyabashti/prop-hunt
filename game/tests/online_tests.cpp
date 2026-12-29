@@ -386,7 +386,8 @@ void replays() {
                 if (p.event.player == c->player()) pop = &p;
             if (r && c->round().round == round) CHECK(pop, "somebody who was not caught has a replay of it");
             if (!r || !pop || shown[size_t(c->player())]) continue;
-            slowest = max(slowest, float(party.seconds - pop->at));
+            // The end of the round cuts it short, and the last catch comes instead.
+            if (match.round().stage == Stage::kHunt || match.round().stage == Stage::kFrenzy) slowest = max(slowest, float(party.seconds - pop->at));
             if (!r->whole) continue;
             shown[size_t(c->player())] = true;
             ++own_seen;

@@ -141,6 +141,7 @@ std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId
     s->content_ = content;
     if (you) s->you_ = *you, s->painted_ = you->outfit.weapons;
     if (!load_map_scene(content, s->map_, scene, error)) return nullptr;
+    s->surface_ = SeenSurface(still_triangles(scene));
     // Still things come first in a scene, and everything from here on moves.
     const Rules rules;
     const int loose = int(s->map_.rules.spots.size()) * (1 + rules.companions);
@@ -509,6 +510,7 @@ void MatchScene::show_clutter(Scene& scene, const Session& session, float second
 
 void MatchScene::act_out(const Session& session) {
     for (const Event& e : session.events()) {
+        if ((e.what == What::kShot || e.what == What::kSwing) && e.player < kMaxPlayers) shot_from_[e.player] = e.at;
         switch (e.what) {
             case What::kShot:
                 shot(session, e);
@@ -534,7 +536,11 @@ void MatchScene::act_out(const Session& session) {
                 skip.all_bodies = true;
                 RayHit wall;
                 const bool still = session.solids().ray(e.at + e.direction * 0.04f, -e.direction, 0.08f, skip, wall);
-                if (!still || !wall.see_through) effects_->impact(e.at, e.direction, e.material, e.detail, still);
+                if (still && wall.see_through) break;
+                float3 at = e.at, facing = e.direction;
+                const float3 way = e.player < kMaxPlayers ? e.at - shot_from_[e.player] : -e.direction;
+                if (still) surface_.meet(dot(way, e.direction) < 0 ? normalize(way) : -e.direction, at, facing);
+                effects_->impact(at, facing, e.material, e.detail, still);
                 break;
             }
             case What::kPropPopped:
