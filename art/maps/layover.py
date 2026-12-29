@@ -334,7 +334,8 @@ def tunnel(m, land):
         m.box((x0, .1, 11.25), (x1, .35, 12.6), look, part="tunnel")
     m.box((-1.4, -.1, 12.4), (1.4, .35, 12.6), look, part="tunnel")
     covers(m, "tunnel")
-    m.box((-2.1, .6, 11.0), (2.1, CABIN - .25, 15.0), "unseen")                      # The snow nearly reaches the plane's floor. A tray would fit in between.
+    for y, end in ((.35, 12.6), (.6, 15.0)):                                     # The snow nearly reaches the plane's floor, and what is drawn over the tunnel is thin.
+        m.box((-2.1, y, 11.25), (2.1, CABIN - .25, end), "unseen")               # A tray would fit in between.
     m.place("Snow tunnel", (-7, low, 14.3), "Dug by the crew, so that nobody has to go outside for tea.")
     m.lamp((-6.4, -.75, 14.3), 7, "#cfe6ff", 2.4)
 
