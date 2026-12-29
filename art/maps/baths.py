@@ -39,7 +39,7 @@ RED_DOWN, RED_UP = (20.4, -2.7, E - .3, 1.1), (20.4, 5.8, E - .3, 9.3)
 
 def build():
     m = Layout("baths", "Rivals' Baths", (W - .5, LOW, N - .5), (E + .5, 9.5, S + .5), sun_heading=200)
-    m.hunt_seconds = 225
+    m.hunt_seconds = 235
     m.reflection = dict(at=[4, 2.2, 3], lo=[-12, -1.4, -9.5], hi=[12, 12, 11])
     below(m)
     pool(m)

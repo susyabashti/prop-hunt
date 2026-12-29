@@ -142,7 +142,7 @@ Memory on the GPU is 675 to 886 MB. The [older measurement](measurements/2026-12
 
 - **It was 3.7 GB in the village.** The menus' own pictures are compressed now, and one that the menus and the map both
   show is loaded once. Models' files are looked at in place instead of copied, and shapes are let go of once the
-  graphics chip has them. The menus give back all surfaces as large as the screen during a match, and the match does
+  graphics chip has them. The Hunters' movements take half the room, and no bone is a millimetre from where it was. The menus give back all surfaces as large as the screen during a match, and the match does
   so in the menus. Going in or out still takes 0.03 to 0.05 s until the first picture.
 - **With Ultra, motion blur and frames in between together it is over the budget:** 3.2 GB in Redrock Gulch and
   Rivals' Baths, and 3.0 GB in the village. Frames in between take 0.6 GB of that, most of it inside MetalFX. They are off

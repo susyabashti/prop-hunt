@@ -4,7 +4,7 @@
   "name": "Redrock Gulch",
   "bounds": {"lo": [-25.5, -3.0, -23.5], "hi": [25.5, 9.0, 22.0]},
   "sunHeading": 222,
-  "huntSeconds": 250,
+  "huntSeconds": 270,
   "sky": {"top": "#5a78bd", "low": "#b08ec0", "haze": "#ffb3a0"},
   "solids": [
     {"shape": "box", "size": [51.0, 0.5, 45.5], "at": [0.0, -3.5, -0.75], "material": "stone"},

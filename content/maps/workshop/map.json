@@ -4,6 +4,7 @@
   "name": "Clockwork Toy Workshop",
   "bounds": {"lo": [-19.0, -3.2, -14.0], "hi": [19.0, 12.0, 14.0]},
   "sunHeading": 157,
+  "huntSeconds": 220,
   "solids": [
     {"shape": "box", "size": [38.0, 0.5, 28.0], "at": [0.0, -3.7, 0.0], "material": "stone"},
     {"shape": "box", "size": [38.0, 2.85, 4.0], "at": [0.0, -3.2, -12.0], "material": "ceramic"},

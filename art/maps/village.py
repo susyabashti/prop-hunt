@@ -10,7 +10,7 @@ LOW, UP, SLAB = -3.0, 3.4, 0.35
 
 
 def build():
-    m = Layout("village", "Village Plaza", (-21.5, LOW, -19), (21.5, 6.4, 19), sun_heading=157)
+    m = Layout("village", "Village Plaza", (-21.5, LOW, -19), (21.5, 6.4, 19), sun_heading=157, hunt_seconds=200)
     lower(m)
     square(m)
     tavern(m)
