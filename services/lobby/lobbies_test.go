@@ -60,7 +60,13 @@ func (s *pretender) last() *pretend {
 
 func setUp(t *testing.T) (*lobbies, *pretender) {
 	s := &pretender{proto: 15}
-	return newLobbies(usualLimits, s, 15, map[string]bool{"village": true}, t.Logf), s
+	ls := newLobbies(usualLimits, s, 15, map[string]bool{"village": true}, t.Logf)
+	t.Cleanup(func() { // Lobbies that are still open would write to the log of a test that is over.
+		now, cancel := context.WithCancel(context.Background())
+		cancel()
+		ls.finish(now)
+	})
+	return ls, s
 }
 
 var (
