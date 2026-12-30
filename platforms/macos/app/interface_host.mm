@@ -289,7 +289,7 @@ ControlState InterfaceHost::update(float seconds, float2 pixels) {
     own_menu().can_make_frames = can_make_frames_;
     if (game) {
         own_menu().today = today();
-        game->level = ui.progress.level;
+        game->honours = ui.progress.honours();
         game->update(seconds, controls, ui.profile);
         const std::vector<RoundDeeds> done = game->take_deeds();
         for (const RoundDeeds& d : done) ui.progress.add(d, own_menu().today);

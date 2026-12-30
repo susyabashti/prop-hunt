@@ -32,7 +32,7 @@ ServerOptions options_for(const MatchSetup& setup, Map map) {
 Session::Session(const PlayerCard& card, const std::string& content) : card_(card), content_(content) {
     wish_.loadout = card.loadout;
     wish_.outfit = card.outfit;
-    wish_.level = uint8_t(std::clamp(card.level, 0, 63));
+    wish_.honours = card.honours;
     last_wish_ = wish_;
 }
 Session::~Session() {
@@ -76,13 +76,13 @@ void Session::connect() {
     hello.name = card_.name;
     hello.loadout = wish_.loadout;
     hello.outfit = wish_.outfit;
-    hello.level = wish_.level;
+    hello.honours = wish_.honours;
     hello.token = token_;
     client_ = std::make_unique<Client>(std::move(link), hello, content_);
     last_wish_ = {};
     last_wish_.loadout = wish_.loadout;
     last_wish_.outfit = wish_.outfit;
-    last_wish_.level = wish_.level;
+    last_wish_.honours = wish_.honours;
     lives_ = 0;
 }
 
@@ -108,8 +108,8 @@ void Session::set_card(const PlayerCard& card) {
     card_.skins = card.skins;
     card_.loadout = wish_.loadout = card.loadout;
     card_.outfit = wish_.outfit = card.outfit;
-    card_.level = card.level;
-    wish_.level = uint8_t(std::clamp(card.level, 0, 63));
+    card_.honours = card.honours;
+    wish_.honours = card.honours;
 }
 
 void Session::mute(int player, bool on) {

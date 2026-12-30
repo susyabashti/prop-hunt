@@ -37,7 +37,7 @@ void Interface::score_table(Rect r, const HudState& hud, Team team, bool whole_m
         const Colour c = m.you ? kInk : kPaper;
         if (m.you) p.fill({r.x + 22, y, r.w - 44, 48}, kSun, 14);
         const float dim = whole_match || (m.alive && m.connected) ? 1.f : 0.7f;
-        if (whole_match && m.level > 0) level_picture(m.level, around({r.x + 51, y + 24}, 48, 48));
+        if (whole_match && m.honours.level > 0) level_picture(m.honours.level, around({r.x + 51, y + 24}, 48, 48));
         else ui_.player_badge({r.x + 36, y + 6, 36, 36}, player_colour(m.colour), !hunters && !whole_match, 2, 11);
         const std::string name = m.you ? "You" : m.name;
         const TextStyle letters = display(19, c.with(dim));

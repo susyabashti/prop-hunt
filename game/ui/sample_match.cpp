@@ -13,8 +13,13 @@ constexpr float kFinding = 5, kLobby = 12, kHiding = 15, kHunt = 70, kFrenzy = 2
 const char* const kNames[12] = {"You", "Maya", "Otto", "June", "Pip", "Nils", "Tess", "Bo", "Ines", "Kit", "Lou", "Zeke"};
 const char* const kCarried[12] = {"", "MP5, karambit", "Remington 870", "M4A1-S", "MP5, mallet", "MP5", "Party of 2", "Party of 2", "", "", "", ""};
 const int kPings[12] = {18, 24, 31, 22, 46, 28, 20, 33, 27, 19, 25, 36};
-const int kLevels[12] = {17, 31, 39, 12, 5, 22, 8, 16, 26, 38, 1, 40};
-constexpr int kToday = 20817;                    // A Wednesday.
+constexpr Badge kNoBadge = Badge::kCount;
+const Honours kHonours[12] = {
+    {17, 0, 0, {Badge::kLastStanding, Badge::kCloseCall, kNoBadge}}, {31, 0, 0, {Badge::kLastSecond, Badge::kPosse, kNoBadge}}, {39, 27, 1, {Badge::kBounty, Badge::kFox, Badge::kPosse}},
+    {12, 0, 0, {Badge::kBullseye, kNoBadge, kNoBadge}}, {5, 0, 0, {kNoBadge, kNoBadge, kNoBadge}}, {22, 27, 3, {Badge::kGhost, Badge::kNerves, Badge::kOldSchool}},
+    {8, 0, 0, {Badge::kCloseShave, kNoBadge, kNoBadge}}, {16, 0, 0, {Badge::kQuickDraw, Badge::kLastStanding, kNoBadge}}, {26, 0, 0, {Badge::kGhost, Badge::kFox, kNoBadge}},
+    {38, 27, 2, {Badge::kBullseye, kNoBadge, kNoBadge}}, {1, 0, 0, {kNoBadge, kNoBadge, kNoBadge}}, {40, 27, 5, {Badge::kBounty, Badge::kQuickDraw, Badge::kNerves}}};
+constexpr int kToday = 20817;                    // A Wednesday, 30 December 2026.
 
 // Somebody who has played for a month.
 Progress sample_progress(std::string_view scene) {
@@ -281,7 +286,7 @@ void SampleMatch::update(float seconds, const ControlState& c) {
             hud_.in_match = true;
             hud_.map_name = map_name(menu_.map);
             for (const auto* team : {&menu_.hunters, &menu_.props})
-                for (const MenuPlayer& m : *team) hud_.players.push_back({.number = m.number, .name = m.name, .colour = m.colour, .level = kLevels[m.colour], .you = m.you, .muted = m.muted, .ping_ms = kPings[m.colour]});
+                for (const MenuPlayer& m : *team) hud_.players.push_back({.number = m.number, .name = m.name, .colour = m.colour, .honours = kHonours[m.colour], .you = m.you, .muted = m.muted, .ping_ms = kPings[m.colour]});
             take_weapons(profile_);
             begin_round(menu_.your_team);
             menu_.in_lobby = false;
@@ -473,7 +478,7 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
     hud_.in_match = true;
     hud_.map_name = map_name(menu_.map);
     for (const auto* team : {&menu_.hunters, &menu_.props})
-        for (const MenuPlayer& m : *team) hud_.players.push_back({.number = m.number, .name = m.name, .colour = m.colour, .level = m.you ? ui.progress.level : kLevels[m.colour], .you = m.you, .muted = m.muted, .ping_ms = kPings[m.colour]});
+        for (const MenuPlayer& m : *team) hud_.players.push_back({.number = m.number, .name = m.name, .colour = m.colour, .honours = m.you ? ui.progress.honours() : kHonours[m.colour], .you = m.you, .muted = m.muted, .ping_ms = kPings[m.colour]});
     take_weapons(profile_);
     hud_.round = 4;
     begin_round(prop ? Team::kProps : Team::kHunters);

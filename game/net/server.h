@@ -72,7 +72,7 @@ private:
         std::optional<Parcel> parcel;
         bool had_last_catch = false;  // Of this round.
         std::vector<RoundDeeds> deeds;  // Not told yet, because they were away.
-        uint8_t level = 0;            // As they say themselves.
+        Honours honours;              // As they say themselves.
     };
 
     void welcome(PeerId peer, const Hello& hello);

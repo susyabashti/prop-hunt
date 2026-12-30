@@ -19,7 +19,7 @@ struct PlayerCard {
     Loadout loadout;
     std::array<HudWeapon, kWeaponSlots> skins;  // `finish` and `wear` for `weapon`, or for any when that is -1.
     Outfit outfit;                              // The same for everyone else, with the Hunter and the gloves.
-    int level = 0;                              // For the badge beside their name.
+    Honours honours;                            // The badges beside their name.
 };
 
 struct MatchSetup {

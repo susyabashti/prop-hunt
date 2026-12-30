@@ -1,6 +1,7 @@
 // Checks on what a round counts for, and on XP, levels, barrels and skins. Run with: ctest --test-dir build -R progress
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <set>
 
 #include "bot_match.h"
@@ -15,6 +16,7 @@ using namespace ph;
 
 namespace {
 
+const std::vector<std::string> kCarried = {"mp5", "glock-18", "karambit"};
 constexpr int kMonday = 4;                             // 5 January 1970.
 
 RoundDeeds nothing_special(int people = 2) { return {.round = 1, .people = uint8_t(people), .took_part = true}; }
@@ -32,6 +34,7 @@ void deeds_agree_with_the_score() {
     Rules rules;
     rules.team_size = 4, rules.hiding_seconds = 8, rules.hunt_seconds = 70, rules.frenzy_seconds = 20;
     int catches = 0, helped = 0, escapes = 0, decoys = 0;
+    int feats[kBadges] = {};
     for (uint32_t seed = 1; seed <= 2; ++seed) {
         BotMatch g(rules, seed, 0.7f);
         DeedWatcher deeds;
@@ -58,6 +61,19 @@ void deeds_agree_with_the_score() {
                     s.catches += w.catches, helped += w.helped;
                     CHECK(w.catches + w.helped > 0 && w.clean <= w.catches, "an odd line");
                 }
+                int caught = 0, clean = 0;
+                for (const WeaponDeeds& w : d.weapons) caught += w.catches, clean += w.clean;
+                for (int b = 0; b < kBadges; ++b) feats[b] += d.did(Badge(b));
+                const RoundState& now = g.match.round();
+                const bool of_props = d.did(Badge::kGhost) || d.did(Badge::kLastStanding) || d.did(Badge::kNerves) || d.did(Badge::kCloseCall);
+                CHECK(d.hid == (g.match.players()[size_t(i)].present && g.match.players()[size_t(i)].actor.team == Team::kProps), "player %d hid", i);
+                CHECK(!of_props || (d.survived && d.hid), "a feat of somebody who was caught");
+                CHECK(!d.did(Badge::kQuickDraw) || caught >= 3, "quick with %d", caught);
+                CHECK(!d.did(Badge::kBullseye) || (caught >= 3 && clean == caught), "sharp with %d of %d", clean, caught);
+                CHECK(d.did(Badge::kPosse) == (caught == 4 && d.won), "%d catches alone", caught);
+                CHECK(d.did(Badge::kLastStanding) == (d.survived && d.won && g.count_props() == 1), "last of %d", g.count_props());
+                CHECK(!d.did(Badge::kLastSecond) || (now.winner == Team::kHunters && now.found_by == i && caught), "the last catch");
+                CHECK(!d.did(Badge::kCloseCall) || g.match.players()[size_t(i)].actor.health <= 5, "not close");
                 s.survived += d.survived, s.hidden += d.seconds_hidden, s.won += d.won, ++s.rounds, s.match_won = d.match_won;
                 escapes += d.escapes, decoys += d.decoys_shot;
             }
@@ -77,6 +93,9 @@ void deeds_agree_with_the_score() {
         decoys = 0;
     }
     CHECK(catches > 12 && helped > 2 && escapes > 0, "%d catches, %d helped, %d escapes", catches, helped, escapes);
+    CHECK(feats[int(Badge::kGhost)] > 0 && feats[int(Badge::kBounty)] + feats[int(Badge::kFox)] + feats[int(Badge::kCloseShave)] + feats[int(Badge::kOldSchool)] == 0, "feats");
+    if (std::getenv("FEATS"))
+        for (int b = 0; b < kBadges; ++b) std::printf("%-20s %d\n", badge_kind(Badge(b)).name, feats[b]);
 }
 
 // Whoever leaves the game alone gets nothing for it.
@@ -112,7 +131,7 @@ void everyone_hears_their_own() {
     std::unique_ptr<Client> clients[2];
     for (int i = 0; i < 2; ++i) {
         Hello hello;
-        hello.name = i ? "Second" : "First", hello.level = uint8_t(7 + i);
+        hello.name = i ? "Second" : "First", hello.honours = {.level = uint8_t(7 + i)};
         clients[i] = std::make_unique<Client>(network.join(), hello);
     }
     std::vector<RoundDeeds> heard[2];
@@ -124,7 +143,7 @@ void everyone_hears_their_own() {
         if (t == 30)
             for (auto& c : clients) {
                 Wish wish;
-                wish.ready = true, wish.level = 7;
+                wish.ready = true, wish.honours = {.level = 7, .year = 27, .times = 2, .worn = {Badge::kFox, Badge::kCount, Badge::kQuickDraw}};
                 c->wish(wish);
             }
         for (const Event& e : server.match().events()) ended += e.what == What::kStageBegan && (Stage(e.detail) == Stage::kRoundOver || Stage(e.detail) == Stage::kMatchOver);
@@ -166,11 +185,243 @@ void everyone_hears_their_own() {
         }
         CHECK(won == r.wins[p.side] && survived == p.score.rounds_survived && !heard[i].empty() && heard[i].back().match_over && heard[i].back().match_won == (r.match_winner == p.side), "player %d", i);
     }
-    CHECK(clients[0]->roster()[size_t(clients[0]->player())].level == 7, "the level is not in the roster");
-    for (const RosterRow& row : clients[0]->roster()) CHECK(!row.bot || row.level == 0, "a computer player has a level");
+    const Honours shown{.level = 7, .year = 27, .times = 2, .worn = {Badge::kFox, Badge::kCount, Badge::kQuickDraw}};
+    CHECK(clients[0]->roster()[size_t(clients[0]->player())].honours == shown, "the badges are not in the roster");
+    for (const RosterRow& row : clients[0]->roster()) CHECK(!row.bot || row.honours == Honours(), "a computer player has a level");
 }
 
 // --- XP ---
+
+void still_is_still() {
+    // Two Props, of which one gets up in the middle of the hunt.
+    Rules rules;
+    rules.team_size = 2, rules.waiting_seconds = 0.1f, rules.hiding_seconds = 5, rules.hunt_seconds = 10, rules.frenzy_seconds = 3;
+    Match match(make_plaza(), rules, 5);
+    for (const char* name : {"Hunter", "Prop", "Hunter", "Prop"}) match.add_player(name);
+    match.start_early = true;
+    DeedWatcher deeds;
+    std::array<Input, kMaxPlayers> in;
+    int hunting = 0;
+    for (int t = 0; t < 60 * 60 && !deeds.round_ended(); ++t) {
+        const Stage stage = match.round().stage;
+        hunting += stage == Stage::kHunt;
+        for (int i = 0; i < 4; ++i) {
+            in[size_t(i)].yaw = uint16_t(t * 50);      // Looking around is allowed.
+            in[size_t(i)].forward = match.players()[size_t(i)].actor.team == Team::kProps && ((stage == Stage::kHiding && match.now() % 120 < 60 && match.round().stage_ends > match.now() + 60) || (i == 3 && hunting > 200 && hunting < 260)) ? 127 : 0;
+        }
+        match.step(in);
+        deeds.watch(match, in, 4);
+    }
+    CHECK(deeds.round_ended() && deeds.deeds(1).survived && deeds.deeds(3).survived, "nobody was hunted");
+    CHECK(deeds.deeds(1).did(Badge::kNerves) && !deeds.deeds(3).did(Badge::kNerves), "%d and %d", deeds.deeds(1).feats, deeds.deeds(3).feats);
+    CHECK(deeds.deeds(1).did(Badge::kGhost) && deeds.deeds(3).did(Badge::kGhost) && !deeds.deeds(1).did(Badge::kLastStanding) && !deeds.deeds(0).feats, "nobody touched them");
+}
+
+// Three Hunters and three Props in an open field, of whom only the first Hunter does anything.
+struct Range {
+    static Map field() {
+        Map m = make_plaza();
+        m.solids = {m.solids[0]};
+        return m;
+    }
+    static Rules rules() {
+        Rules r;
+        r.team_size = 3, r.waiting_seconds = 0.1f, r.hiding_seconds = 1, r.hunt_seconds = 60, r.frenzy_seconds = 5, r.last_catch_seconds = 0;
+        return r;
+    }
+    Match match{field(), rules(), 7};
+    DeedWatcher deeds;
+    std::array<Input, kMaxPlayers> in;
+
+    Range() {
+        for (int i = 0; i < 6; ++i) match.add_player("Player");
+        match.start_early = true;
+        while (match.round().stage != Stage::kHunt) step();
+        for (int i = 1; i < 6; i += 2) {
+            prop(i).motion.position = {float(i * 2 - 6), 0, -8};
+            CHECK(match.force_form(i, find_form("wine-barrel")), "no room");
+            prop(i).health = 1;
+        }
+        match.players()[0].actor.motion.position = {0, 0, 4};
+        for (int i = 2; i < 6; i += 2) match.players()[size_t(i)].actor.motion.position = {float(i * 2 - 6), 0, 9};
+        step(30);
+    }
+    Actor& prop(int i) { return match.players()[size_t(i)].actor; }
+    void step(int n = 1) {
+        for (int i = 0; i < n && !deeds.round_ended(); ++i) {
+            in[1].yaw = uint16_t(in[1].yaw + 50), in[5].yaw = in[1].yaw;
+            match.step(in);
+            deeds.watch(match, in, 6);
+        }
+    }
+    void shoot(float3 at) {
+        const float3 way = normalize(at - hunter_eye(match.players()[0].actor).at);
+        in[0].set_look(std::atan2(-way.x, -way.z), std::asin(way.y));
+        step(20);
+        in[0].buttons = kFire;
+        step(2);
+        in[0].buttons = 0;
+        step(10);
+    }
+    void shoot(int i) { shoot(prop(i).motion.position + float3(0, form_table()[size_t(prop(i).form)].size.y / 2, 0)); }
+    bool did(int i, Badge b) const { return deeds.deeds(i).did(b); }
+};
+
+void hunters_do_feats() {
+    {
+        Range r;
+        for (int i : {1, 3, 5}) r.shoot(i);
+        CHECK(r.deeds.round_ended() && r.did(0, Badge::kQuickDraw) && r.did(0, Badge::kPosse) && r.did(0, Badge::kBullseye) && !r.did(0, Badge::kLastSecond) && !r.deeds.deeds(2).feats && !r.deeds.deeds(1).feats, "all at once: %d", r.deeds.deeds(0).feats);
+    }
+    {
+        Range r;                                       // One shot goes nowhere, and the last catch is late.
+        r.shoot({-3, 0, 0});
+        r.shoot(1), r.shoot(3);
+        while (r.match.round().round_ends - r.match.now() > 3 * kStepsPerSecond) r.step();
+        r.shoot(5);
+        CHECK(r.deeds.round_ended() && !r.did(0, Badge::kQuickDraw) && r.did(0, Badge::kPosse) && !r.did(0, Badge::kBullseye) && r.did(0, Badge::kLastSecond), "late: %d", r.deeds.deeds(0).feats);
+    }
+    {
+        Range r;                                       // One of the Props stays, and only just.
+        r.shoot(1), r.shoot(3);
+        r.prop(5).health = 5;
+        r.step(60 * 70);
+        CHECK(r.deeds.round_ended() && !r.deeds.deeds(0).feats && r.did(5, Badge::kLastStanding) && r.did(5, Badge::kCloseCall) && r.did(5, Badge::kGhost) && !r.deeds.deeds(3).feats && r.deeds.deeds(1).hid && !r.deeds.deeds(1).survived, "%d and %d", r.deeds.deeds(0).feats, r.deeds.deeds(5).feats);
+    }
+}
+
+// --- Badges ---
+
+void badges_are_earned_once() {
+    Progress p;
+    RoundDeeds d = nothing_special();
+    d.weapons = {{rifle(), 3, 0, 3}};
+    d.feats = 1 << int(Badge::kQuickDraw) | 1 << int(Badge::kBullseye);
+    p.add(d, 100);
+    CHECK(p.has(Badge::kQuickDraw) && p.has(Badge::kBullseye) && !p.has(Badge::kPosse) && p.badge_days[0] == 100 && p.match.badges.size() == 2, "%zu badges", p.match.badges.size());
+    p.add(d, 101);
+    CHECK(p.badge_days[0] == 100 && p.match.badges.size() == 2, "earned twice");
+    CHECK((p.worn == std::array{Badge::kQuickDraw, Badge::kBullseye, Badge::kCount}), "they are not worn");
+
+    // The karambit has to catch three in one match, over as many rounds as it takes.
+    RoundDeeds knife = nothing_special();
+    knife.weapons = {{uint8_t(find_weapon("karambit")), 1, 0, 1}};
+    for (int i = 0; i < 2; ++i) p.add(knife, 101);
+    knife.match_over = true, knife.weapons.clear();
+    p.add(knife, 101);
+    knife.match_over = false, knife.weapons = {{uint8_t(find_weapon("karambit")), 1, 0, 1}};
+    for (int i = 0; i < 2; ++i) p.add(knife, 101);
+    CHECK(!p.has(Badge::kCloseShave), "three in two matches");
+    p.add(knife, 101);
+    CHECK(p.has(Badge::kCloseShave) && !p.has(Badge::kOldSchool), "three in one match");
+
+    // Every hiding round has to go well, and there have to be two.
+    const auto hide = [&](std::vector<bool> unseen, bool idle = false) {
+        Progress q;
+        for (size_t i = 0; i < unseen.size(); ++i) {
+            RoundDeeds r = nothing_special();
+            r.hid = true, r.took_part = !idle || i, r.survived = unseen[i], r.feats = uint16_t(unseen[i] << int(Badge::kGhost)), r.match_over = i + 1 == unseen.size();
+            q.add(r, 5);
+        }
+        return q.has(Badge::kGhost);
+    };
+    CHECK(hide({true, true, true}) && !hide({true, false, true}) && !hide({true}) && !hide({true, true, true}, true), "never there");
+
+    // Counted ones.
+    p.catches = 998, p.decoys = 499;
+    RoundDeeds one = nothing_special();
+    one.weapons = {{rifle(), 1, 0, 0}};
+    p.add(one, 102);
+    CHECK(!p.has(Badge::kBounty) && p.count_for(Badge::kBounty) == 999, "%d", p.catches);
+    one.decoys_shot = 1;
+    p.add(one, 103);
+    CHECK(p.has(Badge::kBounty) && p.has(Badge::kFox) && p.badge_days[size_t(Badge::kBounty)] == 103, "the thousandth");
+
+    // Three are worn. A fourth takes the place of the one that has been there longest.
+    CHECK((p.worn == std::array{Badge::kQuickDraw, Badge::kBullseye, Badge::kCloseShave}), "a full card is left alone");
+    p.wear(Badge::kFox);
+    CHECK((p.worn == std::array{Badge::kBullseye, Badge::kCloseShave, Badge::kFox}), "the fourth");
+    p.wear(Badge::kCloseShave);
+    CHECK((p.worn == std::array{Badge::kBullseye, Badge::kFox, Badge::kCount}), "one is taken off");
+    p.wear(Badge::kPosse);
+    CHECK(p.worn[2] == Badge::kCount && p.honours().worn == p.worn && p.honours().level == p.level && !p.honours().year, "one that they do not have");
+    // Doing nothing earns nothing.
+    Progress idle;
+    d.took_part = false;
+    idle.add(d, 5);
+    CHECK(idle.match.badges.empty() && !idle.catches, "a badge for nothing");
+    for (int b = 0; b < kBadges; ++b) CHECK(find_badge(badge_kind(Badge(b)).id) == Badge(b), "%s", badge_kind(Badge(b)).id);
+    CHECK(find_badge("nothing") == Badge::kCount, "a badge out of nowhere");
+}
+
+// --- Weapon levels ---
+
+void weapons_have_levels() {
+    int sum = 0;
+    for (int l = 1; l < kTopMastery; ++l) {
+        CHECK(l == 1 || mastery_to_next(l) > mastery_to_next(l - 1), "level %d is no harder", l);
+        CHECK(mastery_at(sum).level == l && mastery_at(sum).xp == 0 && mastery_at(sum + mastery_to_next(l) - 1).level == l, "level %d", l);
+        sum += mastery_to_next(l);
+    }
+    CHECK(mastery_to_next(1) == 300 && mastery_to_next(19) == 6560 && mastery_at(sum).level == kTopMastery && mastery_at(sum * 3).part() == 1 && sum / 75 > 600 && sum / 75 < 720, "%d XP", sum);
+
+    Progress p;
+    RoundDeeds d = nothing_special();
+    d.weapons = {{rifle(), 6, 0, 0}};
+    int picks = 0;
+    for (int i = 0; i < 1000 && p.mastery_of("ak-47").level < kTopMastery; ++i) {
+        p.add(d, 200);
+        const int level = p.mastery_of("ak-47").level;
+        CHECK((level >= 10) == (p.picks == std::vector<std::string>{"ak-47"}) && int(p.items.size()) == (level >= 15) + (level >= 20), "level %d: %zu picks, %zu skins", level, p.picks.size(), p.items.size());
+        picks = int(p.picks.size());
+    }
+    CHECK(picks == 1 && p.items.size() == 2 && p.items[0].look == "maestro" && p.items[1].look == "night-watch" && p.items[0].weapon == "ak-47" && p.items[1].wear < 0.07f && p.items[0].day == 200, "gifts");
+    CHECK(p.mastery["ak-47"].catches == p.catches && p.catches > 500 && p.match.mastery_before["ak-47"] == 1 && p.mastery_of("mp5").level == 1, "%d catches", p.catches);
+
+    // The pick is three skins for that weapon. Barrels come before it.
+    p.barrels = 1, p.golden = 0;
+    p.open_barrel(kCarried, 4);
+    CHECK(p.picks.size() == 1 && p.offer.size() == 3, "the pick came first");
+    p.keep(0, 201);
+    p.open_barrel(kCarried, 4);
+    CHECK(p.picks.empty() && p.offer.size() == 3 && p.offer[0].weapon == "ak-47" && p.offer[1].weapon == "ak-47" && p.offer[2].weapon == "ak-47" && p.offer[0].look != p.offer[1].look && p.offer[1].look != p.offer[2].look && p.offer[0].look != p.offer[2].look, "%zu skins", p.offer.size());
+
+    // Hiding: a tag for one of those they carry, and then for all.
+    Progress q;
+    RoundDeeds hide = nothing_special();
+    hide.hid = true, hide.seconds_hidden = 300;
+    for (int i = 0; i < 1000 && q.picks.empty(); ++i) q.add(hide, 300);
+    CHECK(q.mastery_of(kHidingSkill).level == 10 && q.items.empty(), "level %d", q.mastery_of(kHidingSkill).level);
+    q.barrels = q.golden = 0;
+    q.open_barrel(kCarried, 4);
+    CHECK(q.offer.size() == 3 && q.offer[1].weapon == "glock-18" && q.offer[1].look == "alley-tag" && q.offer[1].wear < 0.07f, "%zu tags", q.offer.size());
+    q.keep(1, 301);
+    for (int i = 0; i < 1000 && q.mastery_of(kHidingSkill).level < kTopMastery; ++i) q.add(hide, 300);
+    std::set<std::string> tagged;
+    for (const Item& i : q.items) CHECK(i.look == "alley-tag" && tagged.insert(i.weapon).second, "%s twice", i.weapon.c_str());
+    CHECK(tagged.size() == weapon_table().size(), "%zu tags", tagged.size());
+}
+
+// --- The badge of the year ---
+
+void the_top_leads_back_to_the_start() {
+    CHECK(year_of(0) == 1970 && year_of(20817) == 2026 && year_of(20818) == 2026 && year_of(20819) == 2027 && badge_year(20817) == kFirstYear && badge_year(90000) == kLastYear, "years");
+    Progress p;
+    CHECK(p.start_again(21000) == 0 && p.years.empty(), "from level 1");
+    p.level = kTopLevel, p.xp = 0, p.hunters = {"a", "b", "c", "d"}, p.items = {{"ak-47", "ruby", 0.1f}}, p.matches = 1;
+    RoundDeeds d = nothing_special();
+    p.week_xp = Week::kDouble, p.week = 3000;
+    for (int i = 0; i < 25; ++i) p.add(d, 20900);
+    CHECK(p.level == kTopLevel && p.xp == 25 * 50 && p.brings_stranger(10) && p.brings_barrel(2), "%d XP at the top", p.xp);
+    p.begin_match();
+    CHECK(p.start_again(20900) == 1 && p.level == 2 && p.xp == 250 && p.barrels == 0 && p.match.reached.empty() && p.items.size() == 1 && p.hunters.size() == 4, "level %d, %d XP, %d barrels", p.level, p.xp, p.barrels);
+    CHECK(!p.brings_stranger(10) && p.brings_barrel(10) && !p.brings_barrel(2) && p.honours().year == 27 && p.honours().times == 1, "the second climb");
+    for (int n = 2; n < 9; ++n) {
+        p.level = kTopLevel, p.xp = 0;
+        CHECK(p.start_again(20900) == n, "not %d times", n);
+    }
+    CHECK(p.honours().times == kMostTimes && p.climbs() == 8 && p.level == 1, "%d", p.climbs());
+}
 
 void levels_take_more_and_more() {
     CHECK(xp_to_next(1) == 1000 && xp_to_next(39) == 46600, "%d and %d", xp_to_next(1), xp_to_next(39));
@@ -190,14 +441,14 @@ void a_round_pays_by_what_was_done() {
     p.week = 1, p.week_xp = Week::kDouble;             // Without the bonus.
     p.add(hunt, kMonday);
     CHECK(p.match.total == 50 + 25 + 3 * 75 + 40 + 2 * 20 && p.xp == p.match.total && sum(p.match) == p.match.total, "%d XP", p.match.total);
-    CHECK(p.weapon_xp["ak-47"] == 2 * 75 + 40 + 20 && p.weapon_xp["glock-18"] == 3 * 95, "%d and %d with the weapons", p.weapon_xp["ak-47"], p.weapon_xp["glock-18"]);
+    CHECK(p.mastery["ak-47"].xp == 2 * 75 + 40 + 20 && p.mastery["glock-18"].xp == 3 * 95, "%d and %d with the weapons", p.mastery["ak-47"].xp, p.mastery["glock-18"].xp);
 
     // Seconds hidden carry over to the next round.
     RoundDeeds hide = nothing_special();
     hide.round = 2, hide.seconds_hidden = 100, hide.survived = true, hide.escapes = 1, hide.decoys_shot = 2;
     const int before = p.match.total;
     p.add(hide, kMonday);
-    CHECK(p.match.total - before == 50 + 3 * 15 + 100 + 50 + 50 && p.hiding_xp == 45, "%d XP", p.match.total - before);
+    CHECK(p.match.total - before == 50 + 3 * 15 + 100 + 50 + 50 && p.mastery["hiding"].xp == 45, "%d XP", p.match.total - before);
     hide.round = 4;
     p.add(hide, kMonday);
     CHECK(p.match.count[MatchPay::kHidden] == 200 && p.match.xp[MatchPay::kHidden] == 6 * 15, "%d s, %d XP", p.match.count[MatchPay::kHidden], p.match.xp[MatchPay::kHidden]);
@@ -305,12 +556,10 @@ void barrels_come_with_levels() {
         CHECK(p.xp >= 0 && (p.level == kTopLevel || p.xp < xp_to_next(p.level)) && p.part() >= 0 && p.part() <= 1, "%d XP at level %d", p.xp, p.level);
     }
     CHECK((levels == std::vector<int>{2, 5, 10, 15, 20, 25, 30, 35}) && p.golden == 1 && p.level == kTopLevel, "%zu barrels, %d golden", levels.size(), p.golden);
-    CHECK(p.waiting() == 13 && p.strangers == 4 && p.part() == 1, "%d waiting", p.waiting());
+    CHECK(p.waiting() == 14 && p.picks.size() == 1 && p.strangers == 4 && p.part() == 1, "%d waiting", p.waiting());
 }
 
 // --- Barrels ---
-
-const std::vector<std::string> kCarried = {"mp5", "glock-18", "karambit"};
 
 void every_look_has_its_place() {
     const std::set<std::string> later = {"maestro", "night-watch", "alley-tag"};
@@ -402,20 +651,22 @@ void it_is_all_saved() {
     Progress p;
     RoundDeeds d = nothing_special();
     d.match_over = true, d.weapons = {{rifle(), 5, 1, 2}};
+    d.feats = 1 << int(Badge::kPosse) | 1 << int(Badge::kNerves), d.decoys_shot = 1;
     for (int i = 0; i < 40; ++i) p.add(d, kMonday + i);
+    p.years = {{2027, 3}, {2028, 1}}, p.picks = {"ak-47", "hiding"};
     for (int i = 0; i < 3; ++i) p.barrels += 1, p.open_barrel(kCarried, uint64_t(i) + 77), p.keep(i, 20000 + i);
     p.barrels += 1, p.open_barrel(kCarried, 5);
     p.golden = 1;
     Progress q;
     q.everything = true;
     read_text(to_text(p), q);
-    CHECK(q.level == p.level && q.xp == p.xp && q.week == p.week && q.week_xp == p.week_xp && q.matches == p.matches && q.barrels == p.barrels && q.golden == 1 && q.since_legendary == p.since_legendary && q.hiding_xp == p.hiding_xp, "numbers differ");
-    CHECK(q.weapon_xp == p.weapon_xp && !q.weapon_xp.empty() && q.items == p.items && q.items.size() == 3 && q.offer == p.offer && q.offer.size() == 3 && q.everything, "skins differ");
+    CHECK(q.level == p.level && q.xp == p.xp && q.week == p.week && q.week_xp == p.week_xp && q.matches == p.matches && q.barrels == p.barrels && q.golden == 1 && q.since_legendary == p.since_legendary && q.catches == p.catches && q.catches == 200 && q.decoys == p.decoys && q.badge_days == p.badge_days && q.worn == p.worn && q.years == p.years && q.picks == p.picks, "numbers differ");
+    CHECK(q.mastery == p.mastery && !q.mastery.empty() && q.items == p.items && q.items.size() == 3 && q.offer == p.offer && q.offer.size() == 3 && q.everything, "skins differ");
     CHECK(to_text(q) == to_text(p), "it is written differently");
 
     // Nonsense does no harm, and skins from a newer version stay.
     read_text("level 900\nxp -5\nbarrels x\nweek-xp 99999999999999\nitem\nitem ak-47\nitem ../x ruby 0.1 5 5\nitem railgun moonlight 7 4000 -3\nweapon-xp A 5\nhello\n\nlevel", q);
-    CHECK(q.level == 1 && q.xp == 0 && q.barrels == 0 && q.items.size() == 1 && q.items[0].weapon == "railgun" && q.items[0].wear == 1 && q.items[0].pattern == 999 && q.weapon_xp.empty(), "level %d, %zu skins", q.level, q.items.size());
+    CHECK(q.level == 1 && q.xp == 0 && q.barrels == 0 && q.items.size() == 1 && q.items[0].weapon == "railgun" && q.items[0].wear == 1 && q.items[0].pattern == 999 && q.mastery.empty(), "level %d, %zu skins", q.level, q.items.size());
     read_text("", q);
     CHECK(q.level == 1 && q.items.empty(), "nothing is not a new player");
 }
@@ -426,6 +677,11 @@ int main() {
     deeds_agree_with_the_score();
     who_does_nothing_took_no_part();
     everyone_hears_their_own();
+    still_is_still();
+    hunters_do_feats();
+    badges_are_earned_once();
+    weapons_have_levels();
+    the_top_leads_back_to_the_start();
     levels_take_more_and_more();
     a_round_pays_by_what_was_done();
     the_first_match_reaches_level_2();

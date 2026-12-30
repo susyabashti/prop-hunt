@@ -165,7 +165,7 @@ void Server::read(PeerId peer, const Bytes& bytes) {
         p.ready = wish.ready;
         p.wants_rematch = wish.rematch && match_.round().stage == Stage::kMatchOver;
         outfits_[size_t(player)] = wish.outfit;
-        s.level = wish.level;
+        s.honours = wish.honours;
         if (allowed(wish.loadout) && !(wish.loadout == p.loadout)) {
             p.loadout = wish.loadout;
             // Hunters may still change their mind while they wait.
@@ -243,7 +243,7 @@ void Server::welcome(PeerId peer, const Hello& hello) {
     s.person = s.here = true;
     s.peer = peer;
     s.newest_input = match_.now();
-    s.level = hello.level;
+    s.honours = hello.honours;
     s.knowledge = std::make_unique<Knowledge>(sight_, uint32_t(random_bits()));
     Player& p = match_.players()[size_t(player)];
     p.connected = true;
@@ -284,7 +284,7 @@ Roster Server::roster_for(int viewer) const {
         r.side = p.side;
         r.colour = p.colour;
         const Seat& s = seats_[size_t(i)];
-        r.level = s.level;
+        r.honours = s.honours;
         r.ping_ms = uint16_t(s.here ? clamp(float(link_.ping_ms(s.peer) + 5) / 10, 0, 999) * 10 : 0);
         r.pops = uint16_t(p.score.pops);
         r.prop_hits = uint16_t(p.score.prop_hits);

@@ -27,6 +27,11 @@ struct BotMatch {
         for (size_t i = 0; i < bots.size(); ++i) inputs[i] = bots[i].think(match, int(i));
         match.step(inputs);
     }
+    int count_props() const {
+        int left = 0;
+        for (const Player& p : match.players()) left += p.present && p.actor.alive && p.actor.team == Team::kProps;
+        return left;
+    }
 };
 
 }  // namespace ph
