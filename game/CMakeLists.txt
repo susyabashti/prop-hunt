@@ -65,6 +65,7 @@ add_library(game STATIC
   play/stand_ins.cpp
   play/weapon_stage.cpp
   play/weapon_view.cpp
+  render/arrange.cpp
   render/billow.cpp
   render/detail.cpp
   render/eye.cpp

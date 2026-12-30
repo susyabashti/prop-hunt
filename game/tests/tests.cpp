@@ -1,10 +1,12 @@
 // Checks on the shared code. Run with: ctest --test-dir build
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <vector>
 
 #include "check.h"
 #include "play/seen_surface.h"
+#include "render/arrange.h"
 #include "render/eye.h"
 #include "render/pack.h"
 #include "render/ray_tree.h"
@@ -346,7 +348,16 @@ static void kept_shadows_cover_the_view() {
         }
     }
     CHECK(outside == 0, "%zu corners of the view have no shadow map", outside);
-    CHECK(drawn < 1000, "%zu maps redrawn in 1000 frames", drawn);
+    CHECK(drawn < 500, "%zu maps redrawn in 1000 frames", drawn);
+    // Once around in a second, which is a quick look over the shoulder.
+    size_t turning = 0, together = 0;
+    for (uint32_t i = 0; i < 240; ++i) {
+        pose.yaw += 2 * kPi / 120;
+        GpuFrame f = make_frame(s, s.daylight.look(), pose, 1600, 1000, 10, uint32_t(frames) + i, nullptr);
+        const size_t count = size_t(__builtin_popcount(keeper.update(f, uint32_t(frames) + i)));
+        if (i >= 30) turning += count, together = std::max(together, count);
+    }
+    CHECK(turning < 300 && together <= 2, "a quick turn redraws %zu maps in 210 frames, up to %zu at once", turning, together);
     printf("Walking and looking around redraws %.2f of 4 still shadow maps a frame, at most %zu at once\n", double(drawn) / 1000, most);
 }
 
@@ -403,6 +414,39 @@ static void things_at_rest_keep_their_shadows() {
     for (int c = 0; c < PH_CASCADES; ++c) CHECK(!has[c], "map %d still shows something that is gone", c);
     CHECK(longest_wrong <= PH_CASCADES, "an old shadow stayed for %d frames", longest_wrong);
     CHECK(missing == 0 && twice == 0, "the shadow was missing %d times and drawn twice %d times", missing, twice);
+}
+
+// Another order of its triangles must leave a shape as it was, and be worth the trouble.
+static void arranging_keeps_every_triangle() {
+    // A sheet of squares, with its triangles in no order at all, and one corner that nothing uses.
+    constexpr uint32_t kAcross = 40;
+    std::vector<uint32_t> sheet;
+    for (uint32_t i = 0; i < kAcross * kAcross; ++i) {
+        const uint32_t n = i * 1009 % (kAcross * kAcross), a = n / kAcross * (kAcross + 1) + n % kAcross + 1, b = a + 1, c = a + kAcross + 1, d = c + 1;
+        sheet.insert(sheet.end(), {a, b, c, b, d, c});
+    }
+    const auto sorted = [](const auto& indices) {
+        std::vector<std::array<uint32_t, 3>> out;
+        for (size_t i = 0; i + 2 < indices.size(); i += 3) out.push_back({indices[i], indices[i + 1], indices[i + 2]});
+        std::sort(out.begin(), out.end());
+        return out;
+    };
+    std::vector<uint32_t> better = sheet;
+    arrange_triangles(better);
+    CHECK(sorted(better) == sorted(sheet), "a triangle was lost, changed or turned round");
+    CHECK(corners_per_triangle(sheet) > 1.9f && corners_per_triangle(better) < 0.8f, "%.2f corners for each triangle, from %.2f", double(corners_per_triangle(better)), double(corners_per_triangle(sheet)));
+    std::vector<uint32_t> none;
+    arrange_triangles(none);
+
+    Scene s = make_greybox(GreyboxLoad::kNormal);
+    s.instances[0].transparent = true;
+    const LongList<uint32_t> all = arranged_indices(s);
+    CHECK(all.size() == s.indices.size(), "%zu indices of %zu", all.size(), s.indices.size());
+    for (const Mesh& m : s.meshes) {
+        const std::span<const uint32_t> was = std::span(s.indices).subspan(m.gpu.first_index, m.gpu.index_count), now = std::span(all).subspan(m.gpu.first_index, m.gpu.index_count);
+        CHECK(sorted(was) == sorted(now), "a shape of the scene is another one");
+        if (m.gpu.first_index == s.meshes[s.instances[0].mesh].gpu.first_index) CHECK(std::equal(was.begin(), was.end(), now.begin()), "glass was arranged");
+    }
 }
 
 // Where a graphics chip cannot trace rays, the light of a map comes from this.
@@ -469,6 +513,7 @@ int main() {
     tone_curve_is_well_behaved();
     matrices_agree();
     scene_is_sound();
+    arranging_keeps_every_triangle();
     rays_find_what_is_there();
     light_matches_the_art_book();
     sky_reaches_the_screen_as_specified();

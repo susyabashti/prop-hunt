@@ -5,7 +5,6 @@
 #import <CoreGraphics/CoreGraphics.h>
 #import <ImageIO/ImageIO.h>
 #include <compression.h>
-#include <sys/mman.h>
 
 #include <algorithm>
 #include <cmath>
@@ -14,6 +13,7 @@
 #include <mutex>
 
 #include "assets/model.h"
+#include "core/pages.h"
 
 namespace ph {
 namespace {
@@ -59,21 +59,6 @@ bool sensible(const Header& h, uint32_t mark) {
 }
 NSUInteger bytes_of_level(const Header& h, uint32_t level) { return bytes_of(std::max(1u, h.width >> level), std::max(1u, h.height >> level)); }
 
-// Memory that goes back to the system at once. Freed in the usual way, room for this many pictures at a time stays with the
-// game: 50 MB of it.
-class Room {
-public:
-    explicit Room(size_t size) : size_(size), at_(mmap(nullptr, size, PROT_READ | PROT_WRITE, MAP_ANON | MAP_PRIVATE, -1, 0)) {}
-    ~Room() { if (at_ != MAP_FAILED) munmap(at_, size_); }
-    Room(const Room&) = delete;
-    Room& operator=(const Room&) = delete;
-    uint8_t* get() const { return at_ == MAP_FAILED ? nullptr : static_cast<uint8_t*>(at_); }
-
-private:
-    size_t size_;
-    void* at_;
-};
-
 // Null if there is no such file, or it isn't whole.
 id<MTLTexture> read_packed(id<MTLDevice> device, NSURL* packed, bool small) {
     NSData* file = [NSData dataWithContentsOfURL:packed options:NSDataReadingMappedIfSafe error:nil];
@@ -98,16 +83,16 @@ id<MTLTexture> read_packed(id<MTLDevice> device, NSURL* packed, bool small) {
     d.usage = MTLTextureUsageShaderRead;
     d.storageMode = MTLStorageModeShared;  // The CPU and GPU share memory, so this needs no copy in between.
     id<MTLTexture> texture = [device newTextureWithDescriptor:d];
-    const Room room(bytes_of_level(h, skipped));  // For the largest one, and then for each smaller one.
-    if (!room.get()) return nil;
+    // For the largest one, and then for each smaller one. From malloc, room for many pictures at once would stay with the game: 50 MB.
+    LongList<uint8_t> room(bytes_of_level(h, skipped));
     for (uint32_t l = 0; l < h.levels; ++l) {
         const NSUInteger w = std::max(1u, h.width >> l), tall = std::max(1u, h.height >> l), size = bytes_of(w, tall);
         const uint8_t* blocks_of_level = static_cast<const uint8_t*>(file.bytes) + at;
         at += sizes[l];
         if (l < skipped) continue;
         if (sizes[l] < size) {
-            if (compression_decode_buffer(room.get(), size, blocks_of_level, sizes[l], nullptr, COMPRESSION_LZFSE) != size) return nil;
-            blocks_of_level = room.get();
+            if (compression_decode_buffer(room.data(), size, blocks_of_level, sizes[l], nullptr, COMPRESSION_LZFSE) != size) return nil;
+            blocks_of_level = room.data();
         }
         [texture replaceRegion:MTLRegionMake2D(0, 0, w, tall) mipmapLevel:l - skipped withBytes:blocks_of_level bytesPerRow:blocks(w) * kBlockBytes];
     }

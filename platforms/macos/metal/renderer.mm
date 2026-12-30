@@ -13,6 +13,7 @@
 #include "metal/pictures.h"
 #include "metal/scene_images.h"
 #include "metal/upscaling.h"
+#include "render/arrange.h"
 #include "render/display.h"
 #include "render/shading.h"
 #include "render/ray_tree.h"
@@ -50,6 +51,13 @@ struct ViewDraws {
     std::vector<DrawCall> moving;  // Those of the first three that move by themselves, once more. Only if anyone asks how.
     MTLScissorRect area = {};  // For moving shadows, the part of the map they can touch.
     uint64_t triangles = 0;
+
+    // Keeps the room, so that no frame asks for memory once the lists have been as long as they get.
+    void start_over() {
+        for (auto* list : {&solid, &holes, &hand, &clear, &fading, &fading_holes, &moving}) list->clear();
+        area = {};
+        triangles = 0;
+    }
 };
 
 class MetalRenderer final : public Renderer {
@@ -227,7 +235,8 @@ public:
         update_moving(scene, mine);
         if (moves_) remember_places(scene, mine, cut);
         effects_.update(scene, f, eye, slot);
-        ViewDraws views[kViews];
+        ViewDraws (&views)[kViews] = views_;
+        for (ViewDraws& v : views) v.start_over();
         std::array<bool, kCameraView> drawn = {};
         for (int i = 0; i < PH_CASCADES; ++i) drawn[size_t(i)] = redraw >> i & 1;
         choose_visible(scene, f, drawn, mine, views);
@@ -587,7 +596,7 @@ private:
 
     void make_buffers(const Scene& scene) {
         vertices_ = buffer_of(scene.vertices);
-        indices_ = buffer_of(scene.indices);
+        indices_ = buffer_of(arranged_indices(scene));
         shown_materials_ = scene.materials;
         materials_ = buffer_of(shown_materials_);
         std::vector<GpuLight> lights = scene.lights;
@@ -1023,7 +1032,8 @@ private:
             auto list_picked = [&] {
                 std::vector<DrawCall>* lists[] = {&views[v].solid, &views[v].holes, &views[v].hand, &views[v].clear, &views[v].fading, &views[v].fading_holes};
                 std::vector<DrawCall>& list = *lists[kind];
-                std::stable_sort(picked_.begin(), picked_.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+                const auto by_mesh = [](const auto& a, const auto& b) { return a.first < b.first; };
+                if (!std::is_sorted(picked_.begin(), picked_.end(), by_mesh)) std::stable_sort(picked_.begin(), picked_.end(), by_mesh);  // Which asks for memory.
                 for (size_t p = 0; p < picked_.size(); ++p) {
                     const auto [mesh, instance] = picked_[p];
                     if (p == 0 || scene.separate_draws || mesh != picked_[p - 1].first) list.push_back({mesh, next, 0});
@@ -1074,7 +1084,8 @@ private:
         mine.has_bent.clear();
         if (scene.bends.empty()) return;
         memcpy(mine.bones.contents, scene.bones.data(), scene.bones.size() * sizeof(float4x4));
-        std::vector<bool> needed(scene.bends.size());
+        std::vector<bool>& needed = mine.has_bent;
+        needed.assign(scene.bends.size(), false);
         for (const ViewDraws& view : views)
             for (const auto* list : {&view.solid, &view.holes, &view.hand, &view.clear, &view.fading, &view.fading_holes})
                 for (const DrawCall& c : *list)
@@ -1091,7 +1102,6 @@ private:
             dispatch(enc, "bend", MTLSizeMake(scene.bends[i].vertex_count, 1, 1));
         }
         [enc endEncoding];
-        mine.has_bent = std::move(needed);
     }
 
     void issue(id<MTLRenderCommandEncoder> enc, const std::vector<DrawCall>& calls, PerFrame& mine) {
@@ -1462,6 +1472,7 @@ private:
     dispatch_semaphore_t in_flight_;
     std::vector<float4> spheres_;
     std::vector<uint32_t> order_, still_order_, moving_order_, cloth_order_;
+    ViewDraws views_[kViews];  // What the frame that is being made draws.
     StillShadows still_shadows_;
     RestingShadows resting_;
     bool had_moving_[PH_CASCADES] = {};
