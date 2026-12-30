@@ -95,7 +95,7 @@ def balustrade(m, a, b, y=UP):
 
 def below(m):
     m.floor, m.area = "lower", "Pump room"
-    rooms = [PUMPS, LAUNDRY, CELLAR, *PASSAGES, *BASIN, (W, SHORE, E, S)]
+    rooms = [PUMPS, LAUNDRY, CELLAR, *PASSAGES, *BASIN, (W, SHORE, E, S + .5)]
     m.box((W - .5, LOW - .5, N - .5), (E + .5, LOW, S + .5), "tile:floor")
     m.slab((W - .5, N - .5, E + .5, S + .5), LOW, -SLAB, rooms, look="tile:cellar")
     m.place("Pump room", (0, LOW, -12), "Two great boilers and a maze of pipes under the entrance hall. One door opens into the deep end.", loud=True)

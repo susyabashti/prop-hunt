@@ -467,7 +467,7 @@ def cabin_wall(k, w, h, d, s):
 
 def cabin_front(k, w, h, d, s):
     """The closed half of a cabin's front: slats, a number in brass and a round peephole."""
-    k.block((w, h - .02, d * .55), (0, h / 2 - .01, 0), "enamel:coral", .014, skip="-y", grain="y")
+    k.block((w - .03, h - .02, d * .55), (0, h / 2 - .01, 0), "enamel:coral", .014, skip="-y", grain="y")
     for z in (-1, 1):
         for i in range(9):
             k.block((w - .20, .055, .022), (0, .30 + i * .085, z * (d * .275 + .004)), "enamel:coral", .008, rot_x(24 * z), grain="x")
@@ -652,7 +652,7 @@ def dressing(f):
     pennants(k, (-3.6, TOP + .5, -10.1), (-8.9, 6.4, 10.1), 1.4, 34), pennants(k, (3.6, TOP + .5, -10.1), (7.9, 6.4, 10.1), 1.4, 34), pennants(k, (-8.9, 6.3, 10.1), (7.9, 6.3, 10.1), .9, 28)
     # A clock over the entrance arch, seen from the whole pool.
     k = f.maker("clock")
-    with k.placed((0, UP + 2.36, -10.0)):
+    with k.placed((0, UP + 2.36, -9.94)):
         clock(k, .40)
     with k.placed((2.75, 2.45, N + T)):
         clock(k, .26)
@@ -871,7 +871,7 @@ def rooms(f):
         on(basket, (x, 2.05, -10.0), "+z", ("geranium-red", "geranium-pink"))
     for x in (-3.0, 0.15):
         on(fan_light, (x, 2.15, N + T), "+z")
-    rug(mk("rug", "lounge"), (-.9, UP, -13.5), 2.5, 1.7, "teal")
+    rug(mk("rug", "lounge"), (-.9, UP, -13.5), 2.5, 1.7, "velvet")
     on(flat, (-1.5, UP + 1.72, N + T), "+z", "sunrise", 2.0)
     for x in (-3.0, .1):
         on(fan_light, (x, UP + 1.80, N + T), "+z")
@@ -901,7 +901,7 @@ def rooms(f):
     on(clock, (15.6, 2.72, 1.7), "-z", .15)
     on(flat, (18.0, 1.90, -6.7), "+z", "fish", .72)
     on(basket, (13.8, 2.10, -3.2), "+x", ("herb", "daisy")), on(basket, (13.8, 2.10, -6.0), "+x", ("herb", "daisy"))
-    on(wall_shelf, (17.9, 1.78, 2.3), "+z", 2.6, sweets), on(wall_shelf, (17.9, 2.16, 2.3), "+z", 2.6, sweets)
+    on(wall_shelf, (18.72, 1.78, 2.3), "+z", 1.75, sweets), on(wall_shelf, (18.72, 2.16, 2.3), "+z", 1.75, sweets)
     on(great_cone, (13.5, 2.28, 6.72), "-x")
     on(mirror_ball, (16.4, TOP - .64, -4.6), "+z")
     k = mk("bulbs", 0)

@@ -76,7 +76,7 @@ def look(s, axis, sign, p):
             return room[6]
         return f"terrazzo:{mine}" if p[1] < 1 else "terrazzo:deck"
     if axis == 1:
-        return "stucco:white"
+        return "stucco:night" if room and room[7] == "ballroom" else "stucco:white"
     if part == "step":
         return "cherrywood:panel" if s["look"] == "wood" else f"stucco:{PALE[mine]}"
     if part == "sea wall":
@@ -202,12 +202,12 @@ def wishes(o, sign, outside):
     axis = 0 if o["axis"] == "x" else 2
     paint = None if (axis, o["along"]) in CLOSED_IN else {"mint": "enamel:mint", "coral": "enamel:coral", "cream": "enamel:cream"}[mine]
     left = {("Changing cabins", -5.6), ("Changing cabins", 6.8), ("Café", 16.0), ("Ballroom", -4.4), ("Showers", -9.6)}   # On which side the wall has room for the open door.
-    return dict(draw=lambda k, w, h, t, *_: doorway(k, w, h, t, "enamel:cream", outer, paint, "enamel:cream" if mine != "cream" else "enamel:ochre", -1 if (o["area"], o["along"]) in left else 1))
+    return dict(draw=lambda k, w, h, t, *_: doorway(k, w, h, t, "stucco:white", outer, paint, "enamel:cream" if mine != "cream" else "enamel:ochre", -1 if (o["area"], o["along"]) in left else 1))
 
 
 def window(k, w, h, t, outer):
     """A wide window that stands open, with narrow bars across its upper lights."""
-    frame(k, w, h, t, "enamel:cream", outer, sill=True)
+    frame(k, w, h, t, "stucco:white", outer, sill=True)
     top = h - .30
     k.block((w, .045, .05), (0, top, -t / 2), "enamel:cream", .008, grain="x")
     n = max(2, round(w / .5))
@@ -224,7 +224,7 @@ def portal(k, w, h, t, front, back, mine):
     cy, a = h - R, math.asin(half / R)
     for z, yaw in ((0, 0), (-t, 180)):
         with k.placed((0, 0, z), yaw):
-            for i, (mat, wide, deep) in enumerate((("enamel:cream", .10, .07), ("enamel:" + DARK[mine], .07, .055), ("enamel:cream", .05, .035))):
+            for i, (mat, wide, deep) in enumerate((("stucco:white", .10, .07), ("enamel:" + DARK[mine], .07, .055), ("stucco:white", .05, .035))):
                 off = (.03, .12, .19)[i]
                 q = np.linspace(-a, a, 15)
                 arc = np.stack([np.sin(q) * (R + off), cy + np.cos(q) * (R + off), 0 * q + deep / 2 - .004], 1)
@@ -425,6 +425,8 @@ def beyond(f):
         x = -62 + row * 3
         while x < 62:
             w, d, h = q.uniform(5, 9), 7, q.uniform(5, 9.5)
+            if abs(x + w / 2) < 14:                                      # Behind the great letters the town stays low, so that they stand against the sky.
+                h = min(h, 1.3 + .155 * (21 - z) - y - (2.4 if n % 3 == 0 else 0))
             villa(f, (x + w / 2, y - 1.5, z), 0, w, d, h + 1.5, walls[n % 6], n)
             x, n = x + w + q.uniform(.8, 3.4), n + 1
     for s in (-1, 1):

@@ -20,6 +20,7 @@ const NamedPicture kPictures[] = {           // The first is in slot 1. The maps
     {"map-redrock-gulch.jpg", 1600, 1000},
     {"map-rivals-baths.jpg", 1600, 1000},
     {"map-frozen-layover.jpg", 1600, 1000},
+    {"map-coral-lido.jpg", 1600, 1000},
     {"weapon-mp5.webp", 1761, 699},
     {"weapon-m4a1-s.webp", 1768, 538},
     {"weapon-ak-47.webp", 1758, 495},
@@ -202,6 +203,25 @@ const Words kFormWords[] = {
     {"flight-compass", "Flight compass", "a flight compass"},
     {"meal-tray", "Meal tray", "an airline meal"},
     {"paper-plane", "Paper plane", "a paper plane"},
+    {"ice-cream-cart", "Ice cream cart", "an ice cream cart"},
+    {"wicker-beach-chair", "Hooded beach chair", "a hooded beach chair"},
+    {"jukebox", "Jukebox", "a jukebox"},
+    {"surfboard", "Surfboard", "a surfboard"},
+    {"popcorn-machine", "Popcorn machine", "a popcorn machine"},
+    {"potted-palm", "Potted palm", "a potted palm"},
+    {"sandcastle", "Sandcastle", "a sandcastle"},
+    {"picnic-basket", "Picnic basket", "a picnic basket"},
+    {"gramophone", "Gramophone", "a gramophone"},
+    {"cool-box", "Cool box", "a cool box"},
+    {"table-fan", "Electric fan", "an electric fan"},
+    {"megaphone", "Megaphone", "a megaphone"},
+    {"sand-bucket", "Bucket and spade", "a bucket and spade"},
+    {"beach-sandals", "Beach sandals", "a pair of beach sandals"},
+    {"pinwheel", "Paper pinwheel", "a paper pinwheel"},
+    {"sundae", "Ice cream sundae", "an ice cream sundae"},
+    {"box-camera", "Box camera", "a box camera"},
+    {"lemonade", "Lemonade", "a glass of lemonade"},
+    {"sun-cream", "Sun cream", "a bottle of sun cream"},
 };
 
 struct FormInfo {
@@ -389,7 +409,7 @@ float4 fill_part(PictureId picture, float2 room) {
 const char* form_name(int form) { return form >= 0 && form < int(form_infos().size()) ? form_infos()[size_t(form)].name : "Prop"; }
 const char* form_with_article(int form) { return form >= 0 && form < int(form_infos().size()) ? form_infos()[size_t(form)].sentence : "a Prop"; }
 const char* map_about(MapId map) {
-    static const char* const words[kMapCount] = {"Rooftops, awnings and a fountain to circle", "A sunlit attic full of gears and toys", "Creaky piers over open water", "A kitchen as large as a town, for the very small", "A gold rush town with cellars, roofs and a mine", "Two rival clubs, one deep pool and a slide to get away", "A crashed airliner across a frozen river, with ice caves below"};
+    static const char* const words[kMapCount] = {"Rooftops, awnings and a fountain to circle", "A sunlit attic full of gears and toys", "Creaky piers over open water", "A kitchen as large as a town, for the very small", "A gold rush town with cellars, roofs and a mine", "Two rival clubs, one deep pool and a slide to get away", "A crashed airliner across a frozen river, with ice caves below", "A sunny seaside pool, drained for cleaning, with a beach beside it"};
     return words[int(map)];
 }
 

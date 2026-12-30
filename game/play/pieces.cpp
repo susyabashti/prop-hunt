@@ -156,6 +156,26 @@ const Matter kMatter[] = {
     {"snow-globe", {{kGlass, 0xEAF7FB}, {kFluff, 0xFBFDFF}, {kSplinter, 0x7D4023}}, kWater},
     {"meal-tray", {{kShard, 0xF6EFDF}, {kPlate, 0x1F8A90}, {kLump, 0xF4DFA0}}, 0x6B3317},
     {"paper-plane", {{kPaper, 0xF6F0E2}, {kPaper, 0xFBF8F0}, {kPaper, 0xF6F0E2}}},
+    // Coral Lido
+    {"ice-cream-cart", {{kPlank, 0x86C9AE}, {kScrap, 0xE8674E}, {kLump, 0xF7E3E0}}, kSuds},
+    {"wicker-beach-chair", {{kSplinter, 0xC9A05E}, {kScrap, 0x86C9AE}, {kStraw, 0xD9B56A}}},
+    {"jukebox", {{kPlank, 0xA8322A}, {kGlass, 0xF2A83A}, {kPlate, 0xC9CCD0, true}}},
+    {"surfboard", {{kPlank, 0xF3E9D2}, {kSplinter, 0xE8674E}, {kFluff, 0xE3C892}}},
+    {"popcorn-machine", {{kGlass, 0xE4F0F0}, {kLump, 0xF6E3A6}, {kPlate, 0xD9402F}}},
+    {"potted-palm", {{kLeaf, 0x4D8A3A}, {kShard, 0x86C9AE}, {kLeaf, 0x84AD4A}}},
+    {"sandcastle", {{kLump, 0xE3C083}, {kFluff, 0xEBD09A}, {kLump, 0xD3AC6C}}},
+    {"picnic-basket", {{kSplinter, 0xA9743A}, {kScrap, 0xC8402F}, {kStraw, 0xC08A4A}}},
+    {"gramophone", {{kPlate, 0xD8A23C, true}, {kPlank, 0x7A3F20}, {kGear, 0xD8A23C, true}}},
+    {"cool-box", {{kPlate, 0x7FBF9F}, {kShard, 0xDCEFF5}, {kPlate, 0xF0E6CF}}, kWater},
+    {"table-fan", {{kPlate, 0xF0E6CF}, {kGear, 0xA8ACB0, true}, {kPlate, 0x2F7F78}}},
+    {"megaphone", {{kPlate, 0xD9402F}, {kPlate, 0xF0E6CF}, {kPlate, 0xD9402F}}},
+    {"sand-bucket", {{kPlate, 0xE9B93A}, {kFluff, 0xE3C083}, {kPlate, 0xE8674E}}},
+    {"beach-sandals", {{kScrap, 0xF0E6CF}, {kScrap, 0x4FA38C}, {kScrap, 0xC8402F}}},
+    {"pinwheel", {{kPaper, 0xE8674E}, {kPaper, 0x86C9AE}, {kSplinter, 0xC98D4E}}},
+    {"sundae", {{kGlass, 0xE8F2F2}, {kLump, 0xF6EFDF}, {kLump, 0xE59AA0}}, 0xF3D9C8},
+    {"box-camera", {{kScrap, 0x24221F}, {kGlass, 0xD6E6EE}, {kGear, 0xC8963E, true}}},
+    {"lemonade", {{kGlass, 0xEEF3E0}, {kLump, 0xF2CF45}, {kGlass, 0xEEF3E0}}, 0xF0D873},
+    {"sun-cream", {{kGlass, 0xE8893A}, {kPaper, 0xF6EFDF}, {kLump, 0xFBF6EA}}, 0xFBF6EA},
 };
 const Matter kUnknown = {"", {{kLump, 0xB5AA9A}, {kLump, 0xB5AA9A}, {kSplinter, 0xB5713A}}};
 
