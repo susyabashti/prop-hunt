@@ -751,7 +751,8 @@ private:
     // --- Bounced light, worked out once ---
     void bake(const Scene& scene, const std::array<GpuFrame, kPhaseCount>& frames) {
         if (PH_RAYS_BY_HAND) {
-            tree_ = buffer_of(make_ray_tree(still_triangles(scene)));
+            // The shaders look up what a ray met in the arranged list, so the triangles need the numbers they have there.
+            tree_ = buffer_of(make_ray_tree(still_triangles(scene, static_cast<const uint32_t*>(indices_.contents))));
             for (int i = 0; i < kPhaseCount; ++i) bake_phase(scene, frames[size_t(i)], nil, nil, stored_[i]);
             tree_ = nil;
             return;

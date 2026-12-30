@@ -118,7 +118,9 @@ LongList<RayEntry> make_ray_tree(LongList<RayTriangle> triangles) {
     return Builder(triangles).build();
 }
 
-LongList<RayTriangle> still_triangles(const Scene& scene) {
+LongList<RayTriangle> still_triangles(const Scene& scene) { return still_triangles(scene, scene.indices.data()); }
+
+LongList<RayTriangle> still_triangles(const Scene& scene, const uint32_t* indices) {
     LongList<RayTriangle> all;
     const size_t still = scene.still_count();
     for (size_t i = 0; i < still; ++i) {
@@ -126,7 +128,7 @@ LongList<RayTriangle> still_triangles(const Scene& scene) {
         if (s.transparent) continue;
         const GpuMesh& m = scene.meshes[s.mesh].gpu;
         const auto corner = [&](uint32_t index) {
-            const GpuVertex& v = scene.vertices[m.base_vertex + scene.indices[m.first_index + index]];
+            const GpuVertex& v = scene.vertices[m.base_vertex + indices[m.first_index + index]];
             return (s.transform * float4(v.px, v.py, v.pz, 1)).xyz();
         };
         for (uint32_t t = 0; t < m.index_count / 3; ++t) all.push_back({corner(t * 3), corner(t * 3 + 1), corner(t * 3 + 2), uint32_t(i), t});

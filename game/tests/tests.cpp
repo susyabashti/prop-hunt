@@ -454,6 +454,16 @@ static void rays_find_what_is_there() {
     const Scene scene = make_greybox(GreyboxLoad::kNormal);
     const LongList<RayTriangle> triangles = still_triangles(scene);
     const LongList<RayEntry> tree = make_ray_tree(triangles);
+    // The renderer looks up what a ray met in its own list, where the triangles are in another order.
+    const LongList<uint32_t> arranged = arranged_indices(scene);
+    size_t elsewhere = 0;
+    for (const RayTriangle& r : still_triangles(scene, arranged.data())) {
+        const Instance& s = scene.instances[r.object];
+        const GpuMesh& m = scene.meshes[s.mesh].gpu;
+        const GpuVertex& v = scene.vertices[m.base_vertex + arranged[m.first_index + r.triangle * 3]];
+        elsewhere += length((s.transform * float4(v.px, v.py, v.pz, 1)).xyz() - r.a) > 1e-4f;
+    }
+    CHECK(elsewhere == 0, "%zu triangles have the number of another one", elsewhere);
     uint32_t state = 7;
     const auto random = [&] { return float((state = state * 747796405u + 2891336453u) >> 8) / 16777216.f; };
     int met = 0, wrong = 0;
