@@ -85,16 +85,19 @@ add_custom_command(OUTPUT ${icon_files}
   DEPENDS AppIcon.icon/icon.json AppIcon.icon/Assets/barrel.png VERBATIM)
 set_source_files_properties(${icon_files} PROPERTIES MACOSX_PACKAGE_LOCATION Resources GENERATED TRUE)
 
-add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/chip_watch.mm app/effects_pictures.mm app/game_window.mm app/hunter_pictures.mm app/input.mm app/interface_host.mm app/match_pictures.mm app/match_world.mm app/menu_world.mm app/menus_check.mm app/memory_check.mm
+add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/chip_watch.mm app/effects_pictures.mm app/game_window.mm app/hunter_pictures.mm app/input.mm app/interface_host.mm app/match_pictures.mm app/match_world.mm app/menu_world.mm app/menus_check.mm app/hitch_check.mm app/memory_check.mm
   app/offscreen.mm app/pad_rumble.mm app/settings_check.mm audio/microphone.mm audio/sound_output.mm metal/effects_renderer.mm metal/finish_painter.mm metal/hunter_renderer.mm metal/light_file.mm metal/motion.mm metal/pictures.mm metal/renderer.mm metal/scene_images.mm
   metal/ui_renderer.mm metal/upscaling.mm ${metallib} ${UI_ATLAS} ${ui_pictures} ${form_pictures} ${icon_files})
 target_sources(FistfulOfProps PRIVATE ${hand_library})  # Empty where the chip can trace rays.
-target_sources(FistfulOfProps PRIVATE audio/system_voice.mm)
+target_sources(FistfulOfProps PRIVATE audio/system_voice.mm online/http_post.mm)
+# Where friends in different homes meet: see docs/architecture/online-lobbies.md. Without it they play on the same network.
+set(PH_LOBBY_SERVICE "" CACHE STRING "The address of the lobby service, such as https://play.example.com")
+set_source_files_properties(app/game_window.mm PROPERTIES COMPILE_DEFINITIONS PH_LOBBY_SERVICE="${PH_LOBBY_SERVICE}")
 add_dependencies(FistfulOfProps ui_atlas_file)
 target_include_directories(FistfulOfProps PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(FistfulOfProps PRIVATE -fobjc-arc)
 target_link_libraries(FistfulOfProps PRIVATE game network "-framework AppKit" "-framework IOKit" "-framework Metal" "-framework MetalFX" "-framework QuartzCore"
-  ate "-framework GameController" "-framework CoreHaptics" "-framework ImageIO" "-framework MetalKit" "-framework UniformTypeIdentifiers" "-framework AVFoundation" "-framework AVFAudio" "-framework AudioToolbox" "-framework CoreAudio")
+  ate "-framework GameController" "-framework CoreHaptics" "-framework ImageIO" "-framework MetalKit" "-framework UniformTypeIdentifiers" "-framework AVFoundation" "-framework AVFAudio" "-framework AudioToolbox" "-framework CoreAudio" compression)
 set_target_properties(FistfulOfProps PROPERTIES
   OUTPUT_NAME "A Fistful of Props"
   MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in)
@@ -209,11 +212,18 @@ target_link_libraries(system_voice_test PRIVATE game "-framework AVFAudio" "-fra
 add_test(NAME mac_voice COMMAND system_voice_test)
 set_tests_properties(mac_voice PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 400)
 
+# Sends requests to a small server of its own.
+add_executable(http_post_test online/http_post_test.mm online/http_post.mm)
+target_include_directories(http_post_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_options(http_post_test PRIVATE -fobjc-arc)
+target_link_libraries(http_post_test PRIVATE network "-framework Foundation")
+add_test(NAME mac_http COMMAND http_post_test)
+
 # Paints finishes on the graphics chip and compares them with what the same rules give on the processor.
 add_executable(finish_painter_test metal/finish_painter_test.mm metal/finish_painter.mm metal/pictures.mm metal/scene_images.mm ${metallib})
 target_include_directories(finish_painter_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(finish_painter_test PRIVATE -fobjc-arc)
 target_link_libraries(finish_painter_test PRIVATE game ate "-framework CoreGraphics" "-framework Foundation" "-framework ImageIO" "-framework Metal" "-framework MetalKit"
-  "-framework UniformTypeIdentifiers")
+  "-framework UniformTypeIdentifiers" compression)
 add_test(NAME mac_finishes COMMAND finish_painter_test ${metallib} ${PROJECT_SOURCE_DIR}/content)
 set_tests_properties(mac_finishes PROPERTIES SKIP_RETURN_CODE 77)

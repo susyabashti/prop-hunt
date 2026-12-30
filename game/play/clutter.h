@@ -64,6 +64,9 @@ public:
     Clutter(const std::vector<StaticSolid>& map, ClutterPlan plan);
     ~Clutter();
 
+    // Makes the solid shapes that movers will have, while the map loads. One that was not expected is made in the middle
+    // of a frame, and the frame takes longer.
+    void expect(std::span<const SolidShape> shapes);
     // Puts everything back where it began.
     void reset();
     // Once a frame, with everything that is on show. Something that was not there a frame ago makes no stir: what lies in

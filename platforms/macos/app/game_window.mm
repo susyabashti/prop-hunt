@@ -13,6 +13,7 @@
 #import "app/menu_world.h"
 #import "app/offscreen.h"
 #import "metal/renderer.h"
+#import "online/http_post.h"
 #include "network/services.h"
 #include "render/detail.h"
 #include "render/display.h"
@@ -177,6 +178,7 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     BOOL _showedMatch;                     // In the last frame.
     NSTimer* _unseen;
     id<NSObject> _busy;                    // Tells the system that a match is going on.
+    NSString* _invitation;                 // A link from a friend that the menus have not shown yet.
     std::unique_ptr<PlayerClock> _player;
     PadReader _pad;
     CameraPose _camera;
@@ -309,7 +311,7 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     if (_testSeconds <= 0 && !_inputTest) {
         NSString* name = [NSFullUserName() componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceCharacterSet].firstObject;
         const std::string content = content_folder(_arguments);
-        _interface->connect(online_services(content, name.length ? name.UTF8String : "Player"));
+        _interface->connect(online_services(content, name.length ? name.UTF8String : "Player", {option(_arguments, "--lobby-service", PH_LOBBY_SERVICE), system_http()}));
         _interface->start_sound(content, !_playTest);
         std::string problem;
         _interface->interface().credits = read_credits(content, problem);
@@ -338,7 +340,27 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     [self matchDisplay];
     if (_inputTest) [self runInputTest];
     [_link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+    [self showInvitation];
     if (_playTest) [self performSelector:@selector(runPlayTest) withObject:nil afterDelay:0];  // Not from here, or the finished map could not arrive.
+}
+
+// A friend's link was opened. It may be what started the game, before there are any menus.
+- (void)application:(NSApplication*)app openURLs:(NSArray<NSURL*>*)urls {
+    _invitation = urls.lastObject.absoluteString;
+    [self showInvitation];
+}
+
+// Fills in the code. The player still chooses to join, because any web page can open such a link.
+- (void)showInvitation {
+    if (!_invitation || !_interface || !_interface->flow()) return;
+    Interface& ui = _interface->interface();
+    if (_interface->flow()->running()) {
+        ui.notify("Leave this match first, then open the link again");
+    } else {
+        ui.open_friends(true);
+        ui.enter_text(_invitation.UTF8String ?: "");
+    }
+    _invitation = nil;
 }
 
 // Real events for the tests. None of them touch the user's cursor.

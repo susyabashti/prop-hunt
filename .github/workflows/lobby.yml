@@ -1,0 +1,42 @@
+# Tests the lobby service on Linux, where it will run, with the real match server and players with the game's own code.
+name: Lobby service
+
+on:
+  pull_request:
+    paths: [services/**, platforms/common/**, platforms/server/**, game/**, content/maps/**, CMakeLists.txt, .github/workflows/lobby.yml]
+  push:
+    branches: [main]
+    paths: [services/**, platforms/common/**, platforms/server/**, game/**, content/maps/**, CMakeLists.txt, .github/workflows/lobby.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lobby-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the match server and the players
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --parallel --target prop-server lobby_players
+
+      - name: Check the service
+        working-directory: services/lobby
+        run: test -z "$(gofmt -l .)" && go vet ./...
+
+      - name: Test
+        working-directory: services/lobby
+        env:
+          PROP_BUILD: ../../build
+        run: go test -race -v ./...

@@ -4,6 +4,7 @@
 #include <CommonCrypto/CommonDigest.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <ImageIO/ImageIO.h>
+#include <compression.h>
 
 #include <algorithm>
 #include <cmath>
@@ -12,6 +13,7 @@
 #include <mutex>
 
 #include "assets/model.h"
+#include "core/pages.h"
 
 namespace ph {
 namespace {
@@ -25,15 +27,25 @@ constexpr float kInterfaceGoodEnough = 1.f / 131072;  // Nothing covers the inte
 constexpr uint32_t kForInterface = 2;        // In place of `colour` in a header.
 constexpr size_t kNotWorthIt = 640;          // Pixels. Smaller pictures of the interface are full of detail and take little memory as they are.
 
-// The start of a packed picture. The blocks of each size follow, largest first.
+// The start of a packed picture. `levels` numbers follow, the bytes that each size takes in the file, and then the blocks
+// of each size, largest first. LZFSE has made them smaller, and loses nothing. A size that it could not make smaller is
+// there as it is.
 struct Header {
     uint32_t mark, width, height, levels, colour;
 };
+constexpr uint32_t kSqueezed = 0x32504850;   // "PHP2". Change the digit when the layout of the file changes, but not the blocks.
+constexpr uint32_t kMostLevels = 15;
 
 NSUInteger blocks(NSUInteger pixels) { return (pixels + kBlock - 1) / kBlock; }
 NSUInteger bytes_of(NSUInteger width, NSUInteger height) { return blocks(width) * blocks(height) * kBlockBytes; }
 
-// Named after what is in the original, so a changed picture never finds an old copy.
+NSURL* named(NSURL* folder, const uint8_t (&digest)[16]) {
+    NSMutableString* name = [NSMutableString string];
+    for (uint8_t d : digest) [name appendFormat:@"%02x", d];
+    return [folder URLByAppendingPathComponent:[name stringByAppendingString:@".astc4x4.lzfse"]];
+}
+
+// Named after what is in the original, so a changed picture never finds an old copy. tools/players_copy.py does the same.
 NSURL* packed_name(NSURL* folder, uint32_t colour, const void* data, size_t size) {
     CC_SHA256_CTX hash;
     CC_SHA256_Init(&hash);
@@ -42,11 +54,19 @@ NSURL* packed_name(NSURL* folder, uint32_t colour, const void* data, size_t size
     CC_SHA256_Update(&hash, data, CC_LONG(size));
     uint8_t digest[CC_SHA256_DIGEST_LENGTH];
     CC_SHA256_Final(digest, &hash);
-    NSMutableString* name = [NSMutableString string];
-    for (int i = 0; i < 16; ++i) [name appendFormat:@"%02x", digest[i]];
-    return [folder URLByAppendingPathComponent:[name stringByAppendingString:@".astc4x4"]];
+    uint8_t start_of_it[16];
+    memcpy(start_of_it, digest, sizeof start_of_it);
+    return named(folder, start_of_it);
 }
-NSURL* packed_file(NSURL* folder, const ImageFile& image) { return packed_name(folder, image.colour, image.file.data(), image.file.size()); }
+NSURL* packed_file(NSURL* folder, const ImageFile& image) {
+    PictureStandIn s;
+    return read_stand_in(image.file, s) ? named(folder, s.names[image.colour]) : packed_name(folder, image.colour, image.file.data(), image.file.size());
+}
+
+bool sensible(const Header& h, uint32_t mark) {
+    return h.mark == mark && h.width - 1 < 16384 && h.height - 1 < 16384 && h.levels - 1 < kMostLevels && std::max(h.width, h.height) >> (h.levels - 1);
+}
+NSUInteger bytes_of_level(const Header& h, uint32_t level) { return bytes_of(std::max(1u, h.width >> level), std::max(1u, h.height >> level)); }
 
 // Null if there is no such file, or it isn't whole.
 id<MTLTexture> read_packed(id<MTLDevice> device, NSURL* packed, bool small) {
@@ -54,9 +74,15 @@ id<MTLTexture> read_packed(id<MTLDevice> device, NSURL* packed, bool small) {
     Header h = {};
     if (file.length < sizeof h) return nil;
     memcpy(&h, file.bytes, sizeof h);
-    if (h.mark != kMark || h.width - 1 >= 16384 || h.height - 1 >= 16384 || h.levels - 1 >= 15 || !(std::max(h.width, h.height) >> (h.levels - 1))) return nil;
-    NSUInteger end = sizeof h;
-    for (uint32_t l = 0; l < h.levels; ++l) end += bytes_of(std::max(1u, h.width >> l), std::max(1u, h.height >> l));
+    if (!sensible(h, kSqueezed)) return nil;
+    uint32_t sizes[kMostLevels];
+    NSUInteger at = sizeof h + h.levels * sizeof(uint32_t), end = at;
+    if (file.length < at) return nil;
+    memcpy(sizes, static_cast<const uint8_t*>(file.bytes) + sizeof h, h.levels * sizeof(uint32_t));
+    for (uint32_t l = 0; l < h.levels; ++l) {
+        if (sizes[l] > bytes_of_level(h, l)) return nil;
+        end += sizes[l];
+    }
     if (file.length != end) return nil;
 
     uint32_t skipped = 0;
@@ -66,13 +92,61 @@ id<MTLTexture> read_packed(id<MTLDevice> device, NSURL* packed, bool small) {
     d.usage = MTLTextureUsageShaderRead;
     d.storageMode = MTLStorageModeShared;  // The CPU and GPU share memory, so this needs no copy in between.
     id<MTLTexture> texture = [device newTextureWithDescriptor:d];
-    const uint8_t* from = static_cast<const uint8_t*>(file.bytes) + sizeof h;
+    // For the largest one, and then for each smaller one. From malloc, room for many pictures at once would stay with the game: 50 MB.
+    LongList<uint8_t> room(bytes_of_level(h, skipped));
     for (uint32_t l = 0; l < h.levels; ++l) {
-        const NSUInteger w = std::max(1u, h.width >> l), tall = std::max(1u, h.height >> l);
-        if (l >= skipped) [texture replaceRegion:MTLRegionMake2D(0, 0, w, tall) mipmapLevel:l - skipped withBytes:from bytesPerRow:blocks(w) * kBlockBytes];
-        from += bytes_of(w, tall);
+        const NSUInteger w = std::max(1u, h.width >> l), tall = std::max(1u, h.height >> l), size = bytes_of(w, tall);
+        const uint8_t* blocks_of_level = static_cast<const uint8_t*>(file.bytes) + at;
+        at += sizes[l];
+        if (l < skipped) continue;
+        if (sizes[l] < size) {
+            if (compression_decode_buffer(room.data(), size, blocks_of_level, sizes[l], nullptr, COMPRESSION_LZFSE) != size) return nil;
+            blocks_of_level = room.data();
+        }
+        [texture replaceRegion:MTLRegionMake2D(0, 0, w, tall) mipmapLevel:l - skipped withBytes:blocks_of_level bytesPerRow:blocks(w) * kBlockBytes];
     }
     return texture;
+}
+
+// `blocks` has every size, largest first. Returns false after saying what went wrong.
+bool write_packed(Header h, const uint8_t* blocks, NSURL* file) {
+    h.mark = kSqueezed;
+    uint32_t sizes[kMostLevels] = {};
+    NSMutableData* squeezed = [NSMutableData data];
+    for (uint32_t l = 0; l < h.levels; ++l) {
+        const NSUInteger size = bytes_of_level(h, l);
+        NSMutableData* level = [NSMutableData dataWithLength:size];
+        const size_t made = compression_encode_buffer(static_cast<uint8_t*>(level.mutableBytes), size, blocks, size, nullptr, COMPRESSION_LZFSE);
+        const bool smaller = made > 0 && made < size;  // 0 when it did not fit.
+        sizes[l] = uint32_t(smaller ? made : size);
+        [squeezed appendBytes:smaller ? level.bytes : blocks length:sizes[l]];
+        blocks += size;
+    }
+    NSMutableData* out = [NSMutableData dataWithBytes:&h length:sizeof h];
+    [out appendBytes:sizes length:h.levels * sizeof(uint32_t)];
+    [out appendData:squeezed];
+    NSError* e = nil;
+    if ([out writeToURL:file options:NSDataWritingAtomic error:&e]) return true;
+    fprintf(stderr, "Could not write %s: %s\n", file.path.UTF8String, e.localizedDescription.UTF8String);
+    return false;
+}
+
+// Folders filled by an older build have the same blocks without LZFSE. Finding the blocks is the slow part, so those are
+// taken over. False if there was nothing to take over.
+bool take_over(NSURL* file) {
+    NSURL* const old = file.URLByDeletingPathExtension;
+    @autoreleasepool {
+        NSData* from = [NSData dataWithContentsOfURL:old options:NSDataReadingMappedIfSafe error:nil];
+        Header h = {};
+        if (from.length < sizeof h) return false;
+        memcpy(&h, from.bytes, sizeof h);
+        if (!sensible(h, kMark)) return false;
+        NSUInteger end = sizeof h;
+        for (uint32_t l = 0; l < h.levels; ++l) end += bytes_of_level(h, l);
+        if (from.length != end || !write_packed(h, static_cast<const uint8_t*>(from.bytes) + sizeof h, file)) return false;
+    }
+    [NSFileManager.defaultManager removeItemAtURL:old error:nil];
+    return true;
 }
 
 id<MTLTexture> unpack_original(MTKTextureLoader* loader, const ImageFile& image, MTLStorageMode storage, NSError** error) {
@@ -84,6 +158,13 @@ id<MTLTexture> unpack_original(MTKTextureLoader* loader, const ImageFile& image,
 }
 
 }  // namespace
+
+bool read_stand_in(const SharedBytes& file, PictureStandIn& out) {
+    constexpr char mark[sizeof out.mark + 1] = "PropHuntStandIn1";
+    if (file.size() != sizeof out || memcmp(file.data(), mark, sizeof out.mark)) return false;
+    memcpy(&out, file.data(), sizeof out);
+    return true;
+}
 
 PictureLoader::PictureLoader(id<MTLDevice> device, NSURL* packed) : device_(device), packed_(packed), originals_([[MTKTextureLoader alloc] initWithDevice:device]) {}
 
@@ -129,7 +210,7 @@ static bool pack_texture(id<MTLTexture> t, const char* name, uint32_t colour, fl
     if (!encoder) return fprintf(stderr, "This Mac cannot compress pictures\n"), false;
 
     const Header header = {kMark, uint32_t(t.width), uint32_t(t.height), uint32_t(t.mipmapLevelCount), colour};
-    NSMutableData* out = [NSMutableData dataWithBytes:&header length:sizeof header];
+    NSMutableData* all = [NSMutableData data];
     for (NSUInteger l = 0; l < t.mipmapLevelCount; ++l) {
         const NSUInteger w = std::max<NSUInteger>(1, t.width >> l), h = std::max<NSUInteger>(1, t.height >> l);
         [t getBytes:pixels.data() bytesPerRow:w * 4 fromRegion:MTLRegionMake2D(0, 0, w, h) mipmapLevel:l];
@@ -139,12 +220,9 @@ static bool pack_texture(id<MTLTexture> t, const char* name, uint32_t colour, fl
         const float off = at_encoder_compress_texels(encoder, &from, &to, good_enough, colour ? at_flags_default : at_flags_weight_channels_equally);
         if (off < 0) return fprintf(stderr, "Could not compress the picture %s (%g)\n", name, off), false;
         if (l == 0) worst = std::max(worst, off);
-        [out appendData:level];
+        [all appendData:level];
     }
-    NSError* e = nil;
-    if ([out writeToURL:file options:NSDataWritingAtomic error:&e]) return true;
-    fprintf(stderr, "Could not write %s: %s\n", file.path.UTF8String, e.localizedDescription.UTF8String);
-    return false;
+    return write_packed(header, static_cast<const uint8_t*>(all.bytes), file);
 }
 
 static bool pack(MTKTextureLoader* loader, const ImageFile& image, NSURL* file, float& worst) {
@@ -198,7 +276,7 @@ bool InterfacePicture::pack(id<MTLCommandQueue> queue, NSURL* packed, bool& fres
     fresh = false;
     if (readable() && std::max(width_, height_) <= kNotWorthIt) return true;
     NSURL* const file = packed_file(packed);
-    fresh = ![NSFileManager.defaultManager fileExistsAtPath:file.path];
+    fresh = ![NSFileManager.defaultManager fileExistsAtPath:file.path] && !take_over(file);
     if (!fresh) return true;
     dispatch_group_t made = dispatch_group_create();
     id<MTLTexture> t = readable() ? unpack(queue, made) : nil;
@@ -234,7 +312,7 @@ bool pack_pictures(NSURL* content, NSURL* interface, NSURL* packed) {
             if (!load_glb(file_of_model, model, error)) return fprintf(stderr, "%s: %s\n", url.path.UTF8String, error.c_str()), false;
             for (const ImageFile& image : model.images) {
                 NSURL* file = packed_file(packed, image);
-                if ([files fileExistsAtPath:file.path]) {
+                if ([files fileExistsAtPath:file.path] || take_over(file)) {
                     ++known;
                     continue;
                 }

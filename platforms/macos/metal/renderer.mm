@@ -12,7 +12,9 @@
 #include "metal/motion.h"
 #include "metal/pictures.h"
 #include "metal/scene_images.h"
+#include "metal/together.h"
 #include "metal/upscaling.h"
+#include "render/arrange.h"
 #include "render/display.h"
 #include "render/shading.h"
 #include "render/ray_tree.h"
@@ -50,6 +52,13 @@ struct ViewDraws {
     std::vector<DrawCall> moving;  // Those of the first three that move by themselves, once more. Only if anyone asks how.
     MTLScissorRect area = {};  // For moving shadows, the part of the map they can touch.
     uint64_t triangles = 0;
+
+    // Keeps the room, so that no frame asks for memory once the lists have been as long as they get.
+    void start_over() {
+        for (auto* list : {&solid, &holes, &hand, &clear, &fading, &fading_holes, &moving}) list->clear();
+        area = {};
+        triangles = 0;
+    }
 };
 
 class MetalRenderer final : public Renderer {
@@ -64,11 +73,16 @@ public:
         NSError* e = nil;
         library_ = [device newLibraryWithURL:shaders error:&e];
         if (!library_) return fail(error, @"Could not load the shaders", e);
-        if (!make_pipelines(error)) return false;
-        if (!effects_.start(device, library_, queue_, MTLPixelFormatRG11B10Float, MTLPixelFormatDepth32Float, 4, kFramesInFlight, &e))
-            return fail(error, @"Could not build the effects", e);
-        if (!painter_->start(device, library_, &e)) return fail(error, @"Could not build the painter of finishes", e);
-        if (!motion_.start(device, library_, &e)) return fail(error, @"Could not build the motion of things", e);
+        make_depth_states();
+        // The first time ever, and after an update, macOS has to turn every shader into what this chip runs. One after another
+        // that takes 2.4 seconds.
+        device.shouldMaximizeConcurrentCompilation = YES;
+        Together all;
+        add_pipelines(all);
+        all.add([=, this](NSError** why) { return effects_.start(device, library_, queue_, MTLPixelFormatRG11B10Float, MTLPixelFormatDepth32Float, 4, kFramesInFlight, why); });
+        all.add([=, this](NSError** why) { return painter_->start(device, library_, why); });
+        all.add([=, this](NSError** why) { return motion_.start(device, library_, why); });
+        if (!all.run(&e)) return fail(error, @"Could not build the shaders", e);
         use_detail();
         return true;
     }
@@ -227,7 +241,8 @@ public:
         update_moving(scene, mine);
         if (moves_) remember_places(scene, mine, cut);
         effects_.update(scene, f, eye, slot);
-        ViewDraws views[kViews];
+        ViewDraws (&views)[kViews] = views_;
+        for (ViewDraws& v : views) v.start_over();
         std::array<bool, kCameraView> drawn = {};
         for (int i = 0; i < PH_CASCADES; ++i) drawn[size_t(i)] = redraw >> i & 1;
         choose_visible(scene, f, drawn, mine, views);
@@ -476,63 +491,72 @@ private:
         return [device_ newRenderPipelineStateWithDescriptor:d error:e];
     }
 
-    bool make_pipelines(std::string& error) {
-        NSError* e = nil;
+    // Each is a job of its own.
+    void add_pipelines(Together& all) {
         const MTLPixelFormat none = MTLPixelFormatInvalid, d32 = MTLPixelFormatDepth32Float, hdr = MTLPixelFormatRG11B10Float;
-        if (!(shadow_pipeline_ = render_pipeline(@"shadow_vertex", nil, none, d32, 1, false, &e)) ||
-            !(kept_shadow_pipeline_ = render_pipeline(@"final_vertex", @"kept_shadow_fragment", none, d32, 1, false, &e)) ||
-            !(depth_pipeline_ = render_pipeline(@"depth_vertex", @"depth_fragment", MTLPixelFormatRG16Snorm, d32, 1, false, &e)) ||
-            !(surface_pipeline_ = render_pipeline(@"surface_vertex", @"surface_fragment", hdr, d32, 4, false, &e)) ||
-            !(glass_pipeline_ = render_pipeline(@"surface_vertex", @"glass_fragment", hdr, d32, 4, true, &e)) ||
-            !(hand_pipeline_ = render_pipeline(@"surface_vertex", @"hand_fragment", hdr, d32, 4, false, &e)) ||
-            !(hole_shadow_pipeline_ = render_pipeline(@"hole_shadow_vertex", @"hole_shadow_fragment", none, d32, 1, false, &e)) ||
-            !(hole_depth_pipeline_ = render_pipeline(@"depth_vertex", @"hole_depth_fragment", MTLPixelFormatRG16Snorm, d32, 1, false, &e)) ||
-            !(hole_pipeline_ = render_pipeline(@"surface_vertex", @"hole_fragment", hdr, d32, 4, false, &e)) ||
-            !(fading_first_pipeline_ = render_pipeline(@"surface_vertex", @"fading_first_fragment", hdr, d32, 4, false, &e)) ||
-            !(fading_pipeline_ = render_pipeline(@"surface_vertex", @"fading_fragment", hdr, d32, 4, false, &e)) ||
-            !(sky_pipeline_ = render_pipeline(@"sky_vertex", @"sky_fragment", hdr, d32, 4, false, &e)))
-            return fail(error, @"Could not build a drawing pipeline", e);
+        const auto add = [&](id<MTLRenderPipelineState> __strong& to, NSString* vertex, NSString* fragment, MTLPixelFormat colour, MTLPixelFormat depth, NSUInteger samples, bool blend) {
+            all.add([=, this, &to](NSError** e) { return (to = render_pipeline(vertex, fragment, colour, depth, samples, blend, e)) != nil; });
+        };
+        add(shadow_pipeline_, @"shadow_vertex", nil, none, d32, 1, false);
+        add(kept_shadow_pipeline_, @"final_vertex", @"kept_shadow_fragment", none, d32, 1, false);
+        add(depth_pipeline_, @"depth_vertex", @"depth_fragment", MTLPixelFormatRG16Snorm, d32, 1, false);
+        add(surface_pipeline_, @"surface_vertex", @"surface_fragment", hdr, d32, 4, false);
+        add(glass_pipeline_, @"surface_vertex", @"glass_fragment", hdr, d32, 4, true);
+        add(hand_pipeline_, @"surface_vertex", @"hand_fragment", hdr, d32, 4, false);
+        add(hole_shadow_pipeline_, @"hole_shadow_vertex", @"hole_shadow_fragment", none, d32, 1, false);
+        add(hole_depth_pipeline_, @"depth_vertex", @"hole_depth_fragment", MTLPixelFormatRG16Snorm, d32, 1, false);
+        add(hole_pipeline_, @"surface_vertex", @"hole_fragment", hdr, d32, 4, false);
+        add(fading_first_pipeline_, @"surface_vertex", @"fading_first_fragment", hdr, d32, 4, false);
+        add(fading_pipeline_, @"surface_vertex", @"fading_fragment", hdr, d32, 4, false);
+        add(sky_pipeline_, @"sky_vertex", @"sky_fragment", hdr, d32, 4, false);
         for (int bright = 0; bright < 2; ++bright) {
-            const auto finish = [&](bool kept, MTLPixelFormat format) {
-                const bool is_bright = bright;
-                MTLFunctionConstantValues* values = [MTLFunctionConstantValues new];
-                [values setConstantValue:&is_bright type:MTLDataTypeBool atIndex:4];
-                [values setConstantValue:&kept type:MTLDataTypeBool atIndex:5];
-                return render_pipeline(@"final_vertex", @"final_fragment", format, none, 1, false, &e, values);
-            };
             const MTLPixelFormat screen = bright ? kBrightFormat : output_;
-            if (!(final_pipeline_[bright] = finish(false, screen)) || !(keep_pipeline_[bright] = finish(true, kPictureFormat)) ||
-                !(show_pipeline_[bright] = render_pipeline(@"final_vertex", @"show_fragment", screen, none, 1, false, &e)) ||
-                !(picture_pipeline_[bright] = render_pipeline(@"final_vertex", @"picture_fragment", screen, none, 1, false, &e)))
-                return fail(error, @"Could not build a pipeline for the finished picture", e);
+            const auto finish = [&](id<MTLRenderPipelineState> __strong& to, bool kept, MTLPixelFormat format) {
+                all.add([=, this, &to](NSError** e) {
+                    const bool is_bright = bright;
+                    MTLFunctionConstantValues* values = [MTLFunctionConstantValues new];
+                    [values setConstantValue:&is_bright type:MTLDataTypeBool atIndex:4];
+                    [values setConstantValue:&kept type:MTLDataTypeBool atIndex:5];
+                    return (to = render_pipeline(@"final_vertex", @"final_fragment", format, none, 1, false, e, values)) != nil;
+                });
+            };
+            finish(final_pipeline_[bright], false, screen);
+            finish(keep_pipeline_[bright], true, kPictureFormat);
+            add(show_pipeline_[bright], @"final_vertex", @"show_fragment", screen, none, 1, false);
+            add(picture_pipeline_[bright], @"final_vertex", @"picture_fragment", screen, none, 1, false);
         }
+        all.add([=, this](NSError** e) {
+            MTLTileRenderPipelineDescriptor* tile = [MTLTileRenderPipelineDescriptor new];
+            tile.label = @"resolve_tile";
+            tile.tileFunction = [library_ newFunctionWithName:@"resolve_tile"];
+            tile.rasterSampleCount = 4;
+            tile.colorAttachments[0].pixelFormat = hdr;
+            tile.threadgroupSizeMatchesTileSize = YES;
+            return (resolve_pipeline_ = [device_ newRenderPipelineStateWithTileDescriptor:tile options:0 reflection:nil error:e]) != nil;
+        });
 
-        MTLTileRenderPipelineDescriptor* tile = [MTLTileRenderPipelineDescriptor new];
-        tile.label = @"resolve_tile";
-        tile.tileFunction = [library_ newFunctionWithName:@"resolve_tile"];
-        tile.rasterSampleCount = 4;
-        tile.colorAttachments[0].pixelFormat = hdr;
-        tile.threadgroupSizeMatchesTileSize = YES;
-        resolve_pipeline_ = [device_ newRenderPipelineStateWithTileDescriptor:tile options:0 reflection:nil error:&e];
-        if (!resolve_pipeline_) return fail(error, @"Could not build the tile pipeline", e);
-
+        // Its place in the list has to be there before the jobs begin, as they only fill it in.
+        const auto compute = [&](const std::string& as, std::function<id<MTLFunction>(NSError**)> function) {
+            id<MTLComputePipelineState> __strong& to = compute_[as];
+            all.add([=, this, &to](NSError** e) {
+                id<MTLFunction> f = function(e);
+                return f && (to = [device_ newComputePipelineStateWithFunction:f error:e]) != nil;
+            });
+        };
         for (Quality q : {Quality::kBalanced, Quality::kHigh, Quality::kUltra}) {
-            const Detail detail = detail_for(q);
-            MTLFunctionConstantValues* values = [MTLFunctionConstantValues new];
-            [values setConstantValue:&detail.occlusion_slices type:MTLDataTypeInt atIndex:2];
-            [values setConstantValue:&detail.occlusion_steps type:MTLDataTypeInt atIndex:3];
-            id<MTLFunction> f = [library_ newFunctionWithName:@"occlusion" constantValues:values error:&e];
-            id<MTLComputePipelineState> p = f ? [device_ newComputePipelineStateWithFunction:f error:&e] : nil;
-            if (!p) return fail(error, @"Could not build occlusion", e);
-            compute_[occlusion_for(q)] = p;
+            compute(occlusion_for(q), [this, detail = detail_for(q)](NSError** e) {
+                MTLFunctionConstantValues* values = [MTLFunctionConstantValues new];
+                [values setConstantValue:&detail.occlusion_slices type:MTLDataTypeInt atIndex:2];
+                [values setConstantValue:&detail.occlusion_steps type:MTLDataTypeInt atIndex:3];
+                return [library_ newFunctionWithName:@"occlusion" constantValues:values error:e];
+            });
         }
         for (NSString* name in @[ @"occlusion_smooth", @"air_light", @"air_gather", @"bloom_shrink", @"bloom_grow",
-                                  @"bake_points", @"bake_finish", @"bake_brightness", @"bake_brightness_map", @"bake_reflection", @"blur_reflection", @"blend_volume", @"blend_cube", @"bend", @"picture_behind" ]) {
-            id<MTLComputePipelineState> p = [device_ newComputePipelineStateWithFunction:[library_ newFunctionWithName:name] error:&e];
-            if (!p) return fail(error, [@"Could not build " stringByAppendingString:name], e);
-            compute_[name.UTF8String] = p;
-        }
+                                  @"bake_points", @"bake_finish", @"bake_brightness", @"bake_brightness_map", @"bake_reflection", @"blur_reflection", @"blend_volume", @"blend_cube", @"bend", @"picture_behind" ])
+            compute(name.UTF8String, [this, name](NSError**) { return [library_ newFunctionWithName:name]; });
+    }
 
+    void make_depth_states() {
         MTLDepthStencilDescriptor* d = [MTLDepthStencilDescriptor new];
         d.depthCompareFunction = MTLCompareFunctionLess;
         d.depthWriteEnabled = YES;
@@ -546,7 +570,6 @@ private:
         clear_depth_ = [device_ newDepthStencilStateWithDescriptor:d];
         d.depthCompareFunction = MTLCompareFunctionEqual;
         same_depth_ = [device_ newDepthStencilStateWithDescriptor:d];
-        return true;
     }
 
     static const char* occlusion_for(Quality q) { return q == Quality::kBalanced ? "occlusion, balanced" : q == Quality::kUltra ? "occlusion, ultra" : "occlusion"; }
@@ -587,7 +610,7 @@ private:
 
     void make_buffers(const Scene& scene) {
         vertices_ = buffer_of(scene.vertices);
-        indices_ = buffer_of(scene.indices);
+        indices_ = buffer_of(arranged_indices(scene));
         shown_materials_ = scene.materials;
         materials_ = buffer_of(shown_materials_);
         std::vector<GpuLight> lights = scene.lights;
@@ -742,7 +765,8 @@ private:
     // --- Bounced light, worked out once ---
     void bake(const Scene& scene, const std::array<GpuFrame, kPhaseCount>& frames) {
         if (PH_RAYS_BY_HAND) {
-            tree_ = buffer_of(make_ray_tree(still_triangles(scene)));
+            // The shaders look up what a ray met in the arranged list, so the triangles need the numbers they have there.
+            tree_ = buffer_of(make_ray_tree(still_triangles(scene, static_cast<const uint32_t*>(indices_.contents))));
             for (int i = 0; i < kPhaseCount; ++i) bake_phase(scene, frames[size_t(i)], nil, nil, stored_[i]);
             tree_ = nil;
             return;
@@ -1023,7 +1047,8 @@ private:
             auto list_picked = [&] {
                 std::vector<DrawCall>* lists[] = {&views[v].solid, &views[v].holes, &views[v].hand, &views[v].clear, &views[v].fading, &views[v].fading_holes};
                 std::vector<DrawCall>& list = *lists[kind];
-                std::stable_sort(picked_.begin(), picked_.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+                const auto by_mesh = [](const auto& a, const auto& b) { return a.first < b.first; };
+                if (!std::is_sorted(picked_.begin(), picked_.end(), by_mesh)) std::stable_sort(picked_.begin(), picked_.end(), by_mesh);  // Which asks for memory.
                 for (size_t p = 0; p < picked_.size(); ++p) {
                     const auto [mesh, instance] = picked_[p];
                     if (p == 0 || scene.separate_draws || mesh != picked_[p - 1].first) list.push_back({mesh, next, 0});
@@ -1074,7 +1099,8 @@ private:
         mine.has_bent.clear();
         if (scene.bends.empty()) return;
         memcpy(mine.bones.contents, scene.bones.data(), scene.bones.size() * sizeof(float4x4));
-        std::vector<bool> needed(scene.bends.size());
+        std::vector<bool>& needed = mine.has_bent;
+        needed.assign(scene.bends.size(), false);
         for (const ViewDraws& view : views)
             for (const auto* list : {&view.solid, &view.holes, &view.hand, &view.clear, &view.fading, &view.fading_holes})
                 for (const DrawCall& c : *list)
@@ -1091,7 +1117,6 @@ private:
             dispatch(enc, "bend", MTLSizeMake(scene.bends[i].vertex_count, 1, 1));
         }
         [enc endEncoding];
-        mine.has_bent = std::move(needed);
     }
 
     void issue(id<MTLRenderCommandEncoder> enc, const std::vector<DrawCall>& calls, PerFrame& mine) {
@@ -1462,6 +1487,7 @@ private:
     dispatch_semaphore_t in_flight_;
     std::vector<float4> spheres_;
     std::vector<uint32_t> order_, still_order_, moving_order_, cloth_order_;
+    ViewDraws views_[kViews];  // What the frame that is being made draws.
     StillShadows still_shadows_;
     RestingShadows resting_;
     bool had_moving_[PH_CASCADES] = {};

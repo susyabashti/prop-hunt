@@ -16,6 +16,7 @@ behaves is shared, and only a thin layer is written per platform.
 | [`game/`](game/) | Game code: rules, movement, networking, rendering logic | Yes |
 | [`content/`](content/) | Game-ready content the app loads: maps, props, characters, weapons, audio, UI | Yes |
 | [`platforms/`](platforms/) | The app shell for each platform. Today that is `platforms/macos` | No |
+| [`services/`](services/) | What runs on our servers: the [lobby service](services/lobby/) that brings friends into a match | Yes |
 | [`art/`](art/) | Source art and the design system: the editable originals behind `content/` | Yes |
 | [`tools/`](tools/) | Scripts that build, convert, check and measure | Yes |
 

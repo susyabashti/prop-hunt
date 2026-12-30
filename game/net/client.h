@@ -26,6 +26,8 @@ public:
 
     State state() const { return state_; }
     Refusal refusal() const { return refusal_; }
+    std::string why_lost() const { return link_->why_closed(); }
+    bool gone() const { return link_->gone(); }  // Lost, and trying again is no use.
     uint64_t token() const { return welcome_.token; }
     int ping_ms() const { return link_->ping_ms(); }
     float silent_for() const { return float((clock_ - last_heard_) / kStepsPerSecond); }  // Seconds since anything arrived.

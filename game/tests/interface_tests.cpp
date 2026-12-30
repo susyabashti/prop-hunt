@@ -661,6 +661,40 @@ void inviting_shows_a_code() {
     CHECK(g.was_asked(Request::What::kLeaveMatch), "the next one leaves");
 }
 
+void a_short_code_is_enough_online() {
+    Game g;
+    g.open("friends-online-invite");
+    g.press(Key::kReturn);
+    CHECK(std::any_of(g.asked.begin(), g.asked.end(), [](const Request& r) { return r.what == Request::What::kCopyInvite && r.text == "https://play.example.com/j/K7QF2M"; }), "Return copies the link");
+
+    // Typed, pasted, and in every kind of message a friend may send.
+    for (const char* text : {"k7qf2m", " K7QF2M\n", "Join my lobby! https://play.example.com/j/K7QF2M", "https://play.example.com/j/K7QF2M?from=chat", "fistful://join/K7QF2M", "The code is K7QF2M, come quickly"}) {
+        Game j;
+        j.open("friends-online-join");
+        j.asked.clear();
+        j.ui.enter_text(text);
+        j.run(0.2f);
+        j.press(Key::kReturn);
+        CHECK(std::any_of(j.asked.begin(), j.asked.end(), [](const Request& r) { return r.what == Request::What::kJoinMatch && r.text == "K7QF2M"; }), "'%s' is not taken for the code", text);
+    }
+    // One for the same network still works, and too few letters do not.
+    Game j;
+    j.open("friends-online-join");
+    j.press(Key::kReturn);
+    CHECK(!j.was_asked(Request::What::kJoinMatch), "four letters are no code");
+    j.ui.enter_text(kCode);
+    j.run(0.2f);
+    j.press(Key::kReturn);
+    CHECK(std::any_of(j.asked.begin(), j.asked.end(), [](const Request& r) { return r.what == Request::What::kJoinMatch && r.text == kCode; }), "the long code");
+
+    Game off;
+    off.open("friends-join");
+    off.ui.open_friends(true, "K7QF2M");
+    off.run(0.2f);
+    off.press(Key::kReturn);
+    CHECK(!off.was_asked(Request::What::kJoinMatch), "without servers a short code leads nowhere");
+}
+
 void problems_are_shown_once() {
     Game g;
     g.run();
@@ -1583,6 +1617,7 @@ int main() {
     talking_has_to_be_turned_on();
     codes_can_be_entered();
     inviting_shows_a_code();
+    a_short_code_is_enough_online();
     problems_are_shown_once();
     a_hunter_can_be_chosen();
     a_hunter_turns_and_comes_closer();

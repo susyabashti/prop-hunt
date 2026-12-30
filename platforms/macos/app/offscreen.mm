@@ -17,6 +17,7 @@
 #import "app/hunter_pictures.h"
 #import "app/interface_host.h"
 #import "app/menu_world.h"
+#import "app/hitch_check.h"
 #import "app/memory_check.h"
 #import "app/menus_check.h"
 #import "app/settings_check.h"
@@ -74,7 +75,7 @@ bool make_scene(const std::vector<std::string>& args, Scene& scene, std::string&
     if (!has_option(args, "--map")) {
         scene = make_greybox(option(args, "--load", "greybox") == "budget" ? GreyboxLoad::kFinalArtBudget : GreyboxLoad::kNormal);
     } else if (!map_option(args, id)) {
-        error = "--map must be village, workshop, harbor, kitchen, gulch, baths or layover";
+        error = "--map must be village, workshop, harbor, kitchen, gulch, baths, layover or lido";
         return false;
     } else if (!load_map(content_folder(args), id, map, error) || !load_map_scene(content_folder(args), map, scene, error)) {
         return false;
@@ -526,6 +527,10 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     }
     if (has_option(args, "--skins-check")) {
         code = check_skins(args);
+        return true;
+    }
+    if (has_option(args, "--hitch-check")) {
+        code = check_hitches(args);
         return true;
     }
     if (has_option(args, "--memory-check")) {

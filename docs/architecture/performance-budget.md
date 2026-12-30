@@ -109,8 +109,8 @@ Memory on the GPU is 675 to 886 MB. The [older measurement](measurements/2026-12
 | Frozen Layover, as a Prop | 5.2 ms | 8.3 ms |
 | Frozen Layover, as a Hunter | 4.2 ms | 6.8 ms |
 
-All seven maps as a Prop, and the village, the baths and Frozen Layover as a Hunter, were measured on 30 December, after
-the maps' solid shapes had changed. The players in the measured match walk other ways since then, so a number can
+All these maps as a Prop, and the village, the baths and Frozen Layover as a Hunter, were measured on 30 December, after
+the maps' solid shapes had changed. The Coral Lido is newer and not measured yet. The players in the measured match walk other ways since then, so a number can
 change although drawing takes as long as before. The other rows for a Hunter are from the days before.
 
 - **See-through things are the slowest moments of a Prop.** When you look around, whatever comes between the camera and
@@ -123,9 +123,9 @@ change although drawing takes as long as before. The other rows for a Hunter are
 - **Heat does not slow it down.** 40 matches as a Prop, back to back for 30 minutes, ended as fast as they began, and
   macOS reported normal heat all the time. No frame took over 20 ms. A long session on battery is not tested.
 - **Frozen Layover and the workshop have the least room as a Prop:** under 0.1 and 0.2 ms in their slowest 1 in 100
-  frames. In both the sun's shadows take 3 ms or more then, instead of 0.4 to 0.7, because several shadow maps are drawn
-  again at once. In the workshop that is while the time of day changes. On Frozen Layover it is one second of the hunt,
-  probably a fast turn of the camera.
+  frames. In the workshop that is while the time of day changes, when several shadow maps are drawn again at once. On
+  Frozen Layover it was partly the measured match itself: it flipped the Prop's view from side to side in every frame,
+  which no person can do. It no longer does. What is left there is the main pass, 6 ms instead of 3.5.
 - **Frames of 60 ms or more came from another program.** Every run with one overlapped with it, and none of the others
   did. `--match-benchmark` lists slow frames and who else used the graphics chip.
 - **Cloth that moves costs 0.1 to 0.2 ms**, because it is drawn into the sun's shadows every frame.
@@ -142,6 +142,23 @@ change although drawing takes as long as before. The other rows for a Hunter are
   of the flashes, the rest smoke and sparks. Drawing large smoke with fewer points was tried and did not help: 0.76 to
   0.78 ms. That whole frame takes 6.7 ms, and over the two seconds of the scene the effects save more time than they
   take, 0.77 ms a frame. So there is room to give them 0.8 ms.
+
+**The start of the game** until the first picture of the menus:
+
+| | Before | After |
+| :--- | ---: | ---: |
+| The first launch ever, and the first after an update of macOS or the game | 3.3 s | 1.5 s |
+| Every other launch | 0.8 s | 0.7 s |
+
+- **All shaders are ready before the first picture.** Nothing is compiled during play. macOS turns them into what the chip
+  runs once and keeps that. All cores share that work now, which takes 0.7 s instead of 2.4.
+- **While a map loads behind the menus,** 5 to 12 of their pictures come late, by up to 40 ms, because loading keeps every
+  core busy. Giving the loading a lower priority halved that, but loading took 1.5 to 2 times as long, so it stays as it is.
+- `--hitch-check` measures both, and the first seconds of a match, where 0 to 2 pictures come late.
+
+**Things hidden behind walls** are drawn, and that is all right. From about 20 places on each of four maps, 40 to 57% of the
+triangles belonged to objects that nobody could see. Leaving exactly those out saved 0.05 to 0.09 ms of a 4.7 to 5.3 ms
+frame, and 0.41 ms at most, because the chip does not colour hidden pixels anyway. Finding them would cost time too.
 
 **The whole game's memory**, with a map loaded and the menus behind it, at 3456 x 2234. `--memory-check` measures it:
 
@@ -182,6 +199,29 @@ Older results, on the greybox, a test model of the village and a plain stand-in 
 - **Loading the village takes about 1 second**, from starting the app to the first picture, against a target of 3. It
   took 5.4 s before its bounced light was stored and every core helped to make simpler shapes. Memory peaks at
   1.3 GB on the way.
+
+**A sweep on 30 December 2026** compared each change with the version before it, on an M3 Max on battery:
+
+| | Before | After |
+| :--- | ---: | ---: |
+| All pictures of the models, on disk | 2,697 MB | 1,300 MB |
+| Corners worked out for each triangle | 1.65 | 1.0 |
+| Whole frame on Frozen Layover, with all four shadow maps drawn | 6.65 ms | 6.40 ms |
+| Whole frame in the workshop while the sun moves, slowest 1 in 100 | 8.40 ms | 8.13 ms |
+| Sun shadows in the slowest 1 in 100 frames, Frozen Layover | 1.4 ms | 1.0 ms |
+| Sun shadows in the slowest 1 in 100 frames, workshop | 3.3 ms | 2.3 ms |
+
+- **The two whole-frame rows switch between old and new every few frames of one run.** Separate runs of the same version
+  differ by up to 0.8 ms in their slowest 1 in 100 frames, which is more than these changes save. So whole matches do not
+  show a clear difference: one round came out 0.2 to 0.3 ms faster and the next one 0.4 slower to even.
+- **Memory did not change:** 2,915 and 2,919 MB at most in Redrock Gulch, 2,850 and 2,868 in Rivals' Baths. Loading takes
+  0.05 to 0.09 s longer, because the pictures are unpacked.
+- **The solid shapes of props are made while a map loads.** As a Prop, that took 1 to 2.3 ms in
+  one frame at the start of a round, on six of the seven maps.
+- **Tried and dropped:** leaving out what lies outside the view by its box as well as its ball. It saved 2% of the
+  triangles and no time.
+- **What a round's start still costs** is on the match's own thread, not the one that draws: 6 to 17 ms in one frame.
+  `tools/frame_cost.cpp` lists it.
 
 What earlier work saved, each compared side by side:
 

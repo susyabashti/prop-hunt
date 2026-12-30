@@ -14,6 +14,16 @@
 
 namespace ph {
 
+// A lobby on our own servers. The rest is known once the lobby service has answered.
+struct OnlineLobby {
+    std::string code, link;                     // For friends. The link opens the game with the code.
+    bool unreachable = false;                   // Nobody answered.
+};
+struct WayOnline {
+    Session::Connect connect;
+    std::shared_ptr<const OnlineLobby> lobby;
+};
+
 // What only the platform can do.
 struct MatchServices {
     std::string content;                        // The folder with the maps.
@@ -23,6 +33,9 @@ struct MatchServices {
     std::function<std::unique_ptr<ServerLink>(int most_players, std::string& code)> open;
     // How to connect to a code as it was typed. Empty when it is not a code.
     std::function<Session::Connect(const std::string& code)> reach;
+    // The same on our own servers, for friends in any home. Both are empty in a game without a lobby service.
+    std::function<WayOnline(MapId map, int team_size)> open_online;
+    std::function<WayOnline(const std::string& code)> reach_online;  // `connect` is empty when it is not such a code.
 };
 
 class MatchFlow {
@@ -58,13 +71,16 @@ public:
 
 private:
     bool playing() const;
-    void begin(const Profile& profile, MapId map, bool for_friends);
+    enum class For { kPractice, kFriends, kFriendsNearby };
+    void begin(const Profile& profile, MapId map, For whom);
     void join(const Profile& profile, const std::string& code);
     void leave();
     void fill_lobby(const Profile& profile);
 
     MatchServices services_;
     std::unique_ptr<Session> session_;
+    std::shared_ptr<const OnlineLobby> online_;  // Null for a match that is not on our servers.
+    std::optional<MapId> opening_;               // Set while a lobby of ours is being opened, to the map for it.
     std::optional<MapId> on_show_;
     MenuState menu_;
     HudState no_match_;

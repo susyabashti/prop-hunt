@@ -329,9 +329,15 @@ std::vector<Kind> everything() {
         for (const char* scene : {"loadout", "loadout-gloves", "loadout-gloves-close"})
             add(scene, hunter_kinds[size_t(h)].name, [h](Game& g) { g.ui.profile.hunter = hunter_kinds[size_t(h)].id; });
     }
-    for (const char* why : {"Friends cannot reach this computer. Check that it is on a network.", "That is not an invite code. Check it with your friend.", "The host has a different version of the game."})
+    for (const char* why : {"Friends cannot reach this computer. Check that it is on a network.", "That is not an invite code. Check it with your friend.", "The host has a different version of the game.",
+                            "There is no lobby with this code. Ask your friend for a new one.", "Your game and our servers have different versions. Update the game to play online.", "Our servers do not answer. Check your internet connection."})
         told("problem", why, [why](MenuState& m, HudState&) { m.problem = why; });
     told("friends-invite", "somebody else as the host", [](MenuState& m, HudState&) { m.invite_code = ""; });
+    add("main", "no servers", [](Game& g) { g.ui.notify("Our servers do not answer. This lobby is only for friends on your own network."); });
+    add("friends-online-join", "a long code", [](Game& g) { g.ui.enter_text("K7QF2MXA9PTD4W"); });
+    add("friends-online-join", "a whole code", [](Game& g) { g.ui.enter_text("K7QF2M"); });
+    add("friends-online-invite", "copied", [](Game& g) { g.press(Key::kReturn); });
+    told("friends-online", "being opened", [](MenuState& m, HudState&) { m.finding = m.opening = true; });
     add("main", "a long message", [](Game& g) { g.ui.notify("You play with computer players for now. Invite friends for a match with people."); });
 
     // In a match.
