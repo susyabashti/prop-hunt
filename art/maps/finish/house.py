@@ -199,8 +199,8 @@ OUTSIDE = "far:roof"
 
 
 def _outer(c, deep):
-    """The corners of a wall's outer side. Its top reaches past the outer side of the roof."""
-    return c - deep + np.array([(0, 0, 0), (0, 0, 0), (0, .4, 0), (0, .4, 0)])
+    """The corners of a wall's outer side, just inside what the layout has there. Its top reaches past the outer side of the roof."""
+    return c - deep + np.sign(deep) * .008 + np.array([(0, 0, 0), (0, 0, 0), (0, .4, 0), (0, .4, 0)])
 
 
 def gable_wall(k, z, face, half, foot, under, wall, deep=.4):

@@ -51,10 +51,10 @@ def shutter(k, w, h, paint, side=1, far=False):
 
 
 def surround(k, w, h, sill=True, sides=False, mat="trim"):
-    """Stone sill and lintel round an opening whose lower middle is the origin."""
+    """Stone sill and lintel round an opening whose lower middle is the origin. They reach a little into it, past the wall's own edge."""
     if sill:
-        k.block((w + .34, .11, .20), (0, -.055, -.03), mat, .022, wonk=.03, grain="x", skip="-z")
-    k.block((w + .30, .17, .16), (0, h + .085, -.02), mat, .022, wonk=.03, grain="x", skip="-z")
+        k.block((w + .34, .11, .20), (0, -.049, -.03), mat, .022, wonk=.03, grain="x", skip="-z")
+    k.block((w + .30, .17, .16), (0, h + .077, -.02), mat, .022, wonk=.03, grain="x", skip="-z")
     if sides:
         n = max(2, round(h / .34))
         for s in (-1, 1):
@@ -134,12 +134,12 @@ def voussoirs(k, w, spring, rise, depth, z, mat="trim", n=None, broad=.24, proud
     return R, cy, a
 
 
-def arch(k, w, h, thick, wall, rise=None, stones=True, front=(0, 0), back=(0, 0), inner=None):
+def arch(k, w, h, thick, wall, rise=None, stones=True, front=(0, 0), back=(0, 0), inner=None, reach=.022):
     """Rounds the top of an opening in a wall: fills its corners, and frames it in stone on both sides.
 
     The origin is the middle of the opening's foot on the outer face. The wall runs back to -thick. `front` and
     `back` say where the wall's picture is at the origin, so that it runs on over the filled corners. `inner` is what
-    the back of the wall is made of, if that differs.
+    the back of the wall is made of, if that differs. `reach` is how far the stones reach into the opening.
     """
     rise = rise or min(w / 2, .45)
     spring = h - rise
@@ -159,7 +159,7 @@ def arch(k, w, h, thick, wall, rise=None, stones=True, front=(0, 0), back=(0, 0)
     k.mesh.put(wall, P, np.concatenate([n, n]), uv, _strip(17, True))
     if stones:
         voussoirs(k, w, spring, rise, thick, -thick / 2)
-        jambs(k, w, spring, thick)
+        jambs(k, w, spring, thick, reach=reach)
 
 
 def _strip(n, flip):
@@ -168,13 +168,13 @@ def _strip(n, flip):
     return t[:, ::-1] if flip else t
 
 
-def jambs(k, w, h, thick, mat="trim", proud=.05):
+def jambs(k, w, h, thick, mat="trim", proud=.05, reach=.022):
     """Dressed stones up both sides of an opening, right through the wall, a little proud of it on both faces."""
     n = max(2, round(h / .36))
     for s in (-1, 1):
         for i in range(n):
             b = .30 if i % 2 else .20
-            k.block((b + .02, h / n * .97, thick + 2 * proud), (s * (w / 2 + b / 2 - .012), h / n * (i + .5), -thick / 2), mat, .022, wonk=.025, grain="x")
+            k.block((b - .002 + reach, h / n * .97, thick + 2 * proud), (s * (w / 2 + b / 2 - .001 - reach / 2), h / n * (i + .5), -thick / 2), mat, .022, wonk=.025, grain="x")
 
 
 def door_leaf(k, w, h, paint, boards=5, round_top=True):

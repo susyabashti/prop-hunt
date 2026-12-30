@@ -148,7 +148,7 @@ def roof(f):
                 for a in np.linspace(-e + .3, e - .3, 12):
                     k.block((.09, .14, .5), (a, -.10, q * (half - .14)), "tar", .012, rot_x(q * pitch), grain="z")
             for s in (-1, 1):                                                           # The boarded ends, with a window under the ridge.
-                g, w2 = s * (long / 2 - .4), half - .4
+                g, w2 = s * (long / 2 - .394), half - .4  # Just outside the wall below.
                 c = np.array([(g, -.42, s * w2), (g, -.42, -s * w2), (g, rise * .4 / half - .05, -s * w2), (g, rise - .05, 0), (g, rise * .4 / half - .05, s * w2)])
                 size = metres("barnwood:tar")
                 k.face(c, "barnwood:tar", uv=np.stack([-c[:, 2] * s / size, 1 - c[:, 1] / size], 1), normal=(s, 0, 0))

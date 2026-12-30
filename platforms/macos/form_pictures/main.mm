@@ -241,7 +241,7 @@ int main(int count, char** arguments) {
     struct Loading {
         const Form* form;
         std::string error;
-        std::future<std::shared_ptr<const Model>> model;
+        std::future<std::shared_ptr<Model>> model;
     };
     std::vector<Loading> all;
     for (const Form& f : form_table())

@@ -2,6 +2,7 @@
 // geometry behind this header, and nothing outside solids.cpp needs to know about it.
 #pragma once
 #include <memory>
+#include <mutex>
 #include <vector>
 
 #include "core/quat.h"
@@ -46,13 +47,24 @@ struct Ground {
     }
 };
 
+// The corners of a shape without dents, from the middle of its base.
+struct Hull {
+    explicit Hull(std::vector<float3> all) : corners(std::move(all)) {}
+    const std::vector<float3> corners;
+
+    // What the physics made of them. It is made once, for everyone who has the same map. See build_part().
+    mutable std::once_flag once;
+    mutable std::shared_ptr<const void> shape;
+    mutable uint64_t number = 0;
+};
+
 // Part of the map. Never moves.
 struct StaticSolid {
     SolidShape shape;
     Pose pose;
     Material material = Material::kStone;
     bool see_through = false;  // Railings, glass, and anything that is not drawn.
-    std::shared_ptr<const std::vector<float3>> corners;  // For Kind::kHull, from the middle of its base. The size is that of the box around it.
+    std::shared_ptr<const Hull> hull;      // For Kind::kHull. The size is that of the box around it.
     std::shared_ptr<const Ground> ground;  // For Kind::kGround. The size is that of the box around it.
 };
 

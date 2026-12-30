@@ -231,16 +231,33 @@ void rays_hit_what_they_should() {
 // A pyramid 2 m wide and 2 m high, turned a quarter and standing at (5, 0, 0), with a railing in front of it.
 void shapes_made_of_corners_are_solid_where_they_are_drawn() {
     StaticSolid pyramid{{SolidShape::Kind::kHull, {2, 2, 2}}, {{5, 0, 0}, turned_by(kPi / 2)}, Material::kMetal};
-    pyramid.corners = std::make_shared<std::vector<float3>>(std::vector<float3>{{-1, 0, -1}, {1, 0, -1}, {1, 0, 1}, {-1, 0, 1}, {0, 2, 0}});
+    pyramid.hull = std::make_shared<const Hull>(std::vector<float3>{{-1, 0, -1}, {1, 0, -1}, {1, 0, 1}, {-1, 0, 1}, {0, 2, 0}});
     StaticSolid railing{{SolidShape::Kind::kBox, {0.1f, 1, 4}}, {{2, 0, 0}, {}}, Material::kWood, true};
     const Solids solids({pyramid, railing}, all_shapes());
+    // The same pyramid again, as the second part of another map. It must not be taken for the first part.
+    const Solids others({railing, pyramid}, all_shapes());
     RayHit hit;
+    CHECK(others.ray({3, 1, 0}, {1, 0, 0}, 10, {}, hit) && hit.material == Material::kMetal, "a shape that two maps share is made of the wrong thing");
     CHECK(solids.ray({3, 1, 0}, {1, 0, 0}, 10, {}, hit) && abs(hit.distance - 1.5f) < 0.01f && hit.material == Material::kMetal, "the slope was hit after %.3f m", hit.distance);
     CHECK(abs(hit.normal.x + 0.8944f) < 0.01f && abs(hit.normal.y - 0.4472f) < 0.01f, "the slope faces %.2f %.2f %.2f", hit.normal.x, hit.normal.y, hit.normal.z);
     CHECK(!solids.ray({3, 1.6f, 0.5f}, {1, 0, 0}, 10, {}, hit), "the air beside the tip is solid");
     CHECK(solids.ray({0, 0.5f, 0}, {1, 0, 0}, 10, {}, hit) && hit.see_through && abs(hit.distance - 1.95f) < 0.01f, "the railing was not there");
     CHECK(solids.shot({0, 0.5f, 0}, {1, 0, 0}, 10, {}, hit) && !hit.see_through && abs(hit.distance - 4.25f) < 0.01f, "a shot through the railing ended after %.3f m", hit.distance);
     CHECK(!solids.shot({0, 0.5f, 1.5f}, {1, 0, 0}, 10, {}, hit), "a railing stopped a shot");
+}
+
+// Poker chips right above a leaning board, in a place where the physics library once overlooked it and they sank in.
+void small_things_stay_on_a_slope() {
+    const Solids solids({{{SolidShape::Kind::kBox, {2.4f, 0.16f, 7.6158f}}, {{22.2f, -1.6471f, -13.437f}, {-0.2011f, 0, 0, 0.9796f}}, Material::kStone}}, all_shapes());
+    ShapeId chips = 0;
+    while (std::string(form_table()[chips].id) != "poker-chips") ++chips;
+    int through = 0;
+    for (int i = 0; i < 80; ++i) {
+        const Pose from{{21.1751518f, -0.1934f + float(i) * 0.0001f, -10.6350269f}, {0, -0.980512619f, 0, -0.19645609f}};
+        SweepHit hit;
+        through += !solids.sweep(chips, from, {0, -0.322f, 0}, {}, hit) || hit.distance > 0.01f;
+    }
+    CHECK(through == 0, "poker chips sank through the board %d times", through);
 }
 
 void weapons_make_sense() {
@@ -267,6 +284,7 @@ int main() {
     growing_makes_room_but_not_through_walls();
     rays_hit_what_they_should();
     shapes_made_of_corners_are_solid_where_they_are_drawn();
+    small_things_stay_on_a_slope();
     weapons_make_sense();
     return report();
 }

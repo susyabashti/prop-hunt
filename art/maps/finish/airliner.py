@@ -186,8 +186,8 @@ def skin(f):
     # The hold, open where its cargo door was.
     ends = lambda P: np.stack([P[..., 0] * (1 - .16 * np.clip((HOLD_N + .4 - P[..., 2]) / .7, 0, 1) ** 2 - .10 * np.clip((P[..., 2] - HOLD_S + .4) / .65, 0, 1) ** 2), P[..., 1], P[..., 2]], -1)
     for s in (-1, 1):
-        shell(k, HOLD_OUT, [HOLD_N - .3, *(GATE if s < 0 else ()), HOLD_S + .25], lambda y, z: "alclad", lambda x, y, z, s=s: s < 0 and GATE[0] < z < GATE[1] and HOLD < y < HOLD + 2.2, (s,), ys=(HOLD + 2.2, HOLD + .001), form=ends, longest=1.0)
-    for z, n in ((HOLD_N - .3, -1), (HOLD_S + .25, 1)):
+        shell(k, HOLD_OUT, [HOLD_N - .306, *(GATE if s < 0 else ()), HOLD_S + .25], lambda y, z: "alclad", lambda x, y, z, s=s: s < 0 and GATE[0] < z < GATE[1] and HOLD < y < HOLD + 2.2, (s,), ys=(HOLD + 2.2, HOLD + .001), form=ends, longest=1.0)
+    for z, n in ((HOLD_N - .306, -1), (HOLD_S + .25, 1)):
         pts = ends(np.array([(x, y, z) for x, y in HOLD_OUT] + [(-x, y, z) for x, y in HOLD_OUT[-2::-1]]))
         if n < 0:
             k.face(pts, "alclad", normal=(0, 0, n))

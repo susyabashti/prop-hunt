@@ -711,6 +711,10 @@ const Clip* Model::find_clip(std::string_view name) const {
     return nullptr;
 }
 
+void Model::forget_triangles() {
+    vertices = {}, indices = {}, influences = {}, morphs = {}, zones = {};
+}
+
 bool load_glb(const SharedBytes& file, Model& out, std::string& error) {
     out = Model();
     GlbReader reader(file, out);
@@ -720,7 +724,7 @@ bool load_glb(const SharedBytes& file, Model& out, std::string& error) {
     return false;
 }
 
-std::shared_ptr<const Model> load_model(const std::string& path, std::string& error, const std::function<bool(const Model& whole, const ModelPart& part)>& keeps) {
+std::shared_ptr<Model> load_model(const std::string& path, std::string& error, const std::function<bool(const Model& whole, const ModelPart& part)>& keeps) {
     const SharedBytes file = open_file(path);
     if (file.empty()) return error = "Could not open " + path, nullptr;
     auto model = std::make_shared<Model>();

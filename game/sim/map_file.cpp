@@ -1,6 +1,7 @@
 #include "sim/map_file.h"
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <charconv>
 #include <cmath>
@@ -8,6 +9,7 @@
 #include <fstream>
 #include <initializer_list>
 #include <iterator>
+#include <mutex>
 
 #include "core/json.h"
 
@@ -138,14 +140,14 @@ private:
             if ((more = e == std::errc() && abs(v) <= kFurthest)) n.push_back(float(v)), at = stop;
         }
         if (at != end || n.size() < 12 || n.size() % 3 || n.size() > kMostCorners * 3) return fail(name + " needs three numbers for each of 4 to " + std::to_string(kMostCorners) + " corners, as text");
-        auto all = std::make_shared<std::vector<float3>>();
+        std::vector<float3> all;
         const float3 lo = float3(-s.shape.size.x, 0, -s.shape.size.z) * 0.5f, hi = lo + s.shape.size, slack(0.01f);
         for (size_t i = 0; i < n.size(); i += 3) {
             const float3 p(n[i], n[i + 1], n[i + 2]);
             if (!inside(p, lo - slack, hi + slack)) return fail(name + " do not fit into the size");
-            all->push_back(p);
+            all.push_back(p);
         }
-        s.corners = std::move(all);
+        s.hull = std::make_shared<const Hull>(std::move(all));
         return true;
     }
     // One solid for each thing that this ground is made of, all with the same heights.
@@ -276,14 +278,36 @@ const char* map_folder(MapId id) {
 }
 
 bool load_map(const std::string& content, MapId id, MapFile& out, std::string& error) {
+    // The match, its picture and its sound all ask for the same map. They share what is the same in all of them.
+    struct Known {
+        std::weak_ptr<const MapFile> map;
+        std::string path;
+        std::filesystem::file_time_type written;
+    };
+    static std::mutex mutex;
+    static std::array<Known, kMapCount> all;
     const std::string path = content + "/maps/" + map_folder(id) + "/map.json";
+    std::error_code none;
+    const auto written = std::filesystem::last_write_time(path, none);
+    std::lock_guard lock(mutex);
+    Known& known = all[size_t(id)];
+    if (const auto map = known.map.lock(); map && known.path == path && known.written == written) {
+        out = *map;
+        out.rules.original = map;
+        return true;
+    }
     std::ifstream in(path, std::ios::binary);
     if (!in) {
         error = "Could not open " + path;
         return false;
     }
     const std::string text((std::istreambuf_iterator<char>(in)), {});
-    if (read_map(text, id, out, error)) return true;
+    if (read_map(text, id, out, error)) {
+        const auto map = std::make_shared<const MapFile>(out);
+        known = {map, path, written};
+        out.rules.original = map;
+        return true;
+    }
     error = path + ": " + error;
     return false;
 }
@@ -313,8 +337,8 @@ uint32_t fingerprint(const Map& map) {
         const Pose& p = s.pose;
         add(uint32_t(s.shape.kind) | uint32_t(s.material) << 8 | uint32_t(s.see_through) << 16);
         add_all({s.shape.size.x, s.shape.size.y, s.shape.size.z, p.position.x, p.position.y, p.position.z, p.turn.x, p.turn.y, p.turn.z, p.turn.w});
-        if (s.corners)
-            for (float3 c : *s.corners) add_all({c.x, c.y, c.z});
+        if (s.hull)
+            for (float3 c : s.hull->corners) add_all({c.x, c.y, c.z});
         if (!s.ground) continue;
         add(uint32_t(s.ground->across) << 1 | uint32_t(s.ground->ceiling));
         for (float h : s.ground->heights) add(std::bit_cast<uint32_t>(h));
