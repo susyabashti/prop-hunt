@@ -514,6 +514,11 @@ Clutter::Clutter(const std::vector<StaticSolid>& map, ClutterPlan plan) : plan_(
 }
 Clutter::~Clutter() = default;
 
+void Clutter::expect(std::span<const SolidShape> shapes) {
+    if (!world_) return;
+    for (const SolidShape& s : shapes) world_->shape_of(s);
+}
+
 void Clutter::reset() {
     if (!world_) return;
     World& w = *world_;

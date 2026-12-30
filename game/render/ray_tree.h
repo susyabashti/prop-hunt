@@ -98,7 +98,9 @@ struct RayTriangle {
 };
 
 LongList<RayEntry> make_ray_tree(LongList<RayTriangle> triangles);
-// Everything in the scene that never moves and is not see-through.
+// Everything in the scene that never moves and is not see-through. `indices` are the scene's own or, if the triangles are
+// to have the numbers they have in another order of them, those. See arranged_indices().
+LongList<RayTriangle> still_triangles(const Scene& scene, const uint32_t* indices);
 LongList<RayTriangle> still_triangles(const Scene& scene);
 
 }  // namespace ph

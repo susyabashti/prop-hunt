@@ -188,6 +188,9 @@ std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId
     for (size_t w = 0; w < weapon_table().size(); ++w) weapons.push_back(s->weapon_->model(scene, int(w)));
     s->magazines_ = std::make_unique<Magazines>(scene, weapons, plan);
     s->clutter_ = std::make_unique<Clutter>(s->map_.rules.solids, std::move(plan));
+    std::vector<SolidShape> movers;
+    for (int form : forms_of(map)) movers.push_back(form_table()[size_t(form)].shape());
+    s->clutter_->expect(movers);
     return s;
 }
 

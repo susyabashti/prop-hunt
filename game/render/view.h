@@ -37,8 +37,10 @@ public:
     uint32_t update(GpuFrame& f, uint32_t frame_number, uint32_t wrong = 0, uint32_t missing = 0);
 
 private:
+    static constexpr float kLeadFrames = 8;  // How far ahead of a moving view a map is drawn, if it has the room.
     int points_;  // Across each map.
     float4x4 kept_[PH_CASCADES];
+    float4x4 wanted_[PH_CASCADES];  // What the last frame would have drawn.
     uint32_t drawn_at_[PH_CASCADES] = {};
     bool have_ = false;
 };

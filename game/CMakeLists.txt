@@ -65,6 +65,7 @@ add_library(game STATIC
   play/stand_ins.cpp
   play/weapon_stage.cpp
   play/weapon_view.cpp
+  render/arrange.cpp
   render/billow.cpp
   render/detail.cpp
   render/eye.cpp
@@ -225,6 +226,10 @@ add_test(NAME talk COMMAND talk_tests)
 
 add_executable(bot_matches ${PROJECT_SOURCE_DIR}/tools/bot_matches.cpp)
 target_link_libraries(bot_matches PRIVATE game)
+
+add_executable(frame_cost ${PROJECT_SOURCE_DIR}/tools/frame_cost.cpp)
+target_compile_definitions(frame_cost PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
+target_link_libraries(frame_cost PRIVATE game)
 
 add_executable(match_sound ${PROJECT_SOURCE_DIR}/tools/match_sound.cpp)
 target_compile_definitions(match_sound PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
