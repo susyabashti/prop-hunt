@@ -10,6 +10,7 @@ MAPS = {
     "gulch": "Redrock Gulch, a Wild West town",
     "baths": "The Rivals' Baths, an old swimming bath",
     "layover": "Frozen Layover, an airliner on a glacier",
+    "lido": "The Coral Lido, a swimming bath by the sea",
 }
 TIERS = {1: ("Large", 150, 200), 2: ("Medium", 100, 125), 3: ("Tiny", 50, 75)}
 
