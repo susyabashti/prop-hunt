@@ -1,0 +1,419 @@
+{
+ "page": {
+  "title": "Finished Coral Lido",
+  "about": "An open-air swimming pool by the sea, emptied for cleaning, with a mint side for bathers, a coral side for guests, a beach, sun decks and cellars",
+  "place": "the lido",
+  "heading": "Coral Lido",
+  "intro": "Map 8 in its finished look: a pool from the 1930s by the sea, emptied for cleaning.",
+  "gameLead": "Drawn by the real game, with its own light, shadows and sea.",
+  "shotsLead": "Every room once, also from the real game. We drew every sign, poster and tiled picture ourselves.",
+  "lookAlt": "The empty stepped pool in blue mosaic, a mint house on the left, a coral house with a yellow slide on the right, and large letters that say Coral Lido on the roof between them",
+  "lookLead": "Walls, stairs and hiding places are where they were in the plain blocks that you approved. New are painted plaster, mosaic and terrazzo, all furniture, palms and sunshades, the beach, and the white town around it."
+ },
+ "exposure": 1.0,
+ "lampLight": 0.85,
+ "fog": "#d9ecef",
+ "rooms": [
+  [
+   -4.0,
+   -17.0,
+   4.0,
+   -10.0,
+   0,
+   3.05,
+   0.42
+  ],
+  [
+   -12.0,
+   -17.0,
+   -4.0,
+   -10.0,
+   0,
+   3.05,
+   0.42
+  ],
+  [
+   4.0,
+   -17.0,
+   12.0,
+   -10.0,
+   0,
+   3.05,
+   0.42
+  ],
+  [
+   -20.0,
+   -8.0,
+   -14.0,
+   9.0,
+   0,
+   3.05,
+   0.42
+  ],
+  [
+   13.5,
+   -7.0,
+   20.0,
+   2.0,
+   0,
+   3.05,
+   0.42
+  ],
+  [
+   13.5,
+   2.0,
+   20.0,
+   8.0,
+   0,
+   3.05,
+   0.42
+  ],
+  [
+   -4.0,
+   -17.0,
+   4.0,
+   -10.0,
+   3.4,
+   6.25,
+   0.42
+  ],
+  [
+   13.5,
+   -7.0,
+   20.0,
+   2.0,
+   3.4,
+   6.25,
+   0.42
+  ],
+  [
+   -5.5,
+   -16.5,
+   5.5,
+   -8.2,
+   -3.0,
+   -0.3,
+   0.6
+  ],
+  [
+   -19.7,
+   -6.0,
+   -14.4,
+   5.6,
+   -3.0,
+   -0.3,
+   0.6
+  ],
+  [
+   14.4,
+   -6.0,
+   19.7,
+   4.0,
+   -3.0,
+   -0.3,
+   0.6
+  ],
+  [
+   -1.0,
+   -8.2,
+   1.0,
+   -6.5,
+   -3.0,
+   -0.3,
+   0.6
+  ],
+  [
+   -14.4,
+   -3.4,
+   -9.0,
+   -1.7,
+   -3.0,
+   -0.3,
+   0.6
+  ],
+  [
+   5.5,
+   -12.4,
+   17.2,
+   -10.6,
+   -3.0,
+   -0.3,
+   0.6
+  ],
+  [
+   15.4,
+   -10.6,
+   17.2,
+   -6.0,
+   -3.0,
+   -0.3,
+   0.6
+  ]
+ ],
+ "stands": [
+  {
+   "name": "Terrace",
+   "at": [
+    -10.4,
+    0,
+    7.6
+   ],
+   "yaw": -0.56,
+   "pitch": -0.05
+  },
+  {
+   "name": "Deep end",
+   "at": [
+    4.5,
+    -3.0,
+    -2.2
+   ],
+   "yaw": 1.15,
+   "pitch": -0.05
+  },
+  {
+   "name": "Beach",
+   "at": [
+    -14.6,
+    0,
+    13.2
+   ],
+   "yaw": -1.56,
+   "pitch": -0.05
+  },
+  {
+   "name": "Jetty",
+   "at": [
+    -0.4,
+    0.05,
+    20.6
+   ],
+   "yaw": -0.02,
+   "pitch": -0.05
+  },
+  {
+   "name": "Entrance hall",
+   "at": [
+    1.4,
+    0,
+    -10.8
+   ],
+   "yaw": 0.58,
+   "pitch": -0.05
+  },
+  {
+   "name": "Café",
+   "at": [
+    14.6,
+    0,
+    -6.0
+   ],
+   "yaw": -2.69,
+   "pitch": -0.05
+  },
+  {
+   "name": "Ballroom",
+   "at": [
+    14.4,
+    3.4,
+    1.0
+   ],
+   "yaw": -0.58,
+   "pitch": -0.05
+  },
+  {
+   "name": "Sun lounge",
+   "at": [
+    1.4,
+    3.4,
+    -10.9
+   ],
+   "yaw": 0.59,
+   "pitch": -0.05
+  },
+  {
+   "name": "Changing cabins",
+   "at": [
+    -15.2,
+    0,
+    8.2
+   ],
+   "yaw": 0.13,
+   "pitch": -0.05
+  },
+  {
+   "name": "Laundry",
+   "at": [
+    -15.0,
+    -3.0,
+    3.4
+   ],
+   "yaw": 0.44,
+   "pitch": -0.05
+  },
+  {
+   "name": "Pump room",
+   "at": [
+    -4.8,
+    -3.0,
+    -8.7
+   ],
+   "yaw": -0.89,
+   "pitch": -0.05
+  },
+  {
+   "name": "Ice cellar",
+   "at": [
+    18.6,
+    -3.0,
+    -5.2
+   ],
+   "yaw": 2.68,
+   "pitch": -0.05
+  },
+  {
+   "name": "West sun deck",
+   "at": [
+    -14.8,
+    3.4,
+    8.2
+   ],
+   "yaw": 0.26,
+   "pitch": -0.05
+  }
+ ],
+ "game": [
+  [
+   "game-pool",
+   "The pool",
+   "Mint for the bathers, coral for the guests"
+  ],
+  [
+   "game-hunter",
+   "A round as a Hunter",
+   "The view from the shower window over the terrace"
+  ],
+  [
+   "game-tower",
+   "The tiled octopus",
+   "It only shows when the pool is empty"
+  ],
+  [
+   "game-beach",
+   "The beach",
+   "Four striped tents, a jetty and a raft"
+  ],
+  [
+   "game-jetty",
+   "From the jetty",
+   "The one side of the map that is open water"
+  ],
+  [
+   "game-swim",
+   "In the sea",
+   "A Hunter runs off the jetty. The sea is the only place to swim, as far as the floats"
+  ],
+  [
+   "game-ballroom",
+   "The ballroom",
+   "Gold stars on a night-blue ceiling"
+  ],
+  [
+   "game-frenzy",
+   "The Final Frenzy",
+   "Evening light in the last 30 seconds"
+  ]
+ ],
+ "shots": [
+  [
+   "hall",
+   "The entrance hall",
+   "A ticket desk, posters and stairs both ways"
+  ],
+  [
+   "lounge",
+   "The sun lounge",
+   "A door leads straight onto the diving platform"
+  ],
+  [
+   "showers",
+   "The showers",
+   "Four stalls with curtains"
+  ],
+  [
+   "cabins",
+   "The changing cabins",
+   "A mirror and a towel in every one"
+  ],
+  [
+   "laundry",
+   "The laundry",
+   "Towels dry under the ceiling"
+  ],
+  [
+   "towel-yard",
+   "The towel yard",
+   "Big towels to hide behind"
+  ],
+  [
+   "west-deck",
+   "The west sun deck",
+   "Straight above the cabins"
+  ],
+  [
+   "roofs",
+   "The north roofs",
+   "The water tank, and the way round behind the letters"
+  ],
+  [
+   "lockers",
+   "The locker room",
+   "Two rows with gaps between them"
+  ],
+  [
+   "cafe",
+   "The café",
+   "Stairs up to the dance and down to the ice"
+  ],
+  [
+   "parlour",
+   "The ice cream parlour",
+   "Twelve flavours under glass"
+  ],
+  [
+   "tea-terrace",
+   "The tea terrace",
+   "Sunshades above the parlour"
+  ],
+  [
+   "balcony",
+   "The balcony",
+   "The slide starts here and ends in the pool"
+  ],
+  [
+   "garden",
+   "The palm garden",
+   "Three palms and a wall of bougainvillea"
+  ],
+  [
+   "pumps",
+   "The pump room",
+   "Two copper boilers under the entrance hall"
+  ],
+  [
+   "pipes",
+   "The long passage",
+   "From the pumps to the ice"
+  ],
+  [
+   "ice-cellar",
+   "The ice cellar",
+   "Blocks of ice and shelves of moulds"
+  ],
+  [
+   "lookout",
+   "The lookout",
+   "The lifeguard's platform by the tents"
+  ]
+ ]
+}

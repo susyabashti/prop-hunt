@@ -151,7 +151,7 @@ void Interface::play() {
     p.text(friends_only_ ? "You choose the map, your friends join your lobby." : "Choose one or more. You join the first match that opens.", 40 + w + 14, 123.8f, body(16, kPaper, Font::kBody));
 
     ui_.focus_first(Ui::id("map"));
-    constexpr float kStep = 1376.f / kMapCount, kInCard = kStep - 28 - 26 - 18;
+    constexpr float kGap = 18, kInset = 15, kStep = (1348.f + kGap) / kMapCount, kCard = kStep - kGap, kInCard = kCard - 2 * kInset + 2;
     // All names are equally large, and so are the words below them. Those take a third line where there is no other way.
     TextStyle name = display(28, kPaper), about = body(15, kPaper, Font::kBody);
     for (int m = 0; m < kMapCount; ++m) name = ui_.fitted(map_name(MapId(m)), kInCard, name);
@@ -168,7 +168,7 @@ void Interface::play() {
     for (int m = 0; m < kMapCount; ++m) {
         const bool chosen = profile.maps >> m & 1;
         const WidgetId id = Ui::id("map", m);
-        const Rect home{46 + kStep * float(m), 173.3f, kStep - 28, 456};
+        const Rect home{46 + kStep * float(m), 173.3f, kCard, 456};
         const Press press = ui_.press(id, home);
         const float up = ui_.glide(id ^ 3u, chosen ? 1 : 0, 0.22f, 0.16f, true), on = saturate(up);
         const float lift = ui_.calm ? 0 : -8 * up - 3 * press.hover + 5 * max(press.down, 0.f);
@@ -185,8 +185,8 @@ void Interface::play() {
         const float shade = 190;
         p.box({inner.x, inner.bottom() - shade, inner.w, shade - 34}, {.fill = kInk.with(0), .fill_low = kInk.with(0.88f), .smooth = true});
         p.box({inner.x, inner.bottom() - 34, inner.w, 34}, {.fill = kInk.with(0.88f), .corners = {0, 0, 24, 24}, .smooth = true});
-        p.text(map_name(MapId(m)), r.x + 26, r.y + 386 - p.line_height(name) - higher, name);
-        p.paragraph(map_about(MapId(m)), r.x + 26, r.y + 390 - higher, kInCard, 20, about);
+        p.text(map_name(MapId(m)), r.x + kInset, r.y + 386 - p.line_height(name) - higher, name);
+        p.paragraph(map_about(MapId(m)), r.x + kInset, r.y + 390 - higher, kInCard, 20, about);
         if (on > 0.02f) {
             const float size = 44 * (ui_.calm ? 1 : up);
             const Rect badge = around({r.right() - 42, r.y + 42}, size, size);

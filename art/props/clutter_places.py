@@ -143,6 +143,20 @@ GROUPS = {
         (-17.0, .2, 11.2, 1.1, "pencil*3 tin-mug*1"), (-19.0, .2, 15.8, 1.0, "tin-mug*2 lemon*1"), (-15.0, .2, 14.8, 1.0, "wood-shaving*4 pencil*1"), (-21.4, 3.4, 13.4, 1.1, "button*3 tin-mug*1"), (-15.6, 3.4, 10.4, 1.0, "pencil*3 gold-coin*1"),
         (-16.2, -2.8, 14.2, 1.3, "apple*3 pebble*4"), (-20.8, -2.8, 14.4, 1.2, "pebble*5 wood-shaving*2"),
     ],
+    "lido": [
+        # the terrace: what falls out of beach bags
+        (-11.0, 0, -1.6, 1.4, "seashell*3 gold-coin*1"), (-11.2, 0, 1.0, 1.2, "lemon*2 button*2"), (11.4, 0, -2.4, 1.2, "gold-coin*2 tin-mug*1"), (0, 0, 8.6, 1.5, "seashell*3 marble*2"), (10.8, 0, 9.0, 1.3, "lemon*2 cork*2"), (0, 0, -8.2, 1.3, "gold-coin*2 button*1"),
+        # the dry pool, where everything lost in the water turns up
+        (-4.6, -3, -3.2, 1.4, "gold-coin*3 button*2 gull-feather*1"), (4.8, -3, -3.4, 1.4, "seashell*2 marble*3 gold-coin*2"), (-5.2, -1.4, 3.6, 1.2, "toy-block*2 gold-coin*2"), (4.4, -1.4, 3.6, 1.3, "seashell*2 button*1"),
+        # the sand
+        (-10.0, 0, 12.6, 1.5, "seashell*5 pebble*3"), (-3.4, 0, 12.8, 1.5, "seashell*4 gull-feather*2"), (6.4, 0, 12.6, 1.4, "seashell*4 pebble*2"), (16.8, 0, 12.6, 1.4, "seashell*4 gull-feather*1 pebble*2"),
+        # indoors
+        (-8.4, 0, -11.4, 1.1, "button*2 marble*1"), (9.6, 0, -11.5, 1.1, "button*2 gold-coin*2"), (-15.6, 0, -1.2, 1.2, "button*3 gold-coin*1"), (15.6, 0, -4.4, 1.2, "lemon*2 clay-cup*1"), (15.0, 0, 6.4, 1.0, "lemon*1 tin-mug*1"),
+        # the roofs, the lounge and the ballroom
+        (-16.6, 3.4, 4.0, 1.4, "seashell*2 gull-feather*2"), (16.4, 3.4, 5.6, 1.3, "clay-cup*2 lemon*1"), (.4, 3.4, -11.2, 1.0, "cork*2 button*1"), (15.6, 3.4, -.8, 1.3, "cork*3 button*2"),
+        # below
+        (0, -3, -11.8, 1.4, "small-cog*4 pencil*1"), (-16.8, -3, 2.6, 1.3, "button*5"), (10.6, -3, -11.5, 1.0, "pebble*2 small-cog*1"), (16.8, -3, -2.2, 1.3, "lemon*2 cork*1"), (17.6, 0, -9.8, 1.2, "seashell*1 pebble*3"),
+    ],
 }
 
 

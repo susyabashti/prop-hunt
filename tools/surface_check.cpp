@@ -1,6 +1,6 @@
 // Compares what is drawn of a finished map with what is solid in it. Fails if bullets stop in the air or fly through
 // something, or if a Hunter can get their eyes into a wall or a pot.
-// Usage: surface_check village|workshop|harbor|kitchen|gulch|baths|layover [content folder] [--list] [--near x,y,z,metres]
+// Usage: surface_check village|workshop|harbor|kitchen|gulch|baths|layover|lido [content folder] [--list] [--near x,y,z,metres]
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -152,7 +152,7 @@ std::string solid_at(const Map& map, float3 p) {
 int main(int argc, char** argv) {
     int id = 0;
     while (id < kMapCount && (argc < 2 || std::string(argv[1]) != map_folder(MapId(id)))) ++id;
-    if (id == kMapCount) return fprintf(stderr, "Usage: surface_check village|workshop|harbor|kitchen|gulch|baths|layover [content folder] [--list] [--near x,y,z,metres]\n"), 1;
+    if (id == kMapCount) return fprintf(stderr, "Usage: surface_check village|workshop|harbor|kitchen|gulch|baths|layover|lido [content folder] [--list] [--near x,y,z,metres]\n"), 1;
     std::string content = "content", error;
     size_t most = 8;
     float3 middle;

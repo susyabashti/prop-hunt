@@ -17,6 +17,7 @@ const COLOURS = {
   'plaster:red': '#c98a78', 'paving:roof': '#a59b8c', enamel: '#e9e6db',
   snow: '#eef4fa', 'snow:path': '#dfe7ef', 'snow:block': '#e2edf6', 'snow:tunnel': '#d3e4f2', frozen: '#a9d6e8', 'frozen:blue': '#79bfe0', 'stone:rock': '#7f8791', 'stone:coal': '#33343a',
   skin: '#c9d0d4', 'skin:wing': '#d6dbdd', 'skin:cowling': '#8f999f', 'skin:fin': '#c8392e', alloy: '#9aa7ae', 'alloy:floor': '#7f8a90', 'alloy:cream': '#e6dcc2', 'alloy:dark': '#3b4046', seat: '#2f7f86', 'seat:leather': '#7a4a2c', 'velvet:aisle': '#9c3b38',
+  'paving:mint': '#a9d3bd', 'paving:coral': '#e2a18a', 'plaster:coral': '#e27661', 'tile:coral': '#e58a74', 'timber:mint': '#7cc4a9', 'wood:mint': '#8fd0b7', 'wood:coral': '#dd6b56', 'canvas:mint': '#7fccb1', 'canvas:coral': '#e8654d', 'sand:wet': '#c4a56b',
   'timber:tar': '#5b3f2e', 'canvas:orange': '#ef7f2d', 'canvas:net': '#a08a5a', 'wood:bar': '#7d4526', 'wood:crate': '#c49358', 'leaf:fir': '#2f6a4d', 'iron:stove': '#2e2d30', 'iron:box': '#c79a2f',
   card: '#b58a5a', 'card:grove': '#3f7a45', 'card:nib': '#2f9a4a', 'card:wash': '#c3271f', 'card:frost': '#8fd0dc', 'card:match': '#e0a93a', 'enamel:white': '#e9e6db', 'enamel:red': '#b32a20', 'glass:jam': '#8d1526', cork: '#c0935a', paper: '#e6e0d0',
 };

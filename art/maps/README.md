@@ -165,3 +165,20 @@ python3 art/maps/finish/glacier_prints.py SHEETS                   # everything 
 | `airliner.py` | The plane inside and out: round skin over the flat solids, engines, wings, seats, cockpit, bar |
 | `observatory.py` | The weather station, its cellar, the snow tunnel, the camp and the radio mast |
 | `glacier_sheets.py`, `glacier_prints.py` | The surfaces, and the pictures of Halfway Airways. Name, emblem and words are ours |
+
+## Coral Lido
+
+`lido.py` is an original map: an open-air pool of the 1930s by the sea, emptied for cleaning, with a mint side for bathers and a
+coral side for guests.
+
+```sh
+python3 art/maps/finish/seaside_sheets.py SHEETS                   # plaster, tiles, mosaic, terrazzo, parquet, signs and posters, without Blender
+```
+
+| File in `finish/` | Holds |
+| --- | --- |
+| `seaside.py` | What covers each surface, doors, windows, rails, the pool, the beach under water, signs, and the town and palms around it |
+| `seaside_things.py` | All furniture, tents, sunshades, plants, the letters on the roof, and what makes each room a place of its own |
+| `seaside_sheets.py` | The surfaces, and every sign, poster and tiled picture. The words are ours, the font is in `art/maps/fonts` |
+
+The model holds no water where one can swim: the game draws the sea. `preview.py` puts a stand-in there.

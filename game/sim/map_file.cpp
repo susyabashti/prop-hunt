@@ -273,7 +273,7 @@ bool find_material(std::string_view name, Material& out) {
 }
 
 const char* map_folder(MapId id) {
-    static const char* const folders[kMapCount] = {"village", "workshop", "harbor", "kitchen", "gulch", "baths", "layover"};
+    static const char* const folders[kMapCount] = {"village", "workshop", "harbor", "kitchen", "gulch", "baths", "layover", "lido"};
     return folders[int(id)];
 }
 
