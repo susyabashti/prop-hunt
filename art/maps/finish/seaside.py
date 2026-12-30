@@ -12,7 +12,7 @@ import seaside_sheets as prints
 from bathhouse import arcade, bulkhead, bulkhead_above, casement, globe, halves, hanging_globe, lifebuoy, robes, shower
 from builder import FACE, Finish, _middle, bounds_any
 from house import Corners, course, turned
-from lido import (BASIN, CABINS, CAFE, CEIL, CELLAR, E, HALL, HALL_DOWN, LAUNDRY, LOCKERS, LOW, N, PARLOUR, PASSAGES, PUMPS, ROOF, S, SEA, SEA_BED, SHALLOW, SHORE, SHOWERS, SLAB, SLOPE, T, TOP, UP, W, inner)
+from lido import (BASIN, CABINS, CAFE, CEIL, CELLAR, DEEP, E, HALL, HALL_DOWN, LAUNDRY, LOCKERS, LOW, N, OPEN, PARLOUR, PASSAGES, PUMPS, ROOF, S, SEA, SEA_BED, SHALLOW, SHORE, SHOWERS, SLAB, SLOPE, T, TOP, UP, W, inner)
 from mesh import metres, rot_x, rot_y, rot_z
 from pier import stretches
 
@@ -402,11 +402,21 @@ def shore(f):
         Q = np.stack([np.broadcast_to(x, z.shape), height(z), z], -1)
         k.grid(Q, mat, np.stack([Q[..., 0] / m, Q[..., 2] / m], -1), flip=True)
     k.quad((W, SEA_BED + .004, S), (E, SEA_BED + .004, S), (E, SEA_BED + .004, 18.8), (W, SEA_BED + .004, 18.8), "sand:sea")
-    far = 420
-    for x0, x1, z0, z1 in ((-60, 60, S, 90),):
-        k.quad((x0, SEA_BED - .01, z1), (x1, SEA_BED - .01, z1), (x1, SEA_BED - .01, z0), (x0, SEA_BED - .01, z0), "sand:sea")
-    for x0, x1, z0, z1 in ((-far, far, S, far), (-far, W - .5, 15.6, S), (E + .5, far, 15.6, S)):
-        k.quad((x0, SEA - .004, z1), (x1, SEA - .004, z1), (x1, SEA - .004, z0), (x0, SEA - .004, z0), "sea")
+    # Outside the floats the floor drops away, until the water is too deep to see through. Further out a flat sea will do.
+    far, end = 420, S + OPEN
+    z = np.array([S, S + 3, S + 7, S + 13, S + 22, end])
+    y = np.array([SEA_BED - .01, -2.3, -3.9, -6.2, DEEP + .1, DEEP + .1])
+    x = np.linspace(-OPEN, OPEN, 13)
+    Q = np.stack([np.broadcast_to(x, (6, 13)), np.broadcast_to(y[:, None], (6, 13)), np.broadcast_to(z[:, None], (6, 13))], -1)
+    k.grid(Q, "far:bed", np.stack([Q[..., 0] / m, Q[..., 2] / m], -1), flip=True)
+    k.quad((OPEN, DEEP, end), (-OPEN, DEEP, end), (-OPEN, SEA, end), (OPEN, SEA, end), "sea")
+    for s in (-1, 1):                                                   # Along the shore on both sides.
+        a, b = sorted((s * 20.5, s * OPEN))
+        k.quad((a, SEA_BED - .01, S), (b, SEA_BED - .01, S), (b, -.5, 17), (a, -.5, 17), "far:bed")
+        k.quad((s * OPEN, DEEP, 15 if s > 0 else end), (s * OPEN, DEEP, end if s > 0 else 15), (s * OPEN, SEA, end if s > 0 else 15), (s * OPEN, SEA, 15 if s > 0 else end), "sea", normal=(-s, 0, 0))
+        a, b = sorted((s * OPEN, s * far))
+        k.quad((a, SEA - .004, far), (b, SEA - .004, far), (b, SEA - .004, 15.6), (a, SEA - .004, 15.6), "sea")
+    k.quad((-OPEN, SEA - .004, far), (OPEN, SEA - .004, far), (OPEN, SEA - .004, end), (-OPEN, SEA - .004, end), "sea")
 
 
 def beyond(f):

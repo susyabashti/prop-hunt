@@ -95,7 +95,7 @@ PLAIN = {  # Colour, roughness, metal, and light given off.
     "far:cactus": ("#5f8248", .9, 0, None), "far:brush": ("#8a8a4c", 1, 0, None),
     "leafcore:palm": ("#4d8a3a", .5, 0, None), "leafcore:palm light": ("#84ad4a", .5, 0, None), "leafcore:palm dark": ("#386b34", .55, 0, None),
     "lacquer:sun": ("#f0b32c", .28, 0, None), "lacquer:coral": ("#e4604a", .3, 0, None), "lacquer:cream": ("#f1e4c6", .3, 0, None),
-    "far:mint": ("#a9d6c0", .9, 0, None), "far:coral": ("#ea9079", .9, 0, None), "far:cream": ("#f0dfb8", .9, 0, None),
+    "far:bed": ("#a89163", .9, 0, None), "far:mint": ("#a9d6c0", .9, 0, None), "far:coral": ("#ea9079", .9, 0, None), "far:cream": ("#f0dfb8", .9, 0, None),
     "far:snow": ("#d8e6f4", .9, 0, None), "far:rock": ("#8592a3", 1, 0, None)}
 
 

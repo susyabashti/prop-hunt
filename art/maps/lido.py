@@ -16,6 +16,7 @@ from layout import MID, SMALLER, TINY, Layout, Opening as O
 LOW, UP, SLAB, SHALLOW = -3.0, 3.4, .35, -1.4
 CEIL, TOP, ROOF, T = UP - .4, 6.2, .4, .3
 W, E, N, S = -20.0, 20.0, -17.0, 23.0
+OPEN, DEEP = 60, -8.0
 SHORE, SEA_BED, SEA = 14.6, -1.7, -.35      # Where the sand starts to slope, how deep it gets and how high the water stands.
 
 BASIN = [(-9, -3.5, 9, 3.5), (-7.5, -5, 7.5, 5), (-6, -6.5, 6, 6.5)]    # Three oblongs that make the stepped outline.
@@ -336,7 +337,7 @@ def beach(m):
     m.box((W - .5, LOW, S), (E + .5, SEA_BED, S + .5), "sand")
     m.box((W, LOW, 18.8), (E, SEA_BED, S), "sand:wet")
     m.ramp((0, SEA_BED, 18.8), (0, 0, SHORE), E - W, look="sand", under=LOW)
-    m.water((W, LOW, SHORE), (E, SEA, S))
+    m.water((-OPEN, DEEP, SHORE), (OPEN, SEA, S + OPEN))                     # It goes on far beyond the floats, so that nobody sees where it stops.
     m.area = "Jetty"
     m.place("Jetty", (0, .2, 20), "Planks on posts, with just enough room to float underneath.", loud=True)
     m.box((-1.2, 0, 13.6), (1.2, .2, 21.6), "planks", part="jetty")
