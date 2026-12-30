@@ -180,6 +180,7 @@ public:
         std::string error;
         host_ = InterfaceHost::create(device, MTLPixelFormatBGRA8Unorm, content_folder(args), error);
         if (!host_) return fprintf(stderr, "%s\n", error.c_str()), false;
+        host_->interface().progress.everything = true;
         shot_ = std::make_unique<Screenshot>(device, w, h);
         pixels_ = {float(w), float(h)};
         folder_ = option(args, "--screenshots", "");

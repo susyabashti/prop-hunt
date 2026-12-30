@@ -106,9 +106,11 @@ add_library(game STATIC
   ui/loadout.cpp
   ui/match_flow.cpp
   ui/menus.cpp
+  ui/owned.cpp
   ui/read_aloud.cpp
   ui/replay.cpp
   ui/results.cpp
+  ui/rewards.cpp
   ui/sample_match.cpp
   ui/settings.cpp
   ui/settings_screen.cpp

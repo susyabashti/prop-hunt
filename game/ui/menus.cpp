@@ -130,8 +130,9 @@ void Interface::main_menu() {
     }
     float y = 456 + extra;
     if (menu_row("loadout", "Loadout", y)) go(Screen::kLoadout);
-    if (menu_row("settings", "Settings", y + 66)) go(Screen::kSettings);
-    if (menu_row("leave", "Quit", y + 132)) ask(Request::What::kQuit);
+    if (rewards_row(y + 66)) go(Screen::kRewards);
+    if (menu_row("settings", "Settings", y + 132)) go(Screen::kSettings);
+    if (menu_row("leave", "Quit", y + 198)) ask(Request::What::kQuit);
     party();
     ui_.hints(40, 842, {{"↑ ↓", "↑ ↓", "Move"}, {"Return", "pad-cross", "Select"}, {"P", "", "Invite friends"}});
 }

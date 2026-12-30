@@ -53,6 +53,14 @@ float height_of(const Painter& p, std::string_view s, float width, float line_st
 
 }  // namespace
 
+// Everybody whose level the player has reached. The others are met on the way there, see rewards.cpp.
+std::vector<int> Interface::hunters_to_choose() const {
+    std::vector<int> all;
+    for (size_t i = 0; i < hunter_kinds.size(); ++i)
+        if (progress.reached(hunter_kinds[i].level)) all.push_back(int(i));
+    return all;
+}
+
 void Interface::open_picker() {
     picker_ = {};
     for (size_t i = 0; i < hunter_kinds.size(); ++i)
@@ -94,9 +102,10 @@ void Interface::hunter_place() {
 
 void Interface::hunter_picker() {
     if (header("Choose your Hunter")) then_ = [this] { back(); };
-    if (hunter_kinds.empty()) return;
+    const std::vector<int> all = hunters_to_choose();
+    if (all.empty()) return;
     Picker& at = picker_;
-    at.hunter = std::clamp(at.hunter, 0, int(hunter_kinds.size()) - 1);
+    if (std::find(all.begin(), all.end(), at.hunter) == all.end()) at.hunter = all[0];
     const float seconds = ui_.seconds();
 
     // Turning them. Let go while moving, they coast to a stop.
@@ -132,9 +141,10 @@ void Interface::hunter_picker() {
 void Interface::hunter_list() {
     Painter& p = ui_.paint;
     Picker& at = picker_;
-    const int count = int(hunter_kinds.size());
-    const Cards cards(hunter_kinds.size());
-    const float all = cards.all(hunter_kinds.size()), height = min(kListTop + all + kListEnd, kList.h);
+    const std::vector<int> shown = hunters_to_choose();
+    const int count = int(shown.size()), now = int(std::find(shown.begin(), shown.end(), at.hunter) - shown.begin());
+    const Cards cards(shown.size());
+    const float all = cards.all(shown.size()), height = min(kListTop + all + kListEnd, kList.h);
     const Rect panel{kList.x, kList.y, kList.w, height};
     ui_.paper(panel);
     p.text("Hunters", panel.x + 20, panel.y + 16, display(24));
@@ -149,31 +159,31 @@ void Interface::hunter_list() {
         const float top = cards.top(hunter);
         return clamp(clamp(from, top + cards.height + 2 * kRoom - window.h, top), 0, most);
     };
-    if (at.waited < 0) at.list = at.list_to = showing(at.hunter, 0), at.waited = 0;
+    if (at.waited < 0) at.list = at.list_to = showing(now, 0), at.waited = 0;
     if (const float wheel = ui_.wheel(panel); wheel != 0) at.list = at.list_to = clamp(at.list - wheel, 0, most);
 
     // Left and right look at the one before or after. Up, down and Tab move between the cards.
-    int look = at.hunter;
+    int look = now;
     p.push_clip(window);
     for (int i = 0; i < count; ++i) {
         const Rect r{panel.x + 18 + float(i % cards.across) * (cards.width + cards.gap_x), panel.y + kListTop + cards.top(i) - at.list, cards.width, cards.height};
-        const WidgetId id = Ui::id("hunter", i);
+        const WidgetId id = Ui::id("hunter", shown[size_t(i)]);
         const Press press = ui_.press(id, r, true, true, true);
-        if (r.bottom() > window.y - kRoom && r.y < window.bottom() + kRoom) hunter_card(i, r.moved(0, ui_.calm ? 0 : press.raise * 0.6f), press, cards.picture);
+        if (r.bottom() > window.y - kRoom && r.y < window.bottom() + kRoom) hunter_card(shown[size_t(i)], r.moved(0, ui_.calm ? 0 : press.raise * 0.6f), press, cards.picture);
         if (ui_.wants_words(id)) {
-            const HunterKind& h = hunter_kinds[size_t(i)];
+            const HunterKind& h = hunter_kinds[size_t(shown[size_t(i)])];
             std::string more = h.line;
             add_words(more, h.about), add_words(more, h.says);
             if (!h.gloves.empty()) add_words(more, "Own gloves: " + h.gloves);
             ui_.name(id, h.name, more), ui_.value(id, (h.id == profile.hunter ? "your Hunter, " : "") + place_of(i, count));
         }
-        if (press.step) look = (at.hunter + press.step + count) % count;
-        else if (press.clicked || (ui_.focus() == id && i != at.hunter)) look = i;
+        if (press.step) look = (now + press.step + count) % count;
+        else if (press.clicked || (ui_.focus() == id && i != now)) look = i;
     }
     p.pop();
-    if (look != at.hunter) {
-        look_at(look);
-        ui_.set_focus(Ui::id("hunter", look));
+    if (look != now) {
+        look_at(shown[size_t(look)]);
+        ui_.set_focus(Ui::id("hunter", at.hunter));
         at.list_to = showing(look, at.list_to);
     }
     ui_.focus_first(Ui::id("hunter", at.hunter));

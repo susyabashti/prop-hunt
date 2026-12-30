@@ -35,8 +35,9 @@ FrameInput frame_input(const ControlState& c, bool as_prop) {
     return in;
 }
 
-PlayerCard card_of(const Profile& profile, const std::string& name) {
+PlayerCard card_of(const Profile& profile, const std::string& name, int level) {
     PlayerCard card;
+    card.level = level;
     card.name = name;
     card.loadout = profile.loadout;
     for (int s = 0; s < kWeaponSlots; ++s) {
@@ -102,7 +103,7 @@ void MatchFlow::begin(const Profile& profile, MapId map, For whom) {
     menu_.map = map;
     if (whom == For::kFriends && services_.open_online) {
         WayOnline way = services_.open_online(map, setup.team_size);
-        session_ = Session::join(card_of(profile, services_.player_name), services_.content, std::move(way.connect));
+        session_ = Session::join(card_of(profile, services_.player_name, shown_level_ = level), services_.content, std::move(way.connect));
         online_ = std::move(way.lobby);
         opening_ = map;
         return;
@@ -114,7 +115,7 @@ void MatchFlow::begin(const Profile& profile, MapId map, For whom) {
         if (services_.open) friends = services_.open(setup.team_size * 2, code);
         if (!friends) return fail("Friends cannot reach this computer. Check that it is on a network.");
     }
-    session_ = Session::host(card_of(profile, services_.player_name), setup, std::move(friends));
+    session_ = Session::host(card_of(profile, services_.player_name, shown_level_ = level), setup, std::move(friends));
     menu_.invite_code = code;
 }
 
@@ -125,7 +126,7 @@ void MatchFlow::join(const Profile& profile, const std::string& code) {
     WayOnline way = services_.reach_online ? services_.reach_online(code) : WayOnline{};
     const Session::Connect connect = way.connect ? way.connect : services_.reach ? services_.reach(code) : nullptr;
     if (!connect) return fail("That is not an invite code. Check it with your friend.");
-    session_ = Session::join(card_of(profile, services_.player_name), services_.content, connect);
+    session_ = Session::join(card_of(profile, services_.player_name, shown_level_ = level), services_.content, connect);
     online_ = std::move(way.lobby);
     menu_.finding = true;
     menu_.finding_seconds = 0;
@@ -133,6 +134,7 @@ void MatchFlow::join(const Profile& profile, const std::string& code) {
 
 void MatchFlow::update(float seconds, const ControlState& controls, const Profile& profile) {
     if (!session_) return;
+    if (level != shown_level_) session_->set_card(card_of(profile, services_.player_name, shown_level_ = level));
     const bool in_match = playing();
     session_->advance(seconds, in_match ? frame_input(controls, controls_a_prop()) : FrameInput{});
     if (session_->state() == Session::State::kOver) {
@@ -209,7 +211,7 @@ void MatchFlow::answer(const Request& r, const Profile& profile) {
             break;
         case W::kPlayAgain: again_ = r.value != 0; break;
         case W::kLoadoutChanged:
-            if (session_) session_->set_card(card_of(profile, services_.player_name));
+            if (session_) session_->set_card(card_of(profile, services_.player_name, shown_level_ = level));
             break;
         case W::kInvite:
             // A lobby with only computer players in it can become one for friends. Nobody else has to move.

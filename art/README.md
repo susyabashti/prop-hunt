@@ -13,6 +13,7 @@ to [`content/`](../content/).
 | `weapons/` | Weapons and finishes |
 | `screens/` | Menu and HUD designs |
 | `effects/` | The page that shows smoke, flashes, debris and splashes for approval |
+| `badges/` | The badges of the forty levels |
 | `logo/` | The logo and the app's icon |
 | `audio/` | Sounds and music, as the code that makes them |
 

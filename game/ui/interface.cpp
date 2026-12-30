@@ -26,6 +26,8 @@ void Interface::show(Screen screen) {
     waiting_ = Action::kCount;
     ui_.forget_focus();
     if (screen == Screen::kHunters) open_picker();
+    if (screen == Screen::kRewards) track_ = {};
+    if (screen == Screen::kBarrel) open_box();
     // It opens at the weapon that matters most. Only whoever chose a Hunter comes back to where they were.
     if (screen == Screen::kLoadout) open_loadout({.slot = leaving_ == Screen::kHunters ? slot_ : 0});
 }
@@ -173,14 +175,23 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
 
     // The game decides when a match or a lobby begins and ends. The screens follow.
     const bool was_playing = in_match_ || in_lobby_;
+    const bool begins = !was_playing && (hud.in_match || menu.in_lobby);
+    if (begins) progress.begin_match();
+    // Only a match takes the player away from an open barrel. Whatever else changes, they find it when they go back.
     if (hud.in_match != in_match_) {
         in_match_ = hud.in_match;
-        show(in_match_ ? Screen::kMatch : menu.in_lobby ? Screen::kLobby : Screen::kMain);
+        if (in_match_ || screen_ != Screen::kBarrel) show(in_match_ ? Screen::kMatch : menu.in_lobby ? Screen::kLobby : Screen::kMain);
+        else trail_.clear();
     } else if (menu.in_lobby != in_lobby_ && !in_match_) {
-        show(menu.in_lobby ? Screen::kLobby : Screen::kMain);
+        if (screen_ != Screen::kBarrel) show(menu.in_lobby ? Screen::kLobby : Screen::kMain);
+        else trail_.clear();
     }
     in_lobby_ = menu.in_lobby;
     if (up(hud) && !results_ && in_match_) show(Screen::kMatch);  // The result replaces whatever is open.
+    if (up(hud) != results_) {
+        pay_ = false;
+        if (results_ && in_match_ && screen_ == Screen::kBarrel) show(Screen::kMatch);  // The next one begins.
+    }
     stage_ = hud.stage;
     results_ = up(hud);
     if (menu.problem != problem_) {
@@ -271,6 +282,8 @@ void Interface::draw(Screen screen) {
         case Screen::kLoadout: loadout(); break;
         case Screen::kHunters: hunter_picker(); break;
         case Screen::kSettings: settings_screen(); break;
+        case Screen::kRewards: rewards(); break;
+        case Screen::kBarrel: barrel(); break;
         case Screen::kPause: pause(); break;
         case Screen::kMatch:
             if (!hud_) break;
@@ -301,6 +314,8 @@ void Interface::backdrop(Screen screen, float weight) {
             down(0, 0.2f, 0.74f, 0.62f), down(0.2f, 0.45f, 0.62f, 0.34f), down(0.45f, 1, 0.34f, 0.42f);
             break;
         case Screen::kLobby: p.veil(kInk.with(0.16f), max(9.f, least), 1.1f, 1.1f); break;
+        case Screen::kRewards:
+        case Screen::kBarrel:
         case Screen::kLoadout:
             p.veil(kNone, max(10.f, least), 1.15f);
             down(0, 0.4f, 0.5f, 0.16f), down(0.4f, 1, 0.16f, 0.5f);

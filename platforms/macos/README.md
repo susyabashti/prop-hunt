@@ -49,6 +49,7 @@ The tests that need one open it behind what is on the screen, and only `--displa
 | `--skins-check` | The same for the closer look in the Loadout: every weapon in three skins, and in the player's hands |
 | `--weapon ak-47 --finish ruby` | Puts a finished weapon in your hands, in the window or with `--screenshot`. `--gloves`, `--wear`, `--pattern` and `--hunter-is` choose the rest |
 | `--lobby-service http://127.0.0.1:8080` | In the window, friends meet through this lobby service. Without it, through the one the build was given with `-DPH_LOBBY_SERVICE=`, or on the same network if there is none |
+| `--all-skins` | In the window, lets you use every skin and Hunter, not only those you have earned. What you have earned stays as it is |
 | `--quality ultra`, `--scale 0.67`, `--motion-blur` | With `--screenshot`, `--benchmark`, `--match-pictures` or `--match-benchmark`, draws as those graphics settings do. The quality is `balanced`, `high` or `ultra`, and the scale from 0.25 to 1. The approved look, `high` at full size, is what you get without them |
 | `--every-pixel` | With `--screen`, draws the place behind the menus in full even where a screen shows it only blurred. The game draws fewer pixels there |
 | `--menus-check` | Chooses other Hunters and weapons as the menus do and checks that each of them arrives behind the menus, also after one that cannot be drawn |

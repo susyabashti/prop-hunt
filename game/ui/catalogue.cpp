@@ -286,7 +286,8 @@ int condition_of(float wear) { return wear < 0.07f ? 0 : wear < 0.15f ? 1 : wear
 
 std::span<const PictureFile> picture_files() {
     static const std::vector<PictureFile> all = [] {
-        std::vector<PictureFile> out = {{kHunterPlace, "hunter-place.jpg", 1800, 1125}, {kHunterPlaceSoft, "hunter-place-soft.jpg", 720, 450}, {kLogo, "logo.webp", 1746, 725}};
+        std::vector<PictureFile> out = {{kHunterPlace, "hunter-place.jpg", 1800, 1125}, {kHunterPlaceSoft, "hunter-place-soft.jpg", 720, 450}, {kLogo, "logo.webp", 1746, 725},
+                                        {kLevelBadges, "level-badges.webp", 2560, 1600}, {kBarrelPicture, "barrel.webp", 720, 720}};
         for (size_t i = 0; i < std::size(kPictures); ++i) out.push_back({PictureId(1 + i), kPictures[i].file, kPictures[i].width, kPictures[i].height});
         const float2 skins = kSkinCell * float2(float(1 + std::size(kFinishes)), float(weapon_table().size()));
         out.push_back({kSkinPicture, "weapon-skins.webp", skins.x, skins.y});
@@ -331,6 +332,12 @@ PictureId glove_picture(int glove, std::string_view hunter) {
     return glove < int(std::size(kGloves)) ? find_picture("pair-", kGloves[glove].id) : kNoPicture;
 }
 PictureId glove_picture_in_hand(int glove, std::string_view hunter) { return has_pictures(hunter) && glove < int(std::size(kGloves)) ? in_hand(max(glove, -1)) : kNoPicture; }
+Cutout level_badge(int level) {
+    constexpr int kAcross = 8, kDown = 5;
+    const int i = std::clamp(level, 1, kAcross * kDown) - 1;
+    const float2 at{float(i % kAcross) / kAcross, float(i / kAcross) / kDown};
+    return {kLevelBadges, {at.x, at.y, at.x + 1.f / kAcross, at.y + 1.f / kDown}, 1};
+}
 Cutout weapon_look(int weapon, int finish) {
     const float2 size = size_of(weapon_picture(weapon)), room = kSkinCell - 2 * kSkinEdge;
     const float k = min(room.x / size.x, room.y / size.y);

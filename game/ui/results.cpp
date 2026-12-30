@@ -37,7 +37,8 @@ void Interface::score_table(Rect r, const HudState& hud, Team team, bool whole_m
         const Colour c = m.you ? kInk : kPaper;
         if (m.you) p.fill({r.x + 22, y, r.w - 44, 48}, kSun, 14);
         const float dim = whole_match || (m.alive && m.connected) ? 1.f : 0.7f;
-        ui_.player_badge({r.x + 36, y + 6, 36, 36}, player_colour(m.colour), !hunters && !whole_match, 2, 11);
+        if (whole_match && m.level > 0) level_picture(m.level, around({r.x + 51, y + 24}, 48, 48));
+        else ui_.player_badge({r.x + 36, y + 6, 36, 36}, player_colour(m.colour), !hunters && !whole_match, 2, 11);
         const std::string name = m.you ? "You" : m.name;
         const TextStyle letters = display(19, c.with(dim));
         // Between the name and the first number, or the button for muting.
@@ -185,6 +186,7 @@ void Interface::match_over(const HudState& hud) {
     const bool wait = hud.results_age < 0;  // For the last catch. Until then there is only the headline.
     if (!wait) p.veil(kInk.with(0.2f), 7, 1.08f);
     else p.box({whole().x, whole().y, whole().w, whole().h * 0.4f}, {.fill = kInk.with(0.5f), .fill_low = kInk.with(0), .smooth = true});
+    if (!wait && pay_) return match_pay(hud);
     const float land = ui_.calm ? 1 : mix(1.3f, 1.f, spring_out(hud.stage_age / 0.5f));
     p.push_turn({250, 100}, 0, land);
     p.text(hud.won_match ? "You win!" : "Good game", 60, 40, headline(104, hud.won_match ? kSun : kPaper, 7.5f, 8));
@@ -218,16 +220,10 @@ void Interface::match_over(const HudState& hud) {
     score_table({60, 326, 650, 410}, hud, mine, true, kInk.with(0.88f), "Your team");
     score_table({730, 326, 650, 410}, hud, other, true, kInk.with(0.88f), "Other team");
 
-    int want = 0;
-    bool me = false;
-    for (const HudPlayer& m : hud.players) want += m.wants_rematch, me = me || (m.you && m.wants_rematch);
-    ui_.focus_first(Ui::id("again"));
-    ui_.main_action(Ui::id("again"));
-    if (ui_.button(Ui::id("to-main"), {358.9f, 787, 194.9f, 70}, "Main menu", {.text = 26})) ask(Request::What::kLeaveMatch);
-    if (ui_.button(Ui::id("again"), {573.8f, 784, 275.6f, 76}, me ? "Waiting" : "Play again", {.kind = me ? ButtonKind::kSecond : ButtonKind::kMain, .icon = me ? "check" : "play", .text = 34, .icon_size = 36})) ask(Request::What::kPlayAgain, me ? 0 : 1);
-    const std::string wanted = std::to_string(want) + " of " + std::to_string(hud.players.size()) + " want to play again";
-    p.text(wanted, 869.4f, 809.5f, Ui::on_scene(17));
-    ui_.name(Ui::id("again"), me ? "You want to play again. Waiting for the others" : "Play again", wanted);
+    const WidgetId next = Ui::id("next");
+    ui_.focus_first(next);
+    ui_.main_action(next);
+    if (ui_.button(next, {602, 784, 236, 76}, "Next", {.kind = ButtonKind::kMain, .text = 34})) then_ = [this] { show_pay(false); };
 }
 
 }  // namespace ph

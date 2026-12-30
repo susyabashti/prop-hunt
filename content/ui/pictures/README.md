@@ -27,6 +27,9 @@ does this. The portraits and gloves of the Hunters are drawn in the same way, by
 There is no picture of what lies behind the menus: the game draws a corner of the village live, with the chosen Hunter
 in it (`game/play/menu_scene.h`).
 
+`level-badges.webp` has the badges of the forty levels, eight in a row, and `barrel.webp` the barrel that skins come out of.
+[`art/badges`](../../../art/badges/) makes both.
+
 `logo.webp` is the logo on the main menu. `python make.py` in [`art/logo`](../../../art/logo/) makes it.
 
 `hunter-place.jpg` is the square behind the Hunter who is being chosen, and `hunter-place-soft.jpg` the same place out of

@@ -11,6 +11,7 @@ struct HunterKind {
     std::string model;                  // A file.
     std::string moves{};                // A file with how they move in a match. It may not be there yet.
     std::string show{};                 // A file with how they stand and greet when they are chosen. It may not be there.
+    int level = 0;                      // The player's, from which on they can be chosen. Anybody can choose the others.
     // What the menus say about them. Any of these may be empty.
     std::string line{}, about{}, says{}, gloves{};  // "Weathered lawman", a sentence, something they say, and the name of their gloves.
 };

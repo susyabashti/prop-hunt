@@ -46,8 +46,11 @@ public:
     GameAudio* audio() { return audio_.get(); }
     int lines_read() const { return voice_ ? voice_->begun() : 0; }  // How much was read aloud.
 
-    void load_settings();            // From the last time, or suited to the system's accessibility settings.
-    static Profile saved_profile();  // From the last time. Can be called before there is an interface, on any thread.
+    // From the last time, with what the player has earned. New settings suit the system's accessibility settings.
+    // `everything` lets the player use every skin and Hunter, for trying them out.
+    void load_settings(bool everything);
+    // What the player had on the last time. Can be called before there is an interface, on any thread.
+    static Profile saved_profile(const std::vector<HunterKind>& hunters, bool everything);
     void save_settings() const;
 
     void handle(const InputEvent& e);
@@ -79,6 +82,7 @@ private:
     void use_microphone();
     void vibrate(const Session* match, float seconds);
     void turn_off_voice(std::string why);
+    void save_progress() const;
     MenuState& own_menu() { return flow() ? flow_->menu() : sample_->menu(); }
 
     NSData* atlas_bytes_;
@@ -93,6 +97,7 @@ private:
     float2 pixels_;
     std::unique_ptr<SampleMatch> sample_;
     std::unique_ptr<MatchFlow> flow_;
+    Progress earned_;                          // The player's own, while the sample shows somebody else's.
     std::string computer_;
     int displays_hz_ = 60;
     bool display_is_bright_ = false, can_make_frames_ = false;
