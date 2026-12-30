@@ -143,6 +143,23 @@ change although drawing takes as long as before. The other rows for a Hunter are
   0.78 ms. That whole frame takes 6.7 ms, and over the two seconds of the scene the effects save more time than they
   take, 0.77 ms a frame. So there is room to give them 0.8 ms.
 
+**The start of the game** until the first picture of the menus:
+
+| | Before | After |
+| :--- | ---: | ---: |
+| The first launch ever, and the first after an update of macOS or the game | 3.3 s | 1.5 s |
+| Every other launch | 0.8 s | 0.7 s |
+
+- **All shaders are ready before the first picture.** Nothing is compiled during play. macOS turns them into what the chip
+  runs once and keeps that. All cores share that work now, which takes 0.7 s instead of 2.4.
+- **While a map loads behind the menus,** 5 to 12 of their pictures come late, by up to 40 ms, because loading keeps every
+  core busy. Giving the loading a lower priority halved that, but loading took 1.5 to 2 times as long, so it stays as it is.
+- `--hitch-check` measures both, and the first seconds of a match, where 0 to 2 pictures come late.
+
+**Things hidden behind walls** are drawn, and that is all right. From about 20 places on each of four maps, 40 to 57% of the
+triangles belonged to objects that nobody could see. Leaving exactly those out saved 0.05 to 0.09 ms of a 4.7 to 5.3 ms
+frame, and 0.41 ms at most, because the chip does not colour hidden pixels anyway. Finding them would cost time too.
+
 **The whole game's memory**, with a map loaded and the menus behind it, at 3456 x 2234. `--memory-check` measures it:
 
 | | In a match | At most, while another Hunter loads |

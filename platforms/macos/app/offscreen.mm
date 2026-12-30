@@ -17,6 +17,7 @@
 #import "app/hunter_pictures.h"
 #import "app/interface_host.h"
 #import "app/menu_world.h"
+#import "app/hitch_check.h"
 #import "app/memory_check.h"
 #import "app/menus_check.h"
 #import "app/settings_check.h"
@@ -526,6 +527,10 @@ bool run_offscreen(const std::vector<std::string>& args, int& code) {
     }
     if (has_option(args, "--skins-check")) {
         code = check_skins(args);
+        return true;
+    }
+    if (has_option(args, "--hitch-check")) {
+        code = check_hitches(args);
         return true;
     }
     if (has_option(args, "--memory-check")) {

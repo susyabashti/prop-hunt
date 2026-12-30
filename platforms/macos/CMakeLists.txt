@@ -85,7 +85,7 @@ add_custom_command(OUTPUT ${icon_files}
   DEPENDS AppIcon.icon/icon.json AppIcon.icon/Assets/barrel.png VERBATIM)
 set_source_files_properties(${icon_files} PROPERTIES MACOSX_PACKAGE_LOCATION Resources GENERATED TRUE)
 
-add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/chip_watch.mm app/effects_pictures.mm app/game_window.mm app/hunter_pictures.mm app/input.mm app/interface_host.mm app/match_pictures.mm app/match_world.mm app/menu_world.mm app/menus_check.mm app/memory_check.mm
+add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/chip_watch.mm app/effects_pictures.mm app/game_window.mm app/hunter_pictures.mm app/input.mm app/interface_host.mm app/match_pictures.mm app/match_world.mm app/menu_world.mm app/menus_check.mm app/hitch_check.mm app/memory_check.mm
   app/offscreen.mm app/pad_rumble.mm app/settings_check.mm audio/microphone.mm audio/sound_output.mm metal/effects_renderer.mm metal/finish_painter.mm metal/hunter_renderer.mm metal/light_file.mm metal/motion.mm metal/pictures.mm metal/renderer.mm metal/scene_images.mm
   metal/ui_renderer.mm metal/upscaling.mm ${metallib} ${UI_ATLAS} ${ui_pictures} ${form_pictures} ${icon_files})
 target_sources(FistfulOfProps PRIVATE ${hand_library})  # Empty where the chip can trace rays.

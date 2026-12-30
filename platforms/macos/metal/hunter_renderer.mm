@@ -4,6 +4,8 @@
 #include <map>
 #include <vector>
 
+#include "metal/together.h"
+
 namespace ph {
 namespace {
 
@@ -32,11 +34,10 @@ bool HunterRenderer::start(id<MTLDevice> device, NSURL* shaders, NSURL* packed, 
     NSError* e = nil;
     id<MTLLibrary> library = [device newLibraryWithURL:shaders error:&e];
     if (!library) return fail(error, @"Could not prepare the Hunters", e);
-    if (!painter_.start(device, library, &e)) return fail(error, @"Could not prepare the finishes", e);
-    bend_ = [device newComputePipelineStateWithFunction:[library newFunctionWithName:@"bend"] error:&e];
-    if (!bend_) return fail(error, @"Could not prepare the Hunters", e);
-
-    const auto pipeline = [&](NSString* vertex, NSString* fragment, bool lit) {
+    Together all;
+    all.add([=, this](NSError** why) { return painter_.start(device, library, why); });
+    all.add([=, this](NSError** why) { return (bend_ = [device newComputePipelineStateWithFunction:[library newFunctionWithName:@"bend"] error:why]) != nil; });
+    const auto pipeline = [&](id<MTLRenderPipelineState> __strong& to, NSString* vertex, NSString* fragment, bool lit) {
         MTLRenderPipelineDescriptor* d = [MTLRenderPipelineDescriptor new];
         d.label = fragment ?: vertex;
         d.vertexFunction = [library newFunctionWithName:vertex];
@@ -53,12 +54,14 @@ bool HunterRenderer::start(id<MTLDevice> device, NSURL* shaders, NSURL* packed, 
             c.sourceRGBBlendFactor = c.sourceAlphaBlendFactor = MTLBlendFactorOne;
             c.destinationRGBBlendFactor = c.destinationAlphaBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
         }
-        return [device newRenderPipelineStateWithDescriptor:d error:&e];
+        all.add([=, &to](NSError** why) { return (to = [device newRenderPipelineStateWithDescriptor:d error:why]) != nil; });
     };
-    if (!(shadow_solid_ = pipeline(@"stage_shadow_vertex", nil, false)) || !(shadow_holes_ = pipeline(@"stage_shadow_vertex", @"stage_shadow_fragment", false)) ||
-        !(solid_ = pipeline(@"stage_vertex", @"stage_fragment", true)) || !(holes_ = pipeline(@"stage_vertex", @"stage_hole_fragment", true)) ||
-        !(ground_ = pipeline(@"stage_ground_vertex", @"stage_ground_fragment", true)))
-        return fail(error, @"Could not prepare the Hunters", e);
+    pipeline(shadow_solid_, @"stage_shadow_vertex", nil, false);
+    pipeline(shadow_holes_, @"stage_shadow_vertex", @"stage_shadow_fragment", false);
+    pipeline(solid_, @"stage_vertex", @"stage_fragment", true);
+    pipeline(holes_, @"stage_vertex", @"stage_hole_fragment", true);
+    pipeline(ground_, @"stage_ground_vertex", @"stage_ground_fragment", true);
+    if (!all.run(&e)) return fail(error, @"Could not prepare the Hunters", e);
 
     const auto depth = [&](MTLCompareFunction compare, bool writes) {
         MTLDepthStencilDescriptor* d = [MTLDepthStencilDescriptor new];

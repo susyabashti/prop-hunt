@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "metal/together.h"
+
 namespace ph {
 namespace {
 
@@ -43,28 +45,28 @@ bool EffectsRenderer::start(id<MTLDevice> device, id<MTLLibrary> library, id<MTL
     c.blendingEnabled = YES;
     c.sourceRGBBlendFactor = c.sourceAlphaBlendFactor = MTLBlendFactorOne;
     c.destinationRGBBlendFactor = c.destinationAlphaBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
-    const auto pipeline = [&](NSString* label, id<MTLFunction> vertex, id<MTLFunction> fragment) -> id<MTLRenderPipelineState> {
-        if (!vertex || !fragment) return nil;
-        d.label = label;
-        d.vertexFunction = vertex;
-        d.fragmentFunction = fragment;
-        return [device newRenderPipelineStateWithDescriptor:d error:e];
+    Together all;
+    const auto pipeline = [&](id<MTLRenderPipelineState> __strong& to, NSString* label, id<MTLFunction> vertex, id<MTLFunction> fragment) {
+        MTLRenderPipelineDescriptor* own = [d copy];  // As it is now. The next ones change it.
+        own.label = label;
+        own.vertexFunction = vertex;
+        own.fragmentFunction = fragment;
+        all.add([=, &to](NSError** why) { return vertex && fragment && (to = [device newRenderPipelineStateWithDescriptor:own error:why]) != nil; });
     };
-    flat_ = pipeline(@"Ripples and marks", function(@"sprite_vertex", 0), function(@"sprite_fragment", 0));
-    if (flat_) sharp_ = pipeline(@"Sparkles and flames", function(@"sprite_vertex", 2), function(@"sprite_fragment", 2));
+    pipeline(flat_, @"Ripples and marks", function(@"sprite_vertex", 0), function(@"sprite_fragment", 0));
+    pipeline(sharp_, @"Sparkles and flames", function(@"sprite_vertex", 2), function(@"sprite_fragment", 2));
     id<MTLFunction> over = [library newFunctionWithName:@"smoke_over_vertex"];
-    if (sharp_) over_ = pipeline(@"Smoke over the picture", over, function(@"smoke_over_fragment", 1));
+    pipeline(over_, @"Smoke over the picture", over, function(@"smoke_over_fragment", 1));
     c.blendingEnabled = NO;
-    if (over_) wall_ = pipeline(@"Smoke that hides everything", over, function(@"smoke_over_fragment", 1, true));
-    if (!wall_) return false;
+    pipeline(wall_, @"Smoke that hides everything", over, function(@"smoke_over_fragment", 1, true));
 
     // The shader reads what is there and blends by itself.
     d.depthAttachmentPixelFormat = MTLPixelFormatInvalid;
     d.rasterSampleCount = 1;
     for (NSUInteger i = 0; i < 3; ++i) d.colorAttachments[i].pixelFormat = kSmokeFormats[i];
-    start_ = pipeline(@"Scene behind the smoke", [library newFunctionWithName:@"smoke_start_vertex"], [library newFunctionWithName:@"smoke_start_fragment"]);
-    if (start_) smoke_ = pipeline(@"Smoke", function(@"sprite_vertex", 1), function(@"smoke_fragment", 1));
-    if (!smoke_) return false;
+    pipeline(start_, @"Scene behind the smoke", [library newFunctionWithName:@"smoke_start_vertex"], [library newFunctionWithName:@"smoke_start_fragment"]);
+    pipeline(smoke_, @"Smoke", function(@"sprite_vertex", 1), function(@"smoke_fragment", 1));
+    if (!all.run(e)) return false;
 
     const std::vector<uint8_t> picture = make_billow_picture();
     MTLTextureDescriptor* t = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:kBillowSize height:kBillowSize mipmapped:YES];
