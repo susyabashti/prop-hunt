@@ -1,0 +1,309 @@
+{
+ "map": "lido",
+ "props": [
+  {
+   "id": "ice-cream-cart",
+   "name": "Ice cream cart",
+   "tier": 1,
+   "hp": 180,
+   "model": "ice-cream-cart.glb",
+   "sizeMetres": {
+    "width": 1.502,
+    "depth": 0.88,
+    "height": 1.701
+   },
+   "collision": "box",
+   "sound": "wood",
+   "triangles": 11820,
+   "textureSize": 2048
+  },
+  {
+   "id": "wicker-beach-chair",
+   "name": "Hooded beach chair",
+   "tier": 1,
+   "hp": 170,
+   "model": "wicker-beach-chair.glb",
+   "sizeMetres": {
+    "width": 1.23,
+    "depth": 0.93,
+    "height": 1.56
+   },
+   "collision": "box",
+   "sound": "wood",
+   "triangles": 9948,
+   "textureSize": 2048
+  },
+  {
+   "id": "jukebox",
+   "name": "Jukebox",
+   "tier": 1,
+   "hp": 190,
+   "model": "jukebox.glb",
+   "sizeMetres": {
+    "width": 1.02,
+    "depth": 0.694,
+    "height": 1.54
+   },
+   "collision": "box",
+   "sound": "wood",
+   "triangles": 6968,
+   "textureSize": 2048
+  },
+  {
+   "id": "surfboard",
+   "name": "Surfboard in the sand",
+   "tier": 1,
+   "hp": 155,
+   "model": "surfboard.glb",
+   "sizeMetres": {
+    "width": 0.73,
+    "depth": 0.73,
+    "height": 1.869
+   },
+   "collision": "box",
+   "sound": "wood",
+   "triangles": 7488,
+   "textureSize": 2048
+  },
+  {
+   "id": "popcorn-machine",
+   "name": "Popcorn machine",
+   "tier": 1,
+   "hp": 175,
+   "model": "popcorn-machine.glb",
+   "sizeMetres": {
+    "width": 0.8,
+    "depth": 0.68,
+    "height": 1.775
+   },
+   "collision": "box",
+   "sound": "metal",
+   "triangles": 11826,
+   "textureSize": 2048
+  },
+  {
+   "id": "potted-palm",
+   "name": "Potted palm",
+   "tier": 1,
+   "hp": 160,
+   "model": "potted-palm.glb",
+   "sizeMetres": {
+    "width": 1.155,
+    "depth": 1.089,
+    "height": 1.112
+   },
+   "collision": "cylinder",
+   "sound": "ceramic",
+   "triangles": 11820,
+   "textureSize": 2048
+  },
+  {
+   "id": "sandcastle",
+   "name": "Sandcastle",
+   "tier": 2,
+   "hp": 105,
+   "model": "sandcastle.glb",
+   "sizeMetres": {
+    "width": 0.957,
+    "depth": 0.95,
+    "height": 0.74
+   },
+   "collision": "box",
+   "sound": "stone",
+   "triangles": 7880,
+   "textureSize": 1024
+  },
+  {
+   "id": "picnic-basket",
+   "name": "Picnic basket",
+   "tier": 2,
+   "hp": 110,
+   "model": "picnic-basket.glb",
+   "sizeMetres": {
+    "width": 0.829,
+    "depth": 0.591,
+    "height": 0.722
+   },
+   "collision": "box",
+   "sound": "wood",
+   "triangles": 7880,
+   "textureSize": 1024
+  },
+  {
+   "id": "gramophone",
+   "name": "Wind-up gramophone",
+   "tier": 2,
+   "hp": 115,
+   "model": "gramophone.glb",
+   "sizeMetres": {
+    "width": 0.709,
+    "depth": 0.692,
+    "height": 1.04
+   },
+   "collision": "box",
+   "sound": "wood",
+   "triangles": 4920,
+   "textureSize": 1024
+  },
+  {
+   "id": "cool-box",
+   "name": "Cool box",
+   "tier": 2,
+   "hp": 120,
+   "model": "cool-box.glb",
+   "sizeMetres": {
+    "width": 0.856,
+    "depth": 0.505,
+    "height": 0.535
+   },
+   "collision": "box",
+   "sound": "metal",
+   "triangles": 2708,
+   "textureSize": 1024
+  },
+  {
+   "id": "table-fan",
+   "name": "Electric fan",
+   "tier": 2,
+   "hp": 100,
+   "model": "table-fan.glb",
+   "sizeMetres": {
+    "width": 0.566,
+    "depth": 0.402,
+    "height": 0.706
+   },
+   "collision": "box",
+   "sound": "metal",
+   "triangles": 7880,
+   "textureSize": 1024
+  },
+  {
+   "id": "megaphone",
+   "name": "Lifeguard's megaphone",
+   "tier": 2,
+   "hp": 100,
+   "model": "megaphone.glb",
+   "sizeMetres": {
+    "width": 0.548,
+    "depth": 0.564,
+    "height": 0.699
+   },
+   "collision": "cylinder",
+   "sound": "metal",
+   "triangles": 7880,
+   "textureSize": 1024
+  },
+  {
+   "id": "sand-bucket",
+   "name": "Bucket and spade",
+   "tier": 3,
+   "hp": 60,
+   "model": "sand-bucket.glb",
+   "sizeMetres": {
+    "width": 0.332,
+    "depth": 0.311,
+    "height": 0.453
+   },
+   "collision": "box",
+   "sound": "metal",
+   "triangles": 3396,
+   "textureSize": 1024
+  },
+  {
+   "id": "beach-sandals",
+   "name": "Beach sandals",
+   "tier": 3,
+   "hp": 55,
+   "model": "beach-sandals.glb",
+   "sizeMetres": {
+    "width": 0.315,
+    "depth": 0.353,
+    "height": 0.128
+   },
+   "collision": "box",
+   "sound": "fabric",
+   "triangles": 3504,
+   "textureSize": 1024
+  },
+  {
+   "id": "pinwheel",
+   "name": "Paper pinwheel",
+   "tier": 3,
+   "hp": 50,
+   "model": "pinwheel.glb",
+   "sizeMetres": {
+    "width": 0.328,
+    "depth": 0.2,
+    "height": 0.549
+   },
+   "collision": "box",
+   "sound": "wood",
+   "triangles": 4924,
+   "textureSize": 1024
+  },
+  {
+   "id": "sundae",
+   "name": "Ice cream sundae",
+   "tier": 3,
+   "hp": 50,
+   "model": "sundae.glb",
+   "sizeMetres": {
+    "width": 0.198,
+    "depth": 0.197,
+    "height": 0.434
+   },
+   "collision": "cylinder",
+   "sound": "glass",
+   "triangles": 4924,
+   "textureSize": 1024
+  },
+  {
+   "id": "box-camera",
+   "name": "Box camera",
+   "tier": 3,
+   "hp": 70,
+   "model": "box-camera.glb",
+   "sizeMetres": {
+    "width": 0.392,
+    "depth": 0.248,
+    "height": 0.231
+   },
+   "collision": "box",
+   "sound": "metal",
+   "triangles": 4896,
+   "textureSize": 1024
+  },
+  {
+   "id": "lemonade",
+   "name": "Glass of lemonade",
+   "tier": 3,
+   "hp": 50,
+   "model": "lemonade.glb",
+   "sizeMetres": {
+    "width": 0.206,
+    "depth": 0.16,
+    "height": 0.437
+   },
+   "collision": "cylinder",
+   "sound": "glass",
+   "triangles": 4364,
+   "textureSize": 1024
+  },
+  {
+   "id": "sun-cream",
+   "name": "Bottle of sun cream",
+   "tier": 3,
+   "hp": 55,
+   "model": "sun-cream.glb",
+   "sizeMetres": {
+    "width": 0.17,
+    "depth": 0.098,
+    "height": 0.31
+   },
+   "collision": "box",
+   "sound": "rubber",
+   "triangles": 3180,
+   "textureSize": 1024
+  }
+ ]
+}
