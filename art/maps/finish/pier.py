@@ -171,7 +171,7 @@ def wishes(o, sign, outside):
         return dict(draw=lambda k, w, h, t, *_: casement(k, w, h, t, colour if outside else None, side))
     wall = {"Fish market": "plaster:blue", "Net loft": "plaster:blue", "Harbor office": "plaster:cream", "Lamp tower": "plaster:cream"}.get(area)
     if wall and outside and o["across"] < 12:
-        return dict(wall=wall, draw=lambda k, w, h, t, front, back: P.arch(k, w, h, t, wall, .5 if kind == "arch" else .24, True, front, back, "plaster:tan"))
+        return dict(wall=wall, draw=lambda k, w, h, t, front, back: P.arch(k, w, h, t, wall, .5 if kind == "arch" else .24, True, front, back, "plaster:tan", .010))  # The boards along the walls go round the corner, over the stones.
     return dict(draw=lambda k, w, h, t, *_: frame(k, w, h, t))
 
 

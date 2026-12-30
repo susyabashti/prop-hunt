@@ -156,7 +156,7 @@ class Finish:
                     edge[1:-1] += k.r.uniform(-.16, .16, n - 1)
                     for a, b in zip(edge, edge[1:]):
                         k.block((b - a - .008 + (.024 if n == 1 else 0), .24, deep + .055), ((a + b) / 2, -.12 + k.r.uniform(-.003, .003), .0075), "stone", .020, skip="-z-y", wonk=.012, grain="x")
-                    k.block((wide - .012, .22, deep), (0, -.13, 0), "mossy", .003, skip="-y")  # Something dark behind the joints.
+                    k.block((wide - .012, .22, deep - .012), (0, -.13, 0), "mossy", .003, skip="-y")  # Something dark behind the joints.
 
     def rails(self):
         k = self.maker("rails")

@@ -97,7 +97,7 @@ def great_window(k, w, h, t, front, back):
     P.voussoirs(k, w, h - r, r - .001, t, -t / 2, mat="oak", n=21, broad=.30, proud=.08)
     for s in (-1, 1):
         k.block((.32, h - r, t + .16), (s * (w / 2 + .14), (h - r) / 2, -t / 2), "oak", .03, wonk=.01, grain="y")
-    k.block((w + .9, .14, .62), (0, -.07, -t - .06), "oak", .035, grain="x")
+    k.block((w + .9, .14, .62), (0, -.064, -t - .06), "oak", .035, grain="x")
     z = -t / 2
     head = lambda x: h - r + math.sqrt(max(0, r * r - x * x))
     for x in np.linspace(-r, r, 7)[1:-1]:
@@ -800,7 +800,7 @@ def coal(k, w, h, d, s):
 
 def pendulum_case(k, w, h, d, s):
     """The case of the great clock, with its pendulum behind glass."""
-    k.block((w - .06, h, d - .06), (0, h / 2, 0), "hewn", .02, skip="-y", grain="y")
+    k.block((w - .06, h - .012, d - .06), (0, h / 2 - .006, 0), "hewn", .02, skip="-y", grain="y")
     k.block((w, .18, d), (0, .09, 0), "oak", .02, skip="-y", grain="x")
     k.block((w + .04, .16, d + .04), (0, h - .08, 0), "oak", .03, grain="x")
     for i, a in sides(k, w, d):
