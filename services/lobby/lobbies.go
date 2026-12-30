@@ -171,8 +171,8 @@ func (ls *lobbies) watch(l *lobby, port uint16) {
 	ls.mu.Unlock()
 	l.match.stop()
 	<-l.match.done()
-	ls.release(port, l.opener)
 	ls.logf("closed the lobby on port %d, %d open", port, count)
+	ls.release(port, l.opener) // Last, because finish waits for it.
 }
 
 // find looks up a code as somebody typed it.
