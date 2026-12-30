@@ -639,7 +639,7 @@ def dressing(f):
         k = mk("parasol", (x, z))
         with k.placed((x, y, z)):
             k.lathe([(.24, 0), (.24, .06), (.10, .10), (.05, .12)], "stonework", sides=16)
-            parasol(k, 1.35, 2.25, mats, 5)
+            parasol(k, 1.35 if x < 0 else 1.18, 2.25, mats, 5)             # The two on the tea terrace stand close together.
     # Flags from the great letters to the beach, on two white masts that stand in the sand.
     k = f.maker("masts")
     for x in (-8.9, 7.9):
@@ -682,13 +682,13 @@ def dressing(f):
             for c0, c1 in (((N, -8), (9, SHORE)) if at == W and axis == 0 else ((N, -7), (8, SHORE)) if axis == 0 else ((W, -12), (12, E))):
                 m, l = (c0 + c1) / 2, c1 - c0
                 k.block((deep, high, l) if axis == 0 else (l, high, deep), (at + sign * deep / 2, y, m) if axis == 0 else (m, y, at + sign * deep / 2), mat, .025, skip=("-" if sign > 0 else "+") + "xyz"[axis], grain="z" if axis == 0 else "x")
-    # A line of floats that says how far out one may swim.
+    # A line of floats that says how far out one may swim. The `far` colours are not solid, so nobody stands on it.
     k = f.maker("floats")
     x = np.linspace(-19.5, 19.5, 40)
-    k.tube(np.stack([x, 0 * x + SEA - .02, 22.4 + .10 * np.sin(x)], 1), .014, "rope", 5)
+    k.tube(np.stack([x, 0 * x + SEA - .02, 22.4 + .10 * np.sin(x)], 1), .014, "far:deckwood", 5)
     for i, u in enumerate(x):
         if abs(u + 12.6) > 1.3:
-            k.lathe([(0, -.13), (.07, -.10), (.10, 0), (.07, .10), (0, .13)], "enamel:coral" if i % 2 else "enamel:cream", (u, SEA, 22.4 + .10 * math.sin(u)), 9, rot_z(90))
+            k.lathe([(0, -.13), (.07, -.10), (.10, 0), (.07, .10), (0, .13)], "far:coral" if i % 2 else "far:white", (u, SEA, 22.4 + .10 * math.sin(u)), 9, rot_z(90))
     rooms(f)
 
 

@@ -409,7 +409,7 @@ float4 fill_part(PictureId picture, float2 room) {
 const char* form_name(int form) { return form >= 0 && form < int(form_infos().size()) ? form_infos()[size_t(form)].name : "Prop"; }
 const char* form_with_article(int form) { return form >= 0 && form < int(form_infos().size()) ? form_infos()[size_t(form)].sentence : "a Prop"; }
 const char* map_about(MapId map) {
-    static const char* const words[kMapCount] = {"Rooftops, awnings and a fountain to circle", "A sunlit attic full of gears and toys", "Creaky piers over open water", "A kitchen as large as a town, for the very small", "A gold rush town with cellars, roofs and a mine", "Two rival clubs, one deep pool and a slide to get away", "A crashed airliner across a frozen river, with ice caves below", "A sunny seaside pool, drained for cleaning, with a beach beside it"};
+    static const char* const words[kMapCount] = {"Rooftops, awnings and a fountain to circle", "A sunlit attic full of gears and toys", "Creaky piers over open water", "A kitchen as large as a town, for the very small", "A gold rush town with cellars, roofs and a mine", "Two rival clubs, one deep pool and a slide to get away", "A crashed airliner across a frozen river, with ice caves below", "A drained seaside pool with a slide and a beach"};
     return words[int(map)];
 }
 
