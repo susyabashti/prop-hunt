@@ -4,7 +4,7 @@
   "about": "An open-air swimming pool by the sea, emptied for cleaning, with a mint side for bathers, a coral side for guests, a beach, sun decks and cellars",
   "place": "the lido",
   "heading": "Coral Lido",
-  "intro": "Map 8 in its finished look, a second pool map of our own. A pool from the 1930s by the sea, emptied for cleaning. Mint is for the bathers, coral is for the guests, and the beach is for everyone.",
+  "intro": "Map 8 in its finished look: a pool from the 1930s by the sea, emptied for cleaning.",
   "gameLead": "Drawn by the real game, with its own light, shadows and sea.",
   "shotsLead": "Every room once, also from the real game. We drew every sign, poster and tiled picture ourselves.",
   "lookAlt": "The empty stepped pool in blue mosaic, a mint house on the left, a coral house with a yellow slide on the right, and large letters that say Coral Lido on the roof between them",
@@ -158,7 +158,7 @@
     0,
     7.6
    ],
-   "yaw": -0.74,
+   "yaw": -0.56,
    "pitch": -0.05
   },
   {
