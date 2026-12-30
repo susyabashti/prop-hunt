@@ -30,6 +30,8 @@ Intel Mac and once on Apple silicon. It takes about 10 minutes.
 - **"Cancelled" on Apple silicon is not a failure of your code.** GitHub is short of those machines and drops
   a job that found none within 15 minutes. Re-run it if you changed how the Mac app draws or behaves. Otherwise a
   pass on Intel is enough.
+- Changes to the lobby service or the shared code also run `.github/workflows/lobby.yml` on Linux: the service, the real
+  match server and four players with the game's own code.
 - If a pull request shows no check, merge `main` into its branch.
 - Use only GitHub's standard machines. Labels that end in `-large` or `-xlarge` cost money.
 
