@@ -156,6 +156,10 @@ change although drawing takes as long as before. The other rows for a Hunter are
   core busy. Giving the loading a lower priority halved that, but loading took 1.5 to 2 times as long, so it stays as it is.
 - `--hitch-check` measures both, and the first seconds of a match, where 0 to 2 pictures come late.
 
+**Things hidden behind walls** are drawn, and that is all right. From about 20 places on each of four maps, 40 to 57% of the
+triangles belonged to objects that nobody could see. Leaving exactly those out saved 0.05 to 0.09 ms of a 4.7 to 5.3 ms
+frame, and 0.41 ms at most, because the chip does not colour hidden pixels anyway. Finding them would cost time too.
+
 **The whole game's memory**, with a map loaded and the menus behind it, at 3456 x 2234. `--memory-check` measures it:
 
 | | In a match | At most, while another Hunter loads |
