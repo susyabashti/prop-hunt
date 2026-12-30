@@ -67,8 +67,8 @@ void Interface::xp_bar(Rect r, float part, float line, Colour behind) {
 }
 
 void Interface::rarity_glow(Rarity r, float2 at, float strength) {
-    constexpr int kSteps = 28;                    // One on top of the other, so that it is brightest behind them.
-    const Colour light = mix(colour_of(r), kPaper, 0.25f).with(0.032f * strength);
+    constexpr int kSteps = 64;                    // One on top of the other, so that it is brightest behind them.
+    const Colour light = mix(colour_of(r), kPaper, 0.25f).with(0.014f * strength);
     for (int i = 1; i <= kSteps; ++i) {
         const float wide = 760 * float(i) / kSteps;
         ui_.paint.box(around(at, wide, wide * 1.12f), {.fill = light, .radius = wide * 0.5f, .smooth = true});
