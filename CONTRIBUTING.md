@@ -18,8 +18,15 @@ contributions from outside.
 
 ## Checks on pull requests
 
-GitHub builds the Mac app and runs the tests on every pull request (`.github/workflows/mac.yml`), once on an
-Intel Mac and once on Apple silicon. It takes about 10 minutes.
+The Mac app is built and tested on every pull request (`.github/workflows/mac.yml`).
+
+**While the repository is private**, the owner's own Mac does this, one run at a time. Its graphics chip traces rays,
+so the light is the real one. GitHub's Macs would cost money for each minute. [`tools/mac-runner.sh`](tools/mac-runner.sh)
+sets the Mac up, and it has to be awake and logged in. Never let it take work while the repository is public: anybody
+could then run code on it with a pull request. A run keeps its pictures only if it was started by hand, for one day.
+
+**While the repository is public**, GitHub's machines do it, once on an Intel Mac and once on Apple silicon, in about 10
+minutes. The rest of this list is about them:
 
 - **The Apple silicon machine draws the game**, runs every test and keeps [pictures](#pictures-from-github). Its
   virtual graphics chip cannot trace rays, so ordinary shaders do that work, with fewer rays. The light is a
@@ -40,9 +47,9 @@ Intel Mac and once on Apple silicon. It takes about 10 minutes.
 
 ### Pictures from GitHub
 
-Every run keeps pictures of the maps, the screens, the effects and a round from both sides for two weeks, as
-`pictures` under Artifacts on the page of the run. To see your own work instead, start a run on your branch and
-say what to draw. Each line is a name and options for `--screenshot`, which `platforms/macos/README.md` lists.
+Runs draw the maps, the screens, the effects and a round from both sides, and keep them as `pictures` under Artifacts
+on the page of the run: for two weeks while the repository is public, otherwise as described above. To see your own
+work instead, start a run on your branch and say what to draw. Each line is a name and options for `--screenshot`, which `platforms/macos/README.md` lists.
 Options that start with `--side hunter` or `--side prop` are for `--match-pictures` and give a folder with a whole
 round. Options that start with `--moves` are for `--match-film` and give the pictures of a short film, which
 `ffmpeg -framerate 30 -pattern_type glob -i '*.jpg' -pix_fmt yuv420p film.mp4` puts together:
@@ -71,7 +78,6 @@ gh api repos/susyabashti/prop-hunt/actions/artifacts/ID/zip > pictures.zip
 - Names are lowercase with hyphens: `wine-barrel.glb`, not `WineBarrel_FINAL2.glb`.
 - Large files do not go through Git LFS yet. Keep every file under 50 MB, and do not commit
   renders or exports that a script in the repo can recreate.
-- This repository is public. Never commit keys, tokens, personal data, or art, fonts and sounds
-  we do not have the right to publish.
+- Never commit keys, tokens, personal data, or art, fonts and sounds we do not have the right to publish.
 - Whatever we ship that others made has an entry in `content/licences/licences.json`, with the text of its licence
   beside it unless it is in the public domain. The app shows this list.

@@ -2,6 +2,8 @@
 
 Scripts that build, convert, check and measure. Each one explains itself with `--help`.
 
+`mac-runner.sh` lets a Mac do the checks of pull requests while the repository is private.
+
 `pictures.sh` draws pictures of the game without a window: the usual ones, or a list of your own.
 
 `frame_cost.cpp` plays a whole match without drawing it and times the processor's work in every frame. It lists the

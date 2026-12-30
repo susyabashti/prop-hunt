@@ -24,11 +24,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Standard machines, free for public repositories. Labels that end in -large or -xlarge cost money.
-        # The game is for Apple silicon, but GitHub is often out of those machines and then cancels the job.
-        include:
-          - {name: Apple silicon, machine: xcode-27, chip: arm64}
-          - {name: Intel, machine: macos-26-intel, chip: x86_64}
+        # While the repository is private, the owner's own Mac does this, because GitHub's Macs then cost money for
+        # each minute. tools/mac-runner.sh sets that Mac up. It must never take work while the repository is public:
+        # anybody could then run code on it with a pull request.
+        #
+        # While the repository is public, GitHub's standard machines are free. Labels that end in -large or -xlarge
+        # cost money. GitHub is often out of Apple silicon and then cancels that job, so an Intel Mac checks too.
+        include: >-
+          ${{ fromJSON(github.event.repository.private
+          && '[{"name": "Own Mac", "machine": ["self-hosted", "macOS", "ARM64", "prop-hunt"], "chip": "arm64", "rays": "ON"}]'
+          || '[{"name": "Apple silicon", "machine": "xcode-27", "chip": "arm64", "rays": "OFF"},
+          {"name": "Intel", "machine": "macos-26-intel", "chip": "x86_64", "rays": "OFF"}]') }}
     runs-on: ${{ matrix.machine }}
     timeout-minutes: 45
     steps:
@@ -40,7 +46,7 @@ jobs:
         run: xcodebuild -version && (xcrun metal --version || xcodebuild -downloadComponent MetalToolchain)
 
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DPH_RAY_TRACING=OFF -DCMAKE_OSX_ARCHITECTURES=${{ matrix.chip }}
+        run: cmake -S . -B build -G Ninja -DPH_RAY_TRACING=${{ matrix.rays }} -DCMAKE_OSX_ARCHITECTURES=${{ matrix.chip }}
 
       - name: Build
         id: build
@@ -55,13 +61,17 @@ jobs:
           LIST: ${{ inputs.pictures }}
         run: if [ -n "$LIST" ]; then tools/pictures.sh build/pictures - <<< "$LIST"; else tools/pictures.sh build/pictures; fi
 
+      # A private repository has room for only 500 MB of these, and the usual ones are 300 MB. So they are then kept
+      # only when somebody started the run by hand to get them.
       - name: Keep the pictures
-        if: ${{ !cancelled() && steps.build.outcome == 'success' && matrix.chip == 'arm64' }}
+        if: >-
+          ${{ !cancelled() && steps.build.outcome == 'success' && matrix.chip == 'arm64'
+          && (!github.event.repository.private || github.event_name == 'workflow_dispatch') }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: pictures
           path: build/pictures
-          retention-days: 14
+          retention-days: ${{ github.event.repository.private && 1 || 14 }}
 
       - name: Say what was not tested
         if: ${{ !cancelled() && matrix.chip == 'x86_64' }}
