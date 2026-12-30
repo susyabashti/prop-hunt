@@ -73,9 +73,9 @@ over budget quietly.
 
 ## Where we stand
 
-At 3456 x 2234 on the M3 Max, 26 to 29 December 2026. Everything meets the target, in its slowest frames too. The limit
-is 8.3 ms. The places in the kitchen were measured on battery and everything else on mains power. Two places were
-measured both ways and took the same time.
+At 3456 x 2234 on the M3 Max, 26 to 30 December 2026. Everything meets the target, in its slowest frames too. The limit
+is 8.3 ms. Some were measured on battery and most on mains power. Two places and a whole match were measured both ways
+and took the same time.
 
 | Finished maps, with cloth moving in the wind | Typical frame | Slowest 1 in 100 |
 | :--- | ---: | ---: |
@@ -94,16 +94,24 @@ Memory on the GPU is 675 to 886 MB. The [older measurement](measurements/2026-12
 
 | Whole matches, with effects, HUD and moving cloth | Average frame | Slowest 1 in 100 |
 | :--- | ---: | ---: |
-| Kitchen, as a Prop | 6.0 ms | 8.0 ms |
+| Kitchen, as a Prop | 5.4 ms | 6.4 ms |
 | Kitchen, as a Hunter | 3.9 ms | 6.0 ms |
-| Workshop, as a Prop | 6.6 ms | 7.8 ms |
+| Workshop, as a Prop | 6.7 ms | 8.1 ms |
 | Workshop, as a Hunter | 3.9 ms | 6.4 ms |
-| Harbor, as a Prop | 5.9 ms | 7.2 ms |
+| Harbor, as a Prop | 6.1 ms | 7.5 ms |
 | Harbor, as a Hunter | 4.2 ms | 6.5 ms |
-| Village, as a Prop | 5.5 ms | 7.6 ms |
-| Village, as a Hunter | 4.1 ms | 6.3 ms |
-| Redrock Gulch, as a Prop | 5.4 ms | 6.5 ms |
+| Village, as a Prop | 5.5 ms | 7.3 ms |
+| Village, as a Hunter | 4.1 ms | 6.4 ms |
+| Redrock Gulch, as a Prop | 5.3 ms | 7.5 ms |
 | Redrock Gulch, as a Hunter | 3.8 ms | 6.3 ms |
+| Rivals' Baths, as a Prop | 5.9 ms | 7.0 ms |
+| Rivals' Baths, as a Hunter | 4.8 ms | 7.5 ms |
+| Frozen Layover, as a Prop | 5.2 ms | 8.3 ms |
+| Frozen Layover, as a Hunter | 4.2 ms | 6.8 ms |
+
+All seven maps as a Prop, and the village, the baths and Frozen Layover as a Hunter, were measured on 30 December, after
+the maps' solid shapes had changed. The players in the measured match walk other ways since then, so a number can
+change although drawing takes as long as before. The other rows for a Hunter are from the days before.
 
 - **See-through things are the slowest moments of a Prop.** When you look around, whatever comes between the camera and
   you turns see-through, and a barrel or a jar right in front of the camera fills the picture. Often there are several
@@ -114,7 +122,10 @@ Memory on the GPU is 675 to 886 MB. The [older measurement](measurements/2026-12
   1.05 million triangles, and the harbor's quay draws 1.26 million.
 - **Heat does not slow it down.** 40 matches as a Prop, back to back for 30 minutes, ended as fast as they began, and
   macOS reported normal heat all the time. No frame took over 20 ms. A long session on battery is not tested.
-- **The kitchen and the workshop have the least room as a Prop:** 0.2 to 0.5 ms in their slowest 1 in 100 frames.
+- **Frozen Layover and the workshop have the least room as a Prop:** under 0.1 and 0.2 ms in their slowest 1 in 100
+  frames. In both the sun's shadows take 3 ms or more then, instead of 0.4 to 0.7, because several shadow maps are drawn
+  again at once. In the workshop that is while the time of day changes. On Frozen Layover it is one second of the hunt,
+  probably a fast turn of the camera.
 - **Frames of 60 ms or more came from another program.** Every run with one overlapped with it, and none of the others
   did. `--match-benchmark` lists slow frames and who else used the graphics chip.
 - **Cloth that moves costs 0.1 to 0.2 ms**, because it is drawn into the sun's shadows every frame.
