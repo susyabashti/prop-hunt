@@ -1,5 +1,5 @@
 // Walks through a finished map and prints what it found. Fails if a player could get stuck in it or out of it.
-// Usage: map_check village|workshop|harbor|kitchen|gulch|baths|layover [content folder] [--walks 20]
+// Usage: map_check village|workshop|harbor|kitchen|gulch|baths|layover|lido [content folder] [--walks 20]
 // Props wander at random to find places out of sight. `--walks` tries more ways than the test does, about 10 seconds each.
 #include <algorithm>
 #include <cmath>
@@ -208,7 +208,7 @@ void rounds_have_enough_to_hide_among(const Map& map) {
 int main(int argc, char** argv) {
     int id = 0;
     while (id < kMapCount && (argc < 2 || std::string(argv[1]) != map_folder(MapId(id)))) ++id;
-    if (id == kMapCount) return fprintf(stderr, "Usage: map_check village|workshop|harbor|kitchen|gulch|baths|layover [content folder] [--walks 20]\n"), 1;
+    if (id == kMapCount) return fprintf(stderr, "Usage: map_check village|workshop|harbor|kitchen|gulch|baths|layover|lido [content folder] [--walks 20]\n"), 1;
     MapFile file;
     std::string error;
     if (!load_map(argc > 2 ? argv[2] : "content", MapId(id), file, error)) return fprintf(stderr, "%s\n", error.c_str()), 1;
