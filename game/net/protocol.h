@@ -4,16 +4,17 @@
 #include "net/outfit.h"
 #include "net/replay.h"
 #include "net/view.h"
+#include "sim/deeds.h"
 
 namespace ph {
 
-constexpr uint32_t kProtocol = 15;      // Raise whenever a message changes.
+constexpr uint32_t kProtocol = 16;      // Raise whenever a message changes.
 constexpr int kInputsPerMessage = 6;    // Each is sent this often, so a few lost messages do no harm.
 constexpr int kViewsKept = 64;
 constexpr size_t kLargestTalk = 200;    // Bytes of sound in one message. Usually about 60.
 constexpr int kNewObjects = 44;         // The most objects in one update. Keeps it in one network packet.
 
-enum class FromServer : uint8_t { kWelcome, kRefused, kRoster, kEvents, kUpdate, kKit, kTalk, kReplay };
+enum class FromServer : uint8_t { kWelcome, kRefused, kRoster, kEvents, kUpdate, kKit, kTalk, kReplay, kDeeds };
 enum class FromPlayer : uint8_t { kHello, kWish, kInputs, kGoodbye, kTalk };
 
 struct Hello {
@@ -22,6 +23,7 @@ struct Hello {
     uint64_t token = 0;                 // From an earlier welcome, to come back after a dropped connection.
     Loadout loadout;
     Outfit outfit;
+    uint8_t level = 0;                  // For the badge beside their name. Nothing depends on it, so nobody checks it.
 };
 
 // What the player wants, other than moving.
@@ -30,6 +32,7 @@ struct Wish {
     int8_t side = -1;                   // Move to this side in the lobby. -1 to stay.
     Loadout loadout;
     Outfit outfit;
+    uint8_t level = 0;
     bool operator==(const Wish&) const = default;
 };
 
@@ -54,7 +57,7 @@ struct RosterRow {
     bool present = false, bot = false, connected = true, alive = false;
     bool ready = false, rematch = false, talking = false;
     std::string name;
-    uint8_t side = 0, colour = 0;
+    uint8_t side = 0, colour = 0, level = 0;  // 0 for computer players.
     uint16_t ping_ms = 0;
     uint16_t pops = 0, prop_hits = 0, decoys_popped = 0, rounds_survived = 0, seconds_survived = 0, shots_baited = 0;
     bool operator==(const RosterRow&) const = default;
@@ -82,6 +85,7 @@ Bytes write_kit(int player, const Kit& kit);
 Bytes write_events(Tick tick, const std::vector<Event>& events);
 void write_event(BitWriter& out, const Event& event);
 Bytes write_replay_piece(const ReplayPieces::Piece& piece);
+Bytes write_deeds(const RoundDeeds& deeds);              // What this player did in the round that is over.
 
 FromPlayer kind_from_player(BitReader& in);
 FromServer kind_from_server(BitReader& in);
@@ -97,6 +101,7 @@ bool read_kit(BitReader& in, int& player, Kit& kit);
 bool read_events(BitReader& in, Tick& tick, std::vector<Event>& events);
 bool read_event(BitReader& in, Event& event);
 bool read_replay_piece(BitReader& in, ReplayPieces::Piece& piece);
+bool read_deeds(BitReader& in, RoundDeeds& deeds);
 
 // An update is a view, written as its difference from one the player already has.
 struct UpdateHead {

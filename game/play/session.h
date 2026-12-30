@@ -19,6 +19,7 @@ struct PlayerCard {
     Loadout loadout;
     std::array<HudWeapon, kWeaponSlots> skins;  // `finish` and `wear` for `weapon`, or for any when that is -1.
     Outfit outfit;                              // The same for everyone else, with the Hunter and the gloves.
+    int level = 0;                              // For the badge beside their name.
 };
 
 struct MatchSetup {
@@ -75,6 +76,8 @@ public:
         if (client_) client_->talk(talk);
     }
     const std::vector<Talk>& heard() const { return heard_; }
+    // What you did in each round that ended since the last call, for the XP you get for it.
+    std::vector<RoundDeeds> take_deeds() { return client_ ? client_->take_deeds() : std::vector<RoundDeeds>(); }
     // Not to hear this player any more, or to hear them again. Only here: nobody is told. It lasts until they leave.
     void mute(int player, bool on);
 

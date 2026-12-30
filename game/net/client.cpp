@@ -111,6 +111,11 @@ void Client::read(const Bytes& bytes) {
             if (state_ == State::kPlaying && read_replay_piece(in, piece)) (piece.last_catch ? last_catch_ : own_catch_).add(piece);
             break;
         }
+        case FromServer::kDeeds: {
+            RoundDeeds deeds;
+            if (read_deeds(in, deeds) && deeds_.size() < 50) deeds_.push_back(std::move(deeds));
+            break;
+        }
         case FromServer::kUpdate:
             if (state_ == State::kPlaying) read_update(in);
             break;

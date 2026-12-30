@@ -25,6 +25,7 @@ struct HudPlayer {
     std::string name;
     Team team = Team::kNone;
     int colour = 0;            // 0 to 11. Stays with the player all match.
+    int level = 0;             // Of their badge. 0 for computer players, who have none.
     bool you = false, bot = false, alive = true, connected = true;
     bool talking = false;      // Never for somebody you muted.
     bool can_mute = false, muted = false;  // People on your team can be muted, by you and for you only.
