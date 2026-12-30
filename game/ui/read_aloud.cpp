@@ -21,6 +21,8 @@ const char* screen_name(Screen s) {
         case Screen::kHunters: return "Choose your Hunter";
         case Screen::kSettings: return "Settings";
         case Screen::kPause: return "Paused";
+        case Screen::kRewards: return "Rewards";
+        case Screen::kBarrel: return "A barrel";
         case Screen::kMatch:
         case Screen::kCount: break;
     }
@@ -31,6 +33,7 @@ const char* page_name(SettingsPage p) {
     return names[size_t(p)];
 }
 constexpr int kHeadline = 2;  // The part of a place that is open while the results wait for the last catch.
+constexpr int kPay = 3;       // And the one after the scores.
 bool in_play(Stage s) { return s == Stage::kHiding || s == Stage::kHunt || s == Stage::kFrenzy; }
 
 }  // namespace
@@ -72,7 +75,7 @@ void Interface::read_aloud() {
     else if (screen_ == Screen::kMatch && hud_) {
         // The results can come after their headline. While a replay is on, whatever else happens has to wait for its end.
         if (hud_->replay.on && a.place.screen == screen_ && a.place.dialog == dialog_) place = a.place;
-        else place = {screen_, dialog_, {hud_->round, int(hud_->stage), int(hud_->team), in_play(hud_->stage) ? hud_->alive : hud_->results_age < 0 ? kHeadline : 1}};
+        else place = {screen_, dialog_, {hud_->round, int(hud_->stage), int(hud_->team), in_play(hud_->stage) ? hud_->alive : hud_->results_age < 0 ? kHeadline : pay_ ? kPay : 1}};
     }
     if (place != a.place) {
         const Place before = std::exchange(a.place, place);
@@ -111,7 +114,7 @@ void Interface::read_place(const Place& before) {
     std::string words = again ? screen_name(screen_) : words_for_place();
     if (before.screen == Screen::kCount && screen_ == Screen::kMain) words = "A Fistful of Props. " + words;  // The game starts.
     speak(std::move(words), true);
-    if (hud_ && screen_ == Screen::kMatch && dialog_ == Dialog::kNone && up(*hud_)) read_scores(*hud_, true);
+    if (hud_ && screen_ == Screen::kMatch && dialog_ == Dialog::kNone && up(*hud_) && !pay_) read_scores(*hud_, true);
 }
 
 // The title of what is open, and the text on it that belongs to no control.
@@ -155,6 +158,8 @@ std::string Interface::words_for_place() const {
             add_words(out, "The match keeps going without you.");
             if (hud_) add_words(out, spoken_time(hud_->seconds_left) + " left");
             break;
+        case Screen::kRewards: add_words(out, words_for_rewards()); break;
+        case Screen::kBarrel: add_words(out, box_.hunter >= 0 ? "A new Hunter is in it. Pop it to see who it is" : "Three smaller barrels are in it. Pop them, and keep one of the skins"); break;
         case Screen::kMatch: return hud_ ? words_for_stage(*hud_) : "";
         default: break;
     }
@@ -236,10 +241,35 @@ std::string Interface::words_for_stage(const HudState& hud) const {
             break;
         }
         case Stage::kMatchOver:
+            if (pay_) return words_for_pay();
             if (!aloud_.headline) out = hud.won_match ? "You win!" : "Good game", add_words(out, wins);
-            if (hud.results_age >= 0) add_words(out, "Play again, or go to the main menu");
+            if (hud.results_age >= 0) add_words(out, "Next: your XP");
             break;
     }
+    return out;
+}
+
+std::string Interface::words_for_pay() const {
+    const MatchPay& pay = progress.match;
+    std::string out = grouped(pay.total) + " XP";
+    if (!pay.reached.empty()) add_words(out, "You reached level " + std::to_string(pay.reached.back()));
+    for (const PayCard& card : pay_cards()) {
+        std::string list;
+        for (const PayLine& line : card.lines) add_words(list, line.words + ", " + (line.xp < 0 ? "minus " : "") + grouped(std::abs(line.xp)), "; ");
+        add_words(out, std::string(card.title) + ": " + (list.empty() ? "nothing this time" : list));
+    }
+    for (int l : pay.reached)
+        if (stranger_at(l)) add_words(out, hunter_at(l) < 0 ? "A new Hunter waits in a barrel" : "New Hunter: " + hunter_kinds[size_t(hunter_at(l))].name);
+    if (progress.waiting()) add_words(out, count_of(progress.waiting(), "barrel waits", "barrels wait"));
+    return out;
+}
+
+std::string Interface::words_for_rewards() const {
+    std::string out = "Level " + std::to_string(progress.level);
+    if (progress.level < kTopLevel) add_words(out, grouped(xp_to_next(progress.level) - progress.xp) + " XP to level " + std::to_string(progress.level + 1));
+    const int left = progress.doubled_left(menu_.today);
+    add_words(out, left ? "Your next " + grouped(left) + " XP this week count double" : "XP count double again on Monday");
+    if (progress.waiting()) add_words(out, count_of(progress.waiting(), "barrel waits", "barrels wait"));
     return out;
 }
 

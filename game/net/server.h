@@ -9,6 +9,7 @@
 #include "net/link.h"
 #include "net/protocol.h"
 #include "sim/bots.h"
+#include "sim/deeds.h"
 
 namespace ph {
 
@@ -70,6 +71,8 @@ private:
         };
         std::optional<Parcel> parcel;
         bool had_last_catch = false;  // Of this round.
+        std::vector<RoundDeeds> deeds;  // Not told yet, because they were away.
+        uint8_t level = 0;            // As they say themselves.
     };
 
     void welcome(PeerId peer, const Hello& hello);
@@ -79,6 +82,7 @@ private:
     void keep_bots();
     void send_to(int player);
     void give_out_replays();
+    void give_out_deeds();
     void send_piece(int player);
     Input input_for(int player);
     Roster roster_for(int viewer) const;
@@ -94,6 +98,7 @@ private:
     std::array<Seat, kMaxPlayers> seats_;
     std::array<Outfit, kMaxPlayers> outfits_;
     Recorder recorder_;
+    DeedWatcher deeds_;
     std::vector<ServerLink::Happening> happenings_;
     uint64_t random_state_;
     int bots_made_ = 0;

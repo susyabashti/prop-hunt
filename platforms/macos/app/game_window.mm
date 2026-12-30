@@ -264,7 +264,7 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
             const std::string content = content_folder(self->_arguments);
             const std::vector<HunterKind> kinds = load_hunter_kinds(content, error);
             MenuWorld* menus = nullptr;
-            if (!kinds.empty()) menus = MenuWorld::make(device, MTLPixelFormatBGR10A2Unorm, content, menu_look(self->_playTest ? Profile() : InterfaceHost::saved_profile(), kinds), error).release();
+            if (!kinds.empty()) menus = MenuWorld::make(device, MTLPixelFormatBGR10A2Unorm, content, menu_look(self->_playTest ? Profile() : InterfaceHost::saved_profile(kinds, has_option(self->_arguments, "--all-skins")), kinds), error).release();
             NSString* message = @(error.c_str());
             dispatch_async(dispatch_get_main_queue(), ^{ [self startWithScene:nullptr renderer:nullptr menus:menus error:message]; });
             return;
@@ -305,7 +305,7 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     _interface = InterfaceHost::create(_view.metalLayer.device, MTLPixelFormatBGR10A2Unorm, content_folder(_arguments), missing);
     if (!_interface) return [self giveUp:@"The menus could not be loaded" because:@(missing.c_str())];
     const std::string first = option(_arguments, "--screen", _inputTest ? "hunter-hunt" : "");
-    if (_testSeconds <= 0 && !_inputTest && !_playTest) _interface->load_settings();
+    if (_testSeconds <= 0 && !_inputTest && !_playTest) _interface->load_settings(has_option(_arguments, "--all-skins"));
     if (place) _menus = std::make_unique<MenuKeeper>(_view.metalLayer.device, MTLPixelFormatBGR10A2Unorm, content_folder(_arguments), _interface->overlay(), std::move(place));
     else if (_testSeconds <= 0 || !first.empty()) _renderer->set_overlay(_interface->overlay());
     if (_testSeconds <= 0 && !_inputTest) {

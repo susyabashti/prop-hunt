@@ -47,6 +47,7 @@ struct MenuState {
     bool display_is_bright = true;    // It can show more than white, for HDR.
     bool can_make_frames = true;      // This computer can make frames in between.
     int frames_a_second = 0;          // How fast the game is drawing. 0 while not known.
+    int today = 0;                    // In days since 1970, by the player's own calendar.
     std::string computer = "Mac";     // "Tuned for your Mac"
 };
 
@@ -67,6 +68,7 @@ struct Request {
         kPaste,           // Hand the text on the clipboard to Interface::enter_text().
         kJoinMatch,       // `text` is the code a friend gave, as typed.
         kSettingsChanged,
+        kProgressChanged, // A barrel was opened, or something in it was kept.
         kTestWhistle,
         kQuit,
     };

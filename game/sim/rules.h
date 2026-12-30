@@ -12,7 +12,7 @@ struct Rules {
     float hunt_seconds = 210;        // Includes the frenzy.
     float frenzy_seconds = 30;       // The last part of the hunt.
     float round_over_seconds = 8;
-    float match_over_seconds = 25;
+    float match_over_seconds = 45;   // For the scores, what they paid, and a barrel.
     float last_catch_seconds = 8;    // Both last this much longer to show everyone the last catch. 0 leaves it out.
 
     float whistle_every_min = 20, whistle_every_max = 25;

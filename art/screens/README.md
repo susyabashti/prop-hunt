@@ -114,14 +114,31 @@ The numbers are in `loadout` in `ui.json`. The owner chose this version from
   them. They scroll, and a cut-off row at the bottom shows that there is more.
 - Choosing a weapon also takes it along and returns to the large view. Choosing a skin puts it on. Nothing asks for a
   confirmation, and the weapon on the left hops when it changes (Doherty Threshold, Peak-End Rule).
-- Skins are always Factory New for now. Once players earn skins, a condition belongs to each one they own.
+- The skins are those the player has earned, each in its own condition, after the plain weapon.
 - The eye opens a closer look. All else goes away: turn it, move the light, see it in your hands, inspect it.
 - What the keys do shows only to those who use them, and always in the closer look (Tesler's Law).
 - Q and E, or the lower shoulder buttons, go through the categories. 1 to 4, or the upper ones, go through what you
   carry. F or a press on the right stick looks closer. Esc goes back one step at a time.
 
-Players will earn skins later, and also parts such as sights. Until then, no empty places and no locks show. The one list
-of skins that a player can put on is `skins_for()` in `game/ui/loadout.cpp`.
+No empty places and no locks show for skins that a player does not have. The one list of skins that a player can put on is
+`skins_for()` in `game/ui/owned.cpp`.
+
+## XP, levels and barrels
+
+Approved on 2026-12-30, from a [page to click through](https://claude.ai/artifact/QSFBAohmaZzqo2QEy85qRH). What pays how much is in
+[Levels and barrels](../../docs/architecture/levels-and-barrels.md).
+
+- After a match, "Next" on the scores leads to one more page: the badge, the bar that fills, and what the XP were for. A
+  barrel or a new Hunter that came with a level shows there, and nowhere during the match.
+- Every level has its own badge, made in [`art/badges`](../badges/). It also stands beside each player in the scores at
+  the end of a match.
+- The level has its own card on the main screen, at the bottom right: the badge, the bar, and how many XP are left. While
+  a barrel waits, it sits on the edge of the card. The card and the row Rewards lead to the same screen, with all levels
+  and what comes with them.
+- A new Hunter is a surprise. The levels show a hat and a question mark, and the barrel stands where the Hunter will
+  stand, drawn live, in front of the light of their rarity. The rarity also shows where Hunters are chosen.
+- A barrel takes one press to open. It shows three skins with their rarity in words and colour, and the player keeps one.
+  Leaving the screen loses nothing: the three wait.
 
 ## Muting a teammate
 

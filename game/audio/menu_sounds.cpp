@@ -18,6 +18,8 @@ std::string_view name_of(Cue cue) {
         case Cue::kOpen: return "open";
         case Cue::kClose: return "close";
         case Cue::kBack: return "back";
+        case Cue::kLevel: return "match-found";
+        case Cue::kPop: return "moments/prop-popped";
     }
     return {};
 }
@@ -30,6 +32,8 @@ int people_in(const MenuState& menu) {
 }
 
 }  // namespace
+
+std::string MenuSounds::id_of(std::string_view name) { return (name.find('/') == name.npos ? "interface/" : "") + std::string(name); }
 
 std::vector<MenuSounds::Sound> MenuSounds::update(const Frame& frame, float seconds) {
     const MenuState& menu = frame.menu;

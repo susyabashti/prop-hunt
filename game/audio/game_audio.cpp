@@ -119,7 +119,7 @@ void GameAudio::interface(const MenuSounds::Frame& frame, float seconds) {
 }
 
 void GameAudio::interface(std::string_view name, int take) {
-    voices_.play(std::string("interface/").append(name), {.take = take});
+    voices_.play(MenuSounds::id_of(name), {.take = take});
 }
 
 void GameAudio::test_whistle() {

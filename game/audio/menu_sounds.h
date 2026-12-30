@@ -2,6 +2,7 @@
 // friend coming into the lobby. It only names them, so every platform sounds the same.
 #pragma once
 #include <span>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -23,6 +24,7 @@ public:
         int take = -1;                         // Which of its recordings. -1 for any.
     };
     std::vector<Sound> update(const Frame& frame, float seconds);
+    static std::string id_of(std::string_view name);  // In content/audio. Most are in interface/. Others say where they are.
 
 private:
     bool finding_ = false, in_lobby_ = false, problem_ = false;

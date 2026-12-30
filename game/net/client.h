@@ -83,6 +83,8 @@ public:
     std::shared_ptr<const Replay> last_catch() const { return last_catch_.replay(); }
     // What your team said since the last call. In no particular order, and some of it may be missing.
     std::vector<Talk> take_talk() { return std::exchange(talk_, {}); }
+    // What you did in each round that ended since the last call.
+    std::vector<RoundDeeds> take_deeds() { return std::exchange(deeds_, {}); }
 
     struct Health {
         int updates = 0, corrections = 0, jumps = 0;
@@ -151,6 +153,7 @@ private:
     std::vector<std::pair<Tick, Event>> to_come_;
     std::vector<Event> fresh_;
     std::vector<Talk> talk_;
+    std::vector<RoundDeeds> deeds_;
     ReplayPieces own_catch_, last_catch_;
     Health health_;
 };

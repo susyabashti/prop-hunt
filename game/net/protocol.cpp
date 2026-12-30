@@ -8,7 +8,7 @@ namespace {
 
 BitWriter begin(FromServer kind) {
     BitWriter out;
-    out.bits(uint32_t(kind), 3);
+    out.bits(uint32_t(kind), 4);
     return out;
 }
 BitWriter begin(FromPlayer kind) {
@@ -122,7 +122,7 @@ void fields_of_row(T& r, F&& f) {
 }  // namespace
 
 FromPlayer kind_from_player(BitReader& in) { return FromPlayer(in.bits(3)); }
-FromServer kind_from_server(BitReader& in) { return FromServer(in.bits(3)); }
+FromServer kind_from_server(BitReader& in) { return FromServer(in.bits(4)); }
 
 Bytes write_hello(const Hello& h) {
     BitWriter out = begin(FromPlayer::kHello);
@@ -131,6 +131,7 @@ Bytes write_hello(const Hello& h) {
     out.text(h.name);
     write_loadout(out, h.loadout);
     write_outfit(out, h.outfit);
+    out.bits(h.level, 6);
     return out.bytes();
 }
 bool read_hello(BitReader& in, Hello& h) {
@@ -140,6 +141,7 @@ bool read_hello(BitReader& in, Hello& h) {
     h.name = in.text();
     read_loadout(in, h.loadout);
     read_outfit(in, h.outfit);
+    h.level = uint8_t(in.bits(6));
     return in.ok();
 }
 
@@ -149,6 +151,7 @@ Bytes write_wish(const Wish& w) {
     out.bits(uint32_t(w.side + 1), 2);
     write_loadout(out, w.loadout);
     write_outfit(out, w.outfit);
+    out.bits(w.level, 6);
     return out.bytes();
 }
 Bytes write_goodbye() { return begin(FromPlayer::kGoodbye).bytes(); }
@@ -157,6 +160,7 @@ bool read_wish(BitReader& in, Wish& w) {
     w.side = int8_t(int(in.bits(2)) - 1);
     read_loadout(in, w.loadout);
     read_outfit(in, w.outfit);
+    w.level = uint8_t(in.bits(6));
     return in.ok() && w.side <= 1;
 }
 
@@ -261,6 +265,7 @@ Bytes write_roster(const Roster& roster) {
         out.text(r.name);
         out.bits(r.side, 1);
         out.bits(r.colour, 4);
+        out.bits(r.level, 6);
         fields_of_row(r, [&](const uint16_t& v) { out.number(v); });
     }
     return out.bytes();
@@ -274,7 +279,33 @@ bool read_roster(BitReader& in, Roster& roster) {
         r.name = clean_name(in.text());
         r.side = uint8_t(in.bits(1));
         r.colour = uint8_t(in.bits(4));
+        r.level = uint8_t(in.bits(6));
         fields_of_row(r, [&](uint16_t& v) { v = uint16_t(in.number()); });
+    }
+    return in.ok();
+}
+
+Bytes write_deeds(const RoundDeeds& d) {
+    BitWriter out = begin(FromServer::kDeeds);
+    out.bits(d.round, 8), out.bits(d.people, 4);
+    out.flag(d.took_part), out.flag(d.won), out.flag(d.match_over), out.flag(d.match_won), out.flag(d.survived);
+    out.bits(d.seconds_hidden, 16), out.bits(d.escapes, 8), out.bits(d.decoys_shot, 8);
+    const size_t weapons = std::min<size_t>(d.weapons.size(), 31);
+    out.bits(uint32_t(weapons), 5);
+    for (size_t i = 0; i < weapons; ++i) {
+        const WeaponDeeds& w = d.weapons[i];
+        out.bits(w.weapon, 5), out.bits(w.catches, 8), out.bits(w.helped, 8), out.bits(w.clean, 8);
+    }
+    return out.bytes();
+}
+bool read_deeds(BitReader& in, RoundDeeds& d) {
+    d.round = uint8_t(in.bits(8)), d.people = uint8_t(in.bits(4));
+    d.took_part = in.flag(), d.won = in.flag(), d.match_over = in.flag(), d.match_won = in.flag(), d.survived = in.flag();
+    d.seconds_hidden = uint16_t(in.bits(16)), d.escapes = uint8_t(in.bits(8)), d.decoys_shot = uint8_t(in.bits(8));
+    d.weapons.resize(in.bits(5));
+    for (WeaponDeeds& w : d.weapons) {
+        w.weapon = uint8_t(in.bits(5)), w.catches = uint8_t(in.bits(8)), w.helped = uint8_t(in.bits(8)), w.clean = uint8_t(in.bits(8));
+        if (w.weapon >= weapon_table().size()) return false;
     }
     return in.ok();
 }

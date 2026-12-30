@@ -65,6 +65,7 @@ add_library(game STATIC
   play/stand_ins.cpp
   play/weapon_stage.cpp
   play/weapon_view.cpp
+  progress/progress.cpp
   render/arrange.cpp
   render/billow.cpp
   render/detail.cpp
@@ -81,6 +82,7 @@ add_library(game STATIC
   scene/slots.cpp
   sim/actor.cpp
   sim/bots.cpp
+  sim/deeds.cpp
   sim/forms.cpp
   sim/map_file.cpp
   sim/match.cpp
@@ -104,9 +106,11 @@ add_library(game STATIC
   ui/loadout.cpp
   ui/match_flow.cpp
   ui/menus.cpp
+  ui/owned.cpp
   ui/read_aloud.cpp
   ui/replay.cpp
   ui/results.cpp
+  ui/rewards.cpp
   ui/sample_match.cpp
   ui/settings.cpp
   ui/settings_screen.cpp
@@ -136,6 +140,10 @@ add_test(NAME swim COMMAND swim_tests)
 add_executable(rules_tests tests/rules_tests.cpp)
 target_link_libraries(rules_tests PRIVATE game)
 add_test(NAME rules COMMAND rules_tests)
+
+add_executable(progress_tests tests/progress_tests.cpp)
+target_link_libraries(progress_tests PRIVATE game)
+add_test(NAME progress COMMAND progress_tests)
 
 add_executable(online_tests tests/online_tests.cpp)
 target_link_libraries(online_tests PRIVATE game)

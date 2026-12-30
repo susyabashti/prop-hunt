@@ -222,6 +222,7 @@ void HudKeeper::fill(const HudInput& in, HudState& hud) {
         p.name = row.name;
         p.team = part(row.side);
         p.colour = row.colour;
+        p.level = row.level;
         p.you = i == number;
         p.bot = row.bot;
         p.alive = p.you ? me.alive : row.alive;

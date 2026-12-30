@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "ui/interface.h"
+#include "ui/owned.h"
 #include "ui/spoken.h"
 
 namespace ph {
@@ -53,6 +54,14 @@ float height_of(const Painter& p, std::string_view s, float width, float line_st
 
 }  // namespace
 
+// The first ones, and everybody that the player has met. The others wait in barrels, see rewards.cpp.
+std::vector<int> Interface::hunters_to_choose() const {
+    std::vector<int> all;
+    for (size_t i = 0; i < hunter_kinds.size(); ++i)
+        if (can_be(progress, hunter_kinds[i])) all.push_back(int(i));
+    return all;
+}
+
 void Interface::open_picker() {
     picker_ = {};
     for (size_t i = 0; i < hunter_kinds.size(); ++i)
@@ -69,10 +78,12 @@ void Interface::look_at(int hunter) {
 }
 
 Interface::OnShow Interface::on_show() const {
-    const bool leaving = leaving_ == Screen::kHunters && leaving_age_ < kPanelOut;
-    if (hunter_kinds.empty() || (screen_ != Screen::kHunters && !leaving)) return on_bench_;
+    // The one in a barrel is made ready before it is open.
+    const auto there = [&](Screen s) { return s == Screen::kHunters || (s == Screen::kBarrel && box_.hunter >= 0); };
+    if (hunter_kinds.empty() || (!there(screen_) && !(there(leaving_) && leaving_age_ < kPanelOut))) return on_bench_;
+    const bool met = screen_ == Screen::kBarrel && box_.age[0] >= 0;
     const int weapon = profile.loadout.weapon[0];
-    return {.hunter = picker_.hunter, .weapon = weapon, .finish = skin_choice(profile.finish[weapon], profile.wear[weapon]), .turned = picker_.turned, .near = picker_.near, .screen = whole()};
+    return {.hunter = picker_.hunter, .weapon = weapon, .finish = skin_choice(profile.finish[weapon], profile.wear[weapon]), .looks = met ? 1 : 0, .turned = picker_.turned, .near = picker_.near, .screen = whole()};
 }
 
 void Interface::hunter_place() {
@@ -89,36 +100,26 @@ void Interface::hunter_place() {
     p.glow({704 - reach, 470 - reach - 98, 2 * reach, 2 * (reach + 98)}, 214, reach - bright, kInk.with(0.42f), reach);
     p.box({all.x, all.y, all.w, all.h * 0.15f}, {.fill = kInk.with(0.5f), .fill_low = kInk.with(0), .smooth = true});
     p.box({all.x, all.y + all.h * 0.8f, all.w, all.h * 0.2f}, {.fill = kInk.with(0), .fill_low = kInk.with(0.45f), .smooth = true});
-    if (hunter_shown > 0.004f) p.picture(kHunterOnShow, all, hunter_shown);
+    float seen = hunter_shown;
+    if (box_.hunter >= 0 && screen_ == Screen::kBarrel) {
+        seen = box_.age[0] < 0 ? 0 : min(seen, saturate(box_.age[0] * 8));
+        if (box_.age[0] >= 0) rarity_glow(hunter_kinds[size_t(box_.hunter)].rarity, {704, 470}, saturate(box_.age[0] * 3));
+    }
+    if (seen > 0.004f) p.picture(kHunterOnShow, all, seen);
 }
 
 void Interface::hunter_picker() {
     if (header("Choose your Hunter")) then_ = [this] { back(); };
-    if (hunter_kinds.empty()) return;
+    const std::vector<int> all = hunters_to_choose();
+    if (all.empty()) return;
     Picker& at = picker_;
-    at.hunter = std::clamp(at.hunter, 0, int(hunter_kinds.size()) - 1);
-    const float seconds = ui_.seconds();
-
-    // Turning them. Let go while moving, they coast to a stop.
-    const WidgetId turning = Ui::id("turn-hunter");
-    const float2 moved = ui_.drag(turning, kStage);
-    ui_.name(turning, "Turn the Hunter", "Drag to turn them, scroll to look closer");
-    if (ui_.dragging(turning) || moved.x != 0) {
-        at.turned += moved.x * kTurn;
-        at.spin = ui_.calm || seconds <= 0 ? 0 : moved.x * kTurn / seconds;
-    } else {
-        at.turned += at.spin * seconds;
-        at.spin *= exp(-4 * seconds);
-    }
-    at.near_to += ui_.wheel(kStage) * 0.0016f;
-    if (!ui_.dragging(turning)) at.near_to -= moved.y * 0.0025f;  // The right stick.
-    at.near_to = saturate(at.near_to);
-    at.near += (at.near_to - at.near) * (1 - exp(-9 * seconds));
+    if (std::find(all.begin(), all.end(), at.hunter) == all.end()) at.hunter = all[0];
+    turn_hunter(kStage);
 
     hunter_list();
     hunter_details(hunter_kinds[size_t(at.hunter)]);
 
-    at.waited = hunter_shown != 0 ? 0 : at.waited + seconds;
+    at.waited = hunter_shown != 0 ? 0 : at.waited + ui_.seconds();
     if (at.waited > 0.6f) {
         const Rect r{588, 56, 232, 44};
         ui_.smoke(r, 14, 0.62f);
@@ -129,12 +130,33 @@ void Interface::hunter_picker() {
     ui_.hints(1400, 842, {{"Drag", "", "Turn"}, {"Scroll", "", "Look closer"}, {"", "Right stick", "Turn, look closer"}}, Align::kRight);
 }
 
+// Let go while moving, they coast to a stop.
+void Interface::turn_hunter(Rect room) {
+    Picker& at = picker_;
+    const float seconds = ui_.seconds();
+    const WidgetId turning = Ui::id("turn-hunter");
+    const float2 moved = ui_.drag(turning, room);
+    ui_.name(turning, "Turn the Hunter", "Drag to turn them, scroll to look closer");
+    if (ui_.dragging(turning) || moved.x != 0) {
+        at.turned += moved.x * kTurn;
+        at.spin = ui_.calm || seconds <= 0 ? 0 : moved.x * kTurn / seconds;
+    } else {
+        at.turned += at.spin * seconds;
+        at.spin *= exp(-4 * seconds);
+    }
+    at.near_to += ui_.wheel(room) * 0.0016f;
+    if (!ui_.dragging(turning)) at.near_to -= moved.y * 0.0025f;  // The right stick.
+    at.near_to = saturate(at.near_to);
+    at.near += (at.near_to - at.near) * (1 - exp(-9 * seconds));
+}
+
 void Interface::hunter_list() {
     Painter& p = ui_.paint;
     Picker& at = picker_;
-    const int count = int(hunter_kinds.size());
-    const Cards cards(hunter_kinds.size());
-    const float all = cards.all(hunter_kinds.size()), height = min(kListTop + all + kListEnd, kList.h);
+    const std::vector<int> shown = hunters_to_choose();
+    const int count = int(shown.size()), now = int(std::find(shown.begin(), shown.end(), at.hunter) - shown.begin());
+    const Cards cards(shown.size());
+    const float all = cards.all(shown.size()), height = min(kListTop + all + kListEnd, kList.h);
     const Rect panel{kList.x, kList.y, kList.w, height};
     ui_.paper(panel);
     p.text("Hunters", panel.x + 20, panel.y + 16, display(24));
@@ -149,31 +171,32 @@ void Interface::hunter_list() {
         const float top = cards.top(hunter);
         return clamp(clamp(from, top + cards.height + 2 * kRoom - window.h, top), 0, most);
     };
-    if (at.waited < 0) at.list = at.list_to = showing(at.hunter, 0), at.waited = 0;
+    if (at.waited < 0) at.list = at.list_to = showing(now, 0), at.waited = 0;
     if (const float wheel = ui_.wheel(panel); wheel != 0) at.list = at.list_to = clamp(at.list - wheel, 0, most);
 
     // Left and right look at the one before or after. Up, down and Tab move between the cards.
-    int look = at.hunter;
+    int look = now;
     p.push_clip(window);
     for (int i = 0; i < count; ++i) {
         const Rect r{panel.x + 18 + float(i % cards.across) * (cards.width + cards.gap_x), panel.y + kListTop + cards.top(i) - at.list, cards.width, cards.height};
-        const WidgetId id = Ui::id("hunter", i);
+        const WidgetId id = Ui::id("hunter", shown[size_t(i)]);
         const Press press = ui_.press(id, r, true, true, true);
-        if (r.bottom() > window.y - kRoom && r.y < window.bottom() + kRoom) hunter_card(i, r.moved(0, ui_.calm ? 0 : press.raise * 0.6f), press, cards.picture);
+        if (r.bottom() > window.y - kRoom && r.y < window.bottom() + kRoom) hunter_card(shown[size_t(i)], r.moved(0, ui_.calm ? 0 : press.raise * 0.6f), press, cards.picture);
         if (ui_.wants_words(id)) {
-            const HunterKind& h = hunter_kinds[size_t(i)];
+            const HunterKind& h = hunter_kinds[size_t(shown[size_t(i)])];
             std::string more = h.line;
             add_words(more, h.about), add_words(more, h.says);
             if (!h.gloves.empty()) add_words(more, "Own gloves: " + h.gloves);
+            if (!h.for_all()) add_words(more, rarity_name(h.rarity));
             ui_.name(id, h.name, more), ui_.value(id, (h.id == profile.hunter ? "your Hunter, " : "") + place_of(i, count));
         }
-        if (press.step) look = (at.hunter + press.step + count) % count;
-        else if (press.clicked || (ui_.focus() == id && i != at.hunter)) look = i;
+        if (press.step) look = (now + press.step + count) % count;
+        else if (press.clicked || (ui_.focus() == id && i != now)) look = i;
     }
     p.pop();
-    if (look != at.hunter) {
-        look_at(look);
-        ui_.set_focus(Ui::id("hunter", look));
+    if (look != now) {
+        look_at(shown[size_t(look)]);
+        ui_.set_focus(Ui::id("hunter", at.hunter));
         at.list_to = showing(look, at.list_to);
     }
     ui_.focus_first(Ui::id("hunter", at.hunter));
@@ -230,7 +253,8 @@ void Interface::hunter_details(const HunterKind& h) {
     ui_.paper({1400 - kWide, 128, kWide, 92 + 14 + words + 18 + (h.gloves.empty() ? 0 : 92) + 92 + 18 + same_h + 16 + 62 + 26});
 
     p.text(h.name, x, 152, ui_.fitted(h.name, w, display(38)));
-    p.text(h.line, x, 196.7f, body(16, kMute));
+    p.text(h.line, x, 196.7f, ui_.fitted(h.line, w - 100, body(16, kMute)));
+    if (!h.for_all()) rarity_marks(h.rarity, x + w - (22 * float(int(h.rarity) + 1) - 7), 200, Align::kLeft);
     float y = 234;
     if (about_h > 0) p.paragraph(h.about, x, y, w, 23, about), y += about_h + 16;
     if (quote_h > 0) p.paragraph(quote, x, y, w, 23, says), y += quote_h + 16;

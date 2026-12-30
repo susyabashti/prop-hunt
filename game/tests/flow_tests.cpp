@@ -1,6 +1,7 @@
 // Goes from the menus into matches and back, as the app does. Run with: ctest --test-dir build
 #include "check.h"
 #include "net/local_link.h"
+#include "progress/progress.h"
 #include "ui/match_flow.h"
 
 using namespace ph;
@@ -46,6 +47,7 @@ struct Person {
     MatchFlow flow;
     Profile profile;
     ControlState controls;
+    Progress progress;                          // As the app keeps it.
     int frames = 0;
 
     explicit Person(MatchServices s) : flow(std::move(s)) {}
@@ -56,7 +58,9 @@ struct Person {
     void frame() {
         if (flow.running() && flow.running()->hosted()) flow.running()->hosted()->step();
         flow.map_on_show(flow.wanted_map(profile));
+        flow.level = progress.level;
         flow.update(1.f / 60, controls, profile);
+        for (const RoundDeeds& d : flow.take_deeds()) progress.add(d, 20000);
         controls.pressed.reset();
         controls.turn = {};
     }
@@ -239,11 +243,21 @@ void again() {
         return p.flow.hud().stage == Stage::kMatchOver;
     };
     CHECK(finish(), "the match has no end");
+    // The first match always brings the first level and with it a barrel, whatever happened in it.
+    CHECK(p.progress.match.over && p.progress.matches == 1 && p.progress.level == 2 && p.progress.barrels == 1, "level %d and %d barrels after %d matches", p.progress.level, p.progress.barrels, p.progress.matches);
+    const auto shown = [&] {
+        for (const HudPlayer& h : p.flow.hud().players)
+            if (h.you) return h.level;
+        return -1;
+    };
+    CHECK(wait(1, {&p}, [&] { return shown() == 2; }), "the others see level %d", shown());
+    for (const HudPlayer& h : p.flow.hud().players) CHECK(h.you || h.level == 0, "a computer player has level %d", h.level);
     p.ask(What::kPlayAgain, 1);
     CHECK(wait(6, {&p}, [&] { return p.flow.menu().in_lobby; }) && p.you()->ready, "nobody went back to the lobby");
     CHECK(wait(8, {&p}, [&] { return p.flow.session() != nullptr; }) && p.flow.hud().round == 1, "the second match did not start");
     CHECK(finish(), "the second match has no end");
-    CHECK(wait(30, {&p}, [&] { return p.flow.menu().in_lobby; }) && !p.you()->ready, "you should not be ready again by yourself");
+    CHECK(p.progress.matches == 2, "%d matches", p.progress.matches);
+    CHECK(wait(50, {&p}, [&] { return p.flow.menu().in_lobby; }) && !p.you()->ready, "you should not be ready again by yourself");
     CHECK(!wait(7, {&p}, [&] { return p.flow.menu().starts_in >= 0; }), "it starts without you");
     p.ask(What::kReady, 1);
     CHECK(wait(8, {&p}, [&] { return p.flow.session() != nullptr; }), "the third match did not start");

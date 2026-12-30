@@ -387,6 +387,7 @@ void choose_looks(const std::vector<std::string>& args, Interface& ui) {
     std::string& hunter = ui.profile.hunter;
     hunter = option(args, "--hunter-is", hunter);
     if (const int w = find_weapon(option(args, "--weapon", "").c_str()); w >= 0) {
+        ui.progress.everything = true;  // Nobody has earned what is asked for here.
         Profile& p = ui.profile;
         const auto finishes = finish_table();
         const auto at = std::find_if(finishes.begin(), finishes.end(), [&](const Finish& f) { return option(args, "--finish", "") == f.id; });

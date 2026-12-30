@@ -13,6 +13,36 @@ constexpr float kFinding = 5, kLobby = 12, kHiding = 15, kHunt = 70, kFrenzy = 2
 const char* const kNames[12] = {"You", "Maya", "Otto", "June", "Pip", "Nils", "Tess", "Bo", "Ines", "Kit", "Lou", "Zeke"};
 const char* const kCarried[12] = {"", "MP5, karambit", "Remington 870", "M4A1-S", "MP5, mallet", "MP5", "Party of 2", "Party of 2", "", "", "", ""};
 const int kPings[12] = {18, 24, 31, 22, 46, 28, 20, 33, 27, 19, 25, 36};
+const int kLevels[12] = {17, 31, 39, 12, 5, 22, 8, 16, 26, 38, 1, 40};
+constexpr int kToday = 20817;                    // A Wednesday.
+
+// Somebody who has played for a month.
+Progress sample_progress(std::string_view scene) {
+    Progress p;
+    p.week = (kToday + 3) / 7;
+    p.matches = 52;
+    p.items = {{"ak-47", "sundown-fade", 0.2131f}, {"ak-47", "krakens-toll", 0.5124f}, {"ak-47", "plaza-tile", 0.0312f}, {"mp5", "ruby", 0.0942f}, {"mp5", "nautilus", 0.2874f}, {"mp5", "halftone-dusk", 0.1803f},
+               {"mp5", "ruby", 0.4418f}, {"m4a1-s", "shard", 0.1312f}, {"glock-18", "halftone-dusk", 0.2904f}, {"karambit", "sea-opal", 0.5126f}, {"", "scarab-gloves", 0.0781f}};
+    if (scene == "match-xp") {                    // A good match, which brings a level, a barrel and a Hunter.
+        p.hunters = {"strongman"};
+        p.level = 14, p.xp = xp_to_next(14) - 1300, p.week_xp = 4180;
+        p.begin_match();
+        for (int round = 1; round <= 7; ++round) {
+            RoundDeeds d;
+            d.round = uint8_t(round), d.people = 8, d.took_part = true, d.won = round % 2 == 1, d.match_over = round == 7, d.match_won = true;
+            if (round % 2) d.weapons = {{uint8_t(find_weapon("ak-47")), uint8_t(1 + round / 4), uint8_t(round / 3), uint8_t(round / 5)}};
+            else d.seconds_hidden = uint16_t(60 + 15 * round), d.survived = round == 4, d.escapes = round == 6, d.decoys_shot = uint8_t(round / 3);
+            p.add(d, kToday);
+        }
+        return p;
+    }
+    p.level = 17, p.xp = xp_to_next(17) - 9470, p.week_xp = 4215, p.barrels = 1;
+    p.hunters = {"strongman", "detective"};
+    if (scene.starts_with("stranger")) p.hunters.pop_back(), p.strangers = 1, p.stranger = "detective";
+    if (scene.starts_with("barrel")) p.barrels = 0, p.offer = {{"ak-47", "plaza-tile", 0.0943f}, {"mallet", "sundown-fade", 0.4612f}, {"ak-47", "ruby", 0.1187f}};
+    p.begin_match();
+    return p;
+}
 
 }  // namespace
 
@@ -251,7 +281,7 @@ void SampleMatch::update(float seconds, const ControlState& c) {
             hud_.in_match = true;
             hud_.map_name = map_name(menu_.map);
             for (const auto* team : {&menu_.hunters, &menu_.props})
-                for (const MenuPlayer& m : *team) hud_.players.push_back({.number = m.number, .name = m.name, .colour = m.colour, .you = m.you, .muted = m.muted, .ping_ms = kPings[m.colour]});
+                for (const MenuPlayer& m : *team) hud_.players.push_back({.number = m.number, .name = m.name, .colour = m.colour, .level = kLevels[m.colour], .you = m.you, .muted = m.muted, .ping_ms = kPings[m.colour]});
             take_weapons(profile_);
             begin_round(menu_.your_team);
             menu_.in_lobby = false;
@@ -362,7 +392,7 @@ const std::vector<std::string>& SampleMatch::scenes() {
     static const std::vector<std::string> all = {
         "main", "finding", "opening", "friends", "friends-join", "friends-invite", "friends-online", "friends-online-join", "friends-online-invite", "problem", "play", "lobby", "loadout", "loadout-weapons", "loadout-many", "loadout-close", "loadout-in-hand", "loadout-gloves", "loadout-gloves-close", "loadout-gloves-in-hand", "hunters", "hunters-many", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits", "pause",
         "hunter-hiding", "hunter-hunt", "hunter-whistle", "hunter-frenzy", "hunter-inspect", "scoreboard",
-        "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "prop-replay", "round-headline", "last-catch", "round-over", "match-over"};
+        "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "prop-replay", "round-headline", "last-catch", "round-over", "match-over", "match-xp", "rewards", "barrel", "barrel-open", "barrel-kept", "stranger", "stranger-met"};
     return all;
 }
 
@@ -389,7 +419,15 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
     ui.close_dialog();
     hud_ = {};
 
+    menu_.today = kToday;
+    const bool everything = ui.progress.everything;
+    ui.progress = sample_progress(name);
+    ui.progress.everything = everything;
+
     if (is("main") || is("finding") || is("opening")) return open(Screen::kMain);
+    if (is("rewards")) return open(Screen::kRewards);
+    if (name.starts_with("barrel")) return open(Screen::kBarrel), ui.show_barrel(is("barrel") ? 0 : 3, is("barrel-kept") ? 1 : -1), true;
+    if (name.starts_with("stranger")) return open(Screen::kBarrel), ui.show_stranger(is("stranger-met")), true;
     if (name.starts_with("friends") && !inviting) {
         ui.show(Screen::kMain), ui.settle(menu_, hud_);
         const bool join = name.ends_with("join");
@@ -431,11 +469,11 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
 
     // The rest are in a match.
     fill_lobby();
-    const bool prop = name.starts_with("prop"), over = is("match-over");
+    const bool prop = name.starts_with("prop"), over = is("match-over") || is("match-xp");
     hud_.in_match = true;
     hud_.map_name = map_name(menu_.map);
     for (const auto* team : {&menu_.hunters, &menu_.props})
-        for (const MenuPlayer& m : *team) hud_.players.push_back({.number = m.number, .name = m.name, .colour = m.colour, .you = m.you, .muted = m.muted, .ping_ms = kPings[m.colour]});
+        for (const MenuPlayer& m : *team) hud_.players.push_back({.number = m.number, .name = m.name, .colour = m.colour, .level = m.you ? ui.progress.level : kLevels[m.colour], .you = m.you, .muted = m.muted, .ping_ms = kPings[m.colour]});
     take_weapons(profile_);
     hud_.round = 4;
     begin_round(prop ? Team::kProps : Team::kHunters);
@@ -544,7 +582,9 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
         for (HudPlayer& p : hud_.players) p.pops = found[p.colour], p.seconds_survived = hidden[p.colour], p.decoys_popped = fooled[p.colour], p.wants_rematch = p.colour >= 1 && p.colour <= 8;
     }
     ui.hold_scores(is("scoreboard"));
-    return open(is("pause") ? Screen::kPause : Screen::kMatch);
+    open(is("pause") ? Screen::kPause : Screen::kMatch);
+    if (is("match-xp")) ui.show_pay(hold);
+    return true;
 }
 
 }  // namespace ph

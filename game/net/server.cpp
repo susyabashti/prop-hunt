@@ -72,7 +72,9 @@ void Server::step() {
     for (int i = 0; i < kMaxPlayers; ++i) inputs[size_t(i)] = input_for(i);
     match_.step(inputs);
     recorder_.watch(match_, inputs);
+    deeds_.watch(match_, inputs, people());
     give_out_replays();
+    give_out_deeds();
     for (int i = 0; i < kMaxPlayers; ++i)
         if (seats_[size_t(i)].here) send_to(i);
     link_.flush();
@@ -163,6 +165,7 @@ void Server::read(PeerId peer, const Bytes& bytes) {
         p.ready = wish.ready;
         p.wants_rematch = wish.rematch && match_.round().stage == Stage::kMatchOver;
         outfits_[size_t(player)] = wish.outfit;
+        s.level = wish.level;
         if (allowed(wish.loadout) && !(wish.loadout == p.loadout)) {
             p.loadout = wish.loadout;
             // Hunters may still change their mind while they wait.
@@ -234,11 +237,13 @@ void Server::welcome(PeerId peer, const Hello& hello) {
         fresh = true;
         seats_[size_t(player)] = {};
         seats_[size_t(player)].token = random_bits() | 1;
+        deeds_.forget(player);
     }
     Seat& s = seats_[size_t(player)];
     s.person = s.here = true;
     s.peer = peer;
     s.newest_input = match_.now();
+    s.level = hello.level;
     s.knowledge = std::make_unique<Knowledge>(sight_, uint32_t(random_bits()));
     Player& p = match_.players()[size_t(player)];
     p.connected = true;
@@ -279,6 +284,7 @@ Roster Server::roster_for(int viewer) const {
         r.side = p.side;
         r.colour = p.colour;
         const Seat& s = seats_[size_t(i)];
+        r.level = s.level;
         r.ping_ms = uint16_t(s.here ? clamp(float(link_.ping_ms(s.peer) + 5) / 10, 0, 999) * 10 : 0);
         r.pops = uint16_t(p.score.pops);
         r.prop_hits = uint16_t(p.score.prop_hits);
@@ -348,6 +354,17 @@ void Server::give_out_replays() {
         for (const auto& take : recorder_.fresh())
             if (hunting && take->replay.prop == i && match_.living_props() > 0) s.parcel = {take, false};
         if (s.parcel && match_.now() % kPieceEvery == Tick(i) % kPieceEvery) send_piece(i);
+    }
+}
+
+// Everyone hears what they did themselves in the round that is over, also those who come back a little later.
+void Server::give_out_deeds() {
+    for (int i = 0; i < kMaxPlayers; ++i) {
+        Seat& s = seats_[size_t(i)];
+        if (deeds_.round_ended() && s.person) s.deeds.push_back(deeds_.deeds(i));
+        if (!s.here) continue;
+        for (const RoundDeeds& d : s.deeds) link_.send(s.peer, write_deeds(d), Delivery::kInOrder);
+        s.deeds.clear();
     }
 }
 

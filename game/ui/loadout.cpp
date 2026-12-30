@@ -8,6 +8,7 @@
 #include <cstdio>
 
 #include "ui/interface.h"
+#include "ui/owned.h"
 #include "ui/spoken.h"
 
 namespace ph {
@@ -23,18 +24,10 @@ constexpr float kAround = 12;                     // That room.
 const Rect kThing = around({590, 372}, 820, 440), kThingClose = around({720, 400}, 1220, 560);
 constexpr Rect kHands{170, 104, 1100, 619};       // As through the Hunter's own eyes.
 
-// Every skin that the player can put on this weapon. -1 is the plain one. Those made with it in mind come first. Today
-// everybody has all of them. Once skins are earned, this is where the others are left out.
-std::vector<int> skins_for(int weapon) {
-    std::vector<int> out{-1};
-    for (bool own : {true, false})
-        for (size_t i = 0; i < finish_table().size(); ++i)
-            if ((find_weapon(finish_table()[i].weapon) == weapon) == own) out.push_back(int(i));
-    return out;
-}
-
-WidgetId skin_tile(int finish) { return Ui::id("skin", finish + 1); }
-WidgetId pair_tile(int pair) { return Ui::id("pair", pair + 1); }
+// Two of the same kind differ in how worn they are.
+int worn_id(int look, float wear) { return (look + 1) * 10001 + int(std::lround(wear * 10000)); }
+WidgetId skin_tile(int finish, float wear) { return Ui::id("skin", worn_id(finish, wear)); }
+WidgetId pair_tile(int pair, float wear) { return Ui::id("pair", worn_id(pair, wear)); }
 
 }  // namespace
 
@@ -62,7 +55,7 @@ void Interface::to_bench(int slot) {
     if (slot != slot_ || carry_.close) bench_ = {}, in_hands_ = false;
     slot_ = slot;
     carry_ = {};
-    ui_.set_focus(slot == kGloveSlot ? pair_tile(profile.gloves) : skin_tile(profile.finish[profile.loadout.weapon[slot]]));
+    ui_.set_focus(slot == kGloveSlot ? pair_tile(profile.gloves, profile.glove_wear) : skin_tile(profile.finish[profile.loadout.weapon[slot]], profile.wear[profile.loadout.weapon[slot]]));
     speak(words_for_loadout(), true);
     if (ui_.focus()) ui_.forget_words();          // Then the one it has on says what it is.
 }
@@ -331,7 +324,7 @@ void Interface::weapon_bench() {
     turn_weapon({160, 128, 860, 500});
     move_light();
     live_weapon(w, finish, profile.wear[w], kThing, 556, 620, 600);
-    loadout_name(weapon_table()[size_t(w)].name, finish < 0 ? "" : finish_table()[size_t(finish)].name);
+    loadout_name(weapon_table()[size_t(w)].name, finish < 0 ? "" : finish_table()[size_t(finish)].name + std::string(", ") + wear_text(profile.wear[w]));
 
     const WeaponCard& card = weapon_card(w);
     const std::pair<const char*, float> bars[] = {{"Damage", card.damage}, {"Range", card.range}, {"Fire rate", card.rate}, {"Control", card.control}, {"Speed", card.speed}};
@@ -342,33 +335,37 @@ void Interface::weapon_bench() {
         p.fill({bar.x, bar.y, max(bar.w * ui_.glide(Ui::id("bar", i), bars[i].second, 0.25f, 0.25f), bar.h), bar.h}, kPaper, 4);
     }
 
-    const std::vector<int> skins = skins_for(w);
+    const std::vector<OwnedSkin> skins = skins_for(progress, w);
     std::vector<Tile> tiles;
-    for (int f : skins) tiles.push_back({skin_tile(f), weapon_look(w, f), f < 0 ? "Plain" : finish_table()[size_t(f)].name, f == finish});
+    for (const auto [f, wear] : skins) tiles.push_back({skin_tile(f, wear), weapon_look(w, f), f < 0 ? "Plain" : finish_table()[size_t(f)].name, f == finish && (f < 0 || worn_id(f, wear) == worn_id(f, profile.wear[w]))});
     const int clicked = loadout_tiles(tiles, kSkins, 2, {164, 122}, 14, {12, 12, 140, 70}, 17);
     for (size_t i = 0; i < tiles.size(); ++i)
-        if (ui_.wants_words(tiles[i].id) && skins[i] >= 0) ui_.name(tiles[i].id, tiles[i].name, std::string(finish_table()[size_t(skins[i])].sort) + ". " + finish_table()[size_t(skins[i])].about);
-    if (clicked < 0 || skins[size_t(clicked)] == finish) return;
-    profile.finish[w] = skins[size_t(clicked)];
-    profile.wear[w] = skins[size_t(clicked)] < 0 ? 0 : kConditions[0].wear;
-    ask(Request::What::kLoadoutChanged, skins[size_t(clicked)] < 0 ? 0 : 2);
+        if (ui_.wants_words(tiles[i].id) && skins[i].look >= 0) {
+            const Finish& f = finish_table()[size_t(skins[i].look)];
+            ui_.name(tiles[i].id, tiles[i].name, std::string(condition_name(skins[i].wear)) + ", " + f.sort + ". " + f.about);
+        }
+    if (clicked < 0 || tiles[size_t(clicked)].on) return;
+    profile.finish[w] = skins[size_t(clicked)].look;
+    profile.wear[w] = skins[size_t(clicked)].wear;
+    ask(Request::What::kLoadoutChanged, profile.finish[w] < 0 ? 0 : 2);
 }
 
 void Interface::glove_bench() {
     const Pair worn = gloves(profile.gloves);
     showcase(worn.look, kThing, 580, 520);
-    loadout_name(worn.name, "");
+    loadout_name(worn.name, profile.gloves < 0 ? "" : wear_text(profile.glove_wear));
+    const std::vector<OwnedSkin> pairs = gloves_for(progress);
     std::vector<Tile> tiles;
-    for (int pair = -1; pair < int(glove_table().size()); ++pair) {
+    for (const auto [pair, wear] : pairs) {
         const Pair g = gloves(pair);
-        tiles.push_back({pair_tile(pair), g.look, g.name, pair == profile.gloves});
+        tiles.push_back({pair_tile(pair, wear), g.look, g.name, pair == profile.gloves && (pair < 0 || worn_id(pair, wear) == worn_id(pair, profile.glove_wear))});
     }
     const int clicked = loadout_tiles(tiles, kSkins, 2, {164, 122}, 14, {12, 9, 140, 76}, 17);
     for (size_t i = 0; i < tiles.size(); ++i)
-        if (ui_.wants_words(tiles[i].id)) ui_.name(tiles[i].id, tiles[i].name, words_about_gloves(int(i) - 1));
-    if (clicked < 0 || clicked - 1 == profile.gloves) return;
-    profile.gloves = clicked - 1;
-    profile.glove_wear = profile.gloves < 0 ? 0 : kConditions[0].wear;
+        if (ui_.wants_words(tiles[i].id)) ui_.name(tiles[i].id, tiles[i].name, words_about_gloves(pairs[i].look));
+    if (clicked < 0 || tiles[size_t(clicked)].on) return;
+    profile.gloves = pairs[size_t(clicked)].look;
+    profile.glove_wear = pairs[size_t(clicked)].wear;
     ask(Request::What::kLoadoutChanged, profile.gloves < 0 ? 0 : 3);
 }
 

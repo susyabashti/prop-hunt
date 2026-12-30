@@ -5,14 +5,41 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <ctime>
 
 #include "play/hunters.h"
 #include "ui/catalogue.h"
+#include "ui/owned.h"
 
 namespace ph {
 namespace {
 NSString* const kSavedSettings = @"Settings";
+NSString* const kSavedProgress = @"Progress";  // What the player has earned. On its own, so that the one can never spoil the other.
 NSURL* picture_file(const PictureFile& p) { return [NSBundle.mainBundle URLForResource:@(p.file.c_str()) withExtension:nil subdirectory:@"pictures"]; }
+
+void save(const Progress& p) { [NSUserDefaults.standardUserDefaults setObject:@(to_text(p).c_str()) forKey:kSavedProgress]; }
+
+uint64_t any_number() {
+    uint64_t any = 0;
+    arc4random_buf(&any, sizeof any);
+    return any;
+}
+
+Progress saved_progress(bool everything) {
+    Progress p;
+    if (NSString* saved = [NSUserDefaults.standardUserDefaults stringForKey:kSavedProgress]) read_text(saved.UTF8String, p);
+    p.everything = everything;
+    return p;
+}
+
+// In days since 1970, by the clock on the wall.
+int today() {
+    const time_t now = time(nullptr);
+    tm here = {};
+    localtime_r(&now, &here);
+    return int((now + here.tm_gmtoff) / (24 * 60 * 60));
+}
 }
 
 std::unique_ptr<InterfaceHost> InterfaceHost::create(id<MTLDevice> device, MTLPixelFormat output, const std::string& content, std::string& error) {
@@ -26,6 +53,7 @@ std::unique_ptr<InterfaceHost> InterfaceHost::create(id<MTLDevice> device, MTLPi
     for (const PictureFile& p : picture_files())
         if (!h->drawing_->load_picture(p.slot, picture_file(p))) return error = "The picture " + p.file + " is missing", nullptr;
     h->interface_ = std::make_unique<Interface>(h->atlas_);
+    h->interface_->chance = any_number;
     h->sample_ = std::make_unique<SampleMatch>(h->interface_->profile);
 
     std::string problem;
@@ -50,12 +78,14 @@ void InterfaceHost::connect(MatchServices services) {
 
 bool InterfaceHost::show_sample(std::string_view name, bool hold) {
     if (flow_) flow_->answer({Request::What::kLeaveMatch}, interface_->profile);
+    if (!sampling_) earned_ = interface_->progress;
     sampling_ = true;
     return sample_->set_scene(name, *interface_, hold);
 }
 
 void InterfaceHost::show_game() {
     if (!flow_) return void(show_sample("main", false));
+    if (sampling_) interface_->progress = earned_;
     sampling_ = false;
     interface_->show(Screen::kMain);
 }
@@ -163,7 +193,7 @@ void InterfaceHost::vibrate(const Session* match, float seconds) {
     pad_rumble_.run(rumble_.update(seconds, strength));
 }
 
-void InterfaceHost::load_settings() {
+void InterfaceHost::load_settings(bool everything) {
     saves_ = true;
     Settings& s = interface_->settings;
     NSWorkspace* system = NSWorkspace.sharedWorkspace;
@@ -171,18 +201,25 @@ void InterfaceHost::load_settings() {
     s.solid_panels = system.accessibilityDisplayShouldReduceTransparency;
     s.read_aloud = system.voiceOverEnabled;
     if (NSString* saved = [NSUserDefaults.standardUserDefaults stringForKey:kSavedSettings]) read_text(saved.UTF8String, s, interface_->profile);
+    interface_->progress = saved_progress(everything);
+    take_off_unowned(interface_->profile, interface_->progress, interface_->hunter_kinds);
     sample_->answer({Request::What::kLoadoutChanged}, *interface_);
 }
 
-Profile InterfaceHost::saved_profile() {
+Profile InterfaceHost::saved_profile(const std::vector<HunterKind>& hunters, bool everything) {
     Settings s;
     Profile p;
     if (NSString* saved = [NSUserDefaults.standardUserDefaults stringForKey:kSavedSettings]) read_text(saved.UTF8String, s, p);
+    take_off_unowned(p, saved_progress(everything), hunters);
     return p;
 }
 
 void InterfaceHost::save_settings() const {
     if (saves_) [NSUserDefaults.standardUserDefaults setObject:@(to_text(interface_->settings, interface_->profile).c_str()) forKey:kSavedSettings];
+}
+
+void InterfaceHost::save_progress() const {
+    if (saves_ && !sampling_) save(interface_->progress);
 }
 
 void InterfaceHost::handle(const InputEvent& e) {
@@ -250,8 +287,16 @@ ControlState InterfaceHost::update(float seconds, float2 pixels) {
     own_menu().displays_hz = displays_hz_;
     own_menu().display_is_bright = display_is_bright_;
     own_menu().can_make_frames = can_make_frames_;
-    if (game) game->update(seconds, controls, ui.profile);
-    else sample_->update(seconds, controls);
+    if (game) {
+        own_menu().today = today();
+        game->level = ui.progress.level;
+        game->update(seconds, controls, ui.profile);
+        const std::vector<RoundDeeds> done = game->take_deeds();
+        for (const RoundDeeds& d : done) ui.progress.add(d, own_menu().today);
+        if (!done.empty()) save_progress();
+    } else {
+        sample_->update(seconds, controls);
+    }
     vibrate(menus || !game ? nullptr : game->session(), seconds);
     show(seconds, pixels, menu(), hud());
     const std::vector<Request> asked = ui.take_requests();
@@ -259,6 +304,7 @@ ControlState InterfaceHost::update(float seconds, float2 pixels) {
     play_sounds(asked, seconds);  // Before the answers, which may end the match.
     for (const Request& r : asked) {
         if (r.what == Request::What::kSettingsChanged || r.what == Request::What::kLoadoutChanged) save_settings();
+        if (r.what == Request::What::kProgressChanged) save_progress();
         if (r.what == Request::What::kQuit && quit) quit();
         NSPasteboard* clipboard = NSPasteboard.generalPasteboard;
         if (r.what == Request::What::kCopyInvite) [clipboard clearContents], [clipboard setString:@(r.text.c_str()) forType:NSPasteboardTypeString];

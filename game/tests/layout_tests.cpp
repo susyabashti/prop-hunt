@@ -15,6 +15,7 @@
 #include "check.h"
 #include "ui/credits.h"
 #include "ui/interface.h"
+#include "ui/owned.h"
 #include "ui/sample_match.h"
 
 using namespace ph;
@@ -34,7 +35,7 @@ struct Game {
     float2 pixels = {1440, 900};
     std::function<void(MenuState&, HudState&)> change;       // Something the pretend match never gets to.
 
-    Game() { ui.hunter_kinds = hunter_kinds, ui.credits = credits, ui.take_notes(&notes); }
+    Game() { ui.hunter_kinds = hunter_kinds, ui.credits = credits, ui.take_notes(&notes), ui.progress.everything = true; }
     void run(float seconds = 0.4f) {
         for (int i = 0; i < int(std::ceil(seconds / kFrame)); ++i) {
             match.update(kFrame, {});
@@ -341,7 +342,7 @@ std::vector<Kind> everything() {
     add("main", "a long message", [](Game& g) { g.ui.notify("You play with computer players for now. Invite friends for a match with people."); });
 
     // In a match.
-    for (const char* scene : {"hunter-hunt", "hunter-whistle", "scoreboard", "prop-hiding", "prop-hunt", "prop-hit", "prop-popped", "prop-replay", "last-catch", "round-over", "match-over", "pause"}) told(scene, "long names", long_names);
+    for (const char* scene : {"hunter-hunt", "hunter-whistle", "scoreboard", "prop-hiding", "prop-hunt", "prop-hit", "prop-popped", "prop-replay", "last-catch", "round-over", "match-over", "match-xp", "pause"}) told(scene, "long names", long_names);
     told("scoreboard", "everyone muted, popped and offline", [](MenuState& m, HudState& h) {
         long_names(m, h);
         for (HudPlayer& p : h.players) p.muted = p.can_mute, p.talking = !p.muted, p.alive = p.connected = false, p.ping_ms = 999, p.seconds_survived = 1799;
@@ -371,6 +372,54 @@ std::vector<Kind> everything() {
         told("prop-hunt", name, [f](MenuState&, HudState& h) { h.prop.form = f, h.prop.pointing_at = f, h.prop.health = h.prop.max_health = form_table()[size_t(f)].health; });
         told("prop-hiding", name, [f](MenuState&, HudState& h) { h.prop.form = f, h.prop.offered = {f, f, f, f}; });
     }
+    // What the player has earned.
+    add("match-xp", "every line there is", [](Game& g) {
+        MatchPay& m = g.ui.progress.match;
+        m.count.fill(28), m.xp.fill(12800), m.xp[MatchPay::kRoundLimit] = -1240, m.xp[MatchPay::kLongWeek] = -12840, m.total = 188350;
+        m.count[MatchPay::kHidden] = 3599;
+        m.level_before = 38, m.xp_before = 0, m.reached = {10, 15, 20, 25, 39, 40};
+    });
+    add("match-xp", "nothing, and no barrel", [](Game& g) { g.ui.progress.match = {}, g.ui.progress.barrels = 0; });
+    told("match-xp", "waiting for the others", [](MenuState&, HudState& h) {
+        for (HudPlayer& p : h.players) p.wants_rematch = true;
+    });
+    add("match-xp", "waiting for the others without a barrel", [](Game& g) {
+        g.ui.progress.barrels = 0;
+        g.change = [](MenuState&, HudState& h) {
+            for (HudPlayer& p : h.players) p.wants_rematch = true;
+        };
+    });
+    for (const auto& [level, xp] : {std::pair(1, 0), {10, 3000}, {39, 1}, {40, 90000}})
+        add("rewards", "level " + std::to_string(level), [l = level, xp = xp](Game& g) {
+            Progress& p = g.ui.progress;
+            p.level = l, p.xp = xp, p.week_xp = l * 200, p.barrels = l / 10;
+            g.ui.show(Screen::kMain), g.ui.show(Screen::kRewards);
+        });
+    for (int f = 0; f < int(finish_table().size()); ++f)
+        for (const int keep : {-1, 0, 1})
+            add("barrel", std::string(finish_table()[size_t(f)].name) + (keep < 0 ? "" : ", kept"), [f, keep](Game& g) {
+                const auto weapon = [f](int by) { return std::string(weapon_table()[size_t(f + by) % weapon_table().size()].id); };
+                const std::string look = finish_table()[size_t(f)].id;
+                g.ui.progress.offer = {{weapon(0), look, 0.4f}, {"", glove_table()[size_t(f) % glove_table().size()].id, 0.9999f}, {weapon(4), look, 0.1f}};
+                g.ui.show_barrel(3, keep);
+            });
+    for (const HunterKind& h : hunter_kinds)
+        for (const bool met : {false, true})
+            if (!h.for_all()) add("stranger", h.name + (met ? "" : ", in the barrel"), [id = h.id, met](Game& g) { g.ui.progress.stranger = id, g.ui.progress.hunters.clear(), g.ui.show_stranger(met); });
+    for (const int level : {1, 9, 40})
+        for (const int barrels : {0, 3})
+            add("main", "level " + std::to_string(level) + (barrels ? " with barrels" : ""), [level, barrels](Game& g) { g.ui.progress.level = level, g.ui.progress.xp = 0, g.ui.progress.barrels = barrels; });
+    add("barrel", "one still closed", [](Game& g) { g.ui.show_barrel(2); });
+    for (int w = 0; w < int(weapon_table().size()); ++w)
+        for (const bool worn : {false, true})
+            add("loadout", std::string("only what was earned for the ") + weapon_table()[size_t(w)].name + (worn ? ", put on" : ""), [w, worn](Game& g) {
+                g.ui.progress.everything = false;
+                g.ui.carry(w);
+                if (const std::vector<OwnedSkin> skins = skins_for(g.ui.progress, w); worn) g.ui.profile.finish[w] = skins.back().look, g.ui.profile.wear[w] = skins.back().wear;
+                g.ui.show_loadout({.slot = g.ui.loadout_slot()});
+            });
+    add("loadout-gloves", "only those that were earned", [](Game& g) { g.ui.progress.everything = false, g.ui.profile.gloves = 2, g.ui.profile.glove_wear = 0.0781f; });
+    add("hunters", "only those that were earned", [](Game& g) { g.ui.progress.everything = false; });
     for (const char* scene : {"prop-popped", "prop-replay", "last-catch", "round-over"})
         told(scene, "the longest form", [](MenuState& m, HudState& h) { long_names(m, h), h.popped.form = h.replay.form = h.round_end.last_form = longest_form(); });
     return all;
