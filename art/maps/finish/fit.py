@@ -30,11 +30,11 @@ VERBOSE, BEGAN = 'FIT_VERBOSE' in os.environ, time.time()
 LARGE = 12.0      # Solids longer than this are walls and floors, which are drawn as they are.
 HEADROOM = 1.9    # Above a ramp.
 SMALL = .28       # And so is whatever is shorter than this, such as crumbs.
-SOFT = ("Grass", "foliage", "leafcore", "net", "clear", "water", "Water", "sea", "fall", "puddle", "foam", "far", "haystraw", "flame", "daylight", "skyglass")
+SOFT = ("Grass", "foliage", "leafcore", "net", "clear", "water", "Water", "sea", "fall", "film", "puddle", "foam", "far", "haystraw", "flame", "daylight", "skyglass")
 GROUND = ("snow", "trodden", "riverice", "gneiss")  # What uneven ground is drawn with. Large pieces that follow it are the land itself.
-MADE_OF = dict(wood="wood", metal="metal", stone="stone", plaster="plaster", fabric="fabric", ceramic="ceramic", glass="glass", rubber="rubber")
+MADE_OF = dict(wood="wood", metal="metal", stone="stone", plaster="plaster stucco", fabric="fabric", ceramic="ceramic", glass="glass", rubber="rubber")
 KINDS = dict(  # What the sheets and plain colours of `make.py` are made of, for sounds and marks.
-    stone="cobbles flags masonry paving stone sand dirt redrock stonework soil", ceramic="brick clay enamel glaze pooltile dial opal", plaster="plaster",
+    stone="terrazzo cobbles flags masonry paving stone sand dirt redrock stonework soil", ceramic="fingertile mosaic lidoprints brick clay enamel glaze pooltile dial opal", plaster="plaster stucco",
     metal="metal inox brassy coppery silvery hot hotter mirror", fabric="fabric cloth weave linen canvas haystack straw", glass="ice frost pane frosted")
 MATERIAL = {name: kind for kind, names in KINDS.items() for name in names.split()}
 STRIP_KIND = dict(iron="metal", brass="metal", trim="stone")

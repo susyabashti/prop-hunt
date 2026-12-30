@@ -13,7 +13,8 @@ SHEET_METRES = dict(cobbles=4, flags=2.4, masonry=4, brick=2, planks=2.4, boards
                     linodark=4, linolight=4, inox=4, frost=4, oakwood=4, cherrywood=4, paint=4, wallpaper=4, enamel=2, cardboard=2, corkboard=2, weave=1, prints=8,
                     clapboard=4, barnwood=4, dirt=8, redrock=8, signs=8, canvas=2, haystack=1.5,
                     glaze=4, pooltile=4, deckblue=3, deckred=3, bathprints=8, stonework=2, clubpaper=2,
-                    snow=4, trodden=4, snowblock=4, riverice=8, blueice=4, alclad=4, gneiss=8, seatcloth=1, airline=1)
+                    snow=4, trodden=4, snowblock=4, riverice=8, blueice=4, alclad=4, gneiss=8, seatcloth=1, airline=1,
+                    stucco=4, fingertile=4, mosaic=2, terrazzo=4, parquet=4, lidoprints=8)
 ROWS = dict(  # The names and heights of the rows on each sheet of strips, from the bottom up.
     details=(("teal", .24), ("olive", .24), ("blue", .24), ("red", .24), ("timber", .24), ("oak", .24), ("trim", .30), ("iron", .05), ("brass", .04)),
     toys=(("sage", .24), ("cherry", .24), ("sun", .24), ("cobalt", .24), ("leaf", .24), ("hewn", .34), ("honey", .24)),
