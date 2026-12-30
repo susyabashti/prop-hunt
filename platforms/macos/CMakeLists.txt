@@ -97,7 +97,7 @@ add_dependencies(FistfulOfProps ui_atlas_file)
 target_include_directories(FistfulOfProps PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(FistfulOfProps PRIVATE -fobjc-arc)
 target_link_libraries(FistfulOfProps PRIVATE game network "-framework AppKit" "-framework IOKit" "-framework Metal" "-framework MetalFX" "-framework QuartzCore"
-  ate "-framework GameController" "-framework CoreHaptics" "-framework ImageIO" "-framework MetalKit" "-framework UniformTypeIdentifiers" "-framework AVFoundation" "-framework AVFAudio" "-framework AudioToolbox" "-framework CoreAudio")
+  ate "-framework GameController" "-framework CoreHaptics" "-framework ImageIO" "-framework MetalKit" "-framework UniformTypeIdentifiers" "-framework AVFoundation" "-framework AVFAudio" "-framework AudioToolbox" "-framework CoreAudio" compression)
 set_target_properties(FistfulOfProps PROPERTIES
   OUTPUT_NAME "A Fistful of Props"
   MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in)
@@ -224,6 +224,6 @@ add_executable(finish_painter_test metal/finish_painter_test.mm metal/finish_pai
 target_include_directories(finish_painter_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(finish_painter_test PRIVATE -fobjc-arc)
 target_link_libraries(finish_painter_test PRIVATE game ate "-framework CoreGraphics" "-framework Foundation" "-framework ImageIO" "-framework Metal" "-framework MetalKit"
-  "-framework UniformTypeIdentifiers")
+  "-framework UniformTypeIdentifiers" compression)
 add_test(NAME mac_finishes COMMAND finish_painter_test ${metallib} ${PROJECT_SOURCE_DIR}/content)
 set_tests_properties(mac_finishes PROPERTIES SKIP_RETURN_CODE 77)

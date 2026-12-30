@@ -49,18 +49,34 @@ uint32_t StillShadows::update(GpuFrame& f, uint32_t frame_number, uint32_t wrong
     uint32_t redraw = 0;
     int soonest = -1;
     float most_used = 0.5f;  // Below this there is no hurry.
+    float3 ahead[PH_CASCADES] = {};  // How far each map may go on in the direction the view is moving, in its own units.
     for (int i = 0; i < PH_CASCADES; ++i) {
         const float4x4 &fresh = f.shadow_matrix[i], &kept = kept_[i];
         bool sun_moved = false;
         for (int c = 0; c < 3; ++c) sun_moved |= length(fresh.c[c].xyz() - kept.c[c].xyz()) > 1e-6f;
         const float radius = (&f.cascade_texel.x)[i] * float(points_) / 2;
         const float spare = radius - radius / (1 + kShadowMargin);
-        const float3 moved = (fresh.c[3] - kept.c[3]).xyz() * float3(radius, radius, kShadowReach + radius);
+        const float3 metres(radius, radius, kShadowReach + radius);
+        const float3 moved = (fresh.c[3] - kept.c[3]).xyz() * metres, step = have_ ? (fresh.c[3] - wanted_[i].c[3]).xyz() * metres : float3();
         const float used = max(abs(moved.x), max(abs(moved.y), abs(moved.z))) / spare;
-        // While the time of day changes, every map goes out of date at once. The two far ones take turns.
-        const bool turn = i < 2 || (frame_number & 1) == uint32_t(i & 1);
+        // What a map has left on the side that the view is moving away from is of no use, so only the other side counts.
+        const auto going = [](float so_far, float now) { return so_far * now < 0 ? 0.f : abs(so_far); };
+        const float leaving = max(going(moved.x, step.x), max(going(moved.y, step.y), going(moved.z, step.z))) / spare;
+        // A map that is drawn while the view turns goes ahead of it, and lasts about twice as long. By whole texels, so
+        // the shadows are the ones it would have had. A view that jumps is not going anywhere.
+        const float fastest = max(abs(step.x), max(abs(step.y), abs(step.z)));
+        if (fastest > 0 && fastest < 4 * spare) {
+            const float3 lead = step * min(kLeadFrames, 0.9f * spare / fastest);
+            const float texel = 2 / float(points_);
+            ahead[i] = {std::round(lead.x / radius / texel) * texel, std::round(lead.y / radius / texel) * texel, lead.z / metres.z};
+        }
+        wanted_[i] = fresh;
+        // While the time of day changes, every map goes out of date at once. The nearest is drawn in every frame, and the
+        // others take turns: 1, 2, 1, 3. The sun gets less than a tenth of a degree further from one frame to the next.
+        static constexpr int kTurns[] = {1, 2, 1, 3};
+        const bool turn = i == 0 || kTurns[frame_number & 3] == i;
         if (!have_ || used > 0.95f || (sun_moved && turn)) redraw |= 1u << i;
-        else if (used > most_used) most_used = used, soonest = i;
+        else if (leaving > most_used) most_used = leaving, soonest = i;
     }
     // Spread the work: when no map is due, correct a wrong one, nearest first, or draw the one that will be due first.
     // Taking over objects at rest only saves time later, so that happens at most once a second for each map.
@@ -69,8 +85,11 @@ uint32_t StillShadows::update(GpuFrame& f, uint32_t frame_number, uint32_t wrong
     for (int i = 0; i < PH_CASCADES && !redraw; ++i)
         if (missing >> i & 1 && frame_number - drawn_at_[i] > 120) redraw = 1u << i;
     for (int i = 0; i < PH_CASCADES; ++i) {
-        if (redraw >> i & 1) kept_[i] = f.shadow_matrix[i], drawn_at_[i] = frame_number;
-        else f.shadow_matrix[i] = kept_[i];
+        if (redraw >> i & 1) {
+            kept_[i] = f.shadow_matrix[i], drawn_at_[i] = frame_number;
+            kept_[i].c[3] = kept_[i].c[3] + float4(ahead[i], 0);
+        }
+        f.shadow_matrix[i] = kept_[i];
     }
     have_ = true;
     return redraw;

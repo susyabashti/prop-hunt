@@ -260,7 +260,8 @@ and that moves nothing either.
 | Normal | OpenGL direction (+Y up), as glTF requires | Linear |
 
 Store pictures in the file as PNG or JPEG. The Mac build compresses each one once for the GPU, and does only new
-or changed ones after that. A file opened with `--hunter` or `--hands` from outside `content/` skips this, so it
+or changed ones after that. On disk each is packed once more with LZFSE, which loses nothing and halves it. It is
+unpacked while it loads. A file opened with `--hunter` or `--hands` from outside `content/` skips this, so it
 takes four times the memory.
 
 Paint no lighting into base colour. Keep it between about 0.04 and 0.85 so bounced light behaves.

@@ -71,6 +71,14 @@ struct Performer {
         const float3 d = there - session.camera().at;
         input.turn = {wrap_angle(std::atan2(-d.x, -d.z) - session.camera().yaw), std::atan2(d.y, length(float2(d.x, d.z))) - session.camera().pitch};
     }
+    // The same for a Prop, whose camera swings round behind it. Seen from the camera, a Hunter beside the Prop would be on
+    // the other side after each turn, and the view would flip in every frame. And no hand turns faster than this.
+    void look_past_myself(float3 there) {
+        constexpr float kFlick = 2 * kPi * float(kFrame);  // Once around in a second.
+        const float3 d = there - (session.me().motion.position + float3(0, 1, 0));
+        const float2 wanted = {wrap_angle(std::atan2(-d.x, -d.z) - session.camera().yaw), std::atan2(d.y, length(float2(d.x, d.z))) - session.camera().pitch};
+        input.turn = {clamp(wanted.x, -kFlick, kFlick), clamp(wanted.y, -kFlick, kFlick)};
+    }
 };
 
 void hunt(Performer& p) {
@@ -151,10 +159,10 @@ void hide(Performer& p) {
             float nearest = 1e9f;
             float3 there;
             for (const Client::Figure& h : p.session.hunters()) {
-                const float away = length(h.position - p.session.camera().at);
+                const float away = length(h.position - p.session.me().motion.position);
                 if (away < nearest) nearest = away, there = h.position + float3(0, 1.1f, 0);
             }
-            if (nearest < 1e9f && hud.alive) p.look_at(there);
+            if (nearest < 1e9f && hud.alive) p.look_past_myself(there);
             p.frame(i == 479 ? name : nullptr);
         }
     }
