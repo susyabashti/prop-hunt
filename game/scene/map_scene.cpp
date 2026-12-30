@@ -357,6 +357,19 @@ void PropsOnShow::show(Scene& scene, int slot, int form, const Pose& pose, float
     for (size_t p = 0; p < parts.size(); ++p) instances[p].transform = place * parts[p].place, instances[p].struck = struck;
 }
 
+bool load_loose_shapes(const std::vector<std::string>& files, Scene& scene, std::vector<LooseShape>& out, std::string& error) {
+    std::vector<std::shared_ptr<Model>> models;
+    if (!load_all(files, models, error)) return false;
+    for (size_t i = 0; i < files.size(); ++i) {
+        if (models[i]->parts.size() != 1) return error = files[i] + " has more than one part", false;
+        const SceneModel placed = scene.models[add_model(scene, models[i])];
+        SharedMeshes meshes(scene, placed);
+        out.push_back({meshes.of(models[i]->parts[0]), meshes.material_of(models[i]->parts[0])});
+        models[i]->forget_triangles();
+    }
+    return true;
+}
+
 bool ThingsOnShow::load(const std::vector<std::string>& files, const std::vector<int>& which, Scene& scene, std::string& error) {
     things_.clear();
     if (which.empty()) return true;

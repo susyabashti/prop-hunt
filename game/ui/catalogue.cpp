@@ -308,7 +308,7 @@ std::span<const PictureFile> picture_files() {
     static const std::vector<PictureFile> all = [] {
         std::vector<PictureFile> out = {{kHunterPlace, "hunter-place.jpg", 1800, 1125}, {kHunterPlaceSoft, "hunter-place-soft.jpg", 720, 450}, {kLogo, "logo.webp", 1746, 725},
                                         {kLevelBadges, "level-badges.webp", 2560, 1600}, {kBarrelPicture, "barrel.webp", 720, 720},
-                                        {kEarnedBadges, "earned-badges.webp", 1760, 1320}, {kWeaponBadges, "weapon-badges.webp", 1600, 1280}, {kYearBadges, "year-badges-2027.webp", 4800, 960}};
+                                        {kEarnedBadges, "earned-badges.webp", 1760, 1320}, {kWeaponBadges, "weapon-badges.webp", 1600, 1280}, {kYearBadges, "year-badges-2027.webp", 4800, 960}, {kPropGifts, "prop-gifts.webp", 2560, 1280}};
         for (size_t i = 0; i < std::size(kPictures); ++i) out.push_back({PictureId(1 + i), kPictures[i].file, kPictures[i].width, kPictures[i].height});
         const float2 skins = kSkinCell * float2(float(1 + std::size(kFinishes)), float(weapon_table().size()));
         out.push_back({kSkinPicture, "weapon-skins.webp", skins.x, skins.y});
@@ -363,6 +363,8 @@ Cutout level_badge(int level) { return one_of(kLevelBadges, level - 1, 8, 5); }
 Cutout mastery_badge(int level) { return one_of(kWeaponBadges, level - 1, 5, 4); }
 Cutout earned_badge(Badge badge) { return one_of(kEarnedBadges, int(badge), 4, 3); }
 Cutout year_badge(int, int times) { return one_of(kYearBadges, times - 1, 5, 1); }  // 2027 is the only one so far.
+Cutout burst_look(int burst) { return one_of(kPropGifts, burst - 1, 8, 4); }  // Two rows, as in the table without the confetti.
+Cutout trial_barrel() { return {kPropGifts, {0, 0.5f, 0.25f, 1}, 1}; }
 Cutout weapon_look(int weapon, int finish) {
     const float2 size = size_of(weapon_picture(weapon)), room = kSkinCell - 2 * kSkinEdge;
     const float k = min(room.x / size.x, room.y / size.y);

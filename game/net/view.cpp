@@ -238,6 +238,8 @@ void write_view(BitWriter& out, const View& view, const View& base) {
     write_list(out, view.objects, base.objects, 10, [](const SeenObject& o) { return uint32_t(o.id); }, [&](const SeenObject& o, const SeenObject& b) {
         out.flag(o.form != b.form);
         if (o.form != b.form) out.bits(o.form, 8);
+        out.flag(o.smoke != b.smoke);
+        if (o.smoke != b.smoke) out.bits(o.smoke, 6);
         write_pose(out, o.pose, b.pose);
     });
     write_list(out, view.hunters, base.hunters, 4, [](const SeenHunter& h) { return uint32_t(h.player); }, [&](const SeenHunter& h, const SeenHunter& b) {
@@ -269,8 +271,9 @@ bool read_view(BitReader& in, View& view, const View& base) {
     const int forms = int(form_table().size()), weapons = int(weapon_table().size());
     bool ok = read_list(in, view.objects, 10, 1023, [](const SeenObject& o) { return uint32_t(o.id); }, [](SeenObject& o, uint32_t k) { o.id = uint16_t(k); }, [&](SeenObject& o) {
         if (in.flag()) o.form = uint16_t(in.bits(8));
+        if (in.flag()) o.smoke = uint8_t(in.bits(6));
         read_pose(in, o.pose);
-        return o.form < forms;
+        return o.form < forms && o.smoke < prop_parts(PropPart::kSmoke).size();
     });
     ok = ok && read_list(in, view.hunters, 4, kMaxPlayers, [](const SeenHunter& h) { return uint32_t(h.player); }, [](SeenHunter& h, uint32_t k) { h.player = uint8_t(k); }, [&](SeenHunter& h) {
         h.x = read_near(in, h.x);

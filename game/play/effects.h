@@ -35,6 +35,13 @@ public:
     using Walls = std::function<float(float3 from, float3 direction, float length, float3& normal)>;
 
     explicit Effects(Scene& scene);
+    // What bursts out of a decoy instead of confetti. The shape stands on the middle of its base, `size` large.
+    struct Burst {
+        uint32_t mesh = 0, material = 0;
+        float3 size;
+        enum Kind : uint8_t { kRound, kFlat, kLong, kLight } kind = kRound;  // How it comes to rest. A light one flutters down.
+    };
+    void learn(int burst, const Burst& what);
 
     // --- Weapons. `who` tells apart the barrels that get hot, and `weapon` is a place in weapon_table().
     void fire(int who, float3 muzzle, float3 along, int weapon);
@@ -48,10 +55,12 @@ public:
     void hit(float3 at, float3 normal, Material material, int form = -1);
 
     // --- Props. `size` is the width, height and depth of the shape, and `base` the middle of its foot.
-    void change_form(float3 base, float3 size);
+    // `smoke` is its colour as on screen, 0xRRGGBB.
+    void change_form(float3 base, float3 size, uint32_t smoke = 0xEFE3D2);
     // `push` is the way the last shot was going.
     void pop(float3 middle, int form, float3 push, float floor);
-    void pop_decoy(float3 middle, int form, float floor);
+    // `burst` is a place among the PropPart::kBurst. One that was never learnt bursts into confetti, like the first.
+    void pop_decoy(float3 middle, int form, float floor, int burst = 0);
     // `softened` is for players who chose "Soften flashes": it lights walls no more than a shot does.
     void bang(float3 at, float floor, bool softened = false);
 
@@ -93,7 +102,9 @@ private:
         float3 at, velocity, axis = {0, 1, 0};
         Quat turn;
         float spin = 0, size = 1, age = 0, life = 1, bounce = 0.35f, drag = 0, floor = -1000, pops_in = 0;
-        enum Rest : uint8_t { kTumbles, kOnItsFace, kOnItsSide } rest = kTumbles;
+        enum Rest : uint8_t { kTumbles, kOnItsFace, kOnItsSide, kOnItsFoot } rest = kTumbles;
+        float thick = 0.012f;           // How far its middle is from what it lies on, before it is scaled.
+        float middle = 0;               // How high the middle is above the point that the shape is drawn around.
         bool paper = false, still = false, ends_in_glint = false;
         int with = -1;                  // A second shape in the same place, such as the brass foot of a shell.
         uint32_t with_material = 0;
@@ -123,6 +134,8 @@ private:
     void glints(float3 middle, float3 reach, int count, float size, float speed, float life);
     void drops(float3 at, float3 way, float spread, int count, float size, float speed, float3 colour, float floor);
     void spill(float3 at, float size, float3 colour, float life);
+    void confetti(float3 middle, float3 half, float mean, float floor);
+    void burst_of(const Burst& what, float3 middle, float3 half, float mean, float floor);
     void pieces_of(int form, float3 middle, float3 reach, int count, float size, float3 push, float speed, float floor, float life);
     Barrel& barrel(int who);
     void move(Mote& m, float seconds);
@@ -134,6 +147,7 @@ private:
     std::vector<Bit> bits_;
     std::vector<Light> lights_;
     std::vector<Barrel> barrels_;
+    std::vector<Burst> bursts_;         // By their place among the PropPart::kBurst. Those never learnt have no size.
     float clock_ = 0;
     uint32_t state_ = 0x2545F491u;
 };

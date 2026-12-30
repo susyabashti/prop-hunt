@@ -20,7 +20,12 @@ std::string_view name_of(Cue cue) {
         case Cue::kBack: return "back";
         case Cue::kLevel: return "match-found";
         case Cue::kPop: return "moments/prop-popped";
+        case Cue::kDisguise: return "moments/change";
+        case Cue::kDecoy: return "moments/decoy-popped";
+        default: break;
     }
+    static constexpr std::string_view whistles[] = {"whistles/fweet-fweet", "whistles/yoo-hoo", "whistles/over-here", "whistles/our-tune", "whistles/fweeoo-whit", "whistles/fwip-hoo-fweeoo"};
+    if (cue >= Cue::kWhistle && cue <= Cue::kLastWhistle) return whistles[size_t(cue) - size_t(Cue::kWhistle)];
     return {};
 }
 

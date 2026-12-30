@@ -61,8 +61,10 @@ public:
         int slot = 0;                             // Of what it shows large.
         WeaponCategory category = WeaponCategory::kNone;  // Or else all weapons of this one.
         bool close = false, in_hands = false;     // A closer look, and in the player's hands.
+        PropPart part = PropPart::kSmoke;         // Of their Prop,
+        bool tried = false;                       // and it is being tried out.
     };
-    static constexpr int kGloveSlot = kWeaponSlots, kSlots = kWeaponSlots + 1;  // The Loadout has the weapons, then the gloves.
+    static constexpr int kGloveSlot = kWeaponSlots, kPropSlot = kWeaponSlots + 1, kSlots = kWeaponSlots + 2;  // The Loadout has the weapons, then the gloves, then what their Prop does.
     void show_loadout(const LoadoutPlace& at);    // Goes to one place in it, without a way back.
     int loadout_slot() const { return slot_; }
     void carry(int weapon);                       // Takes it along. The Loadout is at its slot.
@@ -170,6 +172,12 @@ private:
     };
     int loadout_tiles(const std::vector<Tile>& all, Rect window, int across, float2 size, float gap, Rect picture, float text, const std::function<void(int, Rect, bool)>& fill = {});
     void loadout_weapons();
+    // --- prop_bench.cpp ---
+    void prop_bench();
+    void gift_picture(const PropGift& gift, Rect r);  // As small as on a tile.
+    void try_out();                               // Shows on the barrel what the player has chosen.
+    void trial(float2 middle, float size);
+    std::string words_about_gift(const PropGift& gift) const;
     void loadout_name(std::string_view name, std::string_view skin);
     void weapon_bench();
     void glove_bench();
@@ -245,6 +253,7 @@ private:
         Cutout badge;
         bool hunter = false;                      // Their face rather than a badge.
         int who = -1;
+        std::optional<PropGift> gift = {};        // Or that.
     };
     std::vector<News> news_of_match() const;
     void news_cards(float y);
@@ -395,6 +404,12 @@ private:
         float at = 0, to = 0;                     // How far the tiles are scrolled, in points, and will be.
         bool open = false;                        // They have scrolled to what the player has.
     } carry_;
+    PropPart prop_part_ = PropPart::kSmoke;       // The one on show.
+    struct Trial {
+        PropGift what;
+        float age = 100;                          // Seconds since it began.
+        int times = 0;
+    } trial_;
     struct Hop {
         uint32_t shows = 0;
         float age = 1;                            // Seconds since it began to show that.
@@ -493,6 +508,8 @@ private:
 
 // Shared by the menus and the match.
 std::string clock_text(float seconds);            // 2:41
+float scatter(uint32_t a, uint32_t b);           // Always the same for the same two numbers, from 0 to 1.
+constexpr Colour kConfetti[] = {rgb(0xffc23c), rgb(0x22a699), rgb(0xef5a2b), rgb(0x4a7fd6), rgb(0xf2b3bd)};
 std::string grouped(int n);                       // 12,650
 
 }  // namespace ph

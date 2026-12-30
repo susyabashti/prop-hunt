@@ -444,6 +444,12 @@ std::vector<Kind> everything() {
                 if (const std::vector<OwnedSkin> skins = skins_for(g.ui.progress, w); worn) g.ui.profile.finish[w] = skins.back().look, g.ui.profile.wear[w] = skins.back().wear;
                 g.ui.show_loadout({.slot = g.ui.loadout_slot()});
             });
+    for (int part = 0; part < kPropParts; ++part)
+        for (int i = 0; i < int(prop_parts(PropPart(part)).size()); ++i)
+            add("loadout-prop", prop_parts(PropPart(part))[size_t(i)].name, [part, i](Game& g) {
+                g.ui.progress.everything = true, g.ui.profile.prop.which[size_t(part)] = uint8_t(i);
+                g.ui.show_loadout({.slot = Interface::kPropSlot, .part = PropPart(part)});
+            });
     add("loadout-gloves", "only those that were earned", [](Game& g) { g.ui.progress.everything = false, g.ui.profile.gloves = 2, g.ui.profile.glove_wear = 0.0781f; });
     add("hunters", "only those that were earned", [](Game& g) { g.ui.progress.everything = false; });
     for (const char* scene : {"prop-popped", "prop-replay", "last-catch", "round-over"})

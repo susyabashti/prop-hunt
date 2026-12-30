@@ -90,6 +90,7 @@ add_library(game STATIC
   sim/paths.cpp
   sim/plaza.cpp
   sim/player.cpp
+  sim/prop_looks.cpp
   sim/solids.cpp
   sim/walker.cpp
   sim/slide.cpp
@@ -112,6 +113,7 @@ add_library(game STATIC
   ui/replay.cpp
   ui/results.cpp
   ui/badges.cpp
+  ui/prop_bench.cpp
   ui/rewards.cpp
   ui/sample_match.cpp
   ui/settings.cpp

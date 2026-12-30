@@ -103,11 +103,31 @@ doubled week. Those of pistols and melee weapons count three times, because they
 
 | Level | A weapon brings | Hiding brings |
 | ---: | :--- | :--- |
+| 5 | | Gold coins out of your decoys |
 | 10 | A barrel with three skins for it | Alley Tag for one of the weapons carried |
-| 15 | Maestro, Factory New | |
+| 15 | Maestro, Factory New | Gold dust for a new disguise |
 | 20 | Night Watch, Factory New | Alley Tag for every weapon |
 
 These three finishes are in no barrel, so they show what somebody has done.
+
+## Rewards for Props
+
+A Prop has to look like any other thing, so nothing can be worn while hiding. What they earn shows in the three moments when
+they are seen anyway:
+
+| | When | How many |
+| :--- | :--- | ---: |
+| Smoke | They change their disguise, and somebody watches | 9 |
+| Decoys | One of their decoys is shot: what flies out | 17 |
+| Last laugh | They survived. One after the other the living Props hop, spin or wobble and whistle, once the round is over | 9 |
+
+Levels 3, 8, 13 and so on up to 38 bring one, eight for each climb to the top, in the order of `prop_gift` in
+`game/progress`. What a player owns follows from their levels, so it is not kept anywhere. All of them are listed in
+`game/sim/prop_looks.cpp`. A new one goes at the end of its list, because the number of each is sent and saved.
+
+**None of this may tell a Hunter anything early.** They learn the colour only with a change they could see, the things in a
+decoy only when it bursts, and the laughs only after the round. A Prop, a decoy and a barrel all have a colour of 0 until
+then. `secrets` in `online_tests.cpp` checks this.
 
 ## The badge of the year
 

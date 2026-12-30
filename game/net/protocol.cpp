@@ -50,11 +50,16 @@ void write_outfit(BitWriter& out, const Outfit& o) {
     out.text(o.hunter);
     write_skin(out, o.gloves);
     for (const SkinChoice& s : o.weapons) write_skin(out, s);
+    for (uint8_t which : o.prop.which) out.bits(which, 6);
 }
 void read_outfit(BitReader& in, Outfit& o) {
     o.hunter = read_id(in);
     read_skin(in, o.gloves);
     for (SkinChoice& s : o.weapons) read_skin(in, s);
+    for (int p = 0; p < kPropParts; ++p) {
+        const uint32_t which = in.bits(6);
+        o.prop.which[size_t(p)] = uint8_t(which < prop_parts(PropPart(p)).size() ? which : 0);
+    }
 }
 void write_honours(BitWriter& out, const Honours& h) {
     out.bits(h.level, 6), out.bits(h.year, 7), out.bits(h.times, 3);

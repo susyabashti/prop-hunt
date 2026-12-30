@@ -33,7 +33,8 @@ constexpr PictureId kHunterPlace = PH_UI_PICTURE_SLOTS - 4, kHunterPlaceSoft = P
 constexpr PictureId kLogo = PH_UI_PICTURE_SLOTS - 6;             // The barrel and the game's name, on the main menu. Made by art/logo/make.py.
 constexpr PictureId kLevelBadges = PH_UI_PICTURE_SLOTS - 7, kBarrelPicture = PH_UI_PICTURE_SLOTS - 8;  // One badge for each level, all in one picture, and what skins come in. Made by art/badges.
 constexpr PictureId kEarnedBadges = PH_UI_PICTURE_SLOTS - 9, kWeaponBadges = PH_UI_PICTURE_SLOTS - 10, kYearBadges = PH_UI_PICTURE_SLOTS - 11;  // Made there too, and just as many in one.
-constexpr PictureId kLastFreePicture = kYearBadges - 1;
+constexpr PictureId kPropGifts = PH_UI_PICTURE_SLOTS - 12;  // What bursts out of decoys, and a barrel to try it on.
+constexpr PictureId kLastFreePicture = kPropGifts - 1;
 constexpr int kHuntersAcross = 8;                                // In those pictures. Then follows the next row.
 inline const float2 kHunterFaceSize = {384, 346}, kHunterGloveSize = {252, 204};  // Of one of them, in pixels.
 PictureId map_picture(MapId map);
@@ -52,6 +53,8 @@ Cutout level_badge(int level);
 Cutout mastery_badge(int level);          // The same one for every weapon.
 Cutout earned_badge(Badge badge);
 Cutout year_badge(int year, int times);   // It is drawn anew for every year, and has other stones each time it is earned.
+Cutout burst_look(int burst);           // One of what bursts out of a decoy: a place among the PropPart::kBurst, from 1.
+Cutout trial_barrel();                  // Every part of a Prop is tried out on it.
 Cutout weapon_look(int weapon, int finish);  // From the side, in any finish. Up to about 200 points wide.
 // -1 is this Hunter's own pair. See pictures_of_hunter: not every Hunter has a picture of it, or of any pair in their hands.
 PictureId glove_picture(int glove, std::string_view hunter);

@@ -81,6 +81,8 @@ void every_letter_is_there() {
     for (const Condition& c : kConditions) check(c.name);
     for (size_t a = 0; a < kActionCount; ++a) check(name_of(Action(a)));
     for (int b = 0; b < kBadges; ++b) check(badge_kind(Badge(b)).name), check(badge_kind(Badge(b)).how);
+    for (int part = 0; part < kPropParts; ++part)
+        for (const PropPartKind& k : prop_parts(PropPart(part))) check(k.name);
     for (int l = 1; l <= kTopMastery; ++l) check(mastery_gift(false, l)), check(mastery_gift(true, l));
     for (int m = 0; m < kMapCount; ++m) check(map_name(MapId(m))), check(map_about(MapId(m)));
     for (const HunterKind& h : hunter_kinds)
@@ -483,9 +485,9 @@ void every_look_has_its_own_place() {
 void choices_reach_the_match() {
     Profile p;
     CHECK(card_of(p, "Eve").outfit.gloves.id.empty(), "a new player wears the Hunter's own");
-    p.hunter = "nonna", p.gloves = 3, p.glove_wear = 0.3f;
+    p.hunter = "nonna", p.gloves = 3, p.glove_wear = 0.3f, p.prop.which = {1, 5, 6};
     const Outfit o = card_of(p, "Eve").outfit;
-    CHECK(o.hunter == "nonna" && o.gloves.id == "quench-gloves" && o.gloves.wear == 0.3f, "%s wears %s", o.hunter.c_str(), o.gloves.id.c_str());
+    CHECK(o.prop == p.prop && o.hunter == "nonna" && o.gloves.id == "quench-gloves" && o.gloves.wear == 0.3f, "%s wears %s", o.hunter.c_str(), o.gloves.id.c_str());
 }
 
 // The menus leave the world behind them alone. Only the screen for choosing a Hunter covers all of it, once it is there.
@@ -970,13 +972,52 @@ void mastery_leads_to_the_loadout() {
     CHECK(shows(g.ui.painter().shapes(), kWeaponBadges) && !shows(g.ui.painter().shapes(), kLevelBadges), "no weapon levels");
     const std::array<uint8_t, kWeaponSlots> carried = std::to_array(g.ui.profile.loadout.weapon);
     g.point({1200, 640}), g.press(Key::kMouseLeft), g.run();
-    CHECK(g.ui.screen() == Screen::kRewards, "hiding leads nowhere");
+    CHECK(g.ui.screen() == Screen::kLoadout && g.ui.loadout_slot() == Interface::kPropSlot, "hiding leads to the Prop");
+    g.press(Key::kEscape), g.run();
     g.point({520, 300}), g.press(Key::kMouseLeft), g.run();
     CHECK(g.ui.screen() == Screen::kLoadout && g.ui.loadout_slot() == 0 && std::to_array(g.ui.profile.loadout.weapon) == carried, "a weapon leads to the Loadout, and changes nothing");
     g.press(Key::kEscape), g.run(), g.press(Key::kEscape), g.run();
     CHECK(g.ui.screen() == Screen::kRewards && !shows(g.ui.painter().shapes(), kLevelBadges), "not back to the weapon levels");
     g.press(Key::kEscape), g.run();
     CHECK(g.ui.screen() == Screen::kMain, "and then to the main menu");
+}
+
+// The Prop has a place in the Loadout: what was earned for it is there, a click takes it and shows it, and nothing else is there.
+void a_prop_has_a_look_of_its_own() {
+    Game g;
+    g.open("loadout");
+    g.ui.progress.everything = false;
+    LayoutNotes notes;
+    g.ui.take_notes(&notes);
+    const auto cues = [&g](Cue c) { return std::count(g.heard.begin(), g.heard.end(), c); };
+    g.ui.profile.prop = {};
+    g.press(Key::k5), g.run();
+    CHECK(g.ui.loadout_slot() == Interface::kPropSlot && shows(g.ui.painter().shapes(), kPropGifts), "5 does not open it");
+    // Level 17 has brought rose smoke, lemons and a whistle, and hiding at level 9 gold coins.
+    const auto tiles = [&] {
+        int n = 0;
+        for (int i = 0; i < 20; ++i) n += std::any_of(notes.places.begin(), notes.places.end(), [i](const LayoutNotes::Place& p) { return p.id == Ui::id("part", i); });
+        return n;
+    };
+    CHECK(tiles() == 2, "%d kinds of smoke", tiles());
+    g.asked.clear(), g.heard.clear();
+    g.press(Key::kRight), g.press(Key::kReturn), g.run(0.3f);
+    CHECK(g.ui.profile.prop[PropPart::kSmoke] == find_prop_part(PropPart::kSmoke, "rose") && g.was_asked(Request::What::kLoadoutChanged) && cues(Cue::kDisguise), "rose smoke was not taken, or not shown");
+    g.point({590, 390}), g.asked.clear(), g.heard.clear();
+    g.press(Key::kMouseLeft), g.run(0.3f);
+    CHECK(cues(Cue::kDisguise) && !g.was_asked(Request::What::kLoadoutChanged), "a click on the barrel shows it again");
+    g.point({1230, 152}), g.press(Key::kMouseLeft), g.run();
+    CHECK(tiles() == 3, "%d things in decoys", tiles());
+    g.point({1230, 260}), g.heard.clear(), g.press(Key::kMouseLeft), g.run(0.3f);
+    CHECK(g.ui.profile.prop[PropPart::kBurst] == find_prop_part(PropPart::kBurst, "lemon") && cues(Cue::kDecoy), "lemons");
+    g.point({1300, 152}), g.press(Key::kMouseLeft), g.run();
+    g.point({1230, 260}), g.heard.clear(), g.press(Key::kMouseLeft), g.run(0.3f);
+    CHECK(g.ui.profile.prop[PropPart::kLaugh] == 1 && cues(Cue(int(Cue::kWhistle) + 1)), "a whistle that can be heard");
+
+    // What was never earned comes off.
+    Profile p = g.ui.profile;
+    CHECK(!take_off_unowned(p, g.ui.progress, g.ui.hunter_kinds) && p.prop == g.ui.profile.prop, "it was earned");
+    CHECK(take_off_unowned(p, Progress(), g.ui.hunter_kinds) && p.prop == PropLook(), "a new player has only the first of each");
 }
 
 // At the top the player takes the badge of the year when they want to, and begins again.
@@ -1274,10 +1315,12 @@ void slots_show_what_is_carried() {
     g.press(Key::kPadR1), g.run();
     CHECK(on() == mine[2], "R1 goes on");
     g.press(Key::kPadR1), g.run();
-    CHECK(on() == -1, "to the gloves");
+    CHECK(on() == -1 && g.ui.loadout_slot() == Interface::kGloveSlot, "to the gloves");
+    g.press(Key::kPadR1), g.run();
+    CHECK(on() == -1 && g.ui.loadout_slot() == Interface::kPropSlot, "and the Prop");
     g.press(Key::kPadR1), g.run();
     CHECK(on() == mine[0], "and round");
-    g.press(Key::kPadL1), g.press(Key::kPadL1), g.run();
+    g.press(Key::kPadL1), g.press(Key::kPadL1), g.press(Key::kPadL1), g.run();
     CHECK(on() == mine[2], "L1 goes back");
     for (int slot = 0; slot < 3; ++slot) {
         g.point({92, 266 + 96 * float(slot)}), g.press(Key::kMouseLeft), g.run();
@@ -1299,11 +1342,11 @@ void settings_survive_saving() {
     p.maps = 0b101, p.team_size = 4, p.hunter = "tinker";
     const int painted = find_weapon(finish_table()[3].weapon);
     p.finish[painted] = 3, p.wear[painted] = 0.4f;
-    p.gloves = 4, p.glove_wear = 0.3f;
+    p.gloves = 4, p.glove_wear = 0.3f, p.prop.which = {2, 0, 8};
     read_text(to_text(s, p), back, p_back);
     CHECK(to_text(s, p) == to_text(back, p_back), "%s", to_text(back, p_back).c_str());
     CHECK(back.field_of_view == 104 && back.bindings[size_t(Action::kDecoy)].keyboard == Key::kT && p_back.maps == 0b101 && p_back.hunter == "tinker", "read back");
-    CHECK(p_back.gloves == 4 && p_back.glove_wear == 0.3f, "the gloves");
+    CHECK(p_back.gloves == 4 && p_back.glove_wear == 0.3f && p_back.prop == p.prop, "the gloves, or the Prop");
     p.gloves = -1, p.glove_wear = 0;
     Profile bare;
     read_text(to_text(s, p) + "gloves a-pair-from-a-later-version 0.3\n", back, bare);
@@ -1569,14 +1612,14 @@ void menus_are_read_aloud() {
     g.press(Key::kReturn);
     g.run(1);
     CHECK(g.said.size() == 3 && g.said[0].at_once && g.said[0].text == "Loadout. MP5" && !g.said[1].at_once && !g.said[2].at_once, "a screen, where it starts, and its keys");
-    CHECK(g.said[1].text.starts_with("Plain, chosen, 1 of 22") && g.said[2].text.starts_with("1, 2, 3 and 4: What you carry"), "'%s'", words(g).c_str());
+    CHECK(g.said[1].text.starts_with("Plain, chosen, 1 of 22") && g.said[2].text.starts_with("1, 2, 3, 4 and 5: What you carry"), "'%s'", words(g).c_str());
     const auto made = std::find_if(finish_table().begin(), finish_table().end(), [](const Finish& f) { return f.weapon == std::string_view("mp5"); });
     CHECK(made != finish_table().end() && after(Key::kRight).starts_with(std::string(made->name) + ", 2 of 22. "), "a skin made for it");
     says(after(Key::kReturn), "chosen, 2 of 22");
     CHECK(after(Key::k2).starts_with("Desert Eagle | Plain, chosen, 1 of 22"), "another slot, and what it has on");
     CHECK(after(Key::k1).starts_with(std::string("MP5 | ") + made->name + ", chosen, 2 of 22. "), "back at the first");
     CHECK(after(Key::kE).starts_with("Rifles | AK-47, 1 of 3. Rifle. "), "the next category");
-    says(after(Key::kUp), "Shotguns, 3 of 6");
+    says(after(Key::kUp), "Shotguns, 3 of 7");
     CHECK(after(Key::kQ).starts_with("SMGs | MP5, chosen, 1 of 1. SMG. "), "and the one before");
     CHECK(after(Key::kReturn).starts_with("MP5 | "), "choosing one goes to its skins");
     CHECK(after(Key::k4).starts_with("Gloves, Ranch leathers | Ranch leathers, chosen, 1 of 7. The Marshal’s own. "), "the gloves");
@@ -1886,6 +1929,7 @@ int main() {
     levels_can_be_looked_through();
     badges_can_be_worn();
     mastery_leads_to_the_loadout();
+    a_prop_has_a_look_of_its_own();
     the_top_brings_the_badge_of_the_year();
     a_match_shows_new_badges();
     a_hunter_turns_and_comes_closer();

@@ -109,6 +109,22 @@ int xp_to_next(int level) {
 }
 bool barrel_at(int level) { return level == 2 || (level > 0 && level % 5 == 0); }
 
+std::optional<PropGift> prop_gift(int level, int climbs) {
+    using enum PropPart;
+    // Two of the bursts and smokes are not here: hiding brings gold coins and gold dust.
+    static constexpr struct {
+        PropPart part;
+        std::string_view id;
+    } kOrder[] = {{kBurst, "lemon"}, {kSmoke, "rose"}, {kLaugh, "yoo-hoo"}, {kBurst, "button"}, {kSmoke, "sky"}, {kBurst, "gull-feather"}, {kLaugh, "hop"}, {kBurst, "toy-block"}, {kSmoke, "mint"}, {kBurst, "small-cog"},
+                  {kLaugh, "over-here"}, {kBurst, "apple"}, {kSmoke, "peach"}, {kBurst, "marble"}, {kLaugh, "spin"}, {kBurst, "seashell"}, {kSmoke, "lilac"}, {kBurst, "gold-leaf"}, {kLaugh, "our-tune"}, {kBurst, "pencil"},
+                  {kSmoke, "soot"}, {kBurst, "cork"}, {kLaugh, "wobble"}, {kBurst, "clay-cup"}, {kLaugh, "fweeoo-whit"}, {kBurst, "vine-leaf"}, {kSmoke, "butter"}, {kBurst, "wood-shaving"}, {kLaugh, "fwip-hoo-fweeoo"}, {kBurst, "tin-mug"}};
+    constexpr int kFirst = 3, kEvery = 5, kEachClimb = (kTopLevel - kFirst) / kEvery + 1;
+    if (level < kFirst || level > kTopLevel || (level - kFirst) % kEvery || climbs < 0 || climbs > int(std::size(kOrder)) / kEachClimb) return {};
+    const size_t i = size_t(climbs * kEachClimb + (level - kFirst) / kEvery);
+    if (i >= std::size(kOrder)) return {};
+    return PropGift{kOrder[i].part, find_prop_part(kOrder[i].part, kOrder[i].id)};
+}
+
 const char* rarity_name(Rarity r) { return r < Rarity::kCount ? tiers()[size_t(r)].name : ""; }
 Rarity rarity_of(std::string_view look) {
     if (std::find(std::begin(kPairs), std::end(kPairs), look) != std::end(kPairs)) return Rarity::kLegendary;
@@ -135,6 +151,7 @@ void Progress::gain(int more) {
         if (level == kTopLevel) ++golden;
         else if (brings_barrel(level)) ++barrels;
         if (brings_stranger(level)) ++strangers;
+        if (const auto gift = brings_gift(level)) match.gifts.push_back(*gift);
     }
 }
 
@@ -279,6 +296,19 @@ int Progress::start_again(int today) {
     gain(left);
     match = kept;                                      // It was not that match which paid this.
     return times;
+}
+
+bool Progress::owns(PropPart part, int which) const {
+    if (which == 0 || everything) return true;
+    const auto hiding = mastery.find(kHidingSkill);
+    const int hides = hiding == mastery.end() ? 1 : hiding->second.paid;
+    if (hides >= kHidingBurst && part == PropPart::kBurst && which == find_prop_part(part, "gold-coin")) return true;
+    if (hides >= kHidingSmoke && part == PropPart::kSmoke && which == find_prop_part(part, "gold-dust")) return true;
+    const int now = climbs();
+    for (int climb = 0; climb <= now; ++climb)
+        for (int l = 1; l <= (climb < now ? kTopLevel : level); ++l)
+            if (prop_gift(l, climb) == PropGift{part, which}) return true;
+    return false;
 }
 
 // --- Barrels ---

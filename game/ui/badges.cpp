@@ -5,6 +5,7 @@
 #include <iterator>
 
 #include "ui/interface.h"
+#include "ui/owned.h"
 #include "ui/spoken.h"
 
 namespace ph {
@@ -176,7 +177,8 @@ std::string Interface::words_for_mastery(std::string_view what) const {
     return out;
 }
 
-// Every weapon, and hiding, with the badge of its level. A weapon leads to where it can be chosen.
+// Every weapon, and hiding, with the badge of its level. A weapon leads to where it can be chosen, and
+// hiding to what the player's Prop does.
 void Interface::mastery_page() {
     Painter& p = ui_.paint;
     std::vector<Tile> tiles;
@@ -211,9 +213,10 @@ void Interface::mastery_page() {
     for (size_t i = 0; i < tiles.size(); ++i)
         if (ui_.wants_words(tiles[i].id)) ui_.name(tiles[i].id, tiles[i].name, words_for_mastery(skill(weapons[i])));
     pointed_words(words);
-    if (clicked < 0 || weapons[size_t(clicked)] < 0) return;
+    if (clicked < 0) return;
     then_ = [this, w = weapons[size_t(clicked)]] {
         go(Screen::kLoadout);
+        if (w < 0) return open_loadout({.slot = kPropSlot});
         open_loadout({.slot = int(weapon_table()[size_t(w)].slot()), .category = weapon_table()[size_t(w)].category});
     };
 }
@@ -229,6 +232,7 @@ std::vector<Interface::News> Interface::news_of_match() const {
             const int who = hunter_at(l);
             all.push_back({.name = who < 0 ? "Who is it?" : hunter_kinds[size_t(who)].name, .what = "New Hunter", .hunter = true, .who = who});
         }
+    for (const PropGift& g : pay.gifts) all.push_back({.name = prop_parts(g.part)[size_t(g.which)].name, .what = "New, " + gift_words(g), .gift = g});
     for (const auto& [skill, before] : pay.mastery_before) {
         const int now = progress.mastery_of(skill).level;
         if (now <= before) continue;
@@ -251,6 +255,7 @@ void Interface::news_cards(float y) {
         x += 424;
         p.box(r, {.fill = kInk.with(ui_.solid ? 1.f : 0.8f), .radius = 24});
         if (n.hunter) hunter_face(n.who, {r.x + 14, r.y + 14, 72, 60}, 14);
+        else if (n.gift) p.fill(around({r.x + 50, r.y + 44}, 66, 66), kPaper, 16), gift_picture(*n.gift, around({r.x + 50, r.y + 44}, 50, 50));
         else badge_picture(n.badge, around({r.x + 52, r.y + 44}, 80, 80));
         ui_.text_within(n.name, r.x + 104, r.y + 22, r.w - 124, display(23, kPaper));
         ui_.text_within(n.what, r.x + 104, r.y + 50, r.w - 120, body(15, kSun));

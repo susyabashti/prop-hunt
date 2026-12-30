@@ -120,6 +120,23 @@ bool crosses(int form, const Pose& pose, float3 from, float3 to) {
     return in < out;
 }
 
+constexpr float kLaughLasts = 1.5f;
+
+// A Prop laughs last: two hops, a spin, or a wobble from side to side. With a whistle it only stretches a little.
+Pose laughing(Pose at, int laugh, float t) {
+    const float part = saturate(t / kLaughLasts);
+    if (laugh == kLaughHop) {
+        const float hop = part * 3 - ph::floor(part * 3);
+        at.position.y += (part < 1 ? 4 * hop * (1 - hop) : 0) * 0.26f * (1 - 0.3f * part);
+    } else if (laugh == kLaughSpin) {
+        at.turn = unit(around({0, 1, 0}, 4 * kPi * smoothstep(0, 1, part)) * at.turn);
+        at.position.y += 0.10f * sin(part * kPi);
+    } else if (laugh == kLaughWobble) {
+        at.turn = unit(at.turn * around({0, 0, 1}, 0.24f * sin(part * 8 * kPi) * (1 - part)));
+    }
+    return at;
+}
+
 }  // namespace
 
 float share_on_show(const Session::Camera& camera, uint16_t object, int form, const Pose& pose) {
@@ -127,6 +144,30 @@ float share_on_show(const Session::Camera& camera, uint16_t object, int form, co
     const bool followed = camera.behind && object == (camera.object ? camera.object : kMyself);
     if (swallows(form, pose, camera.at, followed ? 0.04f : 0.12f)) return 0;
     return camera.behind && !followed && crosses(form, pose, camera.at, camera.body) ? kSeeThrough : 1.f;
+}
+
+bool learn_bursts(const std::string& content, Effects& effects, Scene& scene, std::string& error) {
+    std::vector<ClutterKind> kinds;
+    if (!load_clutter_kinds(content, kinds, error)) return false;
+    const auto bursts = prop_parts(PropPart::kBurst);
+    std::vector<Effects::Burst> all;
+    std::vector<std::string> files;
+    for (size_t b = 1; b < bursts.size(); ++b) {
+        const auto k = std::find_if(kinds.begin(), kinds.end(), [&](const ClutterKind& kind) { return kind.id == bursts[b].id; });
+        if (k == kinds.end()) return error = std::string("nothing loose is called ") + bursts[b].id, false;
+        using Kind = Effects::Burst;
+        const bool flat = k->size.y < 0.6f * min(k->size.x, k->size.z), tall = k->size.y > 1.3f * max(k->size.x, k->size.z);
+        const bool thin = k->shape == ClutterKind::Shape::kBox;
+        all.push_back({0, 0, k->size, k->flutters ? Kind::kLight : tall ? Kind::kLong : flat || thin ? Kind::kFlat : Kind::kRound});
+        files.push_back(k->model);
+    }
+    std::vector<LooseShape> shapes;
+    if (!load_loose_shapes(files, scene, shapes, error)) return false;
+    for (size_t b = 0; b < all.size(); ++b) {
+        all[b].mesh = shapes[b].mesh, all[b].material = shapes[b].material;
+        effects.learn(int(b) + 1, all[b]);
+    }
+    return true;
 }
 
 std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId map, const Kit* you, Scene& scene, std::string& error) {
@@ -177,6 +218,7 @@ std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId
     if (you && !gripping.get()) return error = no_hands, nullptr;
     if (you) s->guest_ = std::make_unique<GuestHands>(scene, hands, content);
     s->effects_ = std::make_unique<Effects>(scene);
+    if (you && !learn_bursts(content, *s->effects_, scene, error)) return nullptr;
     ClutterPlan plan;
     if (!load_clutter(content, map, plan, error)) return nullptr;
     std::vector<std::string> files;
@@ -424,10 +466,10 @@ void MatchScene::show_objects(Scene& scene, const Session& session, float second
     scene.pushes.clear();
     movers_.clear();
     for (auto& [id, body] : bodies_) body.here = false;
-    for (const Client::Thing& t : session.things()) show(scene, session, t.id, t.form, t.pose, seconds);
+    for (const Client::Thing& t : session.things()) show(scene, session, t.id, t.form, t.smoke, t.pose, seconds);
     const Actor& me = session.me();
     if (me.alive && me.team == Team::kProps && me.form >= 0)
-        show(scene, session, kMyself, me.form, me.locked ? me.pose() : swaying(me.pose(), session.server_now(), session.my_number()), seconds);
+        show(scene, session, kMyself, me.form, session.my_look()[PropPart::kSmoke], me.locked ? me.pose() : swaying(me.pose(), session.server_now(), session.my_number()), seconds);
     for (auto b = bodies_.begin(); b != bodies_.end();) {
         if (b->second.here) {
             ++b;
@@ -458,7 +500,7 @@ void MatchScene::show_objects(Scene& scene, const Session& session, float second
 
 // How an object moves is judged from what is on screen alone, and in the same way for all of them. So
 // nothing here can tell a Prop from the thing it copies any sooner than your own eyes could.
-void MatchScene::show(Scene& scene, const Session& session, uint16_t id, int form, const Pose& pose, float seconds) {
+void MatchScene::show(Scene& scene, const Session& session, uint16_t id, int form, int smoke, const Pose& pose, float seconds) {
     auto found = bodies_.find(id);
     if (found == bodies_.end()) {
         if (free_.empty()) return;
@@ -474,7 +516,7 @@ void MatchScene::show(Scene& scene, const Session& session, uint16_t id, int for
     const float3 size = form_table()[size_t(form)].size;
     if (b.form != form) {
         // A puff large enough for the old shape and the new one, and a bounce.
-        effects_->change_form(pose.position, max(size, form_table()[size_t(b.form)].size));
+        effects_->change_form(pose.position, max(size, form_table()[size_t(b.form)].size), prop_parts(PropPart::kSmoke)[size_t(smoke)].colour);
         b.form = form;
         b.bounce.change_form();
     }
@@ -490,6 +532,11 @@ void MatchScene::show(Scene& scene, const Session& session, uint16_t id, int for
         b.shaken -= seconds;
         const float much = 0.09f * saturate(b.shaken * 4), t = float(clock_) * 60;
         at.turn = unit(at.turn * Quat{much * sin(t), 0, much * cos(t * 1.3f), 1});
+    }
+    if (b.laugh >= 0) {
+        b.laughed += seconds;
+        at = laughing(at, b.laugh, b.laughed);
+        if (b.laughed > kLaughLasts) b.laugh = -1;
     }
     props_.show(scene, b.slot, form, at, b.bounce.height(), b.struck * b.struck);
     b.struck = max(b.struck - seconds / 0.22f, 0.f);
@@ -522,6 +569,17 @@ void MatchScene::show_clutter(Scene& scene, const Session& session, float second
 
 // --- What happened ---
 
+// The object whose surface is nearest to a point, or null if none is as close as that.
+MatchScene::Body* MatchScene::body_at(float3 at, float close) {
+    Body* found = nullptr;
+    for (auto& [id, body] : bodies_) {
+        const float3 size = form_table()[size_t(body.form)].size;
+        const float gap = length(at - body.last - float3(0, size.y * 0.5f, 0)) - 0.55f * max(size.x, max(size.y, size.z));
+        if (gap < close) close = gap, found = &body;
+    }
+    return found;
+}
+
 void MatchScene::act_out(const Session& session) {
     for (const Event& e : session.events()) {
         if ((e.what == What::kShot || e.what == What::kSwing) && e.player < kMaxPlayers) shot_from_[e.player] = e.at;
@@ -533,13 +591,7 @@ void MatchScene::act_out(const Session& session) {
                 clutter_->burst(e.at, 0.3f, 2.5f);
                 if (e.hit != HitKind::kScenery) {
                     // The nearest object is the one that was hit. It rattles, glows for a moment, and loses chips.
-                    Body* struck = nullptr;
-                    float nearest = 0.1f;
-                    for (auto& [id, body] : bodies_) {
-                        const float3 size = form_table()[size_t(body.form)].size;
-                        const float gap = length(e.at - body.last - float3(0, size.y * 0.5f, 0)) - 0.55f * max(size.x, max(size.y, size.z));
-                        if (gap < nearest) nearest = gap, struck = &body;
-                    }
+                    Body* const struck = body_at(e.at, 0.1f);
                     if (struck) struck->shaken = 0.28f, struck->struck = 1;
                     effects_->hit(e.at, e.direction, e.material, struck ? struck->form : -1);
                     break;
@@ -564,7 +616,20 @@ void MatchScene::act_out(const Session& session) {
                 clutter_->burst(e.at, 1.2f, 2.5f);
                 // `direction` points at the shooter, so the pieces fly the other way.
                 if (e.what == What::kPropPopped) effects_->pop(e.at, e.detail, -e.direction, floor);
-                else effects_->pop_decoy(e.at, e.detail, floor);
+                else effects_->pop_decoy(e.at, e.detail, floor, e.amount);
+                break;
+            }
+            case What::kLaugh: {
+                // It is over, so now it may show itself.
+                Body* who = nullptr;
+                float nearest = 0.6f;
+                for (auto& [id, body] : bodies_) {
+                    if ((id == kMyself) != (e.player == session.own_number())) continue;
+                    if (const float away = length(e.at - body.last); away < nearest) nearest = away, who = &body;
+                }
+                if (!who) break;
+                who->laugh = e.detail, who->laughed = 0;
+                if (e.detail < kLaughHop) who->bounce.speed = 2.6f;
                 break;
             }
             case What::kFlashUsed:
