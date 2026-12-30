@@ -79,6 +79,8 @@ kernel void air_light(uint3 id [[thread_position_in_grid]], texture3d<float, acc
     float4 q = f.inverse_view_projection * float4(ndc * distance, f.camera_near.w, distance);
     float3 p = q.xyz / q.w;
     float density = f.air.x * exp(-max(p.y, 0.f) * f.air.y);
+    for (int i = 0; i < int(f.waters[0].w); ++i)  // Under water there is no air. Without this, a diver sees distant things in a warm haze.
+        if (all(p > f.waters[i * 2].xyz) && all(p < f.waters[i * 2 + 1].xyz)) density = 0;
     float g = f.air.z, c = dot(normalize(p - f.camera_near.xyz), f.sun_direction.xyz);
     float phase = (1 - g * g) / (4 * 3.14159265f * pow(1 + g * g - 2 * g * c, 1.5f));
     float3 light = f.sun_colour.xyz * phase * sun_visible_hard(p, distance, shadow, f);
