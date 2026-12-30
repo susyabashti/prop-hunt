@@ -69,6 +69,7 @@ public:
     void close_dialog() { open(Dialog::kNone); }
     void show_pay(bool finished);                 // From the scores of a match to what it paid. `finished` skips the counting.
     void show_barrel(int popped, int keep = -1);  // On its screen: so many of the three are open, and one may be kept already.
+    void show_stranger(bool met);                 // On the same screen: the barrel with a new Hunter in it, or them.
     void open_friends(bool join, std::string_view code = {});
     // What was typed or pasted, while the player may enter a code. Other text in it is left out.
     void enter_text(std::string_view text);
@@ -112,7 +113,7 @@ public:
         bool in_hands = false;                    // As the player sees it in a match. The next three are for that.
         std::string arms = {};                    // The id of the Hunter whose they are.
         SkinChoice gloves = {};
-        int looks = 0;                            // One more each time that the player wants to look it over.
+        int looks = 0;                            // One more each time that the player wants to look it over. A Hunter greets then.
         bool shows = false;                       // The last time with the show inspection.
         float turned = 0, tilted = 0;             // Degrees, from how they are at first.
         float light = 0;                          // Degrees that the light has gone round a weapon.
@@ -192,11 +193,12 @@ private:
     // --- rewards.cpp ---
     void level_picture(int level, Rect r, float opacity = 1);
     void xp_bar(Rect r, float part, float line, Colour behind);
-    void rarity_marks(const Item& item, float x, float y, Align align);
-    void hunter_face(int hunter, Rect r, float radius);
-    int hunter_at(int level) const;               // The Hunter who comes with it, a place in `hunter_kinds`, or -1.
+    void rarity_glow(Rarity r, float2 at, float strength);
+    void rarity_marks(Rarity r, float x, float y, Align align);
+    void hunter_face(int hunter, Rect r, float radius);  // -1 for one that nobody knows yet.
+    int hunter_at(int level) const;               // The Hunter who came with it, a place in `hunter_kinds`. -1 while nobody knows, or if none does.
     bool barrel_button(Rect r);
-    bool rewards_row(float y);                    // In the main menu.
+    void level_card();                            // In the main menu.
     struct PayLine {
         std::string words;
         int xp;
@@ -211,7 +213,11 @@ private:
     void rewards();
     void level_track();
     void open_box();
+    void next_box();
     void barrel();
+    bool closed_barrel(WidgetId id, Rect r, float later);
+    void stranger();
+    void meet_stranger();
     void pop_barrel(int which);
     void keep_prize(int which);
     void kept_prize(const Item& item);
@@ -229,6 +235,7 @@ private:
     void hunter_list();
     void hunter_card(int hunter, Rect r, const Press& press, float picture);
     void hunter_details(const HunterKind& h);
+    void turn_hunter(Rect room);                  // Dragging in this room does.
     void hunter_place();                          // Everything behind the panels, with the Hunter.
 
     // --- dialogs.cpp ---
@@ -375,6 +382,7 @@ private:
         float all = -1;                           // Since the last of them, while they pop by themselves.
         float clock = 0, kept_age = 0;
         int kept = -1;                            // A place in progress.items.
+        int hunter = -1;                          // Or somebody is in it: a place in `hunter_kinds`. The first `age` is theirs.
     } box_;
     std::unordered_map<WidgetId, Hop> hops_;      // Of the things on the left.
     float last_chance_ = 0, last_chance_to_ = 0;  // How far the row of weapons is scrolled while Hunters wait, and will be.

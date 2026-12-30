@@ -76,7 +76,10 @@ void HunterShow::update(Interface& ui, float seconds) {
     Interface::OnShow on_show = ui.on_show();
     move_ = {};
     const auto moves = [&](Handled what) { move_ = {what, shown_.weapon}, heard_ = what != Handled::kPutAway; };
-    if (!on_show.in_hands) looks_ = on_show.looks;
+    if (!on_show.in_hands) {
+        if (on_show.looks > looks_ && stage_ && on_show.hunter >= 0 && shown_.hunter == on_show.hunter && !ui.settings.reduce_motion) stage_->greet();
+        looks_ = on_show.looks;
+    }
     if (!on_show.anything()) {
         if (heard_) moves(Handled::kPutAway);
         // Whatever is still loading is told to stop at once, and left to do so in its own time.

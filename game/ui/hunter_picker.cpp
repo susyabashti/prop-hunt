@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "ui/interface.h"
+#include "ui/owned.h"
 #include "ui/spoken.h"
 
 namespace ph {
@@ -53,11 +54,11 @@ float height_of(const Painter& p, std::string_view s, float width, float line_st
 
 }  // namespace
 
-// Everybody whose level the player has reached. The others are met on the way there, see rewards.cpp.
+// The first ones, and everybody that the player has met. The others wait in barrels, see rewards.cpp.
 std::vector<int> Interface::hunters_to_choose() const {
     std::vector<int> all;
     for (size_t i = 0; i < hunter_kinds.size(); ++i)
-        if (progress.reached(hunter_kinds[i].level)) all.push_back(int(i));
+        if (can_be(progress, hunter_kinds[i])) all.push_back(int(i));
     return all;
 }
 
@@ -77,10 +78,12 @@ void Interface::look_at(int hunter) {
 }
 
 Interface::OnShow Interface::on_show() const {
-    const bool leaving = leaving_ == Screen::kHunters && leaving_age_ < kPanelOut;
-    if (hunter_kinds.empty() || (screen_ != Screen::kHunters && !leaving)) return on_bench_;
+    // The one in a barrel is made ready before it is open.
+    const auto there = [&](Screen s) { return s == Screen::kHunters || (s == Screen::kBarrel && box_.hunter >= 0); };
+    if (hunter_kinds.empty() || (!there(screen_) && !(there(leaving_) && leaving_age_ < kPanelOut))) return on_bench_;
+    const bool met = screen_ == Screen::kBarrel && box_.age[0] >= 0;
     const int weapon = profile.loadout.weapon[0];
-    return {.hunter = picker_.hunter, .weapon = weapon, .finish = skin_choice(profile.finish[weapon], profile.wear[weapon]), .turned = picker_.turned, .near = picker_.near, .screen = whole()};
+    return {.hunter = picker_.hunter, .weapon = weapon, .finish = skin_choice(profile.finish[weapon], profile.wear[weapon]), .looks = met ? 1 : 0, .turned = picker_.turned, .near = picker_.near, .screen = whole()};
 }
 
 void Interface::hunter_place() {
@@ -97,7 +100,12 @@ void Interface::hunter_place() {
     p.glow({704 - reach, 470 - reach - 98, 2 * reach, 2 * (reach + 98)}, 214, reach - bright, kInk.with(0.42f), reach);
     p.box({all.x, all.y, all.w, all.h * 0.15f}, {.fill = kInk.with(0.5f), .fill_low = kInk.with(0), .smooth = true});
     p.box({all.x, all.y + all.h * 0.8f, all.w, all.h * 0.2f}, {.fill = kInk.with(0), .fill_low = kInk.with(0.45f), .smooth = true});
-    if (hunter_shown > 0.004f) p.picture(kHunterOnShow, all, hunter_shown);
+    float seen = hunter_shown;
+    if (box_.hunter >= 0 && screen_ == Screen::kBarrel) {
+        seen = box_.age[0] < 0 ? 0 : min(seen, saturate(box_.age[0] * 8));
+        if (box_.age[0] >= 0) rarity_glow(hunter_kinds[size_t(box_.hunter)].rarity, {704, 470}, saturate(box_.age[0] * 3));
+    }
+    if (seen > 0.004f) p.picture(kHunterOnShow, all, seen);
 }
 
 void Interface::hunter_picker() {
@@ -106,28 +114,12 @@ void Interface::hunter_picker() {
     if (all.empty()) return;
     Picker& at = picker_;
     if (std::find(all.begin(), all.end(), at.hunter) == all.end()) at.hunter = all[0];
-    const float seconds = ui_.seconds();
-
-    // Turning them. Let go while moving, they coast to a stop.
-    const WidgetId turning = Ui::id("turn-hunter");
-    const float2 moved = ui_.drag(turning, kStage);
-    ui_.name(turning, "Turn the Hunter", "Drag to turn them, scroll to look closer");
-    if (ui_.dragging(turning) || moved.x != 0) {
-        at.turned += moved.x * kTurn;
-        at.spin = ui_.calm || seconds <= 0 ? 0 : moved.x * kTurn / seconds;
-    } else {
-        at.turned += at.spin * seconds;
-        at.spin *= exp(-4 * seconds);
-    }
-    at.near_to += ui_.wheel(kStage) * 0.0016f;
-    if (!ui_.dragging(turning)) at.near_to -= moved.y * 0.0025f;  // The right stick.
-    at.near_to = saturate(at.near_to);
-    at.near += (at.near_to - at.near) * (1 - exp(-9 * seconds));
+    turn_hunter(kStage);
 
     hunter_list();
     hunter_details(hunter_kinds[size_t(at.hunter)]);
 
-    at.waited = hunter_shown != 0 ? 0 : at.waited + seconds;
+    at.waited = hunter_shown != 0 ? 0 : at.waited + ui_.seconds();
     if (at.waited > 0.6f) {
         const Rect r{588, 56, 232, 44};
         ui_.smoke(r, 14, 0.62f);
@@ -136,6 +128,26 @@ void Interface::hunter_picker() {
     }
     ui_.hints(40, 842, {{"← →", "← →", "Look at another"}, {"Return", "pad-triangle", "Choose"}, {"Esc", "pad-circle", "Back"}});
     ui_.hints(1400, 842, {{"Drag", "", "Turn"}, {"Scroll", "", "Look closer"}, {"", "Right stick", "Turn, look closer"}}, Align::kRight);
+}
+
+// Let go while moving, they coast to a stop.
+void Interface::turn_hunter(Rect room) {
+    Picker& at = picker_;
+    const float seconds = ui_.seconds();
+    const WidgetId turning = Ui::id("turn-hunter");
+    const float2 moved = ui_.drag(turning, room);
+    ui_.name(turning, "Turn the Hunter", "Drag to turn them, scroll to look closer");
+    if (ui_.dragging(turning) || moved.x != 0) {
+        at.turned += moved.x * kTurn;
+        at.spin = ui_.calm || seconds <= 0 ? 0 : moved.x * kTurn / seconds;
+    } else {
+        at.turned += at.spin * seconds;
+        at.spin *= exp(-4 * seconds);
+    }
+    at.near_to += ui_.wheel(room) * 0.0016f;
+    if (!ui_.dragging(turning)) at.near_to -= moved.y * 0.0025f;  // The right stick.
+    at.near_to = saturate(at.near_to);
+    at.near += (at.near_to - at.near) * (1 - exp(-9 * seconds));
 }
 
 void Interface::hunter_list() {
@@ -175,6 +187,7 @@ void Interface::hunter_list() {
             std::string more = h.line;
             add_words(more, h.about), add_words(more, h.says);
             if (!h.gloves.empty()) add_words(more, "Own gloves: " + h.gloves);
+            if (!h.for_all()) add_words(more, rarity_name(h.rarity));
             ui_.name(id, h.name, more), ui_.value(id, (h.id == profile.hunter ? "your Hunter, " : "") + place_of(i, count));
         }
         if (press.step) look = (now + press.step + count) % count;
@@ -240,7 +253,8 @@ void Interface::hunter_details(const HunterKind& h) {
     ui_.paper({1400 - kWide, 128, kWide, 92 + 14 + words + 18 + (h.gloves.empty() ? 0 : 92) + 92 + 18 + same_h + 16 + 62 + 26});
 
     p.text(h.name, x, 152, ui_.fitted(h.name, w, display(38)));
-    p.text(h.line, x, 196.7f, body(16, kMute));
+    p.text(h.line, x, 196.7f, ui_.fitted(h.line, w - 100, body(16, kMute)));
+    if (!h.for_all()) rarity_marks(h.rarity, x + w - (22 * float(int(h.rarity) + 1) - 7), 200, Align::kLeft);
     float y = 234;
     if (about_h > 0) p.paragraph(h.about, x, y, w, 23, about), y += about_h + 16;
     if (quote_h > 0) p.paragraph(quote, x, y, w, 23, says), y += quote_h + 16;

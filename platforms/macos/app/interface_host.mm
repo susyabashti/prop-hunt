@@ -18,6 +18,14 @@ NSString* const kSavedSettings = @"Settings";
 NSString* const kSavedProgress = @"Progress";  // What the player has earned. On its own, so that the one can never spoil the other.
 NSURL* picture_file(const PictureFile& p) { return [NSBundle.mainBundle URLForResource:@(p.file.c_str()) withExtension:nil subdirectory:@"pictures"]; }
 
+void save(const Progress& p) { [NSUserDefaults.standardUserDefaults setObject:@(to_text(p).c_str()) forKey:kSavedProgress]; }
+
+uint64_t any_number() {
+    uint64_t any = 0;
+    arc4random_buf(&any, sizeof any);
+    return any;
+}
+
 Progress saved_progress(bool everything) {
     Progress p;
     if (NSString* saved = [NSUserDefaults.standardUserDefaults stringForKey:kSavedProgress]) read_text(saved.UTF8String, p);
@@ -45,11 +53,7 @@ std::unique_ptr<InterfaceHost> InterfaceHost::create(id<MTLDevice> device, MTLPi
     for (const PictureFile& p : picture_files())
         if (!h->drawing_->load_picture(p.slot, picture_file(p))) return error = "The picture " + p.file + " is missing", nullptr;
     h->interface_ = std::make_unique<Interface>(h->atlas_);
-    h->interface_->chance = [] {
-        uint64_t any = 0;
-        arc4random_buf(&any, sizeof any);
-        return any;
-    };
+    h->interface_->chance = any_number;
     h->sample_ = std::make_unique<SampleMatch>(h->interface_->profile);
 
     std::string problem;
@@ -215,7 +219,7 @@ void InterfaceHost::save_settings() const {
 }
 
 void InterfaceHost::save_progress() const {
-    if (saves_ && !sampling_) [NSUserDefaults.standardUserDefaults setObject:@(to_text(interface_->progress).c_str()) forKey:kSavedProgress];
+    if (saves_ && !sampling_) save(interface_->progress);
 }
 
 void InterfaceHost::handle(const InputEvent& e) {

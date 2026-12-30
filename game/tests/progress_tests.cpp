@@ -261,6 +261,36 @@ void a_week_begins_with_double_xp() {
     CHECK(p.match.total == 500, "%d XP with the clock set back", p.match.total);
 }
 
+// Nobody knows who comes next, the rare ones tend to come late, and nobody comes twice.
+void hunters_are_a_surprise() {
+    const std::vector<Stranger> all = {{"a", Rarity::kCommon}, {"b", Rarity::kFine}, {"c", Rarity::kRare}, {"d", Rarity::kLegendary}};
+    std::map<std::string, int> first;
+    constexpr int kPlayers = 20000;
+    for (int i = 0; i < kPlayers; ++i) {
+        Progress p;
+        for (int level = kFirstStranger; p.hunters.size() < all.size(); level += kStrangerEvery) {
+            if (i % 100 && !p.hunters.empty()) break;
+            CHECK(stranger_at(level) && p.meet_stranger().empty(), "somebody came without a barrel");
+            ++p.strangers;
+            p.choose_stranger(all, uint64_t(i * 31 + level));
+            const std::string who = p.stranger;
+            p.choose_stranger(all, uint64_t(level));  // Coming back later does not change who it is.
+            Progress saved;
+            read_text(to_text(p), saved);
+            CHECK(!who.empty() && !p.met(who) && p.stranger == who && saved.stranger == who && saved.strangers == 1 && saved.hunters == p.hunters, "'%s' was lost", who.c_str());
+            CHECK(p.meet_stranger() == who && p.met(who) && p.waiting() == 0, "'%s' did not come", who.c_str());
+        }
+        ++first[p.hunters[0]];
+        if (i % 100) continue;
+        ++p.strangers;
+        p.choose_stranger(all, 5);
+        CHECK(p.stranger.empty() && p.strangers == 0 && p.barrels == 1, "whoever knows everybody gets skins");
+    }
+    const auto share = [&](const char* id) { return float(first[id]) / kPlayers; };
+    CHECK(std::fabs(share("a") - 0.55f) < 0.02f && std::fabs(share("b") - 0.3f) < 0.02f && std::fabs(share("c") - 0.12f) < 0.015f && std::fabs(share("d") - 0.03f) < 0.01f, "%.3f %.3f %.3f %.3f", share("a"), share("b"), share("c"), share("d"));
+    CHECK(!stranger_at(5) && stranger_at(10) && !stranger_at(12) && stranger_at(25) && !stranger_at(30), "levels");
+}
+
 void barrels_come_with_levels() {
     Progress p;
     p.week = 1, p.week_xp = Week::kDouble, p.matches = 1;
@@ -274,8 +304,8 @@ void barrels_come_with_levels() {
         if (p.barrels != now) levels.push_back(p.level), now = p.barrels;
         CHECK(p.xp >= 0 && (p.level == kTopLevel || p.xp < xp_to_next(p.level)) && p.part() >= 0 && p.part() <= 1, "%d XP at level %d", p.xp, p.level);
     }
-    CHECK((levels == std::vector<int>{2, 5, 10, 15, 20, 25, 30, 35}) && p.golden == 1 && p.level == kTopLevel && p.highest == kTopLevel, "%zu barrels, %d golden", levels.size(), p.golden);
-    CHECK(p.waiting() == 9 && p.reached(25) && p.part() == 1, "%d waiting", p.waiting());
+    CHECK((levels == std::vector<int>{2, 5, 10, 15, 20, 25, 30, 35}) && p.golden == 1 && p.level == kTopLevel, "%zu barrels, %d golden", levels.size(), p.golden);
+    CHECK(p.waiting() == 13 && p.strangers == 4 && p.part() == 1, "%d waiting", p.waiting());
 }
 
 // --- Barrels ---
@@ -379,7 +409,7 @@ void it_is_all_saved() {
     Progress q;
     q.everything = true;
     read_text(to_text(p), q);
-    CHECK(q.level == p.level && q.xp == p.xp && q.highest == p.highest && q.week == p.week && q.week_xp == p.week_xp && q.matches == p.matches && q.barrels == p.barrels && q.golden == 1 && q.since_legendary == p.since_legendary && q.hiding_xp == p.hiding_xp, "numbers differ");
+    CHECK(q.level == p.level && q.xp == p.xp && q.week == p.week && q.week_xp == p.week_xp && q.matches == p.matches && q.barrels == p.barrels && q.golden == 1 && q.since_legendary == p.since_legendary && q.hiding_xp == p.hiding_xp, "numbers differ");
     CHECK(q.weapon_xp == p.weapon_xp && !q.weapon_xp.empty() && q.items == p.items && q.items.size() == 3 && q.offer == p.offer && q.offer.size() == 3 && q.everything, "skins differ");
     CHECK(to_text(q) == to_text(p), "it is written differently");
 
@@ -401,6 +431,7 @@ int main() {
     the_first_match_reaches_level_2();
     a_week_begins_with_double_xp();
     barrels_come_with_levels();
+    hunters_are_a_surprise();
     every_look_has_its_place();
     barrels_hold_what_they_should();
     keeping_one();

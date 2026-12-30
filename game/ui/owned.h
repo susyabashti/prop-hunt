@@ -1,4 +1,4 @@
-// What a player may put on: the skins that they earned, and the Hunters of the levels that they reached.
+// What a player may put on: the skins that they earned, the first Hunters, and those that they met.
 #pragma once
 #include <string>
 #include <string_view>
@@ -18,6 +18,8 @@ struct OwnedSkin {
 // Everything the player can put on this weapon, or on their hands: the plain one first, then the rarest.
 std::vector<OwnedSkin> skins_for(const Progress& progress, int weapon);
 std::vector<OwnedSkin> gloves_for(const Progress& progress);
+
+bool can_be(const Progress& progress, const HunterKind& hunter);
 
 // Takes off whatever the player does not have. True if there was something.
 bool take_off_unowned(Profile& profile, const Progress& progress, const std::vector<HunterKind>& hunters);

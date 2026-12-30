@@ -49,6 +49,8 @@ std::vector<OwnedSkin> gloves_for(const Progress& progress) {
     return out;
 }
 
+bool can_be(const Progress& progress, const HunterKind& hunter) { return hunter.for_all() || progress.met(hunter.id); }
+
 bool take_off_unowned(Profile& p, const Progress& progress, const std::vector<HunterKind>& hunters) {
     if (progress.everything) return false;
     bool any = false;
@@ -56,8 +58,8 @@ bool take_off_unowned(Profile& p, const Progress& progress, const std::vector<Hu
         if (p.finish[w] >= 0 && !progress.owns(weapon_table()[w].id, finish_table()[size_t(p.finish[w])].id, p.wear[w])) p.finish[w] = -1, p.wear[w] = 0, any = true;
     if (p.gloves >= 0 && !progress.owns("", glove_table()[size_t(p.gloves)].id, p.glove_wear)) p.gloves = -1, p.glove_wear = 0, any = true;
     const auto mine = std::find_if(hunters.begin(), hunters.end(), [&](const HunterKind& h) { return h.id == p.hunter; });
-    if (mine != hunters.end() && !progress.reached(mine->level)) {
-        const auto first = std::find_if(hunters.begin(), hunters.end(), [&](const HunterKind& h) { return progress.reached(h.level); });
+    if (mine != hunters.end() && !can_be(progress, *mine)) {
+        const auto first = std::find_if(hunters.begin(), hunters.end(), [&](const HunterKind& h) { return can_be(progress, h); });
         if (first != hunters.end()) p.hunter = first->id, any = true;
     }
     return any;

@@ -768,14 +768,14 @@ void a_hunter_can_be_chosen() {
 }
 
 // Hunters who come with a level are not in the list before.
-void hunters_come_with_levels() {
+void only_met_hunters_can_be_chosen() {
     Game g;
     g.ui.progress.everything = false;
-    g.open("hunters");                            // At level 17.
+    g.open("hunters");
     std::set<int> seen;
     for (size_t i = 0; i < hunter_kinds.size(); ++i) seen.insert(g.ui.on_show().hunter), g.press(Key::kRight);
-    for (size_t i = 0; i < hunter_kinds.size(); ++i) CHECK(seen.count(int(i)) == (hunter_kinds[i].level <= 17), "%s comes at level %d", hunter_kinds[i].name.c_str(), hunter_kinds[i].level);
-    CHECK(seen.size() < hunter_kinds.size() && seen.size() >= 4, "%zu to choose from", seen.size());
+    for (size_t i = 0; i < hunter_kinds.size(); ++i) CHECK(bool(seen.count(int(i))) == can_be(g.ui.progress, hunter_kinds[i]), "%s", hunter_kinds[i].name.c_str());
+    CHECK(seen.size() == 6, "%zu to choose from", seen.size());
 }
 
 // Only what was earned can be put on, and each skin as worn as it is.
@@ -858,6 +858,45 @@ void a_barrel_can_be_opened() {
     CHECK(g.ui.screen() == Screen::kMatch && g.ui.wants_pointer(), "and back to the match");
 }
 
+// Nobody knows who it is before the barrel is open, and then they are the player's.
+void a_new_hunter_is_a_surprise() {
+    Game g;
+    g.ui.progress.everything = false;
+    g.ui.settings.read_aloud = true;
+    int dice = 0;
+    g.ui.chance = [&] { return uint64_t(++dice); };
+    g.open("rewards");
+    Progress& p = g.ui.progress;
+    p.strangers = 1, p.barrels = 1;
+    g.run(), g.said.clear(), g.asked.clear();
+    g.press(Key::kReturn), g.run();
+    CHECK(g.ui.screen() == Screen::kBarrel && !p.stranger.empty() && p.strangers == 1 && p.offer.empty() && dice == 1 && g.was_asked(Request::What::kProgressChanged), "no barrel with a Hunter in it");
+    const std::string who = p.stranger;
+    const std::string name = std::find_if(hunter_kinds.begin(), hunter_kinds.end(), [&](const HunterKind& h) { return h.id == who; })->name;
+    const auto said = [&](const std::string& words) { return std::any_of(g.said.begin(), g.said.end(), [&](const SpokenLine& l) { return l.text.find(words) != std::string::npos; }); };
+    CHECK(!said(name) && !p.met(who), "it was given away");
+    g.press(Key::kEscape), g.run();
+    CHECK(g.ui.screen() == Screen::kRewards && p.stranger == who && p.strangers == 1, "leaving loses nothing");
+    g.press(Key::kReturn), g.run(), g.said.clear();
+    CHECK(p.stranger == who && dice == 1, "somebody else is in it now");
+    g.press(Key::kReturn), g.run();               // Pop it.
+    CHECK(p.met(who) && p.strangers == 0 && said(name) && std::count(g.heard.begin(), g.heard.end(), Cue::kPop) == 1 && hunter_kinds[size_t(g.ui.on_show().hunter)].id == who, "'%s' did not come out", who.c_str());
+    g.press(Key::kReturn), g.run();               // Play as them. The next barrel is there at once.
+    CHECK(g.ui.profile.hunter == who && g.ui.screen() == Screen::kBarrel && p.offer.size() == 3 && p.barrels == 0, "the next one did not open");
+    CHECK(!take_off_unowned(g.ui.profile, p, hunter_kinds), "they are not the player's");
+    g.press(Key::kEscape), g.run();
+    CHECK(g.ui.screen() == Screen::kRewards, "back to the levels");
+}
+
+// The level has its own card on the main screen, which leads to the rewards.
+void the_level_has_a_card() {
+    Game g;
+    g.open("main");
+    CHECK(shows(g.ui.painter().shapes(), kLevelBadges), "no badge");
+    g.point({1200, 790}), g.press(Key::kMouseLeft), g.run();
+    CHECK(g.ui.screen() == Screen::kRewards, "the card leads nowhere");
+}
+
 // Only a match that begins takes the player away from a barrel.
 void barrels_are_left_in_peace() {
     Game g;
@@ -887,12 +926,12 @@ void levels_can_be_looked_through() {
     g.said.clear();
     g.press(Key::kTab), g.press(Key::kTab), g.run();
     std::string all;
-    for (int i = 0; i < kTopLevel; ++i) {
-        g.press(Key::kRight), g.run(0.3f);
+    for (int i = 0; i < 2 * kTopLevel; ++i) {
+        g.press(i < kTopLevel ? Key::kLeft : Key::kRight), g.run(0.3f);
         for (const SpokenLine& l : g.said) all += l.text + "\n";
         g.said.clear();
     }
-    for (const char* words : {"Level 20: a barrel, and The Strongman", "Level 25: a barrel, and The Lookout", "Level 40: a barrel with only Rare and Legendary skins"}) CHECK(all.find(words) != std::string::npos, "'%s' is not in '%s'", words, all.c_str());
+    for (const char* words : {"Level 10, reached: a barrel, and The Strongman", "Level 15, reached: a barrel, and The Detective", "Level 20: a barrel, and a new Hunter", "Level 40: a barrel with only Rare and Legendary skins"}) CHECK(all.find(words) != std::string::npos, "'%s' is not in '%s'", words, all.c_str());
 }
 
 void a_hunter_turns_and_comes_closer() {
@@ -1749,9 +1788,11 @@ int main() {
     a_short_code_is_enough_online();
     problems_are_shown_once();
     a_hunter_can_be_chosen();
-    hunters_come_with_levels();
+    only_met_hunters_can_be_chosen();
+    a_new_hunter_is_a_surprise();
     only_earned_skins_can_be_worn();
     a_barrel_can_be_opened();
+    the_level_has_a_card();
     barrels_are_left_in_peace();
     levels_can_be_looked_through();
     a_hunter_turns_and_comes_closer();

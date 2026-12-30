@@ -8,7 +8,7 @@ way it all looks were approved on 2026-12-30.
 | `game/sim/deeds` | Watches a match and counts what each player does in a round |
 | `game/net` | The server tells every player their own deeds once the round is over, and nobody else's. So nobody learns from them where somebody hides |
 | `game/progress` | Turns deeds into XP, levels and barrels, opens barrels, and writes and reads it all as text |
-| `game/ui/owned` | What a player may put on: earned skins, and the Hunters of the levels they reached |
+| `game/ui/owned` | What a player may put on: earned skins, the first Hunters, and those they met |
 | `game/ui/rewards.cpp` | The screens: XP after a match, all levels, opening a barrel |
 
 `game/progress` never asks for the time or makes up a number. The app hands it the day and something that is hard to
@@ -34,8 +34,24 @@ There are 40 levels. The first takes 1,000 XP and each one more than the last, u
 weeks for somebody who plays 13 matches a week. That comes from bot matches that were counted, not from real players, so
 it has to be checked once there are some.
 
-Level 2 and every fifth level pay a barrel. Gatecrasher, Detective, Strongman and Lookout come with the levels 10, 15, 20
-and 25, which are in `content/characters/hunters.json`. All weapons are free for everybody.
+Level 2 and every fifth level pay a barrel. All weapons are free for everybody.
+
+## Hunters
+
+Everybody starts as the Marshal and has the first four: Marshal, Nonna, Tinker and Harbormaster. The levels 10, 15, 20 and
+25 bring one more each, in a barrel of their own. **Nobody knows who it is before it is open**: the levels only show a hat and
+a question mark. It is somebody the player has not met, and the chances are those of the barrels below. So a rare Hunter
+tends to come late, and whoever has one early was lucky.
+
+| Hunter | Rarity |
+| :--- | :--- |
+| Strongman | Common |
+| Lookout | Fine |
+| Detective | Rare |
+| Gatecrasher | Legendary |
+
+The rarity is in `content/characters/hunters.json`. A Hunter without one is there for everybody from the start. When a new
+one comes, `kLastStranger` in `game/progress/progress.h` has to grow by five levels.
 
 ## Barrels
 

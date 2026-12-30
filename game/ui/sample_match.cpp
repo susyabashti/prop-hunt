@@ -24,7 +24,8 @@ Progress sample_progress(std::string_view scene) {
     p.items = {{"ak-47", "sundown-fade", 0.2131f}, {"ak-47", "krakens-toll", 0.5124f}, {"ak-47", "plaza-tile", 0.0312f}, {"mp5", "ruby", 0.0942f}, {"mp5", "nautilus", 0.2874f}, {"mp5", "halftone-dusk", 0.1803f},
                {"mp5", "ruby", 0.4418f}, {"m4a1-s", "shard", 0.1312f}, {"glock-18", "halftone-dusk", 0.2904f}, {"karambit", "sea-opal", 0.5126f}, {"", "scarab-gloves", 0.0781f}};
     if (scene == "match-xp") {                    // A good match, which brings a level, a barrel and a Hunter.
-        p.level = p.highest = 14, p.xp = xp_to_next(14) - 1300, p.week_xp = 4180;
+        p.hunters = {"strongman"};
+        p.level = 14, p.xp = xp_to_next(14) - 1300, p.week_xp = 4180;
         p.begin_match();
         for (int round = 1; round <= 7; ++round) {
             RoundDeeds d;
@@ -35,7 +36,9 @@ Progress sample_progress(std::string_view scene) {
         }
         return p;
     }
-    p.level = p.highest = 17, p.xp = xp_to_next(17) - 9470, p.week_xp = 4215, p.barrels = 1;
+    p.level = 17, p.xp = xp_to_next(17) - 9470, p.week_xp = 4215, p.barrels = 1;
+    p.hunters = {"strongman", "detective"};
+    if (scene.starts_with("stranger")) p.hunters.pop_back(), p.strangers = 1, p.stranger = "detective";
     if (scene.starts_with("barrel")) p.barrels = 0, p.offer = {{"ak-47", "plaza-tile", 0.0943f}, {"mallet", "sundown-fade", 0.4612f}, {"ak-47", "ruby", 0.1187f}};
     p.begin_match();
     return p;
@@ -389,7 +392,7 @@ const std::vector<std::string>& SampleMatch::scenes() {
     static const std::vector<std::string> all = {
         "main", "finding", "opening", "friends", "friends-join", "friends-invite", "friends-online", "friends-online-join", "friends-online-invite", "problem", "play", "lobby", "loadout", "loadout-weapons", "loadout-many", "loadout-close", "loadout-in-hand", "loadout-gloves", "loadout-gloves-close", "loadout-gloves-in-hand", "hunters", "hunters-many", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits", "pause",
         "hunter-hiding", "hunter-hunt", "hunter-whistle", "hunter-frenzy", "hunter-inspect", "scoreboard",
-        "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "prop-replay", "round-headline", "last-catch", "round-over", "match-over", "match-xp", "rewards", "barrel", "barrel-open", "barrel-kept"};
+        "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "prop-replay", "round-headline", "last-catch", "round-over", "match-over", "match-xp", "rewards", "barrel", "barrel-open", "barrel-kept", "stranger", "stranger-met"};
     return all;
 }
 
@@ -424,6 +427,7 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
     if (is("main") || is("finding") || is("opening")) return open(Screen::kMain);
     if (is("rewards")) return open(Screen::kRewards);
     if (name.starts_with("barrel")) return open(Screen::kBarrel), ui.show_barrel(is("barrel") ? 0 : 3, is("barrel-kept") ? 1 : -1), true;
+    if (name.starts_with("stranger")) return open(Screen::kBarrel), ui.show_stranger(is("stranger-met")), true;
     if (name.starts_with("friends") && !inviting) {
         ui.show(Screen::kMain), ui.settle(menu_, hud_);
         const bool join = name.ends_with("join");

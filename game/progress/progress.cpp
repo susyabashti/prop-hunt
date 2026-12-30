@@ -71,6 +71,24 @@ Item roll(Chance& chance, const std::vector<std::string>* carried, Rarity least)
     return item;
 }
 
+// One of those that the player does not have, or an empty id.
+std::string roll_hunter(const std::vector<Stranger>& all, const std::vector<std::string>& had, uint64_t seed) {
+    std::array<std::vector<std::string>, size_t(Rarity::kCount)> by_tier;
+    float sum = 0;
+    for (const Stranger& s : all)
+        if (s.rarity < Rarity::kCount && std::find(had.begin(), had.end(), s.id) == had.end()) by_tier[size_t(s.rarity)].push_back(s.id);
+    for (size_t t = 0; t < by_tier.size(); ++t) sum += by_tier[t].empty() ? 0 : tiers()[t].chance;
+    Chance chance{seed};
+    float r = chance.next() * sum;
+    std::string id;
+    for (size_t t = 0; t < by_tier.size(); ++t) {
+        if (by_tier[t].empty()) continue;
+        id = by_tier[t][size_t(chance.below(by_tier[t].size()))];
+        if ((r -= tiers()[t].chance) < 0) break;
+    }
+    return id;
+}
+
 int week_of(int day) { return (day + 3) / 7; }         // 1 January 1970 was a Thursday.
 
 std::string_view next(std::string_view& text, char until) {
@@ -113,10 +131,10 @@ void Progress::gain(int more) {
     while (level < kTopLevel && xp >= xp_to_next(level)) {
         xp -= xp_to_next(level);
         ++level;
-        highest = std::max(highest, level);
         match.reached.push_back(level);
         if (level == kTopLevel) ++golden;
         else if (barrel_at(level)) ++barrels;
+        if (stranger_at(level)) ++strangers;
     }
 }
 
@@ -210,18 +228,39 @@ int Progress::keep(int which, int today) {
     return int(items.size()) - 1;
 }
 
+// --- Hunters ---
+
+bool Progress::met(std::string_view id) const { return everything || std::find(hunters.begin(), hunters.end(), id) != hunters.end(); }
+
+void Progress::choose_stranger(const std::vector<Stranger>& all, uint64_t chance) {
+    if (strangers <= 0 || !stranger.empty()) return;
+    stranger = roll_hunter(all, hunters, chance);
+    if (stranger.empty()) barrels += strangers, strangers = 0;
+}
+
+std::string Progress::meet_stranger() {
+    if (strangers <= 0 || stranger.empty()) return "";
+    --strangers;
+    hunters.push_back(std::move(stranger));
+    stranger.clear();
+    return hunters.back();
+}
+
 // --- Saving ---
 
 std::string to_text(const Progress& p) {
     std::string out = "# A Fistful of Props: what this player has earned\nformat 1\n";
     char line[160];
     const auto number = [&](const char* name, int value) { std::snprintf(line, sizeof line, "%s %d\n", name, value), out += line; };
-    number("level", p.level), number("xp", p.xp), number("highest", p.highest), number("week", p.week), number("week-xp", p.week_xp), number("matches", p.matches);
+    number("level", p.level), number("xp", p.xp), number("week", p.week), number("week-xp", p.week_xp), number("matches", p.matches);
     number("barrels", p.barrels), number("golden", p.golden), number("since-legendary", p.since_legendary), number("hiding-xp", p.hiding_xp);
     for (const auto& [weapon, xp] : p.weapon_xp) std::snprintf(line, sizeof line, "weapon-xp %s %d\n", weapon.c_str(), xp), out += line;
     const auto skin = [&](const char* name, const Item& i) {
         std::snprintf(line, sizeof line, "%s %s %s %.4f %d %d\n", name, i.weapon.empty() ? "gloves" : i.weapon.c_str(), i.look.c_str(), double(i.wear), i.pattern, i.day), out += line;
     };
+    for (const std::string& h : p.hunters) out += "hunter " + h + "\n";
+    number("strangers", p.strangers);
+    if (!p.stranger.empty()) out += "stranger " + p.stranger + "\n";
     for (const Item& i : p.items) skin("item", i);
     for (const Item& i : p.offer) skin("offer", i);
     return out;
@@ -238,7 +277,6 @@ void read_text(std::string_view text, Progress& p) {
         const auto number = [&](int low, int high) { return std::clamp(std::atoi(std::string(next(line, ' ')).c_str()), low, high); };
         if (name == "level") p.level = number(1, kTopLevel);
         else if (name == "xp") p.xp = number(0, kMany);
-        else if (name == "highest") p.highest = number(1, kTopLevel);
         else if (name == "week") p.week = number(0, kMany);
         else if (name == "week-xp") p.week_xp = number(0, kMany);
         else if (name == "matches") p.matches = number(0, kMany);
@@ -246,7 +284,12 @@ void read_text(std::string_view text, Progress& p) {
         else if (name == "golden") p.golden = number(0, kMostSaved);
         else if (name == "since-legendary") p.since_legendary = number(0, kMany);
         else if (name == "hiding-xp") p.hiding_xp = number(0, kMany);
-        else if (name == "weapon-xp") {
+        else if (name == "strangers") p.strangers = number(0, kTopLevel);
+        else if (name == "stranger") {
+            if (const std::string_view who = next(line, ' '); good_id(who)) p.stranger = who;
+        } else if (name == "hunter") {
+            if (const std::string_view who = next(line, ' '); good_id(who) && p.hunters.size() < kMostSaved && std::find(p.hunters.begin(), p.hunters.end(), who) == p.hunters.end()) p.hunters.emplace_back(who);
+        } else if (name == "weapon-xp") {
             if (const std::string_view weapon = next(line, ' '); good_id(weapon)) p.weapon_xp[std::string(weapon)] = number(0, kMany);
         } else if (name == "item" || name == "offer") {
             // One that this version of the game does not know is kept, because another one may.
@@ -259,7 +302,7 @@ void read_text(std::string_view text, Progress& p) {
             if (to.size() < (name == "item" ? size_t(kMostSaved) : size_t(3))) to.push_back(std::move(i));
         }
     }
-    p.highest = std::max(p.highest, p.level);
+    if (!p.stranger.empty() && std::find(p.hunters.begin(), p.hunters.end(), p.stranger) != p.hunters.end()) p.stranger.clear();
     if (p.level < kTopLevel) p.xp = std::min(p.xp, xp_to_next(p.level) - 1);
     p.begin_match();
 }

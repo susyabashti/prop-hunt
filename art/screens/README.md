@@ -132,8 +132,11 @@ Approved on 2026-12-30, from a [page to click through](https://claude.ai/artifac
   barrel or a new Hunter that came with a level shows there, and nowhere during the match.
 - Every level has its own badge, made in [`art/badges`](../badges/). It also stands beside each player in the scores at
   the end of a match.
-- The main menu has the row Rewards, with a mark while a barrel waits. The screen shows the level, what comes with the
-  next ones, and the barrels.
+- The level has its own card on the main screen, at the bottom right: the badge, the bar, and how many XP are left. While
+  a barrel waits, it sits on the edge of the card. The card and the row Rewards lead to the same screen, with all levels
+  and what comes with them.
+- A new Hunter is a surprise. The levels show a hat and a question mark, and the barrel stands where the Hunter will
+  stand, drawn live, in front of the light of their rarity. The rarity also shows where Hunters are chosen.
 - A barrel takes one press to open. It shows three skins with their rarity in words and colour, and the player keeps one.
   Leaving the screen loses nothing: the three wait.
 

@@ -17,12 +17,25 @@ std::vector<HunterKind> load_hunter_kinds(const std::string& content, std::strin
     std::vector<HunterKind> kinds;
     for (const Json& h : list["hunters"].items) {
         if (h["id"].text.empty() || h["model"].text.empty()) return error = path + ": a Hunter has no id or no model", std::vector<HunterKind>();
+        Rarity rarity = Rarity::kCount;
+        if (const std::string& name = h["rarity"].text; !name.empty()) {
+            rarity = Rarity::kCommon;
+            while (rarity < Rarity::kCount && name != rarity_name(rarity)) rarity = Rarity(int(rarity) + 1);
+            if (rarity == Rarity::kCount) return error = path + ": " + name + " is no rarity", std::vector<HunterKind>();
+        }
         kinds.push_back({.id = h["id"].text, .name = h["name"].text, .model = folder + h["model"].text, .moves = folder + h["id"].text + "-moves.glb", .show = folder + h["id"].text + "-show.glb",
-                         .level = int(h["level"].number),
+                         .rarity = rarity,
                          .line = h["line"].text, .about = h["about"].text, .says = h["says"].text, .gloves = h["gloves"].text});
     }
     if (kinds.empty()) error = path + ": there are no Hunters in it";
     return kinds;
+}
+
+std::vector<Stranger> strangers_of(const std::vector<HunterKind>& kinds) {
+    std::vector<Stranger> all;
+    for (const HunterKind& k : kinds)
+        if (!k.for_all()) all.push_back({k.id, k.rarity});
+    return all;
 }
 
 size_t hunter_of(const std::vector<HunterKind>& kinds, const std::string& id, int player) {

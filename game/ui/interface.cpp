@@ -66,7 +66,7 @@ void Interface::notify(std::string message) {
 
 Interface::Behind Interface::behind() const {
     // The place for choosing a Hunter is a picture of its own.
-    if (in_match_ || screen_ != Screen::kHunters || age_ < kPanelIn) return {};
+    if (in_match_ || (screen_ != Screen::kHunters && (screen_ != Screen::kBarrel || box_.hunter < 0)) || age_ < kPanelIn) return {};
     return {kHunterPlace, fill_part(kHunterPlace, pixels_)};
 }
 
@@ -317,6 +317,10 @@ void Interface::backdrop(Screen screen, float weight) {
         case Screen::kRewards:
         case Screen::kBarrel:
         case Screen::kLoadout:
+            if (screen == Screen::kBarrel && box_.hunter >= 0) {
+                hunter_place();
+                break;
+            }
             p.veil(kNone, max(10.f, least), 1.15f);
             down(0, 0.4f, 0.5f, 0.16f), down(0.4f, 1, 0.16f, 0.5f);
             break;

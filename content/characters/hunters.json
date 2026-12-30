@@ -115,7 +115,7 @@
   {
    "id": "gatecrasher",
    "name": "The Gatecrasher",
-   "level": 10,
+   "rarity": "Legendary",
    "line": "Uninvited guest",
    "about": "He came to the beach party in a painted sun mask and never took it off. If a door is locked, he has the pry bar for it.",
    "says": "Relax, I'm on the list.",
@@ -144,7 +144,7 @@
   {
    "id": "detective",
    "name": "The Detective",
-   "level": 15,
+   "rarity": "Rare",
    "line": "Masked sleuth",
    "about": "The only detective in the business who hides his own face. He counts the chairs when he walks in, and again when he walks out.",
    "says": "One chair too many in this room.",
@@ -173,7 +173,7 @@
   {
    "id": "strongman",
    "name": "The Strongman",
-   "level": 20,
+   "rarity": "Common",
    "line": "Heavy lifter",
    "about": "Left the circus because nothing there was heavy enough. He lifts every barrel once, just to be sure it is one.",
    "says": "Barrels do not flinch when I pick them up.",
@@ -202,7 +202,7 @@
   {
    "id": "lookout",
    "name": "The Lookout",
-   "level": 25,
+   "rarity": "Fine",
    "line": "Eyes on the horizon",
    "about": "Sees everything a mile away and nothing up close. That is what the binoculars are for.",
    "says": "I saw that crate walk from across the harbor.",

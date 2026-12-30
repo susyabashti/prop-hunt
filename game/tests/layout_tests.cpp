@@ -392,7 +392,7 @@ std::vector<Kind> everything() {
     for (const auto& [level, xp] : {std::pair(1, 0), {10, 3000}, {39, 1}, {40, 90000}})
         add("rewards", "level " + std::to_string(level), [l = level, xp = xp](Game& g) {
             Progress& p = g.ui.progress;
-            p.level = p.highest = l, p.xp = xp, p.week_xp = l * 200, p.barrels = l / 10;
+            p.level = l, p.xp = xp, p.week_xp = l * 200, p.barrels = l / 10;
             g.ui.show(Screen::kMain), g.ui.show(Screen::kRewards);
         });
     for (int f = 0; f < int(finish_table().size()); ++f)
@@ -403,6 +403,12 @@ std::vector<Kind> everything() {
                 g.ui.progress.offer = {{weapon(0), look, 0.4f}, {"", glove_table()[size_t(f) % glove_table().size()].id, 0.9999f}, {weapon(4), look, 0.1f}};
                 g.ui.show_barrel(3, keep);
             });
+    for (const HunterKind& h : hunter_kinds)
+        for (const bool met : {false, true})
+            if (!h.for_all()) add("stranger", h.name + (met ? "" : ", in the barrel"), [id = h.id, met](Game& g) { g.ui.progress.stranger = id, g.ui.progress.hunters.clear(), g.ui.show_stranger(met); });
+    for (const int level : {1, 9, 40})
+        for (const int barrels : {0, 3})
+            add("main", "level " + std::to_string(level) + (barrels ? " with barrels" : ""), [level, barrels](Game& g) { g.ui.progress.level = level, g.ui.progress.xp = 0, g.ui.progress.barrels = barrels; });
     add("barrel", "one still closed", [](Game& g) { g.ui.show_barrel(2); });
     for (int w = 0; w < int(weapon_table().size()); ++w)
         for (const bool worn : {false, true})

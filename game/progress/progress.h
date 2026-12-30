@@ -22,6 +22,8 @@ namespace ph {
 constexpr int kTopLevel = 40;
 int xp_to_next(int level);           // From this level to the one after it. Each takes more than the one before.
 bool barrel_at(int level);           // Whether reaching this level pays a barrel.
+constexpr int kFirstStranger = 10, kLastStranger = 25, kStrangerEvery = 5;
+constexpr bool stranger_at(int level) { return level >= kFirstStranger && level <= kLastStranger && level % kStrangerEvery == 0; }  // And whether a new Hunter comes with it.
 
 // What each thing pays, in XP. Matches with nobody but computer players pay half.
 struct Pay {
@@ -40,6 +42,12 @@ enum class Rarity : uint8_t { kCommon, kFine, kRare, kLegendary, kCount };
 const char* rarity_name(Rarity r);
 // Of a finish or a pair of gloves, by its id. kCount for one that never comes out of a barrel.
 Rarity rarity_of(std::string_view look);
+
+// A Hunter who can turn up, and how rare that is.
+struct Stranger {
+    std::string id;
+    Rarity rarity = Rarity::kCommon;
+};
 
 // One skin, of which no other is quite the same.
 struct Item {
@@ -65,7 +73,6 @@ struct MatchPay {
 class Progress {
 public:
     int level = 1, xp = 0;                             // `xp` counts from the level the player is at.
-    int highest = 1;                                   // Level ever reached. Hunters that come with a level stay.
     int week = 0, week_xp = 0;                         // Which one, and what was earned in it before anything was doubled.
     int matches = 0;                                   // Played to the end.
     int barrels = 0;                                   // Waiting to be opened.
@@ -75,6 +82,9 @@ public:
     int hiding_xp = 0;
     std::vector<Item> items;                           // In the order they were earned.
     std::vector<Item> offer;                           // The three of an opened barrel, until one is kept. They survive leaving the game.
+    std::vector<std::string> hunters;                  // The ones that the player met, in that order. A few more are there for everybody, see play/hunters.h.
+    int strangers = 0;                                 // Waiting in a barrel. Nobody knows who it is before it is opened.
+    std::string stranger;                              // Who it will be, once somebody stands in front of that barrel.
     MatchPay match;                                    // Not saved.
     bool everything = false;                           // Every skin and Hunter can be used. For trying them out, and never saved.
 
@@ -90,10 +100,16 @@ public:
     void open_barrel(const std::vector<std::string>& carried, uint64_t chance);
     // Keeps one of the three. Returns its place in `items`, or -1.
     int keep(int which, int today);
-    int waiting() const { return barrels + golden + (offer.empty() ? 0 : 1); }
+    int waiting() const { return barrels + golden + strangers + (offer.empty() ? 0 : 1); }
+
+    // Decides who is in the next barrel with a Hunter in it, from those that the player has not met. The rarer they are,
+    // the later they tend to come. When there are none left, there are skins in it instead, and `stranger` stays empty.
+    void choose_stranger(const std::vector<Stranger>& all, uint64_t chance);
+    // The barrel is open, and they are the player's. Returns who it was.
+    std::string meet_stranger();
+    bool met(std::string_view id) const;
 
     bool owns(std::string_view weapon, std::string_view look, float wear) const;  // This very one. An empty weapon is for gloves.
-    bool reached(int l) const { return everything || highest >= l; }
 
 private:
     void gain(int more);

@@ -159,7 +159,7 @@ std::string Interface::words_for_place() const {
             if (hud_) add_words(out, spoken_time(hud_->seconds_left) + " left");
             break;
         case Screen::kRewards: add_words(out, words_for_rewards()); break;
-        case Screen::kBarrel: add_words(out, "Three smaller barrels are in it. Pop them, and keep one of the skins"); break;
+        case Screen::kBarrel: add_words(out, box_.hunter >= 0 ? "A new Hunter is in it. Pop it to see who it is" : "Three smaller barrels are in it. Pop them, and keep one of the skins"); break;
         case Screen::kMatch: return hud_ ? words_for_stage(*hud_) : "";
         default: break;
     }
@@ -259,7 +259,7 @@ std::string Interface::words_for_pay() const {
         add_words(out, std::string(card.title) + ": " + (list.empty() ? "nothing this time" : list));
     }
     for (int l : pay.reached)
-        if (const int h = hunter_at(l); h >= 0) add_words(out, "New Hunter: " + hunter_kinds[size_t(h)].name);
+        if (stranger_at(l)) add_words(out, hunter_at(l) < 0 ? "A new Hunter waits in a barrel" : "New Hunter: " + hunter_kinds[size_t(hunter_at(l))].name);
     if (progress.waiting()) add_words(out, count_of(progress.waiting(), "barrel waits", "barrels wait"));
     return out;
 }
