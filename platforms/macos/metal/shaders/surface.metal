@@ -270,6 +270,8 @@ inline float3 through_water(float3 colour, float3 at, float3 light, constant Gpu
     float metres = 0;
     for (int i = 0; i < int(f.waters[0].w); ++i) metres += water_between(f.camera_near.xyz, at, f.waters[i * 2].xyz, f.waters[i * 2 + 1].xyz);
     if (metres <= 0) return colour;
+    // In the open sea, whatever is too far to see takes one colour, so that no line shows where the floor ends.
+    light = mix(light, f.open_average.xyz * 0.5f, smoothstep(20.f, 50.f, metres));
     return colour * water_leaves(metres) + light * float3(0.02f, 0.30f, 0.40f) * (1 - exp(-0.13f * metres));
 }
 
