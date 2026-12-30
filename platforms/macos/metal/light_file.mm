@@ -6,6 +6,7 @@
 #include <map>
 #include <vector>
 
+#import "metal/pictures.h"
 #import "metal/renderer.h"
 #include "play/menu_scene.h"
 #include "scene/map_scene.h"
@@ -105,8 +106,10 @@ NSURL* light_file(NSURL* folder, const Scene& scene, const std::array<GpuFrame, 
     const auto picture = [&](uint32_t image) {
         const auto [known, fresh] = pictures.try_emplace(image);
         if (fresh && image) {
+            const SharedBytes& file = scene.images[image - 1].file;
+            if (PictureStandIn s; read_stand_in(file, s)) return known->second = std::to_array(s.whole);
             Hash h;
-            h.add(scene.images[image - 1].file.data(), scene.images[image - 1].file.size());
+            h.add(file.data(), file.size());
             known->second = h.done();
         }
         return known->second;
