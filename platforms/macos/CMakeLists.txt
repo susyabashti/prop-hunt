@@ -89,7 +89,10 @@ add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/chip_watch.mm app/ef
   app/offscreen.mm app/pad_rumble.mm app/settings_check.mm audio/microphone.mm audio/sound_output.mm metal/effects_renderer.mm metal/finish_painter.mm metal/hunter_renderer.mm metal/light_file.mm metal/motion.mm metal/pictures.mm metal/renderer.mm metal/scene_images.mm
   metal/ui_renderer.mm metal/upscaling.mm ${metallib} ${UI_ATLAS} ${ui_pictures} ${form_pictures} ${icon_files})
 target_sources(FistfulOfProps PRIVATE ${hand_library})  # Empty where the chip can trace rays.
-target_sources(FistfulOfProps PRIVATE audio/system_voice.mm)
+target_sources(FistfulOfProps PRIVATE audio/system_voice.mm online/http_post.mm)
+# Where friends in different homes meet: see docs/architecture/online-lobbies.md. Without it they play on the same network.
+set(PH_LOBBY_SERVICE "" CACHE STRING "The address of the lobby service, such as https://play.example.com")
+set_source_files_properties(app/game_window.mm PROPERTIES COMPILE_DEFINITIONS PH_LOBBY_SERVICE="${PH_LOBBY_SERVICE}")
 add_dependencies(FistfulOfProps ui_atlas_file)
 target_include_directories(FistfulOfProps PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(FistfulOfProps PRIVATE -fobjc-arc)
@@ -208,6 +211,13 @@ target_compile_options(system_voice_test PRIVATE -fobjc-arc)
 target_link_libraries(system_voice_test PRIVATE game "-framework AVFAudio" "-framework Foundation")
 add_test(NAME mac_voice COMMAND system_voice_test)
 set_tests_properties(mac_voice PROPERTIES SKIP_RETURN_CODE 77 TIMEOUT 400)
+
+# Sends requests to a small server of its own.
+add_executable(http_post_test online/http_post_test.mm online/http_post.mm)
+target_include_directories(http_post_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+target_compile_options(http_post_test PRIVATE -fobjc-arc)
+target_link_libraries(http_post_test PRIVATE network "-framework Foundation")
+add_test(NAME mac_http COMMAND http_post_test)
 
 # Paints finishes on the graphics chip and compares them with what the same rules give on the processor.
 add_executable(finish_painter_test metal/finish_painter_test.mm metal/finish_painter.mm metal/pictures.mm metal/scene_images.mm ${metallib})

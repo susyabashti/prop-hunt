@@ -28,6 +28,8 @@
 namespace ph {
 
 enum class Screen : uint8_t { kMain, kPlay, kLobby, kLoadout, kHunters, kSettings, kPause, kMatch, kCount };
+constexpr size_t kCodeLetters = 24;               // In an invite code for the same network, without its dashes.
+constexpr size_t kShortCodeLetters = 6;           // In one for a lobby on our servers.
 enum class Dialog : uint8_t { kNone, kFriends, kProblem };  // Opens over a screen.
 enum class SettingsPage : uint8_t { kGraphics, kControls, kCrosshair, kSound, kAccessibility, kCredits, kCount };
 
@@ -196,6 +198,9 @@ private:
     bool friends();                               // These return true when the player is done with them.
     bool problem();
     void code_boxes(Rect r, std::string_view letters, bool typing);
+    void short_code_boxes(Rect r, std::string_view letters, bool typing);
+    bool short_so_far() const { return menu_.online && code_.size() <= kShortCodeLetters; }
+    bool whole_code() const { return code_.size() == kCodeLetters || (menu_.online && code_.size() == kShortCodeLetters); }
     static std::string code_with_dashes(std::string_view letters);
 
     // --- settings_screen.cpp ---
@@ -302,6 +307,7 @@ private:
     bool joining_ = false;                        // The page for entering a code is open.
     std::string code_;                            // Entered so far, without dashes.
     float copied_age_ = 100;
+    bool copied_link_ = false;                    // Rather than the code.
     std::string problem_, problem_title_;
 
     // What each menu remembers.
@@ -396,6 +402,5 @@ private:
 
 // Shared by the menus and the match.
 std::string clock_text(float seconds);            // 2:41
-constexpr size_t kCodeLetters = 24;               // In an invite code, without its dashes.
 
 }  // namespace ph

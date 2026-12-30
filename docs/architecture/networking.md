@@ -93,8 +93,12 @@ A player who drops keeps their place for 60 seconds. Their Prop stays where it w
 ## Transport
 
 [netcode](https://github.com/mas-bandwidth/netcode) carries the traffic, encrypted, over UDP. The
-[decision](../decisions/0002-network-library.md) says why. A host hands out an **invite code** that holds
-the address and a secret. Without the code nobody can connect or listen in.
+[decision](../decisions/0002-network-library.md) says why. There are two ways in:
+
+- **On our servers**, a [lobby service](online-lobbies.md) turns a six-letter code into a pass for each player.
+- **On the same network**, a host hands out an invite code of 24 letters that holds the address and a secret.
+
+Without a code nobody can connect or listen in.
 
 | Traffic | Delivery |
 | :--- | :--- |
@@ -118,6 +122,6 @@ most as many messages from a player as speech needs. [Sound](audio.md#talking-to
 
 ## Open questions
 
-- Who hosts the online servers, and in which regions.
+- In which regions the online servers are.
 - Accounts and friends: Game Center covers Apple platforms only, so cross-platform play needs its
   own account system.

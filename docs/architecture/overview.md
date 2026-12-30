@@ -47,6 +47,7 @@ shared.
 | `game/audio` | [Which sounds play, where, and how they are mixed](audio.md) | First version |
 | `platforms/common` | What every platform shares but has to call the operating system: sockets, invite codes | First version |
 | `platforms/server` | `prop-server`, a match server without a screen | First version |
+| `services/lobby` | Lets friends in different homes meet: see [Online lobbies](online-lobbies.md) | First version, not running anywhere yet |
 | `platforms/macos/app` | Window, menus, keyboard, mouse and controller input | First version |
 | `platforms/macos/metal` | Metal renderer and shaders | First version |
 | `platforms/macos/audio` | Hands the mixed sound to the Mac, listens to the microphone, and reads the menus aloud | First version |
@@ -81,7 +82,7 @@ between bots, which has to be the same everywhere.
 | `game/play/jolts` | What a player feels: how the camera shakes and what a controller's motors do. The middle of the picture never moves, so shots still go where the crosshair is |
 | `game/play/aim_help` | Slows a controller's stick near small things. It treats every object alike, so it gives no Prop away |
 | `game/play/hunter_motion` | How a Hunter moves: picks and blends the clips and keeps the feet on the ground |
-| `platforms/common/network/services` | Opens a match to friends and reaches theirs |
+| `platforms/common/network/services` | Opens a match to friends and reaches theirs, on the same network or through the [lobby service](online-lobbies.md) |
 | `platforms/macos/app/match_world` | Makes the map's scene and renderer in the background, while the menus stay on screen |
 
 Nobody has to play before their map is there. Until then the player counts as not ready, and the lobby

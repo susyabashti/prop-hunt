@@ -66,8 +66,8 @@ void Interface::read_aloud() {
 
     // In a match another stage is another place, and so is every round.
     Place place{screen_, dialog_};
-    if (dialog_ == Dialog::kFriends) place.part[0] = in_lobby_ ? 2 + !menu_.invite_code.empty() : joining_;
-    else if (screen_ == Screen::kMain) place.part[0] = menu_.finding + menu_.joining;
+    if (dialog_ == Dialog::kFriends) place.part[0] = in_lobby_ ? 3 + !menu_.invite_code.empty() : joining_ ? 1 : menu_.opening ? 2 : 0;
+    else if (screen_ == Screen::kMain) place.part[0] = menu_.finding + menu_.joining + 2 * menu_.opening;
     else if (screen_ == Screen::kPlay) place.part[0] = friends_only_;
     else if (screen_ == Screen::kMatch && hud_) {
         // The results can come after their headline. While a replay is on, whatever else happens has to wait for its end.
@@ -121,24 +121,29 @@ std::string Interface::words_for_place() const {
     if (dialog_ == Dialog::kFriends) {
         constexpr std::string_view kNetwork = "For now, codes only work between computers on the same network.";
         if (in_lobby_ && menu_.invite_code.empty()) return "Invite friends. Only the player who opened this lobby can invite more friends.";
+        const bool online = in_lobby_ ? !menu_.invite_link.empty() : menu_.online;
         if (in_lobby_) {
-            out = "Invite friends. Send this code to your friends. Anyone who has it can join.";
+            out = online ? "Invite friends. Send your friends the link, or tell them the code. They can join from anywhere." : "Invite friends. Send this code to your friends. Anyone who has it can join.";
             std::string code;
             for (const char c : menu_.invite_code) add_words(code, c == '-' ? std::string_view("then") : std::string_view(&c, 1), ", ");
             add_words(out, code);
         } else if (joining_) {
-            out = "Type the code your friend sent, or paste it.";
+            out = online ? "Type the code your friend sent, or paste it. It has six letters. You can paste a link too." : "Type the code your friend sent, or paste it.";
             if (!code_.empty()) add_words(out, "So far: " + spelled(code_));
         } else {
             if (!aloud_.page) out = "Play with friends.";
-            add_words(out, "Open a lobby and you get a code to send to your friends. Bots fill any empty places.");
+            if (menu_.opening) add_words(out, "Opening your lobby. Only a few seconds.");
+            else if (online) add_words(out, "Open a lobby and you get a link to send to your friends. They can join from anywhere. Bots fill any empty places.");
+            else add_words(out, "Open a lobby and you get a code to send to your friends. Bots fill any empty places.");
         }
-        return add_words(out, kNetwork), out;
+        if (!online) add_words(out, kNetwork);
+        return out;
     }
     if (!aloud_.page) out = screen_name(screen_);
     switch (screen_) {
         case Screen::kMain:
-            if (menu_.joining) return "Joining a friend. Waiting for their computer.";
+            if (menu_.joining) return menu_.online ? "Joining a friend. Looking for their lobby." : "Joining a friend. Waiting for their computer.";
+            if (menu_.opening) return "Opening a lobby. Only a few seconds.";
             if (menu_.finding) return "Finding a match. Usually under a minute.";
             break;
         case Screen::kPlay: add_words(out, friends_only_ ? "Pick the map. Your friends join your lobby." : "Pick the maps you want, one or more. You join the first match that opens."); break;

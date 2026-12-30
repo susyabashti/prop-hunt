@@ -36,6 +36,7 @@ public:
     virtual ~ClientLink() = default;
     virtual State state() const = 0;
     virtual std::string why_closed() const { return {}; }
+    virtual bool gone() const { return false; }  // Closed, and there is nothing to come back to.
     virtual void receive(std::vector<Bytes>& out) = 0;
     virtual void send(const Bytes& bytes, Delivery delivery) = 0;
     virtual void flush() {}

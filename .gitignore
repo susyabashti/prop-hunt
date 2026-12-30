@@ -30,6 +30,7 @@ art/effects/page/models/mp5.json
 art/effects/page/models/remington-870.json
 
 # Secrets
+certificates/
 .env
 .env.*
 *.pem

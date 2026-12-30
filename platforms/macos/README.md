@@ -7,6 +7,7 @@ The native macOS app: AppKit for the window and menus, Metal for drawing. arm64 
 | `app/` | Window, menu bar, keyboard, mouse and controller input, controller vibration, and the command-line modes below |
 | `metal/` | The renderer and its shaders |
 | `audio/` | Hands the sound that `game/audio` mixes to the Mac |
+| `online/` | Sends requests to our servers over HTTPS |
 | `form_pictures/` | Draws the menus' picture of every Prop from its model, during the build. Takes about 10 seconds, and only runs again when a model or the program changes |
 
 The app needs macOS 26 or later. It has only been run on macOS 27.2 on an M3 Max.
@@ -47,6 +48,7 @@ The tests that need one open it behind what is on the screen, and only `--displa
 | `--hunters-check` | Draws the screen for choosing a Hunter with each of them on it, and checks that they are there. Add `--screenshots folder` to keep the pictures |
 | `--skins-check` | The same for the closer look in the Loadout: every weapon in three skins, and in the player's hands |
 | `--weapon ak-47 --finish ruby` | Puts a finished weapon in your hands, in the window or with `--screenshot`. `--gloves`, `--wear`, `--pattern` and `--hunter-is` choose the rest |
+| `--lobby-service http://127.0.0.1:8080` | In the window, friends meet through this lobby service. Without it, through the one the build was given with `-DPH_LOBBY_SERVICE=`, or on the same network if there is none |
 | `--quality ultra`, `--scale 0.67`, `--motion-blur` | With `--screenshot`, `--benchmark`, `--match-pictures` or `--match-benchmark`, draws as those graphics settings do. The quality is `balanced`, `high` or `ultra`, and the scale from 0.25 to 1. The approved look, `high` at full size, is what you get without them |
 | `--every-pixel` | With `--screen`, draws the place behind the menus in full even where a screen shows it only blurred. The game draws fewer pixels there |
 | `--menus-check` | Chooses other Hunters and weapons as the menus do and checks that each of them arrives behind the menus, also after one that cannot be drawn |
