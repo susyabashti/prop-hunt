@@ -41,7 +41,7 @@ CAFE_UP = (18.4, -3.2, 19.7, .3)
 
 
 def build():
-    m = Layout("lido", "Coral Lido", (W - .5, LOW, N - .5), (E + .5, 9.5, S + .5), sun_heading=155,
+    m = Layout("lido", "Coral Lido", (W - .5, LOW, N - .5), (E + .5, 9.5, S + .5), sun_heading=155, hunt_seconds=225,
                sky=dict(top="#2f86d6", low="#9fd9ee", haze="#fff0d2"))
     m.reflection = dict(at=[0, 2.2, 8], lo=[-13, 0, -9], hi=[13, 12, 16])
     below(m)

@@ -4,6 +4,7 @@
   "name": "Coral Lido",
   "bounds": {"lo": [-20.5, -3.0, -17.5], "hi": [20.5, 9.5, 23.5]},
   "sunHeading": 155,
+  "huntSeconds": 225,
   "sky": {"top": "#2f86d6", "low": "#9fd9ee", "haze": "#fff0d2"},
   "solids": [
     {"shape": "box", "size": [41.0, 0.5, 41.0], "at": [0.0, -3.5, 3.0], "material": "ceramic"},
