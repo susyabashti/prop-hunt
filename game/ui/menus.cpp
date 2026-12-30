@@ -87,14 +87,16 @@ void Interface::finding() {
     Painter& p = ui_.paint;
     ui_.paper({64, 344, 420, 158});
     ui_.spinner({115, 393}, 22, 8, 46);
-    p.text(menu_.joining ? "Joining a friend" : "Finding a match", 158, 364.7f, display(28));
-    p.text(menu_.joining ? "Waiting for their computer" : "Usually under a minute", 158, 399, body(15, kMute, Font::kBody));
+    p.text(menu_.joining ? "Joining a friend" : menu_.opening ? "Opening a lobby" : "Finding a match", 158, 364.7f, display(28));
+    p.text(menu_.joining ? (menu_.online ? "Looking for their lobby" : "Waiting for their computer") : menu_.opening ? "Only a few seconds" : "Usually under a minute", 158, 399, body(15, kMute, Font::kBody));
     p.digits(clock_text(std::floor(menu_.finding_seconds)), 462, 378, display(26).at(Align::kRight));
     std::string wanted = std::to_string(profile.team_size) + " v " + std::to_string(profile.team_size) + ", ";
     int left = 0;
     for (int m = 0; m < kMapCount; ++m) left += profile.maps >> m & 1;
     if (menu_.joining) {
         wanted = "They choose the map";
+    } else if (menu_.opening) {
+        wanted += map_name(menu_.map);
     } else if (left == kMapCount) {
         wanted += "any map";
     } else {
@@ -102,7 +104,7 @@ void Interface::finding() {
             if (profile.maps >> m & 1) wanted += map_name(MapId(m)), wanted += --left ? " or " : "";
     }
     const Rect cancel{365.4f, 436, 96.6f, 44};
-    if (!menu_.joining && p.measure(wanted, body(15)) > cancel.x - 98) {  // Rather their number than half of their names.
+    if (!menu_.joining && !menu_.opening && p.measure(wanted, body(15)) > cancel.x - 98) {  // Rather their number than half of their names.
         const int maps = std::popcount(unsigned(profile.maps & ((1 << kMapCount) - 1)));
         wanted = wanted.substr(0, wanted.find(", ") + 2) + count_of(maps, "map", "maps");
     }

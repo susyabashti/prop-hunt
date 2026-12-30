@@ -1,6 +1,8 @@
 // Carries a match over a real network: encrypted UDP, through the netcode library.
 #pragma once
+#include <array>
 #include <memory>
+#include <string>
 
 #include "net/link.h"
 #include "net/steady.h"
@@ -11,10 +13,14 @@ struct netcode_server_t;
 
 namespace ph {
 
+using Pass = std::array<uint8_t, 2048>;
+
 class SocketServer : public ServerLink {
 public:
     // Listens at the invite's port. Returns nothing if the port is taken or there is no network.
     static std::unique_ptr<SocketServer> open(const Invite& invite, int most_players);
+    // The same for a key that players never see. They come with passes that the lobby service made with it.
+    static std::unique_ptr<SocketServer> open(const std::string& address, const std::array<uint8_t, 32>& key, int most_players);
     ~SocketServer() override;
 
     void receive(std::vector<Happening>& out) override;
@@ -37,6 +43,8 @@ private:
 class SocketClient : public ClientLink {
 public:
     static std::unique_ptr<SocketClient> open(const Invite& invite);
+    // With a pass from the lobby service. It says where the server is, and is good for one connection.
+    static std::unique_ptr<SocketClient> open(const Pass& pass);
     ~SocketClient() override;
 
     State state() const override;

@@ -8,7 +8,7 @@ constexpr uint16_t kFirstPort = 40100;
 constexpr int kPortsToTry = 10;  // More than one game may run on this machine.
 }  // namespace
 
-MatchServices online_services(std::string content, std::string player_name) {
+MatchServices online_services(std::string content, std::string player_name, LobbyService lobbies) {
     MatchServices s;
     s.content = std::move(content);
     s.player_name = std::move(player_name);
@@ -33,6 +33,10 @@ MatchServices online_services(std::string content, std::string player_name) {
         if (!invite) return nullptr;
         return [invite = *invite] { return SocketClient::open(invite); };
     };
+    if (lobbies) {
+        s.open_online = [lobbies](MapId map, int team_size) { return open_lobby(lobbies, map, team_size); };
+        s.reach_online = [lobbies](const std::string& code) { return join_lobby(lobbies, code); };
+    }
     return s;
 }
 

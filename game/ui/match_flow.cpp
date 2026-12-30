@@ -53,7 +53,10 @@ PlayerCard card_of(const Profile& profile, const std::string& name) {
     return card;
 }
 
-MatchFlow::MatchFlow(MatchServices services) : services_(std::move(services)) { menu_.party = {{.name = services_.player_name, .you = true}}; }
+MatchFlow::MatchFlow(MatchServices services) : services_(std::move(services)) {
+    menu_.party = {{.name = services_.player_name, .you = true}};
+    menu_.online = bool(services_.open_online);
+}
 
 bool MatchFlow::playing() const { return session_ && session_->has_picture() && session_->hud().in_match && on_show_ == session_->map().id; }
 
@@ -72,9 +75,12 @@ std::string MatchFlow::take_note() {
 
 void MatchFlow::leave() {
     session_.reset();
+    online_.reset();
+    opening_.reset();
     ready_ = again_ = false;
-    menu_.in_lobby = menu_.finding = false;
+    menu_.in_lobby = menu_.finding = menu_.opening = false;
     menu_.invite_code.clear();
+    menu_.invite_link.clear();
 }
 
 void MatchFlow::fail(std::string why) {
@@ -82,7 +88,7 @@ void MatchFlow::fail(std::string why) {
     menu_.problem = std::move(why);
 }
 
-void MatchFlow::begin(const Profile& profile, MapId map, bool for_friends) {
+void MatchFlow::begin(const Profile& profile, MapId map, For whom) {
     leave();
     menu_.problem.clear();
     menu_.joining = false;
@@ -90,26 +96,37 @@ void MatchFlow::begin(const Profile& profile, MapId map, bool for_friends) {
     setup.content = services_.content;
     setup.map = map;
     setup.team_size = std::clamp(profile.team_size, 4, 6);
+    menu_.finding = true;
+    menu_.finding_seconds = 0;
+    menu_.opening = whom != For::kPractice;
+    menu_.map = map;
+    if (whom == For::kFriends && services_.open_online) {
+        WayOnline way = services_.open_online(map, setup.team_size);
+        session_ = Session::join(card_of(profile, services_.player_name), services_.content, std::move(way.connect));
+        online_ = std::move(way.lobby);
+        opening_ = map;
+        return;
+    }
     setup.seed = services_.secret ? services_.secret() : 1;
     std::unique_ptr<ServerLink> friends;
     std::string code;
-    if (for_friends) {
+    if (whom != For::kPractice) {
         if (services_.open) friends = services_.open(setup.team_size * 2, code);
         if (!friends) return fail("Friends cannot reach this computer. Check that it is on a network.");
     }
     session_ = Session::host(card_of(profile, services_.player_name), setup, std::move(friends));
     menu_.invite_code = code;
-    menu_.finding = true;
-    menu_.finding_seconds = 0;
 }
 
 void MatchFlow::join(const Profile& profile, const std::string& code) {
     leave();
     menu_.problem.clear();
     menu_.joining = true;  // Stays when it fails, so that the menus can say what failed.
-    const Session::Connect connect = services_.reach ? services_.reach(code) : nullptr;
+    WayOnline way = services_.reach_online ? services_.reach_online(code) : WayOnline{};
+    const Session::Connect connect = way.connect ? way.connect : services_.reach ? services_.reach(code) : nullptr;
     if (!connect) return fail("That is not an invite code. Check it with your friend.");
     session_ = Session::join(card_of(profile, services_.player_name), services_.content, connect);
+    online_ = std::move(way.lobby);
     menu_.finding = true;
     menu_.finding_seconds = 0;
 }
@@ -118,7 +135,19 @@ void MatchFlow::update(float seconds, const ControlState& controls, const Profil
     if (!session_) return;
     const bool in_match = playing();
     session_->advance(seconds, in_match ? frame_input(controls, controls_a_prop()) : FrameInput{});
-    if (session_->state() == Session::State::kOver) return fail(session_->problem());
+    if (session_->state() == Session::State::kOver) {
+        if (!opening_ || !online_->unreachable) return fail(session_->problem());
+        // Friends at home can still play without the internet.
+        begin(profile, *opening_, For::kFriendsNearby);
+        if (session_) note_ = "Our servers do not answer. This lobby is only for friends on your own network.";
+        return;
+    }
+    if (online_ && !online_->code.empty()) {
+        // Everyone in the lobby can invite, because everyone came with the code.
+        menu_.invite_code = online_->code;
+        menu_.invite_link = online_->link;
+        opening_.reset();
+    }
 
     menu_.finding_seconds += seconds;
     if (!session_->has_picture()) return;
@@ -127,7 +156,7 @@ void MatchFlow::update(float seconds, const ControlState& controls, const Profil
     else again_ = false;
     session_->ask_for_rematch(again_);
     session_->set_ready(ready_ && on_show_ == session_->map().id);
-    menu_.finding = false;
+    menu_.finding = menu_.opening = false;
     menu_.in_lobby = !playing();
     if (menu_.in_lobby) fill_lobby(profile);
 }
@@ -161,11 +190,11 @@ void MatchFlow::answer(const Request& r, const Profile& profile) {
         case W::kFindMatch: {
             // There is no service that brings strangers together yet, so a quick match is with computer players.
             const std::vector<MapId> maps = wanted_maps(profile);
-            begin(profile, maps[(services_.secret ? services_.secret() : 0) % maps.size()], false);
+            begin(profile, maps[(services_.secret ? services_.secret() : 0) % maps.size()], For::kPractice);
             if (session_) note_ = "You play with computer players for now. Invite friends for a match with people.";
             break;
         }
-        case W::kHostMatch: begin(profile, wanted_maps(profile)[0], true); break;
+        case W::kHostMatch: begin(profile, wanted_maps(profile)[0], For::kFriends); break;
         case W::kJoinMatch: join(profile, r.text); break;
         case W::kStopFinding:
         case W::kLeaveMatch: leave(); break;
@@ -184,10 +213,10 @@ void MatchFlow::answer(const Request& r, const Profile& profile) {
             break;
         case W::kInvite:
             // A lobby with only computer players in it can become one for friends. Nobody else has to move.
-            if (menu_.invite_code.empty()) {
+            if (menu_.invite_code.empty() && !opening_) {
                 if (session_ && !session_->hosted()) note_ = "Ask the host for the invite code";
-                else if (session_ && session_->has_picture()) begin(profile, session_->map().id, true);
-                else begin(profile, wanted_maps(profile)[0], true);
+                else if (session_ && session_->has_picture()) begin(profile, session_->map().id, For::kFriends);
+                else begin(profile, wanted_maps(profile)[0], For::kFriends);
             }
             break;
         default: break;

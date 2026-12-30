@@ -360,7 +360,7 @@ void SampleMatch::answer(const Request& r, Interface& ui) {
 
 const std::vector<std::string>& SampleMatch::scenes() {
     static const std::vector<std::string> all = {
-        "main", "finding", "friends", "friends-join", "friends-invite", "problem", "play", "lobby", "loadout", "loadout-weapons", "loadout-many", "loadout-close", "loadout-in-hand", "loadout-gloves", "loadout-gloves-close", "loadout-gloves-in-hand", "hunters", "hunters-many", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits", "pause",
+        "main", "finding", "opening", "friends", "friends-join", "friends-invite", "friends-online", "friends-online-join", "friends-online-invite", "problem", "play", "lobby", "loadout", "loadout-weapons", "loadout-many", "loadout-close", "loadout-in-hand", "loadout-gloves", "loadout-gloves-close", "loadout-gloves-in-hand", "hunters", "hunters-many", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits", "pause",
         "hunter-hiding", "hunter-hunt", "hunter-whistle", "hunter-frenzy", "hunter-inspect", "scoreboard",
         "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "prop-replay", "round-headline", "last-catch", "round-over", "match-over"};
     return all;
@@ -374,21 +374,26 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
     auto form = [](const char* id) { return std::max(find_form(id), 0); };
     held_ = hold;
     dice_ = 0x9e3779b9;
-    menu_.finding = is("finding");
+    const bool online = name.starts_with("friends-online"), inviting = name.starts_with("friends") && name.ends_with("invite");
+    menu_.online = online || is("opening");
+    menu_.finding = is("finding") || is("opening");
+    menu_.opening = is("opening");
     menu_.finding_seconds = 23;
     menu_.map = MapId::kVillage;
     menu_.team_size = 6;
-    menu_.in_lobby = is("lobby") || is("friends-invite");
-    menu_.invite_code = is("friends-invite") ? "K7QF-2MXA-9PTD-4WHB-8JRC-5NVE" : "";
+    menu_.in_lobby = is("lobby") || inviting;
+    menu_.invite_code = !inviting ? "" : online ? "K7QF2M" : "K7QF-2MXA-9PTD-4WHB-8JRC-5NVE";
+    menu_.invite_link = inviting && online ? "https://play.example.com/j/K7QF2M" : "";
     menu_.problem = "";
     menu_.joining = false;
     ui.close_dialog();
     hud_ = {};
 
-    if (is("main") || is("finding")) return open(Screen::kMain);
-    if (is("friends") || is("friends-join")) {
+    if (is("main") || is("finding") || is("opening")) return open(Screen::kMain);
+    if (name.starts_with("friends") && !inviting) {
         ui.show(Screen::kMain), ui.settle(menu_, hud_);
-        ui.open_friends(is("friends-join"), is("friends-join") ? "K7QF2MXA9PTD4W" : "");
+        const bool join = name.ends_with("join");
+        ui.open_friends(join, !join ? "" : online ? "K7QF" : "K7QF2MXA9PTD4W");
         return open(Screen::kMain);
     }
     if (is("problem")) {
@@ -409,7 +414,7 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
             for (size_t real = ui.hunter_kinds.size(); real > 0 && ui.hunter_kinds.size() < 24;) ui.hunter_kinds.push_back(ui.hunter_kinds[ui.hunter_kinds.size() % real]), ui.hunter_kinds.back().id += "-again";
         return open(Screen::kHunters);
     }
-    if (is("lobby") || is("friends-invite")) {
+    if (is("lobby") || inviting) {
         fill_lobby();
         menu_.props.pop_back();
         for (auto* team : {&menu_.hunters, &menu_.props})
@@ -417,7 +422,7 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
         menu_.starts_from = 20, menu_.starts_in = 12;
         clock_ = 3, ready_steps_ = 3;
         open(Screen::kLobby);
-        if (is("friends-invite")) ui.open_friends(false), ui.settle(menu_, hud_);
+        if (inviting) ui.open_friends(false), ui.settle(menu_, hud_);
         return true;
     }
     static const char* const pages[] = {"settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits"};

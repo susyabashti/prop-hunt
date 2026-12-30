@@ -32,4 +32,5 @@ encryption included.
 
 ## What would change our minds
 
-Wanting friends to host for each other over the internet without any server of ours.
+Wanting friends to host for each other over the internet without any server of ours. [0005](0005-online-lobbies.md)
+decided that they meet on ours.

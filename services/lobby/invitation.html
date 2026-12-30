@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="robots" content="noindex">
+<title>{{if .Code}}Join my lobby{{else}}This lobby is closed{{end}} · A Fistful of Props</title>
+<meta property="og:title" content="{{if .Code}}Join my lobby in A Fistful of Props{{else}}A Fistful of Props{{end}}">
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #2b1d16; color: #2b1d16; font: 18px/1.5 ui-rounded, system-ui, sans-serif; }
+  main { box-sizing: border-box; width: min(440px, 100vw - 32px); padding: 36px; border-radius: 28px; background: #fff4de; text-align: center; }
+  h1 { margin: 0 0 8px; font-size: 32px; line-height: 1.15; }
+  p { margin: 0 0 24px; color: #7a5f4b; }
+  a { display: block; padding: 16px; border-radius: 18px; background: #ffc23c; color: #2b1d16; font-size: 24px; font-weight: 700; text-decoration: none; }
+  a:hover { background: #ffd061; }
+  a:focus-visible { outline: 4px solid #0d5a54; outline-offset: 3px; }
+  .code { margin: 24px 0 0; font-size: 16px; }
+  .code b { display: block; color: #2b1d16; font: 700 34px/1.4 ui-monospace, monospace; letter-spacing: .16em; margin-right: -.16em; user-select: all; }
+</style>
+<main>
+{{if .Code}}  <h1>Join my lobby</h1>
+  <p>A friend is waiting for you in A Fistful of Props.</p>
+  <a href="{{.Game}}">Open the game</a>
+  <p class="code">Or type this code in the game<b>{{.Code}}</b></p>
+{{else}}  <h1>This lobby is closed</h1>
+  <p style="margin: 0">Ask your friend for a new link.</p>
+{{end}}</main>
+</html>

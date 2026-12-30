@@ -27,6 +27,7 @@ struct MenuState {
     float finding_seconds = 0;
 
     bool joining = false;             // With `finding`: a friend's match, by its code.
+    bool opening = false;             // With `finding`: a lobby for friends, on `map`.
 
     bool in_lobby = false;
     MapId map = MapId::kVillage;
@@ -38,6 +39,8 @@ struct MenuState {
     std::vector<MenuPlayer> hunters, props;  // The side each hunts or hides on first.
 
     std::string invite_code;          // For friends to join this match. Empty when they cannot.
+    std::string invite_link;          // The same as a link, for a match on our servers. Then the code is a short one.
+    bool online = false;              // The game knows our servers, so friends can join from any home.
     std::string problem;              // Why a match ended or never began. Shown until the next one starts.
 
     int displays_hz = 120;            // How often this display refreshes.
@@ -60,7 +63,7 @@ struct Request {
         kPlayAgain,       // `value` is 1 for yes.
         kLoadoutChanged,  // `value` is 1 for another weapon, 2 for a finish put on, 3 for gloves, 0 for either taken off and 4 for another Hunter.
         kInvite,          // Fill in `invite_code`. From the main menu, host a match for friends first.
-        kCopyInvite,      // Put `text` on the clipboard.
+        kCopyInvite,      // Put `text`, a code or a link, on the clipboard.
         kPaste,           // Hand the text on the clipboard to Interface::enter_text().
         kJoinMatch,       // `text` is the code a friend gave, as typed.
         kSettingsChanged,

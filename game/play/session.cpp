@@ -164,9 +164,10 @@ void Session::advance(double seconds, const FrameInput& input) {
         away_ += seconds;
         waited_ += seconds;
         hud_.reconnecting = true;
-        if (!token_ || away_ > kKeepTrying) {
+        if (!token_ || away_ > kKeepTrying || client_->gone()) {
             state_ = State::kOver;
-            problem_ = token_ ? "The connection was lost." : "The host did not answer.";
+            const std::string why = client_->why_lost();
+            problem_ = token_ ? "The connection was lost." : why.empty() ? "The host did not answer." : why;
         } else if (waited_ > 2) {
             waited_ = 0;
             connect();

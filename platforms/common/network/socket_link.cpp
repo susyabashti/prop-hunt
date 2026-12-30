@@ -15,7 +15,7 @@ double now() {
     return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
 }
 
-constexpr uint64_t kGame = 0x50524F5048554E54ull + kProtocol;  // Different versions cannot meet.
+constexpr uint64_t kGame = 0x50524F5048554E54ull + kProtocol;  // Different versions cannot meet. services/lobby/pass.go does the same.
 constexpr int kTokenSeconds = 3600;
 
 bool ready() {
@@ -28,18 +28,22 @@ bool ready() {
 
 }  // namespace
 
+static_assert(sizeof(Pass) == NETCODE_CONNECT_TOKEN_BYTES);
+
 // --- Server ---
 
-std::unique_ptr<SocketServer> SocketServer::open(const Invite& invite, int most_players) {
+std::unique_ptr<SocketServer> SocketServer::open(const Invite& invite, int most_players) { return open(invite.address_text(), invite.key(), most_players); }
+
+std::unique_ptr<SocketServer> SocketServer::open(const std::string& address, const std::array<uint8_t, 32>& key, int most_players) {
     if (!ready()) return nullptr;
     netcode_server_config_t config;
     netcode_default_server_config(&config);
     config.protocol_id = kGame;
-    const std::array<uint8_t, 32> key = invite.key();
     std::memcpy(config.private_key, key.data(), key.size());
-    // Players make their own tokens from the invite. A generous limit, since clocks differ between machines.
-    config.max_connect_token_lifetime = 60;
-    netcode_server_t* server = netcode_server_create(invite.address_text().c_str(), &config, now());
+    // The server refuses tokens that end sooner than this after it started, in case they are for an earlier server with
+    // the same key. Here every match has its own key, so as short as possible: a pass from the lobby service lives briefly.
+    config.max_connect_token_lifetime = 1;
+    netcode_server_t* server = netcode_server_create(address.c_str(), &config, now());
     if (!server) return nullptr;
     netcode_server_start(server, most_players);
     return std::unique_ptr<SocketServer>(new SocketServer(server, most_players));
@@ -97,24 +101,28 @@ int SocketServer::ping_ms(PeerId peer) const {
 
 // --- Client ---
 
-std::unique_ptr<SocketClient> SocketClient::open(const Invite& invite) {
+std::unique_ptr<SocketClient> SocketClient::open(const Pass& pass) {
     if (!ready()) return nullptr;
     netcode_client_config_t config;
     netcode_default_client_config(&config);
     netcode_client_t* client = netcode_client_create("0.0.0.0", &config, now());
     if (!client) return nullptr;
+    Pass token = pass;  // It wants to be able to write there.
+    netcode_client_connect(client, token.data());
+    return std::unique_ptr<SocketClient>(new SocketClient(client));
+}
+
+std::unique_ptr<SocketClient> SocketClient::open(const Invite& invite) {
+    if (!ready()) return nullptr;
     const std::string address = invite.address_text();
     const char* server = address.c_str();
     uint64_t id = 0;
     netcode_random_bytes(reinterpret_cast<uint8_t*>(&id), sizeof id);
-    uint8_t user_data[NETCODE_USER_DATA_BYTES] = {}, token[NETCODE_CONNECT_TOKEN_BYTES];
+    uint8_t user_data[NETCODE_USER_DATA_BYTES] = {};
     const std::array<uint8_t, 32> key = invite.key();
-    if (netcode_generate_connect_token(1, &server, &server, kTokenSeconds, 8, id, kGame, key.data(), user_data, token) != NETCODE_OK) {
-        netcode_client_destroy(client);
-        return nullptr;
-    }
-    netcode_client_connect(client, token);
-    return std::unique_ptr<SocketClient>(new SocketClient(client));
+    Pass pass;
+    if (netcode_generate_connect_token(1, &server, &server, kTokenSeconds, 8, id, kGame, key.data(), user_data, pass.data()) != NETCODE_OK) return nullptr;
+    return open(pass);
 }
 
 SocketClient::~SocketClient() { netcode_client_destroy(client_); }

@@ -6,6 +6,7 @@
 - [Adding a weapon](new-weapon.md): every step from photographs to a finished gun in a match.
 - [Networking](networking.md): how matches stay fair and responsive, and how hidden Props stay
   hidden.
+- [Online lobbies](online-lobbies.md): how friends in different homes get into the same match.
 - [Performance budget](performance-budget.md): the targets, and what each part of a frame may cost.
 - [Measurements](measurements/): what the game costs today.
 
