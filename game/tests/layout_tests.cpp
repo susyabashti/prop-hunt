@@ -204,9 +204,6 @@ std::vector<Fault> faults_in(const Painter& painter, const LayoutNotes& notes, c
 
 // --- Everywhere ---
 
-// The loadout is being redesigned with its categories. Take these out when it is there.
-const std::set<std::string> kLater = {"loadout", "loadout-gloves"};
-
 struct Kind {
     std::string scene;
     std::string more;                // What was done there.
@@ -246,7 +243,7 @@ int sidearm_with(int w, WeaponSlot slot) { return slot == WeaponSlot::kPrimary ?
 std::vector<Kind> everything() {
     std::vector<Kind> all;
     for (const std::string& scene : SampleMatch::scenes())
-        if (!kLater.contains(scene)) all.push_back({scene, "", nullptr});
+        all.push_back({scene, "", nullptr});
     const auto add = [&](const char* scene, std::string more, std::function<void(Game&)> then) { all.push_back({scene, " with " + more, std::move(then)}); };
     const auto told = [&](const char* scene, std::string more, std::function<void(MenuState&, HudState&)> change) { add(scene, std::move(more), [change](Game& g) { g.change = change; }); };
 
@@ -292,8 +289,12 @@ std::vector<Kind> everything() {
         m.starts_in = -1;
     });
     for (int map = 0; map < kMapCount; ++map) told("lobby", map_name(MapId(map)), [map](MenuState& m, HudState&) { m.map = MapId(map); });
+    for (int c = 0; c < 6; ++c)
+        add("loadout", "category " + std::to_string(c + 1), [c](Game& g) {
+            for (int n = 0; n <= c; ++n) g.press(Key::kE);
+        });
     for (int w = 0; w < int(weapon_table().size()); ++w) {
-        const WeaponSlot slot = weapon_table()[size_t(w)].slot;
+        const WeaponSlot slot = weapon_table()[size_t(w)].slot();
         const std::string name = weapon_table()[size_t(w)].name;
         for (const char* scene : {"lobby", "hunter-hunt", "hunter-inspect", "last-catch", "hunters"})
             add(scene, name, [w, slot](Game& g) {
@@ -306,23 +307,26 @@ std::vector<Kind> everything() {
                         if (p.you) p.note = note;
                 };
             });
-        for (const char* scene : {"skins", "skins-in-hand"}) add(scene, name, [w](Game& g) { g.ui.show(Screen::kMain), g.ui.show_skins(w), g.ui.show(Screen::kSkins); });
+        for (const char* scene : {"loadout", "loadout-close", "loadout-in-hand"})
+            add(scene, name, [w, scene](Game& g) {
+                g.ui.carry(w), g.ui.profile.finish[w] = w;
+                CHECK(g.match.set_scene(scene, g.ui, true), "%s", scene);
+            });
     }
     for (int f = 0; f < int(finish_table().size()); ++f)
-        add("skins", finish_table()[size_t(f)].name, [f](Game& g) {
-            for (int n = 0; n < f; ++n) g.press(Key::kRight);
+        add("loadout", finish_table()[size_t(f)].name, [f](Game& g) {
+            g.ui.profile.finish[g.ui.profile.loadout.weapon[0]] = f;
+            CHECK(g.match.set_scene("loadout", g.ui, true), "it scrolls there");
         });
     for (int f = 0; f < int(finish_table().size()); ++f)
         told("hunter-inspect", finish_table()[size_t(f)].name, [f](MenuState&, HudState& h) { h.hunter.slots[0].finish = finish_table()[size_t(f)].id, h.hunter.slots[0].wear = 0.7f; });
     for (int p = 0; p < int(glove_table().size()); ++p)
-        add("skins-gloves", glove_table()[size_t(p)].name, [p](Game& g) {
-            for (int n = 0; n < p; ++n) g.press(Key::kRight);
-        });
+        for (const char* scene : {"loadout-gloves", "loadout-gloves-close"}) add(scene, glove_table()[size_t(p)].name, [p](Game& g) { g.ui.profile.gloves = p; });
     for (int h = 0; h < int(hunter_kinds.size()); ++h) {
         add("hunters", hunter_kinds[size_t(h)].name, [h](Game& g) {
             for (int n = 0; n < h; ++n) g.press(Key::kRight);
         });
-        for (const char* scene : {"skins-own-gloves", "skins-gloves"})
+        for (const char* scene : {"loadout", "loadout-gloves", "loadout-gloves-close"})
             add(scene, hunter_kinds[size_t(h)].name, [h](Game& g) { g.ui.profile.hunter = hunter_kinds[size_t(h)].id; });
     }
     for (const char* why : {"Friends cannot reach this computer. Check that it is on a network.", "That is not an invite code. Check it with your friend.", "The host has a different version of the game."})

@@ -360,7 +360,7 @@ void SampleMatch::answer(const Request& r, Interface& ui) {
 
 const std::vector<std::string>& SampleMatch::scenes() {
     static const std::vector<std::string> all = {
-        "main", "finding", "friends", "friends-join", "friends-invite", "problem", "play", "lobby", "loadout", "loadout-gloves", "skins", "skins-in-hand", "skins-gloves", "skins-own-gloves", "skins-gloves-in-hand", "hunters", "hunters-many", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits", "pause",
+        "main", "finding", "friends", "friends-join", "friends-invite", "problem", "play", "lobby", "loadout", "loadout-weapons", "loadout-many", "loadout-close", "loadout-in-hand", "loadout-gloves", "loadout-gloves-close", "loadout-gloves-in-hand", "hunters", "hunters-many", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits", "pause",
         "hunter-hiding", "hunter-hunt", "hunter-whistle", "hunter-frenzy", "hunter-inspect", "scoreboard",
         "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "prop-replay", "round-headline", "last-catch", "round-over", "match-over"};
     return all;
@@ -397,15 +397,12 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
         return open(Screen::kMain);
     }
     if (is("play")) return open(Screen::kPlay);
-    if (is("loadout")) return open(Screen::kLoadout);
-    if (is("skins") || is("skins-in-hand")) {
-        if (ui.skins_at_gloves()) ui.show_skins(-1);
-        ui.show_in_hands(is("skins-in-hand"));
-        return open(Screen::kSkins);
-    }
-    if (is("loadout-gloves") || is("skins-gloves") || is("skins-own-gloves") || is("skins-gloves-in-hand")) {
-        ui.show_gloves(is("skins-own-gloves"), is("skins-gloves-in-hand"));
-        return open(is("loadout-gloves") ? Screen::kLoadout : Screen::kSkins);
+    if (name.starts_with("loadout")) {
+        ui.weapon_copies = is("loadout-many") ? 6 : 1;  // As it would be with 18 rifles.
+        const int slot = name.starts_with("loadout-gloves") ? Interface::kGloveSlot : ui.loadout_slot() == Interface::kGloveSlot ? 0 : ui.loadout_slot();
+        ui.show_loadout({.slot = slot, .category = is("loadout-weapons") || is("loadout-many") ? WeaponCategory::kRifle : WeaponCategory::kNone,
+                         .close = name.ends_with("close") || name.ends_with("in-hand"), .in_hands = name.ends_with("in-hand")});
+        return ui.settle(menu_, hud_), true;
     }
     if (is("hunters") || is("hunters-many")) {
         if (is("hunters-many"))  // As the list would be with 24 of them.

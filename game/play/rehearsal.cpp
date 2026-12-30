@@ -447,7 +447,7 @@ bool shoot_film(const std::string& content, const Film& film, Scene& scene, Matc
     setup.seed = 7;
     PlayerCard card;
     card.outfit = film.outfit;
-    const int slot = int(weapon_table()[size_t(film.weapon)].slot);
+    const int slot = int(weapon_table()[size_t(film.weapon)].slot());
     card.loadout.weapon[slot] = uint8_t(film.weapon);
     const std::unique_ptr<Session> session = Session::practice(card, setup);
     if (session->state() == Session::State::kOver) return error = session->problem(), false;

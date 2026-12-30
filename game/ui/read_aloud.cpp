@@ -18,7 +18,6 @@ const char* screen_name(Screen s) {
         case Screen::kPlay: return "Play";
         case Screen::kLobby: return "Lobby";
         case Screen::kLoadout: return "Loadout";
-        case Screen::kSkins: return "Skins";
         case Screen::kHunters: return "Choose your Hunter";
         case Screen::kSettings: return "Settings";
         case Screen::kPause: return "Paused";
@@ -144,6 +143,7 @@ std::string Interface::words_for_place() const {
             break;
         case Screen::kPlay: add_words(out, friends_only_ ? "Pick the map. Your friends join your lobby." : "Pick the maps you want, one or more. You join the first match that opens."); break;
         case Screen::kLobby: return words_for_lobby();
+        case Screen::kLoadout: add_words(out, words_for_loadout()); break;
         case Screen::kHunters: add_words(out, "All Hunters play the same. Teammates can pick the same one."); break;
         case Screen::kSettings: add_words(out, page_name(page_)); break;
         case Screen::kPause:

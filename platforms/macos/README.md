@@ -44,7 +44,7 @@ The program is inside the app at `Contents/MacOS/A Fistful of Props`.
 | `--effects-pictures folder` | Saves a few moments of every effect: smoke, debris, splashes and the rest |
 | `--effects-benchmark` | Times the effects at their busiest, lists the slowest moments, and fails if they are over their budget |
 | `--hunters-check` | Draws the screen for choosing a Hunter with each of them on it, and checks that they are there. Add `--screenshots folder` to keep the pictures |
-| `--skins-check` | The same for Skins, with every weapon in finishes that there is no picture of, and in the player's hands |
+| `--skins-check` | The same for the closer look in the Loadout: every weapon in three skins, and in the player's hands |
 | `--weapon ak-47 --finish ruby` | Puts a finished weapon in your hands, in the window or with `--screenshot`. `--gloves`, `--wear`, `--pattern` and `--hunter-is` choose the rest |
 | `--quality ultra`, `--scale 0.67`, `--motion-blur` | With `--screenshot`, `--benchmark`, `--match-pictures` or `--match-benchmark`, draws as those graphics settings do. The quality is `balanced`, `high` or `ultra`, and the scale from 0.25 to 1. The approved look, `high` at full size, is what you get without them |
 | `--every-pixel` | With `--screen`, draws the place behind the menus in full even where a screen shows it only blurred. The game draws fewer pixels there |

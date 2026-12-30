@@ -257,15 +257,16 @@ int check_skins(const std::vector<std::string>& args) {
     LiveCheck check;
     int code = 0;
     if (!check.start(args, code)) return code;
+    check.interface().still_pictures = false;
     const auto weapons = weapon_table();
     const auto finishes = finish_table();
     bool all = true;
     for (int w = 0; w < int(weapons.size()); ++w) {
-        // Three that were not made for this weapon, so there is no still picture of it like that.
+        // Three that were not made with this weapon in mind.
         for (int i = 0, f = w; i < 3; f = (f + 1) % int(finishes.size())) {
             if (find_weapon(finishes[size_t(f)].weapon) == w) continue;
             const std::string name = std::string(weapons[size_t(w)].id) + "-" + finishes[size_t(f)].id;
-            all = check.look(name, "skins", [&](Interface& ui) { ui.profile.finish[w] = f, ui.profile.wear[w] = i == 2 ? 1.f : 0.f, ui.show_skins(w); }, 1, 40) && all;
+            all = check.look(name, "loadout-close", [&](Interface& ui) { ui.profile.finish[w] = f, ui.profile.wear[w] = i == 2 ? 1.f : 0.f, ui.carry(w); }, 1, 40) && all;
             f += 6, ++i;
         }
         using What = InputEvent::What;
@@ -274,10 +275,10 @@ int check_skins(const std::vector<std::string>& args) {
                                                                         {.what = What::kRelease, .key = Key::kMouseLeft}, {.what = What::kPress, .key = Key::kL}}, 40) && all;
         check.look_again(std::string(weapons[size_t(w)].id) + "-lit", {{.what = What::kRelease, .key = Key::kL}}, 60);
         // And in the hands, where every other weapon is held by someone else in other gloves.
-        all = check.look(std::string(weapons[size_t(w)].id) + "-in-hand", "skins-in-hand", [&](Interface& ui) {
+        all = check.look(std::string(weapons[size_t(w)].id) + "-in-hand", "loadout-in-hand", [&](Interface& ui) {
             ui.profile.hunter = ui.hunter_kinds.empty() ? "" : ui.hunter_kinds[size_t(w) % ui.hunter_kinds.size()].id;
             ui.profile.gloves = w % 2 ? w % int(glove_table().size()) : -1;
-            ui.show_skins(w);
+            ui.carry(w);
         }, 1, 40) && all;
         const InputEvent press{.what = What::kPress, .key = Key::kF}, release{.what = What::kRelease, .key = Key::kF};
         check.look_again(std::string(weapons[size_t(w)].id) + "-inspected", {press, release}, 70);

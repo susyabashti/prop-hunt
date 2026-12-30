@@ -100,6 +100,7 @@ add_library(game STATIC
   ui/hunter_picker.cpp
   ui/hunter_show.cpp
   ui/interface.cpp
+  ui/loadout.cpp
   ui/match_flow.cpp
   ui/menus.cpp
   ui/read_aloud.cpp
@@ -167,7 +168,9 @@ add_executable(hunter_tests tests/hunter_tests.cpp)
 target_compile_definitions(hunter_tests PRIVATE PH_UI_ATLAS="${PROJECT_BINARY_DIR}/tools/ui_atlas/ui.atlas" PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
 target_link_libraries(hunter_tests PRIVATE game)
 add_dependencies(hunter_tests ui_atlas_file)
-add_test(NAME hunters COMMAND hunter_tests)
+foreach(part hunters weapons hands)
+  add_test(NAME hunters-${part} COMMAND hunter_tests ${part})
+endforeach()
 
 add_executable(scene_tests tests/scene_tests.cpp)
 target_compile_definitions(scene_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")

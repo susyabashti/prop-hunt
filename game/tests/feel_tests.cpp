@@ -16,7 +16,7 @@ Actor hunter(const char* weapon) {
     a.team = Team::kHunters;
     a.alive = true;
     const int w = find_weapon(weapon);
-    a.slot = uint8_t(weapon_table()[size_t(w)].slot);
+    a.slot = uint8_t(weapon_table()[size_t(w)].slot());
     a.loadout.weapon[a.slot] = uint8_t(w);
     return a;
 }

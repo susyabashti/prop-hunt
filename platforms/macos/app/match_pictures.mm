@@ -103,7 +103,7 @@ bool run_match(const std::vector<std::string>& args, int& code) {
     const std::string way = option(args, "--sprint", "");
     film.sprint = way == "raised" ? Sprint::kRaised : way == "low" ? Sprint::kLow : Sprint::kEither;
     film.weapon = std::max(0, find_weapon(option(args, "--weapon", "ak-47").c_str()));
-    you.loadout.weapon[size_t(weapon_table()[size_t(film.weapon)].slot)] = uint8_t(film.weapon);
+    you.loadout.weapon[size_t(weapon_table()[size_t(film.weapon)].slot())] = uint8_t(film.weapon);
 
     const auto began = std::chrono::steady_clock::now();
     id<MTLDevice> device = MTLCreateSystemDefaultDevice();

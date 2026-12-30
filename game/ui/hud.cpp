@@ -305,37 +305,50 @@ void Interface::hunter_waiting(const HudState& hud) {
     p.text("No peeking. You go in when the clock runs out.", 720, 241.7f, body(19).at(Align::kCentre));
     release();
 
-    // A last chance to change the main weapon.
+    // A last chance to change the main weapon. With more of them than the screen is wide, the row scrolls.
+    constexpr float kCard = 142, kStep = kCard + 10, kPeek = 40;
     const auto weapons = weapon_table();
     const std::vector<int>& options = weapons_for(WeaponSlot::kPrimary);
-    const float label = p.measure("Last chance to switch", body(16)), width = 24 + label + 22 + 152 * float(options.size()) - 10 + 18;
-    anchor(0, 1, width);
+    const int count = int(options.size()) * weapon_copies;
+    const float label = p.measure("Last chance to switch", body(16)), beside = 24 + label + 22 + 18, all = kStep * float(count) - 10;
+    const float room = min(all, 1340 - beside), width = beside + room, most = all - room;
+    anchor(0, 1, width + 2 * kMargin);
     const Rect bar{720 - width * 0.5f, 746, width, 110};
     ui_.paper(bar, 26);
     p.text("Last chance to switch", bar.x + 24, 787.2f, body(16));
-    float x = bar.x + 24 + label + 22;
-    for (int o : options) {
-        const Rect r{x, 760, 142, 78};
-        const bool on = profile.loadout.weapon[0] == o;
-        const WidgetId id = Ui::id("last-weapon", o);
+    const Rect window{bar.x + 24 + label + 22 - 10, bar.y, room + 20, bar.h};
+    const auto showing = [&](int card, float from) { return clamp(clamp(from, kStep * float(card) + kCard + kPeek - room, kStep * float(card) - kPeek), 0, most); };
+    if (std::exchange(last_chance_held_, int(profile.loadout.weapon[0])) != profile.loadout.weapon[0])
+        last_chance_to_ = showing(int(std::find(options.begin(), options.end(), profile.loadout.weapon[0]) - options.begin()), last_chance_to_);
+    if (const float wheel = ui_.wheel(window, true); wheel != 0) last_chance_ = last_chance_to_ = last_chance_ - wheel;
+    last_chance_to_ = clamp(last_chance_to_, 0, most), last_chance_ = clamp(last_chance_, 0, most);
+    p.push_clip(window);
+    for (int i = 0; i < count; ++i) {
+        const int o = options[size_t(i) % options.size()], copy = i / int(options.size());
+        const Rect r{window.x + 10 + kStep * float(i) - last_chance_, 760, kCard, 78};
+        const bool on = profile.loadout.weapon[0] == o && copy == 0;
+        const WidgetId id = Ui::id("last-weapon", o + copy * int(weapons.size()));
         const Press press = ui_.press(id, r);
         if (on) ui_.focus_first(id);
+        const bool keyed = ui_.focus() == id && ui_.focus_moved_sideways();
+        if (keyed) last_chance_to_ = showing(i, last_chance_to_);
         const float move = on ? press.raise * 0.8f : 0;
         if (on) ui_.button_face(r, press, {.kind = ButtonKind::kMain, .radius = 17, .lip = 4});
         else {
             ui_.focus_ring(r, 17, press.focus);
             p.fill(r, mix(kWell, kPaperHover, press.hover), 17);
         }
-        const PictureId picture = weapon_picture(o, profile.finish[o]);
-        p.picture(picture, fit(picture, around({r.centre().x, 788 + move}, 108, 34)));
+        const Cutout look = weapon_look(o, profile.finish[o]);
+        p.picture(look.picture, fit(look, around({r.centre().x, 788 + move}, 108, 34)), 1, 0, look.part);
         p.text(weapons[size_t(o)].name, r.centre().x, 808 + move, body(14).at(Align::kCentre));
-        ui_.name(id, weapons[size_t(o)].name, weapon_card(o).sort), ui_.value(id, on ? "chosen" : "");
-        if ((press.clicked || (ui_.focus() == id && ui_.focus_moved_sideways())) && !on) {
-            profile.loadout.weapon[0] = uint8_t(o);
+        ui_.name(id, weapons[size_t(o)].name, category_words(weapons[size_t(o)].category).one), ui_.value(id, on ? "chosen" : "");
+        if ((press.clicked || keyed) && !on) {
+            profile.loadout.weapon[0] = last_chance_held_ = uint8_t(o);
             ask(Request::What::kLoadoutChanged, 1);
         }
-        x += 152;
     }
+    p.pop();
+    last_chance_ = ui_.calm ? last_chance_to_ : last_chance_ + (last_chance_to_ - last_chance_) * (1 - exp(-14 * ui_.seconds()));
     release();
 }
 

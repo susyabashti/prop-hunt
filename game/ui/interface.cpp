@@ -26,7 +26,8 @@ void Interface::show(Screen screen) {
     waiting_ = Action::kCount;
     ui_.forget_focus();
     if (screen == Screen::kHunters) open_picker();
-    if (screen == Screen::kSkins) open_skins();
+    // It opens at the weapon that matters most. Only whoever chose a Hunter comes back to where they were.
+    if (screen == Screen::kLoadout) open_loadout({.slot = leaving_ == Screen::kHunters ? slot_ : 0});
 }
 
 void Interface::show_settings(SettingsPage page) {
@@ -268,7 +269,6 @@ void Interface::draw(Screen screen) {
         case Screen::kPlay: play(); break;
         case Screen::kLobby: lobby(); break;
         case Screen::kLoadout: loadout(); break;
-        case Screen::kSkins: skins(); break;
         case Screen::kHunters: hunter_picker(); break;
         case Screen::kSettings: settings_screen(); break;
         case Screen::kPause: pause(); break;
@@ -303,11 +303,7 @@ void Interface::backdrop(Screen screen, float weight) {
         case Screen::kLobby: p.veil(kInk.with(0.16f), max(9.f, least), 1.1f, 1.1f); break;
         case Screen::kLoadout:
             p.veil(kNone, max(10.f, least), 1.15f);
-            down(0, 0.4f, 0.42f, 0.1f), down(0.4f, 1, 0.1f, 0.42f);
-            break;
-        case Screen::kSkins:
-            p.veil(kNone, max(10.f, least), 1.15f);
-            down(0, 0.4f, 0.42f, 0.1f), down(0.4f, 1, 0.1f, 0.45f);
+            down(0, 0.4f, 0.5f, 0.16f), down(0.4f, 1, 0.16f, 0.5f);
             break;
         case Screen::kHunters: hunter_place(); break;
         case Screen::kSettings: {

@@ -20,7 +20,7 @@ float2 angles_to(float3 way) { return {ph::atan2(-way.x, -way.z), ph::atan2(way.
 
 StickHelp AimHelp::update(const Session& session, float seconds) {
     const Actor& me = session.me();
-    if (!me.alive || me.team != Team::kHunters || me.weapon().slot == WeaponSlot::kMelee) return forget(), StickHelp{};
+    if (!me.alive || me.team != Team::kHunters || me.weapon().slot() == WeaponSlot::kMelee) return forget(), StickHelp{};
     const Eye eye = hunter_eye(me);
     return look(eye.at, eye.yaw, eye.pitch, session.things(), session.solids(), seconds);
 }

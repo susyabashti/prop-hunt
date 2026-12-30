@@ -29,27 +29,6 @@ const NamedPicture kPictures[] = {           // The first is in slot 1. The maps
     {"weapon-mallet.webp", 420, 928},
     {"weapon-glock-18.webp", 1248, 940},
     {"weapon-radian-model-1.webp", 1765, 448},
-    {"finish-krakens-toll.webp", 1758, 495},
-    {"finish-lantern-dragon.webp", 1785, 316},
-    {"finish-sapphire.webp", 1633, 924},
-    {"finish-quench-blue.webp", 1391, 953},
-    {"finish-maestro.webp", 1785, 316},
-    {"finish-shard.webp", 1768, 538},
-    {"finish-plaza-tile.webp", 1761, 699},
-    {"finish-clockmaker.webp", 1768, 538},
-    {"finish-bonehead.webp", 1633, 924},
-    {"finish-ruby.webp", 1761, 699},
-    {"finish-emerald.webp", 1758, 495},
-    {"finish-sundown-fade.webp", 1768, 538},
-    {"finish-nautilus.webp", 1761, 699},
-    {"finish-scarab.webp", 1758, 495},
-    {"finish-sea-opal.webp", 1768, 538},
-    {"finish-harbor-copper.webp", 1633, 924},
-    {"finish-ripple-steel.webp", 1391, 953},
-    {"finish-night-watch.webp", 1758, 495},
-    {"finish-halftone-dusk.webp", 1761, 699},
-    {"finish-alley-tag.webp", 1768, 538},
-    {"finish-amethyst.webp", 1768, 538},
     {"pair-kraken-gloves.webp", 1530, 1120},
     {"pair-sapphire-gloves.webp", 1512, 1111},
     {"pair-scarab-gloves.webp", 1530, 1120},
@@ -57,7 +36,10 @@ const NamedPicture kPictures[] = {           // The first is in slot 1. The maps
     {"pair-maestro-gloves.webp", 1512, 1111},
     {"pair-shard-gloves.webp", 1498, 1104},
 };
-constexpr PictureId kFirstForm = 1 + PictureId(std::size(kPictures));  // The Props of one map follow, in the order of form_table().
+// Every weapon in every finish, all in one picture: a row for each weapon, and before the finishes the plain one.
+const float2 kSkinCell = {440, 208};
+constexpr float kSkinEdge = 2;               // Empty, on every side of a cell. Both as in art/weapons/game_pictures.py.
+constexpr PictureId kSkinPicture = 1 + PictureId(std::size(kPictures)), kFirstForm = kSkinPicture + 1;  // The Props of one map follow, in the order of form_table().
 
 // The Hunters with pictures of their gloves, which all have the same two sizes. See pictures_of_hunter.
 const char* const kPicturedHunters[] = {"marshal", "nonna", "tinker", "harbormaster", "strongman", "lookout", "gatecrasher", "detective"};
@@ -245,59 +227,59 @@ struct WeaponWords {
     const char* id;
     WeaponCard card;
 };
-const WeaponWords kWeaponWords[] = {  // In the order the menus show them.
-    {"mp5", {"SMG", "Quick to raise and easy to hold steady. Best up close.", 0.42f, 0.45f, 0.81f, 0.76f, 0.7f}},
-    {"ak-47", {"Rifle", "Hits hard at long range. Kicks up, settles fast.", 0.84f, 0.78f, 0.62f, 0.48f, 0.55f}},
-    {"m4a1-s", {"Rifle", "Quiet and precise. Hard for Props to tell where you are.", 0.71f, 0.8f, 0.62f, 0.62f, 0.6f}},
-    {"radian-model-1", {"Tactical rifle", "Loud and very precise. Quick back on target.", 0.71f, 0.82f, 0.56f, 0.66f, 0.6f}},
-    {"remington-870", {"Shotgun", "Clears a corner in one shot. Loads shell by shell.", 1.0f, 0.24f, 0.16f, 0.4f, 0.58f}},
-    {"desert-eagle", {"Pistol", "Seven heavy rounds. Take your time with each one.", 0.95f, 0.55f, 0.3f, 0.34f, 0.84f}},
-    {"glock-18", {"Pistol", "Light and quick, with nineteen rounds in the grip.", 0.45f, 0.4f, 0.55f, 0.66f, 0.92f}},
-    {"karambit", {"Knife", "Light and quiet. Run faster while you hold it.", 0.72f, 0.08f, 0.52f, 1.0f, 1.0f}},
-    {"mallet", {"Tool", "Made for tapping things that might not be things.", 1.0f, 0.09f, 0.3f, 1.0f, 0.95f}},
+const WeaponWords kWeaponWords[] = {  // Within a category, the menus show them in this order.
+    {"mp5", {"Quick to raise and easy to hold steady. Best up close.", 0.42f, 0.45f, 0.81f, 0.76f, 0.7f}},
+    {"ak-47", {"Hits hard at long range. Kicks up, settles fast.", 0.84f, 0.78f, 0.62f, 0.48f, 0.55f}},
+    {"m4a1-s", {"Quiet and precise. Hard for Props to tell where you are.", 0.71f, 0.8f, 0.62f, 0.62f, 0.6f}},
+    {"radian-model-1", {"Loud and very precise. Quick back on target.", 0.71f, 0.82f, 0.56f, 0.66f, 0.6f}},
+    {"remington-870", {"Clears a corner in one shot. Loads shell by shell.", 1.0f, 0.24f, 0.16f, 0.4f, 0.58f}},
+    {"desert-eagle", {"Seven heavy rounds. Take your time with each one.", 0.95f, 0.55f, 0.3f, 0.34f, 0.84f}},
+    {"glock-18", {"Light and quick, with nineteen rounds in the grip.", 0.45f, 0.4f, 0.55f, 0.66f, 0.92f}},
+    {"karambit", {"Light and quiet. Run faster while you hold it.", 0.72f, 0.08f, 0.52f, 1.0f, 1.0f}},
+    {"mallet", {"Made for tapping things that might not be things.", 1.0f, 0.09f, 0.3f, 1.0f, 0.95f}},
 };
 
 const Finish kFinishes[] = {
-    {"krakens-toll", "Kraken’s Toll", "ak-47", "hand-painted mural", "A sea giant wraps the whole rifle, one arm down the magazine.", rgb(0xf3ddb4)},
-    {"lantern-dragon", "Lantern Dragon", "remington-870", "hand-painted mural", "A paper dragon runs from the stock to the muzzle, lit from inside.", rgb(0xd3e6df)},
-    {"sapphire", "Sapphire", "desert-eagle", "deep blue steel", "Dark blue metal that lights up along the edges when it turns.", rgb(0xf3ddb4)},
-    {"quench-blue", "Quench Blue", "karambit", "heat-treated steel", "Straw, purple and blue, just as the steel left the fire.", rgb(0xf6dcc4)},
-    {"maestro", "Maestro", "remington-870", "engraved metal", "Scrollwork cut by hand, with warm walnut to match.", rgb(0xd3e6df)},
-    {"shard", "Shard", "m4a1-s", "cut color", "Clean angles of color, like light through broken glass.", rgb(0xf0dfbd)},
-    {"plaza-tile", "Plaza Tile", "mp5", "hand-painted mural", "Glazed village tiles, set edge to edge with real grout.", rgb(0xf6dcc4)},
-    {"clockmaker", "Clockmaker", "m4a1-s", "hand-painted mural", "Plans from the toy workshop, drawn in white and brass on blue.", rgb(0xf3ddb4)},
-    {"bonehead", "Bonehead", "desert-eagle", "hand-painted mural", "Skulls in hats. Not one of them is taking this seriously.", rgb(0xd3e6df)},
-    {"ruby", "Ruby", "mp5", "deep red steel", "Toffee-apple red, clear enough to see the metal underneath.", rgb(0xd3e6df)},
-    {"emerald", "Emerald", "ak-47", "deep green steel", "Bottle green that burns brighter wherever the light lands.", rgb(0xf6dcc4)},
-    {"sundown-fade", "Sundown Fade", "m4a1-s", "fading color", "Gold at the back, violet at the muzzle, a sunset in between.", rgb(0xd3e6df)},
-    {"nautilus", "Nautilus", "mp5", "color-shifting pearl", "Magenta straight on, cyan at the edges. It never sits still.", rgb(0xf0dfbd)},
-    {"scarab", "Scarab", "ak-47", "color-shifting pearl", "Gold that turns emerald as you move, like a beetle’s shell.", rgb(0xf6dcc4)},
-    {"sea-opal", "Sea Opal", "m4a1-s", "color-shifting pearl", "Milky white with pink and blue underneath, trimmed in gold.", rgb(0xd3e6df)},
-    {"harbor-copper", "Harbor Copper", "desert-eagle", "aged copper", "Hammered by hand, then left to turn green in the sea air.", rgb(0xd3e6df)},
-    {"ripple-steel", "Ripple Steel", "karambit", "folded steel", "Layer over layer of steel, etched until every one shows.", rgb(0xf3ddb4)},
-    {"night-watch", "Night Watch", "ak-47", "engraved metal", "Gold scrollwork in blue-black steel, with dark walnut.", rgb(0xd3e6df)},
-    {"halftone-dusk", "Halftone Dusk", "mp5", "printed color", "Comic-book dots, from peach to purple as the sun goes down.", rgb(0xd3e6df)},
-    {"alley-tag", "Alley Tag", "m4a1-s", "spray paint", "Taunts from Props that got away. One swears it is not a chair.", rgb(0xf6dcc4)},
-    {"amethyst", "Amethyst", "m4a1-s", "violet chrome", "Mirror-bright violet that runs to deep blue and pale pink.", rgb(0xf3ddb4)},
+    {"krakens-toll", "Kraken’s Toll", "ak-47", "hand-painted mural", "A sea giant wraps the whole rifle, one arm down the magazine."},
+    {"lantern-dragon", "Lantern Dragon", "remington-870", "hand-painted mural", "A paper dragon runs from the stock to the muzzle, lit from inside."},
+    {"sapphire", "Sapphire", "desert-eagle", "deep blue steel", "Dark blue metal that lights up along the edges when it turns."},
+    {"quench-blue", "Quench Blue", "karambit", "heat-treated steel", "Straw, purple and blue, just as the steel left the fire."},
+    {"maestro", "Maestro", "remington-870", "engraved metal", "Scrollwork cut by hand, with warm walnut to match."},
+    {"shard", "Shard", "m4a1-s", "cut color", "Clean angles of color, like light through broken glass."},
+    {"plaza-tile", "Plaza Tile", "mp5", "hand-painted mural", "Glazed village tiles, set edge to edge with real grout."},
+    {"clockmaker", "Clockmaker", "m4a1-s", "hand-painted mural", "Plans from the toy workshop, drawn in white and brass on blue."},
+    {"bonehead", "Bonehead", "desert-eagle", "hand-painted mural", "Skulls in hats. Not one of them is taking this seriously."},
+    {"ruby", "Ruby", "mp5", "deep red steel", "Toffee-apple red, clear enough to see the metal underneath."},
+    {"emerald", "Emerald", "ak-47", "deep green steel", "Bottle green that burns brighter wherever the light lands."},
+    {"sundown-fade", "Sundown Fade", "m4a1-s", "fading color", "Gold at the back, violet at the muzzle, a sunset in between."},
+    {"nautilus", "Nautilus", "mp5", "color-shifting pearl", "Magenta straight on, cyan at the edges. It never sits still."},
+    {"scarab", "Scarab", "ak-47", "color-shifting pearl", "Gold that turns emerald as you move, like a beetle’s shell."},
+    {"sea-opal", "Sea Opal", "m4a1-s", "color-shifting pearl", "Milky white with pink and blue underneath, trimmed in gold."},
+    {"harbor-copper", "Harbor Copper", "desert-eagle", "aged copper", "Hammered by hand, then left to turn green in the sea air."},
+    {"ripple-steel", "Ripple Steel", "karambit", "folded steel", "Layer over layer of steel, etched until every one shows."},
+    {"night-watch", "Night Watch", "ak-47", "engraved metal", "Gold scrollwork in blue-black steel, with dark walnut."},
+    {"halftone-dusk", "Halftone Dusk", "mp5", "printed color", "Comic-book dots, from peach to purple as the sun goes down."},
+    {"alley-tag", "Alley Tag", "m4a1-s", "spray paint", "Taunts from Props that got away. One swears it is not a chair."},
+    {"amethyst", "Amethyst", "m4a1-s", "violet chrome", "Mirror-bright violet that runs to deep blue and pale pink."},
 };
 
 // Saved with the player's choices and sent to the others in a match, so an id never changes.
 const Glove kGloves[] = {
-    {"kraken-gloves", "Kraken’s Reach", "Field glove", "custom paint job", "The sea monster from the AK-47, painted across both hands.", rgb(0xf3ddb4)},
-    {"sapphire-gloves", "Sapphire", "Driver glove", "candy coat", "Deep blue patent leather with steel snaps.", rgb(0xf6dcc4)},
-    {"scarab-gloves", "Scarab", "Field glove", "pearl shift", "Gold that turns to emerald as the hand moves.", rgb(0xd3e6df)},
-    {"quench-gloves", "Quench Blue", "Fingerless glove", "heat-treated foil", "Foil leather in the colors of tempered steel. Every pair is different.", rgb(0xf3ddb4)},
-    {"maestro-gloves", "Maestro", "Driver glove", "gold leaf", "Cream leather pressed with gold leaf scrollwork.", rgb(0xd3e6df)},
-    {"shard-gloves", "Shard", "Fingerless glove", "printed cloth", "Harbor colors printed on hard-wearing cloth.", rgb(0xf0dfbd)},
+    {"kraken-gloves", "Kraken’s Reach", "Field glove", "custom paint job", "The sea monster from the AK-47, painted across both hands."},
+    {"sapphire-gloves", "Sapphire", "Driver glove", "candy coat", "Deep blue patent leather with steel snaps."},
+    {"scarab-gloves", "Scarab", "Field glove", "pearl shift", "Gold that turns to emerald as the hand moves."},
+    {"quench-gloves", "Quench Blue", "Fingerless glove", "heat-treated foil", "Foil leather in the colors of tempered steel. Every pair is different."},
+    {"maestro-gloves", "Maestro", "Driver glove", "gold leaf", "Cream leather pressed with gold leaf scrollwork."},
+    {"shard-gloves", "Shard", "Fingerless glove", "printed cloth", "Harbor colors printed on hard-wearing cloth."},
 };
 
 }  // namespace
 
 const Condition kConditions[kConditionCount] = {
-    {"Factory New", "Spotless", "Spotless", 0.03f},
-    {"Minimal Wear", "Tiny scratches", "Soft creases", 0.12f},
-    {"Field-Tested", "Chipped corners", "Rubbed knuckles", 0.3f},
-    {"Battle-Scarred", "Faded and sooty", "Torn and faded", 0.8f},
+    {"Factory New", 0.03f},
+    {"Minimal Wear", 0.12f},
+    {"Field-Tested", 0.3f},
+    {"Battle-Scarred", 0.8f},
 };
 
 int condition_of(float wear) { return wear < 0.07f ? 0 : wear < 0.15f ? 1 : wear < 0.45f ? 2 : 3; }
@@ -306,6 +288,8 @@ std::span<const PictureFile> picture_files() {
     static const std::vector<PictureFile> all = [] {
         std::vector<PictureFile> out = {{kHunterPlace, "hunter-place.jpg", 1800, 1125}, {kHunterPlaceSoft, "hunter-place-soft.jpg", 720, 450}, {kLogo, "logo.webp", 1746, 725}};
         for (size_t i = 0; i < std::size(kPictures); ++i) out.push_back({PictureId(1 + i), kPictures[i].file, kPictures[i].width, kPictures[i].height});
+        const float2 skins = kSkinCell * float2(float(1 + std::size(kFinishes)), float(weapon_table().size()));
+        out.push_back({kSkinPicture, "weapon-skins.webp", skins.x, skins.y});
         return out;
     }();
     return all;
@@ -322,6 +306,14 @@ std::vector<PictureFile> pictures_of_map(MapId map) {
     for (int f : forms_of(map)) out.push_back({form_picture(f), "form-" + std::string(form_table()[size_t(f)].id) + ".png", 1, 1});
     return out;
 }
+static float2 size_of(PictureId picture) {
+    if (picture == kHunterGloves) return kHunterGloveSize;  // One pair of them.
+    if (picture == own_pair()) return kOwnPairSize;
+    if (picture >= in_hand(-1) && picture < in_hand(int(std::size(kGloves)))) return kInHandSize;
+    for (const PictureFile& p : picture_files())
+        if (p.slot == picture) return {p.width, p.height};
+    return {1, 1};
+}
 PictureId map_picture(MapId map) { return PictureId(1 + int(map)); }
 PictureId form_picture(int form) { return form >= 0 && form < int(form_infos().size()) ? form_infos()[size_t(form)].picture : kNoPicture; }
 PictureId weapon_picture(int weapon) {
@@ -334,38 +326,48 @@ PictureId weapon_picture(int weapon) {
 }
 SkinChoice skin_choice(int finish, float wear) { return finish < 0 ? SkinChoice() : SkinChoice{.id = kFinishes[finish].id, .wear = wear}; }
 SkinChoice glove_choice(int glove, float wear) { return glove < 0 ? SkinChoice() : SkinChoice{.id = glove_table()[size_t(glove)].id, .wear = wear}; }
-PictureId weapon_picture(int weapon, int finish) { return finish >= 0 && find_weapon(kFinishes[finish].weapon) == weapon ? finish_picture(finish) : weapon_picture(weapon); }
 PictureId glove_picture(int glove, std::string_view hunter) {
     if (glove < 0) return has_pictures(hunter) ? own_pair() : kNoPicture;
     return glove < int(std::size(kGloves)) ? find_picture("pair-", kGloves[glove].id) : kNoPicture;
 }
 PictureId glove_picture_in_hand(int glove, std::string_view hunter) { return has_pictures(hunter) && glove < int(std::size(kGloves)) ? in_hand(max(glove, -1)) : kNoPicture; }
-PictureId finish_picture(int finish) { return finish >= 0 && finish < int(std::size(kFinishes)) ? find_picture("finish-", kFinishes[finish].id) : kNoPicture; }
+Cutout weapon_look(int weapon, int finish) {
+    const float2 size = size_of(weapon_picture(weapon)), room = kSkinCell - 2 * kSkinEdge;
+    const float k = min(room.x / size.x, room.y / size.y);
+    const float2 cells{float(1 + std::size(kFinishes)), float(weapon_table().size())}, middle = (float2(float(finish + 1), float(weapon)) + 0.5f) / cells, half = size * k * 0.5f / (kSkinCell * cells);
+    return {kSkinPicture, {middle.x - half.x, middle.y - half.y, middle.x + half.x, middle.y + half.y}, size.x / size.y};
+}
+
+const CategoryWords& category_words(WeaponCategory category) {
+    static const CategoryWords words[] = {{"", ""}, {"SMGs", "SMG"}, {"Rifles", "Rifle"}, {"Shotguns", "Shotgun"}, {"Snipers", "Sniper rifle"}, {"Machine guns", "Machine gun"}, {"Pistols", "Pistol"}, {"Melee", "Melee weapon"}};
+    static_assert(std::size(words) == size_t(WeaponCategory::kCount), "A category has no name.");
+    return words[size_t(category)];
+}
 
 const std::vector<int>& weapons_for(WeaponSlot slot) {
     static const std::vector<std::vector<int>> all = [] {
-        std::vector<std::vector<int>> out(3);
+        std::vector<std::vector<int>> out(kWeaponSlots);
         const auto table = weapon_table();
-        for (const WeaponWords& w : kWeaponWords)
-            for (size_t i = 0; i < table.size(); ++i)
-                if (!std::strcmp(w.id, table[i].id)) out[size_t(table[i].slot)].push_back(int(i));
+        const auto place = [&](int w) {
+            const WeaponWords* at = std::find_if(std::begin(kWeaponWords), std::end(kWeaponWords), [&](const WeaponWords& words) { return !std::strcmp(words.id, table[size_t(w)].id); });
+            return std::pair(table[size_t(w)].category, at - std::begin(kWeaponWords));
+        };
+        for (size_t i = 0; i < table.size(); ++i) out[size_t(table[i].slot())].push_back(int(i));
+        for (std::vector<int>& weapons : out) std::stable_sort(weapons.begin(), weapons.end(), [&](int a, int b) { return place(a) < place(b); });
         return out;
     }();
     return all[size_t(slot)];
 }
 
-static float2 size_of(PictureId picture) {
-    if (picture == kHunterGloves) return kHunterGloveSize;  // One pair of them.
-    if (picture == own_pair()) return kOwnPairSize;
-    if (picture >= in_hand(-1) && picture < in_hand(int(std::size(kGloves)))) return kInHandSize;
-    for (const PictureFile& p : picture_files())
-        if (p.slot == picture) return {p.width, p.height};
-    return {1, 1};
-}
 Rect fit(PictureId picture, Rect room) {
     const float2 size = size_of(picture);
     const float k = min(room.w / size.x, room.h / size.y);
     return around(room.centre(), size.x * k, size.y * k);
+}
+Rect fit(const Cutout& look, Rect room) {
+    if (look.shape <= 0) return fit(look.picture, room);
+    const float height = min(room.h, room.w / look.shape);
+    return around(room.centre(), height * look.shape, height);
 }
 float4 hunter_piece(int hunter, int hunters, float2 size, float2 room) {
     constexpr float kFromAbove = 0.3f;    // Of what does not fit, this much is cut from above.
@@ -392,7 +394,7 @@ const char* map_about(MapId map) {
 }
 
 const WeaponCard& weapon_card(int weapon) {
-    static const WeaponCard none{"", "", 0, 0, 0, 0, 0};
+    static const WeaponCard none{"", 0, 0, 0, 0, 0};
     const auto table = weapon_table();
     if (weapon < 0 || weapon >= int(table.size())) return none;
     for (const WeaponWords& w : kWeaponWords)

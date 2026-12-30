@@ -33,7 +33,7 @@ Jolt jolt_of(const Event& e, int me, const Actor& you) {
         case What::kShot: return shot(weapon_table()[size_t(e.detail)], e.seed, you.aim);
         case What::kSwing: return {.light = 0.25f, .lasts = 0.08f};
         case What::kImpact:
-            if (you.weapon().slot != WeaponSlot::kMelee) return {};
+            if (you.weapon().slot() != WeaponSlot::kMelee) return {};
             return {.heavy = 0.6f, .light = 0.5f, .lasts = 0.12f, .tip = 0.7f};
         case What::kDryFire: return {.light = 0.3f, .lasts = 0.04f};
         case What::kReloaded: return {.heavy = 0.2f, .light = 0.35f, .lasts = 0.06f};

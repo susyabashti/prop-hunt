@@ -523,7 +523,7 @@ void selectors_stay_where_they_are_put() {
     for (size_t w = 0; w < weapon_table().size(); ++w) {
         Actor me;
         const Weapon& rules = weapon_table()[w];
-        me.slot = uint8_t(rules.slot);
+        me.slot = uint8_t(rules.slot());
         me.loadout.weapon[me.slot] = uint8_t(w), me.loaded[me.slot] = 5;
         if (rules.full_auto > 0) check(rules.id, held(int(w)), me);
     }
@@ -553,7 +553,7 @@ void a_show_turns_the_head() {
         const Weapon& rules = weapon_table()[w];
         if (rules.show <= 0) continue;
         Actor me;
-        me.slot = uint8_t(rules.slot);
+        me.slot = uint8_t(rules.slot());
         me.loadout.weapon[me.slot] = uint8_t(w), me.loaded[me.slot] = 5;
         Scene scene;
         const auto m = held(int(w));
@@ -805,7 +805,7 @@ void carried_weapons_are_light() {
             CHECK(same >= 0 && length(m->nodes[size_t(same)].rest.move - n.rest.move) < 1e-4f, "carried %s has no %s, or in another place", weapons[w].id, n.name.c_str());
         }
         for (const char* part : {"feed", "action"})
-            CHECK((m->find_node(part) >= 0) == (weapons[w].slot != WeaponSlot::kMelee), "carried %s: is there a part called %s that can move?", weapons[w].id, part);
+            CHECK((m->find_node(part) >= 0) == (weapons[w].slot() != WeaponSlot::kMelee), "carried %s: is there a part called %s that can move?", weapons[w].id, part);
         CHECK((m->find_node("spare") >= 0) == (full->find_node("spare") >= 0), "carried %s: a second magazine is missing, or nobody needs it", weapons[w].id);
         CHECK(painting_of(*m, weapons[w].id) && painting_of(*m, weapons[w].id)->size == 1024, "carried %s is not painted", weapons[w].id);
     }

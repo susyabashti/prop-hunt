@@ -692,7 +692,7 @@ void test_match_sounds() {
             s.frame();
             s.hunters[0].speed = 2;
             s.frame();
-            CHECK(voices.waiting() > (w.slot == WeaponSlot::kMelee ? 0 : 1), "%s is reloaded on the way with %d sounds", w.id, voices.waiting());  // A melee weapon is only swung.
+            CHECK(voices.waiting() > (w.slot() == WeaponSlot::kMelee ? 0 : 1), "%s is reloaded on the way with %d sounds", w.id, voices.waiting());  // A melee weapon is only swung.
             for (int i = 0; i < int(w.reload * 60); ++i) s.frame();
             s.hunters = {};
         }
@@ -708,7 +708,7 @@ void test_match_sounds() {
         s.audio.hands(Handled::kShown, gun);
         CHECK(voices.waiting() == before + moves, "%s opens up with %d sounds in the menus, not %d", weapon_table()[size_t(gun)].id, voices.waiting() - before, moves);
         s.audio.hands(Handled::kInspected, gun);
-        CHECK(voices.waiting() - before == (weapon_table()[size_t(gun)].slot == WeaponSlot::kMelee ? 1 : 2), "%s is turned over with %d", weapon_table()[size_t(gun)].id, voices.waiting() - before);
+        CHECK(voices.waiting() - before == (weapon_table()[size_t(gun)].slot() == WeaponSlot::kMelee ? 1 : 2), "%s is turned over with %d", weapon_table()[size_t(gun)].id, voices.waiting() - before);
         s.audio.hands(Handled::kPutAway, gun);
         CHECK(voices.waiting() == before, "%s is still heard", weapon_table()[size_t(gun)].id);
     }

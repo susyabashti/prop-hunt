@@ -277,7 +277,7 @@ void WeaponView::draw_stand_in(Scene& scene, const Actor& now, const CameraPose&
 
     // Hip and aimed. Large and low on the right, and pointing a little inwards.
     const bool gun_like = shape.two_handed;
-    const bool pistol = w.slot == WeaponSlot::kSidearm;
+    const bool pistol = w.slot() == WeaponSlot::kSidearm;
     float3 hip = pistol ? float3(0.105f, -0.120f, -0.42f) : float3(0.115f, -0.150f, -0.37f);
     if (!gun_like) hip = {0.17f, -0.16f, -0.42f};
     const Lean l = lean(aim, 1);

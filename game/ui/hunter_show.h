@@ -1,4 +1,4 @@
-// Runs what a menu draws live: the large Hunter on the screen for choosing one, or the weapon in Skins and the Loadout,
+// Runs what a menu draws live: the large Hunter on the screen for choosing one, or the weapon in the Loadout,
 // on its own or in the player's hands.
 // Loads what the player looks at, fades from one to the next, and keeps it moving. A platform only turns the models into
 // something it can draw, and draws what now() says.

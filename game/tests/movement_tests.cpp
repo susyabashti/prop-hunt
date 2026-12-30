@@ -263,7 +263,7 @@ void small_things_stay_on_a_slope() {
 void weapons_make_sense() {
     for (const Weapon& w : weapon_table()) {
         CHECK(w.shots_per_minute > 0 && w.damage >= w.far_damage, "%s", w.id);
-        CHECK((w.slot == WeaponSlot::kMelee) == (w.magazine == 0) && (w.slot == WeaponSlot::kMelee) == (w.swing_reach > 0), "%s", w.id);
+        CHECK((w.slot() == WeaponSlot::kMelee) == (w.magazine == 0) && (w.slot() == WeaponSlot::kMelee) == (w.swing_reach > 0), "%s", w.id);
         float widest = 0;
         for (uint32_t seed = 0; seed < 500; ++seed)
             for (int p = 0; p < w.pellets; ++p) widest = max(widest, length(scatter(2, seed, p)));

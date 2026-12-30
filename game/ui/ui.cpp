@@ -68,6 +68,11 @@ void Ui::move_focus(int dx, int dy) {
     float least = std::numeric_limits<float>::max();
     for (const Stop& s : stops_) {
         if (!s.stop || s.layer != top || s.id == focus_) continue;
+        const auto same = [](float4 a, float4 b) { return a.x == b.x && a.y == b.y && a.z == b.z && a.w == b.w; };
+        if (!same(s.clip, from->clip)) {
+            if (s.hi.x <= s.clip.x || s.lo.x >= s.clip.z || s.hi.y <= s.clip.y || s.lo.y >= s.clip.w) continue;  // Scrolled out of sight in a list.
+            if (dy && (s.hi.x <= from->clip.x || s.lo.x >= from->clip.z)) continue;                            // Beside this list, so not above or below it.
+        }
         // How far ahead it is, and how far off to the side. Being off to the side counts more.
         const float ahead = dx > 0 ? s.lo.x - from->hi.x : dx < 0 ? from->lo.x - s.hi.x : dy > 0 ? s.lo.y - from->hi.y : from->lo.y - s.hi.y;
         const float size = dx ? from->hi.x - from->lo.x : from->hi.y - from->lo.y;
