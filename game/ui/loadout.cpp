@@ -173,34 +173,39 @@ void Interface::loadout_chips() {
 // --- Along the top ---
 
 void Interface::loadout_categories() {
-    Painter& p = ui_.paint;
     // Only categories that hold something. The last one is for the gloves.
     std::vector<WeaponCategory> all;
     for (int slot = 0; slot < kWeaponSlots; ++slot)
         for (int w : weapons_for(WeaponSlot(slot)))
             if (const WeaponCategory c = weapon_table()[size_t(w)].category; all.empty() || all.back() != c) all.push_back(c);
     all.push_back(WeaponCategory::kNone);
-    const int count = int(all.size());
-    const auto label = [](WeaponCategory c) { return std::string_view(c == WeaponCategory::kNone ? "Gloves" : category_words(c).many); };
+    std::vector<std::string_view> names;
+    for (WeaponCategory c : all) names.push_back(c == WeaponCategory::kNone ? "Gloves" : category_words(c).many);
     const WeaponCategory open = carry_.category != WeaponCategory::kNone ? carry_.category : slot_ == kGloveSlot ? WeaponCategory::kNone : weapon_table()[profile.loadout.weapon[slot_]].category;
-    const int now = int(std::find(all.begin(), all.end(), open) - all.begin());
+    if (const int next = top_tabs("category", names, int(std::find(all.begin(), all.end(), open) - all.begin())); next >= 0)
+        then_ = [this, c = all[size_t(next)]] { ui_.cue(Cue::kTab), to_category(c); };
+}
 
+// The parts of a screen, beside the button that leads back. Returns the one that was chosen, or -1.
+int Interface::top_tabs(std::string_view ids, const std::vector<std::string_view>& names, int now) {
+    Painter& p = ui_.paint;
+    const int count = int(names.size());
     // With many categories or large text they stand closer together, and then get smaller.
     constexpr float kGap = 6, kHeight = 46;
     TextStyle style = display(21, kPaper);
     float words = 0;
-    for (WeaponCategory c : all) words += p.measure(label(c), style);
+    for (std::string_view name : names) words += p.measure(name, style);
     const float room = kRight - kWeapons.x - kGap * float(count - 1), beside = clamp((room - words) / (2 * float(count)), 7, 21);
     if (words + 2 * beside * float(count) > room) style.size *= (room - 2 * beside * float(count)) / words;
     style.shadow = {2, 6, kInk.with(0.8f)};
 
-    int next = now;
+    int next = -1;
     float x = kWeapons.x;
     for (int i = 0; i < count; ++i) {
-        const std::string_view name = label(all[size_t(i)]);
+        const std::string_view name = names[size_t(i)];
         const Rect r{x, 41, p.measure(name, style) + 2 * beside, kHeight};
         x = r.right() + kGap;
-        const WidgetId id = Ui::id("category", i);
+        const WidgetId id = Ui::id(ids, i);
         const Press press = ui_.press(id, r);
         if (i == now) ui_.button_face(r, press, {.radius = 15});
         else {
@@ -210,18 +215,17 @@ void Interface::loadout_categories() {
         const TextStyle t = i == now ? [&] { TextStyle on = style; on.colour = kInk, on.shadow = {}; return on; }() : style;
         p.text(name, r.x + beside, r.y + press.raise * (i == now ? 1.f : 0.6f) + (kHeight - p.line_height(t)) * 0.5f, t);
         ui_.name(id, name), ui_.value(id, i == now ? "open" : place_of(i, count));
-        if (press.clicked) next = i, then_ = [this, c = all[size_t(i)]] { ui_.cue(Cue::kTab), to_category(c); };
+        if (press.clicked) next = i;
     }
     const bool forth = ui_.pressed(Key::kE) || ui_.pressed(Key::kPadR2), back = ui_.pressed(Key::kQ) || ui_.pressed(Key::kPadL2);
-    if (forth == back) return;
-    next = (now + (forth ? 1 : count - 1)) % count;
-    then_ = [this, c = all[size_t(next)]] { ui_.cue(Cue::kTab), to_category(c); };
+    return forth == back ? next : (now + (forth ? 1 : count - 1)) % count;
 }
 
 // --- Tiles ---
 
-// Rows of tiles in a window that scrolls when they do not fit. Returns the one that was clicked, or -1.
-int Interface::loadout_tiles(const std::vector<Tile>& all, Rect window, int across, float2 size, float gap, Rect picture, float text) {
+// Rows of tiles in a window that scrolls when they do not fit. Returns the one that was clicked, or -1. What is on them can
+// be drawn by `fill` instead, which gets the place of the tile, where it is, and whether it is pointed at.
+int Interface::loadout_tiles(const std::vector<Tile>& all, Rect window, int across, float2 size, float gap, Rect picture, float text, const std::function<void(int, Rect, bool)>& fill) {
     Painter& p = ui_.paint;
     const int count = int(all.size());
     const auto top = [&](int i) { return kAround + float(i / across) * (size.y + gap); };
@@ -261,6 +265,10 @@ int Interface::loadout_tiles(const std::vector<Tile>& all, Rect window, int acro
         ui_.focus_ring(face, 22, press.focus);
         p.box(face, {.fill = mix(kPaper, kPaperHover, press.hover), .radius = 22, .shadow = {8, 18, kInk.with(0.2f + 0.08f * press.hover)}});
         if (t.on) p.box(face.grown(3), {.radius = 25, .line = 6, .line_colour = kSun});
+        if (fill) {
+            fill(i, face, press.hover > 0.5f || press.focused);
+            continue;
+        }
         p.picture(t.look.picture, fit(t.look, picture.moved(face.x, face.y)), 1, 0, t.look.part);
         const TextStyle name = ui_.fitted(t.name, size.x - 20, display(text));
         const float middle = (picture.bottom() + size.y - 4) * 0.5f;
@@ -325,6 +333,7 @@ void Interface::weapon_bench() {
     move_light();
     live_weapon(w, finish, profile.wear[w], kThing, 556, 620, 600);
     loadout_name(weapon_table()[size_t(w)].name, finish < 0 ? "" : finish_table()[size_t(finish)].name + std::string(", ") + wear_text(profile.wear[w]));
+    badge_picture(mastery_badge(progress.mastery_of(weapon_table()[size_t(w)].id).level), {58, 648, 104, 104});
 
     const WeaponCard& card = weapon_card(w);
     const std::pair<const char*, float> bars[] = {{"Damage", card.damage}, {"Range", card.range}, {"Fire rate", card.rate}, {"Control", card.control}, {"Speed", card.speed}};

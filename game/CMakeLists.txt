@@ -111,6 +111,7 @@ add_library(game STATIC
   ui/read_aloud.cpp
   ui/replay.cpp
   ui/results.cpp
+  ui/badges.cpp
   ui/rewards.cpp
   ui/sample_match.cpp
   ui/settings.cpp

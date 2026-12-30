@@ -28,7 +28,8 @@
 
 namespace ph {
 
-enum class Screen : uint8_t { kMain, kPlay, kLobby, kLoadout, kHunters, kSettings, kPause, kMatch, kRewards, kBarrel, kCount };
+enum class Screen : uint8_t { kMain, kPlay, kLobby, kLoadout, kHunters, kSettings, kPause, kMatch, kRewards, kBarrel, kYear, kCount };
+enum class RewardsPage : uint8_t { kLevel, kWall, kMastery, kCount };
 constexpr size_t kCodeLetters = 24;               // In an invite code for the same network, without its dashes.
 constexpr size_t kShortCodeLetters = 6;           // In one for a lobby on our servers.
 enum class Dialog : uint8_t { kNone, kFriends, kProblem };  // Opens over a screen.
@@ -70,6 +71,7 @@ public:
     void show_pay(bool finished);                 // From the scores of a match to what it paid. `finished` skips the counting.
     void show_barrel(int popped, int keep = -1);  // On its screen: so many of the three are open, and one may be kept already.
     void show_stranger(bool met);                 // On the same screen: the barrel with a new Hunter in it, or them.
+    void show_rewards(RewardsPage page);
     void open_friends(bool join, std::string_view code = {});
     // What was typed or pasted, while the player may enter a code. Other text in it is left out.
     void enter_text(std::string_view text);
@@ -158,6 +160,7 @@ private:
     void loadout();
     void loadout_chips();
     void loadout_categories();
+    int top_tabs(std::string_view ids, const std::vector<std::string_view>& names, int now);
     void loadout_hints(float shown);
     struct Tile {
         WidgetId id;
@@ -165,7 +168,7 @@ private:
         std::string name;
         bool on;                                  // The player has it.
     };
-    int loadout_tiles(const std::vector<Tile>& all, Rect window, int across, float2 size, float gap, Rect picture, float text);
+    int loadout_tiles(const std::vector<Tile>& all, Rect window, int across, float2 size, float gap, Rect picture, float text, const std::function<void(int, Rect, bool)>& fill = {});
     void loadout_weapons();
     void loadout_name(std::string_view name, std::string_view skin);
     void weapon_bench();
@@ -194,10 +197,12 @@ private:
     void level_picture(int level, Rect r, float opacity = 1);
     void xp_bar(Rect r, float part, float line, Colour behind);
     void rarity_glow(Rarity r, float2 at, float strength);
+    void glow(Colour light, float2 at, float2 size);  // Behind something that shines.
     void rarity_marks(Rarity r, float x, float y, Align align);
+    void tick(float2 at);                         // Yellow, at the corner of something that is chosen or done.
     void hunter_face(int hunter, Rect r, float radius);  // -1 for one that nobody knows yet.
     int hunter_at(int level) const;               // The Hunter who came with it, a place in `hunter_kinds`. -1 while nobody knows, or if none does.
-    bool barrel_button(Rect r);
+    bool barrel_button(Rect r, bool main = true);
     void level_card();                            // In the main menu.
     struct PayLine {
         std::string words;
@@ -211,6 +216,8 @@ private:
     std::array<PayCard, 3> pay_cards() const;
     void match_pay(const HudState& hud);
     void rewards();
+    void to_rewards(RewardsPage page);
+    void level_page();
     void level_track();
     void open_box();
     void next_box();
@@ -226,6 +233,29 @@ private:
     std::string words_about(const Item& item) const;
     std::string words_for_pay() const;            // In read_aloud.cpp, like the next one.
     std::string words_for_rewards() const;
+
+    // --- badges.cpp ---
+    void badge_picture(const Cutout& badge, Rect r, float opacity = 1);
+    void name_card(Rect r);
+    void badge_wall();
+    void mastery_page();
+    void pointed_words(std::string_view words);
+    struct News {                                 // What a match brought, on a card.
+        std::string name, what;
+        Cutout badge;
+        bool hunter = false;                      // Their face rather than a badge.
+        int who = -1;
+    };
+    std::vector<News> news_of_match() const;
+    void news_cards(float y);
+    bool year_button(Rect r);
+    int year() const { return badge_year(menu_.today); }
+    int next_time() const;                        // Which one it would be this year.
+    Cutout next_year_badge() const { return year_badge(year(), next_time()); }
+    void year_screen();
+    std::string words_for_mastery(std::string_view what) const;
+    std::string words_about_badge(Badge b) const;
+    std::string words_about_year() const;         // On its own screen, before they take it.
 
     // --- hunter_picker.cpp ---
     std::vector<int> hunters_to_choose() const;   // Places in `hunter_kinds`.
@@ -372,6 +402,7 @@ private:
     bool pay_ = false;                            // After a match: what it paid, instead of the scores.
     float pay_age_ = 0, pay_level_age_ = 10;
     int pay_level_ = 0;                           // The one the bar has come to.
+    RewardsPage rewards_page_ = RewardsPage::kLevel;
     struct Track {                                // The row of levels.
         bool open = false;
         int look = 1;                             // The level the keys are at.

@@ -26,7 +26,10 @@ void Interface::show(Screen screen) {
     waiting_ = Action::kCount;
     ui_.forget_focus();
     if (screen == Screen::kHunters) open_picker();
-    if (screen == Screen::kRewards) track_ = {};
+    if (screen == Screen::kRewards) {             // Whoever comes back from what it leads to finds the page they left.
+        track_ = {}, carry_ = {};
+        if (leaving_ != Screen::kLoadout && leaving_ != Screen::kBarrel) rewards_page_ = RewardsPage::kLevel;
+    }
     if (screen == Screen::kBarrel) open_box();
     // It opens at the weapon that matters most. Only whoever chose a Hunter comes back to where they were.
     if (screen == Screen::kLoadout) open_loadout({.slot = leaving_ == Screen::kHunters ? slot_ : 0});
@@ -190,7 +193,7 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
     if (up(hud) && !results_ && in_match_) show(Screen::kMatch);  // The result replaces whatever is open.
     if (up(hud) != results_) {
         pay_ = false;
-        if (results_ && in_match_ && screen_ == Screen::kBarrel) show(Screen::kMatch);  // The next one begins.
+        if (results_ && in_match_ && (screen_ == Screen::kBarrel || screen_ == Screen::kYear || screen_ == Screen::kRewards)) show(Screen::kMatch);  // The next one begins.
     }
     stage_ = hud.stage;
     results_ = up(hud);
@@ -284,6 +287,7 @@ void Interface::draw(Screen screen) {
         case Screen::kSettings: settings_screen(); break;
         case Screen::kRewards: rewards(); break;
         case Screen::kBarrel: barrel(); break;
+        case Screen::kYear: year_screen(); break;
         case Screen::kPause: pause(); break;
         case Screen::kMatch:
             if (!hud_) break;
@@ -316,6 +320,7 @@ void Interface::backdrop(Screen screen, float weight) {
         case Screen::kLobby: p.veil(kInk.with(0.16f), max(9.f, least), 1.1f, 1.1f); break;
         case Screen::kRewards:
         case Screen::kBarrel:
+        case Screen::kYear:
         case Screen::kLoadout:
             if (screen == Screen::kBarrel && box_.hunter >= 0) {
                 hunter_place();

@@ -54,9 +54,15 @@ void Interface::score_table(Rect r, const HudState& hud, Team team, bool whole_m
             if (ui_.mute_button(Ui::id("mute", m.number), button, {66, 52}, 20, m.muted)) ask(Request::What::kMute, m.number);
             ui_.name(Ui::id("mute", m.number), m.name);
         }
-        const float marks = cross + (!m.connected ? p.measure(lost, small) + 12 : says_muted ? p.measure("Muted", body(14)) + 12 : !whole_match && m.talking ? 28.f : 0.f);
+        // The badges they chose to show, and before them the one of the year.
+        std::vector<Cutout> badges;
+        if (whole_match && m.honours.times) badges.push_back(year_badge(2000 + m.honours.year, m.honours.times));
+        for (Badge b : m.honours.worn)
+            if (whole_match && b < Badge::kCount) badges.push_back(earned_badge(b));
+        const float marks = 43.f * float(badges.size()) + cross + (!m.connected ? p.measure(lost, small) + 12 : says_muted ? p.measure("Muted", body(14)) + 12 : !whole_match && m.talking ? 28.f : 0.f);
         w = ui_.text_within(name, r.x + 84, y + 13, ends - marks - r.x - 84, letters);
         float after = r.x + 84 + w + 12;
+        for (const Cutout& badge : badges) badge_picture(badge, around({after + 18, y + 24}, 42, 42)), after += 43;
         if (crossed) p.icon("close", {after, y + 16, 16, 16}, c.with(0.8f)), after += 26;
         if (!whole_match && m.talking && m.connected) p.icon("sound", {after, y + 15, 18, 18}, c), after += 28;
         if (says_muted) after += p.text("Muted", after, y + 14.5f, body(14, c)) + 12;

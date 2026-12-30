@@ -28,7 +28,8 @@ There is no picture of what lies behind the menus: the game draws a corner of th
 in it (`game/play/menu_scene.h`).
 
 `level-badges.webp` has the badges of the forty levels, eight in a row, and `barrel.webp` the barrel that skins come out of.
-[`art/badges`](../../../art/badges/) makes both.
+`earned-badges.webp` has the twelve for great rounds, `weapon-badges.webp` the twenty for the levels of the weapons, and
+`year-badges-2027.webp` the badge of that year, once for each kind of stone. [`art/badges`](../../../art/badges/) makes them all.
 
 `logo.webp` is the logo on the main menu. `python make.py` in [`art/logo`](../../../art/logo/) makes it.
 
