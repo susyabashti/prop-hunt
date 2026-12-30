@@ -1,0 +1,107 @@
+A FISTFUL OF PROPS: VIEW-ONLY LICENSE
+
+Copyright (c) 2026 Eran Mazur (github.com/susyabashti). All rights reserved.
+
+This project is NOT open source. It is published so that people can look at it.
+Everything that is not clearly allowed in section 2 is forbidden.
+
+
+1. WHAT THIS COVERS
+
+"The Work" is everything in this repository, in every version, branch and past
+commit, whole or in part: source code, shaders, build files, tools, maps, 3D
+models, textures, animations, sounds, music, pictures, logos, designs, texts and
+documents. It also covers programs built from them. The only exception is the
+material of others described in section 6.
+
+"The Owner" is Eran Mazur.
+
+
+2. WHAT YOU MAY DO
+
+You, as a private person, may:
+
+  a. read the Work on GitHub; and
+  b. download a copy to a computer of your own, and build and run it there,
+     unchanged, to look at it and try it privately.
+
+This permission is free of charge, personal and limited. It cannot be passed on
+to anyone, and the Owner may withdraw it at any time.
+
+
+3. WHAT YOU MAY NOT DO
+
+Without the Owner's written permission given beforehand, you may not:
+
+  a. use the Work, or anything made with it, commercially in any way. This
+     includes selling it, charging for access to it, earning money from
+     advertising, donations or subscriptions with it, and using it in or for a
+     business, a client, an employer or any other organization, whether or not
+     money is made;
+  b. copy or reuse any part of the Work in another project, however small the
+     part is and whether or not the project is free. This includes code,
+     shaders, models, textures, sounds, maps and designs;
+  c. change, translate, port or extend the Work, or make anything based on it;
+  d. publish, share, upload, mirror, host, stream as a service, sublicense, rent
+     or give away the Work, changed or unchanged, as source or as a program;
+  e. run a public server with the Work, or offer the game to other people;
+  f. use the Work to train, test or improve an artificial intelligence or machine
+     learning system, or put it in a dataset;
+  g. use the name "A Fistful of Props", its logo, characters or artwork; or
+  h. remove or change this license or any notice of who made the Work.
+
+
+4. GITHUB
+
+GitHub's Terms of Service let other GitHub users view a public repository and
+fork it within GitHub. This license does not take that away, and it gives
+nothing beyond it. A fork stays under this license, and section 3 applies to it
+in full.
+
+
+5. WHEN THE PERMISSION ENDS
+
+If you break any part of this license, your permission ends at once, without
+notice. You must then stop using the Work and delete every copy you have. The
+Owner keeps every right and claim the law gives.
+
+
+6. MATERIAL MADE BY OTHERS
+
+Some libraries, fonts, recordings, models and motion data in this repository, or
+downloaded when it is built, were made by other people and keep their own
+licenses. This license neither limits nor extends the rights those licenses give
+you in that material itself. They are listed in:
+
+  content/licences/licences.json   with the license texts beside it
+  content/audio/CREDITS.md         recordings used in the sounds and music
+  files with LICENSE or license in their name, beside the material they cover
+
+What the Owner made from or around that material belongs to the Work, as far as
+those licenses and the law allow.
+
+
+7. CONTRIBUTIONS
+
+The project does not take contributions from outside. If you send one anyway, such
+as a pull request, you confirm that it is your own work, and you give the Owner a
+permanent, worldwide, free and irrevocable right to use, change, publish, sell and
+relicense it without limits. You get no rights in the Work in return.
+
+
+8. NO WARRANTY
+
+The Work is provided "as is", without warranty of any kind, express or implied. As
+far as the law allows, the Owner is not liable for any damage or claim that comes
+from the Work or its use.
+
+
+9. GENERAL
+
+This license does not limit rights the law gives you that cannot be taken away by a
+license. If part of it turns out to be invalid, the rest still applies. Silence, or
+not acting against a violation, is never permission. The Owner may license the Work
+to others on different terms, and is not bound by this license.
+
+To ask for permission, contact the Owner through github.com/susyabashti. No answer
+means no.

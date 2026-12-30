@@ -1,5 +1,8 @@
 # Contributing
 
+This is for the people who make the game. The project is [not open source](LICENSE) and does not take
+contributions from outside.
+
 ## Branches and worktrees
 
 - `main` always holds something that works. Do larger work on a branch.
