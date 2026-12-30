@@ -12,6 +12,7 @@
 #include "metal/motion.h"
 #include "metal/pictures.h"
 #include "metal/scene_images.h"
+#include "metal/together.h"
 #include "metal/upscaling.h"
 #include "render/arrange.h"
 #include "render/display.h"
@@ -72,11 +73,16 @@ public:
         NSError* e = nil;
         library_ = [device newLibraryWithURL:shaders error:&e];
         if (!library_) return fail(error, @"Could not load the shaders", e);
-        if (!make_pipelines(error)) return false;
-        if (!effects_.start(device, library_, queue_, MTLPixelFormatRG11B10Float, MTLPixelFormatDepth32Float, 4, kFramesInFlight, &e))
-            return fail(error, @"Could not build the effects", e);
-        if (!painter_->start(device, library_, &e)) return fail(error, @"Could not build the painter of finishes", e);
-        if (!motion_.start(device, library_, &e)) return fail(error, @"Could not build the motion of things", e);
+        make_depth_states();
+        // The first time ever, and after an update, macOS has to turn every shader into what this chip runs. One after another
+        // that takes 2.4 seconds.
+        device.shouldMaximizeConcurrentCompilation = YES;
+        Together all;
+        add_pipelines(all);
+        all.add([=, this](NSError** why) { return effects_.start(device, library_, queue_, MTLPixelFormatRG11B10Float, MTLPixelFormatDepth32Float, 4, kFramesInFlight, why); });
+        all.add([=, this](NSError** why) { return painter_->start(device, library_, why); });
+        all.add([=, this](NSError** why) { return motion_.start(device, library_, why); });
+        if (!all.run(&e)) return fail(error, @"Could not build the shaders", e);
         use_detail();
         return true;
     }
@@ -485,63 +491,72 @@ private:
         return [device_ newRenderPipelineStateWithDescriptor:d error:e];
     }
 
-    bool make_pipelines(std::string& error) {
-        NSError* e = nil;
+    // Each is a job of its own.
+    void add_pipelines(Together& all) {
         const MTLPixelFormat none = MTLPixelFormatInvalid, d32 = MTLPixelFormatDepth32Float, hdr = MTLPixelFormatRG11B10Float;
-        if (!(shadow_pipeline_ = render_pipeline(@"shadow_vertex", nil, none, d32, 1, false, &e)) ||
-            !(kept_shadow_pipeline_ = render_pipeline(@"final_vertex", @"kept_shadow_fragment", none, d32, 1, false, &e)) ||
-            !(depth_pipeline_ = render_pipeline(@"depth_vertex", @"depth_fragment", MTLPixelFormatRG16Snorm, d32, 1, false, &e)) ||
-            !(surface_pipeline_ = render_pipeline(@"surface_vertex", @"surface_fragment", hdr, d32, 4, false, &e)) ||
-            !(glass_pipeline_ = render_pipeline(@"surface_vertex", @"glass_fragment", hdr, d32, 4, true, &e)) ||
-            !(hand_pipeline_ = render_pipeline(@"surface_vertex", @"hand_fragment", hdr, d32, 4, false, &e)) ||
-            !(hole_shadow_pipeline_ = render_pipeline(@"hole_shadow_vertex", @"hole_shadow_fragment", none, d32, 1, false, &e)) ||
-            !(hole_depth_pipeline_ = render_pipeline(@"depth_vertex", @"hole_depth_fragment", MTLPixelFormatRG16Snorm, d32, 1, false, &e)) ||
-            !(hole_pipeline_ = render_pipeline(@"surface_vertex", @"hole_fragment", hdr, d32, 4, false, &e)) ||
-            !(fading_first_pipeline_ = render_pipeline(@"surface_vertex", @"fading_first_fragment", hdr, d32, 4, false, &e)) ||
-            !(fading_pipeline_ = render_pipeline(@"surface_vertex", @"fading_fragment", hdr, d32, 4, false, &e)) ||
-            !(sky_pipeline_ = render_pipeline(@"sky_vertex", @"sky_fragment", hdr, d32, 4, false, &e)))
-            return fail(error, @"Could not build a drawing pipeline", e);
+        const auto add = [&](id<MTLRenderPipelineState> __strong& to, NSString* vertex, NSString* fragment, MTLPixelFormat colour, MTLPixelFormat depth, NSUInteger samples, bool blend) {
+            all.add([=, this, &to](NSError** e) { return (to = render_pipeline(vertex, fragment, colour, depth, samples, blend, e)) != nil; });
+        };
+        add(shadow_pipeline_, @"shadow_vertex", nil, none, d32, 1, false);
+        add(kept_shadow_pipeline_, @"final_vertex", @"kept_shadow_fragment", none, d32, 1, false);
+        add(depth_pipeline_, @"depth_vertex", @"depth_fragment", MTLPixelFormatRG16Snorm, d32, 1, false);
+        add(surface_pipeline_, @"surface_vertex", @"surface_fragment", hdr, d32, 4, false);
+        add(glass_pipeline_, @"surface_vertex", @"glass_fragment", hdr, d32, 4, true);
+        add(hand_pipeline_, @"surface_vertex", @"hand_fragment", hdr, d32, 4, false);
+        add(hole_shadow_pipeline_, @"hole_shadow_vertex", @"hole_shadow_fragment", none, d32, 1, false);
+        add(hole_depth_pipeline_, @"depth_vertex", @"hole_depth_fragment", MTLPixelFormatRG16Snorm, d32, 1, false);
+        add(hole_pipeline_, @"surface_vertex", @"hole_fragment", hdr, d32, 4, false);
+        add(fading_first_pipeline_, @"surface_vertex", @"fading_first_fragment", hdr, d32, 4, false);
+        add(fading_pipeline_, @"surface_vertex", @"fading_fragment", hdr, d32, 4, false);
+        add(sky_pipeline_, @"sky_vertex", @"sky_fragment", hdr, d32, 4, false);
         for (int bright = 0; bright < 2; ++bright) {
-            const auto finish = [&](bool kept, MTLPixelFormat format) {
-                const bool is_bright = bright;
-                MTLFunctionConstantValues* values = [MTLFunctionConstantValues new];
-                [values setConstantValue:&is_bright type:MTLDataTypeBool atIndex:4];
-                [values setConstantValue:&kept type:MTLDataTypeBool atIndex:5];
-                return render_pipeline(@"final_vertex", @"final_fragment", format, none, 1, false, &e, values);
-            };
             const MTLPixelFormat screen = bright ? kBrightFormat : output_;
-            if (!(final_pipeline_[bright] = finish(false, screen)) || !(keep_pipeline_[bright] = finish(true, kPictureFormat)) ||
-                !(show_pipeline_[bright] = render_pipeline(@"final_vertex", @"show_fragment", screen, none, 1, false, &e)) ||
-                !(picture_pipeline_[bright] = render_pipeline(@"final_vertex", @"picture_fragment", screen, none, 1, false, &e)))
-                return fail(error, @"Could not build a pipeline for the finished picture", e);
+            const auto finish = [&](id<MTLRenderPipelineState> __strong& to, bool kept, MTLPixelFormat format) {
+                all.add([=, this, &to](NSError** e) {
+                    const bool is_bright = bright;
+                    MTLFunctionConstantValues* values = [MTLFunctionConstantValues new];
+                    [values setConstantValue:&is_bright type:MTLDataTypeBool atIndex:4];
+                    [values setConstantValue:&kept type:MTLDataTypeBool atIndex:5];
+                    return (to = render_pipeline(@"final_vertex", @"final_fragment", format, none, 1, false, e, values)) != nil;
+                });
+            };
+            finish(final_pipeline_[bright], false, screen);
+            finish(keep_pipeline_[bright], true, kPictureFormat);
+            add(show_pipeline_[bright], @"final_vertex", @"show_fragment", screen, none, 1, false);
+            add(picture_pipeline_[bright], @"final_vertex", @"picture_fragment", screen, none, 1, false);
         }
+        all.add([=, this](NSError** e) {
+            MTLTileRenderPipelineDescriptor* tile = [MTLTileRenderPipelineDescriptor new];
+            tile.label = @"resolve_tile";
+            tile.tileFunction = [library_ newFunctionWithName:@"resolve_tile"];
+            tile.rasterSampleCount = 4;
+            tile.colorAttachments[0].pixelFormat = hdr;
+            tile.threadgroupSizeMatchesTileSize = YES;
+            return (resolve_pipeline_ = [device_ newRenderPipelineStateWithTileDescriptor:tile options:0 reflection:nil error:e]) != nil;
+        });
 
-        MTLTileRenderPipelineDescriptor* tile = [MTLTileRenderPipelineDescriptor new];
-        tile.label = @"resolve_tile";
-        tile.tileFunction = [library_ newFunctionWithName:@"resolve_tile"];
-        tile.rasterSampleCount = 4;
-        tile.colorAttachments[0].pixelFormat = hdr;
-        tile.threadgroupSizeMatchesTileSize = YES;
-        resolve_pipeline_ = [device_ newRenderPipelineStateWithTileDescriptor:tile options:0 reflection:nil error:&e];
-        if (!resolve_pipeline_) return fail(error, @"Could not build the tile pipeline", e);
-
+        // Its place in the list has to be there before the jobs begin, as they only fill it in.
+        const auto compute = [&](const std::string& as, std::function<id<MTLFunction>(NSError**)> function) {
+            id<MTLComputePipelineState> __strong& to = compute_[as];
+            all.add([=, this, &to](NSError** e) {
+                id<MTLFunction> f = function(e);
+                return f && (to = [device_ newComputePipelineStateWithFunction:f error:e]) != nil;
+            });
+        };
         for (Quality q : {Quality::kBalanced, Quality::kHigh, Quality::kUltra}) {
-            const Detail detail = detail_for(q);
-            MTLFunctionConstantValues* values = [MTLFunctionConstantValues new];
-            [values setConstantValue:&detail.occlusion_slices type:MTLDataTypeInt atIndex:2];
-            [values setConstantValue:&detail.occlusion_steps type:MTLDataTypeInt atIndex:3];
-            id<MTLFunction> f = [library_ newFunctionWithName:@"occlusion" constantValues:values error:&e];
-            id<MTLComputePipelineState> p = f ? [device_ newComputePipelineStateWithFunction:f error:&e] : nil;
-            if (!p) return fail(error, @"Could not build occlusion", e);
-            compute_[occlusion_for(q)] = p;
+            compute(occlusion_for(q), [this, detail = detail_for(q)](NSError** e) {
+                MTLFunctionConstantValues* values = [MTLFunctionConstantValues new];
+                [values setConstantValue:&detail.occlusion_slices type:MTLDataTypeInt atIndex:2];
+                [values setConstantValue:&detail.occlusion_steps type:MTLDataTypeInt atIndex:3];
+                return [library_ newFunctionWithName:@"occlusion" constantValues:values error:e];
+            });
         }
         for (NSString* name in @[ @"occlusion_smooth", @"air_light", @"air_gather", @"bloom_shrink", @"bloom_grow",
-                                  @"bake_points", @"bake_finish", @"bake_brightness", @"bake_brightness_map", @"bake_reflection", @"blur_reflection", @"blend_volume", @"blend_cube", @"bend", @"picture_behind" ]) {
-            id<MTLComputePipelineState> p = [device_ newComputePipelineStateWithFunction:[library_ newFunctionWithName:name] error:&e];
-            if (!p) return fail(error, [@"Could not build " stringByAppendingString:name], e);
-            compute_[name.UTF8String] = p;
-        }
+                                  @"bake_points", @"bake_finish", @"bake_brightness", @"bake_brightness_map", @"bake_reflection", @"blur_reflection", @"blend_volume", @"blend_cube", @"bend", @"picture_behind" ])
+            compute(name.UTF8String, [this, name](NSError**) { return [library_ newFunctionWithName:name]; });
+    }
 
+    void make_depth_states() {
         MTLDepthStencilDescriptor* d = [MTLDepthStencilDescriptor new];
         d.depthCompareFunction = MTLCompareFunctionLess;
         d.depthWriteEnabled = YES;
@@ -555,7 +570,6 @@ private:
         clear_depth_ = [device_ newDepthStencilStateWithDescriptor:d];
         d.depthCompareFunction = MTLCompareFunctionEqual;
         same_depth_ = [device_ newDepthStencilStateWithDescriptor:d];
-        return true;
     }
 
     static const char* occlusion_for(Quality q) { return q == Quality::kBalanced ? "occlusion, balanced" : q == Quality::kUltra ? "occlusion, ultra" : "occlusion"; }
