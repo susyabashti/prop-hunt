@@ -228,7 +228,7 @@ def lockers(m):
 def cabins(m):
     m.floor, m.area = "ground", "Changing cabins"
     look = "timber:mint"
-    m.place("Changing cabins", (-17, 0, -2), "Eight narrow cabins on one corridor. Half the doors stand open.", loud=True)
+    m.place("Changing cabins", (-17, 0, -2), "A row of narrow cabins along one corridor. Half the doors stand open.", loud=True)
     shell(m, CABINS, 0, CEIL, look, north=[door(-15.6, 1.3)], south=[door(-15.6, 1.3)], east=[door(-5.6), door(.2), door(6.8)])
     for z in (-7.7, -5.4, -3.1, -.8, 1.5):                                  # Cabins on the wall side of the corridor.
         if z > -7:

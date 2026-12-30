@@ -15,9 +15,32 @@
    "Can you tell the mint side from the coral side quickly enough?",
    "The pool is empty so that people can run through it. Do you like that, with the sea for swimming?",
    "Would you add or drop any of the 19 objects?"
-  ]
+  ],
+  "galleryHeading": "First views",
+  "galleryLead": "From the plain model, with one round's objects standing in it. The finished map gets tiles, plaster, striped cloth, plants and wear."
  },
- "gallery": [],
+ "gallery": [
+  {
+   "img": "basin",
+   "alt": "The empty stepped pool from the roof of the cabins, with the cream hall, the coral ballroom and the slide behind it",
+   "says": "The empty pool from the roof of the cabins"
+  },
+  {
+   "img": "bottom",
+   "alt": "Standing in the deep end among ice cream carts and hooded beach chairs, looking up at the coral houses",
+   "says": "Down in the deep end"
+  },
+  {
+   "img": "beach",
+   "alt": "The beach from the coral side: tents, the jetty and the sea on the left, mint cabins on the right",
+   "says": "The beach, the jetty and the sea"
+  },
+  {
+   "img": "coral",
+   "alt": "The coral side with the cafe, the ballroom balcony and the slide into the pool",
+   "says": "The coral side and its slide"
+  }
+ ],
  "open": {
   "view": "all",
   "button": "Whole lido",
@@ -296,15 +319,15 @@
   ],
   [
    "41 × 41 m",
-   "PLACEHOLDER"
+   "A quarter of that is the beach and the sea. There are 1780 m2 to walk on, and the longest view is 56 metres, from corner to corner."
   ],
   [
-   "PLACEHOLDER objects",
+   "290 objects",
    "About that many each round, mixed up every time, as on the other maps."
   ],
   [
-   "PLACEHOLDER hunt",
-   "PLACEHOLDER"
+   "3:30 hunt",
+   "The usual length. Hunters won 79 of 152 rounds between bots. In the game's own check nobody got stuck or fell out, and nobody could hide where a Hunter can't see them."
   ]
  ]
 }
