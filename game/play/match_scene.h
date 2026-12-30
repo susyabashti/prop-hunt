@@ -28,6 +28,8 @@ namespace ph {
 // follows, and otherwise all of it. Props, decoys and ordinary objects are all judged alike. `object` is the number
 // of the thing on show.
 float share_on_show(const Session::Camera& camera, uint16_t object, int form, const Pose& pose);
+// Loads the small things that can burst out of a decoy.
+bool learn_bursts(const std::string& content, Effects& effects, Scene& scene, std::string& error);
 
 class MatchScene {
 public:

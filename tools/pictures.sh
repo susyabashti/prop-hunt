@@ -11,11 +11,12 @@
 #                                 Options that start with --moves make a film, 30 pictures for each second:
 #                                 slide --moves slide --from side --hunter-is marshal --weapon ak-47
 #                                 caught --moves caught
+#                                 With --effects as the options it draws every effect:  effects --effects
 #                                 With - for LIST it reads the lines from the standard input.
 #
 # Build the game first. platforms/macos/README.md lists the options.
 set -o pipefail
-case "${1:---help}" in -h|--help) sed -n '2,14p' "$0" | cut -c3-; exit 0;; esac
+case "${1:---help}" in -h|--help) sed -n '2,15p' "$0" | cut -c3-; exit 0;; esac
 out=$1 list=$2 root="$(dirname "$0")/.."
 app="$root/build/platforms/macos/A Fistful of Props.app/Contents/MacOS/A Fistful of Props"
 failed=0
@@ -31,6 +32,7 @@ if [ -n "$list" ]; then
         # shellcheck disable=SC2086  # The options are separate words.
         case $options in
             --side*) mkdir -p "$out/$name" && draw "$name" --match-pictures "$out/$name" --quick $options;;
+            --effects*) mkdir -p "$out/$name" && draw "$name" --effects-pictures "$out/$name";;
             --moves*) mkdir -p "$out/$name" && draw "$name" --match-film "$out/$name" $options;;
             *) draw "$name" --screenshot "$out/$name.png" $options;;
         esac
