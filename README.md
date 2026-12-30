@@ -4,6 +4,10 @@ A multiplayer prop hunt game. Hunters stalk sunlit miniature dioramas with beaut
 finished weapons, and Props hide in plain sight as wine barrels, brass bells and wheels of
 cheese. Matches are 4v4 to 6v6.
 
+> **Not open source. All rights reserved.** You may look at this project and try it privately on your own
+> computer. You may not use it commercially, change it, share it, or take any part of it, code or art, into
+> another project. The [license](LICENSE) has the exact terms.
+
 The game is being built first as a native macOS app for Apple silicon. Other platforms come
 later and must look and play the same, so everything that decides how the game looks and
 behaves is shared, and only a thin layer is written per platform.
@@ -53,3 +57,8 @@ rate. This is a placeholder scene that proves the lighting and speed, not the fi
 - [Game design document](docs/spec/game-design-document.md): what we are building.
 - [Docs index](docs/README.md): everything else that is written down.
 - [Contributing](CONTRIBUTING.md): branches, worktrees, checks on pull requests, file naming and size limits.
+
+## License
+
+Copyright (c) 2026 Eran Mazur. All rights reserved. See the [license](LICENSE). Libraries, fonts and recordings
+made by others keep [their own licenses](content/licences/licences.json).
