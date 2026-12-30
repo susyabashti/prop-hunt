@@ -385,22 +385,19 @@ def slide(k, s):
     with k.placed(s["at"], turn=turned(s)):
         u = np.linspace(-1, 1, 9)
         G = np.stack([np.stack([u * w / 2 * .93, h + .004 + .10 * np.abs(u) ** 6, np.full(9, z)], 1) for z in np.linspace(-d / 2, d / 2, 9)])
-        k.grid(G, "enamel:sun", np.stack([G[..., 0], G[..., 2]], -1) / metres("enamel"), flip=True)
-        k.block((w - .04, h, d), (0, h / 2 - .01, 0), "enamel:cream", .02, skip="+y", grain="z")
+        k.grid(G, "lacquer:sun", np.stack([G[..., 0], G[..., 2]], -1) / metres("enamel"), flip=True)
+        k.block((w - .04, h, d), (0, h / 2 - .01, 0), "lacquer:cream", .02, skip="+y", grain="z")
         for x in (-1, 1):
-            k.block((.06, .24, d), (x * (w / 2 - .01), h + .04, 0), "enamel:sun", .022, grain="z")
-            k.tube([(x * (w / 2 - .01), h + .17, z) for z in np.linspace(-d / 2, d / 2, 5)], .035, "enamel:coral", 9, caps=True)
-        for z in np.arange(-d / 2 + .6, d / 2 - .3, 1.45):
-            for x in (-1, 1):
-                k.block((.05, h + .12, .10), (x * (w / 2 + .014), h / 2 + .03, z), "enamel:cream", .008, grain="y")
+            k.block((.06, .24, d), (x * (w / 2 - .01), h + .04, 0), "lacquer:sun", .022, grain="z")
+            k.tube([(x * (w / 2 - .01), h + .17, z) for z in np.linspace(-d / 2, d / 2, 5)], .035, "lacquer:coral", 9, caps=True)
     foot, top = np.array([7.0, -1.1, 2.6]), np.array([12.4, UP, 2.6])
     for u in (.80, .93):
         p = foot + (top - foot) * u
         for z in (-.5, .5):
-            k.lathe([(.10, 0), (.10, .04), (.05, .08), (.045, p[1] - .30), (.08, p[1] - .22)], "enamel:cream", (p[0], 0, p[2] + z), 12)
+            k.lathe([(.10, 0), (.10, .04), (.05, .08), (.045, p[1] - .30), (.08, p[1] - .22)], "lacquer:cream", (p[0], 0, p[2] + z), 12)
     t = np.linspace(0, math.pi, 13)                                      # Two hoops to hold on to at the top.
     for z in (1.86, 3.34):
-        k.tube([(12.3, UP, z), *[(12.3 + .02 - .30 * math.sin(a) * 0 + .32 * (1 - math.cos(a)), UP + .62 + .30 * math.sin(a), z) for a in t], (12.94, UP, z)], .022, "enamel:coral", 8)
+        k.tube([(12.3, UP, z), *[(12.3 + .02 - .30 * math.sin(a) * 0 + .32 * (1 - math.cos(a)), UP + .62 + .30 * math.sin(a), z) for a in t], (12.94, UP, z)], .022, "lacquer:coral", 8)
 
 
 # ---------------------------------------------------------------- indoors
@@ -448,7 +445,7 @@ def stall_things(f):
         k = f.maker(f"shower{x}")
         with k.placed((x, 0, N + T)):
             B.shower(k)
-    for i, (a, b) in enumerate(((-11.7, -10.08), (-9.92, -8.08), (-7.92, -6.08), (-5.92, -4.3))):
+    for i, (a, b) in enumerate(((-11.7, -10.08), (-9.92, -8.08), (-7.92, -6.08), (-5.92, -4.0))):
         k = f.maker(f"curtain{i}")
         k.tube([(a, 2.06, -14.68), (b, 2.06, -14.68)], .014, "brassy", 6)
         t = np.linspace(0, 1, 6)
@@ -633,7 +630,7 @@ def dressing(f):
         with k.placed(p, FACE[face]):
             ours(lambda k, *_: B.lifebuoy(k))(k, 0, 0, 0, None)
             k.block((.05, .10, .10), (0, .30, .05), "brassy", .010)
-    for i, (p, face, n) in enumerate((((-14.3, 1.62, -1.4), "-x", 4), ((-4.3 + .15, 1.62, -12.9), "-x", 3), ((11.7, 1.62, -16.0), "-x", 3), ((-14.4, -1.35, 2.2), "-x", 4))):
+    for i, (p, face, n) in enumerate((((-14.3, 1.62, -1.4), "-x", 4), ((-4.0, 1.62, -12.9), "-x", 3), ((11.7, 1.62, -16.0), "-x", 3), ((-14.4, -1.35, 2.2), "-x", 4))):
         k = mk("hooks", p)
         with k.placed(p, FACE[face]):
             ours(lambda k, *_: B.robes(k, n, i))(k, 0, 0, 0, None)
@@ -885,9 +882,9 @@ def rooms(f):
     for x in (-7.9, -5.0 + .25):
         on(wall_mirror, (x, 1.50, -10.0 - T), "-z", .46, .74)
     on(wall_shelf, (-11.7, 1.35, -12.2), "+x", 1.1, soap)
-    on(flat, (4.3, 1.55, -11.5), "+x", "fish", .86)
-    on(wall_mirror, (4.3, 1.50, -14.0), "+x", .80, 1.10)
-    on(lambda k: ours(lambda k, *_: B.robes(k, 4, 2))(k, 0, 0, 0, None), (4.3, 1.62, -12.8), "+x")
+    on(flat, (4.0, 1.55, -11.5), "+x", "fish", .86)
+    on(wall_mirror, (4.0, 1.50, -14.0), "+x", .80, 1.10)
+    on(lambda k: ours(lambda k, *_: B.robes(k, 4, 2))(k, 0, 0, 0, None), (4.0, 1.62, -12.8), "+x")
     # Cabins: a mirror and a towel in every one.
     for i, z in enumerate((-6.55, -4.25, -1.95, .35, 2.4)):
         on(wall_mirror, (-19.7, 1.52, z + .42), "+x", .36, .52, "enamel:cream")
@@ -901,7 +898,7 @@ def rooms(f):
     on(clock, (15.6, 2.72, 1.7), "-z", .15)
     on(flat, (18.0, 1.90, -6.7), "+z", "fish", .72)
     on(basket, (13.8, 2.10, -3.2), "+x", ("herb", "daisy")), on(basket, (13.8, 2.10, -6.0), "+x", ("herb", "daisy"))
-    on(wall_shelf, (18.72, 1.78, 2.3), "+z", 1.75, sweets), on(wall_shelf, (18.72, 2.16, 2.3), "+z", 1.75, sweets)
+    on(wall_shelf, (18.72, 1.78, 2.0), "+z", 1.75, sweets), on(wall_shelf, (18.72, 2.16, 2.0), "+z", 1.75, sweets)
     on(great_cone, (13.5, 2.28, 6.72), "-x")
     on(mirror_ball, (16.4, TOP - .64, -4.6), "+z")
     k = mk("bulbs", 0)

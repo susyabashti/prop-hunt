@@ -20,8 +20,8 @@ TAU = 2 * math.pi
 DARK = dict(mint="deep", coral="wine", cream="ochre")
 PALE = dict(mint="mint", coral="coral", cream="cream")
 
-ROOMS = [(*inner(HALL), 0, CEIL, "terrazzo:cream", "hall"), (*inner(SHOWERS), 0, CEIL, "terrazzo:mint", "showers"), (*inner(LOCKERS), 0, CEIL, "terrazzo:coral", "lockers"), (*inner(CABINS), 0, CEIL, "planks:pine", "cabins"),
-         (*inner(CAFE), 0, CEIL, "terrazzo:coral", "cafe"), (*inner(PARLOUR), 0, CEIL, "terrazzo:cream", "parlour"), (*inner(HALL), UP, TOP, "parquet", "lounge"), (*inner(CAFE), UP, TOP, "parquet", "ballroom"),
+ROOMS = [(*inner(HALL), 0, CEIL, "terrazzo:cream", "hall"), (*inner(SHOWERS)[:2], SHOWERS[2], inner(SHOWERS)[3], 0, CEIL, "terrazzo:mint", "showers"), (LOCKERS[0], *inner(LOCKERS)[1:], 0, CEIL, "terrazzo:coral", "lockers"), (*inner(CABINS), 0, CEIL, "planks:pine", "cabins"),
+         (*inner(CAFE), 0, CEIL, "terrazzo:coral", "cafe"), (inner(PARLOUR)[0], PARLOUR[1], *inner(PARLOUR)[2:], 0, CEIL, "terrazzo:cream", "parlour"), (*inner(HALL), UP, TOP, "parquet:warm", "lounge"), (*inner(CAFE), UP, TOP, "parquet:warm", "ballroom"),
          (*PUMPS, LOW, -SLAB, "terrazzo:grey", "pumps"), (*LAUNDRY, LOW, -SLAB, "terrazzo:grey", "laundry"), (*CELLAR, LOW, -SLAB, "terrazzo:grey", "ice"), *((*p, LOW, -SLAB, "terrazzo:grey", "passage") for p in PASSAGES)]
 STYLES = {  # From the floor up: how high each band reaches, and what it is made of.
     "hall": ((1.2, "fingertile:cream"), (1.4, "fingertile:ochre"), (9, "stucco:cream")), "lounge": ((.9, "cherrywood:panel"), (9, "stucco:cream")),
@@ -74,7 +74,7 @@ def look(s, axis, sign, p):
             return "stonework"
         if room:
             return room[6]
-        return f"terrazzo:{mine}" if p[1] < 1 else "terrazzo:deck"
+        return "terrazzo:deck" if p[1] > 1 else "terrazzo:cream" if p[0] > 12 and p[2] < -7 else f"terrazzo:{mine}"
     if axis == 1:
         return "stucco:night" if room and room[7] == "ballroom" else "stucco:white"
     if part == "step":

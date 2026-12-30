@@ -42,7 +42,7 @@ CAFE_UP = (18.4, -3.2, 19.7, .3)
 
 def build():
     m = Layout("lido", "Coral Lido", (W - .5, LOW, N - .5), (E + .5, 9.5, S + .5), sun_heading=155, hunt_seconds=225,
-               sky=dict(top="#2f86d6", low="#9fd9ee", haze="#fff0d2"))
+               sky=dict(top="#1f6fc9", low="#74c3ec", haze="#ffe9c6"))
     m.reflection = dict(at=[0, 2.2, 8], lo=[-13, 0, -9], hi=[13, 12, 16])
     below(m)
     basin(m)
@@ -70,9 +70,9 @@ def shell(m, rect, y0, y1, look, north=(), south=(), west=(), east=(), skip=""):
     if "s" not in skip:
         m.wall_x(x0, x1, z1 - T, z1, y0, y1, south, look)
     if "w" not in skip:
-        m.wall_z(z0 + T, z1 - T, x0, x0 + T, y0, y1, west, look)
+        m.wall_z(z0 if "n" in skip else z0 + T, z1 - T, x0, x0 + T, y0, y1, west, look)
     if "e" not in skip:
-        m.wall_z(z0 + T, z1 - T, x1 - T, x1, y0, y1, east, look)
+        m.wall_z(z0 if "n" in skip else z0 + T, z1 - T, x1 - T, x1, y0, y1, east, look)
 
 
 def inner(rect):
@@ -103,15 +103,15 @@ def below(m):
     for x in (.4, 3.2):
         m.box((x, LOW, -15.9), (x + 1.7, LOW + 2.0, -13.4), "copper", part="boiler")
     m.box((3.6, LOW, -9.6), (5.5, LOW + 1.0, -8.8), "iron", part="pump")
-    m.lamp((-.6, LOW + 2.2, -10.4), 8, "#ffe2b0", 3.0)
-    m.lamp((2.6, LOW + 2.2, -12.2), 7, "#ffe2b0", 2.4)
+    m.lamp((-.6, LOW + 2.2, -10.4), 8, "#fff0da", 3.0)
+    m.lamp((2.6, LOW + 2.2, -12.2), 7, "#fff0da", 2.4)
 
     m.area = "Laundry"
     m.place("Laundry", (-17, LOW, 0), "Every towel in the house comes through here, by the stairs or through the deep end.", loud=True)
     m.stairs((-15.4, LOW, 4.95), "-x", 1.24, -LOW, look="stone", under=LOW)
     m.box((-19.7, LOW, -5.4), (-18.5, LOW + .95, -2.4), "enamel", part="wash tubs", face="+x")
     m.box((-17.4, LOW, -1.4), (-15.9, LOW + .85, .4), "wood", part="table")
-    m.lamp((-17, LOW + 2.2, -1), 8, "#ffe2b0", 3.0)
+    m.lamp((-17, LOW + 2.2, -1), 8, "#fff0da", 3.0)
 
     m.area = "Ice cellar"
     m.place("Ice cellar", (16.6, LOW, 0), "Blocks of ice and tubs of lemon sorbet, under the café.", loud=True)
@@ -122,8 +122,8 @@ def below(m):
 
     m.area = "Pipe passage"
     m.place("Pipe passage", (10, LOW, -11.5), "From the pumps to the ice, with warm pipes on one side.")
-    m.lamp((10, LOW + 2.2, -11.5), 7, "#ffe2b0", 2.4)
-    m.lamp((-11.7, LOW + 2.2, -2.5), 6, "#ffe2b0", 2.4)
+    m.lamp((10, LOW + 2.2, -11.5), 7, "#fff0da", 2.4)
+    m.lamp((-11.7, LOW + 2.2, -2.5), 6, "#fff0da", 2.4)
 
 
 def basin(m):
@@ -184,7 +184,7 @@ def hall(m):
     m.box((-1.3, 0, -14.4), (1.3, 1.05, -13.6), "wood", part="ticket desk", face="+z")
     m.box((-2.4, 0, -15.7), (-2.28, .95, -11.7), "wood", part="panel")
     m.stairs((3.05, 0, -11.3), "-z", 1.24, UP, tread=.28, rise=.2125, look="stone")
-    m.lamp((0, 2.5, -12.4), 7)
+    m.lamp((0, 2.5, -12.4), 7, "#ffeacf", 1.5)
 
     m.floor, m.area = "upper", "Sun lounge"
     m.slab(HALL, CEIL, UP, [HALL_UP], look="wood:floor")
@@ -193,7 +193,7 @@ def hall(m):
     m.box((2.28, UP, -15.5), (2.4, UP + .95, -11.88), "wood", part="panel")
     m.box((2.4, UP, -12.0), (3.7, UP + .95, -11.88), "wood", part="panel")
     m.box((-2.6, UP, -16.6), (-.4, UP + .8, -15.8), "wood", part="sofa", face="+z")
-    m.lamp((-.6, UP + 2.2, -13.6), 7)
+    m.lamp((-.6, UP + 2.2, -13.6), 7, "#ffeacf", 2.8)
     m.floor = "roof"
     m.slab(HALL, TOP, TOP + ROOF, look="paving:roof")
 
@@ -206,7 +206,7 @@ def showers(m):
     for x in (-10.0, -8.0, -6.0):
         m.box((x - .08, 0, -16.7), (x + .08, 2.1, -14.6), look, part="stall")
     m.box((-7.4, 0, -12.6), (-5.4, .5, -11.9), "wood", part="bench")
-    m.lamp((-8, 2.5, -12.8), 7)
+    m.lamp((-8, 2.5, -12.8), 7, "#ffeacf", 1.5)
     m.floor = "upper"
     m.slab(SHOWERS, CEIL, UP, look="paving:roof")
 
@@ -218,7 +218,7 @@ def lockers(m):
     shell(m, LOCKERS, 0, CEIL, look, south=[door(9.6), window(6.2)], east=[door(-14.6)], skip="w")
     for z, a, b in ((-14.9, 5.6, 8.6), (-12.9, 7.2, 10.2)):
         m.box((a, 0, z - .3), (b, 1.95, z + .3), "steel", part="lockers")
-    m.lamp((8, 2.5, -13.9), 7)
+    m.lamp((8, 2.5, -13.9), 7, "#ffeacf", 1.5)
     m.floor = "upper"
     m.slab(LOCKERS, CEIL, UP, look="paving:roof")
 
@@ -236,8 +236,8 @@ def cabins(m):
     for z in (-6.5, -4.2, -1.9, .4):
         m.box((-17.36, 0, z - 1.05), (-17.24, 2.2, z - .1), "wood:coral", part="cabin front")
     m.box((-19.7, 0, 4.18), (-15.4, .95, 4.3), "wood", part="panel")
-    m.lamp((-15.8, 2.5, -3.4), 7)
-    m.lamp((-16.4, 2.5, 3.0), 7)
+    m.lamp((-15.8, 2.5, -3.4), 7, "#ffeacf", 3.0)
+    m.lamp((-16.4, 2.5, 3.0), 7, "#ffeacf", 3.0)
     m.floor = "upper"
     m.slab(CABINS, CEIL, UP, look="paving:roof")
 
@@ -251,7 +251,7 @@ def cafe(m):
     m.box((18.28, 0, -3.1), (18.4, .95, .1), "wood", part="panel")
     m.stairs((19.05, 0, 1.0), "-z", 1.24, UP, tread=.28, rise=.2125, look="wood")
     m.box((14.6, 0, -.2), (15.8, .8, .8), "wood", part="café table")
-    m.lamp((16.2, 2.5, -3.4), 7)
+    m.lamp((16.2, 2.5, -3.4), 7, "#ffeacf", 1.5)
 
     m.floor, m.area = "upper", "Ballroom"
     m.slab(CAFE, CEIL, UP, [CAFE_UP], look="wood:floor")
@@ -260,7 +260,7 @@ def cafe(m):
     m.place("Ballroom", (16.4, UP, -2.6), "Tea dances on Sundays. A bandstand at one end and a balcony over the pool.", loud=True)
     shell(m, CAFE, UP, TOP, look, north=[O(15.0, 1.3, 0, 2.2)], west=[O(-4.4, 1.4, 0, 2.2), O(-1.4, 1.4, 0, 2.2)], south=[O(15.8, 1.4, 0, 2.2)])
     m.box((17.2, UP, -6.7), (19.7, UP + .3, -4.6), "wood", part="bandstand")
-    m.lamp((16.6, UP + 2.2, -2.4), 7)
+    m.lamp((16.6, UP + 2.2, -2.4), 7, "#ffeacf", 1.8)
     m.floor = "roof"
     m.slab(CAFE, TOP, TOP + ROOF, look="paving:roof")
 
@@ -271,7 +271,7 @@ def parlour(m):
     m.place("Ice cream parlour", (16.4, 0, 5), "Twelve flavours behind glass and a hatch to the beach.", loud=True)
     shell(m, PARLOUR, 0, CEIL, look, south=[door(15.4), window(18.2, 1.8)], west=[door(5.4, 1.7)], skip="n")
     m.box((16.2, 0, 4.4), (19.0, 1.1, 5.2), "enamel", part="ice counter", face="-x")
-    m.lamp((16.0, 2.5, 5.8), 7)
+    m.lamp((16.0, 2.5, 5.8), 7, "#ffeacf", 2.0)
     m.floor, m.area = "upper", "Tea terrace"
     m.slab(PARLOUR, CEIL, UP, look="paving:roof")
     m.stairs((14.4, 0, 14.12), "-z", 1.4, UP, look="stone", under=0)

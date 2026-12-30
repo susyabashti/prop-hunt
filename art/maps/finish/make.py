@@ -74,7 +74,7 @@ TINTS |= {"fingertile:" + k: linear(c) / linear("#dcdbd0") for k, c in LIDO.item
 TINTS |= {"mosaic:" + k: linear(c) / linear("#c6d0cf") for k, c in dict(aqua="#6fcbd0", lagoon="#35a3b5", marine="#174f6b", cream="#f0e8d2").items()}
 TINTS |= {"terrazzo:" + k: linear(c) / linear("#cbc4b5") for k, c in dict(mint="#a5cfb8", coral="#e6a48c", cream="#e9dbb9", grey="#a7a59a", deck="#e0d0ac").items()}
 TINTS |= {"weave:mint": linear("#7fc9ab") / .82, "weave:coral": linear("#ea6f55") / .82, "enamel:mint": linear("#86c9ae") / .82, "enamel:coral": linear("#e8674e") / .82, "enamel:deep": linear("#1e6e65") / .82, "enamel:wine": linear("#9c352c") / .82, "enamel:ochre": linear("#d39a3c") / .82,
-          "clapboard:lido": linear("#8fcdb3") / CLAP, "gneiss:shore": (1.45, 1.25, 1.05), "barnwood:palm": linear("#a5896a") / BARN, "sand:damp": (.72, .72, .72), "sand:sea": (.86, .92, .88)}
+          "clapboard:lido": linear("#8fcdb3") / CLAP, "gneiss:shore": (1.45, 1.25, 1.05), "barnwood:palm": linear("#a5896a") / BARN, "sand:damp": (.72, .72, .72), "sand:sea": (.86, .92, .88), "parquet:warm": (1.28, 1.0, .68)}
 SHINY |= {"sand:damp": .5}
 # How much of a metal these are. Pure metal shows only what it mirrors, and indoors the game's one picture for that is too
 # dark: whole walls of steel turn black. Half of it is lit like paint.
@@ -94,6 +94,7 @@ PLAIN = {  # Colour, roughness, metal, and light given off.
     "far:grass": ("#7f9a5c", 1, 0, None), "far:leaves": ("#5f8248", 1, 0, None), "far:slate": ("#5b6570", .9, 0, None), "far:white": ("#e9e4d8", .8, 0, None), "far:iron": ("#4d5a60", .9, 0, None), "far:deckwood": ("#a08a6c", .9, 0, None), "far:dome": ("#7fa39a", .7, 0, None),
     "far:cactus": ("#5f8248", .9, 0, None), "far:brush": ("#8a8a4c", 1, 0, None),
     "leafcore:palm": ("#4d8a3a", .5, 0, None), "leafcore:palm light": ("#84ad4a", .5, 0, None), "leafcore:palm dark": ("#386b34", .55, 0, None),
+    "lacquer:sun": ("#f0b32c", .28, 0, None), "lacquer:coral": ("#e4604a", .3, 0, None), "lacquer:cream": ("#f1e4c6", .3, 0, None),
     "far:mint": ("#a9d6c0", .9, 0, None), "far:coral": ("#ea9079", .9, 0, None), "far:cream": ("#f0dfb8", .9, 0, None),
     "far:snow": ("#d8e6f4", .9, 0, None), "far:rock": ("#8592a3", 1, 0, None)}
 
@@ -122,7 +123,7 @@ def materials(g, sheets, used, wet, half=(), folder=""):
         elif name == "fall":
             out[name] = g.material(name, (.80, .93, .92, .45), .05, 0, alphaMode="BLEND")
         elif name == "film":  # A hand of water over tiles.
-            out[name] = g.material(name, (.45, .84, .84, .30), .03, 0, alphaMode="BLEND")
+            out[name] = g.material(name, (.16, .62, .68, .09), .03, 0, alphaMode="BLEND")
         elif name == "Water":  # The game draws its own water here.
             out[name] = g.material(name, (.35, .70, .72, .6), .05, 0, alphaMode="BLEND")
         elif name == "clear":  # Glass in a window. The sun shines through whatever is see-through.
