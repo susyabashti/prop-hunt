@@ -52,6 +52,16 @@ public:
     std::vector<Clutter::Knock> take_knocks() { return clutter_->take_knocks(); }
     const Clutter& clutter() const { return *clutter_; }
 
+    // How many Props you caught with each weapon in all rounds before this one, for the counters on them. Less than 0
+    // for a weapon without one.
+    using Counts = std::array<int, kMostWeapons>;
+    Counts caught = no_counts();
+    static Counts no_counts() {
+        Counts c;
+        c.fill(-1);
+        return c;
+    }
+
     // From the settings.
     float field_of_view = 80;      // In degrees from left to right.
     float shake = 0;               // How hard the camera shakes, 0 to 1.
@@ -101,6 +111,7 @@ private:
     MapFile map_;
     std::string content_;
     Kit you_;
+    Counts counted_ = no_counts(), since_ = {};            // `caught` as it was in the last picture, and what came on top of it.
     std::array<SkinChoice, kMostWeapons> painted_;         // The finishes that your own weapons have, or are getting.
     std::array<std::future<Paint>, kMostWeapons> mixing_;  // Reads what those need.
     PropsOnShow props_;

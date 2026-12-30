@@ -12,6 +12,7 @@
 
 #include "check.h"
 #include "play/armory.h"
+#include "play/catch_counter.h"
 #include "play/rehearsal.h"
 #include "render/sprites.h"
 #include "ui/catalogue.h"
@@ -75,6 +76,7 @@ void shows_the_match(Team team, bool finished) {
     CHECK(show, "%s", error.c_str());
     if (!show) return;
     show->shake = finished ? 1 : 0;
+    if (finished) show->caught.fill(481);
     float tipped = 0;
     const size_t instances = scene.instances.size(), meshes = scene.meshes.size(), materials = scene.materials.size();
     const size_t still = scene.still_count();
@@ -457,6 +459,28 @@ void weapons_get_their_finishes() {
     CHECK(scene.images.size() == images && scene.materials.size() == materials, "the scene grew");
 }
 
+// The numbers of the counter on the weapon in your hands go up with a catch, one after the other.
+void the_counter_counts() {
+    Scene scene;
+    std::string error;
+    CatchCounter counter;
+    CHECK(counter.load(PH_CONTENT, scene, error), "%s", error.c_str());
+    Slots slots(scene, CatchCounter::kPieces, PuppetKind::kInHand, false);
+    const auto shown = [&](int weapon, int count, float seconds) {
+        counter.update(weapon, count, seconds);
+        counter.add_to(slots, scene, {});
+        slots.finish(scene);
+        std::vector<uint32_t> all;
+        for (const Instance& i : scene.instances)
+            if (i.shown) all.push_back(i.mesh);
+        return all;
+    };
+    const std::vector<uint32_t> before = shown(0, 199, 0.1f), first = shown(0, 200, 0.01f), last = shown(0, 200, 1), other = shown(1, 199, 0.01f);
+    CHECK(before.size() == CatchCounter::kPieces && first == before, "the old numbers go at once");
+    CHECK(last != before && last[2] == before[2] && last[4] == before[2] && last[5] == before[2], "200 is not there");
+    CHECK(other == before, "another weapon rolls its numbers");
+}
+
 // You are caught, and the picture goes to the Hunter who did it, with their arms, their gloves and their finish, and back.
 void replays_show_the_other_hunter() {
     const std::string content = PH_CONTENT;
@@ -550,6 +574,7 @@ int main(int argc, char** argv) {
         nothing_hides_your_own_prop();
         hunters_have_their_own_models();
         weapons_get_their_finishes();
+        the_counter_counts();
         shows_the_match(Team::kHunters, true);
         shows_the_match(Team::kHunters, false);
     }

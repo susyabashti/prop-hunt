@@ -50,6 +50,7 @@ private:
     struct Wanted {
         int hunter = -1, weapon = -1;        // Without a Hunter it is the weapon alone, or in the player's hands.
         SkinChoice finish;
+        int caught = -1;                     // On its counter.
         bool in_hands = false;
         std::string arms = {};
         SkinChoice gloves = {};

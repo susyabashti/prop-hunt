@@ -18,7 +18,7 @@ public:
     HandsStage() : OnStage(false) {}
     // Reads weapon, gloves and arms, and works out both finishes, as first_person_weapon() does. Call it on a loading
     // thread. Null when something is missing or broken, and `error` says what.
-    static std::unique_ptr<HandsStage> load(const std::string& content, int weapon, const SkinChoice& finish, const SkinChoice& gloves, std::string_view hunter, std::string& error);
+    static std::unique_ptr<HandsStage> load(const std::string& content, int weapon, const SkinChoice& finish, const SkinChoice& gloves, std::string_view hunter, std::string& error, int caught = -1);
 
     void greet() override { hands_->draw(); }
     void advance(float seconds) override;

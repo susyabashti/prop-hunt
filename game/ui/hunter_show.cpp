@@ -52,8 +52,8 @@ void HunterShow::load(const Interface& ui, const Wanted& what) {
     loading_->thread = std::thread([this, l = loading_.get(), kind = what.hunter < 0 ? HunterKind() : ui.hunter_kinds[size_t(what.hunter)]] {
         const Wanted& w = l->what;
         if (w.hunter >= 0) l->stage = HunterStage::load(content_, kind, w.weapon, w.finish, l->error);
-        else if (w.in_hands) l->stage = HandsStage::load(content_, w.weapon, w.finish, w.gloves, w.arms, l->error);
-        else l->stage = WeaponStage::load(content_, w.weapon, w.finish, l->error);
+        else if (w.in_hands) l->stage = HandsStage::load(content_, w.weapon, w.finish, w.gloves, w.arms, l->error, w.caught);
+        else l->stage = WeaponStage::load(content_, w.weapon, w.finish, l->error, w.caught);
         if (l->stage && !l->stop) l->prepared = prepare_(*l->stage, l->stop, l->error);
         l->done = true;
     });
@@ -89,7 +89,7 @@ void HunterShow::update(Interface& ui, float seconds) {
         ui.hunter_shown = 0, ui.hunter_waits = false;
         return;
     }
-    Wanted wanted{on_show.hunter, on_show.weapon, on_show.finish};
+    Wanted wanted{on_show.hunter, on_show.weapon, on_show.finish, on_show.caught};
     if (on_show.in_hands) wanted.in_hands = true, wanted.arms = on_show.arms, wanted.gloves = on_show.gloves;
 
     if (loading_ && !(loading_->what == wanted)) loading_->stop = true;

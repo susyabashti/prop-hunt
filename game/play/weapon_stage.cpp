@@ -18,11 +18,11 @@ constexpr float kHalfLens = 0.17633f;  // The tangent of 10 degrees.
 
 }  // namespace
 
-std::unique_ptr<WeaponStage> WeaponStage::load(const std::string& content, int weapon, const SkinChoice& finish, std::string& error) {
+std::unique_ptr<WeaponStage> WeaponStage::load(const std::string& content, int weapon, const SkinChoice& finish, std::string& error, int caught) {
     auto s = std::make_unique<WeaponStage>();
     error.clear();
     s->surroundings_ = surroundings_from(content + "/ui/light/plaza-day.hdr", error);
-    const auto model = s->surroundings_ ? weapon_on_show(content, weapon, finish, error) : nullptr;
+    const auto model = s->surroundings_ ? weapon_on_show(content, weapon, finish, error, caught) : nullptr;
     if (!model) return nullptr;
     const uint32_t puppet = add_puppet(s->scene_, add_model(s->scene_, model), {}, PuppetKind::kObject);
     update_puppet(s->scene_, puppet);

@@ -7,6 +7,7 @@
 
 #include "check.h"
 #include "play/armory.h"
+#include "play/catch_counter.h"
 #include "play/hunter_stage.h"
 #include "play/menu_scene.h"
 #include "play/weapon_view.h"
@@ -146,6 +147,51 @@ void they_stand_where_the_layout_wants_them() {
 }
 
 // Every weapon fills the room it has, whole and with the muzzle to the right, however the light stands.
+// The counter for catches lies on the side of every weapon, and its numbers read from left to right.
+void counters_lie_on_every_weapon() {
+    CHECK(counter_digit(482, 0) == 0 && counter_digit(482, 1) == 4 && counter_digit(482, 3) == 2 && counter_digit(23456, 0) == 9, "the numbers");
+    std::string error;
+    std::vector<CounterPlace> places;
+    CHECK(load_counter_places(PH_CONTENT, places, error), "%s", error.c_str());
+    for (int w = 0; w < int(places.size()); ++w) {
+        const char* const id = weapon_table()[size_t(w)].id;
+        const auto plain = weapon_on_show(PH_CONTENT, w, {}, error), counts = weapon_on_show(PH_CONTENT, w, {}, error, 482);
+        CHECK(plain && counts, "%s: %s", id, error.c_str());
+        if (!plain || !counts) continue;
+        CHECK(counts->parts.size() == plain->parts.size() + CatchCounter::kPieces, "%s has %zu parts instead of %zu", id, counts->parts.size(), plain->parts.size());
+        std::vector<float4x4> at;
+        Stance::rest(counts->nodes).place(counts->nodes, at);
+        const auto place = [&](const ModelPart& p) { return at[size_t(p.node)]; };
+        const float4x4 middle = place(counts->parts[plain->parts.size()]);
+        const float3 right = normalize(middle.c[0].xyz()), out = normalize(middle.c[2].xyz());
+        std::string reads;
+        for (size_t p = plain->parts.size() + 2; p < counts->parts.size(); ++p) {
+            reads += counts->parts[p].name.back();
+            const float along = dot(place(counts->parts[p]).c[3].xyz() - middle.c[3].xyz(), right);
+            CHECK(near(along, (float(reads.size()) - 2.5f) * 0.0079f * length(middle.c[0].xyz()), 1e-4f), "%s: number %zu is %.4f along", id, reads.size(), along);
+        }
+        CHECK(reads == "0482", "%s shows %s", id, reads.c_str());
+        // A ray from outside meets the weapon where the counter lies.
+        float nearest = 1;
+        const float3 from = middle.c[3].xyz() + out * 0.5f;
+        for (const ModelPart& p : plain->parts)
+            for (uint32_t i = 0; i + 2 < p.mesh.index_count; i += 3) {
+                float3 c[3];
+                for (uint32_t k = 0; k < 3; ++k) {
+                    const GpuVertex& v = plain->vertices[p.mesh.base_vertex + plain->indices[p.mesh.first_index + i + k]];
+                    c[k] = (at[size_t(p.node)] * float4(v.px, v.py, v.pz, 1)).xyz();
+                }
+                const float3 e = c[1] - c[0], f = c[2] - c[0], h = cross(out * -1.f, f);
+                const float a = dot(e, h);
+                if (std::fabs(a) < 1e-12f) continue;
+                const float3 s = from - c[0], q = cross(s, e);
+                const float u = dot(s, h) / a, v = dot(out * -1.f, q) / a;
+                if (u >= 0 && v >= 0 && u + v <= 1) nearest = min(nearest, dot(f, q) / a > 0 ? dot(f, q) / a : 1.f);
+            }
+        CHECK(near(nearest, 0.5f, 0.002f), "%s: the counter is %.1f mm above its side", id, (nearest - 0.5f) * 1000);
+    }
+}
+
 void weapons_fit_their_room() {
     std::string error;
     const auto weapons = weapon_table();
@@ -608,6 +654,7 @@ int main(int argc, char** argv) {
         one_that_is_missing_is_said();
     }
     if (part("weapons")) {
+        counters_lie_on_every_weapon();
         weapons_fit_their_room();
         a_weapon_changes_its_finish_in_place();
         weapons_are_held_as_in_a_match();

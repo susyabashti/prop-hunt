@@ -33,6 +33,7 @@ struct MasteryLevel {
     float part() const { return level >= kTopMastery ? 1 : float(xp) / float(mastery_to_next(level)); }
 };
 MasteryLevel mastery_at(int xp);
+constexpr int kCounter = 5;  // The level of a weapon that brings a counter for it.
 constexpr int kHidingBurst = 5, kHidingSmoke = 15;  // The levels of hiding that bring gold coins and gold dust for the Prop.
 // What a level brings, in words: "Maestro, Factory New". Empty if it brings nothing but its badge.
 const char* mastery_gift(bool hiding, int level);

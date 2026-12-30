@@ -1,9 +1,11 @@
 // What a player may put on: the skins that they earned, the first Hunters, and those that they met.
 #pragma once
+#include <array>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "net/outfit.h"
 #include "play/hunters.h"
 #include "progress/progress.h"
 #include "ui/settings.h"
@@ -18,6 +20,9 @@ struct OwnedSkin {
 // Everything the player can put on this weapon, or on their hands: the plain one first, then the rarest.
 std::vector<OwnedSkin> skins_for(const Progress& progress, int weapon);
 std::vector<OwnedSkin> gloves_for(const Progress& progress);
+
+// What the counter on each weapon shows, or -1.
+std::array<int, kMostWeapons> counters(const Progress& progress);
 
 bool can_be(const Progress& progress, const HunterKind& hunter);
 

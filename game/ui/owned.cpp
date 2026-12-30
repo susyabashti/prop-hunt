@@ -49,6 +49,13 @@ std::vector<OwnedSkin> gloves_for(const Progress& progress) {
     return out;
 }
 
+std::array<int, kMostWeapons> counters(const Progress& progress) {
+    std::array<int, kMostWeapons> out;
+    out.fill(-1);
+    for (size_t w = 0; w < weapon_table().size(); ++w) out[w] = progress.counter_on(weapon_table()[w].id);
+    return out;
+}
+
 bool can_be(const Progress& progress, const HunterKind& hunter) { return hunter.for_all() || progress.met(hunter.id); }
 
 bool take_off_unowned(Profile& p, const Progress& progress, const std::vector<HunterKind>& hunters) {

@@ -460,7 +460,7 @@ void Interface::showcase(const Cutout& look, Rect room, float shade_y, float sha
 void Interface::live_weapon(int weapon, int finish, float wear, Rect room, float shade_y, float shade_width, float note_y) {
     Painter& p = ui_.paint;
     p.shadow({room.centre().x - shade_width * 0.5f, shade_y - 5000, shade_width, 30}, 15, {5000, 64, kInk.with(0.6f)});
-    on_bench_ = {.weapon = weapon, .finish = skin_choice(finish, wear), .turned = bench_.turned, .tilted = bench_.tilted, .light = bench_.light, .near = bench_.near, .screen = whole(), .room = room};
+    on_bench_ = {.weapon = weapon, .finish = skin_choice(finish, wear), .caught = progress.counter_on(weapon_table()[size_t(weapon)].id), .turned = bench_.turned, .tilted = bench_.tilted, .light = bench_.light, .near = bench_.near, .screen = whole(), .room = room};
     const Cutout still = finish < 0 ? Cutout(weapon_picture(weapon)) : weapon_look(weapon, finish);
     if (hunter_shown < 0.996f && still_pictures) p.picture(still.picture, fit(still, room), hunter_shown < 0 ? 1 : 1 - hunter_shown, 0, still.part);
     if (hunter_shown > 0.004f) p.picture(kHunterOnShow, whole(), hunter_shown);
@@ -471,7 +471,7 @@ void Interface::live_weapon(int weapon, int finish, float wear, Rect room, float
 void Interface::held_weapon(int weapon, int finish, float wear, Rect window) {
     Painter& p = ui_.paint;
     const Rect all = whole();
-    on_bench_ = {.weapon = weapon, .finish = skin_choice(finish, wear), .in_hands = true, .arms = profile.hunter, .gloves = glove_choice(profile.gloves, profile.glove_wear), .looks = looks_, .shows = bench_.shows, .light = bench_.light, .screen = all, .room = window};
+    on_bench_ = {.weapon = weapon, .finish = skin_choice(finish, wear), .caught = progress.counter_on(weapon_table()[size_t(weapon)].id), .in_hands = true, .arms = profile.hunter, .gloves = glove_choice(profile.gloves, profile.glove_wear), .looks = looks_, .shows = bench_.shows, .light = bench_.light, .screen = all, .room = window};
     p.box(window, {.radius = 28, .shadow = {18, 44, kInk.with(0.3f)}, .behind = ui_.solid ? 0.f : 3.f, .behind_colour = 1});
     if (hunter_shown > 0.004f)
         p.picture(kHunterOnShow, window, hunter_shown, 28, {(window.x - all.x) / all.w, (window.y - all.y) / all.h, (window.right() - all.x) / all.w, (window.bottom() - all.y) / all.h});

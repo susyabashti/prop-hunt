@@ -6,6 +6,7 @@
 #include <mutex>
 
 #include "assets/join.h"
+#include "play/catch_counter.h"
 #include "sim/weapons.h"
 
 namespace ph {
@@ -140,7 +141,7 @@ const char* weapon_id(int weapon) {
 
 }  // namespace
 
-std::shared_ptr<const Model> first_person_weapon(const std::string& content, int weapon, const SkinChoice& finish, const SkinChoice& gloves, std::string_view hunter, std::string& error) {
+std::shared_ptr<const Model> first_person_weapon(const std::string& content, int weapon, const SkinChoice& finish, const SkinChoice& gloves, std::string_view hunter, std::string& error, int caught) {
     const std::string folder = content + "/weapons/", id = weapon_id(weapon);
     error.clear();
     const auto looks = looks_in(folder, error);
@@ -158,6 +159,7 @@ std::shared_ptr<const Model> first_person_weapon(const std::string& content, int
     dress(*out, paint, id, plan);
     Model worn = *hands;
     settle(worn, "broad", looks->breadth(hunter));
+    if (caught >= 0 && !add_counter(*out, content, weapon, caught, error)) return nullptr;
     dress(worn, glove_paint, pair.gloves, pair);
     join(*out, worn);
     join(*out, *arms);
@@ -212,7 +214,7 @@ GuestLook look_of_hands(const std::string& content, const SkinChoice& gloves, st
 namespace {
 
 // A weapon without hands. `shapes` is the folder of its model, below content/weapons/.
-std::shared_ptr<const Model> alone(const std::string& content, int weapon, const SkinChoice& finish, const std::string& shapes, int size, std::string& error) {
+std::shared_ptr<const Model> alone(const std::string& content, int weapon, const SkinChoice& finish, const std::string& shapes, int size, std::string& error, int caught = -1) {
     const std::string folder = content + "/weapons/", id = weapon_id(weapon);
     error.clear();
     const auto looks = looks_in(folder, error);
@@ -226,6 +228,7 @@ std::shared_ptr<const Model> alone(const std::string& content, int weapon, const
     dress(*out, paint, id, plan);
     // The model for a player's own view waits in front of their eyes. This one stands at the origin.
     if (const int root = out->find_node("weapon"); root >= 0) out->nodes[size_t(root)].rest = {};
+    if (caught >= 0 && !add_counter(*out, content, weapon, caught, error)) return nullptr;
     return out;
 }
 
@@ -235,8 +238,8 @@ std::shared_ptr<const Model> carried_weapon(const std::string& content, int weap
     return alone(content, weapon, finish, "carried/", kCarried, error);
 }
 
-std::shared_ptr<const Model> weapon_on_show(const std::string& content, int weapon, const SkinChoice& finish, std::string& error) {
-    return alone(content, weapon, finish, "", kInHand, error);
+std::shared_ptr<const Model> weapon_on_show(const std::string& content, int weapon, const SkinChoice& finish, std::string& error, int caught) {
+    return alone(content, weapon, finish, "", kInHand, error, caught);
 }
 
 }  // namespace ph

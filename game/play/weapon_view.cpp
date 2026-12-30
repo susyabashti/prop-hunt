@@ -41,7 +41,7 @@ float3 seen_at(const CameraPose& camera, float3 p) {
 WeaponView::WeaponView(Scene& scene, const StandIns& shapes, const std::vector<std::shared_ptr<const Model>>& models) : shapes_(shapes) {
     size_t weapon = 0;
     for (const StandInWeapon& w : shapes.weapons) weapon = std::max(weapon, w.pieces.size());
-    slots_ = Slots(scene, int(weapon) + 5, PuppetKind::kInHand, false);
+    slots_ = Slots(scene, std::max(int(weapon) + 5, CatchCounter::kPieces), PuppetKind::kInHand, false);
     hands_.resize(weapon_table().size());
     models_.resize(hands_.size());
     uint32_t largest = 0;
@@ -53,6 +53,11 @@ WeaponView::WeaponView(Scene& scene, const StandIns& shapes, const std::vector<s
         hands_[i] = std::make_unique<Hands>(scene, models_[i], &room);
         hands_[i]->put_away(scene);
     }
+}
+
+bool WeaponView::load_counter(const std::string& content, Scene& scene, std::string& error) {
+    counter_ = std::make_unique<CatchCounter>();
+    return counter_->load(content, scene, error);
 }
 
 void WeaponView::expect(Scene& scene, const std::vector<uint8_t>& weapons) {
@@ -265,6 +270,9 @@ void WeaponView::carry(Scene& scene, Hands& hands, const Actor& me, const Camera
     }
 
     float4x4 at;
+    const int weapon = me.loadout.weapon[me.slot];
+    if (counter_) counter_->update(weapon, caught, seconds);
+    if (counter_ && caught >= 0 && hands.is_at(scene, counter_->part(weapon), at)) counter_->add_to(slots_, scene, inverse(seen_from(camera)) * at);
     if (hands.is_at(scene, "socket-muzzle", at)) muzzle_ = seen_at(camera, at.c[3].xyz());
     if (hands.is_at(scene, "socket-eject", at)) port_ = seen_at(camera, at.c[3].xyz());
 }

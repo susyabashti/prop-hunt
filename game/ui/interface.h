@@ -114,6 +114,7 @@ public:
     struct OnShow {
         int hunter = -1, weapon = -1;
         SkinChoice finish = {};
+        int caught = -1;                          // The number on the weapon's counter, or -1 without one.
         bool in_hands = false;                    // As the player sees it in a match. The next three are for that.
         std::string arms = {};                    // The id of the Hunter whose they are.
         SkinChoice gloves = {};

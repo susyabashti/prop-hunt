@@ -442,7 +442,18 @@ void every_part_of_a_prop_can_be_earned() {
         const int level = p.mastery_of(kHidingSkill).level;
         CHECK(p.owns(PropPart::kBurst, coins) == (level >= kHidingBurst) && p.owns(PropPart::kSmoke, dust) == (level >= kHidingSmoke), "hiding at level %d", level);
     }
-    CHECK(*mastery_gift(true, kHidingBurst) && *mastery_gift(true, kHidingSmoke) && !*mastery_gift(false, 5), "in words");
+    CHECK(*mastery_gift(true, kHidingBurst) && *mastery_gift(true, kHidingSmoke) && *mastery_gift(false, kCounter), "in words");
+
+    // A weapon gets its counter at a level of its own, and that shows every catch, also the earlier ones.
+    const std::string gun = weapon_table()[size_t(rifle())].id;
+    Progress q;
+    CHECK(q.counter_on(gun) == -1, "a counter for nothing");
+    int caught = 0;
+    for (int i = 0; i < 400 && q.mastery_of(gun).level < kCounter; ++i) {
+        CHECK(q.counter_on(gun) == -1, "a counter at level %d", q.mastery_of(gun).level);
+        q.add(d, 100), caught += 6;
+    }
+    CHECK(q.counter_on(gun) == caught && caught > 0, "it shows %d of %d", q.counter_on(gun), caught);
 }
 
 // --- The badge of the year ---

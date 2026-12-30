@@ -262,6 +262,11 @@ MasteryLevel Progress::mastery_of(std::string_view weapon) const {
     return mastery_at(at == mastery.end() ? 0 : at->second.xp);
 }
 
+int Progress::counter_on(std::string_view weapon) const {
+    if (everything) return mastery.contains(weapon) ? mastery.find(weapon)->second.catches : 0;
+    return mastery_of(weapon).level >= kCounter ? mastery.find(weapon)->second.catches : -1;
+}
+
 void Progress::pay_mastery(const std::string& what, int today) {
     Mastery& m = mastery[what];
     const auto give = [&](std::string_view weapon, const char* look) {

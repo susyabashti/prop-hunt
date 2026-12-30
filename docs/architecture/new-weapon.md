@@ -233,6 +233,9 @@ clips: hold, aim, fire, every reload, for a match and for the menus. Eight Hunte
 > **AK-47.** `rock` and `cock` in `HIGH`: the muzzle comes down while a magazine is rocked out, and the rifle is lower while its handle is pulled, so that the hand
 > does not hide the face. **Remington 870.** First person pushes shells in from behind the gun, where no arm of the same body reaches. From outside the hand comes from below.
 
+The brass counter for catches needs a place too: a line in `PLACES` in `art/weapons/counter/place.py`, on a flat part of the
+side that the player sees, clear of the hands and of everything that moves. `python place.py OUT <weapon>` draws it.
+
 ## 9. Check and merge
 
 ```sh

@@ -116,6 +116,7 @@ bool run_match(const std::vector<std::string>& args, int& code) {
         fprintf(stderr, "%s\n", error.c_str());
         return true;
     }
+    show->caught.fill(std::atoi(option(args, "--caught", "-1").c_str()));
     const double loading = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
     DrawOptions options;
     if (!draw_options(args, options)) {

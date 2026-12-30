@@ -79,5 +79,7 @@ struct LooseShape {
     uint32_t mesh = 0, material = 0;
 };
 bool load_loose_shapes(const std::vector<std::string>& files, Scene& scene, std::vector<LooseShape>& out, std::string& error);
+// The same for the parts of one model, each with its name.
+bool load_loose_parts(const std::string& file, Scene& scene, std::vector<std::pair<std::string, LooseShape>>& out, std::string& error);
 
 }  // namespace ph

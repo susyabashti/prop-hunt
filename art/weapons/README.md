@@ -30,6 +30,7 @@ six glove skins, the Hunters' arms, and four wear tiers.
 | `clear.py` | Keeps the left hand out of the weapon during a reload, and measures it |
 | `bundle.py` | Joins weapon, hands and clips into one file, to try in the game |
 | `export.py` | Writes everything the game loads to `content/weapons/` |
+| `counter/` | The brass counter for catches: `make.py` builds it, `place.py` lays it on every weapon |
 | `carried.py` | Makes the light shapes of weapons that other players hold, with the two parts that move |
 | `patterns.py` | Draws the finish artwork as vector art |
 | `plaza.py` | Renders the sunlit plaza used for reflections and the backdrop |

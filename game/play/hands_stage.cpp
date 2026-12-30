@@ -15,11 +15,11 @@ constexpr float kAll = 0.8f;                // Metres around it that cast shadow
 
 }  // namespace
 
-std::unique_ptr<HandsStage> HandsStage::load(const std::string& content, int weapon, const SkinChoice& finish, const SkinChoice& gloves, std::string_view hunter, std::string& error) {
+std::unique_ptr<HandsStage> HandsStage::load(const std::string& content, int weapon, const SkinChoice& finish, const SkinChoice& gloves, std::string_view hunter, std::string& error, int caught) {
     auto s = std::make_unique<HandsStage>();
     error.clear();
     s->surroundings_ = surroundings_from(content + "/ui/light/plaza-day.hdr", error);
-    const auto model = s->surroundings_ ? first_person_weapon(content, weapon, finish, gloves, hunter, error) : nullptr;
+    const auto model = s->surroundings_ ? first_person_weapon(content, weapon, finish, gloves, hunter, error, caught) : nullptr;
     if (!model) return nullptr;
     s->hands_ = std::make_unique<Hands>(s->scene_, add_model(s->scene_, model));
     s->reach_ = tan(radians(s->hands_->field_of_view()) / 2) * 9 / 16;

@@ -28,12 +28,12 @@ Progress sample_progress(std::string_view scene) {
     p.matches = 52;
     p.items = {{"ak-47", "sundown-fade", 0.2131f}, {"ak-47", "krakens-toll", 0.5124f}, {"ak-47", "plaza-tile", 0.0312f}, {"mp5", "ruby", 0.0942f}, {"mp5", "nautilus", 0.2874f}, {"mp5", "halftone-dusk", 0.1803f},
                {"mp5", "ruby", 0.4418f}, {"m4a1-s", "shard", 0.1312f}, {"glock-18", "halftone-dusk", 0.2904f}, {"karambit", "sea-opal", 0.5126f}, {"", "scarab-gloves", 0.0781f}};
-    const auto skill = [&](const char* id, int level, float part) {
+    const auto skill = [&](const char* id, int level, float part, int catches = 0) {
         Progress::Mastery& m = p.mastery[id];
         for (int l = 1; l < level; ++l) m.xp += mastery_to_next(l);
-        m.xp += int(part * float(mastery_to_next(level))), m.paid = level;
+        m.xp += int(part * float(mastery_to_next(level))), m.paid = level, m.catches = catches;
     };
-    skill("mp5", 6, 0.03f), skill("ak-47", 9, 0.76f), skill("m4a1-s", 3, 0.05f), skill("glock-18", 8, 0.4f), skill("karambit", 3, 0.46f), skill(std::string(kHidingSkill).c_str(), 9, 0.55f);
+    skill("mp5", 6, 0.03f, 19), skill("ak-47", 9, 0.76f, 48), skill("m4a1-s", 3, 0.05f, 7), skill("glock-18", 8, 0.4f, 16), skill("karambit", 3, 0.46f, 4), skill(std::string(kHidingSkill).c_str(), 9, 0.55f);
     p.badge_days[size_t(Badge::kGhost)] = p.badge_days[size_t(Badge::kCloseCall)] = kToday - 9;
     p.worn = {Badge::kGhost, Badge::kCloseCall, kNoBadge};
     p.catches = 94, p.decoys = 27;

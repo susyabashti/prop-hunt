@@ -43,7 +43,7 @@ MasteryLevel mastery_at(int xp) {
 const char* mastery_gift(bool hiding, int level) {
     if (hiding && (level == kHidingBurst || level == kHidingSmoke)) return level == kHidingBurst ? "gold coins out of your decoys" : "gold dust for a new disguise";
     if (hiding) return level == 10 ? "Alley Tag for one of your weapons" : level == 20 ? "Alley Tag for every weapon" : "";
-    return level == 10 ? "your pick of three skins for it" : level == 15 ? "Maestro, Factory New" : level == 20 ? "Night Watch, Factory New" : "";
+    return level == kCounter ? "a counter on it for every catch" : level == 10 ? "your pick of three skins for it" : level == 15 ? "Maestro, Factory New" : level == 20 ? "Night Watch, Factory New" : "";
 }
 
 }  // namespace ph

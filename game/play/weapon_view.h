@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "play/armory.h"
+#include "play/catch_counter.h"
 #include "play/hands.h"
 #include "play/magazines.h"
 #include "play/sprints.h"
@@ -21,6 +22,9 @@ public:
     // may be missing.
     WeaponView(Scene& scene, const StandIns& shapes, const std::vector<std::shared_ptr<const Model>>& models = {});
 
+    // The counter for `caught`. Call before the renderer is made from the scene.
+    bool load_counter(const std::string& content, Scene& scene, std::string& error);
+
     // Only the weapons you may hold soon keep their pictures in full.
     void expect(Scene& scene, const std::vector<uint8_t>& weapons);
     // Puts another finish on one of them. The old one stays on screen until the renderer has the new one.
@@ -33,6 +37,8 @@ public:
     float nods = 1;
     // The water carries you, and your eyes are under it as well, so that the weapon is of no use.
     bool afloat = false, under = false;
+    // How many Props you caught with the weapon in your hands, for the counter on it. Less than 0 for a weapon without one.
+    int caught = -1;
     // Hides the arms and gloves, because a guest's are there.
     bool bare = false;
     // The hands with the weapon that is on show, or null.
@@ -74,6 +80,7 @@ private:
     std::vector<std::unique_ptr<Hands>> hands_;  // One for each weapon. Null for a stand-in.
     std::vector<uint32_t> models_;               // Theirs, in Scene::models.
     Hands* in_use_ = nullptr;
+    std::unique_ptr<CatchCounter> counter_;
 
     Sprints sprints_;
     bool holding_ = false, begins_ = false;

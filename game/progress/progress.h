@@ -137,6 +137,8 @@ public:
     bool met(std::string_view id) const;
 
     MasteryLevel mastery_of(std::string_view weapon) const;
+    // What the counter on this weapon shows, or -1 for one that has none yet.
+    int counter_on(std::string_view weapon) const;
     bool has(Badge b) const { return b < Badge::kCount && badge_days[size_t(b)] > 0; }
     int count_for(Badge b) const { return b == Badge::kBounty ? catches : b == Badge::kFox ? decoys : has(b); }
     // Puts it beside the player's name, or takes it away. With three there already, the oldest of them goes.

@@ -370,6 +370,16 @@ bool load_loose_shapes(const std::vector<std::string>& files, Scene& scene, std:
     return true;
 }
 
+bool load_loose_parts(const std::string& file, Scene& scene, std::vector<std::pair<std::string, LooseShape>>& out, std::string& error) {
+    std::vector<std::shared_ptr<Model>> models;
+    if (!load_all({file}, models, error)) return false;
+    const SceneModel placed = scene.models[add_model(scene, models[0])];
+    SharedMeshes meshes(scene, placed);
+    for (const ModelPart& part : models[0]->parts) out.push_back({part.name, {meshes.of(part), meshes.material_of(part)}});
+    models[0]->forget_triangles();
+    return true;
+}
+
 bool ThingsOnShow::load(const std::vector<std::string>& files, const std::vector<int>& which, Scene& scene, std::string& error) {
     things_.clear();
     if (which.empty()) return true;

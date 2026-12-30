@@ -103,12 +103,16 @@ doubled week. Those of pistols and melee weapons count three times, because they
 
 | Level | A weapon brings | Hiding brings |
 | ---: | :--- | :--- |
-| 5 | | Gold coins out of your decoys |
+| 5 | A brass counter on it | Gold coins out of your decoys |
 | 10 | A barrel with three skins for it | Alley Tag for one of the weapons carried |
 | 15 | Maestro, Factory New | Gold dust for a new disguise |
 | 20 | Night Watch, Factory New | Alley Tag for every weapon |
 
 These three finishes are in no barrel, so they show what somebody has done.
+
+The counter shows every catch with that weapon, also the earlier ones, and goes up during a match. Only its owner sees it: in
+their hands, in the Loadout, and in a replay of their own catch. The code is `game/play/catch_counter`, the shape
+`art/weapons/counter/make.py`, and `place.py` beside it lays it on the side of each weapon. A new weapon needs a line there.
 
 ## Rewards for Props
 

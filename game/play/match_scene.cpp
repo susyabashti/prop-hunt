@@ -214,6 +214,7 @@ std::unique_ptr<MatchScene> MatchScene::create(const std::string& content, MapId
         return weapon_paint(content, weapon, finish, SeenFrom::kCarried, why);
     });
     s->weapon_ = std::make_unique<WeaponView>(scene, *s->shapes_, in_hand);
+    if (you && !s->weapon_->load_counter(content, scene, error)) return nullptr;
     if (you) s->weapon_->expect(scene, {you->loadout.weapon, you->loadout.weapon + kWeaponSlots});
     if (you && !gripping.get()) return error = no_hands, nullptr;
     if (you) s->guest_ = std::make_unique<GuestHands>(scene, hands, content);
@@ -304,6 +305,10 @@ void MatchScene::update(Scene& scene, const Session& session, float seconds, con
     weapon_->afloat = Swim().carries(session.solids().water_above(me.motion.position), kHunterEye + 0.15f, Swim().hunter, me.motion.grounded, me.motion.velocity.y);
     weapon_->under = session.solids().water_above(view.at) > 0;
     weapon_->bare = session.replaying() && guest_ && guest_->ready();
+    if (counted_ != caught) counted_ = caught, since_ = {};
+    const size_t held = me.loadout.weapon[me.slot];
+    const bool mine = !session.replay() || session.replay()->hunter == session.my_number();
+    weapon_->caught = mine && caught[held] >= 0 ? caught[held] + since_[held] : -1;
     weapon_->update(scene, view.first_person && me.alive ? &me : nullptr, camera_, seconds, session.frenzy(), hud.hunter.waiting_to_start && me.team == Team::kHunters, session.own_number());
     if (weapon_->bare && weapon_->in_use()) guest_->hold(scene, weapon_->in_use()->puppet());
     else if (guest_) guest_->put_away(scene);
@@ -609,8 +614,12 @@ void MatchScene::act_out(const Session& session) {
                 effects_->impact(at, facing, e.material, e.detail, still);
                 break;
             }
+            case What::kStageBegan:
+                if (Stage(e.detail) == Stage::kHiding) since_ = {};
+                break;
             case What::kPropPopped:
             case What::kDecoyPopped: {
+                if (e.what == What::kPropPopped && e.other == session.my_number() && !session.replaying()) ++since_[session.me().loadout.weapon[session.me().slot]];
                 if (e.detail < 0 || size_t(e.detail) >= form_table().size()) break;
                 const float floor = floor_below(session, e.at);
                 clutter_->burst(e.at, 1.2f, 2.5f);

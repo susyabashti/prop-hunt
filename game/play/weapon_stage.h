@@ -17,7 +17,7 @@ public:
     WeaponStage() : OnStage(false) {}
     // Reads a weapon and works out its finish. Call it on a loading thread. Null when something is missing or broken,
     // and `error` says what.
-    static std::unique_ptr<WeaponStage> load(const std::string& content, int weapon, const SkinChoice& finish, std::string& error);
+    static std::unique_ptr<WeaponStage> load(const std::string& content, int weapon, const SkinChoice& finish, std::string& error, int caught = -1);
 
     // Brings the scene in step with this view. The result is only good until the next call.
     GpuStage show(const WeaponStageView& view);

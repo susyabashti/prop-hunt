@@ -19,6 +19,7 @@
 #include "render/display.h"
 #include "scene/greybox.h"
 #include "sim/player.h"
+#include "ui/owned.h"
 
 using namespace ph;
 
@@ -663,6 +664,7 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     } else if (session) {
         const Settings& settings = _interface->interface().settings;
         world->show->field_of_view = settings.field_of_view;
+        world->show->caught = counters(_interface->interface().progress);
         world->show->reduce_motion = settings.reduce_motion;
         world->show->shake = settings.reduce_motion ? 0 : settings.camera_shake;
         world->show->soften_flashes = settings.soften_flashes;
