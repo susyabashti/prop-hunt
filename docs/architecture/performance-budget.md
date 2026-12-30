@@ -109,8 +109,8 @@ Memory on the GPU is 675 to 886 MB. The [older measurement](measurements/2026-12
 | Frozen Layover, as a Prop | 5.2 ms | 8.3 ms |
 | Frozen Layover, as a Hunter | 4.2 ms | 6.8 ms |
 
-All seven maps as a Prop, and the village, the baths and Frozen Layover as a Hunter, were measured on 30 December, after
-the maps' solid shapes had changed. The players in the measured match walk other ways since then, so a number can
+All these maps as a Prop, and the village, the baths and Frozen Layover as a Hunter, were measured on 30 December, after
+the maps' solid shapes had changed. The Coral Lido is newer and not measured yet. The players in the measured match walk other ways since then, so a number can
 change although drawing takes as long as before. The other rows for a Hunter are from the days before.
 
 - **See-through things are the slowest moments of a Prop.** When you look around, whatever comes between the camera and

@@ -82,7 +82,15 @@ VIEWS = {  # Eye, what it looks at, both in the map's own metres, and the lens i
         "hold bar": ((-1.6, .1, 5.6), (1.0, -.7, 10.4), 16), "luggage": ((.6, .1, .2), (-.6, -.7, -8.4), 18), "tunnel": ((-2.0, -1.2, 14.3), (-12.0, -1.8, 14.3), 20), "station cellar": ((-14.2, -1.2, 13.6), (-22.0, -2.0, 14.6), 18),
         "station room": ((-14.6, 1.82, 13.6), (-23.0, 1.2, 10.6), 18), "back room": ((-14.8, 1.82, 14.9), (-22.6, 1.4, 17.0), 18), "loft": ((-15.0, 5.0, 16.2), (-21.0, 4.4, 10.0), 18), "deck": ((-13.4, 5.0, 8.6), (-2.0, 2.2, 3.6), 20),
         "west wing": ((-16.6, 5.0, 6.4), (-3.0, 1.8, 3.6), 20), "broken wing": ((16.0, -2.4, 1.6), (4.0, 1.4, 5.0), 20), "north bank": ((13.0, 2.4, -9.6), (1.0, 1.8, -6.0), 20), "tail": ((-7.8, 2.0, 19.6), (.6, 3.2, 14.0), 20), "engine": ((-4.4, 1.62, -1.6), (-6.0, 1.0, 2.4), 28),
-        "shelter from outside": ((20.8, 2.0, 9.4), (18.6, 1.3, 14.0), 20), "out of the passage": ((-3.6, 2.4, -9.2), (-7.0, 1.2, -13.4), 20), "gorge east": ((12.0, -2.5, 1.0), (3.0, -.4, 3.4), 20), "under the plane": ((.2, -2.6, -3.0), (2.6, -1.0, 5.0), 18), "gorge west": ((-3.6, -2.4, -3.4), (2.4, -1.0, -10.4), 18), "behind the waterfall": ((17.6, -2.6, 3.6), (22.0, -2.8, 3.8), 20)}}
+        "shelter from outside": ((20.8, 2.0, 9.4), (18.6, 1.3, 14.0), 20), "out of the passage": ((-3.6, 2.4, -9.2), (-7.0, 1.2, -13.4), 20), "gorge east": ((12.0, -2.5, 1.0), (3.0, -.4, 3.4), 20), "under the plane": ((.2, -2.6, -3.0), (2.6, -1.0, 5.0), 18), "gorge west": ((-3.6, -2.4, -3.4), (2.4, -1.0, -10.4), 18), "behind the waterfall": ((17.6, -2.6, 3.6), (22.0, -2.8, 3.8), 20)},
+    "lido": {
+        "pool": ((-10.6, 2.6, 8.8), (2.4, .6, -6.0), 18), "from the tower": ((0, 5.05, -5.4), (.4, -2.6, 2.6), 17), "deep end": ((7.6, -1.4, 1.2), (-3.4, -2.2, -5.6), 18), "mint side": ((-4.6, 1.7, 8.0), (-13.0, 1.7, -7.0), 20), "coral side": ((4.6, 1.7, 8.2), (13.0, 2.3, -6.0), 20),
+        "beach": ((-16.4, 1.75, 16.0), (8.0, .8, 11.0), 20), "jetty": ((.6, 1.9, 21.2), (-2.0, 2.4, 0), 20), "lookout": ((4.2, 1.7, 10.2), (13.0, 1.4, 17.0), 20), "sea": ((10.4, 3.5, 13.0), (-4.0, 0, 26.0), 18),
+        "hall": ((2.0, 1.7, -10.6), (-1.6, 1.3, -16.6), 18), "showers": ((-4.8, 1.7, -10.7), (-10.4, 1.1, -16.4), 18), "lockers": ((11.4, 1.7, -10.7), (5.4, 1.1, -16.2), 18), "cabins": ((-15.0, 1.7, 8.0), (-17.8, 1.2, -6.0), 18),
+        "cafe": ((14.2, 1.7, -6.4), (18.2, 1.1, 1.0), 18), "parlour": ((14.2, 1.7, 7.4), (19.2, 1.2, 3.4), 18), "lounge": ((3.4, 5.1, -10.7), (-2.4, 4.3, -16.4), 18), "ballroom": ((14.2, 5.1, 1.2), (18.8, 4.6, -6.6), 18),
+        "pumps": ((-4.8, -1.35, -8.7), (3.0, -2.0, -15.4), 18), "laundry": ((-14.9, -1.35, 3.4), (-19.4, -2.1, -4.8), 18), "ice cellar": ((18.9, -1.35, -5.4), (14.8, -2.1, 2.4), 18), "pipes": ((5.9, -1.35, -11.3), (17.0, -1.7, -11.6), 20),
+        "west deck": ((-14.6, 5.1, 8.4), (-18.6, 4.4, -6.0), 20), "tea terrace": ((19.2, 5.1, 7.4), (-2.0, 2.0, -2.0), 20), "balcony": ((12.6, 5.1, 3.6), (4.0, 4.4, -12.0), 20), "roofs": ((-15.0, 5.1, -10.6), (2.0, 5.6, -13.0), 20), "garden": ((12.8, 1.7, -8.2), (18.0, 1.8, -16.0), 20), "towel yard": ((-12.8, 1.7, -8.8), (-19.0, 1.3, -15.6), 20),
+        "above": ((22, 32, 36), (0, 0, 1), 30)}}
 DIM = {"village": {"taproom": 2.3, "cellar": 2.4, "loft": 1.4, "wash": 1.8, "bakehouse": 2.6, "potter": .5},  # How much longer the picture is lit, where it is dark.
        "workshop": {"hall": 1.8, "clock": 1.8, "castle": 1.8, "pit": 2, "roof": 1.6, "slide": 1.8, "gallery": 1.8, "window": 1, "kites": 2, "theatre": 2, "clockroom": 2.4, "beds": 2, "inventor": 2, "trains": 2,
                     "paint": 2.2, "sewing": 2.2, "brushes": 2.4, "behind": 2.6, "office": 2.4, "library": 2.4, "shop": 2.2, "engine": 2.8, "store": 2.8, "boiler": 2.6, "packing": 2.8},
@@ -92,7 +100,8 @@ DIM = {"village": {"taproom": 2.3, "cellar": 2.4, "loft": 1.4, "wash": 1.8, "bak
                    "under the sink": 1.2, "pans": 1.2, "behind": 1.4, "hollow wall": 1.4, "nest": 1.2, "back stairs": 1.4, "larder": 1.0, "middle shelf": 1.0, "top shelf": 1.0, "table": 0.4, "long shelf": 0.4, "table front": 0.4, "calendar": 0.2, "board": 0.2, "tunnel": 0.4, "slippers": 0.4},
        "gulch": {"saloon": 2.0, "bank": 2.0, "sheriff": 2.0, "in the mine": 2.8, "tunnel": 2.8, "saloon cellar": 2.6, "hotel room": 1.8, "general store": 2.0, "barn": 1.8, "barber": 1.8, "undertaker": 2.0, "grocer": 2.0, "assay": 2.0, "dark house": 2.4, "lobby": 2.0, "loft": 2.0, "stable loft": 2.0, "in the stable": 1.8, "upstairs": 1.8},
        "baths": {"warm pool": 1.4, "blue showers": 1.8, "red showers": 1.8, "club room": 2.0, "boats": 2.0, "sauna": 2.0, "tickets": 2.0, "passage": 2.0, "kiosk": 2.0, "boilers": 2.4, "portholes": 2.0, "corridor": 2.4, "laundry": 2.4, "trophies": 1.8, "office": 1.8},
-       "layover": {"ice cave": .8, "passage": 2.0, "grotto": 2.2, "shelter": 1.0, "cabin": 1.6, "torn side": 1.0, "cockpit": 1.4, "lounge": 1.8, "galley": 1.8, "hold bar": 2.4, "luggage": 2.0, "tunnel": 1.6, "station cellar": 2.2, "station room": 2.0, "back room": 2.0, "loft": 1.8}}
+       "layover": {"ice cave": .8, "passage": 2.0, "grotto": 2.2, "shelter": 1.0, "cabin": 1.6, "torn side": 1.0, "cockpit": 1.4, "lounge": 1.8, "galley": 1.8, "hold bar": 2.4, "luggage": 2.0, "tunnel": 1.6, "station cellar": 2.2, "station room": 2.0, "back room": 2.0, "loft": 1.8},
+       "lido": {"pool": 0, "hall": 1.6, "showers": 1.8, "lockers": 1.8, "cabins": 1.8, "cafe": 1.7, "parlour": 1.7, "lounge": 1.4, "ballroom": 1.7, "pumps": 2.4, "laundry": 2.4, "ice cellar": 2.2, "pipes": 2.4}}
 
 SKIES = {"gulch": ([(0, "#ffc79a", 1.25), (.9, "#4668b0", 1), (.07, "#fbb39a", 1.15), (.18, "#e79aa8", 1.05), (.42, "#8f8fcb", 1)], "#ffc9c0")}  # The old town stood under a pink evening.
 
@@ -111,6 +120,19 @@ def from_the_front(m):
     t.links.new(surface, mix.inputs[1])
     t.links.new(clear.outputs[0], mix.inputs[2])
     t.links.new(mix.outputs[0], out.inputs["Surface"])
+
+
+def water(s, w):
+    lo, hi = (w["lo"], w["hi"]) if isinstance(w, dict) else w[:2]
+    me = bpy.data.meshes.new("water")
+    y = hi[1]
+    me.from_pydata([turned(p) for p in ((lo[0], y, lo[2]), (lo[0], y, hi[2]), (hi[0], y, hi[2]), (hi[0], y, lo[2]))], [], [(0, 1, 2, 3)])
+    m = bpy.data.materials.new("water")
+    m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value, b.inputs["Roughness"].default_value, b.inputs["Alpha"].default_value = (.05, .42, .50, 1), .06, .55
+    me.materials.append(m)
+    s.collection.objects.link(bpy.data.objects.new("water", me))
 
 
 def main(name, model, out, wanted):
@@ -145,6 +167,8 @@ def main(name, model, out, wanted):
         ob.location = turned(l["at"])
         ob.visible_shadow = True
         s.collection.objects.link(ob)
+    for w in layout.waters:  # The game draws the water that one can swim in. This only stands in for it.
+        water(s, w)
     for o in bpy.data.objects:  # Lamp glass must not hold its own light in.
         if o.type == "MESH" and any(m and m.name.split(".")[0] in ("glow", "flame", "ember", "clear") for m in o.data.materials):
             o.visible_shadow = False
