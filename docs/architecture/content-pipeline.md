@@ -264,6 +264,10 @@ or changed ones after that. On disk each is packed once more with LZFSE, which l
 unpacked while it loads. A file opened with `--hunter` or `--hands` from outside `content/` skips this, so it
 takes four times the memory.
 
+The originals stay in the repo's models and are 446 MB of them. `tools/players_copy.py` makes the copy of the app for
+players, where 80 bytes stand in for each: what its compressed copy and the map's light are named after. The game reads
+both kinds.
+
 Paint no lighting into base colour. Keep it between about 0.04 and 0.85 so bounced light behaves.
 
 ### Painted surfaces

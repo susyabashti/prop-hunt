@@ -11,6 +11,18 @@
 
 namespace ph {
 
+// What a players' copy of the game has inside its models in place of each original picture, because nothing would read
+// that. It says how to find the compressed copy, and the light that was worked out with the picture.
+// tools/players_copy.py writes it.
+struct PictureStandIn {
+    char mark[16];
+    uint8_t names[2][16];  // What the compressed copy is named after, if the picture holds measurements, and colours.
+    uint8_t whole[32];     // The SHA-256 of the original.
+};
+static_assert(sizeof(PictureStandIn) == 80);
+// False if this is a real picture.
+bool read_stand_in(const SharedBytes& file, PictureStandIn& out);
+
 // Reads pictures into memory for the GPU. Can be used from many threads at once.
 class PictureLoader {
 public:

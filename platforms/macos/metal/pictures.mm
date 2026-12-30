@@ -39,7 +39,13 @@ constexpr uint32_t kMostLevels = 15;
 NSUInteger blocks(NSUInteger pixels) { return (pixels + kBlock - 1) / kBlock; }
 NSUInteger bytes_of(NSUInteger width, NSUInteger height) { return blocks(width) * blocks(height) * kBlockBytes; }
 
-// Named after what is in the original, so a changed picture never finds an old copy.
+NSURL* named(NSURL* folder, const uint8_t (&digest)[16]) {
+    NSMutableString* name = [NSMutableString string];
+    for (uint8_t d : digest) [name appendFormat:@"%02x", d];
+    return [folder URLByAppendingPathComponent:[name stringByAppendingString:@".astc4x4.lzfse"]];
+}
+
+// Named after what is in the original, so a changed picture never finds an old copy. tools/players_copy.py does the same.
 NSURL* packed_name(NSURL* folder, uint32_t colour, const void* data, size_t size) {
     CC_SHA256_CTX hash;
     CC_SHA256_Init(&hash);
@@ -48,11 +54,14 @@ NSURL* packed_name(NSURL* folder, uint32_t colour, const void* data, size_t size
     CC_SHA256_Update(&hash, data, CC_LONG(size));
     uint8_t digest[CC_SHA256_DIGEST_LENGTH];
     CC_SHA256_Final(digest, &hash);
-    NSMutableString* name = [NSMutableString string];
-    for (int i = 0; i < 16; ++i) [name appendFormat:@"%02x", digest[i]];
-    return [folder URLByAppendingPathComponent:[name stringByAppendingString:@".astc4x4.lzfse"]];
+    uint8_t start_of_it[16];
+    memcpy(start_of_it, digest, sizeof start_of_it);
+    return named(folder, start_of_it);
 }
-NSURL* packed_file(NSURL* folder, const ImageFile& image) { return packed_name(folder, image.colour, image.file.data(), image.file.size()); }
+NSURL* packed_file(NSURL* folder, const ImageFile& image) {
+    PictureStandIn s;
+    return read_stand_in(image.file, s) ? named(folder, s.names[image.colour]) : packed_name(folder, image.colour, image.file.data(), image.file.size());
+}
 
 bool sensible(const Header& h, uint32_t mark) {
     return h.mark == mark && h.width - 1 < 16384 && h.height - 1 < 16384 && h.levels - 1 < kMostLevels && std::max(h.width, h.height) >> (h.levels - 1);
@@ -149,6 +158,13 @@ id<MTLTexture> unpack_original(MTKTextureLoader* loader, const ImageFile& image,
 }
 
 }  // namespace
+
+bool read_stand_in(const SharedBytes& file, PictureStandIn& out) {
+    constexpr char mark[sizeof out.mark + 1] = "PropHuntStandIn1";
+    if (file.size() != sizeof out || memcmp(file.data(), mark, sizeof out.mark)) return false;
+    memcpy(&out, file.data(), sizeof out);
+    return true;
+}
 
 PictureLoader::PictureLoader(id<MTLDevice> device, NSURL* packed) : device_(device), packed_(packed), originals_([[MTKTextureLoader alloc] initWithDevice:device]) {}
 
