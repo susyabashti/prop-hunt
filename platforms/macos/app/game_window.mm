@@ -215,7 +215,8 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
 }
 
 - (void)applicationWillFinishLaunching:(NSNotification*)note {
-    NSApp.activationPolicy = NSApplicationActivationPolicyRegular;
+    const bool test = _testSeconds > 0 || _inputTest || _playTest;
+    NSApp.activationPolicy = test ? NSApplicationActivationPolicyAccessory : NSApplicationActivationPolicyRegular;  // A test has a window, but no place in the Dock.
     [self buildMenus];
 }
 
@@ -243,7 +244,8 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     [_window makeFirstResponder:_view];
     _view.leavesCursorAlone = _inputTest || _playTest;
     if (_testSeconds > 0 || _inputTest || _playTest) {
-        [_window orderFrontRegardless];  // Visible, but without taking the keyboard from anyone.
+        // Without taking the keyboard from anyone. Only the test of the display has to be in sight, the others go behind what is open.
+        _testSeconds > 0 ? [_window orderFrontRegardless] : [_window orderBack:nil];
     } else {
         _window.frameAutosaveName = @"Game";
         [_window makeKeyAndOrderFront:nil];

@@ -8,6 +8,9 @@
 int main(int argc, const char** argv) {
     @autoreleasepool {
         std::vector<std::string> args(argv + 1, argv + argc);
+        // Tests, pictures and the steps of a build stay out of the Dock. The Mac reads this as soon as the app first asks it for
+        // anything, and NSApplication's activationPolicy comes too late: the icon jumps in and out again. A window changes it back.
+        if (!args.empty()) [(NSMutableDictionary*)NSBundle.mainBundle.infoDictionary setObject:@YES forKey:@"LSBackgroundOnly"];
         int code = 0;
         if (ph::run_offscreen(args, code) || ph::run_match(args, code) || ph::run_effects(args, code)) return code;
         NSApplication* app = NSApplication.sharedApplication;

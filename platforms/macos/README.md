@@ -26,7 +26,8 @@ What they mean is in `game/render/detail.h`, `display.h` and `motion.h`, so othe
 
 ## Command-line modes
 
-The program is inside the app at `Contents/MacOS/A Fistful of Props`.
+The program is inside the app at `Contents/MacOS/A Fistful of Props`. Whatever needs no window stays out of the Dock.
+The tests that need one open it behind what is on the screen, and only `--display-test` in front.
 
 | Option | What it does |
 | :--- | :--- |
