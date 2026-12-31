@@ -131,8 +131,6 @@ Smoke::Cloud::Cloud(const SmokeBurst& b, const Solid& solid, uint32_t seed) : go
         for (size_t i = first; i < first + count; ++i) blocked_[i] = 6 - (open_[i - 1] + open_[i + 1] + open_[i - row] + open_[i + row] + open_[i - layer] + open_[i + layer]);
     });
     before_ = now_;
-    // The first moment shows the burst already on its way.
-    step();
 }
 
 void Smoke::Cloud::touch(const Touch& t) {
@@ -406,6 +404,7 @@ void Smoke::burst(const SmokeBurst& b, const Solid& solid) {
         clouds_.erase(clouds_.begin());
     }
     clouds_.push_back(std::make_shared<Cloud>(b, solid, seed_++));
+    // The first moment shows the burst already on its way.
     helpers_->ask_for_step(clouds_.back());
 }
 

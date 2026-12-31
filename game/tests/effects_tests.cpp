@@ -133,16 +133,20 @@ void sprites_come_in_layers() {
     }
     CHECK(l.from.x > 300 && l.to.x < 1300 && l.from.x < 800 && l.to.x > 800 && l.from.y < 450 && l.to.y > 600, "the smoke is from %g %g to %g %g", l.from.x, l.from.y, l.to.x, l.to.y);
     // The nearer the smoke, the smaller its picture. And that does not go back and forth.
+    const GpuFrame large = make_frame(scene, scene.daylight.look(), camera, 3456, 2234, 0, 0, nullptr);
     int before = 0;
     for (const float away : {3.f, 1.5f, 1.f, 0.6f}) {
         for (size_t i = 3; i < 9; ++i) all[i].at_size.z = 4 - away - float(i) * 0.01f;
-        l = arrange_sprites(all, frame, l, 0.3f, out.data(), kMostSprites);
+        l = arrange_sprites(all, large, l, 0.3f, out.data(), kMostSprites);
         CHECK(l.step >= before, "a step of %d after %d", l.step, before);
         before = l.step;
-        const SpriteLayers again = arrange_sprites(all, frame, l, 0.3f, out.data(), kMostSprites);
+        const SpriteLayers again = arrange_sprites(all, large, l, 0.3f, out.data(), kMostSprites);
         CHECK(again.step == l.step, "a step of %d and then %d", l.step, again.step);
     }
     CHECK(before >= 4, "smoke right in front has a step of %d", before);
+    // A small window has fewer points anyway, so its smoke stays finer.
+    l = arrange_sprites(all, frame, {}, 0.3f, out.data(), kMostSprites);
+    CHECK(l.step < before, "a small window has a step of %d, a large one %d", l.step, before);
     l = arrange_sprites({}, frame, l, 0.3f, out.data(), kMostSprites);
     CHECK(l.flat + l.smoke + l.sharp == 0, "something is left");
 
@@ -411,8 +415,8 @@ void clouds_come_in_order() {
     for (int i = l.smoke; i < l.smoke + l.sharp; ++i) CHECK(out[size_t(i)].at_size.z < -1 ? out[size_t(i)].glow.w < 0.05f : out[size_t(i)].glow.w > 0.95f, "a sparkle at %g shows %g", out[size_t(i)].at_size.z, out[size_t(i)].glow.w);
     // From inside, it is all around.
     camera.position = {0, 1.6f, 0.1f};
-    const SpriteLayers inside = arrange_sprites({}, make_frame(s.scene, s.scene.daylight.look(), camera, 1600, 900, 0, 0, nullptr), {}, 0.3f, out.data(), kMostSprites, s.scene.clouds);
-    CHECK(inside.smoke == 1 && inside.from.x == 0 && inside.to.y == 900 && inside.step > 2, "inside a cloud: %d, from %g to %g, with a step of %d", inside.smoke, inside.from.x, inside.to.y, inside.step);
+    const SpriteLayers inside = arrange_sprites({}, make_frame(s.scene, s.scene.daylight.look(), camera, 3456, 2234, 0, 0, nullptr), {}, 0.3f, out.data(), kMostSprites, s.scene.clouds);
+    CHECK(inside.smoke == 1 && inside.from.x == 0 && inside.to.y == 2234 && inside.step > 2, "inside a cloud: %d, from %g to %g, with a step of %d", inside.smoke, inside.from.x, inside.to.y, inside.step);
 }
 
 void small_puffs_are_soft() {

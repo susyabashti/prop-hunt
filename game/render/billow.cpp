@@ -200,7 +200,6 @@ float hidden_by(const GpuSprite* smoke, const OnScreen* places, int count, const
 
 SpriteLayers arrange_sprites(const std::vector<GpuSprite>& sprites, const GpuFrame& f, const SpriteLayers& last, float most_work, GpuSprite* out, int most,
                              const std::vector<std::shared_ptr<const SmokeCloud>>& clouds) {
-    constexpr float kCloudWork = 5;  // One look through a cloud costs about as much as this many puffs.
     std::array<GpuSprite, size_t(kMostSprites)> all;
     std::array<OnScreen, size_t(kMostSprites)> places;  // Of the smoke, in the order it is drawn in.
     const int count = order_sprites(sprites, f, all.data(), std::min(most, kMostSprites) - PH_MAX_CLOUDS);
@@ -250,7 +249,9 @@ SpriteLayers arrange_sprites(const std::vector<GpuSprite>& sprites, const GpuFra
         wholes[at] = w;
     }
     const auto add_clouds = [&](float nearer_than) {
-        for (; next < whole && wholes[next].place.away < nearer_than; ++next) add_smoke(wholes[next].sprite, wholes[next].place, wholes[next].part, kCloudWork);
+        // One look through a cloud costs about as much as this many puffs, and more once it is so thin that it never ends
+        // inside.
+        for (; next < whole && wholes[next].place.away < nearer_than; ++next) add_smoke(wholes[next].sprite, wholes[next].place, wholes[next].part, 8 + 8 * wholes[next].sprite.look.y);
     };
     for (int i = count - 1; i >= 0; --i) {
         const GpuSprite& s = all[size_t(i)];
@@ -265,6 +266,8 @@ SpriteLayers arrange_sprites(const std::vector<GpuSprite>& sprites, const GpuFra
         const GpuSprite& s = all[size_t(i)];
         if (int(s.look.x) == PH_SPRITE_SHOCK) add_smoke(s, on_screen(s, f), part_of_flat(s, f), 0.5f);
     }
+    // A smaller screen has room for a finer picture, because what counts is how many points there are in all.
+    most_work *= max(1.f, 3456.f * 2234.f / screen);
     for (const int step : {2, 3, 4, 6, 8}) {
         layers.step = step;
         // Goes back to a sharper picture only when that is well within the limit.
