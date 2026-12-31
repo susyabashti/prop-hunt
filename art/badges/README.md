@@ -12,6 +12,7 @@ rounds, and the badge of the year with five kinds of stones.
 | `earned.py` | The twelve for great rounds. Some hold a weapon from `content/weapons` |
 | `year.py` | The badge of the year |
 | `gifts.py` | The things that can fly out of a decoy, from `content/clutter`, and the barrel that tries them out |
+| `rays.py` | The light that turns behind a new level. Run by itself, it needs only numpy and pillow |
 | `barrel.png` | The barrel from the [logo](../logo/), for the rewards screens |
 
 ```sh

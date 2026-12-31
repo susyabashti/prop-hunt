@@ -30,7 +30,7 @@ in it (`game/play/menu_scene.h`).
 `level-badges.webp` has the badges of the forty levels, eight in a row, `level-1.webp` to `level-40.webp` the same ones large, for the moment a level is reached, and `barrel.webp` the barrel that skins come out of.
 `earned-badges.webp` has the twelve for great rounds, `weapon-badges.webp` the twenty for the levels of the weapons, and
 `year-badges-2027.webp` the badge of that year, once for each kind of stone.
-`prop-gifts.webp` has the things that can fly out of a decoy, and the barrel that tries them out. [`art/badges`](../../../art/badges/) makes them all.
+`prop-gifts.webp` has the things that can fly out of a decoy, and the barrel that tries them out. `rays.webp` is the light behind a new level. [`art/badges`](../../../art/badges/) makes them all.
 
 `logo.webp` is the logo on the main menu. `python make.py` in [`art/logo`](../../../art/logo/) makes it.
 
