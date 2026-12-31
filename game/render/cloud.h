@@ -12,6 +12,7 @@
 
 #define PH_MAX_CLOUDS 6
 #define PH_CLOUD_NOISE 64  // Points along each side of the noise. It repeats.
+#define PH_CLOUD_SUNS 48   // Places in a cloud where its sun is worked out.
 #define PH_CLOUD_BEGINS 0.3f  // Smoke closer to the eye than this is not drawn, in metres.
 
 PH_SHARED_BEGIN

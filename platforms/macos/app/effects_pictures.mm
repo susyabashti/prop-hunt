@@ -95,8 +95,15 @@ bool run_effects(const std::vector<std::string>& args, int& code) {
     };
     double worst = 0;
     float began = -1;
+    const std::string without = option(args, "--without", "");  // To find out which part costs how much.
     printf("%s, %ux%u, budget %.1f ms\n", device.name.UTF8String, w, h, kBudget);
     stage->play_busiest(scene, [&](const CameraPose& camera, float seconds, const char* finished) {
+        if (without == "clouds") scene.clouds.clear();
+        std::erase_if(scene.sprites, [&](const GpuSprite& s) {
+            const int kind = int(s.look.x);
+            const bool puff = kind == PH_SPRITE_PUFF || kind == PH_SPRITE_WISP, flat = sprite_lies_flat(kind);
+            return without == "puffs" ? puff : without == "marks" ? flat : without == "sparks" && !puff && !flat;
+        });
         const std::vector<GpuSprite> sprites = scene.sprites;
         const std::vector<GpuFlash> flashes = scene.flashes;
         const auto clouds = scene.clouds;
