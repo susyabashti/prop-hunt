@@ -15,6 +15,8 @@ approved by ear on 25 December 2026, except for the slides and everything a weap
 | `slides.py` | A Hunter slides: going down, scraping along and getting up, on every kind of ground |
 | `breathing.py` | A Hunter out of breath, one breath at a time |
 | `interface.py`, `places.py`, `music.py` | Menus, the sound of each place, and the score |
+| `signature.py` | The game's seven notes, the big theme built on them, and the celebration of a new level. Its hits are the ones in `game/ui/level_up.cpp` |
+| `players.py` | Who plays the music: every instrument by its short name |
 | `kit/` | Filters, echo and levels, struck materials, the small orchestra, and where recordings come from |
 | `review/` | The page where the sounds are approved |
 

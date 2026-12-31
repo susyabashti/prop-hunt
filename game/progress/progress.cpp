@@ -140,6 +140,9 @@ void Progress::gain(int more) {
 
 int Progress::doubled_left(int today) const { return week_of(today) > week ? Week::kDouble : std::max(Week::kDouble - week_xp, 0); }
 
+// Pistols and melee weapons are used far less.
+static int times_for(const Weapon& w) { return w.slot() == WeaponSlot::kPrimary ? 1 : 3; }
+
 void Progress::add(const RoundDeeds& d, int today) {
     if (match.over) begin_match();
     // A clock that was set back does not begin a new week.
@@ -162,7 +165,7 @@ void Progress::add(const RoundDeeds& d, int today) {
             const int with = line(MatchPay::kCatches, w.catches, Pay::kCatch) + line(MatchPay::kHelped, w.helped, Pay::kHelp) + line(MatchPay::kClean, w.clean, Pay::kClean);
             Mastery& m = mastery[weapon.id];
             match.mastery_before.try_emplace(weapon.id, mastery_at(m.xp).level);
-            m.xp += with * (weapon.slot() == WeaponSlot::kPrimary ? 1 : 3);  // Pistols and melee weapons are used far less.
+            m.xp += with * times_for(weapon);
             m.catches += w.catches, catches += w.catches, match.with[weapon.id] += w.catches;
             pay_mastery(weapon.id, today);
         }
@@ -241,8 +244,17 @@ Honours Progress::honours() const {
 }
 
 MasteryLevel Progress::mastery_of(std::string_view weapon) const {
+    return mastery_at(mastery_xp(weapon));
+}
+
+int Progress::mastery_xp(std::string_view weapon) const {
     const auto at = mastery.find(weapon);
-    return mastery_at(at == mastery.end() ? 0 : at->second.xp);
+    return at == mastery.end() ? 0 : at->second.xp;
+}
+
+int Progress::mastery_for_catches(int weapon, int catches, bool alone) {
+    const int paid = catches * Pay::kCatch;
+    return (alone ? (paid + 1) / 2 : paid) * times_for(weapon_table()[size_t(weapon)]);
 }
 
 void Progress::pay_mastery(const std::string& what, int today) {

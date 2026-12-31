@@ -12,6 +12,7 @@ way it all looks were approved on 2026-12-30.
 | `game/progress/honours` | The twelve badges, the levels of the weapons and the badge of the year: names, numbers and what they bring |
 | `game/ui/owned` | What a player may put on: earned skins, the first Hunters, and those they met |
 | `game/ui/rewards.cpp` | The screens: XP after a match, all levels, opening a barrel |
+| `game/ui/level_up.cpp` | The moment a level is reached: the new badge after a match, and the sign for a weapon during one |
 | `game/ui/badges.cpp` | The rest of them: the wall of badges, the name card, the levels of the weapons, the badge of the year |
 
 `game/progress` never asks for the time or makes up a number. The app hands it the day and something that is hard to
@@ -108,6 +109,10 @@ doubled week. Those of pistols and melee weapons count three times, because they
 | 20 | Night Watch, Factory New | Alley Tag for every weapon |
 
 These three finishes are in no barrel, so they show what somebody has done.
+
+A Hunter hears of a new weapon level at once, on a small sign below the clock. The server only tells what a round paid when it
+is over, so that nobody can learn from it who is still hiding. Until then the player's own game counts the catches it has
+seen, which never comes to more than the server pays. What was earned in other ways shows when the round is over.
 
 ## The badge of the year
 

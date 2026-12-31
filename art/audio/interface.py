@@ -1,6 +1,8 @@
 """Menu sounds: paper, wood and a toy xylophone. Short, soft, and never in the way."""
 import numpy as np
 
+import handling
+import signature
 from actions import bell, glitter
 from impacts import brass, china, cork, real, unit, wood, xylophone
 from kit import dsp, modal
@@ -123,3 +125,56 @@ def _(rng, i):  # The takes are used in order: 3, 2, 1.
 @ui("message", "A message", "One soft plink.", loud=-26)
 def _(rng, i):
     return place(0.5, (0, bell("glock_soft_C6_01.wav", 4, 0.45), 1))
+
+
+# A badge is unscrewed from its seat, the next one is pressed in and locked. The times are those in game/ui/level_up.cpp:
+# whoever changes one of them has to change the other. `lead` keeps the silence before the first click. All the steel is real: parts of rifles that click, seat and lock.
+LOOSE, GONE, SEATED, TURNS, LOCKED = 0.50, 0.62, 0.80, 0.92, 1.04
+
+
+def landing(at, made, gain):
+    """A recorded move, placed so that it lands at `at`."""
+    x, lands = made
+    return at - lands, unit(x), gain
+
+
+def badge_changes(rng, fast=1.0, size=1.0):
+    """Every part of it, as (when, sound, how loud). `size` is how heavy the badge is."""
+    t = lambda at: at / fast
+    click = lambda i: handling.moment("ak-47", "catch", i)
+    tick = lambda i: handling.moment("m4a1-s", "switch", i)
+    blow = dsp.lowpass(real("impact-sounds/impactMetal_heavy_002", 0.62), 2600)
+    thump = modal.struck(74, modal.BAR[:3], 0.3, rng, t60=0.22, damping=0.4, tilt=0.8, hit=0.003, hit_gain=0.4, bright=900)
+    s = t(SEATED - GONE)
+    air = unit(dsp.sweep_band(noise(s, rng), curve([(0, 500), (s, 2600)], s, "exp"), 0.8) * np.linspace(0, 1, seconds(s)) ** 2)
+    teeth = [landing(t(TURNS) + t(LOCKED - TURNS) * share, tick(i), 0.20 + 0.08 * i) for i, share in enumerate((0.0, 0.34, 0.62, 0.84))]
+    return [
+        landing(t(LOOSE * 0.18), click(0), 0.34), landing(t(LOOSE * 0.72), click(1), 0.42),      # Two clicks, and it is loose.
+        landing(t(LOOSE) + 0.035, handling.moment("ak-47", "spring-out", 0), 0.26),              # It drops out.
+        (t(GONE), air, 0.10 * size),
+        landing(t(SEATED), handling.shut("ak-47", "carrier-in", 0), 0.62), (t(SEATED), blow, 0.62 * size), (t(SEATED), unit(thump), 0.55 * size),
+        *teeth,
+        landing(t(LOCKED), handling.shut("m4a1-s", "bolt-home", 0), 1.0), (t(LOCKED), unit(thump), 0.40 * size),
+    ]
+
+
+def over_music(piece, steel, share, loudest=1.0):
+    """The steel with its music."""
+    return place(len(piece) / dsp.SR, (0, unit(piece), loudest), *[(at, x, gain * share) for at, x, gain in steel])
+
+
+@ui("level-up", "A new level", "Low strings hold their breath while the old badge is unscrewed. The new one slams in on the first of the game's seven notes and locks on the leap: trumpets, voices, a western guitar, a whistler and a bell.", loud=-15, lead=True)
+def _(rng, i):
+    return over_music(signature.level_up(rng, LOCKED), badge_changes(rng), 0.5), 0
+
+
+@ui("weapon-level", "A weapon's level", "The same badge, small and quick, and the same leap, plucked low on the western guitar. For the middle of a hunt.", loud=-21, lead=True)
+def _(rng, i):
+    opens, fast = 0.14, 1.9                         # The sign has to open first.
+    steel = [(opens + at, x, gain) for at, x, gain in badge_changes(rng, fast, 0.45)]
+    return over_music(signature.weapon_level(rng, opens + SEATED / fast, opens + LOCKED / fast), steel, 0.6), 0
+
+
+@ui("xp", "XP run into the bar", "The western guitar climbs the notes of the theme while they are counted, all the way to the note that asks for the level-up when they reach one.", loud=-31, variants=12)
+def _(rng, i):  # The takes are used in order.
+    return signature.xp(rng, i)
