@@ -134,48 +134,65 @@ bool over_the_ground(const SolidShape& shape, const Pose& pose, float3 at) {
 
 }  // namespace
 
-bool load_clutter(const std::string& content, MapId map, ClutterPlan& out, std::string& error) {
-    out = {};
-    const auto read = [&](const std::string& path, Json& json, bool& there) {
-        std::ifstream in(path, std::ios::binary);
-        const std::string text((std::istreambuf_iterator<char>(in)), {});
-        there = !text.empty();
-        std::string why;
-        if (!there || Json::parse(text, json, why)) return true;
-        return error = path + ": " + why, false;
-    };
-    const std::string places = content + "/maps/" + map_folder(map) + "/clutter.json", folder = content + "/clutter/", list = folder + "clutter.json";
-    Json where, what;
-    bool there = false;
-    if (!read(places, where, there)) return false;
-    if (!there) return true;
-    if (!read(list, what, there)) return false;
-    if (!there) return error = list + " is missing", false;
+namespace {
 
-    const auto wrong = [&](const std::string& path, const std::string& name, const char* why) { return error = path + ": " + name.substr(0, 40) + " " + why, false; };
-    const auto numbers = [](const Json& j, float* to, size_t count) {
-        if (j.size() != count) return false;
-        for (size_t i = 0; i < count; ++i)
-            if (!(abs(to[i] = j[i].as_float(NAN)) < 1000)) return false;
-        return true;
-    };
+// A file that is missing or empty is no failure, but `there` is false then.
+bool read_json(const std::string& path, Json& json, bool& there, std::string& error) {
+    std::ifstream in(path, std::ios::binary);
+    const std::string text((std::istreambuf_iterator<char>(in)), {});
+    there = !text.empty();
+    std::string why;
+    if (!there || Json::parse(text, json, why)) return true;
+    return error = path + ": " + why, false;
+}
+
+bool numbers(const Json& j, float* to, size_t count) {
+    if (j.size() != count) return false;
+    for (size_t i = 0; i < count; ++i)
+        if (!(abs(to[i] = j[i].as_float(NAN)) < 1000)) return false;
+    return true;
+}
+
+std::string what_is_wrong(const std::string& path, const std::string& name, const char* why) { return path + ": " + name.substr(0, 40) + " " + why; }
+
+}  // namespace
+
+bool load_clutter_kinds(const std::string& content, std::vector<ClutterKind>& out, std::string& error) {
+    const std::string folder = content + "/clutter/", list = folder + "clutter.json";
+    Json what;
+    bool there = false;
+    if (!read_json(list, what, there, error)) return false;
+    if (!there) return error = list + " is missing", false;
+    const auto wrong = [&](const std::string& name, const char* why) { return error = what_is_wrong(list, name, why), false; };
     for (const Json& j : what["kinds"].items) {
         static const char* const shapes[] = {"ball", "box", "cylinder"};
         ClutterKind k;
         k.id = j["id"].text, k.model = folder + j["model"].text;
-        if (k.id.empty() || j["model"].text.empty()) return wrong(list, k.id, "needs an id and a model");
+        if (k.id.empty() || j["model"].text.empty()) return wrong(k.id, "needs an id and a model");
         const auto shape = std::find(std::begin(shapes), std::end(shapes), j["shape"].text);
-        if (shape == std::end(shapes)) return wrong(list, k.id, "has a shape that the game does not know");
+        if (shape == std::end(shapes)) return wrong(k.id, "has a shape that the game does not know");
         k.shape = ClutterKind::Shape(shape - std::begin(shapes));
         float size[3];
-        if (!numbers(j["size"], size, 3) || min(size[0], min(size[1], size[2])) < 0.0005f || max(size[0], max(size[1], size[2])) > 1) return wrong(list, k.id, "needs a size of three numbers, at most a metre");
+        if (!numbers(j["size"], size, 3) || min(size[0], min(size[1], size[2])) < 0.0005f || max(size[0], max(size[1], size[2])) > 1) return wrong(k.id, "needs a size of three numbers, at most a metre");
         k.size = {size[0], size[1], size[2]};
         k.grams = j["grams"].as_float(0);
-        if (!(k.grams >= 0.1f && k.grams <= 20000)) return wrong(list, k.id, "needs a weight in grams");
-        if (!find_material(j["material"].text, k.material)) return wrong(list, k.id, "has a material that the game does not know");
+        if (!(k.grams >= 0.1f && k.grams <= 20000)) return wrong(k.id, "needs a weight in grams");
+        if (!find_material(j["material"].text, k.material)) return wrong(k.id, "has a material that the game does not know");
         k.flutters = j["flutters"].as_bool(false);
-        out.kinds.push_back(std::move(k));
+        out.push_back(std::move(k));
     }
+    return true;
+}
+
+bool load_clutter(const std::string& content, MapId map, ClutterPlan& out, std::string& error) {
+    out = {};
+    const std::string places = content + "/maps/" + map_folder(map) + "/clutter.json";
+    Json where;
+    bool there = false;
+    if (!read_json(places, where, there, error)) return false;
+    if (!there) return true;
+    if (!load_clutter_kinds(content, out.kinds, error)) return false;
+    const auto wrong = [&](const std::string& path, const std::string& name, const char* why) { return error = what_is_wrong(path, name, why), false; };
     for (const Json& j : where["things"].items) {
         const std::string& id = j["id"].text;
         const auto kind = std::find_if(out.kinds.begin(), out.kinds.end(), [&](const ClutterKind& k) { return k.id == id; });

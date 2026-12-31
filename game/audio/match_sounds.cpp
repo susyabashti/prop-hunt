@@ -4,6 +4,7 @@
 #include <cstring>
 #include <iterator>
 
+#include "sim/prop_looks.h"
 #include "sim/slide.h"
 
 namespace ph {
@@ -469,6 +470,10 @@ void MatchSounds::hear_event(const MatchMoment& now, const Event& e) {
             if (mine) voices_.play("moments/no-room");
             return;
         case What::kWhistle: return whistles_.push_back(e);
+        case What::kLaugh:
+            if (e.detail >= 0 && e.detail < kLaughHop) return (void)voices_.play_at(std::string("whistles/") + prop_parts(PropPart::kLaugh)[size_t(e.detail)].id, e.at);
+            // Without a whistle it can still be heard to move.
+            return (void)voices_.play_at("moments/unlock", e.at);
         case What::kPropHurt:
             if (!mine) return;
             voices_.play("moments/hurt", {.side = 0.6f * sin(now.hud.prop.hurt_from)});

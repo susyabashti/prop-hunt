@@ -34,10 +34,12 @@ constexpr PictureId kHunterPlace = PH_UI_PICTURE_SLOTS - 4, kHunterPlaceSoft = P
 constexpr PictureId kLogo = PH_UI_PICTURE_SLOTS - 6;             // The barrel and the game's name, on the main menu. Made by art/logo/make.py.
 constexpr PictureId kLevelBadges = PH_UI_PICTURE_SLOTS - 7, kBarrelPicture = PH_UI_PICTURE_SLOTS - 8;  // One badge for each level, all in one picture, and what skins come in. Made by art/badges.
 constexpr PictureId kEarnedBadges = PH_UI_PICTURE_SLOTS - 9, kWeaponBadges = PH_UI_PICTURE_SLOTS - 10, kYearBadges = PH_UI_PICTURE_SLOTS - 11;  // Made there too, and just as many in one.
-constexpr PictureId kLargeLevels = PH_UI_PICTURE_SLOTS - 13;  // Two slots: the badge of an even level, and that of an odd one.
-constexpr PictureId kLight = PH_UI_PICTURE_SLOTS - 14, kLevelSeat = PH_UI_PICTURE_SLOTS - 15;  // The light of a new level, and what its badge is locked into. Made there too.
-constexpr PictureId kLogoParts = PH_UI_PICTURE_SLOTS - 16;       // The logo in pieces, for ui/arrival.cpp. Made by art/logo/make.py too.
-constexpr PictureId kLastFreePicture = kLogoParts - 1;
+constexpr PictureId kPropGifts = PH_UI_PICTURE_SLOTS - 12;  // What bursts out of decoys, and a barrel to try it on.
+constexpr PictureId kLargeLevels = PH_UI_PICTURE_SLOTS - 14;  // Two slots: the badge of an even level, and that of an odd one.
+constexpr PictureId kLight = PH_UI_PICTURE_SLOTS - 15, kLevelSeat = PH_UI_PICTURE_SLOTS - 16;  // The light of a new level, and what its badge is locked into. Made there too.
+constexpr PictureId kLogoParts = PH_UI_PICTURE_SLOTS - 17;       // The logo in pieces, for ui/arrival.cpp. Made by art/logo/make.py too.
+constexpr PictureId kSmokeFilm = PH_UI_PICTURE_SLOTS - 18;       // A cloud of the game's own smoke, one moment after another. Made by art/effects.
+constexpr PictureId kLastFreePicture = kSmokeFilm - 1;
 constexpr int kHuntersAcross = 8;                                // In those pictures. Then follows the next row.
 inline const float2 kHunterFaceSize = {384, 346}, kHunterGloveSize = {252, 204};  // Of one of them, in pixels.
 PictureId map_picture(MapId map);
@@ -62,6 +64,11 @@ Cutout light_streak();                    // the streak that a bright light leav
 Cutout light_speck();                     // and something small that glows.
 Cutout seat_steel();                      // Of kLevelSeat: the seat,
 Cutout seat_collar();                     // and the brass in it that turns.
+Cutout burst_look(int burst);             // One of what bursts out of a decoy: a place among the PropPart::kBurst, from 1.
+Cutout trial_barrel();                    // Every part of a Prop is tried out on it.
+constexpr int kSmokeMoments = 23;         // The cloud of a new disguise, white, 30 for each second. As in tools/smoke_film.cpp,
+constexpr float kSmokeWide = 2.5f, kSmokeHigh = 0.1f;  // which also says how many times the barrel's height each is wide, and how much of it its middle is higher.
+Cutout smoke_moment(int which);           // The one after the last is a small cloud for lists.
 Cutout weapon_look(int weapon, int finish);  // From the side, in any finish. Up to about 200 points wide.
 // -1 is this Hunter's own pair. See pictures_of_hunter: not every Hunter has a picture of it, or of any pair in their hands.
 PictureId glove_picture(int glove, std::string_view hunter);

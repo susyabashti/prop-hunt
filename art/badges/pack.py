@@ -17,6 +17,7 @@ TO = HERE.parents[1] / "content/ui/pictures"
 BARREL = 720
 LARGE = 800
 EARNED = "quick-draw posse bullseye close-shave old-school last-second bounty ghost last-standing nerves close-call fox".split()  # As in game/sim/honours.h.
+GIFTS = "lemon button gull-feather toy-block small-cog apple marble seashell gold-leaf pencil cork clay-cup vine-leaf wood-shaving tin-mug gold-coin".split()  # As in game/sim/prop_looks.cpp.
 SHEETS = {  # The pictures of each, in rows of so many, so many pixels wide.
     "level-badges": ([f"levels-{n}" for n in range(1, 41)], 8, 320),
     "weapon-badges": ([f"mastery-{n}" for n in range(1, 21)], 5, 320),
@@ -37,6 +38,19 @@ def sheet(name: str, folder: Path) -> None:
         whole.paste(one, (i % across * cell, i // across * cell))
     whole.save(TO / f"{name}.webp", quality=88, method=6)
     print(name, whole.size)
+
+
+def gifts(folder: Path) -> None:
+    """Two rows of small things, and below them the barrel they are tried out on, twice as large."""
+    files = [folder / f"gifts-{name}.png" for name in [*GIFTS, "barrel"]]
+    if not all(f.exists() for f in files):
+        return
+    cell, whole = 320, Image.new("RGBA", (2560, 1280))
+    for i, f in enumerate(files):
+        size = cell if i < len(GIFTS) else 2 * cell
+        whole.paste(Image.open(f).convert("RGBA").resize((size, size), Image.LANCZOS), (i % 8 * cell, i // 8 * cell))
+    whole.save(TO / "prop-gifts.webp", quality=88, method=6)
+    print("prop-gifts", whole.size)
 
 
 def large(folder: Path) -> None:
@@ -70,6 +84,7 @@ if __name__ == "__main__":
     for folder in sys.argv[1:]:
         for name in SHEETS:
             sheet(name, Path(folder))
+        gifts(Path(folder))
         large(Path(folder))
         seat(Path(folder))
     barrel()

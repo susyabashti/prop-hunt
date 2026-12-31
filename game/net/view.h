@@ -13,6 +13,7 @@ struct SeenObject {
     uint16_t id = 0;       // For a Hunter these are made up for that Hunter alone.
     uint16_t form = 0;
     GridPose pose;
+    uint8_t smoke = 0;     // Of the last change of form that this viewer saw, see PropPart::kSmoke. For a Hunter it is 0 until then, so it gives nobody away.
     bool operator==(const SeenObject&) const = default;
 };
 

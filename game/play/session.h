@@ -105,6 +105,7 @@ public:
     const std::vector<Event>& events() const { return playback_ ? playback_->events() : events_; }
     // How a player looks. Yours too, as others see it.
     const Kit& kit(int player) const { return client_->kit(player); }
+    const PropLook& my_look() const { return card_.outfit.prop; }
     int my_number() const { return client_->player(); }
     // Whether this player is a Hunter in this round or, once it is over, in the next.
     bool hunts(int player) const;

@@ -61,6 +61,7 @@ bool noticed(Event& e, bool from_prop, const Replay& r, const Actor& hunter) {
     e.object = 0;
     switch (e.what) {
         case What::kStageBegan:
+        case What::kLaugh:
         case What::kBlow:
         case What::kNoRoom: return false;
         case What::kImpact:
@@ -125,7 +126,10 @@ void Recorder::remember(const Match& match) {
         m.hunters[i] = p.present && hunts(p.actor) ? p.actor : Actor();
     }
     m.objects.clear();
-    for (const Object& o : match.objects()) m.objects.push_back({o.id, o.form, to_grid(as_seen(o, now))});
+    for (const Object& o : match.objects()) {
+        const bool living = o.kind == Object::Kind::kProp && o.owner < kMaxPlayers;
+        m.objects.push_back({o.id, o.form, to_grid(as_seen(o, now)), living ? match.players()[o.owner].look[PropPart::kSmoke] : uint8_t(0)});
+    }
     std::sort(m.objects.begin(), m.objects.end(), [](const SeenObject& a, const SeenObject& b) { return a.id < b.id; });
     moments_.push_back(std::move(m));
 }
@@ -172,7 +176,9 @@ bool Recorder::picture(const Take& take, Tick tick, View& out) const {
     for (const SeenObject& o : then->objects) {
         while (still < now->objects.size() && now->objects[still].id < o.id) ++still;
         const bool gone = still == now->objects.size() || now->objects[still].id != o.id;
-        if (!gone && !(o.id == take.object && tick >= take.replay.popped)) out.objects.push_back(o);
+        if (gone || (o.id == take.object && tick >= take.replay.popped)) continue;
+        out.objects.push_back(o);
+        if (o.id != take.object) out.objects.back().smoke = 0;  // It would tell that this one is a Prop.
     }
     return true;
 }

@@ -92,6 +92,7 @@ add_library(game STATIC
   sim/paths.cpp
   sim/plaza.cpp
   sim/player.cpp
+  sim/prop_looks.cpp
   sim/solids.cpp
   sim/walker.cpp
   sim/slide.cpp
@@ -119,6 +120,7 @@ add_library(game STATIC
   ui/replay.cpp
   ui/results.cpp
   ui/badges.cpp
+  ui/prop_bench.cpp
   ui/rewards.cpp
   ui/sample_match.cpp
   ui/settings.cpp
@@ -252,6 +254,9 @@ target_link_libraries(bot_matches PRIVATE game)
 add_executable(frame_cost ${PROJECT_SOURCE_DIR}/tools/frame_cost.cpp)
 target_compile_definitions(frame_cost PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
 target_link_libraries(frame_cost PRIVATE game)
+
+add_executable(smoke_film ${PROJECT_SOURCE_DIR}/tools/smoke_film.cpp)
+target_link_libraries(smoke_film PRIVATE game)
 
 add_executable(match_sound ${PROJECT_SOURCE_DIR}/tools/match_sound.cpp)
 target_compile_definitions(match_sound PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")

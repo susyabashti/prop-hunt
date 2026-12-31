@@ -60,6 +60,7 @@ public:
     struct Thing {
         uint16_t id = 0, form = 0;
         Pose pose;
+        uint8_t smoke = 0;                       // Of its last change of form.
     };
     struct Figure {
         uint8_t player = 0;
