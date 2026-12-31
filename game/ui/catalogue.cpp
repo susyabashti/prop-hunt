@@ -308,7 +308,7 @@ std::span<const PictureFile> picture_files() {
     static const std::vector<PictureFile> all = [] {
         std::vector<PictureFile> out = {{kHunterPlace, "hunter-place.jpg", 1800, 1125}, {kHunterPlaceSoft, "hunter-place-soft.jpg", 720, 450}, {kLogo, "logo.webp", 1746, 725},
                                         {kLevelBadges, "level-badges.webp", 2560, 1600}, {kBarrelPicture, "barrel.webp", 720, 720},
-                                        {kEarnedBadges, "earned-badges.webp", 1760, 1320}, {kWeaponBadges, "weapon-badges.webp", 1600, 1280}, {kYearBadges, "year-badges-2027.webp", 4800, 960}, {kPropGifts, "prop-gifts.webp", 2560, 1280}, {kRays, "rays.webp", 1024, 1024}};
+                                        {kEarnedBadges, "earned-badges.webp", 1760, 1320}, {kWeaponBadges, "weapon-badges.webp", 1600, 1280}, {kYearBadges, "year-badges-2027.webp", 4800, 960}, {kPropGifts, "prop-gifts.webp", 2560, 1280}, {kLight, "light.webp", 1024, 1280}, {kLevelSeat, "level-seat.webp", 1800, 900}};
         for (size_t i = 0; i < std::size(kPictures); ++i) out.push_back({PictureId(1 + i), kPictures[i].file, kPictures[i].width, kPictures[i].height});
         const float2 skins = kSkinCell * float2(float(1 + std::size(kFinishes)), float(weapon_table().size()));
         out.push_back({kSkinPicture, "weapon-skins.webp", skins.x, skins.y});
@@ -365,6 +365,11 @@ Cutout level_large(int level) { return PictureId(kLargeLevels + level % 2); }
 Cutout mastery_badge(int level) { return one_of(kWeaponBadges, level - 1, 5, 4); }
 Cutout earned_badge(Badge badge) { return one_of(kEarnedBadges, int(badge), 4, 3); }
 Cutout year_badge(int, int times) { return one_of(kYearBadges, times - 1, 5, 1); }  // 2027 is the only one so far.
+Cutout light_shafts() { return {kLight, {0, 0, 1, 0.8f}, 1}; }  // As in art/badges/light.py.
+Cutout light_streak() { return {kLight, {0, 0.8f, 1, 0.9f}, 8}; }
+Cutout light_speck() { return {kLight, {0, 0.9f, 0.125f, 1}, 1}; }
+Cutout seat_steel() { return one_of(kLevelSeat, 0, 2, 1); }
+Cutout seat_collar() { return one_of(kLevelSeat, 1, 2, 1); }
 Cutout burst_look(int burst) { return one_of(kPropGifts, burst - 1, 8, 4); }  // Two rows, as in the table without the confetti.
 Cutout trial_barrel() { return {kPropGifts, {0, 0.5f, 0.25f, 1}, 1}; }
 Cutout weapon_look(int weapon, int finish) {

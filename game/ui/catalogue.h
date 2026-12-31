@@ -36,8 +36,8 @@ constexpr PictureId kLevelBadges = PH_UI_PICTURE_SLOTS - 7, kBarrelPicture = PH_
 constexpr PictureId kEarnedBadges = PH_UI_PICTURE_SLOTS - 9, kWeaponBadges = PH_UI_PICTURE_SLOTS - 10, kYearBadges = PH_UI_PICTURE_SLOTS - 11;  // Made there too, and just as many in one.
 constexpr PictureId kPropGifts = PH_UI_PICTURE_SLOTS - 12;  // What bursts out of decoys, and a barrel to try it on.
 constexpr PictureId kLargeLevels = PH_UI_PICTURE_SLOTS - 14;  // Two slots: the badge of an even level, and that of an odd one.
-constexpr PictureId kRays = PH_UI_PICTURE_SLOTS - 15;          // The light behind a new level. Made by art/badges/rays.py.
-constexpr PictureId kLastFreePicture = kRays - 1;
+constexpr PictureId kLight = PH_UI_PICTURE_SLOTS - 15, kLevelSeat = PH_UI_PICTURE_SLOTS - 16;  // The light of a new level, and what its badge is locked into. Made there too.
+constexpr PictureId kLastFreePicture = kLevelSeat - 1;
 constexpr int kHuntersAcross = 8;                                // In those pictures. Then follows the next row.
 inline const float2 kHunterFaceSize = {384, 346}, kHunterGloveSize = {252, 204};  // Of one of them, in pixels.
 PictureId map_picture(MapId map);
@@ -57,6 +57,11 @@ Cutout level_large(int level);             // The same, for the moment it is rea
 Cutout mastery_badge(int level);          // The same one for every weapon.
 Cutout earned_badge(Badge badge);
 Cutout year_badge(int year, int times);   // It is drawn anew for every year, and has other stones each time it is earned.
+Cutout light_shafts();                    // Of kLight: shafts of light from the middle,
+Cutout light_streak();                    // the streak that a bright light leaves in a film camera,
+Cutout light_speck();                     // and something small that glows.
+Cutout seat_steel();                      // Of kLevelSeat: the seat,
+Cutout seat_collar();                     // and the brass in it that turns.
 Cutout burst_look(int burst);           // One of what bursts out of a decoy: a place among the PropPart::kBurst, from 1.
 Cutout trial_barrel();                  // Every part of a Prop is tried out on it.
 Cutout weapon_look(int weapon, int finish);  // From the side, in any finish. Up to about 200 points wide.

@@ -629,7 +629,7 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
     open(is("pause") ? Screen::kPause : Screen::kMatch);
     if (is("match-xp")) ui.show_pay(hold);
     if (is("match-level") || is("match-level-up")) ui.show_pay(false);  // As it is for a player, from the start,
-    if (is("match-level-up")) ui.show_rise(1.9f);                       // or at the height of the party.
+    if (is("match-level-up")) ui.show_rise(1.9f);                       // or in its full light.
     return true;
 }
 

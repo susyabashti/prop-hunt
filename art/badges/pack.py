@@ -62,6 +62,18 @@ def large(folder: Path) -> None:
         picture.resize((LARGE, LARGE), Image.LANCZOS).save(TO / f"level-{f.stem.split('-')[1]}.webp", quality=86, method=6)
 
 
+def seat(folder: Path) -> None:
+    """What a new level's badge is locked into, and beside it the collar that turns."""
+    files = [folder / f"seat-{part}.png" for part in ("seat", "collar")]
+    if not all(f.exists() for f in files):
+        return
+    whole = Image.new("RGBA", (1800, 900))
+    for i, f in enumerate(files):
+        whole.paste(Image.open(f).convert("RGBA").resize((900, 900), Image.LANCZOS), (i * 900, 0))
+    whole.save(TO / "level-seat.webp", quality=90, method=6)
+    print("level-seat", whole.size)
+
+
 def barrel() -> None:
     picture = Image.open(HERE / "barrel.png").convert("RGBA").resize((BARREL, BARREL), Image.LANCZOS)
     picture.save(TO / "barrel.webp", quality=90, method=6)
@@ -74,4 +86,5 @@ if __name__ == "__main__":
             sheet(name, Path(folder))
         gifts(Path(folder))
         large(Path(folder))
+        seat(Path(folder))
     barrel()

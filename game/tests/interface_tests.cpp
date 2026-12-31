@@ -1080,19 +1080,18 @@ void a_new_level_is_shown() {
     CHECK(shows(g.ui.painter().shapes(), before) && !shows(g.ui.painter().shapes(), after), "the next badge is given away");
     g.run(1.2f);
     CHECK(count(g, Cue::kLevelUp) == 1 && shows(g.ui.painter().shapes(), before), "%d sounds", int(count(g, Cue::kLevelUp)));
-    CHECK(!shows(g.ui.painter().shapes(), kRays), "it celebrates before there is anything to celebrate");
     g.run(1.3f);
     CHECK(shows(g.ui.painter().shapes(), after) && !shows(g.ui.painter().shapes(), before) && !shows(g.ui.painter().shapes(), kEarnedBadges), "the new badge is not alone");
-    CHECK(shows(g.ui.painter().shapes(), kRays), "nobody celebrates");
+    CHECK(shows(g.ui.painter().shapes(), kLight), "the new badge is in the dark");
     g.run(5);
-    CHECK(!shows(g.ui.painter().shapes(), kRays), "the party goes on and on");
+    CHECK(!shows(g.ui.painter().shapes(), kLight), "the light stays on");
     CHECK(shows(g.ui.painter().shapes(), after) && shows(g.ui.painter().shapes(), kEarnedBadges) && count(g, Cue::kLevelUp) == 1, "the page did not go on");
     CHECK(g.ui.large_levels()[0] == 15, "level %d is loaded", g.ui.large_levels()[0]);
 
     // Return skips it, and does not press what lies behind it.
     Game h;
     h.open("match-level"), h.run(1.6f), h.press(Key::kReturn), h.run(0.5f);
-    CHECK(h.ui.screen() == Screen::kMatch && shows(h.ui.painter().shapes(), after) && !shows(h.ui.painter().shapes(), before) && !shows(h.ui.painter().shapes(), kRays), "it was not skipped");
+    CHECK(h.ui.screen() == Screen::kMatch && shows(h.ui.painter().shapes(), after) && !shows(h.ui.painter().shapes(), before) && !shows(h.ui.painter().shapes(), kLight), "it was not skipped");
     h.run(2), h.press(Key::kReturn), h.run();
     CHECK(h.ui.screen() == Screen::kBarrel, "the barrel does not open after it");
 

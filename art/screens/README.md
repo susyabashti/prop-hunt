@@ -132,8 +132,8 @@ Approved on 2026-12-30, from a [page to click through](https://claude.ai/artifac
 
 - After a match, "Next" on the scores leads to one more page: the player's own badge, the bar that fills, and what the XP were
   for. The next level is not beside it. When the bar is full, the badge comes to the middle, is unscrewed from its seat,
-  and the next one is pressed in and locked. Then a small fanfare plays, and light, confetti and coins burst out on its
-  beats. It takes about four seconds and one press skips it. While XP are counted, notes climb.
+  and the next one is pressed in and locked. It is staged like a scene in a film: a dark page, bars above and below, and
+  light and sparks that break out on the beats of the music. It takes about five seconds and one press skips it. While XP are counted, notes climb.
 - When a weapon reaches a level during a match, a small sign below the clock does the same with its badge. It waits while
   something more important is on the screen, such as a replay. The timing of both, and of their sounds, is in
   `game/ui/level_up.cpp`.

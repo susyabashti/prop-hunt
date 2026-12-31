@@ -12,7 +12,8 @@ rounds, and the badge of the year with five kinds of stones.
 | `earned.py` | The twelve for great rounds. Some hold a weapon from `content/weapons` |
 | `year.py` | The badge of the year |
 | `gifts.py` | The things that can fly out of a decoy, from `content/clutter`, and the barrel that tries them out |
-| `rays.py` | The light that turns behind a new level. Run by itself, it needs only numpy and pillow |
+| `seat.py` | The steel and brass that the badge of a new level is locked into |
+| `light.py` | The light and the embers around it. Run by itself, it needs only numpy, scipy and pillow |
 | `barrel.png` | The barrel from the [logo](../logo/), for the rewards screens |
 
 ```sh
@@ -21,6 +22,7 @@ python run.py levels 800 96 out $(seq 1 40)   # Size, samples and folder. 800 is
 python run.py mastery 360 96 out $(seq 1 20)
 python run.py earned 440 96 out quick-draw posse bullseye close-shave old-school last-second bounty ghost last-standing nerves close-call fox
 python run.py year 960 128 out 2027-1 2027-2 2027-3 2027-4 2027-5   # About a minute each.
+python run.py seat 1000 96 out seat collar
 python run.py gifts 640 96 out lemon button gull-feather toy-block small-cog apple marble seashell gold-leaf pencil cork clay-cup vine-leaf wood-shaving tin-mug gold-coin barrel
 python pack.py out                            # Whatever is complete goes to content/ui/pictures.
 ```
