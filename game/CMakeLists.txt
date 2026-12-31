@@ -100,6 +100,7 @@ add_library(game STATIC
   ui/credits_page.cpp
   ui/dialogs.cpp
   ui/draw.cpp
+  ui/film_pen.cpp
   ui/hud.cpp
   ui/hunter_picker.cpp
   ui/hunter_show.cpp
@@ -107,6 +108,8 @@ add_library(game STATIC
   ui/loadout.cpp
   ui/match_flow.cpp
   ui/menus.cpp
+  ui/opening.cpp
+  ui/opening_film.cpp
   ui/owned.cpp
   ui/read_aloud.cpp
   ui/replay.cpp
