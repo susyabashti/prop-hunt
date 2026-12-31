@@ -128,7 +128,8 @@ void Interface::rise(Rect home) {
     const float there = between(0, kComes, rise_age_) * (1 - goes), away = comes * (1 - back), changed = rise_age_ - kComes, locked = changed - kLocked;
     p.fill(whole(), kInk.with(0.86f * there));
     const float shine = (locked >= 0 ? 1 : 0.25f * between(0, kGone, changed)) * there;
-    if (shine > 0.01f) glow(rgb(0xffcf73).with((locked >= 0 ? 0.013f + 0.022f * ph::exp(-locked * 5) : 0.012f) * shine), kStage, {1000, 1000});
+    // In one piece: many faint layers would leave rings of green and pink on a dark page.
+    if (shine > 0.01f) p.shadow(around(kStage, 680, 680), 340, {.y = 0, .blur = 380, .colour = rgb(0xffc056).with((locked >= 0 ? 0.50f + 0.42f * ph::exp(-locked * 5) : 0.42f) * shine)}, false);
     if (!ui_.calm && locked >= 0 && locked < 0.12f) p.fill(whole(), kPaper.with(0.34f * (1 - locked / 0.12f)));
 
     // The blow goes through the picture.
