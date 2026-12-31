@@ -12,6 +12,7 @@
 #import "app/match_world.h"
 #import "app/menu_world.h"
 #import "app/offscreen.h"
+#import "app/opening_view.h"
 #import "metal/renderer.h"
 #import "online/http_post.h"
 #include "network/services.h"
@@ -168,7 +169,10 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     std::vector<std::string> _arguments;
     NSWindow* _window;
     GameView* _view;
-    NSTextField* _loading;
+    OpeningView* _opening;                 // The studio's film, until the game can be seen.
+    BOOL _opensWhole;                      // All of it, and then the game's own logo.
+    int _drawnBehind;                      // Frames of the menus, while it was on top.
+    NSTextField* _loading;                 // Instead of it, when something is only tried out.
     CAMetalDisplayLink* _link;
     std::unique_ptr<Scene> _scene;          // For testing, measuring and trying things out. Null otherwise.
     std::unique_ptr<Renderer> _renderer;
@@ -182,7 +186,7 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     std::unique_ptr<PlayerClock> _player;
     PadReader _pad;
     CameraPose _camera;
-    CFTimeInterval _began, _previous, _titleUpdated;
+    CFTimeInterval _began, _menusSince, _previous, _titleUpdated;
     BOOL _wasInMenus;
     TryOut _tryOut;
 
@@ -236,12 +240,17 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     _window.delegate = self;
     _view = [[GameView alloc] initWithFrame:_window.contentView.bounds];
     _window.contentView = _view;
-    _loading = [NSTextField labelWithString:@"Working out the light…"];
-    _loading.font = [NSFont systemFontOfSize:15 weight:NSFontWeightMedium];
-    _loading.textColor = [NSColor colorWithWhite:1 alpha:0.7];
-    _loading.translatesAutoresizingMaskIntoConstraints = NO;
-    [_view addSubview:_loading];
-    [NSLayoutConstraint activateConstraints:@[ [_loading.centerXAnchor constraintEqualToAnchor:_view.centerXAnchor], [_loading.centerYAnchor constraintEqualToAnchor:_view.centerYAnchor] ]];
+    __weak GameAppDelegate* weak = self;
+    _view.tell = ^(const InputEvent& e) { [weak heard:e]; };
+    [self showOpening];
+    if (!_opening) {
+        _loading = [NSTextField labelWithString:@"Working out the light…"];
+        _loading.font = [NSFont systemFontOfSize:15 weight:NSFontWeightMedium];
+        _loading.textColor = [NSColor colorWithWhite:1 alpha:0.7];
+        _loading.translatesAutoresizingMaskIntoConstraints = NO;
+        [_view addSubview:_loading];
+        [NSLayoutConstraint activateConstraints:@[ [_loading.centerXAnchor constraintEqualToAnchor:_view.centerXAnchor], [_loading.centerYAnchor constraintEqualToAnchor:_view.centerYAnchor] ]];
+    }
     [_window center];
     [_window makeFirstResponder:_view];
     _view.leavesCursorAlone = _inputTest || _playTest;
@@ -279,7 +288,62 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     });
 }
 
+// --- The studio's film ---
+
+// It is shown whole on the first launch after an install or an update, and only its end on others. --opening first, later or none
+// chooses one of these.
+- (void)showOpening {
+    static NSString* const kSeen = @"OpeningSeen";
+    const std::string asked = option(_arguments, "--opening", "");
+    if (_tryingOut || _playTest || has_option(_arguments, "--screen") || asked == "none") return;
+    NSDate* built = nil;
+    [NSBundle.mainBundle.executableURL getResourceValue:&built forKey:NSURLContentModificationDateKey error:nil];
+    NSString* const version = [NSString stringWithFormat:@"%@ %.0f", NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"], built.timeIntervalSince1970];
+    const Settings settings = InterfaceHost::saved_settings();
+    _opensWhole = asked == "first" || (asked != "later" && ![[NSUserDefaults.standardUserDefaults stringForKey:kSeen] isEqualToString:version]);
+    _opening = [[OpeningView alloc] initWithFrame:_view.bounds whole:_opensWhole settings:settings content:content_folder(_arguments)];
+    [_view addSubview:_opening];
+    _view.menus = YES;  // So that a click does not take the mouse.
+    __weak GameAppDelegate* weak = self;
+    _opening.always = ^{ [weak readPadBehindOpening]; };
+    _opening.nearly = ^{ [weak drawAgain]; };
+    _opening.opens = ^{
+        [NSUserDefaults.standardUserDefaults setObject:version forKey:kSeen];
+        [weak openingOpens];
+    };
+    _opening.over = ^{ [weak openingIsOver]; };
+}
+- (void)openingOpens {
+    if (_interface) _interface->interface().behind_film = false;
+}
+- (void)openingIsOver {
+    _opening = nil;
+    _menusSince = CACurrentMediaTime();
+    [self drawAgain];
+}
+// Behind the film the menus only draw until everything they need is loaded, and again shortly before they can be seen.
+- (void)drawAgain { _link.paused = NO; }
+- (void)drewBehindOpening {
+    if (!_opening || _opening.opened || ++_drawnBehind != 4) return;
+    _link.paused = YES;
+    [_opening gameIsReady];
+}
+- (void)readPadBehindOpening {
+    if (!_opening.opened && (!_link || _link.paused)) _pad.read([self](const InputEvent& e) { [self heard:e]; });
+}
+
+// Everything the player does with keys, mouse and controller. Any key ends the film.
+- (void)heard:(const InputEvent&)e {
+    if (_opening && !_opening.opened) {
+        if (e.what == InputEvent::What::kPress && !e.repeat && !starts_a_shortcut(e.key)) [_opening skip];
+        if (e.what != InputEvent::What::kPointer) return;
+    }
+    if (_interface) _interface->handle(e);
+}
+
 - (void)giveUp:(NSString*)what because:(NSString*)why {
+    [_opening stop];
+    _opening = nil;
     if (_testSeconds > 0 || _inputTest || _playTest) {  // Nobody is there to close a message.
         fprintf(stderr, "%s: %s\n", what.UTF8String, why.UTF8String);
         exit(1);
@@ -324,7 +388,10 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     if (!first.empty()) _interface->show_sample(first, true);
     _interface->quit = [] { [NSApp terminate:nil]; };
     InterfaceHost* interface = _interface.get();
-    _view.tell = ^(const InputEvent& e) { interface->handle(e); };
+    if (_opening) {
+        _interface->interface().behind_film = !_opening.opened;
+        if (_opensWhole) _interface->interface().arrive();
+    }
     _view.typed = ^(NSString* text) { interface->interface().enter_text(text.UTF8String ?: ""); };
     _view.menus = YES;
     [_loading removeFromSuperview];
@@ -333,7 +400,7 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     start.grounded = true;
     _player = std::make_unique<PlayerClock>(start);
     _camera.yaw = [self scene].spawn_yaw;
-    _began = _previous = CACurrentMediaTime();
+    _began = _menusSince = _previous = CACurrentMediaTime();
     _link = [[CAMetalDisplayLink alloc] initWithMetalLayer:_view.metalLayer];
     _link.delegate = self;
     _link.preferredFrameLatency = 1;
@@ -687,6 +754,8 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     const auto drew = [weak](const FrameTiming& t) { [weak drew:t]; };
     if (session || _testSeconds > 0 || !_interface->draw_behind(renderer, drawable.texture, drawable, drew)) renderer.draw(scene, _camera, seconds, drawable.texture, drawable, drew);
 
+    [self drewBehindOpening];
+
     if (now - _titleUpdated > 0.5) {
         _titleUpdated = now;
         [self showTiming];
@@ -704,7 +773,7 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     if (!flow || !_worlds) return;
     const Session* running = flow->running();
     // Once the menus are up, one map is made ahead of time, so that Play rarely has to wait.
-    const bool ahead = !_worlds->started() && CACurrentMediaTime() - _began > 1;
+    const bool ahead = !_worlds->started() && !_opening && CACurrentMediaTime() - _menusSince > 1;
     const Profile& profile = _interface->interface().profile;
     if ((running && running->has_picture()) || ahead) {
         const PlayerCard card = card_of(profile, "");
@@ -734,7 +803,7 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
 }
 
 - (void)readInputFor:(float)passed {
-    _pad.read([self](const InputEvent& e) { self->_interface->handle(e); });
+    _pad.read([self](const InputEvent& e) { [self heard:e]; });
     Interface& ui = _interface->interface();
     ui.set_pad_brand(_pad.brand());
     const CGSize size = _view.metalLayer.drawableSize;
@@ -838,6 +907,7 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication*)app { return YES; }
 - (BOOL)applicationSupportsSecureRestorableState:(NSApplication*)app { return YES; }
 - (void)applicationWillTerminate:(NSNotification*)note {
+    [_opening stop];
     [_view letGo];
     [_unseen invalidate];
     if (_interface) _interface->save_settings();

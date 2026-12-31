@@ -51,6 +51,7 @@ public:
     void load_settings(bool everything);
     // What the player had on the last time. Can be called before there is an interface, on any thread.
     static Profile saved_profile(const std::vector<HunterKind>& hunters, bool everything);
+    static Settings saved_settings();  // The same for these.
     void save_settings() const;
 
     void handle(const InputEvent& e);

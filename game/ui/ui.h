@@ -32,7 +32,7 @@ struct Press {
 
 // What the player just did, for its sound. When several happen at once, the last in this list is the one
 // to hear.
-enum class Cue : uint8_t { kNone, kHover, kMessage, kSlide, kPress, kTab, kOff, kOn, kOpen, kClose, kBack, kLevel, kPop };
+enum class Cue : uint8_t { kNone, kHover, kMessage, kSlide, kPress, kTab, kOff, kOn, kOpen, kClose, kBack, kLevel, kPop, kJump, kPeek };
 
 enum class ButtonKind : uint8_t { kMain, kSecond };
 

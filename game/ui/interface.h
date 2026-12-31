@@ -82,6 +82,11 @@ public:
     // What the camera has to show in that place: your Hunter to the right of the menu, or what a page of Settings is about.
     MenuShot menu_shot() const;
     float menu_place_shown = 1;                   // How far that place has come out of the dark, from 0 to 1. The platform sets it.
+    // --- The start of the game ---
+    bool behind_film = false;                     // The studio's film (ui/opening.h) still covers everything. The platform sets it.
+    void arrive();                                // The game then introduces itself with its logo before the main menu comes in. For the first launch.
+    bool arriving() const;
+    bool quiet() const;                           // Until the menu is there, nothing is read aloud and its music waits.
     // A picture that covers all of the world, if there is one, so that nobody has to draw what is behind it.
     struct Behind {
         PictureId picture = kNoPicture;
@@ -141,6 +146,12 @@ private:
     Rect settings_window() const;                 // Where the open page of Settings shows the world. Empty when it does not.
     static bool up(const HudState& hud) { return hud.stage == Stage::kMatchOver && !hud.replay.on && hud.results_age >= 0; }
     Rect whole() const;                           // The full screen, in points of the menu block.
+
+    // --- arrival.cpp ---
+    void advance_arrival(float seconds);
+    bool hurry_arrival(const InputEvent& e);      // True when the event was only for this.
+    float menu_arrived() const;                   // From 0 to 1.
+    void arriving_logo();
 
     // --- menus.cpp ---
     bool header(std::string_view title);          // True when Back was pressed.
@@ -371,6 +382,7 @@ private:
     std::function<void()> then_;                  // How this screen is left, once it is drawn whole. What it draws after leaving would be missing for a frame.
     float age_ = 10, leaving_age_ = 10;           // Seconds since this screen came in and the last one went.
     float2 pixels_ = {1440, 900};
+    float arrival_ = 100;                         // Seconds since the film opened onto the game.
     bool in_match_ = false, in_lobby_ = false;
     Stage stage_ = Stage::kWaiting;
     bool results_ = false;                        // The match is over and its results are up.

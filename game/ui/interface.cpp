@@ -115,6 +115,7 @@ std::vector<Request> Interface::take_requests() {
 }
 
 void Interface::handle(const InputEvent& e) {
+    if (hurry_arrival(e)) return;
     const bool press = e.what == InputEvent::What::kPress, release = e.what == InputEvent::What::kRelease;
     if (press || release) {
         const KeyPair& k = settings.bindings[size_t(Action::kScores)];
@@ -211,6 +212,7 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
     copied_age_ += seconds;
     leaving_age_ += seconds;
     note_age_ += seconds;
+    advance_arrival(seconds);
 
     const float s = min(pixels.x / kWidth, pixels.y / kHeight);
     const float2 origin = (pixels - float2(kWidth, kHeight) * s) * 0.5f;
@@ -230,7 +232,12 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
     }
     if (!in_match_ && menu_place_shown < 1) ui_.paint.fill(whole(), kInk.with(1 - menu_place_shown));
     if (gone < 1) backdrop(leaving_, 1 - gone);
-    backdrop(screen_, ease_out(here));
+    if (arriving()) {
+        ui_.paint.push_opacity(1 - menu_arrived());
+        ui_.paint.veil(kNone, 26);
+        ui_.paint.pop();
+    }
+    backdrop(screen_, ease_out(here) * menu_arrived());
     ui_.paint.pop();
 
     if (gone < 1 && leaving_ != Screen::kMatch) {
@@ -243,7 +250,7 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
         ui_.asleep = false;
     }
     ui_.paint.push(origin, s);
-    ui_.asleep = dialog_ != Dialog::kNone;
+    ui_.asleep = dialog_ != Dialog::kNone || arriving();
     if (screen_ == Screen::kMatch) {
         ui_.paint.push_opacity(ease_out(here));
         draw(screen_);
@@ -251,7 +258,7 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
     } else {
         // New screens rise into place with a small overshoot.
         const float rise = ui_.calm ? 0 : 1 - spring_out(here);
-        ui_.paint.push_opacity(ease_out(here * 1.6f));
+        ui_.paint.push_opacity(ease_out(here * 1.6f) * menu_arrived());
         ui_.paint.push_turn({kWidth * 0.5f, kHeight * 0.5f}, 0, 1 - 0.03f * rise);
         ui_.paint.push({0, 26 * rise}, 1);
         draw(screen_);
@@ -259,6 +266,7 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
         ui_.paint.pop();
         ui_.paint.pop();
     }
+    if (arriving()) arriving_logo();
     if (then_) std::exchange(then_, nullptr)();
     ui_.asleep = false;
     draw_dialog();
@@ -274,7 +282,7 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
     }
     ui_.paint.pop();
     ui_.end();
-    read_aloud();
+    if (!quiet()) read_aloud();
 }
 
 void Interface::draw(Screen screen) {
