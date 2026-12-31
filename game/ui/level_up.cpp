@@ -218,7 +218,7 @@ void Interface::weapon_sign(float y) {
     p.push({0, ui_.calm ? 0 : -14 * (1 - open) - 14 * out * out}, 1);
     const Rect r{x, y, wide, kHigh};
     ui_.smoke(r, 27, 0.72f);
-    if (const float lit = changed - kLocked; !ui_.calm && lit > 0 && lit < 0.6f) p.glow(r, 27, 6, kSun.with(0.7f * (1 - lit / 0.6f)), 24);
+    if (const float lit = changed - kLocked; !ui_.calm && lit > 0 && lit < 0.6f) p.box(r, {.radius = 27, .line = 3.5f, .line_colour = kSun.with(1 - lit / 0.6f), .smooth = true});
     changing_badge(mastery_badge(s.from), mastery_badge(s.to), {x + 44, y + kHigh * 0.5f}, kBadge, changed, 0);
     p.text(name, x + 114, y + 17, small);
     p.push_opacity(late);
