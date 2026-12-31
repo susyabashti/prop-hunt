@@ -85,7 +85,7 @@ void embers(Painter& p, float2 middle, float age, float opacity) {
 // A light that passes over the metal of a picture once, from the left to the right.
 void glint(Painter& p, const Cutout& what, Rect r, float t) {
     if (t <= 0 || t >= 1) return;
-    constexpr int kSteps = 18;
+    constexpr int kSteps = 36;
     const float wide = r.w * 0.34f, x = r.x - wide + (r.w + wide) * t;
     for (int i = 0; i < kSteps; ++i) {
         const float s = (float(i) + 0.5f) / kSteps, strong = ph::sin(s * kPi);
