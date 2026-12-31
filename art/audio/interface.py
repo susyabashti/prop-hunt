@@ -163,7 +163,7 @@ def _(rng, i):
     return place(2.4, *badge_changes(rng), (LOCKED, unit(ring), 0.30), (LOCKED + 0.02, bell("glock_soft_G6_01.wav", -7, 1.2), 0.12)), 0
 
 
-@ui("weapon-level", "A weapon's level", "The same badge, small and quick, in the middle of a hunt.", loud=-23, lead=True)
+@ui("weapon-level", "A weapon's level", "The same badge, small and quick, in the middle of a hunt.", loud=-21, lead=True)
 def _(rng, i):
     at = 0.14                                       # The sign has to open first.
     small = [(at + when, x, gain) for when, x, gain in badge_changes(rng, 1.45, 0.45)]

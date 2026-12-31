@@ -437,7 +437,7 @@ private:
     };
     struct Signs {
         std::vector<Sign> next;                   // The first is on show, when `age` is not below 0.
-        float age = -1;
+        float age = -1, rest = 0;                 // Seconds on show, and until it may come.
         int round = -1;
         std::unordered_map<std::string, int> before;  // XP of each weapon when the round began.
         std::unordered_map<std::string, int> told;    // Levels the player knows about.

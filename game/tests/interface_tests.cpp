@@ -1106,6 +1106,8 @@ void a_weapon_reaches_a_level() {
     g.ui.settings.read_aloud = true;
     const auto heard = [&] { return std::count(g.heard.begin(), g.heard.end(), Cue::kWeaponLevel); };
     g.open("hunter-weapon-level");
+    CHECK(heard() == 0, "it talks over the catch");
+    g.run();
     CHECK(heard() == 1 && shows(g.ui.painter().shapes(), kWeaponBadges), "%d signs", int(heard()));
     g.run(4);
     CHECK(!shows(g.ui.painter().shapes(), kWeaponBadges), "the sign stays");
@@ -1115,7 +1117,7 @@ void a_weapon_reaches_a_level() {
     CHECK(heard() == 1, "told %d times", int(heard()));
     // Another level that only the end of the round brought.
     g.ui.progress.mastery["ak-47"].xp += mastery_to_next(10);
-    g.run();
+    g.run(1);
     CHECK(heard() == 2 && std::any_of(g.said.begin(), g.said.end(), [](const SpokenLine& l) { return l.text == "AK-47, now level 11"; }), "told %d times", int(heard()));
 }
 

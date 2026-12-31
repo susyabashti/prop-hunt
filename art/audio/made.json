@@ -181,7 +181,7 @@
 {"file": "interface/slide-2", "id": "interface/slide", "seconds": 0.027, "channels": 1, "bytes": 4411, "peak": -15.1, "loud": -34.0, "made_from": []},
 {"file": "interface/tab-1", "id": "interface/tab", "seconds": 0.099, "channels": 1, "bytes": 5303, "peak": -9.4, "loud": -27.0, "made_from": [["foley", "rpg-audio/bookFlip1.mp3"]]},
 {"file": "interface/tab-2", "id": "interface/tab", "seconds": 0.1, "channels": 1, "bytes": 5853, "peak": -10.5, "loud": -27.0, "made_from": [["foley", "rpg-audio/bookFlip2.mp3"]]},
-{"file": "interface/weapon-level", "id": "interface/weapon-level", "seconds": 1.024, "channels": 1, "bytes": 17199, "peak": -9.7, "loud": -23.0, "made_from": [["foley", "impact-sounds/impactMetal_heavy_002.mp3"], ["masters", "AK-47/C_14.wav"], ["masters", "AK-47/C_8.wav"], ["masters", "AK-47/C_9.wav"], ["masters", "AR-15/D_12.wav"], ["masters", "AR-15/D_19.wav"]]},
+{"file": "interface/weapon-level", "id": "interface/weapon-level", "seconds": 1.024, "channels": 1, "bytes": 17303, "peak": -7.7, "loud": -21.0, "made_from": [["foley", "impact-sounds/impactMetal_heavy_002.mp3"], ["masters", "AK-47/C_14.wav"], ["masters", "AK-47/C_8.wav"], ["masters", "AK-47/C_9.wav"], ["masters", "AR-15/D_12.wav"], ["masters", "AR-15/D_19.wav"]]},
 {"file": "interface/wrong", "id": "interface/wrong", "seconds": 0.259, "channels": 1, "bytes": 5357, "peak": -3.3, "loud": -21.0, "made_from": []},
 {"file": "moments/change-1", "id": "moments/change", "seconds": 0.613, "channels": 1, "bytes": 10724, "peak": -7.0, "loud": -19.0, "made_from": []},
 {"file": "moments/change-2", "id": "moments/change", "seconds": 0.629, "channels": 1, "bytes": 10646, "peak": -8.2, "loud": -19.0, "made_from": []},

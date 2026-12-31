@@ -25,6 +25,7 @@ const float2 kStage{720, 372};
 constexpr float kLarge = 460;
 
 // The sign in a match goes through the change faster.
+constexpr float kSignWaits = 0.55f;                 // The catch itself has to be seen and heard first.
 constexpr float kSignFast = 1.45f, kSignOpens = 0.14f, kSignStays = 3.6f, kSignCloses = 0.3f, kSignSeen = 1.4f;
 
 float ease_in(float t) { return t * t * t; }
@@ -172,7 +173,10 @@ void Interface::watch_weapon_levels(const HudState& hud) {
         if (fresh || level <= told->second) return;
         const auto waiting = std::find_if(signs_.next.begin(), signs_.next.end(), [&](const Sign& s) { return s.skill == skill; });
         if (waiting != signs_.next.end() && signs_.age < 0) waiting->to = level;
-        else signs_.next.push_back({skill, told->second, level});
+        else {
+            if (signs_.next.empty()) signs_.rest = kSignWaits;
+            signs_.next.push_back({skill, told->second, level});
+        }
         told->second = level;
     };
     for (size_t w = 0; w < weapon_table().size(); ++w) {
@@ -195,6 +199,7 @@ void Interface::weapon_sign(float y) {
     const Sign& s = signs_.next.front();
     const std::string name = skill_name(s.skill), level = "Level " + std::to_string(s.to);
     if (signs_.age < 0) {
+        if ((signs_.rest -= ui_.seconds()) > 0) return;
         signs_.age = 0;
         ui_.cue(Cue::kWeaponLevel);
         speak(name + ", now level " + std::to_string(s.to));
