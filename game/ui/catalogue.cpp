@@ -307,7 +307,8 @@ int condition_of(float wear) { return wear < 0.07f ? 0 : wear < 0.15f ? 1 : wear
 std::span<const PictureFile> picture_files() {
     static const std::vector<PictureFile> all = [] {
         std::vector<PictureFile> out = {{kHunterPlace, "hunter-place.jpg", 1800, 1125}, {kHunterPlaceSoft, "hunter-place-soft.jpg", 720, 450}, {kLogo, "logo.webp", 1746, 725},
-                                        {kLevelBadges, "level-badges.webp", 2560, 1600}, {kBarrelPicture, "barrel.webp", 720, 720}};
+                                        {kLevelBadges, "level-badges.webp", 2560, 1600}, {kBarrelPicture, "barrel.webp", 720, 720},
+                                        {kEarnedBadges, "earned-badges.webp", 1760, 1320}, {kWeaponBadges, "weapon-badges.webp", 1600, 1280}, {kYearBadges, "year-badges-2027.webp", 4800, 960}};
         for (size_t i = 0; i < std::size(kPictures); ++i) out.push_back({PictureId(1 + i), kPictures[i].file, kPictures[i].width, kPictures[i].height});
         const float2 skins = kSkinCell * float2(float(1 + std::size(kFinishes)), float(weapon_table().size()));
         out.push_back({kSkinPicture, "weapon-skins.webp", skins.x, skins.y});
@@ -352,12 +353,16 @@ PictureId glove_picture(int glove, std::string_view hunter) {
     return glove < int(std::size(kGloves)) ? find_picture("pair-", kGloves[glove].id) : kNoPicture;
 }
 PictureId glove_picture_in_hand(int glove, std::string_view hunter) { return has_pictures(hunter) && glove < int(std::size(kGloves)) ? in_hand(max(glove, -1)) : kNoPicture; }
-Cutout level_badge(int level) {
-    constexpr int kAcross = 8, kDown = 5;
-    const int i = std::clamp(level, 1, kAcross * kDown) - 1;
-    const float2 at{float(i % kAcross) / kAcross, float(i / kAcross) / kDown};
-    return {kLevelBadges, {at.x, at.y, at.x + 1.f / kAcross, at.y + 1.f / kDown}, 1};
+// The badges are in rows, all the same size. As in art/badges/pack.py.
+static Cutout one_of(PictureId picture, int i, int across, int down) {
+    i = std::clamp(i, 0, across * down - 1);
+    const float2 one{1.f / float(across), 1.f / float(down)}, at{float(i % across) * one.x, float(i / across) * one.y};
+    return {picture, {at.x, at.y, at.x + one.x, at.y + one.y}, 1};
 }
+Cutout level_badge(int level) { return one_of(kLevelBadges, level - 1, 8, 5); }
+Cutout mastery_badge(int level) { return one_of(kWeaponBadges, level - 1, 5, 4); }
+Cutout earned_badge(Badge badge) { return one_of(kEarnedBadges, int(badge), 4, 3); }
+Cutout year_badge(int, int times) { return one_of(kYearBadges, times - 1, 5, 1); }  // 2027 is the only one so far.
 Cutout weapon_look(int weapon, int finish) {
     const float2 size = size_of(weapon_picture(weapon)), room = kSkinCell - 2 * kSkinEdge;
     const float k = min(room.x / size.x, room.y / size.y);

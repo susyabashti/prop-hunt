@@ -53,10 +53,7 @@ std::string grouped(int n) {
 
 // --- Shared ---
 
-void Interface::level_picture(int level, Rect r, float opacity) {
-    const Cutout look = level_badge(level);
-    ui_.paint.picture(look.picture, r, opacity, 0, look.part);
-}
+void Interface::level_picture(int level, Rect r, float opacity) { badge_picture(level_badge(level), r, opacity); }
 
 // How far the player is, in a bar with an ink edge or without one.
 void Interface::xp_bar(Rect r, float part, float line, Colour behind) {
@@ -66,13 +63,20 @@ void Interface::xp_bar(Rect r, float part, float line, Colour behind) {
     if (part > 0) p.fill({in.x, in.y, max(in.w * saturate(part), in.h), in.h}, kSun, in.h * 0.5f);
 }
 
-void Interface::rarity_glow(Rarity r, float2 at, float strength) {
-    constexpr int kSteps = 64;                    // One on top of the other, so that it is brightest behind them.
-    const Colour light = mix(colour_of(r), kPaper, 0.25f).with(0.014f * strength);
+void Interface::rarity_glow(Rarity r, float2 at, float strength) { glow(mix(colour_of(r), kPaper, 0.25f).with(0.014f * strength), at, {760, 851.2f}); }
+
+void Interface::glow(Colour light, float2 at, float2 size) {
+    constexpr int kSteps = 64;                    // One on top of the other, so that it is brightest in the middle.
     for (int i = 1; i <= kSteps; ++i) {
-        const float wide = 760 * float(i) / kSteps;
-        ui_.paint.box(around(at, wide, wide * 1.12f), {.fill = light, .radius = wide * 0.5f, .smooth = true});
+        const float2 one = size * (float(i) / kSteps);
+        ui_.paint.box(around(at, one.x, one.y), {.fill = light, .radius = min(one.x, one.y) * 0.5f, .smooth = true});
     }
+}
+
+void Interface::tick(float2 at) {
+    const Rect r = around(at, 26, 26);
+    ui_.paint.box(r, {.fill = kSun, .radius = 9, .line = 2.5f});
+    ui_.paint.icon("check", around(at, 14, 14), kInk);
 }
 
 // One turned square for a common skin, and one more for each step up.
@@ -89,11 +93,10 @@ void Interface::rarity_marks(Rarity r, float x, float y, Align align) {
 }
 
 // The way to a barrel that waits. True when it was pressed.
-bool Interface::barrel_button(Rect r) {
+bool Interface::barrel_button(Rect r, bool main) {
     const WidgetId id = Ui::id("open-barrel");
-    ui_.focus_first(id);
-    ui_.main_action(id);
-    if (!ui_.button(id, r, progress.waiting() > 1 ? "Open a barrel" : "Open the barrel", {.kind = ButtonKind::kMain, .text = 34})) return false;
+    if (main) ui_.focus_first(id), ui_.main_action(id);
+    if (!ui_.button(id, r, progress.waiting() > 1 ? "Open a barrel" : "Open the barrel", {.kind = main ? ButtonKind::kMain : ButtonKind::kSecond, .text = main ? 34.f : 26.f})) return false;
     then_ = [this] { go(Screen::kBarrel); };
     return true;
 }
@@ -112,14 +115,15 @@ void Interface::level_card() {
 
     const bool gift = progress.waiting() > 0, top = progress.level >= kTopLevel;
     const float left = r.x + 162, wide = r.right() - 20 - left;
-    const std::string level = "Level " + std::to_string(progress.level), rest = top ? "The top" : grouped(xp_to_next(progress.level) - progress.xp) + " XP to go";
+    const std::string level = "Level " + std::to_string(progress.level), rest = top ? "Take your badge" : grouped(xp_to_next(progress.level) - progress.xp) + " XP to go";
     p.text(level, left, r.y + 27, ui_.fitted(level, wide, display(34, kPaper)));
     p.text(rest, left, r.y + 65, ui_.fitted(rest, wide, body(15, kPaper, Font::kBody)));
     xp_bar({r.x + 24, r.y + 97, r.w - 48, 18}, progress.part(), 3, kInk.with(0.7f));
     level_picture(progress.level, around({r.x + 78, r.y + 28}, 150, 150));
-    if (gift) {                                   // On the edge of it, as if it sat there.
+    if (gift || top) {                            // On the edge of it, as if it sat there.
         const Rect barrel = around({r.right() - 46, r.y - 26}, 88, 88);
-        p.picture(kBarrelPicture, barrel);
+        if (top) badge_picture(next_year_badge(), barrel.grown(8));
+        else p.picture(kBarrelPicture, barrel);
         p.box({barrel.right() - 17, barrel.y - 1, 18, 18}, {.fill = kSun, .radius = 9, .line = 2.5f});
     }
     if (ui_.wants_words(id)) {
@@ -219,25 +223,13 @@ void Interface::match_pay(const HudState& hud) {
         }
     }
 
-    // Hunters that came with a level. Nobody knows who they are until their barrel is open.
-    std::vector<int> new_ones;
-    for (int l : pay.reached)
-        if (stranger_at(l) && new_ones.size() < 3) new_ones.push_back(hunter_at(l));
-    float left = 720 - (424 * float(new_ones.size()) - 16) * 0.5f;
-    for (int h : new_ones) {
-        const Rect r{left, 640, 408, 88};
-        left += 424;
-        p.box(r, {.fill = kInk.with(ui_.solid ? 1.f : 0.8f), .radius = 24});
-        hunter_face(h, {r.x + 14, r.y + 14, 72, 60}, 14);
-        ui_.text_within(h < 0 ? "Who is it?" : hunter_kinds[size_t(h)].name, r.x + 104, r.y + 22, r.w - 124, display(23, kPaper));
-        p.text("New Hunter", r.x + 104, r.y + 50, body(15, kSun));
-    }
+    news_cards(640);
 
-    // Again, or a barrel first when one waits.
+    // Again, or first what waits: the badge of the year, or else a barrel.
     int want = 0;
     bool me = false;
     for (const HudPlayer& m : hud.players) want += m.wants_rematch, me = me || (m.you && m.wants_rematch);
-    const bool barrel = progress.waiting() > 0;
+    const bool top = progress.level >= kTopLevel, barrel = top || progress.waiting() > 0;
     const WidgetId again = Ui::id("again");
     const Rect leave = barrel ? Rect{293, 787, 195, 70} : Rect{472, 787, 195, 70}, play = barrel ? Rect{508, 787, 200, 70} : Rect{687, 784, 276, 76};
     if (ui_.button(Ui::id("to-main"), leave, "Main menu", {.text = 26})) ask(Request::What::kLeaveMatch);
@@ -248,7 +240,8 @@ void Interface::match_pay(const HudState& hud) {
     const std::string wanted = std::to_string(want) + " of " + std::to_string(hud.players.size()) + " want to play again";
     if (me) p.text(wanted, play.centre().x, 868, Ui::on_scene(15).at(Align::kCentre));
     ui_.name(again, me ? "You want to play again. Waiting for the others" : "Play again", wanted);
-    if (barrel) barrel_button({728, 784, 340, 76});
+    if (top) year_button({728, 784, 340, 76});
+    else if (barrel) barrel_button({728, 784, 340, 76});
 }
 
 // --- Levels ---
@@ -269,7 +262,7 @@ void Interface::hunter_face(int hunter, Rect r, float radius) {
 }
 
 int Interface::hunter_at(int level) const {
-    if (!stranger_at(level)) return -1;
+    if (!progress.brings_stranger(level)) return -1;
     const size_t place = size_t((level - kFirstStranger) / kStrangerEvery);
     for (size_t h = 0; h < hunter_kinds.size(); ++h)
         if (place < progress.hunters.size() && hunter_kinds[h].id == progress.hunters[place]) return int(h);
@@ -277,9 +270,19 @@ int Interface::hunter_at(int level) const {
 }
 
 void Interface::rewards() {
-    Painter& p = ui_.paint;
     if (ui_.icon_button(Ui::id("back"), {40, 38, 52, 52}, "arrow-left", "Back") || ui_.back()) then_ = [this] { back(); };
+    if (const int next = top_tabs("rewards", {"Level", "Badges", "Mastery"}, int(rewards_page_)); next >= 0)
+        then_ = [this, next] { ui_.cue(Cue::kTab), to_rewards(RewardsPage(next)); };
+    switch (rewards_page_) {
+        case RewardsPage::kWall: return badge_wall();
+        case RewardsPage::kMastery: return mastery_page();
+        case RewardsPage::kLevel:
+        case RewardsPage::kCount: level_page();
+    }
+}
 
+void Interface::level_page() {
+    Painter& p = ui_.paint;
     const bool top = progress.level >= kTopLevel;
     level_picture(progress.level, {56, 100, 260, 260});
     p.text("Level " + std::to_string(progress.level), 330, 148, Ui::title(50));
@@ -298,18 +301,12 @@ void Interface::rewards() {
     if (left) p.fill({bar.x, bar.y, max(bar.w * float(left) / Week::kDouble, bar.h), bar.h}, kSun, 6);
     p.text(rest, bar.right() + 12, twice.y + 12, words);
 
-    // How the others see you.
-    const Rect card{964, 120, 416, 112};
-    p.box(card, {.fill = rgb(0x33241b).with(ui_.solid ? 1.f : 0.94f), .radius = 28, .shadow = {8, 18, kInk.with(0.4f)}});
-    int mine = 0;
-    for (size_t h = 0; h < hunter_kinds.size(); ++h)
-        if (hunter_kinds[h].id == profile.hunter) mine = int(h);
-    hunter_face(mine, {card.x + 20, card.y + 20, 84, 72}, 18);
-    p.text("You", card.x + 122, card.y + 43, display(30, kPaper));
-    level_picture(progress.level, {card.right() - 106, card.y + 10, 92, 92});
-
+    name_card({964, 120, 416, 218});
     level_track();
-    if (progress.waiting()) barrel_button({1040, 784, 340, 76});
+    if (top) {
+        year_button({1040, 784, 340, 76});
+        if (progress.waiting()) barrel_button({790, 787, 230, 70}, false);
+    } else if (progress.waiting()) barrel_button({1040, 784, 340, 76});
     else ui_.focus_first(Ui::id("track"));
 }
 
@@ -346,30 +343,28 @@ void Interface::level_track() {
         const float middle = r.centre().x;
         level_picture(l, {middle - 75, r.y + 22, 150, 150}, l < progress.level ? 0.5f : 1);
         p.text(std::to_string(l), middle, r.y + 180, display(24, kPaper).at(Align::kCentre));
-        if (!barrel_at(l) && !stranger_at(l)) {
+        const bool barrel = progress.brings_barrel(l), stranger = progress.brings_stranger(l);
+        if (!barrel && !stranger) {
             p.fill(around({middle, r.y + 276}, 10, 10), kPaper.with(0.35f), 5);
             continue;
         }
         const Rect gift = around({middle, r.y + 276}, 104, 104);
         p.fill(gift, had ? rgb(0xe9d3ab) : kPaper, 22);
-        if (barrel_at(l)) p.picture(kBarrelPicture, around(gift.centre(), 78, 78));
-        if (stranger_at(l)) {
+        if (barrel) p.picture(kBarrelPicture, around(gift.centre(), 78, 78));
+        if (l == kTopLevel) badge_picture(next_year_badge(), around({gift.right() - 14, gift.bottom() - 20}, 92, 92));
+        if (stranger) {
             const Rect face{gift.right() - 52, gift.bottom() - 40, 64, 48};
             p.fill(face.grown(3), kInk, 15);
             hunter_face(hunter_at(l), face, 12);
         }
-        if (had) {
-            const Rect tick{gift.right() - 17, gift.y - 9, 26, 26};
-            p.box(tick, {.fill = kSun, .radius = 9, .line = 2.5f});
-            p.icon("check", around(tick.centre(), 14, 14), kInk);
-        }
+        if (had) tick({gift.right() - 4, gift.y + 4});
     }
     track_.at = ui_.calm ? track_.to : track_.at + (track_.to - track_.at) * (1 - exp(-14 * ui_.seconds()));
 
     if (ui_.wants_words(id)) {
-        std::string brings = barrel_at(track_.look) ? track_.look == kTopLevel ? "a barrel with only Rare and Legendary skins" : "a barrel" : "";
+        std::string brings = progress.brings_barrel(track_.look) ? track_.look == kTopLevel ? "the badge of the year, and a barrel with only Rare and Legendary skins" : "a barrel" : "";
         const int h = hunter_at(track_.look);
-        if (stranger_at(track_.look)) brings += (brings.empty() ? "" : ", and ") + (h < 0 ? "a new Hunter" : hunter_kinds[size_t(h)].name);
+        if (progress.brings_stranger(track_.look)) brings += (brings.empty() ? "" : ", and ") + (h < 0 ? "a new Hunter" : hunter_kinds[size_t(h)].name);
         ui_.name(id, "Levels"), ui_.value(id, "Level " + std::to_string(track_.look) + (track_.look <= progress.level ? ", reached" : "") + (brings.empty() ? "" : ": " + brings));
     }
 }

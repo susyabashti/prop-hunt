@@ -6,10 +6,13 @@ way it all looks were approved on 2026-12-30.
 | Part | What it does |
 | :--- | :--- |
 | `game/sim/deeds` | Watches a match and counts what each player does in a round |
+| `game/sim/honours.h` | The badges that go with a name, as the others get to see them |
 | `game/net` | The server tells every player their own deeds once the round is over, and nobody else's. So nobody learns from them where somebody hides |
 | `game/progress` | Turns deeds into XP, levels and barrels, opens barrels, and writes and reads it all as text |
+| `game/progress/honours` | The twelve badges, the levels of the weapons and the badge of the year: names, numbers and what they bring |
 | `game/ui/owned` | What a player may put on: earned skins, the first Hunters, and those they met |
 | `game/ui/rewards.cpp` | The screens: XP after a match, all levels, opening a barrel |
+| `game/ui/badges.cpp` | The rest of them: the wall of badges, the name card, the levels of the weapons, the badge of the year |
 
 `game/progress` never asks for the time or makes up a number. The app hands it the day and something that is hard to
 guess, so the tests can play through years, and a server can run the same code.
@@ -71,6 +74,51 @@ the rows, in `game/progress/progress.cpp`, or no barrel will ever hold it.
 
 The three stay on offer until one is kept, even if the player leaves the game.
 
+## Badges
+
+Twelve badges are for great rounds. The server notices eight of them, in `DeedWatcher::feats` in `game/sim/deeds`, and
+`Progress::add` counts what the other four need over a match or over all of them. A player can put three on their name card, and everybody sees those beside the
+name at the end of a match.
+
+| Badge | How |
+| :--- | :--- |
+| Quick draw | Catch three Props in ten seconds |
+| One-person posse | Catch every Prop of a round yourself |
+| Bullseye | Catch three Props in a round without a missed shot |
+| Close shave, Old school | Catch three Props in a match with the karambit, or with the mallet |
+| Last second | Catch the last Prop with five seconds to go |
+| Bounty hunter | Catch 1,000 Props |
+| Never there | Survive every hiding round of a match without a scratch |
+| Last one standing | Win a round as the only Prop left |
+| Nerves of steel | Survive a round without changing form or moving |
+| Close call | Survive a round with 5 health or less |
+| Sly fox | Have 500 of your decoys shot |
+
+A new one goes at the end of `Badge`, and its picture at the end of `EARNED` in `art/badges/pack.py`.
+
+## Weapon levels
+
+Each weapon has 20 levels, and so has hiding. The XP that were earned with it count, but nothing for rounds, wins or a
+doubled week. Those of pistols and melee weapons count three times, because they are used far less. The first level takes 300 and each one more than the last. All of them share the same 20 badges.
+
+| Level | A weapon brings | Hiding brings |
+| ---: | :--- | :--- |
+| 10 | A barrel with three skins for it | Alley Tag for one of the weapons carried |
+| 15 | Maestro, Factory New | |
+| 20 | Night Watch, Factory New | Alley Tag for every weapon |
+
+These three finishes are in no barrel, so they show what somebody has done.
+
+## The badge of the year
+
+At level 40 a player takes the badge of the year and starts again at level 1. They press a button for that, so it can wait,
+and XP that were earned at the top count for the next climb. Everything else stays. The levels pay their barrels again, but
+the new Hunters and the barrel of level 2 come only the first time.
+
+The badge can be earned several times a year: its stones go from pearl to emerald, sapphire, amethyst and ruby. **Each year
+needs a badge of its own**, drawn in `art/badges/year.py`, with `kLastYear` in `game/progress/honours.h` and `year_badge()` in
+`game/ui/catalogue.cpp`. Without one, the last there is goes on being earned.
+
 ## Where it is kept
 
 On the player's own computer, next to the settings, as lines of text. Lines that a version does not know are skipped, and
@@ -78,6 +126,6 @@ numbers are kept within limits. Somebody who wants to can change that file, whic
 looks. So **nothing earned this way may ever be traded or sold**. Once there are accounts, the match server
 reports the deeds of each match, and a service of ours pays them once and opens the barrels with this same code.
 
-The level that others see comes from the player's own game too, and is only shown.
+The level and the badges that others see come from the player's own game too, and are only shown.
 
 `--all-skins` starts the Mac app with every skin and Hunter, for trying them out. It leaves what was earned alone.

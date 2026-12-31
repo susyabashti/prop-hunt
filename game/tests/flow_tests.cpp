@@ -58,7 +58,7 @@ struct Person {
     void frame() {
         if (flow.running() && flow.running()->hosted()) flow.running()->hosted()->step();
         flow.map_on_show(flow.wanted_map(profile));
-        flow.level = progress.level;
+        flow.honours = progress.honours();
         flow.update(1.f / 60, controls, profile);
         for (const RoundDeeds& d : flow.take_deeds()) progress.add(d, 20000);
         controls.pressed.reset();
@@ -247,11 +247,11 @@ void again() {
     CHECK(p.progress.match.over && p.progress.matches == 1 && p.progress.level == 2 && p.progress.barrels == 1, "level %d and %d barrels after %d matches", p.progress.level, p.progress.barrels, p.progress.matches);
     const auto shown = [&] {
         for (const HudPlayer& h : p.flow.hud().players)
-            if (h.you) return h.level;
+            if (h.you) return int(h.honours.level);
         return -1;
     };
     CHECK(wait(1, {&p}, [&] { return shown() == 2; }), "the others see level %d", shown());
-    for (const HudPlayer& h : p.flow.hud().players) CHECK(h.you || h.level == 0, "a computer player has level %d", h.level);
+    for (const HudPlayer& h : p.flow.hud().players) CHECK(h.you || h.honours == Honours(), "a computer player has level %d", h.honours.level);
     p.ask(What::kPlayAgain, 1);
     CHECK(wait(6, {&p}, [&] { return p.flow.menu().in_lobby; }) && p.you()->ready, "nobody went back to the lobby");
     CHECK(wait(8, {&p}, [&] { return p.flow.session() != nullptr; }) && p.flow.hud().round == 1, "the second match did not start");

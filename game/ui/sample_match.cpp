@@ -13,8 +13,13 @@ constexpr float kFinding = 5, kLobby = 12, kHiding = 15, kHunt = 70, kFrenzy = 2
 const char* const kNames[12] = {"You", "Maya", "Otto", "June", "Pip", "Nils", "Tess", "Bo", "Ines", "Kit", "Lou", "Zeke"};
 const char* const kCarried[12] = {"", "MP5, karambit", "Remington 870", "M4A1-S", "MP5, mallet", "MP5", "Party of 2", "Party of 2", "", "", "", ""};
 const int kPings[12] = {18, 24, 31, 22, 46, 28, 20, 33, 27, 19, 25, 36};
-const int kLevels[12] = {17, 31, 39, 12, 5, 22, 8, 16, 26, 38, 1, 40};
-constexpr int kToday = 20817;                    // A Wednesday.
+constexpr Badge kNoBadge = Badge::kCount;
+const Honours kHonours[12] = {
+    {17, 0, 0, {Badge::kLastStanding, Badge::kCloseCall, kNoBadge}}, {31, 0, 0, {Badge::kLastSecond, Badge::kPosse, kNoBadge}}, {39, 27, 1, {Badge::kBounty, Badge::kFox, Badge::kPosse}},
+    {12, 0, 0, {Badge::kBullseye, kNoBadge, kNoBadge}}, {5, 0, 0, {kNoBadge, kNoBadge, kNoBadge}}, {22, 27, 3, {Badge::kGhost, Badge::kNerves, Badge::kOldSchool}},
+    {8, 0, 0, {Badge::kCloseShave, kNoBadge, kNoBadge}}, {16, 0, 0, {Badge::kQuickDraw, Badge::kLastStanding, kNoBadge}}, {26, 0, 0, {Badge::kGhost, Badge::kFox, kNoBadge}},
+    {38, 27, 2, {Badge::kBullseye, kNoBadge, kNoBadge}}, {1, 0, 0, {kNoBadge, kNoBadge, kNoBadge}}, {40, 27, 5, {Badge::kBounty, Badge::kQuickDraw, Badge::kNerves}}};
+constexpr int kToday = 20817;                    // A Wednesday, 30 December 2026.
 
 // Somebody who has played for a month.
 Progress sample_progress(std::string_view scene) {
@@ -23,6 +28,15 @@ Progress sample_progress(std::string_view scene) {
     p.matches = 52;
     p.items = {{"ak-47", "sundown-fade", 0.2131f}, {"ak-47", "krakens-toll", 0.5124f}, {"ak-47", "plaza-tile", 0.0312f}, {"mp5", "ruby", 0.0942f}, {"mp5", "nautilus", 0.2874f}, {"mp5", "halftone-dusk", 0.1803f},
                {"mp5", "ruby", 0.4418f}, {"m4a1-s", "shard", 0.1312f}, {"glock-18", "halftone-dusk", 0.2904f}, {"karambit", "sea-opal", 0.5126f}, {"", "scarab-gloves", 0.0781f}};
+    const auto skill = [&](const char* id, int level, float part) {
+        Progress::Mastery& m = p.mastery[id];
+        for (int l = 1; l < level; ++l) m.xp += mastery_to_next(l);
+        m.xp += int(part * float(mastery_to_next(level))), m.paid = level;
+    };
+    skill("mp5", 6, 0.03f), skill("ak-47", 9, 0.76f), skill("m4a1-s", 3, 0.05f), skill("glock-18", 8, 0.4f), skill("karambit", 3, 0.46f), skill(std::string(kHidingSkill).c_str(), 9, 0.55f);
+    p.badge_days[size_t(Badge::kGhost)] = p.badge_days[size_t(Badge::kCloseCall)] = kToday - 9;
+    p.worn = {Badge::kGhost, Badge::kCloseCall, kNoBadge};
+    p.catches = 94, p.decoys = 27;
     if (scene == "match-xp") {                    // A good match, which brings a level, a barrel and a Hunter.
         p.hunters = {"strongman"};
         p.level = 14, p.xp = xp_to_next(14) - 1300, p.week_xp = 4180;
@@ -32,12 +46,14 @@ Progress sample_progress(std::string_view scene) {
             d.round = uint8_t(round), d.people = 8, d.took_part = true, d.won = round % 2 == 1, d.match_over = round == 7, d.match_won = true;
             if (round % 2) d.weapons = {{uint8_t(find_weapon("ak-47")), uint8_t(1 + round / 4), uint8_t(round / 3), uint8_t(round / 5)}};
             else d.seconds_hidden = uint16_t(60 + 15 * round), d.survived = round == 4, d.escapes = round == 6, d.decoys_shot = uint8_t(round / 3);
+            if (round == 5) d.feats = uint16_t(1 << int(Badge::kLastSecond));
             p.add(d, kToday);
         }
         return p;
     }
     p.level = 17, p.xp = xp_to_next(17) - 9470, p.week_xp = 4215, p.barrels = 1;
     p.hunters = {"strongman", "detective"};
+    if (scene.starts_with("year")) p.level = kTopLevel, p.xp = 1800, p.years = {{2027, 1}}, p.barrels = 0;
     if (scene.starts_with("stranger")) p.hunters.pop_back(), p.strangers = 1, p.stranger = "detective";
     if (scene.starts_with("barrel")) p.barrels = 0, p.offer = {{"ak-47", "plaza-tile", 0.0943f}, {"mallet", "sundown-fade", 0.4612f}, {"ak-47", "ruby", 0.1187f}};
     p.begin_match();
@@ -281,7 +297,7 @@ void SampleMatch::update(float seconds, const ControlState& c) {
             hud_.in_match = true;
             hud_.map_name = map_name(menu_.map);
             for (const auto* team : {&menu_.hunters, &menu_.props})
-                for (const MenuPlayer& m : *team) hud_.players.push_back({.number = m.number, .name = m.name, .colour = m.colour, .level = kLevels[m.colour], .you = m.you, .muted = m.muted, .ping_ms = kPings[m.colour]});
+                for (const MenuPlayer& m : *team) hud_.players.push_back({.number = m.number, .name = m.name, .colour = m.colour, .honours = kHonours[m.colour], .you = m.you, .muted = m.muted, .ping_ms = kPings[m.colour]});
             take_weapons(profile_);
             begin_round(menu_.your_team);
             menu_.in_lobby = false;
@@ -392,7 +408,7 @@ const std::vector<std::string>& SampleMatch::scenes() {
     static const std::vector<std::string> all = {
         "main", "finding", "opening", "friends", "friends-join", "friends-invite", "friends-online", "friends-online-join", "friends-online-invite", "problem", "play", "lobby", "loadout", "loadout-weapons", "loadout-many", "loadout-close", "loadout-in-hand", "loadout-gloves", "loadout-gloves-close", "loadout-gloves-in-hand", "hunters", "hunters-many", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits", "pause",
         "hunter-hiding", "hunter-hunt", "hunter-whistle", "hunter-frenzy", "hunter-inspect", "scoreboard",
-        "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "prop-replay", "round-headline", "last-catch", "round-over", "match-over", "match-xp", "rewards", "barrel", "barrel-open", "barrel-kept", "stranger", "stranger-met"};
+        "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "prop-replay", "round-headline", "last-catch", "round-over", "match-over", "match-xp", "rewards", "rewards-badges", "rewards-mastery", "year", "barrel", "barrel-open", "barrel-kept", "stranger", "stranger-met"};
     return all;
 }
 
@@ -426,6 +442,9 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
 
     if (is("main") || is("finding") || is("opening")) return open(Screen::kMain);
     if (is("rewards")) return open(Screen::kRewards);
+    if (is("rewards-badges")) return open(Screen::kRewards), ui.show_rewards(RewardsPage::kWall), true;
+    if (is("rewards-mastery")) return open(Screen::kRewards), ui.show_rewards(RewardsPage::kMastery), true;
+    if (is("year")) return open(Screen::kYear);
     if (name.starts_with("barrel")) return open(Screen::kBarrel), ui.show_barrel(is("barrel") ? 0 : 3, is("barrel-kept") ? 1 : -1), true;
     if (name.starts_with("stranger")) return open(Screen::kBarrel), ui.show_stranger(is("stranger-met")), true;
     if (name.starts_with("friends") && !inviting) {
@@ -473,7 +492,7 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
     hud_.in_match = true;
     hud_.map_name = map_name(menu_.map);
     for (const auto* team : {&menu_.hunters, &menu_.props})
-        for (const MenuPlayer& m : *team) hud_.players.push_back({.number = m.number, .name = m.name, .colour = m.colour, .level = m.you ? ui.progress.level : kLevels[m.colour], .you = m.you, .muted = m.muted, .ping_ms = kPings[m.colour]});
+        for (const MenuPlayer& m : *team) hud_.players.push_back({.number = m.number, .name = m.name, .colour = m.colour, .honours = m.you ? ui.progress.honours() : kHonours[m.colour], .you = m.you, .muted = m.muted, .ping_ms = kPings[m.colour]});
     take_weapons(profile_);
     hud_.round = 4;
     begin_round(prop ? Team::kProps : Team::kHunters);

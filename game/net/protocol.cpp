@@ -56,6 +56,14 @@ void read_outfit(BitReader& in, Outfit& o) {
     read_skin(in, o.gloves);
     for (SkinChoice& s : o.weapons) read_skin(in, s);
 }
+void write_honours(BitWriter& out, const Honours& h) {
+    out.bits(h.level, 6), out.bits(h.year, 7), out.bits(h.times, 3);
+    for (Badge b : h.worn) out.bits(uint32_t(b), 5);
+}
+void read_honours(BitReader& in, Honours& h) {
+    h.level = uint8_t(in.bits(6)), h.year = uint8_t(in.bits(7)), h.times = uint8_t(in.bits(3));
+    for (Badge& b : h.worn) b = Badge(std::min(in.bits(5), uint32_t(Badge::kCount)));
+}
 void write_u64(BitWriter& out, uint64_t v) {
     out.u32(uint32_t(v));
     out.u32(uint32_t(v >> 32));
@@ -131,7 +139,7 @@ Bytes write_hello(const Hello& h) {
     out.text(h.name);
     write_loadout(out, h.loadout);
     write_outfit(out, h.outfit);
-    out.bits(h.level, 6);
+    write_honours(out, h.honours);
     return out.bytes();
 }
 bool read_hello(BitReader& in, Hello& h) {
@@ -141,7 +149,7 @@ bool read_hello(BitReader& in, Hello& h) {
     h.name = in.text();
     read_loadout(in, h.loadout);
     read_outfit(in, h.outfit);
-    h.level = uint8_t(in.bits(6));
+    read_honours(in, h.honours);
     return in.ok();
 }
 
@@ -151,7 +159,7 @@ Bytes write_wish(const Wish& w) {
     out.bits(uint32_t(w.side + 1), 2);
     write_loadout(out, w.loadout);
     write_outfit(out, w.outfit);
-    out.bits(w.level, 6);
+    write_honours(out, w.honours);
     return out.bytes();
 }
 Bytes write_goodbye() { return begin(FromPlayer::kGoodbye).bytes(); }
@@ -160,7 +168,7 @@ bool read_wish(BitReader& in, Wish& w) {
     w.side = int8_t(int(in.bits(2)) - 1);
     read_loadout(in, w.loadout);
     read_outfit(in, w.outfit);
-    w.level = uint8_t(in.bits(6));
+    read_honours(in, w.honours);
     return in.ok() && w.side <= 1;
 }
 
@@ -265,7 +273,7 @@ Bytes write_roster(const Roster& roster) {
         out.text(r.name);
         out.bits(r.side, 1);
         out.bits(r.colour, 4);
-        out.bits(r.level, 6);
+        write_honours(out, r.honours);
         fields_of_row(r, [&](const uint16_t& v) { out.number(v); });
     }
     return out.bytes();
@@ -279,7 +287,7 @@ bool read_roster(BitReader& in, Roster& roster) {
         r.name = clean_name(in.text());
         r.side = uint8_t(in.bits(1));
         r.colour = uint8_t(in.bits(4));
-        r.level = uint8_t(in.bits(6));
+        read_honours(in, r.honours);
         fields_of_row(r, [&](uint16_t& v) { v = uint16_t(in.number()); });
     }
     return in.ok();
@@ -289,6 +297,7 @@ Bytes write_deeds(const RoundDeeds& d) {
     BitWriter out = begin(FromServer::kDeeds);
     out.bits(d.round, 8), out.bits(d.people, 4);
     out.flag(d.took_part), out.flag(d.won), out.flag(d.match_over), out.flag(d.match_won), out.flag(d.survived);
+    out.flag(d.hid), out.bits(d.feats, kBadges);
     out.bits(d.seconds_hidden, 16), out.bits(d.escapes, 8), out.bits(d.decoys_shot, 8);
     const size_t weapons = std::min<size_t>(d.weapons.size(), 31);
     out.bits(uint32_t(weapons), 5);
@@ -301,6 +310,7 @@ Bytes write_deeds(const RoundDeeds& d) {
 bool read_deeds(BitReader& in, RoundDeeds& d) {
     d.round = uint8_t(in.bits(8)), d.people = uint8_t(in.bits(4));
     d.took_part = in.flag(), d.won = in.flag(), d.match_over = in.flag(), d.match_won = in.flag(), d.survived = in.flag();
+    d.hid = in.flag(), d.feats = uint16_t(in.bits(kBadges));
     d.seconds_hidden = uint16_t(in.bits(16)), d.escapes = uint8_t(in.bits(8)), d.decoys_shot = uint8_t(in.bits(8));
     d.weapons.resize(in.bits(5));
     for (WeaponDeeds& w : d.weapons) {

@@ -395,6 +395,32 @@ std::vector<Kind> everything() {
             p.level = l, p.xp = xp, p.week_xp = l * 200, p.barrels = l / 10;
             g.ui.show(Screen::kMain), g.ui.show(Screen::kRewards);
         });
+    const auto decorated = [](Progress& p, int times) {
+        p.badge_days.fill(20000), p.worn = {Badge::kLastStanding, Badge::kCloseCall, Badge::kLastStanding}, p.years = {{2027, times}};
+    };
+    for (const int barrels : {0, 3})
+        for (const RewardsPage page : {RewardsPage::kLevel, RewardsPage::kWall})
+            add("rewards", std::string("every badge, at the top again") + (barrels ? " with barrels" : "") + (page == RewardsPage::kWall ? ", all of them" : ""), [decorated, barrels, page](Game& g) {
+                decorated(g.ui.progress, 3), g.ui.progress.level = 40, g.ui.progress.xp = 90000, g.ui.progress.barrels = barrels;
+                g.ui.show(Screen::kMain), g.ui.show_rewards(page);
+            });
+    add("rewards-badges", "nothing yet", [](Game& g) { g.ui.progress = {}; });
+    add("rewards-mastery", "nothing yet", [](Game& g) { g.ui.progress = {}; });
+    add("rewards-mastery", "every weapon at the top", [](Game& g) {
+        for (const Weapon& w : weapon_table()) g.ui.progress.mastery[w.id].xp = 90000;
+    });
+    add("rewards-mastery", "many weapons", [](Game& g) { g.ui.weapon_copies = 4; });
+    for (const int times : {0, 1, 5, 120}) add("year", "earned " + std::to_string(times) + " times", [times](Game& g) { g.ui.progress.years = {{2027, times}}; });
+    add("match-xp", "badges, and nothing that is new", [](Game& g) { g.ui.progress.match.badges = {Badge::kLastStanding, Badge::kPosse, Badge::kCloseCall, Badge::kNerves}; });
+    add("match-xp", "at the top", [](Game& g) {
+        g.ui.progress.level = 40, g.ui.progress.match.badges.clear(), g.ui.progress.match.reached.clear();
+        for (const Weapon& w : weapon_table()) g.ui.progress.mastery[w.id].xp = 90000, g.ui.progress.match.mastery_before[w.id] = 1;
+        g.ui.progress.match.mastery_before[std::string(kHidingSkill)] = 1;
+    });
+    told("match-over", "everybody wears all they can, with long names", [](MenuState& m, HudState& h) {
+        long_names(m, h);
+        for (HudPlayer& p : h.players) p.honours = {40, 27, 5, {Badge::kLastStanding, Badge::kCloseCall, Badge::kGhost}};
+    });
     for (int f = 0; f < int(finish_table().size()); ++f)
         for (const int keep : {-1, 0, 1})
             add("barrel", std::string(finish_table()[size_t(f)].name) + (keep < 0 ? "" : ", kept"), [f, keep](Game& g) {

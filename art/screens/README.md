@@ -139,6 +139,14 @@ Approved on 2026-12-30, from a [page to click through](https://claude.ai/artifac
   stand, drawn live, in front of the light of their rarity. The rarity also shows where Hunters are chosen.
 - A barrel takes one press to open. It shows three skins with their rarity in words and colour, and the player keeps one.
   Leaving the screen loses nothing: the three wait.
+- Rewards has three pages along the top, as the Loadout has its categories: Level, Badges and Mastery. Q and E or the
+  lower shoulder buttons go through them.
+- A badge that is still to come is only a dark shape. One line at the bottom says how to earn the one that is pointed at. A
+  click on an earned one puts it on the name card, and with three there already it takes the place of the oldest.
+- Mastery has a tile for every weapon and one for hiding. A weapon leads to its category in the Loadout, where the
+  horseshoe of its level stands beside its name.
+- After a match, one row shows what is new: badges first, then a Hunter, then weapons that went up. Three at most.
+- At level 40 the yellow button is "Take your badge". Nothing starts again before the player presses it.
 
 ## Muting a teammate
 

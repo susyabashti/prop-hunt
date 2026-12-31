@@ -23,6 +23,7 @@ const char* screen_name(Screen s) {
         case Screen::kPause: return "Paused";
         case Screen::kRewards: return "Rewards";
         case Screen::kBarrel: return "A barrel";
+        case Screen::kYear: return "The badge of the year";
         case Screen::kMatch:
         case Screen::kCount: break;
     }
@@ -160,6 +161,7 @@ std::string Interface::words_for_place() const {
             break;
         case Screen::kRewards: add_words(out, words_for_rewards()); break;
         case Screen::kBarrel: add_words(out, box_.hunter >= 0 ? "A new Hunter is in it. Pop it to see who it is" : "Three smaller barrels are in it. Pop them, and keep one of the skins"); break;
+        case Screen::kYear: add_words(out, words_about_year()); break;
         case Screen::kMatch: return hud_ ? words_for_stage(*hud_) : "";
         default: break;
     }
@@ -258,17 +260,20 @@ std::string Interface::words_for_pay() const {
         for (const PayLine& line : card.lines) add_words(list, line.words + ", " + (line.xp < 0 ? "minus " : "") + grouped(std::abs(line.xp)), "; ");
         add_words(out, std::string(card.title) + ": " + (list.empty() ? "nothing this time" : list));
     }
-    for (int l : pay.reached)
-        if (stranger_at(l)) add_words(out, hunter_at(l) < 0 ? "A new Hunter waits in a barrel" : "New Hunter: " + hunter_kinds[size_t(hunter_at(l))].name);
+    for (const News& n : news_of_match()) add_words(out, n.hunter && n.who < 0 ? "A new Hunter waits in a barrel" : n.hunter || n.what == "New badge" ? n.what + ": " + n.name : n.name + ", now " + n.what.substr(4));
+    if (progress.level >= kTopLevel) add_words(out, "The badge of the year is yours to take");
     if (progress.waiting()) add_words(out, count_of(progress.waiting(), "barrel waits", "barrels wait"));
     return out;
 }
 
 std::string Interface::words_for_rewards() const {
+    if (rewards_page_ == RewardsPage::kMastery) return "Mastery";
+    if (rewards_page_ == RewardsPage::kWall) return "Badges. You have " + std::to_string(std::count_if(progress.badge_days.begin(), progress.badge_days.end(), [](int day) { return day > 0; })) + " of " + std::to_string(kBadges) + ". Choose up to three for your name card";
     std::string out = "Level " + std::to_string(progress.level);
     if (progress.level < kTopLevel) add_words(out, grouped(xp_to_next(progress.level) - progress.xp) + " XP to level " + std::to_string(progress.level + 1));
     const int left = progress.doubled_left(menu_.today);
     add_words(out, left ? "Your next " + grouped(left) + " XP this week count double" : "XP count double again on Monday");
+    if (progress.level >= kTopLevel) add_words(out, "The badge of the year is yours to take");
     if (progress.waiting()) add_words(out, count_of(progress.waiting(), "barrel waits", "barrels wait"));
     return out;
 }
