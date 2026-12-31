@@ -259,7 +259,7 @@ inline float sun_around(int3 one, float3 front, constant GpuCloud& c, texture3d<
     for (int i = 0; i < 20; ++i) {
         // Evenly strewn (Roberts 2018), and overlapping with the neighbours.
         const float3 strewn = fract(0.5f + float(i + 1) * float3(0.8191725f, 0.6710436f, 0.5497005f));
-        const float3 in = saturate((float3(one) + 0.5f + (strewn - 0.5f) * 1.7f) / float3(kSunPlaces));
+        const float3 in = saturate((float3(one) + 0.5f + (strewn - 0.5f) * 1.4f) / float3(kSunPlaces));
         const float3 at = c.low_cell.xyz + in * c.cells_dense.xyz * c.low_cell.w;
         // Only places with smoke matter, not those inside a wall.
         const float much = air.sample(smooth_sampler, in, level(0)).w + 0.001f;
@@ -333,7 +333,7 @@ fragment SmokeOut cloud_fragment(CloudVertex in [[stage_in]], half4 before [[col
     const float3 turned = 1 / select(way, float3(1e-5f), abs(way) < 1e-5f);
     const float3 a = (c.from.xyz - eye) * turned, b = (c.to.xyz - eye) * turned;
     const float from = max(max3(min(a.x, b.x), min(a.y, b.y), min(a.z, b.z)), PH_CLOUD_BEGINS);
-    const float to = min(min3(max(a.x, b.x), max(a.y, b.y), max(a.z, b.z)), behind.x * slant);
+    const float end = min3(max(a.x, b.x), max(a.y, b.y), max(a.z, b.z)), to = min(end, behind.x * slant);
     if (to <= from) return {before, place, scene};
     CloudLight l;
     l.to_sun = f.sun_direction.xyz;
@@ -342,8 +342,8 @@ fragment SmokeOut cloud_fragment(CloudVertex in [[stage_in]], half4 before [[col
     l.flash_at = in.flash_at, l.flash = in.flash;
     const float3 size = c.cells_dense.xyz * c.low_cell.w, start_in = (eye - c.low_cell.xyz) / size, way_in = way / size;
     l.shade_from = sun_at(in, start_in + way_in * from);
-    l.shade_middle = sun_at(in, start_in + way_in * (0.5f * (from + to)));
-    l.shade_to = sun_at(in, start_in + way_in * to);
+    l.shade_middle = sun_at(in, start_in + way_in * (0.5f * (from + end)));
+    l.shade_to = sun_at(in, start_in + way_in * end);
     // Neighbouring points begin at different places, in an order that is even to the eye (Jimenez 2014).
     const float start = fract(52.9829189f * fract(dot(in.position.xy, float2(0.06711056f, 0.00583715f))));
     const CloudSeen seen = see_cloud(c, air, light, noise, eye, way, from, to, start, l);

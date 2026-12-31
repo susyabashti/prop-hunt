@@ -30,7 +30,7 @@ struct CloudLight {
     float3 to_sun, sun;
     float3 above, below;     // Light from all around, divided by pi as stored light is.
     float3 flash_at, flash;  // The light of muzzle flashes and lamps, as if from one place.
-    float shade_from, shade_middle, shade_to;  // How much sun gets past the walls around, along the ray.
+    float shade_from, shade_middle, shade_to;  // How much sun gets past the walls around, where the ray enters the cloud, halfway, and where it leaves.
 };
 
 struct CloudSeen {
@@ -123,11 +123,13 @@ PH_FN CloudSeen see_cloud(PH_IN GpuCloud& c, CloudGrid air, CloudGrid light, Clo
     float3 a = (float3(c.from.x, c.from.y, c.from.z) - eye) * turned, b = (float3(c.to.x, c.to.y, c.to.z) - eye) * turned;
     float3 first = min(a, b), last = max(a, b);
     from = max(from, max(first.x, max(first.y, first.z)));
-    to = min(to, min(last.x, min(last.y, last.z)));
+    float end = min(last.x, min(last.y, last.z));
+    to = min(to, end);
     if (to <= from) return seen;
 
     float cell = c.low_cell.w, dense = c.cells_dense.w;
-    float stride = max(cell * 0.60f, (to - from) / 56.f);
+    // By the whole way through the cloud, or the outline of what stands inside would show.
+    float stride = max(cell * 0.60f, (end - from) / 56.f);
     float towards = dot(way, l.to_sun);
     float ahead[4], share[4], thin[4];
     float bend = 0.45f, part = 1.f, deep = 1.f;
@@ -153,11 +155,11 @@ PH_FN CloudSeen see_cloud(PH_IN GpuCloud& c, CloudGrid air, CloudGrid light, Clo
         for (int k = 0; k < 4; ++k) sunny += share[k] * exp(-shade * thin[k]) * ahead[k];
         float sky = exp(-((1.f / max(around.y, 0.02f) - 1.f) * 3.f * 0.22f + density * cell * dense * 0.30f));
         // The folds between the billows lie deeper in the smoke, and light finds its way there less easily.
-        sunny *= 1.25f * exp(-0.75f * fold), sky *= 1.1f * exp(-1.2f * fold);
-        float along = (t - from) / max(to - from, 1e-4f);
+        sunny *= 1.35f * exp(-0.9f * fold), sky *= 1.3f * exp(-1.9f * fold);
+        float along = (t - from) / max(end - from, 1e-4f);
         float walls = along < 0.5f ? mix(l.shade_from, l.shade_middle, along * 2.f) : mix(l.shade_middle, l.shade_to, along * 2.f - 1.f);
         float high = place.y;
-        float3 lit = l.sun * (sunny * walls * 0.24f) + l.above * (0.38f + 0.62f * sky) * 0.78f + l.below * (0.50f * saturate(1.f - high));
+        float3 lit = l.sun * (sunny * walls * 0.31f) + l.above * (0.36f + 0.84f * sky) + l.below * (0.50f * saturate(1.f - high));
         float3 to_flash = l.flash_at - at;
         if (l.flash.x + l.flash.y + l.flash.z > 0.002f) {
             // The smoke between here and there, from the grid alone.

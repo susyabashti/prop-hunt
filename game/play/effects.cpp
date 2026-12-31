@@ -769,7 +769,9 @@ void Effects::bang(float3 at, float floor, bool softened) {
     b.swells = 3.5f;
     b.along_ground = 0.75f;
     b.thick = 9;
-    b.billow = 0.9f;
+    b.billow = 1.5f;
+    b.folds = 1.7f;
+    b.carried = 0.25f;
     b.thins_from = 0.45f, b.gone_at = 1.6f;
     bursts_.push_back(b);
 }

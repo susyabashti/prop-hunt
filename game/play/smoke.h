@@ -22,7 +22,9 @@ struct SmokeBurst {
     float along_ground = 0;    // From 0, all round, to 1, outwards along the floor only.
     float rises = 1.6f;
     float thick = 14;          // How much smoke hides, across a cloud of the size of `half`.
-    float billow = 1;          // The size of its billows, compared with that of the cloud.
+    float billow = 1.15f;      // The size of its billows, compared with that of the cloud.
+    float folds = 1;           // How deep the folds between them are.
+    float carried = 0.5f;      // How far the air takes them along. A burst that swells a lot would draw them out to threads.
     float thins_from = 0.12f, gone_at = 0.82f;  // Seconds.
 };
 

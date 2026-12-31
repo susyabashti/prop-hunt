@@ -308,7 +308,7 @@ void Smoke::Cloud::show(float part, float3 to_sun, SmokeCloud& out) {
                 const Cell &a = before_[i], &b = now_[i];
                 const float smoke = mix(a.flow.w, b.flow.w, part);
                 out.smoke[i] = smoke;
-                out.air[i] = smoke > 0.002f ? pack_half4(float4(mix(a.moved.xyz(), b.moved.xyz(), part), smoke)) : packed_half4x16{};
+                out.air[i] = smoke > 0.002f ? pack_half4(float4(mix(a.moved.xyz(), b.moved.xyz(), part) * burst_.carried, smoke)) : packed_half4x16{};
                 if (smoke < least) continue;
                 const int at[3] = {x, y, z};
                 for (int k = 0; k < 3; ++k) low[k] = std::min(low[k], at[k]), up[k] = std::max(up[k], at[k]);
@@ -320,11 +320,11 @@ void Smoke::Cloud::show(float part, float3 to_sun, SmokeCloud& out) {
         for (size_t k = 0; k < 2; ++k) out.light[i * 2 + k] = uint8_t(gets_through(lit_[k][i]) * 255 + 0.5f);
     const float mean = (burst_.half.x + burst_.half.y + burst_.half.z) / 3;
     // The folds get deeper while it swells. At first it must hide everything.
-    const float folds = 0.42f * mix(0.6f, 1.f, saturate(clock * 8)) * min(mean, 1.3f * min(burst_.half.x, min(burst_.half.y, burst_.half.z)));
+    const float folds = 0.42f * burst_.folds * mix(0.35f, 1.f, saturate(clock * 6)) * min(mean, 1.3f * min(burst_.half.x, min(burst_.half.y, burst_.half.z)));
     out.gpu.low_cell = float4(low_, cell_);
     out.gpu.cells_dense = {float(across_), float(high_), float(deep_), dense_};
     out.gpu.colour = float4(burst_.colour, wear);
-    out.gpu.look = {0.44f / (mean * burst_.billow), seed_, 0, folds * burst_.billow};
+    out.gpu.look = {0.44f / (mean * burst_.billow), seed_, 0, folds};
     // A cell shares its smoke with the half of each neighbour.
     out.gpu.from = float4(low_ + float3(float(low[0]) - 0.5f, float(low[1]) - 0.5f, float(low[2]) - 0.5f) * cell_, 0);
     out.gpu.to = float4(low_ + float3(float(up[0]) + 1.5f, float(up[1]) + 1.5f, float(up[2]) + 1.5f) * cell_, 0);
