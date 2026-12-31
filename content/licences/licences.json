@@ -254,6 +254,17 @@
    "text": "licences/fluid-soundfont.txt"
   },
   {
+   "id": "jaw-harp",
+   "group": "Sounds",
+   "name": "Jaw Harp, from the FreePats project",
+   "by": "Eugene Vlaskin, played by Michail Chayka",
+   "use": "The jaw harp in the music",
+   "licence": "CC0 1.0, public domain",
+   "short": "CC0",
+   "url": "https://freepats.zenvoid.org/Ethnic/jaw-harp.html",
+   "about": "Given to everyone by the people who recorded it. Anybody may use, change and sell it, and nobody has to be named."
+  },
+  {
    "id": "kenney",
    "group": "Sounds",
    "name": "Kenney audio packs and OpenGameArt",
