@@ -26,7 +26,10 @@ void Interface::show(Screen screen) {
     waiting_ = Action::kCount;
     ui_.forget_focus();
     if (screen == Screen::kHunters) open_picker();
-    if (screen == Screen::kRewards) track_ = {};
+    if (screen == Screen::kRewards) {             // Whoever comes back from what it leads to finds the page they left.
+        track_ = {}, carry_ = {};
+        if (leaving_ != Screen::kLoadout && leaving_ != Screen::kBarrel) rewards_page_ = RewardsPage::kLevel;
+    }
     if (screen == Screen::kBarrel) open_box();
     // It opens at the weapon that matters most. Only whoever chose a Hunter comes back to where they were.
     if (screen == Screen::kLoadout) open_loadout({.slot = leaving_ == Screen::kHunters ? slot_ : 0});
@@ -112,6 +115,7 @@ std::vector<Request> Interface::take_requests() {
 }
 
 void Interface::handle(const InputEvent& e) {
+    if (hurry_arrival(e)) return;
     const bool press = e.what == InputEvent::What::kPress, release = e.what == InputEvent::What::kRelease;
     if (press || release) {
         const KeyPair& k = settings.bindings[size_t(Action::kScores)];
@@ -189,8 +193,8 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
     in_lobby_ = menu.in_lobby;
     if (up(hud) && !results_ && in_match_) show(Screen::kMatch);  // The result replaces whatever is open.
     if (up(hud) != results_) {
-        pay_ = false;
-        if (results_ && in_match_ && screen_ == Screen::kBarrel) show(Screen::kMatch);  // The next one begins.
+        pay_ = false, rise_age_ = -1;
+        if (results_ && in_match_ && (screen_ == Screen::kBarrel || screen_ == Screen::kYear || screen_ == Screen::kRewards)) show(Screen::kMatch);  // The next one begins.
     }
     stage_ = hud.stage;
     results_ = up(hud);
@@ -208,6 +212,7 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
     copied_age_ += seconds;
     leaving_age_ += seconds;
     note_age_ += seconds;
+    advance_arrival(seconds);
 
     const float s = min(pixels.x / kWidth, pixels.y / kHeight);
     const float2 origin = (pixels - float2(kWidth, kHeight) * s) * 0.5f;
@@ -227,7 +232,12 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
     }
     if (!in_match_ && menu_place_shown < 1) ui_.paint.fill(whole(), kInk.with(1 - menu_place_shown));
     if (gone < 1) backdrop(leaving_, 1 - gone);
-    backdrop(screen_, ease_out(here));
+    if (arriving()) {
+        ui_.paint.push_opacity(1 - menu_arrived());
+        ui_.paint.veil(kNone, 26);
+        ui_.paint.pop();
+    }
+    backdrop(screen_, ease_out(here) * menu_arrived());
     ui_.paint.pop();
 
     if (gone < 1 && leaving_ != Screen::kMatch) {
@@ -240,7 +250,7 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
         ui_.asleep = false;
     }
     ui_.paint.push(origin, s);
-    ui_.asleep = dialog_ != Dialog::kNone;
+    ui_.asleep = dialog_ != Dialog::kNone || arriving();
     if (screen_ == Screen::kMatch) {
         ui_.paint.push_opacity(ease_out(here));
         draw(screen_);
@@ -248,7 +258,7 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
     } else {
         // New screens rise into place with a small overshoot.
         const float rise = ui_.calm ? 0 : 1 - spring_out(here);
-        ui_.paint.push_opacity(ease_out(here * 1.6f));
+        ui_.paint.push_opacity(ease_out(here * 1.6f) * menu_arrived());
         ui_.paint.push_turn({kWidth * 0.5f, kHeight * 0.5f}, 0, 1 - 0.03f * rise);
         ui_.paint.push({0, 26 * rise}, 1);
         draw(screen_);
@@ -256,6 +266,7 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
         ui_.paint.pop();
         ui_.paint.pop();
     }
+    if (arriving()) arriving_logo();
     if (then_) std::exchange(then_, nullptr)();
     ui_.asleep = false;
     draw_dialog();
@@ -271,7 +282,7 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
     }
     ui_.paint.pop();
     ui_.end();
-    read_aloud();
+    if (!quiet()) read_aloud();
 }
 
 void Interface::draw(Screen screen) {
@@ -284,6 +295,7 @@ void Interface::draw(Screen screen) {
         case Screen::kSettings: settings_screen(); break;
         case Screen::kRewards: rewards(); break;
         case Screen::kBarrel: barrel(); break;
+        case Screen::kYear: year_screen(); break;
         case Screen::kPause: pause(); break;
         case Screen::kMatch:
             if (!hud_) break;
@@ -316,6 +328,7 @@ void Interface::backdrop(Screen screen, float weight) {
         case Screen::kLobby: p.veil(kInk.with(0.16f), max(9.f, least), 1.1f, 1.1f); break;
         case Screen::kRewards:
         case Screen::kBarrel:
+        case Screen::kYear:
         case Screen::kLoadout:
             if (screen == Screen::kBarrel && box_.hunter >= 0) {
                 hunter_place();

@@ -28,7 +28,11 @@
 
 namespace ph {
 
-enum class Screen : uint8_t { kMain, kPlay, kLobby, kLoadout, kHunters, kSettings, kPause, kMatch, kRewards, kBarrel, kCount };
+bool hides(std::string_view skill);                // Hiding is one of the skills that have levels. The others are the weapons.
+std::string skill_name(std::string_view skill);
+
+enum class Screen : uint8_t { kMain, kPlay, kLobby, kLoadout, kHunters, kSettings, kPause, kMatch, kRewards, kBarrel, kYear, kCount };
+enum class RewardsPage : uint8_t { kLevel, kWall, kMastery, kCount };
 constexpr size_t kCodeLetters = 24;               // In an invite code for the same network, without its dashes.
 constexpr size_t kShortCodeLetters = 6;           // In one for a lobby on our servers.
 enum class Dialog : uint8_t { kNone, kFriends, kProblem };  // Opens over a screen.
@@ -68,8 +72,10 @@ public:
     bool dialog_open() const { return dialog_ != Dialog::kNone; }
     void close_dialog() { open(Dialog::kNone); }
     void show_pay(bool finished);                 // From the scores of a match to what it paid. `finished` skips the counting.
+    void show_rise(float age);                    // There, so many seconds into the first new level that the match brought.
     void show_barrel(int popped, int keep = -1);  // On its screen: so many of the three are open, and one may be kept already.
     void show_stranger(bool met);                 // On the same screen: the barrel with a new Hunter in it, or them.
+    void show_rewards(RewardsPage page);
     void open_friends(bool join, std::string_view code = {});
     // What was typed or pasted, while the player may enter a code. Other text in it is left out.
     void enter_text(std::string_view text);
@@ -80,6 +86,11 @@ public:
     // What the camera has to show in that place: your Hunter to the right of the menu, or what a page of Settings is about.
     MenuShot menu_shot() const;
     float menu_place_shown = 1;                   // How far that place has come out of the dark, from 0 to 1. The platform sets it.
+    // --- The start of the game ---
+    bool behind_film = false;                     // The studio's film (ui/opening.h) still covers everything. The platform sets it.
+    void arrive();                                // The game then introduces itself with its logo before the main menu comes in. For the first launch.
+    bool arriving() const;
+    bool quiet() const;                           // Until the menu is there, nothing is read aloud and its music waits.
     // A picture that covers all of the world, if there is one, so that nobody has to draw what is behind it.
     struct Behind {
         PictureId picture = kNoPicture;
@@ -92,13 +103,15 @@ public:
     bool keeps(const InputEvent& e) const;
     // The key for talking to your team is down, in a match or its lobby.
     bool talks() const { return talks_ && (in_match_ || in_lobby_); }
+    // The levels whose badges are about to be shown large, or 0. See pictures_of_level.
+    std::array<int, 2> large_levels() const;
     void notify(std::string message);             // A short message at the bottom of the screen.
     void set_pad_brand(PadBrand brand) { ui_.brand = brand; }
     // Takes this state as it is, without moving to the screen that would normally follow it, and
     // finishes every movement that has started. For going straight to one screen.
     void settle(const MenuState& menu, const HudState& hud) {
         in_match_ = hud.in_match, in_lobby_ = menu.in_lobby, stage_ = hud.stage, results_ = up(hud);
-        age_ = dialog_age_ = 10, leaving_ = screen_, closing_ = Dialog::kNone, pay_ = false;
+        age_ = dialog_age_ = 10, leaving_ = screen_, closing_ = Dialog::kNone, pay_ = false, rise_age_ = -1, signs_ = {};
     }
     void hold_scores(bool on) { scores_ = on; }
 
@@ -140,6 +153,12 @@ private:
     static bool up(const HudState& hud) { return hud.stage == Stage::kMatchOver && !hud.replay.on && hud.results_age >= 0; }
     Rect whole() const;                           // The full screen, in points of the menu block.
 
+    // --- arrival.cpp ---
+    void advance_arrival(float seconds);
+    bool hurry_arrival(const InputEvent& e);      // True when the event was only for this.
+    float menu_arrived() const;                   // From 0 to 1.
+    void arriving_logo();
+
     // --- menus.cpp ---
     bool header(std::string_view title);          // True when Back was pressed.
     void main_menu();
@@ -158,6 +177,7 @@ private:
     void loadout();
     void loadout_chips();
     void loadout_categories();
+    int top_tabs(std::string_view ids, const std::vector<std::string_view>& names, int now);
     void loadout_hints(float shown);
     struct Tile {
         WidgetId id;
@@ -165,7 +185,7 @@ private:
         std::string name;
         bool on;                                  // The player has it.
     };
-    int loadout_tiles(const std::vector<Tile>& all, Rect window, int across, float2 size, float gap, Rect picture, float text);
+    int loadout_tiles(const std::vector<Tile>& all, Rect window, int across, float2 size, float gap, Rect picture, float text, const std::function<void(int, Rect, bool)>& fill = {});
     void loadout_weapons();
     void loadout_name(std::string_view name, std::string_view skin);
     void weapon_bench();
@@ -194,10 +214,12 @@ private:
     void level_picture(int level, Rect r, float opacity = 1);
     void xp_bar(Rect r, float part, float line, Colour behind);
     void rarity_glow(Rarity r, float2 at, float strength);
+    void glow(Colour light, float2 at, float2 size);  // Behind something that shines.
     void rarity_marks(Rarity r, float x, float y, Align align);
+    void tick(float2 at);                         // Yellow, at the corner of something that is chosen or done.
     void hunter_face(int hunter, Rect r, float radius);  // -1 for one that nobody knows yet.
     int hunter_at(int level) const;               // The Hunter who came with it, a place in `hunter_kinds`. -1 while nobody knows, or if none does.
-    bool barrel_button(Rect r);
+    bool barrel_button(Rect r, bool main = true);
     void level_card();                            // In the main menu.
     struct PayLine {
         std::string words;
@@ -211,6 +233,8 @@ private:
     std::array<PayCard, 3> pay_cards() const;
     void match_pay(const HudState& hud);
     void rewards();
+    void to_rewards(RewardsPage page);
+    void level_page();
     void level_track();
     void open_box();
     void next_box();
@@ -226,6 +250,36 @@ private:
     std::string words_about(const Item& item) const;
     std::string words_for_pay() const;            // In read_aloud.cpp, like the next one.
     std::string words_for_rewards() const;
+
+    // --- level_up.cpp ---
+    static constexpr float kPayCounting = 1.3f;   // Seconds that the XP take to run into the bar, for each level that they reach.
+    void changing_badge(const Cutout& old, const Cutout& next, float2 at, float size, float age, float seat);
+    void rise(Rect home);
+    void watch_weapon_levels(const HudState& hud);
+    void weapon_sign(float y);
+
+    // --- badges.cpp ---
+    void badge_picture(const Cutout& badge, Rect r, float opacity = 1);
+    void name_card(Rect r);
+    void badge_wall();
+    void mastery_page();
+    void pointed_words(std::string_view words);
+    struct News {                                 // What a match brought, on a card.
+        std::string name, what;
+        Cutout badge;
+        bool hunter = false;                      // Their face rather than a badge.
+        int who = -1;
+    };
+    std::vector<News> news_of_match() const;
+    void news_cards(float y);
+    bool year_button(Rect r);
+    int year() const { return badge_year(menu_.today); }
+    int next_time() const;                        // Which one it would be this year.
+    Cutout next_year_badge() const { return year_badge(year(), next_time()); }
+    void year_screen();
+    std::string words_for_mastery(std::string_view what) const;
+    std::string words_about_badge(Badge b) const;
+    std::string words_about_year() const;         // On its own screen, before they take it.
 
     // --- hunter_picker.cpp ---
     std::vector<int> hunters_to_choose() const;   // Places in `hunter_kinds`.
@@ -341,6 +395,7 @@ private:
     std::function<void()> then_;                  // How this screen is left, once it is drawn whole. What it draws after leaving would be missing for a frame.
     float age_ = 10, leaving_age_ = 10;           // Seconds since this screen came in and the last one went.
     float2 pixels_ = {1440, 900};
+    float arrival_ = 100;                         // Seconds since the film opened onto the game.
     bool in_match_ = false, in_lobby_ = false;
     Stage stage_ = Stage::kWaiting;
     bool results_ = false;                        // The match is over and its results are up.
@@ -370,8 +425,22 @@ private:
         float age = 1;                            // Seconds since it began to show that.
     };
     bool pay_ = false;                            // After a match: what it paid, instead of the scores.
-    float pay_age_ = 0, pay_level_age_ = 10;
+    float pay_age_ = 0;                           // Of the counting in this level.
+    float rise_age_ = -1;                         // Of that. Below 0 when there is none.
     int pay_level_ = 0;                           // The one the bar has come to.
+    int pay_step_ = -1;                           // How many notes of the counting were heard. -1 before it has begun.
+    struct Sign {                                 // A weapon has reached a level, or hiding has.
+        std::string skill;
+        int from, to;
+    };
+    struct Signs {
+        std::vector<Sign> next;                   // The first is on show, when `age` is not below 0.
+        float age = -1, rest = 0;                 // Seconds on show, and until it may come.
+        int round = -1;
+        std::unordered_map<std::string, int> before;  // XP of each weapon when the round began.
+        std::unordered_map<std::string, int> told;    // Levels the player knows about.
+    } signs_;
+    RewardsPage rewards_page_ = RewardsPage::kLevel;
     struct Track {                                // The row of levels.
         bool open = false;
         int look = 1;                             // The level the keys are at.
@@ -462,6 +531,7 @@ private:
 
 // Shared by the menus and the match.
 std::string clock_text(float seconds);            // 2:41
+float scatter(uint32_t a, uint32_t b);            // Always the same for the same two numbers, from 0 to 1.
 std::string grouped(int n);                       // 12,650
 
 }  // namespace ph

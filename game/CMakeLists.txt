@@ -66,6 +66,7 @@ add_library(game STATIC
   play/stand_ins.cpp
   play/weapon_stage.cpp
   play/weapon_view.cpp
+  progress/honours.cpp
   progress/progress.cpp
   render/arrange.cpp
   render/billow.cpp
@@ -95,23 +96,29 @@ add_library(game STATIC
   sim/walker.cpp
   sim/slide.cpp
   sim/weapons.cpp
+  ui/arrival.cpp
   ui/atlas.cpp
   ui/catalogue.cpp
   ui/credits.cpp
   ui/credits_page.cpp
   ui/dialogs.cpp
   ui/draw.cpp
+  ui/film_pen.cpp
   ui/hud.cpp
   ui/hunter_picker.cpp
   ui/hunter_show.cpp
   ui/interface.cpp
+  ui/level_up.cpp
   ui/loadout.cpp
   ui/match_flow.cpp
   ui/menus.cpp
+  ui/opening.cpp
+  ui/opening_film.cpp
   ui/owned.cpp
   ui/read_aloud.cpp
   ui/replay.cpp
   ui/results.cpp
+  ui/badges.cpp
   ui/rewards.cpp
   ui/sample_match.cpp
   ui/settings.cpp
@@ -165,6 +172,11 @@ target_compile_definitions(interface_tests PRIVATE PH_UI_ATLAS="${PROJECT_BINARY
 target_link_libraries(interface_tests PRIVATE game)
 add_dependencies(interface_tests ui_atlas_file)
 add_test(NAME interface COMMAND interface_tests)
+
+add_executable(opening_tests tests/opening_tests.cpp)
+target_compile_definitions(opening_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
+target_link_libraries(opening_tests PRIVATE game)
+add_test(NAME opening COMMAND opening_tests)
 
 # Looks for words and buttons that run into each other. In parts, because it draws every screen in many ways.
 add_executable(layout_tests tests/layout_tests.cpp)

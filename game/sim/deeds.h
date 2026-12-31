@@ -5,6 +5,7 @@
 #include <array>
 #include <vector>
 
+#include "sim/honours.h"
 #include "sim/match.h"
 
 namespace ph {
@@ -23,13 +24,16 @@ struct RoundDeeds {
     bool took_part = false;          // Rather than having left the game alone.
     bool won = false;
     bool match_over = false, match_won = false;
+    uint16_t feats = 0;              // One bit for each Badge that this round alone can earn. For kGhost it takes every round of a match.
     // As a Prop.
+    bool hid = false;                // This was a round of hiding for them.
     bool survived = false;
     uint16_t seconds_hidden = 0;
     uint8_t escapes = 0;             // Hit, and then either not found for a while or there until the end.
     uint8_t decoys_shot = 0;
     // As a Hunter. Only weapons with something to count.
     std::vector<WeaponDeeds> weapons;
+    bool did(Badge b) const { return feats >> int(b) & 1; }
     bool operator==(const RoundDeeds&) const = default;
 };
 
@@ -44,6 +48,10 @@ public:
     const RoundDeeds& deeds(int player) const { return all_[size_t(player)].deeds; }
 
     static constexpr float kEscape = 20, kHelp = 20, kClean = 5;  // Seconds: without another hit, from the hit to the catch, and which shots count.
+    static constexpr float kQuick = 10, kLast = 5;                // Seconds: in which three catches are quick, and that are left when a catch is the last one.
+    static constexpr int kThree = 3;                              // Catches, and also how many Props it takes for "all of them" to mean something.
+    static constexpr int kBarelyAlive = 5;                        // Health.
+    static constexpr float kStill = 0.3f;                         // Metres that still count as not moving. Landing and sliding off an edge take a little.
     static constexpr float kLeastPlaying = 1;                     // Seconds of moving, looking around or pressing anything that count as taking part.
 
 private:
@@ -57,11 +65,18 @@ private:
         std::array<Tick, kMaxPlayers> hurt_by = {};  // The last hit by each Hunter.
         std::array<uint8_t, kMaxPlayers> hurt_with = {};
         std::vector<Tick> fired, landed;             // As a Hunter, in the last few seconds.
+        std::vector<Tick> catches;
+        int shots = 0;
+        bool missed = false, unhurt = true;          // A shot that hit no Prop. Nobody hit this Prop.
+        bool still = false;                          // As a Prop that has not moved or changed since the hunt began.
+        float3 hid_at;
+        int hid_as = -1;
     };
     WeaponDeeds& with(Watched& w, int weapon);
     void begin(const Match& match);
     void end(const Match& match, int people);
     void caught(const Match& match, int prop, int by);
+    uint16_t feats(const Match& match, int player) const;
 
     std::array<Watched, kMaxPlayers> all_;
     bool counting_ = false, ended_ = false;

@@ -47,7 +47,7 @@ class Sound:
         x = self.make(rng, i)
         if self.lead:
             x, lands = x
-            x = np.concatenate([np.zeros(dsp.seconds(self.lands() - lands)), x])
+            x = np.concatenate([np.zeros((dsp.seconds(self.lands() - lands), *x.shape[1:])), x])
         self.made_from = sorted(sources.used)
         if self.raw or self.loop:
             level = dsp.loudness_overall(x) if self.loud is not None else 0

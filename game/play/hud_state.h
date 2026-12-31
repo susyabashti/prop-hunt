@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+#include "net/outfit.h"
+#include "sim/honours.h"
 #include "sim/match_words.h"
 
 namespace ph {
@@ -25,7 +27,7 @@ struct HudPlayer {
     std::string name;
     Team team = Team::kNone;
     int colour = 0;            // 0 to 11. Stays with the player all match.
-    int level = 0;             // Of their badge. 0 for computer players, who have none.
+    Honours honours;           // The badges beside their name.
     bool you = false, bot = false, alive = true, connected = true;
     bool talking = false;      // Never for somebody you muted.
     bool can_mute = false, muted = false;  // People on your team can be muted, by you and for you only.
@@ -150,6 +152,7 @@ struct HudState {
     HudHunter hunter;                // Read when team is kHunters.
     HudProp prop;                    // Read when team is kProps.
     HudPopped popped;                // Read when team is kProps and alive is false.
+    std::array<uint8_t, kMostWeapons> caught = {};  // Props you caught in this round with each weapon.
     std::vector<HudFeedRow> feed;    // Newest first.
     std::vector<HudPlayer> players;  // Everyone, your team first.
     std::vector<HudSound> sounds;

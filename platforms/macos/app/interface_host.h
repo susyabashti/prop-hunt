@@ -3,6 +3,7 @@
 #pragma once
 #import <Metal/Metal.h>
 
+#include <array>
 #include <atomic>
 #include <functional>
 #include <memory>
@@ -51,6 +52,7 @@ public:
     void load_settings(bool everything);
     // What the player had on the last time. Can be called before there is an interface, on any thread.
     static Profile saved_profile(const std::vector<HunterKind>& hunters, bool everything);
+    static Settings saved_settings();  // The same for these.
     void save_settings() const;
 
     void handle(const InputEvent& e);
@@ -75,6 +77,7 @@ public:
 private:
     void load_pictures_of(const std::string& hunter);
     void load_pictures_of(MapId map);
+    void load_large_levels();
     void draw_hunter(id<MTLCommandBuffer> commands, uint32_t slot);
     void open_output();
     void play_sounds(const std::vector<Request>& asked, float seconds);
@@ -94,6 +97,7 @@ private:
     id<MTLTexture> hunter_picture_;
     std::string pictured_hunter_;              // Whose gloves and arms are loaded.
     std::optional<MapId> pictured_map_;     // And whose Props.
+    std::array<int, 2> pictured_levels_ = {};  // Which levels have their large badges there: an even one and an odd one.
     float2 pixels_;
     std::unique_ptr<SampleMatch> sample_;
     std::unique_ptr<MatchFlow> flow_;

@@ -880,6 +880,7 @@ void test_menus() {
     const auto check = [](const std::string& is, const char* should, const char* what) { CHECK(is == should, "%s: '%s'", what, is.c_str()); };
     check(heard(), "", "nothing happened");
     check(heard(Cue::kPress), "press", "a button");
+    check(heard(Cue(int(Cue::kXp) + 3)), "xp3", "the fourth note of the XP");
     int ticks = 0;
     for (int i = 0; i < 120; ++i) ticks += !heard(Cue::kSlide, 1 / 120.f).empty();
     CHECK(ticks > 10 && ticks < 24, "%d ticks in a second of pulling a slider", ticks);
@@ -891,6 +892,8 @@ void test_menus() {
     asked = {{Request::What::kLoadoutChanged, 3}};
     check(heard(Cue::kPress), "equip-gloves", "gloves");
     check(heard(Cue::kPop), "moments/prop-popped", "a barrel");
+    check(heard(Cue::kJump), "moments/change0", "the barrel of the logo");
+    check(heard(Cue::kPeek), "whistles/fweeoo-whit", "and what it whistles");
     asked = {{Request::What::kLoadoutChanged, 0}};
     check(heard(Cue::kPress), "press", "a finish taken off");
 

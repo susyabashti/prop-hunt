@@ -22,6 +22,7 @@ public:
     struct Sound {
         std::string_view name;
         int take = -1;                         // Which of its recordings. -1 for any.
+        float db = 0;                          // Louder or quieter than usual.
     };
     std::vector<Sound> update(const Frame& frame, float seconds);
     static std::string id_of(std::string_view name);  // In content/audio. Most are in interface/. Others say where they are.

@@ -19,8 +19,14 @@ std::string_view name_of(Cue cue) {
         case Cue::kClose: return "close";
         case Cue::kBack: return "back";
         case Cue::kLevel: return "match-found";
+        case Cue::kLevelUp: return "level-up";
+        case Cue::kWeaponLevel: return "weapon-level";
         case Cue::kPop: return "moments/prop-popped";
+        case Cue::kJump: return "moments/change";
+        case Cue::kPeek: return "whistles/fweeoo-whit";
+        default: break;
     }
+    if (cue >= Cue::kXp && cue <= Cue::kLastXp) return "xp";
     return {};
 }
 
@@ -52,7 +58,8 @@ std::vector<MenuSounds::Sound> MenuSounds::update(const Frame& frame, float seco
     std::vector<Sound> sounds;
     const bool problem = !menu.problem.empty();
     if (problem && !problem_) did = "wrong";   // Instead of the panel that opens to say so.
-    if (!did.empty()) sounds.push_back({did});
+    if (did == "xp") sounds.push_back({did, int(frame.cue) - int(Cue::kXp)});
+    else if (!did.empty()) sounds.push_back({did, frame.cue == Cue::kJump ? 0 : -1, frame.cue == Cue::kPeek ? -5.f : 0});
     if (finding_ && !menu.finding && (menu.in_lobby || frame.in_match)) sounds.push_back({"match-found"});
 
     const int people = menu.in_lobby ? people_in(menu) : 0;

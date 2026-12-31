@@ -15,6 +15,7 @@
 #include <string_view>
 #include <vector>
 
+#include "progress/honours.h"
 #include "sim/deeds.h"
 
 namespace ph {
@@ -66,6 +67,10 @@ struct MatchPay {
     int total = 0;
     int level_before = 1, xp_before = 0;
     std::vector<int> reached;                          // Levels.
+    std::vector<Badge> badges;                         // New ones.
+    std::map<std::string, int> mastery_before;         // The levels of weapons that were used, and of hiding.
+    std::map<std::string, int> with;                   // Catches with each weapon.
+    int hid = 0, unseen = 0;                           // Rounds of hiding, and those of them without a scratch.
     int rounds = 0;                                    // In which the player took part.
     bool over = false, won = false;
 };
@@ -78,9 +83,19 @@ public:
     int barrels = 0;                                   // Waiting to be opened.
     int golden = 0;                                    // The same, with nothing but Rare and Legendary skins in them.
     int since_legendary = 0;                           // Barrels opened without one.
-    std::map<std::string, int> weapon_xp;              // By weapon id. Counted from the start, for weapon levels.
-    int hiding_xp = 0;
+    struct Mastery {
+        int xp = 0;
+        int catches = 0;                               // For hiding it stays 0.
+        int paid = 1;                                  // Up to this level it has brought what it brings.
+        bool operator==(const Mastery&) const = default;
+    };
+    std::map<std::string, Mastery, std::less<>> mastery;  // By weapon id, and `kHidingSkill`.
+    std::array<int, kBadges> badge_days = {};          // When each was earned, in days since 1970. 0 for one that is still to come.
+    std::array<Badge, Honours::kWorn> worn = {Badge::kCount, Badge::kCount, Badge::kCount};  // Beside their name.
+    int catches = 0, decoys = 0;                       // Of all time: Props caught, own decoys that were shot.
+    std::map<int, int> years;                          // Badges of the year: how often it was earned in each.
     std::vector<Item> items;                           // In the order they were earned.
+    std::vector<std::string> picks;                    // Barrels that a weapon level brought: a weapon's id for three skins for it, or `kHidingSkill`.
     std::vector<Item> offer;                           // The three of an opened barrel, until one is kept. They survive leaving the game.
     std::vector<std::string> hunters;                  // The ones that the player met, in that order. A few more are there for everybody, see play/hunters.h.
     int strangers = 0;                                 // Waiting in a barrel. Nobody knows who it is before it is opened.
@@ -100,7 +115,7 @@ public:
     void open_barrel(const std::vector<std::string>& carried, uint64_t chance);
     // Keeps one of the three. Returns its place in `items`, or -1.
     int keep(int which, int today);
-    int waiting() const { return barrels + golden + strangers + (offer.empty() ? 0 : 1); }
+    int waiting() const { return barrels + golden + strangers + int(picks.size()) + (offer.empty() ? 0 : 1); }
 
     // Decides who is in the next barrel with a Hunter in it, from those that the player has not met. The rarer they are,
     // the later they tend to come. When there are none left, there are skins in it instead, and `stranger` stays empty.
@@ -109,10 +124,30 @@ public:
     std::string meet_stranger();
     bool met(std::string_view id) const;
 
+    MasteryLevel mastery_of(std::string_view weapon) const;
+    int mastery_xp(std::string_view weapon) const;     // All of them, with every level.
+    static int mastery_for_catches(int weapon, int catches, bool alone);  // What a weapon gets for so many. Less is counted for a match `alone` with computer players.
+    bool has(Badge b) const { return b < Badge::kCount && badge_days[size_t(b)] > 0; }
+    int count_for(Badge b) const { return b == Badge::kBounty ? catches : b == Badge::kFox ? decoys : has(b); }
+    // Puts it beside the player's name, or takes it away. With three there already, the oldest of them goes.
+    void wear(Badge b);
+    Honours honours() const;                           // For the others to see.
+
+    // At the top the player takes the badge of the year and begins again at level 1. All else stays, and XP that were earned
+    // at the top count for the next climb. Returns how many times it is in that year, or 0 when they are not at the top.
+    int start_again(int today);
+    int climbs() const;                                // How often they have done that.
+    // What reaching a level brings to this player: a Hunter and the barrel of level 2 come only the first time.
+    bool brings_barrel(int at) const { return barrel_at(at) && (at != 2 || !climbs()); }
+    bool brings_stranger(int at) const { return stranger_at(at) && !climbs(); }
+
     bool owns(std::string_view weapon, std::string_view look, float wear) const;  // This very one. An empty weapon is for gloves.
 
 private:
     void gain(int more);
+    void earn(Badge b, int today);
+    void open_pick(const std::vector<std::string>& carried, uint64_t chance);
+    void pay_mastery(const std::string& what, int today);
 };
 
 std::string to_text(const Progress& p);

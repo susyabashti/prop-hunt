@@ -75,7 +75,7 @@ void GameAudio::in_menus(const Settings& settings, float seconds) {
     // Music makes room for the test whistle.
     set_levels(settings, 1, min(room_for_words(seconds), testing_ > 0 ? 0.25f : 1));
     voices_.listen(ears_of(settings, {}, 0, 0), nullptr, seconds);
-    music_.update(Music::Scene::kMenu, 0);
+    music_.update(music_waits ? Music::Scene::kSilence : Music::Scene::kMenu, 0);
 }
 
 void GameAudio::talk(const Settings& settings, Session& session, bool held, float seconds) {
@@ -113,13 +113,13 @@ void GameAudio::in_match(const Settings& settings, const Session& session, float
 }
 
 void GameAudio::interface(const MenuSounds::Frame& frame, float seconds) {
-    for (const MenuSounds::Sound& s : menus_.update(frame, seconds)) interface(s.name, s.take);
+    for (const MenuSounds::Sound& s : menus_.update(frame, seconds)) interface(s.name, s.take, s.db);
     for (const Request& r : frame.asked)
         if (r.what == Request::What::kTestWhistle) test_whistle();
 }
 
-void GameAudio::interface(std::string_view name, int take) {
-    voices_.play(MenuSounds::id_of(name), {.take = take});
+void GameAudio::interface(std::string_view name, int take, float db) {
+    voices_.play(MenuSounds::id_of(name), {.db = db, .take = take});
 }
 
 void GameAudio::test_whistle() {

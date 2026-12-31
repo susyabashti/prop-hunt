@@ -1,9 +1,11 @@
-"""Puts the finished pictures of the level badges and the barrel where the menus find them.
+"""Puts the finished pictures of the badges and the barrel where the menus find them.
 
     python run.py levels 640 96 out 1 2 3 ...     # Draws badges, see README.md.
-    python pack.py out                            # Writes content/ui/pictures/level-badges.webp and barrel.webp.
+    python pack.py out                            # Writes the sheets below, and barrel.webp, to content/ui/pictures.
+                                                  # Levels drawn 800 wide or more also get a file each, for the reveal.
 
-`level-badges.webp` has eight badges in a row and five rows, level 1 first. The sizes are in game/ui/catalogue.cpp.
+Only the sheets whose pictures are all in that folder are written. How many there are in a row, and in which order, is also in
+game/ui/catalogue.cpp.
 """
 import sys
 from pathlib import Path
@@ -12,26 +14,62 @@ from PIL import Image
 
 HERE = Path(__file__).parent
 TO = HERE.parents[1] / "content/ui/pictures"
-ACROSS, DOWN, CELL = 8, 5, 320
 BARREL = 720
+LARGE = 800
+EARNED = "quick-draw posse bullseye close-shave old-school last-second bounty ghost last-standing nerves close-call fox".split()  # As in game/sim/honours.h.
+SHEETS = {  # The pictures of each, in rows of so many, so many pixels wide.
+    "level-badges": ([f"levels-{n}" for n in range(1, 41)], 8, 320),
+    "weapon-badges": ([f"mastery-{n}" for n in range(1, 21)], 5, 320),
+    "earned-badges": ([f"earned-{name}" for name in EARNED], 4, 440),
+    "year-badges-2027": ([f"year-2027-{n}" for n in range(1, 6)], 5, 960),
+}
 
 
-def badges(folder: Path) -> None:
-    all_of_them = Image.new("RGBA", (ACROSS * CELL, DOWN * CELL))
-    for level in range(1, ACROSS * DOWN + 1):
-        one = Image.open(folder / f"levels-{level}.png").convert("RGBA").resize((CELL, CELL), Image.LANCZOS)
-        all_of_them.paste(one, ((level - 1) % ACROSS * CELL, (level - 1) // ACROSS * CELL))
-    all_of_them.save(TO / "level-badges.webp", quality=88, method=6)
-    print("level-badges.webp", all_of_them.size)
+def sheet(name: str, folder: Path) -> None:
+    pictures, across, cell = SHEETS[name]
+    files = [folder / f"{picture}.png" for picture in pictures]
+    if missing := [f.name for f in files if not f.exists()]:
+        print(name, "is left as it is, without", ", ".join(missing[:3]))
+        return
+    whole = Image.new("RGBA", (across * cell, -(-len(files) // across) * cell))
+    for i, f in enumerate(files):
+        one = Image.open(f).convert("RGBA").resize((cell, cell), Image.LANCZOS)
+        whole.paste(one, (i % across * cell, i // across * cell))
+    whole.save(TO / f"{name}.webp", quality=88, method=6)
+    print(name, whole.size)
+
+
+def large(folder: Path) -> None:
+    """The badges of the levels again, each in a file of its own: a new one fills half the screen when it is reached."""
+    for f in folder.glob("levels-*.png"):
+        picture = Image.open(f).convert("RGBA")
+        if picture.width < LARGE:
+            continue                               # Drawn for the sheet.
+        picture.resize((LARGE, LARGE), Image.LANCZOS).save(TO / f"level-{f.stem.split('-')[1]}.webp", quality=86, method=6)
+
+
+def seat(folder: Path) -> None:
+    """What a new level's badge is locked into, and beside it the collar that turns."""
+    files = [folder / f"seat-{part}.png" for part in ("seat", "collar")]
+    if not all(f.exists() for f in files):
+        return
+    whole = Image.new("RGBA", (1800, 900))
+    for i, f in enumerate(files):
+        whole.paste(Image.open(f).convert("RGBA").resize((900, 900), Image.LANCZOS), (i * 900, 0))
+    whole.save(TO / "level-seat.webp", quality=90, method=6)
+    print("level-seat", whole.size)
 
 
 def barrel() -> None:
     picture = Image.open(HERE / "barrel.png").convert("RGBA").resize((BARREL, BARREL), Image.LANCZOS)
     picture.save(TO / "barrel.webp", quality=90, method=6)
-    print("barrel.webp", picture.size)
+    print("barrel", picture.size)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1:
-        badges(Path(sys.argv[1]))
+    for folder in sys.argv[1:]:
+        for name in SHEETS:
+            sheet(name, Path(folder))
+        large(Path(folder))
+        seat(Path(folder))
     barrel()

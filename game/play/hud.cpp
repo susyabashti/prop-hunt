@@ -106,6 +106,7 @@ void HudKeeper::hear(const HudInput& in, const Event& e) {
             break;
         }
         case What::kPropPopped:
+            if (e.other == me && !mine && fired_ >= 0) ++caught_[size_t(fired_)];
             feed({HudFeedRow::What::kPoppedProp, name_of(c, e.other), name_of(c, e.player), e.detail, mine || e.other == me, 0});
             break;
         case What::kDecoyPopped: feed({HudFeedRow::What::kPoppedDecoy, name_of(c, e.other), {}, e.detail, mine || e.other == me, 0}); break;
@@ -117,7 +118,13 @@ void HudKeeper::hear(const HudInput& in, const Event& e) {
             sound(HudSound::What::kWhistle, 60);
             break;
         case What::kFootstep: sound(HudSound::What::kSteps, 14); break;
-        case What::kShot: sound(HudSound::What::kShot, 50); break;
+        case What::kSwing:
+            if (mine) fired_ = e.detail;
+            break;
+        case What::kShot:
+            if (mine) fired_ = e.detail;
+            sound(HudSound::What::kShot, 50);
+            break;
         default: break;
     }
 }
@@ -171,6 +178,7 @@ void HudKeeper::fill(const HudInput& in, HudState& hud) {
     hud.ping_ms = c.ping_ms();
     hud.reconnecting = c.silent_for() > 1.5f;
     hud.feed = feed_;
+    hud.caught = caught_;
     hud.sounds = sounds_;
 
     if (me.team == Team::kHunters && me.alive) {
@@ -222,7 +230,7 @@ void HudKeeper::fill(const HudInput& in, HudState& hud) {
         p.name = row.name;
         p.team = part(row.side);
         p.colour = row.colour;
-        p.level = row.level;
+        p.honours = row.honours;
         p.you = i == number;
         p.bot = row.bot;
         p.alive = p.you ? me.alive : row.alive;

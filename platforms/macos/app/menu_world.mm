@@ -96,10 +96,11 @@ void MenuKeeper::update(Interface& ui, float clock, float seconds) {
     const bool in_front = ui.screen() == Screen::kMain && !ui.dialog_open();
     // Out of the dark at first, and when somebody else steps in before the player's eyes. Behind other screens it is too blurred to notice.
     if (s.arrived) s.shown = in_front ? 0 : 1;
+    if (ui.behind_film) s.shown = 1;  // It opens onto a place that is already lit.
     s.arrived = false;
     s.shown = min(1.f, s.shown + seconds / kFadeIn);
     ui.menu_place_shown = smoothstep(0, 1, s.shown);
-    if (s.greets && in_front && !ui.settings.reduce_motion) s.world->show->greet(), s.greets = false;
+    if (s.greets && in_front && !ui.quiet() && !ui.settings.reduce_motion) s.world->show->greet(), s.greets = false;
     animate(s.world->scene, clock);
     s.world->show->update(s.world->scene, ui.menu_shot(), seconds);
 }

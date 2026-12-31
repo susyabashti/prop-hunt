@@ -80,6 +80,8 @@ void every_letter_is_there() {
     for (const Glove& g : glove_table()) check(g.name), check(g.cut), check(g.sort), check(g.about);
     for (const Condition& c : kConditions) check(c.name);
     for (size_t a = 0; a < kActionCount; ++a) check(name_of(Action(a)));
+    for (int b = 0; b < kBadges; ++b) check(badge_kind(Badge(b)).name), check(badge_kind(Badge(b)).how);
+    for (int l = 1; l <= kTopMastery; ++l) check(mastery_gift(false, l)), check(mastery_gift(true, l));
     for (int m = 0; m < kMapCount; ++m) check(map_name(MapId(m))), check(map_about(MapId(m)));
     for (const HunterKind& h : hunter_kinds)
         for (const std::string* words : {&h.name, &h.line, &h.about, &h.says, &h.gloves}) check(*words);
@@ -91,7 +93,7 @@ void every_prop_has_a_picture() {
         CHECK(p.slot != kNoPicture && p.slot < PH_UI_PICTURE_SLOTS, "%s is in slot %d", p.file.c_str(), int(p.slot));
         CHECK(slots.insert(p.slot).second, "%s shares its slot", p.file.c_str());
     }
-    for (const PictureFile& p : pictures_of_hunter("marshal")) CHECK(p.slot < kBarrelPicture && slots.insert(p.slot).second, "%s shares its slot or has none", p.file.c_str());
+    for (const PictureFile& p : pictures_of_hunter("marshal")) CHECK(p.slot <= kLastFreePicture && slots.insert(p.slot).second, "%s shares its slot or has none", p.file.c_str());
     for (int form = 0; form < int(form_table().size()); ++form) {
         for (int other = 0; other < form; ++other) CHECK(std::string(form_table()[size_t(form)].id) != form_table()[size_t(other)].id, "two objects are called %s", form_table()[size_t(form)].id);
         const std::string file = "form-" + std::string(form_table()[size_t(form)].id) + ".png";
@@ -924,14 +926,171 @@ void levels_can_be_looked_through() {
     g.ui.progress.barrels = 0;
     g.run();
     g.said.clear();
-    g.press(Key::kTab), g.press(Key::kTab), g.run();
+    g.press(Key::kDown), g.run();
     std::string all;
     for (int i = 0; i < 2 * kTopLevel; ++i) {
         g.press(i < kTopLevel ? Key::kLeft : Key::kRight), g.run(0.3f);
         for (const SpokenLine& l : g.said) all += l.text + "\n";
         g.said.clear();
     }
-    for (const char* words : {"Level 10, reached: a barrel, and The Strongman", "Level 15, reached: a barrel, and The Detective", "Level 20: a barrel, and a new Hunter", "Level 40: a barrel with only Rare and Legendary skins"}) CHECK(all.find(words) != std::string::npos, "'%s' is not in '%s'", words, all.c_str());
+    for (const char* words : {"Level 10, reached: a barrel, and The Strongman", "Level 15, reached: a barrel, and The Detective", "Level 20: a barrel, and a new Hunter", "Level 40: the badge of the year, and a barrel with only Rare and Legendary skins"}) CHECK(all.find(words) != std::string::npos, "'%s' is not in '%s'", words, all.c_str());
+}
+
+// A click on a badge puts it on the name card, and another takes it off. One that is still to come says how to get it.
+void badges_can_be_worn() {
+    Game g;
+    g.ui.settings.read_aloud = true;
+    g.open("rewards");
+    Progress& p = g.ui.progress;
+    p.badge_days[size_t(Badge::kQuickDraw)] = p.badge_days[size_t(Badge::kPosse)] = 20000;
+    CHECK(!shows(g.ui.painter().shapes(), kYearBadges) || p.level < kTopLevel, "a badge of the year out of nowhere");
+    g.press(Key::kE), g.run();
+    CHECK(shows(g.ui.painter().shapes(), kEarnedBadges) && !shows(g.ui.painter().shapes(), kLevelBadges), "the next page is the wall");
+    const std::array<Badge, 3> before = p.worn;
+    g.asked.clear();
+    g.point({212, 228}), g.press(Key::kMouseLeft), g.run();
+    CHECK(p.worn[2] == Badge::kQuickDraw && g.was_asked(Request::What::kProgressChanged), "it was not put on");
+    g.press(Key::kMouseLeft), g.run();
+    CHECK(p.worn == before, "it was not taken off");
+    g.asked.clear(), g.said.clear();
+    g.point({692, 228}), g.press(Key::kMouseLeft), g.run(1);
+    CHECK(p.worn == before && !g.was_asked(Request::What::kProgressChanged), "one was put on that nobody has earned");
+    CHECK(std::any_of(g.said.begin(), g.said.end(), [](const SpokenLine& l) { return l.text.find("without a missed shot") != std::string::npos && l.text.find("still to come") != std::string::npos; }), "nobody says how to get it");
+    // The keys do the same.
+    g.ui.show_rewards(RewardsPage::kWall), g.run();
+    g.press(Key::kRight), g.press(Key::kReturn), g.run();
+    CHECK(p.worn[2] == Badge::kPosse || p.worn[2] == Badge::kQuickDraw, "not with the keys");
+}
+
+// A weapon leads to its category in the Loadout, and the way back to the same page.
+void mastery_leads_to_the_loadout() {
+    Game g;
+    g.open("rewards");
+    g.press(Key::kQ), g.run();                     // The last page is one before the first.
+    CHECK(shows(g.ui.painter().shapes(), kWeaponBadges) && !shows(g.ui.painter().shapes(), kLevelBadges), "no weapon levels");
+    const std::array<uint8_t, kWeaponSlots> carried = std::to_array(g.ui.profile.loadout.weapon);
+    g.point({1200, 640}), g.press(Key::kMouseLeft), g.run();
+    CHECK(g.ui.screen() == Screen::kRewards, "hiding leads nowhere");
+    g.point({520, 300}), g.press(Key::kMouseLeft), g.run();
+    CHECK(g.ui.screen() == Screen::kLoadout && g.ui.loadout_slot() == 0 && std::to_array(g.ui.profile.loadout.weapon) == carried, "a weapon leads to the Loadout, and changes nothing");
+    g.press(Key::kEscape), g.run(), g.press(Key::kEscape), g.run();
+    CHECK(g.ui.screen() == Screen::kRewards && !shows(g.ui.painter().shapes(), kLevelBadges), "not back to the weapon levels");
+    g.press(Key::kEscape), g.run();
+    CHECK(g.ui.screen() == Screen::kMain, "and then to the main menu");
+}
+
+// At the top the player takes the badge of the year when they want to, and begins again.
+void the_top_brings_the_badge_of_the_year() {
+    Game g;
+    g.open("rewards");
+    Progress& p = g.ui.progress;
+    p.level = kTopLevel, p.xp = 500, p.barrels = 1, p.years.clear();
+    const std::vector<Item> items = p.items;
+    g.run();
+    g.press(Key::kReturn), g.run();
+    CHECK(g.ui.screen() == Screen::kYear && p.level == kTopLevel, "Return leads to it");
+    g.press(Key::kEscape), g.run();
+    CHECK(g.ui.screen() == Screen::kRewards && p.years.empty(), "it can wait");
+    g.point({905, 822}), g.press(Key::kMouseLeft), g.run();
+    CHECK(g.ui.screen() == Screen::kBarrel, "a barrel can be opened first");
+    g.press(Key::kEscape), g.run();
+    g.press(Key::kReturn), g.run(), g.asked.clear();
+    g.press(Key::kReturn), g.run();
+    CHECK(p.level == 1 && p.xp == 500 && p.years.size() == 1 && p.years.begin()->second == 1 && p.items == items && g.was_asked(Request::What::kProgressChanged), "level %d, %d XP", p.level, p.xp);
+    CHECK(g.ui.screen() == Screen::kRewards && shows(g.ui.painter().shapes(), kYearBadges), "the name card shows it");
+    g.press(Key::kEscape), g.run();
+    CHECK(g.ui.screen() == Screen::kMain, "back to the main menu");
+
+    // The same after a match, where the way back leads to what the match paid.
+    g.open("match-xp");
+    p.level = kTopLevel, p.xp = 0;
+    g.run(2.5f), g.press(Key::kReturn), g.run();
+    CHECK(g.ui.screen() == Screen::kYear, "not after a match");
+    g.press(Key::kReturn), g.run();
+    CHECK(g.ui.screen() == Screen::kRewards && p.level == 1, "it was not taken");
+    g.press(Key::kEscape), g.run();
+    CHECK(g.ui.screen() == Screen::kMatch, "back to the match");
+}
+
+// What a match brought is on it, and read aloud.
+void a_match_shows_new_badges() {
+    Game g;
+    g.ui.settings.read_aloud = true;
+    g.open("match-xp"), g.run(2.5f);
+    for (const PictureId picture : {kEarnedBadges, kWeaponBadges}) CHECK(shows(g.ui.painter().shapes(), picture), "picture %d is missing", int(picture));
+    std::string all;
+    for (const SpokenLine& l : g.said) all += l.text + "\n";
+    for (const char* words : {"New badge: Last second", "AK-47, now level 10"}) CHECK(all.find(words) != std::string::npos, "'%s' is not in '%s'", words, all.c_str());
+}
+
+// The badge of the level that was reached takes the place of the old one, with a sound, and the page goes on after it.
+void a_new_level_is_shown() {
+    const PictureId before = level_large(14).picture, after = level_large(15).picture;
+    CHECK(before != after && level_large(16).picture == before, "two badges in one slot");
+    for (int level = 1; level <= kTopLevel; ++level) {
+        const std::vector<PictureFile> files = pictures_of_level(level);
+        CHECK(files.size() == 1 && files[0].slot == level_large(level).picture && files[0].file == "level-" + std::to_string(level) + ".webp", "level %d", level);
+    }
+    const auto count = [](const Game& g, Cue c) { return std::count(g.heard.begin(), g.heard.end(), c); };
+    Game g;
+    g.open("match-level");
+    const auto large = g.ui.large_levels();
+    CHECK(large[0] == 14 && large[1] == 15, "levels %d and %d are loaded", large[0], large[1]);
+    CHECK(shows(g.ui.painter().shapes(), before) && !shows(g.ui.painter().shapes(), after), "the next badge is given away");
+    g.run(1.2f);
+    CHECK(count(g, Cue::kLevelUp) == 1 && shows(g.ui.painter().shapes(), before), "%d sounds", int(count(g, Cue::kLevelUp)));
+    g.run(1.3f);
+    CHECK(shows(g.ui.painter().shapes(), after) && !shows(g.ui.painter().shapes(), before) && !shows(g.ui.painter().shapes(), kEarnedBadges), "the new badge is not alone");
+    CHECK(shows(g.ui.painter().shapes(), kLight), "the new badge is in the dark");
+    g.run(5);
+    CHECK(!shows(g.ui.painter().shapes(), kLight), "the light stays on");
+    CHECK(shows(g.ui.painter().shapes(), after) && shows(g.ui.painter().shapes(), kEarnedBadges) && count(g, Cue::kLevelUp) == 1, "the page did not go on");
+    CHECK(g.ui.large_levels()[0] == 15, "level %d is loaded", g.ui.large_levels()[0]);
+
+    // Return skips it, and does not press what lies behind it.
+    Game h;
+    h.open("match-level"), h.run(1.6f), h.press(Key::kReturn), h.run(0.5f);
+    CHECK(h.ui.screen() == Screen::kMatch && shows(h.ui.painter().shapes(), after) && !shows(h.ui.painter().shapes(), before) && !shows(h.ui.painter().shapes(), kLight), "it was not skipped");
+    h.run(2), h.press(Key::kReturn), h.run();
+    CHECK(h.ui.screen() == Screen::kBarrel, "the barrel does not open after it");
+
+    // Without movement, the same things happen.
+    Game calm;
+    calm.ui.settings.reduce_motion = true;
+    calm.open("match-level"), calm.run(7);
+    CHECK(count(calm, Cue::kLevelUp) == 1 && shows(calm.ui.painter().shapes(), after) && shows(calm.ui.painter().shapes(), kEarnedBadges), "not with less movement");
+
+    // While XP are counted, every note is higher than the last, up to the highest one when they reach the level.
+    Game counts;
+    counts.open("match-level-scores"), counts.press(Key::kReturn), counts.run(3);
+    int last = -1, notes = 0;
+    for (const Cue c : counts.heard)
+        if (c >= Cue::kXp && c <= Cue::kLastXp) {
+            CHECK(int(c) > last, "note %d after %d", int(c), last);
+            last = int(c), ++notes;
+        }
+    CHECK(notes >= 10 && last == int(Cue::kLastXp), "%d notes, the last is %d", notes, last - int(Cue::kXp));
+}
+
+// A weapon that reaches a level during a match says so once, whatever the end of the round brings.
+void a_weapon_reaches_a_level() {
+    Game g;
+    g.ui.settings.read_aloud = true;
+    const auto heard = [&] { return std::count(g.heard.begin(), g.heard.end(), Cue::kWeaponLevel); };
+    g.open("hunter-weapon-level");
+    CHECK(heard() == 0, "it talks over the catch");
+    g.run();
+    CHECK(heard() == 1 && shows(g.ui.painter().shapes(), kWeaponBadges), "%d signs", int(heard()));
+    g.run(4);
+    CHECK(!shows(g.ui.painter().shapes(), kWeaponBadges), "the sign stays");
+    // The server pays for the same catch when the round is over.
+    g.ui.progress.mastery["ak-47"].xp += 75;
+    g.run(2);
+    CHECK(heard() == 1, "told %d times", int(heard()));
+    // Another level that only the end of the round brought.
+    g.ui.progress.mastery["ak-47"].xp += mastery_to_next(10);
+    g.run(1);
+    CHECK(heard() == 2 && std::any_of(g.said.begin(), g.said.end(), [](const SpokenLine& l) { return l.text == "AK-47, now level 11"; }), "told %d times", int(heard()));
 }
 
 void a_hunter_turns_and_comes_closer() {
@@ -1751,6 +1910,48 @@ void licences_are_complete() {
 
 }  // namespace
 
+// The first launch: the studio's film, then the game's logo, then the main menu.
+void the_game_introduces_itself() {
+    Game g;
+    g.ui.settings.read_aloud = true;
+    g.ui.behind_film = true;
+    g.ui.arrive();
+    g.run(3);
+    const auto parts = [&] { return shows(g.ui.painter().shapes(), kLogoParts); };
+    CHECK(g.ui.arriving() && g.ui.quiet() && g.heard.empty() && g.said.empty(), "it began behind the film");
+    CHECK(!shows(g.ui.painter().shapes(), kLogo), "the logo is on the menu already");
+    g.ui.behind_film = false;
+    g.run(1.2f);
+    CHECK(parts() && g.ui.quiet() && g.heard == std::vector<Cue>({Cue::kJump, Cue::kPeek}), "%zu sounds", g.heard.size());
+    g.run(1.2f);
+    CHECK(!g.ui.arriving() && !g.ui.quiet() && !parts() && shows(g.ui.painter().shapes(), kLogo), "the menu is there");
+    CHECK(!g.said.empty(), "and is read aloud");
+    g.press(Key::kReturn);
+    CHECK(g.ui.screen() == Screen::kPlay, "Return opens Play");
+
+    Game hurried;
+    hurried.ui.arrive();
+    hurried.run(0.5f);
+    hurried.press(Key::kReturn);  // Only brings the menu.
+    CHECK(hurried.ui.screen() == Screen::kMain && !hurried.ui.quiet(), "a key brings the menu, and does nothing else");
+    hurried.run(0.6f);
+    CHECK(!hurried.ui.arriving(), "it takes too long after a key");
+    hurried.press(Key::kReturn);
+    CHECK(hurried.ui.screen() == Screen::kPlay, "the next key is for the menu");
+
+    Game invited;  // A friend's link started the game.
+    invited.ui.arrive();
+    invited.ui.open_friends(true);
+    invited.run(0.1f);
+    CHECK(!invited.ui.arriving(), "the logo is in the way of an invitation");
+
+    Game calm;
+    calm.ui.settings.reduce_motion = true;
+    calm.ui.arrive();
+    calm.run(0.1f);
+    CHECK(!calm.ui.arriving() && shows(calm.ui.painter().shapes(), kLogo), "it moves for somebody who wants less of that");
+}
+
 int main() {
     std::ifstream file(PH_UI_ATLAS, std::ios::binary);
     atlas_bytes.assign(std::istreambuf_iterator<char>(file), {});
@@ -1764,6 +1965,7 @@ int main() {
     pictures_have_the_size_the_catalogue_gives();
     gloves_keep_their_ids();
     every_screen_draws();
+    the_game_introduces_itself();
     a_selector_shows_where_it_stands();
     hunters_never_see_a_living_props_form();
     nothing_covers_your_prop();
@@ -1795,6 +1997,12 @@ int main() {
     the_level_has_a_card();
     barrels_are_left_in_peace();
     levels_can_be_looked_through();
+    badges_can_be_worn();
+    mastery_leads_to_the_loadout();
+    the_top_brings_the_badge_of_the_year();
+    a_match_shows_new_badges();
+    a_new_level_is_shown();
+    a_weapon_reaches_a_level();
     a_hunter_turns_and_comes_closer();
     many_hunters_fit();
     every_weapon_is_sorted();

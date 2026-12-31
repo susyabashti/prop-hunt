@@ -31,11 +31,12 @@ public:
     // And what HunterShow::move() says.
     void hands(Handled what, int weapon) { match_.in_menu(what, weapon); }
     // One sound of the interface by its name, such as "press". content/audio/sounds.json has them all.
-    void interface(std::string_view name, int take = -1);
+    void interface(std::string_view name, int take = -1, float db = 0);
     // For the sound settings: whistles from the left, ahead, the right, behind and above.
     void test_whistle();
     float testing() const { return testing_; }   // Seconds left of it.
 
+    bool music_waits = false;                    // For the opening to be over.
     bool reading = false;                        // A voice reads the menus aloud, so the music makes room for it.
 
     // Talking to your team, and hearing them. Call one of these every frame as well, before the ones above: the first in

@@ -15,7 +15,7 @@ struct Tier {
     float chance;
     std::vector<std::string_view> looks;               // "gloves" stands for any pair.
 };
-// maestro, night-watch and alley-tag are not in here. They come with weapon levels later.
+// maestro, night-watch and alley-tag are not in here. They come with weapon levels.
 const std::array<Tier, size_t(Rarity::kCount)>& tiers() {
     static const std::array<Tier, size_t(Rarity::kCount)> all = {{
         {"Common", 0.55f, {"harbor-copper", "ripple-steel", "quench-blue", "halftone-dusk", "shard", "plaza-tile"}},
@@ -133,12 +133,15 @@ void Progress::gain(int more) {
         ++level;
         match.reached.push_back(level);
         if (level == kTopLevel) ++golden;
-        else if (barrel_at(level)) ++barrels;
-        if (stranger_at(level)) ++strangers;
+        else if (brings_barrel(level)) ++barrels;
+        if (brings_stranger(level)) ++strangers;
     }
 }
 
 int Progress::doubled_left(int today) const { return week_of(today) > week ? Week::kDouble : std::max(Week::kDouble - week_xp, 0); }
+
+// Pistols and melee weapons are used far less.
+static int times_for(const Weapon& w) { return w.slot() == WeaponSlot::kPrimary ? 1 : 3; }
 
 void Progress::add(const RoundDeeds& d, int today) {
     if (match.over) begin_match();
@@ -160,18 +163,39 @@ void Progress::add(const RoundDeeds& d, int today) {
         for (const WeaponDeeds& w : d.weapons) {
             const Weapon& weapon = weapon_table()[w.weapon];
             const int with = line(MatchPay::kCatches, w.catches, Pay::kCatch) + line(MatchPay::kHelped, w.helped, Pay::kHelp) + line(MatchPay::kClean, w.clean, Pay::kClean);
-            // Pistols and melee weapons are used far less.
-            weapon_xp[weapon.id] += with * (weapon.slot() == WeaponSlot::kPrimary ? 1 : 3);
+            Mastery& m = mastery[weapon.id];
+            match.mastery_before.try_emplace(weapon.id, mastery_at(m.xp).level);
+            m.xp += with * times_for(weapon);
+            m.catches += w.catches, catches += w.catches, match.with[weapon.id] += w.catches;
+            pay_mastery(weapon.id, today);
         }
         // What is left of the seconds counts towards the next round.
         const int before = match.count[MatchPay::kHidden], blocks = (before + d.seconds_hidden) / Pay::kHiddenSeconds - before / Pay::kHiddenSeconds;
-        hiding_xp += line(MatchPay::kHidden, blocks, Pay::kHidden);
+        const int hidden = line(MatchPay::kHidden, blocks, Pay::kHidden);
         match.count[MatchPay::kHidden] = before + d.seconds_hidden;
+        if (const std::string hiding(kHidingSkill); hidden) {
+            match.mastery_before.try_emplace(hiding, mastery_of(hiding).level);
+            mastery[hiding].xp += hidden;
+            pay_mastery(hiding, today);
+        }
         line(MatchPay::kSurvived, d.survived, Pay::kSurvived);
         line(MatchPay::kEscapes, d.escapes, Pay::kEscape);
         line(MatchPay::kDecoys, d.decoys_shot, Pay::kDecoy);
         if (const int most = half ? Pay::kMostInRound / 2 : Pay::kMostInRound; paid > most) match.xp[MatchPay::kRoundLimit] += most - paid, paid = most;
     }
+    // Badges. Some take a whole match, and two of them years.
+    if (d.took_part) {
+        for (int b = 0; b < kBadges; ++b)
+            if (d.did(Badge(b)) && Badge(b) != Badge::kGhost) earn(Badge(b), today);
+        decoys += d.decoys_shot;
+        match.hid += d.hid, match.unseen += d.hid && d.did(Badge::kGhost);
+        if (match.with["karambit"] >= 3) earn(Badge::kCloseShave, today);
+        if (match.with["mallet"] >= 3) earn(Badge::kOldSchool, today);
+        for (Badge b : {Badge::kBounty, Badge::kFox})
+            if (count_for(b) >= badge_kind(b).times) earn(b, today);
+    } else match.hid += d.hid;                         // Whoever does nothing for a round has not stayed hidden in all of them.
+    if (d.match_over && match.hid >= 2 && match.unseen == match.hid) earn(Badge::kGhost, today);
+
     if (d.match_over) {
         match.over = true;
         match.won = d.match_won;
@@ -192,6 +216,83 @@ void Progress::add(const RoundDeeds& d, int today) {
     gain(total);
 }
 
+// --- Badges and weapon levels ---
+
+void Progress::earn(Badge b, int today) {
+    if (has(b)) return;
+    badge_days[size_t(b)] = std::max(today, 1);
+    match.badges.push_back(b);
+    if (std::find(worn.begin(), worn.end(), Badge::kCount) != worn.end()) wear(b);  // While there is room.
+}
+
+void Progress::wear(Badge b) {
+    if (!has(b)) return;
+    if (const auto at = std::find(worn.begin(), worn.end(), b); at != worn.end()) {
+        std::move(at + 1, worn.end(), at);
+        worn.back() = Badge::kCount;
+        return;
+    }
+    const auto free = std::find(worn.begin(), worn.end(), Badge::kCount);
+    if (free != worn.end()) *free = b;
+    else std::move(worn.begin() + 1, worn.end(), worn.begin()), worn.back() = b;
+}
+
+Honours Progress::honours() const {
+    Honours h{.level = uint8_t(level), .worn = worn};
+    if (!years.empty()) h.year = uint8_t(years.rbegin()->first - 2000), h.times = uint8_t(std::min(years.rbegin()->second, kMostTimes));
+    return h;
+}
+
+MasteryLevel Progress::mastery_of(std::string_view weapon) const {
+    return mastery_at(mastery_xp(weapon));
+}
+
+int Progress::mastery_xp(std::string_view weapon) const {
+    const auto at = mastery.find(weapon);
+    return at == mastery.end() ? 0 : at->second.xp;
+}
+
+int Progress::mastery_for_catches(int weapon, int catches, bool alone) {
+    const int paid = catches * Pay::kCatch;
+    return (alone ? (paid + 1) / 2 : paid) * times_for(weapon_table()[size_t(weapon)]);
+}
+
+void Progress::pay_mastery(const std::string& what, int today) {
+    Mastery& m = mastery[what];
+    const auto give = [&](std::string_view weapon, const char* look) {
+        // As good as new. Which of those is all that is left to chance, and nobody gains by knowing it.
+        Chance chance{std::hash<std::string_view>()(weapon) ^ uint64_t(items.size()) << 32 ^ uint64_t(today)};
+        const float wear = std::floor(chance.next() * 700) / 10000;
+        items.push_back({std::string(weapon), look, wear, chance.below(1000), today});
+    };
+    const auto has_tag = [&](std::string_view weapon) { return std::any_of(items.begin(), items.end(), [&](const Item& i) { return i.weapon == weapon && i.look == "alley-tag"; }); };
+    for (const int now = mastery_at(m.xp).level; m.paid < now;) {
+        ++m.paid;
+        if (m.paid == 10) picks.push_back(what);
+        else if (what != kHidingSkill && m.paid == 15) give(what, "maestro");
+        else if (what != kHidingSkill && m.paid == 20) give(what, "night-watch");
+        else if (what == kHidingSkill && m.paid == 20)
+            for (const Weapon& w : weapon_table())
+                if (!has_tag(w.id)) give(w.id, "alley-tag");
+    }
+}
+
+int Progress::climbs() const {
+    int all = 0;
+    for (const auto& [year, times] : years) all += times;
+    return all;
+}
+
+int Progress::start_again(int today) {
+    if (level < kTopLevel) return 0;
+    const int times = ++years[badge_year(today)], left = xp;
+    const MatchPay kept = match;
+    level = 1, xp = 0;
+    gain(left);
+    match = kept;                                      // It was not that match which paid this.
+    return times;
+}
+
 // --- Barrels ---
 
 bool Progress::owns(std::string_view weapon, std::string_view look, float wear) const {
@@ -199,7 +300,11 @@ bool Progress::owns(std::string_view weapon, std::string_view look, float wear) 
 }
 
 void Progress::open_barrel(const std::vector<std::string>& carried, uint64_t seed) {
-    if (!offer.empty() || barrels + golden <= 0) return;
+    if (!offer.empty()) return;
+    if (barrels + golden <= 0) {
+        if (!picks.empty()) open_pick(carried, seed);
+        return;
+    }
     const bool gold = golden > 0;
     --(gold ? golden : barrels);
     ++since_legendary;
@@ -218,6 +323,26 @@ void Progress::open_barrel(const std::vector<std::string>& carried, uint64_t see
     add(nullptr, gold ? Rarity::kRare : Rarity::kCommon);
     if (std::any_of(offer.begin(), offer.end(), [](const Item& i) { return rarity_of(i.look) == Rarity::kLegendary; })) since_legendary = 0;
     for (size_t i = offer.size() - 1; i > 0; --i) std::swap(offer[i], offer[size_t(chance.below(i + 1))]);
+}
+
+// Three skins for one weapon, or the same skin for each of those that are carried.
+void Progress::open_pick(const std::vector<std::string>& carried, uint64_t seed) {
+    Chance chance{seed};
+    const std::string what = picks.front();
+    picks.erase(picks.begin());
+    if (what == kHidingSkill) {
+        for (const std::string& weapon : carried) {
+            if (offer.size() < 3) offer.push_back({weapon, "alley-tag", std::floor(chance.next() * 700) / 10000, chance.below(1000)});
+        }
+        return;
+    }
+    const std::vector<std::string> only = {what};
+    for (int tries = 0; offer.size() < 3; ++tries) {
+        Item item = roll(chance, &only, Rarity::kCommon);
+        if (item.weapon.empty() || std::any_of(offer.begin(), offer.end(), [&](const Item& o) { return o.look == item.look; })) continue;
+        const bool better = std::none_of(items.begin(), items.end(), [&](const Item& i) { return i.weapon == item.weapon && i.look == item.look && i.wear <= item.wear; });
+        if (better || tries > 2000) offer.push_back(std::move(item));
+    }
 }
 
 int Progress::keep(int which, int today) {
@@ -253,8 +378,15 @@ std::string to_text(const Progress& p) {
     char line[160];
     const auto number = [&](const char* name, int value) { std::snprintf(line, sizeof line, "%s %d\n", name, value), out += line; };
     number("level", p.level), number("xp", p.xp), number("week", p.week), number("week-xp", p.week_xp), number("matches", p.matches);
-    number("barrels", p.barrels), number("golden", p.golden), number("since-legendary", p.since_legendary), number("hiding-xp", p.hiding_xp);
-    for (const auto& [weapon, xp] : p.weapon_xp) std::snprintf(line, sizeof line, "weapon-xp %s %d\n", weapon.c_str(), xp), out += line;
+    number("barrels", p.barrels), number("golden", p.golden), number("since-legendary", p.since_legendary);
+    number("catches", p.catches), number("decoys", p.decoys);
+    for (const auto& [what, m] : p.mastery) std::snprintf(line, sizeof line, "mastery %s %d %d %d\n", what.c_str(), m.xp, m.catches, m.paid), out += line;
+    for (int b = 0; b < kBadges; ++b)
+        if (p.badge_days[size_t(b)]) std::snprintf(line, sizeof line, "badge %s %d\n", badge_kind(Badge(b)).id, p.badge_days[size_t(b)]), out += line;
+    for (Badge b : p.worn)
+        if (b < Badge::kCount) out += std::string("worn ") + badge_kind(b).id + "\n";
+    for (const auto& [year, times] : p.years) std::snprintf(line, sizeof line, "year %d %d\n", year, times), out += line;
+    for (const std::string& pick : p.picks) out += "pick " + pick + "\n";
     const auto skin = [&](const char* name, const Item& i) {
         std::snprintf(line, sizeof line, "%s %s %s %.4f %d %d\n", name, i.weapon.empty() ? "gloves" : i.weapon.c_str(), i.look.c_str(), double(i.wear), i.pattern, i.day), out += line;
     };
@@ -283,14 +415,33 @@ void read_text(std::string_view text, Progress& p) {
         else if (name == "barrels") p.barrels = number(0, kMostSaved);
         else if (name == "golden") p.golden = number(0, kMostSaved);
         else if (name == "since-legendary") p.since_legendary = number(0, kMany);
-        else if (name == "hiding-xp") p.hiding_xp = number(0, kMany);
+        else if (name == "catches") p.catches = number(0, kMany);
+        else if (name == "decoys") p.decoys = number(0, kMany);
+        else if (name == "mastery") {
+            if (const std::string_view what = next(line, ' '); good_id(what)) {
+                Progress::Mastery m;
+                m.xp = number(0, kMany), m.catches = number(0, kMany), m.paid = number(1, kTopMastery);
+                p.mastery[std::string(what)] = m;
+            }
+        } else if (name == "badge") {
+            if (const Badge b = find_badge(next(line, ' ')); b < Badge::kCount) p.badge_days[size_t(b)] = number(0, kMany);
+        } else if (name == "worn") {
+            if (const Badge b = find_badge(next(line, ' ')); std::find(p.worn.begin(), p.worn.end(), b) == p.worn.end()) p.wear(b);
+        } else if (name == "year") {
+            const int year = number(2000, 2100);
+            p.years[year] = number(1, 1000);
+        } else if (name == "pick") {
+            if (const std::string_view what = next(line, ' '); what == kHidingSkill || find_weapon(std::string(what).c_str()) >= 0) p.picks.emplace_back(what);
+        }
+        // From before weapons had levels.
+        else if (name == "hiding-xp") p.mastery[std::string(kHidingSkill)].xp = number(0, kMany);
         else if (name == "strangers") p.strangers = number(0, kTopLevel);
         else if (name == "stranger") {
             if (const std::string_view who = next(line, ' '); good_id(who)) p.stranger = who;
         } else if (name == "hunter") {
             if (const std::string_view who = next(line, ' '); good_id(who) && p.hunters.size() < kMostSaved && std::find(p.hunters.begin(), p.hunters.end(), who) == p.hunters.end()) p.hunters.emplace_back(who);
         } else if (name == "weapon-xp") {
-            if (const std::string_view weapon = next(line, ' '); good_id(weapon)) p.weapon_xp[std::string(weapon)] = number(0, kMany);
+            if (const std::string_view weapon = next(line, ' '); good_id(weapon)) p.mastery[std::string(weapon)].xp = number(0, kMany);
         } else if (name == "item" || name == "offer") {
             // One that this version of the game does not know is kept, because another one may.
             const std::string_view weapon = next(line, ' '), look = next(line, ' ');

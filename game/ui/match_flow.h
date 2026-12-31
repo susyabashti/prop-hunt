@@ -48,7 +48,7 @@ public:
     std::string take_note();
 
     std::vector<RoundDeeds> take_deeds() { return session_ ? session_->take_deeds() : std::vector<RoundDeeds>(); }  // What the player did in each round that ended.
-    int level = 0;                              // The player's, for everybody to see.
+    Honours honours;                            // The player's, for everybody to see.
 
     const MenuState& menu() const { return menu_; }
     MenuState& menu() { return menu_; }         // For what the platform knows, such as the display.
@@ -88,13 +88,13 @@ private:
     MenuState menu_;
     HudState no_match_;
     std::string note_;
-    int shown_level_ = 0;                        // As the others have it.
+    Honours shown_;                              // As the others have it.
     bool ready_ = false, again_ = false;
 };
 
 // The buttons of the match for what the player did.
 FrameInput frame_input(const ControlState& controls, bool as_prop);
 // What the player carries, from the menus.
-PlayerCard card_of(const Profile& profile, const std::string& name, int level = 0);
+PlayerCard card_of(const Profile& profile, const std::string& name, const Honours& honours = {});
 
 }  // namespace ph

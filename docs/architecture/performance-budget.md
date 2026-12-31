@@ -108,10 +108,13 @@ Memory on the GPU is 675 to 886 MB. The [older measurement](measurements/2026-12
 | Rivals' Baths, as a Hunter | 4.8 ms | 7.5 ms |
 | Frozen Layover, as a Prop | 5.2 ms | 8.3 ms |
 | Frozen Layover, as a Hunter | 4.2 ms | 6.8 ms |
+| Coral Lido, as a Prop | 5.9 ms | 7.1 ms |
+| Coral Lido, as a Hunter | 4.5 ms | 6.9 ms |
 
 All these maps as a Prop, and the village, the baths and Frozen Layover as a Hunter, were measured on 30 December, after
-the maps' solid shapes had changed. The Coral Lido is newer and not measured yet. The players in the measured match walk other ways since then, so a number can
-change although drawing takes as long as before. The other rows for a Hunter are from the days before.
+the maps' solid shapes had changed, and the Coral Lido on 31 December. The players in the measured match walk other ways
+since then, so a number can change although drawing takes as long as before. The other rows for a Hunter are from the
+days before.
 
 - **See-through things are the slowest moments of a Prop.** When you look around, whatever comes between the camera and
   you turns see-through, and a barrel or a jar right in front of the camera fills the picture. Often there are several
@@ -126,17 +129,22 @@ change although drawing takes as long as before. The other rows for a Hunter are
   frames. In the workshop that is while the time of day changes, when several shadow maps are drawn again at once. On
   Frozen Layover it was partly the measured match itself: it flipped the Prop's view from side to side in every frame,
   which no person can do. It no longer does. What is left there is the main pass, 6 ms instead of 3.5.
+- **Sometimes the whole Mac is 7 to 13% slower for a few minutes**, on every map tried and without another program on
+  the graphics chip. The Coral Lido then takes 7.7 to 8.3 ms as a Hunter and 7.6 to 8.2 ms as a Prop in its slowest 1 in
+  100 frames. The cause is not known. A low battery is not it: it also happened at 83%. So time a known match, such as the
+  village as a Hunter, before and after the one in question, and only trust runs between two that are as fast as here.
 - **Frames of 60 ms or more came from another program.** Every run with one overlapped with it, and none of the others
   did. `--match-benchmark` lists slow frames and who else used the graphics chip.
 - **Cloth that moves costs 0.1 to 0.2 ms**, because it is drawn into the sun's shadows every frame.
 - **Loading a match takes 1.0 to 1.7 seconds** and 1.4 to 1.8 GB of the GPU's memory.
 
-- **Effects take 0.77 ms at their busiest**, inside their budget of 0.8 ms. That is the time they add in the slowest 5
-  of 100 frames while a bang goes off right in front of the player, three things pop and six guns fire. The first
-  version took 6.8 ms. Standing behind or in the smoke of a bang adds nothing: thick smoke goes in first, and what it
-  hides is never drawn. `--effects-benchmark` measures all three and lists the slowest frames. It compares frames with
-  and without smoke, sparks and the light of flashes, so the pieces that fly around, bending grass and the glow of a
-  hit are not in this number. Neither is the CPU's part. Measured in the finished village with the final muzzle flash.
+- **Effects take 0.87 ms at their busiest**, just over their budget of 0.8 ms. On 26 December it was 0.77, and what made
+  the difference is not known yet. That is the time they add in the slowest 5 of 100 frames while a bang goes off right
+  in front of the player, three things pop and six guns fire. The first version took 6.8 ms. Standing behind or in the
+  smoke of a bang adds nothing: thick smoke goes in first, and what it hides is never drawn. `--effects-benchmark`
+  measures all three and lists the slowest frames. It compares frames with and without smoke, sparks and the light of
+  flashes, so the pieces that fly around, bending grass and the glow of a hit are not in this number. Neither is the
+  CPU's part. Measured in the finished village with the final muzzle flash.
 - **The effects' budget was 0.7 ms until 26 December 2026.** Their slowest frames come when the smoke of the bang has
   thinned out and hides nothing any more, while six guns still fire through it. About a third of the time is the light
   of the flashes, the rest smoke and sparks. Drawing large smoke with fewer points was tried and did not help: 0.76 to
@@ -167,7 +175,8 @@ frame, and 0.41 ms at most, because the chip does not colour hidden pixels anywa
 | Village | 2.2 GB | 2.7 GB |
 | Redrock Gulch | 2.5 GB | 3.0 GB |
 | Rivals' Baths | 2.5 GB | 2.9 GB |
-| Frozen Layover | 2.5 GB | 2.9 GB |
+| Frozen Layover | 2.5 GB | 3.0 GB |
+| Coral Lido | 2.5 GB | 2.9 GB |
 | Rats' Kitchen | 2.4 GB | 2.9 GB |
 | Toy Workshop | 2.3 GB | 2.8 GB |
 | Harbor Tavern | 2.4 GB | 2.8 GB |
@@ -178,8 +187,8 @@ frame, and 0.41 ms at most, because the chip does not colour hidden pixels anywa
   so in the menus. Going in or out still takes 0.03 to 0.05 s until the first picture.
 - **Solid shapes that match what is drawn** first added 0.28 GB in Redrock Gulch, and now add 0.08. The match,
   its sound and its loose things share one set of them, two copies of a map share one tree for bullet marks, and a map's
-  own model lets go of its triangles once they are in the scene. Redrock Gulch is still the closest to the budget, with
-  47 MB to spare.
+  own model lets go of its triangles once they are in the scene. Redrock Gulch and Frozen
+  Layover are the closest to the budget, with 49 MB to spare.
 - **With Ultra, motion blur and frames in between together it is over the budget:** 3.2 GB in Redrock Gulch and
   Rivals' Baths, and 3.0 GB in the village. Frames in between take 0.6 GB of that, most of it inside MetalFX. They are off
   unless a player turns them on.

@@ -236,11 +236,22 @@
    "group": "Sounds",
    "name": "Versilian Community Sample Library",
    "by": "Versilian Studios and contributors",
-   "use": "Instruments in the music",
+   "use": "Instruments in the music and the opening",
    "licence": "CC0 1.0, public domain",
    "short": "CC0",
    "url": "https://github.com/sgossner/VCSL",
    "about": "Given to everyone by its makers. Anybody may use, change and sell it, and nobody has to be named."
+  },
+  {
+   "id": "fluid-soundfont",
+   "group": "Sounds",
+   "name": "Fluid (R3) General MIDI SoundFont",
+   "by": "Frank Wen and friends",
+   "use": "The western guitar and the voices in the music",
+   "licence": "MIT License",
+   "short": "MIT",
+   "url": "https://packages.debian.org/stable/fluid-soundfont-gm",
+   "text": "licences/fluid-soundfont.txt"
   },
   {
    "id": "kenney",
@@ -258,7 +269,7 @@
    "group": "Sounds",
    "name": "Retail Therapy and other sample packs",
    "by": "Ben Burnes (Abstraction)",
-   "use": "Recordings in the sounds of a slide, of hits and of magazines",
+   "use": "Recordings in the sounds of slides, hits, magazines and the opening",
    "licence": "CC0 1.0, public domain",
    "short": "CC0",
    "url": "https://gumroad.com/ben_burnes",
