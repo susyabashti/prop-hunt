@@ -138,6 +138,22 @@ Part part_of_flat(const GpuSprite& s, const GpuFrame& f) {
     }
     return part;
 }
+// The same for a box, which can also be all around the eye.
+Part part_of_box(float3 low, float3 up, const GpuFrame& f) {
+    Part part = {{f.screen.x, f.screen.y}, {0, 0}};
+    int behind = 0;
+    for (int i = 0; i < 8; ++i) {
+        const float4 c = f.view_projection * float4(i & 1 ? up.x : low.x, i & 2 ? up.y : low.y, i & 4 ? up.z : low.z, 1);
+        if (c.w < 0.05f) {
+            ++behind;
+            continue;
+        }
+        const float x = (c.x / c.w * 0.5f + 0.5f) * f.screen.x, y = (0.5f - c.y / c.w * 0.5f) * f.screen.y;
+        part = {{max(min(part.from.x, x), 0.f), max(min(part.from.y, y), 0.f)}, {min(max(part.to.x, x), f.screen.x), min(max(part.to.y, y), f.screen.y)}};
+    }
+    if (behind == 8) return {};
+    return behind ? Part{{0, 0}, {f.screen.x, f.screen.y}} : part;
+}
 // How many pixels of the screen something round covers in there.
 float area_of(const Part& p) {
     const float w = p.to.x - p.from.x, h = p.to.y - p.from.y;
@@ -145,7 +161,7 @@ float area_of(const Part& p) {
 }
 
 // How much of the screen these puffs hide completely, by looking at a few hundred places.
-float hidden_by(const GpuSprite* smoke, const OnScreen* places, int count, const GpuFrame& f) {
+float hidden_by(const GpuSprite* smoke, const OnScreen* places, int count, const GpuFrame& f, const std::vector<std::shared_ptr<const SmokeCloud>>& clouds) {
     constexpr int kAcross = 24, kDown = 16;
     std::array<float, size_t(kAcross * kDown)> through;
     through.fill(1);
@@ -153,6 +169,17 @@ float hidden_by(const GpuSprite* smoke, const OnScreen* places, int count, const
     for (int i = 0; i < count; ++i) {
         const GpuSprite& s = smoke[i];
         const OnScreen& p = places[i];
+        if (int(s.look.x) == PH_SPRITE_CLOUD) {
+            const float3 right(f.view.c[0].x, f.view.c[1].x, f.view.c[2].x), up(f.view.c[0].y, f.view.c[1].y, f.view.c[2].y), front(-f.view.c[0].z, -f.view.c[1].z, -f.view.c[2].z);
+            for (int y = int(s.along.y / cell.y); y <= min(int(s.along.w / cell.y), kDown - 1); ++y)
+                for (int x = int(s.along.x / cell.x); x <= min(int(s.along.z / cell.x), kAcross - 1); ++x) {
+                    float& left = through[size_t(y * kAcross + x)];
+                    if (left < 0.015f) continue;
+                    const float3 way = front + right * (((float(x) + 0.5f) / kAcross * 2 - 1) / f.projection.c[0].x) + up * ((1 - (float(y) + 0.5f) / kDown * 2) / f.projection.c[1].y);
+                    left *= clouds[size_t(s.look.z)]->shows(f.camera_near.xyz() + way * PH_CLOUD_BEGINS, f.camera_near.xyz() + way * 200.f);
+                }
+            continue;
+        }
         if (int(s.look.x) != PH_SPRITE_PUFF || p.away <= 0) continue;
         const float opacity = s.colour.w * saturate((p.away - 0.12f) / 0.45f), size = p.reach / max(sprite_reach(PH_SPRITE_PUFF, s.glow.w, s.look.y), 0.01f);
         if (opacity < 0.1f || p.reach < 1) continue;
@@ -171,10 +198,12 @@ float hidden_by(const GpuSprite* smoke, const OnScreen* places, int count, const
 
 }  // namespace
 
-SpriteLayers arrange_sprites(const std::vector<GpuSprite>& sprites, const GpuFrame& f, const SpriteLayers& last, float most_work, GpuSprite* out, int most) {
+SpriteLayers arrange_sprites(const std::vector<GpuSprite>& sprites, const GpuFrame& f, const SpriteLayers& last, float most_work, GpuSprite* out, int most,
+                             const std::vector<std::shared_ptr<const SmokeCloud>>& clouds) {
+    constexpr float kCloudWork = 5;  // One look through a cloud costs about as much as this many puffs.
     std::array<GpuSprite, size_t(kMostSprites)> all;
     std::array<OnScreen, size_t(kMostSprites)> places;  // Of the smoke, in the order it is drawn in.
-    const int count = order_sprites(sprites, f, all.data(), std::min(most, kMostSprites));
+    const int count = order_sprites(sprites, f, all.data(), std::min(most, kMostSprites) - PH_MAX_CLOUDS);
     const float screen = f.screen.x * f.screen.y;
     SpriteLayers layers;
     layers.from = {f.screen.x, f.screen.y};
@@ -197,11 +226,40 @@ SpriteLayers arrange_sprites(const std::vector<GpuSprite>& sprites, const GpuFra
         places[size_t(layers.smoke)] = p;
         out[layers.flat + layers.smoke++] = s;
     };
+    struct Whole {
+        GpuSprite sprite;
+        OnScreen place;
+        Part part;
+    };
+    std::array<Whole, PH_MAX_CLOUDS> wholes;
+    size_t whole = 0, next = 0;
+    for (size_t i = 0; i < clouds.size() && whole < wholes.size(); ++i) {
+        const GpuCloud& c = clouds[i]->gpu;
+        const Part part = part_of_box(c.from.xyz(), c.to.xyz(), f);
+        if (area_of(part) <= 0) continue;
+        Whole w;
+        w.part = part;
+        w.sprite = {};
+        w.sprite.at_size = float4((c.from.xyz() + c.to.xyz()) * 0.5f, 0);
+        w.sprite.along = {part.from.x, part.from.y, part.to.x, part.to.y};
+        w.sprite.colour = {0, 0, 0, 1};
+        w.sprite.look = {float(PH_SPRITE_CLOUD), c.colour.w, float(i), 0};
+        w.place.away = (f.view_projection * float4(w.sprite.at_size.xyz(), 1)).w;
+        size_t at = whole++;  // The nearest comes first.
+        for (; at > 0 && wholes[at - 1].place.away > w.place.away; --at) wholes[at] = wholes[at - 1];
+        wholes[at] = w;
+    }
+    const auto add_clouds = [&](float nearer_than) {
+        for (; next < whole && wholes[next].place.away < nearer_than; ++next) add_smoke(wholes[next].sprite, wholes[next].place, wholes[next].part, kCloudWork);
+    };
     for (int i = count - 1; i >= 0; --i) {
         const GpuSprite& s = all[size_t(i)];
         const OnScreen p = on_screen(s, f);
-        if (!sprite_lies_flat(int(s.look.x)) && is_smoke(s, p)) add_smoke(s, p, part_of(p, f), 1);
+        if (sprite_lies_flat(int(s.look.x)) || !is_smoke(s, p)) continue;
+        add_clouds(p.away);
+        add_smoke(s, p, part_of(p, f), 1);
     }
+    add_clouds(1e9f);
     // The ring of a bang runs along the ground, under all smoke. It is soft too, and half of its square is empty.
     for (int i = count - 1; i >= 0; --i) {
         const GpuSprite& s = all[size_t(i)];
@@ -213,7 +271,7 @@ SpriteLayers arrange_sprites(const std::vector<GpuSprite>& sprites, const GpuFra
         if (work <= float(step * step) * most_work * (step < last.step && last.smoke > 0 ? 0.75f : 1.f)) break;
     }
     const GpuSprite* smoke = out + layers.flat;
-    layers.hidden = hidden_by(smoke, places.data(), layers.smoke, f);
+    layers.hidden = hidden_by(smoke, places.data(), layers.smoke, f, clouds);
     for (int i = 0; i < count; ++i) {
         GpuSprite s = all[size_t(i)];
         const OnScreen p = on_screen(s, f);
@@ -222,6 +280,9 @@ SpriteLayers arrange_sprites(const std::vector<GpuSprite>& sprites, const GpuFra
         const int kind = int(s.look.x);
         const float front = p.away - (kind == PH_SPRITE_FLARE || kind == PH_SPRITE_TONGUE || kind == PH_SPRITE_FIRE ? max(s.at_size.w, 0.15f) : 0.f);
         float shows = 1;
+        const float3 eye = f.camera_near.xyz();
+        for (size_t j = 0; j < whole && shows > 0.01f; ++j)
+            if (front > 0) shows *= clouds[size_t(wholes[j].sprite.look.z)]->shows(eye, eye + (s.at_size.xyz() - eye) * (front / max(p.away, front)));
         for (int j = 0; j < layers.smoke && places[size_t(j)].away < front && shows > 0.01f; ++j) {
             const GpuSprite& puff = smoke[j];
             if (int(puff.look.x) != PH_SPRITE_PUFF) continue;

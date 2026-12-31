@@ -135,6 +135,26 @@ void EffectsStage::play(Scene& scene, const OnFrame& on_frame) {
         show(scene, 0, now_ < 0.5f ? amphora : barrel, kStage, 0);
     }}, on_frame);
 
+    // The same in dark and in bright smoke, and as something small.
+    const int bread = find_form("rustic-bread"), bell = find_form("hand-bell");
+    const struct {
+        const char* name;
+        uint32_t smoke;
+        int from, to;
+        float away;
+    } others[] = {{"form-change-soot", 0x6E655F, amphora, barrel, 4.2f}, {"form-change-gold", 0xE7B23A, amphora, barrel, 4.2f}, {"form-change-small", 0xEFE3D2, bread, bell, 1.9f}};
+    for (const auto& o : others)
+        run(scene, {o.name, looking_at(kStage + float3(0, size_of(o.to).y * 0.6f, 0), -14, 13, o.away), {0.53f, 0.60f, 0.72f, 0.95f, 1.3f}, [&](float) {
+            at(0.5f, [&] { effects_.change_form(kStage, max(size_of(o.from), size_of(o.to)), o.smoke), things_[0].bounce.change_form(); });
+            show(scene, 0, now_ < 0.5f ? o.from : o.to, kStage, 0);
+        }}, on_frame);
+    // Right at a wall, where the smoke has to go round.
+    const float3 beside(-16, 0, 6.55f);
+    run(scene, {"form-change-at-wall", looking_at(beside + float3(0, 0.6f, 0), -50, 13, 3.6f), {0.53f, 0.60f, 0.72f, 0.95f, 1.3f}, [&](float) {
+        at(0.5f, [&] { effects_.change_form(beside, max(size_of(barrel), size_of(amphora))), things_[0].bounce.change_form(); });
+        show(scene, 0, now_ < 0.5f ? amphora : barrel, beside, 0);
+    }}, on_frame);
+
     run(scene, {"hit", looking_at(kStage + float3(0, 0.5f, 0), -20, 12, 3.6f), {0.52f, 0.56f, 0.70f}, [&](float) {
         at(0.5f, [&] { shoot(0, barrel); });
         show(scene, 0, barrel, kStage, 0);

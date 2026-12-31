@@ -1,7 +1,9 @@
-// Smoke, flames, sparkles, splashes and bullet marks: everything in Scene::sprites. This file only puts the
-// squares in place and gathers the light on them. How each one looks is in render/sprites.h, and why there are three
+// Smoke, flames, sparkles, splashes and bullet marks: everything in Scene::sprites and
+// Scene::clouds. This file only puts them in place and gathers the light on them. How each one looks is in
+// render/sprites.h, and for smoke in render/cloud.h. Why there are three
 // layers is in render/billow.h.
 #include "common.h"
+#include "render/cloud.h"
 #include "render/reach.h"
 #include "render/sprites.h"
 
@@ -194,8 +196,22 @@ struct SmokeOut {
 };
 inline float shows(float4 c) { return c.w + 0.25f * luminance(c.xyz); }
 
+// Puts `c` under what is there. `itself` is the depth of its own middle, `goes` where it counts as being, and `in_front`
+// how much of it is in front of the closest thing there.
+inline SmokeOut put_under(float4 c, float itself, float goes, float in_front, half4 before, float2 place, float4 scene) {
+    const half4 after = before + half4(c);
+    const float part = shows(c), all = max(shows(float4(after)), 1e-4f);
+    scene.z += part * in_front;
+    scene.w = mix(scene.w, goes, saturate(part / all));
+    const float middle = mix(place.y, itself, saturate(part / all));
+    // Compared as the eye sees it. A bang is so bright that all else would count for nothing.
+    const bool covers = scene.z / (1 + scene.z) > 0.45f * all / (1 + all);
+    return {after, float2(covers ? max(max(scene.w, middle), in_front_of(scene.y)) : scene.w, middle), scene};
+}
+
 fragment SmokeOut smoke_fragment(SpriteVertex in [[stage_in]], half4 before [[color(0)]], float2 place [[color(1)]], float4 scene [[color(2)]],
-                                 const device GpuSprite* sprites [[buffer(4)]], constant GpuFrame& f [[buffer(2)]], texture2d<float> billow [[texture(8)]]) {
+                                 const device GpuSprite* sprites [[buffer(4)]], constant GpuFrame& f [[buffer(2)]], texture2d<float> billow [[texture(8)]],
+                                 texture3d<float> noise [[texture(13)]]) {
     if (before.w > 0.99h) return {before, place, scene};
     const GpuSprite s = sprites[in.which];
     const int kind = int(s.look.x);
@@ -204,7 +220,7 @@ fragment SmokeOut smoke_fragment(SpriteVertex in [[stage_in]], half4 before [[co
     const float2 gaps = f.camera_near.w / max(scene.xy, 1e-6f) - in.away + (kind == PH_SPRITE_SHOCK ? 0.03f + 0.015f * in.away : bulge);
     if (gaps.x <= 0) return {before, place, scene};
     float4 c;
-    if (kind == PH_SPRITE_PUFF) c = shade_puff(in.p, billow_at(in, s, billow), s.colour, s.glow.w, s.look.y, light_on(in));
+    if (kind == PH_SPRITE_PUFF) c = shade_small_puff(in.p, s.colour, s.glow.w, s.look.z, s.look.y, light_on(in), noise);
     else if (kind == PH_SPRITE_WISP) c = shade_wisp(in.p, billow_at(in, s, billow), s.colour, s.look.y, light_on(in));
     else if (kind == PH_SPRITE_GLOW) c = shade_glow(in.p, s.glow.xyz, s.look.y);
     else if (kind == PH_SPRITE_SHOCK) c = shade_shock(in.p, billow_at(in, s, billow), s.glow.xyz, s.colour.w, s.look.y);
@@ -213,17 +229,98 @@ fragment SmokeOut smoke_fragment(SpriteVertex in [[stage_in]], half4 before [[co
     const float fade = sprite_fade(kind, s.at_size.w, gaps.x, in.away);
     c *= fade * float(1 - before.w);
     c.xyz = seen_through_air(in, c);
-    const half4 after = before + half4(c);
-    const float part = shows(c), all = max(shows(float4(after)), 1e-4f);
     // Light has no place of its own. It counts as being on what it falls on.
     const bool light = kind == PH_SPRITE_GLOW || kind == PH_SPRITE_FLARE || kind == PH_SPRITE_FIRE || kind == PH_SPRITE_SHOCK;
     const float itself = clamp(f.camera_near.w / max(in.away - 0.5f * bulge, 0.05f), in_front_of(scene.x), 0.4999f);
-    if (gaps.y > 0) scene.z += part * saturate(sprite_fade(kind, s.at_size.w, gaps.y, in.away) / max(fade, 1e-4f));
-    scene.w = mix(scene.w, light ? well_in_front_of(scene.x) : itself, saturate(part / all));
-    const float middle = mix(place.y, itself, saturate(part / all));
-    // Compared as the eye sees it. A bang is so bright that all else would count for nothing.
-    const bool covers = scene.z / (1 + scene.z) > 0.45f * all / (1 + all);
-    return {after, float2(covers ? max(max(scene.w, middle), in_front_of(scene.y)) : scene.w, middle), scene};
+    const float in_front = gaps.y > 0 ? saturate(sprite_fade(kind, s.at_size.w, gaps.y, in.away) / max(fade, 1e-4f)) : 0;
+    return put_under(c, itself, light ? well_in_front_of(scene.x) : itself, in_front, before, place, scene);
+}
+
+// --- Clouds, in the same picture ---
+
+struct CloudVertex {
+    float4 position [[position]];
+    float3 way;                 // From the eye, one metre along the view.
+    float2 on_screen;
+    float3 above [[flat]];
+    float3 below [[flat]];
+    float3 flash_at [[flat]];
+    float3 flash [[flat]];
+};
+
+// As add_lamp, and adds up how far away the light is.
+inline void add_far_lamp(GpuLight lamp, float power, float3 at, thread float3& way, thread float3& light, thread float& away) {
+    const float before = luminance(light);
+    add_lamp(lamp, power, at, way, light);
+    away += (luminance(light) - before) * length(lamp.position_radius.xyz - at);
+}
+
+vertex CloudVertex cloud_vertex(uint vid [[vertex_id]], uint iid [[instance_id]], const device GpuSprite* sprites [[buffer(0)]],
+                                const device GpuLight* lamps [[buffer(1)]], constant GpuFrame& f [[buffer(3)]], constant GpuCloud& c [[buffer(5)]],
+                                texture3d<float> bounce_red [[texture(3)]], texture3d<float> bounce_green [[texture(4)]],
+                                texture3d<float> bounce_blue [[texture(5)]]) {
+    const float4 part = sprites[iid].along;
+    const float2 at = select(part.xy, part.zw, bool2(vid & 1, vid >> 1)) * f.screen.zw;
+    CloudVertex out;
+    out.position = float4(at.x * 2 - 1, 1 - at.y * 2, 0.5f, 1);
+    out.on_screen = at;
+    const float3 right = float3(f.view[0][0], f.view[1][0], f.view[2][0]), up = float3(f.view[0][1], f.view[1][1], f.view[2][1]);
+    const float3 front = -float3(f.view[0][2], f.view[1][2], f.view[2][2]);
+    out.way = front + right * (out.position.x / f.projection[0][0]) + up * (out.position.y / f.projection[1][1]);
+
+    const float3 middle = 0.5f * (c.from.xyz + c.to.xyz), least = f.open_average.xyz * 0.03f;
+    const BounceLight bounce = {bounce_red, bounce_green, bounce_blue};
+    out.above = max(bounce_light(bounce, middle, float3(0, 1, 0), f), least);
+    out.below = max(bounce_light(bounce, middle, float3(0, -1, 0), f), least);
+    // All flashes and lamps become one, as far away as they are on average.
+    float3 way = 0, light = 0;
+    float away = 0;
+    for (uint i = 0; i < uint(f.time_frame.w); ++i) {
+        const float3 way_there = middle - f.flashes[i].position_radius.xyz;
+        const float away2 = length_squared(way_there), passes = away2 < 0.01f ? 1.f : float(flash_passes(f.flashes[i], half3(way_there)));
+        add_far_lamp({f.flashes[i].position_radius, f.flashes[i].colour}, passes * (away2 + 0.02f) / (away2 + 0.5f), middle, way, light, away);
+    }
+    for (uint i = 0; i < uint(f.time_frame.z); ++i) add_far_lamp(lamps[i], f.lamp_power[i / 4][i % 4], middle, way, light, away);
+    away /= max(luminance(light), 1e-5f);
+    out.flash_at = middle + unit_or(way, float3(0, 1, 0)) * away;
+    out.flash = light * ((1 + 2 * away * away) / M_PI_F);  // See see_cloud.
+    return out;
+}
+
+fragment SmokeOut cloud_fragment(CloudVertex in [[stage_in]], half4 before [[color(0)]], float2 place [[color(1)]], float4 scene [[color(2)]],
+                                 constant GpuFrame& f [[buffer(2)]], constant GpuCloud& c [[buffer(6)]], depth2d_array<float> shadow [[texture(0)]],
+                                 texture3d<float> fog [[texture(2)]], texture3d<float> air [[texture(11)]], texture3d<float> light [[texture(12)]],
+                                 texture3d<float> noise [[texture(13)]]) {
+    if (before.w > 0.99h) return {before, place, scene};
+    const float slant = length(in.way);  // How much longer the ray is than the distance along the view.
+    const float3 way = in.way / slant, eye = f.camera_near.xyz;
+    const float2 behind = f.camera_near.w / max(scene.xy, 1e-6f);
+    // Where the smoke is on this ray.
+    const float3 turned = 1 / select(way, float3(1e-5f), abs(way) < 1e-5f);
+    const float3 a = (c.from.xyz - eye) * turned, b = (c.to.xyz - eye) * turned;
+    const float from = max(max3(min(a.x, b.x), min(a.y, b.y), min(a.z, b.z)), PH_CLOUD_BEGINS);
+    const float to = min(min3(max(a.x, b.x), max(a.y, b.y), max(a.z, b.z)), behind.x * slant);
+    if (to <= from) return {before, place, scene};
+    CloudLight l;
+    l.to_sun = f.sun_direction.xyz;
+    l.sun = f.sun_colour.xyz;
+    l.above = in.above, l.below = in.below;
+    l.flash_at = in.flash_at, l.flash = in.flash;
+    const float half_way = 0.5f * (from + to);
+    l.shade_from = sun_visible_hard(eye + way * from, from / slant, shadow, f);
+    l.shade_middle = sun_visible_hard(eye + way * half_way, half_way / slant, shadow, f);
+    l.shade_to = sun_visible_hard(eye + way * to, to / slant, shadow, f);
+    // Neighbouring points begin at different places, in an order that is even to the eye (Jimenez 2014).
+    const float start = fract(52.9829189f * fract(dot(in.position.xy, float2(0.06711056f, 0.00583715f))));
+    const CloudSeen seen = see_cloud(c, air, light, noise, eye, way, from, to, start, l);
+    if (seen.colour.w <= 0) return {before, place, scene};
+    const float away = seen.away / slant;
+    constexpr sampler smooth_sampler(filter::linear, address::clamp_to_edge);
+    const float4 between = fog.sample(smooth_sampler, float3(in.on_screen, saturate(air_slice(away, f))), level(0));
+    float4 colour = seen.colour * float(1 - before.w);
+    colour.xyz = min(colour.xyz, 4000.f) * between.w + between.xyz * colour.w;
+    const float itself = clamp(f.camera_near.w / max(away, 0.05f), in_front_of(scene.x), 0.4999f);
+    return put_under(colour, itself, itself, saturate((behind.y - away) * 8), before, place, scene);
 }
 
 // --- That picture on the main one ---

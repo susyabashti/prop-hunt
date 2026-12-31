@@ -66,6 +66,7 @@ bool EffectsRenderer::start(id<MTLDevice> device, id<MTLLibrary> library, id<MTL
     for (NSUInteger i = 0; i < 3; ++i) d.colorAttachments[i].pixelFormat = kSmokeFormats[i];
     pipeline(start_, @"Scene behind the smoke", [library newFunctionWithName:@"smoke_start_vertex"], [library newFunctionWithName:@"smoke_start_fragment"]);
     pipeline(smoke_, @"Smoke", function(@"sprite_vertex", 1), function(@"smoke_fragment", 1));
+    pipeline(cloud_, @"Clouds", [library newFunctionWithName:@"cloud_vertex"], [library newFunctionWithName:@"cloud_fragment"]);
     if (!all.run(e)) return false;
 
     const std::vector<uint8_t> picture = make_billow_picture();
@@ -80,6 +81,17 @@ bool EffectsRenderer::start(id<MTLDevice> device, id<MTLLibrary> library, id<MTL
     [blit generateMipmapsForTexture:billow_];
     [blit endEncoding];
     [commands commit];
+
+    MTLTextureDescriptor* n = [MTLTextureDescriptor new];
+    n.textureType = MTLTextureType3D;
+    n.pixelFormat = MTLPixelFormatRG8Unorm;
+    n.width = n.height = n.depth = PH_CLOUD_NOISE;
+    n.usage = MTLTextureUsageShaderRead;
+    n.storageMode = MTLStorageModeShared;
+    cloud_noise_ = [device newTextureWithDescriptor:n];
+    cloud_noise_.label = @"Billows of clouds";
+    [cloud_noise_ replaceRegion:MTLRegionMake3D(0, 0, 0, PH_CLOUD_NOISE, PH_CLOUD_NOISE, PH_CLOUD_NOISE) mipmapLevel:0 slice:0 withBytes:cloud_noise().data()
+                    bytesPerRow:PH_CLOUD_NOISE * 2 bytesPerImage:PH_CLOUD_NOISE * PH_CLOUD_NOISE * 2];
 
     for (int i = 0; i < std::min(slots, kMostSlots); ++i) sprites_[i] = [device newBufferWithLength:kMostSprites * sizeof(GpuSprite) options:MTLResourceStorageModeShared];
     return true;
@@ -104,12 +116,49 @@ void EffectsRenderer::let_go() {
 
 void EffectsRenderer::update(const Scene& scene, const GpuFrame& frame, float eye, uint32_t slot) {
     layers_[slot] = {};
-    if (!scene.sprites.empty()) {
+    if (!scene.sprites.empty() || !scene.clouds.empty()) {
         const auto sprites = static_cast<GpuSprite*>(sprites_[slot].contents);
-        SpriteLayers& l = layers_[slot] = arrange_sprites(scene.sprites, frame, last_, most_smoke_, sprites, kMostSprites);
+        SpriteLayers& l = layers_[slot] = arrange_sprites(scene.sprites, frame, last_, most_smoke_, sprites, kMostSprites, scene.clouds);
+        send_clouds(scene, slot);
         keep_from_glaring(sprites, l.flat + l.smoke + l.sharp, eye);
     }
     last_ = layers_[slot];
+}
+
+void EffectsRenderer::send_clouds(const Scene& scene, uint32_t slot) {
+    for (size_t i = 0; i < std::min(scene.clouds.size(), size_t(PH_MAX_CLOUDS)); ++i) {
+        const SmokeCloud& c = *scene.clouds[i];
+        Grids& g = grids_[slot][i];
+        const NSUInteger across = NSUInteger(c.across), high = NSUInteger(c.high), deep = NSUInteger(c.deep);
+        if (!g.air || g.air.width != across || g.air.height != high || g.air.depth != deep) {
+            MTLTextureDescriptor* d = [MTLTextureDescriptor new];
+            d.textureType = MTLTextureType3D;
+            d.width = across, d.height = high, d.depth = deep;
+            d.usage = MTLTextureUsageShaderRead;
+            d.storageMode = MTLStorageModeShared;
+            d.pixelFormat = MTLPixelFormatRGBA16Float;
+            g.air = [device_ newTextureWithDescriptor:d];
+            d.pixelFormat = MTLPixelFormatRG8Unorm;
+            g.light = [device_ newTextureWithDescriptor:d];
+            g.air.label = @"Air of a cloud", g.light.label = @"Light in a cloud";
+        }
+        const MTLRegion all = MTLRegionMake3D(0, 0, 0, across, high, deep);
+        [g.air replaceRegion:all mipmapLevel:0 slice:0 withBytes:c.air.data() bytesPerRow:across * 8 bytesPerImage:across * high * 8];
+        [g.light replaceRegion:all mipmapLevel:0 slice:0 withBytes:c.light.data() bytesPerRow:across * 2 bytesPerImage:across * high * 2];
+        g.cloud = c.gpu;
+    }
+}
+
+void EffectsRenderer::draw_cloud(id<MTLRenderCommandEncoder> pass, uint32_t slot, const Light& light, int sprite) {
+    const Grids& g = grids_[slot][size_t(static_cast<const GpuSprite*>(sprites_[slot].contents)[sprite].look.z)];
+    [pass setRenderPipelineState:cloud_];
+    [pass setVertexBytes:&g.cloud length:sizeof g.cloud atIndex:5];
+    [pass setFragmentBytes:&g.cloud length:sizeof g.cloud atIndex:6];
+    [pass setFragmentTexture:light.shadow atIndex:0];
+    [pass setFragmentTexture:light.air atIndex:2];
+    [pass setFragmentTexture:g.air atIndex:11];
+    [pass setFragmentTexture:g.light atIndex:12];
+    [pass drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4 instanceCount:1 baseInstance:NSUInteger(sprite)];
 }
 
 void EffectsRenderer::bind(id<MTLRenderCommandEncoder> pass, uint32_t slot, const Light& light) {
@@ -126,6 +175,7 @@ void EffectsRenderer::bind(id<MTLRenderCommandEncoder> pass, uint32_t slot, cons
     [pass setFragmentBuffer:sprites_[slot] offset:0 atIndex:4];
     [pass setFragmentTexture:light.half_depth atIndex:7];
     [pass setFragmentTexture:billow_ atIndex:8];
+    [pass setFragmentTexture:cloud_noise_ atIndex:13];
 }
 
 void EffectsRenderer::draw_layer(id<MTLRenderCommandEncoder> pass, id<MTLRenderPipelineState> pipeline, int first, int count) {
@@ -157,7 +207,15 @@ void EffectsRenderer::draw_smoke(id<MTLCommandBuffer> commands, uint32_t slot, c
     [pass setFragmentBytes:&area length:sizeof area atIndex:5];
     [pass setRenderPipelineState:start_];
     [pass drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
-    draw_layer(pass, smoke_, l.flat, l.smoke);
+    // Strictly in order, whatever kind each of them is.
+    const auto all = static_cast<const GpuSprite*>(sprites_[slot].contents);
+    for (int i = l.flat, first = i; i <= l.flat + l.smoke; ++i) {
+        const bool cloud = i < l.flat + l.smoke && int(all[i].look.x) == PH_SPRITE_CLOUD;
+        if (!cloud && i < l.flat + l.smoke) continue;
+        draw_layer(pass, smoke_, first, i - first);
+        if (cloud) draw_cloud(pass, slot, light, i);
+        first = i + 1;
+    }
     [pass endEncoding];
 }
 

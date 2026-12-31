@@ -1,6 +1,7 @@
 #include "play/effects.h"
 
 #include <algorithm>
+#include <array>
 #include <cstring>
 
 #include "render/look.h"
@@ -126,31 +127,6 @@ void Effects::add(const Bit& b) {
 void Effects::light(float3 at, float3 from, float3 colour, float reach, float life, float most) { lights_.push_back({at, from, colour, reach, 0, life, most}); }
 
 // --- Things that many effects share ---
-
-// A cloud of round puffs around a shape. Even spacing, so that it never leaves a hole.
-void Effects::puffs(float3 middle, float3 reach, float size, int count, float3 colour, float speed, float life) {
-    const float turn = random(0, 2 * kPi);
-    for (int i = 0; i < count; ++i) {
-        const float y = 1 - 2 * (float(i) + 0.5f) / float(count), r = sqrt(1 - y * y), a = turn + float(i) * 2.39996f;
-        const float3 way = normalize(float3(r * ph::cos(a), y, r * ph::sin(a)) + random_direction() * 0.25f);
-        Mote m;
-        m.at = middle + way * reach;
-        m.velocity = float3(way.x, way.y * 0.7f + 0.25f, way.z) * (speed * random(0.7f, 1.3f));
-        m.drag = 5;
-        m.fall = -0.5f;
-        m.colour = random_colour_near(colour, 0.05f);
-        m.to = size * random(0.80f, 1.25f);
-        m.from = m.to * 0.84f;  // Large from the start, because it often hides something from its first frame.
-        m.grown = 0.25f;
-        m.life = life * random(0.75f, 1.15f);
-        m.wears_from = 0.18f;
-        m.softness = 0.16f;
-        m.curl = 0.35f;
-        m.turn = random(0, 2 * kPi);
-        m.spin = random(-0.7f, 0.7f);
-        add(m);
-    }
-}
 
 void Effects::glints(float3 middle, float3 reach, int count, float size, float speed, float life) {
     const float turn = random(0, 2 * kPi);
@@ -400,6 +376,7 @@ void Effects::eject(float3 port, float3 velocity, int weapon, float floor) {
 
 void Effects::tracer(float3 from, float3 to) {
     const float distance = length(to - from);
+    smoke_.pierce(from, to);
     if (distance < 1.5f) return;
     const float3 way = (to - from) / distance;
     Mote m;
@@ -594,14 +571,19 @@ void Effects::hit(float3 at, float3 normal, Material material, int form) {
 
 // --- Props ---
 
-void Effects::change_form(float3 base, float3 size) {
+void Effects::change_form(float3 base, float3 size, uint32_t smoke) {
     const float3 half = size * 0.5f, middle = base + float3(0, half.y, 0);
     const float mean = clamp((half.x + half.y + half.z) / 3, 0.12f, 0.75f);
     // Thick enough to cover the moment one shape becomes another, and gone soon after.
-    const int count = int(clamp(9 + mean * 14, 10, 18));
-    puffs(middle, half * 0.72f, mean * 0.80f, count, hex(0xEFE3D2), 1.1f + mean * 1.6f, 0.62f);
-    puffs(middle, half * 0.25f, mean * 0.95f, 3, hex(0xEFE3D2), 0.3f, 0.42f);
-    puffs(base + float3(0, half.y * 0.25f, 0), float3(half.x, half.y * 0.2f, half.z) * 0.95f, mean * 0.50f, 9, hex(0xEFE3D2), 1.0f + mean, 0.50f);
+    SmokeBurst b;
+    b.middle = middle;
+    b.half = max(half * 1.05f, float3(mean * 0.5f));
+    b.thick = 16;
+    b.colour = hex(smoke);
+    b.room = 0.15f + mean;
+    b.force = 0.65f + 2.7f * mean;
+    b.swells = 1.1f;
+    bursts_.push_back(b);
     glints(middle, half * 0.9f, 11, 0.07f + mean * 0.09f, 2.4f + mean * 3.2f, 0.55f);
     // Short bright lines straight outwards.
     const float turn = random(0, 2 * kPi);
@@ -641,7 +623,16 @@ void Effects::pop(float3 middle, int form, float3 push, float floor) {
     m.wears_from = 0;
     add(m);
     light(middle, middle, float3(1, 0.70f, 0.36f) * (4 + 6 * mean), 4, 0.10f);
-    puffs(middle, half * 0.6f, mean * 0.72f, int(clamp(8 + mean * 10, 9, 15)), tint, 1.4f + mean * 1.8f, 0.60f);
+    SmokeBurst b;
+    b.middle = middle;
+    b.half = max(half * 0.85f, float3(mean * 0.4f));
+    b.colour = tint;
+    b.room = 0.2f + 1.2f * mean;
+    b.force = 1.1f + 3.4f * mean;
+    b.swells = 1.5f;
+    b.thick = 11;
+    b.thins_from = 0.06f, b.gone_at = 0.75f;
+    bursts_.push_back(b);
     glints(middle, half * 0.8f, 7, 0.06f + mean * 0.07f, 3 + mean * 3, 0.45f);
     pieces_of(form, middle, half, int(clamp(14 + mean * 34, 16, 40)), clamp(0.45f + mean * 1.15f, 0.5f, 1.35f), push, 2.0f + mean * 2.4f, floor, 1.7f);
     if (matter.liquid) {
@@ -653,7 +644,16 @@ void Effects::pop(float3 middle, int form, float3 push, float floor) {
 void Effects::pop_decoy(float3 middle, int form, float floor) {
     const float3 half = form >= 0 && size_t(form) < form_table().size() ? form_table()[size_t(form)].size * 0.5f : float3(0.3f);
     const float mean = clamp((half.x + half.y + half.z) / 3, 0.14f, 0.7f);
-    puffs(middle, half * 0.45f, mean * 0.55f, 9, hex(0xF4EADB), 1.8f + mean * 1.6f, 0.42f);
+    SmokeBurst smoke;
+    smoke.middle = middle;
+    smoke.half = max(half * 0.7f, float3(mean * 0.4f));
+    smoke.colour = hex(0xF4EADB);
+    smoke.room = 0.2f + mean;
+    smoke.force = 1.4f + 3.2f * mean;
+    smoke.swells = 1.4f;
+    smoke.thick = 9;
+    smoke.thins_from = 0.03f, smoke.gone_at = 0.52f;
+    bursts_.push_back(smoke);
     for (int i = 0; i < 84; ++i) {
         const float3 way = random_direction();
         Bit b;
@@ -760,28 +760,18 @@ void Effects::bang(float3 at, float floor, bool softened) {
     m.wears_from = 0;
     add(m);
     // The smoke rolls outwards along the ground and leaves a gap to slip through.
-    const float turn = random(0, 2 * kPi);
-    for (int i = 0; i < 18; ++i) {
-        const float a = turn + 2 * kPi * (float(i) + random(-0.2f, 0.2f)) / 18;
-        const float3 way(ph::cos(a), 0, ph::sin(a));
-        m = {};
-        m.to = random(0.38f, 0.60f);
-        m.from = m.to * 0.35f;
-        m.at = float3(at.x, max(floor + m.to * 0.45f, at.y - 0.25f), at.z) + way * 0.25f;
-        m.velocity = (way + float3(0, random(0.05f, 0.22f), 0)) * random(5.5f, 8.5f);
-        m.drag = 4.2f;
-        m.fall = -0.25f;
-        m.curl = 0.4f;
-        m.colour = random_colour_near(hex(0xE6DED3), 0.05f);
-        m.softness = 0.22f;
-        m.grown = 0.35f;
-        m.wears_from = 0.30f;
-        m.life = random(1.1f, 1.7f);
-        m.turn = random(0, 2 * kPi);
-        m.spin = random(-0.5f, 0.5f);
-        add(m);
-    }
-    puffs(at + float3(0, 0.15f, 0), float3(0.3f, 0.3f, 0.3f), 0.46f, 9, hex(0xEAE3D9), 2.6f, 1.15f);
+    SmokeBurst b;
+    b.half = {0.70f, 0.45f, 0.70f};
+    b.middle = {at.x, max(floor + b.half.y, at.y), at.z};
+    b.colour = hex(0xE6DED3);
+    b.room = 2;
+    b.force = 6.5f;
+    b.swells = 3.5f;
+    b.along_ground = 0.75f;
+    b.thick = 9;
+    b.billow = 0.9f;
+    b.thins_from = 0.45f, b.gone_at = 1.6f;
+    bursts_.push_back(b);
 }
 
 // --- The ground ---
@@ -796,17 +786,17 @@ void Effects::land(float3 at, float radius, float strength, Material ground, flo
         const float a = turn + 2 * kPi * (float(i) + random(-0.3f, 0.3f)) / float(count);
         const float3 way(ph::cos(a), 0, ph::sin(a));
         Mote m;
-        m.to = (0.06f + radius * 0.34f) * random(0.7f, 1.25f) * (0.55f + 0.45f * strength);
-        m.from = m.to * 0.40f;
-        m.at = at + way * (radius * 0.85f) + float3(0, m.to * 0.35f, 0);
-        m.velocity = (way + float3(0, random(0.10f, 0.30f), 0)) * ((0.7f + 1.9f * strength) * (0.6f + radius));
+        m.to = (0.10f + radius * 0.62f) * random(0.6f, 1.35f) * (0.55f + 0.45f * strength);
+        m.from = m.to * 0.55f;
+        m.at = at + way * (radius * random(0.6f, 1.0f)) + float3(0, m.to * 0.15f, 0);
+        m.velocity = (way + float3(0, random(0.05f, 0.25f), 0)) * ((0.7f + 1.9f * strength) * (0.6f + radius) * random(0.6f, 1.3f));
         m.drag = 5.5f;
         m.fall = -0.15f;
         m.colour = random_colour_near(dust, 0.06f);
-        m.opacity = 0.30f + 0.25f * strength;
+        m.opacity = 0.40f + 0.30f * strength;
         m.softness = 0.80f;
         m.grown = 0.6f;
-        m.wears_from = 0.05f;
+        m.wears_from = -0.6f;  // Thin and torn from the start.
         m.life = random(0.40f, 0.70f) * (0.75f + 0.4f * radius);
         m.turn = random(0, 2 * kPi);
         m.spin = random(-1, 1);
@@ -822,18 +812,18 @@ void Effects::scrape(float3 at, float3 velocity, Material ground) {
     for (int i = 0; i < 2; ++i) {
         const float out = random(-1, 1);
         Mote m;
-        m.to = random(0.11f, 0.24f) * (0.5f + 0.5f * strength);
-        m.from = m.to * 0.35f;
-        m.at = at + side * (0.24f * out) + way * random(-0.35f, 0.45f) + float3(0, m.to * 0.35f, 0);
+        m.to = random(0.20f, 0.44f) * (0.5f + 0.5f * strength);
+        m.from = m.to * 0.50f;
+        m.at = at + side * (0.24f * out) + way * random(-0.35f, 0.45f) + float3(0, m.to * 0.15f, 0);
         // Dragged along for a moment, then it hangs in the air behind.
         m.velocity = velocity * random(0.12f, 0.38f) + side * (0.9f * out * strength) + float3(0, random(0.15f, 0.55f) * strength, 0);
         m.drag = 5;
         m.fall = -0.12f;
         m.colour = random_colour_near(dust, 0.06f);
-        m.opacity = 0.20f + 0.22f * strength;
+        m.opacity = 0.26f + 0.26f * strength;
         m.softness = 0.80f;
         m.grown = 0.6f;
-        m.wears_from = 0.05f;
+        m.wears_from = -0.6f;  // Thin and torn from the start.
         m.life = random(0.45f, 0.95f);
         m.turn = random(0, 2 * kPi);
         m.spin = random(-1, 1);
@@ -905,6 +895,8 @@ void Effects::clear() {
     bits_.clear();
     lights_.clear();
     barrels_.clear();
+    bursts_.clear();
+    smoke_.clear();
 }
 
 void Effects::clear_air() {
@@ -913,6 +905,8 @@ void Effects::clear_air() {
     bits_.clear();
     lights_.clear();
     barrels_.clear();
+    bursts_.clear();
+    smoke_.clear();
 }
 
 void Effects::move(Mote& m, float seconds) {
@@ -1011,6 +1005,29 @@ void Effects::find_walls(Light& l, const Walls& walls) {
         }
 }
 
+// The same rays tell where a cloud has to stop.
+void Effects::begin(const SmokeBurst& b, const Walls& walls) {
+    if (!walls) return smoke_.burst(b, [&](float3 at) { return at.y < b.middle.y - b.half.y; });
+    Light l;
+    l.at = l.from = b.middle;
+    l.reach = max(length(b.half) + b.room * 1.8f, 2.f);
+    find_walls(l, walls);
+    std::array<float4, size_t(PH_REACH_SIDE * PH_REACH_SIDE)> met;
+    for (size_t i = 0; i < met.size(); ++i) met[i] = unpack_half4(l.flash.reach[i]);
+    smoke_.burst(b, [&](float3 at) {
+        const float3 way = at - b.middle;
+        if (dot(way, way) < 1e-6f) return false;
+        const float2 p = reach_place(way);
+        const int x = min(int(p.x), PH_REACH_SIDE - 2), y = min(int(p.y), PH_REACH_SIDE - 2);
+        const float u = p.x - float(x), v = p.y - float(y);
+        const auto behind = [&](int i, int j) {
+            const float4& m = met[size_t((y + j) * PH_REACH_SIDE + x + i)];
+            return clamp(dot(way, m.xyz()) - m.w, -0.1f, 0.1f);
+        };
+        return mix(mix(behind(0, 0), behind(1, 0), u), mix(behind(0, 1), behind(1, 1), u), v) > 0.02f;
+    });
+}
+
 void Effects::update(Scene& scene, float seconds, const Ground& ground, const Walls& walls) {
     clock_ = std::fmod(clock_ + seconds, 1000.f);
     // Quick things need small steps, or they would bounce differently at another frame rate.
@@ -1068,7 +1085,11 @@ void Effects::update(Scene& scene, float seconds, const Ground& ground, const Wa
     for (const Mote& m : born_) add(m);
     born_.clear();
 
+    for (const SmokeBurst& b : bursts_) begin(b, walls);
+    bursts_.clear();
+
     // --- What the renderer gets.
+    scene.clouds = smoke_.update(seconds, sun_direction(scene.daylight.look().sun_elevation, scene.sun_heading));
     scene.sprites.clear();
     for (const Mote& m : motes_) {
         if (m.age < 0) continue;  // Not to be seen yet.
