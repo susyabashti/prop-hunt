@@ -684,17 +684,19 @@ void Effects::confetti(float3 middle, float3 half, float mean, float floor) {
 void Effects::burst_of(const Burst& what, float3 middle, float3 half, float mean, float floor) {
     const bool light = what.kind == Burst::kLight;
     const int count = light ? 38 : 26;
+    // Small things are made larger, so that a coin is seen across a square as well as a lemon.
+    const float grown = clamp(0.21f / max(what.size.x, max(what.size.y, what.size.z)), 1.25f, 2.5f);
     for (int i = 0; i < count; ++i) {
         const float3 way = random_direction();
         Bit b;
         b.mesh = what.mesh;
         b.material = what.material;
         b.at = middle + way * half * 0.4f;
-        b.velocity = float3(way.x, abs(way.y) + 0.85f, way.z) * (random(2.0f, light ? 5.6f : 4.4f) * (0.75f + 0.5f * mean));
+        b.velocity = float3(way.x, abs(way.y) + 0.85f, way.z) * (random(1.5f, light ? 5.2f : 3.5f) * (0.75f + 0.5f * mean));
         b.axis = random_direction();
         b.turn = around(random_direction(), random(0, 6));
-        b.spin = random(-14, 14);
-        b.size = random(0.62f, 0.92f) * (0.8f + 0.45f * mean);
+        b.spin = random(-11, 11);
+        b.size = random(0.75f, 1.05f) * (0.8f + 0.45f * mean) * grown;
         b.drag = light ? 3.0f : 0.35f;
         b.bounce = light ? 0 : 0.42f;
         b.paper = light;
@@ -712,11 +714,14 @@ void Effects::pop_decoy(float3 middle, int form, float floor, int burst) {
     const float3 half = form >= 0 && size_t(form) < form_table().size() ? form_table()[size_t(form)].size * 0.5f : float3(0.3f);
     const float mean = clamp((half.x + half.y + half.z) / 3, 0.14f, 0.7f);
     puffs(middle, half * 0.45f, mean * 0.55f, 9, hex(0xF4EADB), 1.8f + mean * 1.6f, 0.42f);
-    if (burst > 0 && size_t(burst) < bursts_.size() && bursts_[size_t(burst)].size.x > 0) burst_of(bursts_[size_t(burst)], middle, half, mean, floor);
+    const bool earned = burst > 0 && size_t(burst) < bursts_.size() && bursts_[size_t(burst)].size.x > 0;
+    if (earned) burst_of(bursts_[size_t(burst)], middle, half, mean, floor);
     else confetti(middle, half, mean, floor);
     const float turn = random(0, 2 * kPi);
-    for (int i = 0; i < 7; ++i) {
-        const float a = turn + 2 * kPi * float(i) / 7;
+    // Fewer stars where something else is there to be looked at.
+    const int stars = earned ? 3 : 7;
+    for (int i = 0; i < stars; ++i) {
+        const float a = turn + 2 * kPi * float(i) / float(stars);
         Bit b;
         b.mesh = shapes_.mesh(PieceShape::kStar, 0);
         b.material = shapes_.star;
@@ -980,7 +985,9 @@ void Effects::move(Bit& b, float seconds, const Ground& ground) {
     const float3 before = b.at;
     b.at += b.velocity * seconds;
     float3 normal(0, 1, 0), touch = b.at;
-    const float thick = b.size * b.thick;
+    // A long thing that comes down on its end reaches further than one that lies.
+    const float upright = b.rest == Bit::kOnItsSide && b.middle > b.thick ? abs(rotate(b.turn, float3(0, 1, 0)).y) : 0;
+    const float thick = b.size * mix(b.thick, b.middle, upright);
     bool lands = false;
     if (ground && length(b.at - before) > 1e-5f) lands = ground(before, b.at + normalize(b.at - before) * thick, touch, normal);
     if (!lands && b.at.y < b.floor + thick && b.velocity.y < 0) lands = true, touch = float3(b.at.x, b.floor, b.at.z);
