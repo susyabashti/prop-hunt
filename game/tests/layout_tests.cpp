@@ -245,6 +245,8 @@ std::vector<Kind> everything() {
     std::vector<Kind> all;
     for (const std::string& scene : SampleMatch::scenes())
         all.push_back({scene, "", nullptr});
+    for (Kind& k : all)                            // Light and sparks fly over the words while the badge locks.
+        if (k.scene == "hunter-weapon-level") k.then = [](Game& g) { g.run(1); };
     const auto add = [&](const char* scene, std::string more, std::function<void(Game&)> then) { all.push_back({scene, " with " + more, std::move(then)}); };
     const auto told = [&](const char* scene, std::string more, std::function<void(MenuState&, HudState&)> change) { add(scene, std::move(more), [change](Game& g) { g.change = change; }); };
 

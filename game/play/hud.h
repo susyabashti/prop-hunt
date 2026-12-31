@@ -36,6 +36,8 @@ private:
     float hurt_age_ = 100, whistle_age_ = 100;
     int hurt_amount_ = 0;
     float3 hurt_from_;
+    std::array<uint8_t, kMostWeapons> caught_ = {};
+    int fired_ = -1;                                 // The weapon you last fired or swung.
     int round_ = -1;
 };
 

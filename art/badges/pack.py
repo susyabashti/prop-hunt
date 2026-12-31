@@ -2,6 +2,7 @@
 
     python run.py levels 640 96 out 1 2 3 ...     # Draws badges, see README.md.
     python pack.py out                            # Writes the sheets below, and barrel.webp, to content/ui/pictures.
+                                                  # Levels drawn 800 wide or more also get a file each, for the reveal.
 
 Only the sheets whose pictures are all in that folder are written. How many there are in a row, and in which order, is also in
 game/ui/catalogue.cpp.
@@ -14,6 +15,7 @@ from PIL import Image
 HERE = Path(__file__).parent
 TO = HERE.parents[1] / "content/ui/pictures"
 BARREL = 720
+LARGE = 800
 EARNED = "quick-draw posse bullseye close-shave old-school last-second bounty ghost last-standing nerves close-call fox".split()  # As in game/sim/honours.h.
 GIFTS = "lemon button gull-feather toy-block small-cog apple marble seashell gold-leaf pencil cork clay-cup vine-leaf wood-shaving tin-mug gold-coin".split()  # As in game/sim/prop_looks.cpp.
 SHEETS = {  # The pictures of each, in rows of so many, so many pixels wide.
@@ -51,6 +53,15 @@ def gifts(folder: Path) -> None:
     print("prop-gifts", whole.size)
 
 
+def large(folder: Path) -> None:
+    """The badges of the levels again, each in a file of its own: a new one fills half the screen when it is reached."""
+    for f in folder.glob("levels-*.png"):
+        picture = Image.open(f).convert("RGBA")
+        if picture.width < LARGE:
+            continue                               # Drawn for the sheet.
+        picture.resize((LARGE, LARGE), Image.LANCZOS).save(TO / f"level-{f.stem.split('-')[1]}.webp", quality=86, method=6)
+
+
 def barrel() -> None:
     picture = Image.open(HERE / "barrel.png").convert("RGBA").resize((BARREL, BARREL), Image.LANCZOS)
     picture.save(TO / "barrel.webp", quality=90, method=6)
@@ -62,4 +73,5 @@ if __name__ == "__main__":
         for name in SHEETS:
             sheet(name, Path(folder))
         gifts(Path(folder))
+        large(Path(folder))
     barrel()

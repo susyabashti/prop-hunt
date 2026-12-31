@@ -137,6 +137,8 @@ public:
     bool met(std::string_view id) const;
 
     MasteryLevel mastery_of(std::string_view weapon) const;
+    int mastery_xp(std::string_view weapon) const;     // All of them, with every level.
+    static int mastery_for_catches(int weapon, int catches, bool alone);  // What a weapon gets for so many. Less is counted for a match `alone` with computer players.
     bool has(Badge b) const { return b < Badge::kCount && badge_days[size_t(b)] > 0; }
     int count_for(Badge b) const { return b == Badge::kBounty ? catches : b == Badge::kFox ? decoys : has(b); }
     // Puts it beside the player's name, or takes it away. With three there already, the oldest of them goes.

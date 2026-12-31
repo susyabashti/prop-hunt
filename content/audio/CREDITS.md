@@ -295,6 +295,8 @@ Sounds that are not listed are made by code alone.
 - `interface/equip-gloves`: rpg-audio/beltHandle1.mp3 (foley), rpg-audio/beltHandle2.mp3 (foley), rpg-audio/handleSmallLeather.mp3 (foley), rpg-audio/handleSmallLeather2.mp3 (foley)
 - `interface/countdown`: Idiophones/Struck Idiophones/Xylophone/Hard Mallets/Xylo_Hard_G5_ff_01_far.wav (percussion)
 - `interface/message`: Idiophones/Struck Idiophones/Glockenspiel/glock_soft_C6_01.wav (percussion)
+- `interface/level-up`: impact-sounds/impactMetal_heavy_002.mp3 (foley), AK-47/C_14.wav (masters), AK-47/C_8.wav (masters), AK-47/C_9.wav (masters), AR-15/D_12.wav (masters), AR-15/D_19.wav (masters), Idiophones/Struck Idiophones/Glockenspiel/glock_soft_G6_01.wav (percussion)
+- `interface/weapon-level`: impact-sounds/impactMetal_heavy_002.mp3 (foley), AK-47/C_14.wav (masters), AK-47/C_8.wav (masters), AK-47/C_9.wav (masters), AR-15/D_12.wav (masters), AR-15/D_19.wav (masters)
 - `places/glacier`: 78430.flac (freesound)
 - `places/ice-cave`: 423145.flac (freesound), 78430.flac (freesound)
 - `places/gust`: 78430.flac (freesound)

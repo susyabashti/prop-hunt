@@ -234,6 +234,7 @@ void InterfaceHost::show(float seconds, float2 pixels, const MenuState& menus, c
     hunter_show_->update(*interface_, seconds);
     load_pictures_of(interface_->profile.hunter);
     load_pictures_of(menus.map);
+    load_large_levels();
     pixels_ = pixels;
     drawing_->set_shapes(interface_->painter());
     build_seconds_ = CACurrentMediaTime() - began;
@@ -251,6 +252,16 @@ void InterfaceHost::load_pictures_of(MapId map) {
     pictured_map_ = map;
     for (const PictureFile& p : pictures_of_map(map))
         if (!drawing_->load_picture(p.slot, picture_file(p))) NSLog(@"The picture %s is missing", p.file.c_str());
+}
+
+void InterfaceHost::load_large_levels() {
+    const std::array<int, 2> levels = interface_->large_levels();
+    for (const int level : levels) {
+        if (!level || pictured_levels_[size_t(level % 2)] == level) continue;
+        pictured_levels_[size_t(level % 2)] = level;
+        for (const PictureFile& p : pictures_of_level(level))
+            if (!drawing_->load_picture(p.slot, picture_file(p))) NSLog(@"The picture %s is missing", p.file.c_str());
+    }
 }
 
 void InterfaceHost::draw_hunter(id<MTLCommandBuffer> commands, uint32_t slot) {

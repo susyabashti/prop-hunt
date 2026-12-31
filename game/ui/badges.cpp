@@ -22,11 +22,6 @@ const char* const kTimes[] = {"first", "second", "third", "fourth", "fifth"};
 const char* const kStones[] = {"pearl", "emerald", "sapphire", "amethyst", "ruby"};  // As in art/badges/year.py.
 static_assert(std::size(kTimes) == size_t(kMostTimes) && std::size(kStones) == size_t(kMostTimes));
 
-bool hides(std::string_view skill) { return skill == kHidingSkill; }
-std::string skill_name(std::string_view skill) {
-    const int w = hides(skill) ? -1 : find_weapon(std::string(skill).c_str());
-    return w < 0 ? "Hiding" : weapon_table()[size_t(w)].name;
-}
 
 }  // namespace
 

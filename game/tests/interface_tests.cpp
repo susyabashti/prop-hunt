@@ -1064,6 +1064,61 @@ void a_match_shows_new_badges() {
     for (const char* words : {"New badge: Last second", "AK-47, now level 10"}) CHECK(all.find(words) != std::string::npos, "'%s' is not in '%s'", words, all.c_str());
 }
 
+// The badge of the level that was reached takes the place of the old one, with a sound, and the page goes on after it.
+void a_new_level_is_shown() {
+    const PictureId before = level_large(14).picture, after = level_large(15).picture;
+    CHECK(before != after && level_large(16).picture == before, "two badges in one slot");
+    for (int level = 1; level <= kTopLevel; ++level) {
+        const std::vector<PictureFile> files = pictures_of_level(level);
+        CHECK(files.size() == 1 && files[0].slot == level_large(level).picture && files[0].file == "level-" + std::to_string(level) + ".webp", "level %d", level);
+    }
+    const auto count = [](const Game& g, Cue c) { return std::count(g.heard.begin(), g.heard.end(), c); };
+    Game g;
+    g.open("match-level");
+    const auto large = g.ui.large_levels();
+    CHECK(large[0] == 14 && large[1] == 15, "levels %d and %d are loaded", large[0], large[1]);
+    CHECK(shows(g.ui.painter().shapes(), before) && !shows(g.ui.painter().shapes(), after), "the next badge is given away");
+    g.run(1.2f);
+    CHECK(count(g, Cue::kLevelUp) == 1 && shows(g.ui.painter().shapes(), before), "%d sounds", int(count(g, Cue::kLevelUp)));
+    g.run(1);
+    CHECK(shows(g.ui.painter().shapes(), after) && !shows(g.ui.painter().shapes(), before) && !shows(g.ui.painter().shapes(), kEarnedBadges), "the new badge is not alone");
+    g.run(4);
+    CHECK(shows(g.ui.painter().shapes(), after) && shows(g.ui.painter().shapes(), kEarnedBadges) && count(g, Cue::kLevelUp) == 1, "the page did not go on");
+    CHECK(g.ui.large_levels()[0] == 15, "level %d is loaded", g.ui.large_levels()[0]);
+
+    // Return skips it, and does not press what lies behind it.
+    Game h;
+    h.open("match-level"), h.run(1.6f), h.press(Key::kReturn), h.run(0.5f);
+    CHECK(h.ui.screen() == Screen::kMatch && shows(h.ui.painter().shapes(), after) && !shows(h.ui.painter().shapes(), before), "it was not skipped");
+    h.run(2), h.press(Key::kReturn), h.run();
+    CHECK(h.ui.screen() == Screen::kBarrel, "the barrel does not open after it");
+
+    // Without movement, the same things happen.
+    Game calm;
+    calm.ui.settings.reduce_motion = true;
+    calm.open("match-level"), calm.run(5);
+    CHECK(count(calm, Cue::kLevelUp) == 1 && shows(calm.ui.painter().shapes(), after) && shows(calm.ui.painter().shapes(), kEarnedBadges), "not with less movement");
+}
+
+// A weapon that reaches a level during a match says so once, whatever the end of the round brings.
+void a_weapon_reaches_a_level() {
+    Game g;
+    g.ui.settings.read_aloud = true;
+    const auto heard = [&] { return std::count(g.heard.begin(), g.heard.end(), Cue::kWeaponLevel); };
+    g.open("hunter-weapon-level");
+    CHECK(heard() == 1 && shows(g.ui.painter().shapes(), kWeaponBadges), "%d signs", int(heard()));
+    g.run(4);
+    CHECK(!shows(g.ui.painter().shapes(), kWeaponBadges), "the sign stays");
+    // The server pays for the same catch when the round is over.
+    g.ui.progress.mastery["ak-47"].xp += 75;
+    g.run(2);
+    CHECK(heard() == 1, "told %d times", int(heard()));
+    // Another level that only the end of the round brought.
+    g.ui.progress.mastery["ak-47"].xp += mastery_to_next(10);
+    g.run();
+    CHECK(heard() == 2 && std::any_of(g.said.begin(), g.said.end(), [](const SpokenLine& l) { return l.text == "AK-47, now level 11"; }), "told %d times", int(heard()));
+}
+
 void a_hunter_turns_and_comes_closer() {
     Game g;
     g.open("hunters");
@@ -1932,6 +1987,8 @@ int main() {
     a_prop_has_a_look_of_its_own();
     the_top_brings_the_badge_of_the_year();
     a_match_shows_new_badges();
+    a_new_level_is_shown();
+    a_weapon_reaches_a_level();
     a_hunter_turns_and_comes_closer();
     many_hunters_fit();
     every_weapon_is_sorted();

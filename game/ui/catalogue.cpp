@@ -323,6 +323,7 @@ std::vector<PictureFile> pictures_of_hunter(std::string_view hunter) {
     for (int g = -1; g < int(std::size(kGloves)); ++g) out.push_back({in_hand(g), "hands-" + id + "-" + (g < 0 ? "own" : kGloves[g].id) + ".webp", kInHandSize.x, kInHandSize.y});
     return out;
 }
+std::vector<PictureFile> pictures_of_level(int level) { return {{level_large(level).picture, "level-" + std::to_string(level) + ".webp", 800, 800}}; }
 std::vector<PictureFile> pictures_of_map(MapId map) {
     std::vector<PictureFile> out;
     for (int f : forms_of(map)) out.push_back({form_picture(f), "form-" + std::string(form_table()[size_t(f)].id) + ".png", 1, 1});
@@ -360,6 +361,7 @@ static Cutout one_of(PictureId picture, int i, int across, int down) {
     return {picture, {at.x, at.y, at.x + one.x, at.y + one.y}, 1};
 }
 Cutout level_badge(int level) { return one_of(kLevelBadges, level - 1, 8, 5); }
+Cutout level_large(int level) { return PictureId(kLargeLevels + level % 2); }
 Cutout mastery_badge(int level) { return one_of(kWeaponBadges, level - 1, 5, 4); }
 Cutout earned_badge(Badge badge) { return one_of(kEarnedBadges, int(badge), 4, 3); }
 Cutout year_badge(int, int times) { return one_of(kYearBadges, times - 1, 5, 1); }  // 2027 is the only one so far.

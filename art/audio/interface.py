@@ -1,6 +1,7 @@
 """Menu sounds: paper, wood and a toy xylophone. Short, soft, and never in the way."""
 import numpy as np
 
+import handling
 from actions import bell, glitter
 from impacts import brass, china, cork, real, unit, wood, xylophone
 from kit import dsp, modal
@@ -123,3 +124,47 @@ def _(rng, i):  # The takes are used in order: 3, 2, 1.
 @ui("message", "A message", "One soft plink.", loud=-26)
 def _(rng, i):
     return place(0.5, (0, bell("glock_soft_C6_01.wav", 4, 0.45), 1))
+
+
+# A badge is unscrewed from its seat, the next one is pressed in and locked. The times are those in game/ui/level_up.cpp:
+# whoever changes one of them has to change the other. `lead` keeps the silence before the first click. All the steel is real: parts of rifles that click, seat and lock.
+LOOSE, GONE, SEATED, TURNS, LOCKED = 0.24, 0.38, 0.56, 0.70, 0.82
+
+
+def landing(at, made, gain):
+    """A recorded move, placed so that it lands at `at`."""
+    x, lands = made
+    return at - lands, unit(x), gain
+
+
+def badge_changes(rng, fast=1.0, size=1.0):
+    """Every part of it, as (when, sound, how loud). `size` is how heavy the badge is."""
+    t = lambda at: at / fast
+    click = lambda i: handling.moment("ak-47", "catch", i)
+    tick = lambda i: handling.moment("m4a1-s", "switch", i)
+    blow = dsp.lowpass(real("impact-sounds/impactMetal_heavy_002", 0.62), 2600)
+    thump = modal.struck(74, modal.BAR[:3], 0.3, rng, t60=0.22, damping=0.4, tilt=0.8, hit=0.003, hit_gain=0.4, bright=900)
+    s = t(SEATED - GONE)
+    air = unit(dsp.sweep_band(noise(s, rng), curve([(0, 500), (s, 2600)], s, "exp"), 0.8) * np.linspace(0, 1, seconds(s)) ** 2)
+    teeth = [landing(t(TURNS) + t(LOCKED - TURNS) * share, tick(i), 0.20 + 0.08 * i) for i, share in enumerate((0.0, 0.34, 0.62, 0.84))]
+    return [
+        landing(t(LOOSE * 0.18), click(0), 0.34), landing(t(LOOSE * 0.72), click(1), 0.42),      # Two clicks, and it is loose.
+        landing(t(LOOSE) + 0.035, handling.moment("ak-47", "spring-out", 0), 0.26),              # It drops out.
+        (t(GONE), air, 0.10 * size),
+        landing(t(SEATED), handling.shut("ak-47", "carrier-in", 0), 0.62), (t(SEATED), blow, 0.62 * size), (t(SEATED), unit(thump), 0.55 * size),
+        *teeth,
+        landing(t(LOCKED), handling.shut("m4a1-s", "bolt-home", 0), 1.0), (t(LOCKED), unit(thump), 0.40 * size),
+    ]
+
+
+@ui("level-up", "A new level", "The old badge is unscrewed, the new one slams into its seat, turns and locks. The brass rings on.", loud=-15, lead=True)
+def _(rng, i):
+    ring = place(1.8, (0, brass(rng, 523, 1.5, 0.0008), 1), (0, brass(rng, 784, 1.2, 0.0008), 0.6))
+    return place(2.4, *badge_changes(rng), (LOCKED, unit(ring), 0.30), (LOCKED + 0.02, bell("glock_soft_G6_01.wav", -7, 1.2), 0.12)), 0
+
+
+@ui("weapon-level", "A weapon's level", "The same badge, small and quick, in the middle of a hunt.", loud=-23, lead=True)
+def _(rng, i):
+    at = 0.14                                       # The sign has to open first.
+    small = [(at + when, x, gain) for when, x, gain in badge_changes(rng, 1.45, 0.45)]
+    return place(1.3, *small, (at + LOCKED / 1.45, unit(brass(rng, 1046, 0.6)), 0.22)), 0

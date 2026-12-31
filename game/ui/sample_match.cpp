@@ -37,7 +37,12 @@ Progress sample_progress(std::string_view scene) {
     p.badge_days[size_t(Badge::kGhost)] = p.badge_days[size_t(Badge::kCloseCall)] = kToday - 9;
     p.worn = {Badge::kGhost, Badge::kCloseCall, kNoBadge};
     p.catches = 94, p.decoys = 27;
-    if (scene == "match-xp") {                    // A good match, which brings a level, a barrel and a Hunter.
+    if (scene == "hunter-weapon-level" || scene == "hunter-catch") {
+        int all = 0;
+        for (int l = 1; l < 10; ++l) all += mastery_to_next(l);
+        p.mastery["ak-47"].xp = all - 40;         // One more catch.
+    }
+    if (scene.starts_with("match-xp") || scene.starts_with("match-level")) {                    // A good match, which brings a level, a barrel and a Hunter.
         p.hunters = {"strongman"};
         p.level = 14, p.xp = xp_to_next(14) - 1300, p.week_xp = 4180;
         p.begin_match();
@@ -191,6 +196,16 @@ void SampleMatch::pop_someone() {
     if (!hud_.props_hiding) hud_.round_end.last_prop = prop.name, hud_.round_end.last_form = form, hud_.round_end.found_by = hunter.name;
 }
 
+// Tess, with the AK-47, which reaches a level by it.
+void SampleMatch::catch_someone() {
+    for (HudPlayer& p : hud_.players)
+        if (p.name == "Tess") p.alive = false;
+    count_props();
+    say(HudFeedRow::What::kPoppedProp, "You", "Tess", find_form("cheese-wheel"));
+    hud_.hunter.hit_marks = {{HitKind::kPop, 24, 0}};
+    hud_.caught[size_t(find_weapon("ak-47"))] = 1;
+}
+
 void SampleMatch::tick_hunter(float seconds, const ControlState& c) {
     HudHunter& h = hud_.hunter;
     const auto weapons = weapon_table();
@@ -320,6 +335,7 @@ void SampleMatch::update(float seconds, const ControlState& c) {
         for (HudPlayer& p : hud_.players) p.talking = !p.you && !p.muted && p.alive && int(hud_.stage_age * 0.5f + float(p.colour) * 1.7f) % 9 == 0;
         if (hud_.team == Team::kHunters && std::fmod(hud_.stage_age, 22.f) < seconds && hud_.stage_age > 5)
             hud_.sounds = {{HudSound::What::kWhistle, 0.7f, 0.9f, 0}, {HudSound::What::kWhistle, -1.4f, 0.3f, 0}};
+        if (your_catch_ >= 0 && (your_catch_ -= seconds) < 0) catch_someone();
         next_event_ -= seconds;
         if (next_event_ <= 0) next_event_ = 9, pop_someone();
         if (!hud_.props_hiding) return end_round(Team::kHunters);
@@ -407,8 +423,8 @@ void SampleMatch::answer(const Request& r, Interface& ui) {
 const std::vector<std::string>& SampleMatch::scenes() {
     static const std::vector<std::string> all = {
         "main", "finding", "opening", "friends", "friends-join", "friends-invite", "friends-online", "friends-online-join", "friends-online-invite", "problem", "play", "lobby", "loadout", "loadout-weapons", "loadout-many", "loadout-close", "loadout-in-hand", "loadout-gloves", "loadout-gloves-close", "loadout-gloves-in-hand", "loadout-prop", "loadout-prop-smoke", "loadout-prop-burst", "loadout-prop-laugh", "hunters", "hunters-many", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits", "pause",
-        "hunter-hiding", "hunter-hunt", "hunter-whistle", "hunter-frenzy", "hunter-inspect", "scoreboard",
-        "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "prop-replay", "round-headline", "last-catch", "round-over", "match-over", "match-xp", "rewards", "rewards-badges", "rewards-mastery", "year", "barrel", "barrel-open", "barrel-kept", "stranger", "stranger-met"};
+        "hunter-hiding", "hunter-hunt", "hunter-whistle", "hunter-frenzy", "hunter-inspect", "hunter-weapon-level", "hunter-catch", "scoreboard",
+        "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "prop-replay", "round-headline", "last-catch", "round-over", "match-over", "match-xp", "match-level", "match-level-scores", "match-level-up", "rewards", "rewards-badges", "rewards-mastery", "year", "barrel", "barrel-open", "barrel-kept", "stranger", "stranger-met"};
     return all;
 }
 
@@ -418,7 +434,8 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
     auto is = [&](std::string_view s) { return name == s; };
     auto open = [&](Screen screen) { ui.show(screen), ui.settle(menu_, hud_); return true; };
     auto form = [](const char* id) { return std::max(find_form(id), 0); };
-    held_ = hold;
+    held_ = hold && !is("hunter-catch");            // That one is for a film.
+    your_catch_ = is("hunter-catch") ? 1.6f : -1;
     dice_ = 0x9e3779b9;
     const bool online = name.starts_with("friends-online"), inviting = name.starts_with("friends") && name.ends_with("invite");
     menu_.online = online || is("opening");
@@ -490,7 +507,7 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
 
     // The rest are in a match.
     fill_lobby();
-    const bool prop = name.starts_with("prop"), over = is("match-over") || is("match-xp");
+    const bool prop = name.starts_with("prop"), over = is("match-over") || is("match-xp") || name.starts_with("match-level");
     hud_.in_match = true;
     hud_.map_name = map_name(menu_.map);
     for (const auto* team : {&menu_.hunters, &menu_.props})
@@ -539,6 +556,12 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
         stage(Stage::kFrenzy, 27, 1.6f), pop({"Lou", "Tess", "Bo", "Kit"});
         feed(F::kPoppedDecoy, "Otto", "", "amphora"), feed(F::kPoppedProp, "You", "Tess", "cheese-wheel");
         h.held = 1, h.slots[1].loaded = 2;
+    }
+    if (is("hunter-weapon-level") || is("hunter-catch")) {
+        stage(Stage::kHunt, 112, 98), pop({"Lou"});
+        h.slots[0] = {find_weapon("ak-47"), 19, 30, "krakens-toll", 0.03f};
+        feed(F::kPoppedProp, "Maya", "Lou", "hay-bale");
+        if (is("hunter-weapon-level")) catch_someone(), h.hit_marks[0].age = 0.13f;
     }
     if (is("hunter-inspect")) {
         stage(Stage::kHunt, 161, 49), h.inspecting = true;
@@ -605,6 +628,8 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
     ui.hold_scores(is("scoreboard"));
     open(is("pause") ? Screen::kPause : Screen::kMatch);
     if (is("match-xp")) ui.show_pay(hold);
+    if (is("match-level") || is("match-level-up")) ui.show_pay(false);  // As it is for a player, from the start,
+    if (is("match-level-up")) ui.show_rise(1.3f);                       // or once the badge is in.
     return true;
 }
 

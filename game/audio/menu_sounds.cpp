@@ -19,6 +19,8 @@ std::string_view name_of(Cue cue) {
         case Cue::kClose: return "close";
         case Cue::kBack: return "back";
         case Cue::kLevel: return "match-found";
+        case Cue::kLevelUp: return "level-up";
+        case Cue::kWeaponLevel: return "weapon-level";
         case Cue::kPop: return "moments/prop-popped";
         case Cue::kDisguise: return "moments/change";
         case Cue::kDecoy: return "moments/decoy-popped";

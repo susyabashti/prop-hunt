@@ -23,6 +23,7 @@ std::span<const PictureFile> picture_files();
 // The pictures of gloves that show one Hunter: their own pair, and every pair around a weapon with their arms. Only the
 // chosen Hunter's are ever on show, so they take the slots of the one before. Empty for a Hunter without any.
 std::vector<PictureFile> pictures_of_hunter(std::string_view hunter);
+std::vector<PictureFile> pictures_of_level(int level);  // Its badge, large. Loaded when it is about to be shown.
 // The Props of one map. Every map puts its own in the same slots, so those of the map being played have to be loaded.
 std::vector<PictureFile> pictures_of_map(MapId map);
 constexpr PictureId kNoPicture = 0;
@@ -34,7 +35,8 @@ constexpr PictureId kLogo = PH_UI_PICTURE_SLOTS - 6;             // The barrel a
 constexpr PictureId kLevelBadges = PH_UI_PICTURE_SLOTS - 7, kBarrelPicture = PH_UI_PICTURE_SLOTS - 8;  // One badge for each level, all in one picture, and what skins come in. Made by art/badges.
 constexpr PictureId kEarnedBadges = PH_UI_PICTURE_SLOTS - 9, kWeaponBadges = PH_UI_PICTURE_SLOTS - 10, kYearBadges = PH_UI_PICTURE_SLOTS - 11;  // Made there too, and just as many in one.
 constexpr PictureId kPropGifts = PH_UI_PICTURE_SLOTS - 12;  // What bursts out of decoys, and a barrel to try it on.
-constexpr PictureId kLastFreePicture = kPropGifts - 1;
+constexpr PictureId kLargeLevels = PH_UI_PICTURE_SLOTS - 14;  // Two slots: the badge of an even level, and that of an odd one.
+constexpr PictureId kLastFreePicture = kLargeLevels - 1;
 constexpr int kHuntersAcross = 8;                                // In those pictures. Then follows the next row.
 inline const float2 kHunterFaceSize = {384, 346}, kHunterGloveSize = {252, 204};  // Of one of them, in pixels.
 PictureId map_picture(MapId map);
@@ -50,6 +52,7 @@ struct Cutout {
     Cutout(PictureId p = kNoPicture, float4 of = {0, 0, 1, 1}, float s = 0) : picture(p), part(of), shape(s) {}
 };
 Cutout level_badge(int level);
+Cutout level_large(int level);             // The same, for the moment it is reached. Only there once pictures_of_level has been loaded.
 Cutout mastery_badge(int level);          // The same one for every weapon.
 Cutout earned_badge(Badge badge);
 Cutout year_badge(int year, int times);   // It is drawn anew for every year, and has other stones each time it is earned.

@@ -130,8 +130,13 @@ No empty places and no locks show for skins that a player does not have. The one
 Approved on 2026-12-30, from a [page to click through](https://claude.ai/artifact/QSFBAohmaZzqo2QEy85qRH). What pays how much is in
 [Levels and barrels](../../docs/architecture/levels-and-barrels.md).
 
-- After a match, "Next" on the scores leads to one more page: the badge, the bar that fills, and what the XP were for. A
-  barrel or a new Hunter that came with a level shows there, and nowhere during the match.
+- After a match, "Next" on the scores leads to one more page: the player's own badge, the bar that fills, and what the XP were
+  for. The next level is not beside it. When the bar is full, the badge comes to the middle, is unscrewed from its seat,
+  and the next one is pressed in and locked. It takes under three seconds and one press skips it.
+- When a weapon reaches a level during a match, a small sign below the clock does the same with its badge. It waits while
+  something more important is on the screen, such as a replay. The timing of both, and of their sounds, is in
+  `game/ui/level_up.cpp`.
+- A barrel or a new Hunter that came with a level shows there, and nowhere during the match.
 - Every level has its own badge, made in [`art/badges`](../badges/). It also stands beside each player in the scores at
   the end of a match.
 - The level has its own card on the main screen, at the bottom right: the badge, the bar, and how many XP are left. While

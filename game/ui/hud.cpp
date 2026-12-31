@@ -762,9 +762,17 @@ void Interface::prop_popped(const HudState& hud) {
 void Interface::match(const HudState& hud) {
     Painter& p = ui_.paint;
     const bool over = !hud.replay.on && (hud.stage == Stage::kRoundOver || hud.stage == Stage::kMatchOver);
+    watch_weapon_levels(hud);
     if (over && hud.stage == Stage::kMatchOver && hud.results_age >= 0) return match_over(hud);
     if (ui_.pressed(Key::kEscape) || ui_.pressed(Key::kPadMenu)) return ui_.cue(Cue::kOpen), show(Screen::kPause);
-    if (over) return hud.stage == Stage::kMatchOver ? match_over(hud) : round_over(hud);
+    if (over) {
+        if (hud.stage == Stage::kMatchOver) match_over(hud);
+        else round_over(hud);
+        // Between the score and what comes next.
+        anchor(0, 0);
+        weapon_sign(hud.stage == Stage::kRoundOver && hud.results_age > 0.6f ? 562.f : -1.f);
+        return release();
+    }
 
     const float open = ui_.glide(Ui::id("scores"), scores_ ? 1 : 0, 0.12f, 0.1f);
     if (open < 0.99f) {
@@ -787,6 +795,11 @@ void Interface::match(const HudState& hud) {
         } else {
             hunter_hud(hud);
         }
+        // Below the clock, where nothing else is while Props are being looked for.
+        const bool room = !hud.replay.on && (hud.stage == Stage::kHunt || (hud.stage == Stage::kFrenzy && hud.stage_age > 3));
+        anchor(0, -1);
+        weapon_sign(room ? 146.f : -1.f);
+        release();
         p.pop();
     }
     if (open > 0.01f) {
