@@ -1,5 +1,6 @@
 #include "play/effects_stage.h"
 
+#include <chrono>
 #include <random>
 
 #include "render/pack.h"
@@ -101,12 +102,14 @@ void EffectsStage::run(Scene& scene, const Act& act, const OnFrame& on_frame) {
         before_ = now_, now_ += kFrame, clock_ += kFrame;
         scene.pushes.clear();
         act.each(kFrame);
+        const auto began = std::chrono::steady_clock::now();
         effects_.update(scene, kFrame, [&](float3 from, float3 to, float3& at, float3& normal) {
             RayHit hit;
             const float far = length(to - from);
             if (!solids_->ray(from, (to - from) / far, far, {}, hit)) return false;
             return at = hit.point, normal = hit.normal, true;
         }, [&](float3 from, float3 direction, float length, float3& normal) { return solids_->light(from, direction, length, normal); });
+        update_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
         char name[64];
         bool keep = now_ >= act.pictures[next];
         if (keep) snprintf(name, sizeof name, "%s-%zu", act.name, ++next);
@@ -251,6 +254,10 @@ void EffectsStage::play_busiest(Scene& scene, const OnFrame& on_frame) {
     }, true}, on_frame);
     run(scene, {"inside-smoke", looking_at(kStage + float3(0, 0.6f, 0), -10, 20, 0.9f), {1.0f}, [&](float) {
         at(0.02f, [&] { effects_.bang(kStage + float3(0, 0.4f, 0), 0); });
+    }, true}, on_frame);
+    run(scene, {"form-change", looking_at(kStage + float3(0, 0.55f, 0), -14, 13, 1.8f), {0.9f}, [&](float) {
+        at(0.02f, [&] { effects_.change_form(kStage, max(form_table()[size_t(barrel)].size, form_table()[size_t(amphora)].size)); });
+        show(scene, 0, barrel, kStage, 0);
     }, true}, on_frame);
     // A bang fills the screen with smoke right in front of the player, while six others fire and Props pop behind it.
     run(scene, {"busiest", looking_at(kStage + float3(0, 0.6f, 0), -10, 10, 2.6f), {2.0f}, [&](float seconds) {

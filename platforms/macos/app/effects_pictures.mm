@@ -24,7 +24,8 @@ struct Cost {
     float at;       // Seconds since the scene began.
     double all;
     double light;   // The part that is the light of flashes on everything around.
-    size_t sprites, flashes;
+    double work;    // What the processor needed for all effects, before anything is drawn.
+    size_t sprites, flashes, clouds;
 };
 
 }  // namespace
@@ -98,20 +99,21 @@ bool run_effects(const std::vector<std::string>& args, int& code) {
     stage->play_busiest(scene, [&](const CameraPose& camera, float seconds, const char* finished) {
         const std::vector<GpuSprite> sprites = scene.sprites;
         const std::vector<GpuFlash> flashes = scene.flashes;
+        const auto clouds = scene.clouds;
         most = std::max(most, sprites.size());
         if (began < 0) began = seconds;
         std::vector<double> differences, lights, whole;
         for (int i = 0; i < 5; ++i) {
-            scene.sprites = sprites, scene.flashes = flashes;
+            scene.sprites = sprites, scene.flashes = flashes, scene.clouds = clouds;
             const double with = time(camera, seconds);
             scene.flashes.clear();
             const double unlit = time(camera, seconds);
-            scene.sprites.clear();
+            scene.sprites.clear(), scene.clouds.clear();
             differences.push_back(with - time(camera, seconds));
             lights.push_back(with - unlit);
             whole.push_back(with);
         }
-        cost.push_back({seconds - began, middle(differences), middle(lights), sprites.size(), flashes.size()});
+        cost.push_back({seconds - began, middle(differences), middle(lights), stage->update_ms, sprites.size(), flashes.size(), clouds.size()});
         frames.push_back(middle(whole));
         if (!finished) return;
         std::sort(cost.begin(), cost.end(), [](const Cost& a, const Cost& b) { return a.all < b.all; });
@@ -123,8 +125,11 @@ bool run_effects(const std::vector<std::string>& args, int& code) {
                finished, sum / double(cost.size()), high, cost.back().all, most, frames[frames.size() * 95 / 100], frames.back());
         for (size_t i = 0; i < 8 && i < cost.size(); ++i) {
             const Cost& c = cost[cost.size() - 1 - i];
-            printf("    %.2f ms at %.2f s, %.2f of it the light of %zu flashes, with %zu sprites\n", c.all, c.at, c.light, c.flashes, c.sprites);
+            printf("    %.2f ms at %.2f s, %.2f of it the light of %zu flashes, with %zu sprites and %zu clouds\n", c.all, c.at, c.light, c.flashes, c.sprites, c.clouds);
         }
+        std::sort(cost.begin(), cost.end(), [](const Cost& a, const Cost& b) { return a.work < b.work; });
+        printf("    The processor needs %.2f ms in the middle, %.2f at the 95th percentile, %.2f worst, at %.2f s\n", cost[cost.size() / 2].work, cost[cost.size() * 95 / 100].work, cost.back().work,
+               cost.back().at);
         worst = std::max(worst, high);
         cost.clear(), frames.clear(), most = 0, began = -1;
     });
