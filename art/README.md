@@ -16,5 +16,6 @@ to [`content/`](../content/).
 | `badges/` | The badges of the forty levels |
 | `logo/` | The logo and the app's icon |
 | `audio/` | Sounds and music, as the code that makes them |
+| `opening/` | The pictures and sounds of the studio's film at the start of the game |
 
 Create a folder when its first file lands.

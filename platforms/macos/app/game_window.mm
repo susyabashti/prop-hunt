@@ -205,6 +205,9 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     double _testSeconds;  // Above 0 in --display-test mode.
     BOOL _inputTest;      // In --input-test mode.
     BOOL _playTest;       // In --play-test mode.
+    BOOL _openingTest;    // In --opening-test mode, where the film also runs.
+    BOOL _quietTest;      // In either of these: the game as a player gets it, but for nobody.
+    CFTimeInterval _launched, _openedAt;
     BOOL _tryingOut;      // The plaza of plain shapes, or a map or model that was asked for, takes the place of what is behind the menus.
 }
 
@@ -214,6 +217,8 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
         _testSeconds = std::atof(option(arguments, "--display-test", "0").c_str());
         _inputTest = has_option(arguments, "--input-test");
         _playTest = has_option(arguments, "--play-test");
+        _openingTest = has_option(arguments, "--opening-test");
+        _quietTest = _playTest || _openingTest;
         _tryingOut = _testSeconds > 0 || _inputTest;
         for (const char* what : {"--map", "--load", "--hands", "--weapon", "--hunter", "--props", "--passer"}) _tryingOut |= has_option(arguments, what);
     }
@@ -221,7 +226,7 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
 }
 
 - (void)applicationWillFinishLaunching:(NSNotification*)note {
-    const bool test = _testSeconds > 0 || _inputTest || _playTest;
+    const bool test = _testSeconds > 0 || _inputTest || _quietTest;
     NSApp.activationPolicy = test ? NSApplicationActivationPolicyAccessory : NSApplicationActivationPolicyRegular;  // A test has a window, but no place in the Dock.
     [self buildMenus];
 }
@@ -253,8 +258,8 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     }
     [_window center];
     [_window makeFirstResponder:_view];
-    _view.leavesCursorAlone = _inputTest || _playTest;
-    if (_testSeconds > 0 || _inputTest || _playTest) {
+    _view.leavesCursorAlone = _inputTest || _quietTest;
+    if (_testSeconds > 0 || _inputTest || _quietTest) {
         // Without taking the keyboard from anyone. Only the test of the display has to be in sight, the others go behind what is open.
         _testSeconds > 0 ? [_window orderFrontRegardless] : [_window orderBack:nil];
     } else {
@@ -273,7 +278,7 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
             const std::string content = content_folder(self->_arguments);
             const std::vector<HunterKind> kinds = load_hunter_kinds(content, error);
             MenuWorld* menus = nullptr;
-            if (!kinds.empty()) menus = MenuWorld::make(device, MTLPixelFormatBGR10A2Unorm, content, menu_look(self->_playTest ? Profile() : InterfaceHost::saved_profile(kinds, has_option(self->_arguments, "--all-skins")), kinds), error).release();
+            if (!kinds.empty()) menus = MenuWorld::make(device, MTLPixelFormatBGR10A2Unorm, content, menu_look(self->_quietTest ? Profile() : InterfaceHost::saved_profile(kinds, has_option(self->_arguments, "--all-skins")), kinds), error).release();
             NSString* message = @(error.c_str());
             dispatch_async(dispatch_get_main_queue(), ^{ [self startWithScene:nullptr renderer:nullptr menus:menus error:message]; });
             return;
@@ -299,37 +304,61 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     NSDate* built = nil;
     [NSBundle.mainBundle.executableURL getResourceValue:&built forKey:NSURLContentModificationDateKey error:nil];
     NSString* const version = [NSString stringWithFormat:@"%@ %.0f", NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"], built.timeIntervalSince1970];
-    const Settings settings = InterfaceHost::saved_settings();
+    Settings settings = InterfaceHost::saved_settings();
+    if (_openingTest) settings = {}, settings.volume = 0;
     _opensWhole = asked == "first" || (asked != "later" && ![[NSUserDefaults.standardUserDefaults stringForKey:kSeen] isEqualToString:version]);
+    _launched = CACurrentMediaTime();
     _opening = [[OpeningView alloc] initWithFrame:_view.bounds whole:_opensWhole settings:settings content:content_folder(_arguments)];
     [_view addSubview:_opening];
     _view.menus = YES;  // So that a click does not take the mouse.
     __weak GameAppDelegate* weak = self;
-    _opening.always = ^{ [weak readPadBehindOpening]; };
+    _opening.always = ^{ [weak whileOpening]; };
     _opening.nearly = ^{ [weak drawAgain]; };
+    const BOOL test = _openingTest;
     _opening.opens = ^{
-        [NSUserDefaults.standardUserDefaults setObject:version forKey:kSeen];
+        if (!test) [NSUserDefaults.standardUserDefaults setObject:version forKey:kSeen];
         [weak openingOpens];
     };
     _opening.over = ^{ [weak openingIsOver]; };
 }
 - (void)openingOpens {
+    _openedAt = CACurrentMediaTime();
     if (_interface) _interface->interface().behind_film = false;
 }
 - (void)openingIsOver {
     _opening = nil;
     _menusSince = CACurrentMediaTime();
     [self drawAgain];
+    if (_openingTest) [self performSelector:@selector(finishOpeningTest) withObject:nil afterDelay:1];
 }
 // Behind the film the menus only draw until everything they need is loaded, and again shortly before they can be seen.
 - (void)drawAgain { _link.paused = NO; }
 - (void)drewBehindOpening {
-    if (!_opening || _opening.opened || ++_drawnBehind != 4) return;
+    if (!_opening || _opening.opened || ++_drawnBehind != 4) return;  // The first frames are slow, and nobody sees them.
     _link.paused = YES;
     [_opening gameIsReady];
 }
-- (void)readPadBehindOpening {
-    if (!_opening.opened && (!_link || _link.paused)) _pad.read([self](const InputEvent& e) { [self heard:e]; });
+- (void)whileOpening {
+    if (_opening.opened) return;
+    // Where nobody sees the window nothing is drawn, and nobody has to wait for it.
+    if (_link && !(_window.occlusionState & NSWindowOcclusionStateVisible) && CACurrentMediaTime() - _began > 1) [_opening gameIsReady];
+    if (_openingTest && option(_arguments, "--opening-test", "") == "skip" && CACurrentMediaTime() - _launched > 1.5) [self key:kVK_Space text:@" " down:YES], [self key:kVK_Space text:@" " down:NO];
+    if (!_link || _link.paused) _pad.read([self](const InputEvent& e) { [self heard:e]; });
+}
+// The film has gone. A moment later the menu has to be there, and to work.
+- (void)finishOpeningTest {
+    Interface& ui = _interface->interface();
+    const bool skips = option(_arguments, "--opening-test", "") == "skip", behind = ui.behind_film;
+    for (int i = 0; i < int(3 / kStepSeconds); ++i) [self readInputFor:kStepSeconds];
+    const bool arrived = !ui.arriving() && !ui.quiet();
+    [self type:kVK_ANSI_P text:@"p"];
+    for (int i = 0; i < 30; ++i) [self readInputFor:kStepSeconds];
+    const bool works = ui.dialog_open(), ok = !_opening && !behind && arrived && works && _view.subviews.count == 0;
+    printf("opening %s: %s after %.1f s, %s, %s\n", ok ? "ok" : "FAILED", skips ? "skipped" : "opened", _openedAt - _launched, arrived ? "the menu came" : "the menu did not come", works ? "and works" : "and does not work");
+    fflush(stdout);
+    [self stopDrawing];
+    [self renderer].wait_until_idle();
+    exit(ok ? 0 : 1);
 }
 
 // Everything the player does with keys, mouse and controller. Any key ends the film.
@@ -344,7 +373,7 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
 - (void)giveUp:(NSString*)what because:(NSString*)why {
     [_opening stop];
     _opening = nil;
-    if (_testSeconds > 0 || _inputTest || _playTest) {  // Nobody is there to close a message.
+    if (_testSeconds > 0 || _inputTest || _quietTest) {  // Nobody is there to close a message.
         fprintf(stderr, "%s: %s\n", what.UTF8String, why.UTF8String);
         exit(1);
     }
@@ -369,14 +398,14 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     _interface = InterfaceHost::create(_view.metalLayer.device, MTLPixelFormatBGR10A2Unorm, content_folder(_arguments), missing);
     if (!_interface) return [self giveUp:@"The menus could not be loaded" because:@(missing.c_str())];
     const std::string first = option(_arguments, "--screen", _inputTest ? "hunter-hunt" : "");
-    if (_testSeconds <= 0 && !_inputTest && !_playTest) _interface->load_settings(has_option(_arguments, "--all-skins"));
+    if (_testSeconds <= 0 && !_inputTest && !_quietTest) _interface->load_settings(has_option(_arguments, "--all-skins"));
     if (place) _menus = std::make_unique<MenuKeeper>(_view.metalLayer.device, MTLPixelFormatBGR10A2Unorm, content_folder(_arguments), _interface->overlay(), std::move(place));
     else if (_testSeconds <= 0 || !first.empty()) _renderer->set_overlay(_interface->overlay());
     if (_testSeconds <= 0 && !_inputTest) {
         NSString* name = [NSFullUserName() componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceCharacterSet].firstObject;
         const std::string content = content_folder(_arguments);
         _interface->connect(online_services(content, name.length ? name.UTF8String : "Player", {option(_arguments, "--lobby-service", PH_LOBBY_SERVICE), system_http()}));
-        _interface->start_sound(content, !_playTest);
+        _interface->start_sound(content, !_quietTest);
         std::string problem;
         _interface->interface().credits = read_credits(content, problem);
         if (!problem.empty()) NSLog(@"%s", problem.c_str());

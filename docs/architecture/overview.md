@@ -70,6 +70,7 @@ between bots, which has to be the same everywhere.
 
 | Part | What it does |
 | :--- | :--- |
+| `game/ui/opening` | The studio's film at the start of the game: what it shows at each moment, how it waits for the game, and how a key skips it. `game/render/opening.h` paints its lake. See [art/opening](../../art/opening/) |
 | `game/ui/match_flow` | Answers what the player asks for in the menus, runs the session, and fills in the two states the interface shows |
 | `game/play/session` | One player's side of a match. The app hands it what the player did and reads back what to draw |
 | `game/play/playback` | Shows a replay of a catch, a moment at a time. The session then answers for that Hunter instead of for you, so the scene and the sounds go on as usual |
