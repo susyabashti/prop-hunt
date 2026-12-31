@@ -110,11 +110,11 @@ add_custom_command(TARGET FistfulOfProps POST_BUILD COMMAND ${CMAKE_COMMAND} -E 
   COMMAND ${CMAKE_COMMAND} -E create_symlink ${CMAKE_CURRENT_BINARY_DIR}/hunter-pictures "$<TARGET_BUNDLE_CONTENT_DIR:FistfulOfProps>/Resources/hunter-pictures" VERBATIM)
 
 # macOS remembers an app's icon and Info.plist, and only looks again when the app itself has a new date. A build changes
-# files inside the app and leaves that date alone. Xcode ends its builds with the same two steps.
+# files inside the app and leaves that date alone. Xcode ends its builds with the same two steps. Now and then macOS does
+# not let the date of a fresh app be changed. Only the icon's looks depend on it, so that does not stop a build.
 set(lsregister /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister)
 add_custom_command(OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/app-shown.done
-  COMMAND ${CMAKE_COMMAND} -E touch "$<TARGET_BUNDLE_DIR:FistfulOfProps>"
-  COMMAND /bin/sh -c "\"$1\" -f \"$2\" || true" sh ${lsregister} "$<TARGET_BUNDLE_DIR:FistfulOfProps>"  # Only the icon's looks depend on it.
+  COMMAND /bin/sh -c "touch \"$2\"; \"$1\" -f \"$2\"; true" sh ${lsregister} "$<TARGET_BUNDLE_DIR:FistfulOfProps>"
   COMMAND ${CMAKE_COMMAND} -E touch ${CMAKE_CURRENT_BINARY_DIR}/app-shown.done
   DEPENDS FistfulOfProps ${icon_files} Info.plist.in VERBATIM)
 add_custom_target(app_shown ALL DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/app-shown.done)
