@@ -1,6 +1,7 @@
 """Menu sounds: paper, wood and a toy xylophone. Short, soft, and never in the way."""
 import numpy as np
 
+import celebrations
 import handling
 from actions import bell, glitter
 from impacts import brass, china, cork, real, unit, wood, xylophone
@@ -8,6 +9,7 @@ from kit import dsp, modal
 from kit.bank import sound
 from kit.dsp import curve, decay, noise, place, seconds
 from kit.sources import foley, take
+from players import who
 from weapons import cloth, metal
 
 G5, C6, G6 = "Xylo_Hard_G5_ff_01_far.wav", "Xylo_Hard_C6_ff_01_far.wav", "Xylo_Hard_G6_ff_01_far.wav"
@@ -128,7 +130,7 @@ def _(rng, i):
 
 # A badge is unscrewed from its seat, the next one is pressed in and locked. The times are those in game/ui/level_up.cpp:
 # whoever changes one of them has to change the other. `lead` keeps the silence before the first click. All the steel is real: parts of rifles that click, seat and lock.
-LOOSE, GONE, SEATED, TURNS, LOCKED = 0.24, 0.38, 0.56, 0.70, 0.82
+LOOSE, GONE, SEATED, TURNS, LOCKED = 0.50, 0.62, 0.80, 0.92, 1.04
 
 
 def landing(at, made, gain):
@@ -157,14 +159,24 @@ def badge_changes(rng, fast=1.0, size=1.0):
     ]
 
 
-@ui("level-up", "A new level", "The old badge is unscrewed, the new one slams into its seat, turns and locks. The brass rings on.", loud=-15, lead=True)
-def _(rng, i):
-    ring = place(1.8, (0, brass(rng, 523, 1.5, 0.0008), 1), (0, brass(rng, 784, 1.2, 0.0008), 0.6))
-    return place(2.4, *badge_changes(rng), (LOCKED, unit(ring), 0.30), (LOCKED + 0.02, bell("glock_soft_G6_01.wav", -7, 1.2), 0.12)), 0
+def over_music(piece, steel, share, loudest=1.0):
+    """The steel with its music."""
+    return place(len(piece) / dsp.SR, (0, unit(piece), loudest), *[(at, x, gain * share) for at, x, gain in steel])
 
 
-@ui("weapon-level", "A weapon's level", "The same badge, small and quick, in the middle of a hunt.", loud=-21, lead=True)
+@ui("level-up", "A new level", "A drum roll while the old badge is unscrewed. The new one slams into its seat and locks, and a fanfare bursts out: trumpets, drums, confetti.", loud=-15, lead=True)
 def _(rng, i):
-    at = 0.14                                       # The sign has to open first.
-    small = [(at + when, x, gain) for when, x, gain in badge_changes(rng, 1.45, 0.45)]
-    return place(1.3, *small, (at + LOCKED / 1.45, unit(brass(rng, 1046, 0.6)), 0.22)), 0
+    return over_music(celebrations.royal(rng, LOCKED), badge_changes(rng), 0.5), 0
+
+
+@ui("weapon-level", "A weapon's level", "The same badge, small and quick, and three rising notes on a xylophone. For the middle of a hunt.", loud=-21, lead=True)
+def _(rng, i):
+    opens, fast = 0.14, 1.9                         # The sign has to open first.
+    steel = [(opens + at, x, gain) for at, x, gain in badge_changes(rng, fast, 0.45)]
+    return over_music(celebrations.quick(rng, opens + LOCKED / fast, 0.11), steel, 0.6), 0
+
+
+@ui("xp", "XP run into the bar", "Small wooden notes that climb while they are counted, all the way up when they reach a level.", loud=-31, variants=12)
+def _(rng, i):  # The takes are used in order.
+    note = who("marimba").play(64 + (0, 2, 5, 7, 9, 12, 14, 17, 19, 21, 24, 26)[i], 0.25, 0.5, rng)
+    return place(0.35, (0, unit(note), 1), (0, unit(modal.knock(0.001, rng, 6000, 900)), 0.10))

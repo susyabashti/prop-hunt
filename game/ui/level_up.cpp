@@ -1,8 +1,9 @@
 // The moment a level is reached. After a match the player's badge comes to the middle, is unscrewed from its seat, and the
-// next one is pressed in and locked. During a match a small sign does the same with the badge of the weapon.
+// next one is pressed in and locked. Then there is a tiny celebration, with light, confetti and coins on the beats of a
+// fanfare. During a match a small sign does the same with the badge of the weapon.
 //
-// The sounds interface/level-up and interface/weapon-level in art/audio/interface.py follow the times in here. Whoever
-// changes one of them has to change the other.
+// The sounds interface/level-up and interface/weapon-level in art/audio/interface.py and celebrations.py follow the times
+// in here. Whoever changes one of them has to change the other.
 #include <algorithm>
 #include <cmath>
 
@@ -16,20 +17,71 @@ using namespace theme;
 namespace {
 
 // Of one badge making room for the next, in seconds.
-constexpr float kLoose = 0.24f, kGone = 0.38f, kSeated = 0.56f, kTurns = 0.70f, kLocked = 0.82f;
+constexpr float kLoose = 0.50f, kGone = 0.62f, kSeated = 0.80f, kTurns = 0.92f, kLocked = 1.04f;
 constexpr float kTurn = 38;                        // Degrees, to loosen the old badge and to lock the new one.
 
-// After a match: to the middle, the change, a moment to look at it, and back.
-constexpr float kComes = 0.30f, kStays = 2.60f, kReturns = 0.34f;
+// After a match: to the middle, the change, the celebration, and back.
+constexpr float kComes = 0.30f, kStays = 3.90f, kReturns = 0.34f;
+constexpr float kHits[] = {0, 0.441f, 0.662f, 0.882f};  // Of the fanfare, after the badge has locked. The last is the big one.
 const float2 kStage{720, 372};
 constexpr float kLarge = 460;
 
 // The sign in a match goes through the change faster.
 constexpr float kSignWaits = 0.55f;                 // The catch itself has to be seen and heard first.
-constexpr float kSignFast = 1.45f, kSignOpens = 0.14f, kSignStays = 3.6f, kSignCloses = 0.3f, kSignSeen = 1.4f;
+constexpr float kSignFast = 1.9f, kSignOpens = 0.14f, kSignStays = 3.6f, kSignCloses = 0.3f, kSignSeen = 1.4f;
+constexpr float kSignHits[] = {0, 0.11f, 0.22f};    // Three quick notes.
 
 float ease_in(float t) { return t * t * t; }
 float between(float from, float to, float age) { return saturate((age - from) / (to - from)); }
+
+// How hard the last of these hits still shakes things, from 1 down to 0.
+template <size_t N>
+float beat(const float (&hits)[N], float age, float dies) {
+    float out = 0;
+    for (size_t i = 0; i < N; ++i)
+        if (age >= hits[i]) out = max(out * 0.5f, (i + 1 == N ? 1 : 0.55f) * ph::exp(-(age - hits[i]) * dies));
+    return out;
+}
+
+// Where something is that was thrown and that the air slows down.
+float2 thrown(float2 from, float2 speed, float age, float air, float falls) {
+    const float t = (1 - ph::exp(-air * age)) / air;
+    return from + speed * t + float2(0, falls * (age - t) / air);
+}
+
+// Scraps of paper out of a cannon. `way` is where it points, in degrees from straight up, and `size` how large they are.
+void throw_confetti(Painter& p, float2 from, float way, float wide, float fast, int many, uint32_t seed, float size, float lasts, float age) {
+    if (age < 0 || age > lasts) return;
+    const size_t first = p.shapes().size();
+    for (uint32_t i = 0; i < uint32_t(many); ++i) {
+        const float a = radians(way + wide * (scatter(i, seed) - 0.5f)), v = fast * (0.35f + 0.65f * scatter(i, seed + 1)), own = lasts * (0.7f + 0.3f * scatter(i, seed + 2));
+        if (age > own) continue;
+        const float2 at = thrown(from, {ph::sin(a) * v, -ph::cos(a) * v}, age, 2.6f, 620) + float2(size * 1.2f * ph::sin(age * (3 + 4 * scatter(i, seed + 3)) + float(i)), 0) * saturate(age);
+        const float s = size * (0.7f + 0.6f * scatter(i, seed + 4)), flips = ph::cos(age * (7 + 9 * scatter(i, seed + 5)) + float(i) * 1.7f);
+        const Colour c = kConfetti[i % std::size(kConfetti)];
+        p.push_turn(at, 360 * scatter(i, seed + 6) + age * 260 * (scatter(i, seed + 7) - 0.5f));
+        // The side that is turned away from the light is darker.
+        p.box(around(at, s, max(s * 0.62f * std::abs(flips), 1.f)), {.fill = (flips < 0 ? mix(c, kInk, 0.25f) : c).with(saturate((own - age) * 3)), .radius = min(size * 0.1f, 2.f), .smooth = true});
+        p.pop();
+    }
+    if (p.notes) p.notes->flying.push_back({first, p.shapes().size()});
+}
+
+// Coins that fly up out of the badge and turn over and over.
+void throw_coins(Painter& p, float2 from, float fast, int many, float size, float lasts, float age) {
+    if (age < 0 || age > lasts) return;
+    const size_t first = p.shapes().size();
+    const Cutout coin = burst_look(find_prop_part(PropPart::kBurst, "gold-coin"));
+    for (uint32_t i = 0; i < uint32_t(many); ++i) {
+        const float a = radians(-75 + 150 * (float(i) + scatter(i, 31)) / float(many)), v = fast * (0.6f + 0.4f * scatter(i, 32));
+        const float2 at = thrown(from + float2(ph::sin(a), -ph::cos(a)) * size, {ph::sin(a) * v, -ph::cos(a) * v}, age, 1.1f, 1900);
+        const float s = size * (0.8f + 0.4f * scatter(i, 33)), turns = std::abs(ph::cos(age * (8 + 6 * scatter(i, 34)) + float(i)));
+        p.push_turn(at, 60 * (scatter(i, 35) - 0.5f) + age * 90 * (scatter(i, 36) - 0.5f));
+        p.picture(coin.picture, around(at, s * max(turns, 0.16f), s), saturate((lasts - age) * 4), 0, coin.part);
+        p.pop();
+    }
+    if (p.notes) p.notes->flying.push_back({first, p.shapes().size()});
+}
 
 }  // namespace
 
@@ -69,7 +121,8 @@ void Interface::changing_badge(const Cutout& old, const Cutout& next, float2 at,
     }
     if (age < kGone) {                             // Two clicks to the left, and it drops out.
         const float click = 0.5f * ease_out(between(0, kLoose * 0.42f, age)) + 0.5f * ease_out(between(kLoose * 0.5f, kLoose, age)), falls = between(kLoose, kGone, age);
-        p.push({0, size * 0.22f * falls * falls}, 1);
+        const float shakes = size * 0.012f * between(0, kLoose, age) * (1 - falls);  // More and more.
+        p.push({shakes * ph::sin(age * 95), size * 0.22f * falls * falls + shakes * ph::cos(age * 121)}, 1);
         p.push_turn(at, -kTurn * click, 1 + 0.04f * click - 0.3f * falls);
         badge_picture(old, around(at, size, size), 1 - falls * falls);
         p.pop();
@@ -120,7 +173,7 @@ void Interface::rise(Rect home) {
     ui_.raise_layer();
     const WidgetId id = Ui::id("rise");
     ui_.main_action(id);
-    const bool skipped = ui_.press(id, whole(), false).clicked || ui_.back() || ui_.pressed(Key::kSpace);
+    const bool skipped = ui_.press(id, whole(), false).clicked || ui_.back() || ui_.pressed(Key::kSpace) || ui_.pressed(Key::kReturn) || ui_.pressed(Key::kPadBottom);
     if (skipped && rise_age_ > 0.2f) rise_age_ = max(rise_age_, kStays);
     if (before < kStays && rise_age_ >= kStays) ++pay_level_, pay_age_ = 0;  // From here on the page behind shows the new level.
     const int reached = pay_level_ + (rise_age_ < kStays);
@@ -128,25 +181,51 @@ void Interface::rise(Rect home) {
     const float comes = ui_.calm ? 1 : ease_out(between(0, kComes, rise_age_)), goes = between(kStays, kStays + kReturns, rise_age_), back = ui_.calm ? 0 : goes * goes * (3 - 2 * goes);
     const float there = between(0, kComes, rise_age_) * (1 - goes), away = comes * (1 - back), changed = rise_age_ - kComes, locked = changed - kLocked;
     p.fill(whole(), kInk.with(0.86f * there));
-    const float shine = (locked >= 0 ? 1 : 0.25f * between(0, kGone, changed)) * there;
+    const float big = locked - kHits[std::size(kHits) - 1], bounce = ui_.calm ? 0 : beat(kHits, locked, 7);
+    const float shine = (locked >= 0 ? 1 : 0.45f * between(0, kGone, changed)) * there;
     // In one piece: many faint layers would leave rings of green and pink on a dark page.
-    if (shine > 0.01f) p.shadow(around(kStage, 680, 680), 340, {.y = 0, .blur = 380, .colour = rgb(0xffc056).with((locked >= 0 ? 0.50f + 0.42f * ph::exp(-locked * 5) : 0.42f) * shine)}, false);
-    if (!ui_.calm && locked >= 0 && locked < 0.12f) p.fill(whole(), kPaper.with(0.34f * (1 - locked / 0.12f)));
+    if (shine > 0.01f) p.shadow(around(kStage, 680, 680), 340, {.y = 0, .blur = 380, .colour = rgb(0xffc056).with(min((locked >= 0 ? 0.50f + 0.42f * bounce : 0.42f) * shine, 1.f))}, false);
+    if (locked >= 0) {                             // Light that turns, and jumps outwards with every hit.
+        const float opens = ui_.calm ? 1 : ease_out(between(0, 0.35f, locked)), lit = there * opens * (0.62f + 0.38f * bounce) * (ui_.calm ? 0.6f : 1);
+        for (int i = 0; i < 2; ++i) {
+            const float wide = (i ? 1050.f : 1500.f) * (0.55f + 0.45f * opens) * (1 + 0.10f * bounce);
+            p.push_turn(kStage, ui_.calm ? 8 : (i ? -24.f : 16.f) * locked + 40 * float(i));
+            p.picture(kRays, around(kStage, wide, wide), lit * (i ? 0.6f : 0.8f));
+            p.pop();
+        }
+    }
+    if (!ui_.calm)
+        for (const float hit : {0.f, kHits[std::size(kHits) - 1]})
+            if (const float t = locked - hit; t >= 0 && t < 0.12f) p.fill(whole(), kPaper.with(0.34f * (1 - t / 0.12f)));
 
     // The blow goes through the picture.
     const float jolt = ui_.calm || changed < kSeated ? 0 : 9 * ph::exp(-(changed - kSeated) * 18) + (locked >= 0 ? 6 * ph::exp(-locked * 18) : 0);
     p.push({0, jolt * ph::cos((changed - kSeated) * 70)}, 1);
     const float2 at = home.centre() + (kStage - home.centre()) * away;
+    if (!ui_.calm) {                               // Behind the badge, so it looks as if they came out of it.
+        p.push_opacity(1 - goes);
+        throw_confetti(p, at, 0, 360, 1500, 46, 1, 20, 2.2f, locked);
+        throw_coins(p, at, 1500, 22, 74, 1.5f, big);
+        p.pop();
+    }
+    p.push_turn(at, 0, 1 + 0.10f * bounce);
     changing_badge(level_large(reached - 1), level_large(reached), at, mix(home.w, kLarge, away), changed, there);
+    p.pop();
     p.pop();
 
     if (const float words = between(0, 0.3f, locked) * (1 - goes); words > 0) {
         TextStyle t = display(96, kSun).at(Align::kCentre);
         t.outline = 7, t.drop = 8;
         p.push_opacity(saturate(words * 3));
-        p.push_turn({720, 674}, 0, ui_.calm ? 1 : mix(0.7f, 1.f, spring_out(between(0, 0.32f, locked))));
+        p.push_turn({720, 674}, 0, ui_.calm ? 1 : mix(0.7f, 1.f, spring_out(between(0, 0.32f, locked))) + 0.16f * bounce);
         p.text("Level " + std::to_string(reached), 720, 620, t);
         p.pop();
+        p.pop();
+    }
+    if (!ui_.calm) {                               // From both sides, over everything, with the last hit.
+        p.push_opacity(1 - goes);
+        throw_confetti(p, {-20, 900}, 38, 34, 3300, 60, 11, 24, 2.6f, big);
+        throw_confetti(p, {1460, 900}, -38, 34, 3300, 60, 21, 24, 2.6f, big);
         p.pop();
     }
     ui_.lower_layer();
@@ -219,10 +298,17 @@ void Interface::weapon_sign(float y) {
     const Rect r{x, y, wide, kHigh};
     ui_.smoke(r, 27, 0.72f);
     if (const float lit = changed - kLocked; !ui_.calm && lit > 0 && lit < 0.6f) p.box(r, {.radius = 27, .line = 3.5f, .line_colour = kSun.with(1 - lit / 0.6f), .smooth = true});
-    changing_badge(mastery_badge(s.from), mastery_badge(s.to), {x + 44, y + kHigh * 0.5f}, kBadge, changed, 0);
+    const float2 badge{x + 44, y + kHigh * 0.5f};
+    const float locked = (changed - kLocked) / kSignFast, bounce = ui_.calm ? 0 : beat(kSignHits, locked, 12);
+    if (!ui_.calm) throw_confetti(p, badge, 0, 260, 760, 22, 41, 15, 1.0f, locked - kSignHits[2]);  // Few and soon gone: there may be a Prop behind them.
+    p.push_turn(badge, 0, 1 + 0.12f * bounce);
+    changing_badge(mastery_badge(s.from), mastery_badge(s.to), badge, kBadge, changed, 0);
+    p.pop();
     p.text(name, x + 114, y + 17, small);
     p.push_opacity(late);
+    p.push_turn({x + 114, y + 58}, 0, 1 + 0.08f * bounce);
     p.text(level, x + 114 + (ui_.calm ? 0 : 10 * (1 - late)), y + 39, large);
+    p.pop();
     p.pop();
     p.pop();
     p.pop();

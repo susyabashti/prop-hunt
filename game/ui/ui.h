@@ -32,7 +32,7 @@ struct Press {
 
 // What the player just did, for its sound. When several happen at once, the last in this list is the one
 // to hear.
-enum class Cue : uint8_t { kNone, kHover, kMessage, kSlide, kPress, kTab, kOff, kOn, kOpen, kClose, kBack, kLevel, kPop, kWeaponLevel, kLevelUp, kDisguise, kDecoy, kWhistle, kLastWhistle = kWhistle + 5 };  // Six whistles, as in PropPart::kLaugh.
+enum class Cue : uint8_t { kNone, kHover, kMessage, kSlide, kXp, kLastXp = kXp + 11, kPress, kTab, kOff, kOn, kOpen, kClose, kBack, kLevel, kPop, kWeaponLevel, kLevelUp, kDisguise, kDecoy, kWhistle, kLastWhistle = kWhistle + 5 };  // Twelve notes, each higher than the last, while XP are counted. Six whistles, as in PropPart::kLaugh.
 
 enum class ButtonKind : uint8_t { kMain, kSecond };
 

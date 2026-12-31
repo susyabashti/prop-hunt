@@ -1080,24 +1080,38 @@ void a_new_level_is_shown() {
     CHECK(shows(g.ui.painter().shapes(), before) && !shows(g.ui.painter().shapes(), after), "the next badge is given away");
     g.run(1.2f);
     CHECK(count(g, Cue::kLevelUp) == 1 && shows(g.ui.painter().shapes(), before), "%d sounds", int(count(g, Cue::kLevelUp)));
-    g.run(1);
+    CHECK(!shows(g.ui.painter().shapes(), kRays), "it celebrates before there is anything to celebrate");
+    g.run(1.3f);
     CHECK(shows(g.ui.painter().shapes(), after) && !shows(g.ui.painter().shapes(), before) && !shows(g.ui.painter().shapes(), kEarnedBadges), "the new badge is not alone");
-    g.run(4);
+    CHECK(shows(g.ui.painter().shapes(), kRays), "nobody celebrates");
+    g.run(5);
+    CHECK(!shows(g.ui.painter().shapes(), kRays), "the party goes on and on");
     CHECK(shows(g.ui.painter().shapes(), after) && shows(g.ui.painter().shapes(), kEarnedBadges) && count(g, Cue::kLevelUp) == 1, "the page did not go on");
     CHECK(g.ui.large_levels()[0] == 15, "level %d is loaded", g.ui.large_levels()[0]);
 
     // Return skips it, and does not press what lies behind it.
     Game h;
     h.open("match-level"), h.run(1.6f), h.press(Key::kReturn), h.run(0.5f);
-    CHECK(h.ui.screen() == Screen::kMatch && shows(h.ui.painter().shapes(), after) && !shows(h.ui.painter().shapes(), before), "it was not skipped");
+    CHECK(h.ui.screen() == Screen::kMatch && shows(h.ui.painter().shapes(), after) && !shows(h.ui.painter().shapes(), before) && !shows(h.ui.painter().shapes(), kRays), "it was not skipped");
     h.run(2), h.press(Key::kReturn), h.run();
     CHECK(h.ui.screen() == Screen::kBarrel, "the barrel does not open after it");
 
     // Without movement, the same things happen.
     Game calm;
     calm.ui.settings.reduce_motion = true;
-    calm.open("match-level"), calm.run(5);
+    calm.open("match-level"), calm.run(7);
     CHECK(count(calm, Cue::kLevelUp) == 1 && shows(calm.ui.painter().shapes(), after) && shows(calm.ui.painter().shapes(), kEarnedBadges), "not with less movement");
+
+    // While XP are counted, every note is higher than the last, up to the highest one when they reach the level.
+    Game counts;
+    counts.open("match-level-scores"), counts.press(Key::kReturn), counts.run(3);
+    int last = -1, notes = 0;
+    for (const Cue c : counts.heard)
+        if (c >= Cue::kXp && c <= Cue::kLastXp) {
+            CHECK(int(c) > last, "note %d after %d", int(c), last);
+            last = int(c), ++notes;
+        }
+    CHECK(notes >= 10 && last == int(Cue::kLastXp), "%d notes, the last is %d", notes, last - int(Cue::kXp));
 }
 
 // A weapon that reaches a level during a match says so once, whatever the end of the round brings.

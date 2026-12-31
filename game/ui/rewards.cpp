@@ -137,7 +137,7 @@ void Interface::level_card() {
 void Interface::show_pay(bool finished) {
     pay_ = true;
     pay_age_ = finished ? 10 : 0;
-    pay_level_ = 0;
+    pay_level_ = 0, pay_step_ = -1;
     rise_age_ = -1;
     ui_.forget_focus();
 }
@@ -183,6 +183,11 @@ void Interface::match_pay(const HudState& hud) {
     const int from = max(begins, 0), to = more ? begins + xp_to_next(pay_level_) : pay.total;
     const float t = ui_.calm ? 1.f : saturate(pay_age_ / kPayCounting), done = more ? t * t * (2 - t) : 1 - (1 - t) * (1 - t) * (1 - t);
     const int counted = from + int(std::lround(float(to - from) * done));
+    // Heard as notes that climb, all the way up when they reach a level.
+    if (const int step = int(done * (more ? 12.f : 8.f)); step != pay_step_) {
+        if (step > pay_step_ && pay_step_ >= 0 && to > from && !ui_.calm) ui_.cue(Cue(int(Cue::kXp) + step - 1));
+        pay_step_ = step;
+    }
     if (more && t >= 1 && rise_age_ < 0 && !ui_.asleep) rise_age_ = 0;
     const bool rises = rise_age_ >= 0, awake = !ui_.asleep;
     if (rises) ui_.asleep = true;                  // All of the page. What lies over it is not.

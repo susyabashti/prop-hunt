@@ -431,6 +431,7 @@ private:
     float pay_age_ = 0;                           // Of the counting in this level.
     float rise_age_ = -1;                         // Of that. Below 0 when there is none.
     int pay_level_ = 0;                           // The one the bar has come to.
+    int pay_step_ = -1;                           // How many notes of the counting were heard. -1 before it has begun.
     struct Sign {                                 // A weapon has reached a level, or hiding has.
         std::string skill;
         int from, to;

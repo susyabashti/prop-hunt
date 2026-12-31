@@ -36,7 +36,8 @@ constexpr PictureId kLevelBadges = PH_UI_PICTURE_SLOTS - 7, kBarrelPicture = PH_
 constexpr PictureId kEarnedBadges = PH_UI_PICTURE_SLOTS - 9, kWeaponBadges = PH_UI_PICTURE_SLOTS - 10, kYearBadges = PH_UI_PICTURE_SLOTS - 11;  // Made there too, and just as many in one.
 constexpr PictureId kPropGifts = PH_UI_PICTURE_SLOTS - 12;  // What bursts out of decoys, and a barrel to try it on.
 constexpr PictureId kLargeLevels = PH_UI_PICTURE_SLOTS - 14;  // Two slots: the badge of an even level, and that of an odd one.
-constexpr PictureId kLastFreePicture = kLargeLevels - 1;
+constexpr PictureId kRays = PH_UI_PICTURE_SLOTS - 15;          // The light behind a new level. Made by art/badges/rays.py.
+constexpr PictureId kLastFreePicture = kRays - 1;
 constexpr int kHuntersAcross = 8;                                // In those pictures. Then follows the next row.
 inline const float2 kHunterFaceSize = {384, 346}, kHunterGloveSize = {252, 204};  // Of one of them, in pixels.
 PictureId map_picture(MapId map);

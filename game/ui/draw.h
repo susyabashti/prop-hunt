@@ -77,8 +77,9 @@ struct LayoutNotes {
     };
     std::vector<Words> words;
     std::vector<Place> places;
+    std::vector<std::pair<size_t, size_t>> flying;  // Shapes that only pass by, from the first up to the second: confetti and coins.
     size_t over = 0;                      // From this shape on, things lie on top of the others on purpose, as a dialog does.
-    void clear() { words.clear(), places.clear(), over = 0; }
+    void clear() { words.clear(), places.clear(), flying.clear(), over = 0; }
 };
 
 using PictureId = uint8_t;                // A slot, see ui/pictures.h.
