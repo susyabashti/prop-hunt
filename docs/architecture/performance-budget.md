@@ -154,8 +154,9 @@ days before.
   The busiest scene takes 0.89 to 0.92 ms, and 0.85 to 0.86 with the old smoke. So both are a little over the budget of
   0.8 ms, but that whole frame takes 7.1 ms of the 8.3. Nobody has found out yet what added 0.1 ms to the old smoke since
   26 December. A form change right in front of the player takes 0.2 ms. Behind and in the smoke of a bang, frames are 0.5
-  and 2.4 ms faster than before. The first version took 4 ms. Most of that was not the clouds themselves, but the
-  sunlight on them, worked out in a vertex shader, and smoothing the smoke at full size instead of before it is enlarged.
+  and 2.4 ms faster than before. The first version took 4 ms in the busiest
+  scene. Fewer and cheaper looks into each cloud saved 2.2 ms. Another 0.9 ms went when the sunlight on a cloud moved
+  from a vertex shader to a compute pass, and smoothing the smoke from full size to before it is enlarged.
 - **On the CPU, all effects together take 0.4 to 0.7 ms a frame** with clouds in them, before anything is drawn. The
   frame in which a cloud begins takes about 3 ms, and 4 to 4.6 when several are there already.
   `--without clouds`, `puffs`, `marks` or `sparks` shows what each part costs the GPU.
