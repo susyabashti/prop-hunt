@@ -243,6 +243,17 @@
    "about": "Given to everyone by its makers. Anybody may use, change and sell it, and nobody has to be named."
   },
   {
+   "id": "fluid-soundfont",
+   "group": "Sounds",
+   "name": "Fluid (R3) General MIDI SoundFont",
+   "by": "Frank Wen and friends",
+   "use": "The western guitar and the voices in the music",
+   "licence": "MIT License",
+   "short": "MIT",
+   "url": "https://packages.debian.org/stable/fluid-soundfont-gm",
+   "text": "licences/fluid-soundfont.txt"
+  },
+  {
    "id": "kenney",
    "group": "Sounds",
    "name": "Kenney audio packs and OpenGameArt",
