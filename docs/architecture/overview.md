@@ -163,7 +163,7 @@ pictures take 40 MB, and those of a weapon 16 to 67 MB.
   not stretched at the edges of the screen and never sink into a wall. They do not cast shadows yet.
 - **Only Hunters get a rim light.** Props never do, because it would give them away. The one exception is the brief
   warm rim of a hit, which a living Prop, a decoy and an ordinary object all get in the same way.
-- **Smoke is flat squares that are shaded as balls.** Shared code moves them, sorts them and says how each one looks.
+- **Small smoke is flat squares that are shaded as balls.** Shared code moves them, sorts them and says how each one looks.
   The renderer only gathers the light on them and fades them where they meet something solid, using the depth from
   pass 3. Pieces that fall and bounce are ordinary objects.
 - **Large smoke is a cloud of moving air, not a set of squares.** `game/play/smoke.cpp` works out the air around each
