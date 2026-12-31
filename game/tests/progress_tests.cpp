@@ -378,6 +378,18 @@ void weapons_have_levels() {
     CHECK(picks == 1 && p.items.size() == 2 && p.items[0].look == "maestro" && p.items[1].look == "night-watch" && p.items[0].weapon == "ak-47" && p.items[1].wear < 0.07f && p.items[0].day == 200, "gifts");
     CHECK(p.mastery["ak-47"].catches == p.catches && p.catches > 500 && p.match.mastery_before["ak-47"] == 1 && p.mastery_of("mp5").level == 1, "%d catches", p.catches);
 
+    // What the sign in a match counts for catches is what the round then pays for them, with people and with computer players only.
+    for (const char* weapon : {"ak-47", "glock-18", "karambit"})
+        for (const int people : {1, 5})
+            for (const int catches : {1, 3}) {
+                const int w = find_weapon(weapon);
+                Progress one;
+                RoundDeeds r = nothing_special();
+                r.weapons = {{uint8_t(w), uint8_t(catches), 0, 0}}, r.people = uint8_t(people);
+                one.add(r, 200);
+                CHECK(one.mastery_xp(weapon) == Progress::mastery_for_catches(w, catches, people < 2) && one.mastery_xp(weapon) >= 37 * catches, "%s, %d catches, %d people: %d XP", weapon, catches, people, one.mastery_xp(weapon));
+            }
+
     // The pick is three skins for that weapon. Barrels come before it.
     p.barrels = 1, p.golden = 0;
     p.open_barrel(kCarried, 4);

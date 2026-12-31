@@ -23,6 +23,7 @@ std::span<const PictureFile> picture_files();
 // The pictures of gloves that show one Hunter: their own pair, and every pair around a weapon with their arms. Only the
 // chosen Hunter's are ever on show, so they take the slots of the one before. Empty for a Hunter without any.
 std::vector<PictureFile> pictures_of_hunter(std::string_view hunter);
+std::vector<PictureFile> pictures_of_level(int level);  // Its badge, large. Loaded when it is about to be shown.
 // The Props of one map. Every map puts its own in the same slots, so those of the map being played have to be loaded.
 std::vector<PictureFile> pictures_of_map(MapId map);
 constexpr PictureId kNoPicture = 0;
@@ -33,7 +34,9 @@ constexpr PictureId kHunterPlace = PH_UI_PICTURE_SLOTS - 4, kHunterPlaceSoft = P
 constexpr PictureId kLogo = PH_UI_PICTURE_SLOTS - 6;             // The barrel and the game's name, on the main menu. Made by art/logo/make.py.
 constexpr PictureId kLevelBadges = PH_UI_PICTURE_SLOTS - 7, kBarrelPicture = PH_UI_PICTURE_SLOTS - 8;  // One badge for each level, all in one picture, and what skins come in. Made by art/badges.
 constexpr PictureId kEarnedBadges = PH_UI_PICTURE_SLOTS - 9, kWeaponBadges = PH_UI_PICTURE_SLOTS - 10, kYearBadges = PH_UI_PICTURE_SLOTS - 11;  // Made there too, and just as many in one.
-constexpr PictureId kLastFreePicture = kYearBadges - 1;
+constexpr PictureId kLargeLevels = PH_UI_PICTURE_SLOTS - 13;  // Two slots: the badge of an even level, and that of an odd one.
+constexpr PictureId kLight = PH_UI_PICTURE_SLOTS - 14, kLevelSeat = PH_UI_PICTURE_SLOTS - 15;  // The light of a new level, and what its badge is locked into. Made there too.
+constexpr PictureId kLastFreePicture = kLevelSeat - 1;
 constexpr int kHuntersAcross = 8;                                // In those pictures. Then follows the next row.
 inline const float2 kHunterFaceSize = {384, 346}, kHunterGloveSize = {252, 204};  // Of one of them, in pixels.
 PictureId map_picture(MapId map);
@@ -49,9 +52,15 @@ struct Cutout {
     Cutout(PictureId p = kNoPicture, float4 of = {0, 0, 1, 1}, float s = 0) : picture(p), part(of), shape(s) {}
 };
 Cutout level_badge(int level);
+Cutout level_large(int level);             // The same, for the moment it is reached. Only there once pictures_of_level has been loaded.
 Cutout mastery_badge(int level);          // The same one for every weapon.
 Cutout earned_badge(Badge badge);
 Cutout year_badge(int year, int times);   // It is drawn anew for every year, and has other stones each time it is earned.
+Cutout light_shafts();                    // Of kLight: shafts of light from the middle,
+Cutout light_streak();                    // the streak that a bright light leaves in a film camera,
+Cutout light_speck();                     // and something small that glows.
+Cutout seat_steel();                      // Of kLevelSeat: the seat,
+Cutout seat_collar();                     // and the brass in it that turns.
 Cutout weapon_look(int weapon, int finish);  // From the side, in any finish. Up to about 200 points wide.
 // -1 is this Hunter's own pair. See pictures_of_hunter: not every Hunter has a picture of it, or of any pair in their hands.
 PictureId glove_picture(int glove, std::string_view hunter);

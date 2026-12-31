@@ -104,6 +104,7 @@ add_library(game STATIC
   ui/hunter_picker.cpp
   ui/hunter_show.cpp
   ui/interface.cpp
+  ui/level_up.cpp
   ui/loadout.cpp
   ui/match_flow.cpp
   ui/menus.cpp

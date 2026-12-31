@@ -21,7 +21,7 @@ import zipfile
 from functools import lru_cache, wraps
 from pathlib import Path
 
-from . import dsp
+from . import dsp, soundfont
 
 HOME = Path(os.environ.get("PROP_HUNT_AUDIO_SOURCES", Path.home() / ".cache" / "prop-hunt-audio"))
 
@@ -122,6 +122,16 @@ LIBRARIES = {
             "Wolf_whistle.ogg": ("a/ab", "51b62ce0f4cab1f80aa681af721c7bbfa563e5317522c60ae980172c0ce2191a"),
             "Unidentified_Tune.ogg": ("b/ba", "bbabf17429550b7aadffe06cad22f056e464e2dbff6d743c3216168c4f1e8bf4"),  # Only single notes are used, never the tune.
         }),
+    "soundfont": dict(
+        title="Fluid (R3) General MIDI SoundFont", by="Frank Wen, with Suren M. Seron, Scott Hanan, Steve Aupperle, Chris Gillman, Alex Taubr, Chris Prola, Andrew Klenk, Winfried Hubbe, Uros Katic, Ethan Winer and others",
+        page="https://packages.debian.org/stable/fluid-soundfont-gm", licence="MIT License. Its notice is in `content/licences/fluid-soundfont.txt`.", named=True,
+        debian="https://deb.debian.org/debian/pool/main/f/fluid-soundfont/fluid-soundfont-gm_3.1-5.3_all.deb", digest="6f531493ac4e4d9772fd96b2488ea1790af81c196135fbdd25997da0781fc60e",
+        root="usr/share/sounds/sf2/FluidR3_GM.sf2",
+        notes={"choir-ah": ("Ahh Choir", 9, 0), "choir-oh": ("Ohh Voices", 9, 0), "guitar-electric": ("Clean Guitar", 5, 5), "guitar-steel": ("Steel String Guitar", 5, 6), "guitar-muted": ("Palm Muted Guitar", 1, 0.8)}),
+    "jaw-harp": dict(
+        title="Jaw Harp", by="Eugene Vlaskin, played by Michail Chayka, for the FreePats project",
+        page="https://freepats.zenvoid.org/Ethnic/jaw-harp.html", licence="CC0 1.0.",
+        package="https://freepats.zenvoid.org/Ethnic/JawHarp/JawHarp-SFZ-20200606.tar.bz2", digest="8f635c9bf279774cd34dd5a336b63a6e652015f3514253f7be53467d67e5b90c"),
 }
 
 used = set()  # (library, path) of everything read since it was last cleared.
@@ -205,6 +215,17 @@ def unpack(name, home):
     return home
 
 
+def inside(package, name):
+    """One file out of a Debian package, which is an `ar` archive."""
+    at = 8
+    while at < len(package):
+        size = int(package[at + 48:at + 58])
+        if package[at:at + 16].startswith(name.encode()):
+            return package[at + 60:at + 60 + size]
+        at += 60 + size + (size & 1)
+    raise ValueError(f"No {name} in the package")
+
+
 def fetch(name):
     """Downloads one library if it is not here yet."""
     lib, home = LIBRARIES[name], HOME / name
@@ -219,8 +240,21 @@ def fetch(name):
         with tempfile.TemporaryDirectory(dir=HOME) as scratch:
             archive = Path(scratch) / "package.tgz"
             urllib.request.urlretrieve(lib["package"], archive)
+            if "digest" in lib and hashlib.sha256(archive.read_bytes()).hexdigest() != lib["digest"]:
+                raise ValueError(f"{lib['title']} is not the version these sounds were made from")
             with tarfile.open(archive) as t:
                 t.extractall(Path(scratch) / "out", filter="data")
+            (Path(scratch) / "out").rename(home)
+        return home
+    if "debian" in lib:
+        with tempfile.TemporaryDirectory(dir=HOME) as scratch:
+            data = b"".join(iter(lambda r=urllib.request.urlopen(lib["debian"], timeout=300): r.read(1 << 20), b""))
+            if hashlib.sha256(data).hexdigest() != lib["digest"]:
+                raise ValueError(f"{lib['title']} is not the version these sounds were made from")
+            with tarfile.open(fileobj=io.BytesIO(inside(data, "data.tar"))) as t:
+                file = Path(scratch) / "band.sf2"
+                file.write_bytes(t.extractfile(f"./{lib['root']}").read())
+            soundfont.save_notes(file, lib["notes"], Path(scratch) / "out")
             (Path(scratch) / "out").rename(home)
         return home
     if "rows" in lib:
@@ -254,7 +288,7 @@ def fetch(name):
 def path(library, name, counts=True):
     """Where a recording is. It counts as used, unless the build only measures it."""
     lib = LIBRARIES[library]
-    home = HOME / library if "zip" in lib else fetch(library) / lib.get("root", "")
+    home = HOME / library if "zip" in lib or "notes" in lib else fetch(library) / lib.get("root", "")
     file = home / name
     if not file.exists():
         raise FileNotFoundError(file)

@@ -11,14 +11,17 @@ rounds, and the badge of the year with five kinds of stones.
 | `mastery.py` | The twenty for weapons |
 | `earned.py` | The twelve for great rounds. Some hold a weapon from `content/weapons` |
 | `year.py` | The badge of the year |
+| `seat.py` | The steel and brass that the badge of a new level is locked into |
+| `light.py` | The light and the embers around it. Run by itself, it needs only numpy, scipy and pillow |
 | `barrel.png` | The barrel from the [logo](../logo/), for the rewards screens |
 
 ```sh
 pip install bpy==5.3.1 pillow
-python run.py levels 640 96 out $(seq 1 40)   # Size, samples and folder. A few seconds for each badge.
+python run.py levels 800 96 out $(seq 1 40)   # Size, samples and folder. 800 is what the reveal of a new level needs.
 python run.py mastery 360 96 out $(seq 1 20)
 python run.py earned 440 96 out quick-draw posse bullseye close-shave old-school last-second bounty ghost last-standing nerves close-call fox
 python run.py year 960 128 out 2027-1 2027-2 2027-3 2027-4 2027-5   # About a minute each.
+python run.py seat 1000 96 out seat collar
 python pack.py out                            # Whatever is complete goes to content/ui/pictures.
 ```
 

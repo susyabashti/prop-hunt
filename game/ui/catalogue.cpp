@@ -308,7 +308,7 @@ std::span<const PictureFile> picture_files() {
     static const std::vector<PictureFile> all = [] {
         std::vector<PictureFile> out = {{kHunterPlace, "hunter-place.jpg", 1800, 1125}, {kHunterPlaceSoft, "hunter-place-soft.jpg", 720, 450}, {kLogo, "logo.webp", 1746, 725},
                                         {kLevelBadges, "level-badges.webp", 2560, 1600}, {kBarrelPicture, "barrel.webp", 720, 720},
-                                        {kEarnedBadges, "earned-badges.webp", 1760, 1320}, {kWeaponBadges, "weapon-badges.webp", 1600, 1280}, {kYearBadges, "year-badges-2027.webp", 4800, 960}};
+                                        {kEarnedBadges, "earned-badges.webp", 1760, 1320}, {kWeaponBadges, "weapon-badges.webp", 1600, 1280}, {kYearBadges, "year-badges-2027.webp", 4800, 960}, {kLight, "light.webp", 1024, 1280}, {kLevelSeat, "level-seat.webp", 1800, 900}};
         for (size_t i = 0; i < std::size(kPictures); ++i) out.push_back({PictureId(1 + i), kPictures[i].file, kPictures[i].width, kPictures[i].height});
         const float2 skins = kSkinCell * float2(float(1 + std::size(kFinishes)), float(weapon_table().size()));
         out.push_back({kSkinPicture, "weapon-skins.webp", skins.x, skins.y});
@@ -323,6 +323,7 @@ std::vector<PictureFile> pictures_of_hunter(std::string_view hunter) {
     for (int g = -1; g < int(std::size(kGloves)); ++g) out.push_back({in_hand(g), "hands-" + id + "-" + (g < 0 ? "own" : kGloves[g].id) + ".webp", kInHandSize.x, kInHandSize.y});
     return out;
 }
+std::vector<PictureFile> pictures_of_level(int level) { return {{level_large(level).picture, "level-" + std::to_string(level) + ".webp", 800, 800}}; }
 std::vector<PictureFile> pictures_of_map(MapId map) {
     std::vector<PictureFile> out;
     for (int f : forms_of(map)) out.push_back({form_picture(f), "form-" + std::string(form_table()[size_t(f)].id) + ".png", 1, 1});
@@ -360,9 +361,15 @@ static Cutout one_of(PictureId picture, int i, int across, int down) {
     return {picture, {at.x, at.y, at.x + one.x, at.y + one.y}, 1};
 }
 Cutout level_badge(int level) { return one_of(kLevelBadges, level - 1, 8, 5); }
+Cutout level_large(int level) { return PictureId(kLargeLevels + level % 2); }
 Cutout mastery_badge(int level) { return one_of(kWeaponBadges, level - 1, 5, 4); }
 Cutout earned_badge(Badge badge) { return one_of(kEarnedBadges, int(badge), 4, 3); }
 Cutout year_badge(int, int times) { return one_of(kYearBadges, times - 1, 5, 1); }  // 2027 is the only one so far.
+Cutout light_shafts() { return {kLight, {0, 0, 1, 0.8f}, 1}; }  // As in art/badges/light.py.
+Cutout light_streak() { return {kLight, {0, 0.8f, 1, 0.9f}, 8}; }
+Cutout light_speck() { return {kLight, {0, 0.9f, 0.125f, 1}, 1}; }
+Cutout seat_steel() { return one_of(kLevelSeat, 0, 2, 1); }
+Cutout seat_collar() { return one_of(kLevelSeat, 1, 2, 1); }
 Cutout weapon_look(int weapon, int finish) {
     const float2 size = size_of(weapon_picture(weapon)), room = kSkinCell - 2 * kSkinEdge;
     const float k = min(room.x / size.x, room.y / size.y);

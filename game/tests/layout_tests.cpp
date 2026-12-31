@@ -93,12 +93,13 @@ struct Box {
 };
 
 // Every box and picture somebody can see the edges of. Shade that fades out and what covers the whole screen have none.
-std::vector<Box> boxes_of(const std::vector<UiShape>& shapes, float2 pixels, float point) {
+std::vector<Box> boxes_of(const std::vector<UiShape>& shapes, const LayoutNotes& notes, float2 pixels, float point) {
     std::vector<Box> all;
     std::vector<float4> fades;
     for (size_t i = 0; i < shapes.size(); ++i) {
         const UiShape& s = shapes[i];
         if (s.kind != PH_UI_BOX && s.kind != PH_UI_PICTURE) continue;
+        if (std::any_of(notes.flying.begin(), notes.flying.end(), [&](const auto& f) { return i >= f.first && i < f.second; })) continue;
         const float cosine = std::fabs(s.turn.x), sine = std::fabs(s.turn.y), w = s.rect.z * cosine + s.rect.w * sine, h = s.rect.z * sine + s.rect.w * cosine;
         const float4 at = common({s.rect.x - w, s.rect.y - h, s.rect.x + w, s.rect.y + h}, s.clip);
         if (!any(at) || wide(at) * tall(at) > 0.5f * pixels.x * pixels.y || wide(at) > pixels.x - 2) continue;
@@ -126,7 +127,7 @@ std::vector<Fault> faults_in(const Painter& painter, const LayoutNotes& notes, c
     const float2 pixels = painter.pixels();
     const float point = min(pixels.x / theme::kWidth, pixels.y / theme::kHeight), slack = kSlack * point;
     const float2 origin = (pixels - float2(theme::kWidth, theme::kHeight) * point) * 0.5f;
-    const std::vector<Box> boxes = boxes_of(painter.shapes(), pixels, point);
+    const std::vector<Box> boxes = boxes_of(painter.shapes(), notes, pixels, point);
     const auto say = [&](const LayoutNotes::Words& w, const std::string& what, const float4& at) {
         char where[64];
         std::snprintf(where, sizeof where, " at %.0f, %.0f", double((at.x - origin.x) / point), double((at.y - origin.y) / point));
@@ -245,6 +246,8 @@ std::vector<Kind> everything() {
     std::vector<Kind> all;
     for (const std::string& scene : SampleMatch::scenes())
         all.push_back({scene, "", nullptr});
+    for (Kind& k : all)                            // Light and sparks fly over the words while the badge locks.
+        if (k.scene == "hunter-weapon-level") k.then = [](Game& g) { g.run(1); };
     const auto add = [&](const char* scene, std::string more, std::function<void(Game&)> then) { all.push_back({scene, " with " + more, std::move(then)}); };
     const auto told = [&](const char* scene, std::string more, std::function<void(MenuState&, HudState&)> change) { add(scene, std::move(more), [change](Game& g) { g.change = change; }); };
 
