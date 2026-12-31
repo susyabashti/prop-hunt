@@ -35,16 +35,18 @@ struct GpuFilmCorner {
     uint colour;       // 0xAABBGGRR, as it is seen.
 };
 
-PH_FN float film_part(float v) { return v - floor(v); }
-PH_FN float film_hash(float x, float y) {
-    x = film_part(x * 0.1031f), y = film_part(y * 0.1030f);
-    const float d = x * (y + 33.33f) + y * (x + 33.33f);
-    x += d, y += d;
-    return film_part((x + y) * x * 61.7f);
+// A number from 0 to 1 for each whole x and y. In whole numbers, because graphics chips round fractions as they
+// like: then two neighbours do not agree about the corner they share, and the ink gets hard edges.
+PH_FN float film_hash(int32_t x, int32_t y) {
+    uint32_t h = uint32_t(x) * 0x8da6b343u ^ uint32_t(y) * 0xd8163841u;
+    h = (h ^ (h >> 15)) * 0x2c1b3c6du;
+    h = (h ^ (h >> 12)) * 0x297a2d39u;
+    return float((h ^ (h >> 15)) >> 8) * (1.f / 16777216);
 }
 PH_FN float film_noise_once(float x, float y) {
-    const float i = floor(x), j = floor(y);
-    float u = x - i, v = y - j;
+    const float left = floor(x), top = floor(y);
+    const int32_t i = int32_t(left), j = int32_t(top);
+    float u = x - left, v = y - top;
     u = u * u * (3 - 2 * u), v = v * v * (3 - 2 * v);
     return mix(mix(film_hash(i, j), film_hash(i + 1, j), u), mix(film_hash(i, j + 1), film_hash(i + 1, j + 1), u), v);
 }
@@ -85,7 +87,7 @@ PH_FN float2 film_logo_place(float2 water) { return float2((water.x * 110 + 1024
 template <class Pictures> PH_FN float4 film_colour(PH_IN GpuOpening& f, PH_THREAD const Pictures& look, float2 s, float pixel) {
     const float3 ivory = float3(255, 245, 225) / 255, red_ink = float3(216, 54, 32) / 255, black = float3(21, 20, 17) / 255;
     const float time = f.world.x, x = s.x - 720, y = 450 - s.y;
-    const float grain = (film_hash(floor(s.x * 1.5f), floor(s.y * 1.5f)) - 0.5f) * 0.035f + (film_noise(s.x * 0.05f, s.y * 0.9f) - 0.5f) * 0.035f;
+    const float grain = (film_hash(int32_t(floor(s.x * 1.5f)), int32_t(floor(s.y * 1.5f))) - 0.5f) * 0.035f + (film_noise(s.x * 0.05f, s.y * 0.9f) - 0.5f) * 0.035f;
     const float level = cos(f.eye.w), tilt = sin(f.eye.w);
     const float up = y * level - PH_FILM_FOCAL * tilt, ahead = PH_FILM_FOCAL * level + y * tilt;  // Of the direction to look in.
     const float2 w = film_water(f, s, tilt, level), wx = film_water(f, s + float2(pixel, 0), tilt, level), wy = film_water(f, s + float2(0, pixel), tilt, level);
@@ -94,7 +96,7 @@ template <class Pictures> PH_FN float4 film_colour(PH_IN GpuOpening& f, PH_THREA
         dark = film_hills(f, look, PH_FILM_FOCAL * x / ahead, PH_FILM_FOCAL * up / ahead);
     } else {
         const float low = PH_FILM_FOCAL * -up / max(ahead, 1.f);
-        const float across = length(wx - w), down = length(wy - w);  // How much water a pixel shows.
+        const float down = length(wy - w);  // How much water a pixel shows from top to bottom.
         if (ahead > 0) {                                             // The hills, upside down.
             const float wave = film_noise(w.x * 1.2f, w.y * 2 + time * 0.7f) - 0.5f;
             const float hx = PH_FILM_FOCAL * x / ahead + wave * 28 * min(1.f, low / 90), hy = low + wave * 16 * min(1.f, low / 60);
@@ -104,7 +106,7 @@ template <class Pictures> PH_FN float4 film_colour(PH_IN GpuOpening& f, PH_THREA
         const float steep = smoothstep(0.1f, 0.8f, f.eye.w), calm = 1 / (1 + down * down * 30);
         const float line = film_noise(w.x * 0.35f + time * 0.10f, w.y * 2.6f + time * 0.05f), fine = film_noise(w.x * 0.35f * 3.7f - time * 0.2f, w.y * 2.6f * 3.7f + 4);
         dark = 1 - (1 - dark) * (1 - smoothstep(0.56f, 0.80f, line) * 0.24f * calm) * (1 - smoothstep(0.60f, 0.78f, fine) * 0.17f * calm) *
-                       (1 - smoothstep(0.42f, 0.75f, film_noise(w.x * 0.10f + 20, w.y * 0.32f + 20)) * 0.20f * steep);
+                       (1 - smoothstep(0.42f, 0.75f, film_noise(w.x * 0.10f + 3, w.y * 0.32f + 31)) * 0.20f * steep);
         dark = mix(dark, dark * 0.4f, exp(-low * low * 0.01f) * (1 - steep));
         for (int i = 0; i < PH_FILM_RINGS; ++i) {
             const float4 ring = f.rings[i];
