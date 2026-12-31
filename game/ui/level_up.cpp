@@ -21,8 +21,8 @@ constexpr float kLoose = 0.50f, kGone = 0.62f, kSeated = 0.80f, kTurns = 0.92f, 
 constexpr float kTurn = 38;                        // Degrees, to loosen the old badge and to lock the new one.
 
 // After a match: to the middle, the change, a long look at it, and back.
-constexpr float kComes = 0.30f, kStays = 4.40f, kReturns = 0.40f;
-constexpr float kHits[] = {0, 0.441f, 0.662f, 0.882f};  // Of the music, after the badge has locked. The last is the big one.
+constexpr float kComes = 0.30f, kStays = 4.65f, kReturns = 0.40f;
+constexpr float kHits[] = {0, 0.90f, 1.20f, 1.50f};  // Of the music, after the badge has locked. The last is the big one.
 const float2 kStage{720, 380};
 constexpr float kLarge = 456, kSeat = 1.31f;       // How large the badge is there, and its seat beside it.
 constexpr float kBars = 64;                        // As above and below a film.
@@ -30,7 +30,7 @@ constexpr float kBars = 64;                        // As above and below a film.
 // The sign in a match goes through the change faster.
 constexpr float kSignWaits = 0.55f;                 // The catch itself has to be seen and heard first.
 constexpr float kSignFast = 1.9f, kSignOpens = 0.14f, kSignStays = 3.6f, kSignCloses = 0.3f, kSignSeen = 1.4f;
-constexpr float kSignHits[] = {0, 0.11f, 0.22f};    // Three quick notes.
+constexpr float kSignHits[] = {0, 0.11f, 0.22f, 0.33f};
 
 float ease_in(float t) { return t * t * t; }
 float between(float from, float to, float age) { return saturate((age - from) / (to - from)); }
@@ -204,6 +204,7 @@ void Interface::rise(Rect home) {
     changing_badge(level_large(reached - 1), level_large(reached), at, mix(home.w, kLarge, away), changed, there);
     if (!ui_.calm && locked > 0) glint(p, level_large(reached), around(at, mix(home.w, kLarge, away), mix(home.w, kLarge, away)), (locked - 0.34f) / 0.9f);
     p.pop();
+    if (!ui_.calm) throw_sparks(p, at, kLarge * 0.5f, 1900, 130, 171, 4, 1.4f, big);  // Once more with the last hit.
     if (!ui_.calm)                                 // The streak across the lens, when it locks and with the big hit.
         for (const float hit : {locked, big})
             if (hit >= 0 && hit < 1.6f) {
