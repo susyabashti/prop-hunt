@@ -21,6 +21,8 @@ public:
     // in between.
     using OnFrame = std::function<void(const CameraPose& camera, float seconds, const char* picture)>;
     void play(Scene& scene, const OnFrame& on_frame);
+    // For a film of one scene: play() then only shows the one with this name, and names 60 frames for each second.
+    std::string film;
     // The most expensive moments: standing in the smoke of a bang, and two seconds that are busier than a match should
     // ever be. `picture` names the scene in its last frame.
     void play_busiest(Scene& scene, const OnFrame& on_frame);

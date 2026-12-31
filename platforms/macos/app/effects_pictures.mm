@@ -63,6 +63,7 @@ bool run_effects(const std::vector<std::string>& args, int& code) {
     if (pictures) {
         int saved = 0;
         const std::string folder = option(args, "--effects-pictures", ".");
+        stage->film = option(args, "--film", "");
         stage->play(scene, [&](const CameraPose& camera, float seconds, const char* picture) {
             @autoreleasepool {
                 renderer->draw(scene, camera, seconds, target, nil, nullptr);

@@ -90,6 +90,8 @@ void EffectsStage::show(Scene& scene, int slot, int form, float3 at, float rise)
 }
 
 void EffectsStage::run(Scene& scene, const Act& act, const OnFrame& on_frame) {
+    if (!film.empty() && film != act.name) return;
+    int frames = 0;
     effects_.clear();
     for (Thing& t : things_) t = {};
     before_ = now_ = 0;
@@ -106,8 +108,10 @@ void EffectsStage::run(Scene& scene, const Act& act, const OnFrame& on_frame) {
             return at = hit.point, normal = hit.normal, true;
         }, [&](float3 from, float3 direction, float length, float3& normal) { return solids_->light(from, direction, length, normal); });
         char name[64];
-        const bool keep = now_ >= act.pictures[next];
+        bool keep = now_ >= act.pictures[next];
         if (keep) snprintf(name, sizeof name, "%s-%zu", act.name, ++next);
+        // The first part is only for the light to settle.
+        if (!film.empty() && (keep = ++frames % 2 == 0 && now_ > 0.4f)) snprintf(name, sizeof name, "%s-%04d", act.name, frames / 2);
         on_frame(act.camera, clock_, keep ? name : nullptr);
     }
     props_.show(scene, 0, -1, {});
