@@ -140,6 +140,27 @@ void practice(Team side) {
             float jump = 0, sunk = 0;
             for (int i = 0; i < 120; ++i) jump = max(jump, abs(step(0, 0))), sunk = max(sunk, held_at - p.session->camera().pitch);
             CHECK(jump < radians(0.25f) && sunk < radians(1.5f), "after letting go the view jumped by %.2f degrees and sank by %.2f", double(degrees(jump)), double(degrees(sunk)));
+            // A catch counts for the weapon it was made with, at once. One Prop is held in front of the Hunter for it.
+            const int rifle = truth.loadout.weapon[0], number = p.session->my_number();
+            int other = 0;
+            while (p.match().players()[size_t(other)].actor.team != Team::kProps || !p.match().players()[size_t(other)].actor.alive) ++other;
+            const auto caught = [&] {
+                int all = 0;
+                for (const uint8_t n : hud.caught) all += n;
+                return all;
+            };
+            CHECK(caught() == 0, "%d catches before the first", caught());
+            for (int i = 0; i < 360 && !caught(); ++i) {
+                Actor& held = p.match().players()[size_t(other)].actor;
+                const auto& c = p.session->camera();
+                held.health = min(held.health, 1);
+                held.motion.position = truth.motion.position + float3(-ph::sin(c.yaw), 0, -ph::cos(c.yaw)) * 2.f;
+                p.in.turn = {0, clamp(-0.3f - c.pitch, -0.1f, 0.1f)};
+                p.in.held = i > 60 ? kFire : 0;
+                p.frame();
+            }
+            p.in.held = 0;
+            CHECK(caught() == 1 && hud.caught[size_t(rifle)] == 1 && p.match().players()[size_t(number)].score.pops == 1, "%d catches, %d with the rifle", caught(), hud.caught[size_t(rifle)]);
             p.in.next_weapon = 1;
             p.frame(5);
             CHECK(hud.hunter.held == 1, "slot %d in hand", hud.hunter.held);
@@ -148,6 +169,7 @@ void practice(Team side) {
         CHECK(hud.round_end.winner != Team::kNone && !hud.round_end.last_prop.empty() && hud.round_end.last_form >= 0, "the result is empty");
         const Team was = hud.team;
         CHECK(p.wait(20, [&] { return hud.round == 2 && hud.team != Team::kNone && hud.team != was; }), "the teams did not swap");
+        CHECK(std::count(hud.caught.begin(), hud.caught.end(), 0) == std::ssize(hud.caught), "the catches of the last round still count");
         CHECK(hud.my_wins + hud.their_wins == 1, "the score is %d to %d", hud.my_wins, hud.their_wins);
         CHECK(p.session->client()->health().jumps == 0, "the clock jumped");
     }

@@ -28,6 +28,9 @@
 
 namespace ph {
 
+bool hides(std::string_view skill);                // Hiding is one of the skills that have levels. The others are the weapons.
+std::string skill_name(std::string_view skill);
+
 enum class Screen : uint8_t { kMain, kPlay, kLobby, kLoadout, kHunters, kSettings, kPause, kMatch, kRewards, kBarrel, kYear, kCount };
 enum class RewardsPage : uint8_t { kLevel, kWall, kMastery, kCount };
 constexpr size_t kCodeLetters = 24;               // In an invite code for the same network, without its dashes.
@@ -69,6 +72,7 @@ public:
     bool dialog_open() const { return dialog_ != Dialog::kNone; }
     void close_dialog() { open(Dialog::kNone); }
     void show_pay(bool finished);                 // From the scores of a match to what it paid. `finished` skips the counting.
+    void show_rise(float age);                    // There, so many seconds into the first new level that the match brought.
     void show_barrel(int popped, int keep = -1);  // On its screen: so many of the three are open, and one may be kept already.
     void show_stranger(bool met);                 // On the same screen: the barrel with a new Hunter in it, or them.
     void show_rewards(RewardsPage page);
@@ -99,13 +103,15 @@ public:
     bool keeps(const InputEvent& e) const;
     // The key for talking to your team is down, in a match or its lobby.
     bool talks() const { return talks_ && (in_match_ || in_lobby_); }
+    // The levels whose badges are about to be shown large, or 0. See pictures_of_level.
+    std::array<int, 2> large_levels() const;
     void notify(std::string message);             // A short message at the bottom of the screen.
     void set_pad_brand(PadBrand brand) { ui_.brand = brand; }
     // Takes this state as it is, without moving to the screen that would normally follow it, and
     // finishes every movement that has started. For going straight to one screen.
     void settle(const MenuState& menu, const HudState& hud) {
         in_match_ = hud.in_match, in_lobby_ = menu.in_lobby, stage_ = hud.stage, results_ = up(hud);
-        age_ = dialog_age_ = 10, leaving_ = screen_, closing_ = Dialog::kNone, pay_ = false;
+        age_ = dialog_age_ = 10, leaving_ = screen_, closing_ = Dialog::kNone, pay_ = false, rise_age_ = -1, signs_ = {};
     }
     void hold_scores(bool on) { scores_ = on; }
 
@@ -244,6 +250,13 @@ private:
     std::string words_about(const Item& item) const;
     std::string words_for_pay() const;            // In read_aloud.cpp, like the next one.
     std::string words_for_rewards() const;
+
+    // --- level_up.cpp ---
+    static constexpr float kPayCounting = 1.3f;   // Seconds that the XP take to run into the bar, for each level that they reach.
+    void changing_badge(const Cutout& old, const Cutout& next, float2 at, float size, float age, float seat);
+    void rise(Rect home);
+    void watch_weapon_levels(const HudState& hud);
+    void weapon_sign(float y);
 
     // --- badges.cpp ---
     void badge_picture(const Cutout& badge, Rect r, float opacity = 1);
@@ -412,8 +425,21 @@ private:
         float age = 1;                            // Seconds since it began to show that.
     };
     bool pay_ = false;                            // After a match: what it paid, instead of the scores.
-    float pay_age_ = 0, pay_level_age_ = 10;
+    float pay_age_ = 0;                           // Of the counting in this level.
+    float rise_age_ = -1;                         // Of that. Below 0 when there is none.
     int pay_level_ = 0;                           // The one the bar has come to.
+    int pay_step_ = -1;                           // How many notes of the counting were heard. -1 before it has begun.
+    struct Sign {                                 // A weapon has reached a level, or hiding has.
+        std::string skill;
+        int from, to;
+    };
+    struct Signs {
+        std::vector<Sign> next;                   // The first is on show, when `age` is not below 0.
+        float age = -1, rest = 0;                 // Seconds on show, and until it may come.
+        int round = -1;
+        std::unordered_map<std::string, int> before;  // XP of each weapon when the round began.
+        std::unordered_map<std::string, int> told;    // Levels the player knows about.
+    } signs_;
     RewardsPage rewards_page_ = RewardsPage::kLevel;
     struct Track {                                // The row of levels.
         bool open = false;
@@ -505,6 +531,7 @@ private:
 
 // Shared by the menus and the match.
 std::string clock_text(float seconds);            // 2:41
+float scatter(uint32_t a, uint32_t b);            // Always the same for the same two numbers, from 0 to 1.
 std::string grouped(int n);                       // 12,650
 
 }  // namespace ph

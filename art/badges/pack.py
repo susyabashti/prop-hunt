@@ -2,6 +2,7 @@
 
     python run.py levels 640 96 out 1 2 3 ...     # Draws badges, see README.md.
     python pack.py out                            # Writes the sheets below, and barrel.webp, to content/ui/pictures.
+                                                  # Levels drawn 800 wide or more also get a file each, for the reveal.
 
 Only the sheets whose pictures are all in that folder are written. How many there are in a row, and in which order, is also in
 game/ui/catalogue.cpp.
@@ -14,6 +15,7 @@ from PIL import Image
 HERE = Path(__file__).parent
 TO = HERE.parents[1] / "content/ui/pictures"
 BARREL = 720
+LARGE = 800
 EARNED = "quick-draw posse bullseye close-shave old-school last-second bounty ghost last-standing nerves close-call fox".split()  # As in game/sim/honours.h.
 SHEETS = {  # The pictures of each, in rows of so many, so many pixels wide.
     "level-badges": ([f"levels-{n}" for n in range(1, 41)], 8, 320),
@@ -37,6 +39,27 @@ def sheet(name: str, folder: Path) -> None:
     print(name, whole.size)
 
 
+def large(folder: Path) -> None:
+    """The badges of the levels again, each in a file of its own: a new one fills half the screen when it is reached."""
+    for f in folder.glob("levels-*.png"):
+        picture = Image.open(f).convert("RGBA")
+        if picture.width < LARGE:
+            continue                               # Drawn for the sheet.
+        picture.resize((LARGE, LARGE), Image.LANCZOS).save(TO / f"level-{f.stem.split('-')[1]}.webp", quality=86, method=6)
+
+
+def seat(folder: Path) -> None:
+    """What a new level's badge is locked into, and beside it the collar that turns."""
+    files = [folder / f"seat-{part}.png" for part in ("seat", "collar")]
+    if not all(f.exists() for f in files):
+        return
+    whole = Image.new("RGBA", (1800, 900))
+    for i, f in enumerate(files):
+        whole.paste(Image.open(f).convert("RGBA").resize((900, 900), Image.LANCZOS), (i * 900, 0))
+    whole.save(TO / "level-seat.webp", quality=90, method=6)
+    print("level-seat", whole.size)
+
+
 def barrel() -> None:
     picture = Image.open(HERE / "barrel.png").convert("RGBA").resize((BARREL, BARREL), Image.LANCZOS)
     picture.save(TO / "barrel.webp", quality=90, method=6)
@@ -47,4 +70,6 @@ if __name__ == "__main__":
     for folder in sys.argv[1:]:
         for name in SHEETS:
             sheet(name, Path(folder))
+        large(Path(folder))
+        seat(Path(folder))
     barrel()

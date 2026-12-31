@@ -14,7 +14,6 @@ using namespace theme;
 
 namespace {
 
-constexpr float kCounting = 1.9f;                 // Seconds that the XP of a match take to run into the bar.
 constexpr float kPopping = 0.32f;                 // And a prize to land.
 constexpr Rect kTrackAt{0, 384, kWidth, 372};       // The levels, side by side. It runs from one edge of the screen to the other.
 constexpr float kStepWide = 166, kStepApart = 176, kTrackEnd = 80;
@@ -36,14 +35,13 @@ Cutout look_of(const Item& item, std::string_view hunter) {
     return weapon < 0 ? Cutout() : weapon_look(weapon, find_finish(item.look));
 }
 
-// Always the same for the same two numbers, from 0 to 1.
+}  // namespace
+
 float scatter(uint32_t a, uint32_t b) {
     uint32_t h = a * 0x9E3779B1u ^ (b + 1) * 0x85EBCA77u;
     h ^= h >> 15, h *= 0x2C1B3C6Du, h ^= h >> 12, h *= 0x297A2D39u, h ^= h >> 15;
     return float(h >> 8) / float(1 << 24);
 }
-
-}  // namespace
 
 std::string grouped(int n) {
     std::string digits = std::to_string(std::abs(n));
@@ -139,7 +137,8 @@ void Interface::level_card() {
 void Interface::show_pay(bool finished) {
     pay_ = true;
     pay_age_ = finished ? 10 : 0;
-    pay_level_ = 0;
+    pay_level_ = 0, pay_step_ = -1;
+    rise_age_ = -1;
     ui_.forget_focus();
 }
 
@@ -173,28 +172,30 @@ std::array<Interface::PayCard, 3> Interface::pay_cards() const {
 void Interface::match_pay(const HudState& hud) {
     Painter& p = ui_.paint;
     const MatchPay& pay = progress.match;
-    pay_age_ += ui_.seconds();
-    p.text(hud.won_match ? "You win!" : "Good game", 60, 40, outlined(62, hud.won_match ? kSun : kPaper));
+    if (rise_age_ < 0) pay_age_ += ui_.seconds();
 
-    // The XP run into the bar, through every level that the match brought.
-    const float t = ui_.calm ? 1.f : saturate(pay_age_ / kCounting), done = 1 - (1 - t) * (1 - t) * (1 - t);
-    const int counted = int(std::lround(float(pay.total) * done));
-    int level = pay.level_before, xp = pay.xp_before + counted;
-    while (level < kTopLevel && xp >= xp_to_next(level)) xp -= xp_to_next(level++);
-    if (level != pay_level_) {
-        if (pay_level_ && level > pay_level_) ui_.cue(Cue::kLevel), pay_level_age_ = 0;
-        pay_level_ = level;
+    // The XP run into the bar, faster and faster up to the end of a level. There they stop, until the badge has been changed
+    // for the next one. The last of them come to rest.
+    if (!pay_level_) pay_level_ = pay_age_ < 10 || pay.reached.empty() ? pay.level_before : pay.reached.back();
+    int begins = -pay.xp_before;                   // How many had been counted when this level began.
+    for (int l = pay.level_before; l < pay_level_; ++l) begins += xp_to_next(l);
+    const bool more = pay_level_ < kTopLevel && pay.total >= begins + xp_to_next(pay_level_);
+    const int from = max(begins, 0), to = more ? begins + xp_to_next(pay_level_) : pay.total;
+    const float t = ui_.calm ? 1.f : saturate(pay_age_ / kPayCounting), done = more ? t * t * (2 - t) : 1 - (1 - t) * (1 - t) * (1 - t);
+    const int counted = from + int(std::lround(float(to - from) * done));
+    // Heard as notes that climb, all the way up when they reach a level.
+    if (const int step = int(done * (more ? 12.f : 8.f)); step != pay_step_) {
+        if (step > pay_step_ && pay_step_ >= 0 && to > from && !ui_.calm) ui_.cue(Cue(int(Cue::kXp) + step - 1));
+        pay_step_ = step;
     }
-    pay_level_age_ += ui_.seconds();
-    TextStyle large = display(58, kPaper).at(Align::kCentre);
-    large.outline = 1, large.drop = 5, large.shadow = {8, 20, kInk.with(0.5f)};
-    p.text("+" + grouped(counted) + " XP", 720, 134, large);
-    const float land = ui_.calm ? 1 : mix(0.86f, 1.f, spring_out(pay_level_age_ / kPopping));
-    p.push_turn({295, 296}, 0, land);
-    level_picture(level, {200, 201, 190, 190});
-    p.pop();
-    xp_bar({420, 281, 640, 30}, level >= kTopLevel ? 1 : float(xp) / float(xp_to_next(level)), 4, kInk.with(0.7f));
-    if (level < kTopLevel) level_picture(level + 1, {1090, 221, 150, 150}, 0.75f);
+    if (more && t >= 1 && rise_age_ < 0 && !ui_.asleep) rise_age_ = 0;
+    const bool rises = rise_age_ >= 0, awake = !ui_.asleep;
+    if (rises) ui_.asleep = true;                  // All of the page. What lies over it is not.
+    constexpr Rect kBadgeAt{184, 142, 232, 232};
+    if (!rises) badge_picture(pay.reached.empty() ? level_badge(pay_level_) : level_large(pay_level_), kBadgeAt);
+    p.text("Level " + std::to_string(pay_level_), 446, 196, Ui::title(50));
+    p.text("+" + grouped(counted) + " XP", 1256, 204, Ui::title(38).in(kSun).at(Align::kRight));
+    xp_bar({446, 272, 810, 30}, pay_level_ >= kTopLevel ? 1 : float(counted - begins) / float(xp_to_next(pay_level_)), 4, kInk.with(0.7f));
 
     // Where they came from.
     float x = 184;
@@ -223,7 +224,13 @@ void Interface::match_pay(const HudState& hud) {
         }
     }
 
-    news_cards(640);
+    // What is new comes once the last badge is in its place, and gives nothing away before.
+    const float shown = ui_.glide(Ui::id("news"), rises || more || t < 1 ? 0 : 1, 0.3f, 0.01f);
+    if (shown > 0.004f) {
+        p.push_opacity(shown);
+        news_cards(640);
+        p.pop();
+    }
 
     // Again, or first what waits: the badge of the year, or else a barrel.
     int want = 0;
@@ -242,6 +249,9 @@ void Interface::match_pay(const HudState& hud) {
     ui_.name(again, me ? "You want to play again. Waiting for the others" : "Play again", wanted);
     if (top) year_button({728, 784, 340, 76});
     else if (barrel) barrel_button({728, 784, 340, 76});
+    if (!rises) return;
+    ui_.asleep = !awake;
+    rise(kBadgeAt);
 }
 
 // --- Levels ---

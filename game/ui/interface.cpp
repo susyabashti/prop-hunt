@@ -193,7 +193,7 @@ void Interface::update(float seconds, float2 pixels, const MenuState& menu, cons
     in_lobby_ = menu.in_lobby;
     if (up(hud) && !results_ && in_match_) show(Screen::kMatch);  // The result replaces whatever is open.
     if (up(hud) != results_) {
-        pay_ = false;
+        pay_ = false, rise_age_ = -1;
         if (results_ && in_match_ && (screen_ == Screen::kBarrel || screen_ == Screen::kYear || screen_ == Screen::kRewards)) show(Screen::kMatch);  // The next one begins.
     }
     stage_ = hud.stage;

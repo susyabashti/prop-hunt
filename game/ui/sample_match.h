@@ -33,6 +33,7 @@ private:
     void tick_hunter(float seconds, const ControlState& c);
     void tick_prop(float seconds, const ControlState& c);
     void pop_someone();
+    void catch_someone();
     void take_weapons(const Profile& profile);
     HudPlayer* find(std::string_view name);
     void count_props();
@@ -44,6 +45,7 @@ private:
     HudState hud_;
     Profile profile_;
     bool held_ = false;
+    float your_catch_ = -1;               // Seconds until you catch somebody yourself, in the scene for it.
     float next_event_ = 0, next_shot_ = 0, clock_ = 0;
     int shots_ = 0, ready_steps_ = 0;
     uint32_t dice_ = 0x9e3779b9;

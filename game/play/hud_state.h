@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "net/outfit.h"
 #include "sim/honours.h"
 #include "sim/match_words.h"
 
@@ -151,6 +152,7 @@ struct HudState {
     HudHunter hunter;                // Read when team is kHunters.
     HudProp prop;                    // Read when team is kProps.
     HudPopped popped;                // Read when team is kProps and alive is false.
+    std::array<uint8_t, kMostWeapons> caught = {};  // Props you caught in this round with each weapon.
     std::vector<HudFeedRow> feed;    // Newest first.
     std::vector<HudPlayer> players;  // Everyone, your team first.
     std::vector<HudSound> sounds;
