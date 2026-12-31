@@ -171,7 +171,7 @@ struct SmokeStart {
     float2 place [[color(1)]];
     float4 scene [[color(2)]];  // How deep it is, and its closest part. Then what smoke_fragment adds up.
 };
-fragment SmokeStart smoke_start_fragment(WholeVertex in [[stage_in]], constant SmokeArea& area [[buffer(5)]], depth2d<float> depth [[texture(7)]]) {
+fragment SmokeStart smoke_start_fragment(WholeVertex in [[stage_in]], constant GpuFrame& f [[buffer(2)]], constant SmokeArea& area [[buffer(5)]], depth2d<float> depth [[texture(7)]]) {
     constexpr sampler nearest(filter::nearest, address::clamp_to_edge);
     const float2 at = in.position.xy / area.points, beside = 0.75f / area.points;
     const float middle = depth.sample(nearest, at);
@@ -181,7 +181,14 @@ fragment SmokeStart smoke_start_fragment(WholeVertex in [[stage_in]], constant S
     const float farthest = min(min(low.x, low.y), min(low.z, low.w)), closest = max(max(high.x, high.y), max(high.z, high.w));
     // On a floor or a wall these numbers change evenly, however steeply it is seen. There the middle is exact.
     const bool even = abs(dot(a + b + c + d, float4(1.f / 16)) - middle) < 0.01f * middle && closest - farthest < 0.3f * middle;
-    const float surface = even ? middle : farthest;
+    float surface = even ? middle : farthest;
+    // The bottom of a groove, such as between the boards of a barrel, counts as level with its two sides. Otherwise the
+    // smoke would go on inside, and show as a bright line.
+    const float2 apart = 1.75f / area.points;
+    const float left = depth.sample(nearest, at - float2(apart.x, 0)), right = depth.sample(nearest, at + float2(apart.x, 0));
+    const float over = depth.sample(nearest, at - float2(0, apart.y)), under = depth.sample(nearest, at + float2(0, apart.y));
+    const float sides = max(min(left, right), min(over, under));
+    if (sides > surface && f.camera_near.w * (sides - surface) < 1.2f * sides * surface) surface = sides;  // Up to 1.2 m deep.
     return {half4(0), float2(in_front_of(surface)), float4(surface, even ? middle : closest, 0, in_front_of(surface))};
 }
 
@@ -313,8 +320,8 @@ vertex CloudVertex cloud_vertex(uint vid [[vertex_id]], uint iid [[instance_id]]
     away /= max(luminance(light), 1e-5f);
     out.flash_at = middle + unit_or(way, float3(0, 1, 0)) * away;
     out.flash = light * ((1 + 2 * away * away) / M_PI_F);  // See see_cloud.
-    float4 rows[12];
-    for (int z = 0; z < kSunPlaces.z; ++z)
+    float4 rows[12] = {};
+    for (int z = 0; z < kSunPlaces.z && vid < 2; ++z)  // Only the first corner of each of the two triangles counts.
         for (int y = 0; y < kSunPlaces.y; ++y)
             for (int x = 0; x < kSunPlaces.x; ++x) rows[z * 3 + y][x] = sun_around(int3(x, y, z), front, c, air, shadow, f);
     out.sun0 = rows[0], out.sun1 = rows[1], out.sun2 = rows[2], out.sun3 = rows[3], out.sun4 = rows[4], out.sun5 = rows[5];
@@ -344,8 +351,11 @@ fragment SmokeOut cloud_fragment(CloudVertex in [[stage_in]], half4 before [[col
     l.shade_from = sun_at(in, start_in + way_in * from);
     l.shade_middle = sun_at(in, start_in + way_in * (0.5f * (from + end)));
     l.shade_to = sun_at(in, start_in + way_in * end);
-    // Neighbouring points begin at different places, in an order that is even to the eye (Jimenez 2014).
-    const float start = fract(52.9829189f * fract(dot(in.position.xy, float2(0.06711056f, 0.00583715f))));
+    // Each point begins at another place than its neighbours, the same four over and over. smoke_over_fragment takes the
+    // average of four, so nothing of that pattern shows.
+    constexpr float kStarts[4] = {0.125f, 0.625f, 0.875f, 0.375f};
+    const uint2 point = uint2(in.position.xy) & 1;
+    const float start = kStarts[point.y * 2 + point.x];
     const CloudSeen seen = see_cloud(c, air, light, noise, eye, way, from, to, start, l);
     if (seen.colour.w <= 0) return {before, place, scene};
     const float away = seen.away / slant;
@@ -375,8 +385,11 @@ struct OverOut {
 fragment OverOut smoke_over_fragment(WholeVertex in [[stage_in]], constant GpuFrame& f [[buffer(2)]], constant SmokeArea& area [[buffer(5)]],
                                      texture2d<half> smoke [[texture(9)]], texture2d<float> places [[texture(10)]]) {
     constexpr sampler smooth_sampler(filter::linear, address::clamp_to_edge);
-    const float2 at = min(in.position.xy * f.screen.zw * area.points, area.points - 0.5f) / float2(smoke.get_width(), smoke.get_height());
-    const half4 c = smoke.sample(smooth_sampler, at);
+    const float2 at = min(in.position.xy * f.screen.zw * area.points, area.points - 1) / float2(smoke.get_width(), smoke.get_height());
+    // Four looks exactly one point apart, see cloud_fragment.
+    const float2 half_point = 0.5f / float2(smoke.get_width(), smoke.get_height());
+    const half4 c = 0.25h * (smoke.sample(smooth_sampler, at - half_point) + smoke.sample(smooth_sampler, at + half_point) +
+                             smoke.sample(smooth_sampler, at + float2(half_point.x, -half_point.y)) + smoke.sample(smooth_sampler, at + float2(-half_point.x, half_point.y)));
     const bool hides_all = c.w >= half(area.solid);
     if (kSolid ? !hides_all : hides_all || all(c == 0)) discard_fragment();
     return {kSolid ? half4(c.xyz / max(c.w, 0.5h), 1) : c, places.sample(smooth_sampler, at).x};

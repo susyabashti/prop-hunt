@@ -139,7 +139,9 @@ PH_FN CloudSeen see_cloud(PH_IN GpuCloud& c, CloudGrid air, CloudGrid light, Clo
 
     float cell = c.low_cell.w, dense = c.cells_dense.w;
     // By the whole way through the cloud, or the outline of what stands inside would show.
-    float stride = max(cell * (0.60f + 0.55f * c.colour.w), (end - from) / 48.f);
+    float wear = c.colour.w, stride = max(cell * (0.60f + 0.90f * wear), (end - from) / 48.f);
+    // Smoke that is nearly gone is too thin to shade itself.
+    float shades = saturate((0.70f - wear) * 4.f);
     float towards = dot(way, l.to_sun);
     float ahead[4], share[4], thin[4];
     float bend = 0.45f, part = 1.f, deep = 1.f;
@@ -151,19 +153,21 @@ PH_FN CloudSeen see_cloud(PH_IN GpuCloud& c, CloudGrid air, CloudGrid light, Clo
     bool flash_matters = l.flash.x + l.flash.y + l.flash.z > 0.002f + 0.02f * (l.above.x + l.above.y + l.above.z);
     float left = 1.f, sum = 0.f, sum_away = 0.f;
     float3 colour = float3(0.f, 0.f, 0.f);
-    for (float t = from + stride * start; t < to; t += stride) {
+    for (float begins = from; begins < to; begins += stride) {
+        // The last part ends right at what stands there. Otherwise neighbouring points would differ by a whole part.
+        float part_long = min(stride, to - begins), t = begins + part_long * start;
         float3 at = eye + way * t, place = (at - low) * per_metre;
         float2 found = cloud_density(c, air, at, low, per_metre, noise);
         float density = found.x, fold = found.y;
         if (density <= 0.01f) {
-            if (fold < 0.f) t += stride;
+            if (fold < 0.f) begins += stride;
             continue;
         }
         // Smoke right in front of this place, billows and all, and then what the grid knows about the rest of the way.
-        float close = rough_density(c, air, at + l.to_sun * (cell * 1.1f), low, per_metre, noise) * 2.4f;
+        float close = shades > 0.f ? rough_density(c, air, at + l.to_sun * (cell * 1.1f), low, per_metre, noise) * 2.4f * shades : 0.f;
         float4 beyond = grid_at(light, (at + l.to_sun * (cell * 1.9f) - low) * per_metre);
         // The grid of light holds what gets through, 1 for all, in a form that keeps the dark parts apart.
-        float shade = close * cell * dense + (1.f / max(beyond.x, 0.02f) - 1.f) * 3.f * (1.f - 0.6f * c.colour.w);
+        float shade = close * cell * dense + (1.f / max(beyond.x, 0.02f) - 1.f) * 3.f * (1.f - 0.6f * wear);
         float sunny = 0.f;
         for (int k = 0; k < 4; ++k) sunny += share[k] * exp(-shade * thin[k]) * ahead[k];
         float sky = exp(-((1.f / max(beyond.y, 0.02f) - 1.f) * 3.f * 0.22f + density * cell * dense * 0.30f));
@@ -181,7 +185,7 @@ PH_FN CloudSeen see_cloud(PH_IN GpuCloud& c, CloudGrid air, CloudGrid light, Clo
             float hides_flash = grid_at(air, place + to_flash * (cell * 1.6f / sqrt(away2 + cell * cell)) * per_metre).w;
             lit = lit + l.flash * ((0.35f + 0.65f * exp(-hides_flash * hides_flash * dense * cell * 1.1f)) / (1.f + away2 * 2.f));
         }
-        float hides = (1.f - exp(-density * dense * stride)) * left;
+        float hides = (1.f - exp(-density * dense * part_long)) * left;
         colour = colour + lit * hides;
         sum += hides, sum_away += hides * t;
         left -= hides;

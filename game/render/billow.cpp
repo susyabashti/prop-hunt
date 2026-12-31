@@ -251,7 +251,7 @@ SpriteLayers arrange_sprites(const std::vector<GpuSprite>& sprites, const GpuFra
     const auto add_clouds = [&](float nearer_than) {
         // One look through a cloud costs about as much as this many puffs, and more once it is so thin that it never ends
         // inside.
-        for (; next < whole && wholes[next].place.away < nearer_than; ++next) add_smoke(wholes[next].sprite, wholes[next].place, wholes[next].part, 8 + 8 * wholes[next].sprite.look.y);
+        for (; next < whole && wholes[next].place.away < nearer_than; ++next) add_smoke(wholes[next].sprite, wholes[next].place, wholes[next].part, 12 + 20 * wholes[next].sprite.look.y);
     };
     for (int i = count - 1; i >= 0; --i) {
         const GpuSprite& s = all[size_t(i)];
