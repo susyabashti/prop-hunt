@@ -114,7 +114,7 @@ void Interface::finding() {
 
 void Interface::main_menu() {
     Painter& p = ui_.paint;
-    p.picture(kLogo, fit(kLogo, {41.5f, 31.5f, 529, 220}));  // The picture has room for its shadow, so the barrel starts at 56, 46.
+    if (!arriving()) p.picture(kLogo, fit(kLogo, kLogoRoom));
     const float extra = ui_.glide(Ui::id("finding"), menu_.finding ? 74 : 0, kPanelIn, kPanelOut);
     ui_.focus_first(menu_.finding ? Ui::id("cancel") : Ui::id("play"));
     if (menu_.finding) {

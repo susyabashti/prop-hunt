@@ -18,7 +18,7 @@ endif()
 set(shader_dir ${CMAKE_CURRENT_SOURCE_DIR}/metal/shaders)
 file(GLOB shader_headers CONFIGURE_DEPENDS ${shader_dir}/*.h)
 set(airs)
-foreach(name surface effects screen motion bake bend paint ui hunter)
+foreach(name surface effects screen motion bake bend paint ui hunter opening)
   set(air ${CMAKE_CURRENT_BINARY_DIR}/${name}.air)
   add_custom_command(
     OUTPUT ${air}
@@ -27,7 +27,7 @@ foreach(name surface effects screen motion bake bend paint ui hunter)
     DEPENDS ${shader_dir}/${name}.metal ${shader_headers} ${PROJECT_SOURCE_DIR}/game/render/gpu_types.h ${PROJECT_SOURCE_DIR}/game/render/ui_types.h
             ${PROJECT_SOURCE_DIR}/game/render/shading.h ${PROJECT_SOURCE_DIR}/game/render/sprites.h ${PROJECT_SOURCE_DIR}/game/render/grass.h ${PROJECT_SOURCE_DIR}/game/render/cloth.h ${PROJECT_SOURCE_DIR}/game/render/reach.h
             ${PROJECT_SOURCE_DIR}/game/render/paint.h ${PROJECT_SOURCE_DIR}/game/render/stage.h ${PROJECT_SOURCE_DIR}/game/render/display.h
-            ${PROJECT_SOURCE_DIR}/game/render/motion.h
+            ${PROJECT_SOURCE_DIR}/game/render/motion.h ${PROJECT_SOURCE_DIR}/game/render/opening.h
             ${PROJECT_SOURCE_DIR}/game/core/shader_compat.h
     VERBATIM)
   list(APPEND airs ${air})
@@ -86,7 +86,7 @@ add_custom_command(OUTPUT ${icon_files}
 set_source_files_properties(${icon_files} PROPERTIES MACOSX_PACKAGE_LOCATION Resources GENERATED TRUE)
 
 add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/chip_watch.mm app/effects_pictures.mm app/game_window.mm app/hunter_pictures.mm app/input.mm app/interface_host.mm app/match_pictures.mm app/match_world.mm app/menu_world.mm app/menus_check.mm app/hitch_check.mm app/memory_check.mm
-  app/offscreen.mm app/pad_rumble.mm app/settings_check.mm audio/microphone.mm audio/sound_output.mm metal/effects_renderer.mm metal/finish_painter.mm metal/hunter_renderer.mm metal/light_file.mm metal/motion.mm metal/pictures.mm metal/renderer.mm metal/scene_images.mm
+  app/offscreen.mm app/opening_view.mm app/pad_rumble.mm app/settings_check.mm audio/microphone.mm audio/sound_output.mm metal/effects_renderer.mm metal/finish_painter.mm metal/hunter_renderer.mm metal/light_file.mm metal/motion.mm metal/opening_film.mm metal/pictures.mm metal/renderer.mm metal/scene_images.mm
   metal/ui_renderer.mm metal/upscaling.mm ${metallib} ${UI_ATLAS} ${ui_pictures} ${form_pictures} ${icon_files})
 target_sources(FistfulOfProps PRIVATE ${hand_library})  # Empty where the chip can trace rays.
 target_sources(FistfulOfProps PRIVATE audio/system_voice.mm online/http_post.mm)
@@ -166,6 +166,10 @@ add_test(NAME mac_input COMMAND FistfulOfProps --input-test)
 # Clicks through the menus into a real match, moves about and leaves. Opens the window for about 15 seconds.
 add_test(NAME mac_play COMMAND FistfulOfProps --play-test)
 
+# Starts the game with the studio's film and waits for the menu, and once more with a key that skips the film.
+add_test(NAME mac_opening COMMAND FistfulOfProps --opening-test --opening first)
+add_test(NAME mac_opening_skipped COMMAND FistfulOfProps --opening-test skip --opening first)
+
 # Builds every shader as the app does when it starts, to see that they fit the code that draws with them.
 add_test(NAME mac_shaders COMMAND FistfulOfProps --shader-check)
 set_tests_properties(mac_shaders PROPERTIES SKIP_RETURN_CODE 77)
@@ -190,10 +194,10 @@ add_test(NAME mac_menus COMMAND FistfulOfProps --menus-check)
 # Goes from the menus into a match and back twice, and fails if the game takes more memory than its budget.
 add_test(NAME mac_memory COMMAND FistfulOfProps --memory-check)
 
-set_tests_properties(mac_input mac_play mac_light mac_plaza mac_settings mac_menus mac_memory PROPERTIES TIMEOUT 300)
-set_tests_properties(mac_input mac_play PROPERTIES RUN_SERIAL TRUE)  # They play in real time.
+set_tests_properties(mac_input mac_play mac_opening mac_opening_skipped mac_light mac_plaza mac_settings mac_menus mac_memory PROPERTIES TIMEOUT 300)
+set_tests_properties(mac_input mac_play mac_opening mac_opening_skipped PROPERTIES RUN_SERIAL TRUE)  # They play in real time.
 if(NOT can_draw)
-  set_tests_properties(mac_input mac_play mac_light mac_plaza mac_settings mac_menus mac_memory PROPERTIES DISABLED TRUE)  # ctest lists them as not run.
+  set_tests_properties(mac_input mac_play mac_opening mac_opening_skipped mac_light mac_plaza mac_settings mac_menus mac_memory PROPERTIES DISABLED TRUE)  # ctest lists them as not run.
 endif()
 
 # Opens the sound output for a moment, in silence, and checks its pace.

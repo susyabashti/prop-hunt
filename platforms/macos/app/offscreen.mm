@@ -24,6 +24,7 @@
 #include "metal/light_file.h"
 #include "metal/pictures.h"
 #import "metal/hunter_renderer.h"
+#import "metal/opening_film.h"
 #import "metal/renderer.h"
 #import "metal/ui_renderer.h"
 #include "play/armory.h"
@@ -455,22 +456,38 @@ int picture_screens(const std::vector<std::string>& args, InterfaceHost& host, c
         renderer.wait_until_idle();
         if (menus) menus->renderer->wait_until_idle();
         if (has_option(args, "--seconds") && !all) {
-            constexpr int kRate = 30;
-            const int count = int(std::stof(option(args, "--seconds", "1")) * kRate);
+            const int kRate = std::clamp(std::stoi(option(args, "--rate", "30")), 1, 120);
+            const int count = int(std::stof(option(args, "--seconds", "1")) * float(kRate));
             NSString* const film = @(option(args, "--screenshot", "film.png").c_str()).stringByDeletingPathExtension;
             std::vector<std::pair<float, Key>> keys;
             if (!read_keys(option(args, "--keys", ""), keys)) return fprintf(stderr, "--keys must look like 1:F,1.2:F,4:Right\n"), 1;
             size_t next = 0;
             const CFTimeInterval began = CACurrentMediaTime();
-            if (menus) menus->show->greet();  // As when the game starts.
+            // As when the game starts: with the studio's film on top, or right after it.
+            std::unique_ptr<OpeningFilm> studio;
+            std::unique_ptr<Opening> opening;
+            bool greets = menus != nullptr;
+            if (const std::string which_one = option(args, "--opening", "none"); which_one != "none") {
+                std::string error;
+                if (!(studio = OpeningFilm::create(device, [NSBundle.mainBundle URLForResource:@"shaders" withExtension:@"metallib"], content_folder(args) + "/ui/opening", error)))
+                    return fprintf(stderr, "%s\n", error.c_str()), 1;
+                opening = std::make_unique<Opening>(Opening::Choices{.whole = which_one == "first", .still = s.reduce_motion, .soft = s.soften_flashes}, 0);
+                opening->ready(0);
+                if (which_one == "first") host.interface().arrive();
+            }
             for (int i = 0; i < count; ++i) @autoreleasepool {
+                const double at = double(i) / kRate;
+                host.interface().behind_film = opening && !opening->opened(at);
+                if (greets && !host.interface().quiet()) menus->show->greet(), greets = false;
                 // What the keys call up takes a moment to load, as it does for a player.
                 if (!keys.empty()) [NSThread sleepForTimeInterval:std::max(0.0, began + double(i) / kRate - CACurrentMediaTime())];
-                for (; next < keys.size() && keys[next].first <= float(i) / kRate; ++next)
-                    for (const auto what : {InputEvent::What::kPress, InputEvent::What::kRelease}) host.interface().handle({.what = what, .key = keys[next].second});
-                host.update(1.f / kRate, pixels);
-                draw(1.f / kRate);
+                for (; next < keys.size() && keys[next].first <= float(at); ++next)
+                    if (host.interface().behind_film) opening->skip(at);
+                    else for (const auto what : {InputEvent::What::kPress, InputEvent::What::kRelease}) host.interface().handle({.what = what, .key = keys[next].second});
+                host.update(1.f / float(kRate), pixels);
+                draw(1.f / float(kRate));
                 (menus ? *menus->renderer : renderer).wait_until_idle();
+                if (opening && !opening->over(at)) studio->draw_over(opening->look(at), target);
                 if (!save_png(device, target, [NSString stringWithFormat:@"%@-%04d.jpg", film, i])) return fprintf(stderr, "Could not write %s\n", film.UTF8String), 1;
             }
             printf("Wrote %d pictures.\n", count);
@@ -499,7 +516,8 @@ int check_shaders() {
     Atlas atlas;
     std::string error;
     if (!Renderer::shaders_fit(device, shaders, MTLPixelFormatBGRA8Unorm, error) || !atlas.read(static_cast<const uint8_t*>(bytes.bytes), bytes.length, error) ||
-        !UiRenderer::create(device, shaders, atlas, MTLPixelFormatBGRA8Unorm, error) || !HunterRenderer().start(device, shaders, nil, error)) {
+        !UiRenderer::create(device, shaders, atlas, MTLPixelFormatBGRA8Unorm, error) || !HunterRenderer().start(device, shaders, nil, error) ||
+        !OpeningFilm::create(device, shaders, content_folder({}) + "/ui/opening", error)) {
         fprintf(stderr, "%s\n", error.c_str());
         return 1;
     }

@@ -33,6 +33,14 @@ Progress saved_progress(bool everything) {
     return p;
 }
 
+// How somebody new finds the settings: as they like the rest of their Mac.
+void suit_system(Settings& s) {
+    NSWorkspace* system = NSWorkspace.sharedWorkspace;
+    s.reduce_motion = system.accessibilityDisplayShouldReduceMotion;
+    s.solid_panels = system.accessibilityDisplayShouldReduceTransparency;
+    s.read_aloud = system.voiceOverEnabled;
+}
+
 // In days since 1970, by the clock on the wall.
 int today() {
     const time_t now = time(nullptr);
@@ -125,7 +133,7 @@ void InterfaceHost::play_sounds(const std::vector<Request>& asked, float seconds
     use_microphone();
     const Session* match = flow() ? flow_->session() : nullptr;
     if (match) audio_->in_match(interface_->settings, *match, seconds);
-    else audio_->in_menus(interface_->settings, seconds);
+    else audio_->music_waits = interface_->quiet(), audio_->in_menus(interface_->settings, seconds);
     for (const Request& r : asked) {
         if (r.what != Request::What::kTestWhistle) continue;
         if (!output_) open_output();  // There may be headphones by now.
@@ -195,12 +203,8 @@ void InterfaceHost::vibrate(const Session* match, float seconds) {
 
 void InterfaceHost::load_settings(bool everything) {
     saves_ = true;
-    Settings& s = interface_->settings;
-    NSWorkspace* system = NSWorkspace.sharedWorkspace;
-    s.reduce_motion = system.accessibilityDisplayShouldReduceMotion;
-    s.solid_panels = system.accessibilityDisplayShouldReduceTransparency;
-    s.read_aloud = system.voiceOverEnabled;
-    if (NSString* saved = [NSUserDefaults.standardUserDefaults stringForKey:kSavedSettings]) read_text(saved.UTF8String, s, interface_->profile);
+    suit_system(interface_->settings);
+    if (NSString* saved = [NSUserDefaults.standardUserDefaults stringForKey:kSavedSettings]) read_text(saved.UTF8String, interface_->settings, interface_->profile);
     interface_->progress = saved_progress(everything);
     take_off_unowned(interface_->profile, interface_->progress, interface_->hunter_kinds);
     sample_->answer({Request::What::kLoadoutChanged}, *interface_);
@@ -212,6 +216,14 @@ Profile InterfaceHost::saved_profile(const std::vector<HunterKind>& hunters, boo
     if (NSString* saved = [NSUserDefaults.standardUserDefaults stringForKey:kSavedSettings]) read_text(saved.UTF8String, s, p);
     take_off_unowned(p, saved_progress(everything), hunters);
     return p;
+}
+
+Settings InterfaceHost::saved_settings() {
+    Settings s;
+    Profile p;
+    suit_system(s);
+    if (NSString* saved = [NSUserDefaults.standardUserDefaults stringForKey:kSavedSettings]) read_text(saved.UTF8String, s, p);
+    return s;
 }
 
 void InterfaceHost::save_settings() const {

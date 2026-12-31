@@ -892,6 +892,8 @@ void test_menus() {
     asked = {{Request::What::kLoadoutChanged, 3}};
     check(heard(Cue::kPress), "equip-gloves", "gloves");
     check(heard(Cue::kPop), "moments/prop-popped", "a barrel");
+    check(heard(Cue::kJump), "moments/change0", "the barrel of the logo");
+    check(heard(Cue::kPeek), "whistles/fweeoo-whit", "and what it whistles");
     asked = {{Request::What::kLoadoutChanged, 0}};
     check(heard(Cue::kPress), "press", "a finish taken off");
 
