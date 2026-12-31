@@ -1,7 +1,9 @@
 // The one picture that all smoke, dust and foam are made from, and the order in which sprites are drawn.
 #pragma once
+#include <memory>
 #include <vector>
 
+#include "render/cloud.h"
 #include "render/gpu_types.h"
 #include "render/sprites.h"
 
@@ -39,6 +41,9 @@ struct SpriteLayers {
 
 // `most_work` is how much smoke may be drawn, counted in screens covered once, at the size of the smaller picture. The
 // thicker the smoke, the smaller that picture. `last` is what the last frame got, so that the size does not flicker.
-SpriteLayers arrange_sprites(const std::vector<GpuSprite>& sprites, const GpuFrame& frame, const SpriteLayers& last, float most_work, GpuSprite* out, int most);
+// A cloud takes its place among the smoke as a PH_SPRITE_CLOUD. Its look.z says which one it is, and `along` holds the part
+// of the screen that it covers: from x, y to z, w, in pixels from the top left.
+SpriteLayers arrange_sprites(const std::vector<GpuSprite>& sprites, const GpuFrame& frame, const SpriteLayers& last, float most_work, GpuSprite* out, int most,
+                             const std::vector<std::shared_ptr<const SmokeCloud>>& clouds = {});
 
 }  // namespace ph

@@ -21,6 +21,7 @@ PH_SHARED_BEGIN
 #define PH_SPRITE_FIRE 10   // A ball of burning gas ahead of a muzzle. Faces the eye.
 #define PH_SPRITE_MARK 11   // A bullet mark. Lies flat.
 #define PH_SPRITE_SPOT 12   // A spot of spilled liquid. Lies flat.
+#define PH_SPRITE_CLOUD 13  // Not a square: the place of a whole cloud among the others, see arrange_sprites and cloud.h.
 
 #define PH_MARK_CHIP 0.56f  // How much of its square a bullet mark without cracks fills. Its edge is ragged.
 
@@ -47,7 +48,7 @@ struct SpriteFrame {
 };
 
 // Which way a sprite faces.
-PH_FN bool sprite_lies_flat(int kind) { return kind == PH_SPRITE_RIPPLE || kind == PH_SPRITE_SHOCK || kind >= PH_SPRITE_MARK; }
+PH_FN bool sprite_lies_flat(int kind) { return kind == PH_SPRITE_RIPPLE || kind == PH_SPRITE_SHOCK || kind == PH_SPRITE_MARK || kind == PH_SPRITE_SPOT; }
 PH_FN bool sprite_follows(int kind) {
     return kind == PH_SPRITE_WISP || kind == PH_SPRITE_TONGUE || kind == PH_SPRITE_STREAK || kind == PH_SPRITE_DROP;
 }
@@ -124,7 +125,8 @@ PH_FN float puff_cover(float r2, float h, float slow, float softness, float wear
     return smoothstep(cut - softness * 0.5f, cut + softness * 0.5f, solid) * saturate((1.f - r2) * mix(7.f, 1.1f, saturate(softness)));
 }
 
-// Smoke in soft cartoon steps of light: a sunny side, a shady side, and a brighter crest between.
+// The first smoke, now only on the page where effects were approved. The game uses shade_small_puff in render/cloud.h.
+// Soft cartoon steps of light: a sunny side, a shady side, and a brighter crest between.
 // `billow` is the picture there: slope right, slope up, height, and a slower noise.
 PH_FN float4 shade_puff(float2 p, float4 billow, float4 colour, float softness, float wear, SpriteLight l) {
     float r2 = dot(p, p);

@@ -1,6 +1,9 @@
 // Checks the effects without a screen: how they are drawn, how they move, and that they clean up after themselves.
+#include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstring>
+#include <thread>
 
 #include "check.h"
 #include "play/cloth_brushes.h"
@@ -130,16 +133,20 @@ void sprites_come_in_layers() {
     }
     CHECK(l.from.x > 300 && l.to.x < 1300 && l.from.x < 800 && l.to.x > 800 && l.from.y < 450 && l.to.y > 600, "the smoke is from %g %g to %g %g", l.from.x, l.from.y, l.to.x, l.to.y);
     // The nearer the smoke, the smaller its picture. And that does not go back and forth.
+    const GpuFrame large = make_frame(scene, scene.daylight.look(), camera, 3456, 2234, 0, 0, nullptr);
     int before = 0;
     for (const float away : {3.f, 1.5f, 1.f, 0.6f}) {
         for (size_t i = 3; i < 9; ++i) all[i].at_size.z = 4 - away - float(i) * 0.01f;
-        l = arrange_sprites(all, frame, l, 0.3f, out.data(), kMostSprites);
+        l = arrange_sprites(all, large, l, 0.3f, out.data(), kMostSprites);
         CHECK(l.step >= before, "a step of %d after %d", l.step, before);
         before = l.step;
-        const SpriteLayers again = arrange_sprites(all, frame, l, 0.3f, out.data(), kMostSprites);
+        const SpriteLayers again = arrange_sprites(all, large, l, 0.3f, out.data(), kMostSprites);
         CHECK(again.step == l.step, "a step of %d and then %d", l.step, again.step);
     }
     CHECK(before >= 4, "smoke right in front has a step of %d", before);
+    // A small window has fewer points anyway, so its smoke stays finer.
+    l = arrange_sprites(all, frame, {}, 0.3f, out.data(), kMostSprites);
+    CHECK(l.step < before, "a small window has a step of %d, a large one %d", l.step, before);
     l = arrange_sprites({}, frame, l, 0.3f, out.data(), kMostSprites);
     CHECK(l.flat + l.smoke + l.sharp == 0, "something is left");
 
@@ -188,6 +195,9 @@ struct Stage {
             effects->update(scene, 1.f / float(frames_per_second), floor);
             CHECK(scene.sprites.size() <= size_t(kMostSprites), "%s: %zu sprites", what, scene.sprites.size());
             CHECK(scene.flashes.size() <= PH_MAX_FLASHES, "%s: %zu lights", what, scene.flashes.size());
+            CHECK(scene.clouds.size() <= PH_MAX_CLOUDS, "%s: %zu clouds", what, scene.clouds.size());
+            for (const auto& c : scene.clouds)
+                CHECK(finite(c->gpu.low_cell) && finite(c->gpu.cells_dense) && finite(c->gpu.colour) && finite(c->gpu.from) && finite(c->gpu.to) && c->across * c->high * c->deep < 60000 && c->air.size() == c->smoke.size(), "%s: a broken cloud", what);
             for (const GpuSprite& s : scene.sprites) {
                 const bool good = finite(s.at_size) && finite(s.along) && finite(s.colour) && finite(s.glow) && finite(s.look) && s.at_size.w >= 0 && s.look.y >= 0 && s.look.y <= 1;
                 CHECK(good, "%s: a broken sprite of kind %g", what, s.look.x);
@@ -204,16 +214,28 @@ struct Stage {
     }
 };
 
+// Shares work out among threads. Each part needs a stage of its own.
+void side_by_side(size_t count, const std::function<void(size_t)>& part) {
+    cloud_noise(), form_table(), weapon_table();
+    std::atomic<size_t> next = 0;
+    std::vector<std::thread> threads(std::clamp(std::thread::hardware_concurrency(), 2u, 8u));
+    for (std::thread& t : threads)
+        t = std::thread([&] {
+            for (size_t i; (i = next++) < count;) part(i);
+        });
+    for (std::thread& t : threads) t.join();
+}
+
 void every_effect_ends() {
-    Stage s;
     struct Try {
         const char* what;
         std::function<void(Effects&)> start;
         int sprites, pieces;  // At least this many.
+        size_t clouds = 0;
     };
     std::vector<Try> all = {
-        {"form change", [](Effects& e) { e.change_form({0, 0, 0}, {0.6f, 0.8f, 0.6f}); }, 25, 0},
-        {"bang", [](Effects& e) { e.bang({0, 0.4f, 0}, 0); }, 40, 0},
+        {"form change", [](Effects& e) { e.change_form({0, 0, 0}, {0.6f, 0.8f, 0.6f}); }, 20, 0, 1},
+        {"bang", [](Effects& e) { e.bang({0, 0.4f, 0}, 0); }, 24, 0, 1},
         {"splash", [](Effects& e) { e.splash({0, 0, 0}, 0.4f, 1); }, 15, 0},
         {"tracer", [](Effects& e) { e.tracer({0, 1, 0}, {0, 1, 30}); }, 1, 0},
     };
@@ -227,19 +249,211 @@ void every_effect_ends() {
     }
     for (int form = 0; form < int(form_table().size()); ++form) {
         const float3 middle(0, form_table()[size_t(form)].size.y / 2, 0);
-        all.push_back({form_table()[size_t(form)].id, [=](Effects& e) { e.pop(middle, form, {0, 0, 1}, 0); }, 15, 15});
-        all.push_back({form_table()[size_t(form)].id, [=](Effects& e) { e.pop_decoy(middle, form, 0); }, 30, 60});
+        all.push_back({form_table()[size_t(form)].id, [=](Effects& e) { e.pop(middle, form, {0, 0, 1}, 0); }, 8, 15, 1});
+        all.push_back({form_table()[size_t(form)].id, [=](Effects& e) { e.pop_decoy(middle, form, 0); }, 30, 60, 1});
         all.push_back({form_table()[size_t(form)].id, [=](Effects& e) { e.hit(middle, {0, 0, 1}, Material::kWood, form); }, 5, 8});
     }
-    for (const Try& t : all) {
-        s.effects->clear();
-        t.start(*s.effects);
-        s.effects->update(s.scene, 1.f / 120);
-        const int sprites = int(s.scene.sprites.size()), pieces = s.showing();
-        CHECK(sprites >= t.sprites && pieces >= t.pieces, "%s starts with %d sprites and %d pieces", t.what, sprites, pieces);
-        s.run(5, t.what, 40);
-        CHECK(s.scene.sprites.empty() && s.showing() == 0 && s.scene.flashes.empty(), "%s never ends", t.what);
+    // Several on each stage, one after another, so that nothing is left from the one before.
+    constexpr size_t kParts = 16;
+    side_by_side(kParts, [&](size_t part) {
+        Stage s;
+        for (size_t i = part; i < all.size(); i += kParts) {
+            const Try& t = all[i];
+            s.effects->clear();
+            t.start(*s.effects);
+            s.effects->update(s.scene, 1.f / 120);
+            const int sprites = int(s.scene.sprites.size()), pieces = s.showing();
+            CHECK(sprites >= t.sprites && pieces >= t.pieces, "%s starts with %d sprites and %d pieces", t.what, sprites, pieces);
+            CHECK(s.scene.clouds.size() == t.clouds, "%s starts with %zu clouds", t.what, s.scene.clouds.size());
+            s.run(5, t.what, 40);
+            CHECK(s.scene.sprites.empty() && s.scene.clouds.empty() && s.showing() == 0 && s.scene.flashes.empty(), "%s never ends", t.what);
+        }
+    });
+}
+
+// How much a cloud hides of whatever is behind it on that way, and how bright it is there.
+float4 through(const SmokeCloud& c, float3 from, float3 to) {
+    CloudLight l = {};
+    l.to_sun = normalize(float3(-0.5f, 0.6f, 0.5f));
+    l.sun = float3(3);
+    l.above = l.below = float3(0.5f);
+    l.shade_from = l.shade_middle = l.shade_to = 1;
+    return see_cloud(c.gpu, c.air_grid(), c.light_grid(), noise_grid(), from, normalize(to - from), 0, length(to - from), 0.5f, l).colour;
+}
+
+// Nobody may see one shape become another. And soon after, the Prop must be there to see again.
+void smoke_hides_a_change_of_form() {
+    side_by_side(form_table().size(), [](size_t which) {
+        const Form& form = form_table()[which];
+        Stage s;
+        const float3 half = form.size * 0.5f, middle(0, half.y, 0);
+        s.effects->change_form({0, 0, 0}, form.size);
+        float clock = 0;
+        for (const float when : {0.008f, 0.10f, 0.20f, 0.76f}) {
+            const float frame = clock > 0 ? 1.f / 30 : when;
+            for (; clock < when - 1e-4f; clock += frame) s.effects->update(s.scene, frame, floor);
+            float least = 1, sum = 0, n = 0;
+            for (const float3 side : {float3(0, 0.3f, 1), float3(1, 0.3f, 0.2f), float3(-0.7f, 0.9f, -0.7f)}) {
+                const float3 way = normalize(side), right = normalize(cross(float3(0, 1, 0), way)), up = cross(way, right);
+                for (int y = -2; y <= 2; ++y)
+                    for (int x = -2; x <= 2; ++x) {
+                        // On an oval that is a little smaller than the shape looks from there.
+                        const float reach_x = length(right * half), reach_y = length(up * half);
+                        if (x * x + y * y > 5) continue;
+                        const float3 at = middle + right * (reach_x * 0.36f * float(x)) + up * (reach_y * 0.36f * float(y));
+                        const float hides = s.scene.clouds.empty() ? 0 : through(*s.scene.clouds[0], at + way * 4.f, at - way * 0.5f).w;
+                        least = min(least, hides), sum += hides, ++n;
+                    }
+            }
+            if (when < 0.5f) CHECK(least > 0.93f && sum / n > 0.985f, "the smoke of %s hides only %g in one place and %g on average after %g s", form.id, least, sum / n, when);
+            else CHECK(sum / n < 0.10f, "the smoke of %s still hides %g after %g s", form.id, sum / n, when);
+        }
+    });
+}
+
+void smoke_stops_at_walls() {
+    // A thin wall to the right and a floor.
+    std::vector<StaticSolid> map(2);
+    map[0].shape.size = {0.1f, 3, 10}, map[0].pose.position = {0.65f, 0, 0};
+    map[1].shape.size = {40, 0.2f, 40}, map[1].pose.position = {0, -0.2f, 0};
+    const Solids solids(map, {});
+    const Effects::Walls walls = [&](float3 from, float3 way, float length, float3& normal) { return solids.light(from, way, length, normal); };
+    float left[2], right[2];
+    for (const bool wall : {false, true}) {
+        Stage s;
+        s.effects->bang({0, 0.4f, 0}, 0);
+        float most_right = -1e9f, most_left = 1e9f, lowest = 1e9f;
+        for (int f = 0; f < 60; ++f) {
+            s.effects->update(s.scene, 1.f / 120, floor, wall ? walls : Effects::Walls{});
+            const SmokeCloud& c = *s.scene.clouds.at(0);
+            for (int z = 0; z < c.deep; ++z)
+                for (int y = 0; y < c.high; ++y)
+                    for (int x = 0; x < c.across; ++x) {
+                        if (c.smoke[size_t((z * c.high + y) * c.across + x)] < 0.3f) continue;
+                        const float3 at = c.gpu.low_cell.xyz() + float3(float(x) + 0.5f, float(y) + 0.5f, float(z) + 0.5f) * c.gpu.low_cell.w;
+                        most_right = max(most_right, at.x), most_left = min(most_left, at.x), lowest = min(lowest, at.y);
+                    }
+        }
+        right[wall] = most_right, left[wall] = most_left;
+        CHECK(lowest > -0.15f, "smoke goes through the floor to %g", lowest);
     }
+    CHECK(right[0] > 1.5f && right[1] < 0.75f, "smoke gets to %g, and with a wall at 0.6 to %g", right[0], right[1]);
+    CHECK(left[1] < left[0] + 0.3f && left[1] < -1.5f, "with a wall on its right, smoke gets to %g and not %g on its left", left[1], left[0]);
+}
+
+void smoke_moves_like_smoke() {
+    const auto after = [](int frames_per_second, const std::function<void(Effects&)>& also) {
+        auto s = std::make_unique<Stage>();
+        s->effects->change_form({0, 0, 0}, {0.8f, 1, 0.8f});
+        s->effects->update(s->scene, 1.f / float(frames_per_second), floor);
+        also(*s->effects);
+        for (int f = 1; f < frames_per_second / 2; ++f) s->effects->update(s->scene, 1.f / float(frames_per_second), floor);
+        return s;
+    };
+    const auto smoke_of = [](const Stage& s) { return s.scene.clouds.at(0)->smoke; };
+    const auto apart = [](const std::vector<float>& a, const std::vector<float>& b) {
+        float sum = 0;
+        for (size_t i = 0; i < a.size(); ++i) sum += abs(a[i] - b[i]);
+        return sum / float(a.size());
+    };
+    const auto nothing = [](Effects&) {};
+    const auto slow = after(30, nothing), fast = after(120, nothing), again = after(120, nothing);
+    CHECK(apart(smoke_of(*fast), smoke_of(*again)) == 0, "the same smoke moves in two ways");
+    CHECK(apart(smoke_of(*fast), smoke_of(*slow)) < 0.002f, "the frame rate changes the smoke by %g", apart(smoke_of(*fast), smoke_of(*slow)));
+    // It rises, and a shot or a passer-by leaves a trace.
+    const auto middle_of = [](const SmokeCloud& c) {
+        float sum = 0, high = 0;
+        for (int z = 0; z < c.deep; ++z)
+            for (int y = 0; y < c.high; ++y)
+                for (int x = 0; x < c.across; ++x) {
+                    const float much = c.smoke[size_t((z * c.high + y) * c.across + x)];
+                    sum += much, high += much * (c.gpu.low_cell.y + (float(y) + 0.5f) * c.gpu.low_cell.w);
+                }
+        return high / sum;
+    };
+    CHECK(middle_of(*fast->scene.clouds.at(0)) > 0.54f, "after half a second the smoke is at %g", middle_of(*fast->scene.clouds.at(0)));
+    const auto shot = after(120, [](Effects& e) { e.tracer({0, 0.5f, 5}, {0, 0.5f, -5}); }), stirred = after(120, [](Effects& e) { e.stir({0.3f, 0.9f, 0}, 0.35f, {4, 0, 0}); });
+    CHECK(apart(smoke_of(*fast), smoke_of(*shot)) > 0.001f, "a shot leaves no trace");
+    CHECK(apart(smoke_of(*fast), smoke_of(*stirred)) > 0.001f, "a passer-by leaves no trace");
+}
+
+// Any colour tints the whole cloud, and dark smoke is still lighter on its sunny side.
+void smoke_takes_its_colour() {
+    float bright[3];
+    int i = 0;
+    for (const uint32_t colour : {0xEFE3D2u, 0xE7B23Au, 0x6E655Fu}) {
+        Stage s;
+        s.effects->change_form({0, 0, 0}, {0.8f, 1, 0.8f}, colour);
+        for (int f = 0; f < 20; ++f) s.effects->update(s.scene, 1.f / 120, floor);
+        const SmokeCloud& c = *s.scene.clouds.at(0);
+        const float4 sunny = through(c, {-3, 2.6f, 3}, {0.2f, 0.4f, -0.2f}), shady = through(c, {3, 0.6f, -3}, {-0.2f, 0.4f, 0.2f});
+        const float3 want = hex(colour);
+        bright[i++] = luminance(sunny.xyz());
+        CHECK(luminance(sunny.xyz()) > 1.3f * luminance(shady.xyz()), "%06X: %g in the sun and %g in the shade", colour, luminance(sunny.xyz()), luminance(shady.xyz()));
+        for (const float4 seen : {sunny, shady}) CHECK(abs(seen.x / seen.z - want.x / want.z) < 0.02f * want.x / want.z, "%06X turns into %g %g %g", colour, seen.x, seen.y, seen.z);
+    }
+    CHECK(bright[0] > bright[1] && bright[1] > bright[2] * 2, "white, gold and soot are as bright as %g, %g and %g", bright[0], bright[1], bright[2]);
+}
+
+// A cloud takes its place among the other smoke.
+void clouds_come_in_order() {
+    Stage s;
+    s.scene.bounds = {{-10, 0, -10}, {10, 5, 10}};
+    s.effects->change_form({0, 1.1f, 0}, {0.8f, 1, 0.8f});
+    for (int f = 0; f < 20; ++f) s.effects->update(s.scene, 1.f / 120);
+    CameraPose camera;
+    camera.position = {0, 1.6f, 4};
+    const auto sprite = [](int kind, float3 at) { return GpuSprite{float4(at, 0.05f), {0, 1, 0, 0.05f}, {1, 1, 1, 1}, {1, 1, 1, 0.2f}, {float(kind), 0, 0, 0}}; };
+    const std::vector<GpuSprite> all = {sprite(PH_SPRITE_PUFF, {0, 1.6f, 2}), sprite(PH_SPRITE_PUFF, {1.5f, 1.6f, -3}), sprite(PH_SPRITE_GLINT, {0, 1.6f, -2}), sprite(PH_SPRITE_GLINT, {0, 1.6f, 1.9f}), sprite(PH_SPRITE_GLINT, {2, 1.6f, 0})};
+    std::vector<GpuSprite> out(size_t{kMostSprites});
+    const GpuFrame frame = make_frame(s.scene, s.scene.daylight.look(), camera, 1600, 900, 0, 0, nullptr);
+    const SpriteLayers l = arrange_sprites(all, frame, {}, 0.3f, out.data(), kMostSprites, s.scene.clouds);
+    CHECK(l.smoke == 3 && int(out[1].look.x) == PH_SPRITE_CLOUD, "%d of the smoke, and second is kind %g", l.smoke, out[1].look.x);
+    const float4 part = out[1].along;
+    CHECK(part.x > 400 && part.x < 700 && part.z > 900 && part.z < 1200 && part.y > 50 && part.w < 800, "the cloud is from %g %g to %g %g", part.x, part.y, part.z, part.w);
+    CHECK(l.hidden > 0.02f && l.hidden < 0.3f, "it hides %g of the screen", l.hidden);
+    for (int i = l.smoke; i < l.smoke + l.sharp; ++i) CHECK(out[size_t(i)].at_size.z < -1 ? out[size_t(i)].glow.w < 0.05f : out[size_t(i)].glow.w > 0.95f, "a sparkle at %g shows %g", out[size_t(i)].at_size.z, out[size_t(i)].glow.w);
+    // From inside, it is all around.
+    camera.position = {0, 1.6f, 0.1f};
+    const SpriteLayers inside = arrange_sprites({}, make_frame(s.scene, s.scene.daylight.look(), camera, 3456, 2234, 0, 0, nullptr), {}, 0.3f, out.data(), kMostSprites, s.scene.clouds);
+    CHECK(inside.smoke == 1 && inside.from.x == 0 && inside.to.y == 2234 && inside.step > 2, "inside a cloud: %d, from %g to %g, with a step of %d", inside.smoke, inside.from.x, inside.to.y, inside.step);
+}
+
+void small_puffs_are_soft() {
+    SpriteLight l;
+    l.to_sun = normalize(float3(0.5f, 0.6f, 0.5f)), l.sun = float3(3), l.up = {0, 1, 0};
+    l.above = l.below = float3(0.5f), l.to_flash = {0, 1, 0};
+    for (const float softness : {0.2f, 0.8f})
+        for (int i = 0; i < 12; ++i) {
+            const float seed = float(i) / 12;
+            float before = 2;
+            for (const float wear : {0.f, 0.5f, 0.95f, 1.f}) {
+                float sum = 0;
+                for (int y = -10; y <= 10; ++y)
+                    for (int x = -10; x <= 10; ++x) {
+                        const float2 p(float(x) * 0.1f, float(y) * 0.1f);
+                        const float4 c = shade_small_puff(p, {1, 1, 1, 0.9f}, softness, seed, wear, l, noise_grid());
+                        CHECK(finite(c) && c.w >= 0 && c.w <= 0.9f, "a broken puff");
+                        if (dot(p, p) > 0.95f) CHECK(c.w < 0.05f, "a puff ends in a hard edge of %g", c.w);
+                        sum += c.w / 441;
+                    }
+                CHECK(sum < before && (wear > 0 || sum > 0.12f) && (wear < 1 || sum == 0), "a puff that is %g worn shows %g after %g", wear, sum, before);
+                before = sum + 1e-6f;
+            }
+        }
+}
+
+void the_noise_of_clouds_repeats() {
+    const std::vector<uint8_t>& noise = cloud_noise();
+    constexpr int n = PH_CLOUD_NOISE;
+    double sum = 0, within = 0, across = 0;
+    for (int y = 0; y < n; ++y)
+        for (int x = 0; x < n; ++x) {
+            const auto at = [&](int z) { return double(noise[size_t(((z * n + y) * n + x) * 2)]); };
+            sum += at(9), within += std::abs(at(20) - at(21)), across += std::abs(at(n - 1) - at(0));
+        }
+    CHECK(sum / (n * n) > 80 && sum / (n * n) < 175, "average %g", sum / (n * n));
+    CHECK(across < within * 1.6 && within > 0, "a seam: %g against %g", across, within);
 }
 
 void only_a_steady_barrel_smokes() {
@@ -536,6 +750,13 @@ int main() {
     sprites_come_farthest_first();
     sprites_come_in_layers();
     every_effect_ends();
+    small_puffs_are_soft();
+    the_noise_of_clouds_repeats();
+    smoke_hides_a_change_of_form();
+    smoke_stops_at_walls();
+    smoke_moves_like_smoke();
+    smoke_takes_its_colour();
+    clouds_come_in_order();
     only_a_steady_barrel_smokes();
     a_wild_fight_stays_within_limits();
     the_frame_rate_does_not_matter();

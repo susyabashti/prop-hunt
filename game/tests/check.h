@@ -1,8 +1,9 @@
 // The one macro the tests use.
 #pragma once
+#include <atomic>
 #include <cstdio>
 
-inline int failures = 0;
+inline std::atomic<int> failures = 0;
 #define CHECK(condition, ...)                                             \
     do {                                                                  \
         if (!(condition)) {                                               \
@@ -14,7 +15,7 @@ inline int failures = 0;
     } while (0)
 
 inline int report() {
-    if (failures) printf("%d checks failed\n", failures);
+    if (failures) printf("%d checks failed\n", failures.load());
     else printf("All checks passed\n");
     return failures ? 1 : 0;
 }

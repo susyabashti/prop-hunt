@@ -62,6 +62,7 @@ add_library(game STATIC
   play/recoil.cpp
   play/rehearsal.cpp
   play/session.cpp
+  play/smoke.cpp
   play/stand_ins.cpp
   play/weapon_stage.cpp
   play/weapon_view.cpp
@@ -69,6 +70,7 @@ add_library(game STATIC
   progress/progress.cpp
   render/arrange.cpp
   render/billow.cpp
+  render/cloud.cpp
   render/detail.cpp
   render/eye.cpp
   render/look.cpp

@@ -9,6 +9,7 @@
 
 #include "core/quat.h"
 #include "play/pieces.h"
+#include "play/smoke.h"
 #include "render/sprites.h"
 #include "scene/slots.h"
 #include "sim/solids.h"
@@ -48,7 +49,8 @@ public:
     void hit(float3 at, float3 normal, Material material, int form = -1);
 
     // --- Props. `size` is the width, height and depth of the shape, and `base` the middle of its foot.
-    void change_form(float3 base, float3 size);
+    // `smoke` is the colour of its cloud on the screen.
+    void change_form(float3 base, float3 size, uint32_t smoke = 0xEFE3D2);
     // `push` is the way the last shot was going.
     void pop(float3 middle, int form, float3 push, float floor);
     void pop_decoy(float3 middle, int form, float floor);
@@ -61,6 +63,9 @@ public:
     void splash(float3 at, float radius, float strength, float room = 10);
     // A little of the dust that a sliding body tears loose. Call it over and over on the way.
     void scrape(float3 at, float3 velocity, Material ground);
+
+    // Someone walks through smoke and stirs it. Only for Hunters: for a Prop it would show where it runs.
+    void stir(float3 at, float radius, float3 velocity) { smoke_.stir(at, radius, velocity); }
 
     void clear();
     // The picture jumps to another time. Only the marks on the map stay.
@@ -119,7 +124,7 @@ private:
     // give a surface right in front of it, see GpuFlash.
     void light(float3 at, float3 from, float3 colour, float reach, float life, float most = 1);
     void find_walls(Light& l, const Walls& walls);
-    void puffs(float3 middle, float3 reach, float size, int count, float3 colour, float speed, float life);
+    void begin(const SmokeBurst& b, const Walls& walls);
     void glints(float3 middle, float3 reach, int count, float size, float speed, float life);
     void drops(float3 at, float3 way, float spread, int count, float size, float speed, float3 colour, float floor);
     void spill(float3 at, float size, float3 colour, float life);
@@ -133,6 +138,8 @@ private:
     std::vector<Mote> motes_, born_;
     std::vector<Bit> bits_;
     std::vector<Light> lights_;
+    std::vector<SmokeBurst> bursts_;  // They begin with the next update.
+    Smoke smoke_;
     std::vector<Barrel> barrels_;
     float clock_ = 0;
     uint32_t state_ = 0x2545F491u;
