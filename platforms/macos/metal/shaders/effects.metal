@@ -246,7 +246,35 @@ struct CloudVertex {
     float3 below [[flat]];
     float3 flash_at [[flat]];
     float3 flash [[flat]];
+    // How much sun gets past the walls and trees around, at 4 x 3 x 4 places in the cloud. Each holds a row of four.
+    float4 sun0 [[flat]], sun1 [[flat]], sun2 [[flat]], sun3 [[flat]], sun4 [[flat]], sun5 [[flat]];
+    float4 sun6 [[flat]], sun7 [[flat]], sun8 [[flat]], sun9 [[flat]], sun10 [[flat]], sun11 [[flat]];
 };
+
+// Light spreads inside smoke, so no shadow on it has a sharp edge. So this is the average over a good part of the cloud.
+constant constexpr int3 kSunPlaces = int3(4, 3, 4);
+inline float sun_around(int3 one, float3 front, constant GpuCloud& c, texture3d<float> air, depth2d_array<float> shadow, constant GpuFrame& f) {
+    constexpr sampler smooth_sampler(filter::linear, address::clamp_to_edge);
+    float sum = 0, all = 0;
+    for (int i = 0; i < 20; ++i) {
+        // Evenly strewn (Roberts 2018), and overlapping with the neighbours.
+        const float3 strewn = fract(0.5f + float(i + 1) * float3(0.8191725f, 0.6710436f, 0.5497005f));
+        const float3 in = saturate((float3(one) + 0.5f + (strewn - 0.5f) * 1.7f) / float3(kSunPlaces));
+        const float3 at = c.low_cell.xyz + in * c.cells_dense.xyz * c.low_cell.w;
+        // Only places with smoke matter, not those inside a wall.
+        const float much = air.sample(smooth_sampler, in, level(0)).w + 0.001f;
+        sum += much * sun_visible_hard(at, max(dot(at - f.camera_near.xyz, front), 0.f), shadow, f), all += much;
+    }
+    return sum / all;
+}
+inline float sun_at(CloudVertex v, float3 in) {
+    const float4 rows[12] = {v.sun0, v.sun1, v.sun2, v.sun3, v.sun4, v.sun5, v.sun6, v.sun7, v.sun8, v.sun9, v.sun10, v.sun11};
+    const float3 at = clamp(in * float3(kSunPlaces) - 0.5f, 0.f, float3(kSunPlaces) - 1);
+    const int3 a = int3(at), b = min(a + 1, kSunPlaces - 1);
+    const float3 part = at - float3(a);
+    const float4 row = mix(mix(rows[a.z * 3 + a.y], rows[a.z * 3 + b.y], part.y), mix(rows[b.z * 3 + a.y], rows[b.z * 3 + b.y], part.y), part.z);
+    return mix(row[a.x], row[b.x], part.x);
+}
 
 // As add_lamp, and adds up how far away the light is.
 inline void add_far_lamp(GpuLight lamp, float power, float3 at, thread float3& way, thread float3& light, thread float& away) {
@@ -257,8 +285,9 @@ inline void add_far_lamp(GpuLight lamp, float power, float3 at, thread float3& w
 
 vertex CloudVertex cloud_vertex(uint vid [[vertex_id]], uint iid [[instance_id]], const device GpuSprite* sprites [[buffer(0)]],
                                 const device GpuLight* lamps [[buffer(1)]], constant GpuFrame& f [[buffer(3)]], constant GpuCloud& c [[buffer(5)]],
-                                texture3d<float> bounce_red [[texture(3)]], texture3d<float> bounce_green [[texture(4)]],
-                                texture3d<float> bounce_blue [[texture(5)]]) {
+                                depth2d_array<float> shadow [[texture(0)]], texture3d<float> bounce_red [[texture(3)]],
+                                texture3d<float> bounce_green [[texture(4)]], texture3d<float> bounce_blue [[texture(5)]],
+                                texture3d<float> air [[texture(11)]]) {
     const float4 part = sprites[iid].along;
     const float2 at = select(part.xy, part.zw, bool2(vid & 1, vid >> 1)) * f.screen.zw;
     CloudVertex out;
@@ -284,13 +313,18 @@ vertex CloudVertex cloud_vertex(uint vid [[vertex_id]], uint iid [[instance_id]]
     away /= max(luminance(light), 1e-5f);
     out.flash_at = middle + unit_or(way, float3(0, 1, 0)) * away;
     out.flash = light * ((1 + 2 * away * away) / M_PI_F);  // See see_cloud.
+    float4 rows[12];
+    for (int z = 0; z < kSunPlaces.z; ++z)
+        for (int y = 0; y < kSunPlaces.y; ++y)
+            for (int x = 0; x < kSunPlaces.x; ++x) rows[z * 3 + y][x] = sun_around(int3(x, y, z), front, c, air, shadow, f);
+    out.sun0 = rows[0], out.sun1 = rows[1], out.sun2 = rows[2], out.sun3 = rows[3], out.sun4 = rows[4], out.sun5 = rows[5];
+    out.sun6 = rows[6], out.sun7 = rows[7], out.sun8 = rows[8], out.sun9 = rows[9], out.sun10 = rows[10], out.sun11 = rows[11];
     return out;
 }
 
 fragment SmokeOut cloud_fragment(CloudVertex in [[stage_in]], half4 before [[color(0)]], float2 place [[color(1)]], float4 scene [[color(2)]],
-                                 constant GpuFrame& f [[buffer(2)]], constant GpuCloud& c [[buffer(6)]], depth2d_array<float> shadow [[texture(0)]],
-                                 texture3d<float> fog [[texture(2)]], texture3d<float> air [[texture(11)]], texture3d<float> light [[texture(12)]],
-                                 texture3d<float> noise [[texture(13)]]) {
+                                 constant GpuFrame& f [[buffer(2)]], constant GpuCloud& c [[buffer(6)]], texture3d<float> fog [[texture(2)]],
+                                 texture3d<float> air [[texture(11)]], texture3d<float> light [[texture(12)]], texture3d<float> noise [[texture(13)]]) {
     if (before.w > 0.99h) return {before, place, scene};
     const float slant = length(in.way);  // How much longer the ray is than the distance along the view.
     const float3 way = in.way / slant, eye = f.camera_near.xyz;
@@ -306,10 +340,10 @@ fragment SmokeOut cloud_fragment(CloudVertex in [[stage_in]], half4 before [[col
     l.sun = f.sun_colour.xyz;
     l.above = in.above, l.below = in.below;
     l.flash_at = in.flash_at, l.flash = in.flash;
-    const float half_way = 0.5f * (from + to);
-    l.shade_from = sun_visible_hard(eye + way * from, from / slant, shadow, f);
-    l.shade_middle = sun_visible_hard(eye + way * half_way, half_way / slant, shadow, f);
-    l.shade_to = sun_visible_hard(eye + way * to, to / slant, shadow, f);
+    const float3 size = c.cells_dense.xyz * c.low_cell.w, start_in = (eye - c.low_cell.xyz) / size, way_in = way / size;
+    l.shade_from = sun_at(in, start_in + way_in * from);
+    l.shade_middle = sun_at(in, start_in + way_in * (0.5f * (from + to)));
+    l.shade_to = sun_at(in, start_in + way_in * to);
     // Neighbouring points begin at different places, in an order that is even to the eye (Jimenez 2014).
     const float start = fract(52.9829189f * fract(dot(in.position.xy, float2(0.06711056f, 0.00583715f))));
     const CloudSeen seen = see_cloud(c, air, light, noise, eye, way, from, to, start, l);

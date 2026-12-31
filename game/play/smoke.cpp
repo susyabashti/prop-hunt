@@ -107,12 +107,14 @@ Smoke::Cloud::Cloud(const SmokeBurst& b, const Solid& solid, uint32_t seed) : go
                     open_[i] = 0;
                     continue;
                 }
-                const float3 off = at - b.middle, in = off / (b.half * 1.12f);
+                const float3 off = at - b.middle, in = off / (b.half * 1.30f);
                 const float r = std::cbrt(abs(in.x * in.x * in.x) + abs(in.y * in.y * in.y) + abs(in.z * in.z * in.z));
                 if (r > 1.9f) continue;
                 Cell& c = now_[i];
                 const float3 q = off * scale;
-                c.flow.w = 1 - smoothstep(0.80f, 1.55f, r + (0.5f - lumps(q * 0.33f)) * 0.9f);
+                // Round lumps, large and small, from the first moment on.
+                const float lump = saturate((lumps(q * 0.30f) * 0.72f + lumps(q * 0.74f + 0.37f) * 0.28f - 0.30f) * 2.2f);
+                c.flow.w = 1 - smoothstep(0.80f, 1.50f, r + 0.28f - lump * 0.75f);
                 swells_[i] = max(0.f, 1 - r * 0.75f) * max(0.f, (lumps(q * 0.36f + 0.11f) - 0.36f) * 5);
                 // Here and there it shoots out further, and everywhere it is unruly.
                 float3 way(off.x, (off.y + b.half.y * 0.3f) * 0.8f, off.z);
@@ -317,10 +319,12 @@ void Smoke::Cloud::show(float part, float3 to_sun, SmokeCloud& out) {
     for (size_t i = 0; i < n; ++i)
         for (size_t k = 0; k < 2; ++k) out.light[i * 2 + k] = uint8_t(gets_through(lit_[k][i]) * 255 + 0.5f);
     const float mean = (burst_.half.x + burst_.half.y + burst_.half.z) / 3;
+    // The folds get deeper while it swells. At first it must hide everything.
+    const float folds = 0.42f * mix(0.6f, 1.f, saturate(clock * 8)) * min(mean, 1.3f * min(burst_.half.x, min(burst_.half.y, burst_.half.z)));
     out.gpu.low_cell = float4(low_, cell_);
     out.gpu.cells_dense = {float(across_), float(high_), float(deep_), dense_};
     out.gpu.colour = float4(burst_.colour, wear);
-    out.gpu.look = {0.44f / (mean * burst_.billow), seed_, 0, 0};
+    out.gpu.look = {0.44f / (mean * burst_.billow), seed_, 0, folds * burst_.billow};
     // A cell shares its smoke with the half of each neighbour.
     out.gpu.from = float4(low_ + float3(float(low[0]) - 0.5f, float(low[1]) - 0.5f, float(low[2]) - 0.5f) * cell_, 0);
     out.gpu.to = float4(low_ + float3(float(up[0]) + 1.5f, float(up[1]) + 1.5f, float(up[2]) + 1.5f) * cell_, 0);

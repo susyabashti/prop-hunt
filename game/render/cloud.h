@@ -21,7 +21,7 @@ struct GpuCloud {
     float4 cells_dense;  // xyz how many cells, w how much smoke hides in one metre
     float4 colour;       // rgb what it reflects, w how far it has thinned out, from 0 to 1
     float4 look;         // How many times the noise repeats in one metre, a number that makes each cloud different, its
-                         // place in Scene::clouds, and nothing
+                         // place in Scene::clouds, and how deep the folds between its billows are, in metres
     float4 from, to;     // xyz the corners of the part of the grid that has any smoke
 };
 
@@ -86,20 +86,28 @@ PH_FN float cloud_phase(float g, float towards) {
     return (1.f - g * g) / (q * sqrt(q));
 }
 
-// How thick the smoke is at one place of the grid. `air` holds how far the air there has moved, and how much smoke is in it.
-PH_FN float cloud_density(PH_IN GpuCloud& c, float4 air, float3 at, CloudGrid noise) {
-    if (air.w <= 0.01f) return 0.f;
+// How thick the smoke is at one place, and how deep that place lies between the billows.
+PH_FN float2 cloud_density(PH_IN GpuCloud& c, CloudGrid air, float3 at, float3 low, float3 per_metre, CloudGrid noise) {
+    float3 place = (at - low) * per_metre;
+    float4 here = grid_at(air, place);
+    if (here.w <= 0.01f) return float2(0.f, 0.f);
     float wear = c.colour.w;
-    float3 from = (at - float3(air.x, air.y, air.z)) * c.look.x + float3(1.f, 1.7f, 2.3f) * c.look.y;
+    // The noise has moved as far as the air has.
+    float3 from = (at - float3(here.x, here.y, here.z)) * c.look.x + float3(1.f, 1.7f, 2.3f) * c.look.y;
     float4 n = noise_at(noise, from);
     float4 fine = noise_at(noise, from * 2.83f);
     float billow = n.x * 0.58f + n.y * 0.24f + fine.y * 0.18f;
     billow = saturate((billow - 0.30f) * 2.2f);
+    float large = saturate((n.x - 0.32f) * 2.0f);
+    // Between the billows it is as if one were further out.
+    float3 out = at - float3(c.from.x + c.to.x, c.from.y + c.to.y, c.from.z + c.to.z) * 0.5f;
+    if (out.y < 0.f) out.y *= 0.15f;  // But never under the floor.
+    float smoke = min(here.w, grid_at(air, place + out * ((1.1f - large) * c.look.w / max(length(out), c.look.w)) * per_metre).w);
     // Where the noise is high the smoke lasts longest.
-    float cut = (1.f - billow) * mix(0.72f, 0.95f, wear) + wear * 0.36f;
-    float much = saturate((air.w - cut) / 0.62f);
+    float cut = (1.f - billow) * mix(0.62f, 0.95f, wear) + wear * 0.36f;
+    float much = saturate((smoke - cut) / 0.62f);
     // It begins thin, so that its edges are soft.
-    return much * much * mix(1.f, 0.40f, wear) * saturate((1.f - wear) * 3.f);
+    return float2(much * much * mix(1.f, 0.40f, wear) * saturate((1.f - wear) * 3.f), (1.f - billow) * (1.f - 0.6f * wear));
 }
 
 // Follows a ray from `eye` along `way`, from `from` to `to`, both in metres. `start` is from 0 to 1 and different for
@@ -132,22 +140,24 @@ PH_FN CloudSeen see_cloud(PH_IN GpuCloud& c, CloudGrid air, CloudGrid light, Clo
     float3 colour = float3(0.f, 0.f, 0.f);
     for (float t = from + stride * start; t < to; t += stride) {
         float3 at = eye + way * t, place = (at - low) * per_metre;
-        float4 here = grid_at(air, place);
-        float density = cloud_density(c, here, at, noise);
+        float2 found = cloud_density(c, air, at, low, per_metre, noise);
+        float density = found.x, fold = found.y;
         if (density <= 0.004f) continue;
         // Smoke right in front of this place, billows and all, and then what the grid knows about the rest of the way.
         float3 p1 = at + l.to_sun * (cell * 0.67f), p2 = at + l.to_sun * (cell * 1.73f);
-        float close = cloud_density(c, grid_at(air, (p1 - low) * per_metre), p1, noise) * 0.93f + cloud_density(c, grid_at(air, (p2 - low) * per_metre), p2, noise) * 1.6f;
+        float close = cloud_density(c, air, p1, low, per_metre, noise).x * 0.93f + cloud_density(c, air, p2, low, per_metre, noise).x * 1.6f;
         float4 beyond = grid_at(light, (at + l.to_sun * (cell * 2.13f) - low) * per_metre), around = grid_at(light, place);
         // The grid of light holds what gets through, 1 for all, in a form that keeps the dark parts apart.
         float shade = close * cell * dense + (1.f / max(beyond.x, 0.02f) - 1.f) * 3.f * (1.f - 0.6f * c.colour.w);
         float sunny = 0.f;
         for (int k = 0; k < 4; ++k) sunny += share[k] * exp(-shade * thin[k]) * ahead[k];
         float sky = exp(-((1.f / max(around.y, 0.02f) - 1.f) * 3.f * 0.22f + density * cell * dense * 0.30f));
+        // The folds between the billows lie deeper in the smoke, and light finds its way there less easily.
+        sunny *= 1.25f * exp(-0.75f * fold), sky *= 1.1f * exp(-1.2f * fold);
         float along = (t - from) / max(to - from, 1e-4f);
         float walls = along < 0.5f ? mix(l.shade_from, l.shade_middle, along * 2.f) : mix(l.shade_middle, l.shade_to, along * 2.f - 1.f);
         float high = place.y;
-        float3 lit = l.sun * (sunny * walls * 0.24f) + l.above * (0.20f + 0.80f * sky) * 0.70f + l.below * (0.50f * saturate(1.f - high));
+        float3 lit = l.sun * (sunny * walls * 0.24f) + l.above * (0.38f + 0.62f * sky) * 0.78f + l.below * (0.50f * saturate(1.f - high));
         float3 to_flash = l.flash_at - at;
         if (l.flash.x + l.flash.y + l.flash.z > 0.002f) {
             // The smoke between here and there, from the grid alone.

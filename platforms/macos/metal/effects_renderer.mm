@@ -154,7 +154,7 @@ void EffectsRenderer::draw_cloud(id<MTLRenderCommandEncoder> pass, uint32_t slot
     [pass setRenderPipelineState:cloud_];
     [pass setVertexBytes:&g.cloud length:sizeof g.cloud atIndex:5];
     [pass setFragmentBytes:&g.cloud length:sizeof g.cloud atIndex:6];
-    [pass setFragmentTexture:light.shadow atIndex:0];
+    [pass setVertexTexture:g.air atIndex:11];
     [pass setFragmentTexture:light.air atIndex:2];
     [pass setFragmentTexture:g.air atIndex:11];
     [pass setFragmentTexture:g.light atIndex:12];
