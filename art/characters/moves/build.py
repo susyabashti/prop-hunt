@@ -9,6 +9,7 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import air
 import arms
+import clear
 import crouch
 import gait
 import gltf
@@ -118,9 +119,9 @@ def main(model, weapons, out, *only):
         blow = g.h.clips["fire"][1]
         if kind in ("knife", "mallet"):
             add(f"ready-{gun}", still(g.melee()), dict(length=1.0), both)
-            add(f"swing-{gun}", over(g.melee, blow["length"], 60), dict(length=blow["length"], events=blow["events"]), both)
+            add(f"swing-{gun}", g.blow(times(blow["length"], 60)), dict(length=blow["length"], events=blow["events"]), both)
             if kind == "knife":
-                add(f"swing-2-{gun}", over(lambda t: g.melee(t, True), blow["length"], 60), dict(length=blow["length"], events=blow["events"]), both)
+                add(f"swing-2-{gun}", g.blow(times(blow["length"], 60), True), dict(length=blow["length"], events=blow["events"]), both)
             add(f"grip-{gun}", still(g.in_hand(quiet(True))), dict(length=1.0), right)
             continue
         print(gun, "chest", g.blade, "hand back", round(g.slip, 3))
@@ -132,7 +133,7 @@ def main(model, weapons, out, *only):
         if kind == "long":
             add(f"low-{gun}", *g.idle(hunter(who).WAYS, stand.SECONDS), ARM["l"] + ARM["r"])
             add(f"sprint-{gun}", [g.sprint(p) for p in np.linspace(0, 1, 21)], dict(length=1.0), both)
-            add(f"raised-{gun}", [g.raised(p) for p in np.linspace(0, 1, 21)], dict(length=1.0), both)
+            add(f"raised-{gun}", clear.apart(b, [g.raised(p) for p in np.linspace(0, 1, 21)], "l"), dict(length=1.0), both)
         else:
             add(f"grip-{gun}", still(g.in_hand(quiet(True))), dict(length=1.0), right)
         for p in (-80, -40, 0, 40, 80):
