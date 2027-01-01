@@ -169,8 +169,40 @@ bool read_stand_in(const SharedBytes& file, PictureStandIn& out) {
 PictureLoader::PictureLoader(id<MTLDevice> device, NSURL* packed) : device_(device), packed_(packed), originals_([[MTKTextureLoader alloc] initWithDevice:device]) {}
 
 id<MTLTexture> PictureLoader::load(const ImageFile& image, NSError** error, bool small) const {
+    if (image.exact) return unpack_original(originals_, image, MTLStorageModePrivate, error);
     if (id<MTLTexture> t = load_packed(image, small)) return t;
     return unpack_original(originals_, image, MTLStorageModePrivate, error);
+}
+
+id<MTLTexture> load_fabrics(id<MTLDevice> device, NSURL* file) {
+    NSData* data = [NSData dataWithContentsOfURL:file options:NSDataReadingMappedIfSafe error:nil];
+    id<MTLTexture> strip = !data ? nil : [[[MTKTextureLoader alloc] initWithDevice:device] newTextureWithData:data
+        options:@{MTKTextureLoaderOptionSRGB : @NO, MTKTextureLoaderOptionTextureUsage : @(MTLTextureUsageShaderRead), MTKTextureLoaderOptionTextureStorageMode : @(MTLStorageModePrivate)}
+          error:nil];
+    // One square lies under the other in the file.
+    const NSUInteger side = strip ? strip.width : 1, count = strip ? strip.height / side : 1;
+    MTLTextureDescriptor* d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:strip ? strip.pixelFormat : MTLPixelFormatRGBA8Unorm width:side height:side mipmapped:YES];
+    d.textureType = MTLTextureType2DArray;
+    d.arrayLength = count;
+    d.usage = MTLTextureUsageShaderRead;
+    d.storageMode = strip ? MTLStorageModePrivate : MTLStorageModeShared;
+    id<MTLTexture> squares = [device newTextureWithDescriptor:d];
+    squares.label = @"Fabrics";
+    if (!strip) {
+        const uint8_t plain[4] = {128, 128, 128, 255};
+        [squares replaceRegion:MTLRegionMake2D(0, 0, 1, 1) mipmapLevel:0 slice:0 withBytes:plain bytesPerRow:4 bytesPerImage:4];
+        return squares;
+    }
+    id<MTLCommandBuffer> commands = [[device newCommandQueue] commandBuffer];
+    id<MTLBlitCommandEncoder> blit = [commands blitCommandEncoder];
+    for (NSUInteger i = 0; i < count; ++i)
+        [blit copyFromTexture:strip sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, i * side, 0) sourceSize:MTLSizeMake(side, side, 1)
+                    toTexture:squares destinationSlice:i destinationLevel:0 destinationOrigin:MTLOriginMake(0, 0, 0)];
+    [blit generateMipmapsForTexture:squares];
+    [blit endEncoding];
+    [commands commit];
+    [commands waitUntilCompleted];
+    return squares;
 }
 
 id<MTLTexture> PictureLoader::load_packed(const ImageFile& image, bool small) const {
@@ -311,6 +343,7 @@ bool pack_pictures(NSURL* content, NSURL* interface, NSURL* packed) {
             std::string error;
             if (!load_glb(file_of_model, model, error)) return fprintf(stderr, "%s: %s\n", url.path.UTF8String, error.c_str()), false;
             for (const ImageFile& image : model.images) {
+                if (image.exact) continue;
                 NSURL* file = packed_file(packed, image);
                 if ([files fileExistsAtPath:file.path] || take_over(file)) {
                     ++known;

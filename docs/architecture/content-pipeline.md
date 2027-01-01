@@ -295,6 +295,20 @@ varnish does.
 A painted picture reaches the renderer as an `ImageFile` with a `painting` and no `file`. Three in a row share one
 painting: colour, surface and normal. Their channels are listed at `Painted` in `paint.h`.
 
+### Cloth and leather
+
+Threads and leather grain are far finer than a Hunter's pictures, so they are drawn on top of those. `content/fabrics/fabrics.jpg`
+holds a close-up of each fabric that repeats, most of them from scans of the real thing. For each sheet of clothes one small
+picture says which fabric is where, which way its threads run and how strong they are. A material names it in its `extras`:
+`"fabric": {"index": <texture>}`. It holds numbers, so it stays a PNG and is never compressed or blended.
+
+In a Hunter's `sheets.py` a painter names its fabric, such as `cloth="linen"`, or several with masks:
+`cloth=[("linen", 1.0), ("leather", mask), (None, button)]`. Where the next one covers more than half, it wins. Threads run up,
+or along a long piece that does not stand; `Piece(..., grain=(x, y, z))` says otherwise. Leave threads and grain out of the
+colour and height of such a piece, or they show twice. The list is in `art/fabrics/fabrics.py`, and `art/fabrics/make.py`
+makes the close-ups. The same is drawn by `metal/shaders/fabric.h` in the game, `art/fabrics/page.js` on review pages and
+`art/fabrics/draw.py` in Blender, so `tools/pose.py` shows it. Change all three together.
+
 ## Materials
 
 Materials use glTF's standard surface plus its official extensions, so they preview correctly in

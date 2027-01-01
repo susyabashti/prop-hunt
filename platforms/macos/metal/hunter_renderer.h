@@ -46,7 +46,7 @@ private:
     id<MTLComputePipelineState> bend_;
     id<MTLRenderPipelineState> shadow_solid_, shadow_holes_, solid_, holes_, ground_;
     id<MTLDepthStencilState> shadow_depth_, solid_depth_, ground_depth_;
-    id<MTLTexture> shadow_, blank_, picture_, colour4_, depth4_;
+    id<MTLTexture> shadow_, blank_, fabrics_, picture_, colour4_, depth4_;
 };
 
 }  // namespace ph
