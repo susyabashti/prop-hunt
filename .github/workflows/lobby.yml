@@ -3,10 +3,10 @@ name: Lobby service
 
 on:
   pull_request:
-    paths: [services/**, platforms/common/**, platforms/server/**, game/**, content/maps/**, CMakeLists.txt, .github/workflows/lobby.yml]
+    paths: [services/**, platforms/common/**, platforms/server/**, game/**, content/maps/**, content/characters/hunters.json, CMakeLists.txt, .github/workflows/lobby.yml]
   push:
     branches: [main]
-    paths: [services/**, platforms/common/**, platforms/server/**, game/**, content/maps/**, CMakeLists.txt, .github/workflows/lobby.yml]
+    paths: [services/**, platforms/common/**, platforms/server/**, game/**, content/maps/**, content/characters/hunters.json, CMakeLists.txt, .github/workflows/lobby.yml]
   workflow_dispatch:
 
 permissions:
@@ -20,7 +20,7 @@ jobs:
   linux:
     name: Linux
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -40,3 +40,34 @@ jobs:
         env:
           PROP_BUILD: ../../build
         run: go test -race -v ./...
+
+      # As on a real machine: the package goes in, somebody plays, a newer one replaces it, and it goes away again.
+      - name: Install it
+        run: |
+          services/lobby/install/package.sh package/fistful-server.tar.gz build-package
+          tar -xzf package/fistful-server.tar.gz -C package
+          sudo package/fistful-server/install.sh --only-here --check
+          test ! -e /opt/fistful-server
+          sudo package/fistful-server/install.sh --only-here
+          systemctl show fistful-server -p User,MemoryMax,CPUQuotaPerSecUSec
+          systemd-analyze security fistful-server | tail -1
+          build/platforms/common/lobby_players http://127.0.0.1:18480 content installed
+          sudo sed -i 's/^MORE=.*/MORE="-strangers"/' /etc/fistful-server.conf
+          sudo package/fistful-server/install.sh --only-here
+          grep -- '-strangers"$' /etc/fistful-server.conf
+          build/platforms/common/lobby_players http://127.0.0.1:18480 content installed
+          sudo /opt/fistful-server/install.sh --remove
+          test ! -e /opt/fistful-server -a ! -e /etc/fistful-server.conf -a ! -e /etc/systemd/system/fistful-server.service
+          sudo test -s /var/lib/private/fistful-server/accounts.db
+          test "$(systemctl is-active fistful-server)" = inactive
+
+      - name: What the server said
+        if: failure()
+        run: sudo journalctl -u fistful-server --no-pager | tail -n 60
+
+      - name: Keep the package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: fistful-server
+          path: package/fistful-server.tar.gz
+          retention-days: 14

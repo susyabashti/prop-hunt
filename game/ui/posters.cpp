@@ -47,7 +47,7 @@ void Interface::open_posters() {
     };
     for (Poster& one : w.small) look(one);
     look(w.big);
-    if (changed) ask(Request::What::kProgressChanged);
+    if (changed) order("posters");
 }
 
 // One of them, as it hangs there. `which` is its place among the small ones.
@@ -135,10 +135,10 @@ void Interface::wanted_page() {
     pointed_words(words);
     if (swapped < 0) return;
     then_ = [this, swapped] {
+        order(std::string("swap ") + poster_table()[size_t(progress.posters.small[size_t(swapped)].kind)].id);
         progress.posters.swap(swapped, menu_.today);
         ui_.set_focus(Ui::id("poster", swapped));
         ui_.cue(Cue::kOn);
-        ask(Request::What::kProgressChanged);
         speak(words_about_poster(progress.posters.small[size_t(swapped)]), true);
     };
 }

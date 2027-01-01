@@ -20,6 +20,7 @@
 #include "play/aim_help.h"
 #include "ui/hunter_show.h"
 #include "ui/interface.h"
+#include "network/account.h"
 #include "ui/match_flow.h"
 #include "ui/sample_match.h"
 
@@ -31,7 +32,8 @@ public:
     static std::unique_ptr<InterfaceHost> create(id<MTLDevice> device, MTLPixelFormat output, const std::string& content, std::string& error);
 
     // Lets the menus start real matches. Without this they show the sample match.
-    void connect(MatchServices services);
+    // `account` is the player's on our servers, or null in a game without any.
+    void connect(MatchServices services, std::unique_ptr<OurAccount> account);
     // The way into a match and back. Null while the sample is on show.
     MatchFlow* flow() const { return sampling_ ? nullptr : flow_.get(); }
 
@@ -49,9 +51,10 @@ public:
 
     // From the last time, with what the player has earned. New settings suit the system's accessibility settings.
     // `everything` lets the player use every skin and Hunter, for trying them out.
-    void load_settings(bool everything);
+    // `account` is what was kept of their account on our servers, empty for somebody new. Without our servers there is none.
+    void load_settings(bool everything, const std::optional<std::string>& account);
     // What the player had on the last time. Can be called before there is an interface, on any thread.
-    static Profile saved_profile(const std::vector<HunterKind>& hunters, bool everything);
+    static Profile saved_profile(const std::vector<HunterKind>& hunters, bool everything, const std::optional<std::string>& account);
     static Settings saved_settings();  // The same for these.
     void save_settings() const;
 
@@ -69,6 +72,7 @@ public:
     const MenuState& menu() const { return flow() ? flow_->menu() : sample_->menu(); }
     const HudState& hud() const { return flow() ? flow_->hud() : sample_->hud(); }
     void set_frame_rate(int frames_a_second);
+    void files_were_changed() { changed_files_ = true; }  // By somebody else than us. That ends the game.
     void set_display(int hz, bool bright) { displays_hz_ = hz, display_is_bright_ = bright; }  // How often it refreshes, and whether it can show more than white.
     double seconds_to_build() const { return build_seconds_; }  // Main thread time for the last frame.
 
@@ -100,9 +104,11 @@ private:
     std::array<int, 2> pictured_levels_ = {};  // Which levels have their large badges there: an even one and an odd one.
     float2 pixels_;
     std::unique_ptr<SampleMatch> sample_;
-    std::unique_ptr<MatchFlow> flow_;
+    std::unique_ptr<OurAccount> account_;      // Or null. Then this Mac keeps what the player has earned.
+    std::unique_ptr<MatchFlow> flow_;          // It asks the account for its key.
     Progress earned_;                          // The player's own, while the sample shows somebody else's.
     std::string computer_;
+    bool changed_files_ = false;
     int displays_hz_ = 60;
     bool display_is_bright_ = false, can_make_frames_ = false;
     ControlReader controls_;

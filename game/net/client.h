@@ -23,6 +23,7 @@ public:
     void wish(const Wish& wish);
     void say_goodbye();              // Before leaving on purpose.
     void talk(const Talk& talk);     // To your team.
+    void say(const Say& say);        // About another player, to the people who run the servers.
 
     State state() const { return state_; }
     Refusal refusal() const { return refusal_; }
