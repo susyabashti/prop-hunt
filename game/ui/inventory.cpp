@@ -41,6 +41,7 @@ std::string whole_name(const Belonging& b) { return b.weapon >= 0 ? b.of + ", " 
 void Interface::open_inventory() {
     things_ = {};
     carry_ = {.open = true};                      // From the top.
+    sort_things();
 }
 
 void Interface::show_inventory(const Wanted& wanted, int look) {
@@ -48,6 +49,7 @@ void Interface::show_inventory(const Wanted& wanted, int look) {
     open_inventory();
     things_.wanted = wanted;
     sort_things();
+    ui_.forget_focus();
     if (look >= 0 && look < int(things_.shown.size())) look_at_thing(things_.shown[size_t(look)]);
 }
 
@@ -86,7 +88,7 @@ std::string Interface::words_for_inventory() const {
 
 void Interface::stop_typing(bool to_tiles) {
     if (!std::exchange(things_.typing, false)) return;
-    if (to_tiles && !things_.shown.empty()) ui_.set_focus(tile_of(things_.shown[0]));
+    if (to_tiles && !things_.shown.empty()) ui_.lead_to(tile_of(things_.shown[0]));
 }
 
 // While the player types, letters belong to the field and not to the keys they are on. True when the event was for it.
@@ -144,7 +146,7 @@ void Interface::search_field() {
     }
     if (clears) p.text(words, x, y, style);
     else if (!t.typing) p.text("Search", x, y, style);
-    if (t.typing && (ui_.calm || std::fmod(ui_.now(), 1.0) < 0.55)) p.fill({x + (clears ? p.measure(words, style) + 2 : 0), kField.y + 11, 2.5f, 22}, kInk, 1);
+    if (t.typing && (ui_.calm || std::fmod(ui_.now(), 1.0) < 0.55)) p.fill({x + (clears ? p.measure(words, style) + 4 : 0), kField.y + 11, 2.5f, 22}, kInk, 1);
     ui_.name(kSearch, "Search"), ui_.value(kSearch, t.wanted.words), ui_.kind(kSearch, "text field");
     if (!clears) return;
     const WidgetId id = Ui::id("search-clear");
@@ -296,6 +298,10 @@ void Interface::empty_inventory() {
         }
     } else if (progress.waiting()) {
         barrel_button({550, 510, 340, 76});
+    } else {
+        const WidgetId id = Ui::id("play");
+        ui_.focus_first(id), ui_.main_action(id);
+        if (ui_.button(id, {590, 510, 260, 76}, "Play", {.kind = ButtonKind::kMain, .icon = "play", .text = 34})) then_ = [this] { go(Screen::kPlay); };
     }
 }
 

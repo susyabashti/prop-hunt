@@ -12,6 +12,9 @@ way it all looks were approved on 2026-12-30.
 | `game/progress/honours` | The twelve badges, the levels of the weapons and the badge of the year: names, numbers and what they bring |
 | `game/progress/posters` | The wanted posters: what they ask for, when they come and what they count |
 | `game/ui/owned` | What a player may put on: earned skins, the first Hunters, and those they met |
+| `game/ui/belongings` | All of it as one list for the inventory, sorted, filtered and searched |
+| `game/ui/inventory.cpp` | The inventory |
+| `game/ui/rarity` | The colours that names have by rarity. A new rarity needs its two colours there |
 | `game/ui/rewards.cpp` | The screens: XP after a match, all levels, opening a barrel |
 | `game/ui/level_up.cpp` | The moment a level is reached: the new badge after a match, and the sign for a weapon during one |
 | `game/ui/posters.cpp` | The posters on their wall |
@@ -59,6 +62,8 @@ tends to come late, and whoever has one early was lucky.
 
 The rarity is in `content/characters/hunters.json`. A Hunter without one is there for everybody from the start. When a new
 one comes, `kLastStranger` in `game/progress/progress.h` has to grow by five levels.
+
+The day on which somebody came is saved with them, for the inventory. Those who came before 2027 have none and are listed last.
 
 ## Wanted posters
 

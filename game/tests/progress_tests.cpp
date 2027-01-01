@@ -585,7 +585,9 @@ void hunters_are_a_surprise() {
             Progress saved;
             read_text(to_text(p), saved);
             CHECK(!who.empty() && !p.met(who) && p.stranger == who && saved.stranger == who && saved.strangers == 1 && saved.hunters == p.hunters, "'%s' was lost", who.c_str());
-            CHECK(p.meet_stranger() == who && p.met(who) && p.waiting() == 0, "'%s' did not come", who.c_str());
+            CHECK(p.meet_stranger(20000 + level) == who && p.met(who) && p.waiting() == 0, "'%s' did not come", who.c_str());
+            read_text(to_text(p), saved = {});
+            CHECK(saved.hunters == p.hunters && saved.hunter_days == p.hunter_days && saved.hunter_days[who] == 20000 + level, "the day on which '%s' came was lost", who.c_str());
         }
         ++first[p.hunters[0]];
         if (i % 100) continue;

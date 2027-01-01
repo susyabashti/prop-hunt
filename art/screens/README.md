@@ -28,7 +28,8 @@ are the palette names from there. `ui.json` repeats the values so it can be used
 3. **The middle belongs to the world.** In a match everything fixed sits at the edges. Only the aim
    point, hit marks, sound marks and short messages may enter the middle.
 4. **Never colour alone.** A team colour always comes with its icon: a hat for Hunters, a barrel with
-   eyes for Props. Low, empty and popped states also change shape or words.
+   eyes for Props. Low, empty and popped states also change shape or words. The one exception is
+   [the colour of a name](#names-show-how-rare-something-is).
 5. **One yellow button.** Sun yellow marks the one main action on a screen, the selected item, and
    you in every list of players.
 
@@ -46,7 +47,7 @@ are the palette names from there. `ui.json` repeats the values so it can be used
 
 | Code | Screen | Goes to |
 | :--- | :--- | :--- |
-| M1 | Main menu | M2, M5, M6, M7, quit |
+| M1 | Main menu | M2, M5, Inventory, Rewards, M7, quit |
 | M2 | Play: maps, team size, quick or private | M3 |
 | M3 | Finding a match. The menu stays usable | M4 when found, M1 on cancel |
 | M4 | Lobby: both teams, ready, swap team, invite | H1 or P1 when the countdown ends |
@@ -54,6 +55,7 @@ are the palette names from there. `ui.json` repeats the values so it can be used
 | M5b | Choose a Hunter: a list of portraits, and one large live Hunter to turn and look at. M5c shows it with 24 | M5 |
 | M6 | A closer look: turn the weapon, see and inspect it in your hands, move the light | M5 |
 | M6b | A closer look at the gloves, alone or holding your weapon | M5 |
+| Inventory | All that the player has earned, to sort, filter and search. Each opens large, to put it on | M5b for a Hunter, M1 |
 | M7 to M11 | Settings: graphics, controls, crosshair, sound, accessibility | back to where you came from |
 | M11b | Settings, Credits: whose work is in the game, with each licence | back to where you came from |
 | M12 | Pause. The match keeps running behind it | the match, M5, M7, M1 |
@@ -125,6 +127,42 @@ The numbers are in `loadout` in `ui.json`. The owner chose this version from
 No empty places and no locks show for skins that a player does not have. The one list of skins that a player can put on is
 `skins_for()` in `game/ui/owned.cpp`.
 
+## Names show how rare something is
+
+The owner asked for it on 2027-01-01, after Counter-Strike 2: the name of something is painted in the colour of its rarity
+wherever it stands, and no screen says the rarity in words.
+
+| | On paper | On the world or on smoke |
+| :--- | :--- | :--- |
+| Common | `#5b7186` | `#b3c9dc` |
+| Fine | `#1c6dd0` | `#62b5ff` |
+| Rare | `#6d1fb0` | `#b57bff` |
+| Legendary | `#c6246f` | `#ff6fae` |
+| Mastery, earned with the levels of a weapon | `#8a6200` | `#e8bd5a` |
+
+- They are in `game/ui/rarity.cpp` and nowhere else. What everybody has, such as a plain weapon, keeps the ordinary colour.
+- It holds for the inventory, the Loadout, barrels, the list of Hunters, the weapon in a match, its inspection, and replays.
+- When a Hunter takes out a weapon with a skin, its name stands above the ammunition for 2.6 seconds.
+- The colours differ in brightness too, so they can be told apart without seeing red or green. Small diamonds, one for each
+  step, stay where the player decides by rarity: on the three cards of a barrel and beside a Hunter. Menus that are read
+  aloud say the word.
+
+## The inventory
+
+- It has its own row in the main menu, because what somebody owns is not the same question as what they carry.
+- It lists only what was earned, the newest first: whoever comes here has most often just got something. Nothing is locked or
+  missing, so it never looks like a shop (Zeigarnik Effect, left out on purpose).
+- A tile has a picture, the name in its colour, a band of the same colour along the bottom, and what it is for. The band
+  lets the eye find the rare ones in a full page (Von Restorff Effect). Yellow with a check is what the player has on.
+- The tabs are those of the Loadout, and work the same way, with Hunters and All added (Jakob's Law). Only those with something
+  in them show.
+- Three ways to narrow it down stand in one row: search, rarity and order. The switches for the rarity are the only place that
+  names the colours, so this is where they are learnt (Recognition over recall).
+- Search finds the name, the weapon, the type, the rarity and the condition, in any order: `ak kraken`. It needs no Return.
+- One line at the bottom says the condition and wear of what is pointed at, so the tiles don't have to.
+- A click opens it large, and one yellow button puts it on. A Hunter opens where Hunters are chosen.
+- With nothing in it, it says where things come from, and leads to a barrel that waits or to a match.
+
 ## XP, levels and barrels
 
 Approved on 2026-12-30, from a [page to click through](https://claude.ai/artifact/QSFBAohmaZzqo2QEy85qRH). What pays how much is in
@@ -145,7 +183,7 @@ Approved on 2026-12-30, from a [page to click through](https://claude.ai/artifac
   and what comes with them.
 - A new Hunter is a surprise. The levels show a hat and a question mark, and the barrel stands where the Hunter will
   stand, drawn live, in front of the light of their rarity. The rarity also shows where Hunters are chosen.
-- A barrel takes one press to open. It shows three skins with their rarity in words and colour, and the player keeps one.
+- A barrel takes one press to open. It shows three skins with their rarity in colour and as small diamonds, and the player keeps one.
   Leaving the screen loses nothing: the three wait.
 - Rewards has three pages along the top, as the Loadout has its categories: Level, Badges and Mastery. Q and E or the
   lower shoulder buttons go through them.

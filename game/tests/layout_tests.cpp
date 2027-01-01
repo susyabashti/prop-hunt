@@ -292,6 +292,22 @@ std::vector<Kind> everything() {
             for (MenuPlayer& p : *team) p.note = "Computer player", p.muted = p.can_mute, p.talking = !p.muted;
         m.starts_in = -1;
     });
+    for (int type = 0; type <= kPropType; ++type)
+        for (int sort = 0; sort < int(Sort::kCount); ++sort)
+            if (type == kAllTypes || sort == type % int(Sort::kCount))
+                add("inventory", "type " + std::to_string(type) + ", order " + std::to_string(sort), [type, sort](Game& g) {
+                    g.ui.progress.everything = type != kAllTypes;
+                    g.ui.show_inventory({.type = type, .sort = Sort(sort)});
+                });
+    add("inventory", "a long search", [](Game& g) {
+        g.click("Search");
+        g.ui.enter_text("Workshop mallet, Lantern Dragon, Battle-Scarred, and a lot of other words");
+    });
+    for (int f = 0; f < int(finish_table().size()); ++f)
+        add("inventory", finish_table()[size_t(f)].name, [f](Game& g) {
+            g.ui.progress.items = {{finish_table()[size_t(f)].weapon, finish_table()[size_t(f)].id, 0.7f}}, g.ui.progress.hunters.clear();
+            g.ui.show_inventory({}, 0);
+        });
     for (int map = 0; map < kMapCount; ++map) told("lobby", map_name(MapId(map)), [map](MenuState& m, HudState&) { m.map = MapId(map); });
     for (int c = 0; c < 6; ++c)
         add("loadout", "category " + std::to_string(c + 1), [c](Game& g) {

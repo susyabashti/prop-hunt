@@ -12,8 +12,8 @@
 
 namespace ph {
 
-// What the tabs are for. The first are the categories of the weapons, in the same order.
 enum class Sort : uint8_t { kNewest, kRarity, kType, kName, kCount };
+// What the tabs are for. The first are the categories of the weapons, in the same order.
 constexpr int kGloveType = int(WeaponCategory::kCount), kHunterType = kGloveType + 1, kPropType = kGloveType + 2, kAllTypes = 0;
 
 struct Belonging {
@@ -37,7 +37,7 @@ struct Wanted {
     int type = kAllTypes;
     uint8_t paints = 0;              // One bit for each NameColour. None at all means any.
     Sort sort = Sort::kNewest;
-    std::string words;               // Each of these has to be in it somewhere.
+    std::string words;               // A word of it has to begin with each of these.
     bool operator==(const Wanted&) const = default;
     bool has(NameColour p) const { return paints >> int(p) & 1; }
     bool narrowed() const { return paints || !words.empty(); }
@@ -45,7 +45,7 @@ struct Wanted {
 // Places in `all`, in the order to show them.
 std::vector<int> pick_out(const std::vector<Belonging>& all, const Wanted& wanted);
 
-// In small letters, and with a straight ' as it is on a keyboard.
+// In small letters and without - and ’, so that ak47 finds the AK-47 and krakens the Kraken’s Toll.
 std::string for_search(std::string_view text);
 
 }  // namespace ph
