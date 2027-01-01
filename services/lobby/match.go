@@ -23,7 +23,7 @@ type wanted struct {
 	TeamSize int
 	Official bool // It pays.
 
-	results string // The file that says what everyone did. Only for an official one.
+	results string // The file that says what everyone did.
 	told    func() // There is something new in it.
 }
 
@@ -42,7 +42,7 @@ type match interface {
 
 // wordOnPlayer says who an account is and what they own. So nobody can show others a name, a level or a skin that is not theirs.
 func wordOnPlayer(a account) string {
-	return fmt.Sprintf("player %x %d %x %x", a.ID, a.NoVoice.Unix(), a.fullName(), a.Progress)
+	return fmt.Sprintf("player %x %d %x %x", a.ID, a.NoVoice.Unix(), a.FullName(), a.Progress)
 }
 func wordOut(id int64, why string) string { return fmt.Sprintf("out %x %s", id, why) }
 
@@ -104,10 +104,7 @@ const exitPortTaken = 3
 func (s *localStarter) start(ctx context.Context, w wanted, port uint16) (match, error) {
 	m := &localMatch{at: netip.AddrPortFrom(s.public, port), secret: newMatchKey(), ended: make(chan struct{}), told: w.told}
 	args := []string{"--watched", "--content", s.content, "--map", w.Map,
-		"--team", strconv.Itoa(w.TeamSize), "--address", s.public.String(), "--port", strconv.Itoa(int(port))}
-	if w.results != "" {
-		args = append(args, "--results", w.results)
-	}
+		"--team", strconv.Itoa(w.TeamSize), "--address", s.public.String(), "--port", strconv.Itoa(int(port)), "--results", w.results}
 	m.cmd = exec.Command(s.program, args...)
 	m.cmd.Stderr = os.Stderr
 	m.cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true} // So that Ctrl-C here does not end the matches at once.

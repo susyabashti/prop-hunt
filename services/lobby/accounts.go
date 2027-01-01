@@ -20,6 +20,7 @@ var (
 	errNoAccount = errors.New("no_account") // The key opens no account, or not any more.
 	errBadName   = errors.New("bad_name")
 	errNotNow    = errors.New("not_now") // Such as opening a barrel when there is none.
+	errBanned    = errors.New("banned")
 )
 
 // banned is for a player who may not come in until then.
@@ -28,7 +29,7 @@ type banned struct {
 	reason string
 }
 
-func (b banned) Error() string { return "banned" }
+func (b banned) Error() string { return errBanned.Error() }
 
 // account is one player. It has no address, no email and nothing else that says who they are.
 type account struct {
@@ -43,7 +44,7 @@ type account struct {
 	Renamed   time.Time
 }
 
-func (a account) fullName() string { return fmt.Sprintf("%s #%04d", a.Name, a.Number) }
+func (a account) FullName() string { return fmt.Sprintf("%s #%04d", a.Name, a.Number) }
 
 const (
 	rescueLetters = 20

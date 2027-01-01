@@ -17,7 +17,7 @@ import (
 // Each match server writes what its players did into a file of its own, in a folder that outlives both programs. So nothing
 // is lost when this service stops in the middle of a match. The first line is ours:
 //
-//	lobby 9C2K7QF2M4XB village 4
+//	lobby 9C2K7QF2M4XB village 4 official
 //
 // Then the match server adds lines, and never changes one: see platforms/server/main.cpp.
 
@@ -32,8 +32,12 @@ func (r *results) begin(id string, w wanted) (path string, err error) {
 	if err := os.MkdirAll(r.folder, 0o700); err != nil {
 		return "", err
 	}
+	kind := "fun"
+	if w.Official {
+		kind = "official"
+	}
 	path = filepath.Join(r.folder, id+".txt")
-	return path, os.WriteFile(path, fmt.Appendf(nil, "lobby %s %s %d\n", id, w.Map, w.TeamSize), 0o600)
+	return path, os.WriteFile(path, fmt.Appendf(nil, "lobby %s %s %d %s\n", id, w.Map, w.TeamSize, kind), 0o600)
 }
 
 // settle pays for what is in the file from there on, and returns how far it got.
@@ -48,9 +52,9 @@ func (r *results) settle(ctx context.Context, path string, from int64) (int64, e
 	if err != nil {
 		return from, err
 	}
-	var id, where string
+	var id, where, kind string
 	var teamSize int
-	if _, err := fmt.Sscanf(first, "lobby %s %s %d\n", &id, &where, &teamSize); err != nil {
+	if _, err := fmt.Sscanf(first, "lobby %s %s %d %s\n", &id, &where, &teamSize, &kind); err != nil {
 		return from, fmt.Errorf("%s does not begin like one of ours: %w", path, err)
 	}
 	from = max(from, int64(len(first)))
@@ -66,20 +70,43 @@ func (r *results) settle(ctx context.Context, path string, from int64) (int64, e
 			}
 			return from, err
 		}
-		if one, err := readRound(line); err != nil {
-			r.logf("%s: %v", filepath.Base(path), err)
-		} else {
-			one.Match, one.Map, one.TeamSize = id+"-"+one.Match, where, teamSize
-			if err := r.store.pay(ctx, one); errors.Is(err, errNotNow) {
-				r.logf("%s: %v", filepath.Base(path), err) // It will not be better the next time.
-			} else if err != nil {
-				return from, err
-			} else {
-				r.paid(one.Account)
-			}
+		err = r.take(ctx, line, id, where, teamSize, kind == "official")
+		if errors.Is(err, errNotNow) || errors.Is(err, errBadRequest) {
+			r.logf("%s: %v", filepath.Base(path), err) // It will not be better the next time.
+		} else if err != nil {
+			return from, err
 		}
 		from += int64(len(line))
 	}
+}
+
+// take does what one line asks for.
+func (r *results) take(ctx context.Context, line, lobby, where string, teamSize int, official bool) error {
+	if strings.HasPrefix(line, "said ") {
+		words := strings.SplitN(strings.TrimSpace(line), " ", 6)
+		if len(words) < 6 {
+			return fmt.Errorf("%w: %q", errBadRequest, line)
+		}
+		by, err := strconv.ParseInt(words[1], 16, 64)
+		about, err2 := strconv.ParseInt(words[2], 16, 64)
+		if err != nil || err2 != nil {
+			return fmt.Errorf("%w: %q", errBadRequest, line)
+		}
+		return r.store.hear(ctx, said{By: by, About: about, What: words[4], Lobby: lobby, Match: lobby + "-" + words[3], Map: where, Facts: words[5]})
+	}
+	one, err := readRound(line)
+	if err != nil {
+		return fmt.Errorf("%w: %v", errBadRequest, err)
+	}
+	if !official {
+		return nil
+	}
+	one.Match, one.Map, one.TeamSize = lobby+"-"+one.Match, where, teamSize
+	if err := r.store.pay(ctx, one); err != nil {
+		return err
+	}
+	r.paid(one.Account)
+	return nil
 }
 
 // readRound reads a line such as "round 1f3a... 1 19 0a1b... round=3 people=6 won=1".
@@ -117,7 +144,11 @@ func readRound(line string) (round, error) {
 func (r *results) follow(path string, news <-chan struct{}, over <-chan struct{}) {
 	var at int64
 	try := func() (err error) {
-		if at, err = r.settle(context.Background(), path, at); err != nil {
+		at, err = r.settle(context.Background(), path, at)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil // Somebody cleared it away.
+		}
+		if err != nil {
 			r.logf("a match could not be paid yet: %v", err)
 		}
 		return err

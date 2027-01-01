@@ -109,7 +109,6 @@ func (ls *lobbies) create(ctx context.Context, who netip.Addr, owner int64, vers
 
 	ctx, cancel := context.WithTimeout(ctx, ls.limits.Start)
 	defer cancel()
-	var results string
 	news := make(chan struct{}, 1)
 	w.told = func() {
 		select {
@@ -117,15 +116,13 @@ func (ls *lobbies) create(ctx context.Context, who netip.Addr, owner int64, vers
 		default: // It is on its way already.
 		}
 	}
-	if w.Official {
-		var err error
-		if results, err = ls.results.begin(newLetters(12), w); err != nil {
-			ls.release(port, who)
-			ls.logf("no file for the results of a match: %v", err)
-			return nil, errBusy
-		}
-		w.results = results
+	path, err := ls.results.begin(newLetters(12), w)
+	if err != nil {
+		ls.release(port, who)
+		ls.logf("no file for the results of a match: %v", err)
+		return nil, errBusy
 	}
+	w.results = path
 	m, err := ls.starter.start(ctx, w, port)
 	// A match from before this service was started again may still go on there.
 	for tries := 0; errors.Is(err, errPortTaken) && tries < 20; tries++ {
@@ -143,9 +140,7 @@ func (ls *lobbies) create(ctx context.Context, who netip.Addr, owner int64, vers
 	}
 	if err != nil {
 		ls.release(port, who)
-		if results != "" {
-			os.Remove(results)
-		}
+		os.Remove(path)
 		if !errors.Is(err, errOtherVersion) {
 			ls.logf("no match could be started: %v", err)
 			err = errBusy
@@ -162,9 +157,7 @@ func (ls *lobbies) create(ctx context.Context, who netip.Addr, owner int64, vers
 	count := len(ls.open)
 	ls.mu.Unlock()
 	ls.logf("opened a lobby on port %d, map %s, %d open", port, w.Map, count)
-	if results != "" {
-		go ls.results.follow(results, news, m.done())
-	}
+	go ls.results.follow(path, news, m.done())
 	go ls.watch(l, port)
 	return l, nil
 }
@@ -265,15 +258,21 @@ func (ls *lobbies) refresh(id int64) {
 	}
 }
 
-// throwOut takes an account out of its match, for good.
-func (ls *lobbies) throwOut(id int64) {
+// throwOut takes an account out of its match. The reason is for the player: "banned" or "elsewhere".
+func (ls *lobbies) throwOut(id int64, why string) {
 	ls.mu.Lock()
 	l := ls.at[id]
 	delete(ls.at, id)
 	ls.mu.Unlock()
 	if l != nil {
-		l.match.tell(wordOut(id, "banned"))
+		l.match.tell(wordOut(id, why))
 	}
+}
+
+func (ls *lobbies) count() int {
+	ls.mu.Lock()
+	defer ls.mu.Unlock()
+	return len(ls.open)
 }
 
 // playing counts everyone who is in a match right now.

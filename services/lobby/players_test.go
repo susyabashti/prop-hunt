@@ -35,8 +35,14 @@ func TestFriendsPlay(t *testing.T) {
 	}
 	l := usualLimits
 	l.Empty, l.PortFrom = 5*time.Second, 40300
-	ls := newLobbies(l, s, version, maps, t.Logf)
-	w := &web{lobbies: ls}
+	accounts, err := openStore(t.TempDir(), gameRules{s.program, s.content}, t.Logf)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer accounts.close()
+	paid := &results{folder: t.TempDir(), store: accounts, logf: t.Logf}
+	ls := newLobbies(l, s, accounts, paid, version, maps, t.Logf)
+	w := newWeb(ls, "", false)
 	server := httptest.NewServer(w.routes())
 	defer server.Close()
 	w.origin = server.URL
@@ -57,14 +63,16 @@ func TestFriendsPlay(t *testing.T) {
 func TestMatchServerProgram(t *testing.T) {
 	t.Parallel()
 	s, _ := realParts(t)
-	m, err := s.start(t.Context(), village, 40350)
+	here := village
+	here.results = t.TempDir() + "/results.txt"
+	m, err := s.start(t.Context(), here, 40350)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.start(t.Context(), village, 40350); !errors.Is(err, errPortTaken) {
+	if _, err := s.start(t.Context(), here, 40350); !errors.Is(err, errPortTaken) {
 		t.Errorf("a second one on the same port: %v", err)
 	}
-	if _, err := s.start(t.Context(), wanted{"nowhere", 4}, 40351); err == nil || errors.Is(err, errPortTaken) {
+	if _, err := s.start(t.Context(), wanted{Map: "nowhere", TeamSize: 4, results: here.results}, 40351); err == nil || errors.Is(err, errPortTaken) {
 		t.Errorf("a map that does not exist: %v", err)
 	}
 	m.stop()

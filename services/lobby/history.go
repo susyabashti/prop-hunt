@@ -63,8 +63,8 @@ func (s *store) history(ctx context.Context, id int64) (history, error) {
 		if err := first(&n.Disguise, "SELECT disguise FROM rounds WHERE account = ? AND disguise <> '' GROUP BY disguise ORDER BY sum(hidden) DESC, disguise LIMIT 1"); err != nil {
 			return err
 		}
-		// SQLite takes the bare columns from the same row as max(round), which is the newest one.
-		rows, err := tx.QueryContext(ctx, `SELECT r.match, m.map, max(r.round), r.our_wins, r.their_wins, r.over, r.match_won, max(r.ended) AS last, max(r.ended) - min(r.ended), sum(r.catches), sum(r.hidden), sum(r.xp)
+		// What is counted after each round only grows, so the largest is the last.
+		rows, err := tx.QueryContext(ctx, `SELECT r.match, m.map, max(r.our_wins), max(r.their_wins), max(r.over), max(r.match_won), max(r.ended) AS last, max(r.ended) - min(r.ended), sum(r.catches), sum(r.hidden), sum(r.xp)
 			FROM rounds r JOIN matches m ON m.id = r.match WHERE r.account = ? GROUP BY r.match ORDER BY last DESC, r.match LIMIT ?`, id, matchesShown)
 		if err != nil {
 			return err
@@ -72,8 +72,7 @@ func (s *store) history(ctx context.Context, id int64) (history, error) {
 		defer rows.Close()
 		for rows.Next() {
 			p := played{With: []string{}}
-			var round int
-			if err := rows.Scan(&p.id, &p.Map, &round, &p.OurWins, &p.TheirWins, &p.Over, &p.Won, &p.Ended, &p.Seconds, &p.Catches, &p.Hidden, &p.XP); err != nil {
+			if err := rows.Scan(&p.id, &p.Map, &p.OurWins, &p.TheirWins, &p.Over, &p.Won, &p.Ended, &p.Seconds, &p.Catches, &p.Hidden, &p.XP); err != nil {
 				return err
 			}
 			h.Matches = append(h.Matches, p)
@@ -102,7 +101,7 @@ func (s *store) playedWith(ctx context.Context, id int64, p *played) error {
 		if err := rows.Scan(&a.ID, &a.Name, &a.Number); err != nil {
 			return err
 		}
-		p.With = append(p.With, a.fullName())
+		p.With = append(p.With, a.FullName())
 	}
 	return rows.Err()
 }

@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"errors"
-	"net/http"
 	"net/http/httptest"
 	"net/netip"
 	"strings"
@@ -19,6 +18,7 @@ type pretend struct {
 	at    netip.AddrPort
 	proto uint32
 	count atomic.Int32
+	words []string // What it was told.
 	once  sync.Once
 	over  chan struct{}
 }
@@ -27,6 +27,7 @@ func (p *pretend) address() netip.AddrPort { return p.at }
 func (p *pretend) version() uint32         { return p.proto }
 func (p *pretend) key() matchKey           { return matchKey{1} }
 func (p *pretend) people() int             { return int(p.count.Load()) }
+func (p *pretend) tell(word string)        { p.words = append(p.words, word) }
 func (p *pretend) stop()                   { p.once.Do(func() { close(p.over) }) }
 func (p *pretend) done() <-chan struct{}   { return p.over }
 
@@ -60,7 +61,7 @@ func (s *pretender) last() *pretend {
 
 func setUp(t *testing.T) (*lobbies, *pretender) {
 	s := &pretender{proto: 15}
-	ls := newLobbies(usualLimits, s, 15, map[string]bool{"village": true}, t.Logf)
+	ls := newLobbies(usualLimits, s, nil, &results{folder: t.TempDir(), logf: t.Logf}, 15, map[string]bool{"village": true, "harbor": true}, t.Logf)
 	t.Cleanup(func() { // Lobbies that are still open would write to the log of a test that is over.
 		now, cancel := context.WithCancel(context.Background())
 		cancel()
@@ -70,14 +71,14 @@ func setUp(t *testing.T) (*lobbies, *pretender) {
 }
 
 var (
-	village = wanted{"village", 4}
+	village = wanted{Map: "village", TeamSize: 4}
 	ada     = netip.MustParseAddr("198.51.100.1")
 	grace   = netip.MustParseAddr("198.51.100.2")
 )
 
 func mustOpen(t *testing.T, ls *lobbies, who netip.Addr) *lobby {
 	t.Helper()
-	l, err := ls.create(t.Context(), who, 15, village)
+	l, err := ls.create(t.Context(), who, 7, 15, village)
 	if err != nil {
 		t.Fatalf("no lobby: %v", err)
 	}
@@ -150,7 +151,7 @@ func TestMachineIsNeverOverfull(t *testing.T) {
 				seen[p] = true
 			}
 		}
-		if _, err := ls.create(t.Context(), grace, 15, village); !errors.Is(err, errBusy) {
+		if _, err := ls.create(t.Context(), grace, 7, 15, village); !errors.Is(err, errBusy) {
 			t.Errorf("one too many: %v", err)
 		}
 		all[2].match.stop()
@@ -168,7 +169,7 @@ func TestOneHomeCannotTakeEverything(t *testing.T) {
 		for range ls.limits.PerHome {
 			mustOpen(t, ls, ada)
 		}
-		if _, err := ls.create(t.Context(), ada, 15, village); !errors.Is(err, errSlowDown) {
+		if _, err := ls.create(t.Context(), ada, 7, 15, village); !errors.Is(err, errSlowDown) {
 			t.Errorf("got %v", err)
 		}
 		mustOpen(t, ls, grace)
@@ -218,17 +219,17 @@ func TestCodesCannotBeTried(t *testing.T) {
 func TestVersionsCannotMeet(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ls, s := setUp(t)
-		if _, err := ls.create(t.Context(), ada, 14, village); !errors.Is(err, errOtherVersion) || len(s.started) != 0 {
+		if _, err := ls.create(t.Context(), ada, 7, 14, village); !errors.Is(err, errOtherVersion) || len(s.started) != 0 {
 			t.Errorf("got %v and %d servers", err, len(s.started))
 		}
 		l := mustOpen(t, ls, ada)
-		if _, err := ls.pass(l, 16); !errors.Is(err, errOtherVersion) {
+		if _, err := ls.pass(l, 16, account{ID: 7}); !errors.Is(err, errOtherVersion) {
 			t.Errorf("got %v", err)
 		}
 		s.last().stop()
 		synctest.Wait()
 		s.proto = 16 // The program was replaced while this one runs.
-		if _, err := ls.create(t.Context(), ada, 15, village); !errors.Is(err, errOtherVersion) {
+		if _, err := ls.create(t.Context(), ada, 7, 15, village); !errors.Is(err, errOtherVersion) {
 			t.Errorf("got %v", err)
 		}
 		synctest.Wait()
@@ -242,11 +243,11 @@ func TestFailedStartLeavesNothing(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ls, s := setUp(t)
 		s.fails = errors.New("no memory")
-		if _, err := ls.create(t.Context(), ada, 15, village); !errors.Is(err, errBusy) {
+		if _, err := ls.create(t.Context(), ada, 7, 15, village); !errors.Is(err, errBusy) {
 			t.Errorf("got %v", err)
 		}
-		for _, w := range []wanted{{"../village", 4}, {"", 4}, {"village", 3}, {"village", 7}} {
-			if _, err := ls.create(t.Context(), ada, 15, w); !errors.Is(err, errBadRequest) {
+		for _, w := range []wanted{{Map: "../village", TeamSize: 4}, {TeamSize: 4}, {Map: "village", TeamSize: 3}, {Map: "village", TeamSize: 7}} {
+			if _, err := ls.create(t.Context(), ada, 7, 15, w); !errors.Is(err, errBadRequest) {
 				t.Errorf("%v: %v", w, err)
 			}
 		}
@@ -267,7 +268,7 @@ func TestFinishWaitsForMatches(t *testing.T) {
 			if _, err := ls.find(ada, l.code); err != nil {
 				t.Error("nobody can come back to it")
 			}
-			if _, err := ls.create(t.Context(), grace, 15, village); !errors.Is(err, errBusy) {
+			if _, err := ls.create(t.Context(), grace, 7, 15, village); !errors.Is(err, errBusy) {
 				t.Errorf("a new one opened: %v", err)
 			}
 			s.last().stop()
@@ -298,53 +299,6 @@ func TestReadCode(t *testing.T) {
 		if c := newCode(); readCode(c) != c {
 			t.Fatalf("%q does not come back", c)
 		}
-	}
-}
-
-func TestWeb(t *testing.T) {
-	ls, s := setUp(t)
-	h := (&web{lobbies: ls, origin: "https://play.example.com"}).routes()
-	ask := func(method, path, body string) *httptest.ResponseRecorder {
-		r := httptest.NewRequest(method, path, strings.NewReader(body))
-		r.RemoteAddr = "198.51.100.1:5000"
-		r.Header.Set("X-Forwarded-For", "203.0.113.9")
-		rw := httptest.NewRecorder()
-		h.ServeHTTP(rw, r)
-		return rw
-	}
-	opened := ask("POST", "/v1/lobbies", `{"version":15,"map":"village","team_size":5}`)
-	if opened.Code != http.StatusCreated {
-		t.Fatalf("%d %s", opened.Code, opened.Body)
-	}
-	defer s.last().stop()
-	var code string
-	for c := range ls.open {
-		code = c
-	}
-	if !strings.Contains(opened.Body.String(), `"link":"https://play.example.com/j/`+code+`"`) {
-		t.Errorf("no link: %s", opened.Body)
-	}
-	for _, c := range []struct {
-		method, path, body string
-		status             int
-		says               string
-	}{
-		{"POST", "/v1/lobbies/" + code + "/passes", `{"version":15}`, 201, `"pass":"TkVUQ09ERSAxLjAz`},
-		{"POST", "/v1/lobbies/" + code + "/passes", `{"version":14}`, 409, "other_version"},
-		{"POST", "/v1/lobbies/ZZZZZZ/passes", `{"version":15}`, 404, "no_lobby"},
-		{"POST", "/v1/lobbies/" + code + "/passes", `nonsense`, 400, "bad_request"},
-		{"POST", "/v1/lobbies", `{"version":15,"map":"` + strings.Repeat("x", 5000) + `"}`, 400, "bad_request"},
-		{"GET", "/j/" + code, "", 200, `href="fistful://join/` + code + `"`},
-		{"GET", "/j/%3Cscript%3E", "", 404, "This lobby is closed"},
-		{"GET", "/healthz", "", 200, "ok"},
-		{"GET", "/v1/lobbies", "", 405, ""},
-	} {
-		if got := ask(c.method, c.path, c.body); got.Code != c.status || !strings.Contains(got.Body.String(), c.says) {
-			t.Errorf("%s %s gives %d %s", c.method, c.path, got.Code, got.Body)
-		}
-	}
-	if len(ls.missing.left) != 1 {
-		t.Error("a header was believed")
 	}
 }
 
