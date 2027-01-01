@@ -100,7 +100,7 @@ def cover(H, x):
     az = np.arctan2(x[:, 0] - h.mid[0], -(x[:, 1] - h.mid[1]))
     edge = np.interp(az, h.az, h.edge[:, 2])
     near = (np.abs(np.degrees(az)) < ARCH + 12) & (x[:, 2] < h.crown(np.zeros(1), HIGH)[0, 2] + 0.014)
-    return (x[:, 2] > edge + 0.016) & ~near
+    return (x[:, 2] > edge + 0.024) & ~near
 
 
 def cloth(t):

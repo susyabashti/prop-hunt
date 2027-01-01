@@ -91,7 +91,7 @@ class Ink(Plain):
 
     def over(self, k, kind, col=None, **how):
         k = np.clip(np.asarray(k, np.float32), 0, 1)
-        self.names.append((CLOTH.get(kind, ""), k))
+        self.names.append((CLOTH.get(kind), k))
         return super().over(k, kind, col, **how)
 
     # -------- sewing
@@ -126,13 +126,14 @@ class Ink(Plain):
         return self
 
     def crumple(self, much=1.0, seed=481):
-        """Worn cloth is never flat: soft creases that stay in it after it was folded, sat on and washed."""
+        """Worn cloth is never flat: shallow dents and soft creases stay in it after it was folded, sat on and washed."""
         P = self.t.Q if hasattr(self.t, "Q") else self.t.P
-        where = np.clip(0.55 + 0.6 * st.n_(P, 7, seed, 2), 0.1, 1.3)
-        a_, b_ = np.abs(st.n_(P * np.float32([1, 1, 0.7]), 24, seed + 1, 2)), np.abs(st.n_(P, 62, seed + 2, 2))
-        ridge = np.exp(-(a_ / 0.16) ** 2) * 0.0011 + np.exp(-(b_ / 0.20) ** 2) * 0.00038 + 0.0007 * st.n_(P, 34, seed + 3, 2)
-        self.C = st.mix(self.C, np.clip(self.C * 1.20 + 0.04, 0, 0.9), 0.16 * np.exp(-(a_ / 0.07) ** 2) * where)
-        return self.up(much * where * ridge)
+        where = np.clip(0.6 + 0.6 * st.n_(P, 7, seed, 2), 0.15, 1.3)
+        q = P @ np.float32([[0.9, 0.3, 0.2], [-0.35, 0.9, 0.1], [-0.15, -0.2, 0.55]])  # longer than wide
+        a_, b_ = st.n_(q, 26, seed + 1, 2), st.n_(q, 70, seed + 2, 2)
+        top = np.clip(a_, 0, 2) ** 1.5
+        self.C = st.mix(self.C, np.clip(self.C * 1.16 + 0.03, 0, 0.9), 0.14 * np.clip(top - 0.3, 0, 1) * where)
+        return self.up(much * where * (0.0015 * top + 0.0005 * a_ + 0.00022 * b_))
 
     def tack(self, u, v, at, long=0.0090, turn=0.0):
         """A bar tack: zigzag thread over a bar of thread. u, v = where each spot lies."""
@@ -186,7 +187,7 @@ class Ink(Plain):
         self.dim(0.45 * row * np.exp(-(e / 0.00035) ** 2))
         self.r = (self.r * (1 - row) + 0.38 * row).astype(np.float32)
         self.m = np.maximum(self.m, shine * tooth).astype(np.float32)
-        self.names.append(("", row))
+        self.names.append((None, row))
         return self.fade(np.where(e > cloth, e - cloth - 0.0008, 9), 0.35, 0.0020).sew(np.where(e > cloth, e - cloth, 9), along, 0.0022)
 
     def done(self):

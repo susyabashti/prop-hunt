@@ -182,8 +182,8 @@ def trouser_pieces(x, F, W, rest, B, paint, count=4200, pocket=None, high=0.006,
     return a.Piece("trousers", y, T, h, lab, paint, scale, W=sew.nearest(x, y, W)[0])
 
 
-def sole(q, s, lugs=24, high=0.038, floor=-0.020):
-    """A thick lugged sole under one boot: a smooth band above, blocks with gaps between them below, and a hollow in front of the heel. floor = how far the ground is below the foot. Returns points and triangles."""
+def sole(q, s, lugs=24, high=0.038, floor=-0.020, lip=0.0025):
+    """A thick lugged sole under one boot: a smooth band above, blocks with gaps between them below, and a hollow in front of the heel. floor = how far the ground is below the foot, lip = how far its upper edge reaches in to the leather. Returns points and triangles."""
     p = q["x"][(q["side"] == s) & (q["kind"] > 0)]
     y0, y1 = p[:, 1].min() - 0.002, p[:, 1].max() + 0.004
     y = y0 + (y1 - y0) * (1 - np.cos(np.linspace(0, np.pi, 24))) / 2
@@ -206,7 +206,9 @@ def sole(q, s, lugs=24, high=0.038, floor=-0.020):
     toe = step(y0 + 0.045, y0 - 0.005, R[:, 1])
     z0 = 0.0085 * np.maximum(cut * 0.9, arch) + 0.0035 * toe
     rows = [np.column_stack([R + way * (0.0035 * cut + 0.002)[:, None], z0]), np.column_stack([R + way * (0.0035 * cut)[:, None], np.maximum(z0, 0.0015 + 0.0035 * toe)]),
-            np.column_stack([R + way * (0.0035 * cut)[:, None], 0.0115 + 0.002 * toe]), np.column_stack([R, 0.0135 + 0.002 * toe]), np.column_stack([R, np.full(n, high - 0.003) + 0.002 * toe]), np.column_stack([R + way * 0.0025, np.full(n, high) + 0.002 * toe])]
+            np.column_stack([R + way * (0.0035 * cut)[:, None], 0.0115 + 0.002 * toe]), np.column_stack([R, 0.0135 + 0.002 * toe]), np.column_stack([R, np.full(n, high - 0.003) + 0.002 * toe]), np.column_stack([R + way * lip, np.full(n, high) + 0.002 * toe])]
+    if lip > 0.0025:  # a flat welt between its rounded edge and the leather
+        rows[-1:] = [np.column_stack([R + way * 0.0020, np.full(n, high - 0.0005) + 0.002 * toe]), np.column_stack([R + way * lip, np.full(n, high) + 0.002 * toe])]
     V = np.concatenate(rows) + (0, 0, floor)
     f = a.tris(shapes.grid(n, len(rows)))
     v2, f2 = shell.cut_out(rows[0][:, :2], [], np.zeros((0, 2)), 0.001)
@@ -220,7 +222,7 @@ def sole(q, s, lugs=24, high=0.038, floor=-0.020):
     return V, np.concatenate([f, f2]), np.r_[np.zeros(len(f), int), np.ones(len(f2), int)]
 
 
-def boot_pieces(q, B, bx, bW, pal, paint, lace, rows=5, high=0.150, bow=0.0, count=760, lugs=24):
+def boot_pieces(q, B, bx, bW, pal, paint, lace, rows=5, high=0.150, bow=0.0, count=760, lugs=24, lip=0.0025, lace_r=0.0017):
     """Both boots: suede and canvas above, a lugged sole, laces."""
     out, foot, shin = [], B["foot_l"][1], B["calf_l"][1]
     soft = lambda y: sew.blend(y, sew.nearest(bx, np.column_stack([y[:, :2], np.maximum(y[:, 2], 0.004)]), bW)[0], 0.03)
@@ -233,7 +235,7 @@ def boot_pieces(q, B, bx, bW, pal, paint, lace, rows=5, high=0.150, bow=0.0, cou
         lab = a.tidy((np.abs(m[:, 0]) > np.where(m[:, 2] < 0.10, foot[0] + 0.004, mid)).astype(int), T, 3, 20)
         w = soft(y)
         out.append(a.Piece(f"boot {s}", y, T, a.hi(x, F), lab, paint, 1.0, W=w))
-        v, f, lab = sole(q, s, lugs)
+        v, f, lab = sole(q, s, lugs, lip=lip)
 
         def p_sole(t):
             k = Ink(t, pal, "gum")
@@ -246,7 +248,7 @@ def boot_pieces(q, B, bx, bW, pal, paint, lace, rows=5, high=0.150, bow=0.0, cou
             return k.dust(np.where(side, 0.25 * step(0.016, 0.0, z), 0.4)).worn(np.where(side, np.abs(z - 0.0365), 9), 0.2, 0.003).done()
         out.append(a.Piece(f"sole {s}", v, f, a.hi(v, f), lab, p_sole, 0.95, W=soft(v)))
         tree = c.bvh(x, F)
-        v, f = gear.laces(tree, s, foot, 0.030, high, rows, 0.0017, bow) if bow else field.lacing(tree, s, foot, rows, high)
+        v, f = gear.laces(tree, s, foot, 0.030, high, rows, lace_r, bow) if bow else field.lacing(tree, s, foot, rows, high)
         out.append(a.Piece(f"laces {s}", v, f, a.hi(v, f), np.zeros(len(a.tris(f)), int), lace, 0.7, W=sew.nearest(y, v, w)[0]))
     return out
 

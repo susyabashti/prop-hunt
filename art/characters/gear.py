@@ -161,6 +161,17 @@ def laces(shoe, s, foot, low=0.022, high=0.150, rows=6, r=0.0016, bow=1.0):
     return v, f
 
 
+def lace_holes(shoe, s, foot, low, high, rows, side=0.0165):
+    """Where the laces of laces() turn: there the eyelets are."""
+    cx, out = s * (foot[0] + 0.004), []
+    for z in np.linspace(low, high, rows + 1):
+        for k in (1, -1):
+            h = shoe.ray_cast(Vector((cx + k * side, -0.6, z + 0.40)), Vector((0, 0.78, -0.625)))[0]
+            if h is not None:
+                out.append(np.array(h))
+    return np.array(out)
+
+
 def shell(r=0.0101, long=0.058):
     """A shotgun shell, brass end up: it hangs in its loop with the crimped end down."""
     h = long / 2

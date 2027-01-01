@@ -5,10 +5,11 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [HERE, os.path.join(HERE, "tools"), os.path.join(os.path.dirname(HERE), "props")]
+sys.path[:0] = [HERE, os.path.join(HERE, "tools"), os.path.join(os.path.dirname(HERE), "props"), os.path.join(os.path.dirname(HERE), "fabrics")]
 import bpy
 from PIL import Image
 
+import draw
 import where
 from kit import build
 
@@ -28,6 +29,8 @@ p.add_argument("--plain", action="store_true", help="light only, no colours")
 a = p.parse_args()
 size = tuple(int(q) for q in a.size.split(","))
 bpy.ops.wm.open_mainfile(filepath=where.out(a.who + ".blend"))
+if not a.plain:
+    draw.dress(where.out(a.who + ".glb"))
 sc = bpy.context.scene
 ao = bpy.data.objects[a.who]
 sc.frame_set(1)

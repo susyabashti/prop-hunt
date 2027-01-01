@@ -87,9 +87,10 @@ def weave(t, where):
     links = list(t.links)
     b = next(n for n in t.nodes if n.type == "BSDF_PRINCIPLED")
     base = into(links, b.inputs["Base Color"])
-    t.links.new(N.new("ShaderNodeVectorMath", base, N.new("ShaderNodeCombineXYZ", light, light, light).outputs[0], operation="MULTIPLY").outputs[0], b.inputs["Base Color"])
     bump = next(n for n in t.nodes if n.type == "NORMAL_MAP")
-    old = N.new("ShaderNodeSeparateColor", into(links, bump.inputs["Color"]))
+    normal = into(links, bump.inputs["Color"])  # before any new link: the old ones are gone after that
+    t.links.new(N.new("ShaderNodeVectorMath", base, N.new("ShaderNodeCombineXYZ", light, light, light).outputs[0], operation="MULTIPLY").outputs[0], b.inputs["Base Color"])
+    old = N.new("ShaderNodeSeparateColor", normal)
     nx = m("SUBTRACT", old.outputs[0], m("MULTIPLY", 0.5, m("SUBTRACT", m("MULTIPLY", c, sx), m("MULTIPLY", s, sy))))
     ny = m("SUBTRACT", old.outputs[1], m("MULTIPLY", 0.5, m("ADD", m("MULTIPLY", s, sx), m("MULTIPLY", c, sy))))
     t.links.new(N.new("ShaderNodeCombineColor", nx, ny, old.outputs[2]).outputs[0], bump.inputs["Color"])

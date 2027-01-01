@@ -6,6 +6,7 @@ import assemble as a
 import carrier
 import cloth as c
 import field
+import gear
 import mounts as mt
 import sew
 import skel
@@ -26,6 +27,7 @@ PAL = dict(nylon="#9a8a6b", web="#a29274", velcro="#8f7e5a", thread="#beae8c", p
            cloth="#bcad9a", jersey="#7b7a61", suede="#b5a184", suede_dark="#9c886b", gum="#a8937a", eyelet="#8d7e66", lace="#a8957a", glove="#7f684e", palm="#6b5640", cap="#8a7a56")
 CAMO = ("#bdae9b", "#a5917b", "#85684a", "#cdc1b1")  # the ground, a mid tone, the brown spots, the palest spots
 COVER = headgear.cover
+LACES = (8, sc.TALL - 0.004)  # how often the laces cross, and how high they go
 
 SLANT = 0.22
 POCKET = lambda down, round_: slab(round_ + SLANT * (down - 0.150), down, 0.108, 0.150, 0.008, (0.0, 0.160))  # on the sleeve
@@ -61,8 +63,9 @@ def camo(u, v, seed=0):
 def cloth(t, u, v, seed=0):
     """Cotton and nylon twill with the pattern printed on it, pale where it folds."""
     k = Ink(t, {**PAL, "thread": "#8f7d5b"}, "twill")
-    k.C = k.C / st.base(t, PAL["cloth"]) * camo(u, v, seed)
-    return k.crumple(0.8)
+    q = 0.00022  # the ink runs a little, so an edge is not a stair
+    k.C = k.C / st.base(t, PAL["cloth"]) * np.mean([camo(u + a_, v + b_, seed) for a_, b_ in ((q, q / 2), (-q, -q / 2), (q / 2, -q), (-q / 2, q))], 0)
+    return k.crumple(0.9)
 
 
 def pieces():
@@ -71,6 +74,9 @@ def pieces():
     names = skel.weights()[1]
     shirt, trousers, boots, gloves = (where.load("sniper", k) for k in ("shirt", "trousers", "boots", "gloves"))
     trousers = {**trousers, "W": tailor.leg_weights(trousers, B, names)}
+    # the pullover bunches up behind his belt: take out the folds that lie on one another
+    k = step(sc.waist(B) + 0.16, sc.waist(B) + 0.10, shirt["x"][:, 2]) * (shirt["arm"] < 0.3)
+    shirt = {**shirt, "x": shirt["x"] + (c.relax(shirt["x"], shirt["F"], 30, 0.6) - shirt["x"]) * k[:, None]}
     g = Rig(H, B, shirt, trousers, PAL)
     waist, neck = sc.waist(B), B["neck_01"][1]
     g.plates()
@@ -102,24 +108,34 @@ def pieces():
     x = tailor.legs_apart(trousers, B, names)
     F = trousers["F"]
     G = F[~sew.hidden(F, x[:, 2] > waist + 0.008)]
-    G = G[~tucked(x, boots)[G].all(1)]
+    G = G[~tucked(x, trousers["rest"], boots)[G].all(1)]
     x, G, W, rest = c.compact(x, G, trousers["W"], trousers["rest"])
     g.trousers = dict(x=x, F=G, W=W)
     g.__dict__.pop("_legs", None)
     g.knees()
     fastenings(g, shirt, lift, down, round_, B)
     legs = [uniform.trouser_pieces(x, G, W, rest, B, lambda t: p_trousers(t, B), 3350, lambda u, z: step(0.0, -0.004, CARGO(u, z, B)), 0.0080)]
-    legs += uniform.boot_pieces(boots, B, bx, bW, PAL, lambda t: uniform.desert_boot(t, B, PAL, sc.TALL, True, True), uniform.lace_paint(PAL), 8, sc.TALL - 0.030, 0.9, 800, lugs=17)
+    holes = []
+    for s in (1, -1):
+        one = (boots["kind"] == 0) & (boots["side"] == s)
+        holes.append(gear.lace_holes(c.bvh(*c.compact(boots["x"], boots["F"][one[boots["F"]].all(1)])[:2]), s, B["foot_l"][1], 0.030, LACES[1], LACES[0]))
+    holes = cKDTree(np.concatenate(holes))
+    legs += uniform.boot_pieces(boots, B, bx, bW, PAL, lambda t: p_boot(t, B, sc.TALL, holes), uniform.lace_paint(PAL), *LACES, 0.9, 800, lugs=17, lip=0.0100, lace_r=0.0021)
     return H, B, dict(body=body, legs=legs, gear=g.out, gloves=[sew.glove(gloves, B, p_glove, 2400)], hat=headgear.pieces(H))
 
 
-def tucked(x, boots):
-    """The ends of the trousers that are inside the boots: nobody sees them, and they would come through the leather."""
+def tucked(x, rest, boots):
+    """The ends of the trousers that are inside the boots: nobody sees them, and they would come through the leather. Cut off along a smooth line round each leg."""
     low = x[:, 2] < boots["x"][boots["kind"] == 0][:, 2].max() - 0.003
     q = field.upper(boots)
     d, i = cKDTree(q["x"]).query(x)
     out = ((x - q["x"][i]) * c.normals(q["x"], q["F"])[i]).sum(1)
-    return low & (out < 0.0045)
+    inside = low & (out < 0.0045)
+    gone = np.zeros(len(x), bool)
+    for s in (1, -1):
+        me = rest[:, 0] * s > 0
+        gone |= me & (rest[:, 2] < np.quantile(rest[me & inside][:, 2], 0.985))  # along one thread of the cloth, so what is left ends in a straight hem
+    return gone
 
 
 def zip_pull(g, at, neck):
@@ -277,14 +293,58 @@ def fastenings(g, shirt, lift, down, round_, B):
             g.add(th.button(f"flap button {s} {i}", *th.spot(x, F, W, at, b, (0, 0, 1)), PAL, lift=0.0004))
         a_, b_ = hand_pocket(np.abs(x[:, 0]), x[:, 2] - hip)
         at = np.where((me & front)[:, None], np.stack([a_, b_], 1), 9)
-        m, w = th.spot(x, F, W, at, (0.0, 0.0150), (-s * WAY[1], 0, WAY[0]))
-        m.at = m.at + m.z * 0.0010
+        m, w = th.spot(x, F, W, at, (0.0, -0.0040), (-s * WAY[1], 0, WAY[0]))
+        m.at = m.at + m.z * 0.0048  # the light game mesh runs a little outside the cloth here
         g.add(*th.slider(f"pocket zip {s}", m, w, PAL, 0.95, col="#8a744a", metal=0.55, cord="#8f7e5a", long=0.0280))
         on = (shirt["arm"] > 0.9) & (shirt["x"][:, 0] * s > 0)
         at = np.where(on[:, None], np.stack([round_, down - wrist + 0.036], 1), 9)
         g.add(th.button(f"cuff button {s}", *th.spot(lift, shirt["F"], shirt["W"], at, CUFF, (0, 0, 1)), PAL, lift=0.0004))
     at = np.where((~front & (x[:, 0] < 0))[:, None], np.stack([np.abs(x[:, 0]), x[:, 2] - hip], 1), 9)
     g.add(th.button("hip button", *th.spot(x, F, W, at, HIP, (0, 0, 1)), PAL, lift=0.0004))
+
+
+def p_boot(t, B, high, holes):
+    """Suede on the foot, round the laces and at the top, coarse nylon on the shaft in three padded bands, a cap over the toes, a counter round the heel, double stitches, eyelets."""
+    k = Ink(t, {**PAL, "thread": "#9c8a69"}, "suede")
+    x, y, z = t.P.T
+    foot = B["foot_l"][1]
+    ax, v = np.abs(x) - foot[0] - 0.004, y - foot[1]
+    front = t.N[:, 1] < 0.35
+    grow = lambda q, w=0.007: w * np.logaddexp(0, q / w)  # starts softly
+    up = (z > 0.055) & (v > -0.108)
+    face = np.where(up & front, np.abs(ax) - 0.030 - 0.006 * step(0.10, 0.06, z), 9)
+    tongue = np.where(up & front, np.abs(ax) - 0.0105, 9)
+    vamp = (z - 0.070 + 1.05 * grow(v + 0.006)) / 1.3  # from the laces back and down to the sole
+    heel = (z - 0.104 + 1.05 * grow(0.046 - v)) / 1.3  # from behind forward and down to the sole
+    strip = np.where((v > 0.02) & (z > 0.09), np.abs(np.abs(x) - foot[0]) - 0.0125, 9)
+    top = high - 0.030 - z
+    web = (np.minimum(np.minimum(vamp, heel), np.minimum(face, np.minimum(strip, top))) > 0) & (v > -0.075)
+    k.over(web, "sailcloth")
+    bands = np.min([np.abs(z - q) for q in (high - 0.062, high - 0.094, high - 0.126, high - 0.162)], 0)
+    d = np.where(web, bands, 9)
+    k.sew(d, x + y, 0.0, 0.0036).up(0.0030 * np.sqrt(np.clip(d / 0.016, 0, 1)) * web)
+    way = x * 0.7 + y + z
+    two = (0.0026, 0.0062)
+    k.lap(np.where(strip < 9, strip, 9), z, 0.0010, two)
+    k.lap(np.where(v > -0.075, vamp, -9), way, 0.0011, two)
+    k.lap(heel, way, 0.0012, two)
+    k.lap(face, z + y, 0.0011, two)
+    k.lap(np.where(z > 0.06, top, 9), x + y, 0.0012, (0.0026,))
+    k.lap(np.where(z > 0.022, (v + 0.120 - 6.3 * ax ** 2), 9), x, 0.0010, two)  # the cap over the toes
+    k.up(-0.0016 * (tongue < 0)).dim(0.14 * (tongue < 0)).cut(tongue, 0.0018, 0.0012, 0.50)
+    # eyelets, where the laces turn
+    e = holes.query(t.P, workers=4)[0].astype(np.float32)
+    ring = step(0.0046, 0.0040, e)
+    k.tint(PAL["eyelet"], 0.9 * ring).up(0.0009 * np.sqrt(np.clip(1 - ((e - 0.0031) / 0.0016) ** 2, 0, 1))).hole(e - 0.0017, 0.0012, 0.8).dim(0.22 * step(0.0060, 0.0046, e) * (1 - ring))
+    k.m = np.maximum(k.m, 0.7 * ring * (e > 0.0017)).astype(np.float32)
+    k.r = (k.r * (1 - ring) + 0.40 * ring).astype(np.float32)
+    k.names.append((None, ring))
+    bend = np.exp(-((v + 0.072) / 0.022) ** 2) * step(0.03, 0.055, z)  # creases across the foot, where it bends with every step
+    w = np.sin((v + 0.5 * ax ** 2 * 20 + 0.004 * st.n_(t.P, 40, 681, 2)) * 2 * np.pi / 0.0115)
+    k.up(0.0010 * w * bend).dim(0.10 * np.clip(-w, 0, 1) * bend).fade(np.where(w * bend > 0.5, 0.0, 9), 0.12)
+    k.tint(PAL["suede_dark"], 0.30 * step(0.3, 1.4, st.n_(t.P, 34, 691, 4, 0.6) + 0.5 * step(0.055, 0.035, z)))
+    k.fade(np.where((v < -0.13) & (z < 0.07), 0.0, 9), 0.16)  # the toes get scuffed first
+    return k.worn(t.hem, 0.3, 0.003).dust(0.45 * step(0.07, 0.03, z)).done()
 
 
 def p_glove(t):
@@ -305,8 +365,7 @@ def p_glove(t):
     k.up(0.0014 * top * (al > 1.27) * np.abs(np.sin((al - 1.30) / 0.14 * np.pi)))
     d = np.where(top, slab((lat - 0.5) * 0.066, (al - 0.52) * 0.09, 0.050, 0.028, 0.008), 9)
     k.cut(d, 0.0011, 0.0007, 0.36).sew(np.where(d < 0, -d, 9), lat * 0.07 + al * 0.09, 0.0020, 0.0030, 0.0006, 0.4)
-    w = np.abs(st.n_(t.P, 70, 821, 2))
-    k.up(-0.0004 * np.exp(-(w / 0.12) ** 2)).dim(0.10 * np.exp(-(w / 0.10) ** 2))
+    k.up(0.0005 * st.n_(t.P, 60, 821, 2))
     strap = np.where(top, np.maximum(np.abs(al - 0.06) * 0.09 - 0.0115, np.abs(lat - 0.5) * 0.07 - 0.032), 9)
     k.patch(strap, 0.0018, "hide", PAL["glove"], sewn=0.0022)
     k.cut(np.abs(al + 0.16) * 0.09, 0.0011, 0.0007, 0.36)

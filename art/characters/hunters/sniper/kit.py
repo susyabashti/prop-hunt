@@ -230,19 +230,23 @@ class Rig(carrier.Rig):
         self.add(o)
         p0, p1 = m(np.array(0.002), np.array(-0.040), np.array(0.012)), m(np.array(0.004), np.array(-0.058), np.array(0.010))
         way = [p0, p1] + [self.front(np.array(u), np.array(v), np.array(h)) for u, v, h in ((0.104, 0.060, 0.020), (0.124, 0.020, 0.016), (0.142, -0.010, 0.004), (0.155, -0.030, -0.018))]
-        n = 44
+        n = 32
         Q = self.outside(mt.smooth(way, n), 0.0085)
         Q[0] = p0
-        r = 0.0070 * np.where(np.arange(n) % 2 == 0, 1.0, 0.74)
-        r[:4] = 0.0046, 0.0052, 0.0046, 0.0036  # the sleeve where it leaves the microphone
+        r = np.full(n, 0.0062)
+        r[:4] = 0.0046, 0.0052, 0.0048, 0.0056  # the sleeve where it leaves the microphone
         L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]
+        ang = np.tile(np.arange(6) * np.pi / 3, n)
 
         def coil(t):
-            w = np.abs(np.sin(t.get("s") * np.pi / (L[-1] / (n - 1) * 2) + np.pi / 2))
-            return Ink(t, pal, "polymer", "#2b2c2e", rough=0.45).dim(0.55 * step(0.45, 0.05, w)).up(0.0010 * w).done()
-        v, f = shapes.tube(Q, r, 5)
-        lab, glue = sew.slit(a.tris(f), 5, n, 3)
-        self.add(a.Piece("coiled cord", v, a.tris(f), a.hi(v, f, s=np.repeat(L, 5).astype(np.float32)), lab, coil, 0.8, glue, W=self.by_height(v)))
+            turn = np.arctan2(t.get("sa"), t.get("ca")) / (2 * np.pi)
+            w = np.abs(np.mod(t.get("s") / 0.0040 + turn, 1) - 0.5) * 2  # 0 on the crest of a winding
+            on = t.get("s") > L[3]
+            k = Ink(t, pal, "polymer", "#2b2c2e", rough=0.42)
+            return k.dim(0.60 * step(0.62, 0.98, w) * on).up(0.0019 * np.sqrt(np.clip(1 - w ** 2, 0, 1)) * on).done()
+        v, f = shapes.tube(Q, r, 6)
+        lab, glue = sew.slit(a.tris(f), 6, n, 3)
+        self.add(a.Piece("coiled cord", v, a.tris(f), a.hi(v, f, s=np.repeat(L, 6).astype(np.float32), ca=np.cos(ang).astype(np.float32), sa=np.sin(ang).astype(np.float32)), lab, coil, 1.25, glue, W=self.by_height(v)))
 
     def belt(self, z, wide=0.046, thick=0.0060):
         """A belt of plain webbing with a black buckle."""
@@ -326,15 +330,18 @@ class Rig(carrier.Rig):
                 k = Ink(t, pal, "web", "#b59a6e", across=t.u + 0.4 * t.v)
                 u, v = -t.u * s, t.v  # u to the front of the arm
                 inn = t.e > 0.0026
-                row = np.floor((h / 2 - 0.0026 - v) / ((h - 0.0052) / 13))
-                k.tint("#47362a", 0.95 * (inn & (np.mod(row, 2) == 0)))
+                high = (h - 0.0052) / 13
+                f = (h / 2 - 0.0026 - v) / high
+                row = np.floor(f)
+                dark = step(-0.00025, 0.00025, (0.5 - np.abs(np.mod(f, 2) - 0.5)) * high)  # every other stripe, with soft edges
+                k.tint("#47362a", 0.95 * inn * dark)
                 wide = 0.40 * (w - 0.0052)
                 a_, b_ = (w / 2 - 0.0026 - u) / (wide / 6), (h / 2 - 0.0026 - v) / ((h - 0.0052) * 7 / 13 / 5)
                 box = inn & (a_ < 6) & (row < 7)
                 k.tint("#474733", 1.0 * box)
                 i, j = np.floor(a_), np.floor(b_)
                 q = star((a_ - i - 0.5) * wide / 6, (b_ - j - 0.5) * (h - 0.0052) * 7 / 13 / 5 * -1, 0.0023)
-                k.tint("#b59a6e", 0.95 * (box & (q < 0)))
+                k.tint("#b59a6e", 0.95 * box * step(0.00025, -0.00025, q))
                 k.up(0.00030 * (np.mod(row, 2) == 0) * inn).up(0.0005 * step(0.0026, 0.0018, t.e)).cut(np.abs(t.e - 0.0027), 0.0006, 0.0004, 0.35)
                 return k.worn(t.e, 0.25, 0.002).done()
             o = mt.pad("flag " + "lr"[s < 0], m, mt.box(w, h, 0.003, 2), [(0, 0.0), (0, 0.0034), (0.0010, 0.0044)], paint, W=m.weights, grid=0.0170, scale=1.5)
