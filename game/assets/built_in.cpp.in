@@ -1,0 +1,9 @@
+// Made by CMake out of built_in.cpp.in. See built_in.h.
+#include "assets/built_in.h"
+
+namespace ph::built_in {
+
+std::string_view skins() { return R"LIST(@PH_SKINS@)LIST"; }
+std::string_view skin_sheets() { return R"LIST(@PH_SKIN_SHEETS@)LIST"; }
+
+}  // namespace ph::built_in

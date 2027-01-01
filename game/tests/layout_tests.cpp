@@ -297,6 +297,22 @@ std::vector<Kind> everything() {
             for (MenuPlayer& p : *team) p.note = "Computer player", p.muted = p.can_mute, p.talking = !p.muted;
         m.starts_in = -1;
     });
+    for (int type = 0; type <= kPropType; ++type)
+        for (int sort = 0; sort < int(Sort::kCount); ++sort)
+            if (type == kAllTypes || sort == type % int(Sort::kCount))
+                add("inventory", "type " + std::to_string(type) + ", order " + std::to_string(sort), [type, sort](Game& g) {
+                    g.ui.progress.everything = type != kAllTypes;
+                    g.ui.show_inventory({.type = type, .sort = Sort(sort)});
+                });
+    add("inventory", "a long search", [](Game& g) {
+        g.click("Search");
+        g.ui.enter_text("Workshop mallet, Lantern Dragon, Battle-Scarred, and a lot of other words");
+    });
+    for (int f = 0; f < int(finish_table().size()); ++f)
+        add("inventory", finish_table()[size_t(f)].name, [f](Game& g) {
+            g.ui.progress.items = {{finish_table()[size_t(f)].weapon, finish_table()[size_t(f)].id, 0.7f}}, g.ui.progress.hunters.clear();
+            g.ui.show_inventory({}, 0);
+        });
     for (int map = 0; map < kMapCount; ++map) told("lobby", map_name(MapId(map)), [map](MenuState& m, HudState&) { m.map = MapId(map); });
     for (int c = 0; c < 6; ++c)
         add("loadout", "category " + std::to_string(c + 1), [c](Game& g) {
@@ -318,17 +334,22 @@ std::vector<Kind> everything() {
             });
         for (const char* scene : {"loadout", "loadout-close", "loadout-in-hand"})
             add(scene, name, [w, scene](Game& g) {
-                g.ui.carry(w), g.ui.profile.finish[w] = w;
+                g.ui.carry(w), g.ui.profile.finish[w] = skins_for(g.ui.progress, w)[1].look;
                 CHECK(g.match.set_scene(scene, g.ui, true), "%s", scene);
             });
     }
     for (int f = 0; f < int(finish_table().size()); ++f)
         add("loadout", finish_table()[size_t(f)].name, [f](Game& g) {
-            g.ui.profile.finish[g.ui.profile.loadout.weapon[0]] = f;
+            const int w = find_weapon(finish_table()[size_t(f)].weapon);
+            g.ui.carry(w), g.ui.profile.finish[w] = f;
             CHECK(g.match.set_scene("loadout", g.ui, true), "it scrolls there");
         });
     for (int f = 0; f < int(finish_table().size()); ++f)
-        told("hunter-inspect", finish_table()[size_t(f)].name, [f](MenuState&, HudState& h) { h.hunter.slots[0].finish = finish_table()[size_t(f)].id, h.hunter.slots[0].wear = 0.7f; });
+        told("hunter-inspect", finish_table()[size_t(f)].name, [f](MenuState&, HudState& h) {
+            const int w = find_weapon(finish_table()[size_t(f)].weapon);
+            const size_t slot = size_t(weapon_table()[size_t(w)].slot());
+            h.hunter.held = int(slot), h.hunter.slots[slot] = {w, 2, weapon_table()[size_t(w)].magazine, finish_table()[size_t(f)].id, 0.7f};
+        });
     for (int p = 0; p < int(glove_table().size()); ++p)
         for (const char* scene : {"loadout-gloves", "loadout-gloves-close"}) add(scene, glove_table()[size_t(p)].name, [p](Game& g) { g.ui.profile.gloves = p; });
     for (int h = 0; h < int(hunter_kinds.size()); ++h) {
@@ -447,9 +468,8 @@ std::vector<Kind> everything() {
     for (int f = 0; f < int(finish_table().size()); ++f)
         for (const int keep : {-1, 0, 1})
             add("barrel", std::string(finish_table()[size_t(f)].name) + (keep < 0 ? "" : ", kept"), [f, keep](Game& g) {
-                const auto weapon = [f](int by) { return std::string(weapon_table()[size_t(f + by) % weapon_table().size()].id); };
-                const std::string look = finish_table()[size_t(f)].id;
-                g.ui.progress.offer = {{weapon(0), look, 0.4f}, {"", glove_table()[size_t(f) % glove_table().size()].id, 0.9999f}, {weapon(4), look, 0.1f}};
+                const auto skin = [f](int by, float wear) { const Finish& one = finish_table()[size_t(f + by) % finish_table().size()]; return Item{one.weapon, one.id, wear}; };
+                g.ui.progress.offer = {skin(0, 0.4f), {"", glove_table()[size_t(f) % glove_table().size()].id, 0.9999f}, skin(4, 0.1f)};
                 g.ui.show_barrel(3, keep);
             });
     for (const HunterKind& h : hunter_kinds)
