@@ -110,6 +110,7 @@ def long_hair(S, solid, eyes, hat=None, n=192, seg=10, width=0.0245, seed=3, bri
     # a lock that meets the collar ends there, before it would pile up on it
     d = np.diff(C, axis=1)
     flat = d[:, :, 2] > -0.62 * np.maximum(np.linalg.norm(d, axis=2), 1e-9)
+    flat |= C[:, 1:, 1] > S.P[S.mask & (S.P[..., 2] > eyes[2])][:, 1].max() + 0.012  # nor does one stand off behind his neck
     flat[:, :2] = False
     last = np.where(flat.any(1), flat.argmax(1), seg)
     at = np.linspace(0, 1, seg + 1)[None] * last[:, None]
@@ -157,11 +158,11 @@ def chin_hair(S, solid, eyes, n=84, seg=3, width=0.0120, seed=15):
 def hangs(H, x, names):
     """build.py asks this for hair that reaches below the chin: it goes with the head where it grows, and lower down it lies on the collar."""
     eyes = (H.joint("l-eye") + H.joint("r-eye")) / 2
-    f = step(eyes[2] - 0.110, eyes[2] - 0.20, np.asarray(x)[:, 2]) * step(eyes[1] + 0.03, eyes[1] + 0.08, np.asarray(x)[:, 1])
+    f = step(eyes[2] - 0.065, eyes[2] - 0.145, np.asarray(x)[:, 2]) * step(eyes[1] + 0.03, eyes[1] + 0.08, np.asarray(x)[:, 1])
     W = np.zeros((len(x), len(names)))
-    W[:, names.index("head")] = 1 - 0.55 * f
+    W[:, names.index("head")] = 1 - 0.70 * f
     W[:, names.index("neck_01")] = 0.35 * f
-    W[:, names.index("spine_03")] = 0.20 * f
+    W[:, names.index("spine_03")] = 0.35 * f
     return W
 
 
