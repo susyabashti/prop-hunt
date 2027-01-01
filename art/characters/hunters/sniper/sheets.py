@@ -1,8 +1,10 @@
 """The American Sniper's game pieces and how each one is painted."""
 import numpy as np
+from scipy.spatial import cKDTree
 
 import assemble as a
 import cloth as c
+import field
 import mounts as mt
 import sew
 import skel
@@ -12,20 +14,29 @@ import uniform
 import where
 from hunters.sniper import clothes as sc
 from hunters.sniper import headgear
-from hunters.sniper.kit import Rig
-from hunters.team6.sheets import flag
+from hunters.sniper.kit import Rig, soft
 from ink import Ink, slab
 from skinpaint import step
 
 # coyote brown gear over sand-coloured cloth, a grey-green pullover, black only where there is rubber, plastic or glass
 PAL = dict(nylon="#9a8a6b", web="#a29274", velcro="#8f7e5a", thread="#beae8c", pale="#d3c5a4", dirt="#b09f7e", hard="#8c7d5f", dark="#2f3032", star=("#6f6044", "#c6b68f"), mag="#333437", buckle="#7a6c50",
-           cloth="#c3b4a2", jersey="#7b7a61", suede="#b9a38a", suede_dark="#a18c72", gum="#a8937a", eyelet="#8d7e66", lace="#a8957a", glove="#7f684e", palm="#6b5640", cap="#8a7a56")
-CAMO = ("#c4b5a3", "#ac9883", "#8b6b49", "#d4c9ba")  # the ground, a mid tone, the brown spots, the palest spots
+           cloth="#bcad9a", jersey="#7b7a61", suede="#b5a184", suede_dark="#9c886b", gum="#a8937a", eyelet="#8d7e66", lace="#a8957a", glove="#7f684e", palm="#6b5640", cap="#8a7a56")
+CAMO = ("#bdae9b", "#a5917b", "#85684a", "#cdc1b1")  # the ground, a mid tone, the brown spots, the palest spots
 COVER = headgear.cover
 
 SLANT = 0.22
 POCKET = lambda down, round_: slab(round_ + SLANT * (down - 0.150), down, 0.108, 0.150, 0.008, (0.0, 0.160))  # on the sleeve
 CARGO = lambda u, z, B: slab(u, z, 0.172, 0.208, 0.012, (0.108, B["calf_l"][1][2] + 0.238))  # on the thigh
+
+
+PUFF = lambda down, round_: 1.5 * step(0.0005, -0.0035, POCKET(down, round_))
+
+
+def on_patch(round_, down):
+    """Where a spot of the sleeve lies on the patch with the flag: metres to the front and up from its middle."""
+    u, v = round_ + SLANT * (down - 0.150) - 0.002, 0.112 - down
+    k, s = np.cos(0.20), np.sin(0.20)
+    return np.stack([u * k + v * s, -u * s + v * k], -1)
 
 
 def camo(u, v, seed=0):
@@ -61,6 +72,7 @@ def pieces():
     waist, neck = sc.waist(B), B["neck_01"][1]
     g.plates()
     g.shoulders()
+    g.anchors()
     g.sides()
     g.magazines()
     g.microphone()
@@ -69,13 +81,17 @@ def pieces():
     g.hip_pouches()
     g.pack()
 
+    down, round_, *_ = uniform.on_arm(shirt["rest"], B)
+    lift = uniform.raised(shirt["x"], shirt["F"], PUFF(down, round_) * (shirt["arm"] > 0.45), 0.0040)  # the pockets stand off the sleeves
+    g.flags(lift, shirt["F"], shirt["W"], shirt["arm"], down, round_, on_patch)
+
     # ---- the pullover, and its collar, which lies on the straps
     whole, line = shirt["x"], tailor.front_edge(shirt["x"], shirt["F"], neck)
-    body = uniform.shirt_pieces(shirt, B, g, lambda t: p_shirt(t, B), lambda t: p_edge(t), 4500, lambda d, r: 1.5 * step(0.0005, -0.0035, POCKET(d, r)), over=(waist - 0.006, 0))
+    body = uniform.shirt_pieces(shirt, B, g, lambda t: p_shirt(t, B), lambda t: p_edge(t), 3600, PUFF, over=(waist - 0.006, 0))
     straps = [(p.x, p.F) for p in g.out if p.name.startswith("shoulder strap")]
     x, F, al, q = tailor.collar(line, tailor.Under((whole, shirt["F"]), *straps), neck, wide=0.066, point=0.078, start=0.085, stand=0.030, lean=26, lift=0.0035)
     h = a.hi(x, F, al=al.astype(np.float32), q=q.astype(np.float32))
-    y, T = a.lighter(x, F, 760)
+    y, T = a.lighter(x, F, 640)
     body.append(a.Piece("collar", y, T, h, np.zeros(len(T), int), p_collar, 1.1, W=soft(whole, shirt["W"], y)))
     zip_pull(g, line[0], neck)
 
@@ -83,21 +99,23 @@ def pieces():
     x = tailor.legs_apart(trousers, B, names)
     F = trousers["F"]
     G = F[~sew.hidden(F, x[:, 2] > waist + 0.008)]
+    G = G[~tucked(x, boots)[G].all(1)]
     x, G, W, rest = c.compact(x, G, trousers["W"], trousers["rest"])
     g.trousers = dict(x=x, F=G, W=W)
     g.__dict__.pop("_legs", None)
     g.knees()
-    body.append(uniform.trouser_pieces(x, G, W, rest, B, lambda t: p_trousers(t, B), 5000, lambda u, z: step(0.0, -0.004, CARGO(u, z, B)), 0.0080))
-    body += uniform.boot_pieces(boots, B, bx, bW, PAL, lambda t: uniform.desert_boot(t, B, PAL, 0.225, True, True), uniform.lace_paint(PAL), 6, 0.196, 0.9, 1000, lugs=19)
-    return H, B, dict(body=body, gear=g.out, gloves=[sew.glove(gloves, B, p_glove, 2900)], hat=headgear.pieces(H))
+    body.append(uniform.trouser_pieces(x, G, W, rest, B, lambda t: p_trousers(t, B), 3850, lambda u, z: step(0.0, -0.004, CARGO(u, z, B)), 0.0080))
+    body += uniform.boot_pieces(boots, B, bx, bW, PAL, lambda t: uniform.desert_boot(t, B, PAL, sc.TALL, True, True), uniform.lace_paint(PAL), 8, sc.TALL - 0.030, 0.9, 860, lugs=17)
+    return H, B, dict(body=body, gear=g.out, gloves=[sew.glove(gloves, B, p_glove, 2400)], hat=headgear.pieces(H))
 
 
-def soft(x, W, y, r=0.030):
-    """Weights of the cloth under each point, averaged over a hand's breadth, so that a collar does not crumple."""
-    from scipy.spatial import cKDTree
-    d, i = cKDTree(x).query(y, k=160)
-    w = np.exp(-(d / r) ** 2)
-    return np.einsum("nk,nkj->nj", w / w.sum(1, keepdims=True), W[i])
+def tucked(x, boots):
+    """The ends of the trousers that are inside the boots: nobody sees them, and they would come through the leather."""
+    low = x[:, 2] < boots["x"][boots["kind"] == 0][:, 2].max() - 0.003
+    q = field.upper(boots)
+    d, i = cKDTree(q["x"]).query(x)
+    out = ((x - q["x"][i]) * c.normals(q["x"], q["F"])[i]).sum(1)
+    return low & (out < 0.0045)
 
 
 def zip_pull(g, at, neck):
@@ -136,7 +154,7 @@ def p_shirt(t, B):
     sleeve = arm > 0.5
     ax = np.abs(x)
     drop = neck[2] + 0.36 * (y - neck[1]) - z
-    rag = np.where(arm > 0.85, 0.05, ax - 0.078 - 0.42 * np.clip(drop, 0, 1) - 0.25 * np.clip(drop - 0.14, 0, 1))
+    rag = np.where(arm > 0.85, 0.05, ax - 0.088 - 0.50 * np.clip(drop, 0, 1) - 0.25 * np.clip(drop - 0.14, 0, 1))
     k = cloth(t, np.where(sleeve, round_ + np.sign(x) * 3, x + 0.7 * y), np.where(sleeve, down, z))
     k.over(step(0.0003, -0.0003, rag), "jersey")
     d = np.where(arm < 0.9, rag, 9)
@@ -154,12 +172,8 @@ def p_shirt(t, B):
     lid = 0.150 - 0.16 * round_
     e = np.where(d < 0, down - lid, 9)
     k.cut(e, 0.0018, 0.0016, 0.55).sew(np.where(e < 0, -e, 9), round_, 0.0032).up(0.0014 * (d < 0) * step(0.0005, -0.0015, e))
-    u, v = round_ + SLANT * (down - 0.150) - 0.002, 0.112 - down
-    c_, s_ = np.cos(0.20), np.sin(0.20)
-    u, v = u * c_ + v * s_, -u * s_ + v * c_
-    k.patch(np.where(sleeve, slab(u, v, 0.092, 0.058, 0.003), 9), 0.0010, "velcro", "#a8987c", sewn=0.0016)
-    f = np.where(sleeve, slab(u, v, 0.084, 0.050, 0.002), 9)
-    flag(k, f, u, v, 0.084, 0.050)
+    u, v = on_patch(round_, down).T
+    k.patch(np.where(sleeve, slab(u, v, 0.098, 0.064, 0.003), 9), 0.0010, "nylon", "#a8987c", sewn=0.0016)
     # the elbow patch and the cuff with its tab
     p = np.where(sleeve, slab(np.abs(round_) - 0.145, down, 0.140, 0.180, 0.030, (0, elbow + 0.010)), 9)
     k.cut(p, 0.0012, 0.0008, 0.38).sew(np.where(p < 0, -p, 9), down + round_, 0.0028).sew(np.where(p < 0, -p, 9), down + round_, 0.0064)

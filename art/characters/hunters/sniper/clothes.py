@@ -14,6 +14,9 @@ ORDER = [[["shirt"], ["boots", "gloves"]], [["trousers"]]]
 OPEN = (0.060, 0.046)  # how far the zip is down below the base of the neck, and half the width of the opening there
 
 
+TALL = 0.275  # the boots: most of the shaft shows below the trousers
+
+
 def stand():
     H = body_.person()
     return H, skel.relaxed(H)
@@ -26,7 +29,7 @@ def waist(B):
 
 def shirt(H, B, body, bodies):
     """A pullover with a short zip, which is down, and roomy sleeves of field cloth. The collar is sewn on in sheets.py."""
-    q = uniform.combat_shirt(H, B, body, bodies, high=0.016, room=0.006, arms=0.019, folds=(0.034, 0.088), lived=0.034, seed=101)
+    q = uniform.combat_shirt(H, B, body, bodies, high=0.016, room=0.006, arms=0.017, folds=(0.034, 0.105), lived=0.034, seed=101)
     neck, (deep, wide) = B["neck_01"][1], OPEN
     x, F = q["x"], q["F"]
     m = x[F].mean(1)
@@ -37,11 +40,11 @@ def shirt(H, B, body, bodies):
 
 
 def boots(H, B, body, bodies):
-    return field.boots(H, tall=0.225, ease=0.0090)
+    return field.boots(H, tall=TALL, ease=0.0090)
 
 
 def trousers(H, B, body, bodies):
-    return field.bloused(H, B, body, bodies, where.load("sniper", "boots"), waist(B), seed=103, roomy=1.45, blouse=0.17)
+    return field.bloused(H, B, body, bodies, where.load("sniper", "boots"), waist(B), seed=103, roomy=1.45, blouse=0.16)
 
 
 def gloves(H, B, body, bodies):

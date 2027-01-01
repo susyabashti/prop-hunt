@@ -45,10 +45,10 @@ def hair(H, P, N, mask, hat=None):
     S = h.Head(P, N, mask)
     eyes = (H.joint("l-eye") + H.joint("r-eye")) / 2
     cap = headgear.Cap(H).shade()
-    return [h.ribbons("brows", *h.brows(S, n=130, length=0.0125), h.BROW, seed=1, twist=0.55),
-            h.ribbons("beard", *h.beard(S, eyes, n=430, chin=0.027, cheek=0.023, width=0.0080, thick=0.011, wave=0.20, area=lambda s: step(0.165, 0.130, s.w)), h.DENSE + h.THIN, seed=5, twist=0.40, puff=0.7),
-            h.ribbons("sideburns", *short(h.beard(S, eyes, n=460, chin=0.026, cheek=0.022, width=0.0110, thick=0.008, wave=0.14, seed=6, area=lambda s: step(0.115, 0.150, s.w))), h.DENSE[:4] + h.THIN, seed=6, twist=0.18, puff=0.6),
-            h.ribbons("moustache", *h.moustache(S, n=200, length=0.020, half=0.066, width=0.0060, thick=0.006, low=0.460), h.DENSE + h.THIN, seed=2, twist=0.40),
-            h.ribbons("hair", *h.sides(S, eyes, n=330, line=LINE, width=0.0105, length=0.028, gap=0.0045, below=eyes[2] + 0.050, hat=cap), h.DENSE + h.THIN, seed=3, twist=0.07),
+    return [h.ribbons("brows", *short(h.brows(S, n=90, length=0.0125)), h.BROW, seed=1, twist=0.55),
+            h.ribbons("beard", *short(h.beard(S, eyes, n=600, chin=0.027, cheek=0.023, width=0.0078, thick=0.011, wave=0.20, area=lambda s: step(0.165, 0.130, s.w))), h.DENSE + h.THIN, seed=5, twist=0.40, puff=0.7),
+            h.ribbons("sideburns", *short(h.beard(S, eyes, n=420, chin=0.026, cheek=0.022, width=0.0110, thick=0.008, wave=0.14, seed=6, area=lambda s: step(0.115, 0.150, s.w))), h.DENSE[:4] + h.THIN, seed=6, twist=0.18, puff=0.6),
+            h.ribbons("moustache", *short(h.moustache(S, n=230, length=0.020, half=0.066, width=0.0060, thick=0.006, low=0.460)), h.DENSE + h.THIN, seed=2, twist=0.40),
+            h.ribbons("hair", *short(h.sides(S, eyes, n=330, line=LINE, width=0.0105, length=0.028, gap=0.0045, below=eyes[2] + 0.050, hat=cap)), h.DENSE + h.THIN, seed=3, twist=0.07),
             h.ribbons("front hair", *headgear.front_hair(S, eyes, LINE, cap), h.DENSE + h.THIN, seed=8, twist=0.07),
-            h.ribbons("lashes", *h.lashes(H), h.LASH, seed=4, twist=0.1, taper=0.2, puff=0.2)]
+            h.ribbons("lashes", *h.lashes(H, n=10), h.LASH, seed=4, twist=0.1, taper=0.2, puff=0.2)]

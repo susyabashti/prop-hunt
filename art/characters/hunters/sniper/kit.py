@@ -2,6 +2,7 @@
 The sizes follow real ones: pouches of 80 by 165 mm for two rifle magazines each, a microphone of 60 by 90 mm on a coiled cord of 12 mm, a pack of 26 by 36 cm."""
 import numpy as np
 from mathutils import Vector
+from scipy.spatial import cKDTree
 
 import assemble as a
 import carrier
@@ -16,6 +17,63 @@ from ink import Ink, slab
 from skinpaint import step
 
 
+def soft(x, W, y, r=0.030):
+    """Weights of the cloth under each point, averaged over a hand's breadth, so that what lies on it does not crumple."""
+    d, i = cKDTree(x).query(y, k=160)
+    w = np.exp(-(d / r) ** 2)
+    return np.einsum("nk,nkj->nj", w / w.sum(1, keepdims=True), W[i])
+
+
+def bowl(tree, at, out, half, up=UP, far=0.05, least=(5.0, 1.2), most=(8.5, 3.0), lift=0.12):
+    """A smooth mount for something stiff on folded cloth: bent like the cloth below it, but without its folds. half = half its width and height."""
+    on = mt.On(tree, at, out, up, far)
+    u, v = (w.ravel() for w in np.meshgrid(np.linspace(-half[0], half[0], 9), np.linspace(-half[1], half[1], 11)))
+    y = -(on(u, v) - at) @ on.z
+    A = np.stack([np.ones(len(u)), u, v, u * u, v * v], 1)
+    w = np.linalg.lstsq(A, y, rcond=None)[0]
+    w[3:] = np.clip(w[3:], least, most)
+    w[0] += np.quantile(y - A @ w, lift)
+    return mt.Front(at, out, lambda u, v: w[0] + w[1] * u + w[2] * v + w[3] * u * u + w[4] * v * v, up)
+
+
+class Sewn:
+    """A mount for a patch on folded cloth. It lies where the same spot of the pattern went, so it bends with the cloth but not into its smallest folds.
+    at = where each point x of the cloth lies on the patch, side = -1 when the patch is seen from the other side."""
+
+    def __init__(self, x, N, W, at, side, r=0.0080):
+        self.x, self.N, self.W, self.at, self.side, self.r = x, N, W, at, side, r
+        self.near = cKDTree(at)
+
+    def _mix(self, q):
+        d, i = self.near.query(q, k=48)
+        w = np.exp(-(d / self.r) ** 2) + 1e-9
+        return i, w / w.sum(-1, keepdims=True)
+
+    def __call__(self, u, v, h=0.0):
+        u, v, h = np.broadcast_arrays(np.asarray(u, float), v, h)
+        i, w = self._mix(np.stack([u * self.side, v], -1))
+        n = (self.N[i] * w[..., None]).sum(-2)
+        n /= np.linalg.norm(n, axis=-1, keepdims=True)
+        return (self.x[i] * w[..., None]).sum(-2) + n * h[..., None]
+
+    def uv(self, P):
+        if not hasattr(self, "table"):
+            q = np.stack(np.meshgrid(np.arange(-0.054, 0.054, 0.001), np.arange(-0.036, 0.036, 0.001)), -1).reshape(-1, 2)
+            self.table = q, cKDTree(self(q[:, 0], q[:, 1], 0.003))
+        q, tree = self.table
+        out = np.empty((len(P), 2))
+        for at in range(0, len(P), 200000):
+            d, i = tree.query(P[at:at + 200000], k=6, workers=4)
+            w = 1 / (d + 1e-5) ** 2
+            out[at:at + 200000] = (q[i] * w[..., None]).sum(1) / w.sum(1, keepdims=True)
+        return out
+
+    def weights(self, y):
+        d, i = cKDTree(self.x).query(y, k=48)
+        w = np.exp(-(d / 0.008) ** 2) + 1e-9
+        return np.einsum("nk,nkj->nj", w / w.sum(1, keepdims=True), self.W[i])
+
+
 class Rig(carrier.Rig):
 
     def plates(self):
@@ -28,7 +86,8 @@ class Rig(carrier.Rig):
             k = Ink(t, pal)
             k.cut(np.where(t.h > 0.012, t.v - 0.141, 9), 0.0012, 0.0008, 0.35).sew(np.where(t.h > 0.012, np.abs(t.v - 0.141), 9), t.u, 0.0026)
             for v, w in ((0.113, 0.148), (0.078, 0.176)):
-                k.patch(slab(t.u, t.v, w, 0.0250, 0.003, (0, v)), 0.0024, "velcro", along=t.u, sewn=0.0022)
+                d = slab(t.u, t.v, w, 0.0250, 0.003, (0, v))
+                k.patch(d, 0.0024, "nylon", pal["velcro"], along=t.u, sewn=0.0022).up(0.00035 * st.n_(t.P, 560, 863, 2) * (d < 0))
                 for x in np.arange(-w / 2 + 0.030, w / 2 - 0.02, 0.0381):
                     k.cut(np.where(np.abs(t.v - v) < 0.0115, t.u - x, 9), 0.0012, 0.0010, 0.30)
             k.rows(t.u, t.v, (0.038, -0.010, -0.060, -0.110), -0.122, 0.122)
@@ -44,6 +103,14 @@ class Rig(carrier.Rig):
             return self.bound(Ink(t, pal).rows(t.u, t.v, (-0.018, -0.068, -0.118), -0.126, 0.126), t)
         for name, m, p, g in (("front plate", self.front, p_front, 0.052), ("back plate", self.back, p_back, 0.0)):
             self.pad(name, m, ring, prof, p, grid=g)
+
+    def anchors(self):
+        """Loops of webbing that hold the ends of the shoulder straps on the front plate."""
+        pal = self.pal
+        for s in (1, -1):
+            o = mt.pad(f"strap anchor {s}", self.front, mt.box(0.0660, 0.0230, 0.003, 2, (s * 0.0590, 0.1520)), [(0, 0.008), (0, 0.0215), (0.0016, 0.0245)],
+                       lambda t: Ink(t, pal, "web", across=t.u).sew(t.e, t.u, 0.0024).worn(t.e, 0.3, 0.002).done(), W=self.by_height)
+            self.add(o)
 
     def magazines(self, at=(-0.0880, 0.0, 0.0880), low=-0.172, high=0.150, wide=0.0800, deep=0.047):
         """Three pouches with two magazines each, closed by a long lid with a tab to pull."""
@@ -161,7 +228,7 @@ class Rig(carrier.Rig):
         self.add(o)
         p0, p1 = m(np.array(0.002), np.array(-0.040), np.array(0.012)), m(np.array(0.004), np.array(-0.058), np.array(0.010))
         way = [p0, p1] + [self.front(np.array(u), np.array(v), np.array(h)) for u, v, h in ((0.104, 0.060, 0.020), (0.124, 0.020, 0.016), (0.142, -0.010, 0.004), (0.155, -0.030, -0.018))]
-        n = 52
+        n = 44
         Q = self.outside(mt.smooth(way, n), 0.0085)
         Q[0] = p0
         r = 0.0070 * np.where(np.arange(n) % 2 == 0, 1.0, 0.74)
@@ -171,9 +238,9 @@ class Rig(carrier.Rig):
         def coil(t):
             w = np.abs(np.sin(t.get("s") * np.pi / (L[-1] / (n - 1) * 2) + np.pi / 2))
             return Ink(t, pal, "polymer", "#2b2c2e", rough=0.45).dim(0.55 * step(0.45, 0.05, w)).up(0.0010 * w).done()
-        v, f = shapes.tube(Q, r, 6)
-        lab, glue = sew.slit(a.tris(f), 6, n, 3)
-        self.add(a.Piece("coiled cord", v, a.tris(f), a.hi(v, f, s=np.repeat(L, 6).astype(np.float32)), lab, coil, 0.8, glue, W=self.by_height(v)))
+        v, f = shapes.tube(Q, r, 5)
+        lab, glue = sew.slit(a.tris(f), 5, n, 3)
+        self.add(a.Piece("coiled cord", v, a.tris(f), a.hi(v, f, s=np.repeat(L, 5).astype(np.float32)), lab, coil, 0.8, glue, W=self.by_height(v)))
 
     def belt(self, z, wide=0.046, thick=0.0060):
         """A belt of plain webbing with a black buckle."""
@@ -201,10 +268,10 @@ class Rig(carrier.Rig):
             return k.worn(np.minimum(t.e, np.abs(t.h - 0.0110)), 0.34, 0.0024).done()
         self.add(mt.pad("belt buckle", mt.Waist(line, thick + 0.0008), ring, [(0, -0.003), (0, 0.0080), (0.0030, 0.0115)], p_buckle, W=self.pelvis, scale=1.2))
 
-    def loops(self, at, paint, wide=0.0170, high=0.078):
+    def loops(self, at, paint, wide=0.0170, high=0.064):
         """The loops of the trousers, over the belt. paint(t) = the cloth of the trousers."""
         for i, u in enumerate(at):
-            v, h = np.array([-0.5, -0.46, -0.32, 0.0, 0.32, 0.46, 0.5]) * high, np.array([-0.0040, -0.0010, 0.0030, 0.0036, 0.0030, -0.0010, -0.0040])
+            v, h = np.array([-0.5, -0.46, -0.32, 0.0, 0.32, 0.46, 0.5]) * high, np.array([-0.0140, -0.0050, 0.0022, 0.0030, 0.0022, -0.0050, -0.0140])
             P = self.waist(np.full(7, u), v, h)
             self.add(mt.strip(f"belt loop {i}", P, np.repeat(self.waist.line.out(self.waist.angle(u))[None], 7, 0), wide, 0.0022, paint, W=self.pelvis, scale=0.9))
 
@@ -216,14 +283,60 @@ class Rig(carrier.Rig):
         o.W = W(x)
         self.add(o)
 
-    def hip_pouches(self, u=0.292, w=0.100, h=0.136, d=0.044, drop=0.020):
-        """A pouch on each hip, with a lid that a strap and a press stud hold down."""
+    def hip_pouches(self, u=0.292, w=0.100, h=0.136, d=0.040, drop=0.020):
+        """A soft pouch on each hip, round below, with a lid that a strap and a press stud hold down."""
+        pal = self.pal
+        ring = mt.round_off([(-w / 2 + 0.004, -h / 2), (w / 2 - 0.004, -h / 2), (w / 2, h / 2), (-w / 2, h / 2)], (0.030, 0.030, 0.014, 0.014), 4)
+        low = h / 2 - 0.066
+        lid = mt.round_off([(-w / 2 - 0.0015, low), (w / 2 + 0.0015, low), (w / 2 + 0.0025, h / 2 + 0.004), (-w / 2 - 0.0025, h / 2 + 0.004)], (0.022, 0.022, 0.016, 0.016), 4)
+        puff = lambda k: lambda u, v: k * np.clip(1 - (u / (w / 2)) ** 2, 0, 1) * np.clip(1 - (v / (h / 2)) ** 2, 0, 1)
+
+        def p_box(t):
+            k = Ink(t, pal)
+            out = np.where(t.h > d * 0.85, t.e, 9)
+            k.cut(out - 0.0060, 0.0011, 0.0007, 0.34).sew(out, st.run(t.P), 0.0082)
+            k.cut(np.where(t.h < d * 0.85, np.abs(t.h - d * 0.45), 9), 0.0013, 0.0009, 0.34)
+            k.up(0.0014 * st.n_(t.P, 30, 865, 3))
+            return k.worn(np.abs(t.h - d * 0.93), 0.26, 0.0035).dust(0.14).done()
+
+        def p_lid(t):
+            k = Ink(t, pal)
+            out = np.where(t.h > d * 0.9, t.e, 9)
+            k.over(step(0.0044, 0.0038, out), "web", across=t.u + t.v).cut(out - 0.0046, 0.0010, 0.0006, 0.35).sew(out, t.u + t.v, 0.0066)
+            k.up(0.0014 * st.n_(t.P, 28, 866, 3))
+            return k.worn(np.minimum(out, np.abs(t.h - d * 1.05)), 0.30, 0.0030).dust(0.08).done()
+        for s, side in ((1, "left"), (-1, "right")):
+            m = self.waist.flat(s * u, -drop, 0.0)
+            self.add(mt.pad(f"hip pouch {side}", m, ring, [(0.003, -0.026), (0.0, -0.004), (-0.0015, d * 0.45), (0.0, d * 0.78), (0.0050, d * 0.95), (0.0130, d)], p_box, W=self.pelvis, walls=3, grid=0.034, rise=puff(0.004)),
+                     mt.pad(f"hip lid {side}", m, lid, [(0.0, d * 0.08), (0.0, d * 0.90), (0.0042, d + 0.0040), (0.0120, d + 0.0060)], p_lid, W=self.pelvis, walls=1, grid=0.034, rise=puff(0.005)),
+                     mt.pad(f"hip tab {side}", m, mt.round_off([(-0.0115, low - 0.020), (0.0115, low - 0.020), (0.0115, low + 0.032), (-0.0115, low + 0.032)], 0.004, 2), [(0, d - 0.001), (0, d + 0.0098), (0.0012, d + 0.0112)],
+                            lambda t: Ink(t, pal, "web", across=t.v).sew(t.e, t.v, 0.0022).worn(t.e, 0.3, 0.002).done(), W=self.pelvis))
+            self.snap(m, (0.0, low + 0.009), d + 0.0112, self.pelvis)
+
+    def flags(self, x, F, W, arm, down, round_, patch):
+        """The flag on both upper arms, a patch of its own on the flap of the pocket. The stars always lead, so the right arm shows it mirrored."""
+        pal, (w, h) = self.pal, (0.090, 0.056)
         for s in (1, -1):
-            m = self.pouch("hip pouch " + "lr"[s < 0], s * u, w, h, d, drop, 0.47)
-            low = h / 2 - h * 0.47 + 0.004
-            self.add(mt.pad("hip tab", m, mt.round_off([(-0.0115, low - 0.022), (0.0115, low - 0.022), (0.0115, low + 0.034), (-0.0115, low + 0.034)], 0.004, 2), [(0, d - 0.001), (0, d + 0.0072), (0.0012, d + 0.0086)],
-                            lambda t: Ink(t, self.pal, "web", across=t.v).sew(t.e, t.v, 0.0022).worn(t.e, 0.3, 0.002).done(), W=self.pelvis))
-            self.snap(m, (0.0, low + 0.010), d + 0.0086, self.pelvis)
+            on = (arm > 0.9) & (x[:, 0] * s > 0) & (np.abs(round_) < 0.12) & (np.abs(down - 0.11) < 0.10)
+            m = Sewn(x[on], c.normals(x, F)[on], W[on], patch(round_[on], down[on]), -s)
+
+            def paint(t, s=s):
+                k = Ink(t, pal, "web", "#b59a6e", across=t.u + 0.4 * t.v)
+                u, v = -t.u * s, t.v  # u to the front of the arm
+                inn = t.e > 0.0026
+                row = np.floor((h / 2 - 0.0026 - v) / ((h - 0.0052) / 13))
+                k.tint("#47362a", 0.95 * (inn & (np.mod(row, 2) == 0)))
+                wide = 0.40 * (w - 0.0052)
+                a_, b_ = (w / 2 - 0.0026 - u) / (wide / 6), (h / 2 - 0.0026 - v) / ((h - 0.0052) * 7 / 13 / 5)
+                box = inn & (a_ < 6) & (row < 7)
+                k.tint("#474733", 1.0 * box)
+                i, j = np.floor(a_), np.floor(b_)
+                q = star((a_ - i - 0.5) * wide / 6, (b_ - j - 0.5) * (h - 0.0052) * 7 / 13 / 5 * -1, 0.0023)
+                k.tint("#b59a6e", 0.95 * (box & (q < 0)))
+                k.up(0.00030 * (np.mod(row, 2) == 0) * inn).up(0.0005 * step(0.0026, 0.0018, t.e)).cut(np.abs(t.e - 0.0027), 0.0006, 0.0004, 0.35)
+                return k.worn(t.e, 0.25, 0.002).done()
+            o = mt.pad("flag " + "lr"[s < 0], m, mt.box(w, h, 0.003, 2), [(0, 0.0), (0, 0.0034), (0.0010, 0.0044)], paint, W=m.weights, grid=0.0125, scale=1.5)
+            self.add(o)
 
     def pack(self):
         """A slim pack with round shoulders, as flat as a plate: six rows of webbing, a bound edge, a zip round it, a handle, and a drinking hose down its side."""
@@ -260,8 +373,9 @@ class Rig(carrier.Rig):
     def knees(self):
         """Smooth hard caps with six rivets and a notch on each side."""
         pal, q, knee = self.pal, self.trousers, self.B["calf_l"][1]
-        m = mt.On(carrier.c_tree(self), (knee[0], knee[1] - 0.05, knee[2] - 0.004), mt.unit((0.07, -1, 0.06)), far=0.12)
-        ring = mt.round_off([(-0.046, -0.090), (0.046, -0.090), (0.064, -0.056), (0.067, 0.046), (0.052, 0.090), (-0.052, 0.090), (-0.067, 0.046), (-0.064, -0.056)], 0.034, 3)
+        m = bowl(carrier.c_tree(self), np.array([knee[0], knee[1] - 0.05, knee[2] - 0.004]), mt.unit((0.07, -1, 0.06)), (0.050, 0.080), far=0.12)
+        t = np.linspace(0, 2 * np.pi, 22, endpoint=False)
+        ring = np.stack([0.0660 * np.sign(np.cos(t)) * np.abs(np.cos(t)) ** 0.72 * (1 - 0.05 * np.sin(t)), 0.0930 * np.sign(np.sin(t)) * np.abs(np.sin(t)) ** 0.78], 1)
 
         def paint(t):
             k = Ink(t, pal, "polymer", pal["cap"], rough=0.58)
@@ -269,7 +383,7 @@ class Rig(carrier.Rig):
             for s in (1, -1):  # the straps used to go in here
                 d = np.where(on, np.hypot(np.maximum(0.052 - s * t.u, 0), (t.v + 0.012)) - 0.0100, 9)
                 k.cut(np.abs(d), 0.0016, 0.0014, 0.45).dim(0.18 * step(0.0, -0.001, d)).up(-0.0010 * step(0.0005, -0.0012, d))
-            for x, y in ((0.041, 0.064), (0.054, 0.018), (0.050, -0.050)):
+            for x, y in ((0.037, 0.062), (0.052, 0.022), (0.043, -0.052)):
                 r = np.where(on, np.hypot(np.abs(t.u) - x, t.v - y), 9)
                 k.tint(pal["eyelet"], 0.85 * step(0.0044, 0.0038, r)).up(0.0012 * np.sqrt(np.clip(1 - (r / 0.0044) ** 2, 0, 1))).cut(np.abs(r - 0.0049), 0.0009, 0.0008, 0.50)
             k.over(step(0.0070, 0.0062, t.h), "nylon")
@@ -277,8 +391,8 @@ class Rig(carrier.Rig):
             k.tint(pal["pale"], 0.34 * np.exp(-(n / 0.05) ** 2) * step(0.06, 0.0, np.hypot(t.u, t.v)))
             return k.worn(np.minimum(np.abs(t.h - 0.0135), t.e + 9 * ~on), 0.36, 0.0040).dust(0.20).done()
         W = lambda x: 0.6 * sew.nearest(q["x"], x, q["W"])[0] + 0.4 * sew.nearest(q["x"], m(np.array([0.0]), np.array([0.0])), q["W"])[0]
-        rise = lambda u, v: 0.008 * np.clip(1 - (u / 0.067) ** 2, 0, 1) * np.clip(1 - (v / 0.095) ** 2, 0, 1)
-        o = mt.pad("knee cap", m, ring, [(0.0, -0.006), (-0.002, 0.0060), (0.0005, 0.0090), (0.0050, 0.0140), (0.0140, 0.0175)], paint, W=W, grid=0.030, rise=rise, scale=1.1)
+        rise = lambda u, v: 0.004 * np.clip(1 - (u / 0.067) ** 2, 0, 1) * np.clip(1 - (v / 0.095) ** 2, 0, 1)
+        o = mt.pad("knee cap", m, ring, [(0.0, -0.014), (-0.002, 0.0050), (0.0005, 0.0090), (0.0050, 0.0140), (0.0140, 0.0175)], paint, W=W, grid=0.030, rise=rise, scale=1.1)
         other = mt.mirrored(o)
         other.W = sew.mirror_weights(o.W, self.names)
         self.add(o, other)
