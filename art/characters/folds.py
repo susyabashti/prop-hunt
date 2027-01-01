@@ -28,6 +28,8 @@ CLOTH = {
     "detective": dict(sleeves=dict(depth=1.0, width=1.0), legs=dict(depth=1.0, width=1.1)),
     "strongman": dict(legs=dict(depth=1.1, width=1.2)),
     "lookout": dict(legs=dict(depth=1.1, width=1.1)),
+    "hiredgun": dict(sleeves=dict(depth=0.9, width=1.0), legs=dict(depth=1.1, width=1.15)),
+    "team6": dict(sleeves=dict(depth=1.1, width=1.1), legs=dict(depth=1.2, width=1.15)),
 }
 DEEP = 0.0064  # metres, where a fold is deepest
 UP, FRONT = np.array([0, 1.0, 0]), np.array([0, 0, 1.0])
