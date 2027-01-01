@@ -312,7 +312,7 @@ std::span<const PictureFile> picture_files() {
     static const std::vector<PictureFile> all = [] {
         std::vector<PictureFile> out = {{kHunterPlace, "hunter-place.jpg", 1800, 1125}, {kHunterPlaceSoft, "hunter-place-soft.jpg", 720, 450}, {kLogo, "logo.webp", 1746, 725}, {kLogoParts, "logo-parts.webp", 2512, 725},
                                         {kLevelBadges, "level-badges.webp", 2560, 1600}, {kBarrelPicture, "barrel.webp", 720, 720},
-                                        {kEarnedBadges, "earned-badges.webp", 1760, 1320}, {kWeaponBadges, "weapon-badges.webp", 1600, 1280}, {kYearBadges, "year-badges-2027.webp", 4800, 960}, {kPropGifts, "prop-gifts.webp", 2560, 1280}, {kSmokeFilm, "smoke-film.webp", 2400, 1600}, {kBarrelSpin, "barrel-spin.webp", 1600, 1600}, {kWantedPosters, "posters.webp", kPosterSheet.x, kPosterSheet.y}, {kHunterCards, "hunter-cards.webp", 2080, 800}, {kLight, "light.webp", 1024, 1280}, {kLevelSeat, "level-seat.webp", 1800, 900}};
+                                        {kEarnedBadges, "earned-badges.webp", 1760, 1320}, {kWeaponBadges, "weapon-badges.webp", 1600, 1280}, {kYearBadges, "year-badges-2027.webp", 4800, 960}, {kPropGifts, "prop-gifts.webp", 2560, 1280}, {kSmokeFilm, "smoke-film.webp", 2400, 1600}, {kBarrelSpin, "barrel-spin.webp", 1600, 1600}, {kWantedPosters, "posters.webp", kPosterSheet.x, kPosterSheet.y}, {kHunterCards, "hunter-cards.webp", 2080, 832}, {kLight, "light.webp", 1024, 1280}, {kLevelSeat, "level-seat.webp", 1800, 900}};
         for (size_t i = 0; i < std::size(kPictures); ++i) out.push_back({PictureId(1 + i), kPictures[i].file, kPictures[i].width, kPictures[i].height});
         const SkinSheets& skins = skin_sheets();
         for (size_t i = 0; i < skins.all.size(); ++i) out.push_back({PictureId(kFirstSheet + i), skins.all[i].file, skins.cell.x * float(skins.across), skins.cell.y * float(skins.all[i].rows)});
@@ -368,6 +368,7 @@ Cutout hunter_bust(int hunter) {
     constexpr int kAcross = 4, kDown = 2;
     if (hunter < 0 || hunter >= kAcross * kDown) return {};
     Cutout one = one_of(kHunterCards, hunter, kAcross, kDown);
+    one.part.y += 16.f / 832;                     // The gap above.
     one.shape = 1.3f;
     return one;
 }

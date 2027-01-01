@@ -267,7 +267,7 @@ void Interface::thing_tile(const Belonging& b, Rect r, bool on) {
     if (b.type == kHunterType) {
         const Cutout who = hunter_bust(b.hunter);
         const float high = shelf.h - 4;
-        if (who.picture != kNoPicture) p.picture(who.picture, {middle - high * who.shape * 0.5f, shelf.bottom() - high, high * who.shape, high}, 1, 0, who.part);
+        if (who.picture != kNoPicture) p.picture(who.picture, {middle - high * who.shape * 0.5f, shelf.bottom() + 1 - high, high * who.shape, high}, 1, 0, who.part);
         else hunter_face(b.hunter, around(shelf.centre(), 120, 104), 16);
     } else if (b.type == kPropType) {
         gift_picture(b.gift, around(shelf.centre(), 88, 88));

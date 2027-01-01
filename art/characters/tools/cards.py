@@ -14,8 +14,9 @@ from PIL import Image
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 CONTENT = os.path.join(ROOT, "content")
-SIZE = (520, 400)            # As kHunterCardSize in game/ui/catalogue.h.
-ACROSS = 4                   # As kHunterCardsAcross.
+SIZE = (520, 400)            # As in hunter_bust() in game/ui/catalogue.cpp, like the next two.
+ACROSS = 4
+GAP = 16                     # Nothing, above each. Else the row above would shine through at the top when it is drawn small.
 AWAY = 5.6                   # As in game/play/hunter_stage.cpp.
 # Colour, strength, place as in the game (Y up, the camera along +Z) and softness. Like those of hunter_stage.cpp, but the sun is
 # whiter and comes more from the front, because a face is small here.
@@ -99,12 +100,12 @@ def main():
     with open(os.path.join(CONTENT, "characters", "hunters.json")) as f:
         everybody = json.load(f)["hunters"]
     some = [h for h in everybody if not a.only or h["id"] in a.only]
-    sheet = Image.new("RGBA", (SIZE[0] * ACROSS, SIZE[1] * -(-len(some) // ACROSS)))
+    sheet = Image.new("RGBA", (SIZE[0] * ACROSS, (SIZE[1] + GAP) * -(-len(some) // ACROSS)))
     with tempfile.TemporaryDirectory() as folder:
         for i, h in enumerate(some):
             one = os.path.join(folder, h["id"] + ".png")
             draw(h, one, a.samples)
-            sheet.paste(Image.open(one), (i % ACROSS * SIZE[0], i // ACROSS * SIZE[1]))
+            sheet.paste(Image.open(one), (i % ACROSS * SIZE[0], i // ACROSS * (SIZE[1] + GAP) + GAP))
     sheet.save(a.out, quality=90, method=6)
 
 
