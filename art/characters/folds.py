@@ -29,6 +29,7 @@ CLOTH = {
     "strongman": dict(legs=dict(depth=1.1, width=1.2)),
     "lookout": dict(legs=dict(depth=1.1, width=1.1)),
     "blackbeard": dict(sleeves=dict(depth=1.1, width=1.5), legs=dict(depth=0.9, width=1.1)),
+    "oldcrow": dict(sleeves=dict(depth=0.9, width=1.6), legs=dict(depth=1.1, width=1.25)),
 }
 DEEP = 0.0064  # metres, where a fold is deepest
 UP, FRONT = np.array([0, 1.0, 0]), np.array([0, 0, 1.0])
