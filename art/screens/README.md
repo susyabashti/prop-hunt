@@ -116,6 +116,15 @@ It replaces a row of cards that got thinner with every new map. The code is `gam
 - A private match has exactly one map, which is kept apart from those for a quick match.
 - White is the frame of the one you look at, yellow with a check that of those you picked.
 
+A map's picture is `content/ui/pictures/map-*.jpg`, 1920 by 1200, drawn by the game itself from a place where the best of the map is
+on the right, above the bar, and nothing busy is behind the name. These three were drawn with `--props 1 --phase hunt --size 2560x1600`:
+
+| Map | `--from-point` |
+| :--- | :--- |
+| Village Plaza | `0.8,4.6,10.2,-6.5,2.6,-5` |
+| Toy Workshop | `5.5,4.6,12.8,-7,1.6,-2` |
+| Harbor Tavern | `12.5,5.5,13,-9,1.8,6` |
+
 ## The Loadout
 
 The numbers are in `loadout` in `ui.json`. The owner chose this version from
