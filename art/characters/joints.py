@@ -622,6 +622,10 @@ def rework(path, out=None):
                 W = weigh(v, W, names, P0, hang, short_sleeves(v, W, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), names, P0) & ("targets" not in p))
                 if "gusset" in how:
                     W = gusset(v, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), W, P0, how["gusset"])
+                if "held" in how:  # the top of a skirt that a sash or a belt holds: the height above the hips from which it goes with them, and over how much it changes
+                    k = ramp(v[:, 1] - P0["thigh_l"][1], *how["held"])[:, None] * hang.any(1)[:, None]
+                    W = W * (1 - k)
+                    W[:, names.index("pelvis")] += k[:, 0]
                 for on, three, share in follow:
                     W[on] = share @ W[three]
                 if "over" in how and "targets" not in p:
