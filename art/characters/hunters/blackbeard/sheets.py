@@ -448,7 +448,7 @@ def pieces():
         o.out.append(gear.tubing(f"match{i}", P, 0.0034, p_match, k=4, parts=2))
         o.out[-1].W = look.sag(eyes, o.out[-1].x, names)
 
-    hand = fingers.pieces(gloves, H, B, lambda t: fingers.leather(t, "#1f1b19", "#64543f", "#8f7c60", studs="#8d8a82"), lambda t: fingers.skin(t, "#8f5f43", age=0.95, dirt=0.55), fingers.edge, 1080, 1060)
+    hand = fingers.pieces(gloves, H, B, p_glove, lambda t: fingers.skin(t, "#8f5f43", age=0.95, dirt=0.55), fingers.edge, 1080, 1060)
     return H, B, o.out, hand
 
 
@@ -501,7 +501,7 @@ def cockade(r=0.030, n=14):
 
 def old_leather(t, wear=0.0, seed=3, col=BLACK, worn=WORN):
     """Black leather, years at sea: brown where it rubs, grey with salt, cracked where it bends."""
-    C, h, r = st.leather(t, col, worn, wear, 1.3, 0.46, seed)
+    C, h, r = st.leather(t, col, worn, wear, 0.5, 0.46, seed)  # the grain itself comes from the close-up of real leather
     big = st.n_(t.P, 7, seed + 20, 4, 0.6)
     C = st.mix(C, "#4b3526", 0.30 * step(0.1, 1.2, big))
     f1, f2, _ = st.c_(t.P * (1, 1, 0.55), 70, seed + 21)
@@ -541,7 +541,7 @@ def p_coat(t, B, w):
     C, h = st.shade(C, 1 - 0.5 * seam), h - 0.0008 * seam
     C, h, r = lace(C, h, r, np.where(np.abs(d) < 0.05, d, 9), way, pitch=0.0165, long=0.0120, wide=0.0030)
     C = st.mix(C, "#8d8576", 0.16 * step(0.4, 1.4, st.n_(t.P, 10, 44, 4) + 0.7 * shoulder))
-    return dict(color=C, rough=r, height=h)
+    return dict(color=C, rough=r, height=h, cloth="leather")
 
 
 def p_skirt(t, w):
@@ -570,7 +570,7 @@ def p_skirt(t, w):
     C, h = st.mix(C, "#7d6a4e", 0.7 * k), h + 0.0024 * step(0.0, 0.0022, -fl) - 0.0003 * g
     salt = step(0.62, 1.0, q + 0.10 * st.n_(t.P, 14, 47, 4)) * (0.35 + 0.3 * st.n_(t.P, 60, 48, 3))
     C = st.mix(C, "#9a9080", np.clip(0.55 * salt, 0, 0.45))
-    return dict(color=C, rough=np.clip(r + 0.25 * np.clip(salt, 0, 1), 0, 0.95), height=h)
+    return dict(color=C, rough=np.clip(r + 0.25 * np.clip(salt, 0, 1), 0, 0.95), height=h, cloth="leather")
 
 
 def p_collar(t):
@@ -579,7 +579,7 @@ def p_collar(t):
     for at in (0.007, 0.013):
         k, g = st.stitch(np.where(q > 0.4, t.hem, 9), ct * 1.05 + 0.3 * q, at, 0.0056, 0.0013)
         C, h = st.mix(st.shade(C, 1 - 0.35 * g), "#8d7856", 0.75 * k), h - 0.0004 * g + 0.0003 * k
-    return dict(color=C, rough=r, height=h)
+    return dict(color=C, rough=r, height=h, cloth="leather")
 
 
 def p_cuff(t):
@@ -588,12 +588,12 @@ def p_cuff(t):
     C, h, r = old_leather(t, 0.65 * np.exp(-((row - 5.2) / 0.4) ** 2) + 0.45 * np.exp(-((row - 2.4) / 0.6) ** 2), 9, "#241e1a", "#7a6149")
     d = (row - 4.74) * 0.052
     C, h, r = lace(C, h, r, d, ang, pitch=0.0170, long=0.0070, wide=0.0027)
-    return dict(color=C, rough=r, height=h)
+    return dict(color=C, rough=r, height=h, cloth="leather")
 
 
 def p_edge(t):
     C, h, r = st.leather(t, "#3a2c21", "#8a6f52", 0.45, 0.8, 0.60, 5)
-    return dict(color=C, rough=r, height=h)
+    return dict(color=C, rough=r, height=h, cloth="leather")
 
 
 def p_shirt(t):
@@ -603,7 +603,7 @@ def p_shirt(t):
     C = st.mix(C, "#3f3528", np.clip(-rd * 150, 0, 0.45))
     C = st.mix(C, "#4a3c2a", 0.50 * step(0.0, 1.2, st.n_(t.Q, 9, 61, 4, 0.6)) + 0.35 * step(0.016, 0.0, t.hem))
     k, g = st.stitch(t.hem, st.run(t.P), 0.0060, 0.0042, 0.0009)
-    return dict(color=st.mix(st.shade(C, 1 - 0.25 * g), "#8b7a5c", 0.5 * k), rough=r, height=h - 0.0002 * g)
+    return dict(color=st.mix(st.shade(C, 1 - 0.25 * g), "#8b7a5c", 0.5 * k), rough=r, height=0.3 * h - 0.0002 * g, cloth="linen")
 
 
 def p_breeches(t, o, w):
@@ -630,7 +630,7 @@ def p_breeches(t, o, w):
         C = st.mix(C, PEWTER, 0.85 * on)
         C = st.shade(C, 1 - 0.35 * on * step(0.0016, 0.0006, np.abs(e - 0.0052)))
         h, m, r = h + 0.0022 * on * np.sqrt(np.clip(1 - (e / 0.0085) ** 2, 0, 1)), np.maximum(m, 0.8 * on), r * (1 - on) + 0.42 * on
-    return dict(d, color=C, height=h, rough=r.astype(np.float32), metal=m.astype(np.float32))
+    return dict(d, color=C, height=h, rough=r.astype(np.float32), metal=m.astype(np.float32), cloth=[("cotton canvas", 1.0), (None, m)])
 
 
 def p_boot(t, B):
@@ -661,19 +661,19 @@ def p_boot(t, B):
     C = st.mix(C, PEWTER, 0.9 * ring)
     dust = step(0.11, -0.01, z) * (0.35 + 0.35 * st.n_(t.P, 26, 18, 3))
     C = st.mix(C, "#8f8471", np.clip(dust, 0, 0.5))
-    return dict(color=C, rough=np.clip(r + 0.3 * np.clip(dust, 0, 1) - 0.15 * ring, 0, 0.95), height=h + 0.0022 * ring, metal=(0.85 * ring).astype(np.float32))
+    return dict(color=C, rough=np.clip(r + 0.3 * np.clip(dust, 0, 1) - 0.15 * ring, 0, 0.95), height=h + 0.0022 * ring, metal=(0.85 * ring).astype(np.float32), cloth=[("leather", 1.0), (None, ring)])
 
 
 def silk(t, rd, fold=None):
     """Crimson silk that has seen a lot of sun and salt: paler on the folds, dark and dirty in them, with a fine weave."""
     high = np.clip(rd * 150, 0, 1)
     low = np.clip(-rd * 150, 0, 1)
-    C = st.shade(st.base(t, CRIMSON), 1.0 + 0.10 * st.n_(t.P, 16, 30, 3) + 0.07 * st.n_(t.P, 700, 32, 2))
+    C = st.shade(st.base(t, CRIMSON), 1.0 + 0.10 * st.n_(t.P, 16, 30, 3))
     C = st.mix(C, "#a8463a", 0.45 * high)
     C = st.mix(C, "#2c0c0b", 0.62 * low)
     C = st.mix(C, "#43201a", 0.45 * step(0.3, 1.5, st.n_(t.P, 11, 33, 4)))
     C = st.mix(C, "#a98a78", 0.16 * step(0.6, 1.6, st.n_(t.P, 23, 37, 4)))  # salt
-    return C, 0.00005 * st.n_(t.P, 900, 34), (0.66 + 0.16 * low - 0.06 * high).astype(np.float32)
+    return C, np.zeros(len(C), np.float32), (0.66 + 0.16 * low - 0.06 * high).astype(np.float32)
 
 
 def stripes(C, e, at=((0.050, 0.014), (0.085, 0.005))):
@@ -686,7 +686,7 @@ def stripes(C, e, at=((0.050, 0.014), (0.085, 0.005))):
 def p_sash(t):
     C, h, r = silk(t, t.get("ridge"))
     v = t.get("v")
-    return dict(color=stripes(C, np.minimum(v, 1 - v)), rough=r, height=h)
+    return dict(color=stripes(C, np.minimum(v, 1 - v)), rough=r, height=h, cloth="silk")
 
 
 def p_sash_end(t):
@@ -699,17 +699,22 @@ def p_sash_end(t):
     fr = step(0.915, 0.925, v)
     C = st.mix(C, "#a5864a", 0.55 * fr)
     C = st.shade(C, 1 - fr * 0.80 * step(0.45, 0.10, cord))
-    return dict(color=C, rough=r, height=h + 0.0012 * fr * cord)
+    return dict(color=C, rough=r, height=h + 0.0012 * fr * cord, cloth=[("silk", 1.0), (None, fr)])
 
 
 def p_knot(t):
     C, h, r = silk(t, t.get("ridge") + 0.004 * t.get("fold"))
-    return dict(color=C, rough=r, height=h)
+    return dict(color=C, rough=r, height=h, cloth="silk")
+
+
+def p_glove(t):
+    d = fingers.leather(t, "#1f1b19", "#64543f", "#8f7c60", studs="#8d8a82")
+    return dict(d, cloth=[("leather", 1.0), (None, d.get("metal", 0))])
 
 
 def p_sling(t, wide):
     r = field.sling_leather(t, wide, "#2c201a", "#806448", "#9b8158")
-    return r
+    return dict(r, cloth=[("leather", 1.0), (None, r.get("metal", 0))])
 
 
 def p_hat(t):
@@ -724,21 +729,21 @@ def p_hat(t):
     C = st.mix(C, "#2b1d17", 0.9 * band)
     h = h + 0.0016 * band
     C, h, r = lace(C, h, r, np.where(row > 29, t.hem - 0.0045, 9), th * 0.205, pitch=0.0150, long=0.0072, wide=0.0023)
-    return dict(color=C, rough=r, height=h)
+    return dict(color=C, rough=r, height=h, cloth=[("felt", 1.0), ("leather", band)])
 
 
 def p_hatedge(t):
     C, h, r = st.felt(t, "#1b1819")
     k = np.abs(np.mod(np.arctan2(t.P[:, 0], -t.P[:, 1]) * 0.205 / 0.0150, 1) - 0.5) * 0.0150
     on = step(0.0028, 0.0017, k)
-    return dict(color=st.mix(C, THONG, 0.9 * on), rough=r, height=h)
+    return dict(color=st.mix(C, THONG, 0.9 * on), rough=r, height=h, cloth="felt")
 
 
 def p_cockade(t):
     q = np.linalg.norm(t.get("lx")[:, :2], axis=1)
     C = st.shade(st.base(t, CRIMSON), 0.85 + 0.25 * st.n_(t.P, 200, 52, 2))
     C = st.mix(C, "#1a1516", step(0.021, 0.020, q) * step(0.0115, 0.0125, q))
-    return dict(color=C, rough=np.full(len(C), 0.7, np.float32), height=np.zeros(len(C), np.float32))
+    return dict(color=C, rough=np.full(len(C), 0.7, np.float32), cloth="silk", height=np.zeros(len(C), np.float32))
 
 
 def p_pewter(t):
@@ -770,7 +775,7 @@ def p_glass(t):
 
 
 def p_ribbon(t):
-    return dict(color=st.shade(st.base(t, "#8c1f19"), 0.9 + 0.2 * st.n_(t.P, 300, 81, 2)), rough=np.full(len(t.P), 0.7, np.float32), height=np.zeros(len(t.P), np.float32))
+    return dict(color=st.shade(st.base(t, "#8c1f19"), 0.9 + 0.2 * st.n_(t.P, 300, 81, 2)), rough=np.full(len(t.P), 0.7, np.float32), cloth="silk", height=np.zeros(len(t.P), np.float32))
 
 
 def p_match(t):
