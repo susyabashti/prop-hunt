@@ -28,7 +28,7 @@ struct Belonging {
     int hunter = -1;                 // Into the Hunters it was made from.
     PropGift gift;
     std::string search;              // All that it can be found by, in small letters.
-    std::string whole() const { return worn_out() ? of + " | " + name : name; }  // "AK-47 | Kraken’s Toll", as it is written.
+    std::string whole() const { return worn_out() || hunter >= 0 ? of + " | " + name : name; }  // "AK-47 | Kraken’s Toll", "Hunter | The Lookout".
     bool worn_out() const { return look >= 0; }  // Whether it has a condition.
 };
 // With `progress.everything` that is every skin there is, on the weapon that it was made for.

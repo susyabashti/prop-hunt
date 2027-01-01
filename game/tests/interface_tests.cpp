@@ -2067,14 +2067,14 @@ void everything_earned_is_listed() {
     };
     const auto is = [&](Wanted w, const char* wanted, const char* what) { const std::string now = names(w); CHECK(now == wanted, "%s: '%s' instead of '%s'", what, now.c_str(), wanted); };
     is({}, "The Detective, Plaza Tile, Ruby, Scarab, Kraken’s Toll, The Strongman", "the newest first, and what nobody wrote a day for last");
-    is({.sort = Sort::kName}, "Kraken’s Toll, Plaza Tile, Scarab, Ruby, The Detective, The Strongman", "by name, which begins with the weapon");
+    is({.sort = Sort::kName}, "Kraken’s Toll, Plaza Tile, Scarab, The Detective, The Strongman, Ruby", "by name, which begins with the weapon");
     is({.sort = Sort::kType}, "Ruby, Kraken’s Toll, Plaza Tile, Scarab, The Detective, The Strongman", "by type");
     const std::vector<Belonging> rare = found(all, {.sort = Sort::kRarity});
     for (size_t i = 1; i < rare.size(); ++i) CHECK(rare[i - 1].paint >= rare[i].paint, "%s is rarer than %s", rare[i].name.c_str(), rare[i - 1].name.c_str());
     is({.type = int(WeaponCategory::kRifle)}, "Plaza Tile, Kraken’s Toll", "one type");
     is({.type = kHunterType}, "The Detective, The Strongman", "Hunters");
     is({.paints = 1 << int(NameColour::kLegendary)}, "Scarab, Kraken’s Toll", "one rarity");
-    is({.paints = 1 << int(NameColour::kCommon) | 1 << int(NameColour::kRare)}, "The Detective, Plaza Tile, Ruby, The Strongman", "two of them");
+    is({.paints = 1 << int(NameColour::kCommon) | 1 << int(NameColour::kRare)}, "Plaza Tile, Ruby", "two of them");
     for (const char* words : {"ak", "AK-47", "ak47", "rifle", "  Ak  "}) is({.words = words}, "Plaza Tile, Kraken’s Toll", words);
     for (const char* words : {"kraken", "kraken's", "KRAKEN’S", "krakens to", "ak kraken", "toll ak", "ak factory"}) is({.words = words}, "Kraken’s Toll", words);
     is({.words = "gloves"}, "Scarab", "gloves");

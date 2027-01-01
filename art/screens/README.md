@@ -131,7 +131,7 @@ No empty places and no locks show for skins that a player does not have. The one
 
 The owner asked for it on 2027-01-01, after Counter-Strike 2: the name of something is painted in the colour of its rarity
 wherever it stands, and no screen says the rarity in words. A weapon with a skin is one line in that colour, "MP5 | Emerald",
-and gloves are "Gloves | Scarab". Nothing below it repeats the weapon or the rarity.
+gloves are "Gloves | Scarab" and Hunters, in the inventory, "Hunter | The Lookout". Nothing below it repeats the weapon or the rarity.
 
 | | On paper | On the world or on smoke |
 | :--- | :--- | :--- |
