@@ -51,8 +51,8 @@ The loader refuses a file that breaks one of these limits, and says why.
 ### Choosing a Hunter
 
 The screen for choosing a Hunter shows everyone listed in `content/characters/hunters.json`, in that order. To add one,
-put their files next to it and add an entry. With a `rarity` players meet them on the way up, see
-[Levels and barrels](levels-and-barrels.md), and without one everybody has them. The screen needs no new code, and the build draws the portrait and the
+put their files next to it and add an entry. With a line in
+`content/rewards/skins.json` players find them in a barrel, see [Levels and barrels](levels-and-barrels.md), and without one everybody has them. The screen needs no new code, and the build draws the portrait and the
 picture of their gloves from the model.
 
 | Field | Holds |

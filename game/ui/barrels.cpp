@@ -153,9 +153,9 @@ void Interface::choose_barrel() {
         if (!kind.mixed && progress.collected(kind.id).all()) tick({x + size * 0.5f - 12, 156});
         p.pop();
         if (ui_.wants_words(id)) ui_.name(id, kind.name, kind.line + ". " + (can ? "" : "Only for reaching a level")), ui_.value(id, found), ui_.kind(id, "button");
-        // The keys look at one by going to it. A press on the one they look at opens it.
+        // The keys look at one by going to it, and then open it there. With the pointer only the button opens one: nobody does it by mistake.
         if (press.focused && id != box_.focus && !mine) ui_.cue(Cue::kTab), looked_at_ = b;
-        if (press.clicked && mine && can) opened = b;
+        if (press.clicked && mine && can && press.focused) opened = b;
         else if (press.clicked && !mine) ui_.cue(Cue::kTab), looked_at_ = b;
         x += apart;
     }
@@ -304,7 +304,7 @@ std::string Interface::words_about(const Item& item) const {
 
 std::string Interface::words_for_barrel() const {
     if (box_.asked >= 0) return "One moment";
-    if (box_.kept) return "";
+    if (box_.kept) return title_of(*box_.kept) + " is yours";
     if (progress.offer.size() == 1) return "A skin for your " + item_name(progress.offer[0]) + " is in it. Pop it";
     if (!progress.offer.empty()) return "Three smaller barrels are in it. Pop them, and keep one";
     return "Pick a barrel. " + count_of(progress.barrels_waiting(), "barrel waits", "barrels wait");

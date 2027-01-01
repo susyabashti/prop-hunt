@@ -667,6 +667,7 @@ void every_barrel_is_ready() {
         const BarrelKind& k = barrel_kinds()[b];
         CHECK(find_barrel(k.id) == int(b) && !k.name.empty() && !k.line.empty() && !k.about.empty(), "%s", k.id.c_str());
         const std::vector<Prize> in = skins_in(k.id);
+        CHECK(std::ifstream(PH_CONTENT "/../art/barrels/emblems/" + k.id + ".svg").good(), "%s has no picture: see art/barrels/README.md", k.name.c_str());
         CHECK(k.mixed == in.empty() && (k.mixed || in.size() >= 6), "%s has %zu things in it", k.name.c_str(), in.size());
         // What is said about the chances comes to everything, and says so where there is nothing of a kind.
         const auto chances = Progress().chances(k.id, kCarried);

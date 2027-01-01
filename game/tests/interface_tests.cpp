@@ -903,10 +903,12 @@ void a_barrel_can_be_opened() {
     CHECK(shows(g.ui.painter().shapes(), kLevelBadges) && g.ui.screen() == Screen::kMatch, "no levels");
     g.press(Key::kReturn), g.run();
     CHECK(g.ui.screen() == Screen::kBarrel && g.ui.progress.offer.empty() && !dice && shows(g.ui.painter().shapes(), kBarrels) && g.ui.progress.barrels_waiting() == 2, "no barrels to pick from");
-    g.press(Key::kRight), g.run();                // The second of them, Bad Apple.
-    CHECK(!dice, "looking at one opens it");
+    g.press(Key::kRight), g.run();                // Shows where the keys are.
+    CHECK(g.shown("Open Dead Calm"), "the first of them");
+    g.press(Key::kRight), g.run();                // The second of them.
+    CHECK(!dice && g.shown("Open Bad Apple"), "looking at one opens it");
     g.press(Key::kReturn), g.run();
-    CHECK(g.ui.progress.offer.size() == 3 && g.ui.progress.offer[0].from == "market" && g.ui.progress.barrels_waiting() == 1 && dice == 1 && g.was_asked(Request::What::kProgressChanged), "it did not open");
+    CHECK(g.ui.progress.offer.size() == 3 && g.ui.progress.offer[0].from == "market" && g.ui.progress.barrels_waiting() == 1 && dice == 1 && g.was_asked(Request::What::kProgressChanged), "it did not open: %zu, %d", g.ui.progress.offer.size(), dice);
     g.ui.progress.offer[1] = {"mallet", "abalone", 0.1f, 7, 0, "market"};
     const std::vector<Item> offer = g.ui.progress.offer;
 
@@ -1226,7 +1228,7 @@ void levels_can_be_looked_through() {
         for (const SpokenLine& l : g.said) all += l.text + "\n";
         g.said.clear();
     }
-    for (const char* words : {"Level 10, reached: a barrel, and The Strongman", "Level 15, reached: a barrel, and The Detective", "Level 20: a barrel, and a new Hunter", "Level 40: the badge of the year, and a barrel with only Rare and Legendary skins"}) CHECK(all.find(words) != std::string::npos, "'%s' is not in '%s'", words, all.c_str());
+    for (const char* words : {"Level 10, reached: a barrel", "Level 20: a barrel", "Level 40: the badge of the year, and a barrel"}) CHECK(all.find(words) != std::string::npos, "'%s' is not in '%s'", words, all.c_str());
 }
 
 // A click on a badge puts it on the name card, and another takes it off. One that is still to come says how to get it.

@@ -1,21 +1,24 @@
 # Levels and barrels
 
 What a player gets for playing, and how it is kept. Everything a player can earn is for looks only. The badges and the
-way it all looks were approved on 2026-12-30.
+way it all looks were approved on 2026-12-30, the barrels and their rarities on 2027-01-01.
 
 | Part | What it does |
 | :--- | :--- |
 | `game/sim/deeds` | Watches a match and counts what each player does in a round |
 | `game/sim/honours.h` | The badges that go with a name, as the others get to see them |
 | `game/net` | The server tells every player their own deeds once the round is over, and nobody else's. So nobody learns from them where somebody hides |
-| `game/progress` | Turns deeds into XP, levels and barrels, opens barrels, and writes and reads it all as text |
+| `game/progress` | Turns deeds into XP, levels and barrels, and writes and reads it all as text |
+| `game/progress/skins`, `game/progress/barrels` | Read the two lists in `content/rewards`: everything that can be won, and the barrels it is in |
+| `game/progress/opening.cpp` | The rules for opening a barrel. It names no skin and no barrel |
 | `game/progress/honours` | The twelve badges, the levels of the weapons and the badge of the year: names, numbers and what they bring |
 | `game/progress/posters` | The wanted posters: what they ask for, when they come and what they count |
 | `game/ui/owned` | What a player may put on: earned skins, the first Hunters, and those they met |
 | `game/ui/belongings` | All of it as one list for the inventory, sorted, filtered and searched |
 | `game/ui/inventory.cpp` | The inventory |
 | `game/ui/rarity` | The colours that names have by rarity. A new rarity needs its two colours there |
-| `game/ui/rewards.cpp` | The screens: XP after a match, all levels, opening a barrel |
+| `game/ui/rewards.cpp` | The screens: XP after a match, all levels |
+| `game/ui/barrels.cpp` | Picking a barrel, opening it, and what was kept |
 | `game/ui/level_up.cpp` | The moment a level is reached: the new badge after a match, and the sign for a weapon during one |
 | `game/ui/posters.cpp` | The posters on their wall |
 | `game/ui/badges.cpp` | The rest of them: the wall of badges, the name card, the levels of the weapons, the badge of the year |
@@ -48,20 +51,11 @@ Level 2 and every fifth level pay a barrel. All weapons are free for everybody.
 
 ## Hunters
 
-Everybody starts as the Marshal and has the first four: Marshal, Nonna, Tinker and Harbormaster. The levels 10, 15, 20 and
-25 bring one more each, in a barrel of their own. **Nobody knows who it is before it is open**: the levels only show a hat and
-a question mark. It is somebody the player has not met, and the chances are those of the barrels below. So a rare Hunter
-tends to come late, and whoever has one early was lucky.
+Everybody starts as the Marshal and has the first four: Marshal, Nonna, Tinker and Harbormaster. The others are in the
+barrels, like skins, and have a rarity like skins. Nobody finds the same one twice.
 
-| Hunter | Rarity |
-| :--- | :--- |
-| Strongman | Uncommon |
-| Lookout | Rare |
-| Detective | Epic |
-| Gatecrasher | Legendary |
-
-The rarity is in `content/characters/hunters.json`, with the barrel they will be found in. A Hunter without them is there for everybody from the start. When a new
-one comes, `kLastStranger` in `game/progress/progress.h` has to grow by five levels.
+Who they are is in `content/characters/hunters.json`. What can be won, how rare and where, is a line under `hunters` in
+`content/rewards/skins.json`, with the same id. **Without that line a Hunter is there for everybody from the start.**
 
 The day on which somebody came is saved with them, for the inventory. Those who came before 2027 have none and are listed last.
 
@@ -88,6 +82,40 @@ is still hiding. A match with nobody but computer players counts as well. A new 
 
 ## Barrels
 
+| | Name | What is in it | Hunter in it |
+| :--- | :--- | :--- | :--- |
+| `deep` | Dead Calm | Harbor, sea and ice | Lookout, Rare |
+| `market` | Bad Apple | Fruit, ice cream and the fair | Strongman, Uncommon |
+| `night` | Moonshine | Brass, steel and fire | Detective, Epic |
+| `gold` | Fool’s Gold | Hills, deserts and what is buried there | Gatecrasher, Legendary |
+| `level` | Bounty | One skin for each of the three weapons carried, out of all the others | |
+
+**The player picks the barrel**, and sees everything that is in it and how likely each rarity is. Three things are on offer, and
+they keep one. What may be picked depends on what the barrel was for:
+
+| Came from | Can be |
+| :--- | :--- |
+| Level 2 and every fifth level | Any of them |
+| Four big posters | One of the four series |
+| Hiding, at levels 10 and 20 | Bounty |
+
+How it goes, in `game/progress/opening.cpp`:
+
+1. For each thing on offer the rarity is rolled first: 55, 27, 12, 5 and 1%. The level of the player never changes that.
+2. If there is nothing of that rarity, it is the next lower one, and without a lower one the next higher.
+3. Within the rarity, what the player does not have comes first. After that a skin they have, in a better condition.
+4. After 19 barrels without a Legendary the next one has one. If there is none in it, the one after that.
+
+The screen shows the chances that come out of these rules for that barrel, which are never quite the same: `Progress::chances`
+works them out. So what it says is true even when a barrel has only one thing of a kind.
+
+The condition is rolled as well: Factory New 10%, Minimal Wear 25%, Field-Tested 45%, Battle-Scarred 20%, and an exact wear
+within it. The three stay on offer until one is kept, even if the player leaves the game.
+
+**Whoever has had everything in a series gets its badge.** It stays when more comes into that barrel later.
+
+### What can be in them
+
 **Each skin is for one weapon**, so a skin is the pair of a weapon and a look: two weapons may have a look of the same name, and
 each is a skin of its own. All of them stand in one list, [`content/rewards/skins.json`](../../content/rewards/skins.json), with
 name, rarity, barrel and text. It is built into the game, and everything asks it: barrels, the Loadout, what was saved, the
@@ -106,12 +134,7 @@ pictures and the Items page. `game/progress/skins` reads it.
 | Mallet | High Striker, Marquetry | | Abalone | | |
 | Gloves | | | | Quench Blue, Shard | Kraken’s Reach, Sapphire, Scarab, Maestro |
 
-`barrel` says which series a skin belongs to: `deep`, `market`, `night` or `gold`. These are ids and never change. What players
-read may. **A skin with an empty `barrel` can no longer be won, and whoever has it keeps it.**
-
-A barrel offers three skins and the player keeps one. One is for a weapon they carry, one is Uncommon or better, and none is
-one that they already have in as good a condition. How rare each will be is rolled first, then which one. So a player who has
-all the usual skins of what they carry gets one for another weapon, and not a rarer one.
+**A skin with an empty `barrel` can no longer be won, and whoever has it keeps it.**
 
 ### A new skin
 
@@ -121,12 +144,26 @@ all the usual skins of what they carry gets one for another weapon, and not a ra
    stay as they are.
 4. The Items page: `python art/items/assemble.py <build folder> --stills`. The owner approves the look there.
 
-Another rarity or barrel is one word in the list, and no code. A new barrel is a new id in the list, a sheet of pictures, and its name
-and its own picture.
+Another rarity or barrel is one word in the list, and no code.
+
+### A new barrel
+
+1. Its entry at the end of `content/rewards/barrels.json`: id, name, a line about what is in it, one about its name, a colour.
+2. What is in it: skins and a Hunter with its id as their `barrel` in `skins.json`. Six things or more.
+3. Its picture: an emblem and colours in `art/barrels`. Its badge: a shape in `art/badges/series.py`.
+
+It then stands beside the others, has a badge, and can be picked. Nothing else has to be changed. To retire one, give it
+`"open": false`: nobody can pick it any more, and its badge and what came out of it stay. The name may change at any time,
+the id never.
+
+### A new Hunter
+
+Their line under `hunters` in `skins.json`, with the id they have in `hunters.json`:
+`{"look": "strongman", "rarity": "Uncommon", "barrel": "market"}`. Both have to reach the game together.
 
 **An id is never changed, taken away or used again for something else**, because players own things by it. The `progress` test
 compares the list with `released_skins.txt`, and finds a skin without a look, a rarity nobody knows, and a weapon with fewer than
-three skins. Every weapon needs three, because weapon level 10 brings three of them to choose from.
+three skins. Every weapon needs three, because weapon levels 10, 15 and 20 bring one each.
 
 ### What was saved before
 
@@ -134,10 +171,8 @@ Until January 2027 any skin could be on any weapon. When a file from then is rea
 weapon in the condition it has. If the player already has as good a one there, they get a barrel for it. A skin this version
 does not know, because a later one wrote it, is not shown but stays in the file.
 
-After 19 barrels without a Legendary skin the next one has one. The condition is rolled as well: Factory New 10%,
-Minimal Wear 25%, Field-Tested 45%, Battle-Scarred 20%, and an exact wear within it.
-
-The three stay on offer until one is kept, even if the player leaves the game.
+Until then there was also one kind of barrel, a golden one for level 40, and barrels with a Hunter in them. Those that still
+waited are barrels for any series now, and a golden one is two.
 
 ## Badges
 
@@ -159,7 +194,9 @@ name at the end of a match.
 | Close call | Survive a round with 5 health or less |
 | Sly fox | Have 500 of your decoys shot |
 
-A new one goes at the end of `Badge`, and its picture at the end of `EARNED` in `art/badges/pack.py`.
+Each series of barrels has one more, for having had everything in it. Those follow from the list of barrels.
+
+A new one for a great round goes at the end of `Badge`, and its picture at the end of `EARNED` in `art/badges/pack.py`.
 
 ## Weapon levels
 
@@ -169,11 +206,11 @@ doubled week. Those of pistols and melee weapons count three times, because they
 | Level | A weapon brings | Hiding brings |
 | ---: | :--- | :--- |
 | 5 | | Gold coins out of your decoys |
-| 10 | A barrel with three skins for it | A barrel |
+| 10 | A skin for it, which is a surprise | A barrel, Bounty |
 | 15 | The same | Gold dust for a new disguise |
-| 20 | The same | A barrel |
+| 20 | The same | A barrel, Bounty |
 
-How rare they are is rolled as in every barrel, so no skin belongs to a level.
+How rare it is is rolled as in every barrel, so no skin belongs to a level.
 
 A Hunter hears of a new weapon level at once, on a small sign below the clock. The server only tells what a round paid when it
 is over, so that nobody can learn from it who is still hiding. Until then the player's own game counts the catches it has
@@ -202,7 +239,7 @@ then. `secrets` in `online_tests.cpp` checks this.
 
 At level 40 a player takes the badge of the year and starts again at level 1. They press a button for that, so it can wait,
 and XP that were earned at the top count for the next climb. Everything else stays. The levels pay their barrels again, but
-the new Hunters and the barrel of level 2 come only the first time.
+the barrel of level 2 comes only the first time.
 
 The badge can be earned several times a year: its stones go from pearl to emerald, sapphire, amethyst and ruby. **Each year
 needs a badge of its own**, drawn in `art/badges/year.py`, with `kLastYear` in `game/progress/honours.h` and `year_badge()` in
