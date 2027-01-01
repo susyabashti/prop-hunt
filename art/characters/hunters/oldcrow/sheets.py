@@ -104,6 +104,11 @@ def patch(H, eye, rings=7, n=26):
     F = shapes.grid(n, rings + 1)
     if c.normals(V, F)[n * 3, 1] > 0:
         F = F[:, ::-1]
+    F = a.tris(F)
+    middle = np.stack([np.zeros(n - 2, int), np.arange(1, n - 1), np.arange(2, n)], 1)  # closes the smallest ring
+    if np.cross(V[middle[5, 1]] - V[0], V[middle[5, 2]] - V[0])[1] > 0:
+        middle = middle[:, ::-1]
+    F = np.concatenate([F, middle])
     return V, F, np.r_[np.repeat(k, n), np.full(n, 1.05)], np.r_[np.tile(t, rings), t], o
 
 
@@ -151,6 +156,8 @@ def feather(at, out, way, long=0.172, wide=0.034, n=15):
     slant = way * 0.010  # the barbs slant towards the tip
     V = np.concatenate([P - back * a_[:, None] + slant * full[:, None] - out * (0.0035 * full)[:, None], P + out * 0.0010, P + back * b_[:, None] + slant * full[:, None] * 1.4 - out * (0.0060 * full)[:, None]])
     F = shapes.grid(n, 3, closed=False)
+    if (c.normals(V, F) @ out).sum() < 0:  # its good side looks away from the hat
+        F = F[:, ::-1]
     quill = shapes.tube(P[:11] + out * 0.0006, np.linspace(0.0019, 0.0008, 11), 4)
     return V, F, quill, np.tile(t, 3), np.repeat([-1.0, 0.0, 1.0], n)
 
@@ -323,7 +330,7 @@ def pieces():
     mid = ring[0] * (0, 1, 1)
     knot_at = mid + (0, -0.014, -0.004)
     v, f = sew.lathe([(0.0004, 0.014), (0.0150, 0.0125), (0.0180, 0.006), (0.0155, -0.006), (0.0120, -0.0165), (0.0090, -0.020), (0.0004, -0.021)], 10)
-    o.solid("tie knot", v * (1, 0.62, 1) + knot_at, f, p_tie, 1.1, at=mid)
+    o.solid("tie knot", v * (1, 0.62, 1) + knot_at, np.asarray(f)[:, ::-1], p_tie, 1.1, at=mid)
     o.out[-1].W = np.repeat(sew.nearest(shirt["x"], mid[None], shirt["W"])[0], len(o.out[-1].x), 0)
     vline = tailor.front_edge(vest["x"], vest["F"], neck)
     vz = vline[vline[:, 1] < neck[1]][:, 2].min()  # the point of the waistcoat's neckline
@@ -458,10 +465,9 @@ def pieces():
     o.add("patch strap", v, f, p_strap, 1.3, bone="head", lab=np.tile(np.tile(i * 3 // 63, 3), 2))
     t0 = np.radians(74)
     d = np.array([np.sin(t0), -np.cos(t0), 0])
-    low = hat["x"][np.abs(hat["rest"][:, 2] - 0.008) < 0.004]
-    low = low[(hat["row"] < 26)[np.abs(hat["rest"][:, 2] - 0.008) < 0.004]]
+    low = hat["x"][(np.abs(hat["rest"][:, 2] - 0.015) < 0.006) & (hat["row"] > 12) & (hat["row"] < 26)]
     low = low[((low - low.mean(0)) @ d).argmax()]  # where the band sits on the crown, on his left
-    v, f, quill, ft, fu = feather(low + d * 0.003, d, (-0.13, 0.50, 0.86))
+    v, f, quill, ft, fu = feather(low + d * 0.0005, d, (-0.13, 0.50, 0.86))
     o.add("feather", v, f, p_feather, 1.3, bone="head", ft=ft.astype(np.float32), fu=fu.astype(np.float32))
     o.add("quill", *quill, lambda t: dict(color=st.base(t, "#2b2724"), rough=np.full(len(t.P), 0.45, np.float32)), 0.6, bone="head")
 

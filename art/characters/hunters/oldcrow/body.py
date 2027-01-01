@@ -29,11 +29,12 @@ def person():
 
 
 SKIN = dict(arms=(0.72, 1.02), base="#b58466", like="#c79a7c", age=1.25, red=0.72, sun=1.0, freckles=0.35, stubble=0.35, stubble_color="#8d8479", lips="#96604f", scar=False, frown=1.0, grime=0.20, folds="#70402f",
-            white="#b9b2a6", scalp="#6a5647",
+            white="#a39b8e", scalp="#6a5647",
+            beard_hair=(("#c9c2b5", 26000, 0.75), ("#8a8175", 15000, 0.60), ("#e6e1d6", 7000, 0.60)),
             scalp_hair=(("#4a3b2e", 26000, 0.80), ("#85705a", 12000, 0.60), ("#b3a795", 5000, 0.60)))
 EYES = dict(dark="#3c5560", mid="#86a5ae", light="#c6d6d3", amber=0.05, white="#c2b4a6")
 # the long hair is still brown, the beard is grey
-HAIR = dict(dark="#6f675c", light="#d3ccbf", grey="#e6e1d6", greys=0.14, roots=0.05, waves=0.110, paler=((3, 4, 5, 6), "#35261b", "#80603f"))
+HAIR = dict(dark="#6f675c", light="#d3ccbf", grey="#e6e1d6", greys=0.14, roots=0.30, waves=0.110, paler=((3, 4, 5, 6), "#35261b", "#80603f"))
 HAIR_ROUGH = 0.52
 END = 0.152  # how far below the eyes the long hair reaches
 LINE = ((0, 0.078), (24, 0.076), (40, 0.066), (52, 0.046), (64, 0.010), (74, -0.022), (86, -0.026), (92, 0.012), (112, 0.008), (117, -0.026), (128, -0.066), (180, -0.088))
@@ -93,15 +94,15 @@ def long_hair(S, solid, eyes, n=196, seg=9, width=0.0235, seed=3, brim=0.050):
     lean = np.stack([0.05 * s, 0.6 + 0 * s, np.full(n, -0.2)], 1)
     end = eyes[2] - END + rng.uniform(-0.022, 0.055, n) + 0.030 * front
     C, O, L = falling(solid, p + nr * 0.0005, way, rng.uniform(0.13, 0.26, n), lay, lean, rng.uniform(0.28, 0.55, n), seed, seg, end=end, pull=0.42)
-    ok = (L > 0.035) & (np.abs(C[:, :, 0]).max(1) < 0.135) & (C[:, :, 1].min(1) > eyes[1] + 0.045)  # none in front of the ears, over the cheeks
+    ok = (L > 0.035) & (np.abs(C[:, :, 0]).max(1) < 0.116) & (C[:, :, 1].min(1) > eyes[1] + 0.045)  # none in front of the ears, over the cheeks
     C, O, L = C[ok], O[ok], L[ok]
     # curls: the locks swing from side to side, more and more towards their ends
     T = np.gradient(C, axis=1)
     side = np.cross(T, O)
     side /= np.maximum(np.linalg.norm(side, axis=2, keepdims=True), 1e-9)
     s = np.linspace(0, 1, seg + 1)[None] * L[:, None]
-    turn = rng.uniform(0, 6.28, len(C))[:, None] + s * rng.uniform(85, 115, len(C))[:, None]
-    big = (0.0075 * step(0.02, 0.12, s) * rng.uniform(0.6, 1.3, len(C))[:, None])[..., None]
+    turn = rng.uniform(0, 6.28, len(C))[:, None] + s * rng.uniform(52, 74, len(C))[:, None]
+    big = (0.0085 * step(0.02, 0.12, s) * rng.uniform(0.6, 1.3, len(C))[:, None])[..., None]
     C = C + side * np.sin(turn)[..., None] * big + O * (0.5 + 0.5 * np.cos(turn))[..., None] * big * 0.8
     return C, O, (width * rng.uniform(0.65, 1.25, n))[ok]
 
@@ -144,7 +145,7 @@ def hair(H, P, N, mask, hat=None):
     brows = list(h.brows(S, n=100, length=0.0180, **BROW))
     k = ~((brows[0][:, 0, 0] < 0.004) & (brows[0][:, :, 2].min(1) < eyes[2] + 0.050))  # the right brow is under the patch
     return [h.ribbons("brows", *(q[k] for q in brows), h.BROW, seed=1, twist=0.8),
-            h.ribbons("beard", *h.beard(S, eyes, n=345, chin=0.038, cheek=0.021, width=0.0108, thick=0.015, wave=0.22), h.DENSE[:3] + h.THIN[:3] + h.THIN[:3], seed=5, twist=0.35, puff=0.6),
+            h.ribbons("beard", *h.beard(S, eyes, n=430, chin=0.038, cheek=0.019, width=0.0076, thick=0.013, wave=0.22), h.DENSE[:2] + h.THIN[:3] + h.THIN[:3], seed=5, twist=0.35, puff=0.6),
             h.ribbons("chin", *chin_hair(S, solid, eyes), grey, seed=6, twist=0.35, taper=0.6, puff=0.6),
             h.ribbons("moustache", *h.moustache(S, n=140, length=0.027, half=0.066, width=0.0070, thick=0.0095, droop=1.15), h.DENSE[:3] + h.THIN[:3] + h.THIN[3:5], seed=2, twist=0.45),
             h.ribbons("hair", *long_hair(S, solid, eyes), h.DENSE[3:7] + h.DENSE[3:7] + h.THIN[3:7], seed=3, twist=0.30, taper=0.5, puff=0.65),

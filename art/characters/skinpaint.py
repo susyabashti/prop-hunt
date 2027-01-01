@@ -173,7 +173,7 @@ def flesh(P):
                 mott=noise(P, 38, 31, 4, 0.6), mot2=noise(P, 140, 32, 3, 0.6), spots=(a1, r1), dots=(a2, r2))
 
 
-def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base="#c99274", age=0.8, red=1.0, sun=1.0, freckles=0.4, stubble=1.0, stubble_color="#4a3a30", lips="#a8665a", seed=3, beard=None, lash=None, scar=True, scalp_hair=SCALP_HAIR, comb=None, folds="#7d3f33", frown=1.0, like=None, full=0.0, brow=None, rim=None, balls=(), white=None, grime=0.0):
+def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base="#c99274", age=0.8, red=1.0, sun=1.0, freckles=0.4, stubble=1.0, stubble_color="#4a3a30", lips="#a8665a", seed=3, beard=None, lash=None, scar=True, scalp_hair=SCALP_HAIR, comb=None, folds="#7d3f33", frown=1.0, like=None, full=0.0, brow=None, rim=None, balls=(), white=None, grime=0.0, beard_hair=None):
     S = Sheet(P, N, mask)
     u, w = S.u, S.w
     R = S.res
@@ -275,7 +275,7 @@ def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base
     if white:  # the skin under a full beard is hardly seen
         thick = blur(beard_area(S, eyes).astype(np.float32), 3) * step(0.9, 1.15, from_ear(P, eyes))
         tint(white, 0.72 * thick * (0.85 + 0.15 * mott))
-        for sd, (col, n, k) in enumerate(scalp_hair, 51):
+        for sd, (col, n, k) in enumerate(beard_hair or scalp_hair, 51):  # a grey beard under brown hair needs its own colours
             t = strands(S, thick, n, 0.014, sd, (0, -0.1, -1))
             tint(col, k * t)
             h += 0.05 * t
