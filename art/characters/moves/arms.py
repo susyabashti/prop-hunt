@@ -680,6 +680,8 @@ class Weapon:
         self.b.curl(P, "l", gait.STYLES["sprint"]["fist"])
         return P
 
+    out = 0.0  # Metres, see beside_gear().
+
     def slide(self, t):
         """In the right hand alone, up beside the chest, t seconds after going down. The left one is on the ground, see slide.py.
         The weapon floats while they fall and sinks when the hip meets the ground."""
@@ -691,8 +693,17 @@ class Weapon:
         shoulders(P, C, (0, 0), (4 + 6 * float_, 3 + 8 * float_ - 4 * sink))
         (up, side, roll), at = ((12, 13, 14), (-0.170, -0.275, 0.215)) if self.gun else ((8, 10, 10), (-0.12, -0.20, 0.40))
         R = look(up + 10 * float_ - 14 * sink, side + 5 * float_, roll)
-        at = self.b.place(P, "neck_01") + C @ (np.array(at) + [0, 0.035 * float_ - 0.040 * sink, 0]) * self.size - R @ self.h.socket("grip")
+        at = self.b.place(P, "neck_01") + C @ (np.array(at) + [-self.out, 0.035 * float_ - 0.040 * sink, 0]) * self.size - R @ self.h.socket("grip")
         return self.both(P, (R, at), C, None, (-0.9, -0.75, -0.55), only="r")
+
+    def beside_gear(self, seconds):
+        """How far out the weapon goes in a slide to keep the right arm out of a coat or of what hangs on the belt. Nothing for whoever has room."""
+        times = np.linspace(0.1, seconds, 10)
+        for self.out in np.arange(0, 0.085, 0.01):
+            arm = clear.into(self.b, [self.slide(t) for t in times])[2]
+            if arm <= 24:
+                break
+        print(f"{self.id} slide: {100 * self.out:.0f} cm further out, arm {arm} mm inside", flush=True)
 
     def fire(self, t):
         """One shot from the shoulder at time t, with whatever the left hand does to the weapon afterwards."""
