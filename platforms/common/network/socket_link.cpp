@@ -2,6 +2,7 @@
 
 #include <netcode.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstring>
 
@@ -100,6 +101,15 @@ int SocketServer::ping_ms(PeerId peer) const {
 }
 
 // --- Client ---
+
+Pass SocketClient::redirected(Pass pass, const std::array<uint8_t, 4>& address) {
+    // Behind the sealed part and the seconds of silence: how many addresses there are, and for each its kind and itself.
+    // newPass in services/lobby/pass.go writes them.
+    constexpr size_t kCount = 13 + 3 * 8 + 24 + 1024 + 4;
+    constexpr uint8_t kOneOfIPv4[] = {1, 0, 0, 0, NETCODE_ADDRESS_IPV4};
+    if (std::equal(std::begin(kOneOfIPv4), std::end(kOneOfIPv4), pass.begin() + kCount)) std::copy(address.begin(), address.end(), pass.begin() + kCount + sizeof kOneOfIPv4);
+    return pass;
+}
 
 std::unique_ptr<SocketClient> SocketClient::open(const Pass& pass) {
     if (!ready()) return nullptr;

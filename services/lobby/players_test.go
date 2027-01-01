@@ -17,7 +17,9 @@ func realParts(t *testing.T) (*localStarter, string) {
 	if build == "" {
 		t.Skip("PROP_BUILD is not set")
 	}
-	return &localStarter{build + "/platforms/server/prop-server", "../../content", netip.MustParseAddr("127.0.0.1"), t.Logf}, build + "/platforms/common/lobby_players"
+	// Nobody can reach this address. Players have to use the one where they found the service, as in a private network in
+	// which this machine has another address for each of them.
+	return &localStarter{build + "/platforms/server/prop-server", "../../content", netip.MustParseAddr("192.0.2.7"), t.Logf}, build + "/platforms/common/lobby_players"
 }
 
 func TestFriendsPlay(t *testing.T) {

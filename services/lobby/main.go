@@ -25,10 +25,11 @@ func main() {
 	l := usualLimits
 	program := flag.String("prop-server", "build/platforms/server/prop-server", "the match server")
 	content := flag.String("content", "content", "the folder with the maps")
-	public := flag.String("address", "127.0.0.1", "this machine's public IPv4 address, where players reach the matches")
+	public := flag.String("address", "127.0.0.1", "this machine's IPv4 address, for matches")
 	domain := flag.String("domain", "", "answer at this name over HTTPS, with a certificate from Let's Encrypt. Needs port 443")
 	certificates := flag.String("certificates", "certificates", "the folder that keeps the certificate")
 	listen := flag.String("listen", "127.0.0.1:8080", "without -domain, answer here over plain HTTP. Only for testing")
+	origin := flag.String("origin", "", "another program on this machine answers at this address, such as https://name.example.ts.net, and passes requests on to -listen")
 	port := flag.Uint("port", uint(l.PortFrom), "the first UDP port for matches")
 	flag.IntVar(&l.Matches, "matches", l.Matches, "the most matches at once. About three for each processor core")
 	patience := flag.Duration("patience", 45*time.Minute, "when told to stop, how long to wait for matches to end")
@@ -37,6 +38,9 @@ func main() {
 	address, err := netip.ParseAddr(*public)
 	if err != nil || !address.Is4() {
 		log.Fatalf("-address must be an IPv4 address, not %q", *public)
+	}
+	if *origin != "" && *domain != "" {
+		log.Fatal("-origin and -domain exclude each other")
 	}
 	if *port == 0 || *port+uint(l.Matches)+20 > 65535 {
 		log.Fatalf("-port %d is out of range", *port)
@@ -61,6 +65,9 @@ func main() {
 		MaxHeaderBytes:    16 << 10,
 	}
 	w := &web{lobbies: ls, origin: "http://" + *listen}
+	if *origin != "" {
+		w.origin, w.behind = strings.TrimRight(*origin, "/"), true
+	}
 	serve := server.ListenAndServe
 	if *domain != "" {
 		m := &autocert.Manager{Prompt: autocert.AcceptTOS, HostPolicy: autocert.HostWhitelist(*domain), Cache: autocert.DirCache(*certificates)}
