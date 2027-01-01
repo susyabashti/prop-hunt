@@ -6,8 +6,8 @@ namespace ph {
 namespace {
 
 constexpr PropPartKind kSmokes[] = {
-    {"white", "White smoke", 0xEFE3D2}, {"rose", "Rose smoke", 0xF2B3BD}, {"sky", "Sky smoke", 0xA9CDF0}, {"mint", "Mint smoke", 0xAEE3C4}, {"peach", "Peach smoke", 0xF8C79B},
-    {"lilac", "Lilac smoke", 0xCBB4EE}, {"soot", "Soot", 0x6E655F}, {"butter", "Butter smoke", 0xF7E08E}, {"gold-dust", "Gold dust", 0xE7B23A},
+    {"white", "White smoke", 0xEFE3D2}, {"rose", "Rose smoke", 0xF2B3BD}, {"sky", "Sky smoke", 0xA9CDF0}, {"mint", "Mint smoke", 0xA2EBBB}, {"peach", "Peach smoke", 0xFFB27A},
+    {"lilac", "Lilac smoke", 0xCBB4EE}, {"soot", "Soot", 0x6E655F}, {"butter", "Butter smoke", 0xFFE266}, {"gold-dust", "Gold dust", 0xE7B23A},
 };
 // All but the first are models in content/clutter.
 constexpr PropPartKind kBursts[] = {

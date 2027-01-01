@@ -180,7 +180,7 @@ void EffectsStage::play(Scene& scene, const OnFrame& on_frame) {
     for (const PropPartKind& smoke : prop_parts(PropPart::kSmoke).subspan(1)) {
         const std::string name = "form-change-" + std::string(smoke.id);
         const uint32_t colour = smoke.colour;
-        run(scene, {name.c_str(), looking_at(kStage + float3(0, 0.55f, 0), -14, 13, 4.2f), {0.60f, 0.72f, 0.95f}, [&](float) {
+        run(scene, {name.c_str(), looking_at(kStage + float3(0, 0.55f, 0), -14, 13, 4.2f), {0.60f, 0.72f, 0.95f, 1.5f}, [&](float) {
             at(0.5f, [&] { effects_.change_form(kStage, max(size_of(barrel), size_of(amphora)), colour), things_[0].bounce.change_form(); });
             show(scene, 0, now_ < 0.5f ? amphora : barrel, kStage, 0);
         }}, on_frame);
