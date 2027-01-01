@@ -25,6 +25,7 @@ void Interface::show(Screen screen) {
     list_ = {};
     waiting_ = Action::kCount;
     ui_.forget_focus();
+    if (screen == Screen::kPlay) open_maps();
     if (screen == Screen::kHunters) open_picker();
     if (screen == Screen::kRewards) {             // Whoever comes back from what it leads to finds the page they left.
         track_ = {}, carry_ = {};
@@ -70,7 +71,8 @@ void Interface::notify(std::string message) {
 }
 
 Interface::Behind Interface::behind() const {
-    // The place for choosing a Hunter is a picture of its own.
+    // Where a map is picked, its picture fills the screen. The place for choosing a Hunter is a picture of its own.
+    if (screen_ == Screen::kPlay && !in_match_ && age_ >= kPanelIn) return {map_picture(MapId(maps_.now)), fill_part(map_picture(MapId(maps_.now)), pixels_)};
     if (in_match_ || (screen_ != Screen::kHunters && (screen_ != Screen::kBarrel || box_.hunter < 0)) || age_ < kPanelIn) return {};
     return {kHunterPlace, fill_part(kHunterPlace, pixels_)};
 }
@@ -326,8 +328,11 @@ void Interface::backdrop(Screen screen, float weight) {
             p.box({all.x + all.w * 0.26f, all.y, all.w * 0.22f, all.h}, {.fill = kInk.with(0.36f), .fill_low = kInk.with(0), .sideways = true});
             break;
         case Screen::kPlay:
-            p.veil(kNone, max(14.f, least), 1.08f);
-            down(0, 0.2f, 0.74f, 0.62f), down(0.2f, 0.45f, 0.62f, 0.34f), down(0.45f, 1, 0.34f, 0.42f);
+            map_place();
+            // Dark where the list is, and clear where the place is to be seen.
+            p.box({all.x, all.y, 640 - all.x, all.h}, {.fill = kInk.with(0.84f), .fill_low = kInk.with(0.56f), .sideways = true, .smooth = true});
+            p.box({640, all.y, 330, all.h}, {.fill = kInk.with(0.56f), .fill_low = kInk.with(0), .sideways = true, .smooth = true});
+            down(0, 0.22f, 0.5f, 0), down(0.55f, 1, 0, 0.64f);
             break;
         case Screen::kLobby: p.veil(kInk.with(0.16f), max(9.f, least), 1.1f, 1.1f); break;
         case Screen::kRewards:

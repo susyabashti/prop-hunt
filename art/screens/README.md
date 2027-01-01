@@ -48,7 +48,7 @@ are the palette names from there. `ui.json` repeats the values so it can be used
 | Code | Screen | Goes to |
 | :--- | :--- | :--- |
 | M1 | Main menu | M2, M5, Inventory, Rewards, M7, quit |
-| M2 | Play: maps, team size, quick or private | M3 |
+| M2 | Play: the maps as a list of tiles, the one you point at over the whole screen, team size, quick or private | M3 |
 | M3 | Finding a match. The menu stays usable | M4 when found, M1 on cancel |
 | M4 | Lobby: both teams, ready, swap team, invite | H1 or P1 when the countdown ends |
 | M5 | Loadout: what you carry, large, with its skins. A category along the top opens its weapons as tiles | M5b, M6, M6b |
@@ -99,6 +99,22 @@ The numbers are in `hunterPicker` in `ui.json`.
 - The place behind is the plaza in the evening, out of focus. The sun comes from the front left and two
   lights from behind draw the edge of the Hunter. Only their shadow falls on the ground: sharp at the
   soles, soft further away.
+
+## Picking maps
+
+The owner chose this version on 2027-01-01 from [two to click through](https://claude.ai/artifact/UkA6VCTS2YCZR1oUzzbGqU).
+It replaces a row of cards that got thinner with every new map. The code is `game/ui/map_picker.cpp`.
+
+- Tiles keep their size, three in a row, however many maps there are. Twelve fit. With more, the list scrolls and a cut-off row
+  at the bottom shows that there is more. The scene `play-many` shows it with 24.
+- The map you point at, or move to with the keys, fills the screen, with its name and one line about it. The list stands on the
+  dark left side, so the right half of a map's picture should hold what is worth seeing.
+- A quick match starts at "Any map". The first tile you press picks only that map, and more presses add more. With none or all
+  of them picked it is any map again. An empty box on each tile says that several can be picked.
+- "Any map" and how many are picked stand beside the team size, in the bar that never moves. Going back to any map keeps what was picked,
+  one press away.
+- A private match has exactly one map, which is kept apart from those for a quick match.
+- White is the frame of the one you look at, yellow with a check that of those you picked.
 
 ## The Loadout
 

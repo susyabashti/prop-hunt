@@ -311,7 +311,7 @@ void check_blurred(Studio& s, const std::vector<std::string>& args) {
     std::string error;
     const auto host = InterfaceHost::create(s.device(), MTLPixelFormatBGRA8Unorm, content_folder(args), error);
     if (!host) return void((fprintf(stderr, "%s\n", error.c_str()), s.expect(false, "The menus could be loaded")));
-    for (const char* screen : {"play", "lobby", "loadout", "loadout-close", "main"}) {
+    for (const char* screen : {"lobby", "loadout", "loadout-close", "main"}) {
         if (!host->show_sample(screen, true)) return void(s.expect(false, "The screens are there"));
         for (int i = 0; i < 50; ++i) host->update(kApart, {float(kWide), float(kHigh)});
         host->finish_loading();

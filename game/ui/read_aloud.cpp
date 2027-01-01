@@ -151,7 +151,7 @@ std::string Interface::words_for_place() const {
             if (menu_.opening) return "Opening a lobby. Only a few seconds.";
             if (menu_.finding) return "Finding a match. Usually under a minute.";
             break;
-        case Screen::kPlay: add_words(out, friends_only_ ? "Pick the map. Your friends join your lobby." : "Pick the maps you want, one or more. You join the first match that opens."); break;
+        case Screen::kPlay: add_words(out, friends_only_ ? "Pick the map. Your friends join your lobby." : "Pick one or more maps, or play on any map. You join the first match that opens."); break;
         case Screen::kLobby: return words_for_lobby();
         case Screen::kLoadout: add_words(out, words_for_loadout()); break;
         case Screen::kHunters: add_words(out, "All Hunters play the same. Teammates can pick the same one."); break;

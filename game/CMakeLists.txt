@@ -123,6 +123,7 @@ add_library(game STATIC
   ui/level_up.cpp
   ui/loadout.cpp
   ui/match_flow.cpp
+  ui/map_picker.cpp
   ui/menus.cpp
   ui/opening.cpp
   ui/opening_film.cpp

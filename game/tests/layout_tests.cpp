@@ -281,10 +281,15 @@ std::vector<Kind> everything() {
         });
     add("settings-accessibility", "sounds on show", [](Game& g) { g.ui.settings.show_sounds = true; });
     add("play", "a private match", [](Game& g) { g.click("Private match"); });
+    for (int map = 0; map < kMapCount; ++map) add("play", map_name(MapId(map)), [map](Game& g) { g.click(map_name(MapId(map))); });
+    add("play-many", "further down, with two picked", [](Game& g) {
+        g.click("Redrock Gulch"), g.click("Coral Lido");
+        for (int n = 0; n < 6; ++n) g.press(Key::kDown);
+    });
     told("play", "a party of six", [](MenuState& m, HudState&) {
         while (m.party.size() < 6) m.party.push_back({.name = "Ines", .colour = int(m.party.size())});
     });
-    for (const int maps : {1, 3, (1 << kMapCount) - 2}) add("finding", "maps " + std::to_string(maps), [maps](Game& g) { g.ui.profile.maps = uint8_t(maps); });
+    for (const int maps : {1, 3, (1 << kMapCount) - 2}) add("finding", "maps " + std::to_string(maps), [maps](Game& g) { g.ui.profile.maps = uint32_t(maps); });
     told("finding", "a friend", [](MenuState& m, HudState&) { m.joining = true; });
     told("lobby", "long names", long_names);
     told("lobby", "computer players", [](MenuState& m, HudState&) {

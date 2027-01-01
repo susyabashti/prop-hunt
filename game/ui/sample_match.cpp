@@ -384,7 +384,8 @@ void SampleMatch::answer(const Request& r, Interface& ui) {
             std::vector<MapId> wanted;
             for (int m = 0; m < kMapCount; ++m)
                 if (profile.maps >> m & 1) wanted.push_back(MapId(m));
-            if (!wanted.empty()) menu_.map = wanted[size_t(random(int(wanted.size())))];
+            if (r.what == W::kHostMatch) menu_.map = MapId(profile.friends_map);
+            else if (!wanted.empty()) menu_.map = wanted[size_t(random(int(wanted.size())))];
             menu_.finding = true, menu_.joining = false;
             menu_.invite_code.clear(), menu_.problem.clear();
             menu_.finding_seconds = r.what == W::kHostMatch ? kFinding : 0;  // Your own lobby opens at once.
@@ -438,7 +439,7 @@ void SampleMatch::answer(const Request& r, Interface& ui) {
 
 const std::vector<std::string>& SampleMatch::scenes() {
     static const std::vector<std::string> all = {
-        "main", "finding", "opening", "friends", "friends-join", "friends-invite", "friends-online", "friends-online-join", "friends-online-invite", "problem", "play", "lobby", "loadout", "loadout-weapons", "loadout-many", "loadout-close", "loadout-in-hand", "loadout-gloves", "loadout-gloves-close", "loadout-gloves-in-hand", "loadout-prop", "loadout-prop-smoke", "loadout-prop-burst", "loadout-prop-laugh", "hunters", "hunters-many", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits", "pause",
+        "main", "finding", "opening", "friends", "friends-join", "friends-invite", "friends-online", "friends-online-join", "friends-online-invite", "problem", "play", "play-many", "lobby", "loadout", "loadout-weapons", "loadout-many", "loadout-close", "loadout-in-hand", "loadout-gloves", "loadout-gloves-close", "loadout-gloves-in-hand", "loadout-prop", "loadout-prop-smoke", "loadout-prop-burst", "loadout-prop-laugh", "hunters", "hunters-many", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits", "pause",
         "hunter-hiding", "hunter-hunt", "hunter-whistle", "hunter-frenzy", "hunter-inspect", "hunter-weapon-level", "hunter-catch", "scoreboard",
         "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "prop-replay", "round-headline", "last-catch", "round-over", "match-over", "match-xp", "match-level", "match-level-scores", "match-level-up", "rewards", "rewards-wanted", "rewards-wanted-done", "rewards-badges", "rewards-mastery", "year", "barrel", "barrel-open", "barrel-kept", "stranger", "stranger-met", "inventory", "inventory-rarity", "inventory-search", "inventory-nothing", "inventory-empty", "inventory-skin", "inventory-gloves", "inventory-hunters", "inventory-prop"};
     return all;
@@ -505,7 +506,7 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
         menu_.problem = "The host did not answer.";
         return open(Screen::kMain);
     }
-    if (is("play")) return open(Screen::kPlay);
+    if (is("play") || is("play-many")) return ui.map_copies = is("play-many") ? 3 : 1, open(Screen::kPlay);  // As it would be with 24 maps.
     if (name.starts_with("loadout")) {
         ui.weapon_copies = is("loadout-many") ? 6 : 1;  // As it would be with 18 rifles.
         const int slot = name.starts_with("loadout-gloves") ? Interface::kGloveSlot : name.starts_with("loadout-prop") ? Interface::kPropSlot : ui.loadout_slot() >= Interface::kGloveSlot ? 0 : ui.loadout_slot();

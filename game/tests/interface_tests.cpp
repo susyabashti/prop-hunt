@@ -1,5 +1,6 @@
 // Checks on the menus and in-match screens. Run with: ctest --test-dir build -R interface
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <cstring>
 #include <fstream>
@@ -56,6 +57,13 @@ struct Game {
     void open(const char* scene) {
         CHECK(match.set_scene(scene, ui, true), "%s", scene);
         run();
+    }
+    void click(std::string_view words) {           // On the first thing that says this.
+        LayoutNotes notes;
+        ui.take_notes(&notes), run(kFrame), ui.take_notes(nullptr);
+        const auto at = std::find_if(notes.words.begin(), notes.words.end(), [&](const LayoutNotes::Words& w) { return !w.icon && w.text == words; });
+        CHECK(at != notes.words.end(), "nothing says %.*s", int(words.size()), words.data());
+        if (at != notes.words.end()) point({(at->box.x + at->box.z) * 0.5f, (at->box.y + at->box.w) * 0.5f}), press(Key::kMouseLeft);
     }
     bool was_asked(Request::What what) const {
         return std::any_of(asked.begin(), asked.end(), [&](const Request& r) { return r.what == what; });
@@ -502,9 +510,9 @@ void choices_reach_the_match() {
     CHECK(o.prop == p.prop && o.hunter == "nonna" && o.gloves.id == "quench-gloves" && o.gloves.wear == 0.3f, "%s wears %s", o.hunter.c_str(), o.gloves.id.c_str());
 }
 
-// The menus leave the world behind them alone. Only the screen for choosing a Hunter covers all of it, once it is there.
+// The menus leave the world behind them alone. Only the screens for choosing a Hunter and a map cover all of it, once they are there.
 void menus_show_the_world_behind() {
-    for (const char* scene : {"main", "play", "loadout", "loadout-weapons", "loadout-close", "settings-graphics", "lobby", "hunter-hunt", "pause"}) {
+    for (const char* scene : {"main", "loadout", "loadout-weapons", "loadout-close", "settings-graphics", "lobby", "hunter-hunt", "pause"}) {
         Game g;
         g.open(scene);
         CHECK(g.ui.behind().picture == kNoPicture, "%s hides the world", scene);
@@ -512,16 +520,56 @@ void menus_show_the_world_behind() {
     for (float2 size : {float2{1440, 900}, float2{2560, 1080}, float2{1280, 960}}) {
         Game g;
         g.pixels = size;
-        g.open("main");
-        g.ui.show(Screen::kHunters);
-        g.run(kFrame);
-        CHECK(g.ui.behind().picture == kNoPicture, "the world goes before the screen has come");
-        g.run();
-        const Interface::Behind b = g.ui.behind();
-        CHECK(b.picture == kHunterPlace, "nobody sees the world, but it is drawn");
-        const float wide = (b.part.z - b.part.x) * 1600, tall = (b.part.w - b.part.y) * 1000;
-        CHECK(b.part.x >= 0 && b.part.y >= 0 && b.part.z <= 1.0001f && b.part.w <= 1.0001f && std::fabs(wide / tall - size.x / size.y) < 0.01f, "it is stretched");
+        for (const auto& [screen, picture] : {std::pair(Screen::kHunters, kHunterPlace), std::pair(Screen::kPlay, map_picture(MapId::kVillage))}) {
+            g.open("main");
+            g.ui.show(screen);
+            g.run(kFrame);
+            CHECK(g.ui.behind().picture == kNoPicture, "the world goes before the screen has come");
+            g.run();
+            const Interface::Behind b = g.ui.behind();
+            CHECK(b.picture == picture, "nobody sees the world, but it is drawn");
+            const float wide = (b.part.z - b.part.x) * 1600, tall = (b.part.w - b.part.y) * 1000;
+            CHECK(b.part.x >= 0 && b.part.y >= 0 && b.part.z <= 1.0001f && b.part.w <= 1.0001f && std::fabs(wide / tall - size.x / size.y) < 0.01f, "it is stretched");
+        }
     }
+}
+
+// One press for one map, more for more, and back to any of them.
+void maps_are_picked() {
+    const auto bit = [](MapId map) { return 1u << int(map); };
+    Game g;
+    g.open("play");
+    CHECK(g.ui.profile.maps == kAnyMap, "it starts with any map");
+    g.click("Toy Workshop");
+    CHECK(g.ui.profile.maps == bit(MapId::kWorkshop), "the first press picks only that map, not %x", g.ui.profile.maps);
+    g.run(1);
+    CHECK(g.ui.behind().picture == map_picture(MapId::kWorkshop), "the map that is pointed at fills the screen");
+    g.click("Coral Lido");
+    CHECK(g.ui.profile.maps == (bit(MapId::kWorkshop) | bit(MapId::kLido)), "the next one joins it");
+    const uint32_t two = g.ui.profile.maps;
+    g.click("Any map");
+    CHECK(g.ui.profile.maps == kAnyMap, "any map");
+    g.click("2 picked");
+    CHECK(g.ui.profile.maps == two, "what was picked is kept");
+    g.click("Toy Workshop"), g.click("Coral Lido");
+    CHECK(g.ui.profile.maps == kAnyMap, "with none left it is any map again");
+    for (int m = 0; m < kMapCount; ++m) g.click(map_name(MapId(m)));
+    CHECK(g.ui.profile.maps == kAnyMap, "all of them is any map");
+
+    // A match with friends has a map of its own, and leaves the others as they were.
+    g.click("Redrock Gulch"), g.click("Private match"), g.click("Frozen Layover"), g.run();
+    CHECK(g.ui.profile.friends_map == int(MapId::kLayover) && g.ui.profile.maps == bit(MapId::kGulch), "one map for friends");
+    g.click("Open lobby");
+    CHECK(g.was_asked(Request::What::kHostMatch), "a lobby");
+
+    // With the keys: the first press shows where it is, then they move, and the picture follows. The list does too.
+    Game keys;
+    keys.open("play-many");
+    for (int n = 0; n < 6; ++n) keys.press(Key::kDown);
+    keys.run(1);
+    const size_t rows = keys.ui.painter().shapes().size();
+    keys.press(Key::kSpace), keys.run();
+    CHECK(rows > 0 && std::popcount(keys.ui.profile.maps) == 1 && keys.ui.behind().picture == map_picture(MapId(std::countr_zero(keys.ui.profile.maps))), "Space picks the one with the focus");
 }
 
 // Where only blurred copies of the world show, it can be drawn with fewer pixels.
@@ -533,7 +581,7 @@ void blurred_worlds_are_known() {
             g.open(scene);
             return g.ui.painter().least_blur();
         };
-        for (const char* scene : {"play", "loadout", "loadout-weapons", "loadout-close", "lobby"}) CHECK(least(scene) >= 2, "%s needs copy %d at %.0f x %.0f", scene, least(scene), double(size.x), double(size.y));
+        for (const char* scene : {"loadout", "loadout-weapons", "loadout-close", "lobby"}) CHECK(least(scene) >= 2, "%s needs copy %d at %.0f x %.0f", scene, least(scene), double(size.x), double(size.y));
         // A weapon in the hands has a sharper world behind it. On a large screen that is still blurred enough.
         for (const char* scene : {"loadout-in-hand", "loadout-gloves-in-hand"}) CHECK((least(scene) >= 2) == (size.y > 1700), "%s needs copy %d at %.0f x %.0f", scene, least(scene), double(size.x), double(size.y));
         // The world itself shows: everywhere, or through a window.
@@ -1459,13 +1507,13 @@ void settings_survive_saving() {
     s.tuning.mouse_speed = 7.5f, s.tuning.flip_vertical = true, s.solid_panels = true, s.volume = 0.35f;
     s.music_in = {.menu = 0.9f, .hiding = 0, .hunt = 0.2f, .last_seconds = 0.3f, .round_over = 0.4f, .match_over = 0.5f};
     rebind(s.bindings, Action::kDecoy, Key::kT);
-    p.maps = 0b101, p.team_size = 4, p.hunter = "tinker";
+    p.maps = 0b101, p.friends_map = 6, p.team_size = 4, p.hunter = "tinker";
     const int painted = find_weapon(finish_table()[3].weapon);
     p.finish[painted] = 3, p.wear[painted] = 0.4f;
     p.gloves = 4, p.glove_wear = 0.3f, p.prop.which = {2, 0, 8};
     read_text(to_text(s, p), back, p_back);
     CHECK(to_text(s, p) == to_text(back, p_back), "%s", to_text(back, p_back).c_str());
-    CHECK(back.field_of_view == 104 && back.bindings[size_t(Action::kDecoy)].keyboard == Key::kT && p_back.maps == 0b101 && p_back.hunter == "tinker", "read back");
+    CHECK(back.field_of_view == 104 && back.bindings[size_t(Action::kDecoy)].keyboard == Key::kT && p_back.maps == 0b101 && p_back.friends_map == 6 && p_back.hunter == "tinker", "read back");
     CHECK(back.music_in.menu == 0.9f && back.music_in.hiding == 0 && back.music_in.match_over == 0.5f, "the music of each moment");
     Settings older;
     read_text("volume-music 0.2\n", older, p_back);
@@ -2276,6 +2324,7 @@ int main() {
     every_weapon_offers_its_own_skins();
     every_look_has_its_own_place();
     menus_show_the_world_behind();
+    maps_are_picked();
     blurred_worlds_are_known();
     losing_focus_pauses();
     results_wait_for_the_last_catch();

@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <type_traits>
 
 #include "ui/catalogue.h"
 
@@ -55,7 +56,8 @@ void each_value(Settings& s, Profile& p, Use use) {
     use("reduce-motion", s.reduce_motion, 0, 1);
     use("solid-panels", s.solid_panels, 0, 1);
     use("read-aloud", s.read_aloud, 0, 1);
-    use("maps", p.maps, 1, (1 << kMapCount) - 1);
+    use("maps", p.maps, 1, float(kAnyMap));
+    use("friends-map", p.friends_map, 0, float(kMapCount - 1));
     use("team-size", p.team_size, 4, 6);
 }
 
@@ -76,7 +78,7 @@ std::string to_text(const Settings& settings, const Profile& profile) {
     std::string out = "# A Fistful of Props settings\n";
     char line[96];
     each_value(s, p, [&](const char* name, auto& value, float, float) {
-        std::snprintf(line, sizeof line, "%s %g\n", name, double(value));
+        std::snprintf(line, sizeof line, std::is_integral_v<std::remove_reference_t<decltype(value)>> ? "%s %.0f\n" : "%s %g\n", name, double(value));
         out += line;
     });
     out += "maps-known " + std::to_string(kMapCount) + "\n";
@@ -145,7 +147,7 @@ void read_text(std::string_view text, Settings& s, Profile& p) {
         }
     }
     // Who wanted every map there was also wants the ones that came later.
-    if (const int all = (1 << known_maps) - 1; saved_maps && (p.maps & all) == all) p.maps |= uint8_t(((1 << kMapCount) - 1) & ~all);
+    if (const uint32_t all = (1u << known_maps) - 1; saved_maps && (p.maps & all) == all) p.maps = kAnyMap;
 }
 
 }  // namespace ph
