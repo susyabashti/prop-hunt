@@ -47,7 +47,7 @@ private:
     const SoundBank& bank_;
     Scene scene_ = Scene::kSilence;
     std::array<float, kScenes> levels_;
-    bool waiting_ = false;    // The piece for this scene is not loaded yet.
+    bool waiting_ = false;    // The piece for this scene is not loaded yet, or the mixer could not take it.
     Track main_, hunt_, chase_;
     int64_t chase_until_ = 0;
 };

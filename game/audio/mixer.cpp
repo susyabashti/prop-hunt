@@ -112,13 +112,13 @@ void Mixer::stop(uint32_t voice, float seconds) {
     send(o, true);
 }
 
-void Mixer::set_bus(Bus bus, float gain, float seconds) {
+bool Mixer::set_bus(Bus bus, float gain, float seconds) {
     Order o;
     o.what = Order::What::kBus;
     o.slot = uint8_t(bus);
     o.value = gain;
     o.seconds = seconds;
-    send(o, true);
+    return send(o, true);
 }
 
 void Mixer::set_muffle(float amount) {
