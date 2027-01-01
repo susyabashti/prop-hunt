@@ -272,6 +272,36 @@ def flat_front(x, F, w, hips, it=140):
     return y
 
 
+def on_side(W, x, names, B):
+    """The coat is wide under the arm, and low down its side lies so close to the sleeve that it took a part of its weights from the arm.
+    It would be pulled out to a point when the elbow goes back, so there it goes with the chest."""
+    limb = [i for i, k in enumerate(names) if k.startswith(("clavicle", "upperarm", "lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky"))]
+    a_ = W[:, limb].sum(1)
+    top = B["upperarm_l"][1][2]
+    low = step(top - 0.14, top - 0.24, x[:, 2])
+    new = a_ + (step(0.55, 0.95, a_) - a_) * low
+    W = W.copy()
+    W[:, limb] *= (new / np.maximum(a_, 1e-6))[:, None]
+    rest = [i for i in range(len(names)) if i not in limb]
+    have = W[:, rest].sum(1)
+    W[:, rest] *= ((1 - new) / np.maximum(have, 1e-6))[:, None]
+    return W / W.sum(1, keepdims=True)
+
+
+def tails(x, rest, B):
+    """The skirt of the coat: below the slit behind, each tail follows its own leg. They lie over one another, so where the cloth was cut tells them apart."""
+    W = hangs(x, B)
+    names = skel.weights()[1]
+    l, r = names.index("thigh_l"), names.index("thigh_r")
+    hips = B["pelvis"][1]
+    k = step(hips[2] - 0.03, hips[2] - 0.15, rest[:, 2]) * (rest[:, 1] > hips[1]) * step(0.16, 0.10, np.abs(rest[:, 0]))
+    both = W[:, l] + W[:, r]
+    mine = step(-0.012, 0.012, rest[:, 0])
+    W[:, l] += (both * mine - W[:, l]) * k
+    W[:, r] = both - W[:, l]
+    return W
+
+
 def straight_ends(x, F, arm, along, B):
     """The sleeves were cut between the cloth's squares, which leaves steps. This moves their ends to one clean line."""
     x = x.copy()
@@ -317,14 +347,17 @@ def pieces():
     # ---- the overcoat
     x, F, arm, along, rest = coat["x"], coat["F"], coat["arm"], coat["along"], coat["rest"]
     F = c.largest(F[~((along > 0.955) & (arm > 0.5))[F].any(1)], len(x))
-    trunk_ = tailor.without_legs(coat["W"], names, x[:, 2], hips[2])
-    trunk_ = trunk_ + step(hips[2] + 0.11, hips[2] - 0.01, x[:, 2:]) * (hangs(x, B) - trunk_)  # from the hips down it swings with the legs
-    W = coat["W"] + (trunk_ - coat["W"]) * step(0.45, 0.15, arm)[:, None]
+    W0 = on_side(coat["W"], x, names, B)
+    trunk_ = tailor.without_legs(W0, names, x[:, 2], hips[2])
+    trunk_ = trunk_ + step(hips[2] + 0.11, hips[2] - 0.01, x[:, 2:]) * (tails(x, rest, B) - trunk_)  # from the hips down it swings with the legs
+    W = W0 + (trunk_ - W0) * step(0.45, 0.15, arm)[:, None]
     x, F, W, arm, along, rest = c.compact(x, F, W, arm, along, rest)
     x = hanging(straight_ends(x, F, arm, along, B), rest, arm, hips)
     W = sew.ease_weights(x, F, W, reach=0.05, it=80)
     h = a.hi(x, F, rest=rest, ridge=sew.ridges(x, F), arm=arm.astype(np.float32), along=along.astype(np.float32))
     y, T = a.lighter(x, F, 5600)
+    bend, held = sew.nearest(x, y, along, arm)  # a single point that stands out at the elbow becomes a spike when he bends it
+    y = y + (c.relax(y, T, 5, 0.5) - y) * (step(0.45, 0.20, np.abs(bend - 0.02)) * (held > 0.5))[:, None]
     m = y[T].mean(1)
     ra, = sew.nearest(x, m, arm)
     lab = sleeve_panels(m, ra, B)  # 2 to 7
@@ -922,4 +955,11 @@ def build(res):
     H, B, body, hand = pieces()
     small = ("hat", "tie", "collar", "belt", "buckle", "patch", "feather", "quill", "boot", "shoe", "button", "star", "loop", "prong")  # on a sheet of their own, so that they are sharp
     gear_ = [p for p in body if any(q in p.name for q in small) and not p.name.startswith("coat")]  # the coat's own things have to stay with it, see hanging() in joints.py
+    for p in body:
+        if any(q in p.name for q in ("buckle", "prong", "star")):  # hard things keep sharp edges
+            p.own["N"] = a.crisp(p.x, p.F)
+        elif "button" in p.name:  # and these are round all over
+            p.own["N"] = a.crisp(p.x, p.F, 85)
+        if any(q in p.name for q in ("buckle", "prong", "star", "button")):
+            p.scale *= 1.5
     return H, B, a.sheets(body=([p for p in body if p not in gear_], res), gear=(gear_, res), gloves=(hand, res // 2))

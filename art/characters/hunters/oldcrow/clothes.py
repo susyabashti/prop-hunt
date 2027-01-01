@@ -189,6 +189,11 @@ def coat(H, B, body, bodies):
     on = (N * (tr["x"] - (C[0], C[1], 0)) * (1, 1, 0)).sum(1) > 0.02  # only the outside of the legs, or the cloth is pulled in between them
     bodies.append(pbd.Body(tr["x"][on], N[on], reach=0.035))
     pin = np.clip(np.maximum(0.60 * step(neck[2] - 0.055, neck[2] - 0.015, y[:, 2]) * (arm < 0.5), 0.9 * step(0.80, 0.90, along) * (arm > 0.5)), 0, 1)
+    # the armholes stay up under the arms: held by nothing, they slid down to the waist, and the coat became a cape
+    for q in (-1, 1):
+        mix = (np.abs(arm - 0.5) < 0.25) & (y[:, 0] * q > 0)
+        pit = y[mix][np.argsort(y[mix][:, 2])[:12]].mean(0)
+        pin = np.maximum(pin, 0.55 * np.exp(-(np.linalg.norm(y - pit, axis=1) / 0.060) ** 2))
 
     def longer(m, d):  # thick wool: few, broad folds, more of them in the sleeves
         a = step(0.19, 0.24, np.abs(m[:, 0])) * (m[:, 2] > w - 0.15)
