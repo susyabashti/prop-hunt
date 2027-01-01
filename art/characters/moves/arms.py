@@ -302,15 +302,17 @@ class Weapon:
                 made_ = put(x)
                 if n == "sprint":  # Upper arms hang while they run with a long weapon, they do not stand out like wings.
                     out += [[max((P.D["spine_03"].T @ unit(b.place(P, f"lowerarm_{s}") - b.place(P, f"upperarm_{s}")))[1] + 0.35, 0) / 0.08 for s in "lr"] for P in made_]
+                    out.append([max((P.D["weapon"] @ FRONT)[1] + 0.15, 0) / 0.05 for P in made_])  # And the muzzle points down.
+                    out.append([2 * max(abs(x[0]) - 3.5, 0), 2 * max(abs(x[1]) - 3, 0)])  # An elbow turned all the way round wrings the sleeve.
                 return np.concatenate(out + [clear.strains(b, P, solids, v, 0.20 if n == "sprint" else -0.10) for P in made_])
             x0 = np.zeros(10 if n == "sprint" else 8 if self.gun else 2)
             pad = lambda x: np.concatenate([x, np.zeros(8 - len(x))]) if len(x) < 8 else x
             fit = None
             # The left elbow a little further out. If that does not help, far out, or with the weapon further from the body.
             # A straight stock lies beside the forearm, so there the weapon may have to roll and point elsewhere.
-            for start in ([0.3], [1.8], [1.0, 0, 1.0, -0.8, 0.6, 1.0, 1.2, 1.5], [1.8, 1.0, -3.0, 2.0, 2.0], [1.8, 0, 0, 0, 3.0]) if self.gun else ([0.3, -0.3],):
+            for start in ([0.3], [1.8], [1.0, 0, 1.0, -0.8, 0.6, 1.0, 1.2, 1.5], [1.8, 1.0, -3.0, 2.0, 2.0], [1.8, 0, 0, 0, 3.0], [3.3, -1.4, -0.9, -0.7, -0.7, 4.9, 0.6, 3.0]) if self.gun else ([0.3, -0.3],):
                 if fit is None or fit.cost > (4 if len(start) not in (4, 5) else 15):
-                    new = least_squares(lambda x: cost(pad(x)), np.pad(start, (0, len(x0) - len(start))).astype(float), diff_step=0.05, max_nfev=9)
+                    new = least_squares(lambda x: cost(pad(x)), np.pad(start, (0, len(x0) - len(start))).astype(float), diff_step=0.05, max_nfev=20 if n == "sprint" else 9)
                     fit = new if fit is None or new.cost < fit.cost else fit
             was, now = (clear.into(b, put(pad(x))) for x in (x0, fit.x))
             print(f"{self.id} {n}: {np.sum(cost(pad(x0)) ** 2):.0f} -> {2 * fit.cost:.1f}, mm inside {was} -> {now}, {np.round(fit.x, 1).tolist()}{'  ! look at this one' if fit.cost > 20 else ''}", flush=True)
@@ -1061,7 +1063,10 @@ class Weapon:
         turned, at, chest = self.rest
         low = ((-62, 6, 0), (-0.20, -0.52, 0.27), (-9, -18)) if self.gun else ((-80, 0, 0), (-0.22, -0.56, 0.12), (-6, -14))
         v = [tuple(np.asarray(a, float) * (1 - w) + np.asarray(b, float) * w) for a, b in zip(low, (turned, at, chest))]
-        P = self.carried(*v, head=(-2 - 10 * (1 - w), 0))
+        elbows = self.held["ready"][2]
+        if not self.gun:  # Beside the hip the hand lies straight below the shoulder, and there the elbow goes back and out, never before the belly.
+            elbows = elbows[0], tuple((1 - w) * np.array([-0.9, -0.5, -1]) + w * unit(np.asarray(elbows[1], float)))
+        P = self.carried(*v, head=(-2 - 10 * (1 - w), 0), elbows=elbows)
         # The left hand comes in at the end.
         k = 1 - ease(0.35 * seconds, 0.95 * seconds, t)
         if k > 0:
