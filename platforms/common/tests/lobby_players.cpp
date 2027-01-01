@@ -173,8 +173,8 @@ void gets_paid(const std::string& url, const std::string& content) {
     CHECK(wait(5, {&ada}, [&] { return ada.account.state().has_history; }) && ada.account.state().matches.size() == 1 && ada.account.state().matches[0].map == "village" && ada.account.state().matches[0].xp == ada.progress.match.total, "%zu matches in the history", ada.account.state().matches.size());
 
     // What is not there cannot be kept, and the game finds back to what is true.
-    ada.progress.barrels = 9, ada.account.order("keep 0");
-    CHECK(wait(5, {&ada}, [&] { return ada.progress.barrels == 0; }) && ada.account.state().link == Link::kHere, "it still shows what is not there");
+    ada.progress.barrels = {{"level", 9}}, ada.account.order("keep 0");
+    CHECK(wait(5, {&ada}, [&] { return !ada.progress.barrels_waiting(); }) && ada.account.state().link == Link::kHere, "it still shows what is not there");
 
     // The same Mac on another day, and then without the internet.
     Person again(url, content, "Ada", ada.kept), away("http://127.0.0.1:9", content, "Ada", ada.kept);

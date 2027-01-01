@@ -54,7 +54,6 @@ struct Week {
 constexpr std::string_view kFromLevel = "level";       // Any barrel.
 constexpr std::string_view kFromPosters = "series";    // Any but the mixed ones.
 constexpr std::string_view kFromHiding = "mixed";      // Only those.
-constexpr std::string_view kHunterFound = "hunter";         // Stands in the place of a weapon's id for a Hunter on offer.
 
 // One skin, of which no other is quite the same.
 struct Item {
@@ -121,6 +120,9 @@ public:
 
     // --- opening.cpp ---
     bool can_open(std::string_view barrel) const;      // One waits that may be opened as this.
+    // How likely each rarity is for each thing on offer in there, for these three weapons. That is chance_of(), changed by how
+    // many of each rarity are in there: nothing is on offer twice, and what runs out makes room for what is next to it.
+    std::array<float, size_t(Rarity::kCount)> chances(std::string_view barrel, const std::vector<std::string>& carried) const;
     // Takes a barrel and fills `offer`. A mixed one has a skin for each weapon in `carried`, and any other three things that are
     // in it. What the player lacks comes before what they have. `chance` has to be hard to guess. False if none waits.
     bool open_barrel(std::string_view barrel, const std::vector<std::string>& carried, uint64_t chance);
@@ -167,8 +169,9 @@ private:
 };
 
 std::string to_text(const Progress& p);
-// Reads what to_text wrote, now or years ago. Lines it does not know are skipped, and numbers are kept within limits. Until 2027 any skin could
-// be on any weapon. One that is on the wrong one moves to its own, or turns into a barrel if the player has as good a one there.
+// Reads what to_text wrote, now or years ago. Lines it does not know are skipped, and numbers are kept within limits. A skin that this version does
+// not know stays, because a newer one may. Until format 2 any skin could be on any weapon: one on the wrong weapon moves to its
+// own, or turns into a barrel if the player has as good a one there.
 void read_text(std::string_view text, Progress& p);
 
 }  // namespace ph

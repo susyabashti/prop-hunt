@@ -3,28 +3,33 @@ import { Stage } from './stage.js';
 import { WEAPONS, FINISHES, GLOVES, HUNTERS } from './data.js';
 
 const $ = id => document.getElementById(id);
-// New skins that still need a yes.
-const ASKED = ['lemon-grove', 'gelato', 'pomegranate', 'high-striker', 'marquetry', 'abalone', 'high-country', 'thunderhead', 'glacier', 'lumberjack', 'forager', 'forge-glow'];
-const RARITIES = [['Common', 'common', '55 of 100 skins in barrels'], ['Fine', 'fine', '30 of 100 skins in barrels'], ['Rare', 'rare', '12 of 100 skins in barrels'], ['Legendary', 'legendary', '3 of 100 skins in barrels'], ['Earned', 'earned', 'Never in a barrel'], ['', 'none', 'Everybody has it']];
+// New skins that still need a yes, by id.
+const ASKED = [];
+const RARITIES = [['Common', 'common', '55 of 100 skins'], ['Uncommon', 'uncommon', '27 of 100 skins'], ['Rare', 'rare', '12 of 100 skins'], ['Epic', 'epic', '5 of 100 skins'], ['Legendary', 'legendary', '1 of 100 skins'], ['', 'none', '']];
+const BARRELS = { deep: 'Dead Calm', market: 'Bad Apple', night: 'Moonshine', gold: 'Fool’s Gold' };  // Ids as in skins.json.
 const TYPES = ['Weapons', 'SMGs', 'Rifles', 'Shotguns', 'Pistols', 'Melee', 'Gloves', 'Hunters', 'Prop rewards', 'Badges'];
 const WEAR = [['Factory New', .02], ['Minimal Wear', .15], ['Field-Tested', .4], ['Battle-Scarred', .9]];
 const dashed = name => name.toLowerCase().replace(/['’]/g, '').replace(/ /g, '-');
 const esc = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const color = item => (RARITIES.find(r => r[0] === (item.rarity || '')) || RARITIES[5])[1];
-const rank = item => ({ Legendary: 4, Rare: 3, Fine: 2, Common: 1, Earned: 0 })[item.rarity] ?? -1;
+const rank = item => RARITIES.slice(0, 5).findIndex(r => r[0] === item.rarity);
 
 const items = (await (await fetch('items.json')).json()).map((item, place) => ({ ...item, place }));
 const weapons = items.filter(i => i.type === 'weapon'), armed = weapons.map(w => w.group), named = Object.fromEntries(weapons.map(w => [w.id, w.name]));
-for (const i of items) { i.key = [i.type, i.weapon, i.id].filter(Boolean).join('--'); i.asked = i.type === 'skin' && ASKED.includes(i.id); i.on = i.type === 'weapon' ? 'Plain' : i.weapon ? named[i.weapon] : i.type === 'hunter' ? 'Hunter' : i.sort;
-  i.words = [i.name, named[i.weapon], i.group, i.sort, i.about, i.rarity, i.how, i.type === 'weapon' ? 'plain' : ''].join(' ').toLowerCase(); }
+for (const i of items) { i.key = [i.type, i.weapon, i.id].filter(Boolean).join('--'); i.asked = i.type === 'skin' && ASKED.includes(i.id); i.full = i.weapon ? `${named[i.weapon]} | ${i.name}` : i.type === 'gloves' ? `Gloves | ${i.name}` : i.type === 'hunter' ? `Hunter | ${i.name}` : i.name;
+  i.how = i.how || (i.barrel ? `${BARRELS[i.barrel]} barrels, and leveling up` : 'Everybody has it');
+  i.words = [i.full, i.group, BARRELS[i.barrel], i.sort, i.about, i.rarity, i.how, i.type === 'weapon' ? 'plain' : ''].join(' ').toLowerCase(); }
 
-const CHOICE = { find: '', type: '', rarity: '', weapon: '', sort: 'weapon', table: false, waiting: false }, choice = { ...CHOICE };
+const CHOICE = { find: '', type: '', rarity: '', weapon: '', barrel: '', sort: 'weapon', table: false, waiting: false }, choice = { ...CHOICE };
 try { Object.assign(choice, JSON.parse(localStorage.items || '{}')); } catch { /* a page without a memory */ }
+if (!BARRELS[choice.barrel]) choice.barrel = '';
+if (choice.rarity !== 'none' && !RARITIES.some(r => r[0] === choice.rarity)) choice.rarity = '';
+if (!ASKED.length) choice.waiting = false;
 const reviews = new Map(); let db = null;
 
 const ofType = (i, type) => !type || (type === 'Weapons' ? armed.includes(i.group) : i.group === type);
-const fits = (i, c) => ofType(i, c.type) && (!c.rarity || (i.rarity || 'none') === c.rarity) && (!c.weapon || i.weapon === c.weapon || i.type === 'weapon' && i.id === c.weapon) && (!c.waiting || i.asked) && c.find.toLowerCase().split(/\s+/).every(word => i.words.includes(word));
-const ORDER = { rare: (a, b) => rank(b) - rank(a) || a.place - b.place, common: (a, b) => (rank(a) < 1) - (rank(b) < 1) || rank(a) - rank(b) || a.place - b.place, name: (a, b) => a.name.localeCompare(b.name) || a.place - b.place, weapon: (a, b) => a.place - b.place };
+const fits = (i, c) => ofType(i, c.type) && (!c.rarity || (i.rarity || 'none') === c.rarity) && (!c.weapon || i.weapon === c.weapon || i.type === 'weapon' && i.id === c.weapon) && (!c.barrel || i.barrel === c.barrel) && (!c.waiting || i.asked) && c.find.toLowerCase().split(/\s+/).every(word => i.words.includes(word));
+const ORDER = { rare: (a, b) => rank(b) - rank(a) || a.place - b.place, common: (a, b) => (rank(a) < 0) - (rank(b) < 0) || rank(a) - rank(b) || a.place - b.place, name: (a, b) => a.full.localeCompare(b.full) || a.place - b.place, weapon: (a, b) => a.place - b.place };
 
 const cut = (file, across, down, n, square) => `<div class="cut ${square ? 'square' : ''}" style="background-image:url(pictures/${file});background-size:${across * 100}% ${down * 100}%;background-position:${across > 1 ? n % across / (across - 1) * 100 : 0}% ${down > 1 ? Math.floor(n / across) / (down - 1) * 100 : 0}%"></div>`;
 const LAUGH = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M6 20v8h7l9 8V12l-9 8z" fill="currentColor"/><path d="M29 18c3 3 3 9 0 12M35 13c6 6 6 16 0 22"/></svg>';
@@ -41,21 +46,21 @@ function picture(i, lazy = true) {
   return i.at < 6 ? LAUGH : MOVE;
 }
 const sign = i => { if (!i.asked) return ''; const s = reviews.get(i.id)?.status; return `<em class="${s || ''}">${s === 'approved' ? 'Approved' : s === 'change' ? 'Change asked' : 'New'}</em>`; };
-const card = i => `<button type="button" class="card" data-key="${i.key}" style="--c:var(--${color(i)})"><div class="pic">${picture(i)}</div>${sign(i)}<b>${esc(i.name)}</b><span>${esc(i.on)}${i.rarity ? ', ' + i.rarity : ''}</span></button>`;
+const card = i => `<button type="button" class="card" data-key="${i.key}" style="--c:var(--${color(i)})"><div class="pic">${picture(i)}</div>${sign(i)}<b>${esc(i.full)}</b></button>`;
 const grid = list => `<div class="grid">${list.map(card).join('')}</div>`;
 
 function sections(list) {
   if (choice.sort !== 'weapon') return grid(list);
   const blocks = new Map(); for (const i of list) { const k = i.weapon || (i.type === 'weapon' ? i.id : i.group); if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push(i); }
-  return [...blocks].map(([k, of]) => { const w = weapons.find(x => x.id === k), own = w && items.filter(i => i.weapon === k && i.rarity !== 'Earned').length;
-    return `<section><h2>${esc(w ? w.name : k)}</h2><p>${w ? `${own} skins of its own. ${esc(w.about)}` : k === 'Prop rewards' ? 'Smoke for a new disguise, what flies out of decoys, and the last laugh.' : k === 'Gloves' ? 'They go with every weapon and every Hunter.' : k === 'Badges' ? 'For great rounds, shown beside the name.' : 'Four for everybody, and four who turn up by surprise.'}</p>${grid(of)}</section>`; }).join('');
+  return [...blocks].map(([k, of]) => { const w = weapons.find(x => x.id === k), own = w && items.filter(i => i.weapon === k).length;
+    return `<section><h2>${esc(w ? w.name : k)}</h2><p>${w ? `${own} skins of its own. ${esc(w.about)}` : k === 'Prop rewards' ? 'Smoke for a new disguise, what flies out of decoys, and the last laugh.' : k === 'Gloves' ? 'They go with every weapon and every Hunter.' : k === 'Badges' ? 'For great rounds, shown beside the name.' : 'Four for everybody, and four who turn up in barrels.'}</p>${grid(of)}</section>`; }).join('');
 }
 const name_of = i => `<button type="button" data-key="${i.key}">${esc(i.name)}${i.asked && !reviews.get(i.id)?.status ? '<u>New</u>' : ''}</button>`;
 // One line for each weapon, one column for each rarity: where skins are missing is easy to see.
 function table(list) {
   const shown = new Set(list.map(i => i.key)), columns = RARITIES.slice(0, 5).filter(r => list.some(i => i.rarity === r[0]));
   const lines = [...weapons.map(w => [w.name, w.group, items.filter(i => i.weapon === w.id)]), ...TYPES.slice(6).map(t => [t, '', items.filter(i => i.group === t)])].map(([name, group, of]) => [name, group, of.filter(i => shown.has(i.key))]).filter(l => l[2].length);
-  return `<div class="scroll"><table><thead><tr><th></th>${columns.map(r => `<th style="--c:var(--${r[1]})">${r[0]}<small>${r[2]}</small></th>`).join('')}</tr></thead><tbody>${lines.map(([name, group, of]) => `<tr><th>${esc(name)}<small>${group || ''}</small></th>${of.every(i => i.rarity === 'Earned' || !i.rarity) && !group ? `<td colspan="${columns.length}" class="many" style="--c:var(--earned)">${of.filter(i => i.rarity).map(name_of).join('')}</td>` : columns.map(r => `<td style="--c:var(--${r[1]})">${of.filter(i => i.rarity === r[0]).map(name_of).join('') || '<i>None</i>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  return `<div class="scroll"><table><thead><tr><th></th>${columns.map(r => `<th style="--c:var(--${r[1]})">${r[0]}<small>${r[2]}</small></th>`).join('')}</tr></thead><tbody>${lines.map(([name, group, of]) => `<tr><th>${esc(name)}<small>${group || ''}</small></th>${of.every(i => !i.rarity) && !group ? `<td colspan="${columns.length || 1}" class="many" style="--c:var(--none)">${of.map(name_of).join('')}</td>` : columns.map(r => `<td style="--c:var(--${r[1]})">${of.filter(i => i.rarity === r[0]).map(name_of).join('') || '<i>None</i>'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
 let list = [];
@@ -68,15 +73,17 @@ function draw() {
   $('list').innerHTML = choice.table ? table(list) : sections(list);
   const chip = (now, value, label, n, c) => `<button type="button" aria-pressed="${now === value}" data-v="${value}">${c ? `<i class="dot" style="--c:var(--${c})"></i>` : ''}${label}<small>${n}</small></button>`;
   $('types').innerHTML = chip(choice.type, '', 'All types', items.filter(i => fits(i, { ...choice, type: '' })).length) + TYPES.map(t => chip(choice.type, t, t, items.filter(i => fits(i, { ...choice, type: t })).length)).join('');
-  $('rarities').innerHTML = chip(choice.rarity, '', 'All rarities', items.filter(i => fits(i, { ...choice, rarity: '' })).length) + RARITIES.map(r => chip(choice.rarity, r[0] || 'none', r[0] || 'For everybody', items.filter(i => fits(i, { ...choice, rarity: r[0] || 'none' })).length, r[1])).join('');
-  $('weapon').value = choice.weapon; $('sort').value = choice.sort; $('as-table').setAttribute('aria-pressed', choice.table); $('as-pictures').setAttribute('aria-pressed', !choice.table); $('waiting').setAttribute('aria-pressed', choice.waiting); tally();
+  $('rarities').innerHTML = chip(choice.rarity, '', 'All rarities', items.filter(i => fits(i, { ...choice, rarity: '' })).length) + RARITIES.map(r => chip(choice.rarity, r[0] || 'none', r[0] || 'Without', items.filter(i => fits(i, { ...choice, rarity: r[0] || 'none' })).length, r[1])).join('');
+  $('weapon').value = choice.weapon; $('barrel').value = choice.barrel; $('sort').value = choice.sort; $('as-table').setAttribute('aria-pressed', choice.table); $('as-pictures').setAttribute('aria-pressed', !choice.table); $('waiting').setAttribute('aria-pressed', choice.waiting); tally();
 }
-function tally() { const done = ASKED.filter(id => reviews.get(id)?.status === 'approved').length; $('waiting').textContent = done === ASKED.length ? `All ${done} new skins approved` : `Show the ${ASKED.length} new skins, ${done} approved`; }
+function tally() { $('waiting').hidden = !ASKED.length; const done = ASKED.filter(id => reviews.get(id)?.status === 'approved').length; $('waiting').textContent = done === ASKED.length ? `All ${done} new skins approved` : `Show the ${ASKED.length} new skins, ${done} approved`; }
 
 $('weapon').innerHTML = '<option value="">All weapons</option>' + weapons.map(w => `<option value="${w.id}">${esc(w.name)}</option>`).join('');
+$('barrel').innerHTML = '<option value="">All barrels</option>' + Object.entries(BARRELS).map(([id, name]) => `<option value="${id}">${name}</option>`).join('');
 $('find').value = choice.find;
 $('find').oninput = e => { choice.find = e.target.value.trim(); draw(); };
 $('weapon').onchange = e => { choice.weapon = e.target.value; if (choice.weapon) choice.type = ''; draw(); };
+$('barrel').onchange = e => { choice.barrel = e.target.value; draw(); };
 $('sort').onchange = e => { choice.sort = e.target.value; draw(); };
 $('as-table').onclick = () => { choice.table = true; draw(); }; $('as-pictures').onclick = () => { choice.table = false; draw(); };
 $('waiting').onclick = () => { const on = !choice.waiting; Object.assign(choice, { ...CHOICE, sort: choice.sort, table: choice.table, waiting: on }); $('find').value = ''; draw(); };
@@ -90,9 +97,9 @@ const one = $('one'); let now = null, stage = null;
 function open(i) {
   stage?.near(false); stage = null; now = i; one.style.setProperty('--c', `var(--${color(i)})`);
   const live = ['weapon', 'skin', 'gloves'].includes(i.type), chance = RARITIES.find(r => r[0] === i.rarity)?.[2], at = list.indexOf(i);
-  const facts = [['For', i.weapon ? named[i.weapon] + (i.rarity === 'Earned' ? ', and every other weapon' : ', and no other weapon') : i.type === 'gloves' ? 'Every Hunter, with every weapon' : ''], ['Type', i.group], ['Rarity', i.rarity], ['How to get it', i.type === 'weapon' ? 'Everybody has it' : i.how.replace(/climb (\d)/, (_, n) => `the ${['second', 'third', 'fourth'][n - 2]} time up to level 40`)], ['How often', i.how === 'In barrels' ? chance : ''], ['Style', i.type === 'skin' || i.type === 'gloves' ? i.sort[0].toUpperCase() + i.sort.slice(1) : '']].filter(f => f[1]);
+  const facts = [['For', i.weapon ? 'This weapon alone' : i.type === 'gloves' ? 'Every Hunter, with every weapon' : ''], ['Type', i.group], ['Rarity', i.rarity], ['How to get it', i.how.replace(/climb (\d)/, (_, n) => `the ${['second', 'third', 'fourth'][n - 2]} time up to level 40`)], ['How often', i.barrel && i.type !== 'hunter' ? chance : ''], ['Style', i.type === 'skin' || i.type === 'gloves' ? i.sort[0].toUpperCase() + i.sort.slice(1) : '']].filter(f => f[1]);
   one.innerHTML = `<button type="button" class="close">Close</button><div class="stage">${live ? '' : picture(i, false)}</div>
-    <div class="about"><div><h2 id="one-name">${esc(i.name)}</h2><p>${esc(i.on)}</p>${i.about ? `<p>${esc(i.about)}</p>` : ''}<dl>${facts.map(f => `<dt>${f[0]}</dt><dd>${esc(f[1])}</dd>`).join('')}</dl></div>
+    <div class="about"><div><h2 id="one-name">${esc(i.full)}</h2>${i.about ? `<p>${esc(i.about)}</p>` : ''}<dl>${facts.map(f => `<dt>${f[0]}</dt><dd>${esc(f[1])}</dd>`).join('')}</dl></div>
     <div>${live ? `<div class="wear"><p class="label">Condition</p><div class="chips">${WEAR.map((w, n) => `<button type="button" data-wear="${w[1]}" aria-pressed="${n === 0}">${w[0]}</button>`).join('')}</div></div>` : ''}<div class="review"></div></div></div>
     <div class="step"><button type="button" id="before" ${at > 0 ? '' : 'disabled hidden'}>Previous</button><span></span><button type="button" id="after" ${at >= 0 && at < list.length - 1 ? '' : 'disabled hidden'}>Next</button></div>`;
   one.querySelector('.close').onclick = () => one.close(); one.querySelector('#before').onclick = () => open(list[at - 1]); one.querySelector('#after').onclick = () => open(list[at + 1]);
@@ -114,7 +121,7 @@ function answer(i, problem) {
   const state = box.querySelector('.state'), form = box.querySelector('form'), note = box.querySelector('textarea');
   state.textContent = problem || (status === 'approved' ? 'Approved' : status === 'change' ? `Change asked: ${data.note}` : i.asked ? 'Waiting for you' : ''); state.className = `state ${problem ? 'change' : status || ''}`; state.hidden = !state.textContent;
   const save = async (status, text = '') => {
-    const before = reviews.get(id), put = { status, note: text, name: i.name, on: i.on, at: new Date().toISOString() }; reviews.set(id, put); answer(i);
+    const before = reviews.get(id), put = { status, note: text, name: i.full, at: new Date().toISOString() }; reviews.set(id, put); answer(i);
     try { if (!db) throw 0; await db.doc('reviews/' + id).set(put); } catch { if (before) reviews.set(id, before); else reviews.delete(id); if (now === i) answer(i, 'That did not save. Please try again, or tell me in the project thread.'); } tally();
   };
   if (i.asked) box.querySelector('.ok').onclick = () => save(status === 'approved' ? 'open' : 'approved');

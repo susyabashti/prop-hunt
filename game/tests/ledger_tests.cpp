@@ -14,7 +14,6 @@ using namespace ph;
 namespace {
 
 constexpr int kToday = 20819;
-const std::vector<Stranger> kStrangers = {{"strongman", Rarity::kCommon}, {"lookout", Rarity::kUncommon}};
 
 std::string day_and_chance() { return " " + std::to_string(kToday) + " 90210 "; }
 
@@ -29,7 +28,7 @@ struct Account {
     bool obey(const std::string& what, const std::string& args = "") { return order(what + day_and_chance() + args); }
     bool order(const std::string& line) {
         std::string why;
-        std::string next = ph::obey(line, text, kStrangers, why);
+        std::string next = ph::obey(line, text, why);
         CHECK(next.empty() != why.empty(), "'%s': neither done nor refused", line.c_str());
         if (!next.empty()) text = std::move(next);
         return why.empty();
@@ -72,21 +71,24 @@ void orders_are_checked() {
     CHECK(!a.obey("keep", "0"), "there is no account yet");
     a.obey("new");
     const std::string fresh = a.text;
-    for (const char* order : {"open 20819 1 ak-47 glock-18 karambit", "open 20819 1", "keep 20819 1 0", "meet 20819 1", "stranger 20819 1", "again 20819 1", "wear 20819 1 quick-draw", "swap 20819 1 nothing", "steal 20819 1", "new", "", "open x 1", "pay 20819 1 m 1 00",
+    for (const char* order : {"open 20819 1 deep ak-47 glock-18 karambit", "open 20819 1", "surprise 20819 1", "keep 20819 1 0", "meet 20819 1", "stranger 20819 1", "again 20819 1", "wear 20819 1 quick-draw", "swap 20819 1 nothing", "steal 20819 1", "new", "", "open x 1", "pay 20819 1 m 1 00",
                               "pay 20819 1 m"})
         CHECK(!a.order(order) && a.text == fresh, "'%s' was done", order);
     const std::string round = pay_order("m:1", good_round(1, false));
     CHECK(!a.order(round + "0") && !a.order(round.substr(0, round.size() - 6)) && a.text == fresh, "half a round was paid");
 
     Progress rich = a.read();
-    rich.barrels = 2, rich.strangers = 1, rich.level = kTopLevel, rich.badge_days[size_t(Badge::kFox)] = 5;
+    rich.barrels = {{std::string(kFromPosters), 2}}, rich.surprises = {"mp5"}, rich.items = {{"p90", "sea-glass", 0.2f, 3, 4, "tundra"}}, rich.level = kTopLevel, rich.badge_days[size_t(Badge::kFox)] = 5;
     a.text = to_ledger(rich);
-    CHECK(!a.obey("open", "ak-47 glock-18") && !a.obey("open", "ak-47 ak-47 karambit") && !a.obey("open", "ak-47 glock-18 spoon"), "opened with the wrong weapons");
-    CHECK(a.obey("open", "ak-47 glock-18 karambit") && a.read().offer.size() == 3 && a.read().barrels == 1, "no barrel");
+    for (const char* wrong : {"deep ak-47 glock-18", "deep ak-47 ak-47 karambit", "deep ak-47 glock-18 spoon", "ak-47 glock-18 karambit", "tundra ak-47 glock-18 karambit", "level ak-47 glock-18 karambit", "deep ak-47 glock-18 karambit mp5"})
+        CHECK(!a.obey("open", wrong), "opened '%s'", wrong);
+    CHECK(a.obey("open", "deep ak-47 glock-18 karambit") && a.read().offer.size() == 3 && a.read().offer[0].from == "deep" && a.read().barrels_waiting() == 1, "no barrel");
     const std::string offer = a.text;
-    CHECK(a.obey("open", "ak-47 glock-18 karambit") && a.text == offer, "asked twice, it opened another");
-    CHECK(!a.obey("keep", "3") && !a.obey("keep", "-1") && a.obey("keep", "2") && a.read().items.size() == 1 && a.read().items[0].day == kToday && !a.obey("keep", "0"), "keeping one");
-    CHECK(!a.obey("meet") && a.obey("stranger") && !a.read().stranger.empty() && a.obey("meet") && a.read().hunters.size() == 1 && !a.obey("meet"), "a Hunter");
+    CHECK(a.obey("open", "deep ak-47 glock-18 karambit") && a.text == offer, "asked twice, it opened another");
+    CHECK(!a.obey("keep", "3") && !a.obey("keep", "-1") && a.obey("keep", "2") && a.read().offer.empty() && a.read().items.size() + a.read().hunters.size() == 2 && !a.obey("keep", "0"), "keeping one");
+    CHECK(a.obey("surprise") && a.read().offer.size() == 1 && a.read().offer[0].weapon == "mp5" && a.read().surprises.empty() && a.obey("keep", "0"), "the skin of a weapon level");
+    CHECK(!a.obey("meet") && !a.obey("stranger"), "orders of an older version");
+    CHECK(a.read().items[0] == rich.items[0], "a skin of a later version was lost");
     CHECK(a.obey("wear", badge_kind(Badge::kFox).id) && a.read().worn[0] == Badge::kFox, "a badge");
     CHECK(a.obey("again") && a.read().level == 1 && a.read().climbs() == 1 && !a.obey("again"), "from the top");
     const int kind = a.read().posters.small[0].kind;

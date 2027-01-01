@@ -2,7 +2,7 @@
 --paper:light-dark(#fff4de,#2b1d16);--ink:light-dark(#2b1d16,#fff4de);--quiet:light-dark(#6d5341,#cdb491);--raise:light-dark(#fffaf0,#3a2920);--line:light-dark(#dcc4a0,#5b4334);
 --sun:#ffc23c;--dark:#2b1d16;--sand:#ead5b3;--ok:light-dark(#0d5a54,#5fd6c8);--ask:light-dark(#8f2a12,#ff9d7f);
 /* As in game/ui/rarity.cpp. */
---common:light-dark(#5b7186,#b3c9dc);--fine:light-dark(#1c6dd0,#62b5ff);--rare:light-dark(#6d1fb0,#b57bff);--legendary:light-dark(#c6246f,#ff6fae);--earned:light-dark(#8a6200,#e8bd5a);--none:var(--ink);
+--common:light-dark(#6b6762,#b9b6b0);--uncommon:light-dark(#0f6bd8,#5ab4ff);--rare:light-dark(#5a149e,#a56eff);--epic:light-dark(#c4189a,#ff86d9);--legendary:light-dark(#c01519,#ff5548);--none:var(--ink);
 --display:"Lilita One","Arial Rounded MT Bold",sans-serif;--text:"Nunito","SF Pro Rounded",system-ui,sans-serif;--side:max(4vw,16px)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -31,7 +31,7 @@ section{margin-top:30px}section>h2{font-size:clamp(26px,2.6vw,36px)}section>p{co
 .card{--c:var(--none);display:flex;flex-direction:column;justify-content:start;text-align:left;padding:0;border-radius:20px;overflow:hidden;background:var(--raise);line-height:1.35;position:relative}
 .card>*{width:100%}.card>em{width:auto}.card .pic{aspect-ratio:16/9;background:var(--sand);border-bottom:5px solid var(--c);display:grid;place-items:center;overflow:hidden}
 .card img{width:100%;height:100%;object-fit:contain;display:block}.card img.full{object-fit:cover}
-.card b{display:block;font:400 21px/1.15 var(--display);color:var(--c);padding:11px 14px 0}.card span{display:block;padding:2px 14px 13px;font-size:14px;font-weight:600;color:var(--quiet)}
+.card b{display:block;font:400 21px/1.15 var(--display);color:var(--c);padding:12px 14px 14px}
 .card em{position:absolute;right:10px;top:10px;font:800 13px/1 var(--text);background:var(--sun);color:var(--dark);border-radius:99px;padding:6px 10px}.card em.approved{background:#0d5a54;color:#fff}.card em.change{background:#8f2a12;color:#fff}
 .cut{width:100%;height:100%;background-repeat:no-repeat}.cut.square{width:auto;aspect-ratio:1}
 .puff{width:46%;aspect-ratio:1.5;border-radius:50%;background:radial-gradient(closest-side at 32% 60%,var(--p) 60%,#0000),radial-gradient(closest-side at 62% 46%,var(--p) 66%,#0000),radial-gradient(closest-side at 78% 66%,var(--p) 40%,#0000);filter:drop-shadow(0 6px 8px #2b1d1633)}
@@ -45,7 +45,7 @@ dialog{--c:var(--none);width:min(1180px,96vw);max-height:94vh;padding:0;border:0
 .stage{position:relative;background:var(--sand);height:min(52vh,560px);border-bottom:7px solid var(--c);overflow:hidden;display:grid;place-items:center}
 .stage canvas,.stage .still{position:absolute;inset:0;width:100%;height:100%;display:block}.stage .still,.stage>img{object-fit:contain}.stage>img{width:100%;height:100%;min-height:0}.stage canvas{cursor:grab;touch-action:pan-y}.stage canvas:active{cursor:grabbing}.stage.live .still{opacity:0}.stage>img.full{object-fit:cover}
 .close{position:absolute;right:16px;top:16px;z-index:2}.close+*{z-index:0}
-.about{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:22px 48px;padding:24px 28px 28px}.about h2{font-size:clamp(30px,3.4vw,44px);color:var(--c)}.about h2+p{font-weight:800;margin:6px 0 12px}
+.about{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:22px 48px;padding:24px 28px 28px}.about h2{font-size:clamp(30px,3.4vw,44px);color:var(--c)}.about h2+p{margin:10px 0 12px}
 dl{display:grid;grid-template-columns:auto 1fr;gap:7px 18px;margin:16px 0 0}dt{color:var(--quiet)}dd{margin:0;font-weight:800}
 .label{font-weight:800;margin:0 0 8px}.review .state{font-weight:800;margin-bottom:10px}.state.approved{color:var(--ok)}.state.change{color:var(--ask)}
 .review form{display:grid;gap:10px;margin-top:12px}.review form[hidden]{display:none}textarea{border-radius:18px;min-height:92px;line-height:1.4;font-weight:600;padding:12px 16px}.review form button{justify-self:start}

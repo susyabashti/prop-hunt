@@ -2,7 +2,7 @@
 // node stills.mjs <page folder> <output folder> [only names that match this]
 import fs from 'fs';
 import path from 'path';
-import { dashed } from './names.mjs';
+import { dashed, skins } from './names.mjs';
 import { viewer } from './viewer.mjs';
 
 const [root, out] = process.argv.slice(2, 4).map(p => path.resolve(p)), only = process.argv[4];
@@ -15,7 +15,7 @@ const page = await viewer(root);
 const { weapons, finishes, gloves, pairs, hunters, wear } = await page.evaluate(async () => {
   const [{ Studio }, data, first] = await Promise.all([import('/studio.js'), import('/data.js'), import('/firstperson.js')]);
   Object.assign(window, { data, first, studio: new Studio() }); await studio.init();
-  return { weapons: data.WEAPONS.map(w => w.id), finishes: data.FINISHES.map(f => ({ id: f.id, on: f.on, name: f.name, earned: f.earned })), gloves: [...data.GLOVE_CUTS, ...data.GLOVES].map(g => g.id), pairs: data.GLOVES.map(g => g.id), hunters: data.HUNTERS.map(h => h.id), wear: data.WEAR };
+  return { weapons: data.WEAPONS.map(w => w.id), finishes: data.FINISHES.map(f => ({ id: f.id, on: f.on, name: f.name })), gloves: [...data.GLOVE_CUTS, ...data.GLOVES].map(g => g.id), pairs: data.GLOVES.map(g => g.id), hunters: data.HUNTERS.map(h => h.id), wear: data.WEAR };
 });
 
 // name, { weapon, finish, gloves, hunter, wear, arms }, width, height, background (none is see-through), pose.
@@ -25,7 +25,7 @@ const jobs = [
   ...weapons.map(weapon => [`side-${weapon}`, { weapon }, 2000, 1200, null, { yaw: 0, pitch: 0 }]),
   // For the game's menus, see game_pictures.py.
   ...weapons.map(weapon => [`game-weapon-${weapon}`, { weapon }, 4000, 2400, null, { yaw: 0, pitch: 0 }]),
-  ...weapons.flatMap(weapon => [{ name: 'Plain' }, ...finishes.filter(f => f.earned || f.on === weapon)].map(f => [`game-look-${weapon}--${dashed(f.name)}`, { weapon, finish: f.id }, 1800, 1080, null, { yaw: 0, pitch: 0 }])),
+  ...[...weapons.map(weapon => ({ weapon, look: 'plain' })), ...skins].map(({ weapon, look }) => [`game-look-${weapon}--${look}`, { weapon, finish: finishes.find(f => dashed(f.name) === look)?.id }, 1800, 1080, null, { yaw: 0, pitch: 0 }]),
   ...hunters.flatMap(h => [['own', {}], ...pairs.map(g => [g, { gloves: g }])].map(([name, worn]) => [`game-hands-${h}-${name}`, { weapon: 'mp5', hunter: h, ...worn }, 3696, 2004, null, LOOKED_AT])),
   ...hunters.map(h => [`game-pair-own-${h}`, { hunter: h, arms: false }, 3400, 2700, null, { foot: h === 'nonna' ? .3 : .13 }]),   // Hers reach far up the arm.
   ...pairs.map(g => [`game-pair-${g}`, { gloves: g }, 3400, 2700, null, {}]),

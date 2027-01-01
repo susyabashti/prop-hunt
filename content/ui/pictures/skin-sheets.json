@@ -1,0 +1,8 @@
+{"format": 1, "across": 4, "cell": [440, 208], "edge": 2,
+"sheets": [
+ {"file": "skins-plain.webp", "has": ["mp5/plain", "m4a1-s/plain", "ak-47/plain", "remington-870/plain", "desert-eagle/plain", "karambit/plain", "mallet/plain", "glock-18/plain", "radian-model-1/plain"]},
+ {"file": "skins-deep.webp", "has": ["ak-47/krakens-toll", "desert-eagle/sapphire", "m4a1-s/shard", "mp5/nautilus", "m4a1-s/sea-opal", "desert-eagle/harbor-copper", "karambit/ripple-steel", "mallet/abalone", "radian-model-1/glacier"]},
+ {"file": "skins-market.webp", "has": ["remington-870/lantern-dragon", "mp5/plaza-tile", "mp5/ruby", "ak-47/emerald", "m4a1-s/alley-tag", "glock-18/lemon-grove", "glock-18/gelato", "glock-18/pomegranate", "mallet/high-striker"]},
+ {"file": "skins-night.webp", "has": ["karambit/quench-blue", "remington-870/maestro", "m4a1-s/clockmaker", "ak-47/night-watch", "mp5/halftone-dusk", "mallet/marquetry", "karambit/forge-glow"]},
+ {"file": "skins-gold.webp", "has": ["desert-eagle/bonehead", "m4a1-s/sundown-fade", "ak-47/scarab", "m4a1-s/amethyst", "radian-model-1/high-country", "radian-model-1/thunderhead", "remington-870/lumberjack", "remington-870/forager"]}
+]}

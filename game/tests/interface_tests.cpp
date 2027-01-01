@@ -8,6 +8,7 @@
 #include <set>
 
 #include "check.h"
+#include "progress/barrels.h"
 #include "ui/credits.h"
 #include "ui/interface.h"
 #include "ui/match_flow.h"
@@ -57,6 +58,11 @@ struct Game {
     void open(const char* scene) {
         CHECK(match.set_scene(scene, ui, true), "%s", scene);
         run();
+    }
+    bool shown(std::string_view words) {
+        LayoutNotes notes;
+        ui.take_notes(&notes), run(kFrame), ui.take_notes(nullptr);
+        return std::any_of(notes.words.begin(), notes.words.end(), [&](const LayoutNotes::Words& w) { return !w.icon && w.text == words; });
     }
     void click(std::string_view words) {           // On the first thing that says this.
         LayoutNotes notes;
@@ -443,7 +449,7 @@ void hunters_take_turns_with_their_pictures() {
 // Every weapon offers the skins that are for it and no others, and the keys keep the one they are on in view.
 void every_weapon_offers_its_own_skins() {
     for (int weapon = 0; weapon < int(weapon_table().size()); ++weapon) {
-        const int count = int(std::count_if(finish_table().begin(), finish_table().end(), [&](const Finish& f) { return fits(weapon_table()[size_t(weapon)].id, f.id); }));
+        const int count = int(std::count_if(finish_table().begin(), finish_table().end(), [&](const Finish& f) { return std::string_view(weapon_table()[size_t(weapon)].id) == f.weapon; }));
         Game g;
         g.ui.carry(weapon);
         g.ui.profile.finish[weapon] = -1;
@@ -458,7 +464,7 @@ void every_weapon_offers_its_own_skins() {
             g.press(Key::kReturn);
             const int on = g.ui.profile.finish[weapon];
             CHECK((i == 0) == (on < 0) && worn.insert(on).second, "%s gets finish %d for the second time", weapon_table()[size_t(weapon)].id, on);
-            CHECK(on < 0 || fits(weapon_table()[size_t(weapon)].id, finish_table()[size_t(on)].id), "%s is not for %s", finish_table()[size_t(on)].id, weapon_table()[size_t(weapon)].id);
+            CHECK(on < 0 || std::string_view(weapon_table()[size_t(weapon)].id) == finish_table()[size_t(on)].weapon, "%s is not for %s", finish_table()[size_t(on)].id, weapon_table()[size_t(weapon)].id);
             CHECK(g.ui.on_show().weapon == weapon && g.ui.on_show().finish == skin_choice(on, g.ui.profile.wear[weapon]), "it is not on show");
             g.run(0.8f);
             const Cutout look = weapon_look(weapon, on);
@@ -478,20 +484,22 @@ void every_weapon_offers_its_own_skins() {
     }
 }
 
-// Each weapon in each finish that fits it has a place of its own in the one picture of all of them, with room around it.
+// Each skin has a place of its own in the sheet of its barrel, with room around it. So has every plain weapon.
 void every_look_has_its_own_place() {
-    std::vector<float4> all;
+    std::vector<Cutout> all;
     for (int w = 0; w < int(weapon_table().size()); ++w)
         for (int f = -1; f < int(finish_table().size()); ++f) {
             const Cutout look = weapon_look(w, f);
-            if (f >= 0 && !fits(weapon_table()[size_t(w)].id, finish_table()[size_t(f)].id)) {
+            if (f >= 0 && std::string_view(weapon_table()[size_t(w)].id) != finish_table()[size_t(f)].weapon) {
                 CHECK(look.picture == kNoPicture, "%s has a picture with %s", weapon_table()[size_t(w)].id, finish_table()[size_t(f)].id);
                 continue;
             }
             const float4 a = look.part;
             CHECK(a.x > 0 && a.y > 0 && a.z < 1 && a.w < 1 && a.z > a.x && a.w > a.y, "weapon %d, finish %d is outside", w, f);
-            for (const float4& b : all) CHECK(a.z < b.x || b.z < a.x || a.w < b.y || b.w < a.y, "weapon %d, finish %d shares its place", w, f);
-            all.push_back(a);
+            CHECK(look.picture != kNoPicture, "weapon %d, finish %d is not drawn yet: see art/weapons/game_pictures.py", w, f);
+            for (const Cutout& other : all)
+                if (const float4 b = other.part; other.picture == look.picture) CHECK(a.z < b.x || b.z < a.x || a.w < b.y || b.w < a.y, "weapon %d, finish %d shares its place", w, f);
+            all.push_back(look);
         }
 }
 
@@ -845,7 +853,7 @@ void only_earned_skins_can_be_worn() {
     g.open("loadout");
     const std::vector<OwnedSkin> skins = skins_for(g.ui.progress, mp5);
     CHECK(skins.size() == 5 && skins[0].look < 0, "%zu skins", skins.size());
-    CHECK(rarity_of(finish_table()[size_t(skins[1].look)].id) == Rarity::kEpic, "the rarest comes first, not %s", finish_table()[size_t(skins[1].look)].id);
+    CHECK(finish_table()[size_t(skins[1].look)].rarity == Rarity::kEpic, "the rarest comes first, not %s", finish_table()[size_t(skins[1].look)].id);
     CHECK(skins[2].look == skins[3].look && skins[2].wear < skins[3].wear, "two of a kind");
     g.press(Key::kLeft);
     std::set<std::pair<int, float>> worn;
@@ -861,16 +869,16 @@ void only_earned_skins_can_be_worn() {
 
     // What was saved before levels came is taken off, once.
     Profile& p = g.ui.profile;
-    p.finish[mp5] = find_finish("maestro"), p.wear[mp5] = 0.02f, p.gloves = 0, p.hunter = "lookout";
+    p.finish[mp5] = find_finish("mp5", "nautilus"), p.wear[mp5] = 0.02f, p.gloves = 0, p.hunter = "lookout";
     CHECK(take_off_unowned(p, g.ui.progress, hunter_kinds) && p.finish[mp5] < 0 && p.gloves < 0 && p.hunter == hunter_kinds[0].id, "%d, %d, %s", p.finish[mp5], p.gloves, p.hunter.c_str());
     CHECK(!take_off_unowned(p, g.ui.progress, hunter_kinds), "twice");
     // So is one that is for another weapon, even when everything is there to try.
     Progress all;
     all.everything = true;
-    p.finish[mp5] = find_finish("emerald");
+    p.finish[mp5] = find_finish("ak-47", "emerald");
     CHECK(take_off_unowned(p, all, hunter_kinds) && p.finish[mp5] < 0, "an AK-47's skin on the MP5");
     // One that was earned stays, also after saving.
-    p.finish[mp5] = find_finish("ruby"), p.wear[mp5] = 0.4418f, p.gloves = find_glove("scarab-gloves"), p.glove_wear = 0.0781f;
+    p.finish[mp5] = find_finish("mp5", "ruby"), p.wear[mp5] = 0.4418f, p.gloves = find_glove("scarab-gloves"), p.glove_wear = 0.0781f;
     Settings s;
     Profile back;
     read_text(to_text(s, p), s, back);
@@ -879,28 +887,34 @@ void only_earned_skins_can_be_worn() {
     CHECK(!take_off_unowned(back, kept, hunter_kinds) && back.finish[mp5] == p.finish[mp5] && back.gloves == p.gloves, "an earned skin was lost");
 }
 
-// From the scores to what they paid, to a barrel, to what was in it.
+const std::string kAnyBarrel(kFromLevel);
+
+// From the scores to what they paid, to the barrels, to one of them, to what was in it.
 void a_barrel_can_be_opened() {
     Game g;
     g.ui.progress.everything = false;
     int dice = 0;
     g.ui.chance = [&] { return uint64_t(++dice); };
     g.open("match-over");
-    g.ui.progress.offer.clear(), g.ui.progress.barrels = 2;
+    g.ui.progress.offer.clear(), g.ui.progress.barrels = {{kAnyBarrel, 2}};
     const size_t had = g.ui.progress.items.size();
     g.press(Key::kReturn);                        // Next.
     g.run(2.5f);
     CHECK(shows(g.ui.painter().shapes(), kLevelBadges) && g.ui.screen() == Screen::kMatch, "no levels");
-    g.press(Key::kReturn);
-    g.run();
-    CHECK(g.ui.screen() == Screen::kBarrel && g.ui.progress.offer.size() == 3 && g.ui.progress.barrels == 1 && dice == 1 && g.was_asked(Request::What::kProgressChanged), "it did not open");
+    g.press(Key::kReturn), g.run();
+    CHECK(g.ui.screen() == Screen::kBarrel && g.ui.progress.offer.empty() && !dice && shows(g.ui.painter().shapes(), kBarrels) && g.ui.progress.barrels_waiting() == 2, "no barrels to pick from");
+    g.press(Key::kRight), g.run();                // The second of them, Bad Apple.
+    CHECK(!dice, "looking at one opens it");
+    g.press(Key::kReturn), g.run();
+    CHECK(g.ui.progress.offer.size() == 3 && g.ui.progress.offer[0].from == "market" && g.ui.progress.barrels_waiting() == 1 && dice == 1 && g.was_asked(Request::What::kProgressChanged), "it did not open");
+    g.ui.progress.offer[1] = {"mallet", "abalone", 0.1f, 7, 0, "market"};
     const std::vector<Item> offer = g.ui.progress.offer;
 
     // Leaving loses nothing, and does not roll again.
     g.press(Key::kEscape), g.run();
     CHECK(g.ui.screen() == Screen::kMatch, "back to what the match paid");
     g.press(Key::kReturn), g.run();
-    CHECK(g.ui.screen() == Screen::kBarrel && g.ui.progress.offer == offer && g.ui.progress.barrels == 1 && dice == 1, "another barrel was opened");
+    CHECK(g.ui.screen() == Screen::kBarrel && g.ui.progress.offer == offer && g.ui.progress.barrels_waiting() == 1 && dice == 1, "another barrel was opened");
 
     g.point({320, 400}), g.press(Key::kMouseLeft);
     CHECK(std::count(g.heard.begin(), g.heard.end(), Cue::kPop) == 1, "no pop");
@@ -911,44 +925,72 @@ void a_barrel_can_be_opened() {
     g.point({720, 400}), g.press(Key::kMouseLeft), g.run();
     CHECK(g.ui.progress.offer.empty() && g.ui.progress.items.size() == had + 1, "nothing was kept");
     const Item& kept = g.ui.progress.items.back();
-    CHECK(kept.look == offer[1].look && kept.weapon == offer[1].weapon && kept.wear == offer[1].wear && kept.day == g.match.menu().today, "the wrong one was kept");
+    CHECK(kept.look == offer[1].look && kept.weapon == offer[1].weapon && kept.wear == offer[1].wear && kept.day == g.match.menu().today && kept.from == "market", "the wrong one was kept");
     g.press(Key::kReturn), g.run();               // Wear it.
     CHECK(g.ui.screen() == Screen::kLoadout, "the Loadout shows it");
-    if (kept.weapon.empty()) CHECK(g.ui.profile.gloves == find_glove(kept.look), "it is not worn");
-    else CHECK(g.ui.profile.finish[find_weapon(kept.weapon.c_str())] == find_finish(kept.look), "it is not worn");
+    CHECK(g.ui.profile.finish[find_weapon("mallet")] == find_finish("mallet", "abalone"), "it is not worn");
     CHECK(!take_off_unowned(g.ui.profile, g.ui.progress, hunter_kinds), "it is not theirs");
     g.press(Key::kEscape), g.run();
     CHECK(g.ui.screen() == Screen::kMatch && g.ui.wants_pointer(), "and back to the match");
 }
 
-// Nobody knows who it is before the barrel is open, and then they are the player's.
-void a_new_hunter_is_a_surprise() {
+// What is in each can be seen before one is picked, and one from hiding can be only the mixed kind.
+void barrels_can_be_looked_into() {
     Game g;
     g.ui.progress.everything = false;
     g.ui.settings.read_aloud = true;
-    int dice = 0;
-    g.ui.chance = [&] { return uint64_t(++dice); };
+    g.open("barrel-pick");
+    const auto said = [&](const std::string& words) { return std::any_of(g.said.begin(), g.said.end(), [&](const SpokenLine& l) { return l.text.find(words) != std::string::npos; }); };
+    g.run();
+    for (const BarrelKind& kind : barrel_kinds()) {
+        g.click(kind.name), g.run();
+        CHECK(g.ui.progress.offer.empty() && g.shown("Open " + kind.name) && said(kind.name), "%s cannot be looked into", kind.name.c_str());
+    }
+    g.ui.progress.barrels = {{std::string(kFromHiding), 1}};
+    g.click("Dead Calm"), g.run();
+    CHECK(!g.shown("Open Dead Calm"), "one from hiding was offered as Dead Calm");
+    g.ui.progress.barrels = {{std::string(kFromPosters), 1}};
+    g.click("Bounty"), g.run();
+    CHECK(!g.shown("Open Bounty"), "one from a poster was offered as Bounty");
+}
+
+// A Hunter can be in one, and comes only to those who pick them.
+void a_hunter_can_be_in_a_barrel() {
+    Game g;
+    g.ui.progress.everything = false;
+    g.ui.settings.read_aloud = true;
     g.open("rewards");
     Progress& p = g.ui.progress;
-    p.strangers = 1, p.barrels = 1;
-    g.run(), g.said.clear(), g.asked.clear();
-    g.press(Key::kReturn), g.run();
-    CHECK(g.ui.screen() == Screen::kBarrel && !p.stranger.empty() && p.strangers == 1 && p.offer.empty() && dice == 1 && g.was_asked(Request::What::kProgressChanged), "no barrel with a Hunter in it");
-    const std::string who = p.stranger;
-    const std::string name = std::find_if(hunter_kinds.begin(), hunter_kinds.end(), [&](const HunterKind& h) { return h.id == who; })->name;
+    p.hunters.clear(), p.barrels = {{kAnyBarrel, 1}}, p.surprises = {"mp5"};
+    p.offer = {{"mp5", "ruby", 0.1f, 1, 0, "deep"}, {std::string(kHunterFound), "lookout", 0, 0, 0, "deep"}, {"karambit", "ripple-steel", 0.2f, 1, 0, "deep"}};
+    g.run(), g.said.clear();
     const auto said = [&](const std::string& words) { return std::any_of(g.said.begin(), g.said.end(), [&](const SpokenLine& l) { return l.text.find(words) != std::string::npos; }); };
-    CHECK(!said(name) && !p.met(who), "it was given away");
-    g.press(Key::kEscape), g.run();
-    CHECK(g.ui.screen() == Screen::kRewards && p.stranger == who && p.strangers == 1, "leaving loses nothing");
-    g.press(Key::kReturn), g.run(), g.said.clear();
-    CHECK(p.stranger == who && dice == 1, "somebody else is in it now");
-    g.press(Key::kReturn), g.run();               // Pop it.
-    CHECK(p.met(who) && p.strangers == 0 && said(name) && std::count(g.heard.begin(), g.heard.end(), Cue::kPop) == 1 && hunter_kinds[size_t(g.ui.on_show().hunter)].id == who, "'%s' did not come out", who.c_str());
-    g.press(Key::kReturn), g.run();               // Play as them. The next barrel is there at once.
-    CHECK(g.ui.profile.hunter == who && g.ui.screen() == Screen::kBarrel && p.offer.size() == 3 && p.barrels == 0, "the next one did not open");
+    g.press(Key::kReturn), g.run();
+    CHECK(g.ui.screen() == Screen::kBarrel && !said("Lookout") && !p.met("lookout"), "it was given away");
+    g.press(Key::kSpace), g.run(2);
+    CHECK(said("Hunter, The Lookout") && !p.met("lookout"), "nobody says who it is");
+    g.point({720, 400}), g.press(Key::kMouseLeft), g.run();
+    CHECK(p.met("lookout") && p.hunter_days.contains("lookout") && p.offer.empty() && hunter_kinds[size_t(g.ui.on_show().hunter)].id == "lookout", "they did not come out");
+    g.press(Key::kReturn), g.run();               // Play as them. What waits comes at once: the skin of a weapon level first.
+    CHECK(g.ui.profile.hunter == "lookout" && g.ui.screen() == Screen::kBarrel && p.offer.size() == 1 && p.offer[0].weapon == "mp5" && p.surprises.empty(), "the next one did not open");
     CHECK(!take_off_unowned(g.ui.profile, p, hunter_kinds), "they are not the player's");
+    const size_t had = p.items.size();
+    g.press(Key::kReturn), g.run();               // Pop it. There is nothing to choose.
+    CHECK(p.offer.empty() && p.items.size() == had + 1 && p.items.back().weapon == "mp5", "it was not kept");
+    g.click("Next"), g.run();
+    CHECK(g.ui.screen() == Screen::kBarrel && p.barrels_waiting() == 1 && g.shown("Pick a barrel"), "the barrel does not follow");
     g.press(Key::kEscape), g.run();
     CHECK(g.ui.screen() == Screen::kRewards, "back to the levels");
+}
+
+// The last one that was missing brings the barrel's badge.
+void a_finished_barrel_brings_its_badge() {
+    Game g;
+    g.ui.progress.everything = false;
+    g.open("barrel-complete");
+    CHECK(g.ui.progress.finished.contains("gold") && g.ui.progress.has(barrel_badge(find_barrel("gold"))) && g.shown("Fool’s Gold is complete") && shows(g.ui.painter().shapes(), kBarrelBadges), "no badge");
+    g.ui.show_rewards(RewardsPage::kWall), g.run();
+    CHECK(shows(g.ui.painter().shapes(), kBarrelBadges), "it is not with the other badges");
 }
 
 // The level has its own card on the main screen, which leads to the rewards.
@@ -1098,13 +1140,14 @@ void barrels_come_from_our_servers() {
     Game g;
     g.open("main-account");
     AccountState& a = g.match.menu().account;
-    g.ui.progress.everything = false, g.ui.progress.barrels = 1, g.ui.progress.strangers = 0, g.ui.progress.offer.clear();
-    g.ui.show(Screen::kBarrel), g.run(kFrame);
+    g.ui.progress.everything = false, g.ui.progress.barrels = {{kAnyBarrel, 1}}, g.ui.progress.surprises.clear(), g.ui.progress.offer.clear();
+    g.ui.show(Screen::kBarrel), g.run();
+    g.click("Open " + barrel_kinds()[0].name);
     a.ordering = true;
     g.run();
     std::vector<std::string> orders = orders_of(g);
-    CHECK(orders.size() == 1 && orders[0].starts_with("open ") && g.ui.progress.offer.empty() && g.ui.progress.barrels == 1, "the game opened it itself");
-    g.ui.progress.barrels = 0, g.ui.progress.offer = {{"ak-47", "plaza-tile", 0.1f}, {"mallet", "sundown-fade", 0.4f}, {"ak-47", "ruby", 0.1f}};
+    CHECK(orders.size() == 1 && orders[0].starts_with("open deep ") && std::count(orders[0].begin(), orders[0].end(), ' ') == 4 && g.ui.progress.offer.empty() && g.ui.progress.barrels_waiting() == 1, "the game opened it itself");
+    g.ui.progress.barrels.clear(), g.ui.progress.offer = {{"m4a1-s", "glacier", 0.1f, 0, 0, "deep"}, {"mallet", "high-striker", 0.4f, 0, 0, "deep"}, {"karambit", "ripple-steel", 0.1f, 0, 0, "deep"}};
     a.ordering = false;
     g.run(), g.press(Key::kSpace), g.run(2);
     g.press(Key::kReturn);
@@ -1113,18 +1156,15 @@ void barrels_come_from_our_servers() {
     CHECK(!g.was_asked(Request::What::kProgressChanged), "this Mac keeps it too");
     CHECK(orders.size() == 2 && orders[1].starts_with("keep "), "%zu orders", orders.size());
 
-    // Everybody has been met. Then there are skins in it, which takes a second order.
-    Game all;
-    all.open("main-account");
-    all.ui.progress.strangers = 1, all.ui.progress.stranger.clear(), all.ui.progress.offer.clear(), all.ui.progress.barrels = 0;
-    all.ui.show(Screen::kBarrel), all.run(kFrame);
-    all.ui.progress.strangers = 0, all.ui.progress.barrels = 1;
-    all.run(0.2f);
-    orders = orders_of(all);
-    CHECK(orders.size() == 2 && orders[0] == "stranger" && orders[1].starts_with("open "), "%zu orders", orders.size());
-    // And no answer leads back, with the barrel still there.
-    all.run(1);
-    CHECK(all.ui.screen() == Screen::kMain && all.ui.progress.barrels == 1, "it waits for ever");
+    // No answer leads back, with the barrel still there. So it is with the skin of a weapon level.
+    Game late;
+    late.open("main-account");
+    late.ui.progress.barrels = {{kAnyBarrel, 1}}, late.ui.progress.surprises = {"mp5"}, late.ui.progress.offer.clear();
+    late.ui.show(Screen::kBarrel), late.run(kFrame);
+    orders = orders_of(late);
+    CHECK(orders.size() == 1 && orders[0] == "surprise", "%zu orders", orders.size());
+    late.run(1);
+    CHECK(late.ui.screen() == Screen::kMain && late.ui.progress.barrels_waiting() == 1 && late.ui.progress.surprises.size() == 1, "it waits for ever");
 }
 
 void the_server_counts_first() {
@@ -1176,7 +1216,7 @@ void levels_can_be_looked_through() {
     Game g;
     g.ui.settings.read_aloud = true;
     g.open("rewards");
-    g.ui.progress.barrels = 0;
+    g.ui.progress.barrels.clear();
     g.run();
     g.said.clear();
     g.press(Key::kDown), g.run();
@@ -1306,7 +1346,7 @@ void the_top_brings_the_badge_of_the_year() {
     Game g;
     g.open("rewards");
     Progress& p = g.ui.progress;
-    p.level = kTopLevel, p.xp = 500, p.barrels = 1, p.years.clear();
+    p.level = kTopLevel, p.xp = 500, p.barrels = {{kAnyBarrel, 1}}, p.years.clear();
     const std::vector<Item> items = p.items;
     g.run();
     g.press(Key::kReturn), g.run();
@@ -1970,13 +2010,12 @@ void menus_are_read_aloud() {
     g.press(Key::kReturn);
     g.run(1);
     CHECK(g.said.size() == 3 && g.said[0].at_once && g.said[0].text == "Loadout. MP5" && !g.said[1].at_once && !g.said[2].at_once, "a screen, where it starts, and its keys");
-    CHECK(g.said[1].text.starts_with("Plain, chosen, 1 of 8") && g.said[2].text.starts_with("1, 2, 3, 4 and 5: What you carry"), "'%s'", words(g).c_str());
-    const std::vector<OwnedSkin> skins = skins_for(g.ui.progress, find_weapon("mp5"));
-    const char* made = finish_table()[size_t(skins[1].look)].name;
-    CHECK(after(Key::kRight).starts_with(std::string(made) + ", 2 of 8. "), "a skin made for it");
-    says(after(Key::kReturn), "chosen, 2 of 8");
-    CHECK(after(Key::k2).starts_with("Desert Eagle | Plain, chosen, 1 of 7"), "another slot, and what it has on");
-    CHECK(after(Key::k1).starts_with(std::string("MP5 | ") + made + ", chosen, 2 of 8. "), "back at the first");
+    CHECK(g.said[1].text.starts_with("Plain, chosen, 1 of 5") && g.said[2].text.starts_with("1, 2, 3, 4 and 5: What you carry"), "'%s'", words(g).c_str());
+    const auto made = std::find_if(finish_table().begin(), finish_table().end(), [](const Finish& f) { return f.weapon == std::string_view("mp5"); });
+    CHECK(made != finish_table().end() && after(Key::kRight).starts_with(std::string(made->name) + ", 2 of 5. "), "a skin made for it");
+    says(after(Key::kReturn), "chosen, 2 of 5");
+    CHECK(after(Key::k2).starts_with("Desert Eagle | Plain, chosen, 1 of 4"), "another slot, and what it has on");
+    CHECK(after(Key::k1).starts_with(std::string("MP5 | ") + made->name + ", chosen, 2 of 5. "), "back at the first");
     CHECK(after(Key::kE).starts_with("Rifles | AK-47, 1 of 3. Rifle. "), "the next category");
     says(after(Key::kUp), "Shotguns, 3 of 7");
     CHECK(after(Key::kQ).starts_with("SMGs | MP5, chosen, 1 of 1. SMG. "), "and the one before");
@@ -2424,7 +2463,7 @@ void things_can_be_put_on() {
     CHECK(large.find("MP5, Nautilus") != std::string::npos && large.find("Epic") != std::string::npos, "it opens large: '%s'", large.c_str());
     CHECK(g.ui.profile.finish[mp5] == -1 && !changed(), "looking changes nothing");
     g.press(Key::kReturn);
-    CHECK(g.ui.profile.finish[mp5] == find_finish("nautilus") && g.ui.profile.loadout.weapon[0] == mp5 && near(g.ui.profile.wear[mp5], 0.2874f, 1e-4f) && changed(), "it is in their hands, with its wear");
+    CHECK(g.ui.profile.finish[mp5] == find_finish("mp5", "nautilus") && g.ui.profile.loadout.weapon[0] == mp5 && near(g.ui.profile.wear[mp5], 0.2874f, 1e-4f) && changed(), "it is in their hands, with its wear");
     g.press(Key::kReturn);
     CHECK(!changed(), "once");
     CHECK(after(Key::kEscape).find("in use") != std::string::npos && g.ui.screen() == Screen::kInventory, "back at its tile");
@@ -2516,7 +2555,9 @@ int main() {
     problems_are_shown_once();
     a_hunter_can_be_chosen();
     only_met_hunters_can_be_chosen();
-    a_new_hunter_is_a_surprise();
+    barrels_can_be_looked_into();
+    a_hunter_can_be_in_a_barrel();
+    a_finished_barrel_brings_its_badge();
     only_earned_skins_can_be_worn();
     a_barrel_can_be_opened();
     somebody_new_chooses_a_name();

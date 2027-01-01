@@ -55,12 +55,12 @@ tends to come late, and whoever has one early was lucky.
 
 | Hunter | Rarity |
 | :--- | :--- |
-| Strongman | Common |
-| Lookout | Uncommon |
-| Detective | Rare |
+| Strongman | Uncommon |
+| Lookout | Rare |
+| Detective | Epic |
 | Gatecrasher | Legendary |
 
-The rarity is in `content/characters/hunters.json`. A Hunter without one is there for everybody from the start. When a new
+The rarity is in `content/characters/hunters.json`, with the barrel they will be found in. A Hunter without them is there for everybody from the start. When a new
 one comes, `kLastStranger` in `game/progress/progress.h` has to grow by five levels.
 
 The day on which somebody came is saved with them, for the inventory. Those who came before 2027 have none and are listed last.
@@ -88,32 +88,51 @@ is still hiding. A match with nobody but computer players counts as well. A new 
 
 ## Barrels
 
-**Each skin is for one weapon.** Which one, and how rare it is, stands in `kSkins` in `game/progress/skins.cpp`, and everything
-else asks `fits()` there: barrels, the Loadout, what was saved, and the pictures.
+**Each skin is for one weapon**, so a skin is the pair of a weapon and a look: two weapons may have a look of the same name, and
+each is a skin of its own. All of them stand in one list, [`content/rewards/skins.json`](../../content/rewards/skins.json), with
+name, rarity, barrel and text. It is built into the game, and everything asks it: barrels, the Loadout, what was saved, the
+pictures and the Items page. `game/progress/skins` reads it.
 
-| | Common, 55% | Fine, 30% | Rare, 12% | Legendary, 3% |
-| :--- | :--- | :--- | :--- | :--- |
-| MP5 | Plaza Tile, Halftone Dusk | Ruby | Nautilus | |
-| M4A1-S | Shard | Clockmaker, Sundown Fade | Sea Opal, Amethyst | |
-| AK-47 | | Emerald | Scarab | Kraken's Toll |
-| Radian Model 1 | High Country | Thunderhead | Glacier | |
-| Remington 870 | Lumberjack | Forager | | Lantern Dragon |
-| Desert Eagle | Harbor Copper | Sapphire, Bonehead | | |
-| Glock-18 | Lemon Grove | Gelato | Pomegranate | |
-| Karambit | Quench Blue, Ripple Steel | | Forge Glow | |
-| Mallet | High Striker | Marquetry | Abalone | |
-| Gloves | | | | Every pair |
+| | Common, 55% | Uncommon, 27% | Rare, 12% | Epic, 5% | Legendary, 1% |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| MP5 | Plaza Tile, Halftone Dusk | | Ruby | Nautilus | |
+| M4A1-S | Shard | Clockmaker, Sundown Fade, Alley Tag | | Sea Opal | Amethyst |
+| AK-47 | | Emerald | Night Watch | Scarab | Kraken’s Toll |
+| Radian Model 1 | High Country | Thunderhead | Glacier | | |
+| Remington 870 | Lumberjack | Forager | | Maestro | Lantern Dragon |
+| Desert Eagle | Harbor Copper | Sapphire | Bonehead | | |
+| Glock-18 | Lemon Grove | Gelato | | Pomegranate | |
+| Karambit | Quench Blue | Ripple Steel | Forge Glow | | |
+| Mallet | High Striker, Marquetry | | Abalone | | |
+| Gloves | | | | Quench Blue, Shard | Kraken’s Reach, Sapphire, Scarab, Maestro |
 
-A barrel offers three skins and the player keeps one. One is for a weapon they carry, one is Fine or better, and none is
+`barrel` says which series a skin belongs to: `deep`, `market`, `night` or `gold`. These are ids and never change. What players
+read may. **A skin with an empty `barrel` can no longer be won, and whoever has it keeps it.**
+
+A barrel offers three skins and the player keeps one. One is for a weapon they carry, one is Uncommon or better, and none is
 one that they already have in as good a condition. How rare each will be is rolled first, then which one. So a player who has
 all the usual skins of what they carry gets one for another weapon, and not a rarer one.
 
-A new skin is a line in `kSkins`, one in `kFinishes` in `game/ui/catalogue.cpp`, and its look in `art/weapons/page/data.js`.
-Every weapon needs at least three of its own, because weapon level 10 brings a barrel with three skins for that weapon. The test
-`progress` checks this.
+### A new skin
 
-Until January 2027 any skin could be on any weapon. When such a skin is read from what was saved, it moves to its own weapon
-in the condition it has. If the player already has as good a one there, they get a barrel for it.
+1. Its look: `FINISHES` in `art/weapons/page/data.js`, then `python export.py` for `looks.json`.
+2. Its line in `content/rewards/skins.json`, and its weapon and id at the end of `game/tests/released_skins.txt`.
+3. `python game_pictures.py look-<weapon>--<look>` in `art/weapons`. Each barrel has a sheet of pictures of its own, so the others
+   stay as they are.
+4. The Items page: `python art/items/assemble.py <build folder> --stills`. The owner approves the look there.
+
+Another rarity or barrel is one word in the list, and no code. A new barrel is a new id in the list, a sheet of pictures, and its name
+and its own picture.
+
+**An id is never changed, taken away or used again for something else**, because players own things by it. The `progress` test
+compares the list with `released_skins.txt`, and finds a skin without a look, a rarity nobody knows, and a weapon with fewer than
+three skins. Every weapon needs three, because weapon level 10 brings three of them to choose from.
+
+### What was saved before
+
+Until January 2027 any skin could be on any weapon. When a file from then is read (`format` below 2), such a skin moves to its own
+weapon in the condition it has. If the player already has as good a one there, they get a barrel for it. A skin this version
+does not know, because a later one wrote it, is not shown but stays in the file.
 
 After 19 barrels without a Legendary skin the next one has one. The condition is rolled as well: Factory New 10%,
 Minimal Wear 25%, Field-Tested 45%, Battle-Scarred 20%, and an exact wear within it.
@@ -150,11 +169,11 @@ doubled week. Those of pistols and melee weapons count three times, because they
 | Level | A weapon brings | Hiding brings |
 | ---: | :--- | :--- |
 | 5 | | Gold coins out of your decoys |
-| 10 | A barrel with three skins for it | Alley Tag for one of the weapons carried |
-| 15 | Maestro, Factory New | Gold dust for a new disguise |
-| 20 | Night Watch, Factory New | Alley Tag for every weapon |
+| 10 | A barrel with three skins for it | A barrel |
+| 15 | The same | Gold dust for a new disguise |
+| 20 | The same | A barrel |
 
-These three finishes are in no barrel and fit every weapon, so they show what somebody has done with it.
+How rare they are is rolled as in every barrel, so no skin belongs to a level.
 
 A Hunter hears of a new weapon level at once, on a small sign below the clock. The server only tells what a round paid when it
 is over, so that nobody can learn from it who is still hiding. Until then the player's own game counts the catches it has

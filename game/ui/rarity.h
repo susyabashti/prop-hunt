@@ -16,7 +16,8 @@ enum class NameColour : uint8_t {
     kCount
 };
 NameColour colour_of(Rarity r);               // kPlain for kCount.
-NameColour colour_of_look(std::string_view id);  // Of a finish or a pair of gloves. Empty is the plain weapon, or a Hunter's own pair.
+NameColour colour_of_skin(int finish);        // Places in finish_table() and glove_table(). kPlain below 0.
+NameColour colour_of_gloves(int pair);
 NameColour colour_of_hunter(const HunterKind& hunter);
 const char* rarity_name(NameColour c);        // "Rare". Empty for kPlain.
 

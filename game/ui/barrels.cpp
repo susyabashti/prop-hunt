@@ -53,16 +53,22 @@ void Interface::take_surprise() {
     order("surprise");
 }
 
+std::vector<std::string> Interface::carried() const {
+    std::vector<std::string> weapons;
+    for (const int weapon : profile.loadout.weapon) weapons.push_back(weapon_table()[size_t(weapon)].id);
+    return weapons;
+}
+
 void Interface::take_barrel(int barrel) {
-    std::vector<std::string> carried;
+    const std::vector<std::string> weapons = carried();
     std::string words = "open " + kind_at(barrel).id;
-    for (int s = 0; s < kWeaponSlots; ++s) carried.push_back(weapon_table()[profile.loadout.weapon[s]].id), words += " " + carried.back();
+    for (const std::string& weapon : weapons) words += " " + weapon;
     box_ = {.barrel = barrel};
     age_ = 0;
     ui_.forget_focus();
     ui_.cue(Cue::kPress);
     if (menu_.account.ours()) return box_.asked = 0, order(words);
-    progress.open_barrel(kind_at(barrel).id, carried, chance ? chance() : 1);
+    progress.open_barrel(kind_at(barrel).id, weapons, chance ? chance() : 1);
     order(words);
     make_ready();
     speak(words_for_barrel(), true);
@@ -71,7 +77,7 @@ void Interface::take_barrel(int barrel) {
 // A Hunter in it is brought out from behind the stage while the barrel is still closed.
 void Interface::make_ready() {
     for (const Item& i : progress.offer)
-        if (i.weapon == kHunterFound) box_.comes = hunter_with(i.look), picker_ = {.hunter = max(box_.comes, 0)};
+        if (i.weapon == kHunterFound) box_.comes = hunter_with(i.look), picker_ = {.hunter = std::max(box_.comes, 0)};
 }
 
 int Interface::hunter_with(std::string_view id) const {
@@ -90,7 +96,7 @@ std::string Interface::title_of(const Item& item) const {
 void Interface::item_picture(const Item& item, Rect room) {
     if (item.weapon == kHunterFound) return hunter_face(hunter_with(item.look), around(room.centre(), min(room.w, room.h * 1.15f), min(room.h, room.w / 1.15f)), room.h * 0.14f);
     const int weapon = item.weapon.empty() ? -1 : find_weapon(item.weapon.c_str());
-    const Cutout look = item.weapon.empty() ? Cutout(glove_picture(find_glove(item.look), profile.hunter)) : weapon < 0 ? Cutout() : weapon_look(weapon, find_finish(item.look));
+    const Cutout look = item.weapon.empty() ? Cutout(glove_picture(find_glove(item.look), profile.hunter)) : weapon < 0 ? Cutout() : weapon_look(weapon, find_finish(item.weapon, item.look));
     if (look.picture != kNoPicture) ui_.paint.picture(look.picture, fit(look, room), 1, 0, look.part);
 }
 
@@ -104,10 +110,11 @@ std::string Interface::words_about_found(int barrel) const {
 // All that can be in it, the usual things first.
 std::vector<Item> Interface::inside(int barrel) const {
     std::vector<Item> all;
-    for (const SkinKind& s : skin_kinds()) {
+    const std::vector<std::string> weapons = carried();
+    for (const Prize& s : prizes()) {
         bool in = s.barrel == kind_at(barrel).id;
         if (kind_at(barrel).mixed && find_barrel(s.barrel) >= 0 && kind_at(find_barrel(s.barrel)).open)
-            for (int slot = 0; slot < kWeaponSlots; ++slot) in = in || s.weapon == weapon_table()[profile.loadout.weapon[slot]].id;
+            in = std::find(weapons.begin(), weapons.end(), s.weapon) != weapons.end();
         if (in) all.push_back({.weapon = std::string(s.weapon), .look = std::string(s.look)});
     }
     std::stable_sort(all.begin(), all.end(), [](const Item& a, const Item& b) { return rarity_of(a.weapon, a.look) < rarity_of(b.weapon, b.look); });
@@ -209,15 +216,18 @@ void Interface::show_inside(int barrel) {
         return;
     }
     TextStyle t = body(17, kPaper);
-    const auto chance_words = [](Rarity r) {
+    const auto chances = progress.chances(kind.id, carried());
+    const auto chance_words = [&](Rarity r) {
         char number[16];
-        std::snprintf(number, sizeof number, "%g%%", double(std::round(chance_of(r) * 10000) / 100));
+        const double c = 100 * double(chances[size_t(r)]);
+        std::snprintf(number, sizeof number, c < 0.95 ? "%.1f%%" : "%.0f%%", c);
         return std::string(rarity_name(r)) + " " + number;
     };
-    const auto width = [&] { float all_of_them = 0; for (int r = 0; r < int(Rarity::kCount); ++r) all_of_them += p.measure(chance_words(Rarity(r)), t) + 20 + 22; return all_of_them - 22; };
+    const auto width = [&] { float all_of_them = 0; for (int r = 0; r < int(Rarity::kCount); ++r) if (chances[size_t(r)] > 0) all_of_them += p.measure(chance_words(Rarity(r)), t) + 20 + 22; return all_of_them - 22; };
     while (width() > room.w && t.size > 11) t.size -= 0.5f;
     float at = room.x;
     for (int r = 0; r < int(Rarity::kCount); ++r) {
+        if (chances[size_t(r)] <= 0) continue;
         const float middle = y + p.line_height(t) * 0.5f;
         p.fill(around({at + 6, middle}, 12, 12), on_scene(ph::colour_of(Rarity(r))), 6);
         at = p.text(chance_words(Rarity(r)), at + 20, y, t.in(on_scene(ph::colour_of(Rarity(r))))) + at + 42;
@@ -295,7 +305,7 @@ std::string Interface::words_about(const Item& item) const {
 std::string Interface::words_for_barrel() const {
     if (box_.asked >= 0) return "One moment";
     if (box_.kept) return "";
-    if (progress.offer.size() == 1) return "A skin for your " + weapon_name(progress.offer[0].weapon) + " is in it. Pop it";
+    if (progress.offer.size() == 1) return "A skin for your " + item_name(progress.offer[0]) + " is in it. Pop it";
     if (!progress.offer.empty()) return "Three smaller barrels are in it. Pop them, and keep one";
     return "Pick a barrel. " + count_of(progress.barrels_waiting(), "barrel waits", "barrels wait");
 }
@@ -309,7 +319,7 @@ void Interface::put_on(int weapon, int look, float wear) {
 // Puts it on, and shows it where everything else is that the player has on.
 void Interface::wear(const Item& item) {
     const int weapon = item.weapon.empty() ? -1 : find_weapon(item.weapon.c_str());
-    put_on(weapon, item.weapon.empty() ? find_glove(item.look) : find_finish(item.look), item.wear);
+    put_on(weapon, item.weapon.empty() ? find_glove(item.look) : find_finish(item.weapon, item.look), item.wear);
     const int slot = weapon < 0 ? kGloveSlot : slot_;
     const std::vector<Screen> trail = trail_;
     show_loadout({.slot = slot});
@@ -374,7 +384,7 @@ void Interface::offered() {
 
     bool open = true;
     for (int i = 0; i < count; ++i) open = open && box_.age[size_t(i)] >= kPopping;
-    const std::string title = open ? "Keep one" : count > 1 ? "Pop them" : "A skin for your " + weapon_name(progress.offer[0].weapon);
+    const std::string title = open ? "Keep one" : count > 1 ? "Pop them" : "A skin for your " + item_name(progress.offer[0]);
     p.text(title, 720, 60, ui_.fitted(title, 1100, outlined(62, kPaper)).at(Align::kCentre));
     const Cutout closed = barrel_look(box_.barrel);
 
@@ -443,10 +453,10 @@ void Interface::barrel_done(float2 middle) {
     const float t = ui_.calm ? 1 : saturate((box_.kept_age - 0.5f) / 0.45f);
     if (t <= 0) return;
     p.push_opacity(min(t * 2, 1.f));
-    badge_picture(earned_badge(barrel_badge(box_.barrel)), around(middle, 220, 220).grown(ui_.calm ? 0 : 30 * (1 - spring_out(t))));
+    badge_picture(earned_badge(barrel_badge(box_.barrel)), around(middle, 200, 200).grown(ui_.calm ? 0 : 30 * (1 - spring_out(t))));
     const std::string name = kind_at(box_.barrel).name + " is complete";
-    p.text(name, middle.x, middle.y + 122, ui_.fitted(name, 260, display(22, kPaper)).at(Align::kCentre));
-    p.text("Its badge is yours", middle.x, middle.y + 154, body(17, kSun).at(Align::kCentre));
+    p.text(name, middle.x, middle.y + 104, ui_.fitted(name, 300, Ui::title(23)).at(Align::kCentre));
+    p.text("Its badge is yours", middle.x, middle.y + 136, Ui::on_scene(18).at(Align::kCentre));
     p.pop();
 }
 
@@ -458,16 +468,16 @@ void Interface::kept_prize(const Item& item) {
     const int weapon = item.weapon.empty() ? -1 : find_weapon(item.weapon.c_str());
     if (weapon >= 0) {
         turn_weapon(kRoom);
-        live_weapon(weapon, find_finish(item.look), item.wear, kRoom, 560, 640, 560);
+        live_weapon(weapon, find_finish(item.weapon, item.look), item.wear, kRoom, 560, 640, 560);
     } else {
         showcase(glove_picture(find_glove(item.look), profile.hunter), {390, 100, 660, 440}, 560, 520);
     }
     const std::string name = title_of(item);
-    p.text(name, 720, 602, ui_.fitted(name, 1100, Ui::title(50, on_scene(colour_of(item)))).at(Align::kCentre));
+    p.text(name, 720, 602, ui_.fitted(name, box_.complete ? 800 : 1100, Ui::title(50, on_scene(colour_of(item)))).at(Align::kCentre));
     p.text(wear_text(item.wear), 720, 660, Ui::title(23).at(Align::kCentre));
     rarity_marks(rarity_of(item.weapon, item.look), 720, 702, Align::kCentre, true);
     about_barrel({720, 732}, Align::kCentre);
-    barrel_done({1270, 270});
+    barrel_done({1262, 640});
 
     const bool more = progress.waiting() > 0;
     const auto on = [this, more] { more ? next_box() : back(); };
@@ -496,7 +506,7 @@ void Interface::new_hunter() {
     p.text(h.name, kLeft, 330, ui_.fitted(h.name, kWide, Ui::title(58, on_scene(colour_of_hunter(h)))));
     rarity_marks(h.rarity, kLeft, 415, Align::kLeft, true);
     about_barrel({kLeft, 440}, Align::kLeft);
-    barrel_done({1100, 170});
+    barrel_done({1060, 150});
     const WidgetId id = Ui::id("play-as");
     ui_.focus_first(id);
     ui_.main_action(id);

@@ -6,8 +6,8 @@
 #include <cstdlib>
 #include <vector>
 
+#include "assets/built_in.h"
 #include "core/json.h"
-#include "rewards_lists.h"
 
 namespace ph {
 namespace {
@@ -27,7 +27,7 @@ struct Lists {
 Lists read() {
     Json list;
     std::string error;
-    if (!Json::parse(kBarrelsJson, list, error)) wrong(error);
+    if (!Json::parse(built_in::barrels(), list, error)) wrong(error);
     Lists out;
     float sum = 0;
     for (size_t r = 0; r < out.chances.size(); ++r) sum += out.chances[r] = list["rarities"][rarity_name(Rarity(r))].as_float(-1000);

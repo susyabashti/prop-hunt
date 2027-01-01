@@ -1,6 +1,7 @@
 // Opening a barrel: what may be in it, and how likely that is. The lists are in content/rewards, see barrels.h and skins.h.
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 
 #include "progress/barrels.h"
 #include "progress/progress.h"
@@ -26,24 +27,18 @@ struct Chance {
     int below(size_t n) { return int(next() * float(n)); }
 };
 
-using Pool = std::vector<const SkinKind*>;
+using Pool = std::vector<Prize>;
 
-// What is in one barrel, or what there is for one weapon in all of them.
-Pool inside(std::string_view barrel) {
-    Pool all;
-    for (const SkinKind& s : skin_kinds())
-        if (s.barrel == barrel) all.push_back(&s);
-    return all;
-}
+// What there is for one weapon, in all barrels.
 Pool made_for(std::string_view weapon) {
     Pool all;
-    for (const SkinKind& s : skin_kinds())
-        if (const int b = find_barrel(s.barrel); s.weapon == weapon && b >= 0 && barrel_kinds()[size_t(b)].open) all.push_back(&s);
+    for (const Prize& s : prizes())
+        if (const int b = find_barrel(s.barrel); s.weapon == weapon && b >= 0 && barrel_kinds()[size_t(b)].open) all.push_back(s);
     return all;
 }
 
 // The best condition in which the player has it. Above 1 when they do not.
-float best_of(const Progress& p, const SkinKind& s) {
+float best_of(const Progress& p, const Prize& s) {
     float best = 2;
     for (const Item& i : p.items)
         if (i.weapon == s.weapon && i.look == s.look) best = std::min(best, i.wear);
@@ -70,35 +65,68 @@ Rarity roll_rarity(Chance& chance) {
     return Rarity(tier);
 }
 
-// Takes one out of `pool` and adds it to `offer`. How rare it will be is settled first, by chance or by `promised`. If nothing
-// in there is that rare, it is the next one down, and above the lowest there is nothing to go down to, so the next one up.
+using PerRarity = std::array<int, size_t(Rarity::kCount)>;
+PerRarity how_many(const Pool& pool) {
+    PerRarity n{};
+    for (const Prize& s : pool) ++n[size_t(s.rarity)];
+    return n;
+}
+// If nothing in there is that rare, it is the next one down, and when there is nothing lower either, the next one up.
+int nearest(const PerRarity& there, Rarity rolled) {
+    for (int r = int(rolled); r >= 0; --r)
+        if (there[size_t(r)]) return r;
+    for (int r = int(rolled) + 1; r < int(Rarity::kCount); ++r)
+        if (there[size_t(r)]) return r;
+    return -1;
+}
+// Adds how likely each rarity is when `more` things are taken out one after the other. What is out cannot come again.
+void add_chances(PerRarity there, int more, float likely, std::array<float, size_t(Rarity::kCount)>& all) {
+    for (int r = 0; more > 0 && r < int(Rarity::kCount); ++r)
+        if (const int found = nearest(there, Rarity(r)); found >= 0) {
+            const float this_way = likely * chance_of(Rarity(r));
+            all[size_t(found)] += this_way;
+            PerRarity left = there;
+            --left[size_t(found)];
+            add_chances(left, more - 1, this_way, all);
+        }
+}
+
+void leave_out_met(const Progress& p, Pool& pool) {    // Nobody is met twice.
+    std::erase_if(pool, [&](const Prize& s) { return s.weapon == kHunterFound && p.met(s.look); });
+}
+
+// Takes one out of `pool` and adds it to `offer`. How rare it will be is settled first, by chance or by `promised`.
 void add_one(Progress& p, Chance& chance, Pool pool, bool promised) {
-    std::erase_if(pool, [&](const SkinKind* s) {
-        if (s->rarity >= Rarity::kCount || (s->weapon == kHunterFound && p.met(s->look))) return true;  // Nobody is met twice.
-        return std::any_of(p.offer.begin(), p.offer.end(), [&](const Item& o) { return o.weapon == s->weapon && o.look == s->look; });
+    leave_out_met(p, pool);
+    std::erase_if(pool, [&](const Prize& s) {
+        return std::any_of(p.offer.begin(), p.offer.end(), [&](const Item& o) { return o.weapon == s.weapon && o.look == s.look; });
     });
     if (pool.empty()) return;
-    const Rarity rolled = promised ? Rarity::kLegendary : roll_rarity(chance);
-    const auto holds = [&](int r) { return std::any_of(pool.begin(), pool.end(), [&](const SkinKind* s) { return int(s->rarity) == r; }); };
-    int rarity = int(rolled);
-    while (rarity >= 0 && !holds(rarity)) --rarity;
-    if (rarity < 0)
-        for (rarity = int(rolled) + 1; !holds(rarity);) ++rarity;
-    std::erase_if(pool, [&](const SkinKind* s) { return int(s->rarity) != rarity; });
+    const int rarity = nearest(how_many(pool), promised ? Rarity::kLegendary : roll_rarity(chance));
+    std::erase_if(pool, [&](const Prize& s) { return int(s.rarity) != rarity; });
     // What they lack, then what they could have in a better condition, and then the rest.
     for (const float least : {1.5f, kFactoryNew})
-        if (Pool better = pool; std::erase_if(better, [&](const SkinKind* s) { return best_of(p, *s) < least; }) < pool.size()) {
+        if (Pool better = pool; std::erase_if(better, [&](const Prize& s) { return best_of(p, s) < least; }) < pool.size()) {
             pool = std::move(better);
             break;
         }
-    const SkinKind& s = *pool[size_t(chance.below(pool.size()))];
+    const Prize s = pool[size_t(chance.below(pool.size()))];
     Item item{.weapon = std::string(s.weapon), .look = std::string(s.look)};
     if (s.weapon != kHunterFound) item.wear = roll_wear(chance, best_of(p, s)), item.pattern = chance.below(1000);
     p.offer.push_back(std::move(item));
 }
 
 bool legendary(const Pool& pool, const Progress& p) {
-    return std::any_of(pool.begin(), pool.end(), [&](const SkinKind* s) { return s->rarity == Rarity::kLegendary && !(s->weapon == kHunterFound && p.met(s->look)); });
+    return std::any_of(pool.begin(), pool.end(), [&](const Prize& s) { return s.rarity == Rarity::kLegendary && !(s.weapon == kHunterFound && p.met(s.look)); });
+}
+
+// What each of the things on offer is taken from.
+std::vector<Pool> pools_of(const BarrelKind& kind, const std::vector<std::string>& carried) {
+    std::vector<Pool> pools;
+    if (kind.mixed)
+        for (const std::string& weapon : carried) pools.push_back(made_for(weapon));
+    else pools.assign(kOnOffer, skins_in(kind.id));
+    return pools;
 }
 
 int count(const Progress& p, std::string_view kind) {
@@ -122,13 +150,24 @@ bool Progress::can_open(std::string_view barrel) const {
     return kind >= 0 && !paid_with(*this, barrel_kinds()[size_t(kind)]).empty();
 }
 
+std::array<float, size_t(Rarity::kCount)> Progress::chances(std::string_view barrel, const std::vector<std::string>& carried) const {
+    std::array<float, size_t(Rarity::kCount)> all{};
+    const int kind = find_barrel(barrel);
+    if (kind < 0) return all;
+    std::vector<Pool> pools = pools_of(barrel_kinds()[size_t(kind)], carried);
+    for (Pool& pool : pools) leave_out_met(*this, pool);
+    if (barrel_kinds()[size_t(kind)].mixed)
+        for (const Pool& pool : pools) add_chances(how_many(pool), 1, 1, all);
+    else add_chances(how_many(pools[0]), kOnOffer, 1, all);
+    const float sum = std::accumulate(all.begin(), all.end(), 0.f);
+    for (float& c : all) c = sum > 0 ? c / sum : 0;
+    return all;
+}
+
 bool Progress::open_barrel(std::string_view barrel, const std::vector<std::string>& carried, uint64_t seed) {
     if (!offer.empty() || !can_open(barrel)) return false;
     const BarrelKind& kind = barrel_kinds()[size_t(find_barrel(barrel))];
-    std::vector<Pool> pools;
-    if (kind.mixed)
-        for (const std::string& weapon : carried) pools.push_back(made_for(weapon));
-    else pools.assign(kOnOffer, inside(barrel));
+    const std::vector<Pool> pools = pools_of(kind, carried);
     // The one that was promised. If there is none for what they carry, the promise holds for the next barrel.
     const bool due = since_legendary + 1 >= legendary_by();
     const size_t promised = due ? size_t(std::find_if(pools.begin(), pools.end(), [&](const Pool& pool) { return legendary(pool, *this); }) - pools.begin()) : pools.size();
@@ -172,7 +211,7 @@ bool Progress::has(std::string_view weapon, std::string_view look) const {
 
 Progress::Collected Progress::collected(std::string_view barrel) const {
     Collected c;
-    for (const SkinKind* s : inside(barrel)) ++c.of, c.has += has(s->weapon, s->look);
+    for (const Prize& s : skins_in(barrel)) ++c.of, c.has += has(s.weapon, s.look);
     return c;
 }
 

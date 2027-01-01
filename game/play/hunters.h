@@ -15,6 +15,7 @@ struct HunterKind {
     std::string moves{};                // A file with how they move in a match. It may not be there yet.
     std::string show{};                 // A file with how they stand and greet when they are chosen. It may not be there.
     Rarity rarity = Rarity::kCount;     // How seldom a player meets them. kCount for those that everybody has from the start.
+    std::string barrel{};               // The one they can turn up in, by id. Empty for those that everybody has.
     bool for_all() const { return rarity == Rarity::kCount; }
     // What the menus say about them. Any of these may be empty.
     std::string line{}, about{}, says{}, gloves{};  // "Weathered lawman", a sentence, something they say, and the name of their gloves.

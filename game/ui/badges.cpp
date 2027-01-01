@@ -58,7 +58,7 @@ void Interface::show_rewards(RewardsPage page) {
 
 void Interface::to_rewards(RewardsPage page) {
     rewards_page_ = page;
-    track_ = {}, carry_ = {}, wall_ = {};
+    track_ = {}, carry_ = {}, badges_at_ = {};
     ui_.forget_focus();
     if (page == RewardsPage::kWanted) open_posters(), ui_.set_focus(Ui::id("poster", 0));
     else if (page == RewardsPage::kWall) ui_.set_focus(Ui::id("badge", 0));
@@ -130,7 +130,7 @@ void Interface::badge_wall() {
     std::vector<WidgetId> ids;
     for (size_t i = 0; i < all.size(); ++i) ids.push_back(Ui::id("badge", int(i)));
     constexpr Rect kWall{92, 112, 976, 720};
-    const std::vector<Rect> places = scrolled_rows(wall_, Ui::id("wall-scroll"), ids, -1, kWall, kAcross, {224, 208}, 14);
+    const std::vector<Rect> places = scrolled_rows(badges_at_, Ui::id("wall-scroll"), ids, -1, kWall, kAcross, {224, 208}, 14);
     p.push_clip(kWall);
     for (int i = 0; i < int(all.size()); ++i) {
         const Badge b = all[size_t(i)];

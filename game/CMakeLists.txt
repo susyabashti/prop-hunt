@@ -1,8 +1,19 @@
 # The shared game. Plain C++20 with no platform dependencies.
 include(dependencies.cmake)
 
+# Lists that are built in. A change to one of them runs CMake again.
+set(ph_skins_file ${PROJECT_SOURCE_DIR}/content/rewards/skins.json)
+set(ph_barrels_file ${PROJECT_SOURCE_DIR}/content/rewards/barrels.json)
+set(ph_skin_sheets_file ${PROJECT_SOURCE_DIR}/content/ui/pictures/skin-sheets.json)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${ph_skins_file} ${ph_barrels_file} ${ph_skin_sheets_file})
+file(READ ${ph_skins_file} PH_SKINS)
+file(READ ${ph_barrels_file} PH_BARRELS)
+file(READ ${ph_skin_sheets_file} PH_SKIN_SHEETS)
+configure_file(assets/built_in.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/built_in.cpp @ONLY)
+
 add_library(game STATIC
   anim/clip.cpp
+  ${CMAKE_CURRENT_BINARY_DIR}/built_in.cpp
   assets/glb.cpp
   assets/join.cpp
   assets/painting.cpp
@@ -142,17 +153,6 @@ add_library(game STATIC
   ui/spoken.cpp
   ui/ui.cpp)
 target_include_directories(game PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
-
-# What can be won is the same for the game and for our servers, so it is part of both programs and not a file beside them.
-set(lists "// Made by game/CMakeLists.txt from the files in content/rewards.\n#pragma once\n#include <string_view>\nnamespace ph {\n")
-foreach(list Barrels)
-  string(TOLOWER ${list} file)
-  file(READ ${PROJECT_SOURCE_DIR}/content/rewards/${file}.json text)
-  string(APPEND lists "constexpr std::string_view k${list}Json = R\"json(${text})json\";\n")
-  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/content/rewards/${file}.json)
-endforeach()
-file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/lists/rewards_lists.h CONTENT "${lists}}  // namespace ph\n" @ONLY)
-target_include_directories(game PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/lists)
 set_source_files_properties(ui/credits_page.cpp PROPERTIES COMPILE_DEFINITIONS PH_VERSION="${PROJECT_VERSION}")
 find_package(Threads REQUIRED)
 target_link_libraries(game PUBLIC Jolt Threads::Threads PRIVATE stb_vorbis opus)
@@ -178,6 +178,7 @@ target_link_libraries(rules_tests PRIVATE game)
 add_test(NAME rules COMMAND rules_tests)
 
 add_executable(progress_tests tests/progress_tests.cpp)
+target_compile_definitions(progress_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content" PH_RELEASED_SKINS="${CMAKE_CURRENT_SOURCE_DIR}/tests/released_skins.txt")
 target_link_libraries(progress_tests PRIVATE game)
 add_test(NAME progress COMMAND progress_tests)
 

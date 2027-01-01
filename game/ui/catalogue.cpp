@@ -3,9 +3,12 @@
 #include <cmath>
 #include <algorithm>
 #include <cstring>
+#include <map>
 #include <string>
 #include <unordered_map>
 
+#include "assets/built_in.h"
+#include "core/json.h"
 #include "progress/barrels.h"
 
 namespace ph {
@@ -40,10 +43,41 @@ const NamedPicture kPictures[] = {           // The first is in slot 1. The maps
     {"pair-maestro-gloves.webp", 1512, 1111},
     {"pair-shard-gloves.webp", 1498, 1104},
 };
-// Every weapon in every finish that fits it, all in one picture: a row for each weapon, with the plain one first.
-const float2 kSkinCell = {440, 208};
-constexpr float kSkinEdge = 2;               // Empty, on every side of a cell. Both as in art/weapons/game_pictures.py.
-constexpr PictureId kSkinPicture = 1 + PictureId(std::size(kPictures)), kFirstForm = kSkinPicture + 1;  // The Props of one map follow, in the order of form_table().
+// Every weapon in every look, small. Each barrel has a sheet of its own, so a new one leaves the others alone. What is where is
+// in a list that art/weapons/game_pictures.py writes with them: "mp5/plain", "mp5/ruby".
+struct SkinSheets {
+    struct Sheet {
+        std::string file;
+        int rows = 0;
+    };
+    struct Place {
+        int sheet = 0, column = 0, row = 0;
+    };
+    int across = 1;
+    float2 cell;
+    float edge = 0;                          // Empty, on every side of a cell.
+    std::vector<Sheet> all;
+    std::map<std::string, Place, std::less<>> places;
+};
+const SkinSheets& skin_sheets() {
+    static const SkinSheets sheets = [] {
+        SkinSheets out;
+        Json json;
+        if (std::string error; !Json::parse(built_in::skin_sheets(), json, error) || json["across"].as_index() < 1) return out;  // The interface test finds every skin in it.
+        out.across = int(json["across"].as_index());
+        out.cell = {json["cell"][0].as_float(1), json["cell"][1].as_float(1)};
+        out.edge = json["edge"].as_float(0);
+        for (const Json& sheet : json["sheets"].items) {
+            const int count = int(sheet["has"].size());
+            for (int i = 0; i < count; ++i) out.places[sheet["has"][size_t(i)].text] = {int(out.all.size()), i % out.across, i / out.across};
+            out.all.push_back({sheet["file"].text, (count + out.across - 1) / out.across});
+        }
+        return out;
+    }();
+    return sheets;
+}
+constexpr PictureId kFirstSheet = 1 + PictureId(std::size(kPictures));
+PictureId first_form() { return PictureId(kFirstSheet + skin_sheets().all.size()); }  // The Props of one map follow, in the order of form_table().
 
 // The Hunters with pictures of their gloves, which all have the same two sizes. See pictures_of_hunter.
 const char* const kPicturedHunters[] = {"marshal", "nonna", "tinker", "harbormaster", "strongman", "lookout", "gatecrasher", "detective"};
@@ -58,7 +92,7 @@ int most_forms() {
     }();
     return most;
 }
-PictureId own_pair() { return PictureId(kFirstForm + most_forms()); }
+PictureId own_pair() { return PictureId(first_form() + most_forms()); }
 PictureId in_hand(int glove) { return PictureId(own_pair() + 2 + glove); }
 
 // "weapon-" and "mp5" find "weapon-mp5.webp".
@@ -236,7 +270,7 @@ const std::vector<FormInfo>& form_infos() {
         std::vector<FormInfo> out;
         int on_map[kMapCount] = {};
         for (const Form& f : form_table()) {
-            FormInfo i{PictureId(kFirstForm + on_map[int(f.map)]++), f.name, f.name};
+            FormInfo i{PictureId(first_form() + on_map[int(f.map)]++), f.name, f.name};
             for (const Words& w : kFormWords)
                 if (!std::strcmp(w.id, f.id)) i.name = w.name, i.sentence = w.sentence;
             out.push_back(i);
@@ -262,67 +296,6 @@ const WeaponWords kWeaponWords[] = {  // Within a category, the menus show them 
     {"mallet", {"Made for tapping things that might not be things.", 1.0f, 0.09f, 0.3f, 1.0f, 0.95f}},
 };
 
-const Finish kFinishes[] = {
-    {"krakens-toll", "Kraken’s Toll", "ak-47", "hand-painted mural", "A sea giant wraps the whole rifle, one arm down the magazine."},
-    {"lantern-dragon", "Lantern Dragon", "remington-870", "hand-painted mural", "A paper dragon runs from the stock to the muzzle, lit from inside."},
-    {"sapphire", "Sapphire", "desert-eagle", "deep blue steel", "Dark blue metal that lights up along the edges when it turns."},
-    {"quench-blue", "Quench Blue", "karambit", "heat-treated steel", "Straw, purple and blue, just as the steel left the fire."},
-    {"maestro", "Maestro", "remington-870", "engraved metal", "Scrollwork cut by hand, with warm walnut to match."},
-    {"shard", "Shard", "m4a1-s", "cut color", "Clean angles of color, like light through broken glass."},
-    {"plaza-tile", "Plaza Tile", "mp5", "hand-painted mural", "Glazed village tiles, set edge to edge with real grout."},
-    {"clockmaker", "Clockmaker", "m4a1-s", "hand-painted mural", "Plans from the toy workshop, drawn in white and brass on blue."},
-    {"bonehead", "Bonehead", "desert-eagle", "hand-painted mural", "Skulls in hats. Not one of them is taking this seriously."},
-    {"ruby", "Ruby", "mp5", "deep red steel", "Toffee-apple red, clear enough to see the metal underneath."},
-    {"emerald", "Emerald", "ak-47", "deep green steel", "Bottle green that burns brighter wherever the light lands."},
-    {"sundown-fade", "Sundown Fade", "m4a1-s", "fading color", "Gold at the back, violet at the muzzle, a sunset in between."},
-    {"nautilus", "Nautilus", "mp5", "color-shifting pearl", "Magenta straight on, cyan at the edges. It never sits still."},
-    {"scarab", "Scarab", "ak-47", "color-shifting pearl", "Gold that turns emerald as you move, like a beetle’s shell."},
-    {"sea-opal", "Sea Opal", "m4a1-s", "color-shifting pearl", "Milky white with pink and blue underneath, trimmed in gold."},
-    {"harbor-copper", "Harbor Copper", "desert-eagle", "aged copper", "Hammered by hand, then left to turn green in the sea air."},
-    {"ripple-steel", "Ripple Steel", "karambit", "folded steel", "Layer over layer of steel, etched until every one shows."},
-    {"night-watch", "Night Watch", "ak-47", "engraved metal", "Gold scrollwork in blue-black steel, with dark walnut."},
-    {"halftone-dusk", "Halftone Dusk", "mp5", "printed color", "Comic-book dots, from peach to purple as the sun goes down."},
-    {"alley-tag", "Alley Tag", "m4a1-s", "spray paint", "Taunts from Props that got away. One swears it is not a chair."},
-    {"amethyst", "Amethyst", "m4a1-s", "violet chrome", "Mirror-bright violet that runs to deep blue and pale pink."},
-    {"lemon-grove", "Lemon Grove", "glock-18", "printed color", "Lemons and blossom, as on the side of an old fruit crate."},
-    {"gelato", "Gelato", "glock-18", "hand-painted mural", "Strawberry over cream, in a waffle cone. It is already melting."},
-    {"pomegranate", "Pomegranate", "glock-18", "colored mirror chrome", "A dark red mirror that turns to rose where the light lands."},
-    {"high-striker", "High Striker", "mallet", "hand-painted mural", "Straight from the fairground. Hit it hard enough and a bell rings."},
-    {"marquetry", "Marquetry", "mallet", "hand-painted mural", "Cubes laid from three kinds of wood, under a coat of varnish."},
-    {"abalone", "Abalone", "mallet", "color-shifting pearl", "Sea green with blue and pink in it, like the inside of a shell."},
-    {"high-country", "High Country", "radian-model-1", "printed color", "A walking map of the hills, with every height in its own color."},
-    {"thunderhead", "Thunderhead", "radian-model-1", "hand-painted mural", "Storm clouds piled up over the desert, with lightning between them."},
-    {"glacier", "Glacier", "radian-model-1", "color-shifting pearl", "Old ice: white where it is thin, deep blue in the cracks."},
-    {"lumberjack", "Lumberjack", "remington-870", "printed color", "Red and black check, like a shirt that has seen some winters."},
-    {"forager", "Forager", "remington-870", "hand-painted mural", "Mushrooms, ferns and acorns. Please do not eat the red ones."},
-    {"forge-glow", "Forge Glow", "karambit", "colored mirror chrome", "The colors of a blade that has just left the fire."},
-};
-// Where a weapon's finish is in the picture of all of them. 0 is the plain one, and -1 stands for one that does not fit.
-int skin_column(int weapon, int finish) {
-    if (weapon < 0 || weapon >= int(weapon_table().size()) || finish >= int(std::size(kFinishes))) return -1;
-    const char* id = weapon_table()[size_t(weapon)].id;
-    if (finish >= 0 && !fits(id, kFinishes[finish].id)) return -1;
-    return finish < 0 ? 0 : 1 + int(std::count_if(kFinishes, kFinishes + finish, [&](const Finish& f) { return fits(id, f.id); }));
-}
-int skin_columns() {
-    static const int most = [] {
-        int out = 0;
-        for (const Weapon& w : weapon_table()) out = max(out, 1 + int(std::count_if(std::begin(kFinishes), std::end(kFinishes), [&](const Finish& f) { return fits(w.id, f.id); })));
-        return out;
-    }();
-    return most;
-}
-
-// Saved with the player's choices and sent to the others in a match, so an id never changes.
-const Glove kGloves[] = {
-    {"kraken-gloves", "Kraken’s Reach", "Field glove", "custom paint job", "The sea monster from the AK-47, painted across both hands."},
-    {"sapphire-gloves", "Sapphire", "Driver glove", "candy coat", "Deep blue patent leather with steel snaps."},
-    {"scarab-gloves", "Scarab", "Field glove", "pearl shift", "Gold that turns to emerald as the hand moves."},
-    {"quench-gloves", "Quench Blue", "Fingerless glove", "heat-treated foil", "Foil leather in the colors of tempered steel. Every pair is different."},
-    {"maestro-gloves", "Maestro", "Driver glove", "gold leaf", "Cream leather pressed with gold leaf scrollwork."},
-    {"shard-gloves", "Shard", "Fingerless glove", "printed cloth", "Harbor colors printed on hard-wearing cloth."},
-};
-
 }  // namespace
 
 const Condition kConditions[kConditionCount] = {
@@ -344,8 +317,8 @@ std::span<const PictureFile> picture_files() {
                                         {kEarnedBadges, "earned-badges.webp", 1760, 1320}, {kWeaponBadges, "weapon-badges.webp", 1600, 1280}, {kYearBadges, "year-badges-2027.webp", 4800, 960}, {kPropGifts, "prop-gifts.webp", 2560, 1280}, {kSmokeFilm, "smoke-film.webp", 2400, 1600}, {kBarrelSpin, "barrel-spin.webp", 1600, 1600}, {kWantedPosters, "posters.webp", kPosterSheet.x, kPosterSheet.y}, {kLight, "light.webp", 1024, 1280}, {kLevelSeat, "level-seat.webp", 1800, 900},
                                         {kBarrels, "barrels.webp", 2560, 640 * float(barrel_rows())}, {kBarrelBadges, "barrel-badges.webp", 1760, 440 * float(barrel_rows())}};
         for (size_t i = 0; i < std::size(kPictures); ++i) out.push_back({PictureId(1 + i), kPictures[i].file, kPictures[i].width, kPictures[i].height});
-        const float2 skins = kSkinCell * float2(float(skin_columns()), float(weapon_table().size()));
-        out.push_back({kSkinPicture, "weapon-skins.webp", skins.x, skins.y});
+        const SkinSheets& skins = skin_sheets();
+        for (size_t i = 0; i < skins.all.size(); ++i) out.push_back({PictureId(kFirstSheet + i), skins.all[i].file, skins.cell.x * float(skins.across), skins.cell.y * float(skins.all[i].rows)});
         return out;
     }();
     return all;
@@ -354,7 +327,7 @@ std::vector<PictureFile> pictures_of_hunter(std::string_view hunter) {
     if (!has_pictures(hunter)) return {};
     const std::string id(hunter);
     std::vector<PictureFile> out = {{own_pair(), "pair-own-" + id + ".webp", kOwnPairSize.x, kOwnPairSize.y}};
-    for (int g = -1; g < int(std::size(kGloves)); ++g) out.push_back({in_hand(g), "hands-" + id + "-" + (g < 0 ? "own" : kGloves[g].id) + ".webp", kInHandSize.x, kInHandSize.y});
+    for (int g = -1; g < int(glove_table().size()); ++g) out.push_back({in_hand(g), "hands-" + id + "-" + (g < 0 ? "own" : glove_table()[size_t(g)].id) + ".webp", kInHandSize.x, kInHandSize.y});
     return out;
 }
 std::vector<PictureFile> pictures_of_level(int level) { return {{level_large(level).picture, "level-" + std::to_string(level) + ".webp", 800, 800}}; }
@@ -366,7 +339,7 @@ std::vector<PictureFile> pictures_of_map(MapId map) {
 static float2 size_of(PictureId picture) {
     if (picture == kHunterGloves) return kHunterGloveSize;  // One pair of them.
     if (picture == own_pair()) return kOwnPairSize;
-    if (picture >= in_hand(-1) && picture < in_hand(int(std::size(kGloves)))) return kInHandSize;
+    if (picture >= in_hand(-1) && picture < in_hand(int(glove_table().size()))) return kInHandSize;
     for (const PictureFile& p : picture_files())
         if (p.slot == picture) return {p.width, p.height};
     return {1, 1};
@@ -381,13 +354,13 @@ PictureId weapon_picture(int weapon) {
     }();
     return weapon >= 0 && weapon < int(all.size()) ? all[size_t(weapon)] : kNoPicture;
 }
-SkinChoice skin_choice(int finish, float wear) { return finish < 0 ? SkinChoice() : SkinChoice{.id = kFinishes[finish].id, .wear = wear}; }
+SkinChoice skin_choice(int finish, float wear) { return finish < 0 ? SkinChoice() : SkinChoice{.id = finish_table()[size_t(finish)].id, .wear = wear}; }
 SkinChoice glove_choice(int glove, float wear) { return glove < 0 ? SkinChoice() : SkinChoice{.id = glove_table()[size_t(glove)].id, .wear = wear}; }
 PictureId glove_picture(int glove, std::string_view hunter) {
     if (glove < 0) return has_pictures(hunter) ? own_pair() : kNoPicture;
-    return glove < int(std::size(kGloves)) ? find_picture("pair-", kGloves[glove].id) : kNoPicture;
+    return glove < int(glove_table().size()) ? find_picture("pair-", glove_table()[size_t(glove)].id) : kNoPicture;
 }
-PictureId glove_picture_in_hand(int glove, std::string_view hunter) { return has_pictures(hunter) && glove < int(std::size(kGloves)) ? in_hand(max(glove, -1)) : kNoPicture; }
+PictureId glove_picture_in_hand(int glove, std::string_view hunter) { return has_pictures(hunter) && glove < int(glove_table().size()) ? in_hand(max(glove, -1)) : kNoPicture; }
 // The badges are in rows, all the same size. As in art/badges/pack.py.
 static Cutout one_of(PictureId picture, int i, int across, int down) {
     i = std::clamp(i, 0, across * down - 1);
@@ -416,12 +389,17 @@ Cutout poster_portrait(int kind) {
 Cutout poster_stamp() { return of_posters(0, 1894, 460, 200); }
 Cutout trial_barrel() { return {kPropGifts, {0, 0.5f, 0.25f, 1}, 1}; }
 Cutout weapon_look(int weapon, int finish) {
-    const int column = skin_column(weapon, finish);
-    if (column < 0) return {};
-    const float2 size = size_of(weapon_picture(weapon)), room = kSkinCell - 2 * kSkinEdge;
+    if (weapon < 0 || weapon >= int(weapon_table().size()) || finish >= int(finish_table().size())) return {};
+    const std::string_view id = weapon_table()[size_t(weapon)].id;
+    if (finish >= 0 && id != finish_table()[size_t(finish)].weapon) return {};
+    const SkinSheets& sheets = skin_sheets();
+    const auto at = sheets.places.find(std::string(id) + "/" + (finish < 0 ? "plain" : finish_table()[size_t(finish)].id));
+    if (at == sheets.places.end()) return {};
+    const auto [sheet, column, row] = at->second;
+    const float2 size = size_of(weapon_picture(weapon)), room = sheets.cell - 2 * sheets.edge;
     const float k = min(room.x / size.x, room.y / size.y);
-    const float2 cells{float(skin_columns()), float(weapon_table().size())}, middle = (float2(float(column), float(weapon)) + 0.5f) / cells, half = size * k * 0.5f / (kSkinCell * cells);
-    return {kSkinPicture, {middle.x - half.x, middle.y - half.y, middle.x + half.x, middle.y + half.y}, size.x / size.y};
+    const float2 cells{float(sheets.across), float(sheets.all[size_t(sheet)].rows)}, middle = (float2(float(column), float(row)) + 0.5f) / cells, half = size * k * 0.5f / (sheets.cell * cells);
+    return {PictureId(kFirstSheet + sheet), {middle.x - half.x, middle.y - half.y, middle.x + half.x, middle.y + half.y}, size.x / size.y};
 }
 
 std::string skinned_name(int weapon, int finish) {
@@ -491,20 +469,6 @@ const WeaponCard& weapon_card(int weapon) {
     for (const WeaponWords& w : kWeaponWords)
         if (!std::strcmp(w.id, table[size_t(weapon)].id)) return w.card;
     return none;
-}
-
-std::span<const Finish> finish_table() { return kFinishes; }
-int find_finish(std::string_view id) {
-    for (size_t i = 0; i < std::size(kFinishes); ++i)
-        if (id == kFinishes[i].id) return int(i);
-    return -1;
-}
-
-std::span<const Glove> glove_table() { return kGloves; }
-int find_glove(std::string_view id) {
-    for (size_t i = 0; i < std::size(kGloves); ++i)
-        if (id == kGloves[i].id) return int(i);
-    return -1;
 }
 
 }  // namespace ph

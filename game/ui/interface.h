@@ -79,6 +79,7 @@ public:
     void show_pay(bool finished);                 // From the scores of a match to what it paid. `finished` skips the counting.
     void show_rise(float age);                    // There, so many seconds into the first new level that the match brought.
     void show_barrel(int popped, int keep = -1);  // On its screen: so many of the three are open, and one may be kept already.
+    void pick_barrel(int barrel) { looked_at_ = barrel; }  // There too, before one is open. A place in barrel_kinds().
     void show_rewards(RewardsPage page);
     void show_inventory(const Wanted& wanted, int look = -1);  // And one of what it lists, large.
     void open_friends(bool join, std::string_view code = {});
@@ -270,6 +271,7 @@ private:
     // --- barrels.cpp ---
     void open_box();
     void take_surprise();
+    std::vector<std::string> carried() const;     // The ids of the three weapons.
     void take_barrel(int barrel);
     void make_ready();
     void wait_for_barrel();
@@ -542,7 +544,7 @@ private:
         uint32_t kept = 0;                        // What was picked before "Any map".
         Scrolled scrolled;
     } maps_;
-    Scrolled wall_;                               // The badges.
+    Scrolled badges_at_;                          // The wall of them.
     Scrolled history_;                            // The matches of an account.
     int slot_ = 0;
     struct Carry {                                // The rest of the Loadout.

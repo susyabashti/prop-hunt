@@ -15,18 +15,23 @@ constexpr int kMostSaved = 5000;                       // Skins.
 
 // See read_text in the header.
 void move_to_own_weapon(Progress& p) {
-    const auto wrong = [](const Item& i) { return !i.weapon.empty() && std::any_of(skin_kinds().begin(), skin_kinds().end(), [&](const SkinKind& s) { return s.look == i.look; }) && !fits(i.weapon, i.look); };
+    const auto made_for = [](const Item& i) -> const Finish* {  // Nothing for one that is where it belongs, or that we do not know.
+        if (i.weapon.empty() || fits(i.weapon, i.look)) return nullptr;
+        const auto at = std::find_if(finish_table().begin(), finish_table().end(), [&](const Finish& f) { return i.look == f.id; });
+        return at == finish_table().end() ? nullptr : &*at;
+    };
     std::vector<Item> kept;
     for (Item& i : p.items)
-        if (!wrong(i)) kept.push_back(i);
+        if (!made_for(i)) kept.push_back(i);
     for (Item& i : p.items) {
-        if (!wrong(i)) continue;
-        i.weapon = std::find_if(skin_kinds().begin(), skin_kinds().end(), [&](const SkinKind& s) { return s.look == i.look; })->weapon;
+        const Finish* const own = made_for(i);
+        if (!own) continue;
+        i.weapon = own->weapon;
         if (std::any_of(kept.begin(), kept.end(), [&](const Item& k) { return k.weapon == i.weapon && k.look == i.look && k.wear <= i.wear; })) ++p.barrels[std::string(kFromLevel)];
         else kept.push_back(std::move(i));
     }
     p.items = std::move(kept);
-    if (std::any_of(p.offer.begin(), p.offer.end(), wrong)) p.offer.clear(), ++p.barrels[std::string(kFromLevel)];  // It is filled again.
+    if (std::any_of(p.offer.begin(), p.offer.end(), made_for)) p.offer.clear(), ++p.barrels[std::string(kFromLevel)];  // It is filled again.
 }
 
 std::string_view next(std::string_view& text, char until) {
@@ -34,9 +39,6 @@ std::string_view next(std::string_view& text, char until) {
     std::string_view part = text.substr(0, end);
     text.remove_prefix(end == std::string_view::npos ? text.size() : end + 1);
     return part;
-}
-bool good_id(std::string_view id) {
-    return !id.empty() && id.size() <= 32 && std::all_of(id.begin(), id.end(), [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-'; });
 }
 
 }  // namespace
@@ -268,7 +270,7 @@ bool Progress::owns(std::string_view weapon, std::string_view look, float wear) 
 // --- Saving ---
 
 std::string to_text(const Progress& p) {
-    std::string out = "# A Fistful of Props: what this player has earned\nformat 1\n";
+    std::string out = "# A Fistful of Props: what this player has earned\nformat 2\n";
     char line[160];
     const auto number = [&](const char* name, int value) { std::snprintf(line, sizeof line, "%s %d\n", name, value), out += line; };
     number("level", p.level), number("xp", p.xp), number("week", p.week), number("week-xp", p.week_xp), number("matches", p.matches);
@@ -280,7 +282,7 @@ std::string to_text(const Progress& p) {
     number("catches", p.catches), number("decoys", p.decoys);
     for (const auto& [what, m] : p.mastery) std::snprintf(line, sizeof line, "mastery %s %d %d %d\n", what.c_str(), m.xp, m.catches, m.paid), out += line;
     for (int b = 0; b < kBadges; ++b)
-        if (p.badge_days[size_t(b)]) std::snprintf(line, sizeof line, "badge %s %d\n", badge_kind(Badge(b)).id, p.badge_days[size_t(b)]), out += line;
+        if (p.badge_days[size_t(b)]) std::snprintf(line, sizeof line, "badge %s %d\n", badge_kind(Badge(b)).id.c_str(), p.badge_days[size_t(b)]), out += line;
     for (Badge b : p.worn)
         if (is_badge(b)) out += std::string("worn ") + badge_kind(b).id + "\n";
     for (const auto& [year, times] : p.years) std::snprintf(line, sizeof line, "year %d %d\n", year, times), out += line;
@@ -308,11 +310,13 @@ void read_text(std::string_view text, Progress& p) {
     p = {};
     p.everything = everything;
     constexpr int kMany = 1000000000;
+    int format = 1;
     while (!text.empty()) {
         std::string_view line = next(text, '\n');
         const std::string_view name = next(line, ' ');
         const auto number = [&](int low, int high) { return std::clamp(std::atoi(std::string(next(line, ' ')).c_str()), low, high); };
-        if (name == "level") p.level = number(1, kTopLevel);
+        if (name == "format") format = number(1, kMany);
+        else if (name == "level") p.level = number(1, kTopLevel);
         else if (name == "xp") p.xp = number(0, kMany);
         else if (name == "week") p.week = number(0, kMany);
         else if (name == "week-xp") p.week_xp = number(0, kMany);
@@ -378,7 +382,7 @@ void read_text(std::string_view text, Progress& p) {
             if (to.size() < (name == "item" ? size_t(kMostSaved) : size_t(3))) to.push_back(std::move(i));
         }
     }
-    move_to_own_weapon(p);
+    if (format < 2) move_to_own_weapon(p);
     if (p.level < kTopLevel) p.xp = std::min(p.xp, xp_to_next(p.level) - 1);
     p.begin_match();
 }
