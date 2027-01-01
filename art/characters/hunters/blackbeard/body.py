@@ -25,10 +25,10 @@ SHAPE = {
 
 
 # He glares even when he is calm, as in the old engravings: the brows pulled down and together, the upper lids up, the nose wrinkled.
-GLARE = {**LR(browDown=0.80, eyeWide=0.45, noseSneer=0.35, eyeSquint=0.10, mouthFrown=0.35), "jawForward": 0.15}
+GLARE = {**LR(browDown=0.95, eyeWide=0.80, noseSneer=0.50, eyeSquint=0.10, mouthFrown=0.35), "jawForward": 0.15}
 # how much of that is gone when he makes another face: the lids have to close all the way, and nobody laughs with such brows
-LESS = dict(blink=LR(eyeWide=0.45), happy=LR(browDown=0.45, noseSneer=0.35, mouthFrown=0.35), laugh=LR(browDown=0.55, noseSneer=0.30, mouthFrown=0.35, eyeWide=0.20), surprised=LR(browDown=0.80, noseSneer=0.35),
-            angry=LR(browDown=0.45, noseSneer=0.10), suspicious=LR(browDown=0.35))
+LESS = dict(blink=LR(eyeWide=0.80), happy=LR(browDown=0.45, noseSneer=0.35, mouthFrown=0.35), laugh=LR(browDown=0.55, noseSneer=0.30, mouthFrown=0.35, eyeWide=0.45), surprised=LR(browDown=0.95, noseSneer=0.50, eyeWide=0.40),
+            angry=LR(browDown=0.60, noseSneer=0.25), suspicious=LR(browDown=0.50, eyeWide=0.30))
 
 
 def person():
@@ -40,7 +40,8 @@ def person():
 SKIN = dict(arms=(0.72, 1.02), base="#a06b4c", like="#b98a6c", age=1.15, red=0.5, sun=1.0, freckles=0.60, stubble=0, lips="#85503f", scar=True, frown=1.0, grime=0.80, soot=0.75, folds="#5e2c20",
             white="#3a2a20", scalp="#33271f",
             scalp_hair=(("#1d1713", 26000, 0.80), ("#57483a", 12000, 0.60), ("#a59a8a", 3500, 0.60)))
-EYES = dict(dark="#0d1211", mid="#2c3a38", light="#5d7770", amber=0.55, white="#9c8d7c")
+EYES = dict(dark="#0d1211", mid="#2c3a38", light="#5d7770", amber=0.22, white="#a39482")
+EYE_WET = 0.30
 HAIR = dict(dark="#0d0a09", light="#3a2e25", grey="#8d8275", greys=0.13, roots=0.05, waves=0.115, plait=True, paler=((3, 4, 5, 6), "#2a211a", "#7c6a55"))  # the long hair is bleached by the sun, the beard is darker
 HAIR_ROUGH = 0.50
 END = 0.300  # how far below the eyes the long hair reaches
@@ -84,7 +85,7 @@ class Solid:
         return p, out
 
 
-def falling(solid, root, way, length, lay, lean, wave, seed, seg, metre=0.0065, pull=0.34, end=None):
+def falling(solid, root, way, length, lay, lean, wave, seed, seg, metre=0.0065, pull=0.34, end=None, slow=0.035):
     """Locks that leave the skin at `root` in the direction `way` and hang down over whatever is there. lay = how far each stays off it, lean = where a
     lock goes on a flat shoulder, wave = how strong its waves are. Returns centre lines and the way out at each point."""
     rng = np.random.default_rng(seed)
@@ -104,7 +105,7 @@ def falling(solid, root, way, length, lay, lean, wave, seed, seg, metre=0.0065, 
         w = wave * k
         v = d + side * (w * np.sin(ph[:, 0] + s * freq[:, 0]))[:, None] + nr[-1] * (0.6 * w * np.sin(ph[:, 1] + s * freq[:, 1]))[:, None]
         v /= np.linalg.norm(v, axis=1, keepdims=True)
-        g, m = solid.outside(q + v * metre, lay * min(1, 0.15 + s / 0.035))
+        g, m = solid.outside(q + v * metre, lay * min(1, 0.15 + s / slow))
         flat = np.clip(m[:, 2], 0, 1)[:, None]
         d = d - m * np.minimum((d * m).sum(1, keepdims=True), 0) + lean * flat * 0.5
         d /= np.linalg.norm(d, axis=1, keepdims=True)
@@ -124,7 +125,7 @@ def falling(solid, root, way, length, lay, lean, wave, seed, seg, metre=0.0065, 
     return C, O / np.maximum(np.linalg.norm(O, axis=2, keepdims=True), 1e-9), L[:, -1]
 
 
-def long_hair(H, S, solid, eyes, n=258, seg=6, width=0.0212, seed=3, brim=0.050):
+def long_hair(H, S, solid, eyes, n=255, seg=6, width=0.0212, seed=3, brim=0.050):
     """Grey-brown hair to below the shoulders, in waves, from under the hat."""
     import hair as h
     import skinpaint
@@ -139,12 +140,12 @@ def long_hair(H, S, solid, eyes, n=258, seg=6, width=0.0212, seed=3, brim=0.050)
     a = np.arctan2(p[:, 0], eyes[1] + 0.09 - p[:, 1])
     s = np.sign(a)
     front = step(1.75, 1.35, np.abs(a) + rng.normal(0, 0.12, n))  # this part falls in front of the shoulder
-    way = np.stack([0.26 * s, 0.75 - 0.75 * front, np.full(n, -0.55)], 1) + nr * 0.5 + rng.normal(0, 0.10, (n, 3))
+    way = np.stack([0.10 * s, 0.75 - 0.75 * front, np.full(n, -0.80)], 1) + nr * 0.3 + rng.normal(0, 0.10, (n, 3))
     lay = 0.005 + 0.036 * rng.random(n) ** 1.1
     lean = np.stack([0.02 * s, 1.0 - 2.0 * front, np.full(n, -0.3)], 1)
     length = rng.uniform(0.24, 0.40, n)
     end = eyes[2] - END + rng.uniform(-0.03, 0.075, n) + 0.02 * (1 - front)
-    C, O, L = falling(solid, p + nr * 0.0005, way, length, lay, lean, rng.uniform(0.25, 0.55, n), seed, seg, end=end)
+    C, O, L = falling(solid, p + nr * 0.0005, way, length, lay, lean, rng.uniform(0.25, 0.55, n), seed, seg, end=end, slow=0.14)
     ok = (L > 0.06) & (np.abs(C[:, :, 0]).max(1) < 0.155)  # none goes over the side of a shoulder
     return C[ok], O[ok], (width * rng.uniform(0.65, 1.25, n))[ok]
 

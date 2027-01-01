@@ -105,7 +105,9 @@ def build(who, size=2048, fast=False):
         for d in D.values():
             d[use] *= still
     eye, relief = face.sheet(game.eye_texture(**look.EYES), **getattr(look, "TEETH", {}))
-    wet = rig.material(f"{who}-eyes", eye, relief, rough=np.where(np.arange(eye.shape[1])[None] * 2 < eye.shape[1], 0.25, 0.45).repeat(eye.shape[0], 0).astype(np.float32), coat=1.0)
+    wet = rig.material(f"{who}-eyes", eye, relief, rough=np.where(np.arange(eye.shape[1])[None] * 2 < eye.shape[1], 0.25, 0.45).repeat(eye.shape[0], 0).astype(np.float32), coat=getattr(look, "EYE_WET", 1.0))
+    if hasattr(look, "EYE_WET"):  # less of the sky in them, so that dark eyes stay dark
+        wet.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.15
     parts, move = [o], [{k: d[use] for k, d in D.items()}]
     for s in "lr":
         e = game.eyeball(H, s)

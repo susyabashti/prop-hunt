@@ -310,7 +310,7 @@ def pieces():
     fixed = lambda v: np.repeat(pelvis[None], len(v), 0)
     x, F, C0 = silk["x"], silk["F"], silk["C"]
     h = a.hi(x, F, ridge=sew.ridges(x, F, 3), v=silk["v"].astype(np.float32), th=np.stack([np.cos(silk["th"]), np.sin(silk["th"])], 1).astype(np.float32))
-    y, T = a.lighter(x, F, 1000)
+    y, T = a.lighter(c.relax(x, F, 12, 0.5), F, 1000)  # smoother than the cloth itself, or its folds would cross
     m = y[T].mean(1)
     lab = np.clip(((np.arctan2(m[:, 0], m[:, 1] - C0[1]) + np.pi) / (2 * np.pi / 3)).astype(int), 0, 2)
     o.out.append(a.Piece("sash", y, T, h, a.tidy(lab, T), p_sash, 1.1, [(0, 1), (1, 2)], W=fixed(y)))
@@ -692,7 +692,7 @@ def p_sash(t):
 def p_sash_end(t):
     u, v = t.get("tu"), t.get("tv")
     C, h, r = silk(t, t.get("ridge"))
-    C = stripes(C, 0.5 - np.abs(u))
+    C = stripes(C, 0.5 - np.abs(u), ((0.040, 0.007),))
     for at, wide in ((0.80, 0.010), (0.835, 0.018), (0.87, 0.010)):
         C = st.mix(C, "#a5864a", 0.75 * step(wide, wide * 0.7, np.abs(v - at)))
     cord = 0.5 + 0.5 * np.sin(u * 2 * np.pi * 26)  # the fringe: twisted cords with dark between them
