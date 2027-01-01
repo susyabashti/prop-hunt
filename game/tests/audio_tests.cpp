@@ -568,6 +568,34 @@ void test_music_of_each_moment() {
     CHECK(level(render(audio.mixer(), 1), 0) > -80, "the hunt stays silent");
 }
 
+// The speakers may need some seconds to start. Until then nobody reads the mixer's orders, and a full list takes no more.
+void test_late_speakers() {
+    using S = Music::Scene;
+    const struct { S scene; float age; } moments[] = {{S::kMenu, 0}, {S::kHiding, 0}, {S::kHunt, 0}, {S::kHunt, 47}, {S::kFrenzy, 0}, {S::kMatchWon, 0}};
+    for (const auto& now : moments) {
+        GameAudio audio;
+        fill(audio);
+        audio.music_waits = true;
+        Settings s;
+        for (int f = 0; f < 1200; ++f) {
+            s.music = f % 2 ? 0.4f : 0.8f;
+            audio.in_menus(s, 1.f / 60);
+        }
+        audio.music().update(now.scene, now.age);
+        render(audio.mixer(), 1.f / 60);
+        for (int f = 1; f < 30; ++f) audio.music().update(now.scene, now.age + float(f) / 60), render(audio.mixer(), 1.f / 60);
+        CHECK(level(render(audio.mixer(), 0.5f), 0) > -80, "scene %d, %.0f s old, stays silent after a late start of the speakers", int(now.scene), double(now.age));
+    }
+    // What the player turned down in the meantime counts too.
+    GameAudio audio;
+    fill(audio);
+    Settings s;
+    for (int f = 0; f < 1200; ++f) s.music = f % 2 ? 0.4f : 0.8f, audio.in_menus(s, 1.f / 60);
+    s.music = 0;
+    for (int f = 0; f < 60; ++f) audio.in_menus(s, 1.f / 60), render(audio.mixer(), 1.f / 60);
+    CHECK(level(render(audio.mixer(), 0.5f), 0) < -90, "the music was turned off before the speakers started, and is heard");
+}
+
 void test_music() {
     GameAudio audio;
     CHECK(fill(audio), "no list");
@@ -601,6 +629,7 @@ void test_music() {
     late.music().update(S::kRoundWon, 0);
     CHECK(!late.music().chasing(), "the round is over, the chase goes on");
     test_music_of_each_moment();
+    test_late_speakers();
 }
 
 // ------------------------------------------------------------ A match

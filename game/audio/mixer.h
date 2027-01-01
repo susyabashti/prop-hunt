@@ -64,7 +64,7 @@ public:
     void set_gain(uint32_t voice, float gain, float seconds);
     void set_rate(uint32_t voice, float rate);       // Glides there in a few hundredths of a second.
     void stop(uint32_t voice, float seconds = 0.02f);
-    void set_bus(Bus bus, float gain, float seconds = 0.05f);
+    bool set_bus(Bus bus, float gain, float seconds = 0.05f);  // False if the mixer could not take it. Ask again later.
     // 0 to 1: everything but the interface sounds far away, as after a loud bang.
     void set_muffle(float amount);
     // The place the player is in. The old one rings out.
