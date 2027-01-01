@@ -28,7 +28,7 @@ def person():
 
 LINE = ((0, 0.072), (22, 0.073), (36, 0.074), (48, 0.058), (60, 0.026), (70, -0.010), (78, -0.034), (86, -0.036), (90, 0.012), (112, 0.008), (117, -0.026), (128, -0.072), (180, -0.090))
 BROW = dict(arch=((0.221, 0.020), (0.208, 0.050), (0.198, 0.085), (0.201, 0.113), (0.212, 0.132)), thick=(0.0110, 0.0125, 0.0110, 0.0085, 0.0050))
-SKIN = dict(base="#ab7856", like="#c08a68", age=1.25, red=0.34, sun=1.0, freckles=0.50, stubble=0, lips="#8c5a49", scar=False, frown=1.0, grime=0.30, folds="#743f2b",
+SKIN = dict(base="#a6785b", like="#c08a68", age=1.25, red=0.34, sun=1.0, freckles=0.50, stubble=0, lips="#865a4b", scar=False, frown=1.0, grime=0.30, folds="#743f2b",
             white="#4a3628", hairline=LINE, scalp="#3c2c21", brow=("#2b1f18", 0.45, BROW["arch"], BROW["thick"]),
             lip_hair=("#4a3628", ("#2a1e16", 5200, 0.85), ("#6a4f3a", 2200, 0.60), ("#a79a88", 700, 0.55)),
             scalp_hair=(("#2a1e16", 26000, 0.80), ("#6a4f3a", 13000, 0.60), ("#a79a88", 2500, 0.55)))
@@ -91,7 +91,7 @@ def locks(H, S, eyes, n=180, seg=8, width=0.0215, seed=3, brim=0.050):
     return C[ok], O[ok], (width * rng.uniform(0.6, 1.25, n))[ok]
 
 
-def moustache(S, n=270, seed=2):
+def moustache(S, n=225, seed=2):
     """Short hair that grows down and outwards from under the nose, lies flat, covers the edge of the lip and runs into the beard at the corners."""
     import hair as h
     import skinpaint
@@ -118,10 +118,17 @@ def hair(H, P, N, mask, hat=None):
     brown = [h.DENSE[i] for i in range(5)]
     short = [h.THIN[i] for i in (0, 1, 2, 3, 4, 7)]
     grey = [h.THIN[i] for i in GREY]
+    C, O, W = locks(H, S, eyes)
+    if hat is not None:  # nothing comes up through the felt
+        from scipy.spatial import cKDTree
+        p = C.reshape(-1, 3)
+        d, i = cKDTree(hat[0]).query(p)
+        over = ((p - hat[0][i]) * hat[1][i]).sum(1) + 0.0045
+        C = (p - hat[1][i] * (np.maximum(over, 0) * (d < 0.03))[:, None]).reshape(C.shape)
     chin = lambda s: step(0.585, 0.640, s.u) * step(0.085, 0.040, s.w)
-    return [h.ribbons("brows", *h.brows(S, n=105, length=0.0150, **BROW), h.BROW, seed=1, twist=0.6),
-            h.ribbons("beard", *h.beard(S, eyes, n=300, chin=0.014, cheek=0.008, width=0.0072, thick=0.004, wave=0.15, area=lambda s: 1 - 0.55 * chin(s)), short, seed=5, twist=0.35, puff=0.88, taper=0.3),
+    return [h.ribbons("brows", *h.brows(S, n=86, length=0.0150, **BROW), h.BROW, seed=1, twist=0.6),
+            h.ribbons("beard", *h.beard(S, eyes, n=250, chin=0.014, cheek=0.008, width=0.0078, thick=0.004, wave=0.15, area=lambda s: 1 - 0.55 * chin(s)), short, seed=5, twist=0.35, puff=0.88, taper=0.3),
             h.ribbons("beard grey", *h.beard(S, eyes, n=130, chin=0.016, cheek=0.010, width=0.0072, thick=0.006, wave=0.15, seed=15, area=chin), grey * 2 + short[:2], seed=6, twist=0.35, puff=0.88, taper=0.3),
             h.ribbons("moustache", *moustache(S), short * 4 + grey, seed=2, twist=0.25, puff=0.9, taper=0.3),
-            h.ribbons("hair", *locks(H, S, eyes), brown, seed=3, twist=0.35, taper=0.60, puff=0.8),
+            h.ribbons("hair", C, O, W, brown, seed=3, twist=0.35, taper=0.60, puff=0.8),
             h.ribbons("lashes", *h.lashes(H, n=16), h.LASH, seed=4, twist=0.1, taper=0.2, puff=0.2)]

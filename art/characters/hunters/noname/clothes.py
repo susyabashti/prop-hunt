@@ -151,7 +151,7 @@ def scarf(H, B, body, bodies, nu=170, nv=40):
     shirt_ = where.load(ME, "shirt")
     near = lambda x: x[(np.hypot(x[:, 0], x[:, 1] - C[1]) < 0.125) & (np.abs(x[:, 2] - neck[2]) < 0.14)]
     pts = np.concatenate([near(c.surface(H, 1)[0]), near(shirt_["x"][shirt_["arm"] < 0.3])])
-    middle = neck[2] - 0.004 - 0.037 * np.cos(th) - 0.003 * np.cos(2 * th)  # low in front, high on the nape
+    middle = neck[2] + 0.001 - 0.036 * np.cos(th) - 0.003 * np.cos(2 * th)  # low in front, high on the nape
     offs = np.linspace(-0.034, 0.034, 21)
     R = np.array([field.profile(pts, C, middle + q, th, near=0.007) for q in offs])
     R = np.minimum(R, np.median(R, 0) + 0.012)
@@ -166,12 +166,12 @@ def scarf(H, B, body, bodies, nu=170, nv=40):
     v = np.linspace(0, 1, nv)[:, None]
     far = np.abs((th + np.pi) % (2 * np.pi) - np.pi)
     gather = 1 - 0.55 * np.exp(-(far / 0.30) ** 2)
-    half = (0.0235 + 0.0020 * np.sin(2 * th + 0.8)) * gather
+    half = (0.0250 + 0.0020 * np.sin(2 * th + 0.8)) * gather
     z = middle + half * (2 * v - 1)
     wave = 2 * np.pi * (3.1 * v + 0.50 * np.sin(th + 0.5) * v + 0.20 * np.sin(2 * th + 1.7 + 3 * v) + 0.10 * np.sin(5 * th + 6 * v))  # folds that run round him slantwise
     base = np.array([np.interp(z[:, k] - middle[k], offs, R[:, k]) for k in range(nu)]).T
     roll = np.sqrt(np.clip(1 - (2 * v - 1) ** 2, 0, 1))  # the band is a flat roll: thick in the middle, and its edges turn in to the neck
-    r = base + 0.0025 + 0.0065 * roll + 0.0078 * (0.8 + 0.3 * np.sin(3 * th + 4 * v)) * (1 + np.sin(wave)) / 2
+    r = base + 0.0045 + 0.0080 * roll + 0.0078 * (0.8 + 0.3 * np.sin(3 * th + 4 * v)) * (1 + np.sin(wave)) / 2
     P = put(r, z)
     F = shapes.grid(nu, nv)
     if (c.normals(P, F) * (P - (0, C[1], 0)) * (1, 1, 0)).sum() < 0:
@@ -330,7 +330,7 @@ def fold(H, B, body, bodies, nu=236, nv=64):
     deg = np.degrees(th)
     neck = B["neck_01"][1]
     # its lower edge: level across the chest and the back, lower over the arms
-    low = np.interp(deg, [-180, -140, -95, -60, -25, 0, 25, 55, 90, 140, 180], [-0.096, -0.104, -0.136, -0.130, -0.106, -0.098, -0.104, -0.132, -0.160, -0.118, -0.096]) + neck[2]
+    low = np.interp(deg, [-180, -140, -95, -60, -25, 0, 25, 55, 90, 140, 180], [-0.096, -0.104, -0.136, -0.130, -0.106, -0.098, -0.104, -0.122, -0.134, -0.112, -0.096]) + neck[2]
     for _ in range(6):
         low = (np.roll(low, 1) + 2 * low + np.roll(low, -1)) / 4
     end = M.length(th, low)
@@ -358,16 +358,28 @@ def fold(H, B, body, bodies, nu=236, nv=64):
     stiff = ~((np.abs(np.tile(np.degrees(th), nv) - 88) < 62) & (np.repeat(q[:, 0], nu) > 0.30))
     y = pbd.drape(x, F, x, pin, [pbd.Body(hull[stiff], hN[stiff], reach=0.03), *(pbd.Body(d["x"], c.normals(d["x"], d["F"]), reach=0.05) for d in (where.load(ME, k) for k in ("shirt", "vest", "poncho")))], gap=0.0075, scale=lambda m, d: 1 + fit.lived(m, 0.11, 0.030, 231), steps=100, iters=10, bend=0.26, shear=0.30, friction=0.6, self_gap=0.0070, gravity=1.6, name="fold")
     y = c.relax(y, F, 2, 0.4)
-    soft_ = y.reshape(nv, nu, 3)
-    for _ in range(26):  # a thick hem makes no small hooks
-        soft_ = (np.roll(soft_, 1, 1) + 2 * soft_ + np.roll(soft_, -1, 1)) / 4
-    y = y + (soft_.reshape(-1, 3) - y) * np.repeat(step(0.62, 0.95, q[:, 0]), nu)[:, None]
     p_ = where.load(ME, "poncho")
     under.append(c.bvh(p_["x"], p_["F"]))
-    for soft in (4, 2):
+
+    def even(y, times, from_, to):
+        """Smoother along the hem, more so further down: thick wool makes no small hooks."""
+        ring = y.reshape(nv, nu, 3)
+        for _ in range(times):
+            ring = (np.roll(ring, 1, 1) + 2 * ring + np.roll(ring, -1, 1)) / 4
+        return y + (ring.reshape(-1, 3) - y) * np.repeat(step(from_, to, q[:, 0]), nu)[:, None]
+    y = even(y, 110, 0.55, 0.95)
+    # over his left arm the hem lies on the sleeve, so that it goes with the arm and does not stand off like a cape
+    from scipy.spatial import cKDTree
+    d_ = where.load(ME, "shirt")
+    arm_ = d_["x"][d_["arm"] > 0.6]
+    aN = c.normals(d_["x"], d_["F"])[d_["arm"] > 0.6]
+    far, i = cKDTree(arm_).query(y)
+    hug = step(0.45, 0.95, np.repeat(q[:, 0], nu)) * np.exp(-((np.tile(np.degrees(th), nv) - 88) / 62) ** 4) * (y[:, 0] > 0.15)
+    y = y + (arm_[i] + aN[i] * 0.0110 - y) * (0.85 * hug * step(0.011, 0.030, far) * step(0.16, 0.09, far))[:, None]
+    for times, soft in ((40, 4), (14, 2), (5, 1)):
         for tree in under:
             y = c.clear(y, tree, 0.0035)
-        y = c.relax(y, F, soft, 0.5)
+        y = c.relax(even(y, times, 0.60, 0.90), F, soft, 0.5)
     # the inside of the roll, and the lower edge turned under
     Y = y.reshape(nv, nu, 3)
     a_, b_ = M.at(th, first - 0.004, 0.009), M.at(th, first + 0.004, 0.002)

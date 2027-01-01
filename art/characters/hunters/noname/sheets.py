@@ -21,7 +21,7 @@ from hunters.noname import body as look
 from skinpaint import step
 
 ME = nc.ME
-WOOL, WEAVE, PIPE, FLEECE = "#35231b", "#d6c8a8", "#8a6540", "#dccba6"
+WOOL, WEAVE, PIPE, FLEECE = "#3d2a20", "#d9ccae", "#8a6540", "#dccba6"
 SUEDE, RUBBED, BRASS = "#7d5530", "#b38b58", "#a8833f"
 UP = np.array([0, 0, 1.0])
 
@@ -50,7 +50,7 @@ def fleece(P, N, r, seed, k=5, fine=3):
             f = f[:, ::-1]
         return v, f
     rng = np.random.default_rng(seed)
-    lump = r * rng.uniform(0.80, 1.20, m)
+    lump = r * rng.uniform(0.93, 1.07, m)
     v, f = roll(P, N, lump, k)
     hv, hf = roll(wrap(P, fine), wrap(N, fine), wrap(lump[:, None], fine)[:, 0], 14)
     return v, f, hv, hf
@@ -156,6 +156,12 @@ def pieces():
                 if h[0] is not None:
                     out[i] = min(out[i], h[3] - 0.004)
         return out
+    vN0 = c.normals(vx, vF)
+    edge_ = poncho["x"][poncho["u"] < 0.002]
+    deep = (covered(vx, vN0, 0.06) < 0.059) * step(0.012, 0.060, cKDTree(edge_).query(vx)[0])  # what the poncho covers lies closer to him, so that it stays there
+    deep = spread(deep[:, None].astype(float), vF, len(vx), 10)[:, 0]
+    vx = vx - vN0 * (0.0340 * deep)[:, None]
+    vest["x"] = vx
     h = a.hi(vx, vF, rest=vest["rest"], ridge=sew.ridges(vx, vF))
     y, T = a.lighter(vx, vF, 1150)
     m = y[T].mean(1)
@@ -167,17 +173,17 @@ def pieces():
     starts = (low_front[low_front[:, 0].argmin()], sh + (-0.03, 0, -0.10), sh * (-1, 1, 1) + (0.03, 0, -0.10))
     for j, p0 in enumerate(starts):
         q = sew.loop(vx, vF, p0)
-        P = evenly(vx[q], 0.0225 if j == 0 else 0.0250)
+        P = evenly(vx[q], 0.0205 if j == 0 else 0.0240)
         N = sew.nearest(vx, P, vN)[0]
         N /= np.linalg.norm(N, axis=1, keepdims=True)
         room = covered(P, N)
         r = np.clip((room + 0.006) * 0.55, 0.0032, 0.0200 if j == 0 else 0.0150)
-        r = np.where(room < 0.012, 0.0030, r)
+        r = np.where((room < 0.045) & (cKDTree(edge_).query(P)[0] > 0.020), 0.0034, r)
         for _ in range(3):
             r = np.minimum(r, (np.roll(r, 1) + 2 * r + np.roll(r, -1)) / 4)
         P = P - N * (0.0150 - r)[:, None] * 0.6
         T = np.roll(P, -1, 0) - np.roll(P, 1, 0)
-        P = P + np.cross(T / np.linalg.norm(T, axis=1, keepdims=True), N) * (np.random.default_rng(40 + j).uniform(-0.30, 0.30, len(P)) * r)[:, None]
+        P = P + np.cross(T / np.linalg.norm(T, axis=1, keepdims=True), N) * (np.random.default_rng(40 + j).uniform(-0.10, 0.10, len(P)) * r)[:, None]
         v, f, hv, hf = fleece(P, N, r, 20 + j)
         T = a.tris(f)
         k, mm = 5, len(P)
@@ -221,7 +227,7 @@ def pieces():
     x, G, W, rest, arm, along, k, edge, hole = c.compact(x, G, W, shirt["rest"], arm, along, k, edge, hole)
     W = sew.ease_weights(x, G, W, (k > 0) | (edge < 0.02) & hole, reach=0.045, it=70)
     h = a.hi(x, G, rest=rest, ridge=sew.ridges(x, G), arm=arm.astype(np.float32), along=along.astype(np.float32))
-    y, T = a.lighter(x, G, 2320)
+    y, T = a.lighter(x, G, 2020)
     m = y[T].mean(1)
     lab = sleeve_panels(m, sew.nearest(x, m, arm)[0], B)
     lab = np.where(lab < 0, (m[:, 1] > neck[1] + 0.005).astype(int), lab)
@@ -229,14 +235,14 @@ def pieces():
     o.out.append(a.Piece("shirt", y, T, h, a.tidy(lab, T, 4, 15), p_shirt, 1.0, [(2, 3), (3, 4), (5, 6), (6, 7)], W=ws))
     v, f = sew.rim(y, T, c.normals(y, T), 0.0035)
     f = f[sew.nearest(x, v[f].mean(1), along)[0] > 0.80]  # only the ends of the sleeves show
-    o.add("shirt edge", v, f, lambda t: dict(zip(("color", "height", "rough"), st.cotton(t, "#5f6a75"))), 0.5, W=sew.nearest(y, v, ws)[0])
+    o.add("shirt edge", v, f, lambda t: dict(zip(("color", "height", "rough"), cotton(t, "#5f6a75")), cloth="cotton canvas"), 0.5, W=sew.nearest(y, v, ws)[0])
     sx, sF, sw_ = x, G, W
 
     # its collar lies on the vest
     line = tailor.front_edge(whole, shirt["F"], neck)
     top = vx[(np.abs(vx[:, 0]) < 0.11) & (vx[:, 2] > neck[2] - 0.05)]
     slope = tailor.swell(whole, shirt["F"], vx, vF, sew.loop(vx, vF, top[np.abs(top[:, 0]).argmin()]))
-    x, F, al, q = tailor.collar(line, tailor.Under((slope, shirt["F"])), neck, wide=0.050, point=0.074, start=0.085, stand=0.028, lean=20, lift=0.0050, seed=3)
+    x, F, al, q = tailor.collar(line, tailor.Under((slope, shirt["F"])), neck, wide=0.040, point=0.066, start=0.085, stand=0.014, lean=38, lift=0.0050, seed=3)
     y, T = a.lighter(x, F, 430)
     o.out.append(a.Piece("collar", y, T, a.hi(x, F, al=al.astype(np.float32), q=q.astype(np.float32)), np.zeros(len(T), int), p_collar, 1.0, W=o.soft(y, 0.05)))
     v, f = sew.rim(y, T, c.normals(y, T), 0.0026)
@@ -268,17 +274,17 @@ def pieces():
     G = F[~sew.hidden(F, x[:, 2] > w + 0.012)]
     x, G, W, rest = c.compact(x, G, trousers["W"], trousers["rest"])
     h = a.hi(x, G, rest=rest, ridge=sew.ridges(x, G))
-    y, T = a.lighter(x, G, 2780)
+    y, T = a.lighter(x, G, 2230)
     m = y[T].mean(1)
     HERE["leg"] = tailor.side_line(B)
     jw = sew.nearest(x, y, W)[0]
     o.out.append(a.Piece("trousers", y, T, h, a.tidy((m[:, 0] < 0) * 2 + (m[:, 1] > np.interp(m[:, 2], *HERE["leg"])), T), p_jeans, 0.95, W=jw))
     v, f = sew.rim(y, T, c.normals(y, T), 0.0040)
-    o.add("trouser edge", v, f, lambda t: dict(zip(("color", "height", "rough"), st.denim(t, "#3a4652", "#8a8f90"))), 0.5, W=sew.nearest(y, v, jw)[0])
+    o.add("trouser edge", v, f, lambda t: dict(zip(("color", "height", "rough"), denim(t, worn=0.2)), cloth="denim"), 0.5, W=sew.nearest(y, v, jw)[0])
     o.out += tailor.shoe_pieces(boots, B, o.W, o.x, (p_boot, p_sole, p_heel), (540, 170, 90), (1.0, 0.55, 0.7))[0]
     round_ = np.concatenate([x[x[:, 2] > w - 0.10], sx[(arm < 0.3) & (sx[:, 2] < w + 0.05)]])
     fixed = lambda v: np.repeat(pelvis[None], len(v), 0)
-    at = o.belt(round_, w, lambda t: field.belt_leather(t, "#3b2417", "#8a6240", "#7c6242", holes=1, seed=412), wide=0.047, thick=0.0050, n=32, name="belt", W=fixed)
+    at = o.belt(round_, w, lambda t: dict(field.belt_leather(t, "#3b2417", "#8a6240", "#7c6242", holes=1, seed=412), cloth="leather"), wide=0.047, thick=0.0050, n=32, name="belt", W=fixed)
     v, f = field.prongs(0.068, 0.062, 1)
     o.on("buckle", v, f, p_brass, at(0.0, 0.0008), (0, -1, 0))
     o.out[-1].W, o.out[-1].bone = None, "pelvis"
@@ -340,10 +346,10 @@ def pieces():
     G = F[~gone]
     gx, G, gw, rest, u_, e_ = c.compact(x, G, pw, poncho["rest"], poncho["u"], poncho["low"] - poncho["s"])
     h = a.hi(gx, G, rest=rest, ridge=sew.ridges(gx, G, 16), u=u_.astype(np.float32), up=e_.astype(np.float32))
-    y, T = a.lighter(gx, G, 2780)
+    y, T = a.lighter(gx, G, 2420)
     mu, = sew.nearest(gx, y[T].mean(1), u_)
     yw = sew.nearest(gx, y, gw)[0]
-    o.out.append(a.Piece("poncho", y, T, h, a.tidy(np.clip((mu * 4).astype(int), 0, 3), T), p_poncho, 0.90, [(0, 1), (1, 2), (2, 3)], W=yw))
+    o.out.append(a.Piece("poncho", y, T, h, a.tidy(np.clip((mu * 4).astype(int), 0, 3), T), p_poncho, 0.90, W=yw))
     v, f = sew.rim(y, T, c.normals(y, T), 0.0070)
     o.add("poncho edge", v, f, p_pipe, 0.5, W=sew.nearest(y, v, yw)[0])
     n = int(L[-1] / 0.0124)
@@ -360,13 +366,19 @@ def pieces():
 
     # ---- and the part that is folded round the shoulders
     x, F = fold["x"], fold["F"]
-    fw = mantle(x, F, 0.25, 0.9, 60)
+    fw = mantle(x, F, 0.0, 0.9, 40)
     th = fold["theta"]
-    h = a.hi(x, F, rest=fold["rest"], ridge=sew.ridges(x, F, 16), v=fold["v"].astype(np.float32), rim=np.where(fold["v"] <= 1, cKDTree(x[np.abs(fold["v"] - 1) < 1e-6]).query(x)[0], 0.02).astype(np.float32), cs=np.stack([np.sin(th), np.cos(th)], 1).astype(np.float32))
+    cols = int((fold["v"] == fold["v"][0]).sum())  # how far along the cloth each thread is
+    row = np.abs(fold["v"].reshape(-1, cols)[:, 0] - 0.5).argmin()
+    ring = x.reshape(-1, cols, 3)[row]
+    arc = np.r_[0, np.cumsum(np.linalg.norm(np.diff(ring, axis=0), axis=1))]
+    zero = lambda deg: np.interp(np.radians(deg), th[:cols], arc)
+    HERE["strokes"] = [zero(deg) for deg in (-41, 25, 88, 168)]
+    h = a.hi(x, F, rest=fold["rest"], ridge=sew.ridges(x, F, 16), arc=np.tile(arc, len(x) // cols).astype(np.float32), v=fold["v"].astype(np.float32), rim=np.where(fold["v"] <= 1, cKDTree(x[np.abs(fold["v"] - 1) < 1e-6]).query(x)[0], 0.02).astype(np.float32), cs=np.stack([np.sin(th), np.cos(th)], 1).astype(np.float32))
     y, T = a.lighter(x, F, 1620)
     m = y[T].mean(1)
     an = np.mod(np.arctan2(m[:, 0] - x[:, 0].mean(), -(m[:, 1] - x[:, 1].mean())) + np.pi, 2 * np.pi)  # cut at the nape
-    o.out.append(a.Piece("fold", y, T, h, a.tidy(np.clip((an / (np.pi / 2)).astype(int), 0, 3), T), p_fold, 0.95, [(0, 1), (1, 2), (2, 3)], W=sew.nearest(x, y, fw)[0]))
+    o.out.append(a.Piece("fold", y, T, h, a.tidy(np.clip((an / (np.pi / 2)).astype(int), 0, 3), T), p_fold, 0.95, W=sew.nearest(x, y, fw)[0]))
 
     # ---- the brass star every Hunter wears, on the left of his vest
     tree = c.bvh(vx, vF)
@@ -375,7 +387,7 @@ def pieces():
     o.solid("star", v @ sew.frame(nr).T + np.array(hit), f, field.star, 1.3, at=hit)
     o.out[-1].W = np.repeat(sew.nearest(vx, np.array(hit)[None], vW)[0], len(v), 0)
 
-    hand = fingers.pieces(gloves, H, B, lambda t: fingers.leather(t, "#4a3121", "#94704a", "#a58a5c", seed=23), lambda t: fingers.skin(t, "#9f6a46", age=0.9, dirt=0.40), lambda t: fingers.edge(t, "#3a281c", "#8a6a48"), 1080, 1120)
+    hand = fingers.pieces(gloves, H, B, lambda t: dict(fingers.leather(t, "#4a3121", "#94704a", "#a58a5c", seed=23), cloth="leather"), lambda t: fingers.skin(t, "#9f6a46", age=0.9, dirt=0.40), lambda t: dict(fingers.edge(t, "#3a281c", "#8a6a48"), cloth="leather"), 1080, 1120)
     return H, B, o.out, hand
 
 
@@ -399,22 +411,21 @@ MID = (-0.02, 0.012)  # the middle of the poncho, from his own middle and from h
 
 
 def wool(t, col=WOOL):
-    """Heavy blanket wool, woven and brushed: short fuzz, a hint of the weave, paler where it rubs."""
+    """Heavy blanket wool, woven and brushed, paler where it rubs."""
     Q = t.Q
     fuzz, mid, big = st.n_(Q, 700, 301, 3, 0.65), st.n_(Q * (1, 1, 0.4), 160, 302, 3), st.n_(Q, 8, 303, 3)
-    rows = np.sin(Q[:, 2] * 2 * np.pi / 0.0042 + 1.2 * st.n_(Q, 60, 304))
-    C = st.shade(st.base(t, col), 1 + 0.16 * fuzz + 0.10 * mid + 0.10 * big + 0.05 * rows)
+    C = st.shade(st.base(t, col), 1 + 0.05 * fuzz + 0.08 * mid + 0.10 * big)
     rd = t.get("ridge")
     C = st.mix(C, "#6b4c3a", np.clip(0.05 + rd * 60 + 0.10 * np.clip(fuzz, 0, 1), 0, 0.38))
     C = st.shade(C, 1 - np.clip(-rd * 70, 0, 0.35))
     C = st.mix(C, "#7d6549", 0.20 * step(0.3, 1.3, st.n_(Q, 11, 305, 4)))  # trail dust
-    return C, 0.00016 * fuzz + 0.00010 * rows, np.full(len(Q), 0.95, np.float32), fuzz
+    return C, 0.00004 * fuzz, np.full(len(Q), 0.95, np.float32), fuzz
 
 
 def woven(C, h, k, fuzz, col=WEAVE):
     """Pale yarn in the cloth where k is 1, with a soft edge."""
-    k = np.clip(k * (0.92 + 0.10 * fuzz), 0, 1)
-    return st.mix(C, st.shade(np.broadcast_to(st.rgb(col).astype(np.float32), C.shape), 1 + 0.08 * fuzz), 0.94 * k), h + 0.0004 * k
+    k = np.clip(k * (0.97 + 0.04 * fuzz), 0, 1)
+    return st.mix(C, st.shade(np.broadcast_to(st.rgb(col).astype(np.float32), C.shape), 1 + 0.04 * fuzz), 0.96 * k), h + 0.0004 * k
 
 
 def stairs(mid, low, high, half, steps):
@@ -428,7 +439,7 @@ def stairs(mid, low, high, half, steps):
     return np.concatenate([left, right]) + (mid, 0)
 
 
-def bar(x, z, x0, z0, w, h, soft=0.0011):
+def bar(x, z, x0, z0, w, h, soft=0.0007):
     """An upright stroke: 1 inside."""
     return step(soft, -soft, np.maximum(np.abs(x - x0) - w / 2, np.abs(z - z0) - h / 2))
 
@@ -436,7 +447,7 @@ def bar(x, z, x0, z0, w, h, soft=0.0011):
 def p_poncho(t):
     C, h, r, fuzz = wool(t)
     u, up = t.get("u"), t.get("up")
-    wob = 0.0008 * st.n_(t.Q, 90, 311, 2)
+    wob = 0.0003 * st.n_(t.Q, 40, 311)
     k = np.zeros(len(u), np.float32)
     # short strokes, scattered like rain: our own count and places
     X, z = t.Q[:, 0] - MID[0], t.Q[:, 2] - HERE["tall"]
@@ -457,29 +468,28 @@ def p_poncho(t):
     edge = np.where(up > 0.012, t.hem, 9)  # a cord is sewn along the front and the back edge
     C = st.mix(C, PIPE, 0.85 * step(0.0052, 0.0036, edge))
     C = st.mix(C, WEAVE, 0.75 * step(0.0045, 0.0025, np.where(up < 0.02, up, 9)))  # the knots of the fringe
-    return dict(color=C, rough=r, height=h + 0.0009 * step(0.0055, 0.0030, edge))
+    return dict(color=C, rough=r, height=h + 0.0009 * step(0.0055, 0.0030, edge), cloth="tweed")
 
 
 def p_fold(t):
     C, h, r, fuzz = wool(t)
     v, rim, cs = t.get("v"), t.get("rim"), t.get("cs")
     th = np.arctan2(cs[:, 0], cs[:, 1])
-    wob = 0.0006 * st.n_(t.Q, 90, 312, 2)
+    along = t.get("arc") + 0.0003 * st.n_(t.Q, 40, 312)
     k = np.zeros(len(v), np.float32)
-    front, side = np.abs(np.degrees(th)) < 80, t.Q[:, 0] > 0.12
-    X, Y = t.Q[:, 0] + wob, t.Q[:, 1] - HERE["neck"][1] + wob
-    for x, where_ in ((X + 0.128, front), (X - 0.082, front), (X - 0.045, np.abs(np.degrees(th)) > 110), (Y - 0.030, side)):  # three strokes side by side, the middle one longer
+    away = np.abs(np.degrees(th)) < 176  # not where the first thread meets the last
+    for x, where_ in ((along - q, away) for q in HERE["strokes"]):  # three strokes side by side, the middle one longer
         for j, long in ((-1, 0.34), (0, 0.46), (1, 0.34)):
             k = np.maximum(k, step(0.0012, -0.0010, np.abs(x - j * 0.0175) - 0.0042) * step(0.02, 0.0, np.abs(v - 0.58) - long / 2) * where_)
     C, h = woven(C, h, k, fuzz)
     pipe = step(0.0070, 0.0056, rim) * (v < 1.02)
     C = st.mix(C, PIPE, 0.88 * pipe)
-    return dict(color=C, rough=r, height=h + 0.0012 * pipe)
+    return dict(color=C, rough=r, height=h + 0.0012 * pipe, cloth="tweed")
 
 
 def p_pipe(t):
     fuzz = st.n_(t.P, 500, 321, 2)
-    return dict(color=st.shade(st.base(t, "#4a3222"), 1 + 0.15 * fuzz), rough=np.full(len(fuzz), 0.93, np.float32), height=0.0001 * fuzz)
+    return dict(color=st.shade(st.base(t, "#4a3222"), 1 + 0.15 * fuzz), rough=np.full(len(fuzz), 0.93, np.float32), height=0.00003 * fuzz, cloth="tweed")
 
 
 def p_fringe(t):
@@ -489,20 +499,21 @@ def p_fringe(t):
     C = st.shade(st.base(t, "#c4b18c"), 0.66 + 0.40 * tw + 0.08 * st.n_(t.P, 400, 331, 2))
     C = st.mix(C, "#7d6748", 0.38 * step(0.45, 1.0, q) * (0.6 + 0.4 * st.n_(t.P, 50, 332, 2)))
     C = st.mix(C, WOOL, 0.45 * step(0.10, 0.0, q))
-    return dict(color=C, rough=np.full(len(C), 0.94, np.float32), height=0.0006 * tw)
+    return dict(color=C, rough=np.full(len(C), 0.94, np.float32), height=0.0006 * tw, cloth="wool")
 
 
 def p_fleece(t):
-    """Sheep's wool: tight little curls, yellowed, grey where hands touch it."""
-    P = t.P + 0.0022 * np.stack([st.n_(t.P, 140, 340 + i, 2) for i in range(3)], 1)
-    rr = np.clip(0.5 + 0.35 * st.n_(t.P, 70, 346, 2), 0, 1)
-    curl = np.clip(1 - np.abs(st.n_(P, 105, 341, 2)) / 0.75, 0, 1)
-    small = np.clip(1 - np.abs(st.n_(P, 260, 342, 2)) / 0.75, 0, 1)
-    high = 0.7 * curl + 0.3 * small
-    C = st.shade(st.base(t, FLEECE), 0.70 + 0.48 * high + 0.07 * (rr - 0.5))
-    C = st.mix(C, "#a08a66", 0.35 * step(0.40, 0.08, high))
+    """Sheep's wool: tight round curls that sit side by side, yellowed, grey where hands touch it."""
+    P = t.P + 0.0016 * np.stack([st.n_(t.P, 120, 340 + i, 2) for i in range(3)], 1)
+    f1, f2, each = st.c_(P, 150, 341)
+    g1, g2, _ = st.c_(P + 0.3, 330, 342)
+    curl, small = np.sqrt(np.clip(1 - (f1 / 0.72) ** 2, 0, 1)), np.sqrt(np.clip(1 - (g1 / 0.75) ** 2, 0, 1))
+    gap = step(0.16, 0.0, f2 - f1)  # the dark between two curls
+    high = 0.72 * curl + 0.28 * small
+    C = st.shade(st.base(t, FLEECE), 0.62 + 0.46 * high + 0.10 * (each - 0.5))
+    C = st.mix(C, "#8f7a58", 0.50 * gap * (1 - 0.5 * small))
     C = st.mix(C, "#8d7a5e", 0.25 * step(0.1, 1.2, st.n_(t.P, 14, 343, 3)))
-    return dict(color=C, rough=np.full(len(C), 0.97, np.float32), height=0.0032 * curl + 0.0010 * small)
+    return dict(color=C, rough=np.full(len(C), 0.97, np.float32), height=0.0030 * curl + 0.0009 * small, cloth=[("wool", 0.8)])
 
 
 def p_vest(t):
@@ -512,12 +523,13 @@ def p_vest(t):
     w, neck = HERE["w"], HERE["neck"]
     big, mid = st.n_(t.P, 9, 351, 4, 0.6), st.n_(t.P, 34, 352, 4, 0.62)
     nap = st.n_(t.P, 800, 353, 2)
-    C = st.shade(st.base(t, SUEDE), 1 + 0.10 * big + 0.12 * mid + 0.07 * nap)
-    C = st.mix(C, RUBBED, np.clip(0.55 * step(0.15, 1.1, mid + 0.5 * big) + rd * 110, 0, 0.75))
-    C = st.mix(C, "#4a2e1a", 0.42 * step(0.3, 1.4, -mid - 0.6 * big))
+    fine, scrape = st.n_(t.P, 120, 356, 4, 0.66), st.n_(t.P * (1, 1, 0.35), 55, 357, 4, 0.66)
+    C = st.shade(st.base(t, SUEDE), 1 + 0.12 * big + 0.07 * mid + 0.05 * fine)
+    C = st.mix(C, RUBBED, np.clip(0.34 * step(0.1, 1.5, scrape + 0.5 * big) + 0.14 * step(0.2, 1.3, fine) + rd * 110, 0, 0.7))
+    C = st.mix(C, "#54361f", 0.34 * step(0.0, 1.7, -mid - 0.8 * big + 0.4 * fine))
     f1, f2, rr = st.c_(t.P * (1, 1, 0.7), 46, 354)
     crack = step(0.055, 0.0, f2 - f1) * step(0.0, 0.7, st.n_(t.P, 13, 355, 3) + 0.25)
-    C = st.mix(C, "#c29a68", 0.50 * crack)
+    C = st.mix(C, "#c29a68", 0.30 * crack)
     d = tailor.across(t, HERE["side"])
     fr = t.N[:, 1] < 0.1
     yk, sy = st.line(np.stack([np.abs(x), z], 1), st.smooth([(0.0, neck[2] - 0.165), (0.08, neck[2] - 0.150), (0.20, neck[2] - 0.130)]))
@@ -530,7 +542,18 @@ def p_vest(t):
         k, g = st.stitch(q, s_, off, 0.0058, 0.0012)
         ks, gs = np.maximum(ks, k), np.maximum(gs, g)
     C = st.mix(st.shade(C, 1 - 0.5 * cut - 0.28 * gs), "#b9986a", 0.75 * ks)
-    return dict(color=C, rough=np.full(len(C), 0.86, np.float32), height=0.00006 * nap - 0.0004 * crack - 0.0008 * cut - 0.0004 * gs + 0.0003 * ks)
+    return dict(color=C, rough=np.full(len(C), 0.86, np.float32), height=0.00001 * nap - 0.00025 * crack - 0.0008 * cut - 0.0004 * gs + 0.0003 * ks, cloth="suede")
+
+
+def cotton(t, col):
+    """Cotton in large: its threads come from the fabric."""
+    return st.shade(st.base(t, col), 1 + 0.05 * st.n_(t.Q, 11, 4, 3)), np.zeros(len(t.Q), np.float32), np.full(len(t.Q), 0.90, np.float32)
+
+
+def denim(t, worn=0.0, ridge=0.0):
+    """Old denim in large: how it fades."""
+    f = np.clip(0.14 + 0.10 * st.n_(t.Q, 9, 3, 3) + 0.07 * st.n_(t.Q * (1, 1, 0.15), 260, 1, 3) + worn + 0.9 * ridge, 0, 0.95)
+    return st.mix(st.base(t, "#33414f"), "#8b979f", f), np.zeros(len(t.Q), np.float32), np.full(len(t.Q), 0.88, np.float32)
 
 
 def striped(C, x, fuzz):
@@ -546,7 +569,7 @@ BLUE = "#717d8a"
 
 
 def p_shirt(t):
-    C, h, r = st.cotton(t, BLUE)
+    C, h, r = cotton(t, BLUE)
     rd, arm, along = t.get("ridge"), t.get("arm"), t.get("along")
     B, neck = HERE["B"], HERE["neck"]
     U, V = tailor.spread(t.Q, arm, B)
@@ -583,27 +606,27 @@ def p_shirt(t):
     cut = np.maximum.reduce([step(0.0015, 0.0003, np.where(fr, np.abs(x - 0.0180), 9)), step(0.0015, 0.0003, cl), step(0.0015, 0.0003, d)])
     C = st.mix(st.shade(C, 1 - 0.42 * cut - 0.20 * g), "#a8a89c", 0.5 * k)
     h = h + 0.0010 * (fr & (np.abs(x) < 0.0180)) + 0.0012 * cuff - 0.0005 * cut - 0.00015 * g
-    return dict(color=C, rough=r, height=h)
+    return dict(color=C, rough=r, height=h, cloth="cotton canvas")
 
 
 def p_collar(t):
-    C, h, r = st.cotton(t, BLUE)
+    C, h, r = cotton(t, BLUE)
     q, al = t.get("q"), t.get("al")
     C = striped(C, al * 0.46, st.n_(t.Q, 300, 363, 2))
     C = st.mix(C, "#a9b0b4", 0.30 * step(0.004, 0.0, t.hem) + 0.18 * np.exp(-((q - 0.30) / 0.07) ** 2))
     C = st.mix(C, "#6a5c46", 0.22 * step(0.2, 1.2, st.n_(t.Q, 20, 364, 3)))
     k, g = st.stitch(np.where(q > 0.35, t.hem, 9), al * 0.46 + 0.05 * q, 0.0050, 0.0034, 0.0008)
-    return dict(color=st.mix(st.shade(C, 1 - 0.22 * g), "#a8a89c", 0.5 * k), rough=r, height=h - 0.0002 * g)
+    return dict(color=st.mix(st.shade(C, 1 - 0.22 * g), "#a8a89c", 0.5 * k), rough=r, height=h - 0.0002 * g, cloth="cotton canvas")
 
 
 def p_collar_edge(t):
-    return dict(zip(("color", "height", "rough"), st.cotton(t, "#66717d")))
+    return dict(zip(("color", "height", "rough"), cotton(t, "#66717d")), cloth="cotton canvas")
 
 
 def p_scarf(t):
     """Black cotton, washed until it is grey along the folds, with a narrow hem."""
     rd, v = t.get("ridge"), t.get("v")
-    C, h, r = st.cotton(t, "#29292c")
+    C, h, r = cotton(t, "#29292c")
     C = st.mix(C, "#5c5c60", np.clip(0.10 + rd * 60 + 0.10 * st.n_(t.P, 60, 371, 3), 0, 0.5))
     C = st.shade(C, 1 - np.clip(-rd * 90, 0, 0.45))
     C = st.mix(C, "#6e5f4a", 0.14 * step(0.3, 1.3, st.n_(t.P, 22, 372, 3)))
@@ -613,7 +636,7 @@ def p_scarf(t):
 
 
 def p_scarf_end(t):
-    C, h, r = st.cotton(t, "#29292c")
+    C, h, r = cotton(t, "#29292c")
     rd = t.get("ridge")
     C = st.mix(C, "#5c5c60", np.clip(0.10 + rd * 50 + 0.35 * step(0.003, 0.0, t.hem), 0, 0.5))
     line = np.exp(-((t.hem - 0.0042) / 0.0005) ** 2)
@@ -646,12 +669,12 @@ def p_hat(t):
     m = band[:, None]
     C, h, r = C * (1 - m) + Cb * m, h * (1 - band) + (hb + 0.0018 + 0.0010 * tip - 0.0002 * g) * band, r * (1 - band) + rb * band
     C = st.shade(C, 1 - 0.35 * step(0.0300, 0.0245, z) * (z > 0.0245) * on)
-    return dict(color=C.astype(np.float32), rough=r, height=h)
+    return dict(color=C.astype(np.float32), rough=r, height=h, cloth=[("felt", 1.0), ("leather", band)])
 
 
 def p_hatedge(t):
     C, h, r = st.felt(t, "#4a3628")
-    return dict(color=st.mix(C, "#80624a", 0.5 * step(-0.2, 0.8, st.n_(t.P, 60, 387, 3))), rough=r, height=h)
+    return dict(color=st.mix(C, "#80624a", 0.5 * step(-0.2, 0.8, st.n_(t.P, 60, 387, 3))), rough=r, height=h, cloth="felt")
 
 
 def p_jeans(t):
@@ -671,7 +694,7 @@ def p_jeans(t):
     a_ = np.arctan2(z - hip[2] + 0.055, ax - 0.005 + 1e-6)
     d_ = np.hypot(z - hip[2] + 0.055, ax)
     wh = np.clip(np.sin(a_ * 17 + 1.2 * st.n_(Q, 14, 5)), 0, 1) ** 2 * step(0.03, 0.06, d_) * step(0.18, 0.09, d_) * front
-    C, h, r = st.denim(t, "#36434f", "#87929a", worn=0.10 + 0.34 * thigh + 0.38 * knee + 0.26 * seat + 0.20 * wh, ridge=np.clip(rd * 90, -0.12, 0.28))
+    C, h, r = denim(t, worn=0.10 + 0.34 * thigh + 0.38 * knee + 0.26 * seat + 0.20 * wh, ridge=np.clip(rd * 90, -0.12, 0.28))
     seam = t.seam
     rn = z * 1.04
     rope = 0.5 + 0.5 * np.sin(rn * 700 + 2 * st.n_(Q, 60, 6))
@@ -726,7 +749,7 @@ def p_jeans(t):
     C = st.mix(C, "#7f6847", np.clip(dirt, 0, 0.55) * (1 - copper))
     twist = np.clip(np.sin((ax * 1.0 + y) * 420 + t.hem * 500), 0, 1) * step(0.014, 0.004, t.hem) * (z < 0.25)  # a hem that twisted in the wash fades in slanting stripes
     C = st.mix(C, "#9aa4aa", 0.45 * twist)
-    return dict(color=C, rough=r * (1 - copper) + 0.42 * copper, height=h, metal=copper.astype(np.float32), cloth=[("denim", 1.0), ("none", copper)])
+    return dict(color=C, rough=r * (1 - copper) + 0.42 * copper, height=h, metal=copper.astype(np.float32), cloth=[("denim", 1.0), (None, copper)])
 
 
 def p_boot(t):
@@ -739,7 +762,7 @@ def p_boot(t):
     bend, ankle = np.exp(-((yy + 0.125) / 0.026) ** 2) * step(0.02, 0.05, z), np.exp(-((z - 0.135) / 0.034) ** 2)
     w1, w2 = np.abs(st.n_(t.P * (0.5, 1.6, 1.0), 85, 15, 2)), np.abs(st.n_(t.P * (0.5, 0.6, 1.9), 60, 16, 2))
     crease = np.exp(-(w1 / 0.11) ** 2) * bend + np.exp(-(w2 / 0.11) ** 2) * ankle
-    C, h, r = st.leather(t, "#4f3222", "#a07a55", 0.60 * toe * (0.4 + scuff) + 0.40 * step(0.055, 0.0, z) * scuff + 0.28 * crease + 0.14, 1.1, 0.56, 401)
+    C, h, r = st.leather(t, "#4f3222", "#a07a55", 0.60 * toe * (0.4 + scuff) + 0.40 * step(0.055, 0.0, z) * scuff + 0.28 * crease + 0.14, 0.4, 0.56, 401)
     C = st.mix(C, "#2e1c13", 0.35 * step(0.1, 1.2, st.n_(t.P, 18, 402, 4)))
     C, h = st.shade(C, 1 - 0.35 * crease), h - 0.0012 * crease
     d, s = st.line(np.stack([yy, z], 1), st.smooth([(0.050, 0.075), (0.005, 0.088), (-0.040, 0.118), (-0.070, 0.150)]))
@@ -750,20 +773,20 @@ def p_boot(t):
     C = st.mix(st.shade(C, 1 - 0.45 * cut - 0.28 * g), "#a58458", 0.75 * k)
     dust = step(0.11, -0.01, z) * (0.38 + 0.35 * st.n_(t.P, 26, 18, 3))
     C = st.mix(C, "#98805c", np.clip(dust, 0, 0.5))
-    return dict(color=C, rough=np.clip(r + 0.25 * np.clip(dust, 0, 1), 0, 0.95), height=h - 0.0006 * cut - 0.0003 * g + 0.0003 * k)
+    return dict(color=C, rough=np.clip(r + 0.25 * np.clip(dust, 0, 1), 0, 0.95), height=h - 0.0006 * cut - 0.0003 * g + 0.0003 * k, cloth="worn leather")
 
 
 def p_sole(t):
     C, h, r = st.leather(t, "#33241a", "#8a7355", 0.4 * step(0.4, 1.0, np.abs(t.N[:, 2])), 1.0, 0.78, 8)
     k, g = st.stitch(t.edge, st.run(t.P), 0.0026, 0.0046, 0.0009)
     C = st.mix(C, "#a68a5c", 0.6 * k * (t.N[:, 2] > 0.6))
-    return dict(color=st.mix(C, "#8f7a5c", 0.32), rough=r, height=h)
+    return dict(color=st.mix(C, "#8f7a5c", 0.32), rough=r, height=h, cloth="leather")
 
 
 def p_heel(t):
     C, h, r = st.leather(t, "#3a271b", "#7d6248", 0.2, 1.0, 0.68, 9)
     l = step(0.16, 0.02, np.abs(np.mod(t.P[:, 2] / 0.0052, 1) - 0.5))  # layers of leather
-    return dict(color=st.mix(st.shade(C, 1 - 0.35 * l * (np.abs(t.N[:, 2]) < 0.6)), "#8f7a5c", 0.25), rough=r, height=h - 0.0004 * l)
+    return dict(color=st.mix(st.shade(C, 1 - 0.35 * l * (np.abs(t.N[:, 2]) < 0.6)), "#8f7a5c", 0.25), rough=r, height=h - 0.0004 * l, cloth="leather")
 
 
 def p_brass(t):
@@ -775,14 +798,19 @@ def p_horn(t):
 
 
 def p_loop(t):
-    return dict(zip(("color", "height", "rough"), st.denim(t, "#36434f", "#87929a", worn=0.15)), cloth="denim")
+    return dict(zip(("color", "height", "rough"), denim(t, worn=0.15)), cloth="denim")
 
 
 def p_belt_edge(t):
-    return field.hide(t, "#3b2417", "#8a6240")
+    return dict(field.hide(t, "#3b2417", "#8a6240"), cloth="leather")
+
+
+GEAR = ("hat", "belt", "buckle", "shoe", "star", "button", "cuff button", "scarf", "fleece")
 
 
 def build(res):
-    """Body, bones and {sheet: (object, pieces, pictures)}."""
+    """Body, bones and {sheet: (object, pieces, pictures)}. Hat, leather, metal, neckerchief and fleece have a sheet of their own, so that everything is sharper up close."""
     H, B, body, hand = pieces()
-    return H, B, a.sheets(body=(body, res, 0.0016), gloves=(hand, res // 2))
+    gear_ = [q for q in body if q.name.startswith(GEAR) and not q.name.startswith("belt loop")]
+    body = [q for q in body if not any(q is g for g in gear_)]
+    return H, B, a.sheets(body=(body, res, 0.0016), gear=(gear_, res, 0.0016), gloves=(hand, res // 2, 0.0025))
