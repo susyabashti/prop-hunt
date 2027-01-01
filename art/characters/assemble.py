@@ -57,6 +57,50 @@ def lighter(x, F, count, name="low"):
     return y, G
 
 
+def along_middle(y, T, x, near=0.0055):
+    """The same light mesh with edges along the seam in the middle (x = 0), so that the seam and the edge of the panels run straight. x = the points of the detailed surface."""
+    y, T = np.array(y, float), np.asarray(T)
+    tree = cKDTree(x[np.abs(x[:, 0]) < 0.012])
+
+    def onto(q):
+        q = np.array(q, float)
+        q[:, 0] = 0
+        q[:, 1:] = tree.data[tree.query(q)[1]][:, 1:]
+        return q
+    k = np.abs(y[:, 0]) < near
+    old, y[k] = y[k].copy(), onto(y[k])
+    far = np.linalg.norm(y[k] - old, axis=1) > 2 * near
+    y[np.flatnonzero(k)[far]] = old[far]
+    side = np.sign(y[:, 0]) * (np.abs(y[:, 0]) > 1e-9)
+    E = np.unique(np.sort(T[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), 1), axis=0)
+    E = E[side[E[:, 0]] * side[E[:, 1]] < 0]
+    if not len(E):
+        return y, T
+    w = y[E[:, 0], 0] / (y[E[:, 0], 0] - y[E[:, 1], 0])
+    cut = onto(y[E[:, 0]] + (y[E[:, 1]] - y[E[:, 0]]) * w[:, None])
+    at = {tuple(e): len(y) + i for i, e in enumerate(E.tolist())}
+    out = []
+    for t in T.tolist():
+        ring = []
+        for i in range(3):
+            p, q = t[i], t[(i + 1) % 3]
+            ring.append(p)
+            m = at.get((min(p, q), max(p, q)))
+            if m is not None:
+                ring.append(m)
+        if len(ring) == 4:  # one corner is on the seam already
+            i = next(i for i, p in enumerate(ring) if p >= len(y))
+            ring = ring[i:] + ring[:i]
+            out += [ring[:3], [ring[0], ring[2], ring[3]]]
+        elif len(ring) == 5:
+            i = next(i for i in range(5) if ring[i] >= len(y) and ring[(i + 2) % 5] >= len(y))
+            r = ring[i:] + ring[:i]  # r[0], r[1], r[2] = the corner that stands alone, between both cuts
+            out += [r[:3], [r[0], r[2], r[3]], [r[0], r[3], r[4]]]
+        else:
+            out.append(ring)
+    return np.concatenate([y, cut]), np.array(out)
+
+
 class Piece:
     """One garment. x, F: game mesh. hi: dict with the detailed surface (x, F, N and any values per point)."""
 
@@ -71,6 +115,23 @@ class Piece:
 
 def hi(x, F, **more):
     return dict(x=np.asarray(x, float), F=np.asarray(F), N=c.normals(np.asarray(x, float), np.asarray(F)), **more)
+
+
+def again(o, L):
+    """Now and then METHOD fails on a panel and leaves it without any room on the sheet. Those are flattened once more, in the simpler way."""
+    bpy.ops.object.mode_set(mode="OBJECT")
+    me = o.data
+    uv = np.empty(len(me.loops) * 2, np.float32)
+    me.uv_layers[0].uv.foreach_get("vector", uv)
+    uv = uv.reshape(-1, 3, 2)
+    (ax, ay), (bx, by) = (uv[:, 1] - uv[:, 0]).T, (uv[:, 2] - uv[:, 0]).T
+    bad = np.bincount(L, np.abs(ax * by - ay * bx)) < 1e-9
+    me.polygons.foreach_set("select", bad[L])
+    me.update()
+    bpy.ops.object.mode_set(mode="EDIT")
+    if bad[np.unique(L)].any():
+        bpy.ops.uv.unwrap(method="CONFORMAL", margin=0.0)
+    bpy.ops.mesh.select_all(action="SELECT")
 
 
 def lay_flat(me, X, F, L):
@@ -131,6 +192,7 @@ def unwrap(pieces, name, margin=0.004, res=2048):
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.unwrap(method=METHOD, margin=0.0)
+    again(o, L)
     bpy.ops.object.mode_set(mode="OBJECT")
     lay_flat(me, X, F, L)
     bpy.ops.object.mode_set(mode="EDIT")

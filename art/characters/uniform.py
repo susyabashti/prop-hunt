@@ -170,13 +170,15 @@ def shirt_pieces(q, B, rig, paint, edge, count=4200, pocket=None, over=(0.0, 0.0
     return out
 
 
-def trouser_pieces(x, F, W, rest, B, paint, count=4200, pocket=None, high=0.006, scale=0.95):
-    """Trousers as one piece of four panels."""
+def trouser_pieces(x, F, W, rest, B, paint, count=4200, pocket=None, high=0.006, scale=0.95, middle=False):
+    """Trousers as one piece of four panels. middle = edges along the seam in the middle, for a fly seen from close up."""
     if pocket is not None:
         u, r = on_leg(x, B)
         x = raised(x, F, pocket(u, x[:, 2]), high)
     h = a.hi(x, F, rest=rest, ridge=sew.ridges(x, F))
     y, T = a.lighter(x, F, count)
+    if middle:
+        y, T = a.along_middle(y, T, x)
     m = y[T].mean(1)
     lab = a.tidy((m[:, 0] < 0) * 2 + (m[:, 1] > np.interp(m[:, 2], *tailor.side_line(B))), T)
     return a.Piece("trousers", y, T, h, lab, paint, scale, W=sew.nearest(x, y, W)[0])

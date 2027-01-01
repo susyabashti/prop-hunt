@@ -368,7 +368,8 @@ class Rig(carrier.Rig):
         self.pad("pack", m, ring, [(0.004, 0.010), (0.0, 0.016), (-0.002, 0.036), (0.002, D - 0.005), (0.0095, D + 0.001), (0.019, D + 0.003)], paint, walls=3, grid=0.049, rise=puff, fine=0.006, scale=1.05)
 
         for i, v in enumerate((0.062, 0.034)):  # two sliders on his right side, with pullers of cord
-            self.puller(f"pack pull {i}", mt.Flat(m(np.array(-0.1300), np.array(v), np.array(0.034)), -m.x, m.y), self.by_height, lean=0.08 * (1 - 2 * i), cord=i == 0)
+            f = mt.Flat(m(np.array(-0.1300), np.array(v), np.array(0.034)), -m.x, m.y)
+            self.add(*th.slider(f"pack zip {i}", f, self.by_height, pal, 1.15, long=0.0300, cord="#7d6f52"))
 
         def tube(name, P, r, k, paint, parts=1):
             v, f = shapes.tube(P, r, k)
@@ -402,7 +403,7 @@ class Rig(carrier.Rig):
             n = np.abs(st.n_(t.P, 55, 733, 2))
             k.tint(pal["pale"], 0.34 * np.exp(-(n / 0.05) ** 2) * step(0.06, 0.0, np.hypot(t.u, t.v)))
             return k.worn(np.minimum(np.abs(t.h - 0.0165), t.e + 9 * ~on), 0.36, 0.0040).dust(0.20).done()
-row = np.zeros(len(self.names))  # half and half, so that joints.py shares it out between shin, knee and thigh like the cloth below
+        row = np.zeros(len(self.names))  # half and half, so that joints.py shares it out between shin, knee and thigh like the cloth below
         row[[self.names.index("thigh_l"), self.names.index("calf_l")]] = 0.5
         W = lambda x: np.repeat(row[None], len(x), 0)
         rise = lambda u, v: 0.004 * np.clip(1 - (u / 0.067) ** 2, 0, 1) * np.clip(1 - (v / 0.095) ** 2, 0, 1)

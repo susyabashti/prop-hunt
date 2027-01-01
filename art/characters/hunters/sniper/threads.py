@@ -72,6 +72,12 @@ class Ink(Plain):
         C = st.mix(C, worn or self.pal["pale"], np.clip(wear * (0.5 + 0.5 * big) + 0.28 * sc, 0, 0.6))
         return C, h + 0.00005 * mid, np.clip(r + 0.10 * sc, 0.3, 0.95).astype(np.float32)
 
+    def polymer(self, col=None, seed=431, rough=0.52):
+        """Moulded plastic: one even colour, dull where hands and sand have rubbed it."""
+        C, h, r = self.calm(col or self.pal["dark"], seed, rough, (0.015, 0.03))
+        mid, big = broad(self.t, seed + 3, 110, 18)
+        return st.mix(C, "#8c8a86", 0.05 * step(0.4, 1.5, mid + 0.6 * big)), h, np.clip(r + 0.05 * big, 0.25, 0.9).astype(np.float32)
+
     def folds(self, C, pale, most, dark, least):
         """Ridges of the folds fade, the valleys keep their colour."""
         if "ridge" in self.t.piece.hi:
@@ -158,8 +164,9 @@ class Ink(Plain):
         self.tint(self.pal["thread"], 0.62 * k * (0.75 + 0.25 * np.sin(v * 2 * np.pi / 0.0016))).up(0.0004 * k)
         return self.tint(self.pal["pale"], 0.30 * step(0.0014, 0.0, np.abs(d + 0.0007)))
 
-    def zip(self, d, along, cloth=0.0085, col=None, teeth="#8b7c5e", wide=0.0027, pitch=0.0025, shine=0.0):
+    def zip(self, d, along, cloth=0.0085, col=None, teeth="#8b7c5e", wide=0.0027, pitch=0.0025, shine=0.0, half=None):
         """A closed zip: tape between two welts and, in the middle, teeth that reach into each other from both sides. d = signed distance to its line."""
+        wide = half or wide
         e = np.abs(d)
         tape = step(cloth, cloth - 0.0006, e)
         self.over(tape, "web", col or self.pal["nylon"]).up(-0.0014 * tape)
@@ -178,6 +185,27 @@ class Ink(Plain):
 
 
 # ---------------------------------------------------------------- small things with a shape of their own
+
+def steel(pal, col="#7f7256", rough=0.38, metal=0.0):
+    def paint(t):
+        k = Ink(t, pal, "polymer", col, rough=rough).worn(t.e, 0.40, 0.0010)
+        k.m = np.full(len(t.P), metal, np.float32)
+        return k.done()
+    return paint
+
+
+def slider(name, m, W, pal, size=1.0, long=0.0230, col="#7f7256", metal=0.0, cord=None):
+    """The slider of a zip, its bridge, and the puller that hangs from it along -v of the mount."""
+    s, p = size, steel(pal, col, metal=metal)
+
+    def pull(t):
+        k = Ink(t, pal, "polymer", cord or col, rough=0.5 if cord else 0.36).worn(t.e, 0.40, 0.0010)
+        k.hole(np.hypot(t.u, t.v + long * s * 0.84) - 0.0016 * s, 0.0012, 0.6)
+        k.m = np.full(len(t.P), 0.0 if cord else metal, np.float32)
+        return k.done()
+    return [mt.pad(name + " slider", m, np.array([(-0.0036, -0.0052), (0.0036, -0.0052), (0.0052, 0.0052), (-0.0052, 0.0052)]) * s, [(0, -0.0020), (0, 0.0016 * s), (0.0010 * s, 0.0026 * s)], p, W=W, scale=1.6),
+            mt.pad(name + " puller", m, mt.box(0.0054 * s, long * s, 0.0018 * s, 1, (0.0006, -long * s * 0.44)), [(0, 0.0010 * s), (0, 0.0034 * s), (0.0008 * s, 0.0042 * s)], pull, W=W, scale=1.6)]
+
 
 def button(name, m, W, pal, r=0.0075, at=(0.0, 0.0), lift=0.0):
     """A dull plastic button with a raised rim and four holes, sewn on with pale thread."""

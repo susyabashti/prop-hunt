@@ -102,7 +102,7 @@ def pieces():
     h = a.hi(x, F, al=al.astype(np.float32), q=q.astype(np.float32))
     y, T = a.lighter(x, F, 780)
     body.append(a.Piece("collar", y, T, h, np.zeros(len(T), int), p_collar, 1.1, W=soft(whole, shirt["W"], y)))
-    g.front_zip(shirt["x"], shirt["F"], shirt["W"], line[0][2] + 0.002, line[0][2] - 0.075, PAL["jersey"], "jersey")
+    g.front_zip(shirt["x"], shirt["F"], shirt["W"], line[0][2] - 0.004, line[0][2] - 0.075, PAL["jersey"], "jersey")
 
     # ---- the trousers
     x = tailor.legs_apart(trousers, B, names)
@@ -114,7 +114,7 @@ def pieces():
     g.__dict__.pop("_legs", None)
     g.knees()
     fastenings(g, shirt, lift, down, round_, B)
-    legs = [uniform.trouser_pieces(x, G, W, rest, B, lambda t: p_trousers(t, B), 3350, lambda u, z: step(0.0, -0.004, CARGO(u, z, B)), 0.0080)]
+    legs = [uniform.trouser_pieces(x, G, W, rest, B, lambda t: p_trousers(t, B), 3150, lambda u, z: step(0.0, -0.004, CARGO(u, z, B)), 0.0080, middle=True)]
     legs += uniform.boot_pieces(boots, B, bx, bW, PAL, lambda t: p_boot(t, B, sc.TALL), uniform.lace_paint(PAL), *LACES, 0.9, 800, lugs=17, lip=0.0100, lace_r=0.0021, hooks=False)
     return H, B, dict(body=body, legs=legs, gear=g.out, gloves=[sew.glove(gloves, B, p_glove, 2400)], hat=headgear.pieces(H))
 
@@ -230,8 +230,8 @@ def p_trousers(t, B):
     # the zips in the hand pockets
     a_, b_ = hand_pocket(ax, z - hip)
     on = front & (ax > 0.06) & (b_ > -0.080) & (b_ < 0.044)
-    k.lap(np.where(front & (ax > 0.05) & (z > hip - 0.05) & (np.abs(b_ + 0.018) < 0.074), np.abs(a_) * -1 + 0.0066, -9), b_, 0.0009, ())
-    k.over(on & (np.abs(a_) < 0.0064), "web", "#a08f6e").up(-0.0010 * step(0.0066, 0.0056, np.where(on, np.abs(a_), 9)))  # the zip itself lies on this
+    k.lap(np.where(front & (ax > 0.05) & (z > hip - 0.05) & (np.abs(b_ + 0.018) < 0.0645), np.abs(a_) * -1 + 0.0066, -9), b_, 0.0009, ())
+    k.over(on & (np.abs(a_) < 0.0064), "web", "#a08f6e").weave(None, (on & (np.abs(a_) < 0.0064)).astype(np.float32)).up(-0.0010 * step(0.0066, 0.0056, np.where(on, np.abs(a_), 9)))  # the zip itself lies on this
     for e in (-0.0825, 0.0460):
         k.tack(np.where(front & (ax > 0.05), a_, 9), b_, (0.0, e), 0.0150)
     # behind: a yoke, and one pocket under a flap on his right
@@ -282,17 +282,18 @@ def fastenings(g, shirt, lift, down, round_, B):
         a_, b_ = hand_pocket(np.abs(x[:, 0]), x[:, 2] - hip)
         at = np.where((me & front)[:, None], np.stack([a_, b_], 1), 9)
         # the zip is a strip of its own, so that its teeth are sharp
-        spots = [th.spot(x, F, W, at, (0.0, b), (-s * WAY[1], 0, WAY[0])) for b in np.linspace(0.030, -0.0800, 9)]
-        P, N = np.array([m.at + m.z * 0.0022 for m, _ in spots]), np.array([m.z for m, _ in spots])
+        spots = [th.spot(x, F, W, at, (0.0, b), (-s * WAY[1], 0, WAY[0])) for b in np.r_[np.linspace(0.030, -0.0800, 8), -0.0835]]
+        rise = np.r_[np.full(len(spots) - 1, 0.0004), -0.0020]  # flat between its welts, and the end goes in under the cloth
+        P, N = np.array([m.at + m.z * h for (m, _), h in zip(spots, rise)]), np.array([m.z for m, _ in spots])
         V = np.concatenate([w(np.zeros((1, 3))) for _, w in spots])
         tree = cKDTree(P)
 
         def teeth(t):
-            return Ink(t, PAL, "twill").zip(t.a * 0.0078, t.s, 0.0056, "#a08f6e", teeth="#8a744a", shine=0.6, wide=0.0024, pitch=0.0023).done()
-        g.add(mt.strip(f"pocket zip {s}", P, N, 0.0156, 0.0014, teeth, W=lambda y, tree=tree, V=V: V[tree.query(y)[1]], scale=2.2, parts=1))
+            return Ink(t, PAL, "web", "#a08f6e").zip(t.a * 0.0052, t.s, 0.0062, "#a08f6e", teeth="#75664a", shine=0.5, wide=0.0024, pitch=0.0023).weave(None, np.ones(len(t.P), np.float32)).done()
+        g.add(mt.strip(f"pocket zip {s}", P, N, 0.0104, 0.0010, teeth, W=lambda y, tree=tree, V=V: V[tree.query(y)[1]], scale=2.2, parts=1))
         m, w = spots[3]
         m.at = m.at + m.z * 0.0040
-        g.puller(f"pocket pull {s}", m, w, lean=0.12 * s, cord=True, col="#7d6a46")
+        g.add(*th.slider(f"pocket {s}", m, w, PAL, 1.05, col="#4d473c", metal=0.5, long=0.0260))
         on = (shirt["arm"] > 0.9) & (shirt["x"][:, 0] * s > 0)
         at = np.where(on[:, None], np.stack([round_, down - wrist + 0.036], 1), 9)
         g.add(th.button(f"cuff button {s}", *th.spot(lift, shirt["F"], shirt["W"], at, CUFF, (0, 0, 1)), PAL, lift=0.0004))
