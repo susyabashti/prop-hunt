@@ -5,6 +5,7 @@
 #include <string_view>
 
 #include "input/controls.h"
+#include "sim/forms.h"
 #include "sim/prop_looks.h"
 #include "sim/weapons.h"
 #include "ui/theme.h"
@@ -58,6 +59,9 @@ struct Settings {
     float text_scale() const { return text_size == 0 ? 1.f : text_size == 1 ? 1.12f : 1.25f; }
 };
 
+constexpr uint32_t kAnyMap = (1u << kMapCount) - 1;
+static_assert(kMapCount <= 24, "Settings are read as a float, which cannot hold more bits");
+
 // What the player takes into a match.
 struct Profile {
     Loadout loadout;
@@ -67,7 +71,8 @@ struct Profile {
     float glove_wear = 0;
     std::string hunter = "marshal";  // Who you are when you hunt: an id from content/characters/hunters.json.
     PropLook prop;                   // The smoke, the decoys and the last laugh of their Prop.
-    uint8_t maps = 0b11111111;       // Wanted maps, one bit each.
+    uint32_t maps = kAnyMap;         // Wanted maps, one bit each. All of them is "any map", also once there are more.
+    int friends_map = 0;             // The one for a private match.
     int team_size = 6;
 };
 

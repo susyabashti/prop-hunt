@@ -157,7 +157,7 @@ void friends() {
     guest.ask(What::kJoinMatch, 0, "nonsense");
     CHECK(!guest.flow.menu().problem.empty() && !guest.flow.menu().finding, "a wrong code should be explained");
     host.profile.team_size = 4;
-    host.profile.maps = 1 << int(MapId::kWorkshop);
+    host.profile.friends_map = int(MapId::kWorkshop);
     host.ask(What::kInvite);
     CHECK(host.flow.menu().invite_code == "OPEN", "there is no invite code");
     guest.ask(What::kJoinMatch, 0, "OPEN");
