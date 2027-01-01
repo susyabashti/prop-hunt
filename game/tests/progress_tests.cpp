@@ -570,7 +570,7 @@ void a_week_begins_with_double_xp() {
 
 // Nobody knows who comes next, the rare ones tend to come late, and nobody comes twice.
 void hunters_are_a_surprise() {
-    const std::vector<Stranger> all = {{"a", Rarity::kCommon}, {"b", Rarity::kFine}, {"c", Rarity::kRare}, {"d", Rarity::kLegendary}};
+    const std::vector<Stranger> all = {{"a", Rarity::kCommon}, {"b", Rarity::kUncommon}, {"c", Rarity::kRare}, {"d", Rarity::kLegendary}};
     std::map<std::string, int> first;
     constexpr int kPlayers = 20000;
     for (int i = 0; i < kPlayers; ++i) {
@@ -653,7 +653,7 @@ void barrels_hold_what_they_should() {
             CHECK(r != Rarity::kCount && fits(i.weapon, i.look) && (i.weapon.empty() ? find_glove(i.look) >= 0 : find_weapon(i.weapon.c_str()) >= 0 && find_finish(i.look) >= 0), "%s on %s", i.look.c_str(), i.weapon.c_str());
             CHECK(i.wear >= 0 && i.wear < 1 && i.pattern >= 0 && i.pattern < 1000, "wear %f, pattern %d", double(i.wear), i.pattern);
             different.insert(i.weapon + " " + i.look);
-            fine += r >= Rarity::kFine, legendary += r == Rarity::kLegendary;
+            fine += r >= Rarity::kUncommon, legendary += r == Rarity::kLegendary;
             carried += i.weapon.empty() || std::find(kCarried.begin(), kCarried.end(), i.weapon) != kCarried.end();
             if (n % 21 < 19) ++looks[int(r)], ++free;
             ++conditions[condition_of(i.wear)];
