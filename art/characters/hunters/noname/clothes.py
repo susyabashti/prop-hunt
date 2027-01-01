@@ -49,7 +49,7 @@ def hat(H, B, body, bodies, nu=160):
         dip = -0.014 * np.clip(-k, 0, 1) ** 2 * u ** 1.5 - 0.009 * np.clip(k, 0, 1) ** 2 * u ** 1.5
         rows.append(np.stack([x, y, lift + edge + dip - 0.0035 * np.sin(np.pi * u) + 0.0028 * u * np.sin(3 * th + 0.5) + 0.0020 * u * np.sin(5 * th + 2)], 1))
     P = np.concatenate(rows)
-    P += tex.noise(P[None], 45, 8, 2)[0][:, None] * 0.0009
+    P += tex.noise(P[None], 22, 8, 2)[0][:, None] * 0.0006
     t, q = math.radians(-5), math.radians(-2.5)
     R = np.array([[1, 0, 0], [0, math.cos(t), -math.sin(t)], [0, math.sin(t), math.cos(t)]]) @ np.array([[math.cos(q), 0, math.sin(q)], [0, 1, 0], [-math.sin(q), 0, math.cos(q)]])
     eyes = (H.joint("l-eye") + H.joint("r-eye")) / 2
@@ -367,7 +367,7 @@ def fold(H, B, body, bodies, nu=236, nv=64):
         for _ in range(times):
             ring = (np.roll(ring, 1, 1) + 2 * ring + np.roll(ring, -1, 1)) / 4
         return y + (ring.reshape(-1, 3) - y) * np.repeat(step(from_, to, q[:, 0]), nu)[:, None]
-    y = even(y, 110, 0.55, 0.95)
+    y = even(even(y, 9, -1.0, -0.5), 110, 0.55, 0.95)
     # over his left arm the hem lies on the sleeve, so that it goes with the arm and does not stand off like a cape
     from scipy.spatial import cKDTree
     d_ = where.load(ME, "shirt")
@@ -378,8 +378,9 @@ def fold(H, B, body, bodies, nu=236, nv=64):
     y = y + (arm_[i] + aN[i] * 0.0110 - y) * (0.85 * hug * step(0.011, 0.030, far) * step(0.16, 0.09, far))[:, None]
     for times, soft in ((40, 4), (14, 2), (5, 1)):
         for tree in under:
-            y = c.clear(y, tree, 0.0035)
-        y = c.relax(even(y, times, 0.60, 0.90), F, soft, 0.5)
+            away = c.clear(y, tree, 0.0035) - y
+            y = y + even(away, 6, -1.0, -0.5)  # a push here lifts the wool beside it too, or the edge of the poncho below would pleat it
+        y = c.relax(even(even(y, 4, -1.0, -0.5), times, 0.60, 0.90), F, soft, 0.5)
     # the inside of the roll, and the lower edge turned under
     Y = y.reshape(nv, nu, 3)
     a_, b_ = M.at(th, first - 0.004, 0.009), M.at(th, first + 0.004, 0.002)

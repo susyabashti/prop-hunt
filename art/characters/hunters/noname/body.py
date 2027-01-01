@@ -12,7 +12,7 @@ SHAPE = {
     "head/head-rectangular": 0.45, "head/head-fat": -0.35, "head/head-scale-vert": 0.12,
     "forehead/forehead-temple": -0.25, "forehead/forehead-trans": -0.05,
     "eyebrows/eyebrows-trans-forward": 0.55, "eyebrows/eyebrows-trans-down": 0.45, "eyebrows/eyebrows-angle-down": 0.40,
-    "eyes/*-eye-eyefold-down": 0.25, "eyes/*-eye-bag": 0.40, "eyes/*-eye-push1-in": 0.25, "eyes/*-eye-height2": -0.28, "eyes/*-eye-height3": -0.12,
+    "eyes/*-eye-eyefold-down": 0.25, "eyes/*-eye-bag": 0.40, "eyes/*-eye-push1-in": 0.25, "eyes/*-eye-height2": -0.10, "eyes/*-eye-height3": -0.02,
     "nose/nose-hump": 0.35, "nose/nose-scale-vert": 0.20, "nose/nose-scale-horiz": 0.02, "nose/nose-point-down": 0.10, "nose/nose-point-width": 0.10,
     "cheek/*-cheek-bones": 0.70, "cheek/*-cheek-inner": -0.50, "cheek/*-cheek-volume": -0.45,
     "chin/chin-width": 0.25, "chin/chin-bones": 0.45, "chin/chin-prominent": 0.30,
@@ -35,7 +35,7 @@ SKIN = dict(base="#a6785b", like="#c08a68", age=1.25, red=0.34, sun=1.0, freckle
 EYES = dict(dark="#33403c", mid="#6c8078", light="#a5b3a0", amber=0.30, white="#beb3a5")
 GREY = (5, 6)  # which locks of the hair's picture are grey: for the chin
 # the upper row of that picture is for his head, the lower one for the beard, where single hairs are seen
-HAIR = dict(dark="#23170e", light="#7a5232", grey="#a39686", greys=0.05, roots=0.12, waves=0.05, clump=0.55, paler=(GREY, "#5a5047", "#a89f93"),
+HAIR = dict(dark="#1a100a", light="#56371f", grey="#857a6c", greys=0.035, roots=0.12, waves=0.05, clump=0.25, paler=(GREY, "#5a5047", "#a89f93"),
             strands=((120, 2.0), (105, 2.2), (125, 1.9), (100, 2.2), (110, 2.1)) + ((40, 2.4),) * 3 + ((13, 3.8), (11, 4.0), (14, 3.4), (10, 4.2), (12, 3.8), (12, 3.6), (10, 3.8), (9, 3.6)))
 HAIR_ROUGH = 0.58
 
@@ -54,7 +54,7 @@ class Solid:
     outside = _S.outside
 
 
-def locks(H, S, eyes, n=180, seg=8, width=0.0215, seed=3, brim=0.050):
+def locks(H, S, eyes, n=165, seg=9, width=0.0300, seed=3, brim=0.050):
     """Wavy brown hair under the hat: pushed behind the ears, curling out at the nape, and loose in front of the ears."""
     import hair as h
     import skinpaint
@@ -71,7 +71,7 @@ def locks(H, S, eyes, n=180, seg=8, width=0.0215, seed=3, brim=0.050):
     s, A = np.sign(a), np.abs(a)
     front = step(1.62, 1.36, A + rng.normal(0, 0.05, n))  # the part before the ear
     side = step(2.35, 1.9, A) * (1 - front)
-    way = np.stack([0.18 * s, 0.25 * front + 1.0 * side + 0.25, np.full(n, -0.85) + 0.25 * side], 1) + nr * 0.45 + rng.normal(0, 0.16, (n, 3))
+    way = np.stack([0.18 * s, 0.25 * front + 1.0 * side + 0.25, np.full(n, -0.85) + 0.25 * side], 1) + nr * 0.45 + rng.normal(0, 0.09, (n, 3))
     lay = 0.004 + 0.021 * rng.random(n) ** 1.1 * (1 - 0.45 * front)
     lean = np.stack([0.05 * s, 0.4 - 0.2 * front, np.full(n, -0.2)], 1)
     low = np.interp(A, [1.2, 1.5, 1.75, 2.2, 3.14], [-0.036, -0.044, -0.078, -0.100, -0.108])  # how far below the eyes it reaches
@@ -82,8 +82,8 @@ def locks(H, S, eyes, n=180, seg=8, width=0.0215, seed=3, brim=0.050):
     # soft waves as wide as a finger, the same way in neighbouring locks
     T = np.gradient(C, axis=1)
     W = np.cross(T / np.maximum(np.linalg.norm(T, axis=2, keepdims=True), 1e-9), O)
-    turn = (2 * np.pi * L / rng.uniform(0.072, 0.100, n))[:, None, None] * t + (2.2 * np.sin(p @ (70.0, 50.0, 0.0)) + rng.normal(0, 0.5, n))[:, None, None]
-    high = (rng.uniform(0.0050, 0.0095, n) * (1 - 0.35 * front))[:, None, None] * np.clip(t * 3, 0, 1)
+    turn = (2 * np.pi * L / rng.uniform(0.105, 0.150, n))[:, None, None] * t + (2.2 * np.sin(p @ (70.0, 50.0, 0.0)) + rng.normal(0, 0.35, n))[:, None, None]
+    high = (rng.uniform(0.0050, 0.0085, n) * (1 - 0.35 * front))[:, None, None] * np.clip(t * 3, 0, 1)
     C = C + W * high * np.sin(turn) + O * high * 0.7 * (1 + np.cos(turn))
     ends = (t ** 2.5) * (rng.uniform(0.002, 0.014, n) * (1 - 0.5 * front))[:, None, None]  # the ends turn up and away
     C = C + O * ends + np.array([0, 0, 1.0]) * ends * 0.55
@@ -124,7 +124,7 @@ def hair(H, P, N, mask, hat=None):
         p = C.reshape(-1, 3)
         d, i = cKDTree(hat[0]).query(p)
         over = ((p - hat[0][i]) * hat[1][i]).sum(1) + 0.0045
-        C = (p - hat[1][i] * (np.maximum(over, 0) * (d < 0.03))[:, None]).reshape(C.shape)
+        C = (p - hat[1][i] * (np.maximum(over, 0) * (d < 0.06))[:, None]).reshape(C.shape)
     chin = lambda s: step(0.585, 0.640, s.u) * step(0.085, 0.040, s.w)
     return [h.ribbons("brows", *h.brows(S, n=86, length=0.0150, **BROW), h.BROW, seed=1, twist=0.6),
             h.ribbons("beard", *h.beard(S, eyes, n=250, chin=0.014, cheek=0.008, width=0.0078, thick=0.004, wave=0.15, area=lambda s: 1 - 0.55 * chin(s)), short, seed=5, twist=0.35, puff=0.88, taper=0.3),

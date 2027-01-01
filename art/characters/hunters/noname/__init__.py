@@ -16,3 +16,12 @@ PICKED = dict(length=1.7, at=(0.45, 0.60, 0.95, 1.10), wrist=((0.205, -0.045, 0.
               points=((-0.52, 0.84, 0.06),) * 4, across=((-0.50, -0.36, 0.78),) * 4, fingers=(9, 13, 58, 64), thumb=26, nod=((0.2, 2), (0.62, -9), (0.95, -8), (1.25, 2)), face="suspicious")
 # what is taken off the finished body (balance.py)
 BALANCE = dict(hips=0.012, seat=0.030, thigh=0.014, knee=0.05, crotch=(0.09, 0.035), wrapped=True, fringe=9)
+
+
+def _hip(p):
+    """Where his poncho hangs over his right hip: there the arm presses it against vest and belt. p = points, z up, looking along +y at him."""
+    from skinpaint import step
+    return step(0.02, -0.03, p[:, 0]) * step(-0.27, -0.22, p[:, 0]) * step(-0.03, -0.07, p[:, 1]) * step(1.40, 1.32, p[:, 2])
+
+
+SETTLE = dict(at=_hip, gap=0.007, size=(0.4, 0.9))
