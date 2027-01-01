@@ -61,6 +61,7 @@ struct Changes {
     uint16_t last_corner = 5;
     float view = 50;
     bool loose = false;
+    bool fabric = false;  // The image says which fabric is where, and is not a colour.
 };
 
 std::vector<uint8_t> strip(const Changes& c = {}) {
@@ -91,7 +92,7 @@ std::vector<uint8_t> strip(const Changes& c = {}) {
                              "{\"input\":" + n(times) + ",\"output\":" + n(curve) + ",\"interpolation\":\"CUBICSPLINE\"}]";
     return g.file("\"scenes\":[{\"nodes\":[0,1],\"extras\":{\"fov\":" + std::to_string(c.view) + "}}],\"nodes\":[{\"name\":\"cloth\",\"mesh\":0,\"skin\":0},{\"name\":\"low\",\"children\":[2]},{\"name\":\"high\",\"translation\":[0,1,0]" + c.node_extra + "}],"
                   "\"skins\":[{\"joints\":[" + bones + "],\"inverseBindMatrices\":" + n(to_bone) + "}],"
-                  "\"materials\":[{\"name\":\"linen\",\"pbrMetallicRoughness\":{\"metallicFactor\":0" + (c.image.empty() ? "" : ",\"baseColorTexture\":{\"index\":0}") + "}}],"
+                  "\"materials\":[{\"name\":\"linen\",\"pbrMetallicRoughness\":{\"metallicFactor\":0" + (c.image.empty() || c.fabric ? "" : ",\"baseColorTexture\":{\"index\":0}") + "}" + (c.fabric ? ",\"extras\":{\"fabric\":{\"index\":0}}" : "") + "}],"
                   + (c.image.empty() ? "" : "\"textures\":[{\"source\":0}],\"images\":[" + c.image + "],") +
                   "\"meshes\":[{\"name\":\"cloth\",\"extras\":{\"targetNames\":[\"smile\"]},\"primitives\":[{\"material\":0,\"indices\":" + n(corners) + ",\"targets\":[{\"POSITION\":" + n(smile) + "}],"
                   "\"attributes\":{\"POSITION\":" + n(position) + ",\"NORMAL\":" + n(normal) + ",\"TEXCOORD_0\":" + n(uv) + ",\"JOINTS_0\":" + n(joints) + ",\"WEIGHTS_0\":" + n(weights) + slack + "}}]}],"
@@ -148,6 +149,17 @@ void loose_cloth_says_so() {
         CHECK(near(unpack_direction(v.tangent), unpack_direction(plain.tangent), 2e-3f) && tangent_side(v.tangent) == tangent_side(plain.tangent), "corner %d has another tangent", i);
     }
     CHECK(m.parts[0].bounds.hi.z > 1 && m.parts[0].bounds.lo.z < -1 && tied.parts[0].bounds.hi.z == 0, "the bounds have no room for the wind");
+}
+
+void clothes_say_what_they_are_made_of() {
+    Changes c;
+    c.fabric = true;
+    c.image = "{\"name\":\"linen-fabric\",\"bufferView\":0}";
+    Model m;
+    std::string error;
+    CHECK(load_glb(strip(c), m, error), "%s", error.c_str());
+    CHECK(m.images.size() == 1 && m.images[0].exact && !m.images[0].colour, "the picture of the fabrics may be squeezed");
+    CHECK(m.materials.size() == 1 && m.materials[0].values.fabric_image == 1 && m.materials[0].values.colour_image == 0, "the clothes do not know their fabric");
 }
 
 void broken_files_give_a_reason() {
@@ -673,6 +685,7 @@ void check_models() {
     directions_survive_packing();
     a_model_loads_as_it_was_made();
     loose_cloth_says_so();
+    clothes_say_what_they_are_made_of();
     broken_files_give_a_reason();
     clips_move_bones_and_faces();
     puppets_stay_inside_their_bounds();

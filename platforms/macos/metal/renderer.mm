@@ -96,6 +96,7 @@ public:
         @autoreleasepool {  // Lets go of everything that was only needed for loading.
             if (!load_images(scene, [resources URLByAppendingPathComponent:@"packed-pictures"], error)) return false;
         }
+        fabrics_ = load_fabrics(device, [resources URLByAppendingPathComponent:@"content/fabrics/fabrics.jpg"]);
         make_fixed_textures(scene);
         make_timers();
         auto t = Clock::now();
@@ -1363,6 +1364,7 @@ private:
         [enc setFragmentTexture:air_total_ atIndex:2];
         for (NSUInteger i = 0; i < 3; ++i) [enc setFragmentTexture:light_->bounce[i] atIndex:3 + i];
         [enc setFragmentTexture:light_->reflection atIndex:6];
+        [enc setFragmentTexture:fabrics_ atIndex:14];
         [enc setFragmentSamplerState:sampler_ atIndex:0];
         // The player's own hands come first, because they hide what is behind them.
         [enc setCullMode:MTLCullModeNone];
@@ -1498,6 +1500,7 @@ private:
     uint32_t arranged_ = 0;
     DrawOptions options_;
     Detail detail_;
+    id<MTLTexture> fabrics_;                          // Close-ups of cloth and leather, a layer for each.
     id<MTLSamplerState> sampler_;                     // For the pictures on surfaces.
     uint32_t full_width_ = 0, full_height_ = 0;       // Of what is shown.
     uint32_t slot_ = 0, frame_number_ = 0;

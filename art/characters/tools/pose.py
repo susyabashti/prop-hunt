@@ -10,12 +10,13 @@ import sys
 import tempfile
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path += [os.path.join(os.path.dirname(HERE), "props"), os.path.join(HERE, "moves"), HERE]
+sys.path += [os.path.join(os.path.dirname(HERE), "fabrics"), os.path.join(os.path.dirname(HERE), "props"), os.path.join(HERE, "moves"), HERE]
 import bpy
 import numpy as np
 from mathutils import Matrix
 from PIL import Image
 
+import draw
 from kit import build
 from posing import bindings, gltf, places, with_helpers
 
@@ -38,6 +39,7 @@ a = p.parse_args()
 def bring(path):
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=path)
+    draw.dress(path)
     return [o for o in bpy.data.objects if o not in before]
 
 

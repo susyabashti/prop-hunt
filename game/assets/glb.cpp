@@ -307,8 +307,9 @@ private:
             g.pattern.w = m.cutout && !m.two_sided ? 1.f : 0.f;
             if (occlusion && !shares) return fail("Material " + quoted(m.name) + " keeps occlusion apart from roughness and metalness. Put all three in one image");
             if (!image(pbr["baseColorTexture"], true, g.colour_image) || !image(surface, false, g.surface_image) || !image(j["normalTexture"], false, g.normal_image) ||
-                !image(j["emissiveTexture"], true, g.glow_image))
+                !image(j["emissiveTexture"], true, g.glow_image) || !image(extras["fabric"], false, g.fabric_image))
                 return false;
+            if (g.fabric_image) out_.images[g.fabric_image - 1].exact = true;
             out_.materials.push_back(std::move(m));
         }
         return true;
