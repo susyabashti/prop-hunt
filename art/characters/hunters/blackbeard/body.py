@@ -27,7 +27,7 @@ def person():
     return sized({k: v for k, v in SHAPE.items() if v}, BODY, SIZE)
 
 
-SKIN = dict(arms=(0.72, 1.02), base="#a06b4c", like="#b98a6c", age=1.15, red=0.66, sun=1.0, freckles=0.60, stubble=0, lips="#85503f", scar=True, frown=1.0, grime=0.75, folds="#5e2c20",
+SKIN = dict(arms=(0.72, 1.02), base="#a06b4c", like="#b98a6c", age=1.15, red=0.5, sun=1.0, freckles=0.60, stubble=0, lips="#85503f", scar=True, frown=1.0, grime=0.75, folds="#5e2c20",
             white="#3a2a20", scalp="#33271f",
             scalp_hair=(("#1d1713", 26000, 0.80), ("#57483a", 12000, 0.60), ("#a59a8a", 3500, 0.60)))
 EYES = dict(dark="#2f3d40", mid="#71898a", light="#b4c4bd", amber=0.12, white="#b5a898")

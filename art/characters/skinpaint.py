@@ -240,7 +240,7 @@ def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base
     tint("#e2b79e", 0.55 * scar, True)
     if grime:  # a life outdoors: hollow, dark eyes and cheeks, burnt patches, and dirt that no longer comes off
         patch = step(-0.5, 1.1, noise(P, 45, 88, 4, 0.6))
-        tint("#8a2f20", grime * 0.55 * patch * np.clip(0.8 * nose + 0.9 * cheek + 0.5 * forehead, 0, 1))
+        tint("#8a2f20", grime * 0.42 * patch * np.clip(0.8 * nose + 0.9 * cheek + 0.5 * forehead, 0, 1))
         tint("#3a1c15", grime * np.clip(0.62 * socket + 0.45 * S.spot(0.445, 0.150, 0.060, 0.060) + 0.35 * step(0.10, 0.17, w) * step(0.30, 0.20, u), 0, 1) * (0.75 + 0.25 * mott) * (1 - 0.3 * lid))
         tint("#3b241a", grime * 0.24 * step(-0.2, 1.5, noise(P, 130, 89, 5, 0.7)))
     if brow:  # short hairs too fine for cards, under the brows: colour, how much, line of the brow as in hair.brows(), and its half width along it

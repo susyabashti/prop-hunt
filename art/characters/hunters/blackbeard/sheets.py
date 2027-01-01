@@ -146,7 +146,7 @@ def hat_pieces(hat):
     hh = a.hi(x, F, rest=hat["rest"], row=row.astype(np.float32), ridge=sew.ridges(x, F, 8), th=np.stack([np.sin(hat["theta"]), np.cos(hat["theta"])], 1).astype(np.float32))
     pick = [3, 8, 11, 13, 15, 19, 24, 27, 29, 30, 32, 35, 38, 41]
     ring = lambda q, r: np.array([q[k * nu + cols] for k in r]).reshape(-1, 3)
-    y, T = ring(x, pick), a.tris(shapes.grid(len(cols), len(pick))[:, ::-1])
+    y, T = ring(x, pick), a.tris(shapes.grid(len(cols), len(pick)))[:, ::-1]  # cut along the same diagonals as the underside, or it shows through in the bends
     T = np.concatenate([T, np.stack([np.zeros(len(cols) - 2, int), np.arange(1, len(cols) - 1), np.arange(2, len(cols))], 1)])
     mr = np.repeat(pick, len(cols))[T].mean(1)
     sector = (T.min(1) % len(cols)) * 3 // len(cols)
@@ -319,9 +319,7 @@ def pieces():
         v, f = G.reshape(-1, 3), shapes.grid(6, 9, closed=False)
         if (c.normals(v, f) @ d).mean() < 0:
             f = f[:, ::-1]
-        # one hidden triangle under the belt ties it to the coat: joints.py (tied) then moves both alike
-        tie = low_points[np.linalg.norm(low_points - v[:6].mean(0) - UP * 0.02, axis=1).argmin()]
-        v, f = np.concatenate([v, tie[None]]), np.concatenate([a.tris(f), [[2, 3, 54]]])
+        v, f = tie(v, f, low_points, (2, 3), v[:6].mean(0) + UP * 0.02)
         o.add(f"sash end{j}", v, f, p_sash_end, 0.9, W=hangs(v, B), tv=np.r_[np.repeat(vs, 6), 0].astype(np.float32), tu=np.r_[np.tile(us, 9), 0].astype(np.float32))
     v, f = knot()
     o.solid("sash knot", v @ sew.frame((np.sin(1.05), -np.cos(1.05), 0)).T + sash(1.05, 0.010, -0.018), f, p_knot, 0.8, "pelvis")
@@ -356,7 +354,7 @@ def pieces():
             if M[:, 1] @ n < 0:  # the lock looks outwards
                 M = M * (1, -1, 1)
             flip = np.linalg.det(M) < 0
-            c0 = P[i] + n * 0.0185 - e * 0.040
+            c0 = P[i] + n * 0.0185 + e * (0.022 if n_ else -0.040)  # the lower one further in, clear of the hanging arm
             Wp = soft(P[i][None] - n * 0.01)
             for nm, (v, f), paint in (("wood", wood, p_wood), ("steel", steel, p_steel), ("brass", brass, p_brass)):
                 f = a.tris(f)
@@ -387,7 +385,7 @@ def pieces():
     t0 = -0.74
     frame, glass = hourglass()
     d = np.array([np.sin(t0), -np.cos(t0), 0])
-    p = at(t0, 0.026, -0.082)
+    p = at(t0, 0.035, -0.082)
     for nm, (v, f), paint in (("frame", frame, p_brass), ("glass", glass, p_glass)):
         o.solid("sand " + nm, v + p, f, paint, 1.0, at=p)
         o.out[-1].W = hangs(np.repeat(p[None], len(v), 0) + (0, 0, 0.06), B)
@@ -418,9 +416,9 @@ def pieces():
     nr = np.array(nr) * (-1 if nr[1] > 0 else 1)
     (v, f), (bv, bf) = cockade()
     M = sew.frame(nr)
-    o.solid("cockade", v @ M.T + np.array(hit) + nr * 0.005, f, p_cockade, 1.0, "head", )
+    o.solid("cockade", v @ M.T + np.array(hit) + nr * 0.0095, f, p_cockade, 1.0, "head", )
     o.out[-1].hi["lx"] = v.astype(np.float32)
-    o.solid("cockade button", bv @ M.T + np.array(hit) + nr * 0.011, bf, p_pewter, 1.0, "head")
+    o.solid("cockade button", bv @ M.T + np.array(hit) + nr * 0.0155, bf, p_pewter, 1.0, "head")
 
     for i, (C, O) in enumerate(look.braid_lines(H, look.Solid(H), eyes)):
         L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(C, axis=0), axis=1))]
@@ -440,6 +438,11 @@ def pieces():
 
 def stud(r=0.0098):
     return sew.lathe([(r, 0.0), (r, 0.0018), (r * 0.66, 0.0044), (0.0004, 0.0054)], 8)
+
+
+def tie(v, f, points, two, at):
+    """One thin triangle from two points of a small piece to the coat it hangs on, near `at`, under the belt. joints.py (tied) then moves both alike."""
+    return np.concatenate([v, points[np.linalg.norm(points - at, axis=1).argmin()][None]]), np.concatenate([a.tris(f), [[*two, len(v)]]])
 
 
 def tin_star(r=0.027):
