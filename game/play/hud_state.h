@@ -31,6 +31,7 @@ struct HudPlayer {
     bool you = false, bot = false, alive = true, connected = true;
     bool talking = false;      // Never for somebody you muted.
     bool can_mute = false, muted = false;  // People on your team can be muted, by you and for you only.
+    bool can_report = false;   // They have an account on our servers, and so do you.
     bool ready = false;        // In the lobby.
     bool wants_rematch = false;  // When the match is over.
     int form = -1;             // Teammates only, and only for Props. -1 when it must stay secret.

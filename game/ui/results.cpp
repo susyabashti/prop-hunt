@@ -36,6 +36,15 @@ void Interface::score_table(Rect r, const HudState& hud, Team team, bool whole_m
         if (m.team != team) continue;
         const Colour c = m.you ? kInk : kPaper;
         if (m.you) p.fill({r.x + 22, y, r.w - 44, 48}, kSun, 14);
+        if (m.can_report) {                       // Up to the button for muting, if there is one.
+            const Rect row{r.x + 22, y, r.w - 44, 48};
+            const WidgetId id = Ui::id("score-player", m.number);
+            const Press press = ui_.press(id, {row.x, row.y, (m.can_mute && !whole_match ? r.right() - 324 : row.right()) - row.x, row.h});
+            ui_.focus_ring(row, 14, press.focus);
+            if (press.hover > 0.01f) p.fill(row, kPaper.with(0.16f * press.hover), 14);
+            ui_.name(id, m.name, "Mute, avoid or report"), ui_.kind(id, "button");
+            if (press.clicked) open_player(m.number, m.name);
+        }
         const float dim = whole_match || (m.alive && m.connected) ? 1.f : 0.7f;
         if (whole_match && m.honours.level > 0) level_picture(m.honours.level, around({r.x + 51, y + 24}, 48, 48));
         else ui_.player_badge({r.x + 36, y + 6, 36, 36}, player_colour(m.colour), !hunters && !whole_match, 2, 11);
@@ -94,8 +103,10 @@ void Interface::scores(const HudState& hud) {
     p.text(secret, r.x + 22 + a + 26 + b + 26, 635, light);
     const KeyPair& k = settings.bindings[size_t(Action::kScores)];
     std::vector<Hint> hints = {{label_of(k.keyboard), label_of(k.pad, ui_.brand), "Hold to see this"}};
-    if (borrows_ && !ui_.focus()) hints.push_back({"Click", "↑ ↓", ui_.device() == Device::kController ? "Pick a teammate" : "Mute a teammate, or hear them again"});
-    else if (borrows_) hints.push_back({"Return", "pad-cross", "Mute a teammate, or hear them again"});
+    const bool known = std::any_of(hud.players.begin(), hud.players.end(), [](const HudPlayer& m) { return m.can_report; });
+    const std::string_view does = known ? "Mute, avoid or report a player" : "Mute a teammate, or hear them again";
+    if (borrows_ && !ui_.focus()) hints.push_back({"Click", "↑ ↓", ui_.device() != Device::kController ? does : known ? "Pick a player" : "Pick a teammate"});
+    else if (borrows_) hints.push_back({"Return", "pad-cross", does});
     ui_.hints(720, 842, hints, Align::kCentre);
 }
 
@@ -226,6 +237,7 @@ void Interface::match_over(const HudState& hud) {
     score_table({60, 326, 650, 410}, hud, mine, true, kInk.with(0.88f), "Your team");
     score_table({730, 326, 650, 410}, hud, other, true, kInk.with(0.88f), "Other team");
 
+    if (!pays()) return p.text("Just for fun, so nothing was earned", 720, 748, Ui::on_scene(18).at(Align::kCentre)), after_match(hud, false);
     const WidgetId next = Ui::id("next");
     ui_.focus_first(next);
     ui_.main_action(next);

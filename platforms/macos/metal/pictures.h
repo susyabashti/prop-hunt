@@ -40,6 +40,9 @@ private:
     MTKTextureLoader* originals_;
 };
 
+// The close-ups of cloth and leather, one layer for each. One plain layer if the file cannot be read.
+id<MTLTexture> load_fabrics(id<MTLDevice> device, NSURL* file);
+
 // The smaller sizes of a texture, in the background. Wait for `made` before drawing with it.
 void make_smaller_copies(id<MTLTexture> texture, id<MTLCommandQueue> queue, dispatch_group_t made);
 

@@ -1,6 +1,7 @@
 // The large Hunter on the screen for choosing one: a shadow, the Hunter with their weapon, and the ground they stand
 // on. The light is worked out in render/stage.h. The result is see-through, and lies between the backdrop and the menu.
 #include "common.h"
+#include "fabric.h"
 #include "render/paint.h"
 #include "render/stage.h"
 
@@ -43,6 +44,8 @@ struct StageTextures {
     texture2d<float> normal [[texture(2)]];
     texture2d<float> glow [[texture(3)]];
     depth2d<float> shadow [[texture(4)]];
+    texture2d<float> fabric [[texture(6)]];
+    texture2d_array<float> fabrics [[texture(7)]];
     texture2d_array<float> around [[texture(5)]];  // One for each roughness, see render/surroundings.h.
 };
 
@@ -85,6 +88,8 @@ inline float3 stage_seen(StageVertex in, bool front, constant GpuMaterial& m, co
             glow += mirror.xyz;
         }
     }
+    const Threads threads = m.fabric_image ? threads_at(in.uv, t.fabric, t.fabrics, kPictureSampler) : Threads();
+    base *= threads.light;
     if (m.surface_image) {
         const float4 s = t.surface.sample(kPictureSampler, in.uv);
         if (painted) coat *= s.w;
@@ -95,7 +100,9 @@ inline float3 stage_seen(StageVertex in, bool front, constant GpuMaterial& m, co
     if (m.normal_image) {
         const float4 picture = t.normal.sample(kPictureSampler, in.uv);
         if (painted) coat_roughness *= picture.w;
-        const float3 q = picture.xyz * 2 - 1, up = cross(in.normal, in.tangent.xyz) * in.tangent.w;
+        float3 q = picture.xyz * 2 - 1;
+        q.xy -= threads.slope * q.z;
+        const float3 up = cross(in.normal, in.tangent.xyz) * in.tangent.w;
         n = unit_or(in.tangent.xyz * (q.x * m.image_use.x) + up * (q.y * m.image_use.x) + in.normal * q.z, smooth_normal);
     }
     if (m.glow_image) glow *= t.glow.sample(kPictureSampler, in.uv).xyz;

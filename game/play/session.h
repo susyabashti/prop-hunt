@@ -80,6 +80,10 @@ public:
     std::vector<RoundDeeds> take_deeds() { return client_ ? client_->take_deeds() : std::vector<RoundDeeds>(); }
     // Not to hear this player any more, or to hear them again. Only here: nobody is told. It lasts until they leave.
     void mute(int player, bool on);
+    // To the people who run our servers, about another player with an account.
+    void say(int about, Remark what) {
+        if (client_) client_->say({uint8_t(about), what});
+    }
 
     // --- What to draw. Only while playing, once has_picture() is true.
     bool has_picture() const { return client_ && client_->ready(); }

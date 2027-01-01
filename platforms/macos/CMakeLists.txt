@@ -89,7 +89,7 @@ add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/chip_watch.mm app/ef
   app/offscreen.mm app/opening_view.mm app/pad_rumble.mm app/settings_check.mm audio/microphone.mm audio/sound_output.mm metal/effects_renderer.mm metal/finish_painter.mm metal/hunter_renderer.mm metal/light_file.mm metal/motion.mm metal/opening_film.mm metal/pictures.mm metal/renderer.mm metal/scene_images.mm
   metal/ui_renderer.mm metal/upscaling.mm ${metallib} ${UI_ATLAS} ${ui_pictures} ${form_pictures} ${icon_files})
 target_sources(FistfulOfProps PRIVATE ${hand_library})  # Empty where the chip can trace rays.
-target_sources(FistfulOfProps PRIVATE audio/system_voice.mm online/http_post.mm)
+target_sources(FistfulOfProps PRIVATE audio/system_voice.mm online/http_post.mm online/kept_account.mm app/own_files.mm)
 # Where friends in different homes meet: see docs/architecture/online-lobbies.md. Without it they play on the same network.
 set(PH_LOBBY_SERVICE "" CACHE STRING "The address of the lobby service, such as https://play.example.com")
 set_source_files_properties(app/game_window.mm PROPERTIES COMPILE_DEFINITIONS PH_LOBBY_SERVICE="${PH_LOBBY_SERVICE}")
@@ -97,7 +97,7 @@ add_dependencies(FistfulOfProps ui_atlas_file)
 target_include_directories(FistfulOfProps PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(FistfulOfProps PRIVATE -fobjc-arc)
 target_link_libraries(FistfulOfProps PRIVATE game network "-framework AppKit" "-framework IOKit" "-framework Metal" "-framework MetalFX" "-framework QuartzCore"
-  ate "-framework GameController" "-framework CoreHaptics" "-framework ImageIO" "-framework MetalKit" "-framework UniformTypeIdentifiers" "-framework AVFoundation" "-framework AVFAudio" "-framework AudioToolbox" "-framework CoreAudio" compression)
+  ate "-framework GameController" "-framework CoreHaptics" "-framework ImageIO" "-framework MetalKit" "-framework UniformTypeIdentifiers" "-framework AVFoundation" "-framework AVFAudio" "-framework AudioToolbox" "-framework CoreAudio" "-framework Security" compression)
 set_target_properties(FistfulOfProps PROPERTIES
   OUTPUT_NAME "A Fistful of Props"
   MACOSX_BUNDLE_INFO_PLIST ${CMAKE_CURRENT_SOURCE_DIR}/Info.plist.in)
@@ -222,6 +222,14 @@ target_include_directories(http_post_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 target_compile_options(http_post_test PRIVATE -fobjc-arc)
 target_link_libraries(http_post_test PRIVATE network "-framework Foundation")
 add_test(NAME mac_http COMMAND http_post_test)
+
+# Makes the copy of the game that players get, changes things in it, and sees whether the copy notices.
+find_program(PYTHON3 python3)
+add_test(NAME mac_players_copy COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/app/players_copy_test.sh ${PYTHON3} ${PROJECT_SOURCE_DIR}/tools/players_copy.py "$<TARGET_BUNDLE_DIR:FistfulOfProps>" ${CMAKE_CURRENT_BINARY_DIR}/players-copy-test)
+set_tests_properties(mac_players_copy PROPERTIES TIMEOUT 600)
+if(NOT can_draw)
+  set_tests_properties(mac_players_copy PROPERTIES DISABLED TRUE)  # Without the light of the maps there is nothing to give to players.
+endif()
 
 # Paints finishes on the graphics chip and compares them with what the same rules give on the processor.
 add_executable(finish_painter_test metal/finish_painter_test.mm metal/finish_painter.mm metal/pictures.mm metal/scene_images.mm ${metallib})

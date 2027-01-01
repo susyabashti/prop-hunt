@@ -74,8 +74,10 @@ add_library(game STATIC
   play/smoke.cpp
   play/stand_ins.cpp
   play/weapon_stage.cpp
+  play/wardrobe.cpp
   play/weapon_view.cpp
   progress/honours.cpp
+  progress/ledger.cpp
   progress/posters.cpp
   progress/progress.cpp
   progress/skins.cpp
@@ -108,6 +110,8 @@ add_library(game STATIC
   sim/walker.cpp
   sim/slide.cpp
   sim/weapons.cpp
+  ui/account_page.cpp
+  ui/account_state.cpp
   ui/arrival.cpp
   ui/atlas.cpp
   ui/catalogue.cpp
@@ -172,6 +176,11 @@ add_executable(progress_tests tests/progress_tests.cpp)
 target_compile_definitions(progress_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content" PH_RELEASED_SKINS="${CMAKE_CURRENT_SOURCE_DIR}/tests/released_skins.txt")
 target_link_libraries(progress_tests PRIVATE game)
 add_test(NAME progress COMMAND progress_tests)
+
+add_executable(ledger_tests tests/ledger_tests.cpp)
+target_link_libraries(ledger_tests PRIVATE game)
+target_compile_definitions(ledger_tests PRIVATE PH_CONTENT="${PROJECT_SOURCE_DIR}/content")
+add_test(NAME ledger COMMAND ledger_tests)
 
 add_executable(online_tests tests/online_tests.cpp)
 target_link_libraries(online_tests PRIVATE game)

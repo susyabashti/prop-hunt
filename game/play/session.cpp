@@ -17,6 +17,16 @@ constexpr float kWorthTheWait = 2;      // After that the results come up withou
 constexpr float kDarkens = 0.14f, kClears = 0.25f;  // Before and after the picture jumps.
 constexpr float kNoSkip = 0.5f;         // Whoever is still firing does not mean to skip.
 
+const char* words_for(Refusal why) {
+    switch (why) {
+        case Refusal::kFull: return "This match is full.";
+        case Refusal::kOtherVersion: return "The host has a different version of the game.";
+        case Refusal::kElsewhere: return "You left for another match.";
+        case Refusal::kBanned: return "You cannot play on our servers right now.";
+        default: return "The host has ended the match.";
+    }
+}
+
 ServerOptions options_for(const MatchSetup& setup, Map map) {
     ServerOptions o;
     o.map = std::move(map);
@@ -161,7 +171,7 @@ void Session::advance(double seconds, const FrameInput& input) {
     const Client::State now = client_->state();
     if (now == Client::State::kRefused) {
         state_ = State::kOver;
-        problem_ = client_->refusal() == Refusal::kFull ? "This match is full." : client_->refusal() == Refusal::kOtherVersion ? "The host has a different version of the game." : "The host has ended the match.";
+        problem_ = words_for(client_->refusal());
         return;
     }
     if (now == Client::State::kLost || (state_ == State::kPlaying && client_->silent_for() > 8)) {
