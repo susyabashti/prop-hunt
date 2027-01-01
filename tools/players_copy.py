@@ -6,6 +6,11 @@ player's Mac would read: the original pictures in the models, which all have a c
 that nothing uses any more. On the same disk the copy takes hardly any room, because macOS shares what is the same.
 
     tools/players_copy.py "build/platforms/macos/A Fistful of Props.app" players
+
+At the end it gives the copy's id. A server that is started with -copies only lets the copies play whose ids are in its
+list, so add the id there before anybody gets the copy. To see the id of a copy again:
+
+    tools/players_copy.py --id "players/A Fistful of Props.app"
 """
 import argparse
 import hashlib
@@ -69,11 +74,22 @@ def size_of(folder):
     return sum(f.stat().st_size for f in folder.rglob("*") if f.is_file())
 
 
+def id_of(app):
+    """As copy_id in platforms/macos/app/own_files.mm."""
+    about = subprocess.run(["codesign", "--display", "--verbose=4", str(app)], check=True, capture_output=True, text=True).stderr
+    return next(line.removeprefix("CDHash=") for line in about.splitlines() if line.startswith("CDHash="))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("app", type=pathlib.Path, help="the app that a finished build made")
-    parser.add_argument("into", type=pathlib.Path, help="the folder for the copy")
+    parser.add_argument("into", type=pathlib.Path, nargs="?", help="the folder for the copy")
+    parser.add_argument("--id", action="store_true", help="only give the id of a copy that was made before")
     options = parser.parse_args()
+    if options.id:
+        return print(id_of(options.app))
+    if not options.into:
+        parser.error("where should the copy go?")
     inside = options.app / "Contents/Resources"
     for name in ("content", "packed-pictures", "packed-light", "hunter-pictures"):
         if not (inside / name).is_dir():
@@ -103,6 +119,7 @@ def main():
     subprocess.run(["codesign", "--force", "--sign", "-", str(copy)], check=True, capture_output=True)
     print(f"{copy} has {size_of(copy) / 1e6:.0f} MB. Without the original pictures the models take {saved / 1e6:.0f} MB less, "
           f"and {len(packed - used)} compressed pictures were not used any more.")
+    print(f"Its id for the list of a server: {id_of(copy)}")
 
 
 if __name__ == "__main__":

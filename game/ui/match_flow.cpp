@@ -75,12 +75,17 @@ std::string MatchFlow::take_note() {
     return note;
 }
 
+void MatchFlow::call_player(const std::string& name) {
+    if (name.empty() || name == services_.player_name) return;
+    services_.player_name = menu_.party[0].name = name;
+}
+
 void MatchFlow::leave() {
     session_.reset();
     online_.reset();
     opening_.reset();
-    ready_ = again_ = false;
-    menu_.in_lobby = menu_.finding = menu_.opening = false;
+    ready_ = again_ = quick_ = menu_.official = false;
+    menu_.in_lobby = menu_.finding = menu_.opening = menu_.everyone_may_come = menu_.can_let_everyone_in = false;
     menu_.invite_code.clear();
     menu_.invite_link.clear();
 }
@@ -100,10 +105,12 @@ void MatchFlow::begin(const Profile& profile, MapId map, For whom) {
     setup.team_size = std::clamp(profile.team_size, 4, 6);
     menu_.finding = true;
     menu_.finding_seconds = 0;
-    menu_.opening = whom != For::kPractice;
+    menu_.opening = whom != For::kPractice && whom != For::kQuick;
     menu_.map = map;
-    if (whom == For::kFriends && services_.open_online) {
-        WayOnline way = services_.open_online(map, setup.team_size);
+    const bool friends_online = (whom == For::kFriends || whom == For::kFriendsForFun) && services_.open_online, quick = whom == For::kQuick && services_.quick_online;
+    if (friends_online || quick) {
+        WayOnline way = quick ? services_.quick_online(wanted_maps(profile), setup.team_size) : services_.open_online(map, setup.team_size, whom == For::kFriends);
+        quick_ = quick;
         session_ = Session::join(card_of(profile, services_.player_name, shown_ = honours), services_.content, std::move(way.connect));
         online_ = std::move(way.lobby);
         opening_ = map;
@@ -112,7 +119,7 @@ void MatchFlow::begin(const Profile& profile, MapId map, For whom) {
     setup.seed = services_.secret ? services_.secret() : 1;
     std::unique_ptr<ServerLink> friends;
     std::string code;
-    if (whom != For::kPractice) {
+    if (whom != For::kPractice && whom != For::kQuick) {
         if (services_.open) friends = services_.open(setup.team_size * 2, code);
         if (!friends) return fail("Friends cannot reach this computer. Check that it is on a network.");
     }
@@ -141,14 +148,17 @@ void MatchFlow::update(float seconds, const ControlState& controls, const Profil
     if (session_->state() == Session::State::kOver) {
         if (!opening_ || !online_->unreachable) return fail(session_->problem());
         // Friends at home can still play without the internet.
-        begin(profile, *opening_, For::kFriendsNearby);
-        if (session_) note_ = "Our servers do not answer. This lobby is only for friends on your own network.";
+        const bool alone = quick_;
+        begin(profile, *opening_, alone ? For::kPractice : For::kFriendsNearby);
+        if (session_) note_ = alone ? "Our servers do not answer. You play with computer players, just for fun." : "Our servers do not answer. This lobby is only for friends on your own network.";
         return;
     }
     if (online_ && !online_->code.empty()) {
         // Everyone in the lobby can invite, because everyone came with the code.
         menu_.invite_code = online_->code;
         menu_.invite_link = online_->link;
+        menu_.official = online_->official;
+        menu_.can_let_everyone_in = online_->mine && online_->official && menu_.account.strangers && services_.let_everyone_in;
         opening_.reset();
     }
 
@@ -176,7 +186,8 @@ void MatchFlow::fill_lobby(const Profile& profile) {
     menu_.your_team = hud.team;
     menu_.hunters.clear(), menu_.props.clear();
     for (const HudPlayer& p : hud.players) {
-        MenuPlayer row{.name = p.name, .note = p.bot ? "Computer player" : "", .colour = p.colour, .you = p.you, .ready = p.ready, .talking = p.talking, .bot = p.bot, .number = p.number, .can_mute = p.can_mute, .muted = p.muted};
+        MenuPlayer row{.name = p.name, .note = p.bot ? "Computer player" : "", .colour = p.colour, .you = p.you, .ready = p.ready, .talking = p.talking, .bot = p.bot, .number = p.number, .can_mute = p.can_mute, .muted = p.muted, .can_report = p.can_report, .level = p.bot ? 0 : p.honours.level};
+        if (!p.bot && !p.you && row.level > 0) row.note = "Level " + std::to_string(row.level);
         if (p.you) {
             const auto weapons = weapon_table();
             row.note = std::string(weapons[profile.loadout.weapon[0]].name) + ", " + weapons[profile.loadout.weapon[1]].name;
@@ -191,13 +202,13 @@ void MatchFlow::answer(const Request& r, const Profile& profile) {
     using W = Request::What;
     switch (r.what) {
         case W::kFindMatch: {
-            // There is no service that brings strangers together yet, so a quick match is with computer players.
+            // Without servers of ours nobody brings strangers together, so a quick match is with computer players.
             const std::vector<MapId> maps = wanted_maps(profile);
-            begin(profile, maps[(services_.secret ? services_.secret() : 0) % maps.size()], For::kPractice);
-            if (session_) note_ = "You play with computer players for now. Invite friends for a match with people.";
+            begin(profile, maps[(services_.secret ? services_.secret() : 0) % maps.size()], services_.quick_online && !r.value ? For::kQuick : For::kPractice);
+            if (session_ && !services_.quick_online) note_ = "You play with computer players for now. Invite friends for a match with people.";
             break;
         }
-        case W::kHostMatch: begin(profile, MapId(profile.friends_map), For::kFriends); break;
+        case W::kHostMatch: begin(profile, MapId(profile.friends_map), r.value == 2 ? For::kFriendsNearby : r.value ? For::kFriendsForFun : For::kFriends); break;
         case W::kJoinMatch: join(profile, r.text); break;
         case W::kStopFinding:
         case W::kLeaveMatch: leave(); break;
@@ -205,10 +216,16 @@ void MatchFlow::answer(const Request& r, const Profile& profile) {
         case W::kSwapTeam:
             if (session_) session_->change_side();
             break;
+        case W::kLetEveryoneIn:
+            if (menu_.can_let_everyone_in) services_.let_everyone_in(online_->code, menu_.everyone_may_come = r.value != 0);
+            break;
         case W::kMute:
             if (session_ && session_->has_picture())
                 for (const HudPlayer& p : session_->hud().players)
                     if (p.number == r.value && (p.can_mute || p.muted)) session_->mute(p.number, !p.muted);
+            break;
+        case W::kReport:
+            if (session_ && session_->has_picture() && r.value >= 0 && r.value % 16 < int(Remark::kCount)) session_->say(r.value / 16, Remark(r.value % 16));
             break;
         case W::kPlayAgain: again_ = r.value != 0; break;
         case W::kLoadoutChanged:

@@ -23,6 +23,10 @@ void Client::talk(const Talk& talk) {
     if (state_ == State::kPlaying) link_->send(write_talk(talk), Delivery::kNewest);
 }
 
+void Client::say(const Say& say) {
+    if (state_ == State::kPlaying) link_->send(write_say(say), Delivery::kInOrder);
+}
+
 Stage Client::stage_at(Tick tick) const {
     // The server says when each stage ends, so the next one starts on time here too.
     const RoundFacts& r = newest_view().round;

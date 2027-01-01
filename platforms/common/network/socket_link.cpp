@@ -100,6 +100,17 @@ int SocketServer::ping_ms(PeerId peer) const {
     return 0;
 }
 
+// The lobby service puts it into the sealed part of a pass, where nobody else can: see newPass in services/lobby/pass.go.
+uint64_t SocketServer::account(PeerId peer) const {
+    uint64_t account = 0;
+    for (size_t i = 0; i < peers_.size(); ++i) {
+        if (peers_[i].id != peer) continue;
+        const auto* said = static_cast<const uint8_t*>(netcode_server_client_user_data(server_, int(i)));
+        for (int b = 7; said && b >= 0; --b) account = account << 8 | said[b];
+    }
+    return account;
+}
+
 // --- Client ---
 
 Pass SocketClient::redirected(Pass pass, const std::array<uint8_t, 4>& address) {

@@ -49,6 +49,12 @@ public:
     bool round_ended() const { return ended_; }
     const RoundDeeds& deeds(int player) const { return all_[size_t(player)].deeds; }
 
+    // Shots that this player has fired in the round, and how many of them hit a Prop.
+    struct Aim {
+        int shots = 0, hits = 0;
+    };
+    Aim aim(int player) const { return {all_[size_t(player)].shots, all_[size_t(player)].hits}; }
+
     static constexpr float kEscape = 20, kHelp = 20, kClean = 5;  // Seconds: without another hit, from the hit to the catch, and which shots count.
     static constexpr float kQuick = 10, kLast = 5;                // Seconds: in which three catches are quick, and that are left when a catch is the last one.
     static constexpr int kThree = 3;                              // Catches, and also how many Props it takes for "all of them" to mean something.
@@ -68,7 +74,7 @@ private:
         std::array<uint8_t, kMaxPlayers> hurt_with = {};
         std::vector<Tick> fired, landed;             // As a Hunter, in the last few seconds.
         std::vector<Tick> catches;
-        int shots = 0;
+        int shots = 0, hits = 0;
         bool missed = false, unhurt = true;          // A shot that hit no Prop. Nobody hit this Prop.
         bool still = false;                          // As a Prop that has not moved or changed since the hunt began.
         float3 hid_at;
