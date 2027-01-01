@@ -43,7 +43,7 @@ Music::Track Music::start(const char* id, float from, float fade_in, int64_t whe
     o.clip = bank_.clip(t.sound, 0);
     if (!o.clip || (!s.loop && from >= o.clip->seconds() - 0.1f)) return t;
     o.bus = Bus::kMusic;
-    o.gain = s.gain;
+    o.gain = gain(t.sound);
     o.from = from;
     o.fade_in = fade_in;
     o.when = uint64_t(std::max<int64_t>(when, 0));
@@ -101,6 +101,16 @@ void Music::update(Scene scene, float age) {
     if (chase_.voice && int64_t(mixer_.clock()) > chase_until_) end_chase();
 }
 
+void Music::set_levels(const std::array<float, kScenes>& levels) {
+    const bool changed = levels[size_t(scene_)] != levels_[size_t(scene_)];
+    levels_ = levels;
+    if (!changed) return;
+    constexpr float kGlide = 0.05f;
+    if (main_.voice) mixer_.set_gain(main_.voice, gain(main_.sound), kGlide);
+    if (hunt_.voice) mixer_.set_gain(hunt_.voice, gain(hunt_.sound) * (chase_.voice ? kUnderChase : 1), kGlide);
+    if (chase_.voice) mixer_.set_gain(chase_.voice, gain(chase_.sound), kGlide);
+}
+
 void Music::chase() {
     const int64_t now = int64_t(mixer_.clock());
     if (scene_ != Scene::kHunt || !hunt_.voice || now + 2 * kBeat < hunt_.began) return;
@@ -110,13 +120,13 @@ void Music::chase() {
     const int64_t beats = std::max<int64_t>((now + kSampleRate / 50 - hunt_.began + kBeat - 1) / kBeat, 0);
     const float from = float(beats % (kBar / kBeat)) * 0.5f;
     chase_ = start("music/chase", from, 0.5f, hunt_.began + beats * kBeat);
-    if (chase_.voice) mixer_.set_gain(hunt_.voice, bank_.sounds()[size_t(hunt_.sound)].gain * kUnderChase, 0.5f);
+    if (chase_.voice) mixer_.set_gain(hunt_.voice, gain(hunt_.sound) * kUnderChase, 0.5f);
 }
 
 void Music::end_chase() {
     if (!chase_.voice) return;
     fade(chase_, 1.8f);
-    if (hunt_.voice) mixer_.set_gain(hunt_.voice, bank_.sounds()[size_t(hunt_.sound)].gain, 1.8f);
+    if (hunt_.voice) mixer_.set_gain(hunt_.voice, gain(hunt_.sound), 1.8f);
 }
 
 }  // namespace ph
