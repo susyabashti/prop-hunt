@@ -1063,7 +1063,10 @@ class Weapon:
         turned, at, chest = self.rest
         low = ((-62, 6, 0), (-0.20, -0.52, 0.27), (-9, -18)) if self.gun else ((-80, 0, 0), (-0.22, -0.56, 0.12), (-6, -14))
         v = [tuple(np.asarray(a, float) * (1 - w) + np.asarray(b, float) * w) for a, b in zip(low, (turned, at, chest))]
-        P = self.carried(*v, head=(-2 - 10 * (1 - w), 0))
+        elbows = self.held["ready"][2]
+        if not self.gun:  # Beside the hip the hand lies straight below the shoulder, and there the elbow goes back and out, never before the belly.
+            elbows = elbows[0], tuple((1 - w) * np.array([-0.9, -0.5, -1]) + w * unit(np.asarray(elbows[1], float)))
+        P = self.carried(*v, head=(-2 - 10 * (1 - w), 0), elbows=elbows)
         # The left hand comes in at the end.
         k = 1 - ease(0.35 * seconds, 0.95 * seconds, t)
         if k > 0:
