@@ -170,11 +170,14 @@ needs a badge of its own**, drawn in `art/badges/year.py`, with `kLastYear` in `
 
 ## Where it is kept
 
-On the player's own computer, next to the settings, as lines of text. Lines that a version does not know are skipped, and
-numbers are kept within limits. Somebody who wants to can change that file, which hurts nobody as long as it is only for
-looks. So **nothing earned this way may ever be traded or sold**. Once there are accounts, the match server
-reports the deeds of each match, and a service of ours pays them once and opens the barrels with this same code.
+With an [account](accounts.md) on our servers, and nowhere else. The service pays each round once and opens the barrels with
+this same code, in `game/progress/ledger`.
 
-The level and the badges that others see come from the player's own game too, and are only shown.
+A game that knows no servers keeps it on the player's own computer, next to the settings, as lines of text. Lines that a version does not know are skipped, and
+numbers are kept within limits. Somebody who wants to can change that file, which hurts nobody as long as it is only for
+looks. So **nothing earned this way may ever be traded or sold**.
+
+In an official match the level, the badges and the skins that others see come from the account. In all others they come from
+the player's own game, and are only shown.
 
 `--all-skins` starts the Mac app with every skin and Hunter, for trying them out. It leaves what was earned alone.

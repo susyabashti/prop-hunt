@@ -47,7 +47,7 @@ shared.
 | `game/audio` | [Which sounds play, where, and how they are mixed](audio.md) | First version |
 | `platforms/common` | What every platform shares but has to call the operating system: sockets, invite codes | First version |
 | `platforms/server` | `prop-server`, a match server without a screen | First version |
-| `services/lobby` | Lets friends in different homes meet: see [Online lobbies](online-lobbies.md) | First version, not running anywhere yet |
+| `services/lobby` | Lets friends in different homes meet, and keeps the accounts: see [Online lobbies](online-lobbies.md) and [Accounts](accounts.md) | First version, not running anywhere yet |
 | `platforms/macos/app` | Window, menus, keyboard, mouse and controller input | First version |
 | `platforms/macos/metal` | Metal renderer and shaders | First version |
 | `platforms/macos/audio` | Hands the mixed sound to the Mac, listens to the microphone, and reads the menus aloud | First version |

@@ -195,11 +195,25 @@ void gets_paid(const std::string& url, const std::string& content) {
     CHECK(wait(5, {&ada}, [&] { return ada.account.state().link == Link::kNew; }) && ada.kept.empty() && ada.account.state().problem.find("no longer connected") != std::string::npos, "the other Mac does not notice: link %d, kept %zu, %s", int(ada.account.state().link), ada.kept.size(), ada.account.state().problem.c_str());
 }
 
+// Two friends and a server that somebody installed. They only meet and go again, so that it can be stopped at once.
+void meet(const std::string& url, const std::string& content) {
+    Person ada(url, content, "Ada"), grace(url, content, "Grace");
+    sign_up({{&ada, "Ada"}, {&grace, "Grace"}});
+    ada.ask(What::kHostMatch);
+    CHECK(wait(30, {&ada}, [&] { return ada.menu().in_lobby || !ada.menu().problem.empty(); }) && ada.menu().official, "no lobby: %s", ada.menu().problem.c_str());
+    grace.ask(What::kJoinMatch, 0, ada.menu().invite_code);
+    CHECK(wait(10, {&ada, &grace}, [&] { return grace.menu().in_lobby && ada.people() == 2; }), "they do not meet: %s", grace.menu().problem.c_str());
+    for (Person* p : {&ada, &grace}) p->ask(What::kReady, 1);
+    CHECK(wait(15, {&ada, &grace}, [&] { return playing(ada) && playing(grace); }), "the match did not start");
+    for (Person* p : {&ada, &grace}) p->ask(What::kLeaveMatch);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
-    if (argc < 3) return std::fprintf(stderr, "Usage: lobby_players URL CONTENT [paid]\n"), 2;
+    if (argc < 3) return std::fprintf(stderr, "Usage: lobby_players URL CONTENT [paid|installed]\n"), 2;
     std::setvbuf(stdout, nullptr, _IOLBF, 0);
+    if (argc > 3 && argv[3] == std::string("installed")) return meet(argv[1], argv[2]), report();
     if (argc > 3) return gets_paid(argv[1], argv[2]), report();  // Needs match servers that hurry.
     without_servers(argv[2]);
     friends(argv[1], argv[2]);
