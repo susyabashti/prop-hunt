@@ -490,6 +490,89 @@ class Rig:
             self.add(s, b, mt.mirrored(s), mt.mirrored(b))
 
 
+    def panel(self):
+        """A flat square bag on the back plate: a zip across its top and webbing below."""
+        pal, m, D = self.pal, self.back, 0.056
+        ring = mt.round_off([(-0.112, -0.176), (0.112, -0.176), (0.118, -0.160), (0.118, 0.120), (0.104, 0.142), (-0.104, 0.142), (-0.118, 0.120), (-0.118, -0.160)], (0.024, 0.024, 0.02, 0.03, 0.024, 0.024, 0.03, 0.02), 3)
+
+        def paint(t):
+            k = Ink(t, pal)
+            out = t.h > D * 0.92
+            k.zip(np.where(t.v > -0.15, np.abs(t.h - 0.032), 9), st.run(t.P), 0.0058)
+            on = out & (np.abs(t.u) < 0.088)
+            k.zip(np.where(on, np.abs(t.v - 0.104), 9), t.u, 0.0070).cut(np.where(on, t.v - 0.1165, 9), 0.0012, 0.0008, 0.35).sew(np.where(on, np.abs(t.v - 0.1165), 9), t.u, 0.0026)
+            k.patch(np.where(out, slab(t.u, t.v, 0.150, 0.030, 0.003, (0, 0.070)), 9), 0.0014, "velcro", along=t.u + t.v)
+            k.rows(np.where(out, t.u, 9), t.v, (0.034, -0.004, -0.042, -0.080, -0.118), -0.100, 0.100)
+            k.cut(np.where(out, t.e - 0.0120, 9), 0.0014, 0.0008, 0.35).sew(np.where(out, t.e, 9), st.run(t.P), 0.0142).up(0.0014 * np.exp(-((t.e - 0.008) / 0.0024) ** 2) * out)
+            return k.worn(np.abs(t.h - D), 0.24, 0.005).done()
+        puff = lambda u, v: 0.005 * np.clip(1 - (u / 0.12) ** 2, 0, 1) * np.clip(1 - ((v + 0.015) / 0.16) ** 2, 0, 1)
+        self.pad("back panel", m, ring, [(0.004, 0.010), (0.0, 0.016), (-0.002, 0.034), (0.002, D - 0.004), (0.009, D + 0.002), (0.018, D + 0.004)], paint, walls=3, grid=0.050, rise=puff, fine=0.006, scale=1.0)
+        dark = lambda t: Ink(t, pal, "polymer", "#3a3936", rough=0.45).done()
+        for i, u in enumerate((-0.016, 0.006)):
+            f = mt.Flat(m(np.array(u), np.array(0.102), np.array(D + 0.0105)), (0, 1, -0.03))
+            self.add(mt.pad(f"slider {i}", f, mt.box(0.0090, 0.012, 0.003, 2), [(0, -0.006), (0, 0.0030), (0.0015, 0.0048)], dark, W=self.by_height))
+            self.add(mt.pad(f"cord {i}", f, mt.box(0.0062, 0.030, 0.002, 2, (0.002 * (i * 2 - 1), -0.020)), [(0, -0.004), (0, 0.0018), (0.001, 0.0032)], lambda t: Ink(t, pal, "web", across=t.v * 0.8).done(), W=self.by_height, scale=0.9))
+
+    def talk(self):
+        """A box with a large button high on his left, and its cable: over the shoulder to the headset, and down to the radio at his side."""
+        pal = self.pal
+        at = self.front(np.array(0.060), np.array(0.112), np.array(0.013))
+        m = mt.Flat(at, (0.12, -1, 0.05), (0.10, 0, 1))
+        W = lambda x: np.repeat(self.by_height(at[None]), len(np.atleast_2d(x)), 0)
+
+        def paint(t):
+            k = Ink(t, pal, "polymer", "#2f3032")
+            d = np.where(t.h > 0.014, slab(t.u, t.v, 0.024, 0.030, 0.008, (0, -0.004)), 9)
+            k.cut(d, 0.0016, 0.0014, 0.55).up(0.0012 * step(0.0, -0.003, d))
+            for z in (-0.010, -0.004, 0.002):
+                k.cut(np.where(d < -0.004, t.v - z, 9), 0.0010, 0.0007, 0.3)
+            return k.cut(np.abs(t.h - 0.009), 0.0010, 0.0008, 0.4).worn(np.minimum(t.e + 9 * (t.h < 0.012), np.abs(t.h - 0.018)), 0.22, 0.0022).done()
+        self.add(mt.pad("talk button", m, mt.box(0.036, 0.060, 0.008, 3), [(0, -0.004), (0, 0.0160), (0.0030, 0.0200)], paint, W=W, walls=1, scale=1.1))
+        rubber = lambda t: Ink(t, pal, "polymer", "#242527", rough=0.55).done()
+
+        def cable(name, P, r, parts):
+            v, f = shapes.tube(P, r, 5)
+            lab, glue = sew.slit(a.tris(f), 5, len(P), parts)
+            self.add(a.Piece(name, v, a.tris(f), a.hi(v, f), lab, rubber, 0.8, glue, W=self.by_height(v)))
+        P, N = self.strap
+        up = [m(np.array(0.004), np.array(0.028), np.array(0.008)), m(np.array(0.010), np.array(0.052), np.array(0.012))]
+        up += [P[i] * (1, 1, 1) + N[i] * 0.0165 + (0.006, 0, 0) for i in range(4, len(P) // 2 + 1, 2)]
+        cable("cable up", mt.smooth(up, 16), 0.0030, 2)
+        lo = [m(np.array(0.002), np.array(-0.028), np.array(0.008)), m(np.array(0.006), np.array(-0.050), np.array(0.010))]
+        lo += [self.front(np.array(u), np.array(v), np.array(h)) for u, v, h in ((0.092, 0.040, 0.019), (0.118, -0.002, 0.018), (0.128, -0.030, 0.010), (0.131, -0.052, 0.002))]
+        cable("cable down", mt.smooth(lo, 14), 0.0030, 2)
+
+    def knees(self):
+        """Hard caps over the knees, with a raised shield, rivets and a soft rim."""
+        pal, q, B = self.pal, self.trousers, self.B
+        knee = B["calf_l"][1]
+        f = c_tree(self)
+        out = mt.unit((0.07, -1, 0.06))
+        m = mt.On(f, (knee[0], knee[1] - 0.05, knee[2] - 0.004), out, far=0.12)
+        ring = mt.round_off([(-0.050, -0.086), (0.050, -0.086), (0.064, -0.050), (0.066, 0.040), (0.056, 0.084), (-0.056, 0.084), (-0.066, 0.040), (-0.064, -0.050)], 0.030, 3)
+
+        def paint(t):
+            k = Ink(t, pal, "polymer", pal["cap"], rough=0.62)
+            d = t.e - 0.0155
+            on = t.h > 0.010
+            k.cut(np.where(on, d, 9), 0.0016, 0.0012, 0.35).up(0.0022 * step(0.0, 0.0030, np.where(on, d, -9)))
+            for v in (0.030, -0.040):
+                k.cut(np.where(on & (d > 0.004), np.abs(t.v - v - 0.25 * t.u ** 2 * 20), 9), 0.0014, 0.0010, 0.25)
+            for x, y in ((0.046, 0.060), (0.053, -0.018), (0.040, -0.070)):
+                r = np.hypot(np.abs(t.u) - x, t.v - y)
+                k.tint(pal["eyelet"], 0.85 * step(0.0042, 0.0036, np.where(on, r, 9))).up(0.0010 * np.sqrt(np.clip(1 - (np.where(on, r, 9) / 0.0042) ** 2, 0, 1))).cut(np.where(on, np.abs(r - 0.0046), 9), 0.0008, 0.0006, 0.45)
+            k.over(step(0.0075, 0.0068, t.h), "nylon")
+            n = np.abs(st.n_(t.P, 55, 733, 2))
+            k.tint(pal["pale"], 0.30 * np.exp(-(n / 0.05) ** 2) * (d > 0) * step(0.05, 0.0, np.abs(t.v)))
+            return k.worn(np.minimum(np.abs(t.h - 0.0150), np.abs(d - 0.002)), 0.34, 0.0030).dust(0.18).done()
+        W = lambda x: 0.6 * sew.nearest(q["x"], x, q["W"])[0] + 0.4 * sew.nearest(q["x"], m(np.array([0.0]), np.array([0.0])), q["W"])[0]
+        rise = lambda u, v: 0.007 * np.clip(1 - (u / 0.066) ** 2, 0, 1) * np.clip(1 - (v / 0.09) ** 2, 0, 1)
+        o = mt.pad("knee cap", m, ring, [(0.0, -0.006), (-0.002, 0.0070), (0.0005, 0.0095), (0.0040, 0.0150), (0.0120, 0.0185)], paint, W=W, grid=0.030, rise=rise, scale=1.1)
+        other = mt.mirrored(o)
+        other.W = sew.mirror_weights(o.W, self.names)
+        self.add(o, other)
+
+
 def c_tree(rig):
     if not hasattr(rig, "_legs"):
         rig._legs = c.bvh(rig.trousers["x"], rig.trousers["F"])

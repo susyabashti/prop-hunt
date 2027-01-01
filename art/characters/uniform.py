@@ -182,8 +182,8 @@ def trouser_pieces(x, F, W, rest, B, paint, count=4200, pocket=None, high=0.006,
     return a.Piece("trousers", y, T, h, lab, paint, scale, W=sew.nearest(x, y, W)[0])
 
 
-def sole(q, s, lugs=24, high=0.036):
-    """A thick lugged sole under one boot: a smooth band above, blocks with gaps between them below, and a hollow in front of the heel. Returns points and triangles."""
+def sole(q, s, lugs=24, high=0.038, floor=-0.020):
+    """A thick lugged sole under one boot: a smooth band above, blocks with gaps between them below, and a hollow in front of the heel. floor = how far the ground is below the foot. Returns points and triangles."""
     p = q["x"][(q["side"] == s) & (q["kind"] > 0)]
     y0, y1 = p[:, 1].min() - 0.002, p[:, 1].max() + 0.004
     y = y0 + (y1 - y0) * (1 - np.cos(np.linspace(0, np.pi, 24))) / 2
@@ -207,7 +207,7 @@ def sole(q, s, lugs=24, high=0.036):
     z0 = 0.0085 * np.maximum(cut * 0.9, arch) + 0.0035 * toe
     rows = [np.column_stack([R + way * (0.0035 * cut + 0.002)[:, None], z0]), np.column_stack([R + way * (0.0035 * cut)[:, None], np.maximum(z0, 0.0015 + 0.0035 * toe)]),
             np.column_stack([R + way * (0.0035 * cut)[:, None], 0.0115 + 0.002 * toe]), np.column_stack([R, 0.0135 + 0.002 * toe]), np.column_stack([R, np.full(n, high - 0.003) + 0.002 * toe]), np.column_stack([R + way * 0.0025, np.full(n, high) + 0.002 * toe])]
-    V = np.concatenate(rows)
+    V = np.concatenate(rows) + (0, 0, floor)
     f = a.tris(shapes.grid(n, len(rows)))
     v2, f2 = shell.cut_out(rows[0][:, :2], [], np.zeros((0, 2)), 0.001)
     k = cKDTree(rows[0][:, :2]).query(v2)[1]
@@ -220,7 +220,7 @@ def sole(q, s, lugs=24, high=0.036):
     return V, np.concatenate([f, f2]), np.r_[np.zeros(len(f), int), np.ones(len(f2), int)]
 
 
-def boot_pieces(q, B, bx, bW, pal, paint, lace, rows=5, high=0.150, bow=0.0, count=760):
+def boot_pieces(q, B, bx, bW, pal, paint, lace, rows=5, high=0.150, bow=0.0, count=760, lugs=24):
     """Both boots: suede and canvas above, a lugged sole, laces."""
     out, foot, shin = [], B["foot_l"][1], B["calf_l"][1]
     soft = lambda y: sew.blend(y, sew.nearest(bx, np.column_stack([y[:, :2], np.maximum(y[:, 2], 0.004)]), bW)[0], 0.03)
@@ -233,17 +233,17 @@ def boot_pieces(q, B, bx, bW, pal, paint, lace, rows=5, high=0.150, bow=0.0, cou
         lab = a.tidy((np.abs(m[:, 0]) > np.where(m[:, 2] < 0.10, foot[0] + 0.004, mid)).astype(int), T, 3, 20)
         w = soft(y)
         out.append(a.Piece(f"boot {s}", y, T, a.hi(x, F), lab, paint, 1.0, W=w))
-        v, f, lab = sole(q, s)
+        v, f, lab = sole(q, s, lugs)
 
         def p_sole(t):
             k = Ink(t, pal, "gum")
-            z, side = t.P[:, 2], np.abs(t.N[:, 2]) < 0.6
+            z, side = t.P[:, 2] + 0.020, np.abs(t.N[:, 2]) < 0.6
             k.cut(np.where(side, z - 0.0150, 9), 0.0010, 0.0006, 0.30).cut(np.where(side, z - 0.0300, 9), 0.0010, 0.0006, 0.25)
             
             u, w = np.abs(t.P[:, 0]) - foot[0], t.P[:, 1]
             chev = np.abs(np.mod((w + 0.7 * np.abs(u)) / 0.024, 1) - 0.5) * 0.024 - 0.0045  # blocks like arrowheads under the foot
             k.up(np.where(side, 0, 0.0030 * step(0.0, 0.0014, chev))).dim(np.where(side, 0, 0.35 * step(0.0012, -0.0010, chev)))
-            return k.dust(np.where(side, 0.25 * step(0.016, 0.0, z), 0.4)).worn(np.where(side, np.abs(z - 0.0345), 9), 0.2, 0.003).done()
+            return k.dust(np.where(side, 0.25 * step(0.016, 0.0, z), 0.4)).worn(np.where(side, np.abs(z - 0.0365), 9), 0.2, 0.003).done()
         out.append(a.Piece(f"sole {s}", v, f, a.hi(v, f), lab, p_sole, 0.95, W=soft(v)))
         tree = c.bvh(x, F)
         v, f = gear.laces(tree, s, foot, 0.030, high, rows, 0.0017, bow) if bow else field.lacing(tree, s, foot, rows, high)
