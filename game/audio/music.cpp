@@ -7,7 +7,7 @@ namespace ph {
 namespace {
 
 constexpr int64_t kBeat = kSampleRate / 2, kBar = 4 * kBeat;
-constexpr float kHuntAfter = 1.5f;       // Seconds. The Hunters' fanfare comes first.
+constexpr float kHuntAfter = 3.0f;       // Seconds. The Hunters' fanfare comes first.
 constexpr float kChaseLasts = 7;
 constexpr float kUnderChase = 0.7f;      // The hunt steps back a little.
 

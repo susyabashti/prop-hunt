@@ -4,6 +4,9 @@ Everything in a match runs at 120 beats a minute, so one second is two beats: th
 30 seconds of hiding and the 30 seconds of frenzy are exactly 15 bars each, and the 60 second hunt loop fits the hunt
 three times. The game starts each piece from the match clock, so the last note lands when the time runs out.
 
+Every piece brings back the game's seven notes (signature.py), each in its own way: on tiptoe, in pieces, at a gallop, as an
+alarm, in triumph or with its hat in its hands. In a match the western guitar plays them.
+
 Nothing in a match whistles. That would sound like a Prop.
 """
 import numpy as np
@@ -14,7 +17,7 @@ from kit.bank import sound
 from kit.dsp import SR, seconds
 from kit.sources import take
 from kit.whistler import phrase
-from players import HIT, drum, roll, swelling_cymbal, who
+from players import HIT, choir, drum, guitar, roll, swelling_cymbal, who
 
 BPM = 120
 
@@ -25,9 +28,10 @@ def chord(words, step=4.0, strength=0.6, hold=0.95):
 
 # ------------------------------------------------------------ Hiding: 15 bars, 30 seconds
 
-CREEP = "A3 . C4 . E4! . . D4 | . C4 . B3 . A3 . . | B3 . D4 . F4! . . E4 | . D4 . C4 . B3 . G#3"
+# The seven notes on tiptoe, then the same again from a step higher.
+CREEP = "A3 . E4! . . . D4 C4 | . D4 . E4 . A3 . . | B3 . F4! . . . E4 D4 | . E4 . D4 . B3 . G#3"
 ANSWER = "E4 . E4 F#4 . E4 . C4 | . A3 . . E4 . C4 . | D4 . D4 E4 . D4 . B3 | . G#3 . . E3! . . ."
-HIGHER = "A4 . A4 F4 . D4 . F4 | . E4 . . C4 . A3 . | F4 . F4 E4 . C4 . A3 | . B3 . D4 . G#4! . ."
+HIGHER = "D4 . A4! . . . G4 F4 | . G4 . A4 . E4 . C4 | F4 . C5! . . . B4 A4 | . B4 . A4 . G#4! . ."
 RUN = "A3 C4 E4 . B3 D4 F4 . | C4 E4 G4 . D4 F4 G#4 . | A4! . G#4! . E4! . . ."
 
 
@@ -36,6 +40,9 @@ def hiding(rng):
     motif = notes(CREEP, 0.5, 0.55, 0.5)
     p.part(who("viola"), swell(motif, [(0, 1.0), (16, 1.1)]), -5, -0.20, 0.30)
     p.part(who("violin"), later(softer(notes(CREEP, 0.5, 0.5, 0.5, 12), 0.8), 0)[8:], -14, -0.45, 0.35)
+    p.part(who("guitar-muted"), softer(motif, 1.1), -9, 0.10, 0.25)
+    guitar(p, [(0, "A2", 3, 0.6), (28, "E2", 3, 0.6), (32, "D3", 3, 0.6), (40, "F2", 3, 0.65)] + later(notes("A2 . E3 - - - . .", 0.5, 0.7, 1.4), 16), -19, 0.1, 0.45, 0.8)
+    choir(p, [(b, n, 3.8, s) for b, s, w in ((44, 0.35, ("E3", "B3")), (48, 0.45, ("A2", "E3", "A3")), (52, 0.6, ("A2", "E3", "C4"))) for n in w] + [(56, n, 1.3, 0.8) for n in ("E3", "B3", "E4")], -20, voices="hum")
     p.part(who("bassoon"), later(notes(ANSWER, 0.5, 0.6, 0.5, -12), 16), -10, 0.15, 0.30)
     p.part(who("clarinet"), later(notes(ANSWER, 0.5, 0.5, 0.45), 16), -11, -0.05, 0.35)
     p.part(who("violin"), later(notes(HIGHER, 0.5, 0.62, 0.5), 32), -9, -0.40, 0.30)
@@ -91,15 +98,19 @@ def hunt(rng):
     b = notes(line, 0.5, 0.5, 0.9) + later(notes(line, 0.5, 0.5, 0.9), 16) + later(notes(other, 0.5, 0.5, 0.9), 32) + later(notes(line, 0.5, 0.5, 0.9), 48)
     b += later(notes(other, 0.5, 0.55, 0.9), 64) + later(notes(line, 0.5, 0.55, 0.9), 80) + later(notes("F1 . . . . . . . | . . . . . . C2 . | D2 . . . . . . . | . . . . A1 . D2 . | E1 . . . . . . . | E1 . . . G#1 . B1 .", 0.5, 0.55, 0.9), 96)
     p.part(who("bass"), b, -16, 0.35, 0.25)
-    drops = "A3 . . E4 . . . . | . . . . . . . ." 
-    p.part(who("marimba"), later(notes(drops, 0.5, 0.35), 28) + later(notes("F3 . . D4 . . . . | . . . . . . . .", 0.5, 0.35), 60) + later(notes("E3 . . C4 . B3 . . | . . . . . . . .", 0.5, 0.35), 92), -9, -0.35, 0.45)
+    # The guitar tells the seven notes in pieces, a few at a time, and all of them only once.
+    told = later(notes("A2 . E3 - - - . .", 0.5, 0.6, 1.8), 28) + later(notes("D3 C3 D3 - E3 - - -", 0.5, 0.55, 1.8), 60)
+    told += later(notes("A2 . E3 - - - D3 C3 | D3 - E3 - - - . .", 0.5, 0.62, 1.6), 88) + later(notes("E2 . B2 - - - . .", 0.5, 0.55, 1.8), 112)
+    guitar(p, told, -24, -0.25, 0.5, 0.8)
+    p.part(who("jaw-harp"), [(k * 4 + b, -3.77, 1.6, 0.45) for k in (2, 3, 10, 11, 18, 19, 26, 27) for b in ((0,) if k % 2 == 0 else (0, 2.5))], -24, 0.4, 0.3)
+    p.part(who("bells"), [(0, "A4", 8, 0.35)], -24, -0.2, 0.9)
     return p.mix(loop=True, size=0.9, bright=3800)
 
 
 # ------------------------------------------------------------ The chase: 8 bars over the hunt
 
-TUNE = """A3 - . A3 E4! - - - | . E4 D4 C4 D4 - C4 - | A3 - . A3 F4! - - - | . F4 E4 D4 B3 - - - |
-          D4 - . D4 A4! - - - | . A4 G4 F4 G4 - E4 - | F4 - A4 - B4! - G#4 - | E4! . E4! . E4! E4! E4! ."""
+TUNE = """A3 . E4! - - - D4 C4 | D4 - E4! - - . E4 . | A3 . F4! - - - E4 D4 | D4 - F4 - D4 - B3 - |
+          D4 . A4! - - - G4 F4 | G4 - A4! - E4 - C4 - | F4 - A4 - B4! - G#4 - | E4! . E4! . E4! E4! E4! ."""
 
 
 def chase(rng):
@@ -107,6 +118,9 @@ def chase(rng):
     tune = notes(TUNE, 0.5, 0.72, 0.92)
     p.part(who("horn"), tune, -8, -0.35, 0.30, release=0.10, early=0.02)
     p.part(who("trombone-long"), notes(TUNE, 0.5, 0.6, 0.85, -12), -14, 0.30, 0.25, release=0.10, early=0.02)
+    guitar(p, notes(TUNE, 0.5, 0.75, 1.0, -12), -9, 0.05, 0.2, 0.15)
+    p.part(who("jaw-harp"), [(k * 2, -3.77, 0.8, 0.5) for k in (0, 1, 2, 3)], -20, -0.4, 0.2)
+    p.part(who("whip"), [(15, 0, 1, 0.7), (31.5, 0, 1, 0.8)], -17, 0.35, 0.4)
     chords = {"am": "A4+C5+E5", "f": "A4+C5+F5", "g": "G4+B4+D5", "dm": "A4+D5+F5", "c": "G4+C5+E5", "e": "G#4+B4+E5"}
     stab = lambda c: f". . . {chords[c]}! . . {chords[c]} ."
     order = ["am", "am", "f", "g", "dm", "c", "turn", None]
@@ -138,7 +152,7 @@ def frenzy(rng):
     keys = ["A"] * 4 + ["B"] * 4 + ["C#"] * 4  # The floor rises a whole step every four bars.
     step = {"A": 0, "B": 2, "C#": 4}
     ramp = [(0, 0.95), (16, 1.0), (32, 1.08), (48, 1.08), (60, 1.2)]
-    riff = notes("A2! A2 C3 A2 E3 A2 D3 C3", 0.5, 0.6, 0.6)
+    riff = notes("A2! A2 E3! A2 D3 C3 D3 E3", 0.5, 0.6, 0.6)  # The seven notes, with no room left between them.
     low, high = [], []
     for k, key in enumerate(keys):
         part = [(b, n + step[key], l, s) for b, n, l, s in riff]
@@ -151,6 +165,13 @@ def frenzy(rng):
     p.part(who("bass-bow"), swell([(b, n - 12, l, s) for b, n, l, s in low] + [(48 + k * 0.5, 40, 0.4, 0.8) for k in range(20)], ramp), -9, 0.45, 0.2)
     p.part(who("violin-bow"), swell([(b, n + 12, l, s) for b, n, l, s in high] + [(b, n + 24, l, s) for b, n, l, s in climb], ramp), -13, -0.40, 0.28)
     p.part(who("viola-bow"), swell(high + [(b, n + 12, l, s) for b, n, l, s in climb], ramp), -13, -0.15, 0.25)
+    guitar(p, swell(low, [(0, 1.15), (16, 0.9), (32, 1.0)]), -12, 0.05, 0.2, 0.1)
+    # And over it, louder every time: horns, then trumpets too, then voices.
+    cry = "A3 . E4! - - - D4 C4 | D4 - E4! - - - . . | A3 . E4! - - - D4 C4 | D4 - E4! - G4 - E4 -"
+    p.part(who("horn"), later(notes(cry, 0.5, 0.75, 0.95, 2), 16) + later(notes(cry, 0.5, 0.9, 0.95, 4), 32), -10, -0.35, 0.35, early=0.03)
+    p.part(who("trumpet-long"), later(notes(cry, 0.5, 0.75, 0.95, 16), 32), -12, 0.2, 0.35, early=0.03)
+    choir(p, later([(b, n, l, 0.6) for k in range(4) for b, n, l in ((k * 4, 49, 3.8), (k * 4, 56, 3.8), (k * 4, 61, 3.8))], 32)
+          + later(notes("E3+B3+E4 F3+C4+F4 G3+D4+G4 A3+F4+A4 B3+E4+G#4", 2, 0.85, 0.98), 48), -15, release=0.25)
     # Drums: more of everything, every four bars.
     p.part(who("timpani"), swell([n for k, key in enumerate(keys) for n in later([(0, 45 + step[key], 1, 0.75), (1.5, 45 + step[key], 0.5, 0.55), (2, 45 + step[key], 1, 0.65), (3.5, 40 + step[key], 0.5, 0.6)], k * 4)] + roll(48, 10, 0.35, 0.85, 0.125, 40), ramp), -7, 0.1, 0.3)
     p.part(who("bass-drum"), swell(repeat(drum("X.....x.x.....x.", 0.25, 0.65), 4, 12) + later(drum("X...x...X...x...X.x.X.x.X.x.X.x.X.X.X.X.", 0.25, 0.75), 48), ramp), -4, 0.0, 0.25)
@@ -160,7 +181,7 @@ def frenzy(rng):
     p.part(who("anvil"), later(repeat(drum("....x.......x...", 0.25, 0.5), 4, 4), 32) + later(drum("x...x...x...x...x...x...x...x...x.x.x.x.", 0.25, 0.6), 48), -19, 0.45, 0.3)
     p.part(who("woodblock"), drum("x.o." * 60, 0.25, 0.6, -2), -14, 0.25, 0.3)  # The clock, louder now.
     # Brass: warnings first, then the wall.
-    hits = [(16 + 4 * k + b, n + step[keys[4 + k]], 0.45, 0.72) for k in range(8) for b in ((0, 1.5) if k < 4 else (0, 1.5, 3)) for n in (57, 60, 64)]
+    hits = [(16 + 4 * k + b, n + step[keys[4 + k]], 0.45, 0.66) for k in range(8) for b in ((0, 1.5) if k < 4 else (0, 1.5, 3)) for n in (57, 60, 64)]
     p.part(who("trombone"), swell(hits, ramp), -11, 0.30, 0.25)
     p.part(who("horn-short"), swell([(b, n + 7 if n % 12 == 4 else n, l, s) for b, n, l, s in hits], ramp), -11, -0.35, 0.3)
     p.part(who("trumpet"), swell([(b, n + 12, l, s) for b, n, l, s in hits if b >= 32], ramp), -13, 0.15, 0.28)
@@ -246,66 +267,86 @@ def menu(rng):
 # ------------------------------------------------------------ Short pieces
 
 def hunters_out(rng):
-    p = Piece(BPM, 6, rng, tail=1.8)
-    call = notes("A3! E4 A4! - - .", 0.5, 0.85, 0.95)
-    p.part(who("horn"), call, -6, -0.3, 0.4, early=0.03)
-    p.part(who("trumpet"), notes(". . A4+C5+E5! . A4+C5+E5! .", 0.5, 0.8, 0.5), -10, 0.25, 0.35)
-    p.part(who("snare"), drum("X.xxX.xxX...X...", 0.25, 0.7), -10, 0.05, 0.3)
-    p.part(who("timpani"), [(0, "A2", 1, 0.7), (1, "A2", 1, 0.8), (2, "A2", 2, 0.95)], -8, 0.1, 0.35)
-    p.part(who("whip"), [(3, 0, 1, 0.9)], -9, 0.0, 0.5)
-    return p.mix(size=1.2)
+    """The seven notes in the open: the guitar, a horn behind it, and the crack of a whip."""
+    p = Piece(BPM, 6, rng, tail=2.2)
+    call = notes("A3 . E4! - - - D4 C4 | D4 - E4! - - -", 0.5, 0.85, 0.95)[:7]
+    guitar(p, [(b, n - 12, l * 1.5, s) for b, n, l, s in call], -5, 0.1, 0.35, 0.5)
+    p.part(who("horn"), call, -7, -0.3, 0.4, early=0.03)
+    p.part(who("trombone-long"), [(1, "A2", 2.8, 0.7), (1, "E3", 2.8, 0.7), (4, "D3", 0.9, 0.75), (5, "E2", 1.4, 0.9), (5, "B2", 1.4, 0.9)], -14, 0.35, 0.35, early=0.03)
+    choir(p, [(1, n, 2.6, 0.6) for n in ("A2", "E3", "A3")] + [(5, n, 1.4, 0.85) for n in ("E3", "B3", "E4")], -18)
+    p.part(who("snare"), drum("X.xxX.xxX.xxX.xxX.xxX...", 0.25, 0.6), -13, 0.05, 0.3)
+    p.part(who("timpani"), [(0, "A2", 1, 0.8), (1, "A2", 1, 0.9), (4, "D3", 1, 0.8), (5, "E2", 2, 1.0)], -8, 0.1, 0.35)
+    p.part(who("bass-drum"), [(1, 0, 2, 0.8), (5, 0, 2, 0.95)], -8, 0, 0.3)
+    p.part(who("whip"), [(5.5, 0, 1, 0.95)], -9, 0.2, 0.5)
+    return p.mix(size=1.4)
 
 
 def round_won(rng):
+    """All seven notes in major, in two seconds. The level-up is the big one, so this stays a salute."""
     p = Piece(BPM, 8, rng, tail=2.4)
-    p.part(who("trumpet"), notes("E4 A4 C#5 E5! . C#5 E5! .", 0.25, 0.8, 0.7) + [(2, n, 1.2, 0.95) for n in ("C#5", "E5", "A5")], -8, 0.2, 0.35)
-    p.part(who("horn"), [(0, "A3", 1.6, 0.7), (2, "E4", 2, 0.85), (2, "A4", 2, 0.85)], -8, -0.35, 0.35, early=0.03)
-    p.part(who("trombone"), [(2, n, 1, 0.85) for n in ("A2", "E3", "A3")], -9, 0.35, 0.3)
-    p.part(who("xylophone"), notes("A5 C#6 E6 A6", 0.125, 0.6, 1.5) + later(notes("A6 E6 A6 C#7", 0.25, 0.6, 1.5), 2.5), -13, 0.4, 0.4)
-    p.part(who("snare"), roll(0.5, 1.5, 0.3, 0.8) + [(2, 0, 1, 0.9)], -13, 0.05, 0.3)
-    p.part(who("timpani"), [(0, "E2", 0.6, 0.7), (2, "A2", 3, 0.95)], -7, 0.1, 0.35)
-    p.part(who("crash"), [(2, 0, 4, 0.8)], -15, 0.0, 0.4)
+    line = notes("A4 . E5! - - - D5 C#5 D5! - E5! -", 0.25, 0.8, 0.9) + [(3, "A5", 2.0, 0.95)]
+    down = [(b, n - 12 if b < 3 else "A4", l, s) for b, n, l, s in line]
+    p.part(who("trumpet"), line, -8, 0.2, 0.3)
+    p.part(who("trumpet-long"), line, -10, 0.2, 0.35, early=0.03)
+    p.part(who("horn"), down, -9, -0.35, 0.35, early=0.03)
+    guitar(p, down, -7, 0.05, 0.25, 0.3)
+    low = [(0.5, ("A2", "E3", "A3"), 1.0), (2, ("D3", "A3"), 0.4), (2.5, ("E2", "B2", "G#3"), 0.4), (3, ("A2", "E3", "A3"), 1.6)]
+    p.part(who("trombone"), [(b, n, l, 0.85) for b, w, l in low for n in w], -10, 0.35, 0.3)
+    p.part(who("violin-long"), [(3, n, 2.2, 0.8) for n in ("C#5", "E5", "A5")], -15, -0.45, 0.4, release=0.5, early=0.05)
+    p.part(who("snare"), roll(0, 0.5, 0.3, 0.6) + [(b, 0, 1, 0.8) for b in (0.5, 2, 2.5, 3)] + roll(2.6, 0.4, 0.3, 0.6), -12, 0.05, 0.3)
+    p.part(who("timpani"), [(0.5, "A2", 0.8, 0.85), (2, "D3", 0.5, 0.75), (2.5, "E2", 0.5, 0.8), (3, "A2", 3, 0.95)], -7, 0.1, 0.35)
+    p.part(who("bells"), [(3, "A4", 5, 0.7)], -16, -0.2, 0.6)
+    p.part(who("crash"), [(3, 0, 4, 0.8)], -15, 0.0, 0.4)
     return p.mix(size=1.3)
 
 
 def round_lost(rng):
-    """Four muted steps down, and a tuba sitting on the last one."""
-    p = Piece(BPM, 8, rng, tail=1.8)
-    p.part(who("trumpet-mute"), [(0, "E4", 0.8, 0.7), (1, "D#4", 0.8, 0.7), (2, "D4", 0.8, 0.7), (3, "C#4", 2.4, 0.75)], -8, 0.15, 0.35, early=0.03)
-    p.part(who("bassoon"), notes("C3 . B2 . A#2 . A2 . . .", 0.5, 0.7, 0.6), -10, -0.2, 0.3)
-    p.part(who("tuba"), [(3, "A1", 0.6, 0.6), (5.5, "A1", 0.5, 0.75)], -8, 0.35, 0.3)
-    p.part(who("viola"), notes("A3+C4 . A3+B3 . G3+A#3 . G3+A3 . . . . A3", 0.5, 0.55, 0.5), -12, -0.3, 0.35)
-    p.part(who("woodblock"), [(5.5, -7, 0.5, 0.7)], -16, 0.2, 0.4)
-    return p.mix(size=1.0)
+    """The seven notes set out as always, and this time they sink. A tuba sits on the last one."""
+    p = Piece(BPM, 8, rng, tail=2.0)
+    line = notes("A3 . E4 - - - D4 C4 | B3 - A#3 - A3 - - -", 0.5, 0.7, 0.92)
+    p.part(who("trumpet-mute"), line, -8, 0.15, 0.35, early=0.03)
+    guitar(p, [(b, n - 12, l * 1.4, s * 0.8) for b, n, l, s in line], -12, -0.1, 0.35, 0.5)
+    p.part(who("bassoon"), notes("A2 . . . E2 . . . | D3 . C#3 . C3 . . .", 0.5, 0.65, 0.6), -11, -0.2, 0.3)
+    p.part(who("viola"), notes(". . A3+C4 . . . A3+C4 . | . G#3 . G3 . . . .", 0.5, 0.5, 0.5), -13, -0.3, 0.35)
+    p.part(who("tuba"), [(6, "A1", 0.6, 0.6), (7.5, "A1", 0.5, 0.75)], -8, 0.35, 0.3)
+    p.part(who("woodblock"), [(7.5, -7, 0.5, 0.7)], -16, 0.2, 0.4)
+    return p.mix(size=1.1)
 
 
 def match_won(rng):
-    """The menu tune turns its hat around and smiles."""
+    """The seven notes in major with everybody playing, and once more around for the bow."""
     p = Piece(BPM, 16, rng, tail=3.5)
-    tune = "A4 . E5 - - - D5 C#5 | D5 - E5 - F#5 - G#5 - | A5! - - - E5 - C#5 - | A5! - - - - - . ."
-    p.part(who("trumpet-long"), notes(tune, 0.5, 0.85, 0.95), -8, 0.2, 0.4, early=0.02)
-    p.part(who("horn"), notes(tune, 0.5, 0.8, 0.95, -12), -9, -0.35, 0.4, early=0.02)
-    p.part(who("violin-long"), [(0, "C#5", 4, 0.6), (0, "E5", 4, 0.6), (4, "D5", 4, 0.7), (4, "F#5", 4, 0.7), (8, "E5", 8, 0.85), (8, "A5", 8, 0.85)], -18, -0.45, 0.4, release=0.5)
-    p.part(who("trombone-long"), [(0, "A2", 3.8, 0.6), (0, "E3", 3.8, 0.6), (4, "D3", 1.9, 0.7), (6, "E3", 1.9, 0.75), (8, "A2", 7, 0.85), (8, "E3", 7, 0.85)], -11, 0.35, 0.3)
-    p.part(who("tuba"), notes("A1 . E2 . A1 . E2 . | D2 . A1 . E2 . B1 . | A1! . E2 . A1 . E2 . | A1! . . . . . . .", 0.5, 0.75, 0.8), -8, 0.4, 0.25)
-    p.part(who("snare"), drum("X.xxX.xxX.xxX.xx" * 2 + "X.xxX.xxX.xxXxxx" + "X...............", 0.25, 0.6) + roll(13, 3, 0.2, 0.5), -8, 0.05, 0.3)
+    line = notes("A4 . E5! - - - D5 C#5 | D5 - E5! - A5! - - - | F#5 - - - G#5 - - - | A5! - - - - - . .", 0.5, 0.85, 0.95)
+    down = [(b, n - 12, l, s) for b, n, l, s in line]
+    p.part(who("trumpet-long"), line, -7, 0.2, 0.4, early=0.02)
+    p.part(who("trumpet"), line, -11, 0.25, 0.35)
+    p.part(who("horn"), down, -8, -0.35, 0.4, early=0.02)
+    p.part(who("violin-long"), line, -11, -0.45, 0.4, release=0.4, early=0.05)
+    guitar(p, down, -8, 0.05, 0.25, 0.3)
+    chords = [(0, "A2+E3", "A3+C#4+E4", 4), (4, "D3+A3", "A3+D4+F#4", 1), (5, "E2+B2", "G#3+B3+E4", 1), (6, "A2+E3", "A3+C#4+E4", 2), (8, "D3+A3", "A3+D4+F#4", 2), (10, "E2+B2", "B3+E4+G#4", 2), (12, "A2+E3", "A3+C#4+E4+A4", 3.2)]
+    choir(p, [(b, n, l * 0.98, 0.7 + 0.02 * b) for b, _, w, l in chords for n in w.split("+")] + [(b, n, l, s) for b, n, l, s in line if b >= 8], -14, release=0.5)
+    p.part(who("trombone-long"), [(b, n, l * 0.95, 0.8) for b, w, _, l in chords for n in w.split("+")], -11, 0.35, 0.3)
+    p.part(who("tuba"), notes("A1 . E2 . A1 . E2 . | D2 . E2 . A1 . E2 . | D2! . A1 . E2! . B1 . | A1! . . . . . . .", 0.5, 0.75, 0.8), -9, 0.4, 0.25)
+    p.part(who("snare"), drum("X.xxX.xxX.xxX.xx" * 2 + "X.xxX.xxX.xxXxxx" + "X...............", 0.25, 0.6) + roll(13, 3, 0.2, 0.5), -9, 0.05, 0.3)
     p.part(who("bass-drum"), drum("X...x...X...x..." * 3 + "X...", 0.25, 0.65), -6, 0.0, 0.3)
-    p.part(who("timpani"), [(0, "A2", 1, 0.8), (4, "D3", 1, 0.8), (6, "E3", 1, 0.8), (8, "A2", 1, 0.9), (12, "A2", 3, 1.0)], -8, 0.1, 0.35)
-    p.part(who("glockenspiel"), later(notes("A6 E6 C#6 E6 A6 E6 C#6 E6 | A6", 0.5, 0.5, 1.5), 8), -17, 0.4, 0.5)
-    p.part(who("bells"), [(8, "A5", 6, 0.7), (12, "A5", 6, 0.8)], -17, -0.2, 0.5)
-    p.part(who("crash"), [(0, 0, 4, 0.6), (8, 0, 4, 0.8), (12, 0, 6, 0.95)], -14, 0.0, 0.4)
+    p.part(who("timpani"), [(0, "A2", 1, 0.8), (4, "D3", 1, 0.8), (5, "E2", 1, 0.8), (6, "A2", 1, 0.9), (8, "D3", 1, 0.85), (10, "E2", 1, 0.9), (12, "A2", 3, 1.0)], -8, 0.1, 0.35)
+    p.part(who("glockenspiel"), later(notes("A6 E6 C#6 E6 A6", 0.25, 0.5, 1.5), 12), -20, 0.4, 0.5)
+    p.part(who("bells"), [(6, "A4", 5, 0.7), (12, "A4", 6, 0.9)], -15, -0.2, 0.5)
+    p.part(who("crash"), [(0, 0, 4, 0.6), (6, 0, 3, 0.7), (12, 0, 6, 0.95)], -14, 0.0, 0.4)
     return p.mix(size=1.6)
 
 
 def match_lost(rng):
-    """The same tune on a marimba, a long way off, with its hat in its hands."""
-    p = Piece(80, 14, rng, tail=3.0)
+    """The same tune on the guitar and a marimba, a long way off, with its hat in its hands."""
+    p = Piece(80, 14, rng, tail=3.5)
     tune = "A4 . E5 - - - D5 C5 | D5 - C5 - B4 - - . | A4 - - . E4 - A3 -"
-    p.part(who("marimba"), notes(tune, 0.5, 0.5, 1.8), -8, -0.1, 0.5)
-    p.part(who("clarinet"), [(11.0, "E4", 0.6, 0.4)], -16, 0.2, 0.5)
-    p.part(who("harp"), notes("A2 . E3 . A3 . . . | E2 . B2 . G#3 . . . | A2 . E3 . A3 . . .", 0.5, 0.4, 3), -12, 0.25, 0.4)
+    guitar(p, notes(tune, 0.5, 0.65, 1.6, -12), -9, 0.1, 0.55, 0.8)
+    p.part(who("marimba"), notes(tune, 0.5, 0.45, 1.8), -12, -0.1, 0.5)
+    choir(p, [(4, "E3", 3.8, 0.4), (4, "B3", 3.8, 0.4), (8, "A2", 5, 0.45), (8, "E3", 5, 0.45), (8, "C4", 5, 0.4)], -21, voices="hum", release=1.2)
+    p.part(who("harp"), notes("A2 . E3 . A3 . . . | E2 . B2 . G#3 . . . | A2 . E3 . A3 . . .", 0.5, 0.4, 3), -14, 0.25, 0.4)
     p.part(who("cello-long"), [(0, "A2", 4, 0.35), (4, "E3", 4, 0.35), (8, "A2", 5, 0.35)], -16, 0.35, 0.45, release=1.0)
     p.part(who("bass"), [(12, "A1", 2, 0.5)], -10, 0.3, 0.4)
+    p.part(who("bells"), [(12, "A4", 6, 0.35)], -18, -0.2, 0.8)
     return p.mix(size=2.0)
 
 
@@ -315,12 +356,12 @@ def piece(id, title, say, make, loop=False, loud=-18, gain=0.0):
 
 
 piece("menu", "Main menu", "The whole tune: a whistler, a lazy march and a trumpet that thinks it is in a duel.", menu, loop=True, gain=-4)
-piece("hiding", "Hiding", "Tiptoeing pizzicato and marimba over a ticking clock. Exactly 30 seconds, and it ends as the Hunters come out.", hiding, loud=-17, gain=-6)
-piece("hunters-out", "The Hunters are out", "A horn call and the crack of a whip.", hunters_out, loud=-14, gain=-4)
-piece("hunt", "The hunt", "Light percussion that stays under the world, so you can listen.", hunt, loop=True, loud=-22, gain=-10)
-piece("chase", "The chase", "Brass and snare swell over the hunt when a Prop you have hit runs off nearby.", chase, loop=True, gain=-6)
-piece("frenzy", "The last 30 seconds", "One long climb. The final note lands as time runs out.", frenzy, loud=-13, gain=-5)
-piece("round-won", "Round won", "A quick salute.", round_won, loud=-14, gain=-4)
-piece("round-lost", "Round lost", "Four steps down and a tuba.", round_lost, loud=-16, gain=-4)
-piece("match-won", "Match won", "The tune in a major key, with everybody playing.", match_won, loud=-13, gain=-4)
-piece("match-lost", "Match lost", "The tune on a marimba, hat in hand.", match_lost, loud=-18, gain=-4)
+piece("hiding", "Hiding", "The theme on tiptoe: plucked strings, a muted guitar and marimba over a ticking clock. Exactly 30 seconds, and it ends as the Hunters come out.", hiding, loud=-17, gain=-6)
+piece("hunters-out", "The Hunters are out", "The seven notes on the western guitar, a horn behind it, and the crack of a whip.", hunters_out, loud=-14, gain=-4)
+piece("hunt", "The hunt", "Light percussion that stays under the world, so you can listen. Now and then the guitar plays a few notes of the theme.", hunt, loop=True, loud=-22, gain=-10)
+piece("chase", "The chase", "The theme at a gallop: horns, guitar and snare swell over the hunt when a Prop you have hit runs off nearby.", chase, loop=True, gain=-6)
+piece("frenzy", "The last 30 seconds", "The seven notes as an alarm, higher and louder every time, with voices at the end. The final note lands as time runs out.", frenzy, loud=-13, gain=-5)
+piece("round-won", "Round won", "The seven notes in major, as a quick salute.", round_won, loud=-14, gain=-4)
+piece("round-lost", "Round lost", "The seven notes set out as always, and sink onto a tuba.", round_lost, loud=-16, gain=-4)
+piece("match-won", "Match won", "The seven notes in a major key, with everybody playing.", match_won, loud=-13, gain=-4)
+piece("match-lost", "Match lost", "The tune on a lonely guitar and a marimba, hat in hand.", match_lost, loud=-18, gain=-4)
