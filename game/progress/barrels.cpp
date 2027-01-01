@@ -15,7 +15,6 @@ namespace {
 struct Lists {
     std::vector<BarrelKind> kinds;
     std::array<float, size_t(Rarity::kCount)> chances = {};
-    int legendary_by = 0;
 };
 
 // The list is part of the program, and progress_tests reads it, so a mistake in it never gets as far as a player.
@@ -33,7 +32,6 @@ Lists read() {
     for (size_t r = 0; r < out.chances.size(); ++r) sum += out.chances[r] = list["rarities"][rarity_name(Rarity(r))].as_float(-1000);
     if (std::abs(sum - 100) > 0.001f) wrong("the rarities have to add up to 100");
     for (float& c : out.chances) c /= 100;
-    if ((out.legendary_by = int(list["legendaryBy"].as_index(0))) < 1) wrong("legendaryBy is missing");
     for (const Json& b : list["barrels"].items) {
         BarrelKind k{.id = b["id"].text, .name = b["name"].text, .line = b["line"].text, .about = b["about"].text, .mixed = b["mixed"].as_bool(false), .open = b["open"].as_bool(true)};
         k.colour = uint32_t(std::strtoul(b["colour"].text.c_str(), nullptr, 16));
@@ -57,6 +55,5 @@ int find_barrel(std::string_view id) {
     return at == kinds.end() ? -1 : int(at - kinds.begin());
 }
 float chance_of(Rarity r) { return r < Rarity::kCount ? lists().chances[size_t(r)] : 0; }
-int legendary_by() { return lists().legendary_by; }
 
 }  // namespace ph

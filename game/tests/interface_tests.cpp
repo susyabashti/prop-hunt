@@ -940,9 +940,53 @@ void a_barrel_can_be_opened() {
     CHECK(g.ui.screen() == Screen::kMatch && g.ui.wants_pointer(), "and back to the match");
 }
 
+// Anything in a barrel can be seen large before the barrel is open: a skin, gloves or a Hunter. That opens nothing and gives nothing.
+void things_in_barrels_can_be_inspected() {
+    Game g;
+    g.open("barrel-look");
+    const int ak = find_weapon("ak-47");
+    CHECK(g.shown("AK-47 | Scarab") && g.ui.on_show().weapon == ak && g.ui.on_show().finish.id == std::string_view("scarab"), "no skin");
+    g.press(Key::kH), g.run();
+    CHECK(g.ui.on_show().in_hands, "it cannot be held");
+    g.press(Key::kEscape), g.run();
+    CHECK(g.shown("Pick a barrel") && g.ui.screen() == Screen::kBarrel && !g.ui.on_show().anything(), "no way back");
+
+    const std::string mallet = std::string(weapon_table()[size_t(find_weapon("mallet"))].name) + " | Abalone";
+    // With the keys alone, which are at the same thing again after that.
+    g.open("barrel-pick");
+    g.click("Dead Calm");
+    for (int i = 0; i < 12 && !g.shown(mallet); ++i) g.press(i < 1 ? Key::kDown : Key::kRight);
+    for (const char* times : {"once", "twice"}) {
+        g.press(Key::kReturn), g.run();
+        CHECK(!g.shown("Pick a barrel") && g.ui.on_show().weapon == find_weapon("mallet"), "%s: no mallet", times);
+        g.press(Key::kEscape), g.run();
+        CHECK(g.shown("Pick a barrel") && g.shown(mallet), "%s: the keys are lost", times);
+    }
+
+    g.open("barrel-look-gloves");
+    CHECK(g.shown("Gloves | Kraken’s Reach"), "no gloves");
+    g.open("barrel-look-hunter");
+    CHECK(g.shown("The Lookout") && hunter_kinds[size_t(g.ui.on_show().hunter)].id == "lookout" && g.ui.behind().picture == kHunterPlace, "no Hunter");
+    g.press(Key::kEscape), g.run();
+    CHECK(g.shown("Pick a barrel") && g.ui.on_show().hunter < 0, "they stay");
+
+    // Each of them, with the pointer.
+    const Progress before = g.ui.progress;
+    for (const BarrelKind& kind : barrel_kinds()) {
+        g.ui.pick_barrel(find_barrel(kind.id)), g.run();
+        for (int i = 0; i < 40; ++i) {
+            const float2 at{440.f + 90 * float(i % 10), 480.f + 62 * float(i / 10)};
+            g.point(at), g.press(Key::kMouseLeft), g.run(0.2f);
+            CHECK(g.ui.screen() == Screen::kBarrel && g.ui.progress.offer.empty(), "a click opened %s", kind.name.c_str());
+            if (!g.shown("Pick a barrel")) g.press(Key::kEscape), g.run(0.2f);
+        }
+    }
+    CHECK(g.ui.progress.items == before.items && g.ui.progress.hunters == before.hunters && g.ui.progress.barrels == before.barrels, "something was given away");
+}
+
 // Neither how likely something is nor how worn a skin is stands on these screens, and it is not read aloud either.
 void barrels_keep_their_odds() {
-    for (const char* scene : {"barrel-pick", "barrel-pick-bounty", "barrel-open", "barrel-kept", "barrel-surprise"}) {
+    for (const char* scene : {"barrel-pick", "barrel-pick-bounty", "barrel-look", "barrel-look-gloves", "barrel-look-hunter", "barrel-open", "barrel-kept", "barrel-surprise"}) {
         Game g;
         g.ui.settings.read_aloud = true;
         g.open(scene);
@@ -1984,7 +2028,7 @@ void everything_says_what_it_is() {
             for (int i = 0; i < 60; ++i) {
                 g.press(by);
                 const std::string now = words(g);
-                if (by == Key::kTab && scene != "problem" && scene != "account-copy") CHECK(!now.empty(), "%s: something is silent after '%s'", scene.c_str(), all.empty() ? "nothing" : all.rbegin()->c_str());
+                if (by == Key::kTab && scene != "problem" && scene != "account-copy" && scene != "barrel-look-hunter") CHECK(!now.empty(), "%s: something is silent after '%s'", scene.c_str(), all.empty() ? "nothing" : all.rbegin()->c_str());
                 for (const char* bad : {"button", "switch", "slider", "list", ",", "."}) CHECK(!now.starts_with(bad), "%s has something without a name: '%s'", scene.c_str(), now.c_str());
                 CHECK(now.find(", ,") == std::string::npos && now.find("..") == std::string::npos && now.find("  ") == std::string::npos, "%s: '%s'", scene.c_str(), now.c_str());
                 if (by == Key::kTab && !now.empty() && !all.insert(now).second && i > 40) break;
@@ -2583,6 +2627,7 @@ int main() {
     only_met_hunters_can_be_chosen();
     barrels_can_be_looked_into();
     barrels_keep_their_odds();
+    things_in_barrels_can_be_inspected();
     a_hunter_can_be_in_a_barrel();
     only_earned_skins_can_be_worn();
     a_barrel_can_be_opened();

@@ -17,7 +17,7 @@ namespace {
 
 constexpr float kPopping = 0.32f;                 // And a prize to land.
 constexpr float kPrizeApart = 400, kPrizeHigh = 380;
-constexpr Rect kInside{120, 456, 1200, 300};      // What is in the barrel that the player looks at.
+constexpr Rect kInside{80, 436, 1280, 320};       // What is in the barrel that the player looks at.
 
 TextStyle outlined(float size, Colour c) {
     TextStyle t = display(size, c);
@@ -37,13 +37,11 @@ void Interface::open_box() {
     box_ = {};
     if (!progress.offer.empty()) return box_.barrel = find_barrel(progress.offer[0].from), make_ready();
     if (!progress.surprises.empty()) return take_surprise();
-    // The one from last time, or else the first that is not complete.
+    // The one from last time, or else the first.
     const auto good = [&](int b) { return progress.can_open(kind_at(b).id); };
-    const int count = int(barrel_kinds().size());
     if (looked_at_ >= 0 && good(looked_at_)) return;
-    for (const bool complete : {false, true})
-        for (int b = 0; b < count; ++b)
-            if (good(b) && (complete || !progress.collected(kind_at(b).id).all())) return void(looked_at_ = b);
+    for (int b = int(barrel_kinds().size()) - 1; b >= 0; --b)
+        if (good(b)) looked_at_ = b;
 }
 
 void Interface::take_surprise() {
@@ -106,13 +104,6 @@ void Interface::item_picture(const Item& item, Rect room, float shelf) {
     if (look.picture != kNoPicture) ui_.paint.picture(look.picture, fit(look, room), 1, 0, look.part);
 }
 
-// "7 of 13". A mixed barrel holds what is in the others.
-std::string Interface::words_about_found(int barrel) const {
-    if (kind_at(barrel).mixed) return "Your weapons";
-    const Progress::Collected c = progress.collected(kind_at(barrel).id);
-    return std::to_string(c.has) + " of " + std::to_string(c.of);
-}
-
 // All that can be in it, the usual things first.
 std::vector<Item> Interface::inside(int barrel) const {
     std::vector<Item> all;
@@ -144,7 +135,7 @@ void Interface::choose_barrel() {
         const BarrelKind& kind = kind_at(b);
         const bool can = progress.can_open(kind.id), mine = b == looked_at_;
         const WidgetId id = Ui::id("pick", b);
-        const Rect room{x - apart * 0.5f + 4, 128, apart - 8, 318};
+        const Rect room{x - apart * 0.5f + 4, 128, apart - 8, 290};
         const Press press = ui_.press(id, room);
         if (mine) ui_.focus_first(id);
         ui_.focus_ring(room, 30, press.focus);
@@ -154,11 +145,8 @@ void Interface::choose_barrel() {
         const Cutout look = barrel_look(b);
         p.picture(look.picture, around({x, 140 + size * 0.5f}, large, large), 1, 0, look.part);
         p.text(kind.name, x, 372, ui_.fitted(kind.name, apart - 28, display(25, kPaper)).at(Align::kCentre));
-        const std::string found = words_about_found(b);
-        p.text(found, x, 408, ui_.fitted(found, apart - 28, body(17, kPaper)).at(Align::kCentre));
-        if (!kind.mixed && progress.collected(kind.id).all()) tick({x + size * 0.5f - 12, 156});
         p.pop();
-        if (ui_.wants_words(id)) ui_.name(id, kind.name, kind.line + ". " + (can ? "" : "Only for reaching a level")), ui_.value(id, found), ui_.kind(id, "button");
+        if (ui_.wants_words(id)) ui_.name(id, kind.name, kind.line + ". " + (can ? "" : "Only for reaching a level")), ui_.kind(id, "button");
         // The keys look at one by going to it, and then open it there. With the pointer only the button opens one: nobody does it by mistake.
         if (press.focused && id != box_.focus && !mine) ui_.cue(Cue::kTab), looked_at_ = b;
         if (press.clicked && mine && can && press.focused) opened = b;
@@ -166,11 +154,11 @@ void Interface::choose_barrel() {
         x += apart;
     }
     box_.focus = ui_.focus();
-    show_inside(looked_at_);
+    const bool at_thing = show_inside(looked_at_);
 
     const BarrelKind& kind = kind_at(looked_at_);
     if (const WidgetId id = Ui::id("open-it"); progress.can_open(kind.id)) {
-        ui_.main_action(id);
+        ui_.main_action(at_thing ? 0 : id);       // There Return shows the thing large.
         const std::string label = "Open " + kind.name;
         if (ui_.button(id, {530, 784, 380, 76}, label, {.kind = ButtonKind::kMain, .text = 32})) opened = looked_at_;
     } else {
@@ -179,8 +167,8 @@ void Interface::choose_barrel() {
     if (opened >= 0) then_ = [this, opened] { menu_.account.away() ? open(Dialog::kAway) : take_barrel(opened); };
 }
 
-// What can be in it, what the player has of that, and which rarity each colour stands for. How likely each is stays unsaid.
-void Interface::show_inside(int barrel) {
+// What can be in it. A click on something shows it large. How likely each rarity is stays unsaid, and so does what the player has.
+bool Interface::show_inside(int barrel) {
     Painter& p = ui_.paint;
     const BarrelKind& kind = kind_at(barrel);
     ui_.smoke(kInside, 30, 0.78f);
@@ -193,46 +181,85 @@ void Interface::show_inside(int barrel) {
 
     // As large as they can be in the space there is, however many there will be.
     const std::vector<Item> all = inside(barrel);
-    const Rect room{kInside.x + 344, kInside.y + 22, kInside.w - 344 - 26, 206};
+    const Rect room{kInside.x + 344, kInside.y + 24, kInside.w - 344 - 26, kInside.h - 48};
     const int rows = all.size() <= 14 ? 2 : all.size() <= 27 ? 3 : 4, across = max((int(all.size()) + rows - 1) / rows, 5);
     const float gap = 10, w = min((room.w + gap) / float(across) - gap, 150.f), h = (room.h + gap) / float(rows) - gap;
     const Item* pointed = nullptr;
+    bool at_thing = false;
     for (size_t i = 0; i < all.size(); ++i) {
         const Item& item = all[i];
-        const Rect r{room.x + (w + gap) * float(int(i) % across), room.y + (h + gap) * float(int(i) / across), w, h};
-        const bool has = progress.has(item.weapon, item.look);
+        const Rect at{room.x + (w + gap) * float(int(i) % across), room.y + (h + gap) * float(int(i) / across), w, h};
         const WidgetId id = Ui::id("inside", int(i));
-        const Press press = ui_.press(id, r);
+        const Press press = ui_.press(id, at);
+        const Rect r = at.grown(ui_.calm ? 0 : 4 * press.hover - 3 * saturate(press.down));
         ui_.focus_ring(r, 16, press.focus);
-        p.fill(r, kPaper, 16);
+        p.fill(r, mix(kPaper, kPaperHover, press.hover), 16);
         p.push_clip({r.x, r.bottom() - 9, r.w, 10});
         p.fill(r, on_scene(colour_of(item)), 16);
         p.pop();
-        item_picture(item, {r.x + 10, r.y + 8, r.w - 20, r.h - 26}, r.bottom() - 9);
-        if (has) tick({r.right() - 8, r.y + 8});
+        item_picture(item, {r.x + 10, r.y + 10, r.w - 20, r.h - 30}, r.bottom() - 9);
         if (press.hover > 0.5f || press.focused) pointed = &item;
-        if (ui_.wants_words(id)) ui_.name(id, title_of(item), rarity_name(rarity_of(item.weapon, item.look))), ui_.value(id, has ? "yours" : ""), ui_.kind(id, "");
+        at_thing = at_thing || press.focused;
+        if (ui_.wants_words(id)) ui_.name(id, title_of(item), rarity_name(rarity_of(item.weapon, item.look))), ui_.kind(id, "button");
+        if (press.clicked) then_ = [this, item, id] { inspect(item, id); };
     }
+    if (!pointed) return at_thing;
+    const std::string name = title_of(*pointed);
+    p.text(name, left, kInside.bottom() - 54, ui_.fitted(name, wide, display(23, on_scene(colour_of(*pointed)))));
+    return at_thing;
+}
 
-    // The rarities in it, or what the pointer is on.
-    const float y = kInside.bottom() - 47;
-    if (pointed) {
-        const std::string name = title_of(*pointed);
-        p.text(name, room.x, y, ui_.fitted(name, room.w, display(22, on_scene(colour_of(*pointed)))));
-        return;
+void Interface::pick_barrel(int barrel, std::string_view look) {
+    looked_at_ = barrel;
+    const std::vector<Item> all = inside(barrel);
+    for (size_t i = 0; i < all.size(); ++i)
+        if (all[i].look == look) return inspect(all[i], Ui::id("inside", int(i)));
+}
+
+void Interface::inspect(const Item& item, WidgetId from) {
+    if (item.weapon == kHunterFound && hunter_with(item.look) < 0) return;
+    box_.looks_at = item, box_.from = from, box_.kept_age = 0;
+    bench_ = {}, in_hands_ = false;
+    if (item.weapon == kHunterFound) picker_ = {.hunter = hunter_with(item.look)};
+    ui_.cue(Cue::kTab);
+    ui_.forget_focus();
+    speak(words_about(item), true);
+}
+
+bool Interface::hunter_out() const {
+    const std::optional<Item>& one = box_.looks_at ? box_.looks_at : box_.kept;
+    return one && one->weapon == kHunterFound && hunter_with(one->look) >= 0;
+}
+
+// As in the Loadout: a weapon can be turned, lit and held, and so can gloves. A Hunter stands there.
+void Interface::inspected() {
+    Painter& p = ui_.paint;
+    const Item item = *box_.looks_at;
+    box_.kept_age += ui_.seconds();
+    if (ui_.icon_button(Ui::id("back"), {40, 38, 52, 52}, "arrow-left", "Back") || ui_.back())
+        then_ = [this] {
+            ui_.cue(Cue::kBack);
+            box_.looks_at.reset();
+            in_hands_ = false;
+            ui_.set_focus(box_.from);
+            speak(words_for_barrel(), true);
+        };
+    if (hunter_out()) {
+        const HunterKind& h = hunter_kinds[size_t(picker_.hunter)];
+        constexpr float kMiddle = 704, kLeft = 930, kWide = 430;  // As for a new one.
+        turn_hunter({kMiddle - 324, 100, 520, 800});
+        if (hunter_shown < 0) hunter_face(picker_.hunter, around({kMiddle, 460}, 420, 360), 40);
+        p.text(h.name, kLeft, 330, ui_.fitted(h.name, kWide, Ui::title(58, on_scene(colour_of_hunter(h)))));
+        rarity_marks(h.rarity, kLeft, 412, Align::kLeft, true);
+        p.paragraph(h.about, kLeft, settings.team_colours ? 446 : 418, kWide, 28, Ui::on_scene(20));
+        ui_.focus_first(Ui::id("back"));
+        return ui_.hints(720, 842, {{"Drag", "Right stick", "Turn"}, {"Scroll", "", "Look closer"}, {"Esc", "pad-circle", "Back"}}, Align::kCentre);
     }
-    TextStyle t = body(17, kPaper);
-    std::vector<Rarity> there;                    // In order, as the things are.
-    for (const Item& item : all)
-        if (const Rarity r = rarity_of(item.weapon, item.look); r < Rarity::kCount && (there.empty() || there.back() != r)) there.push_back(r);
-    const auto width = [&] { float sum = -22; for (const Rarity r : there) sum += p.measure(rarity_name(r), t) + 20 + 22; return sum; };
-    while (width() > room.w && t.size > 11) t.size -= 0.5f;
-    float at = room.x;
-    for (const Rarity r : there) {
-        const float middle = y + p.line_height(t) * 0.5f;
-        p.fill(around({at + 6, middle}, 12, 12), on_scene(ph::colour_of(r)), 6);
-        at = p.text(rarity_name(r), at + 20, y, t.in(on_scene(ph::colour_of(r)))) + at + 42;
-    }
+    const std::string name = title_of(item);
+    p.text(name, 720, 40, ui_.fitted(name, 1100, Ui::title(46, on_scene(colour_of(item)))).at(Align::kCentre));
+    if (item.weapon.empty()) return gloves_up_close(find_glove(item.look));
+    const int weapon = find_weapon(item.weapon.c_str());
+    weapon_up_close(weapon, find_finish(item.weapon, item.look), kConditions[0].wear);
 }
 
 // Our servers decide what is in it. That takes a moment, and sometimes they do not answer.
@@ -368,6 +395,7 @@ void Interface::barrel() {
     if (box_.asked >= 0) return wait_for_barrel();
     if (box_.kept) return box_.kept->weapon == kHunterFound && hunter_with(box_.kept->look) >= 0 ? new_hunter() : kept_prize(*box_.kept);
     if (!progress.offer.empty()) return offered();
+    if (box_.looks_at) return inspected();
     if (progress.barrels_waiting() > 0) return choose_barrel();
     if (!ui_.asleep) then_ = [this] { back(); };  // Nothing in there. That takes a damaged save.
 }
@@ -440,13 +468,6 @@ void Interface::offered() {
 
 // --- What the player kept ---
 
-// How far they are with the barrel it came out of.
-void Interface::about_barrel(float2 at, Align align) {
-    if (box_.barrel < 0 || kind_at(box_.barrel).mixed) return;
-    const std::string words = kind_at(box_.barrel).name + ", " + words_about_found(box_.barrel);
-    ui_.paint.text(words, at.x, at.y, Ui::on_scene(19).at(align));
-}
-
 // A weapon is drawn live, so it is seen as it really is, wear and all. Nothing says how worn it is.
 void Interface::kept_prize(const Item& item) {
     Painter& p = ui_.paint;
@@ -461,8 +482,7 @@ void Interface::kept_prize(const Item& item) {
     }
     const std::string name = title_of(item);
     p.text(name, 720, 602, ui_.fitted(name, 1100, Ui::title(50, on_scene(colour_of(item)))).at(Align::kCentre));
-    rarity_marks(rarity_of(item.weapon, item.look), 720, 704, Align::kCentre, true);
-    about_barrel({720, 668}, Align::kCentre);
+    rarity_marks(rarity_of(item.weapon, item.look), 720, 676, Align::kCentre, true);
 
     const bool more = progress.waiting() > 0;
     const auto on = [this, more] { more ? next_box() : back(); };
@@ -490,7 +510,6 @@ void Interface::new_hunter() {
     p.push_opacity(ui_.calm ? 1 : saturate(box_.kept_age * 3 - 0.6f));
     p.text(h.name, kLeft, 330, ui_.fitted(h.name, kWide, Ui::title(58, on_scene(colour_of_hunter(h)))));
     rarity_marks(h.rarity, kLeft, 415, Align::kLeft, true);
-    about_barrel({kLeft, 440}, Align::kLeft);
     const WidgetId id = Ui::id("play-as");
     ui_.focus_first(id);
     ui_.main_action(id);

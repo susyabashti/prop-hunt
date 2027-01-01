@@ -89,7 +89,6 @@ public:
     int week = 0, week_xp = 0;                         // Which one, and what was earned in it before anything was doubled.
     int matches = 0;                                   // Played to the end.
     std::map<std::string, int, std::less<>> barrels;   // Waiting to be opened, by what they may be opened as.
-    int since_legendary = 0;                           // Barrels opened without one.
     struct Mastery {
         int xp = 0;
         int catches = 0;                               // For hiding it stays 0.
@@ -121,21 +120,16 @@ public:
     bool can_open(std::string_view barrel) const;      // One waits that may be opened as this.
     // How likely each rarity is for each thing on offer in there, for these three weapons. That is chance_of(), changed by how
     // many of each rarity are in there: nothing is on offer twice, and what runs out makes room for what is next to it.
-    std::array<float, size_t(Rarity::kCount)> chances(std::string_view barrel, const std::vector<std::string>& carried) const;
+    static std::array<float, size_t(Rarity::kCount)> chances(std::string_view barrel, const std::vector<std::string>& carried);
     // Takes a barrel and fills `offer`. A mixed one has a skin for each weapon in `carried`, and any other three things that are
-    // in it. What the player lacks comes before what they have. `chance` has to be hard to guess. False if none waits.
+    // in it. Pure chance: neither what the player has nor what came before makes a difference, so anything can come again, a
+    // Hunter too. `chance` has to be hard to guess. False if none waits.
     bool open_barrel(std::string_view barrel, const std::vector<std::string>& carried, uint64_t chance);
     bool open_surprise(uint64_t chance);               // The first of `surprises`. There is only one skin in it.
     // Keeps one of those on offer, and returns it. Nothing if there is no such one.
     std::optional<Item> keep(int which, int today);
     int barrels_waiting() const;
     int waiting() const { return barrels_waiting() + int(surprises.size()) + !offer.empty(); }
-    struct Collected {
-        int has = 0, of = 0;
-        bool all() const { return of > 0 && has == of; }
-    };
-    Collected collected(std::string_view barrel) const;  // How much of what is in it the player has, in any condition.
-    bool has(std::string_view weapon, std::string_view look) const;  // In any condition. A Hunter too.
     bool met(std::string_view id) const;
 
     MasteryLevel mastery_of(std::string_view weapon) const;

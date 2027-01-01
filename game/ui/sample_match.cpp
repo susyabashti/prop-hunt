@@ -106,17 +106,10 @@ Progress sample_progress(std::string_view scene) {
     if (scene == "inventory-empty") p = {};
     if (scene.starts_with("year")) p.level = kTopLevel, p.xp = 1800, p.years = {{2027, 1}}, p.barrels.clear();
     if (scene.starts_with("barrel")) {
-        // Most of two series, and something of the others.
-        const auto own = [&](std::string_view barrel, size_t but) {
-            const std::vector<Prize> all = skins_in(barrel);
-            for (size_t i = 0; i + but < all.size(); ++i)
-                if (all[i].weapon != kHunterFound && !p.has(all[i].weapon, all[i].look)) p.items.push_back({std::string(all[i].weapon), std::string(all[i].look), 0.21f, 0, kToday - 40, std::string(barrel)});
-        };
-        own("gold", 2), own("deep", 6), own("night", 7);
         if (scene == "barrel-pick-poster") p.barrels = {{std::string(kFromPosters), 2}};
         if (scene == "barrel-surprise") p.offer = {{"mp5", "ruby", 0.0512f}}, p.surprises.clear();
         else if (scene == "barrel-hunter") p.offer = {{std::string(kHunterFound), "lookout", 0, 0, 0, "deep"}, {"desert-eagle", "harbor-copper", 0.4612f, 0, 0, "deep"}, {"karambit", "ripple-steel", 0.1187f, 0, 0, "deep"}};
-        else if (!scene.starts_with("barrel-pick")) p.offer = {{"ak-47", "scarab", 0.0943f, 0, 0, "gold"}, {std::string(kHunterFound), "gatecrasher", 0, 0, 0, "gold"}, {"radian-model-1", "thunderhead", 0.1187f, 0, 0, "gold"}};
+        else if (!scene.starts_with("barrel-pick") && !scene.starts_with("barrel-look")) p.offer = {{"ak-47", "scarab", 0.0943f, 0, 0, "gold"}, {std::string(kHunterFound), "gatecrasher", 0, 0, 0, "gold"}, {"radian-model-1", "thunderhead", 0.1187f, 0, 0, "gold"}};
     }
     p.begin_match();
     return p;
@@ -497,7 +490,7 @@ const std::vector<std::string>& SampleMatch::scenes() {
     static const std::vector<std::string> all = {
         "main", "finding", "opening", "friends", "friends-join", "friends-invite", "friends-online", "friends-online-join", "friends-online-invite", "problem", "main-account", "hello", "hello-code", "account", "account-matches", "account-rename", "account-mac", "account-rescue", "account-delete", "account-avoided", "account-away", "account-banned", "account-copy", "play-official", "play-official-friends", "play-fun", "lobby-official", "lobby-fun", "player", "player-report", "play", "play-many", "lobby", "loadout", "loadout-weapons", "loadout-many", "loadout-close", "loadout-in-hand", "loadout-gloves", "loadout-gloves-close", "loadout-gloves-in-hand", "loadout-prop", "loadout-prop-smoke", "loadout-prop-burst", "loadout-prop-laugh", "hunters", "hunters-many", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits", "pause",
         "hunter-hiding", "hunter-hunt", "hunter-whistle", "hunter-frenzy", "hunter-inspect", "hunter-weapon-level", "hunter-catch", "scoreboard", "scoreboard-official",
-        "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "prop-replay", "round-headline", "last-catch", "round-over", "match-over", "match-over-official", "match-over-fun", "match-counting", "match-xp", "match-level", "match-level-scores", "match-level-up", "rewards", "rewards-wanted", "rewards-wanted-done", "rewards-badges", "rewards-mastery", "year", "barrel-pick", "barrel-pick-bounty", "barrel-pick-poster", "barrel", "barrel-open", "barrel-kept", "barrel-surprise", "barrel-hunter",
+        "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "prop-replay", "round-headline", "last-catch", "round-over", "match-over", "match-over-official", "match-over-fun", "match-counting", "match-xp", "match-level", "match-level-scores", "match-level-up", "rewards", "rewards-wanted", "rewards-wanted-done", "rewards-badges", "rewards-mastery", "year", "barrel-pick", "barrel-look", "barrel-look-gloves", "barrel-look-hunter", "barrel-pick-bounty", "barrel-pick-poster", "barrel", "barrel-open", "barrel-kept", "barrel-surprise", "barrel-hunter",
         "inventory", "inventory-rarity", "inventory-search", "inventory-nothing", "inventory-empty", "inventory-skin", "inventory-gloves", "inventory-prop", "inventory-hunters"};
     return all;
 }
@@ -572,6 +565,7 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
         ui.show_inventory(wanted, is("inventory-skin") || is("inventory-gloves") || is("inventory-prop") ? 0 : -1);
         return ui.settle(menu_, hud_), true;
     }
+    if (name.starts_with("barrel-look")) return open(Screen::kBarrel), ui.pick_barrel(find_barrel(is("barrel-look") ? "gold" : "deep"), is("barrel-look") ? "scarab" : is("barrel-look-gloves") ? "kraken-gloves" : "lookout"), true;
     if (name.starts_with("barrel-pick")) return open(Screen::kBarrel), ui.pick_barrel(is("barrel-pick-bounty") ? find_barrel("level") : is("barrel-pick-poster") ? find_barrel("market") : find_barrel("deep")), true;
     if (name.starts_with("barrel")) return open(Screen::kBarrel), ui.show_barrel(is("barrel") || is("barrel-surprise") ? 0 : 3, is("barrel-kept") || is("barrel-hunter") ? 0 : -1), true;
     if (name.starts_with("friends") && !inviting) {

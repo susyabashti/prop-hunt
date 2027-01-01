@@ -25,6 +25,5 @@ std::span<const BarrelKind> barrel_kinds();            // In the order to show t
 int find_barrel(std::string_view id);                  // -1 when there is none.
 
 float chance_of(Rarity r);                             // For each thing on offer, 0 to 1. Together they are 1.
-int legendary_by();                                    // So many barrels without a Legendary skin, and the last of them has one.
 
 }  // namespace ph

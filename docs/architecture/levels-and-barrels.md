@@ -52,7 +52,7 @@ Level 2 and every fifth level pay a barrel. All weapons are free for everybody.
 ## Hunters
 
 Everybody starts as the Marshal and has the first four: Marshal, Nonna, Tinker and Harbormaster. The others are in the
-barrels, like skins, and have a rarity like skins. Nobody finds the same one twice.
+barrels, like skins, and have a rarity like skins. Somebody the player has already can come again, and brings nothing new.
 
 Who they are is in `content/characters/hunters.json`. What can be won, how rare and where, is a line under `hunters` in
 `content/rewards/skins.json`, with the same id. **Without that line a Hunter is there for everybody from the start.**
@@ -90,7 +90,7 @@ is still hiding. A match with nobody but computer players counts as well. A new 
 | `gold` | Fool’s Gold | Hills, deserts and what is buried there | Gatecrasher, Legendary |
 | `level` | Bounty | One skin for each of the three weapons carried, out of all the others | |
 
-**The player picks the barrel**, and sees everything that is in it and how likely each rarity is. Three things are on offer, and
+**The player picks the barrel**, and can look at everything that is in it. Three things are on offer, and
 they keep one. What may be picked depends on what the barrel was for:
 
 | Came from | Can be |
@@ -103,16 +103,18 @@ How it goes, in `game/progress/opening.cpp`:
 
 1. For each thing on offer the rarity is rolled first: 55, 27, 12, 5 and 1%. The level of the player never changes that.
 2. If there is nothing of that rarity, it is the next lower one, and without a lower one the next higher.
-3. Within the rarity, what the player does not have comes first. After that a skin they have, in a better condition.
-4. After 19 barrels without a Legendary the next one has one. If there is none in it, the one after that.
+3. Within the rarity each thing is as likely as the others.
+
+**It is pure chance.** What the player has makes no difference, and neither do the barrels before: the same skin can come any
+number of times, a Hunter too, and no barrel has to have a Legendary. Only the three on offer are never the same, or there would
+be nothing to choose. A Hunter who comes again brings nothing new.
 
 Players are not told the chances. What comes out of these rules for a barrel is never quite the same: `Progress::chances` works
 it out, and the tests hold the rules against it. A screen that shows chances one day should take them from there.
 
 The condition is rolled as well: Factory New 10%, Minimal Wear 25%, Field-Tested 45%, Battle-Scarred 20%, and an exact wear
-within it. It decides how worn the thing is painted, and no screen of the barrels says it. The three stay on offer until one is kept, even if the player leaves the game.
-
-Having everything in a series brings nothing more: no badge and no prize.
+within it. It decides how worn the thing is painted, and no screen says it. The three stay on offer until one is kept,
+even if the player leaves the game.
 
 ### What can be in them
 

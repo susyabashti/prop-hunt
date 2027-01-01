@@ -265,7 +265,6 @@ std::string to_text(const Progress& p) {
     for (const auto& [kind, count] : p.barrels)
         if (count > 0) out += "barrel " + kind + " " + std::to_string(count) + "\n";
     for (const std::string& weapon : p.surprises) out += "surprise " + weapon + "\n";
-    number("since-legendary", p.since_legendary);
     number("catches", p.catches), number("decoys", p.decoys);
     for (const auto& [what, m] : p.mastery) std::snprintf(line, sizeof line, "mastery %s %d %d %d\n", what.c_str(), m.xp, m.catches, m.paid), out += line;
     for (int b = 0; b < kBadges; ++b)
@@ -320,7 +319,6 @@ void read_text(std::string_view text, Progress& p) {
             if (const std::string_view what = next(line, ' '); what == kHidingSkill) ++p.barrels[std::string(kFromHiding)];
             else if (find_weapon(std::string(what).c_str()) >= 0) p.surprises.emplace_back(what);
         }
-        else if (name == "since-legendary") p.since_legendary = number(0, kMany);
         else if (name == "catches") p.catches = number(0, kMany);
         else if (name == "decoys") p.decoys = number(0, kMany);
         else if (name == "mastery") {

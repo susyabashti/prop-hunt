@@ -1,6 +1,5 @@
 {"format": 1,
  "rarities": {"Common": 55, "Uncommon": 27, "Rare": 12, "Epic": 5, "Legendary": 1},
- "legendaryBy": 20,
  "barrels": [
   {"id": "deep", "name": "Dead Calm", "line": "Harbor, sea and ice", "about": "The sea without a breath of wind. Or you, when a Hunter walks by.", "colour": "1b6d73"},
   {"id": "market", "name": "Bad Apple", "line": "Fruit, ice cream and the fair", "about": "One spoils the whole barrel, and every gang has one.", "colour": "a8383a"},

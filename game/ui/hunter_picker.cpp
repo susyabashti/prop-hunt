@@ -79,9 +79,9 @@ void Interface::look_at(int hunter) {
 
 Interface::OnShow Interface::on_show() const {
     // The one in a barrel is made ready before it is open.
-    const auto there = [&](Screen s) { return s == Screen::kHunters || (s == Screen::kBarrel && box_.comes >= 0 && (!box_.kept || met_one())); };
+    const auto there = [&](Screen s) { return s == Screen::kHunters || (s == Screen::kBarrel && (hunter_out() || (box_.comes >= 0 && !box_.kept))); };
     if (hunter_kinds.empty() || (!there(screen_) && !(there(leaving_) && leaving_age_ < kPanelOut))) return on_bench_;
-    const bool met = screen_ == Screen::kBarrel && met_one();
+    const bool met = screen_ == Screen::kBarrel && hunter_out();
     const int weapon = profile.loadout.weapon[0];
     return {.hunter = picker_.hunter, .weapon = weapon, .finish = skin_choice(profile.finish[weapon], profile.wear[weapon]), .looks = met ? 1 : 0, .turned = picker_.turned, .near = picker_.near, .screen = whole()};
 }
@@ -101,9 +101,9 @@ void Interface::hunter_place() {
     p.box({all.x, all.y, all.w, all.h * 0.15f}, {.fill = kInk.with(0.5f), .fill_low = kInk.with(0), .smooth = true});
     p.box({all.x, all.y + all.h * 0.8f, all.w, all.h * 0.2f}, {.fill = kInk.with(0), .fill_low = kInk.with(0.45f), .smooth = true});
     float seen = hunter_shown;
-    if (met_one() && screen_ == Screen::kBarrel) {
+    if (hunter_out() && screen_ == Screen::kBarrel) {
         seen = min(seen, saturate(box_.kept_age * 8));
-        rarity_glow(hunter_kinds[size_t(box_.comes)].rarity, {704, 470}, saturate(box_.kept_age * 3));
+        rarity_glow(hunter_kinds[size_t(picker_.hunter)].rarity, {704, 470}, saturate(box_.kept_age * 3));
     }
     if (seen > 0.004f) p.picture(kHunterOnShow, all, seen);
 }
