@@ -67,22 +67,24 @@ void Music::enter(float age) {
         waiting_ = true;
         return;
     }
-    waiting_ = false;
     if (scene_ == Scene::kHunt) {
         const float into = age - kHuntAfter;
         if (into < 0) {
-            main_ = start("music/hunters-out", age, 0, now);
+            if (!main_.voice) main_ = start("music/hunters-out", age, 0, now);
             hunt_ = start(id, 0, 0, now + int64_t(double(-into) * kSampleRate));
         } else {
             const float length = bank_.clip(bank_.find(id), 0)->seconds();
             hunt_ = start(id, std::fmod(into, length), 1, now);
         }
+        waiting_ = !hunt_.voice;
         return;
     }
     // Hiding and the frenzy last exactly as long as their stage, so whoever comes late joins in the middle.
     const bool fits_stage = scene_ == Scene::kHiding || scene_ == Scene::kFrenzy;
     const float from = fits_stage && age > 0.1f ? age : 0;
     main_ = start(id, from, scene_ == Scene::kMenu ? 0.8f : from > 0 ? 0.6f : 0, now);
+    // While the speakers have not started, the mixer's list of orders can be full. Then ask again in the next frame.
+    waiting_ = !main_.voice;
 }
 
 void Music::update(Scene scene, float age) {

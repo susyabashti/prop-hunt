@@ -31,6 +31,12 @@ void codes() {
     CHECK(!read_invite("") && !read_invite("hello") && !read_invite("7777-7777"), "nonsense is taken for a code");
 }
 
+void finds_addresses() {
+    using Address = std::array<uint8_t, 4>;
+    for (const char* url : {"http://127.0.0.1:8080", "https://127.0.0.1/", "http://localhost:80/v1/lobbies"}) CHECK(address_of(url) == (Address{127, 0, 0, 1}), "%s leads somewhere else", url);
+    CHECK(!address_of("") && !address_of("https://") && !address_of("http://nowhere.invalid:80"), "an address out of nowhere");
+}
+
 void over_sockets() {
     Invite invite;
     invite.port = 40177;
@@ -90,6 +96,7 @@ void over_sockets() {
 
 int main() {
     codes();
+    finds_addresses();
     over_sockets();
     return report();
 }
