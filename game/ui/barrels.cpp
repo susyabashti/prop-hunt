@@ -92,9 +92,15 @@ std::string Interface::title_of(const Item& item) const {
     return "Hunter | " + (h < 0 ? item.look : hunter_kinds[size_t(h)].name);
 }
 
-// A weapon in its skin, a pair of gloves or somebody's face.
-void Interface::item_picture(const Item& item, Rect room) {
-    if (item.weapon == kHunterFound) return hunter_face(hunter_with(item.look), around(room.centre(), min(room.w, room.h * 1.15f), min(room.h, room.w / 1.15f)), room.h * 0.14f);
+// A weapon in its skin, a pair of gloves, or a Hunter who stands behind `shelf`.
+void Interface::item_picture(const Item& item, Rect room, float shelf) {
+    if (item.weapon == kHunterFound) {
+        const int h = hunter_with(item.look);
+        const Cutout who = hunter_bust(h);
+        const float high = shelf - room.y;
+        if (who.picture != kNoPicture) return ui_.paint.picture(who.picture, {room.centre().x - high * who.shape * 0.5f, room.y, high * who.shape, high}, 1, 0, who.part);
+        return hunter_face(h, around(room.centre(), min(room.w, room.h * 1.15f), min(room.h, room.w / 1.15f)), room.h * 0.14f);
+    }
     const int weapon = item.weapon.empty() ? -1 : find_weapon(item.weapon.c_str());
     const Cutout look = item.weapon.empty() ? Cutout(glove_picture(find_glove(item.look), profile.hunter)) : weapon < 0 ? Cutout() : weapon_look(weapon, find_finish(item.weapon, item.look));
     if (look.picture != kNoPicture) ui_.paint.picture(look.picture, fit(look, room), 1, 0, look.part);
@@ -202,7 +208,7 @@ void Interface::show_inside(int barrel) {
         p.push_clip({r.x, r.bottom() - 9, r.w, 10});
         p.fill(r, on_scene(colour_of(item)), 16);
         p.pop();
-        item_picture(item, {r.x + 10, r.y + 8, r.w - 20, r.h - 26});
+        item_picture(item, {r.x + 10, r.y + 8, r.w - 20, r.h - 26}, r.bottom() - 9);
         if (has) tick({r.right() - 8, r.y + 8});
         if (press.hover > 0.5f || press.focused) pointed = &item;
         if (ui_.wants_words(id)) ui_.name(id, title_of(item), rarity_name(rarity_of(item.weapon, item.look))), ui_.value(id, has ? "yours" : ""), ui_.kind(id, "");
@@ -421,12 +427,16 @@ void Interface::offered() {
         const Rarity rarity = rarity_of(item.weapon, item.look);
         p.push_turn(r.centre(), 0, land);
         ui_.focus_ring(r, 32, press.focus);
-        p.box(r, {.fill = on_paper(ph::colour_of(rarity)), .radius = 32, .shadow = {14, 30, kInk.with(0.4f)}});
-        p.fill({r.x, r.y, r.w, r.h - 16}, kPaper, 32);
-        item_picture(item, around({middle, r.y + 142}, 296, 200));
-        p.text(title_of(item), middle, r.y + 286, names.in(on_paper(ph::colour_of(rarity))).at(Align::kCentre));
-        if (item.weapon != kHunterFound) p.text(condition_name(item.wear), middle, r.y + 322, body(18).at(Align::kCentre));
-        rarity_marks(rarity, middle, r.y + 360, Align::kCentre);
+        const float shelf = r.y + 272;
+        p.box(r, {.fill = kPaper, .radius = 32, .shadow = {14, 30, kInk.with(0.4f)}});
+        p.push_clip({r.x, r.y, r.w, shelf - r.y});
+        p.box(r, {.fill = kPaper, .fill_low = rgb(0xdcc39a), .radius = 32});
+        p.pop();
+        item_picture(item, item.weapon == kHunterFound ? Rect{r.x + 22, r.y + 14, 296, 250} : around({middle, r.y + 140}, 296, 200), shelf);
+        p.fill({r.x, shelf, r.w, 10}, on_scene(ph::colour_of(rarity)));
+        p.text(title_of(item), middle, r.y + 306, names.in(on_paper(ph::colour_of(rarity))).at(Align::kCentre));
+        if (item.weapon != kHunterFound) p.text(condition_name(item.wear), middle, r.y + 344, body(18).at(Align::kCentre));
+        rarity_marks(rarity, middle, r.y + 378, Align::kCentre);
         p.pop();
         if (ui_.wants_words(id)) ui_.name(id, open ? "Keep " + words_about(item) : words_about(item)), ui_.kind(id, "button");
         if (press.clicked && open) taken = i;

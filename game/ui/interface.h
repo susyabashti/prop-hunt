@@ -291,7 +291,7 @@ private:
     void barrel_done(float2 middle);
     int hunter_with(std::string_view id) const;   // A place in `hunter_kinds`, or -1.
     std::string title_of(const Item& item) const;  // "MP5 | Emerald", "Hunter | The Lookout".
-    void item_picture(const Item& item, Rect room);
+    void item_picture(const Item& item, Rect room, float shelf);
     std::string words_about_found(int barrel) const;
     std::string words_for_barrel() const;
     void put_on(int weapon, int look, float wear);  // A skin, and the weapon with it. Below 0 they are gloves.
