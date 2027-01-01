@@ -45,10 +45,14 @@ A dropped player's game asks for a new pass by itself and gets its place back, w
 
 | Request | Answer |
 | :--- | :--- |
-| `POST /v1/lobbies` `{"version": 15, "map": "village", "team_size": 4}` | `201` `{"code", "link", "pass"}` |
+| `POST /v1/lobbies` `{"version": 15, "map": "village", "team_size": 4}` | `201` `{"code", "link", "pass", "beside"}` |
 | `POST /v1/lobbies/K7QF2M/passes` `{"version": 15}` | The same |
 | `GET /j/K7QF2M` | The page for a friend |
 | `GET /healthz` | `ok` |
+
+With `"beside": true` the match runs on the same machine as the service. The game then connects to the address where it
+found the service, with the port from the pass, and not to the address in the pass. So both ends can know the machine by
+different addresses.
 
 `version` is `kProtocol` in `game/net/protocol.h`. Errors are `{"error": "..."}`: `no_lobby` (404), `other_version`
 (409), `slow_down` (429), `busy` (503), `bad_request` (400) and `failed` (500). The game has words of its own for each.
@@ -93,9 +97,22 @@ with the game's own code, who meet, play, lose their connection and come back:
 cd services/lobby && PROP_BUILD=../../build go test ./...
 ```
 
-On a server, `-address` is its public IPv4 address, and `-domain` gets a certificate by itself. TCP port 443 and the
+On a server of its own, `-address` is its public IPv4 address, and `-domain` gets a certificate by itself. TCP port 443 and the
 UDP ports from 40100 have to be open. A game gets the service's address when it is built, with
 `-DPH_LOBBY_SERVICE=https://...`.
+
+## In a private network
+
+The service can run at home without being open to the internet. Everyone who plays then needs
+[Tailscale](https://tailscale.com/kb/1084/sharing) and has the machine shared with them. No port has to be opened.
+
+1. In Tailscale's settings, turn on MagicDNS and HTTPS certificates. The machine's name then stands in a public list.
+2. `tailscale serve --bg 8080` answers at `https://NAME.TAILNET.ts.net`, with a certificate that renews itself.
+3. Start the service with `-origin https://NAME.TAILNET.ts.net -address` and the machine's Tailscale address. Without
+   `-domain` it answers only on the machine itself, where `tailscale serve` passes the requests on. Only with `-origin` does
+   the service believe what that says about who asks.
+
+A friend's Tailscale may give the machine another address when theirs has it in use already. That is why `beside` is there.
 
 ## Not there yet
 
