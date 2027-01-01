@@ -15,6 +15,7 @@ import sheet as fabric
 
 
 METHOD = "MINIMUM_STRETCH"
+STEPS = 1000  # After the usual 10 a long coat is still laid out up to five times too long in places, and its weave is smeared. Takes a minute.
 
 
 def tris(F):
@@ -167,7 +168,7 @@ def unwrap(pieces, name, margin=0.004, res=2048):
         q.select_set(q is o)
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.unwrap(method=METHOD, margin=0.0)
+    bpy.ops.uv.unwrap(method=METHOD, margin=0.0, iterations=STEPS)
     bpy.ops.uv.select_all(action="SELECT")
     bpy.ops.uv.average_islands_scale()
     bpy.ops.object.mode_set(mode="OBJECT")
