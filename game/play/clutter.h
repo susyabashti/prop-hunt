@@ -33,6 +33,9 @@ struct ClutterPlan {
     int room = 0;                     // How many more can lie about that somebody lets go of later. See Clutter::drop().
 };
 
+// Every small thing that there is, on any map. On failure returns false, and `error` says which part is wrong.
+bool load_clutter_kinds(const std::string& content, std::vector<ClutterKind>& out, std::string& error);
+
 // The things of one map. A map may have none. On failure returns false, and `error` says which part is wrong.
 bool load_clutter(const std::string& content, MapId map, ClutterPlan& out, std::string& error);
 

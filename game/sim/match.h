@@ -6,6 +6,7 @@
 #include <string>
 
 #include "core/grid.h"
+#include "sim/prop_looks.h"
 #include "sim/actor.h"
 #include "sim/map.h"
 
@@ -27,6 +28,7 @@ struct Player {
     uint8_t side = 0;               // 0 or 1. Sides swap roles after every round.
     uint8_t colour = 0;
     bool ready = false, wants_rematch = false, talking = false;
+    PropLook look;                  // Nothing here depends on it. It goes along with what it is seen in.
     Loadout loadout;                // Used from the next time weapons are handed out.
     Actor actor;
     uint16_t object = 0;            // The object a living Prop is.
@@ -139,6 +141,7 @@ private:
     HitKind damage_prop(int prop, int by, int damage, float3 from);
     HitKind damage_decoy(uint16_t object, int by, int damage, float3 from);
     void whistle();
+    void laugh();
     void say(Event e) { events_.push_back(e); }
 
     Map map_;

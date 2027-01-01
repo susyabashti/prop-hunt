@@ -13,6 +13,7 @@ with `--effects-pictures` on a Mac. If you build the page again, form changes, p
 | `bridge.cpp` | What the page can ask of that code |
 | `models.mjs` | Packs the approved props and weapons for the page |
 | `pictures.mjs` | Stills of any moment of any effect, to look at a change without opening the page |
+| `smoke_film.py` | Packs the cloud that the Loadout shows, from what `tools/smoke_film.cpp` draws with the game's own smoke |
 | `page/` | The page. `shows.js` stages each effect, `stage.js` draws them, `app.js` is everything around the picture |
 
 ```bash

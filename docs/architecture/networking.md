@@ -58,7 +58,8 @@ Hunters.
    only Props were held back, a late arrival would give them away.
 3. **Object numbers carry no hint.** They are made up for each Hunter. Something that moved while out
    of sight comes back under a new number, and the old one stays where it was last seen until the
-   Hunter looks there again.
+   Hunter looks there again. A Prop that changes its disguise keeps its number for those who could see it, with the
+   colour of its smoke, and is another object for everybody else.
 4. **Loose objects are placed at random every round**, so comparing the world with the map file shows
    nothing.
 5. **Sounds arrive as a sound at a place**, not linked to an object or a player. The place is blurred by

@@ -3,8 +3,10 @@
 #include <chrono>
 #include <random>
 
+#include "play/match_scene.h"
 #include "render/pack.h"
 #include "sim/forms.h"
+#include "sim/prop_looks.h"
 #include "sim/weapons.h"
 
 namespace ph {
@@ -74,6 +76,7 @@ std::unique_ptr<EffectsStage> EffectsStage::create(const std::string& content, S
     PropsOnShow props;
     if (!props.load(content, MapId::kVillage, kThings, scene, error)) return nullptr;
     std::unique_ptr<EffectsStage> stage(new EffectsStage(scene));
+    if (!learn_bursts(content, stage->effects_, scene, error)) return nullptr;
     stage->lawn_ = lawn;
     stage->props_ = std::move(props);
     stage->solids_ = std::make_unique<Solids>(map.rules.solids, std::vector<SolidShape>{});
@@ -145,7 +148,7 @@ void EffectsStage::play(Scene& scene, const OnFrame& on_frame) {
         uint32_t smoke;
         int from, to;
         float away;
-    } others[] = {{"form-change-soot", 0x6E655F, amphora, barrel, 4.2f}, {"form-change-gold", 0xE7B23A, amphora, barrel, 4.2f}, {"form-change-small", 0xEFE3D2, bread, bell, 1.9f}};
+    } others[] = {{"form-change-small", 0xEFE3D2, bread, bell, 1.9f}};
     for (const auto& o : others)
         run(scene, {o.name, looking_at(kStage + float3(0, size_of(o.to).y * 0.6f, 0), -14, 13, o.away), {0.53f, 0.60f, 0.72f, 0.95f, 1.3f}, [&](float) {
             at(0.5f, [&] { effects_.change_form(kStage, max(size_of(o.from), size_of(o.to)), o.smoke), things_[0].bounce.change_form(); });
@@ -172,6 +175,23 @@ void EffectsStage::play(Scene& scene, const OnFrame& on_frame) {
         at(0.5f, [&] { shoot(0, planter), effects_.pop_decoy(middle_of(planter), planter, 0); });
         show(scene, 0, now_ < 0.5f ? planter : -1, kStage, 0);
     }}, on_frame);
+
+    // What players can earn for their Prop.
+    for (const PropPartKind& smoke : prop_parts(PropPart::kSmoke).subspan(1)) {
+        const std::string name = "form-change-" + std::string(smoke.id);
+        const uint32_t colour = smoke.colour;
+        run(scene, {name.c_str(), looking_at(kStage + float3(0, 0.55f, 0), -14, 13, 4.2f), {0.60f, 0.72f, 0.95f, 1.5f}, [&](float) {
+            at(0.5f, [&] { effects_.change_form(kStage, max(size_of(barrel), size_of(amphora)), colour), things_[0].bounce.change_form(); });
+            show(scene, 0, now_ < 0.5f ? amphora : barrel, kStage, 0);
+        }}, on_frame);
+    }
+    for (const char* burst : {"lemon", "gull-feather", "gold-coin"}) {
+        const std::string name = std::string("decoy-pop-") + burst;
+        run(scene, {name.c_str(), looking_at(kStage + float3(0, 0.8f, 0), -14, 9, 5.2f), {0.62f, 0.90f, 1.6f, 3.0f}, [&](float) {
+            at(0.5f, [&] { shoot(0, planter), effects_.pop_decoy(middle_of(planter), planter, 0, find_prop_part(PropPart::kBurst, burst)); });
+            show(scene, 0, now_ < 0.5f ? planter : -1, kStage, 0);
+        }}, on_frame);
+    }
 
     for (const bool softened : {false, true}) {  // The second is for players who chose "Soften flashes".
         run(scene, {softened ? "flash-softened" : "flash", looking_at(kStage + float3(0.3f, 0.7f, 0), -6, 12, 4.4f), {0.508f, 0.52f, 0.58f, 0.75f, 1.2f, 1.9f}, [&](float) {

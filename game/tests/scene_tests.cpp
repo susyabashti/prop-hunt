@@ -38,8 +38,12 @@ struct Littered {
                 if (const std::string name = e.path().filename().string(); name != "maps" && name != "village" && name != "clutter" && name != "clutter.json") fs::create_symlink(e.path(), folder + from + "/" + name);
         };
         fs::create_directories(folder + "/maps/village"), fs::create_directories(folder + "/clutter");
-        link(""), link("/maps"), link("/maps/village");
-        std::ofstream(folder + "/clutter/clutter.json") << R"({"format": 1, "kinds": [
+        link(""), link("/maps"), link("/maps/village"), link("/clutter");
+        // The real kinds stay, because decoys burst into them.
+        std::ifstream real(std::string(PH_CONTENT) + "/clutter/clutter.json");
+        std::string kinds((std::istreambuf_iterator<char>(real)), std::istreambuf_iterator<char>());
+        kinds.resize(kinds.rfind(']'));
+        std::ofstream(folder + "/clutter/clutter.json") << kinds << R"(,
             {"id": "bread", "model": "../props/village/rustic-bread.glb", "shape": "ball", "size": [0.2, 0.2, 0.2], "grams": 500, "material": "wood"},
             {"id": "bell", "model": "../props/village/hand-bell.glb", "shape": "cylinder", "size": [0.12, 0.2, 0.12], "grams": 400, "material": "metal"}]})";
         MapFile map;

@@ -68,6 +68,7 @@ void Server::step() {
     }
     keep_bots();
 
+    for (int i = 0; i < kMaxPlayers; ++i) match_.players()[size_t(i)].look = outfits_[size_t(i)].prop;
     std::array<Input, kMaxPlayers> inputs;
     for (int i = 0; i < kMaxPlayers; ++i) inputs[size_t(i)] = input_for(i);
     match_.step(inputs);

@@ -193,6 +193,12 @@ void Painter::silhouette(PictureId id, Rect r, Colour c, float4 part) {
     s.fill = c.packed();
     s.picture = id | 1u << 31;
 }
+void Painter::tinted(PictureId id, Rect r, Colour c, float4 part) {
+    UiShape& s = add(PH_UI_PICTURE, r, false);
+    s.extra = part;
+    s.fill = c.packed();
+    s.picture = id | 1u << 30;
+}
 
 float Painter::text_size(float size) const { return size < 21 ? min(size * small_text_, 21.f) : size; }
 

@@ -33,7 +33,7 @@ struct UiShape {
     uint32_t top;       // Colour of the light top.
     uint32_t bottom;    // Colour of the dark bottom.
     uint32_t kind;
-    uint32_t picture;   // Slot. The top bit draws only its outline, filled with one colour.
+    uint32_t picture;   // Slot. The top bit draws only its outline, filled with one colour. The next one colours what is white in it.
     uint32_t sideways;  // 1 when fill changes from left to right.
 };
 

@@ -422,7 +422,7 @@ void SampleMatch::answer(const Request& r, Interface& ui) {
 
 const std::vector<std::string>& SampleMatch::scenes() {
     static const std::vector<std::string> all = {
-        "main", "finding", "opening", "friends", "friends-join", "friends-invite", "friends-online", "friends-online-join", "friends-online-invite", "problem", "play", "lobby", "loadout", "loadout-weapons", "loadout-many", "loadout-close", "loadout-in-hand", "loadout-gloves", "loadout-gloves-close", "loadout-gloves-in-hand", "hunters", "hunters-many", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits", "pause",
+        "main", "finding", "opening", "friends", "friends-join", "friends-invite", "friends-online", "friends-online-join", "friends-online-invite", "problem", "play", "lobby", "loadout", "loadout-weapons", "loadout-many", "loadout-close", "loadout-in-hand", "loadout-gloves", "loadout-gloves-close", "loadout-gloves-in-hand", "loadout-prop", "loadout-prop-smoke", "loadout-prop-burst", "loadout-prop-laugh", "hunters", "hunters-many", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits", "pause",
         "hunter-hiding", "hunter-hunt", "hunter-whistle", "hunter-frenzy", "hunter-inspect", "hunter-weapon-level", "hunter-catch", "scoreboard",
         "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "prop-replay", "round-headline", "last-catch", "round-over", "match-over", "match-xp", "match-level", "match-level-scores", "match-level-up", "rewards", "rewards-badges", "rewards-mastery", "year", "barrel", "barrel-open", "barrel-kept", "stranger", "stranger-met"};
     return all;
@@ -478,9 +478,11 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
     if (is("play")) return open(Screen::kPlay);
     if (name.starts_with("loadout")) {
         ui.weapon_copies = is("loadout-many") ? 6 : 1;  // As it would be with 18 rifles.
-        const int slot = name.starts_with("loadout-gloves") ? Interface::kGloveSlot : ui.loadout_slot() == Interface::kGloveSlot ? 0 : ui.loadout_slot();
+        const int slot = name.starts_with("loadout-gloves") ? Interface::kGloveSlot : name.starts_with("loadout-prop") ? Interface::kPropSlot : ui.loadout_slot() >= Interface::kGloveSlot ? 0 : ui.loadout_slot();
+        const PropPart part = is("loadout-prop-laugh") ? PropPart::kLaugh : is("loadout-prop") || is("loadout-prop-burst") ? PropPart::kBurst : PropPart::kSmoke;
+        if (slot == Interface::kPropSlot) ui.profile.prop.which = {uint8_t(find_prop_part(PropPart::kSmoke, "rose")), uint8_t(find_prop_part(PropPart::kBurst, "lemon")), uint8_t(find_prop_part(PropPart::kLaugh, "yoo-hoo"))};
         ui.show_loadout({.slot = slot, .category = is("loadout-weapons") || is("loadout-many") ? WeaponCategory::kRifle : WeaponCategory::kNone,
-                         .close = name.ends_with("close") || name.ends_with("in-hand"), .in_hands = name.ends_with("in-hand")});
+                         .close = name.ends_with("close") || name.ends_with("in-hand"), .in_hands = name.ends_with("in-hand"), .part = part, .tried = is("loadout-prop-smoke") || is("loadout-prop-burst")});
         return ui.settle(menu_, hud_), true;
     }
     if (is("hunters") || is("hunters-many")) {

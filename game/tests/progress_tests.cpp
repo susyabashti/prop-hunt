@@ -414,6 +414,49 @@ void weapons_have_levels() {
     CHECK(tagged.size() == weapon_table().size(), "%zu tags", tagged.size());
 }
 
+// --- For the Prop ---
+
+// One small gift every five levels, never the same one twice, until there are none left.
+void every_part_of_a_prop_can_be_earned() {
+    std::set<std::pair<int, int>> given;
+    int gifts = 0;
+    for (int climb = 0; climb < 9; ++climb)
+        for (int l = 1; l <= kTopLevel; ++l)
+            if (const auto g = prop_gift(l, climb)) {
+                ++gifts;
+                CHECK(l % 5 == 3 && !barrel_at(l) && g->which > 0 && given.insert({int(g->part), g->which}).second, "level %d of climb %d", l, climb);
+            }
+    int parts = 0;
+    for (int part = 0; part < kPropParts; ++part) {
+        const auto all = prop_parts(PropPart(part));
+        parts += int(all.size()) - 1;
+        CHECK(all.size() <= 64, "%zu do not fit in what is sent", all.size());
+        for (size_t i = 0; i < all.size(); ++i) CHECK(find_prop_part(PropPart(part), all[i].id) == int(i), "%s", all[i].id);
+    }
+    CHECK(gifts == 30 && parts == gifts + 2, "%d gifts for %d parts", gifts, parts);  // Hiding brings the other two.
+
+    Progress p;
+    const int lemon = find_prop_part(PropPart::kBurst, "lemon"), coins = find_prop_part(PropPart::kBurst, "gold-coin"), dust = find_prop_part(PropPart::kSmoke, "gold-dust");
+    CHECK(p.owns(PropPart::kLaugh, 0) && !p.owns(PropPart::kBurst, lemon), "a new player");
+    RoundDeeds d = nothing_special();
+    d.match_over = true, d.weapons = {{rifle(), 6, 0, 6}};
+    while (p.level < 3) p.begin_match(), p.add(d, 100);
+    CHECK(p.match.gifts == std::vector<PropGift>{*prop_gift(3, 0)} && p.owns(PropPart::kBurst, lemon) && !p.owns(PropPart::kSmoke, 1), "%zu gifts", p.match.gifts.size());
+    p.level = kTopLevel, p.start_again(21000);
+    for (int l = 1; l <= kTopLevel; ++l)
+        if (const auto g = prop_gift(l, 0)) CHECK(p.owns(g->part, g->which), "level %d was reached", l);
+    CHECK(!p.owns(prop_gift(3, 1)->part, prop_gift(3, 1)->which) && p.brings_gift(3) == prop_gift(3, 1), "the second climb");
+
+    RoundDeeds hide = nothing_special();
+    hide.hid = true, hide.seconds_hidden = 300;
+    for (int i = 0; i < 2000 && p.mastery_of(kHidingSkill).level < kTopMastery; ++i) {
+        p.add(hide, 300);
+        const int level = p.mastery_of(kHidingSkill).level;
+        CHECK(p.owns(PropPart::kBurst, coins) == (level >= kHidingBurst) && p.owns(PropPart::kSmoke, dust) == (level >= kHidingSmoke), "hiding at level %d", level);
+    }
+    CHECK(*mastery_gift(true, kHidingBurst) && *mastery_gift(true, kHidingSmoke) && !*mastery_gift(false, 5), "in words");
+}
+
 // --- The badge of the year ---
 
 void the_top_leads_back_to_the_start() {
@@ -693,6 +736,7 @@ int main() {
     hunters_do_feats();
     badges_are_earned_once();
     weapons_have_levels();
+    every_part_of_a_prop_can_be_earned();
     the_top_leads_back_to_the_start();
     levels_take_more_and_more();
     a_round_pays_by_what_was_done();
