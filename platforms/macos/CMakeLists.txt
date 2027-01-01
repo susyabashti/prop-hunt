@@ -227,6 +227,9 @@ add_test(NAME mac_http COMMAND http_post_test)
 find_program(PYTHON3 python3)
 add_test(NAME mac_players_copy COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/app/players_copy_test.sh ${PYTHON3} ${PROJECT_SOURCE_DIR}/tools/players_copy.py "$<TARGET_BUNDLE_DIR:FistfulOfProps>" ${CMAKE_CURRENT_BINARY_DIR}/players-copy-test)
 set_tests_properties(mac_players_copy PROPERTIES TIMEOUT 600)
+if(NOT can_draw)
+  set_tests_properties(mac_players_copy PROPERTIES DISABLED TRUE)  # Without the light of the maps there is nothing to give to players.
+endif()
 
 # Paints finishes on the graphics chip and compares them with what the same rules give on the processor.
 add_executable(finish_painter_test metal/finish_painter_test.mm metal/finish_painter.mm metal/pictures.mm metal/scene_images.mm ${metallib})
