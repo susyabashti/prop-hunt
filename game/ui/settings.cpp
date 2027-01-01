@@ -38,6 +38,12 @@ void each_value(Settings& s, Profile& p, Use use) {
     use("volume-cues", s.cues, 0, 1);
     use("volume-weapons", s.weapons, 0, 1);
     use("volume-music", s.music, 0, 1);
+    use("volume-music-menu", s.music_in.menu, 0, 1);
+    use("volume-music-hiding", s.music_in.hiding, 0, 1);
+    use("volume-music-hunt", s.music_in.hunt, 0, 1);
+    use("volume-music-last-seconds", s.music_in.last_seconds, 0, 1);
+    use("volume-music-round-over", s.music_in.round_over, 0, 1);
+    use("volume-music-match-over", s.music_in.match_over, 0, 1);
     use("volume-voices", s.voices, 0, 1);
     use("voice-chat", s.team_voice, 0, 2);
     use("speakers", s.speakers, 0, 1);

@@ -262,33 +262,49 @@ void Interface::sound_page() {
     Painter& p = ui_.paint;
     Settings& s = settings;
     ui_.paper({296, 128, 660, 660});
-    p.text("Volume", 326, 163.9f, display(22));
-    slider_row(326, 194, 600, "Everything", {}, s.volume, 0, 1, 0.01f, 300, "%.0f%%", 100);
-    slider_row(326, 272, 600, "Whistles and steps", "The sounds you play by", s.cues, 0, 1, 0.01f, 300, "%.0f%%", 100);
-    slider_row(326, 350, 600, "Weapons", {}, s.weapons, 0, 1, 0.01f, 300, "%.0f%%", 100);
-    slider_row(326, 428, 600, "Music", "Dips by itself during whistles", s.music, 0, 1, 0.01f, 300, "%.0f%%", 100);
-    slider_row(326, 506, 600, "Voices", {}, s.voices, 0, 1, 0.01f, 300, "%.0f%%", 100);
-    p.text("Your microphone", 326, 611.9f, display(22));
-    const std::string hold = std::string("Hold ") + label_of(s.bindings[size_t(Action::kTalk)].keyboard) + " to talk";
-    s.team_voice = choice_row(326, 643, 600, "Team voice", {}, {"Off", hold, "Always on"}, s.team_voice, false);
+    float y = 190;
+    const auto volume = [&](std::string_view label, float& value, std::string_view spoken, std::string_view more = {}, bool line = true) {
+        constexpr float kRow = 48;
+        slider_row(326, y, 600, label, {}, value, 0, 1, 0.01f, 300, "%.0f%%", 100, line, kRow);
+        ui_.name(Ui::id(label), spoken, more);
+        y += kRow;
+    };
+    p.text("Volume", 326, 155, display(22));
+    volume("Everything", s.volume, "Everything");
+    volume("Whistles and steps", s.cues, "Whistles and steps", "The sounds you play by");
+    volume("Weapons", s.weapons, "Weapons");
+    volume("Voices", s.voices, "Voices", {}, false);
+    p.text("Music", 326, 403, display(22));
+    y = 438;
+    volume("All music", s.music, "All music", "Dips by itself during whistles");
+    volume("Main menu", s.music_in.menu, "Music, main menu");
+    volume("Hiding", s.music_in.hiding, "Music, hiding");
+    volume("Hunt and chase", s.music_in.hunt, "Music, hunt and chase");
+    volume("Last 30 seconds", s.music_in.last_seconds, "Music, last 30 seconds");
+    volume("Round won or lost", s.music_in.round_over, "Music, round won or lost");
+    volume("Match won or lost", s.music_in.match_over, "Music, match won or lost", {}, false);
 
     ui_.paper({980, 128, 420, 660});
-    p.text("Where sounds come from", 1008, 163.9f, display(22));
-    row(1008, 194, 364, "Playing through", {});
-    list_button(Ui::id("speakers"), {1202, 208, 170, 48}, "Playing through", {"Headphones", "Speakers"}, s.speakers);
-    toggle_row(1008, 272, 364, "3D sound", "Hear above and behind", s.spatial);
-    const float2 you{1190, 527};
-    p.fill({1008, 372, 364, 310}, kWell, 22);
+    p.text("Your microphone", 1008, 155, display(22));
+    row(1008, 184, 364, "Team voice", {}, false);
+    const std::string hold = std::string("Hold ") + label_of(s.bindings[size_t(Action::kTalk)].keyboard) + " to talk";
+    list_button(Ui::id("team-voice"), {1162, 198, 210, 48}, "Team voice", {"Off", hold, "Always on"}, s.team_voice);
+    p.text("Where sounds come from", 1008, 283, display(22));
+    row(1008, 312, 364, "Playing through", {});
+    list_button(Ui::id("speakers"), {1202, 326, 170, 48}, "Playing through", {"Headphones", "Speakers"}, s.speakers);
+    toggle_row(1008, 390, 364, "3D sound", "Hear above and behind", s.spatial, false);
+    const float2 you{1190, 582};
+    p.fill({1008, 480, 364, 204}, kWell, 22);
     // Rings spread from the whistle while the test sound plays.
-    for (const float r : {46.f, 83.7f, 121.3f}) p.arc(you, r, 3.1f, 0, 360, kLine);
-    p.icon("hunter", around(you + float2(0, -1), 44, 44), kInk);
-    const float2 whistle{1276, 447};
-    for (int i = 0; i < 4; ++i) {
-        const float2 at = you + (whistle - you) * (0.31f + 0.115f * float(i));
+    for (const float r : {34.f, 61.f, 88.f}) p.arc(you, r, 3.1f, 0, 360, kLine);
+    p.icon("hunter", around(you + float2(0, -1), 40, 40), kInk);
+    const float2 whistle{1266, 531};
+    for (int i = 0; i < 3; ++i) {
+        const float2 at = you + (whistle - you) * (0.34f + 0.13f * float(i));
         p.fill(around(at, 5, 5), kInk, 2.5f);
     }
-    p.box(around(whistle, 55, 55), {.fill = kSun, .radius = 27.5f, .line = 3});
-    p.icon("whistle", around(whistle, 31, 31), kInk);
+    p.box(around(whistle, 50, 50), {.fill = kSun, .radius = 25, .line = 3});
+    p.icon("whistle", around(whistle, 28, 28), kInk);
     if (ui_.button(Ui::id("test-whistle"), {1008, 704, 364, 56}, "Play a test whistle", {.icon = "whistle", .text = 21})) ask(Request::What::kTestWhistle);
 }
 
@@ -347,7 +363,7 @@ void Interface::settings_screen() {
             }
             case SettingsPage::kCrosshair: settings.crosshair = fresh.crosshair; break;
             case SettingsPage::kSound:
-                settings.volume = fresh.volume, settings.cues = fresh.cues, settings.weapons = fresh.weapons, settings.music = fresh.music, settings.voices = fresh.voices;
+                settings.volume = fresh.volume, settings.cues = fresh.cues, settings.weapons = fresh.weapons, settings.music = fresh.music, settings.voices = fresh.voices, settings.music_in = fresh.music_in;
                 settings.team_voice = fresh.team_voice, settings.speakers = fresh.speakers, settings.spatial = fresh.spatial;
                 break;
             case SettingsPage::kAccessibility:

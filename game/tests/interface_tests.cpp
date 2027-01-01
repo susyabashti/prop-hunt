@@ -1440,6 +1440,7 @@ void settings_survive_saving() {
     Profile p, p_back;
     s.field_of_view = 104, s.quality = Settings::kUltra, s.text_size = 2, s.team_colours = 1, s.crosshair.length = 14, s.crosshair.dot = false;
     s.tuning.mouse_speed = 7.5f, s.tuning.flip_vertical = true, s.solid_panels = true, s.volume = 0.35f;
+    s.music_in = {.menu = 0.9f, .hiding = 0, .hunt = 0.2f, .last_seconds = 0.3f, .round_over = 0.4f, .match_over = 0.5f};
     rebind(s.bindings, Action::kDecoy, Key::kT);
     p.maps = 0b101, p.team_size = 4, p.hunter = "tinker";
     const int painted = find_weapon(finish_table()[3].weapon);
@@ -1448,6 +1449,10 @@ void settings_survive_saving() {
     read_text(to_text(s, p), back, p_back);
     CHECK(to_text(s, p) == to_text(back, p_back), "%s", to_text(back, p_back).c_str());
     CHECK(back.field_of_view == 104 && back.bindings[size_t(Action::kDecoy)].keyboard == Key::kT && p_back.maps == 0b101 && p_back.hunter == "tinker", "read back");
+    CHECK(back.music_in.menu == 0.9f && back.music_in.hiding == 0 && back.music_in.match_over == 0.5f, "the music of each moment");
+    Settings older;
+    read_text("volume-music 0.2\n", older, p_back);
+    CHECK(older.music == 0.2f && older.music_in.menu == 1 && older.music_in.match_over == 1, "settings from before there was a volume for each moment");
     CHECK(p_back.gloves == 4 && p_back.glove_wear == 0.3f && p_back.prop == p.prop, "the gloves, or the Prop");
     p.gloves = -1, p.glove_wear = 0;
     Profile bare;
