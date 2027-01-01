@@ -87,11 +87,11 @@ def pieces():
 
     # ---- the pullover, and its collar, which lies on the straps
     whole, line = shirt["x"], tailor.front_edge(shirt["x"], shirt["F"], neck)
-    body = uniform.shirt_pieces(shirt, B, g, lambda t: p_shirt(t, B), lambda t: p_edge(t), 3600, PUFF, over=(waist - 0.006, 0))
+    body = uniform.shirt_pieces(shirt, B, g, lambda t: p_shirt(t, B), lambda t: p_edge(t), 3450, PUFF, over=(waist - 0.006, 0))
     straps = [(p.x, p.F) for p in g.out if p.name.startswith("shoulder strap")]
-    x, F, al, q = tailor.collar(line, tailor.Under((whole, shirt["F"]), *straps), neck, wide=0.066, point=0.078, start=0.085, stand=0.030, lean=26, lift=0.0035)
+    x, F, al, q = tailor.collar(line, tailor.Under((whole, shirt["F"]), *straps), neck, wide=0.066, point=0.078, start=0.085, stand=0.030, lean=26, lift=0.0060)
     h = a.hi(x, F, al=al.astype(np.float32), q=q.astype(np.float32))
-    y, T = a.lighter(x, F, 640)
+    y, T = a.lighter(x, F, 780)
     body.append(a.Piece("collar", y, T, h, np.zeros(len(T), int), p_collar, 1.1, W=soft(whole, shirt["W"], y)))
     zip_pull(g, line[0], neck)
 
@@ -104,8 +104,8 @@ def pieces():
     g.trousers = dict(x=x, F=G, W=W)
     g.__dict__.pop("_legs", None)
     g.knees()
-    body.append(uniform.trouser_pieces(x, G, W, rest, B, lambda t: p_trousers(t, B), 3850, lambda u, z: step(0.0, -0.004, CARGO(u, z, B)), 0.0080))
-    body += uniform.boot_pieces(boots, B, bx, bW, PAL, lambda t: uniform.desert_boot(t, B, PAL, sc.TALL, True, True), uniform.lace_paint(PAL), 8, sc.TALL - 0.030, 0.9, 860, lugs=17)
+    body.append(uniform.trouser_pieces(x, G, W, rest, B, lambda t: p_trousers(t, B), 3550, lambda u, z: step(0.0, -0.004, CARGO(u, z, B)), 0.0080))
+    body += uniform.boot_pieces(boots, B, bx, bW, PAL, lambda t: uniform.desert_boot(t, B, PAL, sc.TALL, True, True), uniform.lace_paint(PAL), 8, sc.TALL - 0.030, 0.9, 800, lugs=17)
     return H, B, dict(body=body, gear=g.out, gloves=[sew.glove(gloves, B, p_glove, 2400)], hat=headgear.pieces(H))
 
 

@@ -65,6 +65,23 @@ def hi(x, F, **more):
     return dict(x=np.asarray(x, float), F=np.asarray(F), N=c.normals(np.asarray(x, float), np.asarray(F)), **more)
 
 
+def again(o, L):
+    """Now and then METHOD fails on a panel and leaves it without any room on the sheet. Those are flattened once more, in the simpler way."""
+    bpy.ops.object.mode_set(mode="OBJECT")
+    me = o.data
+    uv = np.empty(len(me.loops) * 2, np.float32)
+    me.uv_layers[0].uv.foreach_get("vector", uv)
+    uv = uv.reshape(-1, 3, 2)
+    (ax, ay), (bx, by) = (uv[:, 1] - uv[:, 0]).T, (uv[:, 2] - uv[:, 0]).T
+    bad = np.bincount(L, np.abs(ax * by - ay * bx)) < 1e-9
+    me.polygons.foreach_set("select", bad[L])
+    me.update()
+    bpy.ops.object.mode_set(mode="EDIT")
+    if bad[np.unique(L)].any():
+        bpy.ops.uv.unwrap(method="CONFORMAL", margin=0.0)
+    bpy.ops.mesh.select_all(action="SELECT")
+
+
 def unwrap(pieces, name, margin=0.004, res=2048):
     """Join the pieces, cut along the panel borders, flatten and pack. Returns the object and, per corner, its piece."""
     X, F, L, S = [], [], [], []
@@ -103,6 +120,7 @@ def unwrap(pieces, name, margin=0.004, res=2048):
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.unwrap(method=METHOD, margin=0.0)
+    again(o, L)
     bpy.ops.uv.select_all(action="SELECT")
     bpy.ops.uv.average_islands_scale()
     bpy.ops.object.mode_set(mode="OBJECT")

@@ -218,7 +218,7 @@ class Rig(carrier.Rig):
             k.cut(np.abs(d), 0.0010, 0.0008, 0.40)
             for v in np.arange(-0.006, 0.0195, 0.0042):  # the slots in front of the loudspeaker
                 k.cut(np.where(d < -0.003, t.v - v, 9), 0.0013, 0.0014, 0.65)
-            k.cut(np.abs(t.h - 0.0135), 0.0011, 0.0009, 0.45)
+            k.cut(np.abs(t.h - 0.0165), 0.0011, 0.0009, 0.45)
             k.cut(np.where(on, np.abs(t.v + 0.0230), 9), 0.0010, 0.0008, 0.35)
             return k.worn(np.minimum(t.e + 9 * (t.h < 0.022), np.abs(t.h - 0.027)), 0.26, 0.0026).done()
         ring = mt.round_off([(-0.0235, -0.042), (0.0235, -0.042), (0.0285, -0.016), (0.0290, 0.026), (0.0240, 0.042), (-0.0240, 0.042), (-0.0290, 0.026), (-0.0285, -0.016)], 0.007, 3)
@@ -335,7 +335,7 @@ class Rig(carrier.Rig):
                 k.tint("#b59a6e", 0.95 * (box & (q < 0)))
                 k.up(0.00030 * (np.mod(row, 2) == 0) * inn).up(0.0005 * step(0.0026, 0.0018, t.e)).cut(np.abs(t.e - 0.0027), 0.0006, 0.0004, 0.35)
                 return k.worn(t.e, 0.25, 0.002).done()
-            o = mt.pad("flag " + "lr"[s < 0], m, mt.box(w, h, 0.003, 2), [(0, 0.0), (0, 0.0034), (0.0010, 0.0044)], paint, W=m.weights, grid=0.0125, scale=1.5)
+            o = mt.pad("flag " + "lr"[s < 0], m, mt.box(w, h, 0.003, 2), [(0, 0.0), (0, 0.0034), (0.0010, 0.0044)], paint, W=m.weights, grid=0.0170, scale=1.5)
             self.add(o)
 
     def pack(self):
@@ -356,7 +356,7 @@ class Rig(carrier.Rig):
             k.up(0.0014 * st.n_(t.P, 20, 871, 3) * out)
             return k.worn(np.abs(t.h - D), 0.26, 0.005).dust(0.10).done()
         puff = lambda u, v: 0.006 * np.clip(1 - (u / 0.128) ** 2, 0, 1) * np.clip(1 - (v / 0.19) ** 2, 0, 1)
-        self.pad("pack", m, ring, [(0.004, 0.010), (0.0, 0.016), (-0.002, 0.036), (0.002, D - 0.005), (0.0095, D + 0.001), (0.019, D + 0.003)], paint, walls=3, grid=0.050, rise=puff, fine=0.006, scale=1.05)
+        self.pad("pack", m, ring, [(0.004, 0.010), (0.0, 0.016), (-0.002, 0.036), (0.002, D - 0.005), (0.0095, D + 0.001), (0.019, D + 0.003)], paint, walls=3, grid=0.049, rise=puff, fine=0.006, scale=1.05)
 
         def tube(name, P, r, k, paint, parts=1):
             v, f = shapes.tube(P, r, k)
@@ -379,20 +379,20 @@ class Rig(carrier.Rig):
 
         def paint(t):
             k = Ink(t, pal, "polymer", pal["cap"], rough=0.58)
-            on = t.h > 0.0085
+            on = t.h > 0.0110
             for s in (1, -1):  # the straps used to go in here
                 d = np.where(on, np.hypot(np.maximum(0.052 - s * t.u, 0), (t.v + 0.012)) - 0.0100, 9)
                 k.cut(np.abs(d), 0.0016, 0.0014, 0.45).dim(0.18 * step(0.0, -0.001, d)).up(-0.0010 * step(0.0005, -0.0012, d))
             for x, y in ((0.037, 0.062), (0.052, 0.022), (0.043, -0.052)):
                 r = np.where(on, np.hypot(np.abs(t.u) - x, t.v - y), 9)
                 k.tint(pal["eyelet"], 0.85 * step(0.0044, 0.0038, r)).up(0.0012 * np.sqrt(np.clip(1 - (r / 0.0044) ** 2, 0, 1))).cut(np.abs(r - 0.0049), 0.0009, 0.0008, 0.50)
-            k.over(step(0.0070, 0.0062, t.h), "nylon")
+            k.over(step(0.0090, 0.0080, t.h), "nylon")
             n = np.abs(st.n_(t.P, 55, 733, 2))
             k.tint(pal["pale"], 0.34 * np.exp(-(n / 0.05) ** 2) * step(0.06, 0.0, np.hypot(t.u, t.v)))
-            return k.worn(np.minimum(np.abs(t.h - 0.0135), t.e + 9 * ~on), 0.36, 0.0040).dust(0.20).done()
-        W = lambda x: 0.6 * sew.nearest(q["x"], x, q["W"])[0] + 0.4 * sew.nearest(q["x"], m(np.array([0.0]), np.array([0.0])), q["W"])[0]
+            return k.worn(np.minimum(np.abs(t.h - 0.0165), t.e + 9 * ~on), 0.36, 0.0040).dust(0.20).done()
+        W = lambda x: 0.6 * soft(q["x"], q["W"], x, 0.020) + 0.4 * sew.nearest(q["x"], m(np.array([0.0]), np.array([0.0])), q["W"])[0]
         rise = lambda u, v: 0.004 * np.clip(1 - (u / 0.067) ** 2, 0, 1) * np.clip(1 - (v / 0.095) ** 2, 0, 1)
-        o = mt.pad("knee cap", m, ring, [(0.0, -0.014), (-0.002, 0.0050), (0.0005, 0.0090), (0.0050, 0.0140), (0.0140, 0.0175)], paint, W=W, grid=0.030, rise=rise, scale=1.1)
+        o = mt.pad("knee cap", m, ring, [(0.0, -0.014), (-0.002, 0.0060), (0.0005, 0.0115), (0.0050, 0.0170), (0.0140, 0.0210)], paint, W=W, grid=0.030, rise=rise, scale=1.1)
         other = mt.mirrored(o)
         other.W = sew.mirror_weights(o.W, self.names)
         self.add(o, other)

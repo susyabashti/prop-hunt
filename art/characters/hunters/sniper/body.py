@@ -29,7 +29,7 @@ LINE = ((0, 0.085), (16, 0.085), (30, 0.090), (40, 0.088), (50, 0.076), (62, 0.0
 SKIN = dict(hairline=LINE, arms=(0.70, 1.02), base="#b98868", age=0.72, red=0.34, sun=0.8, freckles=0.35, stubble=0, white="#4a3729", lips="#99604f", scar=False, frown=0.9,
             scalp="#3a2a1e", scalp_hair=(("#241810", 30000, 0.85), ("#4f3a29", 16000, 0.70), ("#7a6350", 3000, 0.5)))
 EYES = dict(dark="#2a3a44", mid="#587284", light="#9db4bd", amber=0.15)
-HAIR = dict(dark="#2b1d13", light="#7a5c41", grey="#a89580", greys=0.13, roots=0.10)
+HAIR = dict(dark="#2b1d13", light="#7a5c41", grey="#a89580", greys=0.13, roots=0.38, tips=0.35)
 
 
 def short(q):
@@ -46,9 +46,9 @@ def hair(H, P, N, mask, hat=None):
     eyes = (H.joint("l-eye") + H.joint("r-eye")) / 2
     cap = headgear.Cap(H).shade()
     return [h.ribbons("brows", *short(h.brows(S, n=90, length=0.0125)), h.BROW, seed=1, twist=0.55),
-            h.ribbons("beard", *short(h.beard(S, eyes, n=600, chin=0.027, cheek=0.023, width=0.0078, thick=0.011, wave=0.20, area=lambda s: step(0.165, 0.130, s.w))), h.DENSE + h.THIN, seed=5, twist=0.40, puff=0.7),
-            h.ribbons("sideburns", *short(h.beard(S, eyes, n=420, chin=0.026, cheek=0.022, width=0.0110, thick=0.008, wave=0.14, seed=6, area=lambda s: step(0.115, 0.150, s.w))), h.DENSE[:4] + h.THIN, seed=6, twist=0.18, puff=0.6),
-            h.ribbons("moustache", *short(h.moustache(S, n=230, length=0.020, half=0.066, width=0.0060, thick=0.006, low=0.460)), h.DENSE + h.THIN, seed=2, twist=0.40),
-            h.ribbons("hair", *short(h.sides(S, eyes, n=330, line=LINE, width=0.0105, length=0.028, gap=0.0045, below=eyes[2] + 0.050, hat=cap)), h.DENSE + h.THIN, seed=3, twist=0.07),
-            h.ribbons("front hair", *headgear.front_hair(S, eyes, LINE, cap), h.DENSE + h.THIN, seed=8, twist=0.07),
+            h.ribbons("beard", *short(h.beard(S, eyes, n=620, chin=0.028, cheek=0.024, width=0.0074, thick=0.0085, wave=0.20, area=lambda s: step(0.165, 0.130, s.w))), h.DENSE + h.THIN, seed=5, twist=0.22, puff=0.95),
+            h.ribbons("sideburns", *short(h.beard(S, eyes, n=420, chin=0.026, cheek=0.022, width=0.0100, thick=0.005, wave=0.14, seed=6, area=lambda s: step(0.115, 0.150, s.w))), h.DENSE[:4] + h.THIN, seed=6, twist=0.12, puff=0.95),
+            h.ribbons("moustache", *short(h.moustache(S, n=290, length=0.019, half=0.066, width=0.0046, thick=0.0028, low=0.460)), h.DENSE + h.THIN, seed=2, twist=0.20, puff=0.95),
+            h.ribbons("hair", *short(h.sides(S, eyes, n=330, line=LINE, width=0.0105, length=0.028, gap=0.0045, below=eyes[2] + 0.050, hat=cap)), h.DENSE + h.THIN, seed=3, twist=0.07, puff=0.95),
+            h.ribbons("front hair", *headgear.front_hair(S, eyes, LINE, cap), h.DENSE + h.THIN, seed=8, twist=0.07, puff=0.95),
             h.ribbons("lashes", *h.lashes(H, n=10), h.LASH, seed=4, twist=0.1, taper=0.2, puff=0.2)]

@@ -245,10 +245,10 @@ def glasses(H):
         k = Ink(t, pal, "polymer", "#17181a", rough=0.38)
         on = step(0.0003, -0.0003, d)
         k.tint("#07080a", on).tint("#15171b", 0.7 * on * step(-0.012, 0.010, t.v))
-        k.h = np.where(d < 0, 0, k.h).astype(np.float32) + (0.0007 * step(-0.0002, 0.0007, d)).astype(np.float32)
-        k.r = (k.r * (1 - on) + 0.09 * on).astype(np.float32)
+        k.h = (0 * k.h).astype(np.float32) + (0.0007 * step(-0.0002, 0.0007, d)).astype(np.float32)
+        k.r = (k.r * (1 - on) + 0.085 * on).astype(np.float32)
         return k.tint("#55565a", 0.22 * step(0.0012, 0.0, np.abs(d - 0.0007)) + 0.18 * step(0.0016, 0.0, t.e)).done()
-    out = [mt.pad("glasses", m, mt.dense(mt.round_off(ring, 0.004, 2), 0.0065), [(0, -0.0034), (0, 0.0014), (0.0013, 0.0027)], front, bone="head", grid=0.016, scale=1.6)]
+    out = [mt.pad("glasses", m, mt.dense(mt.round_off(ring, 0.004, 2), 0.0050), [(0, -0.0034), (0, 0.0014), (0.0013, 0.0027)], front, bone="head", grid=0.016, scale=1.6, fine=0.0014)]
     a0 = m(np.array(0.0715), np.array(0.0060), np.array(-0.0034))
     far = np.array([0.079, eyes[1] + 0.082, eyes[2] + 0.009])
     L = a0 + (far - a0) * np.linspace(0, 1, 9)[:, None]
@@ -262,7 +262,10 @@ def glasses(H):
         k = Ink(t, pal, "polymer", "#17181a", rough=0.36)
         return k.cut(np.abs(t.s - 0.012), 0.0008, 0.0006, 0.5).tint("#4b4b4a", 0.16 * step(0.75, 1.0, np.abs(t.a))).done()
     arm = mt.strip("arm", L, N, (0.0150, 0.0135, 0.0115, 0.0095, 0.0075, 0.0060), 0.0040, p_arm, bone="head", parts=1)
-    return out + [arm, mt.mirrored(arm)]
+    # the hinge: it closes the front end of the arm beside the frame
+    hinge = mt.pad("hinge", mt.Flat((L[1, 0] - 0.0012, L[0, 1] + 0.0035, L[0, 2] + 0.0006), (0.42, -1, 0), UP), mt.box(0.0125, 0.0172, 0.004, 2), [(0, -0.0060), (0, 0.0004), (0.0016, 0.0018)],
+                   lambda t: Ink(t, pal, "polymer", "#17181a", rough=0.36).done(), bone="head", scale=1.2)
+    return out + [arm, mt.mirrored(arm), hinge, mt.mirrored(hinge)]
 
 
 def pieces(H):
