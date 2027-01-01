@@ -142,7 +142,13 @@ def hat_pieces(hat):
     x, F, row = hat["x"], hat["F"], hat["row"]
     N = c.normals(x, F)
     nu = int((row == 0).sum())
-    cols = np.arange(0, nu, 4)
+    brim = x[41 * nu:42 * nu]  # more columns where the edge of the brim turns, so that its outline stays round
+    go = np.roll(brim, -2, 0) - brim
+    go /= np.linalg.norm(go, axis=1, keepdims=True)
+    bend = np.arccos(np.clip((go * np.roll(go, 2, 0)).sum(1), -1, 1))
+    bend = np.convolve(np.r_[bend[-4:], bend, bend[:4]], np.ones(9) / 9, "valid") ** 0.6
+    much = np.cumsum(bend / bend.mean() + 0.6)
+    cols = np.unique(np.searchsorted(much, np.linspace(0, much[-1], 44, endpoint=False)))
     hh = a.hi(x, F, rest=hat["rest"], row=row.astype(np.float32), ridge=sew.ridges(x, F, 8), th=np.stack([np.sin(hat["theta"]), np.cos(hat["theta"])], 1).astype(np.float32))
     pick = [3, 8, 11, 13, 15, 19, 24, 27, 29, 30, 32, 35, 38, 41]
     ring = lambda q, r: np.array([q[k * nu + cols] for k in r]).reshape(-1, 3)
@@ -161,7 +167,7 @@ def hat_pieces(hat):
     q = np.arange(len(cols))
     ex = np.concatenate([x[41 * nu + cols], under[41 * nu + cols]])
     eF = np.stack([q + len(q), (q + 1) % len(q) + len(q), (q + 1) % len(q), q], 1)
-    out.append(a.Piece("hat edge", ex, a.tris(eF), a.hi(ex, eF), np.tile((q > 0) + (q > 19).astype(int), 2), p_hatedge, 0.8, [(1, 2)], bone="head"))
+    out.append(a.Piece("hat edge", ex, a.tris(eF), a.hi(ex, eF), np.tile((q > 0) + (q >= len(q) // 2).astype(int), 2), p_hatedge, 0.8, [(1, 2)], bone="head"))
     return out
 
 
@@ -187,7 +193,7 @@ def pieces():
     x, F, W, arm, along, rest = c.compact(x, F, W, arm, along, rest)
     W = sew.ease_weights(x, F, W, reach=0.05, it=80)
     h = a.hi(x, F, rest=rest, ridge=sew.ridges(x, F), arm=arm.astype(np.float32), along=along.astype(np.float32))
-    y, T = a.lighter(x, F, 2700)
+    y, T = a.lighter(x, F, 2080)
     m = y[T].mean(1)
     ra, = sew.nearest(x, m, arm)
     lab = sleeve_panels(m, ra, B)
@@ -266,9 +272,16 @@ def pieces():
 
     # ---- the lower half of the coat
     x, F = skirt["x"], skirt["F"]
+    silk = where.load("blackbeard", "sash")
+    an, sn = (np.arctan2(q[:, 0], -(q[:, 1] - silk["C"][1])) for q in (x, silk["x"]))
+    edges_ = np.linspace(-np.pi, np.pi, 61)
+    foot_ = np.array([silk["x"][(sn >= p_) & (sn < q_), 2].min() for p_, q_ in zip(edges_, edges_[1:])])
+    seen = x[:, 2] < np.interp(an, (edges_[1:] + edges_[:-1]) / 2, foot_, period=2 * np.pi) + 0.020  # what the sash covers would only come through it
+    x, F, *more = c.compact(x, F[seen[F].any(1)], *(skirt[k] for k in ("rest", "q", "u")))
+    skirt = dict(skirt, x=x, F=F, **dict(zip(("rest", "q", "u"), more)))
     sw = hangs(x, B)
     h = a.hi(x, F, rest=skirt["rest"], ridge=sew.ridges(x, F), q=skirt["q"].astype(np.float32), u=skirt["u"].astype(np.float32))
-    y, T = a.lighter(x, F, 1450)
+    y, T = a.lighter(x, F, 1250)
     u_, = sew.nearest(x, y[T].mean(1), skirt["u"])
     lab = np.clip(((u_ + 1) * 2).astype(int), 0, 3)
     kw = sew.nearest(x, y, sw)[0]
@@ -278,7 +291,7 @@ def pieces():
     kx, kF, low_, low_points = x, F, c.bvh(y, T), y
 
     # ---- breeches and boots
-    o.trousers(breeches, w - 0.01, lambda t: field.canvas(t, o, w, "#37302a", thread="#6f6250", patches=False, seed=261), 850)
+    o.trousers(breeches, w - 0.01, lambda t: p_breeches(t, o, w), 850)
     bx, _, bW = c.surface(H, 1)
     shoes, uppers = tailor.shoe_pieces(boots, B, bW, bx, (lambda t: p_boot(t, B), field.boot_sole, field.boot_sole), (480, 130, 70), (1.0, 0.5, 0.5))
     o.out += shoes
@@ -293,36 +306,39 @@ def pieces():
         o.out.append(turned_piece("boot top" + k, x, ax, top + 0.014, [(0.026, -0.001), (-0.004, 0.0045), (-0.006, 0.0095), (0.003, 0.0135), (0.056, 0.0145), (0.112, 0.0190), (0.115, 0.0155), (0.104, 0.0050)], 18,
                                   lambda q: np.repeat(calf[None], len(q), 0), 0.9, reach=0.16)[0])
 
-    # ---- a crimson sash and the belt over it
-    round_ = np.concatenate([cx[trunk & (np.abs(cx[:, 2] - w) < 0.10)], kx[kx[:, 2] > w - 0.10], sx])
+    # ---- a crimson sash, as the cloth fell (clothes.sash), and the belt over it
     fixed = lambda v: np.repeat(pelvis[None], len(v), 0)
-    sash = o.belt(round_, w - 0.004, p_sash, wide=0.104, thick=0.0060, n=36, name="sash", gap=0.0035, W=fixed)
-    on = np.array([sash(t, 0.0, z) for t in np.linspace(-np.pi, np.pi, 120) for z in np.linspace(-0.04, 0.04, 9)])
-    at = o.belt(on, w - 0.002, lambda t: field.belt_leather(t, "#241a14", "#7a5b40", "#8d744f", holes=1, seed=322), wide=0.054, thick=0.0050, n=36, name="belt", W=fixed)
+    x, F, C0 = silk["x"], silk["F"], silk["C"]
+    h = a.hi(x, F, ridge=sew.ridges(x, F, 3), v=silk["v"].astype(np.float32), th=np.stack([np.cos(silk["th"]), np.sin(silk["th"])], 1).astype(np.float32))
+    y, T = a.lighter(x, F, 1000)
+    m = y[T].mean(1)
+    lab = np.clip(((np.arctan2(m[:, 0], m[:, 1] - C0[1]) + np.pi) / (2 * np.pi / 3)).astype(int), 0, 2)
+    o.out.append(a.Piece("sash", y, T, h, a.tidy(lab, T), p_sash, 1.1, [(0, 1), (1, 2)], W=fixed(y)))
+    sash_x, sash_a, sash_r = x, np.arctan2(x[:, 0], -(x[:, 1] - C0[1])), np.hypot(x[:, 0], x[:, 1] - C0[1])
+
+    def sash(t, lift=0.0, up=0.0):
+        """A place on the sash, this far round and this far above the middle of the belt."""
+        k = (np.abs((sash_a - t + np.pi) % (2 * np.pi) - np.pi) < 0.05) & (np.abs(sash_x[:, 2] - w - up) < 0.008)
+        r = sash_r[k].max() + lift
+        return np.array([r * np.sin(t), C0[1] - r * np.cos(t), w + up])
+    at = o.belt(x[np.abs(x[:, 2] - w) < 0.021], w - 0.002, lambda t: field.belt_leather(t, "#241a14", "#7a5b40", "#8d744f", holes=1, seed=322), wide=0.054, thick=0.0050, n=36, name="belt", W=fixed)
     v, f = field.prongs(0.074, 0.080, 1)
     o.on("buckle", v, f, p_pewter, at(0.0, 0.0006), (0, -1, 0))
     o.out[-1].W, o.out[-1].bone = None, "pelvis"
-    # the two ends of the sash hang over his left thigh
-    for j, (t0, long, wide) in enumerate(((0.95, 0.27, 0.060), (1.17, 0.22, 0.052))):
-        d = np.array([np.sin(t0), -np.cos(t0), 0])
-        side = np.array([np.cos(t0), np.sin(t0), 0])
-        vs, us = np.linspace(0, 1, 9), np.linspace(-0.5, 0.5, 6)
-        G = np.zeros((9, 6, 3))
-        for i, v_ in enumerate(vs):
-            for k, u in enumerate(us):
-                z = w - 0.045 - v_ * long
-                fold_ = 0.0055 * np.cos(u * 15 + j) * (1 - 0.3 * v_)
-                p0 = np.array([0, hips[1] - 0.004, z]) + side * (u * wide * (0.60 + 0.55 * v_ ** 0.7) + 0.010 * np.sin(3 * v_ + j)) + side * (sash(t0) - (0, hips[1], 0)) @ side * 1.0
-                hit = low_.ray_cast(Vector(p0 + d * 0.5), Vector(-d))[0]
-                G[i, k] = (np.array(hit) if hit is not None else G[i - 1, k] - UP * long / 8) + d * (0.0105 + 0.006 * j + fold_)
-        G[0] += d * 0.004
-        v, f = G.reshape(-1, 3), shapes.grid(6, 9, closed=False)
-        if (c.normals(v, f) @ d).mean() < 0:
-            f = f[:, ::-1]
-        v, f = tie(v, f, low_points, (2, 3), v[:6].mean(0) + UP * 0.02)
-        o.add(f"sash end{j}", v, f, p_sash_end, 0.9, W=hangs(v, B), tv=np.r_[np.repeat(vs, 6), 0].astype(np.float32), tu=np.r_[np.tile(us, 9), 0].astype(np.float32))
-    v, f = knot()
-    o.solid("sash knot", v @ sew.frame((np.sin(1.05), -np.cos(1.05), 0)).T + sash(1.05, 0.010, -0.018), f, p_knot, 0.8, "pelvis")
+    for j in range(2):  # its two ends
+        x, F = silk[f"x{j}"], silk[f"F{j}"]
+        n_, m_ = silk[f"size{j}"]
+        h = a.hi(x, F, ridge=sew.ridges(x, F, 3), tu=np.tile(np.linspace(-0.5, 0.5, n_), m_).astype(np.float32), tv=np.repeat(np.linspace(0, 1, m_), n_).astype(np.float32))
+        y, T = a.lighter(x, F, 270)
+        two = np.argsort(-y[:, 2])[:2]
+        Wy = hangs(y, B)
+        v, f = tie(y, T, low_points, two, y[two].mean(0) + UP * 0.02)
+        o.out.append(a.Piece(f"sash end{j}", v, f, h, np.zeros(len(f), int), p_sash_end, 1.1, W=hangs(v, B)))
+    M = np.stack([silk["side"], UP, silk["d"]], 1)  # seen from outside: to his left, up, towards us
+    for n_, (v, f, more) in enumerate(knot()):
+        q = v @ M.T + silk["knot"]
+        low, lT = a.lighter(q, f, 110)
+        o.out.append(a.Piece(f"sash knot{n_}", low, lT, a.hi(q, f, ridge=sew.ridges(q, f, 3), fold=more), np.zeros(len(lT), int), p_knot, 1.1, W=fixed(low)))
 
     # ---- two slings crossed over the chest, with pistols
     lie = [(cx, cF[trunk[cF].all(1)]), (sx, sF), (vx, vF)]
@@ -385,11 +401,11 @@ def pieces():
     t0 = -0.74
     frame, glass = hourglass()
     d = np.array([np.sin(t0), -np.cos(t0), 0])
-    p = at(t0, 0.035, -0.082)
+    p = at(t0, 0.031, -0.090)
     for nm, (v, f), paint in (("frame", frame, p_brass), ("glass", glass, p_glass)):
         o.solid("sand " + nm, v + p, f, paint, 1.0, at=p)
         o.out[-1].W = hangs(np.repeat(p[None], len(v), 0) + (0, 0, 0.06), B)
-    P = np.array([at(t0, 0.001, -0.020), at(t0, 0.010, -0.030), p + UP * 0.044])
+    P = np.array([at(t0, -0.006, 0.027), at(t0, 0.0005, 0.018), at(t0, 0.0005, -0.016), at(t0, 0.014, -0.032), p + UP * 0.045])
     o.out.append(gear.tubing("sand strap", P, 0.0032, lambda t: field.hide(t, "#2b2019", "#7a6046"), k=5, parts=1))
     o.out[-1].W = np.repeat(hangs(p[None] + (0, 0, 0.06), B), len(o.out[-1].x), 0)
 
@@ -456,10 +472,20 @@ def tin_star(r=0.027):
     return v, np.concatenate([np.stack([i, j, j + 10], 1), np.stack([i, j + 10, i + 10], 1), np.stack([i + 10, j + 10, 0 * i + 20], 1)])
 
 
-def knot():
-    """Where the sash is tied: a soft lump with a turn across it."""
-    v, f = sew.lathe([(0.0004, -0.024), (0.016, -0.019), (0.021, -0.006), (0.019, 0.007), (0.021, 0.014), (0.012, 0.023), (0.0004, 0.025)], 8, "x")
-    return v * (1.15, 1.1, 0.62), f
+def knot(n=40, k=56):
+    """Where the sash is tied: one turn lies across, and another is pulled over it from above, both full of folds. Points are to his left, up and towards us."""
+    out = []
+    for (long, high, deep), turn, mid, folds, seed in (((0.036, 0.019, 0.017), 12, (0.0, 0.004, -0.002), 5, 1.0), ((0.030, 0.0165, 0.0155), 72, (0.001, 0.000, 0.0085), 4, 2.6)):
+        s, a_ = np.meshgrid(np.linspace(-1, 1, n), np.linspace(0, 2 * np.pi, k, endpoint=False), indexing="ij")
+        fat = np.sqrt(np.clip(1 - np.abs(s) ** 2.6, 0, 1)) * 0.97 + 0.03
+        fold = np.sin(folds * a_ + 1.6 * s + 0.7 * np.sin(2.3 * s + seed) + seed)
+        r = fat * (1 + 0.13 * fold * (1 - 0.3 * np.abs(s)))
+        p = np.stack([long * s, high * r * np.cos(a_) * (1 + 0.20 * np.abs(s)), deep * r * np.sin(a_)], -1).reshape(-1, 3)
+        q = np.radians(turn)
+        R = np.array([[np.cos(q), -np.sin(q), 0], [np.sin(q), np.cos(q), 0], [0, 0, 1]])
+        v = p @ R.T + mid
+        out.append((v, sew.outward(v - mid, shapes.grid(k, n)), fold.ravel().astype(np.float32)))
+    return out
 
 
 def cockade(r=0.030, n=14):
@@ -580,6 +606,33 @@ def p_shirt(t):
     return dict(color=st.mix(st.shade(C, 1 - 0.25 * g), "#8b7a5c", 0.5 * k), rough=r, height=h - 0.0002 * g)
 
 
+def p_breeches(t, o, w):
+    """Sailcloth with woven stripes, and the buttoned flap that breeches had in front."""
+    d = field.canvas(t, o, w, "#37302a", thread="#8a7a60", patches=False, seed=261)
+    C, h, r = d["color"], d["height"], d["rough"]
+    m = np.array(d.get("metal", np.zeros(len(C), np.float32)), np.float32)
+    x, y, z = t.Q.T
+    u = np.arctan2(np.abs(x) - 0.11, -y) * 0.09
+    k = np.abs(np.mod(u / 0.021, 1) - 0.5) * 0.021
+    C = st.mix(C, "#75654e", 0.42 * step(0.0022, 0.0014, k))
+    C = st.mix(C, "#1c1713", 0.35 * step(0.0012, 0.0004, np.abs(k - 0.0042)))
+    px, pz = t.P[:, 0], t.P[:, 2]
+    front = t.N[:, 1] < -0.1
+    low = w - 0.185 + 0.12 * np.abs(px)
+    side_ = np.where(front & (pz > low), np.abs(np.abs(px) - 0.056), 9)
+    cut = step(0.0022, 0.0006, side_)
+    q, g = st.stitch(np.where(front & (pz > low), np.where(np.abs(px) < 0.056, 0.056 - np.abs(px), 9), 9), pz, 0.0055, 0.0042, 0.0010)
+    C, h = st.mix(st.shade(C, 1 - 0.65 * cut - 0.25 * g), "#8a7a60", 0.75 * q), h - 0.0012 * cut + 0.0009 * step(0.056, 0.053, np.abs(px)) * (front & (pz > low))
+    for b in (w - 0.083, w - 0.118, w - 0.153):
+        e = np.where(front, np.hypot(np.abs(px) - 0.042, pz - b), 9)
+        on = step(0.0082, 0.0074, e)
+        C = st.shade(C, 1 - 0.5 * step(0.0115, 0.0080, e) * (1 - on))
+        C = st.mix(C, PEWTER, 0.85 * on)
+        C = st.shade(C, 1 - 0.35 * on * step(0.0016, 0.0006, np.abs(e - 0.0052)))
+        h, m, r = h + 0.0022 * on * np.sqrt(np.clip(1 - (e / 0.0085) ** 2, 0, 1)), np.maximum(m, 0.8 * on), r * (1 - on) + 0.42 * on
+    return dict(d, color=C, height=h, rough=r.astype(np.float32), metal=m.astype(np.float32))
+
+
 def p_boot(t, B):
     x, y, z = t.P.T
     foot = B["foot_l"][1]
@@ -611,30 +664,47 @@ def p_boot(t, B):
     return dict(color=C, rough=np.clip(r + 0.3 * np.clip(dust, 0, 1) - 0.15 * ring, 0, 0.95), height=h + 0.0022 * ring, metal=(0.85 * ring).astype(np.float32))
 
 
+def silk(t, rd, fold=None):
+    """Crimson silk that has seen a lot of sun and salt: paler on the folds, dark and dirty in them, with a fine weave."""
+    high = np.clip(rd * 150, 0, 1)
+    low = np.clip(-rd * 150, 0, 1)
+    C = st.shade(st.base(t, CRIMSON), 1.0 + 0.10 * st.n_(t.P, 16, 30, 3) + 0.07 * st.n_(t.P, 700, 32, 2))
+    C = st.mix(C, "#a8463a", 0.45 * high)
+    C = st.mix(C, "#2c0c0b", 0.62 * low)
+    C = st.mix(C, "#43201a", 0.45 * step(0.3, 1.5, st.n_(t.P, 11, 33, 4)))
+    C = st.mix(C, "#a98a78", 0.16 * step(0.6, 1.6, st.n_(t.P, 23, 37, 4)))  # salt
+    return C, 0.00005 * st.n_(t.P, 900, 34), (0.66 + 0.16 * low - 0.06 * high).astype(np.float32)
+
+
+def stripes(C, e, at=((0.050, 0.014), (0.085, 0.005))):
+    """Woven lines of old gold along an edge. e = how far from it, as a part of the width."""
+    for m, wide in at:
+        C = st.mix(C, "#a5864a", 0.70 * step(wide, wide * 0.6, np.abs(e - m)))
+    return C
+
+
 def p_sash(t):
-    hh, th = t.get("h"), np.arctan2(t.get("th")[:, 1], t.get("th")[:, 0])
-    w1 = np.sin(hh * 30 + 1.3 * np.sin(2 * th + 0.5) + 1.6 * st.n_(t.P * (1, 1, 2.2), 12, 31, 2))
-    fold = 0.5 + 0.5 * w1
-    C = st.shade(st.base(t, CRIMSON), 0.62 + 0.55 * fold + 0.06 * st.n_(t.P, 600, 32, 2))
-    C = st.mix(C, "#a2543f", 0.20 * step(0.72, 1.0, fold))
-    C = st.mix(C, "#3b1713", 0.35 * step(0.2, 1.3, st.n_(t.P, 8, 33, 3)))
-    return dict(color=C, rough=np.full(len(C), 0.88, np.float32), height=0.0026 * fold + 0.00003 * st.n_(t.P, 800, 34))
+    C, h, r = silk(t, t.get("ridge"))
+    v = t.get("v")
+    return dict(color=stripes(C, np.minimum(v, 1 - v)), rough=r, height=h)
 
 
 def p_sash_end(t):
     u, v = t.get("tu"), t.get("tv")
-    fold = 0.5 + 0.5 * np.sin(u * 22 + 2.0 * np.sin(v * 3) + st.n_(t.P, 14, 35, 2))
-    C = st.shade(st.base(t, CRIMSON), 0.66 + 0.48 * fold + 0.06 * st.n_(t.P, 600, 32, 2))
-    fr = step(0.90, 0.93, v)
-    C = st.shade(C, 1 - fr * 0.55 * step(0.0, 0.5, np.sin(u * 190)))
-    C = st.mix(C, "#b0924f", 0.75 * step(0.014, 0.010, np.abs(v - 0.87)) + 0.75 * step(0.010, 0.006, np.abs(v - 0.82)))
-    C = st.mix(C, "#3b1713", 0.30 * step(0.1, 1.2, st.n_(t.P, 12, 36, 3)))
-    return dict(color=C, rough=np.full(len(C), 0.88, np.float32), height=0.0018 * fold)
+    C, h, r = silk(t, t.get("ridge"))
+    C = stripes(C, 0.5 - np.abs(u))
+    for at, wide in ((0.80, 0.010), (0.835, 0.018), (0.87, 0.010)):
+        C = st.mix(C, "#a5864a", 0.75 * step(wide, wide * 0.7, np.abs(v - at)))
+    cord = 0.5 + 0.5 * np.sin(u * 2 * np.pi * 26)  # the fringe: twisted cords with dark between them
+    fr = step(0.915, 0.925, v)
+    C = st.mix(C, "#a5864a", 0.55 * fr)
+    C = st.shade(C, 1 - fr * 0.80 * step(0.45, 0.10, cord))
+    return dict(color=C, rough=r, height=h + 0.0012 * fr * cord)
 
 
 def p_knot(t):
-    f = 0.5 + 0.5 * np.sin(t.P[:, 0] * 420 + t.P[:, 2] * 260)
-    return dict(color=st.shade(st.base(t, CRIMSON), 0.65 + 0.5 * f), rough=np.full(len(f), 0.88, np.float32), height=0.0015 * f)
+    C, h, r = silk(t, t.get("ridge") + 0.004 * t.get("fold"))
+    return dict(color=C, rough=r, height=h)
 
 
 def p_sling(t, wide):

@@ -1,6 +1,7 @@
 """Blackbeard: a sea captain of about fifty-five, burnt by sun and salt. The type is known from the engravings of 1724 to 1734; the face is our own."""
 import numpy as np
 
+from face import LR, moves
 from girth import sized
 from skinpaint import step
 
@@ -12,7 +13,7 @@ SHAPE = {
     "head/head-rectangular": 0.35, "head/head-oval": 0.10, "head/head-fat": -0.25, "head/head-scale-vert": 0.05,
     "forehead/forehead-trans": -0.10, "forehead/forehead-temple": -0.30,
     "eyebrows/eyebrows-trans-forward": 0.55, "eyebrows/eyebrows-trans-down": 0.40, "eyebrows/eyebrows-angle-down": 0.25,
-    "eyes/*-eye-eyefold-down": 0.45, "eyes/*-eye-bag": 0.60, "eyes/*-eye-push1-in": 0.30, "eyes/*-eye-height2": -0.05,
+    "eyes/*-eye-eyefold-angle-down": 0.25, "eyes/*-eye-bag": 0.35, "eyes/*-eye-push1-in": 0.30, "eyes/*-eye-height1": 0.10, "eyes/*-eye-height2": 0.20, "eyes/*-eye-height3": 0.10,
     "nose/nose-hump": 0.55, "nose/nose-scale-vert": 0.25, "nose/nose-scale-horiz": 0.20, "nose/nose-point-down": 0.25, "nose/nose-volume": 0.15,
     "cheek/*-cheek-bones": 0.65, "cheek/*-cheek-inner": -0.50, "cheek/*-cheek-volume": -0.50,
     "chin/chin-width": 0.30, "chin/chin-bones": 0.30, "chin/chin-prominent": 0.15,
@@ -23,14 +24,23 @@ SHAPE = {
 }
 
 
+# He glares even when he is calm, as in the old engravings: the brows pulled down and together, the upper lids up, the nose wrinkled.
+GLARE = {**LR(browDown=0.80, eyeWide=0.45, noseSneer=0.35, eyeSquint=0.10, mouthFrown=0.35), "jawForward": 0.15}
+# how much of that is gone when he makes another face: the lids have to close all the way, and nobody laughs with such brows
+LESS = dict(blink=LR(eyeWide=0.45), happy=LR(browDown=0.45, noseSneer=0.35, mouthFrown=0.35), laugh=LR(browDown=0.55, noseSneer=0.30, mouthFrown=0.35, eyeWide=0.20), surprised=LR(browDown=0.80, noseSneer=0.35),
+            angry=LR(browDown=0.45, noseSneer=0.10), suspicious=LR(browDown=0.35))
+
+
 def person():
-    return sized({k: v for k, v in SHAPE.items() if v}, BODY, SIZE)
+    H = sized({k: v for k, v in SHAPE.items() if v}, BODY, SIZE)
+    H.x = H.x + moves(H, GLARE)
+    return H
 
 
-SKIN = dict(arms=(0.72, 1.02), base="#a06b4c", like="#b98a6c", age=1.15, red=0.5, sun=1.0, freckles=0.60, stubble=0, lips="#85503f", scar=True, frown=1.0, grime=0.75, folds="#5e2c20",
+SKIN = dict(arms=(0.72, 1.02), base="#a06b4c", like="#b98a6c", age=1.15, red=0.5, sun=1.0, freckles=0.60, stubble=0, lips="#85503f", scar=True, frown=1.0, grime=0.80, soot=0.75, folds="#5e2c20",
             white="#3a2a20", scalp="#33271f",
             scalp_hair=(("#1d1713", 26000, 0.80), ("#57483a", 12000, 0.60), ("#a59a8a", 3500, 0.60)))
-EYES = dict(dark="#2f3d40", mid="#71898a", light="#b4c4bd", amber=0.12, white="#b5a898")
+EYES = dict(dark="#0d1211", mid="#2c3a38", light="#5d7770", amber=0.55, white="#9c8d7c")
 HAIR = dict(dark="#0d0a09", light="#3a2e25", grey="#8d8275", greys=0.13, roots=0.05, waves=0.115, plait=True, paler=((3, 4, 5, 6), "#2a211a", "#7c6a55"))  # the long hair is bleached by the sun, the beard is darker
 HAIR_ROUGH = 0.50
 END = 0.300  # how far below the eyes the long hair reaches
@@ -114,7 +124,7 @@ def falling(solid, root, way, length, lay, lean, wave, seed, seg, metre=0.0065, 
     return C, O / np.maximum(np.linalg.norm(O, axis=2, keepdims=True), 1e-9), L[:, -1]
 
 
-def long_hair(H, S, solid, eyes, n=300, seg=6, width=0.0200, seed=3, brim=0.050):
+def long_hair(H, S, solid, eyes, n=258, seg=6, width=0.0212, seed=3, brim=0.050):
     """Grey-brown hair to below the shoulders, in waves, from under the hat."""
     import hair as h
     import skinpaint
@@ -139,7 +149,7 @@ def long_hair(H, S, solid, eyes, n=300, seg=6, width=0.0200, seed=3, brim=0.050)
     return C[ok], O[ok], (width * rng.uniform(0.65, 1.25, n))[ok]
 
 
-def long_beard(H, S, solid, eyes, n=230, seg=5, width=0.0165, seed=15):
+def long_beard(H, S, solid, eyes, n=205, seg=5, width=0.0175, seed=15):
     """The part of the beard that hangs down on the chest."""
     import hair as h
     import skinpaint
@@ -242,8 +252,9 @@ def matches(H, eyes):
 
 LINE = ((0, 0.070), (24, 0.068), (40, 0.060), (52, 0.040), (64, 0.004), (74, -0.030), (86, -0.034), (92, 0.010), (112, 0.006), (117, -0.030), (128, -0.072), (180, -0.090))
 SKIN["hairline"] = LINE
-BROW = dict(arch=((0.214, 0.022), (0.199, 0.052), (0.193, 0.085), (0.203, 0.114), (0.219, 0.134)), thick=(0.0125, 0.0135, 0.0120, 0.0095, 0.0060))
-SKIN["brow"] = ("#241b16", 0.45, BROW["arch"], BROW["thick"])
+BROW = dict(arch=((0.221, 0.022), (0.202, 0.050), (0.192, 0.085), (0.198, 0.114), (0.214, 0.134)), thick=(0.0120, 0.0132, 0.0112, 0.0080, 0.0040))
+SKIN["rim"] = ("#120b09", 0.0016, 0.0030, 0.0035)
+SKIN["brow"] = ("#1a1310", 0.48, BROW["arch"], BROW["thick"])
 
 
 def hair(H, P, N, mask, hat=None):
@@ -252,10 +263,10 @@ def hair(H, P, N, mask, hat=None):
     S = h.Head(P, N, mask)
     eyes = (H.joint("l-eye") + H.joint("r-eye")) / 2
     solid = Solid(H)
-    out = [h.ribbons("brows", *h.brows(S, n=100, length=0.0210, **BROW), h.BROW, seed=1, twist=0.9),
+    out = [h.ribbons("brows", *h.brows(S, n=130, length=0.0195, width=0.0042, **BROW), h.BROW, seed=1, twist=0.9),
            h.ribbons("beard", *h.beard(S, eyes, n=250, chin=0.085, cheek=0.056, width=0.0150, thick=0.027, wave=0.34), h.DENSE[:3] + h.DENSE[:3] + h.THIN[:2] + h.DENSE[3:4], seed=5, twist=0.35, puff=0.6),
            h.ribbons("chest", *long_beard(H, S, solid, eyes), h.DENSE[:3] + h.DENSE[:3] + h.THIN[:3] + h.DENSE[3:4], seed=6, twist=0.35, taper=0.65, puff=0.6),
-           h.ribbons("moustache", *h.moustache(S, n=150, length=0.036, half=0.072, width=0.0078, thick=0.012, droop=1.5), h.DENSE[:3] + h.THIN[:3], seed=2, twist=0.45),
+           h.ribbons("moustache", *h.moustache(S, n=170, length=0.036, half=0.072, width=0.0060, thick=0.012, droop=1.5), h.DENSE[:2] + h.THIN[:3] + h.THIN[:3], seed=2, twist=0.45),
            h.ribbons("hair", *long_hair(H, S, solid, eyes), h.DENSE[2:7] + h.DENSE[3:7] + h.THIN[3:7], seed=3, twist=0.28, taper=0.55, puff=0.65),
            h.ribbons("lashes", *h.lashes(H, n=14), h.LASH, seed=4, twist=0.1, taper=0.2, puff=0.2)]
     rng = np.random.default_rng(9)

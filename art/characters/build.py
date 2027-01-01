@@ -76,7 +76,8 @@ def build(who, size=2048, fast=False):
     W, names = skel.weights()
     say("clothes painted")
     ao = rig.skeleton(who, B, {s: H.joint(f"{s}-eye") for s in "lr"})
-    D = {k: face.moves(H, v) for k, v in face.EXPRESSIONS.items()}
+    less = getattr(look, "LESS", {})  # a face that is angry at rest gives some of that up for other expressions
+    D = {k: face.moves(H, v) - face.moves(H, less.get(k, {})) for k, v in face.EXPRESSIONS.items()}
     if hasattr(sheets_, "CALM"):  # under a mask only a part of the face moves
         D = {k: d * sheets_.CALM(H)[:, None] for k, d in D.items()}
 
