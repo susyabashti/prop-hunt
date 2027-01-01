@@ -565,7 +565,9 @@ class Rig:
             n = np.abs(st.n_(t.P, 55, 733, 2))
             k.tint(pal["pale"], 0.30 * np.exp(-(n / 0.05) ** 2) * (d > 0) * step(0.05, 0.0, np.abs(t.v)))
             return k.worn(np.minimum(np.abs(t.h - 0.0150), np.abs(d - 0.002)), 0.34, 0.0030).dust(0.18).done()
-        W = lambda x: 0.6 * sew.nearest(q["x"], x, q["W"])[0] + 0.4 * sew.nearest(q["x"], m(np.array([0.0]), np.array([0.0])), q["W"])[0]
+        row = np.zeros(len(self.names))  # half and half, so that joints.py shares it out between shin, knee and thigh like the cloth below
+        row[[self.names.index("thigh_l"), self.names.index("calf_l")]] = 0.5
+        W = lambda x: np.repeat(row[None], len(x), 0)
         rise = lambda u, v: 0.007 * np.clip(1 - (u / 0.066) ** 2, 0, 1) * np.clip(1 - (v / 0.09) ** 2, 0, 1)
         o = mt.pad("knee cap", m, ring, [(0.0, -0.006), (-0.002, 0.0070), (0.0005, 0.0095), (0.0040, 0.0150), (0.0120, 0.0185)], paint, W=W, grid=0.030, rise=rise, scale=1.1)
         other = mt.mirrored(o)
