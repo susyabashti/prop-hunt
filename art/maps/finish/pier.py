@@ -1173,16 +1173,18 @@ def distance(f):
             wild = np.clip(np.maximum(beside(x), behind(z)), 0, 1)
             return town(z) + (y - town(z)) * wild * wild * (3 - 2 * wild)
         return shaped
-    P.hill(k, (0, -8, -86), 190, 62, 44, "far:hill", 3, under(lambda z: np.maximum((-28 - z) / 9 * 3.4, 0) - .7, lambda x: (np.abs(x) - 70) / 30, lambda z: (-60 - z) / 30))
+    P.hill(k, (0, -8, -86), 190, 62, 44, "far:hill", 3, under(lambda z: np.maximum((-28 - z) / 9 * 3.4, 0) - .7, lambda x: (np.abs(x) - 68) / 16, lambda z: (-60 - z) / 24))
     boats(f)
     # Over the water: a small town, and a lighthouse on the last rock, near the evening sun.
     for i in range(40):
         x = -46 + i * 3.4 + q.uniform(-1, 1)
         far_house(k, x, SEA + q.uniform(-.6, .6) + 1.2 * (i % 3), 132 + 6 * (i % 3) + q.uniform(-1, 1), q.uniform(4, 5.5), q.uniform(4.5, 7), 5, (-1,), foot=1.6)
-    for seed, (cx, cz, wide, deep, high, mat) in enumerate(((20, 196, 130, 60, 26, "far:hill"), (150, 190, 120, 80, 44, "far:hill"), (-190, 60, 80, 90, 30, "far:hill"), (210, 40, 90, 110, 46, "far:hill"), (60, 400, 300, 70, 62, "far:haze"),
+    beside, behind = lambda x: np.abs(x - 22) / 50 - 1.5, lambda z: (z - 149) / 50
+    shores = {0: under(lambda z: SEA + .3 + np.where(z > 128, .2, .6) * (z - 128), beside, behind),  # The first hill carries the town and begins under water, in front of it.
+              1: under(lambda z: SEA - 3 + 0 * z, beside, behind)}                                    # The second stays below the first there.
+    for seed, (cx, cz, wide, deep, high, mat) in enumerate(((20, 196, 130, 72, 26, "far:hill"), (150, 190, 120, 80, 44, "far:hill"), (-190, 60, 80, 90, 30, "far:hill"), (210, 40, 90, 110, 46, "far:hill"), (60, 400, 300, 70, 62, "far:haze"),
                                                             (-230, 380, 200, 70, 34, "far:haze"))):
-        shore = {0: lambda z: SEA + (z - 132) / 6 * 1.2 + .2, 1: lambda z: SEA - 2 + 0 * z}.get(seed)  # The first carries the town, the second stays below it.
-        P.hill(k, (cx, SEA - 2, cz), wide, deep, high, mat, seed + 5, shore and under(shore, lambda x: np.abs(x - 22) / 24 - 3.1, lambda z: (z - 149) / 26))
+        P.hill(k, (cx, SEA - 2, cz), wide, deep, high, mat, seed + 5, shores.get(seed))
     x, z = -84, 104
     for i in range(16):
         e = q.uniform(2.2, 5)
@@ -1203,7 +1205,10 @@ def far_house(k, x, y, z, w, h, d, ways=(1,), near=False, side=0, foot=0.0):
     On a slope the walls go down `foot` metres further, so that no house hangs over the ground below it.
     """
     k.block((w, h + foot, d), (x, y + (h - foot) / 2, z), ("plaster:cream", "plaster:ochre", "plaster:rose", "plaster:apricot", "plaster:blue")[k.r.integers(0, 5)], .05, skip="-y")
-    P.far_house_top(k, x, y, z, w, h, d)
+    north = -1 in ways                                               # These get their windows below, not the two that a roof brings along.
+    P.far_house_top(k, x, y, z, w, h, d, 0 if north else 2)
+    if north:
+        k.r.uniform(size=4)                                          # As many as those two would have used, so that the town stays the same.
     colour = ("teal", "blue", "olive", "red")[int(abs(x)) % 4]
     if near:
         for yaw, wide, deep in ((0, w, d), *(((90 * side) % 360, d, w),) * bool(side)):

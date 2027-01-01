@@ -910,7 +910,7 @@ def hill(k, at, wide, deep, high, mat, seed, shaped=None):
     k.grid(np.stack([x, shaped(x, y, z) if shaped else y, z], -1), mat, np.stack([u, v], -1) * 6, flip=True)
 
 
-def far_house_top(k, x, y, z, w, h, d):
+def far_house_top(k, x, y, z, w, h, d, windows=2):
     """The tiled roof, gables and windows of a small house far away, which looks north."""
     rise = w * .24
     for sx in (-1, 1):
@@ -919,6 +919,6 @@ def far_house_top(k, x, y, z, w, h, d):
     for sz in (-1, 1):
         c = [(x - w / 2, y + h, z + sz * d / 2), (x + w / 2, y + h, z + sz * d / 2), (x, y + h + rise, z + sz * d / 2)]
         k.face(c if sz > 0 else c[::-1], "plaster:cream")
-    for j in range(2):
+    for j in range(windows):
         wx = x + (j - .5) * w * .45
         k.quad((wx - .3, y + h * .55, z - d / 2 - .01), (wx - .3, y + h * .55 + .8, z - d / 2 - .01), (wx + .3, y + h * .55 + .8, z - d / 2 - .01), (wx + .3, y + h * .55, z - d / 2 - .01), "pane")
