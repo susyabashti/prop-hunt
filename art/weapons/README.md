@@ -1,7 +1,7 @@
 # Weapons, gloves and finishes
 
 Sources for section 3 of the [game spec](../../docs/spec/game-design-document.md): seven weapons at
-real size, gloved hands that hold them, every first-person animation, 21 finishes in six families,
+real size, gloved hands that hold them, every first-person animation, 33 finishes in six families,
 six glove skins, the Hunters' arms, and four wear tiers.
 
 **Status:** approved on 25 December 2026, on the
@@ -52,7 +52,8 @@ Making another weapon? Follow [Adding a weapon](../../docs/architecture/new-weap
   `pump`, `magazine`, `trigger`, `charge` and so on. `socket-*` nodes mark the grip, support hand,
   muzzle, ejection port and sight.
 - Every surface belongs to a zone: body, furniture, magazine, grip, steel, dark, accent, bright or
-  copper. A finish says which zones it covers, so any finish fits any weapon.
+  copper. A finish says which zones it covers, so it could be painted on any weapon. In the
+  game each skin is for one weapon only: see `content/rewards/skins.json`.
 - Hands have normal human proportions (19 cm).
 - Gloves and arms are separate files on bones of the same names, so any glove fits any Hunter. Until
   a player equips a pair, a Hunter wears their own: `work` for the Marshal, the Tinker and the

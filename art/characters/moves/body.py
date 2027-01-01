@@ -93,6 +93,7 @@ class Pose:
 
 class Body:
     def __init__(self, path):
+        self.palms = {}
         self.g, self.blob = gltf.read(path)
         nodes = self.g["nodes"]
         up = {c: i for i, n in enumerate(nodes) for c in n.get("children", [])}
@@ -223,6 +224,27 @@ class Body:
             for j in (1, 2, 3):
                 n = f"{f}_0{j}_{s}"
                 pose.D[n] = turn(knuckles, SIDES[s] * much * j * (0.7 + 0.12 * i)) @ pose.D[n]
+
+    def palm(self, s):
+        """Which way the palm looks, in the space of the model, and how high the wrist is when it lies flat on something, gloves included."""
+        if s not in self.palms:
+            n = unit(np.cross(self.offset("hand_" + s, "middle_01_" + s), self.P0["pinky_01_" + s] - self.P0["index_01_" + s]))
+            n = n if n @ [-SIDES[s], -0.3, 0] > 0 else -n
+            at = self.surface("hand_" + s, *(f"{f}_0{i}_{s}" for f in FINGERS for i in (1, 2)))
+            self.palms[s] = n, float(np.percentile(at @ n, 90))
+        return self.palms[s]
+
+    def straight(self, s):
+        """The fingers of a flat hand, seen from the hand."""
+        n, _ = self.palm(s)
+        out = {}
+        for f in (*FINGERS, "thumb"):
+            for i in (1, 2, 3):
+                name = f"{f}_0{i}_{s}"
+                d = self.P0[f"{f}_0{i + 1}_{s}"] - self.P0[name] if i < 3 else self.R0[name][:, 1]
+                level = unit(d) - n * (unit(d) @ n)
+                out[name] = carry(unit(d), n, level, n) if f != "thumb" else np.eye(3)
+        return out
 
     def bend(self, pose, upper, lower, end, target, towards):
         """Turn two bones so that `end` lands on target, with the joint between them pointing `towards`. Returns how far it had to stretch, 1 is straight."""

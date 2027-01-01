@@ -3,6 +3,7 @@ The feet stay where they are the whole time."""
 import numpy as np
 
 from arms import ease, look, trunk
+import clear
 from body import FINGERS, FRONT, LEFT, SIDES, UP, Pose, carry, turn, unit
 from gait import foot_at
 from where import hunter
@@ -73,7 +74,19 @@ def stand(body, arms=True, weight=0.0, breath=0.0, drop=0.0, chest=(0, 0, 0), he
             P.D["clavicle_" + s] = C @ turn(UP, x * 5 * shrug) @ turn(FRONT, x * (0.4 + 1.1 * breath + 7 * shrug))
             hang(body, P, s, C, wide=wide + 0.6 * breath - x * 1.2 * weight, forward=forward + 0.5 * breath + 5 * drift[1] * 10, elbow=17 + 1.2 * breath + 5 * shrug,
                  curl=(curl or {}).get(s, 0))
+        outside(body, P, "stand")
     return P
+
+
+def outside(body, P, name):
+    """Hanging arms lie on what is worn on the hips and not in it. How far out they have to hang for that is found once for each way to stand."""
+    if not hasattr(body, "hangs"):
+        body.hangs = {}
+    for s in "lr":
+        if (name, s) not in body.hangs:
+            body.hangs[name, s] = clear.outward(body, [P], s)
+        if body.hangs[name, s]:
+            clear.hanging(body, P, s, body.hangs[name, s])
 
 
 def stance(body, arms=False, t=0.0, drop=0.0, chest=(0, 0, 0), head=(0, 0, 0), wide=16, forward=3.0):
@@ -89,6 +102,7 @@ def stance(body, arms=False, t=0.0, drop=0.0, chest=(0, 0, 0), head=(0, 0, 0), w
         for s, x in SIDES.items():
             P.D["clavicle_" + s] = C @ turn(FRONT, x * 0.4)
             hang(body, P, s, C, wide=wide, forward=forward, elbow=24)
+        outside(body, P, "ready")
     return P
 
 

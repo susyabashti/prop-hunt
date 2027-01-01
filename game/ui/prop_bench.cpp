@@ -63,10 +63,10 @@ void Interface::gift_picture(const PropGift& gift, Rect r) {
     }
 }
 
-void Interface::try_out() {
-    trial_ = {.what = {prop_part_, profile.prop[prop_part_]}, .age = 0, .times = trial_.times + 1};
-    const int which = trial_.what.which;
-    ui_.cue(prop_part_ == PropPart::kSmoke ? Cue::kDisguise : prop_part_ == PropPart::kBurst ? Cue::kDecoy : which < kLaughHop ? Cue(int(Cue::kWhistle) + which) : Cue::kPress);
+void Interface::try_out(const PropGift& gift) {
+    trial_ = {.what = gift, .age = 0, .times = trial_.times + 1};
+    const int which = gift.which;
+    ui_.cue(gift.part == PropPart::kSmoke ? Cue::kDisguise : gift.part == PropPart::kBurst ? Cue::kDecoy : which < kLaughHop ? Cue(int(Cue::kWhistle) + which) : Cue::kPress);
 }
 
 // The barrel, and what is happening to it.
@@ -141,7 +141,7 @@ void Interface::prop_bench() {
     ui_.focus_ring(r, 40, press.focus);
     ui_.name(barrel, "Try it", when(part)), ui_.kind(barrel, "button");
     trial_.age += ui_.seconds();
-    loadout_name(prop_parts(part)[size_t(chosen)].name, when(part));
+    loadout_name(prop_parts(part)[size_t(chosen)].name, when(part), NameColour::kPlain);
 
     static const std::vector<std::string_view> parts = {"Smoke", "Burst", "Laugh"};
     constexpr float kLeft = 1046;
@@ -168,9 +168,9 @@ void Interface::prop_bench() {
             profile.prop[part] = uint8_t(owned[size_t(clicked)]);
             ask(Request::What::kLoadoutChanged);
         }
-        try_out();
+        try_out({part, profile.prop[part]});
     } else if (press.clicked) {
-        try_out();
+        try_out({part, profile.prop[part]});
     }
 }
 

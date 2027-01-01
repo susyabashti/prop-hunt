@@ -154,6 +154,18 @@ python art/characters/moves/build.py build/characters/marshal.glb content/weapon
 python art/characters/moves/build.py build/characters/marshal.glb content/weapons marshal-show.glb show   # for menus
 ```
 
+Body and clothes are solid for arms, hands and weapon. `Worn` in `moves/clear.py` fills everything worn on hips, belly
+and chest to one shape, and `spread` in `moves/arms.py` changes each hold as little as it takes to stay outside of it: the
+elbows swing out, the weapon moves a little from the body, and in a sprint the left hand finds its own place round the
+handguard. So a vest full of pouches needs no numbers of its own. Free arms hang as far out as the clothes need. A shot
+moves the weapon and not the elbow, and a blow has one way for the elbow through all of it (`elbow_path`). On the ground
+in a slide the palm lies flat beside the hip, because a shoulder turns only about 50 degrees behind the chest. Check it
+with every clip of a Hunter, which takes a few minutes:
+
+```sh
+python art/characters/tools/solid.py build/characters/marshal.glb content/characters/marshal-moves.glb
+```
+
 | File | Holds |
 | :--- | :--- |
 | `<id>.glb` | The Hunter, with one clip: `idle`, how they stand when nothing happens. `build.py` adds it with `moves/idle.py` |

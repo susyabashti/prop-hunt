@@ -5,7 +5,7 @@ import os
 from types import SimpleNamespace
 
 import numpy as np
-from scipy.ndimage import gaussian_filter1d, map_coordinates
+from scipy.ndimage import binary_fill_holes, distance_transform_edt, gaussian_filter1d, map_coordinates
 from scipy.optimize import least_squares
 
 import clasp
@@ -80,49 +80,20 @@ class Skin:
             return "away"
         return next((f"{n}_{bone[-1]}" for n, names in ARMS.items() if bone.startswith(names)), "trunk")
 
-    def points(self, D, at):
-        """All points by the part they belong to, from the turns and places of the bones."""
+    def points(self, D, at, parts=()):
+        """All points by the part they belong to, from the turns and places of the bones. parts: only of these, and every third of them."""
+        if parts:
+            R, o, found = np.stack([D[n] for n in self.names]), np.stack([at[n] for n in self.names]), {}
+            o = o - np.einsum("nij,nj->ni", R, self.rest)
+            for n in parts:
+                i = np.nonzero(self.of == n)[0][::3]
+                found[n] = np.einsum("nk,nkij,nj->ni", self.w[i], R[self.j[i]], self.v[i]) + np.einsum("nk,nki->ni", self.w[i], o[self.j[i]])
+            return found
         R, o, out = np.stack([D[n] for n in self.names]), np.stack([at[n] for n in self.names]), np.zeros_like(self.v)
         for k in range(self.j.shape[1]):
             j = self.j[:, k]
             out += self.w[:, k, None] * (np.einsum("nij,nj->ni", R[j], self.v - self.rest[j]) + o[j])
         return {n: out[self.of == n] for n in np.unique(self.of)}
-
-
-class Trunk:
-    """How far hips, belly and chest reach round the spine with all that is worn on them: the outermost point for every 2 cm of height and 10 degrees."""
-    HIGH, WIDE = 0.02, 36
-
-    def __init__(self, points, at):
-        """points: skin and clothes of the trunk. at: places of the bones. Beside the armpits sleeve and body are one, so nothing counts there."""
-        self.at, self.up = at["pelvis"], unit(at["neck_01"] - at["pelvis"])
-        self.ahead = unit(FRONT - self.up * (self.up @ FRONT))
-        self.side = cross(self.up, self.ahead)
-        across = at["upperarm_l"] - at["upperarm_r"]
-        wide = np.linalg.norm(across)
-        points = points[((points - at["upperarm_r"]) @ self.up < -0.12) | (abs((points - (at["upperarm_l"] + at["upperarm_r"]) / 2) @ across) < 0.33 * wide * wide)]
-        h, a, r = self.seen(points)
-        self.low = np.floor(h.min() / self.HIGH)
-        row = np.round(h / self.HIGH - self.low).astype(int)
-        far = np.zeros((row.max() + 1, self.WIDE))
-        np.maximum.at(far, (row, np.round(a).astype(int) % self.WIDE), r)
-        # Wide clothes have few points: gaps get what is round them.
-        there = [gaussian_filter1d(gaussian_filter1d(q, 1.5, axis=1, mode="wrap"), 1.0, axis=0, mode="constant") for q in (far, (far > 0).astype(float))]
-        low = (np.arange(len(far)) + self.low) * self.HIGH < (at["upperarm_r"] - self.at) @ self.up - 0.12
-        far = np.where((far == 0) & low[:, None], there[0] / np.maximum(there[1], 1e-6), far)
-        self.far = np.pad(gaussian_filter1d(far, 0.5, axis=1, mode="wrap"), ((0, 0), (1, 1)), mode="wrap")
-
-    def seen(self, p):
-        """Height, direction in steps of the outline, and distance from the spine."""
-        q = p - self.at
-        x, y = q @ self.ahead, q @ self.side
-        return q @ self.up, np.arctan2(y, x) / (2 * np.pi) * self.WIDE % self.WIDE, np.hypot(x, y)
-
-    def deep(self, p):
-        """How far points are under the outermost clothes, in metres, below 0 outside."""
-        h, a, r = self.seen(p)
-        row = h / self.HIGH - self.low
-        return np.where((row > -1) & (row < len(self.far)), map_coordinates(self.far, (row, a + 1), order=1, mode="nearest") - r, -1.0)
 
 
 def stands(P, solids, gear, i):
@@ -178,10 +149,10 @@ def room(body, solids, poses, gear, grip, calm, fetched=False, free=None):
         D, at = body.solve(P)
         q = Skin.on(body).points(D, at)
         if fetched:  # The hand that holds it goes with it, and must not end up in the body either.
-            held.append((Trunk(q["trunk"], at), q["hand_l"][::4], np.zeros((0, 3)), np.zeros((0, 3))))
+            held.append((Worn.on(body).now(D, at), q["hand_l"][::4], np.zeros((0, 3)), np.zeros((0, 3))))
         else:
             up = q["upper_r"][::4]
-            held.append((Trunk(q["trunk"], at), np.concatenate([q["hand_r"][::4], q["hand_l"][::4] if free[i] < 0.5 else np.zeros((0, 3))]),
+            held.append((Worn.on(body).now(D, at), np.concatenate([q["hand_r"][::4], q["hand_l"][::4] if free[i] < 0.5 else np.zeros((0, 3))]),
                          up[np.linalg.norm(up - at["upperarm_r"], axis=1) > ARMPIT], q["lower_r"][::4]))
         q = [q["trunk"], *(np.zeros((0, 3)) if fetched else q[n] for n in ("upper_r", "lower_r"))]
         found = []
@@ -253,7 +224,7 @@ def beside(body, solids, poses, gear, free, calm):
         D, at = body.solve(P)
         q = Skin.on(body).points(D, at)
         up = q["upper_l"][::3]
-        near.append((q["hand_l"][::3], q["lower_l"][::3], up[np.linalg.norm(up - at["upperarm_l"], axis=1) > ARMPIT], Trunk(q["trunk"], at)))
+        near.append((q["hand_l"][::3], q["lower_l"][::3], up[np.linalg.norm(up - at["upperarm_l"], axis=1) > ARMPIT], Worn.on(body).now(D, at)))
     *limbs, trunk = near.pop()
     give = [max(BESIDE, 0.001 + trunk.deep(q).max(initial=0)) for q in limbs]
     x = np.zeros((len(poses), 4))
@@ -300,7 +271,7 @@ def elbows(body, solids, poses, gear, s="r", chest=False, still=None):
         q = Skin.on(body).points(D, at)
         if chest:
             up = q[f"upper_{s}"][::4]
-            limb, trunk = np.concatenate([up[np.linalg.norm(up - top, axis=1) > ARMPIT], q[f"lower_{s}"][::4]]), Trunk(q["trunk"], at)
+            limb, trunk = np.concatenate([up[np.linalg.norm(up - top, axis=1) > ARMPIT], q[f"lower_{s}"][::4]]), Worn.on(body).now(D, at)
             joint, reach = at["lowerarm_" + s] - top, np.linalg.norm(at["lowerarm_" + s] - top)
         q = np.concatenate([q[f"upper_{s}"], q[f"lower_{s}"]])
         q = q[np.linalg.norm(q - hand, axis=1) > 0.05]  # That close to the hand it is the hand that decides.
@@ -342,7 +313,7 @@ def elbow_way(body, solids, poses, gear):
         points = Skin.on(body).points(D, at)
         q = np.concatenate([points["upper_l"], points["lower_l"]])
         touch = q[np.linalg.norm(q - hand, axis=1) > 0.05][::2]  # That close to the hand it is the hand that decides.
-        low, trunk = np.concatenate([points["lower_l"][::3], points["upper_l"][np.linalg.norm(points["upper_l"] - top, axis=1) > ARMPIT][::3]]), Trunk(points["trunk"], at)
+        low, trunk = np.concatenate([points["lower_l"][::3], points["upper_l"][np.linalg.norm(points["upper_l"] - top, axis=1) > ARMPIT][::3]]), Worn.on(body).now(D, at)
         weapon, reach = stands(P, solids, gear, i), np.linalg.norm(joint - top)
         behind = 0.08 + (0.16 * P.fetch if P.hurry else 0)  # Bent forward, the belt is so near that the elbow has to go back.
         for k, a in enumerate(ways):
@@ -488,3 +459,200 @@ class Way:
                 else:
                     x[i] = self.out(i, last, last * (0.7 if turn == 0 else 1), STEADY)
         return x
+
+
+class Worn:
+    """Hips, belly and chest with all that is worn on them, as one solid without a hollow. They hardly bend, so it is made once, standing straight, and each
+    half of it goes with its own bone."""
+    FINE, TOP, LOW = 0.006, "spine_03", "spine_01"
+    CLOSED = 0.045, 0.090  # Gaps narrower than twice this are closed: between two pouches, and, where nothing else shuts it, where the sleeves begin.
+
+    def __init__(self, body):
+        g, blob = body.g, body.blob
+        names = [g["nodes"][j]["name"] for j in g["skins"][0]["joints"]]
+        names = np.array(["leg" if n.startswith("thigh") else Skin.part(n) for n in names])
+        spots = []
+        for p in (p for m in g["meshes"] for p in m["primitives"]):
+            v, j, w = (gltf.numbers(g, blob, p["attributes"][k]) for k in ("POSITION", "JOINTS_0", "WEIGHTS_0"))
+            f = gltf.numbers(g, blob, p["indices"]).reshape(-1, 3).astype(int)
+            on = names[j[np.arange(len(j)), w.argmax(1)].astype(int)] == "trunk"
+            t = v.astype(float)[f[on[f].all(1)]]
+            # Points all over each face, close enough together that none of the cells it goes through is missed.
+            many = np.ceil(np.linalg.norm(t - np.roll(t, 1, axis=1), axis=2).max(1) / (0.7 * self.FINE)).astype(int)
+            for n in np.unique(many):
+                a, b = np.meshgrid(np.arange(n + 1), np.arange(n + 1))
+                a, b = a[a + b <= n] / max(n, 1), b[a + b <= n] / max(n, 1)
+                spots.append(np.einsum("kc,tcx->tkx", np.stack([1 - a - b, a, b], 1), t[many == n]).reshape(-1, 3))
+        spots = np.concatenate(spots)
+        rs = [int(round(c / self.FINE)) for c in self.CLOSED]
+        r = rs[-1]
+        at = spots.min(0) - (r + 4) * self.FINE
+        cell = np.round((spots - at) / self.FINE).astype(int)
+        full = np.zeros(cell.max(0) + r + 5, bool)
+        full[tuple(cell.T)] = True
+        for k in range(full.shape[1]):  # Slice by slice, from the hips up.
+            far, was = distance_transform_edt(~full[:, k]), full[:, k].sum()
+            for r in rs if was else ():
+                shut = binary_fill_holes(distance_transform_edt(binary_fill_holes(far <= r)) > r)
+                if shut.sum() > 3 * was or r == rs[-1]:
+                    full[:, k] |= shut
+                    break
+        self.solid = SimpleNamespace(at=at, fine=self.FINE, d=((distance_transform_edt(~full) - distance_transform_edt(full)) * self.FINE).astype(np.float32))
+        self.rest = {n: body.P0[n] for n in (self.TOP, self.LOW)}
+        self.middle = 0.5 * (body.P0[self.TOP][1] + body.P0[self.LOW][1])
+
+    @classmethod
+    def on(cls, body):
+        if not hasattr(body, "worn"):
+            body.worn = cls(body)
+        return body.worn
+
+    def now(self, D, at):
+        """The same for one pose: its deep() only takes the points."""
+        return SimpleNamespace(at=at["pelvis"], deep=lambda p: self.deep(p, D, at))
+
+    def deep(self, p, D, at):
+        """How deep points are in it, in metres, below 0 outside."""
+        top, low = ((p - at[n]) @ D[n] + self.rest[n] for n in (self.TOP, self.LOW))
+        k = np.clip((top[:, 1] - self.middle) / 0.10 + 0.5, 0, 1)[:, None]
+        return deep(self.solid, top * k + low * (1 - k))
+
+
+WAYS = np.arange(-100, 101, 10)  # How far an elbow may swing round the line from shoulder to hand, in degrees.
+
+
+def turned_arm(P, s, T):
+    """The same pose with one arm, but not its hand, turned by T."""
+    return SimpleNamespace(at=P.at, D={**P.D, **{n + s: T @ P.D[n + s] for n in ("upperarm_", "lowerarm_")}})
+
+
+def arm_prices(body, solids, poses, s):
+    """What each of WAYS would cost for one arm in each pose, so that the arm lies on what is worn on the body and not in it, out of the weapon, and turned no
+    further than a real one. The hand stays where it is. Also returns how deep arm and hand would be in the clothes, in metres."""
+    price, left, worn, skin = np.zeros((len(poses), len(WAYS))), np.zeros((len(poses), len(WAYS))), Worn.on(body), Skin.on(body)
+    far = lambda d: np.partition(np.maximum(d, 0), -max(len(d) // 100, 1))[-max(len(d) // 100, 1)]  # A seam or a strap does not count.
+    for i, P in enumerate(poses):
+        D, at = body.solve(P)
+        top, hand, joint = (at[n + s] for n in ("upperarm_", "hand_", "lowerarm_"))
+        palm = far(worn.deep(skin.points(D, at, ("hand_" + s,))["hand_" + s], D, at))
+        gun, line, reach = stands(P, solids, {}, 0) if solids else [], unit(hand - top), np.linalg.norm(joint - top)
+        for k, a in enumerate(WAYS):
+            T = turn(line, a)
+            Q = turned_arm(P, s, T)
+            E, there = body.solve(Q)
+            arm = np.concatenate(list(skin.points(E, there, ("upper_" + s, "lower_" + s)).values()))
+            into = far(worn.deep(arm[np.linalg.norm(arm - top, axis=1) > ARMPIT], D, at))
+            arm = arm[np.linalg.norm(arm - hand, axis=1) > 0.05]
+            metal = max((deep(d, (arm - o) @ R).max() for R, o, d in gun), default=0)
+            J, t, fold = T @ (joint - top), body.twisted(Q, s), body.folded(Q.D["lowerarm_" + s], Q.D["hand_" + s], s)
+            price[i, k] = (max(into - CLOTH, 0) / 0.010) ** 2 + (max(palm - CLOTH, 0) / 0.006) ** 2 + (max(metal - 0.003, 0) / 0.003) ** 2 + (a / 45) ** 2
+            price[i, k] += (max(-t - 82, t - 68, 0) / 9) ** 2 + (max(fold - FOLD, 0) / 9) ** 2 + (max(J[1] - max((joint - top)[1], -0.25 * reach), 0) / 0.05) ** 2
+            left[i, k] = max(into, palm)
+    return price, left
+
+
+def elbow_path(body, poses, s):
+    """Where one elbow goes in a blow, in each pose, in the game's space. At the ends it stays where it is. In between it goes the way on which upper arm and
+    forearm turn the least from one pose to the next, outside what is worn on the body, below the shoulder and no further round than a real forearm."""
+    ways, worn = np.arange(-180, 180, 10), Worn.on(body)
+    price, at_, turns = np.zeros((len(poses), len(ways))), np.zeros((len(poses), len(ways), 3)), np.zeros((len(poses), len(ways), 2, 3, 3))
+    for i, P in enumerate(poses):
+        D, at = body.solve(P)
+        top, hand, joint = (at[n + s] for n in ("upperarm_", "hand_", "lowerarm_"))
+        line, reach = unit(hand - top), np.linalg.norm(joint - top)
+        out = (LEFT if s == "l" else -LEFT) @ D["spine_03"].T
+        for k, a in enumerate(ways):
+            T = turn(line, a)
+            J = T @ (joint - top)
+            at_[i, k], turns[i, k] = top + J, (T @ P.D["upperarm_" + s], T @ P.D["lowerarm_" + s])
+            Q = turned_arm(P, s, T)
+            t, fold = body.twisted(Q, s), body.folded(Q.D["lowerarm_" + s], Q.D["hand_" + s], s)
+            arm = np.concatenate(list(Skin.on(body).points(*body.solve(Q), ("upper_" + s, "lower_" + s)).values()))
+            price[i, k] = (max(worn.deep(arm[np.linalg.norm(arm - top, axis=1) > ARMPIT], D, at).max() - 0.012, 0) / 0.015) ** 2 + (max(-t - 82, t - 68, 0) / 12) ** 2 + (max(fold - FOLD, 0) / 12) ** 2
+            price[i, k] += (max(J[1] + 0.1 * reach, 0) / 0.06) ** 2 + (max(-(J @ out) - 0.3 * reach, 0) / 0.06) ** 2
+            if i in (0, len(poses) - 1):
+                price[i, k] = (a / 2) ** 2
+    total, back = price[0], []
+    for i in range(1, len(poses)):
+        angle = np.degrees(np.arccos(np.clip((np.einsum("kbxy,lbxy->bkl", turns[i - 1], turns[i]) - 1) / 2, -1, 1)))
+        all_ = total[:, None] + ((angle / 12) ** 2).sum(0)
+        back.append(all_.argmin(0))
+        total = all_.min(0) + price[i]
+    k = [int(total.argmin())]
+    for b in back[::-1]:
+        k.append(int(b[k[-1]]))
+    out = at_[np.arange(len(poses)), k[::-1]]
+    soft = gaussian_filter1d(out, 1.0, axis=0, mode="nearest")
+    soft[0], soft[-1] = out[0], out[-1]
+    return soft
+
+
+def hanging(body, P, s, a):
+    """Turn a loose arm with its hand so many degrees out from the chest."""
+    T = turn(body.turned(P, "spine_03") @ FRONT, a if s == "l" else -a)
+    P.D.update({n: T @ d for n, d in P.D.items() if n.endswith("_" + s) and n.startswith(("upperarm", "lowerarm", "hand", *clasp.ALL))})
+    return P
+
+
+def outward(body, poses, s):
+    """How far a loose arm has to hang away from what is worn on the body, in degrees, the same all through a movement."""
+    worn, skin, ways = Worn.on(body), Skin.on(body), np.arange(0, 28, 3)
+    price = np.zeros(len(ways))
+    for P in poses[::max(len(poses) // 8, 1)]:
+        D, at = body.solve(P)
+        for k, a in enumerate(ways):
+            Q = hanging(body, SimpleNamespace(at=P.at, D=dict(P.D)), s, a)
+            arm = np.concatenate(list(skin.points(*body.solve(Q), [n + s for n in ("upper_", "lower_", "hand_")]).values()))
+            into = np.sort(worn.deep(arm[np.linalg.norm(arm - at["upperarm_" + s], axis=1) > ARMPIT], D, at))[-5]
+            price[k] = max(price[k], (max(into - BESIDE, 0) / 0.006) ** 2 + (a / 15) ** 2)
+    return float(ways[price.argmin()])
+
+
+def apart(body, poses, sides="lr"):
+    """Arms that swing freely hang further out on whoever is wide."""
+    for s in sides:
+        a = outward(body, poses, s)
+        for P in poses if a else ():
+            hanging(body, P, s, a)
+    return poses
+
+
+def most(d, share=0.02):
+    """How deep the deepest points are, as the mean of a small share of them, so that it changes smoothly."""
+    k = max(int(len(d) * share), 4)
+    return np.sqrt(np.mean(np.partition(np.maximum(d, 0), -k)[-k:] ** 2))
+
+
+def strains(body, P, solids, shape, out):
+    """What is wrong with a pose that has a weapon in both hands, each about 1 when it starts to show: arms, hand and weapon inside what is worn on the body, arms in
+    the weapon, joints turned too far, elbows on the wrong side. shape: points of a long weapon. out: how far an elbow points away from the body at least."""
+    D, at = body.solve(P)
+    worn, v = Worn.on(body), []
+    q = Skin.on(body).points(D, at, [n + s for n in ("upper_", "lower_", "hand_") for s in "lr"])
+    if shape is not None:
+        v.append(most(worn.deep(shape @ P.D["weapon"].T + P.weapon, D, at) - 0.004, 0.01) / 0.003)
+    gun = stands(P, solids, {}, 0)
+    for s in "lr":
+        top, joint, hand = (at[n + s] for n in ("upperarm_", "lowerarm_", "hand_"))
+        arm = np.concatenate([q["upper_" + s], q["lower_" + s]])
+        v.append(most(worn.deep(arm[np.linalg.norm(arm - top, axis=1) > ARMPIT], D, at) - 0.004) / 0.003)
+        v.append(most(worn.deep(q["hand_" + s], D, at) - 0.002) / 0.002)
+        arm = arm[np.linalg.norm(arm - hand, axis=1) > 0.05]
+        v.append(max((most(deep(d, (arm - o) @ R) - 0.002, 0.01) for R, o, d in gun), default=0) / 0.003)
+        t, fold = body.twisted(P, s), body.folded(P.D["lowerarm_" + s], P.D["hand_" + s], s)
+        v += [max(-t - 78, t - 66, 0) / 5, max(fold - 52, 0) / 5]
+        J = D["spine_03"].T @ unit(joint - top)
+        v += [max(out - (J[0] if s == "l" else -J[0]), 0) / 0.08, max(np.linalg.norm(hand - top) / (np.linalg.norm(joint - top) + np.linalg.norm(hand - joint)) - 0.94, 0) / 0.01]
+    return np.array(v)
+
+
+def into(body, poses):
+    """The most that left arm, left hand, right arm and right hand are inside what is worn on the body, in millimetres."""
+    out = []
+    for P in poses:
+        D, at = body.solve(P)
+        q = Skin.on(body).points(D, at)
+        for s in "lr":
+            arm = np.concatenate([q["upper_" + s], q["lower_" + s]])
+            out += [Worn.on(body).deep(p, D, at).max() for p in (arm[np.linalg.norm(arm - at["upperarm_" + s], axis=1) > ARMPIT], q["hand_" + s])]
+    return np.round(1000 * np.maximum(np.reshape(out, (-1, 4)).max(0), 0)).astype(int).tolist()
