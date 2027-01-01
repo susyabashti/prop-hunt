@@ -208,6 +208,11 @@ def pieces():
     below = (arm > 0.35) & (x[:, 0] < 0) & (cKDTree(poncho["x"][-int((poncho["q"] == 0).sum()):]).query(x)[0] > 0.022)  # the sleeve under the poncho is thinner, so that it stays there
     below = spread(below[:, None].astype(float), F, len(x), 14)[:, 0]
     x = x - c.normals(x, F) * (0.021 * below)[:, None]
+    px, pN = poncho["x"], c.normals(poncho["x"], poncho["F"])
+    _, i = cKDTree(px).query(x)
+    out_ = ((x - px[i]) * pN[i]).sum(1) + 0.009  # and nothing of it comes through
+    in_ = (arm > 0.35) & (x[:, 0] < 0) & (cKDTree(px[-int((poncho["q"] == 0).sum()):]).query(x)[0] > 0.014) & (out_ < 0.05)
+    x = x - pN[i] * (np.maximum(out_, 0) * in_)[:, None]
     G = sew.largest_parts(F[~sew.hidden(F, hide)], len(x), 400)
     sW = tailor.without_legs(shirt["W"], names, shirt["rest"][:, 2], hips[2])
     sW = shirt["W"] + (held(x, sW, 0.10, 0.02) - shirt["W"]) * step(0.45, 0.15, arm)[:, None]
