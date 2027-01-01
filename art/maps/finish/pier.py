@@ -1164,17 +1164,26 @@ def distance(f):
         x = -64 + q.uniform(0, 5)
         while x < 64:
             w = q.uniform(5, 8)
-            far_house(k, x + w / 2, row * 3.4 - 1, -28 - row * 9 + q.uniform(-1.5, 1.5), w, q.uniform(6.4, 9), 6.5)
+            far_house(k, x + w / 2, row * 3.4 - 1, -28 - row * 9 + q.uniform(-1.5, 1.5), w, q.uniform(6.4, 9), 6.5, foot=2.5)
             x += w + q.uniform(.3, 3.4)
-    P.hill(k, (0, -8, -86), 190, 62, 44, "far:hill", 3)
+
+    def under(town, x0, x1, back, steep=1.0):
+        """Heights for a hill with houses on it: `town(z)` from x0 to x1 and as far from us as `back`. Away from there it goes back to its own shape, no steeper than `steep`."""
+        def shaped(x, y, z):
+            away = np.hypot(np.maximum(np.maximum(x0 - x, x - x1), 0), np.maximum((z - back) * np.sign(back), 0))
+            return np.clip(y, town(z) - away * steep, town(z) + away * steep)
+        return shaped
+    P.hill(k, (0, -8, -86), 190, 62, 44, "far:hill", 3, under(lambda z: np.maximum((-28 - z) / 9 * 3.4, 0) - .7, -68, 68, -60, 1.3))
     boats(f)
     # Over the water: a small town, and a lighthouse on the last rock, near the evening sun.
     for i in range(40):
         x = -46 + i * 3.4 + q.uniform(-1, 1)
-        far_house(k, x, SEA + q.uniform(-.6, .6) + 1.2 * (i % 3), 132 + 6 * (i % 3) + q.uniform(-1, 1), q.uniform(4, 5.5), q.uniform(4.5, 7), 5, (-1,))
-    for seed, (cx, cz, wide, deep, high, mat) in enumerate(((20, 196, 130, 60, 26, "far:hill"), (150, 190, 120, 80, 44, "far:hill"), (-190, 60, 80, 90, 30, "far:hill"), (210, 40, 90, 110, 46, "far:hill"), (60, 400, 300, 70, 62, "far:haze"),
+        far_house(k, x, SEA + q.uniform(-.6, .6) + 1.2 * (i % 3), 132 + 6 * (i % 3) + q.uniform(-1, 1), q.uniform(4, 5.5), q.uniform(4.5, 7), 5, (-1,), foot=1.6)
+    shores = {0: under(lambda z: SEA + .3 + np.where(z > 128, .2, .6) * (z - 128), -52, 94, 149, .5),  # The first hill carries the town and begins under water, in front of it.
+              1: under(lambda z: SEA - 3 + 0 * z, -52, 94, 149, .7)}                                      # The second stays below the first there.
+    for seed, (cx, cz, wide, deep, high, mat) in enumerate(((20, 196, 130, 72, 26, "far:hill"), (150, 190, 120, 80, 44, "far:hill"), (-190, 60, 80, 90, 30, "far:hill"), (210, 40, 90, 110, 46, "far:hill"), (60, 400, 300, 70, 62, "far:haze"),
                                                             (-230, 380, 200, 70, 34, "far:haze"))):
-        P.hill(k, (cx, SEA - 2, cz), wide, deep, high, mat, seed + 5)
+        P.hill(k, (cx, SEA - 2, cz), wide, deep, high, mat, seed + 5, shores.get(seed))
     x, z = -84, 104
     for i in range(16):
         e = q.uniform(2.2, 5)
@@ -1188,13 +1197,17 @@ def distance(f):
         k.lathe([(1.5, 17.6), (1.4, 17.8), (.7, 18.8), (0, 19.4)], "red", sides=16)
 
 
-def far_house(k, x, y, z, w, h, d, ways=(1,), near=False, side=0):
+def far_house(k, x, y, z, w, h, d, ways=(1,), near=False, side=0, foot=0.0):
     """A house of the town, with windows towards the bay. `ways` are the sides along Z that have them.
 
     A `near` one has shutters with some depth, stones along its foot and a cornice, and perhaps windows on a `side` along X as well.
+    On a slope the walls go down `foot` metres further, so that no house hangs over the ground below it.
     """
-    k.block((w, h, d), (x, y + h / 2, z), ("plaster:cream", "plaster:ochre", "plaster:rose", "plaster:apricot", "plaster:blue")[k.r.integers(0, 5)], .05, skip="-y")
-    P.far_house_top(k, x, y, z, w, h, d)
+    k.block((w, h + foot, d), (x, y + (h - foot) / 2, z), ("plaster:cream", "plaster:ochre", "plaster:rose", "plaster:apricot", "plaster:blue")[k.r.integers(0, 5)], .05, skip="-y")
+    north = -1 in ways                                               # These get their windows below, not the two that a roof brings along.
+    P.far_house_top(k, x, y, z, w, h, d, 0 if north else 2)
+    if north:
+        k.r.uniform(size=4)                                          # As many as those two would have used, so that the town stays the same.
     colour = ("teal", "blue", "olive", "red")[int(abs(x)) % 4]
     if near:
         for yaw, wide, deep in ((0, w, d), *(((90 * side) % 360, d, w),) * bool(side)):
