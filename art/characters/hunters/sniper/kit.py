@@ -13,7 +13,9 @@ import sew
 import shapes
 import stuff as st
 from carrier import UP, star
-from ink import Ink, slab
+from hunters.sniper import threads as th
+from hunters.sniper.threads import Ink
+from ink import slab
 from skinpaint import step
 
 
@@ -87,7 +89,7 @@ class Rig(carrier.Rig):
             k.cut(np.where(t.h > 0.012, t.v - 0.141, 9), 0.0012, 0.0008, 0.35).sew(np.where(t.h > 0.012, np.abs(t.v - 0.141), 9), t.u, 0.0026)
             for v, w in ((0.113, 0.148), (0.078, 0.176)):
                 d = slab(t.u, t.v, w, 0.0250, 0.003, (0, v))
-                k.patch(d, 0.0024, "nylon", pal["velcro"], along=t.u, sewn=0.0022).up(0.00035 * st.n_(t.P, 560, 863, 2) * (d < 0))
+                k.patch(d, 0.0022, "velcro", pal["velcro"], along=t.u, sewn=0.0020)
                 for x in np.arange(-w / 2 + 0.030, w / 2 - 0.02, 0.0381):
                     k.cut(np.where(np.abs(t.v - v) < 0.0115, t.u - x, 9), 0.0012, 0.0010, 0.30)
             k.rows(t.u, t.v, (0.038, -0.010, -0.060, -0.110), -0.122, 0.122)
@@ -347,7 +349,7 @@ class Rig(carrier.Rig):
         def paint(t):
             k = Ink(t, pal)
             out = t.h > D * 0.92
-            k.zip(np.where(t.v > -0.15, np.abs(t.h - 0.034), 9), st.run(t.P), 0.0056)
+            k.zip(np.where(t.v > -0.15, t.h - 0.034, 9), np.where(np.abs(t.u) > 0.100, t.v, t.u), 0.0062)
             u = np.where(out, t.u, 9)
             k.rows(u, t.v, (0.132,), -0.088, 0.088).rows(u, t.v, rows, -0.096, 0.096)
             k.patch(np.where(out, slab(t.u, t.v, 0.038, 0.0235, 0.002, (0, 0.132)), 9), 0.0026, "velcro", "#75715c", sewn=0.0020)
@@ -357,6 +359,10 @@ class Rig(carrier.Rig):
             return k.worn(np.abs(t.h - D), 0.26, 0.005).dust(0.10).done()
         puff = lambda u, v: 0.006 * np.clip(1 - (u / 0.128) ** 2, 0, 1) * np.clip(1 - (v / 0.19) ** 2, 0, 1)
         self.pad("pack", m, ring, [(0.004, 0.010), (0.0, 0.016), (-0.002, 0.036), (0.002, D - 0.005), (0.0095, D + 0.001), (0.019, D + 0.003)], paint, walls=3, grid=0.049, rise=puff, fine=0.006, scale=1.05)
+
+        for i, v in enumerate((0.062, 0.040)):  # two sliders on his right side, with pullers of cord
+            f = mt.Flat(m(np.array(-0.1290), np.array(v), np.array(0.034)), -m.x, m.y)
+            self.add(*th.slider(f"pack zip {i}", f, self.by_height, pal, 1.15, long=0.0300, cord="#7d6f52"))
 
         def tube(name, P, r, k, paint, parts=1):
             v, f = shapes.tube(P, r, k)

@@ -3,6 +3,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 import assemble as a
+import carrier
 import cloth as c
 import field
 import mounts as mt
@@ -15,7 +16,9 @@ import where
 from hunters.sniper import clothes as sc
 from hunters.sniper import headgear
 from hunters.sniper.kit import Rig, soft
-from ink import Ink, slab
+from hunters.sniper import threads as th
+from hunters.sniper.threads import Ink
+from ink import slab
 from skinpaint import step
 
 # coyote brown gear over sand-coloured cloth, a grey-green pullover, black only where there is rubber, plastic or glass
@@ -57,9 +60,9 @@ def camo(u, v, seed=0):
 
 def cloth(t, u, v, seed=0):
     """Cotton and nylon twill with the pattern printed on it, pale where it folds."""
-    k = Ink(t, PAL, "twill")
+    k = Ink(t, {**PAL, "thread": "#8f7d5b"}, "twill")
     k.C = k.C / st.base(t, PAL["cloth"]) * camo(u, v, seed)
-    return k.up(0.00005 * np.sin((u + v) * 2 * np.pi / 0.0021))
+    return k.crumple(0.8)
 
 
 def pieces():
@@ -87,7 +90,7 @@ def pieces():
 
     # ---- the pullover, and its collar, which lies on the straps
     whole, line = shirt["x"], tailor.front_edge(shirt["x"], shirt["F"], neck)
-    body = uniform.shirt_pieces(shirt, B, g, lambda t: p_shirt(t, B), lambda t: p_edge(t), 3450, PUFF, over=(waist - 0.006, 0))
+    body = uniform.shirt_pieces(shirt, B, g, lambda t: p_shirt(t, B), lambda t: p_edge(t), 3250, PUFF, over=(waist - 0.006, 0))
     straps = [(p.x, p.F) for p in g.out if p.name.startswith("shoulder strap")]
     x, F, al, q = tailor.collar(line, tailor.Under((whole, shirt["F"]), *straps), neck, wide=0.066, point=0.078, start=0.085, stand=0.030, lean=26, lift=0.0060)
     h = a.hi(x, F, al=al.astype(np.float32), q=q.astype(np.float32))
@@ -104,9 +107,10 @@ def pieces():
     g.trousers = dict(x=x, F=G, W=W)
     g.__dict__.pop("_legs", None)
     g.knees()
-    body.append(uniform.trouser_pieces(x, G, W, rest, B, lambda t: p_trousers(t, B), 3550, lambda u, z: step(0.0, -0.004, CARGO(u, z, B)), 0.0080))
-    body += uniform.boot_pieces(boots, B, bx, bW, PAL, lambda t: uniform.desert_boot(t, B, PAL, sc.TALL, True, True), uniform.lace_paint(PAL), 8, sc.TALL - 0.030, 0.9, 800, lugs=17)
-    return H, B, dict(body=body, gear=g.out, gloves=[sew.glove(gloves, B, p_glove, 2400)], hat=headgear.pieces(H))
+    fastenings(g, shirt, lift, down, round_, B)
+    legs = [uniform.trouser_pieces(x, G, W, rest, B, lambda t: p_trousers(t, B), 3350, lambda u, z: step(0.0, -0.004, CARGO(u, z, B)), 0.0080)]
+    legs += uniform.boot_pieces(boots, B, bx, bW, PAL, lambda t: uniform.desert_boot(t, B, PAL, sc.TALL, True, True), uniform.lace_paint(PAL), 8, sc.TALL - 0.030, 0.9, 800, lugs=17)
+    return H, B, dict(body=body, legs=legs, gear=g.out, gloves=[sew.glove(gloves, B, p_glove, 2400)], hat=headgear.pieces(H))
 
 
 def tucked(x, boots):
@@ -121,10 +125,7 @@ def tucked(x, boots):
 def zip_pull(g, at, neck):
     """The slider of the zip where the collar opens, and its puller."""
     m = mt.Flat(at + (0, -0.0030, -0.004), (0, -1, 0.35))
-    steel = lambda t: Ink(t, PAL, "polymer", "#6d6a60", rough=0.40).worn(t.e, 0.3, 0.001).done()
-    W = lambda x: np.repeat(g.by_height(at[None]), len(x), 0)
-    g.add(mt.pad("zip slider", m, mt.box(0.0080, 0.0110, 0.003, 2), [(0, -0.004), (0, 0.0020), (0.0012, 0.0034)], steel, W=W),
-          mt.pad("zip puller", m, mt.box(0.0050, 0.0200, 0.002, 2, (0.0005, -0.0135)), [(0, 0.0005), (0, 0.0026), (0.0008, 0.0036)], steel, W=W))
+    g.add(*th.slider("collar zip", m, lambda x: np.repeat(g.by_height(at[None]), len(x), 0), PAL, 1.15, col="#56564c", long=0.0200))
 
 
 # ---------------------------------------------------------------- how it is painted
@@ -140,9 +141,9 @@ def p_collar(t):
     """The same green stretch cloth, doubled: a seam where it folds, a row of stitches round its edge."""
     al, q = t.get("al"), t.get("q")
     k = Ink(t, PAL, "jersey")
-    k.sew(np.where(q > 0.2, t.hem, 9), al * 0.46 + q * 0.07, 0.0052, 0.0030, 0.0007, 0.35).cut(np.where(q > 0.2, t.hem - 0.0062, 9), 0.0016, 0.0005, 0.16)
-    k.dim(0.10 * step(0.0016, 0.0, t.hem)).up(0.0008 * st.n_(t.P, 40, 881, 2))
-    return k.tint(PAL["pale"], 0.10 * step(0.0022, 0.0004, t.hem)).done()
+    e = np.where(q > 0.2, t.hem, 9)
+    k.sew(e, al * 0.46 + q * 0.07, 0.0055, 0.0030, 0.0007, 0.45).up(0.0006 * step(0.0062, 0.0042, e))  # inside the stitches it is twice as thick
+    return k.up(0.0008 * st.n_(t.P, 40, 881, 2)).fade(t.hem, 0.30, 0.0024).done()
 
 
 def p_shirt(t, B):
@@ -157,36 +158,49 @@ def p_shirt(t, B):
     rag = np.where(arm > 0.85, 0.05, ax - 0.088 - 0.50 * np.clip(drop, 0, 1) - 0.25 * np.clip(drop - 0.14, 0, 1))
     k = cloth(t, np.where(sleeve, round_ + np.sign(x) * 3, x + 0.7 * y), np.where(sleeve, down, z))
     k.over(step(0.0003, -0.0003, rag), "jersey")
-    d = np.where(arm < 0.9, rag, 9)
-    k.cut(d, 0.0014, 0.0008, 0.42).sew(np.where(d > 0, d, 9), z + y, 0.0028).sew(np.where(d > 0, d, 9), z + y, 0.0066)
+    k.lap(-rag, z + y, 0.0008)
     # the short zip: open above, closed below the slider
     fr = (y < neck[1]) & (arm < 0.3) & (ax < 0.07)
     low = z < neck[2] - sc.OPEN[0] + 0.006
-    k.zip(np.where(fr & low & (drop < 0.22), ax, 9), z, 0.0060, PAL["jersey"])
-    e = np.where(fr & ~low, t.hem, 9)
-    k.zip(np.where(e < 0.0065, e, 9), z, 0.0050, PAL["jersey"]).sew(np.where(fr & ~low, e, 9), z, 0.0085)
-    k.cut(np.where(sleeve, np.abs(np.abs(round_) - 0.150), 9), 0.0012, 0.0006, 0.35)
+    k.zip(np.where(fr & low & (drop < 0.22), x, 9), z, 0.0068, PAL["jersey"], teeth="#4a4a40")
+    e = np.where(fr & ~low & (t.hem < 0.0095), t.hem, 9)  # beside the opening: half of the teeth at the edge, then the tape
+    k.zip(np.where(e < 9, e + 0.0002, 9), z, 0.0068, PAL["jersey"], teeth="#4a4a40")
+    k.lap(np.where(sleeve, np.abs(round_) - 0.150, -9), down, 0.0006)
     # the slanted pocket on the upper arm, its flap, and the flag on it
     d = np.where(sleeve, POCKET(down, round_), 9)
-    k.cut(d, 0.0016, 0.0010, 0.5).sew(np.where(d < 0, -d, 9), down + round_, 0.0030).sew(np.where(d < 0, -d, 9), down + round_, 0.0066)
-    lid = 0.150 - 0.16 * round_
-    e = np.where(d < 0, down - lid, 9)
-    k.cut(e, 0.0018, 0.0016, 0.55).sew(np.where(e < 0, -e, 9), round_, 0.0032).up(0.0014 * (d < 0) * step(0.0005, -0.0015, e))
+    k.lap(d, down + round_, 0.0010)
+    e = np.where(d < 0.0008, down - 0.150 + 0.16 * round_, 9)
+    k.lap(e, round_, 0.0016, shadow=0.36)
+    sl = round_ + SLANT * (down - 0.150)
+    for s_ in (1, -1):  # where the flap and the pocket pull at the sleeve
+        k.tack(np.where(sleeve, sl, 9), down, (s_ * 0.0490, 0.0905), 0.0090, 90).tack(np.where(sleeve, sl, 9), down, (s_ * 0.0485, 0.1620), 0.0080, 90)
     u, v = on_patch(round_, down).T
-    k.patch(np.where(sleeve, slab(u, v, 0.098, 0.064, 0.003), 9), 0.0010, "nylon", "#a8987c", sewn=0.0016)
+    k.patch(np.where(sleeve, slab(u, v, 0.098, 0.064, 0.003), 9), 0.0012, "velcro", "#9c8b68", sewn=0.0018)
     # the elbow patch and the cuff with its tab
     p = np.where(sleeve, slab(np.abs(round_) - 0.145, down, 0.140, 0.180, 0.030, (0, elbow + 0.010)), 9)
-    k.cut(p, 0.0012, 0.0008, 0.38).sew(np.where(p < 0, -p, 9), down + round_, 0.0028).sew(np.where(p < 0, -p, 9), down + round_, 0.0064)
-    q = np.where(sleeve, down - wrist + 0.068, 9)
-    k.cut(q, 0.0018, 0.0012, 0.50).sew(np.where(q > 0, q, 9), round_, 0.0030).sew(np.where(q > 0, q, 9), round_, 0.0066).up(0.0008 * step(0.0, 0.001, np.where(sleeve, q, -9)))
+    k.lap(p, down + round_, 0.0009)
+    k.lap(np.where(sleeve, wrist - 0.068 - down, -9), round_, 0.0010)
     tab = np.where(sleeve, slab(round_, down - wrist + 0.036, 0.074, 0.036, 0.008), 9)
-    k.cut(tab, 0.0016, 0.0012, 0.50).sew(np.where(tab < 0, -tab, 9), round_ + down, 0.0026).up(0.0014 * step(0.0, -0.001, tab))
+    k.lap(tab, round_ + down, 0.0014, (0.0026,), shadow=0.32)
+    k.tack(np.where(sleeve, round_, 9), down - wrist + 0.036, (-0.0330, 0.0), 0.0260, 90).slit(np.where(sleeve, round_, 9), down - wrist + 0.036, CUFF, 0.0170)
     k.sew(np.where(sleeve, np.abs(down - wrist + 0.006), 9), round_, 0.0)
-    return k.dust(0.08).done()
+    return k.fade(t.hem, 0.35, 0.0026).dust(0.06).done()
+
+
+CUFF = (0.0235, 0.0)  # the button on the tab of a cuff: round the arm, and up and down from the middle of the tab
+FLAPS = ((0.055, 0.0655), (0.161, 0.0655))  # the two buttons on the flap of a thigh pocket: round the leg, and above its middle
+HIP = (0.092, -0.0035)  # the button of the pocket behind: across, and above the hip joint
+WAY = np.float32([0.84, 0.5426])  # across the opening of a hand pocket, which slants outwards
+
+
+def hand_pocket(ax, up):
+    """Distance to the slanted opening of a hand pocket, and the way along it. up = metres above the hip joint."""
+    p, q = ax - 0.102, up - 0.030
+    return p * WAY[0] + q * WAY[1], q * WAY[0] - p * WAY[1]
 
 
 def p_trousers(t, B):
-    """Field trousers: slanted front pockets, a yoke and one flap pocket behind, big pockets on the thighs, double knees, hems drawn in over the boots."""
+    """Field trousers: a fly, slanted front pockets with zips, a yoke and one flap pocket behind, big pockets on the thighs, double knees, hems drawn in over the boots."""
     x, y, z = t.P.T
     knee, hip = B["calf_l"][1][2], B["thigh_l"][1][2]
     u, r = uniform.on_leg(t.P, B)
@@ -196,33 +210,81 @@ def p_trousers(t, B):
     across = np.abs(t.N[:, 0]) > 0.72
     k = cloth(t, np.where(low, u + np.sign(x) * 2, np.where(across, y + 7, x + 4)), z, 3)
     side = tailor.across(t, tailor.side_line(B))
-    inner = np.where(z > fork, ax / np.sqrt(np.clip(1 - t.N[:, 0] ** 2, 0.05, 1)), 9)
     d = np.where(t.N[:, 0] * x > -0.02, CARGO(u, z, B), 9)
-    for q in (np.where(d > 0.002, side, 9), inner):
-        k.cut(q, 0.0014, 0.0008, 0.42).sew(q, z, 0.0032).sew(q, z, 0.0070)
-    pocket = np.where(front & (ax > 0.082) & (z > fork + 0.05), (ax - 0.102) * 0.85 + (z - hip - 0.030) * 0.55, 9)
-    yoke = np.where(~front & (z > fork + 0.06), z - hip - 0.046 + 0.10 * ax, 9)
-    for q in (pocket, yoke):
-        k.cut(q, 0.0016, 0.0011, 0.46).sew(np.abs(q), u + x, 0.0030).sew(np.where(q > 0, q, 9), u + x, 0.0070)
-    lid = np.where(~front & (z > fork) & (x < 0), slab(ax, z, 0.128, 0.040, 0.006, (0.092, hip + 0.004)), 9)  # one pocket behind, on his right
-    k.cut(lid, 0.0018, 0.0014, 0.52).sew(np.where(lid < 0, -lid, 9), ax, 0.0030).up(0.0016 * step(0.0, -0.001, lid))
-    fly = np.where(front & (z > fork + 0.03), np.abs(x - 0.026 + 1.4 * np.clip(fork + 0.065 - z, 0, 1)), 9)
-    k.sew(fly, z, 0.0).sew(fly, z, 0.0050)
+    k.lap(np.where(d > 0.002, side, -9), z, 0.0008)
+    k.lap(np.where((z > fork) & ~front, x, -9), z, 0.0008)  # the seam behind
+    inseam = np.where(low & (t.N[:, 0] * x < 0), t.seam, 9)
+    k.cut(inseam, 0.0013, 0.0008, 0.40).sew(inseam, z, 0.0026).sew(inseam, z, 0.0074)
+    # the fly: his left side lies over the right one, held by a bent double row of stitches
+    f = np.where(front & (z > fork), x, 9)
+    k.lap(np.where(f < 9, -f - 0.004, -9), z, 0.0017, (0.0030,), shadow=0.38)
+    j = np.abs(f - 0.034 + 9.0 * np.clip(fork + 0.060 - z, 0, 1) ** 2 * (z < fork + 0.060) * 4)
+    for q in (j, np.abs(j - 0.0052)):
+        k.sew(np.where((f > -0.003) & (z > fork + 0.022), q, 9), z * 1.0 + f * (f < 9), 0.0)
+    k.up(0.0007 * step(0.036, 0.030, f) * (f > -0.004))
+    k.tack(f, z, (0.001, fork + 0.024), 0.0095, 68).tack(f, z, (0.030, fork + 0.056), 0.0090, 48)
+    # the zips in the hand pockets
+    a_, b_ = hand_pocket(ax, z - hip)
+    on = front & (ax > 0.06) & (b_ > -0.080) & (b_ < 0.044)
+    k.lap(np.where(front & (ax > 0.05) & (z > hip - 0.05) & (np.abs(b_ + 0.018) < 0.074), np.abs(a_) * -1 + 0.0066, -9), b_, 0.0009, ())
+    k.zip(np.where(on, a_, 9), b_, 0.0064, "#a08f6e", teeth="#8a744a", shine=0.55)
+    for e in (-0.0825, 0.0460):
+        k.tack(np.where(front & (ax > 0.05), a_, 9), b_, (0.0, e), 0.0150)
+    # behind: a yoke, and one pocket under a flap on his right
+    yoke = np.where(~front & (z > fork + 0.06), hip + 0.046 - 0.10 * ax - z, -9)
+    k.lap(yoke, u + x, 0.0008)
+    lid = np.where(~front & (z > fork) & (x < 0), slab(ax, z, 0.128, 0.040, 0.006, (0.092, hip + 0.004)), 9)
+    k.lap(lid, ax + z, 0.0018, (0.0028,), shadow=0.36)
+    hx = np.where(~front & (x < 0), ax, 9)
+    k.slit(hx, z - hip, HIP, 0.0180, 90)
+    for s_ in (1, -1):
+        k.tack(hx, z - hip, (0.092 + s_ * 0.0605, 0.0195), 0.0090, 90)
     # the double knee, round below, and a dart that gives the leg its bend
     patch = np.where(np.abs(u) < 0.125, np.maximum(np.abs(u) - 0.104, np.maximum(z - knee - 0.128, knee - 0.118 - z + 3.2 * u ** 2)), 9)
-    k.cut(patch, 0.0015, 0.0011, 0.44).sew(np.where(patch < 0, -patch, 9), u + z, 0.0030).sew(np.where(patch < 0, -patch, 9), u + z, 0.0070)
-    dart = np.where(np.abs(u) > 0.104, np.abs(z - knee - 0.010 + 0.10 * (np.abs(u) - 0.104)), 9)
-    k.cut(dart, 0.0013, 0.0009, 0.36).sew(dart, u, 0.0030)
-    # the pocket on the thigh: a hem all round, two pleats, a flap with slanted ends
-    k.cut(d, 0.0018, 0.0014, 0.55).sew(np.where(d < 0, -d, 9), u + z, 0.0032).sew(np.where(d < 0, -d, 9), u + z, 0.0074)
+    k.lap(patch, u + z, 0.0010)
+    dart = np.where(np.abs(u) > 0.104, z - knee - 0.010 + 0.10 * (np.abs(u) - 0.104), -9)
+    k.lap(dart, u, 0.0006, (0.0024,))
+    # the pocket on the thigh: a hem all round, two pleats, a flap with slanted ends and two buttons
+    k.lap(d, u + z, 0.0012, shadow=0.32)
     pz = z - knee - 0.238
-    w = np.where(d < 0, pz - 0.048 + 0.06 * np.abs(u - 0.108), 9)
-    k.cut(w, 0.0022, 0.0020, 0.62).sew(np.where(w > 0, w, 9), u, 0.0034).sew(np.where(w > 0, w, 9), u, 0.0072).up(0.0022 * (d < 0) * step(-0.0005, 0.0015, w))
+    w = np.where(d < 0.0005, pz - 0.048 + 0.06 * np.abs(u - 0.108), 9)
     for c0 in (0.078, 0.138):
-        f = np.where((d < -0.010) & (w < 0), np.abs(u - c0 + 0.004 * np.sin(z * 22)), 9)
-        k.cut(f, 0.0026, 0.0026, 0.52).sew(np.where(u > c0, f, 9), z, 0.0062)
-    k.tint(PAL["pale"], 0.20 * step(0.0022, 0.0006, np.abs(d + 0.0016)))
-    return k.dust(0.30 * step(0.34, 0.12, z) + 0.05).done()
+        f = np.where((d < -0.004) & (w < 0), u - c0 + 0.004 * np.sin(z * 22), 9)
+        k.cut(np.where(f > -0.001, f - 0.0016, 9), 0.0040, 0.0030, 0.45).lap(np.where(f < 9, f, 9), z, 0.0012, (0.0018,), shadow=0.38)
+    k.lap(np.where(w < 9, -w, 9), u, 0.0022, (0.0028, 0.0084), shadow=0.42)
+    uu = np.where(d < 0, u, 9)
+    for q in FLAPS:
+        k.slit(uu, pz, q, 0.0180, 90)
+    for s_ in (1, -1):
+        k.tack(uu, pz, (0.108 + s_ * 0.0810, 0.0990), 0.0100, 90).tack(uu, pz, (0.108 + s_ * 0.0800, 0.0380), 0.0090, 90).tack(uu, pz, (0.108 + s_ * 0.0790, -0.0990), 0.0090, 90)
+    k.sew(t.hem, x + y, 0.0120).sew(t.hem, x + y, 0.0172)
+    return k.dust(0.26 * step(0.34, 0.12, z) + 0.04).done()
+
+
+def fastenings(g, shirt, lift, down, round_, B):
+    """Buttons on the cuffs, the thigh pockets and the pocket behind, and the sliders of the zips in the hand pockets. Call it once the trousers are known."""
+    q, hip, knee = g.trousers, B["thigh_l"][1][2], B["calf_l"][1][2]
+    x, F, W = q["x"], q["F"], q["W"]
+    u = uniform.on_leg(x, B)[0]
+    front = x[:, 1] < B["pelvis"][1][1] - 0.01
+    wrist = uniform.on_arm(shirt["rest"][:2], B)[3]
+    out = np.sign(c.normals(x, F)[:, 0] * x[:, 0]) > 0
+    x = uniform.raised(x, F, step(0.0, -0.004, CARGO(u, x[:, 2], B)), 0.0080)
+    for s in (1, -1):
+        me = x[:, 0] * s > 0
+        at = np.where((me & out)[:, None], np.stack([u, x[:, 2] - knee - 0.238], 1), 9)
+        for i, b in enumerate(FLAPS):
+            g.add(th.button(f"flap button {s} {i}", *th.spot(x, F, W, at, b, (0, 0, 1)), PAL, lift=0.0004))
+        a_, b_ = hand_pocket(np.abs(x[:, 0]), x[:, 2] - hip)
+        at = np.where((me & front)[:, None], np.stack([a_, b_], 1), 9)
+        m, w = th.spot(x, F, W, at, (0.0, 0.0150), (-s * WAY[1], 0, WAY[0]))
+        m.at = m.at + m.z * 0.0010
+        g.add(*th.slider(f"pocket zip {s}", m, w, PAL, 0.95, col="#8a744a", metal=0.55, cord="#8f7e5a", long=0.0280))
+        on = (shirt["arm"] > 0.9) & (shirt["x"][:, 0] * s > 0)
+        at = np.where(on[:, None], np.stack([round_, down - wrist + 0.036], 1), 9)
+        g.add(th.button(f"cuff button {s}", *th.spot(lift, shirt["F"], shirt["W"], at, CUFF, (0, 0, 1)), PAL, lift=0.0004))
+    at = np.where((~front & (x[:, 0] < 0))[:, None], np.stack([np.abs(x[:, 0]), x[:, 2] - hip], 1), 9)
+    g.add(th.button("hip button", *th.spot(x, F, W, at, HIP, (0, 0, 1)), PAL, lift=0.0004))
 
 
 def p_glove(t):
@@ -253,5 +315,7 @@ def p_glove(t):
 
 def build(res):
     """Body, bones and {sheet: (object, pieces, pictures)}."""
+    for shared in (carrier, uniform):  # the straps, the plates and the boots are made there, and get the same cloth and stitches
+        shared.Ink = Ink
     H, B, G = pieces()
-    return H, B, a.sheets(body=(G["body"], res), gear=(G["gear"], res), gloves=(G["gloves"], res // 2), hat=(G["hat"], res // 2))
+    return H, B, a.sheets(body=(G["body"], res), legs=(G["legs"], res), gear=(G["gear"], res), gloves=(G["gloves"], res // 2), hat=(G["hat"], res // 2))

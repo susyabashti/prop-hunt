@@ -12,7 +12,8 @@ import shell
 import stuff as st
 from headwear import UP, around, eyes_of
 from hunters.detective.headgear import Hat, Skull, out_from, panel as _panel
-from ink import Ink, slab
+from hunters.sniper.threads import Ink
+from ink import slab
 from skinpaint import step
 
 PAL = dict(cap="#9a8867", thread="#54452f", pale="#c4b28d", dirt="#9c8766", dark="#1b1c1e", web="#9a8867", nylon="#9a8867")
