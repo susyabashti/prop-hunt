@@ -96,7 +96,7 @@ def pieces():
 
     # ---- the pullover, and its collar, which lies on the straps
     whole, line = shirt["x"], tailor.front_edge(shirt["x"], shirt["F"], neck)
-    body = uniform.shirt_pieces(shirt, B, g, lambda t: p_shirt(t, B), lambda t: p_edge(t), 3250, PUFF, over=(waist - 0.006, 0))
+    body = uniform.shirt_pieces(shirt, B, g, lambda t: p_shirt(t, B), lambda t: p_edge(t), 3250, PUFF, over=(waist - 0.006, 0), untied=0)
     straps = [(p.x, p.F) for p in g.out if p.name.startswith("shoulder strap")]
     x, F, al, q = tailor.collar(line, tailor.Under((whole, shirt["F"]), *straps), neck, wide=0.066, point=0.078, start=0.085, stand=0.030, lean=26, lift=0.0060)
     h = a.hi(x, F, al=al.astype(np.float32), q=q.astype(np.float32))

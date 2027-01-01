@@ -126,8 +126,8 @@ def raised(x, F, k, high):
     return x + c.normals(c.relax(x, F, 6, 0.6), F) * (high * k)[:, None]
 
 
-def shirt_pieces(q, B, rig, paint, edge, count=4200, pocket=None, over=(0.0, 0.0), hide=True):
-    """The shirt as one piece with flat sleeves. What the plates cover for good is left out. pocket(down, round) = where pockets stand off the sleeves."""
+def shirt_pieces(q, B, rig, paint, edge, count=4200, pocket=None, over=(0.0, 0.0), hide=True, untied=30):
+    """The shirt as one piece with flat sleeves. What the plates cover for good is left out. pocket(down, round) = where pockets stand off the sleeves. untied = rounds of parting folds that cross in the light mesh; many of them draw a narrow cuff together."""
     names = skel.weights()[1]
     x, F, arm = q["x"].copy(), q["F"], q["arm"]
     hips, neck = B["pelvis"][1], B["neck_01"][1]
@@ -157,7 +157,7 @@ def shirt_pieces(q, B, rig, paint, edge, count=4200, pocket=None, over=(0.0, 0.0
     W = sew.ease_weights(x, G, W, reach=0.05, it=60)
     h = a.hi(x, G, rest=rest, ridge=sew.ridges(x, G), arm=arm, down=down, round=round_)
     y, T = a.lighter(x, G, count)
-    y = c.untie(y, T, 30)
+    y = c.untie(y, T, untied)
     m = y[T].mean(1)
     ra, rr, rd = sew.nearest(x, m, arm, round_, down)
     lab = (m[:, 1] > neck[1] + 0.010).astype(int)
