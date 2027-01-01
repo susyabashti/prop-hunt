@@ -15,7 +15,8 @@ struct OwnedSkin {
     float wear = 0;
     bool operator==(const OwnedSkin&) const = default;
 };
-// Everything the player can put on this weapon, or on their hands: the plain one first, then the rarest.
+// Everything the player can put on this weapon, or on their hands: the plain one first, then the rarest. Of those that they have twice,
+// the less worn one.
 std::vector<OwnedSkin> skins_for(const Progress& progress, int weapon);
 std::vector<OwnedSkin> gloves_for(const Progress& progress);
 
@@ -28,6 +29,5 @@ bool take_off_unowned(Profile& profile, const Progress& progress, const std::vec
 std::string item_name(const Item& item);
 std::string look_name(const Item& item);
 std::string gift_words(const PropGift& gift);  // "out of your decoys"
-std::string wear_text(float wear);        // "Field-Tested, wear 0.213"
 
 }  // namespace ph

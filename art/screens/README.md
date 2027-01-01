@@ -132,7 +132,8 @@ The numbers are in `loadout` in `ui.json`. The owner chose this version from
   them. They scroll, and a cut-off row at the bottom shows that there is more.
 - Choosing a weapon also takes it along and returns to the large view. Choosing a skin puts it on. Nothing asks for a
   confirmation, and the weapon on the left hops when it changes (Doherty Threshold, Peak-End Rule).
-- The skins are those the player has earned, each in its own condition, after the plain weapon.
+- The skins are those the player has earned, after the plain weapon. One that they have twice shows once, in its better
+  condition.
 - The Prop has three parts: its smoke, what is in its decoys, and its last laugh. A barrel stands where a weapon would and
   tries out each one that is chosen, with its sound.
 - The eye opens a closer look. All else goes away: turn it, move the light, see it in your hands, inspect it.
@@ -179,8 +180,10 @@ gloves are "Gloves | Scarab" and Hunters, in the inventory, "Hunter | The Lookou
   in them show.
 - Three ways to narrow it down stand in one row: search, rarity and order. The switches for the rarity are the only place that
   names the colours, so this is where they are learnt (Recognition over recall).
-- Search finds the name, the weapon, the type, the rarity and the condition, in any order: `ak kraken`. It needs no Return.
-- One line at the bottom says the condition and wear of what is pointed at, so the tiles don't have to.
+- Search finds the name, the weapon, the type and the rarity, in any order: `ak kraken`. It needs no Return.
+- How worn a skin is stays hidden for now, here, in the Loadout and in a match (the owner's wish of 2027-01-01). It is still
+  kept, and still seen on the weapon. So two of the same skin are one tile with "×2" in its corner, for the less worn one.
+- One line at the bottom says what a thing for the Prop is for, because its picture can't.
 - A click opens it large, and one yellow button puts it on. A Hunter opens where Hunters are chosen.
 - With nothing in it, it says where things come from, and leads to a barrel that waits or to a match.
 
@@ -208,7 +211,6 @@ Approved on 2026-12-30, from a [page to click through](https://claude.ai/artifac
 - Three smaller ones come out of it. Each pops with one press and shows its thing with the name in the colour of its rarity, and
   the player keeps one. Leaving the screen loses nothing: the three wait.
 - A new Hunter stands there themselves, drawn live, in front of the light of their rarity.
-- What was missing last brings the badge of that barrel, at once and beside what was kept.
 - Rewards has three pages along the top, as the Loadout has its categories: Level, Badges and Mastery. Q and E or the
   lower shoulder buttons go through them.
 - A badge that is still to come is only a dark shape. One line at the bottom says how to earn the one that is pointed at. A

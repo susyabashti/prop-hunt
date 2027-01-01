@@ -14,13 +14,6 @@ enum class Badge : uint8_t {
 };
 constexpr int kBadges = int(Badge::kCount);
 
-// Whoever has found everything that is in a barrel has its badge as well. These are not in the list above, because barrels come
-// out of a file: they follow from here on, in the order of progress/barrels.h.
-constexpr int kFirstBarrelBadge = 32;
-constexpr Badge barrel_badge(int barrel) { return Badge(kFirstBarrelBadge + barrel); }
-constexpr int barrel_of(Badge b) { return int(b) < kFirstBarrelBadge ? -1 : int(b) - kFirstBarrelBadge; }
-constexpr bool is_badge(Badge b) { return b < Badge::kCount || int(b) >= kFirstBarrelBadge; }  // And not an empty place.
-
 struct Honours {
     static constexpr int kWorn = 3;
     uint8_t level = 0;                                 // 0 for computer players, who have nothing in here.

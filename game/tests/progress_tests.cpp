@@ -101,7 +101,7 @@ void deeds_agree_with_the_score() {
     CHECK(catches > 12 && helped > 2 && escapes > 0, "%d catches, %d helped, %d escapes", catches, helped, escapes);
     CHECK(feats[int(Badge::kGhost)] > 0 && feats[int(Badge::kBounty)] + feats[int(Badge::kFox)] + feats[int(Badge::kCloseShave)] + feats[int(Badge::kOldSchool)] == 0, "feats");
     if (std::getenv("FEATS"))
-        for (int b = 0; b < kBadges; ++b) std::printf("%-20s %d\n", badge_kind(Badge(b)).name.c_str(), feats[b]);
+        for (int b = 0; b < kBadges; ++b) std::printf("%-20s %d\n", badge_kind(Badge(b)).name, feats[b]);
 }
 
 // Whoever leaves the game alone gets nothing for it.
@@ -357,7 +357,7 @@ void badges_are_earned_once() {
     d.took_part = false;
     idle.add(d, 5);
     CHECK(idle.match.badges.empty() && !idle.catches, "a badge for nothing");
-    for (int b = 0; b < kBadges; ++b) CHECK(find_badge(badge_kind(Badge(b)).id) == Badge(b), "%s", badge_kind(Badge(b)).id.c_str());
+    for (int b = 0; b < kBadges; ++b) CHECK(find_badge(badge_kind(Badge(b)).id) == Badge(b), "%s", badge_kind(Badge(b)).id);
     CHECK(find_badge("nothing") == Badge::kCount, "a badge out of nowhere");
 }
 
@@ -794,29 +794,28 @@ void what_is_missing_comes_first() {
         }
         CHECK(rarest > 50 && rarest < 150, "%s: %d of 9000 are Legendary", kind.name.c_str(), rarest);
 
-        // From the first to the last of them, and then the badge.
+        // From the first to the last of them.
         Progress p;
         size_t opened = 0;
-        for (; !p.finished.contains(kind.id) && opened < 3000; ++opened) {
+        for (; !p.collected(kind.id).all() && opened < 3000; ++opened) {
             p.barrels[kLevel] = 1;
-            CHECK(p.open_barrel(kind.id, kCarried, opened * 97 + 5) && !p.has(barrel_badge(find_barrel(kind.id))), "%s: barrel %zu", kind.name.c_str(), opened);
+            CHECK(p.open_barrel(kind.id, kCarried, opened * 97 + 5), "%s: barrel %zu", kind.name.c_str(), opened);
             for (const Item& i : p.offer) CHECK(i.weapon != kHunterFound || !p.met(i.look), "%s comes twice", i.look.c_str());
             int which = 0;
             for (size_t i = 0; i < p.offer.size(); ++i)
                 if (!p.has(p.offer[i].weapon, p.offer[i].look)) which = int(i);
             p.keep(which, 20000 + int(opened));
         }
-        const Badge badge = barrel_badge(find_barrel(kind.id));
-        CHECK(p.collected(kind.id).all() && p.collected(kind.id).of == int(in.size()) && opened >= in.size() && p.day_of(badge) == 19999 + int(opened) && p.worn[0] == badge, "%s: %zu barrels", kind.name.c_str(), opened);
+        CHECK(p.collected(kind.id).all() && p.collected(kind.id).of == int(in.size()) && opened >= in.size(), "%s: %zu barrels", kind.name.c_str(), opened);
         for (const Prize& s : in)
             if (s.weapon == kHunterFound) CHECK(p.hunters.size() == 1 && p.hunter_days.contains(p.hunters[0]), "%s", std::string(s.look).c_str());
-        // It stays, and barrels still have something in them.
+        // Barrels still have something in them.
         for (Item& i : p.items) i.wear = 0;
         p.barrels[kLevel] = 1;
-        CHECK(p.open_barrel(kind.id, kCarried, 5) && p.offer.size() == 3 && p.keep(0, 30000) && p.day_of(badge) == 19999 + int(opened), "%s when there is nothing left to find", kind.name.c_str());
+        CHECK(p.open_barrel(kind.id, kCarried, 5) && p.offer.size() == 3 && p.keep(0, 30000), "%s when there is nothing left to find", kind.name.c_str());
         Progress q;
         read_text(to_text(p), q);
-        CHECK(q.finished == p.finished && q.worn == p.worn && q.hunters == p.hunters && q.hunter_days == p.hunter_days && q.items == p.items, "%s is not saved", kind.name.c_str());
+        CHECK(q.hunters == p.hunters && q.hunter_days == p.hunter_days && q.items == p.items, "%s is not saved", kind.name.c_str());
     }
 }
 
@@ -916,10 +915,10 @@ void older_skins_move_to_their_weapon() {
 void skins_from_later_are_kept() {
     Progress p, q;
     p.items = {{"mp5", "emerald", 0.1f, 1, 2}, {"p90", "sea-glass", 0.2f, 3, 4}, {"", "gold-gloves", 0.3f, 5, 6, "tundra"}};
-    p.barrels = {{"snow", 2}}, p.finished = {{"tundra", 20000}}, p.hunters = {"blackbeard"};
+    p.barrels = {{"snow", 2}}, p.hunters = {"blackbeard"};
     p.offer = {{"p90", "mint", 0.2f, 3, 0, "tundra"}, {"hunter", "nobody-yet", 0, 0, 0, "tundra"}, {"mp5", "emerald", 0.3f, 3, 0, "tundra"}};
     read_text(to_text(p), q);
-    CHECK(q.items == p.items && q.barrels == p.barrels && q.finished == p.finished && q.hunters == p.hunters && q.offer == p.offer, "%zu skins, %zu kinds of barrels", q.items.size(), q.barrels.size());
+    CHECK(q.items == p.items && q.barrels == p.barrels && q.hunters == p.hunters && q.offer == p.offer, "%zu skins, %zu kinds of barrels", q.items.size(), q.barrels.size());
     CHECK(q.keep(1, 20001) && q.hunters.size() == 2 && !q.barrels_waiting() && !q.waiting(), "%d wait", q.waiting());
 }
 

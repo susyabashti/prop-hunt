@@ -499,12 +499,14 @@ void Interface::hunter_hud(const HudState& hud) {
         anchor(0, 1);
         p.push_opacity(inspect);
         const int finish = find_finish(weapons[size_t(held.weapon)].id, held.finish);
-        const std::string name = skinned_name(held.weapon, finish), more = finish >= 0 ? condition_name(held.wear) : weapons[size_t(held.weapon)].kind;
-        const float a = p.measure(name, display(28)), b = p.measure(more, body(17)), w = 24 + a + 18 + 2 + 18 + b + 24, x = 720 - w * 0.5f;
+        const std::string name = skinned_name(held.weapon, finish), more = finish >= 0 ? "" : weapons[size_t(held.weapon)].kind;
+        const float a = p.measure(name, display(28)), w = 24 + a + (more.empty() ? 0 : 18 + 2 + 18 + p.measure(more, body(17))) + 24, x = 720 - w * 0.5f;
         ui_.smoke({x, 782.6f, w, 57.4f}, 22, 0.55f);
         p.text(name, x + 24, 794.6f, display(28, on_scene(colour_of_finish(finish))));
-        p.fill({x + 24 + a + 18, 797.3f, 2, 28}, kPaper.with(0.3f));
-        p.text(more, x + 24 + a + 38, 798.8f, body(17, kPaper));
+        if (!more.empty()) {
+            p.fill({x + 24 + a + 18, 797.3f, 2, 28}, kPaper.with(0.3f));
+            p.text(more, x + 24 + a + 38, 798.8f, body(17, kPaper));
+        }
         p.pop();
         release();
     }

@@ -22,7 +22,6 @@ constexpr float kBand = 6, kBelow = 46;          // The line across a tile in th
 constexpr size_t kMostTyped = 24;                 // Letters.
 constexpr Rect kLarge{290, 90, 860, 470};         // The one that is looked at.
 
-bool same_wear(float a, float b) { return std::lround(a * 10000) == std::lround(b * 10000); }
 WidgetId tile_of(int thing) { return Ui::id("thing", thing); }
 const WidgetId kSearch = Ui::id("search");
 
@@ -31,7 +30,7 @@ const char* type_name(int type) {
 }
 
 // "Field-Tested, wear 0.213", or what else there is to say.
-std::string rest_of(const Belonging& b) { return b.worn_out() ? wear_text(b.wear) : b.type == kPropType ? gift_words(b.gift) : ""; }
+std::string rest_of(const Belonging& b) { return b.type == kPropType ? gift_words(b.gift) : ""; }
 
 }  // namespace
 
@@ -67,13 +66,14 @@ void Interface::sort_things() {
 bool Interface::has_on(const Belonging& b) const {
     if (b.type == kPropType) return profile.prop[b.gift.part] == b.gift.which;
     if (b.type == kHunterType) return profile.hunter == hunter_kinds[size_t(b.hunter)].id;
-    if (b.type == kGloveType) return profile.gloves == b.look && same_wear(profile.glove_wear, b.wear);
-    return profile.finish[b.weapon] == b.look && same_wear(profile.wear[b.weapon], b.wear);
+    if (b.type == kGloveType) return profile.gloves == b.look;
+    return profile.finish[b.weapon] == b.look;
 }
 
 std::string Interface::words_about_thing(const Belonging& b) const {
     std::string out = rarity_name(b.paint);
     add_words(out, rest_of(b), ", ");
+    if (b.count > 1) add_words(out, count_of(b.count, "of them", "of them"), ", ");
     return out;
 }
 
@@ -242,7 +242,7 @@ void Interface::inventory() {
             const Belonging& b = t.all[size_t(t.shown[i])];
             ui_.name(tiles[i].id, b.whole(), words_about_thing(b)), ui_.value(tiles[i].id, (tiles[i].on ? "in use, " : "") + place_of(int(i), int(tiles.size())));
         }
-    if (pointed >= 0) {
+    if (pointed >= 0 && t.all[size_t(pointed)].type == kPropType) {  // The pictures of these don't say what they are for.
         const Belonging& b = t.all[size_t(pointed)];
         painted_words(b.whole(), rest_of(b), 720, 850, 1360, Ui::title(23), b.paint, Align::kCentre);
     }
@@ -267,7 +267,7 @@ void Interface::thing_tile(const Belonging& b, Rect r, bool on) {
     if (b.type == kHunterType) {
         const Cutout who = hunter_bust(b.hunter);
         const float high = shelf.h - 4;
-        if (who.picture != kNoPicture) p.picture(who.picture, {middle - high * who.shape * 0.5f, shelf.bottom() - high, high * who.shape, high}, 1, 0, who.part);
+        if (who.picture != kNoPicture) p.picture(who.picture, {middle - high * who.shape * 0.5f, shelf.bottom() + 1 - high, high * who.shape, high}, 1, 0, who.part);
         else hunter_face(b.hunter, around(shelf.centre(), 120, 104), 16);
     } else if (b.type == kPropType) {
         gift_picture(b.gift, around(shelf.centre(), 88, 88));
@@ -277,6 +277,10 @@ void Interface::thing_tile(const Belonging& b, Rect r, bool on) {
     }
     // The line in the colour of its rarity is also what a Hunter stands behind. Nobody has to read it, so it may shine.
     p.fill({r.x, shelf.bottom(), r.w, kBand}, b.paint == NameColour::kPlain ? rgb(0xc9ad80) : on_scene(b.paint));
+    if (b.count > 1) {
+        const std::string times = "×" + std::to_string(b.count);
+        p.text(times, r.x + 14, r.y + 9, display(23));
+    }
     const std::string name = b.whole();
     const TextStyle t = ui_.fitted(name, r.w - 20, display(18, on_paper(b.paint)));
     p.text(name, middle, r.bottom() - (kBelow - kBand) * 0.5f - p.line_height(t) * 0.5f, t.at(Align::kCentre));

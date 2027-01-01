@@ -29,7 +29,6 @@ in it (`game/play/menu_scene.h`).
 
 `level-badges.webp` has the badges of the forty levels, eight in a row, `level-1.webp` to `level-40.webp` the same ones large, for the moment a level is reached, and `barrel.webp` the barrel of the logo.
 `barrels.webp` has every barrel of [`content/rewards/barrels.json`](../../rewards/barrels.json), four in a row and in that order. [`art/barrels`](../../../art/barrels/) makes it.
-`barrel-badges.webp` has the badges for having had everything in one, in the same places. The place of a mixed barrel is empty.
 `earned-badges.webp` has the twelve for great rounds, `weapon-badges.webp` the twenty for the levels of the weapons, and
 `year-badges-2027.webp` the badge of that year, once for each kind of stone.
 `smoke-film.webp` is the cloud of a new disguise on that barrel, white, 30 pictures for each second, and a small one for lists. [`tools/smoke_film.cpp`](../../../tools/smoke_film.cpp) draws it with the game's own smoke.

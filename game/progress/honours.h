@@ -1,20 +1,17 @@
 // The badges that go with a name, and the levels of the weapons. See docs/architecture/levels-and-barrels.md.
 #pragma once
-#include <string>
 #include <string_view>
-#include <vector>
 
 #include "sim/honours.h"
 
 namespace ph {
 
 struct BadgeKind {
-    std::string id, name;
-    std::string how;                                   // "Catch three Props in ten seconds"
+    const char *id, *name;
+    const char* how;                                   // "Catch three Props in ten seconds"
     int times = 1;                                     // It has to be done this often.
 };
-const BadgeKind& badge_kind(Badge b);                  // Those of barrels too, "barrel-deep".
-std::vector<Badge> all_badges();                       // That can be earned, in the order to show them.
+const BadgeKind& badge_kind(Badge b);
 Badge find_badge(std::string_view id);                 // kCount if there is none.
 
 // --- The badge of the year ---

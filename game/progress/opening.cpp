@@ -199,8 +199,6 @@ std::optional<Item> Progress::keep(int which, int today) {
     kept.day = today;
     if (kept.weapon != kHunterFound) items.push_back(kept);
     else if (!met(kept.look)) hunters.push_back(kept.look), hunter_days[kept.look] = today;
-    for (size_t b = 0; b < barrel_kinds().size(); ++b)
-        if (const std::string& id = barrel_kinds()[b].id; !finished.contains(id) && collected(id).all()) finished[id] = std::max(today, 1), put_on(barrel_badge(int(b)));
     return kept;
 }
 

@@ -7,7 +7,6 @@
 Only the sheets whose pictures are all in that folder are written. How many there are in a row, and in which order, is also in
 game/ui/catalogue.cpp.
 """
-import json
 import sys
 from pathlib import Path
 
@@ -19,12 +18,10 @@ BARREL = 720
 LARGE = 800
 EARNED = "quick-draw posse bullseye close-shave old-school last-second bounty ghost last-standing nerves close-call fox".split()  # As in game/sim/honours.h.
 GIFTS = "lemon button gull-feather toy-block small-cog apple marble seashell gold-leaf pencil cork clay-cup vine-leaf wood-shaving tin-mug gold-coin".split()  # As in game/sim/prop_looks.cpp.
-BARRELS = [b["id"] for b in json.loads((HERE.parents[1] / "content/rewards/barrels.json").read_text())["barrels"]]
 SHEETS = {  # The pictures of each, in rows of so many, so many pixels wide.
     "level-badges": ([f"levels-{n}" for n in range(1, 41)], 8, 320),
     "weapon-badges": ([f"mastery-{n}" for n in range(1, 21)], 5, 320),
     "earned-badges": ([f"earned-{name}" for name in EARNED], 4, 440),
-    "barrel-badges": ([f"series-{barrel}" for barrel in BARRELS], 4, 440),  # A mixed barrel has none, so its place stays empty.
     "year-badges-2027": ([f"year-2027-{n}" for n in range(1, 6)], 5, 960),
 }
 
@@ -32,15 +29,11 @@ SHEETS = {  # The pictures of each, in rows of so many, so many pixels wide.
 def sheet(name: str, folder: Path) -> None:
     pictures, across, cell = SHEETS[name]
     files = [folder / f"{picture}.png" for picture in pictures]
-    missing = [f.name for f in files if not f.exists()]
-    if missing and (name != "barrel-badges" or len(missing) == len(files)):
+    if missing := [f.name for f in files if not f.exists()]:
         print(name, "is left as it is, without", ", ".join(missing[:3]))
         return
     whole = Image.new("RGBA", (across * cell, -(-len(files) // across) * cell))
     for i, f in enumerate(files):
-        if f.name in missing:
-            print(name, "has nothing for", f.stem)
-            continue
         one = Image.open(f).convert("RGBA").resize((cell, cell), Image.LANCZOS)
         whole.paste(one, (i % across * cell, i // across * cell))
     whole.save(TO / f"{name}.webp", quality=88, method=6)

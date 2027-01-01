@@ -112,7 +112,7 @@ it out, and the tests hold the rules against it. A screen that shows chances one
 The condition is rolled as well: Factory New 10%, Minimal Wear 25%, Field-Tested 45%, Battle-Scarred 20%, and an exact wear
 within it. It decides how worn the thing is painted, and no screen of the barrels says it. The three stay on offer until one is kept, even if the player leaves the game.
 
-**Whoever has had everything in a series gets its badge.** It stays when more comes into that barrel later.
+Having everything in a series brings nothing more: no badge and no prize.
 
 ### What can be in them
 
@@ -150,10 +150,10 @@ Another rarity or barrel is one word in the list, and no code.
 
 1. Its entry at the end of `content/rewards/barrels.json`: id, name, a line about what is in it, one about its name, a colour.
 2. What is in it: skins and a Hunter with its id as their `barrel` in `skins.json`. Six things or more.
-3. Its picture: an emblem and colours in `art/barrels`. Its badge: a shape in `art/badges/series.py`.
+3. Its picture: an emblem and colours in `art/barrels`.
 
-It then stands beside the others, has a badge, and can be picked. Nothing else has to be changed. To retire one, give it
-`"open": false`: nobody can pick it any more, and its badge and what came out of it stay. The name may change at any time,
+It then stands beside the others and can be picked. Nothing else has to be changed. To retire one, give it
+`"open": false`: nobody can pick it any more, and what came out of it stays. The name may change at any time,
 the id never.
 
 ### A new Hunter

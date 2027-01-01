@@ -20,14 +20,14 @@ std::vector<OwnedSkin> earned(const Progress& progress, std::string_view weapon)
     for (const Item& i : progress.items)
         if (i.weapon == weapon)
             if (const int look = weapon.empty() ? find_glove(i.look) : find_finish(weapon, i.look); look >= 0) all.push_back({{look, i.wear}, rarity_of(weapon, i.look)});
-    // The cleanest one first of those that look the same.
+    // The cleanest one first of those that look the same, and only that one: nobody is told how worn they are.
     std::stable_sort(all.begin(), all.end(), [](const One& a, const One& b) {
         if (a.rarity != b.rarity) return a.rarity > b.rarity;
         return a.skin.look != b.skin.look ? a.skin.look < b.skin.look : a.skin.wear < b.skin.wear;
     });
     std::vector<OwnedSkin> out{{}};
     for (const One& one : all)
-        if (one.skin != out.back()) out.push_back(one.skin);
+        if (one.skin.look != out.back().look) out.push_back(one.skin);
     return out;
 }
 
@@ -83,12 +83,6 @@ std::string look_name(const Item& item) {
 std::string gift_words(const PropGift& gift) {
     static const char* const where[kPropParts] = {"for a new disguise", "out of your decoys", "when nobody found you"};
     return where[size_t(gift.part)];
-}
-
-std::string wear_text(float wear) {
-    const int digits = int(std::lround(wear * 1000));
-    std::string after = std::to_string(digits % 1000);
-    return std::string(condition_name(wear)) + ", wear " + std::to_string(digits / 1000) + "." + std::string(3 - after.size(), '0') + after;
 }
 
 }  // namespace ph

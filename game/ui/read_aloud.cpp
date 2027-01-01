@@ -280,7 +280,7 @@ std::string Interface::words_for_pay() const {
 std::string Interface::words_for_rewards() const {
     if (rewards_page_ == RewardsPage::kMastery) return "Mastery";
     if (rewards_page_ == RewardsPage::kWanted) return "Wanted posters. A new one comes every day, and a big one every week";
-    if (const std::vector<Badge> wall = all_badges(); rewards_page_ == RewardsPage::kWall) return "Badges. You have " + std::to_string(std::count_if(wall.begin(), wall.end(), [&](Badge b) { return progress.has(b); })) + " of " + std::to_string(wall.size()) + ". Choose up to three for your name card";
+    if (rewards_page_ == RewardsPage::kWall) return "Badges. You have " + std::to_string(std::count_if(progress.badge_days.begin(), progress.badge_days.end(), [](int day) { return day > 0; })) + " of " + std::to_string(kBadges) + ". Choose up to three for your name card";
     std::string out = "Level " + std::to_string(progress.level);
     if (progress.level < kTopLevel) add_words(out, grouped(xp_to_next(progress.level) - progress.xp) + " XP to level " + std::to_string(progress.level + 1));
     const int left = progress.doubled_left(menu_.today);
@@ -399,7 +399,7 @@ void Interface::read_match_news(const HudState& hud) {
         else if (!fresh && low && !a.low) speak("Reload. " + count_of(held.loaded, "round", "rounds") + " left");
         if (h.inspecting && !a.inspecting) {
             const int finish = held.weapon >= 0 ? find_finish(weapon_table()[size_t(held.weapon)].id, held.finish) : -1;
-            speak(finish >= 0 ? finish_table()[size_t(finish)].name + std::string(", ") + weapon + ", " + condition_name(held.wear) : weapon, true);
+            speak(finish >= 0 ? skinned_name(held.weapon, finish) : weapon, true);
         }
         if (!fresh && h.held == a.held && h.full_auto != a.full_auto) speak(h.full_auto ? "Full auto" : "Single shots", true);
         a.full_auto = h.full_auto;

@@ -177,19 +177,7 @@ void Progress::earn(Badge b, int today) {
     if (has(b)) return;
     badge_days[size_t(b)] = std::max(today, 1);
     match.badges.push_back(b);
-    put_on(b);
-}
-
-void Progress::put_on(Badge b) {
-    if (std::find(worn.begin(), worn.end(), Badge::kCount) != worn.end()) wear(b);
-}
-
-int Progress::day_of(Badge b) const {
-    if (b < Badge::kCount) return badge_days[size_t(b)];
-    const int barrel = barrel_of(b);
-    if (barrel < 0 || barrel >= int(barrel_kinds().size())) return 0;
-    const auto at = finished.find(barrel_kinds()[size_t(barrel)].id);
-    return at == finished.end() ? 0 : at->second;
+    if (std::find(worn.begin(), worn.end(), Badge::kCount) != worn.end()) wear(b);  // While there is room.
 }
 
 void Progress::wear(Badge b) {
@@ -277,14 +265,13 @@ std::string to_text(const Progress& p) {
     for (const auto& [kind, count] : p.barrels)
         if (count > 0) out += "barrel " + kind + " " + std::to_string(count) + "\n";
     for (const std::string& weapon : p.surprises) out += "surprise " + weapon + "\n";
-    for (const auto& [barrel, day] : p.finished) out += "finished " + barrel + " " + std::to_string(day) + "\n";
     number("since-legendary", p.since_legendary);
     number("catches", p.catches), number("decoys", p.decoys);
     for (const auto& [what, m] : p.mastery) std::snprintf(line, sizeof line, "mastery %s %d %d %d\n", what.c_str(), m.xp, m.catches, m.paid), out += line;
     for (int b = 0; b < kBadges; ++b)
-        if (p.badge_days[size_t(b)]) std::snprintf(line, sizeof line, "badge %s %d\n", badge_kind(Badge(b)).id.c_str(), p.badge_days[size_t(b)]), out += line;
+        if (p.badge_days[size_t(b)]) std::snprintf(line, sizeof line, "badge %s %d\n", badge_kind(Badge(b)).id, p.badge_days[size_t(b)]), out += line;
     for (Badge b : p.worn)
-        if (is_badge(b)) out += std::string("worn ") + badge_kind(b).id + "\n";
+        if (b < Badge::kCount) out += std::string("worn ") + badge_kind(b).id + "\n";
     for (const auto& [year, times] : p.years) std::snprintf(line, sizeof line, "year %d %d\n", year, times), out += line;
     const Posters& w = p.posters;
     number("poster-day", w.day), number("poster-week", w.week), number("poster-swapped", w.swapped), number("posters-for-barrel", w.big_done);
@@ -325,8 +312,6 @@ void read_text(std::string_view text, Progress& p) {
             if (const std::string_view kind = next(line, ' '); good_id(kind)) p.barrels[std::string(kind)] = number(0, kMostSaved);
         } else if (name == "surprise") {
             if (const std::string_view weapon = next(line, ' '); find_weapon(std::string(weapon).c_str()) >= 0) p.surprises.emplace_back(weapon);
-        } else if (name == "finished") {
-            if (const std::string_view barrel = next(line, ' '); good_id(barrel)) p.finished[std::string(barrel)] = number(1, kMany);
         }
         // From before there were different ones. A golden one was worth more, and a Hunter had one to themselves.
         else if (name == "barrels" || name == "strangers") p.barrels[std::string(kFromLevel)] += number(0, kMostSaved);

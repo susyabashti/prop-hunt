@@ -105,7 +105,6 @@ public:
     std::vector<Item> items;                           // In the order they were earned.
     std::vector<std::string> surprises;                // Ids of weapons that reached a level with a skin for them. It waits as well.
     std::vector<Item> offer;                           // The three of an opened barrel, or the one surprise, until one is kept. They survive leaving the game.
-    std::map<std::string, int, std::less<>> finished;  // Barrels of which the player has had everything, and since which day. More may have come into them since.
     std::vector<std::string> hunters;                  // The ones that the player met, in that order. A few more are there for everybody, see play/hunters.h.
     std::map<std::string, int, std::less<>> hunter_days;  // When, in days since 1970. Not known for those from before this was kept.
     MatchPay match;                                    // Not saved.
@@ -142,8 +141,7 @@ public:
     MasteryLevel mastery_of(std::string_view weapon) const;
     int mastery_xp(std::string_view weapon) const;     // All of them, with every level.
     static int mastery_for_catches(int weapon, int catches, bool alone);  // What a weapon gets for so many. Less is counted for a match `alone` with computer players.
-    bool has(Badge b) const { return day_of(b) > 0; }
-    int day_of(Badge b) const;                         // When it was earned. 0 for one that is still to come.
+    bool has(Badge b) const { return b < Badge::kCount && badge_days[size_t(b)] > 0; }
     int count_for(Badge b) const { return b == Badge::kBounty ? catches : b == Badge::kFox ? decoys : has(b); }
     // Puts it beside the player's name, or takes it away. With three there already, the oldest of them goes.
     void wear(Badge b);
@@ -164,7 +162,6 @@ public:
 private:
     void gain(int more);
     void earn(Badge b, int today);
-    void put_on(Badge b);                              // Beside the name, while there is room.
     void pay_mastery(const std::string& what);
 };
 

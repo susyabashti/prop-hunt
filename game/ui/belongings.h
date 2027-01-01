@@ -24,12 +24,12 @@ struct Belonging {
     int order = 0;                   // The later it came, the higher.
     // What it is: a skin for `weapon`, a pair of gloves, a Hunter or something for the Prop.
     int weapon = -1, look = -1;      // Into weapon_table(), and finish_table() or glove_table().
-    float wear = 0;
+    float wear = 0;                  // Of the least worn one. Never shown: the owner does not want it on a screen for now.
+    int count = 1;                   // How many of them there are.
     int hunter = -1;                 // Into the Hunters it was made from.
     PropGift gift;
     std::string search;              // All that it can be found by, in small letters.
-    std::string whole() const { return worn_out() || hunter >= 0 ? of + " | " + name : name; }  // "AK-47 | Kraken’s Toll", "Hunter | The Lookout".
-    bool worn_out() const { return look >= 0; }  // Whether it has a condition.
+    std::string whole() const { return look >= 0 || hunter >= 0 ? of + " | " + name : name; }  // "AK-47 | Kraken’s Toll", "Hunter | The Lookout".
 };
 // With `progress.everything` that is every skin there is, on the weapon that it was made for.
 std::vector<Belonging> belongings_of(const Progress& progress, const std::vector<HunterKind>& hunters);

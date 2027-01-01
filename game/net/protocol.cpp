@@ -64,12 +64,11 @@ void read_outfit(BitReader& in, Outfit& o) {
 }
 void write_honours(BitWriter& out, const Honours& h) {
     out.bits(h.level, 6), out.bits(h.year, 7), out.bits(h.times, 3);
-    for (Badge b : h.worn) out.bits(uint32_t(b), 8);
+    for (Badge b : h.worn) out.bits(uint32_t(b), 5);
 }
 void read_honours(BitReader& in, Honours& h) {
     h.level = uint8_t(in.bits(6)), h.year = uint8_t(in.bits(7)), h.times = uint8_t(in.bits(3));
-    for (Badge& b : h.worn)
-        if (b = Badge(in.bits(8)); !is_badge(b)) b = Badge::kCount;
+    for (Badge& b : h.worn) b = Badge(std::min(in.bits(5), uint32_t(Badge::kCount)));
 }
 void write_u64(BitWriter& out, uint64_t v) {
     out.u32(uint32_t(v));

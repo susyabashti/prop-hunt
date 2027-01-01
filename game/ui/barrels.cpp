@@ -281,18 +281,14 @@ void Interface::pop_barrel(int which) {
 }
 
 void Interface::keep_prize(int which) {
-    const size_t before = progress.finished.size();
     const std::optional<Item> kept = progress.keep(which, menu_.today);
     if (!kept) return;
     order("keep " + std::to_string(which));
     ui_.forget_focus();
     bench_ = {};
-    box_.complete = progress.finished.size() > before;
     box_.kept = kept;
     box_.kept_age = 0;
-    std::string words = words_about(*kept) + ". " + (kept->weapon == kHunterFound ? "A new Hunter for you" : "It is yours");
-    if (box_.complete && box_.barrel >= 0) add_words(words, kind_at(box_.barrel).name + " is complete, and its badge is yours");
-    speak(words, true);
+    speak(words_about(*kept) + ". " + (kept->weapon == kHunterFound ? "A new Hunter for you" : "It is yours"), true);
 }
 
 std::string Interface::words_about(const Item& item) const {
@@ -444,23 +440,11 @@ void Interface::offered() {
 
 // --- What the player kept ---
 
-// How far they are with the barrel it came out of. Everything in it brings a badge.
+// How far they are with the barrel it came out of.
 void Interface::about_barrel(float2 at, Align align) {
-    if (box_.barrel < 0 || kind_at(box_.barrel).mixed || box_.complete) return;
+    if (box_.barrel < 0 || kind_at(box_.barrel).mixed) return;
     const std::string words = kind_at(box_.barrel).name + ", " + words_about_found(box_.barrel);
     ui_.paint.text(words, at.x, at.y, Ui::on_scene(19).at(align));
-}
-void Interface::barrel_done(float2 middle) {
-    if (!box_.complete || box_.barrel < 0) return;
-    Painter& p = ui_.paint;
-    const float t = ui_.calm ? 1 : saturate((box_.kept_age - 0.5f) / 0.45f);
-    if (t <= 0) return;
-    p.push_opacity(min(t * 2, 1.f));
-    badge_picture(earned_badge(barrel_badge(box_.barrel)), around(middle, 200, 200).grown(ui_.calm ? 0 : 30 * (1 - spring_out(t))));
-    const std::string name = kind_at(box_.barrel).name + " is complete";
-    p.text(name, middle.x, middle.y + 104, ui_.fitted(name, 300, Ui::title(23)).at(Align::kCentre));
-    p.text("Its badge is yours", middle.x, middle.y + 136, Ui::on_scene(18).at(Align::kCentre));
-    p.pop();
 }
 
 // A weapon is drawn live, so it is seen as it really is, wear and all. Nothing says how worn it is.
@@ -476,10 +460,9 @@ void Interface::kept_prize(const Item& item) {
         showcase(glove_picture(find_glove(item.look), profile.hunter), {390, 100, 660, 440}, 560, 520);
     }
     const std::string name = title_of(item);
-    p.text(name, 720, 602, ui_.fitted(name, box_.complete ? 800 : 1100, Ui::title(50, on_scene(colour_of(item)))).at(Align::kCentre));
+    p.text(name, 720, 602, ui_.fitted(name, 1100, Ui::title(50, on_scene(colour_of(item)))).at(Align::kCentre));
     rarity_marks(rarity_of(item.weapon, item.look), 720, 704, Align::kCentre, true);
     about_barrel({720, 668}, Align::kCentre);
-    barrel_done({1262, 640});
 
     const bool more = progress.waiting() > 0;
     const auto on = [this, more] { more ? next_box() : back(); };
@@ -508,7 +491,6 @@ void Interface::new_hunter() {
     p.text(h.name, kLeft, 330, ui_.fitted(h.name, kWide, Ui::title(58, on_scene(colour_of_hunter(h)))));
     rarity_marks(h.rarity, kLeft, 415, Align::kLeft, true);
     about_barrel({kLeft, 440}, Align::kLeft);
-    barrel_done({1060, 150});
     const WidgetId id = Ui::id("play-as");
     ui_.focus_first(id);
     ui_.main_action(id);

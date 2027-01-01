@@ -288,7 +288,6 @@ private:
     void new_hunter();
     bool met_one() const { return box_.comes >= 0 && box_.kept && box_.kept->weapon == kHunterFound; }
     void about_barrel(float2 at, Align align);
-    void barrel_done(float2 middle);
     int hunter_with(std::string_view id) const;   // A place in `hunter_kinds`, or -1.
     std::string title_of(const Item& item) const;  // "MP5 | Emerald", "Hunter | The Lookout".
     void item_picture(const Item& item, Rect room, float shelf);
@@ -544,7 +543,6 @@ private:
         uint32_t kept = 0;                        // What was picked before "Any map".
         Scrolled scrolled;
     } maps_;
-    Scrolled badges_at_;                          // The wall of them.
     Scrolled history_;                            // The matches of an account.
     int slot_ = 0;
     struct Carry {                                // The rest of the Loadout.
@@ -608,7 +606,6 @@ private:
         float all = -1;                           // Since the last of them, while they pop by themselves.
         float clock = 0, kept_age = 0;
         std::optional<Item> kept{};
-        bool complete = false;                    // That was the last of what is in this barrel.
         int comes = -1;                           // A Hunter is among the three: a place in `hunter_kinds`.
         float asked = -1;                         // Seconds since our servers were asked what is in it, or below 0.
         WidgetId focus = 0;                       // While they pick a barrel.

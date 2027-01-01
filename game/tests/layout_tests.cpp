@@ -215,17 +215,6 @@ struct Kind {
 };
 
 // As long as a name may be, see clean_name() in net/protocol.h.
-// The last one of a barrel, kept this moment. Hunters have a screen of their own, so it is never them.
-void complete(Interface& ui, std::string_view barrel) {
-    Progress& p = ui.progress;
-    p = {};
-    for (const Prize& s : skins_in(barrel))
-        if (s.weapon == kHunterFound) p.hunters.emplace_back(s.look);
-        else if (p.offer.empty()) p.offer = {{std::string(s.weapon), std::string(s.look), 0.1f, 0, 0, std::string(barrel)}};
-        else p.items.push_back({std::string(s.weapon), std::string(s.look), 0.1f});
-    ui.show_barrel(1, 0);
-}
-
 const char* const kLongNames[] = {"Bartholomew Hastings", "Maximilian Wetherbee", "Wilhelmina Overstrom", "Montgomery Ashworthy", "Gwendolyn Marchwood", "Cornelius Winterbomb",
                                   "Rosamund Quackenbush", "Thaddeus Hummingbird", "Seraphina Goldhammer", "Evangeline Moonwater", "Archibald Mudwrestle"};
 void long_names(MenuState& menu, HudState& hud) {
@@ -502,7 +491,6 @@ std::vector<Kind> everything() {
                 else g.ui.progress.items.push_back({std::string(s.weapon), std::string(s.look), 0.1f});
             g.ui.pick_barrel(b);
         });
-        if (!barrel_kinds()[size_t(b)].mixed) add("barrel-complete", barrel_kinds()[size_t(b)].name, [b](Game& g) { complete(g.ui, barrel_kinds()[size_t(b)].id); });
     }
     add("barrel-pick", "three weapons with many skins", [](Game& g) { g.ui.profile.loadout.weapon[0] = find_weapon("m4a1-s"); });
     for (const int level : {1, 9, 40})
