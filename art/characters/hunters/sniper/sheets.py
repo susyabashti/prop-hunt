@@ -77,6 +77,7 @@ def pieces():
     # the pullover bunches up behind his belt: take out the folds that lie on one another
     k = step(sc.waist(B) + 0.16, sc.waist(B) + 0.10, shirt["x"][:, 2]) * (shirt["arm"] < 0.3)
     shirt = {**shirt, "x": shirt["x"] + (c.relax(shirt["x"], shirt["F"], 30, 0.6) - shirt["x"]) * k[:, None]}
+    shirt["x"] = snug(shirt["x"], shirt["arm"] > 0.9, B)
     g = Rig(H, B, shirt, trousers, PAL)
     waist, neck = sc.waist(B), B["neck_01"][1]
     g.plates()
@@ -117,6 +118,24 @@ def pieces():
     legs = [uniform.trouser_pieces(x, G, W, rest, B, lambda t: p_trousers(t, B), 3150, lambda u, z: step(0.0, -0.004, CARGO(u, z, B)), 0.0080, middle=True)]
     legs += uniform.boot_pieces(boots, B, bx, bW, PAL, lambda t: p_boot(t, B, sc.TALL), uniform.lace_paint(PAL), *LACES, 0.9, 800, lugs=17, lip=0.0100, lace_r=0.0021, hooks=False)
     return H, B, dict(body=body, legs=legs, gear=g.out, gloves=[sew.glove(gloves, B, p_glove, 2400)], hat=headgear.pieces(H))
+
+
+def snug(x, sleeve, B, free=0.052, more=0.018):
+    """The sleeves sag below the forearms while the arms hang. Lifted to a rifle, such a bag of cloth would go through its magazine. So between the elbow and the cuff it keeps only a part of its slack.
+    free = how far from the bone nothing changes, more = the most that it stands off beyond that."""
+    x = np.array(x, float)
+    for s in "lr":
+        a_, b_ = B["lowerarm_" + s][1], B["hand_" + s][1]
+        way = (b_ - a_) / np.linalg.norm(b_ - a_)
+        t = (x - a_) @ way
+        out = x - a_ - np.outer(t, way)
+        r = np.maximum(np.linalg.norm(out, axis=1), 1e-9)
+        k = sleeve & (x[:, 0] * a_[0] > 0) & (r > free - 0.008)
+        edge = free - 0.008 * step(0.13, 0.20, t)  # snugger near the cuff
+        less = np.where(r > edge, edge + more * (1 - 0.55 * step(0.13, 0.20, t)) * np.tanh((r - edge) / 0.030), r)
+        share = step(0.030, 0.090, t) * step(0.330, 0.290, t) * k
+        x += out * ((less / r - 1) * share)[:, None]
+    return x
 
 
 def tucked(x, rest, boots):
