@@ -92,7 +92,7 @@ def helmet(H, pal, style="gun"):
     if style == "gun":
         patches += [(left, (-0.008, 0.062), (0.062, 0.024), 0.011), (back, (0, 0.070), (0.066, 0.028), 0.005)]
     else:
-        patches += [(left, (-0.004, 0.064), (0.060, 0.030), 0.005), (left, (0.064, 0.038), (0.034, 0.036), 0.005), (left, (-0.060, 0.050), (0.026, 0.026), 0.005), (back, (0, 0.074), (0.088, 0.028), 0.005), (back, (0, 0.032), (0.094, 0.034), 0.005), (back, (0, -0.010), (0.080, 0.026), 0.005)]
+        patches += [(left, (-0.004, 0.064), (0.060, 0.030), 0.005), (left, (0.064, 0.038), (0.034, 0.036), 0.005), (left, (-0.060, 0.050), (0.026, 0.026), 0.005), (back, (0, 0.078), (0.088, 0.024), 0.005)]
     az_ = lambda P: np.arctan2((P[:, 0]) / S.A, -(P[:, 1] - S.mid[1]) / S.B)
     rails = rail_line(S)
 
@@ -252,7 +252,7 @@ def mask(H, weights, pal, folds=0.0, top=None):
         grid, side, along = (0.0044, 36, 150) if fine else (0.0165, 9, 34)
         hole = slot(H, 96 if fine else 26)
         az = np.linspace(-np.pi, np.pi, along)
-        low, high = np.radians(bottom(az) - (6 if folds else 0)), np.radians(top(az))
+        low, high = np.radians(bottom(az) - (13 if folds else 0)), np.radians(top(az))
         up = np.linspace(low[0], high[0], side)
         edge = np.concatenate([np.stack([az, low], 1), np.stack([0 * up + np.pi, up], 1)[1:], np.stack([az[::-1], high[::-1]], 1)[1:], np.stack([0 * up - np.pi, up[::-1]], 1)[1:-1]])
         p = shell.lattice((-np.pi * K, np.pi * K), (np.radians(-112) * K, np.radians(60) * K), grid)

@@ -99,7 +99,7 @@ class Rig:
 
     PLATE = np.array([(-0.088, -0.175), (0.088, -0.175), (0.130, -0.140), (0.132, 0.055), (0.072, 0.170), (-0.072, 0.170), (-0.132, 0.055), (-0.130, -0.140)])
 
-    def plates(self, star_=True, shown=(True, True)):
+    def plates(self, star_=0.050):
         ring = mt.round_off(self.PLATE, (0.02, 0.02, 0.03, 0.05, 0.016, 0.016, 0.05, 0.03), 3)
         prof = [(0.006, -0.034), (0.0, -0.026), (0.0, 0.0090), (0.0035, 0.0140), (0.0110, 0.0165)]
         pal = self.pal
@@ -110,11 +110,11 @@ class Rig:
             k.rows(t.u, t.v, (0.032, -0.018, -0.068, -0.118), -0.126, 0.126)
             d = slab(t.u, t.v, 0.166, 0.068, 0.004, (0, 0.092))
             k.patch(d, 0.0022, "velcro", along=t.u + t.v)
-            if star_:  # the star every Hunter wears, here sewn in the colours of the cloth
-                e = slab(t.u, t.v, 0.046, 0.046, 0.023, (0.050, 0.092))
+            if star_ is not None:  # the star every Hunter wears, here sewn in the colours of the cloth
+                e = slab(t.u, t.v, 0.046, 0.046, 0.023, (star_, 0.092))
                 k.patch(e, 0.0014, "nylon", pal["star"][0], sewn=0)
                 k.tint(pal["star"][1], 0.55 * step(0.0016, 0.0008, np.abs(e + 0.0016)))
-                s = star(t.u, t.v, 0.0175, (0.050, 0.092))
+                s = star(t.u, t.v, 0.0175, (star_, 0.092))
                 thread = 0.5 + 0.5 * np.sin((t.u * 0.8 + t.v) * 2 * np.pi / 0.0011)
                 k.tint(pal["star"][1], step(0.0003, -0.0003, s) * (0.75 + 0.25 * thread)).up(0.0006 * step(0.0004, -0.0008, s))
             return self.bound(k, t)
@@ -558,8 +558,8 @@ class Rig:
             k.cut(np.where(on, d, 9), 0.0016, 0.0012, 0.35).up(0.0022 * step(0.0, 0.0030, np.where(on, d, -9)))
             for v in (0.030, -0.040):
                 k.cut(np.where(on & (d > 0.004), np.abs(t.v - v - 0.25 * t.u ** 2 * 20), 9), 0.0014, 0.0010, 0.25)
-            for x, y in ((0.046, 0.060), (0.053, -0.018), (0.040, -0.070)):
-                r = np.hypot(np.abs(t.u) - x, t.v - y)
+            for x, y in ((0.047, 0.058), (0.054, -0.016), (0.041, -0.068)):
+                r = np.hypot(np.abs(t.u) - x, t.v - y) * 0.75
                 k.tint(pal["eyelet"], 0.85 * step(0.0042, 0.0036, np.where(on, r, 9))).up(0.0010 * np.sqrt(np.clip(1 - (np.where(on, r, 9) / 0.0042) ** 2, 0, 1))).cut(np.where(on, np.abs(r - 0.0046), 9), 0.0008, 0.0006, 0.45)
             k.over(step(0.0075, 0.0068, t.h), "nylon")
             n = np.abs(st.n_(t.P, 55, 733, 2))

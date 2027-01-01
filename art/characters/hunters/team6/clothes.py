@@ -21,7 +21,7 @@ def waist(B):
 
 def shirt(H, B, body, bodies):
     """A field shirt of the same desert cloth all over, looser than a stretch shirt, with a low collar."""
-    return uniform.combat_shirt(H, B, body, bodies, high=0.006, room=0.010, arms=0.018, folds=(0.045, 0.085), lived=0.034, seed=95)
+    return uniform.combat_shirt(H, B, body, bodies, high=0.014, room=0.010, arms=0.018, folds=(0.045, 0.085), lived=0.034, seed=95)
 
 
 def boots(H, B, body, bodies):

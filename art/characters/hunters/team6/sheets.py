@@ -19,7 +19,7 @@ from skinpaint import step
 
 # sand from helmet to boots, nylon a little browner, black only where there is glass, rubber or a magazine
 PAL = dict(nylon="#8f7d62", web="#9c8a6d", velcro="#84735a", thread="#b5a486", pale="#cdbd9f", dirt="#a8977c", hard="#8c7b62", dark="#2f3032", helmet="#b09e88", cup="#a08d72", strap="#857459", mask="#2b2c2f",
-           star=("#6a5a43", "#b9a784"), mag="#3a3b3e", buckle="#85745a", tag="#8c7a5d", cloth="#b5a392", suede="#b39f88", suede_dark="#907c64", gum="#9a8871", eyelet="#8d7e66", lace="#94826a", glove="#6d5640", palm="#5d4936", cap="#917c5f")
+           star=("#54452f", "#c0ae8a"), mag="#3a3b3e", buckle="#85745a", tag="#8c7a5d", cloth="#b5a392", suede="#b39f88", suede_dark="#907c64", gum="#9a8871", eyelet="#8d7e66", lace="#94826a", glove="#6d5640", palm="#5d4936", cap="#917c5f")
 CAMO = ("#b9a898", "#a28e7d", "#7c6552", "#c9bcb0")  # the ground, a mid tone, the darkest spots, the palest spots
 COVER, TUCK, CALM, MOVES = hw.cover, hw.tuck, hw.calm, ("mask",)
 
@@ -78,7 +78,7 @@ def pieces():
     trousers = {**trousers, "W": tailor.leg_weights(trousers, B, names)}
     g = carrier.Rig(H, B, shirt, trousers, PAL)
     waist = tc.waist(B)
-    g.plates()
+    g.plates(-0.052)
     g.shoulders()
     g.sides((-0.038, -0.086, -0.134), 0.046, "six")
     g.magazines()
