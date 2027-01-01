@@ -160,7 +160,9 @@ def main(path):
                 acc["min"], acc["max"] = v.astype("<f4").min(0).tolist(), v.astype("<f4").max(0).tolist()
     lose = getattr(hunter(nodes[g["scenes"][0]["nodes"][0]]["name"]), "UNSEEN", None)
     if lose:  # what always lies under cloth can only come through it
-        out = np.isin(lab, [k for k in boxes if lose["pick"](*box(lab == k))]) & lose["at"](up(x))
+        out = np.zeros(len(x), bool)
+        for q in lose:
+            out |= np.isin(lab, [k for k in boxes if q["pick"](*box(lab == k))]) & q["at"](up(x))
         start = 0
         for acc, count in parts:
             f = get(acc).reshape(-1, 3)

@@ -479,12 +479,12 @@ def p_fold(t):
     k = np.zeros(len(v), np.float32)
     away = np.abs(np.degrees(th)) < 176  # not where the first thread meets the last
     onarm = np.abs(np.degrees(th) - 88) < 45
-    lines = [(t.P[:, 1] - HERE["neck"][1] - 0.012 + along - t.get("arc"), onarm)]  # over the arm they run down the arm
+    lines = [(t.P[:, 1] - HERE["neck"][1] - 0.012 + along - t.get("arc"), onarm, 0.58, 1)]  # over the arm they run down the arm
     for spot, way, q, deg in HERE["strokes"]:  # elsewhere straight down, as the cloth was woven, and only a little with its folds
-        lines.append((0.8 * ((t.P - spot) @ way) + 0.2 * (along - q), away & ~onarm & (np.cos(th - deg) > 0.8)))
-    for x, where_ in lines:  # three strokes side by side, the middle one longer
+        lines.append((0.8 * ((t.P - spot) @ way) + 0.2 * (along - q), away & ~onarm & (np.cos(th - deg) > 0.8), *((0.70, 0.72) if 0 < deg < 1 else (0.58, 1))))  # on his left the cloth folds over higher up
+    for x, where_, mid, size in lines:  # three strokes side by side, the middle one longer
         for j, long in ((-1, 0.34), (0, 0.46), (1, 0.34)):
-            k = np.maximum(k, step(0.0012, -0.0010, np.abs(x - j * 0.0175) - 0.0042) * step(0.02, 0.0, np.abs(v - 0.58) - long / 2) * where_)
+            k = np.maximum(k, step(0.0012, -0.0010, np.abs(x - j * 0.0175) - 0.0042) * step(0.02, 0.0, np.abs(v - mid) - long * size / 2) * where_)
     C, h = woven(C, h, k, fuzz)
     pipe = step(0.0070, 0.0056, rim) * (v < 1.02)
     C = st.mix(C, PIPE, 0.88 * pipe)
