@@ -207,6 +207,8 @@ def pieces():
     # ---- shirt: only what shows
     x, F, arm, along = shirt["x"], shirt["F"], shirt["arm"], shirt["along"]
     x = sew.open_armpits(x, shirt["rest"], B)
+    bunch = step(0.54, 0.70, along) * step(0.90, 0.84, along) * (arm > 0.6) * (x[:, 0] > 0)
+    x = c.relax(x, F, 90, 0.6, hold=1 - bunch)  # above the cuff the sleeve gathers, but does not fall over it: so few triangles would tear there
     under = x[:, 2] < B["upperarm_l"][1][2] - 0.06
     x, k = fit.tuck(x, F, vest, 0.0065, 0.09, arm < np.where(under, 0.55, 0.92))
     whole = x.copy()
@@ -254,11 +256,11 @@ def pieces():
         out_ = np.array([0.9 if s == "l" else -0.9, 0.15, -0.5])
         out_ -= ax * (out_ @ ax)
         out_ /= np.linalg.norm(out_)
-        for g in (0.835, 0.915) if s == "l" else ():  # the poncho covers the other cuff
+        for g in (0.918,) if s == "l" else ():  # the poncho covers the other cuff
             c0 = u0 + (u1 - u0) * g
             hit, nr, *_ = tree.ray_cast(Vector(c0 + out_ * 0.12), Vector(-out_))
             if hit is not None:
-                o.solid(f"cuff button{s}{g}", button()[0] @ sew.frame(nr).T + np.array(hit), button()[1], p_horn, 0.9, at=hit)
+                o.solid(f"cuff button{s}{g}", button()[0] @ sew.frame(nr).T + np.array(hit) + np.array(nr) * 0.0016, button()[1], p_horn, 0.9, at=hit)
                 o.out[-1].W = np.repeat(sew.nearest(whole, np.array(hit)[None], shirtW)[0], len(o.out[-1].x), 0)
 
     # ---- jeans, boots, belt
@@ -309,10 +311,10 @@ def pieces():
         ex, eF, er = c.compact(x, F[(part[F] == j).all(1)], tie["rest"])
         y, T = a.lighter(ex, eF, 110)
         o.out.append(a.Piece(f"scarf end{j}", y, T, a.hi(ex, eF, rest=er - tie["knot"], ridge=sew.ridges(ex, eF, 3)), np.zeros(len(T), int), p_scarf_end, 1.1, W=np.repeat(rigid(tie["knot"]), len(y), 0)))
-    for n_, (v, f, more) in enumerate(pirate_knot()):  # one turn lies across, the other is pulled over it
+    for n_, (v, f, more) in enumerate(pirate_knot(72, 84)):  # one turn lies across, the other is pulled over it
         q = v[:, [0, 2, 1]] * (1, -1, 1) * 0.42 + tie["knot"]
         f = f[:, ::-1] if (c.normals(q, f) * (q - q.mean(0))).sum() < 0 else f
-        y, T = a.lighter(q, f, 130)
+        y, T = a.lighter(q, f, 210)
         o.out.append(a.Piece(f"scarf knot{n_}", y, T, a.hi(q, f, ridge=sew.ridges(q, f, 3), fold=more), np.zeros(len(T), int), p_scarf_end, 1.1, W=np.repeat(rigid(tie["knot"]), len(y), 0)))
 
     # ---- the poncho. Its weights change slowly from the chest to the arm: a blanket is one piece
@@ -367,7 +369,11 @@ def pieces():
     ring = x.reshape(-1, cols, 3)[row]
     arc = np.r_[0, np.cumsum(np.linalg.norm(np.diff(ring, axis=0), axis=1))]
     zero = lambda deg: np.interp(np.radians(deg), th[:cols], arc)
-    HERE["strokes"] = [zero(deg) for deg in (-41, 25, 88, 168)]
+    HERE["strokes"] = []
+    for deg in (-41, 25, 168):  # where the strokes sit: place, the way along the cloth there, and how far along it is
+        k = np.abs(np.degrees(th[:cols]) - deg).argmin()
+        way = ring[(k + 6) % cols] - ring[k - 6]
+        HERE["strokes"].append((ring[k], way / np.linalg.norm(way), zero(deg), np.radians(deg)))
     h = a.hi(x, F, rest=fold["rest"], ridge=sew.ridges(x, F, 16), arc=np.tile(arc, len(x) // cols).astype(np.float32), v=fold["v"].astype(np.float32), rim=np.where(fold["v"] <= 1, cKDTree(x[np.abs(fold["v"] - 1) < 1e-6]).query(x)[0], 0.02).astype(np.float32), cs=np.stack([np.sin(th), np.cos(th)], 1).astype(np.float32))
     y, T = a.lighter(x, F, 1620)
     m = y[T].mean(1)
@@ -473,7 +479,9 @@ def p_fold(t):
     k = np.zeros(len(v), np.float32)
     away = np.abs(np.degrees(th)) < 176  # not where the first thread meets the last
     onarm = np.abs(np.degrees(th) - 88) < 45
-    lines = [(along - q, away & ~onarm) for i, q in enumerate(HERE["strokes"]) if i != 2] + [(t.P[:, 1] - HERE["neck"][1] - 0.012 + along - t.get("arc"), onarm)]  # over the arm they run down the arm
+    lines = [(t.P[:, 1] - HERE["neck"][1] - 0.012 + along - t.get("arc"), onarm)]  # over the arm they run down the arm
+    for spot, way, q, deg in HERE["strokes"]:  # elsewhere straight down, as the cloth was woven, and only a little with its folds
+        lines.append((0.8 * ((t.P - spot) @ way) + 0.2 * (along - q), away & ~onarm & (np.cos(th - deg) > 0.8)))
     for x, where_ in lines:  # three strokes side by side, the middle one longer
         for j, long in ((-1, 0.34), (0, 0.46), (1, 0.34)):
             k = np.maximum(k, step(0.0012, -0.0010, np.abs(x - j * 0.0175) - 0.0042) * step(0.02, 0.0, np.abs(v - 0.58) - long / 2) * where_)
@@ -622,7 +630,7 @@ def p_scarf_end(t):
     rd = t.get("ridge")
     C = st.mix(C, "#5c5c60", np.clip(0.10 + rd * 50 + 0.35 * step(0.003, 0.0, t.hem), 0, 0.5))
     line = np.exp(-((t.hem - 0.0042) / 0.0005) ** 2)
-    return dict(color=st.shade(C, 1 - np.clip(-rd * 70, 0, 0.45) - 0.25 * line), rough=r, height=h - 0.0003 * line, cloth="cotton twill")
+    return dict(color=st.shade(C, 1 - np.clip(-rd * 70, 0, 0.45) - 0.25 * line), rough=r, height=h - 0.0003 * line, cloth="cotton canvas")
 
 
 def p_hat(t):

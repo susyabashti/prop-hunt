@@ -24,4 +24,11 @@ def _hip(p):
     return step(0.02, -0.03, p[:, 0]) * step(-0.27, -0.22, p[:, 0]) * step(-0.03, -0.07, p[:, 1]) * step(1.40, 1.32, p[:, 2])
 
 
-SETTLE = dict(at=_hip, gap=0.007, size=(0.4, 0.9))
+def _hem(p):
+    """The lower edge of the part folded round his shoulders, in front: the poncho below must not come out over it."""
+    from skinpaint import step
+    return step(1.60, 1.57, p[:, 2]) * step(0.02, -0.03, p[:, 1])
+
+
+SETTLE = (dict(pick=lambda low, high: low[2] < 0.9 and high[0] - low[0] > 0.5, at=_hip, gap=0.007, arms=0.35),
+          dict(pick=lambda low, high: low[2] > 1.4 and high[0] - low[0] > 0.5, at=_hem, gap=0.004, arms=2, under=lambda low, high: low[2] < 0.9 and high[0] - low[0] > 0.5))

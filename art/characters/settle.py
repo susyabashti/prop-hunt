@@ -1,8 +1,9 @@
 """Loose cloth that would cut into what is below it once the arms hang down: python settle.py <model.glb>
 
 A Hunter is made with his arms held away from him, and a poncho follows the arm when it comes down. Here the cloth is pushed clear in the pose
-in which he stands at ease (his clip "idle"), and the change is brought back to the pose he is made in. SETTLE in hunters/<name>/__init__.py says
-where: at = a function of the points, 0 to 1, and gap = how far off it stays."""
+in which he stands at ease (his clip "idle"), and the change is brought back to the pose he is made in. SETTLE in hunters/<name>/__init__.py lists
+what, one after the other: pick = which cloth, from its lowest and highest corner; at = where, a function of the points, 0 to 1; gap = how far off it stays;
+arms = how much of the arms may be in what it is kept off; under = what that is, if not everything. All with z up, looking along +y at him."""
 import json
 import os
 import struct
@@ -54,7 +55,7 @@ def main(path):
         assert "byteStride" not in v
         return np.frombuffer(blob, KIND[a["componentType"]], a["count"] * WIDE[a["type"]], v.get("byteOffset", 0) + a.get("byteOffset", 0)).reshape(a["count"], -1)
     nodes = g["nodes"]
-    how = hunter(nodes[g["scenes"][0]["nodes"][0]]["name"]).SETTLE
+    every = hunter(nodes[g["scenes"][0]["nodes"][0]]["name"]).SETTLE
     parent = {c: i for i, q in enumerate(nodes) for c in q.get("children", [])}
     local = {i: [q.get("rotation", [0, 0, 0, 1.0]), q.get("translation", [0, 0, 0.0])] for i, q in enumerate(nodes)}
     for ch in next(a for a in g["animations"] if a["name"] == "idle")["channels"]:
@@ -89,53 +90,59 @@ def main(path):
     _, lab = connected_components(near, False)
     spread = diags(1 / np.maximum(np.asarray(near.sum(1)).ravel(), 1)) @ near
 
-    low, high = how["size"]
+    up = lambda p: np.stack([p[..., 0], -p[..., 2], p[..., 1]], -1)
+    box = lambda on: (np.array([x[on, 0].min(), -x[on, 2].max(), x[on, 1].min()]), np.array([x[on, 0].max(), -x[on, 2].min(), x[on, 1].max()]))
+    posed, moved = np.einsum("ikl,il->ik", R[:, :3, :3], x) + R[:, :3, 3], np.zeros_like(x)
     boxes = {k: (x[lab == k].min(0), x[lab == k].max(0), (lab == k).sum()) for k in np.unique(lab)}
-    cloth = max((k for k, (lo, hi, c) in boxes.items() if (hi - lo)[0] > low), key=lambda k: (boxes[k][1] - boxes[k][0])[1] if (boxes[k][1] - boxes[k][0])[1] < high else 0)  # the one that hangs longest
-    mine = lab == cloth
-    print(f"  settle: a cloth of {mine.sum()} points, {(boxes[cloth][1] - boxes[cloth][0]).round(2)} m")
-    d, _ = cKDTree(x[mine]).query(x)
-    hems = np.zeros(len(x), bool)  # its edge and its tassels go where it goes
-    for k, (lo, hi, c) in boxes.items():
-        on = lab == k
-        if k != cloth and d[on].max() < 0.075 and d[on].min() < 0.006 and (c < 30 or d[on].max() < 0.009):
-            hems |= on
-    y = np.einsum("ikl,il->ik", R[:, :3, :3], x) + R[:, :3, 3]
-    free = how["at"](np.stack([x[:, 0], -x[:, 2], x[:, 1]], 1)) * mine
-    Tc, To = T[mine[T].all(1)], T[~(mine | hems)[T].any(1) & (a[T] < 0.35).all(1)]
-    N = normals(y, To)
-    c0, b0 = dense(To)
-    P = np.einsum("ijk,ij->ik", y[c0], b0)
-    Q = np.einsum("ijk,ij->ik", N[c0], b0)
-    tree = cKDTree(P)
-    Tc = Tc[(free[Tc] > 0).any(1)]
-    c1, b1 = dense(Tc)
-    start = y.copy()
-    for turn in range(14):
-        p = np.einsum("ijk,ij->ik", y[c1], b1)
-        d, i = tree.query(p)
-        up = ((p - P[i]) * Q[i]).sum(1)
-        need = np.clip(how["gap"] - up, 0, 0.04) * (d < 0.05) * np.einsum("ij,ij->i", free[c1], b1)
-        if turn in (0, 13):
-            print(f"  settle: {int((need > how['gap']).sum())} of {len(p)} places inside, up to {(need.max() - how['gap']) * 1000:.0f} mm")
-        most, push = np.zeros(len(x)), np.zeros_like(x)
-        for k in range(3):  # each corner goes as far as the worst place on its triangles asks
-            order = np.argsort(need)
-            ids = c1[order, k]
-            better = need[order] > most[ids]
-            push[ids[better]], most[ids[better]] = (Q[i] * need[:, None])[order][better], need[order][better]
-        move = push.copy()
-        for _ in range(3):
-            move = spread @ move
-        big = np.linalg.norm(push, axis=1) > np.linalg.norm(move, axis=1)
-        y = y + np.where(big[:, None], push, move) * np.where(mine, 1, 0)[:, None] * (0.7 if turn < 12 else 1)
-        if turn < 11:  # thick cloth has no small bumps
-            y = y + (spread @ y - y) * (0.35 * (free > 0) * (np.linalg.norm(y - start, axis=1) > 0.001))[:, None]
-    shift = y - start
-    tc = cKDTree(start[mine])
-    shift[hems] = shift[mine][tc.query(start[hems])[1]]
-    moved = np.einsum("ikl,il->ik", np.linalg.inv(R[:, :3, :3]), shift)
-    print(f"  settle: {int((np.linalg.norm(moved, axis=1) > 1e-4).sum())} points moved, up to {np.linalg.norm(moved, axis=1).max() * 1000:.0f} mm")
+    for how in every:
+        fits = [k for k in boxes if how["pick"](*box(lab == k))]
+        cloth = max(fits, key=lambda k: boxes[k][2])
+        below = np.isin(lab, [k for k in boxes if "under" not in how or how["under"](*box(lab == k))])
+        mine = lab == cloth
+        print(f"  settle: a cloth of {mine.sum()} points, {(up(boxes[cloth][1]) - up(boxes[cloth][0])).round(2)} m")
+        d, _ = cKDTree(x[mine]).query(x)
+        hems = np.zeros(len(x), bool)  # its edge and its tassels go where it goes
+        for k, (lo, hi, c) in boxes.items():
+            on = lab == k
+            if k != cloth and d[on].max() < 0.075 and d[on].min() < 0.006 and (c < 30 or d[on].max() < 0.009):
+                hems |= on
+        y = posed.copy()
+        free = how["at"](up(x)) * mine
+        Tc, To = T[mine[T].all(1)], T[~(mine | hems)[T].any(1) & (a[T] < how["arms"]).all(1) & below[T[:, 0]]]
+        N = normals(y, To)
+        c0, b0 = dense(To)
+        P = np.einsum("ijk,ij->ik", y[c0], b0)
+        Q = np.einsum("ijk,ij->ik", N[c0], b0)
+        tree = cKDTree(P)
+        Tc = Tc[(free[Tc] > 0).any(1)]
+        c1, b1 = dense(Tc)
+        start = y.copy()
+        for turn in range(14):
+            p = np.einsum("ijk,ij->ik", y[c1], b1)
+            d, i = tree.query(p)
+            high = ((p - P[i]) * Q[i]).sum(1)
+            need = np.clip(how["gap"] - high, 0, 0.04) * (d < 0.05) * np.einsum("ij,ij->i", free[c1], b1)
+            if turn in (0, 13):
+                print(f"  settle: {int((need > how['gap']).sum())} of {len(p)} places inside, up to {(need.max() - how['gap']) * 1000:.0f} mm")
+            most, push = np.zeros(len(x)), np.zeros_like(x)
+            for k in range(3):  # each corner goes as far as the worst place on its triangles asks
+                order = np.argsort(need)
+                ids = c1[order, k]
+                better = need[order] > most[ids]
+                push[ids[better]], most[ids[better]] = (Q[i] * need[:, None])[order][better], need[order][better]
+            move = push.copy()
+            for _ in range(3):
+                move = spread @ move
+            big = np.linalg.norm(push, axis=1) > np.linalg.norm(move, axis=1)
+            y = y + np.where(big[:, None], push, move) * np.where(mine, 1, 0)[:, None] * (0.7 if turn < 12 else 1)
+            if turn < 11:  # thick cloth has no small bumps
+                y = y + (spread @ y - y) * (0.35 * (free > 0) * (np.linalg.norm(y - start, axis=1) > 0.001))[:, None]
+        shift = y - start
+        tc = cKDTree(start[mine])
+        shift[hems] = shift[mine][tc.query(start[hems])[1]]
+        posed = posed + shift
+        moved += np.einsum("ikl,il->ik", np.linalg.inv(R[:, :3, :3]), shift)
+        print(f"  settle: {int((np.linalg.norm(shift, axis=1) > 1e-4).sum())} points moved, up to {np.linalg.norm(shift, axis=1).max() * 1000:.0f} mm")
     before, after = normals(x, T), normals(x + moved, T)
     change = (after - before) * (np.linalg.norm(moved, axis=1) > 1e-4)[:, None]
     for at, m, c in src:
