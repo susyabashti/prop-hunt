@@ -32,3 +32,5 @@ def _hem(p):
 
 SETTLE = (dict(pick=lambda low, high: low[2] < 0.9 and high[0] - low[0] > 0.5, at=_hip, gap=0.007, arms=0.35),
           dict(pick=lambda low, high: low[2] > 1.4 and high[0] - low[0] > 0.5, at=_hem, gap=0.004, arms=2, under=lambda low, high: low[2] < 0.9 and high[0] - low[0] > 0.5))
+# vest and fleece on his right side, always under the poncho
+UNSEEN = dict(pick=lambda low, high: low[2] > 1.05 and high[2] > 1.45 and high[0] < 0.25 and low[0] < -0.19 and low[2] < 1.35, at=lambda p: p[:, 0] < -0.125)

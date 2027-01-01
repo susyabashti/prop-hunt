@@ -3,7 +3,8 @@
 A Hunter is made with his arms held away from him, and a poncho follows the arm when it comes down. Here the cloth is pushed clear in the pose
 in which he stands at ease (his clip "idle"), and the change is brought back to the pose he is made in. SETTLE in hunters/<name>/__init__.py lists
 what, one after the other: pick = which cloth, from its lowest and highest corner; at = where, a function of the points, 0 to 1; gap = how far off it stays;
-arms = how much of the arms may be in what it is kept off; under = what that is, if not everything. All with z up, looking along +y at him."""
+arms = how much of the arms may be in what it is kept off; under = what that is, if not everything. All with z up, looking along +y at him.
+UNSEEN lists what the cloth covers at all times: pick = which pieces, at = where. Those triangles go."""
 import json
 import os
 import struct
@@ -69,7 +70,7 @@ def main(path):
     bones = np.array([world(j) @ back[k] for k, j in enumerate(skin["joints"])])
     arm = np.array([nodes[j]["name"].split("_")[0] in ("upperarm", "lowerarm", "hand", "elbow", "wrist", "forearm", "shoulder", "thumb", "index", "middle", "ring", "pinky") for j in skin["joints"]])
 
-    X, F, M, A, src = [], [], [], [], []
+    X, F, M, A, src, parts = [], [], [], [], [], []
     m = 0
     for mesh in g["meshes"]:
         if mesh["name"].endswith(("-body", "-gear")):
@@ -77,7 +78,7 @@ def main(path):
                 at = p["attributes"]
                 x, w, j = get(at["POSITION"]), get(at["WEIGHTS_0"]).astype(float), get(at["JOINTS_0"]).astype(int)
                 w = w / w.sum(1, keepdims=True)
-                X.append(x.astype(float)), F.append(get(p["indices"]).reshape(-1, 3).astype(int) + m), M.append(np.einsum("ij,ijkl->ikl", w, bones[j])), A.append((w * arm[j]).sum(1)), src.append((at, m, len(x)))
+                X.append(x.astype(float)), F.append(get(p["indices"]).reshape(-1, 3).astype(int) + m), M.append(np.einsum("ij,ijkl->ikl", w, bones[j])), A.append((w * arm[j]).sum(1)), src.append((at, m, len(x))), parts.append((p["indices"], len(x)))
                 m += len(x)
     X, F, M, A = (np.concatenate(k) for k in (X, F, M, A))
     _, first, same = np.unique(np.round(X / 2e-5).astype(np.int64), axis=0, return_index=True, return_inverse=True)  # as one where the sheets are cut
@@ -157,6 +158,21 @@ def main(path):
             blob[o:o + v.size * 4] = v.astype("<f4").tobytes()
             if "min" in acc:
                 acc["min"], acc["max"] = v.astype("<f4").min(0).tolist(), v.astype("<f4").max(0).tolist()
+    lose = getattr(hunter(nodes[g["scenes"][0]["nodes"][0]]["name"]), "UNSEEN", None)
+    if lose:  # what always lies under cloth can only come through it
+        out = np.isin(lab, [k for k in boxes if lose["pick"](*box(lab == k))]) & lose["at"](up(x))
+        start = 0
+        for acc, count in parts:
+            f = get(acc).reshape(-1, 3)
+            keep = ~out[same[f.astype(int) + start]].all(1)
+            a = g["accessors"][acc]
+            o = g["bufferViews"][a["bufferView"]].get("byteOffset", 0) + a.get("byteOffset", 0)
+            left = f[keep].tobytes()
+            blob[o:o + len(left)] = left
+            a["count"] = int(keep.sum()) * 3
+            a.pop("min", None), a.pop("max", None)
+            print(f"  settle: {int((~keep).sum())} triangles gone that the cloth always covers")
+            start += count
     head = json.dumps(g, separators=(",", ":")).encode()
     head += b" " * (-len(head) % 4)
     rest = bytes(raw[20 + n:])
