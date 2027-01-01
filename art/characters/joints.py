@@ -93,11 +93,12 @@ def hinge(v, at, before, after, bends_to, near=0.05, corner=0.011, wide=0.026):
     return 1 - ramp(t, -middle, width), ramp(t, middle, width)
 
 
-def hanging(v, n, W, faces, names, P0, band=0.0, fall=0.0):
+def hanging(v, n, W, faces, names, P0, band=0.0, fall=0.0, tied=False):
     """Skirts and aprons: pieces that reach down to a knee but do not go round the shin. For each point, whether that is so on the left and on
     the right. And W again, where such a piece goes with the trousers it lies on, without steps from one point to the next. And how far each
     point should come away from what is under it, because cloth on cloth shows through when both move; that begins `band` metres above the hips. fall: how much of what is
-    below a knee goes with the shin, or a long skirt stands straight out from the thigh when its wearer sits."""
+    below a knee goes with the shin, or a long skirt stands straight out from the thigh when its wearer sits.
+    tied: a piece that shares a point with such a skirt, like the ends of a sash, follows the faces it lies on."""
     _, spot = np.unique(np.round(v * 2000).astype(int), axis=0, return_inverse=True)  # Seams of the texture do not part a piece.
     spot, many = spot.ravel(), spot.max() + 1
     e = np.concatenate([faces[:, :2], faces[:, 1:]])
@@ -149,6 +150,18 @@ def hanging(v, n, W, faces, names, P0, band=0.0, fall=0.0):
             on = piece == k
             if np.quantile(far[on], 0.9) < 0.03:
                 W[on], lift[on] = W[loose][near[on]], lift[loose][near[on]]
+        if tied:
+            from mathutils.bvhtree import BVHTree
+            main = np.bincount(piece[loose]).argmax()
+            cloth = faces[piece[faces[:, 0]] == main]
+            skirt = BVHTree.FromPolygons(v.tolist(), cloth.tolist())
+            for k in np.setdiff1d(piece[loose | (far < 1e-4)], main):  # its hem too, or the two part
+                for i in np.nonzero(piece == k)[0]:
+                    at, _, f, _ = skirt.find_nearest(v[i].tolist())
+                    a, b, c = v[cloth[f]]
+                    share = np.linalg.lstsq(np.array([a, b, c]).T, np.array(at), rcond=None)[0]
+                    share = np.maximum(share, 0) / np.maximum(share, 0).sum()
+                    W[i], lift[i] = share @ W[cloth[f]], share @ lift[cloth[f]]
     return out, W, lift
 
 
@@ -583,7 +596,7 @@ def rework(path, out=None):
                     np.add.at(W, (np.arange(len(v)), j[:, k].astype(int)), w[:, k])
                 W /= W.sum(1, keepdims=True)
                 n = gltf.numbers(g, blob, a["NORMAL"]).astype(float)
-                hang, W, lift = hanging(v, n, W, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), names, P0, how.get("band", 0.0), how.get("fall", 0.0))
+                hang, W, lift = hanging(v, n, W, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), names, P0, how.get("band", 0.0), how.get("fall", 0.0), "tied" in how)
                 if how or lift.any():
                     u, n = balance.move(v + lift, n, W, names, P0, how)
                     if "relax" in how and "targets" not in p:

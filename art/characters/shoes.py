@@ -102,7 +102,7 @@ def finish(g, blob, put):
         D = {k: gltf.numbers(g, blob, q).copy() for k, q in a.items()}
         v = D["POSITION"].astype(float)
         spot, piece = pieces(v, F)
-        legs = [q for q in np.unique(piece[v[:, 1] < 0.12]) if np.ptp(v[piece == q, 1]) > 0.4]
+        legs = [q for q in np.unique(piece[v[:, 1] < 0.12]) if np.ptp(v[piece == q, 1]) > 0.6]  # tall boots are no trousers
         copy, places, faces = welted(v, F, spot, piece, legs)
         if not copy:
             continue

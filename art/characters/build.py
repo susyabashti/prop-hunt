@@ -129,8 +129,11 @@ def build(who, size=2048, fast=False):
     parts, move = [], []
     for q in look.hair(H, m["P"], m["N"], m["mask"], hat=(hat["x"], cloth.normals(hat["x"], hat["F"])) if hat else None):
         q.data.materials.append(mat)
-        rig.fixed(q, ao, "head")
         x = rig.points(q)
+        if hasattr(look, "hangs"):  # hair so long that it lies on the chest
+            rig.weigh(q, ao, look.hangs(H, x, names), names)
+        else:
+            rig.fixed(q, ao, "head")
         parts.append(q)
         if q.name.startswith(("hair", "bun")):  # nothing on the scalp moves
             move.append({k: np.zeros_like(x) for k in D})
