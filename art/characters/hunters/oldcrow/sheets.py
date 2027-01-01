@@ -58,9 +58,18 @@ def lapel(P, under, wide, side, rise, lift=0.0055, nv=9):
     return x, F if N[len(x) // 2] @ near > 0 else F[:, ::-1]
 
 
-def sew_button(r=0.0125, holes=True):
+def sew_button(r=0.0125, n=12):
     """A horn button with a raised edge."""
-    return sew.lathe([(r, 0.0), (r * 1.02, 0.0022), (r * 0.94, 0.0044), (r * 0.74, 0.0040), (r * 0.60, 0.0026), (0.0004, 0.0024)], 12)
+    return sew.lathe([(r, 0.0), (r * 1.02, 0.0022), (r * 0.92, 0.0044), (r * 0.66, 0.0027), (0.0004, 0.0024)], n)
+
+
+def button(o, name, at, nr, r, W, n=12, turn=0.0, lift=0.0005):
+    """One button sewn on at a point of the cloth, with four holes and the thread in them (p_button)."""
+    v, f = sew_button(r, n)
+    M = sew.frame(nr)
+    at = np.asarray(at, float)
+    o.solid(name, v @ M.T + at + nr * lift, f, lambda t: p_button(t, (t.P - at) @ M, r, turn), 2.2, at=at)
+    o.out[-1].W = np.repeat(np.asarray(W).reshape(1, -1), len(v), 0)
 
 
 PATCH = ((-0.0235, 0.0215), (-0.010, 0.0255), (0.007, 0.0250), (0.022, 0.0205), (0.0335, 0.0120), (0.0375, 0.0010), (0.0330, -0.0110), (0.0220, -0.0210), (0.0070, -0.0265), (-0.0070, -0.0245), (-0.0165, -0.0155), (-0.0215, -0.0030), (-0.0250, 0.0100))
@@ -149,7 +158,7 @@ def feather(at, out, way, long=0.172, wide=0.034, n=15):
     back = np.cross(way, out)
     if back[1] < 0:  # the wide vane looks backwards
         back = -back
-    P = at + way * (t * long)[:, None] + back * (0.030 * t ** 2.0)[:, None] + out * (0.004 + 0.016 * np.sin(np.pi * 0.62 * t))[:, None]
+    P = at + way * (t * long)[:, None] + back * (0.030 * t ** 2.0)[:, None] + out * (0.018 * np.sin(np.pi * 0.62 * t) - 0.0035 * step(0.10, 0.0, t))[:, None]
     full = np.interp(t, [0, 0.10, 0.16, 0.30, 0.70, 0.90, 1.0], [0.0, 0.0, 0.45, 0.86, 1.0, 0.62, 0.04])
     a_, b_ = 0.36 * wide * full, 0.72 * wide * full
     b_ = b_ * np.where(np.isin(np.arange(n), (6, 11)), 0.66, 1)
@@ -245,6 +254,24 @@ def into_boots(x, boots):
     return x
 
 
+def flat_front(x, F, w, hips, it=140):
+    """Trousers that hang straight from the belt in front: the cloth spans the hollows beside the fly and under it."""
+    from scipy.sparse import coo_matrix
+    n = len(x)
+    E = np.concatenate([F[:, [i, (i + 1) % F.shape[1]]] for i in range(F.shape[1])])
+    E = np.unique(np.sort(np.concatenate([E, E[:, ::-1]]), 1), axis=0)
+    A = coo_matrix((np.ones(2 * len(E)), (np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]])), shape=(n, n)).tocsr()
+    A = A.multiply(1 / np.maximum(np.asarray(A.sum(1)), 1)).tocsr()
+    z = x[:, 2] - w
+    k = step(0.125, 0.070, np.abs(x[:, 0])) * step(-0.300, -0.240, z) * step(-0.020, -0.060, z) * step(hips[1] - 0.005, hips[1] - 0.045, x[:, 1])
+    y = x.copy()
+    for _ in range(it):
+        y = y + k[:, None] * 0.6 * (A @ y - y)
+    lost = (x - y)[:, 1]
+    y[:, 1] += np.clip(lost, None, 0) * 0.5  # smoothing draws it in, and it has to stay in front of the body
+    return y
+
+
 def pieces():
     H = look.person()
     B = skel.relaxed(H)
@@ -286,17 +313,21 @@ def pieces():
         x, k = fit.tuck(q["x"], q["F"], over, gap, 0.06, only)
         edge = cKDTree(line).query(x)[0]
         return x, k, edge
+    cut = tailor.front_edge(vest["x"], vest["F"], neck)
+    vz = cut[cut[:, 1] < neck[1]][:, 2].min()  # the point of the waistcoat's neckline
+    rows = np.linspace(w + 0.045, vz - 0.020, 6)  # its buttons
     vest["W"] = tailor.without_legs(sew.stiff(vest["W"], names), names, vest["x"][:, 2], hips[2])
     vx, k, edge = shown(vest, 0.0050, 0.03, None, dict(x=cx, F=cF))
-    gone = (k > 0) & (edge > 0.045) | (edge > 0.045) & (np.abs(vx[:, 0]) > 0.145) | (vx[:, 1] > neck[1] + 0.03) | (vx[:, 2] < w - 0.014)
+    gone = (k > 0) & (edge > 0.070) | (edge > 0.070) & (np.abs(vx[:, 0]) > 0.145) | (vx[:, 1] > neck[1] + 0.03) | (vx[:, 2] < w - 0.014)
     near = cKDTree(cx).query(vx)[1]
+    vx = vx - c.normals(cx, cF)[near] * (0.011 * k * step(0.003, 0.018, edge))[:, None]  # well clear of the coat as soon as that covers it
     vW = np.where(((k > 0) | (edge < 0.012))[:, None], cW[near], vest["W"])
     vx, vF, vW, vrest = c.compact(vx, c.largest(vest["F"][~sew.hidden(vest["F"], gone)], len(vx)), vW, vest["rest"])
     vW = sew.ease_weights(vx, vF, vW, reach=0.05, it=60)
     h = a.hi(vx, vF, rest=vrest, ridge=sew.ridges(vx, vF))
     y, T = a.lighter(vx, vF, 900)
     vw = sew.nearest(vx, y, vW)[0]
-    o.out.append(a.Piece("vest", y, T, h, np.zeros(len(T), int), lambda t: p_vest(t, w), 1.0, W=vw))
+    o.out.append(a.Piece("vest", y, T, h, np.zeros(len(T), int), lambda t: p_vest(t, w, rows), 1.0, W=vw))
     v, f = sew.rim(y, T, c.normals(y, T), 0.0040)
     o.add("vest edge", v, f, p_vestedge, 0.5, W=sew.nearest(y, v, vw)[0])
     vtree = c.bvh(vx, vF)
@@ -333,7 +364,6 @@ def pieces():
     o.solid("tie knot", v * (1, 0.62, 1) + knot_at, np.asarray(f)[:, ::-1], p_tie, 1.1, at=mid)
     o.out[-1].W = np.repeat(sew.nearest(shirt["x"], mid[None], shirt["W"])[0], len(o.out[-1].x), 0)
     vline = tailor.front_edge(vest["x"], vest["F"], neck)
-    vz = vline[vline[:, 1] < neck[1]][:, 2].min()  # the point of the waistcoat's neckline
     zs = np.linspace(knot_at[2] - 0.012, vz - 0.024, 12)
     us = np.linspace(-1, 1, 7)
     G = np.zeros((12, 7, 3))
@@ -365,11 +395,12 @@ def pieces():
         e = resampled(e[(e[:, 2] < neck[2] - 0.015)], 34)
         t = np.linspace(0, 1, 34)
         x, F = lapel(e, tailor.Under((vx, vF)), np.interp(t, [0, 0.12, 0.70, 0.80, 1], [0.002, 0.014, 0.044, 0.030, 0.034]), s, np.interp(t, [0, 0.6, 1], [-0.1, 0.25, 0.35]), 0.0030, 7)
-        strip_grid(o, f"vest lapel{s}", x, F, 34, 7, [0, 4, 8, 14, 20, 24, 27, 33], [0, 2, 6], sew.blend(x, sew.nearest(vx, x, vW)[0], 0.03), lambda t: p_vest(t, w, False), p_vestedge, 0.9, rest=x)
+        strip_grid(o, f"vest lapel{s}", x, F, 34, 7, [0, 4, 8, 14, 20, 24, 27, 33], [0, 2, 6], sew.blend(x, sew.nearest(vx, x, vW)[0], 0.03), lambda t: p_vest(t, w), p_vestedge, 0.9, rest=x)
     edge = front_path(cx, cF, trunk, neck, w)
     edge = resampled(edge, 240)
     for _ in range(6):
         edge[1:-1] = (edge[:-2] + 2 * edge[1:-1] + edge[2:]) / 4
+    front = edge[edge[:, 1] < neck[1]]
     start, gorge = neck[2] - 0.285, neck[2] - 0.040
     under = tailor.Under((cx, cF))
     lap = []
@@ -384,7 +415,18 @@ def pieces():
     half = np.nonzero(edge[:, 2] > gorge - 0.012)[0]
     ring = edge[half[0]:half[-1] + 1]
     lay = tailor.Under((cx, cF), *[(q[0], q[1]) for q in lap])
-    kx, kF, kt, kq = tailor.collar(ring, lay, neck, wide=0.082, point=0.088, start=0.0, stand=0.036, lean=16, lift=0.0070, nu=120, nv=16, ring=False)
+    kx, kF, kt, kq = tailor.collar(ring, lay, neck, wide=0.082, point=0.088, start=0.0, stand=0.036, lean=16, lift=0.0105, nu=120, nv=16, ring=False)
+    # on his left the coat's edge bends, and the corner of the collar would fold over itself: it takes the shape of the other corner
+    g = kx.reshape(16, 120, 3)
+    u = step(34, 20, np.arange(40))[None, :, None]
+    g[:, :40] = g[:, :40] * (1 - u) + (g[:, ::-1][:, :40] * (-1, 1, 1)) * u
+    for j in range(8, 16):
+        for i in range(34):
+            hit = lay.on(g[j, i], 0.03)
+            if hit:
+                g[j, i] += hit[1] * max(0.0105 - (g[j, i] - hit[0]) @ hit[1], 0)
+    g[8:, 1:38] = (g[8:, :37] + 2 * g[8:, 1:38] + g[8:, 2:39]) / 4
+    kx = g.reshape(-1, 3)
     kW = on_coat(kx, 0.03)
     where.save("oldcrow", "collar", x=kx, F=kF)
     strip_grid(o, "coat collar", kx, kF, 120, 16, np.unique(np.r_[0, 2, np.arange(5, 115, 5), 117, 119]), [0, 2, 3, 5, 8, 12, 15], kW, lambda t: p_lapel(t, True), p_wooledge, 1.1, rest=kx, cq=kq.astype(np.float32))
@@ -397,11 +439,10 @@ def pieces():
         nr = np.array(nr)
         return np.array(hit), nr * (-1 if nr[1] > 0 else 1)
     for s in (1, -1):
-        for i, z in enumerate((w + 0.265, w + 0.135, w + 0.005)):
-            p, nr = front_at(s * (0.150 - 0.004 * i) - 0.006, z)
-            v, f = sew_button(0.0150)
-            o.solid(f"coat button{s}{i}", v @ sew.frame(nr).T + p + nr * 0.0005, f, p_horn, 1.0, at=p)
-            o.out[-1].W = fixed(p, v)
+        for i, z in enumerate((w + 0.238, w + 0.122, w + 0.006)):
+            half_ = front[(front[:, 0] * s > 0) & (np.abs(front[:, 2] - z) < 0.02)]
+            p, nr = front_at(half_[:, 0].mean() + s * 0.044, z)
+            button(o, f"coat button{s}{i}", p, nr, 0.0150, fixed(p, p[None]), 14, 0.3 * i - 0.2 * s)
         # a flap over each pocket, lower towards the back
         us, vs = np.linspace(0, 1, 9), np.linspace(0, 1, 4)
         G = np.zeros((4, 9, 3))
@@ -425,20 +466,31 @@ def pieces():
         o.add(f"flap edge{s}", r, g, p_wooledge, 0.5, W=sew.nearest(cx, r, cW)[0])
 
     # ---- buttons of the waistcoat
-    for i, z in enumerate(np.linspace(w + 0.045, vz - 0.020, 6)):
+    for i, z in enumerate(rows):
         hit, nr, *_ = vtree.ray_cast(Vector((0.0, -1, z)), Vector((0, 1, 0)))
         if hit is None:
             continue
         nr = np.array(nr) * (-1 if nr[1] > 0 else 1)
-        v, f = sew_button(0.0086)
-        o.solid(f"vest button{i}", v @ sew.frame(nr).T + np.array(hit), f, p_horn, 0.9, at=hit)
-        o.out[-1].W = np.repeat(sew.nearest(vx, np.array(hit)[None], vW)[0], len(v), 0)
+        button(o, f"vest button{i}", hit, nr, 0.0086, sew.nearest(vx, np.array(hit)[None], vW)[0], 10, 0.35 * i, 0.0)
 
     # ---- trousers, boots and belt
+    fly = w - 0.058 - 0.036 * np.arange(4)
     q = trousers["x"] = into_boots(trousers["x"], boots)
     trousers["F"] = trousers["F"][~sew.hidden(trousers["F"], q[:, 2] < oc.BOOT - 0.008)]
     trousers["F"] = trousers["F"][~sew.hidden(trousers["F"], (q[:, 2] > hips[2] - 0.02) & ((q[:, 1] > hips[1] - 0.01) | (np.abs(q[:, 0]) > 0.165)))]
-    o.trousers(trousers, w + 0.004, lambda t: field.canvas(t, o, w, BARK, seam="#241912", thread="#5d4a3a", patches=False, seed=261), 1900)
+    trousers["x"] = flat_front(trousers["x"], trousers["F"], w, hips)
+    o.trousers(trousers, w + 0.004, lambda t: p_trousers(t, o, w, fly), 1900)
+    # four buttons close the front, and the belt runs through loops
+    tx, tF, tW = trousers["x"], trousers["F"], trousers["W"]
+    ttree = c.bvh(tx, tF)
+
+    def on_front(u, z):
+        hit, nr, *_ = ttree.ray_cast(Vector((u, -1, z)), Vector((0, 1, 0)))
+        nr = np.array(nr)
+        return np.array(hit), nr * (-1 if nr[1] > 0 else 1)
+    for i, z in enumerate(fly):
+        p, nr = on_front(FLY, z)
+        button(o, f"fly button{i}", p, nr, 0.0078, sew.nearest(tx, p[None], tW)[0], 9, 0.5 * i, 0.0002)
     bx, _, bW = c.surface(H, 1)
     shoes, uppers = tailor.shoe_pieces(boots, B, bW, bx, (lambda t: p_boot(t, B), p_sole, p_sole), (880, 180, 90), (1.05, 0.55, 0.6))
     o.out += shoes
@@ -453,6 +505,10 @@ def pieces():
     m = strap_.x[strap_.F].mean(1)
     on = (m[:, 1] < hips[1]) & (np.abs(m[:, 0]) < 0.155)
     strap_.F, strap_.panel = strap_.F[on], np.unique(strap_.panel[on], return_inverse=True)[1].reshape(-1)
+    for s in (1, -1):  # a loop on each side of the buckle
+        v, f = loop_of_cloth()
+        o.on(f"belt loop{s}", v, f, lambda t, L: p_loop(t, L), at(s * 0.46, 0.0), (np.sin(s * 0.40), -np.cos(s * 0.40), 0), lift=0.0006)
+        o.out[-1].W, o.out[-1].bone = None, "pelvis"
     v, f = field.prongs(0.052, 0.046, 1)
     o.on("buckle", v, f, lambda t: st.metal(t, BRASS, "#4a3317", 0.34, 1, 0.65), at(0.0, 0.0006), (0, -1, 0))
     o.out[-1].W, o.out[-1].bone = None, "pelvis"
@@ -465,11 +521,19 @@ def pieces():
     o.add("patch strap", v, f, p_strap, 1.3, bone="head", lab=np.tile(np.tile(i * 3 // 63, 3), 2))
     t0 = np.radians(74)
     d = np.array([np.sin(t0), -np.cos(t0), 0])
-    low = hat["x"][(np.abs(hat["rest"][:, 2] - 0.015) < 0.006) & (hat["row"] > 12) & (hat["row"] < 26)]
+    low = hat["x"][(np.abs(hat["rest"][:, 2] - 0.021) < 0.006) & (hat["row"] > 12) & (hat["row"] < 26)]
     low = low[((low - low.mean(0)) @ d).argmax()]  # where the band sits on the crown, on his left
     v, f, quill, ft, fu = feather(low + d * 0.0005, d, (-0.13, 0.50, 0.86))
     o.add("feather", v, f, p_feather, 1.3, bone="head", ft=ft.astype(np.float32), fu=fu.astype(np.float32))
     o.add("quill", *quill, lambda t: dict(color=st.base(t, "#2b2724"), rough=np.full(len(t.P), 0.45, np.float32)), 0.6, bone="head")
+
+    # ---- a small buckle on the band, on his right
+    t1 = np.radians(-112)
+    d = np.array([np.sin(t1), -np.cos(t1), 0])
+    low = hat["x"][(np.abs(hat["rest"][:, 2] - 0.014) < 0.004) & (hat["row"] > 12) & (hat["row"] < 26)]
+    low = low[((low - low.mean(0)) @ d).argmax()]
+    v, f = field.prongs(0.052, 0.052, 1)
+    o.on("hat buckle", v * 0.50, f, lambda t: st.metal(t, "#8d8478", "#2c2622", 0.40, 5, 0.75), low, d, scale=1.6, bone="head", lift=0.0012)
 
     # ---- the brass star every Hunter wears, on the left of his coat
     k = lap[0][0][(np.abs(lap[0][0][:, 2] - neck[2] + 0.135) < 0.012)].mean(0)
@@ -527,9 +591,7 @@ def p_coat(t, B, w):
     k, g = st.stitch(t.hem, st.run(P), 0.0100, 0.0060, 0.0012)
     C, h = st.shade(C, 1 - 0.30 * g - 0.15 * k), h - 0.0006 * g
     # buttonholes near the open edge
-    for z in (w + 0.265, w + 0.135, w + 0.005):
-        e = np.where(on & (P[:, 1] < neck[1]), np.hypot(np.maximum(np.abs(t.hem - 0.026) - 0.011, 0), P[:, 2] - z), 9)
-        C, h = st.shade(C, 1 - 0.65 * step(0.0024, 0.0010, e)), h - 0.0008 * step(0.0022, 0.0008, e) + 0.0005 * np.exp(-((e - 0.0032) / 0.0011) ** 2)
+    C, h = buttonholes(C, h, t.hem - 0.027, P[:, 2], (w + 0.238, w + 0.122, w + 0.006), 0.0120, on & (P[:, 1] < neck[1]), "#5b554f")
     return dict(color=C, rough=r, height=h)
 
 
@@ -545,7 +607,7 @@ def p_wooledge(t):
     return dict(color=st.mix(st.shade(st.base(t, WOOL), 1 + 0.14 * f), "#77685a", 0.35), rough=np.full(len(f), 0.95, np.float32), height=0.00008 * f)
 
 
-def p_vest(t, w, whole=True):
+def p_vest(t, w, rows=None):
     Q = t.Q
     f, big = st.n_(Q, 900, 21, 2), st.n_(Q, 10, 22, 3)
     tw = np.sin((Q[:, 0] + Q[:, 2]) * 2 * np.pi / 0.0026)
@@ -554,11 +616,14 @@ def p_vest(t, w, whole=True):
     C = st.mix(C, "#4b4743", np.clip(0.06 + rd * 110, 0, 0.35) + 0.30 * step(0.004, 0.0, t.hem))
     k, g = st.stitch(t.hem, st.run(t.P), 0.0060, 0.0046, 0.0009)
     h = 0.00006 * f - 0.0004 * g
-    if whole:  # where the left side lies over the right, and two small pockets
+    if rows is not None:  # where the left side lies over the right, and two small pockets
         d = np.abs(t.P[:, 0] - 0.016)
         C, h = st.shade(C, 1 - 0.55 * np.exp(-(d / 0.0013) ** 2)), h - 0.0008 * np.exp(-(d / 0.0014) ** 2) + 0.0007 * (t.P[:, 0] < 0.016)
         p = np.maximum(np.abs(np.abs(t.P[:, 0]) - 0.092) - 0.050, np.abs(t.P[:, 2] - w - 0.082) - 0.009)
-        C, h = st.shade(C, 1 - 0.5 * step(0.0016, 0.0003, np.abs(p))), h + 0.0010 * (p < 0)
+        C, h = st.shade(C, 1 - 0.5 * step(0.0016, 0.0003, np.abs(p))), h + 0.0014 * (p < 0)
+        k2, g2 = st.stitch(np.where(p < 0, -p, 9), t.P[:, 0] + t.P[:, 2], 0.0022, 0.0034, 0.0008)
+        C, h = st.shade(C, 1 - 0.25 * g2 + 0.20 * k2), h - 0.0003 * g2
+        C, h = buttonholes(C, h, t.P[:, 0] - 0.0085, t.P[:, 2], rows, 0.0062, t.N[:, 1] < 0, "#33312f")
     return dict(color=st.shade(C, 1 - 0.2 * g), rough=np.full(len(C), 0.92, np.float32), height=h)
 
 
@@ -602,6 +667,85 @@ def p_tie(t):
     C = st.mix(C, "#66728a", 0.50 * step(0.03, -0.02, np.abs(leaf) - 0.03) * (0.7 + 0.3 * f))
     C = st.mix(C, "#6a4a3c", 0.45 * step(0.02, -0.02, np.hypot(x, y * 0.7) - 0.07))
     return dict(color=C, rough=np.full(len(C), 0.58, np.float32), height=0.00005 * f)
+
+
+def buttonholes(C, h, u, z, rows, half, on, thread):
+    """Slits across the cloth, sewn round with close stitches. u = sideways from the middle of each, half = half as long."""
+    for at in rows:
+        e = np.where(on, np.hypot(np.maximum(np.abs(u) - half, 0), z - at), 9)
+        sewn = np.exp(-((e - 0.0019) / 0.0010) ** 2)
+        tooth = 0.5 + 0.5 * np.sin(u * 2 * np.pi / 0.0011)
+        C = st.mix(C, thread, 0.75 * sewn * (0.6 + 0.4 * tooth))
+        C = st.shade(C, 1 - 0.80 * step(0.0011, 0.0005, e))
+        h = h + 0.0005 * sewn * (0.8 + 0.2 * tooth) - 0.0009 * step(0.0012, 0.0005, e)
+    return C, h
+
+
+FLY = -0.012  # how far to the side of the middle the front of the trousers closes
+
+
+def p_trousers(t, o, w, fly):
+    """Brown wool trousers of the 1870s: a button fly, slanted pockets, a waistband, and a crease worn flat long ago."""
+    d = field.canvas(t, o, w, BARK, seam="#1f1610", thread="#4b3a2d", patches=False, seed=261)
+    C, h = d["color"], d["height"]
+    x, z = t.P[:, 0], t.P[:, 2] - w
+    fr = t.N[:, 1] < 0.1
+    fleck = st.n_(t.Q, 420, 271, 2)
+    C = st.mix(C, "#7b6550", 0.22 * step(0.9, 1.6, fleck))
+    C = st.mix(C, "#1d1510", 0.22 * step(0.9, 1.6, -fleck))
+    # the flap over the buttons ends at FLY, and a curved seam holds it: down beside the middle, then round to it
+    end = -0.215
+    edge = np.where(fr & (z < -0.036) & (z > end), np.abs(x - FLY + 0.014), 9)
+    line, along = st.line(np.stack([x, z], 1), st.smooth([(0.036, -0.036), (0.036, -0.100), (0.034, -0.150), (0.024, -0.190), (0.000, end)]))
+    line = np.where(fr, line, 9)
+    flap = fr * (x > FLY - 0.014) * step(0.050, 0.046, x) * (z < -0.036) * (z > end)
+    h = h + 0.0011 * flap * step(-0.014, -0.0115, x - FLY)
+    C, h = st.shade(C, 1 - 0.60 * np.exp(-(edge / 0.0014) ** 2) * (x < FLY - 0.0135) - 0.18 * np.exp(-(edge / 0.005) ** 2) * (x < FLY - 0.0135)), h - 0.0005 * np.exp(-(edge / 0.0012) ** 2)
+    C, h = buttonholes(C, h, x - FLY, t.P[:, 2], fly, 0.0088, fr & (np.abs(x - FLY) < 0.014), "#5a4635")
+    # pockets that slant from the waistband to the side seam, and the waistband
+    d_, s_ = st.line(np.stack([np.abs(x), z], 1), np.array([(0.098, -0.036), (0.138, -0.180)]))
+    pocket = np.where(fr & (z < -0.034) & (z > -0.182), d_, 9)
+    band = np.where(z > -0.06, np.abs(z + 0.036), 9)
+    for q, a_ in ((pocket, s_), (band, x), ):
+        cut = step(0.0017, 0.0003, q)
+        C, h = st.shade(C, 1 - 0.55 * cut), h - 0.0008 * cut + 0.0006 * np.exp(-((q - 0.0035) / 0.0024) ** 2)
+    for q, a_, off in ((line, along, 0.0), (line, along, 0.0055), (pocket, s_, 0.0050), (band, x, 0.0040), (edge, z, 0.0035)):
+        k, g = st.stitch(q, a_, off, 0.0040, 0.0010)
+        C, h = st.mix(st.shade(C, 1 - 0.38 * g), "#6b5543", 0.60 * k), h - 0.0005 * g + 0.0002 * k
+    # bars of thread where it would tear
+    for bx, bz, wide in ((0.006, end + 0.004, 0.006), (0.102, -0.046, 0.005), (0.135, -0.172, 0.005)):
+        e = np.maximum(np.abs(np.abs(x) - bx if bx > 0.05 else x - bx) - wide, np.abs(z - bz) - 0.0013)
+        C, h = st.mix(C, "#6b5543", 0.8 * step(0.0006, 0.0, np.where(fr, e, 9))), h + 0.0006 * step(0.0006, 0.0, np.where(fr, e, 9))
+    return dict(d, color=C, height=h)
+
+
+def loop_of_cloth():
+    """A belt loop lying flat: a strip that bulges over the belt and is sewn down at both ends."""
+    y = np.array([-0.028, -0.0265, -0.019, 0.019, 0.0265, 0.028])
+    z = np.array([-0.0040, 0.0002, 0.0046, 0.0046, 0.0002, -0.0040])
+    V = np.array([(x, q, r - (0.0022 if abs(x) > 0.005 else 0)) for q, r in zip(y, z) for x in (-0.0058, -0.0044, 0.0044, 0.0058)])
+    return V, shapes.grid(4, len(y), closed=False)
+
+
+def p_loop(t, L):
+    C = st.shade(st.base(t, BARK), 1 + 0.12 * st.n_(t.P, 700, 281, 2))
+    k, g = st.stitch(0.0058 - np.abs(L[:, 0]), L[:, 1], 0.0018, 0.0038, 0.0009)
+    bar = step(0.0016, 0.0010, np.abs(np.abs(L[:, 1]) - 0.0245))
+    C = st.mix(st.shade(C, 1 - 0.3 * g), "#6b5543", np.maximum(0.6 * k, 0.75 * bar))
+    return dict(color=C, rough=np.full(len(C), 0.93, np.float32), height=-0.0003 * g + 0.0004 * bar)
+
+
+def p_button(t, L, r, turn):
+    """Horn with four holes, and waxed thread crossed through them."""
+    d = p_horn(t)
+    a_ = np.cos(turn) * L[:, 0] + np.sin(turn) * L[:, 1], np.cos(turn) * L[:, 1] - np.sin(turn) * L[:, 0]
+    q = 0.24 * r
+    hole = np.hypot(np.abs(a_[0]) - q, np.abs(a_[1]) - q)
+    wire = np.minimum(np.where(np.abs(a_[1]) < q, np.abs(np.abs(a_[0]) - q), 9), 9)
+    C = st.shade(d["color"], 1 - 0.85 * step(0.10 * r, 0.06 * r, hole))
+    C = st.shade(C, 1 - 0.45 * np.exp(-((np.hypot(L[:, 0], L[:, 1]) / r - 0.68) / 0.06) ** 2))
+    C = st.mix(C, "#a89a86", 0.85 * step(0.065 * r, 0.035 * r, wire))
+    return dict(d, color=C, height=d["height"] - 0.0006 * step(0.10 * r, 0.05 * r, hole) + 0.0004 * step(0.07 * r, 0.03 * r, wire))
 
 
 def p_horn(t):
@@ -676,13 +820,13 @@ def p_hat(t):
     sweat = step(0.040, 0.026, z + 0.005 * np.sin(5 * th) + 0.003 * st.n_(t.Q, 50, 20, 2)) * crown
     C = st.mix(C, "#2f2017", 0.45 * sweat)
     # a narrow leather band with a small slide on the left
-    band = step(0.0255, 0.0250, np.abs(z - 0.0150) + 0.0135) * crown
-    L, lh, lr = st.leather(t, "#4b2f22", "#85604a", 0.25 * step(0.0085, 0.0115, np.abs(z - 0.0150)), 1.0, 0.52, 27)
-    for e in (0.0088,):
-        k, g = st.stitch(np.abs(z - 0.0150), th * 0.1, e, 0.0042, 0.0009)
+    band = step(0.0105, 0.0100, np.abs(z - 0.0140)) * crown
+    L, lh, lr = st.leather(t, "#4b2f22", "#85604a", 0.25 * step(0.0070, 0.0100, np.abs(z - 0.0140)), 1.0, 0.52, 27)
+    for e in (0.0074,):
+        k, g = st.stitch(np.abs(z - 0.0140), th * 0.1, e, 0.0042, 0.0009)
         L = st.mix(st.shade(L, 1 - 0.25 * g), "#7d6046", 0.5 * k)
     C, h, r = C + (L - C) * band[:, None], h * (1 - band) + (lh + 0.0016) * band, r * (1 - band) + lr * band
-    C = st.shade(C, 1 - 0.40 * crown * (1 - band) * step(0.0165, 0.0118, np.abs(z - 0.0150)))
+    C = st.shade(C, 1 - 0.40 * crown * (1 - band) * step(0.0150, 0.0103, np.abs(z - 0.0140)))
     return dict(color=C, rough=r, height=h)
 
 

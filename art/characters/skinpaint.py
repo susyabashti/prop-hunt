@@ -277,11 +277,17 @@ def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base
     tint("#7a3a38", 0.65 * lip * np.exp(-((u - LIP_U) / 0.007) ** 2))
     if white:  # the skin under a full beard is hardly seen
         thick = blur(beard_area(S, eyes).astype(np.float32), 3) * step(0.9, 1.15, from_ear(P, eyes))
-        tint(white, 0.72 * thick * (0.85 + 0.15 * mott))
-        for sd, (col, n, k) in enumerate(beard_hair or scalp_hair, 51):  # a grey beard under brown hair needs its own colours
-            t = strands(S, thick, n, 0.014, sd, (0, -0.1, -1))
-            tint(col, k * t)
-            h += 0.05 * t
+        low = 1.0
+        if beard_hair:  # a grey beard under brown hair has its own colours, which change in front of the ear. The skin under the moustache gets them too
+            low = step(eyes[2] - 0.030, eyes[2] - 0.075, P[..., 2])
+            thick = np.maximum(thick, blur((step(0.418, 0.436, u) * step(0.078, 0.062, w) * step(0.485, 0.470, u) * (1 - lip)).astype(np.float32), 3))
+            tint(scalp or white, 0.60 * thick * (1 - low))
+        tint(white, 0.72 * thick * low * (0.85 + 0.15 * mott))
+        for these, where_ in ((beard_hair or scalp_hair, low), (scalp_hair if beard_hair else (), 1 - low)):
+            for sd, (col, n, k) in enumerate(these, 51):
+                t = strands(S, thick, n, 0.014, sd, (0, -0.1, -1)) * where_
+                tint(col, k * t)
+                h += 0.05 * t
     # beard shadow and stubble
     if stubble:
         dens = beard * (0.75 + 0.25 * np.clip(mott, -1, 1))

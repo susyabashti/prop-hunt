@@ -628,6 +628,15 @@ def rework(path, out=None):
                     W[:, names.index("pelvis")] += k[:, 0]
                 for on, three, share in follow:
                     W[on] = share @ W[three]
+                if "hard" in how and "targets" not in p:  # buttons: whatever is smaller than this many metres keeps its shape
+                    spot, many, e, _ = neighbours(v, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3))
+                    piece = connected_components(coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), (many, many)))[1][spot]
+                    low, high = np.full((piece.max() + 1, 3), 9.0), np.full((piece.max() + 1, 3), -9.0)
+                    np.minimum.at(low, piece, v), np.maximum.at(high, piece, v)
+                    mean = np.zeros((piece.max() + 1, W.shape[1]))
+                    np.add.at(mean, piece, W)
+                    small = (np.linalg.norm(high - low, axis=1) < how["hard"])[piece]
+                    W[small] = (mean / np.bincount(piece)[:, None])[piece[small]]
                 if "over" in how and "targets" not in p:
                     u, W = over_arm(v, W, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), names + NAMES, *how["over"])
                     if (u != v).any():
