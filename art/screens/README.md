@@ -130,29 +130,31 @@ No empty places and no locks show for skins that a player does not have. The one
 ## Names show how rare something is
 
 The owner asked for it on 2027-01-01, after Counter-Strike 2: the name of something is painted in the colour of its rarity
-wherever it stands, and no screen says the rarity in words.
+wherever it stands, and no screen says the rarity in words. A weapon with a skin is one line in that colour, "MP5 | Emerald",
+and gloves are "Gloves | Scarab". Nothing below it repeats the weapon or the rarity.
 
 | | On paper | On the world or on smoke |
 | :--- | :--- | :--- |
-| Common | `#5b7186` | `#b3c9dc` |
-| Fine | `#1c6dd0` | `#62b5ff` |
-| Rare | `#6d1fb0` | `#b57bff` |
-| Legendary | `#c6246f` | `#ff6fae` |
-| Mastery, earned with the levels of a weapon | `#8a6200` | `#e8bd5a` |
+| Common | `#6b6762` | `#b9b6b0` |
+| Uncommon | `#0f6bd8` | `#5ab4ff` |
+| Rare | `#5a149e` | `#a56eff` |
+| Epic | `#c4189a` | `#ff86d9` |
+| Legendary | `#c01519` | `#ff5548` |
 
 - They are in `game/ui/rarity.cpp` and nowhere else. What everybody has, such as a plain weapon, keeps the ordinary colour.
 - It holds for the inventory, the Loadout, barrels, the list of Hunters, the weapon in a match, its inspection, and replays.
 - When a Hunter takes out a weapon with a skin, its name stands above the ammunition for 2.6 seconds.
-- The colours differ in brightness too, so they can be told apart without seeing red or green. Small diamonds, one for each
-  step, stay where the player decides by rarity: on the three cards of a barrel and beside a Hunter. Menus that are read
-  aloud say the word.
+- The skin stands alone only where its weapon is already named, as in the list of skins beside an open weapon, and the weapon
+  alone where there is room for no more, as on the sign for a last chance.
+- The colours can be told apart without seeing red or green. For players who chose other team colours, small diamonds say it
+  too, one for each step. Menus that are read aloud say the word.
 
 ## The inventory
 
 - It has its own row in the main menu, because what somebody owns is not the same question as what they carry.
 - It lists only what was earned, the newest first: whoever comes here has most often just got something. Nothing is locked or
   missing, so it never looks like a shop (Zeigarnik Effect, left out on purpose).
-- A tile has a picture, the name in its colour, a band of the same colour along the bottom, and what it is for. The band
+- A tile has a picture, one line with the name in its colour, and a band of the same colour along the bottom. The band
   lets the eye find the rare ones in a full page (Von Restorff Effect). Yellow with a check is what the player has on.
 - The tabs are those of the Loadout, and work the same way, with Hunters and All added (Jakob's Law). Only those with something
   in them show.
@@ -183,7 +185,7 @@ Approved on 2026-12-30, from a [page to click through](https://claude.ai/artifac
   and what comes with them.
 - A new Hunter is a surprise. The levels show a hat and a question mark, and the barrel stands where the Hunter will
   stand, drawn live, in front of the light of their rarity. The rarity also shows where Hunters are chosen.
-- A barrel takes one press to open. It shows three skins with their rarity in colour and as small diamonds, and the player keeps one.
+- A barrel takes one press to open. It shows three skins with their names in the colour of their rarity, and the player keeps one.
   Leaving the screen loses nothing: the three wait.
 - Rewards has three pages along the top, as the Loadout has its categories: Level, Badges and Mastery. Q and E or the
   lower shoulder buttons go through them.

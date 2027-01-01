@@ -56,7 +56,7 @@ tends to come late, and whoever has one early was lucky.
 | Hunter | Rarity |
 | :--- | :--- |
 | Strongman | Common |
-| Lookout | Fine |
+| Lookout | Uncommon |
 | Detective | Rare |
 | Gatecrasher | Legendary |
 
