@@ -8,6 +8,7 @@ every platform.
 | `characters/` | Hunters: models, textures, animations |
 | `props/<map>/` | Props by map: `village`, `workshop`, `harbor`, `kitchen`, `gulch`, `baths`, `layover`, `lido` |
 | `weapons/` | Weapons with their animations, gloves, Hunters' arms, and `looks.json` with every finish |
+| `rewards/` | `skins.json`, the list of every skin and pair of gloves a player can have |
 | `materials/` | The shared material library used by all of the above |
 | `maps/` | Map layouts, lighting and sound zones |
 | `ui/` | Menu and HUD art, fonts, icons |

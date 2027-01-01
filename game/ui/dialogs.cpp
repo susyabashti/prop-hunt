@@ -79,6 +79,7 @@ void Interface::open_friends(bool join, std::string_view code) {
 
 void Interface::enter_text(std::string_view text) {
     if (dialog_ == Dialog::kHello || dialog_ == Dialog::kRename) return type(text);
+    if (searching()) return type_search(text);
     if (dialog_ != Dialog::kFriends || in_lobby_) return;
     const std::string found = letters_of(code_inside(text));
     if (found.empty()) return;

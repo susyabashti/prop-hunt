@@ -387,7 +387,7 @@ struct Hideout {
             session->take_side(1);
             // The computer's Hunters all look different.
             static const Outfit looks[] = {look("harbormaster", "kraken-gloves", "krakens-toll"), look("nonna", "sapphire-gloves", "sundown-fade"), look("tinker", "shard-gloves", "plaza-tile"),
-                                           look("detective", "maestro-gloves", "ruby"), look("strongman", "quench-gloves", "lantern-dragon"), look("lookout", "scarab-gloves", "sea-opal")};
+                                           look("detective", "maestro-gloves", "emerald"), look("strongman", "quench-gloves", "amethyst"), look("lookout", "scarab-gloves", "nautilus")};
             static const uint8_t guns[] = {uint8_t(find_weapon("ak-47")), uint8_t(find_weapon("m4a1-s")), uint8_t(find_weapon("mp5"))};
             Server& server = session->hosted()->server();
             for (int i = 0; i < kMaxPlayers; ++i) {

@@ -1,5 +1,5 @@
-// What the menus say and show about each weapon, finish, form and map. How they behave in a match is
-// in sim/.
+// What the menus say and show about each weapon, form and map. How they behave in a match is in sim/, and what there is to
+// say about skins and gloves in progress/skins.h.
 #pragma once
 #include <span>
 #include <string>
@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "assets/skin.h"
+#include "progress/skins.h"
 #include "sim/forms.h"
 #include "sim/honours.h"
 #include "sim/weapons.h"
@@ -41,7 +42,8 @@ constexpr PictureId kLogoParts = PH_UI_PICTURE_SLOTS - 17;       // The logo in 
 constexpr PictureId kSmokeFilm = PH_UI_PICTURE_SLOTS - 18;       // A cloud of the game's own smoke, one moment after another. Made by art/effects.
 constexpr PictureId kBarrelSpin = PH_UI_PICTURE_SLOTS - 19;      // That barrel, turning. Made by art/badges.
 constexpr PictureId kWantedPosters = PH_UI_PICTURE_SLOTS - 20;   // Their papers, portraits and stamp. Made by art/posters.
-constexpr PictureId kLastFreePicture = kWantedPosters - 1;
+constexpr PictureId kHunterCards = PH_UI_PICTURE_SLOTS - 23;     // Each Hunter from the waist up, cut out. Made by art/characters/tools/cards.py.
+constexpr PictureId kLastFreePicture = kHunterCards - 1;
 constexpr int kHuntersAcross = 8;                                // In those pictures. Then follows the next row.
 inline const float2 kHunterFaceSize = {384, 346}, kHunterGloveSize = {252, 204};  // Of one of them, in pixels.
 PictureId map_picture(MapId map);
@@ -75,10 +77,11 @@ Cutout barrel_turned(float turns);        // The same, turned around its axis.
 constexpr int kSmokeMoments = 23;         // The cloud of a new disguise, white, 30 for each second. As in tools/smoke_film.cpp,
 constexpr float kSmokeWide = 2.5f, kSmokeHigh = 0.1f;  // which also says how many times the barrel's height each is wide, and how much of it its middle is higher.
 Cutout smoke_moment(int which);           // The one after the last is a small cloud for lists.
-Cutout weapon_look(int weapon, int finish);  // From the side, in any finish. Up to about 200 points wide.
+Cutout weapon_look(int weapon, int finish);  // From the side, in a finish that fits it, or plain. Up to about 200 points wide. Empty when it does not fit.
 // -1 is this Hunter's own pair. See pictures_of_hunter: not every Hunter has a picture of it, or of any pair in their hands.
 PictureId glove_picture(int glove, std::string_view hunter);
 PictureId glove_picture_in_hand(int glove, std::string_view hunter);  // The same pair around a weapon, cut off at the right and at the bottom.
+Cutout hunter_bust(int hunter);            // In the order of hunters.json. Ends at the bottom, for something to stand behind. Empty for one who has none yet.
 // The largest rectangle with the picture's proportions inside `room`.
 constexpr Rect kLogoRoom = {41.5f, 31.5f, 529, 220};             // On the main menu. The picture has room for its shadow, so the barrel starts at 56, 46.
 Rect fit(PictureId picture, Rect room);
@@ -103,27 +106,8 @@ struct CategoryWords {
 const CategoryWords& category_words(WeaponCategory category);
 const std::vector<int>& weapons_for(WeaponSlot slot);  // Indexes into weapon_table(), in the order to show them: by category.
 
-// Painted and treated looks. Any weapon can have any of them.
-struct Finish {
-    const char* id;
-    const char* name;
-    const char* weapon;                  // The one it was made for, by id.
-    const char* sort;                    // "hand-painted mural"
-    const char* about;
-};
-std::span<const Finish> finish_table();  // Add new ones at the end: weapon-skins.webp has a column for each.
-int find_finish(std::string_view id);    // -1 when there is none.
-
-// Painted and treated gloves. Any Hunter can wear any pair.
-struct Glove {
-    const char* id;
-    const char* name;
-    const char* cut;                     // "Field glove"
-    const char* sort;                    // "custom paint job"
-    const char* about;
-};
-std::span<const Glove> glove_table();
-int find_glove(std::string_view id);     // -1 when there is none. Also what Profile calls the Hunter's own pair.
+// "AK-47 | Kraken’s Toll", the one way in which a weapon with a skin is written. Only "AK-47" below 0.
+std::string skinned_name(int weapon, int finish);
 
 struct Condition {
     const char* name;

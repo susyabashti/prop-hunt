@@ -130,9 +130,10 @@ void Interface::main_menu() {
     }
     float y = 456 + extra;
     if (menu_row("loadout", "Loadout", y)) go(Screen::kLoadout);
-    if (menu_row("best", "Rewards", y + 66)) go(Screen::kRewards);
-    if (menu_row("settings", "Settings", y + 132)) go(Screen::kSettings);
-    if (menu_row("leave", "Quit", y + 198)) ask(Request::What::kQuit);
+    if (menu_row("skins", "Inventory", y + 60)) go(Screen::kInventory);
+    if (menu_row("best", "Rewards", y + 120)) go(Screen::kRewards);
+    if (menu_row("settings", "Settings", y + 180)) go(Screen::kSettings);
+    if (menu_row("leave", "Quit", y + 240)) ask(Request::What::kQuit);
     party();
     online_sign();
     level_card();

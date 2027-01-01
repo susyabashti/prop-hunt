@@ -14,7 +14,7 @@ using namespace ph;
 namespace {
 
 constexpr int kToday = 20819;
-const std::vector<Stranger> kStrangers = {{"strongman", Rarity::kCommon}, {"lookout", Rarity::kFine}};
+const std::vector<Stranger> kStrangers = {{"strongman", Rarity::kCommon}, {"lookout", Rarity::kRare}};
 
 std::string day_and_chance() { return " " + std::to_string(kToday) + " 90210 "; }
 

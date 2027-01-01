@@ -25,6 +25,7 @@ const char* screen_name(Screen s) {
         case Screen::kBarrel: return "A barrel";
         case Screen::kYear: return "The badge of the year";
         case Screen::kAccount: return "Your account";
+        case Screen::kInventory: return "Inventory";
         case Screen::kMatch:
         case Screen::kCount: break;
     }
@@ -170,6 +171,7 @@ std::string Interface::words_for_place() const {
         case Screen::kRewards: add_words(out, words_for_rewards()); break;
         case Screen::kBarrel: add_words(out, box_.asked >= 0 ? "One moment" : box_.hunter >= 0 ? "A new Hunter is in it. Pop it to see who it is" : "Three smaller barrels are in it. Pop them, and keep one of the skins"); break;
         case Screen::kYear: add_words(out, words_about_year()); break;
+        case Screen::kInventory: add_words(out, words_for_inventory()); break;
         case Screen::kMatch: return hud_ ? words_for_stage(*hud_) : "";
         default: break;
     }
@@ -396,8 +398,8 @@ void Interface::read_match_news(const HudState& hud) {
         if (!fresh && h.held != a.held) speak(weapon + (held.magazine > 0 ? ", " + count_of(held.loaded, "round", "rounds") : ""), true);
         else if (!fresh && low && !a.low) speak("Reload. " + count_of(held.loaded, "round", "rounds") + " left");
         if (h.inspecting && !a.inspecting) {
-            const int finish = find_finish(held.finish);
-            speak(finish >= 0 ? finish_table()[size_t(finish)].name + std::string(", ") + weapon + ", " + condition_name(held.wear) : weapon, true);
+            const int finish = held.weapon >= 0 ? find_finish(weapon_table()[size_t(held.weapon)].id, held.finish) : -1;
+            speak(finish >= 0 ? skinned_name(held.weapon, finish) : weapon, true);
         }
         if (!fresh && h.held == a.held && h.full_auto != a.full_auto) speak(h.full_auto ? "Full auto" : "Single shots", true);
         a.full_auto = h.full_auto;
