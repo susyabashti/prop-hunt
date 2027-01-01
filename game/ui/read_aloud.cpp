@@ -390,7 +390,7 @@ void Interface::read_match_news(const HudState& hud) {
         else if (!fresh && low && !a.low) speak("Reload. " + count_of(held.loaded, "round", "rounds") + " left");
         if (h.inspecting && !a.inspecting) {
             const int finish = held.weapon >= 0 ? find_finish(weapon_table()[size_t(held.weapon)].id, held.finish) : -1;
-            speak(finish >= 0 ? finish_table()[size_t(finish)].name + std::string(", ") + weapon + ", " + condition_name(held.wear) : weapon, true);
+            speak(finish >= 0 ? skinned_name(held.weapon, finish) : weapon, true);
         }
         if (!fresh && h.held == a.held && h.full_auto != a.full_auto) speak(h.full_auto ? "Full auto" : "Single shots", true);
         a.full_auto = h.full_auto;

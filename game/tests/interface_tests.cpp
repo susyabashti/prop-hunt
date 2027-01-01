@@ -850,9 +850,9 @@ void only_earned_skins_can_be_worn() {
     g.ui.carry(mp5);
     g.open("loadout");
     const std::vector<OwnedSkin> skins = skins_for(g.ui.progress, mp5);
-    CHECK(skins.size() == 5 && skins[0].look < 0, "%zu skins", skins.size());
+    CHECK(skins.size() == 4 && skins[0].look < 0, "%zu skins", skins.size());
     CHECK(finish_table()[size_t(skins[1].look)].rarity == Rarity::kEpic, "the rarest comes first, not %s", finish_table()[size_t(skins[1].look)].id);
-    CHECK(skins[2].look == skins[3].look && skins[2].wear < skins[3].wear, "two of a kind");
+    CHECK(skins[2].look == find_finish("mp5", "ruby") && near(skins[2].wear, 0.0942f, 1e-4f), "the less worn one of two");
     g.press(Key::kLeft);
     std::set<std::pair<int, float>> worn;
     for (size_t i = 0; i < skins.size(); ++i) {
@@ -2135,11 +2135,15 @@ void everything_earned_is_listed() {
         is({.paints = uint8_t(paints)}, wanted.c_str(), "those rarities");
     }
     for (const char* words : {"ak", "AK-47", "ak47", "rifle", "  Ak  "}) is({.words = words}, "Emerald, Kraken’s Toll", words);
-    for (const char* words : {"kraken", "kraken's", "KRAKEN’S", "krakens to", "ak kraken", "toll ak", "ak factory"}) is({.words = words}, "Kraken’s Toll", words);
+    for (const char* words : {"kraken", "kraken's", "KRAKEN’S", "krakens to", "ak kraken", "toll ak"}) is({.words = words}, "Kraken’s Toll", words);
     is({.words = "gloves"}, "Scarab", "gloves");
     is({.words = "aken"}, "Kraken’s Toll", "letters inside a word, when no word begins with them");
     is({.type = kGloveType, .words = "ak"}, "", "under another tab");
-    for (const char* words : {"banana", "ak ruby", "é", "\xFF"}) is({.words = words}, "", words);
+    for (const char* words : {"banana", "ak ruby", "ak factory", "é", "\xFF"}) is({.words = words}, "", words);
+
+    p.items.push_back({"ak-47", "krakens-toll", 0.01f, 0, 103}), p.items.push_back({"ak-47", "krakens-toll", 0.9f, 0, 90});
+    const std::vector<Belonging> thrice = found(belongings_of(p, hunter_kinds), {.words = "kraken"});
+    CHECK(thrice.size() == 1 && thrice[0].count == 3 && thrice[0].wear == 0.01f && thrice[0].day == 103, "three of a kind are one tile, for the least worn one");
 
     Progress every;
     every.everything = true;
@@ -2197,13 +2201,13 @@ void the_inventory_can_be_searched() {
     type("ak kraken");
     g.ui.enter_text("\xEF\x9C\x80\x7F");      // An arrow key and Delete also arrive as letters.
     const std::string first = after(Key::kReturn);
-    CHECK(!g.ui.wants_text() && first.find("Kraken’s Toll") != std::string::npos && first.find("1 of 2") != std::string::npos, "Return goes to what was found: '%s'", first.c_str());
+    CHECK(!g.ui.wants_text() && first.find("Kraken’s Toll") != std::string::npos && first.find("1 of 1. Legendary, 2 of them") != std::string::npos, "Return goes to what was found: '%s'", first.c_str());
     g.point({170, 128}), g.press(Key::kMouseLeft);
     g.press(Key::kEscape);
     CHECK(!g.ui.wants_text() && g.ui.screen() == Screen::kInventory, "Escape stops typing and stays");
     g.point({278, 128}), g.press(Key::kMouseLeft);
     g.point({1270, 500}), g.run(1);
-    CHECK(words(g).find(" of 2.") == std::string::npos, "the cross shows everything again");
+    CHECK(words(g).find(" of 1.") == std::string::npos, "the cross shows everything again");
     g.point({170, 128}), g.press(Key::kMouseLeft);
     type("banana");
     g.press(Key::kEscape);
@@ -2226,7 +2230,8 @@ void things_can_be_put_on() {
     g.press(Key::kDown), g.press(Key::kDown), g.press(Key::kDown);
     g.press(Key::kReturn);
     CHECK(g.ui.screen() == Screen::kInventory, "below the Loadout in the main menu");
-    CHECK(words(g).find("Inventory. All, 17 items") != std::string::npos, "it says how much there is");
+    const std::string opened = words(g);
+    CHECK(opened.find("Inventory. All, 16 items") != std::string::npos, "it says how much there is: '%s'", opened.c_str());
     const int mp5 = find_weapon("mp5"), ak = find_weapon("ak-47");
     const auto changed = [&g] {
         int times = 0;
@@ -2292,7 +2297,7 @@ void the_inventory_can_be_sorted() {
     CHECK(names.size() == 7, "the keys reach %zu of 7", names.size());
     // Legendary is on, and the order is by rarity: the first tile is the rarest of those.
     const std::string rifles = (g.press(Key::kE), after(Key::kE));
-    CHECK(rifles.starts_with("Rifles") && rifles.find("1 of 3") != std::string::npos && rifles.find("Legendary") != std::string::npos, "'%s'", rifles.c_str());
+    CHECK(rifles.starts_with("Rifles") && rifles.find("1 of 2") != std::string::npos && rifles.find("Legendary") != std::string::npos, "'%s'", rifles.c_str());
 }
 
 int main() {

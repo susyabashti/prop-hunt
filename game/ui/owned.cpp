@@ -20,14 +20,14 @@ std::vector<OwnedSkin> earned(const Progress& progress, std::string_view weapon)
     for (const Item& i : progress.items)
         if (i.weapon == weapon)
             if (const int look = weapon.empty() ? find_glove(i.look) : find_finish(weapon, i.look); look >= 0) all.push_back({{look, i.wear}, rarity_of(weapon, i.look)});
-    // The cleanest one first of those that look the same.
+    // The cleanest one first of those that look the same, and only that one: nobody is told how worn they are.
     std::stable_sort(all.begin(), all.end(), [](const One& a, const One& b) {
         if (a.rarity != b.rarity) return a.rarity > b.rarity;
         return a.skin.look != b.skin.look ? a.skin.look < b.skin.look : a.skin.wear < b.skin.wear;
     });
     std::vector<OwnedSkin> out{{}};
     for (const One& one : all)
-        if (one.skin != out.back()) out.push_back(one.skin);
+        if (one.skin.look != out.back().look) out.push_back(one.skin);
     return out;
 }
 

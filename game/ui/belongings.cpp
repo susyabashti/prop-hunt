@@ -22,17 +22,23 @@ std::vector<Belonging> belongings_of(const Progress& progress, const std::vector
     std::vector<Belonging> all;
     const auto add = [&](Belonging b, std::string_view more) {
         std::string words = b.name + " " + b.of + " " + rarity_name(b.paint) + " " + std::string(more);
-        if (b.worn_out()) words += std::string(" ") + condition_name(b.wear);
         b.search = for_search(words);
         all.push_back(std::move(b));
     };
+    const auto one_more = [&](int weapon, int look, float wear, int day, int order) {
+        for (Belonging& b : all)
+            if (b.weapon == weapon && b.look == look) return ++b.count, b.wear = min(b.wear, wear), b.day = max(b.day, day), b.order = order, true;
+        return false;
+    };
     const auto skin = [&](int weapon, int finish, float wear, int day, int order) {
+        if (one_more(weapon, finish, wear, day, order)) return;
         const Weapon& w = weapon_table()[size_t(weapon)];
         const Finish& f = finish_table()[size_t(finish)];
         const CategoryWords& kind = category_words(w.category);
         add({.type = int(w.category), .paint = colour_of(f.rarity), .name = f.name, .of = w.name, .day = day, .order = order, .weapon = weapon, .look = finish, .wear = wear}, std::string(kind.one) + " " + kind.many);
     };
     const auto pair = [&](int look, float wear, int day, int order) {
+        if (one_more(-1, look, wear, day, order)) return;
         const Glove& g = glove_table()[size_t(look)];
         add({.type = kGloveType, .paint = colour_of(g.rarity), .name = g.name, .of = "Gloves", .day = day, .order = order, .look = look, .wear = wear}, g.cut);
     };
