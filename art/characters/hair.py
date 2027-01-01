@@ -113,8 +113,9 @@ BROW = [(i / 8 + 0.004, 0.127, (i + 1) / 8 - 0.004, 0.248) for i in range(8)]
 LASH = [(i / 8 + 0.004, 0.002, (i + 1) / 8 - 0.004, 0.123) for i in range(8)]
 
 
-def atlas(res=1024, dark="#5b4028", light="#a5794c", grey="#cfc6ba", greys=0.45, seed=4, solid=False, roots=0.03, coils=(), paler=None, waves=0, plait=False):
-    """Paint the strands. solid = the last dense lock has no gaps, for the inside of buns and puffs. coils = numbers of the dense locks that are tight curls. paler = (numbers, dark, light): dense and thin locks of another colour, for hair and a beard that differ. waves = how strongly dense and thin locks wave, 0 = straight. plait = the last dense lock is a plait, for braids. Returns RGBA, colour filled in behind the strands so edges stay clean."""
+def atlas(res=1024, dark="#5b4028", light="#a5794c", grey="#cfc6ba", greys=0.45, seed=4, solid=False, roots=0.03, coils=(), paler=None, waves=0, plait=False, strands=None, clump=0.0):
+    """Paint the strands. solid = the last dense lock has no gaps, for the inside of buns and puffs. coils = numbers of the dense locks that are tight curls. paler = (numbers, dark, light): dense and thin locks of another colour, for hair and a beard that differ. waves = how strongly dense and thin locks wave, 0 = straight. plait = the last dense lock is a plait, for braids.
+    strands = (how many, how wide) for each dense and each thin lock, 16 pairs: few and wide strands stay single hairs from a few steps away, many fine ones close into a flat strip. clump = how far the dense locks come together in a point (1). Returns RGBA, colour filled in behind the strands so edges stay clean."""
     k = 3
     R = res * k
     rng = np.random.default_rng(seed)
@@ -123,7 +124,7 @@ def atlas(res=1024, dark="#5b4028", light="#a5794c", grey="#cfc6ba", greys=0.45,
     Q = Image.new("L", (R, R), 0)
     da, dg, dq = ImageDraw.Draw(A), ImageDraw.Draw(G), ImageDraw.Draw(Q)
 
-    def cell(c, n, w0, bend, spread, start=0.0, short=0.45, soft=1.0, wave=0.0):
+    def cell(c, n, w0, bend, spread, start=0.0, short=0.45, soft=1.0, wave=0.0, point=0.0):
         x0, x1, y0, y1 = c[0] * R, c[2] * R, (1 - c[3]) * R, (1 - c[1]) * R
         W, Hh = x1 - x0, y1 - y0
         b0, knots = rng.normal(0, bend), 40 if wave else 14
@@ -134,7 +135,7 @@ def atlas(res=1024, dark="#5b4028", light="#a5794c", grey="#cfc6ba", greys=0.45,
         for _ in range(n):
             j = rng.integers(len(locks))
             r = np.clip(rng.normal(0, spread) if rng.random() < 0.45 else locks[j] + rng.normal(0, 0.05), -0.44, 0.44)
-            pull = locks[j] * 0.35 + r * 0.65
+            pull = (locks[j] * 0.35 + r * 0.65) * (1 - point)
             ln = rng.uniform(short, 1.0) if rng.random() < 0.7 else 1.0
             s0 = rng.uniform(0, start)
             t = np.linspace(0, 1, knots)
@@ -146,7 +147,7 @@ def atlas(res=1024, dark="#5b4028", light="#a5794c", grey="#cfc6ba", greys=0.45,
             g = int(np.clip(rng.normal(128 + tone[j], 30), 20, 245))
             q = 255 if rng.random() < greys else 0
             for i in range(knots - 1):
-                w = max(1, int(round(w0 * k * (1 - 0.75 * t[i] ** 1.5))))
+                w = max(1, int(round(w0 * k * (1 - 0.75 * t[i] ** 1.5) * (min(1, 0.35 + 6 * t[i]) if strands else 1))))
                 p = [(X[i], Y[i]), (X[i + 1], Y[i + 1])]
                 da.line(p, fill=int(255 * soft), width=w)
                 dg.line(p, fill=g, width=w)
@@ -172,9 +173,9 @@ def atlas(res=1024, dark="#5b4028", light="#a5794c", grey="#cfc6ba", greys=0.45,
                 dg.line(p, fill=int(np.clip(g + 46 * near, 5, 250)), width=w)
                 dq.line(p, fill=q, width=w)
     for i, c in enumerate(DENSE):
-        coil(c) if i in coils else cell(c, 170, 1.15, 0.04, 0.21, roots, 0.45, wave=waves)
-    for c in THIN:
-        cell(c, 48, 1.05, 0.06, 0.21, 0.12, 0.35, wave=waves)
+        coil(c) if i in coils else cell(c, *(strands[i] if strands else (170, 1.15)), 0.04, 0.21, roots, 0.45, wave=waves, point=clump)
+    for i, c in enumerate(THIN):
+        cell(c, *(strands[8 + i] if strands else (48, 1.05)), 0.06, 0.21, max(0.12, roots), 0.35, wave=0.4 * waves if strands else waves)
     for c in BROW:
         cell(c, 15, 1.5, 0.05, 0.20, 0.15, 0.6)
     for i, c in enumerate(LASH):

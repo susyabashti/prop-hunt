@@ -173,7 +173,7 @@ def flesh(P):
                 mott=noise(P, 38, 31, 4, 0.6), mot2=noise(P, 140, 32, 3, 0.6), spots=(a1, r1), dots=(a2, r2))
 
 
-def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base="#c99274", age=0.8, red=1.0, sun=1.0, freckles=0.4, stubble=1.0, stubble_color="#4a3a30", lips="#a8665a", seed=3, beard=None, lash=None, scar=True, scalp_hair=SCALP_HAIR, comb=None, folds="#7d3f33", frown=1.0, like=None, full=0.0, brow=None, rim=None, balls=(), white=None, grime=0.0, soot=0.0):
+def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base="#c99274", age=0.8, red=1.0, sun=1.0, freckles=0.4, stubble=1.0, stubble_color="#4a3a30", lips="#a8665a", seed=3, beard=None, lash=None, scar=True, scalp_hair=SCALP_HAIR, comb=None, folds="#7d3f33", frown=1.0, like=None, full=0.0, brow=None, rim=None, balls=(), white=None, grime=0.0, soot=0.0, lip_hair=None):
     S = Sheet(P, N, mask)
     u, w = S.u, S.w
     R = S.res
@@ -282,6 +282,14 @@ def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base
             t = strands(S, thick, n, 0.014, sd, (0, -0.1, -1))
             tint(col, k * t)
             h += 0.05 * t
+    if lip_hair:  # the roots of a moustache, so that no bare skin shows between its cards: colour of the skin there, then (colour, how many, how strong) for each kind of hair
+        dens = tache_area(S, up)
+        tint(lip_hair[0], 0.66 * blur(dens, 4) * (0.85 + 0.15 * mott))
+        sides = np.stack([np.sign(P[..., 0]) * np.interp(w, [0, 0.02, 0.06, 0.09], [0.15, 0.55, 0.85, 0.35]), 0 * w, np.full(w.shape, -1.0)], -1)
+        for sd, (col, n, k) in enumerate(lip_hair[1:], 61):
+            t = strands(S, dens, n, 0.0065, sd, sides, 0.18)
+            tint(col, k * t)
+            h += 0.05 * t
     # beard shadow and stubble
     if stubble:
         dens = beard * (0.75 + 0.25 * np.clip(mott, -1, 1))
@@ -315,6 +323,18 @@ def paint(P, N, mask, scalp=None, eyes=(0, -0.13, 1.69), hairline=HAIRLINE, base
     return dict(color=C, rough=np.clip(rough, 0.25, 0.8).astype(np.float32), height=(h * mm).astype(np.float32), beard=beard, lip=lip, ear=ear, S=S, wr=wr)
 
 
+
+
+def tache_area(S, up=None):
+    """Where a moustache grows (1): from under the nose to the edge of the lip, and round the corners of the mouth down to the beard."""
+    u, w = S.u, S.w
+    if up is None:
+        up = 0.470 + 0.034 * np.clip(w / 0.0575, 0, 1.4) ** 2.2
+    ragged = noise(S.P, 240, 79, 2) * 0.004
+    top = np.interp(w, [0, 0.012, 0.035, 0.060, 0.082], [0.422, 0.418, 0.420, 0.436, 0.470])
+    over = step(top - 0.004, top + 0.008, u + ragged) * step(up + 0.001, up - 0.004, u)
+    corner = step(0.058, 0.066, w) * step(0.455, 0.475, u + ragged) * step(0.575, 0.555, u)
+    return (np.maximum(over, corner) * step(0.092, 0.078, w + ragged) * (1 - 0.20 * step(0.005, 0.0, w)) * S.mask).astype(np.float32)
 
 
 def beard_area(S, eyes=None):

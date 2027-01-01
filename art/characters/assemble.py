@@ -275,8 +275,8 @@ def paint(o, S, L, pieces, res):
 def sheets(**groups):
     """Flatten and paint: name=(pieces, sheet size) -> name: (object, pieces, pictures)."""
     out = {}
-    for name, (ps, res) in groups.items():
-        o, S, L = unwrap(ps, name)
+    for name, (ps, res, *margin) in groups.items():  # margin = the room between two parts on the sheet, as a share of it
+        o, S, L = unwrap(ps, name, *margin)
         uv = corner_uv(o).reshape(-1, 3, 2)
         e, f = uv[:, 1] - uv[:, 0], uv[:, 2] - uv[:, 0]
         area = 0.5 * np.abs(e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0]).sum()

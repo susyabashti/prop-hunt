@@ -15,7 +15,7 @@ import skel
 import stuff as st
 import tailor
 import where
-from hunters.blackbeard.sheets import hat_pieces, sleeve_panels, tin_star
+from hunters.blackbeard.sheets import hat_pieces, knot as pirate_knot, sleeve_panels, tin_star
 from hunters.noname import clothes as nc
 from hunters.noname import body as look
 from skinpaint import step
@@ -292,8 +292,28 @@ def pieces():
     skin = c.bvh(o.x, o.F)
     cx, cF = fold["x"], fold["F"]
     rigid = lambda p: sew.nearest(o.x, np.asarray(p, float)[None], o.W)[0]
-    o.out += sew.scarf(np.array([0, neck[1] - 0.008, neck[2] + 0.036]), [skin], [skin, tree, c.bvh(vx, vF), c.bvh(cx, cF)], o.soft, rigid, p_scarf, p_scarf_end, drop=0.024, fat=0.86,
-                       tails=((0.030, 0.034), (-0.024, 0.028)), knot=0.06, rings=28, round_=7)
+    tie = where.load(ME, "scarf")
+    x, F, part = tie["x"], tie["F"], tie["part"]
+    here = (part[F] == 0).all(1)
+    nu_, nv_ = tie["size"]
+    bx, bF, brest, bv, bth = c.compact(x, F[here], tie["rest"], tie["v"], tie["th"])
+    hh = a.hi(bx, bF, rest=brest, ridge=sew.ridges(bx, bF, 4), th=np.stack([np.sin(bth), np.cos(bth)], 1).astype(np.float32), v=bv.astype(np.float32))
+    cols, rows_ = np.arange(0, nu_, 5), np.array([0, 3, 7, 11, 15, 19, 23, 27, 31, 35, 39])
+    y = bx[(rows_[:, None] * nu_ + cols).ravel()]
+    T = a.tris(shapes.grid(len(cols), len(rows_)))
+    T = T if (c.normals(y, T) * sew.nearest(bx, y, hh["N"])[0]).sum() > 0 else T[:, ::-1]
+    y, T = a.lighter(y, T, 760)
+    m = y[T].mean(1)
+    o.out.append(a.Piece("scarf", y, T, hh, a.tidy(((np.arctan2(m[:, 0], -(m[:, 1] - neck[1] + 0.02)) % (2 * np.pi)) > np.pi).astype(int), T), p_scarf, 1.1, [(0, 1)], W=o.soft(y, 0.05)))
+    for j in (1, 2):
+        ex, eF, er = c.compact(x, F[(part[F] == j).all(1)], tie["rest"])
+        y, T = a.lighter(ex, eF, 110)
+        o.out.append(a.Piece(f"scarf end{j}", y, T, a.hi(ex, eF, rest=er - tie["knot"], ridge=sew.ridges(ex, eF, 3)), np.zeros(len(T), int), p_scarf_end, 1.1, W=np.repeat(rigid(tie["knot"]), len(y), 0)))
+    for n_, (v, f, more) in enumerate(pirate_knot()):  # one turn lies across, the other is pulled over it
+        q = v[:, [0, 2, 1]] * (1, -1, 1) * 0.42 + tie["knot"]
+        f = f[:, ::-1] if (c.normals(q, f) * (q - q.mean(0))).sum() < 0 else f
+        y, T = a.lighter(q, f, 130)
+        o.out.append(a.Piece(f"scarf knot{n_}", y, T, a.hi(q, f, ridge=sew.ridges(q, f, 3), fold=more), np.zeros(len(T), int), p_scarf_end, 1.1, W=np.repeat(rigid(tie["knot"]), len(y), 0)))
 
     # ---- the poncho. Its weights change slowly from the chest to the arm: a blanket is one piece
     lie = gear.nearest_weights((whole, shirt["W"]), (vx, vW))
@@ -323,7 +343,7 @@ def pieces():
     y, T = a.lighter(gx, G, 2780)
     mu, = sew.nearest(gx, y[T].mean(1), u_)
     yw = sew.nearest(gx, y, gw)[0]
-    o.out.append(a.Piece("poncho", y, T, h, a.tidy(np.clip((mu * 4).astype(int), 0, 3), T), p_poncho, 1.25, [(0, 1), (1, 2), (2, 3)], W=yw))
+    o.out.append(a.Piece("poncho", y, T, h, a.tidy(np.clip((mu * 4).astype(int), 0, 3), T), p_poncho, 0.90, [(0, 1), (1, 2), (2, 3)], W=yw))
     v, f = sew.rim(y, T, c.normals(y, T), 0.0070)
     o.add("poncho edge", v, f, p_pipe, 0.5, W=sew.nearest(y, v, yw)[0])
     n = int(L[-1] / 0.0124)
@@ -346,7 +366,7 @@ def pieces():
     y, T = a.lighter(x, F, 1620)
     m = y[T].mean(1)
     an = np.mod(np.arctan2(m[:, 0] - x[:, 0].mean(), -(m[:, 1] - x[:, 1].mean())) + np.pi, 2 * np.pi)  # cut at the nape
-    o.out.append(a.Piece("fold", y, T, h, a.tidy(np.clip((an / (np.pi / 2)).astype(int), 0, 3), T), p_fold, 1.25, [(0, 1), (1, 2), (2, 3)], W=sew.nearest(x, y, fw)[0]))
+    o.out.append(a.Piece("fold", y, T, h, a.tidy(np.clip((an / (np.pi / 2)).astype(int), 0, 3), T), p_fold, 0.95, [(0, 1), (1, 2), (2, 3)], W=sew.nearest(x, y, fw)[0]))
 
     # ---- the brass star every Hunter wears, on the left of his vest
     tree = c.bvh(vx, vF)
@@ -581,22 +601,23 @@ def p_collar_edge(t):
 
 
 def p_scarf(t):
-    """Black cotton, washed until it is grey along the folds."""
-    g_, th = t.get("g"), t.get("th")
-    an, tt = np.arctan2(g_[:, 1], g_[:, 0]), np.arctan2(th[:, 1], th[:, 0])
-    f = np.sin(4 * an + 9 * tt + 0.8 * np.sin(3 * tt)) * 0.6 + 0.4 * np.sin(7 * an - 5 * tt + 1)
-    C, h, r = st.cotton(t, "#232326")
-    C = st.mix(C, "#55555a", np.clip(0.10 + 0.26 * f + 0.10 * st.n_(t.P, 60, 371, 3), 0, 0.5))
-    C = st.shade(C, 1 - 0.35 * step(0.0, -0.9, f))
-    C = st.mix(C, "#6e5f4a", 0.16 * step(0.3, 1.3, st.n_(t.P, 22, 372, 3)))
-    return dict(color=C, rough=r, height=h + 0.0013 * f)
+    """Black cotton, washed until it is grey along the folds, with a narrow hem."""
+    rd, v = t.get("ridge"), t.get("v")
+    C, h, r = st.cotton(t, "#29292c")
+    C = st.mix(C, "#5c5c60", np.clip(0.10 + rd * 60 + 0.10 * st.n_(t.P, 60, 371, 3), 0, 0.5))
+    C = st.shade(C, 1 - np.clip(-rd * 90, 0, 0.45))
+    C = st.mix(C, "#6e5f4a", 0.14 * step(0.3, 1.3, st.n_(t.P, 22, 372, 3)))
+    edge = np.minimum(v, 1 - v)
+    line = np.exp(-((edge - 0.075) / 0.012) ** 2)
+    return dict(color=st.shade(C, 1 - 0.25 * line), rough=r, height=h - 0.0003 * line, cloth="cotton twill")
 
 
 def p_scarf_end(t):
-    C, h, r = st.cotton(t, "#242427")
-    f = st.n_(t.P * (1, 1, 0.25), 90, 373, 2)
-    C = st.mix(C, "#56565b", np.clip(0.14 + 0.25 * f + 0.3 * step(0.003, 0.0, t.hem), 0, 0.5))
-    return dict(color=C, rough=r, height=h + 0.0007 * f)
+    C, h, r = st.cotton(t, "#29292c")
+    rd = t.get("ridge")
+    C = st.mix(C, "#5c5c60", np.clip(0.10 + rd * 50 + 0.35 * step(0.003, 0.0, t.hem), 0, 0.5))
+    line = np.exp(-((t.hem - 0.0042) / 0.0005) ** 2)
+    return dict(color=st.shade(C, 1 - np.clip(-rd * 70, 0, 0.45) - 0.25 * line), rough=r, height=h - 0.0003 * line, cloth="cotton twill")
 
 
 def p_hat(t):
@@ -668,18 +689,44 @@ def p_jeans(t):
     d3, s3 = st.line(np.stack([ax, z], 1), pk)
     inside = (ax > 0.040) & (ax < 0.127) & (z < top - 0.057) & (z > top - 0.190 + 0.72 * np.abs(ax - 0.083)) & ~fr
     d3 = np.where(~fr, d3, 9)
-    for d, s_, at in ((d1, s1, 0.0), (d1, s1, 0.0060), (d2, s2, 0.0), (d2, s2, 0.0050), (d3, s3, 0.003), (np.where(inside, d3, 9), s3, 0.0085)):
+    # a small pocket for a watch in the right one, the seam under the waistband, and the yoke over the seat
+    watch = np.where(fr & (x < -0.088) & (x > -0.134), np.abs(z - top + 0.040), 9)
+    band = np.abs(z - w + 0.0300)
+    yoke = np.where(fr, 9, np.abs(z - top + 0.040 - 0.030 * np.clip(1 - ax / 0.15, 0, 1)))
+    for d, s_, at in ((d1, s1, 0.0025), (d1, s1, 0.0085), (d2, s2, 0.0), (d2, s2, 0.0060), (d3, s3, 0.003), (np.where(inside, d3, 9), s3, 0.0090), (watch, x, 0.0025), (watch, x, 0.0070), (band, x + y, 0.0), (yoke, x, 0.0025), (yoke, x, 0.0085)):
         kk, gg = st.stitch(d, s_, at, 0.0042, 0.0009)
         k, g_ = np.maximum(k, kk), np.maximum(g_, gg)
     h = h + 0.0009 * inside * step(0.0, 0.002, d3)
     C = st.mix(C, "#98a2a8", 0.35 * step(0.003, 0.0, d3) + 0.30 * step(0.003, 0.0, d1))
-    C = st.mix(st.shade(C, 1 - 0.25 * g_), "#a07a4a", 0.75 * k)
-    h = h - 0.00022 * g_ + 0.0003 * k
+    fly = np.where(t.N[:, 1] < -0.45, np.abs(x - 0.002), 9) * (z > top - 0.150) + 9 * (z <= top - 0.150)
+    cut = np.maximum.reduce([step(0.0016, 0.0004, q) for q in (d1, yoke, band + 0.0006, watch, fly)])
+    C = st.shade(C, 1 - 0.42 * cut)
+    h = h - 0.0006 * cut + 0.0008 * step(0.0, 0.0015, x + 0.040) * step(0.004, 0.001, x - 0.0) * (fly < 9) * fr
+    # where a seam ends it is sewn through many times
+    tack = np.zeros(len(x), np.float32)
+    for px, pz, lean in ((-0.026, top - 0.147, 0.9), (-0.040, top - 0.086, 0.0)):
+        u_, v_ = (x - px) * np.cos(lean) + (z - pz) * np.sin(lean), -(x - px) * np.sin(lean) + (z - pz) * np.cos(lean)
+        tack = np.maximum(tack, step(0.0062, 0.0055, np.abs(u_)) * step(0.0015, 0.0010, np.abs(v_)) * (t.N[:, 1] < -0.45))
+    C = st.mix(st.shade(C, 1 - 0.30 * g_), "#b58a50", 0.85 * np.maximum(k, tack))
+    h = h - 0.00022 * g_ + 0.0003 * k + 0.0005 * tack
+    # copper rivets at the corners of the pockets
+    rv = np.full(len(x), 9.0)
+    for px, pz, side in ((0.150, top - 0.087, True), (0.0865, top - 0.014, True), (0.043, top - 0.0625, False), (0.1235, top - 0.060, False)):
+        rv = np.minimum(rv, np.where(fr == side, np.hypot(ax - px, z - pz), 9))
+    for px in (-0.0905, -0.1315):
+        rv = np.minimum(rv, np.where(fr, np.hypot(x - px, z - top + 0.0445), 9))
+    copper = step(0.0050, 0.0043, rv)
+    C = st.shade(C, 1 - 0.45 * step(0.0075, 0.0048, rv) * (1 - copper))
+    worn = np.clip(0.5 + 0.5 * st.n_(t.P, 500, 395, 2), 0, 1)
+    C = st.mix(st.mix(C, "#a8663c", copper), "#5d4a32", copper * (0.45 * (1 - worn) + 0.5 * np.exp(-((rv - 0.0030) / 0.0006) ** 2)))
+    h = h + copper * (0.0012 * np.sqrt(np.clip(1 - (rv / 0.0050) ** 2, 0, 1)) - 0.0004 * np.exp(-((rv - 0.0030) / 0.0006) ** 2))
     # dirt: old stains on the thighs and knees, dust further down
     stain = st.n_(Q * (1, 1, 0.6), 15, 391, 4, 0.6)
     dirt = 0.62 * thigh * step(-0.5, 0.8, stain) + 0.55 * knee * step(-0.6, 0.6, stain) + step(0.45, 0.12, z) * (0.30 + 0.28 * stain) + 0.22 * step(0.3, 1.2, st.n_(Q, 6, 392, 4))
-    C = st.mix(C, "#7f6847", np.clip(dirt, 0, 0.55))
-    return dict(color=C, rough=r, height=h)
+    C = st.mix(C, "#7f6847", np.clip(dirt, 0, 0.55) * (1 - copper))
+    twist = np.clip(np.sin((ax * 1.0 + y) * 420 + t.hem * 500), 0, 1) * step(0.014, 0.004, t.hem) * (z < 0.25)  # a hem that twisted in the wash fades in slanting stripes
+    C = st.mix(C, "#9aa4aa", 0.45 * twist)
+    return dict(color=C, rough=r * (1 - copper) + 0.42 * copper, height=h, metal=copper.astype(np.float32), cloth=[("denim", 1.0), ("none", copper)])
 
 
 def p_boot(t):
@@ -728,7 +775,7 @@ def p_horn(t):
 
 
 def p_loop(t):
-    return dict(zip(("color", "height", "rough"), st.denim(t, "#36434f", "#87929a", worn=0.15)))
+    return dict(zip(("color", "height", "rough"), st.denim(t, "#36434f", "#87929a", worn=0.15)), cloth="denim")
 
 
 def p_belt_edge(t):
@@ -738,4 +785,4 @@ def p_belt_edge(t):
 def build(res):
     """Body, bones and {sheet: (object, pieces, pictures)}."""
     H, B, body, hand = pieces()
-    return H, B, a.sheets(body=(body, res), gloves=(hand, res // 2))
+    return H, B, a.sheets(body=(body, res, 0.0016), gloves=(hand, res // 2))

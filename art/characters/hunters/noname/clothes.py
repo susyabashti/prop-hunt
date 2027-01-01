@@ -18,7 +18,7 @@ from hunters.noname import body as body_
 from skinpaint import step
 
 # pieces of one row can be made at the same time; a later row needs the earlier ones
-ORDER = [[["shirt"], ["vest"], ["boots", "gloves", "hat"]], [["trousers"], ["poncho"], ["fold"]]]
+ORDER = [[["shirt"], ["vest"], ["boots", "gloves", "hat"]], [["trousers"], ["poncho"], ["scarf"]], [["fold"]]]
 ME = "noname"
 
 
@@ -140,6 +140,74 @@ def trousers(H, B, body, bodies):
     return tailor.trousers(H, B, body, bodies, where.load(ME, "boots"), top=0.078, count=7600, ease=(0.0070, 0.019, 0.011), folds=(0.032, 0.042), drop=-0.084, slant=0.016, seed=213, leg=(0.071, 0.071, 0.075))
 
 
+# ---------------------------------------------------------------- the neckerchief
+
+def scarf(H, B, body, bodies, nu=170, nv=40):
+    """A square of black cotton, folded into a band, laid low round the neck well clear of the beard, and tied in front. The band is wider than the room it has, so it falls into
+    folds; both ends hang from the knot by their own weight. part: 0 = the band, 1 and 2 = the ends."""
+    neck = B["neck_01"][1]
+    C = np.array([0, neck[1] - 0.020])
+    th = np.linspace(0, 2 * np.pi, nu, endpoint=False)
+    shirt_ = where.load(ME, "shirt")
+    near = lambda x: x[(np.hypot(x[:, 0], x[:, 1] - C[1]) < 0.125) & (np.abs(x[:, 2] - neck[2]) < 0.14)]
+    pts = np.concatenate([near(c.surface(H, 1)[0]), near(shirt_["x"][shirt_["arm"] < 0.3])])
+    middle = neck[2] - 0.004 - 0.037 * np.cos(th) - 0.003 * np.cos(2 * th)  # low in front, high on the nape
+    offs = np.linspace(-0.034, 0.034, 21)
+    R = np.array([field.profile(pts, C, middle + q, th, near=0.007) for q in offs])
+    R = np.minimum(R, np.median(R, 0) + 0.012)
+    for _ in range(4):
+        R = (np.roll(R, 1, 1) + 2 * R + np.roll(R, -1, 1)) / 4
+        R[1:-1] = (R[:-2] + 2 * R[1:-1] + R[2:]) / 4
+    put = lambda r, z: np.stack([r * np.sin(th)[None], C[1] - r * np.cos(th)[None], z], -1).reshape(-1, 3)
+    X = put(R, middle + offs[:, None])
+    N = c.normals(X, shapes.grid(nu, len(offs)))
+    N = N * np.sign((N * (X - (0, C[1], 0)) * (1, 1, 0)).sum(1).mean())
+    inside = pbd.Body(X, N, reach=0.05)
+    v = np.linspace(0, 1, nv)[:, None]
+    far = np.abs((th + np.pi) % (2 * np.pi) - np.pi)
+    gather = 1 - 0.55 * np.exp(-(far / 0.30) ** 2)
+    half = (0.0235 + 0.0020 * np.sin(2 * th + 0.8)) * gather
+    z = middle + half * (2 * v - 1)
+    wave = 2 * np.pi * (3.1 * v + 0.50 * np.sin(th + 0.5) * v + 0.20 * np.sin(2 * th + 1.7 + 3 * v) + 0.10 * np.sin(5 * th + 6 * v))  # folds that run round him slantwise
+    base = np.array([np.interp(z[:, k] - middle[k], offs, R[:, k]) for k in range(nu)]).T
+    roll = np.sqrt(np.clip(1 - (2 * v - 1) ** 2, 0, 1))  # the band is a flat roll: thick in the middle, and its edges turn in to the neck
+    r = base + 0.0025 + 0.0065 * roll + 0.0078 * (0.8 + 0.3 * np.sin(3 * th + 4 * v)) * (1 + np.sin(wave)) / 2
+    P = put(r, z)
+    F = shapes.grid(nu, nv)
+    if (c.normals(P, F) * (P - (0, C[1], 0)) * (1, 1, 0)).sum() < 0:
+        F = F[:, ::-1]
+    pin = np.maximum(0.9 * np.exp(-(np.repeat(far[None], nv, 0).ravel() / 0.10) ** 2), 0.50 * np.clip(-np.sin(wave).ravel(), 0, 1) ** 6)
+    pin = np.maximum(pin, 0.7 * (np.repeat(np.minimum(v, 1 - v)[:, 0], nu) < 0.03))
+    x = pbd.drape(P, F, P, pin, [inside], gap=0.0020, steps=60, iters=12, bend=0.07, shear=0.25, friction=0.6, self_gap=0.0022, gravity=2.0, name="neckerchief")
+    x = c.relax(x, F, 2, 0.4)
+    # the two ends, gathered in the knot and open below it
+    d = np.array([0, -1.0, 0])
+    knot_ = np.array([0.004, C[1] - np.interp(0, th, R[10]) - 0.0135, middle[0] - 0.001])
+    sx, sN = shirt_["x"], c.normals(shirt_["x"], shirt_["F"])
+    b, bF, _ = c.surface(H, 1)
+    parts, faces, part, rests, m0 = [x], [F], [np.zeros(len(x))], [P], len(x)
+    flat = []
+    for j, (long, wide, lean, off) in enumerate(((0.058, 0.058, 0.34, 0.006), (0.050, 0.052, -0.42, -0.006))):
+        n, m = 20, 20
+        u, t = np.meshgrid(np.linspace(-1, 1, n), np.linspace(0, 1, m))
+        ph = np.pi * 1.6 * (u + 0.2 * np.sin(2.6 * u + 1 + 2 * j)) + 0.8 * j + 0.5 * t
+        room = 0.0065 + 0.0125 * t ** 0.8
+        tip = long * (1 - 0.42 * np.abs(u - 0.25 * (1 - 2 * j)) ** 1.3)  # a corner of the square
+        amp = np.sqrt(np.maximum((wide / 2) ** 2 - room ** 2, 0)) / (1.6 * 2) * 0.55
+        q = knot_ + np.array([1.0, 0, 0]) * (off + u * room + lean * tip * t)[..., None] + d * (0.001 + 0.003 * (1 - j) + amp * np.sin(ph) * np.minimum(1, 0.25 + 2 * t))[..., None] - np.array([0, 0, 1.0]) * (0.006 + t * tip)[..., None]
+        q, f = q.reshape(-1, 3), shapes.grid(n, m, closed=False)
+        rest = np.stack([(u * wide / 2 * (0.35 + 0.65 * t ** 0.5)).ravel(), (t * tip).ravel(), np.zeros(n * m)], 1)
+        y = pbd.drape(q, f, rest, step(0.16, 0.04, t).ravel(), [pbd.Body(sx, sN, reach=0.03), pbd.Body(b, c.normals(b, bF), reach=0.03), *flat], gap=0.0035, steps=70, iters=16, bend=0.14, shear=0.25, friction=0.4, self_gap=0.0024, gravity=1.5, seed=j, name=f"end {j}")
+        ny = c.normals(y, f)
+        if (ny @ d).mean() < 0:
+            f, ny = f[:, ::-1], -ny
+        flat.append(pbd.Body(c.relax(y, f, 20, 0.5) + d * 0.002, ny, reach=0.012))
+        parts.append(y), faces.append(f + m0), part.append(np.full(len(y), j + 1)), rests.append(rest + knot_)
+        m0 += len(y)
+    return dict(x=np.concatenate(parts), F=np.concatenate(faces), rest=np.concatenate(rests), part=np.concatenate(part), knot=knot_, size=np.array([nu, nv]),
+                v=np.r_[np.repeat(v[:, 0], nu), np.zeros(m0 - nu * nv)], th=np.r_[np.tile(th, nv), np.zeros(m0 - nu * nv)])
+
+
 # ---------------------------------------------------------------- the poncho
 
 ANG = np.linspace(-np.pi, np.pi, 241)[:-1]  # 0 in front, + to his left
@@ -252,41 +320,61 @@ def poncho(H, B, body, bodies, nu=176, nv=74):
     return dict(x=x, F=F, rest=P, q=Q, u=np.tile(u, nv), s=s.ravel(), low=np.tile(end, nv))
 
 
-def fold(H, B, body, bodies, nu=180, nv=26):
-    """The rest of the blanket, folded over and laid round the shoulders. Its upper edge is a soft roll round the neck."""
-    M = Mantle(H, B, (0.36, 0.36), 0.36, slope=0.0005 + 0.0030 * np.exp(-((ANG - np.radians(90)) / 0.55) ** 4), even=36)  # it lies close on his left arm
+def fold(H, B, body, bodies, nu=236, nv=64):
+    """The rest of the blanket, folded over and laid round the shoulders: thick wool in long soft folds that run round him slantwise and sink by their own weight."""
+    M = Mantle(H, B, (0.34, 0.34), 0.34, slope=0.0060 * np.exp(-((ANG - np.radians(90)) / 0.80) ** 4), even=20)  # it lies close on his left arm
     th = np.linspace(-np.pi, np.pi, nu, endpoint=False)
+    ring = M.at(np.r_[th, np.pi], np.full(nu + 1, 0.17))  # as many threads over each arm as its share of the way round
+    way = np.r_[0, np.cumsum(np.linalg.norm(np.diff(ring, axis=0), axis=1) + 0.0022)]
+    th = np.interp(np.linspace(0, way[-1], nu, endpoint=False), way, np.r_[th, np.pi])
     deg = np.degrees(th)
     neck = B["neck_01"][1]
     # its lower edge: level across the chest and the back, lower over the arms
-    low = np.interp(deg, [-180, -140, -95, -60, -25, 0, 25, 55, 90, 140, 180], [-0.096, -0.104, -0.136, -0.130, -0.100, -0.092, -0.100, -0.128, -0.138, -0.110, -0.096]) + neck[2]
+    low = np.interp(deg, [-180, -140, -95, -60, -25, 0, 25, 55, 90, 140, 180], [-0.096, -0.104, -0.136, -0.130, -0.106, -0.098, -0.104, -0.132, -0.160, -0.118, -0.096]) + neck[2]
     for _ in range(6):
         low = (np.roll(low, 1) + 2 * low + np.roll(low, -1)) / 4
     end = M.length(th, low)
+    first = 0.050 + 0.037 * np.cos(th) + 0.014 * np.clip(np.cos(th), 0, 1) ** 3
     q = np.linspace(0, 1, nv)[:, None]
-    first = 0.050 + 0.037 * np.cos(th)
     s = first + (end - first) * q
-    t = np.arange(nv)[:, None] / (nv - 1)
-    # thick wool, two layers of it: a roll at the neck, one long fold that runs round slantwise, and a rounded lower edge
-    slant = 0.50 + 0.17 * np.sin(th + 0.9)
-    thick = 0.0205 + 0.0100 * np.exp(-((t - 0.10) / 0.10) ** 2) + 0.0065 * np.exp(-((t - slant) / 0.085) ** 2) - 0.0030 * np.exp(-((t - slant + 0.15) / 0.07) ** 2) + 0.0030 * np.exp(-((t - 0.95) / 0.08) ** 2)
-    thick = thick + 0.0022 * np.sin(7 * th + 9 * t) * np.sin(np.pi * t) + 0.0018 * np.sin(13 * th - 7 * t + 1) * np.sin(np.pi * t)
-    G = M.at(np.broadcast_to(th, s.shape), s, thick)
-    # the inside of the roll, and the lower edge turned under
-    a_ = M.at(th, first - 0.004, 0.009)
-    b_ = M.at(th, first + 0.004, 0.002)
-    d_ = M.at(th, end + 0.0015, 0.0095)
-    e_ = M.at(th, end - 0.0120, 0.0065)
-    P = np.concatenate([b_[None], a_[None], G, d_[None], e_[None]])
-    v = np.r_[-0.06, -0.03, q[:, 0], 1.03, 1.06]
-    x = P.reshape(-1, 3)
-    F = shapes.grid(nu, len(P))
-    if (c.normals(x, F)[5 * nu:9 * nu] * (x[5 * nu:9 * nu] - (*M.C, 0)) * (1, 1, 0)).sum() < 0:
-        F = F[:, ::-1]
-    rest = x.copy()
+    wave = 2 * np.pi * (2.25 * q + 0.42 * np.sin(th + 0.9) * (0.3 + q) + 0.16 * np.sin(2 * th + 2.0 + 2 * q) + 0.06 * np.sin(5 * th + 5 * q) + 0.30)
+    deep = 0.0120 * (0.72 + 0.34 * np.sin(2 * th + 0.4 + 3 * q)) * step(0.0, 0.10, q) * step(1.0, 0.86, q)
+    thick = 0.0125 + 0.0085 * np.exp(-((q - 0.06) / 0.07) ** 2) + deep * (1 + np.sin(wave)) / 2 * 1.5 + 0.0030 * np.exp(-((q - 0.95) / 0.06) ** 2)
+    hull, F = M.at(np.broadcast_to(th, s.shape), s, 0.0).reshape(-1, 3), shapes.grid(nu, nv)
     under = [c.bvh(d["x"], d["F"]) for d in (where.load(ME, k) for k in ("shirt", "vest"))]
-    for soft in (14, 8, 3, 1):
+    for soft in (70,):  # a blanket has no corners where an arm begins
+        ring = hull.reshape(nv, nu, 3)
+        for _ in range(soft):
+            ring = (np.roll(ring, 1, 1) + 2 * ring + np.roll(ring, -1, 1)) / 4
+        hull = ring.reshape(-1, 3)
+    hull = c.relax(hull, F, 4, 0.5)
+    out = lambda x, F: (c.normals(x, F)[5 * nu:9 * nu] * (x[5 * nu:9 * nu] - (*M.C, 0)) * (1, 1, 0)).sum() > 0
+    if not out(hull, F):
+        F = F[:, ::-1]
+    hN = c.normals(hull, F)
+    G = (hull + hN * thick.reshape(-1, 1)).reshape(nv, nu, 3)
+    x = G.reshape(-1, 3)
+    pin = np.maximum.reduce([np.repeat(step(0.05, 0.0, q[:, 0]), nu) * 0.8, 0.30 * np.clip(-np.sin(wave).ravel(), 0, 1) ** 5, np.full(len(x), 0.03)]) * (1 - 0.95 * np.tile(np.exp(-((np.degrees(th) - 88) / 50) ** 4), nv) * np.repeat(step(0.35, 0.70, q[:, 0]), nu))  # over his left arm it hangs free
+    stiff = ~((np.abs(np.tile(np.degrees(th), nv) - 88) < 62) & (np.repeat(q[:, 0], nu) > 0.30))
+    y = pbd.drape(x, F, x, pin, [pbd.Body(hull[stiff], hN[stiff], reach=0.03), *(pbd.Body(d["x"], c.normals(d["x"], d["F"]), reach=0.05) for d in (where.load(ME, k) for k in ("shirt", "vest", "poncho")))], gap=0.0075, scale=lambda m, d: 1 + fit.lived(m, 0.11, 0.030, 231), steps=100, iters=10, bend=0.26, shear=0.30, friction=0.6, self_gap=0.0070, gravity=1.6, name="fold")
+    y = c.relax(y, F, 2, 0.4)
+    soft_ = y.reshape(nv, nu, 3)
+    for _ in range(26):  # a thick hem makes no small hooks
+        soft_ = (np.roll(soft_, 1, 1) + 2 * soft_ + np.roll(soft_, -1, 1)) / 4
+    y = y + (soft_.reshape(-1, 3) - y) * np.repeat(step(0.62, 0.95, q[:, 0]), nu)[:, None]
+    p_ = where.load(ME, "poncho")
+    under.append(c.bvh(p_["x"], p_["F"]))
+    for soft in (4, 2):
         for tree in under:
-            x = c.clear(x, tree, 0.0060)
-        x = c.relax(x, F, soft, 0.5)
-    return dict(x=x, F=F, rest=rest, v=np.repeat(v, nu), theta=np.tile(th, len(P)), s=np.concatenate([first, first, s.ravel(), end, end]))
+            y = c.clear(y, tree, 0.0035)
+        y = c.relax(y, F, soft, 0.5)
+    # the inside of the roll, and the lower edge turned under
+    Y = y.reshape(nv, nu, 3)
+    a_, b_ = M.at(th, first - 0.004, 0.009), M.at(th, first + 0.004, 0.002)
+    d_, e_ = Y[-1] - (Y[-1] - Y[-2]) * 0.4 - hN[-nu:] * 0.0045, Y[-4] - hN[-nu:] * 0.0060
+    P = np.concatenate([b_[None], a_[None], Y, d_[None], e_[None]])
+    x, F = P.reshape(-1, 3), shapes.grid(nu, len(P))
+    if not out(x, F):
+        F = F[:, ::-1]
+    v = np.r_[-0.06, -0.03, q[:, 0], 1.03, 1.06]
+    return dict(x=x, F=F, rest=np.concatenate([b_, a_, G.reshape(-1, 3), d_, e_]), v=np.repeat(v, nu), theta=np.tile(th, len(P)), s=np.concatenate([first, first, s.ravel(), end, end]))
