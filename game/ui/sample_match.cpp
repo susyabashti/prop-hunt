@@ -62,6 +62,7 @@ Progress sample_progress(std::string_view scene) {
         m.xp += int(part * float(mastery_to_next(level))), m.paid = level;
     };
     skill("mp5", 6, 0.03f), skill("ak-47", 9, 0.76f), skill("m4a1-s", 3, 0.05f), skill("glock-18", 8, 0.4f), skill("karambit", 3, 0.46f), skill(std::string(kHidingSkill).c_str(), 9, 0.55f);
+    p.mastery["ak-47"].catches = 96;
     p.badge_days[size_t(Badge::kGhost)] = p.badge_days[size_t(Badge::kCloseCall)] = kToday - 9;
     p.worn = {Badge::kGhost, Badge::kCloseCall, kNoBadge};
     p.catches = 94, p.decoys = 27;
