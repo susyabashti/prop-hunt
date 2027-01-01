@@ -75,7 +75,7 @@ void Interface::tick(float2 at) {
 
 // One turned square for a common skin, and one more for each step up.
 void Interface::rarity_marks(Rarity r, float x, float y, Align align, bool scene) {
-    const int count = r < Rarity::kCount ? int(r) + 1 : 0;
+    const int count = r < Rarity::kCount && settings.team_colours ? int(r) + 1 : 0;
     constexpr float kSize = 15, kApart = 22;
     if (align == Align::kCentre) x -= (kApart * float(count) - (kApart - kSize)) * 0.5f;
     for (int i = 0; i < count; ++i) {
@@ -577,6 +577,8 @@ void Interface::barrel() {
             }
     }
 
+    TextStyle names = display(28);                // As large as the longest of them allows, so that they all match.
+    for (const Item& item : progress.offer) names.size = min(names.size, ui_.fitted(item_name(item) + " | " + look_name(item), 300, display(28)).size);
     int popped = -1, taken = -1;
     const float first = 720 - kPrizeApart * float(count - 1) * 0.5f;
     for (int i = 0; i < count; ++i) {
@@ -598,12 +600,11 @@ void Interface::barrel() {
         p.box(r, {.fill = on_paper(colour_of_look(item.look)), .radius = 32, .shadow = {14, 30, kInk.with(0.4f)}});
         p.fill({r.x, r.y, r.w, r.h - 16}, kPaper, 32);
         const Cutout look = look_of(item, profile.hunter);
-        p.picture(look.picture, fit(look, around({middle, r.y + 122}, 290, 170)), 1, 0, look.part);
-        const std::string name = look_name(item), what = item_name(item);
-        p.text(name, middle, r.y + 230, ui_.fitted(name, 300, display(30, on_paper(colour_of_look(item.look)))).at(Align::kCentre));
-        p.text(what, middle, r.y + 271, ui_.fitted(what, 300, body(18)).at(Align::kCentre));
-        p.text(condition_name(item.wear), middle, r.y + 300, body(18).at(Align::kCentre));
-        rarity_marks(rarity_of(item.look), middle, r.y + 342, Align::kCentre);
+        p.picture(look.picture, fit(look, around({middle, r.y + 142}, 296, 200)), 1, 0, look.part);
+        const std::string name = item_name(item) + " | " + look_name(item);
+        p.text(name, middle, r.y + 286, names.in(on_paper(colour_of_look(item.look))).at(Align::kCentre));
+        p.text(condition_name(item.wear), middle, r.y + 322, body(18).at(Align::kCentre));
+        rarity_marks(rarity_of(item.look), middle, r.y + 360, Align::kCentre);
         p.pop();
         if (ui_.wants_words(id)) ui_.name(id, open ? "Keep " + words_about(item) : words_about(item)), ui_.kind(id, "button");
         if (press.clicked && open) taken = i;
@@ -628,7 +629,7 @@ void Interface::kept_prize(const Item& item) {
     } else {
         showcase(look_of(item, profile.hunter), {390, 100, 660, 440}, 560, 520);
     }
-    const std::string name = item_name(item) + ", " + look_name(item);
+    const std::string name = item_name(item) + " | " + look_name(item);
     p.text(name, 720, 602, ui_.fitted(name, 1100, Ui::title(50, on_scene(colour_of_look(item.look)))).at(Align::kCentre));
     p.text(wear_text(item.wear), 720, 660, Ui::title(23).at(Align::kCentre));
     rarity_marks(rarity_of(item.look), 720, 702, Align::kCentre, true);

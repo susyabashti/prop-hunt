@@ -415,15 +415,13 @@ void Interface::weapon_name(const HudWeapon& held, float y) {
     const float age = float(ui_.now() - named_.since), shown = saturate(min(age / 0.15f, (float(kShown) - age) / 0.3f));
     if (held.weapon < 0 || finish < 0 || shown <= 0) return;
     Painter& p = ui_.paint;
-    const Finish& f = finish_table()[size_t(finish)];
-    const std::string_view weapon = weapon_table()[size_t(held.weapon)].name;
-    const TextStyle what = body(16, kPaper), skin = display(21, on_scene(colour_of_look(f.id)));
-    const float first = p.measure(weapon, what), all = 16 + first + 10 + p.measure(f.name, skin) + 16;
+    const std::string name = skinned_name(held.weapon, finish);
+    const TextStyle t = display(21, on_scene(colour_of_look(held.finish)));
+    const float all = p.measure(name, t) + 36;
     const Rect r{720 - all * 0.5f, y, all, 42};
     p.push_opacity(shown);
     ui_.smoke(r, 16, 0.62f);
-    p.text(weapon, r.x + 16, r.y + (r.h - p.line_height(what)) * 0.5f, what);
-    p.text(f.name, r.x + 16 + first + 10, r.y + (r.h - p.line_height(skin)) * 0.5f, skin);
+    p.text(name, r.x + 18, r.y + (r.h - p.line_height(t)) * 0.5f, t);
     p.pop();
 }
 
@@ -501,8 +499,7 @@ void Interface::hunter_hud(const HudState& hud) {
         anchor(0, 1);
         p.push_opacity(inspect);
         const int finish = find_finish(held.finish);
-        const std::string name = finish >= 0 ? finish_table()[size_t(finish)].name : weapons[size_t(held.weapon)].name;
-        const std::string more = finish >= 0 ? std::string(weapons[size_t(held.weapon)].name) + ", " + condition_name(held.wear) : weapons[size_t(held.weapon)].kind;
+        const std::string name = skinned_name(held.weapon, finish), more = finish >= 0 ? condition_name(held.wear) : weapons[size_t(held.weapon)].kind;
         const float a = p.measure(name, display(28)), b = p.measure(more, body(17)), w = 24 + a + 18 + 2 + 18 + b + 24, x = 720 - w * 0.5f;
         ui_.smoke({x, 782.6f, w, 57.4f}, 22, 0.55f);
         p.text(name, x + 24, 794.6f, display(28, on_scene(colour_of_look(finish >= 0 ? finish_table()[size_t(finish)].id : ""))));

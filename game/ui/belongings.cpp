@@ -11,7 +11,7 @@ namespace ph {
 std::string for_search(std::string_view text) {
     std::string out;
     for (size_t i = 0; i < text.size(); ++i) {
-        if (text[i] == '-' || text[i] == '\'') continue;   // So that ak47 finds the AK-47.
+        if (text[i] == '-' || text[i] == '\'' || text[i] == '|') continue;   // So that ak47 finds the AK-47.
         if (text.substr(i).starts_with("’")) i += std::string_view("’").size() - 1;
         else out += text[i] >= 'A' && text[i] <= 'Z' ? char(text[i] - 'A' + 'a') : text[i];
     }
@@ -93,7 +93,7 @@ std::vector<int> pick_out(const std::vector<Belonging>& all, const Wanted& wante
     };
     const auto rarest = [](const Belonging& a, const Belonging& b) { return int(b.paint) - int(a.paint); };
     const auto type = [](const Belonging& a, const Belonging& b) { return a.type != b.type ? a.type - b.type : a.of.compare(b.of); };
-    const auto name = [](const Belonging& a, const Belonging& b) { return a.name.compare(b.name); };
+    const auto name = [](const Belonging& a, const Belonging& b) { return a.whole().compare(b.whole()); };
     const auto order = [&](const Belonging& a, const Belonging& b) -> int {
         using Rule = int (*)(const Belonging&, const Belonging&);
         const std::array<Rule, 4> rules = wanted.sort == Sort::kRarity ? std::array<Rule, 4>{rarest, type, name, newest}

@@ -9,14 +9,14 @@ NameColour colour_of_look(std::string_view id) { return colour_of(rarity_of(id))
 NameColour colour_of_hunter(const HunterKind& hunter) { return colour_of(hunter.rarity); }
 const char* rarity_name(NameColour c) { return c > NameColour::kPlain ? rarity_name(Rarity(int(c) - 1)) : ""; }
 
-// The order most players know from other games, so nobody has to learn it: grey, green, blue, purple, orange. Neighbours also
-// differ in how bright they are, because many people cannot tell them apart by the colour alone.
+// Grey, blue, purple, pink, red: the owner chose them, and players know them from Counter-Strike. Neighbours also differ in how
+// bright they are, because many people cannot tell them apart by the colour alone.
 Colour on_paper(NameColour c) {
-    static constexpr Colour all[] = {theme::kInk, rgb(0x5b7186), rgb(0x1f7f2a), rgb(0x0a6fd6), rgb(0x63129e), rgb(0xbf4b00)};
+    static constexpr Colour all[] = {theme::kInk, rgb(0x6b6762), rgb(0x0f6bd8), rgb(0x5a149e), rgb(0xc4189a), rgb(0xc01519)};
     return all[c < NameColour::kCount ? size_t(c) : 0];
 }
 Colour on_scene(NameColour c) {
-    static constexpr Colour all[] = {theme::kPaper, rgb(0xb3c9dc), rgb(0x7be065), rgb(0x45b8ff), rgb(0xb766ff), rgb(0xff9a2b)};
+    static constexpr Colour all[] = {theme::kPaper, rgb(0xb9b6b0), rgb(0x5ab4ff), rgb(0xa56eff), rgb(0xff86d9), rgb(0xff5548)};
     return all[c < NameColour::kCount ? size_t(c) : 0];
 }
 

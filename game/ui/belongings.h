@@ -19,7 +19,7 @@ constexpr int kGloveType = int(WeaponCategory::kCount), kHunterType = kGloveType
 struct Belonging {
     int type = kAllTypes;
     NameColour paint = NameColour::kPlain;
-    std::string name, of;            // "Kraken’s Toll" and "AK-47".
+    std::string name, of;            // "Kraken’s Toll" and "AK-47", or what sort of thing it is.
     int day = 0;                     // When it was earned, in days since 1970. 0 if nobody wrote it down.
     int order = 0;                   // The later it came, the higher.
     // What it is: a skin for `weapon`, a pair of gloves, a Hunter or something for the Prop.
@@ -28,6 +28,7 @@ struct Belonging {
     int hunter = -1;                 // Into the Hunters it was made from.
     PropGift gift;
     std::string search;              // All that it can be found by, in small letters.
+    std::string whole() const { return worn_out() ? of + " | " + name : name; }  // "AK-47 | Kraken’s Toll", as it is written.
     bool worn_out() const { return look >= 0; }  // Whether it has a condition.
 };
 // With `progress.everything` that is every skin there is, on the weapon that it was made for.

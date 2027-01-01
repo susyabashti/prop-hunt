@@ -141,7 +141,7 @@ void Interface::prop_bench() {
     ui_.focus_ring(r, 40, press.focus);
     ui_.name(barrel, "Try it", when(part)), ui_.kind(barrel, "button");
     trial_.age += ui_.seconds();
-    loadout_name(prop_parts(part)[size_t(chosen)].name, "", when(part), NameColour::kPlain);
+    loadout_name(prop_parts(part)[size_t(chosen)].name, when(part), NameColour::kPlain);
 
     static const std::vector<std::string_view> parts = {"Smoke", "Burst", "Laugh"};
     constexpr float kLeft = 1046;

@@ -421,6 +421,11 @@ Cutout weapon_look(int weapon, int finish) {
     return {kSkinPicture, {middle.x - half.x, middle.y - half.y, middle.x + half.x, middle.y + half.y}, size.x / size.y};
 }
 
+std::string skinned_name(int weapon, int finish) {
+    const std::string name = weapon_table()[size_t(weapon)].name;
+    return finish < 0 ? name : name + " | " + finish_table()[size_t(finish)].name;
+}
+
 const CategoryWords& category_words(WeaponCategory category) {
     static const CategoryWords words[] = {{"", ""}, {"SMGs", "SMG"}, {"Rifles", "Rifle"}, {"Shotguns", "Shotgun"}, {"Snipers", "Sniper rifle"}, {"Machine guns", "Machine gun"}, {"Pistols", "Pistol"}, {"Melee", "Melee weapon"}};
     static_assert(std::size(words) == size_t(WeaponCategory::kCount), "A category has no name.");

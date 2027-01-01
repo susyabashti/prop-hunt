@@ -15,7 +15,7 @@ namespace {
 
 constexpr float kLeft = 40, kRight = 1400, kRowAt = 106, kRowHigh = 44;
 constexpr Rect kField{kLeft, kRowAt, 262, kRowHigh}, kTilesAt{28, 162, 1384, 674};
-constexpr int kAcross = 6;
+constexpr int kAcross = 5;
 constexpr float kApart = 16;
 const float2 kTile{(kTilesAt.w - 24 - kApart * (kAcross - 1)) / kAcross, 176};
 constexpr float kBand = 7;                        // The edge of a tile in the colour of its rarity.
@@ -32,7 +32,6 @@ const char* type_name(int type) {
 
 // "Field-Tested, wear 0.213", or what else there is to say.
 std::string rest_of(const Belonging& b) { return b.worn_out() ? wear_text(b.wear) : b.type == kPropType ? gift_words(b.gift) : ""; }
-std::string whole_name(const Belonging& b) { return b.weapon >= 0 ? b.of + ", " + b.name : b.name; }
 
 }  // namespace
 
@@ -73,14 +72,13 @@ bool Interface::has_on(const Belonging& b) const {
 }
 
 std::string Interface::words_about_thing(const Belonging& b) const {
-    std::string out = b.weapon >= 0 || b.type == kGloveType ? b.of : "";
-    add_words(out, rarity_name(b.paint), ", ");
+    std::string out = rarity_name(b.paint);
     add_words(out, rest_of(b), ", ");
     return out;
 }
 
 std::string Interface::words_for_inventory() const {
-    if (things_.look >= 0) return whole_name(things_.all[size_t(things_.look)]) + ", " + words_about_thing(things_.all[size_t(things_.look)]);
+    if (things_.look >= 0) return things_.all[size_t(things_.look)].whole() + ", " + words_about_thing(things_.all[size_t(things_.look)]);
     return std::string(type_name(things_.wanted.type)) + ", " + count_of(int(things_.shown.size()), "item", "items");
 }
 
@@ -242,11 +240,11 @@ void Interface::inventory() {
     for (size_t i = 0; i < tiles.size(); ++i)
         if (ui_.wants_words(tiles[i].id)) {
             const Belonging& b = t.all[size_t(t.shown[i])];
-            ui_.name(tiles[i].id, b.name, words_about_thing(b)), ui_.value(tiles[i].id, (tiles[i].on ? "in use, " : "") + place_of(int(i), int(tiles.size())));
+            ui_.name(tiles[i].id, b.whole(), words_about_thing(b)), ui_.value(tiles[i].id, (tiles[i].on ? "in use, " : "") + place_of(int(i), int(tiles.size())));
         }
     if (pointed >= 0) {
         const Belonging& b = t.all[size_t(pointed)];
-        painted_words(whole_name(b), rest_of(b), 720, 850, 1360, Ui::title(23), b.paint, Align::kCentre);
+        painted_words(b.whole(), rest_of(b), 720, 850, 1360, Ui::title(23), b.paint, Align::kCentre);
     }
     if (clicked < 0) return;
     then_ = [this, i = t.shown[size_t(clicked)]] {
@@ -267,16 +265,17 @@ void Interface::thing_tile(const Belonging& b, Rect r, bool on) {
         p.pop();
     }
     const float middle = r.centre().x;
-    const Rect room = around({middle, r.y + 62}, 184, 88);
-    if (b.type == kHunterType) hunter_face(b.hunter, around(room.centre(), 106, 92), 16);
-    else if (b.type == kPropType) gift_picture(b.gift, around(room.centre(), 72, 72));
+    const Rect room = around({middle, r.y + 71}, 218, 104);
+    if (b.type == kHunterType) hunter_face(b.hunter, around(room.centre(), 120, 104), 16);
+    else if (b.type == kPropType) gift_picture(b.gift, around(room.centre(), 84, 84));
     else {
         const Cutout look = b.type == kGloveType ? Cutout(glove_picture(b.look, profile.hunter)) : weapon_look(b.weapon, b.look);
         if (look.picture != kNoPicture) p.picture(look.picture, fit(look, room), 1, 0, look.part);
     }
     const float wide = r.w - 20;
-    p.text(b.name, middle, r.y + 116, ui_.fitted(b.name, wide, display(19, on_paper(b.paint))).at(Align::kCentre));
-    p.text(b.of, middle, r.y + 142, ui_.fitted(b.of, wide, body(14, kMute)).at(Align::kCentre));
+    const std::string name = b.whole();
+    const TextStyle t = ui_.fitted(name, wide, display(18, on_paper(b.paint)));
+    p.text(name, middle, r.y + 147 - p.line_height(t) * 0.5f, t.at(Align::kCentre));
     if (on) tick({r.right() - 6, r.y + 6});
 }
 
@@ -343,7 +342,7 @@ void Interface::thing_up_close(const Belonging& b) {
     } else {
         showcase(glove_picture(b.look, profile.hunter), {390, 100, 660, 440}, 560, 520);
     }
-    const std::string name = whole_name(b), rest = b.type == kPropType ? "Your Prop, " + rest_of(b) : rest_of(b);
+    const std::string name = b.whole(), rest = b.type == kPropType ? "Your Prop, " + rest_of(b) : rest_of(b);
     p.text(name, 720, 602, ui_.fitted(name, 1100, Ui::title(50, on_scene(b.paint))).at(Align::kCentre));
     p.text(rest, 720, 660, ui_.fitted(rest, 1100, Ui::title(23)).at(Align::kCentre));
 

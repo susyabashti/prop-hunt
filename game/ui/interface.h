@@ -199,7 +199,7 @@ private:
     void try_out(const PropGift& gift);           // Shows on the barrel what it does.
     void trial(float2 middle, float size);
     std::string words_about_gift(const PropGift& gift) const;
-    void loadout_name(std::string_view name, std::string_view skin, std::string_view rest, NameColour paint);
+    void loadout_name(std::string_view name, std::string_view rest, NameColour paint);
     void weapon_bench();
     void glove_bench();
     void weapon_up_close();

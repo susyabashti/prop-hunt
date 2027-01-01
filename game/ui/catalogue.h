@@ -113,6 +113,8 @@ struct Finish {
 };
 std::span<const Finish> finish_table();  // Add new ones at the end, here and in progress/skins.cpp.
 int find_finish(std::string_view id);    // -1 when there is none.
+// "AK-47 | Kraken’s Toll", the one way in which a weapon with a skin is written. Only "AK-47" below 0.
+std::string skinned_name(int weapon, int finish);
 
 // Painted and treated gloves. Any Hunter can wear any pair.
 struct Glove {
