@@ -148,7 +148,7 @@ void Interface::handle(const InputEvent& e) {
     }
     if (types_in_search(e)) return;
     if (press && wants_text()) {
-        if (e.key == Key::kDelete && dialog_ != Dialog::kFriends) untype();
+        if (e.key == Key::kDelete && !enters_code()) untype();
         else if (e.key == Key::kDelete && !code_.empty()) speak(spelled(code_.substr(code_.size() - 1)) + ", deleted", true), code_.pop_back();
         if (e.key == Key::kSpace) return;  // Part of the text, not a press of the button in focus.
     }
