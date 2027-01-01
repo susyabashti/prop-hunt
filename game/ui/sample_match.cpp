@@ -565,7 +565,7 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
         ui.show_inventory(wanted, is("inventory-skin") || is("inventory-gloves") || is("inventory-prop") ? 0 : -1);
         return ui.settle(menu_, hud_), true;
     }
-    if (name.starts_with("barrel-look")) return open(Screen::kBarrel), ui.pick_barrel(find_barrel(is("barrel-look") ? "gold" : "deep"), is("barrel-look") ? "scarab" : is("barrel-look-gloves") ? "kraken-gloves" : "lookout"), true;
+    if (name.starts_with("barrel-look")) return open(Screen::kBarrel), ui.pick_barrel(find_barrel(is("barrel-look-gloves") ? "deep" : "gold"), is("barrel-look") ? "scarab" : is("barrel-look-gloves") ? "kraken-gloves" : "gatecrasher"), true;
     if (name.starts_with("barrel-pick")) return open(Screen::kBarrel), ui.pick_barrel(is("barrel-pick-bounty") ? find_barrel("level") : is("barrel-pick-poster") ? find_barrel("market") : find_barrel("deep")), true;
     if (name.starts_with("barrel")) return open(Screen::kBarrel), ui.show_barrel(is("barrel") || is("barrel-surprise") ? 0 : 3, is("barrel-kept") || is("barrel-hunter") ? 0 : -1), true;
     if (name.starts_with("friends") && !inviting) {

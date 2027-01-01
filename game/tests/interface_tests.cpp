@@ -966,7 +966,7 @@ void things_in_barrels_can_be_inspected() {
     g.open("barrel-look-gloves");
     CHECK(g.shown("Gloves | Kraken’s Reach"), "no gloves");
     g.open("barrel-look-hunter");
-    CHECK(g.shown("The Lookout") && hunter_kinds[size_t(g.ui.on_show().hunter)].id == "lookout" && g.ui.behind().picture == kHunterPlace, "no Hunter");
+    CHECK(g.shown("The Gatecrasher") && hunter_kinds[size_t(g.ui.on_show().hunter)].id == "gatecrasher" && g.ui.behind().picture == kHunterPlace, "no Hunter");
     g.press(Key::kEscape), g.run();
     CHECK(g.shown("Pick a barrel") && g.ui.on_show().hunter < 0, "they stay");
 

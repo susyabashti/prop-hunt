@@ -253,7 +253,8 @@ void Interface::inspected() {
         rarity_marks(h.rarity, kLeft, 412, Align::kLeft, true);
         p.paragraph(h.about, kLeft, settings.team_colours ? 446 : 418, kWide, 28, Ui::on_scene(20));
         ui_.focus_first(Ui::id("back"));
-        return ui_.hints(720, 842, {{"Drag", "Right stick", "Turn"}, {"Scroll", "", "Look closer"}, {"Esc", "pad-circle", "Back"}}, Align::kCentre);
+        ui_.hints(40, 842, {{"Esc", "pad-circle", "Back"}});  // At the sides, as their boots are in the middle.
+        return ui_.hints(1400, 842, {{"Drag", "", "Turn"}, {"Scroll", "", "Look closer"}, {"", "Right stick", "Turn, look closer"}}, Align::kRight);
     }
     const std::string name = title_of(item);
     p.text(name, 720, 40, ui_.fitted(name, 1100, Ui::title(46, on_scene(colour_of(item)))).at(Align::kCentre));
