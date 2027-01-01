@@ -208,7 +208,8 @@ def pad(name, mount, ring, prof, paint, scale=1.0, grid=0.0, W=None, bone=None, 
     """A piece of gear. ring = its outline on the drawing, prof = its edge from the ground up, [(how far in, how high)]; its back stays open.
     walls = how many rows of the profile are its sides, which are unfolded separately when they are high. paint(t) also gets t.u, t.v, t.e (distance to the outline) and t.h."""
     if fine is None:  # small things need a finer drawing, or their edges come out ragged
-        fine = float(np.clip(np.ptp(ring, axis=0).min() / 9, 0.0008, 0.006))
+        bevel = max(q for q, _ in prof) - min(q for q, _ in prof)
+        fine = float(np.clip(min(np.ptp(ring, axis=0).min() / 9, 1.2 * bevel if bevel > 0 else 1), 0.0008, 0.006))
     x, F, row, U, h = sheet(mount, ring, prof, grid, rise)
     ring_ = dense(ring, fine)
     hx, hF, _, hU, hh = sheet(mount, ring_, softer(prof), fine * 1.5, rise)

@@ -1,6 +1,7 @@
 """What soldiers wear on their heads: a cut-out cloth mask, wrap-around glasses, a helmet cut high over the ears with rails, a headset with a microphone, and chin straps.
 The sizes follow real ones: a shell of 7 mm that stands 12 mm off the head, rails of 30 mm, ear cups of 60 by 90 mm, straps of 19 mm."""
 import numpy as np
+from scipy.interpolate import CubicSpline
 from mathutils import Vector
 from scipy.spatial import cKDTree
 
@@ -280,7 +281,7 @@ def mask(H, weights, pal, folds=0.0, top=None):
         slub, big = st.n_(t.P, 900, 511, 2), st.n_(t.P, 20, 512, 3)
         rib = np.sin(U * 2 * np.pi / 0.0021)
         C = st.shade(st.base(t, pal["mask"]), 1 + 0.05 * slub + 0.06 * rib + 0.08 * big)
-        k = Ink(t, pal, "jersey")
+        k = Ink(t, pal, "jersey", pal["mask"])
         k.C, k.h, k.r = C, 0.00006 * slub + 0.00008 * rib, np.full(len(U), 0.93, np.float32)
         side = np.abs(np.abs(U) - 0.60 * 0.108 - 0.10 * np.maximum(-el - 0.5, 0) * 0.108)
         low = el < -0.20
@@ -330,6 +331,10 @@ def glasses(H, lay, pal):
     R = 0.078
     bend = lambda u, v: R - np.sqrt(np.maximum(R * R - np.clip(u, -0.074, 0.074) ** 2, 1e-6)) + 0.10 * -v
     half = np.array([(0, 0.0165), (0.016, 0.0190), (0.034, 0.0198), (0.054, 0.0168), (0.0655, 0.0095), (0.0675, 0.000), (0.061, -0.0115), (0.047, -0.0205), (0.031, -0.0215), (0.019, -0.0155), (0.0115, -0.0045), (0.005, 0.0015)])
+    def round_(p, n):  # the same outline without corners
+        k = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
+        return CubicSpline(k, p)(np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(k)), k))
+    half = round_(half, 22)
     ring = np.concatenate([half, (half * (-1, 1))[1:][::-1]])
     g = np.stack(np.meshgrid(np.radians(np.linspace(-50, 50, 41)), np.radians(np.linspace(-22, 14, 25))), -1).reshape(-1, 2)
     P = np.concatenate([lay(g, 0.0034), c.surface(H, 1)[0]])
@@ -347,7 +352,7 @@ def glasses(H, lay, pal):
         return k.done()
     frame = lambda t: Ink(t, pal, "polymer", "#1c1d1f", rough=0.42).done()
     out = [mt.pad("lens", m, ring, [(0, -0.0012), (0, 0.0004), (0.0014, 0.0016)], p_lens, grid=0.016, bone="head")]
-    top = half[:6]
+    top = half[:np.argmax(half[:, 0])]
     line = np.concatenate([(top * (-1, 1))[1:][::-1], top])
     bar = np.concatenate([line + (0, 0.0012), (line - np.stack([0.10 * line[:, 0], np.full(len(line), 0.0052)], 1))[::-1]])
     out.append(mt.pad("frame", m, bar, [(0, -0.0034), (0, 0.0020), (0.0012, 0.0034)], frame, bone="head"))
@@ -410,18 +415,20 @@ def headset(H, S, pal, side=1):
     return [*out, k], ear
 
 
-def straps(H, S, lay, pal):
+def straps(H, S, lay, pal, mask):
     """The chin strap: two bands on each side that meet under the ear and go under the chin."""
     def rim_el(az):
         return np.degrees(around(H, S.at(np.array([az]), np.array([0.0])))[0, 1])
     deg = np.array
-    a_ = np.concatenate([[(64, rim_el(np.radians(64)) + 5)], [(65, -6), (64, -24), (57, -42), (44, -57), (24, -66.5), (0, -69)]])
+    a_ = np.concatenate([[(64, rim_el(np.radians(64)) + 5)], [(65, -6), (64, -24), (57, -42), (44, -52), (24, -57), (0, -57.5)]])
     b_ = np.concatenate([[(138, rim_el(np.radians(132)) + 4)], [(126, -20), (112, -36), (92, -46), (70, -47.5), (57, -43)]])
 
     def web(t):
         k = Ink(t, pal, "web", pal["strap"], across=t.s)
         e = (1 - np.abs(t.a)) * 0.0090
         return k.sew(e, t.s, 0.0024, 0.0034, 0.0007, 0.4).worn(e, 0.2, 0.0016).done()
+
+    under = c.bvh(mask.x, mask.F)
 
     def laid(name, q, n, lift, wide=0.0185, mid=False):
         p = mt.smooth(q, n)
@@ -437,6 +444,18 @@ def straps(H, S, lay, pal):
         for _ in range(3):
             N[1:-1] = (N[:-2] + 2 * N[1:-1] + N[2:]) / 4
             X[1:-1] = (X[:-2] + 2 * X[1:-1] + X[2:]) / 4
+        N /= np.linalg.norm(N, axis=1, keepdims=True)
+        side = np.cross(N, np.gradient(X, axis=0))
+        side /= np.linalg.norm(side, axis=1, keepdims=True)
+        up = np.zeros(len(X))  # its whole width lies on the mask, also where that has folds
+        for a_ in np.linspace(-0.5, 0.5, 7):
+            for i, q in enumerate(X + side * a_ * wide):
+                hit = under.ray_cast(Vector(q + N[i] * 0.014), Vector(-N[i]), 0.014)
+                if hit[0] is not None:
+                    up[i] = max(up[i], (np.array(hit[0]) - q) @ N[i] + 0.0012)
+        for _ in range(2):
+            up = np.maximum(up, np.convolve(np.pad(up, 1, mode="edge"), (0.25, 0.5, 0.25), "valid"))
+        X = X + N * up[:, None]
         return mt.strip(name, X, N, wide, 0.0018, web, bone="head"), X, N / np.linalg.norm(N, axis=1, keepdims=True)
     front, X, N = laid("chin strap", a_, 10, 0.0056, mid=True)
     rear, _, _ = laid("nape strap", b_, 9, 0.0052)

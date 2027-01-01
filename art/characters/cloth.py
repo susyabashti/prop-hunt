@@ -112,6 +112,32 @@ def relax(x, F, it=10, k=0.5, hold=None):
     return x
 
 
+def crossings(x, F):
+    """Pairs of faces that go through each other."""
+    t, F = bvh(x, F), np.asarray(F)
+    o = np.array(t.overlap(t), int).reshape(-1, 2)
+    o = o[o[:, 0] < o[:, 1]]
+    return o[~(F[o[:, 0]][:, :, None] == F[o[:, 1]][:, None]).any((1, 2))]
+
+
+def untie(x, F, rounds=80):
+    """Where a fold goes through its neighbour, smooth it until both lie side by side. The rest stays as it is."""
+    A = neighbours(F, len(x))
+    d = np.asarray(A.sum(1)).ravel()
+    x = x.copy()
+    for _ in range(rounds):
+        o = crossings(x, F)
+        if not len(o):
+            break
+        k = np.zeros(len(x))
+        k[np.asarray(F)[o].ravel()] = 1
+        for _ in range(3):
+            k = np.maximum(k, 0.75 * A.multiply(k[None]).max(1).toarray().ravel())
+        for _ in range(4):
+            x += (A @ x / d[:, None] - x) * (0.6 * k)[:, None]
+    return x
+
+
 def hem(x, F, it=40):
     """Turn a ragged cut edge into a smooth line."""
     n = len(x)

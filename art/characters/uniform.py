@@ -74,6 +74,7 @@ def combat_shirt(H, B, body, bodies, high=0.034, sleeve=0.965, room=0.004, arms=
     z = pbd.drape(z, F, y, pin, bodies, gap=0.0045, scale=longer, steps=50, name=name + ", fine", bend=0.06, self_gap=0.003)
     k = step(0.064, 0.046, collar_top(z[:, 1], neck, high) - z[:, 2]) * (np.abs(z[:, 0]) < 0.12)
     z = c.relax(c.hem(z, F, 30), F, 12, 0.5, hold=1 - np.maximum(k, cuff))
+    z = c.untie(z, F)
     return dict(x=z, F=F, W=W, rest=y, arm=arm, cuff=cuff)
 
 
@@ -156,6 +157,7 @@ def shirt_pieces(q, B, rig, paint, edge, count=4200, pocket=None, over=(0.0, 0.0
     W = sew.ease_weights(x, G, W, reach=0.05, it=60)
     h = a.hi(x, G, rest=rest, ridge=sew.ridges(x, G), arm=arm, down=down, round=round_)
     y, T = a.lighter(x, G, count)
+    y = c.untie(y, T, 30)
     m = y[T].mean(1)
     ra, rr, rd = sew.nearest(x, m, arm, round_, down)
     lab = (m[:, 1] > neck[1] + 0.010).astype(int)

@@ -401,8 +401,8 @@ class Rig:
         tube("hook", hook, 0.0021, 5, steel, closed=True)
         end = self.waist(np.array(u1), np.array(-0.022), np.array(0.010))
         q = np.linspace(0, 1, 7)[:, None]
-        way = (p - UP * 0.034) * (1 - q) + end * q
-        way[:, 2] -= deep * (1 - np.abs(2 * q[:, 0] - 0.95) ** 2.4)
+        way = (p - UP * 0.029) * (1 - q) + end * q
+        way[:, 2] -= deep * (1 - np.abs(2 * q[:, 0] - 1) ** 2.4)
         n = 46
         P = mt.smooth(way, n)
         for i, x in enumerate(P):  # outside of the trousers

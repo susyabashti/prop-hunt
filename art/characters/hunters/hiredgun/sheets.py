@@ -27,7 +27,7 @@ def head_pieces(H, pal, style):
     rim = lambda az: np.degrees(hw.around(H, S.at(az, np.zeros(len(az))))[:, 1]) + 9
     lay, mask = hw.mask(H, lambda p: sew.nearest(bx, p, bW)[0], pal, 0.0 if style == "gun" else 0.0045, rim)
     cups, ear = hw.headset(H, S, pal)
-    return mask, [*hat, *hw.glasses(H, lay, pal), *cups, *hw.straps(H, S, lay, pal)]
+    return mask, [*hat, *hw.glasses(H, lay, pal), *cups, *hw.straps(H, S, lay, pal, mask[0])]
 
 
 POCKET = lambda down, round_: slab(round_ + 0.20 * (down - 0.140), down, 0.104, 0.160, 0.007, (0.002, 0.140))  # on the sleeve
