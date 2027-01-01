@@ -33,7 +33,7 @@ void GameAudio::set_levels(const Settings& s, float beds, float music) {
     const auto set = [&](Bus bus, float level) {
         float& now = levels_[int(bus)];
         if (abs(level - now) < 0.004f * max(level, now) || level == now) return;
-        mixer_->set_bus(bus, now = level);
+        if (mixer_->set_bus(bus, level)) now = level;
     };
     set(Bus::kWhistles, cues);
     set(Bus::kSteps, cues);
