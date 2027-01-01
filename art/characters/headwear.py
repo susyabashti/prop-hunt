@@ -1,6 +1,7 @@
 """What soldiers wear on their heads: a cut-out cloth mask, wrap-around glasses, a helmet cut high over the ears with rails, a headset with a microphone, and chin straps.
 The sizes follow real ones: a shell of 7 mm that stands 12 mm off the head, rails of 30 mm, ear cups of 60 by 90 mm, straps of 19 mm."""
 import numpy as np
+from scipy.interpolate import CubicSpline
 from mathutils import Vector
 from scipy.spatial import cKDTree
 
@@ -330,6 +331,10 @@ def glasses(H, lay, pal):
     R = 0.078
     bend = lambda u, v: R - np.sqrt(np.maximum(R * R - np.clip(u, -0.074, 0.074) ** 2, 1e-6)) + 0.10 * -v
     half = np.array([(0, 0.0165), (0.016, 0.0190), (0.034, 0.0198), (0.054, 0.0168), (0.0655, 0.0095), (0.0675, 0.000), (0.061, -0.0115), (0.047, -0.0205), (0.031, -0.0215), (0.019, -0.0155), (0.0115, -0.0045), (0.005, 0.0015)])
+    def round_(p, n):  # the same outline without corners
+        k = np.r_[0, np.cumsum(np.linalg.norm(np.diff(p, axis=0), axis=1))]
+        return CubicSpline(k, p)(np.interp(np.linspace(0, 1, n), np.linspace(0, 1, len(k)), k))
+    half = round_(half, 22)
     ring = np.concatenate([half, (half * (-1, 1))[1:][::-1]])
     g = np.stack(np.meshgrid(np.radians(np.linspace(-50, 50, 41)), np.radians(np.linspace(-22, 14, 25))), -1).reshape(-1, 2)
     P = np.concatenate([lay(g, 0.0034), c.surface(H, 1)[0]])
@@ -347,7 +352,7 @@ def glasses(H, lay, pal):
         return k.done()
     frame = lambda t: Ink(t, pal, "polymer", "#1c1d1f", rough=0.42).done()
     out = [mt.pad("lens", m, ring, [(0, -0.0012), (0, 0.0004), (0.0014, 0.0016)], p_lens, grid=0.016, bone="head")]
-    top = half[:6]
+    top = half[:np.argmax(half[:, 0])]
     line = np.concatenate([(top * (-1, 1))[1:][::-1], top])
     bar = np.concatenate([line + (0, 0.0012), (line - np.stack([0.10 * line[:, 0], np.full(len(line), 0.0052)], 1))[::-1]])
     out.append(mt.pad("frame", m, bar, [(0, -0.0034), (0, 0.0020), (0.0012, 0.0034)], frame, bone="head"))
