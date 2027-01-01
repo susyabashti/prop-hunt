@@ -45,16 +45,16 @@ A dropped player's game asks for a new pass by itself and gets its place back, w
 
 | Request | Answer |
 | :--- | :--- |
-| `POST /v1/lobbies` `{"version": 15, "map": "village", "team_size": 4}` | `201` `{"code", "link", "pass", "beside"}` |
-| `POST /v1/lobbies/K7QF2M/passes` `{"version": 15}` | The same |
+| `POST /v1/lobbies` `{"key", "version": 20, "map": "village", "team_size": 4, "official": true}` | `201` `{"code", "link", "pass", "beside", "official"}` |
+| `POST /v1/lobbies/K7QF2M/passes` `{"key", "version": 20}` | The same |
 | `GET /j/K7QF2M` | The page for a friend |
 | `GET /healthz` | `ok` |
 
-With `"beside": true` the match runs on the same machine as the service. The game then connects to the address where it
+`key` is the one of the player's [account](accounts.md), which has more requests of its own. With `"beside": true` the match runs on the same machine as the service. The game then connects to the address where it
 found the service, with the port from the pass, and not to the address in the pass. So both ends can know the machine by
 different addresses.
 
-`version` is `kProtocol` in `game/net/protocol.h`. Errors are `{"error": "..."}`: `no_lobby` (404), `other_version`
+`version` is `kProtocol` in `game/net/protocol.h`. Errors are `{"error": "..."}`: `no_account` (401), `banned` and `unknown_copy` (403), `no_lobby` (404), `other_version`
 (409), `slow_down` (429), `busy` (503), `bad_request` (400) and `failed` (500). The game has words of its own for each.
 
 ## Limits
@@ -90,7 +90,7 @@ cmake -S . -B build && cmake --build build --target prop-server lobby_players
 cd services/lobby && go run . -prop-server ../../build/platforms/server/prop-server -content ../../content
 ```
 
-Then start the game with `--lobby-service http://127.0.0.1:8080`. The tests run the real match server and four players
+Then start the game with `--lobby-service http://127.0.0.1:8080`. The accounts are in `services/lobby/data`, which git ignores. The tests run the real match server and four players
 with the game's own code, who meet, play, lose their connection and come back:
 
 ```bash
@@ -107,10 +107,15 @@ The service can run at home without being open to the internet. Everyone who pla
 [Tailscale](https://tailscale.com/kb/1084/sharing) and has the machine shared with them. No port has to be opened.
 
 1. In Tailscale's settings, turn on MagicDNS and HTTPS certificates. The machine's name then stands in a public list.
-2. `tailscale serve --bg 8080` answers at `https://NAME.TAILNET.ts.net`, with a certificate that renews itself.
-3. Start the service with `-origin https://NAME.TAILNET.ts.net -address` and the machine's Tailscale address. Without
-   `-domain` it answers only on the machine itself, where `tailscale serve` passes the requests on. Only with `-origin` does
-   the service believe what that says about who asks.
+2. Get the package: `services/lobby/install/package.sh` makes it on a Linux machine, and every run of the "Lobby service"
+   check on GitHub keeps one under Artifacts.
+3. On the machine, `tar -xzf fistful-server.tar.gz && sudo fistful-server/install.sh`. With `--check` it only says
+   whether all is ready. The same two commands bring it up to date later, and the accounts stay.
+
+It runs as a systemd service with a user of its own, who can write nowhere but in `/var/lib/fistful-server`, and never takes
+more than four cores and 2 GB. Tailscale answers at `https://NAME.TAILNET.ts.net:8443` with a certificate that renews itself, and
+passes the requests on (`tailscale serve`). Only with `-origin` does the service believe what that says about who asks.
+`sudo /opt/fistful-server/install.sh --remove` takes everything away again, except the accounts.
 
 A friend's Tailscale may give the machine another address when theirs has it in use already. That is why `beside` is there.
 
@@ -119,8 +124,7 @@ A friend's Tailscale may give the machine another address when theirs has it in 
 - **It does not run anywhere yet.** Builds have no lobby service until there is a server, so friends play on the same
   network as before.
 - **One machine.** The service starts match servers beside itself. More machines need another `starter` in `match.go`.
-- **Accounts, friends lists and Quick match with strangers.** Before strangers meet, players need to be told apart, so
-  that somebody can be reported or kept out.
+- **Friends lists.** Friends find each other with a code each time.
 - **Another map for the same lobby.** A match server plays one map for as long as it runs.
 - **Players who only have IPv6.** The match servers listen on IPv4. Most such networks translate, but not for an
   address inside a pass.

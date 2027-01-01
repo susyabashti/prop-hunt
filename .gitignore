@@ -11,6 +11,9 @@ xcuserdata/
 *.metallib
 *.air
 
+# Accounts of a lobby service that runs here, with the key to its page for bans
+services/lobby/data/
+
 # Local worktrees and per-user settings
 .worktrees/
 .claude/worktrees/

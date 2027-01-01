@@ -13,8 +13,10 @@
 #import "app/menu_world.h"
 #import "app/offscreen.h"
 #import "app/opening_view.h"
+#import "app/own_files.h"
 #import "metal/renderer.h"
 #import "online/http_post.h"
+#import "online/kept_account.h"
 #include "network/services.h"
 #include "render/detail.h"
 #include "render/display.h"
@@ -278,7 +280,7 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
             const std::string content = content_folder(self->_arguments);
             const std::vector<HunterKind> kinds = load_hunter_kinds(content, error);
             MenuWorld* menus = nullptr;
-            if (!kinds.empty()) menus = MenuWorld::make(device, MTLPixelFormatBGR10A2Unorm, content, menu_look(self->_quietTest ? Profile() : InterfaceHost::saved_profile(kinds, has_option(self->_arguments, "--all-skins")), kinds), error).release();
+            if (!kinds.empty()) menus = MenuWorld::make(device, MTLPixelFormatBGR10A2Unorm, content, menu_look(self->_quietTest ? Profile() : InterfaceHost::saved_profile(kinds, has_option(self->_arguments, "--all-skins"), [self keptAccount]), kinds), error).release();
             NSString* message = @(error.c_str());
             dispatch_async(dispatch_get_main_queue(), ^{ [self startWithScene:nullptr renderer:nullptr menus:menus error:message]; });
             return;
@@ -388,6 +390,14 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
 - (Scene&)scene { return _menus ? _menus->world().scene : *_scene; }
 - (Renderer&)renderer { return _menus ? *_menus->world().renderer : *_renderer; }
 
+- (std::string)lobbyService { return option(_arguments, "--lobby-service", PH_LOBBY_SERVICE); }
+// What this Mac knows of the player's account on our servers. Nothing in a game without any.
+- (std::optional<std::string>)keptAccount {
+    const std::string service = [self lobbyService];
+    if (service.empty()) return std::nullopt;
+    return _quietTest ? std::string() : read_account(service);
+}
+
 // Either a scene with its renderer, or the place behind the menus.
 - (void)startWithScene:(Scene*)scene renderer:(Renderer*)renderer menus:(MenuWorld*)menus error:(NSString*)error {
     _scene.reset(scene);
@@ -398,13 +408,21 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
     _interface = InterfaceHost::create(_view.metalLayer.device, MTLPixelFormatBGR10A2Unorm, content_folder(_arguments), missing);
     if (!_interface) return [self giveUp:@"The menus could not be loaded" because:@(missing.c_str())];
     const std::string first = option(_arguments, "--screen", _inputTest ? "hunter-hunt" : "");
-    if (_testSeconds <= 0 && !_inputTest && !_quietTest) _interface->load_settings(has_option(_arguments, "--all-skins"));
+    if (_testSeconds <= 0 && !_inputTest && !_quietTest) _interface->load_settings(has_option(_arguments, "--all-skins"), [self keptAccount]);
     if (place) _menus = std::make_unique<MenuKeeper>(_view.metalLayer.device, MTLPixelFormatBGR10A2Unorm, content_folder(_arguments), _interface->overlay(), std::move(place));
     else if (_testSeconds <= 0 || !first.empty()) _renderer->set_overlay(_interface->overlay());
     if (_testSeconds <= 0 && !_inputTest) {
         NSString* name = [NSFullUserName() componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceCharacterSet].firstObject;
         const std::string content = content_folder(_arguments);
-        _interface->connect(online_services(content, name.length ? name.UTF8String : "Player", {option(_arguments, "--lobby-service", PH_LOBBY_SERVICE), system_http()}));
+        LobbyService service{[self lobbyService], system_http(), nullptr, copy_id()};
+        std::unique_ptr<OurAccount> account;
+        if (service) {
+            account = std::make_unique<OurAccount>(service, *[self keptAccount], [at = service.url, keeps = !_quietTest](const std::string& kept) {
+                if (keeps) keep_account(at, kept);
+            });
+            service.key = [mine = account.get()] { return mine->key(); };  // The interface keeps the account as long as the matches.
+        }
+        _interface->connect(online_services(content, name.length ? name.UTF8String : "Player", service), std::move(account));
         _interface->start_sound(content, !_quietTest);
         std::string problem;
         _interface->interface().credits = read_credits(content, problem);
@@ -415,6 +433,14 @@ static void set_bright(CAMetalLayer* layer, bool bright) {
         [NSRunLoop.mainRunLoop addTimer:_unseen forMode:NSRunLoopCommonModes];
     }
     if (!first.empty()) _interface->show_sample(first, true);
+    if (is_players_copy()) {
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+            std::string what;
+            if (own_files_are_whole(what)) return;
+            NSLog(@"Files of the game were changed: %s", what.c_str());
+            dispatch_async(dispatch_get_main_queue(), ^{ self->_interface->files_were_changed(); });
+        });
+    }
     _interface->quit = [] { [NSApp terminate:nil]; };
     InterfaceHost* interface = _interface.get();
     if (_opening) {
