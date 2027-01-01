@@ -637,6 +637,8 @@ def rework(path, out=None):
                     np.add.at(mean, piece, W)
                     small = (np.linalg.norm(high - low, axis=1) < how["hard"])[piece]
                     W[small] = (mean / np.bincount(piece)[:, None])[piece[small]]
+                    if "sewn" in how:  # and goes exactly where the cloth under it goes, if it lies no farther from it than this
+                        sewn_on(v, gltf.numbers(g, blob, p["indices"]).astype(int).reshape(-1, 3), W, piece, small, how["sewn"])
                     for k in np.unique(piece[~small]):  # a pocket flap: stiff enough that how it moves changes evenly across it, without a pulled corner
                         if np.linalg.norm(high[k] - low[k]) < how.get("stiff", 0):
                             on = piece == k
@@ -679,6 +681,22 @@ def rework(path, out=None):
     w = gltf.Writer.__new__(gltf.Writer)
     w.g, w.blob = g, blob
     w.save(out or path)
+
+
+def sewn_on(v, F, W, piece, small, reach):
+    """Each small piece gets the weights of the one place of the large surface that is nearest to its middle. Changes W."""
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    cloth = F[~small[F].any(1)]
+    tree = BVHTree.FromPolygons(v.tolist(), cloth.tolist())
+    for k in np.unique(piece[small]):
+        on = piece == k
+        hit, _, i, far = tree.find_nearest(Vector(v[on].mean(0)))
+        if hit is None or far > reach:
+            continue
+        t = cloth[i]
+        share = np.clip(np.linalg.lstsq(np.vstack([v[t].T, np.ones(3)]), np.append(hit, 1.0), rcond=None)[0], 0, None)
+        W[on] = share / share.sum() @ W[t]
 
 
 def to_quat(R):
