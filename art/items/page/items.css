@@ -1,8 +1,8 @@
 :root{color-scheme:light dark;
 --paper:light-dark(#fff4de,#2b1d16);--ink:light-dark(#2b1d16,#fff4de);--quiet:light-dark(#6d5341,#cdb491);--raise:light-dark(#fffaf0,#3a2920);--line:light-dark(#dcc4a0,#5b4334);
 --sun:#ffc23c;--dark:#2b1d16;--sand:#ead5b3;--ok:light-dark(#0d5a54,#5fd6c8);--ask:light-dark(#8f2a12,#ff9d7f);
-/* As in game/ui/rarity.h. */
---common:light-dark(#8b7a68,#b9a894);--fine:light-dark(#3f78cf,#7fb0ff);--rare:light-dark(#8a4fd3,#c394ff);--legendary:light-dark(#d6368b,#ff7fbc);--earned:light-dark(#a06d00,#ffc23c);--none:var(--ink);
+/* As in game/ui/rarity.cpp. */
+--common:light-dark(#5b7186,#b3c9dc);--fine:light-dark(#1c6dd0,#62b5ff);--rare:light-dark(#6d1fb0,#b57bff);--legendary:light-dark(#c6246f,#ff6fae);--earned:light-dark(#8a6200,#e8bd5a);--none:var(--ink);
 --display:"Lilita One","Arial Rounded MT Bold",sans-serif;--text:"Nunito","SF Pro Rounded",system-ui,sans-serif;--side:max(4vw,16px)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
