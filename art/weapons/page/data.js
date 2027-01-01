@@ -74,8 +74,8 @@ export const FAMILIES = [
     light: 'Stays flat and quiet. The bare metal next to it does the shining.', covers: 'Body, furniture and magazine. Rubber and sights are masked off.' },
 ];
 
-// Each finish is for the weapon it is `on`. The `earned` ones come with weapon levels and every weapon has them. The game's own
-// list is game/progress/skins.cpp.
+// Each finish was made for the weapon it is `on`, and is shown there. Which weapons have it in the game is in
+// content/rewards/skins.json.
 const paint = { cover: ['body', 'furniture', 'magazine'] };
 const metal = { cover: ['body', 'magazine'], zones: { furniture: BLACK, grip: BLACK, steel: CHROME, accent: BRASS } };
 export const FINISHES = [
@@ -96,11 +96,11 @@ export const FINISHES = [
   { id: 'quench', on: 'karambit', name: 'Quench Blue', family: 'patina', variant: 0, seeded: true, cover: ['body', 'magazine'], zones: { steel: STEEL, accent: BRASS }, note: 'Case-hardened steel. Blue, violet, bronze and straw.' },
   { id: 'harbor', on: 'desert-eagle', name: 'Harbor Copper', family: 'patina', variant: 1, seeded: true, cover: ['body', 'magazine'], zones: { steel: ['steel', '#8e9096'], accent: ['brass', '#d0703f'] }, note: 'Hammered copper gone green in the sea air.' },
   { id: 'ripple', on: 'karambit', name: 'Ripple Steel', family: 'patina', variant: 2, seeded: true, cover: ['body', 'magazine'], zones: { steel: ['steel', '#6d6f78'], accent: BRASS }, note: 'Folded steel, etched so the layers show.' },
-  { id: 'maestro', on: 'remington-870', earned: true, name: 'Maestro', family: 'engraved', art: 'scroll', artScale: .32, colors: ['#c9ccd2', '#e8ab35'], cover: ['body', 'magazine'], zones: { furniture: WALNUT, grip: WALNUT, steel: CHROME, accent: ['brass', '#f0b83f'] }, note: 'Bright steel, gold scrollwork, walnut.' },
-  { id: 'nightwatch', on: 'ak-47', earned: true, name: 'Night Watch', family: 'engraved', art: 'scroll', artScale: .5, colors: ['#5b6a92', '#f0b03a'], cover: ['body', 'magazine'], zones: { furniture: ['walnut', '#643720'], grip: ['walnut', '#643720'], steel: ['steel', '#5b5f70'], accent: ['brass', '#f0b83f'] }, note: 'Blue-black steel with gold inlay.' },
+  { id: 'maestro', on: 'remington-870', name: 'Maestro', family: 'engraved', art: 'scroll', artScale: .32, colors: ['#c9ccd2', '#e8ab35'], cover: ['body', 'magazine'], zones: { furniture: WALNUT, grip: WALNUT, steel: CHROME, accent: ['brass', '#f0b83f'] }, note: 'Bright steel, gold scrollwork, walnut.' },
+  { id: 'nightwatch', on: 'ak-47', name: 'Night Watch', family: 'engraved', art: 'scroll', artScale: .5, colors: ['#5b6a92', '#f0b03a'], cover: ['body', 'magazine'], zones: { furniture: ['walnut', '#643720'], grip: ['walnut', '#643720'], steel: ['steel', '#5b5f70'], accent: ['brass', '#f0b83f'] }, note: 'Blue-black steel with gold inlay.' },
   { id: 'shard', on: 'm4a1-s', name: 'Shard', family: 'hydro', art: 'shard', artScale: .8, ...paint, note: 'Angular splits in harbour colours.' },
   { id: 'halftone', on: 'mp5', name: 'Halftone Dusk', family: 'hydro', art: 'halftone', artScale: .75, ...paint, note: 'Comic-book dots over a sunset.' },
-  { id: 'alleytag', on: 'm4a1-s', earned: true, name: 'Alley Tag', family: 'hydro', art: 'alleytag', focus: { u: .722, v: .63, w: 6.4 }, flipText: true, ...paint, note: 'Taunts sprayed on a plaster wall.' },
+  { id: 'alleytag', on: 'm4a1-s', name: 'Alley Tag', family: 'hydro', art: 'alleytag', focus: { u: .722, v: .63, w: 6.4 }, flipText: true, ...paint, note: 'Taunts sprayed on a plaster wall.' },
   { id: 'lemon', on: 'glock-18', name: 'Lemon Grove', family: 'hydro', art: 'lemon', artScale: .62, ...paint, note: 'Lemons and blossom, as on an old fruit crate.' },
   { id: 'gelato', on: 'glock-18', name: 'Gelato', family: 'mural', art: 'gelato', artScale: .91, cover: ['body', 'furniture', 'magazine', 'grip'], note: 'Strawberry over cream, in a waffle cone.' },
   { id: 'pomegranate', on: 'glock-18', name: 'Pomegranate', family: 'pearl', variant: 1, colors: ['#a02850', '#ea6a84', '#ffb0a4', '#ffeade'], cover: ['body', 'steel', 'bright'], zones: { furniture: ['anodized', '#2c2328'], grip: ['anodized', '#2c2328'], magazine: ['anodized', '#2c2328'], accent: ['brass', '#f0b083'] }, note: 'Mirror chrome from deep red to rose, on a dark frame.' },

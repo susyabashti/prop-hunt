@@ -3,10 +3,10 @@ import { Stage } from './stage.js';
 import { WEAPONS, FINISHES, GLOVES, HUNTERS } from './data.js';
 
 const $ = id => document.getElementById(id);
-// New skins that still need a yes.
-const ASKED = ['lemon-grove', 'gelato', 'pomegranate', 'high-striker', 'marquetry', 'abalone', 'high-country', 'thunderhead', 'glacier', 'lumberjack', 'forager', 'forge-glow'];
+// New skins that still need a yes, by id.
+const ASKED = [];
 const RARITIES = [['Common', 'common', '55 of 100 skins'], ['Uncommon', 'uncommon', '27 of 100 skins'], ['Rare', 'rare', '12 of 100 skins'], ['Epic', 'epic', '5 of 100 skins'], ['Legendary', 'legendary', '1 of 100 skins'], ['', 'none', '']];
-const BARRELS = ['Deep Water', 'Market Day', 'Night Shift', 'Gold Rush'];
+const BARRELS = { deep: 'Dead Calm', market: 'Bad Apple', night: 'Moonshine', gold: 'Fool’s Gold' };  // Ids as in skins.json.
 const TYPES = ['Weapons', 'SMGs', 'Rifles', 'Shotguns', 'Pistols', 'Melee', 'Gloves', 'Hunters', 'Prop rewards', 'Badges'];
 const WEAR = [['Factory New', .02], ['Minimal Wear', .15], ['Field-Tested', .4], ['Battle-Scarred', .9]];
 const dashed = name => name.toLowerCase().replace(/['’]/g, '').replace(/ /g, '-');
@@ -16,11 +16,15 @@ const rank = item => RARITIES.slice(0, 5).findIndex(r => r[0] === item.rarity);
 
 const items = (await (await fetch('items.json')).json()).map((item, place) => ({ ...item, place }));
 const weapons = items.filter(i => i.type === 'weapon'), armed = weapons.map(w => w.group), named = Object.fromEntries(weapons.map(w => [w.id, w.name]));
-for (const i of items) { i.key = [i.type, i.weapon, i.id].filter(Boolean).join('--'); i.asked = i.type === 'skin' && ASKED.includes(i.id); i.full = i.weapon ? `${named[i.weapon]} | ${i.name}` : i.type === 'gloves' ? `Gloves | ${i.name}` : i.name;
-  i.words = [i.full, i.group, i.barrel, i.sort, i.about, i.rarity, i.how, i.type === 'weapon' ? 'plain' : ''].join(' ').toLowerCase(); }
+for (const i of items) { i.key = [i.type, i.weapon, i.id].filter(Boolean).join('--'); i.asked = i.type === 'skin' && ASKED.includes(i.id); i.full = i.weapon ? `${named[i.weapon]} | ${i.name}` : i.type === 'gloves' ? `Gloves | ${i.name}` : i.type === 'hunter' ? `Hunter | ${i.name}` : i.name;
+  i.how = i.how || (i.barrel ? `${BARRELS[i.barrel]} barrels, and leveling up` : 'Everybody has it');
+  i.words = [i.full, i.group, BARRELS[i.barrel], i.sort, i.about, i.rarity, i.how, i.type === 'weapon' ? 'plain' : ''].join(' ').toLowerCase(); }
 
 const CHOICE = { find: '', type: '', rarity: '', weapon: '', barrel: '', sort: 'weapon', table: false, waiting: false }, choice = { ...CHOICE };
 try { Object.assign(choice, JSON.parse(localStorage.items || '{}')); } catch { /* a page without a memory */ }
+if (!BARRELS[choice.barrel]) choice.barrel = '';
+if (choice.rarity !== 'none' && !RARITIES.some(r => r[0] === choice.rarity)) choice.rarity = '';
+if (!ASKED.length) choice.waiting = false;
 const reviews = new Map(); let db = null;
 
 const ofType = (i, type) => !type || (type === 'Weapons' ? armed.includes(i.group) : i.group === type);
@@ -49,7 +53,7 @@ function sections(list) {
   if (choice.sort !== 'weapon') return grid(list);
   const blocks = new Map(); for (const i of list) { const k = i.weapon || (i.type === 'weapon' ? i.id : i.group); if (!blocks.has(k)) blocks.set(k, []); blocks.get(k).push(i); }
   return [...blocks].map(([k, of]) => { const w = weapons.find(x => x.id === k), own = w && items.filter(i => i.weapon === k).length;
-    return `<section><h2>${esc(w ? w.name : k)}</h2><p>${w ? `${own} skins of its own. ${esc(w.about)}` : k === 'Prop rewards' ? 'Smoke for a new disguise, what flies out of decoys, and the last laugh.' : k === 'Gloves' ? 'They go with every weapon and every Hunter.' : k === 'Badges' ? 'For great rounds, shown beside the name.' : 'Four for everybody, and four who turn up by surprise.'}</p>${grid(of)}</section>`; }).join('');
+    return `<section><h2>${esc(w ? w.name : k)}</h2><p>${w ? `${own} skins of its own. ${esc(w.about)}` : k === 'Prop rewards' ? 'Smoke for a new disguise, what flies out of decoys, and the last laugh.' : k === 'Gloves' ? 'They go with every weapon and every Hunter.' : k === 'Badges' ? 'For great rounds, shown beside the name.' : 'Four for everybody, and four who turn up in barrels.'}</p>${grid(of)}</section>`; }).join('');
 }
 const name_of = i => `<button type="button" data-key="${i.key}">${esc(i.name)}${i.asked && !reviews.get(i.id)?.status ? '<u>New</u>' : ''}</button>`;
 // One line for each weapon, one column for each rarity: where skins are missing is easy to see.
@@ -72,10 +76,10 @@ function draw() {
   $('rarities').innerHTML = chip(choice.rarity, '', 'All rarities', items.filter(i => fits(i, { ...choice, rarity: '' })).length) + RARITIES.map(r => chip(choice.rarity, r[0] || 'none', r[0] || 'Without', items.filter(i => fits(i, { ...choice, rarity: r[0] || 'none' })).length, r[1])).join('');
   $('weapon').value = choice.weapon; $('barrel').value = choice.barrel; $('sort').value = choice.sort; $('as-table').setAttribute('aria-pressed', choice.table); $('as-pictures').setAttribute('aria-pressed', !choice.table); $('waiting').setAttribute('aria-pressed', choice.waiting); tally();
 }
-function tally() { const done = ASKED.filter(id => reviews.get(id)?.status === 'approved').length; $('waiting').textContent = done === ASKED.length ? `All ${done} new skins approved` : `Show the ${ASKED.length} new skins, ${done} approved`; }
+function tally() { $('waiting').hidden = !ASKED.length; const done = ASKED.filter(id => reviews.get(id)?.status === 'approved').length; $('waiting').textContent = done === ASKED.length ? `All ${done} new skins approved` : `Show the ${ASKED.length} new skins, ${done} approved`; }
 
 $('weapon').innerHTML = '<option value="">All weapons</option>' + weapons.map(w => `<option value="${w.id}">${esc(w.name)}</option>`).join('');
-$('barrel').innerHTML = '<option value="">All barrels</option>' + BARRELS.map(b => `<option>${b}</option>`).join('');
+$('barrel').innerHTML = '<option value="">All barrels</option>' + Object.entries(BARRELS).map(([id, name]) => `<option value="${id}">${name}</option>`).join('');
 $('find').value = choice.find;
 $('find').oninput = e => { choice.find = e.target.value.trim(); draw(); };
 $('weapon').onchange = e => { choice.weapon = e.target.value; if (choice.weapon) choice.type = ''; draw(); };
@@ -93,7 +97,7 @@ const one = $('one'); let now = null, stage = null;
 function open(i) {
   stage?.near(false); stage = null; now = i; one.style.setProperty('--c', `var(--${color(i)})`);
   const live = ['weapon', 'skin', 'gloves'].includes(i.type), chance = RARITIES.find(r => r[0] === i.rarity)?.[2], at = list.indexOf(i);
-  const facts = [['For', i.weapon ? 'This weapon alone' : i.type === 'gloves' ? 'Every Hunter, with every weapon' : ''], ['Type', i.group], ['Rarity', i.rarity], ['How to get it', i.type === 'weapon' ? 'Everybody has it' : i.how.replace(/climb (\d)/, (_, n) => `the ${['second', 'third', 'fourth'][n - 2]} time up to level 40`)], ['How often', i.barrel ? chance : ''], ['Style', i.type === 'skin' || i.type === 'gloves' ? i.sort[0].toUpperCase() + i.sort.slice(1) : '']].filter(f => f[1]);
+  const facts = [['For', i.weapon ? 'This weapon alone' : i.type === 'gloves' ? 'Every Hunter, with every weapon' : ''], ['Type', i.group], ['Rarity', i.rarity], ['How to get it', i.how.replace(/climb (\d)/, (_, n) => `the ${['second', 'third', 'fourth'][n - 2]} time up to level 40`)], ['How often', i.barrel && i.type !== 'hunter' ? chance : ''], ['Style', i.type === 'skin' || i.type === 'gloves' ? i.sort[0].toUpperCase() + i.sort.slice(1) : '']].filter(f => f[1]);
   one.innerHTML = `<button type="button" class="close">Close</button><div class="stage">${live ? '' : picture(i, false)}</div>
     <div class="about"><div><h2 id="one-name">${esc(i.full)}</h2>${i.about ? `<p>${esc(i.about)}</p>` : ''}<dl>${facts.map(f => `<dt>${f[0]}</dt><dd>${esc(f[1])}</dd>`).join('')}</dl></div>
     <div>${live ? `<div class="wear"><p class="label">Condition</p><div class="chips">${WEAR.map((w, n) => `<button type="button" data-wear="${w[1]}" aria-pressed="${n === 0}">${w[0]}</button>`).join('')}</div></div>` : ''}<div class="review"></div></div></div>

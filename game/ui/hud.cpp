@@ -476,7 +476,7 @@ void Interface::hunter_hud(const HudState& hud) {
     if (inspect > 0.01f && held.weapon >= 0) {
         anchor(0, 1);
         p.push_opacity(inspect);
-        const int finish = find_finish(held.finish);
+        const int finish = find_finish(weapons[size_t(held.weapon)].id, held.finish);
         const std::string name = finish >= 0 ? finish_table()[size_t(finish)].name : weapons[size_t(held.weapon)].name;
         const std::string more = finish >= 0 ? std::string(weapons[size_t(held.weapon)].name) + ", " + condition_name(held.wear) : weapons[size_t(held.weapon)].kind;
         const float a = p.measure(name, display(28)), b = p.measure(more, body(17)), w = 24 + a + 18 + 2 + 18 + b + 24, x = 720 - w * 0.5f;

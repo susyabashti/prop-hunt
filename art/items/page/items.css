@@ -16,7 +16,7 @@ button[aria-pressed=true]{background:var(--sun);border-color:var(--dark);color:v
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 
 header{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:16px 40px;padding:clamp(20px,3vw,40px) var(--side) 18px}
-h1{font-size:clamp(40px,5vw,64px)}header p{max-width:62ch;margin-top:8px}header p.planned{color:var(--quiet);margin-top:4px}a{color:inherit}
+h1{font-size:clamp(40px,5vw,64px)}header p{max-width:62ch;margin-top:8px}
 #waiting{background:var(--dark);color:#fff4de;border-color:var(--dark);padding:14px 22px}:root[data-theme=dark] #waiting{border-color:var(--sun)}
 #waiting[aria-pressed=true]{background:var(--sun);color:var(--dark)}
 #filters{position:sticky;top:0;z-index:3;background:var(--paper);border-bottom:2px solid var(--line);padding:10px var(--side) 12px;display:grid;gap:10px}

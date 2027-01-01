@@ -390,10 +390,8 @@ void choose_looks(const std::vector<std::string>& args, Interface& ui) {
     if (const int w = find_weapon(option(args, "--weapon", "").c_str()); w >= 0) {
         ui.progress.everything = true;  // Nobody has earned what is asked for here.
         Profile& p = ui.profile;
-        const auto finishes = finish_table();
-        const auto at = std::find_if(finishes.begin(), finishes.end(), [&](const Finish& f) { return option(args, "--finish", "") == f.id; });
         p.loadout.weapon[size_t(weapon_table()[size_t(w)].slot())] = uint8_t(w);
-        p.finish[w] = at == finishes.end() ? -1 : int(at - finishes.begin());
+        p.finish[w] = find_finish(weapon_table()[size_t(w)].id, option(args, "--finish", ""));
         p.wear[w] = std::stof(option(args, "--wear", "0"));
         ui.carry(w);
     }

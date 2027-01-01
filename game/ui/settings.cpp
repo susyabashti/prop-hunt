@@ -125,7 +125,8 @@ void read_text(std::string_view text, Settings& s, Profile& p) {
             const int w = find_weapon(std::string(line).c_str());
             if (w >= 0) p.loadout.weapon[size_t(weapon_table()[size_t(w)].slot())] = uint8_t(w);
         } else if (name == "finish") {
-            const int w = find_weapon(std::string(next(line, ' ')).c_str()), f = find_finish(next(line, ' '));
+            const std::string weapon(next(line, ' '));
+            const int w = find_weapon(weapon.c_str()), f = find_finish(weapon, next(line, ' '));
             if (w < 0 || w >= int(std::size(p.finish)) || f < 0) continue;
             p.finish[w] = f;
             p.wear[w] = clamp(float(std::atof(std::string(line).c_str())), 0, 1);

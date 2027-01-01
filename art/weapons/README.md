@@ -53,7 +53,7 @@ Making another weapon? Follow [Adding a weapon](../../docs/architecture/new-weap
   muzzle, ejection port and sight.
 - Every surface belongs to a zone: body, furniture, magazine, grip, steel, dark, accent, bright or
   copper. A finish says which zones it covers, so it could be painted on any weapon. In the
-  game each skin is for one weapon only: `weapon` in `page/data.js`, and `game/progress/skins.cpp`.
+  game each skin is for one weapon only: see `content/rewards/skins.json`.
 - Hands have normal human proportions (19 cm).
 - Gloves and arms are separate files on bones of the same names, so any glove fits any Hunter. Until
   a player equips a pair, a Hunter wears their own: `work` for the Marshal, the Tinker and the

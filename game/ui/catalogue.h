@@ -1,5 +1,5 @@
-// What the menus say and show about each weapon, finish, form and map. How they behave in a match is
-// in sim/.
+// What the menus say and show about each weapon, form and map. How they behave in a match is in sim/, and what there is to
+// say about skins and gloves in progress/skins.h.
 #pragma once
 #include <span>
 #include <string>
@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "assets/skin.h"
+#include "progress/skins.h"
 #include "sim/forms.h"
 #include "sim/honours.h"
 #include "sim/weapons.h"
@@ -102,28 +103,6 @@ struct CategoryWords {
 };
 const CategoryWords& category_words(WeaponCategory category);
 const std::vector<int>& weapons_for(WeaponSlot slot);  // Indexes into weapon_table(), in the order to show them: by category.
-
-// Painted and treated looks. Each is for one weapon, except the three that weapon levels bring: see progress/skins.h.
-struct Finish {
-    const char* id;
-    const char* name;
-    const char* weapon;                  // By id. The three for every weapon were made for this one.
-    const char* sort;                    // "hand-painted mural"
-    const char* about;
-};
-std::span<const Finish> finish_table();  // Add new ones at the end, here and in progress/skins.cpp.
-int find_finish(std::string_view id);    // -1 when there is none.
-
-// Painted and treated gloves. Any Hunter can wear any pair.
-struct Glove {
-    const char* id;
-    const char* name;
-    const char* cut;                     // "Field glove"
-    const char* sort;                    // "custom paint job"
-    const char* about;
-};
-std::span<const Glove> glove_table();
-int find_glove(std::string_view id);     // -1 when there is none. Also what Profile calls the Hunter's own pair.
 
 struct Condition {
     const char* name;

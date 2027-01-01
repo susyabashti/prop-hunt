@@ -19,7 +19,7 @@ std::vector<OwnedSkin> earned(const Progress& progress, std::string_view weapon)
     std::vector<One> all;
     for (const Item& i : progress.items)
         if (i.weapon == weapon)
-            if (const int look = weapon.empty() ? find_glove(i.look) : find_finish(i.look); look >= 0) all.push_back({{look, i.wear}, rarity_of(i.look)});
+            if (const int look = weapon.empty() ? find_glove(i.look) : find_finish(weapon, i.look); look >= 0) all.push_back({{look, i.wear}, rarity_of(weapon, i.look)});
     // The cleanest one first of those that look the same.
     std::stable_sort(all.begin(), all.end(), [](const One& a, const One& b) {
         if (a.rarity != b.rarity) return a.rarity > b.rarity;
@@ -36,9 +36,8 @@ std::vector<OwnedSkin> earned(const Progress& progress, std::string_view weapon)
 std::vector<OwnedSkin> skins_for(const Progress& progress, int weapon) {
     if (!progress.everything) return earned(progress, weapon_table()[size_t(weapon)].id);
     std::vector<OwnedSkin> out{{}};
-    for (bool own : {true, false})                // Those that every weapon has come last.
-        for (size_t i = 0; i < finish_table().size(); ++i)
-            if (const Finish& f = finish_table()[i]; fits(weapon_table()[size_t(weapon)].id, f.id) && (rarity_of(f.id) != Rarity::kCount) == own) out.push_back({int(i), kConditions[0].wear});
+    for (size_t i = 0; i < finish_table().size(); ++i)
+        if (weapon_table()[size_t(weapon)].id == std::string_view(finish_table()[i].weapon)) out.push_back({int(i), kConditions[0].wear});
     return out;
 }
 
@@ -54,7 +53,7 @@ bool can_be(const Progress& progress, const HunterKind& hunter) { return hunter.
 bool take_off_unowned(Profile& p, const Progress& progress, const std::vector<HunterKind>& hunters) {
     bool any = false;
     for (size_t w = 0; w < weapon_table().size() && w < std::size(p.finish); ++w)
-        if (p.finish[w] >= 0 && !fits(weapon_table()[w].id, finish_table()[size_t(p.finish[w])].id)) p.finish[w] = -1, p.wear[w] = 0, any = true;
+        if (p.finish[w] >= 0 && weapon_table()[w].id != std::string_view(finish_table()[size_t(p.finish[w])].weapon)) p.finish[w] = -1, p.wear[w] = 0, any = true;
     if (progress.everything) return any;
     for (size_t w = 0; w < weapon_table().size() && w < std::size(p.finish); ++w)
         if (p.finish[w] >= 0 && !progress.owns(weapon_table()[w].id, finish_table()[size_t(p.finish[w])].id, p.wear[w])) p.finish[w] = -1, p.wear[w] = 0, any = true;
@@ -76,7 +75,7 @@ std::string item_name(const Item& item) {
 }
 
 std::string look_name(const Item& item) {
-    const int look = item.weapon.empty() ? find_glove(item.look) : find_finish(item.look);
+    const int look = item.weapon.empty() ? find_glove(item.look) : find_finish(item.weapon, item.look);
     if (look < 0) return item.look;
     return item.weapon.empty() ? glove_table()[size_t(look)].name : finish_table()[size_t(look)].name;
 }
