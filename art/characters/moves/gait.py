@@ -8,6 +8,7 @@ import numpy as np
 from scipy.interpolate import CubicSpline, PchipInterpolator
 from scipy.optimize import brentq
 
+import clear
 from body import FRONT, LEFT, SIDES, UP, Pose, carry, part_way, turn, unit
 
 FPS = 30
@@ -181,6 +182,7 @@ def stride(body, style, way):
         far = max(far, leg(P, "l", p), leg(P, "r", p))
         upper(body, P, k, p, m, backwards, chest)
         poses.append(P)
+    clear.apart(body, poses)
     return poses, dict(length=round(seconds, 4), speed=k["speed"], direction=go, cadence=round(120 / seconds), stretched=round(float(far), 3))
 
 

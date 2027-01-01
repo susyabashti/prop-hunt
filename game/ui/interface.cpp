@@ -32,6 +32,8 @@ void Interface::show(Screen screen) {
         if (leaving_ != Screen::kLoadout && leaving_ != Screen::kBarrel) rewards_page_ = RewardsPage::kLevel;
     }
     if (screen == Screen::kBarrel) open_box();
+    // Whoever comes back from a Hunter finds it as they left it.
+    if (screen == Screen::kInventory && leaving_ != Screen::kHunters) open_inventory();
     // It opens at the weapon that matters most. Only whoever chose a Hunter comes back to where they were.
     if (screen == Screen::kLoadout) open_loadout({.slot = leaving_ == Screen::kHunters ? slot_ : 0});
 }
@@ -137,7 +139,8 @@ void Interface::handle(const InputEvent& e) {
         speak("", true);  // Another app is in front now.
         if (screen_ == Screen::kMatch && !results_) show(Screen::kPause);
     }
-    if (press && wants_text()) {
+    if (types_in_search(e)) return;
+    if (press && enters_code()) {
         if (e.key == Key::kDelete && !code_.empty()) speak(spelled(code_.substr(code_.size() - 1)) + ", deleted", true), code_.pop_back();
         if (e.key == Key::kSpace) return;  // Part of the text, not a press of the button in focus.
     }
@@ -298,6 +301,7 @@ void Interface::draw(Screen screen) {
         case Screen::kRewards: rewards(); break;
         case Screen::kBarrel: barrel(); break;
         case Screen::kYear: year_screen(); break;
+        case Screen::kInventory: inventory(); break;
         case Screen::kPause: pause(); break;
         case Screen::kMatch:
             if (!hud_) break;
@@ -334,6 +338,7 @@ void Interface::backdrop(Screen screen, float weight) {
         case Screen::kRewards:
         case Screen::kBarrel:
         case Screen::kYear:
+        case Screen::kInventory:
         case Screen::kLoadout:
             if (screen == Screen::kBarrel && box_.hunter >= 0) {
                 hunter_place();

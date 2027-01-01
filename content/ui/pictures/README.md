@@ -15,10 +15,10 @@ put the sizes it prints into `game/ui/catalogue.cpp`.
 The last two kinds exist for every Hunter named in `kPicturedHunters` in `game/ui/catalogue.cpp`, and the game only loads
 those of the chosen Hunter. For any other Hunter, the menus show a smaller picture of the own pair that the build draws.
 
-`weapon-skins.webp` has every weapon in every finish, a row for each weapon and a column for each finish, plain first, in the
-order of the game's own tables. It is for tiles, and wherever a weapon is small. The large weapon in the Loadout is drawn live.
-Its still picture only shows until the live one is there. New weapons and finishes go at the end of their table, so that the
-pictures that are there keep their places.
+`skins-<barrel>.webp` has the skins of one barrel, each on its weapon, and `skins-plain.webp` the weapons without one.
+`skin-sheets.json` says which picture is where, and the game reads it. `game_pictures.py` writes both, from
+[`content/rewards/skins.json`](../../rewards/skins.json). A skin that changes its barrel moves to the other sheet. They are for tiles,
+and wherever a weapon is small. The large weapon in the Loadout is drawn live, and its still picture only shows until the live one is there.
 
 Pictures of the Props are not kept here. The build draws them from the finished models in
 `content/props`, so they always match what players see in a match. `platforms/macos/form_pictures`
