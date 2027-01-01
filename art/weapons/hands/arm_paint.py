@@ -368,7 +368,87 @@ def knit(sheet, who):
     return finish(sheet, col, H, np.full(z.shape, .94) - .03 * low, ao)
 
 
-PAINT = {"shirt": shirt, "knit": knit}
+def printed(u, v, ground, colors):
+    """Team 6's own desert pattern, as in art/characters: small squares in flat clouds that lie across the cloth. u round the arm and v along it, in millimetres."""
+    def clouds(g, scale, shift):
+        q = np.stack([np.floor(u / g) * g, np.floor(v / g) * g * 1.5, np.full(u.shape, shift)], -1)
+        return noise(q.reshape(-1, 3), scale).reshape(u.shape)
+    mid, dark, pale = (linear(q) for q in colors)
+    col = np.broadcast_to(linear(ground), (*u.shape, 3)).copy()
+    grain = clouds(4.6, 6, 90)
+    for tone, g, scale, shift, much in ((pale, 4.6, 22, 30, .22), (mid, 6.9, 25, 50, .36), (dark, 4.6, 18, 70, .15)):
+        q = clouds(g, scale, shift) + .28 * grain
+        col[q > np.quantile(q, 1 - much)] = tone
+    return col
+
+
+def cuffed(sheet, who):
+    """A long sleeve of twill or ripstop: a cuff with a tab on the back of the wrist, a sewn seam below."""
+    v = arm.HUNTERS[who]["sleeve"]
+    lip, seam = v["lip"], v["lip"] - v["cuff"]
+    z, s, g = sheet.z, sheet.s, sheet.round
+    u = sheet.t * round(float(g[np.abs(z[:, 0] - lip + 20) < 15].mean()) / 2.6) * 2.6  # round the cuff, in whole stitches
+    inner = s < sheet.tube.long[3]
+    even = sheet.t * round(float(g.mean()) / 6.0) * 6.0         # the same, in whole squares all the way round
+    col = np.broadcast_to(linear(v["color"]), (*z.shape, 3)).copy()
+    if v.get("print"):
+        col = printed(sheet.t * 322.0, s, v["color"], v["print"])
+    fine, warp = sheet.grain(.55, .6, 13), sheet.grain(.9, 16)
+    if v["weave"] == "ripstop":                                # a stronger thread every six millimetres, both ways
+        grid = np.maximum(bump((even / 6.0 + .5) % 1 * 6.0 - 3.0, .32), bump((s / 6.0 + .5) % 1 * 6.0 - 3.0, .32))
+        H = .05 * warp + .06 * fine + .13 * grid
+        col *= (.90 + .12 * fine + .10 * grid)[..., None]
+    else:                                                      # twill: fine ribs that climb across the cloth
+        rib = np.sin((sheet.t * round(float(g.mean()) / .9) + s / 1.2) * 2 * math.pi)
+        H = .04 * rib + .05 * fine
+        col *= (.90 + .07 * rib + .10 * fine)[..., None]
+    thread, sewn = linear(v["thread"]), np.zeros(z.shape)
+
+    def seam_at(off, along, rows, deep=.55):
+        nonlocal H, sewn
+        H = H - deep * bump(off, .5) + .25 * ease(0, 1, off) * ease(rows[-1] + 2, rows[-1] + .6, off)
+        for r in rows:
+            pull = bump(off - r, 1.0)
+            H = H - .22 * pull * (.4 + .6 * np.cos(along / 2.6 * 2 * math.pi) ** 2)
+            sewn = np.maximum(sewn, stitches(sheet, off - r, along, 2.6))
+    seam_at(z - seam, u, (2.8, 6.2))                          # where the cuff is set on
+    seam_at(lip - 1.2 - z, u, (2.6,), .2)
+    below = ((sheet.t - .10 + .5) % 1 - .5) * g               # the long seam under the arm
+    seam_at(np.where(z < seam, below, 99), s, (2.8, 6.2))
+    # the tab on the back of the cuff
+    x, y = ((sheet.t - .5 + .5) % 1 - .5) * g, z - (lip - v["cuff"] / 2 + 1)
+    d = np.maximum(np.abs(x) - 29, np.abs(y) - 13.5)
+    on = ease(.3, -.3, d) * ~inner
+    H += .9 * on - .5 * bump(d - .5, .6)
+    sewn = np.maximum(sewn * (1 - on), stitches(sheet, d + 2.4, x + y, 2.6) * on)
+    if v["tab"] == "velcro":
+        e = np.maximum(np.abs(x - 15), np.abs(y)) - 10.5
+        hook = ease(.3, -.3, e) * ~inner
+        loops_ = sheet.noise(1.1, 300)
+        col = mix(col, linear("#4c4733") * (.75 + .5 * loops_)[..., None], hook)
+        H += hook * (.5 + .7 * loops_)
+        sewn = np.maximum(sewn * (1 - hook), stitches(sheet, e + 1.6, x + y, 2.4) * ~inner)
+    else:
+        r = np.hypot(x - 19, y)
+        face = ease(5.6, 5.1, r) * ~inner
+        holes = sum(bump(np.hypot(x - 19 - i * 1.3, y - j * 1.3), .45) for i in (-1, 1) for j in (-1, 1)) * face
+        H += face * (1.5 + .5 * ease(3.0, 4.2, r)) - 1.2 * holes
+        col = mix(col, linear("#8f7f68") * (1 - .6 * np.clip(holes, 0, 1))[..., None], face)
+        sewn = sewn * (1 - face)
+    col = mix(col, thread, np.clip(sewn, 0, 1) * .85)
+    H += .18 * sewn + .35 * (sheet.noise(7, 44) - .5)
+    # wear: paler where folds rub, a little dust towards the hand
+    fold = sheet.fold - gaussian_filter(sheet.fold, (40, 60), mode=("nearest", "wrap"))
+    rub = ease(.8, 3.0, fold) * (.4 + .6 * sheet.noise(6, 81))
+    col = mix(col, np.clip(col * 1.3 + .015, 0, .8), rub * .18)
+    dirt = ease(seam - 90, lip, z) * ease(.35, .75, .6 * sheet.noise(14, 91) + .4 * sheet.noise(4, 95))
+    col = mix(col, linear(v["dust"]), dirt * v["stain"] * .6)
+    ao = np.ones(z.shape)
+    ao[inner] = .35
+    return finish(sheet, col, H, np.full(z.shape, .92), ao)
+
+
+PAINT = {"shirt": shirt, "knit": knit, "cuffed": cuffed}
 
 
 def sheets(who, size=2048):
