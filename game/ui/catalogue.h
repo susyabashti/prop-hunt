@@ -75,7 +75,7 @@ Cutout barrel_turned(float turns);        // The same, turned around its axis.
 constexpr int kSmokeMoments = 23;         // The cloud of a new disguise, white, 30 for each second. As in tools/smoke_film.cpp,
 constexpr float kSmokeWide = 2.5f, kSmokeHigh = 0.1f;  // which also says how many times the barrel's height each is wide, and how much of it its middle is higher.
 Cutout smoke_moment(int which);           // The one after the last is a small cloud for lists.
-Cutout weapon_look(int weapon, int finish);  // From the side, in any finish. Up to about 200 points wide.
+Cutout weapon_look(int weapon, int finish);  // From the side, in a finish that fits it, or plain. Up to about 200 points wide. Empty when it does not fit.
 // -1 is this Hunter's own pair. See pictures_of_hunter: not every Hunter has a picture of it, or of any pair in their hands.
 PictureId glove_picture(int glove, std::string_view hunter);
 PictureId glove_picture_in_hand(int glove, std::string_view hunter);  // The same pair around a weapon, cut off at the right and at the bottom.
@@ -103,16 +103,18 @@ struct CategoryWords {
 const CategoryWords& category_words(WeaponCategory category);
 const std::vector<int>& weapons_for(WeaponSlot slot);  // Indexes into weapon_table(), in the order to show them: by category.
 
-// Painted and treated looks. Any weapon can have any of them.
+// Painted and treated looks. Each is for one weapon, except the three that weapon levels bring: see progress/skins.h.
 struct Finish {
     const char* id;
     const char* name;
-    const char* weapon;                  // The one it was made for, by id.
+    const char* weapon;                  // By id. The three for every weapon were made for this one.
     const char* sort;                    // "hand-painted mural"
     const char* about;
 };
-std::span<const Finish> finish_table();  // Add new ones at the end: weapon-skins.webp has a column for each.
+std::span<const Finish> finish_table();  // Add new ones at the end, here and in progress/skins.cpp.
 int find_finish(std::string_view id);    // -1 when there is none.
+// "AK-47 | Kraken’s Toll", the one way in which a weapon with a skin is written. Only "AK-47" below 0.
+std::string skinned_name(int weapon, int finish);
 
 // Painted and treated gloves. Any Hunter can wear any pair.
 struct Glove {

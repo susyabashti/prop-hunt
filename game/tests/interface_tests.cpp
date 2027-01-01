@@ -440,11 +440,10 @@ void hunters_take_turns_with_their_pictures() {
     }
 }
 
-// Every weapon offers every finish, and the keys keep the one they are on in view.
-void any_weapon_takes_any_finish() {
-    const int count = int(finish_table().size());
-    CHECK(count >= 20, "%d finishes", count);
+// Every weapon offers the skins that are for it and no others, and the keys keep the one they are on in view.
+void every_weapon_offers_its_own_skins() {
     for (int weapon = 0; weapon < int(weapon_table().size()); ++weapon) {
+        const int count = int(std::count_if(finish_table().begin(), finish_table().end(), [&](const Finish& f) { return fits(weapon_table()[size_t(weapon)].id, f.id); }));
         Game g;
         g.ui.carry(weapon);
         g.ui.profile.finish[weapon] = -1;
@@ -454,10 +453,12 @@ void any_weapon_takes_any_finish() {
         for (int i = 0; i <= count; ++i) {
             // Two in a row. The next one is beside this one, or below and to the left.
             if (i % 2) g.press(Key::kRight);
-            else if (i) g.press(Key::kDown), g.press(Key::kLeft);
+            else if (i) g.press(Key::kDown);
+            if (i && i % 2 == 0 && i < count) g.press(Key::kLeft);  // The last one is alone in its row.
             g.press(Key::kReturn);
             const int on = g.ui.profile.finish[weapon];
             CHECK((i == 0) == (on < 0) && worn.insert(on).second, "%s gets finish %d for the second time", weapon_table()[size_t(weapon)].id, on);
+            CHECK(on < 0 || fits(weapon_table()[size_t(weapon)].id, finish_table()[size_t(on)].id), "%s is not for %s", finish_table()[size_t(on)].id, weapon_table()[size_t(weapon)].id);
             CHECK(g.ui.on_show().weapon == weapon && g.ui.on_show().finish == skin_choice(on, g.ui.profile.wear[weapon]), "it is not on show");
             g.run(0.8f);
             const Cutout look = weapon_look(weapon, on);
@@ -477,12 +478,17 @@ void any_weapon_takes_any_finish() {
     }
 }
 
-// Each weapon in each finish has a place of its own in the one picture of all of them, with room around it.
+// Each weapon in each finish that fits it has a place of its own in the one picture of all of them, with room around it.
 void every_look_has_its_own_place() {
     std::vector<float4> all;
     for (int w = 0; w < int(weapon_table().size()); ++w)
         for (int f = -1; f < int(finish_table().size()); ++f) {
-            const float4 a = weapon_look(w, f).part;
+            const Cutout look = weapon_look(w, f);
+            if (f >= 0 && !fits(weapon_table()[size_t(w)].id, finish_table()[size_t(f)].id)) {
+                CHECK(look.picture == kNoPicture, "%s has a picture with %s", weapon_table()[size_t(w)].id, finish_table()[size_t(f)].id);
+                continue;
+            }
+            const float4 a = look.part;
             CHECK(a.x > 0 && a.y > 0 && a.z < 1 && a.w < 1 && a.z > a.x && a.w > a.y, "weapon %d, finish %d is outside", w, f);
             for (const float4& b : all) CHECK(a.z < b.x || b.z < a.x || a.w < b.y || b.w < a.y, "weapon %d, finish %d shares its place", w, f);
             all.push_back(a);
@@ -839,7 +845,7 @@ void only_earned_skins_can_be_worn() {
     g.open("loadout");
     const std::vector<OwnedSkin> skins = skins_for(g.ui.progress, mp5);
     CHECK(skins.size() == 5 && skins[0].look < 0, "%zu skins", skins.size());
-    CHECK(rarity_of(finish_table()[size_t(skins[1].look)].id) == Rarity::kRare, "the rarest comes first, not %s", finish_table()[size_t(skins[1].look)].id);
+    CHECK(rarity_of(finish_table()[size_t(skins[1].look)].id) == Rarity::kEpic, "the rarest comes first, not %s", finish_table()[size_t(skins[1].look)].id);
     CHECK(skins[2].look == skins[3].look && skins[2].wear < skins[3].wear, "two of a kind");
     g.press(Key::kLeft);
     std::set<std::pair<int, float>> worn;
@@ -858,6 +864,11 @@ void only_earned_skins_can_be_worn() {
     p.finish[mp5] = find_finish("maestro"), p.wear[mp5] = 0.02f, p.gloves = 0, p.hunter = "lookout";
     CHECK(take_off_unowned(p, g.ui.progress, hunter_kinds) && p.finish[mp5] < 0 && p.gloves < 0 && p.hunter == hunter_kinds[0].id, "%d, %d, %s", p.finish[mp5], p.gloves, p.hunter.c_str());
     CHECK(!take_off_unowned(p, g.ui.progress, hunter_kinds), "twice");
+    // So is one that is for another weapon, even when everything is there to try.
+    Progress all;
+    all.everything = true;
+    p.finish[mp5] = find_finish("emerald");
+    CHECK(take_off_unowned(p, all, hunter_kinds) && p.finish[mp5] < 0, "an AK-47's skin on the MP5");
     // One that was earned stays, also after saving.
     p.finish[mp5] = find_finish("ruby"), p.wear[mp5] = 0.4418f, p.gloves = find_glove("scarab-gloves"), p.glove_wear = 0.0781f;
     Settings s;
@@ -1498,7 +1509,7 @@ struct LoadoutView {
         if (s.kind != PH_UI_PICTURE) return false;
         if (s.picture == weapon_picture(weapon)) return true;
         for (int f = -1; f < int(finish_table().size()); ++f)
-            if (const Cutout c = weapon_look(weapon, f); s.picture == c.picture && near(s.extra.x, c.part.x, 1e-5f) && near(s.extra.y, c.part.y, 1e-5f)) return true;
+            if (const Cutout c = weapon_look(weapon, f); c.picture != kNoPicture && s.picture == c.picture && near(s.extra.x, c.part.x, 1e-5f) && near(s.extra.y, c.part.y, 1e-5f)) return true;
         return false;
     }
     std::vector<Rect> tiles(int weapon) const {   // Those of a category that show whole.
@@ -1959,12 +1970,13 @@ void menus_are_read_aloud() {
     g.press(Key::kReturn);
     g.run(1);
     CHECK(g.said.size() == 3 && g.said[0].at_once && g.said[0].text == "Loadout. MP5" && !g.said[1].at_once && !g.said[2].at_once, "a screen, where it starts, and its keys");
-    CHECK(g.said[1].text.starts_with("Plain, chosen, 1 of 22") && g.said[2].text.starts_with("1, 2, 3, 4 and 5: What you carry"), "'%s'", words(g).c_str());
-    const auto made = std::find_if(finish_table().begin(), finish_table().end(), [](const Finish& f) { return f.weapon == std::string_view("mp5"); });
-    CHECK(made != finish_table().end() && after(Key::kRight).starts_with(std::string(made->name) + ", 2 of 22. "), "a skin made for it");
-    says(after(Key::kReturn), "chosen, 2 of 22");
-    CHECK(after(Key::k2).starts_with("Desert Eagle | Plain, chosen, 1 of 22"), "another slot, and what it has on");
-    CHECK(after(Key::k1).starts_with(std::string("MP5 | ") + made->name + ", chosen, 2 of 22. "), "back at the first");
+    CHECK(g.said[1].text.starts_with("Plain, chosen, 1 of 8") && g.said[2].text.starts_with("1, 2, 3, 4 and 5: What you carry"), "'%s'", words(g).c_str());
+    const std::vector<OwnedSkin> skins = skins_for(g.ui.progress, find_weapon("mp5"));
+    const char* made = finish_table()[size_t(skins[1].look)].name;
+    CHECK(after(Key::kRight).starts_with(std::string(made) + ", 2 of 8. "), "a skin made for it");
+    says(after(Key::kReturn), "chosen, 2 of 8");
+    CHECK(after(Key::k2).starts_with("Desert Eagle | Plain, chosen, 1 of 7"), "another slot, and what it has on");
+    CHECK(after(Key::k1).starts_with(std::string("MP5 | ") + made + ", chosen, 2 of 8. "), "back at the first");
     CHECK(after(Key::kE).starts_with("Rifles | AK-47, 1 of 3. Rifle. "), "the next category");
     says(after(Key::kUp), "Shotguns, 3 of 7");
     CHECK(after(Key::kQ).starts_with("SMGs | MP5, chosen, 1 of 1. SMG. "), "and the one before");
@@ -2272,6 +2284,198 @@ void the_game_introduces_itself() {
     CHECK(!calm.ui.arriving() && shows(calm.ui.painter().shapes(), kLogo), "it moves for somebody who wants less of that");
 }
 
+// --- The inventory ---
+
+// The places of what it shows for these words, in their order.
+std::vector<Belonging> found(const std::vector<Belonging>& all, const Wanted& wanted) {
+    std::vector<Belonging> out;
+    for (int i : pick_out(all, wanted)) out.push_back(all[size_t(i)]);
+    return out;
+}
+
+void everything_earned_is_listed() {
+    Progress p;
+    CHECK(belongings_of(p, hunter_kinds).empty(), "a new player has earned nothing");
+    p.items = {{"ak-47", "krakens-toll", 0.0312f, 0, 100}, {"mp5", "ruby", 0.2f, 0, 102}, {"", "scarab-gloves", 0.3f, 0, 101}, {"ak-47", "plaza-tile", 0.5f, 0, 102}, {"ak-47", "gone", 0.1f}, {"gone", "ruby", 0.1f}};
+    p.hunters = {"strongman", "detective"}, p.hunter_days = {{"detective", 102}};
+    const std::vector<Belonging> all = belongings_of(p, hunter_kinds);
+    CHECK(all.size() == 6, "%zu things, without what this version does not know", all.size());
+    const auto names = [&](Wanted w) {
+        std::string out;
+        for (const Belonging& b : found(all, w)) out += (out.empty() ? "" : ", ") + b.name;
+        return out;
+    };
+    const auto is = [&](Wanted w, const char* wanted, const char* what) { const std::string now = names(w); CHECK(now == wanted, "%s: '%s' instead of '%s'", what, now.c_str(), wanted); };
+    is({}, "The Detective, Plaza Tile, Ruby, Scarab, Kraken’s Toll, The Strongman", "the newest first, and what nobody wrote a day for last");
+    is({.sort = Sort::kName}, "Kraken’s Toll, Plaza Tile, Scarab, The Detective, The Strongman, Ruby", "by name, which begins with the weapon");
+    is({.sort = Sort::kType}, "Ruby, Kraken’s Toll, Plaza Tile, Scarab, The Detective, The Strongman", "by type");
+    const std::vector<Belonging> rare = found(all, {.sort = Sort::kRarity});
+    for (size_t i = 1; i < rare.size(); ++i) CHECK(rare[i - 1].paint >= rare[i].paint, "%s is rarer than %s", rare[i].name.c_str(), rare[i - 1].name.c_str());
+    is({.type = int(WeaponCategory::kRifle)}, "Plaza Tile, Kraken’s Toll", "one type");
+    is({.type = kHunterType}, "The Detective, The Strongman", "Hunters");
+    is({.paints = 1 << int(NameColour::kLegendary)}, "Scarab, Kraken’s Toll", "one rarity");
+    is({.paints = 1 << int(NameColour::kCommon) | 1 << int(NameColour::kRare)}, "Plaza Tile, Ruby", "two of them");
+    for (const char* words : {"ak", "AK-47", "ak47", "rifle", "  Ak  "}) is({.words = words}, "Plaza Tile, Kraken’s Toll", words);
+    for (const char* words : {"kraken", "kraken's", "KRAKEN’S", "krakens to", "ak kraken", "toll ak", "ak factory"}) is({.words = words}, "Kraken’s Toll", words);
+    is({.words = "gloves"}, "Scarab", "gloves");
+    is({.words = "aken"}, "Kraken’s Toll", "letters inside a word, when no word begins with them");
+    is({.type = kGloveType, .words = "ak"}, "", "under another tab");
+    for (const char* words : {"banana", "ak ruby", "é", "\xFF"}) is({.words = words}, "", words);
+
+    Progress every;
+    every.everything = true;
+    std::set<std::pair<int, int>> made;
+    for (const Belonging& b : belongings_of(every, hunter_kinds)) {
+        if (b.weapon < 0) continue;
+        CHECK(finish_table()[size_t(b.look)].weapon == std::string_view(weapon_table()[size_t(b.weapon)].id) && made.insert({b.weapon, b.look}).second, "%s on %s", b.name.c_str(), b.of.c_str());
+    }
+    CHECK(made.size() == finish_table().size(), "%zu skins", made.size());
+}
+
+// So that the colour alone says how rare something is.
+void name_colours_can_be_told_apart() {
+    const auto bright = [](Colour c) {
+        const auto line = [](float v) { return v <= 0.04045f ? v / 12.92f : std::pow((v + 0.055f) / 1.055f, 2.4f); };
+        return 0.2126f * line(c.r) + 0.7152f * line(c.g) + 0.0722f * line(c.b);
+    };
+    const auto apart = [&](Colour a, Colour b) { return (std::max(bright(a), bright(b)) + 0.05f) / (std::min(bright(a), bright(b)) + 0.05f); };
+    for (int i = 0; i < int(NameColour::kCount); ++i) {
+        const NameColour c = NameColour(i);
+        CHECK(apart(on_paper(c), theme::kPaper) >= 4.5f, "%s on paper: %.1f", rarity_name(c), apart(on_paper(c), theme::kPaper));
+        CHECK(apart(on_scene(c), theme::kInk) >= 4.5f, "%s on the dark: %.1f", rarity_name(c), apart(on_scene(c), theme::kInk));
+        for (int o = 0; o < i; ++o)
+            for (const auto colour : {on_paper, on_scene}) {
+                const Colour a = colour(c), b = colour(NameColour(o));
+                CHECK(std::hypot(a.r - b.r, a.g - b.g, a.b - b.b) > 0.2f, "%s looks like %s", rarity_name(c), rarity_name(NameColour(o)));
+            }
+    }
+}
+
+void the_inventory_can_be_searched() {
+    Game g;
+    g.ui.settings.read_aloud = true;
+    g.open("inventory");
+    g.ui.progress.everything = false;
+    g.run();
+    const auto after = [&g](Key k) { return words(g), g.press(k), words(g); };
+    const auto type = [&g](const char* text) {  // As a keyboard does it: the key, and the letter on it.
+        for (const char* c = text; *c; ++c) {
+            const char one[] = {*c, 0};
+            if (*c == 'q') g.press(Key::kQ);
+            if (*c == 'e') g.press(Key::kE);
+            if (*c == ' ') g.press(Key::kSpace);
+            g.ui.enter_text(one);
+        }
+        g.run(0.1f);
+    };
+    CHECK(!g.ui.wants_text(), "nobody types yet");
+    g.ui.enter_text("ruby");
+    g.point({170, 128}), g.press(Key::kMouseLeft);
+    CHECK(g.ui.wants_text(), "a click on the field");
+    type("qke");
+    CHECK(g.ui.wants_text() && g.ui.screen() == Screen::kInventory, "Q and E are letters there");
+    for (int i = 0; i < 5; ++i) g.press(Key::kDelete);
+    type("ak kraken");
+    g.ui.enter_text("\xEF\x9C\x80\x7F");      // An arrow key and Delete also arrive as letters.
+    const std::string first = after(Key::kReturn);
+    CHECK(!g.ui.wants_text() && first.find("Kraken’s Toll") != std::string::npos && first.find("1 of 2") != std::string::npos, "Return goes to what was found: '%s'", first.c_str());
+    g.point({170, 128}), g.press(Key::kMouseLeft);
+    g.press(Key::kEscape);
+    CHECK(!g.ui.wants_text() && g.ui.screen() == Screen::kInventory, "Escape stops typing and stays");
+    g.point({278, 128}), g.press(Key::kMouseLeft);
+    g.point({1270, 500}), g.run(1);
+    CHECK(words(g).find(" of 2.") == std::string::npos, "the cross shows everything again");
+    g.point({170, 128}), g.press(Key::kMouseLeft);
+    type("banana");
+    g.press(Key::kEscape);
+    g.point({720, 538}), words(g), g.run(1);
+    CHECK(words(g).find("Show everything") != std::string::npos, "nothing was found");
+    g.press(Key::kMouseLeft), g.point({146, 262}), g.run(1);
+    CHECK(words(g).find("1 of ") != std::string::npos, "and everything is back");
+    g.point({170, 128}), g.press(Key::kMouseLeft);
+    for (int i = 0; i < 300; ++i) g.ui.enter_text("ä");
+    g.run();
+    g.press(Key::kEscape), g.press(Key::kEscape);
+    CHECK(g.ui.screen() == Screen::kMain, "and out");
+}
+
+void things_can_be_put_on() {
+    Game g;
+    g.ui.settings.read_aloud = true;
+    g.open("main");
+    g.ui.progress.everything = false;
+    g.press(Key::kDown), g.press(Key::kDown), g.press(Key::kDown);
+    g.press(Key::kReturn);
+    CHECK(g.ui.screen() == Screen::kInventory, "below the Loadout in the main menu");
+    CHECK(words(g).find("Inventory. All, 17 items") != std::string::npos, "it says how much there is");
+    const int mp5 = find_weapon("mp5"), ak = find_weapon("ak-47");
+    const auto changed = [&g] {
+        int times = 0;
+        for (const Request& r : std::exchange(g.asked, {})) times += r.what == Request::What::kLoadoutChanged;
+        return times;
+    };
+    const auto after = [&g](Key k) { return words(g), g.press(k), words(g); };
+
+    g.ui.carry(ak), g.ui.profile.finish[mp5] = -1;
+    g.ui.show_inventory({.words = "mp5 nautilus"});
+    g.run(), changed(), words(g);
+    g.press(Key::kReturn);
+    const std::string large = words(g);
+    CHECK(large.find("MP5, Nautilus") != std::string::npos && large.find("Epic") != std::string::npos, "it opens large: '%s'", large.c_str());
+    CHECK(g.ui.profile.finish[mp5] == -1 && !changed(), "looking changes nothing");
+    g.press(Key::kReturn);
+    CHECK(g.ui.profile.finish[mp5] == find_finish("nautilus") && g.ui.profile.loadout.weapon[0] == mp5 && near(g.ui.profile.wear[mp5], 0.2874f, 1e-4f) && changed(), "it is in their hands, with its wear");
+    g.press(Key::kReturn);
+    CHECK(!changed(), "once");
+    CHECK(after(Key::kEscape).find("in use") != std::string::npos && g.ui.screen() == Screen::kInventory, "back at its tile");
+
+    g.ui.show_inventory({.words = "scarab"});
+    g.run(), g.press(Key::kPadBottom), g.press(Key::kPadBottom);
+    CHECK(g.ui.profile.gloves == find_glove("scarab-gloves") && changed(), "gloves, with a controller");
+    g.press(Key::kPadEast);
+
+    g.ui.show_inventory({.type = kPropType});
+    g.run(), g.press(Key::kReturn), g.press(Key::kReturn);
+    CHECK((g.ui.profile.prop[PropPart::kSmoke] || g.ui.profile.prop[PropPart::kBurst] || g.ui.profile.prop[PropPart::kLaugh]) && changed(), "what the Prop does");
+
+    // Hunters are seen where they are chosen.
+    g.ui.show_inventory({.words = "detective"});
+    g.run(), g.press(Key::kReturn);
+    CHECK(g.ui.screen() == Screen::kHunters && hunter_kinds[size_t(g.ui.on_show().hunter)].id == "detective" && g.ui.profile.hunter != "detective", "on their own screen");
+    g.press(Key::kReturn);
+    CHECK(g.ui.profile.hunter == "detective", "chosen there");
+    g.press(Key::kEscape);
+    CHECK(g.ui.screen() == Screen::kInventory, "and back where they came from");
+    CHECK(!take_off_unowned(g.ui.profile, g.ui.progress, hunter_kinds), "all of it is theirs");
+}
+
+// All of it with the keys alone: the tabs, the colours, the order.
+void the_inventory_can_be_sorted() {
+    Game g;
+    g.ui.settings.read_aloud = true;
+    g.open("inventory");
+    g.ui.progress.everything = false;
+    g.run();
+    const auto after = [&g](Key k) { return words(g), g.press(k), words(g); };
+    CHECK(after(Key::kE).starts_with("SMGs"), "E is the next type");
+    CHECK(after(Key::kE).starts_with("Rifles"), "and the next");
+    CHECK(after(Key::kQ).starts_with("SMGs"), "Q goes back");
+    g.press(Key::kQ);
+    std::set<std::string> names;
+    for (int i = 0; i < 90; ++i) {
+        const std::string now = after(Key::kTab);
+        for (const char* what : {"Search", "Common, off, switch", "Uncommon, off, switch", "Rare, off, switch", "Epic, off, switch", "Legendary, off, switch", "Sort by"})
+            if (now.find(what) != std::string::npos) names.insert(what);
+        if (now.starts_with("Legendary, off, switch")) CHECK(after(Key::kReturn).find("on") != std::string::npos, "it goes on");
+        if (now.starts_with("Sort by")) g.press(Key::kRight);
+        if (names.size() == 7) break;
+    }
+    CHECK(names.size() == 7, "the keys reach %zu of 7", names.size());
+    // Legendary is on, and the order is by rarity: the first tile is the rarest of those.
+    const std::string rifles = (g.press(Key::kE), after(Key::kE));
+    CHECK(rifles.starts_with("Rifles") && rifles.find("1 of 3") != std::string::npos && rifles.find("Legendary") != std::string::npos, "'%s'", rifles.c_str());
+}
+
 int main() {
     std::ifstream file(PH_UI_ATLAS, std::ios::binary);
     atlas_bytes.assign(std::istreambuf_iterator<char>(file), {});
@@ -2297,7 +2501,7 @@ int main() {
     weapons_are_seen_in_the_hands();
     hunters_take_turns_with_their_pictures();
     choices_reach_the_match();
-    any_weapon_takes_any_finish();
+    every_weapon_offers_its_own_skins();
     every_look_has_its_own_place();
     menus_show_the_world_behind();
     maps_are_picked();
@@ -2349,6 +2553,11 @@ int main() {
     actions_have_sounds();
     signs_become_words();
     everything_says_what_it_is();
+    everything_earned_is_listed();
+    name_colours_can_be_told_apart();
+    the_inventory_can_be_searched();
+    the_inventory_can_be_sorted();
+    things_can_be_put_on();
     only_who_wants_it_is_read_to();
     menus_are_read_aloud();
     typing_a_code_is_read_aloud();

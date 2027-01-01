@@ -37,8 +37,9 @@ export class Stage {
   // or with the Hunter's sleeves if state.sleeves is set.
   // still: picture shown until the live view is ready. held: start in the player's hands.
   // sharp: worth the largest textures.
-  constructor(el, state, { still, sweep = true, held = false, sharp = false } = {}) {
-    Object.assign(this, { el, state: { wear: .02, seed: 1, ...state }, sweep, held, sharp, yaw: 0, pitch: 0, close: 0, closeTo: 0, light: 1, sunAz: SUN.azimuth, dirty: true, clock: Math.random() * 6, time: 0, rate: 1, clip: null });
+  // foot: how many points at the bottom stay free for buttons.
+  constructor(el, state, { still, sweep = true, held = false, sharp = false, foot = 64 } = {}) {
+    Object.assign(this, { el, foot, state: { wear: .02, seed: 1, ...state }, sweep, held, sharp, yaw: 0, pitch: 0, close: 0, closeTo: 0, light: 1, sunAz: SUN.azimuth, dirty: true, clock: Math.random() * 6, time: 0, rate: 1, clip: null });
     el.stage = this; const c = this.canvas = document.createElement('canvas'); c.tabIndex = 0; c.setAttribute('role', 'img'); this.ctx = c.getContext('2d');
     if (still) { const i = this.still = new Image(); i.className = 'still'; i.alt = ''; i.loading = 'lazy'; i.src = still; el.prepend(i); }
     el.prepend(c); this.label(); this.drag(); stages.add(this);
@@ -106,7 +107,7 @@ export class Stage {
     if (idle) this.clock += dt * this.rate; const sway = idle ? Math.sin(this.clock * .6) : 0, drift = idle && this.sweep && !held ? 34 * Math.sin(this.clock * .5) : 0;
     const r = Math.min(devicePixelRatio || 1, 2), w = Math.round(this.el.clientWidth * r), h = Math.round(this.el.clientHeight * r); if (!w || !h) return false;
     const pose = { sun: this.light, sky: .4 + .6 * this.light, sunAz: this.sunAz + drift };
-    if (held) { this.hand(pose, idle, dt * this.rate); this.world(dt * this.rate); } else Object.assign(pose, { yaw: (this.state.weapon ? -14 : 0) + this.yaw + sway * 6, pitch: (this.state.weapon ? 8 : 0) + this.pitch, zoom: 1 + this.close * 1.35, at: this.close, foot: (1 - this.close) * 64 / this.el.clientHeight, sleeves: this.state.sleeves });
+    if (held) { this.hand(pose, idle, dt * this.rate); this.world(dt * this.rate); } else Object.assign(pose, { yaw: (this.state.weapon ? -14 : 0) + this.yaw + sway * 6, pitch: (this.state.weapon ? 8 : 0) + this.pitch, zoom: 1 + this.close * 1.35, at: this.close, foot: (1 - this.close) * this.foot / this.el.clientHeight, sleeves: this.state.sleeves });
     if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
     studio.draw(this.look, w, h, pose); if (held) this.answer(); studio.blit(this.ctx, w, h); if (!this.posed) this.posed = true; this.el.classList.add('live');
     return idle || moving;

@@ -20,9 +20,11 @@
 #include "play/menu_scene.h"
 #include "progress/progress.h"
 #include "render/view.h"
+#include "ui/belongings.h"
 #include "ui/catalogue.h"
 #include "ui/credits.h"
 #include "ui/menu_state.h"
+#include "ui/rarity.h"
 #include "ui/settings.h"
 #include "ui/spoken.h"
 #include "ui/ui.h"
@@ -32,7 +34,7 @@ namespace ph {
 bool hides(std::string_view skill);                // Hiding is one of the skills that have levels. The others are the weapons.
 std::string skill_name(std::string_view skill);
 
-enum class Screen : uint8_t { kMain, kPlay, kLobby, kLoadout, kHunters, kSettings, kPause, kMatch, kRewards, kBarrel, kYear, kAccount, kCount };
+enum class Screen : uint8_t { kMain, kPlay, kLobby, kLoadout, kHunters, kSettings, kPause, kMatch, kRewards, kBarrel, kYear, kAccount, kInventory, kCount };
 enum class RewardsPage : uint8_t { kLevel, kWanted, kWall, kMastery, kCount };
 constexpr size_t kCodeLetters = 24;               // In an invite code for the same network, without its dashes.
 constexpr size_t kShortCodeLetters = 6;           // In one for a lobby on our servers.
@@ -79,6 +81,7 @@ public:
     void show_barrel(int popped, int keep = -1);  // On its screen: so many of the three are open, and one may be kept already.
     void show_stranger(bool met);                 // On the same screen: the barrel with a new Hunter in it, or them.
     void show_rewards(RewardsPage page);
+    void show_inventory(const Wanted& wanted, int look = -1);  // And one of what it lists, large.
     void open_friends(bool join, std::string_view code = {});
     void open_account(int page);                  // 0 for who the player is, and 1 for their matches.
     void open_account(Dialog panel) { open(panel); }
@@ -89,7 +92,7 @@ public:
     void ask_reason() { reporting_ = true; }      // There, why to report them.
     // What was typed or pasted, while the player may enter a code. Other text in it is left out.
     void enter_text(std::string_view text);
-    bool wants_text() const { return (dialog_ == Dialog::kFriends && joining_ && !in_lobby_) || dialog_ == Dialog::kHello || dialog_ == Dialog::kRename; }
+    bool wants_text() const { return enters_code() || searching() || dialog_ == Dialog::kHello || dialog_ == Dialog::kRename; }
     // True while the pointer is needed. The match gets the mouse and keys otherwise.
     bool wants_pointer() const;
     bool in_match() const { return in_match_; }   // Or else in the menus, with the place of play/menu_scene.h behind them.
@@ -205,6 +208,7 @@ private:
         Cutout look;
         std::string name;
         bool on;                                  // The player has it.
+        NameColour paint = NameColour::kPlain;    // Of its name.
     };
     std::vector<Rect> scrolled_rows(Scrolled& at, WidgetId bar, const std::vector<WidgetId>& ids, int on, Rect window, int across, float2 size, float gap);
     int loadout_tiles(const std::vector<Tile>& all, Rect window, int across, float2 size, float gap, Rect picture, float text, const std::function<void(int, Rect, bool)>& fill = {});
@@ -212,10 +216,10 @@ private:
     // --- prop_bench.cpp ---
     void prop_bench();
     void gift_picture(const PropGift& gift, Rect r);  // As small as on a tile.
-    void try_out();                               // Shows on the barrel what the player has chosen.
+    void try_out(const PropGift& gift);           // Shows on the barrel what it does.
     void trial(float2 middle, float size);
     std::string words_about_gift(const PropGift& gift) const;
-    void loadout_name(std::string_view name, std::string_view skin);
+    void loadout_name(std::string_view name, std::string_view rest, NameColour paint);
     void weapon_bench();
     void glove_bench();
     void weapon_up_close();
@@ -243,7 +247,7 @@ private:
     void xp_bar(Rect r, float part, float line, Colour behind);
     void rarity_glow(Rarity r, float2 at, float strength);
     void glow(Colour light, float2 at, float2 size);  // Behind something that shines.
-    void rarity_marks(Rarity r, float x, float y, Align align);
+    void rarity_marks(Rarity r, float x, float y, Align align, bool scene = false);
     void tick(float2 at);                         // Yellow, at the corner of something that is chosen or done.
     void hunter_face(int hunter, Rect r, float radius);  // -1 for one that nobody knows yet.
     int hunter_at(int level) const;               // The Hunter who came with it, a place in `hunter_kinds`. -1 while nobody knows, or if none does.
@@ -277,11 +281,32 @@ private:
     void pop_barrel(int which);
     void keep_prize(int which);
     void kept_prize(const Item& item);
+    void put_on(int weapon, int look, float wear);  // A skin, and the weapon with it. Below 0 they are gloves.
     void wear(const Item& item);
     void flying_pieces(float2 from, float age, int which);
     std::string words_about(const Item& item) const;
     std::string words_for_pay() const;            // In read_aloud.cpp, like the next one.
     std::string words_for_rewards() const;
+
+    // --- inventory.cpp ---
+    bool enters_code() const { return dialog_ == Dialog::kFriends && joining_ && !in_lobby_; }
+    bool searching() const { return things_.typing && screen_ == Screen::kInventory && dialog_ == Dialog::kNone; }
+    void open_inventory();
+    void sort_things();
+    bool has_on(const Belonging& b) const;
+    bool types_in_search(const InputEvent& e);
+    void type_search(std::string_view text);
+    void stop_typing(bool to_tiles);
+    void search_field();
+    void inventory();
+    void inventory_filters();
+    void empty_inventory();
+    void thing_tile(const Belonging& b, Rect r, bool on);
+    void look_at_thing(int thing);                // A place in things_.all.
+    void thing_up_close(const Belonging& b);
+    std::string words_about_thing(const Belonging& b) const;
+    std::string words_for_inventory() const;
+    void painted_words(std::string_view name, std::string_view rest, float x, float y, float room, const TextStyle& style, NameColour paint, Align align = Align::kLeft);
 
     // --- level_up.cpp ---
     static constexpr float kPayCounting = 1.3f;   // Seconds that the XP take to run into the bar, for each level that they reach.
@@ -396,6 +421,7 @@ private:
     void breath_line(const Rect& panel, const HudBreath& breath);
     void key_strip(float y, const std::vector<Hint>& keys);
     void mode_mark(const Rect& r, bool full_auto);
+    void weapon_name(const HudWeapon& held, float y);
     void prompt(Action action, const char* words);
     void clock(const HudState& hud);
     void feed(const HudState& hud);
@@ -518,6 +544,19 @@ private:
         float age = 100;                          // Seconds since it began.
         int times = 0;
     } trial_;
+    struct Things {                               // The inventory.
+        std::vector<Belonging> all;
+        std::vector<int> shown;                   // Places in it.
+        Wanted wanted, made_for;                  // What the player asks for, and what `shown` was made for.
+        bool made = false, typing = false;
+        int look = -1;                            // The one that is large.
+        std::array<int, 4> has = {-1, -1, -1, -1};  // How much they had when `all` was made.
+    } things_;
+    struct Named {                                // The weapon in the hands of a Hunter, whose name shows for a moment.
+        int weapon = -1;
+        std::string finish;
+        double since = -100;
+    } named_;
     struct Hop {
         uint32_t shows = 0;
         float age = 1;                            // Seconds since it began to show that.
