@@ -17,7 +17,7 @@ FABRICS = {
     "nylon": dict(mm=32, steep=0.18, light=0.05, scan=scan("stretch_poplin", 20)),
     "cordura": dict(mm=30, steep=0.36, light=0.13),
     "webbing": dict(mm=26, steep=0.36, light=0.11),
-    "silk": dict(mm=30, steep=0.11, light=0.045, scan=scan("crepe_satin", 20)),
+    "silk": dict(mm=30, steep=0.17, light=0.07, scan=scan("crepe_satin", 20)),
     "wool": dict(mm=46, steep=0.26, light=0.14, scan=scan("caban", 30, far=2.0)),
     "tweed": dict(mm=52, steep=0.36, light=0.20, scan=scan("poly_wool_herringbone", 32)),
     "herringbone": dict(mm=40, steep=0.34, light=0.19),
@@ -28,4 +28,5 @@ FABRICS = {
     "worn leather": dict(mm=70, steep=0.34, light=0.12, scan=scan("leather_red_02", 50, far=5.0)),
     "suede": dict(mm=40, steep=0.26, light=0.13, scan=scan("scuba_suede", 30, far=1.2)),
     "felt": dict(mm=40, steep=0.16, light=0.10, scan=scan("polar_fleece", 50, far=2.0)),
+    "sailcloth": dict(mm=46, steep=0.44, light=0.19, scan=scan("bi_stretch", 17)),
 }
