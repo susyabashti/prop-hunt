@@ -277,9 +277,9 @@ def mask(H, weights, pal, folds=0.0, top=None):
         d = t.P - o.astype(np.float32)
         az, el = np.arctan2(d[:, 0], -d[:, 1]), np.arctan2(d[:, 2], np.hypot(d[:, 0], d[:, 1]))
         U = az * 0.108
-        slub, big = st.n_(t.P * np.float32([1, 1, 0.15]), 900, 511, 2), st.n_(t.P, 20, 512, 3)
+        slub, big = st.n_(t.P, 900, 511, 2), st.n_(t.P, 20, 512, 3)
         rib = np.sin(U * 2 * np.pi / 0.0021)
-        C = st.shade(st.base(t, pal["mask"]), 1 + 0.10 * slub + 0.06 * rib + 0.10 * big)
+        C = st.shade(st.base(t, pal["mask"]), 1 + 0.05 * slub + 0.06 * rib + 0.08 * big)
         k = Ink(t, pal)
         k.C, k.h, k.r = C, 0.00006 * slub + 0.00008 * rib, np.full(len(U), 0.93, np.float32)
         side = np.abs(np.abs(U) - 0.60 * 0.108 - 0.10 * np.maximum(-el - 0.5, 0) * 0.108)
@@ -340,10 +340,10 @@ def glasses(H, lay, pal):
     m = mt.Front(at, (0, -1, 0), bend)
 
     def p_lens(t):
-        k = Ink(t, pal, "polymer", "#0a0b0d", rough=0.13)
+        k = Ink(t, pal, "polymer", "#0a0b0d", rough=0.08)
         k.h = k.h * 0
         k.C = st.shade(st.base(t, "#0b0c0f"), 1 + 0.25 * step(-0.02, 0.02, t.v))
-        k.r = (0.13 + 0.05 * np.clip(st.n_(t.P, 40, 521, 3), 0, 1)).astype(np.float32)
+        k.r = (0.08 + 0.05 * np.clip(st.n_(t.P, 40, 521, 3), 0, 1)).astype(np.float32)
         return k.done()
     frame = lambda t: Ink(t, pal, "polymer", "#1c1d1f", rough=0.42).done()
     out = [mt.pad("lens", m, ring, [(0, -0.0012), (0, 0.0004), (0.0014, 0.0016)], p_lens, grid=0.016, bone="head")]
@@ -388,7 +388,7 @@ def headset(H, S, pal, side=1):
             k.cut(np.where(np.abs(t.u) < 0.010, t.v - z, 9), 0.0010, 0.0008, 0.5)
         return k.worn(np.abs(t.h - 0.020), 0.12, 0.004).done()
     hard = lambda *q, **how: mt.pad(*q, bone="head", **how)
-    cup = hard("ear cup", m, o[::1], [(0.0030, -0.032), (0.0000, -0.024), (0.0015, -0.0055), (0.0, -0.0040), (0.0, 0.0085), (0.0045, 0.0165), (0.0130, 0.0210)], p_cup, grid=0.022, scale=1.1)
+    cup = hard("ear cup", m, o[::1], [(0.0030, -0.032), (0.0000, -0.024), (0.0015, -0.0055), (0.0, -0.0040), (0.0, 0.0085), (0.0045, 0.0165), (0.0130, 0.0210)], p_cup, grid=0.022, scale=1.1, walls=4)
     dark = lambda t: Ink(t, pal, "polymer", "#2a2b2d").cut(t.v - 0.046, 0.0008, 0.0006).worn(t.e, 0.3, 0.002).done()
     fork = hard("cup arm", m, mt.round_off([(-0.0125, 0.032), (0.0125, 0.032), (0.0085, 0.062), (-0.0085, 0.062)], 0.003, 2), [(0, -0.010), (0, 0.0085), (0.002, 0.0110)], dark)
     out = [cup, fork, mt.mirrored(cup), mt.mirrored(fork)]
@@ -428,7 +428,9 @@ def straps(H, S, lay, pal):
         if mid:
             p = np.concatenate([p, (p * (-1, 1))[:-1][::-1]])
         r = np.radians(p)
+        low = 0.0042 * step(-50, -62, p[:, 1])  # over the folds of the mask under the chin
         X = lay(r, lift)
+        X = X + (X - S.mid) / np.linalg.norm(X - S.mid, axis=1, keepdims=True) * low[:, None]
         e = 0.02
         N = np.cross(lay(r + (e, 0), lift) - lay(r - (e, 0), lift), lay(r + (0, e), lift) - lay(r - (0, e), lift))
         N *= np.sign((N * (X - S.mid)).sum(1, keepdims=True))

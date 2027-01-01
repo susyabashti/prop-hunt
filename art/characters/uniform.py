@@ -220,6 +220,32 @@ def sole(q, s, lugs=24, high=0.038, floor=-0.020):
     return V, np.concatenate([f, f2]), np.r_[np.zeros(len(f), int), np.ones(len(f2), int)]
 
 
+def lace_spots(tree, s, foot, high, rows, low=0.030, wide=0.0178):
+    """Where the laces turn on both sides of the tongue: places and the ways out of the leather. The same look at the instep as gear.laces."""
+    P, N = [], []
+    for z in np.linspace(low, high, rows + 1):
+        for k in (-1, 1):
+            h, n, *_ = tree.ray_cast(mounts.Vector((s * (foot[0] + 0.004) + k * wide, -0.6, z + 0.40)), mounts.Vector((0, 0.78, -0.625)))
+            if h is not None:
+                P.append(h), N.append(n)
+    return np.array(P), np.array(N)
+
+
+def lace_hook(name, at, out, side, pal, W):
+    """A speed hook: a flat neck riveted to the boot and a round head bent over the lace."""
+    m = mounts.Flat(at + out * 0.0002, out)
+    way = np.sign((m(np.array([1.0]), np.array([0.0]), np.array([0.0])) - m(np.array([0.0]), np.array([0.0]), np.array([0.0])))[0, 0]) * side  # u to the outside of the boot
+
+    def paint(t):
+        k = Ink(t, pal, "polymer", pal["eyelet"], rough=0.36)
+        k.m = np.full(len(t.P), 0.75, np.float32)
+        return k.worn(t.e, 0.35, 0.0010).done()
+    q = np.arange(8) / 8 * 2 * np.pi
+    head = np.stack([np.cos(q), np.sin(q)], 1) * 0.0048 + (way * 0.0052, 0)
+    neck = mounts.box(0.0110, 0.0042, 0.0006, 1, (way * 0.0005, 0))
+    return [mounts.pad(name, m, head, [(0.0004, 0.0024), (0.0, 0.0032), (0.0, 0.0040), (0.0014, 0.0050)], paint, W=W, scale=1.2), mounts.pad(name + " neck", m, neck, [(0, 0.0), (0, 0.0024)], paint, W=W, scale=1.0)]
+
+
 def boot_pieces(q, B, bx, bW, pal, paint, lace, rows=5, high=0.150, bow=0.0, count=760, lugs=24):
     """Both boots: suede and canvas above, a lugged sole, laces."""
     out, foot, shin = [], B["foot_l"][1], B["calf_l"][1]
@@ -232,7 +258,16 @@ def boot_pieces(q, B, bx, bW, pal, paint, lace, rows=5, high=0.150, bow=0.0, cou
         mid = np.interp(m[:, 2], [foot[2], shin[2]], [foot[0], shin[0]])
         lab = a.tidy((np.abs(m[:, 0]) > np.where(m[:, 2] < 0.10, foot[0] + 0.004, mid)).astype(int), T, 3, 20)
         w = soft(y)
-        out.append(a.Piece(f"boot {s}", y, T, a.hi(x, F), lab, paint, 1.0, W=w))
+        tree = c.bvh(x, F)
+        at, out_ = lace_spots(tree, s, foot, high, rows, 0.030 if bow else 0.022)
+        hooked = at[:, 2] > 0.100
+
+        def p_boot(t, at=at, hooked=hooked):
+            t.spots = at, hooked
+            return paint(t)
+        out.append(a.Piece(f"boot {s}", y, T, a.hi(x, F), lab, p_boot, 1.0, W=w))
+        for i in np.nonzero(hooked)[0]:
+            out.extend(lace_hook(f"hook {s} {i}", at[i], out_[i], np.sign(at[i, 0] - s * (foot[0] + 0.004)), pal, sew.nearest(y, at[i][None], w)[0][0]))
         v, f, lab = sole(q, s, lugs)
 
         def p_sole(t):
@@ -245,7 +280,6 @@ def boot_pieces(q, B, bx, bW, pal, paint, lace, rows=5, high=0.150, bow=0.0, cou
             k.up(np.where(side, 0, 0.0030 * step(0.0, 0.0014, chev))).dim(np.where(side, 0, 0.35 * step(0.0012, -0.0010, chev)))
             return k.dust(np.where(side, 0.25 * step(0.016, 0.0, z), 0.4)).worn(np.where(side, np.abs(z - 0.0365), 9), 0.2, 0.003).done()
         out.append(a.Piece(f"sole {s}", v, f, a.hi(v, f), lab, p_sole, 0.95, W=soft(v)))
-        tree = c.bvh(x, F)
         v, f = gear.laces(tree, s, foot, 0.030, high, rows, 0.0017, bow) if bow else field.lacing(tree, s, foot, rows, high)
         out.append(a.Piece(f"laces {s}", v, f, a.hi(v, f), np.zeros(len(a.tris(f)), int), lace, 0.7, W=sew.nearest(y, v, w)[0]))
     return out
@@ -283,16 +317,17 @@ def desert_boot(t, B, pal, high, cap=False, quilt=False):
     if cap:
         lines.append(np.where(z > 0.03, y - toe - 0.9 * ax ** 2 * 7, 9))
     for d in lines:
-        k.cut(d, 0.0013, 0.0007, 0.40)
-        for at in (0.0026, 0.0060):
-            k.sew(np.where(d < 0, -d, 9), x * 0.7 + y + z, at, 0.0034, 0.0008, 0.45)
+        k.seam(-d, x * 0.7 + y + z, (0.0026, 0.0060), deep=0.0009, roll=0.0005, pucker=0.0, much=0.42, gap=0.0036)
     k.cut(tongue, 0.0016, 0.0010, 0.55)
-    for i, q in enumerate(np.linspace(0.070, high - 0.016, 7)):  # eyelets
-        e = np.hypot(np.abs(ax) - 0.0185, (z - q) * np.where(z < 0.11, 1.25, 1)) + 9 * ~(front & up)
-        ring = step(0.0044, 0.0038, e)
-        k.tint(pal["eyelet"], 0.9 * ring).up(0.0008 * ring).hole(e - 0.0018, 0.0012, 0.8)
-        k.m = np.maximum(k.m, 0.6 * ring * (e > 0.0018)).astype(np.float32)
-        k.r = (k.r * (1 - ring) + 0.45 * ring).astype(np.float32)
+    spots, hooks = getattr(t, "spots", (np.zeros((0, 3)), np.zeros(0, bool)))
+    for q, hook in zip(spots, hooks):  # brass eyelets painted to match; the hooks above them are shapes, with a rivet below
+        e = np.linalg.norm(t.P - q.astype(np.float32), axis=1)
+        ring = step(0.0050, 0.0044, e)
+        k.dim(0.35 * step(0.0066, 0.0048, e) * (1 - ring)).tint(pal["eyelet"], 0.95 * ring).up(0.0010 * ring * step(0.0050, 0.0036, e))
+        if not hook:
+            k.hole(e - 0.0021, 0.0016, 0.85)
+        k.m = np.maximum(k.m, 0.75 * ring * (e > 0.0021)).astype(np.float32)
+        k.r = (k.r * (1 - ring) + 0.38 * ring).astype(np.float32)
     crease = np.exp(-((y - foot[1] + 0.070) / 0.020) ** 2) * step(0.03, 0.055, z)
     w = np.abs(st.n_(t.P * np.float32([0.5, 1.7, 1.0]), 80, 681, 2))
     c_ = np.exp(-(w / 0.10) ** 2) * crease

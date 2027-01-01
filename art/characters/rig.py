@@ -297,7 +297,7 @@ def pack(path, cut=0.35):
     for m in g["materials"]:
         if m["name"].endswith("-hair"):
             m["alphaMode"], m["alphaCutoff"] = "MASK", cut
-        elif not m["name"].endswith("-body"):
+        elif not m["name"].endswith(("-body", "-legs")):
             m.pop("doubleSided", None)
         m.pop("extensions", None) if m["name"].endswith("-hair") else None
     views = [bytes(blob[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]]) for v in g["bufferViews"]]

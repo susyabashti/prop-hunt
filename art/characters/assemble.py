@@ -81,7 +81,7 @@ def lay_flat(me, X, F, L):
         x /= np.linalg.norm(x)
         uv[m] = X[F[m]] @ np.stack([x, np.cross(z, x)], 1) * np.sqrt(flat.sum() / size.sum())
     if lost:
-        print(f"{me.name}: {len(lost)} panels laid flat by hand")
+        print(f"{me.name}: {len(lost)} panels laid flat by hand", [tuple(np.round(X[F[L == i]].mean((0, 1)), 3)) for i in lost])
         me.uv_layers[0].uv.foreach_set("vector", uv.astype(np.float32).ravel())
 
 

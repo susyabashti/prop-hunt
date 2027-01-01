@@ -129,7 +129,7 @@ class Rig:
     def bound(self, k, t, w=0.0095):
         """Edges bound with tape, and sides of cloth."""
         rim = step(0.0100, 0.0125, t.h) * step(w, w - 0.0006, t.e)
-        k.over(rim, "web", across=t.u + t.v).up(0.0008 * rim).cut(np.where(t.h > 0.011, np.abs(t.e - w), 9), 0.0010, 0.0006, 0.4)
+        k.over(rim, "web", across=t.u + t.v).up(0.0008 * rim).cut(np.where(t.h > 0.011, np.abs(t.e - w), 9), 0.0010, 0.0006, 0.4).sew(np.where(t.h > 0.011, w - t.e, 9), st.run(t.P), 0.0021, 0.0036)
         return k.worn(np.abs(t.h - 0.0140), 0.25, 0.0025).done()
 
     def shoulders(self, wide=0.058, thick=0.0115):
@@ -265,9 +265,11 @@ class Rig:
             x, y = t.u - x0, t.v - z0
             u, v = x * np.cos(q) - y * np.sin(q), x * np.sin(q) + y * np.cos(q)
             top = t.h > 0.038
-            for z in (0.024, 0.036):
-                k.cut(np.where(top, v - z, 9), 0.0010, 0.0007, 0.35)
-            k.cut(np.where(top, np.abs(u) - 0.0185, 9), 0.0010, 0.0008, 0.35).cut(np.where(top, np.abs(u + 0.004) + 9 * (v > 0.040), 9), 0.0009, 0.0006, 0.3)
+            d = np.where(top, slab(u, v, 0.0400, 0.110, 0.004, (0, -0.0220)), 9)  # the pressed field in its side, and the ribs for the fingers below
+            k.up(-0.0009 * step(0.0006, -0.0008, d)).cut(d, 0.0009, 0.0002, 0.25)
+            rib = np.abs(np.mod((v + 0.004) / 0.0075, 1) - 0.5) * 0.0075
+            k.up(0.0008 * step(0.0020, 0.0012, rib) * step(-0.002, -0.003, d) * (v < 0.002)).dim(0.18 * step(0.0026, 0.0019, rib) * step(0.0013, 0.0019, rib) * (d < -0.002) * (v < 0.002))
+            k.cut(np.where(top, v - 0.0395, 9), 0.0009, 0.0006, 0.35)
             return k.worn(np.minimum(t.e, np.abs(t.h - 0.042)), 0.30, 0.0022).done()
 
         def p_end(t, x0):
@@ -434,11 +436,11 @@ class Rig:
             u, v, h = t.u, t.v, t.h
             out = h > D * 0.90
             for q in (0.034, 0.072):  # the two compartments close with zips all the way round
-                k.zip(np.where((h > 0.012) & (v > -0.19), np.abs(h - q), 9), st.run(t.P), 0.0060)
+                k.zip(np.where((h > 0.012) & (v > -0.19), h - q, 9), st.run(t.P), 0.0060)
             k.cut(np.abs(h - D * 0.86), 0.0022, 0.0012, 0.35).up(0.0016 * np.exp(-((h - D * 0.86 - 0.004) / 0.0022) ** 2))
             z = 0.090 - 0.55 * np.clip(np.abs(u) - 0.045, 0, 1) * 0.30
             on = out & (np.abs(u) < 0.088)
-            d = np.where(on, np.abs(v - z), 9)
+            d = np.where(on, v - z, 9)
             k.zip(d, u, 0.0062).cut(np.where(on, v - z - 0.0120, 9), 0.0012, 0.0008, 0.35).sew(np.where(on, np.abs(v - z - 0.0120), 9), u, 0.0026)
             k.up(0.0014 * st.n_(t.P, 22, 551, 3) * out)
             return k.worn(np.abs(h - D), 0.22, 0.006).done()
@@ -451,23 +453,18 @@ class Rig:
             k = Ink(t, pal)
             out = t.h > E + 0.024
             k.rows(np.where(out, t.u, 9), t.v, (-0.085, -0.130, -0.175), -0.096, 0.096)
-            k.zip(np.where((t.h < E + 0.028) & (t.v > -0.16), np.abs(t.h - E - 0.018), 9), st.run(t.P), 0.0058)
+            k.zip(np.where((t.h < E + 0.028) & (t.v > -0.16), t.h - E - 0.018, 9), st.run(t.P), 0.0058)
             k.cut(np.where(out, t.e - 0.0100, 9), 0.0016, 0.0010, 0.35).up(0.0014 * np.exp(-((t.e - 0.006) / 0.0026) ** 2) * out)
             k.up(0.0012 * st.n_(t.P, 24, 561, 3) * out * (t.v > -0.06))
             return k.worn(np.abs(t.h - E - 0.030), 0.24, 0.005).done()
         self.pad("pack pocket", m, pocket, [(0.0, E - 0.020), (0.0, E + 0.0240), (0.0060, E + 0.0310), (0.0160, E + 0.0340)], p_pocket, walls=1, grid=0.060, rise=puff(0.007, 0.11, 0.12, -0.11), scale=1.0)
         W = self.by_height
         # pulls on the zips: two cords above, an orange tag below
-        steel = lambda t: Ink(t, pal, "polymer", "#55544f", rough=0.45).done()
         for i, u in enumerate((-0.030, -0.012)):
-            p = m(np.array(u), np.array(0.088), np.array(D + 0.0165))
-            f = mt.Flat(p, (0, 1, -0.05))
-            self.add(mt.pad(f"slider {i}", f, mt.box(0.0085, 0.012, 0.003, 2), [(0, -0.006), (0, 0.0030), (0.0015, 0.0048)], steel, W=W))
-            self.add(mt.pad(f"cord {i}", f, mt.box(0.0042, 0.034, 0.0015, 2, (0.001 * (i * 2 - 1), -0.022)), [(0, -0.004), (0, 0.0016), (0.001, 0.0028)], lambda t: Ink(t, pal, "web", across=t.v * 0.8).done(), W=W, scale=0.8))
-            self.add(mt.pad(f"cord end {i}", f, mt.box(0.0080, 0.0165, 0.002, 2, (0.002 * (i * 2 - 1), -0.044)), [(0, -0.005), (0, 0.0030), (0.0014, 0.0046)], lambda t: Ink(t, pal, "polymer", pal["hard"]).cut(np.abs(t.v + 0.044) - 0.004, 0.0008, 0.0006).done(), W=W))
+            self.puller(f"pull {i}", mt.Flat(m(np.array(u), np.array(0.088), np.array(D + 0.0165)), (0, 1, -0.05)), W, lean=0.05 * (i * 2 - 1), cord=True)
         p = m(np.array(0.066), np.array(-0.028), np.array(E + 0.0345))
         f = mt.Flat(p, (0, 1, 0.02))
-        self.add(mt.pad("tag slider", f, mt.box(0.0090, 0.016, 0.003, 2), [(0, -0.008), (0, 0.0034), (0.0015, 0.0052)], steel, W=W))
+        self.puller("tag pull", f, W, tab=False)
         self.add(mt.pad("orange tag", f, mt.box(0.0135, 0.052, 0.002, 2, (0.0, -0.034)), [(0, -0.006), (0, 0.0022), (0.0008, 0.0034)],
                         lambda t: Ink(t, pal, "web", pal["tag"], across=t.v).sew(t.e, t.v, 0.0022, much=0.3).cut(np.where(np.abs(t.u) < 0.005, np.abs(t.v + 0.054), 9), 0.001, 0.0006, 0.3).done(), W=W, scale=1.1))
         # the grab handle
@@ -498,20 +495,87 @@ class Rig:
         def paint(t):
             k = Ink(t, pal)
             out = t.h > D * 0.92
-            k.zip(np.where(t.v > -0.15, np.abs(t.h - 0.032), 9), st.run(t.P), 0.0058)
+            k.zip(np.where(t.v > -0.15, t.h - 0.032, 9), st.run(t.P), 0.0058)
             on = out & (np.abs(t.u) < 0.088)
-            k.zip(np.where(on, np.abs(t.v - 0.104), 9), t.u, 0.0070).cut(np.where(on, t.v - 0.1165, 9), 0.0012, 0.0008, 0.35).sew(np.where(on, np.abs(t.v - 0.1165), 9), t.u, 0.0026)
+            k.zip(np.where(on, t.v - 0.104, 9), t.u, 0.0070).cut(np.where(on, t.v - 0.1165, 9), 0.0012, 0.0008, 0.35).sew(np.where(on, np.abs(t.v - 0.1165), 9), t.u, 0.0026)
             k.patch(np.where(out, slab(t.u, t.v, 0.150, 0.030, 0.003, (0, 0.070)), 9), 0.0014, "velcro", along=t.u + t.v)
             k.rows(np.where(out, t.u, 9), t.v, (0.034, -0.004, -0.042, -0.080, -0.118), -0.100, 0.100)
             k.cut(np.where(out, t.e - 0.0120, 9), 0.0014, 0.0008, 0.35).sew(np.where(out, t.e, 9), st.run(t.P), 0.0142).up(0.0014 * np.exp(-((t.e - 0.008) / 0.0024) ** 2) * out)
             return k.worn(np.abs(t.h - D), 0.24, 0.005).done()
         puff = lambda u, v: 0.005 * np.clip(1 - (u / 0.12) ** 2, 0, 1) * np.clip(1 - ((v + 0.015) / 0.16) ** 2, 0, 1)
         self.pad("back panel", m, ring, [(0.004, 0.010), (0.0, 0.016), (-0.002, 0.034), (0.002, D - 0.004), (0.009, D + 0.002), (0.018, D + 0.004)], paint, walls=3, grid=0.050, rise=puff, fine=0.006, scale=1.0)
-        dark = lambda t: Ink(t, pal, "polymer", "#3a3936", rough=0.45).done()
         for i, u in enumerate((-0.016, 0.006)):
-            f = mt.Flat(m(np.array(u), np.array(0.102), np.array(D + 0.0105)), (0, 1, -0.03))
-            self.add(mt.pad(f"slider {i}", f, mt.box(0.0090, 0.012, 0.003, 2), [(0, -0.006), (0, 0.0030), (0.0015, 0.0048)], dark, W=self.by_height))
-            self.add(mt.pad(f"cord {i}", f, mt.box(0.0062, 0.030, 0.002, 2, (0.002 * (i * 2 - 1), -0.020)), [(0, -0.004), (0, 0.0018), (0.001, 0.0032)], lambda t: Ink(t, pal, "web", across=t.v * 0.8).done(), W=self.by_height, scale=0.9))
+            self.puller(f"pull {i}", mt.Flat(m(np.array(u), np.array(0.102), np.array(D + 0.0105)), (0, 1, -0.03)), self.by_height, lean=0.06 * (i * 2 - 1), cord=True)
+
+    def puller(self, name, f, W, lean=0.0, cord=False, tab=True, size=1.0, col="#4b4a46"):
+        """The slider of a zip, as a real one is made: a plate with a waist, a bridge over it, and a tab with a hole that hangs from the bridge; with a loop of cord on it where gloves must find it."""
+        pal, q = self.pal, size
+        metal = lambda t: self._metal(t, col)
+        plate = mt.round_off(np.array([(-0.0030, -0.0062), (0.0030, -0.0062), (0.0036, -0.0010), (0.0052, 0.0046), (0.0036, 0.0066), (-0.0036, 0.0066), (-0.0052, 0.0046), (-0.0036, -0.0010)]) * q, 0.0012 * q, 2)
+        self.add(mt.pad(name + " plate", f, plate, [(0, -0.004), (0, 0.0016 * q), (0.0009 * q, 0.0024 * q)], metal, W=W, scale=1.5))
+        self.add(mt.pad(name + " bridge", f, mt.box(0.0026 * q, 0.0094 * q, 0.0010 * q, 2, (0, 0.0002)), [(0, 0.0010 * q), (0, 0.0040 * q), (0.0008 * q, 0.0052 * q)], metal, W=W, scale=1.5))
+        if not tab:
+            return
+        turn = np.array([[np.cos(lean), np.sin(lean)], [-np.sin(lean), np.cos(lean)]])
+        L = 0.0200 * q
+        ring = mt.round_off(np.array([(-0.0022, 0.0015), (0.0022, 0.0015), (0.0024, -0.008), (0.0033, -0.012), (0.0033, -0.0205), (-0.0033, -0.0205), (-0.0033, -0.012), (-0.0024, -0.008)]) * q, 0.0012 * q, 2) @ turn
+
+        def p_tab(t):
+            c_, s_ = np.cos(lean), np.sin(lean)
+            u, v = t.u * c_ + t.v * s_, -t.u * s_ + t.v * c_
+            k = self._metal(t, col, raw=True)
+            k.hole(slab(u, v, 0.0030 * q, 0.0052 * q, 0.0014 * q, (0, -0.0165 * q)), 0.0008, 0.85)
+            return k.cut(slab(u, v, 0.0022 * q, 0.0065 * q, 0.0008 * q, (0, -0.0060 * q)), 0.0006, 0.0004, 0.35).done()
+        self.add(mt.pad(name + " tab", f, ring, [(0, 0.0028 * q), (0, 0.0044 * q), (0.0006 * q, 0.0050 * q)], p_tab, W=W, scale=1.7))
+        if cord:
+            at = np.array([0, -L * 0.86]) @ turn
+            for s_ in (-1, 1):
+                self.add(mt.pad(f"{name} cord {s_}", f, mt.box(0.0024, 0.0200, 0.0011, 2, (at[0] + s_ * 0.0015, at[1] - 0.0085)), [(0, 0.0012), (0, 0.0036), (0.0008, 0.0046)], lambda t: Ink(t, pal, "web", across=(t.v + 0.6 * np.abs(t.u)) * 1.3).done(), W=W, scale=1.1))
+            self.add(mt.pad(f"{name} grip", f, mt.box(0.0082, 0.0175, 0.0022, 2, (at[0], at[1] - 0.0245)), [(0, -0.001), (0, 0.0044), (0.0014, 0.0060)],
+                            lambda t: Ink(t, pal, "polymer", pal["hard"]).cut(np.abs(np.mod((t.v - at[1]) / 0.0042, 1) - 0.5) * 0.0042 + 9 * (np.abs(t.u - at[0]) > 0.0030), 0.0007, 0.0006, 0.35).worn(t.e, 0.3, 0.0015).done(), W=W, scale=1.2))
+
+    def _metal(self, t, col, raw=False):
+        """Painted zinc, rubbed to bare metal at its edges."""
+        k = Ink(t, self.pal, "polymer", col, rough=0.40)
+        k.m = np.full(len(t.P), 0.75, np.float32)
+        k.tint("#a39f95", 0.55 * step(0.0009, 0.0, t.e))
+        return k if raw else k.done()
+
+    def front_zip(self, x, F, W, top, low, col, side_kind="twill"):
+        """The zip at the throat as a piece of its own, so that its teeth are sharp: a strip laid on the shirt from the top of the collar down, and its puller. top, low = heights."""
+        pal = self.pal
+        tree = c.bvh(x, F)
+        z = np.linspace(top, low, 17)
+        P, N = [], []
+        for h in z:
+            q = tree.ray_cast(Vector((0, -0.6, h)), Vector((0, 1, 0)), 1.0)
+            if q[0] is not None:
+                P.append(q[0]), N.append(q[1])
+        P, N = np.array(P), np.array(N)
+        N[:, 0] = 0
+        N *= -np.sign(N[:, 1:2])
+        for _ in range(3):
+            P[1:-1], N[1:-1] = (P[:-2] + 2 * P[1:-1] + P[2:]) / 4, (N[:-2] + 2 * N[1:-1] + N[2:]) / 4
+        N /= np.linalg.norm(N, axis=1, keepdims=True)
+        w = lambda v: sew.nearest(x, v, W)[0]
+
+        def paint(t):
+            k = Ink(t, pal, side_kind)
+            return k.zip(t.a * 0.0085, t.s, 0.0050, col, pitch=0.0021, half=0.0021).done()
+        self.add(mt.strip("front zip", P + N * 0.0006, N, 0.0170, 0.0016, paint, W=w, scale=2.3, parts=1))
+        i = 1
+        T = P[i] - P[i + 1]
+        self.puller("front pull", mt.Flat(P[i] + N[i] * 0.0030, N[i], T / np.linalg.norm(T)), lambda v, p=P[i]: np.repeat(w(p[None]), len(np.atleast_2d(v)), 0), lean=0.10)
+
+    def loops(self, at, paint, wide=0.0135, thick=0.0125, tall=0.037):
+        """Belt loops of the trousers, over the belt. at = where round the waist."""
+        line = mt.Waist(self.waist.line)
+        v = np.array([tall, tall - 0.004, tall - 0.008, 0.012, -0.012, 0.008 - tall, 0.004 - tall, -tall])
+        h = np.array([0.0030, 0.0065, thick, thick + 0.0012, thick + 0.0012, thick, 0.0065, 0.0030])
+        for i, u in enumerate(at):
+            P = line(np.full(8, u), v, h)
+            o = line(np.array([u]), np.array([0.0]), np.array([1.0]))[0] - line(np.array([u]), np.array([0.0]), np.array([0.0]))[0]
+            self.add(mt.strip(f"belt loop {i}", P, np.tile(o, (8, 1)), wide, 0.0022, paint, W=self.pelvis, scale=1.3))
 
     def talk(self):
         """A box with a large button high on his left, and its cable: over the shoulder to the headset, and down to the radio at his side."""
