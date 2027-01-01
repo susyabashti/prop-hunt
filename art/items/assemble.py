@@ -26,11 +26,25 @@ def item_list(game: Path) -> list[dict]:
     return json.loads(out)
 
 
+def as_planned(items: list[dict]) -> list[dict]:
+    """The five rarities and the barrels of planned.json, which the game does not have yet. Goes once its tables say the same."""
+    plan, out = json.loads((HERE / "planned.json").read_text()), []
+    for item in items:
+        new = plan.get(item["id"]) if item["type"] in ("skin", "gloves") else None
+        if item["type"] == "skin" and item["weapon"] != new.get("weapon", item["weapon"]):
+            continue
+        if new:
+            item |= {"rarity": new["rarity"], "barrel": new["barrel"], "how": f"{new['barrel']} barrels, and leveling up"}
+        item["rarity"] = {"Fine": "Uncommon", "Earned": ""}.get(item.get("rarity"), item.get("rarity", ""))
+        out.append(item)
+    return out
+
+
 def main() -> None:
     game, built = Path(sys.argv[1]).resolve(), WEAPONS / "build/page"
     for folder in ("lib", "assets", "pictures"):
         (TO / folder).mkdir(parents=True, exist_ok=True)
-    items = item_list(game)
+    items = as_planned(item_list(game))
     (TO / "items.json").write_text("[\n" + ",\n".join(json.dumps(i, ensure_ascii=False) for i in items) + "\n]\n")
     for f in (HERE / "page").iterdir():
         shutil.copy(f, TO)

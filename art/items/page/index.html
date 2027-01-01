@@ -1,19 +1,21 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Items</title>
-<meta name="claude:search" content="Catalogue of everything a player can own in the prop hunt game A Fistful of Props: every weapon with its own skins, gloves, Hunters, rewards for Props and badges, each with its picture, rarity and how to get it. Search by name, filter by type, weapon and rarity, sort, turn skins in 3D at any wear, compare all weapons in one table, and approve new skins. Cream and brown, like the game. Also called the item list, skin list, skins database or inventory of skins.">
+<meta name="claude:search" content="Catalogue of everything a player can own in the prop hunt game A Fistful of Props: every weapon with its own skins, gloves, Hunters, rewards for Props and badges, each with its picture, rarity and how to get it. Search by name, filter by type, weapon, barrel and rarity, sort, turn skins in 3D at any wear, compare all weapons in one table, and approve new skins. Cream and brown, like the game. Also called the item list, skin list, skins database or inventory of skins.">
 <meta name="viewport" content="width=device-width">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
 <link rel="stylesheet" href="items.css">
 <script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script></head><body>
 <header>
-  <div><h1>Items</h1><p>Everything a player can own. Each skin is for one weapon, and its name has the color of its rarity. Click one to turn it around.</p></div>
+  <div><h1>Items</h1><p>Everything a player can own. Each skin is for one weapon, and its name has the color of its rarity. Click one to turn it around.</p>
+  <p class="planned">The five rarities and the barrels are the ones from <a href="https://claude.ai/artifact/5iQXfim52WmfDmJwSFEvsV" target="_blank" rel="noopener">Barrels and rarities</a>. They go into the game after your yes.</p></div>
   <button type="button" id="waiting" aria-pressed="false">Loading…</button>
 </header>
 <form id="filters" role="search">
   <div class="row">
     <label class="find"><span class="off">Search</span><input id="find" type="search" placeholder="Search by name, weapon or style" autocomplete="off"></label>
     <label><span class="off">Weapon</span><select id="weapon"></select></label>
+    <label><span class="off">Barrel</span><select id="barrel"></select></label>
     <label><span class="off">Sort</span><select id="sort"><option value="weapon">By weapon</option><option value="rare">Rarest first</option><option value="common">Most common first</option><option value="name">By name</option></select></label>
     <div class="two" role="group" aria-label="View"><button type="button" id="as-pictures">Pictures</button><button type="button" id="as-table">Table</button></div>
   </div>
