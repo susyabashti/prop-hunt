@@ -1,11 +1,13 @@
 #include "network/account.h"
 
 #include <algorithm>
+#include <chrono>
 #include <mutex>
 #include <optional>
 
 #include "core/json.h"
 #include "progress/ledger.h"
+#include "ui/owned.h"
 
 namespace ph {
 namespace {
@@ -41,11 +43,19 @@ OurAccount::OurAccount(LobbyService service, const std::string& kept, std::funct
     std::string_view rest = kept;
     key_ = line_of(rest);
     state_.link = key_.empty() ? AccountState::Link::kNew : AccountState::Link::kAway;  // Until they answer.
+    fresh_ = true;  // For somebody new, that they own nothing yet.
     if (key_.empty()) return;
     state_.name = line_of(rest);
     state_.number = std::atoi(line_of(rest).c_str());
     progress_ = rest;
-    fresh_ = true;
+}
+
+Progress OurAccount::progress_in(const std::string& kept) {
+    Progress out;
+    std::string_view rest = kept;
+    for (int i = 0; i < 3; ++i) line_of(rest);    // The key, the name and its number.
+    read_ledger(rest, out);
+    return out;
 }
 
 void OurAccount::keep() const {
@@ -139,6 +149,7 @@ void OurAccount::update(float seconds) {
         });
         if (job.kind == Job::Kind::kLook) since_look_ = 0;
     }
+    state_.ordering = orders_left(), state_.paying = pay_wait_ >= 0;
     state_.busy = std::any_of(jobs_.begin(), jobs_.end(), [](const Job& j) { return j.kind != Job::Kind::kLook && j.kind != Job::Kind::kOrder; });
 }
 
@@ -161,10 +172,12 @@ void OurAccount::hear(const Job& job, const HttpAnswer& answer) {
         // What the player did in the meantime is not known there. So it is as if it had not happened.
         if (orders_left() || job.kind == K::kOrder) fresh_ = true;
         std::erase_if(jobs_, [](const Job& j) { return j.kind != K::kLook; });
+        state_.unanswered = true;
         if (!key_.empty()) state_.link = AccountState::Link::kAway;
         if (job.kind != K::kLook) state_.problem = words_for(answer.status == 200 || answer.status == 201 ? HttpAnswer{500, ""} : answer);
         return;
     }
+    state_.unanswered = false;
     if (!key_.empty()) state_.link = AccountState::Link::kHere;
     if (!good) {
         Json::parse(answer.body, said, error);
@@ -210,6 +223,25 @@ void OurAccount::hear(const Job& job, const HttpAnswer& answer) {
         }
         case K::kDelete: forget({}); break;
     }
+}
+
+bool OurAccount::keep_up(float seconds, MatchFlow& flow, Interface& ui) {
+    if (!used()) return false;
+    update(seconds);
+    // What a round paid is up to the service. It hears that from the match server and not from here.
+    const std::vector<RoundDeeds> done = flow.take_deeds();
+    if (!done.empty() && flow.pays()) round_over();
+    flow.menu().account = state_;
+    flow.menu().today = int(std::chrono::floor<std::chrono::days>(std::chrono::system_clock::now()).time_since_epoch().count());  // The same day for everybody, as it is there.
+    flow.call_player(key_.empty() ? std::string() : state_.full_name());
+    if (!take_progress(ui.progress)) return false;
+    take_off_unowned(ui.profile, ui.progress, ui.hunter_kinds);
+    return true;
+}
+
+void OurAccount::answer(const Request& r) {
+    if (r.what == Request::What::kOrder) order(r.text);
+    if (r.what == Request::What::kAccount) wish(AccountWish(r.value), r.text);
 }
 
 void OurAccount::learn(const Json& a) {

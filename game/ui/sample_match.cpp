@@ -22,6 +22,33 @@ const Honours kHonours[12] = {
 constexpr int kToday = 20817;                    // A Wednesday, 30 December 2026.
 
 // Somebody who has played for a month.
+// Ada plays on our servers, in the scenes that are about that.
+AccountState sample_account(std::string_view scene) {
+    using L = AccountState::Link;
+    const auto is = [&](std::string_view s) { return scene == s; };
+    AccountState a;
+    if (scene.starts_with("hello")) return a.link = L::kNew, a;
+    if (!scene.empty() && !is("main-account") && !scene.starts_with("account") && !scene.starts_with("play-official") && !is("play-fun") && !scene.starts_with("lobby-") && !scene.starts_with("player") && !scene.starts_with("match-over-") && !scene.starts_with("scoreboard-") && !is("match-counting")) return a;
+    constexpr long long kDay = 86400, kNow = kDay * kToday + 50000;
+    a.link = L::kHere, a.name = "Ada", a.number = 4821, a.made = kDay * (kToday - 9), a.macs = 2, a.has_rescue = true;
+    a.avoided = {"Otto #5512", "Zeke #0071"};
+    a.online = 23, a.playing = 9, a.strangers = true;
+    if (is("account-away")) a.link = L::kAway, a.unanswered = true;
+    if (is("account-banned")) a.banned_until = kNow + 7 * kDay, a.ban_reason = "Insults";
+    if (is("account-mac")) a.mac_code = "7QF2MK3XBD", a.mac_code_seconds = 571;
+    if (is("account-rescue")) a.rescue_code = "H4TKB9QX2MWD7NRC5JVE";
+    a.paying = is("match-counting");
+    a.has_history = true;
+    a.numbers = {56, 34, 312, 168, 71, 214, 22320, 178, map_folder(MapId::kVillage), "wine-barrel"};
+    const auto played = [&](MapId map, int days, int minutes, bool over, int ours, int theirs, int catches, int hidden, int xp, std::vector<std::string> with) { a.matches.push_back({map_folder(map), kNow - days * kDay, minutes * 60, over, ours > theirs, ours, theirs, catches, hidden, xp, std::move(with)}); };
+    played(MapId::kVillage, 0, 18, true, 4, 2, 5, 360, 2475, {"Grace #0934", "Kit #7710"});
+    played(MapId(1), 0, 21, true, 3, 4, 2, 490, 980, {"Grace #0934"});
+    played(MapId(2), 1, 9, false, 1, 1, 1, 130, 310, {});
+    played(MapId(3), 1, 16, true, 4, 1, 7, 214, 2810, {"Grace #0934", "Kit #7710", "Otto #5512", "June #1402", "Maya #0007", "Lou #6120"});
+    for (int i = 0; i < 9; ++i) played(MapId(i % kMapCount), 2 + i, 15 + i, true, i % 3 ? 4 : 2, i % 3 ? i % 4 : 4, i, 60 * i + 47, 700 + 133 * i, i % 2 ? std::vector<std::string>{"Kit #7710"} : std::vector<std::string>{});
+    return a;
+}
+
 Progress sample_progress(std::string_view scene) {
     Progress p;
     p.week = (kToday + 3) / 7;
@@ -410,6 +437,21 @@ void SampleMatch::answer(const Request& r, Interface& ui) {
                 if (p.you || p.colour % 3 == 1) p.wants_rematch = p.you ? r.value != 0 : true;
             break;
         case W::kLoadoutChanged: take_weapons(profile); break;
+        case W::kAccount:
+            switch (AccountState& a = menu_.account; AccountWish(r.value)) {
+                case AccountWish::kMake:
+                case AccountWish::kUseCode: a = sample_account(""), a.name = r.value == int(AccountWish::kMake) ? r.text : a.name; break;
+                case AccountWish::kRename: a.name = r.text, a.number = 1 + random(9999); break;
+                case AccountWish::kMacCode: a.mac_code = "7QF2MK3XBD", a.mac_code_seconds = 600; break;
+                case AccountWish::kRescueCode: a.rescue_code = "H4TKB9QX2MWD7NRC5JVE", a.has_rescue = true; break;
+                case AccountWish::kOnlyThisMac: a.macs = 1; break;
+                case AccountWish::kMeetAgain: std::erase(a.avoided, r.text); break;
+                case AccountWish::kDelete: a = {.link = AccountState::Link::kNew}; break;
+                case AccountWish::kTryAgain: a.link = AccountState::Link::kHere, a.unanswered = false; break;
+                case AccountWish::kForgetCodes: a.mac_code.clear(), a.rescue_code.clear(); break;
+                case AccountWish::kHistory: break;
+            }
+            break;
         case W::kInvite:
             if (!menu_.in_lobby) answer({W::kHostMatch}, ui);
             menu_.invite_code = "K7QF-2MXA-9PTD-4WHB-8JRC-5NVE";
@@ -427,9 +469,9 @@ void SampleMatch::answer(const Request& r, Interface& ui) {
 
 const std::vector<std::string>& SampleMatch::scenes() {
     static const std::vector<std::string> all = {
-        "main", "finding", "opening", "friends", "friends-join", "friends-invite", "friends-online", "friends-online-join", "friends-online-invite", "problem", "play", "play-many", "lobby", "loadout", "loadout-weapons", "loadout-many", "loadout-close", "loadout-in-hand", "loadout-gloves", "loadout-gloves-close", "loadout-gloves-in-hand", "loadout-prop", "loadout-prop-smoke", "loadout-prop-burst", "loadout-prop-laugh", "hunters", "hunters-many", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits", "pause",
-        "hunter-hiding", "hunter-hunt", "hunter-whistle", "hunter-frenzy", "hunter-inspect", "hunter-weapon-level", "hunter-catch", "scoreboard",
-        "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "prop-replay", "round-headline", "last-catch", "round-over", "match-over", "match-xp", "match-level", "match-level-scores", "match-level-up", "rewards", "rewards-wanted", "rewards-wanted-done", "rewards-badges", "rewards-mastery", "year", "barrel", "barrel-open", "barrel-kept", "stranger", "stranger-met"};
+        "main", "finding", "opening", "friends", "friends-join", "friends-invite", "friends-online", "friends-online-join", "friends-online-invite", "problem", "main-account", "hello", "hello-code", "account", "account-matches", "account-rename", "account-mac", "account-rescue", "account-delete", "account-avoided", "account-away", "account-banned", "play-official", "play-official-friends", "play-fun", "lobby-official", "lobby-fun", "player", "player-report", "play", "play-many", "lobby", "loadout", "loadout-weapons", "loadout-many", "loadout-close", "loadout-in-hand", "loadout-gloves", "loadout-gloves-close", "loadout-gloves-in-hand", "loadout-prop", "loadout-prop-smoke", "loadout-prop-burst", "loadout-prop-laugh", "hunters", "hunters-many", "settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits", "pause",
+        "hunter-hiding", "hunter-hunt", "hunter-whistle", "hunter-frenzy", "hunter-inspect", "hunter-weapon-level", "hunter-catch", "scoreboard", "scoreboard-official",
+        "prop-hiding", "prop-hunt", "prop-locked", "prop-whistle", "prop-hit", "prop-popped", "prop-replay", "round-headline", "last-catch", "round-over", "match-over", "match-over-official", "match-over-fun", "match-counting", "match-xp", "match-level", "match-level-scores", "match-level-up", "rewards", "rewards-wanted", "rewards-wanted-done", "rewards-badges", "rewards-mastery", "year", "barrel", "barrel-open", "barrel-kept", "stranger", "stranger-met"};
     return all;
 }
 
@@ -449,7 +491,11 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
     menu_.finding_seconds = 23;
     menu_.map = MapId::kVillage;
     menu_.team_size = 6;
-    menu_.in_lobby = is("lobby") || inviting;
+    const bool lobby = name.starts_with("lobby") || name.starts_with("player");
+    menu_.in_lobby = lobby || inviting;
+    menu_.account = sample_account(name);
+    menu_.official = menu_.account.ours() && !name.ends_with("fun");
+    menu_.can_let_everyone_in = is("lobby-official"), menu_.everyone_may_come = false;
     menu_.invite_code = !inviting ? "" : online ? "K7QF2M" : "K7QF-2MXA-9PTD-4WHB-8JRC-5NVE";
     menu_.invite_link = inviting && online ? "https://play.example.com/j/K7QF2M" : "";
     menu_.problem = "";
@@ -462,7 +508,24 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
     ui.progress = sample_progress(name);
     ui.progress.everything = everything;
 
-    if (is("main") || is("finding") || is("opening")) return open(Screen::kMain);
+    if (is("main") || is("main-account") || is("finding") || is("opening")) return open(Screen::kMain);
+    if (name.starts_with("hello")) {
+        open(Screen::kMain), ui.open_hello();
+        if (is("hello-code")) ui.show_code_page();
+        ui.enter_text(is("hello") ? "Ada" : "7QF2MK3");
+        return open(Screen::kMain);
+    }
+    if (is("account-away") || is("account-banned")) return open(Screen::kMain), ui.open_account(is("account-away") ? Dialog::kAway : Dialog::kBanned), open(Screen::kMain);
+    if (name.starts_with("account")) {
+        ui.open_account(is("account-matches"));
+        if (is("account-rename")) ui.open_account(Dialog::kRename), ui.enter_text("Ada");
+        if (is("account-mac")) ui.open_account(Dialog::kMacCode);
+        if (is("account-rescue")) ui.open_account(Dialog::kRescue);
+        if (is("account-delete")) ui.open_account(Dialog::kDelete);
+        if (is("account-avoided")) ui.open_account(Dialog::kAvoided);
+        return ui.settle(menu_, hud_), true;
+    }
+    if (name.starts_with("play-official") || is("play-fun")) return ui.map_copies = 1, ui.play_kind(!is("play-fun"), name.ends_with("friends")), open(Screen::kPlay);
     if (is("rewards")) return open(Screen::kRewards);
     if (name.starts_with("rewards-wanted")) return open(Screen::kRewards), ui.show_rewards(RewardsPage::kWanted), true;
     if (is("rewards-badges")) return open(Screen::kRewards), ui.show_rewards(RewardsPage::kWall), true;
@@ -496,15 +559,24 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
             for (size_t real = ui.hunter_kinds.size(); real > 0 && ui.hunter_kinds.size() < 24;) ui.hunter_kinds.push_back(ui.hunter_kinds[ui.hunter_kinds.size() % real]), ui.hunter_kinds.back().id += "-again";
         return open(Screen::kHunters);
     }
-    if (is("lobby") || inviting) {
+    if (lobby || inviting) {
         fill_lobby();
         menu_.props.pop_back();
+        if (menu_.account.ours())
+            for (auto* team : {&menu_.hunters, &menu_.props})
+                for (MenuPlayer& m : *team)
+                    if (!m.you) m.can_report = true, m.level = 1 + (m.colour * 7) % 30, m.note = "Level " + std::to_string(m.level), m.name += m.colour % 2 ? " #0934" : " #7710";
         for (auto* team : {&menu_.hunters, &menu_.props})
             for (MenuPlayer& m : *team) m.ready = !m.you && m.name != "June" && m.name != "Kit", m.talking = m.name == "Maya", m.muted = m.name == "Otto";
         menu_.starts_from = 20, menu_.starts_in = 12;
         clock_ = 3, ready_steps_ = 3;
         open(Screen::kLobby);
         if (inviting) ui.open_friends(false), ui.settle(menu_, hud_);
+        if (name.starts_with("player")) {
+            ui.open_player(menu_.hunters[1].number, menu_.hunters[1].name);
+            if (is("player-report")) ui.ask_reason();
+            ui.settle(menu_, hud_);
+        }
         return true;
     }
     static const char* const pages[] = {"settings-graphics", "settings-controls", "settings-crosshair", "settings-sound", "settings-accessibility", "settings-credits"};
@@ -513,7 +585,7 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
 
     // The rest are in a match.
     fill_lobby();
-    const bool prop = name.starts_with("prop"), over = is("match-over") || is("match-xp") || name.starts_with("match-level");
+    const bool prop = name.starts_with("prop"), over = name.starts_with("match-over") || is("match-counting") || is("match-xp") || name.starts_with("match-level");
     hud_.in_match = true;
     hud_.map_name = map_name(menu_.map);
     for (const auto* team : {&menu_.hunters, &menu_.props})
@@ -574,7 +646,7 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
         for (size_t i = 0; i < weapon_table().size(); ++i)
             if (std::string_view(weapon_table()[i].id) == "ak-47") h.slots[0] = {int(i), 30, 30, "krakens-toll", 0.03f};
     }
-    if (is("scoreboard")) {
+    if (name.starts_with("scoreboard")) {
         stage(Stage::kHunt, 96, 114), pop({"Tess", "Ines", "Zeke"});
         hud_.round = 5;
         const int found[12] = {2, 1, 0, 0, 0, 0}, fooled[12] = {1, 0, 3, 1, 0, 2}, hid[12] = {0, 0, 0, 0, 0, 0, 84, 114, 71, 114, 114, 51}, baited[12] = {0, 0, 0, 0, 0, 0, 2, 1, 3, 0, 1, 2};
@@ -631,9 +703,13 @@ bool SampleMatch::set_scene(std::string_view name, Interface& ui, bool hold) {
         const int found[12] = {4, 5, 2, 4, 1, 2, 4, 2, 2, 3, 1, 4}, hidden[12] = {495, 451, 362, 588, 320, 536, 400, 432, 524, 598, 273, 358}, fooled[12] = {5, 3, 14, 6, 2, 8, 6, 9, 2, 4, 7, 5};
         for (HudPlayer& p : hud_.players) p.pops = found[p.colour], p.seconds_survived = hidden[p.colour], p.decoys_popped = fooled[p.colour], p.wants_rematch = p.colour >= 1 && p.colour <= 8;
     }
-    ui.hold_scores(is("scoreboard"));
+    if (menu_.account.ours())
+        for (HudPlayer& p : hud_.players)
+            if (!p.you) p.can_report = true, p.can_mute = p.team == hud_.team, p.name += p.colour % 2 ? " #0934" : " #7710";
+    ui.hold_scores(name.starts_with("scoreboard"));
     open(is("pause") ? Screen::kPause : Screen::kMatch);
     if (is("match-xp")) ui.show_pay(hold);
+    if (is("match-counting")) ui.show_pay(false);
     if (is("match-level") || is("match-level-up")) ui.show_pay(false);  // As it is for a player, from the start,
     if (is("match-level-up")) ui.show_rise(1.9f);                       // or in its full light.
     return true;

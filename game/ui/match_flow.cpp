@@ -85,7 +85,7 @@ void MatchFlow::leave() {
     online_.reset();
     opening_.reset();
     ready_ = again_ = quick_ = menu_.official = false;
-    menu_.in_lobby = menu_.finding = menu_.opening = false;
+    menu_.in_lobby = menu_.finding = menu_.opening = menu_.everyone_may_come = menu_.can_let_everyone_in = false;
     menu_.invite_code.clear();
     menu_.invite_link.clear();
 }
@@ -158,6 +158,7 @@ void MatchFlow::update(float seconds, const ControlState& controls, const Profil
         menu_.invite_code = online_->code;
         menu_.invite_link = online_->link;
         menu_.official = online_->official;
+        menu_.can_let_everyone_in = online_->mine && online_->official && menu_.account.strangers && services_.let_everyone_in;
         opening_.reset();
     }
 
@@ -185,7 +186,8 @@ void MatchFlow::fill_lobby(const Profile& profile) {
     menu_.your_team = hud.team;
     menu_.hunters.clear(), menu_.props.clear();
     for (const HudPlayer& p : hud.players) {
-        MenuPlayer row{.name = p.name, .note = p.bot ? "Computer player" : "", .colour = p.colour, .you = p.you, .ready = p.ready, .talking = p.talking, .bot = p.bot, .number = p.number, .can_mute = p.can_mute, .muted = p.muted, .can_report = p.can_report};
+        MenuPlayer row{.name = p.name, .note = p.bot ? "Computer player" : "", .colour = p.colour, .you = p.you, .ready = p.ready, .talking = p.talking, .bot = p.bot, .number = p.number, .can_mute = p.can_mute, .muted = p.muted, .can_report = p.can_report, .level = p.bot ? 0 : p.honours.level};
+        if (!p.bot && !p.you && row.level > 0) row.note = "Level " + std::to_string(row.level);
         if (p.you) {
             const auto weapons = weapon_table();
             row.note = std::string(weapons[profile.loadout.weapon[0]].name) + ", " + weapons[profile.loadout.weapon[1]].name;
@@ -202,17 +204,20 @@ void MatchFlow::answer(const Request& r, const Profile& profile) {
         case W::kFindMatch: {
             // Without servers of ours nobody brings strangers together, so a quick match is with computer players.
             const std::vector<MapId> maps = wanted_maps(profile);
-            begin(profile, maps[(services_.secret ? services_.secret() : 0) % maps.size()], services_.quick_online ? For::kQuick : For::kPractice);
+            begin(profile, maps[(services_.secret ? services_.secret() : 0) % maps.size()], services_.quick_online && !r.value ? For::kQuick : For::kPractice);
             if (session_ && !services_.quick_online) note_ = "You play with computer players for now. Invite friends for a match with people.";
             break;
         }
-        case W::kHostMatch: begin(profile, MapId(profile.friends_map), r.value ? For::kFriendsForFun : For::kFriends); break;
+        case W::kHostMatch: begin(profile, MapId(profile.friends_map), r.value == 2 ? For::kFriendsNearby : r.value ? For::kFriendsForFun : For::kFriends); break;
         case W::kJoinMatch: join(profile, r.text); break;
         case W::kStopFinding:
         case W::kLeaveMatch: leave(); break;
         case W::kReady: ready_ = r.value != 0; break;
         case W::kSwapTeam:
             if (session_) session_->change_side();
+            break;
+        case W::kLetEveryoneIn:
+            if (menu_.can_let_everyone_in) services_.let_everyone_in(online_->code, menu_.everyone_may_come = r.value != 0);
             break;
         case W::kMute:
             if (session_ && session_->has_picture())

@@ -78,6 +78,7 @@ void Interface::open_friends(bool join, std::string_view code) {
 }
 
 void Interface::enter_text(std::string_view text) {
+    if (dialog_ == Dialog::kHello || dialog_ == Dialog::kRename) return type(text);
     if (dialog_ != Dialog::kFriends || in_lobby_) return;
     const std::string found = letters_of(code_inside(text));
     if (found.empty()) return;
@@ -104,7 +105,21 @@ void Interface::draw_dialog() {
     p.push_opacity(ease_out(in * 1.6f));
     p.push_turn({kWidth * 0.5f, kHeight * 0.5f}, 0, 1 - 0.03f * rise);
     p.push({0, 26 * rise}, 1);
-    const bool done = which == Dialog::kFriends ? friends() : problem();
+    bool done = false;
+    switch (which) {
+        case Dialog::kFriends: done = friends(); break;
+        case Dialog::kHello:
+        case Dialog::kRename: done = hello(); break;
+        case Dialog::kMacCode:
+        case Dialog::kRescue: done = account_code(); break;
+        case Dialog::kDelete: done = delete_account(); break;
+        case Dialog::kAvoided: done = avoided_players(); break;
+        case Dialog::kAway: done = servers_away(); break;
+        case Dialog::kBanned: done = turned_away(); break;
+        case Dialog::kPlayer: done = somebody(); break;
+        case Dialog::kProblem:
+        case Dialog::kNone: done = problem(); break;
+    }
     p.pop();
     p.pop();
     p.pop();

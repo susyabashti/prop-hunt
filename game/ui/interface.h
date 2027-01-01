@@ -11,6 +11,7 @@
 #pragma once
 #include <array>
 #include <functional>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -31,11 +32,11 @@ namespace ph {
 bool hides(std::string_view skill);                // Hiding is one of the skills that have levels. The others are the weapons.
 std::string skill_name(std::string_view skill);
 
-enum class Screen : uint8_t { kMain, kPlay, kLobby, kLoadout, kHunters, kSettings, kPause, kMatch, kRewards, kBarrel, kYear, kCount };
+enum class Screen : uint8_t { kMain, kPlay, kLobby, kLoadout, kHunters, kSettings, kPause, kMatch, kRewards, kBarrel, kYear, kAccount, kCount };
 enum class RewardsPage : uint8_t { kLevel, kWanted, kWall, kMastery, kCount };
 constexpr size_t kCodeLetters = 24;               // In an invite code for the same network, without its dashes.
 constexpr size_t kShortCodeLetters = 6;           // In one for a lobby on our servers.
-enum class Dialog : uint8_t { kNone, kFriends, kProblem };  // Opens over a screen.
+enum class Dialog : uint8_t { kNone, kFriends, kProblem, kHello, kRename, kMacCode, kRescue, kDelete, kAvoided, kAway, kBanned, kPlayer };  // Opens over a screen. From kHello on they are in account_page.cpp.
 enum class SettingsPage : uint8_t { kGraphics, kControls, kCrosshair, kSound, kAccessibility, kCredits, kCount };
 
 class Interface {
@@ -79,9 +80,16 @@ public:
     void show_stranger(bool met);                 // On the same screen: the barrel with a new Hunter in it, or them.
     void show_rewards(RewardsPage page);
     void open_friends(bool join, std::string_view code = {});
+    void open_account(int page);                  // 0 for who the player is, and 1 for their matches.
+    void open_account(Dialog panel) { open(panel); }
+    void open_hello();                            // For somebody without an account.
+    void show_code_page() { has_code_ = true; }   // There, for somebody who has one on another computer.
+    void open_player(int number, std::string_view name);  // What to do about somebody in this match.
+    void play_kind(bool official, bool friends) { official_ = official, friends_only_ = friends; }
+    void ask_reason() { reporting_ = true; }      // There, why to report them.
     // What was typed or pasted, while the player may enter a code. Other text in it is left out.
     void enter_text(std::string_view text);
-    bool wants_text() const { return dialog_ == Dialog::kFriends && joining_ && !in_lobby_; }
+    bool wants_text() const { return (dialog_ == Dialog::kFriends && joining_ && !in_lobby_) || dialog_ == Dialog::kHello || dialog_ == Dialog::kRename; }
     // True while the pointer is needed. The match gets the mouse and keys otherwise.
     bool wants_pointer() const;
     bool in_match() const { return in_match_; }   // Or else in the menus, with the place of play/menu_scene.h behind them.
@@ -173,6 +181,7 @@ private:
     void open_maps();
     void map_place();                             // The map that is pointed at, over the whole screen.
     void pick_map(int map);
+    std::string words_about_kind() const;         // Official or for fun, and with whom.
     void lobby();
     void lobby_team(Rect r, bool hunters);
     void pause();
@@ -251,11 +260,15 @@ private:
     };
     std::array<PayCard, 3> pay_cards() const;
     void match_pay(const HudState& hud);
+    void after_match(const HudState& hud, bool aside);
     void rewards();
     void to_rewards(RewardsPage page);
     void level_page();
     void level_track();
     void open_box();
+    bool find_stranger();
+    std::string opens() const;                    // The order for a barrel, with what the player carries.
+    void wait_for_barrel();
     void next_box();
     void barrel();
     bool closed_barrel(WidgetId id, Rect r, float later);
@@ -329,6 +342,35 @@ private:
     bool short_so_far() const { return menu_.online && code_.size() <= kShortCodeLetters; }
     bool whole_code() const { return code_.size() == kCodeLetters || (menu_.online && code_.size() == kShortCodeLetters); }
     static std::string code_with_dashes(std::string_view letters);
+
+    // --- account_page.cpp ---
+    void order(std::string what);
+    void wish(AccountWish what, std::string text = {});
+    bool may_enter();
+    void follow_account();
+    bool typing_name() const;
+    void type(std::string_view text);
+    void untype();
+    void official_mark(float x, float y);
+    bool pays() const { return !menu_.account.ours() || menu_.official; }  // This match does.
+    std::string words_about_online() const;
+    void online_sign();
+    void text_line(Rect r, std::string_view text, std::string_view empty, float size);
+    Rect account_panel(std::string_view title, float width, float height, bool& close);
+    bool account_button(Rect panel, std::string_view label, bool enabled);
+    bool account_question(std::string_view title, std::string_view words, std::string_view does, std::string_view other, bool& pressed, bool& pressed_other);
+    bool hello();                                 // Like friends(), these return true when the player is done with them.
+    bool account_code();
+    bool servers_away();
+    bool turned_away();
+    bool delete_account();
+    bool avoided_players();
+    bool somebody();
+    void play_for_fun();
+    void account_screen();
+    void account_page();
+    void matches_page();
+    std::string words_for_account() const;
 
     // --- settings_screen.cpp ---
     void settings_screen();
@@ -438,6 +480,21 @@ private:
     bool copied_link_ = false;                    // Rather than the code.
     std::string problem_, problem_title_;
 
+    // The account.
+    bool official_ = true;                        // What the player wants to play next. Without servers of ours it means nothing.
+    std::string typed_;                           // A name, or a code without spaces.
+    bool has_code_ = false;                       // Rather than a name, for somebody new.
+    bool greeted_ = false;                        // Once is enough, until they want something that takes an account.
+    std::optional<Request> after_hello_;          // And this is what they wanted.
+    AccountWish wished_ = AccountWish::kForgetCodes;
+    float asked_age_ = 100;                       // Seconds since.
+    std::string sent_name_;                       // The name before they changed it.
+    int who_ = -1;                                // Somebody in this match.
+    std::string who_name_;
+    bool reporting_ = false;
+    int reason_ = 0;
+    int account_page_ = 0, avoided_page_ = 0;
+
     // What each menu remembers.
     bool friends_only_ = false;
     struct MapsOnShow {
@@ -446,6 +503,7 @@ private:
         uint32_t kept = 0;                        // What was picked before "Any map".
         Scrolled scrolled;
     } maps_;
+    Scrolled history_;                            // The matches of an account.
     int slot_ = 0;
     struct Carry {                                // The rest of the Loadout.
         WeaponCategory category = WeaponCategory::kNone;  // Its weapons are on show, as tiles.
@@ -494,6 +552,8 @@ private:
         float clock = 0, kept_age = 0;
         int kept = -1;                            // A place in progress.items.
         int hunter = -1;                          // Or somebody is in it: a place in `hunter_kinds`. The first `age` is theirs.
+        float asked = -1;                         // Seconds since our servers were asked what is in it, or below 0.
+        bool again = false;                       // For the second time.
     } box_;
     std::unordered_map<WidgetId, Hop> hops_;      // Of the things on the left.
     float last_chance_ = 0, last_chance_to_ = 0;  // How far the row of weapons is scrolled while Hunters wait, and will be.

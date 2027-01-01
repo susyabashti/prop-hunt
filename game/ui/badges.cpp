@@ -76,7 +76,8 @@ void Interface::name_card(Rect r) {
     for (size_t h = 0; h < hunter_kinds.size(); ++h)
         if (hunter_kinds[h].id == profile.hunter) mine = int(h);
     hunter_face(mine, {r.x + 20, r.y + 20, 84, 72}, 18);
-    p.text("You", r.x + 122, r.y + 43, display(30, kPaper));
+    const std::string who = menu_.account.ours() && !menu_.account.name.empty() ? menu_.account.full_name() : "You";
+    ui_.text_within(who, r.x + 122, r.y + 43, r.w - 122 - 112, display(30, kPaper));
     level_picture(progress.level, {r.right() - 106, r.y + 10, 92, 92});
 
     float x = r.x + 16;
@@ -106,7 +107,11 @@ void Interface::name_card(Rect r) {
         const Cutout badge = b < Badge::kCount ? earned_badge(b) : Cutout();
         place(Ui::id("card-badge", i), 78, b < Badge::kCount ? &badge : nullptr, b < Badge::kCount ? badge_kind(b).name : "Choose a badge");
     }
-    if (chosen) then_ = [this] { ui_.cue(Cue::kTab), to_rewards(RewardsPage::kWall); };
+    if (chosen) then_ = [this] {
+        ui_.cue(Cue::kTab);
+        if (screen_ != Screen::kRewards) go(Screen::kRewards);
+        to_rewards(RewardsPage::kWall);
+    };
 }
 
 std::string Interface::words_about_badge(Badge b) const {
@@ -138,7 +143,7 @@ void Interface::badge_wall() {
         if (press.clicked && has) {
             ui_.cue(worn ? Cue::kOff : Cue::kOn);
             progress.wear(b);
-            ask(Request::What::kProgressChanged);
+            order(std::string("wear ") + badge_kind(b).id);
         }
     }
 
@@ -306,7 +311,7 @@ void Interface::year_screen() {
     if (!ui_.button(again, {604, 784, 402, 76}, "Start again at level 1", {.kind = ButtonKind::kMain, .text = 34})) return;
     then_ = [this] {
         progress.start_again(menu_.today);
-        ask(Request::What::kProgressChanged);
+        order("again");
         ui_.cue(Cue::kLevel);
         // To the levels, where the badge is on the name card now. The way back is the one from there.
         std::vector<Screen> trail = trail_;

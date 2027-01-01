@@ -26,9 +26,10 @@ uint64_t any_number() {
     return any;
 }
 
-Progress saved_progress(bool everything) {
+Progress saved_progress(bool everything, const std::optional<std::string>& account) {
     Progress p;
-    if (NSString* saved = [NSUserDefaults.standardUserDefaults stringForKey:kSavedProgress]) read_text(saved.UTF8String, p);
+    if (account) p = OurAccount::progress_in(*account);
+    else if (NSString* saved = [NSUserDefaults.standardUserDefaults stringForKey:kSavedProgress]) read_text(saved.UTF8String, p);
     p.everything = everything;
     return p;
 }
@@ -79,7 +80,8 @@ std::unique_ptr<InterfaceHost> InterfaceHost::create(id<MTLDevice> device, MTLPi
     return h;
 }
 
-void InterfaceHost::connect(MatchServices services) {
+void InterfaceHost::connect(MatchServices services, std::unique_ptr<OurAccount> account) {
+    account_ = std::move(account);
     flow_ = std::make_unique<MatchFlow>(std::move(services));
     sampling_ = false;
 }
@@ -201,20 +203,20 @@ void InterfaceHost::vibrate(const Session* match, float seconds) {
     pad_rumble_.run(rumble_.update(seconds, strength));
 }
 
-void InterfaceHost::load_settings(bool everything) {
+void InterfaceHost::load_settings(bool everything, const std::optional<std::string>& account) {
     saves_ = true;
     suit_system(interface_->settings);
     if (NSString* saved = [NSUserDefaults.standardUserDefaults stringForKey:kSavedSettings]) read_text(saved.UTF8String, interface_->settings, interface_->profile);
-    interface_->progress = saved_progress(everything);
+    interface_->progress = saved_progress(everything, account);
     take_off_unowned(interface_->profile, interface_->progress, interface_->hunter_kinds);
     sample_->answer({Request::What::kLoadoutChanged}, *interface_);
 }
 
-Profile InterfaceHost::saved_profile(const std::vector<HunterKind>& hunters, bool everything) {
+Profile InterfaceHost::saved_profile(const std::vector<HunterKind>& hunters, bool everything, const std::optional<std::string>& account) {
     Settings s;
     Profile p;
     if (NSString* saved = [NSUserDefaults.standardUserDefaults stringForKey:kSavedSettings]) read_text(saved.UTF8String, s, p);
-    take_off_unowned(p, saved_progress(everything), hunters);
+    take_off_unowned(p, saved_progress(everything, account), hunters);
     return p;
 }
 
@@ -231,7 +233,7 @@ void InterfaceHost::save_settings() const {
 }
 
 void InterfaceHost::save_progress() const {
-    if (saves_ && !sampling_) save(interface_->progress);
+    if (saves_ && !sampling_ && !account_) save(interface_->progress);
 }
 
 void InterfaceHost::handle(const InputEvent& e) {
@@ -314,9 +316,13 @@ ControlState InterfaceHost::update(float seconds, float2 pixels) {
         own_menu().today = today();
         game->honours = ui.progress.honours();
         game->update(seconds, controls, ui.profile);
-        const std::vector<RoundDeeds> done = game->take_deeds();
-        for (const RoundDeeds& d : done) ui.progress.add(d, own_menu().today);
-        if (!done.empty()) save_progress();
+        if (account_) {                       // Our servers say what was earned.
+            if (account_->keep_up(seconds, *game, ui)) game->answer({Request::What::kLoadoutChanged}, ui.profile), save_settings();
+        } else {
+            const std::vector<RoundDeeds> done = game->take_deeds();
+            for (const RoundDeeds& d : done) ui.progress.add(d, own_menu().today);
+            if (!done.empty()) save_progress();
+        }
     } else {
         sample_->update(seconds, controls);
     }
@@ -332,6 +338,7 @@ ControlState InterfaceHost::update(float seconds, float2 pixels) {
         NSPasteboard* clipboard = NSPasteboard.generalPasteboard;
         if (r.what == Request::What::kCopyInvite) [clipboard clearContents], [clipboard setString:@(r.text.c_str()) forType:NSPasteboardTypeString];
         if (r.what == Request::What::kPaste) ui.enter_text([clipboard stringForType:NSPasteboardTypeString].UTF8String ?: "");
+        if (game && account_) account_->answer(r);
         if (game) game->answer(r, ui.profile);
         else sample_->answer(r, ui);
     }

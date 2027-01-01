@@ -30,6 +30,8 @@ WayOnline open_lobby(const LobbyService& service, MapId map, int team_size, bool
 WayOnline join_lobby(const LobbyService& service, const std::string& typed);
 // With whoever else is looking for a match on one of these maps.
 WayOnline quick_match(const LobbyService& service, const std::vector<MapId>& maps, int team_size);
+// Whether others who look for a match may come into a lobby that this player opened.
+void let_everyone_in(const LobbyService& service, const std::string& code, bool everyone);
 
 // What went wrong, for the player. Empty if nothing did.
 std::string words_for(const HttpAnswer& answer);

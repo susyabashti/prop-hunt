@@ -36,6 +36,7 @@ MatchServices online_services(std::string content, std::string player_name, Lobb
     if (lobbies) {
         s.open_online = [lobbies](MapId map, int team_size, bool official) { return open_lobby(lobbies, map, team_size, official); };
         s.quick_online = [lobbies](const std::vector<MapId>& maps, int team_size) { return quick_match(lobbies, maps, team_size); };
+        s.let_everyone_in = [lobbies](const std::string& code, bool everyone) { let_everyone_in(lobbies, code, everyone); };
         s.reach_online = [lobbies](const std::string& code) { return join_lobby(lobbies, code); };
     }
     return s;

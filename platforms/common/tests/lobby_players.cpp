@@ -20,8 +20,10 @@ struct Person {
     std::string kept;
     OurAccount account;
     MatchFlow flow;
-    Profile profile;
-    Progress progress;
+    Atlas no_letters;
+    Interface ui{no_letters};                    // Never drawn. It has what the player carries and owns.
+    Profile& profile = ui.profile;
+    Progress& progress = ui.progress;
     ControlState controls;
 
     Person(const std::string& url, const std::string& content, const char* name, const std::string& kept_before = {})
@@ -35,10 +37,7 @@ struct Person {
         flow.map_on_show(flow.wanted_map(profile));
         flow.honours = progress.honours();
         flow.update(1.f / 60, controls, profile);
-        account.update(1.f / 60);
-        flow.call_player(account.state().link == AccountState::Link::kHere ? account.state().full_name() : "");
-        account.take_progress(progress);
-        if (!flow.take_deeds().empty() && flow.pays()) account.round_over();
+        account.keep_up(1.f / 60, flow, ui);
     }
     int people() const {
         int count = 0;

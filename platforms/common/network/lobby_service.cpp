@@ -124,8 +124,9 @@ std::string ask(const LobbyService& service, const std::string& rest = {}) {
 }
 
 // The first connection finds or opens the lobby. After a dropped one there is a lobby to come back to.
-WayOnline way_to(const LobbyService& service, const std::string& path, const std::string& rest) {
+WayOnline way_to(const LobbyService& service, const std::string& path, const std::string& rest, bool mine = false) {
     const auto lobby = std::make_shared<OnlineLobby>();
+    lobby->mine = mine;
     return {[service, path, rest, lobby]() -> std::unique_ptr<ClientLink> {
                 if (lobby->code.empty()) return std::make_unique<LinkWithPass>(service, path, ask(service, rest), lobby);
                 return std::make_unique<LinkWithPass>(service, join_path(lobby->code), ask(service), lobby);
@@ -171,7 +172,11 @@ std::string words_for(const HttpAnswer& answer) {
 }
 
 WayOnline open_lobby(const LobbyService& service, MapId map, int team_size, bool official) {
-    return way_to(service, "/v1/lobbies", std::string(",\"map\":\"") + map_folder(map) + "\",\"team_size\":" + std::to_string(team_size) + ",\"official\":" + (official ? "true" : "false"));
+    return way_to(service, "/v1/lobbies", std::string(",\"map\":\"") + map_folder(map) + "\",\"team_size\":" + std::to_string(team_size) + ",\"official\":" + (official ? "true" : "false"), true);
+}
+
+void let_everyone_in(const LobbyService& service, const std::string& code, bool everyone) {
+    service.post(service.url + "/v1/lobbies/" + code + "/everyone", "{\"key\":" + json_text(service.key ? service.key() : "") + ",\"everyone\":" + (everyone ? "true" : "false") + "}", [](HttpAnswer) {});
 }
 
 WayOnline quick_match(const LobbyService& service, const std::vector<MapId>& maps, int team_size) {

@@ -95,7 +95,7 @@ bool Interface::barrel_button(Rect r, bool main) {
     const WidgetId id = Ui::id("open-barrel");
     if (main) ui_.focus_first(id), ui_.main_action(id);
     if (!ui_.button(id, r, progress.waiting() > 1 ? "Open a barrel" : "Open the barrel", {.kind = main ? ButtonKind::kMain : ButtonKind::kSecond, .text = main ? 34.f : 26.f})) return false;
-    then_ = [this] { go(Screen::kBarrel); };
+    then_ = [this] { menu_.account.away() && progress.offer.empty() ? open(Dialog::kAway) : go(Screen::kBarrel); };
     return true;
 }
 
@@ -114,8 +114,18 @@ void Interface::level_card() {
     const bool gift = progress.waiting() > 0, top = progress.level >= kTopLevel;
     const float left = r.x + 162, wide = r.right() - 20 - left;
     const std::string level = "Level " + std::to_string(progress.level), rest = top ? "Take your badge" : grouped(xp_to_next(progress.level) - progress.xp) + " XP to go";
-    p.text(level, left, r.y + 27, ui_.fitted(level, wide, display(34, kPaper)));
-    p.text(rest, left, r.y + 65, ui_.fitted(rest, wide, body(15, kPaper, Font::kBody)));
+    // With an account it has their name too, and leads to all about it.
+    const AccountState& account = menu_.account;
+    const bool nobody = account.link == AccountState::Link::kNew, named = account.ours() && !nobody;
+    const std::string name = nobody ? "Choose your name" : account.full_name();
+    if (account.ours()) {
+        ui_.text_within(name, left, r.y + 20, wide, body(16, nobody ? kSun : kPaper));
+        p.text(level, left, r.y + 41, ui_.fitted(level, wide, display(26, kPaper)));
+        p.text(rest, left, r.y + 72, ui_.fitted(rest, wide, body(14, kPaper, Font::kBody)));
+    } else {
+        p.text(level, left, r.y + 27, ui_.fitted(level, wide, display(34, kPaper)));
+        p.text(rest, left, r.y + 65, ui_.fitted(rest, wide, body(15, kPaper, Font::kBody)));
+    }
     xp_bar({r.x + 24, r.y + 97, r.w - 48, 18}, progress.part(), 3, kInk.with(0.7f));
     level_picture(progress.level, around({r.x + 78, r.y + 28}, 150, 150));
     if (gift || top) {                            // On the edge of it, as if it sat there.
@@ -127,9 +137,11 @@ void Interface::level_card() {
     if (ui_.wants_words(id)) {
         std::string more = rest;
         if (gift) add_words(more, count_of(progress.waiting(), "barrel to open", "barrels to open"));
-        ui_.name(id, level, more), ui_.kind(id, "button");
+        ui_.name(id, account.ours() ? name + ", " + level : level, more), ui_.kind(id, "button");
     }
-    if (press.clicked) go(Screen::kRewards);
+    if (!press.clicked) return;
+    if (nobody) open_hello();
+    else go(named ? Screen::kAccount : Screen::kRewards);
 }
 
 // --- After a match ---
@@ -173,7 +185,10 @@ std::array<Interface::PayCard, 3> Interface::pay_cards() const {
 void Interface::match_pay(const HudState& hud) {
     Painter& p = ui_.paint;
     const MatchPay& pay = progress.match;
-    if (rise_age_ < 0) pay_age_ += ui_.seconds();
+    // Our servers count the last round too before anything runs into the bar.
+    const bool counting = menu_.account.paying && pay_age_ <= 0;
+    if (counting) pay_level_ = 0, ui_.spinner({1262, 160}, 20, 8, 44), p.text("Our server is counting", 1226, 147, Ui::on_scene(19).at(Align::kRight));
+    else if (rise_age_ < 0) pay_age_ += ui_.seconds();
 
     // The XP run into the bar, faster and faster up to the end of a level. There they stop, until the badge has been changed
     // for the next one. The last of them come to rest.
@@ -210,7 +225,7 @@ void Interface::match_pay(const HudState& hud) {
         p.text(grouped(card.sum), r.right() - 24, r.y + 21, head.at(Align::kRight));
         const Colour quiet = rgb(0x5a4334);
         if (card.lines.empty()) {
-            p.text("Nothing this time", r.x + 24, r.y + 66, body(16, quiet));
+            if (!counting) p.text("Nothing this time", r.x + 24, r.y + 66, body(16, quiet));
             continue;
         }
         const float apart = min(28.f, 136.f / float(card.lines.size()));
@@ -234,25 +249,31 @@ void Interface::match_pay(const HudState& hud) {
     }
 
     // Again, or first what waits: the badge of the year, or else a barrel.
-    int want = 0;
-    bool me = false;
-    for (const HudPlayer& m : hud.players) want += m.wants_rematch, me = me || (m.you && m.wants_rematch);
     const bool top = progress.level >= kTopLevel, barrel = top || progress.waiting() > 0;
-    const WidgetId again = Ui::id("again");
-    const Rect leave = barrel ? Rect{293, 787, 195, 70} : Rect{472, 787, 195, 70}, play = barrel ? Rect{508, 787, 200, 70} : Rect{687, 784, 276, 76};
-    if (ui_.button(Ui::id("to-main"), leave, "Main menu", {.text = 26})) ask(Request::What::kLeaveMatch);
-    if (!barrel) ui_.focus_first(again), ui_.main_action(again);
-    const std::string_view label = me ? "Waiting" : "Play again";
-    if (ui_.button(again, play, label, barrel ? ButtonStyle{.icon = me ? "check" : "", .text = 26} : ButtonStyle{.kind = me ? ButtonKind::kSecond : ButtonKind::kMain, .icon = me ? "check" : "play", .text = 34, .icon_size = 36}))
-        ask(Request::What::kPlayAgain, me ? 0 : 1);
-    const std::string wanted = std::to_string(want) + " of " + std::to_string(hud.players.size()) + " want to play again";
-    if (me) p.text(wanted, play.centre().x, 868, Ui::on_scene(15).at(Align::kCentre));
-    ui_.name(again, me ? "You want to play again. Waiting for the others" : "Play again", wanted);
+    after_match(hud, barrel);
     if (top) year_button({728, 784, 340, 76});
     else if (barrel) barrel_button({728, 784, 340, 76});
     if (!rises) return;
     ui_.asleep = !awake;
     rise(kBadgeAt);
+}
+
+// Back to the menu, or once more with the same people. `aside` leaves room for a button that matters more.
+void Interface::after_match(const HudState& hud, bool aside) {
+    Painter& p = ui_.paint;
+    int want = 0;
+    bool me = false;
+    for (const HudPlayer& m : hud.players) want += m.wants_rematch, me = me || (m.you && m.wants_rematch);
+    const WidgetId again = Ui::id("again");
+    const Rect leave = aside ? Rect{293, 787, 195, 70} : Rect{472, 787, 195, 70}, play = aside ? Rect{508, 787, 200, 70} : Rect{687, 784, 276, 76};
+    if (ui_.button(Ui::id("to-main"), leave, "Main menu", {.text = 26})) ask(Request::What::kLeaveMatch);
+    if (!aside) ui_.focus_first(again), ui_.main_action(again);
+    const std::string_view label = me ? "Waiting" : "Play again";
+    if (ui_.button(again, play, label, aside ? ButtonStyle{.icon = me ? "check" : "", .text = 26} : ButtonStyle{.kind = me ? ButtonKind::kSecond : ButtonKind::kMain, .icon = me ? "check" : "play", .text = 34, .icon_size = 36}))
+        ask(Request::What::kPlayAgain, me ? 0 : 1);
+    const std::string wanted = std::to_string(want) + " of " + std::to_string(hud.players.size()) + " want to play again";
+    if (me) p.text(wanted, play.centre().x, 868, Ui::on_scene(15).at(Align::kCentre));
+    ui_.name(again, me ? "You want to play again. Waiting for the others" : "Play again", wanted);
 }
 
 // --- Levels ---
@@ -389,20 +410,51 @@ void Interface::level_track() {
 // Hunters come first, unless there are skins to choose from already.
 void Interface::open_box() {
     box_ = {};
-    if (progress.offer.empty() && progress.strangers > 0) {
-        if (progress.stranger.empty()) progress.choose_stranger(strangers_of(hunter_kinds), chance ? chance() : 1);
-        ask(Request::What::kProgressChanged);
-        for (size_t h = 0; h < hunter_kinds.size(); ++h)
-            if (hunter_kinds[h].id == progress.stranger) box_.hunter = int(h);
-        picker_ = {.hunter = std::max(box_.hunter, 0)};
-        if (box_.hunter >= 0) return;
+    if (!progress.offer.empty()) return;
+    const bool ours = menu_.account.ours();        // Then our servers roll the dice.
+    if (progress.strangers > 0) {
+        if (progress.stranger.empty() && ours) return box_.asked = 0, order("stranger");
+        if (progress.stranger.empty()) progress.choose_stranger(strangers_of(hunter_kinds), chance ? chance() : 1), order("stranger");
+        if (find_stranger()) return;
     }
-    if (progress.offer.empty()) {
-        std::vector<std::string> carried;
-        for (int s = 0; s < kWeaponSlots; ++s) carried.push_back(weapon_table()[profile.loadout.weapon[s]].id);
-        progress.open_barrel(carried, chance ? chance() : 1);
-        ask(Request::What::kProgressChanged);
-    }
+    if (ours) return box_.asked = 0, order(opens());
+    std::vector<std::string> carried;
+    for (int s = 0; s < kWeaponSlots; ++s) carried.push_back(weapon_table()[profile.loadout.weapon[s]].id);
+    progress.open_barrel(carried, chance ? chance() : 1);
+    order(opens());
+}
+
+std::string Interface::opens() const {
+    std::string out = "open";
+    for (int s = 0; s < kWeaponSlots; ++s) out += std::string(" ") + weapon_table()[profile.loadout.weapon[s]].id;
+    return out;
+}
+
+// Somebody stands in the barrel, and it is known who.
+bool Interface::find_stranger() {
+    if (progress.strangers <= 0) return false;
+    for (size_t h = 0; h < hunter_kinds.size(); ++h)
+        if (hunter_kinds[h].id == progress.stranger) box_.hunter = int(h);
+    picker_ = {.hunter = std::max(box_.hunter, 0)};
+    return box_.hunter >= 0;
+}
+
+// Our servers decide what is in it. That takes a moment, and sometimes they do not answer.
+void Interface::wait_for_barrel() {
+    box_.asked += ui_.seconds();
+    if (ui_.icon_button(Ui::id("back"), {40, 38, 52, 52}, "arrow-left", "Back") || ui_.back()) then_ = [this] { back(); };
+    closed_barrel(Ui::id("barrel-waits"), {540, 250, 360, 360}, 0);
+    ui_.name(Ui::id("barrel-waits"), "One moment");
+    if (box_.asked > 0.6f) ui_.spinner({720, 690}, 22, 8, 46);
+    if (ui_.asleep || box_.asked < 0.1f || menu_.account.ordering) return;
+    if (!progress.offer.empty() || find_stranger()) return box_ = Box{.hunter = box_.hunter}, ui_.forget_focus();
+    // Everybody has been met, so there are skins in it.
+    if (!box_.again && progress.waiting() && !menu_.account.away()) return box_.again = true, box_.asked = 0, order(opens());
+    then_ = [this] {
+        back();
+        if (menu_.account.away()) open(Dialog::kAway);
+        else notify("The barrel stays closed for now. Try again in a minute");
+    };
 }
 
 // From one barrel straight to the next, as if it were another screen.
@@ -436,7 +488,7 @@ void Interface::keep_prize(int which) {
     box_.kept_age = 0;
     bench_ = {};
     ui_.forget_focus();
-    ask(Request::What::kProgressChanged);
+    order("keep " + std::to_string(which));
     if (box_.kept >= 0) speak(words_about(progress.items[size_t(box_.kept)]) + ". It is yours", true);
 }
 
@@ -507,7 +559,7 @@ void Interface::meet_stranger() {
     if (progress.meet_stranger().empty()) return;
     box_.age[0] = 0;
     ui_.forget_focus();
-    ask(Request::What::kProgressChanged);
+    order("meet");
     const HunterKind& h = hunter_kinds[size_t(box_.hunter)];
     speak(h.name + ", " + rarity_name(h.rarity) + ". A new Hunter for you", true);
 }
@@ -557,6 +609,7 @@ void Interface::barrel() {
     Painter& p = ui_.paint;
     const float seconds = ui_.seconds();
     box_.clock += seconds;
+    if (box_.asked >= 0) return wait_for_barrel();
     if (box_.hunter >= 0) return stranger();
     if (box_.kept >= 0 && box_.kept < int(progress.items.size())) return kept_prize(progress.items[size_t(box_.kept)]);
     const int count = min(int(progress.offer.size()), int(box_.age.size()));

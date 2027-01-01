@@ -19,6 +19,7 @@ struct OnlineLobby {
     std::string code, link;                     // For friends. The link opens the game with the code.
     bool unreachable = false;                   // Nobody answered.
     bool official = false;                      // It pays. Otherwise it is for fun.
+    bool mine = false;                          // This player opened it.
 };
 struct WayOnline {
     Session::Connect connect;
@@ -38,6 +39,7 @@ struct MatchServices {
     std::function<WayOnline(MapId map, int team_size, bool official)> open_online;
     std::function<WayOnline(const std::string& code)> reach_online;  // `connect` is empty when it is not such a code.
     std::function<WayOnline(const std::vector<MapId>& maps, int team_size)> quick_online;
+    std::function<void(const std::string& code, bool everyone)> let_everyone_in;  // Quick match may fill this player's lobby, or not any more.
 };
 
 class MatchFlow {

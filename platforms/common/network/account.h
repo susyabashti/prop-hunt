@@ -10,6 +10,7 @@
 #include "network/lobby_service.h"
 #include "progress/progress.h"
 #include "ui/account_state.h"
+#include "ui/interface.h"
 
 namespace ph {
 
@@ -18,6 +19,8 @@ public:
     // `kept` is what `keep` got the last time on this computer, and empty for somebody new. It has the key to the account, so
     // the platform has to put it where no other user of this computer can read it.
     OurAccount(LobbyService service, const std::string& kept, std::function<void(const std::string& kept)> keep);
+
+    static Progress progress_in(const std::string& kept);  // What the player owned then. Nothing for somebody new.
 
     void update(float seconds);
     const AccountState& state() const { return state_; }
@@ -31,6 +34,13 @@ public:
     // Whenever the service has said something new about what the player owns. Not while it has yet to hear of something
     // that they just did.
     bool take_progress(Progress& progress);
+
+    // --- Between the account, the match and the screens ---
+    // Once per frame, after the match has moved on and before the screens are drawn. True when the player owns other things
+    // than before, so what they chose to wear may have changed.
+    bool keep_up(float seconds, MatchFlow& flow, Interface& ui);
+    void answer(const Request& request);         // The ones that are about the account. It leaves the others alone.
+    bool used() const { return bool(service_); }  // This game knows servers of ours.
 
 private:
     struct Job {

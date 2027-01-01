@@ -89,7 +89,7 @@ add_executable(FistfulOfProps MACOSX_BUNDLE app/main.mm app/chip_watch.mm app/ef
   app/offscreen.mm app/opening_view.mm app/pad_rumble.mm app/settings_check.mm audio/microphone.mm audio/sound_output.mm metal/effects_renderer.mm metal/finish_painter.mm metal/hunter_renderer.mm metal/light_file.mm metal/motion.mm metal/opening_film.mm metal/pictures.mm metal/renderer.mm metal/scene_images.mm
   metal/ui_renderer.mm metal/upscaling.mm ${metallib} ${UI_ATLAS} ${ui_pictures} ${form_pictures} ${icon_files})
 target_sources(FistfulOfProps PRIVATE ${hand_library})  # Empty where the chip can trace rays.
-target_sources(FistfulOfProps PRIVATE audio/system_voice.mm online/http_post.mm)
+target_sources(FistfulOfProps PRIVATE audio/system_voice.mm online/http_post.mm online/kept_account.mm)
 # Where friends in different homes meet: see docs/architecture/online-lobbies.md. Without it they play on the same network.
 set(PH_LOBBY_SERVICE "" CACHE STRING "The address of the lobby service, such as https://play.example.com")
 set_source_files_properties(app/game_window.mm PROPERTIES COMPILE_DEFINITIONS PH_LOBBY_SERVICE="${PH_LOBBY_SERVICE}")

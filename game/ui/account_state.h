@@ -28,6 +28,8 @@ struct AccountState {
     };
     Link link = Link::kNone;
     bool ours() const { return link != Link::kNone; }
+    bool unanswered = false;          // Our servers were asked in vain. Right after the start nobody knows yet.
+    bool away() const { return link == Link::kAway && unanswered; }
 
     std::string name;
     int number = 0;
@@ -43,6 +45,8 @@ struct AccountState {
     bool strangers = false;           // Quick match finds other people.
 
     bool busy = false;                // Something that the player asked for is on its way.
+    bool ordering = false;            // The same for what they own, such as a barrel that is being opened.
+    bool paying = false;              // A round is over, and our servers have yet to say what it paid.
     std::string problem;              // Why it did not work, until they ask for something else.
     std::string mac_code;             // To type on another computer,
     float mac_code_seconds = 0;       // for so long.
