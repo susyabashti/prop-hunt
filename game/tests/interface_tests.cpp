@@ -2075,8 +2075,13 @@ void everything_earned_is_listed() {
     for (size_t i = 1; i < rare.size(); ++i) CHECK(rare[i - 1].paint >= rare[i].paint, "%s is rarer than %s", rare[i].name.c_str(), rare[i - 1].name.c_str());
     is({.type = int(WeaponCategory::kRifle)}, "Emerald, Kraken’s Toll", "one type");
     is({.type = kHunterType}, "The Detective, The Strongman", "Hunters");
-    is({.paints = 1 << int(NameColour::kLegendary)}, "Scarab, Kraken’s Toll", "one rarity");
-    is({.paints = 1 << int(NameColour::kUncommon) | 1 << int(NameColour::kRare)}, "Emerald, Ruby", "two of them");
+    // Which rarity something has is the owner's to change, so it is not written down here.
+    for (int paints = 1; paints < 1 << int(NameColour::kCount); ++paints) {
+        std::string wanted;
+        for (const Belonging& b : found(all, {}))
+            if (paints >> int(b.paint) & 1) wanted += (wanted.empty() ? "" : ", ") + b.name;
+        is({.paints = paints}, wanted.c_str(), "those rarities");
+    }
     for (const char* words : {"ak", "AK-47", "ak47", "rifle", "  Ak  "}) is({.words = words}, "Emerald, Kraken’s Toll", words);
     for (const char* words : {"kraken", "kraken's", "KRAKEN’S", "krakens to", "ak kraken", "toll ak", "ak factory"}) is({.words = words}, "Kraken’s Toll", words);
     is({.words = "gloves"}, "Scarab", "gloves");
@@ -2183,7 +2188,7 @@ void things_can_be_put_on() {
     g.run(), changed(), words(g);
     g.press(Key::kReturn);
     const std::string large = words(g);
-    CHECK(large.find("MP5, Nautilus") != std::string::npos && large.find("Epic") != std::string::npos, "it opens large: '%s'", large.c_str());
+    CHECK(large.find("MP5, Nautilus") != std::string::npos && large.find(rarity_name(rarity_of("mp5", "nautilus"))) != std::string::npos, "it opens large: '%s'", large.c_str());
     CHECK(g.ui.profile.finish[mp5] == -1 && !changed(), "looking changes nothing");
     g.press(Key::kReturn);
     CHECK(g.ui.profile.finish[mp5] == find_finish("mp5", "nautilus") && g.ui.profile.loadout.weapon[0] == mp5 && near(g.ui.profile.wear[mp5], 0.2874f, 1e-4f) && changed(), "it is in their hands, with its wear");
