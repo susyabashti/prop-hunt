@@ -67,7 +67,7 @@ uint32_t add_model(Scene& scene, std::shared_ptr<const Model> model) {
     scene.morphs.insert(scene.morphs.end(), m.morphs.begin(), m.morphs.end());
     for (const ModelMaterial& material : m.materials) {
         GpuMaterial g = material.values;
-        for (uint32_t* image : {&g.colour_image, &g.surface_image, &g.normal_image, &g.glow_image})
+        for (uint32_t* image : {&g.colour_image, &g.surface_image, &g.normal_image, &g.glow_image, &g.fabric_image})
             if (*image) *image = s.images[*image - 1] + 1;
         scene.materials.push_back(g);
     }
@@ -93,7 +93,7 @@ uint32_t add_materials(Scene& scene, uint32_t model, uint32_t first_image) {
     const uint32_t from = scene.models[model].first_material, first = uint32_t(scene.materials.size());
     for (uint32_t i = 0; i <= scene.models[model].model->materials.size(); ++i) {  // With the plain one at the end.
         GpuMaterial g = scene.materials[from + i];
-        for (uint32_t* image : {&g.colour_image, &g.surface_image, &g.normal_image, &g.glow_image})
+        for (uint32_t* image : {&g.colour_image, &g.surface_image, &g.normal_image, &g.glow_image, &g.fabric_image})
             if (*image && scene.images[*image - 1].painting) *image = first_image + uint32_t(scene.images[*image - 1].sheet) + 1;
         scene.materials.push_back(g);
     }

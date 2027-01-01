@@ -320,6 +320,17 @@
    "about": "Given to everyone by its makers. Anybody may use, change and sell it, and nobody has to be named."
   },
   {
+   "id": "poly-haven",
+   "group": "Hunters",
+   "name": "Fabric and leather scans from Poly Haven",
+   "by": "Poly Haven and its contributors",
+   "use": "The threads and grain of Hunters' clothes",
+   "licence": "CC0 1.0, public domain",
+   "short": "CC0",
+   "url": "https://polyhaven.com/textures/fabric",
+   "about": "Given to everyone by its makers. Anybody may use, change and sell it, and nobody has to be named."
+  },
+  {
    "id": "cmu-mocap",
    "group": "Hunters",
    "name": "CMU Motion Capture Database",
