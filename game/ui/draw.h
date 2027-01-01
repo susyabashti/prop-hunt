@@ -124,6 +124,7 @@ public:
     void veil(Colour fill, float behind, float brightness = 1, float colour = 1, Rect hole = {}, float hole_radius = 0);
     void picture(PictureId id, Rect r, float opacity = 1, float radius = 0, float4 part = {0, 0, 1, 1});
     void silhouette(PictureId id, Rect r, Colour c, float4 part = {0, 0, 1, 1});
+    void tinted(PictureId id, Rect r, Colour c, float4 part = {0, 0, 1, 1});  // What is white in the picture gets this colour.
 
     // Small text is drawn this much larger, around the middle of its line. For players who ask for larger text.
     void set_small_text(float grow) { small_text_ = grow; }

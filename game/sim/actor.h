@@ -143,8 +143,9 @@ enum class What : uint8_t {
     kImpact,        // hit: what was struck. at, direction: the surface. amount: damage, shooter only.
     kPropHurt,      // amount: damage. direction: towards the shooter.
     kPropPopped,    // detail: form. other: who did it. direction: towards the shooter.
-    kDecoyPopped,   // The same.
+    kDecoyPopped,   // The same. amount: what bursts out of it, see PropPart::kBurst.
     kBlinded,       // amount: 0 to 100.
+    kLaugh,         // A Prop that nobody found, after the round. detail: which, see PropPart::kLaugh.
     kStageBegan,    // detail: Stage.
 };
 

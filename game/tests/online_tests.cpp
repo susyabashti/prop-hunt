@@ -208,10 +208,12 @@ void secrets() {
     std::vector<Knowledge> minds;
     for (uint32_t i = 0; i < 12; ++i) minds.emplace_back(std::make_shared<const Sight>(game.match.map()), i + 1);
     std::array<View, 12> before;
+    std::array<std::set<int>, 12> changed;  // Things that took another form while a Hunter knew them.
     long in_sight = 0, unseen = 0, covered = 0, hidden = 0, whistles = 0, exact = 0;
     for (int t = 0; t < 60 * 100; ++t) {
         game.step();
         const Match& m = game.match;
+        for (int i = 0; i < 12; ++i) game.match.players()[size_t(i)].look.which = {uint8_t(1 + i % 8), 2, 3};
         const Stage stage = m.round().stage;
         for (int i = 0; i < 12; ++i) {
             const Actor& me = m.players()[size_t(i)].actor;
@@ -237,6 +239,9 @@ void secrets() {
             const float3 eye = hunter_eye(me).at;
             for (const SeenObject& o : view.objects) {
                 const SeenObject* was = before[size_t(i)].object(o.id);
+                if (!was) changed[size_t(i)].erase(o.id);
+                else if (was->form != o.form) changed[size_t(i)].insert(o.id);
+                CHECK(!o.smoke || changed[size_t(i)].count(o.id), "the colour of smoke that nobody saw gives a Prop away");
                 if (was && !(was->pose == o.pose)) {
                     const float3 p = from_grid(o.pose).position, q = from_grid(was->pose).position;
                     // A number may only follow something the Hunter could watch all the way.
@@ -464,6 +469,36 @@ void behind_a_wall() {
     CHECK(open > 60 && shown == open, "a Prop in the open was sent %d of %d times", shown, open);
 }
 
+// The smoke of a Prop has its colour once somebody sees it change, and not a moment sooner.
+void smoke_is_told_with_the_change() {
+    Map field;
+    field.lo = {-30, -1, -30};
+    field.hi = {30, 20, 30};
+    field.solids = {{{SolidShape::Kind::kBox, {60, 1, 60}}, {{0, -1, 0}, {}}, Material::kStone}};
+    field.hunter_spawns = {{{0, 0, 5}, 0}};
+    field.prop_spawns = {{{0, 0, -5}, 0}};
+    Match match(field, quick(), 3);
+    match.add_player("Hunter"), match.add_player("Prop");
+    match.start_early = true;
+    match.players()[1].look.which = {5, 0, 0};
+    Knowledge mind(std::make_shared<const Sight>(match.map()), 1);
+    std::array<Input, kMaxPlayers> in;
+    View before, now;
+    const auto look = [&](int steps) {
+        for (int i = 0; i < steps; ++i) match.step(in), now = {}, mind.look(match, 0, before, kNewObjects, now), before = now;
+    };
+    while (match.round().stage != Stage::kHunt) look(1);
+    look(30);
+    CHECK(now.objects.size() == 1 && now.objects[0].smoke == 0, "a Prop that did nothing yet is told apart");
+    if (now.objects.size() != 1) return;
+    const SeenObject was = now.objects[0];
+    in[1].buttons = kChange, look(1);
+    in[1].buttons = 0, look(3);
+    CHECK(now.objects.size() == 1 && now.objects[0].id == was.id && now.objects[0].form != was.form && now.objects[0].smoke == 5, "smoke %d", now.objects.empty() ? -1 : now.objects[0].smoke);
+    look(60);
+    CHECK(now.objects[0].smoke == 5, "it is forgotten");
+}
+
 // While everyone stands still, nothing about a locked Prop may differ from a barrel, timing included.
 void stillness() {
     Rules rules = quick();
@@ -598,6 +633,7 @@ void outfits_are_seen() {
     Hello hello[2];
     hello[0].outfit.hunter = "harbormaster";
     hello[0].outfit.gloves = {.id = "quench-gloves", .wear = 200 / 255.f, .pattern = 999};
+    hello[1].outfit.prop.which = {8, 16, 7};
     hello[1].outfit.weapons[1] = {.id = "krakens-toll", .wear = 12 / 255.f, .pattern = 407};
     std::unique_ptr<Client> clients[2];
     const auto run = [&](int steps) {
@@ -776,7 +812,7 @@ int main(int argc, char** argv) {
         outfits_are_seen();
         nonsense();
     }
-    if (part.empty() || part == "secrets") secrets(), behind_a_wall();
+    if (part.empty() || part == "secrets") secrets(), smoke_is_told_with_the_change(), behind_a_wall();
     if (part.empty() || part == "replays") replays();
     return report();
 }

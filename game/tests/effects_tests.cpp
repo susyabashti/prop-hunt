@@ -456,6 +456,42 @@ void the_noise_of_clouds_repeats() {
     CHECK(across < within * 1.6 && within > 0, "a seam: %g against %g", across, within);
 }
 
+// Whatever a decoy is full of falls to the ground, lies there on its flat side, and goes.
+void a_decoy_can_be_full_of_other_things() {
+    using Burst = Effects::Burst;
+    for (const Burst::Kind kind : {Burst::kRound, Burst::kFlat, Burst::kLong, Burst::kLight}) {
+        Stage s;
+        const float3 size = kind == Burst::kRound ? float3(0.1f, 0.1f, 0.1f) : kind == Burst::kLong ? float3(0.05f, 0.09f, 0.05f) : float3(0.1f, 0.02f, 0.12f);
+        s.effects->learn(3, {.mesh = 1, .material = 2, .size = size, .kind = kind});
+        s.effects->pop_decoy({0, 0.6f, 0}, 0, 0, 7);
+        s.effects->update(s.scene, 1.f / 120);
+        const int confetti = s.showing();
+        s.effects->clear(), s.effects->update(s.scene, 1.f / 120);
+        s.effects->pop_decoy({0, 0.6f, 0}, 0, 0, 3);
+        s.effects->update(s.scene, 1.f / 120);
+        const auto pieces = [&] {
+            std::vector<float4x4> all;
+            for (const Instance& i : s.scene.instances)
+                if (i.shown && i.mesh == 1 && i.material == 2) all.push_back(i.transform);
+            return all;
+        };
+        CHECK(pieces().size() >= 26 && s.showing() < confetti, "%zu pieces instead of confetti", pieces().size());
+        s.run(1.9f, "a decoy full of something");
+        int lie = 0, low = 0;
+        const std::vector<float4x4> resting = pieces();
+        for (const float4x4& t : resting) {
+            const float up = abs(normalize(t.c[1].xyz()).y), much = length(t.c[1].xyz());
+            const float middle = t.c[3].y + 0.5f * size.y * t.c[1].y;
+            if (middle > 0.5f * much * max(size.x, max(size.y, size.z)) + 0.005f) continue;
+            ++low;
+            lie += (kind == Burst::kRound || (kind == Burst::kLong ? up < 0.15f : up > 0.98f));
+        }
+        CHECK(low * 2 > int(resting.size()) && lie * 4 >= low * 3, "kind %d: %d of %zu are on the ground, and %d lie", int(kind), low, resting.size(), lie);
+        s.run(3, "a decoy full of something");
+        CHECK(s.showing() == 0, "they never go");
+    }
+}
+
 void only_a_steady_barrel_smokes() {
     // At rest, swaying in the hand, and swung round.
     for (const float speed : {0.f, 0.1f, 2.f}) {
@@ -757,6 +793,7 @@ int main() {
     smoke_moves_like_smoke();
     smoke_takes_its_colour();
     clouds_come_in_order();
+    a_decoy_can_be_full_of_other_things();
     only_a_steady_barrel_smokes();
     a_wild_fight_stays_within_limits();
     the_frame_rate_does_not_matter();

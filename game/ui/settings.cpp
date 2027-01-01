@@ -59,6 +59,8 @@ void each_value(Settings& s, Profile& p, Use use) {
     use("team-size", p.team_size, 4, 6);
 }
 
+constexpr const char* kPropPartIds[kPropParts] = {"smoke", "burst", "laugh"};
+
 std::string_view next(std::string_view& text, char until) {
     const size_t end = text.find(until);
     std::string_view part = text.substr(0, end);
@@ -97,6 +99,8 @@ std::string to_text(const Settings& settings, const Profile& profile) {
         std::snprintf(line, sizeof line, "gloves %s %g\n", glove_table()[size_t(p.gloves)].id, double(p.glove_wear));
         out += line;
     }
+    for (int part = 0; part < kPropParts; ++part)
+        if (const int which = p.prop.which[size_t(part)]) out += std::string("prop ") + kPropPartIds[part] + " " + prop_parts(PropPart(part))[size_t(which)].id + "\n";
     return out;
 }
 
@@ -125,6 +129,10 @@ void read_text(std::string_view text, Settings& s, Profile& p) {
             if (w < 0 || w >= int(std::size(p.finish)) || f < 0) continue;
             p.finish[w] = f;
             p.wear[w] = clamp(float(std::atof(std::string(line).c_str())), 0, 1);
+        } else if (name == "prop") {
+            const std::string_view part = next(line, ' ');
+            for (int i = 0; i < kPropParts; ++i)
+                if (part == kPropPartIds[i]) p.prop.which[size_t(i)] = uint8_t(find_prop_part(PropPart(i), line));
         } else if (name == "gloves") {
             if (const int g = find_glove(next(line, ' ')); g >= 0) p.gloves = g, p.glove_wear = clamp(float(std::atof(std::string(line).c_str())), 0, 1);
         } else {

@@ -354,13 +354,15 @@ void Interface::level_track() {
         level_picture(l, {middle - 75, r.y + 22, 150, 150}, l < progress.level ? 0.5f : 1);
         p.text(std::to_string(l), middle, r.y + 180, display(24, kPaper).at(Align::kCentre));
         const bool barrel = progress.brings_barrel(l), stranger = progress.brings_stranger(l);
-        if (!barrel && !stranger) {
+        const std::optional<PropGift> small = progress.brings_gift(l);
+        if (!barrel && !stranger && !small) {
             p.fill(around({middle, r.y + 276}, 10, 10), kPaper.with(0.35f), 5);
             continue;
         }
         const Rect gift = around({middle, r.y + 276}, 104, 104);
         p.fill(gift, had ? rgb(0xe9d3ab) : kPaper, 22);
         if (barrel) p.picture(kBarrelPicture, around(gift.centre(), 78, 78));
+        else if (small) gift_picture(*small, around(gift.centre(), 66, 66));
         if (l == kTopLevel) badge_picture(next_year_badge(), around({gift.right() - 14, gift.bottom() - 20}, 92, 92));
         if (stranger) {
             const Rect face{gift.right() - 52, gift.bottom() - 40, 64, 48};
@@ -375,6 +377,7 @@ void Interface::level_track() {
         std::string brings = progress.brings_barrel(track_.look) ? track_.look == kTopLevel ? "the badge of the year, and a barrel with only Rare and Legendary skins" : "a barrel" : "";
         const int h = hunter_at(track_.look);
         if (progress.brings_stranger(track_.look)) brings += (brings.empty() ? "" : ", and ") + (h < 0 ? "a new Hunter" : hunter_kinds[size_t(h)].name);
+        if (const auto small = progress.brings_gift(track_.look)) add_words(brings, words_about_gift(*small));
         ui_.name(id, "Levels"), ui_.value(id, "Level " + std::to_string(track_.look) + (track_.look <= progress.level ? ", reached" : "") + (brings.empty() ? "" : ": " + brings));
     }
 }
@@ -459,7 +462,7 @@ void Interface::wear(const Item& item) {
 
 // Pieces of a barrel and paper fly out of it, and fall.
 void Interface::flying_pieces(float2 from, float age, int which) {
-    constexpr Colour kPlanks[] = {rgb(0xc97b38), rgb(0xa85c26), rgb(0x7a3f1a), rgb(0x22877c)}, kConfetti[] = {rgb(0xffc23c), rgb(0x22a699), rgb(0xef5a2b), rgb(0x4a7fd6), rgb(0xf2b3bd)};
+    constexpr Colour kPlanks[] = {rgb(0xc97b38), rgb(0xa85c26), rgb(0x7a3f1a), rgb(0x22877c)};
     constexpr int kPieces = 42, kOfWood = 22;
     if (ui_.calm) return;
     Painter& p = ui_.paint;

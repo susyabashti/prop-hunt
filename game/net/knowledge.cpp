@@ -35,7 +35,7 @@ Region region_of(const SeenObject& o) {
 
 SeenObject describe(const Match& match, const Object& o) {
     // Only what can be seen: a shape, somewhere.
-    return {o.id, o.form, to_grid(as_seen(o, match.now()))};
+    return {o.id, o.form, to_grid(as_seen(o, match.now())), o.kind == Object::Kind::kProp && o.owner < kMaxPlayers ? match.players()[o.owner].look[PropPart::kSmoke] : uint8_t(0)};
 }
 
 bool by_id(const SeenObject& a, const SeenObject& b) { return a.id < b.id; }
@@ -271,6 +271,7 @@ void Knowledge::look_as_hunter(const Match& match, int viewer, const View& base,
         }
         SeenObject now = describe(match, o);
         now.id = it->seen.id;
+        if (now.form == it->seen.form) now.smoke = it->seen.smoke;
         it->still_there = true;
         if (now == it->seen) continue;
         if (visible(it->seen, 0) || visible(now, o.id)) {
@@ -292,7 +293,7 @@ void Knowledge::look_as_hunter(const Match& match, int viewer, const View& base,
         if (room <= 0) break;
         SeenObject s = describe(match, *o);
         if (!visible(s, o->id)) continue;
-        s.id = new_alias();
+        s.id = new_alias(), s.smoke = 0;
         known_.push_back({s, o->id, true});
         shown.push_back(s);
         --room;
@@ -312,7 +313,7 @@ void Knowledge::listen(const Match& match, int viewer, std::vector<Event>& out) 
     for (Event e : match.events()) {
         const bool mine = e.player == viewer;
         const bool from_prop = e.player < kMaxPlayers && match.players()[e.player].actor.team == Team::kProps;
-        if (e.what == What::kStageBegan) {
+        if (e.what == What::kStageBegan || e.what == What::kLaugh) {
             out.push_back(e);
             continue;
         }

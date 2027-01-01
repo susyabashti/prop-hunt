@@ -57,6 +57,8 @@ bool take_off_unowned(Profile& p, const Progress& progress, const std::vector<Hu
     for (size_t w = 0; w < weapon_table().size() && w < std::size(p.finish); ++w)
         if (p.finish[w] >= 0 && !progress.owns(weapon_table()[w].id, finish_table()[size_t(p.finish[w])].id, p.wear[w])) p.finish[w] = -1, p.wear[w] = 0, any = true;
     if (p.gloves >= 0 && !progress.owns("", glove_table()[size_t(p.gloves)].id, p.glove_wear)) p.gloves = -1, p.glove_wear = 0, any = true;
+    for (int part = 0; part < kPropParts; ++part)
+        if (uint8_t& which = p.prop.which[size_t(part)]; !progress.owns(PropPart(part), which)) which = 0, any = true;
     const auto mine = std::find_if(hunters.begin(), hunters.end(), [&](const HunterKind& h) { return h.id == p.hunter; });
     if (mine != hunters.end() && !can_be(progress, *mine)) {
         const auto first = std::find_if(hunters.begin(), hunters.end(), [&](const HunterKind& h) { return can_be(progress, h); });
@@ -75,6 +77,11 @@ std::string look_name(const Item& item) {
     const int look = item.weapon.empty() ? find_glove(item.look) : find_finish(item.look);
     if (look < 0) return item.look;
     return item.weapon.empty() ? glove_table()[size_t(look)].name : finish_table()[size_t(look)].name;
+}
+
+std::string gift_words(const PropGift& gift) {
+    static const char* const where[kPropParts] = {"for a new disguise", "out of your decoys", "when nobody found you"};
+    return where[size_t(gift.part)];
 }
 
 std::string wear_text(float wear) {

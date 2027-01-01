@@ -307,7 +307,7 @@ void show_between(const View& a, const View& b, double at, const std::function<b
     const float t = gap > 0 ? clamp(float(at - double(a.tick)) / gap, 0, 1) : 0;
     for (const SeenObject& o : a.objects) {
         if (without(o.id)) continue;
-        Client::Thing thing{o.id, o.form, from_grid(o.pose)};
+        Client::Thing thing{o.id, o.form, from_grid(o.pose), o.smoke};
         const SeenObject* next = &a == &b ? nullptr : b.object(o.id);
         if (next && next->form == o.form && !(next->pose == o.pose)) {
             const Pose to = from_grid(next->pose);
