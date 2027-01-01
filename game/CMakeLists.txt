@@ -67,6 +67,7 @@ add_library(game STATIC
   play/weapon_stage.cpp
   play/weapon_view.cpp
   progress/honours.cpp
+  progress/ledger.cpp
   progress/posters.cpp
   progress/progress.cpp
   render/arrange.cpp
@@ -157,6 +158,10 @@ add_test(NAME rules COMMAND rules_tests)
 add_executable(progress_tests tests/progress_tests.cpp)
 target_link_libraries(progress_tests PRIVATE game)
 add_test(NAME progress COMMAND progress_tests)
+
+add_executable(ledger_tests tests/ledger_tests.cpp)
+target_link_libraries(ledger_tests PRIVATE game)
+add_test(NAME ledger COMMAND ledger_tests)
 
 add_executable(online_tests tests/online_tests.cpp)
 target_link_libraries(online_tests PRIVATE game)

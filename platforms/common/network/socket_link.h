@@ -28,6 +28,7 @@ public:
     void flush() override;
     void drop(PeerId peer) override;
     int ping_ms(PeerId peer) const override;
+    uint64_t account(PeerId peer) const override;
 
 private:
     struct Peer {
@@ -45,6 +46,8 @@ public:
     static std::unique_ptr<SocketClient> open(const Invite& invite);
     // With a pass from the lobby service. It says where the server is, and is good for one connection.
     static std::unique_ptr<SocketClient> open(const Pass& pass);
+    // The same pass for a server that this machine knows by another address.
+    static Pass redirected(Pass pass, const std::array<uint8_t, 4>& address);
     ~SocketClient() override;
 
     State state() const override;

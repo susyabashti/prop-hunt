@@ -5,6 +5,7 @@
 
 #include "core/json.h"
 #include "net/protocol.h"
+#include "network/invite.h"
 #include "network/socket_link.h"
 #include "sim/map_file.h"
 
@@ -45,9 +46,11 @@ bool read_base64(std::string_view text, Pass& out) {
 class LinkWithPass : public ClientLink {
 public:
     LinkWithPass(const LobbyService& service, const std::string& path, const std::string& ask, std::shared_ptr<OnlineLobby> lobby) : lobby_(std::move(lobby)) {
-        service.post(service.url + path, ask, [mail = mail_](HttpAnswer answer) {
+        service.post(service.url + path, ask, [mail = mail_, url = service.url](HttpAnswer answer) {
+            // Asking the network for an address may take a moment, so it happens here, where nobody waits.
+            const auto address = answer.status == 201 ? address_of(url) : std::nullopt;
             const std::lock_guard lock(mail->mutex);
-            mail->answer = std::move(answer);
+            mail->answer = std::move(answer), mail->service_at = address;
         });
     }
 
@@ -69,9 +72,11 @@ public:
 private:
     void look() {
         std::optional<HttpAnswer> answer;
+        std::optional<std::array<uint8_t, 4>> service_at;
         {
             const std::lock_guard lock(mail_->mutex);
             answer.swap(mail_->answer);
+            service_at = mail_->service_at;
         }
         if (!answer) return;
         lobby_->unreachable = answer->status == 0;
@@ -85,6 +90,9 @@ private:
         Pass pass;
         const bool whole = Json::parse(answer->body, way, error) && read_base64(way["pass"].text, pass);
         const std::string code = short_code(way["code"].text);
+        // While the match runs beside the service, it is where the service was found. The address in the pass can be wrong for
+        // this machine: in a private network such as Tailscale, a friend may know the same server by another one.
+        if (way["beside"].as_bool(false) && service_at) pass = SocketClient::redirected(pass, *service_at);
         if (whole && !code.empty()) link_ = SocketClient::open(pass);
         if (!link_) {
             why_ = words_for(500);
@@ -97,6 +105,7 @@ private:
     struct Mail {
         std::mutex mutex;
         std::optional<HttpAnswer> answer;
+        std::optional<std::array<uint8_t, 4>> service_at;
     };
     std::shared_ptr<Mail> mail_ = std::make_shared<Mail>();  // Outlives this if the answer comes late.
     std::shared_ptr<OnlineLobby> lobby_;

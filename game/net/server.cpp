@@ -199,10 +199,12 @@ void Server::pass_on(int player, Talk& talk) {
 void Server::welcome(PeerId peer, const Hello& hello) {
     int player = -1;
     bool fresh = false;
-    // Someone coming back to the place that was kept for them.
-    if (hello.token)
-        for (int i = 0; i < kMaxPlayers; ++i)
-            if (seats_[size_t(i)].person && seats_[size_t(i)].token == hello.token) player = i;
+    const uint64_t account = link_.account(peer);
+    // Someone coming back to the place that was kept for them. An account has one place, whatever their game remembers.
+    for (int i = 0; i < kMaxPlayers; ++i) {
+        const Seat& s = seats_[size_t(i)];
+        if (s.person && s.account == account && (account || (hello.token && s.token == hello.token))) player = i;
+    }
     if (player >= 0) {
         Seat& s = seats_[size_t(player)];
         if (s.here) link_.drop(s.peer);
@@ -243,6 +245,7 @@ void Server::welcome(PeerId peer, const Hello& hello) {
     Seat& s = seats_[size_t(player)];
     s.person = s.here = true;
     s.peer = peer;
+    s.account = account;
     s.newest_input = match_.now();
     s.honours = hello.honours;
     s.knowledge = std::make_unique<Knowledge>(sight_, uint32_t(random_bits()));
@@ -360,6 +363,13 @@ void Server::give_out_replays() {
 
 // Everyone hears what they did themselves in the round that is over, also those who come back a little later.
 void Server::give_out_deeds() {
+    if (deeds_.round_ended()) {
+        const int round = match_.round().round;
+        if (round <= last_round_) ++match_count_;  // Also after one that everybody left before its end.
+        last_round_ = round;
+        for (int i = 0; i < kMaxPlayers; ++i)
+            if (const Seat& s = seats_[size_t(i)]; s.person && s.account) earned_.push_back({s.account, match_count_, deeds_.deeds(i)});
+    }
     for (int i = 0; i < kMaxPlayers; ++i) {
         Seat& s = seats_[size_t(i)];
         if (deeds_.round_ended() && s.person) s.deeds.push_back(deeds_.deeds(i));

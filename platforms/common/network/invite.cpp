@@ -1,6 +1,7 @@
 #include "network/invite.h"
 
 #include <arpa/inet.h>
+#include <netdb.h>
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -112,6 +113,19 @@ std::optional<std::array<uint8_t, 4>> own_address() {
     if (!ok) return {};
     std::array<uint8_t, 4> out;
     std::memcpy(out.data(), &own.sin_addr, 4);
+    return out;
+}
+
+std::optional<std::array<uint8_t, 4>> address_of(const std::string& url) {
+    const size_t slashes = url.find("//"), from = slashes == std::string::npos ? 0 : slashes + 2;
+    const std::string host = url.substr(from, url.find_first_of(":/?", from) - from);
+    addrinfo want = {}, *found = nullptr;
+    want.ai_family = AF_INET;
+    want.ai_socktype = SOCK_DGRAM;
+    if (host.empty() || getaddrinfo(host.c_str(), nullptr, &want, &found) || !found) return {};
+    std::array<uint8_t, 4> out;
+    std::memcpy(out.data(), &reinterpret_cast<const sockaddr_in*>(found->ai_addr)->sin_addr, 4);
+    freeaddrinfo(found);
     return out;
 }
 

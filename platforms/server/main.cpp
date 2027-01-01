@@ -1,7 +1,13 @@
 // A match server on its own, for machines without a screen. It prints the invite code players need.
 // With --watched, the lobby service runs it: the key comes in through the standard input, and it only says "ready" with the
 // version of its messages and "people" with how many are connected.
-// Usage: prop-server [--content FOLDER] [--map village] [--address a.b.c.d] [--port n] [--team 4..6] [--no-bots] [--code CODE] [--watched] [--version]
+// --results FILE adds a line for each round of each player with an account: "deeds ACCOUNT MATCH DEEDS", and says "results 1".
+// The file is locked for as long as the match server runs.
+// --rewards does not play at all. It carries out one order for an account: see game/progress/ledger.h.
+// Usage: prop-server [--content FOLDER] [--map village] [--address a.b.c.d] [--port n] [--team 4..6] [--no-bots] [--code CODE] [--watched] [--results FILE] [--version]
+//        prop-server --rewards [--content FOLDER]
+#include <fcntl.h>
+#include <sys/file.h>
 #include <unistd.h>
 
 #include <atomic>
@@ -14,6 +20,8 @@
 
 #include "net/server.h"
 #include "network/socket_link.h"
+#include "play/hunters.h"
+#include "progress/ledger.h"
 #include "sim/map_file.h"
 
 namespace {
@@ -42,6 +50,20 @@ void notice_when_alone() {
         alone = true;
     }).detach();
 }
+
+// The order is the first line of the standard input, and what the account holds the rest.
+int carry_out_order(const std::string& content) {
+    std::string all, error;
+    char part[4096];
+    for (size_t n; (n = std::fread(part, 1, sizeof part, stdin)) > 0;) all.append(part, n);
+    const std::vector<ph::HunterKind> hunters = ph::load_hunter_kinds(content, error);
+    if (hunters.empty()) return std::fprintf(stderr, "%s\n", error.c_str()), 2;
+    const size_t end = std::min(all.find('\n'), all.size());
+    const std::string text = ph::obey(all.substr(0, end), std::string_view(all).substr(std::min(end + 1, all.size())), ph::strangers_of(hunters), error);
+    if (text.empty()) return std::fprintf(stderr, "%s\n", error.c_str()), 1;
+    std::fwrite(text.data(), 1, text.size(), stdout);
+    return std::fflush(stdout) == 0 ? 0 : 2;
+}
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -54,7 +76,8 @@ int main(int argc, char** argv) {
     std::string content;
     MapId map = MapId::kVillage;
     options.seed = new_secret();
-    bool watched = false;
+    bool watched = false, rewards = false;
+    std::string results;
     for (int i = 1; i < argc; ++i) {
         const std::string arg = argv[i];
         const char* value = i + 1 < argc ? argv[i + 1] : nullptr;
@@ -67,6 +90,8 @@ int main(int argc, char** argv) {
         if (arg == "--version") return std::printf("%u\n", kProtocol), 0;
         if (arg == "--no-bots") options.bots = false;
         else if (arg == "--watched") watched = true;
+        else if (arg == "--rewards") rewards = true;
+        else if (arg == "--results" && value) results = value, ++i;
         else if (arg == "--content" && value) content = value, ++i;
         else if (arg == "--map" && map_named()) ++i;
         else if (arg == "--address" && value && std::sscanf(value, "%u.%u.%u.%u", &a, &b, &c, &d) == 4 && a < 256 && b < 256 && c < 256 && d < 256) invite.address = {uint8_t(a), uint8_t(b), uint8_t(c), uint8_t(d)}, ++i;
@@ -74,10 +99,11 @@ int main(int argc, char** argv) {
         else if (arg == "--team" && value && std::atoi(value) >= 1 && std::atoi(value) <= 6) options.rules.team_size = std::atoi(value), ++i;
         else if (arg == "--code" && value && read_invite(value)) invite = *read_invite(value), ++i;
         else {
-            std::fprintf(stderr, "Usage: prop-server [--content FOLDER] [--map village|workshop|harbor|kitchen|gulch|baths|layover|lido] [--address a.b.c.d] [--port n] [--team 1..6] [--no-bots] [--code CODE] [--watched] [--version]\n");
+            std::fprintf(stderr, "Usage: prop-server [--content FOLDER] [--map village|workshop|harbor|kitchen|gulch|baths|layover|lido] [--address a.b.c.d] [--port n] [--team 1..6] [--no-bots] [--code CODE] [--watched] [--results FILE] [--version]\n");
             return 2;
         }
     }
+    if (rewards) return carry_out_order(content);
     MapFile file;
     std::string error;
     if (!find_map(content, map, file, error)) {
@@ -93,6 +119,11 @@ int main(int argc, char** argv) {
     if (!link) {
         std::fprintf(stderr, "Could not listen on port %d.\n", invite.port);
         return kPortTaken;
+    }
+    std::FILE* paper = nullptr;
+    if (!results.empty()) {
+        paper = std::fopen(results.c_str(), "ae");
+        if (!paper || flock(fileno(paper), LOCK_EX | LOCK_NB)) return std::fprintf(stderr, "Could not write to %s.\n", results.c_str()), 1;
     }
     Server server(*link, options);
     if (watched) {
@@ -112,6 +143,16 @@ int main(int argc, char** argv) {
     int people = -1;
     while (!stopping) {
         server.step();
+        if (const std::vector<Server::Earned> earned = server.take_earned(); paper && !earned.empty()) {
+            for (const Server::Earned& e : earned) {
+                std::fprintf(paper, "deeds %016llx %d ", static_cast<unsigned long long>(e.account), e.match);
+                for (const uint8_t byte : write_deeds(e.deeds)) std::fprintf(paper, "%02x", byte);
+                std::fputc('\n', paper);
+            }
+            std::fflush(paper);
+            std::printf("results 1\n");
+            std::fflush(stdout);
+        }
         if (server.people() != people) {
             people = server.people();
             if (watched) std::printf("people %d\n", people);

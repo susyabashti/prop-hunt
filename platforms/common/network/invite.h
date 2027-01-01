@@ -25,5 +25,7 @@ std::optional<Invite> read_invite(const std::string& code);
 uint64_t new_secret();
 // This machine's address on its own network, or nothing without one.
 std::optional<std::array<uint8_t, 4>> own_address();
+// Where this machine finds the host in an address such as https://play.example.com/. It may have to ask the network.
+std::optional<std::array<uint8_t, 4>> address_of(const std::string& url);
 
 }  // namespace ph

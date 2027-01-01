@@ -4,6 +4,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <utility>
 
 #include "net/knowledge.h"
 #include "net/link.h"
@@ -36,6 +37,14 @@ public:
     int people() const;            // Connected right now.
     bool person(int player) const { return seats_[size_t(player)].person; }
 
+    // What people with an account did in each round that ended since the last call, for the service that pays them.
+    struct Earned {
+        uint64_t account = 0;
+        int match = 0;             // Counts the matches that this server has played, from 1.
+        RoundDeeds deeds;
+    };
+    std::vector<Earned> take_earned() { return std::exchange(earned_, {}); }
+
     // For films and tests: decides for the players run by the computer. Returns false to leave one to its Bot.
     using Director = std::function<bool(const Match& match, int player, Input& input)>;
     void direct(Director director) { director_ = std::move(director); }
@@ -48,6 +57,7 @@ private:
         bool here = false;         // Connected.
         PeerId peer = 0;
         uint64_t token = 0;
+        uint64_t account = 0;      // 0 for none.
         Tick left_at = 0;
         // Inputs wait here for the step they were made for.
         std::array<Input, 64> inputs;
@@ -99,6 +109,8 @@ private:
     std::array<Outfit, kMaxPlayers> outfits_;
     Recorder recorder_;
     DeedWatcher deeds_;
+    std::vector<Earned> earned_;
+    int match_count_ = 1, last_round_ = 0;
     std::vector<ServerLink::Happening> happenings_;
     uint64_t random_state_;
     int bots_made_ = 0;
