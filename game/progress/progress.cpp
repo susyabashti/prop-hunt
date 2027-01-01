@@ -10,22 +10,7 @@
 namespace ph {
 namespace {
 
-struct Tier {
-    const char* name;
-    float chance;
-    std::vector<std::string_view> looks;               // "gloves" stands for any pair.
-};
-// maestro, night-watch and alley-tag are not in here. They come with weapon levels.
-const std::array<Tier, size_t(Rarity::kCount)>& tiers() {
-    static const std::array<Tier, size_t(Rarity::kCount)> all = {{
-        {"Common", 0.55f, {"harbor-copper", "ripple-steel", "quench-blue", "halftone-dusk", "shard", "plaza-tile"}},
-        {"Fine", 0.30f, {"sapphire", "ruby", "emerald", "sundown-fade", "clockmaker", "bonehead"}},
-        {"Rare", 0.12f, {"nautilus", "scarab", "sea-opal", "amethyst"}},
-        {"Legendary", 0.03f, {"krakens-toll", "lantern-dragon", "gloves"}},
-    }};
-    return all;
-}
-constexpr std::string_view kPairs[] = {"kraken-gloves", "sapphire-gloves", "scarab-gloves", "quench-gloves", "maestro-gloves", "shard-gloves"};
+constexpr float kChances[size_t(Rarity::kCount)] = {0.55f, 0.27f, 0.12f, 0.05f, 0.01f};  // By rarity.
 
 struct WearRange {
     float chance, from, to;
@@ -54,18 +39,37 @@ float roll_wear(Chance& chance) {
     return std::floor(mix(kWear[i].from, kWear[i].to, chance.next()) * 10000) / 10000;
 }
 
-Item roll(Chance& chance, const std::vector<std::string>* carried, Rarity least) {
+// The skins of one rarity for one of the weapons in `of`, or for any weapon. Gloves go with all of them, and all pairs together
+// are as likely as one skin. What is in no barrel can no longer be won.
+struct Choice {
+    std::vector<const Finish*> skins;
+    std::vector<const Glove*> gloves;
+    size_t size() const { return skins.size() + !gloves.empty(); }
+};
+Choice choice_of(Rarity rarity, const std::vector<std::string>* of) {
+    Choice out;
+    for (const Finish& f : finish_table())
+        if (f.rarity == rarity && *f.barrel && (!of || of->empty() || std::find(of->begin(), of->end(), f.weapon) != of->end())) out.skins.push_back(&f);
+    for (const Glove& g : glove_table())
+        if (g.rarity == rarity && *g.barrel) out.gloves.push_back(&g);
+    return out;
+}
+
+Rarity roll_rarity(Chance& chance, const std::vector<std::string>* of, Rarity least) {
     size_t tier = 0;
     do {
         float r = chance.next();
-        for (tier = 0; tier + 1 < tiers().size() && r >= tiers()[tier].chance;) r -= tiers()[tier++].chance;
-    } while (tier < size_t(least));
+        for (tier = 0; tier + 1 < std::size(kChances) && r >= kChances[tier];) r -= kChances[tier++];
+    } while (tier < size_t(least) || !choice_of(Rarity(tier), of).size());
+    return Rarity(tier);
+}
+
+Item roll(Chance& chance, const std::vector<std::string>* of, Rarity rarity) {
+    const Choice all = choice_of(rarity, of);
+    const size_t at = size_t(chance.below(all.size()));
     Item item;
-    const Tier& t = tiers()[tier];
-    item.look = t.looks[size_t(chance.below(t.looks.size()))];
-    if (item.look == "gloves") item.look = kPairs[chance.below(std::size(kPairs))];
-    else if (carried && !carried->empty()) item.weapon = (*carried)[size_t(chance.below(carried->size()))];
-    else item.weapon = weapon_table()[size_t(chance.below(weapon_table().size()))].id;
+    if (at < all.skins.size()) item.weapon = all.skins[at]->weapon, item.look = all.skins[at]->id;
+    else item.look = all.gloves[size_t(chance.below(all.gloves.size()))]->id;
     item.wear = roll_wear(chance);
     item.pattern = chance.below(1000);
     return item;
@@ -77,16 +81,37 @@ std::string roll_hunter(const std::vector<Stranger>& all, const std::vector<std:
     float sum = 0;
     for (const Stranger& s : all)
         if (s.rarity < Rarity::kCount && std::find(had.begin(), had.end(), s.id) == had.end()) by_tier[size_t(s.rarity)].push_back(s.id);
-    for (size_t t = 0; t < by_tier.size(); ++t) sum += by_tier[t].empty() ? 0 : tiers()[t].chance;
+    for (size_t t = 0; t < by_tier.size(); ++t) sum += by_tier[t].empty() ? 0 : kChances[t];
     Chance chance{seed};
     float r = chance.next() * sum;
     std::string id;
     for (size_t t = 0; t < by_tier.size(); ++t) {
         if (by_tier[t].empty()) continue;
         id = by_tier[t][size_t(chance.below(by_tier[t].size()))];
-        if ((r -= tiers()[t].chance) < 0) break;
+        if ((r -= kChances[t]) < 0) break;
     }
     return id;
+}
+
+// See read_text in the header.
+void move_to_own_weapon(Progress& p) {
+    const auto made_for = [](const Item& i) -> const Finish* {  // Nothing for one that is where it belongs, or that we do not know.
+        if (i.weapon.empty() || fits(i.weapon, i.look)) return nullptr;
+        const auto at = std::find_if(finish_table().begin(), finish_table().end(), [&](const Finish& f) { return i.look == f.id; });
+        return at == finish_table().end() ? nullptr : &*at;
+    };
+    std::vector<Item> kept;
+    for (Item& i : p.items)
+        if (!made_for(i)) kept.push_back(i);
+    for (Item& i : p.items) {
+        const Finish* const own = made_for(i);
+        if (!own) continue;
+        i.weapon = own->weapon;
+        if (std::any_of(kept.begin(), kept.end(), [&](const Item& k) { return k.weapon == i.weapon && k.look == i.look && k.wear <= i.wear; })) ++p.barrels;
+        else kept.push_back(std::move(i));
+    }
+    p.items = std::move(kept);
+    if (std::any_of(p.offer.begin(), p.offer.end(), made_for)) p.offer.clear(), ++p.barrels;  // It is filled again.
 }
 
 std::string_view next(std::string_view& text, char until) {
@@ -94,9 +119,6 @@ std::string_view next(std::string_view& text, char until) {
     std::string_view part = text.substr(0, end);
     text.remove_prefix(end == std::string_view::npos ? text.size() : end + 1);
     return part;
-}
-bool good_id(std::string_view id) {
-    return !id.empty() && id.size() <= 32 && std::all_of(id.begin(), id.end(), [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-'; });
 }
 
 }  // namespace
@@ -121,15 +143,6 @@ std::optional<PropGift> prop_gift(int level, int climbs) {
     const size_t i = size_t(climbs * kEachClimb + (level - kFirst) / kEvery);
     if (i >= std::size(kOrder)) return {};
     return PropGift{kOrder[i].part, find_prop_part(kOrder[i].part, kOrder[i].id)};
-}
-
-const char* rarity_name(Rarity r) { return r < Rarity::kCount ? tiers()[size_t(r)].name : ""; }
-Rarity rarity_of(std::string_view look) {
-    if (std::find(std::begin(kPairs), std::end(kPairs), look) != std::end(kPairs)) return Rarity::kLegendary;
-    for (size_t t = 0; t < tiers().size(); ++t)
-        for (std::string_view one : tiers()[t].looks)
-            if (one == look && one != "gloves") return Rarity(t);
-    return Rarity::kCount;
 }
 
 // --- XP ---
@@ -182,7 +195,7 @@ void Progress::add(const RoundDeeds& d, int today) {
             match.mastery_before.try_emplace(weapon.id, mastery_at(m.xp).level);
             m.xp += with * times_for(weapon);
             m.catches += w.catches, catches += w.catches, match.with[weapon.id] += w.catches;
-            pay_mastery(weapon.id, today);
+            pay_mastery(weapon.id);
         }
         // What is left of the seconds counts towards the next round.
         const int before = match.count[MatchPay::kHidden], blocks = (before + d.seconds_hidden) / Pay::kHiddenSeconds - before / Pay::kHiddenSeconds;
@@ -191,7 +204,7 @@ void Progress::add(const RoundDeeds& d, int today) {
         if (const std::string hiding(kHidingSkill); hidden) {
             match.mastery_before.try_emplace(hiding, mastery_of(hiding).level);
             mastery[hiding].xp += hidden;
-            pay_mastery(hiding, today);
+            pay_mastery(hiding);
         }
         line(MatchPay::kSurvived, d.survived, Pay::kSurvived);
         line(MatchPay::kEscapes, d.escapes, Pay::kEscape);
@@ -281,23 +294,13 @@ int Progress::mastery_for_catches(int weapon, int catches, bool alone) {
     return (alone ? (paid + 1) / 2 : paid) * times_for(weapon_table()[size_t(weapon)]);
 }
 
-void Progress::pay_mastery(const std::string& what, int today) {
+void Progress::pay_mastery(const std::string& what) {
     Mastery& m = mastery[what];
-    const auto give = [&](std::string_view weapon, const char* look) {
-        // As good as new. Which of those is all that is left to chance, and nobody gains by knowing it.
-        Chance chance{std::hash<std::string_view>()(weapon) ^ uint64_t(items.size()) << 32 ^ uint64_t(today)};
-        const float wear = std::floor(chance.next() * 700) / 10000;
-        items.push_back({std::string(weapon), look, wear, chance.below(1000), today});
-    };
-    const auto has_tag = [&](std::string_view weapon) { return std::any_of(items.begin(), items.end(), [&](const Item& i) { return i.weapon == weapon && i.look == "alley-tag"; }); };
     for (const int now = mastery_at(m.xp).level; m.paid < now;) {
         ++m.paid;
-        if (m.paid == 10) picks.push_back(what);
-        else if (what != kHidingSkill && m.paid == 15) give(what, "maestro");
-        else if (what != kHidingSkill && m.paid == 20) give(what, "night-watch");
-        else if (what == kHidingSkill && m.paid == 20)
-            for (const Weapon& w : weapon_table())
-                if (!has_tag(w.id)) give(w.id, "alley-tag");
+        if (m.paid != 10 && m.paid != 15 && m.paid != 20) continue;
+        if (what != kHidingSkill) picks.push_back(what);
+        else if (m.paid != kHidingSmoke) ++barrels;
     }
 }
 
@@ -339,7 +342,7 @@ bool Progress::owns(std::string_view weapon, std::string_view look, float wear) 
 void Progress::open_barrel(const std::vector<std::string>& carried, uint64_t seed) {
     if (!offer.empty()) return;
     if (barrels + golden <= 0) {
-        if (!picks.empty()) open_pick(carried, seed);
+        if (!picks.empty()) open_pick(seed);
         return;
     }
     const bool gold = golden > 0;
@@ -347,8 +350,10 @@ void Progress::open_barrel(const std::vector<std::string>& carried, uint64_t see
     ++since_legendary;
     Chance chance{seed};
     const auto add = [&](const std::vector<std::string>* of, Rarity least) {
+        // How rare it will be is settled first. So whoever already has the usual ones does not get more of the rare ones.
+        const Rarity rarity = roll_rarity(chance, of, least);
         for (int tries = 0;; ++tries) {
-            Item item = roll(chance, of, least);
+            Item item = roll(chance, tries < 200 ? of : nullptr, rarity);  // Then one for another weapon.
             if (std::any_of(offer.begin(), offer.end(), [&](const Item& o) { return o.weapon == item.weapon && o.look == item.look; })) continue;
             // Whoever has nearly everything may have to take one again.
             const bool better = std::none_of(items.begin(), items.end(), [&](const Item& i) { return i.weapon == item.weapon && i.look == item.look && i.wear <= item.wear; });
@@ -356,26 +361,19 @@ void Progress::open_barrel(const std::vector<std::string>& carried, uint64_t see
         }
     };
     add(&carried, gold ? Rarity::kRare : Rarity::kCommon);
-    add(nullptr, since_legendary >= kPatience ? Rarity::kLegendary : gold ? Rarity::kRare : Rarity::kFine);
+    add(nullptr, since_legendary >= kPatience ? Rarity::kLegendary : gold ? Rarity::kRare : Rarity::kUncommon);
     add(nullptr, gold ? Rarity::kRare : Rarity::kCommon);
-    if (std::any_of(offer.begin(), offer.end(), [](const Item& i) { return rarity_of(i.look) == Rarity::kLegendary; })) since_legendary = 0;
+    if (std::any_of(offer.begin(), offer.end(), [](const Item& i) { return rarity_of(i.weapon, i.look) == Rarity::kLegendary; })) since_legendary = 0;
     for (size_t i = offer.size() - 1; i > 0; --i) std::swap(offer[i], offer[size_t(chance.below(i + 1))]);
 }
 
-// Three skins for one weapon, or the same skin for each of those that are carried.
-void Progress::open_pick(const std::vector<std::string>& carried, uint64_t seed) {
+// Three skins for one weapon.
+void Progress::open_pick(uint64_t seed) {
     Chance chance{seed};
-    const std::string what = picks.front();
+    const std::vector<std::string> only = {picks.front()};
     picks.erase(picks.begin());
-    if (what == kHidingSkill) {
-        for (const std::string& weapon : carried) {
-            if (offer.size() < 3) offer.push_back({weapon, "alley-tag", std::floor(chance.next() * 700) / 10000, chance.below(1000)});
-        }
-        return;
-    }
-    const std::vector<std::string> only = {what};
     for (int tries = 0; offer.size() < 3; ++tries) {
-        Item item = roll(chance, &only, Rarity::kCommon);
+        Item item = roll(chance, &only, roll_rarity(chance, &only, Rarity::kCommon));
         if (item.weapon.empty() || std::any_of(offer.begin(), offer.end(), [&](const Item& o) { return o.look == item.look; })) continue;
         const bool better = std::none_of(items.begin(), items.end(), [&](const Item& i) { return i.weapon == item.weapon && i.look == item.look && i.wear <= item.wear; });
         if (better || tries > 2000) offer.push_back(std::move(item));
@@ -400,10 +398,11 @@ void Progress::choose_stranger(const std::vector<Stranger>& all, uint64_t chance
     if (stranger.empty()) barrels += strangers, strangers = 0;
 }
 
-std::string Progress::meet_stranger() {
+std::string Progress::meet_stranger(int today) {
     if (strangers <= 0 || stranger.empty()) return "";
     --strangers;
     hunters.push_back(std::move(stranger));
+    if (today > 0) hunter_days[hunters.back()] = today;
     stranger.clear();
     return hunters.back();
 }
@@ -411,7 +410,7 @@ std::string Progress::meet_stranger() {
 // --- Saving ---
 
 std::string to_text(const Progress& p) {
-    std::string out = "# A Fistful of Props: what this player has earned\nformat 1\n";
+    std::string out = "# A Fistful of Props: what this player has earned\nformat 2\n";
     char line[160];
     const auto number = [&](const char* name, int value) { std::snprintf(line, sizeof line, "%s %d\n", name, value), out += line; };
     number("level", p.level), number("xp", p.xp), number("week", p.week), number("week-xp", p.week_xp), number("matches", p.matches);
@@ -434,7 +433,10 @@ std::string to_text(const Progress& p) {
     const auto skin = [&](const char* name, const Item& i) {
         std::snprintf(line, sizeof line, "%s %s %s %.4f %d %d\n", name, i.weapon.empty() ? "gloves" : i.weapon.c_str(), i.look.c_str(), double(i.wear), i.pattern, i.day), out += line;
     };
-    for (const std::string& h : p.hunters) out += "hunter " + h + "\n";
+    for (const std::string& h : p.hunters) {
+        const auto day = p.hunter_days.find(h);
+        out += "hunter " + h + (day == p.hunter_days.end() ? "" : " " + std::to_string(day->second)) + "\n";
+    }
     number("strangers", p.strangers);
     if (!p.stranger.empty()) out += "stranger " + p.stranger + "\n";
     for (const Item& i : p.items) skin("item", i);
@@ -447,11 +449,13 @@ void read_text(std::string_view text, Progress& p) {
     p = {};
     p.everything = everything;
     constexpr int kMany = 1000000000;
+    int format = 1;
     while (!text.empty()) {
         std::string_view line = next(text, '\n');
         const std::string_view name = next(line, ' ');
         const auto number = [&](int low, int high) { return std::clamp(std::atoi(std::string(next(line, ' ')).c_str()), low, high); };
-        if (name == "level") p.level = number(1, kTopLevel);
+        if (name == "format") format = number(1, kMany);
+        else if (name == "level") p.level = number(1, kTopLevel);
         else if (name == "xp") p.xp = number(0, kMany);
         else if (name == "week") p.week = number(0, kMany);
         else if (name == "week-xp") p.week_xp = number(0, kMany);
@@ -484,7 +488,9 @@ void read_text(std::string_view text, Progress& p) {
             if (one.kind >= kSmallPosters) p.posters.big = one;
             else if (one.kind >= 0 && p.posters.small.size() < size_t(Posters::kMost)) p.posters.small.push_back(one);
         } else if (name == "pick") {
-            if (const std::string_view what = next(line, ' '); what == kHidingSkill || find_weapon(std::string(what).c_str()) >= 0) p.picks.emplace_back(what);
+            const std::string_view what = next(line, ' ');
+            if (what == kHidingSkill) ++p.barrels;     // Until 2027 hiding brought a pick, too.
+            else if (find_weapon(std::string(what).c_str()) >= 0) p.picks.emplace_back(what);
         }
         // From before weapons had levels.
         else if (name == "hiding-xp") p.mastery[std::string(kHidingSkill)].xp = number(0, kMany);
@@ -492,7 +498,10 @@ void read_text(std::string_view text, Progress& p) {
         else if (name == "stranger") {
             if (const std::string_view who = next(line, ' '); good_id(who)) p.stranger = who;
         } else if (name == "hunter") {
-            if (const std::string_view who = next(line, ' '); good_id(who) && p.hunters.size() < kMostSaved && std::find(p.hunters.begin(), p.hunters.end(), who) == p.hunters.end()) p.hunters.emplace_back(who);
+            if (const std::string_view who = next(line, ' '); good_id(who) && p.hunters.size() < kMostSaved && std::find(p.hunters.begin(), p.hunters.end(), who) == p.hunters.end()) {
+                p.hunters.emplace_back(who);
+                if (const int day = number(0, kMany)) p.hunter_days[p.hunters.back()] = day;
+            }
         } else if (name == "weapon-xp") {
             if (const std::string_view weapon = next(line, ' '); good_id(weapon)) p.mastery[std::string(weapon)].xp = number(0, kMany);
         } else if (name == "item" || name == "offer") {
@@ -507,6 +516,7 @@ void read_text(std::string_view text, Progress& p) {
         }
     }
     if (!p.stranger.empty() && std::find(p.hunters.begin(), p.hunters.end(), p.stranger) != p.hunters.end()) p.stranger.clear();
+    if (format < 2) move_to_own_weapon(p);
     if (p.level < kTopLevel) p.xp = std::min(p.xp, xp_to_next(p.level) - 1);
     p.begin_match();
 }

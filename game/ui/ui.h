@@ -89,6 +89,7 @@ public:
     WidgetId focus() const { return show_focus_ ? focus_ : 0; }
     bool focus_moved_sideways() const { return sideways_ && !asleep; }  // Since the last frame, with keys or a stick.
     void set_focus(WidgetId w) { focus_ = w; }
+    void lead_to(WidgetId w) { focus_ = w, show_focus_ = by_hand_ = true; }  // And shows it, as a key does.
     void forget_focus() { focus_ = first_ = main_ = 0; }
     void raise_layer() { ++layer_, paint.lie_over(); }  // Widgets from here on take all input, as an open list does.
     void lower_layer() { --layer_; }

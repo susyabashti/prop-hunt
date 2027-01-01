@@ -135,8 +135,8 @@ on any weapon, and one set of clips moves them all. `game/play/armory.h` does th
   arms, gloves and clips of a match, seen as on a screen as wide as the window. A new weapon needs nothing for this either.
 - Inspecting works there by the rules of a match: one press plays `inspect`, a second one within 0.45 seconds `show`. The
   sounds are those of the match, from `game/audio/match_sounds`.
-- Wherever a weapon is small, a still picture shows it: `content/ui/pictures/weapon-skins.webp` has every weapon in every
-  finish. A new one of either needs `python game_pictures.py look-` in `art/weapons`.
+- Wherever a weapon is small, a still picture shows it: `content/ui/pictures/skins-<barrel>.webp` has the skins of each barrel, and
+  `skins-plain.webp` the weapons without one. A new one needs `python game_pictures.py look-<weapon>--<look>` in `art/weapons`.
 
 ### Simpler versions
 
@@ -274,8 +274,8 @@ Paint no lighting into base colour. Keep it between about 0.04 and 0.85 so bounc
 ### Painted surfaces
 
 Weapons and gloves come without colours. When one is loaded, the game paints it from the bare material, the finish,
-how worn it is and its pattern number. So every finish fits every weapon in every condition, with no pictures stored
-for each. The rules are in `game/render/paint.h`, and the review page in `art/weapons/page/finish.js` follows the
+how worn it is and its pattern number. So a skin works in every condition, with no pictures stored
+for each. Which weapon a skin is for is a rule of the game, in `game/progress/skins.cpp`. The rules are in `game/render/paint.h`, and the review page in `art/weapons/page/finish.js` follows the
 same ones: change both together.
 
 | Picture | Channels, all linear |
