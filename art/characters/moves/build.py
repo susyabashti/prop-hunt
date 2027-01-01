@@ -129,6 +129,8 @@ def main(model, weapons, out, *only):
         add(f"carry-{gun}", [g.carry(p) for p in np.linspace(0, 1, 21)], dict(length=1.0), both)
         add(f"kneel-{gun}", still(g.crouched()), dict(length=1.0), both)
         add(f"creep-{gun}", [g.crouched(p) for p in np.linspace(0, 1, 21)], dict(length=1.0), both)
+        if wanted(f"slide-{gun}"):
+            g.beside_gear(slide.DOWN)
         add(f"slide-{gun}", over(g.slide, slide.DOWN, 60), dict(length=slide.DOWN), ARM["r"])
         if kind == "long":
             add(f"low-{gun}", *g.idle(hunter(who).WAYS, stand.SECONDS), ARM["l"] + ARM["r"])
