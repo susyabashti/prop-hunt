@@ -328,7 +328,7 @@ def pieces():
     for j in range(2):  # its two ends
         x, F = silk[f"x{j}"], silk[f"F{j}"]
         n_, m_ = silk[f"size{j}"]
-        h = a.hi(x, F, ridge=sew.ridges(x, F, 3), tu=np.tile(np.linspace(-0.5, 0.5, n_), m_).astype(np.float32), tv=np.repeat(np.linspace(0, 1, m_), n_).astype(np.float32))
+        h = a.hi(x, F, by_facing=0.012, ridge=sew.ridges(x, F, 8), tu=np.tile(np.linspace(-0.5, 0.5, n_), m_).astype(np.float32), tv=np.repeat(np.linspace(0, 1, m_), n_).astype(np.float32))
         y, T = a.lighter(x, F, 270)
         two = np.argsort(-y[:, 2])[:2]
         Wy = hangs(y, B)
