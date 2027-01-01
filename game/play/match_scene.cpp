@@ -441,6 +441,11 @@ void MatchScene::show_objects(Scene& scene, const Session& session, float second
     const auto walks = [&](int player, float3 foot, bool slides, bool crouches) {
         here[size_t(player)] = true;
         scene.pushes.push_back(float4(foot, 0.30f));
+        // Smoke follows whoever runs through it. Not for Props: that would show where one goes.
+        if (Footing& was = feet_[size_t(player)]; was.known && seconds > 0) {
+            const float3 velocity = (foot - was.last) / seconds;
+            if (const float speed = length(velocity); speed > 0.5f && speed < 20) effects_->stir(foot + float3(0, 0.9f, 0), 0.55f, velocity);
+        }
         touch_ground(session, feet_[size_t(player)], foot, 0.26f, 0.8f, kHunterEye, seconds, slides);
         // Treading water makes small rings.
         Footing& f = feet_[size_t(player)];

@@ -11,11 +11,16 @@
 #                                 Options that start with --moves make a film, 30 pictures for each second:
 #                                 slide --moves slide --from side --hunter-is marshal --weapon ak-47
 #                                 caught --moves caught
+#                                 Options that start with --film do the same for an effect, 60 for each second:
+#                                 change --film form-change --size 1280x800
+#                                 Options that start with --effects-benchmark write how long effects take, as text. On
+#                                 GitHub's machines that only helps to compare one version with another:
+#                                 cost --effects-benchmark --size 1728x1117
 #                                 With - for LIST it reads the lines from the standard input.
 #
 # Build the game first. platforms/macos/README.md lists the options.
 set -o pipefail
-case "${1:---help}" in -h|--help) sed -n '2,14p' "$0" | cut -c3-; exit 0;; esac
+case "${1:---help}" in -h|--help) sed -n '2,19p' "$0" | cut -c3-; exit 0;; esac
 out=$1 list=$2 root="$(dirname "$0")/.."
 app="$root/build/platforms/macos/A Fistful of Props.app/Contents/MacOS/A Fistful of Props"
 failed=0
@@ -32,6 +37,8 @@ if [ -n "$list" ]; then
         case $options in
             --side*) mkdir -p "$out/$name" && draw "$name" --match-pictures "$out/$name" --quick $options;;
             --moves*) mkdir -p "$out/$name" && draw "$name" --match-film "$out/$name" $options;;
+            --film*) mkdir -p "$out/$name" && draw "$name" --effects-pictures "$out/$name" $options;;
+            --effects-benchmark*) "$app" $options < /dev/null | tee "$out/$name.txt";;
             *) draw "$name" --screenshot "$out/$name.png" $options;;
         esac
     done < <(cat -- "$list")

@@ -1910,6 +1910,48 @@ void licences_are_complete() {
 
 }  // namespace
 
+// The first launch: the studio's film, then the game's logo, then the main menu.
+void the_game_introduces_itself() {
+    Game g;
+    g.ui.settings.read_aloud = true;
+    g.ui.behind_film = true;
+    g.ui.arrive();
+    g.run(3);
+    const auto parts = [&] { return shows(g.ui.painter().shapes(), kLogoParts); };
+    CHECK(g.ui.arriving() && g.ui.quiet() && g.heard.empty() && g.said.empty(), "it began behind the film");
+    CHECK(!shows(g.ui.painter().shapes(), kLogo), "the logo is on the menu already");
+    g.ui.behind_film = false;
+    g.run(1.2f);
+    CHECK(parts() && g.ui.quiet() && g.heard == std::vector<Cue>({Cue::kJump, Cue::kPeek}), "%zu sounds", g.heard.size());
+    g.run(1.2f);
+    CHECK(!g.ui.arriving() && !g.ui.quiet() && !parts() && shows(g.ui.painter().shapes(), kLogo), "the menu is there");
+    CHECK(!g.said.empty(), "and is read aloud");
+    g.press(Key::kReturn);
+    CHECK(g.ui.screen() == Screen::kPlay, "Return opens Play");
+
+    Game hurried;
+    hurried.ui.arrive();
+    hurried.run(0.5f);
+    hurried.press(Key::kReturn);  // Only brings the menu.
+    CHECK(hurried.ui.screen() == Screen::kMain && !hurried.ui.quiet(), "a key brings the menu, and does nothing else");
+    hurried.run(0.6f);
+    CHECK(!hurried.ui.arriving(), "it takes too long after a key");
+    hurried.press(Key::kReturn);
+    CHECK(hurried.ui.screen() == Screen::kPlay, "the next key is for the menu");
+
+    Game invited;  // A friend's link started the game.
+    invited.ui.arrive();
+    invited.ui.open_friends(true);
+    invited.run(0.1f);
+    CHECK(!invited.ui.arriving(), "the logo is in the way of an invitation");
+
+    Game calm;
+    calm.ui.settings.reduce_motion = true;
+    calm.ui.arrive();
+    calm.run(0.1f);
+    CHECK(!calm.ui.arriving() && shows(calm.ui.painter().shapes(), kLogo), "it moves for somebody who wants less of that");
+}
+
 int main() {
     std::ifstream file(PH_UI_ATLAS, std::ios::binary);
     atlas_bytes.assign(std::istreambuf_iterator<char>(file), {});
@@ -1923,6 +1965,7 @@ int main() {
     pictures_have_the_size_the_catalogue_gives();
     gloves_keep_their_ids();
     every_screen_draws();
+    the_game_introduces_itself();
     a_selector_shows_where_it_stands();
     hunters_never_see_a_living_props_form();
     nothing_covers_your_prop();

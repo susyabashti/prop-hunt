@@ -70,6 +70,7 @@ between bots, which has to be the same everywhere.
 
 | Part | What it does |
 | :--- | :--- |
+| `game/ui/opening` | The studio's film at the start of the game: what it shows at each moment, how it waits for the game, and how a key skips it. `game/render/opening.h` paints its lake. See [art/opening](../../art/opening/) |
 | `game/ui/match_flow` | Answers what the player asks for in the menus, runs the session, and fills in the two states the interface shows |
 | `game/play/session` | One player's side of a match. The app hands it what the player did and reads back what to draw |
 | `game/play/playback` | Shows a replay of a catch, a moment at a time. The session then answers for that Hunter instead of for you, so the scene and the sounds go on as usual |
@@ -110,7 +111,7 @@ pictures take 40 MB, and those of a weapon 16 to 67 MB.
 | 3 | Depth and normals | Surface positions at half size, for the next pass | |
 | 4 | Ambient occlusion | Grounds every object, including locked Props | Settings |
 | 5 | Sunlit air | God rays and depth haze, worked out on a coarse 3D grid | Settings |
-| 6 | Smoke | Smoke and wide soft light, into a smaller picture. Left out when there is none | `game/render/sprites.h` |
+| 6 | Smoke | Smoke and wide soft light, into a smaller picture. Left out when there is none | `game/render/cloud.h`, `game/render/sprites.h` |
 | 7 | Main pass | Smoke that hides everything, then all surfaces, lit in one go with 4x anti-aliasing, then thinner smoke, sparks and splashes over them | Shared material maths, `game/render/sprites.h` |
 | 8 | Motion | How far everything moved since the last picture. Only for motion blur, which follows here, and frames in between | `game/render/motion.h` |
 | 9 | Bloom | Soft glow on bright glints and lamps | Settings |
@@ -162,9 +163,16 @@ pictures take 40 MB, and those of a weapon 16 to 67 MB.
   not stretched at the edges of the screen and never sink into a wall. They do not cast shadows yet.
 - **Only Hunters get a rim light.** Props never do, because it would give them away. The one exception is the brief
   warm rim of a hit, which a living Prop, a decoy and an ordinary object all get in the same way.
-- **Smoke is flat squares that are shaded as balls.** Shared code moves them, sorts them and says how each one looks.
+- **Small smoke is flat squares that are shaded as balls.** Shared code moves them, sorts them and says how each one looks.
   The renderer only gathers the light on them and fades them where they meet something solid, using the depth from
   pass 3. Pieces that fall and bounce are ordinary objects.
+- **Large smoke is a cloud of moving air, not a set of squares.** `game/play/smoke.cpp` works out the air around each
+  burst on a grid of at most 40,000 cells, 60 times a second: it swells, rolls up at its edges, rises, and goes round
+  walls. The next step is worked out ahead on another thread. If it is not ready in time it is waited for, so a cloud
+  always looks the same. The renderer gets two small 3D pictures for each cloud, one with the smoke and how far the air
+  has moved, and one with how much light gets there. `game/render/cloud.h` follows a ray through them, and a noise that
+  moves along with the air adds the billows. Only Hunters and bullets stir a cloud. A Prop never does, because that would
+  show where it runs.
 - **Thick smoke saves work instead of costing it.** A bang close by covers every pixel many times over. That happens in
   a picture with fewer points, 2 to 8 times fewer across and down, the nearest smoke first. Where that picture hides
   everything, it goes into the main pass before all surfaces, and nothing behind it is drawn. That step has a cost

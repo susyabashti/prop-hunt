@@ -1,7 +1,9 @@
-// Smoke, flames, sparkles, splashes and bullet marks: everything in Scene::sprites. This file only puts the
-// squares in place and gathers the light on them. How each one looks is in render/sprites.h, and why there are three
+// Smoke, flames, sparkles, splashes and bullet marks: everything in Scene::sprites and
+// Scene::clouds. This file only puts them in place and gathers the light on them. How each one looks is in
+// render/sprites.h, and for smoke in render/cloud.h. Why there are three
 // layers is in render/billow.h.
 #include "common.h"
+#include "render/cloud.h"
 #include "render/reach.h"
 #include "render/sprites.h"
 
@@ -169,7 +171,7 @@ struct SmokeStart {
     float2 place [[color(1)]];
     float4 scene [[color(2)]];  // How deep it is, and its closest part. Then what smoke_fragment adds up.
 };
-fragment SmokeStart smoke_start_fragment(WholeVertex in [[stage_in]], constant SmokeArea& area [[buffer(5)]], depth2d<float> depth [[texture(7)]]) {
+fragment SmokeStart smoke_start_fragment(WholeVertex in [[stage_in]], constant GpuFrame& f [[buffer(2)]], constant SmokeArea& area [[buffer(5)]], depth2d<float> depth [[texture(7)]]) {
     constexpr sampler nearest(filter::nearest, address::clamp_to_edge);
     const float2 at = in.position.xy / area.points, beside = 0.75f / area.points;
     const float middle = depth.sample(nearest, at);
@@ -179,7 +181,14 @@ fragment SmokeStart smoke_start_fragment(WholeVertex in [[stage_in]], constant S
     const float farthest = min(min(low.x, low.y), min(low.z, low.w)), closest = max(max(high.x, high.y), max(high.z, high.w));
     // On a floor or a wall these numbers change evenly, however steeply it is seen. There the middle is exact.
     const bool even = abs(dot(a + b + c + d, float4(1.f / 16)) - middle) < 0.01f * middle && closest - farthest < 0.3f * middle;
-    const float surface = even ? middle : farthest;
+    float surface = even ? middle : farthest;
+    // The bottom of a groove, such as between the boards of a barrel, counts as level with its two sides. Otherwise the
+    // smoke would go on inside, and show as a bright line.
+    const float2 apart = 1.75f / area.points;
+    const float left = depth.sample(nearest, at - float2(apart.x, 0)), right = depth.sample(nearest, at + float2(apart.x, 0));
+    const float over = depth.sample(nearest, at - float2(0, apart.y)), under = depth.sample(nearest, at + float2(0, apart.y));
+    const float sides = max(min(left, right), min(over, under));
+    if (sides > surface && f.camera_near.w * (sides - surface) < 1.2f * sides * surface) surface = sides;  // Up to 1.2 m deep.
     return {half4(0), float2(in_front_of(surface)), float4(surface, even ? middle : closest, 0, in_front_of(surface))};
 }
 
@@ -194,8 +203,22 @@ struct SmokeOut {
 };
 inline float shows(float4 c) { return c.w + 0.25f * luminance(c.xyz); }
 
+// Puts `c` under what is there. `itself` is the depth of its own middle, `goes` where it counts as being, and `in_front`
+// how much of it is in front of the closest thing there.
+inline SmokeOut put_under(float4 c, float itself, float goes, float in_front, half4 before, float2 place, float4 scene) {
+    const half4 after = before + half4(c);
+    const float part = shows(c), all = max(shows(float4(after)), 1e-4f);
+    scene.z += part * in_front;
+    scene.w = mix(scene.w, goes, saturate(part / all));
+    const float middle = mix(place.y, itself, saturate(part / all));
+    // Compared as the eye sees it. A bang is so bright that all else would count for nothing.
+    const bool covers = scene.z / (1 + scene.z) > 0.45f * all / (1 + all);
+    return {after, float2(covers ? max(max(scene.w, middle), in_front_of(scene.y)) : scene.w, middle), scene};
+}
+
 fragment SmokeOut smoke_fragment(SpriteVertex in [[stage_in]], half4 before [[color(0)]], float2 place [[color(1)]], float4 scene [[color(2)]],
-                                 const device GpuSprite* sprites [[buffer(4)]], constant GpuFrame& f [[buffer(2)]], texture2d<float> billow [[texture(8)]]) {
+                                 const device GpuSprite* sprites [[buffer(4)]], constant GpuFrame& f [[buffer(2)]], texture2d<float> billow [[texture(8)]],
+                                 texture3d<float> noise [[texture(13)]]) {
     if (before.w > 0.99h) return {before, place, scene};
     const GpuSprite s = sprites[in.which];
     const int kind = int(s.look.x);
@@ -204,7 +227,7 @@ fragment SmokeOut smoke_fragment(SpriteVertex in [[stage_in]], half4 before [[co
     const float2 gaps = f.camera_near.w / max(scene.xy, 1e-6f) - in.away + (kind == PH_SPRITE_SHOCK ? 0.03f + 0.015f * in.away : bulge);
     if (gaps.x <= 0) return {before, place, scene};
     float4 c;
-    if (kind == PH_SPRITE_PUFF) c = shade_puff(in.p, billow_at(in, s, billow), s.colour, s.glow.w, s.look.y, light_on(in));
+    if (kind == PH_SPRITE_PUFF) c = shade_small_puff(in.p, s.colour, s.glow.w, s.look.z, s.look.y, light_on(in), noise);
     else if (kind == PH_SPRITE_WISP) c = shade_wisp(in.p, billow_at(in, s, billow), s.colour, s.look.y, light_on(in));
     else if (kind == PH_SPRITE_GLOW) c = shade_glow(in.p, s.glow.xyz, s.look.y);
     else if (kind == PH_SPRITE_SHOCK) c = shade_shock(in.p, billow_at(in, s, billow), s.glow.xyz, s.colour.w, s.look.y);
@@ -213,17 +236,138 @@ fragment SmokeOut smoke_fragment(SpriteVertex in [[stage_in]], half4 before [[co
     const float fade = sprite_fade(kind, s.at_size.w, gaps.x, in.away);
     c *= fade * float(1 - before.w);
     c.xyz = seen_through_air(in, c);
-    const half4 after = before + half4(c);
-    const float part = shows(c), all = max(shows(float4(after)), 1e-4f);
     // Light has no place of its own. It counts as being on what it falls on.
     const bool light = kind == PH_SPRITE_GLOW || kind == PH_SPRITE_FLARE || kind == PH_SPRITE_FIRE || kind == PH_SPRITE_SHOCK;
     const float itself = clamp(f.camera_near.w / max(in.away - 0.5f * bulge, 0.05f), in_front_of(scene.x), 0.4999f);
-    if (gaps.y > 0) scene.z += part * saturate(sprite_fade(kind, s.at_size.w, gaps.y, in.away) / max(fade, 1e-4f));
-    scene.w = mix(scene.w, light ? well_in_front_of(scene.x) : itself, saturate(part / all));
-    const float middle = mix(place.y, itself, saturate(part / all));
-    // Compared as the eye sees it. A bang is so bright that all else would count for nothing.
-    const bool covers = scene.z / (1 + scene.z) > 0.45f * all / (1 + all);
-    return {after, float2(covers ? max(max(scene.w, middle), in_front_of(scene.y)) : scene.w, middle), scene};
+    const float in_front = gaps.y > 0 ? saturate(sprite_fade(kind, s.at_size.w, gaps.y, in.away) / max(fade, 1e-4f)) : 0;
+    return put_under(c, itself, light ? well_in_front_of(scene.x) : itself, in_front, before, place, scene);
+}
+
+// --- Clouds, in the same picture ---
+
+struct CloudVertex {
+    float4 position [[position]];
+    float3 way;                 // From the eye, one metre along the view.
+    float2 on_screen;
+    float3 above [[flat]];
+    float3 below [[flat]];
+    float3 flash_at [[flat]];
+    float3 flash [[flat]];
+};
+
+// How much sun gets past the walls and trees around, at PH_CLOUD_SUNS places in each cloud, 4 across, 3 up and 4 deep.
+// Light spreads inside smoke, so no shadow on it has a sharp edge. So each is the average over a good part of the cloud.
+constant constexpr int3 kSunPlaces = int3(4, 3, 4);
+kernel void cloud_sun(uint which [[thread_position_in_grid]], device float* suns [[buffer(0)]], constant GpuFrame& f [[buffer(1)]],
+                      constant GpuCloud& c [[buffer(2)]], depth2d_array<float> shadow [[texture(0)]], texture3d<float> air [[texture(1)]]) {
+    constexpr sampler smooth_sampler(filter::linear, address::clamp_to_edge);
+    const int3 one = int3(which % 4, which / 4 % 3, which / 12);
+    const float3 front = -float3(f.view[0][2], f.view[1][2], f.view[2][2]);
+    float sum = 0, all = 0;
+    for (int i = 0; i < 20; ++i) {
+        // Evenly strewn (Roberts 2018), and overlapping with the neighbours.
+        const float3 strewn = fract(0.5f + float(i + 1) * float3(0.8191725f, 0.6710436f, 0.5497005f));
+        const float3 in = saturate((float3(one) + 0.5f + (strewn - 0.5f) * 1.4f) / float3(kSunPlaces));
+        const float3 at = c.low_cell.xyz + in * c.cells_dense.xyz * c.low_cell.w;
+        // Only places with smoke matter, not those inside a wall.
+        const float much = air.sample(smooth_sampler, in, level(0)).w + 0.001f;
+        sum += much * sun_visible_hard(at, max(dot(at - f.camera_near.xyz, front), 0.f), shadow, f), all += much;
+    }
+    suns[which] = sum / all;
+}
+inline float sun_row(constant float* suns, int a, int b, int y, int z, float part) {
+    const int row = (z * kSunPlaces.y + y) * kSunPlaces.x;
+    return mix(suns[row + a], suns[row + b], part);
+}
+inline float sun_at(constant float* suns, float3 in) {
+    const float3 at = clamp(in * float3(kSunPlaces) - 0.5f, 0.f, float3(kSunPlaces) - 1);
+    const int3 a = int3(at), b = min(a + 1, kSunPlaces - 1);
+    const float3 part = at - float3(a);
+    return mix(mix(sun_row(suns, a.x, b.x, a.y, a.z, part.x), sun_row(suns, a.x, b.x, b.y, a.z, part.x), part.y),
+               mix(sun_row(suns, a.x, b.x, a.y, b.z, part.x), sun_row(suns, a.x, b.x, b.y, b.z, part.x), part.y), part.z);
+}
+
+// As add_lamp, and adds up how far away the light is.
+inline void add_far_lamp(GpuLight lamp, float power, float3 at, thread float3& way, thread float3& light, thread float& away) {
+    const float before = luminance(light);
+    add_lamp(lamp, power, at, way, light);
+    away += (luminance(light) - before) * length(lamp.position_radius.xyz - at);
+}
+
+vertex CloudVertex cloud_vertex(uint vid [[vertex_id]], uint iid [[instance_id]], const device GpuSprite* sprites [[buffer(0)]],
+                                const device GpuLight* lamps [[buffer(1)]], constant GpuFrame& f [[buffer(3)]], constant GpuCloud& c [[buffer(5)]],
+                                texture3d<float> bounce_red [[texture(3)]], texture3d<float> bounce_green [[texture(4)]], texture3d<float> bounce_blue [[texture(5)]]) {
+    const float4 part = sprites[iid].along;
+    const float2 at = select(part.xy, part.zw, bool2(vid & 1, vid >> 1)) * f.screen.zw;
+    CloudVertex out;
+    out.position = float4(at.x * 2 - 1, 1 - at.y * 2, 0.5f, 1);
+    out.on_screen = at;
+    const float3 right = float3(f.view[0][0], f.view[1][0], f.view[2][0]), up = float3(f.view[0][1], f.view[1][1], f.view[2][1]);
+    const float3 front = -float3(f.view[0][2], f.view[1][2], f.view[2][2]);
+    out.way = front + right * (out.position.x / f.projection[0][0]) + up * (out.position.y / f.projection[1][1]);
+
+    const float3 middle = 0.5f * (c.from.xyz + c.to.xyz), least = f.open_average.xyz * 0.03f;
+    const BounceLight bounce = {bounce_red, bounce_green, bounce_blue};
+    out.above = max(bounce_light(bounce, middle, float3(0, 1, 0), f), least);
+    out.below = max(bounce_light(bounce, middle, float3(0, -1, 0), f), least);
+    // All flashes and lamps become one, as far away as they are on average.
+    float3 way = 0, light = 0;
+    float away = 0;
+    for (uint i = 0; i < uint(f.time_frame.w); ++i) {
+        const float3 way_there = middle - f.flashes[i].position_radius.xyz;
+        const float away2 = length_squared(way_there), passes = away2 < 0.01f ? 1.f : float(flash_passes(f.flashes[i], half3(way_there)));
+        add_far_lamp({f.flashes[i].position_radius, f.flashes[i].colour}, passes * (away2 + 0.02f) / (away2 + 0.5f), middle, way, light, away);
+    }
+    for (uint i = 0; i < uint(f.time_frame.z); ++i) add_far_lamp(lamps[i], f.lamp_power[i / 4][i % 4], middle, way, light, away);
+    away /= max(luminance(light), 1e-5f);
+    out.flash_at = middle + unit_or(way, float3(0, 1, 0)) * away;
+    out.flash = light * ((1 + 2 * away * away) / M_PI_F);  // See see_cloud.
+    return out;
+}
+
+fragment SmokeOut cloud_fragment(CloudVertex in [[stage_in]], half4 before [[color(0)]], float2 place [[color(1)]], float4 scene [[color(2)]],
+                                 constant GpuFrame& f [[buffer(2)]], constant GpuCloud& c [[buffer(6)]], constant float* suns [[buffer(7)]], texture3d<float> fog [[texture(2)]],
+                                 texture3d<float> air [[texture(11)]], texture3d<float> light [[texture(12)]], texture3d<float> noise [[texture(13)]]) {
+    if (before.w > 0.99h) return {before, place, scene};
+    const float slant = length(in.way);  // How much longer the ray is than the distance along the view.
+    const float3 way = in.way / slant, eye = f.camera_near.xyz;
+    const float2 behind = f.camera_near.w / max(scene.xy, 1e-6f);
+    // Where the smoke is on this ray.
+    const float3 turned = 1 / select(way, float3(1e-5f), abs(way) < 1e-5f);
+    const float3 a = (c.from.xyz - eye) * turned, b = (c.to.xyz - eye) * turned;
+    const float from = max(max3(min(a.x, b.x), min(a.y, b.y), min(a.z, b.z)), PH_CLOUD_BEGINS);
+    const float end = min3(max(a.x, b.x), max(a.y, b.y), max(a.z, b.z)), to = min(end, behind.x * slant);
+    if (to <= from) return {before, place, scene};
+    CloudLight l;
+    l.to_sun = f.sun_direction.xyz;
+    l.sun = f.sun_colour.xyz;
+    l.above = in.above, l.below = in.below;
+    l.flash_at = in.flash_at, l.flash = in.flash;
+    const float3 size = c.cells_dense.xyz * c.low_cell.w, start_in = (eye - c.low_cell.xyz) / size, way_in = way / size;
+    l.shade_from = sun_at(suns, start_in + way_in * from);
+    l.shade_middle = sun_at(suns, start_in + way_in * (0.5f * (from + end)));
+    l.shade_to = sun_at(suns, start_in + way_in * end);
+    // Each point begins at another place than its neighbours, the same four over and over. smoke_smooth_fragment takes
+    // the average of four, so nothing of that pattern shows.
+    constexpr float kStarts[4] = {0.125f, 0.625f, 0.875f, 0.375f};
+    const uint2 point = uint2(in.position.xy) & 1;
+    const float start = kStarts[point.y * 2 + point.x];
+    const CloudSeen seen = see_cloud(c, air, light, noise, eye, way, from, to, start, l);
+    if (seen.colour.w <= 0) return {before, place, scene};
+    const float away = seen.away / slant;
+    constexpr sampler smooth_sampler(filter::linear, address::clamp_to_edge);
+    const float4 between = fog.sample(smooth_sampler, float3(in.on_screen, saturate(air_slice(away, f))), level(0));
+    float4 colour = seen.colour * float(1 - before.w);
+    colour.xyz = min(colour.xyz, 4000.f) * between.w + between.xyz * colour.w;
+    const float itself = clamp(f.camera_near.w / max(away, 0.05f), in_front_of(scene.x), 0.4999f);
+    return put_under(colour, itself, itself, saturate((behind.y - away) * 8), before, place, scene);
+}
+
+// Each point becomes the average of the four around its upper left corner. One look between four points does that. It
+// takes the pattern of kStarts away, and is much quicker here than at full size.
+fragment half4 smoke_smooth_fragment(WholeVertex in [[stage_in]], texture2d<half> smoke [[texture(9)]]) {
+    constexpr sampler smooth_sampler(filter::linear, address::clamp_to_edge);
+    return smoke.sample(smooth_sampler, (in.position.xy - 0.5f) / float2(smoke.get_width(), smoke.get_height()));
 }
 
 // --- That picture on the main one ---
@@ -244,9 +388,9 @@ struct OverOut {
 fragment OverOut smoke_over_fragment(WholeVertex in [[stage_in]], constant GpuFrame& f [[buffer(2)]], constant SmokeArea& area [[buffer(5)]],
                                      texture2d<half> smoke [[texture(9)]], texture2d<float> places [[texture(10)]]) {
     constexpr sampler smooth_sampler(filter::linear, address::clamp_to_edge);
-    const float2 at = min(in.position.xy * f.screen.zw * area.points, area.points - 0.5f) / float2(smoke.get_width(), smoke.get_height());
-    const half4 c = smoke.sample(smooth_sampler, at);
+    const float2 size = float2(smoke.get_width(), smoke.get_height()), at = min(in.position.xy * f.screen.zw * area.points, area.points - 1);
+    const half4 c = smoke.sample(smooth_sampler, (at + 0.5f) / size);  // Its points are half a point off, see smoke_smooth_fragment.
     const bool hides_all = c.w >= half(area.solid);
     if (kSolid ? !hides_all : hides_all || all(c == 0)) discard_fragment();
-    return {kSolid ? half4(c.xyz / max(c.w, 0.5h), 1) : c, places.sample(smooth_sampler, at).x};
+    return {kSolid ? half4(c.xyz / max(c.w, 0.5h), 1) : c, places.sample(smooth_sampler, at / size).x};
 }

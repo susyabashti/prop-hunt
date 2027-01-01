@@ -36,7 +36,8 @@ constexpr PictureId kLevelBadges = PH_UI_PICTURE_SLOTS - 7, kBarrelPicture = PH_
 constexpr PictureId kEarnedBadges = PH_UI_PICTURE_SLOTS - 9, kWeaponBadges = PH_UI_PICTURE_SLOTS - 10, kYearBadges = PH_UI_PICTURE_SLOTS - 11;  // Made there too, and just as many in one.
 constexpr PictureId kLargeLevels = PH_UI_PICTURE_SLOTS - 13;  // Two slots: the badge of an even level, and that of an odd one.
 constexpr PictureId kLight = PH_UI_PICTURE_SLOTS - 14, kLevelSeat = PH_UI_PICTURE_SLOTS - 15;  // The light of a new level, and what its badge is locked into. Made there too.
-constexpr PictureId kLastFreePicture = kLevelSeat - 1;
+constexpr PictureId kLogoParts = PH_UI_PICTURE_SLOTS - 16;       // The logo in pieces, for ui/arrival.cpp. Made by art/logo/make.py too.
+constexpr PictureId kLastFreePicture = kLogoParts - 1;
 constexpr int kHuntersAcross = 8;                                // In those pictures. Then follows the next row.
 inline const float2 kHunterFaceSize = {384, 346}, kHunterGloveSize = {252, 204};  // Of one of them, in pixels.
 PictureId map_picture(MapId map);
@@ -66,6 +67,7 @@ Cutout weapon_look(int weapon, int finish);  // From the side, in any finish. Up
 PictureId glove_picture(int glove, std::string_view hunter);
 PictureId glove_picture_in_hand(int glove, std::string_view hunter);  // The same pair around a weapon, cut off at the right and at the bottom.
 // The largest rectangle with the picture's proportions inside `room`.
+constexpr Rect kLogoRoom = {41.5f, 31.5f, 529, 220};             // On the main menu. The picture has room for its shadow, so the barrel starts at 56, 46.
 Rect fit(PictureId picture, Rect room);
 Rect fit(const Cutout& look, Rect room);
 // One Hunter's piece of kHunterFaces or kHunterGloves, which hold `hunters` of them of this size, cut to fill `room`.

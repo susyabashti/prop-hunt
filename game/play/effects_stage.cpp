@@ -1,5 +1,6 @@
 #include "play/effects_stage.h"
 
+#include <chrono>
 #include <random>
 
 #include "render/pack.h"
@@ -90,6 +91,8 @@ void EffectsStage::show(Scene& scene, int slot, int form, float3 at, float rise)
 }
 
 void EffectsStage::run(Scene& scene, const Act& act, const OnFrame& on_frame) {
+    if (!film.empty() && film != act.name) return;
+    int frames = 0;
     effects_.clear();
     for (Thing& t : things_) t = {};
     before_ = now_ = 0;
@@ -99,15 +102,19 @@ void EffectsStage::run(Scene& scene, const Act& act, const OnFrame& on_frame) {
         before_ = now_, now_ += kFrame, clock_ += kFrame;
         scene.pushes.clear();
         act.each(kFrame);
+        const auto began = std::chrono::steady_clock::now();
         effects_.update(scene, kFrame, [&](float3 from, float3 to, float3& at, float3& normal) {
             RayHit hit;
             const float far = length(to - from);
             if (!solids_->ray(from, (to - from) / far, far, {}, hit)) return false;
             return at = hit.point, normal = hit.normal, true;
         }, [&](float3 from, float3 direction, float length, float3& normal) { return solids_->light(from, direction, length, normal); });
+        update_ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
         char name[64];
-        const bool keep = now_ >= act.pictures[next];
+        bool keep = now_ >= act.pictures[next];
         if (keep) snprintf(name, sizeof name, "%s-%zu", act.name, ++next);
+        // The first part is only for the light to settle.
+        if (!film.empty() && (keep = ++frames % 2 == 0 && now_ > 0.4f)) snprintf(name, sizeof name, "%s-%04d", act.name, frames / 2);
         on_frame(act.camera, clock_, keep ? name : nullptr);
     }
     props_.show(scene, 0, -1, {});
@@ -129,6 +136,26 @@ void EffectsStage::play(Scene& scene, const OnFrame& on_frame) {
     run(scene, {"form-change", looking_at(kStage + float3(0, 0.55f, 0), -14, 13, 4.2f), {0.53f, 0.60f, 0.72f, 0.95f, 1.3f}, [&](float) {
         at(0.5f, [&] { effects_.change_form(kStage, max(size_of(barrel), size_of(amphora))), things_[0].bounce.change_form(); });
         show(scene, 0, now_ < 0.5f ? amphora : barrel, kStage, 0);
+    }}, on_frame);
+
+    // The same in dark and in bright smoke, and as something small.
+    const int bread = find_form("rustic-bread"), bell = find_form("hand-bell");
+    const struct {
+        const char* name;
+        uint32_t smoke;
+        int from, to;
+        float away;
+    } others[] = {{"form-change-soot", 0x6E655F, amphora, barrel, 4.2f}, {"form-change-gold", 0xE7B23A, amphora, barrel, 4.2f}, {"form-change-small", 0xEFE3D2, bread, bell, 1.9f}};
+    for (const auto& o : others)
+        run(scene, {o.name, looking_at(kStage + float3(0, size_of(o.to).y * 0.6f, 0), -14, 13, o.away), {0.53f, 0.60f, 0.72f, 0.95f, 1.3f}, [&](float) {
+            at(0.5f, [&] { effects_.change_form(kStage, max(size_of(o.from), size_of(o.to)), o.smoke), things_[0].bounce.change_form(); });
+            show(scene, 0, now_ < 0.5f ? o.from : o.to, kStage, 0);
+        }}, on_frame);
+    // Right at a wall, where the smoke has to go round.
+    const float3 beside(-16, 0, 6.55f);
+    run(scene, {"form-change-at-wall", looking_at(beside + float3(0, 0.6f, 0), -50, 13, 3.6f), {0.53f, 0.60f, 0.72f, 0.95f, 1.3f}, [&](float) {
+        at(0.5f, [&] { effects_.change_form(beside, max(size_of(barrel), size_of(amphora))), things_[0].bounce.change_form(); });
+        show(scene, 0, now_ < 0.5f ? amphora : barrel, beside, 0);
     }}, on_frame);
 
     run(scene, {"hit", looking_at(kStage + float3(0, 0.5f, 0), -20, 12, 3.6f), {0.52f, 0.56f, 0.70f}, [&](float) {
@@ -227,6 +254,10 @@ void EffectsStage::play_busiest(Scene& scene, const OnFrame& on_frame) {
     }, true}, on_frame);
     run(scene, {"inside-smoke", looking_at(kStage + float3(0, 0.6f, 0), -10, 20, 0.9f), {1.0f}, [&](float) {
         at(0.02f, [&] { effects_.bang(kStage + float3(0, 0.4f, 0), 0); });
+    }, true}, on_frame);
+    run(scene, {"form-change", looking_at(kStage + float3(0, 0.55f, 0), -14, 13, 1.8f), {0.9f}, [&](float) {
+        at(0.02f, [&] { effects_.change_form(kStage, max(form_table()[size_t(barrel)].size, form_table()[size_t(amphora)].size)); });
+        show(scene, 0, barrel, kStage, 0);
     }, true}, on_frame);
     // A bang fills the screen with smoke right in front of the player, while six others fire and Props pop behind it.
     run(scene, {"busiest", looking_at(kStage + float3(0, 0.6f, 0), -10, 10, 2.6f), {2.0f}, [&](float seconds) {

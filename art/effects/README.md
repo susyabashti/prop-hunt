@@ -3,6 +3,10 @@
 The page where smoke, flashes, debris, splashes and grass are approved. It does not imitate the game: it runs the
 game's own code, so what is approved there is what the game draws.
 
+Smoke is the exception since December 2026. The page still shows the first smoke, as it was last published. The game's
+smoke is now a cloud with depth (`game/play/smoke.h` and `game/render/cloud.h`), which the page cannot draw. Look at it
+with `--effects-pictures` on a Mac. If you build the page again, form changes, pops and bangs have no smoke there.
+
 | File | Holds |
 | :--- | :--- |
 | `build.sh` | Builds `page/engine.json` from `game/play/effects`, `game/play/pieces`, `game/render/sprites.h` and `game/render/grass.h` |
@@ -23,7 +27,8 @@ makes them from the weapons' own files. The page needs them only to be published
 ## Changing an effect
 
 How an effect **moves** is in `game/play/effects.cpp`, and which pieces a Prop breaks into in `game/play/pieces.cpp`.
-How a square of smoke, flame or water **looks** is in `game/render/sprites.h`. That file and `game/render/grass.h` are
+How the air in large smoke **moves** is in `game/play/smoke.cpp`, and how smoke **looks** in `game/render/cloud.h`.
+How a square of flame, water or anything else **looks** is in `game/render/sprites.h`. That file and `game/render/grass.h` are
 compiled as C++, as Metal and as the page's shader language, so use only words that all three have.
 
 The Mac draws the same moments with `--effects-pictures FOLDER`, staged in `game/play/effects_stage.cpp`. Compare

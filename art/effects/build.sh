@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 game=../../game
 out=$(mktemp -d)
 ${ZIG:-python3 -m ziglang} c++ -target wasm32-wasi -mexec-model=reactor -std=c++20 -O3 -fno-exceptions -fno-rtti -ffp-contract=off \
-  -Wl,--strip-all -I$game bridge.cpp $game/play/effects.cpp $game/play/pieces.cpp $game/render/billow.cpp $game/render/look.cpp \
+  -Wl,--strip-all -I$game bridge.cpp $game/play/effects.cpp $game/play/pieces.cpp $game/play/smoke.cpp $game/render/billow.cpp $game/render/cloud.cpp $game/render/look.cpp \
   $game/scene/slots.cpp $game/scene/mesh_builder.cpp $game/sim/forms.cpp $game/sim/weapons.cpp $game/core/math.cpp -o "$out/effects.wasm"
 python3 - "$out/effects.wasm" $game page/engine.json <<'PY'
 import base64, json, sys

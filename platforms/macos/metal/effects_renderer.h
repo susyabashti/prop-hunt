@@ -1,4 +1,4 @@
-// Draws everything in Scene::sprites: smoke, flames, sparkles, splashes, bullet marks.
+// Draws everything in Scene::sprites and Scene::clouds: smoke, flames, sparkles, splashes, bullet marks.
 #pragma once
 #import <Metal/Metal.h>
 
@@ -40,11 +40,20 @@ private:
     void bind(id<MTLRenderCommandEncoder> pass, uint32_t slot, const Light& light);
     void lay_smoke(id<MTLRenderCommandEncoder> pass, id<MTLRenderPipelineState> pipeline, uint32_t slot, const Light& light);
     void draw_layer(id<MTLRenderCommandEncoder> pass, id<MTLRenderPipelineState> pipeline, int first, int count);
+    void send_clouds(const Scene& scene, uint32_t slot);
+    void find_sun(id<MTLCommandBuffer> commands, uint32_t slot, const Light& light);
+    void draw_cloud(id<MTLRenderCommandEncoder> pass, uint32_t slot, const Light& light, int sprite);
 
     id<MTLDevice> device_;
-    id<MTLRenderPipelineState> flat_, start_, smoke_, wall_, over_, sharp_;
-    id<MTLTexture> billow_, smoke_pictures_[3];
-    id<MTLBuffer> sprites_[kMostSlots];
+    id<MTLRenderPipelineState> flat_, start_, smoke_, cloud_, smooth_, wall_, over_, sharp_;
+    id<MTLComputePipelineState> sun_;
+    id<MTLTexture> billow_, cloud_noise_, smoke_pictures_[3], smooth_picture_;
+    // The grids of each cloud. They are kept as long as the next cloud has the same size.
+    struct Grids {
+        id<MTLTexture> air, light;
+        GpuCloud cloud = {};
+    } grids_[kMostSlots][PH_MAX_CLOUDS];
+    id<MTLBuffer> sprites_[kMostSlots], suns_;  // How much sun reaches each cloud.
     SpriteLayers layers_[kMostSlots], last_;
     uint32_t width_ = 0, height_ = 0;
     float most_smoke_ = Detail().most_smoke;

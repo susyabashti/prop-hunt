@@ -29,6 +29,7 @@ enum class Key : uint8_t {
 };
 constexpr size_t kKeyCount = size_t(Key::kCount);
 constexpr bool is_pad(Key k) { return k >= Key::kPadBottom && k < Key::kCount; }
+constexpr bool starts_a_shortcut(Key k) { return k >= Key::kShift && k <= Key::kCapsLock; }  // Held for another key. By itself it asks for nothing.
 constexpr bool is_mouse(Key k) { return k >= Key::kMouseLeft && k <= Key::kWheelDown; }
 
 enum class Device : uint8_t { kKeyboard, kController };
