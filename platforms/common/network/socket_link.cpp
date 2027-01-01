@@ -115,7 +115,8 @@ uint64_t SocketServer::account(PeerId peer) const {
 
 Pass SocketClient::redirected(Pass pass, const std::array<uint8_t, 4>& address) {
     // Behind the sealed part and the seconds of silence: how many addresses there are, and for each its kind and itself.
-    constexpr size_t kCount = NETCODE_VERSION_INFO_BYTES + 3 * 8 + NETCODE_CONNECT_TOKEN_NONCE_BYTES + NETCODE_CONNECT_TOKEN_PRIVATE_BYTES + 4;
+    // newPass in services/lobby/pass.go writes them.
+    constexpr size_t kCount = 13 + 3 * 8 + 24 + 1024 + 4;
     constexpr uint8_t kOneOfIPv4[] = {1, 0, 0, 0, NETCODE_ADDRESS_IPV4};
     if (std::equal(std::begin(kOneOfIPv4), std::end(kOneOfIPv4), pass.begin() + kCount)) std::copy(address.begin(), address.end(), pass.begin() + kCount + sizeof kOneOfIPv4);
     return pass;
